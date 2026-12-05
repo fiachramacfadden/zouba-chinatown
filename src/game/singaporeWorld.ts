@@ -1130,7 +1130,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
       for (const road of data.roads) {
         if (road.k === 'pedestrian') {
-          const pGeo = createPolylineRibbonGeometry(road.p, road.w + 2.2, 0.032, 2.5, true);
+          const pGeo = createPolylineRibbonGeometry(road.p, road.w + 2.2, 0.022, 2.5, true);
           if (pGeo) pedBrickGeos.push(pGeo);
           continue;
         }
@@ -1167,7 +1167,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       coreCtx.lineJoin = 'round';
       for (const road of data.roads) {
         if (road.k === 'pedestrian' || road.p.length < 2) continue;
-        coreCtx.lineWidth = Math.max(1, (road.w - 1.1) * pxPerMeter);
+        coreCtx.lineWidth = Math.max(1, (road.w - 3.0) * pxPerMeter);
         coreCtx.beginPath();
         coreCtx.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
         for (let i = 1; i < road.p.length; i++) coreCtx.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
