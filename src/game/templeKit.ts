@@ -60,7 +60,12 @@ export function templeMaterials(): Record<string, THREE.Material> {
     painted: std({ ...pbrSet('paint', 1.0), color: comp(0.576), roughness: 0.85, normalScale: new THREE.Vector2(0.5, 0.5) }),
     glass: std({ color: '#1a1512', roughness: 0.15, metalness: 0.3, envMapIntensity: 1.5 }),
     void: std({ color: '#ffffff', roughness: 1, metalness: 0 }),
-    lantern: new THREE.MeshStandardMaterial({ color: '#c81c12', emissive: '#ff3a14', emissiveIntensity: 0.55, roughness: 0.55 }),
+    // silk lantern: ribbed red silk (u = around, v = up), lit from inside so the emissive map
+    // glows warm through the cloth and darker along the bamboo ribs
+    lantern: (() => {
+      const t = lanternTexture();
+      return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, color: '#ffffff', emissive: '#ff8a3a', emissiveIntensity: 0.55, roughness: 0.7, side: THREE.DoubleSide });
+    })(),
     lamp: new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.6 }),
   };
   registerNightGlow(matCache.lantern as THREE.MeshStandardMaterial, 0.55, 2.4);
@@ -82,6 +87,39 @@ export function registerNightGlow(m: THREE.MeshStandardMaterial, day: number, ni
     last = tod;
     for (const g of nightGlow) g.m.emissiveIntensity = tod === 'night' ? g.night : g.day;
   }, 500);
+}
+
+/** Red silk lantern skin: 16 bamboo ribs, a gold band near each end, a gold 福 on two sides. */
+function lanternTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 256;
+  const c = cv.getContext('2d')!;
+  const g = c.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#b0140c');
+  g.addColorStop(0.5, '#ef3a1c');
+  g.addColorStop(1, '#b0140c');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 16; i++) {
+    const x = (i / 16) * 512;
+    const rg = c.createLinearGradient(x - 8, 0, x + 8, 0);
+    rg.addColorStop(0, 'rgba(70,0,0,0)');
+    rg.addColorStop(0.5, 'rgba(70,0,0,0.55)');
+    rg.addColorStop(1, 'rgba(70,0,0,0)');
+    c.fillStyle = rg;
+    c.fillRect(x - 8, 0, 16, 256);
+  }
+  c.fillStyle = '#d9a63c';
+  c.fillRect(0, 18, 512, 9);
+  c.fillRect(0, 229, 512, 9);
+  c.font = 'bold 84px "PingFang SC", "Songti SC", serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const x of [128, 384]) c.fillText('福', x, 132);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 /** One tile pitch (u) x one course (v): lap shadow at the lower edge of each tile, slight glaze sheen. */
@@ -1131,6 +1169,9 @@ export function gopuram(hi: Kit, lo: Kit, both: Kit, o: { w: number; d: number; 
     }
     hi.add('gold', new THREE.TorusGeometry(0.62, 0.07, 5, 12, Math.PI).translate(0, y0 + tierH * 0.6, td / 2 + 0.37), { tint: '#d8a840' });
     hi.add('gold', new THREE.TorusGeometry(0.62, 0.07, 5, 12, Math.PI).rotateY(Math.PI).translate(0, y0 + tierH * 0.6, -td / 2 - 0.37), { tint: '#d8a840' });
+    // presiding deity on the projecting bay, larger, under its gilt arch
+    place(0, td / 2 + 0.36, 0, fs * 1.05, y0 + 0.05);
+    place(0, -td / 2 - 0.36, Math.PI, fs * 1.05, y0 + 0.05);
     // kudu (horseshoe) arches framing the figures along the tier
     for (const sg of [1, -1]) for (let x = -tw / 2 + 0.9; x < tw / 2 - 0.6; x += 1.24) {
       if (Math.abs(x) < 1.0) continue;

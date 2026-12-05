@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, peranakanTiles, plasterize, pollNight, shopInteriorAtlas } from './facadeKit';
-import { buildShopAtlases, FACADE_COLOURS, getShopForUnit, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
+import { buildInteriorAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -766,6 +766,17 @@ export function buildShophouseLayer(
           plasterB.flat([P(s0 + inset0, 0), P(s1 - inset0, 0), P(s1 - inset0, -0.05), P(s0 + inset0, -0.05)], yc - sh / 2, false);
         }
 
+        // --- awning / canopy where the real shop has one (colour from Street View)
+        if (hasShop && entry.awning && w > 2) {
+          const yA = D > 0 ? BEAM_B - 0.14 : CEIL - 0.1;
+          const aw = w - 0.3, ad = 1.3;
+          const [ax0, az0] = P((s0 + s1) / 2, -ad / 2 - 0.05);
+          propB.setColor(entry.awning);
+          propB.box(ax0, yA, az0, aw, ad, 0.06, e.rx, e.rz);
+          const [vx, vz] = P((s0 + s1) / 2, -ad - 0.05);
+          propB.box(vx, yA - 0.34, vz, aw, 0.04, 0.4, e.rx, e.rz);
+        }
+
         // --- upper storeys of this unit
         for (let f = 0; f < floors; f++) {
           upperStorey(e, P, s0, s1, f, floors, ci, useed, fcol);
@@ -1380,7 +1391,7 @@ export function buildShophouseLayer(
     const H = yT - FLOOR_Y;
     const OW = b - a;
     const open = ['kopitiam', 'restaurant', 'provision', 'herbs', 'hardware', 'joss', 'bakkwa', 'souvenir'].includes(entry.front);
-    const code = new THREE.Color((shop + hash(useed * 8.1) * 0.99) / 64, OW / 8, H / 8);
+    const code = new THREE.Color((interiorSlot(shop, useed) + hash(useed * 8.1) * 0.99) / 64, OW / 8, H / 8);
     const [g0x, g0z] = P(a, D + (open ? 0.05 : 0.02)), [g1x, g1z] = P(b, D + (open ? 0.05 : 0.02));
     if (open) {
       openShopB.setColor(code);
@@ -1483,25 +1494,19 @@ export function buildShophouseLayer(
     propB.box(x, top - 0.02, z, w, 0.03, 0.03, rx, rz);
     propB.setColor('#7d8286');
     for (const sd of [-1, 1]) propB.box(x + rx * sd * (w / 2), FLOOR_Y, z + rz * sd * (w / 2), 0.05, 0.45, 0.03, rx, rz);
-    const pal = kind === 4 ? ['#b23a48', '#d4af37', '#1f6f8b', '#6d1a36', '#f4a261', '#2a9d8f', '#e9c46a'] : ['#c8102e', '#f2f2f2', '#1d4ed8', '#16a34a', '#111111', '#ffd34d', '#f4a261', '#9aa0a6'];
-    const n = Math.max(4, Math.round(w / 0.09));
+    // textured garments on hangers (goods atlas: printed tees, dresses / sarongs), hung face-on along the walkway
+    const n = Math.max(3, Math.round(w / 0.11));
     for (let i = 0; i < n; i++) {
       const t = -w / 2 + 0.06 + ((w - 0.12) * (i + 0.5)) / n;
       const cx = x + rx * t, cz = z + rz * t;
-      const c = new THREE.Color(pal[Math.floor(hash(seed * 3.1 + i * 1.7) * pal.length)]).multiplyScalar(0.85 + hash(seed + i) * 0.2);
-      propB.setColor(c);
-      const gw = kind === 4 ? 0.32 : 0.46, gh = kind === 4 ? Math.min(1.4, h * 0.85) : 0.62;
+      const gk = kind === 4 ? 4 + Math.floor(hash(seed * 3.1 + i * 1.7) * 2) : Math.floor(hash(seed * 3.1 + i * 1.7) * 4);
+      const tile = GARMENT_TILE0 + gk;
+      const [u0, v0, u1, v1] = tileUV(tile % 8, Math.floor(tile / 8), 8, 2);
+      const gw = kind === 4 ? 0.5 : 0.52, gh = kind === 4 ? Math.min(1.4, h * 0.85) : 0.6;
       const sk = (hash(seed * 7.7 + i) - 0.5) * 0.12; // slight swing
-      // hanging panel perpendicular to the rail (seen edge-on from the street, face-on along the walkway)
       const ax = cx - nx * (gw / 2) + rx * sk, az = cz - nz * (gw / 2) + rz * sk;
       const bx = cx + nx * (gw / 2), bz = cz + nz * (gw / 2);
-      propB.wall(ax, az, bx, bz, top - 0.04 - gh, top - 0.04, rx, rz);
-      propB.wall(ax, az, bx, bz, top - 0.04 - gh, top - 0.04, -rx, -rz);
-      if (kind !== 4) {
-        // sleeves
-        propB.wall(ax - nx * 0.1, az - nz * 0.1, ax, az, top - 0.26, top - 0.06, rx, rz);
-        propB.wall(bx, bz, bx + nx * 0.1, bz + nz * 0.1, top - 0.26, top - 0.06, rx, rz);
-      }
+      goodsB.wall(ax, az, bx, bz, top - 0.02 - gh, top - 0.02, rx, rz, [u0, v0, u1, v1]);
     }
   }
   /** tiered timber stand of sacks / fruit crates */
@@ -1683,7 +1688,7 @@ export function buildShophouseLayer(
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 160); // casts shadows
   add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
-  const shopAtlas = shopInteriorAtlas(SHOPS.slice(0, TEMPLATE_COUNT));
+  const shopAtlas = buildInteriorAtlas(paintBackWall);
   add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 160);
   add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas }), true, false, 'shop-glass', 0, 160);
   add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false }), true, false, 'shop-open', 0, 160);

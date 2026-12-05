@@ -14,11 +14,33 @@ import { N8AOPass } from 'n8ao';
  * chromatic aberration, light sharpening, fine grain, soft vignette).
  *
  * Quality tiers:
- *   high   : AO (16 samples, half res) + SMAA + full grade
- *   medium : AO (8 samples, half res) + SMAA + full grade   (default)
- *   low    : no AO, FXAA-free (SMAA off), grade only
+ *   high   : AO (half res) + bloom + SMAA + full grade (lens CA), 4096 shadow map, DPR <= 1.5
+ *   medium : one fused output pass (ACES + sRGB + FXAA + grade), night-only bloom,
+ *            2048 shadow map, DPR <= 1.25                                  (default)
+ *   low    : fused output pass without FXAA, night-only bloom, 1024 shadows, DPR 1
+ *
+ * On medium/low the whole post chain after the scene render is a single full-screen pass
+ * (two at night), which is what keeps Retina laptops at 60 fps.
  */
 export type GfxQuality = 'low' | 'medium' | 'high';
+
+export interface TierSettings {
+  /** Upper bound for the 3D canvas pixel ratio (adaptive resolution scales below this). */
+  maxPixelRatio: number;
+  shadowMapSize: number;
+  /** Shadow casters further than this from the camera (people, cars) stop casting. */
+  shadowCasterDistance: number;
+  /** Google tiles screen-space error target (px): higher = fewer, coarser background tiles. */
+  tilesErrorTarget: number;
+  /** People (and their draw calls) beyond this distance are hidden. */
+  peopleDistance: number;
+}
+
+export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
+  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadowCasterDistance: 60, tilesErrorTarget: 6, peopleDistance: 110 },
+  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 80 },
+  low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 55 },
+};
 
 /** Sun offset from the shadow target (world units). Shared with the directional light. */
 export const SUN_OFFSET = new THREE.Vector3(64, 108, -48);
@@ -83,6 +105,86 @@ const GradeShader = {
     }`,
 };
 
+/**
+ * Fused output pass for medium/low: ACES tone mapping + sRGB, FXAA (tone-mapped luma),
+ * light sharpening, S-curve, split tone, saturation, vignette and grain in one full-screen draw.
+ * Replaces OutputPass + SMAA (3 passes) + grade.
+ */
+function makeFusedOutputMaterial() {
+  return new THREE.RawShaderMaterial({
+    name: 'FusedOutput',
+    defines: { ACES_FILMIC_TONE_MAPPING: '', SRGB_TRANSFER: '', USE_FXAA: '' },
+    uniforms: {
+      tDiffuse: { value: null as THREE.Texture | null },
+      toneMappingExposure: { value: 1 },
+      uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 800) },
+      uTime: { value: 0 },
+      uSharpen: { value: 0.22 },
+      uVignette: { value: 0.22 },
+      uGrain: { value: 0.022 },
+      uSat: { value: 1.03 },
+      uContrast: { value: 0.12 },
+      uWarm: { value: 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      precision highp float;
+      uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix;
+      attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uTime;
+      uniform float uSharpen, uVignette, uGrain, uSat, uContrast, uWarm;
+      #include <tonemapping_pars_fragment>
+      #include <colorspace_pars_fragment>
+      varying vec2 vUv;
+      vec3 tm(vec2 uv) {
+        vec3 c = ACESFilmicToneMapping(texture2D(tDiffuse, uv).rgb);
+        return sRGBTransferOETF(vec4(c, 1.0)).rgb;
+      }
+      float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+      const vec3 LW = vec3(0.299, 0.587, 0.114);
+      void main(){
+        vec3 cM = tm(vUv);
+        vec3 cNW = tm(vUv + vec2(-1.0, -1.0) * uTexel);
+        vec3 cNE = tm(vUv + vec2(1.0, -1.0) * uTexel);
+        vec3 cSW = tm(vUv + vec2(-1.0, 1.0) * uTexel);
+        vec3 cSE = tm(vUv + vec2(1.0, 1.0) * uTexel);
+        vec3 c = cM;
+      #ifdef USE_FXAA
+        float lNW = dot(cNW, LW), lNE = dot(cNE, LW), lSW = dot(cSW, LW), lSE = dot(cSE, LW), lM = dot(cM, LW);
+        float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+        float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+        if (lMax - lMin > max(0.0312, lMax * 0.125)) {
+          vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
+          float red = max((lNW + lNE + lSW + lSE) * 0.25 * 0.125, 1.0 / 128.0);
+          float rcpMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
+          dir = clamp(dir * rcpMin, vec2(-8.0), vec2(8.0)) * uTexel;
+          vec3 a = 0.5 * (tm(vUv + dir * (1.0 / 3.0 - 0.5)) + tm(vUv + dir * (2.0 / 3.0 - 0.5)));
+          vec3 b = a * 0.5 + 0.25 * (tm(vUv - dir * 0.5) + tm(vUv + dir * 0.5));
+          float lB = dot(b, LW);
+          c = (lB < lMin || lB > lMax) ? a : b;
+        }
+      #endif
+        // Light unsharp mask against the diagonal neighbours, clamped so it never rings.
+        vec3 n = (cNW + cNE + cSW + cSE) * 0.25;
+        c += clamp((c - n) * uSharpen, -0.05, 0.05);
+        c = clamp(c, 0.0, 1.0);
+        vec2 d = vUv - 0.5;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        vec3 s = c * c * (3.0 - 2.0 * c);
+        c = mix(c, s, uContrast);
+        vec3 tone = mix(vec3(0.99, 1.0, 1.015), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l));
+        c *= mix(vec3(1.0), tone, uWarm);
+        c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat);
+        c *= 1.0 - uVignette * smoothstep(0.18, 0.62, length(d * vec2(1.0, 0.82)));
+        float g = hash(vUv * 1024.0 + fract(uTime) * 37.0) - 0.5;
+        c += g * uGrain * (1.0 - abs(l * 2.0 - 1.0) * 0.6);
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+      }`,
+  });
+}
+
 export class RenderPipeline {
   readonly composer: EffectComposer;
   readonly renderPass: RenderPass;
@@ -90,6 +192,9 @@ export class RenderPipeline {
   readonly bloomPass: UnrealBloomPass;
   readonly smaaPass: SMAAPass;
   readonly gradePass: ShaderPass;
+  readonly outputPass: OutputPass;
+  /** Medium/low: tone mapping + FXAA + grade in one pass (replaces output + SMAA + grade). */
+  readonly fusedPass: ShaderPass;
   quality: GfxQuality = 'medium';
   /** Set when the adaptive-resolution system is under pressure: AO is dropped until it recovers. */
   private aoSuspended = false;
@@ -124,20 +229,29 @@ export class RenderPipeline {
 
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.45, 0.9);
     this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.outputPass);
     this.smaaPass = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     this.composer.addPass(this.smaaPass);
     this.gradePass = new ShaderPass(GradeShader);
     this.composer.addPass(this.gradePass);
+    this.fusedPass = new ShaderPass(makeFusedOutputMaterial());
+    this.composer.addPass(this.fusedPass);
 
-    const q = new URLSearchParams(location.search).get('gfx');
-    this.setQuality(q === 'low' || q === 'high' || q === 'medium' ? q : 'medium');
+    this.setQuality('medium');
     this.updateTexel(w, h);
   }
 
   setQuality(q: GfxQuality) {
     this.quality = q;
-    if (q !== 'low') this.aoPass.setQualityMode(q === 'high' ? 'Medium' : 'Performance');
+    if (q === 'high') this.aoPass.setQualityMode('Medium');
+    const fm = this.fusedPass.material;
+    const fxaa = q !== 'low';
+    if (('USE_FXAA' in fm.defines) !== fxaa) {
+      if (fxaa) fm.defines.USE_FXAA = '';
+      else delete fm.defines.USE_FXAA;
+      fm.needsUpdate = true;
+    }
     this.applyPassToggles();
   }
 
@@ -149,10 +263,16 @@ export class RenderPipeline {
   }
 
   private applyPassToggles() {
-    const ao = this.quality !== 'low' && !this.aoSuspended;
+    const high = this.quality === 'high';
+    const ao = high && !this.aoSuspended;
     this.aoPass.enabled = ao;
     this.renderPass.enabled = !ao;
-    this.smaaPass.enabled = this.quality !== 'low';
+    // Daytime bloom (strength 0.16, threshold 0.9) only catches chrome glints: high tier only.
+    this.bloomPass.enabled = high || this.night;
+    this.outputPass.enabled = high;
+    this.smaaPass.enabled = high;
+    this.gradePass.enabled = high;
+    this.fusedPass.enabled = !high;
   }
 
   setSize(w: number, h: number) {
@@ -170,6 +290,7 @@ export class RenderPipeline {
   private updateTexel(w: number, h: number) {
     const pr = this.renderer.getPixelRatio();
     (this.gradePass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
+    (this.fusedPass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
   }
 
   setNight(night: boolean) {
@@ -183,13 +304,21 @@ export class RenderPipeline {
     u.uVignette.value = night ? 0.3 : 0.22;
     u.uGrain.value = night ? 0.03 : 0.022;
     u.uSat.value = night ? 1.0 : 1.03;
+    const f = this.fusedPass.uniforms;
+    f.uWarm.value = u.uWarm.value;
+    f.uVignette.value = u.uVignette.value;
+    f.uGrain.value = u.uGrain.value;
+    f.uSat.value = u.uSat.value;
     this.renderer.toneMappingExposure = night ? 1.0 : DAY_EXPOSURE;
     this.aoPass.configuration.intensity = night ? 2.5 : 3.5;
     if (this.skyMesh) this.skyMesh.visible = !night;
+    this.applyPassToggles();
   }
 
   render(time: number) {
     this.gradePass.uniforms.uTime.value = time;
+    this.fusedPass.uniforms.uTime.value = time;
+    this.fusedPass.uniforms.toneMappingExposure.value = this.renderer.toneMappingExposure;
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this.composer.render();
   }

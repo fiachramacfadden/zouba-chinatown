@@ -422,6 +422,22 @@ export class ChaosSystem {
     return out;
   }
 
+  /** The player is taking this police car: it leaves the police fleet (a fresh one spawns later). */
+  releaseCop(group: THREE.Object3D): { group: THREE.Group; wheels: THREE.Object3D[] } | null {
+    const i = this.cops.findIndex((c) => c.active && c.group === group);
+    if (i < 0) return null;
+    const c = this.cops[i];
+    this.despawn(c);
+    this.cops.splice(i, 1);
+    c.group.visible = true;
+    c.red.color.setRGB(0.4, 0.02, 0.02);
+    c.blue.color.setRGB(0.02, 0.05, 0.4);
+    c.glowR.visible = false;
+    c.glowB.visible = false;
+    this.bustT = 0;
+    return { group: c.group, wheels: c.wheels };
+  }
+
   addStars(n: number, why: string) {
     const before = progression.stars;
     const next = Math.min(5, before + n);

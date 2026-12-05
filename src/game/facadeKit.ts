@@ -307,7 +307,7 @@ const BACK: Record<string, string> = {
 };
 
 /** Paint one 512x512 back-wall tile for the given shop front kind (seen through the shopfront glass). */
-function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: number, front: string, seed: number, gold: boolean) {
+export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: number, front: string, seed: number, gold: boolean) {
   const S = 512;
   ctx.save();
   ctx.beginPath();
@@ -467,12 +467,12 @@ function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: number, fron
 }
 
 let shelfAtlas: THREE.Texture | null = null;
-/** 8 x 4 back-wall tiles indexed by SHOPS index */
+/** 8 x 8 back-wall tiles indexed by SHOPS index (the shophouse layer now uses shopfrontArt buildInteriorAtlas) */
 export function shopInteriorAtlas(shops: { front: string; kind: string }[]): THREE.Texture {
   if (shelfAtlas) return shelfAtlas;
   const c = document.createElement('canvas');
   c.width = 4096;
-  c.height = 2048;
+  c.height = 4096;
   const ctx = c.getContext('2d')!;
   shops.forEach((s, i) => paintBackWall(ctx, (i % 8) * 512, Math.floor(i / 8) * 512, s.front, i * 7.3 + 1, /gold/.test(s.kind)));
   const t = new THREE.CanvasTexture(c);
@@ -599,12 +599,12 @@ ${NOISE_GLSL}`
   if (t == tz) {
     vec2 au = vec2((h.x - x0) / (x1 - x0), (h.y - y0) / (y1 - y0));
     vec2 tile = vec2(mod(idx, 8.0), floor(idx / 8.0));
-    col = texture2D(fkAtlas, vec2((tile.x + clamp(au.x, 0.01, 0.99)) / 8.0, 1.0 - (tile.y + 1.0 - clamp(au.y, 0.01, 0.99)) / 4.0)).rgb;
+    col = texture2D(fkAtlas, vec2((tile.x + clamp(au.x, 0.01, 0.99)) / 8.0, 1.0 - (tile.y + 1.0 - clamp(au.y, 0.01, 0.99)) / 8.0)).rgb;
   } else if (t == tx) {
     // side walls: the same shelving continues, foreshortened
     vec2 au = vec2(fract(h.z / 2.4), (h.y - y0) / (y1 - y0));
     vec2 tile = vec2(mod(idx, 8.0), floor(idx / 8.0));
-    col = texture2D(fkAtlas, vec2((tile.x + clamp(au.x * 0.5, 0.01, 0.99)) / 8.0, 1.0 - (tile.y + 1.0 - clamp(au.y, 0.01, 0.99)) / 4.0)).rgb * 0.8;
+    col = texture2D(fkAtlas, vec2((tile.x + clamp(au.x * 0.5, 0.01, 0.99)) / 8.0, 1.0 - (tile.y + 1.0 - clamp(au.y, 0.01, 0.99)) / 8.0)).rgb * 0.8;
   } else if (d.y < 0.0) {
     vec2 f = floor(h.xz / 0.3);
     float chk = mod(f.x + f.y, 2.0);

@@ -299,13 +299,30 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     }
     // lanterns hanging from the porch beam (lit, glowing at night)
     for (const sx of [-5.2, -2.6, 2.6, 5.2]) {
-      const l = new THREE.SphereGeometry(0.42, 14, 10);
-      l.scale(1, 1.2, 1);
-      l.translate(sx, P + ph - 1.75, pz + pd0 / 2 + 0.35);
+      // ribbed silk barrel: lathe profile with 16 bamboo ribs pressed into the cloth
+      const lz = pz + pd0 / 2 + 0.35, ly = P + ph - 1.82;
+      const prof: THREE.Vector2[] = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = i / 14;
+        prof.push(new THREE.Vector2(0.2 + 0.26 * Math.pow(Math.sin(Math.PI * t), 0.7), -0.48 + t * 0.96));
+      }
+      const l = new THREE.LatheGeometry(prof, 48);
+      const lp = l.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < lp.count; i++) {
+        const x = lp.getX(i), z = lp.getZ(i), a = Math.atan2(z, x);
+        const k = 1 - 0.045 * Math.pow(Math.abs(Math.cos(a * 8)), 6);
+        lp.setX(i, x * k);
+        lp.setZ(i, z * k);
+      }
+      l.computeVertexNormals();
+      l.translate(sx, ly, lz);
       both.add('lantern', l, { uv: 'keep' });
-      hi.cyl('gold', 0.22, 0.22, 0.12, sx, P + ph - 1.3, pz + pd0 / 2 + 0.35, 10, { tint: GOLD });
-      hi.cyl('gold', 0.22, 0.22, 0.12, sx, P + ph - 2.35, pz + pd0 / 2 + 0.35, 10, { tint: GOLD });
-      hi.cyl('redLacquer', 0.02, 0.02, 1.2, sx, P + ph - 1.2, pz + pd0 / 2 + 0.35, 4, { tint: '#3a0a06' });
+      // flared gold caps, hanging cord, tassel with a gold bead
+      hi.cyl('gold', 0.235, 0.12, 0.12, sx, ly + 0.44, lz, 14, { tint: GOLD });
+      hi.cyl('gold', 0.12, 0.235, 0.12, sx, ly - 0.56, lz, 14, { tint: GOLD });
+      hi.cyl('redLacquer', 0.015, 0.015, 0.75, sx, ly + 0.56, lz, 4, { tint: '#3a0a06' });
+      hi.add('gold', new THREE.SphereGeometry(0.05, 8, 6).translate(sx, ly - 0.62, lz), { tint: GOLD });
+      hi.add('redLacquer', new THREE.ConeGeometry(0.075, 0.5, 10, 1, true).translate(sx, ly - 0.9, lz), { tint: '#c4180e' });
     }
     // granite guardian lions on carved plinths either side of the steps
     for (const sx of [-1, 1]) {

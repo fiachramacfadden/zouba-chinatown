@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, type GfxQuality } from './renderPipeline';
+import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
+import { AdaptiveQuality, showQualityToast, type GfxSetting, type QualityState } from './adaptiveQuality';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TilesRenderer } from '3d-tiles-renderer';
@@ -31,7 +33,7 @@ import { ChaosSystem, type ChaosPerson } from './chaos';
 import { buildSedan, fleetEntry, setCarLamps } from './sedan';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import type { Attire } from './maxwellHall';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, type LookRole } from './peopleLook';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -154,7 +156,7 @@ const PEOPLE_FAR_ANIM_STEP = 1 / 15;
 // Car LOD: which car.glb meshes cast shadows, and which are cabin/brake detail hidden past CAR_DETAIL_DIST.
 const CAR_SHADOW_MESH = /^(body|glass|tire(_\d)?)$/;
 const CAR_DETAIL_MESH = /^(interior_dark|leather|carpet|trim|brake_?\d?|nuts(_\d)?)$/;
-const CAR_DETAIL_DIST = 22;
+const CAR_DETAIL_DIST = 14;
 /** Past this only the car's silhouette parts stay (shell, glass, wheels, lamps, chrome, bumpers). */
 const CAR_SMALL_DIST = 32;
 const CAR_FAR_KEEP = /^(body|glass|tire(_\d)?|wheel(_\d)?|rim_..|lights|lights_red|brakes|chrome|plastic_gray|grills|carbon_fibre_trim|carbon_fibre|metal|interior_light)$/;
@@ -221,6 +223,8 @@ interface CarDriver {
 
 const DRIVER_POOL = 6;
 const DRIVER_DIST = 60;
+/** How close (m, from the body) the player must be to take a vehicle with F / E. */
+const VEHICLE_REACH = 2.4;
 /** Right-hand drive: the driver sits on the car's right (local -x). */
 const DRIVER_SEAT = new THREE.Vector3(-0.36, -0.5, -0.1);
 const CARJACK_LINES: [string, string][] = [
@@ -366,7 +370,7 @@ export class GameEngine {
   private transitBuses: TransitBus[] = [];
   private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
-  private makeHumanFn: ((female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
+  private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
   private driverSerial = 0;
   private lastDriverAssign = 0;
@@ -410,16 +414,41 @@ export class GameEngine {
   private frameNo = 0;
   private shopLod: ((x: number, z: number) => void) | null = null;
   public staticBatchInfo: { meshes: number; batches: number } | null = null;
+  /** Pixel-ratio cap for the current tier; adaptive resolution scales below it. */
   private basePixelRatio = 1;
-  /** Adaptive resolution: 1 or 0.75 of basePixelRatio, driven by sustained frame time. */
-  private resScale = 1;
-  private frameAccum = 0;
-  private frameCount = 0;
-  private resWindowStart = 0;
-  private resLastChange = 0;
-  private resRetryMs = 8000;
   private lastShadowX = NaN;
   private lastShadowZ = NaN;
+  /** Adaptive graphics quality (F8 / ?gfx= / auto). */
+  public quality!: AdaptiveQuality;
+  private peopleHideDist = PEOPLE_HIDE_DIST;
+  private peopleShadowDist = PEOPLE_SHADOW_DIST;
+
+  private applyQuality = (s: QualityState) => {
+    const t = TIER_SETTINGS[s.tier];
+    this.pipeline.setQuality(s.tier);
+    this.basePixelRatio = Math.min(window.devicePixelRatio, t.maxPixelRatio);
+    const pr = this.basePixelRatio * s.scale;
+    if (this.renderer.getPixelRatio() !== pr) {
+      this.renderer.setPixelRatio(pr);
+      this.pipeline.setPixelRatio(pr);
+    }
+    // On high, AO is the first thing to go while the resolution is scaled down.
+    this.pipeline.setUnderPressure(s.scale < 1);
+    const sh = this.sunLight.shadow;
+    if (sh.mapSize.x !== t.shadowMapSize) {
+      sh.mapSize.set(t.shadowMapSize, t.shadowMapSize);
+      sh.map?.dispose();
+      (sh as any).map = null;
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+    if (this.tiles) {
+      this.tiles.errorTarget = t.tilesErrorTarget;
+      this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
+    }
+    this.peopleHideDist = Math.min(PEOPLE_HIDE_DIST, t.peopleDistance);
+    this.peopleShadowDist = Math.min(PEOPLE_SHADOW_DIST, t.shadowCasterDistance);
+  };
+
   /** Runtime performance knobs (also handy for A/B tests via window.__zb.perf). */
   public perf = { tilesEvery: 2, shadowEvery: 2 };
   private clock = new THREE.Clock();
@@ -433,9 +462,11 @@ export class GameEngine {
     // Spawn on South Bridge Road granite/red-brick sidewalk right between Maxwell MRT & Buddha Tooth Relic Temple!
     this.playerPos = new THREE.Vector3(-9.5, 0.12, 4.5);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    // Retina at 2x costs ~1.8x the pixels of 1.5x for little visible gain under bloom + grade.
-    this.basePixelRatio = Math.min(window.devicePixelRatio, 1.5);
+    // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
+    // multisampled Retina backbuffer costs fill rate and memory for nothing.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
+    this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);
     this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
@@ -489,6 +520,10 @@ export class GameEngine {
     this.scene.add(this.sunLight);
     this.updateSunShadowFollow();
 
+    // Graphics tier (auto by default): sets pixel ratio, post chain, shadow map, tile detail, LOD.
+    this.quality = new AdaptiveQuality(this.renderer, this.applyQuality);
+    this.quality.init();
+
     this.city = buildPhotorealisticSingapore(this.scene);
     this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);
 
@@ -496,6 +531,7 @@ export class GameEngine {
     this.dracoLoader.setDecoderPath('/draco/');
     this.gltfLoader = new GLTFLoader();
     this.gltfLoader.setDRACOLoader(this.dracoLoader);
+    this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
     const pShadow = this.makeSoftShadow(1.05, 1.05, 0.56);
     pShadow.position.y = 0.015;
@@ -545,7 +581,7 @@ export class GameEngine {
       );
       // 6 px screen-space error: same tiles on screen around Chinatown as 3, but the traversal touches
       // half as many nodes (~4200 -> ~2000), halving tiles.update() CPU.
-      tiles.errorTarget = 6;
+      tiles.errorTarget = TIER_SETTINGS[this.quality.tier].tilesErrorTarget;
       (tiles as any).loadSiblings = false;
       // Tiles are re-traversed only every other frame (see animate); keep loaded-but-offscreen tiles
       // displayable so turning the camera between traversals never shows holes.
@@ -607,7 +643,9 @@ export class GameEngine {
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
                 float h = vZbWorld.y;
-                if ((mk.g > 0.85 && h < 40.0) || (mk.g > 0.5 && h < 16.0) || (mk.g > 0.2 && h < 8.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < 6.0) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75) || h < 0.25) discard;
+                // A (replaced / cleared ground) only clips below 52 m: everything rebuilt is lower, so
+                // a tower overhanging its footprint pad keeps an intact crown instead of a torn one
+                if ((mk.g > 0.85 && h < 40.0) || (mk.g > 0.5 && h < 16.0) || (mk.g > 0.2 && h < 8.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < 6.0) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75 && h < 52.0) || h < 0.25) discard;
               }
             }`
         );
@@ -753,6 +791,14 @@ export class GameEngine {
       const M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
       const F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
 
+      // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
+      // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
+      // Gated behind ?rb while the new avatars are being verified.
+      const rb = !new URLSearchParams(location.search).has('rb') ? null : await loadRocketbox(loadGltf).catch((e) => {
+        console.warn('Rocketbox avatars unavailable', e);
+        return null;
+      });
+
       // Linear multipliers on the avatar skin texture (>1 lightens). Weighted to Chinatown's mostly Chinese
       // crowd, with Malay and Indian Singaporeans too.
       const SKIN: [number, number, number][] = [
@@ -768,6 +814,10 @@ export class GameEngine {
         // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
         // only appears as a backpacker.
         const look = isFemale || v !== 0 ? pickLook(isFemale, v, role) : null;
+        if (rb && role !== 'police') {
+          const r = rb.make(isFemale, v, look, role);
+          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true };
+        }
         const src = isFemale ? female : look?.archetype === 'tourist' && v % 2 === 0 ? maleB : maleA;
         const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
         if (look) dressHuman(model, look);
@@ -829,16 +879,16 @@ export class GameEngine {
           }
         });
         const mixer = new THREE.AnimationMixer(model);
-        return { model, mixer, clips: isFemale ? F : M, look };
+        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false };
       };
 
       // Player Character
       const player = makeHuman(false, 0);
       this.playerRoot.add(player.model);
       this.playerMixer = player.mixer;
-      this.idleAction = this.playerMixer.clipAction(M.idle);
-      this.walkAction = this.playerMixer.clipAction(M.walk);
-      this.runAction = this.playerMixer.clipAction(M.jog);
+      this.idleAction = this.playerMixer.clipAction(player.clips.idle);
+      this.walkAction = this.playerMixer.clipAction(player.clips.walk);
+      this.runAction = this.playerMixer.clipAction(player.clips.jog);
       this.idleAction.play();
       this.walkAction.play();
       this.runAction.play();
@@ -934,7 +984,7 @@ export class GameEngine {
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
         const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook');
-        this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
+        if (!h.rocketbox) this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
         const clip = ck.female ? h.clips.talk : h.clips.cook;
         const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
         this.cooks.push(m);
@@ -944,7 +994,7 @@ export class GameEngine {
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
         const h = makeHuman(st.female, st.outfit + i, (st as { attire?: Attire }).attire ? 'cook' : 'ped');
-        this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
+        if (!h.rocketbox) this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
         addPerson(h, m, clip, 'standing', st.female);
@@ -953,7 +1003,7 @@ export class GameEngine {
       // Seated diners at the hawker tables
       this.city.hawkerDiners.forEach((dn, i) => {
         const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner');
-        const root = place(h, h.clips.idle, dn.x, dn.y - 0.48, dn.z, dn.heading, false);
+        const root = place(h, h.clips.idle, dn.x, dn.y - (h.rocketbox ? 0.43 : 0.48), dn.z, dn.heading, false);
         const bones: any = {};
         root.traverse((o: any) => {
           if (!o.isBone) return;
@@ -967,7 +1017,24 @@ export class GameEngine {
       });
 
       // Conversing Sidewalk Pairs
+      // Keep idle groups on the footpath (raised kerb level), not in bus bays or on the carriageway.
+      const onFootpath = (x: number, z: number) => {
+        if (this.city.isPointBlocked(x, z, 0.4)) return false;
+        for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (this.city.getWalkableFloorY(x + dx, z + dz) < 0.08) return false;
+        return true;
+      };
       this.city.chatPairs.forEach((pair, pIdx) => {
+        if (!onFootpath(pair.x, pair.z) || !onFootpath(pair.x + 0.65, pair.z + 0.85)) {
+          search: for (let rr = 0.5; rr <= 10; rr += 0.5) {
+            for (let k = 0; k < 16; k++) {
+              const x = pair.x + Math.cos((k / 16) * Math.PI * 2) * rr, z = pair.z + Math.sin((k / 16) * Math.PI * 2) * rr;
+              if (onFootpath(x, z) && onFootpath(x + 0.65, z + 0.85)) {
+                pair = { ...pair, x, z };
+                break search;
+              }
+            }
+          }
+        }
         const y = this.city.getWalkableFloorY(pair.x, pair.z);
         const a = makeHuman(false, pair.outfitA + pIdx);
         addPerson(a, place(a, a.clips.talk, pair.x, y, pair.z, 0.6), a.clips.talk, 'chat', false);
@@ -977,11 +1044,16 @@ export class GameEngine {
 
       // Strolling Pedestrians along real sidewalk polylines, plus walkers (some in pairs) on Chinatown's
       // pedestrian malls and five-foot ways.
-      const walkSpeed = (fem: boolean) => {
-        const m = SkeletonUtils.clone((fem ? female : maleA).scene) as THREE.Object3D;
-        return measureWalkSpeed(m, new THREE.AnimationMixer(m), fem ? F.walk : M.walk);
+      // Ground speed of each walk clip (measured once on the first body that uses it).
+      const nativeWalk = new Map<THREE.AnimationClip, number>();
+      const walkSpeed = (h: ReturnType<typeof makeHuman>) => {
+        let v = nativeWalk.get(h.clips.walk);
+        if (v === undefined) {
+          v = measureWalkSpeed(h.model, h.mixer, h.clips.walk);
+          nativeWalk.set(h.clips.walk, v);
+        }
+        return v;
       };
-      const nativeWalk = { m: walkSpeed(false), f: walkSpeed(true) };
       const walkers: PolylineStrollerPath[] = [...this.city.strollerPaths];
       try {
         const roads = (await (await fetch('/data/chinatown_real.json')).json()).roads;
@@ -1010,13 +1082,14 @@ export class GameEngine {
         const g = new THREE.Group();
         const h = makeHuman(sp.female, sp.outfit + 2);
         g.add(h.model);
+        const native = walkSpeed(h);
         const walk = h.mixer.clipAction(h.clips.walk);
         walk.play();
         if (h.look) {
           // Elders amble, office workers stride; cadence matches ground speed so planted feet do not slide.
           const a = h.look.archetype;
           sp.speed *= a === 'uncle' || a === 'auntie' ? 0.8 : a === 'office' || a === 'officeF' ? 1.06 : a === 'tourist' || a === 'touristF' ? 0.88 : 1;
-          walk.timeScale = sp.speed / ((sp.female ? nativeWalk.f : nativeWalk.m) * h.look.height);
+          walk.timeScale = sp.speed / (native * h.look.height);
         }
         const sh = this.makeSoftShadow(0.95, 0.95, 0.46);
         sh.position.y = 0.015;
@@ -1311,15 +1384,18 @@ export class GameEngine {
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
         if (!(top as any).isGroup || top.name === 'shophouses' || top === this.tiles?.group || top === this.playerRoot) continue;
+        // Skinned rigs (people, drivers) mean the whole group moves; instanced meshes, points,
+        // lines and sprites are only skipped themselves (Maxwell's palms used to keep its ~680
+        // stall meshes out of batching).
         let dynamic = false;
         top.traverse((o: any) => {
-          if (o.isSkinnedMesh || o.isBone || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) dynamic = true;
+          if (o.isSkinnedMesh || o.isBone) dynamic = true;
         });
         if (dynamic) continue;
         const walk = (o: THREE.Object3D) => {
           if (excluded.has(o) || !o.visible) return;
           const m = o as THREE.Mesh;
-          if (m.isMesh && !Array.isArray(m.material) && m.frustumCulled && m.renderOrder === 0 && !m.morphTargetInfluences) {
+          if (m.isMesh && !(m as any).isInstancedMesh && !Array.isArray(m.material) && m.frustumCulled && m.renderOrder === 0 && !m.morphTargetInfluences) {
             const mat = m.material as THREE.Material;
             const g = m.geometry;
             if (!mat.transparent && g.attributes.position && g.attributes.position.count < 20000 && !g.morphAttributes.position) out.push(m);
@@ -1566,7 +1642,7 @@ export class GameEngine {
    * traffic loop and becomes a drivable vehicle spot.
    */
   /** GTA-style: take an SG Bus. It leaves the route and becomes a drivable (heavy) vehicle with a driver to pull out. */
-  private claimBus(): LiveSpotInstance | null {
+  private claimBus(forceIdx?: number): LiveSpotInstance | null {
     let best = -1;
     let bestD = Infinity;
     this.transitBuses.forEach((b, i) => {
@@ -1583,7 +1659,8 @@ export class GameEngine {
         best = i;
       }
     });
-    if (best < 0) return null;
+    if (forceIdx !== undefined) best = forceIdx;
+    if (best < 0 || !this.transitBuses[best]) return null;
     const b = this.transitBuses.splice(best, 1)[0];
     const id = `bus-${Math.round(performance.now())}`;
     const g = b.group;
@@ -1631,7 +1708,7 @@ export class GameEngine {
     return inst;
   }
 
-  private claimTrafficCar(): LiveSpotInstance | null {
+  private claimTrafficCar(forceIdx?: number): LiveSpotInstance | null {
     let best = -1;
     let bestD = 4.6;
     this.trafficVehicles.forEach((tv, i) => {
@@ -1641,7 +1718,8 @@ export class GameEngine {
         best = i;
       }
     });
-    if (best < 0) return null;
+    if (forceIdx !== undefined) best = forceIdx;
+    if (best < 0 || !this.trafficVehicles[best]) return null;
     const tv = this.trafficVehicles.splice(best, 1)[0];
     const isTaxi = tv.taxi ?? tv.path.kind.startsWith('taxi');
     const id = `traffic-car-${Math.round(performance.now())}`;
@@ -1677,6 +1755,124 @@ export class GameEngine {
     };
     this.spots.push(inst);
     return inst;
+  }
+
+  /** Player's distance (m) to a vehicle body, measured from its footprint box (half width hw, half length hl). */
+  private vehicleBoxDist(g: THREE.Object3D, hw: number, hl: number) {
+    const dx = this.playerPos.x - g.position.x, dz = this.playerPos.z - g.position.z;
+    const h = g.rotation.y;
+    const lx = dx * Math.cos(h) - dz * Math.sin(h);
+    const lz = dx * Math.sin(h) + dz * Math.cos(h);
+    return Math.hypot(Math.max(0, Math.abs(lx) - hw), Math.max(0, Math.abs(lz) - hl));
+  }
+
+  /**
+   * The vehicle the player could take right now, of any kind: parked/claimed cars, passing traffic
+   * (taxis, private cars), SG Buses and police cars. Within VEHICLE_REACH m of the body.
+   */
+  private vehicleCandidate(): { kind: 'spot' | 'traffic' | 'bus' | 'cop'; i: number; d: number; group: THREE.Object3D; inst?: LiveSpotInstance } | null {
+    if (this.activeVehicle || this.entry) return null;
+    let best: { kind: 'spot' | 'traffic' | 'bus' | 'cop'; i: number; d: number; group: THREE.Object3D; inst?: LiveSpotInstance } | null = null;
+    const consider = (kind: 'spot' | 'traffic' | 'bus' | 'cop', i: number, g: THREE.Object3D, hw: number, hl: number, inst?: LiveSpotInstance) => {
+      if (!g.visible && kind !== 'spot') return;
+      const d = this.vehicleBoxDist(g, hw, hl);
+      // Parked cars win ties with traffic queued alongside them.
+      const score = kind === 'spot' ? d - 1 : d;
+      if (d <= VEHICLE_REACH && (!best || score < best.d)) best = { kind, i, d: score, group: g, inst };
+    };
+    this.spots.forEach((inst, i) => {
+      if (inst.spot.kind !== 'vehicle' || !inst.vehicleState) return;
+      consider('spot', i, inst.vehicleState.group, inst.bus ? inst.bus.halfWid : 0.95, inst.bus ? inst.bus.halfLen : 2.3, inst);
+    });
+    this.trafficVehicles.forEach((tv, i) => consider('traffic', i, tv.group, 0.95, 2.3));
+    this.transitBuses.forEach((b, i) => consider('bus', i, b.group, b.halfWid, b.halfLen));
+    if (this.chaos) this.chaos.copGroups().forEach((g, i) => consider('cop', i, g, 0.95, 2.4));
+    return best;
+  }
+
+  /** What the on-screen vehicle prompt should say (null = nothing in reach / not on foot). */
+  public vehiclePrompt(): { verb: string; cn: string; what: string; occupied: boolean; kind: string } | null {
+    if (this.inputPaused || this.isSitting) return null;
+    const c = this.vehicleCandidate();
+    if (!c) return null;
+    if (c.kind === 'bus' || c.inst?.bus) return { verb: 'Take the bus', cn: '抢巴士', what: 'Bus Uncle', occupied: true, kind: 'bus' };
+    if (c.kind === 'cop') return { verb: 'Pull out the officer', cn: '抢警车', what: 'Police car', occupied: true, kind: 'police' };
+    let occupied: boolean;
+    let taxi: boolean;
+    if (c.kind === 'traffic') {
+      const tv = this.trafficVehicles[c.i];
+      occupied = Boolean(tv.driver);
+      taxi = tv.taxi ?? tv.path.kind.startsWith('taxi');
+    } else {
+      const sp = c.inst!.spot as ChinatownSpot & { occupied?: boolean; isTaxi?: boolean };
+      occupied = Boolean(sp.occupied);
+      taxi = Boolean(sp.isTaxi) || /taxi/i.test(sp.name) || /taxi/i.test(sp.id);
+    }
+    if (occupied) return { verb: taxi ? 'Pull out the taxi uncle' : 'Pull out the driver', cn: '抢车', what: taxi ? 'Taxi' : 'Car', occupied, kind: taxi ? 'taxi' : 'car' };
+    return { verb: 'Get in', cn: '上车', what: taxi ? 'Taxi' : 'Car', occupied, kind: taxi ? 'taxi' : 'car' };
+  }
+
+  /** F / E on foot: take whichever vehicle the prompt is showing (claims traffic, buses and police cars). */
+  private claimNearestVehicle(): LiveSpotInstance | null {
+    const c = this.vehicleCandidate();
+    if (!c) return null;
+    if (c.kind === 'spot') return c.inst ?? null;
+    if (c.kind === 'traffic') return this.claimTrafficCar(c.i);
+    if (c.kind === 'bus') return this.claimBus(c.i);
+    return this.claimCop(c.group);
+  }
+
+  /** GTA-style: steal a police car. The officer at the wheel gets pulled out; that earns a star. */
+  private claimCop(group: THREE.Object3D): LiveSpotInstance | null {
+    const got = this.chaos?.releaseCop(group);
+    if (!got) return null;
+    const g = got.group;
+    const id = `police-car-${Math.round(performance.now())}`;
+    let driverName: string | undefined;
+    if (this.makeHumanFn) {
+      const d = this.makeDriver();
+      d.dedicated = true;
+      driverName = '警察 Officer';
+      this.attachDriver(d, { group: g, wheels: got.wheels } as unknown as AmbientTrafficVehicle);
+      this.carjacks.set(id, { driver: d, tv: { group: g, wheels: got.wheels } as unknown as AmbientTrafficVehicle, name: driverName });
+    }
+    if (!g.userData.zbDoorInfo) {
+      // Police body: door proxy in its white paint, sized from the wheel track.
+      let wx = 0.83;
+      for (const w of got.wheels) wx = Math.max(wx, Math.abs(w.position.x));
+      g.userData.zbDoorInfo = { halfW: wx + 0.12, mat: new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.3, metalness: 0.1 }), y0: 0.3, y1: 0.92, roof: 1.38 };
+    }
+    this.chaos.addStars(1, 'You stole a police car!');
+    const inst: LiveSpotInstance = {
+      spot: {
+        id,
+        kind: 'vehicle',
+        name: 'Police Car',
+        cnName: '警车',
+        lat: 0,
+        lng: 0,
+        heading: g.rotation.y,
+        radius: 3,
+        vocabIds: ['che'],
+        ...(driverName ? { occupied: true, driverName } : {}),
+      } as ChinatownSpot,
+      position: g.position.clone(),
+      mesh: g as THREE.Group,
+      vehicleState: { group: g as THREE.Group, heading: g.rotation.y, speed: 0, wheels: got.wheels, headlights: [] },
+    };
+    this.spots.push(inst);
+    return inst;
+  }
+
+  /** Front door span (hinge z, length) on the driver's side, from the model's front axle when it doesn't say. */
+  private driverDoorSpan(g: THREE.Object3D) {
+    const info = g.userData.zbDoorInfo as { hingeZ?: number; len?: number } | undefined;
+    if (info?.hingeZ !== undefined) return { hingeZ: info.hingeZ, len: info.len ?? 1.15 };
+    let frontAxle = -Infinity;
+    for (const w of g.children) if (w.userData.front === true) frontAxle = Math.max(frontAxle, w.position.z);
+    // Lofted bodies: the front door runs from just behind the front wheel arch back to the B-pillar.
+    if (Number.isFinite(frontAxle)) return { hingeZ: frontAxle - 0.5, len: 1.15 };
+    return { hingeZ: 0.55, len: 1.15 };
   }
 
   // ---------------------------------------------------------------- hawker attire
@@ -1999,7 +2195,7 @@ export class GameEngine {
         return this._civCars;
       },
       playerCar: () => this.activeVehicle?.vehicleState?.group ?? null,
-      makeHuman: (female, variant) => this.makeHumanFn?.(female, variant) ?? null,
+      makeHuman: (female, variant) => this.makeHumanFn?.(female, variant, 'police') ?? null,
       audio: () => {
         try {
           if (!this.audioCtx) this.audioCtx = new AudioContext();
@@ -2151,8 +2347,8 @@ export class GameEngine {
   }
 
   /** Graphics tier: 'high' (AO 16 samples), 'medium' (AO 8 samples, default), 'low' (no AO / SMAA). */
-  public setGraphicsQuality(q: GfxQuality) {
-    this.pipeline.setQuality(q);
+  public setGraphicsQuality(q: GfxSetting) {
+    this.quality.setSetting(q);
   }
 
   public toggleTimeOfDay() {
@@ -2238,6 +2434,8 @@ export class GameEngine {
     yanked: boolean;
     from: THREE.Vector3;
     fromYaw: number;
+    /** Walk route to the door (from, corner waypoints, doorPt): round the car when starting on the far side. */
+    route: THREE.Vector3[];
     doorPt: THREE.Vector3;
     seatPt: THREE.Vector3;
     tw: number;
@@ -2270,8 +2468,7 @@ export class GameEngine {
     const body = info?.mat ?? bodyMat ?? new THREE.MeshStandardMaterial({ color: '#f5f7fa', roughness: 0.3 });
     const y0 = info ? info.y0 : 0.37, y1 = info ? info.y1 : 0.87;
     const inner = new THREE.MeshStandardMaterial({ color: '#1e1f22', roughness: 0.7 });
-    const len = info?.len ?? 1.15;
-    const hingeZ = info?.hingeZ ?? 0.55;
+    const { hingeZ, len } = this.driverDoorSpan(g);
     const pivot = new THREE.Group();
     // Driver's side is the car's right (local -x); hinge at the front edge of the door.
     pivot.position.set(-halfW + 0.02, 0, hingeZ);
@@ -2316,21 +2513,36 @@ export class GameEngine {
     }
     g.updateMatrixWorld(true);
     const info = g.userData.zbDoorInfo as { hingeZ?: number; len?: number; seat?: THREE.Vector3 } | undefined;
-    const hz = info?.hingeZ ?? 0.55, dl = info?.len ?? 1.15;
+    const span = this.driverDoorSpan(g);
+    const hz = span.hingeZ, dl = span.len;
     const doorPt = g.localToWorld(new THREE.Vector3(-door.halfW - 0.6, 0, hz - dl - 0.05));
     const seatPt = g.localToWorld((info?.seat ?? DRIVER_SEAT).clone());
     const from = this.playerPos.clone();
-    let dist = Math.hypot(doorPt.x - from.x, doorPt.z - from.z);
-    if (dist > 7) {
+    const route = [from];
+    const local = g.worldToLocal(from.clone());
+    if (local.x > -door.halfW) {
+      // Kerb / passenger side or in front/behind: jog round the nearer end of the car to the driver's side.
+      const hl = (inst.bus?.halfLen ?? 2.35) + 0.8;
+      const zc = local.z >= 0 ? hl : -hl;
+      const wx = door.halfW + 0.7;
+      if (local.x > -wx * 0.5) route.push(g.localToWorld(new THREE.Vector3(Math.max(local.x, wx), 0, zc)));
+      route.push(g.localToWorld(new THREE.Vector3(-wx, 0, zc)));
+    }
+    route.push(doorPt);
+    let dist = 0;
+    for (let i = 1; i < route.length; i++) dist += Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z);
+    if (dist > 9) {
       // Too far to walk convincingly (teleports, dev hooks): start right next to the door.
       from.set(doorPt.x - Math.sin(vs.heading) * 1.2, from.y, doorPt.z - Math.cos(vs.heading) * 1.2);
+      route.length = 0;
+      route.push(from, doorPt);
       dist = 1.2;
     }
-    const tw = Math.max(0.25, Math.min(0.7, dist / 3.4));
+    const tw = Math.max(0.25, Math.min(route.length > 2 ? 1.8 : 0.7, dist / (route.length > 2 ? 4.5 : 3.4)));
     const tClimb = tw + (driver ? 0.95 : 0.32);
     this.entry = {
       inst, t0: performance.now(), door, driver, driverName, yanked: false,
-      from, fromYaw: this.playerYaw, doorPt, seatPt, tw, tClimb, tEnd: tClimb + 0.85,
+      from, fromYaw: this.playerYaw, route, doorPt, seatPt, tw, tClimb, tEnd: tClimb + 0.85,
     };
     this.activeVehicle = inst;
     vs.speed = 0;
@@ -2406,11 +2618,25 @@ export class GameEngine {
     if (t < e.tw) {
       // Walk (or jog) to the driver's door.
       const k = smooth(t / e.tw);
-      this.playerPos.set(e.from.x + (e.doorPt.x - e.from.x) * k, 0, e.from.z + (e.doorPt.z - e.from.z) * k);
-      const walkYaw = Math.atan2(e.doorPt.x - e.from.x, e.doorPt.z - e.from.z);
-      const target = k > 0.7 ? doorYaw : walkYaw;
+      // Position along the route polyline at fraction k of its length.
+      const R = e.route;
+      let total = 0;
+      for (let i = 1; i < R.length; i++) total += Math.hypot(R[i].x - R[i - 1].x, R[i].z - R[i - 1].z);
+      let want = k * total;
+      let seg = 1;
+      for (; seg < R.length - 1; seg++) {
+        const l = Math.hypot(R[seg].x - R[seg - 1].x, R[seg].z - R[seg - 1].z);
+        if (want <= l) break;
+        want -= l;
+      }
+      const a = R[seg - 1], b = R[seg];
+      const sl = Math.max(1e-4, Math.hypot(b.x - a.x, b.z - a.z));
+      const u = Math.min(1, want / sl);
+      this.playerPos.set(a.x + (b.x - a.x) * u, 0, a.z + (b.z - a.z) * u);
+      const walkYaw = Math.atan2(b.x - a.x, b.z - a.z);
+      const target = k > 0.85 || (R.length === 2 && k > 0.7) ? doorYaw : walkYaw;
       this.playerYaw += wrapAngle(target - this.playerYaw) * Math.min(1, dt * 12);
-      this.setLocoState('walk');
+      this.setLocoState(R.length > 2 ? 'run' : 'walk');
     } else if (t < e.tClimb) {
       this.playerPos.set(e.doorPt.x, 0, e.doorPt.z);
       this.playerYaw += wrapAngle(doorYaw - this.playerYaw) * Math.min(1, dt * 12);
@@ -2836,8 +3062,7 @@ export class GameEngine {
       return;
     }
     if (code === 'F8') {
-      const order: GfxQuality[] = ['medium', 'high', 'low'];
-      this.setGraphicsQuality(order[(order.indexOf(this.pipeline.quality) + 1) % order.length]);
+      showQualityToast(this.quality.cycle());
       return;
     }
     if (this.inputPaused) {
@@ -2864,7 +3089,7 @@ export class GameEngine {
         this.exitVehicle();
         return;
       }
-      const car = this.findNearestByKind('vehicle') ?? this.claimTrafficCar() ?? this.claimBus();
+      const car = this.claimNearestVehicle();
       if (car) {
         this.callbacks.onInteractRequest(car.spot);
         return;
@@ -2887,8 +3112,8 @@ export class GameEngine {
         return;
       }
       // E also gets you into a car when one is right next to you (no need to remember F).
-      const carE = this.findNearestByKind('vehicle');
-      if (carE && Math.hypot(carE.vehicleState!.group.position.x - this.playerPos.x, carE.vehicleState!.group.position.z - this.playerPos.z) < 3.6) {
+      const carE = this.claimNearestVehicle();
+      if (carE) {
         this.callbacks.onInteractRequest(carE.spot);
         return;
       }
@@ -3228,20 +3453,24 @@ export class GameEngine {
     const cp = cam.position;
     const sphere = this._lodSphere;
     const now = performance.now();
+    // From a moving car pedestrians read only up close: draw (and shadow) them over a shorter range.
+    const drive = this.activeVehicle ? 0.6 : 1;
+    const hideDist = this.peopleHideDist * drive;
+    const shadowDist = this.peopleShadowDist * drive;
     for (const p of this.people) {
       const o = p.obj;
       const dx = o.position.x - cp.x, dy = o.position.y - cp.y, dz = o.position.z - cp.z;
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const engaged = p === this.engaged || p === this.nearPerson || p.shakeUntil > now;
       let vis = engaged;
-      if (!vis && d < PEOPLE_HIDE_DIST) {
+      if (!vis && d < hideDist) {
         sphere.center.set(o.position.x, o.position.y + 0.9, o.position.z);
         vis = this._frustum.intersectsSphere(sphere);
       }
       if (o.visible !== vis) o.visible = vis;
       p.animAcc = (p.animAcc ?? 0) + dt;
       if (!vis) continue;
-      const shadow = d < PEOPLE_SHADOW_DIST;
+      const shadow = d < shadowDist;
       if (shadow !== p.lodShadow && p.lodMeshes) {
         for (const m of p.lodMeshes) m.castShadow = shadow;
         p.lodShadow = shadow;
@@ -3345,7 +3574,9 @@ export class GameEngine {
     for (const tv of this.trafficVehicles) {
       const lookAhead = samplePolyline(tv.path.points, tv.path.cumLengths, tv.dist + 7.5);
       const distToPlayer = Math.hypot(lookAhead.x - this.playerPos.x, lookAhead.z - this.playerPos.z);
-      let target = distToPlayer < 6.0 && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
+      // Brake for a player ahead in the lane, or right alongside (about to open the door).
+      const alongside = !this.activeVehicle && this.vehicleBoxDist(tv.group, 0.95, 2.3) < 1.4;
+      let target = (distToPlayer < 6.0 || alongside) && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
       // Follow the vehicle ahead (queues behind buses at stops).
       const gap = this.laneGap(tv.path.points, tv.path.totalLength, tv.dist, 2.4, tv);
       target = Math.min(target, Math.max(0, (gap - 2.0) * 1.1));
@@ -3669,37 +3900,9 @@ export class GameEngine {
   private _camDesired = new THREE.Vector3();
   private _camLook = new THREE.Vector3();
 
-  private setResScale(scale: number, now: number) {
-    this.resScale = scale;
-    this.resLastChange = now;
-    const pr = this.basePixelRatio * scale;
-    this.renderer.setPixelRatio(pr);
-    this.pipeline.setPixelRatio(pr);
-    // Under frame-time pressure AO is the first thing to go; it returns with full resolution.
-    this.pipeline.setUnderPressure(scale < 1);
-  }
-
-  /**
-   * Drop to 0.75 resolution when frames stay slower than ~22 ms; periodically try full resolution
-   * again (vsync hides headroom), backing off if it is still too slow.
-   */
+  /** Auto graphics quality: resolution, then tier, follow sustained frame time (adaptiveQuality.ts). */
   private updateAdaptiveResolution(rawDt: number, now: number) {
-    if (rawDt > 0.1) return; // tab switch / hitch: not representative
-    this.frameAccum += rawDt;
-    this.frameCount++;
-    if (now - this.resWindowStart < 1000) return;
-    const avgMs = (this.frameAccum / Math.max(1, this.frameCount)) * 1000;
-    this.frameAccum = 0;
-    this.frameCount = 0;
-    this.resWindowStart = now;
-    if (now - this.resLastChange < 2500) return;
-    if (this.resScale === 1 && avgMs > 22) {
-      // Came straight back down after a retry: wait longer before the next one.
-      if (now - this.resLastChange < 6000) this.resRetryMs = Math.min(this.resRetryMs * 2, 60000);
-      this.setResScale(0.75, now);
-    } else if (this.resScale < 1 && (avgMs < 13 || now - this.resLastChange > this.resRetryMs)) {
-      this.setResScale(1, now);
-    }
+    this.quality.frame(rawDt, now, Boolean(this.loadMarks.warm));
   }
 
   private updateCamera(dt: number) {
@@ -3948,7 +4151,9 @@ export class GameEngine {
       this.lastShadowZ = st.z;
     }
 
+    this.quality.beginGpu();
     this.pipeline.render(elapsed);
+    this.quality.endGpu();
     this.emitTelemetry(now);
   };
 

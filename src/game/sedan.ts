@@ -5,7 +5,7 @@
 // merged coarse body plus wheels.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SPECS, getBodyMaterial, getStyle, glassMaterial, paletteMaterial, setBodyLamps, shadowProxy, shellMaterial, wheelGeometry } from './carModels';
+import { SPECS, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, sequentialIndex, setBodyLamps, wheelGeometry } from './carModels';
 
 export type CarStyle = 'sedan' | 'suv' | 'prius';
 export type CarLivery = 'private' | 'cdg' | 'cdg_yellow';
@@ -41,7 +41,7 @@ const signMats = new Map<string, THREE.Material>();
 
 const FLEET_COLOR: Record<Exclude<CarLivery, 'private'>, string> = {
   cdg: '#1f6ee8',
-  cdg_yellow: '#f6dc00',
+  cdg_yellow: '#f7d000',
 };
 
 function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -141,7 +141,7 @@ function getSign(sign: TaxiSign, yellow = false) {
   return m;
 }
 
-function plateTexture(text: string, style: 'black' | 'wy') {
+export function plateTexture(text: string, style: 'black' | 'wy') {
   return canvasTex(256, 128, (ctx) => {
     const draw = (y: number, bg: string, fg: string) => {
       ctx.fillStyle = bg;
@@ -182,24 +182,18 @@ export function buildSedan(o: SedanOptions): SedanParts {
     list?.push(m);
     return m;
   };
-  // Detailed body (glass cut out, cabin behind it) near; one merged coarse shell far away.
-  add(st.near, bodyMat, false, near);
-  add(st.paintParts, bodyMat, false, near);
-  group.add(shadowProxy(st));
+  // Detailed body (glass cut out, cabin behind it, painted parts and the roof sign base merged in)
+  // near; the coarse body far away. The coarse body is also the shadow caster at every distance.
+  add(taxi ? taxiBody(o.style) : st.near, bodyMat, false, near);
   const glass = add(st.glass, glassMaterial(), false, near);
   glass.renderOrder = 1;
-  add(st.shell, shellMaterial(), false, near);
   add(st.trim, paletteMaterial(), false, near);
-  const farBody = add(st.far, bodyMat, false);
-  farBody.visible = false;
+  const farBody = lodShadowBody(st.far, bodyMat);
+  group.add(farBody);
   far.push(farBody);
   const detail: THREE.Object3D[] = [];
   const small: THREE.Object3D[] = [];
-  if (taxi) {
-    const sg = signGeometry(o.style);
-    near.push(add(sg.base, bodyMat));
-    near.push(add(sg.face, getSign(o.sign ?? 'TAXI', o.livery === 'cdg_yellow')));
-  }
+  if (taxi) near.push(add(signGeometry(o.style).face, getSign(o.sign ?? 'TAXI', o.livery === 'cdg_yellow')));
   // Number plates on both ends.
   const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(o.plate, o.plateStyle ?? 'black'), roughness: 0.35, metalness: 0.1 });
   add(plateGeometry(o.style), plateMat);
@@ -232,6 +226,14 @@ export function setCarLamps(night: boolean) {
 
 const signGeos = new Map<CarStyle, { base: THREE.BufferGeometry; face: THREE.BufferGeometry }>();
 /** Slim roof sign in the body colour (uv on plain paint), LED face on both ends. */
+const taxiBodies = new Map<CarStyle, THREE.BufferGeometry>();
+/** Near body with the roof sign base merged in (same material, one draw call). */
+function taxiBody(style: CarStyle) {
+  let g = taxiBodies.get(style);
+  if (!g) taxiBodies.set(style, (g = mergeGeometries([getStyle(style).near, sequentialIndex(signGeometry(style).base)])!));
+  return g;
+}
+
 function signGeometry(style: CarStyle) {
   let s = signGeos.get(style);
   if (s) return s;
@@ -272,7 +274,7 @@ function signGeometry(style: CarStyle) {
 }
 
 const plateGeos = new Map<CarStyle, THREE.BufferGeometry>();
-function plateGeometry(style: CarStyle) {
+export function plateGeometry(style: CarStyle) {
   let g = plateGeos.get(style);
   if (g) return g;
   const spec = SPECS[style];

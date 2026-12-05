@@ -15,6 +15,8 @@ import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
 import { Bubble, ContextBubble } from './components/ContextBubble';
+import { VehiclePrompt } from './components/VehiclePrompt';
+import { IdleWordCard } from './components/HeadCard';
 import { SHOP_SIGNS } from './game/shophouses';
 import { SHOPS } from './game/shopfrontArt';
 import {
@@ -347,7 +349,7 @@ export default function App() {
   );
 
   const handleInteractRef = useRef<(spot: ChinatownSpot) => void>(() => {});
-  const handleBlockedRef = useRef<(action: 'walk' | 'run' | 'drive') => void>(() => {});
+  const handleBlockedRef = useRef<(action: 'walk' | 'run' | 'drive', autoRecord?: boolean) => void>(() => {});
 
   const openQuiz = (q: QuizDef, onDone: (ok: boolean, index?: number) => void) => setQuiz({ ...q, onDone });
 
@@ -837,7 +839,7 @@ export default function App() {
     });
   };
 
-  handleBlockedRef.current = (action: 'walk' | 'run' | 'drive') => {
+  handleBlockedRef.current = (action: 'walk' | 'run' | 'drive', autoRecord?: boolean) => {
     if (busy()) return;
     const mapId = action === 'walk' ? 'zou' : action === 'run' ? 'pao' : 'che';
     const item = VOCAB_MAP[mapId];
@@ -848,6 +850,7 @@ export default function App() {
       cnName: '',
       vocabIds: [mapId],
       forcedVocabId: mapId,
+      autoRecord,
     });
   };
 
@@ -871,10 +874,13 @@ export default function App() {
       engine.playSuccessChime();
     };
     progression.emitAll();
-    progression.objective('Say 走 zǒu to start walking', '走', null);
     try {
       const e = engine as any;
-      if (e.scene) hanziRef.current = new HanziCollection(e.scene, (x: number, z: number) => (typeof e.floorY === 'function' ? e.floorY(x, z) : 0));
+      if (e.scene) hanziRef.current = new HanziCollection(
+          e.scene,
+          (x: number, z: number) => (typeof e.floorY === 'function' ? e.floorY(x, z) : 0),
+          e.city?.isPointBlocked ? (x: number, z: number) => e.city.isPointBlocked(x, z, 0) : undefined
+        );
     } catch {
       hanziRef.current = null;
     }
@@ -1012,6 +1018,8 @@ export default function App() {
       /** Current contextual prompt (world bubble), and pressing its R / G action. */
       bubble: () => {
         const c = ctxRef.current;
+        const vp = c ? null : engineRef.current?.vehiclePrompt();
+        if (vp) return { id: `vehicle-${vp.kind}`, title: vp.what, muted: undefined, lines: [`F ${vp.verb} ${vp.cn}`], r: false, g: false };
         return c ? { id: c.bubble.id, title: c.bubble.title, muted: c.bubble.muted, lines: c.bubble.lines.map((l) => `${l.key} ${l.verb} ${l.hanzi ?? ''} ${l.rest ?? ''}`.trim()), r: Boolean(c.r), g: Boolean(c.g) } : null;
       },
       r: () => (ctxRef.current?.r ? (ctxRef.current.r(), 'ok') : 'no r'),
@@ -1271,8 +1279,7 @@ export default function App() {
     let hl: string | undefined;
     const live = fareRef.current;
     if (progressionMode === 'speak-unlock' && !unlocked.zou) {
-      text = 'Say 走 zǒu to start walking';
-      hl = '走';
+      // The 走 gate is the word card above the player's head; no objective line.
     } else if (live) {
       const d = Math.round(Math.hypot(live.x - t.x, live.z - t.z) / 10) * 10;
       text = `Fare: drive to ${live.dest.name} · ${live.dest.hanzi} (${d} m)`;
@@ -1786,10 +1793,11 @@ export default function App() {
           };
         }
       }
-    } else {
+    } else if (!eng.vehiclePrompt()) {
+      // Next to a vehicle, the head-height VehiclePrompt is the only prompt.
       const n = t.nearest;
       const spot = n ? eng.getSpotById(n.id) : undefined;
-      if (n && spot && !(spot.kind === 'vehicle' && (spot.occupied || nearPerson))) {
+      if (n && spot && spot.kind !== 'vehicle') {
         const p = eng.spotXZ(n.id);
         const anchor = p ? { x: p.x, y: n.kind === 'vehicle' ? 1.9 : 2.5, z: p.z } : null;
         const who = short(n.name);
@@ -1949,6 +1957,10 @@ export default function App() {
         <>
         {/* CONTEXT PROMPT: pinned over whoever / whatever you can act on right now */}
         {ctx && <ContextBubble key={ctx.bubble.id} engine={engineRef.current} bubble={ctx.bubble} />}
+        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen)} />
+        {progressionMode === 'speak-unlock' && !unlocked.zou && !quiz && !phoneOpen && (
+          <IdleWordCard hanzi="走" pinyin="zǒu" english={VOCAB_MAP.zou.english} onListen={() => playMandarinPronunciation('走', 'zǒu')} onSpeak={() => handleBlockedRef.current('walk', true)} />
+        )}
         {dirCall && (
           <div
             key={dirCall.key}
@@ -1988,30 +2000,6 @@ export default function App() {
             </div>
           ) : null}
 
-          {progressionMode === 'speak-unlock' && !unlocked.zou && (
-            <div
-              className="px-3.5 py-3 space-y-2"
-              style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
-            >
-              <div className="text-xs text-zinc-100">
-                Say <span className="font-cn text-base font-bold text-white">走</span> (zǒu) to unlock walking.
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => playMandarinPronunciation('走', 'zǒu')}
-                  className="px-2.5 py-1 bg-white/10 hover:bg-white/15 text-[11px] text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" /> Listen
-                </button>
-                <button
-                  onClick={() => handleBlockedRef.current('walk')}
-                  className="px-3 py-1 bg-white text-black text-[11px] font-semibold cursor-pointer"
-                >
-                  Speak 走
-                </button>
-              </div>
-            </div>
-          )}
         </div>
         </>
       )}

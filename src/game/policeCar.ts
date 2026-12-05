@@ -1,13 +1,16 @@
-// Singapore Police Force Next-Generation Fast Response Car (a white compact SUV of the Hyundai
-// Tucson / Toyota RAV4 class), on the lofted body system (carModels.ts): white paint, two rows
-// of blue/white checks over a red band along the lower doors, POLICE on the doors, bonnet and
-// tailgate, crest on the rear wing, and a red/blue roof light bar. Geometry, textures and
-// materials are shared across the pool; the lens materials are per car so each flashes on its own.
+// Singapore Police Force Fast Response Car: a white Hyundai Elantra (MD) saloon on the lofted body
+// system (carModels.ts), in the SPF livery: navy bands sweeping over the bonnet, red-orange
+// slashes across the bumper corners, navy / red-orange chevrons over the rear quarters, POLICE on
+// the front doors and bonnet, the police crest on the rear doors, black plates, and a blue / white /
+// red roof light bar with an antenna and camera dome. Geometry, textures and materials are shared
+// across the pool; the lens materials are per car so each flashes on its own beat.
 import * as THREE from 'three';
-import { createPlateTexture } from './pbrTextures';
-import { getBodyMaterial, getStyle, glassMaterial, paletteMaterial, shadowProxy, shellMaterial, wheelGeometry } from './carModels';
+import { plateGeometry, plateTexture } from './sedan';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, wheelGeometry } from './carModels';
 
 const WHITE = '#f3f5f7';
+const STYLE = 'sedan' as const;
 
 export interface PoliceCarParts {
   group: THREE.Group;
@@ -20,8 +23,12 @@ export interface PoliceCarParts {
 }
 
 let shared: {
+  /** Chrome bar base + antenna (bar space). */
   barBase: THREE.BufferGeometry;
   barLens: THREE.BufferGeometry;
+  /** White centre lens + camera dome (bar space). */
+  barMid: THREE.BufferGeometry;
+  whiteLens: THREE.Material;
   barMat: THREE.Material;
   shadow: THREE.BufferGeometry;
   shadowMat: THREE.Material;
@@ -30,7 +37,7 @@ let shared: {
 
 function getShared() {
   if (shared) return shared;
-  const st = getStyle('suv');
+  const st = getStyle(STYLE);
   const spec = st.shape.spec;
   const c = document.createElement('canvas');
   c.width = 64;
@@ -56,10 +63,25 @@ function getShared() {
   plate.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   plate.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   plate.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  // Bar space: the bar sits at (0, barY, -0.35) turned by pi, so car (x, y, z) -> (-x, y - barY, -(z + 0.35)).
+  const barY = st.shape.section(-0.35).yT + 0.025;
+  const toBar = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(-x, y - barY, -(z + 0.35));
+  const strip = (g: THREE.BufferGeometry) => {
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    return g.index ? g.toNonIndexed() : g;
+  };
   shared = {
-    barBase: new THREE.BoxGeometry(1.15, 0.06, 0.28),
-    barLens: new THREE.BoxGeometry(0.52, 0.1, 0.24),
-    barMat: new THREE.MeshStandardMaterial({ color: '#1c2430', roughness: 0.45, metalness: 0.3 }),
+    barBase: mergeGeometries([
+      strip(new THREE.BoxGeometry(1.16, 0.035, 0.25)),
+      strip(toBar(new THREE.CylinderGeometry(0.004, 0.006, 0.2, 5), -0.3, st.shape.section(-0.65).yT + 0.1, -0.65)),
+    ])!,
+    barLens: new THREE.BoxGeometry(0.42, 0.075, 0.22),
+    barMid: mergeGeometries([
+      strip(new THREE.BoxGeometry(0.3, 0.07, 0.21).translate(0, 0.045, 0)),
+      strip(toBar(new THREE.SphereGeometry(0.07, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0.25, st.shape.section(-0.75).yT - 0.005, -0.75)),
+    ])!,
+    whiteLens: new THREE.MeshPhysicalMaterial({ color: '#d4d9de', roughness: 0.12, clearcoat: 1, emissive: '#ffffff', emissiveIntensity: 0.05 }),
+    barMat: new THREE.MeshStandardMaterial({ color: '#b9c0c7', roughness: 0.2, metalness: 1 }),
     shadow: new THREE.PlaneGeometry(2.3, 4.9).rotateX(-Math.PI / 2),
     shadowMat: new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
     plate,
@@ -69,9 +91,9 @@ function getShared() {
 
 export function buildPoliceCar(plate: string): PoliceCarParts {
   const s = getShared();
-  const st = getStyle('suv');
+  const st = getStyle(STYLE);
   const spec = st.shape.spec;
-  const body = getBodyMaterial('suv', 'police', WHITE);
+  const body = getBodyMaterial(STYLE, 'police', WHITE);
   const group = new THREE.Group();
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = false) => {
     const o = new THREE.Mesh(g, m);
@@ -81,18 +103,17 @@ export function buildPoliceCar(plate: string): PoliceCarParts {
     return o;
   };
   mesh(st.near, body);
-  mesh(st.paintParts, body);
-  group.add(shadowProxy(st));
+  // coarse body: shadow caster (no colour) - the police car is always shown in full detail
+  group.add(lodShadowBody(st.far, body));
   mesh(st.glass, glassMaterial()).renderOrder = 1;
-  mesh(st.shell, shellMaterial());
   mesh(st.trim, paletteMaterial());
   const shadow = mesh(s.shadow, s.shadowMat);
   shadow.position.y = 0.02;
   shadow.receiveShadow = false;
-  mesh(s.plate, new THREE.MeshBasicMaterial({ map: createPlateTexture(plate) }));
+  mesh(plateGeometry(STYLE), new THREE.MeshStandardMaterial({ map: plateTexture(plate, 'black'), roughness: 0.35, metalness: 0.1 }));
 
   const wheels: THREE.Object3D[] = [];
-  const wg = wheelGeometry(spec.wheelR, 'five');
+  const wg = wheelGeometry(spec.wheelR, 'twin');
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = new THREE.Mesh(wg, paletteMaterial());
@@ -105,18 +126,21 @@ export function buildPoliceCar(plate: string): PoliceCarParts {
     }
   }
 
-  // Roof light bar (lens materials are per car so each flashes on its own beat).
+  // Roof light bar: blue on the driver's (right, -x) side, white centre, red on the left. The bar
+  // is turned round so its local -x (where the chase code hangs the red glow) is the car's left.
   const bar = new THREE.Group();
-  const barY = st.shape.section(-0.1).yT + 0.03;
-  bar.position.set(0, barY, -0.1);
+  const barY = st.shape.section(-0.35).yT + 0.025;
+  bar.position.set(0, barY, -0.35);
+  bar.rotation.y = Math.PI;
   bar.add(new THREE.Mesh(s.barBase, s.barMat));
-  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.02, 0.02) });
-  const blue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.05, 0.4) });
+  // tinted lenses: dark red / dark navy until the chase code flashes them
+  const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.22, 0.02, 0.025) });
+  const blue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.04, 0.2) });
   const lr = new THREE.Mesh(s.barLens, red);
-  lr.position.set(-0.29, 0.075, 0); // red on the driver's (right-hand) side is local -x
+  lr.position.set(-0.37, 0.05, 0);
   const lb = new THREE.Mesh(s.barLens, blue);
-  lb.position.set(0.29, 0.075, 0);
-  bar.add(lr, lb);
+  lb.position.set(0.37, 0.05, 0);
+  bar.add(lr, lb, new THREE.Mesh(s.barMid, s.whiteLens));
   group.add(bar);
   return { group, wheels, red, blue, barY, bar };
 }

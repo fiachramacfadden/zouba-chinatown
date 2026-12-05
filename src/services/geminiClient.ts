@@ -15,7 +15,9 @@ export interface SpeechEvalResult {
   modelUsed?: string;
   latencyMs?: number;
   /** Per-syllable verdicts from the server tone check. */
-  syllables?: { hanzi: string; target: string; heard: string | null; issue: 'ok' | 'tone' | 'sound' | 'missing' }[];
+  syllables?: { hanzi: string; target: string; heard: string | null; issue: 'ok' | 'tone' | 'sound' | 'near' | 'missing' }[];
+  /** The learner's measured pitch track (client-side), for drawing their contour against the target. */
+  pitch?: { f0: number[]; rms: number[]; speakerF0?: number };
 }
 
 /** Play raw 16-bit signed little-endian PCM (24kHz) returned by Gemini Audio / TTS */
@@ -203,7 +205,8 @@ export async function evaluateSpokenMandarin(params: {
   if (!res.ok) {
     throw new Error('Speech evaluation request failed');
   }
-  return res.json();
+  const out = (await res.json()) as SpeechEvalResult;
+  return pitch ? { ...out, pitch } : out;
 }
 
 export async function fetchNpcChat(params: {

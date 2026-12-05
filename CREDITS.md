@@ -54,3 +54,12 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 No extra model files are used for crowd variety. Clothing prints (floral, batik, stripes, checks, jersey),
 hairstyles (bob, bun, ponytail, perm, tudung), glasses and props (phones, totes, plastic bags, umbrellas,
 backpacks, lanyards, market trolleys) are generated in code in `src/game/peopleLook.ts`.
+
+## Street trees and shrubs (public/textures/foliage/*)
+
+Leaf-cluster atlases composited from [ambientCG](https://ambientcg.com) leaf scans, licensed CC0 1.0 (public domain): [Leaf001](https://ambientcg.com/view?id=Leaf001) colour and opacity maps, tinted, scaled and scattered on drawn twigs into 2x2 atlases of 512 px sprays. The ixora flower heads are drawn procedurally.
+
+| File | Source asset | Used for |
+|---|---|---|
+| raintree_atlas.png | [Leaf001](https://ambientcg.com/view?id=Leaf001) | rain tree and angsana canopies (greenery.ts / foliage.ts) |
+| shrub_atlas.png | [Leaf001](https://ambientcg.com/view?id=Leaf001) | median shrubs, red ixora, Buddha Tooth forecourt planters |

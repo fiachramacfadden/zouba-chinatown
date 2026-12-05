@@ -408,6 +408,8 @@ const HeadPrompt: React.FC = () => {
       const h = (window as unknown as { __zbHead?: { x: number; y: number; visible: boolean } }).__zbHead;
       const el = boxRef.current;
       if (el) {
+        // The word card above the head already says this; never show both.
+        el.style.visibility = document.getElementById('head-card') ? 'hidden' : 'visible';
         const ok = h && h.visible;
         const x = ok ? h!.x : window.innerWidth / 2;
         const y = ok ? h!.y : window.innerHeight * 0.4;

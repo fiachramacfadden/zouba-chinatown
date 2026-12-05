@@ -88,6 +88,14 @@ export interface BodySpec {
 }
 
 export const TA = 0.46;
+
+/** Exponent of the top-segment parameter remap for a section exponent n. */
+export const topPow = (n: number) => 1 + (n / 2 - 1) * 0.75;
+
+/** Convert a top-segment t to the angle-linear t (theta / (pi / 2) * TA) used by region maps. */
+export function linearT(n: number, t: number) {
+  return t >= TA ? t : TA * Math.pow(t / TA, topPow(n));
+}
 export const TB = 0.9;
 
 export interface Section {
@@ -156,7 +164,9 @@ export function makeShape(spec: BodySpec): BodyShape {
   };
   const point = (s: Section, t: number, out: { x: number; y: number }) => {
     if (t <= TA) {
-      const th = (t / TA) * (Math.PI / 2);
+      // Remap so texels / vertices spread evenly across the flat top instead of bunching at the
+      // centreline (the superellipse races outward near theta = 0).
+      const th = (Math.PI / 2) * Math.pow(t / TA, topPow(s.nT));
       const e = 2 / s.nT;
       out.x = s.hB * Math.pow(Math.sin(th), e);
       out.y = s.yB + (s.yT - s.yB) * Math.pow(Math.max(0, Math.cos(th)), e);
@@ -290,6 +300,8 @@ export interface Layer {
   emissive?: ImageData;
   /** Default ORM where `orm` is not given (blended by colour alpha). */
   defOrm: Orm;
+  /** Skip texels whose normal points up more than this (keeps side livery off bonnets and lids). */
+  maxNy?: number;
 }
 
 /**
@@ -441,6 +453,7 @@ export function bake(inp: BakeInput): BakedTextures {
             la = side > 0 ? -zd : zd;
             lb = y;
           } else if (L.kind === 'belt') {
+            if (L.maxNy !== undefined && ny > L.maxNy) continue;
             la = bs;
             lb = y;
           } else {

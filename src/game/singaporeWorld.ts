@@ -10,7 +10,6 @@ import { buildPagodaStalls, buildRoadGreenery } from './greenery';
 import { buildLandmarks, isLandmarkSite } from './landmarks';
 
 import {
-  createHeritagePlaqueTexture,
   createStreetSignTexture,
 } from './pbrTextures';
 import {
@@ -968,7 +967,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       // Every other low-rise block in the play area (markets, clan halls, institutional blocks,
       // podiums) is rebuilt procedurally as well: up close their photogrammetry is a melted shell.
-      // Only towers / slabs over 25 m and the two hero temples keep their Google tiles.
+      // Only towers / slabs over 45 m and the two hero temples keep their Google tiles.
       const plainSrc = new Set<[number, number][]>();
       {
         const shopSrc = new Set(shopLayer.replacedSrc);
@@ -977,8 +976,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           .map(([, hh]) => hh.p);
         const list = data.buildings.filter((b) => {
           if (shopSrc.has(b.p) || b.p.length < 3) return false;
-          // towers keep their tiles; temples (e.g. Sri Layan Sithi Vinayagar's 38 m gopuram tag) do not
-          if ((b.h || 12) > 25 && !(b.n && /temple|vinayagar/i.test(b.n))) return false;
+          // towers keep their tiles; mid-rise blocks up to 40 m are rebuilt too (their scanned upper
+          // floors float as smeared shells over a podium; up to 45 m), as are temples (Sri Layan Sithi Vinayagar's 38 m gopuram tag)
+          if ((b.h || 12) > 45 && !(b.n && /temple|vinayagar/i.test(b.n))) return false;
           if (Math.hypot(b.c[0], b.c[1]) > PLAIN_RADIUS) return false;
           const m = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return false;
@@ -1146,37 +1146,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       const spineStats = buildCumLengths(sbMainSpine);
 
-      // Red Chinatown Heritage Gateway Arch at Pagoda Street Mouth (08_sb_mariamman_road.jpg!)
-      {
-        const arch = new THREE.Group();
-        arch.position.set(-108.5, 0, 194.5);
-        arch.rotation.y = -0.52;
-        const archRed = new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.42 });
-        const archGold = new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.7, roughness: 0.3 });
-
-        for (const pz of [-4.2, 4.2]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.62, 6.2, 0.62), archRed);
-          post.position.set(0, 3.1, pz);
-          post.castShadow = true;
-          arch.add(post);
-        }
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.92, 9.6), archRed);
-        lintel.position.set(0, 6.1, 0);
-        arch.add(lintel);
-
-        const plaque = createHeritagePlaqueTexture('宝塔街 · 牛车水', 'PAGODA STREET · CHINATOWN', '#7f1d1d', '#fde68a');
-        const pMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.86, 0.72, 4.6),
-          new THREE.MeshStandardMaterial({ map: plaque })
-        );
-        pMesh.position.set(0, 6.12, 0);
-        arch.add(pMesh);
-
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.32, 10.6), archGold);
-        roof.position.set(0, 6.72, 0);
-        arch.add(roof);
-        scene.add(arch);
-      }
 
       // --- STEP D: AUTHENTIC SINGAPORE STREETLAMPS (BOTH LTA GALVANIZED LED & CHINATOWN HANGING CARRIAGE LANTERN!) ---
       const galvSteelMat = new THREE.MeshStandardMaterial({ color: '#9ca3af', metalness: 0.76, roughness: 0.3 });
@@ -1358,10 +1327,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Signature giant Angsana tree right beside Maxwell Food Centre (01_maxwell_front.jpg center!)
       spawnPhotorealisticAngsanaTree(-22.0, -18.5, 1.75, 7);
       const treePlacements: [number, number, number][] = [
-        [-4.5, 34.0, 1.1],
+        // (-4.5, 34) sat on the Buddha Tooth steps and (-132, 236) inside Masjid Jamae: removed
         [-32.5, 74.0, 1.08],
         [-74.0, 142.0, 1.1],
-        [-132.0, 236.0, 1.12],
         [-38.0, 26.0, 1.02],
         [-92.0, 122.0, 1.1],
       ];
@@ -1389,24 +1357,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const neaGreenMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.55 });
       const hydrantRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', metalness: 0.35, roughness: 0.4 });
 
-      for (let d = 240; d < 355; d += 5.2) {
-        const s = samplePolyline(sbMainSpine, spineStats.cumLengths, d);
-        const nx = -Math.cos(s.heading);
-        const nz = Math.sin(s.heading);
-        const rg = new THREE.Group();
-        rg.position.set(s.x + nx * 6.1, 0.12, s.z + nz * 6.1);
-        rg.rotation.y = s.heading;
-
-        const top = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 4.9), darkGreenIron);
-        top.position.y = 0.92;
-        rg.add(top);
-        for (let bz = -2.2; bz <= 2.2; bz += 0.55) {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.92, 6), darkGreenIron);
-          bar.position.set(0, 0.46, bz);
-          rg.add(bar);
-        }
-        scene.add(rg);
-      }
+      // (The dark cast-iron kerb railings on South Bridge Rd's west side, spine d 240–355, were
+      // removed: Street View along that stretch shows an open kerb with bollards and cycle racks.)
+      void darkGreenIron;
 
       // Red Fire Hydrant & Green NEA Bins outside Maxwell MRT Exit 2 & Buddha Tooth (exact match to 02_south_bridge_ne.jpg!)
       for (const [hx, hz] of [[-16.2, 12.2], [-62.0, 108.0]]) {

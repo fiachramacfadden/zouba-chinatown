@@ -441,11 +441,93 @@ function buildTemplePlanters(scene: THREE.Scene, o: GreeneryOpts, rings: [number
   };
   add(stone, new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.75 }));
   add(soil, new THREE.MeshStandardMaterial({ color: '#3b2f24', roughness: 1 }));
-  add(rail, new THREE.MeshStandardMaterial({ color: '#8c1d14', roughness: 0.45 }));
+  add(rail, new THREE.MeshStandardMaterial({ color: '#2f5a3c', roughness: 0.5, metalness: 0.3 })); // low green-painted metal railing (Street View)
   add(shrub, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
 }
 
 // ---------------------------------------------------------------- Pagoda St market
+
+/** Souvenir goods atlas, 4 x 2 tiles of 256 x 256: tees (0,1), magnets (2), fans (3), tote bags
+ * (4), key chains (5), batik scarves (6), postcards (7). */
+function souvenirAtlas() {
+  return canvasTex(1024, 512, (g) => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const tile = (i: number, f: () => void) => {
+      g.save();
+      g.translate((i % 4) * 256, Math.floor(i / 4) * 256);
+      g.beginPath();
+      g.rect(0, 0, 256, 256);
+      g.clip();
+      f();
+      g.restore();
+    };
+    const tee = (body: string, ink: string, word: string, cn: string) => () => {
+      g.fillStyle = body;
+      g.beginPath();
+      g.moveTo(70, 30); g.lineTo(100, 20); g.quadraticCurveTo(128, 42, 156, 20); g.lineTo(186, 30);
+      g.lineTo(240, 72); g.lineTo(212, 104); g.lineTo(190, 90); g.lineTo(190, 246); g.lineTo(66, 246);
+      g.lineTo(66, 90); g.lineTo(44, 104); g.lineTo(16, 72); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 2; g.stroke();
+      // fold shading
+      g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(120, 60, 10, 180);
+      g.fillStyle = ink; g.textAlign = 'center';
+      g.font = 'bold 30px "Arial Black", Arial, sans-serif'; g.fillText(word, 128, 150);
+      g.font = 'bold 34px "PingFang SC","Hiragino Sans GB",sans-serif'; g.fillText(cn, 128, 196);
+      g.beginPath(); g.arc(128, 100, 18, 0, Math.PI * 2); g.fill();
+    };
+    tile(0, tee('#f2f0ea', '#c62828', 'SINGAPORE', '狮城'));
+    tile(1, tee('#1f3b63', '#f2d25a', 'I ♥ SG', '新加坡'));
+    tile(2, () => {
+      g.fillStyle = '#d9d4c6'; g.fillRect(0, 0, 256, 256);
+      const cols = ['#c62828', '#f2b632', '#2e7d32', '#1565c0', '#ffffff', '#8e24aa'];
+      for (let y = 10; y < 250; y += 40) for (let x = 10; x < 250; x += 40) {
+        g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+        if (rnd() < 0.5) { g.beginPath(); g.arc(x + 16, y + 16, 15, 0, Math.PI * 2); g.fill(); }
+        else g.fillRect(x + 2, y + 4, 30, 24);
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 8, y + 12, 16, 4);
+      }
+    });
+    tile(3, () => {
+      g.fillStyle = '#5a1e1a'; g.fillRect(0, 0, 256, 256);
+      for (let k = 0; k < 4; k++) {
+        const cx = 64 + (k % 2) * 128, cy = 110 + Math.floor(k / 2) * 110;
+        for (let r = 0; r < 14; r++) {
+          const a = Math.PI + (r / 13) * Math.PI;
+          g.strokeStyle = r % 2 ? '#e8c36a' : '#c0392b'; g.lineWidth = 7;
+          g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58); g.stroke();
+        }
+      }
+    });
+    tile(4, () => {
+      g.fillStyle = '#e7dcc4'; g.fillRect(40, 70, 176, 180);
+      g.strokeStyle = '#e7dcc4'; g.lineWidth = 10; g.beginPath(); g.arc(128, 70, 50, Math.PI, 0); g.stroke();
+      g.fillStyle = '#b71c1c'; g.font = 'bold 40px "PingFang SC",sans-serif'; g.textAlign = 'center'; g.fillText('牛车水', 128, 160);
+      g.fillStyle = '#333'; g.font = 'bold 20px Arial'; g.fillText('CHINATOWN', 128, 200);
+    });
+    tile(5, () => {
+      g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, 256, 256);
+      for (let y = 20; y < 256; y += 58) for (let x = 20; x < 256; x += 54) {
+        g.strokeStyle = '#cfcfcf'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 14, y); g.lineTo(x + 14, y + 16); g.stroke();
+        g.fillStyle = ['#e53935', '#fdd835', '#43a047', '#ffffff'][Math.floor(rnd() * 4)];
+        g.beginPath(); g.arc(x + 14, y + 30, 13, 0, Math.PI * 2); g.fill();
+      }
+    });
+    tile(6, () => {
+      for (let y = 0; y < 256; y += 8) { g.fillStyle = y % 16 ? '#1b5e7a' : '#d98b2b'; g.fillRect(0, y, 256, 8); }
+      for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(255,240,200,0.7)'; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 6 + rnd() * 10, 0, Math.PI * 2); g.fill(); }
+    });
+    tile(7, () => {
+      g.fillStyle = '#b0a890'; g.fillRect(0, 0, 256, 256);
+      const sk = ['#7fb3d5', '#f5b041', '#58d68d', '#ec7063', '#a569bd'];
+      for (let y = 8; y < 250; y += 82) for (let x = 8; x < 250; x += 82) {
+        g.fillStyle = '#fafafa'; g.fillRect(x, y, 76, 76);
+        g.fillStyle = sk[Math.floor(rnd() * sk.length)]; g.fillRect(x + 5, y + 5, 66, 50);
+        g.fillStyle = '#555'; g.fillRect(x + 8, y + 40, 60, 12);
+      }
+    });
+  });
+}
 
 /**
  * Pagoda Street market (Street View): a row of small stalls with shed canopies along both
@@ -477,6 +559,18 @@ export function buildPagodaStalls(
     g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
     g.deleteAttribute('uv');
     parts.push(g);
+  };
+  const goodsPos: number[] = [], goodsUv: number[] = [];
+  /** textured quad facing the stall front (local +z), tilted back by `tilt` radians, atlas tile 0..7 */
+  const goodsQuad = (x: number, y: number, z: number, yaw: number, w: number, h: number, tilt: number, tile: number) => {
+    const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
+    g.rotateX(tilt);
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    const ox = (tile % 4) * 0.25, oy = 0.5 - Math.floor(tile / 4) * 0.5;
+    for (let i = 0; i < uv.count; i++) goodsUv.push(ox + uv.getX(i) * 0.25, oy + uv.getY(i) * 0.5);
+    goodsPos.push(...(g.attributes.position.array as Float32Array));
   };
   const CANOPY = ['#e9e6dd', '#e9e6dd', '#2f5d46', '#e9e6dd', '#7e2f29', '#d9d2c0'];
   const GOODS = ['#b5342a', '#d8b04a', '#3d6e8f', '#e6e0d0', '#5f8a3f', '#9b5a8a', '#c9772f'];
@@ -530,14 +624,20 @@ export function buildPagodaStalls(
         box(W - 0.1, 2.0, 0.05, bx, 0.12 + 1.15, bz, yaw, h < 0.3 ? '#8a8f93' : '#bfc3c4');
         const [tx, tz] = at(0, D / 2 - 0.35);
         box(W - 0.15, 0.85, 0.6, tx, 0.12 + 0.43, tz, yaw, '#8b6a4a');
-        // goods: a few coloured lots on the counter and a hanging rack at the back
+        // goods (textured atlas): trays of magnets / fans / key chains / postcards tilted on the
+        // counter, printed tees, bags and batik scarves hanging on the back rack
         for (let k = 0; k < 4; k++) {
-          const [gx, gz] = at(-W / 2 + 0.4 + k * 0.53, D / 2 - 0.35);
-          box(0.42, 0.12 + hash(h + k) * 0.18, 0.45, gx, 0.12 + 0.9, gz, yaw, GOODS[Math.floor(hash(h * 7 + k) * GOODS.length)]);
+          const [gx, gz] = at(-W / 2 + 0.4 + k * 0.53, D / 2 - 0.4);
+          box(0.46, 0.05, 0.46, gx, 0.12 + 0.88, gz, yaw, '#e8e4da');
+          goodsQuad(gx, 0.12 + 0.98, gz, yaw, 0.44, 0.42, -1.05, [2, 3, 5, 7][Math.floor(hash(h * 7 + k) * 4)]);
+        }
+        {
+          const [rx, rz] = at(0, -D / 2 + 0.2);
+          box(W - 0.2, 0.03, 0.03, rx, 0.12 + 1.88, rz, yaw, '#6f7377');
         }
         for (let k = 0; k < 5; k++) {
-          const [gx, gz] = at(-W / 2 + 0.3 + k * 0.45, -D / 2 + 0.15);
-          box(0.32, 0.6, 0.05, gx, 0.12 + 1.55, gz, yaw, GOODS[Math.floor(hash(h * 3 + k) * GOODS.length)]);
+          const [gx, gz] = at(-W / 2 + 0.3 + k * 0.45, -D / 2 + 0.22);
+          goodsQuad(gx, 0.12 + 1.55, gz, yaw, 0.42, 0.62, 0, [0, 1, 4, 6][Math.floor(hash(h * 3 + k) * 4)]);
         }
         const c = [at(-W / 2, -D / 2), at(W / 2, -D / 2), at(W / 2, D / 2), at(-W / 2, D / 2)];
         rings.push(c);
@@ -548,6 +648,17 @@ export function buildPagodaStalls(
   const g = mergeGeometries(parts, false);
   parts.forEach((p) => p.dispose());
   if (!g) return rings;
+  if (goodsPos.length) {
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(goodsPos, 3));
+    gg.setAttribute('uv', new THREE.Float32BufferAttribute(goodsUv, 2));
+    gg.computeVertexNormals();
+    const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: souvenirAtlas(), roughness: 0.7, side: THREE.DoubleSide, alphaTest: 0.5 }));
+    gm.castShadow = true;
+    gm.receiveShadow = true;
+    gm.name = 'pagodaGoods';
+    scene.add(gm);
+  }
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
   mesh.castShadow = true;
   mesh.receiveShadow = true;

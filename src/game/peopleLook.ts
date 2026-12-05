@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export type Archetype =
   | 'uncle' | 'auntie' | 'office' | 'officeF' | 'student' | 'studentF' | 'youngM' | 'youngF'
@@ -87,7 +88,7 @@ const T = {
   shoesF: ['#f3f3f3', '#1a1a1a', '#c9b7a3', '#7c5c48', '#e7d6d0'],
 };
 
-export type LookRole = 'ped' | 'cook' | 'diner' | 'npc' | 'driver';
+export type LookRole = 'ped' | 'cook' | 'diner' | 'npc' | 'driver' | 'police';
 
 export function pickLook(female: boolean, variant: number, role: LookRole = 'ped'): Look {
   const r = rng(variant * 7919 + (female ? 101 : 0));
@@ -433,19 +434,82 @@ function geo() {
   temple.rotateX(Math.PI / 2);
   // Props
   const phone = new THREE.BoxGeometry(0.068, 0.14, 0.008);
-  const tote = new THREE.BoxGeometry(0.34, 0.36, 0.09);
-  tote.translate(0, -0.22, 0);
-  const toteHandle = new THREE.TorusGeometry(0.08, 0.008, 5, 16, Math.PI);
-  toteHandle.translate(0, -0.04, 0);
-  const plastic = new THREE.SphereGeometry(0.13, 10, 8);
-  plastic.scale(1, 1.3, 0.7);
-  plastic.translate(0, -0.2, 0);
+  // Canvas tote: slightly tapered body with rounded bottom corners and soft bevels, two long strap loops.
+  const toteShape = new THREE.Shape();
+  toteShape.moveTo(-0.15, 0);
+  toteShape.lineTo(0.15, 0);
+  toteShape.lineTo(0.165, -0.3);
+  toteShape.quadraticCurveTo(0.17, -0.34, 0.13, -0.345);
+  toteShape.lineTo(-0.13, -0.345);
+  toteShape.quadraticCurveTo(-0.17, -0.34, -0.165, -0.3);
+  toteShape.closePath();
+  const toteBody = new THREE.ExtrudeGeometry(toteShape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 3, curveSegments: 6 });
+  toteBody.translate(0, -0.13, -0.025);
+  const strap = (x: number) => {
+    const t = new THREE.TorusGeometry(0.075, 0.007, 5, 18, Math.PI);
+    t.scale(0.55, 1.75, 1);
+    t.translate(x, -0.13, 0);
+    return t;
+  };
+  const tote = mergeGeometries([toteBody.toNonIndexed(), strap(-0.065).toNonIndexed(), strap(0.065).toNonIndexed()])!;
+  tote.computeVertexNormals();
+  const toteHandle = new THREE.BufferGeometry();
+  // Singapore kopitiam/market plastic bag: gathered neck under the knotted handles, bulging with shopping,
+  // a little flattened, two thin handle loops.
+  const plasticBody = new THREE.LatheGeometry([
+    [0.012, -0.36], [0.09, -0.355], [0.135, -0.33], [0.15, -0.27], [0.145, -0.2], [0.12, -0.13], [0.07, -0.075], [0.035, -0.05],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 18);
+  {
+    const pos = plasticBody.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      // crumple: lumps of shopping and creases
+      const n = Math.sin(v.x * 60 + v.y * 25) * Math.cos(v.z * 55 - v.y * 30) * 0.012;
+      pos.setXYZ(i, v.x * (1 + n * 6), v.y + n * 0.5, v.z * 0.62 * (1 + n * 6));
+    }
+  }
+  const loop = (x: number) => {
+    const t = new THREE.TorusGeometry(0.045, 0.006, 4, 14, Math.PI * 1.15);
+    t.rotateZ(-0.07);
+    t.scale(0.8, 1.2, 1);
+    t.translate(x, -0.055, 0);
+    return t.toNonIndexed();
+  };
+  const plastic = mergeGeometries([plasticBody.toNonIndexed(), loop(-0.03), loop(0.03)])!;
+  plastic.computeVertexNormals();
   const canopy = new THREE.ConeGeometry(0.52, 0.2, 10, 1, true);
   canopy.translate(0, 0.62, 0);
   const shaft = new THREE.CylinderGeometry(0.007, 0.007, 0.72, 5);
   shaft.translate(0, 0.28, 0);
-  const backpack = new THREE.BoxGeometry(0.3, 0.4, 0.15);
-  backpack.translate(0, 0, -0.18);
+  // Daypack: rounded body hugging the back, front pocket, top grab handle, two shoulder straps.
+  const bpShape = new THREE.Shape();
+  bpShape.moveTo(-0.14, -0.2);
+  bpShape.lineTo(0.14, -0.2);
+  bpShape.quadraticCurveTo(0.16, -0.2, 0.16, -0.17);
+  bpShape.lineTo(0.15, 0.12);
+  bpShape.quadraticCurveTo(0.14, 0.21, 0.0, 0.215);
+  bpShape.quadraticCurveTo(-0.14, 0.21, -0.15, 0.12);
+  bpShape.lineTo(-0.16, -0.17);
+  bpShape.quadraticCurveTo(-0.16, -0.2, -0.14, -0.2);
+  const bpBody = new THREE.ExtrudeGeometry(bpShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.025, bevelSegments: 4, curveSegments: 8 });
+  bpBody.translate(0, 0, -0.245);
+  const pocket = new THREE.ExtrudeGeometry(
+    new THREE.Shape([new THREE.Vector2(-0.1, -0.17), new THREE.Vector2(0.1, -0.17), new THREE.Vector2(0.095, -0.03), new THREE.Vector2(-0.095, -0.03)]),
+    { depth: 0.02, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 3 });
+  pocket.translate(0, 0, -0.29);
+  const grab = new THREE.TorusGeometry(0.03, 0.007, 4, 10, Math.PI);
+  grab.translate(0, 0.215, -0.2);
+  const shoulder = (x: number) => {
+    const t = new THREE.TorusGeometry(0.13, 0.012, 4, 16, Math.PI * 0.95);
+    t.rotateY(Math.PI / 2);
+    t.scale(1, 1.35, 0.85);
+    t.rotateZ(x > 0 ? -0.08 : 0.08);
+    t.translate(x, 0.02, -0.07);
+    return t.toNonIndexed();
+  };
+  const backpack = mergeGeometries([bpBody.toNonIndexed(), pocket.toNonIndexed(), grab.toNonIndexed(), shoulder(-0.09), shoulder(0.09)])!;
+  backpack.computeVertexNormals();
   const card = new THREE.BoxGeometry(0.055, 0.08, 0.004);
   const lanyard = new THREE.TorusGeometry(0.085, 0.004, 4, 20, Math.PI);
   lanyard.rotateZ(Math.PI);
@@ -662,7 +726,7 @@ const _e = new THREE.Vector3();
  */
 function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
   if (!bone || !bone.parent || k <= 0) return;
-  const child = bone.children.find((c: any) => c.isBone);
+  const child = bone.children.find((c: any) => c.name === 'HeadTop_End') ?? bone.children.find((c: any) => c.isBone);
   if (!child) return;
   bone.updateMatrix();
   bone.matrixWorld.multiplyMatrices(bone.parent.matrixWorld, bone.matrix);
@@ -702,13 +766,15 @@ export class PeopleLife {
     };
     const a = look.archetype;
     const u = r();
+    // Rocketbox rigs are in centimetres with Biped bone axes: props there live in world space instead.
+    const rbRig = !!model.userData.rocketbox;
     // Everyday accessories that need no pose.
-    if ((a === 'student' || a === 'studentF' || a === 'tourist' || a === 'touristF' || (a === 'youngM' && u < 0.4)) && p.kind !== 'diner') {
+    if (!rbRig && (a === 'student' || a === 'studentF' || a === 'tourist' || a === 'touristF' || (a === 'youngM' && u < 0.4)) && p.kind !== 'diner') {
       const bp = new THREE.Mesh(g.backpack, clothMat(pick(r, ['#1f2937', '#334155', '#3f3f46', '#14532d', '#7c2d12', '#1e3a8a']), 0.8));
       bp.position.set(0, 0.06, 0.0);
       bones['Spine2']?.add(bp);
     }
-    if ((a === 'office' || a === 'officeF') && r() < 0.7) {
+    if (!rbRig && (a === 'office' || a === 'officeF') && r() < 0.7) {
       const lm = cached('lanyard', () => new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.7 }));
       const cm = cached('card', () => new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 }));
       const ly = new THREE.Mesh(g.lanyard, lm);
@@ -738,18 +804,25 @@ export class PeopleLife {
     if (e.act === 'phone' && e.hand) {
       const pm = cached('phone', () => new THREE.MeshStandardMaterial({ color: '#0b0b0d', roughness: 0.25, metalness: 0.5 }));
       const ph = new THREE.Mesh(g.phone, pm);
-      ph.position.set(0, 0.09, 0.03);
-      ph.rotation.set(0, 0, 0);
-      e.hand.add(ph);
+      if (rbRig) {
+        // Held in the palm, screen up to the face (placed every frame in apply()).
+        e.prop = ph;
+        ph.visible = false;
+        this.scene.add(ph);
+      } else {
+        ph.position.set(0, 0.09, 0.03);
+        e.hand.add(ph);
+      }
     } else if (e.act === 'bag' || e.act === 'plastic') {
       const hand = bones['LeftHand'];
       if (hand) {
         const grp = new THREE.Group();
         if (e.act === 'bag') {
           const bm = clothMat(pick(r, ['#e9e1cf', '#c9b79c', '#2f3d52', '#7a8a6a', '#8c3b3b', '#d8cfc0']), 0.9);
-          grp.add(new THREE.Mesh(g.tote, bm), new THREE.Mesh(g.toteHandle, bm));
+          grp.add(new THREE.Mesh(g.tote, bm));
         } else {
-          const pm = cached('plastic', () => new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.45, transparent: true, opacity: 0.88 }));
+          const pc = pick(r, ['#f3f1ea', '#f3f1ea', '#f4d9dc', '#e6edf4', '#f2e3c4']);
+          const pm = cached('plastic-' + pc, () => new THREE.MeshPhysicalMaterial({ color: pc, roughness: 0.32, transmission: 0, transparent: true, opacity: 0.9, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), side: THREE.DoubleSide }));
           grp.add(new THREE.Mesh(g.plastic, pm));
         }
         e.hand = hand;
@@ -808,7 +881,7 @@ export class PeopleLife {
         continue;
       }
       if (far || busy) {
-        if (e.act === 'umbrella' && e.prop) e.prop.visible = false;
+        if ((e.act === 'umbrella' || e.act === 'phone') && e.prop && e.prop.parent === this.scene) e.prop.visible = false;
         continue;
       }
       const yaw = o.rotation.y + (o.parent && o.parent !== this.scene ? o.parent.rotation.y : 0);
@@ -821,6 +894,13 @@ export class PeopleLife {
         aim(e.fore, _d2.set(fx * 0.8 - rx * 0.5, 0.45, fz * 0.8 - rz * 0.5).normalize());
         e.head?.parent?.updateWorldMatrix(false, false);
         aim(e.head, _d1.set(fx * 0.42, 0.9, fz * 0.42).normalize());
+        if (e.prop && e.hand) {
+          e.hand.updateWorldMatrix(false, false);
+          e.hand.getWorldPosition(e.prop.position);
+          e.prop.position.y += 0.03;
+          e.prop.rotation.set(-0.9, yaw, 0, 'YXZ');
+          e.prop.visible = true;
+        }
       } else if (e.act === 'eat') {
         // Spoon to mouth every few seconds, otherwise resting on the table edge.
         const cyc = (t + e.phase) % 4.2;
@@ -968,3 +1048,94 @@ export function buildStreetWalks(
 export function companionPath(w: WalkPath, side: number): WalkPath {
   return cum(offsetLine(w.points, side));
 }
+
+// ------------------------------------------------------------------ Rocketbox avatars (Singapore faces)
+
+/**
+ * Microsoft Rocketbox avatars (MIT licence) with East Asian, Malay and South Asian faces, converted from FBX
+ * to meshopt GLB with Biped bones renamed to the Mixamo names the engine uses (RightArm, LeftUpLeg, Head...).
+ * Each file's scene is a root group holding an 'rb_scale' group (centimetres to metres) and the rig.
+ */
+const RB_FILES = [
+  'Male_Adult_09', 'Male_Adult_10', 'Business_Male_02', 'Business_Male_06', 'Male_Adult_15', 'Male_Adult_17',
+  'Female_Adult_03', 'Female_Adult_05', 'Business_Female_03', 'Business_Female_01', 'Female_Adult_06', 'Chef_Female_01',
+] as const;
+type RbName = (typeof RB_FILES)[number];
+
+const RB_BY_TYPE: Record<Archetype, RbName[]> = {
+  uncle: ['Business_Male_06'],
+  office: ['Business_Male_02', 'Male_Adult_09'],
+  youngM: ['Male_Adult_10', 'Male_Adult_09'],
+  student: ['Male_Adult_10'],
+  tourist: ['Male_Adult_09', 'Male_Adult_10'],
+  malayM: ['Male_Adult_15'],
+  indianM: ['Male_Adult_17'],
+  auntie: ['Female_Adult_05', 'Business_Female_03'],
+  officeF: ['Business_Female_03', 'Female_Adult_03'],
+  youngF: ['Female_Adult_03', 'Female_Adult_05'],
+  studentF: ['Female_Adult_03'],
+  touristF: ['Female_Adult_05'],
+  malayF: ['Female_Adult_06'],
+  indianF: ['Business_Female_01'],
+};
+
+export interface RbClips {
+  idle: THREE.AnimationClip;
+  walk: THREE.AnimationClip;
+  jog: THREE.AnimationClip;
+  talk: THREE.AnimationClip;
+  cook: THREE.AnimationClip;
+  phone: THREE.AnimationClip;
+}
+
+/** Rocketbox Biped models face +X in their own frame; turn them to face +Z like the rest of the game. */
+export const RB_YAW = 0;
+
+export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
+  const [anims, ...avatars] = await Promise.all([
+    Promise.all([loadGltf('/models/rb/rb_m_anims.glb'), loadGltf('/models/rb/rb_f_anims.glb')]),
+    ...RB_FILES.map((n) => loadGltf(`/models/rb/${n}.glb`)),
+  ]);
+  const clipSet = (g: any): RbClips => {
+    const get = (n: string) => g.animations.find((a: THREE.AnimationClip) => a.name === n) as THREE.AnimationClip;
+    return { idle: get('idle'), walk: get('walk'), jog: get('jog'), talk: get('talk'), cook: get('talk'), phone: get('phone') };
+  };
+  const M = clipSet(anims[0]);
+  const F = clipSet(anims[1]);
+  const scenes = new Map<RbName, THREE.Object3D>();
+  RB_FILES.forEach((n, i) => {
+    const sc = avatars[i].scene as THREE.Object3D;
+    sc.traverse((o: any) => {
+      if (o.name === 'rb_scale') o.rotation.y = RB_YAW;
+      if (!o.isMesh) return;
+      const m = o.material as THREE.MeshStandardMaterial;
+      // Skin and cloth both read better slightly matte under the tropical sun.
+      if (m.name === 'rb_head') m.roughness = 0.62;
+      if (m.name === 'rb_body') m.roughness = 0.82;
+      if (m.name === 'rb_hair') m.roughness = 0.55;
+    });
+    scenes.set(n, sc);
+  });
+  return {
+    make(female: boolean, v: number, look: Look | null, role: LookRole) {
+      let name: RbName;
+      if (!look) name = 'Male_Adult_09'; // the player: young Singaporean Chinese man, black hair, casual tee
+      else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Business_Male_06' : 'Male_Adult_17';
+      else {
+        const opts = RB_BY_TYPE[look.archetype];
+        name = opts[v % opts.length];
+      }
+      const model = cloneSkinned(scenes.get(name)!);
+      model.traverse((o: any) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+      });
+      model.userData.rocketbox = name;
+      return { model, clips: female ? F : M };
+    },
+  };
+}
+
+const cloneSkinned = (o: THREE.Object3D) => SkeletonUtils.clone(o) as THREE.Object3D;

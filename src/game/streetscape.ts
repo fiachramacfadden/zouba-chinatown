@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
+import { buildStreetFurniture } from './streetFurniture';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
 // kerbs, precast drain covers, tactile paving, zebra & signalised crossings.
@@ -335,6 +336,9 @@ if (mk.b > 0.5) pc = cPed;
 else if (onRamp > 0.5 && dd < 0.8) pc = cDrain;
 else if (inPlaza > 0.5) pc = plazaEdge > 0.5 ? vec3(0.36, 0.35, 0.33) * (0.85 + 0.3 * cPlaza.g) : cPlaza;
 else pc = cSide;
+// Telok Ayer St by Thian Hock Keng: plain grey granite-concrete slabs, not brick (Street View)
+if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
+  pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g);
 float paveH = dot(pc, vec3(0.3, 0.55, 0.15));
 diffuseColor.rgb *= pc;`
       )
@@ -792,6 +796,18 @@ export function buildStreetscape(
   const belishaMat = new THREE.MeshStandardMaterial({ map: belishaTex, roughness: 0.5 });
   const pushBoxMat = new THREE.MeshStandardMaterial({ color: '#d9b51c', roughness: 0.5 });
 
+  // painted road text (LTA): LOOK RIGHT at each kerb of a crossing, SLOW on zebra approaches
+  const lookB = new FlatBucket();
+  const slowB = new FlatBucket();
+  const zig = (tl: number, a0: number, dir: number, at: (t: number, a: number) => number[], n = 9) => {
+    let prev = at(tl, a0);
+    for (let k = 1; k <= n; k++) {
+      const zz = k % 2 ? 0.28 : -0.28;
+      const nxt = at(tl + zz, a0 + dir * k);
+      white.seg(prev[0], prev[1], nxt[0], nxt[1], 0.1, PY);
+      prev = nxt;
+    }
+  };
   const crossing = (name: string, hx: number, hz: number, kind: 'signal' | 'zebra') => {
     const rp = roadPoint(name, hx, hz);
     if (!rp) return;
@@ -818,6 +834,8 @@ export function buildStreetscape(
         const [s1x, s1z] = at(tmax - 0.3, a);
         white.seg(s0x, s0z, s1x, s1z, 0.3, PY);
       }
+      // zig-zag approach lines along both kerbs beyond the stop lines
+      for (const tl of [tmin + 0.35, tmax - 0.35]) for (const dir of [-1, 1]) zig(tl, dir * (W / 2 + 2.6), dir, at, 8);
     } else {
       // zebra: white bars running with the traffic, 0.6 m bars / 0.6 m gaps
       for (let t = tmin + 0.3; t < tmax - 0.5; t += 1.2) {
@@ -835,6 +853,20 @@ export function buildStreetscape(
             prev = nxt;
           }
         }
+      }
+    }
+    // LOOK RIGHT painted in the crossing at each kerb, reading for the pedestrian about to step out
+    for (const side of [-1, 1]) {
+      const tEdge = side > 0 ? tmax : tmin;
+      const [lx, lz] = at(tEdge - side * 0.75, 0);
+      lookB.quad(lx, lz, side > 0 ? -dx : dx, side > 0 ? -dz : dz, Math.min(2.8, W - 0.4), 0.7, PY + 0.003);
+    }
+    if (kind === 'zebra' && span > 5) {
+      const mid = (tmin + tmax) / 2;
+      for (const sgn of [-1, 1]) {
+        const [sx, sz] = at(sgn < 0 ? (tmin + mid) / 2 : (mid + tmax) / 2, sgn * (W / 2 + 6.5));
+        // text top towards the crossing for traffic approaching from this side
+        slowB.quad(sx, sz, sgn < 0 ? -nx : nx, sgn < 0 ? -nz : nz, Math.min(1.9, span / 2 - 0.6), 3.2, PY + 0.003);
       }
     }
     // tactile warning tiles on the footpath at each end, plus poles
@@ -907,8 +939,68 @@ export function buildStreetscape(
   crossing('Spring Street', 44, -21, 'zebra');
   crossing('Mosque Street', -125, 259, 'zebra');
 
-  const paintMat = (color: string) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // thermoplastic paint, scuffed by tyres: world-space wear noise lets the asphalt show through
+  const paintMat = (color: string, map?: THREE.Texture) => {
+    const m = new THREE.MeshStandardMaterial({
+      color,
+      map,
+      transparent: !!map,
+      roughness: 0.62,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vPW;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec2 vPW;
+float zbH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(zbH(i), zbH(i + vec2(1, 0)), f.x), mix(zbH(i + vec2(0, 1)), zbH(i + vec2(1, 1)), f.x), f.y); }`
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+  {
+    float w = zbN(vPW * 1.7) * 0.6 + zbN(vPW * 9.0) * 0.3 + zbN(vPW * 41.0) * 0.25;
+    float worn = smoothstep(0.62, 0.86, w);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.16, 0.165), worn * 0.85);
+    diffuseColor.rgb *= 0.9 + 0.1 * zbN(vPW * 23.0);
+  }`
+        );
+    };
+    m.customProgramCacheKey = () => 'zbRoadPaint' + (map ? 'T' : '');
+    return m;
+  };
+  const wordTex = (word: string, w: number, h: number) => {
+    const { c, ctx: g } = canvas(w, h);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold ${Math.floor(h * 0.86)}px "Arial Narrow","Helvetica Neue",Arial,sans-serif`;
+    g.fillText(word, w / 2, h / 2, w * 0.96);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  for (const [bk, word, w, h] of [
+    [lookB, 'LOOK RIGHT', 512, 128],
+    [slowB, 'SLOW', 256, 256],
+  ] as [FlatBucket, string, number, number][]) {
+    const gg = bk.build();
+    if (!gg) continue;
+    const m = new THREE.Mesh(gg, paintMat('#e8e9e6', wordTex(word, w, h)));
+    m.receiveShadow = true;
+    m.name = 'roadText';
+    scene.add(m);
+  }
   const wg = white.build();
   if (wg) {
     const m = new THREE.Mesh(wg, paintMat('#e4e5e2'));
@@ -1100,6 +1192,8 @@ export function buildStreetscape(
       scene.add(gm);
     }
   }
+
+  buildStreetFurniture(scene, roads, onCarriageway, isInsideBuilding, PAVE_Y);
 
   return { onCarriageway, roadPoint, treeGrate };
 }

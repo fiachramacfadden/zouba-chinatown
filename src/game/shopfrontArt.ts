@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { REAL_SHOPFRONTS } from './shopfrontData';
+import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
 
 // Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
 // shopfront), 64 upper-floor bay variants, five-foot-way floor tiles and cut-out goods for the
@@ -72,7 +72,7 @@ export const SHOPS: ShopEntry[] = [
   { kind: 'retail', bg: '#f7f7f5', fg: '#222222', layout: 'blank', front: 'glass', open: true },
   { kind: 'souvenir', en: 'SOUVENIRS', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enOnly', front: 'souvenir', goods: [G_TSHIRT, G_SOUVENIR], open: true },
   { kind: 'medical hall', bg: '#141210', fg: '#e8c25a', layout: 'blank', front: 'herbs', open: true },
-  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'blank', front: 'shutter', shutter: '#5f7fa0' },
+  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#5f7fa0' },
   { kind: 'to let', en: 'FOR RENT', cn: '出租', sub: 'ENQUIRIES WELCOME', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'split', front: 'shutter', shutter: '#9a9ea3' },
   { kind: 'eating house', bg: '#fbf3df', fg: '#b3261e', layout: 'blank', front: 'kopitiam', tables: true, open: true },
   { kind: 'bakery', bg: '#151311', fg: '#dcb65c', layout: 'blank', front: 'bakery', open: true },
@@ -92,6 +92,10 @@ export const SHOPS: ShopEntry[] = [
   { kind: 'hardware', bg: '#1f3f7a', fg: '#ffffff', layout: 'blank', front: 'hardware', goods: [G_STOOLS], open: true },
   { kind: 'eatery', bg: '#ffffff', fg: '#c8102e', layout: 'blank', front: 'restaurant', tables: true, goods: [G_MENU], open: true },
   { kind: 'coworking', bg: '#222222', fg: '#ffffff', layout: 'none', front: 'glass', open: true },
+  // more closed units, so a street of fillers isn't one colour of roller shutter
+  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#a3a7ab' },
+  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#4f6a58' },
+  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#7a5a3e' },
 ];
 /** number of front templates (tiles in the shopfront / interior atlases); real signboards follow */
 export const TEMPLATE_COUNT = SHOPS.length;
@@ -151,10 +155,10 @@ if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof U
 /** neutral fillers by street character (no invented businesses) */
 function fillerFor(road: string): [string, number][] {
   if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
-    return [['office', 4], ['closed', 2], ['to let', 1.5], ['cafe', 2.5]];
-  if (/Pagoda|Trengganu|Smith|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5], ['to let', 1.5], ['cafe', 2.5]];
-  if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 3], ['office', 2.5], ['cafe', 2.5], ['to let', 2]];
-  return [['closed', 3], ['office', 2], ['to let', 2], ['cafe', 3]];
+    return [['office', 4], ['closed', 2.5], ['to let', 0.8], ['cafe', 1.2]];
+  if (/Pagoda|Trengganu|Smith|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5], ['to let', 0.8], ['cafe', 1]];
+  if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 2], ['office', 3.5], ['cafe', 1.2], ['to let', 0.8]];
+  return [['closed', 3.5], ['office', 3], ['to let', 0.8], ['cafe', 1.2]];
 }
 
 /**
@@ -182,6 +186,10 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
     let k = mix[0][0];
     for (const [kk, w] of mix) { if ((u -= w) <= 0) { k = kk; break; } }
     shop = TPL(k);
+    if (k === 'closed') {
+      const cl = SHOPS.map((s, i) => (s.kind === 'closed' && i < TEMPLATE_COUNT ? i : -1)).filter((i) => i >= 0);
+      shop = cl[Math.floor(hash(seed * 3.3 + 0.7) * cl.length) % cl.length];
+    }
   }
   UNIT_LOG.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, nx: Math.round(nx * 1000) / 1000, nz: Math.round(nz * 1000) / 1000, road, shop });
   return { shop, tpl: SHOPS[shop].tpl ?? shop };
@@ -1509,6 +1517,7 @@ export function buildShopAtlases(): ShopAtlases {
   }
   const G = cv(2048, 512);
   for (let k = 0; k < 10; k++) paintGoods(G.ctx, (k % 8) * 256, Math.floor(k / 8) * 256, k);
+  for (let k = 0; k < GARMENT_COUNT; k++) paintGarment(G.ctx, ((10 + k) % 8) * 256, Math.floor((10 + k) / 8) * 256, k);
   const Dt = cv(1024, 1024);
   for (let f = 0; f < 16; f++) paintFrieze(Dt.ctx, (f % 2) * 512, Math.floor(f / 2) * 64, f >> 1, f % 2);
   for (let v = 0; v < VSIGNS.length; v++) paintVSign(Dt.ctx, (v % 16) * 64, 512 + Math.floor(v / 16) * 256, v);
@@ -1590,4 +1599,552 @@ float wthAmt;`
   mat.customProgramCacheKey = () => `${prevKey()}|wth${grime}_${streaks}_${blotch}_${ground}`;
   mat.needsUpdate = true;
   return mat;
+}
+
+// ------------------------------------------------------------------ interiors (back walls seen through the glass)
+// 8 x 8 atlas of 384 px tiles. Slot = template index for variant 0; extra variants for the common trades
+// follow, so a street of restaurants / offices / cafés doesn't repeat one interior.
+
+const INTERIOR_VARIANTS: Record<string, number> = {
+  restaurant: 4, eatery: 3, cafe: 3, bar: 3, office: 3, retail: 3, clinic: 2, beauty: 2, japanese: 2, 'eating house': 2, coworking: 2, hotel: 2,
+};
+const interiorSlots: number[][] = [];
+{
+  let next = TEMPLATE_COUNT;
+  for (let t = 0; t < TEMPLATE_COUNT; t++) {
+    const l = [t];
+    const n = INTERIOR_VARIANTS[SHOPS[t].kind] || 1;
+    for (let v = 1; v < n && next < 64; v++) l.push(next++);
+    interiorSlots.push(l);
+  }
+}
+/** interior atlas slot for a unit using front template `tpl` */
+export function interiorSlot(tpl: number, seed: number) {
+  const l = interiorSlots[tpl] || [tpl];
+  return l[Math.floor(hash(seed * 4.7 + 0.13) * l.length) % l.length];
+}
+
+type IPaint = (ctx: CanvasRenderingContext2D, X: number, Y: number, v: number, seed: number) => void;
+const S512 = 512;
+function iwall(ctx: CanvasRenderingContext2D, X: number, Y: number, col: string) {
+  ctx.fillStyle = col;
+  ctx.fillRect(X, Y, S512, S512);
+  const g = ctx.createLinearGradient(0, Y, 0, Y + S512);
+  g.addColorStop(0, 'rgba(0,0,0,0.18)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.3)');
+  ctx.fillStyle = g;
+  ctx.fillRect(X, Y, S512, S512);
+}
+function ifig(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string, hair = '#1a1a1a') {
+  ctx.fillStyle = shirt;
+  ctx.beginPath();
+  ctx.moveTo(x - 12 * s, y);
+  ctx.lineTo(x - 10 * s, y - 40 * s);
+  ctx.quadraticCurveTo(x, y - 48 * s, x + 10 * s, y - 40 * s);
+  ctx.lineTo(x + 12 * s, y);
+  ctx.fill();
+  ctx.fillStyle = '#c99a78';
+  ctx.beginPath();
+  ctx.arc(x, y - 55 * s, 8 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.arc(x, y - 58 * s, 8 * s, Math.PI, 0);
+  ctx.fill();
+}
+function pendants(ctx: CanvasRenderingContext2D, X: number, Y: number, n: number, col: string, warm = '#ffcf87') {
+  for (let i = 0; i < n; i++) {
+    const x = X + (S512 * (i + 0.5)) / n;
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, Y);
+    ctx.lineTo(x, Y + 60);
+    ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x - 18, Y + 82);
+    ctx.lineTo(x - 8, Y + 60);
+    ctx.lineTo(x + 8, Y + 60);
+    ctx.lineTo(x + 18, Y + 82);
+    ctx.fill();
+    const g = ctx.createRadialGradient(x, Y + 86, 2, x, Y + 86, 60);
+    g.addColorStop(0, warm);
+    g.addColorStop(1, 'rgba(255,200,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 60, Y + 82, 120, 80);
+  }
+}
+function frames(ctx: CanvasRenderingContext2D, X: number, Y: number, seed: number, n: number, y0: number, frame: string) {
+  for (let i = 0; i < n; i++) {
+    const w = 50 + hash(seed + i) * 50, h = 40 + hash(seed * 2 + i) * 60;
+    const x = X + 30 + (i * (S512 - 60)) / n;
+    ctx.fillStyle = frame;
+    ctx.fillRect(x, Y + y0, w, h);
+    const hue = Math.floor(hash(seed * 3 + i) * 360);
+    ctx.fillStyle = `hsl(${hue},25%,${45 + hash(i + seed) * 25}%)`;
+    ctx.fillRect(x + 5, Y + y0 + 5, w - 10, h - 10);
+  }
+}
+function plant(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.fillStyle = '#d8d2c4';
+  ctx.fillRect(x - 14 * s, y - 30 * s, 28 * s, 30 * s);
+  ctx.fillStyle = '#2f5a33';
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath();
+    ctx.ellipse(x + (i - 3) * 7 * s, y - (45 + (i % 3) * 18) * s, 8 * s, 22 * s, (i - 3) * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function tableRow(ctx: CanvasRenderingContext2D, X: number, Y: number, n: number, top: string, leg: string, y: number) {
+  for (let i = 0; i < n; i++) {
+    const x = X + 40 + (i * (S512 - 80)) / Math.max(1, n - 1);
+    ctx.fillStyle = leg;
+    ctx.fillRect(x - 3, Y + y, 6, 60);
+    ctx.fillStyle = top;
+    ctx.fillRect(x - 36, Y + y - 6, 72, 8);
+    ctx.fillStyle = leg;
+    ctx.fillRect(x - 52, Y + y + 10, 4, 50);
+    ctx.fillRect(x + 48, Y + y + 10, 4, 50);
+    ctx.fillRect(x - 58, Y + y + 10, 16, 4);
+    ctx.fillRect(x + 42, Y + y + 10, 16, 4);
+  }
+}
+function bottles(ctx: CanvasRenderingContext2D, X: number, Y: number, y: number, w: number, rows: number, seed: number, backlit: boolean) {
+  for (let r = 0; r < rows; r++) {
+    const ry = Y + y + r * 62;
+    if (backlit) {
+      ctx.fillStyle = 'rgba(255,190,110,0.35)';
+      ctx.fillRect(X + (S512 - w) / 2, ry, w, 56);
+    }
+    ctx.fillStyle = '#2a1a10';
+    ctx.fillRect(X + (S512 - w) / 2, ry + 52, w, 5);
+    for (let i = 0; i < w / 14; i++) {
+      const c = ['#3a5a2a', '#8c4a1f', '#d4af37', '#5a2030', '#cfd8d0', '#6b3a1a'][Math.floor(hash(seed + r * 31 + i) * 6)];
+      const bx = X + (S512 - w) / 2 + 4 + i * 14;
+      const bh = 26 + hash(seed + i * 1.3 + r) * 18;
+      ctx.fillStyle = c;
+      ctx.fillRect(bx, ry + 52 - bh * 0.7, 9, bh * 0.7);
+      ctx.fillRect(bx + 3, ry + 52 - bh, 3, bh * 0.3);
+    }
+  }
+}
+function counterTop(ctx: CanvasRenderingContext2D, X: number, Y: number, y: number, top: string, front: string) {
+  ctx.fillStyle = front;
+  ctx.fillRect(X + 10, Y + y, S512 - 20, S512 - y);
+  ctx.fillStyle = top;
+  ctx.fillRect(X + 4, Y + y - 8, S512 - 8, 10);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  for (let i = 1; i < 6; i++) ctx.fillRect(X + 10 + (i * (S512 - 20)) / 6, Y + y + 4, 2, S512 - y);
+}
+
+const IPAINT: Record<string, IPaint> = {
+  restaurant: (ctx, X, Y, v, seed) => {
+    const walls = ['#6b4a34', '#e9e4da', '#3b4a44', '#9a5a3c'];
+    iwall(ctx, X, Y, walls[v % 4]);
+    if (v === 1) {
+      // white tiles + open kitchen pass with steel
+      for (let ty = 0; ty < 14; ty++) for (let tx = 0; tx < 12; tx++) {
+        ctx.fillStyle = (tx + ty) % 2 ? '#f2efe8' : '#e6e2d8';
+        ctx.fillRect(X + tx * 43 + (ty % 2) * 20, Y + ty * 22, 41, 20);
+      }
+      ctx.fillStyle = '#1c1c1c';
+      ctx.fillRect(X + 60, Y + 130, 392, 120);
+      ctx.fillStyle = '#b9bec2';
+      ctx.fillRect(X + 60, Y + 250, 392, 10);
+      ifig(ctx, X + 180, Y + 250, 1.4, '#ffffff');
+      ifig(ctx, X + 330, Y + 250, 1.4, '#ffffff');
+    } else if (v === 2) {
+      // banquette, framed prints, pendant lamps
+      frames(ctx, X, Y, seed, 4, 120, '#c9b68a');
+      ctx.fillStyle = '#2d5a4a';
+      ctx.fillRect(X, Y + 300, S512, 90);
+      pendants(ctx, X, Y, 3, '#c9a227');
+    } else if (v === 3) {
+      // exposed brick + plants
+      for (let ty = 0; ty < 24; ty++) for (let tx = 0; tx < 9; tx++) {
+        ctx.fillStyle = hash(seed + tx * 7 + ty * 13) < 0.5 ? '#9a4a32' : '#8a4029';
+        ctx.fillRect(X + tx * 60 + (ty % 2) * 30 - 30, Y + ty * 20, 57, 17);
+      }
+      plant(ctx, X + 80, Y + 360, 1.3);
+      plant(ctx, X + 430, Y + 360, 1.1);
+      pendants(ctx, X, Y, 4, '#111');
+    } else {
+      // timber panelling, menu board, ceiling fans
+      for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = i % 2 ? '#5d3f2b' : '#674733';
+        ctx.fillRect(X + i * 32, Y + 200, 32, 312);
+      }
+      ctx.fillStyle = '#1e1e1e';
+      ctx.fillRect(X + 120, Y + 70, 270, 110);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (let l = 0; l < 6; l++) ctx.fillRect(X + 134, Y + 84 + l * 15, 120 + hash(seed + l) * 110, 3);
+      pendants(ctx, X, Y, 3, '#2a2a2a');
+    }
+    tableRow(ctx, X, Y, 3, v === 1 ? '#d9d4c8' : '#4a2f1c', '#222', 400);
+    ifig(ctx, X + 140, Y + 470, 1.2, ['#3d5a80', '#c1121f', '#f2f2f2', '#6b6b6b'][v]);
+  },
+  eatery: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, ['#f4f1ea', '#f3e3c2', '#e7eef0'][v % 3]);
+    ctx.fillStyle = ['#c8102e', '#1f3f7a', '#2a6e2a'][v % 3];
+    ctx.fillRect(X + 30, Y + 60, 452, 130);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `hsl(${30 + hash(seed + i) * 30},55%,${55 + hash(i) * 15}%)`;
+      ctx.fillRect(X + 44 + i * 88, Y + 74, 76, 70);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(X + 44 + i * 88, Y + 152, 60, 6);
+    }
+    counterTop(ctx, X, Y, 320, '#b9bec2', '#d6d2c8');
+    ifig(ctx, X + 260, Y + 320, 1.5, '#ffffff');
+  },
+  cafe: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, ['#efe9de', '#2f4a3a', '#d9d0c0'][v % 3]);
+    if (v === 0) {
+      for (let ty = 0; ty < 10; ty++) for (let tx = 0; tx < 11; tx++) {
+        ctx.fillStyle = '#f7f6f2';
+        ctx.fillRect(X + tx * 48 + (ty % 2) * 24 - 24, Y + 90 + ty * 24, 46, 22);
+      }
+    }
+    // shelves with cups / beans, espresso machine on the counter
+    ctx.fillStyle = '#7a5a3a';
+    ctx.fillRect(X + 40, Y + 120, 200, 6);
+    ctx.fillRect(X + 40, Y + 190, 200, 6);
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = hash(seed + i) < 0.5 ? '#f2f2f2' : '#8a6a4a';
+      ctx.fillRect(X + 46 + (i % 6) * 32, Y + 98 + Math.floor(i / 6) * 70, 20, 22);
+    }
+    ctx.fillStyle = '#222';
+    ctx.fillRect(X + 290, Y + 80, 180, 110);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let l = 0; l < 6; l++) ctx.fillRect(X + 302, Y + 94 + l * 15, 70 + hash(seed + l) * 80, 3);
+    counterTop(ctx, X, Y, 340, '#e9e4d8', v === 1 ? '#c9b68a' : '#6b4a2e');
+    ctx.fillStyle = '#b9bec2';
+    ctx.fillRect(X + 90, Y + 280, 110, 56);
+    ctx.fillStyle = '#333';
+    ctx.fillRect(X + 100, Y + 292, 90, 12);
+    ifig(ctx, X + 330, Y + 340, 1.5, ['#2f2f2f', '#c9b68a', '#ffffff'][v % 3]);
+    plant(ctx, X + 470, Y + 340, 0.9);
+    pendants(ctx, X, Y, 3, '#111');
+  },
+  bar: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, ['#1c1410', '#14181c', '#3a1f18'][v % 3]);
+    bottles(ctx, X, Y, 60, 420, 3, seed, v !== 2);
+    if (v === 1) {
+      ctx.strokeStyle = '#ff5fa2';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(X + 150, Y + 16, 210, 30);
+    }
+    counterTop(ctx, X, Y, 330, '#0f0a07', v === 2 ? '#6b3a1a' : '#2a1b12');
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = '#111';
+      ctx.fillRect(X + 60 + i * 95, Y + 420, 6, 92);
+      ctx.fillRect(X + 44 + i * 95, Y + 416, 38, 8);
+    }
+    ifig(ctx, X + 256, Y + 330, 1.5, '#111111');
+  },
+  japanese: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, v ? '#2a201a' : '#e8dcc4');
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = v ? '#4a3626' : '#c9b48e';
+      ctx.fillRect(X + i * 58, Y, 8, S512);
+    }
+    // noren curtain
+    ctx.fillStyle = v ? '#1f2f4a' : '#7a1d1d';
+    for (let i = 0; i < 4; i++) ctx.fillRect(X + 140 + i * 60, Y + 90, 54, 120);
+    bottles(ctx, X, Y, 230, 300, 1, seed, false);
+    counterTop(ctx, X, Y, 340, '#d8c09a', '#5a3a22');
+    ifig(ctx, X + 256, Y + 340, 1.5, '#ffffff');
+  },
+  office: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, ['#d9d6cf', '#3a3d40', '#e8e2d6'][v % 3]);
+    // reception desk, blank wall plaque, framed art, plant
+    ctx.fillStyle = v === 1 ? '#c9c4b8' : '#4a4e52';
+    ctx.fillRect(X + 170, Y + 120, 172, 46);
+    frames(ctx, X, Y, seed, 2, 110, '#222');
+    ctx.fillStyle = v === 1 ? '#1e1e1e' : '#f2efe8';
+    ctx.fillRect(X + 120, Y + 330, 272, 182);
+    ctx.fillStyle = v === 1 ? '#555' : '#b9b3a6';
+    ctx.fillRect(X + 112, Y + 322, 288, 12);
+    plant(ctx, X + 60, Y + 470, 1.4);
+    plant(ctx, X + 450, Y + 470, 1.2);
+    if (hash(seed) < 0.6) ifig(ctx, X + 300, Y + 330, 1.3, '#2f3d4f');
+    ctx.fillStyle = 'rgba(255,255,240,0.25)';
+    ctx.fillRect(X, Y, S512, 14);
+  },
+  coworking: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, v ? '#2b2b2b' : '#ece8e0');
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#111';
+      ctx.fillRect(X + 60 + i * 150, Y + 260, 100, 64);
+      ctx.fillStyle = '#7fb3d5';
+      ctx.fillRect(X + 64 + i * 150, Y + 264, 92, 56);
+    }
+    tableRow(ctx, X, Y, 3, '#c9b68a', '#222', 380);
+    plant(ctx, X + 470, Y + 480, 1.2);
+    pendants(ctx, X, Y, 4, '#111', '#fff1d0');
+  },
+  clinic: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, v ? '#e4efec' : '#f2f4f5');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(X + 60, Y + 300, 260, 212);
+    ctx.fillStyle = '#00796b';
+    ctx.fillRect(X + 54, Y + 292, 272, 12);
+    ctx.fillStyle = '#dfe6e8';
+    ctx.fillRect(X + 360, Y + 80, 110, 150); // notice board
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = ['#fff', '#ffe9a8', '#cfe8ff'][i % 3];
+      ctx.fillRect(X + 368 + (i % 2) * 52, Y + 90 + Math.floor(i / 2) * 46, 44, 38);
+    }
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#5b7f95';
+      ctx.fillRect(X + 350 + i * 52, Y + 430, 40, 12);
+      ctx.fillRect(X + 350 + i * 52, Y + 400, 40, 30);
+    }
+    ifig(ctx, X + 190, Y + 300, 1.4, '#ffffff');
+  },
+  beauty: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, v ? '#f3e6e2' : '#2a2422');
+    for (let i = 0; i < 3; i++) {
+      const x = X + 40 + i * 160;
+      ctx.fillStyle = '#c9b68a';
+      ctx.fillRect(x - 4, Y + 96, 128, 168);
+      ctx.fillStyle = '#b9c8d0';
+      ctx.fillRect(x, Y + 100, 120, 160);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(x + 10, Y + 106, 20, 148);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(x + 30, Y + 330, 60, 80);
+      ctx.fillRect(x + 54, Y + 410, 12, 100);
+    }
+    ctx.fillStyle = v ? '#e8d6cf' : '#3a3230';
+    ctx.fillRect(X, Y + 280, S512, 16);
+  },
+  retail: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, ['#f4f2ee', '#e6e0d4', '#d8dcdc'][v % 3]);
+    // sparse display: a few objects on floating shelves and a central table
+    for (let r = 0; r < 3; r++) {
+      ctx.fillStyle = '#b9a98a';
+      ctx.fillRect(X + 40, Y + 110 + r * 90, 432, 6);
+      for (let i = 0; i < 5; i++) {
+        if (hash(seed + r * 7 + i) < 0.35) continue;
+        const hue = Math.floor(hash(seed * 2 + r + i) * 60) + 20;
+        ctx.fillStyle = `hsl(${hue},${15 + v * 10}%,${40 + hash(i + r) * 30}%)`;
+        const w = 24 + hash(seed + i) * 30, h = 20 + hash(seed + r + i) * 40;
+        ctx.fillRect(X + 60 + i * 84, Y + 110 + r * 90 - h, w, h);
+      }
+    }
+    ctx.fillStyle = '#6b4a2e';
+    ctx.fillRect(X + 150, Y + 400, 212, 14);
+    ctx.fillRect(X + 160, Y + 414, 10, 98);
+    ctx.fillRect(X + 342, Y + 414, 10, 98);
+    ifig(ctx, X + 420, Y + 470, 1.3, '#2b2b2b');
+  },
+  hotel: (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, v ? '#ece6da' : '#2f2620');
+    frames(ctx, X, Y, seed, 3, 100, '#c9a227');
+    counterTop(ctx, X, Y, 340, '#d8c09a', v ? '#7a5a3a' : '#1a120c');
+    ifig(ctx, X + 256, Y + 340, 1.5, '#1b1b1b');
+    plant(ctx, X + 470, Y + 470, 1.3);
+    pendants(ctx, X, Y, 2, '#c9a227');
+  },
+  'eating house': (ctx, X, Y, v, seed) => {
+    iwall(ctx, X, Y, '#f2efe6');
+    for (let ty = 0; ty < 8; ty++) for (let tx = 0; tx < 26; tx++) {
+      ctx.fillStyle = (tx + ty) % 2 ? (v ? '#e6eef4' : '#e8efe9') : v ? '#cfdde8' : '#d6e2da';
+      ctx.fillRect(X + tx * 20, Y + 352 + ty * 20, 19, 19);
+    }
+    // stall fronts with lightbox photos of dishes
+    for (let s = 0; s < 2; s++) {
+      ctx.fillStyle = s ? '#c8102e' : '#1f3f7a';
+      ctx.fillRect(X + 30 + s * 240, Y + 110, 210, 40);
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = `hsl(${25 + hash(seed + s * 3 + i) * 25},50%,55%)`;
+        ctx.fillRect(X + 36 + s * 240 + i * 68, Y + 156, 62, 56);
+      }
+      ctx.fillStyle = '#b9bec2';
+      ctx.fillRect(X + 30 + s * 240, Y + 220, 210, 130);
+    }
+    ifig(ctx, X + 140, Y + 350, 1.4, '#ffffff');
+  },
+};
+
+/** Interior back-wall atlas (8 x 8 slots of 384 px); tile painters by trade, with variants. */
+export function buildInteriorAtlas(legacy: (ctx: CanvasRenderingContext2D, X: number, Y: number, front: string, seed: number, gold: boolean) => void): THREE.Texture {
+  const T = 384;
+  const c = cv(8 * T, 8 * T);
+  for (let t = 0; t < interiorSlots.length; t++) {
+    const e = SHOPS[t];
+    interiorSlots[t].forEach((slot, v) => {
+      c.ctx.save();
+      c.ctx.translate((slot % 8) * T, Math.floor(slot / 8) * T);
+      c.ctx.scale(T / 512, T / 512);
+      c.ctx.beginPath();
+      c.ctx.rect(0, 0, 512, 512);
+      c.ctx.clip();
+      const p = IPAINT[e.kind];
+      if (p) p(c.ctx, 0, 0, v, slot * 7.3 + 1);
+      else legacy(c.ctx, 0, 0, e.front, slot * 7.3 + 1, e.kind === 'jeweller');
+      // dim it a little: interiors read darker than the street
+      c.ctx.fillStyle = 'rgba(20,16,12,0.12)';
+      c.ctx.fillRect(0, 0, 512, 512);
+      c.ctx.restore();
+    });
+  }
+  const t = tex(c.c);
+  t.generateMipmaps = true;
+  return t;
+}
+
+// ------------------------------------------------------------------ hanging garments (goods atlas tiles 10..15)
+/** goods-atlas tiles holding single garments on hangers: 0-3 souvenir tees, 4-5 long fabric (dress, sarong) */
+export const GARMENT_TILE0 = 10;
+export const GARMENT_COUNT = 6;
+
+function paintGarment(ctx: CanvasRenderingContext2D, X: number, Y: number, k: number) {
+  const S = 256;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, S, S);
+  ctx.clip();
+  ctx.clearRect(X, Y, S, S);
+  const cx = X + S / 2;
+  // hanger: hook + shoulders
+  ctx.strokeStyle = '#8d9297';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(cx, Y + 14, 9, Math.PI, Math.PI * 2.4);
+  ctx.moveTo(cx, Y + 24);
+  ctx.lineTo(cx - 80, Y + 44);
+  ctx.moveTo(cx, Y + 24);
+  ctx.lineTo(cx + 80, Y + 44);
+  ctx.stroke();
+  const long = k >= 4;
+  const body = ['#f4f4f2', '#1d2f55', '#c8102e', '#f4f4f2', '#2a6f6b', '#7a2a3a'][k];
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  if (!long) {
+    // t-shirt silhouette: shoulders, short sleeves, body
+    ctx.moveTo(cx - 34, Y + 34);
+    ctx.quadraticCurveTo(cx, Y + 50, cx + 34, Y + 34);
+    ctx.lineTo(cx + 96, Y + 58);
+    ctx.lineTo(cx + 82, Y + 104);
+    ctx.lineTo(cx + 62, Y + 96);
+    ctx.lineTo(cx + 64, Y + 248);
+    ctx.lineTo(cx - 64, Y + 248);
+    ctx.lineTo(cx - 62, Y + 96);
+    ctx.lineTo(cx - 82, Y + 104);
+    ctx.lineTo(cx - 96, Y + 58);
+  } else {
+    // long dress / sarong cloth, flaring to the hem
+    ctx.moveTo(cx - 40, Y + 34);
+    ctx.quadraticCurveTo(cx, Y + 46, cx + 40, Y + 34);
+    ctx.lineTo(cx + 58, Y + 70);
+    ctx.lineTo(cx + 80, Y + 254);
+    ctx.lineTo(cx - 80, Y + 254);
+    ctx.lineTo(cx - 58, Y + 70);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // prints
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (k === 0) {
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 34px "Helvetica Neue",Arial,sans-serif';
+    ctx.fillText('I', cx - 34, Y + 140);
+    ctx.fillStyle = '#d0021b';
+    ctx.font = 'bold 40px "Apple Symbols","Arial Unicode MS",sans-serif';
+    ctx.fillText('\u2665', cx, Y + 140);
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 34px "Helvetica Neue",Arial,sans-serif';
+    ctx.fillText('SG', cx + 40, Y + 140);
+  } else if (k === 1) {
+    ctx.fillStyle = '#f2f2f2';
+    ctx.font = 'bold 22px "Helvetica Neue",Arial,sans-serif';
+    ctx.fillText('SINGAPORE', cx, Y + 190);
+    // merlion-ish lion head + fish tail, simplified line art
+    ctx.strokeStyle = '#f2f2f2';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, Y + 120, 24, 0, Math.PI * 2);
+    ctx.moveTo(cx, Y + 144);
+    ctx.quadraticCurveTo(cx + 30, Y + 160, cx + 10, Y + 172);
+    ctx.stroke();
+  } else if (k === 2) {
+    ctx.fillStyle = '#ffd34d';
+    ctx.font = 'bold 40px "PingFang SC","Hiragino Sans GB",sans-serif';
+    ctx.fillText('牛车水', cx, Y + 140);
+    ctx.font = 'bold 16px "Helvetica Neue",Arial,sans-serif';
+    ctx.fillText('CHINATOWN', cx, Y + 180);
+  } else if (k === 3) {
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = '#1f3f7a';
+      ctx.fillRect(X, Y + 50 + i * 18, S, 8);
+    }
+  } else if (k === 4) {
+    // floral print
+    for (let i = 0; i < 40; i++) {
+      const fx = cx - 80 + hash(i * 3.1) * 160, fy = Y + 50 + hash(i * 7.7) * 200;
+      ctx.fillStyle = ['#f4a3b4', '#ffd166', '#ffffff'][i % 3];
+      for (let p = 0; p < 5; p++) {
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(p * 1.256) * 6, fy + Math.sin(p * 1.256) * 6, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    // batik bands
+    for (let b = 0; b < 6; b++) {
+      ctx.fillStyle = ['#d4a24c', '#3b1a12', '#e9d3a8'][b % 3];
+      ctx.fillRect(X, Y + 60 + b * 34, S, 6);
+      for (let i = 0; i < 10; i++) {
+        ctx.beginPath();
+        ctx.arc(X + 20 + i * 24, Y + 78 + b * 34, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  // folds and shading: vertical soft creases, darker sides, collar
+  for (let i = 0; i < 6; i++) {
+    const fx = cx - 60 + i * 24 + hash(k * 9 + i) * 10;
+    const g = ctx.createLinearGradient(fx - 10, 0, fx + 10, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.5, 'rgba(0,0,0,0.13)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(fx - 10, Y + (long ? 70 : 100), 20, S);
+  }
+  const side = ctx.createLinearGradient(cx - 100, 0, cx + 100, 0);
+  side.addColorStop(0, 'rgba(0,0,0,0.25)');
+  side.addColorStop(0.3, 'rgba(0,0,0,0)');
+  side.addColorStop(0.7, 'rgba(0,0,0,0)');
+  side.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = side;
+  ctx.fillRect(X, Y, S, S);
+  ctx.restore();
+  if (!long) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 30, Y + 36);
+    ctx.quadraticCurveTo(cx, Y + 58, cx + 30, Y + 36);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ per-unit facade look (Street View samples)
+
+/** Real facade colours / canopy type for the unit whose frontage midpoint is (x, z), or null when not surveyed. */
+export function getUnitLook(x: number, z: number, nx: number, nz: number): UnitLook | null {
+  let best: UnitLook | null = null, bestD = 3.2;
+  for (const l of UNIT_LOOKS) {
+    if (l.nx * nx + l.nz * nz < 0.7) continue;
+    const d = Math.hypot(l.x - x, l.z - z);
+    if (d < bestD) { bestD = d; best = l; }
+  }
+  return best;
 }

@@ -33,6 +33,7 @@ const LOOKS: [number, number, Look][] = [
   [-118, -304, { style: 'colonial', tint: '#f2f0ea', shutter: 'dark' }], // Maxwell Chambers Suites
   [-335, 8, { style: 'clan', tint: '#b0553c', roof: '#4f8a6a', floors: 0 }], // Thian Hock Keng: single-storey hall, green glazed roof
   [-366, 215, { style: 'modern', tint: '#dcdcd6' }], // Far East Square
+  [28, -117, { style: 'modern', tint: '#f1efe9' }], // Fairfield Methodist Church: curved white block, glazed bands
   [-315, -172, { style: 'modern', tint: '#d6d6d2' }], // The Clift
   [229, -323, { style: 'colonial', tint: '#efe2c4', shutter: 'brown' }], // Craig Place
   [250, 64, { style: 'hdb', tint: '#eeece6' }], // Keong Saik community block
@@ -138,11 +139,12 @@ function hash(n: number) {
 // Each texture is one bay (3.2 m) x one storey; canvas y runs top-down, v = 0 is the floor line.
 
 const TW = 128, TH = 144;
-function canvasTex(draw: (g: CanvasRenderingContext2D) => void): THREE.Texture {
+function canvasTex(draw: (g: CanvasRenderingContext2D) => void, scale = 1): THREE.Texture {
   const cv = document.createElement('canvas');
-  cv.width = TW;
-  cv.height = TH;
+  cv.width = TW * scale;
+  cv.height = TH * scale;
   const g = cv.getContext('2d')!;
+  g.scale(scale, scale);
   g.fillStyle = '#f4f1ea';
   g.fillRect(0, 0, TW, TH);
   draw(g);
@@ -162,17 +164,19 @@ const glass = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   g.fillStyle = gr;
   g.fillRect(x, y, w, h);
 };
-const signText = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ink: string, seed: number) => {
+/** generic trade words (no invented business names): Chinese line + English line */
+const signText = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ink: string, label: [string, string]) => {
   g.fillStyle = ink;
-  let cx = x + 6;
-  for (let i = 0; cx < x + w - 10; i++) {
-    const cw = 7 + Math.floor(hash(seed + i) * 6);
-    if (i % 4 === 3) { cx += 6; continue; }
-    g.fillRect(cx, y + h * 0.25, cw, h * 0.5);
-    g.fillStyle = 'rgba(0,0,0,0)';
-    g.fillStyle = ink;
-    cx += cw + 3;
-  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const [cn, en] = label;
+  let s = 13;
+  g.font = `bold ${s}px "PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif`;
+  g.fillText(cn, x + w / 2, y + h * 0.36);
+  s = 7;
+  g.font = `600 ${s}px "Helvetica Neue",Arial,sans-serif`;
+  while (s > 4 && g.measureText(en).width > w - 8) g.font = `600 ${--s}px "Helvetica Neue",Arial,sans-serif`;
+  g.fillText(en, x + w / 2, y + h * 0.8);
 };
 
 function makeTextures() {
@@ -271,13 +275,13 @@ function makeTextures() {
     g.fillRect(0, 0, TW, 8);
   });
   // --- ground storeys
-  const shop = (bg: string, ink: string, awning: string, seed: number) =>
+  const shop = (bg: string, ink: string, awning: string, seed: number, label: [string, string]) =>
     canvasTex((g) => {
       g.fillStyle = '#e8e3d8';
       g.fillRect(0, 0, TW, TH);
       g.fillStyle = bg;
       g.fillRect(6, 10, TW - 12, 26); // signboard
-      signText(g, 6, 10, TW - 12, 26, ink, seed);
+      signText(g, 6, 10, TW - 12, 26, ink, label);
       g.fillStyle = awning;
       g.fillRect(4, 38, TW - 8, 8);
       glass(g, 10, 52, TW - 20, TH - 52, '#3f4347');
@@ -303,11 +307,11 @@ function makeTextures() {
       g.fillRect(10, 52, TW - 20, TH - 52);
       g.fillStyle = '#3f4347';
       g.fillRect(TW / 2 - 1, 52, 3, TH - 52);
-    });
-  T.shopA = shop('#8e3a30', '#efe2c0', '#6b4a3a', 1);
-  T.shopB = shop('#2f4a63', '#e9edf0', '#56606a', 2);
-  T.shopC = shop('#ece4d0', '#7a2a22', '#4f6b58', 3);
-  T.shopD = shop('#1f1f1f', '#d8c48a', '#3a3a3a', 4);
+    }, 4);
+  T.shopA = shop('#8e3a30', '#efe2c0', '#6b4a3a', 1, ['找换店', 'MONEY CHANGER']);
+  T.shopB = shop('#2f4a63', '#e9edf0', '#56606a', 2, ['诊所', 'CLINIC']);
+  T.shopC = shop('#ece4d0', '#7a2a22', '#4f6b58', 3, ['肉干', 'BAK KWA']);
+  T.shopD = shop('#1f1f1f', '#d8c48a', '#3a3a3a', 4, ['药行', 'MEDICAL HALL']);
   T.lobby = canvasTex((g) => {
     g.fillStyle = '#d9d5cb';
     g.fillRect(0, 0, TW, 18);

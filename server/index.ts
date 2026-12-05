@@ -138,6 +138,58 @@ app.get('/api/streetview', async (req, res) => {
 });
 
 /**
+ * Nearby businesses (Google Places API New: places:searchNearby; falls back to the legacy Nearby Search).
+ * Used by the map-build scripts to name real shopfronts. Returns a trimmed list; never echoes the key.
+ */
+app.get('/api/places', async (req, res) => {
+  if (!GOOGLE_MAPS_API_KEY) {
+    res.status(400).json({ error: 'Maps API key not configured' });
+    return;
+  }
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  const radius = Math.min(500, Math.max(5, Number(req.query.radius) || 30));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    res.status(400).json({ error: 'lat/lng required' });
+    return;
+  }
+  try {
+    const resp = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.types,places.primaryType,places.formattedAddress,places.location,places.businessStatus',
+      },
+      body: JSON.stringify({ maxResultCount: 20, rankPreference: 'DISTANCE', locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } } }),
+    });
+    const j: any = await resp.json().catch(() => ({}));
+    if (resp.ok) {
+      const places = (j.places || []).map((p: any) => ({
+        id: p.id, name: p.displayName?.text, types: p.types || [], primaryType: p.primaryType || null,
+        formattedAddress: p.formattedAddress, location: p.location ? { lat: p.location.latitude, lng: p.location.longitude } : null,
+        businessStatus: p.businessStatus || null,
+      }));
+      res.json({ api: 'new', places });
+      return;
+    }
+    // legacy Nearby Search fallback
+    const legacy = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&key=${GOOGLE_MAPS_API_KEY}`);
+    const lj: any = await legacy.json().catch(() => ({}));
+    if (lj.status === 'OK' || lj.status === 'ZERO_RESULTS') {
+      const places = (lj.results || []).map((p: any) => ({
+        id: p.place_id, name: p.name, types: p.types || [], primaryType: (p.types || [])[0] || null,
+        formattedAddress: p.vicinity, location: p.geometry?.location || null, businessStatus: p.business_status || null,
+      }));
+      res.json({ api: 'legacy', places });
+      return;
+    }
+    res.status(502).json({ error: 'places unavailable', newStatus: resp.status, newError: j?.error?.status || null, legacyStatus: lj.status || null });
+  } catch {
+    res.status(502).json({ error: 'places fetch error' });
+  }
+});
+
+/**
  * Mint a short-lived ephemeral token for Gemini 4 Live API WebSocket!
  * Includes live function declarations so Gemini can directly trigger 3D world actions!
  */

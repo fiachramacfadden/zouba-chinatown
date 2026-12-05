@@ -116,23 +116,38 @@ export function buildLtaBusStop(
   const perf = new THREE.MeshStandardMaterial({ map: perfTex, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
   add(new THREE.BoxGeometry(6.4, 1.9, 0.03), perf, -0.6, 1.25, -1.28);
   // advertising lightbox at the downstream end (double-sided, lit)
+  // public-service poster (tray-return / table-cleanliness notice), no invented brands
   const adTex = canvasTex(256, 384, (g) => {
-    const gr = g.createLinearGradient(0, 0, 0, 384);
-    gr.addColorStop(0, '#ffcf3a');
-    gr.addColorStop(1, '#e8611a');
-    g.fillStyle = gr;
+    g.fillStyle = '#f4f6f2';
     g.fillRect(0, 0, 256, 384);
-    g.fillStyle = '#5a2a0a';
-    g.beginPath(); g.ellipse(128, 190, 80, 90, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f6efe0';
-    g.beginPath(); g.ellipse(128, 160, 64, 30, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0d6b4a';
+    g.fillRect(0, 0, 256, 96);
     g.fillStyle = '#ffffff';
     g.textAlign = 'center';
-    g.font = 'bold 40px Impact, Arial, sans-serif';
-    g.fillText('KOPI SIAO', 128, 70);
-    g.font = 'bold 20px Arial';
-    g.fillText('Wake up, Singapore', 128, 320);
-    g.fillText('Now at all hawker centres', 128, 350);
+    g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
+    g.fillText('Return your tray', 128, 42);
+    g.font = '18px "Helvetica Neue", Arial, sans-serif';
+    g.fillText('Keep our tables clean', 128, 74);
+    // tray with bowl and cup, flat pictogram
+    g.fillStyle = '#1f73b7';
+    g.fillRect(48, 214, 160, 16);
+    g.fillStyle = '#ffffff';
+    g.strokeStyle = '#1b2a36';
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(104, 196, 30, 0, Math.PI); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(74, 196); g.lineTo(134, 196); g.stroke();
+    g.fillRect(150, 160, 34, 50); g.strokeRect(150, 160, 34, 50);
+    // arrow to a rack
+    g.strokeStyle = '#0d6b4a'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(128, 246); g.lineTo(128, 286); g.stroke();
+    g.fillStyle = '#0d6b4a';
+    g.beginPath(); g.moveTo(112, 282); g.lineTo(144, 282); g.lineTo(128, 300); g.fill();
+    g.fillStyle = '#1b2a36';
+    g.font = 'bold 22px "PingFang SC","Hiragino Sans GB",sans-serif';
+    g.fillText('请归还托盘', 128, 332);
+    g.font = '13px "Helvetica Neue", Arial, sans-serif';
+    g.fillText('Kembalikan dulang anda', 128, 356);
+    g.fillText('உங்கள் தட்டை திருப்பி வைக்கவும்', 128, 374);
   });
   add(new THREE.BoxGeometry(1.25, 1.9, 0.14), frame, 3.35, 1.25, -1.25);
   const adMat = new THREE.MeshBasicMaterial({ map: adTex });

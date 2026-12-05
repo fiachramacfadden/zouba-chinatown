@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
-import { createPalmFrondTexture } from './pbrTextures';
+import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { queueStaticCollider } from './busStop';
 import {
   canvasTex,
@@ -132,20 +132,134 @@ function corrugatedTex(): THREE.CanvasTexture {
 }
 
 function floorTileTex(base: [number, number, number], grout: string, seed: number): THREE.CanvasTexture {
-  return canvasTex(512, 512, (g) => {
+  return canvasTex(1024, 1024, (g) => {
     g.fillStyle = grout;
-    g.fillRect(0, 0, 512, 512);
+    g.fillRect(0, 0, 1024, 1024);
     const r = rand(seed);
     const n = 4;
-    const s = 512 / n;
+    const s = 1024 / n;
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++) {
-        const d = (r() - 0.5) * 18;
+        const d = (r() - 0.5) * 22;
+        const x0 = i * s + 5, y0 = j * s + 5, w = s - 10;
         g.fillStyle = `rgb(${base[0] + d},${base[1] + d},${base[2] + d})`;
-        g.fillRect(i * s + 3, j * s + 3, s - 6, s - 6);
-        g.fillStyle = `rgba(0,0,0,${r() * 0.06})`;
-        g.fillRect(i * s + 3 + r() * s * 0.5, j * s + 3 + r() * s * 0.5, s * 0.4, s * 0.3);
+        g.fillRect(x0, y0, w, w);
+        // homogeneous porcelain: fine mineral speckle
+        for (let k = 0; k < 900; k++) {
+          const v = (r() - 0.5) * 40;
+          g.fillStyle = `rgba(${base[0] + v},${base[1] + v},${base[2] + v},0.55)`;
+          g.fillRect(x0 + r() * w, y0 + r() * w, 1 + r() * 2, 1 + r() * 2);
+        }
+        // decades of foot traffic: soft grey scuffs, dull patches, the odd chip at a corner
+        for (let k = 0; k < 4; k++) {
+          const cx = x0 + r() * w, cy = y0 + r() * w, rr = 20 + r() * 70;
+          const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+          gr.addColorStop(0, `rgba(60,50,40,${0.05 + r() * 0.08})`);
+          gr.addColorStop(1, 'rgba(60,50,40,0)');
+          g.fillStyle = gr;
+          g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+        }
+        g.strokeStyle = 'rgba(40,30,25,0.18)';
+        g.lineWidth = 1;
+        for (let k = 0; k < 6; k++) {
+          const sx = x0 + r() * w, sy = y0 + r() * w, a = r() * Math.PI;
+          g.beginPath();
+          g.moveTo(sx, sy);
+          g.lineTo(sx + Math.cos(a) * (8 + r() * 30), sy + Math.sin(a) * (8 + r() * 30));
+          g.stroke();
+        }
+        if (r() < 0.25) {
+          g.fillStyle = grout;
+          const cx = r() < 0.5 ? x0 : x0 + w - 10, cy = r() < 0.5 ? y0 : y0 + w - 10;
+          g.beginPath();
+          g.moveTo(cx, cy);
+          g.lineTo(cx + 6 + r() * 8, cy);
+          g.lineTo(cx, cy + 6 + r() * 8);
+          g.fill();
+        }
+        // grime settles in the grout
+        g.fillStyle = 'rgba(50,40,30,0.25)';
+        g.fillRect(x0 - 5, y0 - 5, w + 10, 3);
+        g.fillRect(x0 - 5, y0 - 5, 3, w + 10);
       }
+  });
+}
+
+/** Brushed stainless sheet: fine horizontal grain, faint fingerprints/smears. */
+function brushedSteelTex(): THREE.CanvasTexture {
+  return canvasTex(256, 256, (g) => {
+    g.fillStyle = '#b9bec3';
+    g.fillRect(0, 0, 256, 256);
+    const r = rand(23);
+    for (let i = 0; i < 1400; i++) {
+      const v = 150 + Math.floor(r() * 90);
+      g.fillStyle = `rgba(${v},${v + 3},${v + 6},0.35)`;
+      g.fillRect(r() * 256, r() * 256, 20 + r() * 120, 1);
+    }
+    for (let i = 0; i < 14; i++) {
+      const cx = r() * 256, cy = r() * 256, rr = 10 + r() * 30;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      gr.addColorStop(0, 'rgba(90,85,80,0.12)');
+      gr.addColorStop(1, 'rgba(90,85,80,0)');
+      g.fillStyle = gr;
+      g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+  });
+}
+
+/** 150 mm glazed wall tiles, slightly yellowed, grime in the joints. */
+function ceramicWallTex(): THREE.CanvasTexture {
+  return canvasTex(256, 256, (g) => {
+    g.fillStyle = '#a9a69d';
+    g.fillRect(0, 0, 256, 256);
+    const r = rand(41);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const v = 232 + Math.floor((r() - 0.5) * 14);
+        g.fillStyle = `rgb(${v},${v - 2},${v - 9})`;
+        g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60);
+        const gr = g.createLinearGradient(i * 64, j * 64, i * 64 + 60, j * 64 + 60);
+        gr.addColorStop(0, 'rgba(255,255,255,0.25)');
+        gr.addColorStop(1, 'rgba(0,0,0,0.05)');
+        g.fillStyle = gr;
+        g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60);
+      }
+  });
+}
+
+/** Round-table top (Street View, Maxwell interior): dark green laminate, scuffed and faded. */
+function tableTopTex(): THREE.CanvasTexture {
+  return canvasTex(512, 512, (g) => {
+    g.fillStyle = '#2f6a4c';
+    g.fillRect(0, 0, 512, 512);
+    const r = rand(77);
+    for (let i = 0; i < 4000; i++) {
+      const v = Math.floor(r() * 50);
+      g.fillStyle = `rgba(${30 + v},${90 + v},${62 + v},0.35)`;
+      g.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2);
+    }
+    g.lineCap = 'round';
+    for (let k = 0; k < 14; k++) {
+      // fine scratches from trays and cutlery
+      g.strokeStyle = `rgba(170,200,180,${0.06 + r() * 0.12})`;
+      g.lineWidth = 0.8 + r() * 2.2;
+      g.beginPath();
+      let x = r() * 512, y = r() * 512;
+      g.moveTo(x, y);
+      for (let s = 0; s < 14; s++) {
+        x += (r() - 0.3) * 50;
+        y += (r() - 0.5) * 50;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    // polished-dull ring where elbows and trays wear the laminate
+    const gr = g.createRadialGradient(256, 256, 120, 256, 256, 256);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.8, 'rgba(110,100,90,0.10)');
+    gr.addColorStop(1, 'rgba(60,55,50,0.25)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 512, 512);
   });
 }
 
@@ -434,12 +548,19 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
   const fanWhite = new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.45 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.5 });
-  const pilasterMat = new THREE.MeshStandardMaterial({ color: '#9a6a43', roughness: 0.7 });
+  // stall fronts: brushed stainless pilasters and fascias (was timber-brown)
+  const pilasterMat = new THREE.MeshStandardMaterial({ map: brushedSteelTex(), color: '#e4e7ea', roughness: 0.34, metalness: 0.62 });
+  // stall-block end walls: glazed 150 mm tiles at real scale
+  const endTile = (w: number) => {
+    const t = ceramicWallTex();
+    t.repeat.set((w + 0.1) / 0.6, 3.4 / 0.6);
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, envMapIntensity: 0.7 });
+  };
   const stallCeilMat = new THREE.MeshStandardMaterial({ color: '#c9c6bd', roughness: 0.85, envMapIntensity: 0.5 });
   const wTile = whiteTileTex();
   // decades-old kitchen tiles: slightly yellowed, and the enclosed stall sees little sky
   const stallWallMat = new THREE.MeshStandardMaterial({ map: wTile, color: '#e6e0d3', roughness: 0.45, envMapIntensity: 0.55 });
-  const stainless = new THREE.MeshStandardMaterial({ color: '#cfd5db', metalness: 0.8, roughness: 0.28 });
+  const stainless = new THREE.MeshStandardMaterial({ map: brushedSteelTex(), color: '#eef1f4', metalness: 0.72, roughness: 0.3 });
   const glassMat = new THREE.MeshPhysicalMaterial({ color: '#dff3ff', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, transmission: 0 });
   const fridgeMat = new THREE.MeshStandardMaterial({ color: '#f5f5f5', roughness: 0.35 });
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
@@ -447,7 +568,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const signFrameMat = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.4 });
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
-  const tableMat = new THREE.MeshStandardMaterial({ color: '#e07a2c', roughness: 0.38 });
+  const tableMat = new THREE.MeshStandardMaterial({ map: tableTopTex(), roughness: 0.42 });
   const stoolYellow = new THREE.MeshStandardMaterial({ color: '#f2c12e', roughness: 0.42 });
   const stoolBlue = new THREE.MeshStandardMaterial({ color: '#1f73b7', roughness: 0.42 });
   const stoolRed = new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.42 });
@@ -1177,10 +1298,11 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     ];
     let pi = 0;
     for (const [cx, w] of ends) {
+      const endMat = endTile(w);
       for (const zs of [-1, 1]) {
         for (const z of [zs * endZ, zs * (MX_ROW_START - 0.05)]) {
           const facing = Math.sign(z) || 1;
-          B.add(pilasterMat, new THREE.BoxGeometry(w + 0.1, 3.4, 0.12), mat4(cx, F + 1.7, z));
+          B.add(endMat, new THREE.BoxGeometry(w + 0.1, 3.4, 0.12), mat4(cx, F + 1.7, z));
           const nPosters = w > 4 ? 2 : 1;
           for (let k = 0; k < nPosters; k++) {
             const px = cx + (nPosters === 2 ? (k === 0 ? -1.6 : 1.6) : 0);
@@ -1476,27 +1598,7 @@ export function buildMaxwellRailings(mg: THREE.Group) {
       B.add(steel, new THREE.CylinderGeometry(0.06, 0.06, 0.02, 12), new THREE.Matrix4().makeTranslation(x, stairY(z) + 0.01, z));
     }
   }
-  // guard rails along the raised platform's side edges (0.88 m drop)
-  for (const s of [-1, 1]) {
-    const x = s * 19.45;
-    const z0 = -38.6;
-    const z1 = 38.2;
-    const gaps = s > 0 ? [[-8.4, 8.4]] : [];
-    const runs: [number, number][] = [];
-    let cur = z0;
-    for (const [g0, g1] of gaps) {
-      runs.push([cur, g0]);
-      cur = g1;
-    }
-    runs.push([cur, z1]);
-    for (const [a, b] of runs) {
-      tube(new THREE.Vector3(x, F + 1.0, a), new THREE.Vector3(x, F + 1.0, b), 0.024);
-      tube(new THREE.Vector3(x, F + 0.5, a), new THREE.Vector3(x, F + 0.5, b), 0.016);
-      for (let z = a; z <= b + 0.01; z += Math.max(1.0, (b - a) / Math.ceil((b - a) / 1.8))) {
-        tube(new THREE.Vector3(x, F, z), new THREE.Vector3(x, F + 1.0, z), 0.022);
-      }
-    }
-  }
+  // (no guard rails along the platform's side edges: Street View shows an open edge with a drain grating)
   B.flush(mg, false);
 }
 
@@ -1540,7 +1642,9 @@ function buildMaxwellExterior(
     const top = yb - 1.42;
     const drop = 0.95;
     for (const s of [-1, 1]) {
-      for (const [z0, z1] of [[-halfLen, -3.4], [3.4, halfLen]]) {
+      // only the odd bay has its blind down (Street View): most of the eave stays open
+      const bays: [number, number][] = s < 0 ? [[-halfLen + 3, -halfLen + 7.4], [12.5, 16.9]] : [[-22, -17.6], [24.2, 28.6]];
+      for (const [z0, z1] of bays) {
         const L = z1 - z0;
         const g = new THREE.PlaneGeometry(L, drop);
         const uv = g.attributes.uv as THREE.BufferAttribute;
@@ -1580,20 +1684,44 @@ function buildMaxwellExterior(
   }
 
   // ---- gateways ----
+  // gate board as on Street View: gently arched green board, "Maxwell" in red script over
+  // "FOOD CENTRE" in white capitals, no Chinese on the gates
   const signTex = canvasTex(1024, 256, (g) => {
-    g.fillStyle = '#2f6e3c';
-    g.fillRect(0, 0, 1024, 256);
-    g.strokeStyle = '#f3e6c4';
-    g.lineWidth = 10;
-    g.strokeRect(12, 12, 1000, 232);
-    g.fillStyle = '#f7efd9';
+    g.clearRect(0, 0, 1024, 256);
+    const board = () => {
+      g.beginPath();
+      g.moveTo(8, 250);
+      g.lineTo(8, 70);
+      g.quadraticCurveTo(512, -10, 1016, 70);
+      g.lineTo(1016, 250);
+      g.closePath();
+    };
+    board();
+    const gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#3f8a4e');
+    gr.addColorStop(1, '#2a6a3a');
+    g.fillStyle = gr;
+    g.fill();
+    g.lineWidth = 8;
+    g.strokeStyle = '#e9efe4';
+    g.stroke();
+    // weathering: faint streaks running down from the top edge
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = `rgba(20,40,25,${0.04 + Math.random() * 0.05})`;
+      g.fillRect(20 + Math.random() * 980, 40, 2 + Math.random() * 4, 80 + Math.random() * 120);
+    }
     g.textAlign = 'center';
-    g.font = `bold 92px ${CN_FONT}`;
-    g.fillText('麦士威熟食中心', 512, 112);
-    g.font = 'italic bold 78px Georgia, "Times New Roman", serif';
-    g.fillText('Maxwell Food Centre', 512, 214);
+    g.font = 'italic bold 112px "Snell Roundhand","Brush Script MT","Apple Chancery",cursive';
+    g.lineWidth = 6;
+    g.strokeStyle = '#f4efe2';
+    g.strokeText('Maxwell', 512, 150);
+    g.fillStyle = '#d2252b';
+    g.fillText('Maxwell', 512, 150);
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 58px "Helvetica Neue", Arial, sans-serif';
+    g.fillText('F O O D   C E N T R E', 512, 228);
   });
-  const signMat = new THREE.MeshBasicMaterial({ map: signTex, color: '#e6e6e6' });
+  const signMat = new THREE.MeshBasicMaterial({ map: signTex, color: '#e6e6e6', alphaTest: 0.5, side: THREE.DoubleSide });
   const globeMat = new THREE.MeshStandardMaterial({ color: '#fff8e6', emissive: '#ffe6a8', emissiveIntensity: 0.6, roughness: 0.3 });
   const bracketMat = plinthMat;
   // gateway centred at (cx, cz); 'axis' = direction the opening spans (local x or z); 'out' = outward normal sign
@@ -1622,7 +1750,7 @@ function buildMaxwellExterior(
       const mm = axis === 'x' ? mat4(cx, y0 + H + 1.33 + sw / 8, cz + out * 0.13 * f, 0, f > 0 === out > 0 ? 0 : Math.PI, 0) : mat4(cx + out * 0.13 * f, y0 + H + 1.33 + sw / 8, cz, 0, f > 0 === out > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
       B.add(signMat, pg, mm);
     }
-    B.add(plinthMat, new THREE.BoxGeometry(sw + 0.1, sw / 4 + 0.1, 0.22), at(0, y0 + H + 1.33 + sw / 8, 0));
+    B.add(plinthMat, new THREE.BoxGeometry(sw - 0.1, sw / 4 * 0.7, 0.2), at(0, y0 + H + 1.33 + sw / 8 - sw / 4 * 0.14, 0));
   };
   gateway(0, halfLen + 8.6, 'x', 11.6, 0.0, 1); // NW forecourt, at the foot of the main steps
   gateway(24.6, 0, 'z', 5.2, 0.0, 1); // Maxwell Rd side entrance
@@ -1650,26 +1778,31 @@ function buildMaxwellExterior(
   gateway(0, -halfLen - 1.8, 'x', 6.0, F, -1); // back entrance, on the platform edge
 
   // ---- lawn planters, hedges, ixora and palms ----
-  const grass = new THREE.MeshStandardMaterial({ color: '#5f8f3a', roughness: 0.95 });
+  // lawn: ambientCG Grass004 (CC0) at roughly 1.5 m per repeat, slightly sun-worn
+  const grassTex = new THREE.TextureLoader().load('/textures/pbr/civ_grass_diff.jpg');
+  grassTex.colorSpace = THREE.SRGBColorSpace;
+  grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
+  grassTex.repeat.set(4.5, 20);
+  grassTex.anisotropy = 8;
+  const grass = new THREE.MeshStandardMaterial({ map: grassTex, color: '#c9d4b0', roughness: 0.95 });
   const kerb = new THREE.MeshStandardMaterial({ color: '#b9b4a8', roughness: 0.85 });
-  const hedge = new THREE.MeshStandardMaterial({ color: '#3f6a2a', roughness: 0.92 });
-  const ixora = new THREE.MeshStandardMaterial({ color: '#d8432c', roughness: 0.8 });
-  const bark = new THREE.MeshStandardMaterial({ color: '#8d8476', roughness: 0.95 });
-  const fronds = createPalmFrondTexture();
-  const frondMat = new THREE.MeshStandardMaterial({ map: fronds, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: '#cfe0b0' });
+  // Manila palms and clipped hedges with red ixora, modelled (foliage.ts): instanced palms with
+  // arching pinnate fronds, shrub clumps of real leaf sprays instead of boxes
+  const shrubMat = leafCardMaterial('/textures/foliage/shrub_atlas.png');
+  const underMat = new THREE.MeshStandardMaterial({ color: '#243a1a', roughness: 1 });
+  const palmSpots: [number, number, number][] = [];
   const palm = (x: number, z: number, h: number) => {
     solid(x, z, 0.2);
-    const trunk = new THREE.CylinderGeometry(0.13, 0.19, h, 7);
-    B.add(bark, trunk, mat4(x + 0, 0.3 + h / 2, z, (r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08));
-    B.add(hedge, new THREE.CylinderGeometry(0.24, 0.16, 0.6, 7), mat4(x, 0.3 + h + 0.1, z));
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2 + r() * 0.4;
-      const g = new THREE.PlaneGeometry(2.9, 1.1);
-      g.translate(1.45, 0, 0);
-      g.rotateX(Math.PI / 2 - 0.25);
-      g.rotateZ(0.15 - r() * 0.55);
-      g.rotateY(a);
-      B.add(frondMat, g, mat4(x, 0.3 + h + 0.25, z));
+    palmSpots.push([x, z, h / 5.3]);
+  };
+  const hedgeRun = (x: number, z0: number, z1: number, wid: number, ixoraSide = 0) => {
+    B.add(underMat, new THREE.BoxGeometry(wid * 0.8, 0.35, z1 - z0), mat4(x, 0.5, (z0 + z1) / 2));
+    for (let z = z0 + 0.3; z < z1 - 0.2; z += 0.55) {
+      for (const o of wid > 0.8 ? [-wid / 4, wid / 4] : [0]) {
+        const hh = r();
+        B.add(shrubMat, shrubClump(x + o, 0.34, z + (r() - 0.5) * 0.15, 0.4 + hh * 0.08, 0.7 + hh * 0.12, z * 7.1 + o, false), new THREE.Matrix4());
+      }
+      if (ixoraSide && r() < 0.8) B.add(shrubMat, shrubClump(x + ixoraSide * (wid / 2 + 0.45), 0.34, z, 0.38, 0.55, z * 3.3, true), new THREE.Matrix4());
     }
   };
   const planter = (x0: number, x1: number, z0: number, z1: number, palms: number) => {
@@ -1678,11 +1811,7 @@ function buildMaxwellExterior(
     B.add(grass, new THREE.BoxGeometry(w - 0.3, 0.04, d - 0.3), mat4(cx, 0.33, cz));
     // clipped hedge along the outer edge with red ixora clumps
     const hx = x1 - 0.7;
-    B.add(hedge, new THREE.BoxGeometry(1.0, 0.75, d - 0.8), mat4(hx, 0.7, cz));
-    for (let z = z0 + 1.0; z < z1 - 0.8; z += 1.6 + r()) {
-      B.add(ixora, new THREE.SphereGeometry(0.34, 7, 5), mat4(hx - 0.85, 0.48, z).multiply(new THREE.Matrix4().makeScale(1.3, 0.7, 1.1)));
-      B.add(hedge, new THREE.SphereGeometry(0.36, 7, 5), mat4(hx - 0.85, 0.44, z + 0.75).multiply(new THREE.Matrix4().makeScale(1.2, 0.8, 1.0)));
-    }
+    hedgeRun(hx, z0 + 0.4, z1 - 0.4, 1.0, -1);
     for (let i = 0; i < palms; i++) palm(x0 + 1.0 + r() * Math.max(0.2, w - 3.2), z0 + ((i + 0.5) / palms) * d + (r() - 0.5) * 1.5, 4.6 + r() * 2.2);
   };
   // Maxwell Rd side (local +x), either side of the side gateway
@@ -1737,7 +1866,8 @@ function buildMaxwellExterior(
     const x0 = -27.5, x1 = -20.6;
     B.add(kerb, new THREE.BoxGeometry(x1 - x0, 0.32, 66), mat4((x0 + x1) / 2, 0.16, 0));
     B.add(grass, new THREE.BoxGeometry(x1 - x0 - 0.3, 0.04, 65.7), mat4((x0 + x1) / 2, 0.33, 0));
-    B.add(hedge, new THREE.BoxGeometry(1.0, 0.75, 65), mat4(x0 + 0.7, 0.7, 0));
+    hedgeRun(x0 + 0.7, -32.5, 32.5, 1.0);
     for (let z = -30; z <= 30; z += 10) palm(x0 + 3.2 + r(), z + r() * 2, 4.8 + r() * 2);
   }
+  addPalms(mg, palmSpots, 0.3, 'maxwellPalms');
 }

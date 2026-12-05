@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
+import { mergeGeometries as mergeShrubs } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex } from './hawkerArt';
 import { graniteSlabTexture } from './streetscape';
@@ -1125,6 +1127,31 @@ const shrubTex = () =>
       }
     }
   });
+/** MRT concourse seen through the glass (one repeat = 6 m x 5 m): pale panelled walls, TE-brown
+ * band with wayfinding, back-lit ad panels, LED ceiling strips, faregate silhouettes */
+const stationInteriorTex = () =>
+  canvasTex(256, 214, (c) => {
+    c.fillStyle = '#dcdad3';
+    c.fillRect(0, 0, 256, 214);
+    c.fillStyle = '#f4f2ec';
+    c.fillRect(0, 0, 256, 26);
+    for (let x = 10; x < 256; x += 60) { c.fillStyle = '#fffbe8'; c.fillRect(x, 8, 40, 5); }
+    c.strokeStyle = 'rgba(0,0,0,0.12)';
+    for (let x = 0; x < 256; x += 32) { c.beginPath(); c.moveTo(x, 26); c.lineTo(x, 214); c.stroke(); }
+    c.fillStyle = '#9d5b25';
+    c.fillRect(0, 52, 256, 16);
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 11px Arial';
+    c.fillText('TE18  Maxwell  麦士威  ← Exit', 8, 64);
+    c.fillStyle = '#f7f3e4';
+    c.fillRect(150, 82, 70, 58);
+    c.fillStyle = '#c33b2e';
+    c.fillRect(156, 88, 58, 24);
+    c.fillStyle = '#4a4f55';
+    for (let x = 18; x < 130; x += 26) c.fillRect(x, 150, 14, 64);
+    c.fillStyle = '#8f9499';
+    c.fillRect(0, 196, 256, 18);
+  });
 /** ceramic frit on glazing: fine white dot band fading downward (transparent) */
 const fritTex = () =>
   canvasTex(128, 128, (c) => {
@@ -1232,6 +1259,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new Bucket(),
     cRubber: new Bucket(),
     cShrub: new Bucket(),
+    cInterior: new Bucket(),
+    cPath: new Bucket(),
     cBaluGreen: new Bucket(),
     cStep: new Bucket(),
     leaf: new Bucket(),
@@ -1243,7 +1272,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     greenwall: new THREE.MeshStandardMaterial({ map: greenWallTex(), roughness: 0.9 }),
     brick: new THREE.MeshStandardMaterial({ map: brickBayTex(), roughness: 0.85 }),
     plaster: new THREE.MeshStandardMaterial({ color: '#eee8da', roughness: 0.75 }),
-    terracotta: new THREE.MeshStandardMaterial({ color: '#a4553a', roughness: 0.85 }),
+    terracotta: new THREE.MeshStandardMaterial({ color: '#a4553a', roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     dome: new THREE.MeshStandardMaterial({ color: '#8f4a34', roughness: 0.6, metalness: 0.1 }),
     windowDark: new THREE.MeshStandardMaterial({ color: '#23402f', roughness: 0.6 }),
     gopuram: new THREE.MeshStandardMaterial({ map: gopuramTierTex(), roughness: 0.75 }),
@@ -1309,17 +1338,20 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cPink: pbr('render', { color: '#f4ead8', grime: 0.8, normal: 0.8 }),
     cPinkShade: pbr('render', { color: '#a8937e', normal: 0.8 }),
     cBalu: new THREE.MeshStandardMaterial({ map: balustradeTex(), alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }),
-    cGlass: new THREE.MeshPhysicalMaterial({ color: '#2f4650', roughness: 0.05, metalness: 0.1, transmission: 0, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    cGlass: new THREE.MeshPhysicalMaterial({ color: '#7f99a3', roughness: 0.04, metalness: 0.15, envMapIntensity: 2.0, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.42, depthWrite: false }),
+    cInterior: new THREE.MeshStandardMaterial({ map: stationInteriorTex(), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.35, emissiveMap: null }),
     cFrit: new THREE.MeshStandardMaterial({ map: fritTex(), transparent: true, roughness: 0.3, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }),
     cLight: new THREE.MeshStandardMaterial({ color: '#fffaf0', emissive: '#fff6e6', emissiveIntensity: 2.2, roughness: 0.4 }),
     cTeBrown: new THREE.MeshStandardMaterial({ color: '#9d5b25', roughness: 0.45, metalness: 0.2 }),
     cRubber: new THREE.MeshStandardMaterial({ color: '#1d1f21', roughness: 0.5 }),
     cShrub: new THREE.MeshStandardMaterial({ map: shrubTex(), roughness: 0.85 }),
+    cPath: Object.assign(pbr('concrete', { color: '#e2dccf' }), { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     cBaluGreen: new THREE.MeshStandardMaterial({ map: balustradeTex('#2f6b4a'), alphaTest: 0.5, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }),
     cStep: new THREE.MeshStandardMaterial({ color: '#8e959a', metalness: 0.8, roughness: 0.35 }),
     leaf: opts.leafMat ?? new THREE.MeshStandardMaterial({ color: '#4c7a33', roughness: 0.8, side: THREE.DoubleSide }),
   };
   (mats.mouth as THREE.MeshStandardMaterial).emissiveMap = (mats.mouth as THREE.MeshStandardMaterial).map;
+  (mats.cInterior as THREE.MeshStandardMaterial).emissiveMap = (mats.cInterior as THREE.MeshStandardMaterial).map;
 
   const B_clock = new THREE.MeshStandardMaterial({
     roughness: 0.5,
@@ -1504,6 +1536,17 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         finned(a, c, n, 0.35, o.h);
       }
     }
+    // lit concourse behind the glass: inward-facing walls, terrazzo floor, ceiling
+    {
+      const inn = offsetRing(ring, -1.6);
+      for (let i = 0; i < inn.length; i++) {
+        const a = inn[i], c = inn[(i + 1) % inn.length];
+        const n = edgeNormal(inn, i);
+        wall(B.cInterior, a, c, 0.36, o.h - 0.05, [-n[0], -n[1]], 6, 5);
+      }
+      cap(B.cTerrazzo, ring, 0.37, true, 1.2);
+      cap(B.cInterior, ring, o.h - 0.06, false, 6);
+    }
     // corner columns
     for (const p of ring) cyl(B.steel, 0.22, 0.22, o.h - 0.35, p[0], (o.h + 0.35) / 2, p[1], 10);
     // canopy: soffit, white fascia band, planted (or metal) deck
@@ -1650,8 +1693,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     // stacked classical layers: arched portico with coupled columns, entablature, balcony with
     // balustrade, upper storey with an arched window between paired pilasters, cornice, pediment
     const PF = 4.8;
-    const pg = { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.9, pane: B.cSashArch, frame: B.cRender, frameW: 0.3, frameOut: 0.08, keystone: true };
-    const pu = { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.35, pane: B.cSashArch, frame: B.cRender, frameW: 0.16, frameOut: 0.06, keystone: true, sill: B.cRender };
+    const pg = { wall: B.cBrick, tm: 1, reveal: B.cRenderShade, depth: 0.9, pane: B.cSashArch, frame: B.cRender, frameW: 0.3, frameOut: 0.08, keystone: true };
+    const pu = { wall: B.cBrick, tm: 1, reveal: B.cBrickShade, depth: 0.35, pane: B.cSashArch, frame: B.cRender, frameW: 0.16, frameOut: 0.06, keystone: true, sill: B.cRender };
     for (let i = 0; i < 4; i++) {
       const a = port[i], c = port[(i + 1) % 4];
       const n = edgeNormal(port, i);
@@ -1676,6 +1719,12 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         box(B.cRender, 0.42, 0.2, 0.3, x, H - 0.75, z, rot);
       }
     }
+    // white quoins at the corners of the brick upper storey
+    for (const p of port)
+      for (let y = PF + 0.25; y < H - 0.7; y += 0.5) {
+        const big = Math.round((y - PF) / 0.5) % 2 === 0;
+        box(B.cRender, big ? 0.7 : 0.5, 0.42, big ? 0.7 : 0.5, p[0], y + 0.21, p[1], -Math.atan2(ez, ex), 2);
+      }
     prismWalls(B.cRenderShade, offsetRing(port, 0.08), GROUND - 0.02, P0, 2, 2);
     band(B.cRender, port, PF - 0.3, 0.3, 0.9, 2);
     band(B.cRender, port, PF, 0.18, 1.0, 2);
@@ -1769,25 +1818,32 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       cyl(B.gold, 0.025, 0.05, 1.3, tx, DY + DR * 1.15 + 1.0, tz, 6);
     }
     const R = 2.9;
-    // name panel over the apex entrance
-    const dir = Math.atan2(tip[0] - ccx, tip[1] - ccz);
-    const sx = tip[0] - ex * 3.0 + ex * (R + 0.6 + 0.3), sz = tip[1] - ez * 3.0 + ez * (R + 0.6 + 0.3);
+    // name lettering on the portico entablature (fitted to the plate so nothing is clipped)
+    const dir = Math.atan2(ex, ez);
+    const so = 3.5 + 0.92 - 3.0; // portico face (3.5 from the tower centre) + entablature projection
+    const sx = tip[0] + ex * so, sz = tip[1] + ez * so;
     const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 0.55),
+      new THREE.PlaneGeometry(3.2, 0.27),
       new THREE.MeshStandardMaterial({
-        map: canvasTex(512, 118, (c) => {
-          c.fillStyle = '#f4f0e6';
-          c.fillRect(0, 0, 512, 118);
-          c.fillStyle = '#3d2a20';
+        map: canvasTex(1024, 86, (c) => {
+          c.fillStyle = '#f4f1ea';
+          c.fillRect(0, 0, 1024, 86);
+          c.fillStyle = '#2e2620';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.font = 'bold 50px Georgia, serif';
-          c.fillText('JINRIKISHA STATION', 256, 62);
+          let fs = 64;
+          c.font = `bold ${fs}px Georgia, serif`;
+          const w = c.measureText('JINRIKISHA STATION').width;
+          if (w > 940) { fs = Math.floor((fs * 940) / w); c.font = `bold ${fs}px Georgia, serif`; }
+          c.fillText('JINRIKISHA STATION', 512, 46);
         }),
         roughness: 0.7,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       })
     );
-    sign.position.set(sx, 6.95, sz);
+    sign.position.set(sx, PF - 0.15, sz);
     sign.rotation.y = dir;
     extras.push(sign);
   }
@@ -1831,40 +1887,11 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     let s = 12345;
     return () => ((s = (s * 16807) % 2147483647) / 2147483647);
   })();
-  const tree = (x: number, z: number, sc: number) => {
-    const trunkH = 3.4 * sc;
-    cyl(B.bark, 0.15 * sc, 0.26 * sc, trunkH, x, trunkH / 2 + 0.2, z, 9);
-    // limbs fanning out from the top of the trunk into the canopy
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + rnd();
-      const len = 2.8 * sc;
-      const tilt = 0.75 + rnd() * 0.3;
-      const g = new THREE.CylinderGeometry(0.06 * sc, 0.13 * sc, len, 6);
-      g.rotateZ(-tilt);
-      g.rotateY(a);
-      const r = Math.sin(tilt) * len * 0.5;
-      g.translate(x + Math.cos(a) * r, trunkH + 0.2 + Math.cos(tilt) * len * 0.5, z - Math.sin(a) * r);
-      B.bark.add(g);
-    }
-    // rain-tree umbrella: two rings of foliage clumps plus a crown, each three crossed cards
-    const R = 3.9 * sc;
-    const clumps: [number, number, number][] = [[0, 0, 1]];
-    for (let i = 0; i < 6; i++) clumps.push([(i / 6) * Math.PI * 2 + rnd() * 0.4, 0.45 + rnd() * 0.15, 0.6]);
-    for (let i = 0; i < 9; i++) clumps.push([(i / 9) * Math.PI * 2 + rnd() * 0.4, 0.8 + rnd() * 0.2, 0.15]);
-    for (const [a, f, lift] of clumps) {
-      const rr = R * f * (f > 0 ? 1 : 0);
-      const cx = x + Math.cos(a) * rr, cz = z - Math.sin(a) * rr;
-      const cy = trunkH + 1.6 * sc + lift * 1.1 * sc + rnd() * 0.4;
-      const size = (3.0 + rnd() * 1.4) * sc;
-      for (let k = 0; k < 3; k++) {
-        const g = new THREE.PlaneGeometry(size, size * 0.75);
-        if (k === 2) g.rotateX(-Math.PI / 2 + 0.2);
-        else g.rotateX(k ? 0.35 : -0.35);
-        g.rotateY(a + k * 1.25);
-        g.translate(cx, cy, cz);
-        B.leaf.add(g);
-      }
-    }
+  // Trees: the shared modelled street tree (foliage.ts: tapered limbs, leaf-scan crowns, crown
+  // normals and baked AO), instanced once all positions are known. sc is relative to a ~8 m crown.
+  const civicTrees: [number, number, number, number][] = [];
+  const tree = (x: number, z: number, sc: number, kind = 0) => {
+    civicTrees.push([x, z, sc, kind]);
     const t = 0.45 * sc;
     opts.collide([[x - t, z - t], [x + t, z - t], [x + t, z + t], [x - t, z + t]]);
   };
@@ -1878,6 +1905,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
 
   // Exit 1 forecourt: two raised planters of clipped shrubs and small trees either side of the
   // entrance path, between the station and South Bridge Rd (as on the street today)
+  const exit1Shrubs: THREE.BufferGeometry[] = [];
   {
     const a0 = EXIT1[2], a1 = EXIT1[3];
     const n = edgeNormal(EXIT1, 2);
@@ -1886,8 +1914,16 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const bed: Ring = [P(t0, 4.0), P(t1, 4.0), P(t1, 10.5), P(t0, 10.5)];
       prismWalls(B.granite, bed, GROUND - 0.02, 0.5, 2.4, 2.4);
       const hedge = offsetRing(bed, -0.25);
-      prismWalls(B.greenwall, hedge, 0.5, 1.15, 2, 2);
-      cap(B.greenwall, hedge, 1.15, true, 2);
+      // dark understorey, then clipped shrubs modelled as leaf-spray clumps (foliage.ts)
+      prismWalls(B.greenwall, hedge, 0.5, 0.8, 2, 2);
+      cap(B.greenwall, hedge, 0.8, true, 2);
+      for (let u = t0 + 0.012; u < t1 - 0.008; u += 0.6 / Math.hypot(a1[0] - a0[0], a1[1] - a0[1])) {
+        for (let off = 4.6; off < 10.0; off += 0.62) {
+          const [hx, hz] = P(u, off);
+          const k = hx * 3.7 + hz * 1.3;
+          exit1Shrubs.push(shrubClump(hx, 0.72, hz, 0.42, 0.62 + (Math.sin(k) * 0.5 + 0.5) * 0.15, k, Math.sin(k * 2.3) > 0.55));
+        }
+      }
       opts.collide(bed);
       for (const t of [t0 + 0.07, (t0 + t1) / 2, t1 - 0.07]) {
         const [x, z] = P(t, 7.2 + (t === (t0 + t1) / 2 ? 1.2 : -0.6));
@@ -1895,20 +1931,19 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       }
     }
   }
+  if (exit1Shrubs.length) {
+    const sm = new THREE.Mesh(mergeShrubs(exit1Shrubs, false)!, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
+    exit1Shrubs.forEach((g) => g.dispose());
+    sm.castShadow = true;
+    sm.receiveShadow = true;
+    sm.name = 'exit1Shrubs';
+    scene.add(sm);
+  }
 
-  // Palm: slim ringed trunk, crown of drooping fronds (foliage cards)
+  // Palms: shared modelled palm (foliage.ts) – ringed curved trunk, crownshaft, arching fronds
+  const civicPalms: [number, number, number][] = [];
   const palm = (x: number, z: number, h: number) => {
-    cyl(B.bark, 0.11, 0.15, h, x, h / 2 + 0.2, z, 7);
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * Math.PI * 2 + rnd() * 0.3;
-      const g = new THREE.PlaneGeometry(2.6, 0.9);
-      g.translate(1.3, 0, 0);
-      g.rotateX(Math.PI / 2 - 0.3);
-      g.rotateZ(-0.35 - rnd() * 0.25);
-      g.rotateY(a);
-      g.translate(x, h + 0.2, z);
-      B.leaf.add(g);
-    }
+    civicPalms.push([x, z, (h + 0.2) / 5.3]);
   };
   // Jinrikisha Station: palms in the planting strip along both street fronts
   for (const ei of [6, 2]) {
@@ -1920,6 +1955,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       palm(a0[0] + (a1[0] - a0[0]) * t + n[0] * 2.4, a0[1] + (a1[1] - a0[1]) * t + n[1] * 2.4, 2.6 + rnd() * 1.2);
     }
   }
+  addPalms(scene, civicPalms, 0.12, 'civicPalms');
   // Jinrikisha Station: low clipped shrub beds with pink flowers along both street fronts, in a
   // granite kerb, between the palms
   for (const ei of [6, 2]) {
@@ -1928,6 +1964,18 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     const L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
     const P = (d: number, off: number): [number, number] => [a0[0] + ((a1[0] - a0[0]) * d) / L + n[0] * off, a0[1] + ((a1[1] - a0[1]) * d) / L + n[1] * off];
     const bedR: Ring = [P(3, 1.0), P(L - 2, 1.0), P(L - 2, 3.8), P(3, 3.8)];
+    // red clay-tile walkway along the arcade
+    cap(B.terracotta, [P(0, 0.05), P(L, 0.05), P(L, 1.0), P(0, 1.0)], GROUND + 0.012, true, 1);
+    // green steel railing along the outer edge of the bed
+    {
+      const [x0, z0] = P(3, 4.0), [x1, z1] = P(L - 2, 4.0);
+      for (const yy of [0.55, 1.0]) beam(B.link, x0, z0, x1, z1, 0.05, 0.05, yy);
+      const cnt = Math.round((L - 5) / 1.8);
+      for (let q = 0; q <= cnt; q++) {
+        const t = q / cnt;
+        cyl(B.link, 0.03, 0.03, 1.0, x0 + (x1 - x0) * t, 0.5 + GROUND / 2, z0 + (z1 - z0) * t, 6);
+      }
+    }
     prismWalls(B.granite, bedR, GROUND - 0.02, 0.35, 2.4, 2.4);
     const inner = offsetRing(bedR, -0.15);
     prismWalls(B.cShrub, inner, 0.35, 0.85, 1.5, 1.5);
@@ -2139,16 +2187,49 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     }
   }
 
+  const parkShrubs: THREE.BufferGeometry[] = [];
   for (const pk of PARKS) {
     if (pk.grass) lawnSimple(pk.ring);
-    for (const [x, z, sc] of pk.trees) tree(x, z, sc);
+    const wooded = pk === PARKS[0];
+    for (const [x, z, sc] of pk.trees) {
+      tree(x, z, wooded ? sc * 1.55 : sc, wooded && Math.round(x * 7 + z) % 3 === 0 ? 1 : 0);
+      if (wooded) {
+        // understorey: a ring of leafy shrub clumps round each trunk, as on the hillside
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.05 + x;
+          parkShrubs.push(shrubClump(x + Math.cos(a) * 1.8, GROUND, z + Math.sin(a) * 1.8, 0.8, 1.1 + (k % 3) * 0.25, x * 3 + z + k, false));
+        }
+      }
+    }
   }
 
   // Benches (timber slats on steel legs) along the lawn edges
+  // NParks-style bench: five timber seat slats, three back slats on a raked back, cast-iron
+  // end frames (leg, arm rest), all in the bench's local frame
   const bench = (x: number, z: number, rot: number) => {
-    box(B.timber, 1.8, 0.07, 0.45, x, 0.47, z, rot);
-    box(B.timber, 1.8, 0.35, 0.06, x - Math.sin(rot) * 0.0, 0.75, z, rot);
-    for (const s of [-0.75, 0.75]) box(B.steel, 0.06, 0.45, 0.45, x + Math.cos(rot) * s, 0.36, z - Math.sin(rot) * s, rot);
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    // local (lx along the bench, lz across, + = front) -> world
+    const W = (lx: number, lz: number): [number, number] => [x + c * lx + sn * lz, z - sn * lx + c * lz];
+    for (let k = 0; k < 5; k++) {
+      const [px, pz] = W(0, -0.2 + k * 0.095);
+      box(B.timber, 1.8, 0.035, 0.075, px, 0.46, pz, rot);
+    }
+    for (let k = 0; k < 3; k++) {
+      const g = new THREE.BoxGeometry(1.8, 0.09, 0.03);
+      g.rotateX(-0.25);
+      g.translate(0, 0.62 + k * 0.12, -0.26 - k * 0.03);
+      g.rotateY(rot);
+      g.translate(x, 0, z);
+      B.timber.add(g);
+    }
+    for (const sx of [-0.82, 0.82]) {
+      const [fx, fz] = W(sx, 0.12), [bx, bz] = W(sx, -0.22), [ax, az] = W(sx, -0.02);
+      box(B.steel, 0.05, 0.44, 0.06, fx, 0.22 + GROUND / 2, fz, rot);
+      box(B.steel, 0.05, 0.92, 0.06, bx, 0.46 + GROUND / 2, bz, rot);
+      box(B.steel, 0.05, 0.05, 0.52, ax, 0.43, az, rot);
+      box(B.steel, 0.06, 0.05, 0.46, ax, 0.68, az + 0, rot);
+      box(B.steel, 0.05, 0.25, 0.05, fx, 0.56, fz, rot);
+    }
   };
   const along = (a: [number, number], b: [number, number], out: number, fn: (x: number, z: number, rot: number) => void, step: number, r: Ring, i: number) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -2189,7 +2270,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const x0 = ax + ux * d, z0 = az + uz * d, x1 = ax + ux * Math.min(bd - 2.5, d + step), z1 = az + uz * Math.min(bd - 2.5, d + step);
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
       if (!inside(pk.ring, mx, mz) || !inside(pk.ring, mx - uz * 3, mz + ux * 3) || !inside(pk.ring, mx + uz * 3, mz - ux * 3)) continue;
-      beam(B.granite, x0, z0, x1, z1, 1.8, 0.04, 0.285, 2.4);
+      beam(B.cPath, x0, z0, x1, z1, 1.8, 0.003, 0.267, 1.2);
       if ((benchAcc += step) >= 10) {
         benchAcc = 0;
         bench(mx - uz * 1.5, mz + ux * 1.5, -Math.atan2(uz, ux));
@@ -2402,6 +2483,39 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       door.position.set(mx + n[0] * 0.08, GROUND + 1.6, mz + n[1] * 0.08);
       door.rotation.y = Math.atan2(n[0], n[1]);
       extras.push(door);
+    }
+  }
+
+  // ---- instanced trees and park understorey
+  {
+    const variants = [buildStreetTree(7, 'rain'), buildStreetTree(29, 'rain'), buildStreetTree(61, 'angsana')];
+    const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#b8c8a4');
+    const barkMat = opts.barkMat ?? mats.bark;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let v = 0; v < variants.length; v++) {
+      const list = civicTrees.filter(([x, z, , kind], i) => (kind === 1 ? v === 2 : v === i % 2));
+      if (!list.length) continue;
+      for (const [g, m] of [[variants[v].bark, barkMat], [variants[v].leaves, leafMat]] as [THREE.BufferGeometry, THREE.Material][]) {
+        const im = new THREE.InstancedMesh(g, m, list.length);
+        list.forEach(([x, z, sc], k) => {
+          const s = 0.72 * sc;
+          q.setFromAxisAngle(up, (x * 12.9898 + z * 78.233) % 6.283);
+          im.setMatrixAt(k, m4.compose(new THREE.Vector3(x, 0.12, z), q, new THREE.Vector3(s, s, s)));
+        });
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        im.name = 'civicTrees';
+        root.add(im);
+      }
+    }
+    if (parkShrubs.length) {
+      const sm = new THREE.Mesh(mergeShrubs(parkShrubs, false)!, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
+      parkShrubs.forEach((g) => g.dispose());
+      sm.castShadow = true;
+      sm.receiveShadow = true;
+      sm.name = 'parkShrubs';
+      root.add(sm);
     }
   }
 

@@ -28,7 +28,6 @@ export function leafCardMaterial(url: string, tint = '#ffffff') {
   const m = new THREE.MeshStandardMaterial({
     map: tex(url),
     alphaTest: 0.4,
-    alphaToCoverage: true,
     side: THREE.DoubleSide,
     vertexColors: true,
     color: tint,
@@ -43,6 +42,12 @@ export function leafCardMaterial(url: string, tint = '#ffffff') {
       .replace(
         '#include <opaque_fragment>',
         'outgoingLight += diffuseColor.rgb * vec3(0.05, 0.07, 0.02) * vColor.r;\n#include <opaque_fragment>'
+      )
+      // leaves are matte: no sun glint or sky-reflection sheen at grazing angles (that bleached
+      // whole canopies white when looking toward the sun)
+      .replace(
+        '#include <lights_fragment_end>',
+        '#include <lights_fragment_end>\n  reflectedLight.directSpecular *= 0.0;\n  reflectedLight.indirectSpecular *= 0.15;'
       );
   };
   m.customProgramCacheKey = () => 'zbLeafCard';
@@ -164,14 +169,14 @@ export function buildStreetTree(seed: number, kind: 'rain' | 'angsana'): TreeGeo
     for (let s = 0; s < subs; s++) {
       const from = s === 0 ? mid.clone() : end.clone();
       const sa = a + (s - (subs - 1) / 2) * 0.55 + (hash(seed + i * 11 + s) - 0.5) * 0.3;
-      const sr = R * (0.72 + hash(seed + i * 13 + s) * 0.3);
+      const sr = R * (0.62 + hash(seed + i * 13 + s) * 0.22);
       const sy = crownC.y + crownS.y * (kind === 'rain' ? 0.15 + 0.5 * (1 - sr / R) : 0.1 + 0.6 * (1 - sr / R));
       const tip = new THREE.Vector3(Math.cos(sa) * sr, sy, Math.sin(sa) * sr);
       const smid = from.clone().lerp(tip, 0.5);
       smid.y += 0.35;
       bark.push(taperedTube([from, smid, tip], 0.085, 0.03, 4, 5));
       // leaf sprays along the outer half of each branch and fanning round its tip
-      const sprays = kind === 'rain' ? 13 : 12;
+      const sprays = kind === 'rain' ? 9 : 8;
       for (let k = 0; k < sprays; k++) {
         const h1 = hash(seed * 31 + i * 17 + s * 5 + k * 1.7), h2 = hash(seed * 7 + i * 3 + s * 11 + k * 2.3);
         const t = 0.4 + 0.6 * h1;
@@ -183,7 +188,7 @@ export function buildStreetTree(seed: number, kind: 'rain' | 'angsana'): TreeGeo
         const out = kind === 'rain'
           ? new THREE.Vector3(outward.x * 0.6 + (h1 - 0.5) * 0.6, 0.75 + h2 * 0.5, outward.z * 0.6 + (h2 - 0.5) * 0.6)
           : new THREE.Vector3(outward.x * 0.9, (h2 - 0.65) * 1.4, outward.z * 0.9); // drooping sprays
-        const size = (kind === 'rain' ? 2.0 : 1.9) + h2 * 0.9;
+        const size = (kind === 'rain' ? 2.4 : 2.3) + h2 * 1.0;
         cards.push(leafCard(base, out, size, h1 * Math.PI * 2, tileK++ % 4, crownC, crownS, shade));
       }
     }
@@ -244,4 +249,147 @@ export function shrubClump(
   const g = mergeGeometries(parts.map((p) => p.toNonIndexed()), false)!;
   parts.forEach((p) => p.dispose());
   return g;
+}
+
+// ---------------------------------------------------------------- palms
+
+let palmMats: { frond: THREE.MeshStandardMaterial; trunk: THREE.MeshStandardMaterial; shaft: THREE.MeshStandardMaterial } | null = null;
+/** Shared palm materials: alpha-cut pinnate fronds, ring-scarred grey trunk, green crownshaft. */
+export function palmMaterials() {
+  if (palmMats) return palmMats;
+  const frond = leafCardMaterial('/textures/foliage/palm_frond.png', '#d8e4c4');
+  frond.customProgramCacheKey = () => 'zbLeafCard';
+  const tt = tex('/textures/foliage/palm_trunk.jpg');
+  tt.wrapS = tt.wrapT = THREE.RepeatWrapping;
+  const trunk = new THREE.MeshStandardMaterial({ map: tt, bumpMap: tt, bumpScale: 1.5, roughness: 0.92 });
+  const shaft = new THREE.MeshStandardMaterial({ color: '#6f8a45', roughness: 0.55 });
+  palmMats = { frond, trunk, shaft };
+  return palmMats;
+}
+
+/** One arching pinnate frond: V-folded ribbon along a drooping rachis. Local, base at origin. */
+function frondGeo(len: number, width: number, yaw: number, pitch: number, droop: number, dead: boolean, crown: THREE.Vector3, crownS: THREE.Vector3): THREE.BufferGeometry {
+  const N = 10;
+  const pos: number[] = [], uv: number[] = [], nor: number[] = [], col: number[] = [];
+  const v0 = dead ? 0.0 : 0.5, v1 = dead ? 0.5 : 1.0; // atlas rows: green on top, brown below
+  const dir = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+  const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const P: THREE.Vector3[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    // rachis rises at `pitch`, then gravity bends it down (more for old fronds)
+    const a = pitch - droop * t * t * 1.6;
+    const prev = P[i - 1] ?? new THREE.Vector3();
+    if (i === 0) P.push(new THREE.Vector3());
+    else P.push(prev.clone().add(dir.clone().multiplyScalar(Math.cos(a) * len / N)).add(new THREE.Vector3(0, Math.sin(a) * len / N, 0)));
+  }
+  const fold = dead ? 0.55 : 0.32; // leaflets hang down either side of the rachis
+  const n = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    for (const s of [-1, 1]) {
+      const quad: [THREE.Vector3, number, number][] = [];
+      for (const k of [i, i + 1]) {
+        const t = k / N;
+        const w = width * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.15)));
+        const edge = P[k].clone().addScaledVector(side, s * w * Math.cos(fold)).add(new THREE.Vector3(0, -w * Math.sin(fold), 0));
+        quad.push([P[k], t, 0.5], [edge, t, s > 0 ? 1 : 0]);
+      }
+      // two triangles: rachis_i, edge_i, edge_i+1 / rachis_i, edge_i+1, rachis_i+1
+      for (const idx of [0, 1, 3, 0, 3, 2]) {
+        const [p, u, vv] = quad[idx];
+        pos.push(p.x, p.y, p.z);
+        uv.push(u, v0 + (v1 - v0) * (1 - vv));
+        n.copy(p).sub(crown).divide(crownS);
+        n.y = n.y * 1.3 + 0.5;
+        n.normalize();
+        nor.push(n.x, n.y, n.z);
+        const sh = dead ? 0.7 : 0.55 + 0.45 * THREE.MathUtils.clamp(0.5 + p.y / 1.5, 0, 1);
+        col.push(sh, sh, sh);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+export interface PalmGeo {
+  trunk: THREE.BufferGeometry;
+  shaft: THREE.BufferGeometry;
+  fronds: THREE.BufferGeometry;
+}
+
+/**
+ * Manila / foxtail-type palm (as at Maxwell Food Centre and along Chinatown's planters): slim,
+ * slightly curved grey trunk with ring scars, smooth green crownshaft, 16–18 arching fronds and a
+ * couple of drooping brown old ones. Local space, base at origin, height `h` to the crown.
+ */
+export function buildPalm(seed: number, h: number): PalmGeo {
+  const lean = new THREE.Vector3((hash(seed) - 0.5) * 0.6, 0, (hash(seed + 1) - 0.5) * 0.6);
+  const top = new THREE.Vector3(lean.x, h, lean.z);
+  const mid = new THREE.Vector3(lean.x * 0.2, h * 0.5, lean.z * 0.2);
+  const trunk = taperedTube([new THREE.Vector3(0, 0, 0), mid, top], 0.17, 0.12, 8, 10);
+  // swollen base
+  const foot = new THREE.CylinderGeometry(0.17, 0.24, 0.35, 10, 1, true);
+  foot.translate(0, 0.17, 0);
+  const trunkG = mergeGeometries([trunk.index ? trunk.toNonIndexed() : trunk, foot.toNonIndexed()], false)!;
+  const shaftH = 0.9 + hash(seed + 2) * 0.3;
+  const shaft = new THREE.CylinderGeometry(0.11, 0.15, shaftH, 10);
+  shaft.translate(top.x, h + shaftH / 2, top.z);
+  const crown = new THREE.Vector3(top.x, h + shaftH, top.z);
+  const crownS = new THREE.Vector3(2.4, 1.2, 2.4);
+  const fronds: THREE.BufferGeometry[] = [];
+  const nF = 16 + Math.floor(hash(seed + 3) * 3);
+  for (let i = 0; i < nF; i++) {
+    const h1 = hash(seed * 7 + i * 1.3), h2 = hash(seed * 3 + i * 2.7);
+    const yaw = i * 2.39996 + h1 * 0.3;
+    // younger fronds near the spear point upward, older ones spread and arch over
+    const age = i / nF;
+    const pitch = 1.25 - age * 1.0 + (h2 - 0.5) * 0.2;
+    const g = frondGeo(2.7 + h1 * 0.8, 0.78, yaw, pitch, 0.6 + age * 0.9, false, crown, crownS);
+    g.translate(crown.x, crown.y - age * 0.25, crown.z);
+    fronds.push(g);
+  }
+  for (let i = 0; i < 2; i++) {
+    const g = frondGeo(2.0, 0.5, seed + i * 3.1, -0.6, 1.0, true, crown, crownS);
+    g.translate(crown.x, crown.y - 0.35, crown.z);
+    fronds.push(g);
+  }
+  // the spear: a tight unopened leaf at the very top
+  const spear = new THREE.ConeGeometry(0.05, 0.9, 6);
+  spear.translate(crown.x, crown.y + 0.45, crown.z);
+  const shaftG = mergeGeometries([shaft.toNonIndexed(), spear.toNonIndexed()], false)!;
+  return { trunk: trunkG, shaft: shaftG, fronds: mergeGeometries(fronds, false)! };
+}
+
+/** Instanced palms at world positions (x, z, height scale), base at y. */
+export function addPalms(scene: THREE.Scene | THREE.Object3D, spots: [number, number, number][], y = 0.12, name = 'palms') {
+  if (!spots.length) return;
+  const m = palmMaterials();
+  const variants = [buildPalm(5, 5.2), buildPalm(11, 6.0), buildPalm(17, 4.6)];
+  const mat4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  for (let v = 0; v < variants.length; v++) {
+    const list = spots.filter((_, i) => i % variants.length === v);
+    if (!list.length) continue;
+    for (const [g, mm] of [
+      [variants[v].trunk, m.trunk],
+      [variants[v].shaft, m.shaft],
+      [variants[v].fronds, m.frond],
+    ] as [THREE.BufferGeometry, THREE.Material][]) {
+      const im = new THREE.InstancedMesh(g, mm, list.length);
+      list.forEach(([x, z, s], i) => {
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(x * 3.1 + z) * 6.28);
+        im.setMatrixAt(i, mat4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)));
+      });
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.computeBoundingSphere();
+      im.name = name;
+      scene.add(im);
+    }
+  }
 }
