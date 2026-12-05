@@ -1,0 +1,356 @@
+/**
+ * Real-world GPS coordinates across Chinatown, Singapore!
+ * Origin (1.28098, 103.84452) sits right at the iconic South Bridge Rd / Maxwell Rd / Neil Rd Y-junction
+ * between Maxwell Food Centre (SE) and Buddha Tooth Relic Temple (NW).
+ * Coordinate frame: +Z = North, -X = East, +Y = Up (matches 3d-tiles-renderer ReorientationPlugin!).
+ */
+
+export const CHINATOWN_ORIGIN = {
+  lat: 1.28098,
+  lng: 103.84452,
+};
+
+export const SOUTH_BRIDGE_YAW = -0.52;
+
+// Exact surveyed transform of Maxwell Food Centre from real Singapore OSM polygon
+export const MAXWELL_CENTER_X = -24.5;
+export const MAXWELL_CENTER_Z = -69.4;
+export const MAXWELL_ROT_Y = 0.721;
+
+export function maxwellLocalToWorldXZ(lx: number, lz: number): { x: number; z: number } {
+  const c = Math.cos(MAXWELL_ROT_Y);
+  const s = Math.sin(MAXWELL_ROT_Y);
+  return {
+    x: MAXWELL_CENTER_X + lx * c + lz * s,
+    z: MAXWELL_CENTER_Z - lx * s + lz * c,
+  };
+}
+
+export function worldToMaxwellLocalXZ(x: number, z: number): { lx: number; lz: number } {
+  const dx = x - MAXWELL_CENTER_X;
+  const dz = z - MAXWELL_CENTER_Z;
+  const c = Math.cos(MAXWELL_ROT_Y);
+  const s = Math.sin(MAXWELL_ROT_Y);
+  return {
+    lx: dx * c - dz * s,
+    lz: dx * s + dz * c,
+  };
+}
+
+const METERS_PER_DEG_LAT = 110574;
+const METERS_PER_DEG_LNG = 111320 * Math.cos((CHINATOWN_ORIGIN.lat * Math.PI) / 180);
+
+export function gpsToLocalXZ(lat: number, lng: number): { x: number; z: number } {
+  const x = -(lng - CHINATOWN_ORIGIN.lng) * METERS_PER_DEG_LNG;
+  const z = (lat - CHINATOWN_ORIGIN.lat) * METERS_PER_DEG_LAT;
+  return { x, z };
+}
+
+export function localXZToGps(x: number, z: number): { lat: number; lng: number } {
+  const lat = CHINATOWN_ORIGIN.lat + z / METERS_PER_DEG_LAT;
+  const lng = CHINATOWN_ORIGIN.lng - x / METERS_PER_DEG_LNG;
+  return { lat, lng };
+}
+
+function maxwellLocalToGps(lx: number, lz: number): { lat: number; lng: number } {
+  const { x, z } = maxwellLocalToWorldXZ(lx, lz);
+  return localXZToGps(x, z);
+}
+
+export type SpotKind = 'npc' | 'stall' | 'vehicle' | 'seat' | 'landmark' | 'prop';
+
+export interface ChinatownSpot {
+  id: string;
+  kind: SpotKind;
+  name: string;
+  cnName: string;
+  lat: number;
+  lng: number;
+  heading?: number;
+  radius: number;
+  vocabIds: string[];
+  menuVocabIds?: string[];
+  persona?: string;
+  colorVocabId?: string;
+  vehicleColor?: string;
+  isTaxi?: boolean;
+  isSports?: boolean;
+  isFemaleNpc?: boolean;
+  outfitIndex?: number;
+  plate?: string;
+}
+
+export const CHINATOWN_SPOTS: ChinatownSpot[] = [
+  // =====================================================
+  // 1. INSIDE WALKABLE MAXWELL FOOD CENTRE!
+  // =====================================================
+  {
+    id: 'stall-tiantian',
+    kind: 'stall',
+    name: 'Tian Tian Hainanese Chicken Rice · #10',
+    cnName: '天天海南鸡饭 · 麦士威10号档',
+    ...maxwellLocalToGps(-7.8, 22.0),
+    radius: 6.5,
+    vocabIds: ['jifan', 'shui'],
+    menuVocabIds: ['jifan', 'mian', 'kafei', 'cha', 'shui'],
+    persona: 'World-famous Tian Tian Hainanese Chicken Rice chef chopping poached chicken inside Maxwell Food Centre.',
+  },
+  {
+    id: 'stall-roast',
+    kind: 'stall',
+    name: 'Fu Shun Cantonese Roast Duck & Noodle · #12',
+    cnName: '福顺烧腊云吞面 · 麦士威12号档',
+    ...maxwellLocalToGps(7.8, 22.0),
+    radius: 6.5,
+    vocabIds: ['mian', 'jifan'],
+    menuVocabIds: ['mian', 'jifan', 'cha', 'shui'],
+    persona: 'Cantonese roast master glazing roast duck and char siu over sizzling noodles inside Maxwell Food Centre.',
+  },
+  {
+    id: 'stall-kopi',
+    kind: 'stall',
+    name: 'Maxwell Nanyang Kopi & Teh · #18',
+    cnName: '麦士威南洋传统咖啡茶室 · 18号档',
+    ...maxwellLocalToGps(-7.8, 7.5),
+    radius: 6.5,
+    vocabIds: ['kafei', 'cha', 'shui'],
+    menuVocabIds: ['kafei', 'cha', 'shui', 'jifan'],
+    persona: 'Warm kopitiam auntie pulling thick Nanyang kopi and teh tarik inside Maxwell Food Centre.',
+  },
+  {
+    id: 'seat-maxwell',
+    kind: 'seat',
+    name: 'Maxwell Hawker Table & Stool',
+    cnName: '麦士威熟食中心圆桌座位 (坐)',
+    ...maxwellLocalToGps(0.0, 26.0),
+    radius: 5.5,
+    vocabIds: ['zuo', 'zhan'],
+  },
+
+  // =====================================================
+  // 2. DRIVABLE CLEARCOAT CARS ALONG REAL SOUTH BRIDGE RD!
+  // =====================================================
+  {
+    id: 'car-blue-taxi',
+    kind: 'vehicle',
+    name: 'ComfortDelGro Blue Taxi',
+    cnName: '康福德高蓝色出租车 (车)',
+    ...localXZToGps(-13.8, 12.5),
+    heading: 2.56,
+    radius: 7,
+    vocabIds: ['che', 'kaiche'],
+    colorVocabId: 'lan',
+    vehicleColor: '#0284c7',
+    isTaxi: true,
+    plate: 'SHC 8821A',
+  },
+  {
+    id: 'car-red-gt',
+    kind: 'vehicle',
+    name: 'Crimson GT (Sago & Smith St)',
+    cnName: '红色跑车 · 硕莪街 (车)',
+    ...localXZToGps(-44.5, 68.0),
+    heading: 2.60,
+    radius: 7.5,
+    vocabIds: ['che', 'kaiche'],
+    colorVocabId: 'hong',
+    vehicleColor: '#dc2626',
+    isSports: true,
+    plate: 'SGP 4000Z',
+  },
+  {
+    id: 'car-yellow-taxi',
+    kind: 'vehicle',
+    name: 'CityCab Yellow Taxi (Sri Mariamman)',
+    cnName: '黄色出租车 · 马里安曼 (车)',
+    ...localXZToGps(-96.0, 158.0),
+    heading: 2.60,
+    radius: 7.5,
+    vocabIds: ['che', 'kaiche'],
+    colorVocabId: 'huang',
+    vehicleColor: '#eab308',
+    isTaxi: true,
+    plate: 'SHB 4018G',
+  },
+  {
+    id: 'car-black-boatquay',
+    kind: 'vehicle',
+    name: 'Midnight GT (Pagoda St)',
+    cnName: '黑色跑车 · 宝塔街 (车)',
+    ...localXZToGps(-124.0, 206.0),
+    heading: 2.60,
+    radius: 7.5,
+    vocabIds: ['che', 'kaiche'],
+    vehicleColor: '#18181b',
+    isSports: true,
+    plate: 'SGR 8888X',
+  },
+  {
+    id: 'car-white-civic',
+    kind: 'vehicle',
+    name: 'Pearl White GT (Jamae Mosque)',
+    cnName: '白色跑车 · 詹美回教堂 (车)',
+    ...localXZToGps(-156.0, 262.0),
+    heading: 2.60,
+    radius: 7.5,
+    vocabIds: ['che', 'kaiche'],
+    vehicleColor: '#f8fafc',
+    isSports: true,
+    plate: 'SGV 1965A',
+  },
+
+  // =====================================================
+  // 3. REAL SINGAPORE LANDMARKS (GOOGLE MAPS 3D TILES!)
+  // =====================================================
+  {
+    id: 'landmark-temple',
+    kind: 'landmark',
+    name: 'Buddha Tooth Relic Temple',
+    cnName: '新加坡佛牙寺龙华院 (庙)',
+    ...localXZToGps(-6.5, 42.0),
+    radius: 18,
+    vocabIds: ['miao', 'hong', 'huang'],
+    colorVocabId: 'hong',
+    persona: 'Monumental 5-story Tang-dynasty Buddhist temple on South Bridge Rd & Sago St.',
+  },
+  {
+    id: 'landmark-mariamman',
+    kind: 'landmark',
+    name: 'Sri Mariamman Temple',
+    cnName: '马里安曼兴都庙 (庙)',
+    ...localXZToGps(-105.0, 182.0),
+    radius: 18,
+    vocabIds: ['miao', 'caise'],
+    persona: "Singapore's oldest Hindu temple (1827) with sacred Nandi bulls & sculpted Gopuram on South Bridge Rd.",
+  },
+  {
+    id: 'landmark-jamae-mosque',
+    kind: 'landmark',
+    name: 'Jamae Mosque (Chulia)',
+    cnName: '詹美回教堂 (清真寺)',
+    ...localXZToGps(-138.0, 238.0),
+    radius: 18,
+    vocabIds: ['qingzhensi', 'lu'],
+    colorVocabId: 'lu',
+    persona: 'Historic 1826 emerald-green mosque with twin octagonal minarets on South Bridge Rd.',
+  },
+  {
+    id: 'landmark-pagoda',
+    kind: 'landmark',
+    name: 'Pagoda Street · Chinatown Market',
+    cnName: '宝塔街 · 牛车水 (灯笼)',
+    ...localXZToGps(-108.0, 196.0),
+    radius: 16,
+    vocabIds: ['denglong', 'hong', 'liulian'],
+    colorVocabId: 'hong',
+    persona: 'Pedestrianized red-brick Chinatown heritage street with shophouses and five-foot-ways.',
+  },
+  {
+    id: 'landmark-peoples-park',
+    kind: 'landmark',
+    name: "People's Park Complex",
+    cnName: '珍珠坊 (大楼)',
+    ...localXZToGps(155.0, 340.0),
+    radius: 26,
+    vocabIds: ['dalou', 'jifan', 'liulian'],
+    menuVocabIds: ['jifan', 'mian', 'liulian', 'cha'],
+    persona: 'Iconic ochre-and-green Brutalist Chinatown landmark & bustling hawker center.',
+  },
+
+  // =====================================================
+  // 4. LIVING SINGAPORE LOCALS ON REAL SIDEWALKS
+  // =====================================================
+  {
+    id: 'npc-uncle-tan',
+    kind: 'npc',
+    name: 'Uncle Tan (Maxwell MRT Bus Stop)',
+    cnName: '陈师傅',
+    ...localXZToGps(-16.5, 5.5),
+    heading: 0.9,
+    outfitIndex: 1,
+    radius: 5.5,
+    vocabIds: ['nihao', 'woshou', 'che'],
+    persona: 'Veteran Singapore taxi driver outside Maxwell MRT & Maxwell Food Centre on South Bridge Rd.',
+  },
+  {
+    id: 'npc-master-wu',
+    kind: 'npc',
+    name: 'Master Wu (Buddha Tooth Temple)',
+    cnName: '吴师傅',
+    ...localXZToGps(-12.5, 36.5),
+    heading: -2.1,
+    outfitIndex: 2,
+    radius: 6,
+    vocabIds: ['nihao', 'woshou', 'miao'],
+    persona: 'Welcoming volunteer outside Buddha Tooth Relic Temple on South Bridge Rd.',
+  },
+  {
+    id: 'npc-auntie-ling',
+    kind: 'npc',
+    name: 'Auntie Ling (Pagoda Street)',
+    cnName: '玲姐',
+    ...localXZToGps(-106.0, 194.5),
+    heading: 1.1,
+    isFemaleNpc: true,
+    outfitIndex: 3,
+    radius: 6,
+    vocabIds: ['nihao', 'woshou', 'cha'],
+    persona: 'Heritage Chinatown tea shop owner at Pagoda Street & Sri Mariamman Temple.',
+  },
+  {
+    id: 'npc-river-guide',
+    kind: 'npc',
+    name: 'Mei Ling (Smith St Shophouses)',
+    cnName: '美玲 · 史密斯街',
+    ...localXZToGps(-66.0, 112.0),
+    heading: 2.2,
+    isFemaleNpc: true,
+    outfitIndex: 4,
+    radius: 6,
+    vocabIds: ['nihao', 'woshou', 'denglong'],
+    persona: 'Chinatown heritage guide along Smith Street & South Bridge Road.',
+  },
+  {
+    id: 'npc-photographer',
+    kind: 'npc',
+    name: 'Kai (Jamae Mosque Corner)',
+    cnName: '阿凯 · 摄影师',
+    ...localXZToGps(-144.0, 248.0),
+    heading: 1.8,
+    outfitIndex: 5,
+    radius: 6,
+    vocabIds: ['nihao', 'woshou', 'caise', 'chuanghu'],
+    persona: 'Street photographer capturing Jamae Mosque, shophouses, and People’s Park Complex.',
+  },
+];
+
+export interface FastTravelDestination {
+  name: string;
+  cn: string;
+  lat: number;
+  lng: number;
+  yaw: number;
+}
+
+export const FAST_TRAVEL_DESTINATIONS: FastTravelDestination[] = [
+  { name: 'South Bridge Rd & Buddha Tooth', cn: '桥南路 · 新加坡佛牙寺', ...localXZToGps(-9.5, 4.5), yaw: -0.52 },
+  { name: 'Inside Maxwell Food Centre', cn: '麦士威熟食中心内 · 档口', ...maxwellLocalToGps(0.0, 31.0), yaw: MAXWELL_ROT_Y - Math.PI },
+  { name: 'Maxwell Front Steps & Terrace', cn: '麦士威熟食中心正门台阶', ...maxwellLocalToGps(0.0, 46.5), yaw: MAXWELL_ROT_Y - Math.PI },
+  { name: 'Sago St & Buddha Tooth Plaza', cn: '硕莪街 · 佛牙寺广场', ...localXZToGps(-24.0, 48.0), yaw: 1.05 },
+  { name: 'Smith & Temple St Shophouses', cn: '史密斯街 · 登婆街骑楼', ...localXZToGps(-64.0, 106.0), yaw: -0.54 },
+  { name: 'Sri Mariamman & Pagoda Arch', cn: '马里安曼兴都庙 · 宝塔街', ...localXZToGps(-105.0, 174.0), yaw: -0.54 },
+  { name: 'Jamae Mosque & Mosque St', cn: '詹美回教堂 · 摩士街', ...localXZToGps(-138.0, 232.0), yaw: -0.54 },
+  { name: 'Boat Quay & Singapore River', cn: '驳船码头 · 新加坡河', lat: 1.2862, lng: 103.8495, yaw: -1.1 },
+];
+
+export function getChinatownZone(lat: number, lng: number): { en: string; cn: string } {
+  const { x, z } = gpsToLocalXZ(lat, lng);
+  const m = worldToMaxwellLocalXZ(x, z);
+  if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 46) return { en: 'Maxwell Food Centre', cn: '麦士威熟食中心' };
+  if (Math.hypot(x - 15, z - 52) < 48) return { en: 'Buddha Tooth Relic Temple', cn: '新加坡佛牙寺 · 桥南路' };
+  if (Math.hypot(x - -92, z - 188) < 42) return { en: 'Sri Mariamman · Pagoda St', cn: '马里安曼兴都庙 · 宝塔街' };
+  if (Math.hypot(x - -122, z - 242) < 45) return { en: 'Jamae Mosque · Mosque St', cn: '詹美回教堂 · 摩士街' };
+  if (z > 480) return { en: 'Boat Quay · Singapore River', cn: '驳船码头 · 新加坡河' };
+  if (z < -15) return { en: 'Neil Rd · Maxwell Rd', cn: '尼路 · 麦士威路' };
+  return { en: 'South Bridge Road', cn: '新加坡 · 牛车水桥南路' };
+}

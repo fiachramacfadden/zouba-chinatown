@@ -1,0 +1,387 @@
+/**
+ * Frontend audio + Gemini 4 / Gemini 4 Live API service
+ * - Native Mandarin TTS playback (Gemini 3.8 Flash TTS with Web Speech fallback)
+ * - Hold-to-speak tone evaluation (Gemini 4 Neon native audio)
+ * - Real-time bidirectional Gemini 4 Live API WebSocket with Ephemeral Token + Tool Calling!
+ */
+
+export interface SpeechEvalResult {
+  passed: boolean;
+  heard: string;
+  toneScore: number;
+  feedback: string;
+  npcReplyCn?: string;
+  npcReplyEn?: string;
+  modelUsed?: string;
+}
+
+/** Play raw 16-bit signed little-endian PCM (24kHz) returned by Gemini Audio / TTS */
+function playPcm24k(base64: string, audioCtx?: AudioContext): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const samples = new Int16Array(bytes.buffer);
+      const float32 = new Float32Array(samples.length);
+      for (let i = 0; i < samples.length; i++) float32[i] = samples[i] / 32768;
+
+      const ctx = audioCtx || new AudioContext({ sampleRate: 24000 });
+      const buffer = ctx.createBuffer(1, float32.length, 24000);
+      buffer.getChannelData(0).set(float32);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      src.onended = () => resolve();
+      src.start();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/** Speak a Mandarin word using Gemini TTS (cached on backend), falling back cleanly to zh-CN Web Speech */
+export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: hanzi, pinyin }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.audioBase64) {
+        if (data.mimeType && !data.mimeType.includes('L16') && !data.mimeType.includes('pcm')) {
+          const audio = new Audio(`data:${data.mimeType};base64,${data.audioBase64}`);
+          await audio.play();
+          return;
+        }
+        await playPcm24k(data.audioBase64);
+        return;
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  // Fallback to browser zh-CN speech synthesis
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(hanzi);
+    utter.lang = 'zh-CN';
+    utter.rate = 0.82;
+    window.speechSynthesis.speak(utter);
+  }
+}
+
+/** Send recorded learner audio directly to Gemini 4 for tone-aware Mandarin evaluation */
+export async function evaluateSpokenMandarin(params: {
+  audioBlob: Blob;
+  targetHanzi: string;
+  targetPinyin: string;
+  targetEnglish: string;
+  context: string;
+}): Promise<SpeechEvalResult> {
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const str = String(reader.result || '');
+      resolve(str.split(',')[1] || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(params.audioBlob);
+  });
+
+  const res = await fetch('/api/evaluate-speech', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      audioBase64: base64,
+      mimeType: params.audioBlob.type || 'audio/webm',
+      targetHanzi: params.targetHanzi,
+      targetPinyin: params.targetPinyin,
+      targetEnglish: params.targetEnglish,
+      context: params.context,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error('Speech evaluation request failed');
+  }
+  return res.json();
+}
+
+export async function fetchNpcChat(params: {
+  npcName: string;
+  persona?: string;
+  targetWord: { hanzi: string; pinyin: string; english: string };
+  knownWords: string[];
+  userMessage: string;
+}): Promise<{ cn: string; pinyin: string; en: string; modelUsed?: string }> {
+  const res = await fetch('/api/npc-chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return res.json();
+}
+
+/**
+ * Real-time Bidirectional Gemini 4 Live API Session!
+ * Streams 16kHz PCM microphone audio directly to Gemini Live via server-minted ephemeral token,
+ * plays 24kHz native voice replies in real time, and invokes tool calls to mutate the 3D world!
+ */
+export interface LiveSessionCallbacks {
+  onStatus: (status: 'connecting' | 'live' | 'disconnected' | 'error', detail?: string) => void;
+  onToolAction: (vocabId: string, heard: string) => void;
+  onTranscript?: (text: string) => void;
+  onVolume?: (level: number) => void;
+}
+
+export class GeminiLiveSession {
+  private ws: WebSocket | null = null;
+  private mediaStream: MediaStream | null = null;
+  private inputCtx: AudioContext | null = null;
+  private outputCtx: AudioContext | null = null;
+  private processor: ScriptProcessorNode | null = null;
+  private nextPlayTime = 0;
+  private callbacks: LiveSessionCallbacks;
+  public modelName = '';
+
+  constructor(callbacks: LiveSessionCallbacks) {
+    this.callbacks = callbacks;
+  }
+
+  public async connect(knownWords: string[], zoneName: string) {
+    this.callbacks.onStatus('connecting', 'Minting Gemini Live token...');
+
+    try {
+      const tokenRes = await fetch('/api/live-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ knownWords, zoneName }),
+      });
+
+      if (!tokenRes.ok) {
+        const err = await tokenRes.json().catch(() => ({}));
+        throw new Error(err.error || 'Could not obtain Gemini Live token');
+      }
+
+      const { token, model, systemInstruction } = await tokenRes.json();
+      this.modelName = model;
+
+      // Request microphone access
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          sampleRate: 16000,
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
+      });
+
+      const host = 'generativelanguage.googleapis.com';
+      const uri = `wss://${host}/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(
+        token
+      )}`;
+
+      this.outputCtx = new AudioContext({ sampleRate: 24000 });
+      this.nextPlayTime = this.outputCtx.currentTime;
+
+      this.ws = new WebSocket(uri);
+
+      this.ws.onopen = () => {
+        // Handshake with tool declarations for live voice-driven 3D world actions!
+        const setupMsg = {
+          setup: {
+            model: `models/${model}`,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+            },
+            systemInstruction: {
+              parts: [{ text: systemInstruction }],
+            },
+            tools: [
+              {
+                functionDeclarations: [
+                  {
+                    name: 'perform_world_action',
+                    description:
+                      'Triggers an action or unlocks a Mandarin word in the 3D Chinatown world immediately when the learner speaks that word clearly.',
+                    parameters: {
+                      type: 'OBJECT',
+                      properties: {
+                        vocabId: {
+                          type: 'STRING',
+                          description:
+                            'One of: zou, pao, zuo, zhan, nihao, woshou, che, kaiche, jifan, mian, cha, kafei, shui, liulian, miao, denglong, shu, hong, lan, huang',
+                        },
+                        heard: {
+                          type: 'STRING',
+                          description: 'The Mandarin word or pinyin the learner spoke',
+                        },
+                      },
+                      required: ['vocabId'],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        };
+        this.ws?.send(JSON.stringify(setupMsg));
+        this.startMicStreaming();
+        this.callbacks.onStatus('live', `Live on ${model}`);
+      };
+
+      this.ws.onmessage = async (event) => {
+        try {
+          const text = event.data instanceof Blob ? await event.data.text() : String(event.data);
+          const msg = JSON.parse(text);
+
+          // Handle Gemini Live Tool Calls!
+          if (msg.toolCall?.functionCalls) {
+            const responses = [];
+            for (const fc of msg.toolCall.functionCalls) {
+              if (fc.name === 'perform_world_action') {
+                const vocabId = String(fc.args?.vocabId || '');
+                const heard = String(fc.args?.heard || vocabId);
+                this.callbacks.onToolAction(vocabId, heard);
+                responses.push({
+                  id: fc.id,
+                  name: fc.name,
+                  response: { success: true, unlocked: vocabId },
+                });
+              }
+            }
+            if (responses.length && this.ws?.readyState === WebSocket.OPEN) {
+              this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+            }
+          }
+
+          // Handle incoming native 24kHz audio chunks!
+          const parts = msg.serverContent?.modelTurn?.parts || [];
+          for (const part of parts) {
+            if (part.inlineData?.data && part.inlineData?.mimeType?.includes('audio')) {
+              this.enqueueAudioChunk(part.inlineData.data);
+            }
+            if (part.text) {
+              this.callbacks.onTranscript?.(part.text);
+            }
+          }
+        } catch {
+          // ignore malformed frame
+        }
+      };
+
+      this.ws.onerror = () => {
+        this.callbacks.onStatus('error', 'Live WebSocket connection error');
+        this.disconnect();
+      };
+
+      this.ws.onclose = () => {
+        this.callbacks.onStatus('disconnected');
+        this.cleanupAudio();
+      };
+    } catch (err) {
+      this.callbacks.onStatus('error', err instanceof Error ? err.message : 'Failed to connect');
+      this.disconnect();
+    }
+  }
+
+  /** Send a quick text prompt to the live voice coach (e.g., when walking up to a landmark!) */
+  public sendContextHint(text: string) {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    this.ws.send(
+      JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text }] }],
+          turnComplete: true,
+        },
+      })
+    );
+  }
+
+  private startMicStreaming() {
+    if (!this.mediaStream) return;
+    this.inputCtx = new AudioContext({ sampleRate: 16000 });
+    const source = this.inputCtx.createMediaStreamSource(this.mediaStream);
+    this.processor = this.inputCtx.createScriptProcessor(4096, 1, 1);
+
+    this.processor.onaudioprocess = (e) => {
+      if (this.ws?.readyState !== WebSocket.OPEN) return;
+      const inputData = e.inputBuffer.getChannelData(0);
+
+      // Compute RMS volume for live visualizer
+      let sum = 0;
+      const int16 = new Int16Array(inputData.length);
+      for (let i = 0; i < inputData.length; i++) {
+        const s = Math.max(-1, Math.min(1, inputData[i]));
+        sum += s * s;
+        int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      this.callbacks.onVolume?.(Math.min(1, Math.sqrt(sum / inputData.length) * 6));
+
+      // Encode PCM16 to base64
+      const bytes = new Uint8Array(int16.buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      const base64 = btoa(binary);
+
+      this.ws.send(
+        JSON.stringify({
+          realtimeInput: {
+            mediaChunks: [
+              {
+                mimeType: 'audio/pcm;rate=16000',
+                data: base64,
+              },
+            ],
+          },
+        })
+      );
+    };
+
+    source.connect(this.processor);
+    this.processor.connect(this.inputCtx.destination);
+  }
+
+  private enqueueAudioChunk(base64: string) {
+    if (!this.outputCtx) return;
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const samples = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) float32[i] = samples[i] / 32768;
+
+    const buffer = this.outputCtx.createBuffer(1, float32.length, 24000);
+    buffer.getChannelData(0).set(float32);
+    const src = this.outputCtx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(this.outputCtx.destination);
+
+    const start = Math.max(this.outputCtx.currentTime, this.nextPlayTime);
+    src.start(start);
+    this.nextPlayTime = start + buffer.duration;
+  }
+
+  private cleanupAudio() {
+    this.processor?.disconnect();
+    this.processor = null;
+    this.inputCtx?.close().catch(() => {});
+    this.inputCtx = null;
+    this.outputCtx?.close().catch(() => {});
+    this.outputCtx = null;
+    this.mediaStream?.getTracks().forEach((t) => t.stop());
+    this.mediaStream = null;
+  }
+
+  public disconnect() {
+    if (this.ws && this.ws.readyState <= WebSocket.OPEN) {
+      this.ws.close();
+    }
+    this.ws = null;
+    this.cleanupAudio();
+  }
+}

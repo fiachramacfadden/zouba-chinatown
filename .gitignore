@@ -1,0 +1,14 @@
+# Secrets - NEVER commit!
+.env
+.env.*
+!.env.example
+
+# Dependencies & builds
+node_modules/
+dist/
+dist-server/
+*.log
+.DS_Store
+
+# Local notes
+HANDOVER.md
