@@ -7,9 +7,21 @@ Built for **JustBuildLah with Gemini 4** (Prompt Builders track).
 ## How it plays
 
 - **WASD** to walk, **Shift** to run, **F** to get into a car, **E** to talk to an NPC or stall, **Tab** for the phone (fast travel, vocab), **C / V / N** for camera, view and map.
-- **Hold Space and speak.** Your audio goes to Gemini, which scores pronunciation per word. A 16-LED meter in the top-left card shows the score; 65% passes.
+- **Hold Space and speak.** Your audio goes to Gemini, which scores pronunciation per word. A 16-LED meter in the top-left card shows the score; 70% passes.
 - **Teach before test.** Every word moves through *unseen → taught → practiced → mastered*. You are never quizzed on a word you haven't been taught.
 - No text boxes and no webcam: the game uses only voice and the keyboard.
+
+### Your Mandarin is your controller
+
+- You start frozen. Say **走 zǒu** to walk; **跑 pǎo** unlocks running.
+- The first stranger teaches you **你好**; every stranger after that tests you on it.
+- To get into a car, pick **车** out of 车 / 马 / 东 / 本.
+- Bump a pedestrian and they shout **小心!**. You earn a wanted star, and the 警察 stops you until you say **对不起**.
+- Wrong answers cost **面子** (face) and get you teased, in kid-friendly Singlish. Right answers earn XP, from *Ang Moh Tourist* up to *Mandarin Boss*, and each level brings faster running, a faster car and cash.
+- GTA Vice City-style HUD: a circular map drawn from OpenStreetMap, face/energy/listening bars, a proficiency level, wanted stars, and SUCCESS banners.
+
+### Next
+- Gemini 3.5 Transcribe Live, for live captions of what you're saying while you hold Space, biased toward the target word.
 
 ## How it uses Gemini
 
@@ -35,6 +47,7 @@ browser (Vite + React + three.js)
  │                     lightbox signs, tables, queues, cooks and seated diners
  ├─ shophouses.ts      GTA-style Chinatown shophouses drawn on real OSM
  │                     footprints, replacing the blurry photogrammetry up close
+ ├─ progression.ts    XP, levels, face, wanted stars, quizzes → gameEvents bus
  ├─ chinatownGps.ts    GPS ↔ local metres (origin 1.28098, 103.84452)
  └─ App.tsx + components/  HUD: top-left card, radar, phone, speedometer
         │

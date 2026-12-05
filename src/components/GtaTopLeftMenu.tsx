@@ -29,12 +29,12 @@ interface GtaTopLeftMenuProps {
   onClose: () => void;
 }
 
-const PASS_THRESHOLD = 65;
+const PASS_THRESHOLD = 70;
 
 /**
  * Tactile Skeuomorphic Rockstar GTA V Top-Left Interaction Card
  * - Brushed gunmetal & obsidian smoked glass housing (zero center-screen blur!)
- * - Recessed 16-segment hardware LED VU / Pronunciation Accuracy Meter (65% pass notch)
+ * - Recessed 16-segment hardware LED VU / Pronunciation Accuracy Meter (70% pass notch)
  * - Sculpted physical Push-to-Talk microphone paddle & 3D keycaps
  */
 export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
@@ -151,7 +151,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
           });
           setEvalResult(result);
           const score = Number(result.toneScore ?? 0);
-          if (score >= PASS_THRESHOLD || (result.passed && score >= 60)) {
+          if (score >= PASS_THRESHOLD) {
             onMarkWord(
               vocab.id,
               wordState === 'unseen' ? 'taught' : score >= 82 ? 'mastered' : 'practiced'
@@ -226,7 +226,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
 
   return (
     <div
-      className="fixed top-4 left-4 z-40 w-[324px] select-none pointer-events-auto rounded-[6px] overflow-hidden"
+      className="fixed top-[124px] left-4 z-40 w-[324px] select-none pointer-events-auto rounded-[6px] overflow-hidden"
       style={{
         background: 'rgba(11, 13, 17, 0.92)',
         boxShadow: '0 18px 40px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.14)',
@@ -370,7 +370,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             >
               {Array.from({ length: 16 }).map((_, i) => {
                 const active = evalResult && i < litSegments;
-                const passZone = i >= 10; // ~65%+
+                const passZone = i >= 11; // 70%+
                 return (
                   <div
                     key={i}

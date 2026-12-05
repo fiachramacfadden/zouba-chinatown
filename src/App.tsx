@@ -3,10 +3,14 @@ import { Star, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
 import { CHINATOWN_ORIGIN, ChinatownSpot } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
-import { MiniMap } from './components/MiniMap';
+import { ViceMiniMap } from './components/ViceMiniMap';
+import { ViceHud } from './components/ViceHud';
 import { ActiveInteraction, GtaTopLeftMenu } from './components/GtaTopLeftMenu';
 import { GtaPhone } from './components/GtaPhone';
 import { GeminiLiveSession, playMandarinPronunciation } from './services/geminiClient';
+import { ChoiceCard } from './components/ChoiceCard';
+import { gameEvents } from './game/gameEvents';
+import { progression, QUIZZES, QuizDef } from './game/progression';
 
 const STORAGE_KEY = 'zouba_mastery_v3';
 
@@ -236,7 +240,12 @@ export default function App() {
     }
   });
 
-  const [progressionMode, setProgressionMode] = useState<'free-roam' | 'speak-unlock'>('free-roam');
+  const [progressionMode, setProgressionMode] = useState<'free-roam' | 'speak-unlock'>('speak-unlock');
+  // Session-only unlocks so every demo run starts locked (speak 走 to walk).
+  const [unlocked, setUnlocked] = useState<Record<string, boolean>>({});
+  const [quiz, setQuiz] = useState<(QuizDef & { onDone: (ok: boolean) => void }) | null>(null);
+  const [bonusMoney, setBonusMoney] = useState(0);
+  const stepRef = useRef<'walk' | 'maxwell' | 'order' | 'car' | 'drive'>('walk');
   const [activeInteraction, setActiveInteraction] = useState<ActiveInteraction | null>(null);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [subtitle, setSubtitle] = useState<{ main: string; sub?: string } | null>(null);
@@ -284,7 +293,78 @@ export default function App() {
   const handleInteractRef = useRef<(spot: ChinatownSpot) => void>(() => {});
   const handleBlockedRef = useRef<(action: 'walk' | 'run' | 'drive') => void>(() => {});
 
+  const openQuiz = (q: QuizDef, onDone: (ok: boolean) => void) => setQuiz({ ...q, onDone });
+
+  const openCarQuiz = (vehicleId: string) => {
+    openQuiz(QUIZZES.car(), (ok) => {
+      if (ok) {
+        progression.correct(20);
+        markWord('che', 'practiced');
+        engineRef.current?.playSuccessChime();
+        engineRef.current?.enterVehicle(vehicleId);
+        gameEvents.emit({ type: 'banner', text: '车', sub: 'chē · car · You got in!', tone: 'success' });
+        if (stepRef.current !== 'drive') {
+          stepRef.current = 'drive';
+          progression.objective('Drive carefully: watch out for pedestrians · 小心', '小心');
+        }
+      } else {
+        progression.wrong();
+      }
+    });
+  };
+
+  const openPoliceQuiz = () => {
+    openQuiz(QUIZZES.police(), (ok) => {
+      if (ok) {
+        progression.correct(25);
+        progression.clearStars();
+      } else {
+        progression.wrong();
+        gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '你说什么？再说一次！', english: 'What did you say? Say it again!' });
+        setTimeout(() => openPoliceQuizRef.current(), 1600);
+      }
+    });
+  };
+  const openPoliceQuizRef = useRef(openPoliceQuiz);
+  openPoliceQuizRef.current = openPoliceQuiz;
+
+  const npcNearRef = useRef<(spot: ChinatownSpot) => void>(() => {});
+  npcNearRef.current = (spot: ChinatownSpot) => {
+    if (progressionMode !== 'speak-unlock' || activeInteraction || quiz || telemetry.isDriving) return;
+    if (!progression.greetingTaught) {
+      progression.greetingTaught = true;
+      gameEvents.emit({ type: 'notify', title: `${spot.name} says hi!`, body: 'Learn your first greeting: 你好 nǐ hǎo (hello)', hanzi: '你好' });
+      setActiveInteraction({
+        entityId: spot.id,
+        kind: 'npc',
+        name: spot.name,
+        cnName: spot.cnName,
+        vocabIds: ['nihao'],
+        forcedVocabId: 'nihao',
+        persona: spot.persona,
+      });
+    } else {
+      engineRef.current?.triggerHandshake(spot.id);
+      openQuiz(QUIZZES.greeting(), (ok) => {
+        if (ok) {
+          progression.correct(20);
+          gameEvents.emit({ type: 'taunt', speaker: spot.name, text: '你好你好！不错嘛！', english: 'Hello hello! Not bad!' });
+        } else progression.wrong();
+      });
+    }
+  };
+
+  const pedHitRef = useRef<() => void>(() => {});
+  pedHitRef.current = () => {
+    progression.pedestrianHit();
+    if (!quiz) setTimeout(() => openPoliceQuizRef.current(), 1400);
+  };
+
   handleInteractRef.current = (spot: ChinatownSpot) => {
+    if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock') {
+      openCarQuiz(spot.id);
+      return;
+    }
     if (spot.kind === 'vehicle') {
       if (progressionMode === 'free-roam' && isLearned('che')) {
         engineRef.current?.enterVehicle(spot.id);
@@ -322,9 +402,22 @@ export default function App() {
       onTelemetry: setTelemetry,
       onInteractRequest: (spot) => handleInteractRef.current(spot),
       onBlockedAction: (act) => handleBlockedRef.current(act),
+      onNpcFirstNear: (spot) => npcNearRef.current(spot),
+      onPedestrianHit: () => pedHitRef.current(),
     });
     engineRef.current = engine;
+    progression.onLevel = (def) => {
+      engine.runSpeedMul = def.runMul;
+      engine.carSpeedMul = def.carMul;
+      setBonusMoney((m) => m + def.reward);
+      engine.playSuccessChime();
+    };
+    progression.emitAll();
+    progression.objective('Say 走 to start walking', '走');
+    // Fast first unlock: open the 走 teaching card right away.
+    const bootTeach = setTimeout(() => handleBlockedRef.current('walk'), 1500);
     return () => {
+      clearTimeout(bootTeach);
       liveRef.current?.stop();
       engine.dispose();
       engineRef.current = null;
@@ -334,15 +427,50 @@ export default function App() {
   useEffect(() => {
     const free = progressionMode === 'free-roam';
     engineRef.current?.setLocks({
-      canWalk: free || isLearned('zou'),
-      canRun: free || isLearned('pao'),
-      canDrive: free || isLearned('che'),
+      canWalk: free || Boolean(unlocked.zou),
+      canRun: free || Boolean(unlocked.pao),
+      canDrive: true,
     });
-  }, [progressionMode, isLearned]);
+  }, [progressionMode, unlocked]);
 
   useEffect(() => {
-    engineRef.current?.setInputPaused(false);
-  }, [activeInteraction]);
+    engineRef.current?.setInputPaused(Boolean(quiz));
+  }, [activeInteraction, quiz]);
+
+  // Dev hook: simulate a correct utterance / answers headlessly.
+  const devRef = useRef({ activeInteraction, quiz, handleCompleteAction: (_i: ActiveInteraction, _v: string) => {} });
+  useEffect(() => {
+    (window as any).__prog = {
+      progression,
+      /** Simulate saying the word on the open teaching card correctly. */
+      say: (vocabId?: string) => {
+        const inter = devRef.current.activeInteraction;
+        if (!inter) return 'no card open';
+        const v = vocabId || inter.forcedVocabId || inter.vocabIds[0];
+        markWord(v, 'practiced');
+        devRef.current.handleCompleteAction(inter, v);
+        return 'ok ' + v;
+      },
+      quiz: () => devRef.current.quiz,
+      answer: (correct = true) => {
+        const q = devRef.current.quiz;
+        if (!q) return 'no quiz';
+        setQuiz(null);
+        q.onDone(correct);
+        return 'ok';
+      },
+      hitPed: () => pedHitRef.current(),
+      carQuiz: (id = 'car-blue-taxi') => openCarQuiz(id),
+    };
+  });
+
+  // Objective chain: Maxwell -> Tian Tian -> car
+  useEffect(() => {
+    if (stepRef.current === 'maxwell' && telemetry.nearest?.kind === 'stall') {
+      stepRef.current = 'order';
+      progression.objective('Order 鸡饭 at Tian Tian (press E)', '鸡饭');
+    }
+  }, [telemetry.nearest]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -360,6 +488,21 @@ export default function App() {
     const item = VOCAB_MAP[vocabId];
     setActiveInteraction(null);
     engine?.playSuccessChime();
+    progression.correct(25);
+    if (vocabId === 'zou' && !unlocked.zou) {
+      setUnlocked((u) => ({ ...u, zou: true }));
+      gameEvents.emit({ type: 'banner', text: 'SUCCESS', sub: '走 zǒu · You can walk! (W A S D)', tone: 'success' });
+      stepRef.current = 'maxwell';
+      progression.objective('Walk to Maxwell Food Centre · hold Shift to run', 'Maxwell Food Centre');
+    }
+    if (vocabId === 'pao' && !unlocked.pao) {
+      setUnlocked((u) => ({ ...u, pao: true }));
+      gameEvents.emit({ type: 'banner', text: 'SUCCESS', sub: '跑 pǎo · You can run! (Shift)', tone: 'success' });
+    }
+    if (inter.kind === 'stall' && (stepRef.current === 'order' || stepRef.current === 'maxwell')) {
+      stepRef.current = 'car';
+      progression.objective('Find a taxi and press F to get in · 车', '车');
+    }
 
     if (inter.kind === 'vehicle') {
       engine?.enterVehicle(inter.entityId);
@@ -375,6 +518,8 @@ export default function App() {
       if (vocabId === 'pao') engine?.performVoiceStep(true);
     }
   };
+
+  devRef.current = { activeInteraction, quiz, handleCompleteAction };
 
   const toggleLiveVoice = async () => {
     if (liveRef.current) {
@@ -432,7 +577,7 @@ export default function App() {
   const learnedCount = VOCAB_LIST.filter((v) => isLearned(v.id)).length;
   const masteredCount = VOCAB_LIST.filter((v) => mastery[v.id] === 'mastered').length;
   const fluencyStars = Math.min(5, Math.floor(learnedCount / 4));
-  const streetCred = 50 + learnedCount * 25 + masteredCount * 40;
+  const streetCred = 50 + learnedCount * 25 + masteredCount * 40 + bonusMoney;
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-black">
@@ -452,7 +597,7 @@ export default function App() {
           onClose={() => setActiveInteraction(null)}
         />
       ) : (
-        <div className="fixed top-4 left-4 z-20 max-w-xs space-y-2 pointer-events-auto">
+        <div className="fixed top-[124px] left-4 z-20 max-w-xs space-y-2 pointer-events-auto">
           {telemetry.nearest && !telemetry.isDriving ? (
             <button
               onClick={() => {
@@ -507,7 +652,7 @@ export default function App() {
             </div>
           ) : null}
 
-          {progressionMode === 'speak-unlock' && !isLearned('zou') && (
+          {progressionMode === 'speak-unlock' && !unlocked.zou && (
             <div
               className="px-3.5 py-3 space-y-2"
               style={{
@@ -543,7 +688,7 @@ export default function App() {
           (Zero logo spam, zero wireframe stars, zero floating yellow buttons!)
           ================================================================= */}
       <div
-        className="fixed top-5 right-6 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
+        className="fixed top-[176px] right-6 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
         style={{
           textShadow: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 3px 8px rgba(0,0,0,0.85)',
         }}
@@ -576,12 +721,9 @@ export default function App() {
 
       {/* BOTTOM-LEFT: LIVE SINGAPORE GOOGLE MAPS RADAR */}
       <div className="fixed bottom-4 left-4 z-20">
-        <MiniMap
-          telemetry={telemetry}
-          fluencyRatio={learnedCount / VOCAB_LIST.length}
-          masteryRatio={masteredCount / VOCAB_LIST.length}
-        />
+        <ViceMiniMap telemetry={telemetry} />
       </div>
+      <ViceHud />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME
@@ -635,6 +777,18 @@ export default function App() {
             </div>
           </button>
         </div>
+      )}
+
+      {quiz && (
+        <ChoiceCard
+          quiz={quiz}
+          onAnswer={(ok) => {
+            const done = quiz.onDone;
+            setQuiz(null);
+            done(ok);
+          }}
+          onClose={() => setQuiz(null)}
+        />
       )}
 
       {/* GTA SMARTPHONE (SKEUOMORPHIC BEZEL, ZERO TYPING BOXES!) */}

@@ -104,6 +104,10 @@ export interface GameEngineCallbacks {
   onTelemetry: (t: HudTelemetry) => void;
   onInteractRequest: (spot: ChinatownSpot) => void;
   onBlockedAction: (action: 'walk' | 'run' | 'drive') => void;
+  /** Fired once per NPC the first time the player walks near them. */
+  onNpcFirstNear?: (spot: ChinatownSpot) => void;
+  /** Fired when the player's car bumps into a pedestrian at speed (car stops dead). */
+  onPedestrianHit?: () => void;
 }
 
 function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip {
@@ -178,6 +182,11 @@ export class GameEngine {
   private nearestSpot: LiveSpotInstance | null = null;
   private keys = new Set<string>();
   private lastBlockedNotice = 0;
+  private metNpcIds = new Set<string>();
+  private lastPedHit = 0;
+  /** Progression perks: multipliers for run speed and car top speed. */
+  public runSpeedMul = 1;
+  public carSpeedMul = 1;
 
   private rafId = 0;
   private clock = new THREE.Clock();
@@ -1182,7 +1191,7 @@ export class GameEngine {
     let targetSpeed = 0;
     if (forward !== 0) {
       if (wantsRun) {
-        if (this.locks.canRun) targetSpeed = 8.8;
+        if (this.locks.canRun) targetSpeed = 8.8 * this.runSpeedMul;
         else {
           targetSpeed = 4.4;
           const now = performance.now();
@@ -1227,7 +1236,7 @@ export class GameEngine {
   private updateVehicle(dt: number) {
     if (!this.activeVehicle?.vehicleState) return;
     const vs = this.activeVehicle.vehicleState;
-    const maxSpd = this.activeVehicle.spot.isSports ? 32 : 24;
+    const maxSpd = (this.activeVehicle.spot.isSports ? 32 : 24) * this.carSpeedMul;
     const accelRate = this.activeVehicle.spot.isSports ? 20 : 16;
 
     const accel =
@@ -1253,6 +1262,32 @@ export class GameEngine {
 
     const nx = vs.group.position.x + Math.sin(vs.heading) * vs.speed * dt;
     const nz = vs.group.position.z + Math.cos(vs.heading) * vs.speed * dt;
+    // Pedestrian safety: the car never passes through people. Bumping one stops the car dead.
+    if (Math.abs(vs.speed) > 0.5) {
+      const hx = vs.group.position.x + Math.sin(vs.heading) * Math.sign(vs.speed) * 2.2;
+      const hz = vs.group.position.z + Math.cos(vs.heading) * Math.sign(vs.speed) * 2.2;
+      let hit = false;
+      for (const st of this.strollers) {
+        if (Math.hypot(st.group.position.x - hx, st.group.position.z - hz) < 1.6) { hit = true; break; }
+      }
+      if (!hit) {
+        for (const inst of this.spots) {
+          if (inst.spot.kind !== 'npc') continue;
+          if (Math.hypot(inst.position.x - hx, inst.position.z - hz) < 1.6) { hit = true; break; }
+        }
+      }
+      if (hit) {
+        const fast = Math.abs(vs.speed) > 6;
+        vs.speed = 0;
+        const now = performance.now();
+        if (fast && now - this.lastPedHit > 2500) {
+          this.lastPedHit = now;
+          this.playHorn();
+          this.callbacks.onPedestrianHit?.();
+        }
+        return;
+      }
+    }
     const cx = vs.group.position.x, cz = vs.group.position.z;
     if (this.canMoveTo(cx, cz, nx, cz, 1.3)) vs.group.position.x = nx;
     else vs.speed *= -0.2;
@@ -1333,6 +1368,10 @@ export class GameEngine {
       if (d <= inst.spot.radius && d < bestDist) {
         bestDist = d;
         best = inst;
+      }
+      if (inst.spot.kind === 'npc' && d < 5 && !this.metNpcIds.has(inst.spot.id)) {
+        this.metNpcIds.add(inst.spot.id);
+        this.callbacks.onNpcFirstNear?.(inst.spot);
       }
     }
     this.nearestSpot = best;

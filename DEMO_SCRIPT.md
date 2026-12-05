@@ -17,7 +17,7 @@ Record at 1280×800 or larger. Open the live URL and wait about 10 seconds for t
 > "First it teaches me the word, with tones. Gemini text-to-speech says it."
 
 *Hold **Space** and say "鸡饭". The LED meter fills.*
-> "I hold Space and say it. Gemini 4 listens to my actual audio and scores my pronunciation. Over 65% passes."
+> "I hold Space and say it. Gemini 4 listens to my actual audio and scores my pronunciation. Over 70% passes."
 
 *Say "我要鸡饭" (wǒ yào jī fàn). The auntie answers.*
 > "Then I order. The hawker is Gemini 4 in character: she answers in Singapore-style Mandarin, 'Hǎo la! 鸡饭马上来!', and it's spoken back to me."

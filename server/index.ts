@@ -257,6 +257,8 @@ app.post('/api/tts', async (req, res) => {
 /**
  * Gemini 4 Native Audio Pronunciation & Tone Evaluator
  */
+const PASS_SCORE = 70;
+
 app.post('/api/evaluate-speech', async (req, res) => {
   const ai = getAI();
   if (!ai) {
@@ -275,7 +277,7 @@ The learner was asked to say: "${targetHanzi}" (${targetPinyin}, meaning "${targ
 Scene context: ${context || 'Maxwell Food Centre, Chinatown, Singapore'}.
 
 Listen carefully to the user's audio recording, paying attention to Mandarin pronunciation and tones.
-Be encouraging for beginners — if the syllable is clearly recognizable as "${targetHanzi}" (even with minor beginner accent), set passed=true and give a quick tip to polish the tone. If it is silence, completely wrong word, or unintelligible, set passed=false and give a friendly 1-sentence tone tip.
+Score honestly with toneScore (0-100): syllables, initials/finals and every tone. 90+ = native-like, 70-89 = clearly correct with small accent, 40-69 = recognisable but a wrong tone or sound, under 40 = wrong word, silence or unintelligible. The learner passes only at 70 or above, so keep the score calibrated. Feedback should name the exact syllable or tone to fix.
 
 Respond ONLY with strict JSON:
 {
@@ -313,7 +315,9 @@ Respond ONLY with strict JSON:
 
       const raw = response.text || '{}';
       const parsed = JSON.parse(raw);
-      res.json({ ...parsed, modelUsed: model });
+      const toneScore = Math.max(0, Math.min(100, Math.round(Number(parsed.toneScore) || 0)));
+      // Percentage threshold, not the model's yes/no: 70% or better passes.
+      res.json({ ...parsed, toneScore, passed: toneScore >= PASS_SCORE, passScore: PASS_SCORE, modelUsed: model });
       return;
     } catch (err) {
       lastErr = err;
