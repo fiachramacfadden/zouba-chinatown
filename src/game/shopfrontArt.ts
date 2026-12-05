@@ -1395,3 +1395,66 @@ export function buildShopAtlases(): ShopAtlases {
 export function tileUV(col: number, row: number, cols: number, rows: number, inset = 0.002): [number, number, number, number] {
   return [col / cols + inset, 1 - (row + 1) / rows + inset, (col + 1) / cols - inset, 1 - row / rows - inset];
 }
+
+/**
+ * Cheap procedural weathering for a shared material, no extra textures: soft blotchy discolouration and
+ * roughness variation, faint rain streaks down walls and darker splash grime on the bottom metre.
+ * `grime` scales the ground-level darkening (0 for roofs).
+ */
+export function weatherMaterial<T extends THREE.MeshStandardMaterial>(mat: T, opts: { grime?: number; streaks?: number; blotch?: number; ground?: number } = {}): T {
+  const grime = opts.grime ?? 1;
+  const streaks = opts.streaks ?? 1;
+  const blotch = opts.blotch ?? 1;
+  const ground = opts.ground ?? 0;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWthW;\nvarying vec3 vWthN;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvWthW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWthN = normalize(mat3(modelMatrix) * objectNormal);'
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vWthW;
+varying vec3 vWthN;
+float wthHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wthNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wthHash(i), wthHash(i + vec2(1.0, 0.0)), f.x), mix(wthHash(i + vec2(0.0, 1.0)), wthHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float wthAmt;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec3 an = abs(vWthN);
+  // wall-space coordinates: horizontal run along whichever axis the wall faces, height up
+  vec2 wc = an.y > 0.7 ? vWthW.xz : vec2(an.x > an.z ? vWthW.z : vWthW.x, vWthW.y);
+  float b = wthNoise(wc * 0.45) * 0.6 + wthNoise(wc * 1.7 + 7.3) * 0.4;
+  diffuseColor.rgb *= 1.0 - ${(0.1 * blotch).toFixed(3)} * (b - 0.35);
+  float vert = 1.0 - smoothstep(0.35, 0.7, an.y);
+  float s = wthNoise(vec2(wc.x * 2.6, wc.y * 0.12 + 3.1));
+  float streak = smoothstep(0.58, 0.95, s) * vert * ${(0.11 * streaks).toFixed(3)};
+  float h = vWthW.y - ${ground.toFixed(3)};
+  float g = (1.0 - smoothstep(0.05, 0.9 + 0.5 * b, h)) * vert * ${(0.3 * grime).toFixed(3)};
+  diffuseColor.rgb *= 1.0 - streak;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.78, 0.74, 0.66), g);
+  wthAmt = b;
+}`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (0.88 + 0.24 * wthAmt), 0.0, 1.0);'
+      );
+  };
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `${prevKey()}|wth${grime}_${streaks}_${blotch}_${ground}`;
+  mat.needsUpdate = true;
+  return mat;
+}

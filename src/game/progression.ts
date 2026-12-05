@@ -245,6 +245,9 @@ export const BADGES: Record<string, Badge> = {
   zaijian: { id: 'zaijian', hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye', ability: 'Saying goodbye' },
 };
 
+/** Words that make up Act 1. 对不起 (police) is a bonus, so it is not required. */
+export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi');
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 class Progression {
@@ -264,6 +267,9 @@ class Progression {
   private teaseIdx = 0;
   metNpcs = new Set<string>();
   private tauntIdx = 0;
+  /** Consecutive passes without a wrong answer (combo). */
+  streak = 0;
+  bestStreak = 0;
   /** Called on level-up so the engine can apply perks. */
   onLevel: (lvl: (typeof LEVELS)[number]) => void = () => {};
 
@@ -322,9 +328,25 @@ class Progression {
     else this.ear = clamp01(this.ear + 0.05);
     this.emitStats();
     this.addXp(xp);
+    this.streak++;
+    this.bestStreak = Math.max(this.bestStreak, this.streak);
+    this.reward(10 * Math.min(this.streak, 5));
+  }
+
+  /** Cash reward with a "+$20" pop (and the current combo). */
+  reward(amount: number, label?: string) {
+    if (amount <= 0) return;
+    this.money += amount;
+    gameEvents.emit({ type: 'cash', amount, streak: this.streak, label });
+  }
+
+  /** Any miss breaks the combo. */
+  breakStreak() {
+    this.streak = 0;
   }
 
   wrong() {
+    this.breakStreak();
     this.face = clamp01(this.face - 0.15);
     this.qi = clamp01(this.qi - 0.05);
     this.emitStats();
@@ -383,6 +405,7 @@ class Progression {
 
   handshakeFail(speaker: string) {
     const t = HANDSHAKE_TEASES[this.teaseIdx++ % HANDSHAKE_TEASES.length];
+    this.breakStreak();
     this.face = clamp01(this.face - 0.1);
     this.emitStats();
     gameEvents.emit({ type: 'banner', text: '加油', sub: 'Left hanging! · -面子 face', tone: 'fail' });
@@ -395,6 +418,7 @@ class Progression {
   missionWrong(mission: string, speaker: string) {
     const lines = MISSION_TEASES[mission] ?? HANDSHAKE_TEASES;
     const t = lines[this.missionTeaseIdx++ % lines.length];
+    this.breakStreak();
     this.face = clamp01(this.face - 0.12);
     this.qi = clamp01(this.qi - 0.03);
     this.emitStats();
@@ -434,6 +458,10 @@ class Progression {
     this.badges.push(b);
     gameEvents.emit({ type: 'badge', ...b });
     return true;
+  }
+
+  hasBadge(id: string) {
+    return this.badges.some((b) => b.id === id);
   }
 
   getBadges() {

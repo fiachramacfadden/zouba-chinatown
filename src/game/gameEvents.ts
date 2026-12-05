@@ -11,6 +11,7 @@ export type GameEvent =
   | { type: 'taunt'; speaker: string; text: string; english: string } // NPC speech bubble line
   | { type: 'badge'; id: string; hanzi: string; pinyin: string; english: string; ability: string } // ability unlocked by a word
   | { type: 'blocked'; action: 'walk' | 'run' | 'drive' | 'talk'; hanzi: string; pinyin: string; english: string } // player tried a locked action
+  | { type: 'cash'; amount: number; streak: number; label?: string } // quick reward pop next to the cash counter
   | { type: 'speech'; phase: 'recording' | 'uploading' | 'grading' | 'done' | 'error'; score?: number; passed?: boolean; heard?: string }; // pronunciation status
 
 type Listener = (e: GameEvent) => void;

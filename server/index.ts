@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { gradeTranscript, parsePinyin, toMarked } from './pinyinTones.js';
@@ -584,8 +585,38 @@ Return strict JSON:
 
 // Serve built Vite frontend in production (Cloud Run!)
 const distDir = path.resolve(__dirname, '../dist');
-app.use(express.static(distDir));
+
+// The build writes .br/.gz siblings for compressible files (see vite.config.ts): serve those
+// when the browser accepts them, with the original Content-Type.
+const STATIC_TYPES: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
+};
+const setStaticCache = (res: express.Response, urlPath: string) => {
+  if (urlPath.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed
+  else if (urlPath.endsWith('.html') || urlPath === '/') res.setHeader('Cache-Control', 'no-cache');
+  else res.setHeader('Cache-Control', 'public, max-age=3600'); // models, textures, data
+};
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const type = STATIC_TYPES[path.extname(req.path)];
+  if (!type || req.path.includes('..')) return next();
+  const accept = String(req.headers['accept-encoding'] || '');
+  const file = path.join(distDir, req.path);
+  for (const [enc, ext] of [['br', '.br'], ['gzip', '.gz']] as const) {
+    if (!accept.includes(enc) || !fs.existsSync(file + ext)) continue;
+    res.setHeader('Content-Encoding', enc);
+    res.setHeader('Content-Type', type);
+    res.setHeader('Vary', 'Accept-Encoding');
+    setStaticCache(res, req.path);
+    return res.sendFile(file + ext, { etag: true, lastModified: true, cacheControl: false });
+  }
+  next();
+});
+app.use(express.static(distDir, { cacheControl: false, setHeaders: (res, filePath) => setStaticCache(res, '/' + path.relative(distDir, filePath)) }));
 app.get('*', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(distDir, 'index.html'));
 });
 

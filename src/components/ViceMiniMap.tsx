@@ -9,8 +9,19 @@ import { HudTelemetry } from '../game/GameEngine';
 import { CHINATOWN_SPOTS, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, gpsToLocalXZ } from '../game/chinatownGps';
 import { gameEvents } from '../game/gameEvents';
 
+/** Extra blip drawn on the radar (activities, fares). */
+export interface MapBlip {
+  x: number;
+  z: number;
+  label: string;
+  color: string;
+  /** Bigger and pinned to the ring edge when off-screen. */
+  big?: boolean;
+}
+
 interface ViceMiniMapProps {
   telemetry: HudTelemetry;
+  blips?: MapBlip[];
   size?: number;
   /** metres visible from centre to ring edge */
   radiusMeters?: number;
@@ -143,7 +154,9 @@ function objectiveTarget(): { x: number; z: number } | null {
   return tt ? { x: tt.x, z: tt.z } : { x: MAXWELL_CENTER_X, z: MAXWELL_CENTER_Z };
 }
 
-export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size: sizeProp, radiusMeters = 130 }) => {
+export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size: sizeProp, radiusMeters = 130 }) => {
+  const blipsRef = useRef<MapBlip[] | undefined>(blips);
+  blipsRef.current = blips;
   const [auto, setAuto] = useState(autoSize);
   useEffect(() => {
     const on = () => setAuto(autoSize());
@@ -227,7 +240,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size: sizeP
         ctx.stroke();
         if (label) {
           ctx.fillStyle = '#111';
-          ctx.font = `bold ${Math.round(rad * 1.2)}px 'Arial Black', sans-serif`;
+          ctx.font = `bold ${Math.round(rad * 1.2)}px 'Arial Black', 'PingFang SC', 'Noto Sans SC', sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(label, bx, by + 0.5);
@@ -235,8 +248,14 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size: sizeP
       };
       STALLS.forEach((s) => blip(s.x, s.z, '#ffd166', 4));
       blip(MAXWELL_CENTER_X, MAXWELL_CENTER_Z, '#ff8c42', 7, true, 'M');
-      const obj = objectiveTarget();
-      if (obj) blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');
+      const extra = blipsRef.current;
+      if (extra) {
+        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, b.color, 7, false, b.label));
+        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, b.color, 10, true, b.label));
+      } else {
+        const obj = objectiveTarget();
+        if (obj) blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');
+      }
 
       // player arrow, fixed pointing up
       ctx.save();

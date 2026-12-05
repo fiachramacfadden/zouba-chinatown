@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TilesRenderer } from '3d-tiles-renderer';
 import { GoogleCloudAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { createSkyDome } from './models';
@@ -319,7 +320,7 @@ export class GameEngine {
   public lastShakeKind: string | null = null;
   private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
-  private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; level: number }[] = [];
+  private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
   private makeHumanFn: ((female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
   private driverSerial = 0;
@@ -355,6 +356,8 @@ export class GameEngine {
 
   private rafId = 0;
   private frameNo = 0;
+  private shopLod: ((x: number, z: number) => void) | null = null;
+  public staticBatchInfo: { meshes: number; batches: number } | null = null;
   private basePixelRatio = 1;
   /** Adaptive resolution: 1 or 0.75 of basePixelRatio, driven by sustained frame time. */
   private resScale = 1;
@@ -386,7 +389,7 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.0;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -430,21 +433,21 @@ export class GameEngine {
           void main(){
             vec3 c = texture2D(tDiffuse, vUv).rgb;
             float l = dot(c, vec3(0.299, 0.587, 0.114));
-            c = mix(vec3(l), c, 1.2);
-            c = (c - 0.5) * 1.08 + 0.5;
-            c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.05, 1.0, 0.92), smoothstep(0.25, 0.85, l));
+            c = mix(vec3(l), c, 1.06);
+            c = (c - 0.5) * 1.05 + 0.5;
+            c *= mix(vec3(0.98, 0.995, 1.025), vec3(1.03, 1.0, 0.955), smoothstep(0.25, 0.85, l));
             float vig = smoothstep(0.95, 0.35, length(vUv - 0.5));
-            c *= mix(0.82, 1.0, vig);
+            c *= mix(0.88, 1.0, vig);
             gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
           }`,
       })
     );
 
     // Bright equatorial Singapore sunlight + cool blue sky hemisphere fill
-    this.hemiLight = new THREE.HemisphereLight('#e0f2fe', '#78716c', 0.95);
+    this.hemiLight = new THREE.HemisphereLight('#d6e6f5', '#8a7a66', 0.72);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff8eb', 3.05);
+    this.sunLight = new THREE.DirectionalLight('#fff1dc', 3.3);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(4096, 4096);
     this.sunLight.shadow.camera.near = 5;
@@ -479,6 +482,7 @@ export class GameEngine {
     this.initSpotAnchors();
     this.loadHumanAndVehicleAssets();
     this.initGoogleTiles();
+    this.scheduleStaticBatching();
 
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
@@ -624,7 +628,7 @@ export class GameEngine {
         pmrem.compileEquirectangularShader();
         const envRT = pmrem.fromEquirectangular(hdrTex);
         this.scene.environment = envRT.texture;
-        this.scene.environmentIntensity = 0.88;
+        this.scene.environmentIntensity = 0.7;
         pmrem.dispose();
 
         // Build clean equirectangular sky dome blending HDRI clouds above horizon into warm tropical haze at horizon!
@@ -742,6 +746,11 @@ export class GameEngine {
   private async loadHumanAndVehicleAssets() {
     const loadGltf = (url: string) =>
       new Promise<any>((resolve, reject) => this.gltfLoader.load(url, resolve, undefined, reject));
+    // Start the car downloads now, in parallel with the people, rather than after them.
+    const carPromise = loadGltf('/models/car.glb');
+    // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
+    const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
+    carPromise.catch(() => {});
 
     try {
       const [maleA, maleB, female, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] =
@@ -775,7 +784,7 @@ export class GameEngine {
 
       const makeHuman = (isFemale: boolean, variant: number) => {
         const v = Math.abs(Math.floor(variant));
-        const src = isFemale ? female : v % 3 === 2 ? maleB : maleA;
+        const src = isFemale ? female : v % 5 === 2 ? maleB : maleA;
         const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
         model.traverse((obj: any) => {
           if (!obj.isMesh) return;
@@ -803,6 +812,34 @@ export class GameEngine {
           } else if (n === 'Wolf3D_Hair') {
             const m2 = mat.clone();
             m2.color.set(HAIR[v % HAIR.length]);
+            obj.material = m2;
+          } else if (n === 'Wolf3D_Avatar') {
+            // Single-atlas avatar (green tracksuit + beanie): recolour the trousers/top atlas tiles per person
+            // and turn the woolly beanie (odd in 32 degree heat) into dark hair.
+            const m2 = mat.clone();
+            const top = new THREE.Color(TOPS[(v * 5 + 3) % TOPS.length]);
+            const bot = new THREE.Color(BOTTOMS[(v * 3 + 1) % BOTTOMS.length]);
+            m2.onBeforeCompile = (sh) => {
+              sh.uniforms.uZbTop = { value: top };
+              sh.uniforms.uZbBot = { value: bot };
+              sh.fragmentShader = sh.fragmentShader
+                .replace('#include <common>', '#include <common>\nuniform vec3 uZbTop;\nuniform vec3 uZbBot;')
+                .replace(
+                  '#include <map_fragment>',
+                  `#include <map_fragment>
+#ifdef USE_MAP
+{
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  if (vMapUv.y < 0.25 && vMapUv.x > 0.5) {
+    diffuseColor.rgb = (vMapUv.x > 0.75 ? uZbTop : uZbBot) * clamp(lum / 0.17, 0.2, 1.25);
+  } else if (vMapUv.y > 0.5 && vMapUv.y < 0.75 && vMapUv.x < 0.5 && diffuseColor.b > diffuseColor.r) {
+    diffuseColor.rgb = vec3(0.012, 0.01, 0.009) * clamp(lum / 0.03, 0.6, 1.8);
+  }
+}
+#endif`
+                );
+            };
+            m2.customProgramCacheKey = () => 'zb-avatar-recolour';
             obj.material = m2;
           }
         });
@@ -975,7 +1012,10 @@ export class GameEngine {
 
     // Load Clearcoat Vehicles & Spawn One-Way Curving Chinatown Traffic!
     try {
-      const carGltf = await loadGltf('/models/car.glb');
+      const [carGltf, carLodGltf] = await Promise.all([carPromise, carLodPromise]);
+      // Far LOD: the simplified car merged into one body mesh, one vertex-coloured mesh for everything
+      // else and one per wheel (so wheels still spin): ~6 draw calls instead of ~45 per distant car.
+      const far = carLodGltf ? this.buildCarFarParts(carLodGltf.scene) : null;
 
       const buildCarInstance = (hexColor: string, isTaxi = false, plateText = 'SGP 8812A') => {
         const carGroup = new THREE.Group();
@@ -990,8 +1030,11 @@ export class GameEngine {
         // (≈80k triangles, only readable up close) is hidden beyond CAR_DETAIL_DIST.
         const detail: THREE.Object3D[] = [];
         const small: THREE.Object3D[] = [];
+        const near: THREE.Object3D[] = [];
+        let bodyMat: THREE.Material | null = null;
         carModel.traverse((obj: any) => {
           if (obj.isMesh) {
+            near.push(obj);
             const nm = (obj.name || '').toLowerCase();
             obj.castShadow = CAR_SHADOW_MESH.test(nm);
             obj.receiveShadow = true;
@@ -999,7 +1042,7 @@ export class GameEngine {
             else if (!CAR_FAR_KEEP.test(nm)) small.push(obj);
             const matName = (obj.material?.name || '').toLowerCase();
             if (matName.includes('body') || obj.name.toLowerCase().includes('body')) {
-              obj.material = new THREE.MeshPhysicalMaterial({
+              obj.material = bodyMat ??= new THREE.MeshPhysicalMaterial({
                 color: bodyColor,
                 metalness: 0.58,
                 roughness: 0.14,
@@ -1013,6 +1056,24 @@ export class GameEngine {
             wheels.push(obj);
           }
         });
+
+        const farMeshes: THREE.Mesh[] = [];
+        if (far && bodyMat) {
+          const mk = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D) => {
+            const mesh = new THREE.Mesh(g, m);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.visible = false;
+            parent.add(mesh);
+            farMeshes.push(mesh);
+          };
+          if (far.body) mk(far.body, bodyMat, carModel);
+          if (far.rest) mk(far.rest, far.material, carModel);
+          for (const w of far.wheels) {
+            const node = carModel.getObjectByName(w.name);
+            if (node) mk(w.geo, far.material, node);
+          }
+        }
 
         carGroup.add(carModel);
         carGroup.add(this.makeSoftShadow(2.4, 4.8, 0.7));
@@ -1038,7 +1099,7 @@ export class GameEngine {
           carGroup.add(beacon);
         }
 
-        this.carLods.push({ group: carGroup, detail, small, level: 0 });
+        this.carLods.push({ group: carGroup, detail, small, near, far: farMeshes, level: 0 });
         return { carGroup, wheels };
       };
 
@@ -1104,6 +1165,168 @@ export class GameEngine {
     } catch (err) {
       console.error('Vehicle load error:', err);
     }
+  }
+
+  /**
+   * The world art is built from thousands of small primitives (railings, lamp posts, bollards,
+   * signs, trees), each its own draw call. Once the world is built, meshes that have stayed put
+   * are merged per material and per 64 m ground cell: same pixels, a fraction of the draw calls.
+   * Anything animated (lanterns, fans, boats, steam), skinned, instanced, transparent, mirrored,
+   * or owned by the engine (cars, people, markers, tiles, shophouses) is left alone.
+   */
+  private scheduleStaticBatching() {
+    const snap = new Map<THREE.Mesh, THREE.Matrix4>();
+    const collect = () => {
+      const excluded = new Set<THREE.Object3D>();
+      const ex = (o: THREE.Object3D | null | undefined) => o && excluded.add(o);
+      this.city.swayingLanterns.forEach((l) => ex(l.mesh));
+      this.city.ceilingFans.forEach(ex);
+      this.city.riverBoats.forEach((b) => ex(b.group));
+      this.city.steamParticles.forEach((p) => ex(p.mesh));
+      this.carLods.forEach((c) => ex(c.group));
+      const out: THREE.Mesh[] = [];
+      for (const top of this.scene.children) {
+        if (!(top as any).isGroup || top.name === 'shophouses' || top === this.tiles?.group || top === this.playerRoot) continue;
+        let dynamic = false;
+        top.traverse((o: any) => {
+          if (o.isSkinnedMesh || o.isBone || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) dynamic = true;
+        });
+        if (dynamic) continue;
+        const walk = (o: THREE.Object3D) => {
+          if (excluded.has(o) || !o.visible) return;
+          const m = o as THREE.Mesh;
+          if (m.isMesh && !Array.isArray(m.material) && m.frustumCulled && m.renderOrder === 0 && !m.morphTargetInfluences) {
+            const mat = m.material as THREE.Material;
+            const g = m.geometry;
+            if (!mat.transparent && g.attributes.position && g.attributes.position.count < 20000 && !g.morphAttributes.position) out.push(m);
+          }
+          for (const c of o.children) walk(c);
+        };
+        walk(top);
+      }
+      return out;
+    };
+    this.city.readyPromise
+      .then(() => new Promise((r) => setTimeout(r, 800)))
+      .then(() => {
+        this.scene.updateMatrixWorld();
+        for (const m of collect()) snap.set(m, m.matrixWorld.clone());
+        return new Promise((r) => setTimeout(r, 1500));
+      })
+      .then(() => {
+        const run = () => {
+          try {
+            this.batchStaticMeshes(collect().filter((m) => snap.get(m)?.equals(m.matrixWorld)));
+          } catch (err) {
+            console.warn('static batching skipped', err);
+          }
+        };
+        const ric = (window as any).requestIdleCallback;
+        if (ric) ric(run, { timeout: 1500 });
+        else run();
+      })
+      .catch(() => {});
+  }
+
+  private batchStaticMeshes(meshes: THREE.Mesh[]) {
+    const CELL = 64;
+    const buckets = new Map<string, THREE.Mesh[]>();
+    const c = new THREE.Vector3();
+    for (const m of meshes) {
+      if (m.matrixWorld.determinant() < 0) continue;
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      c.copy(g.boundingSphere!.center).applyMatrix4(m.matrixWorld);
+      const attrs = Object.keys(g.attributes).sort().map((k) => k + g.attributes[k].itemSize + (g.attributes[k].normalized ? 'n' : '')).join(',');
+      const key = [(m.material as THREE.Material).uuid, attrs, m.castShadow ? 1 : 0, m.receiveShadow ? 1 : 0, Math.floor(c.x / CELL), Math.floor(c.z / CELL)].join('|');
+      let l = buckets.get(key);
+      if (!l) buckets.set(key, (l = []));
+      l.push(m);
+    }
+    const group = new THREE.Group();
+    group.name = 'static-batches';
+    let removed = 0;
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const indexed = list.every((m) => m.geometry.index);
+      const geos = list.map((m) => {
+        const g = (indexed ? m.geometry.clone() : m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
+        g.morphAttributes = {};
+        for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv' && k !== 'color') g.deleteAttribute(k);
+        g.clearGroups();
+        g.applyMatrix4(m.matrixWorld);
+        return g;
+      });
+      const merged = mergeGeometries(geos);
+      geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+      merged.computeBoundingSphere();
+      const mm = new THREE.Mesh(merged, list[0].material);
+      mm.castShadow = list[0].castShadow;
+      mm.receiveShadow = list[0].receiveShadow;
+      mm.matrixAutoUpdate = false;
+      group.add(mm);
+      for (const m of list) {
+        m.removeFromParent();
+        removed++;
+      }
+    }
+    this.scene.add(group);
+    this.staticBatchInfo = { meshes: removed, batches: group.children.length };
+  }
+
+  /** Merges car_lod.glb (same node tree as car.glb, simplified meshes) into the far-LOD parts. */
+  private buildCarFarParts(root: THREE.Object3D) {
+    root.updateMatrixWorld(true);
+    const WHEEL = /^wheel_(rr|rl|fl|fr)$/;
+    const rest: THREE.BufferGeometry[] = [];
+    const body: THREE.BufferGeometry[] = [];
+    const wheelParts = new Map<string, { node: THREE.Object3D; geos: THREE.BufferGeometry[] }>();
+    const inv = new THREE.Matrix4();
+    root.traverse((o: any) => {
+      if (!o.isMesh) return;
+      const nm = (o.name || '').toLowerCase();
+      let wheel: THREE.Object3D | null = null;
+      let skip = CAR_DETAIL_MESH.test(nm);
+      for (let a = o.parent; a && a !== root; a = a.parent) {
+        if (a.name === 'steering_wheel') skip = true;
+        if (WHEEL.test(a.name)) wheel = a;
+      }
+      if (skip) return;
+      const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', src.getAttribute('position'));
+      g.setAttribute('normal', src.getAttribute('normal'));
+      const mat = o.material as THREE.MeshStandardMaterial;
+      const isBody = (mat.name || '').toLowerCase().includes('body') || nm.includes('body');
+      if (!isBody) {
+        const n = g.getAttribute('position').count;
+        const col = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) col.set([mat.color.r, mat.color.g, mat.color.b], i * 3);
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      }
+      if (wheel) {
+        inv.copy(wheel.matrixWorld).invert();
+        g.applyMatrix4(inv.multiply(o.matrixWorld));
+        if (!wheelParts.has(wheel.name)) wheelParts.set(wheel.name, { node: wheel, geos: [] });
+        wheelParts.get(wheel.name)!.geos.push(g);
+      } else {
+        g.applyMatrix4(o.matrixWorld);
+        (isBody ? body : rest).push(g);
+      }
+    });
+    const merge = (l: THREE.BufferGeometry[]) => {
+      const g = l.length ? mergeGeometries(l) : null;
+      g?.computeBoundingSphere();
+      return g;
+    };
+    return {
+      body: merge(body),
+      rest: merge(rest),
+      wheels: [...wheelParts.entries()].map(([name, w]) => ({ name, geo: merge(w.geos)! })).filter((w) => w.geo),
+      // car.glb's materials are all plain colours with the same metalness/roughness
+      material: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.8 }),
+    };
   }
 
   /**
@@ -1180,15 +1403,27 @@ export class GameEngine {
   private applyAttire(model: THREE.Object3D, attire: Attire | undefined, female: boolean) {
     if (!attire || (!attire.headscarf && !attire.cap && !attire.apron)) return;
     if (!this.attireGeo) {
-      const face = 1.5; // face opening (radians around the head)
-      this.attireGeo = {
-        crown: new THREE.SphereGeometry(0.112, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.4),
-        sides: new THREE.SphereGeometry(0.112, 18, 8, Math.PI / 2 + face / 2, Math.PI * 2 - face, Math.PI * 0.38, Math.PI * 0.5),
-        drape: new THREE.CylinderGeometry(0.078, 0.175, 0.2, 18, 1, true),
-        cap: new THREE.CylinderGeometry(0.098, 0.104, 0.075, 18),
-        apron: new THREE.BoxGeometry(0.36, 0.6, 0.012),
-        bib: new THREE.BoxGeometry(0.26, 0.3, 0.012),
-      };
+      // Smooth fitted pieces: lathe profiles (radius, height) hugging the head/shoulders, curved apron panels.
+      const V = (pts: [number, number][]) => pts.map(([r, y]) => new THREE.Vector2(r, y));
+      const face = 1.75; // face opening (radians around the head, centred on +Z)
+      const crown = new THREE.LatheGeometry(
+        V([[0.001, 0.124], [0.045, 0.118], [0.082, 0.098], [0.108, 0.066], [0.119, 0.036]]), 22);
+      const sides = new THREE.LatheGeometry(
+        V([[0.119, 0.05], [0.123, 0.012], [0.12, -0.035], [0.108, -0.085], [0.09, -0.128]]), 22, face / 2, Math.PI * 2 - face);
+      const drape = new THREE.LatheGeometry(
+        V([[0.072, 0.13], [0.078, 0.07], [0.1, 0.03], [0.148, 0.0], [0.186, -0.03], [0.2, -0.075], [0.196, -0.115]]), 24);
+      drape.scale(1, 1, 0.8);
+      const capCrown = new THREE.SphereGeometry(0.124, 22, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      capCrown.scale(1, 0.92, 1.06);
+      const brim = new THREE.CylinderGeometry(0.095, 0.095, 0.007, 16, 1, false, -Math.PI / 2, Math.PI);
+      brim.scale(0.86, 1, 1);
+      brim.rotateX(0.2);
+      brim.translate(0, 0.0, 0.085);
+      const skirt = new THREE.CylinderGeometry(0.158, 0.195, 0.62, 14, 1, true, -1.3, 2.6);
+      skirt.scale(1, 1, 0.78);
+      const bib = new THREE.CylinderGeometry(0.15, 0.158, 0.29, 10, 1, true, -0.8, 1.6);
+      bib.scale(1, 1, 0.8);
+      this.attireGeo = { crown, sides, drape, capCrown, brim, apron: skirt, bib };
     }
     const g = this.attireGeo;
     const bones: Record<string, THREE.Object3D> = {};
@@ -1210,13 +1445,14 @@ export class GameEngine {
       });
       add('Head', g.crown, attire.headscarf, 0, 0.088, -0.006);
       add('Head', g.sides, attire.headscarf, 0, 0.088, -0.006);
-      add('Neck', g.drape, attire.headscarf, 0, -0.035, 0.0);
+      add('Neck', g.drape, attire.headscarf, 0, -0.03, 0.004);
     } else if (attire.cap) {
-      add('Head', g.cap, attire.cap, 0, 0.155, -0.004);
+      add('Head', g.capCrown, attire.cap, 0, 0.112, -0.01);
+      add('Head', g.brim, attire.cap, 0, 0.122, 0.0);
     }
     if (attire.apron) {
-      add('Hips', g.apron, attire.apron, 0, -0.2, 0.125);
-      add('Spine2', g.bib, attire.apron, 0, -0.08, female ? 0.175 : 0.14);
+      add('Hips', g.apron, attire.apron, 0, -0.2, 0.012);
+      add('Spine2', g.bib, attire.apron, 0, -0.08, female ? 0.03 : 0.006);
     }
   }
 
@@ -1518,12 +1754,12 @@ export class GameEngine {
       } else {
         this.skyDome.mesh.visible = true;
       }
-      this.scene.environmentIntensity = 0.88;
+      this.scene.environmentIntensity = 0.7;
       this.scene.fog = new THREE.FogExp2('#cddbe8', 0.00105);
-      this.hemiLight.color.set('#e0f2fe');
-      this.hemiLight.intensity = 0.95;
-      this.sunLight.color.set('#fff8eb');
-      this.sunLight.intensity = 3.05;
+      this.hemiLight.color.set('#d6e6f5');
+      this.hemiLight.intensity = 0.72;
+      this.sunLight.color.set('#fff1dc');
+      this.sunLight.intensity = 3.3;
       this.city.lanternMaterial.emissiveIntensity = 0.88;
       for (const nl of this.city.nightLights) nl.intensity = 20;
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;
@@ -2253,8 +2489,14 @@ export class GameEngine {
       // 0 = everything, 1 = no cabin detail, 2 = no cabin and no small parts
       const level = d2 < CAR_DETAIL_DIST * CAR_DETAIL_DIST ? 0 : d2 < CAR_SMALL_DIST * CAR_SMALL_DIST ? 1 : 2;
       if (level !== c.level) {
-        for (const m of c.detail) m.visible = level === 0;
-        for (const m of c.small) m.visible = level < 2;
+        if (c.far.length) {
+          // Past CAR_DETAIL_DIST the merged low-poly car replaces the full model.
+          for (const m of c.near) m.visible = level === 0;
+          for (const m of c.far) m.visible = level > 0;
+        } else {
+          for (const m of c.detail) m.visible = level === 0;
+          for (const m of c.small) m.visible = level < 2;
+        }
         c.level = level;
       }
     }
@@ -2875,6 +3117,11 @@ export class GameEngine {
     this.writeHeadScreen();
     this.frameNo++;
     const driving = Boolean(this.activeVehicle);
+    if (this.frameNo % 6 === 0) {
+      // Shophouse street detail (props, goods, signs) is hidden chunk by chunk with distance.
+      this.shopLod ??= this.scene.getObjectByName('shophouses')?.userData.updateLod ?? null;
+      this.shopLod?.(this.camera.position.x, this.camera.position.z);
+    }
     if (this.tiles) {
       // Traversing the Google tileset costs several ms of CPU; while walking, every other frame is plenty.
       if (driving || this.frameNo % this.perf.tilesEvery === 0) {

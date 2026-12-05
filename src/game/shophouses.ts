@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV, VSIGN_COUNT } from './shopfrontArt';
+import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -192,6 +192,57 @@ class Bucket {
     if (withColor) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.computeBoundingSphere();
     return g;
+  }
+  /**
+   * Same triangles, split into square ground cells (by triangle centroid) so each chunk has a tight
+   * bounding sphere: the renderer then frustum-culls them for the camera and the sun's shadow map.
+   */
+  buildChunks(withColor: boolean, cell: number): { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number }[] {
+    const P = this.pos;
+    const nTri = P.length / 9;
+    if (!nTri) return [];
+    const cells = new Map<number, number[]>();
+    for (let t = 0; t < nTri; t++) {
+      const o = t * 9;
+      const cx = (P[o] + P[o + 3] + P[o + 6]) / 3, cz = (P[o + 2] + P[o + 5] + P[o + 8]) / 3;
+      const k = Math.floor(cx / cell) * 4096 + Math.floor(cz / cell);
+      let l = cells.get(k);
+      if (!l) cells.set(k, (l = []));
+      l.push(t);
+    }
+    const out: { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+    for (const tris of cells.values()) {
+      const n = tris.length * 3;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+      const col = withColor ? new Float32Array(n * 3) : null;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      let v = 0;
+      for (const t of tris) {
+        for (let k = 0; k < 3; k++, v++) {
+          const src = t * 3 + k;
+          for (let c = 0; c < 3; c++) {
+            pos[v * 3 + c] = P[src * 3 + c];
+            nor[v * 3 + c] = this.nor[src * 3 + c];
+            if (col) col[v * 3 + c] = this.col[src * 3 + c];
+          }
+          uv[v * 2] = this.uv[src * 2];
+          uv[v * 2 + 1] = this.uv[src * 2 + 1];
+          const x = pos[v * 3], z = pos[v * 3 + 2];
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeBoundingSphere();
+      out.push({ geo: g, minX, maxX, minZ, maxZ });
+    }
+    return out;
   }
 }
 
@@ -387,6 +438,7 @@ export function buildShophouseLayer(
   const floorB = [new Bucket(), new Bucket(), new Bucket(), new Bucket()];
   const plasterB = new Bucket(); // vertex coloured: columns, beams, ceilings, side walls, ledges, parapets
   const propB = new Bucket(); // vertex coloured furniture, pots, AC units
+  const acB = new Bucket(); // AC units on upper floors: same material as props, but never distance-hidden
   const lanternB = new Bucket(); // emissive lanterns
   const detailB = new Bucket(); // plaster friezes + vertical signboards (details atlas)
   const roofTileB = new Bucket();
@@ -1040,12 +1092,12 @@ export function buildShophouseLayer(
     }
   }
   function acUnit(x: number, y: number, z: number, ux: number, uz: number, nx: number, nz: number) {
-    propB.setColor('#dcdedc');
-    propB.box(x, y, z, 0.82, 0.34, 0.56, ux, uz);
-    propB.setColor('#4e5357');
-    propB.wall(x + nx * 0.175 - ux * 0.05, z + nz * 0.175 - uz * 0.05, x + nx * 0.175 + ux * 0.3, z + nz * 0.175 + uz * 0.3, y + 0.1, y + 0.46, nx, nz);
-    propB.setColor('#8a8f92');
-    propB.box(x - nx * 0.02, y - 0.05, z - nz * 0.02, 0.9, 0.42, 0.05, ux, uz);
+    acB.setColor('#dcdedc');
+    acB.box(x, y, z, 0.82, 0.34, 0.56, ux, uz);
+    acB.setColor('#4e5357');
+    acB.wall(x + nx * 0.175 - ux * 0.05, z + nz * 0.175 - uz * 0.05, x + nx * 0.175 + ux * 0.3, z + nz * 0.175 + uz * 0.3, y + 0.1, y + 0.46, nx, nz);
+    acB.setColor('#8a8f92');
+    acB.box(x - nx * 0.02, y - 0.05, z - nz * 0.02, 0.9, 0.42, 0.05, ux, uz);
   }
   function disc(x: number, y: number, z: number, ux: number, uz: number, r: number) {
     // vertical disc in the plane spanned by (ux,uz) and up, both faces
@@ -1096,28 +1148,46 @@ export function buildShophouseLayer(
   // ------------------------------------------------------------ meshes
   const group = new THREE.Group();
   group.name = 'shophouses';
-  const add = (bucket: Bucket, mat: THREE.Material, withColor: boolean, shadow = true, name = '') => {
-    const g = bucket.build(withColor);
-    if (!g) return;
-    const m = new THREE.Mesh(g, mat);
-    m.name = name;
-    m.castShadow = shadow;
-    m.receiveShadow = true;
-    m.matrixAutoUpdate = false;
-    m.updateMatrix();
-    group.add(m);
+  // Perf: the two heavy buckets are split into ground chunks so off-screen blocks are frustum-culled
+  // (main view and shadow map). Street props also hide past `far` metres, where a stool or bicycle
+  // is only a few pixels tall; AC units on the upper floors are kept in their own always-on bucket.
+  const farChunks: { m: THREE.Mesh; minX: number; maxX: number; minZ: number; maxZ: number; far: number }[] = [];
+  const add = (bucket: Bucket, mat: THREE.Material, withColor: boolean, shadow = true, name = '', far = 0, cell = 0) => {
+    // Light buckets stay one mesh (one draw call); only the heavy ones are chunked.
+    const chunks = cell
+      ? bucket.buildChunks(withColor, cell)
+      : [bucket.build(withColor)].filter((g): g is THREE.BufferGeometry => !!g).map((geo) => ({ geo, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity }));
+    for (const c of chunks) {
+      const m = new THREE.Mesh(c.geo, mat);
+      m.name = name;
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
+      group.add(m);
+      if (far) farChunks.push({ m, minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, far });
+    }
+  };
+  /** Called by the engine every few frames with the camera position. */
+  group.userData.updateLod = (x: number, z: number) => {
+    for (const c of farChunks) {
+      const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+      c.m.visible = dx * dx + dz * dz < c.far * c.far;
+    }
   };
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
   add(shopB, std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 }), false, false, 'shopfronts');
   add(signB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 }), false, false, 'signs');
-  add(upperB, std({ map: atl.upper }), false, true, 'upper');
+  add(upperB, weatherMaterial(std({ map: atl.upper }), { grime: 0, streaks: 1.4 }), false, true, 'upper');
   add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
-  add(plasterB, std({ vertexColors: true }), true, true, 'plaster');
-  add(propB, std({ vertexColors: true, roughness: 0.7 }), true, false, 'props');
+  add(plasterB, weatherMaterial(std({ vertexColors: true })), true, true, 'plaster', 0, 160); // ~250k triangles, casts shadows
+  const propMat = std({ vertexColors: true, roughness: 0.7 });
+  add(propB, propMat, true, false, 'props', 110, 96); // ~300k triangles of street furniture
+  add(acB, propMat, true, false, 'ac-units');
   add(detailB, std({ map: atl.details, roughness: 0.75 }), false, false, 'details');
   add(lanternB, std({ vertexColors: true, emissive: new THREE.Color('#ff3b1f'), emissiveIntensity: 0.35, roughness: 0.6 }), true, false, 'lanterns');
-  add(roofTileB, std({ map: roofTex, roughness: 0.75 }), false, true, 'roof');
+  add(roofTileB, weatherMaterial(std({ map: roofTex, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 }), false, true, 'roof');
   add(roofFlatB, std({ color: '#9a9a96' }), false, true, 'roof-flat');
   scene.add(group);
 

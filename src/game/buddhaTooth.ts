@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { graniteSlabTexture } from './streetscape';
+import { weatherMaterial } from './shopfrontArt';
 
 /**
  * Procedural Buddha Tooth Relic Temple (South Bridge Rd / Sago St).
@@ -166,6 +168,8 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   };
   const box = (key: string, w: number, h: number, d: number, x: number, y: number, z: number, tile = 0) => {
     const g = new THREE.BoxGeometry(w, h, d);
+    // granite slabs at real scale on the podium, steps and plinths
+    if (!tile && key === 'stone') tile = 2.4;
     if (tile) scaleBoxUV(g, w, h, d, tile);
     g.translate(x, y + h / 2, z);
     parts[key].push(g);
@@ -378,12 +382,29 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   // stone lions plinths at the steps
   for (const sx of [-W * 0.28, W * 0.28]) {
     box('stone', 1.3, 1.6, 1.3, sx, 0, D / 2 + 2.2);
-    box('gold', 0.9, 0.9, 0.9, sx, 1.6, D / 2 + 2.2);
+    // seated guardian lion in dark patinated stone: haunches, upright chest, maned head, forelegs
+    const lz = D / 2 + 2.2, ly = 1.6;
+    const blob = (r: number, sx2: number, sy: number, sz: number, x: number, y: number, z: number) => {
+      const g = new THREE.SphereGeometry(r, 12, 8);
+      g.scale(sx2, sy, sz);
+      g.translate(x, y, z);
+      parts.ridge.push(g);
+    };
+    box('ridge', 1.0, 0.14, 1.1, sx, ly, lz);
+    blob(0.38, 1.15, 0.8, 1.0, sx, ly + 0.42, lz - 0.18);
+    blob(0.3, 1.1, 1.45, 0.85, sx, ly + 0.72, lz + 0.08);
+    blob(0.3, 1.25, 1.1, 1.0, sx, ly + 1.2, lz + 0.14);
+    blob(0.2, 1.0, 0.9, 1.1, sx, ly + 1.16, lz + 0.38);
+    for (const fx2 of [-0.17, 0.17]) {
+      const leg = new THREE.CylinderGeometry(0.08, 0.1, 0.62, 8);
+      leg.translate(sx + fx2, ly + 0.45, lz + 0.32);
+      parts.ridge.push(leg);
+    }
   }
 
   const mats: Record<string, THREE.Material> = {
-    stone: new THREE.MeshStandardMaterial({ color: '#e6e0d2', roughness: 0.85 }),
-    wall: new THREE.MeshStandardMaterial({ map: wallTex(), roughness: 0.8 }),
+    stone: weatherMaterial(new THREE.MeshStandardMaterial({ map: graniteSlabTexture(), color: '#f3efe6', roughness: 0.78 }), { streaks: 0.6 }),
+    wall: weatherMaterial(new THREE.MeshStandardMaterial({ map: wallTex(), roughness: 0.8 }), { grime: 0.5, ground: 1.4 }),
     roof: new THREE.MeshStandardMaterial({ color: '#3d5247', roughness: 0.4, metalness: 0.1 }),
     tiles: new THREE.MeshStandardMaterial({ map: tileTex(), roughness: 0.38, metalness: 0.12, side: THREE.DoubleSide }),
     ridge: new THREE.MeshStandardMaterial({ color: '#26332d', roughness: 0.45, metalness: 0.1 }),

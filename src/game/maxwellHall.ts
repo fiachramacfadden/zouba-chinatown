@@ -430,11 +430,12 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const fanWhite = new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.45 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.5 });
   const pilasterMat = new THREE.MeshStandardMaterial({ color: '#9a6a43', roughness: 0.7 });
-  const stallCeilMat = new THREE.MeshStandardMaterial({ color: '#d8d6d0', roughness: 0.8 });
+  const stallCeilMat = new THREE.MeshStandardMaterial({ color: '#c9c6bd', roughness: 0.85, envMapIntensity: 0.5 });
   const wTile = whiteTileTex();
-  const stallWallMat = new THREE.MeshStandardMaterial({ map: wTile, roughness: 0.4 });
+  // decades-old kitchen tiles: slightly yellowed, and the enclosed stall sees little sky
+  const stallWallMat = new THREE.MeshStandardMaterial({ map: wTile, color: '#e6e0d3', roughness: 0.45, envMapIntensity: 0.55 });
   const stainless = new THREE.MeshStandardMaterial({ color: '#cfd5db', metalness: 0.8, roughness: 0.28 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#dff3ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0, transmission: 0 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#dff3ff', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, transmission: 0 });
   const fridgeMat = new THREE.MeshStandardMaterial({ color: '#f5f5f5', roughness: 0.35 });
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
   const crateCols = ['#d63031', '#0984e3', '#fdcb6e', '#00b894'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));

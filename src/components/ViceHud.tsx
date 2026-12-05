@@ -178,22 +178,24 @@ const Objective: React.FC = () => {
 
   let line: React.ReactNode = null;
   if (o) {
+    // Keep "(120 m)" together on one line (same length, so highlight indices still line up).
+    const text = o.text.replace(/ (?=\(\d+ m\))/g, '\u00a0').replace(/(\d) m\)/g, '$1\u00a0m)');
     const hl = o.highlight;
-    const idx = hl ? o.text.indexOf(hl) : -1;
+    const idx = hl ? text.indexOf(hl) : -1;
     const pink = { color: '#ff6fb5' };
     line =
       hl && idx >= 0 ? (
         <>
-          {o.text.slice(0, idx)}
+          {text.slice(0, idx)}
           <span style={pink}>{hl}</span>
-          {o.text.slice(idx + hl.length)}
+          {text.slice(idx + hl.length)}
         </>
       ) : hl ? (
         <>
-          {o.text} <span style={pink}>{hl}</span>
+          {text} <span style={pink}>{hl}</span>
         </>
       ) : (
-        o.text
+        text
       );
   }
   return (
