@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  TA, TB, bake, linearT, bodyMaterial, loftGeometry, makeLayer, makeShape, ormStyle,
+  TA, TB, bake, linearT, bodyMaterial, loftGeometry, makeLayer, makeShape, ormStyle, uOfZ,
   type BakedTextures, type BodyShape, type BodySpec, type Layer, type Orm, type Region,
 } from './carBody';
 
@@ -145,9 +145,9 @@ const SEDAN: BodySpec = {
   bot: [[2.35, 0.3], [2.15, 0.22], [1.8, 0.2], [0, 0.2], [-2.0, 0.22], [-2.35, 0.32]],
   hwBelt: [[2.35, 0.74], [1.8, 0.82], [0, 0.83], [-2.0, 0.82], [-2.35, 0.78]],
   hwMax: [[2.35, 0.86], [1.2, 0.9], [0, 0.905], [-1.5, 0.9], [-2.35, 0.87]],
-  yMax: [[2.35, 0.52], [1.5, 0.66], [0, 0.68], [-2.35, 0.72]],
-  hwBot: [[2.35, 0.8], [0, 0.83], [-2.35, 0.8]],
-  nTop: [[2.35, 4], [1.0, 5], [0.7, 3.2], [-1.2, 3.0], [-1.6, 5], [-2.35, 5]],
+  yMax: [[2.35, 0.48], [1.5, 0.58], [0, 0.6], [-2.35, 0.64]],
+  hwBot: [[2.35, 0.83], [0, 0.865], [-2.35, 0.83]],
+  nTop: [[2.35, 6], [1.0, 7], [0.7, 3.4], [-1.2, 3.2], [-1.6, 6.5], [-2.35, 6.5]],
   planF: { zc: 1.45, n: 2.15 },
   planR: { zc: -1.95, n: 3.2 },
   axles: [1.4, -1.4],
@@ -176,9 +176,9 @@ const SUV: BodySpec = {
   bot: [[2.25, 0.4], [2.05, 0.3], [1.8, 0.28], [0, 0.28], [-1.9, 0.3], [-2.25, 0.4]],
   hwBelt: [[2.25, 0.76], [1.8, 0.83], [0, 0.84], [-2.25, 0.8]],
   hwMax: [[2.25, 0.86], [1.2, 0.91], [0, 0.915], [-1.5, 0.91], [-2.25, 0.88]],
-  yMax: [[2.25, 0.66], [1.5, 0.78], [0, 0.8], [-2.25, 0.84]],
-  hwBot: [[2.25, 0.8], [0, 0.84], [-2.25, 0.8]],
-  nTop: [[2.25, 5], [1.0, 5], [0.6, 3.6], [-1.6, 3.6], [-2.25, 4]],
+  yMax: [[2.25, 0.6], [1.5, 0.7], [0, 0.72], [-2.25, 0.76]],
+  hwBot: [[2.25, 0.84], [0, 0.875], [-2.25, 0.84]],
+  nTop: [[2.25, 7], [1.0, 7], [0.6, 3.8], [-1.6, 3.8], [-2.25, 5]],
   planF: { zc: 1.65, n: 2.8 },
   planR: { zc: -1.85, n: 3.6 },
   axles: [1.32, -1.32],
@@ -241,18 +241,19 @@ const MPV: BodySpec = {
   zMin: -2.47,
   zMax: 2.47,
   // Alphard / Vellfire class: tall upright nose, short high bonnet, slab sides, sharp beltline
-  top: [[2.47, 1.04], [2.42, 1.11], [2.25, 1.18], [1.95, 1.24], [1.62, 1.29], [1.2, 1.58], [0.9, 1.8], [0.6, 1.9], [0, 1.94], [-1.5, 1.93], [-2.2, 1.9], [-2.4, 1.84], [-2.47, 1.66]],
-  belt: [[2.47, 0.98], [2.3, 1.04], [2.0, 1.1], [1.6, 1.15], [1.2, 1.17], [0, 1.18], [-1.5, 1.2], [-2.2, 1.22], [-2.47, 1.2]],
-  bot: [[2.47, 0.4], [2.3, 0.31], [2.0, 0.29], [0, 0.28], [-2.1, 0.3], [-2.47, 0.42]],
-  hwBelt: [[2.47, 0.84], [2.0, 0.9], [0, 0.915], [-2.47, 0.89]],
-  hwMax: [[2.47, 0.88], [1.5, 0.925], [0, 0.93], [-2.47, 0.91]],
-  yMax: [[2.47, 0.7], [1.5, 0.76], [0, 0.76], [-2.47, 0.8]],
-  hwBot: [[2.47, 0.84], [0, 0.89], [-2.47, 0.86]],
-  nTop: [[2.47, 5], [1.6, 5.5], [1.0, 5], [-2.47, 5.5]],
-  planF: { zc: 2.12, n: 3.4 },
+  top: [[2.47, 1.03], [2.42, 1.07], [2.25, 1.12], [1.95, 1.2], [1.62, 1.27], [1.45, 1.32], [1.2, 1.56], [0.9, 1.8], [0.6, 1.9], [0, 1.94], [-1.5, 1.93], [-2.2, 1.9], [-2.4, 1.84], [-2.47, 1.66]],
+  // bonnet edge (shoulder) only a few cm under the bonnet crown: a crisp, nearly flat bonnet
+  belt: [[2.47, 0.99], [2.42, 1.03], [2.25, 1.08], [1.95, 1.15], [1.62, 1.2], [1.45, 1.2], [1.2, 1.17], [0, 1.18], [-1.5, 1.2], [-2.2, 1.22], [-2.47, 1.2]],
+  bot: [[2.47, 0.36], [2.3, 0.3], [2.0, 0.29], [0, 0.28], [-2.1, 0.3], [-2.47, 0.42]],
+  hwBelt: [[2.47, 0.86], [2.0, 0.89], [0, 0.9], [-2.47, 0.88]],
+  hwMax: [[2.47, 0.9], [1.5, 0.925], [0, 0.93], [-2.47, 0.91]],
+  yMax: [[2.47, 0.6], [1.5, 0.62], [0, 0.62], [-2.47, 0.66]],
+  hwBot: [[2.47, 0.88], [0, 0.91], [-2.47, 0.88]],
+  nTop: [[2.47, 9], [1.5, 9], [1.2, 5], [-2.47, 5.5]],
+  planF: { zc: 2.17, n: 4.2 },
   planR: { zc: -2.25, n: 4.5 },
   axles: [1.5, -1.5],
-  wheelR: 0.35,
+  wheelR: 0.37,
   archR: 0.43,
   deform: (z, y) => {
     if (z > 2.1) {
@@ -318,13 +319,13 @@ const CAB: BodySpec = {
 export const SPECS: Record<ModelStyle, BodySpec> = { prius: PRIUS, sedan: SEDAN, suv: SUV, premium: PREMIUM, hatch: HATCH, mpv: MPV, van: VAN, cab: CAB };
 
 /** Per-style trim and fascia settings. */
-export const STYLE_CFG: Record<ModelStyle, { lift: number; ty: number; tip: number; sill: number; cl: number; rearSeats: boolean; fin: boolean; rails: boolean; wheel: 'twin' | 'five' | 'steel'; plateF: number; plateR: number }> = {
-  prius: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.46, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.472, plateR: 0.605 },
-  sedan: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.37, plateR: 0.63 },
-  premium: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.37, plateR: 0.63 },
-  suv: { lift: 0.14, ty: 1.0, tip: 1.02, sill: 0.36, cl: 0.58, rearSeats: true, fin: true, rails: true, wheel: 'five', plateF: 0.53, plateR: 0.86 },
-  hatch: { lift: 0.12, ty: 1.0, tip: 0.95, sill: 0.34, cl: 0.56, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.5, plateR: 0.82 },
-  mpv: { lift: 0.18, ty: 1.08, tip: 0.85, sill: 0.36, cl: 0.62, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.26, plateR: 0.8 },
+export const STYLE_CFG: Record<ModelStyle, { lift: number; ty: number; tip: number; sill: number; cl: number; rearSeats: boolean; fin: boolean; rails: boolean; wheel: 'twin' | 'five' | 'steel'; plateF: number; plateR: number; rim?: number }> = {
+  prius: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.46, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.472, plateR: 0.605, rim: 0.62 },
+  sedan: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.37, plateR: 0.63, rim: 0.64 },
+  premium: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.37, plateR: 0.63, rim: 0.68 },
+  suv: { lift: 0.14, ty: 1.0, tip: 1.02, sill: 0.36, cl: 0.58, rearSeats: true, fin: true, rails: true, wheel: 'five', plateF: 0.53, plateR: 0.86, rim: 0.66 },
+  hatch: { lift: 0.12, ty: 1.0, tip: 0.95, sill: 0.34, cl: 0.56, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.5, plateR: 0.82, rim: 0.63 },
+  mpv: { lift: 0.18, ty: 1.08, tip: 0.85, sill: 0.36, cl: 0.62, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.26, plateR: 0.8, rim: 0.7 },
   van: { lift: 0.3, ty: 0.9, tip: 0.4, sill: 0.38, cl: 0.7, rearSeats: false, fin: false, rails: false, wheel: 'steel', plateF: 0.62, plateR: 0.62 },
   cab: { lift: 0.5, ty: 0.9, tip: 0.2, sill: 0.5, cl: 0.95, rearSeats: false, fin: false, rails: false, wheel: 'steel', plateF: 0.6, plateR: 0.6 },
 };
@@ -1195,6 +1196,105 @@ function boxFascia(c: LayerCtx): Layer {
 }
 
 /** Generic saloon / SUV / police fascia: slim LED headlamps, trapezoid grille, wide tails. */
+/**
+ * Alphard-type front decals around the geometry grille: tall swept headlamps from the grille's
+ * top corners back into the wings (dark interior, chrome reflector, twin projectors, LED strip,
+ * clear lens), bumper-corner recesses with chrome fangs and fog lamps, and a lower intake.
+ */
+function mpvFront(ctx: Ctx, pass: Pass, c: LayerCtx) {
+  const { shape, A } = c;
+  const zM = shape.spec.zMax;
+  const cA = A(zM - 0.3), tip = A(zM - 0.78);
+  const hl: [number, number][] = [
+    [0.53, 0.955], [cA - 0.06, 0.975], [cA + 0.12, 1.0], [tip, 1.07], [tip + 0.04, 1.05],
+    [tip - 0.1, 0.99], [cA + 0.1, 0.88], [cA - 0.02, 0.8], [0.6, 0.78], [0.54, 0.82],
+  ];
+  smoothPath(ctx, hl);
+  if (pass === 'color') {
+    const g = ctx.createLinearGradient(0, 0.78, 0, 1.02);
+    g.addColorStop(0, '#0e1114');
+    g.addColorStop(0.5, '#2a3037');
+    g.addColorStop(1, '#14181c');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    // chrome reflector band along the upper half
+    const cg = ctx.createLinearGradient(0, 0.9, 0, 1.02);
+    cg.addColorStop(0, '#9aa3ab');
+    cg.addColorStop(0.5, '#f2f5f7');
+    cg.addColorStop(1, '#aab2b9');
+    ctx.fillStyle = cg;
+    smoothPath(ctx, [[0.54, 0.945], [cA + 0.1, 0.985], [tip - 0.02, 1.055], [tip - 0.1, 1.01], [cA + 0.06, 0.93], [0.56, 0.9]]);
+    ctx.fill();
+    // twin projectors in chrome cups
+    for (const [px, py] of [[cA - 0.17, 0.86], [cA - 0.04, 0.875]] as [number, number][]) {
+      const rg = ctx.createRadialGradient(px, py, 0.004, px, py, 0.045);
+      rg.addColorStop(0, '#f4f8fb');
+      rg.addColorStop(0.35, '#3a4249');
+      rg.addColorStop(0.7, '#c5ccd2');
+      rg.addColorStop(1, '#3d454c');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(px, py, 0.042, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // LED light guide along the lower edge, amber indicator at the outer end
+    ctx.strokeStyle = '#f6f9ff';
+    ctx.lineWidth = 0.011;
+    smoothPath(ctx, [[0.6, 0.795], [cA - 0.02, 0.812], [cA + 0.1, 0.895], [tip - 0.12, 0.995]], false);
+    ctx.stroke();
+    ctx.fillStyle = '#c98a2c';
+    smoothPath(ctx, [[tip - 0.1, 1.0], [tip - 0.01, 1.045], [tip - 0.05, 1.05], [tip - 0.14, 1.015]]);
+    ctx.fill();
+    // clear outer lens: a soft highlight along the top
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    smoothPath(ctx, [[0.55, 0.95], [cA + 0.12, 0.995], [tip, 1.065], [cA + 0.1, 0.98], [0.57, 0.935]]);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#0a0c0e';
+    ctx.lineWidth = 0.008;
+    smoothPath(ctx, hl);
+    ctx.stroke();
+  } else if (pass === 'orm') {
+    ctx.fillStyle = ormStyle(LENS_ORM);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    ctx.fillStyle = '#fff6dc';
+    for (const [px, py] of [[cA - 0.17, 0.86], [cA - 0.04, 0.875]] as [number, number][]) {
+      ctx.beginPath();
+      ctx.arc(px, py, 0.03, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 0.011;
+    smoothPath(ctx, [[0.6, 0.795], [cA - 0.02, 0.812], [cA + 0.1, 0.895], [tip - 0.12, 0.995]], false);
+    ctx.stroke();
+  }
+  // bumper corners: a slim dark recess with a chrome bar along its inner edge and the fog lamp
+  const rec: [number, number][] = [[cA - 0.1, 0.56], [cA + 0.05, 0.6], [cA + 0.08, 0.52], [cA + 0.06, 0.3], [cA - 0.08, 0.28], [cA - 0.12, 0.33]];
+  smoothPath(ctx, rec);
+  fillPass(ctx, pass, '#0b0c0e', [0.25, 0.6, 0]);
+  if (pass === 'color') {
+    ctx.strokeStyle = '#d3d9de';
+    ctx.lineWidth = 0.02;
+    ctx.beginPath();
+    ctx.moveTo(cA - 0.115, 0.34);
+    ctx.lineTo(cA - 0.1, 0.55);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(cA - 0.02, 0.4, 0.038, 0, Math.PI * 2);
+  fillPass(ctx, pass, '#c9d1d8', [0.08, 0.2, 0.6]);
+  // lower intake under the grille and a silver skid strip
+  poly(ctx, [[-0.48, 0.28], [0.48, 0.28], [0.44, 0.18], [-0.44, 0.18]]);
+  fillPass(ctx, pass, '#0c0d0f', [0.2, 0.7, 0]);
+  poly(ctx, [[-0.4, 0.165], [0.4, 0.165], [0.38, 0.145], [-0.38, 0.145]]);
+  fillPass(ctx, pass, '#aab2b9', [0.3, 0.35, 0.6]);
+}
+
 function genericFascia(c: LayerCtx): Layer {
   const { shape, A, style, livery } = c;
   const len = shape.beltLen;
@@ -1255,6 +1355,8 @@ function genericFascia(c: LayerCtx): Layer {
         ctx.fill();
       }
     }
+    if (style === 'mpv') mpvFront(ctx, pass, c);
+    else {
     // headlamps: long swept units from the grille corner back along the bonnet shut line deep
     // into the fender, narrowing to a point; a small projector and a chrome reflector inside
     const tip = A(shape.spec.zMax - cfg.tip);
@@ -1332,6 +1434,7 @@ function genericFascia(c: LayerCtx): Layer {
       ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       if (suv) ctx.fillRect(-0.28, 0.4 + lift * 0.4, 0.56, 0.135);
+    }
     }
     // rear: wide tail lamps wrapping the corners, boot/tailgate shut line
     const R = (d: number) => len - d;
@@ -1522,43 +1625,83 @@ function mpvGrille(body: THREE.BufferGeometry) {
     const h = rc.intersectObject(mesh, false)[0];
     return h ? h.point.z : 2.3;
   };
-  const y0 = 0.32, y1 = 0.94;
-  const halfW = (y: number) => (y < 0.42 ? 0.38 + (y - y0) * 0.9 : y > 0.84 ? 0.47 - (y - 0.84) * 0.9 : 0.47);
-  // a strip across the face between heights ya..yb, standing `off` proud of the paint
-  const strip = (ya: number, yb: number, off: number, wScale = 1) => {
-    const nx = 12;
-    const pos: number[] = [];
-    const vtx = (u: number, y: number) => {
-      const x = u * halfW(Math.min(y1, Math.max(y0, y))) * wScale;
-      return [x, y, surfZ(x, y) + off];
-    };
-    for (let i = 0; i < nx; i++) {
-      const u0 = -1 + (2 * i) / nx, u1 = -1 + (2 * (i + 1)) / nx;
-      const a = vtx(u0, ya), b = vtx(u1, ya), c = vtx(u1, yb), d = vtx(u0, yb);
-      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const V = (x: number, y: number, off: number) => [x, y, surfZ(x, y) + off];
+  const y0 = 0.3, y1 = 0.95;
+  // outline half-width: wide and flared at the bottom, narrowing under the bonnet edge
+  const halfW = (y: number) => (y < 0.42 ? 0.5 - (0.42 - y) * 0.35 : y > 0.84 ? 0.475 - (y - 0.84) * 0.85 : 0.5 - (y - 0.42) * 0.06);
+  const geo = (pos: number[], both = false) => {
+    if (both) {
+      const n = pos.length / 9;
+      for (let i = 0; i < n; i++) {
+        const t = pos.slice(i * 9, i * 9 + 9);
+        pos.push(...t.slice(0, 3), ...t.slice(6, 9), ...t.slice(3, 6));
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
     return g;
   };
+  // a strip across the face between heights ya..yb, `off` proud of the paint, inside the outline
+  const strip = (ya: number, yb: number, off: number, inset = 0) => {
+    const nx = 14, pos: number[] = [];
+    const vt = (u: number, y: number) => V(u * (halfW(Math.min(y1, Math.max(y0, y))) - inset), y, off);
+    for (let i = 0; i < nx; i++) {
+      const u0 = -1 + (2 * i) / nx, u1 = -1 + (2 * (i + 1)) / nx;
+      const a = vt(u0, ya), b = vt(u1, ya), c = vt(u1, yb), d = vt(u0, yb);
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    return geo(pos);
+  };
   const parts: THREE.BufferGeometry[] = [];
-  // dark backing in bands (so it follows the face's rake)
-  for (let y = y0; y < y1 - 1e-6; y += 0.07) parts.push(part(strip(y, Math.min(y1, y + 0.07), 0.004), '#0b0c0e', PAL.rubber));
-  // horizontal chrome bars, a bright top face and a shaded lower lip
-  for (let y = y0 + 0.04; y < y1 - 0.03; y += 0.06) {
-    parts.push(part(strip(y, y + 0.014, 0.016, 0.98), '#c4cbd1', PAL.chrome));
-    parts.push(part(strip(y - 0.006, y, 0.012, 0.98), '#5c646c', PAL.chrome));
+  // dark recessed backing
+  for (let y = y0; y < y1 - 1e-6; y += 0.065) parts.push(part(strip(y, Math.min(y1, y + 0.065), 0.003), '#08090a', PAL.rubber));
+  // horizontal chrome bars set back inside the frame
+  for (let y = y0 + 0.035; y < y1 - 0.03; y += 0.036) {
+    parts.push(part(strip(y, y + 0.014, 0.016, 0.03), '#c4cbd1', PAL.chrome));
+    parts.push(part(strip(y - 0.007, y, 0.011, 0.03), '#4a5158', PAL.chrome));
   }
-  // surround: top and bottom chrome bands
-  parts.push(part(strip(y1 - 0.004, y1 + 0.022, 0.012), '#d6dce1', PAL.chrome));
-  parts.push(part(strip(y0 - 0.02, y0 + 0.004, 0.012), '#aab2b9', PAL.chrome));
+  // vertical accents
+  for (const u of [-0.5, 0, 0.5]) {
+    const pos: number[] = [];
+    for (let y = y0 + 0.03; y < y1 - 0.04; y += 0.05) {
+      const ya = y, yb = Math.min(y1 - 0.03, y + 0.05);
+      const xa = u * halfW(ya), xb = u * halfW(yb);
+      const a = V(xa - 0.006, ya, 0.017), b = V(xa + 0.006, ya, 0.017), c = V(xb + 0.006, yb, 0.017), d = V(xb - 0.006, yb, 0.017);
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    parts.push(part(geo(pos), '#b5bcc3', PAL.chrome));
+  }
+  // chrome frame: a 4 cm face standing 3 cm proud, with inner walls down to the backing
+  const loop: [number, number][] = [];
+  for (let y = y0; y <= y1 + 1e-6; y += 0.05) loop.push([halfW(Math.min(y, y1)), Math.min(y, y1)]);
+  const right = loop, left = [...loop].reverse().map(([x, y]) => [-x, y] as [number, number]);
+  const ring: [number, number][] = [...right, ...left];
+  const cx = 0, cy = (y0 + y1) / 2;
+  const facePos: number[] = [], wallPos: number[] = [];
+  const W = 0.04, OFF = 0.03;
+  const outward = (x: number, y: number) => {
+    const l = Math.hypot(x - cx, (y - cy) * 1.6) || 1;
+    return [(x - cx) / l, ((y - cy) * 1.6) / l];
+  };
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length];
+    const [oax, oay] = outward(ax, ay), [obx, oby] = outward(bx, by);
+    const a = V(ax, ay, OFF), b = V(bx, by, OFF), c = V(bx + obx * W, by + oby * W, OFF), d = V(ax + oax * W, ay + oay * W, OFF);
+    facePos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const a0 = V(ax, ay, 0.003), b0 = V(bx, by, 0.003);
+    wallPos.push(...a0, ...b0, ...b, ...a0, ...b, ...a);
+    const c0 = V(bx + obx * W, by + oby * W, 0.0), d0 = V(ax + oax * W, ay + oay * W, 0.0);
+    wallPos.push(...d0, ...c, ...c0, ...d0, ...d, ...c);
+  }
+  parts.push(part(geo(facePos, true), '#d3d9de', PAL.chrome));
+  parts.push(part(geo(wallPos, true), '#7b838b', PAL.chrome));
   // badge
-  const badge = new THREE.CircleGeometry(0.06, 20).scale(1.3, 0.85, 1);
-  badge.translate(0, 0.84, surfZ(0, 0.84) + 0.024);
+  const badge = new THREE.CircleGeometry(0.06, 20).scale(1.2, 0.95, 1);
+  badge.translate(0, 0.86, surfZ(0, 0.86) + 0.026);
   parts.push(part(badge, '#e2e6ea', PAL.chrome));
   mesh.material.dispose();
-  return mergeGeometries(parts)!;
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
 }
 
 /** Give a non-indexed geometry a 0..n-1 index so it merges with indexed meshes. */
@@ -1598,7 +1741,7 @@ export function getTextures(style: ModelStyle, livery: ModelLivery): BakedTextur
   const c: LayerCtx = { style, livery, shape, A: shape.beltS };
   const layers = [aoLayer(c), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : style === 'van' || style === 'cab' ? boxFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
   const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'police';
-  t = bake({ shape, width: big ? 2048 : 1024, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM });
+  t = bake({ shape, width: big ? 2048 : 1536, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM });
   texSets.set(key, t);
   return t;
 }
@@ -1751,7 +1894,7 @@ function buildPaintParts(style: ModelStyle, shape: BodyShape) {
   const belt = (z: number) => shape.section(z).yB;
   const parts: THREE.BufferGeometry[] = [];
   // uv of a texel on the roof centre (plain paint)
-  const u = (spec.zMax - (G.screenTop + Math.max(G.roofRear, spec.zMin + 0.2)) / 2) / (spec.zMax - spec.zMin);
+  const u = uOfZ(spec, (G.screenTop + Math.max(G.roofRear, spec.zMin + 0.2)) / 2);
   const paintPart = (g: THREE.BufferGeometry) => {
     const out = g.index ? g.toNonIndexed() : g;
     for (const k of Object.keys(out.attributes)) if (k !== 'position' && k !== 'normal') out.deleteAttribute(k);
@@ -1802,12 +1945,12 @@ function buildPaintParts(style: ModelStyle, shape: BodyShape) {
 const wheelGeos = new Map<string, THREE.BufferGeometry>();
 
 /** Tyre (lathe profile with tread grooves), 5 twin-spoke alloy, brake disc and caliper. */
-export function wheelGeometry(R: number, design: 'twin' | 'steel' | 'five' = 'twin', detail = true) {
-  const key = `${R}-${design}-${detail}`;
+export function wheelGeometry(R: number, design: 'twin' | 'steel' | 'five' = 'twin', detail = true, rimFrac = 0.6) {
+  const key = `${R}-${design}-${detail}-${rimFrac}`;
   let g = wheelGeos.get(key);
   if (g) return g;
   const parts: THREE.BufferGeometry[] = [];
-  const w = 0.2, rim = R * 0.6;
+  const w = 0.2, rim = R * rimFrac;
   const seg = detail ? 30 : 16;
   // Tyre: profile in (radius, axial) around the axle; lathe spins round y, then lay it on x.
   const prof: [number, number][] = [

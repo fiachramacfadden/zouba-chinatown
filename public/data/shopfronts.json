@@ -124,11 +124,11 @@
   },
   "lookConfidence": "low"
  },
- "237.2,-138.3": {
-  "x": 237.2,
-  "z": -138.3,
-  "nx": -0.519,
-  "nz": -0.855,
+ "241.8,-141.0": {
+  "x": 241.8,
+  "z": -141,
+  "nx": -0.516,
+  "nz": -0.856,
   "road": "Neil Road",
   "kind": "restaurant",
   "en": "Friends Kitchen HK",
@@ -5152,6 +5152,24 @@
   },
   "lookConfidence": "low"
  },
+ "177.6,261.0": {
+  "x": 177.6,
+  "z": 261,
+  "nx": 0.806,
+  "nz": 0.592,
+  "road": "New Bridge Road",
+  "kind": "bak kwa",
+  "en": "Bee Hock Guan",
+  "cn": null,
+  "bg": "#d71920",
+  "fg": "#ffd700",
+  "font": "sans",
+  "src": "osm",
+  "poi": "n3756802248",
+  "poiType": "shop=butcher",
+  "poiName": "Bee Hock Guan",
+  "addr": "233 New Bridge Road"
+ },
  "105.6,255.0": {
   "x": 105.6,
   "z": 255,
@@ -6546,6 +6564,32 @@
    "tiles": false
   },
   "lookConfidence": "high"
+ },
+ "190.6,245.6": {
+  "x": 190.6,
+  "z": 245.6,
+  "nx": 0.806,
+  "nz": 0.592,
+  "road": "Smith Street",
+  "kind": "restaurant",
+  "en": "Long Phung",
+  "cn": "龍鳳",
+  "bg": "#1d1d1b",
+  "fg": "#f0e6cf",
+  "font": "serif",
+  "src": "osm",
+  "poi": "n11640417873",
+  "poiType": "amenity=restaurant",
+  "poiName": "Long Phung",
+  "addr": null,
+  "look": {
+   "wall": "#e6e4da",
+   "shutter": "#5a4a3c",
+   "canopyColor": "#1f6b5a",
+   "canopy": "fabric",
+   "tiles": false
+  },
+  "lookConfidence": "medium"
  },
  "-353.7,-131.5": {
   "x": -353.7,
@@ -9101,6 +9145,32 @@
   },
   "lookConfidence": "high"
  },
+ "-304.2,-127.1": {
+  "x": -304.2,
+  "z": -127.1,
+  "nx": 0.96,
+  "nz": 0.281,
+  "road": "Telok Ayer Street",
+  "kind": "restaurant",
+  "en": "Ocean Curry Fish Head",
+  "cn": null,
+  "bg": "#1d1d1b",
+  "fg": "#f0e6cf",
+  "font": "serif",
+  "src": "osm",
+  "poi": "n3756813985",
+  "poiType": "amenity=restaurant",
+  "poiName": "Ocean Curry Fish Head",
+  "addr": "181 Telok Ayer Street",
+  "look": {
+   "wall": "#ecebe6",
+   "shutter": "#9aa4a4",
+   "trim": "#c89890",
+   "canopy": "green_tile",
+   "tiles": false
+  },
+  "lookConfidence": "medium"
+ },
  "110.5,195.3": {
   "x": 110.5,
   "z": 195.3,
@@ -9244,31 +9314,6 @@
    "tiles": false
   },
   "lookConfidence": "high"
- },
- "241.8,-141.0": {
-  "x": 241.8,
-  "z": -141,
-  "nx": -0.516,
-  "nz": -0.856,
-  "road": "Neil Road",
-  "kind": "cafe",
-  "en": "Ardent's Cafe Bar",
-  "cn": null,
-  "bg": "#f4efe4",
-  "fg": "#2d2a26",
-  "font": "serif",
-  "src": "osm",
-  "poi": "n3759828393",
-  "poiType": "amenity=cafe",
-  "poiName": "Ardent's Cafe Bar",
-  "addr": "80 Neil Road",
-  "look": {
-   "wall": "#e8e8e4",
-   "shutter": "#6e6e6d",
-   "canopy": "none",
-   "tiles": false
-  },
-  "lookConfidence": "low"
  },
  "-317.7,-98.3": {
   "x": -317.7,
@@ -9575,6 +9620,31 @@
    "canopy": "metal"
   },
   "lookConfidence": "low"
+ },
+ "88.9,-356.3": {
+  "x": 88.9,
+  "z": -356.3,
+  "nx": 0.992,
+  "nz": 0.127,
+  "road": "Tanjong Pagar Road",
+  "kind": "retail",
+  "en": "Cang-Ai Wedding",
+  "cn": null,
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "osm",
+  "poi": "n4745192785",
+  "poiType": "shop=clothes",
+  "poiName": "Cang-Ai Wedding",
+  "addr": "Tanjong Pagar Road",
+  "look": {
+   "wall": "#ecebe6",
+   "shutter": "#2a3f80",
+   "canopy": "none",
+   "tiles": false
+  },
+  "lookConfidence": "high"
  },
  "339.9,-145.9": {
   "x": 339.9,
@@ -16044,22 +16114,6 @@
    "canopy": "green_tile"
   },
   "lookConfidence": "medium"
- },
- "-304.2,-127.1": {
-  "x": -304.2,
-  "z": -127.1,
-  "nx": 0.96,
-  "nz": 0.281,
-  "road": "Telok Ayer Street",
-  "kind": null,
-  "src": "filler",
-  "look": {
-   "wall": "#9aa8b2",
-   "shutter": "#e2e6e6",
-   "canopyColor": "#6e2d3a",
-   "canopy": "metal"
-  },
-  "lookConfidence": "low"
  },
  "-141.4,301.7": {
   "x": -141.4,

@@ -5,6 +5,7 @@
 // merged coarse body plus wheels.
 import * as THREE from 'three';
 import { buildLorry, type LorryBody, type LorryCargo } from './lorry';
+import { uOfZ } from './carBody';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPECS, STYLE_CFG, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, sequentialIndex, setBodyLamps, wheelGeometry } from './carModels';
 
@@ -213,7 +214,7 @@ export function buildSedan(opts: SedanOptions): SedanParts {
   add(plateGeometry(o.style), plateMat);
 
   const wheels: THREE.Object3D[] = [];
-  const wg = wheelGeometry(spec.wheelR, STYLE_CFG[o.style].wheel);
+  const wg = wheelGeometry(spec.wheelR, STYLE_CFG[o.style].wheel, true, STYLE_CFG[o.style].rim);
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = new THREE.Mesh(wg, paletteMaterial());
@@ -265,7 +266,7 @@ function signGeometry(style: CarStyle) {
   base.translate(0, 0, -0.19);
   base.rotateY(Math.PI / 2);
   base.translate(0, y + 0.005, z);
-  const u = (st.shape.spec.zMax - z) / (st.shape.spec.zMax - st.shape.spec.zMin);
+  const u = uOfZ(st.shape.spec, z);
   const n = base.getAttribute('position').count;
   const uv = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) uv.set([u, 0.004], i * 2);

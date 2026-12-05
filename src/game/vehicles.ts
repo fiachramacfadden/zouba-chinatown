@@ -193,7 +193,7 @@ function trimWheelGeometry(style: CarStyle) {
     return o;
   };
   const spec = SPECS[style];
-  const wg = wheelGeometry(spec.wheelR, STYLE_CFG[style].wheel);
+  const wg = wheelGeometry(spec.wheelR, STYLE_CFG[style].wheel, true, STYLE_CFG[style].rim);
   const parts = [keep(getStyle(style).trim)];
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {

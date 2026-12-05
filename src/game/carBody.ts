@@ -206,6 +206,47 @@ export function makeShape(spec: BodySpec): BodyShape {
   return { spec, section, point, beltS, beltLen: acc, archY };
 }
 
+/**
+ * Texture u along the body: denser at the nose and tail (where upright faces carry lamps and
+ * grilles in a short run of z), slightly sparser along the sides. u(z) and its inverse.
+ */
+const uMaps = new WeakMap<BodySpec, { u: Float32Array; N: number }>();
+function uTable(spec: BodySpec) {
+  let m = uMaps.get(spec);
+  if (m) return m;
+  const N = 4096, w = 0.075, K = 3;
+  const u = new Float32Array(N + 1);
+  let acc = 0;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N;
+    u[i] = acc;
+    acc += (1 + K * (Math.exp(-((s / w) ** 2)) + Math.exp(-(((1 - s) / w) ** 2)))) / N;
+  }
+  for (let i = 0; i <= N; i++) u[i] /= u[N] + 0;
+  m = { u, N };
+  uMaps.set(spec, m);
+  return m;
+}
+/** Texture u (0 at the nose, 1 at the tail) of body station z. */
+export function uOfZ(spec: BodySpec, z: number) {
+  const { u, N } = uTable(spec);
+  const f = Math.min(N, Math.max(0, ((spec.zMax - z) / (spec.zMax - spec.zMin)) * N));
+  const i = Math.min(N - 1, Math.floor(f));
+  return u[i] + (u[i + 1] - u[i]) * (f - i);
+}
+/** Body station z at texture u. */
+export function zOfU(spec: BodySpec, uu: number) {
+  const { u, N } = uTable(spec);
+  let lo = 0, hi = N;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (u[mid] <= uu) lo = mid;
+    else hi = mid;
+  }
+  const f = lo + (uu - u[lo]) / Math.max(1e-9, u[hi] - u[lo]);
+  return spec.zMax - ((spec.zMax - spec.zMin) * Math.min(N, Math.max(0, f))) / N;
+}
+
 /** Station z values, denser at the nose, tail and wheel arches. */
 function stations(spec: BodySpec, n: number) {
   const out: number[] = [];
@@ -247,7 +288,7 @@ export function loftGeometry(shape: BodyShape, nz: number, rows: [number, number
       for (const t of ts) {
         shape.point(s, t, pt);
         pos.push(side * pt.x, pt.y, z + (spec.deform ? spec.deform(z, pt.y) : 0));
-        uv.push((spec.zMax - z) / (spec.zMax - spec.zMin), side > 0 ? t * 0.5 : 0.5 + t * 0.5);
+        uv.push(uOfZ(spec, z), side > 0 ? t * 0.5 : 0.5 + t * 0.5);
       }
     }
   }
@@ -405,7 +446,7 @@ export function bake(inp: BakeInput): BakedTextures {
   const pxP = new Float32Array(half), pyP = new Float32Array(half), pxN = new Float32Array(half), pyN = new Float32Array(half);
   const pt = { x: 0, y: 0 };
   const s4 = new Float32Array(4), o4 = new Float32Array(4), e4 = new Float32Array(4);
-  const dz = (spec.zMax - spec.zMin) / W;
+  const dz = 0.004; // normal estimate step
   const fillCol = (z: number, X: Float32Array, Y: Float32Array) => {
     const s = shape.section(z);
     for (let j = 0; j < half; j++) {
@@ -416,11 +457,11 @@ export function bake(inp: BakeInput): BakedTextures {
   };
   const iBelt = Math.round(TA * half - 0.5);
   const t0 = performance.now();
-  let cx = px, cy = py, ppx = pxP, ppy = pyP, nnx = pxN, nny = pyN;
-  fillCol(spec.zMax + 0.5 * dz, ppx, ppy);
-  fillCol(spec.zMax - 0.5 * dz, cx, cy);
+  const cx = px, cy = py, ppx = pxP, ppy = pyP, nnx = pxN, nny = pyN;
   for (let iu = 0; iu < W; iu++) {
-    const z = spec.zMax - (iu + 0.5) * dz;
+    const z = zOfU(spec, (iu + 0.5) / W);
+    fillCol(z + dz, ppx, ppy);
+    fillCol(z, cx, cy);
     fillCol(z - dz, nnx, nny);
     const px = cx, py = cy, pxP = ppx, pyP = ppy, pxN = nnx, pyN = nny;
     // arc length from the beltline (positive downwards)
@@ -506,9 +547,6 @@ export function bake(inp: BakeInput): BakedTextures {
         }
       }
     }
-    // roll the column buffers: prev <- cur <- next
-    const ox = ppx, oy = ppy;
-    ppx = cx; ppy = cy; cx = nnx; cy = nny; nnx = ox; nny = oy;
   }
   (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs ??= [];
   (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs!.push(Math.round(performance.now() - t0));

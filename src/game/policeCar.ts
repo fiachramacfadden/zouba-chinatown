@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { plateGeometry, plateTexture } from './sedan';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, wheelGeometry } from './carModels';
+import { STYLE_CFG, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, wheelGeometry } from './carModels';
 
 const WHITE = '#f3f5f7';
 const STYLE = 'sedan' as const;
@@ -113,7 +113,7 @@ export function buildPoliceCar(plate: string): PoliceCarParts {
   mesh(plateGeometry(STYLE), new THREE.MeshStandardMaterial({ map: plateTexture(plate, 'black'), roughness: 0.35, metalness: 0.1 }));
 
   const wheels: THREE.Object3D[] = [];
-  const wg = wheelGeometry(spec.wheelR, 'twin');
+  const wg = wheelGeometry(spec.wheelR, 'twin', true, STYLE_CFG.sedan.rim);
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = new THREE.Mesh(wg, paletteMaterial());
