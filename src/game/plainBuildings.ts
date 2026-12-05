@@ -172,6 +172,10 @@ export interface PlainBuildingInput {
   h: number;
   s?: string;
   n?: string;
+  /** ground storey + one floor under a kept tower: flat roof, parapet */
+  podium?: boolean;
+  /** facade colour override */
+  tint?: string;
 }
 
 /** Builds the procedural blocks; returns the cleaned rings (for the tile clip mask). */
@@ -192,15 +196,15 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     cx /= ring.length; cz /= ring.length;
     const seed = cx * 0.37 + cz * 1.91;
     const h = b.h || 12;
-    const floors = Math.max(1, Math.min(6, Math.round((h - GROUND_H) / FLOOR_H)));
+    const floors = b.podium ? 1 : Math.max(1, Math.min(6, Math.round((h - GROUND_H) / FLOOR_H)));
     const top = GROUND_H + floors * FLOOR_H;
-    const tint = new THREE.Color(FACADE_COLOURS[Math.floor(hash(seed) * FACADE_COLOURS.length)]);
-    tint.lerp(new THREE.Color('#efe9dc'), 0.35);
+    const tint = new THREE.Color(b.tint ?? FACADE_COLOURS[Math.floor(hash(seed) * FACADE_COLOURS.length)]);
+    if (!b.tint) tint.lerp(new THREE.Color('#efe9dc'), 0.35);
     const base = tint.clone().multiplyScalar(0.82);
 
     const box = obb(ring);
     const rect = Math.abs(ringArea(ring)) / (4 * box.hl * box.hw);
-    const hip = rect > 0.82 && box.hw <= 16 && box.hl <= 45 && floors <= 3;
+    const hip = !b.podium && rect > 0.82 && box.hw <= 16 && box.hl <= 45 && floors <= 3;
     const wallTop = hip ? top : top + PARAPET;
 
     // walls

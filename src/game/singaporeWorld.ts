@@ -6,6 +6,7 @@ import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
+import { buildLandmarks, isLandmarkSite } from './landmarks';
 
 const PLAIN_RADIUS = 450;
 import {
@@ -795,7 +796,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
       }
 
-      const isOpenSite = (c: [number, number]) => !(window as any).__zbTune?.noSite && Math.hypot(c[0] - 214.4, c[1] + 27.3) < 3;
+      const isOpenSite = (c: [number, number]) => Math.hypot(c[0] - 214.4, c[1] + 27.3) < 3;
       // N: the bare carriageway, ignoring building outlines. Where a kept real building's wall stands
       // in the road (the scan and the OSM centre lines disagree by a few metres, e.g. the Fairfield
       // church on Maxwell Rd) its smeared ground floor is cut to NEAR_ROAD_CLIP_H (R = mid-grey).
@@ -805,7 +806,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       ctxN.lineJoin = 'round';
       for (const road of data.roads) {
         if (road.p.length < 2 || road.k === 'pedestrian') continue;
-        ctxN.lineWidth = (road.w + ((window as any).__zbTune?.nearW ?? 1.0)) * pxPerMeter;
+        ctxN.lineWidth = (road.w + 1.0) * pxPerMeter;
         ctxN.beginPath();
         ctxN.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
         for (let i = 1; i < road.p.length; i++) ctxN.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
@@ -948,6 +949,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           const m = worldToMaxwellLocalXZ(cx, cz);
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
           if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
+          if (isLandmarkSite(cx, cz)) return true;
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
@@ -978,15 +980,22 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return false;
           if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
           if (isOpenSite(b.c)) return false;
+          if (isLandmarkSite(b.c[0], b.c[1])) return false;
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
           if (b.n && /mariamman|jamae|masjid|mosque/i.test(b.n)) return false;
           return true;
         });
         for (const b of list) plainSrc.add(b.p);
-        const rings = buildPlainBuildings(scene, list);
+        // Sri Mariamman and Jamae: low whitewashed compounds, melted in the scan at street level
+        const heroList = Object.entries(data.heroes)
+          .filter(([n, hh]) => !n.includes('Maxwell') && hh.p !== buddhaRing && Math.hypot(hh.c[0], hh.c[1]) <= PLAIN_RADIUS)
+          .map(([, hh]) => ({ p: hh.p, h: 9, tint: '#f3efe6' }));
+        const rings = buildPlainBuildings(scene, [...list, ...heroList]);
         for (const r of rings) replaced.push(r);
       }
+      // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
+      for (const r of buildLandmarks(scene, { collide: registerBuildingPoly, leafMat: realLeafMat, barkMat: realBarkMat })) replaced.push(r);
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -1023,6 +1032,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         if (Math.abs(mTest.lx) < 23 && Math.abs(mTest.lz) < 43) return false;
         if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
         if (isOpenSite(b.c)) return false;
+        if (isLandmarkSite(b.c[0], b.c[1])) return false;
         if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
         if (plainSrc.has(b.p)) return false;
         return true;
@@ -1031,13 +1041,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // slices facades into floating ribbons. Keep a generous pad, then hand the cores of any
       // neighbouring procedural shophouses back to the clip, then re-assert the tall cores.
       for (const b of tallKept) paintPoly(ctxA, b.p, 4.5);
-      // The outer band of that pad (beyond 3 m) only keeps tiles above 9 m (G = mid-grey): the
+      // The outer band of that pad (beyond 3 m) only keeps tiles above 16 m (G = light grey): the
       // upper facades that lean out stay whole, the street trees and awnings at their feet go.
       const { ctx: ctxT } = makeMaskCanvas();
       for (const b of tallKept) {
         if (b.p.length < 3) continue;
-        ctxT.fillStyle = '#808080';
-        ctxT.strokeStyle = '#808080';
+        ctxT.fillStyle = '#aaaaaa';
+        ctxT.strokeStyle = '#aaaaaa';
         ctxT.lineJoin = 'round';
         ctxT.lineWidth = 4.5 * 2 * pxPerMeter;
         ctxT.beginPath();
@@ -1047,7 +1057,24 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         ctxT.fill();
         ctxT.stroke();
       }
+      // Towers in the play area stand on a clean procedural podium (plainBuildings, top 7.8 m +
+      // parapet): their tiles inside the 3 m core are cut below 8 m (G = dark grey), which removes
+      // the melted void decks, arcades and street clutter at their feet.
+      const podiums = tallKept.filter((b) => Math.hypot(b.c[0], b.c[1]) <= PLAIN_RADIUS);
       for (const b of tallKept) erasePoly(ctxT, b.p, 3.0);
+      for (const b of podiums) {
+        ctxT.fillStyle = '#555555';
+        ctxT.strokeStyle = '#555555';
+        ctxT.lineJoin = 'round';
+        ctxT.lineWidth = 3.0 * 2 * pxPerMeter;
+        ctxT.beginPath();
+        ctxT.moveTo(toPxX(b.p[0][0]), toPxY(b.p[0][1]));
+        for (let i = 1; i < b.p.length; i++) ctxT.lineTo(toPxX(b.p[i][0]), toPxY(b.p[i][1]));
+        ctxT.closePath();
+        ctxT.fill();
+        ctxT.stroke();
+      }
+      buildPlainBuildings(scene, podiums.map((b) => ({ p: b.p, h: 7.8, podium: true })));
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -1069,6 +1096,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       for (const [heroName, heroObj] of Object.entries(data.heroes)) {
         if (heroName.includes('Maxwell') || heroObj.p === buddhaRing) continue;
+        if (Math.hypot(heroObj.c[0], heroObj.c[1]) <= PLAIN_RADIUS) continue; // rebuilt procedurally
         paintPoly(ctxA, heroObj.p, 2.0);
       }
 

@@ -409,6 +409,12 @@ export class ChaosSystem {
     return Boolean(p.knock);
   }
 
+  /** Is any police car within r metres of (x, z)? */
+  policeNear(x: number, z: number, r: number) {
+    for (const c of this.cops) if (c.active && Math.hypot(c.x - x, c.z - z) < r) return true;
+    return false;
+  }
+
   /** Active police car groups (solid for the player). */
   copGroups() {
     const out: THREE.Object3D[] = [];
@@ -429,7 +435,7 @@ export class ChaosSystem {
       gameEvents.emit({
         type: 'notify',
         title: `Wanted · 通缉 tōngjī`,
-        body: `${why} The police are coming! Lose them (out of sight, 120 m+) or say 对不起 if they catch you.`,
+        body: 'Lose the police, or say 对不起 if caught.',
         hanzi: '警',
       });
     }

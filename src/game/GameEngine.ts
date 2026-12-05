@@ -81,6 +81,8 @@ export interface LiveSpotInstance {
     wheels: THREE.Object3D[];
     headlights: THREE.SpotLight[];
   };
+  /** A taken SG Bus: heavier, slower, long body (front/back collision probes). */
+  bus?: { halfLen: number; halfWid: number };
 }
 
 interface AmbientStroller {
@@ -367,6 +369,8 @@ export class GameEngine {
   private isSitting = false;
   private activeVehicle: LiveSpotInstance | null = null;
   private cameraMode: CameraMode = 'third-person';
+  /** performance.now() when the title-screen camera drift started; null when off. */
+  attractStart: number | null = null;
   private timeOfDay: TimeOfDay = 'day';
   // Locked until the UI says otherwise (speak 走 first). App.setLocks() opens these up.
   private locks: MovementLocks = { canWalk: false, canRun: false, canDrive: false };
@@ -621,7 +625,7 @@ export class GameEngine {
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
                 float h = vZbWorld.y;
-                if ((mk.g > 0.75 && h < 40.0) || (mk.g > 0.25 && h < 9.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < ${((window as any).__zbTune?.nearH ?? 6).toFixed(1)}) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75) || h < 0.25) discard;
+                if ((mk.g > 0.85 && h < 40.0) || (mk.g > 0.5 && h < 16.0) || (mk.g > 0.2 && h < 8.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < 6.0) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75) || h < 0.25) discard;
               }
             }`
         );
@@ -1584,6 +1588,72 @@ export class GameEngine {
    * GTA-style: any passing taxi or car within reach can be taken. It stops, leaves the
    * traffic loop and becomes a drivable vehicle spot.
    */
+  /** GTA-style: take an SG Bus. It leaves the route and becomes a drivable (heavy) vehicle with a driver to pull out. */
+  private claimBus(): LiveSpotInstance | null {
+    let best = -1;
+    let bestD = Infinity;
+    this.transitBuses.forEach((b, i) => {
+      const g = b.group;
+      const dx = this.playerPos.x - g.position.x, dz = this.playerPos.z - g.position.z;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h);
+      const lz = dx * Math.sin(h) + dz * Math.cos(h);
+      // Distance from the bus's box
+      const ex = Math.max(0, Math.abs(lx) - b.halfWid), ez = Math.max(0, Math.abs(lz) - b.halfLen);
+      const d = Math.hypot(ex, ez);
+      if (d < 2.6 && d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    if (best < 0) return null;
+    const b = this.transitBuses.splice(best, 1)[0];
+    const id = `bus-${Math.round(performance.now())}`;
+    const g = b.group;
+    // Bus captain in the right-hand seat behind the windscreen.
+    let driverName: string | undefined;
+    if (this.makeHumanFn) {
+      const d = this.makeDriver();
+      d.dedicated = true;
+      g.add(d.model);
+      d.model.position.set(-b.halfWid + 0.75, 0.55, b.halfLen - 1.3);
+      d.model.visible = true;
+      driverName = 'Bus Uncle';
+      this.carjacks.set(id, { driver: d, tv: { group: g, wheels: b.wheels, path: b.path, dist: b.dist } as AmbientTrafficVehicle, name: driverName });
+    }
+    // Front-right driver's door (a glazed panel) for the entry sequence.
+    g.userData.zbDoorInfo ??= {
+      halfW: b.halfWid,
+      mat: new THREE.MeshStandardMaterial({ color: '#7fbf2a', roughness: 0.4 }),
+      y0: 0.45,
+      y1: 1.4,
+      roof: 2.35,
+      hingeZ: b.halfLen - 0.45,
+      len: 1.0,
+      seat: new THREE.Vector3(-b.halfWid + 0.75, 0.55, b.halfLen - 1.3),
+    };
+    const inst: LiveSpotInstance = {
+      spot: {
+        id,
+        kind: 'vehicle',
+        name: 'SG Bus',
+        cnName: '巴士',
+        lat: 0,
+        lng: 0,
+        heading: g.rotation.y,
+        radius: b.halfLen + 1.5,
+        vocabIds: ['che'],
+        ...(driverName ? { occupied: true, driverName } : {}),
+      } as ChinatownSpot,
+      position: g.position.clone(),
+      mesh: g,
+      vehicleState: { group: g, heading: g.rotation.y, speed: 0, wheels: b.wheels, headlights: [] },
+      bus: { halfLen: b.halfLen, halfWid: b.halfWid },
+    };
+    this.spots.push(inst);
+    return inst;
+  }
+
   private claimTrafficCar(): LiveSpotInstance | null {
     let best = -1;
     let bestD = 4.6;
@@ -2213,15 +2283,16 @@ export class GameEngine {
       bodyMat ??= o.material;
     });
     // Procedural sedans (sedan.ts) describe their door; the sports-car GLB is measured.
-    const info = g.userData.zbDoorInfo as { halfW: number; mat: THREE.Material; y0: number; y1: number; roof: number } | undefined;
+    const info = g.userData.zbDoorInfo as { halfW: number; mat: THREE.Material; y0: number; y1: number; roof: number; hingeZ?: number; len?: number } | undefined;
     const halfW = info ? info.halfW : box.isEmpty() ? 0.95 : Math.min(1.05, Math.max(-box.min.x, box.max.x));
     const body = info?.mat ?? bodyMat ?? new THREE.MeshStandardMaterial({ color: '#f5f7fa', roughness: 0.3 });
     const y0 = info ? info.y0 : 0.37, y1 = info ? info.y1 : 0.87;
     const inner = new THREE.MeshStandardMaterial({ color: '#1e1f22', roughness: 0.7 });
-    const len = 1.15;
+    const len = info?.len ?? 1.15;
+    const hingeZ = info?.hingeZ ?? 0.55;
     const pivot = new THREE.Group();
     // Driver's side is the car's right (local -x); hinge at the front edge of the door.
-    pivot.position.set(-halfW + 0.02, 0, 0.55);
+    pivot.position.set(-halfW + 0.02, 0, hingeZ);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(0.07, y1 - y0, len), [inner, body, body, body, body, body]);
     slab.position.set(-0.035, (y0 + y1) / 2, -len / 2);
     slab.castShadow = true;
@@ -2235,7 +2306,7 @@ export class GameEngine {
     pivot.visible = false;
     g.add(pivot);
     const aperture = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.06, (info ? info.roof : y1) - y0 - 0.04), new THREE.MeshBasicMaterial({ color: '#141518' }));
-    aperture.position.set(-halfW - 0.004, ((info ? info.roof : y1) + y0) / 2, 0.55 - len / 2);
+    aperture.position.set(-halfW - 0.004, ((info ? info.roof : y1) + y0) / 2, hingeZ - len / 2);
     aperture.rotation.y = -Math.PI / 2;
     aperture.visible = false;
     g.add(aperture);
@@ -2251,6 +2322,9 @@ export class GameEngine {
     const cj = this.carjacks.get(inst.spot.id);
     let driver: CarDriver | null = null;
     let driverName = 'Driver';
+    if (cj && this.chaos.policeNear(this.playerPos.x, this.playerPos.z, 60)) {
+      this.chaos.addStars(1, 'You stole a car in front of the police!');
+    }
     if (cj) {
       // Keep the driver in the seat until the player yanks them out.
       this.carjacks.delete(inst.spot.id);
@@ -2259,8 +2333,10 @@ export class GameEngine {
       driverName = cj.name;
     }
     g.updateMatrixWorld(true);
-    const doorPt = g.localToWorld(new THREE.Vector3(-door.halfW - 0.6, 0, -0.5));
-    const seatPt = g.localToWorld(DRIVER_SEAT.clone());
+    const info = g.userData.zbDoorInfo as { hingeZ?: number; len?: number; seat?: THREE.Vector3 } | undefined;
+    const hz = info?.hingeZ ?? 0.55, dl = info?.len ?? 1.15;
+    const doorPt = g.localToWorld(new THREE.Vector3(-door.halfW - 0.6, 0, hz - dl - 0.05));
+    const seatPt = g.localToWorld((info?.seat ?? DRIVER_SEAT).clone());
     const from = this.playerPos.clone();
     let dist = Math.hypot(doorPt.x - from.x, doorPt.z - from.z);
     if (dist > 7) {
@@ -2306,7 +2382,7 @@ export class GameEngine {
     d.current.reset().play();
     this.tossed.push({ d, t0: performance.now(), from, to, yaw: g.rotation.y - Math.PI / 2, spin: (Math.random() < 0.5 ? -1 : 1) * Math.PI, name: e.driverName, phase: 'fly' });
     this.shakeCamera(0.12, 300);
-    gameEvents.emit({ type: 'taunt', speaker: e.driverName, text: '哎哟！你干什么！', english: 'Ow! What are you doing?!' });
+    gameEvents.emit({ type: 'taunt', speaker: 'You', text: '下车！', english: 'Get out of the car!' });
   }
 
   private finishEntry() {
@@ -2457,11 +2533,8 @@ export class GameEngine {
   }
 
   public enterVehicle(vehicleId: string) {
-    if (!this.locks.canDrive) {
-      this.blockedFeedback('drive');
-      this.callbacks.onBlockedAction('drive');
-      return;
-    }
+    // GTA-style: any vehicle can be taken at any time (no language gate on driving).
+    this.locks = { ...this.locks, canDrive: true };
     const inst = this.spots.find((s) => s.spot.id === vehicleId && s.vehicleState);
     if (!inst || !inst.vehicleState) return;
     if (this.entry) this.finishEntry();
@@ -2474,8 +2547,11 @@ export class GameEngine {
     if (!this.activeVehicle?.vehicleState) return;
     const vs = this.activeVehicle.vehicleState;
     vs.speed = 0;
-    const sideX = Math.cos(vs.heading) * 2.5;
-    const sideZ = -Math.sin(vs.heading) * 2.5;
+    const out = this.activeVehicle.bus ? this.activeVehicle.bus.halfWid + 1.3 : 2.5;
+    const fwd = this.activeVehicle.bus ? this.activeVehicle.bus.halfLen - 1.5 : 0;
+    // Driver's side (right) for a bus, near the front.
+    const sideX = (this.activeVehicle.bus ? -Math.cos(vs.heading) : Math.cos(vs.heading)) * out + Math.sin(vs.heading) * fwd;
+    const sideZ = (this.activeVehicle.bus ? Math.sin(vs.heading) : -Math.sin(vs.heading)) * out + Math.cos(vs.heading) * fwd;
     const ex = vs.group.position.x + sideX;
     const ez = vs.group.position.z + sideZ;
     this.playerPos.set(ex, this.floorY(ex, ez), ez);
@@ -2802,7 +2878,7 @@ export class GameEngine {
         this.exitVehicle();
         return;
       }
-      const car = this.findNearestByKind('vehicle') ?? this.claimTrafficCar();
+      const car = this.findNearestByKind('vehicle') ?? this.claimTrafficCar() ?? this.claimBus();
       if (car) {
         this.callbacks.onInteractRequest(car.spot);
         return;
@@ -3053,8 +3129,9 @@ export class GameEngine {
   private updateVehicle(dt: number) {
     if (!this.activeVehicle?.vehicleState || this.entry) return;
     const vs = this.activeVehicle.vehicleState;
-    const maxSpd = (this.activeVehicle.spot.isSports ? 32 : 24) * this.carSpeedMul;
-    const accelRate = this.activeVehicle.spot.isSports ? 20 : 16;
+    const bus = this.activeVehicle.bus;
+    const maxSpd = (bus ? 15 : this.activeVehicle.spot.isSports ? 32 : 24) * this.carSpeedMul;
+    const accelRate = bus ? 5.5 : this.activeVehicle.spot.isSports ? 20 : 16;
 
     const accel =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
@@ -3074,7 +3151,7 @@ export class GameEngine {
 
     if (Math.abs(vs.speed) > 0.25) {
       const dir = vs.speed >= 0 ? 1 : -1;
-      vs.heading += steer * dir * 2.1 * Math.min(1, Math.abs(vs.speed) / 5.5) * dt;
+      vs.heading += steer * dir * (bus ? 1.05 : 2.1) * Math.min(1, Math.abs(vs.speed) / (bus ? 4 : 5.5)) * dt;
     }
 
     const nx = vs.group.position.x + Math.sin(vs.heading) * vs.speed * dt;
@@ -3082,8 +3159,9 @@ export class GameEngine {
     // Pedestrians: a slow nudge stops the car; above ~8 km/h they go flying (cartoon knockdown).
     if (Math.abs(vs.speed) > 0.5) {
       const sgn = Math.sign(vs.speed);
-      const hx = vs.group.position.x + Math.sin(vs.heading) * sgn * 2.2;
-      const hz = vs.group.position.z + Math.cos(vs.heading) * sgn * 2.2;
+      const reach = bus ? bus.halfLen + 0.3 : 2.2;
+      const hx = vs.group.position.x + Math.sin(vs.heading) * sgn * reach;
+      const hz = vs.group.position.z + Math.cos(vs.heading) * sgn * reach;
       let hitP: PersonEntity | null = null;
       for (const p of this.people) {
         if (p.knock || p.kind === 'diner' || p.kind === 'cook') continue;
@@ -3117,10 +3195,24 @@ export class GameEngine {
       }
     }
     const cx = vs.group.position.x, cz = vs.group.position.z;
+    if (bus) {
+      // A bus is long: test its nose and tail as well as its middle.
+      const fx = Math.sin(vs.heading) * (bus.halfLen - 1.2), fz = Math.cos(vs.heading) * (bus.halfLen - 1.2);
+      const ok = (x: number, z: number) =>
+        this.canMoveTo(cx + fx, cz + fz, x + fx, z + fz, 1.2) && this.canMoveTo(cx - fx, cz - fz, x - fx, z - fz, 1.2) && this.canMoveTo(cx, cz, x, z, 1.2);
+      if (ok(nx, nz)) {
+        vs.group.position.x = nx;
+        vs.group.position.z = nz;
+      } else {
+        vs.speed *= -0.15;
+        if (Math.abs(vs.speed) > 4) this.shakeCamera(0.15, 300);
+      }
+    } else {
     if (this.canMoveTo(cx, cz, nx, cz, 1.3)) vs.group.position.x = nx;
     else vs.speed *= -0.2;
     if (this.canMoveTo(vs.group.position.x, cz, vs.group.position.x, nz, 1.3)) vs.group.position.z = nz;
     else vs.speed *= -0.2;
+    }
 
     vs.group.rotation.y = vs.heading;
     this.activeVehicle.position.copy(vs.group.position);
@@ -3645,8 +3737,9 @@ export class GameEngine {
 
     if (this.cameraMode === 'third-person') {
       if (veh) {
-        const dist = 6.2 + speedRatio * 1.5;
-        const height = 2.04 + this.camPitchOffset * 2.5;
+        const bus = veh.bus;
+        const dist = (bus ? 14 : 6.2) + speedRatio * 1.5;
+        const height = (bus ? 4.6 : 2.04) + this.camPitchOffset * 2.5;
         desiredPos.set(
           target.x - fwdX * dist,
           Math.max(1.1, target.y + height),
@@ -3676,6 +3769,15 @@ export class GameEngine {
       const h = veh ? 64 : 52;
       desiredPos.set(target.x - fwdX * 26, target.y + h, target.z - fwdZ * 26);
       lookTarget.set(target.x + fwdX * 8, target.y + 1.5, target.z + fwdZ * 8);
+    }
+
+    // Title screen: slow orbit around the spawn point (set/cleared by TitleScreen).
+    if (this.attractStart != null && !veh) {
+      const t = (performance.now() - this.attractStart) / 1000;
+      const a = yaw + Math.PI + 0.22 * Math.sin(t * 0.07);
+      const d = 9 - Math.min(3, t * 0.08);
+      desiredPos.set(target.x + Math.sin(a) * d, target.y + 3.6, target.z + Math.cos(a) * d);
+      lookTarget.set(target.x + fwdX * 14, target.y + 2.2, target.z + fwdZ * 14);
     }
 
     if (!this.cameraInitialized) {

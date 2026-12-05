@@ -783,40 +783,36 @@ export default function App() {
     return true;
   };
 
+  // GTA-style: F/E on ANY vehicle just takes it (door, pull the driver out, drive). No quiz, no card, no gate.
+  // The words are taught passively afterwards with a toast and a badge.
+  const takeVehicle = (spot: ChinatownSpot) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const jacked = Boolean(spot.occupied);
+    engine.enterVehicle(spot.id);
+    setUnlocked((u) => ({ ...u, che: true }));
+    setTimeout(() => {
+      if (jacked) {
+        markWord('xiache', 'practiced');
+        progression.awardBadge('xiache');
+        gameEvents.emit({ type: 'notify', title: '下车 xià chē · get out (of the car)', body: 'What you yelled as you pulled the driver out!', hanzi: '下车' });
+      } else {
+        markWord('che', 'practiced');
+        progression.awardBadge('che');
+        gameEvents.emit({ type: 'notify', title: '车 chē · car', body: 'You took a 车. 开车 kāichē = to drive.', hanzi: '车' });
+      }
+    }, 2300);
+  };
+
   handleInteractRef.current = (spot: ChinatownSpot) => {
-    if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock' && !unlocked.zou) {
-      engineRef.current?.blockedFeedback('drive');
-      handleBlockedRef.current('walk');
+    if (spot.kind === 'vehicle') {
+      takeVehicle(spot);
       return;
     }
     if (busy()) return;
-    if (spot.kind === 'vehicle' && spot.occupied) {
-      carjackRef.current(spot);
-      return;
-    }
-    if (spot.kind === 'vehicle' && coolLeft(`car:${spot.id}`) > 0) {
-      engineRef.current?.playHorn();
-      showSubtitle('咔…咔… The engine is flooded.', `Try another car, or wait ${coolLeft(`car:${spot.id}`)}s.`);
-      return;
-    }
     if ((spot.kind === 'stall' || spot.kind === 'seat') && coolLeft(`spot:${spot.id}`) > 0) {
       gameEvents.emit({ type: 'taunt', speaker: short(spot.name), ...STALL_REFUSE });
       showSubtitle(`${short(spot.name)} won't serve you.`, `Come back in ${coolLeft(`spot:${spot.id}`)}s.`);
-      return;
-    }
-    if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock') {
-      if (!has('che')) {
-        // First car: learn 车 on the card, then a quick quiz, then you're in.
-        teachThen('che', `${short(spot.name)} · 车`, () => openCarQuiz(spot.id));
-        return;
-      }
-      // Once you've earned 车, just get in (GTA-style); a refresher quiz pops up 1 time in 5.
-      if (Math.random() > 0.2) engineRef.current?.enterVehicle(spot.id);
-      else openCarQuiz(spot.id);
-      return;
-    }
-    if (spot.kind === 'vehicle' && progressionMode === 'free-roam') {
-      engineRef.current?.enterVehicle(spot.id);
       return;
     }
     if (spot.kind === 'npc' && progressionMode === 'speak-unlock') {

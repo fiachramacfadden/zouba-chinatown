@@ -128,92 +128,143 @@ function extrudeProfile(shape: THREE.Shape, width: number, bevel: number) {
   return g;
 }
 
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Half-width scale at (y, z): rounded corners in plan at the nose and tail, and tumblehome
+ * (the glasshouse leaning in) above the shoulder. Applied to the extruded side profiles.
+ */
+function taperAt(p: Profile, y: number, z: number) {
+  const nose = 1 - 0.1 * smooth(p.L / 2 - 0.75, p.L / 2 + 0.02, z) - 0.07 * smooth(p.L / 2 - 0.55, p.L / 2 + 0.02, -z);
+  const shoulder = 1 - 0.05 * smooth(p.waist - 0.2, p.waist + 0.02, y);
+  const tumble = 1 - 0.2 * smooth(p.waist, p.roof, y);
+  return nose * shoulder * tumble;
+}
+
+function taper(g: THREE.BufferGeometry, p: Profile, scale = 1) {
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) * taperAt(p, pos.getY(i), pos.getZ(i)) * scale);
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A flat shape (x, y) in a plane facing +z, at depth z. */
+function flat(points: [number, number][], z: number, color: string) {
+  const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+  return prep(new THREE.ShapeGeometry(s).translate(0, 0, z), color);
+}
+
 function buildStyle(style: CarStyle): StyleGeo {
   const p = PROFILES[style];
   const { L, W, bot, wheelR: R, axle } = p;
-  const arch = R + 0.1;
+  const arch = R + 0.09;
+  const F = L / 2;
+  const sedan = style === 'sedan';
 
-  // Lower body with wheel arches.
+  // Lower body: low nose, bonnet curving up to the screen, shoulder rising to a high short boot.
   const b = new THREE.Shape();
-  b.moveTo(-L / 2 + 0.1, bot);
+  b.moveTo(-F + 0.08, bot);
   b.lineTo(-axle - arch, bot);
   b.absarc(-axle, R + 0.02, arch, Math.PI, 0, true);
   b.lineTo(axle - arch, bot);
   b.absarc(axle, R + 0.02, arch, Math.PI, 0, true);
-  b.lineTo(L / 2 - 0.14, bot);
-  b.quadraticCurveTo(L / 2 + 0.02, bot + 0.05, L / 2, bot + 0.34);
-  b.quadraticCurveTo(L / 2 - 0.04, p.nose, L / 2 - 0.42, p.nose + 0.05);
-  b.lineTo(p.bonnetZ, p.bonnet);
-  b.lineTo(p.glassR + 0.05, p.waist);
-  if (style === 'sedan') {
-    b.lineTo(-L / 2 + 0.3, p.deck);
-    b.quadraticCurveTo(-L / 2 + 0.02, p.deck - 0.02, -L / 2, p.deck - 0.28);
+  b.lineTo(F - 0.12, bot);
+  b.quadraticCurveTo(F + 0.02, bot + 0.02, F, bot + 0.22);
+  b.quadraticCurveTo(F - 0.01, p.nose - 0.06, F - 0.16, p.nose);
+  b.quadraticCurveTo((F + p.bonnetZ) / 2, p.bonnet - 0.02, p.bonnetZ, p.bonnet);
+  b.lineTo(p.glassR - 0.05, p.waist);
+  if (sedan) {
+    b.quadraticCurveTo(-F + 0.5, p.deck + 0.02, -F + 0.12, p.deck);
+    b.quadraticCurveTo(-F - 0.01, p.deck - 0.04, -F, p.deck - 0.24);
   } else {
-    b.lineTo(-L / 2 + 0.06, p.deck);
-    b.lineTo(-L / 2, p.deck - 0.3);
+    b.lineTo(-F + 0.08, p.deck);
+    b.quadraticCurveTo(-F, p.deck - 0.02, -F, p.deck - 0.24);
   }
-  b.quadraticCurveTo(-L / 2 - 0.02, bot + 0.04, -L / 2 + 0.1, bot);
-  const body = extrudeProfile(b, W, 0.1);
+  b.quadraticCurveTo(-F - 0.02, bot + 0.06, -F + 0.08, bot);
+  const body = taper(extrudeProfile(b, W, 0.09), p);
 
-  // Glasshouse
+  // Continuous tinted glasshouse: raked screen, coupe-like roof arc, fast rear screen.
+  const roofCurve = sedan
+    ? new THREE.CubicBezierCurve(new THREE.Vector2(p.roofF, p.roof - 0.03), new THREE.Vector2(p.roofF - 0.45, p.roof + 0.05), new THREE.Vector2(p.roofR + 0.1, p.roof + 0.02), new THREE.Vector2(p.roofR - 0.25, p.roof - 0.12))
+    : new THREE.CubicBezierCurve(new THREE.Vector2(p.roofF, p.roof - 0.03), new THREE.Vector2(p.roofF - 0.6, p.roof + 0.03), new THREE.Vector2(p.roofR + 0.5, p.roof + 0.03), new THREE.Vector2(p.roofR, p.roof - 0.05));
+  const top = roofCurve.getPoints(12);
   const c = new THREE.Shape();
-  c.moveTo(p.glassR, p.waist - 0.02);
-  c.lineTo(p.roofR, p.roof - 0.05);
-  c.quadraticCurveTo((p.roofR + p.roofF) / 2, p.roof + 0.03, p.roofF, p.roof);
-  c.lineTo(p.bonnetZ - 0.04, p.bonnet - 0.02);
-  c.lineTo(p.glassR, p.waist - 0.02);
-  const cabin = extrudeProfile(c, W - 0.2, 0.04);
+  c.moveTo(p.bonnetZ - 0.02, p.bonnet - 0.03);
+  for (const v of top) c.lineTo(v.x, v.y);
+  if (sedan) c.quadraticCurveTo(p.glassR + 0.1, p.waist + 0.16, p.glassR - 0.06, p.waist - 0.02);
+  else c.lineTo(p.glassR, p.waist - 0.02);
+  c.lineTo(p.bonnetZ - 0.02, p.bonnet - 0.03);
+  const cabin = taper(extrudeProfile(c, W - 0.08, 0.04), p);
 
-  // Roof panel over the glass, and B pillars
+  // Painted roof skin a touch above the glass, stopping short of the screens.
   const r = new THREE.Shape();
-  const rr = p.roofR + 0.04;
-  const rf = p.roofF - 0.02;
-  r.moveTo(rr, p.roof - 0.04);
-  r.quadraticCurveTo((rr + rf) / 2, p.roof + 0.06, rf, p.roof + 0.02);
-  r.lineTo(rf + 0.02, p.roof - 0.03);
-  r.quadraticCurveTo((rr + rf) / 2, p.roof, rr, p.roof - 0.08);
-  r.lineTo(rr, p.roof - 0.04);
-  const roof = extrudeProfile(r, W - 0.16, 0.02);
-  const pillarH = p.roof - p.waist - 0.02;
-  const bpZ = (p.roofF + p.roofR) / 2 - 0.08;
-  const paint = mergeGeometries([
-    prep(body),
-    prep(roof),
-    prep(at(new THREE.BoxGeometry(W - 0.15, pillarH, 0.1), 0, p.waist + pillarH / 2, bpZ)),
-    ...(style === 'suv' ? [prep(at(new THREE.BoxGeometry(W - 0.15, pillarH, 0.12), 0, p.waist + pillarH / 2, p.roofR + 0.35))] : []),
-  ])!;
+  const skin = top.slice(2, sedan ? 11 : 12);
+  r.moveTo(skin[0].x, skin[0].y + 0.004);
+  for (const v of skin) r.lineTo(v.x, v.y + 0.022);
+  for (const v of [...skin].reverse()) r.lineTo(v.x, v.y - 0.03);
+  const roof = taper(extrudeProfile(r, W - 0.06, 0.02), p, 1.01);
+  const paint = mergeGeometries([prep(body), prep(roof)])!;
 
-  // Trim: bumpers, grille, lamps, mirrors, sills (vertex coloured, one draw call)
-  const dark = '#24272b';
+  // Trim (vertex coloured): hex grille, swept lamps, LED strips, fogs, wide tails, mirrors,
+  // handles, chrome window line, sills.
+  const chrome = '#c9ced4';
+  const dkChrome = '#3b4046';
+  const black = '#0d0f11';
+  const fz = F + 0.004;
   const parts: THREE.BufferGeometry[] = [
-    prep(at(new THREE.BoxGeometry(W - 0.04, 0.16, 0.12), 0, bot + 0.1, L / 2 - 0.03), dark),
-    prep(at(new THREE.BoxGeometry(W - 0.04, 0.16, 0.12), 0, bot + 0.1, -L / 2 + 0.04), dark),
-    // Hexagonal-ish grille with a chrome surround (i40 / Corolla nose)
-    prep(at(new THREE.BoxGeometry(0.8, 0.17, 0.04), 0, bot + 0.27, L / 2 - 0.0), '#aeb4bb'),
-    prep(at(new THREE.BoxGeometry(0.74, 0.13, 0.04), 0, bot + 0.27, L / 2 + 0.012), '#121417'),
-    prep(at(new THREE.BoxGeometry(0.09, 0.06, 0.03), 0, bot + 0.27, L / 2 + 0.03), '#d6dbe0'),
-    // Side sills
-    prep(at(new THREE.BoxGeometry(0.05, 0.1, 2 * axle - 2 * arch - 0.04), W / 2 - 0.02, bot + 0.04, 0), dark),
-    prep(at(new THREE.BoxGeometry(0.05, 0.1, 2 * axle - 2 * arch - 0.04), -W / 2 + 0.02, bot + 0.04, 0), dark),
+    flat([[-0.47, 0.64], [0.47, 0.64], [0.56, 0.47], [0.4, 0.31], [-0.4, 0.31], [-0.56, 0.47]], fz, dkChrome),
+    flat([[-0.43, 0.61], [0.43, 0.61], [0.51, 0.47], [0.37, 0.335], [-0.37, 0.335], [-0.51, 0.47]], fz + 0.006, black),
+    // lower intake + fog lamp recesses
+    prep(at(new THREE.BoxGeometry(1.2, 0.07, 0.05), 0, bot + 0.04, F - 0.04), black),
   ];
+  for (let i = 0; i < 3; i++) parts.push(prep(at(new THREE.BoxGeometry(0.86 - i * 0.06, 0.012, 0.012), 0, 0.42 + i * 0.07, fz + 0.012), dkChrome));
   for (const sx of [-1, 1]) {
-    // Swept headlamps and wide tail lamps
-    parts.push(prep(at(new THREE.BoxGeometry(0.46, 0.1, 0.18), sx * (W / 2 - 0.3), p.nose - 0.02, L / 2 - 0.16, -0.3), '#e9eef3'));
-    parts.push(prep(at(new THREE.BoxGeometry(0.16, 0.06, 0.06), sx * (W / 2 - 0.12), p.nose - 0.06, L / 2 - 0.08), '#f5a623'));
-    parts.push(prep(at(new THREE.BoxGeometry(0.5, 0.11, 0.06), sx * (W / 2 - 0.3), p.deck - 0.12, -L / 2 - 0.0), '#b3121c'));
-    // Mirrors
-    parts.push(prep(at(new THREE.BoxGeometry(0.15, 0.09, 0.08), sx * (W / 2 + 0.04), p.waist + 0.08, p.bonnetZ - 0.15), dark));
-    // Door handles
-    for (const dz of [0.15, -0.95]) parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.03, 0.16), sx * (W / 2 + 0.005), p.waist - 0.1, dz), '#9aa1a8'));
+    // Thin, angular headlamp swept back round the corner, LED strip under it.
+    const hl = new THREE.BoxGeometry(0.46, 0.085, 0.3);
+    hl.rotateY(sx * 0.5);
+    parts.push(prep(at(hl, sx * (W / 2 - 0.26), p.nose - 0.06, F - 0.2), '#dfe6ee'));
+    const inner = new THREE.BoxGeometry(0.18, 0.05, 0.02);
+    inner.rotateY(sx * 0.45);
+    parts.push(prep(at(inner, sx * (W / 2 - 0.3), p.nose - 0.06, F - 0.03), '#5b636c'));
+    const led = new THREE.BoxGeometry(0.4, 0.016, 0.3);
+    led.rotateY(sx * 0.5);
+    parts.push(prep(at(led, sx * (W / 2 - 0.27), p.nose - 0.12, F - 0.19), '#ffffff'));
+    parts.push(prep(at(new THREE.BoxGeometry(0.18, 0.08, 0.04), sx * 0.6, bot + 0.07, F - 0.05), black));
+    parts.push(prep(at(new THREE.CircleGeometry(0.035, 10), sx * 0.6, bot + 0.07, F - 0.025), '#f4f1e4'));
+    // Wide tail lamps wrapping the rear corners
+    const tl = new THREE.BoxGeometry(0.62, 0.12, 0.2);
+    tl.rotateY(-sx * 0.35);
+    parts.push(prep(at(tl, sx * (W / 2 - 0.33), p.deck - 0.13, -F + 0.09), '#a50f18'));
+    // Mirrors on the doors at the A pillar, door handles, sills, chrome waist line
+    parts.push(prep(at(new THREE.BoxGeometry(0.2, 0.11, 0.1), sx * (W / 2 + 0.03), p.waist + 0.07, p.bonnetZ - 0.22), black));
+    parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.02, 0.06), sx * (W / 2 - 0.05), p.waist + 0.02, p.bonnetZ - 0.16), black));
+    for (const dz of [0.25, -0.85]) parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.035, 0.17), sx * (W / 2 * taperAt(p, p.waist - 0.11, dz) + 0.008), p.waist - 0.11, dz), chrome));
+    parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.08, 2 * axle - 2 * arch - 0.06), sx * (W / 2 - 0.03), bot + 0.04, 0), black));
+    const wl = Math.abs(p.bonnetZ - p.glassR) - 0.15;
+    const wz = (p.bonnetZ + p.glassR) / 2;
+    parts.push(prep(at(new THREE.BoxGeometry(0.025, 0.02, wl), sx * (W / 2 * taperAt(p, p.waist + 0.01, wz) - 0.015), p.waist + 0.01, wz), chrome));
+    // chrome line over the side windows, following the roof
+    const pts = top.slice(1, 12).map((v) => new THREE.Vector3(sx * ((W - 0.08) / 2 * taperAt(p, v.y - 0.06, v.x) + 0.004), v.y - 0.06, v.x));
+    parts.push(prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.012, 4), chrome));
+    // B pillar (black)
+    const bz = (p.roofF + p.roofR) / 2 - 0.05;
+    parts.push(prep(at(new THREE.BoxGeometry(0.02, p.roof - p.waist - 0.12, 0.09), sx * ((W - 0.08) / 2 * taperAt(p, (p.roof + p.waist) / 2, bz) + 0.006), (p.roof + p.waist) / 2 - 0.04, bz), black));
   }
   const trim = mergeGeometries(parts)!;
 
-  // Livery decals (both doors) as one geometry; uv kept.
-  const decalW = style === 'sedan' ? 1.9 : 1.8;
-  const decal = mergeGeometries([
-    prep(at(new THREE.PlaneGeometry(decalW, 0.44), W / 2 + 0.012, p.waist - 0.33, -0.32, 0, Math.PI / 2), undefined, true),
-    prep(at(new THREE.PlaneGeometry(decalW, 0.44), -W / 2 - 0.012, p.waist - 0.33, -0.32, 0, -Math.PI / 2), undefined, true),
-  ])!;
+  // Livery decals (both doors) as one geometry. Each side reads its own half of the canvas.
+  const decalW = sedan ? 1.95 : 1.85;
+  const side = (sx: number) => {
+    const g = new THREE.PlaneGeometry(decalW, 0.44);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (sx > 0 ? 0.5 : 0));
+    return prep(at(g, sx * (W / 2 + 0.006), p.waist - 0.36, -0.3, 0, sx * Math.PI / 2), undefined, true);
+  };
+  const decal = mergeGeometries([side(1), side(-1)])!;
 
   // Front plate uses the top half of the plate texture, rear the bottom half.
   const fp = new THREE.PlaneGeometry(0.52, 0.12);
@@ -223,32 +274,38 @@ function buildStyle(style: CarStyle): StyleGeo {
   const ruv = rp.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < ruv.count; i++) ruv.setY(i, ruv.getY(i) * 0.5);
   const plate = mergeGeometries([
-    prep(at(fp, 0, bot + 0.12, L / 2 + 0.095), undefined, true),
-    prep(at(rp, 0, style === 'sedan' ? p.deck - 0.38 : bot + 0.32, -L / 2 - 0.035, 0, Math.PI), undefined, true),
+    prep(at(fp, 0, 0.4, F + 0.03), undefined, true),
+    prep(at(rp, 0, sedan ? p.deck - 0.36 : bot + 0.34, -F - 0.012, 0, Math.PI), undefined, true),
   ])!;
 
-  // Taxi roof sign: the LED face shows on both ends.
-  const signBase = at(new THREE.BoxGeometry(0.56, 0.15, 0.18), 0, p.roof + 0.1, -0.1);
+  // Taxi roof sign: dark housing, LED face on both ends.
+  const sy = p.roof + 0.09;
+  const sz = (p.roofF + p.roofR) / 2 + 0.1;
+  const signBase = at(new THREE.BoxGeometry(0.6, 0.15, 0.2), 0, sy, sz);
   const signFace = mergeGeometries([
-    prep(at(new THREE.PlaneGeometry(0.5, 0.11), 0, p.roof + 0.1, -0.1 + 0.092), undefined, true),
-    prep(at(new THREE.PlaneGeometry(0.5, 0.11), 0, p.roof + 0.1, -0.1 - 0.092, 0, Math.PI), undefined, true),
+    prep(at(new THREE.PlaneGeometry(0.54, 0.11), 0, sy + 0.005, sz + 0.102), undefined, true),
+    prep(at(new THREE.PlaneGeometry(0.54, 0.11), 0, sy + 0.005, sz - 0.102, 0, Math.PI), undefined, true),
   ])!;
 
   return { p, paint, glass: prep(cabin), trim, decal, plate, signBase, signFace };
 }
 
+/** 17" five-twin-spoke alloy: tyre with sidewalls, rim lip, ten spokes over a dark barrel, centre cap. */
 function getWheelGeo() {
   if (wheelGeo) return wheelGeo;
   const R = 0.33;
-  const parts = [
-    prep(new THREE.CylinderGeometry(R, R, 0.22, 18).rotateZ(Math.PI / 2), '#151515'),
-    // Alloy rim on both faces with a dark hub cap and five spokes' worth of shading
-    prep(new THREE.CylinderGeometry(0.22, 0.22, 0.235, 14).rotateZ(Math.PI / 2), '#b9bfc6'),
-    prep(new THREE.CylinderGeometry(0.06, 0.06, 0.25, 8).rotateZ(Math.PI / 2), '#3a3f45'),
-  ];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    parts.push(prep(new THREE.BoxGeometry(0.24, 0.05, 0.02).translate(0, 0.13, 0).rotateX(a), '#6b7178'));
+  const parts: THREE.BufferGeometry[] = [prep(new THREE.CylinderGeometry(R, R, 0.22, 20, 1, true).rotateZ(Math.PI / 2), '#141414')];
+  for (const sx of [-1, 1]) {
+    const face = (g: THREE.BufferGeometry, x: number, color: string) => parts.push(prep(g.rotateY(sx * Math.PI / 2).translate(sx * x, 0, 0), color));
+    face(new THREE.RingGeometry(0.235, R, 20), 0.11, '#202020'); // sidewall
+    face(new THREE.CircleGeometry(0.235, 18), 0.07, '#1c1f22'); // barrel
+    face(new THREE.RingGeometry(0.205, 0.235, 18), 0.113, '#cfd4d9'); // rim lip
+    face(new THREE.CircleGeometry(0.06, 10), 0.118, '#cfd4d9'); // centre cap
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + (i % 2 ? 0.12 : -0.12) * 0;
+      const spoke = new THREE.BoxGeometry(0.03, 0.155, 0.032).translate(0, 0.13, 0).rotateX(a + (i % 2 ? 0.1 : -0.1));
+      parts.push(prep(spoke.translate(sx * 0.1, 0, 0), '#c3c8ce'));
+    }
   }
   wheelGeo = mergeGeometries(parts)!;
   return wheelGeo;
