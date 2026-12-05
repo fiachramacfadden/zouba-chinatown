@@ -230,7 +230,9 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
       ctx.fillRect(left - 22, y + 20, 2, H - 40);
       ctx.globalAlpha = 1;
     }
-    const remain = x + W - 30 - left;
+    // leave room on the right for the halal badge / pharmacy cross
+    const badge = e.kind === 'muslim restaurant' || e.kind === 'pharmacy' ? 120 : 0;
+    const remain = x + W - 30 - left - badge;
     ctx.textAlign = 'center';
     const mid = left + remain / 2;
     fit(ctx, e.en || '', remain, e.sub ? 60 : 74, e.enFont || EN_SANS);

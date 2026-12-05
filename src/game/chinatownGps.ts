@@ -78,6 +78,9 @@ export interface ChinatownSpot {
   isFemaleNpc?: boolean;
   outfitIndex?: number;
   plate?: string;
+  /** Ambient traffic car with someone at the wheel (F asks them to 下车). */
+  occupied?: boolean;
+  driverName?: string;
 }
 
 export const CHINATOWN_SPOTS: ChinatownSpot[] = [
@@ -283,6 +286,19 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     radius: 6,
     vocabIds: ['nihao', 'woshou', 'miao'],
     persona: 'Welcoming volunteer outside Buddha Tooth Relic Temple on South Bridge Rd.',
+  },
+  {
+    // Chinatown's bak kwa row: South Bridge Rd between Sago St and Smith St.
+    id: 'npc-bakkwa',
+    kind: 'npc',
+    name: 'Uncle Lim (Bak Kwa Shop)',
+    cnName: '林叔 · 肉干店',
+    ...localXZToGps(-52.5, 93.0),
+    heading: 2.2,
+    outfitIndex: 6,
+    radius: 6,
+    vocabIds: ['duoshaoqian', 'xiexie'],
+    persona: 'Cheerful bak kwa seller grilling sweet barbecued pork slices on South Bridge Rd near Smith Street, Chinatown.',
   },
   {
     id: 'npc-auntie-ling',

@@ -1,7 +1,7 @@
 /**
  * Frontend audio + Gemini 4 / Gemini 4 Live API service
  * - Native Mandarin TTS playback (Gemini 3.8 Flash TTS with Web Speech fallback)
- * - Hold-to-speak tone evaluation (Gemini 4 Neon native audio)
+ * - Hold-to-speak tone evaluation (blind Gemini transcription + pitch-contour tone check)
  * - Real-time bidirectional Gemini 4 Live API WebSocket with Ephemeral Token + Tool Calling!
  */
 
@@ -13,6 +13,9 @@ export interface SpeechEvalResult {
   npcReplyCn?: string;
   npcReplyEn?: string;
   modelUsed?: string;
+  latencyMs?: number;
+  /** Per-syllable verdicts from the server tone check. */
+  syllables?: { hanzi: string; target: string; heard: string | null; issue: 'ok' | 'tone' | 'sound' | 'missing' }[];
 }
 
 /** Play raw 16-bit signed little-endian PCM (24kHz) returned by Gemini Audio / TTS */
@@ -74,7 +77,87 @@ export async function playMandarinPronunciation(hanzi: string, pinyin?: string):
   }
 }
 
-/** Send recorded learner audio directly to Gemini 4 for tone-aware Mandarin evaluation */
+/**
+ * Pitch (F0) track of a recording, 10 ms frames, 0 = unvoiced. A YIN-style tracker on 16 kHz mono.
+ * Sent with the audio so the server can check tone contours (fall / rise / dip) itself rather
+ * than trusting a language model's ear for tones.
+ */
+export function trackPitch(x: Float32Array, sr: number): { f0: number[]; rms: number[] } {
+  const hop = Math.round(sr * 0.01);
+  const win = Math.round(sr * 0.04);
+  const minLag = Math.floor(sr / 450);
+  const maxLag = Math.ceil(sr / 70);
+  const f0: number[] = [];
+  const rms: number[] = [];
+  const d = new Float32Array(maxLag + 1);
+  for (let s = 0; s + win + maxLag < x.length; s += hop) {
+    let e = 0;
+    for (let i = 0; i < win; i++) e += x[s + i] * x[s + i];
+    rms.push(Math.round(Math.sqrt(e / win) * 10000) / 10000);
+    for (let tau = 1; tau <= maxLag; tau++) {
+      let sum = 0;
+      for (let i = 0; i < win; i++) {
+        const v = x[s + i] - x[s + i + tau];
+        sum += v * v;
+      }
+      d[tau] = sum;
+    }
+    let run = 0;
+    let best = -1;
+    let prevCm = 1;
+    for (let tau = 1; tau <= maxLag; tau++) {
+      run += d[tau];
+      const cm = (d[tau] * tau) / (run || 1);
+      if (tau >= minLag && best < 0 && cm < 0.15) best = tau;
+      if (best > 0 && tau === best + 1) {
+        // walk to the local minimum of the normalised difference
+        if (cm < prevCm) best = tau;
+        else break;
+      }
+      prevCm = cm;
+    }
+    f0.push(best > 0 ? Math.round(sr / best) : 0);
+  }
+  return { f0, rms };
+}
+
+const F0_BASE_KEY = 'zouba_f0_baseline_v1';
+
+/** Decode a recording and track its pitch; also keeps a rolling speaker baseline (median F0). */
+async function pitchOf(blob: Blob): Promise<{ f0: number[]; rms: number[]; speakerF0?: number } | undefined> {
+  try {
+    const AC = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
+    const ctx = new AC();
+    const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+    ctx.close().catch(() => undefined);
+    const src = audio.getChannelData(0);
+    const ratio = audio.sampleRate / 16000;
+    const n = Math.floor(src.length / ratio);
+    const x = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * ratio);
+      const b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+      let sum = 0;
+      for (let j = a; j < b && j < src.length; j++) sum += src[j];
+      x[i] = sum / (b - a);
+    }
+    const track = trackPitch(x, 16000);
+    let speakerF0: number | undefined;
+    try {
+      const voiced = track.f0.filter((v) => v > 0).sort((p, q) => p - q);
+      const prev: number[] = JSON.parse(localStorage.getItem(F0_BASE_KEY) || '[]');
+      if (prev.length >= 2) speakerF0 = [...prev].sort((p, q) => p - q)[Math.floor(prev.length / 2)];
+      if (voiced.length > 8) localStorage.setItem(F0_BASE_KEY, JSON.stringify([...prev, voiced[Math.floor(voiced.length / 2)]].slice(-12)));
+    } catch {
+      /* storage unavailable */
+    }
+    return { ...track, speakerF0 };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Send recorded learner audio to the server grader (blind transcription + tone check). */
 export async function evaluateSpokenMandarin(params: {
   audioBlob: Blob;
   targetHanzi: string;
@@ -82,15 +165,18 @@ export async function evaluateSpokenMandarin(params: {
   targetEnglish: string;
   context: string;
 }): Promise<SpeechEvalResult> {
-  const base64 = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const str = String(reader.result || '');
-      resolve(str.split(',')[1] || '');
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(params.audioBlob);
-  });
+  const [base64, pitch] = await Promise.all([
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const str = String(reader.result || '');
+        resolve(str.split(',')[1] || '');
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(params.audioBlob);
+    }),
+    pitchOf(params.audioBlob),
+  ]);
 
   const res = await fetch('/api/evaluate-speech', {
     method: 'POST',
@@ -102,6 +188,7 @@ export async function evaluateSpokenMandarin(params: {
       targetPinyin: params.targetPinyin,
       targetEnglish: params.targetEnglish,
       context: params.context,
+      pitch,
     }),
   });
 

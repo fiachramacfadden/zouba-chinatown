@@ -124,7 +124,21 @@ interface PersonEntity {
   fore?: THREE.Object3D;
   spot?: LiveSpotInstance;
   stroller?: AmbientStroller;
+  /** Render LOD: the person's skinned meshes, whether they currently cast shadows, and unplayed mixer time. */
+  lodMeshes?: THREE.Mesh[];
+  lodShadow?: boolean;
+  animAcc?: number;
 }
+
+// People LOD (metres from the camera)
+const PEOPLE_HIDE_DIST = 120;
+const PEOPLE_FULL_ANIM_DIST = 45;
+const PEOPLE_SHADOW_DIST = 38;
+const PEOPLE_FAR_ANIM_STEP = 1 / 15;
+// Car LOD: which car.glb meshes cast shadows, and which are cabin/brake detail hidden past CAR_DETAIL_DIST.
+const CAR_SHADOW_MESH = /^(body|glass|tire(_\d)?)$/;
+const CAR_DETAIL_MESH = /^(interior_light|interior_dark|leather|carpet|trim|brake_?\d?|nuts(_\d)?)$/;
+const CAR_DETAIL_DIST = 22;
 
 function findArmBones(root: THREE.Object3D) {
   let arm: THREE.Object3D | undefined;
@@ -270,6 +284,7 @@ export class GameEngine {
   public lastShakeKind: string | null = null;
   private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
+  private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; detailOn: boolean }[] = [];
 
   private isSitting = false;
   private activeVehicle: LiveSpotInstance | null = null;
@@ -782,6 +797,13 @@ export class GameEngine {
           ...findArmBones(h.model),
           ...extra,
         };
+        const lodMeshes: THREE.Mesh[] = [];
+        h.model.traverse((o: any) => {
+          if (o.isSkinnedMesh) lodMeshes.push(o);
+        });
+        p.lodMeshes = lodMeshes;
+        p.lodShadow = true;
+        p.animAcc = 0;
         this.people.push(p);
         return p;
       };
@@ -891,10 +913,15 @@ export class GameEngine {
         const bodyColor = new THREE.Color(hexColor);
         const wheels: THREE.Object3D[] = [];
 
+        // The car model is ~360k triangles. Only the shell casts shadows, and the cabin/brake detail
+        // (≈130k triangles, only readable up close) is hidden beyond CAR_DETAIL_DIST.
+        const detail: THREE.Object3D[] = [];
         carModel.traverse((obj: any) => {
           if (obj.isMesh) {
-            obj.castShadow = true;
+            const nm = (obj.name || '').toLowerCase();
+            obj.castShadow = CAR_SHADOW_MESH.test(nm);
             obj.receiveShadow = true;
+            if (CAR_DETAIL_MESH.test(nm) || obj.parent?.name === 'steering_wheel') detail.push(obj);
             const matName = (obj.material?.name || '').toLowerCase();
             if (matName.includes('body') || obj.name.toLowerCase().includes('body')) {
               obj.material = new THREE.MeshPhysicalMaterial({
@@ -936,6 +963,7 @@ export class GameEngine {
           carGroup.add(beacon);
         }
 
+        this.carLods.push({ group: carGroup, detail, detailOn: true });
         return { carGroup, wheels };
       };
 
@@ -1800,12 +1828,60 @@ export class GameEngine {
     for (const w of vs.wheels) w.rotation.x -= vs.speed * dt * 2.5;
   }
 
+  private _frustum = new THREE.Frustum();
+  private _projView = new THREE.Matrix4();
+  private _lodSphere = new THREE.Sphere(new THREE.Vector3(), 2.6);
+
+  /**
+   * People are the heaviest part of the scene (skinned, ~170 of them). Hide those off-screen or far away,
+   * drop shadows beyond PEOPLE_SHADOW_DIST, and tick far mixers at 15 Hz. Uses last frame's camera,
+   * which the generous sphere radius absorbs.
+   */
+  private updatePeopleLod(dt: number) {
+    const cam = this.camera;
+    this._projView.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this._frustum.setFromProjectionMatrix(this._projView);
+    const cp = cam.position;
+    const sphere = this._lodSphere;
+    const now = performance.now();
+    for (const p of this.people) {
+      const o = p.obj;
+      const dx = o.position.x - cp.x, dy = o.position.y - cp.y, dz = o.position.z - cp.z;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const engaged = p === this.engaged || p === this.nearPerson || p.shakeUntil > now;
+      let vis = engaged;
+      if (!vis && d < PEOPLE_HIDE_DIST) {
+        sphere.center.set(o.position.x, o.position.y + 0.9, o.position.z);
+        vis = this._frustum.intersectsSphere(sphere);
+      }
+      if (o.visible !== vis) o.visible = vis;
+      p.animAcc = (p.animAcc ?? 0) + dt;
+      if (!vis) continue;
+      const shadow = d < PEOPLE_SHADOW_DIST;
+      if (shadow !== p.lodShadow && p.lodMeshes) {
+        for (const m of p.lodMeshes) m.castShadow = shadow;
+        p.lodShadow = shadow;
+      }
+      if (engaged || d < PEOPLE_FULL_ANIM_DIST || p.animAcc >= PEOPLE_FAR_ANIM_STEP) {
+        // Long-hidden people catch up at most a couple of seconds (loops look the same).
+        p.mixer.update(Math.min(p.animAcc, 2));
+        p.animAcc = 0;
+      }
+    }
+    for (const c of this.carLods) {
+      const g = c.group.position;
+      const on = (g.x - cp.x) ** 2 + (g.z - cp.z) ** 2 < CAR_DETAIL_DIST * CAR_DETAIL_DIST;
+      if (on !== c.detailOn) {
+        for (const m of c.detail) m.visible = on;
+        c.detailOn = on;
+      }
+    }
+  }
+
   private updateAmbient(dt: number, elapsed: number) {
     this.city.waterUniforms.uTime.value = elapsed;
 
-    for (const mx of this.ambientMixers) {
-      mx.update(dt);
-    }
+    this.updatePeopleLod(dt);
 
     const nowMs = performance.now();
     for (const st of this.strollers) {
@@ -2354,8 +2430,9 @@ export class GameEngine {
     for (const d of this.seatedDiners) {
       const fx = Math.sin(d.heading);
       const fz = Math.cos(d.heading);
-      const thighDir = new THREE.Vector3(fx, -0.12, fz).normalize();
-      const shinDir = new THREE.Vector3(fx * 0.12, -1, fz * 0.12).normalize();
+      if (!d.root.visible) continue;
+      const thighDir = this._sv4.set(fx, -0.12, fz).normalize();
+      const shinDir = this._sv5.set(fx * 0.12, -1, fz * 0.12).normalize();
       this.aimBone(d.bones.thighL, thighDir);
       this.aimBone(d.bones.shinL, shinDir);
       this.aimBone(d.bones.thighR, thighDir);

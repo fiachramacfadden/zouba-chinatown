@@ -98,6 +98,96 @@ export const QUIZZES = {
       { hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye' },
     ]);
   },
+
+  // ---------------------------------------------------------------- Chinatown errands (after the first drive)
+  thanks: () =>
+    makeQuiz('thanks', '谢谢 · Buddha Tooth Relic Temple', 'Master Wu gives you a free temple map. What do you say?', { hanzi: '谢谢', pinyin: 'xièxie', english: 'thank you' }, [
+      { hanzi: '射射', pinyin: 'shèshè', english: 'shoot shoot! (谢 without 讠)' },
+      { hanzi: '对不起', pinyin: 'duìbuqǐ', english: 'sorry' },
+      { hanzi: '你好', pinyin: 'nǐ hǎo', english: 'hello' },
+    ]),
+  ask: () =>
+    makeQuiz('ask', '在哪里 · Ask for directions', 'You want the bak kwa (肉干) shop. Ask the passer-by:', { hanzi: '肉干在哪里', pinyin: 'ròugān zài nǎlǐ', english: 'Where is the bak kwa?' }, [
+      { hanzi: '肉干在这里', pinyin: 'ròugān zài zhèlǐ', english: 'The bak kwa is here' },
+      { hanzi: '肉干去哪里', pinyin: 'ròugān qù nǎlǐ', english: 'Where is the bak kwa going?!' },
+      { hanzi: '肉干那里', pinyin: 'ròugān nàlǐ', english: 'Bak kwa… over there' },
+    ]),
+  /** The shopkeeper says a price in hanzi; pick the right money. Distractors are look-alike numbers. */
+  price: () => {
+    const PRICES = [
+      { n: 10, hz: '十', py: 'shí', wrong: [[1000, '千', 'qiān', '千 looks like 十!'], [7, '七', 'qī', '七 looks like 十!'], [9, '九', 'jiǔ', 'nine']] },
+      { n: 8, hz: '八', py: 'bā', wrong: [[6, '六', 'liù', '六 is 八 with a hat!'], [2, '二', 'èr', 'two'], [4, '四', 'sì', 'four']] },
+      { n: 3, hz: '三', py: 'sān', wrong: [[2, '二', 'èr', 'one line short!'], [1, '一', 'yī', 'just one line!'], [5, '五', 'wǔ', 'five']] },
+      { n: 5, hz: '五', py: 'wǔ', wrong: [[3, '三', 'sān', '三 is not 五!'], [10, '十', 'shí', 'ten'], [7, '七', 'qī', 'seven']] },
+    ] as const;
+    const p = PRICES[Math.floor(Math.random() * PRICES.length)];
+    const q = makeQuiz(
+      'price',
+      '多少钱 · Bak kwa shop',
+      `"${p.hz}块!" says the uncle (one slice, ${p.hz}块 kuài). How much do you pay?`,
+      { hanzi: `$${p.n}`, pinyin: `${p.hz}块 ${p.py} kuài`, english: `${p.n} dollars` },
+      p.wrong.map(([n, hz, py, en]) => ({ hanzi: `$${n}`, pinyin: `${hz}块 ${py} kuài`, english: en }))
+    );
+    return Object.assign(q, { price: p.n as number, priceHanzi: p.hz as string });
+  },
+  qu: () =>
+    makeQuiz('qu', '去 · Taxi to Maxwell', 'The taxi uncle asks "去哪里?" (Go where?). Tell him: Maxwell Food Centre!', { hanzi: '去麦士威', pinyin: 'qù Màishìwēi', english: 'Go to Maxwell' }, [
+      { hanzi: '去牛车水', pinyin: 'qù Niúchēshuǐ', english: 'Go to Chinatown (you are already here!)' },
+      { hanzi: '去克拉码头', pinyin: 'qù Kèlā Mǎtóu', english: 'Go to Clarke Quay' },
+      { hanzi: '在麦士威', pinyin: 'zài Màishìwēi', english: 'At Maxwell (no 去!)' },
+    ]),
+  haochi: () =>
+    makeQuiz('haochi', '好吃 · Thank the hawker', 'The auntie asks "好吃吗?" (Tasty?). Tell her it is delicious!', { hanzi: '好吃', pinyin: 'hǎochī', english: 'delicious!' }, [
+      { hanzi: '好吗', pinyin: 'hǎo ma', english: 'OK?' },
+      { hanzi: '女子', pinyin: 'nǚzǐ', english: 'woman (好 split in two!)' },
+      { hanzi: '不好吃', pinyin: 'bù hǎochī', english: 'not tasty (run!)' },
+    ]),
+  /** Occupied traffic car: tell the driver to get out (kid-friendly carjack). */
+  carjack: (driver: string) =>
+    makeQuiz('carjack', '下车 · Borrow this car', `${driver} is at the wheel. Tell them to get out!`, { hanzi: '下车', pinyin: 'xià chē', english: 'get out (of the car)' }, [
+      { hanzi: '上车', pinyin: 'shàng chē', english: 'get in (upside-down 下!)' },
+      { hanzi: '开车', pinyin: 'kāi chē', english: 'drive' },
+      { hanzi: '停车', pinyin: 'tíng chē', english: 'park' },
+    ]),
+  bye: () =>
+    makeQuiz('bye', '再见 · Goodbye, Uncle Tan', 'Uncle Tan waves from the bus stop. Say goodbye!', { hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye' }, [
+      { hanzi: '在见', pinyin: 'zài jiàn', english: 'wrong 在! (sounds the same)' },
+      { hanzi: '再来', pinyin: 'zàilái', english: 'come again' },
+      { hanzi: '你好', pinyin: 'nǐ hǎo', english: 'hello (you just met!)' },
+    ]),
+};
+
+/** Funny, kind teasing for wrong answers in the Chinatown errands. */
+const MISSION_TEASES: Record<string, { text: string; english: string }[]> = {
+  thanks: [
+    { text: '射射？我不是射箭的！', english: "Shoot shoot? I'm not an archer!" },
+    { text: '哈哈，佛祖都笑了！', english: 'Haha, even the Buddha is smiling!' },
+  ],
+  ask: [
+    { text: '肉干会走路吗？哈哈！', english: 'Can bak kwa walk? Haha!' },
+    { text: '你问什么？我听不懂 leh!', english: "What are you asking? I don't get it!" },
+  ],
+  price: [
+    { text: 'Wah, so rich ah? 不是这个价！', english: "Wow, so rich? That's not the price!" },
+    { text: '眼睛看清楚，再数一数！', english: 'Look carefully and count again!' },
+  ],
+  qu: [
+    { text: '去哪里？我们在牛车水了啦！', english: "Go where? We're already in Chinatown!" },
+    { text: 'Aiyo, meter running leh!', english: 'Oh dear, the meter is running!' },
+  ],
+  haochi: [
+    { text: '什么？我的鸡饭不好吃？！', english: 'What? My chicken rice is not tasty?!' },
+    { text: '好吗？好啊！可是好吃吗？', english: 'OK? Sure! But is it tasty?' },
+  ],
+  carjack: [
+    { text: '上车？你想跟我一起兜风吗？', english: 'Get in? You want to come for a ride with me?' },
+    { text: '我已经在开车了啦！', english: "I'm already driving, lah!" },
+    { text: '停车？好，我停……然后呢？', english: 'Park? OK, I park… then what?' },
+  ],
+  bye: [
+    { text: '你好？我们刚才见过了！', english: 'Hello? We met already!' },
+    { text: '在见？写错字了啦！', english: 'Wrong 在, lah!' },
+  ],
 };
 
 const BUMP_LINES = [
@@ -146,6 +236,13 @@ export const BADGES: Record<string, Badge> = {
   woshou: { id: 'woshou', hanzi: '握手', pinyin: 'wòshǒu', english: 'shake hands', ability: 'Handshake' },
   che: { id: 'che', hanzi: '车', pinyin: 'chē', english: 'car', ability: 'Driving' },
   duibuqi: { id: 'duibuqi', hanzi: '对不起', pinyin: 'duìbuqǐ', english: 'sorry', ability: 'Apologising to police' },
+  xiexie: { id: 'xiexie', hanzi: '谢谢', pinyin: 'xièxie', english: 'thank you', ability: 'Thanking people' },
+  zainali: { id: 'zainali', hanzi: '在哪里', pinyin: 'zài nǎlǐ', english: 'where is…?', ability: 'Asking directions' },
+  duoshaoqian: { id: 'duoshaoqian', hanzi: '多少钱', pinyin: 'duōshao qián', english: 'how much?', ability: 'Shopping' },
+  qu: { id: 'qu', hanzi: '去', pinyin: 'qù', english: 'go to', ability: 'Taxi destinations' },
+  haochi: { id: 'haochi', hanzi: '好吃', pinyin: 'hǎochī', english: 'delicious', ability: 'Complimenting hawkers' },
+  xiache: { id: 'xiache', hanzi: '下车', pinyin: 'xià chē', english: 'get out of the car', ability: 'Taking cars' },
+  zaijian: { id: 'zaijian', hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye', ability: 'Saying goodbye' },
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -290,6 +387,33 @@ class Progression {
     this.emitStats();
     gameEvents.emit({ type: 'banner', text: '加油', sub: 'Left hanging! · -面子 face', tone: 'fail' });
     gameEvents.emit({ type: 'taunt', speaker, ...t });
+  }
+
+  private missionTeaseIdx = 0;
+
+  /** Wrong answer in a Chinatown errand: a mission-specific tease and -面子 face. */
+  missionWrong(mission: string, speaker: string) {
+    const lines = MISSION_TEASES[mission] ?? HANDSHAKE_TEASES;
+    const t = lines[this.missionTeaseIdx++ % lines.length];
+    this.face = clamp01(this.face - 0.12);
+    this.qi = clamp01(this.qi - 0.03);
+    this.emitStats();
+    gameEvents.emit({ type: 'banner', text: '加油', sub: 'Not quite! · -面子 face · try again', tone: 'fail' });
+    gameEvents.emit({ type: 'taunt', speaker, ...t });
+  }
+
+  /** Spend cash (e.g. paying the bak kwa uncle). */
+  spend(amount: number) {
+    this.money -= amount;
+    gameEvents.emit({ type: 'notify', title: `Paid $${amount} · 付钱 fùqián`, body: `Cash -$${amount}. The uncle wraps your bak kwa.`, hanzi: '钱' });
+  }
+
+  /** Finale: big banner plus a recap of every badge word. */
+  actComplete(act: string) {
+    const words = this.badges.map((b) => `${b.hanzi} ${b.english}`).join(' · ');
+    this.addXp(60);
+    gameEvents.emit({ type: 'banner', text: `${act} COMPLETE`, sub: `${this.badges.length} words learned  +60 XP`, tone: 'success' });
+    gameEvents.emit({ type: 'notify', title: `${act} COMPLETE · 走吧!`, body: `Words you learned: ${words}`, hanzi: '棒' });
   }
 
   clearStars() {
