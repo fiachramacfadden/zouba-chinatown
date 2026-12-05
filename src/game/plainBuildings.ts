@@ -232,17 +232,19 @@ function makeTextures() {
     canvasTex((g) => {
       g.fillStyle = '#e9e6df';
       g.fillRect(0, 0, TW, 10);
-      for (const x of [30, 98]) {
-        g.fillStyle = '#dedad1';
-        g.fillRect(x - 20, 22, 40, 98);
+      for (const x of [32, 96]) {
+        g.fillStyle = '#d8d3c8';
+        g.fillRect(x - 22, 18, 44, 110); // moulded surround
         g.fillStyle = shut;
-        g.fillRect(x - 16, 26, 32, 90);
-        g.fillStyle = 'rgba(0,0,0,0.28)';
-        for (let y = 30; y < 114; y += 5) g.fillRect(x - 14, y, 28, 2);
-        g.fillStyle = 'rgba(0,0,0,0.4)';
-        g.fillRect(x - 1, 26, 2, 90);
+        g.fillRect(x - 18, 22, 36, 100); // pair of louvred shutters
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let y = 26; y < 120; y += 4) g.fillRect(x - 16, y, 32, 2);
+        g.fillStyle = 'rgba(0,0,0,0.45)';
+        g.fillRect(x - 1, 22, 2, 100);
+        g.fillStyle = 'rgba(255,255,255,0.18)';
+        g.fillRect(x - 18, 22, 36, 6);
         g.fillStyle = '#ece8e0';
-        g.fillRect(x - 22, 118, 44, 6);
+        g.fillRect(x - 24, 124, 48, 6); // sill
       }
     });
   T.colGreen = colonial('#3f6b55');
@@ -252,14 +254,14 @@ function makeTextures() {
     // five-foot-way arcade: arched opening over a shaded walkway and glazed shopfront
     g.fillStyle = '#f0ede6';
     g.fillRect(0, 0, TW, TH);
-    g.fillStyle = '#4c4a46';
+    g.fillStyle = '#77726a';
     g.beginPath();
-    g.moveTo(14, TH);
-    g.lineTo(14, 52);
-    g.ellipse(TW / 2, 52, TW / 2 - 14, 30, 0, Math.PI, 0);
-    g.lineTo(TW - 14, TH);
+    g.moveTo(20, TH);
+    g.lineTo(20, 56);
+    g.ellipse(TW / 2, 56, TW / 2 - 20, 28, 0, Math.PI, 0);
+    g.lineTo(TW - 20, TH);
     g.fill();
-    glass(g, 28, 62, TW - 56, TH - 62, '#2f3236');
+    glass(g, 34, 70, TW - 68, TH - 70, '#3a3630');
     g.fillStyle = 'rgba(255,236,200,0.3)';
     g.fillRect(30, 80, TW - 60, TH - 80);
     g.fillStyle = '#d9d5cc';
@@ -279,19 +281,30 @@ function makeTextures() {
       // lit shop interior: shelves
       g.fillStyle = 'rgba(255,236,200,0.35)';
       g.fillRect(12, 70, TW - 24, TH - 70);
-      const cols = ['#c94a3a', '#e8b23a', '#3d7fb5', '#5aa05a', '#e3e0d6'];
-      for (let r = 0; r < 3; r++)
-        for (let c = 0; c < 8; c++) {
-          g.fillStyle = cols[Math.floor(hash(seed * 7 + r * 13 + c) * cols.length)];
-          g.fillRect(16 + c * 12, 78 + r * 18, 9, 12);
+      // dim shelving silhouettes and a few muted goods, then a sky reflection across the glass
+      for (let r = 0; r < 3; r++) {
+        g.fillStyle = 'rgba(40,36,30,0.45)';
+        g.fillRect(14, 76 + r * 22, TW - 28, 3);
+        for (let c = 0; c < 10; c++) {
+          const v = hash(seed * 7 + r * 13 + c);
+          if (v < 0.35) continue;
+          g.fillStyle = v < 0.6 ? 'rgba(170,120,90,0.55)' : v < 0.85 ? 'rgba(200,190,160,0.5)' : 'rgba(150,60,50,0.5)';
+          g.fillRect(16 + c * 10, 64 + r * 22, 7, 11);
         }
+      }
+      const rf = g.createLinearGradient(10, 52, TW - 10, TH);
+      rf.addColorStop(0, 'rgba(220,235,245,0.28)');
+      rf.addColorStop(0.5, 'rgba(220,235,245,0.0)');
+      rf.addColorStop(1, 'rgba(220,235,245,0.12)');
+      g.fillStyle = rf;
+      g.fillRect(10, 52, TW - 20, TH - 52);
       g.fillStyle = '#3f4347';
       g.fillRect(TW / 2 - 1, 52, 3, TH - 52);
     });
-  T.shopA = shop('#b8322a', '#f5e7b8', '#8a2a22', 1);
-  T.shopB = shop('#1f5a8c', '#ffffff', '#2c6aa0', 2);
-  T.shopC = shop('#f1e6c8', '#a2271f', '#3f7a52', 3);
-  T.shopD = shop('#2e6b48', '#f3e3b0', '#c9a23a', 4);
+  T.shopA = shop('#8e3a30', '#efe2c0', '#6b4a3a', 1);
+  T.shopB = shop('#2f4a63', '#e9edf0', '#56606a', 2);
+  T.shopC = shop('#ece4d0', '#7a2a22', '#4f6b58', 3);
+  T.shopD = shop('#1f1f1f', '#d8c48a', '#3a3a3a', 4);
   T.lobby = canvasTex((g) => {
     g.fillStyle = '#d9d5cb';
     g.fillRect(0, 0, TW, 18);

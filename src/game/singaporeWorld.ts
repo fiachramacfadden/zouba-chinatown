@@ -1065,9 +1065,18 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // the melted void decks, arcades and street clutter at their feet.
       const podiums = tallKept.filter((b) => Math.hypot(b.c[0], b.c[1]) <= PLAIN_RADIUS);
       for (const b of tallKept) erasePoly(ctxT, b.p, 3.0);
+      // Big complexes (Chinatown Complex, People's Park, Hong Lim) get a 4-storey shop / corridor
+      // podium: their scan is rough well above street level. Tiles there are cut below 16 m.
+      const ringArea2 = (r: [number, number][]) => {
+        let a = 0;
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+        return Math.abs(a / 2);
+      };
+      const bigPodium = (b: { p: [number, number][]; n?: string }) => ringArea2(b.p) > 2500 || /complex/i.test(b.n || '');
       for (const b of podiums) {
-        ctxT.fillStyle = '#555555';
-        ctxT.strokeStyle = '#555555';
+        const grey = bigPodium(b) ? '#aaaaaa' : '#555555';
+        ctxT.fillStyle = grey;
+        ctxT.strokeStyle = grey;
         ctxT.lineJoin = 'round';
         ctxT.lineWidth = 3.0 * 2 * pxPerMeter;
         ctxT.beginPath();
@@ -1077,7 +1086,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         ctxT.fill();
         ctxT.stroke();
       }
-      buildPlainBuildings(scene, podiums.map((b) => ({ p: b.p, h: 7.8, podium: true })));
+      buildPlainBuildings(scene, podiums.map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, c: b.c })));
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';

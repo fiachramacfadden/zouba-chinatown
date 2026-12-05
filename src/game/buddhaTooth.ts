@@ -25,17 +25,17 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
 // One bay (4 m wide x 4 m tall) of maroon wall with a red lattice window
 const wallTex = () =>
   canvasTex(256, 256, (c) => {
-    c.fillStyle = '#7a1414';
+    c.fillStyle = '#5f241b';
     c.fillRect(0, 0, 256, 256);
-    c.fillStyle = '#5c0e0e';
+    c.fillStyle = '#3e1a12';
     c.fillRect(0, 0, 14, 256);
     c.fillRect(242, 0, 14, 256);
-    c.fillStyle = '#c9a24a';
+    c.fillStyle = '#9c8456';
     c.fillRect(0, 0, 256, 6);
     // window
     c.fillStyle = '#2a0a06';
     c.fillRect(52, 52, 152, 150);
-    c.strokeStyle = '#c0281e';
+    c.strokeStyle = '#6e3322';
     c.lineWidth = 10;
     c.strokeRect(52, 52, 152, 150);
     c.lineWidth = 4;
@@ -45,21 +45,21 @@ const wallTex = () =>
     for (let y = 52 + 19; y < 202; y += 19) {
       c.beginPath(); c.moveTo(52, y); c.lineTo(204, y); c.stroke();
     }
-    c.fillStyle = '#d6b25a';
+    c.fillStyle = '#e8e0cc';
     c.fillRect(46, 204, 164, 8);
   });
 
-// Glazed dark green-grey roof tiles: rows of half-round tiles running down the slope
+// Glazed dark brown-grey roof tiles: rows of half-round tiles running down the slope
 const tileTex = () =>
   canvasTex(128, 128, (c) => {
-    c.fillStyle = '#22302a';
+    c.fillStyle = '#2a2320';
     c.fillRect(0, 0, 128, 128);
     for (let x = 0; x < 128; x += 16) {
       const g = c.createLinearGradient(x, 0, x + 16, 0);
-      g.addColorStop(0, '#2b3b34');
-      g.addColorStop(0.45, '#5a7060');
-      g.addColorStop(0.6, '#465a4c');
-      g.addColorStop(1, '#25342d');
+      g.addColorStop(0, '#332a26');
+      g.addColorStop(0.45, '#6a5c54');
+      g.addColorStop(0.6, '#54483f');
+      g.addColorStop(1, '#2a2220');
       c.fillStyle = g;
       c.fillRect(x + 2, 0, 12, 128);
     }
@@ -69,7 +69,7 @@ const tileTex = () =>
 
 const bracketTex = () =>
   canvasTex(256, 64, (c) => {
-    c.fillStyle = '#8e1a12';
+    c.fillStyle = '#62261b';
     c.fillRect(0, 0, 256, 64);
     for (let x = 0; x < 256; x += 64) {
       c.fillStyle = '#d4a52c';
@@ -405,13 +405,13 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   const mats: Record<string, THREE.Material> = {
     stone: weatherMaterial(new THREE.MeshStandardMaterial({ map: graniteSlabTexture(), color: '#f3efe6', roughness: 0.78 }), { streaks: 0.6 }),
     wall: weatherMaterial(new THREE.MeshStandardMaterial({ map: wallTex(), roughness: 0.8 }), { grime: 0.5, ground: 1.4 }),
-    roof: new THREE.MeshStandardMaterial({ color: '#3d5247', roughness: 0.4, metalness: 0.1 }),
+    roof: new THREE.MeshStandardMaterial({ color: '#4a403b', roughness: 0.4, metalness: 0.1 }),
     tiles: new THREE.MeshStandardMaterial({ map: tileTex(), roughness: 0.38, metalness: 0.12, side: THREE.DoubleSide }),
-    ridge: new THREE.MeshStandardMaterial({ color: '#26332d', roughness: 0.45, metalness: 0.1 }),
-    soffit: new THREE.MeshStandardMaterial({ color: '#7a1c14', roughness: 0.7, side: THREE.DoubleSide }),
+    ridge: new THREE.MeshStandardMaterial({ color: '#2e2724', roughness: 0.45, metalness: 0.1 }),
+    soffit: new THREE.MeshStandardMaterial({ color: '#58251a', roughness: 0.7, side: THREE.DoubleSide }),
     bracket: new THREE.MeshStandardMaterial({ map: bracketTex(), roughness: 0.7 }),
-    gold: new THREE.MeshStandardMaterial({ color: '#d9a62a', roughness: 0.3, metalness: 0.75, side: THREE.DoubleSide }),
-    red: new THREE.MeshStandardMaterial({ color: '#a3161a', roughness: 0.6 }),
+    gold: new THREE.MeshStandardMaterial({ color: '#b39257', roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide }),
+    red: new THREE.MeshStandardMaterial({ color: '#6c2619', roughness: 0.6 }),
     door: new THREE.MeshStandardMaterial({ map: doorTex(), roughness: 0.6 }),
     sign: new THREE.MeshStandardMaterial({ map: signTex(), roughness: 0.5, emissive: '#3a2a08', emissiveIntensity: 0.4 }),
     lantern: new THREE.MeshStandardMaterial({ color: '#e0261c', emissive: '#c2140c', emissiveIntensity: 0.8, roughness: 0.5 }),

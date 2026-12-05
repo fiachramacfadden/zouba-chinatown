@@ -957,6 +957,79 @@ export function buildStreetscape(
     scene.add(m);
   };
 
+  // ---- 9. Chinatown Food Street canopy over Smith Street (South Bridge Rd -> Trengganu St) ----
+  // Glass roof on white steel frames, held up by tall white columns with raking struts.
+  {
+    const smith = pedRoads.find((r) => r.n === 'Smith Street' && r.p.some(([x, z]) => Math.hypot(x + 47, z - 98) < 4));
+    if (smith) {
+      const pts = densify(smith.p, 3.0);
+      const frame: THREE.BufferGeometry[] = [];
+      const glass: THREE.BufferGeometry[] = [];
+      const hw = 4.7;
+      const yE = 10.6;
+      const yR = 11.6;
+      const bar = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, t: number) => {
+        const L = Math.hypot(bx - ax, by - ay, bz - az);
+        const g = new THREE.BoxGeometry(t, t, L);
+        const m = new THREE.Matrix4().lookAt(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz), new THREE.Vector3(0, 1, 0));
+        m.setPosition((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+        g.applyMatrix4(m);
+        frame.push(g);
+      };
+      let acc = 0;
+      let col = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[i];
+        const [x1, z1] = pts[i + 1];
+        const L = Math.hypot(x1 - x0, z1 - z0);
+        const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
+        // two glass slopes per segment
+        for (const sd of [-1, 1]) {
+          const g = new THREE.BufferGeometry();
+          const v = [
+            x0, yR, z0, x1, yR, z1, x1 + nx * hw * sd, yE, z1 + nz * hw * sd,
+            x0, yR, z0, x1 + nx * hw * sd, yE, z1 + nz * hw * sd, x0 + nx * hw * sd, yE, z0 + nz * hw * sd,
+          ];
+          g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+          g.computeVertexNormals();
+          glass.push(g);
+          // edge beam
+          bar(x0 + nx * hw * sd, yE, z0 + nz * hw * sd, x1 + nx * hw * sd, yE, z1 + nz * hw * sd, 0.22);
+        }
+        bar(x0, yR, z0, x1, yR, z1, 0.26);
+        // rafter at each panel joint
+        bar(x0 - nx * hw, yE, z0 - nz * hw, x0, yR, z0, 0.12);
+        bar(x0, yR, z0, x0 + nx * hw, yE, z0 + nz * hw, 0.12);
+        acc += L;
+        if (acc >= 15 || i === 0) {
+          acc = 0;
+          const sd = col++ % 2 ? 1 : -1;
+          const cx = x0 + nx * 3.4 * sd, cz = z0 + nz * 3.4 * sd;
+          const cg = new THREE.BoxGeometry(0.55, 8.6, 0.55);
+          cg.translate(cx, PAVE_Y + 4.3, cz);
+          frame.push(cg);
+          // tree-like raking struts to the roof
+          const top: [number, number, number] = [cx, PAVE_Y + 8.6, cz];
+          const tx = (z1 - z0) / L, tz = -(x1 - x0) / L; // along-street unit (rotated normal)
+          for (const [a, b] of [[2.6, 0], [-2.6, 0], [0, 1], [0, -1]] as [number, number][]) {
+            const ex = x0 + tz * -a + nx * (b > 0 ? hw * 0.9 : b < 0 ? -hw * 0.9 : 0);
+            const ez = z0 + tx * a + nz * (b > 0 ? hw * 0.9 : b < 0 ? -hw * 0.9 : 0);
+            const ey = b === 0 ? yR - 0.1 : yE + 0.1;
+            bar(top[0], top[1], top[2], ex, ey, ez, 0.16);
+          }
+        }
+      }
+      const fm = new THREE.Mesh(mergeGeometries(frame, false), new THREE.MeshStandardMaterial({ color: '#f1f2f0', roughness: 0.5, metalness: 0.2 }));
+      fm.castShadow = true;
+      scene.add(fm);
+      const gm = new THREE.Mesh(
+        mergeGeometries(glass, false),
+        new THREE.MeshStandardMaterial({ color: '#dceef2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+      );
+      scene.add(gm);
+    }
+  }
+
   return { onCarriageway, roadPoint, treeGrate };
 }
 

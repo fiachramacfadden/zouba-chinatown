@@ -438,18 +438,9 @@ const chambersBayTex = () =>
     const yy = (metres: number) => H - metres * m;
     c.fillStyle = '#f3f1ea';
     c.fillRect(0, 0, W, H);
-    // rusticated ground storey
-    c.fillStyle = '#e4e1d8';
-    c.fillRect(0, yy(4.6), W, 4.6 * m);
-    c.fillStyle = 'rgba(150,145,135,0.6)';
-    for (let y = yy(4.6); y < H; y += 22) c.fillRect(0, y, W, 2);
-    // arched opening
-    c.fillStyle = '#2c3a33';
-    c.beginPath();
-    c.moveTo(70, H); c.lineTo(70, yy(2.9)); c.arc(128, yy(2.9), 58, Math.PI, 0); c.lineTo(186, H);
-    c.fill();
-    c.fillStyle = 'rgba(190,210,205,0.35)';
-    for (let y = yy(3.4); y < H - 8; y += 14) c.fillRect(76, y, 104, 2);
+    // ground storey: plain base course
+    c.fillStyle = '#e6e3da';
+    c.fillRect(0, yy(0.9), W, 0.9 * m);
     // giant pilasters
     c.fillStyle = '#ffffff';
     c.fillRect(0, yy(15.2), 22, 10.6 * m);
@@ -458,14 +449,17 @@ const chambersBayTex = () =>
     c.fillRect(22, yy(15.2), 3, 10.6 * m);
     c.fillRect(W - 25, yy(15.2), 3, 10.6 * m);
     // upper windows
-    for (const f of [5.4, 8.7, 12.0]) {
+    // multi-pane casements with timber shutters folded back either side
+    for (const f of [1.6, 5.4, 8.7, 12.0]) {
       c.fillStyle = '#e2ded3';
-      c.fillRect(66, yy(f + 2.3), 124, 2.3 * m + 10);
-      c.fillStyle = '#2c3a33';
-      c.fillRect(74, yy(f + 2.2), 108, 2.1 * m);
-      c.fillStyle = 'rgba(180,205,215,0.5)';
-      c.fillRect(80, yy(f + 2.1), 46, 1.9 * m);
-      c.fillRect(132, yy(f + 2.1), 46, 1.9 * m);
+      c.fillRect(70, yy(f + 2.3), 116, 2.3 * m + 10);
+      c.fillStyle = '#5a4a36';
+      c.fillRect(48, yy(f + 2.1), 24, 2.0 * m);
+      c.fillRect(184, yy(f + 2.1), 24, 2.0 * m);
+      c.fillStyle = '#2a2f2c';
+      c.fillRect(78, yy(f + 2.2), 100, 2.1 * m);
+      c.fillStyle = 'rgba(200,215,220,0.55)';
+      for (let px = 82; px < 176; px += 24) for (let py = yy(f + 2.1); py < yy(f + 0.2); py += 26) c.fillRect(px, py, 20, 22);
     }
     // string course + cornice + parapet
     c.fillStyle = '#dcd8cc';
@@ -1214,10 +1208,12 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
         while (acc < L) {
           const t = acc / L;
           const x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
-          box(B.plaster, 1.0, 0.45, 0.5, x, WALL + 0.25, z, rot);
-          box(B.plaster, 0.32, 0.36, 0.3, x + Math.cos(rot) * 0.55, WALL + 0.62, z - Math.sin(rot) * 0.55, rot);
-          box(B.plaster, 0.3, 0.3, 0.3, x - Math.cos(rot) * 0.2, WALL + 0.6, z + Math.sin(rot) * 0.2, rot); // hump
-          acc += 3.5;
+          // reclining white bull with a red saddle cloth
+          box(B.plaster, 1.5, 0.62, 0.7, x, WALL + 0.31, z, rot);
+          box(B.redCoping, 0.6, 0.64, 0.74, x, WALL + 0.32, z, rot);
+          box(B.plaster, 0.42, 0.5, 0.4, x + Math.cos(rot) * 0.85, WALL + 0.85, z - Math.sin(rot) * 0.85, rot);
+          box(B.plaster, 0.4, 0.38, 0.42, x - Math.cos(rot) * 0.15, WALL + 0.78, z + Math.sin(rot) * 0.15, rot); // hump
+          acc += 5.0;
         }
         acc -= L;
       }

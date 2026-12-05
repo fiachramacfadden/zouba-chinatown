@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
+import { createPalmFrondTexture } from './pbrTextures';
 import {
   canvasTex,
   CN_FONT,
@@ -117,7 +118,7 @@ function corrugatedTex(): THREE.CanvasTexture {
   return canvasTex(256, 64, (g) => {
     for (let x = 0; x < 256; x++) {
       const k = 0.5 + 0.5 * Math.sin((x / 256) * Math.PI * 2 * 8);
-      const v = Math.round(150 + k * 70);
+      const v = Math.round(188 + k * 52);
       g.fillStyle = `rgb(${v},${v + 3},${v + 6})`;
       g.fillRect(x, 0, 1, 64);
     }
@@ -423,7 +424,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const orangeSteel = new THREE.MeshStandardMaterial({ color: '#c4581f', roughness: 0.62, metalness: 0.25 });
   const corrTex = corrugatedTex();
   corrTex.repeat.set(10, 1);
-  const zincMat = new THREE.MeshStandardMaterial({ map: corrTex, color: '#c9c6bf', roughness: 0.7, metalness: 0.12, side: THREE.DoubleSide });
+  const zincMat = new THREE.MeshStandardMaterial({ map: corrTex, color: '#eceae4', roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide });
+  // exterior dressing: cream plaster fascias/gables, dark-grey column plinths
+  const creamMat = new THREE.MeshStandardMaterial({ color: '#efe3c6', roughness: 0.78 });
+  const plinthMat = new THREE.MeshStandardMaterial({ color: '#4b4a48', roughness: 0.7 });
   const skylightMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#dff1ff', emissiveIntensity: 0.9, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
   const lampBodyMat = new THREE.MeshStandardMaterial({ color: '#ece4cf', roughness: 0.5 });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
@@ -539,11 +543,19 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       sh.lineTo(halfSpan, 0);
       sh.lineTo(0, RISE + 0.25);
       sh.closePath();
-      const gm = new THREE.Mesh(new THREE.ShapeGeometry(sh), zincMat);
+      const gm = new THREE.Mesh(new THREE.ShapeGeometry(sh), creamMat);
+      (gm.material as THREE.Material).side = THREE.DoubleSide;
       gm.position.set(bx, yb + 0.1, ez);
       mg.add(gm);
+      // orange rake trims along both gable edges
+      const rake = Math.hypot(halfSpan, RISE + 0.25);
+      const ra = Math.atan2(RISE + 0.25, halfSpan);
+      for (const sx of [-1, 1]) {
+        B.add(orangeSteel, new THREE.BoxGeometry(rake + 0.3, 0.32, 0.16), mat4(bx + (sx * halfSpan) / 2, yb + 0.1 + (RISE + 0.25) / 2 + 0.05, ez + Math.sign(ez) * 0.08, 0, 0, -sx * ra));
+      }
       // fascia board
-      B.add(orangeSteel, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.4, 0.12), mat4(bx, yb - 0.05, ez + Math.sign(ez) * 0.05));
+      B.add(creamMat, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.85, 0.16), mat4(bx, yb - 0.25, ez + Math.sign(ez) * 0.06));
+      B.add(orangeSteel, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.12, 0.2), mat4(bx, yb - 0.62, ez + Math.sign(ez) * 0.08));
     }
   }
   // lean-to perimeter walkway roofs
@@ -552,7 +564,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     const x1 = s * 20.4;
     for (let tz = -HALL_HALF_LEN; tz <= HALL_HALF_LEN + 0.01; tz += 6.1) {
       seg(orangeSteel, x0, yb, x1, yb - 0.7, tz, 0.16);
-      B.add(orangeSteel, new THREE.BoxGeometry(0.26, EAVE - 0.7, 0.26), mat4(s * 20.1, F + (EAVE - 0.7) / 2, tz));
+      B.add(orangeSteel, new THREE.BoxGeometry(0.4, EAVE - 0.7, 0.4), mat4(s * 20.1, F + (EAVE - 0.7) / 2, tz));
+      B.add(plinthMat, new THREE.BoxGeometry(0.5, 1.05, 0.5), mat4(s * 20.1, F + 0.52, tz));
     }
     const len = Math.hypot(x1 - x0, 0.7) + 0.4;
     const sheet = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, HALL_HALF_LEN * 2 + 1.2), zincMat);
@@ -561,8 +574,14 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     sheet.rotation.z = -s * -Math.atan2(0.7, 4.7);
     sheet.castShadow = true;
     mg.add(sheet);
-    B.add(orangeSteel, new THREE.BoxGeometry(0.14, 0.35, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 0.85, 0));
+    B.add(creamMat, new THREE.BoxGeometry(0.2, 0.8, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 1.0, 0));
+    B.add(orangeSteel, new THREE.BoxGeometry(0.24, 0.12, HALL_HALF_LEN * 2 + 1.2), mat4(s * 20.5, yb - 1.36, 0));
   }
+  // lean-to ends: cream fascia returns across the walkway ends
+  for (const s of [-1, 1]) for (const ez of [-HALL_HALF_LEN - 0.6, HALL_HALF_LEN + 0.6]) {
+    B.add(creamMat, new THREE.BoxGeometry(4.9, 0.8, 0.16), mat4(s * 18.05, yb - 1.0, ez));
+  }
+  buildMaxwellExterior(mg, B, { orangeSteel, creamMat, plinthMat, F, yb, halfLen: HALL_HALF_LEN });
 
   // pendant lamps + fans
   for (const bx of bays) {
@@ -1478,4 +1497,169 @@ export function buildMaxwellRailings(mg: THREE.Group) {
     }
   }
   B.flush(mg, false);
+}
+
+// ------------------------------------------------------------------
+// Exterior, from Street View of the real hall: cream square gateways on
+// orange columns with dark-grey plinths, globe lamps and the green
+// "Maxwell Food Centre" board; striped canvas blinds under the cream eave
+// fascia; terracotta walkway tiles; lawn planters with clipped hedges,
+// red ixora and Manila palms along the Maxwell Rd side.
+// ------------------------------------------------------------------
+function buildMaxwellExterior(
+  mg: THREE.Group,
+  B: Batch,
+  m: { orangeSteel: THREE.Material; creamMat: THREE.Material; plinthMat: THREE.Material; F: number; yb: number; halfLen: number }
+) {
+  const { orangeSteel, creamMat, plinthMat, F, yb, halfLen } = m;
+  const r = rand(4242);
+
+  // ---- striped canvas blinds hanging under the side fascia ----
+  {
+    const t = canvasTex(256, 64, (g) => {
+      for (let x = 0; x < 256; x += 32) {
+        g.fillStyle = '#d8c7a0';
+        g.fillRect(x, 0, 18, 64);
+        g.fillStyle = '#8a6a3e';
+        g.fillRect(x + 18, 0, 14, 64);
+      }
+      g.fillStyle = 'rgba(60,40,20,0.35)';
+      g.fillRect(0, 54, 256, 10);
+    });
+    const awnMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, side: THREE.DoubleSide });
+    const top = yb - 1.42;
+    const drop = 0.95;
+    for (const s of [-1, 1]) {
+      for (const [z0, z1] of [[-halfLen, -3.4], [3.4, halfLen]]) {
+        const L = z1 - z0;
+        const g = new THREE.PlaneGeometry(L, drop);
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (L / 2.2));
+        g.rotateY(Math.PI / 2);
+        g.translate(0, -drop / 2, 0);
+        g.rotateZ(s * 0.3);
+        B.add(awnMat, g, mat4(s * 20.62, top + 0.05, (z0 + z1) / 2));
+      }
+    }
+  }
+
+  // ---- terracotta walkway tiles in the perimeter corridors ----
+  {
+    const terra = canvasTex(256, 256, (g) => {
+      g.fillStyle = '#7a3a28';
+      g.fillRect(0, 0, 256, 256);
+      const rr = rand(91);
+      for (let y = 0; y < 4; y++)
+        for (let x = 0; x < 4; x++) {
+          const v = rr() * 18 - 9;
+          g.fillStyle = `rgb(${172 + v},${82 + v * 0.6},${58 + v * 0.4})`;
+          g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+        }
+    });
+    terra.repeat.set(1, 1);
+    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    for (const s of [-1, 1]) {
+      const w = 3.7;
+      const L = halfLen * 2;
+      const g = new THREE.PlaneGeometry(w, L);
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 1.2), uv.getY(i) * (L / 1.2));
+      g.rotateX(-Math.PI / 2);
+      B.add(tm, g, mat4(s * 17.75, F + 0.012, 0));
+    }
+  }
+
+  // ---- gateways ----
+  const signTex = canvasTex(1024, 256, (g) => {
+    g.fillStyle = '#2f6e3c';
+    g.fillRect(0, 0, 1024, 256);
+    g.strokeStyle = '#f3e6c4';
+    g.lineWidth = 10;
+    g.strokeRect(12, 12, 1000, 232);
+    g.fillStyle = '#f7efd9';
+    g.textAlign = 'center';
+    g.font = `bold 92px ${CN_FONT}`;
+    g.fillText('麦士威熟食中心', 512, 112);
+    g.font = 'italic bold 78px Georgia, "Times New Roman", serif';
+    g.fillText('Maxwell Food Centre', 512, 214);
+  });
+  const signMat = new THREE.MeshBasicMaterial({ map: signTex, color: '#e6e6e6' });
+  const globeMat = new THREE.MeshStandardMaterial({ color: '#fff8e6', emissive: '#ffe6a8', emissiveIntensity: 0.6, roughness: 0.3 });
+  const bracketMat = plinthMat;
+  // gateway centred at (cx, cz); 'axis' = direction the opening spans (local x or z); 'out' = outward normal sign
+  const gateway = (cx: number, cz: number, axis: 'x' | 'z', span: number, y0: number, out: number) => {
+    const H = 4.6;
+    const at = (u: number, y: number, n: number) => (axis === 'x' ? mat4(cx + u, y, cz + n * out) : mat4(cx + n * out, y, cz + u, 0, Math.PI / 2, 0));
+    for (const u of [-span / 2, span / 2]) {
+      B.add(plinthMat, new THREE.BoxGeometry(0.95, 1.35, 0.95), at(u, y0 + 0.675, 0));
+      B.add(orangeSteel, new THREE.BoxGeometry(0.78, H - 1.35, 0.78), at(u, y0 + 1.35 + (H - 1.35) / 2, 0));
+      B.add(creamMat, new THREE.BoxGeometry(1.02, 0.22, 1.02), at(u, y0 + H - 0.4, 0));
+      B.add(creamMat, new THREE.BoxGeometry(0.9, 0.3, 0.9), at(u, y0 + H - 0.15, 0));
+      // globe lamp on a short bracket, outward face
+      B.add(bracketMat, new THREE.BoxGeometry(0.08, 0.08, 0.45), at(u, y0 + 2.9, 0.62));
+      B.add(globeMat, new THREE.SphereGeometry(0.26, 14, 10), at(u, y0 + 2.9, 0.92));
+    }
+    // lintel with cornice and soffit
+    B.add(creamMat, new THREE.BoxGeometry(span + 1.5, 1.15, 1.0), at(0, y0 + H + 0.575, 0));
+    B.add(creamMat, new THREE.BoxGeometry(span + 1.8, 0.18, 1.25), at(0, y0 + H + 1.24, 0));
+    B.add(orangeSteel, new THREE.BoxGeometry(span + 1.52, 0.1, 1.04), at(0, y0 + H + 0.12, 0));
+    // green board standing on the lintel, both faces
+    const sw = Math.min(6.2, span + 1.0);
+    for (const f of [1, -1]) {
+      const pg = new THREE.PlaneGeometry(sw, sw / 4);
+      const mm = axis === 'x' ? mat4(cx, y0 + H + 1.33 + sw / 8, cz + out * 0.13 * f, 0, f > 0 === out > 0 ? 0 : Math.PI, 0) : mat4(cx + out * 0.13 * f, y0 + H + 1.33 + sw / 8, cz, 0, f > 0 === out > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+      B.add(signMat, pg, mm);
+    }
+    B.add(plinthMat, new THREE.BoxGeometry(axis === 'x' ? sw + 0.1 : 0.22, sw / 4 + 0.1, axis === 'x' ? 0.22 : sw + 0.1), at(0, y0 + H + 1.33 + sw / 8, 0));
+  };
+  gateway(0, halfLen + 8.6, 'x', 11.6, 0.0, 1); // NW forecourt, at the foot of the main steps
+  gateway(24.6, 0, 'z', 7.4, 0.0, 1); // Maxwell Rd side entrance
+  gateway(0, -halfLen - 1.8, 'x', 6.0, F, -1); // back entrance, on the platform edge
+
+  // ---- lawn planters, hedges, ixora and palms ----
+  const grass = new THREE.MeshStandardMaterial({ color: '#5f8f3a', roughness: 0.95 });
+  const kerb = new THREE.MeshStandardMaterial({ color: '#b9b4a8', roughness: 0.85 });
+  const hedge = new THREE.MeshStandardMaterial({ color: '#3f6a2a', roughness: 0.92 });
+  const ixora = new THREE.MeshStandardMaterial({ color: '#d8432c', roughness: 0.8 });
+  const bark = new THREE.MeshStandardMaterial({ color: '#8d8476', roughness: 0.95 });
+  const fronds = createPalmFrondTexture();
+  const frondMat = new THREE.MeshStandardMaterial({ map: fronds, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: '#cfe0b0' });
+  const palm = (x: number, z: number, h: number) => {
+    const trunk = new THREE.CylinderGeometry(0.13, 0.19, h, 7);
+    B.add(bark, trunk, mat4(x + 0, 0.3 + h / 2, z, (r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08));
+    B.add(hedge, new THREE.CylinderGeometry(0.24, 0.16, 0.6, 7), mat4(x, 0.3 + h + 0.1, z));
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 + r() * 0.4;
+      const g = new THREE.PlaneGeometry(2.9, 1.1);
+      g.translate(1.45, 0, 0);
+      g.rotateX(Math.PI / 2 - 0.25);
+      g.rotateZ(0.15 - r() * 0.55);
+      g.rotateY(a);
+      B.add(frondMat, g, mat4(x, 0.3 + h + 0.25, z));
+    }
+  };
+  const planter = (x0: number, x1: number, z0: number, z1: number, palms: number) => {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    B.add(kerb, new THREE.BoxGeometry(w, 0.32, d), mat4(cx, 0.16, cz));
+    B.add(grass, new THREE.BoxGeometry(w - 0.3, 0.04, d - 0.3), mat4(cx, 0.33, cz));
+    // clipped hedge along the outer edge with red ixora clumps
+    const hx = x1 - 0.7;
+    B.add(hedge, new THREE.BoxGeometry(1.0, 0.75, d - 0.8), mat4(hx, 0.7, cz));
+    for (let z = z0 + 1.0; z < z1 - 0.8; z += 1.6 + r()) {
+      B.add(ixora, new THREE.SphereGeometry(0.34, 7, 5), mat4(hx - 0.85, 0.48, z).multiply(new THREE.Matrix4().makeScale(1.3, 0.7, 1.1)));
+      B.add(hedge, new THREE.SphereGeometry(0.36, 7, 5), mat4(hx - 0.85, 0.44, z + 0.75).multiply(new THREE.Matrix4().makeScale(1.2, 0.8, 1.0)));
+    }
+    for (let i = 0; i < palms; i++) palm(x0 + 1.0 + r() * Math.max(0.2, w - 3.2), z0 + ((i + 0.5) / palms) * d + (r() - 0.5) * 1.5, 4.6 + r() * 2.2);
+  };
+  // Maxwell Rd side (local +x), either side of the side gateway
+  planter(23.6, 30.5, -36, -6.5, 4);
+  planter(23.6, 30.5, 6.5, 36, 4);
+  // Kadayanallur side (local -x): lawn strip with hedge on the street edge
+  {
+    const x0 = -27.5, x1 = -20.6;
+    B.add(kerb, new THREE.BoxGeometry(x1 - x0, 0.32, 66), mat4((x0 + x1) / 2, 0.16, 0));
+    B.add(grass, new THREE.BoxGeometry(x1 - x0 - 0.3, 0.04, 65.7), mat4((x0 + x1) / 2, 0.33, 0));
+    B.add(hedge, new THREE.BoxGeometry(1.0, 0.75, 65), mat4(x0 + 0.7, 0.7, 0));
+    for (let z = -30; z <= 30; z += 10) palm(x0 + 3.2 + r(), z + r() * 2, 4.8 + r() * 2);
+  }
 }
