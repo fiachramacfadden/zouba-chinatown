@@ -1136,7 +1136,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
 
         if (road.k === 'primary' || road.k === 'secondary' || road.n === 'South Bridge Road') {
-          const swGeo = createSidewalkFlanksGeometry(road.p, road.w + 0.55, 3.2, 0.115);
+          const swGeo = createSidewalkFlanksGeometry(road.p, road.w + 0.55, 3.2, 0.03);
           if (swGeo) sidewalkGeos.push(swGeo);
         }
 
@@ -1144,10 +1144,76 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         if (rGeo) asphaltGeos.push(rGeo);
 
         if (road.k === 'primary' || road.k === 'secondary' || road.n === 'South Bridge Road') {
-          const kGeo = createRoadKerbGeometry(road.p, road.w, 0.28, 0.12);
+          const dense: [number, number][] = [road.p[0]];
+          for (let i = 1; i < road.p.length; i++) {
+            const [x0, z0] = road.p[i - 1];
+            const [x1, z1] = road.p[i];
+            const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2.0));
+            for (let k = 1; k <= n; k++) dense.push([x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n]);
+          }
+          const kGeo = createRoadKerbGeometry(dense, road.w, 0.28, 0.12);
           if (kGeo) kerbGeos.push(kGeo);
         }
       }
+
+      // Carriageway cores (slightly narrower than each road) so kerbs from one road
+      // never run across another road's lanes at junctions.
+      const coreCanvas = document.createElement('canvas');
+      coreCanvas.width = MASK_RES;
+      coreCanvas.height = MASK_RES;
+      const coreCtx = coreCanvas.getContext('2d')!;
+      coreCtx.strokeStyle = '#ffffff';
+      coreCtx.lineCap = 'round';
+      coreCtx.lineJoin = 'round';
+      for (const road of data.roads) {
+        if (road.k === 'pedestrian' || road.p.length < 2) continue;
+        coreCtx.lineWidth = Math.max(1, (road.w - 1.1) * pxPerMeter);
+        coreCtx.beginPath();
+        coreCtx.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
+        for (let i = 1; i < road.p.length; i++) coreCtx.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
+        coreCtx.stroke();
+      }
+      const coreImg = coreCtx.getImageData(0, 0, MASK_RES, MASK_RES).data;
+      const onCarriageway = (x: number, z: number) => {
+        const px = Math.floor(toPxX(x));
+        const py = Math.floor(toPxY(z));
+        if (px < 0 || py < 0 || px >= MASK_RES || py >= MASK_RES) return false;
+        return coreImg[(py * MASK_RES + px) * 4] > 100;
+      };
+      const dropOnRoad = (geo: THREE.BufferGeometry): THREE.BufferGeometry => {
+        const g = geo.index ? geo.toNonIndexed() : geo;
+        const pos = g.attributes.position;
+        const keep: number[] = [];
+        const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+        for (let t = 0; t < pos.count; t += 3) {
+          a.fromBufferAttribute(pos, t);
+          b.fromBufferAttribute(pos, t + 1);
+          c.fromBufferAttribute(pos, t + 2);
+          let hit = false;
+          for (let k = 0; k <= 8 && !hit; k++) {
+            const u = k / 8;
+            for (const [p0, p1] of [[a, b], [b, c], [c, a]] as const) {
+              if (onCarriageway(p0.x + (p1.x - p0.x) * u, p0.z + (p1.z - p0.z) * u)) {
+                hit = true;
+                break;
+              }
+            }
+          }
+          if (!hit) keep.push(t);
+        }
+        const out = new THREE.BufferGeometry();
+        for (const name of Object.keys(g.attributes)) {
+          const src = g.attributes[name] as THREE.BufferAttribute;
+          const arr = new (src.array.constructor as any)(keep.length * 3 * src.itemSize);
+          keep.forEach((t, i) => {
+            for (let v = 0; v < 3; v++)
+              for (let e = 0; e < src.itemSize; e++) arr[(i * 3 + v) * src.itemSize + e] = src.array[(t + v) * src.itemSize + e];
+          });
+          out.setAttribute(name, new THREE.BufferAttribute(arr, src.itemSize));
+        }
+        return out;
+      };
+      for (let i = 0; i < kerbGeos.length; i++) kerbGeos[i] = dropOnRoad(kerbGeos[i]);
 
       const kerbTex = createWeatheredLtaKerbTexture();
 
@@ -1295,7 +1361,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (const latOff of [-1.85, 1.85]) {
           const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 4.0), ltaWhite);
           dash.rotation.x = -Math.PI / 2;
-          dash.rotation.z = -s.heading;
+          dash.rotation.z = s.heading;
           dash.position.set(s.x + nx * latOff, 0.053, s.z + nz * latOff);
           scene.add(dash);
         }
@@ -1304,7 +1370,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           for (const gOff of [5.15, 5.32]) {
             const yl = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 10.8), ltaYellow);
             yl.rotation.x = -Math.PI / 2;
-            yl.rotation.z = -s.heading;
+            yl.rotation.z = s.heading;
             yl.position.set(s.x + nx * side * gOff, 0.052, s.z + nz * side * gOff);
             scene.add(yl);
           }
