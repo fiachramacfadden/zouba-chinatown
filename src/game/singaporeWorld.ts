@@ -790,7 +790,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
 
       // A: the photogrammetry is only cleared along the streets and plazas the player uses
-      // (carriageway + footpaths + 5 m). Block interiors, yards and construction sites keep their
+      // (carriageway + 20 m either side). Block interiors, yards and construction sites keep their
       // tiles whole: clipping them at an arbitrary line left sliced trees and cranes floating.
       ctxA.fillStyle = '#ffffff';
       ctxA.fillRect(0, 0, MASK_RES, MASK_RES);
@@ -799,7 +799,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       ctxA.lineJoin = 'round';
       for (const road of data.roads) {
         if (road.p.length < 2) continue;
-        ctxA.lineWidth = (road.w + 10.0) * pxPerMeter;
+        ctxA.lineWidth = (road.w + 40.0) * pxPerMeter;
         ctxA.beginPath();
         ctxA.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
         for (let i = 1; i < road.p.length; i++) ctxA.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
@@ -969,6 +969,23 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // slices facades into floating ribbons. Keep a generous pad, then hand the cores of any
       // neighbouring procedural shophouses back to the clip, then re-assert the tall cores.
       for (const b of tallKept) paintPoly(ctxA, b.p, 4.5);
+      // The outer band of that pad (beyond 3 m) only keeps tiles above 9 m (G = mid-grey): the
+      // upper facades that lean out stay whole, the street trees and awnings at their feet go.
+      const { ctx: ctxT } = makeMaskCanvas();
+      for (const b of tallKept) {
+        if (b.p.length < 3) continue;
+        ctxT.fillStyle = '#808080';
+        ctxT.strokeStyle = '#808080';
+        ctxT.lineJoin = 'round';
+        ctxT.lineWidth = 4.5 * 2 * pxPerMeter;
+        ctxT.beginPath();
+        ctxT.moveTo(toPxX(b.p[0][0]), toPxY(b.p[0][1]));
+        for (let i = 1; i < b.p.length; i++) ctxT.lineTo(toPxX(b.p[i][0]), toPxY(b.p[i][1]));
+        ctxT.closePath();
+        ctxT.fill();
+        ctxT.stroke();
+      }
+      for (const b of tallKept) erasePoly(ctxT, b.p, 3.0);
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -995,12 +1012,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgG = ctxG.getImageData(0, 0, MASK_RES, MASK_RES).data;
+      const imgT = ctxT.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgB = ctxB.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgA = ctxA.getImageData(0, 0, MASK_RES, MASK_RES).data;
       for (let p = 0; p < MASK_RES * MASK_RES; p++) {
         const i4 = p * 4;
         maskData[i4] = imgR[i4];
-        maskData[i4 + 1] = imgG[i4];
+        maskData[i4 + 1] = Math.max(imgG[i4], imgT[i4]);
         maskData[i4 + 2] = imgB[i4];
         maskData[i4 + 3] = imgA[i4];
       }
