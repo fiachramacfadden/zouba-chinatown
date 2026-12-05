@@ -71,6 +71,7 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 | broadleaf_atlas.png | LeafSet024, LeafSet014 | angsana, sea apple and young roadside trees |
 | tembusu_atlas.png | LeafSet022 | tembusu |
 | shrubmix_atlas.png | LeafSet024, LeafSet022, LeafSet004, LeafSet015 | kerbside shrub belts (dark greens, occasional red-leaf patches) |
+| bougainvillea_atlas.png | LeafSet004, LeafSet024 (bracts drawn procedurally) | bougainvillea on the People's Park pavilion roof |
 
 ## Singaporean crowd and player (public/models/rb/*)
 - Avatars and animations from **Microsoft Rocketbox** (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation.

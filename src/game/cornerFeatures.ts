@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clayRoofMaterial, plasterize } from './facadeKit';
 
 // Distinctive corner buildings the generic shophouse kit can't express. The Working Capitol
 // (Telok Ayer St / Boon Tat St): a white 1930s art deco block with a rounded corner drum,
@@ -71,5 +72,120 @@ export function buildCornerFeatures(): THREE.Group {
       add(new THREE.BoxGeometry(len, 1.0, 0.1), white, sx + nx * 0.42, y + 0.66, sz + nz * 0.42, ry);
     }
   }
+  g.add(buildYaKun());
+  return g;
+}
+
+/** OSM outline of the Ya Kun Kaya Toast building, Erskine Rd (the shophouse layer skips it). */
+export const YAKUN_RING: [number, number][] = [[-65.91, 28.28], [-63.0, 24.15], [-38.82, 41.5], [-41.38, 45.58]];
+
+// Ya Kun Kaya Toast, Erskine Rd: a plain grey rendered two-storey block under a pitched roof with
+// gable ends, small white louvred windows, the name painted on the wall in red script and a small
+// red clay-tile hood over the single street door. No arcade or five-foot way.
+function buildYaKun(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'yakun';
+  const [A, B, C, D] = YAKUN_RING;
+  const EAVE = 8.8, RIDGE = 11.4;
+  const wallMat = plasterize(new THREE.MeshStandardMaterial({ color: new THREE.Color('#8f9395'), roughness: 0.92, side: THREE.DoubleSide }), { streaks: 0.5, base: 0.6 });
+  const pos: number[] = [];
+  const quad = (p: number[][]) => { for (const k of [0, 1, 2, 0, 2, 3]) pos.push(...p[k]); };
+  const tri = (p: number[][]) => { for (const k of [0, 1, 2]) pos.push(...p[k]); };
+  const ring = [A, B, C, D];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % 4];
+    quad([[ax, 0, az], [bx, 0, bz], [bx, EAVE, bz], [ax, EAVE, az]]);
+  }
+  const mAB = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], mCD = [(C[0] + D[0]) / 2, (C[1] + D[1]) / 2];
+  // gable ends (short sides A-B and C-D)
+  tri([[A[0], EAVE, A[1]], [B[0], EAVE, B[1]], [mAB[0], RIDGE, mAB[1]]]);
+  tri([[C[0], EAVE, C[1]], [D[0], EAVE, D[1]], [mCD[0], RIDGE, mCD[1]]]);
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  wg.computeVertexNormals();
+  const wm = new THREE.Mesh(wg, wallMat);
+  wm.castShadow = wm.receiveShadow = true;
+  g.add(wm);
+  // roof: two slopes with a small overhang, clay tiles
+  const o = 0.35;
+  const ext = (p: number[], q: number[], k: number) => [p[0] + (p[0] - q[0]) * k, p[1] + (p[1] - q[1]) * k];
+  const rpos: number[] = [], ruv: number[] = [];
+  const slope = (e0: number[], e1: number[], r0: number[], r1: number[]) => {
+    const pts = [[e0[0], EAVE - 0.15, e0[1]], [e1[0], EAVE - 0.15, e1[1]], [r1[0], RIDGE + 0.05, r1[1]], [r0[0], RIDGE + 0.05, r0[1]]];
+    const L = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), H = Math.hypot(r0[0] - e0[0], RIDGE - EAVE, r0[1] - e0[1]);
+    const uv = [[0, 0], [L / 2, 0], [L / 2, H / 2], [0, H / 2]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { rpos.push(...pts[k]); ruv.push(...uv[k]); }
+  };
+  const lenAxis = Math.hypot(mCD[0] - mAB[0], mCD[1] - mAB[1]);
+  const k = o / lenAxis;
+  const rA = ext(mAB, mCD, k), rD = ext(mCD, mAB, k);
+  const Ae = ext(A, D, k), Be = ext(B, C, k), Ce = ext(C, B, k), De = ext(D, A, k);
+  const out = (p: number[], m: number[]) => { const dx = p[0] - m[0], dz = p[1] - m[1], l = Math.hypot(dx, dz); return [p[0] + (dx / l) * o, p[1] + (dz / l) * o]; };
+  slope(out(Be, rA), out(Ce, rD), rA, rD);
+  slope(out(De, rD), out(Ae, rA), rD, rA);
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3));
+  rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
+  rg.computeVertexNormals();
+  const roofMat = clayRoofMaterial().clone();
+  roofMat.side = THREE.DoubleSide;
+  const rm = new THREE.Mesh(rg, roofMat);
+  rm.castShadow = rm.receiveShadow = true;
+  g.add(rm);
+
+  // street face B->C (faces Erskine Rd): door, windows, painted name
+  const ux = (C[0] - B[0]), uz = (C[1] - B[1]), L = Math.hypot(ux, uz);
+  const rx = ux / L, rz = uz / L, nx = rz, nz = -rx; // outward normal (south-east)
+  const at = (s: number, t = 0): [number, number] => [B[0] + rx * s + nx * t, B[1] + rz * s + nz * t];
+  const ry = Math.atan2(rx, rz) - Math.PI / 2;
+  const box = (w: number, h: number, d: number, s: number, y: number, t: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const [x, z] = at(s, t);
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  const louvre = new THREE.MeshStandardMaterial({ color: new THREE.Color('#f1f1ec'), roughness: 0.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color('#2b2a28'), roughness: 0.8 });
+  const timber = new THREE.MeshStandardMaterial({ color: new THREE.Color('#efefe9'), roughness: 0.6 });
+  const tileMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#a8442e'), roughness: 0.7 });
+  const trim = new THREE.MeshStandardMaterial({ color: new THREE.Color('#e9e9e4'), roughness: 0.8 });
+  // the door sits in front of the Ya Kun unit (game unit -44.9, 37.2)
+  const sDoor = (-44.9 - B[0]) * rx + (37.2 - B[1]) * rz;
+  box(1.3, 2.5, 0.12, sDoor, 1.25, -0.02, dark);
+  box(1.15, 2.35, 0.06, sDoor, 1.2, 0.03, timber);
+  for (const sx of [-0.72, 0.72]) box(0.12, 2.7, 0.1, sDoor + sx, 1.35, 0.04, trim);
+  // red clay-tile door hood on two brackets
+  const hood = box(1.9, 0.12, 0.75, sDoor, 2.95, 0.38, tileMat);
+  hood.rotation.x = 0;
+  for (let i = 0; i < 9; i++) box(0.12, 0.08, 0.78, sDoor - 0.88 + i * 0.22, 3.05, 0.38, tileMat);
+  for (const sx of [-0.8, 0.8]) box(0.08, 0.45, 0.6, sDoor + sx, 2.7, 0.3, trim);
+  // small louvred windows on both storeys
+  const win = (s: number, y: number, w = 0.8, h = 1.05) => {
+    box(w + 0.16, h + 0.16, 0.06, s, y, 0.02, trim);
+    const lv = box(w, h, 0.08, s, y, 0.05, louvre);
+    for (let i = 0; i < 9; i++) box(w - 0.06, 0.025, 0.03, s, y - h / 2 + (i + 0.5) * (h / 9), 0.1, dark).scale.set(1, 0.6, 1);
+    return lv;
+  };
+  for (const s of [sDoor - 3.2, sDoor + 6.5, sDoor + 12, sDoor - 9, sDoor - 15]) if (s > 1 && s < L - 1) win(s, 1.7);
+  for (const s of [sDoor + 2.4, sDoor + 7.5, sDoor - 4.5, sDoor - 11]) if (s > 1 && s < L - 1) win(s, 6.2, 1.0, 1.3);
+  // the name, painted on the wall in red script
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 192;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#a3262a';
+  ctx.font = 'italic 112px "Snell Roundhand","Brush Script MT","Apple Chancery",Georgia,serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Ya Kun Kaya Toast', 24, 96);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.05), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false }));
+  const [sx, sz] = at(sDoor - 3.6, 0.03);
+  sign.position.set(sx, 5.4, sz);
+  sign.rotation.y = Math.atan2(nx, nz);
+  g.add(sign);
   return g;
 }

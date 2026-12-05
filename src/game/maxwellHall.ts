@@ -24,8 +24,8 @@ import {
 // orange-painted steel trusses under silver corrugated zinc with ridge skylights,
 // cream cylinder pendant lamps and white ceiling fans, narrow ~2.9 m stalls packed
 // side by side with rounded lightbox signboards (or grey roller shutters when closed),
-// beige floor tiles with terracotta bands, and two columns of orange tables on black
-// pedestals with yellow/blue stools down each aisle.
+// brown quarry floor tiles with darker aisle bands, and two columns of small grey laminate tables on black
+// pedestals with blue/teal stools down each aisle.
 
 export interface MaxwellStallConfig {
   side: -1 | 1;
@@ -228,15 +228,15 @@ function ceramicWallTex(): THREE.CanvasTexture {
   });
 }
 
-/** Round-table top (Street View, Maxwell interior): dark green laminate, scuffed and faded. */
+/** Round-table top (Street View, Maxwell interior): white / light-grey laminate, scuffed. */
 function tableTopTex(): THREE.CanvasTexture {
   return canvasTex(512, 512, (g) => {
-    g.fillStyle = '#2f6a4c';
+    g.fillStyle = '#dedcd6';
     g.fillRect(0, 0, 512, 512);
     const r = rand(77);
     for (let i = 0; i < 4000; i++) {
-      const v = Math.floor(r() * 50);
-      g.fillStyle = `rgba(${30 + v},${90 + v},${62 + v},0.35)`;
+      const v = Math.floor(r() * 40);
+      g.fillStyle = `rgba(${190 + v},${188 + v},${182 + v},0.35)`;
       g.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2);
     }
     g.lineCap = 'round';
@@ -554,8 +554,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   // stall-block end walls: glazed 150 mm tiles at real scale
   const endTile = (w: number) => {
     const t = ceramicWallTex();
-    t.repeat.set((w + 0.1) / 0.6, 3.4 / 0.6);
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, envMapIntensity: 0.7 });
+    t.repeat.set((w + 0.1) / 0.6, 2.3 / 0.6);
+    return new THREE.MeshStandardMaterial({ map: t, color: '#e8d9b8', roughness: 0.3, envMapIntensity: 0.6 });
   };
   const stallCeilMat = new THREE.MeshStandardMaterial({ color: '#c9c6bd', roughness: 0.85, envMapIntensity: 0.5 });
   const wTile = whiteTileTex();
@@ -596,19 +596,30 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
   const tableMat = new THREE.MeshStandardMaterial({ map: tableTopTex(), roughness: 0.42 });
-  const stoolYellow = new THREE.MeshStandardMaterial({ color: '#f2c12e', roughness: 0.42 });
-  const stoolBlue = new THREE.MeshStandardMaterial({ color: '#1f73b7', roughness: 0.42 });
-  const stoolRed = new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.42 });
+  const tableEdge = new THREE.MeshStandardMaterial({ color: '#6b4426', roughness: 0.5, side: THREE.DoubleSide });
+  // Street View interior: the stools are blue / teal plastic throughout
+  const stoolYellow = new THREE.MeshStandardMaterial({ color: '#2b93b5', roughness: 0.4 });
+  const stoolBlue = new THREE.MeshStandardMaterial({ color: '#2a6fae', roughness: 0.4 });
+  const stoolRed = new THREE.MeshStandardMaterial({ color: '#2f9ea0', roughness: 0.4 });
   const plateMat = new THREE.MeshStandardMaterial({ color: '#fbfbfb', roughness: 0.25 });
+  const provTable = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.5, metalness: 0.4 });
+  const provBlue = new THREE.MeshStandardMaterial({ color: '#2a4fa0', roughness: 0.5 });
+  const provBag = new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: 0.3, transparent: true, opacity: 0.85 });
+  const provCarton = new THREE.MeshStandardMaterial({ color: '#b68a5a', roughness: 0.9 });
+  const provCartonW = new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.85 });
+  const provJar = new THREE.MeshStandardMaterial({ color: '#d9a35a', roughness: 0.25, transparent: true, opacity: 0.8 });
+  const provLidR = new THREE.MeshStandardMaterial({ color: '#c62a22', roughness: 0.4 });
+  const provLidG = new THREE.MeshStandardMaterial({ color: '#2e8a3e', roughness: 0.4 });
+  const provBack = new THREE.MeshStandardMaterial({ color: '#8a7a62', roughness: 0.8 });
   const trayMat = new THREE.MeshStandardMaterial({ color: '#1f5fa8', roughness: 0.5 });
   const riceMat = new THREE.MeshStandardMaterial({ color: '#f6f0dc', roughness: 0.8 });
   const chickenMat = new THREE.MeshStandardMaterial({ color: '#f1d08a', roughness: 0.5 });
   const duckMat = new THREE.MeshStandardMaterial({ color: '#7e2a12', roughness: 0.35 });
   const wokMat = new THREE.MeshStandardMaterial({ color: '#1a1714', metalness: 0.7, roughness: 0.4 });
 
-  const beige = floorTileTex([222, 205, 172], '#b9a98c', 3);
+  const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
   beige.repeat.set(39.2 / 1.2, (HALL_HALF_LEN * 2) / 1.2);
-  const terra = floorTileTex([168, 74, 52], '#7e3a28', 5);
+  const terra = floorTileTex([172, 128, 92], '#634631', 5);
   terra.repeat.set(5.0 / 1.2, 64 / 1.2);
 
   // ---------------- Floors ----------------
@@ -744,15 +755,18 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       }
     }
     for (let fz = -HALL_HALF_LEN + 3; fz < HALL_HALF_LEN - 2; fz += 6.1) {
-      for (const dx of [-4.6, 4.6]) {
-        B.add(fanWhite, new THREE.CylinderGeometry(0.025, 0.025, 0.7, 6), mat4(bx + dx, yb - 0.35, fz));
+      // Street View: the white fans hang over the seating aisles, two abreast
+      for (const dx of [-1.4, 1.4]) {
+        const fx = Math.sign(bx) * AISLE_CENTER + dx;
+        const fzz = fz + (dx > 0 ? 3.05 : 0);
+        B.add(fanWhite, new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), mat4(fx, yb - 0.75, fzz));
         const hub = new THREE.Group();
-        hub.position.set(bx + dx, yb - 0.72, fz);
+        hub.position.set(fx, yb - 1.52, fzz);
         hub.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 12), fanWhite));
         for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.015, 0.13), fanWhite);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.016, 0.16), fanWhite);
           const a = (b * Math.PI * 2) / 3;
-          blade.position.set(Math.cos(a) * 0.42, 0, -Math.sin(a) * 0.42);
+          blade.position.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
           blade.rotation.y = a;
           blade.rotation.x = 0.12;
           hub.add(blade);
@@ -970,8 +984,12 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const unit = hero ? hero.unit : `#01-${String(unitNo).padStart(2, '0')}`;
         unitNo++;
         const key = `${row.frontX}:${lz.toFixed(2)}`;
-        const closed = !hero && closedKeys.has(key);
-        const def: StallDef = hero ? heroStallDef(hero) : closed ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
+        const spare = !hero && closedKeys.has(key);
+        const def: StallDef = hero ? heroStallDef(hero) : spare ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
+        // Street View at lunch: nearly every unit trades; of the spare units ~1 in 6 is shuttered
+        // and some are provision shops, the rest open with their own menu
+        const closed = spare && closedIdx % 6 === 1;
+        const provision = spare && (closedIdx % 6 === 3 || closedIdx % 6 === 5);
         const seed = unitNo * 13 + (row.frontX > 0 ? 7 : 0);
 
         // shell: pilasters, side + back walls, ceiling
@@ -1003,6 +1021,39 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         face.applyMatrix4(signM.clone().multiply(mat4(0, 0, 0.005)));
         mg.add(face);
 
+        if (provision) {
+          // provision / biscuit shop (Street View: Hock Kee Biscuit): the shutter is up and the
+          // front is crowded with wire racks of bagged biscuits, plastic jars and cartons
+          P(new THREE.BoxGeometry(SLOT_W - 0.4, 0.8, 0.7), provTable, 0, 0.4, 0.05);
+          P(new THREE.BoxGeometry(SLOT_W - 0.3, 0.05, 0.78), provBlue, 0, 0.82, 0.05);
+          const rr = rand(seed * 7 + 3);
+          for (let i = 0; i < 7; i++) {
+            const x = -1.1 + i * 0.37;
+            P(new THREE.BoxGeometry(0.3, 0.24 + rr() * 0.1, 0.22), provBag, x, 0.97, 0.05 + (rr() - 0.5) * 0.2, 0, (rr() - 0.5) * 0.4, 0);
+          }
+          for (let i = 0; i < 6; i++) {
+            const x = -1.15 + i * 0.46 + rr() * 0.1;
+            const h = 0.3 + rr() * 0.3;
+            P(new THREE.BoxGeometry(0.42, h, 0.4), rr() < 0.5 ? provCarton : provCartonW, x, h / 2, 0.62 + rr() * 0.15, 0, (rr() - 0.5) * 0.3, 0);
+          }
+          // tiered wire rack of plastic jars behind the table
+          for (let t = 0; t < 4; t++) {
+            const y = 1.0 + t * 0.38;
+            const z = -0.45 - t * 0.12;
+            P(new THREE.BoxGeometry(SLOT_W - 0.6, 0.02, 0.32), stainless, 0, y, z);
+            for (let j = 0; j < 7; j++) {
+              const x = -1.05 + j * 0.35;
+              P(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 10), provJar, x, y + 0.13, z);
+              P(new THREE.CylinderGeometry(0.105, 0.105, 0.04, 10), j % 3 === 0 ? provLidG : provLidR, x, y + 0.27, z);
+            }
+          }
+          // bagged goods hanging from a rail under the signboard
+          P(new THREE.CylinderGeometry(0.015, 0.015, SLOT_W - 0.4, 6).rotateZ(Math.PI / 2), stainless, 0, 2.75, 0.0);
+          for (let j = 0; j < 8; j++) P(new THREE.BoxGeometry(0.22, 0.4 + rr() * 0.15, 0.06), provBag, -1.15 + j * 0.33, 2.45, 0.0, 0, (rr() - 0.5) * 0.5, 0);
+          P(new THREE.BoxGeometry(SLOT_W - 0.4, 2.0, 0.05), provBack, 0, 1.4, -2.4);
+          for (let t = 0; t < 4; t++) P(new THREE.BoxGeometry(SLOT_W - 0.5, 0.3, 0.4), t % 2 ? provCarton : provBag, 0, 0.6 + t * 0.5, -2.15);
+          continue;
+        }
         if (closed) {
           const sh = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W - 0.3, 3.0), shutterMat);
           sh.applyMatrix4(base.clone().multiply(mat4(0, 1.5, -0.12)));
@@ -1338,13 +1389,19 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       for (const zs of [-1, 1]) {
         for (const z of [zs * endZ, zs * (MX_ROW_START - 0.05)]) {
           const facing = Math.sign(z) || 1;
-          B.add(endMat, new THREE.BoxGeometry(w + 0.1, 3.4, 0.12), mat4(cx, F + 1.7, z));
-          const nPosters = w > 4 ? 2 : 1;
+          // Street View: block ends read as stall fronts, not bare tile: stainless counter with
+          // a glass display, warm beige tile above carrying the menu photo panels
+          B.add(endMat, new THREE.BoxGeometry(w + 0.1, 2.3, 0.12), mat4(cx, F + 2.25, z));
+          B.add(pilasterMat, new THREE.BoxGeometry(w + 0.1, 1.1, 0.5), mat4(cx, F + 0.55, z + facing * 0.2));
+          B.add(glassMat, new THREE.BoxGeometry(w - 0.6, 0.42, 0.4), mat4(cx, F + 1.32, z + facing * 0.22));
+          B.add(pilasterMat, new THREE.BoxGeometry(w - 0.5, 0.03, 0.44), mat4(cx, F + 1.54, z + facing * 0.22));
+          const nPosters = w > 4 ? 3 : 1;
           for (let k = 0; k < nPosters; k++) {
-            const px = cx + (nPosters === 2 ? (k === 0 ? -1.6 : 1.6) : 0);
-            B.add(blackIron, new THREE.BoxGeometry(2.3, 1.0, 0.05), mat4(px, F + 2.0, z + facing * 0.08));
-            const poster = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), menuVariants[pi++ % menuVariants.length]);
-            poster.position.set(px, F + 2.0, z + facing * 0.115);
+            const px = cx + (nPosters === 3 ? (k - 1) * Math.min(2.4, (w - 0.2) / 3) : 0);
+            const pw = nPosters === 3 ? Math.min(2.3, (w - 0.2) / 3 - 0.1) : 2.3;
+            B.add(blackIron, new THREE.BoxGeometry(pw, pw * 0.43, 0.05), mat4(px, F + 2.35, z + facing * 0.08));
+            const poster = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.1, pw * 0.43 - 0.1), menuVariants[pi++ % menuVariants.length]);
+            poster.position.set(px, F + 2.35, z + facing * 0.115);
             poster.rotation.y = facing > 0 ? 0 : Math.PI;
             mg.add(poster);
           }
@@ -1510,7 +1567,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const tx = ac + col;
           const tz = half * (k0 + k * 2.5);
           out.maxwellTables.push({ lx: tx, lz: tz });
-          B.add(tableMat, new THREE.CylinderGeometry(0.6, 0.6, 0.045, 24), mat4(tx, F + 0.74, tz));
+          B.add(tableMat, new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24), mat4(tx, F + 0.745, tz));
+          B.add(tableEdge, new THREE.CylinderGeometry(0.485, 0.485, 0.035, 24, 1, true), mat4(tx, F + 0.745, tz));
           B.add(blackIron, new THREE.CylinderGeometry(0.05, 0.05, 0.72, 8), mat4(tx, F + 0.37, tz));
           B.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, Math.PI / 4, 0));
           B.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, -Math.PI / 4, 0));

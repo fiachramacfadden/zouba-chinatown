@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
-import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
+import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
@@ -548,6 +548,8 @@ export function buildShophouseLayer(
     if (b.s !== 'shophouse' && Math.hypot(cx + 31.7, cz + 2.2) < 3) continue;
     const ring = cleanRing(b.p);
     if (ring.length < 3) continue;
+    // Ya Kun Kaya Toast (Erskine Rd) is a plain gable-ended block, built in cornerFeatures: claim the outline so nothing else builds there
+    if (Math.hypot(cx + 52.4, cz - 34.8) < 1.5) { replaced.push(ring); replacedSrc.push(b.p); colliders.push(ring); continue; }
     const area = Math.abs(ringArea(ring));
     if (area < 12) continue;
 
@@ -1473,7 +1475,7 @@ export function buildShophouseLayer(
       } else {
         // closed: dark backing (the room seen through the slats), leaves inside the reveal
         const [d0x, d0z] = P(wa, 0.16), [d1x, d1z] = P(wb, 0.16);
-        plasterB.setColor(lc.clone().multiplyScalar(0.32));
+        plasterB.setColor(lc.clone().multiplyScalar(lc.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6 ? 0.55 : 0.32)); // light louvres: the room behind reads mid-tone through them
         plasterB.wall(d0x, d0z, d1x, d1z, yS, yS + wh, nx, nz);
         leaf(e, P, wa, wa + ww / 2, yS, yS + wh, 0.07, lc, false);
         leaf(e, P, wa + ww / 2, wb, yS, yS + wh, 0.07, lc, false);
@@ -1947,6 +1949,13 @@ export function buildShophouseLayer(
   const shopAtlas = buildInteriorAtlas(paintBackWall);
   add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 240);
   const midAtlas = buildInteriorMidAtlas();
+  // LouLou (Keong Saik Rd) trades from the 1950s walk-up that plainBuildings builds as a 'panel' block;
+  // its maroon canvas awning still comes from here, hung from the first-floor slab over the column line
+  {
+    const mx = 329.2, mz = -169.6, nx = 0.991, nz = -0.131, // bay placed from the matched-pose pano (V078), not the OSM point
+      rx = nz, rz = -nx, hw = 2.1, t = 0.1;
+    queueAwning({ ax: mx - rx * hw + nx * t, az: mz - rz * hw + nz * t, bx: mx + rx * hw + nx * t, bz: mz + rz * hw + nz * t, ox: nx, oz: nz, y: 3.55, depth: 1.5, drop: 0.55, color: '#7a1f2e', text: 'LOU LOU', fg: '#f4efe6' });
+  }
   const awningMesh = buildAwningMesh();
   if (awningMesh) scene.add(awningMesh);
   scene.add(buildCornerFeatures()); // rounded art deco corner of The Working Capitol
@@ -1959,6 +1968,13 @@ export function buildShophouseLayer(
   {
     const geo = louvreLeafGeometry(16);
     const mat = std({ roughness: 0.72, side: THREE.DoubleSide });
+    // same daytime bounce as the plaster, so painted (often white) louvres keep their colour in shade
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.fkNight = FACADE_NIGHT;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float fkNight;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);');
+    };
     const LCELL = 96;
     const cells = new Map<number, typeof leaves>();
     for (const l of leaves) {

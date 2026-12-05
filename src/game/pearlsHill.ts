@@ -47,7 +47,7 @@ export function pearlsHillStrip(t0: number, t1: number): Ring {
   return [...offsetLine(t0), ...offsetLine(t1).reverse()];
 }
 
-function chainLinkTexture(): THREE.Texture {
+export function chainLinkTexture(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;

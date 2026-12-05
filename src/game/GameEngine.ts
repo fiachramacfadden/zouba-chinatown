@@ -336,6 +336,8 @@ export class GameEngine {
   private tileCullQueue: THREE.Object3D[] = [];
   private tileMaskVersion = -1;
   private tileCullStats = { tested: 0, hidden: 0 };
+  private tileTriQueue: { mesh: THREE.Mesh; scene: THREE.Object3D; viaGroup: boolean }[] = [];
+  private tileClipH: Float32Array | null = null;
   private tileRaycaster = new THREE.Raycaster();
   private cooks: THREE.Object3D[] = [];
   private life!: PeopleLife;
@@ -429,6 +431,25 @@ export class GameEngine {
   private smallCasters: THREE.Mesh[] | null = null;
   private smallCastersOff = false;
   private smallCastersTier = false;
+
+  /**
+   * Maxwell hall's stalls, signs, menu boards and tables sit under the hall roof, which already shades
+   * them: their own shadow-map draws (~120 per shadow frame) are invisible. Only the big structure casts.
+   */
+  private dropHallInteriorShadows() {
+    const palms = this.scene.getObjectByName('maxwellPalms');
+    let hall = palms?.parent ?? null;
+    while (hall && hall.parent && hall.parent !== this.scene) hall = hall.parent;
+    if (!hall) return;
+    const sphere = new THREE.Sphere();
+    hall.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.castShadow || (m as any).isInstancedMesh || m.name === 'maxwellPalms') return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+      if (sphere.radius < 2.5) m.castShadow = false;
+    });
+  }
 
   private collectSmallCasters(excluded: Set<THREE.Object3D>) {
     const out: THREE.Mesh[] = [];
@@ -666,10 +687,18 @@ export class GameEngine {
   }
 
   /**
-   * Hide tile meshes that the clip mask discards entirely. A mesh is hidden only if, at every mask
-   * texel under its world AABB (and each texel's neighbours, to cover the linear filtering), the
-   * patchTileMaterial discard rule holds at the AABB's top height; the rules are all "below a height",
-   * so that implies every fragment is discarded. Re-run for every tile whenever the mask changes.
+   * Hide tile meshes that the clip mask discards entirely.
+   *
+   * Per mask version a clip-height map is built: for every texel, the height below which the
+   * patchTileMaterial rule discards a fragment there, then min-filtered over the 3x3 neighbourhood
+   * (the mask is sampled with linear filtering). A fragment at height h over a texel is certainly
+   * discarded when h is under that value.
+   *  1. Cheap test: the mesh's world AABB top is under the clip height of every texel it covers.
+   *  2. Otherwise, for meshes inside the mask that are not huge low-detail tiles, a triangle test
+   *     (a time-budgeted queue): every vertex, edge midpoint and centroid of every triangle (more
+   *     points on long triangles) is under the clip height of its texel. Tiles that only carry the
+   *     cleared street ground and replaced blocks around the player fail test 1 on a single kept
+   *     texel at their corner but pass this one.
    */
   private cullClippedTiles() {
     const city = this.city;
@@ -679,29 +708,57 @@ export class GameEngine {
     if (mask.version !== this.tileMaskVersion) {
       this.tileMaskVersion = mask.version;
       this.tileCullQueue = [...this.tileScenes];
+      this.tileTriQueue = [];
+      this.tileClipH = null;
     }
-    if (!this.tileCullQueue.length || mask.version < 2) return; // version 1 is the empty placeholder mask
-    const data = mask.image.data as Uint8Array;
+    if (mask.version < 2) return; // version 1 is the empty placeholder mask
     const R = mask.image.width;
     const mb = city.maskBounds;
+    if (!this.tileClipH) {
+      const data = mask.image.data as Uint8Array;
+      const H = new Float32Array(R * R);
+      for (let p = 0; p < R * R; p++) {
+        const i = p * 4;
+        const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255, a = data[i + 3] / 255;
+        let h = 0.25;
+        if (a < 0.75) h = a > 0.25 ? Infinity : 52.0;
+        if (g > 0.85) h = Math.max(h, 40.0);
+        else if (g > 0.5) h = Math.max(h, 16.0);
+        else if (g > 0.2) h = Math.max(h, 8.0);
+        if (r > 0.75) h = Math.max(h, 3.2);
+        else if (r > 0.25) h = Math.max(h, 6.0);
+        if (b > 0.5) h = Math.max(h, 0.7);
+        H[p] = h;
+      }
+      // 3x3 min filter (separable)
+      const T = new Float32Array(R * R), M = new Float32Array(R * R);
+      for (let y = 0; y < R; y++)
+        for (let x = 0; x < R; x++) {
+          const o = y * R;
+          T[o + x] = Math.min(H[o + Math.max(0, x - 1)], H[o + x], H[o + Math.min(R - 1, x + 1)]);
+        }
+      for (let y = 0; y < R; y++)
+        for (let x = 0; x < R; x++) M[y * R + x] = Math.min(T[Math.max(0, y - 1) * R + x], T[y * R + x], T[Math.min(R - 1, y + 1) * R + x]);
+      this.tileClipH = M;
+    }
+    const HM = this.tileClipH;
+    const sx = R / mb.size;
+    // clip height under a world point (-1 outside the mask: the shader keeps everything there)
+    const clipH = (x: number, z: number) => {
+      const px = Math.floor((x - mb.minX) * sx), py = Math.floor((z - mb.minZ) * sx);
+      if (px < 0 || py < 0 || px >= R || py >= R) return -1;
+      return HM[py * R + px];
+    };
     const groupMW = tiles.group.matrixWorld;
     const box = new THREE.Box3();
     const m4 = new THREE.Matrix4();
-    const clippedAt = (i: number, h: number) => {
-      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255, a = data[i + 3] / 255;
-      return (
-        (g > 0.85 && h < 40.0) || (g > 0.5 && h < 16.0) || (g > 0.2 && h < 8.0) || (r > 0.75 && h < 3.2) || (r > 0.25 && h < 6.0) ||
-        (b > 0.5 && h < 0.7) || (a < 0.75 && (h < 52.0 || a > 0.25)) || h < 0.25
-      );
-    };
-    const allClipped = (bb: THREE.Box3) => {
+    const boxClipped = (bb: THREE.Box3) => {
       const h = bb.max.y;
-      const px0 = Math.floor(((bb.min.x - mb.minX) / mb.size) * R) - 1, px1 = Math.ceil(((bb.max.x - mb.minX) / mb.size) * R) + 1;
-      const py0 = Math.floor(((bb.min.z - mb.minZ) / mb.size) * R) - 1, py1 = Math.ceil(((bb.max.z - mb.minZ) / mb.size) * R) + 1;
-      if (px0 < 0 || py0 < 0 || px1 >= R || py1 >= R) return false; // partly outside the mask: shader keeps it
-      if ((px1 - px0) * (py1 - py0) > 250000) return false; // huge low-detail tile: not worth testing
-      for (let py = py0; py <= py1; py++)
-        for (let px = px0; px <= px1; px++) if (!clippedAt((py * R + px) * 4, h)) return false;
+      const px0 = Math.floor((bb.min.x - mb.minX) * sx), px1 = Math.floor((bb.max.x - mb.minX) * sx);
+      const py0 = Math.floor((bb.min.z - mb.minZ) * sx), py1 = Math.floor((bb.max.z - mb.minZ) * sx);
+      if (px0 < 0 || py0 < 0 || px1 >= R || py1 >= R) return false;
+      if ((px1 - px0 + 1) * (py1 - py0 + 1) > 250000) return false;
+      for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) if (!(h < HM[py * R + px])) return false;
       return true;
     };
     for (let n = 0; n < 24 && this.tileCullQueue.length; n++) {
@@ -716,11 +773,53 @@ export class GameEngine {
         m4.copy(obj.matrixWorld);
         if (viaGroup) m4.premultiply(groupMW);
         box.copy(obj.geometry.boundingBox).applyMatrix4(m4);
-        const hide = allClipped(box);
+        const hide = boxClipped(box);
         this.tileCullStats.tested++;
         if (hide) this.tileCullStats.hidden++;
         obj.visible = !hide;
+        // inside the mask and not a giant far-LOD tile: worth the triangle test
+        if (!hide && box.min.x > mb.minX && box.min.z > mb.minZ && box.max.x < mb.minX + mb.size && box.max.z < mb.minZ + mb.size && box.max.x - box.min.x < 400 && box.max.z - box.min.z < 400)
+          this.tileTriQueue.push({ mesh: obj, scene, viaGroup });
       });
+    }
+    // triangle test, ~1.5 ms a frame
+    const t0 = performance.now();
+    const v = new THREE.Vector3();
+    while (this.tileTriQueue.length && performance.now() - t0 < 1.5) {
+      const { mesh, scene, viaGroup } = this.tileTriQueue.pop()!;
+      if (!this.tileScenes.has(scene)) continue;
+      m4.copy(mesh.matrixWorld);
+      if (viaGroup) m4.premultiply(groupMW);
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+      const idx = mesh.geometry.index;
+      const W = new Float32Array(pos.count * 3);
+      let dead = true;
+      for (let k = 0; k < pos.count; k++) {
+        v.fromBufferAttribute(pos, k).applyMatrix4(m4);
+        W[k * 3] = v.x; W[k * 3 + 1] = v.y; W[k * 3 + 2] = v.z;
+        if (!(v.y < clipH(v.x, v.z))) { dead = false; break; }
+      }
+      if (dead) {
+        const nT = idx ? idx.count / 3 : pos.count / 3;
+        for (let t = 0; t < nT && dead; t++) {
+          const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          const ax = W[a * 3], ay = W[a * 3 + 1], az = W[a * 3 + 2];
+          const bx = W[b * 3], by = W[b * 3 + 1], bz = W[b * 3 + 2];
+          const cx = W[c * 3], cy = W[c * 3 + 1], cz = W[c * 3 + 2];
+          const e = Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - bx, cz - bz), Math.hypot(ax - cx, az - cz));
+          const N = Math.max(2, Math.ceil(e / (mb.size / R))); // a sample per mask texel along the longest edge
+          for (let i = 0; i <= N && dead; i++)
+            for (let j = 0; j <= N - i; j++) {
+              const u = i / N, w = j / N, q = 1 - u - w;
+              const x = ax * q + bx * u + cx * w, y = ay * q + by * u + cy * w, z = az * q + bz * u + cz * w;
+              if (!(y < clipH(x, z))) { dead = false; break; }
+            }
+        }
+      }
+      if (dead) {
+        mesh.visible = false;
+        this.tileCullStats.hidden++;
+      }
     }
   }
 
@@ -1507,7 +1606,11 @@ export class GameEngine {
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
-        if (!(top as any).isGroup || top.name === 'shophouses' || top === this.tiles?.group || top === this.playerRoot) continue;
+        if (top.name === 'shophouses' || top === this.tiles?.group || top === this.playerRoot) continue;
+        // Loose top-level meshes (shrub belts, lawn strips, kerb pieces...) batch too, unless something
+        // tagged them (userData) or hooks their rendering.
+        const tm = top as THREE.Mesh;
+        if (!(top as any).isGroup && !(tm.isMesh && !Object.keys(tm.userData).length && tm.onBeforeRender === THREE.Object3D.prototype.onBeforeRender)) continue;
         // Skinned rigs (people, drivers) mean the whole group moves; instanced meshes, points,
         // lines and sprites are only skipped themselves (Maxwell's palms used to keep its ~680
         // stall meshes out of batching).
@@ -1522,7 +1625,7 @@ export class GameEngine {
           if (m.isMesh && !(m as any).isInstancedMesh && !Array.isArray(m.material) && m.frustumCulled && m.renderOrder === 0 && !m.morphTargetInfluences) {
             const mat = m.material as THREE.Material;
             const g = m.geometry;
-            if (!mat.transparent && g.attributes.position && g.attributes.position.count < 20000 && !g.morphAttributes.position) out.push(m);
+            if (!mat.transparent && g.attributes.position && g.attributes.position.count < 40000 && !g.morphAttributes.position) out.push(m);
           }
           for (const c of o.children) walk(c);
         };
@@ -1549,6 +1652,7 @@ export class GameEngine {
             // World-spanning instanced trees/bins/bollards -> per-cell chunks the cameras can cull.
             this.instanceChunkInfo = chunkInstancedMeshes(instSnaps);
             this.collectSmallCasters(instExcluded());
+            this.dropHallInteriorShadows();
           } catch (err) {
             console.warn('instance chunking skipped', err);
           }

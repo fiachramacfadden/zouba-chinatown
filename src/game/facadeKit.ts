@@ -76,6 +76,7 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
     sh.uniforms.fkD = { value: dMap };
     sh.uniforms.fkN = { value: nMap };
     sh.uniforms.fkR = { value: rMap };
+    sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
       .replace(
@@ -99,6 +100,7 @@ varying vec3 vFkN;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
+uniform float fkNight;
 ${NOISE_GLSL}
 vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
       )
@@ -114,14 +116,15 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   fkB = flr ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   fkUv = wc / ${scale.toFixed(2)};
   vec3 tx = texture2D(fkD, fkUv).rgb;
-  float lum = 1.0 + (dot(tx, vec3(0.299, 0.587, 0.114)) / 0.385 - 1.0) * 2.2;
+  // plaster photo as a luminance modulator normalised to its own mean (0.377 linear): subtle, about +-8%, mean ~1
+  float lum = 1.0 + (dot(tx, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   // second, rotated lookup hides the tiling at a distance
-  float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.385 - 1.0) * 2.2;
+  float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   lum = mix(lum, lum * lum2, 0.35);
-  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.72, 1.18), ${(0.85 * detail).toFixed(3)});
+  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.9, 1.08), ${(0.85 * detail).toFixed(3)});
   fkRough = texture2D(fkR, fkUv).r;
   float b = fkNoise(wc * 0.35) * 0.6 + fkNoise(wc * 1.3 + 7.3) * 0.4;
-  diffuseColor.rgb *= 1.0 - 0.09 * (b - 0.4);
+  diffuseColor.rgb *= 1.0 - 0.05 * (b - 0.4);
   float vert = flr ? 0.0 : 1.0;
   // mould streaks: start under each storey's sill/cornice line and fade downward
   float hh = vFkW.y - ${floor0.toFixed(2)};
@@ -129,7 +132,7 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float below = 1.0 - smoothstep(0.0, 1.6 + 0.8 * fkNoise(vec2(wc.x * 1.3, 2.0)), ${storey.toFixed(2)} - fl);
   float topStreak = smoothstep(${(storey - 2.2).toFixed(2)}, ${storey.toFixed(2)}, fl);
   float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
-  float streak = col * topStreak * vert * ${(0.22 * streaks).toFixed(3)};
+  float streak = col * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
   float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.07 * streaks).toFixed(3)};
   diffuseColor.rgb *= 1.0 - haze;
@@ -140,6 +143,12 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
 }`
       )
       .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+// daytime bounce from the sunlit street and the facades opposite: lifts shaded render so white and
+// cream plaster read as paint colour rather than concrete grey (small next to direct sun)
+totalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
+      )      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9 * detail).toFixed(3)}), 0.0, 1.0);`
@@ -838,7 +847,7 @@ export function louvreLeafGeometry(slats = 18): THREE.BufferGeometry {
       const ny = (f[1] - b[1]), nz = -(f[0] - b[0]); // normal of the upper face, pointing up/out
       const ln = Math.hypot(ny, nz);
       // one double-sided slat face; its normal leans down toward the street, where it is seen from
-      quad([xa, f[0], f[1]], [xb, f[0], f[1]], [xb, b[0], b[1]], [xa, b[0], b[1]], [0, -ny / ln * 0.5, nz / ln]);
+      quad([xa, f[0], f[1]], [xb, f[0], f[1]], [xb, b[0], b[1]], [xa, b[0], b[1]], [0, -ny / ln * 0.15, nz / ln]); // mostly outward: painted white louvres read white, not shaded grey
       void ln;
     }
   };

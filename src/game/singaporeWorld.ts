@@ -7,6 +7,7 @@ import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, world
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
+import { buildEdgeSites } from './edgeSites';
 import { buildPagodaStalls, buildRoadGreenery } from './greenery';
 import { buildLandmarks, isLandmarkSite } from './landmarks';
 
@@ -1116,7 +1117,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         ctxT.fill();
         ctxT.stroke();
       }
-      buildPlainBuildings(scene, podiums.map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, s: b.s, c: b.c })));
+      // Tokio Marine Centre stands on raking columns over an open plaza: its base is built in
+      // civicLandmarks.ts, so it gets no podium block (its tiles are still cut below 8 m)
+      buildPlainBuildings(scene, podiums.filter((b) => b.n !== 'Tokio Marine Centre').map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, s: b.s, c: b.c })));
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -1157,6 +1160,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         };
         fillRing(ctxA, pearlsHillStrip(-1.0, 60), '#ffffff');
         fillRing(ctxT, pearlsHillStrip(-1.5, PEARLS_CLIP_T), '#555555');
+        // Duxton Plain Park courts (Craig Rd) and Chinatown MRT Exit E (Upper Cross St plaza):
+        // procedural replacements; their tiles are cut at every height (A grey)
+        const edge = buildEdgeSites(scene, realBarkMat);
+        for (const r of edge.collide) registerBuildingPoly(r);
+        for (const r of edge.clip) fillRing(ctxA, r, '#808080');
       }
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;

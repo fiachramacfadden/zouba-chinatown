@@ -44,6 +44,8 @@ export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [
 export const HONG_LIM: Ring = [[-97.93, 465.51], [-107.07, 460.05], [-146.17, 436.77], [-218.0, 393.98], [-180.76, 332.3], [-161.85, 343.56], [-152.46, 328.02], [-121.26, 346.61], [-132.54, 365.28], [-119.09, 373.3], [-117.78, 371.11], [-94.95, 384.71], [-84.5, 367.39], [-42.32, 392.53], [-54.58, 412.83], [-80.95, 456.5], [-89.43, 451.45], [-96.46, 463.07]];
 // Tung On Wui Kun (東安會館, 1966), New Bridge Rd: the shophouse plot it stands on (chinatown_real.json)
 export const TUNG_ON: Ring = [[249.21, 118.39], [253.33, 112.16], [280.17, 135.33], [276.19, 140.14]];
+// Tokio Marine Centre, Cecil St / McCallum St (chinatown_real.json): tower tiles kept above 8 m
+export const TOKIO_MARINE: Ring = [[-408.34, -146.37], [-393.28, -173.32], [-385.15, -175.61], [-357.41, -159.19], [-355.88, -146.9], [-369.02, -123.32]];
 export const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
 export const LAWN: Ring = [
   [-66.3, -58.2], [-59.1, -50.7], [-72.1, -39.1], [-63.4, -30.5], [-57.2, -36.2], [-44.0, -23.4],
@@ -1189,7 +1191,7 @@ const tungNameTex = () =>
     c.font = 'bold 84px "Noto Serif SC","Songti SC","STSong",serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    ['東', '安', '會', '館'].forEach((ch, i) => c.fillText(ch, 80 + i * 118, 62));
+    ['館', '會', '安', '東'].forEach((ch, i) => c.fillText(ch, 80 + i * 118, 62)); // read right to left, as on the building
     c.font = 'bold 34px "Helvetica Neue",Arial,sans-serif';
     c.fillText('1 9 6 6', 256, 132);
   });
@@ -1451,6 +1453,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     bridgeOrange: new Bucket(),
     louvreGreen: new Bucket(),
     tungGrey: new Bucket(),
+    tmConcrete: new Bucket(),
+    shutterDark: new Bucket(),
     tungBlue: new Bucket(),
     tungName: new Bucket(),
     cGuardGreen: new Bucket(),
@@ -1557,6 +1561,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     wellFloor: new THREE.MeshBasicMaterial({ map: wellTex() }),
     hlArch: new THREE.MeshStandardMaterial({ map: hlArchTex(), roughness: 0.8 }),
     bridgeOrange: pbr('metal', { color: '#c25632', metalness: 0.5, roughness: 0.55, normal: 0.4 }),
+    shutterDark: new THREE.MeshStandardMaterial({ color: '#4c4238', roughness: 0.75 }),
+    tmConcrete: (() => { const m = pbr('concrete', { color: '#b3b0a8', grime: 0.6, normal: 0.8 }); m.roughnessMap = null; m.roughness = 0.92; m.envMapIntensity = 0.35; return m; })(),
     tungGrey: pbr('render', { color: '#a9aeac', grime: 0.7, normal: 0.7 }),
     tungBlue: new THREE.MeshStandardMaterial({ color: '#3d6ea3', roughness: 0.45, metalness: 0.3 }),
     tungName: new THREE.MeshStandardMaterial({ map: tungNameTex(), roughness: 0.85 }),
@@ -2328,6 +2334,39 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       tree(a0[0] + (a1[0] - a0[0]) * t + n[0] * 5.5, a0[1] + (a1[1] - a0[1]) * t + n[1] * 5.5, 1.5);
     }
   }
+  // Maxwell Chambers frontage beds: ferns and dense ground cover along the foot of the walls and
+  // round the verge trees, as on Street View
+  {
+    const under: THREE.BufferGeometry[] = [];
+    for (const ei of [3, 7, 8]) {
+      const r = MAXWELL_CHAMBERS;
+      const a0 = r[ei], a1 = r[(ei + 1) % r.length];
+      const n = edgeNormal(r, ei);
+      const L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
+      for (let d = 1.5; d < L - 1.5; d += 1.1) {
+        const t = d / L;
+        for (const off of [1.0, 1.8]) {
+          const x = a0[0] + (a1[0] - a0[0]) * t + n[0] * off, z = a0[1] + (a1[1] - a0[1]) * t + n[1] * off;
+          const k = x * 1.7 + z * 2.3;
+          under.push(shrubClump(x, GROUND, z, 0.7, 0.55 + (Math.sin(k) * 0.5 + 0.5) * 0.45, k, false));
+        }
+      }
+      for (let d = 6; d < L - 4; d += 14) {
+        const t = d / L;
+        for (let q = 0; q < 5; q++) {
+          const an = q * 1.26 + d;
+          const x = a0[0] + (a1[0] - a0[0]) * t + n[0] * 5.5 + Math.cos(an) * 1.3, z = a0[1] + (a1[1] - a0[1]) * t + n[1] * 5.5 + Math.sin(an) * 1.3;
+          under.push(shrubClump(x, GROUND, z, 0.6, 0.5 + (q % 3) * 0.15, x + z * 3, false));
+        }
+      }
+    }
+    const um = new THREE.Mesh(mergeShrubs(under, false)!, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
+    under.forEach((g) => g.dispose());
+    um.castShadow = true;
+    um.receiveShadow = true;
+    um.name = 'chambersUnderstorey';
+    scene.add(um);
+  }
 
   // Masjid Al-Abrar (Telok Ayer St): cream two-storey facade. Ground floor an arcade of round
   // arches on square piers, upper storey with small arched windows under a pierced balustrade,
@@ -2696,6 +2735,56 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     fm.castShadow = true;
     fm.name = 'footbridgeFlowers';
     scene.add(fm);
+  }
+
+  // Tokio Marine Centre base (Street View V094): the tower is carried on massive raking grey concrete
+  // columns round its edge over an open granite plaza, with a dark glazed lobby set well back
+  {
+    const r = TOKIO_MARINE;
+    const TOP = 8.6; // the kept tower tiles start at 8 m
+    cap(B.granite, r, GROUND + 0.012, true, 2.4);
+    const lobby = offsetRing(r, -6.5);
+    opts.collide(lobby);
+    for (let i = 0; i < lobby.length; i++) {
+      const a = lobby[i], c = lobby[(i + 1) % lobby.length];
+      const n = edgeNormal(lobby, i);
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      wall(B.cVoid, [a[0] - n[0] * 0.3, a[1] - n[1] * 0.3], [c[0] - n[0] * 0.3, c[1] - n[1] * 0.3], GROUND, TOP, n, 1, 1);
+      wall(B.cGlass, a, c, GROUND, TOP, n, 1.5, 4);
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      const k = Math.max(1, Math.round(L / 1.8));
+      for (let q = 0; q <= k; q++) {
+        const t = q / k;
+        box(B.cMetalDark, 0.08, TOP - GROUND, 0.16, a[0] + (c[0] - a[0]) * t + n[0] * 0.05, (TOP + GROUND) / 2, a[1] + (c[1] - a[1]) * t + n[1] * 0.05, rot);
+      }
+      for (const y of [GROUND + 3.2, GROUND + 3.5]) beam(B.cMetalDark, a[0] + n[0] * 0.06, a[1] + n[1] * 0.06, c[0] + n[0] * 0.06, c[1] + n[1] * 0.06, 0.14, 0.12, y);
+    }
+    cap(B.cMetalDark, offsetRing(r, -0.3), TOP - 0.05, false, 2);
+    // raking columns: tall board-marked concrete piers just outside the glass, every ~5 m, raking
+    // gently in alternate directions, carrying the tower
+    const colR = offsetRing(r, 0.7);
+    const CH = 26;
+    for (let i = 0; i < colR.length; i++) {
+      const a = colR[i], c = colR[(i + 1) % colR.length];
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      const k = Math.max(1, Math.round(L / 5));
+      for (let q = 0; q <= k; q++) {
+        if (q === 0 && i > 0) continue; // shared corner
+        const t = q / k;
+        const x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
+        const lean = (q % 2 ? 1 : -1) * 0.045;
+        const g = new THREE.BoxGeometry(1.25, CH, 1.4);
+        g.translate(0, CH / 2, 0);
+        g.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, lean, 0, 0, 0));
+        const uvA = g.attributes.uv as THREE.BufferAttribute;
+        for (let k2 = 0; k2 < uvA.count; k2++) uvA.setXY(k2, uvA.getX(k2) * 0.7, uvA.getY(k2) * 13);
+        g.rotateY(rot);
+        g.translate(x, 0, z);
+        B.tmConcrete.add(g);
+        opts.collide([[x - 0.9, z - 0.9], [x + 0.9, z - 0.9], [x + 0.9, z + 0.9], [x - 0.9, z + 0.9]]);
+      }
+    }
   }
 
   // Tung On Wui Kun (東安會館, 1966), New Bridge Rd (Street View V133): three storeys of grey render,
@@ -3113,9 +3202,26 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const n = edgeNormal(r, i);
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (L < 3.5) { wall(B.cRender, a, c, 0.4, H, n, 2, 2); continue; }
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
       for (let f = 0; f < 3; f++) {
         const y0 = FL[f], y1 = FL[f + 1];
-        facade(a, c, n, y0, y1, bays(L, 3.3, 1.95, y0 + 0.9, y1 - 0.8, f === 0 ? 'arch' : 'rect', 0.8), win);
+        // rectangular windows on every floor (Street View V047), dark timber casements with open
+        // louvred timber shutters folded back against the wall either side
+        const hs = bays(L, 3.3, 1.5, y0 + 1.0, y1 - 0.9, 'rect', 0.8);
+        facade(a, c, n, y0, y1, hs, win);
+        for (const h of hs) {
+          const hh = h.v1 - h.v0;
+          for (const [u, side] of [[h.u0, -1], [h.u1, 1]] as const) {
+            // leaf hinged at the jamb, swung ~65 degrees out from the wall
+            const g = new THREE.BoxGeometry(0.42, hh - 0.1, 0.04);
+            g.translate(side * 0.21, 0, 0);
+            g.rotateY(side * 1.15 * (-uz * n[0] + ux * n[1] > 0 ? -1 : 1)); // swing outwards
+            g.rotateY(rot);
+            g.translate(a[0] + ux * u + n[0] * 0.08, (h.v0 + h.v1) / 2, a[1] + uz * u + n[1] * 0.08);
+            B.shutterDark.add(g);
+          }
+        }
       }
       wall(B.cRender, a, c, FL[3], H, n, 2, 2);
     }

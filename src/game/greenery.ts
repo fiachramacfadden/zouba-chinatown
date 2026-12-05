@@ -317,7 +317,7 @@ function lawnMaterial() {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
   }
-  lawnMat = new THREE.MeshStandardMaterial({ map, normalMap: nor, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  lawnMat = new THREE.MeshStandardMaterial({ map, normalMap: nor, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return lawnMat;
 }
 
@@ -372,7 +372,8 @@ class Planting {
       const n = hash(Math.floor(x / 2.3) * 3.1 + Math.floor(z / 2.3) * 7.7) * 0.6 + hash(Math.floor(x / 0.9) * 1.3 + Math.floor(z / 0.9) * 2.9) * 0.4;
       const edge = Math.max(0, 1 - (off - o0) / 0.8) * 0.5; // trampled kerb edge
       const w = Math.min(1, Math.max(0, (n - 0.62) * 2.2) + edge);
-      return [0.92 + 0.12 * n - 0.0 * w, 0.95 + 0.05 * n - 0.18 * w, 0.85 - 0.35 * w];
+      // >1: the ambientCG grass map is dark in this light; worn patches go dry olive-brown
+      return [1.5 + 0.15 * n + 0.25 * w, 1.6 + 0.1 * n - 0.2 * w, 1.15 - 0.45 * w];
     };
     for (let c = 0; c < cols; c++) {
       const f0 = o0 + ((o1 - o0) * c) / cols, f1 = o0 + ((o1 - o0) * (c + 1)) / cols;
@@ -465,7 +466,7 @@ class Planting {
       if (g) {
         const m = new THREE.Mesh(
           g,
-          new THREE.MeshStandardMaterial({ color: '#3a3026', roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+          new THREE.MeshStandardMaterial({ color: '#3a3026', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
         );
         m.receiveShadow = true;
         m.name = 'shrubBeltSoil';
@@ -540,7 +541,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     const palmSt = PALM_STREETS.has(name);
     for (const side of [-1, 1]) {
       // kerbside profile: clearance from the kerb to the first facade (or other carriageway)
-      const prof: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number; ok: boolean }[] = [];
+      const prof: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number; ok: boolean; isl: boolean }[] = [];
       for (const s of walk(r.p, STEP, 0.75)) {
         const nx = -s.tz * side, nz = s.tx * side;
         const kx = s.x + nx * (r.w / 2 + 0.3), kz = s.z + nz * (r.w / 2 + 0.3);
@@ -550,16 +551,20 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
           for (const [dx, dz] of [[0, 0], [nx * 1.0, nz * 1.0], [s.tx * 4 + nx * 0.8, s.tz * 4 + nz * 0.8], [-s.tx * 4 + nx * 0.8, -s.tz * 4 + nz * 0.8]])
             if (o.onCarriageway(kx + dx, kz + dz)) ok = false;
         let clear = 0;
+        let isl = false; // verge ends at another carriageway: a traffic island / median
         if (ok) {
           clear = 16;
-          for (const d of PROBES)
-            if (o.insideBuilding(kx + nx * d, kz + nz * d, 0) || o.onCarriageway(kx + nx * d, kz + nz * d)) {
+          for (const d of PROBES) {
+            const road = o.onCarriageway(kx + nx * d, kz + nz * d);
+            if (road || o.insideBuilding(kx + nx * d, kz + nz * d, 0)) {
               clear = d - 0.5;
+              isl = road;
               break;
             }
+          }
         }
         if (ok && (near(kx, kz, 12, o.busStops) || onOpenFrontage(kx + nx, kz + nz))) ok = false;
-        prof.push({ x: kx, z: kz, tx: s.tx, tz: s.tz, nx, nz, clear, ok });
+        prof.push({ x: kx, z: kz, tx: s.tx, tz: s.tz, nx, nz, clear, ok, isl });
       }
       // runs of plantable kerb
       const minClear = palmSt ? 4.2 : SHOPHOUSE_FRONT.has(name) ? 7.0 : main ? 5.8 : 8.0;
@@ -576,19 +581,31 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     }
   }
 
-  function plantRun(run: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number }[], name: string, palmSt: boolean, main: boolean) {
+  function plantRun(run: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number; isl: boolean }[], name: string, palmSt: boolean, main: boolean) {
     const len = run.length * STEP;
     const mid = run[run.length >> 1];
     // New Bridge Rd by People's Park Complex: railing-lined median and bare kerb, no planting
     if (name === 'New Bridge Road' && mid.x < 225 && mid.z > 240) return;
     // the palm beds are on the southern (Chinatown Point / Tung On) stretch of New Bridge Rd
     if (name === 'New Bridge Road' && mid.x < 225) palmSt = false;
+    // islands between two carriageways (e.g. New Bridge Rd / Eu Tong Sen St, V063) are lawn with
+    // a kerb hedge and broadleaf trees; the palm beds belong to the shopfront footpaths
+    const island = run.filter((p) => p.isl).length > run.length / 2;
+    if (island) palmSt = false;
     if (palmSt && name === 'Cecil Street') {
       // Cecil St: royal palms and young trees on a grass verge along the kerb (Street View V100)
       const vw = Math.min(2.6, Math.max(1.4, Math.min(...run.map((p) => p.clear)) - 3.0));
       for (let i = 0; i < run.length - 1; i++) {
         const a = run[i], b = run[i + 1];
         P.lawn(a.x, a.z, b.x, b.z, a.nx, a.nz, 0.05, vw);
+        // low shrub clumps along the back of the verge, with gaps (V100)
+        const l = Math.hypot(b.x - a.x, b.z - a.z);
+        for (let t = 0.3; t < l; t += 0.7) {
+          const x = a.x + (b.x - a.x) * (t / l) + a.nx * (vw - 0.45), z = a.z + (b.z - a.z) * (t / l) + a.nz * (vw - 0.45);
+          const h = hash(x * 2.3 + z * 1.1);
+          if (hash(Math.floor((x + z) / 6) * 3.7) < 0.3) continue;
+          P.clump(x, z, 0.42, 0.6 + h * 0.25, h * 77, h < 0.1 ? 1 : 0, h * 6.28);
+        }
       }
       for (let i = 3; i < run.length - 2; i += 6) {
         const p = run[i];
@@ -596,6 +613,10 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
         if (near(x, z, 6, o.avoid)) continue;
         palms.push([x, z, 1.2 + hash(x + z) * 0.35]);
         trunks.push([x, z]);
+        // a young tree between each pair of palms
+        const q = run[Math.min(run.length - 1, i + 3)];
+        const yx = q.x + q.nx * vw * 0.5, yz = q.z + q.nz * vw * 0.5;
+        if (i + 3 < run.length - 1 && !o.insideBuilding(yx, yz, 1.5)) placed.push({ x: yx, z: yz, s: 0.9 + hash(yx) * 0.2, sx: 1, yaw: hash(yz) * 6.28, sp: 'young', v: i % 2, grate: false });
       }
       return;
     }
@@ -618,19 +639,16 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     }
     // shrub belt along the kerb, width from the clearance (leave >= ~3 m of footpath)
     const maxW = main ? (len > 30 && run.some((p) => p.clear >= 12) ? 3.6 : 2.4) : 1.8;
-    const ws = run.map((p) => THREE.MathUtils.clamp(p.clear - 3.4, 0, maxW));
-    // Eu Tong Sen St verges alternate open lawn under the rain trees with shrub beds (V063 / V068)
-    const lawnOnly = (p: { x: number; z: number }) => name === 'Eu Tong Sen Street' && hash(Math.floor((p.x + p.z) / 22) * 5.3) < 0.45;
-    run.forEach((p, i) => {
-      if (lawnOnly(p)) ws[i] = 0;
-    });
-    // grass verge behind the belt (or kerb to footpath on lawn blocks) where the verge is wide
+    // dense kerb hedge, then grass behind it (islands: a narrower hedge, lawn to the middle)
+    const ws = run.map((p) => (p.isl ? THREE.MathUtils.clamp(p.clear * 0.5 - 2.4, 0, 1.6) : THREE.MathUtils.clamp(p.clear - 3.4, 0, maxW)));
     if (main)
       for (let i = 0; i < run.length - 1; i++) {
         const a = run[i], b = run[i + 1];
-        const back = Math.min(a.clear, b.clear) - 2.8;
-        const front = lawnOnly(a) ? 0.05 : Math.max(ws[i], ws[i + 1]) - 0.1;
-        if (back - front < 1.0 || (!lawnOnly(a) && Math.min(a.clear, b.clear) < 9)) continue;
+        const c = Math.min(a.clear, b.clear);
+        // the island's far half is planted from the other carriageway's kerb
+        const back = a.isl ? c * 0.5 : c - 2.8;
+        const front = Math.max(0.05, Math.max(ws[i], ws[i + 1]) - 0.1);
+        if (back - front < 1.0 || (!a.isl && c < 8)) continue;
         if (inPavilion(a.x + a.nx * front, a.z + a.nz * front, 2) || inPavilion(a.x + a.nx * back, a.z + a.nz * back, 2)) continue;
         P.lawn(a.x, a.z, b.x, b.z, a.nx, a.nz, Math.max(0.05, front), back);
       }
@@ -653,7 +671,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
           const x = x0 + a.nx * off + (h - 0.5) * 0.25, z = z0 + a.nz * off + (hash(h * 9) - 0.5) * 0.25;
           const kind = blockKind(x0, z0, k > rows / 2 ? 3.3 : 0);
           // clipped kerb row ~0.6-0.9 m, taller shrubs only further back
-          const hh = blockHeight(kind, x0, z0) * (0.9 + hash(h * 13) * 0.18) * (k === 0 ? 0.92 : 1 + 0.22 * k);
+          const hh = blockHeight(kind, x0, z0) * (0.9 + hash(h * 13) * 0.18) * (k === 0 ? 0.92 : 1 + 0.22 * k) * (a.isl && a.x > 228 && a.x < 268 && a.z > 200 && a.z < 248 ? 0.65 : 1); // the New Bridge / Eu Tong Sen island at V063: low clipped edge, lawn behind
           P.clump(x, z, 0.45 + h * 0.12, hh, h * 97 + k, kind, h * 6.28);
         }
       }
@@ -671,14 +689,14 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
       const h = hash(p.x * 0.37 + p.z * 1.13);
       next = walked + 6 + h * 4;
       // mature tree where the footpath behind the belt is deep enough for its crown
-      const deep = p.clear >= 9.5 && main;
+      const deep = (p.isl ? p.clear >= 7 : p.clear >= 9.5) && main;
       let sp: TreeSpecies;
       let off: number;
       // Eu Tong Sen St: big spreading rain trees over a grass-and-shrub bed (Street View)
       const rainSt = name === 'Eu Tong Sen Street';
-      if (deep && hash(h * 5.1) < (rainSt ? 0.85 : 0.55)) {
-        sp = rainSt ? 'rain' : hash(h * 3.3) < 0.6 ? runSp : BIG[Math.floor(hash(h * 8.8) * BIG.length)];
-        off = Math.min(p.clear - 2.5, w + 1.6);
+      if (deep && hash(h * 5.1) < (rainSt ? 0.85 : island ? 0.6 : 0.55)) {
+        sp = rainSt ? 'rain' : island ? (hash(h * 2.2) < 0.5 ? 'angsana' : 'seaapple') : hash(h * 3.3) < 0.6 ? runSp : BIG[Math.floor(hash(h * 8.8) * BIG.length)];
+        off = p.isl ? Math.max(w + 1.2, p.clear * 0.5 - 0.5) : Math.min(p.clear - 2.5, w + 1.6);
         next = walked + 11 + h * 5;
       } else if (w >= 0.9) {
         sp = 'young';
@@ -1162,10 +1180,12 @@ export function buildPagodaStalls(
         }
         // stalls stand out on the paving, clear of the five-foot way (~2.2 m deep)
         const off = edge - 2.5 - D / 2;
-        if (!edge || off < 1.6) continue;
+        // keep a clear centre aisle of ~4 m (Street View: stalls on the edges only)
+        if (!edge || off < 3.1) continue;
         const x = s.x + nx * off, z = s.z + nz * off;
         // keep junction mouths and side streets open, and the whole stall against a frontage
-        if (others.some((o) => o.k !== 'pedestrian' && nearestOnLine(o.p, x, z).d < o.w / 2 + 2)) continue;
+        // (the South Bridge Rd mouth stays open for ~10 m, V117)
+        if (others.some((o) => o.k !== 'pedestrian' && nearestOnLine(o.p, x, z).d < o.w / 2 + (o.n === 'South Bridge Road' ? 10 : 2))) continue;
         if (insideBuilding(x, z, 0.15)) continue;
         // Chinatown MRT Exit A (escalator well and glass canopy, civicLandmarks) fills the New Bridge Rd end
         {

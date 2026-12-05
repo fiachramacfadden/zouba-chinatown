@@ -8,9 +8,6 @@ import { queueStaticCollider } from './busStop';
 //  - yellow/black hazard strips along both edges of the raised deck.
 // Two merged meshes (red steel, black fans) plus one strip mesh.
 
-/** spinning rotors of the Smith St fans; singaporeWorld adds them to city.ceilingFans */
-export const foodStreetFans: THREE.Object3D[] = [];
-
 function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -93,8 +90,9 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
   };
 
   /** HVLS fan: down rod from the ridge (static), then a spinning rotor: motor drum, six long
-   * black blades with tip winglets. One shared rotor geometry; each fan is a pivot that the frame
-   * loop turns (foodStreetFans -> city.ceilingFans). */
+   * black blades with tip winglets. One shared rotor geometry; each rotor turns slowly (~15 rpm)
+   * from one shared clock in onBeforeRender. Rotors are not frustum culled, which also keeps them
+   * out of static batching (they move). */
   const hub = 8.4;
   const rotorParts: THREE.BufferGeometry[] = [];
   {
@@ -125,7 +123,13 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
     pivot.rotation.y = yaw;
     const m = new THREE.Mesh(rotorGeo, blackMat);
     m.castShadow = true;
+    m.frustumCulled = false;
     m.name = 'foodStreetFanRotor';
+    const phase = yaw;
+    m.onBeforeRender = () => {
+      pivot.rotation.y = phase + (performance.now() / 1000) * 1.6;
+      pivot.updateMatrixWorld(true);
+    };
     pivot.add(m);
     pivot.name = 'foodStreetFan';
     scene.add(pivot);
@@ -197,6 +201,5 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
     m.name = 'foodStreetEdge';
     scene.add(m);
   }
-  foodStreetFans.push(...fans);
   return fans;
 }
