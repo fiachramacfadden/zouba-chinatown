@@ -8,7 +8,6 @@ import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
 import { buildLandmarks, isLandmarkSite } from './landmarks';
 
-const PLAIN_RADIUS = 450;
 import {
   createHeritagePlaqueTexture,
   createStreetSignTexture,
@@ -20,6 +19,9 @@ import {
   maxwellLocalToWorldXZ,
   worldToMaxwellLocalXZ,
 } from './chinatownGps';
+
+/** Low-rise footprints inside this radius are procedural; their Google tiles are cleared. */
+const PLAIN_RADIUS = 450;
 
 export interface ColliderBox {
   minX: number;

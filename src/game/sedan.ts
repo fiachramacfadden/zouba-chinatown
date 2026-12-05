@@ -1,12 +1,12 @@
-// Low-poly procedural Singapore street cars: Hyundai i40 / Corolla-style saloons and compact SUVs,
-// in private colours or the real taxi fleet liveries (ComfortDelGro blue, CityCab yellow,
-// Trans-Cab red, Premier white). Geometry and materials are shared across the whole fleet;
-// each car is ~10 draw calls (paint, glass, trim, livery, plates, 4 wheels, roof sign).
+// Low-poly procedural Singapore street cars: the ComfortDelGro Toyota Prius taxi (blue or yellow),
+// and modern saloons / compact SUVs in muted private colours. Geometry and materials are shared
+// across the whole fleet; each car is ~10 draw calls (paint, glass, trim, livery, plates,
+// 4 wheels, roof sign).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type CarStyle = 'sedan' | 'suv';
-export type CarLivery = 'private' | 'cdg' | 'citycab' | 'transcab' | 'premier';
+export type CarStyle = 'sedan' | 'suv' | 'prius';
+export type CarLivery = 'private' | 'cdg' | 'cdg_yellow';
 export type TaxiSign = 'TAXI' | 'HIRED' | 'BUSY';
 
 export interface SedanOptions {
@@ -46,13 +46,17 @@ interface Profile {
   roofF: number;
   roofR: number;
   glassR: number;
+  noseTaper?: number;
+  tumble?: number;
 }
 
 const PROFILES: Record<CarStyle, Profile> = {
   // Hyundai i40 / Toyota Corolla Altis proportions
-  sedan: { L: 4.74, W: 1.82, bot: 0.3, wheelR: 0.32, axle: 1.4, nose: 0.82, bonnet: 0.96, bonnetZ: 1.02, waist: 0.99, deck: 1.02, tailZ: -2.05, roof: 1.45, roofF: 0.12, roofR: -0.82, glassR: -1.5 },
+  sedan: { L: 4.74, W: 1.82, bot: 0.28, wheelR: 0.33, axle: 1.39, nose: 0.76, bonnet: 0.93, bonnetZ: 0.98, waist: 0.98, deck: 1.04, tailZ: -2.05, roof: 1.46, roofF: 0.02, roofR: -1.0, glassR: -1.62 },
   // Honda Vezel / Toyota RAV4 proportions
-  suv: { L: 4.55, W: 1.84, bot: 0.4, wheelR: 0.36, axle: 1.33, nose: 0.98, bonnet: 1.1, bonnetZ: 1.2, waist: 1.13, deck: 1.15, tailZ: -2.2, roof: 1.68, roofF: 0.5, roofR: -1.98, glassR: -2.18 },
+  suv: { L: 4.55, W: 1.84, bot: 0.38, wheelR: 0.36, axle: 1.33, nose: 0.94, bonnet: 1.08, bonnetZ: 1.15, waist: 1.12, deck: 1.16, tailZ: -2.2, roof: 1.68, roofF: 0.35, roofR: -1.95, glassR: -2.15 },
+  // Toyota Prius (XW50), the ComfortDelGro taxi
+  prius: { L: 4.54, W: 1.76, bot: 0.25, wheelR: 0.31, axle: 1.35, nose: 0.76, bonnet: 0.97, bonnetZ: 0.98, waist: 1.0, deck: 1.1, tailZ: -2.2, roof: 1.52, roofF: 0.12, roofR: -0.82, glassR: -1.86, noseTaper: 0.17, tumble: 0.13 },
 };
 
 interface StyleGeo {
@@ -74,10 +78,8 @@ let wheelGeo: THREE.BufferGeometry | null = null;
 let common: { glass: THREE.Material; trim: THREE.Material; wheel: THREE.Material } | null = null;
 
 const FLEET_COLOR: Record<Exclude<CarLivery, 'private'>, string> = {
-  cdg: '#1f4fc4',
-  citycab: '#f2c418',
-  transcab: '#c8161d',
-  premier: '#f1f3f5',
+  cdg: '#1d6fe6',
+  cdg_yellow: '#f5e400',
 };
 
 function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
@@ -138,9 +140,9 @@ const smooth = (a: number, b: number, x: number) => {
  * (the glasshouse leaning in) above the shoulder. Applied to the extruded side profiles.
  */
 function taperAt(p: Profile, y: number, z: number) {
-  const nose = 1 - 0.1 * smooth(p.L / 2 - 0.75, p.L / 2 + 0.02, z) - 0.07 * smooth(p.L / 2 - 0.55, p.L / 2 + 0.02, -z);
+  const nose = 1 - (p.noseTaper ?? 0.1) * smooth(p.L / 2 - 0.75, p.L / 2 + 0.02, z) - 0.07 * smooth(p.L / 2 - 0.55, p.L / 2 + 0.02, -z);
   const shoulder = 1 - 0.05 * smooth(p.waist - 0.2, p.waist + 0.02, y);
-  const tumble = 1 - 0.2 * smooth(p.waist, p.roof, y);
+  const tumble = 1 - (p.tumble ?? 0.2) * smooth(p.waist, p.roof, y);
   return nose * shoulder * tumble;
 }
 
@@ -159,6 +161,7 @@ function flat(points: [number, number][], z: number, color: string) {
 }
 
 function buildStyle(style: CarStyle): StyleGeo {
+  if (style === 'prius') return buildPrius();
   const p = PROFILES[style];
   const { L, W, bot, wheelR: R, axle } = p;
   const arch = R + 0.09;
@@ -214,31 +217,32 @@ function buildStyle(style: CarStyle): StyleGeo {
   const chrome = '#c9ced4';
   const dkChrome = '#3b4046';
   const black = '#0d0f11';
-  const fz = F + 0.004;
+  const fz = F + 0.034; // in front of the bevelled nose
   const parts: THREE.BufferGeometry[] = [
     flat([[-0.47, 0.64], [0.47, 0.64], [0.56, 0.47], [0.4, 0.31], [-0.4, 0.31], [-0.56, 0.47]], fz, dkChrome),
     flat([[-0.43, 0.61], [0.43, 0.61], [0.51, 0.47], [0.37, 0.335], [-0.37, 0.335], [-0.51, 0.47]], fz + 0.006, black),
     // lower intake + fog lamp recesses
-    prep(at(new THREE.BoxGeometry(1.2, 0.07, 0.05), 0, bot + 0.04, F - 0.04), black),
+    prep(at(new THREE.BoxGeometry(1.2, 0.07, 0.05), 0, bot + 0.05, F + 0.0), black),
   ];
   for (let i = 0; i < 3; i++) parts.push(prep(at(new THREE.BoxGeometry(0.86 - i * 0.06, 0.012, 0.012), 0, 0.42 + i * 0.07, fz + 0.012), dkChrome));
   for (const sx of [-1, 1]) {
     // Thin, angular headlamp swept back round the corner, LED strip under it.
-    const hl = new THREE.BoxGeometry(0.46, 0.085, 0.3);
+    const hl = new THREE.BoxGeometry(0.56, 0.1, 0.36);
+    hl.rotateZ(sx * 0.12);
     hl.rotateY(sx * 0.5);
-    parts.push(prep(at(hl, sx * (W / 2 - 0.26), p.nose - 0.06, F - 0.2), '#dfe6ee'));
+    parts.push(prep(at(hl, sx * (W / 2 - 0.27), p.nose - 0.08, F - 0.17), '#e3e9f0'));
     const inner = new THREE.BoxGeometry(0.18, 0.05, 0.02);
     inner.rotateY(sx * 0.45);
-    parts.push(prep(at(inner, sx * (W / 2 - 0.3), p.nose - 0.06, F - 0.03), '#5b636c'));
+    parts.push(prep(at(inner, sx * (W / 2 - 0.32), p.nose - 0.08, F + 0.0), '#5b636c'));
     const led = new THREE.BoxGeometry(0.4, 0.016, 0.3);
     led.rotateY(sx * 0.5);
-    parts.push(prep(at(led, sx * (W / 2 - 0.27), p.nose - 0.12, F - 0.19), '#ffffff'));
-    parts.push(prep(at(new THREE.BoxGeometry(0.18, 0.08, 0.04), sx * 0.6, bot + 0.07, F - 0.05), black));
-    parts.push(prep(at(new THREE.CircleGeometry(0.035, 10), sx * 0.6, bot + 0.07, F - 0.025), '#f4f1e4'));
+    parts.push(prep(at(led, sx * (W / 2 - 0.27), p.nose - 0.14, F - 0.16), '#ffffff'));
+    parts.push(prep(at(new THREE.BoxGeometry(0.2, 0.09, 0.04), sx * 0.6, bot + 0.08, F + 0.0), black));
+    parts.push(prep(at(new THREE.CircleGeometry(0.035, 10), sx * 0.6, bot + 0.08, F + 0.022), '#f4f1e4'));
     // Wide tail lamps wrapping the rear corners
     const tl = new THREE.BoxGeometry(0.62, 0.12, 0.2);
     tl.rotateY(-sx * 0.35);
-    parts.push(prep(at(tl, sx * (W / 2 - 0.33), p.deck - 0.13, -F + 0.09), '#a50f18'));
+    parts.push(prep(at(tl, sx * (W / 2 - 0.33), p.deck - 0.13, -F + 0.05), '#a50f18'));
     // Mirrors on the doors at the A pillar, door handles, sills, chrome waist line
     parts.push(prep(at(new THREE.BoxGeometry(0.2, 0.11, 0.1), sx * (W / 2 + 0.03), p.waist + 0.07, p.bonnetZ - 0.22), black));
     parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.02, 0.06), sx * (W / 2 - 0.05), p.waist + 0.02, p.bonnetZ - 0.16), black));
@@ -274,8 +278,8 @@ function buildStyle(style: CarStyle): StyleGeo {
   const ruv = rp.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < ruv.count; i++) ruv.setY(i, ruv.getY(i) * 0.5);
   const plate = mergeGeometries([
-    prep(at(fp, 0, 0.4, F + 0.03), undefined, true),
-    prep(at(rp, 0, sedan ? p.deck - 0.36 : bot + 0.34, -F - 0.012, 0, Math.PI), undefined, true),
+    prep(at(fp, 0, 0.4, F + 0.065), undefined, true),
+    prep(at(rp, 0, sedan ? p.deck - 0.36 : bot + 0.34, -F - 0.05, 0, Math.PI), undefined, true),
   ])!;
 
   // Taxi roof sign: dark housing, LED face on both ends.
@@ -285,6 +289,148 @@ function buildStyle(style: CarStyle): StyleGeo {
   const signFace = mergeGeometries([
     prep(at(new THREE.PlaneGeometry(0.54, 0.11), 0, sy + 0.005, sz + 0.102), undefined, true),
     prep(at(new THREE.PlaneGeometry(0.54, 0.11), 0, sy + 0.005, sz - 0.102, 0, Math.PI), undefined, true),
+  ])!;
+
+  return { p, paint, glass: prep(cabin), trim, decal, plate, signBase, signFace };
+}
+
+/**
+ * 4th-generation Toyota Prius (the ComfortDelGro taxi): low pointed nose and wedge bonnet,
+ * very raked screen into an arched roof peaking over the B pillar, long fastback hatch with a
+ * spoiler lip, cut-off Kammback tail. Boomerang headlamps, vertical fog slashes, big black intake.
+ */
+function buildPrius(): StyleGeo {
+  const p = PROFILES.prius;
+  const { L, W, bot, wheelR: R, axle } = p;
+  const arch = R + 0.09;
+  const F = L / 2;
+
+  const b = new THREE.Shape();
+  b.moveTo(-F + 0.06, bot);
+  b.lineTo(-axle - arch, bot);
+  b.absarc(-axle, R + 0.02, arch, Math.PI, 0, true);
+  b.lineTo(axle - arch, bot);
+  b.absarc(axle, R + 0.02, arch, Math.PI, 0, true);
+  b.lineTo(F - 0.2, bot);
+  b.quadraticCurveTo(F - 0.03, bot + 0.02, F - 0.01, bot + 0.2);
+  b.lineTo(F + 0.03, 0.56); // pointed nose
+  b.quadraticCurveTo(F + 0.0, 0.7, F - 0.22, p.nose);
+  b.quadraticCurveTo(F - 0.85, p.nose + 0.13, p.bonnetZ, p.bonnet); // wedge bonnet
+  b.lineTo(p.glassR - 0.02, p.deck - 0.01); // rising beltline
+  b.lineTo(-F + 0.2, p.deck + 0.01);
+  b.quadraticCurveTo(-F + 0.04, p.deck + 0.06, -F - 0.02, p.deck + 0.05); // spoiler lip
+  b.lineTo(-F, p.deck - 0.07);
+  b.lineTo(-F - 0.01, 0.5); // Kammback
+  b.quadraticCurveTo(-F, bot + 0.03, -F + 0.06, bot);
+  const body = taper(extrudeProfile(b, W, 0.09), p);
+
+  // Glasshouse: straight raked screen, arched roof (peak over the B pillar), fastback hatch glass.
+  const roofCurve = new THREE.CubicBezierCurve(
+    new THREE.Vector2(p.roofF, p.roof - 0.04),
+    new THREE.Vector2(p.roofF - 0.35, p.roof + 0.04),
+    new THREE.Vector2(p.roofR + 0.35, p.roof + 0.03),
+    new THREE.Vector2(p.roofR, p.roof - 0.05),
+  );
+  const hatch = new THREE.QuadraticBezierCurve(new THREE.Vector2(p.roofR, p.roof - 0.05), new THREE.Vector2(p.roofR - 0.45, p.roof - 0.17), new THREE.Vector2(p.glassR + 0.02, p.deck + 0.0));
+  const top = [...roofCurve.getPoints(10), ...hatch.getPoints(6).slice(1)];
+  const c = new THREE.Shape();
+  c.moveTo(p.bonnetZ - 0.02, p.bonnet - 0.03);
+  for (const v of top) c.lineTo(v.x, v.y);
+  c.lineTo(p.glassR + 0.04, p.deck - 0.04);
+  c.lineTo(p.bonnetZ - 0.02, p.bonnet - 0.03);
+  const cabin = taper(extrudeProfile(c, W - 0.08, 0.04), p);
+
+  // Painted roof skin over the arch only.
+  const skin = roofCurve.getPoints(10).slice(1, 10);
+  const r = new THREE.Shape();
+  r.moveTo(skin[0].x, skin[0].y);
+  for (const v of skin) r.lineTo(v.x, v.y + 0.022);
+  for (const v of [...skin].reverse()) r.lineTo(v.x, v.y - 0.03);
+  const roof = taper(extrudeProfile(r, W - 0.06, 0.02), p, 1.01);
+  const paint = mergeGeometries([prep(body), prep(roof)])!;
+
+  const black = '#0b0c0e';
+  const lamp = '#d3dae2';
+  const chrome = '#c9ced4';
+  const parts: THREE.BufferGeometry[] = [
+    // big black lower intake (trapezoid) and the slim upper slot under the badge
+    flat([[-0.64, 0.45], [0.64, 0.45], [0.52, 0.27], [-0.52, 0.27]], F + 0.06, black),
+    flat([[-0.46, 0.56], [0.46, 0.56], [0.38, 0.52], [-0.38, 0.52]], F + 0.065, black),
+    // Toyota badge on the nose
+    prep(at(new THREE.CircleGeometry(0.055, 16), 0, 0.62, F + 0.045), chrome),
+    prep(at(new THREE.CircleGeometry(0.04, 16), 0, 0.62, F + 0.048), '#2a5d9c'),
+  ];
+  for (const sx of [-1, 1]) {
+    // Boomerang headlamp: a sharp blade swept up and back along the wing.
+    const hl = new THREE.BoxGeometry(0.62, 0.1, 0.16);
+    hl.rotateZ(sx * 0.22);
+    hl.rotateY(sx * 0.62);
+    parts.push(prep(at(hl, sx * 0.55, 0.79, F - 0.36), lamp));
+    const tip = new THREE.BoxGeometry(0.28, 0.04, 0.08);
+    tip.rotateZ(-sx * 0.35);
+    tip.rotateY(sx * 0.35);
+    parts.push(prep(at(tip, sx * 0.36, 0.69, F - 0.08), lamp));
+    parts.push(prep(at(new THREE.BoxGeometry(0.05, 0.05, 0.42).rotateY(sx * 0.62), sx * 0.56, 0.755, F - 0.33), '#2b3036'));
+    // Vertical fog-lamp slash in the bumper corner (black surround + lamp)
+    const fs = new THREE.BoxGeometry(0.08, 0.2, 0.06);
+    fs.rotateZ(sx * 0.35);
+    fs.rotateY(sx * 0.7);
+    parts.push(prep(at(fs, sx * 0.64, 0.42, F - 0.08), black));
+    const fl = new THREE.BoxGeometry(0.035, 0.15, 0.06);
+    fl.rotateZ(sx * 0.35);
+    fl.rotateY(sx * 0.7);
+    parts.push(prep(at(fl, sx * 0.645, 0.42, F - 0.055), lamp));
+    // Kammback tail lamps: tall red blades on the tail corners and a bar under the spoiler.
+    const tl = new THREE.BoxGeometry(0.08, 0.36, 0.2);
+    tl.rotateY(-sx * 0.5);
+    parts.push(prep(at(tl, sx * (W / 2 - 0.12), 0.8, -F + 0.04), '#b0101a'));
+    parts.push(prep(at(new THREE.BoxGeometry(0.45, 0.05, 0.05), sx * 0.5, p.deck - 0.1, -F - 0.02), '#b0101a'));
+    // Mirrors, door handles, black sills
+    parts.push(prep(at(new THREE.BoxGeometry(0.19, 0.11, 0.1), sx * (W / 2 + 0.03), p.bonnet + 0.06, p.bonnetZ - 0.2), black));
+    for (const dz of [0.15, -0.95]) parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.035, 0.16), sx * (W / 2 * taperAt(p, 0.86, dz) + 0.008), 0.86, dz), '#d0d4d8'));
+    parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.08, 2 * axle - 2 * arch - 0.06), sx * (W / 2 - 0.03), bot + 0.04, 0), black));
+    // Black window frames: over the side glass, along the beltline, A pillar; B and C pillars
+    const off = (y: number, z: number) => sx * ((W - 0.08) / 2 * taperAt(p, y, z) + 0.005);
+    const tp = top.slice(0, top.length - 1).map((v) => new THREE.Vector3(off(v.y - 0.035, v.x), v.y - 0.035, v.x));
+    parts.push(prep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(off(p.bonnet, p.bonnetZ - 0.05), p.bonnet + 0.0, p.bonnetZ - 0.05), ...tp]), 20, 0.02, 4), black));
+    const belt = [new THREE.Vector3(off(p.bonnet, p.bonnetZ - 0.1), p.bonnet + 0.01, p.bonnetZ - 0.1), new THREE.Vector3(off(p.deck - 0.03, p.glassR + 0.1), p.deck - 0.03, p.glassR + 0.1)];
+    parts.push(prep(new THREE.TubeGeometry(new THREE.LineCurve3(belt[0], belt[1]), 1, 0.022, 4), black));
+    for (const [z, wd] of [[-0.3, 0.1], [-1.22, 0.12]] as const) {
+      const y0 = p.bonnet + (p.deck - p.bonnet) * ((p.bonnetZ - z) / (p.bonnetZ - p.glassR));
+      const yTop = z > -1 ? p.roof - 0.06 : hatch.getPoint(0.45).y - 0.04;
+      const h = yTop - y0;
+      parts.push(prep(at(new THREE.BoxGeometry(0.02, h, wd), off(y0 + h / 2, z), y0 + h / 2, z), black));
+    }
+  }
+  const trim = mergeGeometries(parts)!;
+
+  // Door livery, each side reading its own half of the canvas.
+  const side = (sx: number) => {
+    const g = new THREE.PlaneGeometry(2.2, 0.5);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (sx > 0 ? 0.5 : 0));
+    return prep(at(g, sx * (W / 2 + 0.006), 0.6, -0.28, 0, sx * Math.PI / 2), undefined, true);
+  };
+  const decal = mergeGeometries([side(1), side(-1)])!;
+
+  const fp = new THREE.PlaneGeometry(0.52, 0.12);
+  const fuv = fp.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < fuv.count; i++) fuv.setY(i, 0.5 + fuv.getY(i) * 0.5);
+  const rp = new THREE.PlaneGeometry(0.52, 0.12);
+  const ruv = rp.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < ruv.count; i++) ruv.setY(i, ruv.getY(i) * 0.5);
+  const plate = mergeGeometries([
+    prep(at(fp, 0, 0.37, F + 0.075), undefined, true),
+    prep(at(rp, 0, 0.6, -F - 0.05, 0, Math.PI), undefined, true),
+  ])!;
+
+  // Slim roof sign in the body colour, LED face on both ends.
+  const sy = p.roof + 0.065;
+  const sz = -0.32;
+  const signBase = at(new THREE.BoxGeometry(0.52, 0.1, 0.17), 0, sy, sz);
+  const signFace = mergeGeometries([
+    prep(at(new THREE.PlaneGeometry(0.46, 0.075), 0, sy, sz + 0.087), undefined, true),
+    prep(at(new THREE.PlaneGeometry(0.46, 0.075), 0, sy, sz - 0.087, 0, Math.PI), undefined, true),
   ])!;
 
   return { p, paint, glass: prep(cabin), trim, decal, plate, signBase, signFace };
@@ -338,70 +484,75 @@ const decalMat = (tex: THREE.Texture) =>
 function getDecal(livery: Exclude<CarLivery, 'private'>) {
   let m = decalMats.get(livery);
   if (m) return m;
-  const tex = canvasTex(1024, 236, (ctx) => {
-    ctx.clearRect(0, 0, 1024, 236);
+  const yellow = livery === 'cdg_yellow';
+  const word = yellow ? '#1b3e9a' : '#ffffff';
+  const zigBlue = '#2167d8';
+  // Two layouts side by side: [0, 1024) for the right side (canvas left = rear),
+  // [1024, 2048) for the left side (canvas left = front). 2.2 m x 0.5 m of door.
+  const tex = canvasTex(2048, 232, (ctx) => {
+    ctx.clearRect(0, 0, 2048, 232);
     const font = (w: string, px: number) => `${w} ${px}px 'Arial', 'Helvetica Neue', sans-serif`;
-    if (livery === 'cdg') {
-      // "BOOK NOW" app panel on the rear door, wordmark with the orange swoosh on the front door.
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    for (const [ox, frontRight] of [[0, true], [1024, false]] as const) {
+      ctx.save();
+      ctx.translate(ox, 0);
+      // Rear door: rounded-square blue "zig" app tile, BOOK NOW, store badges.
+      const tx = frontRight ? 150 : 740;
+      ctx.fillStyle = zigBlue;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = yellow ? 0 : 5;
       ctx.beginPath();
-      ctx.roundRect(40, 30, 120, 150, 14);
+      ctx.roundRect(tx, 12, 96, 120, 18);
       ctx.fill();
-      ctx.fillStyle = '#1f4fc4';
-      ctx.fillRect(62, 60, 76, 48);
+      if (!yellow) ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = font('700', 26);
+      ctx.font = font('900', 46);
       ctx.textAlign = 'center';
-      ctx.fillText('BOOK NOW', 100, 214);
+      ctx.textBaseline = 'middle';
+      ctx.fillText('zig', tx + 48, 74);
+      ctx.fillStyle = word;
+      ctx.font = font('700', 25);
+      ctx.fillText('BOOK NOW', tx + 48, 160);
+      for (let i = 0; i < 2; i++) {
+        const bx = tx + 112, by = 36 + i * 36;
+        ctx.fillStyle = '#111111';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, 74, 28, 5);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = font('600', 12);
+        ctx.textAlign = 'left';
+        ctx.fillText(i ? '▶ Google Play' : ' App Store', bx + 6, by + 15, 64);
+        ctx.textAlign = 'center';
+      }
+      // Front door: COMFORTDELGRO wordmark with the orange/red swoosh underline.
+      const wx = frontRight ? 470 : 70;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = font('600', 92);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('Comfort', 230, 120);
-      const w = ctx.measureText('Comfort').width;
-      ctx.fillStyle = '#f26a21';
-      ctx.fillText('DelGro', 230 + w + 4, 120);
-      // swoosh: orange blade over a white one
-      ctx.fillStyle = '#f26a21';
+      ctx.font = font('600', 56);
+      ctx.fillStyle = word;
+      ctx.fillText('COMFORT', wx, 100);
+      const w1 = ctx.measureText('COMFORT').width;
+      ctx.fillStyle = yellow ? '#e0322a' : '#f05a3a';
+      ctx.font = font('600', 56);
+      ctx.fillText('DELGRO', wx + w1 + 2, 100);
+      const end = wx + w1 + 2 + ctx.measureText('DELGRO').width;
+      ctx.fillStyle = '#f07a1e';
       ctx.beginPath();
-      ctx.moveTo(500, 150);
-      ctx.quadraticCurveTo(700, 128, 990, 140);
-      ctx.lineTo(980, 156);
-      ctx.quadraticCurveTo(720, 150, 520, 178);
+      ctx.moveTo(wx + w1 - 40, 118);
+      ctx.quadraticCurveTo(wx + w1 + 80, 108, end, 106);
+      ctx.lineTo(end - 6, 120);
+      ctx.quadraticCurveTo(wx + w1 + 90, 124, wx + w1 - 20, 140);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = yellow ? '#1b3e9a' : '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(540, 178);
-      ctx.quadraticCurveTo(740, 154, 980, 160);
-      ctx.lineTo(975, 170);
-      ctx.quadraticCurveTo(760, 172, 560, 192);
+      ctx.moveTo(wx + w1 + 0, 140);
+      ctx.quadraticCurveTo(wx + w1 + 110, 126, end - 10, 124);
+      ctx.lineTo(end - 14, 132);
+      ctx.quadraticCurveTo(wx + w1 + 120, 138, wx + w1 + 20, 150);
       ctx.closePath();
       ctx.fill();
-    } else if (livery === 'citycab') {
-      ctx.fillStyle = '#1b3f94';
-      ctx.font = font('900', 104);
-      ctx.textAlign = 'center';
-      ctx.fillText('CityCab', 540, 125);
-      ctx.font = font('700', 46);
-      ctx.fillText('6552 1111', 540, 195);
-    } else if (livery === 'transcab') {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = font('900', 100);
-      ctx.textAlign = 'center';
-      ctx.fillText('TRANS-CAB', 540, 125);
-      ctx.font = font('700', 46);
-      ctx.fillText('6555 3333', 540, 195);
-    } else {
-      ctx.fillStyle = '#16326e';
-      ctx.font = font('800', 96);
-      ctx.textAlign = 'center';
-      ctx.fillText('PREMIER', 540, 120);
-      ctx.fillStyle = '#c8161d';
-      ctx.fillRect(250, 146, 580, 10);
-      ctx.fillStyle = '#16326e';
-      ctx.font = font('700', 42);
-      ctx.fillText('6363 6888', 540, 205);
+      ctx.restore();
     }
   });
   m = decalMat(tex);
@@ -413,18 +564,17 @@ function getDecal(livery: Exclude<CarLivery, 'private'>) {
 function getSign(sign: TaxiSign) {
   let m = signMats.get(sign);
   if (m) return m;
-  const tex = canvasTex(256, 56, (ctx) => {
+  const tex = canvasTex(256, 48, (ctx) => {
     ctx.fillStyle = '#0b0b0d';
-    ctx.fillRect(0, 0, 256, 56);
-    ctx.fillStyle = sign === 'TAXI' ? '#3cff6a' : '#ff2a2a';
-    ctx.font = "900 44px 'Arial', sans-serif";
+    ctx.fillRect(0, 0, 256, 48);
+    ctx.fillStyle = sign === 'TAXI' ? '#38ff72' : '#ff2a22';
+    ctx.font = "900 38px 'Arial', sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(sign, 128, 30);
-    // LED dot grid
+    ctx.fillText(sign, 128, 26);
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    for (let x = 0; x < 256; x += 4) ctx.fillRect(x, 0, 1, 56);
-    for (let y = 0; y < 56; y += 4) ctx.fillRect(0, y, 256, 1);
+    for (let x = 0; x < 256; x += 4) ctx.fillRect(x, 0, 1, 48);
+    for (let y = 0; y < 48; y += 4) ctx.fillRect(0, y, 256, 1);
   });
   m = new THREE.MeshBasicMaterial({ map: tex });
   signMats.set(sign, m);
@@ -478,13 +628,7 @@ export function buildSedan(o: SedanOptions): SedanParts {
     const d = add(g.decal, getDecal(o.livery as Exclude<CarLivery, 'private'>));
     d.renderOrder = 2;
     detail.push(d);
-    // Trans-Cab: black roof over the red body
-    if (o.livery === 'transcab') {
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(g.p.W - 0.3, 0.02, Math.abs(g.p.roofF - g.p.roofR) - 0.1), getPaint('#111214'));
-      roof.position.set(0, g.p.roof + 0.025, (g.p.roofF + g.p.roofR) / 2 - 0.02);
-      group.add(roof);
-    }
-    small.push(add(g.signBase, getPaint('#1a2a5e')));
+    small.push(add(g.signBase, getPaint(color))); // slim sign box in the body colour
     detail.push(add(g.signFace, getSign(o.sign ?? 'TAXI')));
   }
   detail.push(add(g.plate, new THREE.MeshBasicMaterial({ map: plateTexture(o.plate, o.plateStyle ?? 'black') })));
@@ -498,6 +642,9 @@ export function buildSedan(o: SedanOptions): SedanParts {
       w.scale.setScalar(s);
       w.castShadow = true;
       w.position.set(sx * (g.p.W / 2 - 0.14), g.p.wheelR, z);
+      // Steer about the car's vertical axis, then roll: front wheels turn with the steering.
+      w.rotation.order = 'YXZ';
+      w.userData.front = z > 0;
       group.add(w);
       wheels.push(w);
     }
@@ -531,23 +678,23 @@ export interface FleetEntry {
  */
 export function fleetEntry(i: number): FleetEntry {
   const pattern: FleetEntry[] = [
-    { kind: 'taxi', opts: { style: 'sedan', livery: 'cdg', plate: '', sign: 'HIRED' } },
+    { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'HIRED' } },
     { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#f2f3f4', plate: '', plateStyle: 'black' } },
     { kind: 'suv', opts: { style: 'suv', livery: 'private', color: '#9aa0a6', plate: '', plateStyle: 'wy' } },
-    { kind: 'taxi', opts: { style: 'sedan', livery: 'citycab', plate: '', sign: 'TAXI' } },
+    { kind: 'taxi', opts: { style: 'prius', livery: 'cdg_yellow', plate: '', sign: 'TAXI' } },
     { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#17181b', plate: '', plateStyle: 'black' } },
-    { kind: 'taxi', opts: { style: 'sedan', livery: 'cdg', plate: '', sign: 'TAXI' } },
+    { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'TAXI' } },
     { kind: 'suv', opts: { style: 'suv', livery: 'private', color: '#eceeef', plate: '', plateStyle: 'black' } },
     { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#5b6066', plate: '', plateStyle: 'wy' } },
-    { kind: 'taxi', opts: { style: 'sedan', livery: 'transcab', plate: '', sign: 'BUSY' } },
+    { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'BUSY' } },
     { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#b9bdc2', plate: '', plateStyle: 'black' } },
-    { kind: 'taxi', opts: { style: 'sedan', livery: 'cdg', plate: '', sign: 'HIRED' } },
+    { kind: 'taxi', opts: { style: 'prius', livery: 'cdg_yellow', plate: '', sign: 'HIRED' } },
     { kind: 'exotic', color: '#c1121f' },
-    { kind: 'taxi', opts: { style: 'sedan', livery: 'premier', plate: '', sign: 'TAXI' } },
+    { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'TAXI' } },
     { kind: 'suv', opts: { style: 'suv', livery: 'private', color: '#2b2f36', plate: '', plateStyle: 'black' } },
   ];
   const e = pattern[i % pattern.length];
   if (!e.opts) return e;
-  const taxiPre = ['SHA', 'SHB', 'SHC', 'SHD'][i % 4];
+  const taxiPre = ['SHA', 'SHB', 'SHC', 'SH'][i % 4];
   return { ...e, opts: { ...e.opts, plate: sgPlate(i + 7, e.kind === 'taxi' ? taxiPre : undefined) } };
 }

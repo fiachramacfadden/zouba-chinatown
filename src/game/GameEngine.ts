@@ -1166,7 +1166,7 @@ export class GameEngine {
         if (inst.spot.kind !== 'vehicle') continue;
         // Taxi spots are the real fleet saloon (blue i40 for ComfortDelGro); sports cars stay GLB.
         const { carGroup, wheels } = inst.spot.isTaxi && !inst.spot.isSports
-          ? buildFleetCar({ style: 'sedan', livery: 'cdg', plate: inst.spot.plate || 'SHC 8821A', sign: 'TAXI' })
+          ? buildFleetCar({ style: 'prius', livery: 'cdg', plate: inst.spot.plate || 'SHC 8821A', sign: 'TAXI' })
           : buildCarInstance(
             inst.spot.vehicleColor || '#0284c7',
             Boolean(inst.spot.isTaxi),
@@ -3219,7 +3219,11 @@ export class GameEngine {
     this.playerPos.set(vs.group.position.x, 0.04, vs.group.position.z);
     this.playerYaw = vs.heading;
 
-    for (const w of vs.wheels) w.rotation.x -= vs.speed * dt * 2.5;
+    for (const w of vs.wheels) {
+      w.rotation.x -= vs.speed * dt * 2.5;
+      // Procedural sedans and buses: front wheels follow the steering.
+      if (w.userData.front) w.rotation.y += (steer * 0.42 - w.rotation.y) * Math.min(1, dt * 10);
+    }
   }
 
   private _frustum = new THREE.Frustum();

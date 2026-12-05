@@ -29,6 +29,8 @@ const EXIT3_CANOPY: Ring = [
   [139.3, -39.5], [147.0, -44.2], [150.8, -50.4], [155.8, -51.1], [160.1, -60.1], [153.3, -61.2],
   [149.3, -58.3], [143.4, -56.7], [137.5, -52.6], [133.4, -43.2],
 ];
+// Jinrikisha Station (1903), 1 Neil Rd: red-brick wedge at the Neil Rd / Tanjong Pagar Rd fork
+const JINRIKISHA: Ring = [[77.4, -104.7], [76.3, -96.3], [88.3, -77.3], [65.1, -63.2], [63.0, -62.5], [61.2, -63.2], [60.1, -65.2], [69.7, -105.7]];
 const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
 const LAWN: Ring = [
   [-66.3, -58.2], [-59.1, -50.7], [-72.1, -39.1], [-63.4, -30.5], [-57.2, -36.2], [-44.0, -23.4],
@@ -38,7 +40,7 @@ const KADA_LAWN: Ring = [[-92.8, -61.5], [-90.6, -66.7], [-86.3, -70.5], [-81.5,
 const CARPARK: Ring = [[-56.4, -5.8], [-69.7, -17.9], [-55.8, -33.0], [-42.5, -20.9]];
 
 /** Building footprints rebuilt here: the tile mask clips the photogrammetry inside them. */
-export const LANDMARK_FOOTPRINTS: Ring[] = [EXIT2, EXIT1, EXIT3, EXIT3_CANOPY, VENT];
+export const LANDMARK_FOOTPRINTS: Ring[] = [EXIT2, EXIT1, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA];
 
 // OSM building centroids (as stored in chinatown_real.json) that these landmarks replace, so the
 // shophouse / plain-building layers and the kept-tile set leave them alone.
@@ -48,6 +50,7 @@ const SITE_CENTRES: [number, number][] = [
   [157.9, -79.9], // Exit 3
   [145.9, -50.9], // Exit 3 canopy
   [-68.8, -28.4], // ventilation building
+  [72.6, -82.4], // Jinrikisha Station
 ];
 const disabled = () => typeof window !== 'undefined' && !!(window as any).__zbTune?.noLandmarks;
 export function isLandmarkSite(cx: number, cz: number): boolean {
@@ -207,6 +210,90 @@ const glassTex = () =>
     c.fillRect(0, 160, 128, 5);
     c.fillRect(0, 250, 128, 6);
   });
+// Jinrikisha Station facade bay (3.6 m wide x 9.2 m tall): red brick, white plaster plinth,
+// string course and cornice, arched ground-floor window, upper window with keystone surround.
+const brickBayTex = () =>
+  canvasTex(256, 640, (c) => {
+    const W = 256, H = 640, m = H / 9.2; // px per metre (vertical)
+    const yy = (metres: number) => H - metres * m;
+    c.fillStyle = '#9a3d27';
+    c.fillRect(0, 0, W, H);
+    // brick courses
+    for (let y = 0; y < H; y += 6) {
+      c.fillStyle = 'rgba(225,200,180,0.35)';
+      c.fillRect(0, y, W, 1);
+      const off = (y / 6) % 2 ? 0 : 9;
+      for (let x = off; x < W; x += 18) c.fillRect(x, y, 1, 6);
+    }
+    let s = 5;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 500; i++) {
+      c.fillStyle = rnd() < 0.5 ? 'rgba(120,40,25,0.35)' : 'rgba(180,90,60,0.3)';
+      c.fillRect(rnd() * W, Math.floor(rnd() * 106) * 6 + 1, 17, 5);
+    }
+    // white quoins at the bay edges
+    c.fillStyle = '#efe9dc';
+    for (let y = yy(8.4); y < yy(0.6); y += 26) {
+      c.fillRect(0, y, 14, 20);
+      c.fillRect(W - 14, y, 14, 20);
+    }
+    // plinth, string course, cornice + parapet
+    c.fillRect(0, yy(0.6), W, 0.6 * m);
+    c.fillRect(0, yy(4.5), W, 0.35 * m);
+    c.fillRect(0, yy(9.2), W, 0.8 * m);
+    c.fillStyle = '#d8d0c0';
+    c.fillRect(0, yy(8.45), W, 6);
+    // ground-floor arched window: white surround, dark green timber louvres
+    const gx0 = 62, gx1 = 194, gyb = yy(0.9), gyt = yy(3.4);
+    c.fillStyle = '#efe9dc';
+    c.beginPath();
+    c.moveTo(gx0 - 10, gyb);
+    c.lineTo(gx0 - 10, gyt);
+    c.arc((gx0 + gx1) / 2, gyt, (gx1 - gx0) / 2 + 10, Math.PI, 0);
+    c.lineTo(gx1 + 10, gyb);
+    c.fill();
+    c.fillStyle = '#23402f';
+    c.beginPath();
+    c.moveTo(gx0, gyb);
+    c.lineTo(gx0, gyt);
+    c.arc((gx0 + gx1) / 2, gyt, (gx1 - gx0) / 2, Math.PI, 0);
+    c.lineTo(gx1, gyb);
+    c.fill();
+    c.fillStyle = 'rgba(160,200,170,0.35)';
+    for (let y = gyt; y < gyb; y += 8) c.fillRect(gx0 + 4, y, gx1 - gx0 - 8, 2);
+    c.fillStyle = '#efe9dc';
+    c.fillRect((gx0 + gx1) / 2 - 3, gyt - 66, 6, gyb - gyt + 66);
+    // upper window: tall sash with white architrave and keystone
+    const ux0 = 76, ux1 = 180, uyb = yy(5.2), uyt = yy(7.7);
+    c.fillStyle = '#efe9dc';
+    c.fillRect(ux0 - 12, uyt - 14, ux1 - ux0 + 24, uyb - uyt + 26);
+    c.fillStyle = '#23402f';
+    c.fillRect(ux0, uyt, ux1 - ux0, uyb - uyt);
+    c.fillStyle = 'rgba(170,205,215,0.45)';
+    c.fillRect(ux0 + 8, uyt + 8, (ux1 - ux0) / 2 - 12, uyb - uyt - 16);
+    c.fillRect((ux0 + ux1) / 2 + 4, uyt + 8, (ux1 - ux0) / 2 - 12, uyb - uyt - 16);
+    c.fillStyle = '#efe9dc';
+    c.fillRect((ux0 + ux1) / 2 - 10, uyt - 22, 20, 24);
+  });
+// Vertical garden: ferns and creepers on a trellis (one repeat = 2 m)
+const greenWallTex = () =>
+  canvasTex(256, 256, (c) => {
+    c.fillStyle = '#2f4a25';
+    c.fillRect(0, 0, 256, 256);
+    let s = 11;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 1400; i++) {
+      const x = rnd() * 256, y = rnd() * 256, r = 3 + rnd() * 7;
+      const g = 90 + rnd() * 90;
+      c.fillStyle = `rgb(${Math.round(g * 0.45)},${Math.round(g)},${Math.round(g * 0.35)})`;
+      c.beginPath();
+      c.ellipse(x, y, r, r * 0.55, rnd() * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = 'rgba(60,64,68,0.85)';
+    for (let x = 0; x < 256; x += 128) c.fillRect(x, 0, 4, 256);
+    c.fillRect(0, 0, 256, 4);
+  });
 // Warm timber-look aluminium slats for the canopy soffit (one repeat = 2 m)
 const soffitTex = () =>
   canvasTex(128, 128, (c) => {
@@ -230,19 +317,23 @@ const grassTex = () =>
       c.fillRect(x, y, 2 + rnd() * 3, 2 + rnd() * 3);
     }
   });
-// Surface car park: asphalt with white bays (one repeat = 2.5 m x 5 m bay)
+// Surface car park: asphalt, two facing rows of 5 m bays across a 6 m aisle (one repeat = 2.5 m x 16 m)
 const bayTex = () =>
-  canvasTex(128, 256, (c) => {
+  canvasTex(64, 512, (c) => {
     c.fillStyle = '#3d3f42';
-    c.fillRect(0, 0, 128, 256);
+    c.fillRect(0, 0, 64, 512);
     let s = 3;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 700; i++) {
       c.fillStyle = rnd() < 0.5 ? 'rgba(90,92,95,0.5)' : 'rgba(25,26,28,0.5)';
-      c.fillRect(rnd() * 128, rnd() * 256, 2, 2);
+      c.fillRect(rnd() * 64, rnd() * 512, 2, 2);
     }
+    const m = 512 / 16;
     c.fillStyle = '#e8e8e0';
-    c.fillRect(0, 0, 5, 256);
+    c.fillRect(0, 0, 3, 5 * m);
+    c.fillRect(0, 11 * m, 3, 5 * m);
+    c.fillRect(0, 5 * m - 2, 64, 3);
+    c.fillRect(0, 11 * m - 1, 64, 3);
   });
 // Station name pylon (TEL brown band, TE18 code, trilingual name, exit number)
 const pylonTex = (exit: string) =>
@@ -362,6 +453,12 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
   const B = {
     glass: new Bucket(),
     louvre: new Bucket(),
+    greenwall: new Bucket(),
+    brick: new Bucket(),
+    plaster: new Bucket(),
+    terracotta: new Bucket(),
+    dome: new Bucket(),
+    windowDark: new Bucket(),
     white: new Bucket(), // fascia, roof edges, column casings
     steel: new Bucket(), // dark grey steel columns, frames, bins
     soffit: new Bucket(),
@@ -383,6 +480,12 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
   const mats: Record<keyof typeof B, THREE.Material> = {
     glass: new THREE.MeshStandardMaterial({ map: tGlass, metalness: 0.35, roughness: 0.12, color: '#ffffff' }),
     louvre: new THREE.MeshStandardMaterial({ map: tLouvre, metalness: 0.45, roughness: 0.45 }),
+    greenwall: new THREE.MeshStandardMaterial({ map: greenWallTex(), roughness: 0.9 }),
+    brick: new THREE.MeshStandardMaterial({ map: brickBayTex(), roughness: 0.85 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#eee8da', roughness: 0.75 }),
+    terracotta: new THREE.MeshStandardMaterial({ color: '#a4553a', roughness: 0.85 }),
+    dome: new THREE.MeshStandardMaterial({ color: '#8f4a34', roughness: 0.6, metalness: 0.1 }),
+    windowDark: new THREE.MeshStandardMaterial({ color: '#23402f', roughness: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: '#eceff1', metalness: 0.2, roughness: 0.4 }),
     steel: new THREE.MeshStandardMaterial({ color: '#3b4248', metalness: 0.55, roughness: 0.4 }),
     soffit: new THREE.MeshStandardMaterial({ map: tSoffit, roughness: 0.7, side: THREE.DoubleSide }),
@@ -414,6 +517,7 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     o: {
       h: number;
       glassEdges: number[];
+      greenEdges?: number[];
       mouthEdge: number;
       overhang: number;
       exit: string;
@@ -476,6 +580,10 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
         extras.push(fl);
       } else if (o.glassEdges.includes(i)) {
         wall(B.glass, a, c, 0.35, o.h, n, 1.5, 5);
+      } else if (o.greenEdges?.includes(i)) {
+        // vertical garden on a steel trellis, louvred strip above
+        wall(B.greenwall, a, c, 0.35, o.h - 1.0, n, 2, 2);
+        wall(B.louvre, a, c, o.h - 1.0, o.h, n, 1.2, 1.2);
       } else {
         wall(B.louvre, a, c, 0.35, o.h, n, 1.2, 1.2);
       }
@@ -502,6 +610,7 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
   station(EXIT2, {
     h: 5.2,
     glassEdges: [0, 5, 1],
+    greenEdges: [2, 4],
     mouthEdge: 0,
     overhang: 2.2,
     exit: '2',
@@ -536,6 +645,84 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     }
   }
 
+  // Jinrikisha Station: two-storey red-brick wedge, white plaster dressings, octagonal corner
+  // tower at the apex facing the junction, with a drum, dome, lantern and finial.
+  {
+    const r = JINRIKISHA;
+    footprints.push(r);
+    opts.collide(r);
+    const H = 9.2;
+    prismWalls(B.brick, r, 0, H, 3.6, H);
+    cap(B.terracotta, offsetRing(r, -0.4), H - 0.5, true, 3);
+    prismWalls(B.plaster, offsetRing(r, -0.4), H - 0.5, H, 1, 1);
+    prismWalls(B.plaster, offsetRing(r, 0.12), H - 0.9, H - 0.6, 1, 1); // projecting cornice
+    cap(B.plaster, offsetRing(r, 0.12), H - 0.6, true, 1);
+    // tower at the apex (vertices 4..6 form the rounded tip)
+    const tip = r[5];
+    const [ccx, ccz] = centroid(r);
+    const dl = Math.hypot(ccx - tip[0], ccz - tip[1]);
+    const tx = tip[0] + ((ccx - tip[0]) / dl) * 3.0, tz = tip[1] + ((ccz - tip[1]) / dl) * 3.0;
+    const R = 3.5;
+    const oct = (rad: number, h: number, y: number, b: Bucket, uRep = 8, vRep = 1) => {
+      const g = new THREE.CylinderGeometry(rad, rad, h, 8, 1, true);
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uRep, uv.getY(i) * vRep);
+      g.rotateY(Math.PI / 8);
+      g.translate(tx, y + h / 2, tz);
+      b.add(g);
+    };
+    oct(R, H, 0, B.brick, 8, 1);
+    // cornice ring and parapet at roof level
+    oct(R + 0.25, 0.5, H - 0.9, B.plaster, 8, 1);
+    // white upper stage with arched openings
+    oct(R - 0.4, 3.0, H, B.plaster, 8, 1);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + Math.PI / 8;
+      const ox = tx + Math.cos(a) * (R - 0.35), oz = tz - Math.sin(a) * (R - 0.35);
+      box(B.windowDark, 1.0, 1.8, 0.1, ox, H + 1.4, oz, a + Math.PI / 2);
+    }
+    oct(R - 0.1, 0.35, H + 3.0, B.plaster, 8, 1);
+    // dome
+    {
+      const g = new THREE.SphereGeometry(R - 0.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      g.scale(1, 0.95, 1);
+      g.translate(tx, H + 3.35, tz);
+      B.dome.add(g);
+    }
+    // lantern + finial
+    oct(0.55, 1.1, H + 3.35 + (R - 0.45) * 0.92, B.plaster, 8, 1);
+    {
+      const y0 = H + 3.35 + (R - 0.45) * 0.92 + 1.1;
+      const g = new THREE.ConeGeometry(0.7, 0.9, 8);
+      g.translate(tx, y0 + 0.45, tz);
+      B.dome.add(g);
+      cyl(B.steel, 0.04, 0.06, 1.2, tx, y0 + 1.4, tz, 6);
+    }
+    // name panel over the apex entrance
+    const dir = Math.atan2(tip[0] - ccx, tip[1] - ccz);
+    const sx = tx + Math.sin(dir) * (R + 0.08), sz = tz + Math.cos(dir) * (R + 0.08);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 0.7),
+      new THREE.MeshStandardMaterial({
+        map: canvasTex(512, 138, (c) => {
+          c.fillStyle = '#efe9dc';
+          c.fillRect(0, 0, 512, 138);
+          c.fillStyle = '#5a2a1c';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.font = 'bold 44px Georgia, serif';
+          c.fillText('JINRIKISHA STATION', 256, 50);
+          c.font = '30px Georgia, serif';
+          c.fillText('1903', 256, 105);
+        }),
+        roughness: 0.7,
+      })
+    );
+    sign.position.set(sx, 4.95, sz);
+    sign.rotation.y = dir;
+    extras.push(sign);
+  }
+
   // Ventilation building beside the car park: granite base, louvred upper walls, brown band
   {
     const r = VENT;
@@ -566,31 +753,35 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     return () => ((s = (s * 16807) % 2147483647) / 2147483647);
   })();
   const tree = (x: number, z: number, sc: number) => {
-    const trunkH = 3.6 * sc;
-    cyl(B.bark, 0.2 * sc, 0.34 * sc, trunkH, x, trunkH / 2 + 0.2, z, 9);
-    // limbs
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + rnd();
-      const g = new THREE.CylinderGeometry(0.08 * sc, 0.15 * sc, 2.6 * sc, 6);
-      g.rotateZ(0.6);
+    const trunkH = 3.4 * sc;
+    cyl(B.bark, 0.15 * sc, 0.26 * sc, trunkH, x, trunkH / 2 + 0.2, z, 9);
+    // limbs fanning out from the top of the trunk into the canopy
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + rnd();
+      const len = 2.8 * sc;
+      const tilt = 0.75 + rnd() * 0.3;
+      const g = new THREE.CylinderGeometry(0.06 * sc, 0.13 * sc, len, 6);
+      g.rotateZ(-tilt);
       g.rotateY(a);
-      g.translate(x + Math.cos(a) * 0.7 * sc, trunkH + 0.7 * sc, z - Math.sin(a) * 0.7 * sc);
+      const r = Math.sin(tilt) * len * 0.5;
+      g.translate(x + Math.cos(a) * r, trunkH + 0.2 + Math.cos(tilt) * len * 0.5, z - Math.sin(a) * r);
       B.bark.add(g);
     }
-    // umbrella canopy of crossed foliage cards
-    const R = 3.6 * sc;
-    const clumps = 9;
-    for (let i = 0; i < clumps; i++) {
-      const a = (i / clumps) * Math.PI * 2 + rnd() * 0.5;
-      const rr = i === 0 ? 0 : R * (0.45 + rnd() * 0.5);
-      const cx = x + Math.cos(a) * rr, cz = z + Math.sin(a) * rr;
-      const cy = trunkH + 1.4 * sc + (1 - rr / R) * 1.2 * sc + rnd() * 0.5;
-      const size = (2.6 + rnd() * 1.2) * sc;
+    // rain-tree umbrella: two rings of foliage clumps plus a crown, each three crossed cards
+    const R = 3.9 * sc;
+    const clumps: [number, number, number][] = [[0, 0, 1]];
+    for (let i = 0; i < 6; i++) clumps.push([(i / 6) * Math.PI * 2 + rnd() * 0.4, 0.45 + rnd() * 0.15, 0.6]);
+    for (let i = 0; i < 9; i++) clumps.push([(i / 9) * Math.PI * 2 + rnd() * 0.4, 0.8 + rnd() * 0.2, 0.15]);
+    for (const [a, f, lift] of clumps) {
+      const rr = R * f * (f > 0 ? 1 : 0);
+      const cx = x + Math.cos(a) * rr, cz = z - Math.sin(a) * rr;
+      const cy = trunkH + 1.6 * sc + lift * 1.1 * sc + rnd() * 0.4;
+      const size = (3.0 + rnd() * 1.4) * sc;
       for (let k = 0; k < 3; k++) {
-        const g = new THREE.PlaneGeometry(size, size * 0.8);
-        if (k === 2) g.rotateX(-Math.PI / 2 + 0.25);
-        else g.rotateX(k ? 0.3 : -0.3);
-        g.rotateY(a + k * 1.3);
+        const g = new THREE.PlaneGeometry(size, size * 0.75);
+        if (k === 2) g.rotateX(-Math.PI / 2 + 0.2);
+        else g.rotateX(k ? 0.35 : -0.35);
+        g.rotateY(a + k * 1.25);
         g.translate(cx, cy, cz);
         B.leaf.add(g);
       }
@@ -676,7 +867,7 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     const uv = geo.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) - r[0][0], z = pos.getZ(i) - r[0][1];
-      uv.setXY(i, (x * ux + z * uz) / 2.5, (x * -uz + z * ux) / 5);
+      uv.setXY(i, (x * ux + z * uz) / 2.5, (x * -uz + z * ux) / 16);
     }
     B.bay.add(geo);
   }

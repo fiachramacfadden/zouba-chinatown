@@ -460,11 +460,17 @@ export function buildSgBus(type: BusType, route: BusRoute, plate: string): BusPa
       const w = new THREE.Mesh(wg, wheelMat);
       w.castShadow = true;
       w.position.set(sx * (W / 2 - 0.2), WHEEL_R, z);
+      w.rotation.order = 'YXZ';
+      w.userData.front = z === axles[0];
       group.add(w);
       wheels.push(w);
     }
   }
   group.userData.isBus = true;
+  group.userData.halfLen = L / 2;
+  group.userData.halfWid = W / 2;
+  // Right-hand drive: the driver's (front) door is on the right, local -x, just behind the screen.
+  group.userData.driverDoor = new THREE.Vector3(-W / 2 - 0.6, 0, L / 2 - 1.0);
   return { group, wheels, type, halfLen: L / 2, halfWid: W / 2 };
 }
 
