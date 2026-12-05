@@ -483,6 +483,7 @@ export class GameEngine {
     this.loadHumanAndVehicleAssets();
     this.initGoogleTiles();
     this.scheduleStaticBatching();
+    this.city.readyPromise.then(() => this.markLoaded('world')).catch(() => this.markLoaded('world'));
 
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
@@ -502,6 +503,7 @@ export class GameEngine {
       const cfg = await fetch('/api/maps-config').then((r) => r.json());
       if (!cfg?.mapsApiKey) {
         console.warn('No Maps key: skipping Google 3D Tiles');
+        this.markLoaded('tiles');
         return;
       }
       const tiles = new TilesRenderer();
@@ -534,11 +536,16 @@ export class GameEngine {
         });
         this.tilesLoadedFlag = true;
       });
+      // Fires whenever the queue for the current view drains: the street around the camera is in.
+      tiles.addEventListener('tiles-load-end', () => {
+        if (((tiles as any).stats?.loaded ?? 0) >= 150) this.markLoaded('tiles');
+      });
       this.scene.add(tiles.group);
       this.tiles = tiles;
       this.tilesCalibStart = performance.now();
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
+      this.markLoaded('tiles');
     }
   }
 
@@ -1009,6 +1016,7 @@ export class GameEngine {
     } catch (err) {
       console.error('Human load error:', err);
     }
+    this.markLoaded('people');
 
     // Load Clearcoat Vehicles & Spawn One-Way Curving Chinatown Traffic!
     try {
@@ -1165,6 +1173,94 @@ export class GameEngine {
     } catch (err) {
       console.error('Vehicle load error:', err);
     }
+    this.markLoaded('cars');
+  }
+
+  // ------------------------------------------------------------ loading / readiness
+  private loadT0 = performance.now();
+  private loadMarks: Record<'world' | 'people' | 'cars' | 'tiles' | 'batched' | 'warm', number> = {
+    world: 0, people: 0, cars: 0, tiles: 0, batched: 0, warm: 0,
+  };
+  private warmStarted = false;
+
+  private markLoaded(k: keyof GameEngine['loadMarks']) {
+    if (this.loadMarks[k]) return;
+    this.loadMarks[k] = Math.round(performance.now() - this.loadT0);
+    const m = this.loadMarks;
+    // Everything placed: upload every texture and compile every shader now, behind the title screen,
+    // so nothing hitches or pops the first time it comes into view after Start.
+    if (!this.warmStarted && m.world && m.people && m.cars && m.batched) {
+      this.warmStarted = true;
+      this.warmUpGpu().finally(() => this.markLoaded('warm'));
+    }
+  }
+
+  private async warmUpGpu() {
+    try {
+      const seen = new Set<THREE.Texture>();
+      this.scene.traverse((o: any) => {
+        if (!o.material) return;
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap']) {
+            const t = m[k] as THREE.Texture | undefined;
+            if (t && !seen.has(t) && (t as any).image) seen.add(t);
+          }
+        }
+      });
+      // Spread uploads over frames so the title screen stays smooth.
+      const list = [...seen];
+      for (let i = 0; i < list.length; i += 8) {
+        for (const t of list.slice(i, i + 8)) this.renderer.initTexture(t);
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      // Far-LOD and hidden variants are not drawn yet: compile them too.
+      const hidden: THREE.Object3D[] = [];
+      this.scene.traverse((o) => {
+        if (!o.visible && (o as any).isMesh) {
+          hidden.push(o);
+          o.visible = true;
+        }
+      });
+      // compileAsync() collects the programs synchronously, so visibility is restored right away.
+      let pending: Promise<unknown>;
+      try {
+        pending = this.renderer.compileAsync(this.scene, this.camera);
+      } finally {
+        for (const o of hidden) o.visible = false;
+      }
+      await pending;
+    } catch (err) {
+      console.warn('GPU warm-up skipped', err);
+    }
+  }
+
+  /**
+   * Real loading state for the title screen: the city art, people, cars, the Google tiles around
+   * the camera, and the GPU warm-up. `ready` means Start shows a complete street.
+   */
+  public getLoadState() {
+    const m = this.loadMarks;
+    const t: any = this.tiles;
+    const s: any = t?.stats ?? {};
+    const tilesFrac = m.tiles ? 1 : t ? Math.min(0.95, (t.loadProgress ?? 0) * Math.min(1, (s.loaded ?? 0) / 60)) : 0;
+    const parts = [m.world ? 1 : 0, m.people ? 1 : 0, m.cars ? 1 : 0, m.batched ? 1 : 0, m.warm ? 1 : 0];
+    const progress = (parts.reduce((a, b) => a + b, 0) + tilesFrac * 3) / (parts.length + 3);
+    const label = !m.world
+      ? 'Building Chinatown'
+      : !m.people
+        ? 'Bringing people onto the street'
+        : !m.cars
+          ? 'Parking the taxis'
+          : !m.tiles
+            ? `Streaming 3D Chinatown · ${s.loaded ?? 0} tiles`
+            : !m.warm
+              ? 'Warming up the renderer'
+              : 'Chinatown is ready';
+    return { ready: Boolean(m.world && m.people && m.cars && m.tiles && m.warm), progress, label, marks: { ...m } };
+  }
+
+  public isReady() {
+    return this.getLoadState().ready;
   }
 
   /**
@@ -1220,12 +1316,13 @@ export class GameEngine {
           } catch (err) {
             console.warn('static batching skipped', err);
           }
+          this.markLoaded('batched');
         };
         const ric = (window as any).requestIdleCallback;
         if (ric) ric(run, { timeout: 1500 });
         else run();
       })
-      .catch(() => {});
+      .catch(() => this.markLoaded('batched'));
   }
 
   private batchStaticMeshes(meshes: THREE.Mesh[]) {
@@ -1273,6 +1370,7 @@ export class GameEngine {
     }
     this.scene.add(group);
     this.staticBatchInfo = { meshes: removed, batches: group.children.length };
+    this.markLoaded('batched');
   }
 
   /** Merges car_lod.glb (same node tree as car.glb, simplified meshes) into the far-LOD parts. */

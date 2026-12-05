@@ -38,10 +38,15 @@ function shouldAutoSkip() {
   return Boolean(navigator.webdriver);
 }
 
-/** Reads loading state from the engine (window.__zb) without touching GameEngine.ts. */
+/** Reads loading state from the engine (window.__zb). */
 function readEngine(elapsed: number) {
   const zb = (window as any).__zb;
   if (!zb) return { frac: 0.04, ready: false, label: 'Starting the engine' };
+  // Real readiness: city art, people, cars, the Google tiles around the camera, GPU warm-up.
+  if (typeof zb.getLoadState === 'function') {
+    const st = zb.getLoadState();
+    return { frac: st.progress as number, ready: Boolean(st.ready), label: st.label as string };
+  }
   const tiles = zb.tiles;
   if (!tiles) {
     // Maps key fetch still in flight, or no key at all (then the procedural city is all there is).
@@ -472,12 +477,12 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
       const elapsed = performance.now() - t0;
       const eng = readEngine(elapsed);
       // Timed fallback keeps the bar moving even when the tiles report nothing.
-      const timed = 0.9 * (1 - Math.exp(-elapsed / 5000));
+      const timed = 0.6 * (1 - Math.exp(-elapsed / 6000));
       const target = Math.min(0.98, Math.max(eng.frac, timed));
       shown = Math.max(shown, shown + (target - shown) * 0.25);
       if (eng.ready && elapsed > 2500) readySince ||= performance.now();
       else readySince = 0;
-      const settled = readySince && performance.now() - readySince > 700;
+      const settled = readySince && performance.now() - readySince > 300;
       if (settled || elapsed > TIMEOUT_MS) {
         setProgress(1);
         setLabel(settled ? 'Chinatown is ready' : 'Still streaming, good enough to play');
