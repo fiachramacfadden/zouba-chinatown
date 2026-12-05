@@ -84,6 +84,7 @@ export interface SingaporeCityResult {
   chatPairs: { x: number; z: number; outfitA: number; outfitB: number }[];
   hawkerCooks: HawkerCookSpawn[];
   hawkerDiners: HawkerDinerSpawn[];
+  hawkerStanding: (HawkerCookSpawn & { talk: boolean })[];
   readyPromise: Promise<void>;
 }
 
@@ -466,6 +467,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const strollerPaths: PolylineStrollerPath[] = [];
   const hawkerCooks: HawkerCookSpawn[] = [];
   const hawkerDiners: HawkerDinerSpawn[] = [];
+  const hawkerStanding: (HawkerCookSpawn & { talk: boolean })[] = [];
+  const maxwellTables: { lx: number; lz: number }[] = [];
 
   // ============================================================================
   // 0. SURGICAL WORLD-SPACE MASK TEXTURE FOR GOOGLE MAPS 3D TILES (1024x1024)
@@ -508,6 +511,40 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     return 0.12;
   };
 
+  // Real OSM building footprints for collision (point-in-polygon + distance to walls)
+  const buildingPolys: { p: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  const registerBuildingPoly = (ring: [number, number][]) => {
+    if (ring.length < 3) return;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [px, pz] of ring) {
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (pz < minZ) minZ = pz;
+      if (pz > maxZ) maxZ = pz;
+    }
+    buildingPolys.push({ p: ring, minX, maxX, minZ, maxZ });
+  };
+  const insideBuilding = (x: number, z: number, pad: number): boolean => {
+    for (const b of buildingPolys) {
+      if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
+      const r = b.p;
+      let inside = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const xi = r[i][0], zi = r[i][1], xj = r[j][0], zj = r[j][1];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+        if (pad > 0) {
+          const dx = xj - xi, dz = zj - zi;
+          const len2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - xi) * dx + (z - zi) * dz) / len2));
+          const ex = xi + t * dx - x, ez = zi + t * dz - z;
+          if (ex * ex + ez * ez < pad * pad) return true;
+        }
+      }
+      if (inside) return true;
+    }
+    return false;
+  };
+
   // Oriented collision check: lets player walk freely up the steps & down every aisle of Maxwell Food Centre!
   const isPointBlocked = (x: number, z: number, pad: number): boolean => {
     if (x < -1400 || x > 1400 || z < -1400 || z > 1400) return true;
@@ -516,6 +553,10 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     if (Math.abs(lx) < 22.5 && Math.abs(lz) < 44.5) {
       // Inside Maxwell Food Centre plot: ONLY collide against the 8 stall counter blocks & side retaining ledges!
       // Left & Right stall banks (with open cross-aisle in the middle |lz| < 2.2 and ends |lz| > 31.5!)
+      for (const t of maxwellTables) {
+        const dx = lx - t.lx, dz = lz - t.lz;
+        if (dx * dx + dz * dz < (0.95 + pad) * (0.95 + pad)) return true;
+      }
       const inStallZ = (lz > 2.2 && lz < 31.5) || (lz < -2.2 && lz > -31.5);
       if (inStallZ && Math.abs(lx) > 9.4 - pad && Math.abs(lx) < 15.8 + pad) {
         return true;
@@ -535,7 +576,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         return true;
       }
     }
-    return false;
+    return insideBuilding(x, z, pad * 0.5);
   };
 
   // ============================================================================
@@ -716,10 +757,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       color: '#d98245',
       roughness: 0.62,
     });
+    // Sun-faded green corrugated roof, as at the real Maxwell
     const zincRoofMat = new THREE.MeshStandardMaterial({
-      color: '#646b75',
-      metalness: 0.42,
-      roughness: 0.48,
+      color: '#6f9a7c',
+      emissive: '#243f30',
+      emissiveIntensity: 0.55,
+      metalness: 0.25,
+      roughness: 0.6,
       side: THREE.DoubleSide,
     });
     const whiteSoffitMat = new THREE.MeshStandardMaterial({
@@ -1284,6 +1328,27 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         outfit: sIdx,
       });
 
+      // Stall assistant beside the cook
+      const asstWorld = maxwellLocalToWorldXZ(cookLocalInMaxwellX, cookLocalInMaxwellZ + (sc.side < 0 ? 1.7 : -1.7));
+      hawkerStanding.push({ x: asstWorld.x, y: 0.88, z: asstWorld.z, heading: cookHeading, female: !sc.femaleCook, outfit: sIdx + 11, talk: true });
+
+      // Customers queueing at the counter (Tian Tian always has the longest line)
+      const qLen = sIdx === 0 ? 7 : 1 + (sIdx % 3);
+      for (let q = 0; q < qLen; q++) {
+        const qx = sc.side * (8.5 - (q > 2 ? 0 : 0)) ;
+        const qz = sc.lz + (sc.side < 0 ? -2.1 : 2.1) + (q * 0.78) * (sc.lz >= 0 ? -1 : 1);
+        const qWorld = maxwellLocalToWorldXZ(qx, qz);
+        hawkerStanding.push({
+          x: qWorld.x,
+          y: 0.88,
+          z: qWorld.z,
+          heading: MAXWELL_ROT_Y + (sc.side < 0 ? -Math.PI / 2 : Math.PI / 2),
+          female: (q + sIdx) % 2 === 0,
+          outfit: sIdx * 5 + q + 20,
+          talk: false,
+        });
+      }
+
       const wokWorld = maxwellLocalToWorldXZ(
         sc.side * 12.2 + (sc.side < 0 ? 1.65 : -1.65),
         sc.lz + (sc.side < 0 ? -2.35 : 2.35)
@@ -1305,24 +1370,22 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     // ============================================================================
     // 6. ROUND SINGAPORE HAWKER TABLES, FIXED STOOLS, PLATED DISHES & SEATED DINERS!
     // ============================================================================
-    const tableColors = ['#eab308', '#f5f5f4', '#0284c7', '#f59e0b'];
+    const tableMat = new THREE.MeshStandardMaterial({ color: '#e8762a', roughness: 0.4 });
+    const stoolMat = new THREE.MeshStandardMaterial({ color: '#f2c230', roughness: 0.45 });
     const plateWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25 });
     const kopiCupMat = new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.3 });
     const chiliDishMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
 
     let dinerCount = 0;
-    for (let rowZ = -28; rowZ <= 28; rowZ += 7.0) {
+    for (let rowZ = -29.4; rowZ <= 29.5; rowZ += 4.2) {
       if (Math.abs(rowZ) < 2.5) continue; // Keep center cross-aisle open
-      for (const tx of [-3.3, 3.3]) {
+      for (const tx of [-6.3, -2.4, 2.4, 6.3]) {
+        maxwellTables.push({ lx: tx, lz: rowZ });
         const tg = new THREE.Group();
         tg.position.set(tx, 0.88, rowZ);
         mg.add(tg);
 
-        const tMat = new THREE.MeshStandardMaterial({
-          color: tableColors[Math.abs(Math.round(rowZ + tx)) % tableColors.length],
-          roughness: 0.36,
-        });
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.06, 18), tMat);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.06, 18), tableMat);
         top.position.y = 0.76;
         top.castShadow = true;
         top.receiveShadow = true;
@@ -1354,7 +1417,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           const ang = (s * Math.PI) / 2 + 0.4;
           const sx = Math.cos(ang) * 1.06;
           const sz = Math.sin(ang) * 1.06;
-          const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 14), tMat);
+          const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 14), stoolMat);
           stoolTop.position.set(sx, 0.48, sz);
           stoolTop.castShadow = true;
           tg.add(stoolTop);
@@ -1363,7 +1426,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           tg.add(stoolLeg);
 
           // Populate 10 lively seated diners across the front & mid tables!
-          if (dinerCount < 10 && rowZ >= -14 && s % 2 === 0 && !(tx > 0 && rowZ > 24)) {
+          const seatHash = Math.abs(Math.sin(rowZ * 12.9898 + tx * 78.233 + s * 37.719) * 43758.5453) % 1;
+          if (dinerCount < 36 && seatHash < 0.42) {
             const dWorld = maxwellLocalToWorldXZ(tx + sx, rowZ + sz);
             const faceCenterYaw = MAXWELL_ROT_Y + Math.atan2(-sx, -sz);
             hawkerDiners.push({
@@ -1404,6 +1468,20 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const { ctx: ctxR } = makeMaskCanvas();
       const { ctx: ctxG } = makeMaskCanvas();
       const { ctx: ctxB } = makeMaskCanvas();
+      const { ctx: ctxA } = makeMaskCanvas(); // A = real building footprints (keep all tile geometry here)
+      const paintPoly = (ctx: CanvasRenderingContext2D, ring: [number, number][], padMeters: number) => {
+        if (ring.length < 3) return;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = padMeters * 2 * pxPerMeter;
+        ctx.beginPath();
+        ctx.moveTo(toPxX(ring[0][0]), toPxY(ring[0][1]));
+        for (let i = 1; i < ring.length; i++) ctx.lineTo(toPxX(ring[i][0]), toPxY(ring[i][1]));
+        ctx.closePath();
+        ctx.fill();
+        if (padMeters > 0) ctx.stroke();
+      };
 
       // 1. Paint road carriageways on R & wider road+sidewalks on B
       for (const road of data.roads) {
@@ -1457,19 +1535,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         erasePoly(ctxR, b.p, 1.85); // Keep 3.25m carriageway clip safely away from building walls!
         erasePoly(ctxB, b.p, 0.35);
 
-        // Register invisible physics collider for real 3D Tiles buildings!
-        if (Math.abs(b.c[0]) < 320 && b.c[1] > -220 && b.c[1] < 440) {
-          let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-          for (const [px, pz] of b.p) {
-            if (px < minX) minX = px;
-            if (px > maxX) maxX = px;
-            if (pz < minZ) minZ = pz;
-            if (pz > maxZ) maxZ = pz;
-          }
-          const padX = (maxX - minX) * 0.15;
-          const padZ = (maxZ - minZ) * 0.15;
-          colliders.push({ minX: minX + padX, maxX: maxX - padX, minZ: minZ + padZ, maxZ: maxZ - padZ });
-        }
+        paintPoly(ctxA, b.p, 3.0);
+        registerBuildingPoly(b.p);
       }
 
       for (const [heroName, heroObj] of Object.entries(data.heroes)) {
@@ -1492,26 +1559,21 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           erasePoly(ctxR, heroObj.p, 2.2);
           erasePoly(ctxB, heroObj.p, 0.5);
 
-          let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-          for (const [px, pz] of heroObj.p) {
-            if (px < minX) minX = px;
-            if (px > maxX) maxX = px;
-            if (pz < minZ) minZ = pz;
-            if (pz > maxZ) maxZ = pz;
-          }
-          colliders.push({ minX: minX + 2.5, maxX: maxX - 2.5, minZ: minZ + 2.5, maxZ: maxZ - 2.5 });
+          paintPoly(ctxA, heroObj.p, 2.0);
+          registerBuildingPoly(heroObj.p);
         }
       }
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgG = ctxG.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgB = ctxB.getImageData(0, 0, MASK_RES, MASK_RES).data;
+      const imgA = ctxA.getImageData(0, 0, MASK_RES, MASK_RES).data;
       for (let p = 0; p < MASK_RES * MASK_RES; p++) {
         const i4 = p * 4;
         maskData[i4] = imgR[i4];
         maskData[i4 + 1] = imgG[i4];
         maskData[i4 + 2] = imgB[i4];
-        maskData[i4 + 3] = 255;
+        maskData[i4 + 3] = imgA[i4];
       }
       maskTexture.needsUpdate = true;
 
@@ -2132,6 +2194,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     chatPairs,
     hawkerCooks,
     hawkerDiners,
+    hawkerStanding,
     readyPromise,
   };
 }

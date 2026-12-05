@@ -374,7 +374,7 @@ export class GameEngine {
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
                 float h = vZbWorld.y;
-                if ((mk.g > 0.5 && h < 40.0) || (mk.r > 0.5 && h < 3.2) || (mk.b > 0.5 && h < 0.7) || h < 0.25) discard;
+                if ((mk.g > 0.5 && h < 40.0) || (mk.r > 0.5 && h < 3.2) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.5 && h < 10.0) || h < 0.25) discard;
               }
             }`
         );
@@ -567,7 +567,12 @@ export class GameEngine {
       const M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
       const F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
 
-      const SKIN = ['#ffffff', '#f6e2d3', '#ead0bb', '#d9b394', '#c09070', '#a57758'];
+      // Linear multipliers on the avatar skin texture (>1 lightens). Weighted to Chinatown's mostly Chinese
+      // crowd, with Malay and Indian Singaporeans too.
+      const SKIN: [number, number, number][] = [
+        [1.75, 1.55, 1.38], [1.65, 1.48, 1.3], [1.85, 1.62, 1.42], [1.55, 1.4, 1.22],
+        [1.7, 1.5, 1.32], [1.25, 1.12, 1.0], [1.0, 1.0, 1.0], [1.6, 1.45, 1.28],
+      ];
       const HAIR = ['#1a1410', '#2a1d15', '#3b2a1e', '#120e0c'];
       const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
       const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
@@ -596,7 +601,8 @@ export class GameEngine {
             obj.material = m2;
           } else if (n === 'Wolf3D_Skin' || n === 'Wolf3D_Body') {
             const m2 = mat.clone();
-            m2.color.set(SKIN[(v * 7 + 2) % SKIN.length]);
+            const sk = SKIN[(v * 7 + 2) % SKIN.length];
+            m2.color.setRGB(sk[0], sk[1], sk[2], THREE.LinearSRGBColorSpace);
             obj.material = m2;
           } else if (n === 'Wolf3D_Hair') {
             const m2 = mat.clone();
@@ -651,6 +657,12 @@ export class GameEngine {
       this.city.hawkerCooks.forEach((ck, i) => {
         const h = makeHuman(ck.female, ck.outfit + 3 + i);
         this.cooks.push(place(h, ck.female ? h.clips.talk : h.clips.cook, ck.x, ck.y, ck.z, ck.heading, false));
+      });
+
+      // Stall assistants and customers queueing at the counters
+      this.city.hawkerStanding.forEach((st, i) => {
+        const h = makeHuman(st.female, st.outfit + i);
+        place(h, st.talk ? h.clips.talk : h.clips.idle, st.x, st.y, st.z, st.heading, !st.talk);
       });
 
       // Seated diners at the hawker tables
@@ -998,7 +1010,27 @@ export class GameEngine {
 
   private collidesPoint(x: number, z: number, pad: number): boolean {
     if (x < -600 || x > 600 || z < -600 || z > 600) return true;
-    return this.city.isPointBlocked(x, z, pad);
+    if (this.city.isPointBlocked(x, z, pad)) return true;
+    // Parked and moving cars are solid (oriented box ~2.0 x 4.6 m)
+    const hitCar = (g: THREE.Object3D) => {
+      const dx = x - g.position.x;
+      const dz = z - g.position.z;
+      if (dx * dx + dz * dz > 16) return false;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h);
+      const lz = dx * Math.sin(h) + dz * Math.cos(h);
+      return Math.abs(lx) < 1.0 + pad && Math.abs(lz) < 2.3 + pad;
+    };
+    for (const inst of this.spots) {
+      if (inst.vehicleState && inst !== this.activeVehicle && hitCar(inst.vehicleState.group)) return true;
+    }
+    for (const tv of this.trafficVehicles) if (hitCar(tv.group)) return true;
+    return false;
+  }
+
+  // Never trap the player: if already overlapping something, allow moving out
+  private canMoveTo(fromX: number, fromZ: number, x: number, z: number, pad: number): boolean {
+    return !this.collidesPoint(x, z, pad) || this.collidesPoint(fromX, fromZ, pad);
   }
 
   private floorY(x: number, z: number): number {
@@ -1172,8 +1204,9 @@ export class GameEngine {
       const dir = forward >= 0 ? 1 : -0.7;
       const nx = this.playerPos.x + Math.sin(this.playerYaw) * dir * this.currentMoveSpeed * dt;
       const nz = this.playerPos.z + Math.cos(this.playerYaw) * dir * this.currentMoveSpeed * dt;
-      if (!this.collidesPoint(nx, this.playerPos.z, 0.45)) this.playerPos.x = nx;
-      if (!this.collidesPoint(this.playerPos.x, nz, 0.45)) this.playerPos.z = nz;
+      const px = this.playerPos.x, pz = this.playerPos.z;
+      if (this.canMoveTo(px, pz, nx, pz, 0.45)) this.playerPos.x = nx;
+      if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, nz, 0.45)) this.playerPos.z = nz;
     }
 
     if (this.currentMoveSpeed > 6.2) {
@@ -1220,9 +1253,10 @@ export class GameEngine {
 
     const nx = vs.group.position.x + Math.sin(vs.heading) * vs.speed * dt;
     const nz = vs.group.position.z + Math.cos(vs.heading) * vs.speed * dt;
-    if (!this.collidesPoint(nx, vs.group.position.z, 1.5)) vs.group.position.x = nx;
+    const cx = vs.group.position.x, cz = vs.group.position.z;
+    if (this.canMoveTo(cx, cz, nx, cz, 1.3)) vs.group.position.x = nx;
     else vs.speed *= -0.2;
-    if (!this.collidesPoint(vs.group.position.x, nz, 1.5)) vs.group.position.z = nz;
+    if (this.canMoveTo(vs.group.position.x, cz, vs.group.position.x, nz, 1.3)) vs.group.position.z = nz;
     else vs.speed *= -0.2;
 
     vs.group.rotation.y = vs.heading;
