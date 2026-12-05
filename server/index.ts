@@ -224,7 +224,8 @@ app.post('/api/tts', async (req, res) => {
     try {
       const response = await ai.models.generateContent({
         model,
-        contents: `Pronounce this Mandarin Chinese word clearly, slowly, and naturally with accurate tones: ${text}`,
+        // Send only the words: an instruction in the prompt sometimes gets read aloud.
+        contents: [{ role: 'user', parts: [{ text: String(text) }] }],
         config: {
           responseModalities: ['AUDIO'],
           speechConfig: {
