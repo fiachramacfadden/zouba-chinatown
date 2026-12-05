@@ -138,8 +138,11 @@ const PEOPLE_SHADOW_DIST = 38;
 const PEOPLE_FAR_ANIM_STEP = 1 / 15;
 // Car LOD: which car.glb meshes cast shadows, and which are cabin/brake detail hidden past CAR_DETAIL_DIST.
 const CAR_SHADOW_MESH = /^(body|glass|tire(_\d)?)$/;
-const CAR_DETAIL_MESH = /^(interior_light|interior_dark|leather|carpet|trim|brake_?\d?|nuts(_\d)?)$/;
+const CAR_DETAIL_MESH = /^(interior_dark|leather|carpet|trim|brake_?\d?|nuts(_\d)?)$/;
 const CAR_DETAIL_DIST = 22;
+/** Past this only the car's silhouette parts stay (shell, glass, wheels, lamps, chrome, bumpers). */
+const CAR_SMALL_DIST = 32;
+const CAR_FAR_KEEP = /^(body|glass|tire(_\d)?|wheel(_\d)?|rim_..|lights|lights_red|brakes|chrome|plastic_gray|grills|carbon_fibre_trim|carbon_fibre|metal|interior_light)$/;
 
 function findArmBones(root: THREE.Object3D) {
   let arm: THREE.Object3D | undefined;
@@ -316,7 +319,7 @@ export class GameEngine {
   public lastShakeKind: string | null = null;
   private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
-  private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; detailOn: boolean }[] = [];
+  private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; level: number }[] = [];
   private makeHumanFn: ((female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
   private driverSerial = 0;
@@ -352,6 +355,14 @@ export class GameEngine {
 
   private rafId = 0;
   private frameNo = 0;
+  private basePixelRatio = 1;
+  /** Adaptive resolution: 1 or 0.75 of basePixelRatio, driven by sustained frame time. */
+  private resScale = 1;
+  private frameAccum = 0;
+  private frameCount = 0;
+  private resWindowStart = 0;
+  private resLastChange = 0;
+  private resRetryMs = 8000;
   private lastShadowX = NaN;
   private lastShadowZ = NaN;
   /** Runtime performance knobs (also handy for A/B tests via window.__zb.perf). */
@@ -368,7 +379,9 @@ export class GameEngine {
     this.playerPos = new THREE.Vector3(-9.5, 0.12, 4.5);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Retina at 2x costs ~1.8x the pixels of 1.5x for little visible gain under bloom + grade.
+    this.basePixelRatio = Math.min(window.devicePixelRatio, 1.5);
+    this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -967,14 +980,16 @@ export class GameEngine {
         const wheels: THREE.Object3D[] = [];
 
         // The car model is ~360k triangles. Only the shell casts shadows, and the cabin/brake detail
-        // (≈130k triangles, only readable up close) is hidden beyond CAR_DETAIL_DIST.
+        // (≈80k triangles, only readable up close) is hidden beyond CAR_DETAIL_DIST.
         const detail: THREE.Object3D[] = [];
+        const small: THREE.Object3D[] = [];
         carModel.traverse((obj: any) => {
           if (obj.isMesh) {
             const nm = (obj.name || '').toLowerCase();
             obj.castShadow = CAR_SHADOW_MESH.test(nm);
             obj.receiveShadow = true;
             if (CAR_DETAIL_MESH.test(nm) || obj.parent?.name === 'steering_wheel') detail.push(obj);
+            else if (!CAR_FAR_KEEP.test(nm)) small.push(obj);
             const matName = (obj.material?.name || '').toLowerCase();
             if (matName.includes('body') || obj.name.toLowerCase().includes('body')) {
               obj.material = new THREE.MeshPhysicalMaterial({
@@ -1016,7 +1031,7 @@ export class GameEngine {
           carGroup.add(beacon);
         }
 
-        this.carLods.push({ group: carGroup, detail, detailOn: true });
+        this.carLods.push({ group: carGroup, detail, small, level: 0 });
         return { carGroup, wheels };
       };
 
@@ -2227,10 +2242,13 @@ export class GameEngine {
     }
     for (const c of this.carLods) {
       const g = c.group.position;
-      const on = (g.x - cp.x) ** 2 + (g.z - cp.z) ** 2 < CAR_DETAIL_DIST * CAR_DETAIL_DIST;
-      if (on !== c.detailOn) {
-        for (const m of c.detail) m.visible = on;
-        c.detailOn = on;
+      const d2 = (g.x - cp.x) ** 2 + (g.z - cp.z) ** 2;
+      // 0 = everything, 1 = no cabin detail, 2 = no cabin and no small parts
+      const level = d2 < CAR_DETAIL_DIST * CAR_DETAIL_DIST ? 0 : d2 < CAR_SMALL_DIST * CAR_SMALL_DIST ? 1 : 2;
+      if (level !== c.level) {
+        for (const m of c.detail) m.visible = level === 0;
+        for (const m of c.small) m.visible = level < 2;
+        c.level = level;
       }
     }
   }
@@ -2622,6 +2640,40 @@ export class GameEngine {
     }
   }
 
+  private _camDesired = new THREE.Vector3();
+  private _camLook = new THREE.Vector3();
+
+  private setResScale(scale: number, now: number) {
+    this.resScale = scale;
+    this.resLastChange = now;
+    const pr = this.basePixelRatio * scale;
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio(pr);
+  }
+
+  /**
+   * Drop to 0.75 resolution when frames stay slower than ~22 ms; periodically try full resolution
+   * again (vsync hides headroom), backing off if it is still too slow.
+   */
+  private updateAdaptiveResolution(rawDt: number, now: number) {
+    if (rawDt > 0.1) return; // tab switch / hitch: not representative
+    this.frameAccum += rawDt;
+    this.frameCount++;
+    if (now - this.resWindowStart < 1000) return;
+    const avgMs = (this.frameAccum / Math.max(1, this.frameCount)) * 1000;
+    this.frameAccum = 0;
+    this.frameCount = 0;
+    this.resWindowStart = now;
+    if (now - this.resLastChange < 2500) return;
+    if (this.resScale === 1 && avgMs > 22) {
+      // Came straight back down after a retry: wait longer before the next one.
+      if (now - this.resLastChange < 6000) this.resRetryMs = Math.min(this.resRetryMs * 2, 60000);
+      this.setResScale(0.75, now);
+    } else if (this.resScale < 1 && (avgMs < 13 || now - this.resLastChange > this.resRetryMs)) {
+      this.setResScale(1, now);
+    }
+  }
+
   private updateCamera(dt: number) {
     const target = this.activeVehicle?.vehicleState
       ? this.activeVehicle.vehicleState.group.position
@@ -2642,8 +2694,8 @@ export class GameEngine {
     const fwdX = Math.sin(yaw);
     const fwdZ = Math.cos(yaw);
 
-    const desiredPos = new THREE.Vector3();
-    const lookTarget = new THREE.Vector3();
+    const desiredPos = this._camDesired;
+    const lookTarget = this._camLook;
 
     if (this.cameraMode === 'third-person') {
       if (this.activeVehicle) {
@@ -2801,9 +2853,11 @@ export class GameEngine {
 
   private animate = () => {
     this.rafId = requestAnimationFrame(this.animate);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
     const elapsed = this.clock.elapsedTime;
     const now = performance.now();
+    this.updateAdaptiveResolution(rawDt, now);
 
     this.updatePlayer(dt);
     this.updateVehicle(dt);

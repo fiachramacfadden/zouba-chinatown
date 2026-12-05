@@ -346,8 +346,8 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
         data-target-hanzi={vocab.hanzi}
         className="gt-card w-[312px] select-none pointer-events-auto text-white"
         style={{
-          zoom: 'calc(var(--hud, 1.35) * 0.8)' as unknown as number,
-          maxHeight: 'calc((100vh - 40px - 346px * var(--hud, 1.35)) / (var(--hud, 1.35) * 0.8))',
+          zoom: 'calc(var(--hud, 1.35) * 0.9)' as unknown as number,
+          maxHeight: 'calc((100vh - 40px - 346px * var(--hud, 1.35)) / (var(--hud, 1.35) * 0.9))',
           overflowY: 'auto',
           background: 'rgba(0, 0, 0, 0.78)',
           borderRadius: 2,
@@ -478,7 +478,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
                   title="Hold SPACE (or hold this) and speak"
                 >
                   <Mic className="w-3.5 h-3.5 mr-1.5 text-white/70" />
-                  {evalResult ? 'Hold' : 'Hold'} <GtaKey>SPACE</GtaKey> to {evalResult ? 'try again' : 'speak'}
+                  Hold <GtaKey>SPACE</GtaKey> to {evalResult ? 'try again' : 'speak'}
                 </button>
               )}
               {showResult ? (
@@ -543,6 +543,13 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             {evalResult && stage !== 'passed' && (
               <div className="text-[12.5px] leading-snug mt-2 text-white">
                 <FeedbackLine text={evalResult.feedback} />
+              </div>
+            )}
+            {showResult && stage !== 'passed' && (
+              <div className="flex justify-end mt-1">
+                <button onClick={doContinue} className="text-[11.5px] text-white/45 hover:text-white cursor-pointer">
+                  Continue ›
+                </button>
               </div>
             )}
             {micError && (

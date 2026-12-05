@@ -4,6 +4,7 @@ import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { gradeTranscript, parsePinyin, toMarked } from './pinyinTones.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -256,10 +257,14 @@ app.post('/api/tts', async (req, res) => {
 });
 
 /**
- * Native-audio pronunciation & tone grader.
- * Speed: models are tried fastest-first with thinking switched off (measured on a 1 s clip:
- * gemini-3.6-flash ~2.0 s, gemini-4-hydrogen ~2.6 s, vs ~5 s for gemini-4-neon with default thinking).
- * Every candidate below scored a correct 走 at 90+ and a wrong word (跑) under 40 in that test.
+ * Pronunciation & tone grader.
+ * 1. The fast audio model transcribes the clip BLIND (never told the target), so it cannot hear
+ *    what it expects: told the target, it gave a wrong-tone 揍 zòu 95% for 走 zǒu.
+ * 2. The client sends a pitch (F0) track; server/pinyinTones.ts classifies each syllable's contour
+ *    (fall / rise / dip / level) and overrules the model's tone where the contour is clear.
+ * 3. Syllables and tones are compared with the target here; feedback names the wrong syllable/tone.
+ * 4. If the sounds disagree, a balanced A/B question (target vs heard, random order) double-checks.
+ * Models are tried fastest-first with thinking off; a correct word grades in ~1.2-2 s.
  */
 const PASS_SCORE = 70;
 
@@ -280,16 +285,17 @@ app.post('/api/evaluate-speech', async (req, res) => {
     return;
   }
 
-  const { audioBase64, mimeType, targetHanzi, targetPinyin, targetEnglish } = req.body || {};
+  const { audioBase64, mimeType, targetHanzi, targetPinyin, targetEnglish, pitch } = req.body || {};
   if (!audioBase64 || !targetHanzi) {
     res.status(400).json({ error: 'Missing audioBase64 or targetHanzi' });
     return;
   }
 
-  // Short prompt = fewer input tokens and a faster first token.
-  const prompt = `Strict Mandarin pronunciation grader. The learner tried to say "${targetHanzi}" (${targetPinyin}, "${targetEnglish}").
-Score the audio 0-100 on syllables, initials/finals and every tone: 90+ native-like; 70-89 correct, slight accent; 40-69 recognisable but a wrong tone or sound; <40 wrong word, silence or noise. 70+ passes, so stay calibrated.
-JSON only: {"heard":"pinyin/hanzi you heard","toneScore":0-100,"feedback":"one short sentence naming the syllable or tone to fix, or praise (max 16 words)","npcReplyCn":"short Mandarin reaction from a Chinatown local","npcReplyEn":"its English"}`;
+  // Blind transcription: the model is NOT told the target word. A grader that knows the
+  // target "hears what it expects" (a fast model gave a wrong-tone 揍 zòu 95% for 走 zǒu).
+  // Asking only "what was said?" and comparing tones here keeps the fast model honest.
+  const prompt = `Transcribe this short clip of a Mandarin learner exactly as pronounced. Do not correct it toward a likely or common word: if a tone or sound is wrong, write the wrong one.
+JSON only: {"pinyin":"space-separated syllables with tone numbers 1-5, e.g. ni3 hao3","hanzi":"characters matching that pinyin","clarity":0-100 how clear and native-like the pronunciation is (0 = silence or noise),"npcReplyCn":"very short reaction in Mandarin from a Chinatown Singapore hawker who heard it","npcReplyEn":"its English"}`;
 
   const t0 = Date.now();
   let lastErr: unknown = null;
@@ -307,20 +313,82 @@ JSON only: {"heard":"pinyin/hanzi you heard","toneScore":0-100,"feedback":"one s
         ],
         config: {
           responseMimeType: 'application/json',
-          temperature: 0.2,
-          maxOutputTokens: 300,
+          temperature: 0,
+          maxOutputTokens: 200,
           abortSignal: ctrl.signal,
           ...(thinking ? { thinkingConfig: thinking } : {}),
         },
       });
 
       const parsed = JSON.parse(response.text || '{}');
-      const toneScore = Math.max(0, Math.min(100, Math.round(Number(parsed.toneScore) || 0)));
+      const gradeInput = {
+        targetHanzi: String(targetHanzi),
+        targetPinyin: String(targetPinyin || ''),
+        heardPinyin: String(parsed.pinyin || ''),
+        heardHanzi: String(parsed.hanzi || ''),
+        clarity: Number(parsed.clarity),
+        pitch: pitch && typeof pitch === 'object' ? pitch : undefined,
+      };
+      let grade = gradeTranscript(gradeInput);
+      let checked: string | undefined;
+      // Blind transcription of one short syllable often loses a soft initial (跑 pǎo heard as 好 hǎo).
+      // When the sounds disagree, ask a balanced A/B question (target vs what was heard, random
+      // order, tones ignored). Tones still come from the transcript and the measured pitch.
+      const want = [...String(targetHanzi).replace(/\s/g, '')].length;
+      const targetSyl = parsePinyin(String(targetPinyin || ''), want);
+      const heardSyl = parsePinyin(String(parsed.pinyin || ''));
+      const soundOff = grade.verdicts.some((v) => v.issue === 'sound' || v.issue === 'missing');
+      if (soundOff && heardSyl.length && targetSyl.length && targetSyl.length <= 3 && Date.now() - t0 < 4000) {
+        const tBase = targetSyl.map((x) => x.base.replace(/v/g, 'ü')).join(' ');
+        const hBase = heardSyl.map((x) => x.base.replace(/v/g, 'ü')).join(' ');
+        if (tBase !== hBase) {
+          const targetFirst = Math.random() < 0.5;
+          const [A, B] = targetFirst ? [tBase, hBase] : [hBase, tBase];
+          const ctrl2 = new AbortController();
+          const timer2 = setTimeout(() => ctrl2.abort(), 3000);
+          try {
+            const r2 = await ai.models.generateContent({
+              model,
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    { text: `Which syllables does this Mandarin clip contain? Ignore tones; listen closely to the first consonant. A: "${A}"  B: "${B}"  C: neither. JSON only: {"choice":"A"|"B"|"C"}` },
+                    { inlineData: { mimeType: mimeType || 'audio/webm', data: audioBase64 } },
+                  ],
+                },
+              ],
+              config: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 30, abortSignal: ctrl2.signal, ...(thinking ? { thinkingConfig: thinking } : {}) },
+            });
+            const choice = String(JSON.parse(r2.text || '{}').choice || '').toUpperCase();
+            const pickedTarget = (choice === 'A' && targetFirst) || (choice === 'B' && !targetFirst);
+            checked = pickedTarget ? 'target' : choice === 'C' ? 'neither' : 'heard';
+            if (pickedTarget) {
+              // Keep the transcript's tones where the syllable count lines up; the contour check still applies.
+              const sameLen = heardSyl.length === targetSyl.length;
+              const rebuilt = targetSyl.map((x, i) => x.base + (sameLen ? heardSyl[i].tone : x.tone)).join(' ');
+              grade = gradeTranscript({ ...gradeInput, heardPinyin: rebuilt, heardHanzi: '' });
+            }
+          } catch {
+            /* keep the blind grade */
+          } finally {
+            clearTimeout(timer2);
+          }
+        }
+      }
       // Percentage threshold, not the model's yes/no: 70% or better passes.
       res.json({
-        ...parsed,
-        toneScore,
-        passed: toneScore >= PASS_SCORE,
+        heard: grade.heard,
+        toneScore: grade.score,
+        feedback: grade.feedback,
+        npcReplyCn: parsed.npcReplyCn,
+        npcReplyEn: parsed.npcReplyEn,
+        syllables: grade.verdicts.map((v) => ({ hanzi: v.hanzi, target: toMarked(v.target), heard: v.heard ? toMarked(v.heard) : null, issue: v.issue })),
+        clarity: Number(parsed.clarity) || 0,
+        modelPinyin: grade.modelPinyin,
+        soundCheck: checked,
+        contour: grade.contours?.map((c) => c.shape) ?? null,
+        passed: grade.score >= PASS_SCORE,
         passScore: PASS_SCORE,
         modelUsed: model,
         latencyMs: Date.now() - t0,

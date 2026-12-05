@@ -56,30 +56,30 @@ export const SHOPS: ShopEntry[] = [
   { kind: 'kopitiam', cn: '新联发咖啡店', en: 'SIN LIAN FATT EATING HOUSE', sub: 'KOPI · TEH · KAYA TOAST', bg: '#fbf3df', fg: '#b3261e', cnFont: CN_SERIF, layout: 'split', front: 'kopitiam', tables: true, open: true },
   { kind: 'tailor', en: 'Golden Thread Tailor', sub: 'BESPOKE SUITS · 24 HOUR SERVICE', bg: '#1d2a4a', fg: '#f1ede4', enFont: EN_DIDOT, layout: 'enBig', front: 'tailor', open: true },
   { kind: 'money changer', en: 'LUCKY STAR MONEY CHANGER', cn: '幸运星找换店', bg: '#ffd400', fg: '#c8102e', enFont: EN_COND, layout: 'enBig', front: 'counter', open: true },
-  { kind: 'souvenir', en: 'CHINATOWN SOUVENIRS', sub: '3 FOR $10 · T-SHIRTS · MAGNETS · FANS', cn: '纪念品', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enBig', front: 'souvenir', lanterns: true, goods: [G_TSHIRT, G_SOUVENIR], open: true },
+  { kind: 'souvenir', en: 'CHINATOWN SOUVENIRS', sub: '3 FOR $10 · T-SHIRTS · MAGNETS · FANS', cn: '纪念品', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enBig', front: 'souvenir', goods: [G_TSHIRT, G_SOUVENIR], open: true },
   { kind: 'convenience', en: '24hr MART', bg: '#ffffff', fg: '#14823c', layout: 'mart', front: 'mart', open: true },
   { kind: 'indian textiles', en: 'SRI LAKSHMI TEXTILES', alt: 'ஸ்ரீ லக்ஷ்மி ஜவுளி', altFont: TAMIL, sub: 'SAREES · SILK · DHOTIS', bg: '#6d1a36', fg: '#f3c969', enFont: EN_SERIF, layout: 'enBig', front: 'textiles', goods: [G_FABRIC], open: true },
   { kind: 'muslim restaurant', en: 'RESTORAN AL-JILANI', alt: 'مطعم الجيلاني', altFont: ARABIC, sub: 'NASI BRIYANI · ROTI PRATA · TEH TARIK · HALAL', bg: '#0f6b3a', fg: '#ffffff', enFont: EN_SANS, layout: 'enBig', front: 'restaurant', tables: true, goods: [G_MENU], open: true },
-  { kind: 'dim sum', cn: '金龙点心楼', en: 'GOLDEN DRAGON DIM SUM', bg: '#8b0000', fg: '#f5c542', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', lanterns: true, goods: [G_MENU], open: true },
+  { kind: 'dim sum', cn: '金龙点心楼', en: 'GOLDEN DRAGON DIM SUM', bg: '#8b0000', fg: '#f5c542', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', goods: [G_MENU], open: true },
   { kind: 'pharmacy', en: 'WELLCARE PHARMACY', sub: 'HEALTH · BEAUTY · PRESCRIPTIONS', bg: '#ffffff', fg: '#0067b1', enFont: EN_ROUND, layout: 'enBig', front: 'glass', open: true },
-  { kind: 'bakery', cn: '合利饼家', en: 'HUP LEE CONFECTIONERY', sub: 'EGG TARTS 蛋挞 · LOTUS PASTRY · SINCE 1935', bg: '#f3e3c3', fg: '#7b3f00', cnFont: CN_SERIF, layout: 'split', front: 'bakery', open: true },
-  { kind: 'bak kwa', cn: '金香肉干', en: 'KIM HIANG BAK KWA', sub: 'BBQ DRIED MEAT · 炭烤', bg: '#d71920', fg: '#ffd700', cnFont: CN_KAI, layout: 'cnBig', front: 'bakkwa', lanterns: true, open: true },
+  { kind: 'bakery', cn: '合利饼家', en: 'HUP LEE CONFECTIONERY', sub: 'EGG TARTS 蛋挞 · LOTUS PASTRY · SINCE 1935', bg: '#151311', fg: '#dcb65c', cnFont: CN_SERIF, layout: 'split', front: 'bakery', open: true },
+  { kind: 'bak kwa', cn: '金香肉干', en: 'KIM HIANG BAK KWA', sub: 'BBQ DRIED MEAT · 炭烤', bg: '#d71920', fg: '#ffd700', cnFont: CN_KAI, layout: 'cnBig', front: 'bakkwa', open: true },
   { kind: 'bar', en: 'THE OLD ROOSTER', sub: 'CRAFT BEER · COCKTAILS · HAPPY HOUR 5-8PM', bg: '#0d0d0d', fg: '#ff9f1c', enFont: EN_TYPE, layout: 'enBig', front: 'bar', goods: [G_MENU], open: true },
   { kind: 'cafe', en: 'brew & bean', sub: 'specialty coffee · brunch', bg: '#e8efe9', fg: '#2f4f3e', enFont: EN_ROUND, layout: 'enBig', front: 'cafe', awning: '#2f4f3e', goods: [G_PLANTS], open: true },
-  { kind: 'tea merchant', cn: '源记茶庄', bg: '#4a2c17', fg: '#e2b659', cnFont: CN_KAI, layout: 'cnOnly', front: 'tea', open: true },
+  { kind: 'tea merchant', cn: '源记茶庄', bg: '#121110', fg: '#d9b25a', cnFont: CN_KAI, layout: 'cnOnly', front: 'tea', open: true },
   { kind: 'hardware', cn: '福和兴五金', bg: '#1f3f7a', fg: '#ffffff', cnFont: CN_SANS, layout: 'cnOnly', front: 'hardware', goods: [G_STOOLS], open: true },
   { kind: 'joss', cn: '老和成香烛庄', bg: '#a01818', fg: '#ffd34d', cnFont: CN_KAI, layout: 'cnOnly', front: 'joss', lanterns: true, goods: [G_PAPER], open: true },
   { kind: 'to let', en: 'TO LET', cn: '出租', sub: 'TEL 9123 4567', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'split', front: 'shutter', shutter: '#9a9ea3' },
-  { kind: 'old cloth shop', cn: '永兴布庄', en: 'WING HENG CLOTH MERCHANT', bg: '#3d6b5e', fg: '#efe6c8', cnFont: CN_SERIF, layout: 'cnBig', front: 'shutter', shutter: '#4f7d68' },
+  { kind: 'clinic', en: 'CHINATOWN FAMILY CLINIC', cn: '牛车水家庭诊所', sub: 'GP · MON-SAT 8.30AM-9PM · CHAS', bg: '#ffffff', fg: '#00796b', enFont: EN_SANS, layout: 'enBig', front: 'glass', open: true },
   { kind: 'hotel', en: 'DRAGON INN', sub: 'BOUTIQUE HOTEL · EST. 1929', bg: '#1b1b1b', fg: '#d4af37', enFont: EN_DIDOT, layout: 'enBig', front: 'hotel', goods: [G_PLANTS], open: true },
-  { kind: 'watches', cn: '永利钟表', en: 'WING LEE WATCHES & CLOCKS', bg: '#003d5b', fg: '#ffd166', cnFont: CN_SANS, layout: 'split', front: 'counter', open: true },
+  { kind: 'watches', cn: '永利钟表', en: 'WING LEE WATCHES & CLOCKS', bg: '#141414', fg: '#d4af37', cnFont: CN_SANS, layout: 'split', front: 'counter', open: true },
   { kind: 'optical', en: 'HENRY OPTICAL', cn: '亨利眼镜', bg: '#f7f7f5', fg: '#222222', enFont: EN_SANS, layout: 'enBig', front: 'glass', open: true },
   { kind: 'provision', cn: '和兴杂货', en: 'WO HING PROVISION SHOP', bg: '#2a6e2a', fg: '#fff8dc', cnFont: CN_SANS, layout: 'cnBig', front: 'provision', goods: [G_SACKS, G_FRUIT], open: true },
   { kind: 'spices', en: "MUTHU'S SPICES", alt: 'முத்து மசாலா', altFont: TAMIL, sub: 'CURRY POWDER · DHAL · RICE', bg: '#ff7f11', fg: '#3d0c02', enFont: EN_SERIF, layout: 'enBig', front: 'provision', goods: [G_SACKS], open: true },
-  { kind: 'izakaya', alt: '居酒屋 風', altFont: JP, en: 'IZAKAYA KAZE', bg: '#f4efe6', fg: '#1a1a1a', enFont: EN_SERIF, layout: 'enBig', front: 'izakaya', lanterns: true, open: true },
+  { kind: 'izakaya', alt: '居酒屋 風', altFont: JP, en: 'IZAKAYA KAZE', bg: '#f4efe6', fg: '#1a1a1a', enFont: EN_SERIF, layout: 'enBig', front: 'izakaya', open: true },
   { kind: 'reflexology', cn: '足底按摩', en: 'FOOT REFLEXOLOGY', sub: '$28 / 40 MIN · WALK-IN WELCOME', bg: '#5b2a86', fg: '#ffffff', cnFont: CN_SANS, layout: 'split', front: 'glass', goods: [G_SLIPPERS], open: true },
   { kind: 'dumplings', cn: '鼎香小笼包', en: 'DING XIANG DUMPLING HOUSE', bg: '#f7f0e1', fg: '#8b1a1a', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', goods: [G_MENU], open: true },
-  { kind: 'clan association', cn: '林氏宗亲会', bg: '#3a2418', fg: '#d4af37', cnFont: CN_KAI, layout: 'cnOnly', front: 'timber' },
+  { kind: 'clan association', cn: '林氏宗亲会', bg: '#121110', fg: '#d4af37', cnFont: CN_KAI, layout: 'cnOnly', front: 'timber', lanterns: true },
   { kind: 'goldsmith', cn: '大成金铺', en: 'TAI SENG GOLDSMITH & JEWELLERY', bg: '#b8860b', fg: '#3b0d0c', cnFont: CN_SERIF, layout: 'cnBig', front: 'counter', open: true },
   { kind: 'phones', en: 'HELLO MOBILE', sub: 'PREPAID SIM · REPAIRS · 手机配件', bg: '#ff2d55', fg: '#ffffff', enFont: EN_ROUND, layout: 'enBig', front: 'glass', open: true },
   { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'blank', front: 'shutter', shutter: '#5f7fa0' },
@@ -586,7 +586,7 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillStyle = '#ffffff';
         ctx.font = `bold 16px ${EN_SANS}`;
         ctx.textAlign = 'center';
-        ctx.fillText(e.kind === 'reflexology' ? '$28' : 'SALE', ox + 65, oy + oh * 0.48 + 45);
+        ctx.fillText(e.kind === 'reflexology' ? '$28' : e.kind === 'clinic' ? 'OPEN' : 'SALE', ox + 65, oy + oh * 0.48 + 45);
         break;
       case 'bakery':
         ctx.fillStyle = '#7b3f00';
@@ -708,17 +708,22 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
 
 // ------------------------------------------------------------------ upper floors (256 x 256 per unit-floor, 3.6 m)
 
+// Muted heritage pastels of the URA conservation area (nothing candy-bright)
 export const FACADE_COLOURS = [
-  '#8fcfc0', '#f4a582', '#86b9e0', '#f2d675', '#e8907e', '#efe3c6', '#bca6dd', '#a8c98a',
-  '#f7c6d0', '#9ad1d4', '#f6b26b', '#c5e1a5', '#ffe08a', '#7fb8a4', '#d7bde2', '#a3d5ff',
-  '#e9c46a', '#f28482', '#b8e0d2', '#f5ebe0', '#cdb4db', '#ffcfd2', '#90c2a6', '#e5989b',
-  '#a0c4ff', '#fdffb6', '#caffbf', '#ffd6a5', '#bdb2ff', '#d0b49f', '#f1f7ee', '#e07a5f',
+  '#efe4c8', '#bfd8c4', '#b9cfdc', '#e8b9a0', '#efd99a', '#e9c8c3', '#c3cfa8', '#cdc3d6',
+  '#b7d3cf', '#efc9a4', '#dcc08a', '#cfe0c0', '#c4d6e6', '#e2d8c3', '#d49c86', '#8fb8ad',
+  '#f0cfa8', '#d3dccb', '#f3ecd9', '#dfb3ad', '#eee0a6', '#a8d0cc', '#e6d2ae', '#9cc2a6',
+  '#f2e7b8', '#a9b9cc', '#c9d9a6', '#a7c3d6', '#ddb09a', '#ead290', '#f1e6cf', '#a9cdb9',
 ];
-const SHUTTERS = ['#24584d', '#2f4a32', '#4e2f1c', '#244f61', '#5e2419', '#274651', '#5b391c', '#ffffff', '#3a6ea5', '#8b2e2e', '#2e6b3f', '#c27c2c'];
+// timber louvred shutters: mostly greens, blues and browns
+const SHUTTERS = ['#2f5d46', '#3d6b4f', '#2c4a3e', '#2e5470', '#3b6a8a', '#5a3b26', '#6b4a2e', '#6e2b26', '#2f6466', '#456b3a', '#24445a', '#7a5532'];
+const PLASTER = '#f4eee0';
 
+/** One storey (3.6 m) of one shophouse unit. variant 0 = first storey (taller windows), 1 = second storey. */
 function paintUpper(ctx: CanvasRenderingContext2D, X: number, Y: number, ci: number, variant: number) {
   const W = 256, H = 256;
-  const seed = ci * 17 + variant * 101;
+  const useed = ci * 17; // unit-wide choices (same on both storeys)
+  const seed = useed + variant * 101;
   const wall = FACADE_COLOURS[ci];
   ctx.save();
   ctx.beginPath();
@@ -726,170 +731,185 @@ function paintUpper(ctx: CanvasRenderingContext2D, X: number, Y: number, ci: num
   ctx.clip();
   ctx.fillStyle = wall;
   ctx.fillRect(X, Y, W, H);
-  // pilasters at the party walls (cream or contrasting)
-  const pil = hash(seed + 1) < 0.6 ? '#f4eee0' : shade(wall, 0.82);
-  ctx.fillStyle = pil;
-  ctx.fillRect(X, Y, 14, H);
-  ctx.fillRect(X + W - 14, Y, 14, H);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  ctx.fillRect(X + 14, Y, 3, H);
-  ctx.fillRect(X + W - 17, Y, 3, H);
-  const shutterCol = SHUTTERS[Math.floor(hash(seed + 2) * SHUTTERS.length)];
-  const n = hash(seed + 3) < 0.45 ? 2 : 3;
-  const ww = n === 3 ? 44 : 58;
-  const gap = (W - 28 - n * ww) / (n + 1);
-  const style = Math.floor(hash(seed + 4) * 4); // 0 arched fanlight, 1 square transom, 2 modern casement, 3 tall french
-  const wy = variant === 0 ? 70 : 62, wh = style === 3 ? 150 : 132;
+  // style: 0 Early (2 plain windows), 1 First Transitional (3 windows), 2 Late (3 windows, rich plaster), 3 Art Deco
+  const style = Math.floor(hash(useed + 4) * 4);
+  const shutterCol = SHUTTERS[Math.floor(hash(useed + 2) * SHUTTERS.length)];
+  const pilCol = hash(useed + 1) < 0.65 ? PLASTER : shade(wall, 0.88);
+  const n = style === 0 ? 2 : 3;
+  // party-wall pilasters with capitals
+  const pilW = style === 3 ? 12 : 16;
+  const pilaster = (px: number, pw: number) => {
+    ctx.fillStyle = pilCol;
+    ctx.fillRect(px, Y, pw, H);
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(px + pw - 3, Y, 3, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(px, Y, 2, H);
+    if (style !== 3) {
+      // moulded capital and base
+      ctx.fillStyle = shade(pilCol, 0.93);
+      ctx.fillRect(px - 2, Y + 30, pw + 4, 7);
+      ctx.fillRect(px - 1, Y + 37, pw + 2, 4);
+      ctx.fillRect(px - 2, Y + H - 20, pw + 4, 6);
+    } else {
+      // deco fluting
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      for (let k = 2; k < pw - 2; k += 4) ctx.fillRect(px + k, Y + 40, 1.5, H - 70);
+    }
+  };
+  pilaster(X, pilW);
+  pilaster(X + W - pilW, pilW);
+  const inner = W - pilW * 2;
+  const ww = n === 3 ? 46 : 60;
+  const gap = (inner - n * ww) / (n + 1);
+  const tall = variant === 0;
+  const wy = Y + (tall ? 70 : 78), wh = tall ? 140 : 124;
+  const arched = style === 1 ? true : style === 2 ? hash(useed + 6) < 0.5 : style === 0 ? false : false;
+  // inner pilasters between windows (Late / Transitional)
+  if (style === 1 || style === 2) {
+    for (let k = 1; k < n; k++) {
+      const px = X + pilW + gap * k + ww * k - gap / 2 - 5;
+      ctx.fillStyle = pilCol;
+      ctx.fillRect(px, Y + 40, 10, H - 60);
+      ctx.fillStyle = 'rgba(0,0,0,0.10)';
+      ctx.fillRect(px + 8, Y + 40, 2, H - 60);
+    }
+  }
+  const halfOpen = hash(seed + 31) < 0.35 ? Math.floor(hash(seed + 33) * n) : -1;
   for (let k = 0; k < n; k++) {
-    const wx = X + 14 + gap * (k + 1) + ww * k;
-    const sy = Y + wy;
-    // moulded surround
-    ctx.fillStyle = '#f7f1e3';
-    ctx.fillRect(wx - 6, sy - 6, ww + 12, wh + 12);
-    if (style === 0) {
+    const wx = X + pilW + gap * (k + 1) + ww * k;
+    // moulded architrave
+    ctx.fillStyle = PLASTER;
+    ctx.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(wx + ww + 3, wy - 5, 2, wh + 10);
+    // fanlight
+    if (arched) {
+      ctx.fillStyle = PLASTER;
       ctx.beginPath();
-      ctx.arc(wx + ww / 2, sy, ww / 2 + 6, Math.PI, 0);
+      ctx.arc(wx + ww / 2, wy, ww / 2 + 5, Math.PI, 0);
       ctx.fill();
-      ctx.fillStyle = '#2b3440';
+      ctx.fillStyle = '#2b3138';
       ctx.beginPath();
-      ctx.arc(wx + ww / 2, sy, ww / 2, Math.PI, 0);
+      ctx.arc(wx + ww / 2, wy, ww / 2 - 1, Math.PI, 0);
       ctx.fill();
-      ctx.strokeStyle = '#f7f1e3';
+      ctx.strokeStyle = PLASTER;
       ctx.lineWidth = 2;
-      for (let s = 1; s < 4; s++) {
-        const a = Math.PI + (s * Math.PI) / 4;
+      for (let sI = 1; sI < 4; sI++) {
+        const a = Math.PI + (sI * Math.PI) / 4;
         ctx.beginPath();
-        ctx.moveTo(wx + ww / 2, sy);
-        ctx.lineTo(wx + ww / 2 + Math.cos(a) * ww * 0.5, sy + Math.sin(a) * ww * 0.5);
+        ctx.moveTo(wx + ww / 2, wy);
+        ctx.lineTo(wx + ww / 2 + Math.cos(a) * ww * 0.5, wy + Math.sin(a) * ww * 0.5);
         ctx.stroke();
       }
-    } else if (style === 1) {
-      ctx.fillStyle = '#2b3440';
-      ctx.fillRect(wx, sy - 26, ww, 20);
-      ctx.fillStyle = '#f7f1e3';
-      ctx.fillRect(wx + ww / 2 - 1, sy - 26, 2, 20);
-    }
-    const openLeaf = hash(seed + k * 7) < 0.3;
-    if (style === 2) {
-      // aluminium casement, curtains behind
-      ctx.fillStyle = '#3d4a55';
-      ctx.fillRect(wx, sy, ww, wh * 0.8);
-      ctx.fillStyle = ['#f3e9d2', '#d8e2dc', '#f4d6cc'][k % 3];
-      ctx.fillRect(wx + 3, sy + 3, ww * 0.35, wh * 0.8 - 6);
-      ctx.fillStyle = '#c9ced3';
-      ctx.fillRect(wx, sy, ww, 3);
-      ctx.fillRect(wx + ww / 2 - 1, sy, 3, wh * 0.8);
-      ctx.fillRect(wx, sy + wh * 0.4, ww, 3);
-    } else if (openLeaf) {
-      // shutters thrown open: dark interior with a lamp glow
-      ctx.fillStyle = '#1e1a17';
-      ctx.fillRect(wx, sy, ww, wh);
-      ctx.fillStyle = 'rgba(255,214,150,0.25)';
-      ctx.fillRect(wx + 4, sy + 10, ww - 8, 30);
-      ctx.fillStyle = shutterCol;
-      ctx.fillRect(wx - 6 - ww * 0.32, sy, ww * 0.3, wh);
-      ctx.fillRect(wx + ww + 6, sy, ww * 0.3, wh);
+      // keystone
+      ctx.fillStyle = shade(PLASTER, 0.92);
+      ctx.fillRect(wx + ww / 2 - 4, wy - ww / 2 - 6, 8, 9);
     } else {
-      ctx.fillStyle = shutterCol;
-      ctx.fillRect(wx, sy, ww, wh);
-      ctx.fillStyle = shade(shutterCol, 0.6);
-      for (let yy = sy + 6; yy < sy + wh - 4; yy += 6) ctx.fillRect(wx + 3, yy, ww - 6, 2);
-      ctx.fillStyle = shade(shutterCol, 0.45);
-      ctx.fillRect(wx + ww / 2 - 1.5, sy, 3, wh);
-      ctx.fillRect(wx, sy, ww, 3);
-      ctx.fillRect(wx, sy + wh - 3, ww, 3);
+      // rectangular transom with glazing bars
+      ctx.fillStyle = '#2b3138';
+      ctx.fillRect(wx, wy - 22, ww, 18);
+      ctx.fillStyle = PLASTER;
+      ctx.fillRect(wx - 5, wy - 4, ww + 10, 4);
+      for (let gI = 1; gI < 3; gI++) ctx.fillRect(wx + (gI * ww) / 3 - 1, wy - 22, 2, 18);
+      if (style === 3) {
+        // deco hood
+        ctx.fillStyle = shade(wall, 0.85);
+        ctx.fillRect(wx - 8, wy - 30, ww + 16, 6);
+      } else {
+        ctx.fillStyle = PLASTER;
+        ctx.fillRect(wx - 8, wy - 28, ww + 16, 6);
+      }
     }
-    // sill + optional potted plants on the ledge
-    ctx.fillStyle = '#efe7d6';
-    ctx.fillRect(wx - 9, sy + wh + 4, ww + 18, 6);
+    if (k === halfOpen) {
+      // louvres folded back: timber casement with glass panes behind
+      ctx.fillStyle = '#4a3a2c';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.fillStyle = '#5d6a73';
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) ctx.fillRect(wx + 4 + c * (ww / 2 - 2), wy + 4 + r * (wh / 4), ww / 2 - 6, wh / 4 - 6);
+      ctx.fillStyle = 'rgba(255,240,220,0.25)';
+      ctx.fillRect(wx + 4, wy + 4, ww / 2 - 6, wh - 8);
+      ctx.fillStyle = shutterCol;
+      ctx.fillRect(wx - 5 - ww * 0.3, wy, ww * 0.28, wh);
+      ctx.fillRect(wx + ww + 5, wy, ww * 0.28, wh);
+    } else {
+      // closed timber louvred shutters, two leaves
+      ctx.fillStyle = shutterCol;
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.fillStyle = shade(shutterCol, 0.62);
+      for (let yy = wy + 8; yy < wy + wh - 6; yy += 5) {
+        ctx.fillRect(wx + 4, yy, ww / 2 - 6, 2);
+        ctx.fillRect(wx + ww / 2 + 2, yy, ww / 2 - 6, 2);
+      }
+      ctx.fillStyle = shade(shutterCol, 0.45);
+      ctx.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+      ctx.fillRect(wx, wy, ww, 3);
+      ctx.fillRect(wx, wy + wh - 3, ww, 3);
+      ctx.fillRect(wx, wy + wh * 0.5 - 1, ww, 3); // mid rail
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(wx + 2, wy + 3, 2, wh - 6);
+    }
+    // sill
+    ctx.fillStyle = PLASTER;
+    ctx.fillRect(wx - 8, wy + wh + 4, ww + 16, 6);
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.fillRect(wx - 9, sy + wh + 10, ww + 18, 3);
-    if (hash(seed + k * 3.3) < 0.35) {
-      for (let p = 0; p < 3; p++) {
-        const px = wx + 4 + p * (ww / 3);
-        ctx.fillStyle = '#b5532c';
-        ctx.fillRect(px, sy + wh - 8, 11, 12);
-        ctx.fillStyle = ['#2f7d32', '#4caf50', '#1b5e20', '#689f38'][(p + k) % 4];
+    ctx.fillRect(wx - 8, wy + wh + 10, ww + 16, 3);
+    // occasional pots on the sill
+    if (hash(seed + k * 3.3) < 0.18) {
+      for (let pI = 0; pI < 2; pI++) {
+        const px = wx + 6 + pI * (ww / 2);
+        ctx.fillStyle = '#a8542f';
+        ctx.fillRect(px, wy + wh - 6, 11, 10);
+        ctx.fillStyle = ['#3f6f36', '#557d3a', '#2f5a2c'][(pI + k) % 3];
         ctx.beginPath();
-        ctx.arc(px + 5, sy + wh - 14, 10, 0, Math.PI * 2);
+        ctx.arc(px + 5, wy + wh - 11, 8, 0, Math.PI * 2);
         ctx.fill();
-        if (hash(seed + p) < 0.3) {
-          ctx.fillStyle = '#e91e63';
-          ctx.beginPath();
-          ctx.arc(px + 3, sy + wh - 18, 3, 0, Math.PI * 2);
-          ctx.fill();
-        }
       }
     }
   }
-  // AC condenser bolted to the wall under one window
-  if (hash(seed + 9) < 0.45) {
-    const ax = X + 14 + gap + (n - 1) * (ww + gap) - 6;
-    const ay = Y + wy + wh + 18;
-    ctx.fillStyle = '#e8e8e4';
-    ctx.fillRect(ax, ay, 56, 36);
-    ctx.fillStyle = '#9ea3a8';
-    ctx.beginPath();
-    ctx.arc(ax + 36, ay + 18, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#7b8086';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      ctx.moveTo(ax + 4, ay + 5 + i * 5);
-      ctx.lineTo(ax + 18, ay + 5 + i * 5);
-      ctx.stroke();
+  // panel under the windows: plain recessed panels, or (Late style) glazed ceramic tiles
+  const py = wy + wh + 18;
+  if (style === 2 && hash(useed + 12) < 0.55) {
+    for (let k = 0; k < n; k++) {
+      const wx = X + pilW + gap * (k + 1) + ww * k;
+      for (let t = 0; t < 4; t++) {
+        const tx = wx + t * (ww / 4);
+        ctx.fillStyle = '#e9e2cf';
+        ctx.fillRect(tx, py, ww / 4 - 1, 16);
+        ctx.fillStyle = ['#3d6f8e', '#6f9a6a', '#b65b4a'][Math.floor(hash(useed + 13) * 3)];
+        ctx.beginPath();
+        ctx.arc(tx + ww / 8, py + 8, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.fillRect(ax + 2, ay + 36, 56, 4);
-    // drip stain
-    ctx.fillStyle = 'rgba(60,50,40,0.18)';
-    ctx.fillRect(ax + 26, ay + 40, 4, 60);
-  }
-  // decorative plaster: festoon / Peranakan tile band / vents
-  const deco = Math.floor(hash(seed + 11) * 4);
-  if (deco === 0) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath();
-      ctx.arc(X + 32 + i * 64, Y + 26, 26, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-    }
-  } else if (deco === 1) {
-    for (let i = 0; i < 18; i++) {
-      ctx.fillStyle = i % 2 ? '#2d6a8a' : '#f2e3c0';
-      ctx.fillRect(X + 20 + i * 12, Y + 232, 11, 11);
-      ctx.fillStyle = i % 2 ? '#e76f51' : '#2a9d8f';
-      ctx.fillRect(X + 23 + i * 12, Y + 235, 5, 5);
-    }
-  } else if (deco === 2) {
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = '#f4eee0';
-      ctx.beginPath();
-      ctx.arc(X + 64 + i * 64, Y + 238, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.beginPath();
-      ctx.arc(X + 64 + i * 64, Y + 238, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  } else if (style !== 0) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(X + 28, Y + 226, W - 56, 18);
+    for (let k = 0; k < n; k++) {
+      const wx = X + pilW + gap * (k + 1) + ww * k;
+      ctx.strokeRect(wx + 2, py, ww - 4, 16);
+    }
   }
-  // cornice at top of floor + AO underneath
-  ctx.fillStyle = '#f4eee0';
-  ctx.fillRect(X, Y, W, 12);
+  // air vents above the windows (Early style)
+  if (style === 0) {
+    for (let k = 0; k < 2; k++) {
+      ctx.fillStyle = PLASTER;
+      ctx.fillRect(X + 70 + k * 100, Y + 22, 18, 12);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let v = 0; v < 3; v++) ctx.fillRect(X + 72 + k * 100, Y + 24 + v * 4, 14, 2);
+    }
+  }
+  // string course at the floor line + AO underneath
+  ctx.fillStyle = PLASTER;
+  ctx.fillRect(X, Y, W, 10);
   ctx.fillStyle = '#d9d1bf';
-  ctx.fillRect(X, Y + 12, W, 3);
-  const ao = ctx.createLinearGradient(0, Y + 15, 0, Y + 40);
-  ao.addColorStop(0, 'rgba(0,0,0,0.2)');
+  ctx.fillRect(X, Y + 10, W, 3);
+  const ao = ctx.createLinearGradient(0, Y + 13, 0, Y + 36);
+  ao.addColorStop(0, 'rgba(0,0,0,0.18)');
   ao.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = ao;
-  ctx.fillRect(X, Y + 15, W, 25);
-  grime(ctx, X, Y, W, H, seed, 1.2);
+  ctx.fillRect(X, Y + 13, W, 23);
+  grime(ctx, X, Y, W, H, seed, 1.0);
   ctx.restore();
 }
 
@@ -1123,13 +1143,28 @@ function floorCanvas(kind: number) {
     ctx.fillRect(0, 0, 256, 256);
     ctx.globalCompositeOperation = 'source-over';
   } else if (kind === 2) {
-    // speckled terrazzo / mosaic
-    ctx.fillStyle = '#b9b2a4';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1600; i++) {
-      ctx.fillStyle = ['#7d766a', '#e6dfd0', '#8f3b2c', '#4a4a48', '#d9cdb0'][Math.floor(hash(i * 1.3) * 5)];
-      ctx.fillRect(hash(i * 2.1) * 256, hash(i * 3.7) * 256, 2 + hash(i) * 4, 2 + hash(i * 5) * 3);
-    }
+    // encaustic cement tiles, green/ochre four-petal motif
+    for (let ty = 0; ty < 4; ty++)
+      for (let tx = 0; tx < 4; tx++) {
+        const x = tx * 64, y = ty * 64;
+        ctx.fillStyle = '#eee4cc';
+        ctx.fillRect(x, y, 64, 64);
+        ctx.fillStyle = '#3f6b4a';
+        for (const [qx, qy] of [[32, 14], [50, 32], [32, 50], [14, 32]]) {
+          ctx.beginPath();
+          ctx.ellipse(x + qx, y + qy, qx === 32 ? 7 : 13, qx === 32 ? 13 : 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#c9932e';
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 32, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#8c3b2e';
+        ctx.fillRect(x, y, 64, 5);
+        ctx.fillRect(x, y, 5, 64);
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+        ctx.strokeRect(x + 0.5, y + 0.5, 63, 63);
+      }
   } else {
     // red & cream checker (100 mm)
     for (let ty = 0; ty < 8; ty++)
@@ -1144,6 +1179,170 @@ function floorCanvas(kind: number) {
     ctx.fillRect(hash(i + kind * 7) * 256, hash(i * 1.9 + kind) * 256, 3 + hash(i) * 6, 3 + hash(i * 3) * 6);
   }
   return c;
+}
+
+// ------------------------------------------------------------------ details atlas (1024 x 1024)
+// top half: 16 plaster friezes (512 x 64, one per unit width, sits under the top cornice)
+// bottom half: 32 vertical signboards (64 x 256) hung on the five-foot-way columns
+
+const VSIGNS: [string, string, string][] = [
+  ['中医诊所', '#121110', '#d9b25a'], ['参茸药材', '#121110', '#d9b25a'], ['金铺', '#8b1a1a', '#f1cf6a'], ['茶庄', '#121110', '#d9b25a'],
+  ['旅馆', '#1d3b5c', '#ffffff'], ['肉干', '#b3201c', '#ffd34d'], ['诊所', '#ffffff', '#00796b'], ['百年老店', '#121110', '#d9b25a'],
+  ['杂货', '#2a6e2a', '#fff8dc'], ['茶室', '#4a2c17', '#e2b659'], ['跌打', '#121110', '#e8c25a'], ['裁缝', '#1d2a4a', '#f1ede4'],
+  ['香烛', '#a01818', '#ffd34d'], ['中药', '#121110', '#d9b25a'], ['点心', '#8b0000', '#f5c542'], ['饼家', '#121110', '#dcb65c'],
+  ['按摩', '#5b2a86', '#ffffff'], ['找换', '#ffd400', '#c8102e'], ['钟表', '#141414', '#d4af37'], ['五金', '#1f3f7a', '#ffffff'],
+  ['咖啡', '#fbf3df', '#b3261e'], ['鸡饭', '#ffffff', '#c8102e'], ['宗亲会', '#3a2418', '#d4af37'], ['眼镜', '#f7f7f5', '#222222'],
+  ['牙科', '#ffffff', '#1565c0'], ['会馆', '#121110', '#d9b25a'], ['云吞面', '#ffffff', '#b3261e'], ['布庄', '#3d6b5e', '#efe6c8'],
+  ['药行', '#121110', '#d9b25a'], ['酒家', '#8b0000', '#f5c542'], ['手机', '#ff2d55', '#ffffff'], ['纪念品', '#c8102e', '#ffe680'],
+];
+export const VSIGN_COUNT = VSIGNS.length;
+
+function paintFrieze(ctx: CanvasRenderingContext2D, X: number, Y: number, kind: number, tint: number) {
+  const W = 512, H = 64;
+  const base = tint ? '#ece6d8' : '#f3eddf';
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, W, H);
+  ctx.clip();
+  ctx.fillStyle = base;
+  ctx.fillRect(X, Y, W, H);
+  const sh = 'rgba(0,0,0,0.16)', hi = 'rgba(255,255,255,0.7)';
+  // architrave mouldings top and bottom
+  ctx.fillStyle = sh;
+  ctx.fillRect(X, Y + 6, W, 2);
+  ctx.fillRect(X, Y + H - 8, W, 2);
+  ctx.fillStyle = hi;
+  ctx.fillRect(X, Y + 4, W, 2);
+  ctx.fillRect(X, Y + H - 10, W, 2);
+  const k = kind % 8;
+  if (k === 0 || k === 7) {
+    // dentils
+    for (let x = 6; x < W; x += 16) {
+      ctx.fillStyle = sh;
+      ctx.fillRect(X + x + 9, Y + 14, 3, 18);
+      ctx.fillStyle = hi;
+      ctx.fillRect(X + x, Y + 14, 9, 16);
+    }
+    if (k === 7) {
+      for (let x = 8; x < W; x += 24) {
+        ctx.fillStyle = sh;
+        ctx.beginPath();
+        ctx.ellipse(X + x + 6, Y + 44, 6, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (k === 1) {
+    // floral relief panels with swags
+    for (let p = 0; p < 3; p++) {
+      const px = X + 24 + p * 162, pw = 140;
+      ctx.strokeStyle = sh;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px, Y + 14, pw, 36);
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(px + 10, Y + 22);
+      ctx.quadraticCurveTo(px + pw / 2, Y + 50, px + pw - 10, Y + 22);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.beginPath();
+      ctx.arc(px + pw / 2, Y + 30, 7, 0, Math.PI * 2);
+      ctx.fill();
+      for (const sx of [px + 30, px + pw - 30]) {
+        ctx.beginPath();
+        ctx.arc(sx, Y + 32, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (k === 2) {
+    // glazed ceramic tile strip (Late style)
+    for (let x = 10; x < W - 20; x += 22) {
+      ctx.fillStyle = '#e9e2cf';
+      ctx.fillRect(X + x, Y + 16, 20, 30);
+      ctx.fillStyle = ['#3d6f8e', '#6f9a6a', '#b65b4a'][Math.floor(x / 22) % 3];
+      ctx.beginPath();
+      ctx.arc(X + x + 10, Y + 31, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d8b65a';
+      ctx.fillRect(X + x + 8, Y + 29, 4, 4);
+    }
+  } else if (k === 3) {
+    // Greek key fret
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 3;
+    for (let x = 8; x < W; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(X + x, Y + 46);
+      ctx.lineTo(X + x, Y + 18);
+      ctx.lineTo(X + x + 20, Y + 18);
+      ctx.lineTo(X + x + 20, Y + 38);
+      ctx.lineTo(X + x + 10, Y + 38);
+      ctx.lineTo(X + x + 10, Y + 28);
+      ctx.stroke();
+    }
+  } else if (k === 4) {
+    // rosettes in square panels
+    for (let x = 12; x < W; x += 50) {
+      ctx.strokeStyle = sh;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(X + x, Y + 14, 38, 36);
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let pI = 0; pI < 6; pI++) {
+        const a = (pI / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(X + x + 19 + Math.cos(a) * 7, Y + 32 + Math.sin(a) * 7, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (k === 5) {
+    // art deco stepped lines
+    ctx.fillStyle = sh;
+    for (let i = 0; i < 4; i++) ctx.fillRect(X, Y + 16 + i * 8, W, 2);
+    for (let x = 40; x < W; x += 110) {
+      ctx.fillStyle = base;
+      ctx.fillRect(X + x, Y + 14, 30, 36);
+      ctx.fillStyle = sh;
+      ctx.fillRect(X + x + 4, Y + 18, 2, 28);
+      ctx.fillRect(X + x + 14, Y + 14, 2, 36);
+      ctx.fillRect(X + x + 24, Y + 18, 2, 28);
+    }
+  } else {
+    // three plain recessed panels
+    for (let p = 0; p < 3; p++) {
+      ctx.fillStyle = sh;
+      ctx.fillRect(X + 20 + p * 166, Y + 16, 140, 2);
+      ctx.fillRect(X + 20 + p * 166, Y + 16, 2, 32);
+      ctx.fillStyle = hi;
+      ctx.fillRect(X + 20 + p * 166, Y + 46, 140, 2);
+      ctx.fillRect(X + 158 + p * 166, Y + 16, 2, 32);
+    }
+  }
+  grime(ctx, X, Y, W, H, kind * 31 + tint, 0.4);
+  ctx.restore();
+}
+
+function paintVSign(ctx: CanvasRenderingContext2D, X: number, Y: number, i: number) {
+  const [txt, bg, fg] = VSIGNS[i];
+  const W = 64, H = 256;
+  ctx.fillStyle = bg;
+  ctx.fillRect(X, Y, W, H);
+  ctx.strokeStyle = fg;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(X + 5, Y + 5, W - 10, H - 10);
+  ctx.globalAlpha = 1;
+  const chars = Array.from(txt);
+  const step = Math.min(56, (H - 24) / chars.length);
+  ctx.font = `bold ${Math.floor(step * 0.82)}px ${bg === '#121110' ? CN_KAI : CN_SANS}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  chars.forEach((ch, k) => {
+    const y = Y + H / 2 + (k - (chars.length - 1) / 2) * step;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillText(ch, X + W / 2 + 1.5, y + 1.5);
+    ctx.fillStyle = fg;
+    ctx.fillText(ch, X + W / 2, y);
+  });
+  grime(ctx, X, Y, W, H, i * 7 + 3, 0.5);
 }
 
 // ------------------------------------------------------------------ atlas builders
@@ -1162,6 +1361,7 @@ export interface ShopAtlases {
   upper: THREE.Texture; // 8 x 8 tiles of 256 (colour * 2 + variant)
   goods: THREE.Texture; // 8 x 2 tiles of 256, alpha
   floors: THREE.Texture[];
+  details: THREE.Texture; // 16 friezes (2 x 8 of 512x64, top half) + 32 vertical signs (16 x 2 of 64x256, bottom half)
 }
 
 export function buildShopAtlases(): ShopAtlases {
@@ -1176,6 +1376,9 @@ export function buildShopAtlases(): ShopAtlases {
   }
   const G = cv(2048, 512);
   for (let k = 0; k < 10; k++) paintGoods(G.ctx, (k % 8) * 256, Math.floor(k / 8) * 256, k);
+  const Dt = cv(1024, 1024);
+  for (let f = 0; f < 16; f++) paintFrieze(Dt.ctx, (f % 2) * 512, Math.floor(f / 2) * 64, f >> 1, f % 2);
+  for (let v = 0; v < VSIGNS.length; v++) paintVSign(Dt.ctx, (v % 16) * 64, 512 + Math.floor(v / 16) * 256, v);
   const goods = tex(G.c);
   goods.premultiplyAlpha = false;
   return {
@@ -1184,6 +1387,7 @@ export function buildShopAtlases(): ShopAtlases {
     upper: tex(U.c),
     goods,
     floors: [0, 1, 2, 3].map((k) => tex(floorCanvas(k), true)),
+    details: tex(Dt.c),
   };
 }
 

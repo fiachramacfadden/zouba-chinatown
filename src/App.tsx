@@ -25,20 +25,8 @@ const MISSION_ORDER: MissionStep[] = ['walk', 'greet', 'run', 'maxwell', 'order'
 /** NPC spots that run a Chinatown errand when it is the current step. */
 const ERRAND_NPCS: Record<string, MissionStep> = { 'npc-master-wu': 'thanks', 'npc-bakkwa': 'price', 'npc-uncle-tan': 'bye' };
 
-/** Tactile 3D sculpted physical keycap (zero flat CSS badges!) */
-export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => (
-  <span
-    className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 mx-1 rounded-[4px] text-[11px] font-bold text-zinc-900 align-middle leading-none select-none"
-    style={{
-      background: 'linear-gradient(180deg, #fafafa 0%, #d4d4d8 100%)',
-      boxShadow:
-        '0 2px 0 #71717a, 0 3px 5px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.95)',
-      border: '1px solid #a1a1aa',
-    }}
-  >
-    {label}
-  </span>
-);
+/** GTA-style key glyph (shared with the teaching card). */
+export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => <GtaKey>{label}</GtaKey>;
 
 /**
  * Skeuomorphic Brushed-Chrome & Recessed Carbon Automotive Chronograph Speedometer
@@ -1080,12 +1068,8 @@ export default function App() {
         >
           {telemetry.nearest && !telemetry.isDriving ? null : showBootHint ? (
             <div
-              className="px-3.5 py-2.5 text-[12.5px] text-zinc-200 leading-relaxed"
-              style={{
-                background: 'rgba(10, 12, 16, 0.78)',
-                boxShadow: '0 8px 20px rgba(0,0,0,0.55)',
-                border: '1px solid rgba(255,255,255,0.08)',
-              }}
+              className="px-3.5 py-2.5 text-[13px] text-white leading-relaxed"
+              style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
             >
               Use <PhysicalKeycap label="W" />
               <PhysicalKeycap label="A" />
@@ -1098,11 +1082,7 @@ export default function App() {
           {progressionMode === 'speak-unlock' && !unlocked.zou && (
             <div
               className="px-3.5 py-3 space-y-2"
-              style={{
-                background: 'rgba(12, 14, 18, 0.88)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                boxShadow: '0 10px 24px rgba(0,0,0,0.7)',
-              }}
+              style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
             >
               <div className="text-xs text-zinc-100">
                 Say <span className="font-cn text-base font-bold text-white">走</span> (zǒu) to unlock walking.

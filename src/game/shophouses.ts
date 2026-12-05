@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV } from './shopfrontArt';
+import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV, VSIGN_COUNT } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -30,6 +30,8 @@ const GROUND_H = 4.2; // ground storey (floor of the first upper storey)
 const FLOOR_H = 3.6;
 const FFW = 1.8; // five-foot way depth
 const CEIL = 3.75; // walkway ceiling
+const FRIEZE_H = 0.55; // plaster frieze between the top storey and the cornice
+const PARAPET_TOP = 1.3; // parapet height above the top storey
 const BEAM_B = 3.2; // underside of the fascia beam over the column line
 const BEAM_D = 0.32; // beam depth
 const COL = 0.5; // square column
@@ -48,22 +50,34 @@ function grime(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number
 }
 
 function makeRoofTiles(): THREE.Texture {
+  // Marseille interlocking clay tiles: 8 x 8 tiles per 3.4 m repeat, two ribs per tile, weathered
   const W = 256, H = 256;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
   const ctx = cv.getContext('2d')!;
-  ctx.fillStyle = '#c8643c';
+  ctx.fillStyle = '#9c4f32';
   ctx.fillRect(0, 0, W, H);
-  for (let y = 0; y < H; y += 16) {
-    ctx.fillStyle = 'rgba(80,25,10,0.35)';
-    ctx.fillRect(0, y, W, 3);
-    for (let x = (y / 16) % 2 ? 0 : 10; x < W; x += 20) {
-      ctx.fillStyle = `rgba(255,190,140,${0.08 + hash(x * 3 + y) * 0.12})`;
-      ctx.fillRect(x, y + 3, 12, 11);
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++) {
+      const x = c * 32, y = r * 32;
+      const tone = 0.85 + hash(r * 8.1 + c * 3.7) * 0.3;
+      const col = new THREE.Color('#b8653f').multiplyScalar(tone);
+      ctx.fillStyle = `#${col.getHexString()}`;
+      ctx.fillRect(x + 1, y + 2, 30, 28);
+      ctx.fillStyle = 'rgba(255,210,170,0.18)';
+      ctx.fillRect(x + 7, y + 3, 4, 26);
+      ctx.fillRect(x + 19, y + 3, 4, 26);
+      ctx.fillStyle = 'rgba(60,20,8,0.35)';
+      ctx.fillRect(x + 11, y + 3, 2, 26);
+      ctx.fillRect(x + 23, y + 3, 2, 26);
+      ctx.fillStyle = 'rgba(40,15,5,0.45)';
+      ctx.fillRect(x, y + 28, 32, 4); // overlap shadow
+      if (hash(r * 2.3 + c * 9.1) < 0.2) {
+        ctx.fillStyle = 'rgba(40,45,35,0.25)'; // lichen
+        ctx.fillRect(x + 2, y + 4, 26, 22);
+      }
     }
-  }
-  grime(ctx, W, H, 77);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -226,14 +240,14 @@ function cleanRing(src: Ring): Ring {
 const KIND = (k: string) => SHOPS.findIndex((s) => s.kind === k);
 type Mix = [string, number][];
 const MIX_SOUTH_BRIDGE: Mix = [
-  ['medical hall', 3], ['money changer', 3], ['goldsmith', 2], ['watches', 2], ['pharmacy', 2], ['optical', 2], ['convenience', 2],
+  ['medical hall', 3], ['money changer', 3], ['clinic', 2], ['goldsmith', 2], ['watches', 2], ['pharmacy', 2], ['optical', 2], ['convenience', 2],
   ['muslim restaurant', 2], ['indian textiles', 1.5], ['spices', 1.5], ['bar', 1.5], ['hotel', 1.5], ['clan association', 1], ['tailor', 2],
   ['kopitiam', 2], ['chicken rice', 2], ['to let', 1], ['closed', 1], ['dim sum', 1.5], ['bakery', 1.5], ['bak kwa', 1.5], ['phones', 1.5],
   ['reflexology', 1], ['provision', 1], ['hardware', 1], ['tea merchant', 1.5], ['joss', 1], ['souvenir', 1], ['cafe', 1], ['dumplings', 1],
 ];
 const MIX_SOUVENIR: Mix = [
   ['souvenir', 5], ['tailor', 2], ['money changer', 1.5], ['bak kwa', 2], ['phones', 1], ['cafe', 1.5], ['dim sum', 1.5], ['dumplings', 1],
-  ['medical hall', 1.5], ['joss', 1], ['reflexology', 1.5], ['bakery', 1.5], ['convenience', 1], ['hotel', 1], ['tea merchant', 1],
+  ['medical hall', 1.5], ['joss', 0.6], ['to let', 0.8], ['clinic', 0.5], ['reflexology', 1.5], ['bakery', 1.5], ['convenience', 1], ['hotel', 1], ['tea merchant', 1],
   ['chicken rice', 1], ['watches', 0.6], ['izakaya', 0.6], ['muslim restaurant', 0.8], ['spices', 0.6], ['optical', 0.5],
 ];
 const MIX_FOOD: Mix = [
@@ -242,7 +256,7 @@ const MIX_FOOD: Mix = [
 ];
 const MIX_QUIET: Mix = [
   ['souvenir', 2], ['cafe', 2], ['hotel', 2], ['bar', 1.5], ['izakaya', 1.5], ['tailor', 1], ['reflexology', 1], ['tea merchant', 1.5],
-  ['joss', 1], ['provision', 1.5], ['dumplings', 1], ['closed', 1.5], ['to let', 1], ['old cloth shop', 1], ['clan association', 1.5],
+  ['joss', 1], ['provision', 1.5], ['dumplings', 1], ['closed', 1.5], ['to let', 1], ['clinic', 1], ['clan association', 1.5],
   ['hardware', 1], ['medical hall', 1], ['kopitiam', 1], ['chicken rice', 0.8], ['spices', 0.6], ['indian textiles', 0.5], ['optical', 0.5],
 ];
 function mixFor(road: string): Mix {
@@ -366,6 +380,7 @@ export function buildShophouseLayer(
   const plasterB = new Bucket(); // vertex coloured: columns, beams, ceilings, side walls, ledges, parapets
   const propB = new Bucket(); // vertex coloured furniture, pots, AC units
   const lanternB = new Bucket(); // emissive lanterns
+  const detailB = new Bucket(); // plaster friezes + vertical signboards (details atlas)
   const roofTileB = new Bucket();
   const roofFlatB = new Bucket();
 
@@ -563,17 +578,28 @@ export function buildShophouseLayer(
               const [u0, v0, u1, v1] = tileUV(idx % 8, Math.floor(idx / 8), 8, 8);
               upperB.wall(x0, z0, x1, z1, GROUND_H + f * FLOOR_H, GROUND_H + (f + 1) * FLOOR_H, e.nx, e.nz, [u0, v0, u1, v1]);
             }
+            // rear/side elevations carry most of the AC condensers
+            if (hash(bseed + i * 3.7 + k * 1.3) < 0.55) {
+              const f = Math.floor(hash(bseed + k * 9.1 + i) * floors);
+              const t = 0.25 + hash(bseed * 1.7 + k) * 0.5;
+              const ax2 = x0 + (x1 - x0) * t + e.nx * 0.2, az2 = z0 + (z1 - z0) * t + e.nz * 0.2;
+              acUnit(ax2, GROUND_H + f * FLOOR_H + 0.35, az2, -e.nz, e.nx, e.nx, e.nz);
+            }
           }
         }
       } else {
         buildFront(e, ia, ib, i);
       }
-      // parapet
-      plasterB.setColor(CREAM);
-      plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + 0.9, e.nx, e.nz);
-      // coping on the parapet
-      plasterB.setColor(mixc(CREAM, new THREE.Color('#999'), 0.3));
-      plasterB.box((e.ax + e.bx) / 2 + e.nx * 0.05, top + 0.9, (e.az + e.bz) / 2 + e.nz * 0.05, e.len + 0.1, 0.3, 0.08, -e.rx, -e.rz);
+      // frieze band (fronts paint theirs per unit), moulded cornice, parapet with coping
+      if (e.kind !== 'front') {
+        plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.5));
+        plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + FRIEZE_H, e.nx, e.nz);
+      }
+      if (e.kind !== 'party') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H);
+      plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.25));
+      plasterB.wall(e.ax, e.az, e.bx, e.bz, top + FRIEZE_H, top + PARAPET_TOP, e.nx, e.nz);
+      plasterB.setColor(mixc(CREAM, new THREE.Color('#8a8a84'), 0.35));
+      plasterB.box((e.ax + e.bx) / 2 + e.nx * 0.04, top + PARAPET_TOP, (e.az + e.bz) / 2 + e.nz * 0.04, e.len + 0.08, 0.32, 0.07, -e.rx, -e.rz);
     }
 
     function buildFront(e: Edge, ia: [number, number], ib: [number, number], ei: number) {
@@ -654,8 +680,7 @@ export function buildShophouseLayer(
 
         // --- upper storeys of this unit
         for (let f = 0; f < floors; f++) {
-          const v = hash(useed * 4.1 + f * 2.3) < 0.5 ? 0 : 1;
-          const idx = ci * 2 + v;
+          const idx = ci * 2 + (f % 2);
           const [u0, v0, u1, v1] = tileUV(idx % 8, Math.floor(idx / 8), 8, 8);
           upperB.wall(f0x, f0z, f1x, f1z, GROUND_H + f * FLOOR_H, GROUND_H + (f + 1) * FLOOR_H, e.nx, e.nz, [u0, v0, u1, v1]);
           if (f > 0) {
@@ -666,6 +691,12 @@ export function buildShophouseLayer(
             plasterB.wall(a0x, a0z, a1x, a1z, y - 0.06, y + 0.06, e.nx, e.nz);
             plasterB.flat([P(s0), P(s1), P(s1, -0.06), P(s0, -0.06)], y + 0.06, true);
           }
+        }
+        // plaster frieze under the top cornice
+        {
+          const fr = Math.floor(hash(useed * 2.7 + ci) * 16);
+          const [u0, v0, u1, v1] = tileUV(fr % 2, Math.floor(fr / 2), 2, 16);
+          detailB.wall(f0x, f0z, f1x, f1z, top, top + FRIEZE_H, e.nx, e.nz, [u0, v0, u1, v1]);
         }
         // projecting cornice over the five-foot way, then a ledge with plants
         plasterB.setColor(CREAM);
@@ -678,7 +709,7 @@ export function buildShophouseLayer(
         if (!hasShop) continue;
 
         // --- AC condenser on the facade
-        if (hash(useed * 6.1) < 0.45) {
+        if (hash(useed * 6.1) < 0.15) {
           const f = Math.floor(hash(useed * 7.7) * floors);
           const sx = hash(useed * 8.3) < 0.5 ? s0 + 0.75 : s1 - 0.75;
           const [ax2, az2] = P(sx, -0.2);
@@ -692,7 +723,7 @@ export function buildShophouseLayer(
           propB.box(ax2, y - 0.05, az2, 0.9, 0.42, 0.05, e.rx, e.rz);
         }
         // --- potted plants on the cornice ledge
-        if (hash(useed * 9.7) < 0.35) {
+        if (hash(useed * 9.7) < 0.2) {
           const np = 2 + Math.floor(hash(useed * 3.9) * 3);
           for (let p = 0; p < np; p++) {
             const s = s0 + 0.5 + ((w - 1) * (p + 0.5)) / np;
@@ -705,12 +736,12 @@ export function buildShophouseLayer(
         // --- five-foot-way props
         const sIn = (s: number) => Math.max(c0 + 0.1, Math.min(c1 - 0.1, s));
         // lanterns hanging from the ceiling
-        if (entry.lanterns || hash(useed * 2.2) < 0.12) {
-          const nl = w > 4 ? 2 : 1;
+        if (entry.lanterns) {
+          const nl = 2;
           for (let l = 0; l < nl; l++) {
             const s = s0 + (w * (l + 1)) / (nl + 1);
             const [lx, lz] = P(s, 0.75);
-            lantern(lx, lz, entry.kind === 'izakaya' ? '#f4efe6' : '#d0121b', 0.36 + hash(useed + l) * 0.08);
+            lantern(lx, lz, '#c8141c', 0.4);
           }
         }
         // goods racks in front of the shop
@@ -761,6 +792,25 @@ export function buildShophouseLayer(
           const [px2, pz2] = P(s, 0.4);
           potPlant(px2, FLOOR_Y, pz2, 0.8 + hash(useed * 4.4) * 0.6, useed * 3);
         }
+        // letterbox and house-number plate by the door
+        if (c1 - c0 > 1.6) {
+          const ms = hash(useed * 6.6) < 0.5 ? c0 + 0.35 : c1 - 0.35;
+          const [mbx, mbz] = P(ms, D - 0.09);
+          propB.setColor(['#7a1f1f', '#2f4a32', '#5f6468', '#1f3550'][Math.floor(hash(useed * 7.1) * 4)]);
+          propB.box(mbx, 1.05, mbz, 0.3, 0.16, 0.38, e.rx, e.rz);
+          const [npx, npz] = P(c0 + 0.32, D - 0.02);
+          propB.setColor('#1e3a5f');
+          propB.box(npx, 2.35, npz, 0.26, 0.03, 0.18, e.rx, e.rz);
+          propB.setColor('#f2f2f2');
+          const [n2x, n2z] = P(c0 + 0.32, D - 0.036);
+          propB.box(n2x, 2.39, n2z, 0.18, 0.01, 0.1, e.rx, e.rz);
+        }
+        // the odd bicycle parked against a column
+        if (hash(useed * 12.3) < 0.1) {
+          const bs = hash(useed * 4.9) < 0.5 ? s0 + COL / 2 + 1.0 : s1 - COL / 2 - 1.0;
+          const [bx2, bz2] = P(bs, 0.62);
+          bicycle(bx2, bz2, e.rx, e.rz, ['#1d4ed8', '#111', '#b91c1c', '#e5e5e5', '#2f6b3f'][Math.floor(hash(useed * 3.3) * 5)]);
+        }
         // a stool and a crate by the door of older shops
         if (!entry.tables && hash(useed * 8.8) < 0.3) {
           const [sx2, sz2] = P(sIn(c1 - 0.6), D - 0.45);
@@ -782,10 +832,30 @@ export function buildShophouseLayer(
           const ccol = mixc(wallCol, CREAM, 0.6);
           plasterB.setColor(ccol);
           plasterB.box(qx, 0, qz, COL, COL, BEAM_B, e.rx, e.rz, false);
-          plasterB.setColor(ccol.clone().multiplyScalar(0.78));
-          plasterB.box(qx, 0, qz, COL + 0.1, COL + 0.1, 0.32, e.rx, e.rz);
+          // moulded base: plinth + torus
+          plasterB.setColor(ccol.clone().multiplyScalar(0.8));
+          plasterB.box(qx, 0, qz, COL + 0.12, COL + 0.12, 0.3, e.rx, e.rz);
+          plasterB.setColor(ccol.clone().multiplyScalar(0.92));
+          plasterB.box(qx, 0.3, qz, COL + 0.06, COL + 0.06, 0.08, e.rx, e.rz);
+          // moulded capital: necking band, echinus, abacus
           plasterB.setColor(CREAM);
-          plasterB.box(qx, BEAM_B - 0.18, qz, COL + 0.08, COL + 0.08, 0.1, e.rx, e.rz);
+          plasterB.box(qx, BEAM_B - 0.5, qz, COL + 0.03, COL + 0.03, 0.05, e.rx, e.rz);
+          plasterB.box(qx, BEAM_B - 0.22, qz, COL + 0.06, COL + 0.06, 0.1, e.rx, e.rz);
+          plasterB.setColor(mixc(CREAM, ccol, 0.3));
+          plasterB.box(qx, BEAM_B - 0.12, qz, COL + 0.14, COL + 0.14, 0.12, e.rx, e.rz);
+          // vertical signboard hung on the column face
+          if (hash(qx * 1.7 + qz * 3.1) < 0.28) {
+            const vi = Math.floor(hash(qx * 0.31 + qz * 0.77) * VSIGN_COUNT);
+            const [u0, v0, u1, v1] = tileUV(vi % 16, 8 + Math.floor(vi / 16) * 4, 16, 16);
+            const [g0x, g0z] = P(sc - 0.2, -0.04), [g1x, g1z] = P(sc + 0.2, -0.04);
+            detailB.wall(g0x, g0z, g1x, g1z, 1.35, 1.35 + 1.6, e.nx, e.nz, [u0, v1 - (v1 - v0) * 4, u1, v1]);
+          }
+          // rainwater downpipe from the roof gutter down the party-wall pilaster
+          if (hash(qx * 2.9 + qz * 0.7) < 0.3) {
+            const [dpx, dpz] = P(sc + 0.32, -0.07);
+            propB.setColor('#5d625f');
+            propB.lathe(dpx, dpz, [[0.05, 0.05], [0.05, top + FRIEZE_H]], 6, 0, false);
+          }
           const hc = (COL + 0.08) / 2;
           colliders.push([
             [qx - e.rx * hc - e.nx * hc, qz - e.rz * hc - e.nz * hc],
@@ -797,38 +867,94 @@ export function buildShophouseLayer(
       }
     }
 
-    // ---- roof cap + pitched clay-tile roof
-    const roofY = top + 0.9;
-    const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
-    let tris: number[][] = [];
-    try {
-      tris = THREE.ShapeUtils.triangulateShape(contour, []);
-    } catch {
-      tris = [];
-    }
-    for (const t of tris) {
-      roofFlatB.flat(t.map((k) => [contour[k].x, contour[k].y] as [number, number]), roofY - 0.35, true, (x, z) => [x / 4, z / 4]);
-    }
+    // ---- pitched Marseille clay-tile roof behind the parapet, ridge parallel to the street
     {
+      let main: Edge | null = null;
+      for (const e of edges) if (e.kind === 'front' && (!main || e.len > main.len)) main = e;
+      if (!main) for (const e of edges) if (!main || e.len > main.len) main = e;
+      const m = main!;
       let mx = 0, mz = 0;
       for (const [x, z] of ring) { mx += x; mz += z; }
-      mx /= ring.length;
-      mz /= ring.length;
-      if (pointInRing(ring, mx, mz)) {
-        const rise = Math.min(2.8, Math.sqrt(area) * 0.16);
-        const apex: V3 = [mx, roofY - 0.25 + rise, mz];
-        for (let i = 0; i < ring.length; i++) {
-          const [ax, az] = ring[i];
-          const [bx, bz] = ring[(i + 1) % ring.length];
-          const pa: V3 = [ax + (mx - ax) * 0.03, roofY - 0.25, az + (mz - az) * 0.03];
-          const pb: V3 = [bx + (mx - bx) * 0.03, roofY - 0.25, bz + (mz - bz) * 0.03];
-          const e1 = new THREE.Vector3(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
-          const e2 = new THREE.Vector3(apex[0] - pa[0], apex[1] - pa[1], apex[2] - pa[2]);
-          const nrm = e1.cross(e2);
-          let tri = [pa, pb, apex];
-          if (nrm.y < 0) { tri = [pb, pa, apex]; nrm.negate(); }
-          nrm.normalize();
-          for (const q of tri) roofTileB.vert(q, [nrm.x, nrm.y, nrm.z], q[0] / 3 + q[1] / 3, q[2] / 3);
+      mx /= N;
+      mz /= N;
+      const dOf = (x: number, z: number) => (x - mx) * m.nx + (z - mz) * m.nz;
+      let dPos = 0.5, dNeg = 0.5;
+      for (const [x, z] of ring) {
+        const d = dOf(x, z);
+        if (d > dPos) dPos = d;
+        if (-d > dNeg) dNeg = -d;
+      }
+      const base = top + 1.0;
+      const rise = Math.min(4.2, 0.42 * Math.min(dPos, dNeg) + 0.4);
+      const hAt = (x: number, z: number) => {
+        const d = dOf(x, z);
+        return base + rise * (1 - (d >= 0 ? d / dPos : -d / dNeg));
+      };
+      const clip = (sign: number): [number, number][] => {
+        const out: [number, number][] = [];
+        for (let i = 0; i < N; i++) {
+          const a = ring[i], c = ring[(i + 1) % N];
+          const da = dOf(a[0], a[1]) * sign, dc = dOf(c[0], c[1]) * sign;
+          if (da >= 0) out.push([a[0], a[1]]);
+          if ((da >= 0) !== (dc >= 0)) {
+            const t = da / (da - dc);
+            out.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]);
+          }
+        }
+        return out;
+      };
+      let ok = true;
+      for (const sign of [1, -1]) {
+        const half = clip(sign);
+        if (half.length < 3) continue;
+        const contour = half.map(([x, z]) => new THREE.Vector2(x, z));
+        let tris: number[][] = [];
+        try {
+          tris = THREE.ShapeUtils.triangulateShape(contour, []);
+        } catch {
+          ok = false;
+        }
+        // planar slope: normal from the gradient of hAt
+        const g = sign > 0 ? rise / dPos : rise / dNeg;
+        const nrm = new THREE.Vector3(m.nx * g * sign, 1, m.nz * g * sign).normalize();
+        for (const t of tris) {
+          const pts = t.map((k) => [contour[k].x, contour[k].y] as [number, number]);
+          const P3 = pts.map(([x, z]) => [x, hAt(x, z), z] as V3);
+          const e1 = [P3[1][0] - P3[0][0], P3[1][2] - P3[0][2]], e2 = [P3[2][0] - P3[0][0], P3[2][2] - P3[0][2]];
+          const cyy = e1[1] * e2[0] - e1[0] * e2[1];
+          const ord = cyy > 0 ? [0, 1, 2] : [0, 2, 1];
+          for (const k of ord) {
+            const q = P3[k];
+            // u along the ridge, v down the slope (tile rows run parallel to the ridge)
+            const along = (q[0] - mx) * m.rx + (q[2] - mz) * m.rz;
+            const slope = Math.abs(dOf(q[0], q[2])) * Math.sqrt(1 + g * g);
+            roofTileB.vert(q, [nrm.x, nrm.y, nrm.z], along / 3.4, slope / 3.4);
+          }
+        }
+      }
+      if (!ok) {
+        const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
+        let tris: number[][] = [];
+        try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
+        for (const t of tris) roofFlatB.flat(t.map((k) => [contour[k].x, contour[k].y] as [number, number]), base, true, (x, z) => [x / 4, z / 4]);
+      } else {
+        // gable/party walls up to the roof line
+        plasterB.setColor(mixc(wallCol, CREAM, 0.35).multiplyScalar(0.9));
+        for (let i = 0; i < N; i++) {
+          const e = edges[i];
+          const da = dOf(e.ax, e.az), db = dOf(e.bx, e.bz);
+          const pts: [number, number][] = [[e.ax, e.az]];
+          if ((da > 0) !== (db > 0) && Math.abs(da - db) > 1e-3) {
+            const t = da / (da - db);
+            pts.push([e.ax + (e.bx - e.ax) * t, e.az + (e.bz - e.az) * t]);
+          }
+          pts.push([e.bx, e.bz]);
+          for (let k = 0; k + 1 < pts.length; k++) {
+            const [x0, z0] = pts[k], [x1, z1] = pts[k + 1];
+            const h0 = hAt(x0, z0), h1 = hAt(x1, z1);
+            if (Math.max(h0, h1) <= top + PARAPET_TOP + 0.02) continue;
+            plasterB.quad([[x0, top + PARAPET_TOP - 0.05, z0], [x1, top + PARAPET_TOP - 0.05, z1], [x1, h1, z1], [x0, h0, z0]], [e.nx, 0, e.nz]);
+          }
         }
       }
     }
@@ -865,6 +991,57 @@ export function buildShophouseLayer(
     lanternB.setColor('#c1121f');
     lanternB.lathe(x, z, [[0.035, yc - r * 0.58 - 0.28], [0.015, yc - r * 0.58]], 4, 0, false);
   }
+  function cornice(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, y: number) {
+    // stepped moulded cornice: bed moulding, corona, cymatium
+    const tiers: [number, number, number, string][] = [
+      [0.0, 0.07, 0.08, '#e6dfcf'],
+      [0.07, 0.2, 0.18, '#f4eee0'],
+      [0.2, 0.26, 0.28, '#ece5d4'],
+    ];
+    for (const [y0, y1, o, c] of tiers) {
+      plasterB.setColor(c);
+      plasterB.wall(ax + nx * o, az + nz * o, bx + nx * o, bz + nz * o, y + y0, y + y1, nx, nz);
+      plasterB.flat([[ax, az], [bx, bz], [bx + nx * o, bz + nz * o], [ax + nx * o, az + nz * o]], y + y0, false);
+      plasterB.flat([[ax, az], [bx, bz], [bx + nx * o, bz + nz * o], [ax + nx * o, az + nz * o]], y + y1, true);
+    }
+  }
+  function acUnit(x: number, y: number, z: number, ux: number, uz: number, nx: number, nz: number) {
+    propB.setColor('#dcdedc');
+    propB.box(x, y, z, 0.82, 0.34, 0.56, ux, uz);
+    propB.setColor('#4e5357');
+    propB.wall(x + nx * 0.175 - ux * 0.05, z + nz * 0.175 - uz * 0.05, x + nx * 0.175 + ux * 0.3, z + nz * 0.175 + uz * 0.3, y + 0.1, y + 0.46, nx, nz);
+    propB.setColor('#8a8f92');
+    propB.box(x - nx * 0.02, y - 0.05, z - nz * 0.02, 0.9, 0.42, 0.05, ux, uz);
+  }
+  function disc(x: number, y: number, z: number, ux: number, uz: number, r: number) {
+    // vertical disc in the plane spanned by (ux,uz) and up, both faces
+    const pts: V3[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      pts.push([x + ux * Math.cos(a) * r, y + Math.sin(a) * r, z + uz * Math.cos(a) * r]);
+    }
+    for (const sgn of [1, -1]) {
+      const n: V3 = [-uz * sgn, 0, ux * sgn];
+      for (let i = 1; i + 1 < pts.length; i += 2) propB.quad([pts[0], pts[i], pts[i + 1], pts[Math.min(i + 2, pts.length - 1)]], n);
+    }
+  }
+  function bicycle(x: number, z: number, ux: number, uz: number, col: string) {
+    const r = 0.33, wb = 0.52;
+    propB.setColor('#1c1c1c');
+    disc(x - ux * wb, FLOOR_Y + r, z - uz * wb, ux, uz, r);
+    disc(x + ux * wb, FLOOR_Y + r, z + uz * wb, ux, uz, r);
+    propB.setColor('#bdbdbd');
+    disc(x - ux * wb + -uz * 0.004, FLOOR_Y + r, z - uz * wb + ux * 0.004, ux, uz, r * 0.82);
+    disc(x + ux * wb + -uz * 0.004, FLOOR_Y + r, z + uz * wb + ux * 0.004, ux, uz, r * 0.82);
+    propB.setColor(col);
+    propB.box(x, FLOOR_Y + r + 0.32, z, wb * 1.5, 0.04, 0.04, ux, uz); // top tube
+    propB.box(x - ux * 0.18, FLOOR_Y + r - 0.05, z - uz * 0.18, 0.05, 0.04, 0.42, ux, uz); // seat tube
+    propB.box(x + ux * 0.45, FLOOR_Y + r - 0.05, z + uz * 0.45, 0.05, 0.04, 0.5, ux, uz); // head tube
+    propB.box(x, FLOOR_Y + r - 0.02, z, wb * 1.3, 0.04, 0.04, ux, uz); // down tube (flattened)
+    propB.setColor('#111');
+    propB.box(x - ux * 0.2, FLOOR_Y + r + 0.4, z - uz * 0.2, 0.24, 0.1, 0.05, ux, uz); // saddle
+    propB.box(x + ux * 0.47, FLOOR_Y + r + 0.45, z + uz * 0.47, 0.06, 0.5, 0.03, ux, uz); // handlebar
+  }
   function stool(x: number, z: number, col: string) {
     propB.setColor(col);
     propB.lathe(x, z, [[0.17, FLOOR_Y], [0.13, FLOOR_Y + 0.44], [0.15, FLOOR_Y + 0.46]], 8);
@@ -879,44 +1056,6 @@ export function buildShophouseLayer(
     for (let i = 0; i < n; i++) {
       const a = hash(seed) * 6 + (i / n) * Math.PI * 2;
       stool(x + Math.cos(a) * 0.62, z + Math.sin(a) * 0.62, cols[Math.floor(hash(seed * 3 + i) * cols.length)]);
-    }
-  }
-
-  // ------------------------------------------------------------ festive lantern strings over the pedestrian malls
-  for (const r of roads) {
-    if (r.k !== 'pedestrian' || !/Pagoda|Trengganu|Temple Street|Smith Street|Sago Street/.test(r.n || '')) continue;
-    let carry = 2.5;
-    for (let i = 0; i + 1 < r.p.length; i++) {
-      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 0.5) continue;
-      const dx = (bx - ax) / len, dz = (bz - az) / len;
-      const px = -dz, pz = dx;
-      let t = carry;
-      for (; t < len; t += 5.5) {
-        const mx = ax + dx * t, mz = az + dz * t;
-        if (Math.hypot(mx, mz) > 380) continue;
-        const half = r.w / 2 + 3.0;
-        const yWire = (u: number) => 6.3 - 0.55 * (1 - u * u); // sagging catenary, u in [-1,1]
-        // wire as short dark segments
-        lanternB.setColor('#222');
-        const segs = 8;
-        for (let k = 0; k < segs; k++) {
-          const u0 = -1 + (2 * k) / segs, u1 = -1 + (2 * (k + 1)) / segs;
-          const x0 = mx + px * half * u0, z0 = mz + pz * half * u0, x1 = mx + px * half * u1, z1 = mz + pz * half * u1;
-          const y0 = yWire(u0), y1 = yWire(u1);
-          lanternB.quad([[x0, y0, z0], [x1, y1, z1], [x1, y1 + 0.025, z1], [x0, y0 + 0.025, z0]], [dx, 0, dz]);
-          lanternB.quad([[x0, y0, z0], [x1, y1, z1], [x1, y1 + 0.025, z1], [x0, y0 + 0.025, z0]], [-dx, 0, -dz]);
-        }
-        const nl = Math.max(3, Math.round((half * 2) / 1.7));
-        for (let k = 1; k < nl; k++) {
-          const u = -1 + (2 * k) / nl;
-          const lx = mx + px * half * u, lz = mz + pz * half * u;
-          const yw = yWire(u);
-          lantern(lx, lz, hash(lx * 3.1 + lz) < 0.12 ? '#e8b923' : '#d0121b', 0.42, yw - 0.42, yw);
-        }
-      }
-      carry = t - len;
     }
   }
 
@@ -942,6 +1081,7 @@ export function buildShophouseLayer(
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
   add(plasterB, std({ vertexColors: true }), true, true, 'plaster');
   add(propB, std({ vertexColors: true, roughness: 0.7 }), true, false, 'props');
+  add(detailB, std({ map: atl.details, roughness: 0.75 }), false, false, 'details');
   add(lanternB, std({ vertexColors: true, emissive: new THREE.Color('#ff3b1f'), emissiveIntensity: 0.35, roughness: 0.6 }), true, false, 'lanterns');
   add(roofTileB, std({ map: roofTex, roughness: 0.75 }), false, true, 'roof');
   add(roofFlatB, std({ color: '#9a9a96' }), false, true, 'roof-flat');

@@ -220,7 +220,7 @@ export const BadgesPanel: React.FC = () => {
           <div
             className="bp-anim w-[680px] select-none"
             onClick={(e) => e.stopPropagation()}
-            style={{ zoom: 'calc(var(--hud, 1.35) * 0.8)' as unknown as number, background: 'rgba(0,0,0,0.82)', borderRadius: 2, animation: 'bp-panel 160ms ease-out both' }}
+            style={{ zoom: 'calc(var(--hud, 1.35) * 0.72)' as unknown as number, background: 'rgba(0,0,0,0.82)', borderRadius: 2, animation: 'bp-panel 160ms ease-out both' }}
           >
             <div className="flex items-end justify-between px-5 pt-4 pb-3">
               <div>
@@ -228,7 +228,7 @@ export const BadgesPanel: React.FC = () => {
                   Badges
                 </div>
                 <div className="text-[12.5px] text-white/70 mt-1.5">
-                  Say a word well enough and you earn what it does. Click a badge to hear it.
+                  Say a word well enough and you can do it. Click a badge to hear it.
                 </div>
               </div>
               <div className="text-right">
@@ -252,18 +252,18 @@ export const BadgesPanel: React.FC = () => {
                     onClick={() => playMandarinPronunciation(b.hanzi, b.pinyin)}
                     className="group w-full flex items-center gap-3 px-4 py-2 text-left cursor-pointer hover:bg-white/10 min-w-0"
                   >
-                    <Medallion def={b} earned={!!e} size={42} />
+                    <Medallion def={b} earned={!!e} size={40} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline gap-2 leading-none">
                         <span className={`font-cn text-[20px] font-bold shrink-0 ${e ? 'text-white' : 'text-white/45'}`}>{b.hanzi}</span>
-                        <span className="text-[15px] font-semibold" style={{ color: e ? '#ffd23f' : 'rgba(255,210,63,0.45)' }}>
+                        <span className="text-[15px] font-semibold whitespace-nowrap" style={{ color: e ? '#ffd23f' : 'rgba(255,210,63,0.45)' }}>
                           {b.pinyin}
                         </span>
                         <span className={`text-[12.5px] truncate ${e ? 'text-white/80' : 'text-white/40'}`}>· {b.english}</span>
                       </div>
                       <div className={`text-[12px] mt-1 truncate ${e ? 'text-white/90' : 'text-white/40'}`}>
                         → <span style={{ color: e ? b.color : undefined }}>{b.ability}</span>
-                        {!e && <span className="text-white/35"> · say {b.hanzi} to earn</span>}
+                        
                       </div>
                     </div>
                     <div className="text-right shrink-0 w-[46px]">
