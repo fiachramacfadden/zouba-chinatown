@@ -1,0 +1,743 @@
+import * as THREE from 'three';
+
+// Shared facade materials for the shophouse and plain-building layers:
+//  - world-space weathered lime plaster (Poly Haven painted_plaster_wall, CC0) with normal + roughness maps,
+//    mould streaks under every sill and cornice line, and a splash-darkened base at the five-foot way;
+//  - interior-mapped glass for upper-floor windows (rooms with curtains, some lit at night) and for
+//    shopfronts (shelves, counters and tube-lit ceilings seen in parallax behind the glass);
+//  - Peranakan glazed tiles, louvred-shutter leaf geometry for instancing.
+
+const loader = new THREE.TextureLoader();
+const texCache = new Map<string, THREE.Texture>();
+function pbr(name: string, srgb: boolean) {
+  let t = texCache.get(name);
+  if (!t) {
+    t = loader.load(`/textures/pbr/${name}.jpg`);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    texCache.set(name, t);
+  }
+  return t;
+}
+
+/** 0 by day, 1 at night: drives lit rooms and interior brightness. */
+export const FACADE_NIGHT = { value: 0 };
+let nightPoll = 0;
+/** Cheap poll of the engine's time of day (called from the layers' LOD update). */
+export function pollNight() {
+  if (++nightPoll % 4) return;
+  const zb = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb;
+  FACADE_NIGHT.value = zb?.timeOfDay === 'night' ? 1 : 0;
+}
+
+const NOISE_GLSL = `
+float fkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fkNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fkHash(i), fkHash(i + vec2(1.0, 0.0)), f.x), mix(fkHash(i + vec2(0.0, 1.0)), fkHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`;
+
+export interface PlasterOpts {
+  /** strength of the world-space plaster detail (0 = none) */
+  detail?: number;
+  /** mould streaks under sills/cornices */
+  streaks?: number;
+  /** darkened base band at the five-foot way */
+  base?: number;
+  /** floor lines for sill streaks: first upper floor height and storey height */
+  floor0?: number;
+  storey?: number;
+  /** metres per texture repeat */
+  scale?: number;
+}
+
+/**
+ * Adds world-space weathered plaster to any MeshStandardMaterial: the plaster photo modulates the albedo
+ * (by luminance, so vertex colours and atlases keep their hue), its normal map perturbs the shading normal
+ * in world space (no UVs or tangents needed) and its roughness map breaks up the sheen. On top come
+ * black-mould rain streaks that start under each storey's sill and cornice line, faint blotches, and a
+ * darker splash band along the base of the walls.
+ */
+export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: PlasterOpts = {}): T {
+  const detail = opts.detail ?? 1;
+  const streaks = opts.streaks ?? 1;
+  const base = opts.base ?? 1;
+  const floor0 = opts.floor0 ?? 4.2;
+  const storey = opts.storey ?? 3.6;
+  const scale = opts.scale ?? 2.4;
+  const dMap = pbr('facade_plaster_diff', true);
+  const nMap = pbr('facade_plaster_nor_gl', false);
+  const rMap = pbr('facade_plaster_rough', false);
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.fkD = { value: dMap };
+    sh.uniforms.fkN = { value: nMap };
+    sh.uniforms.fkR = { value: rMap };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  vec4 fkw = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  fkw = instanceMatrix * fkw;
+  #endif
+  vFkW = (modelMatrix * fkw).xyz;
+  vFkN = normalize(mat3(modelMatrix) * objectNormal);
+}`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vFkW;
+varying vec3 vFkN;
+uniform sampler2D fkD;
+uniform sampler2D fkN;
+uniform sampler2D fkR;
+${NOISE_GLSL}
+vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec3 an = abs(vFkN);
+  bool flr = an.y > 0.7;
+  bool xw = an.x > an.z;
+  vec2 wc = flr ? vFkW.xz : vec2(xw ? vFkW.z : vFkW.x, vFkW.y);
+  fkT = flr ? vec3(1.0, 0.0, 0.0) : (xw ? vec3(0.0, 0.0, sign(vFkN.x)) : vec3(-sign(vFkN.z), 0.0, 0.0));
+  fkB = flr ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  fkUv = wc / ${scale.toFixed(2)};
+  vec3 tx = texture2D(fkD, fkUv).rgb;
+  float lum = 1.0 + (dot(tx, vec3(0.299, 0.587, 0.114)) / 0.385 - 1.0) * 2.2;
+  // second, rotated lookup hides the tiling at a distance
+  float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.385 - 1.0) * 2.2;
+  lum = mix(lum, lum * lum2, 0.35);
+  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.6, 1.2), ${(0.85 * detail).toFixed(3)});
+  fkRough = texture2D(fkR, fkUv).r;
+  float b = fkNoise(wc * 0.35) * 0.6 + fkNoise(wc * 1.3 + 7.3) * 0.4;
+  diffuseColor.rgb *= 1.0 - 0.09 * (b - 0.4);
+  float vert = flr ? 0.0 : 1.0;
+  // mould streaks: start under each storey's sill/cornice line and fade downward
+  float hh = vFkW.y - ${floor0.toFixed(2)};
+  float fl = hh >= -0.2 ? mod(hh + 0.2, ${storey.toFixed(2)}) : (vFkW.y < ${(floor0 - 0.6).toFixed(2)} ? 99.0 : hh + 0.6 + 1.0);
+  float below = 1.0 - smoothstep(0.0, 1.6 + 0.8 * fkNoise(vec2(wc.x * 1.3, 2.0)), ${storey.toFixed(2)} - fl);
+  float topStreak = smoothstep(${(storey - 2.2).toFixed(2)}, ${storey.toFixed(2)}, fl);
+  float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
+  float streak = col * topStreak * vert * ${(0.32 * streaks).toFixed(3)};
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
+  float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
+  diffuseColor.rgb *= 1.0 - haze;
+  // splash-darkened base and dirt line at the foot of the walls
+  float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${(0.38 * base).toFixed(3)};
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.52), g);
+  below *= 1.0;
+}`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9 * detail).toFixed(3)}), 0.0, 1.0);`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  vec3 tn = texture2D(fkN, fkUv).xyz * 2.0 - 1.0;
+  vec3 wn = normalize(vFkN);
+  vec3 pw = normalize(wn + (fkT * tn.x + fkB * tn.y) * ${(1.3 * detail).toFixed(3)});
+  vec3 pv = normalize((viewMatrix * vec4(pw, 0.0)).xyz);
+  vec3 wv = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
+  // apply the perturbation relative to the interpolated shading normal
+  normal = normalize(normal + (pv - wv));
+}`
+      );
+  };
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+/** Clay roof tiles (Poly Haven clay_roof_tiles_02, CC0): uv in metres. */
+export function clayRoofMaterial(): THREE.MeshStandardMaterial {
+  const map = pbr('clay_roof_diff', true);
+  const normalMap = pbr('clay_roof_nor_gl', false);
+  const roughnessMap = pbr('clay_roof_rough', false);
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.4, 1.4), color: new THREE.Color('#c9a593') });
+  return m;
+}
+
+// ------------------------------------------------------------------ interior mapping
+
+/** Shelf / back-wall atlas for shop interiors: 8 x 4 tiles of 512 px, one per SHOPS entry. */
+export type InteriorKind = 'herbs' | 'kopitiam' | 'tailor' | 'counter' | 'souvenir' | 'mart' | 'textiles' | 'restaurant' | 'glass' | 'bakery' | 'bakkwa' | 'bar' | 'cafe' | 'tea' | 'hardware' | 'joss' | 'shutter' | 'hotel' | 'provision' | 'izakaya' | 'timber';
+
+function h1(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+const PRODUCT_PAL: Record<string, string[]> = {
+  herbs: ['#8a5a2b', '#c9a15a', '#6b3e1f', '#e0c890', '#9c2f22', '#d8d0b8'],
+  tea: ['#8c1f1f', '#2f5a3a', '#c9a227', '#1f3a5f', '#d8c7a0', '#5a3a22'],
+  mart: ['#e63946', '#f1c40f', '#2a9d8f', '#1d4ed8', '#f4a261', '#ffffff', '#16a34a', '#9b5de5'],
+  souvenir: ['#c8102e', '#ffd34d', '#1d4ed8', '#16a34a', '#ffffff', '#f4a261', '#111111'],
+  provision: ['#c2a878', '#e63946', '#f1c40f', '#7a5230', '#2a9d8f', '#e8e0cc'],
+  hardware: ['#5f6468', '#c9a227', '#1d4ed8', '#d62828', '#8a8f92', '#2f4f6a'],
+  joss: ['#c1121f', '#ffd34d', '#e85d04', '#9d0208', '#f4d35e'],
+  glass: ['#ffffff', '#0067b1', '#e63946', '#2a9d8f', '#f1f1f1', '#9b5de5'],
+  bakery: ['#e0a458', '#c97b2a', '#f2d49b', '#8c4a1f', '#ffffff'],
+  bar: ['#3a5a2a', '#8c4a1f', '#d4af37', '#1f3a5f', '#b23a48', '#e0e0e0'],
+  textiles: ['#b23a48', '#d4af37', '#1f6f8b', '#6d1a36', '#f4a261', '#2a9d8f', '#e9c46a'],
+};
+
+function paintProducts(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pal: string[], seed: number, style: 'box' | 'jar' | 'tin' | 'bottle') {
+  let px = x + 2;
+  let i = 0;
+  while (px < x + w - 4) {
+    const r = h1(seed + i * 1.7);
+    const pw = style === 'bottle' ? 5 + r * 3 : style === 'jar' ? 12 + r * 6 : 7 + r * 12;
+    const ph = h * (style === 'box' ? 0.55 + r * 0.4 : style === 'bottle' ? 0.8 + r * 0.15 : 0.6 + r * 0.25);
+    const c = pal[Math.floor(h1(seed + i * 3.3) * pal.length)];
+    ctx.fillStyle = c;
+    if (style === 'jar') {
+      ctx.fillStyle = 'rgba(220,225,220,0.55)';
+      ctx.fillRect(px, y + h - ph, pw, ph);
+      ctx.fillStyle = c;
+      ctx.fillRect(px + 1, y + h - ph * 0.7, pw - 2, ph * 0.7);
+      ctx.fillStyle = '#c03030';
+      ctx.fillRect(px - 1, y + h - ph - 3, pw + 2, 4);
+    } else if (style === 'bottle') {
+      ctx.fillRect(px, y + h - ph * 0.7, pw, ph * 0.7);
+      ctx.fillRect(px + pw * 0.3, y + h - ph, pw * 0.4, ph * 0.3);
+    } else {
+      ctx.fillRect(px, y + h - ph, pw, ph);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(px + 1, y + h - ph * 0.6, pw - 2, ph * 0.18); // label
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(px, y + h - ph, 1.5, ph);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(px + pw - 1.5, y + h - ph, 1.5, ph);
+    px += pw + 1 + (h1(seed + i) < 0.08 ? 6 : 0);
+    i++;
+  }
+}
+
+function shelving(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rows: number, wood: string, pal: string[], seed: number, style: 'box' | 'jar' | 'tin' | 'bottle') {
+  const rh = h / rows;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x, y, w, h);
+  for (let r = 0; r < rows; r++) {
+    const ry = y + r * rh;
+    paintProducts(ctx, x + 3, ry + 4, w - 6, rh - 9, pal, seed + r * 31, style);
+    ctx.fillStyle = wood;
+    ctx.fillRect(x, ry + rh - 6, w, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fillRect(x, ry + rh - 6, w, 1.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x, ry + rh, w, 3);
+  }
+  ctx.fillStyle = wood;
+  ctx.fillRect(x - 4, y, 5, h);
+  ctx.fillRect(x + w - 1, y, 5, h);
+}
+
+function drawerWall(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, wood: string) {
+  ctx.fillStyle = wood;
+  ctx.fillRect(x, y, w, h);
+  const cw = w / 9, ch = h / 9;
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < 9; c++) {
+      const dx = x + c * cw, dy = y + r * ch;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(dx + 1, dy + 1, cw - 2, ch - 2);
+      ctx.fillStyle = wood;
+      ctx.fillRect(dx + 2, dy + 2, cw - 4, ch - 4);
+      ctx.fillStyle = '#efe2c0';
+      ctx.fillRect(dx + cw * 0.3, dy + 4, cw * 0.4, ch * 0.35); // paper label
+      ctx.fillStyle = '#c9a227';
+      ctx.beginPath();
+      ctx.arc(dx + cw / 2, dy + ch * 0.7, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+}
+
+function counter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, top: string, front: string, glow: string | null) {
+  ctx.fillStyle = front;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = top;
+  ctx.fillRect(x - 3, y - 6, w + 6, 7);
+  if (glow) {
+    ctx.fillStyle = 'rgba(30,30,30,0.6)';
+    ctx.fillRect(x + 6, y + 6, w - 12, h * 0.5);
+    for (let i = 0; i < w / 10; i++) {
+      ctx.fillStyle = h1(i * 3.1) < 0.5 ? glow : '#fff6c8';
+      ctx.fillRect(x + 10 + i * 9, y + 12 + h1(i) * h * 0.3, 5, 3);
+    }
+    ctx.fillStyle = 'rgba(255,250,220,0.35)';
+    ctx.fillRect(x + 6, y + 6, w - 12, 3);
+  }
+}
+
+function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
+  ctx.fillStyle = shirt;
+  ctx.fillRect(x - 9 * s, y - 48 * s, 18 * s, 34 * s);
+  ctx.fillStyle = '#c99a78';
+  ctx.beginPath();
+  ctx.arc(x, y - 56 * s, 7 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(x, y - 59 * s, 7 * s, Math.PI, 0);
+  ctx.fill();
+}
+
+const BACK: Record<string, string> = {
+  herbs: '#5e4129', kopitiam: '#d6ccb2', tailor: '#e4dccf', counter: '#7a1d1d', souvenir: '#efe4cc', mart: '#f0f2f2',
+  textiles: '#6d2a2a', restaurant: '#a9402c', glass: '#eef2f4', bakery: '#f1dfbd', bakkwa: '#9c2a1e', bar: '#2a1b12',
+  cafe: '#e6ddcc', tea: '#4f3420', hardware: '#b9bfc3', joss: '#9c2e1c', hotel: '#3a2f27', provision: '#cbbd9c', izakaya: '#3b2a1e',
+  shutter: '#555', timber: '#3a2a1a',
+};
+
+/** Paint one 512x512 back-wall tile for the given shop front kind (seen through the shopfront glass). */
+function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: number, front: string, seed: number, gold: boolean) {
+  const S = 512;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, S, S);
+  ctx.clip();
+  ctx.fillStyle = BACK[front] || '#d8d0c0';
+  ctx.fillRect(X, Y, S, S);
+  // wall grime gradient (darker near the floor)
+  const gr = ctx.createLinearGradient(0, Y, 0, Y + S);
+  gr.addColorStop(0, 'rgba(0,0,0,0.12)');
+  gr.addColorStop(0.6, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = gr;
+  ctx.fillRect(X, Y, S, S);
+  const wood = ['#5a3a22', '#6b4a2e', '#4a2f1c'][Math.floor(h1(seed) * 3)];
+  switch (front) {
+    case 'herbs':
+      drawerWall(ctx, X + 20, Y + 60, 300, 330, '#6b3f22');
+      shelving(ctx, X + 330, Y + 60, 170, 330, 4, wood, PRODUCT_PAL.herbs, seed, 'jar');
+      counter(ctx, X + 40, Y + 400, 420, 112, '#2b1a10', '#5a3420', null);
+      ctx.fillStyle = '#c1121f';
+      ctx.fillRect(X + 180, Y + 12, 160, 36);
+      break;
+    case 'tea':
+      shelving(ctx, X + 16, Y + 50, 480, 330, 5, wood, PRODUCT_PAL.tea, seed, 'tin');
+      counter(ctx, X + 60, Y + 410, 390, 102, '#2b1a10', '#4a2f1c', null);
+      break;
+    case 'counter':
+      // goldsmith / money changer / watches: mirrored red wall, glowing glass display cases
+      ctx.fillStyle = gold ? '#8a1515' : '#3b3b3b';
+      ctx.fillRect(X, Y, S, 380);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = 'rgba(255,240,200,0.18)';
+        ctx.fillRect(X + 20 + i * 98, Y + 40, 80, 300);
+        ctx.fillStyle = gold ? '#e8c050' : '#d9d9d9';
+        for (let k = 0; k < 18; k++) ctx.fillRect(X + 28 + i * 98 + (k % 6) * 12, Y + 60 + Math.floor(k / 6) * 90, 7, 26);
+      }
+      counter(ctx, X + 16, Y + 380, 480, 132, '#d9d4c8', '#2a2a2a', gold ? '#f5c542' : '#e0e0e0');
+      person(ctx, X + 300, Y + 380, 1.6, '#f2f2f2');
+      break;
+    case 'mart':
+    case 'glass':
+      shelving(ctx, X + 10, Y + 40, 240, 420, 6, '#c9ccce', front === 'mart' ? PRODUCT_PAL.mart : PRODUCT_PAL.glass, seed, 'box');
+      shelving(ctx, X + 262, Y + 40, 240, 420, 6, '#c9ccce', front === 'mart' ? PRODUCT_PAL.mart : PRODUCT_PAL.glass, seed + 9, front === 'mart' ? 'bottle' : 'box');
+      break;
+    case 'souvenir':
+      for (let r = 0; r < 3; r++)
+        for (let i = 0; i < 9; i++) {
+          // hanging t-shirts, fans and magnets
+          const c = PRODUCT_PAL.souvenir[Math.floor(h1(seed + r * 9 + i) * PRODUCT_PAL.souvenir.length)];
+          const sx = X + 12 + i * 55, sy = Y + 30 + r * 130;
+          ctx.fillStyle = c;
+          ctx.fillRect(sx + 8, sy + 14, 34, 50);
+          ctx.fillRect(sx, sy + 14, 50, 16);
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.fillRect(sx + 18, sy + 30, 14, 10);
+          ctx.fillStyle = '#777';
+          ctx.fillRect(sx, sy + 8, 52, 3);
+        }
+      shelving(ctx, X + 20, Y + 400, 470, 112, 2, '#c9ccce', PRODUCT_PAL.souvenir, seed, 'box');
+      break;
+    case 'provision':
+      shelving(ctx, X + 10, Y + 30, 492, 330, 5, wood, PRODUCT_PAL.provision, seed, 'box');
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = '#d8c7a0';
+        ctx.fillRect(X + 14 + i * 82, Y + 400, 70, 112);
+        ctx.fillStyle = '#b5a07a';
+        ctx.fillRect(X + 14 + i * 82, Y + 400, 70, 14);
+      }
+      break;
+    case 'hardware':
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = PRODUCT_PAL.hardware[i % 6];
+        ctx.fillRect(X + 10 + (i % 10) * 50, Y + 30 + Math.floor(i / 10) * 60, 30, 40);
+      }
+      shelving(ctx, X + 10, Y + 280, 492, 232, 3, '#8a8f92', PRODUCT_PAL.hardware, seed, 'box');
+      break;
+    case 'joss':
+      shelving(ctx, X + 10, Y + 40, 492, 360, 5, wood, PRODUCT_PAL.joss, seed, 'box');
+      ctx.fillStyle = '#c1121f';
+      ctx.fillRect(X + 200, Y + 6, 112, 30);
+      counter(ctx, X + 30, Y + 420, 450, 92, '#2b1a10', '#7a1d1d', null);
+      break;
+    case 'textiles':
+      for (let i = 0; i < 22; i++) {
+        ctx.fillStyle = PRODUCT_PAL.textiles[Math.floor(h1(seed + i) * 7)];
+        ctx.fillRect(X + 8 + i * 23, Y + 40, 20, 330);
+        ctx.fillStyle = 'rgba(255,220,120,0.35)';
+        ctx.fillRect(X + 8 + i * 23, Y + 40 + h1(i) * 300, 20, 4);
+      }
+      counter(ctx, X + 30, Y + 400, 450, 112, '#2b1a10', '#5a2a1a', null);
+      break;
+    case 'bakery':
+    case 'bakkwa':
+      shelving(ctx, X + 10, Y + 60, 492, 260, 4, wood, PRODUCT_PAL.bakery, seed, 'box');
+      counter(ctx, X + 20, Y + 360, 472, 152, '#e9e4d8', front === 'bakkwa' ? '#8b1a1a' : '#6b4a2e', '#e0a458');
+      person(ctx, X + 140, Y + 360, 1.7, '#ffffff');
+      break;
+    case 'bar':
+    case 'izakaya':
+      shelving(ctx, X + 30, Y + 50, 452, 220, 3, '#3a2414', PRODUCT_PAL.bar, seed, 'bottle');
+      counter(ctx, X + 0, Y + 330, 512, 182, '#1a0f08', '#3a2414', null);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = '#ffb347';
+        ctx.beginPath();
+        ctx.arc(X + 50 + i * 82, Y + 20, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    case 'cafe':
+    case 'hotel':
+      shelving(ctx, X + 260, Y + 60, 230, 240, 3, wood, PRODUCT_PAL.bakery, seed, 'tin');
+      ctx.fillStyle = '#2a2a2a';
+      ctx.fillRect(X + 30, Y + 70, 190, 120); // menu blackboard
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let l = 0; l < 7; l++) ctx.fillRect(X + 44, Y + 84 + l * 14, 80 + h1(l + seed) * 80, 3);
+      counter(ctx, X + 20, Y + 360, 472, 152, '#d9d4c8', front === 'hotel' ? '#2a1b12' : '#6b4a2e', null);
+      person(ctx, X + 360, Y + 360, 1.7, '#2f4f3e');
+      break;
+    case 'tailor':
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = ['#1d2a4a', '#2a2a2a', '#5a5a5a', '#3b3b5a', '#6b5a4a'][i % 5];
+        ctx.fillRect(X + 14 + i * 35, Y + 70, 28, 230);
+        ctx.fillStyle = '#ddd';
+        ctx.fillRect(X + 24 + i * 35, Y + 64, 8, 8);
+      }
+      shelving(ctx, X + 14, Y + 320, 484, 120, 2, wood, PRODUCT_PAL.textiles, seed, 'box');
+      break;
+    case 'kopitiam':
+    case 'restaurant': {
+      // tiled dado, drinks stall / kitchen hatch, menu boards, ceiling fans
+      if (front === 'kopitiam') {
+        for (let ty = 0; ty < 8; ty++)
+          for (let tx = 0; tx < 26; tx++) {
+            ctx.fillStyle = (tx + ty) % 2 ? '#e8efe9' : '#d6e2da';
+            ctx.fillRect(X + tx * 20, Y + 352 + ty * 20, 19, 19);
+          }
+      }
+      ctx.fillStyle = front === 'kopitiam' ? '#f6f1e3' : '#f3d9a0';
+      ctx.fillRect(X + 40, Y + 120, 430, 120);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = ['#d62828', '#f4a261', '#2a9d8f', '#e9c46a', '#b23a48', '#8a5a2b'][(i + Math.floor(seed)) % 6];
+        ctx.fillRect(X + 52 + i * 70, Y + 132, 58, 58);
+        ctx.fillStyle = '#222';
+        ctx.fillRect(X + 52 + i * 70, Y + 198, 58, 6);
+        ctx.fillRect(X + 52 + i * 70, Y + 212, 40, 4);
+      }
+      counter(ctx, X + 20, Y + 330, 472, 182, '#c9c3b5', front === 'kopitiam' ? '#7a8a80' : '#5a2a1a', null);
+      person(ctx, X + 160, Y + 330, 1.6, '#ffffff');
+      person(ctx, X + 330, Y + 330, 1.6, '#c1121f');
+      break;
+    }
+    default:
+      shelving(ctx, X + 10, Y + 40, 492, 400, 5, wood, PRODUCT_PAL.provision, seed, 'box');
+  }
+  ctx.restore();
+}
+
+let shelfAtlas: THREE.Texture | null = null;
+/** 8 x 4 back-wall tiles indexed by SHOPS index */
+export function shopInteriorAtlas(shops: { front: string; kind: string }[]): THREE.Texture {
+  if (shelfAtlas) return shelfAtlas;
+  const c = document.createElement('canvas');
+  c.width = 4096;
+  c.height = 2048;
+  const ctx = c.getContext('2d')!;
+  shops.forEach((s, i) => paintBackWall(ctx, (i % 8) * 512, Math.floor(i / 8) * 512, s.front, i * 7.3 + 1, /gold/.test(s.kind)));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  shelfAtlas = t;
+  return t;
+}
+
+/**
+ * Interior-mapped glass. Geometry contract (set by the builders):
+ *   uv    = metres from the opening's lower-left corner (u to the viewer's right, v up)
+ *   color = (code, width/8, height/8); code = (index + fract seed) / 64
+ *   normal points out of the building into the street.
+ * mode 'room': a residential room 3.6 m deep with curtains; some rooms lit at night.
+ * mode 'shop': a shop 5 m deep; back wall from the shelf atlas (index = SHOPS index), tube-lit ceiling.
+ */
+export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Texture; glass?: boolean } = {}): THREE.MeshStandardMaterial {
+  const glass = opts.glass ?? true;
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(glass ? '#050607' : '#000000'),
+    roughness: glass ? 0.04 : 1,
+    metalness: 0,
+    vertexColors: true,
+    envMapIntensity: glass ? 1.4 : 0,
+  });
+  const atlas = opts.atlas;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.fkNight = FACADE_NIGHT;
+    if (atlas) sh.uniforms.fkAtlas = { value: atlas };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vIW;\nvarying vec3 vIN;\nvarying vec2 vIUv;\nvarying vec3 vICol;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vIW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vIN = normalize(mat3(modelMatrix) * objectNormal);
+vIUv = uv;
+vICol = color;`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vIW;
+varying vec3 vIN;
+varying vec2 vIUv;
+varying vec3 vICol;
+uniform float fkNight;
+${atlas ? 'uniform sampler2D fkAtlas;' : ''}
+${NOISE_GLSL}`
+      )
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vec3(' + (glass ? '0.02' : '0.0') + ');')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+{
+  vec3 N = normalize(vIN);
+  vec3 R = normalize(vec3(N.z, 0.0, -N.x));
+  vec3 V = normalize(vIW - cameraPosition);
+  vec3 d = vec3(dot(V, R), V.y, dot(V, -N));
+  d.z = max(d.z, 0.02);
+  float code = vICol.r * 64.0;
+  float idx = floor(code + 0.001);
+  float seed = fract(code + 0.001);
+  vec2 sz = vICol.gb * 8.0;
+  vec3 p = vec3(vIUv, 0.0);
+  ${
+    mode === 'room'
+      ? `float D = 3.4; float x0 = -0.6 - seed * 0.8; float x1 = sz.x + 0.6 + fract(seed * 7.0) * 0.8; float y0 = -0.95; float y1 = sz.y + 0.5;`
+      : `float D = 5.0; float x0 = -0.15; float x1 = sz.x + 0.15; float y0 = 0.0; float y1 = sz.y + 0.1;`
+  }
+  float tx = d.x > 0.0 ? (x1 - p.x) / d.x : (x0 - p.x) / min(d.x, -1e-4);
+  float ty = d.y > 0.0 ? (y1 - p.y) / d.y : (y0 - p.y) / min(d.y, -1e-4);
+  float tz = D / d.z;
+  float t = min(min(tx, ty), tz);
+  vec3 h = p + d * t;
+  vec3 col;
+  float depthF = clamp(h.z / D, 0.0, 1.0);
+  ${
+    mode === 'room'
+      ? `
+  float r1 = fkHash(vec2(seed * 91.0, idx));
+  vec3 wallC = mix(vec3(0.78, 0.80, 0.72), vec3(0.85, 0.78, 0.66), r1);
+  if (r1 > 0.8) wallC = vec3(0.62, 0.74, 0.72);
+  if (t == tz) {
+    col = wallC * 0.85;
+    // a doorway / wardrobe on the back wall
+    float dx = (h.x - x0) / (x1 - x0);
+    if (abs(dx - fract(seed * 13.0)) < 0.12 && h.y < y0 + 2.1) col = vec3(0.22, 0.16, 0.11);
+  } else if (t == tx) {
+    col = wallC * 0.7;
+    // shelving / picture frame on a side wall
+    if (h.y > 0.4 && h.y < 1.1 && h.z > 0.8 && h.z < 2.0) col = vec3(0.35, 0.25, 0.18);
+  } else if (d.y < 0.0) {
+    col = vec3(0.32, 0.22, 0.15) * (0.8 + 0.2 * step(0.5, fract(h.x * 5.0)));
+  } else {
+    col = vec3(0.86, 0.85, 0.8);
+  }
+  col *= mix(1.0, 0.55, depthF);
+  // corner occlusion
+  float ex = min(abs(h.x - x0), abs(h.x - x1));
+  float ey = min(abs(h.y - y0), abs(h.y - y1));
+  col *= 0.6 + 0.4 * smoothstep(0.0, 0.5, min(ex, min(ey, abs(h.z - D))));
+  // curtains hung just inside the glass
+  float cz = 0.18;
+  vec3 hc = p + d * (cz / d.z);
+  float cw = fract(seed * 5.3);
+  if (cw > 0.35) {
+    float cover = 0.15 + 0.35 * fract(seed * 17.0);
+    if (hc.x < sz.x * cover || hc.x > sz.x * (1.0 - cover) || (cw > 0.85 && hc.y > sz.y * 0.55)) {
+      vec3 cc = mix(vec3(0.82, 0.78, 0.68), vec3(0.55, 0.62, 0.66), fract(seed * 3.1));
+      if (fract(seed * 29.0) > 0.7) cc = vec3(0.7, 0.5, 0.42);
+      col = cc * (0.75 + 0.25 * sin(hc.x * 40.0));
+    }
+  }
+  float lit = step(0.55, fkHash(vec2(idx * 0.13, seed * 3.7)));
+  float day = 0.16;
+  float night = lit * 1.1 + (1.0 - lit) * 0.02;
+  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.82, 0.58), fkNight);
+  totalEmissiveRadiance = col * lightC * mix(day, night, fkNight);`
+      : `
+  if (t == tz) {
+    vec2 au = vec2((h.x - x0) / (x1 - x0), (h.y - y0) / (y1 - y0));
+    vec2 tile = vec2(mod(idx, 8.0), floor(idx / 8.0));
+    col = texture2D(fkAtlas, vec2((tile.x + clamp(au.x, 0.01, 0.99)) / 8.0, 1.0 - (tile.y + 1.0 - clamp(au.y, 0.01, 0.99)) / 4.0)).rgb;
+  } else if (t == tx) {
+    // side walls: the same shelving continues, foreshortened
+    vec2 au = vec2(fract(h.z / 2.4), (h.y - y0) / (y1 - y0));
+    vec2 tile = vec2(mod(idx, 8.0), floor(idx / 8.0));
+    col = texture2D(fkAtlas, vec2((tile.x + clamp(au.x * 0.5, 0.01, 0.99)) / 8.0, 1.0 - (tile.y + 1.0 - clamp(au.y, 0.01, 0.99)) / 4.0)).rgb * 0.8;
+  } else if (d.y < 0.0) {
+    vec2 f = floor(h.xz / 0.3);
+    float chk = mod(f.x + f.y, 2.0);
+    col = mix(vec3(0.62, 0.6, 0.56), vec3(0.5, 0.48, 0.45), chk);
+    if (fkHash(vec2(idx, 3.0)) > 0.5) col = mix(vec3(0.72, 0.3, 0.25), vec3(0.85, 0.82, 0.75), chk);
+  } else {
+    col = vec3(0.9, 0.9, 0.88);
+    // fluorescent tubes running across the shop every 1.4 m
+    float tz2 = fract(h.z / 1.4);
+    if (abs(tz2 - 0.5) < 0.035 && h.x > x0 + 0.4 && h.x < x1 - 0.4) col = vec3(4.0, 4.0, 3.8);
+  }
+  float fall = mix(1.0, 0.55, depthF) * (0.75 + 0.25 * smoothstep(y0, y1, h.y));
+  vec3 lightC = vec3(1.0, 0.93, 0.8);
+  totalEmissiveRadiance = col * fall * lightC * mix(0.85, 1.25, fkNight);`
+  }
+}`
+      );
+  };
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}`;
+  return m;
+}
+
+// ------------------------------------------------------------------ Peranakan tiles
+
+let tileTex: THREE.Texture | null = null;
+/** Majolica-style glazed relief tiles (canvas, 2 x 2 tiles per repeat of 0.3 m). */
+export function peranakanTiles(): THREE.Texture {
+  if (tileTex) return tileTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const pals = [
+    ['#f2ead8', '#3d7a8f', '#c94f5a', '#5e9a5a', '#e6b84a'],
+    ['#efe7d2', '#2f5f8a', '#d47a3a', '#3f8a6a', '#e9cf6a'],
+  ];
+  for (let ty = 0; ty < 2; ty++)
+    for (let tx = 0; tx < 2; tx++) {
+      const pal = pals[(tx + ty) % 2];
+      const x = tx * 128, y = ty * 128;
+      ctx.fillStyle = pal[0];
+      ctx.fillRect(x, y, 128, 128);
+      // corner quarter-flowers
+      ctx.fillStyle = pal[1];
+      for (const [qx, qy] of [[0, 0], [128, 0], [0, 128], [128, 128]]) {
+        ctx.beginPath();
+        ctx.arc(x + qx, y + qy, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // central peony
+      ctx.fillStyle = pal[2];
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(x + 64 + Math.cos(a) * 18, y + 64 + Math.sin(a) * 18, 14, 8, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = pal[4];
+      ctx.beginPath();
+      ctx.arc(x + 64, y + 64, 9, 0, Math.PI * 2);
+      ctx.fill();
+      // leaves
+      ctx.fillStyle = pal[3];
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        ctx.beginPath();
+        ctx.ellipse(x + 64 + Math.cos(a) * 40, y + 64 + Math.sin(a) * 40, 12, 5, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // glaze sheen and grout
+      const g = ctx.createLinearGradient(x, y, x + 128, y + 128);
+      g.addColorStop(0, 'rgba(255,255,255,0.18)');
+      g.addColorStop(1, 'rgba(0,0,0,0.08)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, 128, 128);
+      ctx.strokeStyle = 'rgba(90,80,70,0.8)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 1, y + 1, 126, 126);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  tileTex = t;
+  return t;
+}
+
+// ------------------------------------------------------------------ louvred shutter leaf
+
+/**
+ * One timber louvre leaf, 1 m wide x 1 m tall in local space (scaled per instance): x across [0,1],
+ * y up [0,1], z out of the wall. Stiles, top/mid/bottom rails and real tilted slats (both faces),
+ * so the five-foot-way light rakes across them and the gaps read dark from below.
+ */
+export function louvreLeafGeometry(slats = 18): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[], n: number[]) => {
+    for (const p of [a, b, c, a, c, d]) {
+      pos.push(p[0], p[1], p[2]);
+      nor.push(n[0], n[1], n[2]);
+    }
+  };
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
+    quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+  };
+  const st = 0.09, rl = 0.05, T = 0.035;
+  box(0, st, 0, 1, 0, T);
+  box(1 - st, 1, 0, 1, 0, T);
+  box(st, 1 - st, 1 - rl, 1, 0, T);
+  box(st, 1 - st, 0, rl * 1.6, 0, T);
+  box(st, 1 - st, 0.48, 0.48 + rl, 0, T);
+  const zone = (ya: number, yb: number) => {
+    const n = Math.max(3, Math.round(slats * (yb - ya)));
+    const pitch = (yb - ya) / n;
+    for (let i = 0; i < n; i++) {
+      const yc = ya + pitch * (i + 0.5);
+      const hh = pitch * 0.62; // vertical extent of a tilted slat
+      // slat tilted ~45 deg: front edge low, back edge high (rain sheds outward)
+      const xa = st, xb = 1 - st;
+      const f = [yc - hh / 2, T * 0.95], b = [yc + hh / 2, T * 0.1];
+      const ny = (f[1] - b[1]), nz = -(f[0] - b[0]); // normal of the upper face, pointing up/out
+      const ln = Math.hypot(ny, nz);
+      // one double-sided slat face; its normal leans down toward the street, where it is seen from
+      quad([xa, f[0], f[1]], [xb, f[0], f[1]], [xb, b[0], b[1]], [xa, b[0], b[1]], [0, -ny / ln * 0.5, nz / ln]);
+      void ln;
+    }
+  };
+  zone(rl * 1.6, 0.48);
+  zone(0.48 + rl, 1 - rl);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.computeBoundingSphere();
+  return g;
+}

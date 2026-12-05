@@ -1,12 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, type GfxQuality } from './renderPipeline';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TilesRenderer } from '3d-tiles-renderer';
@@ -31,9 +28,10 @@ import {
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
 import { ChaosSystem, type ChaosPerson } from './chaos';
-import { buildSedan, fleetEntry } from './sedan';
+import { buildSedan, fleetEntry, setCarLamps } from './sedan';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import type { Attire } from './maxwellHall';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, type LookRole } from './peopleLook';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -58,6 +56,15 @@ const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
 const BUMP_COOLDOWN_MS = 2500;
 const SHAKE_MS = 1800;
 const SHAKE_RANGE = 2.2;
+
+
+// Tropical midday: strong, slightly warm sun; IBL from the sky carries most of the fill.
+const DAY_SUN = 4.8;
+const DAY_SUN_COLOR = '#fff2df';
+const DAY_ENV = 0.6;
+const DAY_HEMI = 0.18;
+const DAY_HEMI_SKY = '#d3e4f3';
+const DAY_HEMI_GROUND = '#a8957c';
 
 export type CameraMode = 'third-person' | 'gta-top';
 export type TimeOfDay = 'day' | 'night';
@@ -301,6 +308,7 @@ export class GameEngine {
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
   private bloomPass: UnrealBloomPass;
+  public pipeline: RenderPipeline;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private hemiLight: THREE.HemisphereLight;
@@ -316,6 +324,7 @@ export class GameEngine {
   private tilesLoadedFlag = false;
   private tileRaycaster = new THREE.Raycaster();
   private cooks: THREE.Object3D[] = [];
+  private life!: PeopleLife;
   private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } }[] = [];
 
   private dracoLoader: DRACOLoader;
@@ -436,16 +445,15 @@ export class GameEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#9ec5e8');
-    // GTA V warm tropical atmospheric aerial perspective haze
-    this.scene.fog = new THREE.FogExp2('#cddbe8', 0.00105);
+    this.life = new PeopleLife(this.scene);
+    this.scene.background = DAY_HAZE.clone();
+    // Humid tropical aerial perspective: distant tiles fade to the same haze as the sky's horizon.
+    this.scene.fog = new THREE.FogExp2(DAY_HAZE.clone(), DAY_FOG_DENSITY);
 
     this.skyDome = createSkyDome();
     this.skyDome.mesh.scale.setScalar(10);
     this.skyDome.mesh.visible = false;
     this.scene.add(this.skyDome.mesh);
-
-    this.loadDaytimeHdriSky();
 
     this.camera = new THREE.PerspectiveCamera(
       48,
@@ -454,43 +462,17 @@ export class GameEngine {
       8000
     );
 
-    // GTA V Post-Processing Pipeline (RenderPass + Subtle High-Threshold Sunlit Bloom + ACES OutputPass!)
-    this.composer = new EffectComposer(this.renderer);
-    const renderPass = new RenderPass(this.scene, this.camera);
-    this.composer.addPass(renderPass);
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(container.clientWidth, container.clientHeight),
-      0.2,  // Subtle realistic sunlit bloom (never blurry!)
-      0.42,
-      0.88  // Only bright sky clouds, chrome & specular car highlights bloom
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
-    // GTA V-style grade: warmer highlights, richer saturation, a touch more contrast, soft vignette
-    this.composer.addPass(
-      new ShaderPass({
-        uniforms: { tDiffuse: { value: null } },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `
-          uniform sampler2D tDiffuse; varying vec2 vUv;
-          void main(){
-            vec3 c = texture2D(tDiffuse, vUv).rgb;
-            float l = dot(c, vec3(0.299, 0.587, 0.114));
-            c = mix(vec3(l), c, 1.06);
-            c = (c - 0.5) * 1.05 + 0.5;
-            c *= mix(vec3(0.98, 0.995, 1.025), vec3(1.03, 1.0, 0.955), smoothstep(0.25, 0.85, l));
-            float vig = smoothstep(0.95, 0.35, length(vUv - 0.5));
-            c *= mix(0.88, 1.0, vig);
-            gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
-          }`,
-      })
-    );
+    // Photographic pipeline: HDRI IBL + photo sky, N8AO, bloom, ACES, SMAA, camera grade.
+    this.pipeline = new RenderPipeline(this.renderer, this.scene, this.camera, container.clientWidth, container.clientHeight);
+    this.composer = this.pipeline.composer;
+    this.bloomPass = this.pipeline.bloomPass;
+    this.loadDaytimeHdriSky();
 
     // Bright equatorial Singapore sunlight + cool blue sky hemisphere fill
-    this.hemiLight = new THREE.HemisphereLight('#d6e6f5', '#8a7a66', 0.72);
+    this.hemiLight = new THREE.HemisphereLight(DAY_HEMI_SKY, DAY_HEMI_GROUND, DAY_HEMI);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff1dc', 3.3);
+    this.sunLight = new THREE.DirectionalLight(DAY_SUN_COLOR, DAY_SUN);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(4096, 4096);
     this.sunLight.shadow.camera.near = 5;
@@ -668,63 +650,11 @@ export class GameEngine {
   }
 
   private loadDaytimeHdriSky() {
-    const rgbe = new RGBELoader();
-    rgbe.load(
-      '/textures/sky_day.hdr',
-      (hdrTex) => {
-        hdrTex.mapping = THREE.EquirectangularReflectionMapping;
-
-        // Render HDRI into a clean horizon-masked sky dome so lower-hemisphere European pine trees never show on the horizon!
-        const pmrem = new THREE.PMREMGenerator(this.renderer);
-        pmrem.compileEquirectangularShader();
-        const envRT = pmrem.fromEquirectangular(hdrTex);
-        this.scene.environment = envRT.texture;
-        this.scene.environmentIntensity = 0.7;
-        pmrem.dispose();
-
-        // Build clean equirectangular sky dome blending HDRI clouds above horizon into warm tropical haze at horizon!
-        const skyMat = new THREE.ShaderMaterial({
-          side: THREE.BackSide,
-          depthWrite: false,
-          uniforms: {
-            uHdr: { value: hdrTex },
-            uHaze: { value: new THREE.Color("#a9c3dc") },
-          },
-          vertexShader: `
-            varying vec3 vDir;
-            void main() {
-              vDir = normalize(position);
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform sampler2D uHdr;
-            uniform vec3 uHaze;
-            varying vec3 vDir;
-            void main() {
-              vec3 d = normalize(vDir);
-              float u = atan(d.z, d.x) / (2.0 * 3.14159265) + 0.5;
-              float clampedY = max(d.y, 0.27);
-              float v = asin(clamp(clampedY, -1.0, 1.0)) / 3.14159265 + 0.5;
-              vec3 hdrCol = texture2D(uHdr, vec2(u, v)).rgb;
-              hdrCol = hdrCol / (hdrCol + vec3(0.85)) * 1.65;
-              // GTA-style clear tropical sky: deep blue zenith, pale horizon, HDR clouds as white puffs
-              float up = clamp(d.y, 0.0, 1.0);
-              vec3 sky = mix(vec3(0.50, 0.66, 0.84), vec3(0.06, 0.24, 0.62), pow(up, 0.6));
-              float lum = dot(hdrCol, vec3(0.299, 0.587, 0.114));
-              float cloud = smoothstep(1.05, 1.4, lum) * smoothstep(0.02, 0.2, d.y);
-              sky = mix(sky, vec3(1.0, 0.99, 0.97), cloud * 0.7);
-              float horizonFade = smoothstep(0.0, 0.22, d.y);
-              vec3 finalCol = mix(uHaze, sky, horizonFade);
-              gl_FragColor = vec4(finalCol, 1.0);
-            }
-          `,
-        });
-        const hdrSkyMesh = new THREE.Mesh(new THREE.SphereGeometry(5000, 40, 24), skyMat);
-        this.scene.add(hdrSkyMesh);
-        this.dayHdrTexture = hdrTex;
+    this.pipeline.loadDaySky(
+      (env) => {
+        this.dayHdrTexture = env;
+        if (this.timeOfDay === 'day') this.scene.environmentIntensity = DAY_ENV;
       },
-      undefined,
       () => {
         this.skyDome.mesh.visible = true;
       }
@@ -736,7 +666,7 @@ export class GameEngine {
     const cx = Math.round(this.playerPos.x / snap) * snap;
     const cz = Math.round(this.playerPos.z / snap) * snap;
     this.sunTarget.position.set(cx, 0, cz);
-    this.sunLight.position.set(cx + 64, 108, cz - 48);
+    this.sunLight.position.set(cx + SUN_OFFSET.x, SUN_OFFSET.y, cz + SUN_OFFSET.z);
   }
 
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
@@ -833,17 +763,21 @@ export class GameEngine {
       const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
       const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
 
-      const makeHuman = (isFemale: boolean, variant: number) => {
+      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped') => {
         const v = Math.abs(Math.floor(variant));
-        const src = isFemale ? female : v % 5 === 2 ? maleB : maleA;
+        // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
+        // only appears as a backpacker.
+        const look = isFemale || v !== 0 ? pickLook(isFemale, v, role) : null;
+        const src = isFemale ? female : look?.archetype === 'tourist' && v % 2 === 0 ? maleB : maleA;
         const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
+        if (look) dressHuman(model, look);
         model.traverse((obj: any) => {
           if (!obj.isMesh) return;
           obj.castShadow = true;
           obj.receiveShadow = true;
           obj.frustumCulled = false;
           const mat = obj.material as THREE.MeshStandardMaterial;
-          if (!mat) return;
+          if (!mat || look) return;
           const n = mat.name || '';
           if (n === 'Wolf3D_Outfit_Top') {
             const m2 = mat.clone();
@@ -895,7 +829,7 @@ export class GameEngine {
           }
         });
         const mixer = new THREE.AnimationMixer(model);
-        return { model, mixer, clips: isFemale ? F : M };
+        return { model, mixer, clips: isFemale ? F : M, look };
       };
 
       // Player Character
@@ -961,6 +895,13 @@ export class GameEngine {
           if (obj.visible) rootUpdate(force);
         };
         this.people.push(p);
+        if (h.look) {
+          // Height and build vary for people on their feet in the open (not at counters or seats).
+          if (kind === 'stroller' || kind === 'chat' || kind === 'npc' || (kind === 'standing' && h.look.height < 1)) {
+            h.model.scale.set(h.look.build, h.look.height, h.look.build);
+          }
+          this.life.adopt(p, h.model, h.look, this.people.length * 13 + 5, kind === 'stroller');
+        }
         return p;
       };
 
@@ -992,7 +933,7 @@ export class GameEngine {
 
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
-        const h = makeHuman(ck.female, ck.outfit + 3 + i);
+        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook');
         this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
         const clip = ck.female ? h.clips.talk : h.clips.cook;
         const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
@@ -1002,7 +943,7 @@ export class GameEngine {
 
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
-        const h = makeHuman(st.female, st.outfit + i);
+        const h = makeHuman(st.female, st.outfit + i, (st as { attire?: Attire }).attire ? 'cook' : 'ped');
         this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
@@ -1011,7 +952,7 @@ export class GameEngine {
 
       // Seated diners at the hawker tables
       this.city.hawkerDiners.forEach((dn, i) => {
-        const h = makeHuman(dn.female, dn.outfit + 5 + i);
+        const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner');
         const root = place(h, h.clips.idle, dn.x, dn.y - 0.48, dn.z, dn.heading, false);
         const bones: any = {};
         root.traverse((o: any) => {
@@ -1034,13 +975,49 @@ export class GameEngine {
         addPerson(b, place(b, b.clips.idle, pair.x + 0.65, y, pair.z + 0.85, -2.4), b.clips.idle, 'chat', true);
       });
 
-      // Strolling Pedestrians along real sidewalk polylines
-      for (const sp of this.city.strollerPaths) {
+      // Strolling Pedestrians along real sidewalk polylines, plus walkers (some in pairs) on Chinatown's
+      // pedestrian malls and five-foot ways.
+      const walkSpeed = (fem: boolean) => {
+        const m = SkeletonUtils.clone((fem ? female : maleA).scene) as THREE.Object3D;
+        return measureWalkSpeed(m, new THREE.AnimationMixer(m), fem ? F.walk : M.walk);
+      };
+      const nativeWalk = { m: walkSpeed(false), f: walkSpeed(true) };
+      const walkers: PolylineStrollerPath[] = [...this.city.strollerPaths];
+      try {
+        const roads = (await (await fetch('/data/chinatown_real.json')).json()).roads;
+        const blocked = (x: number, z: number) => this.city.isPointBlocked(x, z, 0.45) || Math.abs(this.city.getWalkableFloorY(x, z) - 0.12) > 0.3;
+        const lines = buildStreetWalks(roads, blocked, { x: 0, z: 150 }, 270);
+        lines.sort((a, b) => b.totalLength - a.totalLength);
+        let n = 0;
+        for (let i = 0; i < lines.length && n < 34; i++) {
+          const w = lines[i];
+          const reps = w.totalLength > 110 ? 2 : 1;
+          for (let k = 0; k < reps && n < 34; k++, n++) {
+            const seed = 300 + n * 7;
+            const female = (n * 5 + 1) % 3 !== 0;
+            const base = { speed: 1.05 + ((n * 37) % 10) * 0.05, initialDist: 9 + ((n * 53 + k * 41) % Math.max(1, Math.floor(w.totalLength - 18))), dir: (n % 2 ? 1 : -1) as 1 | -1 };
+            walkers.push({ ...w, ...base, female, outfit: seed });
+            if (n % 5 === 1 || n % 5 === 3) {
+              // A friend, partner or child alongside, same pace.
+              walkers.push({ ...companionPath(w, 0.72), ...base, female: !female || n % 4 === 1, outfit: seed + 3 });
+            }
+          }
+        }
+      } catch {
+        // Offline OSM data: South Bridge Rd strollers only.
+      }
+      for (const sp of walkers) {
         const g = new THREE.Group();
         const h = makeHuman(sp.female, sp.outfit + 2);
         g.add(h.model);
         const walk = h.mixer.clipAction(h.clips.walk);
         walk.play();
+        if (h.look) {
+          // Elders amble, office workers stride; cadence matches ground speed so planted feet do not slide.
+          const a = h.look.archetype;
+          sp.speed *= a === 'uncle' || a === 'auntie' ? 0.8 : a === 'office' || a === 'officeF' ? 1.06 : a === 'tourist' || a === 'touristF' ? 0.88 : 1;
+          walk.timeScale = sp.speed / ((sp.female ? nativeWalk.f : nativeWalk.m) * h.look.height);
+        }
         const sh = this.makeSoftShadow(0.95, 0.95, 0.46);
         sh.position.y = 0.015;
         g.add(sh);
@@ -1158,7 +1135,7 @@ export class GameEngine {
       const buildFleetCar = (opts: Parameters<typeof buildSedan>[0]) => {
         const p = buildSedan(opts);
         p.group.add(this.makeSoftShadow(2.3, 4.9, 0.7));
-        this.carLods.push({ group: p.group, detail: p.detail, small: p.small, near: [], far: [], level: 0 });
+        this.carLods.push({ group: p.group, detail: p.detail, small: p.small, near: p.near, far: p.far, level: 0 });
         return { carGroup: p.group, wheels: p.wheels, taxi: p.taxi };
       };
 
@@ -2173,6 +2150,11 @@ export class GameEngine {
     this.camYawOffset = 0;
   }
 
+  /** Graphics tier: 'high' (AO 16 samples), 'medium' (AO 8 samples, default), 'low' (no AO / SMAA). */
+  public setGraphicsQuality(q: GfxQuality) {
+    this.pipeline.setQuality(q);
+  }
+
   public toggleTimeOfDay() {
     this.timeOfDay = this.timeOfDay === 'day' ? 'night' : 'day';
     const isNight = this.timeOfDay === 'night';
@@ -2183,7 +2165,8 @@ export class GameEngine {
       this.skyDome.uniforms.uHorizonColor.value.set('#1e1b4b');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
       this.scene.background = new THREE.Color('#050914');
-      this.scene.environmentIntensity = 0.28;
+      this.scene.environmentIntensity = 0.2;
+      this.pipeline.setNight(true);
       this.scene.fog = new THREE.FogExp2('#0a1020', 0.0018);
       this.hemiLight.color.set('#38bdf8');
       this.hemiLight.intensity = 0.55;
@@ -2191,23 +2174,22 @@ export class GameEngine {
       this.sunLight.intensity = 0.55;
       this.city.lanternMaterial.emissiveIntensity = 2.4;
       for (const nl of this.city.nightLights) nl.intensity = 42;
+      setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
     } else {
-      if (this.dayHdrTexture) {
-        this.skyDome.mesh.visible = false;
-        this.scene.background = this.dayHdrTexture;
-        this.scene.backgroundIntensity = 0.98;
-      } else {
-        this.skyDome.mesh.visible = true;
-      }
-      this.scene.environmentIntensity = 0.7;
-      this.scene.fog = new THREE.FogExp2('#cddbe8', 0.00105);
-      this.hemiLight.color.set('#d6e6f5');
-      this.hemiLight.intensity = 0.72;
-      this.sunLight.color.set('#fff1dc');
-      this.sunLight.intensity = 3.3;
+      this.skyDome.mesh.visible = !this.dayHdrTexture;
+      this.scene.background = DAY_HAZE.clone();
+      this.pipeline.setNight(false);
+      this.scene.environmentIntensity = DAY_ENV;
+      this.scene.fog = new THREE.FogExp2(DAY_HAZE.clone(), DAY_FOG_DENSITY);
+      this.hemiLight.color.set(DAY_HEMI_SKY);
+      this.hemiLight.groundColor.set(DAY_HEMI_GROUND);
+      this.hemiLight.intensity = DAY_HEMI;
+      this.sunLight.color.set(DAY_SUN_COLOR);
+      this.sunLight.intensity = DAY_SUN;
       this.city.lanternMaterial.emissiveIntensity = 0.88;
       for (const nl of this.city.nightLights) nl.intensity = 20;
+      setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;
     }
 
@@ -2823,8 +2805,7 @@ export class GameEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
-    this.bloomPass.setSize(w, h);
+    this.pipeline.setSize(w, h);
   };
 
   /** Forget every held key (window blur, tab hidden, a card opening or closing). */
@@ -2852,6 +2833,11 @@ export class GameEngine {
     }
     if (code === 'KeyN') {
       this.toggleTimeOfDay();
+      return;
+    }
+    if (code === 'F8') {
+      const order: GfxQuality[] = ['medium', 'high', 'low'];
+      this.setGraphicsQuality(order[(order.indexOf(this.pipeline.quality) + 1) % order.length]);
       return;
     }
     if (this.inputPaused) {
@@ -3353,7 +3339,7 @@ export class GameEngine {
       const ox = smp.x + Math.cos(smp.heading) * st.side;
       const oz = smp.z - Math.sin(smp.heading) * st.side;
       st.group.position.set(ox, 0.12, oz);
-      st.group.rotation.y = st.dir > 0 ? smp.heading : smp.heading + Math.PI;
+      st.group.rotation.y = easeYaw(st.group.rotation.y, st.dir > 0 ? smp.heading : smp.heading + Math.PI, dt);
     }
 
     for (const tv of this.trafficVehicles) {
@@ -3688,7 +3674,9 @@ export class GameEngine {
     this.resLastChange = now;
     const pr = this.basePixelRatio * scale;
     this.renderer.setPixelRatio(pr);
-    this.composer.setPixelRatio(pr);
+    this.pipeline.setPixelRatio(pr);
+    // Under frame-time pressure AO is the first thing to go; it returns with full resolution.
+    this.pipeline.setUnderPressure(scale < 1);
   }
 
   /**
@@ -3927,6 +3915,7 @@ export class GameEngine {
     this.updateAmbient(dt, elapsed);
     this.chaos.update(dt, now);
     this.applySeatedPoses();
+    this.life.apply(now, this.camera.position);
     this.applyHandshakePoses();
     this.chaos.applyPoses(now);
     this.applyEntryPoses(now);
@@ -3959,7 +3948,7 @@ export class GameEngine {
       this.lastShadowZ = st.z;
     }
 
-    this.composer.render();
+    this.pipeline.render(elapsed);
     this.emitTelemetry(now);
   };
 
@@ -3974,7 +3963,7 @@ export class GameEngine {
     this.renderer.domElement.removeEventListener('mousemove', this.handleMouseMove);
     this.renderer.domElement.removeEventListener('mouseup', this.handleMouseUp);
     this.dracoLoader.dispose();
-    this.composer.dispose();
+    this.pipeline.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

@@ -1,0 +1,246 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+// Shared foliage kit for street trees and median shrubs.
+//  - Leaf-cluster atlases (public/textures/foliage/*) are composited from ambientCG CC0 leaf scans:
+//    each 512 px tile is one twig spray of ~600 real leaves, alpha-cut.
+//  - Cards carry "crown" normals (pointing out from the canopy centre) instead of their own
+//    plane normals, so a canopy shades as one soft volume rather than a pile of flat sheets,
+//    and a baked vertex colour darkens the inside and underside of every crown (fake AO).
+
+function hash(n: number) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+let loader: THREE.TextureLoader | null = null;
+function tex(url: string) {
+  loader ??= new THREE.TextureLoader();
+  const t = loader.load(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  return t;
+}
+
+/** Leaf-card material: alpha-cut, double sided, crown normals kept on both faces. */
+export function leafCardMaterial(url: string, tint = '#ffffff') {
+  const m = new THREE.MeshStandardMaterial({
+    map: tex(url),
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    color: tint,
+    roughness: 0.72,
+    metalness: 0,
+  });
+  m.onBeforeCompile = (sh) => {
+    // keep the crown normal on back faces (no faceDirection flip) and add a little
+    // transmitted light so sun-facing leaves glow yellow-green like the real thing
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal );')
+      .replace(
+        '#include <opaque_fragment>',
+        'outgoingLight += diffuseColor.rgb * vec3(0.10, 0.13, 0.035);\n#include <opaque_fragment>'
+      );
+  };
+  m.customProgramCacheKey = () => 'zbLeafCard';
+  return m;
+}
+
+/**
+ * A single cluster card. Its base (twig end) sits at `base`, its long axis points along `out`,
+ * it spins `spin` radians about that axis. `tile` picks one of the four 2x2 atlas tiles.
+ */
+export function leafCard(
+  base: THREE.Vector3,
+  out: THREE.Vector3,
+  size: number,
+  spin: number,
+  tile: number,
+  crownCentre: THREE.Vector3,
+  crownScale: THREE.Vector3,
+  shade: (p: THREE.Vector3) => number
+): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(size, size);
+  g.translate(0, size * 0.42, 0);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().normalize());
+  const qs = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), spin);
+  g.applyQuaternion(qs);
+  g.applyQuaternion(q);
+  g.translate(base.x, base.y, base.z);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const ox = (tile % 2) * 0.5, oy = 0.5 - Math.floor(tile / 2) * 0.5;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ox + uv.getX(i) * 0.5, oy + uv.getY(i) * 0.5);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const nor = g.attributes.normal as THREE.BufferAttribute;
+  const col = new Float32Array(pos.count * 3);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    const n = p.clone().sub(crownCentre).divide(crownScale);
+    n.y = n.y * 1.4 + 0.35; // crowns are lit mostly from above
+    n.normalize();
+    nor.setXYZ(i, n.x, n.y, n.z);
+    const s = shade(p);
+    col[i * 3] = s;
+    col[i * 3 + 1] = s;
+    col[i * 3 + 2] = s;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+/** Tapered tube along a curve (bark). */
+export function taperedTube(pts: THREE.Vector3[], r0: number, r1: number, segs = 6, radial = 7): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const g = new THREE.TubeGeometry(curve, segs, 1, radial, false);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    curve.getPointAt(t, c);
+    const r = r0 + (r1 - r0) * t;
+    for (let j = 0; j <= radial; j++) {
+      const k = i * (radial + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  // stretch bark texture along the limb (≈ 1 repeat per 1.6 m)
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const len = curve.getLength();
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 1.6), uv.getY(i) * Math.max(1, r0 * 4));
+  g.computeVertexNormals();
+  return g;
+}
+
+export interface TreeGeo {
+  bark: THREE.BufferGeometry;
+  leaves: THREE.BufferGeometry;
+}
+
+/**
+ * Procedural street tree in local space (base at origin).
+ *  kind 'rain'   : rain tree / Samanea – short trunk, 4–5 heavy limbs raking out, flat umbrella crown
+ *  kind 'angsana': Pterocarpus – taller trunk, rounder crown, outer sprays drooping
+ */
+export function buildStreetTree(seed: number, kind: 'rain' | 'angsana'): TreeGeo {
+  const bark: THREE.BufferGeometry[] = [];
+  const cards: THREE.BufferGeometry[] = [];
+  const R = kind === 'rain' ? 5.6 : 4.4;
+  const trunkH = (kind === 'rain' ? 2.7 : 3.6) + hash(seed) * 0.7;
+  const top = kind === 'rain' ? trunkH + 5.6 : trunkH + 6.2;
+  const crownC = new THREE.Vector3(0, top - (kind === 'rain' ? 2.6 : 3.0), 0);
+  const crownS = new THREE.Vector3(R, kind === 'rain' ? 2.2 : 3.2, R);
+  const shade = (p: THREE.Vector3) => {
+    const h = THREE.MathUtils.clamp((p.y - (crownC.y - crownS.y)) / (crownS.y * 2), 0, 1);
+    const rr = Math.min(1, Math.hypot(p.x, p.z) / R);
+    return 0.42 + 0.5 * h * (0.55 + 0.45 * rr) + 0.12 * rr;
+  };
+  const lean = new THREE.Vector3((hash(seed + 9) - 0.5) * 0.5, 0, (hash(seed + 10) - 0.5) * 0.5);
+  const trunkTop = new THREE.Vector3(lean.x, trunkH, lean.z);
+  bark.push(
+    taperedTube([new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(lean.x * 0.3, trunkH * 0.5, lean.z * 0.3), trunkTop], kind === 'rain' ? 0.36 : 0.28, 0.24, 6, 9)
+  );
+  // root flare: a short fat cone at the base
+  const flare = new THREE.CylinderGeometry(0.3, 0.52, 0.45, 9, 1, true);
+  flare.translate(0, 0.18, 0);
+  bark.push(flare);
+
+  const limbs = kind === 'rain' ? 4 + Math.floor(hash(seed + 1) * 2) : 5;
+  let tileK = 0;
+  for (let i = 0; i < limbs; i++) {
+    const a = (i / limbs) * Math.PI * 2 + hash(seed + i) * 0.9;
+    const reach = R * (0.5 + hash(seed + i * 3) * 0.2);
+    const lift = kind === 'rain' ? 2.2 + hash(seed + i * 5) * 1.0 : 3.0 + hash(seed + i * 5) * 1.2;
+    const end = new THREE.Vector3(Math.cos(a) * reach, trunkH + lift, Math.sin(a) * reach);
+    const mid = trunkTop.clone().lerp(end, 0.45);
+    mid.y += kind === 'rain' ? 0.5 : 0.9;
+    bark.push(taperedTube([trunkTop.clone().add(new THREE.Vector3(0, -0.3, 0)), mid, end], 0.2, 0.09, 5, 6));
+    // secondary branches fan from the limb end and halfway along it to the crown shell
+    const subs = 3 + Math.floor(hash(seed + i * 7) * 2);
+    for (let s = 0; s < subs; s++) {
+      const from = s === 0 ? mid.clone() : end.clone();
+      const sa = a + (s - (subs - 1) / 2) * 0.55 + (hash(seed + i * 11 + s) - 0.5) * 0.3;
+      const sr = R * (0.72 + hash(seed + i * 13 + s) * 0.3);
+      const sy = crownC.y + crownS.y * (kind === 'rain' ? 0.15 + 0.5 * (1 - sr / R) : 0.1 + 0.6 * (1 - sr / R));
+      const tip = new THREE.Vector3(Math.cos(sa) * sr, sy, Math.sin(sa) * sr);
+      const smid = from.clone().lerp(tip, 0.5);
+      smid.y += 0.35;
+      bark.push(taperedTube([from, smid, tip], 0.085, 0.03, 4, 5));
+      // leaf sprays along the outer half of each branch and fanning round its tip
+      const sprays = kind === 'rain' ? 13 : 12;
+      for (let k = 0; k < sprays; k++) {
+        const h1 = hash(seed * 31 + i * 17 + s * 5 + k * 1.7), h2 = hash(seed * 7 + i * 3 + s * 11 + k * 2.3);
+        const t = 0.4 + 0.6 * h1;
+        const base = smid.clone().lerp(tip, t);
+        base.x += (h2 - 0.5) * 1.6;
+        base.z += (hash(h1 * 77 + k) - 0.5) * 1.6;
+        base.y += (hash(h2 * 51 + k) - 0.4) * 0.8;
+        const outward = new THREE.Vector3(base.x, 0, base.z).normalize();
+        const out = kind === 'rain'
+          ? new THREE.Vector3(outward.x * 0.6 + (h1 - 0.5) * 0.6, 0.75 + h2 * 0.5, outward.z * 0.6 + (h2 - 0.5) * 0.6)
+          : new THREE.Vector3(outward.x * 0.9, (h2 - 0.65) * 1.4, outward.z * 0.9); // drooping sprays
+        const size = (kind === 'rain' ? 2.0 : 1.9) + h2 * 0.9;
+        cards.push(leafCard(base, out, size, h1 * Math.PI * 2, tileK++ % 4, crownC, crownS, shade));
+      }
+    }
+  }
+  // crown top: a layer of flatter sprays so the umbrella reads closed from below/afar
+  const capN = kind === 'rain' ? 34 : 26;
+  for (let k = 0; k < capN; k++) {
+    const h1 = hash(seed * 3.7 + k * 1.31), h2 = hash(seed * 5.3 + k * 2.71);
+    const a = k * 2.39996 + h1;
+    const rr = R * 0.85 * Math.sqrt((k + 0.5) / capN);
+    const y = top - (kind === 'rain' ? 1.5 : 2.4) * (rr / R) ** 2 - 0.9 - h2 * 0.5;
+    const base = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    const out = new THREE.Vector3(Math.cos(a) * 0.5 * (rr / R) + (h2 - 0.5) * 0.4, 1, Math.sin(a) * 0.5 * (rr / R) + (h1 - 0.5) * 0.4);
+    cards.push(leafCard(base, out, 2.3 + h2 * 0.8, h2 * 6.28, tileK++ % 4, crownC, crownS, shade));
+  }
+  const m = (gs: THREE.BufferGeometry[]) => {
+    const g = mergeGeometries(gs.map((x) => (x.index ? x.toNonIndexed() : x)), false)!;
+    gs.forEach((x) => x.dispose());
+    return g;
+  };
+  // bark gets a vertex colour too (darker at the root, like soil splash and shade)
+  const bg = m(bark);
+  return { bark: bg, leaves: m(cards) };
+}
+
+/**
+ * Median shrubs: dense clumps of cross cards from the shrub atlas (tiles 0-1 carry red ixora
+ * heads, 2-3 are plain leaf). Returns one merged geometry, world space.
+ */
+export function shrubClump(
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  seed: number,
+  flowers: boolean,
+  yaw = 0
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const centre = new THREE.Vector3(x, y + h * 0.3, z);
+  const scale = new THREE.Vector3(r, h, r);
+  const shade = (p: THREE.Vector3) => 0.45 + 0.6 * THREE.MathUtils.clamp((p.y - y) / h, 0, 1);
+  const n = 5;
+  for (let k = 0; k < n; k++) {
+    const h1 = hash(seed + k * 3.1), h2 = hash(seed * 1.7 + k * 5.3);
+    const a = yaw + (k / n) * Math.PI + h1 * 0.4;
+    const base = new THREE.Vector3(x + (h2 - 0.5) * r * 0.6, y - 0.05, z + (h1 - 0.5) * r * 0.6);
+    const out = new THREE.Vector3((h1 - 0.5) * 0.5, 1, (h2 - 0.5) * 0.5);
+    const tile = flowers && k % 2 === 0 ? (k + Math.floor(seed)) % 2 : 2 + ((k + Math.floor(seed)) % 2);
+    parts.push(leafCard(base, out, Math.max(r * 2.1, h * 1.6), a, tile, centre, scale, shade));
+  }
+  // a flat-ish top card so the clump closes from above
+  const topOut = new THREE.Vector3(0.15, 0.25, 1).normalize();
+  topOut.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + seed);
+  const tb = new THREE.Vector3(x, y + h * 0.75, z).addScaledVector(topOut, -r * 0.9);
+  parts.push(leafCard(tb, topOut, r * 2.0, 0, flowers ? Math.floor(seed) % 2 : 2, centre, scale, shade));
+  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()), false)!;
+  parts.forEach((p) => p.dispose());
+  return g;
+}

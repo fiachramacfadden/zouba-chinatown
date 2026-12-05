@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, peranakanTiles, plasterize, pollNight, shopInteriorAtlas } from './facadeKit';
 import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -361,7 +362,7 @@ export function buildShophouseLayer(
   const replacedSrc: Ring[] = [];
   const colliders: Ring[] = [];
   const atl = buildShopAtlases();
-  const roofTex = makeRoofTiles();
+
 
   // ---- spatial lookups: every footprint (for party-wall tests) and every road segment
   const CELL = 24;
@@ -447,6 +448,14 @@ export function buildShophouseLayer(
   const detailB = new Bucket(); // plaster friezes + vertical signboards (details atlas)
   const roofTileB = new Bucket();
   const roofFlatB = new Bucket();
+  const glassRoomB = new Bucket(); // interior-mapped upper-floor glass (colour = room code)
+  const glassShopB = new Bucket(); // interior-mapped glazed shopfronts
+  const openShopB = new Bucket(); // interior-mapped open shopfronts (no glass)
+  const tileB = new Bucket(); // Peranakan glazed tiles
+  const trimB = new Bucket(); // fine plaster mouldings (architraves, sills, hoods, capitals): hidden past ~90 m
+  const tubeB = new Bucket(); // emissive tube lights and lamp lenses
+  const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
+  const SHUTTER_COLS = ['#5a3b26', '#6b4a2e', '#7a5532', '#4e3424', '#634632', '#80603f', '#2f4a3a', '#34483c', '#3a4f42', '#5f625f', '#6f6c66', '#4c5250'];
 
   const CREAM = new THREE.Color('#f3ecdc');
   const facade = (ci: number) => new THREE.Color(FACADE_COLOURS[ci]);
@@ -720,10 +729,18 @@ export function buildShophouseLayer(
         const c0 = clampIn(s0), c1 = clampIn(s1);
         if (c1 - c0 > 0.2) {
           const [q0x, q0z] = P(c0, D), [q1x, q1z] = P(c1, D);
-          if (hasShop) {
+          if (hasShop && (entry.front === 'shutter' || entry.front === 'timber')) {
             const [u0, v0, u1, v1] = tileUV(shop % 8, Math.floor(shop / 8), 8, 4);
             const fa = (c0 - s0) / w, fb = (c1 - s0) / w;
             shopB.wall(q0x, q0z, q1x, q1z, FLOOR_Y - 0.04, CEIL, e.nx, e.nz, [u0 + (u1 - u0) * fa, v0, u0 + (u1 - u0) * fb, v1]);
+            if (entry.front === 'shutter') {
+              // roller-shutter housing box over the opening
+              const [hx, hz] = P((c0 + c1) / 2, D - 0.12);
+              propB.setColor('#8d9096');
+              propB.box(hx, CEIL - 0.42, hz, c1 - c0 - 0.1, 0.24, 0.32, e.rx, e.rz);
+            }
+          } else if (hasShop) {
+            shopfront(e, P, c0, c1, s0, w, shop, useed, D);
           } else {
             plasterB.setColor(mixc(fcol, CREAM, 0.3));
             plasterB.wall(q0x, q0z, q1x, q1z, 0, CEIL, e.nx, e.nz);
@@ -747,9 +764,7 @@ export function buildShophouseLayer(
 
         // --- upper storeys of this unit
         for (let f = 0; f < floors; f++) {
-          const idx = ci * 2 + (f % 2);
-          const [u0, v0, u1, v1] = tileUV(idx % 8, Math.floor(idx / 8), 8, 8);
-          upperB.wall(f0x, f0z, f1x, f1z, GROUND_H + f * FLOOR_H, GROUND_H + (f + 1) * FLOOR_H, e.nx, e.nz, [u0, v0, u1, v1]);
+          upperStorey(e, P, s0, s1, f, floors, ci, useed, fcol);
           if (f > 0) {
             // string course between upper floors
             plasterB.setColor(CREAM);
@@ -831,7 +846,9 @@ export function buildShophouseLayer(
             if (s - gw / 2 < c0) break;
             const depth = D - 0.32 - (kind === 2 || kind === 3 ? 0.2 : 0);
             const [x2, z2] = P(s, depth);
-            goodsCard(x2, z2, e.rx, e.rz, gw, gh, kind);
+            if (kind === 0 || kind === 1 || kind === 4) garmentRack(x2, z2, e.rx, e.rz, e.nx, e.nz, gw, gh, kind, useed + g * 3 + r);
+            else if (kind === 2 || kind === 3) produceStand(x2, z2, e.rx, e.rz, gw, kind, useed + g * 5 + r);
+            else goodsCard(x2, z2, e.rx, e.rz, gw, gh, kind);
             gs = s + gw / 2 + 0.15;
           }
           // keep the door free
@@ -905,6 +922,11 @@ export function buildShophouseLayer(
           plasterB.box(qx, 0, qz, COL + 0.12, COL + 0.12, 0.3, e.rx, e.rz);
           plasterB.setColor(ccol.clone().multiplyScalar(0.92));
           plasterB.box(qx, 0.3, qz, COL + 0.06, COL + 0.06, 0.08, e.rx, e.rz);
+          // Peranakan glazed-tile dado on the street face of some columns
+          if (hash(qx * 0.91 + qz * 1.37) < 0.45) {
+            const [t0x, t0z] = P(sc - COL / 2 + 0.05, -0.004), [t1x, t1z] = P(sc + COL / 2 - 0.05, -0.004);
+            tileB.wall(t0x, t0z, t1x, t1z, 0.42, 1.32, e.nx, e.nz, [0, 0, (COL - 0.1) / 0.15, 0.9 / 0.15]);
+          }
           // moulded capital: necking band, echinus, abacus
           plasterB.setColor(CREAM);
           plasterB.box(qx, BEAM_B - 0.5, qz, COL + 0.03, COL + 0.03, 0.05, e.rx, e.rz);
@@ -1010,7 +1032,7 @@ export function buildShophouseLayer(
             // u along the ridge, v down the slope (tile rows run parallel to the ridge)
             const along = (q[0] - mx) * m.rx + (q[2] - mz) * m.rz;
             const slope = Math.abs(dOf(q[0], q[2])) * Math.sqrt(1 + g * g);
-            roofTileB.vert(q, [nrm.x, nrm.y, nrm.z], along / 3.4, slope / 3.4);
+            roofTileB.vert(q, [nrm.x, nrm.y, nrm.z], along / 2.0, slope / 2.0);
           }
         }
       }
@@ -1045,11 +1067,464 @@ export function buildShophouseLayer(
     colliders.push(inset.map(([x, z]) => [x, z] as [number, number]));
   }
 
+  // ------------------------------------------------------------ upper storeys in real geometry
+  /**
+   * One storey of one shophouse unit: plaster wall with real openings, 25 cm reveals, moulded
+   * architraves, sills and hoods, pilasters with capitals at the party walls, transom or arched
+   * fanlights, louvred timber shutters (instanced slat leaves) closed or folded back against the
+   * facade with glazed casements and an interior-mapped room behind, tile panels, vents,
+   * sill plants and the odd laundry pole.
+   */
+  function upperStorey(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, f: number, floors: number, ci: number, useed: number, fcol: THREE.Color) {
+    const y0 = GROUND_H + f * FLOOR_H, y1 = y0 + FLOOR_H;
+    const nx = e.nx, nz = e.nz;
+    const W = s1 - s0;
+    const useedU = ci * 17 + Math.floor(useed) * 0.37; // unit-wide choices, same on both storeys
+    const style = Math.floor(hash(useedU + 4) * 4); // 0 Early, 1 First Transitional, 2 Late, 3 Art Deco
+    const wallC = fcol.clone().offsetHSL(0, (hash(useed * 1.31) - 0.5) * 0.04, (hash(useed * 2.17) - 0.5) * 0.04);
+    const trimC = hash(useedU + 1) < 0.65 ? mixc(CREAM, wallC, 0.15) : wallC.clone().multiplyScalar(0.9);
+    const shutC = new THREE.Color(SHUTTER_COLS[Math.floor(hash(useedU + 2) * SHUTTER_COLS.length)]);
+    const pw = Math.min(0.38, W * 0.07);
+    const inner0 = s0 + pw, inner1 = s1 - pw, innerW = inner1 - inner0;
+    let n = style === 0 ? 2 : 3;
+    if (innerW < 3.1) n = 2;
+    if (innerW < 1.7) n = 1;
+    const ww = Math.min(n === 3 ? 0.82 : 1.0, innerW / (n + 0.7));
+    const wh = f === 0 ? 2.05 : 1.8;
+    const yS = y0 + (f === 0 ? 0.62 : 0.78);
+    const arched = style === 1 || (style === 2 && hash(useedU + 6) < 0.5);
+    const fanH = arched ? ww / 2 : 0.38;
+    const yTop = yS + wh + fanH + (arched ? 0 : 0.06);
+    const R = 0.24; // reveal depth
+    const gap = (innerW - n * ww) / (n + 1);
+    const wins: number[] = [];
+    for (let k = 0; k < n; k++) wins.push(inner0 + gap * (k + 1) + ww * k);
+    const W2 = (a: number, b: number, ya: number, yb: number, t = 0) => {
+      const [ax, az] = P(a, t), [bx, bz] = P(b, t);
+      plasterB.wall(ax, az, bx, bz, ya, yb, nx, nz);
+    };
+    // --- wall field with openings
+    plasterB.setColor(wallC);
+    W2(inner0, inner1, y0, yS);
+    W2(inner0, inner1, yTop, y1);
+    let prev = inner0;
+    for (const wx of wins) {
+      W2(prev, wx, yS, yTop);
+      prev = wx + ww;
+    }
+    W2(prev, inner1, yS, yTop);
+    // arched heads: spandrels between the arch and the opening's bounding box, plus the curved reveal
+    const ARC = 8;
+    const yC = yS + wh; // springing line
+    const arcPt = (wx: number, i: number) => {
+      const a = Math.PI - (i / ARC) * Math.PI;
+      return [wx + ww / 2 + Math.cos(a) * (ww / 2), yC + Math.sin(a) * (ww / 2)] as [number, number];
+    };
+    for (const wx of wins) {
+      if (!arched) continue;
+      for (let i = 0; i < ARC; i++) {
+        const [sa, ya] = arcPt(wx, i), [sb, yb] = arcPt(wx, i + 1);
+        plasterB.setColor(wallC);
+        const [ax, az] = P(sa), [bx, bz] = P(sb);
+        plasterB.quad([[ax, ya, az], [bx, yb, bz], [bx, yTop, bz], [ax, yTop, az]], [nx, 0, nz]);
+        // curved reveal strip
+        const [aix, aiz] = P(sa, R), [bix, biz] = P(sb, R);
+        const am = Math.PI - ((i + 0.5) / ARC) * Math.PI;
+        const dn = -Math.cos(am), dy = -Math.sin(am); // pointing into the opening
+        plasterB.setColor(wallC.clone().multiplyScalar(0.93));
+        plasterB.quad([[ax, ya, az], [bx, yb, bz], [bix, yb, biz], [aix, ya, aiz]], [e.rx * dn, dy, e.rz * dn]);
+        // archivolt moulding
+        trimB.setColor(trimC);
+        const am0 = Math.PI - (i / ARC) * Math.PI, am1 = Math.PI - ((i + 1) / ARC) * Math.PI;
+        const ro = ww / 2 + 0.11;
+        const [oa, ob] = [[wx + ww / 2 + Math.cos(am0) * ro, yC + Math.sin(am0) * ro], [wx + ww / 2 + Math.cos(am1) * ro, yC + Math.sin(am1) * ro]];
+        const [o0x, o0z] = P(oa[0], -0.045), [o1x, o1z] = P(ob[0], -0.045);
+        const [i0x, i0z] = P(sa, -0.045), [i1x, i1z] = P(sb, -0.045);
+        trimB.quad([[i0x, ya, i0z], [i1x, yb, i1z], [o1x, ob[1], o1z], [o0x, oa[1], o0z]], [nx, 0, nz]);
+        const [oo0x, oo0z] = P(oa[0]), [oo1x, oo1z] = P(ob[0]);
+        trimB.quad([[o0x, oa[1], o0z], [o1x, ob[1], o1z], [oo1x, ob[1], oo1z], [oo0x, oa[1], oo0z]], [-dn * e.rx, -dy, -dn * e.rz]);
+      }
+    }
+    // --- per window
+    const halfOpen = hash(useed * 3.1 + f * 7.7) < 0.4;
+    for (let k = 0; k < n; k++) {
+      const wx = wins[k];
+      const wa = wx, wb = wx + ww;
+      const openH = wh + (arched ? 0 : fanH + 0.06);
+      // straight reveals (jambs, head for square openings, sill)
+      plasterB.setColor(wallC.clone().multiplyScalar(0.9));
+      {
+        const [ax, az] = P(wa), [aix, aiz] = P(wa, R);
+        plasterB.wall(ax, az, aix, aiz, yS, yS + openH, e.rx, e.rz);
+        const [bx, bz] = P(wb), [bix, biz] = P(wb, R);
+        plasterB.wall(bx, bz, bix, biz, yS, yS + openH, -e.rx, -e.rz);
+        if (!arched) plasterB.flat([P(wa), P(wb), P(wb, R), P(wa, R)], yS + openH, false);
+        plasterB.flat([P(wa), P(wb), P(wb, R), P(wa, R)], yS, true);
+      }
+      // architrave: raised flat band round the opening
+      trimB.setColor(trimC);
+      const ab = 0.1, ap = 0.045;
+      const frame = (a: number, b: number, ya: number, yb: number) => {
+        const [cx2, cz2] = P((a + b) / 2, -ap / 2);
+        trimB.box(cx2, ya, cz2, b - a, ap, yb - ya, e.rx, e.rz);
+      };
+      frame(wa - ab, wa, yS, yS + openH);
+      frame(wb, wb + ab, yS, yS + openH);
+      if (!arched) {
+        frame(wa - ab, wb + ab, yS + openH, yS + openH + ab);
+        // moulded hood: two stepped projections
+        const [hx, hz] = P(wx + ww / 2, -0.09);
+        trimB.box(hx, yS + openH + ab, hz, ww + ab * 2 + 0.16, 0.18, 0.07, e.rx, e.rz);
+        const [h2x, h2z] = P(wx + ww / 2, -0.06);
+        trimB.setColor(trimC.clone().multiplyScalar(0.94));
+        trimB.box(h2x, yS + openH + ab + 0.07, h2z, ww + ab * 2 + 0.06, 0.12, 0.05, e.rx, e.rz);
+      } else {
+        // keystone
+        const [kx, kz] = P(wx + ww / 2, -0.04);
+        trimB.box(kx, yC + ww / 2 - 0.02, kz, 0.14, 0.08, 0.2, e.rx, e.rz);
+      }
+      // projecting sill with drip
+      trimB.setColor(trimC);
+      {
+        const [sx, sz] = P(wx + ww / 2, -0.06);
+        trimB.box(sx, yS - 0.07, sz, ww + 0.3, 0.12 + R * 0.0 + 0.0, 0.07, e.rx, e.rz);
+        const [sx2, sz2] = P(wx + ww / 2, -0.03);
+        trimB.setColor(trimC.clone().multiplyScalar(0.9));
+        trimB.box(sx2, yS - 0.16, sz2, ww + 0.16, 0.06, 0.09, e.rx, e.rz);
+      }
+      // panel under the window: glazed tiles (Late style) or a recessed plaster panel
+      if (style === 2 && hash(useedU + 12) < 0.6) {
+        const [t0x, t0z] = P(wa, -0.006), [t1x, t1z] = P(wb, -0.006);
+        tileB.wall(t0x, t0z, t1x, t1z, yS - 0.62, yS - 0.22, nx, nz, [0, 0, ww / 0.3, 0.4 / 0.3]);
+        trimB.setColor(trimC);
+        frame(wa - 0.04, wb + 0.04, yS - 0.66, yS - 0.62);
+      } else if (style !== 0 && f === 0) {
+        trimB.setColor(wallC.clone().multiplyScalar(1.04));
+        frame(wa, wb, yS - 0.6, yS - 0.56);
+        frame(wa, wb, yS - 0.3, yS - 0.26);
+        frame(wa, wa + 0.04, yS - 0.56, yS - 0.3);
+        frame(wb - 0.04, wb, yS - 0.56, yS - 0.3);
+      }
+      // fanlight: glass with glazing bars
+      const fanY = yS + wh;
+      const fanCode = new THREE.Color((10 + hash(useed * 5.1 + k) * 0.99) / 64, ww / 8, fanH / 8);
+      if (arched) {
+        glassRoomB.setColor(fanCode);
+        const [cxp, czp] = P(wx + ww / 2, 0.14);
+        for (let i = 0; i < ARC; i++) {
+          const [sa, ya] = arcPt(wx, i), [sb, yb] = arcPt(wx, i + 1);
+          const [ax, az] = P(sa, 0.14), [bx, bz] = P(sb, 0.14);
+          const tri: V3[] = [[cxp, fanY, czp], [ax, ya, az], [bx, yb, bz]];
+          const n3: V3 = [nx, 0, nz];
+          const uvs = [[ww / 2, 0], [sa - wa, ya - fanY], [sb - wa, yb - fanY]];
+          const e1 = [tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], tri[1][2] - tri[0][2]];
+          const e2 = [tri[2][0] - tri[0][0], tri[2][1] - tri[0][1], tri[2][2] - tri[0][2]];
+          const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+          const ord = cr[0] * nx + cr[2] * nz >= 0 ? [0, 1, 2] : [0, 2, 1];
+          for (const q of ord) glassRoomB.vert(tri[q], n3, uvs[q][0], uvs[q][1]);
+        }
+        // radiating glazing bars
+        propB.setColor('#efe9dc');
+        for (let i = 1; i < 4; i++) {
+          const a = Math.PI - (i / 4) * Math.PI;
+          const ex = wx + ww / 2 + Math.cos(a) * ww * 0.5, ey = fanY + Math.sin(a) * ww * 0.5;
+          const [c0x, c0z] = P(wx + ww / 2, 0.12), [c1x, c1z] = P(ex, 0.12);
+          propB.quad([[c0x, fanY, c0z], [c1x, ey, c1z], [c1x + e.rx * 0.025, ey, c1z + e.rz * 0.025], [c0x + e.rx * 0.025, fanY, c0z + e.rz * 0.025]], [nx, 0, nz]);
+        }
+      } else {
+        const [g0x, g0z] = P(wa, 0.14), [g1x, g1z] = P(wb, 0.14);
+        glassRoomB.setColor(fanCode);
+        glassRoomB.wall(g0x, g0z, g1x, g1z, fanY + 0.06, fanY + 0.06 + fanH, nx, nz, [0, 0, ww, fanH]);
+        propB.setColor(style === 3 ? '#dcd8cf' : '#5a4632');
+        for (let gI = 1; gI < 4; gI++) {
+          const [bx2, bz2] = P(wa + (gI * ww) / 4, 0.12);
+          propB.box(bx2, fanY + 0.06, bz2, 0.03, 0.03, fanH, e.rx, e.rz);
+        }
+        const [tbx, tbz] = P(wx + ww / 2, 0.12);
+        propB.box(tbx, fanY - 0.01, tbz, ww, 0.06, 0.08, e.rx, e.rz); // transom rail
+      }
+      // shutters
+      const open = halfOpen && hash(useed * 7.3 + k * 1.9 + f) < 0.6;
+      const lc = shutC.clone().offsetHSL(0, 0, (hash(useed + k * 3.3 + f) - 0.5) * 0.05);
+      if (open) {
+        // glazed casement with an interior-mapped room behind
+        const [g0x, g0z] = P(wa, 0.17), [g1x, g1z] = P(wb, 0.17);
+        glassRoomB.setColor(new THREE.Color((Math.floor(hash(useed * 9.7 + k) * 60) + hash(useed * 2.9 + k * 1.3 + f) * 0.99) / 64, ww / 8, wh / 8));
+        glassRoomB.wall(g0x, g0z, g1x, g1z, yS, yS + wh, nx, nz, [0, 0, ww, wh]);
+        // casement frames: two leaves of 3 x 2 panes
+        propB.setColor('#4a3a2c');
+        for (const xs of [0, 0.5, 1]) {
+          const [mx2, mz2] = P(wa + ww * xs + (xs === 0 ? 0.025 : xs === 1 ? -0.025 : 0), 0.15);
+          propB.box(mx2, yS, mz2, 0.05, 0.04, wh, e.rx, e.rz);
+        }
+        for (const ys of [0, 0.33, 0.66, 1]) {
+          const [mx2, mz2] = P(wx + ww / 2, 0.15);
+          propB.box(mx2, yS + wh * ys - (ys === 1 ? 0.05 : ys === 0 ? 0 : 0.015), mz2, ww, 0.04, ys === 0 || ys === 1 ? 0.05 : 0.03, e.rx, e.rz);
+        }
+        // leaves folded back flat against the facade either side of the architrave
+        for (const side of [-1, 1]) {
+          const sA = side < 0 ? wa - ab - ww / 2 : wb + ab;
+          leaf(e, P, sA, sA + ww / 2, yS, yS + wh, -0.05, lc, side > 0);
+        }
+      } else {
+        // closed: dark backing (the room seen through the slats), leaves inside the reveal
+        const [d0x, d0z] = P(wa, 0.16), [d1x, d1z] = P(wb, 0.16);
+        plasterB.setColor(lc.clone().multiplyScalar(0.32));
+        plasterB.wall(d0x, d0z, d1x, d1z, yS, yS + wh, nx, nz);
+        leaf(e, P, wa, wa + ww / 2, yS, yS + wh, 0.07, lc, false);
+        leaf(e, P, wa + ww / 2, wb, yS, yS + wh, 0.07, lc, false);
+      }
+      // the odd pot plant on the sill
+      if (hash(useed * 4.7 + k * 2.3 + f * 1.1) < 0.22) {
+        const [px2, pz2] = P(wx + ww * (0.3 + hash(useed + k) * 0.4), -0.08);
+        potPlant(px2, yS, pz2, 0.32 + hash(useed * 1.9 + k) * 0.2, useed * 2 + k + f);
+      }
+    }
+    // --- vent grilles above Early-style windows
+    if (style === 0) {
+      for (const wx of wins) {
+        const vx2 = wx + ww / 2, vy = yTop + 0.25;
+        if (vy + 0.25 > y1 - 0.15) continue;
+        const [d0x, d0z] = P(vx2 - 0.25, 0.04), [d1x, d1z] = P(vx2 + 0.25, 0.04);
+        plasterB.setColor('#3a3836');
+        plasterB.wall(d0x, d0z, d1x, d1z, vy, vy + 0.22, nx, nz);
+        trimB.setColor(trimC);
+        for (let r = 0; r < 4; r++) {
+          const [rx2, rz2] = P(vx2, 0.0);
+          trimB.box(rx2, vy + 0.02 + r * 0.055, rz2, 0.5, 0.06, 0.02, e.rx, e.rz);
+        }
+      }
+    }
+    // --- party-wall pilasters with base and moulded capital
+    for (const [a, b] of [[s0, s0 + pw], [s1 - pw, s1]] as [number, number][]) {
+      plasterB.setColor(trimC);
+      const [cx2, cz2] = P((a + b) / 2, -0.04);
+      plasterB.box(cx2, y0, cz2, b - a, 0.08 + 0.0, FLOOR_H, e.rx, e.rz);
+      if (style !== 3) {
+        trimB.setColor(trimC.clone().multiplyScalar(0.95));
+        const [c3x, c3z] = P((a + b) / 2, -0.07);
+        trimB.box(c3x, y1 - 0.55, c3z, b - a + 0.06, 0.14, 0.08, e.rx, e.rz);
+        trimB.box(c3x, y1 - 0.47, c3z, b - a + 0.02, 0.1, 0.05, e.rx, e.rz);
+        const [c4x, c4z] = P((a + b) / 2, -0.1);
+        trimB.setColor(trimC);
+        trimB.box(c4x, y1 - 0.42, c4z, b - a + 0.1, 0.2, 0.1, e.rx, e.rz);
+        trimB.box(c3x, y0, c3z, b - a + 0.05, 0.14, 0.2, e.rx, e.rz);
+      } else {
+        // Art Deco fluting
+        trimB.setColor(trimC.clone().multiplyScalar(0.85));
+        for (let q = 1; q < 4; q++) {
+          const [fx, fz] = P(a + ((b - a) * q) / 4, -0.081);
+          trimB.box(fx, y0 + 0.5, fz, 0.02, 0.002, FLOOR_H - 1.0, e.rx, e.rz);
+        }
+      }
+      // Peranakan tile panel on the pilaster face of Late-style units
+      if (style === 2 && f === 0 && hash(useedU + 21) < 0.5) {
+        const [t0x, t0z] = P(a + 0.04, -0.082), [t1x, t1z] = P(b - 0.04, -0.082);
+        tileB.wall(t0x, t0z, t1x, t1z, y0 + 0.5, y0 + 1.7, nx, nz, [0, 0, (b - a - 0.08) / 0.15, 1.2 / 0.15]);
+      }
+    }
+    // --- laundry pole poking out of a top-floor window (a few units)
+    if (f === floors - 1 && hash(useed * 11.3) < 0.12 && n > 0) {
+      const wx = wins[Math.floor(hash(useed * 2.3) * n)] + ww / 2;
+      const yP = yS + wh * 0.62;
+      const [ax, az] = P(wx, 0.1), [bx, bz] = P(wx, -1.7);
+      propB.setColor('#b9a66a');
+      const L = 1.8, segs = 1;
+      void segs;
+      // bamboo pole: thin box along the outward normal
+      const mx2 = (ax + bx) / 2, mz2 = (az + bz) / 2;
+      propB.box(mx2, yP, mz2, 0.04, L, 0.04, e.rx, e.rz);
+      const cols = ['#f2f2f2', '#1d4ed8', '#d62828', '#f4a261', '#2a9d8f', '#e9e9e9', '#333'];
+      for (let c = 0; c < 4; c++) {
+        const t = 0.3 + c * 0.35;
+        const [cx2, cz2] = P(wx, -t);
+        propB.setColor(cols[Math.floor(hash(useed + c * 3.7) * cols.length)]);
+        const cw = 0.3, chh = 0.35 + hash(useed + c) * 0.3;
+        // hanging garment: a vertical quad across the pole, both faces
+        propB.wall(cx2 - e.rx * cw / 2, cz2 - e.rz * cw / 2, cx2 + e.rx * cw / 2, cz2 + e.rz * cw / 2, yP - chh, yP, nx, nz);
+        propB.wall(cx2 - e.rx * cw / 2, cz2 - e.rz * cw / 2, cx2 + e.rx * cw / 2, cz2 + e.rz * cw / 2, yP - chh, yP, -nx, -nz);
+      }
+    }
+    void W;
+  }
+
+  /**
+   * Ground-floor shopfront on the inset line: the painted transom band from the shop atlas on top, plaster
+   * reveals, then either a glazed aluminium/timber shopfront or an open front under a roller-shutter
+   * housing, with an interior-mapped shop (shelves, counter, tube-lit ceiling) in parallax behind.
+   */
+  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number) {
+    const entry = SHOPS[shop];
+    const TB = 0.62;
+    const yT = CEIL - TB;
+    const nx = e.nx, nz = e.nz;
+    const [u0, v0, u1, v1] = tileUV(shop % 8, Math.floor(shop / 8), 8, 4);
+    const fa = (c0 - s0) / w, fb = (c0 - s0 + (c1 - c0)) / w;
+    const [q0x, q0z] = P(c0, D), [q1x, q1z] = P(c1, D);
+    shopB.wall(q0x, q0z, q1x, q1z, yT, CEIL, nx, nz, [u0 + (u1 - u0) * fa, v1 - (v1 - v0) * (92 / 512), u0 + (u1 - u0) * fb, v1]);
+    const pier = 0.16;
+    const a = c0 + pier, b = c1 - pier;
+    if (b - a < 0.6) return;
+    const wallC = new THREE.Color('#e4dccb').multiplyScalar(0.92 + hash(useed * 3.3) * 0.08);
+    plasterB.setColor(wallC);
+    {
+      const [p0x, p0z] = P(c0, D), [p1x, p1z] = P(a, D);
+      plasterB.wall(p0x, p0z, p1x, p1z, 0, yT, nx, nz);
+      const [p2x, p2z] = P(b, D), [p3x, p3z] = P(c1, D);
+      plasterB.wall(p2x, p2z, p3x, p3z, 0, yT, nx, nz);
+    }
+    const H = yT - FLOOR_Y;
+    const OW = b - a;
+    const open = ['kopitiam', 'restaurant', 'provision', 'herbs', 'hardware', 'joss', 'bakkwa', 'souvenir'].includes(entry.front);
+    const code = new THREE.Color((shop + hash(useed * 8.1) * 0.99) / 64, OW / 8, H / 8);
+    const [g0x, g0z] = P(a, D + (open ? 0.05 : 0.02)), [g1x, g1z] = P(b, D + (open ? 0.05 : 0.02));
+    if (open) {
+      openShopB.setColor(code);
+      openShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y, yT, nx, nz, [0, 0, OW, H]);
+      // roller-shutter housing and guide rails
+      propB.setColor('#7d8286');
+      const [hx, hz] = P((a + b) / 2, D - 0.13);
+      propB.box(hx, yT - 0.05, hz, OW + 0.1, 0.26, 0.34, e.rx, e.rz);
+      propB.setColor('#5f6468');
+      for (const s of [a + 0.03, b - 0.03]) {
+        const [rx2, rz2] = P(s, D - 0.03);
+        propB.box(rx2, FLOOR_Y, rz2, 0.06, 0.06, H, e.rx, e.rz);
+      }
+      // bare tube light just inside the opening
+      const [lx, lz] = P((a + b) / 2, D + 0.4);
+      tubeB.setColor('#ffffff');
+      tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
+    } else {
+      // glazed shopfront: kick plate, glass, mullions, door rails
+      const alu = hash(useed * 5.5) < 0.55;
+      const fc = alu ? '#a9adb0' : '#3f2c1e';
+      plasterB.setColor(alu ? '#5b5f62' : '#4a3424');
+      const [k0x, k0z] = P(a, D), [k1x, k1z] = P(b, D);
+      plasterB.wall(k0x, k0z, k1x, k1z, FLOOR_Y - 0.04, FLOOR_Y + 0.3, nx, nz);
+      glassShopB.setColor(code);
+      glassShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y + 0.3, yT, nx, nz, [0, 0.3, OW, H]);
+      propB.setColor(fc);
+      const nm = Math.max(1, Math.round(OW / 1.25));
+      for (let i = 0; i <= nm; i++) {
+        const s = a + (OW * i) / nm + (i === 0 ? 0.03 : i === nm ? -0.03 : 0);
+        const [mx2, mz2] = P(s, D - 0.03);
+        propB.box(mx2, FLOOR_Y + 0.3, mz2, 0.06, 0.08, H - 0.3, e.rx, e.rz);
+      }
+      const [tx, tz] = P((a + b) / 2, D - 0.03);
+      propB.box(tx, yT - 0.06, tz, OW, 0.08, 0.06, e.rx, e.rz);
+      propB.box(tx, FLOOR_Y + 2.15, tz, OW, 0.07, 0.05, e.rx, e.rz);
+      // door push bar in the middle bay
+      propB.setColor('#c9ccce');
+      const [dx2, dz2] = P((a + b) / 2 + 0.12, D - 0.1);
+      propB.box(dx2, FLOOR_Y + 0.95, dz2, 0.03, 0.03, 0.5, e.rx, e.rz);
+    }
+    if (D <= 0) return;
+    // --- five-foot-way ceiling: tube light, conduit, the odd CCTV dome and wall lamp
+    const tl = hash(useed * 2.7);
+    const [lx, lz] = P(s0 + w / 2, D * 0.55);
+    propB.setColor('#e8e8e4');
+    propB.box(lx, CEIL - 0.07, lz, 1.24, 0.12, 0.05, e.rx, e.rz);
+    tubeB.setColor('#ffffff');
+    tubeB.box(lx, CEIL - 0.1, lz, 1.18, 0.05, 0.03, e.rx, e.rz);
+    // surface conduit running along the ceiling edge and down beside the door
+    propB.setColor('#c9c6bd');
+    const [cx2, cz2] = P(s0 + w / 2, D - 0.05);
+    propB.box(cx2, CEIL - 0.04, cz2, w, 0.03, 0.03, e.rx, e.rz);
+    if (tl < 0.5) {
+      const [vx2, vz2] = P(c0 + 0.08, D - 0.05);
+      propB.box(vx2, 1.1, vz2, 0.03, 0.03, CEIL - 1.1, e.rx, e.rz);
+      propB.setColor('#9a978e');
+      propB.box(vx2, 1.0, vz2, 0.12, 0.06, 0.16, e.rx, e.rz); // switch / meter box
+    }
+    if (tl > 0.75) {
+      const [ccx, ccz] = P(c1 - 0.25, D - 0.25);
+      propB.setColor('#f0f0f0');
+      propB.lathe(ccx, ccz, [[0.0, CEIL - 0.16], [0.06, CEIL - 0.14], [0.07, CEIL - 0.06], [0.07, CEIL]], 8, 0, false);
+      propB.setColor('#1c1c1c');
+      propB.lathe(ccx, ccz, [[0.0, CEIL - 0.17], [0.045, CEIL - 0.15]], 8, 0, false);
+    } else if (tl > 0.6) {
+      // bracket lamp on the pier
+      const [bx2, bz2] = P(c0 + 0.08, D - 0.12);
+      propB.setColor('#2b2b2b');
+      propB.box(bx2, 2.6, bz2, 0.1, 0.2, 0.12, e.rx, e.rz);
+      tubeB.setColor('#ffe2a8');
+      tubeB.lathe(bx2, bz2, [[0.06, 2.42], [0.08, 2.5], [0.06, 2.6]], 8);
+    }
+  }
+
+  /** queue one louvre leaf instance between along-positions a..b, at t (negative = proud of the wall) */
+  function leaf(e: Edge, P: (s: number, t?: number) => [number, number], a: number, b: number, ya: number, yb: number, t: number, c: THREE.Color, mirror: boolean) {
+    const [ox, oz] = P(mirror ? b : a, t);
+    const w = (b - a) * (mirror ? -1 : 1);
+    const m = new THREE.Matrix4().set(
+      e.rx * w, 0, -e.nx * 0 + e.nx, ox,
+      0, yb - ya, 0, ya,
+      e.rz * w, 0, e.nz, oz,
+      0, 0, 0, 1
+    );
+    leaves.push({ m, c: c.clone(), x: ox, z: oz });
+  }
+
   // ------------------------------------------------------------ prop helpers (hoisted)
   function goodsCard(x: number, z: number, rx: number, rz: number, w: number, h: number, kind: number) {
     const [u0, v0, u1, v1] = tileUV(kind % 8, Math.floor(kind / 8), 8, 2);
     // goods tiles are painted 256x256 with the item standing on the bottom edge
     goodsB.wall(x - rx * (w / 2), z - rz * (w / 2), x + rx * (w / 2), z + rz * (w / 2), FLOOR_Y, FLOOR_Y + h, -rz, rx, [u0, v0, u1, v1]);
+  }
+  /** chrome garment rail with hanging t-shirts / fabric bolts / souvenir fans, each a separate panel */
+  function garmentRack(x: number, z: number, rx: number, rz: number, nx: number, nz: number, w: number, h: number, kind: number, seed: number) {
+    const top = FLOOR_Y + Math.min(1.75, h);
+    propB.setColor('#b8bcbf');
+    for (const sd of [-1, 1]) propB.lathe(x + rx * sd * (w / 2), z + rz * sd * (w / 2), [[0.02, FLOOR_Y], [0.02, top]], 5, 0, false);
+    propB.box(x, top - 0.02, z, w, 0.03, 0.03, rx, rz);
+    propB.setColor('#7d8286');
+    for (const sd of [-1, 1]) propB.box(x + rx * sd * (w / 2), FLOOR_Y, z + rz * sd * (w / 2), 0.05, 0.45, 0.03, rx, rz);
+    const pal = kind === 4 ? ['#b23a48', '#d4af37', '#1f6f8b', '#6d1a36', '#f4a261', '#2a9d8f', '#e9c46a'] : ['#c8102e', '#f2f2f2', '#1d4ed8', '#16a34a', '#111111', '#ffd34d', '#f4a261', '#9aa0a6'];
+    const n = Math.max(4, Math.round(w / 0.09));
+    for (let i = 0; i < n; i++) {
+      const t = -w / 2 + 0.06 + ((w - 0.12) * (i + 0.5)) / n;
+      const cx = x + rx * t, cz = z + rz * t;
+      const c = new THREE.Color(pal[Math.floor(hash(seed * 3.1 + i * 1.7) * pal.length)]).multiplyScalar(0.85 + hash(seed + i) * 0.2);
+      propB.setColor(c);
+      const gw = kind === 4 ? 0.32 : 0.46, gh = kind === 4 ? Math.min(1.4, h * 0.85) : 0.62;
+      const sk = (hash(seed * 7.7 + i) - 0.5) * 0.12; // slight swing
+      // hanging panel perpendicular to the rail (seen edge-on from the street, face-on along the walkway)
+      const ax = cx - nx * (gw / 2) + rx * sk, az = cz - nz * (gw / 2) + rz * sk;
+      const bx = cx + nx * (gw / 2), bz = cz + nz * (gw / 2);
+      propB.wall(ax, az, bx, bz, top - 0.04 - gh, top - 0.04, rx, rz);
+      propB.wall(ax, az, bx, bz, top - 0.04 - gh, top - 0.04, -rx, -rz);
+      if (kind !== 4) {
+        // sleeves
+        propB.wall(ax - nx * 0.1, az - nz * 0.1, ax, az, top - 0.26, top - 0.06, rx, rz);
+        propB.wall(bx, bz, bx + nx * 0.1, bz + nz * 0.1, top - 0.26, top - 0.06, rx, rz);
+      }
+    }
+  }
+  /** tiered timber stand of sacks / fruit crates */
+  function produceStand(x: number, z: number, rx: number, rz: number, w: number, kind: number, seed: number) {
+    propB.setColor('#6b4a2e');
+    propB.box(x, FLOOR_Y, z, w, 0.7, 0.45, rx, rz);
+    propB.box(x - rz * 0.2, FLOOR_Y + 0.45, z + rx * 0.2, w, 0.35, 0.3, rx, rz);
+    const n = Math.max(2, Math.round(w / 0.4));
+    for (let tier = 0; tier < 2; tier++)
+      for (let i = 0; i < n; i++) {
+        const t = -w / 2 + (w * (i + 0.5)) / n;
+        const off = tier === 0 ? -0.15 : 0.2;
+        const cx = x + rx * t - rz * off, cz = z + rz * t + rx * off;
+        const y = FLOOR_Y + (tier === 0 ? 0.45 : 0.75);
+        if (kind === 2) {
+          propB.setColor(['#d8c7a0', '#c9b58a', '#e3d6b5'][Math.floor(hash(seed + i + tier * 9) * 3)]);
+          propB.lathe(cx, cz, [[0.14, y], [0.17, y + 0.12], [0.15, y + 0.3], [0.1, y + 0.36]], 7, hash(seed + i), false);
+          propB.setColor(['#7a3e1f', '#c97b2a', '#e6c35c', '#3a2a1a', '#a33a2a'][Math.floor(hash(seed * 2 + i + tier * 5) * 5)]);
+          propB.lathe(cx, cz, [[0.1, y + 0.33], [0.06, y + 0.38], [0.0, y + 0.39]], 7, 0, false);
+        } else {
+          propB.setColor('#a07a4a');
+          propB.box(cx, y, cz, w / n - 0.04, 0.3, 0.14, rx, rz);
+          const fc = ['#e63946', '#f4a261', '#e9c46a', '#6a994e', '#f77f00'][Math.floor(hash(seed + i * 2.3 + tier) * 5)];
+          propB.setColor(fc);
+          for (let q = 0; q < 3; q++) propB.lathe(cx + rx * (q - 1) * 0.09, cz + rz * (q - 1) * 0.09, [[0.0, y + 0.1], [0.05, y + 0.14], [0.045, y + 0.19], [0.0, y + 0.21]], 6, 0, false);
+        }
+      }
   }
   function potPlant(x: number, y: number, z: number, size: number, seed: number) {
     const pot = ['#a8542f', '#3a3a3a', '#d8cfbd', '#2f4f6a', '#7a5230', '#b9b3a6'][Math.floor(hash(seed * 1.1) * 6)];
@@ -1189,6 +1664,7 @@ export function buildShophouseLayer(
   };
   /** Called by the engine every few frames with the camera position. */
   group.userData.updateLod = (x: number, z: number) => {
+    pollNight();
     for (const c of farChunks) {
       const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ);
       c.m.visible = dx * dx + dz * dz < c.far * c.far;
@@ -1197,16 +1673,56 @@ export function buildShophouseLayer(
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
   add(shopB, std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 }), false, false, 'shopfronts');
   add(signB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 }), false, false, 'signs');
-  add(upperB, weatherMaterial(std({ map: atl.upper }), { grime: 0, streaks: 1.4 }), false, true, 'upper');
+  add(upperB, plasterize(std({ map: atl.upper }), { detail: 0.6, base: 0 }), false, true, 'upper');
   add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
-  add(plasterB, weatherMaterial(std({ vertexColors: true })), true, true, 'plaster', 0, 160); // ~250k triangles, casts shadows
+  const plasterMat = plasterize(std({ vertexColors: true }));
+  add(plasterB, plasterMat, true, true, 'plaster', 0, 160); // casts shadows
+  add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
+  const shopAtlas = shopInteriorAtlas(SHOPS);
+  add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 160);
+  add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas }), true, false, 'shop-glass', 0, 160);
+  add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false }), true, false, 'shop-open', 0, 160);
+  add(tileB, std({ map: peranakanTiles(), roughness: 0.25 }), false, false, 'tiles', 90, 128);
+  add(tubeB, std({ vertexColors: true, emissive: new THREE.Color('#fff6e8'), emissiveIntensity: 1.6 }), true, false, 'tubes', 90, 128);
+  // louvred shutter leaves: one instanced mesh per ground cell, hidden past LEAF_FAR (the dark
+  // backing plate behind each closed pair carries the read at distance)
+  {
+    const geo = louvreLeafGeometry(16);
+    const mat = std({ roughness: 0.72, side: THREE.DoubleSide });
+    const LCELL = 96;
+    const cells = new Map<number, typeof leaves>();
+    for (const l of leaves) {
+      const k = Math.floor(l.x / LCELL) * 4096 + Math.floor(l.z / LCELL);
+      let a = cells.get(k);
+      if (!a) cells.set(k, (a = []));
+      a.push(l);
+    }
+    for (const list of cells.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      list.forEach((l, i) => {
+        im.setMatrixAt(i, l.m);
+        im.setColorAt(i, l.c);
+        minX = Math.min(minX, l.x); maxX = Math.max(maxX, l.x); minZ = Math.min(minZ, l.z); maxZ = Math.max(maxZ, l.z);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.name = 'shutter-leaves';
+      im.castShadow = false;
+      im.receiveShadow = true;
+      im.matrixAutoUpdate = false;
+      group.add(im);
+      farChunks.push({ m: im, minX, maxX, minZ, maxZ, far: 60 });
+    }
+  }
   const propMat = std({ vertexColors: true, roughness: 0.7 });
   add(propB, propMat, true, false, 'props', 110, 96); // ~300k triangles of street furniture
   add(acB, propMat, true, false, 'ac-units');
   add(detailB, std({ map: atl.details, roughness: 0.75 }), false, false, 'details');
   add(lanternB, std({ vertexColors: true, emissive: new THREE.Color('#ff3b1f'), emissiveIntensity: 0.35, roughness: 0.6 }), true, false, 'lanterns');
-  add(roofTileB, weatherMaterial(std({ map: roofTex, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 }), false, true, 'roof');
+  add(roofTileB, weatherMaterial(clayRoofMaterial(), { grime: 0, streaks: 0, blotch: 1.6 }), false, true, 'roof');
   add(roofFlatB, std({ color: '#9a9a96' }), false, true, 'roof-flat');
   scene.add(group);
 

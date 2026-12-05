@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROAD_Y, islandKerbTexture, type RoadLike } from './streetscape';
+import { buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 
 // Roadside greenery for the main roads, as seen on Street View:
 //  - raised kerbed median planters (black/white kerb, clipped hedge, red ixora) where a road
@@ -164,27 +165,13 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   const kerbTex = islandKerbTexture();
   const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8 });
   const soilMat = new THREE.MeshStandardMaterial({ color: '#4a3c2e', roughness: 1 });
-  const hedgeTex = canvasTex(128, 128, (ctx) => {
-    ctx.fillStyle = '#3d6428';
-    ctx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 1400; i++) {
-      const h = hash(i * 1.37);
-      const g = 70 + Math.floor(hash(i * 2.11) * 80);
-      ctx.fillStyle = `rgb(${Math.floor(g * 0.45)},${g},${Math.floor(g * 0.3)})`;
-      ctx.beginPath();
-      ctx.ellipse(hash(i * 3.3) * 128, h * 128, 2 + hash(i * 5.1) * 3, 1.2 + hash(i * 7.7) * 2, hash(i) * 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-  const hedgeMat = new THREE.MeshStandardMaterial({ map: hedgeTex, roughness: 0.9 });
-  const ixLeafMat = new THREE.MeshStandardMaterial({ color: '#2f5524', roughness: 0.85, flatShading: true });
-  const ixFlowerMat = new THREE.MeshStandardMaterial({ color: '#d63a26', roughness: 0.7, flatShading: true });
-
+  const shrubMat = leafCardMaterial('/textures/foliage/shrub_atlas.png');
+  // dark understorey under the clumps so no soil shows through between cards
+  const underMat = new THREE.MeshStandardMaterial({ color: '#243a1a', roughness: 1 });
   const kerbG: THREE.BufferGeometry[] = [];
   const soilG: THREE.BufferGeometry[] = [];
   const hedgeG: THREE.BufferGeometry[] = [];
-  const leafG: THREE.BufferGeometry[] = [];
-  const flowerG: THREE.BufferGeometry[] = [];
+  const shrubG: THREE.BufferGeometry[] = [];
   const KH = 0.32; // kerb height above the carriageway
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, yaw: number, uvLen = 0) => {
     const g = new THREE.BoxGeometry(w, h, d);
@@ -224,28 +211,20 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
       }
       soilG.push(box(w - 0.38, 0.06, len, mx, ROAD_Y + KH - 0.06, mz, yaw));
       const hw = Math.max(0.6, w - 0.9);
-      hedgeG.push(box(hw, 0.62, len, mx, ROAD_Y + KH + 0.27, mz, yaw));
-      // red ixora clumps: along both edges on wide planters, poking out of the hedge on narrow ones
+      hedgeG.push(box(hw, 0.36, len, mx, ROAD_Y + KH + 0.12, mz, yaw));
+      // clipped shrub clumps (tea / mock-orange) down the middle, red ixora along the edges
       along += len;
-      if (along >= 1.7) {
-        along -= 1.7;
-        const h = hash(mx * 1.7 + mz * 3.1);
-        const spots = w >= 1.9 ? [-1, 1].map((sd) => sd * (w / 2 - 0.35)) : [(h - 0.5) * 0.5];
-        for (const so of spots) {
-          const x = mx + nx * so, z = mz + nz * so;
-          const y = w >= 1.9 ? ROAD_Y + KH + 0.15 : ROAD_Y + KH + 0.6;
-          const r = 0.34 + h * 0.1;
-          const lf = new THREE.IcosahedronGeometry(r, 0);
-          lf.scale(1.25, 0.7, 1.1);
-          lf.translate(x, y, z);
-          leafG.push(lf);
-          for (let k = 0; k < 3; k++) {
-            const fl = new THREE.IcosahedronGeometry(0.11 + hash(h + k) * 0.05, 0);
-            const ang = h * 6 + k * 2.1;
-            fl.translate(x + Math.cos(ang) * r * 0.6, y + r * 0.45, z + Math.sin(ang) * r * 0.6);
-            flowerG.push(fl);
-          }
-        }
+      while (along >= 0.62) {
+        along -= 0.62;
+        const px = b.x - Math.sin(yaw) * along, pz = b.z - Math.cos(yaw) * along;
+        const h = hash(px * 1.7 + pz * 3.1);
+        const across = w >= 1.9 ? [-(hw / 2 - 0.3), 0, hw / 2 - 0.3] : [(h - 0.5) * 0.3];
+        across.forEach((so, k) => {
+          const x = px + nx * so, z = pz + nz * so;
+          const edge = across.length > 1 && k !== 1;
+          const flowers = edge ? hash(h * 13 + k) < 0.75 : hash(h * 7 + k) < 0.2;
+          shrubG.push(shrubClump(x, ROAD_Y + KH + 0.05, z, 0.42 + h * 0.08, edge ? 0.62 : 0.78 + h * 0.1, h * 97 + k, flowers, yaw));
+        });
       }
     }
     // end caps (kerb noses)
@@ -267,72 +246,11 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   };
   add(kerbG, kerbMat, false);
   add(soilG, soilMat, false);
-  add(hedgeG, hedgeMat, true);
-  add(leafG, ixLeafMat, false);
-  add(flowerG, ixFlowerMat, false);
+  add(hedgeG, underMat, false);
+  add(shrubG, shrubMat, true);
 }
 
 // ---------------------------------------------------------------- trees
-
-/** One rain-tree variant: bark, leaf cards and a dark inner canopy fill, in tree-local space. */
-function treeVariant(seed: number) {
-  const bark: THREE.BufferGeometry[] = [];
-  const cards: THREE.BufferGeometry[] = [];
-  const fill: THREE.BufferGeometry[] = [];
-  const trunkH = 2.6 + hash(seed) * 0.8;
-  const trunk = new THREE.CylinderGeometry(0.22, 0.34, trunkH, 8);
-  trunk.translate(0, trunkH / 2, 0);
-  bark.push(trunk);
-  const limbs = 4 + Math.floor(hash(seed + 1) * 2);
-  const tips: [number, number, number][] = [];
-  for (let i = 0; i < limbs; i++) {
-    const ang = (i / limbs) * Math.PI * 2 + hash(seed + i) * 0.8;
-    const out = 2.2 + hash(seed + i * 3) * 1.2;
-    const up = 2.4 + hash(seed + i * 5) * 1.0;
-    const len = Math.hypot(out, up);
-    const limb = new THREE.CylinderGeometry(0.07, 0.15, len, 6);
-    limb.translate(0, len / 2, 0);
-    limb.rotateZ(-Math.atan2(out, up));
-    limb.rotateY(-ang);
-    limb.translate(0, trunkH - 0.2, 0);
-    bark.push(limb);
-    tips.push([Math.cos(ang) * out, trunkH - 0.2 + up, Math.sin(ang) * out]);
-  }
-  // umbrella canopy: leaf cards on a flattened dome, densest at the rim
-  const R = 4.6, top = trunkH + 4.4;
-  const n = 56;
-  for (let i = 0; i < n; i++) {
-    const h1 = hash(seed * 13 + i), h2 = hash(seed * 7 + i * 1.3);
-    const ang = i * 2.39996 + h1;
-    const rr = R * Math.sqrt(0.15 + 0.85 * ((i + 0.5) / n));
-    const y = top - 1.9 * (rr / R) ** 2 + (h2 - 0.5) * 0.6;
-    const size = 2.0 + h2 * 1.3;
-    const c = new THREE.PlaneGeometry(size, size * 0.8);
-    c.rotateX(-Math.PI / 2 + (h1 - 0.5) * 0.9);
-    c.rotateY(ang + h2 * 2);
-    c.translate(Math.cos(ang) * rr, y, Math.sin(ang) * rr);
-    cards.push(c);
-    if (i % 3 === 0) {
-      const v = new THREE.PlaneGeometry(size, size * 0.7);
-      v.rotateY(ang);
-      v.translate(Math.cos(ang) * rr * 0.9, y - 0.5, Math.sin(ang) * rr * 0.9);
-      cards.push(v);
-    }
-  }
-  // inner fill so the crown reads solid from below and at distance
-  for (const [tx, ty, tz] of tips) {
-    const b = new THREE.IcosahedronGeometry(1.05, 1);
-    b.scale(1.2, 0.5, 1.2);
-    b.translate(tx * 1.0, ty + 0.8, tz * 1.0);
-    fill.push(b);
-  }
-  const top0 = new THREE.IcosahedronGeometry(1.9, 1);
-  top0.scale(1.25, 0.4, 1.25);
-  top0.translate(0, top - 0.9, 0);
-  fill.push(top0);
-  const m = (gs: THREE.BufferGeometry[]) => mergeGeometries(gs.map((g) => g.toNonIndexed()), false)!;
-  return { bark: m(bark), cards: m(cards), fill: m(fill) };
-}
 
 function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number][]) {
   const car = o.roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
@@ -361,12 +279,12 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
         let clear = 2.4;
         for (const c of [3.2, 4.0, 5.0]) if (!o.insideBuilding(x, z, c)) clear = c;
         const h = hash(x * 0.37 + z * 1.13);
-        placed.push({ x, z, s: 0.85 + h * 0.3, sx: Math.min(1.15, (clear + 0.9) / 4.6), yaw: h * 6.28, v: Math.floor(hash(h * 91) * 3) });
+        placed.push({ x, z, s: 0.85 + h * 0.3, sx: Math.min(1.15, (clear + 0.9) / 4.6), yaw: h * 6.28, v: Math.floor(hash(h * 91) * 4) });
       }
     }
   }
   if (!placed.length) return;
-  const fillMat = new THREE.MeshStandardMaterial({ color: '#557a36', roughness: 0.95 });
+  const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#e8f0d8');
   const grateMat = new THREE.MeshStandardMaterial({
     map: canvasTex(64, 64, (ctx) => {
       ctx.fillStyle = '#9a958c';
@@ -385,17 +303,22 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  const variants = [0, 1, 2].map((v) => treeVariant(v * 17 + 3));
+  // three rain-tree variants and one angsana
+  const variants = [
+    buildStreetTree(3, 'rain'),
+    buildStreetTree(20, 'rain'),
+    buildStreetTree(37, 'rain'),
+    buildStreetTree(54, 'angsana'),
+  ];
   const mat = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  for (let v = 0; v < 3; v++) {
+  for (let v = 0; v < variants.length; v++) {
     const list = placed.filter((p) => p.v === v);
     if (!list.length) continue;
     const parts: [THREE.BufferGeometry, THREE.Material, boolean][] = [
       [variants[v].bark, o.barkMat, true],
-      [variants[v].cards, o.leafMat, true],
-      [variants[v].fill, fillMat, true],
+      [variants[v].leaves, leafMat, true],
     ];
     for (const [g, m, cast] of parts) {
       const im = new THREE.InstancedMesh(g, m, list.length);

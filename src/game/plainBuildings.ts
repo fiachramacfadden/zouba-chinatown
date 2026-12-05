@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { weatherMaterial } from './shopfrontArt';
+import { plasterize } from './facadeKit';
 import { makeRoofTiles } from './shophouses';
 
 // Procedural stand-ins for the low-rise blocks that are not shophouse rows. Up close the Google
@@ -585,6 +586,31 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
           }
       }
       if (style === 'hdb') for (let f = 1; f <= floors; f++) slab(GH + f * FH - FH + 0.05, 0.25, 0.25, trim);
+      // street clutter on the upper storeys: thin string courses, AC condensers on brackets, downpipes
+      if (style !== 'market' && style !== 'temple' && floors > 0) {
+        if (style !== 'colonial' && style !== 'hdb') for (let f = 1; f < floors; f++) slab(GH + f * FH + 0.04, 0.07, 0.08, trim.clone().multiplyScalar(1.06));
+        const props = B('plaster');
+        for (let k = 0; k < bays; k++)
+          for (let f = 0; f < floors; f++) {
+            if (hash(seed * 5.3 + k * 2.1 + f * 7.9 + i * 3.3) > (style === 'hdb' || style === 'modern' ? 0.22 : 0.1)) continue;
+            const t = k * bw + bw * (hash(seed + k + f) < 0.5 ? 0.18 : 0.82);
+            const y = GH + f * FH + 0.35;
+            const c = P(t, y, 0.3);
+            const ux = dx * 0.41, uz = dz * 0.41, ox = nx * 0.17, oz = nz * 0.17;
+            const base = [[c[0] - ux - ox, c[2] - uz - oz], [c[0] + ux - ox, c[2] + uz - oz], [c[0] + ux + ox, c[2] + uz + oz], [c[0] - ux + ox, c[2] - uz + oz]];
+            props.prism(base, y, y + 0.56, new THREE.Color('#d9dbd8'));
+            // fan grille
+            const g0 = P(t - 0.2, y + 0.08, 0.475), g1 = P(t + 0.16, y + 0.48, 0.475);
+            props.quad([g0[0], g0[1], g0[2]], [g0[0], g1[1], g0[2]], [g1[0], g1[1], g1[2]], [g1[0], g0[1], g1[2]], [0, 0], [0, 1], [1, 1], [1, 0], new THREE.Color('#4e5357'));
+            // bracket
+            const bc = P(t, y - 0.04, 0.3);
+            props.prism([[bc[0] - ux - ox, bc[2] - uz - oz], [bc[0] + ux - ox, bc[2] + uz - oz], [bc[0] + ux + ox, bc[2] + uz + oz], [bc[0] - ux + ox, bc[2] - uz + oz]], y - 0.05, y, new THREE.Color('#7c8083'));
+          }
+        if (len > 8 && hash(seed + i * 1.7) < 0.6) {
+          const d0 = P(0.35, 0, 0.06);
+          props.prism([[d0[0] - 0.05, d0[2] - 0.05], [d0[0] + 0.05, d0[2] - 0.05], [d0[0] + 0.05, d0[2] + 0.05], [d0[0] - 0.05, d0[2] + 0.05]], 0, wallTop, new THREE.Color('#6a6e6b'));
+        }
+      }
       if (style === 'inst' || b.podium) slab(top, 0.35, 0.3, trim);
       if (style === 'market' && hip) {
         // free-standing columns along the open sides, under the eaves
@@ -686,12 +712,12 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
   const matFor = (k: string): THREE.Material => {
     if (mats.has(k)) return mats.get(k)!;
     let m: THREE.Material;
-    if (k === 'plaster') m = weatherMaterial(std({ vertexColors: true }));
+    if (k === 'plaster') m = plasterize(std({ vertexColors: true }), { floor0: 4.2, storey: 3.4 });
     else if (k === 'roofTile') m = weatherMaterial(std({ map: makeRoofTiles(), vertexColors: true, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 });
     else if (k === 'roofFlat') m = std({ vertexColors: true });
     else if (k.startsWith('shop') || k === 'lobby' || k === 'mosaic' || k === 'marketBay')
       m = weatherMaterial(std({ map: T[k], vertexColors: true, emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'mosaic' ? 0.05 : 0.18 }), { grime: 0.4, streaks: 0 });
-    else m = weatherMaterial(std({ map: T[k], vertexColors: true }), { grime: 0.6, streaks: 1.1 });
+    else m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });
     mats.set(k, m);
     return m;
   };

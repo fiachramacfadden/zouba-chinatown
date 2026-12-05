@@ -1,0 +1,1378 @@
+// Singapore street cars on the lofted body system (carBody.ts): the ComfortDelGro Toyota Prius
+// (XW50) taxi, private saloons and SUVs, and the SPF Fast Response Car. Each style has a body
+// spec (side profile, beltline, plan shape), a region map (where the glass, frames and pillars
+// are), and drawn layers (shut lines, handles, lamps, grilles, badges and livery).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  TA, TB, bake, bodyMaterial, loftGeometry, makeLayer, makeShape, ormStyle,
+  type BakedTextures, type BodyShape, type BodySpec, type Layer, type Orm, type Region,
+} from './carBody';
+
+export type ModelStyle = 'prius' | 'sedan' | 'suv';
+export type ModelLivery = 'cdg' | 'cdg_yellow' | 'private' | 'police';
+
+// ---------------------------------------------------------------- shared helpers
+
+const PAINT_ORM: Orm = [1, 0.32, 0.45];
+const GLASS_ORM: Orm = [1, 0.03, 0.1];
+const BLACK_ORM: Orm = [0.85, 0.22, 0];
+const RUBBER_ORM: Orm = [0, 0.85, 0];
+const CHROME_ORM: Orm = [1, 0.12, 1];
+const LENS_ORM: Orm = [1, 0.05, 0.3];
+const VINYL_ORM: Orm = [0.9, 0.3, 0.05];
+const GAP_ORM: Orm = [0, 0.7, 0];
+
+const rgb = (hex: string): [number, number, number] => {
+  const c = new THREE.Color(hex);
+  c.convertLinearToSRGB();
+  return [c.r, c.g, c.b];
+};
+const PAINT: Region = { rgb: [1, 1, 1], a: 0, orm: PAINT_ORM };
+const GLASS: Region = { rgb: rgb('#0a0e12'), a: 1, orm: GLASS_ORM };
+const BLACK: Region = { rgb: rgb('#0a0b0c'), a: 1, orm: BLACK_ORM };
+const UNDER: Region = { rgb: rgb('#070707'), a: 1, orm: RUBBER_ORM };
+const GLASS_IN: Region & { glass: boolean } = { ...GLASS, glass: true };
+
+type Ctx = CanvasRenderingContext2D;
+type Pass = 'color' | 'orm' | 'emissive';
+
+function poly(ctx: Ctx, pts: [number, number][], close = true) {
+  ctx.beginPath();
+  pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
+  if (close) ctx.closePath();
+}
+
+/** Smooth closed outline through points (Catmull-Rom as Bezier segments). */
+function smoothPath(ctx: Ctx, pts: [number, number][], close = true) {
+  const n = pts.length;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  const P = (i: number) => pts[close ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  for (let i = 0; i < (close ? n : n - 1); i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+  if (close) ctx.closePath();
+}
+
+/** Text in a metric, y-up layer: (a, b) is the anchor, size is the em height in metres. */
+function text(ctx: Ctx, s: string, a: number, b: number, size: number, font: string, opts: { align?: CanvasTextAlign; base?: CanvasTextBaseline; maxW?: number; italic?: boolean } = {}) {
+  const m = ctx.getTransform();
+  const ppm = Math.abs(m.a);
+  ctx.save();
+  ctx.translate(a, b);
+  ctx.scale(1 / ppm, -1 / ppm);
+  if (opts.italic) ctx.transform(1, 0, -0.18, 1, 0, 0);
+  ctx.font = font.replace('$', `${Math.round(size * ppm)}px`);
+  ctx.textAlign = opts.align ?? 'left';
+  ctx.textBaseline = opts.base ?? 'alphabetic';
+  ctx.fillText(s, 0, 0, opts.maxW ? opts.maxW * ppm : undefined);
+  const w = ctx.measureText(s).width / ppm;
+  ctx.restore();
+  return Math.min(w, opts.maxW ?? w);
+}
+
+/** Thin dark shut line with a faint highlight on its lower/rear lip. */
+function gap(ctx: Ctx, pass: Pass, pts: [number, number][], smooth = true, w = 0.005) {
+  if (pass === 'emissive') return;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  if (pass === 'color') {
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = w * 2.2;
+    if (smooth) smoothPath(ctx, pts, false); else poly(ctx, pts, false);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(4,5,6,0.95)';
+  } else ctx.strokeStyle = ormStyle(GAP_ORM);
+  ctx.lineWidth = w;
+  if (smooth) smoothPath(ctx, pts, false); else poly(ctx, pts, false);
+  ctx.stroke();
+}
+
+function fillPass(ctx: Ctx, pass: Pass, color: string | CanvasGradient | CanvasPattern, orm: Orm | null, emissive?: string) {
+  if (pass === 'color') ctx.fillStyle = color;
+  else if (pass === 'orm') {
+    if (!orm) return false;
+    ctx.fillStyle = ormStyle(orm);
+  } else {
+    if (!emissive) {
+      ctx.fillStyle = '#000';
+    } else ctx.fillStyle = emissive;
+  }
+  ctx.fill();
+  return true;
+}
+
+// ---------------------------------------------------------------- body specs
+
+const PRIUS: BodySpec = {
+  zMin: -2.27,
+  zMax: 2.27,
+  top: [[2.27, 0.72], [2.2, 0.765], [2.0, 0.81], [1.7, 0.865], [1.3, 0.925], [0.93, 0.975], [0.5, 1.19], [0.05, 1.4], [-0.15, 1.46], [-0.42, 1.485], [-0.7, 1.47], [-1.0, 1.42], [-1.4, 1.3], [-1.8, 1.16], [-2.05, 1.085], [-2.27, 1.07]],
+  belt: [[2.27, 0.7], [2.15, 0.725], [2.0, 0.76], [1.6, 0.84], [1.2, 0.9], [0.93, 0.935], [0.5, 0.95], [0.0, 0.965], [-0.5, 0.99], [-1.0, 1.025], [-1.5, 1.065], [-1.8, 1.065], [-2.05, 1.04], [-2.27, 1.035]],
+  bot: [[2.27, 0.27], [2.1, 0.21], [1.8, 0.19], [0, 0.18], [-1.9, 0.2], [-2.27, 0.27]],
+  hwBelt: [[2.27, 0.72], [1.8, 0.79], [1.0, 0.805], [0, 0.8], [-1.5, 0.8], [-2.27, 0.77]],
+  hwMax: [[2.27, 0.84], [1.2, 0.875], [0, 0.88], [-1.5, 0.88], [-2.27, 0.85]],
+  yMax: [[2.27, 0.5], [1.5, 0.64], [0, 0.66], [-1.5, 0.74], [-2.27, 0.74]],
+  hwBot: [[2.27, 0.78], [1.5, 0.8], [-1.5, 0.81], [-2.27, 0.8]],
+  nTop: [[2.27, 4], [1.0, 5], [0.7, 3.2], [-1.0, 3.0], [-1.9, 3.4], [-2.27, 4]],
+  planF: { zc: 1.5, n: 2.4 },
+  planR: { zc: -1.92, n: 3.6 },
+  axles: [1.35, -1.35],
+  wheelR: 0.317,
+  archR: 0.385,
+  deform: (z, y) => {
+    if (z > 1.5) {
+      const w = Math.min(1, (z - 1.5) / 0.77) ** 1.6;
+      const d = y - 0.46;
+      return -w * (d > 0 ? 2.1 : 1.4) * d * d;
+    }
+    if (z < -1.9) {
+      const w = Math.min(1, (-1.9 - z) / 0.37) ** 1.4;
+      return w * (y > 0.62 ? 0.42 * (y - 0.62) ** 2 : 0.25 * (0.62 - y) ** 2);
+    }
+    return 0;
+  },
+};
+
+// Hyundai i40 / Corolla Altis class saloon: longer bonnet, upright screen, separate boot.
+const SEDAN: BodySpec = {
+  zMin: -2.35,
+  zMax: 2.35,
+  top: [[2.35, 0.7], [2.25, 0.76], [2.0, 0.81], [1.6, 0.87], [1.2, 0.93], [0.95, 0.96], [0.6, 1.12], [0.25, 1.36], [0.0, 1.42], [-0.5, 1.445], [-0.95, 1.41], [-1.25, 1.3], [-1.6, 1.1], [-1.75, 1.05], [-2.15, 1.04], [-2.35, 1.0]],
+  belt: [[2.35, 0.68], [2.2, 0.72], [2.0, 0.765], [1.6, 0.84], [1.2, 0.9], [0.95, 0.94], [0.0, 0.97], [-1.0, 1.0], [-1.6, 1.01], [-2.0, 1.0], [-2.35, 0.97]],
+  bot: [[2.35, 0.3], [2.15, 0.22], [1.8, 0.2], [0, 0.2], [-2.0, 0.22], [-2.35, 0.32]],
+  hwBelt: [[2.35, 0.74], [1.8, 0.82], [0, 0.83], [-2.0, 0.82], [-2.35, 0.78]],
+  hwMax: [[2.35, 0.86], [1.2, 0.9], [0, 0.905], [-1.5, 0.9], [-2.35, 0.87]],
+  yMax: [[2.35, 0.52], [1.5, 0.66], [0, 0.68], [-2.35, 0.72]],
+  hwBot: [[2.35, 0.8], [0, 0.83], [-2.35, 0.8]],
+  nTop: [[2.35, 4], [1.0, 5], [0.7, 3.2], [-1.2, 3.0], [-1.6, 5], [-2.35, 5]],
+  planF: { zc: 1.65, n: 2.6 },
+  planR: { zc: -1.95, n: 3.2 },
+  axles: [1.4, -1.4],
+  wheelR: 0.33,
+  archR: 0.4,
+  deform: (z, y) => {
+    if (z > 1.65) {
+      const w = Math.min(1, (z - 1.65) / 0.7) ** 1.6;
+      const d = y - 0.48;
+      return -w * (d > 0 ? 1.6 : 1.2) * d * d;
+    }
+    if (z < -1.95) {
+      const w = Math.min(1, (-1.95 - z) / 0.4) ** 1.4;
+      return w * 0.3 * (y - 0.68) ** 2;
+    }
+    return 0;
+  },
+};
+
+// Honda Vezel / Toyota RAV4 class compact SUV: taller, upright tail, chunky arches.
+const SUV: BodySpec = {
+  zMin: -2.25,
+  zMax: 2.25,
+  top: [[2.25, 0.86], [2.15, 0.92], [1.9, 0.98], [1.5, 1.04], [1.1, 1.1], [0.9, 1.13], [0.45, 1.42], [0.2, 1.6], [-0.2, 1.66], [-1.2, 1.65], [-1.8, 1.6], [-2.1, 1.5], [-2.25, 1.4]],
+  belt: [[2.25, 0.84], [2.1, 0.88], [1.8, 0.95], [1.4, 1.03], [1.0, 1.08], [0.0, 1.11], [-1.0, 1.14], [-1.8, 1.17], [-2.25, 1.15]],
+  bot: [[2.25, 0.4], [2.05, 0.3], [1.8, 0.28], [0, 0.28], [-1.9, 0.3], [-2.25, 0.4]],
+  hwBelt: [[2.25, 0.76], [1.8, 0.83], [0, 0.84], [-2.25, 0.8]],
+  hwMax: [[2.25, 0.86], [1.2, 0.91], [0, 0.915], [-1.5, 0.91], [-2.25, 0.88]],
+  yMax: [[2.25, 0.66], [1.5, 0.78], [0, 0.8], [-2.25, 0.84]],
+  hwBot: [[2.25, 0.8], [0, 0.84], [-2.25, 0.8]],
+  nTop: [[2.25, 5], [1.0, 5], [0.6, 3.6], [-1.6, 3.6], [-2.25, 4]],
+  planF: { zc: 1.65, n: 2.8 },
+  planR: { zc: -1.85, n: 3.6 },
+  axles: [1.32, -1.32],
+  wheelR: 0.355,
+  archR: 0.43,
+  deform: (z, y) => {
+    if (z > 1.65) {
+      const w = Math.min(1, (z - 1.65) / 0.6) ** 1.6;
+      const d = y - 0.6;
+      return -w * (d > 0 ? 1.2 : 0.8) * d * d;
+    }
+    if (z < -1.85) {
+      const w = Math.min(1, (-1.85 - z) / 0.4) ** 1.4;
+      return w * 0.18 * Math.max(0, y - 0.9);
+    }
+    return 0;
+  },
+};
+
+export const SPECS: Record<ModelStyle, BodySpec> = { prius: PRIUS, sedan: SEDAN, suv: SUV };
+
+/** Glazing layout per style (z boundaries of the screens, the pillar positions). */
+interface Glazing {
+  tRail: number;
+  cowl: number;
+  screenTop: number;
+  roofRear: number;
+  rearGlassEnd: number;
+  /** DLO: front limit, B pillar centre, rear-door / quarter divider, quarter rear edge at the belt. */
+  dloFront: number;
+  bPillar: number;
+  bW: number;
+  divider: number;
+  dloRear: (y: number) => number;
+  /** Width of the black pillar between the rear door glass and the quarter light. */
+  divW?: number;
+}
+
+const GLAZING: Record<ModelStyle, Glazing> = {
+  prius: { tRail: 0.225, cowl: 0.93, screenTop: 0.08, roofRear: -1.02, rearGlassEnd: -2.0, dloFront: 0.86, bPillar: -0.44, bW: 0.11, divider: -1.3, divW: 0.07, dloRear: (y) => -1.9 + (y - 1.06) * 2.4 },
+  sedan: { tRail: 0.27, cowl: 0.95, screenTop: 0.02, roofRear: -0.98, rearGlassEnd: -1.62, dloFront: 0.88, bPillar: -0.38, bW: 0.1, divider: -1.15, dloRear: (y) => -1.46 + (y - 1.0) * 0.9 },
+  suv: { tRail: 0.27, cowl: 0.9, screenTop: 0.18, roofRear: -1.95, rearGlassEnd: -2.22, dloFront: 0.82, bPillar: -0.36, bW: 0.11, divider: -1.18, dloRear: (y) => -1.88 + (y - 1.14) * 0.6 },
+};
+
+// ---------------------------------------------------------------- regions
+
+function regionFn(style: ModelStyle, shape: BodyShape) {
+  const G = GLAZING[style];
+  const archGap = (z: number, y: number) => {
+    // inner lip of the wheel arch: a dark band just inside the arch edge
+    const ay = shape.archY(z);
+    return ay > 0 && y < ay + 0.001;
+  };
+  return (z: number, t: number, _x: number, y: number, r: number): Region & { glass?: boolean } => {
+    if (t > TB + 0.004) return UNDER;
+    if (t >= TA) {
+      if (t > TB - 0.004 && archGap(z, y)) return UNDER;
+      return PAINT;
+    }
+    const above = -r;
+    const SA = 2.2; // metres of arc per unit t in the top segment (approx.)
+    if (t < G.tRail - 0.006) {
+      // Screens and roof
+      if (z < G.cowl && z > G.screenTop) {
+        const edge = Math.min((z - G.screenTop) * 1.05, (G.cowl - z) * 1.1, (G.tRail - 0.006 - t) * SA);
+        if (edge < 0.02) return BLACK;
+        if (edge < 0.06) {
+          // ceramic frit: dots fading out
+          return edge < 0.035 ? BLACK : GLASS_IN;
+        }
+        return GLASS_IN;
+      }
+      if (z <= G.roofRear && z > G.rearGlassEnd) {
+        const edge = Math.min((G.roofRear - z) * 1.3, (z - G.rearGlassEnd) * 1.6, (G.tRail - 0.006 - t) * SA);
+        if (edge < 0.045) return BLACK;
+        return GLASS_IN;
+      }
+      return PAINT;
+    }
+    // Side glass band between the roof rail and the beltline.
+    const zr = G.dloRear(y);
+    if (z > G.dloFront + 0.04 || z < zr - 0.025) return PAINT;
+    if (above < 0.006) return PAINT;
+    const fromRail = (t - G.tRail) * SA;
+    if (fromRail < 0.008) return PAINT; // roof rail / A pillar in body colour
+    if (Math.abs(z - G.bPillar) < G.bW / 2) return BLACK;
+    if (Math.abs(z - G.divider) < (G.divW ?? 0.032) / 2) return BLACK;
+    const inner = Math.min(fromRail - 0.008, above - 0.006, G.dloFront - z, z - zr);
+    if (inner < 0.016) return BLACK;
+    return GLASS_IN;
+  };
+}
+
+// ---------------------------------------------------------------- layers
+
+interface LayerCtx {
+  style: ModelStyle;
+  livery: ModelLivery;
+  shape: BodyShape;
+  A: (z: number) => number;
+}
+
+/** Ambient occlusion and lower-body shading, wheel-arch shadows, sill (belt chart, all styles). */
+function aoLayer(c: LayerCtx): Layer {
+  const { shape } = c;
+  const len = shape.beltLen;
+  return makeLayer('belt', [0, len, 0, 1.8], 90, (ctx, pass) => {
+    if (pass !== 'color') return;
+    // darker towards the sill
+    const g = ctx.createLinearGradient(0, 0.15, 0, 0.42);
+    g.addColorStop(0, 'rgba(0,0,0,0.45)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, len, 0.45);
+    // soft shadow over each wheel arch
+    for (const ax of shape.spec.axles) {
+      for (const a of [c.A(ax)]) {
+        for (const mir of [1]) {
+          void mir;
+          const rg = ctx.createRadialGradient(a, shape.spec.wheelR, shape.spec.archR * 0.95, a, shape.spec.wheelR, shape.spec.archR + 0.09);
+          rg.addColorStop(0, 'rgba(0,0,0,0.35)');
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(a - 0.6, 0, 1.2, 1.0);
+        }
+      }
+    }
+  });
+}
+
+/** ComfortDelGro wordmark with its two-tone swoosh, left edge at `a`, baseline `b`. */
+function cdgWordmark(ctx: Ctx, a: number, b: number, h: number, yellow: boolean) {
+  const font = "700 $ 'Trebuchet MS', 'Arial', sans-serif";
+  const comfort = yellow ? '#1f3f99' : '#ffffff';
+  const delgro = yellow ? '#1f3f99' : '#f15a3a';
+  let x = a;
+  const big = h, small = h * 0.78;
+  const part = (s: string, size: number, col: string) => {
+    ctx.fillStyle = col;
+    x += text(ctx, s, x, b, size, font, { italic: false });
+  };
+  part('C', big, comfort);
+  part('OMFORT', small, comfort);
+  const dStart = x;
+  part('D', big, delgro);
+  part('EL', small, delgro);
+  part('G', big, delgro);
+  part('RO', small, delgro);
+  const end = x;
+  // swoosh: an orange-red blade under DELGRO, a second (white / blue) blade under it
+  const y0 = b - h * 0.16;
+  ctx.fillStyle = '#ef6b23';
+  ctx.beginPath();
+  ctx.moveTo(dStart - h * 0.4, y0 - h * 0.42);
+  ctx.quadraticCurveTo(dStart + (end - dStart) * 0.5, y0 - h * 0.05, end + h * 0.05, y0 + h * 0.02);
+  ctx.lineTo(end - h * 0.05, y0 - h * 0.16);
+  ctx.quadraticCurveTo(dStart + (end - dStart) * 0.5, y0 - h * 0.24, dStart - h * 0.4, y0 - h * 0.42);
+  ctx.fill();
+  ctx.fillStyle = yellow ? '#1f3f99' : '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(dStart - h * 0.25, y0 - h * 0.5);
+  ctx.quadraticCurveTo(dStart + (end - dStart) * 0.55, y0 - h * 0.28, end - h * 0.1, y0 - h * 0.2);
+  ctx.lineTo(end - h * 0.18, y0 - h * 0.3);
+  ctx.quadraticCurveTo(dStart + (end - dStart) * 0.5, y0 - h * 0.38, dStart - h * 0.25, y0 - h * 0.5);
+  ctx.fill();
+}
+
+function zigTile(ctx: Ctx, a: number, b: number, w: number, h: number, yellow: boolean) {
+  // b = top edge
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(a - 0.006, b - h - 0.006, w + 0.012, h + 0.012, 0.035);
+  if (!yellow) ctx.fill();
+  const g = ctx.createLinearGradient(0, b, 0, b - h);
+  g.addColorStop(0, '#2f7cf0');
+  g.addColorStop(1, '#1757c9');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(a, b - h, w, h, 0.03);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  text(ctx, 'zig', a + w / 2, b - h * 0.62, w * 0.62, "800 $ 'Arial Rounded MT Bold', 'Arial', sans-serif", { align: 'center', base: 'middle' });
+}
+
+function storeBadge(ctx: Ctx, a: number, b: number, w: number, h: number, label: string, sub: string) {
+  ctx.fillStyle = '#0c0c0c';
+  ctx.beginPath();
+  ctx.roundRect(a, b, w, h, h * 0.2);
+  ctx.fill();
+  ctx.strokeStyle = '#9a9a9a';
+  ctx.lineWidth = 0.0015;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  text(ctx, sub, a + w * 0.3, b + h * 0.62, h * 0.24, "500 $ 'Arial', sans-serif");
+  text(ctx, label, a + w * 0.3, b + h * 0.2, h * 0.42, "600 $ 'Arial', sans-serif", { maxW: w * 0.66 });
+  // icon
+  ctx.beginPath();
+  if (label.startsWith('Google')) {
+    ctx.moveTo(a + w * 0.08, b + h * 0.2);
+    ctx.lineTo(a + w * 0.08, b + h * 0.8);
+    ctx.lineTo(a + w * 0.24, b + h * 0.5);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(a, b, a + w * 0.24, b + h);
+    g.addColorStop(0, '#2fd36b');
+    g.addColorStop(0.5, '#f3c21b');
+    g.addColorStop(1, '#ea4335');
+    ctx.fillStyle = g;
+  } else {
+    ctx.arc(a + w * 0.16, b + h * 0.45, h * 0.24, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+
+/** Side layer for one side: shut lines, handle recesses, badges, fuel door and livery. */
+function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
+  const { style, livery, shape } = c;
+  const spec = shape.spec;
+  const belt = (z: number) => shape.section(z).yB;
+  const G = GLAZING[style];
+  const rect: [number, number, number, number] = side > 0 ? [-spec.zMax - 0.2, -spec.zMin + 0.2, 0, 1.8] : [spec.zMin - 0.2, spec.zMax + 0.2, 0, 1.8];
+  return makeLayer('side', rect, 420, (ctx, pass) => {
+    // Draw in car z: flip a for the +x side so drawing coordinates are always (z, y).
+    if (side > 0) ctx.scale(-1, 1);
+    const fa = spec.axles[0], ra = spec.axles[spec.axles.length - 1];
+    const archR = spec.archR;
+    const sill = (style === 'suv' ? 0.36 : 0.27);
+    // Doors: front door from behind the front arch to the B pillar; rear door to the rear arch.
+    const fdF = fa - archR - 0.06;
+    const fdR = G.bPillar + 0.005;
+    const rdR = G.divider - 0.02;
+    const arch = (z0: number, z1: number, axle: number, y0: number) => {
+      // shut line hugging the arch: from (z0, y0) round above the arch to (z1, sill)
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 10; i++) {
+        const ang = Math.PI * (0.92 - 0.42 * (i / 10));
+        pts.push([axle + Math.cos(ang) * (archR + 0.07), spec.wheelR + Math.sin(ang) * (archR + 0.07)]);
+      }
+      return [[z0, y0] as [number, number], ...pts.filter((p) => p[0] < z0 && p[1] > sill), [z1, sill] as [number, number]];
+    };
+    void arch;
+    // front door front edge (fender seam), slightly curved
+    gap(ctx, pass, [[fdF + 0.02, belt(fdF) - 0.01], [fdF - 0.005, 0.62], [fdF + 0.01, sill + 0.02]]);
+    // B pillar seam
+    gap(ctx, pass, [[fdR, belt(fdR) - 0.005], [fdR - 0.01, 0.6], [fdR, sill + 0.02]]);
+    // rear door rear edge: down from the belt, round the top of the rear arch, to the sill
+    const rz = ra + archR + 0.08;
+    gap(ctx, pass, [[rdR, belt(rdR) - 0.005], [rdR + 0.01, spec.wheelR + archR + 0.12], [rz - 0.06, spec.wheelR + archR + 0.06], [rz + 0.01, spec.wheelR + 0.15], [rz + 0.02, sill + 0.02]]);
+    // door bottoms
+    gap(ctx, pass, [[fdF + 0.01, sill + 0.02], [rz + 0.02, sill + 0.02]], false);
+    // Door handles: recess shadow under each handle (the handles are 3D)
+    for (const hz of handleZ(style)) {
+      const hy = belt(hz) - 0.1;
+      if (pass === 'color') {
+        const g = ctx.createRadialGradient(hz, hy - 0.01, 0.005, hz, hy - 0.01, 0.09);
+        g.addColorStop(0, 'rgba(0,0,0,0.55)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(hz, hy - 0.008, 0.095, 0.035, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Character line along the lower doors: light above, shade below
+    if (pass === 'color') {
+      const cl = style === 'prius' ? (z: number) => 0.46 + (fa - z) * 0.05 : (z: number) => (style === 'suv' ? 0.58 : 0.5) + (fa - z) * 0.01;
+      ctx.lineWidth = 0.014;
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      poly(ctx, [[fa - archR + 0.02, cl(fa - archR) + 0.009], [ra + archR - 0.02, cl(ra + archR) + 0.009]], false);
+      ctx.stroke();
+      const cg = ctx.createLinearGradient(0, 0.5, 0, 0.42);
+      ctx.strokeStyle = 'rgba(0,0,0,0.26)';
+      ctx.lineWidth = 0.035;
+      void cg;
+      poly(ctx, [[fa - archR + 0.02, cl(fa - archR) - 0.016], [ra + archR - 0.02, cl(ra + archR) - 0.016]], false);
+      ctx.stroke();
+      // rocker sill: a shadowed return under the doors, darker lower lip
+      const rg = ctx.createLinearGradient(0, sill + 0.02, 0, sill - 0.09);
+      rg.addColorStop(0, 'rgba(0,0,0,0.35)');
+      rg.addColorStop(0.25, 'rgba(255,255,255,0.12)');
+      rg.addColorStop(0.6, 'rgba(0,0,0,0.25)');
+      rg.addColorStop(1, 'rgba(0,0,0,0.6)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(fa - archR, sill - 0.09, ra + archR - (fa - archR), 0.11);
+    }
+    // Fuel door on the left (+x) rear quarter
+    if (side > 0) {
+      const fz = ra + 0.06, fy = belt(ra) - 0.2;
+      gap(ctx, pass, [[fz - 0.075, fy - 0.06], [fz + 0.075, fy - 0.06], [fz + 0.075, fy + 0.06], [fz - 0.075, fy + 0.06], [fz - 0.075, fy - 0.06]], false, 0.0035);
+      if (pass === 'color' && (livery === 'cdg' || livery === 'cdg_yellow')) {
+        ctx.save();
+        if (side > 0) ctx.scale(-1, 1);
+        ctx.fillStyle = livery === 'cdg' ? '#ffffff' : '#222222';
+        text(ctx, 'PETROL', -fz, fy + 0.006, 0.02, "700 $ 'Arial', sans-serif", { align: 'center' });
+        text(ctx, 'ONLY', -fz, fy - 0.02, 0.02, "700 $ 'Arial', sans-serif", { align: 'center' });
+        ctx.restore();
+      }
+    }
+    // Everything below is text / livery: drawn un-mirrored at a = (side > 0 ? -z : z).
+    ctx.save();
+    if (side > 0) ctx.scale(-1, 1);
+    const at = (z: number) => (side > 0 ? -z : z);
+    if (pass === 'color') {
+      // HYBRID badge on the front wing (Prius)
+      if (style === 'prius') {
+        const g = ctx.createLinearGradient(0, 0.7, 0, 0.73);
+        g.addColorStop(0, '#8c939b');
+        g.addColorStop(0.5, '#f3f5f7');
+        g.addColorStop(1, '#7d848c');
+        ctx.fillStyle = g;
+        text(ctx, 'HYBRID', at(fdF + 0.17), 0.705, 0.026, "600 $ 'Arial', sans-serif", { align: 'center' });
+      }
+    }
+    if (livery === 'cdg' || livery === 'cdg_yellow') {
+      const yellow = livery === 'cdg_yellow';
+      if (pass === 'color') {
+        // COMFORTDELGRO across the front door (front of the text toward the car's front)
+        const doorMid = (fdF + fdR) / 2 - 0.04;
+        const wordW = 0.86;
+        const front = side > 0 ? at(doorMid) - wordW / 2 : at(doorMid) - wordW / 2;
+        cdgWordmark(ctx, front, 0.6, 0.105, yellow);
+        // zig tile + BOOK NOW on the rear door, store badges toward the rear
+        const tz = fdR - 0.34;
+        const tw = 0.2, th = 0.26;
+        const ta = at(tz) - tw / 2;
+        zigTile(ctx, ta, 0.84, tw, th, yellow);
+        ctx.fillStyle = yellow ? '#1f3f99' : '#ffffff';
+        text(ctx, 'BOOK NOW', ta + tw / 2, 0.525, 0.046, "500 $ 'Arial Narrow', 'Arial', sans-serif", { align: 'center', maxW: 0.24 });
+        const bw = 0.105, bh = 0.034;
+        const ba = side > 0 ? ta + tw + 0.03 : ta - 0.03 - bw;
+        storeBadge(ctx, ba, 0.695, bw, bh, 'Google Play', 'GET IT ON');
+        storeBadge(ctx, ba, 0.65, bw, bh, 'App Store', 'Download on the');
+        // operator's licence sticker low on the rear door and the taxi number on the rear wing
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fillRect(at(G.divider + 0.2) - 0.035, 0.33, 0.07, 0.045);
+        ctx.fillStyle = '#1a1a1a';
+        text(ctx, 'LTA', at(G.divider + 0.2), 0.345, 0.018, "700 $ 'Arial', sans-serif", { align: 'center' });
+      }
+    }
+    if (livery === 'police') policeSide(ctx, pass, at, side, fdF, ra, belt);
+    ctx.restore();
+  }, { side, defOrm: VINYL_ORM, passes: ['orm'] });
+}
+
+export function handleZ(style: ModelStyle) {
+  const G = GLAZING[style];
+  return [G.bPillar + 0.22, G.divider + 0.2];
+}
+
+/** SPF Fast Response Car side livery: blue/white checks over a red band, POLICE, crest. */
+function policeSide(ctx: Ctx, pass: Pass, at: (z: number) => number, side: 1 | -1, fdF: number, ra: number, belt: (z: number) => number) {
+  if (pass === 'emissive') return;
+  const z0 = 2.4, z1 = -2.4;
+  const a0 = Math.min(at(z0), at(z1)), a1 = Math.max(at(z0), at(z1));
+  const yB = belt(0) - 0.53;
+  if (pass === 'orm') {
+    ctx.fillStyle = ormStyle(VINYL_ORM);
+    ctx.fillRect(a0, yB - 0.08, a1 - a0, 0.25);
+    return;
+  }
+  // red band under, then two rows of blue/white checks
+  ctx.fillStyle = '#d4202c';
+  ctx.fillRect(a0, yB - 0.075, a1 - a0, 0.05);
+  const s = 0.06;
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; a0 + i * s < a1; i++) {
+      ctx.fillStyle = (i + row) % 2 === 0 ? '#14286d' : '#ffffff';
+      ctx.fillRect(a0 + i * s, yB - 0.02 + row * s, s, s);
+    }
+  }
+  // POLICE across the doors, above the checks
+  ctx.fillStyle = '#14286d';
+  const mid = at((fdF + ra) / 2 + 0.1);
+  text(ctx, 'POLICE', mid, yB + 0.14, 0.15, "900 $ 'Arial Black', 'Arial', sans-serif", { align: 'center', maxW: 1.2 });
+  // crest on the rear wing
+  const cz = at(ra - 0.15), cy = Math.min(0.84, belt(ra) - 0.18);
+  ctx.beginPath();
+  ctx.arc(cz, cy, 0.07, 0, Math.PI * 2);
+  ctx.fillStyle = '#14286d';
+  ctx.fill();
+  ctx.strokeStyle = '#d9b44a';
+  ctx.lineWidth = 0.01;
+  ctx.stroke();
+  ctx.fillStyle = '#d9b44a';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const rr = i % 2 === 0 ? 0.04 : 0.017;
+    ctx.lineTo(cz + Math.cos(ang) * rr, cy + Math.sin(ang) * rr);
+  }
+  ctx.fill();
+  // "999" and the call-sign on the front wing
+  ctx.fillStyle = '#14286d';
+  text(ctx, 'Call 999', at(fdF + 0.22), 0.66, 0.045, "800 $ 'Arial', sans-serif", { align: 'center' });
+  void side;
+}
+
+/**
+ * Lamps, grilles and fascias drawn in the belt chart (a = distance round the belt from the nose
+ * centre, b = height). Both halves read the same drawing, mirrored.
+ */
+function priusFascia(c: LayerCtx): Layer {
+  const { shape, A, livery } = c;
+  const len = shape.beltLen;
+  return makeLayer('belt', [0, len, 0, 1.4], 420, (ctx, pass) => {
+    // ---------- front
+    // Lower intake: wide black trapezoid with horizontal slats
+    const intake: [number, number][] = [[0, 0.395], [0.36, 0.405], [0.55, 0.43], [0.62, 0.4], [0.6, 0.3], [0.5, 0.235], [0, 0.225]];
+    smoothPath(ctx, [...intake, ...intake.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])]);
+    if (pass === 'color') {
+      ctx.fillStyle = '#0b0c0d';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // honeycomb mesh
+      ctx.strokeStyle = '#2a2e33';
+      ctx.lineWidth = 0.004;
+      const hx = 0.028, hy = 0.02;
+      for (let row = 0, y = 0.21; y < 0.44; y += hy, row++) {
+        for (let x = -0.7 + (row % 2) * hx / 2; x < 0.7; x += hx) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + hx / 2, y + hy * 0.66);
+          ctx.lineTo(x + hx, y);
+          ctx.stroke();
+        }
+      }
+      // gloss black frame round the opening
+      ctx.restore();
+      ctx.strokeStyle = '#202327';
+      ctx.lineWidth = 0.012;
+      ctx.stroke();
+    } else fillPass(ctx, pass, '', [0.2, 0.6, 0]);
+    // plate recess (the plate itself is a separate part)
+    if (pass === 'color') {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(-0.28, 0.405, 0.56, 0.135);
+    }
+    // Upper grille slot under the badge: thin black V
+    poly(ctx, [[0, 0.565], [0.2, 0.575], [0.44, 0.61], [0.47, 0.59], [0.2, 0.54], [0, 0.53]]);
+    fillPass(ctx, pass, '#0b0c0d', [0.4, 0.4, 0]);
+    // Toyota badge: chrome ellipse with blue hybrid backing
+    ctx.beginPath();
+    ctx.ellipse(0, 0.625, 0.07, 0.048, 0, 0, Math.PI * 2);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 0.58, 0, 0.67);
+      g.addColorStop(0, '#5d6670');
+      g.addColorStop(0.5, '#f4f7fa');
+      g.addColorStop(1, '#8b939c');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0.625, 0.06, 0.039, 0, 0, Math.PI * 2);
+      const bg = ctx.createRadialGradient(-0.02, 0.64, 0.005, 0, 0.625, 0.06);
+      bg.addColorStop(0, '#5ea4ff');
+      bg.addColorStop(1, '#123f8c');
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.strokeStyle = '#eef2f6';
+      ctx.lineWidth = 0.008;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.625, 0.045, 0.026, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0.633, 0.018, 0.017, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0.643, 0.045, 0.01, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else fillPass(ctx, pass, '', CHROME_ORM);
+
+    // Headlamp: boomerang from beside the badge, round the corner, back along the wing.
+    const cA = A(1.98); // front corner
+    const hl: [number, number][] = [
+      [0.17, 0.655], [0.32, 0.68], [cA - 0.18, 0.705], [cA - 0.02, 0.725], [cA + 0.12, 0.75], [A(1.5), 0.815], [A(1.4), 0.835],
+      [A(1.52), 0.79], [cA + 0.1, 0.665], [cA - 0.02, 0.6], [cA - 0.07, 0.615], [cA - 0.16, 0.635], [0.3, 0.64],
+    ];
+    smoothPath(ctx, hl);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 0.6, 0, 0.8);
+      g.addColorStop(0, '#5f6870');
+      g.addColorStop(0.5, '#c9d1d9');
+      g.addColorStop(1, '#3c434a');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // inner chrome reflector bowls
+      for (const [a, b, r] of [[cA - 0.08, 0.66, 0.05], [cA + 0.05, 0.69, 0.042], [cA - 0.22, 0.665, 0.03]] as const) {
+        const rg = ctx.createRadialGradient(a - r * 0.3, b + r * 0.3, r * 0.1, a, b, r);
+        rg.addColorStop(0, '#ffffff');
+        rg.addColorStop(0.45, '#aab4be');
+        rg.addColorStop(0.8, '#3b434b');
+        rg.addColorStop(1, '#1b1f24');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(a, b, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // projector lens
+      ctx.fillStyle = '#0d1014';
+      ctx.beginPath();
+      ctx.arc(cA - 0.08, 0.66, 0.03, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath();
+      ctx.arc(cA - 0.09, 0.668, 0.008, 0, Math.PI * 2);
+      ctx.fill();
+      // dark upper bezel band
+      ctx.fillStyle = 'rgba(15,18,22,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(0.15, 0.68);
+      ctx.lineTo(A(1.4), 0.86);
+      ctx.lineTo(A(1.4), 0.815);
+      ctx.lineTo(cA + 0.1, 0.725);
+      ctx.lineTo(cA - 0.1, 0.7);
+      ctx.lineTo(0.3, 0.672);
+      ctx.fill();
+      ctx.restore();
+      // LED light guide: the L under the lamp
+      ctx.strokeStyle = '#f4f8ff';
+      ctx.lineWidth = 0.011;
+      ctx.lineCap = 'round';
+      smoothPath(ctx, [[0.28, 0.646], [cA - 0.16, 0.64], [cA - 0.04, 0.612], [cA + 0.08, 0.668], [A(1.53), 0.79]], false);
+      ctx.stroke();
+      ctx.lineWidth = 0.004;
+      ctx.strokeStyle = '#1b1f23';
+      smoothPath(ctx, hl);
+      ctx.stroke();
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.018;
+      smoothPath(ctx, [[0.28, 0.646], [cA - 0.16, 0.64], [cA - 0.04, 0.612], [cA + 0.08, 0.668], [A(1.53), 0.79]], false);
+      ctx.stroke();
+      ctx.fillStyle = '#fff6dc';
+      ctx.beginPath();
+      ctx.arc(cA - 0.08, 0.66, 0.035, 0, Math.PI * 2);
+      ctx.arc(cA + 0.05, 0.69, 0.03, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Fog/clearance "fangs": vertical black blades at the bumper corners, LED strip inside
+    const fang: [number, number][] = [[cA - 0.1, 0.575], [cA - 0.06, 0.57], [cA - 0.04, 0.37], [cA - 0.06, 0.31], [cA - 0.14, 0.32], [cA - 0.11, 0.39]];
+    poly(ctx, fang);
+    if (pass === 'color') {
+      ctx.fillStyle = '#08090a';
+      ctx.fill();
+      ctx.strokeStyle = '#3a3f45';
+      ctx.lineWidth = 0.005;
+      ctx.stroke();
+      // slim LED clearance strip and small fog lamp at the foot of the slash
+      ctx.fillStyle = '#d9dee4';
+      poly(ctx, [[cA - 0.082, 0.54], [cA - 0.072, 0.538], [cA - 0.062, 0.42], [cA - 0.07, 0.41]]);
+      ctx.fill();
+      ctx.fillStyle = '#5d656e';
+      ctx.beginPath();
+      ctx.arc(cA - 0.09, 0.355, 0.018, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      poly(ctx, [[cA - 0.082, 0.54], [cA - 0.072, 0.538], [cA - 0.062, 0.42], [cA - 0.07, 0.41]]);
+      ctx.fill();
+    }
+    // bumper corner seam to the wing
+    gap(ctx, pass, [[A(1.72), 0.76], [A(1.78), 0.55], [A(1.74), 0.3]]);
+
+    // ---------- rear (a measured back from the tail centre)
+    const R = (d: number) => len - d;
+    const rc = len - A(-2.0); // tail corner distance from the centre
+    // Kammback lower glass under the spoiler
+    poly(ctx, [[R(0), 1.015], [R(rc - 0.2), 1.015], [R(rc - 0.12), 0.995], [R(rc - 0.14), 0.88], [R(rc - 0.3), 0.865], [R(0), 0.86]]);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 1.02, 0, 0.86);
+      g.addColorStop(0, '#2b333b');
+      g.addColorStop(0.3, '#0b0f13');
+      g.addColorStop(1, '#151b21');
+      ctx.fillStyle = g;
+      ctx.fill();
+    } else fillPass(ctx, pass, '', GLASS_ORM);
+    // Tail lamps: tall boomerang blades on the corners, a fin running forward along the side and
+    // a slim bar in under the spoiler toward the centre.
+    const tl: [number, number][] = [
+      [R(rc - 0.3), 1.01], [R(rc - 0.12), 1.02], [R(rc + 0.02), 1.035], [R(rc + 0.26), 1.062], [R(rc + 0.28), 1.05], [R(rc + 0.06), 0.97],
+      [R(rc + 0.02), 0.8], [R(rc + 0.01), 0.64], [R(rc - 0.03), 0.62], [R(rc - 0.08), 0.78], [R(rc - 0.12), 0.93], [R(rc - 0.15), 0.985], [R(rc - 0.3), 0.99],
+    ];
+    smoothPath(ctx, tl);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 0.6, 0, 1.05);
+      g.addColorStop(0, '#5a050b');
+      g.addColorStop(0.4, '#b3121c');
+      g.addColorStop(0.75, '#d72a2e');
+      g.addColorStop(1, '#6e070d');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // inner LED light-guide lines and the chrome-trimmed reverse lamp
+      ctx.strokeStyle = 'rgba(255,120,120,0.85)';
+      ctx.lineWidth = 0.008;
+      smoothPath(ctx, [[R(rc - 0.28), 1.0], [R(rc - 0.1), 1.008], [R(rc + 0.03), 1.01], [R(rc + 0.3), 1.045]], false);
+      ctx.stroke();
+      smoothPath(ctx, [[R(rc - 0.1), 0.97], [R(rc - 0.04), 0.78], [R(rc), 0.63]], false);
+      ctx.stroke();
+      ctx.fillStyle = '#d8dde2';
+      ctx.fillRect(R(rc - 0.02), 0.86, 0.035, 0.06);
+      ctx.restore();
+      ctx.strokeStyle = '#2a0306';
+      ctx.lineWidth = 0.004;
+      smoothPath(ctx, tl);
+      ctx.stroke();
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#5a0000';
+      ctx.fill();
+      ctx.strokeStyle = '#ff2020';
+      ctx.lineWidth = 0.02;
+      smoothPath(ctx, [[R(rc - 0.28), 1.0], [R(rc + 0.03), 1.01], [R(rc + 0.3), 1.045]], false);
+      ctx.stroke();
+      smoothPath(ctx, [[R(rc - 0.1), 0.97], [R(rc - 0.04), 0.78], [R(rc), 0.63]], false);
+      ctx.stroke();
+    }
+    // hatch shut line round the tailgate
+    gap(ctx, pass, [[R(rc - 0.32), 0.985], [R(rc - 0.2), 0.95], [R(rc - 0.16), 0.75], [R(rc - 0.2), 0.47], [R(0), 0.46]]);
+    // Toyota badge and model name on the tailgate
+    if (pass === 'color') {
+      ctx.beginPath();
+      ctx.ellipse(R(0), 0.77, 0.055, 0.038, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#c7ced5';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(R(0), 0.77, 0.046, 0.03, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b4fa3';
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(R(0.28), 0.535, 0.56, 0.14); // plate recess
+    }
+    // Rear bumper: black diffuser with reflectors
+    poly(ctx, [[R(0), 0.33], [R(rc - 0.15), 0.34], [R(rc + 0.05), 0.3], [R(rc + 0.1), 0.2], [R(0), 0.2]]);
+    fillPass(ctx, pass, '#0c0d0e', [0.2, 0.7, 0]);
+    poly(ctx, [[R(rc - 0.05), 0.42], [R(rc - 0.02), 0.42], [R(rc + 0.04), 0.34], [R(rc + 0.01), 0.34]]);
+    fillPass(ctx, pass, '#8e0b12', LENS_ORM, '#300000');
+    void livery;
+  }, { defOrm: PAINT_ORM, passes: ['orm', 'emissive'] });
+}
+
+/** Generic saloon / SUV / police fascia: slim LED headlamps, trapezoid grille, wide tails. */
+function genericFascia(c: LayerCtx): Layer {
+  const { shape, A, style, livery } = c;
+  const len = shape.beltLen;
+  const suv = style === 'suv';
+  const lift = suv ? 0.14 : 0;
+  return makeLayer('belt', [0, len, 0, 1.6], 400, (ctx, pass) => {
+    const cA = A(shape.spec.zMax - 0.35);
+    // grille
+    const gr: [number, number][] = [[0, 0.62 + lift], [0.36, 0.62 + lift], [0.5, 0.52 + lift], [0.42, 0.33 + lift * 0.6], [0, 0.31 + lift * 0.6]];
+    smoothPath(ctx, [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])]);
+    if (pass === 'color') {
+      ctx.fillStyle = '#0c0d0f';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = livery === 'police' ? '#30353b' : '#5b636c';
+      ctx.lineWidth = 0.008;
+      for (let y = 0.3; y < 0.66 + lift; y += 0.04) {
+        ctx.beginPath();
+        ctx.moveTo(-0.6, y);
+        ctx.lineTo(0.6, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#b9c0c7';
+      ctx.lineWidth = 0.012;
+      smoothPath(ctx, [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])]);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0.57 + lift, 0.055, 0.035, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#d5dbe0';
+      ctx.fill();
+    } else fillPass(ctx, pass, '', [0.4, 0.4, 0.2]);
+    // headlamps: slim swept units at the corners
+    const hl: [number, number][] = [[0.42, 0.66 + lift], [cA, 0.7 + lift], [A(shape.spec.zMax - 0.75), 0.79 + lift], [A(shape.spec.zMax - 0.7), 0.74 + lift], [cA - 0.02, 0.6 + lift], [0.5, 0.6 + lift]];
+    smoothPath(ctx, hl);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 0.58 + lift, 0, 0.8 + lift);
+      g.addColorStop(0, '#59626b');
+      g.addColorStop(0.5, '#d4dbe2');
+      g.addColorStop(1, '#3a4148');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      for (const [a, r] of [[cA - 0.17, 0.045], [cA - 0.04, 0.04]] as const) {
+        const rg = ctx.createRadialGradient(a - 0.01, 0.66 + lift, 0.004, a, 0.65 + lift, r);
+        rg.addColorStop(0, '#ffffff');
+        rg.addColorStop(0.5, '#9aa4ae');
+        rg.addColorStop(1, '#22272c');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(a, 0.65 + lift, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#f4f8ff';
+      ctx.lineWidth = 0.009;
+      smoothPath(ctx, [[0.5, 0.612 + lift], [cA - 0.02, 0.612 + lift], [A(shape.spec.zMax - 0.7), 0.745 + lift]], false);
+      ctx.stroke();
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.fillStyle = '#fff6dc';
+      ctx.beginPath();
+      ctx.arc(cA - 0.17, 0.65 + lift, 0.045, 0, Math.PI * 2);
+      ctx.arc(cA - 0.04, 0.65 + lift, 0.04, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // lower intake + fogs
+    poly(ctx, [[-0.55, 0.27], [0.55, 0.27], [0.6, 0.2], [-0.6, 0.2]]);
+    fillPass(ctx, pass, '#0c0d0f', [0.2, 0.7, 0]);
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(sx * (cA - 0.1), 0.3 + lift * 0.5, 0.06, 0.03, 0, 0, Math.PI * 2);
+      fillPass(ctx, pass, '#20252a', [0.6, 0.2, 0.4]);
+    }
+    if (pass === 'color') {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(-0.28, 0.4 + lift * 0.4, 0.56, 0.135);
+    }
+    // rear: wide tail lamps wrapping the corners, boot/tailgate shut line
+    const R = (d: number) => len - d;
+    const rc = len - A(shape.spec.zMin + 0.3);
+    const ty = suv ? 1.0 : 0.88;
+    const tl: [number, number][] = [[R(rc - 0.5), ty + 0.07], [R(rc + 0.25), ty + 0.07], [R(rc + 0.28), ty + 0.02], [R(rc), ty - 0.06], [R(rc - 0.5), ty - 0.04]];
+    smoothPath(ctx, tl);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, ty - 0.06, 0, ty + 0.07);
+      g.addColorStop(0, '#5c050b');
+      g.addColorStop(0.5, '#c4151f');
+      g.addColorStop(1, '#6d070d');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,140,140,0.8)';
+      ctx.lineWidth = 0.006;
+      smoothPath(ctx, [[R(rc - 0.45), ty + 0.01], [R(rc), ty + 0.02], [R(rc + 0.22), ty + 0.04]], false);
+      ctx.stroke();
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#7a0000';
+      ctx.fill();
+      ctx.strokeStyle = '#ff2a2a';
+      ctx.lineWidth = 0.018;
+      smoothPath(ctx, [[R(rc - 0.45), ty + 0.01], [R(rc), ty + 0.02], [R(rc + 0.22), ty + 0.04]], false);
+      ctx.stroke();
+    }
+    gap(ctx, pass, [[R(rc - 0.5), ty + 0.1], [R(rc - 0.48), ty - 0.12], [R(0), ty - 0.13]]);
+    if (pass === 'color') {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(R(0.28), ty - 0.32, 0.56, 0.14);
+      ctx.beginPath();
+      ctx.ellipse(R(0), ty - 0.05, 0.05, 0.032, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#c7ced5';
+      ctx.fill();
+    }
+    poly(ctx, [[R(0), 0.32 + lift * 0.4], [R(rc + 0.1), 0.32 + lift * 0.4], [R(rc + 0.15), 0.2], [R(0), 0.2]]);
+    fillPass(ctx, pass, '#0e0f10', [0.2, 0.7, 0]);
+    if (livery === 'police' && pass === 'color') {
+      // POLICE across the boot and SPF blue lower bumper
+      ctx.fillStyle = '#14286d';
+      text(ctx, 'POLICE', R(0), ty - 0.17, 0.08, "900 $ 'Arial Black', 'Arial', sans-serif", { align: 'center' });
+    }
+  }, { defOrm: PAINT_ORM, passes: ['orm', 'emissive'] });
+}
+
+/** Plan-view layer: bonnet shut lines, scuttle, roof (taxi / police roof markings). */
+function topLayer(c: LayerCtx): Layer {
+  const { shape, style, livery } = c;
+  const spec = shape.spec;
+  const G = GLAZING[style];
+  return makeLayer('top', [-1, 1, spec.zMin, spec.zMax], 300, (ctx, pass) => {
+    // bonnet shut lines along the wings and across behind the lamps
+    const bz0 = G.cowl - 0.02, bz1 = spec.zMax - (style === 'prius' ? 0.3 : 0.2);
+    for (const sx of [-1, 1]) {
+      gap(ctx, pass, [[sx * 0.66, bz0], [sx * 0.69, (bz0 + bz1) / 2], [sx * 0.62, bz1 - 0.05], [sx * 0.45, bz1]]);
+    }
+    gap(ctx, pass, [[-0.45, bz1], [0, bz1 + 0.04], [0.45, bz1]]);
+    // black scuttle panel with the wiper spindles at the base of the screen
+    poly(ctx, [[-0.7, G.cowl + 0.005], [0.7, G.cowl + 0.005], [0.68, G.cowl - 0.035], [-0.68, G.cowl - 0.035]]);
+    fillPass(ctx, pass, '#0d0e10', RUBBER_ORM);
+    if (livery === 'police' && pass === 'color') {
+      ctx.fillStyle = '#14286d';
+      ctx.save();
+      ctx.translate(0, (bz0 + bz1) / 2);
+      ctx.rotate(Math.PI / 2);
+      text(ctx, 'POLICE', 0, -0.06, 0.16, "900 $ 'Arial Black', 'Arial', sans-serif", { align: 'center', maxW: 1.0 });
+      ctx.restore();
+    }
+  }, { defOrm: PAINT_ORM, passes: ['orm'] });
+}
+
+// ---------------------------------------------------------------- styles (geometry + textures)
+
+export interface StyleAssets {
+  style: ModelStyle;
+  shape: BodyShape;
+  near: THREE.BufferGeometry;
+  glass: THREE.BufferGeometry;
+  far: THREE.BufferGeometry;
+  /** Interior shell drawn from the inside (back faces), so the cabin reads through the glass. */
+  shell: THREE.BufferGeometry;
+  /** Vertex-coloured trim + interior (palette material). */
+  trim: THREE.BufferGeometry;
+  /** Extra painted parts (mirrors, handles, spoiler) with uv on a plain paint texel. */
+  paintParts: THREE.BufferGeometry;
+}
+
+const styleAssets = new Map<ModelStyle, StyleAssets>();
+const texSets = new Map<string, BakedTextures>();
+
+export function getStyle(style: ModelStyle): StyleAssets {
+  let s = styleAssets.get(style);
+  if (s) return s;
+  const spec = SPECS[style];
+  const shape = makeShape(spec);
+  const region = regionFn(style, shape);
+  const isGlass = (z: number, t: number) => {
+    const sec = shape.section(z);
+    const p = { x: 0, y: 0 };
+    shape.point(sec, t, p);
+    // arc above belt (approx) for the side band
+    const pb = { x: 0, y: 0 };
+    shape.point(sec, TA, pb);
+    const r = -Math.hypot(p.x - pb.x, p.y - pb.y);
+    return Boolean((region(z, t, p.x, p.y, r) as { glass?: boolean }).glass);
+  };
+  const nearG = loftGeometry(shape, 100, [24, 15, 2], isGlass);
+  const farG = loftGeometry(shape, 36, [9, 6, 1]);
+  const shell = farG.body.clone();
+  shell.translate(0, -0.7, 0).scale(0.975, 0.985, 0.985).translate(0, 0.7, 0);
+  shell.deleteAttribute('uv');
+  shell.computeVertexNormals();
+  s = { style, shape, near: nearG.body, glass: nearG.glass!, far: farG.body, shell, trim: buildTrim(style, shape), paintParts: buildPaintParts(style, shape) };
+  styleAssets.set(style, s);
+  return s;
+}
+
+export function getTextures(style: ModelStyle, livery: ModelLivery): BakedTextures {
+  const key = `${style}-${livery}`;
+  let t = texSets.get(key);
+  if (t) return t;
+  const st = getStyle(style);
+  const shape = st.shape;
+  const c: LayerCtx = { style, livery, shape, A: shape.beltS };
+  const layers = [aoLayer(c), style === 'prius' ? priusFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
+  const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'police';
+  t = bake({ shape, width: big ? 2048 : 1024, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM });
+  texSets.set(key, t);
+  return t;
+}
+
+// ---------------------------------------------------------------- trim, interior, parts
+
+/** Palette material: vertex colours, with per-part roughness / metalness from a tiny lookup texture. */
+export const PAL = { chrome: 0, gloss: 1, rubber: 2, fabric: 3, satin: 4, lens: 5, disc: 6, alloy: 7 } as const;
+const PAL_RM: [number, number][] = [[0.14, 1], [0.12, 0.0], [0.88, 0], [0.92, 0], [0.5, 0.1], [0.05, 0.2], [0.42, 0.85], [0.28, 0.75]];
+let palTex: THREE.DataTexture | null = null;
+export function paletteTexture() {
+  if (palTex) return palTex;
+  const d = new Uint8Array(8 * 4);
+  PAL_RM.forEach(([r, m], i) => d.set([0, r * 255, m * 255, 255], i * 4));
+  palTex = new THREE.DataTexture(d, 8, 1, THREE.RGBAFormat);
+  palTex.needsUpdate = true;
+  return palTex;
+}
+
+/** Non-indexed, vertex colour + palette uv. */
+export function part(g: THREE.BufferGeometry, color: string, pal: number) {
+  const out = g.index ? g.toNonIndexed() : g;
+  for (const k of Object.keys(out.attributes)) if (k !== 'position' && k !== 'normal') out.deleteAttribute(k);
+  if (!out.getAttribute('normal')) out.computeVertexNormals();
+  const n = out.getAttribute('position').count;
+  const c = new THREE.Color(color);
+  const col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    col.set([c.r, c.g, c.b], i * 3);
+    uv.set([(pal + 0.5) / 8, 0.5], i * 2);
+  }
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return out;
+}
+
+const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+  if (rz) g.rotateZ(rz);
+  if (rx) g.rotateX(rx);
+  if (ry) g.rotateY(ry);
+  return g.translate(x, y, z);
+};
+
+/** Surface x at (z, y) on the side (body side or glass), for placing parts. */
+export function surfaceX(shape: BodyShape, z: number, y: number) {
+  const s = shape.section(z);
+  const p = { x: 0, y: 0 };
+  let best = 0, bd = 1e9;
+  for (let i = 0; i <= 200; i++) {
+    const t = (i / 200) * TB;
+    shape.point(s, t, p);
+    const d = Math.abs(p.y - y);
+    if (d < bd && (t > 0.12 || p.y > y)) {
+      bd = d;
+      best = p.x;
+    }
+  }
+  return best;
+}
+
+function buildTrim(style: ModelStyle, shape: BodyShape) {
+  const spec = shape.spec;
+  const G = GLAZING[style];
+  const parts: THREE.BufferGeometry[] = [];
+  const belt = (z: number) => shape.section(z).yB;
+  const top = (z: number) => shape.section(z).yT;
+  const fabric = '#26282b', dash = '#141516';
+  // ---- interior
+  const seatX = 0.38;
+  const fz = G.bPillar + 0.32, rz = G.divider + 0.2;
+  const hip = belt(0) - 0.55;
+  for (const sx of [-1, 1]) {
+    for (const [z, rear] of [[fz, false], [rz, true]] as const) {
+      if (rear && sx > 0) {
+        // rear bench as one piece
+        parts.push(part(at(new THREE.BoxGeometry(1.3, 0.14, 0.5), 0, hip, z + 0.1), fabric, PAL.fabric));
+        parts.push(part(at(new THREE.BoxGeometry(1.3, 0.55, 0.14), 0, hip + 0.3, z - 0.15, -0.2), fabric, PAL.fabric));
+        for (const hx of [-0.42, 0.42]) parts.push(part(at(new THREE.BoxGeometry(0.24, 0.16, 0.1), hx, hip + 0.66, z - 0.22, -0.15), fabric, PAL.fabric));
+      }
+      if (rear) continue;
+      parts.push(part(at(new THREE.BoxGeometry(0.5, 0.14, 0.5), sx * seatX, hip, z), fabric, PAL.fabric));
+      parts.push(part(at(new THREE.BoxGeometry(0.5, 0.62, 0.13), sx * seatX, hip + 0.33, z - 0.25, -0.18), fabric, PAL.fabric));
+      parts.push(part(at(new THREE.BoxGeometry(0.26, 0.2, 0.11), sx * seatX, hip + 0.72, z - 0.33, -0.12), fabric, PAL.fabric));
+    }
+  }
+  // dashboard + centre console + steering wheel (right-hand drive: driver on -x)
+  const dz = G.cowl - 0.33;
+  parts.push(part(at(new THREE.BoxGeometry(1.45, 0.2, 0.42), 0, belt(dz) - 0.08, dz + 0.04), dash, PAL.satin));
+  parts.push(part(at(new THREE.BoxGeometry(1.4, 0.04, 0.3), 0, belt(dz) + 0.03, dz + 0.1, 0.25), dash, PAL.satin));
+  parts.push(part(at(new THREE.BoxGeometry(0.22, 0.2, 0.7), 0, hip + 0.02, fz + 0.15), dash, PAL.satin));
+  const wheel = new THREE.TorusGeometry(0.18, 0.018, 6, 20);
+  parts.push(part(at(wheel, -seatX, belt(dz) - 0.04, dz - 0.18, -0.35), '#101112', PAL.satin));
+  parts.push(part(at(new THREE.CylinderGeometry(0.03, 0.04, 0.24, 8), -seatX, belt(dz) - 0.02, dz - 0.08, Math.PI / 2 - 0.35), '#101112', PAL.satin));
+  // taxi meter / phone holder on the dash
+  parts.push(part(at(new THREE.BoxGeometry(0.16, 0.06, 0.08), 0.05, belt(dz) + 0.06, dz - 0.02), '#0b0b0c', PAL.gloss));
+  // rear-view mirror
+  parts.push(part(at(new THREE.BoxGeometry(0.24, 0.06, 0.02), 0, top(G.screenTop + 0.05) - 0.1, G.screenTop - 0.06), '#111214', PAL.satin));
+  // ---- exterior trim
+  // wheel-arch liners (black), visible inside the arches
+  for (const ax of spec.axles) {
+    for (const sx of [-1, 1]) {
+      const liner = new THREE.CylinderGeometry(spec.archR - 0.01, spec.archR - 0.01, 0.42, 20, 1, true, Math.PI / 2 - 1.25, 2.5);
+      liner.rotateZ(Math.PI / 2);
+      liner.scale(-1, 1, 1); // inward-facing
+      parts.push(part(at(liner, sx * (surfaceX(shape, ax, spec.wheelR + 0.15) - 0.24), spec.wheelR, ax), '#0b0b0b', PAL.rubber));
+    }
+  }
+  // wipers parked at the base of the screen
+  for (const [x0, len] of [[-0.62, 0.62], [0.04, 0.52]] as const) {
+    const w = new THREE.BoxGeometry(len, 0.012, 0.018);
+    w.translate(len / 2, 0, 0);
+    w.rotateZ(0.06);
+    parts.push(part(at(w, x0, top(G.cowl - 0.04) + 0.012, G.cowl - 0.04, -0.4), '#0c0d0e', PAL.satin));
+  }
+  // mirror glass + black mirror base (sail)
+  for (const sx of [-1, 1]) {
+    const mz = G.dloFront - 0.06;
+    const mx = surfaceX(shape, mz, belt(mz));
+    parts.push(part(at(new THREE.BoxGeometry(0.19, 0.095, 0.006), sx * (mx + 0.16), belt(mz) + 0.085, mz - 0.083, 0, sx * -0.12), '#3a4450', PAL.chrome));
+    // indicator repeater strip on the housing's outer front edge
+    parts.push(part(at(new THREE.BoxGeometry(0.08, 0.012, 0.03), sx * (mx + 0.225), belt(mz) + 0.06, mz - 0.005, 0, sx * -0.5), '#e9a23b', PAL.lens));
+  }
+  if (style === 'suv') {
+    // roof rails, sitting on the roof edge
+    const sec = shape.section(-0.6);
+    const p = { x: 0, y: 0 };
+    shape.point(sec, 0.16, p);
+    for (const sx of [-1, 1]) parts.push(part(at(new THREE.BoxGeometry(0.035, 0.03, 1.9), sx * p.x, p.y + 0.012, -0.65), '#15171a', PAL.satin));
+  }
+  // shark-fin antenna
+  const fin = new THREE.ConeGeometry(0.045, 0.07, 4);
+  fin.scale(0.6, 1, 2.2);
+  parts.push(part(at(fin, 0, top(G.roofRear + 0.1) + 0.03, G.roofRear + 0.1), '#0b0c0e', PAL.gloss));
+  // Prius rear spoiler underside / lip (black)
+  if (style === 'prius') {
+    const lipZ = spec.zMin + 0.02;
+    const y = belt(spec.zMin + 0.05) + 0.02;
+    parts.push(part(at(new THREE.BoxGeometry(1.3, 0.016, 0.06), 0, y - 0.02, lipZ + 0.1), '#0b0c0d', PAL.gloss));
+  }
+  return mergeGeometries(parts)!;
+}
+
+/** Painted parts: door mirrors, door handles, Prius spoiler, all uv'd onto a plain-paint texel. */
+function buildPaintParts(style: ModelStyle, shape: BodyShape) {
+  const spec = shape.spec;
+  const G = GLAZING[style];
+  const belt = (z: number) => shape.section(z).yB;
+  const parts: THREE.BufferGeometry[] = [];
+  // uv of a texel on the roof centre (plain paint)
+  const u = (spec.zMax - (G.screenTop + G.roofRear) / 2) / (spec.zMax - spec.zMin);
+  const paintPart = (g: THREE.BufferGeometry) => {
+    const out = g.index ? g.toNonIndexed() : g;
+    for (const k of Object.keys(out.attributes)) if (k !== 'position' && k !== 'normal') out.deleteAttribute(k);
+    const n = out.getAttribute('position').count;
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) uv.set([u, 0.004], i * 2);
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return out;
+  };
+  for (const sx of [-1, 1]) {
+    // Door-mounted mirror: a stalk from the front of the door glass, wedge housing (rounded
+    // front, flat glass at the back) angled a touch rearward.
+    const mz = G.dloFront - 0.06, my = belt(mz) + 0.085;
+    const mx = surfaceX(shape, mz, belt(mz));
+    parts.push(paintPart(at(new THREE.BoxGeometry(0.13, 0.03, 0.06), sx * (mx + 0.06), my - 0.045, mz - 0.04)));
+    const hs = new THREE.Shape();
+    hs.moveTo(0, -0.055);
+    hs.quadraticCurveTo(0.07, -0.055, 0.075, 0.0);
+    hs.quadraticCurveTo(0.07, 0.06, 0, 0.06);
+    hs.lineTo(0, -0.055);
+    const housing = new THREE.ExtrudeGeometry(hs, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 3, curveSegments: 8 });
+    housing.translate(0, 0, -0.1);
+    housing.rotateY(-Math.PI / 2); // depth -> x, profile x -> z (rounded front toward +z)
+    parts.push(paintPart(at(housing, sx * (mx + 0.16), my, mz - 0.07, 0, sx * -0.12)));
+    // door handles
+    for (const hz of handleZ(style)) {
+      const hy = belt(hz) - 0.1;
+      const hx = surfaceX(shape, hz, hy);
+      const h = new THREE.CapsuleGeometry(0.014, 0.12, 3, 8);
+      h.rotateX(Math.PI / 2);
+      parts.push(paintPart(at(h, sx * (hx + 0.012), hy, hz)));
+    }
+  }
+  if (style === 'prius') {
+    // spoiler blade across the top of the Kammback glass
+    const y = belt(spec.zMin + 0.05) + 0.02;
+    const sp = new THREE.CapsuleGeometry(0.018, 1.28, 3, 8);
+    sp.rotateZ(Math.PI / 2);
+    sp.scale(1, 1, 1.8);
+    parts.push(paintPart(at(sp, 0, y - 0.005, spec.zMin + 0.11)));
+  }
+  const g = mergeGeometries(parts.map((p) => (p.getAttribute('color') ? (p.deleteAttribute('color'), p) : p)))!;
+  return g;
+}
+
+// ---------------------------------------------------------------- wheels
+
+const wheelGeos = new Map<string, THREE.BufferGeometry>();
+
+/** Tyre (lathe profile with tread grooves), 5 twin-spoke alloy, brake disc and caliper. */
+export function wheelGeometry(R: number, design: 'twin' | 'steel' | 'five' = 'twin', detail = true) {
+  const key = `${R}-${design}-${detail}`;
+  let g = wheelGeos.get(key);
+  if (g) return g;
+  const parts: THREE.BufferGeometry[] = [];
+  const w = 0.2, rim = R * 0.6;
+  const seg = detail ? 30 : 16;
+  // Tyre: profile in (radius, axial) around the axle; lathe spins round y, then lay it on x.
+  const prof: [number, number][] = [
+    [rim - 0.005, -w / 2 + 0.01], [rim + 0.02, -w / 2 - 0.004], [R - 0.05, -w / 2 - 0.006], [R - 0.012, -w / 2 + 0.006], [R, -w / 2 + 0.03],
+    ...(detail ? ([[R, -0.04], [R - 0.008, -0.036], [R - 0.008, -0.026], [R, -0.022], [R, 0.022], [R - 0.008, 0.026], [R - 0.008, 0.036], [R, 0.04]] as [number, number][]) : []),
+    [R, w / 2 - 0.03], [R - 0.012, w / 2 - 0.006], [R - 0.05, w / 2 + 0.006], [rim + 0.02, w / 2 + 0.004], [rim - 0.005, w / 2 - 0.01],
+  ];
+  const tyre = new THREE.LatheGeometry(prof.map(([r, a]) => new THREE.Vector2(r, a)), seg);
+  tyre.rotateZ(-Math.PI / 2);
+  parts.push(part(tyre, '#1b1b1c', PAL.rubber));
+  // Rim barrel (dark, inside) and lip
+  const barrel = new THREE.CylinderGeometry(rim, rim, w - 0.02, seg, 1, true);
+  barrel.rotateZ(Math.PI / 2);
+  parts.push(part(barrel.scale(1, 1, 1), '#2a2d31', PAL.alloy));
+  const lip = new THREE.TorusGeometry(rim, 0.008, 4, seg);
+  lip.rotateY(Math.PI / 2);
+  parts.push(part(lip.translate(w / 2 - 0.02, 0, 0), '#c9ced3', PAL.alloy));
+  // Face: disc with spoke windows cut out, extruded with a bevel
+  const face = new THREE.Shape();
+  face.absarc(0, 0, rim - 0.004, 0, Math.PI * 2, false);
+  // Spoke windows: [centre angle, angular span at the rim, inner span factor, r0, r1]
+  const wins: [number, number, number, number, number][] = [];
+  if (design === 'twin') {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      wins.push([a, 0.07, 0.5, rim * 0.5, rim * 0.9]); // slot between the twin spokes
+      wins.push([a + Math.PI / 5, 0.78, 0.55, rim * 0.36, rim * 0.9]); // big window between pairs
+    }
+  } else if (design === 'five') {
+    for (let k = 0; k < 5; k++) wins.push([(k / 5) * Math.PI * 2 + Math.PI / 5, 0.85, 0.5, rim * 0.36, rim * 0.9]);
+  } else {
+    for (let k = 0; k < 8; k++) wins.push([(k / 8) * Math.PI * 2, 0.32, 0.8, rim * 0.55, rim * 0.72]);
+  }
+  for (const [a, span, inner, r0, r1] of wins) {
+    const h = new THREE.Path();
+    const n = span > 0.3 ? 6 : 1;
+    for (let k = 0; k <= n; k++) {
+      const t = a - span / 2 + (span * k) / n;
+      if (k) h.lineTo(Math.cos(t) * r1, Math.sin(t) * r1);
+      else h.moveTo(Math.cos(t) * r1, Math.sin(t) * r1);
+    }
+    for (let k = n; k >= 0; k--) {
+      const t = a - (span * inner) / 2 + (span * inner * k) / n;
+      h.lineTo(Math.cos(t) * r0, Math.sin(t) * r0);
+    }
+    h.closePath();
+    face.holes.push(h);
+  }
+  const fg = new THREE.ExtrudeGeometry(face, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 1, curveSegments: detail ? 14 : 8 });
+  fg.rotateY(Math.PI / 2);
+  parts.push(part(fg.translate(w / 2 - 0.05, 0, 0), design === 'steel' ? '#2b2e31' : '#c3c8cd', PAL.alloy));
+  // hub cap + lug nuts
+  const cap = new THREE.CylinderGeometry(rim * 0.24, rim * 0.28, 0.03, 16);
+  cap.rotateZ(Math.PI / 2);
+  parts.push(part(cap.translate(w / 2 - 0.035, 0, 0), design === 'steel' ? '#c3c8cd' : '#aeb4ba', PAL.alloy));
+  if (detail) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const nut = new THREE.CylinderGeometry(0.011, 0.011, 0.02, 6);
+      nut.rotateZ(Math.PI / 2);
+      parts.push(part(nut.translate(w / 2 - 0.035, Math.cos(a) * rim * 0.33, Math.sin(a) * rim * 0.33), '#8d949b', PAL.chrome));
+    }
+    // brake disc and caliper behind the spokes (the caliper is on the wheel, not the knuckle,
+    // so it turns with it: unnoticeable at speed, and it keeps the wheel one mesh)
+    const disc = new THREE.CylinderGeometry(rim * 0.82, rim * 0.82, 0.022, 28);
+    disc.rotateZ(Math.PI / 2);
+    parts.push(part(disc.translate(-0.01, 0, 0), '#6f7377', PAL.disc));
+    const hat = new THREE.CylinderGeometry(rim * 0.4, rim * 0.4, 0.05, 16);
+    hat.rotateZ(Math.PI / 2);
+    parts.push(part(hat.translate(0.02, 0, 0), '#3b3e42', PAL.disc));
+  }
+  // inner fill so the wheel isn't see-through from behind
+  const back = new THREE.CircleGeometry(rim, 16);
+  back.rotateY(-Math.PI / 2);
+  parts.push(part(back.translate(-w / 2 + 0.01, 0, 0), '#0d0d0d', PAL.rubber));
+  g = mergeGeometries(parts)!;
+  wheelGeos.set(key, g);
+  return g;
+}
+
+let palMat: THREE.MeshStandardMaterial | null = null;
+export function paletteMaterial() {
+  return (palMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: paletteTexture(), metalnessMap: paletteTexture() }));
+}
+
+let shellMat: THREE.MeshStandardMaterial | null = null;
+export function shellMaterial() {
+  return (shellMat ??= new THREE.MeshStandardMaterial({ color: '#1a1b1d', roughness: 0.9, side: THREE.BackSide }));
+}
+
+let glassMat: THREE.MeshPhysicalMaterial | null = null;
+export function glassMaterial() {
+  return (glassMat ??= new THREE.MeshPhysicalMaterial({
+    color: '#1a2026',
+    roughness: 0.02,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    envMapIntensity: 1.6,
+    specularIntensity: 1,
+    ior: 1.52,
+  }));
+}
+
+const bodyMats = new Map<string, THREE.MeshPhysicalMaterial>();
+/** Lamp glow for every car body (night). */
+export function setBodyLamps(intensity: number) {
+  for (const m of bodyMats.values()) m.emissiveIntensity = intensity;
+}
+
+export function getBodyMaterial(style: ModelStyle, livery: ModelLivery, color: string) {
+  const key = `${style}-${livery}-${color}`;
+  let m = bodyMats.get(key);
+  if (!m) {
+    m = bodyMaterial(color, getTextures(style, livery), { roughness: 0.35, metalness: 0.4 });
+    m.emissiveIntensity = 0.06;
+    bodyMats.set(key, m);
+  }
+  return m;
+}

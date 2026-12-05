@@ -1,0 +1,45 @@
+# Credits
+
+All third-party textures and HDRIs in this project are CC0 (public domain). Libraries are listed with their licences.
+
+<!-- NOTE: this file was rebuilt at 21:20 after an accidental overwrite. Sections other than
+     "HDRI / sky" and "Libraries" are reconstructed from code comments; owners please re-check
+     the exact asset IDs. -->
+
+## Textures
+
+- `public/textures/pbr/asphalt_*`, `brick_walk_*`, `granite_walk_*`, `plaster_*`, `roof_tile_*`: Poly Haven, CC0. https://polyhaven.com/textures
+- `public/textures/pbr/facade_plaster_diff.jpg`, `facade_plaster_nor_gl.jpg`, `facade_plaster_rough.jpg`: Poly Haven `painted_plaster_wall` (1K JPG diff / nor_gl / rough, re-encoded), CC0. https://polyhaven.com/a/painted_plaster_wall
+- `public/textures/pbr/clay_roof_diff.jpg`, `clay_roof_nor_gl.jpg`, `clay_roof_rough.jpg`: Poly Haven `clay_roof_tiles_02` (1K JPG diff / nor_gl / rough, re-encoded), CC0. https://polyhaven.com/a/clay_roof_tiles_02
+- Peranakan tile, shop-interior shelving and louvre-shutter assets are generated procedurally in `src/game/facadeKit.ts` (no third-party files).
+- `public/textures/pbr/tpl_*` (temples: Buddha Tooth Relic Temple, Thian Hock Keng, Sri Mariamman): ambientCG 1K-JPG sets, CC0. Each set is Color / NormalGL / Roughness resized to 1024 and re-encoded as `_diff` / `_nor` / `_rough`. Sets marked "greyscale" have the colour map desaturated so it can be tinted per vertex.
+  - `tpl_granite_*`: ambientCG `Granite005A`, https://ambientcg.com/view?id=Granite005A (plinths, steps, columns, lions)
+  - `tpl_goldleaf_*`: ambientCG `Foil002`, greyscale, https://ambientcg.com/view?id=Foil002 (gold leaf, metallic)
+  - `tpl_timber_*`: ambientCG `Wood066`, https://ambientcg.com/view?id=Wood066 (carved timber)
+  - `tpl_lacquer_dark_*`: ambientCG `PaintedWood005`, https://ambientcg.com/view?id=PaintedWood005 (dark lacquered timber)
+  - `tpl_paint_*`: ambientCG `Paint004`, greyscale, https://ambientcg.com/view?id=Paint004 (red lacquer, painted gopuram figures)
+  - `tpl_render_*`: ambientCG `PaintedPlaster017`, greyscale, https://ambientcg.com/view?id=PaintedPlaster017 (weathered plaster and render)
+  - `tpl_terracotta_*`: ambientCG `GlazedTerracotta001`, https://ambientcg.com/view?id=GlazedTerracotta001 (terracotta)
+  - `tpl_tile_glaze_*`: ambientCG `RoofingTiles013A` (normal map only), https://ambientcg.com/view?id=RoofingTiles013A (glazed roof tile surface)
+- `public/textures/pbr/civ_*` (civic landmarks): ambientCG 1K-JPG sets, CC0; AO baked into the colour map, roughness downsampled.
+  - `civ_brick_*`: ambientCG `Bricks059`, https://ambientcg.com/view?id=Bricks059 (Jinrikisha Station brick)
+  - `civ_render_*`: ambientCG `PaintedPlaster017`, https://ambientcg.com/view?id=PaintedPlaster017 (white, cream, mint and pink render)
+  - `civ_concrete_*`: ambientCG `Concrete034`, https://ambientcg.com/view?id=Concrete034 (precast concrete, plinths)
+  - `civ_metal_*`: ambientCG `Metal009`, https://ambientcg.com/view?id=Metal009 (brushed aluminium cladding, MRT exits)
+  - `civ_grass_*`: ambientCG `Grass004`, https://ambientcg.com/view?id=Grass004 (lawns and parks)
+  - `civ_terrazzo_*`: ambientCG `Terrazzo009`, https://ambientcg.com/view?id=Terrazzo009 (station floors)
+- `public/textures/foliage/*`: leaf-cluster atlases composited from ambientCG leaf scans, CC0. https://ambientcg.com
+
+## HDRI / sky
+
+- **Kloofendal 48d Partly Cloudy (Pure Sky)** by Greg Zaal (original) and Jarod Guest (sky edits), Poly Haven, CC0.
+  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+  - `public/textures/env_kloofendal_48d_1k.hdr`: the 1K HDR, used for image-based lighting (PMREM). The sun is clamped when it loads and the map is rotated to match the game's sun direction.
+  - `public/textures/sky_kloofendal_48d_top.jpg`: the upper hemisphere of Poly Haven's tonemapped JPG, downscaled to 4096x1024 and used as the visible sky.
+
+## Libraries
+
+- **three.js**, MIT. https://threejs.org
+- **3d-tiles-renderer**, Apache-2.0. https://github.com/NASA-AMMOS/3DTilesRendererJS
+- **N8AO** (screen-space ambient occlusion) by N8python, ISC. https://github.com/N8python/n8ao
+- **postprocessing** (peer dependency of N8AO) by Raoul van Rüschen, Zlib. https://github.com/pmndrs/postprocessing
