@@ -8,6 +8,7 @@ function autoSize() {
 import { HudTelemetry } from '../game/GameEngine';
 import { CHINATOWN_SPOTS, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, gpsToLocalXZ } from '../game/chinatownGps';
 import { gameEvents } from '../game/gameEvents';
+import { correctBuildingLines } from '../game/buildingLines';
 
 /** Extra blip drawn on the radar (activities, fares). */
 export interface MapBlip {
@@ -30,7 +31,7 @@ interface ViceMiniMapProps {
 type Pt = [number, number];
 interface MapData {
   roads: { p: Pt[]; w: number; k: string }[];
-  buildings: { p: Pt[]; h?: number }[];
+  buildings: { p: Pt[]; c: Pt; h?: number }[];
   parks: Pt[][];
   heroes?: Record<string, { p: Pt[] }>;
 }
@@ -51,6 +52,8 @@ function bake(): Promise<Baked> {
   bakedPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then((d: MapData) => {
+      // the same street-front corrections the 3D world applies, so the map outlines match the buildings
+      correctBuildingLines(d.buildings);
       let eMin = Infinity, eMax = -Infinity, nMin = Infinity, nMax = -Infinity;
       const grow = (p: Pt) => {
         const e = -p[0];

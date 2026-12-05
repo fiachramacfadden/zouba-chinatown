@@ -4,6 +4,7 @@ import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
+import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
 import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
@@ -267,6 +268,20 @@ function ringArea(r: Ring) {
   let a = 0;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
   return a / 2;
+}
+
+/** Outward move (m) the building-line survey applied to the footprint edge a->b, 0 if none. */
+function surveyMove(b: { p: Ring; c: [number, number] }, ax: number, az: number, bx: number, bz: number): number {
+  const rows = BUILDING_LINE_TABLE[`${b.c[0]},${b.c[1]}`];
+  if (!rows) return 0;
+  const n = b.p.length;
+  const near = (p: [number, number], x: number, z: number) => Math.abs(p[0] - x) < 0.05 && Math.abs(p[1] - z) < 0.05;
+  for (const [ei, o] of rows[1]) {
+    const pa = b.p[ei % n], pb = b.p[(ei + 1) % n];
+    if (!pa || !pb) continue;
+    if ((near(pa, ax, az) && near(pb, bx, bz)) || (near(pa, bx, bz) && near(pb, ax, az))) return o;
+  }
+  return 0;
 }
 
 function cleanRing(src: Ring): Ring {
@@ -575,7 +590,10 @@ export function buildShophouseLayer(
       for (const t of [0.25, 0.5, 0.75]) if (inOther(ax + dx * t + nx * 0.9, az + dz * t + nz * 0.9, bi)) blocked++;
       if (blocked >= 2) kind = 'party';
       else {
-        const s = facingRoad(mx, mz, nx, nz, dx / len, dz / len);
+        // an edge the building-line survey moved inward is still judged from where it stood, so a set-back
+        // front keeps its shopfronts (otherwise e.g. Bee Hock Guan / Cang-Ai lose their units)
+        const back = Math.max(0, -surveyMove(b, ax, az, bx, bz));
+        const s = facingRoad(mx + nx * back, mz + nz * back, nx, nz, dx / len, dz / len);
         if (s && !s.minor) {
           kind = 'front';
           road = s.name;
@@ -637,6 +655,13 @@ export function buildShophouseLayer(
     place(cx, cz, -1, bci);
     const surveyedWall = buildingWallLook(ring, cx, cz) ?? nearestWallLook(cx, cz); // side/end walls follow the surveyed fronts on this outline
     const wallCol = surveyedWall ? new THREE.Color(surveyedWall) : facade(bci);
+
+    // The two-storey Tanjong Pagar Rd row is the early type (Street View): no parapet on the street
+    // front; the clay-tile roof runs down to a projecting eave over the cornice.
+    let mainFront: Edge | null = null;
+    for (const e of edges) if (e.kind === 'front' && (!mainFront || e.len > mainFront.len)) mainFront = e;
+    const eaves = floors === 1 && !!mainFront && /Tanjong Pagar Road/.test(mainFront.road);
+    const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
 
     // ---- walls
     for (let i = 0; i < N; i++) {
@@ -735,6 +760,7 @@ export function buildShophouseLayer(
         plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + FRIEZE_H, e.nx, e.nz);
       }
       if (e.kind !== 'party') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H);
+      if (eaveEdge(e)) continue; // eaves front: the roof sits on the cornice
       plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.25));
       plasterB.wall(e.ax, e.az, e.bx, e.bz, top + FRIEZE_H, top + PARAPET_TOP, e.nx, e.nz);
       plasterB.setColor(mixc(CREAM, new THREE.Color('#8a8a84'), 0.35));
@@ -1085,8 +1111,8 @@ export function buildShophouseLayer(
         if (d > dPos) dPos = d;
         if (-d > dNeg) dNeg = -d;
       }
-      const base = top + 1.0;
-      const rise = Math.min(4.2, 0.42 * Math.min(dPos, dNeg) + 0.4);
+      const base = eaves ? top + FRIEZE_H + 0.14 : top + 1.0;
+      const rise = eaves ? Math.min(4.8, 0.6 * Math.min(dPos, dNeg)) : Math.min(4.2, 0.42 * Math.min(dPos, dNeg) + 0.4); // early rows: ~31° pitch
       const hAt = (x: number, z: number) => {
         const d = dOf(x, z);
         return base + rise * (1 - (d >= 0 ? d / dPos : -d / dNeg));
@@ -1131,6 +1157,26 @@ export function buildShophouseLayer(
             const slope = Math.abs(dOf(q[0], q[2])) * Math.sqrt(1 + g * g);
             roofTileB.vert(q, [nrm.x, nrm.y, nrm.z], along / 2.0, slope / 2.0);
           }
+        }
+      }
+      if (ok && eaves) {
+        // the slope carried 0.7 m past each eaves front, with a timber fascia board under its edge
+        const g = rise / dPos;
+        const OV = 0.7;
+        for (const e of edges) {
+          if (!eaveEdge(e)) continue;
+          const ha = hAt(e.ax, e.az), hb = hAt(e.bx, e.bz);
+          const ox = e.nx * OV, oz = e.nz * OV, dy = g * OV * (e.nx * m.nx + e.nz * m.nz);
+          const q: V3[] = [[e.ax, ha, e.az], [e.bx, hb, e.bz], [e.bx + ox, hb - dy, e.bz + oz], [e.ax + ox, ha - dy, e.az + oz]];
+          const nrm = new THREE.Vector3(e.nx * g, 1, e.nz * g).normalize();
+          const uvOf = (p: V3) => [((p[0] - mx) * m.rx + (p[2] - mz) * m.rz) / 2.0, (Math.abs(dOf(p[0], p[2])) * Math.sqrt(1 + g * g)) / 2.0];
+          // winding: faces up
+          const e1 = [q[1][0] - q[0][0], q[1][2] - q[0][2]], e2 = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+          const up = e1[1] * e2[0] - e1[0] * e2[1] > 0;
+          for (const tri of up ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]])
+            for (const k of tri) roofTileB.vert(q[k], [nrm.x, nrm.y, nrm.z], uvOf(q[k])[0], uvOf(q[k])[1]);
+          plasterB.setColor(new THREE.Color('#5a3a28'));
+          plasterB.wall(q[3][0], q[3][2], q[2][0], q[2][2], Math.min(ha, hb) - dy - 0.2, Math.min(ha, hb) - dy, e.nx, e.nz);
         }
       }
       if (!ok) {

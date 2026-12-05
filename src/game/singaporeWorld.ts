@@ -6,6 +6,7 @@ import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
+import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildEdgeSites } from './edgeSites';
 import { buildPagodaStalls, buildRoadGreenery } from './greenery';
@@ -741,6 +742,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then((data: ChinatownOsmData) => {
+      // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
+      correctBuildingLines(data.buildings);
       // --- STEP A: RASTERIZE SURGICAL 3D TILES MASK (R = Carriageway, G = Maxwell, B = Sidewalks) ---
       const makeMaskCanvas = () => {
         const c = document.createElement('canvas');

@@ -440,6 +440,249 @@ export interface StreetscapeResult {
   treeGrate: (x: number, z: number, size?: number) => void;
 }
 
+// ------------------------------------------------------------------ kerbside parking
+// Where official Street View shows kerbside lots (2024 captures, one pair of views every ~30 m along
+// each street). `side` is the compass bearing from the centreline out to that kerb; `box` limits the
+// stretch [xMin, xMax, zMin, zMax]; `occ` is the share of lots taken.
+interface KerbPark { n: string; side: number; box?: [number, number, number, number]; kind?: 'parallel' | 'angled' | 'moto'; occ?: number }
+const KERB_PARKING: KerbPark[] = [
+  // Telok Ayer St: motorcycle lots then cars on the west kerb south of Cross St; parallel lots on both
+  // kerbs of the middle stretch; raked bays on the north-west kerb at the Boon Tat St end
+  { n: 'Telok Ayer Street', side: 280, box: [-300, -250, -246, -206], kind: 'moto', occ: 0.8 },
+  { n: 'Telok Ayer Street', side: 280, box: [-300, -250, -200, -150] },
+  { n: 'Telok Ayer Street', side: 300, box: [-350, -300, -100, -25] },
+  { n: 'Telok Ayer Street', side: 120, box: [-350, -300, -100, -25] },
+  { n: 'Telok Ayer Street', side: 300, box: [-440, -405, 75, 115], kind: 'angled', occ: 0.9 },
+  // Keong Saik Rd: both kerbs on the straight past LouLou, the west kerb further north, the
+  // north-west kerb on the leg down to New Bridge Rd
+  { n: 'Keong Saik Road', side: 90, box: [318, 348, -200, -100] },
+  { n: 'Keong Saik Road', side: 270, box: [318, 348, -200, -100] },
+  { n: 'Keong Saik Road', side: 285, box: [295, 335, -100, 0] },
+  { n: 'Keong Saik Road', side: 300, box: [205, 280, 60, 160] },
+  // Amoy St: both kerbs the whole way, lorries included; the north kerb of the east-west leg
+  { n: 'Amoy Street', side: 120, box: [-400, -240, -95, 160] },
+  { n: 'Amoy Street', side: 300, box: [-400, -240, -95, 160] },
+  { n: 'Amoy Street', side: 15, box: [-300, -255, -140, -118] },
+  // Club St: north-west kerb of the slope
+  { n: 'Club Street', side: 305, box: [-178, -105, 55, 150] },
+  // Temple St: both kerbs, the west end only on the north-east kerb
+  { n: 'Temple Street', side: 30, box: [-60, 165, 140, 290] },
+  { n: 'Temple Street', side: 210, box: [-25, 165, 140, 290] },
+  // Mosque St: north kerb on the west half, both kerbs on the east half
+  { n: 'Mosque Street', side: 30, box: [-135, 50, 240, 380] },
+  { n: 'Mosque Street', side: 210, box: [-60, 50, 290, 380] },
+  // Duxton Rd: both kerbs; the west kerb is double yellow at the north end and by #132
+  { n: 'Duxton Road', side: 90, box: [120, 175, -345, -160] },
+  { n: 'Duxton Road', side: 270, box: [120, 175, -345, -252] },
+  { n: 'Duxton Road', side: 270, box: [120, 175, -234, -168] },
+  // Ann Siang Rd: both kerbs
+  { n: 'Ann Siang Road', side: 56, box: [-195, -105, -70, 55] },
+  { n: 'Ann Siang Road', side: 236, box: [-195, -105, -70, 55] },
+  // Stanley St: north-west kerb
+  { n: 'Stanley Street', side: 301 },
+  // Gemmill Lane: south-west kerb at the Club St end
+  { n: 'Gemmill Lane', side: 235, box: [-306, -274, 145, 185] },
+  // Teck Lim Rd straight: both kerbs, mostly empty
+  { n: 'Teck Lim Road', side: 57, box: [268, 302, -108, -68], occ: 0.2 },
+  { n: 'Teck Lim Road', side: 237, box: [268, 302, -108, -68], occ: 0.2 },
+  // Tras St: both kerbs south of the works
+  { n: 'Tras Street', side: 100, box: [-5, 35, -362, -266] },
+  { n: 'Tras Street', side: 280, box: [-5, 35, -362, -266] },
+  // McCallum St: both kerbs at the Telok Ayer end
+  { n: 'McCallum Street', side: 30, box: [-338, -305, -160, -135] },
+  { n: 'McCallum Street', side: 210, box: [-338, -305, -160, -135] },
+  // Boon Tat St: south kerb near Amoy St, north kerb west of Telok Ayer St
+  { n: 'Boon Tat Street', side: 211, box: [-388, -342, 50, 90] },
+  { n: 'Boon Tat Street', side: 31, box: [-432, -394, 20, 55] },
+  // Banda St: west kerb by the housing block
+  { n: 'Banda Street', side: 303 },
+  // Jiak Chuan Rd: both kerbs
+  { n: 'Jiak Chuan Road', side: 145 },
+  { n: 'Jiak Chuan Road', side: 325 },
+  // Neil Rd: south-east kerb of the eastern stretch
+  { n: 'Neil Road', side: 133, box: [250, 302, -226, -168] },
+];
+/** zebra and signalised crossings (kept in step with the crossing() calls below): no lots within 10 m */
+const CROSSING_PTS: [number, number][] = [[-13, 18], [-63, 97], [-83, 132], [-111, 182], [22, -87], [-44, 31], [-40, 151], [44, -21], [-125, 259]];
+
+export interface BayStrip {
+  /** lot centreline, start to end */
+  a: [number, number];
+  b: [number, number];
+  /** outward normal (towards the kerb) */
+  nx: number;
+  nz: number;
+  depth: number;
+  kind: 'parallel' | 'angled' | 'moto';
+  occ: number;
+  /** asphalt added beyond the OSM carriageway, up to the kerb line */
+  ext?: [number, number][];
+  extW?: number;
+}
+
+function kerbsideStrips(roads: RoadLike[], isInsideBuilding: (x: number, z: number) => boolean, busStops: [number, number][] = []): BayStrip[] {
+  const out: BayStrip[] = [];
+  const others = roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
+  const nearOther = (x: number, z: number, name: string) => {
+    for (const r of others) {
+      if (r.n === name && r.n) continue;
+      const pad = r.n ? r.w / 2 + 4.5 : r.w / 2 + 1.5; // junction mouths; unnamed service lanes are driveways
+      for (let i = 0; i < r.p.length - 1; i++) {
+        const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+        if (Math.min(ax, bx) - pad > x || Math.max(ax, bx) + pad < x || Math.min(az, bz) - pad > z || Math.max(az, bz) + pad < z) continue;
+        const dx = bx - ax, dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(ax + dx * t - x, az + dz * t - z) < pad) return true;
+      }
+    }
+    return false;
+  };
+  for (const r of roads) {
+    if (!r.n || r.k === 'pedestrian' || r.p.length < 2) continue;
+    const specs = KERB_PARKING.filter((k) => k.n === r.n);
+    if (!specs.length) continue;
+    const hw = r.w / 2;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+      const L = Math.hypot(bx - ax, bz - az);
+      if (L < 6) continue;
+      const tx = (bx - ax) / L, tz = (bz - az) / L;
+      // both kerbs first: the lots may stand off-centre, as long as one 3 m running lane stays between them
+      type Side = { side: number; nx: number; nz: number; spec?: KerbPark; kerb: number; kind: 'parallel' | 'angled' | 'moto'; depth: number; outer: number };
+      const sides: Side[] = [-1, 1].map((side) => {
+        const nx = -tz * side, nz = tx * side;
+        const bearing = ((Math.atan2(-nx, nz) * 180) / Math.PI + 360) % 360;
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        const spec = specs.find((k) => {
+          const d = Math.abs(((bearing - k.side + 540) % 360) - 180);
+          if (d > 55) return false;
+          if (!k.box) return true;
+          const [x0, x1, z0, z1] = k.box;
+          return mx >= x0 && mx <= x1 && mz >= z0 && mz <= z1;
+        });
+        // kerb line: the shopfront (behind the 1.8 m five-foot way) less a ~1.2 m footpath
+        let clear = 20;
+        for (const f of [0.2, 0.5, 0.8]) {
+          const px = ax + (bx - ax) * f, pz = az + (bz - az) * f;
+          let d = 0.5;
+          while (d < 20 && !isInsideBuilding(px + nx * d, pz + nz * d)) d += 0.25;
+          clear = Math.min(clear, d);
+        }
+        const kerb = Math.min(clear - 1.8 - 1.2, hw + 6);
+        let kind: Side['kind'] = spec?.kind ?? 'parallel';
+        let depth = kind === 'angled' ? 4.8 : kind === 'moto' ? 2.4 : 2.2;
+        let outer = Math.min(kerb, hw + depth);
+        if (kind === 'angled' && outer - depth < 1.6) { kind = 'parallel'; depth = 2.2; outer = Math.min(kerb, hw + depth); }
+        return { side, nx, nz, spec, kerb, kind, depth, outer };
+      });
+      const inner = (q: Side) => (q.spec ? q.outer - q.depth : Math.min(q.kerb, hw));
+      for (const q of sides) if (q.spec && (inner(q) < 0.3 || q.outer < hw - 1.0)) q.spec = undefined;
+      if (inner(sides[0]) + inner(sides[1]) < 3.0) {
+        const parked = sides.filter((q) => q.spec).sort((p, q) => inner(p) - inner(q));
+        if (parked.length) parked[0].spec = undefined;
+        if (inner(sides[0]) + inner(sides[1]) < 3.0) for (const q of sides) q.spec = undefined;
+      }
+      for (const { nx, nz, spec, kind, depth, outer } of sides) {
+        if (!spec) continue;
+        // runs of kerb clear of junction mouths, driveways, crossings and bus bays
+        const ok: boolean[] = [];
+        for (let d = 0; d <= L; d += 1) {
+          const kx = ax + tx * d + nx * (outer - depth / 2), kz = az + tz * d + nz * (outer - depth / 2);
+          ok.push(!nearOther(kx, kz, r.n) && !CROSSING_PTS.some(([cx, cz]) => Math.hypot(cx - kx, cz - kz) < 10) && !busStops.some(([cx, cz]) => Math.hypot(cx - kx, cz - kz) < 18));
+        }
+        let s0 = -1;
+        for (let k = 0; k <= ok.length; k++) {
+          if (k < ok.length && ok[k]) { if (s0 < 0) s0 = k; continue; }
+          if (s0 >= 0) {
+            const d0 = s0 + 0.5, d1 = k - 1 - 0.5;
+            if (d1 - d0 >= (kind === 'moto' ? 3 : 5.4)) {
+              const off = outer - depth / 2;
+              const st: BayStrip = {
+                a: [ax + tx * d0 + nx * off, az + tz * d0 + nz * off],
+                b: [ax + tx * d1 + nx * off, az + tz * d1 + nz * off],
+                nx, nz, depth, kind, occ: spec.occ ?? 0.8,
+              };
+              if (outer > hw + 0.05) {
+                const eo = (hw - 0.1 + outer) / 2;
+                st.ext = [[ax + tx * d0 + nx * eo, az + tz * d0 + nz * eo], [ax + tx * d1 + nx * eo, az + tz * d1 + nz * eo]];
+                st.extW = outer - hw + 0.1;
+              }
+              out.push(st);
+            }
+            s0 = -1;
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// Surface car parks (OSM amenity=parking, parking=surface; each checked on official Street View: full of
+// cars behind barrier gates): Duxton Hill Car Park (V025 / V038), Spring St / Banda St (V007), Neil Rd,
+// the Amoy St and Erskine Rd back car parks, Peck Seah St. Asphalt at road level inside a granite kerb,
+// white bay lines, about 80% of lots taken.
+export const SURFACE_CAR_PARKS: [number, number][][] = [
+  [[197.1, -209.8], [196.3, -226.3], [148.3, -223.2], [150.5, -188.8], [181.5, -208.0]], // way 641798943 Duxton Hill Car Park
+  [[79.5, 49.2], [123.1, -21.1], [102.2, -53.3], [59.0, -23.9], [68.2, -15.1], [42.2, 30.4]], // way 876007709 Spring St
+  [[302.6, -177.9], [287.2, -191.6], [270.0, -172.5], [279.0, -164.5], [289.7, -176.5], [296.2, -170.7]], // way 171979079 Neil Rd
+  [[-286.1, -20.2], [-306.3, -29.7], [-317.4, -6.4], [-297.2, 3.1]], // way 738990963 Amoy St
+  [[-56.4, -5.8], [-69.7, -17.9], [-55.8, -33.0], [-42.5, -20.9]], // way 1060427652 Erskine Rd
+  [[-46.5, -398.4], [-135.3, -387.7], [-148.2, -378.2], [-126.7, -349.4], [-105.8, -351.0], [-108.0, -380.8], [-77.8, -383.0], [-73.2, -320.0], [-102.4, -317.9], [-66.8, -272.9]], // way 991607406 Peck Seah St
+];
+function inPoly(r: [number, number][], x: number, z: number) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, zi] = r[i], [xj, zj] = r[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+/** Perpendicular lots in double rows across each car park, along its longest side: [bay centre, yaw, line segments]. */
+function carParkLayout(poly: [number, number][], isInsideBuilding: (x: number, z: number) => boolean) {
+  let best = 0, ux = 1, uz = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length];
+    const L = Math.hypot(bx - ax, bz - az);
+    if (L > best) { best = L; ux = (bx - ax) / L; uz = (bz - az) / L; }
+  }
+  const vx = -uz, vz = ux;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of poly) {
+    const u = x * ux + z * uz, v = x * vx + z * vz;
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const W = (u: number, v: number): [number, number] => [ux * u + vx * v, uz * u + vz * v];
+  const ok = (u: number, v: number) => { const [x, z] = W(u, v); return inPoly(poly, x, z) && !isInsideBuilding(x, z); };
+  const bays: { x: number; z: number; yaw: number }[] = [];
+  const lines: [number, number, number, number][] = [];
+  // rows: [lot 5 m][aisle 6 m][lot 5 m][lot 5 m][aisle 6 m]...; each row faces its aisle
+  const rows: { v: number; dir: number }[] = [];
+  let v = v0 + 0.8;
+  rows.push({ v, dir: 1 });
+  v += 5 + 6;
+  while (v + 5 < v1) {
+    rows.push({ v, dir: -1 });
+    if (v + 10 < v1) rows.push({ v: v + 5, dir: 1 });
+    v += 10 + 6;
+  }
+  for (const r of rows) {
+    for (let u = u0 + 0.6; u + 2.5 < u1 - 0.6; u += 2.5) {
+      const corners = [[u, r.v], [u + 2.5, r.v], [u, r.v + 5], [u + 2.5, r.v + 5]];
+      if (!corners.every(([a, b]) => ok(a, b))) continue;
+      const [cx, cz] = W(u + 1.25, r.v + 2.5);
+      // nose into the lot, away from the aisle
+      const ny = r.dir > 0 ? -1 : 1;
+      bays.push({ x: cx, z: cz, yaw: Math.atan2(vx * ny, vz * ny) });
+      for (const uu of [u, u + 2.5]) {
+        const [x0, z0] = W(uu, r.v), [x1, z1] = W(uu, r.v + 5);
+        lines.push([x0, z0, x1, z1]);
+      }
+    }
+  }
+  return { bays, lines };
+}
+
 export function buildStreetscape(
   scene: THREE.Scene,
   roads: RoadLike[],
@@ -451,66 +694,39 @@ export function buildStreetscape(
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
-  // Kerbside parking (Street View, Telok Ayer St / Amoy St / Club St): the OSM centreline only
-  // covers the running lane, so the angled parking bays in front of the shophouses came out as a
-  // wide paved plaza. Where a side has more than a normal footpath's worth of room before the
-  // building line, add a parking strip of asphalt with bay markings, leaving a 2.6 m footpath.
   // OSM tags these one-way secondaries at 10.4 m; on Street View each is a two-lane carriageway of
   // about 7.4 m, and the full width turned the Neil Rd / Tanjong Pagar Rd fork round Jinrikisha
   // Station into an asphalt field.
   const REAL_WIDTH: Record<string, number> = { 'Neil Road': 7.4, 'Tanjong Pagar Road': 7.4 };
   roads = roads.map((r) => (r.n && REAL_WIDTH[r.n] && r.w > REAL_WIDTH[r.n] ? { ...r, w: REAL_WIDTH[r.n] } : r));
-  const PARKING_STREETS = new Set(['Telok Ayer Street', 'Amoy Street', 'Club Street', 'Gemmill Lane', 'Ann Siang Road', 'Keong Saik Road', 'Boon Tat Street']);
-  const bayStrips: { p: [number, number][]; w: number; side: number; inRoad?: boolean }[] = [];
-  for (const r of roads) {
-    if (!r.n || !PARKING_STREETS.has(r.n) || r.k === 'pedestrian' || r.p.length < 2) continue;
-    for (let i = 0; i < r.p.length - 1; i++) {
-      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
-      const L = Math.hypot(bx - ax, bz - az);
-      if (L < 6) continue;
-      const tx = (bx - ax) / L, tz = (bz - az) / L;
-      for (const side of [-1, 1]) {
-        const nx = -tz * side, nz = tx * side;
-        // clearance to the building line, sampled at three points along the segment
-        let clear = 99;
-        for (const f of [0.25, 0.5, 0.75]) {
-          const mx = ax + (bx - ax) * f, mz = az + (bz - az) * f;
-          let d = r.w / 2;
-          while (d < 16 && !isInsideBuilding(mx + nx * d, mz + nz * d)) d += 0.25;
-          clear = Math.min(clear, d);
-        }
-        const extra = Math.min(5.2, clear - r.w / 2 - 1.9 - 1.8); // footpath + five-foot way
-        const inset = Math.min(2.5, L * 0.15);
-        if (extra < 2.2 && (r.w >= 8.5 || ((r as { ow?: number }).ow && r.w >= 6.8)) && side === 1 && clear < 16) {
-          // no room beside the road (Ann Siang Rd): the outer 2.2 m of the wide carriageway is
-          // marked out for parallel parking instead
-          const o2 = r.w / 2 - 1.15;
-          bayStrips.push({
-            p: [
-              [ax + tx * inset + nx * o2, az + tz * inset + nz * o2],
-              [bx - tx * inset + nx * o2, bz - tz * inset + nz * o2],
-            ],
-            w: 2.2,
-            side,
-            inRoad: true,
-          });
-          continue;
-        }
-        if (extra < 2.2 || clear >= 16) continue;
-        const off = r.w / 2 + extra / 2 - 0.05;
-        bayStrips.push({
-          p: [
-            [ax + tx * inset + nx * off, az + tz * inset + nz * off],
-            [bx - tx * inset + nx * off, bz - tz * inset + nz * off],
-          ],
-          w: extra + 0.1,
-          side,
-        });
-      }
-    }
-  }
-  roads = [...roads, ...bayStrips.filter((b) => !b.inRoad).map((b) => ({ p: b.p, w: b.w, k: 'service', n: 'parking bays' }) as RoadLike)];
+  // Kerbside parking, surveyed street by street on official Street View:
+  // the conservation streets are lined with parallel lots marked by short yellow corner ticks, with
+  // double yellow lines on the kerbs that have none; raked bays only at the north end of Telok Ayer St.
+  // Where the lots stand beyond the OSM carriageway a strip of asphalt is added up to the kerb line,
+  // which leaves a ~1.2 m footpath in front of the five-foot way.
+  const bayStrips = kerbsideStrips(roads, isInsideBuilding, busStops);
+  const inBayStrip = (x: number, z: number) =>
+    bayStrips.some((b) => {
+      const dx = b.b[0] - b.a[0], dz = b.b[1] - b.a[1];
+      const L2 = dx * dx + dz * dz || 1;
+      const t = ((x - b.a[0]) * dx + (z - b.a[1]) * dz) / L2;
+      if (t < -0.02 || t > 1.02) return false;
+      return Math.hypot(b.a[0] + dx * t - x, b.a[1] + dz * t - z) < b.depth / 2 + 0.45;
+    });
+  roads = [...roads, ...bayStrips.filter((b) => b.ext).map((b) => ({ p: b.ext!, w: b.extW!, k: 'service', n: 'parking bays' }) as RoadLike)];
   const carRoads = roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
+  // car parks keep a ~3.5 m verge wherever they run along a road (Street View: hedge, lawn, trees)
+  const roadClear = (x: number, z: number) =>
+    !carRoads.some((r) => r.n !== 'parking bays' && r.p.some((q, k) => {
+      if (k === r.p.length - 1) return false;
+      const pad = r.w / 2 + 3.5;
+      const [ax, az] = q, [bx, bz] = r.p[k + 1];
+      if (Math.min(ax, bx) - pad > x || Math.max(ax, bx) + pad < x || Math.min(az, bz) - pad > z || Math.max(az, bz) + pad < z) return false;
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(ax + dx * t - x, az + dz * t - z) < pad;
+    }));
+  const carParkOk = (poly: [number, number][]) => (x: number, z: number) => inPoly(poly, x, z) && !isInsideBuilding(x, z) && roadClear(x, z);
   const pedRoads = roads.filter((r) => r.k === 'pedestrian' && r.p.length >= 2);
 
   // ---- 1. Mask: R = carriageway, G = distance-from-kerb ramp, B = pedestrian street ----
@@ -794,7 +1010,9 @@ export function buildStreetscape(
         const ex = mx + nx * s * eo, ez = mz + nz * s * eo;
         if (onCarriageway(mx + nx * s * (r.w / 2 + 0.55), mz + nz * s * (r.w / 2 + 0.55))) continue;
         if (coveredByOther(r, ex, ez, -0.4)) continue;
-        for (const extra of major ? [0, 0.2] : [0]) {
+        if (inBayStrip(ex, ez)) continue; // kerbside lots: no yellow line under the cars
+        // double yellow on every kerb without lots (Street View: main roads and the shophouse streets)
+        for (const extra of [0, 0.2]) {
           const o = eo - extra;
           yellow.seg(x0 + nx * s * o, z0 + nz * s * o, x1 + nx * s * o, z1 + nz * s * o, 0.1, PY);
         }
@@ -877,40 +1095,80 @@ export function buildStreetscape(
   const belishaMat = new THREE.MeshStandardMaterial({ map: belishaTex, roughness: 0.5 });
   const pushBoxMat = new THREE.MeshStandardMaterial({ color: '#d9b51c', roughness: 0.5 });
 
-  // angled parking bay lines (white, ~2.5 m apart, raked 60 degrees) along each parking strip
+  // Kerbside lots. Parallel: 5.4 m lots marked by yellow corner ticks (a short bar along the lane edge
+  // with a stub towards the kerb, Street View on Amoy / Keong Saik / Temple St). Raked bays (Telok Ayer
+  // St north end): white lines at 60 degrees. Motorcycle lots: white boxes 1 m apart.
   const bays: ParkingBay[] = [];
   for (const b of bayStrips) {
-    const [[ax, az], [bx, bz]] = b.p;
+    const [ax, az] = b.a, [bx, bz] = b.b;
     const L = Math.hypot(bx - ax, bz - az);
     const tx = (bx - ax) / L, tz = (bz - az) / L;
-    const nx = -tz * b.side, nz = tx * b.side;
-    const hw = b.w / 2 - 0.15;
-    if (b.w < 4.0) {
-      // too shallow for angled bays: parallel lots, 5.4 m long, end ticks and the outer line
-      for (let d = 0.3; d < L - 0.2; d += 5.4) {
-        const cx = ax + tx * d, cz = az + tz * d;
-        white.seg(cx - nx * hw, cz - nz * hw, cx + nx * hw, cz + nz * hw, 0.1, PY);
-        if (d + 5.4 < L - 0.2) bays.push({ x: cx + tx * 2.7 - nx * 0.05, z: cz + tz * 2.7 - nz * 0.05, yaw: Math.atan2(tx, tz) });
+    const { nx, nz } = b;
+    const hw = b.depth / 2;
+    // lane-side edge of the lots
+    const ex = ax - nx * hw, ez = az - nz * hw;
+    if (b.kind === 'parallel') {
+      const n = Math.floor(L / 5.4);
+      const d0 = (L - n * 5.4) / 2;
+      for (let k = 0; k <= n; k++) {
+        const d = d0 + k * 5.4;
+        const cx = ex + tx * d, cz = ez + tz * d;
+        const l0 = Math.max(-d, -0.45), l1 = Math.min(L - d, 0.45);
+        yellow.seg(cx + tx * l0, cz + tz * l0, cx + tx * l1, cz + tz * l1, 0.1, PY);
+        yellow.seg(cx, cz, cx + nx * 0.75, cz + nz * 0.75, 0.1, PY);
+        if (k < n) bays.push({ x: ax + tx * (d + 2.7) - nx * 0.05, z: az + tz * (d + 2.7) - nz * 0.05, yaw: Math.atan2(tx, tz), occ: b.occ, len: 5.4 });
       }
-      white.seg(ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw, 0.1, PY);
       continue;
     }
+    if (b.kind === 'moto') {
+      for (let d = 0; d <= L + 0.01; d += 1.0) {
+        const cx = ex + tx * d, cz = ez + tz * d;
+        white.seg(cx, cz, cx + nx * b.depth, cz + nz * b.depth, 0.08, PY);
+        if (d + 1 <= L) bays.push({ x: ax + tx * (d + 0.5), z: az + tz * (d + 0.5), yaw: Math.atan2(nx, nz), occ: b.occ, moto: true });
+      }
+      white.seg(ex, ez, ex + tx * L, ez + tz * L, 0.08, PY);
+      continue;
+    }
+    const rake = hw * 0.55;
     for (let d = 0.5; d < L - 0.4; d += 2.5) {
       const cx = ax + tx * d, cz = az + tz * d;
-      const s0x = cx - nx * hw, s0z = cz - nz * hw;
-      const s1x = cx + nx * hw + tx * hw * 0.55, s1z = cz + nz * hw + tz * hw * 0.55;
-      white.seg(s0x, s0z, s1x, s1z, 0.1, PY);
+      white.seg(cx - nx * hw, cz - nz * hw, cx + nx * hw + tx * rake, cz + nz * hw + tz * rake, 0.1, PY);
     }
-    // the bay end line along the running lane
-    white.seg(ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw, 0.1, PY);
-    // parked cars nose-in between the raked lines (only where the strip is deep enough)
-    if (b.w >= 4.0) {
-      const rx = nx * 2 * hw + tx * hw * 0.55, rz = nz * 2 * hw + tz * hw * 0.55;
-      const yaw = Math.atan2(rx, rz);
-      for (let d = 0.5 + 1.25; d < L - 1.6; d += 2.5) {
-        const cx = ax + tx * (d + hw * 0.275), cz = az + tz * (d + hw * 0.275);
-        bays.push({ x: cx, z: cz, yaw });
+    white.seg(ex, ez, bx - nx * hw, bz - nz * hw, 0.1, PY);
+    const rx = nx * 2 * hw + tx * rake, rz = nz * 2 * hw + tz * rake;
+    const yaw = Math.atan2(rx, rz);
+    for (let d = 0.5 + 1.25; d < L - 1.6; d += 2.5) {
+      bays.push({ x: ax + tx * (d + rake / 2), z: az + tz * (d + rake / 2), yaw, occ: b.occ });
+    }
+  }
+  // surface car parks: asphalt laid on the paving (1 m cells inside the lot, clear of buildings and the
+  // road verge), white lot lines, parked cars
+  {
+    const CY = PAVE_Y + 0.012;
+    const pos: number[] = [], uv: number[] = [];
+    for (const poly of SURFACE_CAR_PARKS) {
+      const ok = carParkOk(poly);
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      for (let x = Math.floor(x0); x < x1; x++) for (let z = Math.floor(z0); z < z1; z++) {
+        if (!ok(x + 0.5, z + 0.5)) continue;
+        for (const [px, pz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x, z], [x + 1, z + 1], [x + 1, z]]) { pos.push(px, CY, pz); uv.push(px / 6, pz / 6); }
       }
+      const lay = carParkLayout(poly, (x, z) => !ok(x, z));
+      // the Banda St end of the Spring St lot is the tour-coach park (V105: open tarmac, coaches at the far end)
+      const coach = (x: number, z: number) => x > 90 && z < 25 && z > -60;
+      for (const [ax, az, bx, bz] of lay.lines) if (!coach((ax + bx) / 2, (az + bz) / 2)) white.seg(ax, az, bx, bz, 0.1, CY + 0.006);
+      for (const b of lay.bays) if (!coach(b.x, b.z)) bays.push({ ...b, occ: 0.8, y: PAVE_Y });
+    }
+    if (pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: textures.asphaltDiff, normalMap: textures.asphaltNor, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: textures.asphaltRough, roughness: 0.86, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      m.receiveShadow = true;
+      m.name = 'surfaceCarParks';
+      scene.add(m);
     }
   }
   buildParkedCars(scene, bays, ROAD_Y);

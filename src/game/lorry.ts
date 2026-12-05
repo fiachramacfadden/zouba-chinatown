@@ -1,7 +1,7 @@
 // Small Singapore goods lorry (Toyota Dyna / Isuzu NPR / Nissan Cabstar class): a cab-over cab on
 // the lofted body system (style 'cab' in carModels.ts), ladder chassis, single front and twin rear
 // wheels, and either an open drop-side tray (aluminium or painted, optional pipe rack with pipes,
-// crates, or a canvas tarp on a frame) or a closed box body. Black plates front and rear and the
+// worn plastic crates and cartons, cartons only, or a canvas tarp on a frame) or a closed box body. Black plates front and rear and the
 // rear speed-limit disc. Shared geometry per variant; near ~9 draw calls, far the coarse cab plus
 // the (cheap) tray mesh.
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PAL, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, part, wheelGeometry } from './carModels';
 
 export type LorryBody = 'aluminium' | 'green' | 'blue' | 'box';
-export type LorryCargo = 'none' | 'pipes' | 'crates' | 'tarp';
+export type LorryCargo = 'none' | 'pipes' | 'crates' | 'cartons' | 'tarp';
 
 export interface LorryOptions {
   /** Cab colour (white by far the most common). */
@@ -42,6 +42,42 @@ const cyl = (r: number, len: number, x: number, y: number, z: number, color: str
   if (axis === 'x') g.rotateZ(Math.PI / 2);
   return part(g.translate(x, y, z), color, pal);
 };
+
+// faded blue, grey, black, dull green
+const CRATE_COLS = ['#56708c', '#787c81', '#2b2d30', '#5a6b52'];
+const mixHex = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+
+/** A plastic crate (0.55 x 0.3 x 0.38 m) standing on y: slatted sides over a dark interior. */
+function crate(x: number, y: number, z: number, col: string, top: boolean, r: number) {
+  const w = 0.55, h = 0.3, d = 0.38;
+  const c = mixHex(col, '#8a8478', 0.12 + r * 0.15); // grime
+  const rim = mixHex(col, '#c9c7c0', 0.3 + r * 0.2); // sun-bleached rim
+  const out: THREE.BufferGeometry[] = [];
+  // dark inside (shows through the slots) and contents in an open top crate
+  out.push(box(w - 0.04, h - 0.03, d - 0.04, x, y + (h - 0.03) / 2, z, '#16181a', PAL.rubber));
+  if (top) out.push(box(w - 0.06, 0.01, d - 0.06, x, y + h - 0.09, z, r < 0.5 ? '#4b5a3a' : '#6d5a43', PAL.fabric));
+  // base band, top rim, corner posts, two slats a side
+  for (const [yy, hh, cc] of [[0.025, 0.05, c], [h - 0.02, 0.04, rim], [0.115, 0.025, c], [0.19, 0.025, c]] as [number, number, string][]) {
+    out.push(box(w, hh, 0.012, x, y + yy, z + d / 2 - 0.006, cc));
+    out.push(box(w, hh, 0.012, x, y + yy, z - d / 2 + 0.006, cc));
+    out.push(box(0.012, hh, d, x + w / 2 - 0.006, y + yy, z, cc));
+    out.push(box(0.012, hh, d, x - w / 2 + 0.006, y + yy, z, cc));
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(box(0.03, h, 0.03, x + sx * (w / 2 - 0.015), y + h / 2, z + sz * (d / 2 - 0.015), c));
+  // hand-hold slots read as dark on the ends: a centre post on each long side
+  for (const sz of [-1, 1]) out.push(box(0.025, h - 0.06, 0.014, x, y + h / 2, z + sz * (d / 2 - 0.004), c));
+  return out;
+}
+
+/** A brown corrugated carton with a tape strip, standing on y. */
+function carton(x: number, y: number, z: number, w: number, h: number, d: number, r: number) {
+  const col = ['#a3845c', '#957650', '#b0946b', '#8c7150'][Math.floor(r * 4)];
+  return [
+    box(w, h, d, x, y + h / 2, z, col, PAL.fabric),
+    box(0.06, 0.004, d + 0.004, x, y + h + 0.001, z, mixHex(col, '#d8cfb8', 0.5), PAL.satin),
+    box(w + 0.003, 0.004, 0.003, x, y + h - 0.004, z + d / 2, mixHex(col, '#3a2e20', 0.4), PAL.fabric),
+  ];
+}
 
 const bodyGeos = new Map<string, THREE.BufferGeometry>();
 const plateMats = new Map<string, THREE.Material>();
@@ -82,7 +118,7 @@ function lorryBodyGeometry(body: LorryBody, cargo: LorryCargo) {
     for (const x of [-0.6, -0.3, 0.3, 0.6]) parts.push(cyl(0.016, H - 0.2, x, DECK_Y + H / 2, TRAY_Z0 - 0.03, '#aab1b8', PAL.chrome, 'y', 6));
     parts.push(box(2 * HALF_W, 0.12, len, 0, DECK_Y - 0.06, zc, '#2a2d30'));
   } else {
-    const side = body === 'aluminium' ? '#c6ccd1' : body === 'green' ? '#2f7d4f' : '#2f5f9e';
+    const side = body === 'aluminium' ? '#c6ccd1' : body === 'green' ? '#3f6a50' : '#3d5d84';
     const sidePal = body === 'aluminium' ? PAL.alloy : PAL.gloss;
     const hS = 0.44;
     // deck (timber-look) with steel cross members
@@ -124,19 +160,35 @@ function lorryBodyGeometry(body: LorryBody, cargo: LorryCargo) {
       // and some timber and buckets on the deck
       parts.push(box(0.6, 0.18, 2.2, -0.45, DECK_Y + 0.1, -1.2, '#a07a4f', PAL.fabric));
       for (const [x, z] of [[0.5, -2.3], [0.5, -1.9]]) parts.push(part(at(new THREE.CylinderGeometry(0.15, 0.13, 0.36, 12), x, DECK_Y + 0.18, z), '#2b4f9a', PAL.gloss));
-    } else if (cargo === 'crates') {
-      const cols = ['#3a7bd5', '#d94f2a', '#2f9e5a', '#e0b83a', '#6b6f75'];
+    } else if (cargo === 'crates' || cargo === 'cartons') {
+      // Market / supplier loads (Street View): stacks of worn plastic crates (faded blue, grey,
+      // black, the odd dull green; slatted sides, sun-bleached rims) and brown cartons. Cartons
+      // nearest the headboard, crates behind; 'cartons' is cartons only.
       let n = 0;
-      for (let z = TRAY_Z0 + 0.35; z < TRAY_Z1 - 0.3; z += 0.62) {
-        for (const x of [-0.5, 0.05, 0.55]) {
-          const stack = 1 + ((n * 7) % 3);
-          for (let k = 0; k < stack; k++) parts.push(box(0.5, 0.3, 0.58, x, DECK_Y + 0.16 + k * 0.31, z, cols[(n + k) % cols.length], PAL.gloss));
-          n++;
+      const rnd = () => {
+        n++;
+        const v = Math.sin(n * 91.7 + (cargo === 'crates' ? 3.1 : 7.9)) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const cartonUntil = cargo === 'cartons' ? TRAY_Z0 : TRAY_Z1 - 1.7;
+      for (let z = TRAY_Z1 - 0.3; z > TRAY_Z0 + 0.25; z -= 0.42) {
+        for (const x of [-0.6, 0.0, 0.6]) {
+          if (z > cartonUntil) {
+            const stack = 2 + Math.floor(rnd() * 2.5);
+            let y = DECK_Y;
+            for (let k = 0; k < stack; k++) {
+              const h = 0.26 + rnd() * 0.1;
+              parts.push(...carton(x + (rnd() - 0.5) * 0.04, y, z + (rnd() - 0.5) * 0.04, 0.52, h, 0.38, rnd()));
+              y += h + 0.003;
+            }
+          } else {
+            const stack = 1 + Math.floor(rnd() * 3.6);
+            const r = rnd();
+            const col = CRATE_COLS[r < 0.45 ? 0 : r < 0.7 ? 1 : r < 0.9 ? 2 : 3];
+            for (let k = 0; k < stack; k++) parts.push(...crate(x, DECK_Y + k * 0.302, z, col, k === stack - 1, rnd()));
+          }
         }
       }
-      // cage frame over the crates
-      for (const sx of [-1, 1]) for (const z of [TRAY_Z0 + 0.05, TRAY_Z1 - 0.05]) parts.push(cyl(0.025, 1.0, sx * 0.94, DECK_Y + 0.95, z, '#3a3e42', PAL.satin, 'y'));
-      for (const sx of [-1, 1]) parts.push(cyl(0.025, len - 0.1, sx * 0.94, DECK_Y + 1.45, zc, '#3a3e42', PAL.satin, 'z'));
     } else if (cargo === 'tarp') {
       // canvas cover on hoops over the whole tray
       const tarpH = 1.35;
@@ -149,7 +201,7 @@ function lorryBodyGeometry(body: LorryBody, cargo: LorryCargo) {
       shape.lineTo(HALF_W + 0.02, 0);
       shape.lineTo(-HALF_W - 0.02, 0);
       const tarp = new THREE.ExtrudeGeometry(shape, { depth: len - 0.04, bevelEnabled: false, curveSegments: 6 });
-      parts.push(part(at(tarp, 0, DECK_Y + 0.3, TRAY_Z0 + 0.02), '#2c5aa0', PAL.fabric));
+      parts.push(part(at(tarp, 0, DECK_Y + 0.3, TRAY_Z0 + 0.02), '#41607f', PAL.fabric));
       // tie-down ropes
       for (let z = TRAY_Z0 + 0.3; z < TRAY_Z1; z += 0.6) for (const sx of [-1, 1]) parts.push(box(0.015, 0.5, 0.015, sx * (HALF_W + 0.03), DECK_Y + 0.3, z, '#d9d2b8', PAL.fabric));
     }

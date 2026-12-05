@@ -240,24 +240,26 @@ const HATCH: BodySpec = {
 const MPV: BodySpec = {
   zMin: -2.47,
   zMax: 2.47,
-  top: [[2.47, 0.98], [2.38, 1.04], [2.15, 1.12], [1.8, 1.18], [1.55, 1.22], [1.2, 1.52], [0.9, 1.78], [0.6, 1.9], [0, 1.93], [-1.5, 1.92], [-2.2, 1.88], [-2.4, 1.8], [-2.47, 1.62]],
-  belt: [[2.47, 0.95], [2.3, 1.0], [2.0, 1.07], [1.6, 1.15], [1.2, 1.18], [0, 1.19], [-1.5, 1.21], [-2.2, 1.23], [-2.47, 1.2]],
-  bot: [[2.47, 0.42], [2.25, 0.32], [2.0, 0.29], [0, 0.28], [-2.1, 0.3], [-2.47, 0.42]],
-  hwBelt: [[2.47, 0.8], [2.0, 0.86], [0, 0.88], [-2.47, 0.85]],
-  hwMax: [[2.47, 0.88], [1.5, 0.92], [0, 0.925], [-2.47, 0.9]],
-  yMax: [[2.47, 0.72], [1.5, 0.8], [0, 0.82], [-2.47, 0.85]],
-  hwBot: [[2.47, 0.8], [0, 0.85], [-2.47, 0.82]],
-  nTop: [[2.47, 5], [1.6, 5], [1.0, 4], [-2.47, 4.5]],
-  planF: { zc: 1.95, n: 2.6 },
-  planR: { zc: -2.25, n: 4 },
+  // Alphard / Vellfire class: tall upright nose, short high bonnet, slab sides, sharp beltline
+  top: [[2.47, 1.04], [2.42, 1.11], [2.25, 1.18], [1.95, 1.24], [1.62, 1.29], [1.2, 1.58], [0.9, 1.8], [0.6, 1.9], [0, 1.94], [-1.5, 1.93], [-2.2, 1.9], [-2.4, 1.84], [-2.47, 1.66]],
+  belt: [[2.47, 0.98], [2.3, 1.04], [2.0, 1.1], [1.6, 1.15], [1.2, 1.17], [0, 1.18], [-1.5, 1.2], [-2.2, 1.22], [-2.47, 1.2]],
+  bot: [[2.47, 0.4], [2.3, 0.31], [2.0, 0.29], [0, 0.28], [-2.1, 0.3], [-2.47, 0.42]],
+  hwBelt: [[2.47, 0.84], [2.0, 0.9], [0, 0.915], [-2.47, 0.89]],
+  hwMax: [[2.47, 0.88], [1.5, 0.925], [0, 0.93], [-2.47, 0.91]],
+  yMax: [[2.47, 0.7], [1.5, 0.76], [0, 0.76], [-2.47, 0.8]],
+  hwBot: [[2.47, 0.84], [0, 0.89], [-2.47, 0.86]],
+  nTop: [[2.47, 5], [1.6, 5.5], [1.0, 5], [-2.47, 5.5]],
+  planF: { zc: 2.12, n: 3.4 },
+  planR: { zc: -2.25, n: 4.5 },
   axles: [1.5, -1.5],
   wheelR: 0.35,
   archR: 0.43,
   deform: (z, y) => {
-    if (z > 1.95) {
-      const w = Math.min(1, (z - 1.95) / 0.52) ** 1.6;
-      const d = y - 0.66;
-      return -w * (d > 0 ? 1.0 : 0.8) * d * d;
+    if (z > 2.1) {
+      // raked flat face (about 20 degrees), slightly rounded under the bumper
+      const w = Math.min(1, (z - 2.1) / 0.37) ** 1.2;
+      const d = y - 0.4;
+      return -w * (d > 0 ? 0.3 * d + 0.08 * d * d : 0.6 * d * d);
     }
     if (z < -2.25) {
       const w = Math.min(1, (-2.25 - z) / 0.22) ** 1.4;
@@ -322,7 +324,7 @@ export const STYLE_CFG: Record<ModelStyle, { lift: number; ty: number; tip: numb
   premium: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.37, plateR: 0.63 },
   suv: { lift: 0.14, ty: 1.0, tip: 1.02, sill: 0.36, cl: 0.58, rearSeats: true, fin: true, rails: true, wheel: 'five', plateF: 0.53, plateR: 0.86 },
   hatch: { lift: 0.12, ty: 1.0, tip: 0.95, sill: 0.34, cl: 0.56, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.5, plateR: 0.82 },
-  mpv: { lift: 0.18, ty: 1.08, tip: 0.85, sill: 0.36, cl: 0.62, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.55, plateR: 0.8 },
+  mpv: { lift: 0.18, ty: 1.08, tip: 0.85, sill: 0.36, cl: 0.62, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.26, plateR: 0.8 },
   van: { lift: 0.3, ty: 0.9, tip: 0.4, sill: 0.38, cl: 0.7, rearSeats: false, fin: false, rails: false, wheel: 'steel', plateF: 0.62, plateR: 0.62 },
   cab: { lift: 0.5, ty: 0.9, tip: 0.2, sill: 0.5, cl: 0.95, rearSeats: false, fin: false, rails: false, wheel: 'steel', plateF: 0.6, plateR: 0.6 },
 };
@@ -1202,7 +1204,12 @@ function genericFascia(c: LayerCtx): Layer {
   return makeLayer('belt', [0, len, 0, 1.6], 400, (ctx, pass) => {
     const cA = A(shape.spec.zMax - 0.35);
     if (style === 'premium') germanGrille(ctx, pass);
-    else {
+    else if (style === 'mpv') {
+      // the grille itself is geometry (mpvGrille); a dark fill behind its edges
+      const gr: [number, number][] = [[0, 0.93], [0.36, 0.93], [0.44, 0.84], [0.45, 0.42], [0.37, 0.33], [0, 0.33]];
+      poly(ctx, [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])]);
+      fillPass(ctx, pass, '#0b0c0e', [0.3, 0.6, 0]);
+    } else {
       // grille
       // slim upper grille with a chrome bar and the badge
       poly(ctx, [[-0.34, 0.665 + lift], [0.34, 0.665 + lift], [0.39, 0.635 + lift], [-0.39, 0.635 + lift]]);
@@ -1494,10 +1501,64 @@ export function getStyle(style: ModelStyle): StyleAssets {
   const trim = buildTrim(style, shape);
   // Fewer draw calls: painted parts ride in the body mesh, the cabin shell in the trim mesh.
   const near = mergeGeometries([nearG.body, sequentialIndex(paintParts)])!;
-  const trimAll = mergeGeometries([trim, part(flipWinding(shell), '#1a1b1d', PAL.fabric)])!;
+  const extra = style === 'mpv' ? [mpvGrille(nearG.body)] : [];
+  const trimAll = mergeGeometries([trim, part(flipWinding(shell), '#1a1b1d', PAL.fabric), ...extra])!;
   s = { style, shape, near, glass: nearG.glass!, far: farG.body, shell, trim: trimAll, paintParts };
   styleAssets.set(style, s);
   return s;
+}
+
+/**
+ * Alphard-type grille as geometry (an upright face gets too few texels in the baked body map):
+ * a dark mesh panel and chrome bars, each vertex dropped onto the body surface by ray casts.
+ */
+function mpvGrille(body: THREE.BufferGeometry) {
+  const mesh = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  mesh.updateMatrixWorld();
+  const rc = new THREE.Raycaster();
+  const dir = new THREE.Vector3(0, 0, -1);
+  const surfZ = (x: number, y: number) => {
+    rc.set(new THREE.Vector3(x, y, 5), dir);
+    const h = rc.intersectObject(mesh, false)[0];
+    return h ? h.point.z : 2.3;
+  };
+  const y0 = 0.32, y1 = 0.94;
+  const halfW = (y: number) => (y < 0.42 ? 0.38 + (y - y0) * 0.9 : y > 0.84 ? 0.47 - (y - 0.84) * 0.9 : 0.47);
+  // a strip across the face between heights ya..yb, standing `off` proud of the paint
+  const strip = (ya: number, yb: number, off: number, wScale = 1) => {
+    const nx = 12;
+    const pos: number[] = [];
+    const vtx = (u: number, y: number) => {
+      const x = u * halfW(Math.min(y1, Math.max(y0, y))) * wScale;
+      return [x, y, surfZ(x, y) + off];
+    };
+    for (let i = 0; i < nx; i++) {
+      const u0 = -1 + (2 * i) / nx, u1 = -1 + (2 * (i + 1)) / nx;
+      const a = vtx(u0, ya), b = vtx(u1, ya), c = vtx(u1, yb), d = vtx(u0, yb);
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  const parts: THREE.BufferGeometry[] = [];
+  // dark backing in bands (so it follows the face's rake)
+  for (let y = y0; y < y1 - 1e-6; y += 0.07) parts.push(part(strip(y, Math.min(y1, y + 0.07), 0.004), '#0b0c0e', PAL.rubber));
+  // horizontal chrome bars, a bright top face and a shaded lower lip
+  for (let y = y0 + 0.04; y < y1 - 0.03; y += 0.06) {
+    parts.push(part(strip(y, y + 0.014, 0.016, 0.98), '#c4cbd1', PAL.chrome));
+    parts.push(part(strip(y - 0.006, y, 0.012, 0.98), '#5c646c', PAL.chrome));
+  }
+  // surround: top and bottom chrome bands
+  parts.push(part(strip(y1 - 0.004, y1 + 0.022, 0.012), '#d6dce1', PAL.chrome));
+  parts.push(part(strip(y0 - 0.02, y0 + 0.004, 0.012), '#aab2b9', PAL.chrome));
+  // badge
+  const badge = new THREE.CircleGeometry(0.06, 20).scale(1.3, 0.85, 1);
+  badge.translate(0, 0.84, surfZ(0, 0.84) + 0.024);
+  parts.push(part(badge, '#e2e6ea', PAL.chrome));
+  mesh.material.dispose();
+  return mergeGeometries(parts)!;
 }
 
 /** Give a non-indexed geometry a 0..n-1 index so it merges with indexed meshes. */

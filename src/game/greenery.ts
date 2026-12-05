@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PAVE_Y, ROAD_Y, islandKerbTexture, type RoadLike } from './streetscape';
+import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
 import { addPalms, buildSpeciesTree, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 
@@ -285,7 +285,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
 const PALM_STREETS = new Set(['New Bridge Road', 'Neil Road', 'Cecil Street']);
 const NO_TREE_STREETS = new Set(['Upper Cross Street']);
 /** minor streets that do have kerbside belts on Street View (car-park and HDB edges) */
-const MINOR_PLANTED = new Set(['Spring Street', 'Kreta Ayer Road', 'Banda Street', 'Dickenson Hill Road']);
+const MINOR_PLANTED = new Set(['Spring Street', 'Kreta Ayer Road', 'Dickenson Hill Road']); // (Banda St: open coach-park tarmac, V105)
 /** streets whose built side is continuous shophouse five-foot way: plant only where truly open */
 const SHOPHOUSE_FRONT = new Set(['South Bridge Road', 'Upper Cross Street', 'New Bridge Road', 'Tanjong Pagar Road', 'Neil Road']);
 // weighted mix: rain trees dominate Chinatown's main roads
@@ -958,12 +958,144 @@ function buildPavilion(scene: THREE.Scene, trunks: [number, number][], barkMat: 
   }
 }
 
+// ---------------------------------------------------------------- car-park verges
+
+/**
+ * Planting on the 3.5 m unpaved verge STREETS leaves between each surface car park and its road
+ * (streetscape.ts SURFACE_CAR_PARKS), per official Street View:
+ *  - Duxton Hill (V025 / V038): big rain trees whose crowns overhang the bays, a clipped hedge with
+ *    red-leaf shrubs, a green steel fence along the road;
+ *  - Erskine Rd: lawn, a hedge and young broadleaf trees; Amoy St: lawn, low hedge, a few trees;
+ *  - Peck Seah St: lawn under tall angsanas, no hedge; Neil Rd (unverified): lawn and a low hedge.
+ *  - Spring St is already planted by the kerbside belts.
+ */
+const CAR_PARK_VERGE: ({ tree: TreeSpecies | null; every: number; hedge: number; red: number; fence: boolean } | null)[] = [
+  { tree: 'rain', every: 11, hedge: 1.0, red: 0.3, fence: true }, // Duxton Hill
+  null, // Spring St
+  { tree: null, every: 0, hedge: 0.7, red: 0, fence: false }, // Neil Rd
+  { tree: 'angsana', every: 14, hedge: 0.6, red: 0, fence: false }, // Amoy St
+  { tree: 'seaapple', every: 9, hedge: 0.95, red: 0.1, fence: false }, // Erskine Rd
+  { tree: 'angsana', every: 12, hedge: 0, red: 0, fence: false }, // Peck Seah St
+];
+
+function buildCarParkVerges(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number][]) {
+  const P = new Planting();
+  const fence: THREE.BufferGeometry[] = [];
+  const trees: TreeSpot[] = [];
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, yaw: number) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    fence.push(g);
+  };
+  SURFACE_CAR_PARKS.forEach((poly, pi) => {
+    const cfg = CAR_PARK_VERGE[pi];
+    if (!cfg) return;
+    const inside = (x: number, z: number) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+      }
+      return c;
+    };
+    let treeAcc = cfg.every * 0.5;
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length];
+      const L = Math.hypot(bx - ax, bz - az);
+      if (L < 3) continue;
+      const tx = (bx - ax) / L, tz = (bz - az) / L;
+      let nx = -tz, nz = tx;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      if (!inside(mx + nx * 0.8, mz + nz * 0.8)) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const yaw = Math.atan2(tx, tz);
+      const STEP = 1.0;
+      for (let d = 0.5; d < L - 0.5; d += STEP) {
+        const x = ax + tx * d, z = az + tz * d;
+        // road-facing edges only: a carriageway within 7 m outside the lot
+        let road = false;
+        for (const k of [0.5, 2, 3.5, 5, 7]) if (o.onCarriageway(x - nx * k, z - nz * k)) road = true;
+        if (!road || o.onCarriageway(x + nx * 0.4, z + nz * 0.4)) continue;
+        if (o.insideBuilding(x + nx * 1.7, z + nz * 1.7, 0.3)) continue;
+        const x1 = x + tx * STEP, z1 = z + tz * STEP;
+        P.lawn(x, z, x1, z1, nx, nz, 0.1, 3.3);
+        const h = hash(x * 1.7 + z * 2.3);
+        if (cfg.hedge > 0)
+          for (const [off, f] of [[0.55, 0.9], [1.15, 1.0]] as [number, number][]) {
+            for (const t of [0, 0.5]) {
+              const cx = x + tx * t + nx * off, cz = z + tz * t + nz * off;
+              const hh = hash(cx * 3.1 + cz * 5.7);
+              const red = hash(Math.floor((cx + cz) / 3.5) * 9.1 + pi) < cfg.red;
+              P.clump(cx, cz, 0.42, cfg.hedge * f * (0.9 + hh * 0.2), hh * 91, red ? 2 : hh < 0.5 ? 0 : 3, hh * 6.28);
+            }
+          }
+        if (cfg.fence) {
+          // green steel fence on the road edge: posts every 2 m, top and bottom rails
+          const fx = x + nx * 0.15, fz = z + nz * 0.15;
+          if (Math.round(d) % 2 === 0) box(0.05, 1.1, 0.05, fx, PAVE_Y + 0.55, fz, yaw);
+          box(0.03, 0.04, STEP + 0.02, fx + tx * STEP * 0.5, PAVE_Y + 1.08, fz + tz * STEP * 0.5, yaw);
+          box(0.03, 0.04, STEP + 0.02, fx + tx * STEP * 0.5, PAVE_Y + 0.15, fz + tz * STEP * 0.5, yaw);
+          for (let k = 0; k < 5; k++) box(0.012, 0.92, 0.012, fx + tx * (k * 0.2), PAVE_Y + 0.6, fz + tz * (k * 0.2), yaw);
+        }
+        if (cfg.tree) {
+          treeAcc += STEP;
+          if (treeAcc >= cfg.every) {
+            treeAcc = 0;
+            const px = x + nx * 2.4, pz = z + nz * 2.4;
+            if (!o.insideBuilding(px, pz, 2) && !trees.some((q) => (q.x - px) ** 2 + (q.z - pz) ** 2 < 36)) {
+              // crowns may overhang the parking bays (no width clamp on the car-park side)
+              trees.push({ x: px, z: pz, s: 0.9 + h * 0.25, sx: 1, yaw: h * 6.28, sp: cfg.tree, v: Math.floor(h * 2), grate: false });
+            }
+          }
+        }
+      }
+    }
+  });
+  P.flush(scene);
+  if (fence.length) {
+    const g = mergeGeometries(fence, false);
+    fence.forEach((f) => f.dispose());
+    if (g) {
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#1f4a30', roughness: 0.5, metalness: 0.4 }));
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.name = 'carParkFence';
+      scene.add(m);
+    }
+  }
+  if (!trees.length) return;
+  const mat = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  for (const sp of [...new Set(trees.map((t) => t.sp))]) {
+    const list = trees.filter((t) => t.sp === sp);
+    const geo = buildSpeciesTree(sp === 'rain' ? 23 : 47, sp);
+    const atl = SPECIES_ATLAS[sp];
+    for (const [g, m] of [[geo.bark, o.barkMat], [geo.leaves, leafCardMaterial(atl.url, atl.tint)]] as [THREE.BufferGeometry, THREE.Material][]) {
+      const im = new THREE.InstancedMesh(g, m, list.length);
+      list.forEach((p, i) => {
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
+        im.setMatrixAt(i, mat.compose(new THREE.Vector3(p.x, FY, p.z), q, new THREE.Vector3(p.s, p.s, p.s)));
+      });
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.computeBoundingSphere();
+      im.name = 'carParkTrees';
+      scene.add(im);
+    }
+  }
+  for (const t of trees) trunks.push([t.x, t.z]);
+}
+
 export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): GreeneryResult {
   const rings: [number, number][][] = [];
   const trunks: [number, number][] = [];
   buildMedians(scene, o, rings);
   buildTrees(scene, o, trunks);
   buildPavilion(scene, trunks, o.barkMat);
+  buildCarParkVerges(scene, o, trunks);
   // (no planters on the Buddha Tooth porch: Street View shows open stone steps)
   void buildTemplePlanters;
   return { rings, trunks };
