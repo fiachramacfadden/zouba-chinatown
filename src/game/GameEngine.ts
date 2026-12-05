@@ -27,6 +27,32 @@ import {
   samplePolyline,
   SingaporeCityResult,
 } from './singaporeWorld';
+import { progression } from './progression';
+import { gameEvents } from './gameEvents';
+
+const BLOCKED_WORDS = {
+  walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
+  run: { hanzi: '跑', pinyin: 'pǎo', english: 'run' },
+  drive: { hanzi: '车', pinyin: 'chē', english: 'car' },
+  talk: { hanzi: '你好', pinyin: 'nǐ hǎo', english: 'hello' },
+} as const;
+type BlockedAction = keyof typeof BLOCKED_WORDS;
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+declare global {
+  interface Window {
+    /** Player head in CSS pixels, updated every frame for HUD anchoring. */
+    __zbHead?: { x: number; y: number; visible: boolean };
+  }
+}
+
+/** Body radius used for player-vs-person collision (each side). */
+const PERSON_R = 0.35;
+const PLAYER_BODY_R = 0.35;
+const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
+const BUMP_COOLDOWN_MS = 2500;
+const SHAKE_MS = 1800;
+const SHAKE_RANGE = 2.2;
 
 export type CameraMode = 'third-person' | 'gta-top';
 export type TimeOfDay = 'day' | 'night';
@@ -58,6 +84,63 @@ interface AmbientStroller {
   path: PolylineStrollerPath;
   dist: number;
   dir: 1 | -1;
+  /** performance.now() until which the stroller stands still (reacting, shaking hands, blocked). */
+  pauseUntil: number;
+  /** Lateral offset from the path (m) used to walk around the player, eased toward sideTarget. */
+  side: number;
+  sideTarget: number;
+  blockedSince: number;
+  person?: PersonEntity;
+}
+
+type PersonKind = 'npc' | 'stroller' | 'chat' | 'standing' | 'diner' | 'cook';
+
+/** Every animated human in the world: collision, bump reactions and handshakes. */
+interface PersonEntity {
+  /** World-placed root (a direct scene child); position is live, so moving people work too. */
+  obj: THREE.Object3D;
+  name: string;
+  kind: PersonKind;
+  female: boolean;
+  mixer: THREE.AnimationMixer;
+  base: THREE.AnimationAction;
+  clips: { idle: THREE.AnimationClip; talk: THREE.AnimationClip };
+  react: THREE.AnimationAction | null;
+  reactUntil: number;
+  lastBump: number;
+  /** Free-standing: may take a small step back when pushed. */
+  free: boolean;
+  canTurn: boolean;
+  homeYaw: number;
+  homeX: number;
+  homeZ: number;
+  faceYaw: number | null;
+  faceUntil: number;
+  stepX: number;
+  stepZ: number;
+  shakeStart: number;
+  shakeUntil: number;
+  arm?: THREE.Object3D;
+  fore?: THREE.Object3D;
+  spot?: LiveSpotInstance;
+  stroller?: AmbientStroller;
+}
+
+function findArmBones(root: THREE.Object3D) {
+  let arm: THREE.Object3D | undefined;
+  let fore: THREE.Object3D | undefined;
+  root.traverse((o: any) => {
+    if (!o.isBone) return;
+    if (o.name === 'RightArm') arm = o;
+    if (o.name === 'RightForeArm') fore = o;
+  });
+  return { arm, fore };
+}
+
+function wrapAngle(a: number) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
 }
 
 interface AmbientTrafficVehicle {
@@ -105,9 +188,14 @@ export interface GameEngineCallbacks {
   onInteractRequest: (spot: ChinatownSpot) => void;
   onBlockedAction: (action: 'walk' | 'run' | 'drive') => void;
   /** Fired once per NPC the first time the player walks near them. */
-  onNpcFirstNear?: (spot: ChinatownSpot) => void;
+  /** Return false if the UI is busy: the engine will offer this NPC again later. */
+  onNpcFirstNear?: (spot: ChinatownSpot) => boolean | void;
   /** Fired when the player's car bumps into a pedestrian at speed (car stops dead). */
   onPedestrianHit?: () => void;
+  /** Player pressed H next to someone. The engine waits for resolveHandshake(). */
+  onHandshakeRequest?: (who: { name: string; kind: string; id?: string }) => void;
+  /** Nearest person you could shake hands with changed (null = nobody in reach). */
+  onNearPersonChange?: (name: string | null) => void;
 }
 
 function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip {
@@ -163,13 +251,32 @@ export class GameEngine {
   private spots: LiveSpotInstance[] = [];
   private ambientMixers: THREE.AnimationMixer[] = [];
   private strollers: AmbientStroller[] = [];
+  private people: PersonEntity[] = [];
+  private nearPerson: PersonEntity | null = null;
+  private pendingShake: PersonEntity | null = null;
+  /** Person the player is talking to (card / quiz open): kept ~0.9 m apart, facing each other. */
+  private engaged: PersonEntity | null = null;
+  private _res = { x: 0, z: 0 };
+  private playerArm: { arm?: THREE.Object3D; fore?: THREE.Object3D } = {};
+  private playerShakeStart = 0;
+  private playerModel: THREE.Object3D | null = null;
+  private lastFriction = -1e9;
+  private frictionStart = -1e9;
+  private frictionAction: BlockedAction = 'walk';
+  private audioCtx: AudioContext | null = null;
+  private headOut = { x: 0, y: 0, visible: false };
+  private _head = new THREE.Vector3();
+  /** Kind of the last person a handshake was resolved with (e.g. 'diner'). */
+  public lastShakeKind: string | null = null;
+  private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
 
   private isSitting = false;
   private activeVehicle: LiveSpotInstance | null = null;
   private cameraMode: CameraMode = 'third-person';
   private timeOfDay: TimeOfDay = 'day';
-  private locks: MovementLocks = { canWalk: true, canRun: true, canDrive: true };
+  // Locked until the UI says otherwise (speak 走 first). App.setLocks() opens these up.
+  private locks: MovementLocks = { canWalk: false, canRun: false, canDrive: false };
   private inputPaused = false;
 
   private camYawOffset = 0;
@@ -303,6 +410,8 @@ export class GameEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.clearKeys);
+    document.addEventListener('visibilitychange', this.clearKeys);
     this.renderer.domElement.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('mouseup', this.handleMouseUp);
@@ -636,6 +745,46 @@ export class GameEngine {
       this.idleAction.setEffectiveWeight(1);
       this.walkAction.setEffectiveWeight(0);
       this.runAction.setEffectiveWeight(0);
+      this.playerArm = findArmBones(player.model);
+      this.playerModel = player.model;
+
+      const addPerson = (
+        h: ReturnType<typeof makeHuman>,
+        obj: THREE.Object3D,
+        baseClip: THREE.AnimationClip,
+        kind: PersonKind,
+        female: boolean,
+        name?: string,
+        extra: Partial<PersonEntity> = {}
+      ) => {
+        const p: PersonEntity = {
+          obj,
+          name: name ?? (kind === 'cook' ? 'Hawker' : female ? 'Auntie' : 'Uncle'),
+          kind,
+          female,
+          mixer: h.mixer,
+          base: h.mixer.clipAction(baseClip),
+          clips: { idle: h.clips.idle, talk: h.clips.talk },
+          react: null,
+          reactUntil: 0,
+          lastBump: -1e9,
+          free: kind === 'npc',
+          canTurn: kind !== 'diner' && kind !== 'cook',
+          homeYaw: obj.rotation.y,
+          homeX: obj.position.x,
+          homeZ: obj.position.z,
+          faceYaw: null,
+          faceUntil: 0,
+          stepX: 0,
+          stepZ: 0,
+          shakeStart: 0,
+          shakeUntil: 0,
+          ...findArmBones(h.model),
+          ...extra,
+        };
+        this.people.push(p);
+        return p;
+      };
 
       const place = (h: ReturnType<typeof makeHuman>, clip: THREE.AnimationClip, x: number, y: number, z: number, heading: number, shadow = true) => {
         h.model.position.set(x, y, z);
@@ -660,18 +809,24 @@ export class GameEngine {
         const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1);
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
+        addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
       }
 
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
         const h = makeHuman(ck.female, ck.outfit + 3 + i);
-        this.cooks.push(place(h, ck.female ? h.clips.talk : h.clips.cook, ck.x, ck.y, ck.z, ck.heading, false));
+        const clip = ck.female ? h.clips.talk : h.clips.cook;
+        const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
+        this.cooks.push(m);
+        addPerson(h, m, clip, 'cook', ck.female);
       });
 
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
         const h = makeHuman(st.female, st.outfit + i);
-        place(h, st.talk ? h.clips.talk : h.clips.idle, st.x, st.y, st.z, st.heading, !st.talk);
+        const clip = st.talk ? h.clips.talk : h.clips.idle;
+        const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
+        addPerson(h, m, clip, 'standing', st.female);
       });
 
       // Seated diners at the hawker tables
@@ -687,15 +842,16 @@ export class GameEngine {
           if (o.name === 'RightLeg') bones.shinR = o;
         });
         this.seatedDiners.push({ root, heading: dn.heading, bones });
+        addPerson(h, root, h.clips.idle, 'diner', dn.female);
       });
 
       // Conversing Sidewalk Pairs
       this.city.chatPairs.forEach((pair, pIdx) => {
         const y = this.city.getWalkableFloorY(pair.x, pair.z);
         const a = makeHuman(false, pair.outfitA + pIdx);
-        place(a, a.clips.talk, pair.x, y, pair.z, 0.6);
+        addPerson(a, place(a, a.clips.talk, pair.x, y, pair.z, 0.6), a.clips.talk, 'chat', false);
         const b = makeHuman(true, pair.outfitB + pIdx + 1);
-        place(b, b.clips.idle, pair.x + 0.65, y, pair.z + 0.85, -2.4);
+        addPerson(b, place(b, b.clips.idle, pair.x + 0.65, y, pair.z + 0.85, -2.4), b.clips.idle, 'chat', true);
       });
 
       // Strolling Pedestrians along real sidewalk polylines
@@ -703,7 +859,8 @@ export class GameEngine {
         const g = new THREE.Group();
         const h = makeHuman(sp.female, sp.outfit + 2);
         g.add(h.model);
-        h.mixer.clipAction(h.clips.walk).play();
+        const walk = h.mixer.clipAction(h.clips.walk);
+        walk.play();
         const sh = this.makeSoftShadow(0.95, 0.95, 0.46);
         sh.position.y = 0.015;
         g.add(sh);
@@ -713,7 +870,9 @@ export class GameEngine {
         this.scene.add(g);
         h.mixer.update((sp.outfit * 0.43) % 2.0);
         this.ambientMixers.push(h.mixer);
-        this.strollers.push({ group: g, mixer: h.mixer, path: sp, dist: sp.initialDist, dir: sp.dir });
+        const st: AmbientStroller = { group: g, mixer: h.mixer, path: sp, dist: sp.initialDist, dir: sp.dir, pauseUntil: 0, side: 0, sideTarget: 0, blockedSince: 0 };
+        st.person = addPerson(h, g, h.clips.walk, 'stroller', sp.female, undefined, { stroller: st });
+        this.strollers.push(st);
       }
     } catch (err) {
       console.error('Human load error:', err);
@@ -847,9 +1006,48 @@ export class GameEngine {
     this.locks = locks;
   }
 
+  /** Dev/testing: people near a point, nearest first. */
+  public debugPeopleNear(x = this.playerPos.x, z = this.playerPos.z, n = 5) {
+    return this.people
+      .map((p) => ({ name: p.name, kind: p.kind, x: p.obj.position.x, z: p.obj.position.z, d: Math.hypot(p.obj.position.x - x, p.obj.position.z - z) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, n);
+  }
+
+  public debugPlayer() {
+    return { x: this.playerPos.x, z: this.playerPos.z, yaw: this.playerYaw };
+  }
+
+  /** Dev/testing: stand the player a given distance from a person, facing them. */
+  public debugPlaceNearPerson(index = 0, dist = 2, kind?: string) {
+    const list = kind ? this.people.filter((p) => p.kind === kind) : this.people;
+    const p = list[index];
+    if (!p) return null;
+    const yaw = p.obj.rotation.y;
+    let best: { x: number; z: number; yaw: number } | null = null;
+    for (let i = 0; i < 16; i++) {
+      const a = yaw + (i * Math.PI) / 8;
+      const x = p.obj.position.x + Math.sin(a) * dist;
+      const z = p.obj.position.z + Math.cos(a) * dist;
+      if (this.collidesPoint(x, z, 0.45)) continue;
+      // also make sure the straight line to the person is clear of buildings
+      const mx = (x + p.obj.position.x) / 2, mz = (z + p.obj.position.z) / 2;
+      if (this.city.isPointBlocked(mx, mz, 0.3)) continue;
+      best = { x, z, yaw: Math.atan2(p.obj.position.x - x, p.obj.position.z - z) };
+      break;
+    }
+    if (!best) return null;
+    if (this.activeVehicle) this.exitVehicle();
+    this.playerPos.set(best.x, this.floorY(best.x, best.z), best.z);
+    this.playerYaw = best.yaw;
+    this.camYawOffset = 0;
+    this.cameraInitialized = false;
+    return { name: p.name, kind: p.kind, px: p.obj.position.x, pz: p.obj.position.z, ...best };
+  }
+
   public setInputPaused(paused: boolean) {
     this.inputPaused = paused;
-    if (paused) this.keys.clear();
+    this.keys.clear();
   }
 
   public toggleCameraMode() {
@@ -927,6 +1125,11 @@ export class GameEngine {
   }
 
   public enterVehicle(vehicleId: string) {
+    if (!this.locks.canDrive) {
+      this.blockedFeedback('drive');
+      this.callbacks.onBlockedAction('drive');
+      return;
+    }
     const inst = this.spots.find((s) => s.spot.id === vehicleId && s.vehicleState);
     if (!inst || !inst.vehicleState) return;
     this.isSitting = false;
@@ -952,6 +1155,7 @@ export class GameEngine {
   }
 
   public sitOnSpot() {
+    if (!this.locks.canWalk) return;
     if (this.activeVehicle) this.exitVehicle();
     this.isSitting = true;
   }
@@ -961,6 +1165,16 @@ export class GameEngine {
   }
 
   public triggerHandshake(npcId?: string) {
+    if (npcId) this.engageWith(npcId);
+    if (!npcId) {
+      // Voice "握手": shake hands with whoever is nearest, no quiz.
+      const p = this.findShakeable();
+      if (p) {
+        this.pendingShake = p;
+        this.resolveHandshake(true);
+        return;
+      }
+    }
     const npc = npcId
       ? this.spots.find((s) => s.spot.id === npcId)
       : this.nearestSpot?.spot.kind === 'npc'
@@ -974,6 +1188,12 @@ export class GameEngine {
   }
 
   public performVoiceStep(run = false) {
+    if (!this.locks.canWalk || (run && !this.locks.canRun)) {
+      const a = this.locks.canWalk ? 'run' : 'walk';
+      this.blockedFeedback(a);
+      this.callbacks.onBlockedAction(a);
+      return;
+    }
     if (this.isSitting) this.isSitting = false;
     if (this.activeVehicle) return;
     const dist = run ? 5.0 : 2.8;
@@ -985,6 +1205,11 @@ export class GameEngine {
   }
 
   public teleportToGps(lat: number, lng: number, targetYaw?: number) {
+    if (!this.locks.canWalk) {
+      this.blockedFeedback('walk');
+      this.callbacks.onBlockedAction('walk');
+      return;
+    }
     if (this.activeVehicle) this.exitVehicle();
     this.isSitting = false;
     const { x, z } = gpsToLocalXZ(lat, lng);
@@ -1034,7 +1259,106 @@ export class GameEngine {
       if (inst.vehicleState && inst !== this.activeVehicle && hitCar(inst.vehicleState.group)) return true;
     }
     for (const tv of this.trafficVehicles) if (hitCar(tv.group)) return true;
+    // People are solid for the player (pad < 1). Cars use their own pedestrian check.
+    if (pad < 1 && this.personAt(x, z, PERSON_HIT - 0.01)) return true;
     return false;
+  }
+
+  private personOtherThan(skip: PersonEntity, x: number, z: number): boolean {
+    for (const p of this.people) {
+      if (p === skip) continue;
+      const dx = x - p.obj.position.x;
+      const dz = z - p.obj.position.z;
+      if (dx * dx + dz * dz < PERSON_HIT * PERSON_HIT) return true;
+    }
+    return false;
+  }
+
+  /** Face-to-face with a spot NPC (or the nearest person) while a card/quiz is open. */
+  public engageWith(spotId?: string | null) {
+    const p = spotId ? this.people.find((q) => q.spot?.spot.id === spotId) : this.findShakeable();
+    this.engaged = p ?? null;
+  }
+
+  public disengage() {
+    if (!this.pendingShake) this.engaged = null;
+  }
+
+  /** World position of the nearest person of a kind (mission blips), or null. */
+  public nearestPersonXZ(kind: string): { x: number; z: number } | null {
+    let best: PersonEntity | null = null;
+    let bd = Infinity;
+    for (const p of this.people) {
+      if (p.kind !== kind) continue;
+      const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    return best ? { x: best.obj.position.x, z: best.obj.position.z } : null;
+  }
+
+  /** World position of a spot (NPC/vehicle/stall); vehicles report where the car is now. */
+  public spotXZ(id: string): { x: number; z: number } | null {
+    const inst = this.spots.find((s) => s.spot.id === id);
+    if (!inst) return null;
+    const g = inst.vehicleState?.group;
+    return g ? { x: g.position.x, z: g.position.z } : { x: inst.position.x, z: inst.position.z };
+  }
+
+  /** Nearest parked vehicle spot id to the player. */
+  public nearestVehicleId(): string | null {
+    let best: string | null = null;
+    let bd = Infinity;
+    for (const inst of this.spots) {
+      if (!inst.vehicleState) continue;
+      const g = inst.vehicleState.group;
+      const d = Math.hypot(g.position.x - this.playerPos.x, g.position.z - this.playerPos.z);
+      if (d < bd) {
+        bd = d;
+        best = inst.spot.id;
+      }
+    }
+    return best;
+  }
+
+  /** First person whose body circle overlaps (x, z) within dist. */
+  private personAt(x: number, z: number, dist: number): PersonEntity | null {
+    const d2 = dist * dist;
+    for (const p of this.people) {
+      const dx = x - p.obj.position.x;
+      const dz = z - p.obj.position.z;
+      if (dx * dx + dz * dz < d2) return p;
+    }
+    return null;
+  }
+
+  /**
+   * Push a point out of every person's body circle (a few iterations handle crowds).
+   * Gives smooth sliding around people instead of snagging on axis-separated checks.
+   */
+  private resolvePeople(x: number, z: number): { x: number; z: number } {
+    const out = this._res;
+    for (let iter = 0; iter < 3; iter++) {
+      let moved = false;
+      for (const p of this.people) {
+        const dx = x - p.obj.position.x;
+        const dz = z - p.obj.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= PERSON_HIT * PERSON_HIT) continue;
+        const d = Math.sqrt(d2);
+        const nx = d > 1e-4 ? dx / d : Math.sin(this.playerYaw + Math.PI);
+        const nz = d > 1e-4 ? dz / d : Math.cos(this.playerYaw + Math.PI);
+        x = p.obj.position.x + nx * PERSON_HIT;
+        z = p.obj.position.z + nz * PERSON_HIT;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    out.x = x;
+    out.z = z;
+    return out;
   }
 
   // Never trap the player: if already overlapping something, allow moving out
@@ -1078,7 +1402,21 @@ export class GameEngine {
     this.bloomPass.setSize(w, h);
   };
 
+  /** Forget every held key (window blur, tab hidden, a card opening or closing). */
+  public clearKeys = () => {
+    this.keys.clear();
+  };
+
+  /** Self-heal a lost Shift keyup: any key event without the Shift modifier means Shift is up. */
+  private syncShift(e: KeyboardEvent) {
+    if (!e.shiftKey) {
+      this.keys.delete('ShiftLeft');
+      this.keys.delete('ShiftRight');
+    }
+  }
+
   private handleKeyDown = (e: KeyboardEvent) => {
+    this.syncShift(e);
     const tag = (e.target as HTMLElement)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -1091,10 +1429,19 @@ export class GameEngine {
       this.toggleTimeOfDay();
       return;
     }
-    if (this.inputPaused) return;
+    if (this.inputPaused) {
+      // Cards freeze movement, but trying a locked move still gets the physical "nope".
+      if (MOVE_KEYS.has(code) && !this.locks.canWalk) this.blockedFeedback('walk');
+      else if ((code === 'ShiftLeft' || code === 'ShiftRight') && this.locks.canWalk && !this.locks.canRun) this.blockedFeedback('run');
+      return;
+    }
 
     if (code === 'KeyH' && this.activeVehicle) {
       this.playHorn();
+      return;
+    }
+    if (code === 'KeyH') {
+      this.requestHandshake();
       return;
     }
     if (code === 'KeyF') {
@@ -1133,6 +1480,7 @@ export class GameEngine {
   };
 
   private handleKeyUp = (e: KeyboardEvent) => {
+    this.syncShift(e);
     this.keys.delete(e.code);
   };
 
@@ -1176,6 +1524,7 @@ export class GameEngine {
     const wantsMove = forward !== 0 || turn !== 0;
 
     if (wantsMove && !this.locks.canWalk) {
+      this.blockedFeedback('walk');
       const now = performance.now();
       if (now - this.lastBlockedNotice > 1800) {
         this.lastBlockedNotice = now;
@@ -1183,6 +1532,7 @@ export class GameEngine {
       }
       this.setLocoState('idle');
       this.playerMixer?.update(dt);
+      this.applyFrictionPose();
       return;
     }
 
@@ -1194,6 +1544,7 @@ export class GameEngine {
         if (this.locks.canRun) targetSpeed = 8.8 * this.runSpeedMul;
         else {
           targetSpeed = 4.4;
+          this.blockedFeedback('run');
           const now = performance.now();
           if (now - this.lastBlockedNotice > 2200) {
             this.lastBlockedNotice = now;
@@ -1214,8 +1565,33 @@ export class GameEngine {
       const nx = this.playerPos.x + Math.sin(this.playerYaw) * dir * this.currentMoveSpeed * dt;
       const nz = this.playerPos.z + Math.cos(this.playerYaw) * dir * this.currentMoveSpeed * dt;
       const px = this.playerPos.x, pz = this.playerPos.z;
-      if (this.canMoveTo(px, pz, nx, pz, 0.45)) this.playerPos.x = nx;
-      if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, nz, 0.45)) this.playerPos.z = nz;
+      // Walking into someone: they react (cooldown per person).
+      const bumped = this.personAt(nx, nz, PERSON_HIT);
+      if (bumped) {
+        const tx = bumped.obj.position.x - px;
+        const tz = bumped.obj.position.z - pz;
+        const tl = Math.hypot(tx, tz) || 1;
+        const mx = nx - px, mz = nz - pz;
+        const ml = Math.hypot(mx, mz) || 1;
+        if ((tx * mx + tz * mz) / (tl * ml) > 0.35) this.bumpPerson(bumped);
+      }
+      // Slide around people, then check buildings and cars.
+      const r = this.resolvePeople(nx, nz);
+      if (this.canMoveTo(px, pz, r.x, r.z, 0.45)) {
+        this.playerPos.x = r.x;
+        this.playerPos.z = r.z;
+      } else {
+        if (this.canMoveTo(px, pz, r.x, pz, 0.45)) this.playerPos.x = r.x;
+        if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, r.z, 0.45)) this.playerPos.z = r.z;
+      }
+    }
+    // Someone walked into us (strollers): ease the player out if there is room.
+    {
+      const r = this.resolvePeople(this.playerPos.x, this.playerPos.z);
+      if ((r.x !== this.playerPos.x || r.z !== this.playerPos.z) && !this.city.isPointBlocked(r.x, r.z, 0.45)) {
+        this.playerPos.x = r.x;
+        this.playerPos.z = r.z;
+      }
     }
 
     if (this.currentMoveSpeed > 6.2) {
@@ -1231,6 +1607,88 @@ export class GameEngine {
     this.playerRoot.position.copy(this.playerPos);
     this.playerRoot.rotation.y = this.playerYaw;
     this.playerMixer?.update(dt);
+    this.applyFrictionPose();
+  }
+
+  /**
+   * A locked action was attempted: ~0.4 s lean-and-wobble, small camera shake, a dull thunk,
+   * and a 'blocked' event for the HUD. Throttled to once per 0.6 s while the key is held.
+   */
+  public blockedFeedback(action: BlockedAction) {
+    const now = performance.now();
+    if (now - this.lastFriction < 600) return;
+    this.lastFriction = now;
+    this.frictionStart = now;
+    this.frictionAction = action;
+    this.playThunk();
+    gameEvents.emit({ type: 'blocked', action, ...BLOCKED_WORDS[action] });
+  }
+
+  private frictionT(now: number) {
+    return (now - this.frictionStart) / 400;
+  }
+
+  private applyFrictionPose() {
+    const m = this.playerModel;
+    if (!m) return;
+    const t = this.frictionT(performance.now());
+    if (t >= 0 && t < 1) {
+      const env = Math.sin(t * Math.PI);
+      // Lean forward like walking into an invisible wall, with a "stuck" wobble.
+      m.rotation.x = env * (this.frictionAction === 'run' ? 0.26 : 0.18);
+      m.position.x = Math.sin(t * Math.PI * 6) * 0.035 * (1 - t);
+      m.position.z = env * 0.05;
+    } else if (m.rotation.x !== 0 || m.position.x !== 0 || m.position.z !== 0) {
+      m.rotation.x = 0;
+      m.position.x = 0;
+      m.position.z = 0;
+    }
+  }
+
+  private playThunk() {
+    try {
+      if (!this.audioCtx) this.audioCtx = new AudioContext();
+      const ctx = this.audioCtx;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => undefined);
+      const now = ctx.currentTime;
+      // low "thud"
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(140, now);
+      o.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now);
+      o.stop(now + 0.19);
+      // short dull buzz
+      const b = ctx.createOscillator();
+      const bg = ctx.createGain();
+      b.type = 'square';
+      b.frequency.setValueAtTime(82, now);
+      bg.gain.setValueAtTime(0.025, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      b.connect(bg);
+      bg.connect(ctx.destination);
+      b.start(now);
+      b.stop(now + 0.13);
+    } catch {
+      // audio unavailable
+    }
+  }
+
+  /** Project the player's head to CSS pixels for HUD anchoring (no React state, no allocation). */
+  private writeHeadScreen() {
+    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
+    const v = this._head.set(src.x, src.y + (this.activeVehicle ? 1.7 : 1.9), src.z).project(this.camera);
+    const el = this.renderer.domElement;
+    const o = this.headOut;
+    o.x = ((v.x + 1) / 2) * el.clientWidth;
+    o.y = ((1 - v.y) / 2) * el.clientHeight;
+    o.visible = v.z > -1 && v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
+    window.__zbHead = o;
   }
 
   private updateVehicle(dt: number) {
@@ -1276,6 +1734,7 @@ export class GameEngine {
           if (Math.hypot(inst.position.x - hx, inst.position.z - hz) < 1.6) { hit = true; break; }
         }
       }
+      if (!hit) hit = Boolean(this.personAt(hx, hz, 1.6));
       if (hit) {
         const fast = Math.abs(vs.speed) > 6;
         vs.speed = 0;
@@ -1309,7 +1768,53 @@ export class GameEngine {
       mx.update(dt);
     }
 
+    const nowMs = performance.now();
     for (const st of this.strollers) {
+      if (nowMs < st.pauseUntil) continue;
+      // Mid-sidestep: finish moving sideways before walking on.
+      if (st.sideTarget !== 0 && Math.abs(st.sideTarget - st.side) > 0.05) {
+        const ds = st.sideTarget - st.side;
+        st.side += Math.max(-dt * 1.1, Math.min(dt * 1.1, ds));
+        const cur = samplePolyline(st.path.points, st.path.cumLengths, st.dist);
+        st.group.position.set(cur.x + Math.cos(cur.heading) * st.side, 0.12, cur.z - Math.sin(cur.heading) * st.side);
+        continue;
+      }
+      // Don't walk into the player: wait a moment (standing idle), then step around them.
+      {
+        const ahead = samplePolyline(st.path.points, st.path.cumLengths, st.dist + st.dir * 0.9);
+        const ax = ahead.x + Math.cos(ahead.heading) * st.side;
+        const az = ahead.z - Math.sin(ahead.heading) * st.side;
+        const dPlayer = Math.hypot(ax - this.playerPos.x, az - this.playerPos.z);
+        if (!this.activeVehicle && dPlayer < PERSON_HIT + 0.05) {
+          if (!st.blockedSince) st.blockedSince = nowMs;
+          if (nowMs - st.blockedSince < 900) {
+            st.pauseUntil = nowMs + 120;
+            if (st.person && (!st.person.react || st.person.react.getClip() === st.person.clips.idle)) this.startReact(st.person, 400, 'idle');
+            continue;
+          }
+          // Pick the side away from the player that is not inside a building; else turn back.
+          const cur = samplePolyline(st.path.points, st.path.cumLengths, st.dist);
+          const px = Math.cos(cur.heading), pz = -Math.sin(cur.heading);
+          const rel = (this.playerPos.x - cur.x) * px + (this.playerPos.z - cur.z) * pz;
+          const pref = rel > st.side ? -1 : 1;
+          let chosen: number | null = null;
+          for (const sgn of [pref, -pref]) {
+            const t = Math.max(-1.6, Math.min(1.6, rel + sgn * (PERSON_HIT + 0.35)));
+            if (!this.city.isPointBlocked(cur.x + px * t, cur.z + pz * t, 0.3)) {
+              chosen = t;
+              break;
+            }
+          }
+          if (chosen === null) st.dir = st.dir > 0 ? -1 : 1;
+          else st.sideTarget = chosen;
+          st.blockedSince = 0;
+          continue;
+        }
+        st.blockedSince = 0;
+        if (st.person?.react && st.person.react.getClip() === st.person.clips.idle && nowMs >= st.person.shakeUntil) {
+          st.person.reactUntil = 0;
+        }
+      }
       st.dist += st.dir * st.path.speed * dt;
       if (st.dist > st.path.totalLength - 8) {
         st.dist = st.path.totalLength - 8;
@@ -1319,7 +1824,13 @@ export class GameEngine {
         st.dir = 1;
       }
       const smp = samplePolyline(st.path.points, st.path.cumLengths, st.dist);
-      st.group.position.set(smp.x, 0.12, smp.z);
+      // Drift back onto the path once the player is well clear.
+      if (st.sideTarget !== 0 && Math.hypot(smp.x - this.playerPos.x, smp.z - this.playerPos.z) > 2.6) st.sideTarget = 0;
+      const ds = st.sideTarget - st.side;
+      st.side += Math.max(-dt * 0.9, Math.min(dt * 0.9, ds));
+      const ox = smp.x + Math.cos(smp.heading) * st.side;
+      const oz = smp.z - Math.sin(smp.heading) * st.side;
+      st.group.position.set(ox, 0.12, oz);
       st.group.rotation.y = st.dir > 0 ? smp.heading : smp.heading + Math.PI;
     }
 
@@ -1369,12 +1880,272 @@ export class GameEngine {
         bestDist = d;
         best = inst;
       }
-      if (inst.spot.kind === 'npc' && d < 5 && !this.metNpcIds.has(inst.spot.id)) {
-        this.metNpcIds.add(inst.spot.id);
-        this.callbacks.onNpcFirstNear?.(inst.spot);
+      if (inst.spot.kind === 'npc' && d < 5 && !this.inputPaused && !this.metNpcIds.has(inst.spot.id)) {
+        if (this.callbacks.onNpcFirstNear?.(inst.spot) !== false) this.metNpcIds.add(inst.spot.id);
       }
     }
     this.nearestSpot = best;
+    this.updatePeople(dt, nowMs);
+  }
+
+  // ---------------------------------------------------------------- people: reactions & handshakes
+
+  /** Cross-fade a person from their base clip to a short reaction clip. */
+  private startReact(p: PersonEntity, ms: number, which: 'talk' | 'idle' = 'talk') {
+    const now = performance.now();
+    let clip = which === 'talk' ? p.clips.talk : p.clips.idle;
+    if (clip === p.base.getClip()) clip = clip === p.clips.talk ? p.clips.idle : p.clips.talk;
+    const act = p.mixer.clipAction(clip);
+    if (p.react === act) {
+      p.reactUntil = Math.max(p.reactUntil, now + ms);
+      return;
+    }
+    if (p.react) {
+      p.react.fadeOut(0.2);
+    }
+    act.reset();
+    act.setEffectiveWeight(1);
+    act.play();
+    if (p.react) act.fadeIn(0.2);
+    else p.base.crossFadeTo(act, 0.25, false);
+    p.react = act;
+    p.reactUntil = now + ms;
+  }
+
+  private endReact(p: PersonEntity) {
+    if (!p.react) return;
+    p.base.enabled = true;
+    p.base.setEffectiveTimeScale(1);
+    p.base.play();
+    p.react.crossFadeTo(p.base, 0.35, false);
+    p.react = null;
+  }
+
+  private faceTowards(p: PersonEntity, x: number, z: number, ms: number) {
+    if (!p.canTurn) return;
+    p.faceYaw = Math.atan2(x - p.obj.position.x, z - p.obj.position.z);
+    p.faceUntil = performance.now() + ms;
+  }
+
+  private bumpPerson(p: PersonEntity) {
+    const now = performance.now();
+    if (now - p.lastBump < BUMP_COOLDOWN_MS || now < p.shakeUntil) return;
+    p.lastBump = now;
+    this.faceTowards(p, this.playerPos.x, this.playerPos.z, 3200);
+    this.startReact(p, 1700, 'talk');
+    if (p.stroller) p.stroller.pauseUntil = Math.max(p.stroller.pauseUntil, now + 2000);
+    if (p.free) {
+      const dx = p.obj.position.x - this.playerPos.x;
+      const dz = p.obj.position.z - this.playerPos.z;
+      const d = Math.hypot(dx, dz) || 1;
+      // Step back, but never wander more than ~0.9 m from where they stand.
+      const tx = p.obj.position.x + (dx / d) * 0.3;
+      const tz = p.obj.position.z + (dz / d) * 0.3;
+      if (Math.hypot(tx - p.homeX, tz - p.homeZ) < 0.9) {
+        p.stepX = tx - p.obj.position.x;
+        p.stepZ = tz - p.obj.position.z;
+      }
+    }
+    progression.bumpedPerson(p.name);
+  }
+
+  private findShakeable(): PersonEntity | null {
+    if (this.activeVehicle) return null;
+    let best: PersonEntity | null = null;
+    let bestD = SHAKE_RANGE;
+    for (const p of this.people) {
+      if (p.kind === 'cook') continue;
+      const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /** H key: offer a handshake. The UI asks the quiz, then calls resolveHandshake(). */
+  public requestHandshake(): boolean {
+    if (this.inputPaused || this.pendingShake) return false;
+    const p = this.findShakeable();
+    if (!p) return false;
+    this.pendingShake = p;
+    this.engaged = p;
+    this.faceTowards(p, this.playerPos.x, this.playerPos.z, 60000);
+    if (p.stroller) p.stroller.pauseUntil = performance.now() + 60000;
+    this.startReact(p, 60000, 'idle');
+    this.callbacks.onHandshakeRequest?.({ name: p.name, kind: p.kind, id: p.spot?.spot.id });
+    return true;
+  }
+
+  /** ok=true: shake hands; ok=false: left hanging; null: cancelled. */
+  public resolveHandshake(ok: boolean | null) {
+    const p = this.pendingShake;
+    this.pendingShake = null;
+    if (!p) return;
+    if (this.engaged === p) this.engaged = null;
+    this.lastShakeKind = p.kind;
+    const now = performance.now();
+    if (ok === null) {
+      p.faceUntil = now + 800;
+      p.reactUntil = now;
+      if (p.stroller) p.stroller.pauseUntil = now + 300;
+      return;
+    }
+    // Step in to arm's length and face each other.
+    const dx = this.playerPos.x - p.obj.position.x;
+    const dz = this.playerPos.z - p.obj.position.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const gap = 0.82;
+    const tx = p.obj.position.x + (dx / d) * gap;
+    const tz = p.obj.position.z + (dz / d) * gap;
+    if (!this.city.isPointBlocked(tx, tz, 0.3)) {
+      this.playerPos.x = tx;
+      this.playerPos.z = tz;
+    }
+    this.playerYaw = Math.atan2(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
+    this.currentMoveSpeed = 0;
+    this.playerShakeStart = now;
+    this.playerShakeUntil = now + SHAKE_MS;
+    if (ok) {
+      this.faceTowards(p, this.playerPos.x, this.playerPos.z, SHAKE_MS + 1500);
+      p.shakeStart = now;
+      p.shakeUntil = now + SHAKE_MS;
+      this.startReact(p, SHAKE_MS + 900, 'talk');
+      if (p.stroller) p.stroller.pauseUntil = now + SHAKE_MS + 900;
+      this.playSuccessChime();
+    } else {
+      // Left hanging: they turn away and leave your hand in the air.
+      if (p.canTurn) {
+        p.faceYaw = Math.atan2(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
+        p.faceUntil = now + 2600;
+      }
+      this.startReact(p, 2000, 'talk');
+      if (p.stroller) p.stroller.pauseUntil = now + 1400;
+    }
+  }
+
+  private updatePeople(dt: number, now: number) {
+    for (const p of this.people) {
+      // End reactions
+      if (p.react && now > p.reactUntil) this.endReact(p);
+      // Small step back when pushed (free-standing NPCs only)
+      if (p.stepX !== 0 || p.stepZ !== 0) {
+        const k = Math.min(1, dt * 7);
+        const sx = p.stepX * k;
+        const sz = p.stepZ * k;
+        const nx = p.obj.position.x + sx;
+        const nz = p.obj.position.z + sz;
+        if (this.city.isPointBlocked(nx, nz, 0.3)) {
+          p.stepX = p.stepZ = 0;
+        } else {
+          p.obj.position.x = nx;
+          p.obj.position.z = nz;
+          p.stepX -= sx;
+          p.stepZ -= sz;
+          if (Math.hypot(p.stepX, p.stepZ) < 0.005) p.stepX = p.stepZ = 0;
+          if (p.spot) {
+            p.spot.position.x = nx;
+            p.spot.position.z = nz;
+            p.spot.marker?.position.set(nx, p.spot.marker.position.y, nz);
+          }
+        }
+      }
+      // Turning: towards the player while reacting, then back home (strollers follow their path)
+      if (!p.canTurn) continue;
+      let target: number | null = null;
+      if (p.faceYaw !== null && now < p.faceUntil) target = p.faceYaw;
+      else {
+        p.faceYaw = null;
+        if (!p.stroller) target = p.homeYaw;
+      }
+      if (p.stroller && now >= p.stroller.pauseUntil) continue;
+      if (target === null) continue;
+      const diff = wrapAngle(target - p.obj.rotation.y);
+      if (Math.abs(diff) > 0.002) p.obj.rotation.y += diff * Math.min(1, dt * 7);
+    }
+
+    // Talking to someone: keep ~0.9 m apart and face each other.
+    const e = this.engaged;
+    if (e && !this.activeVehicle) {
+      const dx = this.playerPos.x - e.obj.position.x;
+      const dz = this.playerPos.z - e.obj.position.z;
+      const d = Math.hypot(dx, dz) || 1e-3;
+      const nx = dx / d, nz = dz / d;
+      if (d < 0.9) {
+        const step = Math.min(0.9 - d, dt * 2.5);
+        const px = this.playerPos.x + nx * step;
+        const pz = this.playerPos.z + nz * step;
+        if (!this.city.isPointBlocked(px, pz, 0.45) && !this.personOtherThan(e, px, pz)) {
+          this.playerPos.x = px;
+          this.playerPos.z = pz;
+        } else if (e.free) {
+          const ex = e.obj.position.x - nx * step;
+          const ez = e.obj.position.z - nz * step;
+          if (!this.city.isPointBlocked(ex, ez, 0.3)) {
+            e.obj.position.x = ex;
+            e.obj.position.z = ez;
+            if (e.spot) {
+              e.spot.position.x = ex;
+              e.spot.position.z = ez;
+              e.spot.marker?.position.set(ex, e.spot.marker.position.y, ez);
+            }
+          }
+        }
+      }
+      if (e.canTurn) {
+        e.faceYaw = Math.atan2(dx, dz);
+        e.faceUntil = now + 400;
+      }
+      const want = Math.atan2(-dx, -dz);
+      this.playerYaw += wrapAngle(want - this.playerYaw) * Math.min(1, dt * 8);
+    }
+
+    // Handshake hint: nearest person in reach
+    const near = this.findShakeable();
+    if (near !== this.nearPerson) {
+      this.nearPerson = near;
+      this.callbacks.onNearPersonChange?.(near ? near.name : null);
+    }
+  }
+
+  /** Blend an arm toward a direction (k 0..1) after the mixer has posed it. */
+  private aimBoneBlend(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k: number) {
+    if (!bone || k <= 0) return;
+    const child = bone.children.find((c: any) => c.isBone);
+    if (!child) return;
+    const cur = child.getWorldPosition(this._sv3).sub(bone.getWorldPosition(this._sv4)).normalize();
+    this.aimBone(bone, this._sv5.copy(cur).lerp(dir, k).normalize());
+  }
+
+  private poseShake(arm: THREE.Object3D | undefined, fore: THREE.Object3D | undefined, yaw: number, start: number, until: number, now: number) {
+    if (now >= until || !arm) return;
+    const t = (now - start) / 1000;
+    const total = (until - start) / 1000;
+    const k = Math.min(1, t / 0.3, (total - t) / 0.3);
+    const ease = k * k * (3 - 2 * k);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    // Character's right is -X in its local frame (models face +Z)
+    const rx = -Math.cos(yaw), rz = Math.sin(yaw);
+    const pump = t > 0.35 && t < total - 0.3 ? Math.sin((t - 0.35) * 16) * 0.22 : 0;
+    const upper = this._shU.set(fx * 0.62 + rx * 0.08, -0.78, fz * 0.62 + rz * 0.08).normalize();
+    const lower = this._shL.set(fx * 0.95 - rx * 0.32, 0.05 + pump, fz * 0.95 - rz * 0.32).normalize();
+    arm.updateWorldMatrix(true, true);
+    this.aimBoneBlend(arm, upper, ease);
+    this.aimBoneBlend(fore, lower, ease);
+  }
+
+  private applyHandshakePoses() {
+    const now = performance.now();
+    if (now < this.playerShakeUntil) {
+      this.poseShake(this.playerArm.arm, this.playerArm.fore, this.playerYaw, this.playerShakeStart, this.playerShakeUntil, now);
+    }
+    for (const p of this.people) {
+      if (now < p.shakeUntil) {
+        const yawToPlayer = Math.atan2(this.playerPos.x - p.obj.position.x, this.playerPos.z - p.obj.position.z);
+        this.poseShake(p.arm, p.fore, yawToPlayer, p.shakeStart, p.shakeUntil, now);
+      }
+    }
   }
 
   private updateCamera(dt: number) {
@@ -1442,6 +2213,12 @@ export class GameEngine {
       this.camera.position.lerp(desiredPos, Math.min(1, dt * 8.5));
     }
     this.camera.lookAt(lookTarget);
+    const ft = this.frictionT(performance.now());
+    if (ft >= 0 && ft < 1) {
+      const amp = 0.06 * (1 - ft);
+      this.camera.position.x += Math.sin(ft * 47) * amp;
+      this.camera.position.y += Math.sin(ft * 61 + 1.3) * amp * 0.6;
+    }
     this.skyDome.mesh.position.copy(this.camera.position);
     this.updateSunShadowFollow();
   }
@@ -1509,6 +2286,11 @@ export class GameEngine {
 
   private _sv1 = new THREE.Vector3();
   private _sv2 = new THREE.Vector3();
+  private _sv3 = new THREE.Vector3();
+  private _sv4 = new THREE.Vector3();
+  private _sv5 = new THREE.Vector3();
+  private _shU = new THREE.Vector3();
+  private _shL = new THREE.Vector3();
   private _sq1 = new THREE.Quaternion();
   private _sq2 = new THREE.Quaternion();
   private _sq3 = new THREE.Quaternion();
@@ -1552,7 +2334,9 @@ export class GameEngine {
     this.updateVehicle(dt);
     this.updateAmbient(dt, elapsed);
     this.applySeatedPoses();
+    this.applyHandshakePoses();
     this.updateCamera(dt);
+    this.writeHeadScreen();
     if (this.tiles) {
       this.camera.updateMatrixWorld();
       this.tiles.update();
@@ -1568,6 +2352,8 @@ export class GameEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.clearKeys);
+    document.removeEventListener('visibilitychange', this.clearKeys);
     this.renderer.domElement.removeEventListener('mousedown', this.handleMouseDown);
     this.renderer.domElement.removeEventListener('mousemove', this.handleMouseMove);
     this.renderer.domElement.removeEventListener('mouseup', this.handleMouseUp);

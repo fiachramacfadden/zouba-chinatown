@@ -1,0 +1,1191 @@
+import * as THREE from 'three';
+
+// Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
+// shopfront), 64 upper-floor bay variants, five-foot-way floor tiles and cut-out goods for the
+// walkway. Everything is painted once into a handful of atlases so the whole street is a few draw calls.
+
+export function hash(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+const CN_SANS = '"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif';
+const CN_SERIF = '"Songti SC","STSong","Noto Serif SC","SimSun",serif';
+const CN_KAI = '"Kaiti SC","STKaiti","KaiTi","BiauKai",serif';
+const TAMIL = '"Tamil Sangam MN","Noto Sans Tamil","Latha",sans-serif';
+const ARABIC = '"Geeza Pro","Noto Naskh Arabic","Arial",serif';
+const JP = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
+const EN_SERIF = 'Georgia,"Times New Roman",serif';
+const EN_SANS = '"Helvetica Neue",Arial,sans-serif';
+const EN_COND = '"Avenir Next Condensed","Arial Narrow","Helvetica Neue",sans-serif';
+const EN_DIDOT = 'Didot,"Bodoni 72",Georgia,serif';
+const EN_ROUND = '"Avenir Next","Trebuchet MS",sans-serif';
+const EN_TYPE = '"American Typewriter","Courier New",monospace';
+
+type Front =
+  | 'herbs' | 'kopitiam' | 'tailor' | 'counter' | 'souvenir' | 'mart' | 'textiles' | 'restaurant'
+  | 'glass' | 'bakery' | 'bakkwa' | 'bar' | 'cafe' | 'tea' | 'hardware' | 'joss' | 'shutter'
+  | 'hotel' | 'provision' | 'izakaya' | 'timber';
+
+export interface ShopEntry {
+  kind: string;
+  cn?: string;
+  en?: string;
+  sub?: string;
+  alt?: string; // Tamil / Arabic / Japanese line
+  altFont?: string;
+  bg: string;
+  fg: string;
+  cnFont?: string;
+  enFont?: string;
+  layout: 'cnBig' | 'enBig' | 'cnOnly' | 'enOnly' | 'split' | 'mart' | 'blank';
+  front: Front;
+  shutter?: string;
+  lanterns?: boolean;
+  goods?: number[]; // goods atlas tiles to stand on the five-foot way
+  tables?: boolean;
+  awning?: string; // awning stripe colour
+  open?: boolean;
+}
+
+// Goods atlas tiles
+const G_TSHIRT = 0, G_SOUVENIR = 1, G_SACKS = 2, G_FRUIT = 3, G_FABRIC = 4, G_MENU = 5, G_PLANTS = 6, G_STOOLS = 7, G_SLIPPERS = 8, G_PAPER = 9;
+
+export const SHOPS: ShopEntry[] = [
+  { kind: 'medical hall', cn: '德安堂参茸药行', en: 'TECK AN MEDICAL HALL', bg: '#141210', fg: '#e8c25a', cnFont: CN_KAI, layout: 'cnBig', front: 'herbs', open: true },
+  { kind: 'kopitiam', cn: '新联发咖啡店', en: 'SIN LIAN FATT EATING HOUSE', sub: 'KOPI · TEH · KAYA TOAST', bg: '#fbf3df', fg: '#b3261e', cnFont: CN_SERIF, layout: 'split', front: 'kopitiam', tables: true, open: true },
+  { kind: 'tailor', en: 'Golden Thread Tailor', sub: 'BESPOKE SUITS · 24 HOUR SERVICE', bg: '#1d2a4a', fg: '#f1ede4', enFont: EN_DIDOT, layout: 'enBig', front: 'tailor', open: true },
+  { kind: 'money changer', en: 'LUCKY STAR MONEY CHANGER', cn: '幸运星找换店', bg: '#ffd400', fg: '#c8102e', enFont: EN_COND, layout: 'enBig', front: 'counter', open: true },
+  { kind: 'souvenir', en: 'CHINATOWN SOUVENIRS', sub: '3 FOR $10 · T-SHIRTS · MAGNETS · FANS', cn: '纪念品', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enBig', front: 'souvenir', lanterns: true, goods: [G_TSHIRT, G_SOUVENIR], open: true },
+  { kind: 'convenience', en: '24hr MART', bg: '#ffffff', fg: '#14823c', layout: 'mart', front: 'mart', open: true },
+  { kind: 'indian textiles', en: 'SRI LAKSHMI TEXTILES', alt: 'ஸ்ரீ லக்ஷ்மி ஜவுளி', altFont: TAMIL, sub: 'SAREES · SILK · DHOTIS', bg: '#6d1a36', fg: '#f3c969', enFont: EN_SERIF, layout: 'enBig', front: 'textiles', goods: [G_FABRIC], open: true },
+  { kind: 'muslim restaurant', en: 'RESTORAN AL-JILANI', alt: 'مطعم الجيلاني', altFont: ARABIC, sub: 'NASI BRIYANI · ROTI PRATA · TEH TARIK · HALAL', bg: '#0f6b3a', fg: '#ffffff', enFont: EN_SANS, layout: 'enBig', front: 'restaurant', tables: true, goods: [G_MENU], open: true },
+  { kind: 'dim sum', cn: '金龙点心楼', en: 'GOLDEN DRAGON DIM SUM', bg: '#8b0000', fg: '#f5c542', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', lanterns: true, goods: [G_MENU], open: true },
+  { kind: 'pharmacy', en: 'WELLCARE PHARMACY', sub: 'HEALTH · BEAUTY · PRESCRIPTIONS', bg: '#ffffff', fg: '#0067b1', enFont: EN_ROUND, layout: 'enBig', front: 'glass', open: true },
+  { kind: 'bakery', cn: '合利饼家', en: 'HUP LEE CONFECTIONERY', sub: 'EGG TARTS 蛋挞 · LOTUS PASTRY · SINCE 1935', bg: '#f3e3c3', fg: '#7b3f00', cnFont: CN_SERIF, layout: 'split', front: 'bakery', open: true },
+  { kind: 'bak kwa', cn: '金香肉干', en: 'KIM HIANG BAK KWA', sub: 'BBQ DRIED MEAT · 炭烤', bg: '#d71920', fg: '#ffd700', cnFont: CN_KAI, layout: 'cnBig', front: 'bakkwa', lanterns: true, open: true },
+  { kind: 'bar', en: 'THE OLD ROOSTER', sub: 'CRAFT BEER · COCKTAILS · HAPPY HOUR 5-8PM', bg: '#0d0d0d', fg: '#ff9f1c', enFont: EN_TYPE, layout: 'enBig', front: 'bar', goods: [G_MENU], open: true },
+  { kind: 'cafe', en: 'brew & bean', sub: 'specialty coffee · brunch', bg: '#e8efe9', fg: '#2f4f3e', enFont: EN_ROUND, layout: 'enBig', front: 'cafe', awning: '#2f4f3e', goods: [G_PLANTS], open: true },
+  { kind: 'tea merchant', cn: '源记茶庄', bg: '#4a2c17', fg: '#e2b659', cnFont: CN_KAI, layout: 'cnOnly', front: 'tea', open: true },
+  { kind: 'hardware', cn: '福和兴五金', bg: '#1f3f7a', fg: '#ffffff', cnFont: CN_SANS, layout: 'cnOnly', front: 'hardware', goods: [G_STOOLS], open: true },
+  { kind: 'joss', cn: '老和成香烛庄', bg: '#a01818', fg: '#ffd34d', cnFont: CN_KAI, layout: 'cnOnly', front: 'joss', lanterns: true, goods: [G_PAPER], open: true },
+  { kind: 'to let', en: 'TO LET', cn: '出租', sub: 'TEL 9123 4567', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'split', front: 'shutter', shutter: '#9a9ea3' },
+  { kind: 'old cloth shop', cn: '永兴布庄', en: 'WING HENG CLOTH MERCHANT', bg: '#3d6b5e', fg: '#efe6c8', cnFont: CN_SERIF, layout: 'cnBig', front: 'shutter', shutter: '#4f7d68' },
+  { kind: 'hotel', en: 'DRAGON INN', sub: 'BOUTIQUE HOTEL · EST. 1929', bg: '#1b1b1b', fg: '#d4af37', enFont: EN_DIDOT, layout: 'enBig', front: 'hotel', goods: [G_PLANTS], open: true },
+  { kind: 'watches', cn: '永利钟表', en: 'WING LEE WATCHES & CLOCKS', bg: '#003d5b', fg: '#ffd166', cnFont: CN_SANS, layout: 'split', front: 'counter', open: true },
+  { kind: 'optical', en: 'HENRY OPTICAL', cn: '亨利眼镜', bg: '#f7f7f5', fg: '#222222', enFont: EN_SANS, layout: 'enBig', front: 'glass', open: true },
+  { kind: 'provision', cn: '和兴杂货', en: 'WO HING PROVISION SHOP', bg: '#2a6e2a', fg: '#fff8dc', cnFont: CN_SANS, layout: 'cnBig', front: 'provision', goods: [G_SACKS, G_FRUIT], open: true },
+  { kind: 'spices', en: "MUTHU'S SPICES", alt: 'முத்து மசாலா', altFont: TAMIL, sub: 'CURRY POWDER · DHAL · RICE', bg: '#ff7f11', fg: '#3d0c02', enFont: EN_SERIF, layout: 'enBig', front: 'provision', goods: [G_SACKS], open: true },
+  { kind: 'izakaya', alt: '居酒屋 風', altFont: JP, en: 'IZAKAYA KAZE', bg: '#f4efe6', fg: '#1a1a1a', enFont: EN_SERIF, layout: 'enBig', front: 'izakaya', lanterns: true, open: true },
+  { kind: 'reflexology', cn: '足底按摩', en: 'FOOT REFLEXOLOGY', sub: '$28 / 40 MIN · WALK-IN WELCOME', bg: '#5b2a86', fg: '#ffffff', cnFont: CN_SANS, layout: 'split', front: 'glass', goods: [G_SLIPPERS], open: true },
+  { kind: 'dumplings', cn: '鼎香小笼包', en: 'DING XIANG DUMPLING HOUSE', bg: '#f7f0e1', fg: '#8b1a1a', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', goods: [G_MENU], open: true },
+  { kind: 'clan association', cn: '林氏宗亲会', bg: '#3a2418', fg: '#d4af37', cnFont: CN_KAI, layout: 'cnOnly', front: 'timber' },
+  { kind: 'goldsmith', cn: '大成金铺', en: 'TAI SENG GOLDSMITH & JEWELLERY', bg: '#b8860b', fg: '#3b0d0c', cnFont: CN_SERIF, layout: 'cnBig', front: 'counter', open: true },
+  { kind: 'phones', en: 'HELLO MOBILE', sub: 'PREPAID SIM · REPAIRS · 手机配件', bg: '#ff2d55', fg: '#ffffff', enFont: EN_ROUND, layout: 'enBig', front: 'glass', open: true },
+  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'blank', front: 'shutter', shutter: '#5f7fa0' },
+  { kind: 'chicken rice', cn: '海南鸡饭', en: 'HAINANESE CHICKEN RICE', sub: 'ROASTED · STEAMED · 烧鸡 白鸡', bg: '#ffffff', fg: '#c8102e', cnFont: CN_SANS, layout: 'split', front: 'kopitiam', tables: true, open: true },
+];
+
+function cv(w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return { c, ctx: c.getContext('2d')! };
+}
+
+function shade(hex: string, f: number) {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(f);
+  return `#${c.getHexString()}`;
+}
+
+function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number, size: number, font: string, weight = 'bold') {
+  let s = size;
+  ctx.font = `${weight} ${s}px ${font}`;
+  while (s > 8 && ctx.measureText(text).width > maxW) {
+    s -= 2;
+    ctx.font = `${weight} ${s}px ${font}`;
+  }
+  return s;
+}
+
+function grime(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, amt = 1) {
+  for (let i = 0; i < 160 * amt; i++) {
+    ctx.fillStyle = `rgba(40,30,20,${0.02 + hash(seed + i * 7.7) * 0.05})`;
+    ctx.fillRect(x + hash(seed + i) * w, y + hash(seed + i * 3.1) * h, 1 + hash(i) * 3, 1 + hash(i * 2) * 3);
+  }
+  for (let i = 0; i < 10 * amt; i++) {
+    const sx = x + hash(seed * 2 + i) * w;
+    const len = 10 + hash(seed + i * 5) * h * 0.5;
+    const g = ctx.createLinearGradient(0, y, 0, y + len);
+    g.addColorStop(0, 'rgba(50,40,30,0.10)');
+    g.addColorStop(1, 'rgba(50,40,30,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(sx, y, 1.5 + hash(i) * 2.5, len);
+  }
+}
+
+// ------------------------------------------------------------------ signboards (1024 x 128)
+
+function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: number, H: number, e: ShopEntry, seed: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, W, H);
+  ctx.clip();
+  // board
+  ctx.fillStyle = e.bg;
+  ctx.fillRect(x, y, W, H);
+  const lum = new THREE.Color(e.bg).getHSL({ h: 0, s: 0, l: 0 }).l;
+  // subtle lightbox gradient / weathering
+  const g = ctx.createLinearGradient(0, y, 0, y + H);
+  g.addColorStop(0, 'rgba(255,255,255,0.10)');
+  g.addColorStop(1, 'rgba(0,0,0,0.18)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, W, H);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  const cx = x + W / 2, cy = y + H / 2;
+  const emboss = (text: string, tx: number, ty: number) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillText(text, tx + 2, ty + 2);
+    ctx.fillStyle = e.fg;
+    ctx.fillText(text, tx, ty);
+  };
+  if (e.layout === 'mart') {
+    // generic convenience store: white lightbox, green/orange/red stripes, no real logo
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y, W, H);
+    const stripes = ['#f28c28', '#14823c', '#d9262c'];
+    stripes.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y + H - 34 + i * 11, W, 9);
+    });
+    ctx.fillStyle = '#14823c';
+    fit(ctx, '24hr', 200, 74, EN_ROUND, '900');
+    ctx.fillText('24hr', x + 170, cy - 14);
+    ctx.fillStyle = '#f28c28';
+    fit(ctx, 'MART', 300, 70, EN_ROUND, '900');
+    ctx.fillText('MART', x + 420, cy - 14);
+    ctx.fillStyle = '#333';
+    fit(ctx, 'DRINKS · SNACKS · TOP-UP · ATM', 380, 26, EN_SANS, '600');
+    ctx.fillText('DRINKS · SNACKS · TOP-UP · ATM', x + 780, cy - 14);
+  } else if (e.layout === 'blank') {
+    // faded fascia where an old sign was removed: ghost rectangle + screw holes
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(x + 90, y + 18, W - 180, H - 36);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    for (const px of [x + 94, x + W - 98]) for (const py of [y + 22, y + H - 26]) ctx.fillRect(px, py, 4, 4);
+  } else if (e.layout === 'cnOnly') {
+    // carved/painted Chinese characters, wide spacing, red seal stamps at the ends
+    const chars = Array.from(e.cn || '');
+    const step = Math.min(150, (W - 220) / chars.length);
+    ctx.font = `bold ${Math.min(96, step * 0.92)}px ${e.cnFont || CN_KAI}`;
+    chars.forEach((ch, i) => emboss(ch, cx + (i - (chars.length - 1) / 2) * step, cy + 4));
+    ctx.fillStyle = '#b3201c';
+    ctx.fillRect(x + 30, cy - 30, 54, 60);
+    ctx.fillRect(x + W - 84, cy - 30, 54, 60);
+    ctx.fillStyle = '#f3e0b5';
+    ctx.font = `bold 22px ${CN_KAI}`;
+    ctx.fillText('老', x + 57, cy - 12);
+    ctx.fillText('号', x + 57, cy + 14);
+    ctx.fillText('正', x + W - 57, cy - 12);
+    ctx.fillText('宗', x + W - 57, cy + 14);
+  } else if (e.layout === 'cnBig') {
+    const cnS = fit(ctx, e.cn || '', W * 0.6, 84, e.cnFont || CN_SANS);
+    ctx.textAlign = 'left';
+    const cnW = ctx.measureText(e.cn || '').width;
+    emboss(e.cn || '', x + 40, cy + 2);
+    void cnS;
+    ctx.textAlign = 'left';
+    const rx = x + 70 + cnW;
+    const remain = W - (rx - x) - 30;
+    if (e.en) {
+      fit(ctx, e.en, remain, 34, e.enFont || EN_SANS);
+      emboss(e.en, rx, e.sub ? cy - 16 : cy);
+    }
+    if (e.sub) {
+      fit(ctx, e.sub, remain, 22, EN_SANS, '600');
+      ctx.fillStyle = e.fg;
+      ctx.fillText(e.sub, rx, cy + 26);
+    }
+  } else if (e.layout === 'split') {
+    // Chinese name centred big, English on a band underneath
+    fit(ctx, e.cn || '', W * 0.7, 66, e.cnFont || CN_SANS);
+    emboss(e.cn || '', cx, y + 42);
+    ctx.fillStyle = e.fg;
+    ctx.fillRect(x + 20, y + 80, W - 40, 2);
+    fit(ctx, `${e.en || ''}${e.sub ? '   ·   ' + e.sub : ''}`, W - 60, 28, e.enFont || EN_SANS);
+    ctx.fillText(`${e.en || ''}${e.sub ? '   ·   ' + e.sub : ''}`, cx, y + 104);
+  } else {
+    // enBig / enOnly : English name dominant, optional second script on the left
+    let left = x + 30;
+    if (e.alt || e.cn) {
+      const t = e.alt || e.cn || '';
+      fit(ctx, t, 300, 50, e.altFont || CN_SANS);
+      ctx.textAlign = 'left';
+      emboss(t, left, cy);
+      left += ctx.measureText(t).width + 40;
+      ctx.fillStyle = e.fg;
+      ctx.globalAlpha = 0.6;
+      ctx.fillRect(left - 22, y + 20, 2, H - 40);
+      ctx.globalAlpha = 1;
+    }
+    const remain = x + W - 30 - left;
+    ctx.textAlign = 'center';
+    const mid = left + remain / 2;
+    fit(ctx, e.en || '', remain, e.sub ? 60 : 74, e.enFont || EN_SANS);
+    emboss(e.en || '', mid, e.sub ? cy - 14 : cy);
+    if (e.sub) {
+      fit(ctx, e.sub, remain, 24, EN_SANS, '600');
+      ctx.fillStyle = e.fg;
+      ctx.fillText(e.sub, mid, cy + 36);
+    }
+    if (e.kind === 'muslim restaurant') {
+      // round green-on-white halal badge
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x + W - 60, cy, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f6b3a';
+      ctx.font = `bold 15px ${EN_SANS}`;
+      ctx.fillText('HALAL', x + W - 60, cy);
+    }
+    if (e.kind === 'pharmacy') {
+      ctx.fillStyle = '#1aa34a';
+      ctx.fillRect(x + W - 92, cy - 34, 22, 68);
+      ctx.fillRect(x + W - 115, cy - 11, 68, 22);
+    }
+  }
+  // frame + bolts; older boards get rust streaks
+  ctx.strokeStyle = lum > 0.6 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(x + 3, y + 3, W - 6, H - 6);
+  if (hash(seed) < 0.5) grime(ctx, x, y, W, H, seed * 13, 0.6);
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ shopfronts (512 x 512 = unit width x 4.0 m)
+
+function plank(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, col: string) {
+  ctx.fillStyle = col;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x + w - 2, y, 2, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(x, y, 2, h);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 5, y + 8, w - 10, h * 0.4);
+  ctx.strokeRect(x + 5, y + h * 0.5, w - 10, h * 0.42);
+}
+
+function items(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, kind: string, seed: number) {
+  const rows = Math.max(2, Math.floor(h / 46));
+  const rh = h / rows;
+  const pal: Record<string, string[]> = {
+    jars: ['#8a5a2b', '#a8743e', '#6b4423', '#c89b5c', '#5a3b1e'],
+    boxes: ['#d62828', '#f77f00', '#fcbf49', '#2a9d8f', '#e9ecef', '#457b9d', '#9d4edd'],
+    souvenir: ['#e63946', '#ffb703', '#219ebc', '#ffffff', '#fb8500', '#8ecae6', '#06d6a0'],
+    cloth: ['#c1121f', '#ffb703', '#7209b7', '#2a9d8f', '#f72585', '#4361ee', '#ff6d00', '#2b9348'],
+    tins: ['#8b0000', '#b8860b', '#2f4f4f', '#556b2f', '#800000', '#d4a017'],
+    bottles: ['#3a5a40', '#a3b18a', '#dad7cd', '#6c757d', '#bc4749', '#f2e8cf'],
+    gold: ['#d4af37', '#f5d76e', '#b8860b', '#fff1a8'],
+    hardware: ['#adb5bd', '#e63946', '#1d3557', '#fca311', '#2a9d8f', '#6c757d'],
+    sacks: ['#d4b483', '#c19a6b', '#e9d8a6', '#bb9457', '#7f5539'],
+  };
+  const P = pal[kind] || pal.boxes;
+  for (let r = 0; r < rows; r++) {
+    const sy = y + r * rh;
+    // shelf board
+    ctx.fillStyle = kind === 'jars' || kind === 'tins' ? '#4a2f1b' : '#cfd3d6';
+    ctx.fillRect(x, sy + rh - 5, w, 5);
+    let px = x + 3;
+    let k = 0;
+    while (px < x + w - 8) {
+      const iw = kind === 'cloth' ? 10 + hash(seed + k * 1.3 + r) * 6 : 12 + hash(seed + k * 2.3 + r * 7) * 16;
+      const ih = (kind === 'cloth' ? 0.9 : 0.45 + hash(seed + k + r * 3) * 0.45) * (rh - 8);
+      const col = P[Math.floor(hash(seed * 3 + k * 7 + r * 11) * P.length)];
+      ctx.fillStyle = col;
+      if (kind === 'jars' || kind === 'bottles') {
+        ctx.fillRect(px, sy + rh - 5 - ih, iw, ih);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(px + 2, sy + rh - 5 - ih + 3, 3, ih - 6);
+        ctx.fillStyle = '#c62828';
+        ctx.fillRect(px, sy + rh - 5 - ih - 4, iw, 4);
+      } else if (kind === 'sacks') {
+        ctx.beginPath();
+        ctx.ellipse(px + iw / 2, sy + rh - 5 - ih / 2, iw / 2 + 3, ih / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(px, sy + rh - 5 - ih, iw, ih);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(px + iw - 2, sy + rh - 5 - ih, 2, ih);
+      }
+      px += iw + 2 + (kind === 'cloth' ? 0 : hash(k + seed) * 3);
+      k++;
+    }
+  }
+}
+
+function interior(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, wall: string, warm: boolean) {
+  ctx.fillStyle = wall;
+  ctx.fillRect(x, y, w, h);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, warm ? 'rgba(255,220,160,0.25)' : 'rgba(230,245,255,0.3)');
+  g.addColorStop(0.6, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  // ceiling fluorescent tubes
+  ctx.fillStyle = warm ? '#fff2cc' : '#f4fbff';
+  for (let i = 0; i < 2; i++) ctx.fillRect(x + w * (0.2 + i * 0.4), y + 6, w * 0.22, 5);
+  // floor
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x, y + h - 26, w, 26);
+}
+
+function glassOver(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, frame: string) {
+  ctx.fillStyle = 'rgba(170,200,215,0.18)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 14;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + w * (0.1 + i * 0.33), y + h);
+    ctx.lineTo(x + w * (0.3 + i * 0.33), y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = frame;
+  ctx.fillRect(x, y, w, 7);
+  ctx.fillRect(x, y + h - 7, w, 7);
+  for (const fx of [0, 0.33, 0.5, 0.67, 1]) ctx.fillRect(x + fx * (w - 6), y, 6, h);
+  // door push bar
+  ctx.fillRect(x + w * 0.44, y + h * 0.55, w * 0.04, 5);
+}
+
+function shutter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, col: string, seed: number) {
+  ctx.fillStyle = col;
+  ctx.fillRect(x, y, w, h);
+  for (let yy = y + 4; yy < y + h; yy += 9) {
+    ctx.fillStyle = shade(col, 0.72);
+    ctx.fillRect(x, yy, w, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(x, yy + 2, w, 1);
+  }
+  ctx.fillStyle = shade(col, 0.55);
+  ctx.fillRect(x, y, w, 16); // shutter box
+  ctx.fillRect(x, y + h - 10, w, 10); // bottom rail
+  ctx.fillStyle = '#2b2b2b';
+  ctx.fillRect(x + w / 2 - 14, y + h - 22, 28, 6); // handle
+  // a few notices / stickers
+  if (hash(seed) < 0.7) {
+    ctx.fillStyle = '#fafafa';
+    ctx.fillRect(x + w * 0.62, y + h * 0.45, 46, 58);
+    ctx.fillStyle = '#333';
+    for (let i = 0; i < 6; i++) ctx.fillRect(x + w * 0.62 + 5, y + h * 0.45 + 8 + i * 8, 36 - hash(i + seed) * 14, 3);
+  }
+  grime(ctx, x, y, w, h, seed * 7, 1.6);
+  // dirt at the base
+  const g = ctx.createLinearGradient(0, y + h - 60, 0, y + h);
+  g.addColorStop(0, 'rgba(40,30,20,0)');
+  g.addColorStop(1, 'rgba(40,30,20,0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y + h - 60, w, 60);
+}
+
+function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
+  ctx.fillStyle = '#2a2a2a';
+  ctx.beginPath();
+  ctx.arc(x, y - 52 * s, 9 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d8a47f';
+  ctx.beginPath();
+  ctx.arc(x, y - 48 * s, 8 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = shirt;
+  ctx.fillRect(x - 12 * s, y - 40 * s, 24 * s, 34 * s);
+}
+
+function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: ShopEntry, seed: number) {
+  const W = 512, H = 512;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, W, H);
+  ctx.clip();
+  // wall surround (plaster, slightly darker inside the walkway)
+  const wallCol = ['#e9e1d0', '#dcd4c2', '#efe6d6', '#d7d9d3', '#e6dccb'][Math.floor(hash(seed) * 5)];
+  ctx.fillStyle = wallCol;
+  ctx.fillRect(X, Y, W, H);
+  // transom zone 0..90: timber fanlight / vent blocks / secondary lightbox
+  const tr = Math.floor(hash(seed * 1.7) * 3);
+  if (tr === 0) {
+    ctx.fillStyle = '#5a3a22';
+    ctx.fillRect(X + 30, Y + 18, W - 60, 60);
+    ctx.strokeStyle = '#c9a66b';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 14; i++) {
+      ctx.beginPath();
+      ctx.moveTo(X + 30 + i * ((W - 60) / 14), Y + 18);
+      ctx.lineTo(X + 30 + (i + 1) * ((W - 60) / 14), Y + 78);
+      ctx.moveTo(X + 30 + (i + 1) * ((W - 60) / 14), Y + 18);
+      ctx.lineTo(X + 30 + i * ((W - 60) / 14), Y + 78);
+      ctx.stroke();
+    }
+  } else if (tr === 1) {
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = '#cfc7b6';
+      ctx.fillRect(X + 40 + i * 44, Y + 24, 38, 50);
+      ctx.fillStyle = '#6f6a60';
+      ctx.beginPath();
+      ctx.arc(X + 59 + i * 44, Y + 49, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (e.cn || e.en) {
+    ctx.fillStyle = e.bg;
+    ctx.fillRect(X + 120, Y + 22, W - 240, 52);
+    ctx.fillStyle = e.fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const t = e.cn || e.alt || e.en || '';
+    fit(ctx, t, W - 280, 34, e.cn ? CN_SANS : e.altFont || EN_SANS);
+    ctx.fillText(t, X + W / 2, Y + 48);
+  }
+  // main opening
+  const ox = X + 26, oy = Y + 92, ow = W - 52, oh = H - 92;
+  const warm = !['mart', 'glass', 'hardware'].includes(e.front);
+  const interiorWall: Record<string, string> = {
+    herbs: '#6b4a2f', kopitiam: '#d9cfb8', tailor: '#e4dccf', counter: '#c8c3b8', souvenir: '#f0e6d0', mart: '#f4f6f6',
+    textiles: '#7a2b2b', restaurant: '#b5402a', glass: '#eef2f4', bakery: '#f1dfbd', bakkwa: '#a52a1e', bar: '#2a1b12',
+    cafe: '#e9e2d4', tea: '#5a3b22', hardware: '#bfc5c9', joss: '#a8321f', hotel: '#3a2f27', provision: '#cdbf9f', izakaya: '#3b2a1e',
+  };
+  if (e.front === 'shutter') {
+    shutter(ctx, ox, oy, ow, oh, e.shutter || '#8d9096', seed);
+  } else if (e.front === 'timber') {
+    for (let i = 0; i < 6; i++) plank(ctx, ox + (i * ow) / 6, oy, ow / 6, oh, i % 2 ? '#6e3b1f' : '#7a4424');
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(ox + ow / 2 - 3, oy + oh * 0.5, 6, 18);
+    // door gods / red couplets
+    ctx.fillStyle = '#c1121f';
+    ctx.fillRect(ox + 8, oy + 20, 22, oh - 60);
+    ctx.fillRect(ox + ow - 30, oy + 20, 22, oh - 60);
+    ctx.fillStyle = '#ffd34d';
+    ctx.font = `bold 18px ${CN_KAI}`;
+    ctx.textAlign = 'center';
+    const cL = '春满乾坤福满门', cR = '天增岁月人增寿';
+    for (let i = 0; i < 7; i++) {
+      ctx.fillText(cL[i], ox + 19, oy + 40 + i * 24);
+      ctx.fillText(cR[i], ox + ow - 19, oy + 40 + i * 24);
+    }
+  } else {
+    interior(ctx, ox, oy, ow, oh, interiorWall[e.front] || '#d8d0c0', warm);
+    const ix = ox + 14, iw = ow - 28;
+    switch (e.front) {
+      case 'herbs':
+        items(ctx, ix, oy + 24, iw, oh * 0.55, 'jars', seed);
+        ctx.fillStyle = '#3b2412';
+        ctx.fillRect(ix + 30, oy + oh - 120, iw - 60, 94);
+        ctx.fillStyle = 'rgba(220,240,255,0.35)';
+        ctx.fillRect(ix + 36, oy + oh - 116, iw - 72, 36);
+        person(ctx, ix + iw * 0.6, oy + oh - 118, 1.1, '#f1f1f1');
+        break;
+      case 'kopitiam': {
+        // drinks stall at the back, tables, wall menu
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ix + 20, oy + 24, iw - 40, 54);
+        ctx.fillStyle = '#c1121f';
+        ctx.font = `bold 20px ${CN_SANS}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('咖啡 KOPI 1.60   茶 TEH 1.70   美禄 MILO 2.20', ix + iw / 2, oy + 52);
+        ctx.fillStyle = '#9aa4ad';
+        ctx.fillRect(ix + iw * 0.55, oy + oh - 150, iw * 0.42, 110);
+        person(ctx, ix + iw * 0.75, oy + oh - 150, 1.1, '#ffffff');
+        for (let t = 0; t < 3; t++) {
+          const tx = ix + 50 + t * 110;
+          ctx.fillStyle = '#e8e8e8';
+          ctx.fillRect(tx - 34, oy + oh - 92, 68, 8);
+          ctx.fillStyle = '#555';
+          ctx.fillRect(tx - 3, oy + oh - 84, 6, 56);
+          for (const s of [-1, 1]) {
+            ctx.fillStyle = ['#d62828', '#1d4ed8', '#16a34a'][(t + (s > 0 ? 1 : 0)) % 3];
+            ctx.fillRect(tx + s * 46 - 12, oy + oh - 62, 24, 34);
+          }
+        }
+        break;
+      }
+      case 'tailor':
+        items(ctx, ix, oy + 30, iw * 0.4, oh * 0.6, 'cloth', seed);
+        for (let m = 0; m < 3; m++) {
+          const mx = ix + iw * 0.5 + m * 70;
+          ctx.fillStyle = ['#1f2937', '#4b5563', '#7c2d12'][m];
+          ctx.fillRect(mx - 22, oy + oh - 250, 44, 120);
+          ctx.fillStyle = '#e5e7eb';
+          ctx.fillRect(mx - 6, oy + oh - 250, 12, 40);
+          ctx.fillStyle = '#d1c4b0';
+          ctx.beginPath();
+          ctx.arc(mx, oy + oh - 262, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#6b7280';
+          ctx.fillRect(mx - 2, oy + oh - 130, 4, 100);
+        }
+        break;
+      case 'counter':
+        ctx.fillStyle = '#20201e';
+        ctx.fillRect(ix, oy + 28, iw, 70);
+        ctx.fillStyle = '#ffcc00';
+        ctx.font = `bold 15px ${EN_TYPE}`;
+        ctx.textAlign = 'left';
+        ['USD 1.34  1.36', 'MYR 0.29  0.30', 'RMB 0.18  0.19', 'EUR 1.45  1.48'].forEach((t, i) => ctx.fillText(t, ix + 10 + (i % 2) * 200, oy + 50 + Math.floor(i / 2) * 28));
+        items(ctx, ix, oy + 110, iw, oh * 0.3, 'gold', seed);
+        ctx.fillStyle = 'rgba(200,230,240,0.45)';
+        ctx.fillRect(ix + 10, oy + oh - 130, iw - 20, 100);
+        ctx.fillStyle = '#5b4636';
+        ctx.fillRect(ix + 10, oy + oh - 40, iw - 20, 14);
+        person(ctx, ix + iw * 0.3, oy + oh - 130, 1, '#1e3a8a');
+        break;
+      case 'souvenir':
+        items(ctx, ix, oy + 20, iw, oh * 0.75, 'souvenir', seed);
+        break;
+      case 'mart':
+        items(ctx, ix, oy + 30, iw * 0.65, oh * 0.6, 'boxes', seed);
+        ctx.fillStyle = '#e0f2f1';
+        ctx.fillRect(ix + iw * 0.7, oy + 30, iw * 0.3, oh - 70);
+        items(ctx, ix + iw * 0.7 + 4, oy + 40, iw * 0.3 - 8, oh - 90, 'bottles', seed + 9);
+        glassOver(ctx, ox, oy, ow, oh, '#c0c4c8');
+        ctx.fillStyle = '#f28c28';
+        ctx.fillRect(ox, oy + oh * 0.42, ow, 10);
+        break;
+      case 'textiles':
+        items(ctx, ix, oy + 16, iw, oh * 0.8, 'cloth', seed);
+        break;
+      case 'restaurant':
+        for (let t = 0; t < 2; t++) {
+          const tx = ix + 90 + t * 200;
+          ctx.fillStyle = '#f5f0e6';
+          ctx.beginPath();
+          ctx.ellipse(tx, oy + oh - 100, 70, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(tx - 66, oy + oh - 100, 132, 50);
+          person(ctx, tx - 40, oy + oh - 92, 0.9, '#2563eb');
+          person(ctx, tx + 44, oy + oh - 92, 0.9, '#db2777');
+        }
+        ctx.fillStyle = '#ffe8b0';
+        for (let i = 0; i < 4; i++) ctx.fillRect(ix + 20 + i * 110, oy + 30, 90, 60);
+        ctx.fillStyle = '#7a1f1f';
+        ctx.font = `bold 15px ${CN_SANS}`;
+        ctx.textAlign = 'center';
+        ['虾饺', '烧卖', '叉烧包', '肠粉'].forEach((d, i) => ctx.fillText(d, ix + 65 + i * 110, oy + 64));
+        break;
+      case 'glass':
+        items(ctx, ix, oy + 30, iw, oh * 0.6, e.kind === 'pharmacy' ? 'boxes' : e.kind === 'optical' ? 'gold' : 'boxes', seed);
+        glassOver(ctx, ox, oy, ow, oh, '#b8bcc0');
+        // promo posters in the glass
+        ctx.fillStyle = e.fg;
+        ctx.fillRect(ox + 30, oy + oh * 0.48, 70, 90);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold 16px ${EN_SANS}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(e.kind === 'reflexology' ? '$28' : 'SALE', ox + 65, oy + oh * 0.48 + 45);
+        break;
+      case 'bakery':
+        ctx.fillStyle = '#7b3f00';
+        ctx.fillRect(ix + 10, oy + oh - 140, iw - 20, 110);
+        ctx.fillStyle = 'rgba(230,245,255,0.55)';
+        ctx.fillRect(ix + 16, oy + oh - 136, iw - 32, 56);
+        for (let i = 0; i < 18; i++) {
+          ctx.fillStyle = '#f2c14e';
+          ctx.beginPath();
+          ctx.ellipse(ix + 36 + (i % 9) * 46, oy + oh - 120 + Math.floor(i / 9) * 22, 15, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#c47f17';
+          ctx.fillRect(ix + 22 + (i % 9) * 46, oy + oh - 118 + Math.floor(i / 9) * 22, 28, 4);
+        }
+        items(ctx, ix, oy + 24, iw, oh * 0.4, 'tins', seed);
+        break;
+      case 'bakkwa':
+        ctx.fillStyle = '#1b1b1b';
+        ctx.fillRect(ix + iw * 0.05, oy + oh - 110, iw * 0.4, 80);
+        ctx.fillStyle = '#ff5a1f';
+        ctx.fillRect(ix + iw * 0.05, oy + oh - 116, iw * 0.4, 8);
+        for (let i = 0; i < 24; i++) {
+          ctx.fillStyle = hash(i + seed) < 0.5 ? '#8b1e10' : '#a3271a';
+          ctx.fillRect(ix + iw * 0.5 + (i % 6) * 36, oy + 60 + Math.floor(i / 6) * 50, 32, 40);
+        }
+        person(ctx, ix + iw * 0.25, oy + oh - 116, 1, '#ffffff');
+        break;
+      case 'bar':
+        ctx.fillStyle = '#ffb347';
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.arc(ix + 60 + i * 110, oy + 40, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        items(ctx, ix + 20, oy + 70, iw - 40, oh * 0.35, 'bottles', seed);
+        ctx.fillStyle = '#5c3a1e';
+        ctx.fillRect(ix, oy + oh - 120, iw, 90);
+        person(ctx, ix + 120, oy + oh - 118, 1, '#111827');
+        person(ctx, ix + 300, oy + oh - 118, 1, '#7c3aed');
+        break;
+      case 'cafe':
+        ctx.fillStyle = '#2f4f3e';
+        ctx.fillRect(ix + 20, oy + 30, 150, 90);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `14px ${EN_ROUND}`;
+        ctx.textAlign = 'left';
+        ['flat white  5.5', 'long black  4.5', 'iced latte  6', 'kaya toast  4'].forEach((t, i) => ctx.fillText(t, ix + 32, oy + 54 + i * 18));
+        ctx.fillStyle = '#c8b59a';
+        ctx.fillRect(ix + 200, oy + oh - 120, iw - 210, 90);
+        person(ctx, ix + 300, oy + oh - 118, 1, '#d4d4d4');
+        glassOver(ctx, ox, oy, ow, oh, '#1f2a24');
+        break;
+      case 'tea':
+        items(ctx, ix, oy + 20, iw, oh * 0.6, 'tins', seed);
+        ctx.fillStyle = '#3b2412';
+        ctx.fillRect(ix + 40, oy + oh - 110, iw - 80, 80);
+        break;
+      case 'hardware':
+        items(ctx, ix, oy + 20, iw, oh * 0.7, 'hardware', seed);
+        break;
+      case 'joss':
+        items(ctx, ix, oy + 20, iw, oh * 0.55, 'boxes', seed + 5);
+        ctx.fillStyle = '#c1121f';
+        for (let i = 0; i < 12; i++) ctx.fillRect(ix + 10 + i * 36, oy + oh - 140, 6, 110);
+        break;
+      case 'hotel':
+        ctx.fillStyle = '#d4af37';
+        ctx.fillRect(ix + iw * 0.35, oy + 40, iw * 0.3, 4);
+        ctx.fillStyle = '#6b4f3a';
+        ctx.fillRect(ix + iw * 0.25, oy + oh - 120, iw * 0.5, 90);
+        ctx.fillStyle = '#fff3c4';
+        ctx.beginPath();
+        ctx.arc(ix + iw / 2, oy + 60, 26, 0, Math.PI * 2);
+        ctx.fill();
+        glassOver(ctx, ox, oy, ow, oh, '#1a1a1a');
+        break;
+      case 'provision':
+        items(ctx, ix, oy + 20, iw, oh * 0.45, 'boxes', seed);
+        items(ctx, ix, oy + oh * 0.55, iw, oh * 0.35, 'sacks', seed + 3);
+        break;
+      case 'izakaya':
+        // noren curtain across the door
+        ctx.fillStyle = '#1f2d4a';
+        for (let i = 0; i < 4; i++) ctx.fillRect(ix + 60 + i * 86, oy + 10, 80, 130);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold 40px ${JP}`;
+        ctx.textAlign = 'center';
+        ['居', '酒', '屋', '風'].forEach((ch, i) => ctx.fillText(ch, ix + 100 + i * 86, oy + 90));
+        ctx.fillStyle = '#4a3324';
+        ctx.fillRect(ix, oy + oh - 110, iw, 80);
+        break;
+    }
+    if (e.open && !['mart', 'glass', 'cafe', 'hotel'].includes(e.front)) {
+      // folded-back timber/aluminium folding doors at both sides
+      const dcol = hash(seed * 5) < 0.5 ? '#6e4a2e' : '#8b9196';
+      plank(ctx, ox, oy, 26, oh, dcol);
+      plank(ctx, ox + 26, oy, 26, oh, shade(dcol, 0.9));
+      plank(ctx, ox + ow - 52, oy, 26, oh, shade(dcol, 0.9));
+      plank(ctx, ox + ow - 26, oy, 26, oh, dcol);
+      // rolled-up shutter box
+      ctx.fillStyle = '#7d8187';
+      ctx.fillRect(ox, oy, ow, 14);
+    }
+  }
+  // door frame shadow + pilaster edges
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(ox, oy, ow, 6);
+  ctx.fillRect(ox, oy, 5, oh);
+  ctx.fillStyle = shade(wallCol, 0.85);
+  ctx.fillRect(X, Y, 10, H);
+  ctx.fillRect(X + W - 10, Y, 10, H);
+  // base skirting
+  ctx.fillStyle = '#6d6a63';
+  ctx.fillRect(X, Y + H - 14, 26, 14);
+  ctx.fillRect(X + W - 26, Y + H - 14, 26, 14);
+  grime(ctx, X, Y, W, H, seed * 3, 0.8);
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ upper floors (256 x 256 per unit-floor, 3.6 m)
+
+export const FACADE_COLOURS = [
+  '#8fcfc0', '#f4a582', '#86b9e0', '#f2d675', '#e8907e', '#efe3c6', '#bca6dd', '#a8c98a',
+  '#f7c6d0', '#9ad1d4', '#f6b26b', '#c5e1a5', '#ffe08a', '#7fb8a4', '#d7bde2', '#a3d5ff',
+  '#e9c46a', '#f28482', '#b8e0d2', '#f5ebe0', '#cdb4db', '#ffcfd2', '#90c2a6', '#e5989b',
+  '#a0c4ff', '#fdffb6', '#caffbf', '#ffd6a5', '#bdb2ff', '#d0b49f', '#f1f7ee', '#e07a5f',
+];
+const SHUTTERS = ['#24584d', '#2f4a32', '#4e2f1c', '#244f61', '#5e2419', '#274651', '#5b391c', '#ffffff', '#3a6ea5', '#8b2e2e', '#2e6b3f', '#c27c2c'];
+
+function paintUpper(ctx: CanvasRenderingContext2D, X: number, Y: number, ci: number, variant: number) {
+  const W = 256, H = 256;
+  const seed = ci * 17 + variant * 101;
+  const wall = FACADE_COLOURS[ci];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, W, H);
+  ctx.clip();
+  ctx.fillStyle = wall;
+  ctx.fillRect(X, Y, W, H);
+  // pilasters at the party walls (cream or contrasting)
+  const pil = hash(seed + 1) < 0.6 ? '#f4eee0' : shade(wall, 0.82);
+  ctx.fillStyle = pil;
+  ctx.fillRect(X, Y, 14, H);
+  ctx.fillRect(X + W - 14, Y, 14, H);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(X + 14, Y, 3, H);
+  ctx.fillRect(X + W - 17, Y, 3, H);
+  const shutterCol = SHUTTERS[Math.floor(hash(seed + 2) * SHUTTERS.length)];
+  const n = hash(seed + 3) < 0.45 ? 2 : 3;
+  const ww = n === 3 ? 44 : 58;
+  const gap = (W - 28 - n * ww) / (n + 1);
+  const style = Math.floor(hash(seed + 4) * 4); // 0 arched fanlight, 1 square transom, 2 modern casement, 3 tall french
+  const wy = variant === 0 ? 70 : 62, wh = style === 3 ? 150 : 132;
+  for (let k = 0; k < n; k++) {
+    const wx = X + 14 + gap * (k + 1) + ww * k;
+    const sy = Y + wy;
+    // moulded surround
+    ctx.fillStyle = '#f7f1e3';
+    ctx.fillRect(wx - 6, sy - 6, ww + 12, wh + 12);
+    if (style === 0) {
+      ctx.beginPath();
+      ctx.arc(wx + ww / 2, sy, ww / 2 + 6, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#2b3440';
+      ctx.beginPath();
+      ctx.arc(wx + ww / 2, sy, ww / 2, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#f7f1e3';
+      ctx.lineWidth = 2;
+      for (let s = 1; s < 4; s++) {
+        const a = Math.PI + (s * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(wx + ww / 2, sy);
+        ctx.lineTo(wx + ww / 2 + Math.cos(a) * ww * 0.5, sy + Math.sin(a) * ww * 0.5);
+        ctx.stroke();
+      }
+    } else if (style === 1) {
+      ctx.fillStyle = '#2b3440';
+      ctx.fillRect(wx, sy - 26, ww, 20);
+      ctx.fillStyle = '#f7f1e3';
+      ctx.fillRect(wx + ww / 2 - 1, sy - 26, 2, 20);
+    }
+    const openLeaf = hash(seed + k * 7) < 0.3;
+    if (style === 2) {
+      // aluminium casement, curtains behind
+      ctx.fillStyle = '#3d4a55';
+      ctx.fillRect(wx, sy, ww, wh * 0.8);
+      ctx.fillStyle = ['#f3e9d2', '#d8e2dc', '#f4d6cc'][k % 3];
+      ctx.fillRect(wx + 3, sy + 3, ww * 0.35, wh * 0.8 - 6);
+      ctx.fillStyle = '#c9ced3';
+      ctx.fillRect(wx, sy, ww, 3);
+      ctx.fillRect(wx + ww / 2 - 1, sy, 3, wh * 0.8);
+      ctx.fillRect(wx, sy + wh * 0.4, ww, 3);
+    } else if (openLeaf) {
+      // shutters thrown open: dark interior with a lamp glow
+      ctx.fillStyle = '#1e1a17';
+      ctx.fillRect(wx, sy, ww, wh);
+      ctx.fillStyle = 'rgba(255,214,150,0.25)';
+      ctx.fillRect(wx + 4, sy + 10, ww - 8, 30);
+      ctx.fillStyle = shutterCol;
+      ctx.fillRect(wx - 6 - ww * 0.32, sy, ww * 0.3, wh);
+      ctx.fillRect(wx + ww + 6, sy, ww * 0.3, wh);
+    } else {
+      ctx.fillStyle = shutterCol;
+      ctx.fillRect(wx, sy, ww, wh);
+      ctx.fillStyle = shade(shutterCol, 0.6);
+      for (let yy = sy + 6; yy < sy + wh - 4; yy += 6) ctx.fillRect(wx + 3, yy, ww - 6, 2);
+      ctx.fillStyle = shade(shutterCol, 0.45);
+      ctx.fillRect(wx + ww / 2 - 1.5, sy, 3, wh);
+      ctx.fillRect(wx, sy, ww, 3);
+      ctx.fillRect(wx, sy + wh - 3, ww, 3);
+    }
+    // sill + optional potted plants on the ledge
+    ctx.fillStyle = '#efe7d6';
+    ctx.fillRect(wx - 9, sy + wh + 4, ww + 18, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(wx - 9, sy + wh + 10, ww + 18, 3);
+    if (hash(seed + k * 3.3) < 0.35) {
+      for (let p = 0; p < 3; p++) {
+        const px = wx + 4 + p * (ww / 3);
+        ctx.fillStyle = '#b5532c';
+        ctx.fillRect(px, sy + wh - 8, 11, 12);
+        ctx.fillStyle = ['#2f7d32', '#4caf50', '#1b5e20', '#689f38'][(p + k) % 4];
+        ctx.beginPath();
+        ctx.arc(px + 5, sy + wh - 14, 10, 0, Math.PI * 2);
+        ctx.fill();
+        if (hash(seed + p) < 0.3) {
+          ctx.fillStyle = '#e91e63';
+          ctx.beginPath();
+          ctx.arc(px + 3, sy + wh - 18, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+  // AC condenser bolted to the wall under one window
+  if (hash(seed + 9) < 0.45) {
+    const ax = X + 14 + gap + (n - 1) * (ww + gap) - 6;
+    const ay = Y + wy + wh + 18;
+    ctx.fillStyle = '#e8e8e4';
+    ctx.fillRect(ax, ay, 56, 36);
+    ctx.fillStyle = '#9ea3a8';
+    ctx.beginPath();
+    ctx.arc(ax + 36, ay + 18, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7b8086';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(ax + 4, ay + 5 + i * 5);
+      ctx.lineTo(ax + 18, ay + 5 + i * 5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(ax + 2, ay + 36, 56, 4);
+    // drip stain
+    ctx.fillStyle = 'rgba(60,50,40,0.18)';
+    ctx.fillRect(ax + 26, ay + 40, 4, 60);
+  }
+  // decorative plaster: festoon / Peranakan tile band / vents
+  const deco = Math.floor(hash(seed + 11) * 4);
+  if (deco === 0) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(X + 32 + i * 64, Y + 26, 26, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+  } else if (deco === 1) {
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = i % 2 ? '#2d6a8a' : '#f2e3c0';
+      ctx.fillRect(X + 20 + i * 12, Y + 232, 11, 11);
+      ctx.fillStyle = i % 2 ? '#e76f51' : '#2a9d8f';
+      ctx.fillRect(X + 23 + i * 12, Y + 235, 5, 5);
+    }
+  } else if (deco === 2) {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#f4eee0';
+      ctx.beginPath();
+      ctx.arc(X + 64 + i * 64, Y + 238, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.arc(X + 64 + i * 64, Y + 238, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(X + 28, Y + 226, W - 56, 18);
+  }
+  // cornice at top of floor + AO underneath
+  ctx.fillStyle = '#f4eee0';
+  ctx.fillRect(X, Y, W, 12);
+  ctx.fillStyle = '#d9d1bf';
+  ctx.fillRect(X, Y + 12, W, 3);
+  const ao = ctx.createLinearGradient(0, Y + 15, 0, Y + 40);
+  ao.addColorStop(0, 'rgba(0,0,0,0.2)');
+  ao.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = ao;
+  ctx.fillRect(X, Y + 15, W, 25);
+  grime(ctx, X, Y, W, H, seed, 1.2);
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ goods (alpha cut-outs, 256 x 256)
+
+function paintGoods(ctx: CanvasRenderingContext2D, X: number, Y: number, kind: number) {
+  const S = 256;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X, Y, S, S);
+  ctx.clip();
+  ctx.clearRect(X, Y, S, S);
+  const leg = (x: number, y0: number, y1: number, col = '#9aa0a6') => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y0, 5, y1 - y0);
+  };
+  switch (kind) {
+    case G_TSHIRT: {
+      leg(X + 10, Y + 30, Y + 256);
+      leg(X + 240, Y + 30, Y + 256);
+      ctx.fillStyle = '#9aa0a6';
+      ctx.fillRect(X + 10, Y + 30, 235, 5);
+      const cols = ['#e63946', '#ffffff', '#1d3557', '#ffb703', '#2a9d8f', '#f72585', '#000000'];
+      for (let i = 0; i < 7; i++) {
+        const tx = X + 22 + i * 31;
+        ctx.fillStyle = cols[i];
+        ctx.fillRect(tx, Y + 40, 28, 70);
+        ctx.fillRect(tx - 5, Y + 40, 38, 18);
+        ctx.fillStyle = i === 1 ? '#e63946' : '#ffffff';
+        ctx.font = 'bold 9px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(i % 2 ? 'I♥SG' : 'SG', tx + 14, Y + 80);
+      }
+      ctx.fillStyle = '#9aa0a6';
+      ctx.fillRect(X + 10, Y + 130, 235, 5);
+      for (let i = 0; i < 7; i++) {
+        const tx = X + 22 + i * 31;
+        ctx.fillStyle = cols[(i + 3) % 7];
+        ctx.fillRect(tx, Y + 140, 28, 70);
+        ctx.fillRect(tx - 5, Y + 140, 38, 18);
+      }
+      break;
+    }
+    case G_SOUVENIR: {
+      ctx.fillStyle = '#6b4a2f';
+      ctx.fillRect(X + 20, Y + 40, 216, 216);
+      for (let r = 0; r < 5; r++)
+        for (let c = 0; c < 9; c++) {
+          ctx.fillStyle = ['#e63946', '#ffb703', '#219ebc', '#ffffff', '#fb8500', '#06d6a0', '#d4af37'][Math.floor(hash(r * 9 + c) * 7)];
+          ctx.fillRect(X + 28 + c * 23, Y + 50 + r * 40, 18, 28);
+        }
+      // paper fans on top
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = ['#c1121f', '#ffd166', '#118ab2', '#ef476f'][i];
+        ctx.beginPath();
+        ctx.moveTo(X + 50 + i * 52, Y + 40);
+        ctx.arc(X + 50 + i * 52, Y + 40, 26, Math.PI, 0);
+        ctx.fill();
+      }
+      break;
+    }
+    case G_SACKS: {
+      ctx.fillStyle = '#8b6b45';
+      ctx.fillRect(X + 10, Y + 150, 236, 14);
+      leg(X + 14, Y + 164, Y + 256, '#6b4a2f');
+      leg(X + 236, Y + 164, Y + 256, '#6b4a2f');
+      for (let i = 0; i < 5; i++) {
+        const sx = X + 34 + i * 46;
+        ctx.fillStyle = ['#d4b483', '#c19a6b', '#e9d8a6', '#bb9457', '#f4e1b0'][i];
+        ctx.beginPath();
+        ctx.ellipse(sx, Y + 118, 22, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ['#7f4f24', '#e63946', '#f4a261', '#2a9d8f', '#3d2b1f'][i];
+        ctx.beginPath();
+        ctx.ellipse(sx, Y + 88, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx - 10, Y + 124, 20, 12);
+      }
+      break;
+    }
+    case G_FRUIT: {
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++) {
+          const bx = X + 14 + c * 78, by = Y + 100 + r * 52;
+          ctx.fillStyle = '#4b7bbf';
+          ctx.fillRect(bx, by + 20, 72, 32);
+          ctx.fillStyle = ['#ff8c00', '#f4d03f', '#e74c3c', '#7cb342', '#ffb74d'][(r * 3 + c) % 5];
+          for (let k = 0; k < 6; k++) {
+            ctx.beginPath();
+            ctx.arc(bx + 8 + k * 11, by + 18 + (k % 2) * 4, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      break;
+    }
+    case G_FABRIC: {
+      leg(X + 10, Y + 20, Y + 256);
+      leg(X + 240, Y + 20, Y + 256);
+      ctx.fillStyle = '#9aa0a6';
+      ctx.fillRect(X + 10, Y + 20, 235, 5);
+      const cols = ['#c1121f', '#ffb703', '#7209b7', '#2a9d8f', '#f72585', '#4361ee', '#ff6d00', '#2b9348', '#e9c46a'];
+      for (let i = 0; i < 9; i++) {
+        const fx = X + 18 + i * 25;
+        ctx.fillStyle = cols[i];
+        ctx.fillRect(fx, Y + 25, 22, 190 - (i % 3) * 20);
+        ctx.fillStyle = '#d4af37';
+        ctx.fillRect(fx, Y + 25 + 170 - (i % 3) * 20, 22, 8);
+      }
+      break;
+    }
+    case G_MENU: {
+      // A-frame chalk menu board
+      ctx.fillStyle = '#5d4037';
+      ctx.beginPath();
+      ctx.moveTo(X + 70, Y + 256);
+      ctx.lineTo(X + 92, Y + 70);
+      ctx.lineTo(X + 164, Y + 70);
+      ctx.lineTo(X + 186, Y + 256);
+      ctx.fill();
+      ctx.fillStyle = '#1f2a24';
+      ctx.fillRect(X + 92, Y + 82, 72, 120);
+      ctx.fillStyle = '#f1f1f1';
+      ctx.font = 'bold 11px Arial';
+      ctx.textAlign = 'center';
+      ['TODAY', 'SET LUNCH', '$8.90', '☕ $2'].forEach((t, i) => ctx.fillText(t, X + 128, Y + 104 + i * 24));
+      break;
+    }
+    case G_PLANTS: {
+      for (let i = 0; i < 3; i++) {
+        const px = X + 50 + i * 78;
+        ctx.fillStyle = ['#b5532c', '#3c3c3c', '#d9c8a9'][i];
+        ctx.fillRect(px - 24, Y + 196, 48, 60);
+        ctx.fillStyle = ['#2f7d32', '#4caf50', '#1b5e20'][i];
+        for (let k = 0; k < 9; k++) {
+          ctx.beginPath();
+          ctx.ellipse(px + Math.cos(k) * 26, Y + 150 - k * 9 + Math.sin(k * 2) * 10, 14, 28, Math.cos(k) * 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case G_STOOLS: {
+      for (let s = 0; s < 3; s++) {
+        const sx = X + 50 + s * 76;
+        for (let k = 0; k < 6; k++) {
+          ctx.fillStyle = ['#d62828', '#1d4ed8', '#16a34a'][s];
+          ctx.fillRect(sx - 26, Y + 236 - k * 22, 52, 10);
+        }
+        ctx.fillRect(sx - 24, Y + 236, 6, 20);
+        ctx.fillRect(sx + 18, Y + 236, 6, 20);
+      }
+      // buckets & brooms
+      ctx.fillStyle = '#ffb703';
+      ctx.fillRect(X + 200, Y + 200, 40, 56);
+      break;
+    }
+    case G_SLIPPERS: {
+      ctx.fillStyle = '#8d6e63';
+      ctx.fillRect(X + 20, Y + 180, 216, 10);
+      ctx.fillRect(X + 20, Y + 230, 216, 10);
+      leg(X + 22, Y + 180, Y + 256, '#6d4c41');
+      leg(X + 230, Y + 180, Y + 256, '#6d4c41');
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = ['#1565c0', '#2e7d32', '#ad1457', '#f9a825'][i % 4];
+        ctx.fillRect(X + 28 + i * 26, Y + 166, 18, 14);
+        ctx.fillRect(X + 28 + i * 26, Y + 216, 18, 14);
+      }
+      break;
+    }
+    case G_PAPER: {
+      // joss-paper offerings: paper houses, gold ingots, red packets
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(X + 16, Y + 140, 224, 116);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = ['#d4af37', '#c1121f', '#f4d35e', '#e63946', '#ffd166', '#b5179e'][i];
+        ctx.fillRect(X + 24 + i * 36, Y + 100 + (i % 2) * 10, 30, 40);
+      }
+      ctx.fillStyle = '#c1121f';
+      ctx.beginPath();
+      ctx.moveTo(X + 90, Y + 100);
+      ctx.lineTo(X + 128, Y + 40);
+      ctx.lineTo(X + 166, Y + 100);
+      ctx.fill();
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ five-foot-way floors
+
+function floorCanvas(kind: number) {
+  const { c, ctx } = cv(256, 256);
+  if (kind === 0) {
+    // encaustic cement tiles, 200 mm, 4 x 4 per repeat (0.8 m)
+    const pal = [['#2d6a8a', '#f2e3c0', '#b23a48'], ['#355e3b', '#efe6d0', '#c9a227'], ['#7a2e2e', '#f0e4cc', '#2f4858']][Math.floor(Math.random() * 0) + 0];
+    for (let ty = 0; ty < 4; ty++)
+      for (let tx = 0; tx < 4; tx++) {
+        const x = tx * 64, y = ty * 64;
+        ctx.fillStyle = pal[1];
+        ctx.fillRect(x, y, 64, 64);
+        ctx.fillStyle = pal[0];
+        ctx.beginPath();
+        ctx.moveTo(x + 32, y + 4);
+        ctx.lineTo(x + 60, y + 32);
+        ctx.lineTo(x + 32, y + 60);
+        ctx.lineTo(x + 4, y + 32);
+        ctx.fill();
+        ctx.fillStyle = pal[2];
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 32, 10, 0, Math.PI * 2);
+        ctx.fill();
+        for (const [qx, qy] of [[0, 0], [64, 0], [0, 64], [64, 64]]) {
+          ctx.beginPath();
+          ctx.arc(x + qx, y + qy, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+        ctx.strokeRect(x + 0.5, y + 0.5, 63, 63);
+      }
+  } else if (kind === 1) {
+    // terracotta quarry tiles 300 mm (0.9 m repeat = 3 x 3)
+    for (let ty = 0; ty < 3; ty++)
+      for (let tx = 0; tx < 3; tx++) {
+        ctx.fillStyle = ['#a65a3a', '#b0633f', '#9c5236', '#b86a45'][Math.floor(hash(tx * 3 + ty * 7) * 4)];
+        ctx.fillRect(tx * 85.3 + 2, ty * 85.3 + 2, 81, 81);
+      }
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#5e4033';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.globalCompositeOperation = 'source-over';
+  } else if (kind === 2) {
+    // speckled terrazzo / mosaic
+    ctx.fillStyle = '#b9b2a4';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1600; i++) {
+      ctx.fillStyle = ['#7d766a', '#e6dfd0', '#8f3b2c', '#4a4a48', '#d9cdb0'][Math.floor(hash(i * 1.3) * 5)];
+      ctx.fillRect(hash(i * 2.1) * 256, hash(i * 3.7) * 256, 2 + hash(i) * 4, 2 + hash(i * 5) * 3);
+    }
+  } else {
+    // red & cream checker (100 mm)
+    for (let ty = 0; ty < 8; ty++)
+      for (let tx = 0; tx < 8; tx++) {
+        ctx.fillStyle = (tx + ty) % 2 ? '#9e3b2c' : '#e9dcc0';
+        ctx.fillRect(tx * 32, ty * 32, 32, 32);
+      }
+  }
+  // wear
+  for (let i = 0; i < 300; i++) {
+    ctx.fillStyle = `rgba(40,30,20,${0.03 + hash(i * 9.1 + kind) * 0.06})`;
+    ctx.fillRect(hash(i + kind * 7) * 256, hash(i * 1.9 + kind) * 256, 3 + hash(i) * 6, 3 + hash(i * 3) * 6);
+  }
+  return c;
+}
+
+// ------------------------------------------------------------------ atlas builders
+
+function tex(c: HTMLCanvasElement, repeat = false) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+export interface ShopAtlases {
+  shopfront: THREE.Texture; // 8 x 4 tiles of 512
+  signs: THREE.Texture; // 2 x 16 tiles of 1024 x 128
+  upper: THREE.Texture; // 8 x 8 tiles of 256 (colour * 2 + variant)
+  goods: THREE.Texture; // 8 x 2 tiles of 256, alpha
+  floors: THREE.Texture[];
+}
+
+export function buildShopAtlases(): ShopAtlases {
+  const A = cv(4096, 2048);
+  SHOPS.forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
+  const S = cv(2048, 2048);
+  SHOPS.forEach((e, i) => paintSign(S.ctx, (i % 2) * 1024, Math.floor(i / 2) * 128, 1024, 128, e, i * 5 + 1));
+  const U = cv(2048, 2048);
+  for (let ci = 0; ci < 32; ci++) for (let v = 0; v < 2; v++) {
+    const idx = ci * 2 + v;
+    paintUpper(U.ctx, (idx % 8) * 256, Math.floor(idx / 8) * 256, ci, v);
+  }
+  const G = cv(2048, 512);
+  for (let k = 0; k < 10; k++) paintGoods(G.ctx, (k % 8) * 256, Math.floor(k / 8) * 256, k);
+  const goods = tex(G.c);
+  goods.premultiplyAlpha = false;
+  return {
+    shopfront: tex(A.c),
+    signs: tex(S.c),
+    upper: tex(U.c),
+    goods,
+    floors: [0, 1, 2, 3].map((k) => tex(floorCanvas(k), true)),
+  };
+}
+
+/** UV rectangle [u0, v0, u1, v1] (v measured upward) of tile (col,row) in a grid with rows counted from the top. */
+export function tileUV(col: number, row: number, cols: number, rows: number, inset = 0.002): [number, number, number, number] {
+  return [col / cols + inset, 1 - (row + 1) / rows + inset, (col + 1) / cols - inset, 1 - row / rows - inset];
+}

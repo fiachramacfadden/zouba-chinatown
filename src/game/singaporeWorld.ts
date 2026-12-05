@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall, MaxwellStallConfig } from './maxwellHall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
+import { buildLtaBusStop } from './busStop';
+import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
+import { buildBuddhaToothTemple } from './buddhaTooth';
 import {
   createHeritagePlaqueTexture,
   createStreetSignTexture,
@@ -114,196 +117,6 @@ function loadTex(
   return tex;
 }
 
-/** Builds TWO raised granite sidewalk strips strictly OUTSIDE the road carriageway with clean world-meter UVs */
-function createSidewalkFlanksGeometry(
-  pts: [number, number][],
-  roadWidth: number,
-  flankWidth = 3.2,
-  y = 0.115
-): THREE.BufferGeometry | null {
-  if (pts.length < 2) return null;
-  const innerHalf = roadWidth * 0.5;
-  const outerHalf = innerHalf + flankWidth;
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  let vCursor = 0;
-  let cumDist = 0;
-
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x1, z1] = pts[i];
-    const [x2, z2] = pts[i + 1];
-    const dx = x2 - x1;
-    const dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 0.05) continue;
-
-    const nx = -dz / len;
-    const nz = dx / len;
-    const v0 = cumDist / 2.4;
-    const v1 = (cumDist + len) / 2.4;
-    cumDist += len;
-
-    for (const side of [-1, 1]) {
-      const inOff = side * innerHalf;
-      const outOff = side * outerHalf;
-      const aOff = side < 0 ? outOff : inOff;
-      const bOff = side < 0 ? inOff : outOff;
-
-      positions.push(
-        x1 + nx * aOff, y, z1 + nz * aOff,
-        x1 + nx * bOff, y, z1 + nz * bOff,
-        x2 + nx * aOff, y, z2 + nz * aOff,
-        x2 + nx * bOff, y, z2 + nz * bOff
-      );
-      for (let k = 0; k < 4; k++) normals.push(0, 1, 0);
-      uvs.push(0, v0, flankWidth / 2.4, v0, 0, v1, flankWidth / 2.4, v1);
-      indices.push(
-        vCursor, vCursor + 1, vCursor + 2,
-        vCursor + 1, vCursor + 3, vCursor + 2
-      );
-      vCursor += 4;
-    }
-  }
-  if (!positions.length) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  return geo;
-}
-
-/** Builds a continuous UV-mapped 3D ribbon + vertex discs along an arbitrary curved polyline */
-function createPolylineRibbonGeometry(
-  pts: [number, number][],
-  width: number,
-  y: number,
-  uvRepeatLen = 4.5,
-  addJointDiscs = true
-): THREE.BufferGeometry | null {
-  if (pts.length < 2) return null;
-  const halfW = width * 0.5;
-  const uMax = Math.max(1, width / uvRepeatLen);
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  let vCursor = 0;
-  let cumDist = 0;
-
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x1, z1] = pts[i];
-    const [x2, z2] = pts[i + 1];
-    const dx = x2 - x1;
-    const dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 0.05) continue;
-
-    const nx = -dz / len;
-    const nz = dx / len;
-    const v0 = cumDist / uvRepeatLen;
-    const v1 = (cumDist + len) / uvRepeatLen;
-    cumDist += len;
-
-    positions.push(
-      x1 - nx * halfW, y, z1 - nz * halfW,
-      x1 + nx * halfW, y, z1 + nz * halfW,
-      x2 - nx * halfW, y, z2 - nz * halfW,
-      x2 + nx * halfW, y, z2 + nz * halfW
-    );
-    for (let k = 0; k < 4; k++) normals.push(0, 1, 0);
-    uvs.push(0, v0, uMax, v0, 0, v1, uMax, v1);
-
-    indices.push(
-      vCursor, vCursor + 1, vCursor + 2,
-      vCursor + 1, vCursor + 3, vCursor + 2
-    );
-    vCursor += 4;
-  }
-
-  if (addJointDiscs) {
-    const segs = 12;
-    for (let i = 0; i < pts.length; i++) {
-      const [cx, cz] = pts[i];
-      const centerIdx = vCursor;
-      positions.push(cx, y, cz);
-      normals.push(0, 1, 0);
-      uvs.push(cx / uvRepeatLen, cz / uvRepeatLen);
-      vCursor++;
-
-      for (let s = 0; s <= segs; s++) {
-        const a = (s / segs) * Math.PI * 2;
-        const px = cx + Math.cos(a) * halfW;
-        const pz = cz + Math.sin(a) * halfW;
-        positions.push(px, y, pz);
-        normals.push(0, 1, 0);
-        uvs.push(px / uvRepeatLen, pz / uvRepeatLen);
-      }
-      for (let s = 0; s < segs; s++) {
-        indices.push(centerIdx, centerIdx + 1 + s + 1, centerIdx + 1 + s);
-      }
-      vCursor += segs + 1;
-    }
-  }
-
-  if (positions.length === 0) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  return geo;
-}
-
-/** Builds weathered Singapore LTA concrete kerb strips along both sides of a road polyline */
-function createRoadKerbGeometry(
-  pts: [number, number][],
-  roadWidth: number,
-  kerbWidth = 0.28,
-  kerbHeight = 0.125
-): THREE.BufferGeometry | null {
-  const parts: THREE.BufferGeometry[] = [];
-  const halfR = roadWidth * 0.5 + kerbWidth * 0.5;
-
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x1, z1] = pts[i];
-    const [x2, z2] = pts[i + 1];
-    const dx = x2 - x1;
-    const dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 0.4) continue;
-    const ang = Math.atan2(dx, dz);
-    const nx = -dz / len;
-    const nz = dx / len;
-    const mx = (x1 + x2) * 0.5;
-    const mz = (z1 + z2) * 0.5;
-
-    for (const side of [-1, 1]) {
-      const box = new THREE.BoxGeometry(kerbWidth, kerbHeight, len + 0.12);
-      const uv = box.attributes.uv as THREE.BufferAttribute;
-      const norm = box.attributes.normal as THREE.BufferAttribute;
-      for (let u = 0; u < uv.count; u++) {
-        // On top face (ny > 0.5), V runs along Z; on side faces (|nx| > 0.5), U runs along Z!
-        if (Math.abs(norm.getX(u)) > 0.5) {
-          uv.setY(u, uv.getX(u) * (len / 1.6));
-          uv.setX(u, 0.5);
-        } else {
-          uv.setY(u, uv.getY(u) * (len / 1.6));
-        }
-      }
-      box.rotateY(ang);
-      box.translate(mx + side * nx * halfR, kerbHeight * 0.5 + 0.02, mz + side * nz * halfR);
-      parts.push(box);
-    }
-  }
-  if (!parts.length) return null;
-  return mergeGeometries(parts, false);
-}
-
 /** Creates an authentic backlit Singapore Hawker Stall Signboard + Menu Strip */
 function createHawkerSignboardTexture(opts: {
   unit: string;
@@ -386,40 +199,6 @@ function createHawkerSignboardTexture(opts: {
   return tex;
 }
 
-/** Creates weathered matte off-white & charcoal Singapore LTA concrete kerb texture */
-function createWeatheredLtaKerbTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-
-  // Sun-bleached off-white concrete half
-  ctx.fillStyle = '#cfc9be';
-  ctx.fillRect(0, 0, 128, 128);
-  // Muted matte charcoal LTA half (not pure pitch black)
-  ctx.fillStyle = '#35363b';
-  ctx.fillRect(0, 128, 128, 128);
-
-  // Subtle tropical concrete grain & monsoon dirt speckles
-  for (let i = 0; i < 650; i++) {
-    const x = (i * 73) % 128;
-    const y = (i * 137) % 256;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)';
-    ctx.fillRect(x, y, 2, 2);
-  }
-  // Mortar joint lines
-  ctx.fillStyle = 'rgba(20,20,20,0.35)';
-  ctx.fillRect(0, 0, 128, 3);
-  ctx.fillRect(0, 127, 128, 3);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  return tex;
-}
-
 function buildCumLengths(pts: [number, number][]): { cumLengths: number[]; totalLength: number } {
   const cumLengths = [0];
   let total = 0;
@@ -489,6 +268,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   maskTexture.wrapT = THREE.ClampToEdgeWrapping;
   maskTexture.needsUpdate = true;
 
+  let streetOnCarriageway: ((x: number, z: number) => boolean) | null = null;
+
   // Deterministic walkable ground & Maxwell step elevation function!
   const getWalkableFloorY = (x: number, z: number): number => {
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
@@ -510,6 +291,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const t = 1 - (lx - 19.6) / 4.0;
       return 0.12 + Math.max(0, Math.min(1, t)) * 0.76;
     }
+    // Carriageways sit one kerb (15 cm) below the footpath
+    if (streetOnCarriageway && streetOnCarriageway(x, z)) return ROAD_Y;
     return 0.12;
   };
 
@@ -579,18 +362,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const asphaltNor = loadTex(loader, '/textures/pbr/asphalt_nor_gl.jpg', false, 1, 1);
   const asphaltRough = loadTex(loader, '/textures/pbr/asphalt_rough.jpg', false, 1, 1);
 
-  // Separate repeat instances so pedestrian ribbons never inherit 520x ground repeats!
-  const groundBrickDiff = loadTex(loader, '/textures/pbr/brick_walk_diffuse.jpg', true, 320, 320);
-  const groundBrickNor = loadTex(loader, '/textures/pbr/brick_walk_nor_gl.jpg', false, 320, 320);
-  const groundBrickRough = loadTex(loader, '/textures/pbr/brick_walk_rough.jpg', false, 320, 320);
-
-  const pedBrickDiff = loadTex(loader, '/textures/pbr/brick_walk_diffuse.jpg', true, 1, 1);
-  const pedBrickNor = loadTex(loader, '/textures/pbr/brick_walk_nor_gl.jpg', false, 1, 1);
-  const pedBrickRough = loadTex(loader, '/textures/pbr/brick_walk_rough.jpg', false, 1, 1);
-
-  const granDiff = loadTex(loader, '/textures/pbr/granite_walk_diffuse.jpg', true, 1, 1);
-  const granNor = loadTex(loader, '/textures/pbr/granite_walk_nor_gl.jpg', false, 1, 1);
-  const granRough = loadTex(loader, '/textures/pbr/granite_walk_rough.jpg', false, 1, 1);
 
   const hallFloorDiff = loadTex(loader, '/textures/pbr/granite_walk_diffuse.jpg', true, 18, 36);
   const hallFloorNor = loadTex(loader, '/textures/pbr/granite_walk_nor_gl.jpg', false, 18, 36);
@@ -619,22 +390,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     roughness: 0.9,
   });
 
-  // Base Urban Pedestrian Paver Ground Plane (sits cleanly under all 3D Tiles buildings & roads!)
-  const brickGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(1200, 1200),
-    new THREE.MeshStandardMaterial({
-      map: groundBrickDiff,
-      normalMap: groundBrickNor,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: groundBrickRough,
-      color: '#cdb2a4',
-      roughness: 0.88,
-    })
-  );
-  brickGround.rotation.x = -Math.PI / 2;
-  brickGround.position.y = 0.01;
-  brickGround.receiveShadow = true;
-  scene.add(brickGround);
+  // Paved footpath plane at kerb height; the road mask cuts the carriageways out of it (streetscape.ts)
+  const streetGround = createStreetGround(scene);
 
   const lanternMaterial = new THREE.MeshStandardMaterial({
     color: '#dc2626',
@@ -769,11 +526,10 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       metalness: 0.65,
       roughness: 0.42,
     });
+    // Flamed granite with real-metre UVs (the old paver map was stretched 30 m across each step)
     const stepGranite = new THREE.MeshStandardMaterial({
-      map: granDiff,
-      normalMap: granNor,
-      normalScale: new THREE.Vector2(0.4, 0.4),
-      color: '#d1cdc5',
+      map: graniteSlabTexture(),
+      color: '#e2ded6',
       roughness: 0.8,
     });
     const hallTileMat = new THREE.MeshStandardMaterial({
@@ -795,7 +551,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     });
 
     // 1. Raised Granite Market Platform (39.2m wide x 78.4m long, top at y = 0.88m!)
-    const platform = new THREE.Mesh(new THREE.BoxGeometry(39.2, 0.86, 78.4), stepGranite);
+    const platform = new THREE.Mesh(worldUvBox(39.2, 0.86, 78.4), stepGranite);
     platform.position.set(0, 0.43, 0);
     platform.receiveShadow = true;
     mg.add(platform);
@@ -810,7 +566,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     // 2. Wide 6-Step Granite Entrance Stairs + Twin Brushed Stainless Handrails (NW Main Entrance!)
     for (let st = 0; st < 6; st++) {
       const stepH = 0.145;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(30.0, stepH, 0.82), stepGranite);
+      const step = new THREE.Mesh(worldUvBox(30.0, stepH, 0.82), stepGranite);
       step.position.set(0, stepH * 0.5 + st * 0.135, 43.4 - st * 0.78);
       step.receiveShadow = true;
       mg.add(step);
@@ -819,11 +575,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
     // Back SE & Side NE secondary stairs so every side looks grounded & architectural
     for (let st = 0; st < 5; st++) {
-      const backStep = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.16, 0.78), stepGranite);
+      const backStep = new THREE.Mesh(worldUvBox(22.0, 0.16, 0.78), stepGranite);
       backStep.position.set(0, 0.08 + st * 0.16, -42.8 + st * 0.74);
       mg.add(backStep);
 
-      const sideStep = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.16, 16.0), stepGranite);
+      const sideStep = new THREE.Mesh(worldUvBox(0.78, 0.16, 16.0), stepGranite);
       sideStep.position.set(23.0 - st * 0.74, 0.08 + st * 0.16, 0);
       mg.add(sideStep);
     }
@@ -1050,10 +806,26 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         if (padMeters > 0) ctx.stroke();
       };
 
+      const pointInPoly = (r: [number, number][], x: number, z: number) => {
+        let inside = false;
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+          const xi = r[i][0], zi = r[i][1], xj = r[j][0], zj = r[j][1];
+          if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+        }
+        return inside;
+      };
+      const buddhaHero = Object.entries(data.heroes).find(([n]) => /buddha tooth/i.test(n));
+      const buddhaRing = buddhaHero ? buddhaHero[1].p : null;
+
       for (const b of data.buildings) {
         // Skip any sub-polygon overlapping Maxwell Food Centre
         const mTest = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
         if (Math.abs(mTest.lx) < 23 && Math.abs(mTest.lz) < 43) continue;
+        // Maxwell MRT junction block: no real building in the scan, only a pale ground blob.
+        // Leave it out of the kept set (and collision) so it reads as open pavement.
+        if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) continue;
+        // Footprints inside the Buddha Tooth block are covered by the procedural temple
+        if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) continue;
 
         erasePoly(ctxR, b.p, 1.85); // Keep 3.25m carriageway clip safely away from building walls!
         erasePoly(ctxB, b.p, 0.35);
@@ -1077,8 +849,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           ctxG.closePath();
           ctxG.fill();
           ctxG.stroke();
+        } else if (heroObj.p === buddhaRing) {
+          // Buddha Tooth Relic Temple: procedural model; its tiles get clipped (grey A) below
+          erasePoly(ctxR, heroObj.p, 2.2);
+          erasePoly(ctxB, heroObj.p, 0.5);
+          registerBuildingPoly(heroObj.p);
+          buildBuddhaToothTemple(scene, heroObj.p);
         } else {
-          // Keep Buddha Tooth Relic Temple, Sri Mariamman & Jamae Mosque 100% unclipped in Google 3D Tiles!
+          // Keep Sri Mariamman & Jamae Mosque 100% unclipped in Google 3D Tiles!
           erasePoly(ctxR, heroObj.p, 2.2);
           erasePoly(ctxB, heroObj.p, 0.5);
 
@@ -1093,6 +871,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const { replaced } = buildShophouseLayer(scene, data.buildings, (cx, cz) => {
         const m = worldToMaxwellLocalXZ(cx, cz);
         if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
+        if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
         return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
       });
       for (const ring of replaced) {
@@ -1108,6 +887,47 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         ctxA.fill();
         ctxA.stroke();
       }
+      // Clip the Buddha Tooth photogrammetry under the procedural temple
+      if (buddhaRing) {
+        ctxA.fillStyle = '#808080';
+        ctxA.strokeStyle = '#808080';
+        ctxA.lineJoin = 'round';
+        ctxA.lineWidth = 2.5 * 2 * pxPerMeter;
+        ctxA.beginPath();
+        ctxA.moveTo(toPxX(buddhaRing[0][0]), toPxY(buddhaRing[0][1]));
+        for (let i = 1; i < buddhaRing.length; i++) ctxA.lineTo(toPxX(buddhaRing[i][0]), toPxY(buddhaRing[i][1]));
+        ctxA.closePath();
+        ctxA.fill();
+        ctxA.stroke();
+      }
+      // Taller real buildings stay as Google tiles: re-assert them as kept (white) so a
+      // neighbouring shophouse's clip pad never bites into their walls. Near the play area their
+      // kept pad is tightened from 3 m to 1.5 m, so the draped ground and tree photogrammetry
+      // around their bases doesn't show as dark shards on the pavement.
+      const tallKept = data.buildings.filter((b) => {
+        if ((b.h || 12) <= (b.s === 'shophouse' ? 17 : 16) || b.p.length < 3) return false;
+        const mTest = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
+        if (Math.abs(mTest.lx) < 23 && Math.abs(mTest.lz) < 43) return false;
+        if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
+        if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
+        return true;
+      });
+      ctxA.strokeStyle = '#000000';
+      ctxA.lineJoin = 'round';
+      ctxA.lineWidth = 3.2 * 2 * pxPerMeter;
+      for (const b of tallKept) {
+        if (Math.hypot(b.c[0], b.c[1]) > 380) continue;
+        ctxA.beginPath();
+        ctxA.moveTo(toPxX(b.p[0][0]), toPxY(b.p[0][1]));
+        for (let i = 1; i < b.p.length; i++) ctxA.lineTo(toPxX(b.p[i][0]), toPxY(b.p[i][1]));
+        ctxA.closePath();
+        ctxA.stroke();
+      }
+      for (const b of tallKept) paintPoly(ctxA, b.p, Math.hypot(b.c[0], b.c[1]) > 380 ? 3.0 : 1.5);
+      for (const [heroName, heroObj] of Object.entries(data.heroes)) {
+        if (heroName.includes('Maxwell') || heroObj.p === buddhaRing) continue;
+        paintPoly(ctxA, heroObj.p, 2.0);
+      }
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgG = ctxG.getImageData(0, 0, MASK_RES, MASK_RES).data;
@@ -1122,286 +942,23 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       maskTexture.needsUpdate = true;
 
-      // --- STEP B: ALL 411 REAL CURVING CHINATOWN STREETS, GRANITE SIDEWALKS & WEATHERED LTA KERBS! ---
-      const sidewalkGeos: THREE.BufferGeometry[] = [];
-      const asphaltGeos: THREE.BufferGeometry[] = [];
-      const pedBrickGeos: THREE.BufferGeometry[] = [];
-      const kerbGeos: THREE.BufferGeometry[] = [];
-
-      for (const road of data.roads) {
-        if (road.k === 'pedestrian') {
-          const pGeo = createPolylineRibbonGeometry(road.p, road.w + 2.2, 0.022, 2.5, true);
-          if (pGeo) pedBrickGeos.push(pGeo);
-          continue;
-        }
-
-        if (road.k === 'primary' || road.k === 'secondary' || road.n === 'South Bridge Road') {
-          const swGeo = createSidewalkFlanksGeometry(road.p, road.w + 0.55, 3.2, 0.03);
-          if (swGeo) sidewalkGeos.push(swGeo);
-        }
-
-        const rGeo = createPolylineRibbonGeometry(road.p, road.w, 0.048, 4.5, true);
-        if (rGeo) asphaltGeos.push(rGeo);
-
-        if (road.k === 'primary' || road.k === 'secondary' || road.n === 'South Bridge Road') {
-          const dense: [number, number][] = [road.p[0]];
-          for (let i = 1; i < road.p.length; i++) {
-            const [x0, z0] = road.p[i - 1];
-            const [x1, z1] = road.p[i];
-            const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2.0));
-            for (let k = 1; k <= n; k++) dense.push([x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n]);
-          }
-          const kGeo = createRoadKerbGeometry(dense, road.w, 0.28, 0.12);
-          if (kGeo) kerbGeos.push(kGeo);
-        }
-      }
-
-      // Carriageway cores (slightly narrower than each road) so kerbs from one road
-      // never run across another road's lanes at junctions.
-      const coreCanvas = document.createElement('canvas');
-      coreCanvas.width = MASK_RES;
-      coreCanvas.height = MASK_RES;
-      const coreCtx = coreCanvas.getContext('2d')!;
-      coreCtx.strokeStyle = '#ffffff';
-      coreCtx.lineCap = 'round';
-      coreCtx.lineJoin = 'round';
-      for (const road of data.roads) {
-        if (road.k === 'pedestrian' || road.p.length < 2) continue;
-        coreCtx.lineWidth = Math.max(1, (road.w - 3.0) * pxPerMeter);
-        coreCtx.beginPath();
-        coreCtx.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
-        for (let i = 1; i < road.p.length; i++) coreCtx.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
-        coreCtx.stroke();
-      }
-      const coreImg = coreCtx.getImageData(0, 0, MASK_RES, MASK_RES).data;
-      const onCarriageway = (x: number, z: number) => {
-        const px = Math.floor(toPxX(x));
-        const py = Math.floor(toPxY(z));
-        if (px < 0 || py < 0 || px >= MASK_RES || py >= MASK_RES) return false;
-        return coreImg[(py * MASK_RES + px) * 4] > 100;
-      };
-      const dropOnRoad = (geo: THREE.BufferGeometry): THREE.BufferGeometry => {
-        const g = geo.index ? geo.toNonIndexed() : geo;
-        const pos = g.attributes.position;
-        const keep: number[] = [];
-        const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-        for (let t = 0; t < pos.count; t += 3) {
-          a.fromBufferAttribute(pos, t);
-          b.fromBufferAttribute(pos, t + 1);
-          c.fromBufferAttribute(pos, t + 2);
-          let hit = false;
-          for (let k = 0; k <= 8 && !hit; k++) {
-            const u = k / 8;
-            for (const [p0, p1] of [[a, b], [b, c], [c, a]] as const) {
-              if (onCarriageway(p0.x + (p1.x - p0.x) * u, p0.z + (p1.z - p0.z) * u)) {
-                hit = true;
-                break;
-              }
-            }
-          }
-          if (!hit) keep.push(t);
-        }
-        const out = new THREE.BufferGeometry();
-        for (const name of Object.keys(g.attributes)) {
-          const src = g.attributes[name] as THREE.BufferAttribute;
-          const arr = new (src.array.constructor as any)(keep.length * 3 * src.itemSize);
-          keep.forEach((t, i) => {
-            for (let v = 0; v < 3; v++)
-              for (let e = 0; e < src.itemSize; e++) arr[(i * 3 + v) * src.itemSize + e] = src.array[(t + v) * src.itemSize + e];
-          });
-          out.setAttribute(name, new THREE.BufferAttribute(arr, src.itemSize));
-        }
-        return out;
-      };
-      for (let i = 0; i < kerbGeos.length; i++) kerbGeos[i] = dropOnRoad(kerbGeos[i]);
-
-      const kerbTex = createWeatheredLtaKerbTexture();
-
-      if (sidewalkGeos.length) {
-        const swMesh = new THREE.Mesh(
-          mergeGeometries(sidewalkGeos, false),
-          new THREE.MeshStandardMaterial({
-            map: granDiff,
-            normalMap: granNor,
-            normalScale: new THREE.Vector2(0.55, 0.55),
-            roughnessMap: granRough,
-            color: '#c9c4bc',
-            roughness: 0.84,
-          })
-        );
-        swMesh.receiveShadow = true;
-        scene.add(swMesh);
-      }
-
-      if (pedBrickGeos.length) {
-        const pedMesh = new THREE.Mesh(
-          mergeGeometries(pedBrickGeos, false),
-          new THREE.MeshStandardMaterial({
-            map: pedBrickDiff,
-            normalMap: pedBrickNor,
-            normalScale: new THREE.Vector2(0.6, 0.6),
-            roughnessMap: pedBrickRough,
-            color: '#c58772',
-            roughness: 0.85,
-          })
-        );
-        pedMesh.receiveShadow = true;
-        scene.add(pedMesh);
-      }
-
-      if (asphaltGeos.length) {
-        const roadMesh = new THREE.Mesh(
-          mergeGeometries(asphaltGeos, false),
-          new THREE.MeshStandardMaterial({
-            map: asphaltDiff,
-            normalMap: asphaltNor,
-            normalScale: new THREE.Vector2(0.95, 0.95),
-            roughnessMap: asphaltRough,
-            color: '#9498a0', // Sun-baked medium grey Singapore asphalt (matches 01 & 02 Street View & GTA V!)
-            roughness: 0.81,
-            metalness: 0.04,
-          })
-        );
-        roadMesh.receiveShadow = true;
-        scene.add(roadMesh);
-      }
-
-      if (kerbGeos.length) {
-        const kerbMesh = new THREE.Mesh(
-          mergeGeometries(kerbGeos, false),
-          new THREE.MeshStandardMaterial({
-            map: kerbTex,
-            bumpMap: granNor,
-            bumpScale: 0.025,
-            roughness: 0.84,
-          })
-        );
-        kerbMesh.castShadow = true;
-        kerbMesh.receiveShadow = true;
-        scene.add(kerbMesh);
-      }
-
-      // --- STEP C: REAL GOOGLE STREET VIEW ROAD MARKINGS, BUS BAY & Y-FORK CHEVRON ISLAND! ---
-      const ltaWhite = new THREE.MeshStandardMaterial({ color: '#e6e8ec', roughness: 0.74 });
-      const ltaYellow = new THREE.MeshStandardMaterial({ color: '#dba92c', roughness: 0.76 });
-      const tarCrackMat = new THREE.MeshBasicMaterial({
-        color: '#27292e',
-        transparent: true,
-        opacity: 0.44,
-        depthWrite: false,
-      });
-      const manholeMat = new THREE.MeshStandardMaterial({ color: '#44403c', metalness: 0.65, roughness: 0.5 });
-
-      // Concrete Bus-Bay Slab + Yellow Bus Box right outside Maxwell MRT Exit 2 (02_south_bridge_ne.jpg right lane!)
+      // --- STEP B: ALL 411 REAL CURVING CHINATOWN STREETS: SUNKEN ASPHALT, RAISED PAVED FOOTPATHS, GRANITE KERBS ---
+      // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
+      // signalised & zebra crossings with tactile paving, manholes.
+      const street = buildStreetscape(
+        scene,
+        data.roads,
+        streetGround,
+        { asphaltDiff, asphaltNor, asphaltRough },
+        (x, z) => insideBuilding(x, z, 0)
+      );
+      streetOnCarriageway = street.onCarriageway;
+      // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb
       {
-        const busBay = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.4, 28),
-          new THREE.MeshStandardMaterial({
-            map: granDiff,
-            color: '#c2bdb4',
-            roughness: 0.82,
-          })
-        );
-        busBay.rotation.x = -Math.PI / 2;
-        busBay.rotation.z = -0.58;
-        busBay.position.set(-14.2, 0.051, 7.5);
-        busBay.receiveShadow = true;
-        scene.add(busBay);
-
-        const yBorder = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.35), ltaYellow);
-        yBorder.rotation.x = -Math.PI / 2;
-        yBorder.rotation.z = -0.58;
-        yBorder.position.set(-6.5, 0.054, -3.5);
-        scene.add(yBorder);
+        const f = maxwellLocalToWorldXZ(0, 52);
+        streetGround.setPlaza(0, f.x, f.z, 23.5, 8.2, MAXWELL_ROT_Y);
       }
-
-      // Iconic White Chevron-Hatched Gore Island (>>>) at the South Bridge Rd / Neil Rd / Maxwell Y-Fork!
-      {
-        const goreCanvas = document.createElement('canvas');
-        goreCanvas.width = 256;
-        goreCanvas.height = 1024;
-        const gctx = goreCanvas.getContext('2d')!;
-        gctx.clearRect(0, 0, 256, 1024);
-        gctx.strokeStyle = '#e7e9ee';
-        gctx.lineWidth = 13;
-        gctx.beginPath();
-        gctx.moveTo(128, 20);
-        gctx.lineTo(24, 1004);
-        gctx.moveTo(128, 20);
-        gctx.lineTo(232, 1004);
-        gctx.stroke();
-
-        gctx.lineWidth = 11;
-        for (let y = 110; y < 980; y += 92) {
-          const halfSpan = ((y - 20) / 984) * 100;
-          gctx.beginPath();
-          gctx.moveTo(128 - halfSpan, y + 36);
-          gctx.lineTo(128, y - 22);
-          gctx.lineTo(128 + halfSpan, y + 36);
-          gctx.stroke();
-        }
-        const goreTex = new THREE.CanvasTexture(goreCanvas);
-        goreTex.colorSpace = THREE.SRGBColorSpace;
-        const goreMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.6, 26),
-          new THREE.MeshBasicMaterial({ map: goreTex, transparent: true, depthWrite: false })
-        );
-        goreMesh.rotation.x = -Math.PI / 2;
-        goreMesh.rotation.z = -0.62;
-        goreMesh.position.set(-14.5, 0.055, 18.0);
-        scene.add(goreMesh);
-      }
-
       const spineStats = buildCumLengths(sbMainSpine);
-      for (let d = 8; d < spineStats.totalLength - 12; d += 11) {
-        const s = samplePolyline(sbMainSpine, spineStats.cumLengths, d);
-        const nx = -Math.cos(s.heading);
-        const nz = Math.sin(s.heading);
-
-        for (const latOff of [-1.85, 1.85]) {
-          const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 4.0), ltaWhite);
-          dash.rotation.x = -Math.PI / 2;
-          dash.rotation.z = s.heading;
-          dash.position.set(s.x + nx * latOff, 0.053, s.z + nz * latOff);
-          scene.add(dash);
-        }
-
-        for (const side of [-1, 1]) {
-          for (const gOff of [5.15, 5.32]) {
-            const yl = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 10.8), ltaYellow);
-            yl.rotation.x = -Math.PI / 2;
-            yl.rotation.z = s.heading;
-            yl.position.set(s.x + nx * side * gOff, 0.052, s.z + nz * side * gOff);
-            scene.add(yl);
-          }
-        }
-
-        if (Math.round(d) % 33 < 11) {
-          const ag = new THREE.Group();
-          ag.position.set(s.x, 0.054, s.z);
-          ag.rotation.y = s.heading;
-          const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 2.7), ltaWhite);
-          shaft.rotation.x = -Math.PI / 2;
-          ag.add(shaft);
-          const head = new THREE.Mesh(new THREE.ConeGeometry(0.54, 1.3, 3), ltaWhite);
-          head.rotation.x = Math.PI / 2;
-          head.scale.y = 0.02;
-          head.position.set(0, 0, 1.8);
-          ag.add(head);
-          scene.add(ag);
-
-          const mh = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), manholeMat);
-          mh.rotation.x = -Math.PI / 2;
-          mh.position.set(s.x + nx * 1.1, 0.053, s.z + nz * 1.1);
-          scene.add(mh);
-
-          const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 9.5), tarCrackMat);
-          crack.rotation.x = -Math.PI / 2;
-          crack.rotation.z = -s.heading + 0.06;
-          crack.position.set(s.x - nx * 2.4, 0.051, s.z - nz * 2.4);
-          scene.add(crack);
-        }
-      }
 
       // Red Chinatown Heritage Gateway Arch at Pagoda Street Mouth (08_sb_mariamman_road.jpg!)
       {
@@ -1433,27 +990,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         roof.position.set(0, 6.72, 0);
         arch.add(roof);
         scene.add(arch);
-      }
-
-      // Maxwell MRT Exit 2 Covered Commuter Walkway Canopy along South Bridge Rd sidewalk (01 & 02 Street View!)
-      {
-        const mrt = new THREE.Group();
-        mrt.position.set(-20.5, 0, -1.5);
-        mrt.rotation.y = -0.56;
-        const steelGrey = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.68, roughness: 0.32 });
-        const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 26), steelGrey);
-        canopy.position.set(0, 3.65, 2);
-        canopy.castShadow = true;
-        mrt.add(canopy);
-        for (let pz = -9; pz <= 13; pz += 5.5) {
-          for (const px of [-1.8, 1.8]) {
-            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 3.65, 10), steelGrey);
-            p.position.set(px, 1.82, pz);
-            p.castShadow = true;
-            mrt.add(p);
-          }
-        }
-        scene.add(mrt);
       }
 
       // --- STEP D: AUTHENTIC SINGAPORE STREETLAMPS (BOTH LTA GALVANIZED LED & CHINATOWN HANGING CARRIAGE LANTERN!) ---
@@ -1593,16 +1129,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // --- STEP E: ANGSANA TREES, GREEN CAST-IRON RAILINGS, NEA BINS, RED FIRE HYDRANTS & LTA BUS STOPS! ---
       const spawnPhotorealisticAngsanaTree = (tx: number, tz: number, scale = 1.0, seed = 0) => {
         const tg = new THREE.Group();
-        tg.position.set(tx, 0.09, tz);
+        tg.position.set(tx, 0.12, tz);
         tg.rotation.y = seed * 2.1;
         tg.scale.setScalar(scale);
 
-        const pit = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.05, 1.1, 0.22, 12),
-          new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.84 })
-        );
-        pit.position.y = 0.11;
-        tg.add(pit);
+        // Square cast-iron tree grate in a granite surround, flush with the footpath
+        street.treeGrate(tx, tz, 1.5 * Math.min(1.3, scale));
 
         const mainTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 3.2, 10), realBarkMat);
         mainTrunk.position.y = 1.6;
@@ -1752,35 +1284,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         scene.add(sg);
       }
 
-      // Real OSM Sheltered LTA Bus Stops!
-      const darkSteel = new THREE.MeshStandardMaterial({ color: '#27272a', metalness: 0.55, roughness: 0.42 });
-      for (const [bx, bz, bName] of data.busStops) {
-        const bg = new THREE.Group();
-        bg.position.set(bx - 2.2, 0.12, bz);
-        bg.rotation.y = -0.55;
-
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.13, 6.6), darkSteel);
-        roof.position.set(0, 2.75, 0);
-        roof.castShadow = true;
-        bg.add(roof);
-        for (const pz of [-2.7, 0, 2.7]) {
-          const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.75, 0.1), darkSteel);
-          p.position.set(-0.75, 1.37, pz);
-          bg.add(p);
-        }
-        const bench = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 3.4), galvSteelMat);
-        bench.position.set(-0.35, 0.48, 0);
-        bg.add(bench);
-
-        const bSign = createStreetSignTexture(bName, 'Bus Stop · 巴士站');
-        const ad = new THREE.Mesh(
-          new THREE.BoxGeometry(1.18, 1.62, 0.11),
-          new THREE.MeshStandardMaterial({ map: bSign })
-        );
-        ad.position.set(-0.1, 1.28, 3.15);
-        bg.add(ad);
-        scene.add(bg);
-      }
+      // Real OSM LTA bus stops (shelter, pole sign, BUS box, colliders)
+      for (const [bx, bz, bName] of data.busStops) buildLtaBusStop(scene, colliders, data.roads, bx, bz, bName);
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);

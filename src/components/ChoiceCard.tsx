@@ -75,7 +75,12 @@ export const ChoiceCard: React.FC<Props> = ({ quiz, onAnswer, onClose }) => {
                 >
                   {i + 1}
                 </span>
-                <span className="font-cn text-[40px] leading-none text-white">{opt.hanzi}</span>
+                <span
+                  className="font-cn leading-none text-white whitespace-nowrap"
+                  style={{ fontSize: opt.hanzi.length <= 2 ? 40 : opt.hanzi.length <= 3 ? 32 : 24 }}
+                >
+                  {opt.hanzi}
+                </span>
                 {reveal && (
                   <span className="ml-auto text-right text-[11px] text-zinc-300 leading-tight">
                     {opt.pinyin}

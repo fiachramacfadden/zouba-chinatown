@@ -1,4 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+/** ~270 px at 1280x800, ~340 px at 1920x1080. */
+function autoSize() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
+  return Math.round(Math.max(180, Math.min(360, 270 * Math.pow(s, 0.8))));
+}
 import { HudTelemetry } from '../game/GameEngine';
 import { CHINATOWN_SPOTS, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, gpsToLocalXZ } from '../game/chinatownGps';
 import { gameEvents } from '../game/gameEvents';
@@ -124,8 +130,9 @@ const STALLS = CHINATOWN_SPOTS.filter((s) => s.kind === 'stall').map((s) => ({
   ...gpsToLocalXZ(s.lat, s.lng),
 }));
 
-function objectiveTarget(): { x: number; z: number } {
+function objectiveTarget(): { x: number; z: number } | null {
   const obj = gameEvents.latest('objective');
+  if (obj && obj.target !== undefined) return obj.target;
   const key = (obj?.highlight || obj?.text || '').toLowerCase();
   if (key) {
     const words = key.replace(/^the\s+/, '').split(/\s+/).filter((w) => w.length > 3);
@@ -136,7 +143,14 @@ function objectiveTarget(): { x: number; z: number } {
   return tt ? { x: tt.x, z: tt.z } : { x: MAXWELL_CENTER_X, z: MAXWELL_CENTER_Z };
 }
 
-export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size = 190, radiusMeters = 115 }) => {
+export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size: sizeProp, radiusMeters = 130 }) => {
+  const [auto, setAuto] = useState(autoSize);
+  useEffect(() => {
+    const on = () => setAuto(autoSize());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const size = sizeProp ?? auto;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const telRef = useRef(telemetry);
   telRef.current = telemetry;
@@ -222,7 +236,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size = 190,
       STALLS.forEach((s) => blip(s.x, s.z, '#ffd166', 4));
       blip(MAXWELL_CENTER_X, MAXWELL_CENTER_Z, '#ff8c42', 7, true, 'M');
       const obj = objectiveTarget();
-      blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');
+      if (obj) blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');
 
       // player arrow, fixed pointing up
       ctx.save();
@@ -273,7 +287,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, size = 190,
     <canvas
       ref={canvasRef}
       className="select-none pointer-events-none block"
-      style={{ width: size, height: size, filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.6))' }}
+      style={{ width: size, height: size, borderRadius: '50%', boxShadow: '0 6px 16px rgba(0,0,0,0.55)' }}
     />
   );
 };

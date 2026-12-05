@@ -255,9 +255,22 @@ app.post('/api/tts', async (req, res) => {
 });
 
 /**
- * Gemini 4 Native Audio Pronunciation & Tone Evaluator
+ * Native-audio pronunciation & tone grader.
+ * Speed: models are tried fastest-first with thinking switched off (measured on a 1 s clip:
+ * gemini-3.6-flash ~2.0 s, gemini-4-hydrogen ~2.6 s, vs ~5 s for gemini-4-neon with default thinking).
+ * Every candidate below scored a correct 走 at 90+ and a wrong word (跑) under 40 in that test.
  */
 const PASS_SCORE = 70;
+
+const SPEECH_MODELS: { model: string; thinking?: { thinkingBudget: number } }[] = [
+  ...(process.env.GEMINI_SPEECH_MODEL ? [{ model: process.env.GEMINI_SPEECH_MODEL, thinking: { thinkingBudget: 0 } }] : []),
+  { model: 'gemini-3.6-flash', thinking: { thinkingBudget: 0 } },
+  { model: 'gemini-4-hydrogen', thinking: { thinkingBudget: 0 } },
+  { model: 'gemini-3.8-flash', thinking: { thinkingBudget: 0 } },
+  { model: 'gemini-4-neon' },
+];
+/** Per-attempt timeout so one slow model never stalls the learner; the next model takes over. */
+const SPEECH_ATTEMPT_TIMEOUT_MS = 6000;
 
 app.post('/api/evaluate-speech', async (req, res) => {
   const ai = getAI();
@@ -266,61 +279,56 @@ app.post('/api/evaluate-speech', async (req, res) => {
     return;
   }
 
-  const { audioBase64, mimeType, targetHanzi, targetPinyin, targetEnglish, context } = req.body || {};
+  const { audioBase64, mimeType, targetHanzi, targetPinyin, targetEnglish } = req.body || {};
   if (!audioBase64 || !targetHanzi) {
     res.status(400).json({ error: 'Missing audioBase64 or targetHanzi' });
     return;
   }
 
-  const prompt = `You are a warm, encouraging Mandarin pronunciation coach inside ZǒuBa (走吧), a 3D Chinatown Singapore language game.
-The learner was asked to say: "${targetHanzi}" (${targetPinyin}, meaning "${targetEnglish}").
-Scene context: ${context || 'Maxwell Food Centre, Chinatown, Singapore'}.
+  // Short prompt = fewer input tokens and a faster first token.
+  const prompt = `Strict Mandarin pronunciation grader. The learner tried to say "${targetHanzi}" (${targetPinyin}, "${targetEnglish}").
+Score the audio 0-100 on syllables, initials/finals and every tone: 90+ native-like; 70-89 correct, slight accent; 40-69 recognisable but a wrong tone or sound; <40 wrong word, silence or noise. 70+ passes, so stay calibrated.
+JSON only: {"heard":"pinyin/hanzi you heard","toneScore":0-100,"feedback":"one short sentence naming the syllable or tone to fix, or praise (max 16 words)","npcReplyCn":"short Mandarin reaction from a Chinatown local","npcReplyEn":"its English"}`;
 
-Listen carefully to the user's audio recording, paying attention to Mandarin pronunciation and tones.
-Score honestly with toneScore (0-100): syllables, initials/finals and every tone. 90+ = native-like, 70-89 = clearly correct with small accent, 40-69 = recognisable but a wrong tone or sound, under 40 = wrong word, silence or unintelligible. The learner passes only at 70 or above, so keep the score calibrated. Feedback should name the exact syllable or tone to fix.
-
-Respond ONLY with strict JSON:
-{
-  "passed": boolean,
-  "heard": "what you heard in pinyin or characters",
-  "toneScore": number (0-100),
-  "feedback": "1 short lively sentence (max 22 words) praising or coaching them",
-  "npcReplyCn": "short natural Mandarin reaction from the Chinatown local (e.g. 太棒了！请坐！)",
-  "npcReplyEn": "English translation of npcReplyCn"
-}`;
-
+  const t0 = Date.now();
   let lastErr: unknown = null;
-  for (const model of GEMINI_TEXT_MODELS) {
+  for (const { model, thinking } of SPEECH_MODELS) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), SPEECH_ATTEMPT_TIMEOUT_MS);
     try {
       const response = await ai.models.generateContent({
         model,
         contents: [
           {
             role: 'user',
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType || 'audio/webm',
-                  data: audioBase64,
-                },
-              },
-            ],
+            parts: [{ text: prompt }, { inlineData: { mimeType: mimeType || 'audio/webm', data: audioBase64 } }],
           },
         ],
         config: {
           responseMimeType: 'application/json',
+          temperature: 0.2,
+          maxOutputTokens: 300,
+          abortSignal: ctrl.signal,
+          ...(thinking ? { thinkingConfig: thinking } : {}),
         },
       });
 
-      const raw = response.text || '{}';
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(response.text || '{}');
       const toneScore = Math.max(0, Math.min(100, Math.round(Number(parsed.toneScore) || 0)));
       // Percentage threshold, not the model's yes/no: 70% or better passes.
-      res.json({ ...parsed, toneScore, passed: toneScore >= PASS_SCORE, passScore: PASS_SCORE, modelUsed: model });
+      res.json({
+        ...parsed,
+        toneScore,
+        passed: toneScore >= PASS_SCORE,
+        passScore: PASS_SCORE,
+        modelUsed: model,
+        latencyMs: Date.now() - t0,
+      });
       return;
     } catch (err) {
       lastErr = err;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

@@ -11,15 +11,28 @@ const OUTLINE: React.CSSProperties = {
   letterSpacing: '0.02em',
 };
 
+/** Responsive HUD scale: ~1.35 at 1280x800, ~1.7 at 1920x1080. Set once per resize as a CSS var. */
+const HUD_ZOOM: React.CSSProperties = { zoom: 'var(--hud, 1.35)' as unknown as number };
+if (typeof window !== 'undefined') {
+  const setHud = () => {
+    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
+    document.documentElement.style.setProperty('--hud', String(Math.max(1, Math.min(1.9, 1.35 * Math.pow(s, 0.8))).toFixed(3)));
+  };
+  setHud();
+  window.addEventListener('resize', setHud);
+}
 if (typeof window !== 'undefined') {
   // screenshot/debug hook so the HUD can be driven from the console
   (window as unknown as { __hud?: typeof gameEvents }).__hud = gameEvents;
 }
 
 const CSS = `
-@keyframes vh-banner { 0% { transform: scale(2.2); opacity: 0 } 14% { transform: scale(0.95); opacity: 1 } 22% { transform: scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: scale(1.04) } }
+@keyframes vh-banner { 0% { transform: scale(1.9); opacity: 0 } 10% { transform: scale(0.96); opacity: 1 } 16% { transform: scale(1) } 84% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.03) } }\n@keyframes vh-band { 0% { opacity: 0; transform: scaleY(0.2) } 8% { opacity: 1; transform: scaleY(1) } 86% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes vh-notify { 0% { transform: translateY(-140%); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }
 @keyframes vh-pop { 0% { transform: translateY(8px) scale(0.92); opacity: 0 } 100% { transform: none; opacity: 1 } }
+html:has(.gt-card) .vh-stats { opacity: 0 }
+@keyframes vh-wiggle { 0% { transform: translateX(0) scale(1.15) } 15% { transform: translateX(-10px) rotate(-4deg) } 30% { transform: translateX(9px) rotate(3deg) } 45% { transform: translateX(-6px) rotate(-2deg) } 60% { transform: translateX(4px) } 100% { transform: none } }
+@keyframes vh-pulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.06) } }
 @media (prefers-reduced-motion: reduce) { .vh-anim { animation-duration: 1ms !important } }
 `;
 
@@ -72,7 +85,7 @@ const StatsPanel: React.FC = () => {
   const qi = s?.qi ?? 0.8;
   const ear = s?.ear ?? 0.3;
   return (
-    <div className="fixed top-3 left-4 z-30 flex flex-col gap-1.5 pointer-events-none select-none">
+    <div className="vh-stats fixed top-3 left-4 z-30 flex flex-col gap-1.5 pointer-events-none select-none" style={HUD_ZOOM}>
       <StatBar icon="❤" color="#ff7eb6" cn="面子" label="FACE" value={face} />
       <StatBar icon="⚡" color="#7ff0c4" cn="气" label="ENERGY" value={qi} />
       <StatBar icon="👁" color="#c3a8ff" cn="耳" label="LISTENING" value={ear} />
@@ -114,7 +127,7 @@ const TopRight: React.FC = () => {
   const xp = p ? p.xp / Math.max(1, p.xpToNext) : 0;
   const stars = w?.stars ?? 0;
   return (
-    <div className="fixed top-3 right-4 z-30 flex flex-col items-end gap-1 pointer-events-none select-none">
+    <div className="fixed top-3 right-4 z-30 flex flex-col items-end gap-1 pointer-events-none select-none" style={HUD_ZOOM}>
       <div className="flex items-center gap-2">
         <div className="text-[34px] leading-none" style={{ ...OUTLINE, WebkitTextStroke: '2px #000' }}>
           {clock}
@@ -185,7 +198,7 @@ const Objective: React.FC = () => {
       );
   }
   return (
-    <div className="fixed left-1/2 -translate-x-1/2 bottom-[92px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none max-w-[640px] text-center">
+    <div className="fixed left-1/2 -translate-x-1/2 bottom-[84px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ ...HUD_ZOOM, maxWidth: 'calc((100vw - 2 * 290px * var(--hud, 1.35)) / var(--hud, 1.35))', minWidth: 280 }}>
       {taunt && (
         <div
           key={tKey}
@@ -210,48 +223,92 @@ const Objective: React.FC = () => {
   );
 };
 
-/* ---------------- centre banner ---------------- */
+/* ---------------- centre banner (GTA "MISSION PASSED") ---------------- */
 const TONES = {
-  success: { fill: 'linear-gradient(180deg,#ffb347 0%,#ff5a1f 55%,#d7261e 100%)', stroke: '#2a0a04' },
-  fail: { fill: 'linear-gradient(180deg,#d9c2c2 0%,#b07070 60%,#8a3b3b 100%)', stroke: '#1a0b0b' },
-  info: { fill: 'linear-gradient(180deg,#fff2a8 0%,#ffcf3a 55%,#d99a00 100%)', stroke: '#2a1c00' },
+  success: { fill: 'linear-gradient(180deg,#fff3b0 0%,#ffd23f 45%,#e0a400 100%)', sub: '#ffe27a' },
+  fail: { fill: 'linear-gradient(180deg,#ffb3a8 0%,#ff3b2f 50%,#b3120a 100%)', sub: '#ff8a80' },
+  info: { fill: 'linear-gradient(180deg,#ffffff 0%,#dfe9ff 60%,#9fb8e8 100%)', sub: '#ffffff' },
 };
+const BANNER_MS = 2600;
 
+type BannerEv = Extract<GameEvent, { type: 'banner' }>;
 const Banner: React.FC = () => {
-  const [b, setB] = useState<{ e: Extract<GameEvent, { type: 'banner' }>; k: number } | null>(null);
+  const [b, setB] = useState<{ e: BannerEv; k: number } | null>(null);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
+    // Queue so a pronunciation result is not wiped by a MISSION PASSED fired a moment later.
+    const queue: BannerEv[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let k = 0;
+    let shownAt = 0;
+    const show = () => {
+      const e = queue.shift();
+      if (!e) {
+        setB(null);
+        timer = undefined;
+        return;
+      }
+      shownAt = performance.now();
+      setB({ e, k: ++k });
+      timer = setTimeout(show, queue.length ? 1500 : BANNER_MS);
+    };
     const off = gameEvents.on((e) => {
       if (e.type !== 'banner') return;
-      setB((prev) => ({ e, k: (prev?.k ?? 0) + 1 }));
-      clearTimeout(timer);
-      timer = setTimeout(() => setB(null), 2300);
+      queue.push(e);
+      if (queue.length > 2) queue.splice(0, queue.length - 2);
+      if (!timer) show();
+      else if (performance.now() - shownAt > 1500) {
+        clearTimeout(timer);
+        show();
+      }
     });
     return () => {
       off();
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
     };
   }, []);
   if (!b) return null;
   const tone = TONES[b.e.tone] ?? TONES.info;
+  // "86% · tip" -> big score + smaller tip
+  const m = b.e.sub?.match(/^(\d{1,3})%\s*·?\s*(.*)$/);
+  const score = m ? m[1] : null;
+  const rest = m ? m[2] : b.e.sub;
   return (
-    <div className="fixed inset-x-0 top-[34%] z-40 flex flex-col items-center pointer-events-none select-none">
-      <div key={b.k} className="vh-anim flex flex-col items-center" style={{ animation: 'vh-banner 2.3s ease-out both' }}>
-        <div className="relative text-[96px] leading-none uppercase" style={{ fontFamily: DISPLAY, letterSpacing: '0.03em' }}>
-          {/* outline layer */}
-          <span aria-hidden className="absolute inset-0" style={{ WebkitTextStroke: `10px ${tone.stroke}`, color: tone.stroke, filter: 'drop-shadow(0 6px 0 rgba(0,0,0,0.55))' }}>
+    <div className="fixed inset-x-0 top-[30%] z-40 pointer-events-none select-none">
+      <div
+        key={`band${b.k}`}
+        className="vh-anim absolute inset-x-0 -top-[3vh] -bottom-[3vh]"
+        style={{
+          background: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.62) 18%, rgba(0,0,0,0.62) 82%, transparent 100%)',
+          animation: `vh-band ${BANNER_MS}ms ease-out both`,
+        }}
+      />
+      <div
+        key={b.k}
+        className="vh-anim relative flex flex-col items-center"
+        style={{ animation: `vh-banner ${BANNER_MS}ms ease-out both`, willChange: 'transform, opacity' }}
+      >
+        <div
+          className="relative leading-none uppercase font-cn"
+          style={{ fontFamily: DISPLAY, letterSpacing: '0.03em', fontSize: 'clamp(72px, 9vw, 150px)' }}
+        >
+          <span aria-hidden className="absolute inset-0" style={{ WebkitTextStroke: '0.16em #000', color: '#000', textShadow: '0 0.08em 0 #000' }}>
             {b.e.text}
           </span>
-          <span
-            className="relative"
-            style={{ background: tone.fill, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
-          >
+          <span className="relative" style={{ background: tone.fill, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
             {b.e.text}
           </span>
         </div>
-        {b.e.sub && (
-          <div className="mt-2 text-[24px]" style={OUTLINE}>
-            {b.e.sub}
+        {score && (
+          <div
+            className="mt-1 leading-none"
+            style={{ ...OUTLINE, color: tone.sub, fontSize: 'clamp(44px, 4.6vw, 80px)', WebkitTextStroke: '3px #000' }}
+          >
+            {score}%
+          </div>
+        )}
+        {rest && (
+          <div className="mt-2 max-w-[70vw] text-center font-cn" style={{ ...OUTLINE, fontSize: 'clamp(20px, 1.8vw, 32px)', WebkitTextStroke: '1.5px #000' }}>
+            {rest}
           </div>
         )}
       </div>
@@ -320,6 +377,68 @@ const Notifications: React.FC = () => {
   );
 };
 
+/* ---------------- friction prompt above the player's head ---------------- */
+type BlockedEv = Extract<GameEvent, { type: 'blocked' }>;
+const VERB: Record<string, string> = { walk: 'walk', run: 'run', drive: 'drive', talk: 'talk' };
+const HeadPrompt: React.FC = () => {
+  const [ev, setEv] = useState<{ e: BlockedEv; k: number } | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    let k = 0;
+    const off = gameEvents.on((e) => {
+      if (e.type === 'blocked') {
+        setEv({ e, k: ++k });
+        clearTimeout(hide);
+        hide = setTimeout(() => setEv(null), 8000);
+      } else if ((e.type === 'speech' && e.phase === 'done' && e.passed) || e.type === 'badge') {
+        setEv(null);
+      }
+    });
+    return () => {
+      off();
+      clearTimeout(hide);
+    };
+  }, []);
+  useEffect(() => {
+    if (!ev) return;
+    // Follow the head every frame via the DOM, not React state.
+    let raf = 0;
+    const tick = () => {
+      const h = (window as unknown as { __zbHead?: { x: number; y: number; visible: boolean } }).__zbHead;
+      const el = boxRef.current;
+      if (el) {
+        const ok = h && h.visible;
+        const x = ok ? h!.x : window.innerWidth / 2;
+        const y = ok ? h!.y : window.innerHeight * 0.4;
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) translateY(-14px)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ev]);
+  if (!ev) return null;
+  const { e } = ev;
+  return (
+    <div ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform' }}>
+      <div key={ev.k} className="vh-anim" style={{ ...HUD_ZOOM, animation: 'vh-wiggle 520ms ease-out both' }}>
+        <div className="vh-anim flex flex-col items-center px-3 py-2" style={{ background: 'rgba(0,0,0,0.75)', borderRadius: 2, animation: 'vh-pulse 1.4s ease-in-out 520ms infinite' }}>
+          <div className="flex items-baseline gap-2 leading-none">
+            <span className="font-cn text-[34px] font-bold text-white">{e.hanzi}</span>
+            <span className="text-[18px] font-bold" style={{ color: '#ffd23f' }}>{e.pinyin}</span>
+          </div>
+          <div className="text-[12px] text-white mt-1 whitespace-nowrap">
+            say it to {VERB[e.action] ?? e.english} ·{' '}
+            <span className="inline-block px-1.5 py-[1px] mx-0.5 text-[10px] font-bold text-black bg-white rounded-[2px] align-middle">SPACE</span> hold
+          </div>
+        </div>
+        <div className="mx-auto w-0 h-0" style={{ borderLeft: '8px solid transparent', borderRight: '8px solid transparent', borderTop: '8px solid rgba(0,0,0,0.75)' }} />
+      </div>
+    </div>
+  );
+};
+
 /** GTA Vice City style overlay. Mount once; everything is driven by gameEvents. */
 export const ViceHud: React.FC = () => (
   <>
@@ -329,5 +448,6 @@ export const ViceHud: React.FC = () => (
     <Notifications />
     <Objective />
     <Banner />
+    <HeadPrompt />
   </>
 );

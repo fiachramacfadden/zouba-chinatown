@@ -8,6 +8,9 @@ import {
   SpeechEvalResult,
 } from '../services/geminiClient';
 import { SpotKind } from '../game/chinatownGps';
+import { gameEvents } from '../game/gameEvents';
+
+const MAX_REC_MS = 4000;
 
 export interface ActiveInteraction {
   entityId: string;
@@ -86,11 +89,28 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   const [wrongChoice, setWrongChoice] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evalPhase, setEvalPhase] = useState<'uploading' | 'grading'>('uploading');
+  const levelRef = useRef<HTMLDivElement | null>(null);
+  const timerRef = useRef<HTMLSpanElement | null>(null);
+  const capRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [evalResult, setEvalResult] = useState<SpeechEvalResult | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const [npcLine, setNpcLine] = useState<{ cn: string; pinyin: string; en: string } | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  // Flash the card when the player tries a locked action.
+  useEffect(
+    () =>
+      gameEvents.on((e) => {
+        if (e.type !== 'blocked' || !cardRef.current) return;
+        cardRef.current.animate(
+          [{ boxShadow: '0 0 0 3px #ffd23f' }, { boxShadow: '0 0 0 0 rgba(255,210,63,0)' }],
+          { duration: 700, easing: 'ease-out' }
+        );
+      }) as unknown as () => void,
+    []
+  );
   const chunksRef = useRef<BlobPart[]>([]);
 
   useEffect(() => {
@@ -126,21 +146,62 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   const startRecording = async () => {
     if (isRecording || isEvaluating) return;
     setMicError(null);
+    setEvalResult(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      // Compact capture: mono opus at a low bitrate keeps the upload tiny.
+      const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(
+        (m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)
+      );
+      const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 });
       chunksRef.current = [];
+      // Live mic level + timer, written straight to the DOM (no React re-render per frame).
+      const actx = new AudioContext();
+      const analyser = actx.createAnalyser();
+      analyser.fftSize = 512;
+      actx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      const t0 = performance.now();
+      let peak = 0;
+      let raf = 0;
+      const tick = () => {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          sum += v * v;
+        }
+        const lvl = Math.min(1, Math.sqrt(sum / buf.length) * 5);
+        peak = Math.max(peak, lvl);
+        if (levelRef.current) levelRef.current.style.transform = `scaleX(${lvl.toFixed(3)})`;
+        if (timerRef.current) timerRef.current.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s / 4.0s`;
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = async () => {
+        cancelAnimationFrame(raf);
+        actx.close().catch(() => undefined);
         stream.getTracks().forEach((t) => t.stop());
+        if (capRef.current) clearTimeout(capRef.current);
+        setIsRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (blob.size < 350) {
-          setMicError('Hold Space slightly longer while speaking.');
+        if (blob.size < 350 || peak < 0.04) {
+          setMicError(peak < 0.04 ? "Didn't hear you. Hold SPACE and speak up." : 'Hold SPACE a little longer while you speak.');
+          gameEvents.emit({ type: 'speech', phase: 'error' });
           return;
         }
+        setEvalPhase('uploading');
         setIsEvaluating(true);
+        gameEvents.emit({ type: 'speech', phase: 'uploading' });
+        const gradeTimer = setTimeout(() => {
+          setEvalPhase('grading');
+          gameEvents.emit({ type: 'speech', phase: 'grading' });
+        }, 250);
         try {
           const result = await evaluateSpokenMandarin({
             audioBlob: blob,
@@ -149,19 +210,29 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             targetEnglish: vocab.english,
             context: `${interaction.name} in Chinatown, Singapore`,
           });
+          clearTimeout(gradeTimer);
           setEvalResult(result);
-          const score = Number(result.toneScore ?? 0);
-          if (score >= PASS_THRESHOLD) {
+          const score = Math.max(0, Math.min(100, Math.round(Number(result.toneScore ?? 0))));
+          const passed = score >= PASS_THRESHOLD;
+          gameEvents.emit({ type: 'speech', phase: 'done', score, passed, heard: result.heard });
+          gameEvents.emit(
+            passed
+              ? { type: 'banner', text: score >= 90 ? '完美!' : 'PASSED', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
+              : { type: 'banner', text: 'TRY AGAIN', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
+          );
+          if (passed) {
             onMarkWord(
               vocab.id,
               wordState === 'unseen' ? 'taught' : score >= 82 ? 'mastered' : 'practiced'
             );
             setStage('passed');
             if (result.npcReplyCn) playMandarinPronunciation(result.npcReplyCn);
-            setTimeout(() => onCompleteAction(interaction, vocab.id), 900);
+            setTimeout(() => onCompleteAction(interaction, vocab.id), 1400);
           }
         } catch {
-          setMicError('Audio check busy — try again or click Continue.');
+          clearTimeout(gradeTimer);
+          gameEvents.emit({ type: 'speech', phase: 'error' });
+          setMicError('Grader busy. Try again, or click Continue.');
         } finally {
           setIsEvaluating(false);
         }
@@ -169,8 +240,13 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
       mediaRecorderRef.current = recorder;
       recorder.start();
       setIsRecording(true);
+      gameEvents.emit({ type: 'speech', phase: 'recording' });
+      // Hard cap so a stuck key never produces a long, slow upload.
+      capRef.current = setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop();
+      }, MAX_REC_MS);
     } catch {
-      setMicError('Microphone unavailable — allow mic or click Continue.');
+      setMicError('Microphone unavailable. Allow the mic, or click Continue.');
     }
   };
 
@@ -178,7 +254,6 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
       mediaRecorderRef.current.stop();
     }
-    setIsRecording(false);
   };
 
   useEffect(() => {
@@ -226,8 +301,12 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
 
   return (
     <div
-      className="fixed top-[124px] left-4 z-40 w-[324px] select-none pointer-events-auto rounded-[6px] overflow-hidden"
+      ref={cardRef}
+      className="gt-card fixed top-3 left-4 z-40 w-[324px] select-none pointer-events-auto rounded-[2px] overflow-hidden"
       style={{
+        zoom: 'calc(var(--hud, 1.35) * 0.85)' as unknown as number,
+        maxHeight: 'calc((100vh - 330px) / (var(--hud, 1.35) * 0.85))',
+        overflowY: 'auto',
         background: 'rgba(11, 13, 17, 0.92)',
         boxShadow: '0 18px 40px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.14)',
         border: '1px solid rgba(255,255,255,0.14)',
@@ -343,55 +422,82 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             </button>
           </div>
 
-          {/* Skeuomorphic Recessed 16-LED Hardware Pronunciation Meter */}
+          {/* Pronunciation meter: RECORDING -> UPLOADING -> GEMINI GRADING -> score */}
+          <style>{`
+            @keyframes gt-shimmer { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
+            @keyframes gt-dot { 0%,100% { opacity: 1 } 50% { opacity: 0.25 } }
+            @keyframes gt-pop { 0% { transform: scale(0.6); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+          `}</style>
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-zinc-400">Pronunciation accuracy</span>
-              <span
-                className={`font-mono font-semibold ${
-                  evalResult
-                    ? scorePct >= PASS_THRESHOLD
-                      ? 'text-[#5cb874]'
-                      : 'text-amber-300'
-                    : 'text-zinc-500'
-                }`}
-              >
-                {evalResult ? `${scorePct}%` : isRecording ? 'Listening…' : '—'}
-              </span>
+            <div className="flex items-center justify-between text-[11px] min-h-[30px]">
+              {isRecording ? (
+                <span className="flex items-center gap-2 font-bold text-red-400 tracking-wider">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-500" style={{ animation: 'gt-dot 0.9s ease-in-out infinite' }} />
+                  RECORDING <span ref={timerRef} className="font-mono font-normal text-zinc-300">0.0s / 4.0s</span>
+                </span>
+              ) : isEvaluating ? (
+                <span className="font-bold tracking-wider text-sky-300">
+                  {evalPhase === 'uploading' ? 'UPLOADING…' : <>GEMINI IS GRADING YOUR <span className="font-cn">{vocab.hanzi}</span>…</>}
+                </span>
+              ) : (
+                <span className="text-zinc-400">Pronunciation accuracy</span>
+              )}
+              {evalResult && !isRecording && !isEvaluating ? (
+                <span
+                  key={scorePct + (evalResult.heard || '')}
+                  className="font-black text-[28px] leading-none"
+                  style={{
+                    color: scorePct >= PASS_THRESHOLD ? '#4ade80' : '#f87171',
+                    fontFamily: "'Arial Black', Impact, sans-serif",
+                    animation: 'gt-pop 300ms cubic-bezier(0.2,0.9,0.3,1.3) both',
+                  }}
+                >
+                  {scorePct}%
+                </span>
+              ) : (
+                <span className="font-mono text-zinc-500">{isEvaluating ? (evalPhase === 'uploading' ? '1/2' : '2/2') : '—'}</span>
+              )}
             </div>
 
             <div
-              className="relative p-1.5 rounded-[4px] grid grid-cols-16 gap-[3px]"
-              style={{
-                background: '#060709',
-                boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.95), 0 1px 0 rgba(255,255,255,0.07)',
-                gridTemplateColumns: 'repeat(16, minmax(0, 1fr))',
-              }}
+              className="relative p-1.5 rounded-[2px] overflow-hidden"
+              style={{ background: '#060709', boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.95)' }}
             >
-              {Array.from({ length: 16 }).map((_, i) => {
-                const active = evalResult && i < litSegments;
-                const passZone = i >= 11; // 70%+
-                return (
-                  <div
-                    key={i}
-                    className="h-2.5 rounded-[1.5px] transition-colors duration-200"
-                    style={{
-                      background: active
-                        ? passZone
-                          ? '#4ade80'
-                          : '#fbbf24'
-                        : i === 10
-                          ? '#3f3f46'
-                          : '#18181b',
-                      boxShadow: active
-                        ? passZone
-                          ? '0 0 6px rgba(74,222,128,0.55)'
-                          : '0 0 5px rgba(251,191,36,0.45)'
-                        : 'none',
-                    }}
-                  />
-                );
-              })}
+              <div className="grid gap-[3px]" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
+                {Array.from({ length: 16 }).map((_, i) => {
+                  const active = !!evalResult && !isRecording && !isEvaluating && i < litSegments;
+                  const pass = scorePct >= PASS_THRESHOLD;
+                  return (
+                    <div
+                      key={i}
+                      className="h-3 rounded-[1px]"
+                      style={{
+                        background: active ? (pass ? '#4ade80' : '#ef4444') : i === 10 ? '#3f3f46' : '#18181b',
+                        transition: 'background-color 120ms',
+                        transitionDelay: active ? `${i * 45}ms` : '0ms',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+              {isRecording && (
+                <div
+                  ref={levelRef}
+                  className="absolute inset-1.5 origin-left"
+                  style={{ background: 'linear-gradient(90deg,#22c55e,#facc15 70%,#ef4444)', opacity: 0.85, transform: 'scaleX(0)', willChange: 'transform' }}
+                />
+              )}
+              {isEvaluating && (
+                <div
+                  className="absolute inset-y-0 left-0 w-2/5"
+                  style={{
+                    background: 'linear-gradient(90deg, transparent, rgba(125,211,252,0.75), transparent)',
+                    animation: 'gt-shimmer 0.9s linear infinite',
+                    willChange: 'transform',
+                  }}
+                />
+              )}
+              <div className="absolute top-0 bottom-0 w-[2px] bg-white/70" style={{ left: '69%' }} title="70% to pass" />
             </div>
 
             {evalResult && (
@@ -464,7 +570,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
                 {isRecording
                   ? 'Release Space to score'
                   : isEvaluating
-                    ? 'Scoring pronunciation…'
+                    ? 'Gemini is grading…'
                     : `Hold Space · Speak ${vocab.hanzi}`}
               </button>
               <button

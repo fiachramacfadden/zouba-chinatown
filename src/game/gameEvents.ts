@@ -4,11 +4,14 @@
 export type GameEvent =
   | { type: 'banner'; text: string; sub?: string; tone: 'success' | 'fail' | 'info' } // big centre word, e.g. SUCCESS / 加油
   | { type: 'notify'; title: string; body: string; hanzi?: string } // top rectangle notification
-  | { type: 'objective'; text: string; highlight?: string } // bottom-centre mission line, highlight shown in pink
+  | { type: 'objective'; text: string; highlight?: string; target?: { x: number; z: number } | null } // bottom-centre mission line, highlight shown in pink; target = minimap blip (null hides it)
   | { type: 'stats'; face: number; qi: number; ear: number } // 0..1 bars: 面子 face, 气 energy, 耳 listening
   | { type: 'proficiency'; level: number; title: string; xp: number; xpToNext: number }
   | { type: 'wanted'; stars: number } // 0..5 police stars
-  | { type: 'taunt'; speaker: string; text: string; english: string }; // NPC speech bubble line
+  | { type: 'taunt'; speaker: string; text: string; english: string } // NPC speech bubble line
+  | { type: 'badge'; id: string; hanzi: string; pinyin: string; english: string; ability: string } // ability unlocked by a word
+  | { type: 'blocked'; action: 'walk' | 'run' | 'drive' | 'talk'; hanzi: string; pinyin: string; english: string } // player tried a locked action
+  | { type: 'speech'; phase: 'recording' | 'uploading' | 'grading' | 'done' | 'error'; score?: number; passed?: boolean; heard?: string }; // pronunciation status
 
 type Listener = (e: GameEvent) => void;
 const listeners = new Set<Listener>();

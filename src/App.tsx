@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Star, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
-import { CHINATOWN_ORIGIN, ChinatownSpot } from './game/chinatownGps';
+import { CHINATOWN_ORIGIN, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, worldToMaxwellLocalXZ } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { ViceMiniMap } from './components/ViceMiniMap';
 import { ViceHud } from './components/ViceHud';
@@ -13,6 +13,9 @@ import { gameEvents } from './game/gameEvents';
 import { progression, QUIZZES, QuizDef } from './game/progression';
 
 const STORAGE_KEY = 'zouba_mastery_v3';
+
+type MissionStep = 'walk' | 'greet' | 'run' | 'maxwell' | 'order' | 'shake' | 'car' | 'drive' | 'free';
+const MISSION_ORDER: MissionStep[] = ['walk', 'greet', 'run', 'maxwell', 'order', 'shake', 'car', 'drive', 'free'];
 
 /** Tactile 3D sculpted physical keycap (zero flat CSS badges!) */
 export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => (
@@ -245,7 +248,11 @@ export default function App() {
   const [unlocked, setUnlocked] = useState<Record<string, boolean>>({});
   const [quiz, setQuiz] = useState<(QuizDef & { onDone: (ok: boolean) => void }) | null>(null);
   const [bonusMoney, setBonusMoney] = useState(0);
-  const stepRef = useRef<'walk' | 'maxwell' | 'order' | 'car' | 'drive'>('walk');
+  const [nearPerson, setNearPerson] = useState<string | null>(null);
+  const shakeHintShownRef = useRef(false);
+  const shakeVariantRef = useRef(0);
+  const stepRef = useRef<MissionStep>('walk');
+  const doneStepsRef = useRef(new Set<MissionStep>());
   const [activeInteraction, setActiveInteraction] = useState<ActiveInteraction | null>(null);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [subtitle, setSubtitle] = useState<{ main: string; sub?: string } | null>(null);
@@ -302,10 +309,9 @@ export default function App() {
         markWord('che', 'practiced');
         engineRef.current?.playSuccessChime();
         engineRef.current?.enterVehicle(vehicleId);
-        gameEvents.emit({ type: 'banner', text: '车', sub: 'chē · car · You got in!', tone: 'success' });
-        if (stepRef.current !== 'drive') {
-          stepRef.current = 'drive';
-          progression.objective('Drive carefully: watch out for pedestrians · 小心', '小心');
+        progression.awardBadge('che');
+        if (!completeStepRef.current('car')) {
+          gameEvents.emit({ type: 'banner', text: '车', sub: 'chē · car · You got in!', tone: 'success' });
         }
       } else {
         progression.wrong();
@@ -314,8 +320,10 @@ export default function App() {
   };
 
   const openPoliceQuiz = () => {
-    openQuiz(QUIZZES.police(), (ok) => {
+    const q = QUIZZES.police();
+    openQuiz(q, (ok) => {
       if (ok) {
+        if (q.options[q.correctIndex].hanzi === '对不起') progression.awardBadge('duibuqi');
         progression.correct(25);
         progression.clearStars();
       } else {
@@ -328,9 +336,11 @@ export default function App() {
   const openPoliceQuizRef = useRef(openPoliceQuiz);
   openPoliceQuizRef.current = openPoliceQuiz;
 
-  const npcNearRef = useRef<(spot: ChinatownSpot) => void>(() => {});
+  const npcNearRef = useRef<(spot: ChinatownSpot) => boolean>(() => false);
   npcNearRef.current = (spot: ChinatownSpot) => {
-    if (progressionMode !== 'speak-unlock' || activeInteraction || quiz || telemetry.isDriving) return;
+    if (progressionMode !== 'speak-unlock') return true;
+    // Busy (card/quiz open, driving, or still frozen before 走): try again later.
+    if (activeInteraction || quiz || telemetry.isDriving || !unlocked.zou) return false;
     if (!progression.greetingTaught) {
       progression.greetingTaught = true;
       gameEvents.emit({ type: 'notify', title: `${spot.name} says hi!`, body: 'Learn your first greeting: 你好 nǐ hǎo (hello)', hanzi: '你好' });
@@ -348,8 +358,92 @@ export default function App() {
       openQuiz(QUIZZES.greeting(), (ok) => {
         if (ok) {
           progression.correct(20);
-          gameEvents.emit({ type: 'taunt', speaker: spot.name, text: '你好你好！不错嘛！', english: 'Hello hello! Not bad!' });
+          progression.awardBadge('nihao');
+          completeStepRef.current('greet');
+          gameEvents.emit({ type: 'taunt', speaker: spot.name.replace(/\s*\(.*\)\s*$/, ''), text: '你好你好！不错嘛！', english: 'Hello hello! Not bad!' });
         } else progression.wrong();
+      });
+    }
+    return true;
+  };
+
+  // ---------------------------------------------------------------- mission chain
+  // 走 -> 你好 -> 跑 -> Maxwell -> 鸡饭 -> 握手 -> 车 -> drive -> free roam.
+  // Steps finished early are remembered and skipped, so the player always has exactly one goal.
+  const MISSIONS: Record<MissionStep, { text: string; highlight?: string; next: string; how: string; hanzi?: string; passed: string; xp: number; target: () => { x: number; z: number } | null }> = {
+    walk: { text: 'Say 走 zǒu to start walking', highlight: '走', next: 'Say 走 to walk', how: 'Hold Space and say 走 zǒu on the card.', hanzi: '走', passed: '走 zǒu · You can walk! (W A S D)', xp: 20, target: () => null },
+    greet: { text: 'Meet Uncle Tan at the bus stop and say 你好', highlight: '你好', next: 'Say hello · 你好', how: 'Walk to Uncle Tan (pink ! on the map) and greet him.', hanzi: '你好', passed: '你好 nǐ hǎo · You made a friend!', xp: 30, target: () => engineRef.current?.spotXZ('npc-uncle-tan') ?? null },
+    run: { text: 'Hold Shift to learn 跑 pǎo (run)', highlight: 'Shift', next: 'Learn to run · 跑', how: 'Hold Shift while walking and say 跑 pǎo.', hanzi: '跑', passed: '跑 pǎo · You can run!', xp: 20, target: () => ({ x: MAXWELL_CENTER_X, z: MAXWELL_CENTER_Z }) },
+    maxwell: { text: 'Run to Maxwell Food Centre · hold Shift to run · 跑', highlight: 'Maxwell Food Centre', next: 'Go to Maxwell Food Centre', how: 'Hold Shift to run · 跑. Let go of Shift to walk.', hanzi: '跑', passed: 'Arrived at Maxwell Food Centre · 麦士威', xp: 30, target: () => ({ x: MAXWELL_CENTER_X, z: MAXWELL_CENTER_Z }) },
+    order: { text: 'Order 鸡饭 jīfàn at Tian Tian · walk up and press E', highlight: '鸡饭', next: 'Order chicken rice · 鸡饭', how: 'Find Tian Tian (pink !) and press E to order 鸡饭 jīfàn.', hanzi: '鸡饭', passed: '鸡饭 jīfàn · Chicken rice ordered!', xp: 40, target: () => engineRef.current?.spotXZ('stall-tiantian') ?? null },
+    shake: { text: 'Shake hands with a diner · press H · 握手', highlight: '握手', next: 'Shake hands · 握手', how: 'Stand next to someone eating and press H.', hanzi: '握手', passed: '握手 wòshǒu · New friend at Maxwell!', xp: 30, target: () => engineRef.current?.nearestPersonXZ('diner') ?? null },
+    car: { text: 'Find a taxi and press F · say or pick 车', highlight: '车', next: 'Find a taxi · 车', how: 'Walk to the nearest car (pink !) and press F.', hanzi: '车', passed: '车 chē · You got in the car!', xp: 40, target: () => { const id = engineRef.current?.nearestVehicleId(); return id ? engineRef.current?.spotXZ(id) ?? null : null; } },
+    drive: { text: 'Drive safely to the Buddha Tooth Relic Temple · 小心', highlight: '小心', next: 'Drive safely · 小心', how: 'W to drive, A/D to steer, Space to brake. Mind the people!', hanzi: '小心', passed: 'Arrived safely · 小心 xiǎoxīn', xp: 50, target: () => engineRef.current?.spotXZ('landmark-temple') ?? null },
+    free: { text: 'Free roam · E to chat, H to shake hands, explore Chinatown!', next: 'Explore Chinatown', how: 'Talk to people, shake hands and learn more words.', hanzi: '玩', passed: '', xp: 0, target: () => null },
+  };
+
+  const setStepRef = useRef<(s: MissionStep, announce?: boolean) => void>(() => {});
+  setStepRef.current = (step: MissionStep, announce = true) => {
+    stepRef.current = step;
+    const m = MISSIONS[step];
+    progression.objective(m.text, m.highlight, m.target());
+    if (announce) gameEvents.emit({ type: 'notify', title: `NEXT: ${m.next}`, body: m.how, hanzi: m.hanzi });
+  };
+
+  /** Mark a step done. Returns true if it was the current step (banner + XP + next goal shown). */
+  const completeStepRef = useRef<(s: MissionStep) => boolean>(() => false);
+  completeStepRef.current = (step: MissionStep) => {
+    if (doneStepsRef.current.has(step)) return false;
+    doneStepsRef.current.add(step);
+    if (stepRef.current !== step) return false;
+    const m = MISSIONS[step];
+    engineRef.current?.playSuccessChime();
+    progression.missionPassed(m.passed, m.xp);
+    let i = MISSION_ORDER.indexOf(step) + 1;
+    while (i < MISSION_ORDER.length - 1 && doneStepsRef.current.has(MISSION_ORDER[i])) i++;
+    const next = MISSION_ORDER[i];
+    // Let the MISSION PASSED banner breathe before the next goal pops in.
+    setTimeout(() => setStepRef.current(next), 900);
+    return true;
+  };
+
+  // Handshake (H): the first one teaches 很高兴认识你, later ones test it (or a time-of-day greeting).
+  const handshakeRef = useRef<(who: { name: string; kind: string; id?: string }) => void>(() => {});
+  handshakeRef.current = (who) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (quiz || activeInteraction) {
+      engine.resolveHandshake(null);
+      return;
+    }
+    if (!progression.handshakeTaught) {
+      engine.resolveHandshake(true);
+      markWord('woshou', 'practiced');
+      progression.teachHandshake(who.name);
+      completeStepRef.current('shake');
+      return;
+    }
+    openQuiz(QUIZZES.handshake(who.name, shakeVariantRef.current++), (ok) => {
+      engineRef.current?.resolveHandshake(ok);
+      if (ok) {
+        markWord('woshou', 'practiced');
+        progression.handshakeSuccess(who.name);
+        progression.awardBadge('woshou');
+        completeStepRef.current('shake');
+      } else progression.handshakeFail(who.name);
+    });
+  };
+
+  const nearPersonRef = useRef<(name: string | null) => void>(() => {});
+  nearPersonRef.current = (name) => {
+    setNearPerson(name);
+    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz) {
+      shakeHintShownRef.current = true;
+      gameEvents.emit({
+        type: 'notify',
+        title: 'Press H to shake hands · 握手',
+        body: 'Stand next to anyone and press H to shake hands. Say the right greeting!',
+        hanzi: '握手',
       });
     }
   };
@@ -361,6 +455,11 @@ export default function App() {
   };
 
   handleInteractRef.current = (spot: ChinatownSpot) => {
+    if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock' && !unlocked.zou) {
+      engineRef.current?.blockedFeedback('drive');
+      handleBlockedRef.current('walk');
+      return;
+    }
     if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock') {
       openCarQuiz(spot.id);
       return;
@@ -404,6 +503,8 @@ export default function App() {
       onBlockedAction: (act) => handleBlockedRef.current(act),
       onNpcFirstNear: (spot) => npcNearRef.current(spot),
       onPedestrianHit: () => pedHitRef.current(),
+      onHandshakeRequest: (who) => handshakeRef.current(who),
+      onNearPersonChange: (name) => nearPersonRef.current(name),
     });
     engineRef.current = engine;
     progression.onLevel = (def) => {
@@ -413,7 +514,7 @@ export default function App() {
       engine.playSuccessChime();
     };
     progression.emitAll();
-    progression.objective('Say 走 to start walking', '走');
+    setStepRef.current('walk', false);
     // Fast first unlock: open the 走 teaching card right away.
     const bootTeach = setTimeout(() => handleBlockedRef.current('walk'), 1500);
     return () => {
@@ -429,13 +530,31 @@ export default function App() {
     engineRef.current?.setLocks({
       canWalk: free || Boolean(unlocked.zou),
       canRun: free || Boolean(unlocked.pao),
-      canDrive: true,
+      canDrive: free || Boolean(unlocked.zou),
     });
   }, [progressionMode, unlocked]);
 
   useEffect(() => {
-    engineRef.current?.setInputPaused(Boolean(quiz));
+    const engine = engineRef.current;
+    if (!engine) return;
+    // Any card or quiz freezes movement (and clears held keys, so Shift can't get stuck).
+    engine.setInputPaused(Boolean(quiz || activeInteraction));
+    if (activeInteraction?.kind === 'npc') engine.engageWith(activeInteraction.entityId);
+    else if (!quiz) engine.disengage();
   }, [activeInteraction, quiz]);
+
+  // Dev hook: record gameplay events (window.__ev) for headless checks.
+  useEffect(() => {
+    const w = window as any;
+    w.__ev = [];
+    const off = gameEvents.on((e) => {
+      w.__ev.push({ t: Math.round(performance.now()), ...e });
+      if (w.__ev.length > 400) w.__ev.shift();
+    });
+    return () => {
+      off();
+    };
+  }, []);
 
   // Dev hook: simulate a correct utterance / answers headlessly.
   const devRef = useRef({ activeInteraction, quiz, handleCompleteAction: (_i: ActiveInteraction, _v: string) => {} });
@@ -461,16 +580,28 @@ export default function App() {
       },
       hitPed: () => pedHitRef.current(),
       carQuiz: (id = 'car-blue-taxi') => openCarQuiz(id),
+      /** Offer a handshake to the nearest person (same as pressing H). */
+      shake: () => engineRef.current?.requestHandshake(),
+      /** Put the player next to a person: (index, distance, kind?) */
+      near: (i = 0, d = 2, kind?: string) => engineRef.current?.debugPlaceNearPerson(i, d, kind),
+      people: () => engineRef.current?.debugPeopleNear(),
+      pos: () => engineRef.current?.debugPlayer(),
+      getBadges: () => progression.getBadges(),
+      step: () => stepRef.current,
     };
   });
 
-  // Objective chain: Maxwell -> Tian Tian -> car
+  // Arrival checks for the location steps of the mission chain.
   useEffect(() => {
-    if (stepRef.current === 'maxwell' && telemetry.nearest?.kind === 'stall') {
-      stepRef.current = 'order';
-      progression.objective('Order 鸡饭 at Tian Tian (press E)', '鸡饭');
+    const step = stepRef.current;
+    if (step === 'maxwell' && !telemetry.isDriving) {
+      const { lx, lz } = worldToMaxwellLocalXZ(telemetry.x, telemetry.z);
+      if (Math.abs(lx) < 15 && Math.abs(lz) < 34) completeStepRef.current('maxwell');
+    } else if (step === 'drive' && telemetry.isDriving) {
+      const t = engineRef.current?.spotXZ('landmark-temple');
+      if (t && Math.hypot(t.x - telemetry.x, t.z - telemetry.z) < 30) completeStepRef.current('drive');
     }
-  }, [telemetry.nearest]);
+  }, [telemetry.x, telemetry.z, telemetry.isDriving]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -489,19 +620,49 @@ export default function App() {
     setActiveInteraction(null);
     engine?.playSuccessChime();
     progression.correct(25);
+    if ((vocabId === 'zou' && !unlocked.zou) || (vocabId === 'pao' && !unlocked.pao)) {
+      // Open the engine locks right now (the React effect lands a frame later) so the
+      // celebratory voice step below isn't treated as a blocked move.
+      engine?.setLocks({
+        canWalk: true,
+        canRun: vocabId === 'pao' || Boolean(unlocked.pao) || progressionMode === 'free-roam',
+        canDrive: true,
+      });
+    }
     if (vocabId === 'zou' && !unlocked.zou) {
       setUnlocked((u) => ({ ...u, zou: true }));
-      gameEvents.emit({ type: 'banner', text: 'SUCCESS', sub: '走 zǒu · You can walk! (W A S D)', tone: 'success' });
-      stepRef.current = 'maxwell';
-      progression.objective('Walk to Maxwell Food Centre · hold Shift to run', 'Maxwell Food Centre');
+      progression.awardBadge('zou');
+      completeStepRef.current('walk');
     }
     if (vocabId === 'pao' && !unlocked.pao) {
       setUnlocked((u) => ({ ...u, pao: true }));
-      gameEvents.emit({ type: 'banner', text: 'SUCCESS', sub: '跑 pǎo · You can run! (Shift)', tone: 'success' });
+      progression.awardBadge('pao');
+      gameEvents.emit({
+        type: 'notify',
+        title: '跑 pǎo unlocked · Hold Shift to run',
+        body: 'Walking is normal. Hold Shift to run, let go to walk again.',
+        hanzi: '跑',
+      });
+      if (!completeStepRef.current('run')) {
+        gameEvents.emit({ type: 'banner', text: 'SUCCESS', sub: '跑 pǎo · Hold Shift to run', tone: 'success' });
+      }
     }
-    if (inter.kind === 'stall' && (stepRef.current === 'order' || stepRef.current === 'maxwell')) {
-      stepRef.current = 'car';
-      progression.objective('Find a taxi and press F to get in · 车', '车');
+    if (inter.kind === 'npc' && vocabId === 'nihao') {
+      progression.awardBadge('nihao');
+      completeStepRef.current('greet');
+    }
+    if (inter.kind === 'stall') {
+      if (vocabId === 'jifan') {
+        progression.awardBadge('jifan');
+        completeStepRef.current('order');
+      } else if (stepRef.current === 'order') {
+        gameEvents.emit({
+          type: 'notify',
+          title: `Nice! ${item.hanzi} ordered`,
+          body: 'Your mission is 鸡饭 jīfàn (chicken rice). Order it at Tian Tian!',
+          hanzi: '鸡饭',
+        });
+      }
     }
 
     if (inter.kind === 'vehicle') {
@@ -635,7 +796,25 @@ export default function App() {
                 .
               </div>
             </button>
-          ) : showBootHint ? (
+          ) : null}
+          {nearPerson && !telemetry.isDriving && !quiz && (
+            <button
+              onClick={() => engineRef.current?.requestHandshake()}
+              className="block text-left px-3.5 py-2.5 transition cursor-pointer"
+              style={{
+                background: 'rgba(10, 12, 16, 0.84)',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.1)',
+              }}
+            >
+              <div className="text-[13px] font-normal text-zinc-100 leading-relaxed">
+                Press
+                <PhysicalKeycap label="H" />
+                to shake hands with {nearPerson} · <span className="font-cn">握手</span>
+              </div>
+            </button>
+          )}
+          {telemetry.nearest && !telemetry.isDriving ? null : showBootHint ? (
             <div
               className="px-3.5 py-2.5 text-[12.5px] text-zinc-200 leading-relaxed"
               style={{
@@ -690,6 +869,7 @@ export default function App() {
       <div
         className="fixed top-[176px] right-6 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
         style={{
+          zoom: 'var(--hud, 1.35)' as unknown as number,
           textShadow: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 3px 8px rgba(0,0,0,0.85)',
         }}
       >
@@ -730,7 +910,7 @@ export default function App() {
           + HOLSTERED TITANIUM SMARTPHONE PEEKING AT BOTTOM EDGE!
           ================================================================= */}
       {!phoneOpen && (
-        <div className="fixed bottom-4 right-5 z-20 flex items-end gap-4">
+        <div className="fixed bottom-4 right-5 z-20 flex items-end gap-4" style={{ zoom: 'var(--hud, 1.35)' as unknown as number }}>
           {telemetry.isDriving ? (
             <div className="pointer-events-none">
               <SkeuomorphicSpeedometer
@@ -787,7 +967,10 @@ export default function App() {
             setQuiz(null);
             done(ok);
           }}
-          onClose={() => setQuiz(null)}
+          onClose={() => {
+            setQuiz(null);
+            engineRef.current?.resolveHandshake(null);
+          }}
         />
       )}
 

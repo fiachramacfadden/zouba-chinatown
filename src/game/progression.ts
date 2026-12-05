@@ -38,6 +38,13 @@ function makeQuiz(id: string, title: string, prompt: string, correct: QuizOption
   return { id, title, prompt, options, correctIndex: options.indexOf(correct) };
 }
 
+// Mirrors the HUD clock (ViceHud): starts 10:45am, 1 real second = 1 game minute.
+const CLOCK_START = typeof performance !== 'undefined' ? performance.now() : 0;
+export function gameHour() {
+  const mins = (10 * 60 + 45 + Math.floor((performance.now() - CLOCK_START) / 1000)) % (24 * 60);
+  return Math.floor(mins / 60);
+}
+
 export const QUIZZES = {
   car: () =>
     makeQuiz('car', '车 · Get in the car', 'Which character means car?', { hanzi: '车', pinyin: 'chē', english: 'car' }, [
@@ -63,7 +70,56 @@ export const QUIZZES = {
           { hanzi: '朋友', pinyin: 'péngyou', english: 'friend' },
           { hanzi: '医生', pinyin: 'yīshēng', english: 'doctor' },
         ]),
+  /** Handshake test: the phrase taught on the first handshake, or a time-of-day greeting. */
+  handshake: (who: string, variant: number) => {
+    const meet = { hanzi: '很高兴认识你', pinyin: 'hěn gāoxìng rènshi nǐ', english: 'nice to meet you' };
+    if (variant % 2 === 0) {
+      return makeQuiz('handshake', '握手 · Shake hands', `Shake hands with ${who} and say… "Nice to meet you"`, meet, [
+        { hanzi: '对不起', pinyin: 'duìbuqǐ', english: 'sorry' },
+        { hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye' },
+        { hanzi: '谢谢', pinyin: 'xièxie', english: 'thank you' },
+      ]);
+    }
+    const h = gameHour();
+    const greet =
+      h < 12
+        ? { hanzi: '早上好', pinyin: 'zǎoshang hǎo', english: 'good morning' }
+        : h < 18
+          ? { hanzi: '下午好', pinyin: 'xiàwǔ hǎo', english: 'good afternoon' }
+          : { hanzi: '晚上好', pinyin: 'wǎnshang hǎo', english: 'good evening' };
+    const all = [
+      { hanzi: '早上好', pinyin: 'zǎoshang hǎo', english: 'good morning' },
+      { hanzi: '下午好', pinyin: 'xiàwǔ hǎo', english: 'good afternoon' },
+      { hanzi: '晚上好', pinyin: 'wǎnshang hǎo', english: 'good evening' },
+    ].filter((g) => g.hanzi !== greet.hanzi);
+    const part = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+    return makeQuiz('handshake', '握手 · Greet with a handshake', `It's ${part}. Shake hands with ${who} and greet them`, greet, [
+      ...all,
+      { hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye' },
+    ]);
+  },
 };
+
+const BUMP_LINES = [
+  { text: '不好意思！', english: 'Excuse me!' },
+  { text: '喂，小心一点！', english: 'Hey, careful!' },
+  { text: '你干嘛？', english: 'What are you doing?' },
+  { text: 'Aiyo, walk properly lah!', english: 'Oh dear, watch where you walk!' },
+  { text: '走路看路啦！', english: 'Look where you are going!' },
+];
+
+const HANDSHAKE_REPLIES = [
+  { text: '我也很高兴认识你！', english: 'Nice to meet you too!' },
+  { text: '你好你好！你的中文不错嘛！', english: 'Hello hello! Your Chinese is not bad!' },
+  { text: '好朋友！', english: 'Good friend!' },
+];
+
+const HANDSHAKE_TEASES = [
+  { text: '哈哈，你在说什么？', english: 'Haha, what are you saying?' },
+  { text: 'Aiyo, handshake also cannot ah?', english: "Oh dear, can't even do a handshake?" },
+  { text: '对不起？你又没撞我！', english: "Sorry? You didn't bump into me!" },
+  { text: '再见？我们才刚见面！', english: 'Goodbye? We only just met!' },
+];
 
 const TAUNTS = [
   { speaker: 'Auntie', text: 'Aiyo, your Mandarin like that ah?', english: 'Aiyo, is that really your Mandarin?' },
@@ -72,6 +128,25 @@ const TAUNTS = [
   { speaker: 'Kid', text: '哈哈，我妹妹都会！', english: 'Haha, even my little sister knows that!' },
   { speaker: 'Uncle', text: 'Wah lau, try again lah!', english: 'Oh dear, try again!' },
 ];
+
+export interface Badge {
+  id: string;
+  hanzi: string;
+  pinyin: string;
+  english: string;
+  ability: string;
+}
+
+/** Words that unlock an ability, keyed by vocab id. */
+export const BADGES: Record<string, Badge> = {
+  zou: { id: 'zou', hanzi: '走', pinyin: 'zǒu', english: 'walk', ability: 'Walking' },
+  nihao: { id: 'nihao', hanzi: '你好', pinyin: 'nǐ hǎo', english: 'hello', ability: 'Greeting' },
+  pao: { id: 'pao', hanzi: '跑', pinyin: 'pǎo', english: 'run', ability: 'Running' },
+  jifan: { id: 'jifan', hanzi: '鸡饭', pinyin: 'jīfàn', english: 'chicken rice', ability: 'Ordering food' },
+  woshou: { id: 'woshou', hanzi: '握手', pinyin: 'wòshǒu', english: 'shake hands', ability: 'Handshake' },
+  che: { id: 'che', hanzi: '车', pinyin: 'chē', english: 'car', ability: 'Driving' },
+  duibuqi: { id: 'duibuqi', hanzi: '对不起', pinyin: 'duìbuqǐ', english: 'sorry', ability: 'Apologising to police' },
+};
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -84,6 +159,12 @@ class Progression {
   ear = 0.3;
   stars = 0;
   greetingTaught = false;
+  handshakeTaught = false;
+  handshakeCount = 0;
+  badges: Badge[] = [];
+  private bumpIdx = 0;
+  private replyIdx = 0;
+  private teaseIdx = 0;
   metNpcs = new Set<string>();
   private tauntIdx = 0;
   /** Called on level-up so the engine can apply perks. */
@@ -167,14 +248,80 @@ class Progression {
     this.emitStats();
   }
 
+  /** Small 面子 loss without the full wrong-answer fanfare. */
+  loseFace(amount = 0.03) {
+    this.face = clamp01(this.face - amount);
+    this.emitStats();
+  }
+
+  /** The player walked into someone: they complain and you lose a little face. */
+  bumpedPerson(speaker: string) {
+    const l = BUMP_LINES[this.bumpIdx++ % BUMP_LINES.length];
+    gameEvents.emit({ type: 'taunt', speaker, ...l });
+    this.loseFace(0.03);
+  }
+
+  /** First handshake: teach the phrase. */
+  teachHandshake(speaker: string) {
+    this.handshakeTaught = true;
+    this.awardBadge('woshou');
+    gameEvents.emit({
+      type: 'notify',
+      title: 'New phrase · 握手 wòshǒu',
+      body: '很高兴认识你 hěn gāoxìng rènshi nǐ = Nice to meet you. Next handshake is a test!',
+      hanzi: '握手',
+    });
+    gameEvents.emit({ type: 'banner', text: '握手', sub: '很高兴认识你 hěn gāoxìng rènshi nǐ · Nice to meet you', tone: 'info' });
+    gameEvents.emit({ type: 'taunt', speaker, text: '很高兴认识你！', english: 'Nice to meet you!' });
+    this.correct(10);
+  }
+
+  handshakeSuccess(speaker: string) {
+    this.handshakeCount++;
+    const r = HANDSHAKE_REPLIES[this.replyIdx++ % HANDSHAKE_REPLIES.length];
+    gameEvents.emit({ type: 'banner', text: 'SUCCESS', sub: '握手 wòshǒu · Handshake!  +20 XP', tone: 'success' });
+    gameEvents.emit({ type: 'taunt', speaker, ...r });
+    this.correct(20);
+  }
+
+  handshakeFail(speaker: string) {
+    const t = HANDSHAKE_TEASES[this.teaseIdx++ % HANDSHAKE_TEASES.length];
+    this.face = clamp01(this.face - 0.1);
+    this.emitStats();
+    gameEvents.emit({ type: 'banner', text: '加油', sub: 'Left hanging! · -面子 face', tone: 'fail' });
+    gameEvents.emit({ type: 'taunt', speaker, ...t });
+  }
+
   clearStars() {
     this.stars = 0;
     gameEvents.emit({ type: 'wanted', stars: 0 });
     gameEvents.emit({ type: 'banner', text: 'CLEARED', sub: '警察: 好，小心开车！ (OK, drive carefully!)', tone: 'success' });
   }
 
-  objective(text: string, highlight?: string) {
-    gameEvents.emit({ type: 'objective', text, highlight });
+  /** target: minimap blip in world x/z; null hides the blip. */
+  objective(text: string, highlight?: string, target?: { x: number; z: number } | null) {
+    gameEvents.emit({ type: 'objective', text, highlight, target });
+  }
+
+  /** Award an ability badge once (emits a 'badge' event for the badges panel). */
+  awardBadge(id: keyof typeof BADGES | string) {
+    const b = BADGES[id];
+    if (!b || this.badges.some((x) => x.id === id)) return false;
+    this.badges.push(b);
+    gameEvents.emit({ type: 'badge', ...b });
+    return true;
+  }
+
+  getBadges() {
+    return [...this.badges];
+  }
+
+  /** GTA-style step completion: XP plus a big MISSION PASSED banner. */
+  missionPassed(title: string, xp = 30) {
+    const before = this.level;
+    this.addXp(xp);
+    const lvl = this.level > before ? `  ·  Level ${this.level}!` : '';
+    gameEvents.emit({ type: 'banner', text: 'MISSION PASSED', sub: `${title}  +${xp} XP${lvl}`, tone: 'success' });
   }
 }
 

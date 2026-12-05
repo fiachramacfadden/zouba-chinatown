@@ -392,7 +392,9 @@ export function buildShophouseLayer(
     const [cx, cz] = b.c;
     if (Math.hypot(cx, cz) > 380) continue;
     let h = b.h || 12;
-    if (h > 100) continue;
+    // Taller buildings stay as the real Google photogrammetry (no procedural slab)
+    // (OSM tags many 3-storey heritage rows at 16.2 m, so allow a little slack for those)
+    if (h > (b.s === 'shophouse' ? 17 : 16)) continue;
     if (skip(cx, cz)) continue;
     // Religious and heritage buildings keep their real photogrammetry
     if (b.n && /temple|mosque|kuil|masjid/i.test(b.n)) continue;
@@ -406,7 +408,7 @@ export function buildShophouseLayer(
     const area = Math.abs(ringArea(ring));
     if (area < 12) continue;
 
-    const modern = h > 16;
+    const modern = h > 17;
     const floors = modern
       ? Math.max(3, Math.round((h - GROUND_H) / FLOOR_H))
       : Math.max(1, Math.min(2, Math.round((h - GROUND_H - 0.6) / FLOOR_H)));

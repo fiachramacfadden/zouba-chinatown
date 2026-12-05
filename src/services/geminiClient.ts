@@ -377,6 +377,11 @@ export class GeminiLiveSession {
     this.mediaStream = null;
   }
 
+  /** Alias used by App.tsx. */
+  public stop() {
+    this.disconnect();
+  }
+
   public disconnect() {
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) {
       this.ws.close();
