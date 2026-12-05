@@ -163,7 +163,8 @@ if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof U
 function fillerFor(road: string): [string, number][] {
   if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
     return [['office', 4], ['closed', 2.5], ['to let', 0.8], ['cafe', 1.2]];
-  if (/Pagoda|Trengganu|Smith|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5], ['to let', 0.8], ['cafe', 1]];
+  if (/Smith/.test(road)) return [['closed', 2.5], ['to let', 0.6], ['cafe', 0.8]]; // Food Street: restaurants (real records) and shuttered units, no invented souvenir shops
+  if (/Pagoda|Trengganu|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5], ['to let', 0.8], ['cafe', 1]];
   if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 2], ['office', 3.5], ['cafe', 1.2], ['to let', 0.8]];
   return [['closed', 3.5], ['office', 3], ['to let', 0.8], ['cafe', 1.2]];
 }
@@ -2173,7 +2174,7 @@ export function getUnitLook(x: number, z: number, nx: number, nz: number): UnitL
     if (d < bestD) { bestD = d; best = l; }
     // the five-foot-way canopy usually runs along the whole row: lend it to an unsurveyed neighbour on the same frontage
     const along = Math.abs((l.x - x) * nz - (l.z - z) * nx);
-    if (dot > 0.95 && Math.abs((l.x - x) * nx + (l.z - z) * nz) < 0.8 && along < nearD && l.canopy && l.canopy !== 'none') { nearD = along; near = l; }
+    if (dot > 0.95 && Math.abs((l.x - x) * nx + (l.z - z) * nz) < 0.8 && along < nearD && (l.canopy === 'green_tile' || l.canopy === 'clay_tile')) { nearD = along; near = l; }
   }
   if (best) return best;
   return near ? { x, z, nx, nz, canopy: near.canopy, canopyColor: near.canopyColor } : null;
@@ -2379,4 +2380,39 @@ export function buildAwningMesh(): THREE.Mesh | null {
   mesh.receiveShadow = true;
   AWNINGS.length = 0;
   return mesh;
+}
+
+/** Brick wall texture: one tile = BRICK_TILE_W x BRICK_TILE_H metres of stretcher bond with lime mortar. */
+export const BRICK_TILE_W = 1.2, BRICK_TILE_H = 0.85;
+let brickMat: THREE.MeshStandardMaterial | null = null;
+export function brickMaterial(): THREE.MeshStandardMaterial {
+  if (brickMat) return brickMat;
+  const W = 512, H = 362, cols = 5, rows = 11;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c9c1b2'; g.fillRect(0, 0, W, H);
+  const bw = W / cols, bh = H / rows, m = 3;
+  let r = 1;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < rows; y++) {
+    const off = (y % 2) * bw / 2;
+    for (let x = -1; x <= cols; x++) {
+      const t = rnd();
+      const base = t < 0.12 ? [122, 52, 38] : t < 0.3 ? [168, 82, 56] : [146, 66, 46];
+      const v = 0.88 + rnd() * 0.22;
+      g.fillStyle = `rgb(${base.map((k) => Math.min(255, Math.round(k * v))).join(',')})`;
+      g.fillRect(x * bw + off + m / 2, y * bh + m / 2, bw - m, bh - m);
+      // fired-face speckle
+      for (let k = 0; k < 14; k++) {
+        g.fillStyle = `rgba(${rnd() < 0.5 ? '60,24,16' : '200,120,90'},${0.15 + rnd() * 0.2})`;
+        g.fillRect(x * bw + off + rnd() * bw, y * bh + rnd() * bh, 2 + rnd() * 3, 1 + rnd() * 2);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  brickMat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.92, metalness: 0 });
+  return brickMat;
 }

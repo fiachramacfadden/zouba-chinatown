@@ -4,15 +4,21 @@
 // (body, painted parts, glass, cabin, trim, plates, 4 wheels, roof sign), far away it is the
 // merged coarse body plus wheels.
 import * as THREE from 'three';
+import { buildLorry, type LorryBody, type LorryCargo } from './lorry';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SPECS, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, sequentialIndex, setBodyLamps, wheelGeometry } from './carModels';
+import { SPECS, STYLE_CFG, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, sequentialIndex, setBodyLamps, wheelGeometry } from './carModels';
 
-export type CarStyle = 'sedan' | 'suv' | 'prius';
+export type CarStyle = 'sedan' | 'suv' | 'prius' | 'premium' | 'hatch' | 'mpv' | 'van';
+/** Every traffic / parked body type: the lofted cars plus the lorry. */
+export type FleetStyle = CarStyle | 'lorry';
 export type CarLivery = 'private' | 'cdg' | 'cdg_yellow';
 export type TaxiSign = 'TAXI' | 'HIRED' | 'BUSY';
 
 export interface SedanOptions {
-  style: CarStyle;
+  style: FleetStyle;
+  /** Lorries: open tray colour / closed box, and what's on the tray. */
+  lorryBody?: LorryBody;
+  cargo?: LorryCargo;
   livery: CarLivery;
   /** Body colour for private cars (taxis use their fleet colour). */
   color?: string;
@@ -165,7 +171,13 @@ export function plateTexture(text: string, style: 'black' | 'wy') {
   });
 }
 
-export function buildSedan(o: SedanOptions): SedanParts {
+export function buildSedan(opts: SedanOptions): SedanParts {
+  if (opts.style === 'lorry') {
+    const l = buildLorry({ color: opts.color, body: opts.lorryBody, cargo: opts.cargo, plate: opts.plate });
+    l.group.userData.vehicleKind = 'lorry';
+    return l;
+  }
+  const o = opts as SedanOptions & { style: CarStyle };
   const st = getStyle(o.style);
   const spec = st.shape.spec;
   const taxi = o.livery !== 'private';
@@ -199,7 +211,7 @@ export function buildSedan(o: SedanOptions): SedanParts {
   add(plateGeometry(o.style), plateMat);
 
   const wheels: THREE.Object3D[] = [];
-  const wg = wheelGeometry(spec.wheelR, o.style === 'prius' ? 'twin' : o.style === 'suv' ? 'five' : 'twin');
+  const wg = wheelGeometry(spec.wheelR, STYLE_CFG[o.style].wheel);
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = new THREE.Mesh(wg, paletteMaterial());
@@ -216,6 +228,7 @@ export function buildSedan(o: SedanOptions): SedanParts {
   // Driver's door info for the engine's GTA-style entry (hinged door proxy in the paint colour).
   const belt = st.shape.section(0).yB;
   group.userData.zbDoorInfo = { halfW: spec.hwMax[1][1], mat: getPaint(color), y0: 0.3, y1: belt, roof: st.shape.section(-0.4).yT - 0.06 };
+  group.userData.vehicleKind = o.style;
   return { group, wheels, detail, small, taxi, near, far };
 }
 
@@ -278,8 +291,8 @@ export function plateGeometry(style: CarStyle) {
   let g = plateGeos.get(style);
   if (g) return g;
   const spec = SPECS[style];
-  const fy = style === 'prius' ? 0.472 : style === 'suv' ? 0.53 : 0.37;
-  const ry = style === 'prius' ? 0.605 : style === 'suv' ? 0.86 : 0.63;
+  const fy = STYLE_CFG[style].plateF;
+  const ry = STYLE_CFG[style].plateR;
   const fz = spec.zMax + (spec.deform?.(spec.zMax, fy) ?? 0) + 0.012;
   const rz = spec.zMin + (spec.deform?.(spec.zMin, ry) ?? 0) - 0.012;
   const fp = new THREE.PlaneGeometry(0.52, 0.12);
@@ -305,35 +318,50 @@ export function sgPlate(seed: number, prefix?: string) {
 }
 
 export interface FleetEntry {
-  kind: 'sedan' | 'suv' | 'taxi' | 'exotic';
+  kind: 'sedan' | 'suv' | 'taxi' | 'exotic' | 'premium' | 'hatch' | 'mpv' | 'van' | 'lorry';
   opts?: SedanOptions;
   /** For exotics: the sports-car body colour. */
   color?: string;
 }
 
+const W = '#f2f3f4', BK = '#17181b', GR = '#5b6066', SV = '#b9bdc2', RD = '#8e1b1b', BL = '#1f2f4f';
+const priv = (kind: FleetEntry['kind'], style: FleetStyle, color: string, extra: Partial<SedanOptions> = {}): FleetEntry => ({ kind, opts: { style, livery: 'private', color, plate: '', plateStyle: 'black', ...extra } });
+
 /**
- * Chinatown traffic mix: mostly ComfortDelGro taxis and muted private saloons / SUVs,
- * the other taxi fleets now and then, and a rare exotic.
+ * Chinatown traffic mix from the Street View survey (taxis held at ~24% for the CBD fringe):
+ * saloons 7, premium 2, SUVs 3, hatch 1, MPVs 2, Hiace vans 2, small lorries 2 per 25, private
+ * colours white / black / grey / silver / red / blue in the surveyed proportions.
  */
 export function fleetEntry(i: number): FleetEntry {
   const pattern: FleetEntry[] = [
     { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'HIRED' } },
-    { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#f2f3f4', plate: '', plateStyle: 'black' } },
-    { kind: 'suv', opts: { style: 'suv', livery: 'private', color: '#9aa0a6', plate: '', plateStyle: 'wy' } },
+    priv('sedan', 'sedan', W),
+    priv('suv', 'suv', GR),
     { kind: 'taxi', opts: { style: 'prius', livery: 'cdg_yellow', plate: '', sign: 'TAXI' } },
-    { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#17181b', plate: '', plateStyle: 'black' } },
+    priv('van', 'van', W),
+    priv('premium', 'premium', BK),
     { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'TAXI' } },
-    { kind: 'suv', opts: { style: 'suv', livery: 'private', color: '#eceeef', plate: '', plateStyle: 'black' } },
-    { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#5b6066', plate: '', plateStyle: 'wy' } },
+    priv('sedan', 'sedan', SV),
+    priv('lorry', 'lorry', W, { lorryBody: 'green', cargo: 'pipes' }),
+    priv('mpv', 'mpv', W),
+    priv('sedan', 'sedan', BK),
     { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'BUSY' } },
-    { kind: 'sedan', opts: { style: 'sedan', livery: 'private', color: '#b9bdc2', plate: '', plateStyle: 'black' } },
+    priv('hatch', 'hatch', RD),
+    priv('suv', 'suv', W),
+    priv('sedan', 'sedan', GR),
     { kind: 'taxi', opts: { style: 'prius', livery: 'cdg_yellow', plate: '', sign: 'HIRED' } },
-    { kind: 'exotic', color: '#c1121f' },
+    priv('van', 'van', SV),
+    priv('premium', 'premium', W),
+    priv('sedan', 'sedan', RD),
+    priv('mpv', 'mpv', BK),
     { kind: 'taxi', opts: { style: 'prius', livery: 'cdg', plate: '', sign: 'TAXI' } },
-    { kind: 'suv', opts: { style: 'suv', livery: 'private', color: '#2b2f36', plate: '', plateStyle: 'black' } },
+    priv('lorry', 'lorry', W, { lorryBody: 'box' }),
+    priv('sedan', 'sedan', W),
+    priv('suv', 'suv', BL),
+    priv('sedan', 'sedan', BK),
   ];
   const e = pattern[i % pattern.length];
   if (!e.opts) return e;
   const taxiPre = ['SHA', 'SHB', 'SHC', 'SH'][i % 4];
-  return { ...e, opts: { ...e.opts, plate: sgPlate(i + 7, e.kind === 'taxi' ? taxiPre : undefined) } };
+  return { ...e, opts: { ...e.opts, plate: sgPlate(i + 7, e.kind === 'taxi' ? taxiPre : e.kind === 'lorry' ? 'GB' + 'ABCDEFGH'[i % 8] : undefined) } };
 }

@@ -15,7 +15,13 @@ function hash(n: number) {
 
 let loader: THREE.TextureLoader | null = null;
 // The big leaf atlases ship as WebP too (alpha kept, ~5x smaller than the PNG masters).
-const WEBP = new Set(['/textures/foliage/raintree_atlas.png', '/textures/foliage/shrub_atlas.png']);
+const WEBP = new Set([
+  '/textures/foliage/raintree_atlas.png',
+  '/textures/foliage/shrub_atlas.png',
+  '/textures/foliage/broadleaf_atlas.png',
+  '/textures/foliage/tembusu_atlas.png',
+  '/textures/foliage/shrubmix_atlas.png',
+]);
 function tex(url: string) {
   loader ??= new THREE.TextureLoader();
   const t = loader.load(WEBP.has(url) ? url.replace(/\.png$/, '.webp') : url);
@@ -214,6 +220,180 @@ export function buildStreetTree(seed: number, kind: 'rain' | 'angsana'): TreeGeo
   // bark gets a vertex colour too (darker at the root, like soil splash and shade)
   const bg = m(bark);
   return { bark: bg, leaves: m(cards) };
+}
+
+// ---------------------------------------------------------------- species trees
+
+/**
+ * Street-tree species seen along Chinatown's roads (Street View), each with its own silhouette:
+ *  rain     : Samanea saman, huge low dome much wider than tall, fine pale foliage, raking limbs
+ *  angsana  : Pterocarpus, tall trunk, rounded crown with drooping outer sprays
+ *  tembusu  : Fagraea, dark conical / columnar crown on a straight leader, small glossy leaves
+ *  flame    : Peltophorum (yellow flame), open flat-topped crown, fine darker foliage
+ *  seaapple : Syzygium, dense rounded dark-glossy crown on a short trunk
+ *  young    : recently planted roadside tree, slim staked trunk, narrow upright crown
+ */
+export type TreeSpecies = 'rain' | 'angsana' | 'tembusu' | 'flame' | 'seaapple' | 'young';
+
+interface SpeciesSpec {
+  H: number; // total height
+  base: number; // crown base height
+  R: number; // max crown radius
+  env: (v: number) => number; // crown radius fraction at crown height fraction v (0 base, 1 top)
+  cards: number;
+  size: [number, number];
+  up: number; // how much sprays point upward (vs outward)
+  droop: number;
+  trunkR: number;
+  leader: boolean; // straight central leader (excurrent) vs trunk splitting into limbs
+  limbs: number;
+}
+
+export const SPECIES_ATLAS: Record<TreeSpecies, { url: string; tint: string }> = {
+  rain: { url: '/textures/foliage/raintree_atlas.png', tint: '#c4cfa6' },
+  angsana: { url: '/textures/foliage/broadleaf_atlas.png', tint: '#b9c6a2' },
+  tembusu: { url: '/textures/foliage/tembusu_atlas.png', tint: '#a9b49c' },
+  flame: { url: '/textures/foliage/raintree_atlas.png', tint: '#93a77e' },
+  seaapple: { url: '/textures/foliage/broadleaf_atlas.png', tint: '#8f9f80' },
+  young: { url: '/textures/foliage/broadleaf_atlas.png', tint: '#c2cca4' },
+};
+
+const SPECIES: Record<TreeSpecies, SpeciesSpec> = {
+  rain: { H: 13.5, base: 5.2, R: 7.6, env: (v) => Math.sqrt(Math.max(0, 1 - v ** 2.2)) * (0.86 + 0.14 * Math.min(1, v * 6)), cards: 230, size: [2.3, 3.3], up: 0.9, droop: 0, trunkR: 0.42, leader: false, limbs: 5 },
+  angsana: { H: 15, base: 5.4, R: 5.6, env: (v) => Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * v)), 0.62), cards: 200, size: [2.2, 3.0], up: 0.25, droop: 0.55, trunkR: 0.36, leader: false, limbs: 4 },
+  tembusu: { H: 14, base: 2.6, R: 3.3, env: (v) => Math.pow(1 - v, 0.8) * Math.min(1, 0.45 + v * 7), cards: 190, size: [1.6, 2.3], up: 0.35, droop: 0.1, trunkR: 0.3, leader: true, limbs: 9 },
+  flame: { H: 11.5, base: 4.6, R: 5.2, env: (v) => Math.sqrt(Math.max(0, 1 - v ** 1.5)) * (0.75 + 0.25 * Math.min(1, v * 5)), cards: 160, size: [2.1, 2.9], up: 0.7, droop: 0.1, trunkR: 0.3, leader: false, limbs: 4 },
+  seaapple: { H: 8.5, base: 2.1, R: 3.3, env: (v) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + v)), 0.5), cards: 150, size: [1.7, 2.4], up: 0.45, droop: 0.15, trunkR: 0.22, leader: false, limbs: 4 },
+  young: { H: 7.2, base: 2.3, R: 1.45, env: (v) => Math.pow(Math.sin(Math.PI * (0.08 + 0.92 * v)), 0.75), cards: 70, size: [1.2, 1.7], up: 0.6, droop: 0.05, trunkR: 0.09, leader: true, limbs: 6 },
+};
+
+/** Approximate size of a species tree (for spacing / crown clearance). */
+export function speciesSize(s: TreeSpecies) {
+  return { H: SPECIES[s].H, R: SPECIES[s].R };
+}
+
+/**
+ * Procedural tree of a given species, local space (base at origin). Leaf-cluster cards are
+ * scattered through a species-shaped crown shell and wired to visible limbs, so every species
+ * reads with its own outline from far away.
+ */
+export function buildSpeciesTree(seed: number, species: TreeSpecies): TreeGeo {
+  const sp = SPECIES[species];
+  const H = sp.H * (0.92 + hash(seed + 0.5) * 0.16);
+  const base = sp.base * (0.92 + hash(seed + 1.5) * 0.16);
+  const R = sp.R * (0.9 + hash(seed + 2.5) * 0.2);
+  const CH = H - base;
+  const bark: THREE.BufferGeometry[] = [];
+  const cards: THREE.BufferGeometry[] = [];
+  const crownC = new THREE.Vector3(0, base + CH * 0.45, 0);
+  const crownS = new THREE.Vector3(R, CH * 0.55, R);
+  const shade = (p: THREE.Vector3) => {
+    const h = THREE.MathUtils.clamp((p.y - base) / CH, 0, 1);
+    const rr = Math.min(1, Math.hypot(p.x, p.z) / R);
+    return 0.38 + 0.5 * h * (0.55 + 0.45 * rr) + 0.16 * rr;
+  };
+  const shell = (theta: number, v: number, d: number) => {
+    const r = R * sp.env(v) * d;
+    return new THREE.Vector3(Math.cos(theta) * r, base + v * CH, Math.sin(theta) * r);
+  };
+  const lean = new THREE.Vector3((hash(seed + 9) - 0.5) * 0.4, 0, (hash(seed + 10) - 0.5) * 0.4);
+  // trunk: excurrent species keep a leader to near the top, the rest split where the crown starts
+  const trunkTopY = sp.leader ? base + CH * 0.86 : base * (species === 'rain' ? 0.72 : 0.88);
+  const trunkTop = new THREE.Vector3(lean.x, trunkTopY, lean.z);
+  bark.push(taperedTube([new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(lean.x * 0.25, trunkTopY * 0.5, lean.z * 0.25), trunkTop], sp.trunkR, sp.leader ? sp.trunkR * 0.25 : sp.trunkR * 0.7, 6, sp.trunkR > 0.2 ? 9 : 6));
+  if (sp.trunkR > 0.2) {
+    const flare = new THREE.CylinderGeometry(sp.trunkR * 0.85, sp.trunkR * 1.45, 0.45, 9, 1, true);
+    flare.translate(0, 0.18, 0);
+    bark.push(flare);
+  }
+  if (species === 'young') {
+    // timber stakes and ties of a recently planted tree
+    for (const a of [0.4, 0.4 + Math.PI * 0.66, 0.4 + Math.PI * 1.33]) {
+      const st = new THREE.CylinderGeometry(0.03, 0.03, 1.7, 5);
+      st.rotateZ(0.12);
+      st.rotateY(a);
+      st.translate(Math.cos(a) * 0.32, 0.8, Math.sin(a) * 0.32);
+      bark.push(st);
+    }
+  }
+  // limbs and branch tips: every leaf card hangs off one of these tips
+  const tips: { p: THREE.Vector3; theta: number; v: number }[] = [];
+  for (let i = 0; i < sp.limbs; i++) {
+    const theta = (i / sp.limbs) * Math.PI * 2 + hash(seed + i * 1.7) * 1.1;
+    if (sp.leader) {
+      // side branches spiralling up the leader, shorter towards the top
+      const v = 0.08 + 0.8 * (i + hash(seed + i * 2.3) * 0.6) / sp.limbs;
+      const from = new THREE.Vector3(lean.x * (base + v * CH) / trunkTopY, base + v * CH, lean.z * (base + v * CH) / trunkTopY);
+      const end = shell(theta, Math.min(1, v + (species === 'young' ? 0.18 : 0.04)), 0.78);
+      const mid = from.clone().lerp(end, 0.5);
+      mid.y += species === 'young' ? 0.25 : 0.1;
+      bark.push(taperedTube([from, mid, end], sp.trunkR * 0.38, 0.025, 3, 4));
+      tips.push({ p: end, theta, v });
+      tips.push({ p: from.clone().lerp(end, 0.55), theta, v });
+    } else {
+      const v1 = species === 'rain' ? 0.2 + hash(seed + i * 3.1) * 0.25 : 0.3 + hash(seed + i * 3.1) * 0.25;
+      const end = shell(theta, v1, species === 'rain' ? 0.62 : 0.5);
+      const mid = trunkTop.clone().lerp(end, 0.45);
+      mid.y += species === 'rain' ? 0.3 : 0.7;
+      bark.push(taperedTube([trunkTop.clone().add(new THREE.Vector3(0, -0.35, 0)), mid, end], sp.trunkR * 0.55, sp.trunkR * 0.22, 5, 6));
+      const subs = 3 + Math.floor(hash(seed + i * 7) * 2);
+      for (let s = 0; s < subs; s++) {
+        const st = theta + (s - (subs - 1) / 2) * (Math.PI * 2 / sp.limbs / subs) * 1.3 + (hash(seed + i * 11 + s) - 0.5) * 0.3;
+        const sv = THREE.MathUtils.clamp(v1 + 0.15 + hash(seed + i * 13 + s) * 0.55, 0, 0.95);
+        const tip = shell(st, sv, 0.82);
+        const from = s === 0 ? mid.clone() : end.clone();
+        const smid = from.clone().lerp(tip, 0.5);
+        smid.y += 0.3;
+        bark.push(taperedTube([from, smid, tip], sp.trunkR * 0.22, 0.03, 4, 5));
+        tips.push({ p: tip, theta: st, v: sv });
+        tips.push({ p: smid, theta: st, v: (sv + v1) / 2 });
+      }
+    }
+  }
+  // leaf sprays on the crown shell, each near a branch tip so nothing floats
+  let tileK = Math.floor(hash(seed) * 4);
+  const N = sp.cards;
+  for (let k = 0; k < N; k++) {
+    const h1 = hash(seed * 31 + k * 1.71), h2 = hash(seed * 7 + k * 2.37), h3 = hash(seed * 13 + k * 3.13);
+    // crown-height fraction, area-weighted by the envelope radius
+    let v = 0;
+    for (let t = 0; t < 6; t++) {
+      v = hash(seed * 3 + k * 5.1 + t * 0.77);
+      if (hash(seed * 5 + k * 1.9 + t * 1.3) < sp.env(v) * 0.9 + 0.1) break;
+    }
+    // azimuth: near a random tip's azimuth so sprays clump round limbs, leaving sky gaps
+    const tip = tips[Math.floor(h1 * tips.length)];
+    const theta = tip.theta + (h2 - 0.5) * 1.1;
+    const d = 0.62 + 0.38 * Math.sqrt(h3);
+    const p = shell(theta, v, d);
+    p.y += (h2 - 0.5) * CH * 0.08;
+    const outward = new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta));
+    const out = new THREE.Vector3(outward.x * (1 - sp.up * 0.6), sp.up + (v - 0.5) * 0.6 - sp.droop * (0.5 + h1 * 0.6), outward.z * (1 - sp.up * 0.6));
+    out.x += (h3 - 0.5) * 0.5;
+    out.z += (h1 - 0.5) * 0.5;
+    const size = sp.size[0] + (sp.size[1] - sp.size[0]) * h2;
+    // pull the card's base in so the spray grows out of the shell rather than sitting on it
+    const b = p.clone().addScaledVector(out.clone().normalize(), -size * 0.3);
+    cards.push(leafCard(b, out, size, h1 * Math.PI * 2, tileK++ % 4, crownC, crownS, shade));
+  }
+  // a closed cap for the dome species so the top reads solid from a distance
+  if (species === 'rain' || species === 'flame' || species === 'seaapple') {
+    const capN = species === 'rain' ? 30 : 18;
+    for (let k = 0; k < capN; k++) {
+      const h1 = hash(seed * 3.7 + k * 1.31), h2 = hash(seed * 5.3 + k * 2.71);
+      const a = k * 2.39996 + h1;
+      const rv = 0.6 + 0.38 * Math.sqrt((k + 0.5) / capN);
+      const p = shell(a, rv, 0.55 + 0.4 * h2);
+      const out = new THREE.Vector3(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35);
+      cards.push(leafCard(p.addScaledVector(out, -0.5), out, sp.size[1] * (0.85 + h2 * 0.2), h2 * 6.28, tileK++ % 4, crownC, crownS, shade));
+    }
+  }
+  const m = (gs: THREE.BufferGeometry[]) => {
+    const g = mergeGeometries(gs.map((x) => (x.index ? x.toNonIndexed() : x)), false)!;
+    gs.forEach((x) => x.dispose());
+    return g;
+  };
+  return { bark: m(bark), leaves: m(cards) };
 }
 
 /**

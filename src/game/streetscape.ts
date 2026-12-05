@@ -337,6 +337,9 @@ if (mk.b > 0.5) pc = cPed;
 else if (onRamp > 0.5 && dd < 0.8) pc = cDrain;
 else if (inPlaza > 0.5) pc = plazaEdge > 0.5 ? vec3(0.36, 0.35, 0.33) * (0.85 + 0.3 * cPlaza.g) : cPlaza;
 else pc = cSide;
+// Kreta Ayer Square: one uniform field of clay pavers (the pedestrian-way strokes left wavy
+// red/grey seams across the plaza)
+if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 && pw.y > 45.0 && pw.y < 125.0) pc = cPed;
 // Telok Ayer St by Thian Hock Keng: plain grey granite-concrete slabs, not brick (Street View)
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
   pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g);
@@ -456,8 +459,8 @@ export function buildStreetscape(
   // Station into an asphalt field.
   const REAL_WIDTH: Record<string, number> = { 'Neil Road': 7.4, 'Tanjong Pagar Road': 7.4 };
   roads = roads.map((r) => (r.n && REAL_WIDTH[r.n] && r.w > REAL_WIDTH[r.n] ? { ...r, w: REAL_WIDTH[r.n] } : r));
-  const PARKING_STREETS = new Set(['Telok Ayer Street', 'Amoy Street', 'Club Street', 'Gemmill Lane']);
-  const bayStrips: { p: [number, number][]; w: number; side: number }[] = [];
+  const PARKING_STREETS = new Set(['Telok Ayer Street', 'Amoy Street', 'Club Street', 'Gemmill Lane', 'Ann Siang Road', 'Keong Saik Road', 'Boon Tat Street']);
+  const bayStrips: { p: [number, number][]; w: number; side: number; inRoad?: boolean }[] = [];
   for (const r of roads) {
     if (!r.n || !PARKING_STREETS.has(r.n) || r.k === 'pedestrian' || r.p.length < 2) continue;
     for (let i = 0; i < r.p.length - 1; i++) {
@@ -476,9 +479,24 @@ export function buildStreetscape(
           clear = Math.min(clear, d);
         }
         const extra = Math.min(5.2, clear - r.w / 2 - 1.9 - 1.8); // footpath + five-foot way
+        const inset = Math.min(2.5, L * 0.15);
+        if (extra < 2.2 && (r.w >= 8.5 || ((r as { ow?: number }).ow && r.w >= 6.8)) && side === 1 && clear < 16) {
+          // no room beside the road (Ann Siang Rd): the outer 2.2 m of the wide carriageway is
+          // marked out for parallel parking instead
+          const o2 = r.w / 2 - 1.15;
+          bayStrips.push({
+            p: [
+              [ax + tx * inset + nx * o2, az + tz * inset + nz * o2],
+              [bx - tx * inset + nx * o2, bz - tz * inset + nz * o2],
+            ],
+            w: 2.2,
+            side,
+            inRoad: true,
+          });
+          continue;
+        }
         if (extra < 2.2 || clear >= 16) continue;
         const off = r.w / 2 + extra / 2 - 0.05;
-        const inset = Math.min(2.5, L * 0.15);
         bayStrips.push({
           p: [
             [ax + tx * inset + nx * off, az + tz * inset + nz * off],
@@ -490,7 +508,7 @@ export function buildStreetscape(
       }
     }
   }
-  roads = [...roads, ...bayStrips.map((b) => ({ p: b.p, w: b.w, k: 'service', n: 'parking bays' }) as RoadLike)];
+  roads = [...roads, ...bayStrips.filter((b) => !b.inRoad).map((b) => ({ p: b.p, w: b.w, k: 'service', n: 'parking bays' }) as RoadLike)];
   const carRoads = roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
   const pedRoads = roads.filter((r) => r.k === 'pedestrian' && r.p.length >= 2);
 
@@ -632,6 +650,8 @@ export function buildStreetscape(
   // ---- 3. Granite kerbs (top + chamfer + road face), dropped where another carriageway lies behind ----
   const kerbW = 0.3;
   const kerbB: { pos: number[]; nor: number[]; uv: number[] } = { pos: [], nor: [], uv: [] };
+  // main roads: LTA black-and-white painted kerb (Street View on South Bridge / Neil / New Bridge Rd)
+  const kerbBW: { pos: number[]; nor: number[]; uv: number[] } = { pos: [], nor: [], uv: [] };
   const pushQuad = (
     B: { pos: number[]; nor: number[]; uv: number[] },
     a: number[], b: number[], c: number[], d: number[], n: number[], u0: number, u1: number, v0: number, v1: number
@@ -675,13 +695,14 @@ export function buildStreetscape(
         const o0 = off(i, hw + kerbW), o1 = off(i + 1, hw + kerbW);
         const u0 = cum, u1 = cum + seg;
         const faceN = [-mnx, 0, -mnz];
+        const kB = major ? kerbBW : kerbB;
         const lo = ROAD_Y - 0.02, hi = KERB_TOP - 0.03;
-        pushQuad(kerbB, [i0[0], lo, i0[1]], [i1[0], lo, i1[1]], [i1[0], hi, i1[1]], [i0[0], hi, i0[1]], faceN, u0, u1, 0.0, 0.45);
+        pushQuad(kB, [i0[0], lo, i0[1]], [i1[0], lo, i1[1]], [i1[0], hi, i1[1]], [i0[0], hi, i0[1]], faceN, u0, u1, 0.0, 0.45);
         const chN = [-mnx * 0.7, 0.7, -mnz * 0.7];
-        pushQuad(kerbB, [i0[0], hi, i0[1]], [i1[0], hi, i1[1]], [c1[0], KERB_TOP, c1[1]], [c0[0], KERB_TOP, c0[1]], chN, u0, u1, 0.45, 0.55);
-        pushQuad(kerbB, [c0[0], KERB_TOP, c0[1]], [c1[0], KERB_TOP, c1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [0, 1, 0], u0, u1, 0.55, 1.0);
+        pushQuad(kB, [i0[0], hi, i0[1]], [i1[0], hi, i1[1]], [c1[0], KERB_TOP, c1[1]], [c0[0], KERB_TOP, c0[1]], chN, u0, u1, 0.45, 0.55);
+        pushQuad(kB, [c0[0], KERB_TOP, c0[1]], [c1[0], KERB_TOP, c1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [0, 1, 0], u0, u1, 0.55, 1.0);
         // back face down to the footpath (1.5 cm lip)
-        pushQuad(kerbB, [o0[0], PAVE_Y - 0.01, o0[1]], [o1[0], PAVE_Y - 0.01, o1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [mnx, 0, mnz], u0, u1, 0.95, 1.0);
+        pushQuad(kB, [o0[0], PAVE_Y - 0.01, o0[1]], [o1[0], PAVE_Y - 0.01, o1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [mnx, 0, mnz], u0, u1, 0.95, 1.0);
         if (i % 9 === 4) kerbRuns.push({ x: mx, z: mz, nx: mnx, nz: mnz, dx: pts[i + 1][0] - pts[i][0], dz: pts[i + 1][1] - pts[i][1], major, w: r.w });
       }
       cum += seg;
@@ -697,6 +718,18 @@ export function buildStreetscape(
   kerbMesh.receiveShadow = true;
   kerbMesh.castShadow = true;
   scene.add(kerbMesh);
+  if (kerbBW.pos.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(kerbBW.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(kerbBW.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(kerbBW.uv, 2));
+    const t = repTex(islandKerbCanvas());
+    t.repeat.set(0.5, 1); // 1 m painted blocks
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+    m.receiveShadow = m.castShadow = true;
+    m.name = 'kerbBlackWhite';
+    scene.add(m);
+  }
 
   // ---- 4. Steel drain gratings in the drain-cover strip along every major road ----
   const grateB = new FlatBucket();
@@ -851,6 +884,16 @@ export function buildStreetscape(
     const tx = (bx - ax) / L, tz = (bz - az) / L;
     const nx = -tz * b.side, nz = tx * b.side;
     const hw = b.w / 2 - 0.15;
+    if (b.w < 4.0) {
+      // too shallow for angled bays: parallel lots, 5.4 m long, end ticks and the outer line
+      for (let d = 0.3; d < L - 0.2; d += 5.4) {
+        const cx = ax + tx * d, cz = az + tz * d;
+        white.seg(cx - nx * hw, cz - nz * hw, cx + nx * hw, cz + nz * hw, 0.1, PY);
+        if (d + 5.4 < L - 0.2) bays.push({ x: cx + tx * 2.7 - nx * 0.05, z: cz + tz * 2.7 - nz * 0.05, yaw: Math.atan2(tx, tz) });
+      }
+      white.seg(ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw, 0.1, PY);
+      continue;
+    }
     for (let d = 0.5; d < L - 0.4; d += 2.5) {
       const cx = ax + tx * d, cz = az + tz * d;
       const s0x = cx - nx * hw, s0z = cz - nz * hw;

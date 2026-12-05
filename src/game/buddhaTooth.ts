@@ -153,6 +153,30 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   // ---- L1: tall ground hall ---------------------------------------------------------------
   let y = P;
   storey(W, Dm, zC, y, 7.4, 3.4, 0.36);
+  // South (Sago Lane) side, rear half: on Street View the ground storey here is a cream rendered base
+  // with red trim, opening onto the basement car-park ramp (black/white chevron kerbs either side)
+  {
+    const xs = -(W + 2) / 2 - 0.03, zr0 = zC - Dm / 2 + 1, zr1 = zC - 2;
+    const zm = zC - Dm / 2 + 5.2, mw = 6.5;
+    // cream base cladding on the podium face and up to the first stringcourse, red trim band on top
+    for (const [z0, z1] of [[zr0, zm - mw / 2], [zm + mw / 2, zr1]]) {
+      both.box('render', 0.25, 3.4, z1 - z0, xs, 0, (z0 + z1) / 2, { tint: CREAM, ao: (q) => (q.y < 0.4 ? 0.85 : 1) });
+    }
+    both.box('redLacquer', 0.35, 0.35, zr1 - zr0, xs - 0.05, 3.4, (zr0 + zr1) / 2, { tint: RED, ao: 0.85 });
+    // ramp mouth: dark void, cream lintel, red-trimmed jambs, sloping ramp deck
+    both.box('darkLacquer', 0.1, 2.9, mw, xs + 0.6, 0, zm, { tint: '#141414', ao: 0.4 });
+    for (const sz of [-1, 1]) both.box('render', 0.6, 2.9, 0.15, xs + 0.3, 0, zm + sz * (mw / 2 - 0.05), { tint: '#8c8678', ao: 0.5 });
+    both.box('render', 0.6, 0.1, mw, xs + 0.3, 2.8, zm, { tint: '#6e695f', ao: 0.4 });
+    both.box('render', 0.4, 0.5, mw + 0.6, xs, 2.9, zm, { tint: CREAM });
+    for (const sz of [-1, 1]) both.box('redLacquer', 0.45, 2.9, 0.3, xs, 0, zm + sz * (mw / 2 + 0.15), { tint: RED });
+    const ramp = new THREE.BoxGeometry(3.2, 0.12, mw - 0.4);
+    ramp.rotateZ(-0.16);
+    ramp.translate(xs + 1.4, -0.12, zm);
+    both.add('granite', ramp, { tint: '#6d6a66', ao: 0.6 });
+    // chevron hump across the mouth: alternating black and white blocks laid on the ground
+    for (let k = 0; k < 13; k++)
+      both.box(k % 2 ? 'darkLacquer' : 'render', 0.9, 0.22, mw / 13, xs - 0.45, 0, zm - mw / 2 + (k + 0.5) * (mw / 13), { tint: k % 2 ? '#1c1c1c' : '#f2f0ea' });
+  }
   // T1 skirt roof
   roof(hi, lo, both, { z: zC, ow: W + 4.6, od: Dm + 4.6, run: 3.0, y: y + 8.0, rise: 1.9, upturn: 0.8, tint: ROOF, figures: false, ridgeEnds: 'none', rafters: true, flatFaces: [2] });
   // ---- L2 ---------------------------------------------------------------------------------

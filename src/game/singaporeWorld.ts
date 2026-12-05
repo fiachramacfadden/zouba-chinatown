@@ -6,6 +6,7 @@ import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
+import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildPagodaStalls, buildRoadGreenery } from './greenery';
 import { buildLandmarks, isLandmarkSite } from './landmarks';
 
@@ -1091,7 +1092,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Towers in the play area stand on a clean procedural podium (plainBuildings, top 7.8 m +
       // parapet): their tiles inside the 3 m core are cut below 8 m (G = dark grey), which removes
       // the melted void decks, arcades and street clutter at their feet.
-      const podiums = tallKept.filter((b) => Math.hypot(b.c[0], b.c[1]) <= PLAIN_RADIUS);
+      // (out to 80 m past the play disc: the Cecil St / Robinson Rd towers face the edge streets)
+      const podiums = tallKept.filter((b) => Math.hypot(b.c[0], b.c[1]) <= PLAIN_RADIUS + 80);
       for (const b of tallKept) erasePoly(ctxT, b.p, 3.0);
       // Big complexes (Chinatown Complex, People's Park, Hong Lim) get a 4-storey shop / corridor
       // podium: their scan is rough well above street level. Tiles there are cut below 16 m.
@@ -1114,7 +1116,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         ctxT.fill();
         ctxT.stroke();
       }
-      buildPlainBuildings(scene, podiums.map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, c: b.c })));
+      buildPlainBuildings(scene, podiums.map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, s: b.s, c: b.c })));
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -1138,6 +1140,23 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         if (heroName.includes('Maxwell') || heroObj.p === buddhaRing) continue;
         if (Math.hypot(heroObj.c[0], heroObj.c[1]) <= PLAIN_RADIUS) continue; // rebuilt procedurally
         paintPoly(ctxA, heroObj.p, 2.0);
+      }
+      // Pearl's Hill (Park Crescent): the street clip used to slice the embankment into torn
+      // ribbons. A procedural retaining wall and lower bank replace the scan up to PEARLS_CLIP_T
+      // into the hill (tiles cut below 8 m there, G dark grey); beyond it the hill stays whole.
+      {
+        const hill = buildPearlsHill(scene);
+        registerBuildingPoly(hill.collide);
+        const fillRing = (ctx: CanvasRenderingContext2D, ring: [number, number][], col: string) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(toPxX(ring[0][0]), toPxY(ring[0][1]));
+          for (let i = 1; i < ring.length; i++) ctx.lineTo(toPxX(ring[i][0]), toPxY(ring[i][1]));
+          ctx.closePath();
+          ctx.fill();
+        };
+        fillRing(ctxA, pearlsHillStrip(-1.0, 60), '#ffffff');
+        fillRing(ctxT, pearlsHillStrip(-1.5, PEARLS_CLIP_T), '#555555');
       }
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;

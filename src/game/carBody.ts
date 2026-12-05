@@ -467,10 +467,14 @@ export function bake(inp: BakeInput): BakedTextures {
           sample(L.color, fx, fy, s4);
           const al = s4[3];
           if (al > 0.002) {
-            r += (s4[0] - r) * al;
-            g += (s4[1] - g) * al;
-            b += (s4[2] - b) * al;
-            a += (1 - a) * al;
+            // "over" compositing on straight colour: a texel that was bare paint (a = 0) takes the
+            // layer colour outright, not a blend with the region's placeholder rgb
+            const na = a + (1 - a) * al;
+            const kb = (a * (1 - al)) / na, kl = al / na;
+            r = r * kb + s4[0] * kl;
+            g = g * kb + s4[1] * kl;
+            b = b * kb + s4[2] * kl;
+            a = na;
             if (L.orm) {
               nearest(L.orm, fx, fy, o4);
               const k = o4[3];
@@ -493,7 +497,8 @@ export function bake(inp: BakeInput): BakedTextures {
         }
         const row = side > 0 ? j : half + j;
         const o = (row * W + iu) * 4;
-        col[o] = r * 255; col[o + 1] = g * 255; col[o + 2] = b * 255; col[o + 3] = a * 255;
+        // premultiplied, so texture filtering at paint / decal edges never pulls in the bare-paint rgb
+        col[o] = r * a * 255; col[o + 1] = g * a * 255; col[o + 2] = b * a * 255; col[o + 3] = a * 255;
         orm[o] = oc * 255; orm[o + 1] = or * 255; orm[o + 2] = om * 255; orm[o + 3] = 255;
         if (!(iu & 1) && !(row & 1)) {
           const eo = ((row >> 1) * EW + (iu >> 1)) * 4;
@@ -538,7 +543,7 @@ export function bodyMaterial(color: string, tex: BakedTextures, paint: { roughne
     clearcoatMap: tex.orm,
     clearcoatRoughness: 0.05,
     bumpMap: tex.orm,
-    bumpScale: 0.25,
+    bumpScale: 0.12,
     emissive: '#ffffff',
     emissiveMap: tex.emissive,
     emissiveIntensity: 0.0,
@@ -550,10 +555,10 @@ export function bodyMaterial(color: string, tex: BakedTextures, paint: { roughne
       '#include <map_fragment>',
       `#ifdef USE_MAP
         vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-        diffuseColor.rgb = mix( diffuseColor.rgb, sampledDiffuseColor.rgb, sampledDiffuseColor.a );
+        diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - sampledDiffuseColor.a ) + sampledDiffuseColor.rgb;
       #endif`,
     );
   };
-  m.customProgramCacheKey = () => 'zbCarBody';
+  m.customProgramCacheKey = () => 'zbCarBodyPm';
   return m;
 }

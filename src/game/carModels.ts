@@ -9,7 +9,7 @@ import {
   type BakedTextures, type BodyShape, type BodySpec, type Layer, type Orm, type Region,
 } from './carBody';
 
-export type ModelStyle = 'prius' | 'sedan' | 'suv';
+export type ModelStyle = 'prius' | 'sedan' | 'suv' | 'premium' | 'hatch' | 'mpv' | 'van' | 'cab';
 export type ModelLivery = 'cdg' | 'cdg_yellow' | 'private' | 'police';
 
 // ---------------------------------------------------------------- shared helpers
@@ -198,7 +198,134 @@ const SUV: BodySpec = {
   },
 };
 
-export const SPECS: Record<ModelStyle, BodySpec> = { prius: PRIUS, sedan: SEDAN, suv: SUV };
+// Mercedes C / E-class style executive saloon: the saloon body, a touch wider with a blunter nose.
+const PREMIUM: BodySpec = {
+  ...SEDAN,
+  hwMax: [[2.35, 0.88], [1.2, 0.915], [0, 0.92], [-1.5, 0.915], [-2.35, 0.885]],
+  planF: { zc: 1.55, n: 2.5 },
+};
+
+// Honda Vezel / HR-V class crossover hatch: short, tall glasshouse, raked tailgate.
+const HATCH: BodySpec = {
+  zMin: -2.15,
+  zMax: 2.15,
+  top: [[2.15, 0.86], [2.05, 0.92], [1.8, 0.98], [1.4, 1.03], [1.0, 1.07], [0.85, 1.09], [0.45, 1.36], [0.15, 1.54], [-0.2, 1.58], [-1.0, 1.56], [-1.6, 1.5], [-1.95, 1.38], [-2.15, 1.22]],
+  belt: [[2.15, 0.84], [2.0, 0.88], [1.7, 0.94], [1.3, 1.0], [0.9, 1.04], [0.0, 1.07], [-1.0, 1.11], [-1.6, 1.14], [-1.95, 1.12], [-2.15, 1.08]],
+  bot: [[2.15, 0.4], [1.95, 0.3], [1.7, 0.27], [0, 0.27], [-1.8, 0.29], [-2.15, 0.42]],
+  hwBelt: [[2.15, 0.74], [1.7, 0.81], [0, 0.82], [-2.15, 0.77]],
+  hwMax: [[2.15, 0.84], [1.2, 0.885], [0, 0.89], [-1.5, 0.885], [-2.15, 0.85]],
+  yMax: [[2.15, 0.66], [1.5, 0.76], [0, 0.78], [-2.15, 0.82]],
+  hwBot: [[2.15, 0.78], [0, 0.82], [-2.15, 0.78]],
+  nTop: [[2.15, 5], [1.0, 5], [0.6, 3.4], [-1.5, 3.4], [-2.15, 4]],
+  planF: { zc: 1.6, n: 2.6 },
+  planR: { zc: -1.8, n: 3.4 },
+  axles: [1.3, -1.3],
+  wheelR: 0.335,
+  archR: 0.41,
+  deform: (z, y) => {
+    if (z > 1.6) {
+      const w = Math.min(1, (z - 1.6) / 0.55) ** 1.6;
+      const d = y - 0.6;
+      return -w * (d > 0 ? 1.2 : 0.8) * d * d;
+    }
+    if (z < -1.8) {
+      const w = Math.min(1, (-1.8 - z) / 0.35) ** 1.4;
+      return w * 0.3 * Math.max(0, y - 0.9);
+    }
+    return 0;
+  },
+};
+
+// Toyota Alphard / Vellfire class MPV: tall box, short sloping nose, sliding rear doors.
+const MPV: BodySpec = {
+  zMin: -2.47,
+  zMax: 2.47,
+  top: [[2.47, 0.98], [2.38, 1.04], [2.15, 1.12], [1.8, 1.18], [1.55, 1.22], [1.2, 1.52], [0.9, 1.78], [0.6, 1.9], [0, 1.93], [-1.5, 1.92], [-2.2, 1.88], [-2.4, 1.8], [-2.47, 1.62]],
+  belt: [[2.47, 0.95], [2.3, 1.0], [2.0, 1.07], [1.6, 1.15], [1.2, 1.18], [0, 1.19], [-1.5, 1.21], [-2.2, 1.23], [-2.47, 1.2]],
+  bot: [[2.47, 0.42], [2.25, 0.32], [2.0, 0.29], [0, 0.28], [-2.1, 0.3], [-2.47, 0.42]],
+  hwBelt: [[2.47, 0.8], [2.0, 0.86], [0, 0.88], [-2.47, 0.85]],
+  hwMax: [[2.47, 0.88], [1.5, 0.92], [0, 0.925], [-2.47, 0.9]],
+  yMax: [[2.47, 0.72], [1.5, 0.8], [0, 0.82], [-2.47, 0.85]],
+  hwBot: [[2.47, 0.8], [0, 0.85], [-2.47, 0.82]],
+  nTop: [[2.47, 5], [1.6, 5], [1.0, 4], [-2.47, 4.5]],
+  planF: { zc: 1.95, n: 2.6 },
+  planR: { zc: -2.25, n: 4 },
+  axles: [1.5, -1.5],
+  wheelR: 0.35,
+  archR: 0.43,
+  deform: (z, y) => {
+    if (z > 1.95) {
+      const w = Math.min(1, (z - 1.95) / 0.52) ** 1.6;
+      const d = y - 0.66;
+      return -w * (d > 0 ? 1.0 : 0.8) * d * d;
+    }
+    if (z < -2.25) {
+      const w = Math.min(1, (-2.25 - z) / 0.22) ** 1.4;
+      return w * 0.1 * Math.max(0, y - 1.0);
+    }
+    return 0;
+  },
+};
+
+// Toyota Hiace (H200) panel van: one-box, very short nose, raked screen, flat sides.
+const VAN: BodySpec = {
+  zMin: -2.35,
+  zMax: 2.35,
+  top: [[2.35, 0.92], [2.3, 0.99], [2.15, 1.08], [1.95, 1.14], [1.75, 1.22], [1.45, 1.55], [1.15, 1.88], [0.95, 1.97], [0.5, 2.0], [-2.0, 2.0], [-2.3, 1.97], [-2.35, 1.88]],
+  belt: [[2.35, 0.9], [2.2, 0.96], [2.0, 1.03], [1.75, 1.09], [1.4, 1.12], [0, 1.14], [-2.35, 1.14]],
+  bot: [[2.35, 0.42], [2.2, 0.33], [1.9, 0.31], [0, 0.31], [-2.2, 0.33], [-2.35, 0.42]],
+  hwBelt: [[2.35, 0.74], [1.9, 0.8], [0, 0.82], [-2.35, 0.82]],
+  hwMax: [[2.35, 0.8], [1.6, 0.84], [0, 0.845], [-2.35, 0.84]],
+  yMax: [[2.35, 0.7], [1.5, 0.8], [0, 0.8], [-2.35, 0.8]],
+  hwBot: [[2.35, 0.76], [0, 0.8], [-2.35, 0.8]],
+  nTop: [[2.35, 5], [1.6, 5], [1.0, 5.5], [-2.35, 6]],
+  planF: { zc: 2.0, n: 2.4 },
+  planR: { zc: -2.22, n: 5 },
+  axles: [1.4, -1.17],
+  wheelR: 0.32,
+  archR: 0.4,
+  deform: (z, y) => {
+    if (z > 2.0) {
+      const w = Math.min(1, (z - 2.0) / 0.35) ** 1.5;
+      const d = y - 0.62;
+      return -w * 0.7 * d * d;
+    }
+    return 0;
+  },
+};
+
+// Isuzu NPR / ELF-style cab-over lorry cab (the rest of the lorry is built in lorry.ts).
+const CAB: BodySpec = {
+  zMin: -0.85,
+  zMax: 0.95,
+  top: [[0.95, 1.16], [0.93, 1.3], [0.9, 1.37], [0.86, 1.44], [0.72, 1.92], [0.62, 2.1], [0.45, 2.17], [-0.7, 2.18], [-0.82, 2.14], [-0.85, 2.06]],
+  belt: [[0.95, 1.13], [0.86, 1.3], [0.6, 1.38], [0, 1.4], [-0.85, 1.4]],
+  bot: [[0.95, 0.52], [0.85, 0.44], [0, 0.44], [-0.85, 0.46]],
+  hwBelt: [[0.95, 0.86], [0.7, 0.93], [-0.85, 0.93]],
+  hwMax: [[0.95, 0.9], [0.6, 0.95], [-0.85, 0.95]],
+  yMax: [[0.95, 0.9], [0, 0.9], [-0.85, 0.9]],
+  hwBot: [[0.95, 0.88], [0, 0.93], [-0.85, 0.93]],
+  nTop: [[0.95, 6], [-0.85, 6]],
+  planF: { zc: 0.72, n: 3.4 },
+  planR: { zc: -0.79, n: 8 },
+  axles: [0.02],
+  wheelR: 0.39,
+  archR: 0.46,
+};
+
+export const SPECS: Record<ModelStyle, BodySpec> = { prius: PRIUS, sedan: SEDAN, suv: SUV, premium: PREMIUM, hatch: HATCH, mpv: MPV, van: VAN, cab: CAB };
+
+/** Per-style trim and fascia settings. */
+export const STYLE_CFG: Record<ModelStyle, { lift: number; ty: number; tip: number; sill: number; cl: number; rearSeats: boolean; fin: boolean; rails: boolean; wheel: 'twin' | 'five' | 'steel'; plateF: number; plateR: number }> = {
+  prius: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.46, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.472, plateR: 0.605 },
+  sedan: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.37, plateR: 0.63 },
+  premium: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.37, plateR: 0.63 },
+  suv: { lift: 0.14, ty: 1.0, tip: 1.02, sill: 0.36, cl: 0.58, rearSeats: true, fin: true, rails: true, wheel: 'five', plateF: 0.53, plateR: 0.86 },
+  hatch: { lift: 0.12, ty: 1.0, tip: 0.95, sill: 0.34, cl: 0.56, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.5, plateR: 0.82 },
+  mpv: { lift: 0.18, ty: 1.08, tip: 0.85, sill: 0.36, cl: 0.62, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.55, plateR: 0.8 },
+  van: { lift: 0.3, ty: 0.9, tip: 0.4, sill: 0.38, cl: 0.7, rearSeats: false, fin: false, rails: false, wheel: 'steel', plateF: 0.62, plateR: 0.62 },
+  cab: { lift: 0.5, ty: 0.9, tip: 0.2, sill: 0.5, cl: 0.95, rearSeats: false, fin: false, rails: false, wheel: 'steel', plateF: 0.6, plateR: 0.6 },
+};
 
 /** Glazing layout per style (z boundaries of the screens, the pillar positions). */
 interface Glazing {
@@ -215,12 +342,22 @@ interface Glazing {
   dloRear: (y: number) => number;
   /** Width of the black pillar between the rear door glass and the quarter light. */
   divW?: number;
+  /** Door overrides: front door front edge, rear door (or sliding door) rear edge; no rear door. */
+  fdF?: number;
+  rdR?: number;
+  noRear?: boolean;
+  handles?: number[];
 }
 
 const GLAZING: Record<ModelStyle, Glazing> = {
   prius: { tRail: 0.225, cowl: 0.93, screenTop: 0.08, roofRear: -1.02, rearGlassEnd: -2.0, dloFront: 0.86, bPillar: -0.44, bW: 0.11, divider: -1.3, divW: 0.07, dloRear: (y) => -1.9 + (y - 1.06) * 2.4 },
   sedan: { tRail: 0.25, cowl: 0.95, screenTop: 0.02, roofRear: -0.98, rearGlassEnd: -1.62, dloFront: 0.88, bPillar: -0.38, bW: 0.1, divider: -1.12, divW: 0.04, dloRear: (y) => -1.36 + (y - 1.0) * 0.9 },
   suv: { tRail: 0.27, cowl: 0.9, screenTop: 0.18, roofRear: -1.95, rearGlassEnd: -2.22, dloFront: 0.82, bPillar: -0.36, bW: 0.11, divider: -1.18, dloRear: (y) => -1.88 + (y - 1.14) * 0.6 },
+  premium: { tRail: 0.25, cowl: 0.95, screenTop: 0.02, roofRear: -0.98, rearGlassEnd: -1.62, dloFront: 0.88, bPillar: -0.38, bW: 0.1, divider: -1.12, divW: 0.04, dloRear: (y) => -1.36 + (y - 1.0) * 0.9 },
+  hatch: { tRail: 0.27, cowl: 0.85, screenTop: 0.12, roofRear: -1.55, rearGlassEnd: -2.04, dloFront: 0.78, bPillar: -0.38, bW: 0.1, divider: -1.12, divW: 0.05, dloRear: (y) => -1.62 + (y - 1.1) * 0.9 },
+  mpv: { tRail: 0.28, cowl: 1.55, screenTop: 0.55, roofRear: -2.36, rearGlassEnd: -2.47, dloFront: 1.45, bPillar: 0.45, bW: 0.12, divider: -0.95, divW: 0.1, dloRear: () => -2.28, fdF: 1.02, rdR: -0.97 },
+  van: { tRail: 0.3, cowl: 1.75, screenTop: 1.0, roofRear: -2.24, rearGlassEnd: -2.35, dloFront: 1.55, bPillar: 0.62, bW: 0.1, divider: -0.55, dloRear: () => 0.66, fdF: 1.64, rdR: -0.55, handles: [0.82, -0.4] },
+  cab: { tRail: 0.33, cowl: 0.86, screenTop: 0.6, roofRear: -9, rearGlassEnd: -10, dloFront: 0.56, bPillar: -0.62, bW: 0.06, divider: -5, dloRear: () => -0.58, fdF: 0.64, rdR: -0.66, noRear: true, handles: [-0.45] },
 };
 
 // ---------------------------------------------------------------- regions
@@ -412,11 +549,11 @@ function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
     if (side > 0) ctx.scale(-1, 1);
     const fa = spec.axles[0], ra = spec.axles[spec.axles.length - 1];
     const archR = spec.archR;
-    const sill = (style === 'suv' ? 0.36 : 0.27);
+    const sill = STYLE_CFG[style].sill;
     // Doors: front door from behind the front arch to the B pillar; rear door to the rear arch.
-    const fdF = fa - archR - 0.06;
+    const fdF = G.fdF ?? fa - archR - 0.06;
     const fdR = G.bPillar + 0.005;
-    const rdR = G.divider - 0.02;
+    const rdR = G.rdR ?? G.divider - 0.02;
     const arch = (z0: number, z1: number, axle: number, y0: number) => {
       // shut line hugging the arch: from (z0, y0) round above the arch to (z1, sill)
       const pts: [number, number][] = [];
@@ -432,10 +569,17 @@ function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
     // B pillar seam
     gap(ctx, pass, [[fdR, belt(fdR) - 0.005], [fdR - 0.01, 0.6], [fdR, sill + 0.02]]);
     // rear door rear edge: down from the belt, round the top of the rear arch, to the sill
-    const rz = ra + archR + 0.08;
-    gap(ctx, pass, [[rdR, belt(rdR) - 0.005], [rdR + 0.01, spec.wheelR + archR + 0.12], [rz - 0.06, spec.wheelR + archR + 0.06], [rz + 0.01, spec.wheelR + 0.15], [rz + 0.02, sill + 0.02]]);
+    const rz = G.noRear ? fdR : G.rdR !== undefined ? rdR : ra + archR + 0.08;
+    if (G.noRear) {
+      // cab-over door: rear edge straight down to the step
+    } else if (G.rdR !== undefined) gap(ctx, pass, [[rdR, belt(rdR) - 0.005], [rdR + 0.01, 0.7], [rdR, sill + 0.02]]);
+    else gap(ctx, pass, [[rdR, belt(rdR) - 0.005], [rdR + 0.01, spec.wheelR + archR + 0.12], [rz - 0.06, spec.wheelR + archR + 0.06], [rz + 0.01, spec.wheelR + 0.15], [rz + 0.02, sill + 0.02]]);
     // door bottoms
     gap(ctx, pass, [[fdF + 0.01, sill + 0.02], [rz + 0.02, sill + 0.02]], false);
+    if (style === 'van' || style === 'mpv') {
+      // sliding-door track along the body side behind the rear door
+      gap(ctx, pass, [[rdR - 0.02, belt(rdR) - 0.12], [spec.zMin + 0.35, belt(rdR) - 0.12]], false, 0.007);
+    }
     // Door handles: recess shadow under each handle (the handles are 3D)
     for (const hz of handleZ(style)) {
       const hy = belt(hz) - 0.1;
@@ -451,7 +595,8 @@ function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
     }
     // Character line along the lower doors: light above, shade below
     if (pass === 'color') {
-      const cl = style === 'prius' ? (z: number) => 0.46 + (fa - z) * 0.05 : (z: number) => (style === 'suv' ? 0.58 : 0.5) + (fa - z) * 0.01;
+      const cl0 = STYLE_CFG[style].cl;
+      const cl = style === 'prius' ? (z: number) => 0.46 + (fa - z) * 0.05 : (z: number) => cl0 + (fa - z) * 0.01;
       ctx.lineWidth = 0.014;
       ctx.strokeStyle = 'rgba(255,255,255,0.22)';
       poly(ctx, [[fa - archR + 0.02, cl(fa - archR) + 0.009], [ra + archR - 0.02, cl(ra + archR) + 0.009]], false);
@@ -530,9 +675,16 @@ function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
   }, { side, defOrm: VINYL_ORM, passes: ['orm'] });
 }
 
+/** Driver's front door along the body (local z, front is +z): hinge at its front edge, length back to the B-pillar. */
+export function driverDoorSpan(style: ModelStyle) {
+  const G = GLAZING[style];
+  const front = G.fdF ?? SPECS[style].axles[0] - 0.45;
+  return { hingeZ: front, len: Math.max(0.8, front - G.bPillar) };
+}
+
 export function handleZ(style: ModelStyle) {
   const G = GLAZING[style];
-  return [G.bPillar + 0.22, G.divider + 0.2];
+  return G.handles ?? [G.bPillar + 0.22, G.divider + 0.2];
 }
 
 const SPF_NAVY = '#1c2a6b';
@@ -872,61 +1024,233 @@ function priusFascia(c: LayerCtx): Layer {
   }, { defOrm: PAINT_ORM, passes: ['orm', 'emissive'] });
 }
 
+/** German executive-saloon face: one large chrome-framed grille with twin louvres and a round
+ * star badge, and a wide lower intake with a chrome blade. */
+function germanGrille(ctx: Ctx, pass: Pass) {
+  const g: [number, number][] = [[0, 0.7], [0.36, 0.69], [0.42, 0.6], [0.4, 0.47], [0, 0.46]];
+  const outline: [number, number][] = [...g, ...g.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])];
+  smoothPath(ctx, outline);
+  if (pass === 'color') {
+    ctx.fillStyle = '#0a0b0d';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    // fine diamond mesh behind the louvres
+    ctx.fillStyle = '#2b2f34';
+    for (let y = 0.47; y < 0.7; y += 0.024) for (let x = -0.42 + ((y * 41) % 2) * 0.012; x < 0.42; x += 0.024) ctx.fillRect(x, y, 0.008, 0.008);
+    ctx.restore();
+    ctx.strokeStyle = '#dfe4e8';
+    ctx.lineWidth = 0.014;
+    smoothPath(ctx, outline);
+    ctx.stroke();
+    // twin chrome louvres
+    for (const y of [0.565, 0.6]) {
+      ctx.fillStyle = '#e3e8ec';
+      ctx.fillRect(-0.39, y, 0.78, 0.013);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(-0.39, y - 0.006, 0.78, 0.006);
+    }
+    // star badge
+    ctx.beginPath();
+    ctx.arc(0, 0.585, 0.06, 0, Math.PI * 2);
+    ctx.fillStyle = '#cfd5da';
+    ctx.fill();
+    ctx.strokeStyle = '#7c848c';
+    ctx.lineWidth = 0.006;
+    ctx.stroke();
+    ctx.strokeStyle = '#3c4249';
+    ctx.lineWidth = 0.008;
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = Math.PI / 2 + (k * Math.PI * 2) / 3;
+      ctx.moveTo(0, 0.585);
+      ctx.lineTo(Math.cos(a) * 0.05, 0.585 + Math.sin(a) * 0.05);
+    }
+    ctx.stroke();
+  } else if (pass === 'orm') {
+    ctx.fillStyle = ormStyle([0.3, 0.35, 0.6]);
+    ctx.fill();
+  }
+  // wide lower intake with a chrome blade
+  poly(ctx, [[-0.55, 0.36], [0.55, 0.36], [0.6, 0.22], [-0.6, 0.22]]);
+  fillPass(ctx, pass, '#0c0d0f', [0.3, 0.6, 0]);
+  if (pass === 'color') {
+    ctx.fillStyle = '#d5dbe0';
+    ctx.fillRect(-0.5, 0.29, 1.0, 0.012);
+  }
+}
+
+/**
+ * Van / lorry-cab face: rectangular headlamps at the corners, a full-width black grille band with
+ * chrome slats between them, and a grey bumper with the plate recess and fog lamps.
+ */
+function boxFascia(c: LayerCtx): Layer {
+  const { shape, A, style } = c;
+  const len = shape.beltLen;
+  const cab = style === 'cab';
+  const cA = A(shape.spec.zMax - (cab ? 0.12 : 0.3));
+  const y0 = cab ? 0.82 : 0.74, y1 = cab ? 1.02 : 0.95;
+  return makeLayer('belt', [0, len, 0, 2.3], 360, (ctx, pass) => {
+    // grille band
+    poly(ctx, [[-cA + 0.32, y1 + (cab ? 0.22 : 0.02)], [cA - 0.32, y1 + (cab ? 0.22 : 0.02)], [cA - 0.3, y0 + 0.02], [-cA + 0.3, y0 + 0.02]]);
+    fillPass(ctx, pass, '#121417', [0.35, 0.45, 0.1]);
+    if (pass === 'color') {
+      for (let y = y0 + 0.06; y < y1 + (cab ? 0.2 : 0.0); y += 0.05) {
+        ctx.fillStyle = '#9aa2a9';
+        ctx.fillRect(-cA + 0.34, y, 2 * cA - 0.68, 0.012);
+      }
+      ctx.fillStyle = '#d8dde1';
+      ctx.fillRect(-0.22, y1 - 0.06, 0.44, 0.05);
+      ctx.fillStyle = '#20252a';
+      text(ctx, cab ? 'ISUZU' : 'TOYOTA', 0, y1 - 0.052, 0.04, "800 $ 'Arial', sans-serif", { align: 'center', maxW: 0.4 });
+    }
+    // headlamps wrapping the corners
+    for (const s of [1, -1]) {
+      const pts: [number, number][] = [[s * (cA - 0.3), y1], [s * (cA + 0.12), y1], [s * (cA + 0.14), y0], [s * (cA - 0.3), y0]];
+      poly(ctx, pts);
+      if (pass === 'color') {
+        const g = ctx.createLinearGradient(0, y0, 0, y1);
+        g.addColorStop(0, '#3a4148');
+        g.addColorStop(0.5, '#d5dce3');
+        g.addColorStop(1, '#4a525a');
+        ctx.fillStyle = g;
+        ctx.fill();
+        for (const k of [0, 1]) {
+          const cx = s * (cA - 0.2 + k * 0.17), cy = (y0 + y1) / 2;
+          const rg = ctx.createRadialGradient(cx, cy, 0.004, cx, cy, 0.06);
+          rg.addColorStop(0, '#ffffff');
+          rg.addColorStop(0.6, '#a9b3bc');
+          rg.addColorStop(1, '#3a4148');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 0.06, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#e39a2e';
+        ctx.fillRect(s > 0 ? cA + 0.02 : -cA - 0.12, y0 + 0.01, 0.1, y1 - y0 - 0.02);
+        ctx.strokeStyle = '#15181b';
+        ctx.lineWidth = 0.01;
+        poly(ctx, pts);
+        ctx.stroke();
+      } else if (pass === 'orm') {
+        ctx.fillStyle = ormStyle(LENS_ORM);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#000';
+        ctx.fill();
+        ctx.fillStyle = '#fff6dc';
+        ctx.fillRect(s * (cA - 0.2) - 0.06, y0 + 0.02, 0.26, y1 - y0 - 0.04);
+      }
+    }
+    // bumper (grey plastic), plate recess, step / fog lamps
+    const by1 = y0 - 0.04, by0 = cab ? 0.46 : 0.36;
+    poly(ctx, [[-cA - 0.3, by1], [cA + 0.3, by1], [cA + 0.3, by0], [-cA - 0.3, by0]]);
+    fillPass(ctx, pass, cab ? '#2d3135' : '#3a3e42', [0.2, 0.7, 0]);
+    if (pass === 'color') {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(-0.3, by0 + 0.05, 0.6, by1 - by0 - 0.1);
+      for (const s of [1, -1]) {
+        ctx.fillStyle = '#c9d1d8';
+        ctx.beginPath();
+        ctx.ellipse(s * (cA - 0.05), (by0 + by1) / 2, 0.05, 0.03, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // rear: tall tail lamps at the corners (van), rear door shut lines and the handle
+    if (!cab) {
+      const R = (d: number) => len - d;
+      const rc = len - A(shape.spec.zMin + 0.12);
+      for (const s of [1, -1]) {
+        void s;
+        poly(ctx, [[R(rc - 0.02), 1.05], [R(rc + 0.14), 1.05], [R(rc + 0.14), 0.55], [R(rc - 0.02), 0.55]]);
+        if (pass === 'color') {
+          const g = ctx.createLinearGradient(0, 0.55, 0, 1.05);
+          g.addColorStop(0, '#d9822b');
+          g.addColorStop(0.3, '#b5121b');
+          g.addColorStop(1, '#7a0a10');
+          ctx.fillStyle = g;
+          ctx.fill();
+        } else if (pass === 'orm') {
+          ctx.fillStyle = ormStyle(LENS_ORM);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#6a0000';
+          ctx.fill();
+        }
+      }
+      gap(ctx, pass, [[R(rc - 0.06), 1.85], [R(rc - 0.06), 0.42]], false);
+      gap(ctx, pass, [[R(0), 1.85], [R(0), 0.42]], false);
+      if (pass === 'color') {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(R(0.28), 0.5, 0.56, 0.14);
+        ctx.fillStyle = '#26292c';
+        ctx.fillRect(R(0.12), 0.9, 0.1, 0.03);
+      }
+      poly(ctx, [[R(0), 0.42], [R(rc + 0.2), 0.42], [R(rc + 0.2), 0.3], [R(0), 0.3]]);
+      fillPass(ctx, pass, '#2b2f33', [0.2, 0.7, 0]);
+    }
+  }, { defOrm: PAINT_ORM, passes: ['orm', 'emissive'] });
+}
+
 /** Generic saloon / SUV / police fascia: slim LED headlamps, trapezoid grille, wide tails. */
 function genericFascia(c: LayerCtx): Layer {
   const { shape, A, style, livery } = c;
   const len = shape.beltLen;
   const suv = style === 'suv';
-  const lift = suv ? 0.14 : 0;
+  const cfg = STYLE_CFG[style];
+  const lift = cfg.lift;
   return makeLayer('belt', [0, len, 0, 1.6], 400, (ctx, pass) => {
     const cA = A(shape.spec.zMax - 0.35);
-    // grille
-    // slim upper grille with a chrome bar and the badge
-    poly(ctx, [[-0.34, 0.665 + lift], [0.34, 0.665 + lift], [0.39, 0.635 + lift], [-0.39, 0.635 + lift]]);
-    fillPass(ctx, pass, '#0c0d0f', [0.4, 0.4, 0]);
-    if (pass === 'color') {
-      ctx.fillStyle = '#c9d0d6';
-      ctx.fillRect(-0.36, 0.644 + lift, 0.72, 0.01);
-    }
-    // hexagonal lower grille with a chrome surround and horizontal slats (Hyundai "fluidic" face)
-    const gr: [number, number][] = [[0, 0.52 + lift], [0.25, 0.52 + lift], [0.38, 0.45 + lift], [0.36, 0.28 + lift * 0.6], [0.26, 0.2 + lift * 0.6], [0, 0.2 + lift * 0.6]];
-    const hex: [number, number][] = [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])];
-    poly(ctx, hex);
-    if (pass === 'color') {
-      ctx.fillStyle = '#0c0d0f';
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.strokeStyle = livery === 'police' ? '#353a40' : '#5b636c';
-      ctx.lineWidth = 0.01;
-      for (let y = 0.23; y < 0.52 + lift; y += 0.04) {
-        ctx.beginPath();
-        ctx.moveTo(-0.5, y + lift * 0.6);
-        ctx.lineTo(0.5, y + lift * 0.6);
-        ctx.stroke();
+    if (style === 'premium') germanGrille(ctx, pass);
+    else {
+      // grille
+      // slim upper grille with a chrome bar and the badge
+      poly(ctx, [[-0.34, 0.665 + lift], [0.34, 0.665 + lift], [0.39, 0.635 + lift], [-0.39, 0.635 + lift]]);
+      fillPass(ctx, pass, '#0c0d0f', [0.4, 0.4, 0]);
+      if (pass === 'color') {
+        ctx.fillStyle = '#c9d0d6';
+        ctx.fillRect(-0.36, 0.644 + lift, 0.72, 0.01);
       }
-      ctx.restore();
-      ctx.strokeStyle = '#d3d9de';
-      ctx.lineWidth = 0.016;
+      // hexagonal lower grille with a chrome surround and horizontal slats (Hyundai "fluidic" face)
+      const gr: [number, number][] = [[0, 0.52 + lift], [0.25, 0.52 + lift], [0.38, 0.45 + lift], [0.36, 0.28 + lift * 0.6], [0.26, 0.2 + lift * 0.6], [0, 0.2 + lift * 0.6]];
+      const hex: [number, number][] = [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])];
       poly(ctx, hex);
-      ctx.stroke();
-      // badge on the upper slot
-      ctx.beginPath();
-      ctx.ellipse(0, 0.648 + lift, 0.06, 0.03, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#d5dbe0';
-      ctx.fill();
-      ctx.strokeStyle = '#4a5058';
-      ctx.lineWidth = 0.006;
-      ctx.beginPath();
-      ctx.ellipse(0, 0.648 + lift, 0.045, 0.02, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (pass === 'orm') {
-      ctx.fillStyle = ormStyle([0.4, 0.4, 0.2]);
-      ctx.fill();
+      if (pass === 'color') {
+        ctx.fillStyle = '#0c0d0f';
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = livery === 'police' ? '#353a40' : '#5b636c';
+        ctx.lineWidth = 0.01;
+        for (let y = 0.23; y < 0.52 + lift; y += 0.04) {
+          ctx.beginPath();
+          ctx.moveTo(-0.5, y + lift * 0.6);
+          ctx.lineTo(0.5, y + lift * 0.6);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.strokeStyle = '#d3d9de';
+        ctx.lineWidth = 0.016;
+        poly(ctx, hex);
+        ctx.stroke();
+        // badge on the upper slot
+        ctx.beginPath();
+        ctx.ellipse(0, 0.648 + lift, 0.06, 0.03, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#d5dbe0';
+        ctx.fill();
+        ctx.strokeStyle = '#4a5058';
+        ctx.lineWidth = 0.006;
+        ctx.beginPath();
+        ctx.ellipse(0, 0.648 + lift, 0.045, 0.02, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (pass === 'orm') {
+        ctx.fillStyle = ormStyle([0.4, 0.4, 0.2]);
+        ctx.fill();
+      }
     }
     // headlamps: long swept units from the grille corner back along the bonnet shut line deep
     // into the fender, narrowing to a point; a small projector and a chrome reflector inside
-    const tip = A(shape.spec.zMax - 1.02);
+    const tip = A(shape.spec.zMax - cfg.tip);
     const hl: [number, number][] = [
       [0.46, 0.665 + lift], [cA - 0.1, 0.7 + lift], [cA + 0.12, 0.75 + lift], [tip, 0.84 + lift],
       [tip - 0.09, 0.8 + lift], [cA + 0.14, 0.69 + lift], [cA - 0.02, 0.62 + lift], [0.5, 0.6 + lift],
@@ -1005,7 +1329,7 @@ function genericFascia(c: LayerCtx): Layer {
     // rear: wide tail lamps wrapping the corners, boot/tailgate shut line
     const R = (d: number) => len - d;
     const rc = len - A(shape.spec.zMin + 0.3);
-    const ty = suv ? 1.0 : 0.88;
+    const ty = cfg.ty;
     const tl: [number, number][] = [[R(rc - 0.5), ty + 0.07], [R(rc + 0.25), ty + 0.07], [R(rc + 0.28), ty + 0.02], [R(rc), ty - 0.06], [R(rc - 0.5), ty - 0.04]];
     smoothPath(ctx, tl);
     if (pass === 'color') {
@@ -1094,10 +1418,12 @@ function topLayer(c: LayerCtx): Layer {
   return makeLayer('top', [-1, 1, spec.zMin, spec.zMax], 300, (ctx, pass) => {
     // bonnet shut lines along the wings and across behind the lamps
     const bz0 = G.cowl - 0.02, bz1 = spec.zMax - (style === 'prius' ? 0.3 : 0.2);
-    for (const sx of [-1, 1]) {
-      gap(ctx, pass, [[sx * 0.66, bz0], [sx * 0.69, (bz0 + bz1) / 2], [sx * 0.62, bz1 - 0.05], [sx * 0.45, bz1]]);
+    if (bz1 - bz0 > 0.25) {
+      for (const sx of [-1, 1]) {
+        gap(ctx, pass, [[sx * 0.66, bz0], [sx * 0.69, (bz0 + bz1) / 2], [sx * 0.62, bz1 - 0.05], [sx * 0.45, bz1]]);
+      }
+      gap(ctx, pass, [[-0.45, bz1], [0, bz1 + 0.04], [0.45, bz1]]);
     }
-    gap(ctx, pass, [[-0.45, bz1], [0, bz1 + 0.04], [0.45, bz1]]);
     // black scuttle panel with the wiper spindles at the base of the screen
     poly(ctx, [[-0.7, G.cowl + 0.005], [0.7, G.cowl + 0.005], [0.68, G.cowl - 0.035], [-0.68, G.cowl - 0.035]]);
     fillPass(ctx, pass, '#0d0e10', RUBBER_ORM);
@@ -1209,7 +1535,7 @@ export function getTextures(style: ModelStyle, livery: ModelLivery): BakedTextur
   const st = getStyle(style);
   const shape = st.shape;
   const c: LayerCtx = { style, livery, shape, A: shape.beltS };
-  const layers = [aoLayer(c), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
+  const layers = [aoLayer(c), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : style === 'van' || style === 'cab' ? boxFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
   const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'police';
   t = bake({ shape, width: big ? 2048 : 1024, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM });
   texSets.set(key, t);
@@ -1285,6 +1611,7 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
   const hip = belt(0) - 0.55;
   for (const sx of [-1, 1]) {
     for (const [z, rear] of [[fz, false], [rz, true]] as const) {
+      if (rear && !STYLE_CFG[style].rearSeats) continue;
       if (rear && sx > 0) {
         // rear bench as one piece
         parts.push(part(at(new THREE.BoxGeometry(1.3, 0.14, 0.5), 0, hip, z + 0.1), fabric, PAL.fabric));
@@ -1334,7 +1661,7 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
     // indicator repeater strip on the housing's outer front edge
     parts.push(part(at(new THREE.BoxGeometry(0.08, 0.012, 0.03), sx * (mx + 0.225), belt(mz) + 0.06, mz - 0.005, 0, sx * -0.5), '#e9a23b', PAL.lens));
   }
-  if (style === 'suv') {
+  if (STYLE_CFG[style].rails) {
     // roof rails, sitting on the roof edge
     const sec = shape.section(-0.6);
     const p = { x: 0, y: 0 };
@@ -1342,9 +1669,11 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
     for (const sx of [-1, 1]) parts.push(part(at(new THREE.BoxGeometry(0.035, 0.03, 1.9), sx * p.x, p.y + 0.012, -0.65), '#15171a', PAL.satin));
   }
   // shark-fin antenna
-  const fin = new THREE.ConeGeometry(0.045, 0.07, 4);
-  fin.scale(0.6, 1, 2.2);
-  parts.push(part(at(fin, 0, top(G.roofRear + 0.1) + 0.03, G.roofRear + 0.1), '#0b0c0e', PAL.gloss));
+  if (STYLE_CFG[style].fin) {
+    const fin = new THREE.ConeGeometry(0.045, 0.07, 4);
+    fin.scale(0.6, 1, 2.2);
+    parts.push(part(at(fin, 0, top(G.roofRear + 0.1) + 0.03, G.roofRear + 0.1), '#0b0c0e', PAL.gloss));
+  }
   // Prius rear spoiler underside / lip (black)
   if (style === 'prius') {
     const lipZ = spec.zMin + 0.02;
@@ -1361,7 +1690,7 @@ function buildPaintParts(style: ModelStyle, shape: BodyShape) {
   const belt = (z: number) => shape.section(z).yB;
   const parts: THREE.BufferGeometry[] = [];
   // uv of a texel on the roof centre (plain paint)
-  const u = (spec.zMax - (G.screenTop + G.roofRear) / 2) / (spec.zMax - spec.zMin);
+  const u = (spec.zMax - (G.screenTop + Math.max(G.roofRear, spec.zMin + 0.2)) / 2) / (spec.zMax - spec.zMin);
   const paintPart = (g: THREE.BufferGeometry) => {
     const out = g.index ? g.toNonIndexed() : g;
     for (const k of Object.keys(out.attributes)) if (k !== 'position' && k !== 'normal') out.deleteAttribute(k);

@@ -12,10 +12,13 @@ import { makeRoofTiles } from './shophouses';
 //  - market:  market / hawker hall, open column bays under a deep pitched roof
 //  - clan:    clan hall / association, shuttered windows, timber doors, clay-tile roof
 //  - temple:  temple / church / mosque hall, whitewash, tall openings, clay-tile roof
+//  - office:  CBD tower podium / office block: granite-clad piers, dark glazed lobby, silver
+//             curtain wall with aluminium fins (Cecil St, Cross St, Maxwell Rd)
+//  - ledge:   1960s-70s institutional block: deep coloured ledges over blue-glass ribbon windows
 // Colours are the muted Singapore palette (cream, pale grey, white, the odd washed pastel).
 
 type Ring = [number, number][];
-type Style = 'modern' | 'inst' | 'hdb' | 'market' | 'clan' | 'temple' | 'colonial';
+type Style = 'modern' | 'inst' | 'hdb' | 'market' | 'clan' | 'temple' | 'colonial' | 'office' | 'ledge';
 type Shutter = 'green' | 'dark' | 'brown';
 
 interface Look {
@@ -26,6 +29,8 @@ interface Look {
   roof?: string;
   /** storeys above the ground storey */
   floors?: number;
+  /** ledge / sun-hood colour (style 'ledge') */
+  ledge?: string;
 }
 
 // Per-building looks, matched against Google Street View (scratchpad/sv/ref), keyed by OSM centroid.
@@ -33,7 +38,7 @@ const LOOKS: [number, number, Look][] = [
   [-118, -304, { style: 'colonial', tint: '#f2f0ea', shutter: 'dark' }], // Maxwell Chambers Suites
   [-335, 8, { style: 'clan', tint: '#b0553c', roof: '#4f8a6a', floors: 0 }], // Thian Hock Keng: single-storey hall, green glazed roof
   [-366, 215, { style: 'modern', tint: '#dcdcd6' }], // Far East Square
-  [28, -117, { style: 'modern', tint: '#f1efe9' }], // Fairfield Methodist Church: curved white block, glazed bands
+  [28, -117, { style: 'ledge', tint: '#f1efe9', ledge: '#c9a24a' }], // Fairfield Methodist Church: white block, mustard ledges over blue glass
   [-315, -172, { style: 'modern', tint: '#d6d6d2' }], // The Clift
   [229, -323, { style: 'colonial', tint: '#efe2c4', shutter: 'brown' }], // Craig Place
   [250, 64, { style: 'hdb', tint: '#eeece6' }], // Keong Saik community block
@@ -281,6 +286,105 @@ function makeTextures() {
     glass(g, TW / 2 - 20, 52, 40, 52, '#7a5a3a');
   });
   T.marketUpper = T.instUpper;
+  // office curtain wall, one bay x one storey: aluminium spandrel, tinted double glazing, mullions
+  T.officeUpper = canvasTex((g) => {
+    const gr = g.createLinearGradient(0, 0, TW * 0.4, TH);
+    gr.addColorStop(0, '#8fa3ad');
+    gr.addColorStop(0.45, '#56697300');
+    gr.addColorStop(0.46, '#566973');
+    gr.addColorStop(1, '#34424a');
+    g.fillStyle = '#4f626c';
+    g.fillRect(0, 0, TW, TH);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, TW, TH);
+    // ceiling-light rows and blinds seen through the glass
+    for (let k = 0; k < 2; k++) {
+      const x0 = k * 64, r = hash(k * 3.7 + 1.3);
+      if (r < 0.45) {
+        g.fillStyle = 'rgba(206,204,196,0.55)';
+        g.fillRect(x0 + 2, 38, 60, 18 + r * 40);
+      }
+      g.fillStyle = 'rgba(240,244,236,0.35)';
+      g.fillRect(x0 + 6, 40, 52, 2);
+    }
+    g.fillStyle = 'rgba(225,236,242,0.16)';
+    g.beginPath();
+    g.moveTo(0, 60);
+    g.lineTo(50, 36);
+    g.lineTo(78, 36);
+    g.lineTo(0, 96);
+    g.fill();
+    // spandrel panel (floor slab) and its shadow line
+    g.fillStyle = '#aeb3b5';
+    g.fillRect(0, TH - 30, TW, 30);
+    g.fillStyle = '#c9cdce';
+    g.fillRect(0, TH - 30, TW, 3);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(0, TH - 27, TW, 2);
+    // mullions and transom
+    g.fillStyle = '#8b9194';
+    for (const x of [0, 63, TW - 2]) g.fillRect(x, 0, 3, TH);
+    g.fillRect(0, 30, TW, 2);
+  });
+  // double-height office lobby / retail glazing behind the granite piers
+  T.officeLobby = canvasTex((g) => {
+    g.fillStyle = '#2b3236';
+    g.fillRect(0, 0, TW, TH);
+    g.fillStyle = 'rgba(255,232,196,0.32)'; // warm lobby lighting
+    g.fillRect(4, 40, TW - 8, TH - 40);
+    g.fillStyle = 'rgba(255,240,215,0.55)';
+    for (let x = 12; x < TW; x += 26) g.fillRect(x, 34, 10, 2); // downlights
+    g.fillStyle = 'rgba(30,26,22,0.5)';
+    g.fillRect(14, TH - 34, 40, 34); // reception desk / planter silhouettes
+    g.fillRect(84, TH - 26, 30, 26);
+    const rf = g.createLinearGradient(0, 0, TW, TH);
+    rf.addColorStop(0, 'rgba(190,208,218,0.35)');
+    rf.addColorStop(0.5, 'rgba(190,208,218,0.04)');
+    rf.addColorStop(1, 'rgba(190,208,218,0.18)');
+    g.fillStyle = rf;
+    g.fillRect(0, 0, TW, TH);
+    g.fillStyle = '#4a5054';
+    g.fillRect(0, 0, TW, 26); // transom / bulkhead
+    g.fillRect(0, 26, TW, 3);
+    g.fillRect(TW / 2 - 1, 26, 3, TH - 26);
+    g.fillRect(0, 26, 3, TH);
+    g.fillRect(TW - 3, 26, 3, TH);
+  }, 4);
+  // flamed granite cladding: grey-green speckle with panel joints
+  T.granite = canvasTex((g) => {
+    for (let y = 0; y < TH; y += 2)
+      for (let x = 0; x < TW; x += 2) {
+        const v = hash(x * 1.37 + y * 9.13);
+        g.fillStyle = v < 0.5 ? '#8a8d88' : v < 0.8 ? '#9c9e98' : v < 0.95 ? '#6f736f' : '#c2c3bd';
+        g.fillRect(x, y, 2, 2);
+      }
+    g.fillStyle = 'rgba(40,40,38,0.55)';
+    for (let y = 0; y < TH; y += 36) g.fillRect(0, y, TW, 1);
+    g.fillRect(0, 0, 1, TH);
+    g.fillRect(TW / 2, 0, 1, TH);
+  }, 2);
+  // 1960s ribbon window: blue-tinted glass in slim steel frames under the ledge
+  T.ledgeUpper = canvasTex((g) => {
+    g.fillStyle = '#ecebe6';
+    g.fillRect(0, 0, TW, TH);
+    const gr = g.createLinearGradient(0, 30, 40, 120);
+    gr.addColorStop(0, '#7f9cb4');
+    gr.addColorStop(0.5, '#4d6a86');
+    gr.addColorStop(1, '#36506a');
+    g.fillStyle = gr;
+    g.fillRect(0, 34, TW, 76);
+    g.fillStyle = 'rgba(214,224,232,0.2)';
+    g.fillRect(0, 36, TW, 10);
+    g.fillStyle = 'rgba(220,214,200,0.6)';
+    g.fillRect(70, 46, 40, 60); // a blind half down
+    g.fillStyle = '#3c4246';
+    for (const x of [0, 32, 64, 96, TW - 2]) g.fillRect(x, 34, 2, 76);
+    g.fillRect(0, 34, TW, 2);
+    g.fillRect(0, 70, TW, 2);
+    g.fillRect(0, 108, TW, 2);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(0, 110, TW, 3);
+  });
   // colonial / heritage block: tall timber-louvred windows in moulded surrounds, string course
   const colonial = (shut: string) =>
     canvasTex((g) => {
@@ -526,6 +630,10 @@ function pickStyle(b: PlainBuildingInput, area: number, seed: number): Style {
   if (/temple|keong|kuil|vinayagar|mariamman|church|methodist|masjid|mosque|durgha|cathedral/.test(n)) return 'temple';
   if (/clan|kongsi|guild|association|huay kuan|会馆|公会|hall/.test(n)) return 'clan';
   if (/market|food cent|hawker|complex/.test(n)) return b.podium ? 'hdb' : 'market';
+  // CBD towers (OSM 'cbd': offices, banks, hotels, malls) stand on granite-and-glass bases, never on
+  // HDB shop podiums; so do the mid-rise office blocks named as centres / towers
+  if (b.s === 'cbd') return 'office';
+  if (/tower|cent(er|re)|plaza|point/.test(n) && area > 1200) return 'office';
   if (/school|police|station|ministry|office|centre|center|chambers|theatre|capitol|building|house|hotel/.test(n)) return 'inst';
   if (b.podium) return area > 2500 ? 'hdb' : hash(seed + 9) < 0.5 ? 'modern' : 'inst';
   const h = b.h || 12;
@@ -563,8 +671,10 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     const h = b.h || 12;
 
     // storeys
-    const GH = style === 'market' ? 5.2 : style === 'temple' ? 5.0 : 4.2;
-    const FH = style === 'modern' || style === 'hdb' ? 3.2 : 3.6;
+    const office = style === 'office';
+    // office podiums: a double-height lobby; a low tower base (under 10 m) is all lobby
+    const GH = office ? (h < 10 ? h : 5.0) : style === 'market' ? 5.2 : style === 'temple' ? 5.0 : 4.2;
+    const FH = office ? 3.9 : style === 'modern' || style === 'hdb' || style === 'ledge' ? 3.2 : 3.6;
     let floors = Math.max(0, Math.round((h - GH) / FH));
     if (style === 'market' || style === 'temple') floors = Math.min(floors, 1);
     if (b.podium) floors = Math.max(0, Math.round((h - GH) / FH));
@@ -585,7 +695,9 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     const skirt = tiled && !hip; // clay-tile eave band around a flat roof, for irregular plans
     const wallTop = hip ? top : top + PARAPET;
     const colKey = { green: 'colGreen', dark: 'colDark', brown: 'colBrown' }[look?.shutter ?? (['green', 'dark', 'brown'] as Shutter[])[Math.floor(hash(seed + 4) * 3)]];
-    const upperKey = { modern: 'modernUpper', inst: 'instUpper', hdb: 'hdbUpper', market: 'marketUpper', clan: 'clanUpper', temple: 'templeUpper', colonial: colKey }[style];
+    const upperKey = { modern: 'modernUpper', inst: 'instUpper', hdb: 'hdbUpper', market: 'marketUpper', clan: 'clanUpper', temple: 'templeUpper', colonial: colKey, office: 'officeUpper', ledge: 'ledgeUpper' }[style];
+    const ledgeCol = new THREE.Color(look?.ledge ?? '#c9a24a');
+    const alu = new THREE.Color('#b4b9bb');
 
     // walls
     let bayIndex = 0;
@@ -615,13 +727,15 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         else if (style === 'colonial') key = 'arcade';
         else if (style === 'inst') key = r < 0.35 ? 'lobby' : r < 0.6 ? SHOPS[Math.floor(hash(seed + bayIndex) * 4)] : 'instUpper';
         else if (style === 'modern') key = r < 0.3 ? 'mosaic' : SHOPS[Math.floor(hash(seed + bayIndex * 2.3) * 4)];
+        else if (office) key = 'officeLobby';
+        else if (style === 'ledge') key = r < 0.5 ? 'lobby' : 'ledgeUpper';
         else key = SHOPS[Math.floor(hash(seed + bayIndex * 3.1) * 4)];
-        if (key === 'clanUpper' || key === 'instUpper' || key === 'templeGround' || key === 'clanGround' || key === 'arcade') col = tint;
+        if (key === 'clanUpper' || key === 'instUpper' || key === 'templeGround' || key === 'clanGround' || key === 'arcade' || key === 'ledgeUpper') col = tint;
         B(key).quad(P(t0, 0), P(t0, GH), P(t1, GH), P(t1, 0), [0, 0], [0, 1], [1, 1], [1, 0], col);
       }
       // upper storeys
-      if (floors > 0) B(upperKey).quad(P(0, GH), P(0, top), P(len, top), P(len, GH), [0, 0], [0, floors], [bays, floors], [bays, 0], tint);
-      if (wallTop > top) plain.quad(P(0, top), P(0, wallTop), P(len, wallTop), P(len, top), [0, 0], [0, 1], [1, 1], [1, 0], trim);
+      if (floors > 0) B(upperKey).quad(P(0, GH), P(0, top), P(len, top), P(len, GH), [0, 0], [0, floors], [bays, floors], [bays, 0], office ? WHITE : tint);
+      if (wallTop > top) (office ? B('granite') : plain).quad(P(0, top), P(0, wallTop), P(len, wallTop), P(len, top), [0, 0], [0, 1], [1, 1], [1, 0], office ? alu : trim);
 
       // ---- relief
       const slab = (y: number, depth: number, thick: number, col: THREE.Color, t0 = 0, t1 = len) => {
@@ -632,7 +746,29 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         plain.quad(a0, a1, b1, b0, [0, 0], [1, 0], [1, 1], [0, 1], col); // top
         plain.quad(lo(a0), lo(b0), lo(b1), lo(a1), [0, 0], [0, 1], [1, 1], [1, 0], col.clone().multiplyScalar(0.8)); // soffit
       };
-      if (style !== 'market' && style !== 'temple' && style !== 'clan' && style !== 'colonial') slab(GH, 1.4, 0.18, trim); // shop canopy
+      if (style !== 'market' && style !== 'temple' && style !== 'clan' && style !== 'colonial' && !office && style !== 'ledge') slab(GH, 1.4, 0.18, trim); // shop canopy
+      if (office) {
+        // granite-clad square piers on the bay lines, standing proud of the lobby glazing
+        const gb = B('granite');
+        for (let k = 0; k <= bays; k++) {
+          const t = Math.min(len - 0.45, Math.max(0.45, k * bw));
+          const a = P(t - 0.45, 0, 0), b2 = P(t + 0.45, 0, 0), c2 = P(t + 0.45, 0, 0.55), d2 = P(t - 0.45, 0, 0.55);
+          gb.prism([[a[0], a[2]], [b2[0], b2[2]], [c2[0], c2[2]], [d2[0], d2[2]]], 0, GH, WHITE);
+        }
+        // granite band over the lobby, then aluminium fins up the curtain wall
+        slab(GH + 0.02, 0.6, 0.55, new THREE.Color('#9a9c97'));
+        if (floors > 0)
+          for (let t = 0.6; t < len - 0.3; t += 1.6) {
+            const f0 = P(t - 0.05, 0, 0), f1 = P(t + 0.05, 0, 0), f2 = P(t + 0.05, 0, 0.45), f3 = P(t - 0.05, 0, 0.45);
+            plain.prism([[f0[0], f0[2]], [f1[0], f1[2]], [f2[0], f2[2]], [f3[0], f3[2]]], GH, top, alu);
+          }
+        if (floors > 0) slab(top, 0.3, 0.2, alu); // coping
+      }
+      if (style === 'ledge') {
+        // continuous projecting ledges at every floor and over the ground storey
+        for (let f = 0; f <= floors; f++) slab(GH + f * FH + 0.02, 0.9, 0.22, ledgeCol);
+        slab(wallTop, 0.25, 0.25, trim);
+      }
       if (style === 'colonial') {
         for (let f = 0; f <= floors; f++) slab(GH + f * FH, 0.25, 0.22, trim); // string courses + cornice
       }
@@ -648,8 +784,8 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
       }
       if (style === 'hdb') for (let f = 1; f <= floors; f++) slab(GH + f * FH - FH + 0.05, 0.25, 0.25, trim);
       // street clutter on the upper storeys: thin string courses, AC condensers on brackets, downpipes
-      if (style !== 'market' && style !== 'temple' && floors > 0) {
-        if (style !== 'colonial' && style !== 'hdb') for (let f = 1; f < floors; f++) slab(GH + f * FH + 0.04, 0.07, 0.08, trim.clone().multiplyScalar(1.06));
+      if (style !== 'market' && style !== 'temple' && !office && floors > 0) {
+        if (style !== 'colonial' && style !== 'hdb' && style !== 'ledge') for (let f = 1; f < floors; f++) slab(GH + f * FH + 0.04, 0.07, 0.08, trim.clone().multiplyScalar(1.06));
         const props = B('plaster');
         for (let k = 0; k < bays; k++)
           for (let f = 0; f < floors; f++) {
@@ -672,7 +808,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
           props.prism([[d0[0] - 0.05, d0[2] - 0.05], [d0[0] + 0.05, d0[2] - 0.05], [d0[0] + 0.05, d0[2] + 0.05], [d0[0] - 0.05, d0[2] + 0.05]], 0, wallTop, new THREE.Color('#6a6e6b'));
         }
       }
-      if (style === 'inst' || b.podium) slab(top, 0.35, 0.3, trim);
+      if (!office && (style === 'inst' || b.podium)) slab(top, 0.35, 0.3, trim);
       if (style === 'market' && hip) {
         // free-standing columns along the open sides, under the eaves
         for (let k = 0; k <= bays; k++) {
@@ -776,6 +912,9 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     if (k === 'plaster') m = plasterize(std({ vertexColors: true }), { floor0: 4.2, storey: 3.4 });
     else if (k === 'roofTile') m = weatherMaterial(std({ map: makeRoofTiles(), vertexColors: true, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 });
     else if (k === 'roofFlat') m = std({ vertexColors: true });
+    else if (k === 'officeUpper' || k === 'officeLobby')
+      m = std({ map: T[k], emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'officeLobby' ? 0.22 : 0.04, roughness: k === 'officeLobby' ? 0.3 : 0.25, metalness: k === 'officeLobby' ? 0.1 : 0.35 });
+    else if (k === 'granite') m = std({ map: T[k], vertexColors: true, roughness: 0.6 });
     else if (k.startsWith('shop') || k === 'lobby' || k === 'mosaic' || k === 'marketBay')
       m = weatherMaterial(std({ map: T[k], vertexColors: true, emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'mosaic' ? 0.05 : 0.18 }), { grime: 0.4, streaks: 0 });
     else m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });

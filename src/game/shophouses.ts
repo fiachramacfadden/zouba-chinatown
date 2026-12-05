@@ -4,6 +4,7 @@ import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
+import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W } from './shopfrontArt';
 import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -458,6 +459,7 @@ export function buildShophouseLayer(
   const openShopB = new Bucket(); // interior-mapped open shopfronts (no glass)
   const tileB = new Bucket(); // Peranakan glazed tiles
   const trimB = new Bucket(); // fine plaster mouldings (architraves, sills, hoods, capitals): hidden past ~90 m
+  const brickB = new Bucket(); // exposed face-brick wall fields (surveyed units only)
   const tubeB = new Bucket(); // emissive tube lights and lamp lenses
   const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
   const potShrubs: { g: THREE.BufferGeometry; x: number; z: number }[] = []; // leaf-card shrubs in pots
@@ -1222,7 +1224,8 @@ export function buildShophouseLayer(
     for (let k = 0; k < n; k++) wins.push(inner0 + gap * (k + 1) + ww * k);
     const W2 = (a: number, b: number, ya: number, yb: number, t = 0) => {
       const [ax, az] = P(a, t), [bx, bz] = P(b, t);
-      plasterB.wall(ax, az, bx, bz, ya, yb, nx, nz);
+      if (look?.brick) brickB.wall(ax, az, bx, bz, ya, yb, nx, nz, [a / BRICK_TILE_W, ya / BRICK_TILE_H, b / BRICK_TILE_W, yb / BRICK_TILE_H]);
+      else plasterB.wall(ax, az, bx, bz, ya, yb, nx, nz);
     };
     // --- wall field with openings
     plasterB.setColor(wallC);
@@ -1859,6 +1862,7 @@ export function buildShophouseLayer(
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 240); // casts shadows
+  add(brickB, brickMaterial(), true, true, 'brick', 0, 240);
   add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
   const shopAtlas = buildInteriorAtlas(paintBackWall);
   add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 240);

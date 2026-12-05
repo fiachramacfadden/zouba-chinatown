@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROAD_Y, islandKerbTexture, type RoadLike } from './streetscape';
-import { buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
+import { addPalms, buildSpeciesTree, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
@@ -271,103 +271,412 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   add(shrubG, shrubMat, true);
 }
 
-// ---------------------------------------------------------------- trees
+// ---------------------------------------------------------------- trees + kerbside planting
 
-function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number][]) {
-  const car = o.roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
-  const main = car.filter((r) => r.k === 'primary' || r.k === 'secondary' || r.k === 'trunk');
-  const placed: { x: number; z: number; s: number; sx: number; yaw: number; v: number }[] = [];
-  const near = (x: number, z: number, r: number, pts: [number, number][]) => pts.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r);
-  const SPACING = 13;
-  for (const r of main) {
-    for (const side of [-1, 1]) {
-      for (const s of walk(r.p, SPACING, 6)) {
-        if (Math.hypot(s.x, s.z) > o.radius) continue;
-        // footpath, 1.3 m in from the kerb
-        const nx = -s.tz * side, nz = s.tx * side;
-        const off = r.w / 2 + 1.3;
-        const x = s.x + nx * off, z = s.z + nz * off;
-        // on the footpath, clear of the kerb, side streets and junction mouths
-        let bad = false;
-        for (const [dx, dz] of [[0, 0], [nx * -0.9, nz * -0.9], [nx * 2.5, nz * 2.5], [s.tx * 5, s.tz * 5], [-s.tx * 5, -s.tz * 5]])
-          if (o.onCarriageway(x + dx, z + dz)) bad = true;
-        if (bad) continue;
-        // keep shopfront doors and five-foot ways clear
-        if (o.insideBuilding(x, z, 2.4)) continue;
-        if (near(x, z, 9, o.avoid) || near(x, z, 8, o.busStops)) continue;
-        if (onOpenFrontage(x, z)) continue;
-        if (placed.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 10 * 10)) continue;
-        // crown width from the clearance to the nearest facade
-        let clear = 2.4;
-        for (const c of [3.2, 4.0, 5.0]) if (!o.insideBuilding(x, z, c)) clear = c;
-        const h = hash(x * 0.37 + z * 1.13);
-        placed.push({ x, z, s: 0.85 + h * 0.3, sx: Math.min(1.15, (clear + 0.9) / 4.6), yaw: h * 6.28, v: Math.floor(hash(h * 91) * 4) });
+// Per-street planting, from Street View along each road:
+//  - royal / Manila palms in green-railed planter beds on the narrow shopfront footpaths of New
+//    Bridge Rd, Neil Rd and Cecil St;
+//  - no street trees at all on the shophouse (five-foot way) side of South Bridge Rd and along
+//    Upper Cross St;
+//  - elsewhere, wherever the footpath is wide (kerb to facade >= ~6 m), a dense waist-to-chest
+//    high shrub belt along the kerb (mixed greens, red-leaf blocks, ixora), young staked trees in
+//    it every 6-10 m, and mature trees of mixed species behind: rain tree, angsana, tembusu,
+//    yellow flame, sea apple.
+const PALM_STREETS = new Set(['New Bridge Road', 'Neil Road', 'Cecil Street']);
+const NO_TREE_STREETS = new Set(['Upper Cross Street']);
+/** streets whose built side is continuous shophouse five-foot way: plant only where truly open */
+const SHOPHOUSE_FRONT = new Set(['South Bridge Road', 'Upper Cross Street', 'New Bridge Road', 'Tanjong Pagar Road', 'Neil Road']);
+const BIG: TreeSpecies[] = ['rain', 'angsana', 'tembusu', 'flame', 'seaapple'];
+const FY = 0.12; // footpath level
+
+interface TreeSpot { x: number; z: number; s: number; sx: number; yaw: number; sp: TreeSpecies; v: number; grate: boolean }
+
+/**
+ * Shrub belt / verge filler: merges clumps into one mesh per material per 120 m cell, so the
+ * belts cull per cell and cost a couple of draw calls per visible cell. Small, no shadows.
+ */
+class Planting {
+  private cells = new Map<string, THREE.BufferGeometry[]>();
+  private soil: THREE.BufferGeometry[] = [];
+  mats: THREE.Material[];
+  constructor() {
+    this.mats = [
+      leafCardMaterial('/textures/foliage/shrub_atlas.png', '#d6dcc8'),
+      leafCardMaterial('/textures/foliage/shrubmix_atlas.png', '#d6dcc8'),
+    ];
+  }
+  /** block types along a belt: 0 green, 1 ixora, 2 red-leaf, 3 variegated/dark */
+  clump(x: number, z: number, r: number, h: number, seed: number, kind: number, yaw: number) {
+    const mi = kind >= 2 ? 1 : 0;
+    const g = shrubClump(x, FY, z, r, h, seed, kind === 1 || kind === 2, yaw);
+    const key = `${mi}|${Math.floor(x / 120)},${Math.floor(z / 120)}`;
+    let l = this.cells.get(key);
+    if (!l) this.cells.set(key, (l = []));
+    l.push(g);
+  }
+  /** dark mulch/soil quad under a belt segment */
+  bed(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, w0: number, w1: number) {
+    const g = new THREE.BufferGeometry();
+    const y = FY + 0.012;
+    const p = [ax, y, az, bx, y, bz, bx + nx * w1, y, bz + nz * w1, ax, y, az, bx + nx * w1, y, bz + nz * w1, ax + nx * w0, y, az + nz * w0];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    this.soil.push(g);
+  }
+  /** fill a polygon (e.g. a verge from STREETS) with a dense belt; returns young-tree spots */
+  fillPoly(ring: [number, number][], seed = 0): [number, number][] {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of ring) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    }
+    const inside = (x: number, z: number) => {
+      let c = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, zi] = ring[i], [xj, zj] = ring[j];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+      }
+      return c;
+    };
+    const trees: [number, number][] = [];
+    for (let x = minX + 0.35; x < maxX; x += 0.72)
+      for (let z = minZ + 0.35; z < maxZ; z += 0.72) {
+        const h = hash(x * 3.7 + z * 1.9 + seed);
+        const px = x + (h - 0.5) * 0.35, pz = z + (hash(h * 31) - 0.5) * 0.35;
+        if (!inside(px, pz)) continue;
+        const kind = blockKind(px, pz, seed);
+        this.clump(px, pz, 0.48 + h * 0.12, blockHeight(kind, px, pz) * (0.82 + hash(h * 7) * 0.36), h * 97, kind, h * 6.28);
+      }
+    for (let x = minX + 3; x < maxX - 2; x += 8)
+      for (let z = minZ + 3; z < maxZ - 2; z += 8) {
+        const h = hash(x * 1.3 + z * 2.9 + seed);
+        const px = x + (h - 0.5) * 3, pz = z + (hash(h * 17) - 0.5) * 3;
+        if (inside(px, pz) && inside(px + 1.5, pz) && inside(px - 1.5, pz) && inside(px, pz + 1.5) && inside(px, pz - 1.5)) trees.push([px, pz]);
+      }
+    return trees;
+  }
+  flush(scene: THREE.Object3D) {
+    for (const [key, gs] of this.cells) {
+      const mi = Number(key.split('|')[0]);
+      const g = mergeGeometries(gs, false);
+      gs.forEach((x) => x.dispose());
+      if (!g) continue;
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, this.mats[mi]);
+      m.castShadow = false;
+      m.receiveShadow = true;
+      m.name = 'shrubBelt';
+      scene.add(m);
+    }
+    this.cells.clear();
+    if (this.soil.length) {
+      const g = mergeGeometries(this.soil, false);
+      this.soil.forEach((x) => x.dispose());
+      this.soil = [];
+      if (g) {
+        const m = new THREE.Mesh(
+          g,
+          new THREE.MeshStandardMaterial({ color: '#3a3026', roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+        );
+        m.receiveShadow = true;
+        m.name = 'shrubBeltSoil';
+        scene.add(m);
       }
     }
   }
+}
+
+/** planting blocks 3-8 m long along a belt, as municipal belts are planted */
+function blockKind(x: number, z: number, seed = 0) {
+  const b = hash(Math.floor((x + z * 0.7) / 5.5) * 13.1 + seed);
+  return b < 0.42 ? 0 : b < 0.6 ? 1 : b < 0.8 ? 2 : 3;
+}
+function blockHeight(kind: number, x: number, z: number) {
+  const b = hash(Math.floor((x * 0.7 + z) / 5.5) * 7.3);
+  return [0.95, 0.75, 1.15, 0.85][kind] * (0.85 + b * 0.5);
+}
+
+/** railed planter bed (palm streets): green tubular railing round a soil bed with low shrubs */
+function railedBed(rail: THREE.BufferGeometry[], P: Planting, ax: number, az: number, tx: number, tz: number, nx: number, nz: number, len: number, w: number) {
+  const yaw = Math.atan2(tx, tz);
+  const put = (gw: number, gh: number, gd: number, x: number, y: number, z: number, along: boolean) => {
+    const g = new THREE.BoxGeometry(gw, gh, gd).toNonIndexed();
+    g.rotateY(along ? yaw : yaw + Math.PI / 2);
+    g.translate(x, y, z);
+    rail.push(g);
+  };
+  const H = 0.75;
+  // long sides (kerb side and footpath side), posts every ~1.6 m
+  for (const off of [0.1, w - 0.1]) {
+    const cx = ax + tx * len / 2 + nx * off, cz = az + tz * len / 2 + nz * off;
+    put(0.05, 0.05, len, cx, FY + H, cz, true);
+    put(0.03, 0.03, len, cx, FY + H * 0.45, cz, true);
+    const n = Math.max(2, Math.round(len / 1.6));
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * len;
+      put(0.05, H, 0.05, ax + tx * t + nx * off, FY + H / 2, az + tz * t + nz * off, true);
+    }
+  }
+  for (const t of [0, len]) {
+    const cx = ax + tx * t + nx * w / 2, cz = az + tz * t + nz * w / 2;
+    put(0.05, 0.05, w - 0.2, cx, FY + H, cz, false);
+    put(0.03, 0.03, w - 0.2, cx, FY + H * 0.45, cz, false);
+  }
+  P.bed(ax, az, ax + tx * len, az + tz * len, nx, nz, w, w);
+  for (let t = 0.4; t < len - 0.3; t += 0.6)
+    for (let k = 0; k < Math.max(1, Math.round((w - 0.3) / 0.65)); k++) {
+      const off = 0.4 + k * 0.65;
+      if (off > w - 0.3) break;
+      const x = ax + tx * t + nx * off, z = az + tz * t + nz * off;
+      const h = hash(x * 2.1 + z * 3.3);
+      P.clump(x, z, 0.38 + h * 0.08, 0.55 + h * 0.3, h * 71, h < 0.3 ? 1 : h < 0.5 ? 2 : 0, h * 6.28);
+    }
+}
+
+function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number][]) {
+  const car = o.roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
+  const placed: TreeSpot[] = [];
+  const palms: [number, number, number][] = [];
+  const near = (x: number, z: number, r: number, pts: [number, number][]) => pts.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < r * r);
+  const P = new Planting();
+  const rail: THREE.BufferGeometry[] = [];
+  const PROBES = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.5, 10, 12, 14];
+  const STEP = 1.5;
+
+  for (const r of car) {
+    const main = r.k === 'primary' || r.k === 'secondary' || r.k === 'trunk';
+    const name = r.n ?? '';
+    if (NO_TREE_STREETS.has(name)) continue;
+    const palmSt = PALM_STREETS.has(name);
+    for (const side of [-1, 1]) {
+      // kerbside profile: clearance from the kerb to the first facade (or other carriageway)
+      const prof: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number; ok: boolean }[] = [];
+      for (const s of walk(r.p, STEP, 0.75)) {
+        const nx = -s.tz * side, nz = s.tx * side;
+        const kx = s.x + nx * (r.w / 2 + 0.3), kz = s.z + nz * (r.w / 2 + 0.3);
+        let ok = Math.hypot(kx, kz) < o.radius;
+        // on the footpath, not in a junction mouth / side street / driveway
+        if (ok)
+          for (const [dx, dz] of [[0, 0], [nx * 1.0, nz * 1.0], [s.tx * 4 + nx * 0.8, s.tz * 4 + nz * 0.8], [-s.tx * 4 + nx * 0.8, -s.tz * 4 + nz * 0.8]])
+            if (o.onCarriageway(kx + dx, kz + dz)) ok = false;
+        let clear = 0;
+        if (ok) {
+          clear = 16;
+          for (const d of PROBES)
+            if (o.insideBuilding(kx + nx * d, kz + nz * d, 0) || o.onCarriageway(kx + nx * d, kz + nz * d)) {
+              clear = d - 0.5;
+              break;
+            }
+        }
+        if (ok && (near(kx, kz, 12, o.busStops) || onOpenFrontage(kx + nx, kz + nz))) ok = false;
+        prof.push({ x: kx, z: kz, tx: s.tx, tz: s.tz, nx, nz, clear, ok });
+      }
+      // runs of plantable kerb
+      const minClear = palmSt ? 4.2 : SHOPHOUSE_FRONT.has(name) ? 7.0 : main ? 5.8 : 8.0;
+      let run: typeof prof = [];
+      const flushRun = () => {
+        if (run.length * STEP >= 6) plantRun(run, name, palmSt, main);
+        run = [];
+      };
+      for (const p of prof) {
+        if (p.ok && p.clear >= minClear) run.push(p);
+        else flushRun();
+      }
+      flushRun();
+    }
+  }
+
+  function plantRun(run: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number }[], name: string, palmSt: boolean, main: boolean) {
+    const len = run.length * STEP;
+    if (palmSt && run.every((p) => p.clear < 8)) {
+      // palm street with a shopfront footpath: railed beds ~6-9 m long, a palm in each
+      const bedW = 1.3;
+      for (let i = 0; i + 4 < run.length; i += 7) {
+        const a = run[i], b = run[Math.min(run.length - 1, i + 5)];
+        const l = Math.hypot(b.x - a.x, b.z - a.z);
+        if (l < 4) continue;
+        const tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
+        railedBed(rail, P, a.x, a.z, tx, tz, a.nx, a.nz, l, bedW);
+        const mx = a.x + tx * l / 2 + a.nx * bedW / 2, mz = a.z + tz * l / 2 + a.nz * bedW / 2;
+        if (!near(mx, mz, 6, o.avoid)) {
+          palms.push([mx, mz, 1.15 + hash(mx + mz) * 0.35]);
+          trunks.push([mx, mz]);
+        }
+      }
+      return;
+    }
+    // shrub belt along the kerb, width from the clearance (leave >= ~3 m of footpath)
+    const maxW = main ? (len > 30 && run.some((p) => p.clear >= 12) ? 3.6 : 2.4) : 1.8;
+    const ws = run.map((p) => THREE.MathUtils.clamp(p.clear - 3.4, 0, maxW));
+    let along = 0;
+    for (let i = 0; i < run.length - 1; i++) {
+      const a = run[i], b = run[i + 1];
+      const w0 = ws[i], w1 = ws[i + 1];
+      if (w0 < 0.9 || w1 < 0.9) continue;
+      P.bed(a.x, a.z, b.x, b.z, a.nx, a.nz, w0, w1);
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      for (along = along % 0.62; along < l; along += 0.62) {
+        const t = along / l;
+        const x0 = a.x + (b.x - a.x) * t, z0 = a.z + (b.z - a.z) * t;
+        const w = w0 + (w1 - w0) * t;
+        const rows = Math.max(1, Math.round(w / 0.7));
+        for (let k = 0; k < rows; k++) {
+          const off = (k + 0.5) * (w / rows);
+          const h = hash(x0 * 3.1 + z0 * 1.7 + k * 5.3);
+          const x = x0 + a.nx * off + (h - 0.5) * 0.25, z = z0 + a.nz * off + (hash(h * 9) - 0.5) * 0.25;
+          const kind = blockKind(x0, z0, k > rows / 2 ? 3.3 : 0);
+          // irregular top; the kerb row a touch lower, back rows taller
+          const hh = blockHeight(kind, x0, z0) * (0.8 + hash(h * 13) * 0.4) * (k === 0 ? 0.85 : 1 + 0.08 * k);
+          P.clump(x, z, 0.45 + h * 0.12, hh, h * 97 + k, kind, h * 6.28);
+        }
+      }
+      along -= l;
+    }
+    // trees: young staked trees in the belt every 6-10 m, mature trees behind where it's wide
+    let next = 2 + hash(run[0].x + run[0].z) * 3;
+    let walked = 0;
+    const runSp = BIG[Math.floor(hash(Math.round(run[0].x / 40) * 7.7 + Math.round(run[0].z / 40) * 3.1) * BIG.length)];
+    for (let i = 0; i < run.length; i++) {
+      walked += STEP;
+      if (walked < next) continue;
+      const p = run[i];
+      const w = ws[i];
+      const h = hash(p.x * 0.37 + p.z * 1.13);
+      next = walked + 6 + h * 4;
+      // mature tree where the footpath behind the belt is deep enough for its crown
+      const deep = p.clear >= 9.5 && main;
+      let sp: TreeSpecies;
+      let off: number;
+      if (deep && hash(h * 5.1) < 0.55) {
+        sp = hash(h * 3.3) < 0.6 ? runSp : BIG[Math.floor(hash(h * 8.8) * BIG.length)];
+        off = Math.min(p.clear - 2.5, w + 1.6);
+        next = walked + 11 + h * 5;
+      } else if (w >= 0.9) {
+        sp = 'young';
+        off = w * (0.4 + h * 0.2);
+      } else continue;
+      const x = p.x + p.nx * off, z = p.z + p.nz * off;
+      if (near(x, z, sp === 'young' ? 4 : 8, o.avoid)) continue;
+      if (o.insideBuilding(x, z, sp === 'young' ? 1.5 : 3)) continue;
+      if (placed.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (sp === 'young' ? 4.5 : 8) ** 2)) continue;
+      const { R } = speciesSize(sp);
+      // crown width from the clearance to the nearest facade
+      let clear = 1.5;
+      for (const c of [2.5, 3.5, 4.5, 5.5, 7]) if (!o.insideBuilding(x, z, c)) clear = c;
+      placed.push({ x, z, s: 0.85 + h * 0.3, sx: Math.min(1.1, Math.max(0.55, (clear + 1.2) / R)), yaw: h * 6.28, sp, v: Math.floor(hash(h * 91) * 2), grate: sp !== 'young' });
+    }
+  }
+
+  P.flush(scene);
+  if (rail.length) {
+    const g = mergeGeometries(rail, false);
+    rail.forEach((x) => x.dispose());
+    if (g) {
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#2b5a3a', roughness: 0.45, metalness: 0.35 }));
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.name = 'planterRails';
+      scene.add(m);
+    }
+  }
+  if (palms.length) addPalms(scene, palms, FY, 'streetPalms');
   if (!placed.length) return;
-  const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#b8c8a4');
-  const grateMat = new THREE.MeshStandardMaterial({
-    map: canvasTex(64, 64, (ctx) => {
-      ctx.fillStyle = '#9a958c';
-      ctx.fillRect(0, 0, 64, 64);
-      ctx.fillStyle = '#2a2826';
-      ctx.fillRect(6, 6, 52, 52);
-      ctx.fillStyle = '#4a4540';
-      for (let i = 10; i < 56; i += 6) ctx.fillRect(i, 8, 2, 48);
-      ctx.fillStyle = '#1e1b18';
-      ctx.beginPath();
-      ctx.arc(32, 32, 9, 0, Math.PI * 2);
-      ctx.fill();
-    }),
-    roughness: 0.8,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  // three rain-tree variants and one angsana
-  const variants = [
-    buildStreetTree(3, 'rain'),
-    buildStreetTree(20, 'rain'),
-    buildStreetTree(37, 'rain'),
-    buildStreetTree(54, 'angsana'),
-  ];
   const mat = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  for (let v = 0; v < variants.length; v++) {
-    const list = placed.filter((p) => p.v === v);
-    if (!list.length) continue;
-    const parts: [THREE.BufferGeometry, THREE.Material, boolean][] = [
-      [variants[v].bark, o.barkMat, true],
-      [variants[v].leaves, leafMat, true],
-    ];
-    for (const [g, m, cast] of parts) {
-      const im = new THREE.InstancedMesh(g, m, list.length);
-      list.forEach((p, i) => {
-        q.setFromAxisAngle(up, p.yaw);
-        mat.compose(new THREE.Vector3(p.x, 0.12, p.z), q, new THREE.Vector3(p.s * p.sx, p.s, p.s * p.sx));
-        im.setMatrixAt(i, mat);
+  const species = [...new Set(placed.map((p) => p.sp))];
+  for (const sp of species) {
+    const atl = SPECIES_ATLAS[sp];
+    const leafMat = leafCardMaterial(atl.url, atl.tint);
+    const nVar = sp === 'young' || sp === 'rain' ? 2 : 1;
+    for (let v = 0; v < nVar; v++) {
+      const list = placed.filter((p) => p.sp === sp && p.v % nVar === v);
+      if (!list.length) continue;
+      const geo = buildSpeciesTree(3 + v * 17 + BIG.indexOf(sp) * 5, sp);
+      const parts: [THREE.BufferGeometry, THREE.Material][] = [
+        [geo.bark, o.barkMat],
+        [geo.leaves, leafMat],
+      ];
+      for (const [g, m] of parts) {
+        const im = new THREE.InstancedMesh(g, m, list.length);
+        list.forEach((p, i) => {
+          q.setFromAxisAngle(up, p.yaw);
+          mat.compose(new THREE.Vector3(p.x, FY, p.z), q, new THREE.Vector3(p.s * p.sx, p.s, p.s * p.sx));
+          im.setMatrixAt(i, mat);
+        });
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        im.name = 'roadsideTrees';
+        scene.add(im);
+      }
+    }
+  }
+  for (const p of placed) trunks.push([p.x, p.z]);
+  const gr = placed.filter((p) => p.grate);
+  if (gr.length) {
+    const grateMat = new THREE.MeshStandardMaterial({
+      map: canvasTex(64, 64, (ctx) => {
+        ctx.fillStyle = '#9a958c';
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillStyle = '#2a2826';
+        ctx.fillRect(6, 6, 52, 52);
+        ctx.fillStyle = '#4a4540';
+        for (let i = 10; i < 56; i += 6) ctx.fillRect(i, 8, 2, 48);
+        ctx.fillStyle = '#1e1b18';
+        ctx.beginPath();
+        ctx.arc(32, 32, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }),
+      roughness: 0.8,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const grate = new THREE.PlaneGeometry(1.5, 1.5);
+    grate.rotateX(-Math.PI / 2);
+    const gi = new THREE.InstancedMesh(grate, grateMat, gr.length);
+    gr.forEach((p, i) => {
+      mat.makeRotationY(p.yaw);
+      mat.setPosition(p.x, FY + 0.005, p.z);
+      gi.setMatrixAt(i, mat);
+    });
+    gi.receiveShadow = true;
+    gi.computeBoundingSphere();
+    gi.name = 'treeGrates';
+    scene.add(gi);
+  }
+}
+
+/**
+ * Planting for verge / island polygons defined elsewhere (STREETS): dense mixed shrub belt over
+ * the whole polygon, with young trees about every 8 m. Returns the tree trunk positions.
+ */
+export function plantVerges(scene: THREE.Object3D, polys: [number, number][][], barkMat: THREE.Material): [number, number][] {
+  const P = new Planting();
+  const spots: [number, number][] = [];
+  polys.forEach((ring, i) => spots.push(...P.fillPoly(ring, i * 1.37)));
+  P.flush(scene);
+  if (spots.length) {
+    const atl = SPECIES_ATLAS.young;
+    const leafMat = leafCardMaterial(atl.url, atl.tint);
+    const geo = buildSpeciesTree(41, 'young');
+    const mat = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    for (const [g, m] of [[geo.bark, barkMat], [geo.leaves, leafMat]] as [THREE.BufferGeometry, THREE.Material][]) {
+      const im = new THREE.InstancedMesh(g, m, spots.length);
+      spots.forEach(([x, z], k) => {
+        const h = hash(x * 0.37 + z * 1.13);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h * 6.28);
+        im.setMatrixAt(k, mat.compose(new THREE.Vector3(x, FY, z), q, new THREE.Vector3(0.85 + h * 0.3, 0.85 + h * 0.3, 0.85 + h * 0.3)));
       });
-      im.castShadow = cast;
+      im.castShadow = true;
       im.receiveShadow = true;
       im.computeBoundingSphere();
-      im.name = 'roadsideTrees';
+      im.name = 'vergeTrees';
       scene.add(im);
     }
   }
-  const grate = new THREE.PlaneGeometry(1.5, 1.5);
-  grate.rotateX(-Math.PI / 2);
-  const gi = new THREE.InstancedMesh(grate, grateMat, placed.length);
-  placed.forEach((p, i) => {
-    mat.makeRotationY(p.yaw);
-    mat.setPosition(p.x, 0.125, p.z);
-    gi.setMatrixAt(i, mat);
-    trunks.push([p.x, p.z]);
-  });
-  gi.receiveShadow = true;
-  gi.computeBoundingSphere();
-  scene.add(gi);
+  return spots;
 }
 
 export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): GreeneryResult {

@@ -32,6 +32,8 @@ import { progression } from './progression';
 import { gameEvents } from './gameEvents';
 import { ChaosSystem, type ChaosPerson } from './chaos';
 import { buildSedan, fleetEntry, setCarLamps } from './sedan';
+import { driverDoorSpan as modelDoorSpan } from './carModels';
+import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import type { Attire } from './maxwellHall';
 import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
@@ -1323,12 +1325,7 @@ export class GameEngine {
         return { carGroup, wheels };
       };
 
-      const buildFleetCar = (opts: Parameters<typeof buildSedan>[0]) => {
-        const p = buildSedan(opts);
-        p.group.add(this.makeSoftShadow(2.3, 4.9, 0.7));
-        this.carLods.push({ group: p.group, detail: p.detail, small: p.small, near: p.near, far: p.far, level: 0 });
-        return { carGroup: p.group, wheels: p.wheels, taxi: p.taxi };
-      };
+      const buildFleetCar = (opts: Parameters<typeof buildSedan>[0]) => this.buildFleetCar(opts);
 
       for (const inst of this.spots) {
         if (inst.spot.kind !== 'vehicle') continue;
@@ -1875,8 +1872,8 @@ export class GameEngine {
       spot: {
         id,
         kind: 'vehicle',
-        name: isTaxi ? 'Taxi' : 'Car',
-        cnName: isTaxi ? '德士' : '车',
+        name: isTaxi ? 'Taxi' : tv.group.userData.fleetStyle === 'lorry' ? 'Lorry' : 'Car',
+        cnName: isTaxi ? '德士' : tv.group.userData.fleetStyle === 'lorry' ? '罗里' : '车',
         lat: 0,
         lng: 0,
         heading: tv.group.rotation.y,
@@ -1919,9 +1916,9 @@ export class GameEngine {
     };
     this.spots.forEach((inst, i) => {
       if (inst.spot.kind !== 'vehicle' || !inst.vehicleState) return;
-      consider('spot', i, inst.vehicleState.group, inst.bus ? inst.bus.halfWid : 0.95, inst.bus ? inst.bus.halfLen : 2.3, inst);
+      consider('spot', i, inst.vehicleState.group, inst.bus ? inst.bus.halfWid : 0.95, inst.bus ? inst.bus.halfLen : (inst.vehicleState.group.userData.halfLen as number | undefined) ?? 2.3, inst);
     });
-    this.trafficVehicles.forEach((tv, i) => consider('traffic', i, tv.group, 0.95, 2.3, undefined, tv.v ?? 0));
+    this.trafficVehicles.forEach((tv, i) => consider('traffic', i, tv.group, 0.95, (tv.group.userData.halfLen as number | undefined) ?? 2.3, undefined, tv.v ?? 0));
     this.transitBuses.forEach((b, i) => consider('bus', i, b.group, b.halfWid, b.halfLen, undefined, b.v ?? 0));
     if (this.chaos) this.chaos.copGroups().forEach((g, i) => consider('cop', i, g, 0.95, 2.4, undefined, 4));
     return best;
@@ -2138,7 +2135,7 @@ export class GameEngine {
     d.car = tv;
     tv.driver = d;
     tv.group.add(d.model);
-    d.model.position.copy(DRIVER_SEAT);
+    d.model.position.copy((tv.group.userData.zbDoorInfo?.seat as THREE.Vector3 | undefined) ?? DRIVER_SEAT);
     d.model.rotation.set(0, 0, 0);
     d.model.visible = true;
   }
@@ -2305,6 +2302,47 @@ export class GameEngine {
   }
 
   /** Dev/testing: claim the nearest occupied traffic car, then take it ('enter') or get refused ('refuse'). */
+  /** A fleet vehicle (saloon, taxi, van, lorry...) with its driver's door described for the entry sequence. */
+  private buildFleetCar(opts: Parameters<typeof buildSedan>[0]) {
+    const p = buildSedan(opts);
+    // Driver's door per body: cab-over lorries and vans have it above / ahead of the front wheel.
+    const lorry = (opts.style as string) === 'lorry';
+    const span = modelDoorSpan(lorry ? 'cab' : (opts.style as Parameters<typeof modelDoorSpan>[0]));
+    if (lorry) span.hingeZ += LORRY_CAB_Z;
+    p.group.userData.fleetStyle = opts.style;
+    const di = p.group.userData.zbDoorInfo as Record<string, unknown> | undefined;
+    if (di) {
+      Object.assign(di, span);
+      // Cab-over seats sit high and forward, just behind the door.
+      if (lorry || opts.style === 'van') di.seat = new THREE.Vector3(-0.38, lorry ? -0.05 : -0.3, span.hingeZ - 0.75);
+    }
+    p.group.add(this.makeSoftShadow(2.3, 4.9, 0.7));
+    this.carLods.push({ group: p.group, detail: p.detail, small: p.small, near: p.near, far: p.far, level: 0 });
+    return { carGroup: p.group, wheels: p.wheels, taxi: p.taxi };
+  }
+
+  /** Dev/testing: rebuild the nearest traffic vehicle as the given fleet style (e.g. 'hatch', 'lorry'). */
+  public debugTrafficStyle(style: string) {
+    const cp = this.playerPos;
+    const tv = [...this.trafficVehicles]
+      .filter((t) => !t.taxi)
+      .sort((a, b) => Math.hypot(a.group.position.x - cp.x, a.group.position.z - cp.z) - Math.hypot(b.group.position.x - cp.x, b.group.position.z - cp.z))[0];
+    if (!tv) return 'no traffic';
+    const d = tv.driver;
+    if (d) this.detachDriver(d);
+    const old = tv.group;
+    const built = this.buildFleetCar({ style, livery: 'private', plate: 'SGX 1234A', color: '#c8ccd2' } as Parameters<typeof buildSedan>[0]);
+    built.carGroup.position.copy(old.position);
+    built.carGroup.rotation.y = old.rotation.y;
+    this.scene.add(built.carGroup);
+    old.removeFromParent();
+    this.carLods = this.carLods.filter((l) => l.group !== old);
+    tv.group = built.carGroup;
+    tv.wheels = built.wheels;
+    if (d) this.attachDriver(d, tv);
+    return style;
+  }
+
   public debugCarjack(mode: 'enter' | 'refuse' | 'claim' = 'enter') {
     if (this.activeVehicle) this.exitVehicle();
     const cp = this.playerPos;
@@ -2684,7 +2722,7 @@ export class GameEngine {
     const local = g.worldToLocal(from.clone());
     if (local.x > -door.halfW) {
       // Kerb / passenger side or in front/behind: jog round the nearer end of the car to the driver's side.
-      const hl = (inst.bus?.halfLen ?? 2.35) + 0.8;
+      const hl = (inst.bus?.halfLen ?? (g.userData.halfLen as number | undefined) ?? 2.35) + 0.8;
       const zc = local.z >= 0 ? hl : -hl;
       const wx = door.halfW + 0.7;
       if (local.x > -wx * 0.5) route.push(g.localToWorld(new THREE.Vector3(Math.max(local.x, wx), 0, zc)));

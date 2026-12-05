@@ -47,6 +47,7 @@ const SITE_CENTRES: [number, number][] = [
   [-305.1, -74.3], // Masjid Al-Abrar
   [-372.8, 53.0], // Nagore Dargah
   [-365.9, 215.2], // Far East Square
+  [219.5, 347.0], // People's Park Complex
 ];
 const disabled = () => typeof window !== 'undefined' && !!(window as any).__zbTune?.noLandmarks;
 export function isLandmarkSite(cx: number, cz: number): boolean {

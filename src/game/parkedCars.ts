@@ -3,7 +3,7 @@ import { getBodyMaterial, getStyle } from './carModels';
 import { buildSedan, sgPlate, type CarStyle } from './sedan';
 import { queueStaticCollider } from './busStop';
 
-// Static parked cars in the kerbside bays (Telok Ayer / Amoy / Club St, Street View): about 65% of
+// Static parked cars in the kerbside bays (Telok Ayer / Amoy / Club St, Street View): about 78% of
 // bays taken, Singapore's real colour mix (white, silver, grey, black; the odd dark blue or red),
 // black plates. Far away every car is the coarse body only, instanced per style and colour (a
 // dozen draw calls for the lot); within ~14 m of the camera a car swaps to the full detailed model.
@@ -45,7 +45,7 @@ function pick<T>(list: [T, number][], h: number): T {
 const NEAR_IN = 14;
 const NEAR_OUT = 18;
 
-export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], y: number, occupancy = 0.65) {
+export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], y: number, occupancy = 0.78) {
   type Car = { bay: ParkingBay; style: CarStyle; color: string; key: string; idx: number; near: THREE.Group | null; on: boolean; seed: number };
   const cars: Car[] = [];
   bays.forEach((b, i) => {
