@@ -1005,7 +1005,7 @@ export function buildStreetscape(
           acc = 0;
           const sd = col++ % 2 ? 1 : -1;
           const cx = x0 + nx * 3.4 * sd, cz = z0 + nz * 3.4 * sd;
-          const cg = new THREE.BoxGeometry(0.55, 8.6, 0.55);
+          const cg = new THREE.BoxGeometry(1.0, 8.6, 1.0);
           cg.translate(cx, PAVE_Y + 4.3, cz);
           frame.push(cg);
           // tree-like raking struts to the roof
@@ -1019,12 +1019,48 @@ export function buildStreetscape(
           }
         }
       }
+      // dark-grey composite decking laid over the covered stretch
+      {
+        const dc = canvas(128, 256);
+        dc.ctx.fillStyle = '#2b2c2e';
+        dc.ctx.fillRect(0, 0, 128, 256);
+        for (let i = 0; i < 8; i++) {
+          const v = 52 + Math.round(hash(i * 7.3) * 14);
+          dc.ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
+          dc.ctx.fillRect(i * 16 + 1, 0, 14, 256);
+        }
+        const dt = repTex(dc.c);
+        const vs: number[] = [];
+        const uvs: number[] = [];
+        const dw = 3.6;
+        let run = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x0, z0] = pts[i];
+          const [x1, z1] = pts[i + 1];
+          const L = Math.hypot(x1 - x0, z1 - z0);
+          const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
+          const y = PAVE_Y + 0.012;
+          const a0 = [x0 - nx * dw, y, z0 - nz * dw], b0 = [x0 + nx * dw, y, z0 + nz * dw];
+          const a1 = [x1 - nx * dw, y, z1 - nz * dw], b1 = [x1 + nx * dw, y, z1 + nz * dw];
+          vs.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1);
+          const u0 = run / 2, u1 = (run + L) / 2;
+          uvs.push(0, u0, (dw * 2) / 2, u0, (dw * 2) / 2, u1, 0, u0, (dw * 2) / 2, u1, 0, u1);
+          run += L;
+        }
+        const dg = new THREE.BufferGeometry();
+        dg.setAttribute('position', new THREE.Float32BufferAttribute(vs, 3));
+        dg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        dg.computeVertexNormals();
+        const dm = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: dt, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+        dm.receiveShadow = true;
+        scene.add(dm);
+      }
       const fm = new THREE.Mesh(mergeGeometries(frame, false), new THREE.MeshStandardMaterial({ color: '#f1f2f0', roughness: 0.5, metalness: 0.2 }));
       fm.castShadow = true;
       scene.add(fm);
       const gm = new THREE.Mesh(
         mergeGeometries(glass, false),
-        new THREE.MeshStandardMaterial({ color: '#dceef2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshStandardMaterial({ color: '#dceef2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
       );
       scene.add(gm);
     }

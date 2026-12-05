@@ -1610,10 +1610,31 @@ function buildMaxwellExterior(
       const mm = axis === 'x' ? mat4(cx, y0 + H + 1.33 + sw / 8, cz + out * 0.13 * f, 0, f > 0 === out > 0 ? 0 : Math.PI, 0) : mat4(cx + out * 0.13 * f, y0 + H + 1.33 + sw / 8, cz, 0, f > 0 === out > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
       B.add(signMat, pg, mm);
     }
-    B.add(plinthMat, new THREE.BoxGeometry(axis === 'x' ? sw + 0.1 : 0.22, sw / 4 + 0.1, axis === 'x' ? 0.22 : sw + 0.1), at(0, y0 + H + 1.33 + sw / 8, 0));
+    B.add(plinthMat, new THREE.BoxGeometry(sw + 0.1, sw / 4 + 0.1, 0.22), at(0, y0 + H + 1.33 + sw / 8, 0));
   };
   gateway(0, halfLen + 8.6, 'x', 11.6, 0.0, 1); // NW forecourt, at the foot of the main steps
-  gateway(24.6, 0, 'z', 7.4, 0.0, 1); // Maxwell Rd side entrance
+  gateway(24.6, 0, 'z', 5.2, 0.0, 1); // Maxwell Rd side entrance
+  // red-brick path from the side gateway out to the Maxwell Rd footpath
+  {
+    const brick = canvasTex(256, 256, (g) => {
+      g.fillStyle = '#6e3b2c';
+      g.fillRect(0, 0, 256, 256);
+      const rr = rand(17);
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 4; x++) {
+          const v = rr() * 26 - 13;
+          g.fillStyle = `rgb(${158 + v},${78 + v * 0.5},${58 + v * 0.4})`;
+          g.fillRect(x * 64 + ((y % 2) * 32) + 2, y * 32 + 2, 60, 28);
+          g.fillRect(x * 64 + ((y % 2) * 32) - 254, y * 32 + 2, 60, 28);
+        }
+    });
+    const bm = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    const g = new THREE.PlaneGeometry(10.5, 7.0);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (10.5 / 2.0), uv.getY(i) * (7.0 / 2.0));
+    g.rotateX(-Math.PI / 2);
+    B.add(bm, g, mat4(28.6, 0.16, 0));
+  }
   gateway(0, -halfLen - 1.8, 'x', 6.0, F, -1); // back entrance, on the platform edge
 
   // ---- lawn planters, hedges, ixora and palms ----

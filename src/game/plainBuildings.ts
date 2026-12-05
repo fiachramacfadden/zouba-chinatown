@@ -23,12 +23,14 @@ interface Look {
   shutter?: Shutter;
   /** roof tile colour (Chinese temples: green glaze) */
   roof?: string;
+  /** storeys above the ground storey */
+  floors?: number;
 }
 
 // Per-building looks, matched against Google Street View (scratchpad/sv/ref), keyed by OSM centroid.
 const LOOKS: [number, number, Look][] = [
   [-118, -304, { style: 'colonial', tint: '#f2f0ea', shutter: 'dark' }], // Maxwell Chambers Suites
-  [-335, 8, { style: 'temple', tint: '#e8d7c3', roof: '#4f8a6a' }], // Thian Hock Keng
+  [-335, 8, { style: 'clan', tint: '#b0553c', roof: '#4f8a6a', floors: 0 }], // Thian Hock Keng: single-storey hall, green glazed roof
   [-366, 215, { style: 'modern', tint: '#dcdcd6' }], // Far East Square
   [-315, -172, { style: 'modern', tint: '#d6d6d2' }], // The Clift
   [229, -323, { style: 'colonial', tint: '#efe2c4', shutter: 'brown' }], // Craig Place
@@ -55,7 +57,7 @@ const LOOKS: [number, number, Look][] = [
   [-305, -74, { style: 'temple', tint: '#f3f1ea', roof: '#8f9a92' }], // Masjid Al-Abrar
   [-34, 205, { style: 'inst', tint: '#efe6d2' }], // Sri Mariamman multi-purpose centre
   [201, 36, { style: 'modern', tint: '#e6d6bd' }], // Kreta Ayer People's Theatre
-  [-229, -117, { style: 'temple', tint: '#e8d2bd', roof: '#4f8a6a' }], // Siang Cho Keong
+  [-229, -117, { style: 'clan', tint: '#b0553c', roof: '#4f8a6a', floors: 0 }], // Siang Cho Keong
 ];
 function lookFor(c?: [number, number]): Look | null {
   if (!c) return null;
@@ -505,6 +507,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     if (style === 'market' || style === 'temple') floors = Math.min(floors, 1);
     if (b.podium) floors = Math.max(0, Math.round((h - GH) / FH));
     floors = Math.min(floors, 6);
+    if (!b.podium && look?.floors !== undefined) floors = look.floors;
     const top = GH + floors * FH;
 
     // colours
