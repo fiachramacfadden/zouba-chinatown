@@ -6,7 +6,7 @@ import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
-import { buildRoadGreenery } from './greenery';
+import { buildPagodaStalls, buildRoadGreenery } from './greenery';
 import { buildLandmarks, isLandmarkSite } from './landmarks';
 
 import {
@@ -1380,6 +1380,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           radius: PLAIN_RADIUS + 60,
         });
         for (const ring of green.rings) registerBuildingPoly(ring);
+        for (const ring of buildPagodaStalls(scene, data.roads, insideBuilding)) registerBuildingPoly(ring);
         for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35 });
       }
 

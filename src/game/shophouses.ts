@@ -914,11 +914,23 @@ export function buildShophouseLayer(
           // vertical signboard hung on the column face
           const vshop = unitShops[Math.min(k, unitShops.length - 1)];
           const vlist = vshop >= 0 ? VSIGN_FOR[SHOPS[vshop].kind] : undefined;
-          if (vlist && hash(qx * 1.7 + qz * 3.1) < 0.45) {
+          if (vlist && hash(qx * 1.7 + qz * 3.1) < 0.75) {
             const vi = vlist[Math.floor(hash(qx * 0.31 + qz * 0.77) * vlist.length)] % VSIGN_COUNT;
             const [u0, v0, u1, v1] = tileUV(vi % 16, 8 + Math.floor(vi / 16) * 4, 16, 16);
             const [g0x, g0z] = P(sc - 0.2, -0.04), [g1x, g1z] = P(sc + 0.2, -0.04);
             detailB.wall(g0x, g0z, g1x, g1z, 1.35, 1.35 + 1.6, e.nx, e.nz, [u0, v1 - (v1 - v0) * 4, u1, v1]);
+          }
+          // Street View: tall signboards hung edge-on from the upper-floor pilasters, readable along the street
+          if (vlist && top > GROUND_H + 2.8 && hash(qx * 0.53 + qz * 2.3) < 0.4) {
+            const vi = vlist[Math.floor(hash(qx * 0.71 + qz * 0.19) * vlist.length)] % VSIGN_COUNT;
+            const [u0, v0, u1, v1] = tileUV(vi % 16, 8 + Math.floor(vi / 16) * 4, 16, 16);
+            const [b0x, b0z] = P(sc, -0.12), [b1x, b1z] = P(sc, -0.62);
+            const y0 = GROUND_H + 0.45, y1 = y0 + 2.0;
+            detailB.wall(b0x, b0z, b1x, b1z, y0, y1, e.rx, e.rz, [u0, v1 - (v1 - v0) * 4, u1, v1]);
+            detailB.wall(b0x, b0z, b1x, b1z, y0, y1, -e.rx, -e.rz, [u0, v1 - (v1 - v0) * 4, u1, v1]);
+            propB.setColor('#3a3d40');
+            const [hx, hz] = P(sc, -0.4);
+            propB.box(hx, y1, hz, 0.04, 0.6, 0.05, e.rx, e.rz);
           }
           // rainwater downpipe from the roof gutter down the party-wall pilaster
           if (hash(qx * 2.9 + qz * 0.7) < 0.3) {

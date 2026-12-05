@@ -709,14 +709,16 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
 // ------------------------------------------------------------------ upper floors (256 x 256 per unit-floor, 3.6 m)
 
 // Muted heritage pastels of the URA conservation area (nothing candy-bright)
+// muted Chinatown pastels (Street View): chalky creams, dusty pinks, pale mint, grey-blue
 export const FACADE_COLOURS = [
-  '#efe4c8', '#bfd8c4', '#b9cfdc', '#e8b9a0', '#efd99a', '#e9c8c3', '#c3cfa8', '#cdc3d6',
-  '#b7d3cf', '#efc9a4', '#dcc08a', '#cfe0c0', '#c4d6e6', '#e2d8c3', '#d49c86', '#8fb8ad',
-  '#f0cfa8', '#d3dccb', '#f3ecd9', '#dfb3ad', '#eee0a6', '#a8d0cc', '#e6d2ae', '#9cc2a6',
-  '#f2e7b8', '#a9b9cc', '#c9d9a6', '#a7c3d6', '#ddb09a', '#ead290', '#f1e6cf', '#a9cdb9',
+  '#e4ded0', '#ccd5cb', '#c9d1d5', '#dac7bb', '#ddd3b9', '#e0d1cd', '#c9cdbc', '#d2cdd3',
+  '#c7d1ce', '#dfcebe', '#d0c5ae', '#d3daca', '#d0d7dc', '#dcd7cc', '#cbb5ab', '#afbdb7',
+  '#e0d2c0', '#d6d9d0', '#e9e4d9', '#d7c5c1', '#ded8bf', '#bfcdca', '#dbd2c2', '#b7c4b8',
+  '#e3dec8', '#bfc4ca', '#cdd2bc', '#bfc9cf', '#d3c1b7', '#d9cfb3', '#e6e0d4', '#bfccc2',
+  '#ece8de', '#e8e2d2', '#efe9da', '#e2ddd2',
 ];
-// timber louvred shutters: mostly greens, blues and browns
-const SHUTTERS = ['#2f5d46', '#3d6b4f', '#2c4a3e', '#2e5470', '#3b6a8a', '#5a3b26', '#6b4a2e', '#6e2b26', '#2f6466', '#456b3a', '#24445a', '#7a5532'];
+// timber louvred shutters (Street View): mostly varnished timber browns, then dark green and grey
+const SHUTTERS = ['#5a3b26', '#6b4a2e', '#7a5532', '#4e3424', '#634632', '#80603f', '#2f4a3a', '#34483c', '#3a4f42', '#5f625f', '#6f6c66', '#4c5250'];
 const PLASTER = '#f4eee0';
 
 /** One storey (3.6 m) of one shophouse unit. variant 0 = first storey (taller windows), 1 = second storey. */

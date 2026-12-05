@@ -256,7 +256,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
     herringboneCanvas(['#968f86', '#9f978c', '#8c857c', '#a39a8e', '#92897d', '#9a938a'], '#5c5650', 11, '#8d7262')
   );
   const ped = repTex(
-    herringboneCanvas(['#a8634b', '#9c5a44', '#b0705a', '#93533f', '#b87a5c', '#a46a50'], '#5e4235', 23, '#8e8a83')
+    // muted brown-red clay pavers as on Pagoda / Trengganu St (Street View)
+    herringboneCanvas(['#80594a', '#755043', '#8a6454', '#6d4b3e', '#8f6a5a', '#7c5a4b'], '#4a382f', 23)
   );
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load

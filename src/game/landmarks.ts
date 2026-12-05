@@ -497,63 +497,133 @@ const mintWallTex = () =>
 // carved friezes, granite dado, a moon window with lattice
 const thkBayTex = () =>
   canvasTex(256, 320, (c) => {
-    c.fillStyle = '#2a1714';
+    // near-black lacquered timber with gold-leaf carved panels
+    c.fillStyle = '#1c100c';
     c.fillRect(0, 0, 256, 320);
-    c.fillStyle = '#b9b2a6';
-    c.fillRect(0, 260, 256, 60);
-    c.fillStyle = 'rgba(90,85,80,0.4)';
-    for (let x = 0; x < 256; x += 64) c.fillRect(x, 260, 2, 60);
-    c.fillStyle = '#8e1c18';
-    c.fillRect(0, 0, 22, 320);
-    c.fillRect(234, 0, 22, 320);
-    c.fillStyle = '#c9a045';
-    c.fillRect(22, 18, 212, 14);
-    c.fillRect(22, 46, 212, 6);
-    c.fillStyle = '#7a5a2a';
-    for (let x = 26; x < 230; x += 12) c.fillRect(x, 33, 8, 12);
-    c.strokeStyle = '#c9a045';
-    c.lineWidth = 8;
+    c.fillStyle = '#8f8a80';
+    c.fillRect(0, 262, 256, 58);
+    c.fillStyle = 'rgba(60,58,54,0.5)';
+    for (let x = 0; x < 256; x += 64) c.fillRect(x, 262, 2, 58);
+    c.fillStyle = '#2b1812';
+    c.fillRect(0, 0, 18, 262);
+    c.fillRect(238, 0, 18, 262);
+    // gold carved friezes: scrolls and lattice
+    const gold = (a: number) => `rgba(201,160,69,${a})`;
+    c.fillStyle = gold(0.95);
+    c.fillRect(18, 8, 220, 8);
+    c.fillRect(18, 60, 220, 5);
+    c.fillRect(18, 236, 220, 5);
+    let sd = 9;
+    const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let x = 22; x < 234; x += 14) {
+      c.strokeStyle = gold(0.85);
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(x + 6, 38, 6 + rnd() * 3, 0, Math.PI * 1.6); c.stroke();
+      c.beginPath(); c.arc(x + 6, 250, 4, Math.PI, Math.PI * 2.4); c.stroke();
+    }
+    // moon window: gold ring, lattice of gold-edged frets
+    c.strokeStyle = gold(1);
+    c.lineWidth = 9;
     c.beginPath(); c.arc(128, 150, 62, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = '#1a0f0c';
-    c.beginPath(); c.arc(128, 150, 58, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#8a6a3a';
-    c.lineWidth = 3;
-    for (let k = -50; k <= 50; k += 14) { c.beginPath(); c.moveTo(128 + k, 92); c.lineTo(128 + k, 208); c.stroke(); c.beginPath(); c.moveTo(70, 150 + k); c.lineTo(186, 150 + k); c.stroke(); }
+    c.fillStyle = '#0d0806';
+    c.beginPath(); c.arc(128, 150, 57, 0, Math.PI * 2); c.fill();
+    c.save();
+    c.beginPath(); c.arc(128, 150, 57, 0, Math.PI * 2); c.clip();
+    c.strokeStyle = gold(0.7);
+    c.lineWidth = 2.5;
+    for (let k = -56; k <= 56; k += 11) { c.beginPath(); c.moveTo(128 + k, 90); c.lineTo(128 + k, 210); c.stroke(); c.beginPath(); c.moveTo(68, 150 + k); c.lineTo(188, 150 + k); c.stroke(); }
+    c.restore();
+    // carved brackets in the corners
+    c.fillStyle = gold(0.8);
+    for (const x of [22, 200]) { c.beginPath(); c.moveTo(x, 66); c.quadraticCurveTo(x + 18, 70, x + 34, 96); c.lineTo(x, 96); c.fill(); }
   });
-// Central doors: red leaves with painted door gods, gold studs, granite threshold, name board
+// Central doors: only the leaves are red; painted door gods in armour with halberds, gold studs,
+// black name board with gold characters, carved gold lintel
 const thkDoorTex = () =>
-  canvasTex(256, 320, (c) => {
-    c.fillStyle = '#2a1714';
-    c.fillRect(0, 0, 256, 320);
-    c.fillStyle = '#b9b2a6';
-    c.fillRect(0, 290, 256, 30);
-    c.fillStyle = '#1b1b1b';
-    c.fillRect(48, 6, 160, 40);
-    c.fillStyle = '#d8b050';
-    c.font = 'bold 30px "PingFang SC","Heiti SC",sans-serif';
+  canvasTex(512, 640, (c) => {
+    c.fillStyle = '#1c100c';
+    c.fillRect(0, 0, 512, 640);
+    c.fillStyle = '#8f8a80';
+    c.fillRect(0, 590, 512, 50);
+    c.fillStyle = '#0c0c0c';
+    c.fillRect(110, 14, 292, 80);
+    c.strokeStyle = '#c9a045';
+    c.lineWidth = 6;
+    c.strokeRect(110, 14, 292, 80);
+    c.fillStyle = '#e0b85a';
+    c.font = 'bold 58px "PingFang SC","Heiti SC",sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText('天福宫', 128, 27);
-    c.fillStyle = '#9b1d16';
-    c.fillRect(30, 60, 96, 230);
-    c.fillRect(130, 60, 96, 230);
-    const god = (x: number, robe: string) => {
+    c.fillText('天福宫', 256, 56);
+    c.fillStyle = '#c9a045';
+    c.fillRect(40, 108, 432, 10);
+    // door leaves
+    c.fillStyle = '#8c1a14';
+    c.fillRect(56, 128, 196, 462);
+    c.fillRect(260, 128, 196, 462);
+    const god = (x0: number, flip: number, robe: string, face: string) => {
+      const cx = x0 + 98;
+      // halo + helmet plume
+      c.fillStyle = 'rgba(230,190,90,0.5)';
+      c.beginPath(); c.arc(cx, 200, 46, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c9a045';
+      c.beginPath(); c.moveTo(cx - 34, 186); c.quadraticCurveTo(cx, 140, cx + 34, 186); c.fill();
+      c.fillStyle = '#d23a2a';
+      c.beginPath(); c.arc(cx, 150, 9, 0, Math.PI * 2); c.fill();
+      // face, beard, eyes
+      c.fillStyle = face;
+      c.beginPath(); c.ellipse(cx, 212, 26, 30, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#111';
+      c.fillRect(cx - 14, 204, 9, 4);
+      c.fillRect(cx + 5, 204, 9, 4);
+      c.beginPath(); c.moveTo(cx - 20, 228); c.quadraticCurveTo(cx, 290, cx + 20, 228); c.fill();
+      // armoured torso, shoulder guards, belt
       c.fillStyle = robe;
-      c.fillRect(x + 20, 120, 56, 130);
-      c.fillStyle = '#e8c9a0';
-      c.beginPath(); c.arc(x + 48, 104, 16, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#1a1a1a';
-      c.fillRect(x + 32, 82, 32, 10);
-      c.fillStyle = '#d8a630';
-      c.fillRect(x + 20, 160, 56, 8);
+      c.beginPath(); c.moveTo(cx - 62, 268); c.lineTo(cx + 62, 268); c.lineTo(cx + 54, 470); c.lineTo(cx - 54, 470); c.fill();
+      c.fillStyle = '#c9a045';
+      c.beginPath(); c.ellipse(cx - 58, 276, 22, 14, -0.3, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(cx + 58, 276, 22, 14, 0.3, 0, Math.PI * 2); c.fill();
+      c.fillRect(cx - 56, 368, 112, 14);
+      c.strokeStyle = 'rgba(201,160,69,0.8)';
+      c.lineWidth = 2;
+      for (let y = 290; y < 365; y += 10) for (let x = cx - 50; x < cx + 50; x += 12) { c.beginPath(); c.arc(x, y, 5, 0, Math.PI); c.stroke(); }
+      // skirt + boots
       c.fillStyle = '#2c6a5a';
-      c.fillRect(x + 8, 140, 12, 80);
-      c.fillRect(x + 76, 140, 12, 80);
+      c.beginPath(); c.moveTo(cx - 54, 470); c.lineTo(cx + 54, 470); c.lineTo(cx + 64, 560); c.lineTo(cx - 64, 560); c.fill();
+      c.fillStyle = '#1a1a1a';
+      c.fillRect(cx - 44, 560, 30, 24);
+      c.fillRect(cx + 14, 560, 30, 24);
+      // halberd
+      const hx = cx + flip * 76;
+      c.fillStyle = '#5a3a1a';
+      c.fillRect(hx - 3, 150, 6, 430);
+      c.fillStyle = '#cfd4d8';
+      c.beginPath(); c.moveTo(hx, 128); c.lineTo(hx + 10, 160); c.lineTo(hx - 10, 160); c.fill();
+      c.beginPath(); c.moveTo(hx, 168); c.quadraticCurveTo(hx + flip * 30, 178, hx, 196); c.fill();
     };
-    god(30, '#1f4f7a');
-    god(130, '#6a2a6a');
+    god(56, -1, '#2a4f86', '#e7c79e');
+    god(260, 1, '#6b2a5a', '#c96a4a');
     c.fillStyle = '#d8a630';
-    for (let y = 70; y < 285; y += 22) { c.fillRect(34, y, 4, 4); c.fillRect(218, y, 4, 4); }
+    for (let y = 140; y < 585; y += 30) { c.beginPath(); c.arc(64, y, 4, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(448, y, 4, 0, Math.PI * 2); c.fill(); }
+  });
+// Green glazed half-round roof tiles in rows down the slope (one repeat = 1.6 m)
+const greenTileTex = () =>
+  canvasTex(128, 128, (c) => {
+    c.fillStyle = '#244a36';
+    c.fillRect(0, 0, 128, 128);
+    for (let x = 0; x < 128; x += 16) {
+      const g = c.createLinearGradient(x, 0, x + 16, 0);
+      g.addColorStop(0, '#1e3f2e');
+      g.addColorStop(0.45, '#5c9a72');
+      g.addColorStop(0.7, '#3f7a56');
+      g.addColorStop(1, '#1b3828');
+      c.fillStyle = g;
+      c.fillRect(x + 1, 0, 14, 128);
+    }
+    c.fillStyle = 'rgba(15,35,25,0.55)';
+    for (let y = 0; y < 128; y += 16) c.fillRect(0, y, 128, 2);
+    c.fillStyle = 'rgba(200,235,210,0.18)';
+    for (let y = 3; y < 128; y += 16) c.fillRect(0, y, 128, 2);
   });
 // Al-Abrar Mosque facade bay (3.2 m x 8 m): cream, ground-floor arch, upper arched window, white
 // balustraded parapet
@@ -810,6 +880,10 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     thkRed: new Bucket(),
     thkGreen: new Bucket(),
     thkTile: new Bucket(),
+    thkWood: new Bucket(),
+    ridgeGrey: new Bucket(),
+    darkStone: new Bucket(),
+    dragon: new Bucket(),
     teal: new Bucket(),
     abrar: new Bucket(),
     nagore: new Bucket(),
@@ -859,7 +933,11 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     thkDoor: new THREE.MeshStandardMaterial({ map: thkDoorTex(), roughness: 0.6 }),
     thkRed: new THREE.MeshStandardMaterial({ color: '#8e1c18', roughness: 0.55 }),
     thkGreen: new THREE.MeshStandardMaterial({ color: '#3b7a55', roughness: 0.35, metalness: 0.1 }),
-    thkTile: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), color: '#c9a58a', roughness: 0.6, side: THREE.DoubleSide }),
+    thkTile: new THREE.MeshStandardMaterial({ map: greenTileTex(), roughness: 0.35, metalness: 0.05, side: THREE.DoubleSide }),
+    thkWood: new THREE.MeshStandardMaterial({ color: '#2a1712', roughness: 0.55 }),
+    ridgeGrey: new THREE.MeshStandardMaterial({ color: '#a7a69d', roughness: 0.6 }),
+    darkStone: new THREE.MeshStandardMaterial({ color: '#3a3733', roughness: 0.7 }),
+    dragon: new THREE.MeshStandardMaterial({ color: '#4f8a6e', roughness: 0.4, metalness: 0.15 }),
     teal: new THREE.MeshStandardMaterial({ color: '#2c8c8c', roughness: 0.4 }),
     abrar: new THREE.MeshStandardMaterial({ map: abrarBayTex(), roughness: 0.8 }),
     nagore: new THREE.MeshStandardMaterial({ map: nagoreBayTex(), roughness: 0.8 }),
@@ -1282,10 +1360,19 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
         const n = new THREE.Vector3(W[0] * sign * (y1 - y0), run, W[1] * sign * (y1 - y0)).normalize();
         quad(B.thkTile, [V3(s0 - o, da, y0), V3(s1 + o, da, y0), V3(s1 + o, dm, y1), V3(s0 - o, dm, y1)],
           [[0, 0], [(s1 - s0 + 2 * o) / 3.4, 0], [(s1 - s0 + 2 * o) / 3.4, slope / 3.4], [0, slope / 3.4]], n);
-        // green glazed eave band
-        box(B.thkGreen, s1 - s0 + 2 * o, 0.16, 0.45, ...((): [number, number, number] => { const [x, z] = L((s0 + s1) / 2, da + sign * 0.1); return [x, y0 + 0.05, z]; })(), rotU);
+        // eave: a glazed roll along the edge that sweeps up at both corners
+        {
+          const pts: THREE.Vector3[] = [];
+          const sa = s0 - o - 0.4, sb = s1 + o + 0.4, mid = (s0 + s1) / 2, half = (sb - sa) / 2;
+          for (let k = 0; k <= 16; k++) {
+            const sv = sa + ((sb - sa) * k) / 16;
+            const f = Math.abs(sv - mid) / half;
+            pts.push(V3(sv, da + sign * (0.05 + Math.pow(f, 6) * 0.3), y0 + 0.06 + Math.pow(f, 6) * 0.6));
+          }
+          B.ridgeGrey.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.09, 6, false));
+        }
       }
-      // gable ends
+      // gable ends: dark timber
       for (const sv of [s0 - o, s1 + o]) {
         const n = new THREE.Vector3(U[0] * Math.sign(sv - (s0 + s1) / 2), 0, U[1] * Math.sign(sv - (s0 + s1) / 2));
         const g = new THREE.BufferGeometry();
@@ -1294,47 +1381,56 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
         g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
         g.computeVertexNormals();
         if (g.attributes.normal.getX(0) * n.x + g.attributes.normal.getZ(0) * n.z < 0) { g.setFromPoints([a, t, b]); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0.5, 1, 1, 0], 2)); g.computeVertexNormals(); }
-        B.thkRed.add(g);
+        B.thkWood.add(g);
       }
-      // ridge: straight in the middle, sweeping up into forked swallowtails at both ends
+      // ridge: one smooth grey roll, level in the middle, sweeping up into curled swallowtails
       const half = (s1 - s0) / 2 + o;
       const mid = (s0 + s1) / 2;
-      for (let k = 0; k <= 24; k++) {
-        const sv = mid - half + (2 * half * k) / 24;
-        const f = Math.abs(sv - mid) / half;
-        const lift = Math.pow(f, 5) * 1.3;
-        const [x, z] = L(sv, dm);
-        box(B.plaster, (2 * half) / 24 + 0.08, 0.38, 0.38, x, y1 + 0.2 + lift, z, rotU);
-      }
-      for (const sg of [-1, 1]) {
-        const [x, z] = L(mid + sg * (half + 0.3), dm);
-        for (const fork of [-1, 1]) {
-          const g = new THREE.BoxGeometry(1.4, 0.16, 0.16);
-          g.rotateZ(sg * 0.7);
-          g.rotateY(rotU + fork * 0.35 * sg);
-          g.translate(x, y1 + 1.75, z);
-          B.plaster.add(g);
+      const rise = Math.min(1.8, 0.6 + half * 0.12);
+      {
+        const pts: THREE.Vector3[] = [];
+        pts.push(V3(mid - half - 0.2, dm, y1 + 0.25 + rise * 1.35));
+        pts.push(V3(mid - half - 0.55, dm, y1 + 0.25 + rise * 1.05));
+        for (let k = 0; k <= 12; k++) {
+          const sv = mid - half + (2 * half * k) / 12;
+          const f = Math.abs(sv - mid) / half;
+          pts.push(V3(sv, dm, y1 + 0.25 + Math.pow(f, 4) * rise));
         }
+        pts.push(V3(mid + half + 0.55, dm, y1 + 0.25 + rise * 1.05));
+        pts.push(V3(mid + half + 0.2, dm, y1 + 0.25 + rise * 1.35));
+        B.ridgeGrey.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.24, 8, false));
+        // ridge base course
+        const [x, z] = L(mid, dm);
+        box(B.ridgeGrey, 2 * half - 0.6, 0.3, 0.55, x, y1 + 0.1, z, rotU);
       }
-      // twin dragons facing a flaming pearl at the ridge centre, figurines along the ridge
+      // twin dragons (sinuous glazed bodies, gold heads) chasing a flaming pearl at the centre
       const [px, pz] = L(mid, dm);
       const pearl = new THREE.SphereGeometry(0.3, 10, 8);
-      pearl.translate(px, y1 + 1.05, pz);
+      pearl.translate(px, y1 + 1.2, pz);
       B.gold.add(pearl);
-      for (const sg of [-1, 1]) {
-        for (let k = 0; k < 6; k++) {
-          const [x, z] = L(mid + sg * (0.7 + k * 0.38), dm);
-          const g = new THREE.SphereGeometry(0.2 - k * 0.015, 7, 5);
-          g.translate(x, y1 + 0.75 + Math.sin(k * 1.3) * 0.22, z);
-          B.thkGreen.add(g);
-        }
-        const [hx, hz] = L(mid + sg * 0.55, dm);
-        box(B.gold, 0.35, 0.3, 0.3, hx, y1 + 0.85, hz, rotU);
-        for (let k = 1; k <= 3; k++) {
-          const [fx, fz] = L(mid + sg * (half * (0.25 + k * 0.17)), dm);
-          box(k % 2 ? B.teal : B.gold, 0.22, 0.5, 0.22, fx, y1 + 0.7, fz, rotU);
+      if (half > 4) {
+        for (const sg of [-1, 1]) {
+          const pts: THREE.Vector3[] = [];
+          for (let k = 0; k <= 10; k++) {
+            const sv = mid + sg * (0.7 + k * 0.32);
+            pts.push(V3(sv, dm + Math.sin(k * 0.9) * 0.18, y1 + 0.75 + Math.sin(k * 1.1) * 0.3 + k * 0.03));
+          }
+          B.dragon.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.14, 6, false));
+          const [hx, hz] = L(mid + sg * 0.62, dm);
+          const hd = new THREE.SphereGeometry(0.24, 8, 6);
+          hd.scale(1.4, 1, 1);
+          hd.translate(hx, y1 + 0.85, hz);
+          B.gold.add(hd);
         }
       }
+      // small glazed figurines standing along the ridge
+      for (const sg of [-1, 1])
+        for (let k = 1; k <= 2; k++) {
+          const sv = mid + sg * half * (0.45 + k * 0.17);
+          const [fx, fz] = L(sv, dm);
+          const f = Math.abs(sv - mid) / half;
+          box(k % 2 ? B.teal : B.gold, 0.2, 0.45, 0.2, fx, y1 + 0.55 + Math.pow(f, 4) * rise, fz, rotU);
+        }
     };
     // granite plinth + steps
     const plinth = rect(-17, 17, -0.5, 40);
@@ -1349,17 +1445,17 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     const bayWall = (s0: number, s1: number, d0: number, d1: number, h: number, front: Bucket) => {
       const r = rect(s0, s1, d0, d1);
       wall(front, r[0], r[1], 0.75, h, [-W[0], -W[1]], 4, h - 0.75 + 0.75, 0);
-      wall(B.thkRed, r[1], r[2], 0.75, h, [U[0], U[1]], 1, 1);
-      wall(B.thkRed, r[2], r[3], 0.75, h, [W[0], W[1]], 1, 1);
-      wall(B.thkRed, r[3], r[0], 0.75, h, [-U[0], -U[1]], 1, 1);
+      wall(B.thkWood, r[1], r[2], 0.75, h, [U[0], U[1]], 1, 1);
+      wall(B.thkWood, r[2], r[3], 0.75, h, [W[0], W[1]], 1, 1);
+      wall(B.thkWood, r[3], r[0], 0.75, h, [-U[0], -U[1]], 1, 1);
       opts.collide(r);
     };
     // centre door bay: one texture across 6 m
     {
       const r = rect(-3, 3, 1.5, 12);
-      quad(B.thkDoor, [V3(-3, 1.5, 0.75), V3(3, 1.5, 0.75), V3(3, 1.5, 5.6), V3(-3, 1.5, 5.6)], [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(-W[0], 0, -W[1]));
-      wall(B.thkRed, r[1], r[2], 0.75, 5.6, [U[0], U[1]], 1, 1);
-      wall(B.thkRed, r[3], r[0], 0.75, 5.6, [-U[0], -U[1]], 1, 1);
+      quad(B.thkDoor, [V3(-3, 1.5, 0.75), V3(3, 1.5, 0.75), V3(3, 1.5, 6.2), V3(-3, 1.5, 6.2)], [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(-W[0], 0, -W[1]));
+      wall(B.thkWood, r[1], r[2], 0.75, 6.2, [U[0], U[1]], 1, 1);
+      wall(B.thkWood, r[3], r[0], 0.75, 6.2, [-U[0], -U[1]], 1, 1);
       opts.collide(rect(-3, 3, 2.0, 12));
     }
     bayWall(-11, -3, 1.5, 12, 5.0, B.thkBay);
@@ -1367,18 +1463,34 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     bayWall(-17, -11, 2.5, 11, 4.2, B.thkBay);
     bayWall(11, 17, 2.5, 11, 4.2, B.thkBay);
     // verandah columns along the front
-    for (let sv = -10.5; sv <= 10.5; sv += 3.5) {
+    for (const sv of [-10.5, -7, -3.5, 3.5, 7, 10.5]) {
       const [x, z] = L(sv, 0.4);
-      cyl(B.granite, 0.22, 0.25, 5.0, x, 3.25, z, 10);
+      cyl(B.darkStone, 0.26, 0.28, 5.0, x, 3.25, z, 12);
+      cyl(B.darkStone, 0.4, 0.4, 0.35, x, 0.92, z, 8); // base
+      if (Math.abs(sv) < 5) {
+        // carved dragon coiling up the two door columns
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k <= 40; k++) {
+          const a = k * 0.42;
+          pts.push(new THREE.Vector3(x + Math.cos(a) * 0.31, 1.2 + k * 0.095, z + Math.sin(a) * 0.31));
+        }
+        B.dragon.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.09, 6, false));
+        const hd = new THREE.SphereGeometry(0.16, 8, 6);
+        hd.translate(pts[40].x, pts[40].y + 0.1, pts[40].z);
+        B.gold.add(hd);
+      }
       opts.collide([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]]);
     }
-    gable(-5, 5, -0.2, 12.5, 6.0, 8.6);
-    gable(-11.5, -5.2, 0.2, 12.2, 5.3, 7.4);
-    gable(5.2, 11.5, 0.2, 12.2, 5.3, 7.4);
+    // tiered front: tall centre roof, lower roofs over the side bays, lowest over the wings
+    gable(-5, 5, -0.2, 12.5, 6.6, 9.6);
+    gable(-11.5, -5.2, 0.2, 12.2, 5.3, 7.6);
+    gable(5.2, 11.5, 0.2, 12.2, 5.3, 7.6);
     gable(-17, -11.6, 1.6, 11.6, 4.5, 6.2);
     gable(11.6, 17, 1.6, 11.6, 4.5, 6.2);
+    // dark timber clerestory between the centre roof and the side roofs
+    wall(B.thkBay, L(-5, 1.0), L(5, 1.0), 5.6, 6.7, [-W[0], -W[1]], 4, 5, 0);
     // red lanterns along the front eave
-    for (let sv = -9; sv <= 9; sv += 1.5) {
+    for (const sv of [-6.5, -1.6, 1.6, 6.5]) {
       const [x, z] = L(sv, -0.2);
       const g = new THREE.SphereGeometry(0.28, 8, 6);
       g.scale(1, 0.85, 1);
@@ -1409,10 +1521,18 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
       const [x, z] = L(sv, -FORE + 0.6);
       cyl(B.granite, 0.13, 0.15, 0.85, x, GROUND + 0.42, z, 10);
     }
-    for (const [a0, a1] of [[-10.8, -5.3], [5.3, 10.8]] as [number, number][]) {
-      const [ax, az] = L(a0, 0.1), [bx, bz] = L(a1, 0.1);
-      beam(B.mosqueGreen, ax, az, bx, bz, 0.06, 0.06, 1.75);
-      for (let t = 0; t <= 1.0001; t += 0.08) cyl(B.mosqueGreen, 0.025, 0.025, 1.0, ax + (bx - ax) * t, 1.25, az + (bz - az) * t, 5);
+    for (const [a0, a1] of [[-10.5, -7], [-7, -3.5], [3.5, 7], [7, 10.5]] as [number, number][]) {
+      const [ax, az] = L(a0 + 0.3, 0.4), [bx, bz] = L(a1 - 0.3, 0.4);
+      beam(B.mosqueGreen, ax, az, bx, bz, 0.06, 0.07, 2.05);
+      beam(B.mosqueGreen, ax, az, bx, bz, 0.05, 0.05, 0.95);
+      for (let t = 0; t <= 1.0001; t += 0.07) {
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        cyl(B.mosqueGreen, 0.022, 0.022, 1.25, x, 1.4, z, 5);
+        const sp = new THREE.ConeGeometry(0.045, 0.14, 5);
+        sp.translate(x, 2.12, z);
+        B.mosqueGreen.add(sp);
+      }
+      opts.collide([L(a0, 0.25), L(a1, 0.25), L(a1, 0.55), L(a0, 0.55)]);
     }
     // neighbours in the same OSM block
     const plain = (r: Ring, h: number, bucket: Bucket, tv: number) => {

@@ -121,7 +121,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
         if (Math.abs(q.tx * s.tx + q.tz * s.tz) < 0.85) continue; // roughly parallel only
         const vx = q.x - s.x, vz = q.z - s.z;
         if (Math.abs((vx * s.tx + vz * s.tz) / (q.d || 1)) > 0.3) continue; // across, not along
-        if (q.d < 6 || q.d > (a.w + b.w) / 2 + 7) continue;
+        if (q.d < 6 || q.d > (a.w + b.w) / 2 + 16) continue;
         if (!best || q.d < best.d) best = { d: q.d, x: q.x, z: q.z, w: b.w };
       }
       if (!best) {
@@ -135,11 +135,11 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
         // carriageway centrelines drawn too close: planter on the midline
         cx = (s.x + best.x) / 2;
         cz = (s.z + best.z) / 2;
-        w = 1.4;
+        w = 2.0;
       } else {
         cx = s.x + nx * (a.w / 2 + gap / 2);
         cz = s.z + nz * (a.w / 2 + gap / 2);
-        w = Math.min(gap - 0.2, 5);
+        w = gap > 7 ? 3.4 : Math.min(gap - 0.2, 5); // wide islands: a central bed, paving either side
       }
       // stop short of junctions: any other road's carriageway within 4 m of the nose
       let blocked = false;
@@ -230,10 +230,10 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
       if (along >= 1.7) {
         along -= 1.7;
         const h = hash(mx * 1.7 + mz * 3.1);
-        const spots = w > 2.0 ? [-1, 1].map((sd) => sd * (w / 2 - 0.35)) : [(h - 0.5) * 0.5];
+        const spots = w >= 1.9 ? [-1, 1].map((sd) => sd * (w / 2 - 0.35)) : [(h - 0.5) * 0.5];
         for (const so of spots) {
           const x = mx + nx * so, z = mz + nz * so;
-          const y = w > 2.0 ? ROAD_Y + KH + 0.15 : ROAD_Y + KH + 0.6;
+          const y = w >= 1.9 ? ROAD_Y + KH + 0.15 : ROAD_Y + KH + 0.6;
           const r = 0.34 + h * 0.1;
           const lf = new THREE.IcosahedronGeometry(r, 0);
           lf.scale(1.25, 0.7, 1.1);
@@ -300,13 +300,13 @@ function treeVariant(seed: number) {
   }
   // umbrella canopy: leaf cards on a flattened dome, densest at the rim
   const R = 4.6, top = trunkH + 4.4;
-  const n = 30;
+  const n = 56;
   for (let i = 0; i < n; i++) {
     const h1 = hash(seed * 13 + i), h2 = hash(seed * 7 + i * 1.3);
     const ang = i * 2.39996 + h1;
     const rr = R * Math.sqrt(0.15 + 0.85 * ((i + 0.5) / n));
     const y = top - 1.9 * (rr / R) ** 2 + (h2 - 0.5) * 0.6;
-    const size = 2.4 + h2 * 1.4;
+    const size = 2.0 + h2 * 1.3;
     const c = new THREE.PlaneGeometry(size, size * 0.8);
     c.rotateX(-Math.PI / 2 + (h1 - 0.5) * 0.9);
     c.rotateY(ang + h2 * 2);
@@ -321,14 +321,14 @@ function treeVariant(seed: number) {
   }
   // inner fill so the crown reads solid from below and at distance
   for (const [tx, ty, tz] of tips) {
-    const b = new THREE.IcosahedronGeometry(1.6, 1);
-    b.scale(1.35, 0.55, 1.35);
-    b.translate(tx * 1.05, ty + 0.9, tz * 1.05);
+    const b = new THREE.IcosahedronGeometry(1.05, 1);
+    b.scale(1.2, 0.5, 1.2);
+    b.translate(tx * 1.0, ty + 0.8, tz * 1.0);
     fill.push(b);
   }
-  const top0 = new THREE.IcosahedronGeometry(2.2, 1);
-  top0.scale(1.3, 0.45, 1.3);
-  top0.translate(0, top - 0.6, 0);
+  const top0 = new THREE.IcosahedronGeometry(1.9, 1);
+  top0.scale(1.25, 0.4, 1.25);
+  top0.translate(0, top - 0.9, 0);
   fill.push(top0);
   const m = (gs: THREE.BufferGeometry[]) => mergeGeometries(gs.map((g) => g.toNonIndexed()), false)!;
   return { bark: m(bark), cards: m(cards), fill: m(fill) };
@@ -366,7 +366,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     }
   }
   if (!placed.length) return;
-  const fillMat = new THREE.MeshStandardMaterial({ color: '#3b5f2b', roughness: 0.9, flatShading: true });
+  const fillMat = new THREE.MeshStandardMaterial({ color: '#557a36', roughness: 0.95 });
   const grateMat = new THREE.MeshStandardMaterial({
     map: canvasTex(64, 64, (ctx) => {
       ctx.fillStyle = '#9a958c';
@@ -431,4 +431,115 @@ export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): Greenery
   buildMedians(scene, o, rings);
   buildTrees(scene, o, trunks);
   return { rings, trunks };
+}
+
+// ---------------------------------------------------------------- Pagoda St market
+
+/**
+ * Pagoda Street market (Street View): a row of small stalls with shed canopies along both
+ * shopfront sides of the pedestrian mall, leaving the middle clear. One merged vertex-coloured mesh.
+ */
+export function buildPagodaStalls(
+  scene: THREE.Scene,
+  roads: RoadLike[],
+  insideBuilding: (x: number, z: number, pad: number) => boolean
+): [number, number][][] {
+  const rings: [number, number][][] = [];
+  const street = roads.filter((r) => r.n === 'Pagoda Street' && r.p.length >= 2);
+  const others = roads.filter((r) => r.n !== 'Pagoda Street' && r.p.length >= 2);
+  const parts: THREE.BufferGeometry[] = [];
+  const col = new THREE.Color();
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, yaw: number, c: string, tilt = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    if (tilt) g.rotateX(tilt);
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    col.set(c);
+    const n = g.attributes.position.count;
+    const ca = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      ca[i * 3] = col.r;
+      ca[i * 3 + 1] = col.g;
+      ca[i * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+    g.deleteAttribute('uv');
+    parts.push(g);
+  };
+  const CANOPY = ['#e9e6dd', '#e9e6dd', '#2f5d46', '#e9e6dd', '#7e2f29', '#d9d2c0'];
+  const GOODS = ['#b5342a', '#d8b04a', '#3d6e8f', '#e6e0d0', '#5f8a3f', '#9b5a8a', '#c9772f'];
+  const W = 2.4, D = 1.7;
+  for (const r of street) {
+    for (const side of [-1, 1]) {
+      for (const s of walk(r.p, W + 0.35, 1.5)) {
+        const nx = -s.tz * side, nz = s.tx * side; // towards this side's shopfronts
+        // back the stall onto the shopfront line on this side
+        // (deepest of three parallel probes, so a colonnade column doesn't count as the facade)
+        let edge = 0;
+        for (const a of [-0.9, 0, 0.9]) {
+          for (let d = 1.5; d < 16; d += 0.25)
+            if (insideBuilding(s.x + s.tx * a + nx * d, s.z + s.tz * a + nz * d, 0)) {
+              edge = Math.max(edge, d);
+              break;
+            }
+        }
+        // stalls stand out on the paving, clear of the five-foot way (~2.2 m deep)
+        const off = edge - 2.5 - D / 2;
+        if (!edge || off < 1.6) continue;
+        const x = s.x + nx * off, z = s.z + nz * off;
+        // keep junction mouths and side streets open, and the whole stall against a frontage
+        if (others.some((o) => o.k !== 'pedestrian' && nearestOnLine(o.p, x, z).d < o.w / 2 + 2)) continue;
+        if (insideBuilding(x, z, 0.15)) continue;
+        let flush = true;
+        for (const a of [-W / 2, W / 2]) {
+          const bx = x + s.tx * a + nx * (D / 2 + 2.5), bz = z + s.tz * a + nz * (D / 2 + 2.5);
+          if (!insideBuilding(bx, bz, 0.9) || insideBuilding(bx - nx * 2.4, bz - nz * 2.4, 0)) flush = false;
+        }
+        if (!flush) continue;
+        const h = hash(x * 0.71 + z * 1.37);
+        // facing the walkway: local +z is the stall front
+        const yaw = Math.atan2(-nx, -nz);
+        const fx = -nx, fz = -nz;
+        const at = (a: number, f: number): [number, number] => [x + s.tx * a + fx * f, z + s.tz * a + fz * f];
+        // posts
+        for (const a of [-W / 2 + 0.05, W / 2 - 0.05])
+          for (const f of [-D / 2 + 0.05, D / 2 - 0.05]) {
+            const [px, pz] = at(a, f);
+            box(0.06, 2.55, 0.06, px, 0.12 + 1.27, pz, yaw, '#6f7377');
+          }
+        // shed canopy, high at the back, overhanging the front
+        const [cx, cz] = at(0, 0.25);
+        box(W + 0.25, 0.06, D + 0.75, cx, 0.12 + 2.62, cz, yaw, CANOPY[Math.floor(h * CANOPY.length)], 0.16);
+        // valance strip along the front edge
+        const [vx, vz] = at(0, D / 2 + 0.6);
+        box(W + 0.25, 0.22, 0.03, vx, 0.12 + 2.38, vz, yaw, h < 0.5 ? '#7e2f29' : '#2f5d46');
+        // back panel and counter
+        const [bx, bz] = at(0, -D / 2 + 0.04);
+        box(W - 0.1, 2.0, 0.05, bx, 0.12 + 1.15, bz, yaw, h < 0.3 ? '#8a8f93' : '#bfc3c4');
+        const [tx, tz] = at(0, D / 2 - 0.35);
+        box(W - 0.15, 0.85, 0.6, tx, 0.12 + 0.43, tz, yaw, '#8b6a4a');
+        // goods: a few coloured lots on the counter and a hanging rack at the back
+        for (let k = 0; k < 4; k++) {
+          const [gx, gz] = at(-W / 2 + 0.4 + k * 0.53, D / 2 - 0.35);
+          box(0.42, 0.12 + hash(h + k) * 0.18, 0.45, gx, 0.12 + 0.9, gz, yaw, GOODS[Math.floor(hash(h * 7 + k) * GOODS.length)]);
+        }
+        for (let k = 0; k < 5; k++) {
+          const [gx, gz] = at(-W / 2 + 0.3 + k * 0.45, -D / 2 + 0.15);
+          box(0.32, 0.6, 0.05, gx, 0.12 + 1.55, gz, yaw, GOODS[Math.floor(hash(h * 3 + k) * GOODS.length)]);
+        }
+        const c = [at(-W / 2, -D / 2), at(W / 2, -D / 2), at(W / 2, D / 2), at(-W / 2, D / 2)];
+        rings.push(c);
+      }
+    }
+  }
+  if (!parts.length) return rings;
+  const g = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  if (!g) return rings;
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = 'pagodaStalls';
+  scene.add(mesh);
+  return rings;
 }
