@@ -34,11 +34,40 @@ interface GtaTopLeftMenuProps {
 
 const PASS_THRESHOLD = 70;
 
+/* GTA help-text language: black box, white text, coloured keywords, white key glyphs. */
+export const GTA_FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif";
+export const GTA_DISPLAY = "'Impact','Haettenschweiler','Arial Black',sans-serif";
+export const KEY_YELLOW = '#ffd23f';
+export const KEY_GREEN = '#72d572';
+export const KEY_RED = '#ff5a4f';
+export const KEY_BLUE = '#5db6e5';
+export const KEY_PINK = '#ff7eb6';
+
+const CARD_CSS = `
+@keyframes gt-shimmer { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
+@keyframes gt-dot { 0%,100% { opacity: 1 } 50% { opacity: 0.25 } }
+@keyframes gt-pop { 0% { transform: scale(0.6); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+.gt-card { scrollbar-width: none }
+.gt-card::-webkit-scrollbar { display: none }
+@media (prefers-reduced-motion: reduce) { .gt-card * { animation-duration: 1ms !important; transition-duration: 1ms !important } }
+`;
+
+/** GTA keyboard glyph: small white key, black label. */
+export const GtaKey: React.FC<{ children: React.ReactNode; small?: boolean }> = ({ children, small }) => (
+  <span
+    className={`inline-flex items-center justify-center align-middle font-bold leading-none text-black bg-white shrink-0 ${
+      small ? 'min-w-[15px] h-[15px] px-1 text-[9.5px]' : 'min-w-[20px] h-[19px] px-1.5 mx-1 text-[10.5px]'
+    }`}
+    style={{ borderRadius: 2, fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif", letterSpacing: '0.02em' }}
+  >
+    {children}
+  </span>
+);
+
 /**
- * Tactile Skeuomorphic Rockstar GTA V Top-Left Interaction Card
- * - Brushed gunmetal & obsidian smoked glass housing (zero center-screen blur!)
- * - Recessed 16-segment hardware LED VU / Pronunciation Accuracy Meter (70% pass notch)
- * - Sculpted physical Push-to-Talk microphone paddle & 3D keycaps
+ * Top-left teaching card in GTA's help-text style: a plain black box, the hanzi big and white,
+ * pinyin as a coloured keyword, "Hold [SPACE] to speak", and a 16-segment accuracy meter
+ * with the 70% pass notch (live mic level while recording, sweep while grading).
  */
 export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   interaction,
@@ -105,7 +134,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
       gameEvents.on((e) => {
         if (e.type !== 'blocked' || !cardRef.current) return;
         cardRef.current.animate(
-          [{ boxShadow: '0 0 0 3px #ffd23f' }, { boxShadow: '0 0 0 0 rgba(255,210,63,0)' }],
+          [{ outline: '3px solid #ffd23f' }, { outline: '3px solid rgba(255,210,63,0)' }],
           { duration: 700, easing: 'ease-out' }
         );
       }) as unknown as () => void,
@@ -298,183 +327,187 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
 
   const scorePct = evalResult ? Math.max(0, Math.min(100, evalResult.toneScore)) : 0;
   const litSegments = Math.round((scorePct / 100) * 16);
+  const showResult = !!evalResult && !isRecording && !isEvaluating;
+  const pass = scorePct >= PASS_THRESHOLD;
+  const canSpeak = stage === 'teach' || stage === 'speak';
+
+  const doContinue = () => {
+    onMarkWord(vocab.id, wordState === 'unseen' ? 'taught' : 'practiced');
+    onCompleteAction(interaction, vocab.id);
+  };
 
   return (
-    <div
-      ref={cardRef}
-      className="gt-card fixed top-3 left-4 z-40 w-[324px] select-none pointer-events-auto rounded-[2px] overflow-hidden"
-      style={{
-        zoom: 'calc(var(--hud, 1.35) * 0.85)' as unknown as number,
-        maxHeight: 'calc((100vh - 330px) / (var(--hud, 1.35) * 0.85))',
-        overflowY: 'auto',
-        background: 'rgba(11, 13, 17, 0.92)',
-        boxShadow: '0 18px 40px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.14)',
-        border: '1px solid rgba(255,255,255,0.14)',
-      }}
-    >
-      {/* Brushed Anodized Metal Header */}
+    // Outer box positions in screen pixels (below the stat bars + badge strip, above the minimap);
+    // the inner box carries the HUD zoom so it scales with everything else.
+    <div className="fixed left-4 z-40" style={{ top: 'calc(12px + 146px * var(--hud, 1.35))' }}>
+      <style>{CARD_CSS}</style>
       <div
-        className="px-4 py-3 flex items-center justify-between border-b border-white/10"
+        ref={cardRef}
+        data-target-hanzi={vocab.hanzi}
+        className="gt-card w-[312px] select-none pointer-events-auto text-white"
         style={{
-          background: 'linear-gradient(180deg, #232730 0%, #14171d 100%)',
+          zoom: 'calc(var(--hud, 1.35) * 0.8)' as unknown as number,
+          maxHeight: 'calc((100vh - 40px - 346px * var(--hud, 1.35)) / (var(--hud, 1.35) * 0.8))',
+          overflowY: 'auto',
+          background: 'rgba(0, 0, 0, 0.78)',
+          borderRadius: 2,
+          fontFamily: GTA_FONT,
         }}
       >
-        <div className="min-w-0">
-          <div className="text-[15px] font-semibold text-white leading-snug truncate">
-            {interaction.name}
-          </div>
-          <div className="text-xs font-cn text-zinc-400 truncate mt-0.5">{interaction.cnName}</div>
-        </div>
-        <button
-          onClick={onClose}
-          className="w-6 h-6 rounded flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
-          title="Close (Esc)"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* Subtle Rockstar Sub-strip */}
-      <div className="bg-[#090b0e] px-4 py-1.5 flex items-center justify-between text-[11px] text-zinc-400 border-b border-white/8">
-        <span>
-          {stage === 'teach'
-            ? 'New expression'
-            : stage === 'choice'
-              ? 'Recall check'
-              : stage === 'speak'
-                ? 'Pronunciation check'
-                : 'Verified'}
-        </span>
-        <span className="font-mono text-[10px] text-zinc-500">Target ≥ {PASS_THRESHOLD}%</span>
-      </div>
-
-      {/* Hawker Menu Items (Clean GTA V White Selection Bar) */}
-      {interaction.menuVocabIds && interaction.menuVocabIds.length > 0 && (
-        <div className="divide-y divide-white/5 border-b border-white/10">
-          {interaction.menuVocabIds.map((mId) => {
-            const item = VOCAB_MAP[mId];
-            if (!item) return null;
-            const selected = selectedVocabId === mId;
-            const learned = mastery[mId] && mastery[mId] !== 'unseen';
-            return (
-              <button
-                key={mId}
-                onClick={() => switchVocab(mId)}
-                className={`w-full px-4 py-2 flex items-center justify-between text-left text-xs transition cursor-pointer ${
-                  selected ? 'bg-white text-zinc-950 font-semibold' : 'text-zinc-200 hover:bg-white/8'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span className="font-cn text-sm font-bold">{item.hanzi}</span>
-                  <span>{item.english}</span>
-                </span>
-                <span className={`text-[11px] ${selected ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                  {item.pinyin} {learned ? '· ✓' : ''}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Local Chinatown Greeting Line */}
-      {npcLine && (
-        <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/8 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-xs font-cn font-medium text-zinc-100 truncate">{npcLine.cn}</div>
-            <div className="text-[11px] text-zinc-400 truncate">“{npcLine.en}”</div>
+        {/* Who / where */}
+        <div className="flex items-center justify-between gap-2 pl-3.5 pr-1.5 pt-2">
+          <div className="min-w-0 text-[11px] leading-tight text-white/60 truncate">
+            <span className="text-white/85 font-semibold">{interaction.name}</span>
+            {interaction.cnName && <span className="font-cn"> · {interaction.cnName}</span>}
           </div>
           <button
-            onClick={() => playMandarinPronunciation(npcLine.cn)}
-            className="w-7 h-7 rounded bg-white/8 hover:bg-white/15 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer"
+            onClick={onClose}
+            className="w-6 h-6 flex items-center justify-center text-white/45 hover:text-white cursor-pointer shrink-0"
+            title="Close (Esc)"
+            aria-label="Close"
           >
-            <Volume2 className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
-      )}
 
-      {/* TEACH / SPEAK PANEL WITH RECESSED 16-LED HARDWARE ACCURACY METER */}
-      {(stage === 'teach' || stage === 'speak' || stage === 'passed') && (
-        <div className="px-4 py-3.5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-3xl font-cn font-bold text-white leading-none">
-                  {vocab.hanzi}
-                </span>
-                <span className="text-base font-medium text-zinc-200">{vocab.pinyin}</span>
-              </div>
-              <div className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                <span className="text-zinc-200 font-medium">{vocab.english}</span> · {vocab.hint}
-              </div>
-            </div>
-            <button
-              onClick={() => playMandarinPronunciation(vocab.hanzi, vocab.pinyin)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 cursor-pointer shrink-0"
-              style={{
-                background: 'linear-gradient(180deg, #27272a 0%, #18181b 100%)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 5px rgba(0,0,0,0.6)',
-                border: '1px solid rgba(255,255,255,0.12)',
-              }}
-              title="Listen"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
+        {/* Hawker menu: GTA list, white selection bar */}
+        {interaction.menuVocabIds && interaction.menuVocabIds.length > 0 && (
+          <div className="mt-1.5">
+            {interaction.menuVocabIds.map((mId) => {
+              const item = VOCAB_MAP[mId];
+              if (!item) return null;
+              const selected = selectedVocabId === mId;
+              const learned = mastery[mId] && mastery[mId] !== 'unseen';
+              return (
+                <button
+                  key={mId}
+                  onClick={() => switchVocab(mId)}
+                  className={`w-full h-[26px] px-3.5 flex items-center justify-between text-left text-[12.5px] cursor-pointer ${
+                    selected ? 'bg-white text-black' : 'text-white hover:bg-white/15'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="font-cn text-[14px] font-bold">{item.hanzi}</span>
+                    <span className="truncate">{item.english}</span>
+                  </span>
+                  <span className={`text-[11.5px] shrink-0 ${selected ? 'text-black/60' : 'text-white/55'}`}>
+                    {item.pinyin}
+                    {learned ? ' ✓' : ''}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        )}
 
-          {/* Pronunciation meter: RECORDING -> UPLOADING -> GEMINI GRADING -> score */}
-          <style>{`
-            @keyframes gt-shimmer { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
-            @keyframes gt-dot { 0%,100% { opacity: 1 } 50% { opacity: 0.25 } }
-            @keyframes gt-pop { 0% { transform: scale(0.6); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
-          `}</style>
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] min-h-[30px]">
-              {isRecording ? (
-                <span className="flex items-center gap-2 font-bold text-red-400 tracking-wider">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500" style={{ animation: 'gt-dot 0.9s ease-in-out infinite' }} />
-                  RECORDING <span ref={timerRef} className="font-mono font-normal text-zinc-300">0.0s / 4.0s</span>
+        {/* Local's line, subtitle style */}
+        {npcLine && (
+          <button
+            onClick={() => playMandarinPronunciation(npcLine.cn)}
+            className="w-full text-left px-3.5 pt-1.5 cursor-pointer group"
+            title="Replay"
+          >
+            <div className="text-[12.5px] leading-snug">
+              <span style={{ color: KEY_PINK }} className="font-semibold">
+                {interaction.name.split(' ')[0]}:
+              </span>{' '}
+              <span className="font-cn">{npcLine.cn}</span>
+              <Volume2 className="inline w-3 h-3 ml-1 -mt-0.5 text-white/40 group-hover:text-white" />
+            </div>
+            <div className="text-[11.5px] text-white/60 leading-snug">{npcLine.en}</div>
+          </button>
+        )}
+
+        {/* The word */}
+        {(stage === 'teach' || stage === 'speak' || stage === 'passed') && (
+          <div className="px-3.5 pt-2 pb-3">
+            <div className="flex items-center gap-3">
+              <span className="font-cn font-bold leading-none text-[44px]" style={{ textShadow: '0 2px 0 rgba(0,0,0,0.6)' }}>
+                {vocab.hanzi}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[21px] font-bold leading-none" style={{ color: KEY_YELLOW }}>
+                  {vocab.pinyin}
+                </div>
+                <div className="text-[14px] leading-tight mt-1 text-white">{vocab.english}</div>
+              </div>
+              <button
+                onClick={() => playMandarinPronunciation(vocab.hanzi, vocab.pinyin)}
+                className="w-8 h-8 flex items-center justify-center shrink-0 cursor-pointer text-white/80 hover:text-black hover:bg-white"
+                style={{ border: '1.5px solid rgba(255,255,255,0.55)', borderRadius: 2 }}
+                title="Listen again"
+                aria-label="Listen again"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+            </div>
+            {vocab.hint && <div className="text-[12px] leading-snug text-white/70 mt-2">{vocab.hint}</div>}
+
+            {/* Status line: idle prompt / recording / grading / result */}
+            <div className="mt-3 flex items-center justify-between gap-2 min-h-[26px]">
+              {stage === 'passed' ? (
+                <span className="text-[15px] font-bold flex items-center gap-1.5" style={{ color: KEY_GREEN }}>
+                  <Check className="w-4 h-4" strokeWidth={3} /> Passed
+                </span>
+              ) : isRecording ? (
+                <span className="text-[13.5px] font-semibold flex items-center gap-2" style={{ color: KEY_RED }}>
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: KEY_RED, animation: 'gt-dot 0.9s ease-in-out infinite' }} />
+                  Recording
+                  <span ref={timerRef} className="tabular-nums font-normal text-white/70 text-[12px]">
+                    0.0s / 4.0s
+                  </span>
                 </span>
               ) : isEvaluating ? (
-                <span className="font-bold tracking-wider text-sky-300">
-                  {evalPhase === 'uploading' ? 'UPLOADING…' : <>GEMINI IS GRADING YOUR <span className="font-cn">{vocab.hanzi}</span>…</>}
+                <span className="text-[13.5px] font-semibold" style={{ color: KEY_BLUE }}>
+                  {evalPhase === 'uploading' ? (
+                    'Sending…'
+                  ) : (
+                    <>
+                      Grading your <span className="font-cn">{vocab.hanzi}</span>…
+                    </>
+                  )}
                 </span>
               ) : (
-                <span className="text-zinc-400">Pronunciation accuracy</span>
+                <button
+                  onMouseDown={startRecording}
+                  onMouseUp={stopRecording}
+                  onMouseLeave={stopRecording}
+                  onTouchStart={startRecording}
+                  onTouchEnd={stopRecording}
+                  className="text-[13.5px] text-white flex items-center cursor-pointer hover:text-white/80"
+                  title="Hold SPACE (or hold this) and speak"
+                >
+                  <Mic className="w-3.5 h-3.5 mr-1.5 text-white/70" />
+                  {evalResult ? 'Hold' : 'Hold'} <GtaKey>SPACE</GtaKey> to {evalResult ? 'try again' : 'speak'}
+                </button>
               )}
-              {evalResult && !isRecording && !isEvaluating ? (
+              {showResult ? (
                 <span
-                  key={scorePct + (evalResult.heard || '')}
-                  className="font-black text-[28px] leading-none"
-                  style={{
-                    color: scorePct >= PASS_THRESHOLD ? '#4ade80' : '#f87171',
-                    fontFamily: "'Arial Black', Impact, sans-serif",
-                    animation: 'gt-pop 300ms cubic-bezier(0.2,0.9,0.3,1.3) both',
-                  }}
+                  key={scorePct + (evalResult?.heard || '')}
+                  className="text-[26px] leading-none tabular-nums"
+                  style={{ color: pass ? KEY_GREEN : KEY_RED, fontFamily: GTA_DISPLAY, animation: 'gt-pop 300ms cubic-bezier(0.2,0.9,0.3,1.3) both' }}
                 >
                   {scorePct}%
                 </span>
-              ) : (
-                <span className="font-mono text-zinc-500">{isEvaluating ? (evalPhase === 'uploading' ? '1/2' : '2/2') : '—'}</span>
-              )}
+              ) : canSpeak && !isRecording && !isEvaluating ? (
+                <button onClick={doContinue} className="text-[11.5px] text-white/45 hover:text-white cursor-pointer">
+                  Continue ›
+                </button>
+              ) : null}
             </div>
 
-            <div
-              className="relative p-1.5 rounded-[2px] overflow-hidden"
-              style={{ background: '#060709', boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.95)' }}
-            >
-              <div className="grid gap-[3px]" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
+            {/* LED accuracy meter: live mic level while recording, sweep while grading, score after */}
+            <div className="relative mt-1.5 h-[10px]">
+              <div className="grid gap-[2px] h-full" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
                 {Array.from({ length: 16 }).map((_, i) => {
-                  const active = !!evalResult && !isRecording && !isEvaluating && i < litSegments;
-                  const pass = scorePct >= PASS_THRESHOLD;
+                  const active = (showResult || stage === 'passed') && i < litSegments;
                   return (
                     <div
                       key={i}
-                      className="h-3 rounded-[1px]"
                       style={{
-                        background: active ? (pass ? '#4ade80' : '#ef4444') : i === 10 ? '#3f3f46' : '#18181b',
+                        background: active ? (pass ? KEY_GREEN : KEY_RED) : 'rgba(255,255,255,0.13)',
                         transition: 'background-color 120ms',
-                        transitionDelay: active ? `${i * 45}ms` : '0ms',
+                        transitionDelay: active ? `${i * 40}ms` : '0ms',
                       }}
                     />
                   );
@@ -483,113 +516,92 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
               {isRecording && (
                 <div
                   ref={levelRef}
-                  className="absolute inset-1.5 origin-left"
-                  style={{ background: 'linear-gradient(90deg,#22c55e,#facc15 70%,#ef4444)', opacity: 0.85, transform: 'scaleX(0)', willChange: 'transform' }}
+                  className="absolute inset-0 origin-left"
+                  style={{ background: `linear-gradient(90deg, ${KEY_GREEN}, ${KEY_YELLOW} 70%, ${KEY_RED})`, transform: 'scaleX(0)', willChange: 'transform' }}
                 />
               )}
               {isEvaluating && (
-                <div
-                  className="absolute inset-y-0 left-0 w-2/5"
-                  style={{
-                    background: 'linear-gradient(90deg, transparent, rgba(125,211,252,0.75), transparent)',
-                    animation: 'gt-shimmer 0.9s linear infinite',
-                    willChange: 'transform',
-                  }}
-                />
+                <div className="absolute inset-0 overflow-hidden">
+                  <div
+                    className="absolute inset-y-0 left-0 w-2/5"
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${KEY_BLUE}, transparent)`,
+                      animation: 'gt-shimmer 0.9s linear infinite',
+                      willChange: 'transform',
+                    }}
+                  />
+                </div>
               )}
-              <div className="absolute top-0 bottom-0 w-[2px] bg-white/70" style={{ left: '69%' }} title="70% to pass" />
+              {/* 70% pass notch */}
+              <div className="absolute -top-[3px] -bottom-[3px] w-[2px] bg-white" style={{ left: 'calc(70% - 1px)' }} title={`${PASS_THRESHOLD}% to pass`} />
+            </div>
+            <div className="flex justify-between text-[10px] text-white/40 mt-1 leading-none">
+              <span>Pronunciation</span>
+              <span>{PASS_THRESHOLD}% to pass</span>
             </div>
 
-            {evalResult && (
-              <div className="text-[11.5px] text-zinc-300 leading-snug pt-0.5">
-                {evalResult.feedback}
+            {evalResult && stage !== 'passed' && (
+              <div className="text-[12.5px] leading-snug mt-2 text-white">
+                <FeedbackLine text={evalResult.feedback} />
               </div>
             )}
-            {micError && <div className="text-[11px] text-red-400">{micError}</div>}
+            {micError && (
+              <div className="text-[12px] mt-2" style={{ color: KEY_RED }}>
+                {micError}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* RECALL MULTIPLE CHOICE ROWS */}
-      {stage === 'choice' && (
-        <div className="py-1 divide-y divide-white/5">
-          <div className="px-4 py-2.5 text-xs text-zinc-300">
-            Select <span className="text-white font-semibold">“{vocab.english}”</span>:
-          </div>
-          {choices.map((c, idx) => (
-            <button
-              key={c.hanzi}
-              onClick={() => handlePick(c)}
-              className={`w-full px-4 py-2.5 flex items-center justify-between text-left transition cursor-pointer ${
-                wrongChoice === c.hanzi
-                  ? 'bg-red-950/60 text-red-200'
-                  : 'hover:bg-white hover:text-zinc-950 text-zinc-100'
-              }`}
-            >
-              <span className="flex items-center gap-3">
-                <span className="text-[11px] font-mono opacity-55">{idx + 1}</span>
-                <span className="text-xl font-cn font-bold">{c.hanzi}</span>
-              </span>
-              <span className="text-[11px] opacity-60">Choose</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* TACTILE PUSH-TO-TALK PADDLE BAR */}
-      {stage !== 'choice' && (
-        <div className="p-2.5 bg-[#080a0d] border-t border-white/8 flex items-center gap-2">
-          {stage === 'passed' ? (
-            <div className="w-full py-2 rounded-[4px] bg-[#5cb874] text-zinc-950 font-semibold text-xs flex items-center justify-center gap-1.5">
-              <Check className="w-4 h-4" /> Passed ({scorePct}%)
+        {/* Recall check: GTA list with number keys */}
+        {stage === 'choice' && (
+          <div className="pb-2">
+            <div className="px-3.5 pt-2 pb-2 text-[13.5px] leading-snug">
+              Which one means <span style={{ color: KEY_YELLOW }} className="font-semibold">{vocab.english}</span>?
             </div>
-          ) : (
-            <>
+            {choices.map((c, idx) => (
               <button
-                onMouseDown={startRecording}
-                onMouseUp={stopRecording}
-                onTouchStart={startRecording}
-                onTouchEnd={stopRecording}
-                disabled={isEvaluating}
-                className="flex-1 py-2 px-3 rounded-[4px] text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
-                style={
-                  isRecording
-                    ? {
-                        background: 'linear-gradient(180deg, #dc2626 0%, #991b1b 100%)',
-                        color: '#ffffff',
-                        boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.6)',
-                      }
-                    : {
-                        background: 'linear-gradient(180deg, #f4f4f5 0%, #d4d4d8 100%)',
-                        color: '#09090b',
-                        boxShadow: '0 2px 0 #71717a, inset 0 1px 0 #ffffff',
-                      }
-                }
+                key={c.hanzi}
+                onClick={() => handlePick(c)}
+                className={`w-full h-[36px] px-3.5 flex items-center gap-3 text-left cursor-pointer ${
+                  wrongChoice === c.hanzi ? 'text-white' : 'text-white hover:bg-white hover:text-black'
+                }`}
+                style={wrongChoice === c.hanzi ? { background: 'rgba(224,50,50,0.55)' } : undefined}
               >
-                <Mic className={`w-3.5 h-3.5 ${isRecording ? 'animate-pulse' : ''}`} />
-                {isRecording
-                  ? 'Release Space to score'
-                  : isEvaluating
-                    ? 'Gemini is grading…'
-                    : `Hold Space · Speak ${vocab.hanzi}`}
+                <GtaKey>{String(idx + 1)}</GtaKey>
+                <span className="text-[22px] font-cn font-bold leading-none">{c.hanzi}</span>
               </button>
-              <button
-                onClick={() => {
-                  onMarkWord(vocab.id, wordState === 'unseen' ? 'taught' : 'practiced');
-                  onCompleteAction(interaction, vocab.id);
-                }}
-                className="px-3 py-2 rounded-[4px] text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
-                style={{
-                  background: 'linear-gradient(180deg, #27272a 0%, #18181b 100%)',
-                  boxShadow: '0 2px 0 #09090b, inset 0 1px 0 rgba(255,255,255,0.12)',
-                }}
-              >
-                Continue
-              </button>
-            </>
-          )}
-        </div>
-      )}
+            ))}
+            {wrongChoice && (
+              <div className="px-3.5 pt-1.5 text-[12px]" style={{ color: KEY_RED }}>
+                Not that one. Try again.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
+  );
+};
+
+/** Highlights pinyin syllables and hanzi in the grader's feedback, GTA keyword style. */
+const FeedbackLine: React.FC<{ text: string }> = ({ text }) => {
+  const parts = text.split(/([一-鿿]+|[a-zA-Züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]*[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ][a-zA-Zü]*)/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        !p ? null : /[一-鿿]/.test(p) ? (
+          <span key={i} className="font-cn font-bold">
+            {p}
+          </span>
+        ) : i % 2 === 1 ? (
+          <span key={i} style={{ color: KEY_YELLOW }} className="font-semibold">
+            {p}
+          </span>
+        ) : (
+          <React.Fragment key={i}>{p}</React.Fragment>
+        )
+      )}
+    </>
   );
 };

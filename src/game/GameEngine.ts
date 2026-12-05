@@ -162,7 +162,38 @@ interface AmbientTrafficVehicle {
   wheels: THREE.Object3D[];
   path: PolylineTrafficPath;
   dist: number;
+  driver?: CarDriver;
+  /** performance.now() until which the car drives on even with the player near its path. */
+  ignorePlayerUntil?: number;
 }
+
+/** A seated driver model. Pooled drivers hop between the nearest traffic cars; dedicated ones stay with a car. */
+interface CarDriver {
+  model: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+  clips: { idle: THREE.AnimationClip; walk: THREE.AnimationClip; talk: THREE.AnimationClip };
+  female: boolean;
+  car: AmbientTrafficVehicle | null;
+  dedicated: boolean;
+  current: THREE.AnimationAction;
+  bones: Record<'thighL' | 'shinL' | 'thighR' | 'shinR' | 'armL' | 'foreL' | 'armR' | 'foreR', THREE.Object3D | undefined>;
+}
+
+const DRIVER_POOL = 6;
+const DRIVER_DIST = 60;
+/** Right-hand drive: the driver sits on the car's right (local -x). */
+const DRIVER_SEAT = new THREE.Vector3(-0.36, -0.5, -0.1);
+const CARJACK_LINES: [string, string][] = [
+  ['喂！我的车！', 'Hey! My car!'],
+  ['哎呀！好啦好啦，你开吧！', 'Aiyah! OK lah, you drive!'],
+  ['小心开车哦！', 'Drive carefully, ah!'],
+  ['我的车啊！', 'My car!'],
+];
+const REFUSE_LINES: [string, string][] = [
+  ['哈哈，你说什么？', 'Haha, what did you say?'],
+  ['你的华语不行啦！', 'Your Mandarin cannot lah!'],
+  ['再练习吧！拜拜！', 'Go practise more! Bye bye!'],
+];
 
 export interface HudTelemetry {
   x: number;
@@ -285,6 +316,14 @@ export class GameEngine {
   private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; detailOn: boolean }[] = [];
+  private makeHumanFn: ((female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
+  private driverPool: CarDriver[] = [];
+  private driverSerial = 0;
+  private lastDriverAssign = 0;
+  /** Claimed traffic cars that still have their driver in the seat, by spot id. */
+  private carjacks = new Map<string, { driver: CarDriver; tv: AmbientTrafficVehicle; name: string }>();
+  private exitingDrivers: { d: CarDriver; t0: number; yaw: number; walking: boolean }[] = [];
+  private tauntIdx = 0;
 
   private isSitting = false;
   private activeVehicle: LiveSpotInstance | null = null;
@@ -311,6 +350,11 @@ export class GameEngine {
   public carSpeedMul = 1;
 
   private rafId = 0;
+  private frameNo = 0;
+  private lastShadowX = NaN;
+  private lastShadowZ = NaN;
+  /** Runtime performance knobs (also handy for A/B tests via window.__zb.perf). */
+  public perf = { tilesEvery: 2, shadowEvery: 2 };
   private clock = new THREE.Clock();
   private lastHudEmit = 0;
   private callbacks: GameEngineCallbacks;
@@ -455,6 +499,9 @@ export class GameEngine {
       );
       tiles.errorTarget = 3;
       (tiles as any).loadSiblings = false;
+      // Tiles are re-traversed only every other frame (see animate); keep loaded-but-offscreen tiles
+      // displayable so turning the camera between traversals never shows holes.
+      tiles.displayActiveTiles = true;
       tiles.setCamera(this.camera);
       tiles.setResolutionFromRenderer(this.camera, this.renderer);
       tiles.addEventListener('load-model', (e: any) => {
@@ -896,6 +943,9 @@ export class GameEngine {
         st.person = addPerson(h, g, h.clips.walk, 'stroller', sp.female, undefined, { stroller: st });
         this.strollers.push(st);
       }
+
+      this.makeHumanFn = makeHuman;
+      for (let i = 0; i < DRIVER_POOL; i++) this.driverPool.push(this.makeDriver());
     } catch (err) {
       console.error('Human load error:', err);
     }
@@ -980,6 +1030,7 @@ export class GameEngine {
         const headlights: THREE.SpotLight[] = [];
         for (const sx of [-0.7, 0.7]) {
           const spot = new THREE.SpotLight('#fef9c3', 0, 38, Math.PI / 5, 0.45, 1.2);
+          spot.visible = false; // only switched on at night: hidden lights cost nothing per pixel
           spot.position.set(sx, 0.72, 2.2);
           const tgt = new THREE.Object3D();
           tgt.position.set(sx, 0.1, 18);
@@ -1048,6 +1099,18 @@ export class GameEngine {
     const tv = this.trafficVehicles.splice(best, 1)[0];
     const isTaxi = tv.path.kind.startsWith('taxi');
     const id = `traffic-car-${Math.round(performance.now())}`;
+    const driver = tv.driver;
+    let driverName: string | undefined;
+    if (driver) {
+      driverName = (isTaxi ? 'Taxi ' : '') + (driver.female ? 'Auntie' : 'Uncle');
+      if (!driver.dedicated) {
+        // Keep this driver with the car; the pool gets a fresh one.
+        driver.dedicated = true;
+        this.driverPool.splice(this.driverPool.indexOf(driver), 1);
+        if (this.makeHumanFn) this.driverPool.push(this.makeDriver());
+      }
+      this.carjacks.set(id, { driver, tv, name: driverName });
+    }
     const inst: LiveSpotInstance = {
       spot: {
         id,
@@ -1060,6 +1123,7 @@ export class GameEngine {
         radius: 3,
         vocabIds: ['che'],
         isTaxi,
+        ...(driver ? { occupied: true, driverName } : {}),
       } as ChinatownSpot,
       position: tv.group.position.clone(),
       mesh: tv.group,
@@ -1067,6 +1131,224 @@ export class GameEngine {
     };
     this.spots.push(inst);
     return inst;
+  }
+
+  // ---------------------------------------------------------------- traffic drivers & carjacking
+
+  private makeDriver(): CarDriver {
+    const female = this.driverSerial % 3 === 1;
+    const h = this.makeHumanFn!(female, 40 + this.driverSerial * 5);
+    this.driverSerial++;
+    const bones: CarDriver['bones'] = { thighL: undefined, shinL: undefined, thighR: undefined, shinR: undefined, armL: undefined, foreL: undefined, armR: undefined, foreR: undefined };
+    const names: Record<string, keyof CarDriver['bones']> = {
+      LeftUpLeg: 'thighL', LeftLeg: 'shinL', RightUpLeg: 'thighR', RightLeg: 'shinR',
+      LeftArm: 'armL', LeftForeArm: 'foreL', RightArm: 'armR', RightForeArm: 'foreR',
+    };
+    h.model.traverse((o: any) => {
+      if (o.isBone && names[o.name]) bones[names[o.name]] = o;
+      if (o.isMesh) o.castShadow = false; // inside the car body
+    });
+    const current = h.mixer.clipAction(h.clips.idle);
+    current.play();
+    h.mixer.update(Math.random() * 2);
+    h.model.visible = false;
+    return { model: h.model, mixer: h.mixer, clips: h.clips, female, car: null, dedicated: false, current, bones };
+  }
+
+  private attachDriver(d: CarDriver, tv: AmbientTrafficVehicle) {
+    d.car = tv;
+    tv.driver = d;
+    tv.group.add(d.model);
+    d.model.position.copy(DRIVER_SEAT);
+    d.model.rotation.set(0, 0, 0);
+    d.model.visible = true;
+  }
+
+  private detachDriver(d: CarDriver) {
+    if (d.car && d.car.driver === d) d.car.driver = undefined;
+    d.car = null;
+    d.model.removeFromParent();
+    d.model.visible = false;
+  }
+
+  private playDriverClip(d: CarDriver, clip: THREE.AnimationClip) {
+    const next = d.mixer.clipAction(clip);
+    if (next === d.current) return;
+    next.reset().play();
+    d.current.crossFadeTo(next, 0.3, false);
+    d.current = next;
+  }
+
+  private _drvFwd = new THREE.Vector3();
+  private _drvA = new THREE.Vector3();
+  private _drvB = new THREE.Vector3();
+
+  /** Seated pose on top of the mixer: thighs forward, shins down, hands toward the wheel. */
+  private poseDriver(d: CarDriver, yaw: number) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const b = d.bones;
+    this.aimBone(b.thighL, this._drvA.set(fx, -0.12, fz).normalize());
+    this.aimBone(b.thighR, this._drvA);
+    this.aimBone(b.shinL, this._drvB.set(fx * 0.3, -1, fz * 0.3).normalize());
+    this.aimBone(b.shinR, this._drvB);
+    this.aimBone(b.armL, this._drvA.set(fx * 0.55, -0.8, fz * 0.55).normalize());
+    this.aimBone(b.armR, this._drvA);
+    this.aimBone(b.foreL, this._drvB.set(fx, 0.15, fz).normalize());
+    this.aimBone(b.foreR, this._drvB);
+  }
+
+  private updateDrivers(dt: number, nowMs: number) {
+    // Give the pooled drivers to the nearest traffic cars (a few times a second).
+    if (nowMs - this.lastDriverAssign > 300 && this.driverPool.length) {
+      this.lastDriverAssign = nowMs;
+      const cp = this.camera.position;
+      const near = this.trafficVehicles
+        .filter((tv) => !tv.driver?.dedicated && Math.hypot(tv.group.position.x - cp.x, tv.group.position.z - cp.z) < DRIVER_DIST)
+        .sort((a, b) => Math.hypot(a.group.position.x - cp.x, a.group.position.z - cp.z) - Math.hypot(b.group.position.x - cp.x, b.group.position.z - cp.z))
+        .slice(0, this.driverPool.length);
+      for (const d of this.driverPool) if (d.car && !near.includes(d.car)) this.detachDriver(d);
+      for (const tv of near) {
+        if (tv.driver) continue;
+        const free = this.driverPool.find((d) => !d.car);
+        if (free) this.attachDriver(free, tv);
+      }
+    }
+    for (const d of this.driverPool) {
+      if (!d.car) continue;
+      d.mixer.update(dt);
+      this.poseDriver(d, d.car.group.rotation.y);
+    }
+    for (const { driver: d, tv } of this.carjacks.values()) {
+      d.mixer.update(dt);
+      this.poseDriver(d, tv.group.rotation.y);
+    }
+    for (const tv of this.trafficVehicles) {
+      const d = tv.driver;
+      if (d?.dedicated && !this.carjacksHas(d)) {
+        d.mixer.update(dt);
+        this.poseDriver(d, tv.group.rotation.y);
+      }
+    }
+    // Drivers who have been asked out: grumble at the player, then walk off and fade.
+    for (let i = this.exitingDrivers.length - 1; i >= 0; i--) {
+      const e = this.exitingDrivers[i];
+      const t = (nowMs - e.t0) / 1000;
+      const m = e.d.model;
+      if (!e.walking) {
+        e.yaw = Math.atan2(this.playerPos.x - m.position.x, this.playerPos.z - m.position.z);
+        m.rotation.y = e.yaw;
+        if (t > 2.6) {
+          e.walking = true;
+          e.yaw += Math.PI * 0.8;
+          this.playDriverClip(e.d, e.d.clips.walk);
+        }
+      } else {
+        m.rotation.y = e.yaw;
+        const nx = m.position.x + Math.sin(e.yaw) * 1.25 * dt;
+        const nz = m.position.z + Math.cos(e.yaw) * 1.25 * dt;
+        if (this.canMoveTo(m.position.x, m.position.z, nx, nz, 0.3)) {
+          m.position.set(nx, this.floorY(nx, nz), nz);
+        } else {
+          e.yaw += 1.2; // turn away from walls
+        }
+      }
+      e.d.mixer.update(dt);
+      if (t > 5) {
+        const k = Math.max(0, 1 - (t - 5));
+        m.traverse((o: any) => {
+          if (!o.isMesh) return;
+          o.material.transparent = true;
+          o.material.opacity = k;
+        });
+      }
+      if (t > 6) {
+        m.removeFromParent();
+        this.exitingDrivers.splice(i, 1);
+      }
+    }
+  }
+
+  private carjacksHas(d: CarDriver) {
+    for (const c of this.carjacks.values()) if (c.driver === d) return true;
+    return false;
+  }
+
+  /** The player took an occupied car: the driver steps out on the street side, grumbles and walks off. */
+  private ejectDriver(inst: LiveSpotInstance) {
+    const cj = this.carjacks.get(inst.spot.id);
+    if (!cj) return;
+    this.carjacks.delete(inst.spot.id);
+    const spot = inst.spot as ChinatownSpot & { occupied?: boolean };
+    spot.occupied = false;
+    const d = cj.driver;
+    const g = cj.tv.group;
+    const h = g.rotation.y;
+    this.detachDriver(d);
+    // Street side = the car's right (right-hand drive), a step clear of the door.
+    let x = g.position.x - Math.cos(h) * 1.5;
+    let z = g.position.z + Math.sin(h) * 1.5;
+    if (this.collidesPoint(x, z, 0.3)) {
+      x = g.position.x + Math.cos(h) * 1.5;
+      z = g.position.z - Math.sin(h) * 1.5;
+    }
+    d.model.position.set(x, this.floorY(x, z), z);
+    d.model.rotation.set(0, Math.atan2(this.playerPos.x - x, this.playerPos.z - z), 0);
+    d.model.visible = true;
+    d.model.traverse((o: any) => {
+      if (o.isMesh) o.material = o.material.clone(); // own materials, so the fade-out touches only this driver
+    });
+    this.scene.add(d.model);
+    d.mixer.stopAllAction();
+    d.current = d.mixer.clipAction(d.clips.talk);
+    d.current.reset().play();
+    this.exitingDrivers.push({ d, t0: performance.now(), yaw: d.model.rotation.y, walking: false });
+    const [text, english] = CARJACK_LINES[this.tauntIdx++ % CARJACK_LINES.length];
+    gameEvents.emit({ type: 'taunt', speaker: cj.name, text, english });
+  }
+
+  /** Wrong answer on an occupied car: the driver laughs and drives back into traffic. */
+  public refuseCarjack(vehicleId: string) {
+    const idx = this.spots.findIndex((s) => s.spot.id === vehicleId);
+    const cj = this.carjacks.get(vehicleId);
+    if (idx < 0 || !cj || this.spots[idx] === this.activeVehicle) return false;
+    const inst = this.spots[idx];
+    this.spots.splice(idx, 1);
+    if (this.nearestSpot === inst) this.nearestSpot = null;
+    this.carjacks.delete(vehicleId);
+    const d = cj.driver;
+    this.playDriverClip(d, d.clips.talk);
+    setTimeout(() => this.playDriverClip(d, d.clips.idle), 2500);
+    cj.tv.ignorePlayerUntil = performance.now() + 4000;
+    this.trafficVehicles.push(cj.tv);
+    const [text, english] = REFUSE_LINES[this.tauntIdx++ % REFUSE_LINES.length];
+    gameEvents.emit({ type: 'taunt', speaker: cj.name, text, english });
+    return true;
+  }
+
+  /** Dev/testing: claim the nearest occupied traffic car, then take it ('enter') or get refused ('refuse'). */
+  public debugCarjack(mode: 'enter' | 'refuse' | 'claim' = 'enter') {
+    if (this.activeVehicle) this.exitVehicle();
+    const cp = this.playerPos;
+    const tv = [...this.trafficVehicles]
+      .filter((t) => t.driver)
+      .sort((a, b) => Math.hypot(a.group.position.x - cp.x, a.group.position.z - cp.z) - Math.hypot(b.group.position.x - cp.x, b.group.position.z - cp.z))[0];
+    if (!tv) return { error: 'no car with a driver within ' + DRIVER_DIST + ' m' };
+    const h = tv.group.rotation.y;
+    const x = tv.group.position.x + Math.cos(h) * 2.4;
+    const z = tv.group.position.z - Math.sin(h) * 2.4;
+    this.playerPos.set(x, this.floorY(x, z), z);
+    this.playerYaw = h - Math.PI / 2;
+    this.cameraInitialized = false;
+    const inst = this.claimTrafficCar();
+    if (!inst) return { error: 'claim failed' };
+    const before = { id: inst.spot.id, occupied: (inst.spot as any).occupied, driverName: (inst.spot as any).driverName };
+    if (mode === 'enter') {
+      this.locks = { ...this.locks, canDrive: true };
+      this.enterVehicle(inst.spot.id);
+    } else if (mode === 'refuse') {
+      this.refuseCarjack(inst.spot.id);
+    }
+    return { ...before, mode, driving: Boolean(this.activeVehicle), exiting: this.exitingDrivers.length, backInTraffic: this.trafficVehicles.includes(tv) };
   }
 
   public setLocks(locks: MovementLocks) {
@@ -1162,7 +1444,10 @@ export class GameEngine {
 
     for (const inst of this.spots) {
       if (inst.vehicleState) {
-        for (const hl of inst.vehicleState.headlights) hl.intensity = isNight ? 38 : 0;
+        for (const hl of inst.vehicleState.headlights) {
+          hl.intensity = isNight ? 38 : 0;
+          hl.visible = isNight;
+        }
       }
     }
   }
@@ -1199,6 +1484,7 @@ export class GameEngine {
     }
     const inst = this.spots.find((s) => s.spot.id === vehicleId && s.vehicleState);
     if (!inst || !inst.vehicleState) return;
+    this.ejectDriver(inst);
     this.isSitting = false;
     this.activeVehicle = inst;
     this.playerRoot.visible = false;
@@ -1536,6 +1822,12 @@ export class GameEngine {
     if (code === 'KeyE') {
       if (this.activeVehicle) {
         this.exitVehicle();
+        return;
+      }
+      // E also gets you into a car when one is right next to you (no need to remember F).
+      const carE = this.findNearestByKind('vehicle');
+      if (carE && Math.hypot(carE.vehicleState!.group.position.x - this.playerPos.x, carE.vehicleState!.group.position.z - this.playerPos.z) < 3.6) {
+        this.callbacks.onInteractRequest(carE.spot);
         return;
       }
       if (this.nearestSpot) {
@@ -1952,7 +2244,7 @@ export class GameEngine {
     for (const tv of this.trafficVehicles) {
       const lookAhead = samplePolyline(tv.path.points, tv.path.cumLengths, tv.dist + 7.5);
       const distToPlayer = Math.hypot(lookAhead.x - this.playerPos.x, lookAhead.z - this.playerPos.z);
-      const effSpeed = distToPlayer < 6.0 ? 0 : tv.path.speed;
+      const effSpeed = distToPlayer < 6.0 && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
 
       tv.dist = (tv.dist + effSpeed * dt) % tv.path.totalLength;
       const smp = samplePolyline(tv.path.points, tv.path.cumLengths, tv.dist);
@@ -1962,6 +2254,8 @@ export class GameEngine {
         w.rotation.x -= effSpeed * dt * 2.2;
       }
     }
+
+    this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
     for (const p of this.city.steamParticles) {
@@ -2453,10 +2747,26 @@ export class GameEngine {
     this.applyHandshakePoses();
     this.updateCamera(dt);
     this.writeHeadScreen();
+    this.frameNo++;
+    const driving = Boolean(this.activeVehicle);
     if (this.tiles) {
-      this.camera.updateMatrixWorld();
-      this.tiles.update();
+      // Traversing the Google tileset costs several ms of CPU; while walking, every other frame is plenty.
+      if (driving || this.frameNo % this.perf.tilesEvery === 0) {
+        this.camera.updateMatrixWorld();
+        this.tiles.update();
+      }
       this.calibrateTiles(now);
+    }
+
+    // Shadow map: re-render every other frame on foot (alternating with the tiles traversal),
+    // every frame when driving or when the shadow camera has just snapped to a new spot.
+    const sm = this.renderer.shadowMap;
+    sm.autoUpdate = false;
+    const st = this.sunTarget.position;
+    if (driving || this.perf.shadowEvery <= 1 || this.frameNo % this.perf.shadowEvery === 1 || st.x !== this.lastShadowX || st.z !== this.lastShadowZ) {
+      sm.needsUpdate = true;
+      this.lastShadowX = st.x;
+      this.lastShadowZ = st.z;
     }
 
     this.composer.render();

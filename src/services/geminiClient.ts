@@ -84,7 +84,7 @@ export async function playMandarinPronunciation(hanzi: string, pinyin?: string):
  */
 export function trackPitch(x: Float32Array, sr: number): { f0: number[]; rms: number[] } {
   const hop = Math.round(sr * 0.01);
-  const win = Math.round(sr * 0.04);
+  const win = Math.round(sr * 0.03);
   const minLag = Math.floor(sr / 450);
   const maxLag = Math.ceil(sr / 70);
   const f0: number[] = [];
@@ -102,20 +102,28 @@ export function trackPitch(x: Float32Array, sr: number): { f0: number[]; rms: nu
       }
       d[tau] = sum;
     }
+    // cumulative-mean-normalised difference; first dip under 0.15, else the global minimum if it is periodic enough
     let run = 0;
     let best = -1;
-    let prevCm = 1;
+    let gMin = Infinity;
+    let gTau = -1;
+    const cm = new Float32Array(maxLag + 1);
     for (let tau = 1; tau <= maxLag; tau++) {
       run += d[tau];
-      const cm = (d[tau] * tau) / (run || 1);
-      if (tau >= minLag && best < 0 && cm < 0.15) best = tau;
-      if (best > 0 && tau === best + 1) {
-        // walk to the local minimum of the normalised difference
-        if (cm < prevCm) best = tau;
-        else break;
+      cm[tau] = (d[tau] * tau) / (run || 1);
+      if (tau >= minLag && cm[tau] < gMin) {
+        gMin = cm[tau];
+        gTau = tau;
       }
-      prevCm = cm;
     }
+    for (let tau = minLag; tau <= maxLag; tau++) {
+      if (cm[tau] < 0.15) {
+        while (tau + 1 <= maxLag && cm[tau + 1] < cm[tau]) tau++;
+        best = tau;
+        break;
+      }
+    }
+    if (best < 0 && gMin < 0.4) best = gTau;
     f0.push(best > 0 ? Math.round(sr / best) : 0);
   }
   return { f0, rms };

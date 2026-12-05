@@ -868,12 +868,26 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
       // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
       const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
-      const { replaced } = buildShophouseLayer(scene, data.buildings, (cx, cz) => {
-        const m = worldToMaxwellLocalXZ(cx, cz);
-        if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
-        if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
-        return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
-      });
+      const shopLayer = buildShophouseLayer(
+        scene,
+        data.buildings,
+        (cx, cz) => {
+          const m = worldToMaxwellLocalXZ(cx, cz);
+          if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
+          if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
+          return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
+        },
+        data.roads,
+        Object.values(data.heroes).map((hh) => hh.p)
+      );
+      const { replaced } = shopLayer;
+      // Replaced shophouses collide on their ground-floor footprint (behind the five-foot way)
+      // plus one small square per column, so the covered walkway is walkable.
+      {
+        const src = new Set(shopLayer.replacedSrc);
+        for (let i = buildingPolys.length - 1; i >= 0; i--) if (src.has(buildingPolys[i].p)) buildingPolys.splice(i, 1);
+        for (const ring of shopLayer.colliders) registerBuildingPoly(ring);
+      }
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';

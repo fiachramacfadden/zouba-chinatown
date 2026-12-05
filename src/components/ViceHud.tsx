@@ -30,7 +30,6 @@ const CSS = `
 @keyframes vh-banner { 0% { transform: scale(1.9); opacity: 0 } 10% { transform: scale(0.96); opacity: 1 } 16% { transform: scale(1) } 84% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.03) } }\n@keyframes vh-band { 0% { opacity: 0; transform: scaleY(0.2) } 8% { opacity: 1; transform: scaleY(1) } 86% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes vh-notify { 0% { transform: translateY(-140%); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }
 @keyframes vh-pop { 0% { transform: translateY(8px) scale(0.92); opacity: 0 } 100% { transform: none; opacity: 1 } }
-html:has(.gt-card) .vh-stats { opacity: 0 }
 @keyframes vh-wiggle { 0% { transform: translateX(0) scale(1.15) } 15% { transform: translateX(-10px) rotate(-4deg) } 30% { transform: translateX(9px) rotate(3deg) } 45% { transform: translateX(-6px) rotate(-2deg) } 60% { transform: translateX(4px) } 100% { transform: none } }
 @keyframes vh-pulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.06) } }
 @media (prefers-reduced-motion: reduce) { .vh-anim { animation-duration: 1ms !important } }

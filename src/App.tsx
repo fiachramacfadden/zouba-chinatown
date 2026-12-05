@@ -1,21 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Star, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
-import { CHINATOWN_ORIGIN, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, worldToMaxwellLocalXZ } from './game/chinatownGps';
+import { CHINATOWN_ORIGIN, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps, worldToMaxwellLocalXZ } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { ViceMiniMap } from './components/ViceMiniMap';
 import { ViceHud } from './components/ViceHud';
-import { ActiveInteraction, GtaTopLeftMenu } from './components/GtaTopLeftMenu';
+import { BadgesPanel } from './components/BadgesPanel';
+import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
 import { GtaPhone } from './components/GtaPhone';
 import { GeminiLiveSession, playMandarinPronunciation } from './services/geminiClient';
 import { ChoiceCard } from './components/ChoiceCard';
 import { gameEvents } from './game/gameEvents';
 import { progression, QUIZZES, QuizDef } from './game/progression';
+import { TitleScreen } from './components/TitleScreen';
 
 const STORAGE_KEY = 'zouba_mastery_v3';
 
-type MissionStep = 'walk' | 'greet' | 'run' | 'maxwell' | 'order' | 'shake' | 'car' | 'drive' | 'free';
-const MISSION_ORDER: MissionStep[] = ['walk', 'greet', 'run', 'maxwell', 'order', 'shake', 'car', 'drive', 'free'];
+type MissionStep =
+  | 'walk' | 'greet' | 'run' | 'maxwell' | 'order' | 'shake' | 'car' | 'drive'
+  // Chinatown errands: each teaches a word, then tests it in context.
+  | 'thanks' | 'ask' | 'price' | 'qu' | 'ride' | 'haochi' | 'bye'
+  | 'free';
+const MISSION_ORDER: MissionStep[] = ['walk', 'greet', 'run', 'maxwell', 'order', 'shake', 'car', 'drive', 'thanks', 'ask', 'price', 'qu', 'ride', 'haochi', 'bye', 'free'];
+/** NPC spots that run a Chinatown errand when it is the current step. */
+const ERRAND_NPCS: Record<string, MissionStep> = { 'npc-master-wu': 'thanks', 'npc-bakkwa': 'price', 'npc-uncle-tan': 'bye' };
 
 /** Tactile 3D sculpted physical keycap (zero flat CSS badges!) */
 export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => (
@@ -342,6 +350,8 @@ export default function App() {
     if (progressionMode !== 'speak-unlock') return true;
     // Busy (card/quiz open, driving, or still frozen before 走): try again later.
     if (activeInteraction || quiz || telemetry.isDriving || !unlocked.zou) return false;
+    const errand = ERRAND_NPCS[spot.id];
+    if (errand && stepRef.current === errand) return errandRef.current(errand);
     if (!progression.greetingTaught) {
       progression.greetingTaught = true;
       gameEvents.emit({ type: 'notify', title: `${spot.name} says hi!`, body: 'Learn your first greeting: 你好 nǐ hǎo (hello)', hanzi: '你好' });
@@ -380,15 +390,54 @@ export default function App() {
     shake: { text: 'Shake hands with a diner · press H · 握手', highlight: '握手', next: 'Shake hands · 握手', how: 'Stand next to someone eating and press H.', hanzi: '握手', passed: '握手 wòshǒu · New friend at Maxwell!', xp: 30, target: () => engineRef.current?.nearestPersonXZ('diner') ?? null },
     car: { text: 'Find a taxi and press F · say or pick 车', highlight: '车', next: 'Find a taxi · 车', how: 'Walk to the nearest car (pink !) and press F.', hanzi: '车', passed: '车 chē · You got in the car!', xp: 40, target: () => { const id = engineRef.current?.nearestVehicleId(); return id ? engineRef.current?.spotXZ(id) ?? null : null; } },
     drive: { text: 'Drive safely to the Buddha Tooth Relic Temple · 小心', highlight: '小心', next: 'Drive safely · 小心', how: 'W to drive, A/D to steer, Space to brake. Mind the people!', hanzi: '小心', passed: 'Arrived safely · 小心 xiǎoxīn', xp: 50, target: () => engineRef.current?.spotXZ('landmark-temple') ?? null },
+    thanks: { text: 'Get out (F) and thank Master Wu at the temple · 谢谢', highlight: '谢谢', next: 'Chinatown errands! Thank Master Wu · 谢谢', how: 'Walk up to Master Wu (pink !) at the temple gate and press E.', hanzi: '谢谢', passed: '谢谢 xièxie · Master Wu bows back!', xp: 40, target: () => engineRef.current?.spotXZ('npc-master-wu') ?? null },
+    ask: { text: 'Find the bak kwa shop · walk up to anyone, press H and ask 在哪里', highlight: '在哪里', next: 'Ask for directions · 在哪里', how: 'Stand next to any passer-by and press H to ask "肉干在哪里?" (Where is the bak kwa?)', hanzi: '在哪里', passed: '在哪里 zài nǎlǐ · They pointed the way!', xp: 40, target: () => { const e = engineRef.current; return e?.nearestPersonXZ('stroller') ?? e?.nearestPersonXZ('standing') ?? e?.nearestPersonXZ('chat') ?? e?.spotXZ('npc-master-wu') ?? null; } },
+    price: { text: 'Buy bak kwa from Uncle Lim · press E and ask 多少钱', highlight: '多少钱', next: 'Buy bak kwa · 多少钱', how: 'Uncle Lim (pink !) is up South Bridge Rd, near Smith St. Press E, ask the price, then pay.', hanzi: '多少钱', passed: '多少钱 duōshao qián · Bak kwa bought!', xp: 50, target: () => engineRef.current?.spotXZ('npc-bakkwa') ?? null },
+    qu: { text: 'Hop in a car (F) and tell the driver 去麦士威', highlight: '去', next: 'Take a taxi · 去', how: 'Press F at the nearest car (pink !). Tell the driver where to go!', hanzi: '去', passed: '去 qù · The driver knows where to go!', xp: 30, target: () => { const id = engineRef.current?.nearestVehicleId(); return id ? engineRef.current?.spotXZ(id) ?? null : null; } },
+    ride: { text: 'Drive back to Maxwell Food Centre · 去麦士威', highlight: 'Maxwell Food Centre', next: 'Go to Maxwell · 去麦士威', how: 'Follow the pink blip back down South Bridge Rd.', hanzi: '去', passed: 'Back at Maxwell Food Centre · 麦士威', xp: 40, target: () => ({ x: MAXWELL_CENTER_X, z: MAXWELL_CENTER_Z }) },
+    haochi: { text: 'Sit at a Maxwell table (C), eat, and tell the auntie 好吃', highlight: '好吃', next: 'Eat and say 好吃', how: 'Walk to the hawker table (pink !) and press C to sit down and eat.', hanzi: '好吃', passed: '好吃 hǎochī · The auntie is so happy!', xp: 40, target: () => engineRef.current?.spotXZ('seat-maxwell') ?? null },
+    bye: { text: 'Say 再见 to Uncle Tan at the bus stop · press E', highlight: '再见', next: 'Say goodbye · 再见', how: 'Uncle Tan (pink !) is at the Maxwell bus stop. Press E to say goodbye.', hanzi: '再见', passed: '再见 zàijiàn · See you soon, Uncle Tan!', xp: 50, target: () => engineRef.current?.spotXZ('npc-uncle-tan') ?? null },
     free: { text: 'Free roam · E to chat, H to shake hands, explore Chinatown!', next: 'Explore Chinatown', how: 'Talk to people, shake hands and learn more words.', hanzi: '玩', passed: '', xp: 0, target: () => null },
+  };
+
+  /** Location-bound steps: wander more than ~60 m away and the objective becomes "Return to …". */
+  const maxwellXZ = () => ({ x: MAXWELL_CENTER_X, z: MAXWELL_CENTER_Z });
+  const STEP_AREAS: Partial<Record<MissionStep, { name: string; verb?: string; r: number; at: () => { x: number; z: number } | null }>> = {
+    greet: { name: "Uncle Tan's bus stop", r: 60, at: () => engineRef.current?.spotXZ('npc-uncle-tan') ?? null },
+    order: { name: 'Maxwell Food Centre', r: 80, at: maxwellXZ },
+    shake: { name: 'Maxwell Food Centre', r: 80, at: maxwellXZ },
+    thanks: { name: 'Buddha Tooth Relic Temple', r: 60, at: () => engineRef.current?.spotXZ('npc-master-wu') ?? null },
+    price: { name: 'the bak kwa shop', verb: 'Go to', r: 60, at: () => engineRef.current?.spotXZ('npc-bakkwa') ?? null },
+    haochi: { name: 'Maxwell Food Centre', r: 80, at: maxwellXZ },
+    bye: { name: "Uncle Tan's bus stop", r: 60, at: () => engineRef.current?.spotXZ('npc-uncle-tan') ?? null },
+  };
+  const awayRef = useRef(false);
+  const telRef = useRef(telemetry);
+  telRef.current = telemetry;
+  const checkAreaRef = useRef<() => void>(() => {});
+  checkAreaRef.current = () => {
+    const step = stepRef.current;
+    const area = STEP_AREAS[step];
+    const c = area?.at();
+    if (!area || !c) return;
+    const t = telRef.current;
+    const d = Math.hypot(t.x - c.x, t.z - c.z);
+    const away = awayRef.current ? d > area.r - 12 : d > area.r;
+    if (away === awayRef.current) return;
+    awayRef.current = away;
+    const m = MISSIONS[step];
+    if (away) progression.objective(`${area.verb ?? 'Return to'} ${area.name}`, area.name, c);
+    else progression.objective(m.text, m.highlight, m.target());
   };
 
   const setStepRef = useRef<(s: MissionStep, announce?: boolean) => void>(() => {});
   setStepRef.current = (step: MissionStep, announce = true) => {
     stepRef.current = step;
+    awayRef.current = false;
     const m = MISSIONS[step];
     progression.objective(m.text, m.highlight, m.target());
     if (announce) gameEvents.emit({ type: 'notify', title: `NEXT: ${m.next}`, body: m.how, hanzi: m.hanzi });
+    checkAreaRef.current();
   };
 
   /** Mark a step done. Returns true if it was the current step (banner + XP + next goal shown). */
@@ -404,8 +453,139 @@ export default function App() {
     while (i < MISSION_ORDER.length - 1 && doneStepsRef.current.has(MISSION_ORDER[i])) i++;
     const next = MISSION_ORDER[i];
     // Let the MISSION PASSED banner breathe before the next goal pops in.
-    setTimeout(() => setStepRef.current(next), 900);
+    setTimeout(() => {
+      if (stepRef.current === step) setStepRef.current(next);
+    }, 900);
     return true;
+  };
+
+  // ---------------------------------------------------------------- Chinatown errands
+  // Each errand teaches a word on the voice card (hanzi, pinyin, TTS, say it at 70%), then tests it
+  // in context with a ChoiceCard. Wrong answers tease, cost 面子 and ask again.
+  const lessonRef = useRef<{ entityId: string; onLearned: () => void } | null>(null);
+  const taughtRef = useRef(new Set<string>());
+  const teachThen = (vocabId: string, name: string, then: () => void) => {
+    if (taughtRef.current.has(vocabId)) {
+      then();
+      return;
+    }
+    const item = VOCAB_MAP[vocabId];
+    const entityId = `mission-${vocabId}`;
+    lessonRef.current = {
+      entityId,
+      onLearned: () => {
+        taughtRef.current.add(vocabId);
+        then();
+      },
+    };
+    gameEvents.emit({ type: 'notify', title: `New word · ${item.hanzi} ${item.pinyin}`, body: `${item.english}. ${item.singaporeNote}`, hanzi: item.hanzi });
+    setActiveInteraction({ entityId, kind: 'prop', name, cnName: `${item.hanzi} (${item.pinyin})`, vocabIds: [vocabId], forcedVocabId: vocabId });
+  };
+
+  const missionQuizRef = useRef<(make: () => QuizDef, mission: string, speaker: string, onPass: (q: QuizDef) => void) => void>(() => {});
+  missionQuizRef.current = (make, mission, speaker, onPass) => {
+    const q = make();
+    openQuiz(q, (ok) => {
+      if (ok) onPass(q);
+      else {
+        progression.missionWrong(mission, speaker);
+        setTimeout(() => missionQuizRef.current(make, mission, speaker, onPass), 1800);
+      }
+    });
+  };
+
+  /** Start the current errand. Returns false if busy or it isn't the current step. */
+  const errandRef = useRef<(step: MissionStep, who?: string) => boolean>(() => false);
+  errandRef.current = (step, who = 'Passer-by') => {
+    if (stepRef.current !== step || quiz || activeInteraction) return false;
+    const pass = (vocabId: string, reply: { speaker: string; text: string; english: string }) => {
+      markWord(vocabId, 'practiced');
+      progression.correct(10);
+      progression.awardBadge(vocabId);
+      gameEvents.emit({ type: 'taunt', ...reply });
+      completeStepRef.current(step);
+    };
+    const quizThen = (make: () => QuizDef, speaker: string, onPass: (q: QuizDef) => void) =>
+      missionQuizRef.current(make, step, speaker, onPass);
+    if (step === 'thanks') {
+      engineRef.current?.triggerHandshake('npc-master-wu');
+      teachThen('xiexie', 'Master Wu · Temple volunteer', () =>
+        quizThen(QUIZZES.thanks, 'Master Wu', () =>
+          pass('xiexie', { speaker: 'Master Wu', text: '不客气！欢迎再来佛牙寺！', english: "You're welcome! Come back to the temple again!" })
+        )
+      );
+    } else if (step === 'ask') {
+      teachThen('zainali', `${who} · Passer-by`, () =>
+        quizThen(QUIZZES.ask, who, () =>
+          pass('zainali', { speaker: who, text: '肉干？在那边！桥南路，一直走！', english: 'Bak kwa? Over there! Straight up South Bridge Rd!' })
+        )
+      );
+    } else if (step === 'price') {
+      engineRef.current?.triggerHandshake('npc-bakkwa');
+      teachThen('duoshaoqian', 'Uncle Lim · Bak kwa shop', () => {
+        gameEvents.emit({ type: 'taunt', speaker: 'Uncle Lim', text: '肉干！又香又甜！', english: 'Bak kwa! Smoky and sweet!' });
+        quizThen(
+          () => {
+            const q = QUIZZES.price();
+            playMandarinPronunciation(`${q.priceHanzi}块`, undefined);
+            return q;
+          },
+          'Uncle Lim',
+          (q) => {
+            const price = (q as ReturnType<typeof QUIZZES.price>).price ?? 10;
+            progression.spend(price);
+            setBonusMoney((m) => m - price);
+            pass('duoshaoqian', { speaker: 'Uncle Lim', text: '谢谢！慢慢吃！', english: 'Thank you! Enjoy it slowly!' });
+          }
+        );
+      });
+    } else if (step === 'qu') {
+      teachThen('qu', 'Taxi uncle · "去哪里?"', () =>
+        quizThen(QUIZZES.qu, 'Taxi uncle', () =>
+          pass('qu', { speaker: 'Taxi uncle', text: '好！去麦士威，走吧！', english: "OK! To Maxwell, let's go!" })
+        )
+      );
+    } else if (step === 'haochi') {
+      teachThen('haochi', 'Auntie · Maxwell hawker', () =>
+        quizThen(QUIZZES.haochi, 'Auntie', () =>
+          pass('haochi', { speaker: 'Auntie', text: '哈哈，谢谢！下次再来！', english: 'Haha, thank you! Come again next time!' })
+        )
+      );
+    } else if (step === 'bye') {
+      engineRef.current?.triggerHandshake('npc-uncle-tan');
+      teachThen('zaijian', 'Uncle Tan · Bus stop', () =>
+        quizThen(QUIZZES.bye, 'Uncle Tan', () => {
+          pass('zaijian', { speaker: 'Uncle Tan', text: '再见！你的中文很棒！', english: 'Goodbye! Your Chinese is great!' });
+          setTimeout(() => {
+            engineRef.current?.playSuccessChime();
+            progression.actComplete('ACT 1');
+          }, 2600);
+        })
+      );
+    } else return false;
+    return true;
+  };
+
+  // Occupied traffic car: kid-friendly carjack. First time teaches 下车 on the voice card, then always a quiz.
+  const carjackRef = useRef<(spot: ChinatownSpot) => void>(() => {});
+  carjackRef.current = (spot) => {
+    if (quiz || activeInteraction) return;
+    const driver = spot.driverName || 'The driver';
+    teachThen('xiache', `${driver} · In the driver's seat`, () => {
+      openQuiz(QUIZZES.carjack(driver), (ok) => {
+        const engine = engineRef.current;
+        if (ok) {
+          markWord('xiache', 'practiced');
+          progression.correct(25);
+          progression.awardBadge('xiache');
+          engine?.enterVehicle(spot.id);
+          gameEvents.emit({ type: 'banner', text: '下车', sub: 'xià chē · The driver hops out!  +25 XP', tone: 'success' });
+        } else {
+          (engine as any)?.refuseCarjack?.(spot.id);
+          progression.missionWrong('carjack', driver);
+        }
+      });
+    });
   };
 
   // Handshake (H): the first one teaches 很高兴认识你, later ones test it (or a time-of-day greeting).
@@ -415,6 +595,12 @@ export default function App() {
     if (!engine) return;
     if (quiz || activeInteraction) {
       engine.resolveHandshake(null);
+      return;
+    }
+    if (stepRef.current === 'ask') {
+      // Errand: ask this passer-by where the bak kwa shop is (they turn to face you).
+      engine.resolveHandshake(null);
+      errandRef.current('ask', who.name);
       return;
     }
     if (!progression.handshakeTaught) {
@@ -459,6 +645,22 @@ export default function App() {
     if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock' && !unlocked.zou) {
       engineRef.current?.blockedFeedback('drive');
       handleBlockedRef.current('walk');
+      return;
+    }
+    if (spot.kind === 'vehicle' && spot.occupied) {
+      carjackRef.current(spot);
+      return;
+    }
+    const errand = ERRAND_NPCS[spot.id];
+    if (errand && stepRef.current === errand) {
+      errandRef.current(errand);
+      return;
+    }
+    if (spot.kind === 'seat' && stepRef.current === 'haochi') {
+      if (quiz || activeInteraction) return;
+      engineRef.current?.sitOnSpot();
+      showSubtitle('You sit down with a plate of 鸡饭… 好香! (smells so good)', 'The auntie comes over: "好吃吗?"');
+      setTimeout(() => errandRef.current('haochi'), 1500);
       return;
     }
     if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock') {
@@ -594,6 +796,58 @@ export default function App() {
       pos: () => engineRef.current?.debugPlayer(),
       getBadges: () => progression.getBadges(),
       step: () => stepRef.current,
+      /** Current objective event (text + minimap target). */
+      objective: () => gameEvents.latest('objective'),
+      /** Unlock walking, running and cars (for jumping straight into later missions). */
+      unlock: () => {
+        setUnlocked((u) => ({ ...u, zou: true, pao: true, che: true }));
+        engineRef.current?.setLocks({ canWalk: true, canRun: true, canDrive: true });
+        return 'ok';
+      },
+      /** Jump the mission chain to a step; earlier steps count as done. */
+      goto: (s: MissionStep) => {
+        const i = MISSION_ORDER.indexOf(s);
+        if (i < 0) return 'unknown step: ' + MISSION_ORDER.join(', ');
+        MISSION_ORDER.forEach((x, j) => (j < i ? doneStepsRef.current.add(x) : doneStepsRef.current.delete(x)));
+        if (i > MISSION_ORDER.indexOf('greet')) progression.greetingTaught = true;
+        setStepRef.current(s);
+        return s;
+      },
+      /** Interact with a spot by id (same as walking up and pressing E/F/C). */
+      talk: (id: string) => {
+        const sp = engineRef.current?.getSpotById(id);
+        if (!sp) return 'no spot ' + id;
+        handleInteractRef.current(sp);
+        return 'ok';
+      },
+      /** Teleport next to a spot (NPC, seat, car). */
+      tp: (id: string, d = 2.5) => {
+        const e = engineRef.current;
+        const p = e?.spotXZ(id);
+        if (!e || !p) return 'no spot ' + id;
+        const g = localXZToGps(p.x + d, p.z);
+        e.teleportToGps(g.lat, g.lng);
+        return 'ok';
+      },
+      /** Get into the nearest parked car. */
+      taxi: () => {
+        const e = engineRef.current;
+        const id = e?.nearestVehicleId();
+        if (e && id) e.enterVehicle(id);
+        return id;
+      },
+      sit: () => {
+        const sp = engineRef.current?.getSpotById('seat-maxwell');
+        if (sp) handleInteractRef.current(sp);
+        return sp ? 'ok' : 'no seat';
+      },
+      /** Simulate F on an occupied traffic car. */
+      carjack: (id = 'car-blue-taxi', driverName = 'Ah Seng') => {
+        const sp = engineRef.current?.getSpotById(id);
+        if (!sp) return 'no car ' + id;
+        handleInteractRef.current({ ...sp, occupied: true, driverName });
+        return 'ok';
+      },
     };
   });
 
@@ -606,8 +860,16 @@ export default function App() {
     } else if (step === 'drive' && telemetry.isDriving) {
       const t = engineRef.current?.spotXZ('landmark-temple');
       if (t && Math.hypot(t.x - telemetry.x, t.z - telemetry.z) < 30) completeStepRef.current('drive');
+    } else if (step === 'qu' && telemetry.isDriving && !wasDrivingRef.current) {
+      // Just got in: the driver asks "去哪里?"
+      setTimeout(() => errandRef.current('qu'), 600);
+    } else if (step === 'ride' && Math.hypot(telemetry.x - MAXWELL_CENTER_X, telemetry.z - MAXWELL_CENTER_Z) < 65) {
+      completeStepRef.current('ride');
     }
+    wasDrivingRef.current = telemetry.isDriving;
+    checkAreaRef.current();
   }, [telemetry.x, telemetry.z, telemetry.isDriving]);
+  const wasDrivingRef = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -625,6 +887,14 @@ export default function App() {
     const item = VOCAB_MAP[vocabId];
     setActiveInteraction(null);
     engine?.playSuccessChime();
+    const lesson = lessonRef.current;
+    if (lesson && inter.entityId === lesson.entityId) {
+      // Errand teaching card passed: now test the word in context.
+      lessonRef.current = null;
+      progression.correct(15);
+      setTimeout(lesson.onLearned, 700);
+      return;
+    }
     progression.correct(25);
     if ((vocabId === 'zou' && !unlocked.zou) || (vocabId === 'pao' && !unlocked.pao)) {
       // Open the engine locks right now (the React effect lands a frame later) so the
@@ -750,6 +1020,7 @@ export default function App() {
     <div className="relative w-screen h-screen overflow-hidden bg-black">
       {/* FULL-BLEED 3D CHINATOWN SINGAPORE CANVAS */}
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <TitleScreen />
 
       {/* =================================================================
           TOP-LEFT: AUTHENTIC ROCKSTAR GTA V HELP BOX OR TACTILE MENU
@@ -764,62 +1035,70 @@ export default function App() {
           onClose={() => setActiveInteraction(null)}
         />
       ) : (
-        <div className="fixed top-[124px] left-4 z-20 max-w-xs space-y-2 pointer-events-auto">
-          {telemetry.nearest && !telemetry.isDriving ? (
-            <button
-              onClick={() => {
-                const spot = engineRef.current?.getSpotById(telemetry.nearest!.id);
-                if (spot) handleInteractRef.current(spot);
-              }}
-              className="text-left px-3.5 py-2.5 transition cursor-pointer"
-              style={{
-                background: 'rgba(10, 12, 16, 0.84)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.1)',
-              }}
-            >
-              <div className="text-[13px] font-normal text-zinc-100 leading-relaxed">
-                Press
-                <PhysicalKeycap
-                  label={
-                    telemetry.nearest.kind === 'vehicle'
-                      ? 'F'
-                      : telemetry.nearest.kind === 'seat'
-                        ? 'C'
-                        : 'E'
-                  }
-                />
-                to{' '}
-                {telemetry.nearest.kind === 'vehicle'
-                  ? `enter ${telemetry.nearest.name}`
-                  : telemetry.nearest.kind === 'stall'
-                    ? `order at ${telemetry.nearest.name}`
-                    : telemetry.nearest.kind === 'npc'
-                      ? `speak with ${telemetry.nearest.name}`
-                      : telemetry.nearest.kind === 'seat'
-                        ? `sit down`
-                        : `inspect ${telemetry.nearest.name}`}
-                .
-              </div>
-            </button>
-          ) : null}
-          {nearPerson && !telemetry.isDriving && !quiz && (
-            <button
-              onClick={() => engineRef.current?.requestHandshake()}
-              className="block text-left px-3.5 py-2.5 transition cursor-pointer"
-              style={{
-                background: 'rgba(10, 12, 16, 0.84)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.1)',
-              }}
-            >
-              <div className="text-[13px] font-normal text-zinc-100 leading-relaxed">
-                Press
-                <PhysicalKeycap label="H" />
-                to shake hands with {nearPerson} · <span className="font-cn">握手</span>
-              </div>
-            </button>
-          )}
+        <>
+        {/* TOP-CENTRE: GTA help box for the nearby action, under the notification slot */}
+        {((telemetry.nearest && !telemetry.isDriving) || (nearPerson && !telemetry.isDriving && !quiz)) && (
+          <div
+            className="fixed left-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-auto"
+            style={{
+              top: 'calc(112px / (var(--hud, 1.35) * 0.9))',
+              transform: 'translateX(-50%)',
+              zoom: 'calc(var(--hud, 1.35) * 0.9)' as unknown as number,
+            }}
+          >
+            {telemetry.nearest && !telemetry.isDriving ? (
+              <button
+                onClick={() => {
+                  const spot = engineRef.current?.getSpotById(telemetry.nearest!.id);
+                  if (spot) handleInteractRef.current(spot);
+                }}
+                className="px-4 py-2.5 text-[16px] text-white whitespace-nowrap cursor-pointer hover:bg-black"
+                style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
+              >
+                Press <GtaKey>{telemetry.nearest.kind === 'seat' ? 'C' : telemetry.nearest.kind === 'vehicle' ? 'F' : 'E'}</GtaKey>
+                {telemetry.nearest.kind === 'vehicle' && (
+                  <>
+                    or <GtaKey>E</GtaKey>
+                  </>
+                )}
+                {telemetry.nearest.kind === 'vehicle' ? (
+                  <>
+                    to get in <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span> ·{' '}
+                    <span className="font-cn font-bold" style={{ color: KEY_YELLOW }}>车</span>
+                  </>
+                ) : telemetry.nearest.kind === 'stall' ? (
+                  <>
+                    to order at <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span>
+                  </>
+                ) : telemetry.nearest.kind === 'npc' ? (
+                  <>
+                    to speak with <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span>
+                  </>
+                ) : telemetry.nearest.kind === 'seat' ? (
+                  <>to sit down</>
+                ) : (
+                  <>
+                    to inspect <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span>
+                  </>
+                )}
+              </button>
+            ) : null}
+            {nearPerson && !telemetry.isDriving && !quiz && (
+              <button
+                onClick={() => engineRef.current?.requestHandshake()}
+                className="px-4 py-2.5 text-[16px] text-white whitespace-nowrap cursor-pointer hover:bg-black"
+                style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
+              >
+                Press <GtaKey>H</GtaKey> to shake hands with <span style={{ color: KEY_BLUE }}>{nearPerson}</span> ·{' '}
+                <span className="font-cn font-bold" style={{ color: KEY_YELLOW }}>握手</span>
+              </button>
+            )}
+          </div>
+        )}
+        <div
+          className="fixed left-4 z-20 max-w-xs space-y-2 pointer-events-auto"
+          style={{ top: 'calc((12px + 146px * var(--hud, 1.35)) / (var(--hud, 1.35) * 0.8))', zoom: 'calc(var(--hud, 1.35) * 0.8)' as unknown as number }}
+        >
           {telemetry.nearest && !telemetry.isDriving ? null : showBootHint ? (
             <div
               className="px-3.5 py-2.5 text-[12.5px] text-zinc-200 leading-relaxed"
@@ -866,6 +1145,7 @@ export default function App() {
             </div>
           )}
         </div>
+        </>
       )}
 
       {/* =================================================================
@@ -910,6 +1190,7 @@ export default function App() {
         <ViceMiniMap telemetry={telemetry} />
       </div>
       <ViceHud />
+      <BadgesPanel />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME
