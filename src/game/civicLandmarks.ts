@@ -1185,7 +1185,124 @@ const arcadeBackTex = () =>
     c.fillRect(0, 182, 128, 10);
   });
 /** Tung On Wui Kun parapet: 東安會館 in raised dark characters over the date 1966, on grey render */
-const clubSignTex = () =>
+// green-glazed barrel tiles (one repeat = 8 rows across x 8 courses up the slope, 1.6 m)
+const barrelTileTex = () =>
+  canvasTex(256, 256, (c) => {
+    c.fillStyle = '#10261b';
+    c.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 32) {
+      const g = c.createLinearGradient(x, 0, x + 32, 0);
+      g.addColorStop(0, '#163626');
+      g.addColorStop(0.3, '#3f7a57');
+      g.addColorStop(0.5, '#7fb894');
+      g.addColorStop(0.7, '#3a7252');
+      g.addColorStop(1, '#122c1f');
+      c.fillStyle = g;
+      c.fillRect(x + 3, 0, 26, 256);
+    }
+    // course joints: each tile laps the one below, with a dark shadow line and a lit lip
+    for (let y = 0; y < 256; y += 32) {
+      c.fillStyle = 'rgba(5,15,10,0.6)';
+      c.fillRect(0, y, 256, 4);
+      c.fillStyle = 'rgba(190,230,200,0.22)';
+      c.fillRect(0, y + 4, 256, 3);
+    }
+    let sd = 7;
+    const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 500; i++) {
+      c.fillStyle = `rgba(${rr() < 0.5 ? '20,30,20' : '200,220,190'},${0.05 + rr() * 0.12})`;
+      c.fillRect(rr() * 256, rr() * 256, 1 + rr() * 3, 1 + rr() * 3);
+    }
+  });
+const barrelTileNor = () =>
+  canvasTex(256, 256, (c) => {
+    const img = c.createImageData(256, 256);
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        const t = (x % 32) / 32;
+        const ty = (y % 32) / 32;
+        let nx = -Math.cos(Math.PI * t) * 0.85; // rounded barrel across the slope
+        let ny = ty < 0.14 ? 0.6 : 0; // step at each course lap
+        const nz = Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny));
+        const k = (y * 256 + x) * 4;
+        img.data[k] = 128 + nx * 127;
+        img.data[k + 1] = 128 + ny * 127;
+        img.data[k + 2] = 128 + nz * 127;
+        img.data[k + 3] = 255;
+      }
+    c.putImageData(img, 0, 0);
+  }, false);
+// pebble-dash render: stippled grit over beige (one repeat = 2 m)
+const pebbleTex = () =>
+  canvasTex(512, 512, (c) => {
+    c.fillStyle = '#c2b38e';
+    c.fillRect(0, 0, 512, 512);
+    let sd = 11;
+    const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 26000; i++) {
+      const v = rr();
+      c.fillStyle = v < 0.45 ? `rgba(92,80,58,${0.25 + rr() * 0.35})` : v < 0.8 ? `rgba(236,226,200,${0.3 + rr() * 0.4})` : `rgba(150,136,106,0.5)`;
+      const s = 1 + rr() * 2.2;
+      c.fillRect(rr() * 512, rr() * 512, s, s);
+    }
+    // weathering streaks
+    for (let i = 0; i < 40; i++) {
+      const x = rr() * 512;
+      const g = c.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, 'rgba(60,55,40,0.08)');
+      g.addColorStop(1, 'rgba(60,55,40,0)');
+      c.fillStyle = g;
+      c.fillRect(x, 0, 2 + rr() * 8, 512);
+    }
+  });
+// Chinese geometric window fretwork (white timber lattice, alpha-cut)
+const fretTex = () =>
+  canvasTex(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.strokeStyle = '#f2efe6';
+    c.lineWidth = 10;
+    c.strokeRect(5, 5, 118, 118);
+    c.lineWidth = 8;
+    c.strokeRect(30, 30, 68, 68);
+    for (const [x0, y0, x1, y1] of [[64, 3, 64, 30], [64, 98, 64, 125], [3, 64, 30, 64], [98, 64, 125, 64], [30, 47, 98, 47], [30, 81, 98, 81], [47, 30, 47, 98], [81, 30, 81, 98], [14, 3, 14, 30], [114, 98, 114, 125], [3, 114, 30, 114], [98, 14, 125, 14]]) {
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+      c.stroke();
+    }
+  });
+// bamboo foliage card: slender drooping leaves on fine stems (alpha-cut), 1 x 2 m
+const bambooLeafTex = () =>
+  canvasTex(128, 256, (c) => {
+    c.clearRect(0, 0, 128, 256);
+    let sd = 5;
+    const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 7; k++) {
+      const sx = 30 + rr() * 68;
+      c.strokeStyle = '#7d8a3c';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(sx, 256);
+      c.quadraticCurveTo(sx + (rr() - 0.5) * 30, 120, sx + (rr() - 0.5) * 50, 10 + rr() * 30);
+      c.stroke();
+    }
+    for (let i = 0; i < 170; i++) {
+      const y = 8 + Math.pow(rr(), 0.8) * 200;
+      const spread = 20 + (y / 256) * 40;
+      const x = 64 + (rr() - 0.5) * 2 * spread;
+      const a = (rr() - 0.5) * 1.6 + Math.PI / 2 + (x < 64 ? 0.5 : -0.5);
+      const g = 70 + rr() * 70;
+      c.fillStyle = `rgb(${Math.round(g * 0.55)},${Math.round(g + 20)},${Math.round(g * 0.35)})`;
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      c.beginPath();
+      c.ellipse(9, 0, 10, 2.2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  });
+const clubSignTex = (txt = 'NO ENTRY') =>
   canvasTex(512, 64, (c) => {
     c.fillStyle = '#1d4636';
     c.fillRect(0, 0, 512, 64);
@@ -1194,7 +1311,7 @@ const clubSignTex = () =>
     c.fillStyle = '#f1ede2';
     c.font = 'italic bold 30px Georgia, "Times New Roman", serif';
     c.textBaseline = 'middle';
-    c.fillText('NO ENTRY', 26, 32);
+    c.fillText(txt, 26, 32);
   });
 const tungNameTex = () =>
   canvasTex(512, 160, (c) => {
@@ -1474,6 +1591,12 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     clubGreen: new Bucket(),
     clubCol: new Bucket(),
     clubSign: new Bucket(),
+    clubTile: new Bucket(),
+    clubFret: new Bucket(),
+    clubSignIn: new Bucket(),
+    clubBamboo: new Bucket(),
+    clubBambooLeaf: new Bucket(),
+    clubSoffit: new Bucket(),
     cGuardGreen: new Bucket(),
     cNagTrimShade: new Bucket(),
     cNagDoor: new Bucket(),
@@ -1584,7 +1707,19 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     tungBlue: new THREE.MeshStandardMaterial({ color: '#3d6ea3', roughness: 0.45, metalness: 0.3 }),
     tungName: new THREE.MeshStandardMaterial({ map: tungNameTex(), roughness: 0.85 }),
     // 76 Club St: beige pebble-dash render, deep green joinery, cream gate columns
-    clubRender: pbr('render', { color: '#d9c9a2', grime: 0.45, normal: 1.6 }),
+    clubRender: (() => {
+      const m = pbr('render', { color: '#ffffff', grime: 0.5, normal: 2.6 });
+      m.map = pebbleTex();
+      m.roughness = 0.97;
+      return m;
+    })(),
+    clubFret: new THREE.MeshStandardMaterial({ map: fretTex(), alphaTest: 0.5, roughness: 0.7, side: THREE.DoubleSide }),
+    clubSignIn: new THREE.MeshStandardMaterial({ map: clubSignTex('IN'), roughness: 0.6 }),
+    clubBamboo: new THREE.MeshStandardMaterial({ color: '#8a9a48', roughness: 0.6 }),
+    clubBambooLeaf: new THREE.MeshStandardMaterial({ map: bambooLeafTex(), alphaTest: 0.45, roughness: 0.7, side: THREE.DoubleSide }),
+    // deep green glazed roof tiles (darker than the temple set) and dark timber soffits
+    clubTile: new THREE.MeshStandardMaterial({ map: barrelTileTex(), normalMap: barrelTileNor(), normalScale: new THREE.Vector2(1.6, 1.6), color: '#c4dccb', roughness: 0.32, metalness: 0.05, side: THREE.DoubleSide }),
+    clubSoffit: new THREE.MeshStandardMaterial({ color: '#5a5246', roughness: 0.8 }),
     clubGreen: new THREE.MeshStandardMaterial({ color: '#1f4a39', roughness: 0.5, metalness: 0.1 }),
     clubCol: pbr('render', { color: '#eee3c8', grime: 0.3, normal: 0.6 }),
     clubSign: new THREE.MeshStandardMaterial({ map: clubSignTex(), roughness: 0.6 }),
@@ -2857,8 +2992,36 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     const r = CLUB76;
     footprints.push(r);
     opts.collide(r);
-    const G1 = 3.6, E1 = 7.0, E2 = 10.4, TOP = 12.6;
+    const G1 = 3.6, E1 = 6.9, TOP = 10.2;
     const lerp = (a: [number, number], c: [number, number], t: number): [number, number] => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+    // upswept ridge end: a short green bar rising outward from (x,y,z) along (dx,dz)
+    const tip = (x: number, y: number, z: number, dx: number, dz: number, len = 0.8, rise = 0.55) => {
+      const g = new THREE.BoxGeometry(len, 0.2, 0.22);
+      g.translate(len / 2, 0, 0);
+      g.rotateZ(rise);
+      g.rotateY(-Math.atan2(dz, dx));
+      g.translate(x, y, z);
+      B.clubGreen.add(g);
+    };
+    // 3D bar from p to q (hip ridges follow the roof slope)
+    const seg3 = (p: THREE.Vector3, q: THREE.Vector3, w: number) => {
+      const d = q.clone().sub(p);
+      const g = new THREE.BoxGeometry(d.length(), w, w);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.clone().normalize()));
+      g.translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2);
+      B.clubGreen.add(g);
+    };
+    // raised ridge round the top of a hipped roof, with upswept tips at the hip ends
+    const ridges = (ring: Ring, y: number, inset: number, rise: number) => {
+      const top = offsetRing(ring, -inset);
+      band(B.clubGreen, top, y + rise, 0.28, 0.06, 2);
+      const [cx, cz] = centroid(top);
+      for (let i = 0; i < ring.length; i++) {
+        const dx = ring[i][0] - cx, dz = ring[i][1] - cz, d = Math.hypot(dx, dz) || 1;
+        tip(ring[i][0], y + 0.02, ring[i][1], dx / d, dz / d, 0.45, 0.4);
+        seg3(new THREE.Vector3(ring[i][0], y + 0.08, ring[i][1]), new THREE.Vector3(top[i][0], y + rise + 0.08, top[i][1]), 0.17);
+      }
+    };
     // green-glazed tile skirt along every face at height y
     const skirt = (ring: Ring, y: number, dep: number, drop: number) => {
       for (let i = 0; i < ring.length; i++) {
@@ -2871,10 +3034,13 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         const oA = [iA[0] + n[0] * dep, iA[1] + n[1] * dep], oC = [iC[0] + n[0] * dep, iC[1] + n[1] * dep];
         const sl = Math.hypot(dep, drop), W = L + 2 * dep;
         const pts = [new THREE.Vector3(oA[0], y - drop, oA[1]), new THREE.Vector3(oC[0], y - drop, oC[1]), new THREE.Vector3(iC[0], y, iC[1]), new THREE.Vector3(iA[0], y, iA[1])];
-        quad(B.thkTile, pts, [[0, 0], [W / 1.6, 0], [W / 1.6, sl / 1.6], [0, sl / 1.6]], new THREE.Vector3(n[0] * drop, dep, n[1] * drop).normalize());
-        quad(B.cRenderShade, pts.map((p) => p.clone().setY(p.y - 0.06)), [[0, 0], [W / 2, 0], [W / 2, sl / 2], [0, sl / 2]], new THREE.Vector3(-n[0] * drop, -dep, -n[1] * drop).normalize());
-        beam(B.thkGreen, oA[0], oA[1], oC[0], oC[1], 0.08, 0.16, y - drop - 0.03);
-        beam(B.thkGreen, iA[0] + n[0] * 0.08, iA[1] + n[1] * 0.08, iC[0] + n[0] * 0.08, iC[1] + n[1] * 0.08, 0.16, 0.16, y + 0.05);
+        quad(B.clubTile, pts, [[0, 0], [W / 1.6, 0], [W / 1.6, sl / 1.6], [0, sl / 1.6]], new THREE.Vector3(n[0] * drop, dep, n[1] * drop).normalize());
+        quad(B.clubSoffit, pts.map((p) => p.clone().setY(p.y - 0.08)), [[0, 0], [W / 2, 0], [W / 2, sl / 2], [0, sl / 2]], new THREE.Vector3(-n[0] * drop, -dep, -n[1] * drop).normalize());
+        beam(B.clubGreen, oA[0], oA[1], oC[0], oC[1], 0.1, 0.24, y - drop - 0.06);
+        beam(B.clubGreen, iA[0] + n[0] * 0.1, iA[1] + n[1] * 0.1, iC[0] + n[0] * 0.1, iC[1] + n[1] * 0.1, 0.24, 0.26, y + 0.1);
+        // upswept corners of the eave
+        tip(oA[0], y - drop + 0.02, oA[1], n[0] - u[0], n[1] - u[1], 0.45, 0.4);
+        tip(oC[0], y - drop + 0.02, oC[1], n[0] + u[0], n[1] + u[1], 0.45, 0.4);
       }
     };
     // white-framed casements with white timber shutters folded back
@@ -2882,15 +3048,21 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       facade(a, c, n, y0, y1, holes, { wall: B.clubRender, tm: 2, reveal: B.cRenderShade, depth: 0.18, pane: B.cSashDark, frame: B.white, frameW: 0.07, frameOut: 0.03 });
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
       const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
-      for (const h of holes) {
-        if (h.u0 < 0.3 || h.u1 > L - 0.3) continue;
+      holes.forEach((h, hi) => {
+        // Street View: casements carry Chinese lattice fretwork, full panels on some, transoms on others
+        if (h.u0 < 0.3 || h.u1 > L - 0.3) return;
+        const f0 = lerp(a, c, h.u0 / L), f1 = lerp(a, c, h.u1 / L);
+        const fy0 = hi % 3 === 1 ? h.v0 + 0.05 : h.v1 - (h.v1 - h.v0) * 0.36;
+        const o = 0.05;
+        const fw = Math.max(1, Math.round((h.u1 - h.u0) / 0.6));
+        quad(B.clubFret, [new THREE.Vector3(f0[0] + n[0] * o, fy0, f0[1] + n[1] * o), new THREE.Vector3(f1[0] + n[0] * o, fy0, f1[1] + n[1] * o), new THREE.Vector3(f1[0] + n[0] * o, h.v1 - 0.03, f1[1] + n[1] * o), new THREE.Vector3(f0[0] + n[0] * o, h.v1 - 0.03, f0[1] + n[1] * o)], [[0, 0], [fw, 0], [fw, Math.max(1, Math.round((h.v1 - 0.03 - fy0) / 0.6))], [0, Math.max(1, Math.round((h.v1 - 0.03 - fy0) / 0.6))]], new THREE.Vector3(n[0], 0, n[1]));
         for (const uu of [h.u0 - 0.26, h.u1 + 0.26]) {
           const [x, z] = lerp(a, c, uu / L);
           box(B.white, 0.46, h.v1 - h.v0, 0.05, x + n[0] * 0.05, (h.v0 + h.v1) / 2, z + n[1] * 0.05, rot);
         }
         const [x, z] = lerp(a, c, (h.u0 + h.u1) / 2 / L);
         box(B.clubRender, h.u1 - h.u0 + 0.5, 0.12, 0.3, x + n[0] * 0.15, h.v0 - 0.08, z + n[1] * 0.15, rot);
-      }
+      });
     };
     for (let i = 0; i < r.length; i++) {
       const a = r[i], c = r[(i + 1) % r.length];
@@ -2902,7 +3074,16 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         // carriage entrance at the A end under a deep green fascia, then brick with arched openings
         const m: [number, number] = lerp(a, c, 7.2 / L);
         facade(a, m, n, GROUND, G1, [{ u0: 1.0, u1: 6.6, v0: GROUND + 0.05, v1: 2.7, shape: 'rect' }], { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 2.4, pane: B.cVoid });
-        facade(m, c, n, GROUND, G1, bays(L - 7.2, 2.9, 1.3, GROUND + 0.05, 2.9, 'arch', 0.9), { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 0.3, pane: B.cNagDoor });
+        const m2: [number, number] = lerp(a, c, (L - 6.6) / L);
+        facade(m, m2, n, GROUND, G1, bays(L - 13.8, 2.9, 1.3, GROUND + 0.05, 2.9, 'arch', 0.9), { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 0.3, pane: B.cNagDoor });
+        // second carriage entrance at the west end, marked "IN" (Street View, official 2024 capture)
+        facade(m2, c, n, GROUND, G1, [{ u0: 0.6, u1: 5.6, v0: GROUND + 0.05, v1: 2.7, shape: 'rect' }], { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 2.4, pane: B.cVoid });
+        {
+          const [gx, gz] = lerp(a, c, (L - 3.5) / L);
+          box(B.clubGreen, 5.8, 0.95, 0.3, gx + n[0] * 0.15, 3.1, gz + n[1] * 0.15, rot);
+          const q0 = lerp(a, c, (L - 6.4) / L), q1 = lerp(a, c, (L - 0.6) / L);
+          quad(B.clubSignIn, [new THREE.Vector3(q0[0] + n[0] * 0.31, 2.7, q0[1] + n[1] * 0.31), new THREE.Vector3(q1[0] + n[0] * 0.31, 2.7, q1[1] + n[1] * 0.31), new THREE.Vector3(q1[0] + n[0] * 0.31, 3.55, q1[1] + n[1] * 0.31), new THREE.Vector3(q0[0] + n[0] * 0.31, 3.55, q0[1] + n[1] * 0.31)], [[1, 0], [0, 0], [0, 1], [1, 1]], new THREE.Vector3(n[0], 0, n[1]));
+        }
         const [fx, fz] = lerp(a, c, 3.8 / L);
         box(B.clubGreen, 6.6, 0.95, 0.3, fx + n[0] * 0.15, 3.1, fz + n[1] * 0.15, rot);
         const s0 = lerp(a, c, 0.9 / L), s1 = lerp(a, c, 6.7 / L);
@@ -2914,14 +3095,13 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       // upper storeys: beige render, casements with shutters
       if (L > 3.5) {
         windows(a, c, n, G1, E1, bays(L, 2.7, 1.2, G1 + 0.9, E1 - 0.7, 'rect', 0.7));
-        windows(a, c, n, E1, E2, bays(L, 2.7, 1.2, E1 + 0.7, E2 - 0.7, 'rect', 0.7));
-        windows(a, c, n, E2, TOP, bays(L, 2.7, 1.0, E2 + 0.5, TOP - 0.4, 'rect', 0.7));
+        windows(a, c, n, E1, TOP, bays(L, 2.7, 1.2, E1 + 0.9, TOP - 0.6, 'rect', 0.7));
       } else wall(B.clubRender, a, c, G1, TOP, n, 2, 2);
     }
     band(B.cBrickShade, r, G1 - 0.1, 0.2, 0.08, 2);
-    skirt(r, E1 + 0.35, 0.95, 0.5);
-    skirt(r, E2 + 0.35, 0.95, 0.5);
-    hipRoof(B.thkTile, offsetRing(r, 0.9), TOP, 3.0, 2.0, 1.6);
+    skirt(r, E1 + 0.45, 1.15, 0.7);
+    hipRoof(B.clubTile, offsetRing(r, 1.1), TOP, 3.2, 2.2, 1.6);
+    ridges(offsetRing(r, 1.1), TOP, 3.2, 2.2);
     // corner bay at the A end rises a storey higher under its own stacked eaves
     {
       const a = r[0], c = r[1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -2929,15 +3109,16 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const p0 = lerp(a, c, 0.4 / L), p1 = lerp(a, c, 6.2 / L);
       const d = 5.2;
       const t: Ring = [p0, p1, [p1[0] - n[0] * d, p1[1] - n[1] * d], [p0[0] - n[0] * d, p0[1] - n[1] * d]];
-      const T2 = TOP + 2.6;
+      const T2 = TOP + 2.8;
       for (let i = 0; i < 4; i++) {
         const ta = t[i], tc = t[(i + 1) % 4];
         const tn = edgeNormal(t, i);
         const tl = Math.hypot(tc[0] - ta[0], tc[1] - ta[1]);
         windows(ta, tc, tn, TOP, T2, bays(tl, 2.6, 1.0, TOP + 0.6, T2 - 0.5, 'rect', 0.8));
       }
-      skirt(t, TOP + 0.5, 0.8, 0.45);
-      hipRoof(B.thkTile, offsetRing(t, 0.9), T2, 2.2, 2.6, 1.6);
+      skirt(t, TOP + 0.6, 1.0, 0.6);
+      hipRoof(B.clubTile, offsetRing(t, 1.1), T2, 2.4, 2.8, 1.6);
+      ridges(offsetRing(t, 1.1), T2, 2.4, 2.8);
     }
     // gate pavilion east of the frontage: cream columns with green bands, green-tiled hipped roof
     {
@@ -2966,10 +3147,15 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         beam(B.clubCol, x0, z0, x1, z1, 0.3, 0.32, YB + 0.12);
       }
       const roof: Ring = [P(e0 - 0.9, nF + 0.9), P(e1 + 0.9, nF + 0.9), P(e1 + 0.9, nB - 0.9), P(e0 - 0.9, nB - 0.9)];
-      cap(B.cRenderShade, roof, YB + 0.28, false, 2);
-      hipRoof(B.thkTile, roof, YB + 0.3, 1.3, 1.0, 1.6);
+      cap(B.clubSoffit, roof, YB + 0.28, false, 2);
+      band(B.clubGreen, roof, YB + 0.18, 0.26, 0.02, 2);
+      hipRoof(B.clubTile, roof, YB + 0.3, 1.5, 1.2, 1.6);
+      ridges(roof, YB + 0.3, 1.5, 1.2);
+      // main ridge with tall upswept ends (Street View: the pavilion's signature curve)
       const [r0x, r0z] = P(e0 + 0.6, (nF + nB) / 2), [r1x, r1z] = P(e1 - 0.6, (nF + nB) / 2);
-      beam(B.thkGreen, r0x, r0z, r1x, r1z, 0.2, 0.2, YB + 1.38);
+      beam(B.clubGreen, r0x, r0z, r1x, r1z, 0.26, 0.32, YB + 1.62);
+      tip(r0x, YB + 1.7, r0z, -e[0], -e[1], 0.6, 0.5);
+      tip(r1x, YB + 1.7, r1z, e[0], e[1], 0.6, 0.5);
       // black iron gate on the back line, brick piers each side, brick wall back to the building
       const gl = nB - 0.25;
       for (let k = 0; k <= 24; k++) {
@@ -2990,6 +3176,26 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         beam(B.cBrick, x0, z0, x1, z1, 0.3, 2.3, 1.15);
       }
       opts.collide([P(e0, gl + 0.2), P(e1 + 0.8, gl + 0.2), P(e1 + 0.8, gl - 0.4), P(e0, gl - 0.4)]);
+      // potted bamboo in terracotta pots: either side of the gate and along the Club St frontage
+      const ux: [number, number] = [-e[0], -e[1]];
+      const spots: [number, number][] = [P(e0 - 0.2, nF + 0.5), P(e1 + 0.9, nF + 0.3)];
+      for (const uu of [8.0, 13.2, L - 7.0]) spots.push([a[0] + ux[0] * uu + n[0] * 0.7, a[1] + ux[1] * uu + n[1] * 0.7]);
+      spots.forEach(([x, z], si) => {
+        cyl(B.terracotta, 0.34, 0.25, 0.55, x, 0.275, z, 16);
+        cyl(B.cBrickShade, 0.36, 0.36, 0.06, x, 0.54, z, 16);
+        for (let k = 0; k < 7; k++) {
+          const ang = k * 2.4 + si, rad = 0.06 + (k % 3) * 0.06;
+          const hgt = 1.9 + ((k * 37 + si * 11) % 9) * 0.1;
+          cyl(B.clubBamboo, 0.018, 0.022, hgt, x + Math.cos(ang) * rad, 0.5 + hgt / 2, z + Math.sin(ang) * rad, 6);
+        }
+        for (let k = 0; k < 4; k++) {
+          const ang = (k * Math.PI) / 4 + si * 0.4;
+          const dx = Math.cos(ang) * 0.6, dz = Math.sin(ang) * 0.6;
+          const y0 = 0.7, y1 = 3.1;
+          quad(B.clubBambooLeaf, [new THREE.Vector3(x - dx, y0, z - dz), new THREE.Vector3(x + dx, y0, z + dz), new THREE.Vector3(x + dx * 1.5, y1, z + dz * 1.5), new THREE.Vector3(x - dx * 1.5, y1, z - dz * 1.5)], [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(-dz, 0, dx).normalize());
+        }
+        opts.collide([[x - 0.35, z - 0.35], [x + 0.35, z - 0.35], [x + 0.35, z + 0.35], [x - 0.35, z + 0.35]]);
+      });
     }
   }
 
