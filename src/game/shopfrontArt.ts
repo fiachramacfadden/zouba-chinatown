@@ -27,7 +27,7 @@ const EN_TYPE = '"American Typewriter","Courier New",monospace';
 type Front =
   | 'herbs' | 'kopitiam' | 'tailor' | 'counter' | 'souvenir' | 'mart' | 'textiles' | 'restaurant'
   | 'glass' | 'bakery' | 'bakkwa' | 'bar' | 'cafe' | 'tea' | 'hardware' | 'joss' | 'shutter'
-  | 'hotel' | 'provision' | 'izakaya' | 'timber';
+  | 'hotel' | 'provision' | 'izakaya' | 'timber' | 'door' | 'wall';
 
 export interface ShopEntry {
   kind: string;
@@ -138,7 +138,7 @@ for (const r of REAL_SHOPFRONTS) {
     enFont: FONT_BY_STYLE[r.font || 'sans'] || EN_SANS,
     cnFont: CN_BY_STYLE[r.cnFont || 'sans'] || CN_SANS,
     layout: r.layout || (hasCn && hasEn ? 'split' : hasCn ? 'cnBig' : hasEn ? 'enOnly' : 'blank'),
-    front: tpl.front,
+    front: r.front ?? tpl.front,
     goods: tpl.goods,
     tables: r.tables ?? tpl.tables,
     open: tpl.open,
@@ -2185,7 +2185,11 @@ export function getUnitLook(x: number, z: number, nx: number, nz: number): UnitL
 const FOOD = new Set(['restaurant', 'eatery', 'cafe', 'bar', 'japanese', 'eating house', 'bakery', 'bak kwa']);
 const SHIRTS = ['#f2f2f2', '#2b2b2b', '#3d5a80', '#c1121f', '#6b8f71', '#e9c46a', '#8d6e63', '#b0bec5', '#ef8fa0', '#1f3f7a'];
 
+/** While set, figures paint here (a per-tile layer composited at FIG_ALPHA so the shader can tell people from furniture). */
+let FIG: CanvasRenderingContext2D | null = null;
+const FIG_ALPHA = 0.7;
 function seatedDiner(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number, facing: number) {
+  ctx = FIG ?? ctx;
   // seated figure ~1.25 m: legs under the table, torso, head with hair
   ctx.fillStyle = '#2d2a28';
   ctx.fillRect(x - 9 * s, yFloor - 46 * s, 18 * s, 46 * s);
@@ -2234,6 +2238,7 @@ function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: 
   ctx.fillRect(cx + 8 * s, yFloor - 80 * s, 9 * s, 6 * s);
 }
 function standing(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number) {
+  ctx = FIG ?? ctx;
   ctx.fillStyle = '#2d2a28';
   ctx.fillRect(x - 8 * s, yFloor - 80 * s, 7 * s, 80 * s);
   ctx.fillRect(x + 1 * s, yFloor - 80 * s, 7 * s, 80 * s);
@@ -2271,6 +2276,8 @@ export function buildInteriorMidAtlas(): THREE.Texture {
       // tile spans the opening: ~4 m wide x ~3 m high -> ~64 px per metre horizontally, ~85 vertically
       const yF = T - 1, sc = 0.85;
       const seed = slot * 3.1 + 0.7;
+      const fig = cv(T, T);
+      FIG = fig.ctx;
       if (FOOD.has(kind)) {
         const tops = ['#5a3a22', '#e9e4d8', '#2a2a2a', '#c9b68a'];
         const top = tops[(v + slot) % tops.length], leg = kind === 'bar' ? '#111' : '#3a2a1c';
@@ -2286,6 +2293,11 @@ export function buildInteriorMidAtlas(): THREE.Texture {
       } else if (kind === 'retail' || kind === 'souvenir' || kind === 'beauty' || kind === 'clinic' || kind === 'tailor') {
         if (hash(seed * 1.3) < 0.7) standing(ctx, 60 + hash(seed * 4) * 140, yF, sc, SHIRTS[Math.floor(hash(seed * 6) * SHIRTS.length)], seed);
       }
+      FIG = null;
+      // people go behind the furniture at a marker alpha: the interior shader fades them out up close and shades them as silhouettes
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.globalAlpha = FIG_ALPHA;
+      ctx.drawImage(fig.c, 0, 0);
       ctx.restore();
     });
   }
@@ -2415,4 +2427,26 @@ export function brickMaterial(): THREE.MeshStandardMaterial {
   tex.anisotropy = 8;
   brickMat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.92, metalness: 0 });
   return brickMat;
+}
+
+/** Surveyed wall colour of the unit nearest a building centre (for its side and end walls), or null. */
+export function nearestWallLook(x: number, z: number, maxD = 9): string | null {
+  let best: string | null = null, bd = maxD;
+  for (const l of UNIT_LOOKS) {
+    if (!l.wall) continue;
+    const d = Math.hypot(l.x - x, l.z - z);
+    if (d < bd) { bd = d; best = l.wall; }
+  }
+  return best;
+}
+
+/** Surveyed Peranakan-tile flag for the unit nearest (x, z) on a frontage facing (nx, nz); undefined if unsurveyed. */
+export function tilesAt(x: number, z: number, nx: number, nz: number): boolean | undefined {
+  let best: UnitLook | null = null, bd = 3.6;
+  for (const l of UNIT_LOOKS) {
+    if (l.tiles === undefined || l.nx * nx + l.nz * nz < 0.7) continue;
+    const d = Math.hypot(l.x - x, l.z - z);
+    if (d < bd) { bd = d; best = l; }
+  }
+  return best ? !!best.tiles : undefined;
 }

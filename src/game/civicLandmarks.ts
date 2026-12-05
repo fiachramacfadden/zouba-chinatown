@@ -39,6 +39,9 @@ export const FAR_EAST_SQ: Ring = [[-368.61, 244.69], [-364.58, 237.8], [-375.25,
 // People's Park Complex (1973), Eu Tong Sen St / Park Rd: podium outline from chinatown_real.json; the
 // 31-storey slab line triangulated from Street View (V061 / V140 / V144)
 export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [264.33, 342.72], [281.98, 357.23], [275.86, 364.57], [282.16, 370.1], [282.53, 382.11], [277.76, 388.69], [247.28, 364.24], [204.02, 416.16], [191.69, 406.06], [149.94, 372.44], [147.62, 370.49], [159.4, 355.81], [198.88, 306.63], [207.66, 296.11]];
+// Hong Lim Complex (1978-80), Upper Cross St: podium outline from chinatown_real.json. Its towers keep
+// their photogrammetry above the 16.6 m procedural podium; the podium gets its white arched skin here.
+export const HONG_LIM: Ring = [[-97.93, 465.51], [-107.07, 460.05], [-146.17, 436.77], [-218.0, 393.98], [-180.76, 332.3], [-161.85, 343.56], [-152.46, 328.02], [-121.26, 346.61], [-132.54, 365.28], [-119.09, 373.3], [-117.78, 371.11], [-94.95, 384.71], [-84.5, 367.39], [-42.32, 392.53], [-54.58, 412.83], [-80.95, 456.5], [-89.43, 451.45], [-96.46, 463.07]];
 export const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
 export const LAWN: Ring = [
   [-66.3, -58.2], [-59.1, -50.7], [-72.1, -39.1], [-63.4, -30.5], [-57.2, -36.2], [-44.0, -23.4],
@@ -1175,6 +1178,53 @@ const arcadeBackTex = () =>
     c.fillStyle = '#9a4d33';
     c.fillRect(0, 182, 128, 10);
   });
+/** Hong Lim Complex arcade arch seen through (fit to the hole): shopfronts at the back of the arcade,
+ * the white mezzanine slab edge and balcony railing across the arch, dark recess above */
+const hlArchTex = () =>
+  canvasTex(256, 320, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 170);
+    g.addColorStop(0, '#2a2b2b');
+    g.addColorStop(1, '#4b4c4a');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 170);
+    c.fillStyle = '#e6e3db';
+    c.fillRect(0, 168, 256, 16); // mezzanine slab edge
+    c.fillStyle = '#b9b9b4';
+    c.fillRect(0, 132, 256, 4);
+    for (let x = 4; x < 256; x += 9) c.fillRect(x, 134, 2, 34); // balcony railing
+    c.fillStyle = '#3a3e40';
+    c.fillRect(0, 184, 256, 136); // shop level
+    const cols = ['#c8302b', '#2d7d4f', '#e8c840', '#f1efe8', '#2f5f9e'];
+    for (let k = 0; k < 3; k++) {
+      const x = 6 + k * 84;
+      c.fillStyle = cols[(k * 3 + 1) % cols.length];
+      c.fillRect(x, 192, 76, 18);
+      c.fillStyle = 'rgba(205,200,185,0.45)';
+      c.fillRect(x + 4, 216, 32, 96); c.fillRect(x + 40, 224, 32, 88);
+    }
+    c.fillStyle = '#d9d6ce';
+    c.fillRect(120, 184, 16, 136); // column inside the arcade
+  });
+/** Chinatown MRT Exit A escalator well seen from above: two escalators and a stair descending into
+ * the dark (u across the well, v from the top landing (1) down to the bottom (0)) */
+const wellTex = () =>
+  canvasTex(128, 512, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#0b0c0d');
+    g.addColorStop(0.55, '#26292b');
+    g.addColorStop(1, '#5a5e60');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 512);
+    for (const [x0, x1] of [[6, 40], [46, 80], [88, 122]]) {
+      for (let y = 0; y < 512; y += 9) {
+        const k = y / 512;
+        c.fillStyle = `rgba(${150 + 60 * k},${152 + 60 * k},${150 + 60 * k},${0.1 + 0.45 * k})`;
+        c.fillRect(x0, y, x1 - x0, 2);
+      }
+      c.fillStyle = 'rgba(15,15,15,0.9)';
+      c.fillRect(x0 - 4, 0, 4, 512); c.fillRect(x1, 0, 4, 512);
+    }
+  }, true);
 /** People's Park Complex slab: 4 bays x 4 storeys (14.4 m x 11.6 m) of beige frames round dark
  * balcony recesses, pale balustrades, the odd lit window, laundry poles and air-con units */
 const ppcSlabTex = () =>
@@ -1380,6 +1430,11 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     ppcShop: new Bucket(),
     ppcGreen: new Bucket(),
     ppcEnd: new Bucket(),
+    graniteBrown: new Bucket(),
+    wellFloor: new Bucket(),
+    hlArch: new Bucket(),
+    bridgeOrange: new Bucket(),
+    louvreGreen: new Bucket(),
     cGuardGreen: new Bucket(),
     cNagTrimShade: new Bucket(),
     cNagDoor: new Bucket(),
@@ -1480,6 +1535,11 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     ppcShop: new THREE.MeshStandardMaterial({ map: ppcShopTex(), roughness: 0.6 }),
     ppcGreen: pbr('render', { color: '#79b08a', grime: 0.5, normal: 0.6 }),
     ppcEnd: new THREE.MeshStandardMaterial({ map: ppcEndTex(), roughness: 0.85 }),
+    graniteBrown: pbr('concrete', { color: '#7a6253', roughness: 0.45, normal: 0.5 }),
+    wellFloor: new THREE.MeshBasicMaterial({ map: wellTex() }),
+    hlArch: new THREE.MeshStandardMaterial({ map: hlArchTex(), roughness: 0.8 }),
+    bridgeOrange: pbr('metal', { color: '#c25632', metalness: 0.5, roughness: 0.55, normal: 0.4 }),
+    louvreGreen: pbr('metal', { color: '#2f6e5e', metalness: 0.45, roughness: 0.5, normal: 0.4 }),
     cGuardGreen: new THREE.MeshStandardMaterial({ color: '#3f7f5e', roughness: 0.5, metalness: 0.2 }),
     cNagTrimShade: pbr('render', { color: '#a9806c', normal: 0.7 }),
     cNagDoor: new THREE.MeshStandardMaterial({ map: nagDoorTex(), roughness: 0.75 }),
@@ -2421,6 +2481,220 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     }
     tierTower(r[3][0], r[3][1], nrot, { w: 1.3, tiers: 7, baseH: F1, tierH: 0.75, wall: B.cRender, shade: B.cRenderShade, trim: B.cNagTrim, shrink: 0.92, plainBase: true });
     tierTower(r[4][0], r[4][1], nrot, { w: 1.3, tiers: 7, baseH: F1, tierH: 0.75, wall: B.cRender, shade: B.cRenderShade, trim: B.cNagTrim, shrink: 0.92, plainBase: true });
+  }
+
+  // Chinatown MRT Exit A (Pagoda St, New Bridge Rd end), as on Street View V135: an escalator well
+  // in the street behind a brown granite parapet with glass balustrade, under a long glass barrel
+  // vault on white tubular columns
+  {
+    const O: [number, number] = [70.77, 297.19], u: [number, number] = [0.853, 0.523], n: [number, number] = [-0.523, 0.853];
+    const P = (a: number, o: number): [number, number] => [O[0] + u[0] * a + n[0] * o, O[1] + u[1] * a + n[1] * o];
+    const rot = -Math.atan2(u[1], u[0]);
+    const a0 = 9, a1 = 29, w0 = 1.1, w1 = 4.5;
+    const well: Ring = [P(a0, w0), P(a1, w0), P(a1, w1), P(a0, w1)];
+    opts.collide(well);
+    {
+      const [p0, p1, p2, p3] = well;
+      const nUp = new THREE.Vector3(0, 1, 0);
+      quad(B.wellFloor, [new THREE.Vector3(p0[0], 0.21, p0[1]), new THREE.Vector3(p1[0], 0.21, p1[1]), new THREE.Vector3(p2[0], 0.21, p2[1]), new THREE.Vector3(p3[0], 0.21, p3[1])], [[0, 1], [0, 0], [1, 0], [1, 1]], nUp);
+    }
+    // parapet on three sides (the top landing end at a1 stays open), glass balustrade and rail
+    const sides: [number, number, number, number][] = [[a0, w0 - 0.2, a1, w0 - 0.2], [a0, w1 + 0.2, a1, w1 + 0.2], [a0 - 0.2, w0 - 0.4, a0 - 0.2, w1 + 0.4]];
+    for (const [sa, so, ea, eo] of sides) {
+      const p = P(sa, so), q = P(ea, eo);
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const r2 = -Math.atan2(q[1] - p[1], q[0] - p[0]);
+      const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      box(B.graniteBrown, L, 1.0, 0.4, mx, 0.5, mz, r2, 1);
+      box(B.cGlass, L, 0.5, 0.03, mx, 1.25, mz, r2);
+      box(B.steel, L, 0.05, 0.08, mx, 1.52, mz, r2);
+    }
+    // top landing: steel comb plates and the escalator handrails curving down into the well
+    for (const o of [0, 1, 2].map((k) => w0 + ((k + 0.5) * (w1 - w0)) / 3)) {
+      const [x, z] = P(a1 - 0.6, o);
+      box(B.steel, 1.2, 0.04, 0.95, x, 0.23, z, rot);
+      for (const side of [-0.52, 0.52]) {
+        const [hx, hz] = P(a1 - 2.6, o + side);
+        const g = new THREE.BoxGeometry(4.0, 0.9, 0.03);
+        g.translate(0, 0.45, 0);
+        g.rotateZ(-0.52);
+        g.rotateY(rot);
+        g.translate(hx, 0.2, hz);
+        B.cGlass.add(g);
+        const hr = new THREE.BoxGeometry(4.0, 0.07, 0.09);
+        hr.translate(0, 0.93, 0);
+        hr.rotateZ(-0.52);
+        hr.rotateY(rot);
+        hr.translate(hx, 0.2, hz);
+        B.cMetalDark.add(hr);
+      }
+    }
+    // glass barrel vault on white tubular columns
+    const c0 = 5, c1 = 41, oL = -3.9, oR = 5.4, yE = 5.0, yC = 6.3;
+    const half = (oR - oL) / 2, mid = (oL + oR) / 2, sag = yC - yE;
+    const R = (half * half + sag * sag) / (2 * sag), th0 = Math.asin(half / R), yc = yC - R;
+    const arc = (k: number, N: number) => { const t = -th0 + (2 * th0 * k) / N; return [mid + R * Math.sin(t), yc + R * Math.cos(t), t] as const; };
+    const N = 10;
+    for (let k = 0; k < N; k++) {
+      const [o0, y0, t0] = arc(k, N), [o1, y1, t1] = arc(k + 1, N);
+      const tm = (t0 + t1) / 2;
+      const nrm = new THREE.Vector3(n[0] * Math.sin(tm), Math.cos(tm), n[1] * Math.sin(tm));
+      const A0 = P(c0, o0), A1 = P(c1, o0), B0 = P(c0, o1), B1 = P(c1, o1);
+      quad(B.cGlass, [new THREE.Vector3(A0[0], y0, A0[1]), new THREE.Vector3(A1[0], y0, A1[1]), new THREE.Vector3(B1[0], y1, B1[1]), new THREE.Vector3(B0[0], y1, B0[1])], [[0, 0], [1, 0], [1, 1], [0, 1]], nrm);
+    }
+    for (let a = c0; a <= c1 + 0.01; a += 3) {
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= 12; k++) { const [o, y] = arc(k, 12); const q = P(a, o); pts.push(new THREE.Vector3(q[0], y, q[1])); }
+      B.white.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.07, 6));
+    }
+    for (const o of [oL, mid, oR]) {
+      const y = o === mid ? yC : yE;
+      const p = P(c0, o), q = P(c1, o);
+      beam(B.white, p[0], p[1], q[0], q[1], 0.25, 0.3, y);
+    }
+    for (let a = c0; a <= c1 + 0.01; a += 6) {
+      for (const o of [oL + 0.2, oR - 0.2]) {
+        const [x, z] = P(a, o);
+        cyl(B.white, 0.2, 0.22, yE - 0.12, x, (yE + 0.12) / 2, z, 12);
+        opts.collide([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]]);
+        // short raking struts up to the vault edge
+        const [sx, sz] = P(a, o + (o < mid ? 0.9 : -0.9));
+        B.white.add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x, yE - 1.4, z), new THREE.Vector3(sx, yE, sz)), 1, 0.06, 6));
+      }
+    }
+  }
+
+  // Covered pedestrian overhead bridge over New Bridge Rd and Eu Tong Sen St (OSM 1174586416; Street
+  // View V129 is taken from its deck): orange steel frame, green horizontal-louvre side screens, white
+  // soffit under a metal roof, railings with bougainvillea planters, steel piers, stair flights
+  {
+    const P0: [number, number] = [203.6, 228.2], P1: [number, number] = [246.1, 262.8];
+    const Lb = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+    const u: [number, number] = [(P1[0] - P0[0]) / Lb, (P1[1] - P0[1]) / Lb], n: [number, number] = [-u[1], u[0]];
+    const P = (a: number, o: number): [number, number] => [P0[0] + u[0] * a + n[0] * o, P0[1] + u[1] * a + n[1] * o];
+    const rot = -Math.atan2(u[1], u[0]);
+    const D = 6.0, hw = 1.7; // deck level, half width
+    const [mx, mz] = P(Lb / 2, 0);
+    // deck: steel box girders either side, concrete slab
+    box(B.cConcrete, Lb, 0.25, hw * 2, mx, D - 0.12, mz, rot, 2);
+    for (const o of [-hw, hw]) {
+      const [gx, gz] = P(Lb / 2, o);
+      box(B.bridgeOrange, Lb, 0.7, 0.3, gx, D - 0.45, gz, rot, 2);
+    }
+    // portal frames every 3 m: posts, roof beam, louvred screens between them
+    for (let a = 0; a <= Lb + 0.01; a += Lb / Math.round(Lb / 3)) {
+      for (const o of [-hw, hw]) {
+        const [px, pz] = P(a, o);
+        box(B.bridgeOrange, 0.16, 3.1, 0.16, px, D + 1.55, pz, rot);
+      }
+      const [bx, bz] = P(a, 0);
+      box(B.bridgeOrange, 0.14, 0.22, hw * 2 + 0.6, bx, D + 3.15, bz, rot);
+    }
+    for (const o of [-hw - 0.05, hw + 0.05]) {
+      for (let k = 0; k < 8; k++) {
+        const [lx, lz] = P(Lb / 2, o);
+        const g = new THREE.BoxGeometry(Lb, 0.16, 0.02);
+        g.rotateX(o < 0 ? -0.5 : 0.5);
+        g.rotateY(rot);
+        g.translate(lx, D + 1.3 + k * 0.2, lz);
+        B.louvreGreen.add(g);
+      }
+      const [rx, rz] = P(Lb / 2, o);
+      box(B.steel, Lb, 0.05, 0.05, rx, D + 1.05, rz, rot);
+      box(B.steel, Lb, 0.04, 0.04, rx, D + 0.55, rz, rot);
+    }
+    // roof: white soffit, shallow metal roof with orange fascia
+    const roofR: Ring = [P(-0.3, -hw - 0.35), P(Lb + 0.3, -hw - 0.35), P(Lb + 0.3, hw + 0.35), P(-0.3, hw + 0.35)];
+    cap(B.white, roofR, D + 3.05, false, 2);
+    cap(B.roof, roofR, D + 3.3, true, 4);
+    prismWalls(B.bridgeOrange, roofR, D + 3.05, D + 3.32, 2, 2);
+    // piers: pairs of round steel columns on the verges and the median, with a cross-head
+    for (const a of [3.5, 26, 48.5]) {
+      for (const o of [-1.1, 1.1]) {
+        const [px, pz] = P(a, o);
+        cyl(B.bridgeOrange, 0.28, 0.3, D - 0.8, px, (D - 0.8) / 2, pz, 12);
+        opts.collide([[px - 0.4, pz - 0.4], [px + 0.4, pz - 0.4], [px + 0.4, pz + 0.4], [px - 0.4, pz + 0.4]]);
+      }
+      const [cx, cz] = P(a, 0);
+      box(B.bridgeOrange, 0.6, 0.6, hw * 2 + 0.4, cx, D - 1.0, cz, rot);
+    }
+    // stair flights: down the OSM footway at the Smith St end, straight on at the Park Crescent end
+    const stair = (A: [number, number], Bq: [number, number]) => {
+      const L = Math.hypot(Bq[0] - A[0], Bq[1] - A[1]);
+      const sx = (Bq[0] - A[0]) / L, sz = (Bq[1] - A[1]) / L;
+      const r2 = -Math.atan2(sz, sx);
+      const steps = Math.round(D / 0.16);
+      for (let k = 0; k < steps; k++) {
+        const t = (k + 0.5) / steps, y = D - (k + 1) * (D / steps);
+        box(B.cConcrete, L / steps + 0.02, 0.16, 2.4, A[0] + sx * L * t, y + 0.08, A[1] + sz * L * t, r2);
+      }
+      // stringers, handrails, a roof over the flight
+      for (const o of [-1.25, 1.25]) {
+        const ox = -sz * o, oz = sx * o;
+        const g = new THREE.BoxGeometry(L, 0.4, 0.12);
+        g.rotateZ(-Math.atan2(D, L));
+        g.rotateY(r2);
+        g.translate((A[0] + Bq[0]) / 2 + ox, D / 2 - 0.1, (A[1] + Bq[1]) / 2 + oz);
+        B.bridgeOrange.add(g);
+        const h = new THREE.BoxGeometry(L, 0.05, 0.05);
+        h.rotateZ(-Math.atan2(D, L));
+        h.rotateY(r2);
+        h.translate((A[0] + Bq[0]) / 2 + ox, D / 2 + 0.95, (A[1] + Bq[1]) / 2 + oz);
+        B.steel.add(h);
+      }
+      for (const t of [0.15, 0.55, 0.95]) {
+        for (const o of [-1.25, 1.25]) {
+          const x = A[0] + sx * L * t - sz * o, z = A[1] + sz * L * t + sx * o;
+          const y0 = D * (1 - t);
+          cyl(B.bridgeOrange, 0.09, 0.09, y0 + 3.0, x, (y0 + 3.0) / 2, z, 8);
+        }
+      }
+      const rr: Ring = [[A[0] - sz * 1.6, A[1] + sx * 1.6], [Bq[0] - sz * 1.6, Bq[1] + sx * 1.6], [Bq[0] + sz * 1.6, Bq[1] - sx * 1.6], [A[0] + sz * 1.6, A[1] - sx * 1.6]];
+      const g = new THREE.BufferGeometry();
+      // sloping roof over the flight: a tilted plane following the stair
+      const pts = rr.map((p, i) => new THREE.Vector3(p[0], (i === 0 || i === 3 ? D : 0.4) + 3.1, p[1]));
+      quad(B.roof, pts, [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(0, 1, 0));
+      quad(B.white, pts.map((p) => p.clone().setY(p.y - 0.05)), [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(0, -1, 0));
+      g.dispose();
+      opts.collide([[A[0] + sx * L * 0.35 - sz * 1.3, A[1] + sz * L * 0.35 + sx * 1.3], [Bq[0] - sz * 1.3, Bq[1] + sx * 1.3], [Bq[0] + sz * 1.3, Bq[1] - sx * 1.3], [A[0] + sx * L * 0.35 + sz * 1.3, A[1] + sz * L * 0.35 - sx * 1.3]]);
+    };
+    stair(P0, [188.9, 219.0]);
+    stair(P1, P(Lb + 13, 0));
+    // bougainvillea in planter troughs hung outside both railings
+    const flowers: THREE.BufferGeometry[] = [];
+    for (const o of [-hw - 0.45, hw + 0.45]) {
+      const [tx, tz] = P(Lb / 2, o);
+      box(B.cConcrete, Lb - 1, 0.4, 0.5, tx, D + 0.15, tz, rot);
+      for (let a = 1.2; a < Lb - 1; a += 1.1) {
+        const [fx, fz] = P(a, o);
+        flowers.push(shrubClump(fx, D + 0.3, fz, 0.55, 0.7 + ((a * 7) % 3) * 0.15, a * 3.1 + o, true));
+      }
+    }
+    const fm = new THREE.Mesh(mergeShrubs(flowers, false)!, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
+    flowers.forEach((g) => g.dispose());
+    fm.castShadow = true;
+    fm.name = 'footbridgeFlowers';
+    scene.add(fm);
+  }
+
+  // Hong Lim Complex podium skin (Street View V143): white, a shop arcade on square piers, a tier of
+  // big semicircular arches over it, a row of small arched openings, cornice and plain parapet
+  {
+    const r = offsetRing(HONG_LIM, 0.3);
+    const big = { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.16, pane: B.hlArch };
+    const upper = { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.14, pane: B.cVoid };
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], c = r[(i + 1) % r.length];
+      const n = edgeNormal(r, i);
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (L < 4) { wall(B.cRender, a, c, GROUND, 16.8, n, 2, 2); continue; }
+      facade(a, c, n, GROUND, 8.0, bays(L, 6.6, 5.6, GROUND + 0.05, 7.2, 'arch', 0.8), big);
+      facade(a, c, n, 8.0, 12.2, bays(L, 6.6, 4.8, 8.6, 11.6, 'arch', 0.8), upper);
+      wall(B.cRenderShade, a, c, 12.2, 16.8, n, 2, 2);
+    }
+    band(B.cRender, HONG_LIM, 7.95, 0.35, 0.5, 2);
+    band(B.cRender, HONG_LIM, 12.0, 0.4, 0.55, 2);
+    band(B.cRender, HONG_LIM, 16.6, 0.3, 0.45, 2);
   }
 
   // People's Park Complex: pea-green podium of shops under ribbon-windowed upper floors, with the

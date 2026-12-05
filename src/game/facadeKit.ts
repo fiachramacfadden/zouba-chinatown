@@ -712,7 +712,17 @@ ${NOISE_GLSL}`
       if (L == 1) mu.x = 1.0 - mu.x;
       if (mu.x > 0.01 && mu.x < 0.99 && mu.y > 0.0 && mu.y < 0.99) {
         vec4 mc = texture2D(fkMid, vec2((mtile.x + mu.x) / 8.0, 1.0 - (mtile.y + 1.0 - mu.y) / 8.0));
-        if (mc.a > 0.5) { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
+        if (mc.a > 0.5) {
+          if (mc.a < 0.86) {
+            // a person: only past ~8 m (dithered fade 6.5-9.5 m), and as a soft, dark, desaturated silhouette in the room's shade
+            float camD = length(cameraPosition - vIW);
+            if (fkHash(gl_FragCoord.xy) < smoothstep(6.5, 9.5, camD)) {
+              float pl = dot(mc.rgb, vec3(0.299, 0.587, 0.114));
+              col = mix(vec3(pl), mc.rgb, 0.25) * 0.38 * vec3(1.0, 0.95, 0.9);
+              fall = mix(1.0, 0.55, zm / D);
+            }
+          } else { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
+        }
       }
     }
   }` : ''}

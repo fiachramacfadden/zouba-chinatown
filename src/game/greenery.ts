@@ -243,7 +243,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
         across.forEach((so, k) => {
           const x = px + nx * so, z = pz + nz * so;
           const edge = across.length > 1 && k !== 1;
-          const flowers = edge ? hash(h * 13 + k) < 0.75 : hash(h * 7 + k) < 0.2;
+          const flowers = edge ? hash(h * 13 + k) < 0.22 : hash(h * 7 + k) < 0.06; // mostly clipped green (Street View)
           shrubG.push(shrubClump(x, ROAD_Y + KH + 0.05, z, 0.42 + h * 0.08, edge ? 0.62 : 0.78 + h * 0.1, h * 97 + k, flowers, yaw));
         });
       }
@@ -284,9 +284,12 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
 //    yellow flame, sea apple.
 const PALM_STREETS = new Set(['New Bridge Road', 'Neil Road', 'Cecil Street']);
 const NO_TREE_STREETS = new Set(['Upper Cross Street']);
+/** minor streets that do have kerbside belts on Street View (car-park and HDB edges) */
+const MINOR_PLANTED = new Set(['Spring Street', 'Kreta Ayer Road', 'Banda Street', 'Dickenson Hill Road']);
 /** streets whose built side is continuous shophouse five-foot way: plant only where truly open */
 const SHOPHOUSE_FRONT = new Set(['South Bridge Road', 'Upper Cross Street', 'New Bridge Road', 'Tanjong Pagar Road', 'Neil Road']);
-const BIG: TreeSpecies[] = ['rain', 'angsana', 'tembusu', 'flame', 'seaapple'];
+// weighted mix: rain trees dominate Chinatown's main roads
+const BIG: TreeSpecies[] = ['rain', 'angsana', 'rain', 'tembusu', 'flame', 'rain', 'seaapple', 'angsana'];
 const FY = 0.12; // footpath level
 
 interface TreeSpot { x: number; z: number; s: number; sx: number; yaw: number; sp: TreeSpecies; v: number; grate: boolean }
@@ -303,6 +306,7 @@ class Planting {
     this.mats = [
       leafCardMaterial('/textures/foliage/shrub_atlas.png', '#d6dcc8'),
       leafCardMaterial('/textures/foliage/shrubmix_atlas.png', '#d6dcc8'),
+      new THREE.MeshStandardMaterial({ color: '#26361f', roughness: 1 }),
     ];
   }
   /** block types along a belt: 0 green, 1 ixora, 2 red-leaf, 3 variegated/dark */
@@ -313,6 +317,18 @@ class Planting {
     let l = this.cells.get(key);
     if (!l) this.cells.set(key, (l = []));
     l.push(g);
+  }
+  /** dark clipped-hedge core (box) along a belt segment, inset from the edges */
+  core(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, w: number, h: number) {
+    const l = Math.hypot(bx - ax, bz - az) + 0.05;
+    const g = new THREE.BoxGeometry(Math.max(0.3, w - 0.5), h, l).toNonIndexed();
+    g.deleteAttribute('uv');
+    g.rotateY(Math.atan2(bx - ax, bz - az));
+    g.translate((ax + bx) / 2 + nx * w / 2, FY + h / 2, (az + bz) / 2 + nz * w / 2);
+    const key = `2|${Math.floor(ax / 120)},${Math.floor(az / 120)}`;
+    let c = this.cells.get(key);
+    if (!c) this.cells.set(key, (c = []));
+    c.push(g);
   }
   /** dark mulch/soil quad under a belt segment */
   bed(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, w0: number, w1: number) {
@@ -387,12 +403,13 @@ class Planting {
 
 /** planting blocks 3-8 m long along a belt, as municipal belts are planted */
 function blockKind(x: number, z: number, seed = 0) {
+  // ~88% mid/dark green, occasional ixora and red-leaf patches (Street View belts)
   const b = hash(Math.floor((x + z * 0.7) / 5.5) * 13.1 + seed);
-  return b < 0.42 ? 0 : b < 0.6 ? 1 : b < 0.8 ? 2 : 3;
+  return b < 0.5 ? 0 : b < 0.88 ? 3 : b < 0.94 ? 1 : 2;
 }
 function blockHeight(kind: number, x: number, z: number) {
   const b = hash(Math.floor((x * 0.7 + z) / 5.5) * 7.3);
-  return [0.95, 0.75, 1.15, 0.85][kind] * (0.85 + b * 0.5);
+  return [0.8, 0.7, 0.9, 0.85][kind] * (0.88 + b * 0.25);
 }
 
 /** railed planter bed (palm streets): green tubular railing round a soil bed with low shrubs */
@@ -445,7 +462,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
   for (const r of car) {
     const main = r.k === 'primary' || r.k === 'secondary' || r.k === 'trunk';
     const name = r.n ?? '';
-    if (NO_TREE_STREETS.has(name)) continue;
+    if (NO_TREE_STREETS.has(name) || (!main && !MINOR_PLANTED.has(name))) continue;
     const palmSt = PALM_STREETS.has(name);
     for (const side of [-1, 1]) {
       // kerbside profile: clearance from the kerb to the first facade (or other carriageway)
@@ -487,7 +504,12 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
 
   function plantRun(run: { x: number; z: number; tx: number; tz: number; nx: number; nz: number; clear: number }[], name: string, palmSt: boolean, main: boolean) {
     const len = run.length * STEP;
-    if (palmSt && run.every((p) => p.clear < 8)) {
+    const mid = run[run.length >> 1];
+    // New Bridge Rd by People's Park Complex: railing-lined median and bare kerb, no planting
+    if (name === 'New Bridge Road' && mid.x < 225 && mid.z > 240) return;
+    // the palm beds are on the southern (Chinatown Point / Tung On) stretch of New Bridge Rd
+    if (name === 'New Bridge Road' && mid.x < 225) palmSt = false;
+    if (palmSt && run.filter((p) => p.clear < 12).length > run.length * 0.6) {
       // palm street with a shopfront footpath: railed beds ~6-9 m long, a palm in each
       const bedW = 1.3;
       for (let i = 0; i + 4 < run.length; i += 7) {
@@ -513,6 +535,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
       const w0 = ws[i], w1 = ws[i + 1];
       if (w0 < 0.9 || w1 < 0.9) continue;
       P.bed(a.x, a.z, b.x, b.z, a.nx, a.nz, w0, w1);
+      P.core(a.x, a.z, b.x, b.z, a.nx, a.nz, Math.min(w0, w1), 0.5 + hash(a.x * 0.3 + a.z) * 0.08);
       const l = Math.hypot(b.x - a.x, b.z - a.z);
       for (along = along % 0.62; along < l; along += 0.62) {
         const t = along / l;
@@ -524,8 +547,8 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
           const h = hash(x0 * 3.1 + z0 * 1.7 + k * 5.3);
           const x = x0 + a.nx * off + (h - 0.5) * 0.25, z = z0 + a.nz * off + (hash(h * 9) - 0.5) * 0.25;
           const kind = blockKind(x0, z0, k > rows / 2 ? 3.3 : 0);
-          // irregular top; the kerb row a touch lower, back rows taller
-          const hh = blockHeight(kind, x0, z0) * (0.8 + hash(h * 13) * 0.4) * (k === 0 ? 0.85 : 1 + 0.08 * k);
+          // clipped kerb row ~0.6-0.9 m, taller shrubs only further back
+          const hh = blockHeight(kind, x0, z0) * (0.9 + hash(h * 13) * 0.18) * (k === 0 ? 0.92 : 1 + 0.22 * k);
           P.clump(x, z, 0.45 + h * 0.12, hh, h * 97 + k, kind, h * 6.28);
         }
       }
@@ -546,8 +569,10 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
       const deep = p.clear >= 9.5 && main;
       let sp: TreeSpecies;
       let off: number;
-      if (deep && hash(h * 5.1) < 0.55) {
-        sp = hash(h * 3.3) < 0.6 ? runSp : BIG[Math.floor(hash(h * 8.8) * BIG.length)];
+      // Eu Tong Sen St: big spreading rain trees over a grass-and-shrub bed (Street View)
+      const rainSt = name === 'Eu Tong Sen Street';
+      if (deep && hash(h * 5.1) < (rainSt ? 0.85 : 0.55)) {
+        sp = rainSt ? 'rain' : hash(h * 3.3) < 0.6 ? runSp : BIG[Math.floor(hash(h * 8.8) * BIG.length)];
         off = Math.min(p.clear - 2.5, w + 1.6);
         next = walked + 11 + h * 5;
       } else if (w >= 0.9) {
@@ -591,7 +616,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     for (let v = 0; v < nVar; v++) {
       const list = placed.filter((p) => p.sp === sp && p.v % nVar === v);
       if (!list.length) continue;
-      const geo = buildSpeciesTree(3 + v * 17 + BIG.indexOf(sp) * 5, sp);
+      const geo = buildSpeciesTree(3 + v * 17 + ['rain', 'angsana', 'tembusu', 'flame', 'seaapple', 'young'].indexOf(sp) * 5, sp);
       const parts: [THREE.BufferGeometry, THREE.Material][] = [
         [geo.bark, o.barkMat],
         [geo.leaves, leafMat],
@@ -882,12 +907,11 @@ export function buildPagodaStalls(
     for (let i = 0; i < uv.count; i++) goodsUv.push(ox + uv.getX(i) * 0.25, oy + uv.getY(i) * 0.5);
     goodsPos.push(...(g.attributes.position.array as Float32Array));
   };
-  const CANOPY = ['#e9e6dd', '#e9e6dd', '#2f5d46', '#e9e6dd', '#7e2f29', '#d9d2c0'];
   const GOODS = ['#b5342a', '#d8b04a', '#3d6e8f', '#e6e0d0', '#5f8a3f', '#9b5a8a', '#c9772f'];
-  const W = 2.4, D = 1.7;
+  const W = 2.9, D = 2.3;
   for (const r of street) {
     for (const side of [-1, 1]) {
-      for (const s of walk(r.p, W + 0.35, 1.5)) {
+      for (const s of walk(r.p, W, 1.5)) {
         const nx = -s.tz * side, nz = s.tx * side; // towards this side's shopfronts
         // back the stall onto the shopfront line on this side
         // (deepest of three parallel probes, so a colonnade column doesn't count as the facade)
@@ -906,6 +930,14 @@ export function buildPagodaStalls(
         // keep junction mouths and side streets open, and the whole stall against a frontage
         if (others.some((o) => o.k !== 'pedestrian' && nearestOnLine(o.p, x, z).d < o.w / 2 + 2)) continue;
         if (insideBuilding(x, z, 0.15)) continue;
+        // Chinatown MRT Exit A (escalator well and glass canopy, civicLandmarks) fills the New Bridge Rd end
+        {
+          const ax = x - 70.77, az = z - 297.19;
+          const ea = ax * 0.853 + az * 0.523, eo = -ax * 0.523 + az * 0.853;
+          if (ea > 3 && ea < 43 && eo > -8 && eo < 8) continue;
+        }
+        // the Chinatown Heritage Centre frontage (48-52 Pagoda St) is kept clear of stalls, as on Street View
+        if (Math.hypot(x - 22.6, z - 276.1) < 8.5) continue;
         let flush = true;
         for (const a of [-W / 2, W / 2]) {
           const bx = x + s.tx * a + nx * (D / 2 + 2.5), bz = z + s.tz * a + nz * (D / 2 + 2.5);
@@ -917,37 +949,87 @@ export function buildPagodaStalls(
         const yaw = Math.atan2(-nx, -nz);
         const fx = -nx, fz = -nz;
         const at = (a: number, f: number): [number, number] => [x + s.tx * a + fx * f, z + s.tz * a + fz * f];
-        // posts
-        for (const a of [-W / 2 + 0.05, W / 2 - 0.05])
-          for (const f of [-D / 2 + 0.05, D / 2 - 0.05]) {
+        // Permanent stall frame (Street View): square white posts, a corrugated zinc shed roof
+        // rising toward the shophouses, a deep white fascia, and a white painted outline on the
+        // brick paving. Bays stand shoulder to shoulder; the frames stay open so the facades show.
+        const Y0 = 0.12, HF = 2.55, HB = 2.95;
+        for (const a of [-W / 2 + 0.06, W / 2 - 0.06])
+          for (const f of [-D / 2 + 0.06, D / 2 - 0.06]) {
             const [px, pz] = at(a, f);
-            box(0.06, 2.55, 0.06, px, 0.12 + 1.27, pz, yaw, '#6f7377');
+            const ph = f > 0 ? HF : HB;
+            box(0.1, ph, 0.1, px, Y0 + ph / 2, pz, yaw, '#eeede8');
           }
-        // shed canopy, high at the back, overhanging the front
-        const [cx, cz] = at(0, 0.25);
-        box(W + 0.25, 0.06, D + 0.75, cx, 0.12 + 2.62, cz, yaw, CANOPY[Math.floor(h * CANOPY.length)], 0.16);
-        // valance strip along the front edge
-        const [vx, vz] = at(0, D / 2 + 0.6);
-        box(W + 0.25, 0.22, 0.03, vx, 0.12 + 2.38, vz, yaw, h < 0.5 ? '#7e2f29' : '#2f5d46');
-        // back panel and counter
-        const [bx, bz] = at(0, -D / 2 + 0.04);
-        box(W - 0.1, 2.0, 0.05, bx, 0.12 + 1.15, bz, yaw, h < 0.3 ? '#8a8f93' : '#bfc3c4');
-        const [tx, tz] = at(0, D / 2 - 0.35);
-        box(W - 0.15, 0.85, 0.6, tx, 0.12 + 0.43, tz, yaw, '#8b6a4a');
-        // goods (textured atlas): trays of magnets / fans / key chains / postcards tilted on the
-        // counter, printed tees, bags and batik scarves hanging on the back rack
-        for (let k = 0; k < 4; k++) {
-          const [gx, gz] = at(-W / 2 + 0.4 + k * 0.53, D / 2 - 0.4);
-          box(0.46, 0.05, 0.46, gx, 0.12 + 0.88, gz, yaw, '#e8e4da');
-          goodsQuad(gx, 0.12 + 0.98, gz, yaw, 0.44, 0.42, -1.05, [2, 3, 5, 7][Math.floor(hash(h * 7 + k) * 4)]);
-        }
+        // top beams: front, back and the two sides (sloped)
         {
-          const [rx, rz] = at(0, -D / 2 + 0.2);
-          box(W - 0.2, 0.03, 0.03, rx, 0.12 + 1.88, rz, yaw, '#6f7377');
+          const [fx0, fz0] = at(0, D / 2 - 0.06);
+          box(W, 0.12, 0.08, fx0, Y0 + HF - 0.06, fz0, yaw, '#eeede8');
+          const [bx0, bz0] = at(0, -D / 2 + 0.06);
+          box(W, 0.12, 0.08, bx0, Y0 + HB - 0.06, bz0, yaw, '#eeede8');
         }
-        for (let k = 0; k < 5; k++) {
-          const [gx, gz] = at(-W / 2 + 0.3 + k * 0.45, -D / 2 + 0.22);
-          goodsQuad(gx, 0.12 + 1.55, gz, yaw, 0.42, 0.62, 0, [0, 1, 4, 6][Math.floor(hash(h * 3 + k) * 4)]);
+        const slope = Math.atan2(HB - HF, D);
+        for (const a of [-W / 2 + 0.06, W / 2 - 0.06]) {
+          const [sx, sz] = at(a, 0);
+          box(0.08, 0.12, D + 0.02, sx, Y0 + (HF + HB) / 2 - 0.06, sz, yaw, '#eeede8', -slope);
+        }
+        // zinc roof sheet with standing ribs, overhanging the front by 0.35 m
+        {
+          const [rx, rz] = at(0, 0.17);
+          const rl = D + 0.35;
+          const ry = Y0 + (HF + HB) / 2 + 0.03 - 0.35 * Math.tan(slope) / 2;
+          box(W + 0.1, 0.03, rl, rx, ry, rz, yaw, '#cfd2d0', -slope);
+          for (let k = 0; k < 9; k++) {
+            const [qx, qz] = at(-W / 2 + 0.05 + (k * (W - 0.1)) / 8, 0.17);
+            box(0.035, 0.05, rl, qx, ry + 0.035, qz, yaw, '#bfc3c2', -slope);
+          }
+          // deep white fascia board along the front edge
+          const [vx, vz] = at(0, D / 2 + 0.35);
+          box(W + 0.12, 0.3, 0.04, vx, Y0 + HF - 0.12 - 0.35 * Math.tan(slope), vz, yaw, '#f2f1ec');
+        }
+        // white painted outline of the bay on the paving
+        for (const f of [-D / 2, D / 2]) {
+          const [lx, lz] = at(0, f);
+          box(W, 0.006, 0.07, lx, Y0 + 0.004, lz, yaw, '#e9e8e2');
+        }
+        for (const a of [-W / 2, W / 2]) {
+          const [lx, lz] = at(a, 0);
+          box(0.07, 0.006, D, lx, Y0 + 0.004, lz, yaw, '#e9e8e2');
+        }
+        // about half the bays are trading: a cloth-covered trestle counter with trays of magnets,
+        // fans, key chains and postcards, and a pipe rack of printed tees / bags / batik behind
+        if (h < 0.58) {
+          const cloth = ['#7e2f29', '#24476b', '#e6e0d0', '#2f5d46'][Math.floor(hash(h * 11) * 4)];
+          const [tx, tz] = at(0, D / 2 - 0.45);
+          box(W - 0.5, 0.04, 0.7, tx, Y0 + 0.8, tz, yaw, cloth);
+          const [qx, qz] = at(0, D / 2 - 0.1);
+          box(W - 0.5, 0.55, 0.02, qx, Y0 + 0.52, qz, yaw, cloth); // cloth skirt
+          for (const a of [-W / 2 + 0.35, W / 2 - 0.35])
+            for (const f of [D / 2 - 0.75, D / 2 - 0.15]) {
+              const [lx, lz] = at(a, f);
+              box(0.035, 0.8, 0.035, lx, Y0 + 0.4, lz, yaw, '#d8d8d4');
+            }
+          for (let k = 0; k < 4; k++) {
+            const [gx, gz] = at(-W / 2 + 0.5 + k * ((W - 1.0) / 3), D / 2 - 0.45);
+            box(0.46, 0.05, 0.46, gx, Y0 + 0.85, gz, yaw, '#e8e4da');
+            goodsQuad(gx, Y0 + 0.95, gz, yaw, 0.44, 0.42, -1.05, [2, 3, 5, 7][Math.floor(hash(h * 7 + k) * 4)]);
+          }
+          // freestanding pipe rack
+          {
+            const [rx, rz] = at(0, -D / 2 + 0.45);
+            box(W - 0.6, 0.03, 0.03, rx, Y0 + 1.85, rz, yaw, '#bdbfbf');
+            for (const a of [-(W - 0.6) / 2, (W - 0.6) / 2]) {
+              const [lx, lz] = at(a, -D / 2 + 0.45);
+              box(0.03, 1.85, 0.03, lx, Y0 + 0.92, lz, yaw, '#bdbfbf');
+            }
+          }
+          for (let k = 0; k < 4; k++) {
+            const [gx, gz] = at(-W / 2 + 0.55 + k * ((W - 1.1) / 3), -D / 2 + 0.47);
+            goodsQuad(gx, Y0 + 1.52, gz, yaw, 0.42, 0.62, 0, [0, 1, 4, 6][Math.floor(hash(h * 3 + k) * 4)]);
+          }
+        } else if (h > 0.9) {
+          // empty bay with a "retail space for rent" A-frame board
+          const [ax, az] = at(0.3, D / 2 - 0.6);
+          box(0.6, 0.9, 0.04, ax, Y0 + 0.5, az, yaw, '#f4f1e6', 0.18);
+          box(0.6, 0.9, 0.04, ax, Y0 + 0.5, az, yaw, '#5a4a3a', -0.18);
         }
         const c = [at(-W / 2, -D / 2), at(W / 2, -D / 2), at(W / 2, D / 2), at(-W / 2, D / 2)];
         rings.push(c);

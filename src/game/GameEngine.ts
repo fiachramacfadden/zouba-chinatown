@@ -515,7 +515,8 @@ export class GameEngine {
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Tone curve and exposure are owned by RenderPipeline (Khronos PBR Neutral by default).
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     container.appendChild(this.renderer.domElement);
 
@@ -1909,8 +1910,8 @@ export class GameEngine {
     const consider = (kind: 'spot' | 'traffic' | 'bus' | 'cop', i: number, g: THREE.Object3D, hw: number, hl: number, inst?: LiveSpotInstance, speed = 0) => {
       if (!g.visible && kind !== 'spot') return;
       const d = this.vehicleBoxDist(g, hw, hl);
-      // Parked cars win ties with traffic queued alongside them.
-      const score = kind === 'spot' ? d - 1 : d;
+      // Map-placed parked cars win ties with traffic queued alongside them (not cars the player abandoned).
+      const score = kind === 'spot' && inst && !/^(traffic-car|bus|police-car)-/.test(inst.spot.id) ? d - 1 : d;
       // Moving vehicles get extra reach (about half a second of travel) so a running grab still lands.
       if (d <= VEHICLE_REACH + Math.min(3, speed * 0.5) && (!best || score < best.d)) best = { kind, i, d: score, group: g, inst };
     };

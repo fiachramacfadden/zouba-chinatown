@@ -80,7 +80,7 @@ export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
   const face = (a: number[], b: number[], c: number[], d: number[], n: number[], ua: number[], ub: number[], uc: number[], ud: number[], ca: number, cb: number, cc: number, cd: number) => {
     for (const [p, u, k] of [[a, ua, ca], [b, ub, cb], [c, uc, cc], [a, ua, ca], [c, uc, cc], [d, ud, cd]] as [number[], number[], number][]) {
       wp.push(...p); wn.push(...n); wu.push(...u);
-      wc.push(0.86 * k, 0.86 * k, 0.8 * k);
+      wc.push(0.78 * k, 0.8 * k, 0.74 * k);
     }
   };
   const inner = offsetLine(0.35);
@@ -95,8 +95,8 @@ export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
       const p0 = [ax + (bx - ax) * t0, az + (bz - az) * t0], p1 = [ax + (bx - ax) * t1, az + (bz - az) * t1];
       const u0 = (s + L * t0) / 3, u1 = (s + L * t1) / 3;
       // weep stains: some panels run darker from the top, all are damp at the foot
-      const st0 = 0.62 + hash(i * 31 + k) * 0.3, st1 = 0.62 + hash(i * 31 + k + 1) * 0.3;
-      face([p0[0], 0, p0[1]], [p0[0], WALL_H, p0[1]], [p1[0], WALL_H, p1[1]], [p1[0], 0, p1[1]], n, [u0, 0], [u0, WALL_H / 3], [u1, WALL_H / 3], [u1, 0], 0.55, st0, st1, 0.55);
+      const st0 = 0.48 + hash(i * 31 + k) * 0.34, st1 = 0.48 + hash(i * 31 + k + 1) * 0.34;
+      face([p0[0], 0, p0[1]], [p0[0], WALL_H, p0[1]], [p1[0], WALL_H, p1[1]], [p1[0], 0, p1[1]], n, [u0, 0], [u0, WALL_H / 3], [u1, WALL_H / 3], [u1, 0], 0.4, st0, st1, 0.4);
     }
     // coping
     const ia = inner[i], ib = inner[i + 1];
@@ -113,6 +113,7 @@ export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
     normalMap: load('/textures/pbr/civ_concrete_nor.jpg', false),
     roughnessMap: load('/textures/pbr/civ_concrete_rough.jpg', false),
     vertexColors: true,
+    color: '#a3a59c', // old, rain-darkened concrete
     side: THREE.DoubleSide,
   });
   const wall = new THREE.Mesh(wg, wallMat);
@@ -151,8 +152,8 @@ export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
   const grassMat = new THREE.MeshStandardMaterial({
     map: load('/textures/pbr/civ_grass_diff.jpg', true),
     normalMap: load('/textures/pbr/civ_grass_nor.jpg', false),
-    roughnessMap: load('/textures/pbr/civ_grass_rough.jpg', false),
-    color: '#b9c9a4',
+    roughness: 1,
+    color: '#9cb27e',
     side: THREE.DoubleSide,
   });
   const grass = new THREE.Mesh(gg, grassMat);
@@ -166,10 +167,12 @@ export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
   const fp: number[] = [], fu: number[] = [];
   const top = offsetLine(0.2);
   let fs = 0;
+  // (only the southern run, by the low annex; further north the grass runs straight off the coping)
   for (let i = 0; i < top.length - 1; i++) {
     const [ax, az] = top[i], [bx, bz] = top[i + 1];
     const L = Math.hypot(bx - ax, bz - az);
     const y0 = WALL_H + 0.1;
+    if (bz > 330) break;
     fp.push(ax, y0, az, bx, y0, bz, bx, y0 + fenceH, bz, ax, y0, az, bx, y0 + fenceH, bz, ax, y0 + fenceH, az);
     fu.push(fs / 0.5, 0, (fs + L) / 0.5, 0, (fs + L) / 0.5, fenceH / 0.5, fs / 0.5, 0, (fs + L) / 0.5, fenceH / 0.5, fs / 0.5, fenceH / 0.5);
     const n = Math.max(1, Math.round(L / 2.5));

@@ -66,6 +66,16 @@ export const DAY_HAZE = new THREE.Color('#bdd1e4');
 export const DAY_FOG_DENSITY = 0.0011;
 export const DAY_EXPOSURE = 1.2;
 
+/** Tone curve. ACES crushes and greys high-albedo plaster; Khronos PBR Neutral keeps albedo close to true. */
+export type ToneCurve = 'aces' | 'neutral' | 'agx';
+/** Exposure multiplier per curve so the sunlit road lands at the same brightness (ACES has a built-in 1/0.6 gain). */
+const TONE_GAIN: Record<ToneCurve, number> = { aces: 1, neutral: 1.3, agx: 1.5 };
+const TONE_THREE: Record<ToneCurve, THREE.ToneMapping> = {
+  aces: THREE.ACESFilmicToneMapping,
+  neutral: THREE.NeutralToneMapping,
+  agx: THREE.AgXToneMapping,
+};
+
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
@@ -122,7 +132,7 @@ const GradeShader = {
 function makeFusedOutputMaterial() {
   return new THREE.RawShaderMaterial({
     name: 'FusedOutput',
-    defines: { ACES_FILMIC_TONE_MAPPING: '', SRGB_TRANSFER: '', USE_FXAA: '' },
+    defines: { NEUTRAL_TONE_MAPPING: '', SRGB_TRANSFER: '', USE_FXAA: '' } as Record<string, string>,
     uniforms: {
       tDiffuse: { value: null as THREE.Texture | null },
       toneMappingExposure: { value: 1 },
@@ -148,7 +158,13 @@ function makeFusedOutputMaterial() {
       #include <colorspace_pars_fragment>
       varying vec2 vUv;
       vec3 tm(vec2 uv) {
+      #if defined(NEUTRAL_TONE_MAPPING)
+        vec3 c = NeutralToneMapping(texture2D(tDiffuse, uv).rgb);
+      #elif defined(AGX_TONE_MAPPING)
+        vec3 c = AgXToneMapping(texture2D(tDiffuse, uv).rgb);
+      #else
         vec3 c = ACESFilmicToneMapping(texture2D(tDiffuse, uv).rgb);
+      #endif
         return sRGBTransferOETF(vec4(c, 1.0)).rgb;
       }
       float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -205,6 +221,8 @@ export class RenderPipeline {
   /** Medium/low: tone mapping + FXAA + grade in one pass (replaces output + SMAA + grade). */
   readonly fusedPass: ShaderPass;
   quality: GfxQuality = 'medium';
+  tone: ToneCurve = 'neutral';
+  private baseExposure = DAY_EXPOSURE;
   /** Set when the adaptive-resolution system is under pressure: AO is dropped until it recovers. */
   private aoSuspended = false;
   private night = false;
@@ -218,7 +236,8 @@ export class RenderPipeline {
     w: number,
     h: number
   ) {
-    renderer.toneMappingExposure = DAY_EXPOSURE;
+    renderer.toneMapping = TONE_THREE[this.tone];
+    renderer.toneMappingExposure = DAY_EXPOSURE * TONE_GAIN[this.tone];
     this.composer = new EffectComposer(renderer);
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
@@ -249,6 +268,20 @@ export class RenderPipeline {
 
     this.setQuality('medium');
     this.updateTexel(w, h);
+  }
+
+  /** Switch the tone curve (fused pass and the high chain's OutputPass). `gain` overrides the exposure match. */
+  setToneCurve(t: ToneCurve, gain?: number) {
+    this.tone = t;
+    if (gain !== undefined) TONE_GAIN[t] = gain;
+    this.renderer.toneMapping = TONE_THREE[t];
+    const fm = this.fusedPass.material;
+    delete fm.defines.ACES_FILMIC_TONE_MAPPING;
+    delete fm.defines.NEUTRAL_TONE_MAPPING;
+    delete fm.defines.AGX_TONE_MAPPING;
+    fm.defines[t === 'neutral' ? 'NEUTRAL_TONE_MAPPING' : t === 'agx' ? 'AGX_TONE_MAPPING' : 'ACES_FILMIC_TONE_MAPPING'] = '';
+    fm.needsUpdate = true;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[t];
   }
 
   setQuality(q: GfxQuality) {
@@ -318,7 +351,8 @@ export class RenderPipeline {
     f.uVignette.value = u.uVignette.value;
     f.uGrain.value = u.uGrain.value;
     f.uSat.value = u.uSat.value;
-    this.renderer.toneMappingExposure = night ? 1.0 : DAY_EXPOSURE;
+    this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
+    this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone];
     this.aoPass.configuration.intensity = night ? 2.5 : 3.5;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();

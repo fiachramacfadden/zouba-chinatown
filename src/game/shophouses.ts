@@ -4,7 +4,7 @@ import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
-import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W } from './shopfrontArt';
+import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt } from './shopfrontArt';
 import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -633,7 +633,8 @@ export function buildShophouseLayer(
     const floorKind = Math.floor(hash(bseed * 3.3) * 4);
     const bci = pickColour(cx, cz, bseed);
     place(cx, cz, -1, bci);
-    const wallCol = facade(bci);
+    const surveyedWall = nearestWallLook(cx, cz); // side/end walls follow the surveyed front
+    const wallCol = surveyedWall ? new THREE.Color(surveyedWall) : facade(bci);
 
     // ---- walls
     for (let i = 0; i < N; i++) {
@@ -791,7 +792,10 @@ export function buildShophouseLayer(
         const c0 = clampIn(s0), c1 = clampIn(s1);
         if (c1 - c0 > 0.2) {
           const [q0x, q0z] = P(c0, D), [q1x, q1z] = P(c1, D);
-          if (hasShop && (entry.front === 'shutter' || entry.front === 'timber')) {
+          const wallFront = look?.front ?? (hasShop && (entry.front === 'door' || entry.front === 'wall') ? entry.front : undefined);
+          if (wallFront) {
+            doorWall(e, P, c0, c1, D, fcol, look, wallFront === 'door', useed);
+          } else if (hasShop && (entry.front === 'shutter' || entry.front === 'timber')) {
             const [u0, v0, u1, v1] = tileUV(shop % 8, Math.floor(shop / 8), 8, 4);
             const fa = (c0 - s0) / w, fb = (c1 - s0) / w;
             shopB.wall(q0x, q0z, q1x, q1z, FLOOR_Y - 0.04, CEIL, e.nx, e.nz, [u0 + (u1 - u0) * fa, v0, u0 + (u1 - u0) * fb, v1]);
@@ -825,9 +829,9 @@ export function buildShophouseLayer(
         }
 
         // --- canopy over the five-foot way from Street View: glazed / clay tile pent roof on brackets
-        if (look && (look.canopy === 'green_tile' || look.canopy === 'clay_tile') && w > 1.5) tileCanopy(e, P, s0, s1, look.canopy === 'green_tile', useed);
+        if (look && (look.canopy === 'green_tile' || look.canopy === 'clay_tile' || look.canopy === 'blue_tile') && w > 1.5) tileCanopy(e, P, s0, s1, look.canopy !== 'clay_tile', useed, look.canopy === 'blue_tile');
         // --- awning / canopy where the real shop has one (colour from Street View)
-        const awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : undefined);
+        const awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : look?.fabric);
         if (hasShop && awningCol && w > 2) {
           // sloped fabric awning (built as one mesh in shopfrontArt), from just under the signboard
           const yA = D > 0 ? BEAM_B - 0.06 : CEIL;
@@ -1009,7 +1013,7 @@ export function buildShophouseLayer(
           plasterB.setColor(ccol.clone().multiplyScalar(0.92));
           plasterB.box(qx, 0.3, qz, COL + 0.06, COL + 0.06, 0.08, e.rx, e.rz);
           // Peranakan glazed-tile dado on the street face of some columns
-          if (hash(qx * 0.91 + qz * 1.37) < 0.45) {
+          if (tilesAt(qx, qz, e.nx, e.nz) ?? hash(qx * 0.91 + qz * 1.37) < 0.45) {
             const [t0x, t0z] = P(sc - COL / 2 + 0.05, -0.004), [t1x, t1z] = P(sc + COL / 2 - 0.05, -0.004);
             tileB.wall(t0x, t0z, t1x, t1z, 0.42, 1.32, e.nx, e.nz, [0, 0, (COL - 0.1) / 0.15, 0.9 / 0.15]);
           }
@@ -1162,9 +1166,80 @@ export function buildShophouseLayer(
    * sill plants and the odd laundry pole.
    */
   /** Pent roof of glazed (green) or clay tiles over the five-foot way, stepped courses with barrel rolls, eave board and brackets. */
-  function tileCanopy(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, green: boolean, useed: number) {
+  /** Ground floor as a plain rendered wall with one timber door (and louvred windows each side), or blank. */
+  function doorWall(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, D: number, fcol: THREE.Color, look: UnitLook | null, door: boolean, useed: number) {
+    const W2 = (a: number, b: number, ya: number, yb: number) => {
+      const [ax, az] = P(a, D), [bx, bz] = P(b, D);
+      plasterB.wall(ax, az, bx, bz, ya, yb, e.nx, e.nz);
+    };
+    plasterB.setColor(fcol);
+    const mid = (c0 + c1) / 2, dw = Math.min(1.25, (c1 - c0) * 0.34), dh = 2.45;
+    if (!door) { W2(c0, c1, 0, CEIL); return; }
+    const dl = mid - dw / 2, dr = mid + dw / 2;
+    const winW = 0.75, winY0 = 1.0, winY1 = 2.25;
+    const wins = c1 - c0 > 3.2 ? [(c0 + dl) / 2, (dr + c1) / 2] : [];
+    // wall field with the door and window openings
+    W2(dl, dr, dh, CEIL);
+    const cuts: [number, number][] = [[c0, c0]];
+    for (const wx of wins) if (wx < mid) cuts.push([wx - winW / 2, wx + winW / 2]);
+    cuts.push([dl, dr]);
+    for (const wx of wins) if (wx > mid) cuts.push([wx - winW / 2, wx + winW / 2]);
+    cuts.push([c1, c1]);
+    for (let i = 0; i + 1 < cuts.length; i++) W2(cuts[i][1], cuts[i + 1][0], 0, CEIL);
+    for (const wx of wins) {
+      W2(wx - winW / 2, wx + winW / 2, 0, winY0);
+      W2(wx - winW / 2, wx + winW / 2, winY1, CEIL);
+      // louvred window leaves, set back in the reveal
+      propB.setColor(look?.shutter ? new THREE.Color(look.shutter) : new THREE.Color('#e8e4da'));
+      const [lx, lz] = P(wx, D + 0.12);
+      propB.box(lx, winY0, lz, winW, 0.04, winY1 - winY0, e.rx, e.rz);
+      propB.setColor(new THREE.Color(look?.shutter || '#e8e4da').multiplyScalar(0.75));
+      for (let k = 1; k < 9; k++) {
+        const [sx, sz] = P(wx, D + 0.1);
+        propB.box(sx, winY0 + ((winY1 - winY0) * k) / 9, sz, winW - 0.06, 0.03, 0.015, e.rx, e.rz);
+      }
+      trimB.setColor(mixc(fcol, CREAM, 0.6));
+      const [tx, tz] = P(wx, D - 0.03);
+      trimB.box(tx, winY0 - 0.06, tz, winW + 0.16, 0.08, 0.06, e.rx, e.rz);
+    }
+    // door: reveal, two timber leaves, architrave
+    plasterB.setColor(fcol.clone().multiplyScalar(0.88));
+    {
+      const [ax, az] = P(dl, D), [aix, aiz] = P(dl, D + 0.2), [bx, bz] = P(dr, D), [bix, biz] = P(dr, D + 0.2);
+      plasterB.wall(ax, az, aix, aiz, 0, dh, e.rx, e.rz);
+      plasterB.wall(bx, bz, bix, biz, 0, dh, -e.rx, -e.rz);
+      plasterB.flat([P(dl, D), P(dr, D), P(dr, D + 0.2), P(dl, D + 0.2)], dh, false);
+    }
+    const timber = new THREE.Color(hash(useed * 4.3) < 0.5 ? '#4e3424' : '#5e4a3a');
+    for (const side of [-1, 1]) {
+      propB.setColor(timber);
+      const [lx, lz] = P(mid + (side * dw) / 4, D + 0.18);
+      propB.box(lx, 0.02, lz, dw / 2 - 0.02, 0.05, dh - 0.04, e.rx, e.rz);
+      propB.setColor(timber.clone().multiplyScalar(0.8));
+      for (const py of [0.25, 1.35]) {
+        const [px, pz] = P(mid + (side * dw) / 4, D + 0.15);
+        propB.box(px, py, pz, dw / 2 - 0.2, 0.02, 0.85, e.rx, e.rz);
+      }
+    }
+    trimB.setColor(mixc(fcol, CREAM, 0.6));
+    for (const sx of [dl - 0.06, dr + 0.06]) {
+      const [fx, fz] = P(sx, D - 0.03);
+      trimB.box(fx, 0, fz, 0.12, 0.06, dh + 0.1, e.rx, e.rz);
+    }
+    const [hx, hz] = P(mid, D - 0.05);
+    trimB.box(hx, dh + 0.05, hz, dw + 0.36, 0.12, 0.14, e.rx, e.rz);
+    // Peranakan tile dado either side of the door where surveyed
+    if (look?.tiles) {
+      for (const [a, b] of [[c0 + 0.1, dl - 0.15], [dr + 0.15, c1 - 0.1]] as [number, number][]) {
+        if (b - a < 0.3) continue;
+        const [t0x, t0z] = P(a, D - 0.006), [t1x, t1z] = P(b, D - 0.006);
+        tileB.wall(t0x, t0z, t1x, t1z, 0.15, 0.95, e.nx, e.nz, [0, 0, (b - a) / 0.15, 0.8 / 0.15]);
+      }
+    }
+  }
+  function tileCanopy(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, green: boolean, useed: number, blue = false) {
     const W = s1 - s0, mid = (s0 + s1) / 2;
-    const base = new THREE.Color(green ? '#2f6b4a' : '#a4532f'), roll = new THREE.Color(green ? '#3f8a5e' : '#bd6a3f');
+    const base = new THREE.Color(blue ? '#2c4f86' : green ? '#2f6b4a' : '#a4532f'), roll = new THREE.Color(blue ? '#3b66a6' : green ? '#3f8a5e' : '#bd6a3f');
     const yTop = GROUND_H + 0.6, yBot = GROUND_H + 0.12, tOut = -0.95, N = 4;
     for (let k = 0; k < N; k++) {
       const f = k / (N - 1);

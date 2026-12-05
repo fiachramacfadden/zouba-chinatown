@@ -14,11 +14,15 @@ import { makeRoofTiles } from './shophouses';
 //  - temple:  temple / church / mosque hall, whitewash, tall openings, clay-tile roof
 //  - office:  CBD tower podium / office block: granite-clad piers, dark glazed lobby, silver
 //             curtain wall with aluminium fins (Cecil St, Cross St, Maxwell Rd)
+//  - screen:  contemporary infill: board-formed grey concrete, dark perforated-metal screens,
+//             recessed windows and planter boxes (Liberty House, Club St)
+//  - carpark: HDB market + multi-storey car park (Chinatown Complex): open decks behind white
+//             curved upstands on red columns, market bays with green steel railings below
 //  - ledge:   1960s-70s institutional block: deep coloured ledges over blue-glass ribbon windows
 // Colours are the muted Singapore palette (cream, pale grey, white, the odd washed pastel).
 
 type Ring = [number, number][];
-type Style = 'modern' | 'inst' | 'hdb' | 'market' | 'clan' | 'temple' | 'colonial' | 'office' | 'ledge';
+type Style = 'modern' | 'inst' | 'hdb' | 'market' | 'clan' | 'temple' | 'colonial' | 'office' | 'ledge' | 'screen' | 'carpark';
 type Shutter = 'green' | 'dark' | 'brown';
 
 interface Look {
@@ -54,6 +58,8 @@ const LOOKS: [number, number, Look][] = [
   [112, 434, { style: 'hdb', tint: '#efe3c9' }],
   [178, 0, { style: 'inst', tint: '#e4ddcc' }],
   [39, 175, { style: 'colonial', tint: '#f3f1ec', shutter: 'green' }],
+  [-167, 106, { style: 'screen', tint: '#a4a39e' }], // Liberty House, 51 Club St
+  [149, 143, { style: 'carpark', tint: '#eeeee8' }], // Chinatown Complex: market + car park decks
   [-79, -52, { style: 'colonial', tint: '#f3f2ee', shutter: 'dark' }], // KADA
   [26, -255, { style: 'colonial', tint: '#f3f1ec', shutter: 'green' }], // ST Signature Tanjong Pagar
   [146, 412, { style: 'inst', tint: '#efe3c4' }], // Majestic
@@ -363,6 +369,84 @@ function makeTextures() {
     g.fillRect(0, 0, 1, TH);
     g.fillRect(TW / 2, 0, 1, TH);
   }, 2);
+  // perforated dark-metal screen panels; the odd panel hinged open on a recessed window
+  T.screenUpper = canvasTex((g) => {
+    g.fillStyle = '#3d4246';
+    g.fillRect(0, 0, TW, TH);
+    for (let y = 2; y < TH; y += 4)
+      for (let x = 2 + ((y / 4) % 2) * 2; x < TW; x += 4) {
+        g.fillStyle = 'rgba(160,170,172,0.35)';
+        g.fillRect(x, y, 1.5, 1.5);
+      }
+    // panel joints
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    for (const x of [0, 42, 85]) g.fillRect(x, 0, 2, TH);
+    g.fillRect(0, TH - 3, TW, 3);
+    // one open panel: dark recess with a lit window and a planter lip
+    g.fillStyle = '#1e2124';
+    g.fillRect(44, 16, 40, 96);
+    glass(g, 48, 22, 32, 78, '#2a2d30');
+    g.fillStyle = '#596256';
+    g.fillRect(42, 108, 44, 10);
+    g.fillStyle = '#3f6b2e';
+    for (let x = 44; x < 86; x += 5) g.fillRect(x, 96 - (x % 3) * 4, 6, 14 + (x % 3) * 4);
+  });
+  T.screenGround = canvasTex((g) => {
+    // board-formed concrete over a recessed glazed frontage
+    g.fillStyle = '#a9a8a2';
+    g.fillRect(0, 0, TW, TH);
+    for (let y = 0; y < 40; y += 6) {
+      g.fillStyle = `rgba(0,0,0,${0.04 + hash(y) * 0.06})`;
+      g.fillRect(0, y, TW, 6);
+    }
+    g.fillStyle = '#5b5c58';
+    g.fillRect(8, 40, TW - 16, TH - 40);
+    glass(g, 12, 46, TW - 24, TH - 46, '#3a3c3a');
+    g.fillStyle = 'rgba(255,236,206,0.25)';
+    g.fillRect(14, 70, TW - 28, TH - 70);
+  }, 4);
+  // open car-park deck seen between the upstands: dark soffit, parked cars, lit fluorescent tubes
+  T.deckVoid = canvasTex((g) => {
+    g.fillStyle = '#2c2e2f';
+    g.fillRect(0, 0, TW, TH);
+    g.fillStyle = '#4a4c4c';
+    g.fillRect(0, 0, TW, 22); // soffit edge beam seen from below
+    g.fillStyle = 'rgba(235,240,230,0.7)';
+    g.fillRect(20, 30, 30, 3);
+    g.fillRect(80, 30, 30, 3);
+    for (let k = 0; k < 2; k++) {
+      const x = 8 + k * 64, v = hash(k * 9.1 + 3);
+      g.fillStyle = v < 0.33 ? '#6c7176' : v < 0.66 ? '#8d2f2a' : '#c9ccc9';
+      g.globalAlpha = 0.55;
+      g.fillRect(x, 92, 48, 22);
+      g.fillRect(x + 8, 80, 32, 14);
+      g.globalAlpha = 1;
+    }
+  });
+  // market bays: blue-grey tiled dado, green perforated steel railing, stalls and shutters behind
+  T.ctcMarket = canvasTex((g) => {
+    g.fillStyle = '#e9e8e2';
+    g.fillRect(0, 0, TW, 30); // canopy fascia
+    g.fillStyle = '#26292a';
+    g.fillRect(0, 30, TW, TH - 30);
+    g.fillStyle = '#4f8f6a';
+    g.fillRect(6, 34, TW - 12, 44); // green roller shutters of closed stalls
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let y = 36; y < 78; y += 3) g.fillRect(6, y, TW - 12, 1);
+    // railing
+    g.fillStyle = '#55a77a';
+    g.fillRect(0, 88, TW, 4);
+    for (let y = 94; y < 118; y += 4) for (let x = (y % 8) / 2; x < TW; x += 4) g.fillRect(x, y, 2.4, 2.4);
+    g.fillRect(0, 118, TW, 3);
+    g.fillRect(0, 88, 5, 34);
+    g.fillRect(TW - 5, 88, 5, 34);
+    // tiled dado
+    g.fillStyle = '#8fa1a8';
+    g.fillRect(0, 122, TW, TH - 122);
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    for (let x = 0; x < TW; x += 10) g.fillRect(x, 122, 1, TH - 122);
+    g.fillRect(0, 132, TW, 1);
+  }, 4);
   // 1960s ribbon window: blue-tinted glass in slim steel frames under the ledge
   T.ledgeUpper = canvasTex((g) => {
     g.fillStyle = '#ecebe6';
@@ -667,14 +751,16 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     cx /= ring.length; cz /= ring.length;
     const seed = cx * 0.37 + cz * 1.91;
     const look = lookFor(b.c);
-    const style: Style = b.podium ? pickStyle(b, area, seed) : look?.style ?? pickStyle(b, area, seed);
+    // (a podium follows a matched look only when it names one of the podium types)
+    const style: Style = b.podium && look?.style !== 'carpark' ? pickStyle(b, area, seed) : look?.style ?? pickStyle(b, area, seed);
     const h = b.h || 12;
 
     // storeys
     const office = style === 'office';
+    const deck = style === 'carpark';
     // office podiums: a double-height lobby; a low tower base (under 10 m) is all lobby
-    const GH = office ? (h < 10 ? h : 5.0) : style === 'market' ? 5.2 : style === 'temple' ? 5.0 : 4.2;
-    const FH = office ? 3.9 : style === 'modern' || style === 'hdb' || style === 'ledge' ? 3.2 : 3.6;
+    const GH = office ? (h < 10 ? h : 5.0) : deck ? 4.5 : style === 'market' ? 5.2 : style === 'temple' ? 5.0 : 4.2;
+    const FH = office ? 3.9 : deck ? 3.0 : style === 'modern' || style === 'hdb' || style === 'ledge' ? 3.2 : 3.6;
     let floors = Math.max(0, Math.round((h - GH) / FH));
     if (style === 'market' || style === 'temple') floors = Math.min(floors, 1);
     if (b.podium) floors = Math.max(0, Math.round((h - GH) / FH));
@@ -695,7 +781,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     const skirt = tiled && !hip; // clay-tile eave band around a flat roof, for irregular plans
     const wallTop = hip ? top : top + PARAPET;
     const colKey = { green: 'colGreen', dark: 'colDark', brown: 'colBrown' }[look?.shutter ?? (['green', 'dark', 'brown'] as Shutter[])[Math.floor(hash(seed + 4) * 3)]];
-    const upperKey = { modern: 'modernUpper', inst: 'instUpper', hdb: 'hdbUpper', market: 'marketUpper', clan: 'clanUpper', temple: 'templeUpper', colonial: colKey, office: 'officeUpper', ledge: 'ledgeUpper' }[style];
+    const upperKey = { modern: 'modernUpper', inst: 'instUpper', hdb: 'hdbUpper', market: 'marketUpper', clan: 'clanUpper', temple: 'templeUpper', colonial: colKey, office: 'officeUpper', ledge: 'ledgeUpper', screen: 'screenUpper', carpark: 'deckVoid' }[style];
     const ledgeCol = new THREE.Color(look?.ledge ?? '#c9a24a');
     const alu = new THREE.Color('#b4b9bb');
 
@@ -729,12 +815,14 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         else if (style === 'modern') key = r < 0.3 ? 'mosaic' : SHOPS[Math.floor(hash(seed + bayIndex * 2.3) * 4)];
         else if (office) key = 'officeLobby';
         else if (style === 'ledge') key = r < 0.5 ? 'lobby' : 'ledgeUpper';
+        else if (style === 'screen') key = 'screenGround';
+        else if (deck) key = 'ctcMarket';
         else key = SHOPS[Math.floor(hash(seed + bayIndex * 3.1) * 4)];
         if (key === 'clanUpper' || key === 'instUpper' || key === 'templeGround' || key === 'clanGround' || key === 'arcade' || key === 'ledgeUpper') col = tint;
         B(key).quad(P(t0, 0), P(t0, GH), P(t1, GH), P(t1, 0), [0, 0], [0, 1], [1, 1], [1, 0], col);
       }
       // upper storeys
-      if (floors > 0) B(upperKey).quad(P(0, GH), P(0, top), P(len, top), P(len, GH), [0, 0], [0, floors], [bays, floors], [bays, 0], office ? WHITE : tint);
+      if (floors > 0) B(upperKey).quad(P(0, GH), P(0, top), P(len, top), P(len, GH), [0, 0], [0, floors], [bays, floors], [bays, 0], office || style === 'screen' || deck ? WHITE : tint);
       if (wallTop > top) (office ? B('granite') : plain).quad(P(0, top), P(0, wallTop), P(len, wallTop), P(len, top), [0, 0], [0, 1], [1, 1], [1, 0], office ? alu : trim);
 
       // ---- relief
@@ -746,7 +834,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         plain.quad(a0, a1, b1, b0, [0, 0], [1, 0], [1, 1], [0, 1], col); // top
         plain.quad(lo(a0), lo(b0), lo(b1), lo(a1), [0, 0], [0, 1], [1, 1], [1, 0], col.clone().multiplyScalar(0.8)); // soffit
       };
-      if (style !== 'market' && style !== 'temple' && style !== 'clan' && style !== 'colonial' && !office && style !== 'ledge') slab(GH, 1.4, 0.18, trim); // shop canopy
+      if (style !== 'market' && style !== 'temple' && style !== 'clan' && style !== 'colonial' && !office && style !== 'ledge' && style !== 'screen' && !deck) slab(GH, 1.4, 0.18, trim); // shop canopy
       if (office) {
         // granite-clad square piers on the bay lines, standing proud of the lobby glazing
         const gb = B('granite');
@@ -763,6 +851,39 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
             plain.prism([[f0[0], f0[2]], [f1[0], f1[2]], [f2[0], f2[2]], [f3[0], f3[2]]], GH, top, alu);
           }
         if (floors > 0) slab(top, 0.3, 0.2, alu); // coping
+      }
+      if (deck) {
+        // white curved upstand along each deck edge (two stepped slabs read as a rounded nosing),
+        // a thin teal line on its lip, red columns on the bay lines, a deep canopy over the market
+        const white = new THREE.Color('#eeeee8');
+        slab(GH + 0.25, 2.6, 0.22, white);
+        for (let f = 0; f < floors; f++) {
+          const y = GH + f * FH;
+          slab(y + 1.3, 0.7, 1.15, white);
+          slab(y + 1.15, 0.85, 0.85, white.clone().multiplyScalar(0.97));
+          slab(y + 1.34, 0.72, 0.05, new THREE.Color('#5f9aa6'));
+        }
+        const red = new THREE.Color('#b8463a');
+        const nc = Math.max(1, Math.round(len / 8));
+        for (let k = 0; k <= nc; k++) {
+          const t = Math.min(len - 0.35, Math.max(0.35, (k * len) / nc));
+          // set back behind the upstands, which run across in front of them
+          const a = P(t - 0.3, 0, 0.0), b2 = P(t + 0.3, 0, 0.0), c2 = P(t + 0.3, 0, 0.45), d2 = P(t - 0.3, 0, 0.45);
+          plain.prism([[a[0], a[2]], [b2[0], b2[2]], [c2[0], c2[2]], [d2[0], d2[2]]], 0, top, red);
+        }
+      }
+      if (style === 'screen') {
+        // planter boxes jutting from a few bays, with shrubs spilling over
+        const pl = B('plaster');
+        for (let k = 0; k < bays; k++)
+          for (let f = 0; f < floors; f++) {
+            if (hash(seed * 2.7 + k * 5.1 + f * 3.3 + i) > 0.3) continue;
+            const t = (k + 0.5) * bw, y = GH + f * FH + 0.3;
+            const a = P(t - 0.9, 0, 0), b2 = P(t + 0.9, 0, 0), c2 = P(t + 0.9, 0, 0.55), d2 = P(t - 0.9, 0, 0.55);
+            pl.prism([[a[0], a[2]], [b2[0], b2[2]], [c2[0], c2[2]], [d2[0], d2[2]]], y, y + 0.5, new THREE.Color('#4a4f52'));
+            const e0 = P(t - 0.8, 0, 0.05), e1 = P(t + 0.8, 0, 0.05), e2 = P(t + 0.8, 0, 0.5), e3 = P(t - 0.8, 0, 0.5);
+            pl.prism([[e0[0], e0[2]], [e1[0], e1[2]], [e2[0], e2[2]], [e3[0], e3[2]]], y + 0.5, y + 0.85, new THREE.Color('#3f6a2c'));
+          }
       }
       if (style === 'ledge') {
         // continuous projecting ledges at every floor and over the ground storey
@@ -784,7 +905,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
       }
       if (style === 'hdb') for (let f = 1; f <= floors; f++) slab(GH + f * FH - FH + 0.05, 0.25, 0.25, trim);
       // street clutter on the upper storeys: thin string courses, AC condensers on brackets, downpipes
-      if (style !== 'market' && style !== 'temple' && !office && floors > 0) {
+      if (style !== 'market' && style !== 'temple' && !office && style !== 'screen' && !deck && floors > 0) {
         if (style !== 'colonial' && style !== 'hdb' && style !== 'ledge') for (let f = 1; f < floors; f++) slab(GH + f * FH + 0.04, 0.07, 0.08, trim.clone().multiplyScalar(1.06));
         const props = B('plaster');
         for (let k = 0; k < bays; k++)

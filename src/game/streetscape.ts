@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
+import { buildFoodStreetFurniture } from './foodStreet';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
@@ -1308,6 +1309,7 @@ float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         new THREE.MeshStandardMaterial({ color: '#dceef2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
       );
       scene.add(gm);
+      buildFoodStreetFurniture(scene, pts, PAVE_Y + 0.012, 3.6, yR); // tables, fans, edge strips (foodStreet.ts)
     }
   }
 

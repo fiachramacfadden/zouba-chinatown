@@ -259,10 +259,10 @@ export const SPECIES_ATLAS: Record<TreeSpecies, { url: string; tint: string }> =
 };
 
 const SPECIES: Record<TreeSpecies, SpeciesSpec> = {
-  rain: { H: 13.5, base: 5.2, R: 7.6, env: (v) => Math.sqrt(Math.max(0, 1 - v ** 2.2)) * (0.86 + 0.14 * Math.min(1, v * 6)), cards: 230, size: [2.3, 3.3], up: 0.9, droop: 0, trunkR: 0.42, leader: false, limbs: 5 },
-  angsana: { H: 15, base: 5.4, R: 5.6, env: (v) => Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * v)), 0.62), cards: 200, size: [2.2, 3.0], up: 0.25, droop: 0.55, trunkR: 0.36, leader: false, limbs: 4 },
-  tembusu: { H: 14, base: 2.6, R: 3.3, env: (v) => Math.pow(1 - v, 0.8) * Math.min(1, 0.45 + v * 7), cards: 190, size: [1.6, 2.3], up: 0.35, droop: 0.1, trunkR: 0.3, leader: true, limbs: 9 },
-  flame: { H: 11.5, base: 4.6, R: 5.2, env: (v) => Math.sqrt(Math.max(0, 1 - v ** 1.5)) * (0.75 + 0.25 * Math.min(1, v * 5)), cards: 160, size: [2.1, 2.9], up: 0.7, droop: 0.1, trunkR: 0.3, leader: false, limbs: 4 },
+  rain: { H: 12.5, base: 4.4, R: 8.2, env: (v) => Math.sqrt(Math.max(0, 1 - v ** 2.2)) * (0.86 + 0.14 * Math.min(1, v * 6)), cards: 230, size: [2.3, 3.3], up: 0.9, droop: 0, trunkR: 0.42, leader: false, limbs: 5 },
+  angsana: { H: 13, base: 4.2, R: 6.2, env: (v) => Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * v)), 0.62), cards: 200, size: [2.2, 3.0], up: 0.25, droop: 0.55, trunkR: 0.36, leader: false, limbs: 4 },
+  tembusu: { H: 12, base: 2.4, R: 4.3, env: (v) => Math.pow(Math.max(0, 1 - v ** 1.6), 0.6) * Math.min(1, 0.55 + v * 4), cards: 190, size: [1.8, 2.6], up: 0.3, droop: 0.3, trunkR: 0.3, leader: true, limbs: 9 },
+  flame: { H: 10.5, base: 3.8, R: 5.8, env: (v) => Math.sqrt(Math.max(0, 1 - v ** 1.5)) * (0.75 + 0.25 * Math.min(1, v * 5)), cards: 160, size: [2.1, 2.9], up: 0.7, droop: 0.1, trunkR: 0.3, leader: false, limbs: 4 },
   seaapple: { H: 8.5, base: 2.1, R: 3.3, env: (v) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + v)), 0.5), cards: 150, size: [1.7, 2.4], up: 0.45, droop: 0.15, trunkR: 0.22, leader: false, limbs: 4 },
   young: { H: 7.2, base: 2.3, R: 1.45, env: (v) => Math.pow(Math.sin(Math.PI * (0.08 + 0.92 * v)), 0.75), cards: 70, size: [1.2, 1.7], up: 0.6, droop: 0.05, trunkR: 0.09, leader: true, limbs: 6 },
 };
