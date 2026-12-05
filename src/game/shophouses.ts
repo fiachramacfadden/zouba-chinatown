@@ -8,7 +8,7 @@ import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV, VSIGN_COUNT } from './
 // (which traces the roof), the ground floor is set back FFW metres behind a row of square plastered
 // columns, with a tiled floor, a ceiling and a fascia beam carrying each shop's signboard.
 // Each facade is cut into 4.5-6 m units; every unit picks its own shop from the shopfrontArt
-// catalogue (weighted by street), its own upper-floor colour/window variant, goods, lanterns and
+// catalogue (weighted by street), its own upper-floor colour/window variant, goods, signboards and
 // plants. Everything is merged into one mesh per material (about a dozen draw calls).
 
 type Ring = [number, number][];
@@ -265,6 +265,14 @@ function mixFor(road: string): Mix {
   if (/Smith|Keong Saik|Club Street|Amoy|Boon Tat|Ann Siang/.test(road)) return MIX_FOOD;
   return MIX_QUIET;
 }
+
+// vertical signboards (details atlas index) that make sense for each shop
+const VSIGN_FOR: Record<string, number[]> = {
+  'medical hall': [1, 13, 28, 7, 10], clinic: [6, 0, 24], goldsmith: [2], 'tea merchant': [3, 7], hotel: [4], 'bak kwa': [5, 7],
+  provision: [8], kopitiam: [20, 9], tailor: [11], joss: [12], 'dim sum': [14, 29], bakery: [15, 7], reflexology: [16],
+  'money changer': [17], watches: [18], hardware: [19], 'chicken rice': [21], 'clan association': [22, 25], optical: [23],
+  dumplings: [14], phones: [30], souvenir: [31],
+};
 
 // ---------------------------------------------------------------- layer
 
@@ -614,6 +622,7 @@ export function buildShophouseLayer(
       const leftAdj = leftIsA ? prevE : nextE, rightAdj = leftIsA ? nextE : prevE;
 
       const nUnits = L < 2.2 ? 0 : Math.max(1, Math.round(L / 5.4));
+      const unitShops: number[] = [];
       const bounds: number[] = [];
       for (let k = 0; k <= Math.max(1, nUnits); k++) bounds.push((k * L) / Math.max(1, nUnits));
       const flUV = (x: number, z: number): [number, number] => [((x - Lx) * e.rx + (z - Lz) * e.rz) / 0.8, ((x - Lx) * -e.nx + (z - Lz) * -e.nz) / 0.8];
@@ -628,6 +637,7 @@ export function buildShophouseLayer(
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
         const fcol = facade(ci);
         const entry = SHOPS[shop];
+        unitShops.push(hasShop ? shop : -1);
 
         // --- walkway floor & ceiling (polygon between column line and shopfront line)
         if (D > 0) {
@@ -711,7 +721,7 @@ export function buildShophouseLayer(
           const f = Math.floor(hash(useed * 7.7) * floors);
           const sx = hash(useed * 8.3) < 0.5 ? s0 + 0.75 : s1 - 0.75;
           const [ax2, az2] = P(sx, -0.2);
-          const y = GROUND_H + f * FLOOR_H + 0.25 + (f === 0 ? 0.2 : 0);
+          const y = GROUND_H + f * FLOOR_H + 1.0;
           propB.setColor('#d9dcdc');
           propB.box(ax2, y, az2, 0.82, 0.34, 0.56, e.rx, e.rz);
           propB.setColor('#555a5e');
@@ -726,7 +736,7 @@ export function buildShophouseLayer(
           for (let p = 0; p < np; p++) {
             const s = s0 + 0.5 + ((w - 1) * (p + 0.5)) / np;
             const [px2, pz2] = P(s, -0.1);
-            potPlant(px2, GROUND_H + 0.2, pz2, 0.55 + hash(useed + p) * 0.4, useed + p);
+            potPlant(px2, GROUND_H + 0.2, pz2, 0.4 + hash(useed + p) * 0.25, useed + p);
           }
         }
         if (D <= 0) continue;
@@ -734,8 +744,8 @@ export function buildShophouseLayer(
         // --- five-foot-way props
         const sIn = (s: number) => Math.max(c0 + 0.1, Math.min(c1 - 0.1, s));
         // lanterns hanging from the ceiling
-        // a single pair at the clan association; temple-goods shops only now and then
-        if (entry.lanterns && (entry.kind !== 'joss' || hash(useed * 2.2) < 0.25)) {
+        // a single pair at some clan associations, and nowhere else
+        if (entry.lanterns && entry.kind === 'clan association' && hash(useed * 2.2) < 0.6) {
           const nl = 2;
           for (let l = 0; l < nl; l++) {
             const s = s0 + (w * (l + 1)) / (nl + 1);
@@ -843,8 +853,10 @@ export function buildShophouseLayer(
           plasterB.setColor(mixc(CREAM, ccol, 0.3));
           plasterB.box(qx, BEAM_B - 0.12, qz, COL + 0.14, COL + 0.14, 0.12, e.rx, e.rz);
           // vertical signboard hung on the column face
-          if (hash(qx * 1.7 + qz * 3.1) < 0.28) {
-            const vi = Math.floor(hash(qx * 0.31 + qz * 0.77) * VSIGN_COUNT);
+          const vshop = unitShops[Math.min(k, unitShops.length - 1)];
+          const vlist = vshop >= 0 ? VSIGN_FOR[SHOPS[vshop].kind] : undefined;
+          if (vlist && hash(qx * 1.7 + qz * 3.1) < 0.45) {
+            const vi = vlist[Math.floor(hash(qx * 0.31 + qz * 0.77) * vlist.length)] % VSIGN_COUNT;
             const [u0, v0, u1, v1] = tileUV(vi % 16, 8 + Math.floor(vi / 16) * 4, 16, 16);
             const [g0x, g0z] = P(sc - 0.2, -0.04), [g1x, g1z] = P(sc + 0.2, -0.04);
             detailB.wall(g0x, g0z, g1x, g1z, 1.35, 1.35 + 1.6, e.nx, e.nz, [u0, v1 - (v1 - v0) * 4, u1, v1]);
@@ -969,15 +981,38 @@ export function buildShophouseLayer(
     goodsB.wall(x - rx * (w / 2), z - rz * (w / 2), x + rx * (w / 2), z + rz * (w / 2), FLOOR_Y, FLOOR_Y + h, -rz, rx, [u0, v0, u1, v1]);
   }
   function potPlant(x: number, y: number, z: number, size: number, seed: number) {
-    const pot = ['#b5532f', '#3a3a3a', '#d8cfbd', '#2f5d8a', '#8b5a2b'][Math.floor(hash(seed * 1.1) * 5)];
+    const pot = ['#a8542f', '#3a3a3a', '#d8cfbd', '#2f4f6a', '#7a5230', '#b9b3a6'][Math.floor(hash(seed * 1.1) * 6)];
     propB.setColor(pot);
-    const pr = 0.16 * size + 0.06;
-    propB.lathe(x, z, [[pr * 0.75, y], [pr, y + pr * 1.6]], 7, 0, false);
-    propB.setColor(new THREE.Color('#2f6b2a').offsetHSL(hash(seed * 2.3) * 0.08 - 0.04, 0, hash(seed * 3.7) * 0.12 - 0.04));
-    const fy = y + pr * 1.5;
-    const fr = pr * (1.3 + hash(seed) * 0.6);
-    const fh = size * 0.75;
-    propB.lathe(x, z, [[pr * 0.8, fy], [fr, fy + fh * 0.35], [fr * 0.8, fy + fh * 0.7], [0.0, fy + fh]], 6, hash(seed) * 2, false);
+    const pr = 0.12 * size + 0.05;
+    propB.lathe(x, z, [[pr * 0.72, y], [pr, y + pr * 1.5], [pr * 1.08, y + pr * 1.6]], 8, 0, false);
+    const green = new THREE.Color('#3e6f34').offsetHSL(hash(seed * 2.3) * 0.08 - 0.04, 0, hash(seed * 3.7) * 0.1 - 0.05);
+    const fy = y + pr * 1.4;
+    if (hash(seed * 5.9) < 0.55) {
+      // strap-leaved plant (dracaena / snake plant / palm): a fan of blades
+      const nb = 7 + Math.floor(hash(seed * 6.1) * 5);
+      for (let i = 0; i < nb; i++) {
+        const a = hash(seed + i * 1.37) * Math.PI * 2;
+        const lean = 0.15 + hash(seed + i * 2.11) * 0.45;
+        const len = size * (0.45 + hash(seed + i * 0.7) * 0.4);
+        const tx = x + Math.cos(a) * len * lean, tz = z + Math.sin(a) * len * lean, ty = fy + len;
+        const wx = -Math.sin(a) * 0.035, wz = Math.cos(a) * 0.035;
+        propB.setColor(green.clone().offsetHSL(0, 0, (hash(seed + i) - 0.5) * 0.1));
+        const tri: V3[] = [[x - wx, fy, z - wz], [x + wx, fy, z + wz], [tx, ty, tz]];
+        const n: V3 = [Math.cos(a) * 0.3, 0.2, Math.sin(a) * 0.3];
+        for (const sg of [1, -1]) {
+          const nn: V3 = [wx * sg * 20, 0.1, wz * sg * 20];
+          const ord = sg > 0 ? [0, 1, 2] : [1, 0, 2];
+          for (const k of ord) propB.vert(tri[k], nn, 0, 0);
+        }
+        void n;
+      }
+    } else {
+      // clipped shrub
+      propB.setColor(green);
+      const fr = pr * (1.2 + hash(seed) * 0.5);
+      const fh = size * 0.55;
+      propB.lathe(x, z, [[pr * 0.9, fy], [fr * 1.05, fy + fh * 0.3], [fr, fy + fh * 0.6], [fr * 0.6, fy + fh * 0.88], [0.0, fy + fh]], 9, hash(seed) * 2, false);
+    }
   }
   function lantern(x: number, z: number, col: string, r: number, yc = CEIL - 0.75, hangTop = CEIL) {
     lanternB.setColor('#2a1a10');
