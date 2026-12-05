@@ -789,6 +789,45 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
       }
 
+      // A: the photogrammetry is only cleared along the streets and plazas the player uses
+      // (carriageway + footpaths + 5 m). Block interiors, yards and construction sites keep their
+      // tiles whole: clipping them at an arbitrary line left sliced trees and cranes floating.
+      ctxA.fillStyle = '#ffffff';
+      ctxA.fillRect(0, 0, MASK_RES, MASK_RES);
+      ctxA.strokeStyle = '#000000';
+      ctxA.lineCap = 'round';
+      ctxA.lineJoin = 'round';
+      for (const road of data.roads) {
+        if (road.p.length < 2) continue;
+        ctxA.lineWidth = (road.w + 10.0) * pxPerMeter;
+        ctxA.beginPath();
+        ctxA.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
+        for (let i = 1; i < road.p.length; i++) ctxA.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
+        ctxA.stroke();
+      }
+      // Open plazas: around Maxwell Food Centre and the MRT junction block
+      {
+        const corners = [
+          [-36, -56],
+          [36, -56],
+          [36, 56],
+          [-36, 56],
+        ].map(([lx, lz]) => maxwellLocalToWorldXZ(lx, lz));
+        ctxA.fillStyle = '#000000';
+        ctxA.beginPath();
+        ctxA.moveTo(toPxX(corners[0].x), toPxY(corners[0].z));
+        for (const c of corners.slice(1)) ctxA.lineTo(toPxX(c.x), toPxY(c.z));
+        ctxA.closePath();
+        ctxA.fill();
+        ctxA.beginPath();
+        ctxA.arc(toPxX(-31.7), toPxY(-2.2), 22 * pxPerMeter, 0, Math.PI * 2);
+        ctxA.fill();
+      }
+      // B: the 0.7 m low clip covers everything outside building footprints, so bumpy draped
+      // ground in the kept block interiors stays under the footpath plane.
+      ctxB.fillStyle = '#ffffff';
+      ctxB.fillRect(0, 0, MASK_RES, MASK_RES);
+
       // 2. Erase all real OSM building & landmark footprints (except Maxwell!) from R & B so ZERO 3D-Tiles building walls get clipped!
       const erasePoly = (ctx: CanvasRenderingContext2D, ring: [number, number][], padMeters: number) => {
         if (ring.length < 3) return;
@@ -926,18 +965,20 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
         return true;
       });
-      ctxA.strokeStyle = '#000000';
-      ctxA.lineJoin = 'round';
-      ctxA.lineWidth = 3.2 * 2 * pxPerMeter;
-      for (const b of tallKept) {
-        if (Math.hypot(b.c[0], b.c[1]) > 380) continue;
+      // The photogrammetry walls sit up to ~4 m off the OSM outlines and lean, so a tight pad
+      // slices facades into floating ribbons. Keep a generous pad, then hand the cores of any
+      // neighbouring procedural shophouses back to the clip, then re-assert the tall cores.
+      for (const b of tallKept) paintPoly(ctxA, b.p, 4.5);
+      for (const ring of replaced) {
+        if (ring.length < 3) continue;
+        ctxA.fillStyle = '#808080';
         ctxA.beginPath();
-        ctxA.moveTo(toPxX(b.p[0][0]), toPxY(b.p[0][1]));
-        for (let i = 1; i < b.p.length; i++) ctxA.lineTo(toPxX(b.p[i][0]), toPxY(b.p[i][1]));
+        ctxA.moveTo(toPxX(ring[0][0]), toPxY(ring[0][1]));
+        for (let i = 1; i < ring.length; i++) ctxA.lineTo(toPxX(ring[i][0]), toPxY(ring[i][1]));
         ctxA.closePath();
-        ctxA.stroke();
+        ctxA.fill();
       }
-      for (const b of tallKept) paintPoly(ctxA, b.p, Math.hypot(b.c[0], b.c[1]) > 380 ? 3.0 : 1.5);
+      for (const b of tallKept) paintPoly(ctxA, b.p, 0.5);
       // Kreta Ayer HDB slab (Banda St): its photogrammetry walls and void deck stand up to ~4 m
       // outside the zig-zag OSM outline, so the tight pad sliced the lower storeys off. Keep a
       // wider pad, and drop everything below 0.7 m across it (B) so the draped ground between the
