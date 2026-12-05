@@ -888,26 +888,29 @@ function genericFascia(c: LayerCtx): Layer {
       ctx.fillStyle = '#c9d0d6';
       ctx.fillRect(-0.44, 0.643 + lift, 0.88, 0.012);
     }
-    const gr: [number, number][] = [[0, 0.56 + lift], [0.3, 0.56 + lift], [0.44, 0.47 + lift], [0.4, 0.3 + lift * 0.6], [0, 0.27 + lift * 0.6]];
-    smoothPath(ctx, [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])]);
+    // hexagonal lower grille with a chrome surround and horizontal slats (Hyundai "fluidic" face)
+    const gr: [number, number][] = [[0, 0.585 + lift], [0.27, 0.585 + lift], [0.45, 0.5 + lift], [0.42, 0.31 + lift * 0.6], [0.3, 0.235 + lift * 0.6], [0, 0.235 + lift * 0.6]];
+    const hex: [number, number][] = [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])];
+    poly(ctx, hex);
     if (pass === 'color') {
       ctx.fillStyle = '#0c0d0f';
       ctx.fill();
       ctx.save();
       ctx.clip();
-      ctx.strokeStyle = livery === 'police' ? '#30353b' : '#5b636c';
-      ctx.lineWidth = 0.008;
-      for (let y = 0.3; y < 0.66 + lift; y += 0.04) {
+      ctx.strokeStyle = livery === 'police' ? '#353a40' : '#5b636c';
+      ctx.lineWidth = 0.01;
+      for (let y = 0.27; y < 0.58 + lift; y += 0.045) {
         ctx.beginPath();
-        ctx.moveTo(-0.6, y);
-        ctx.lineTo(0.6, y);
+        ctx.moveTo(-0.5, y + lift * 0.6);
+        ctx.lineTo(0.5, y + lift * 0.6);
         ctx.stroke();
       }
       ctx.restore();
-      ctx.strokeStyle = '#b9c0c7';
-      ctx.lineWidth = 0.012;
-      smoothPath(ctx, [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])]);
+      ctx.strokeStyle = '#d3d9de';
+      ctx.lineWidth = 0.016;
+      poly(ctx, hex);
       ctx.stroke();
+      // badge on the upper slot
       ctx.beginPath();
       ctx.ellipse(0, 0.648 + lift, 0.06, 0.03, 0, 0, Math.PI * 2);
       ctx.fillStyle = '#d5dbe0';
@@ -917,33 +920,58 @@ function genericFascia(c: LayerCtx): Layer {
       ctx.beginPath();
       ctx.ellipse(0, 0.648 + lift, 0.045, 0.02, 0, 0, Math.PI * 2);
       ctx.stroke();
-    } else fillPass(ctx, pass, '', [0.4, 0.4, 0.2]);
-    // headlamps: slim swept units at the corners
-    const hl: [number, number][] = [[0.47, 0.67 + lift], [cA, 0.72 + lift], [A(shape.spec.zMax - 0.85), 0.8 + lift], [A(shape.spec.zMax - 0.78), 0.765 + lift], [cA + 0.02, 0.6 + lift], [0.55, 0.6 + lift]];
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle([0.4, 0.4, 0.2]);
+      ctx.fill();
+    }
+    // headlamps: long swept units from the grille corner back along the bonnet shut line deep
+    // into the fender, narrowing to a point; a small projector and a chrome reflector inside
+    const tip = A(shape.spec.zMax - 1.02);
+    const hl: [number, number][] = [
+      [0.46, 0.665 + lift], [cA - 0.1, 0.7 + lift], [cA + 0.12, 0.75 + lift], [tip, 0.84 + lift],
+      [tip - 0.09, 0.8 + lift], [cA + 0.14, 0.69 + lift], [cA - 0.02, 0.62 + lift], [0.5, 0.6 + lift],
+    ];
     smoothPath(ctx, hl);
     if (pass === 'color') {
-      const g = ctx.createLinearGradient(0, 0.58 + lift, 0, 0.8 + lift);
-      g.addColorStop(0, '#59626b');
-      g.addColorStop(0.5, '#d4dbe2');
+      const g = ctx.createLinearGradient(0, 0.6 + lift, 0, 0.84 + lift);
+      g.addColorStop(0, '#2a3037');
+      g.addColorStop(0.45, '#aab3bc');
       g.addColorStop(1, '#3a4148');
       ctx.fillStyle = g;
       ctx.fill();
       ctx.save();
       ctx.clip();
-      for (const [a, r] of [[cA - 0.17, 0.045], [cA - 0.04, 0.04]] as const) {
-        const rg = ctx.createRadialGradient(a - 0.01, 0.66 + lift, 0.004, a, 0.65 + lift, r);
-        rg.addColorStop(0, '#ffffff');
-        rg.addColorStop(0.5, '#9aa4ae');
-        rg.addColorStop(1, '#22272c');
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.arc(a, 0.65 + lift, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // chrome reflector bowl (high beam) and the projector lens (low beam)
+      const rb = ctx.createRadialGradient(cA - 0.02, 0.67 + lift, 0.004, cA - 0.02, 0.665 + lift, 0.05);
+      rb.addColorStop(0, '#ffffff');
+      rb.addColorStop(0.6, '#c4ccd4');
+      rb.addColorStop(1, '#59626b');
+      ctx.fillStyle = rb;
+      ctx.beginPath();
+      ctx.ellipse(cA - 0.02, 0.665 + lift, 0.06, 0.04, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      const pl = ctx.createRadialGradient(cA - 0.17, 0.645 + lift, 0.002, cA - 0.17, 0.645 + lift, 0.03);
+      pl.addColorStop(0, '#f8fbff');
+      pl.addColorStop(0.5, '#6c7680');
+      pl.addColorStop(1, '#151a1f');
+      ctx.fillStyle = pl;
+      ctx.beginPath();
+      ctx.arc(cA - 0.17, 0.645 + lift, 0.028, 0, Math.PI * 2);
+      ctx.fill();
+      // dark inner bezel running back along the swept tail
+      ctx.strokeStyle = '#3b434b';
+      ctx.lineWidth = 0.014;
+      smoothPath(ctx, [[cA - 0.2, 0.69 + lift], [cA + 0.13, 0.735 + lift], [tip - 0.05, 0.825 + lift]], false);
+      ctx.stroke();
       ctx.restore();
+      ctx.strokeStyle = '#1a1e22';
+      ctx.lineWidth = 0.008;
+      smoothPath(ctx, hl);
+      ctx.stroke();
+      // LED position strip along the lower edge
       ctx.strokeStyle = '#f4f8ff';
-      ctx.lineWidth = 0.009;
-      smoothPath(ctx, [[0.5, 0.612 + lift], [cA - 0.02, 0.612 + lift], [A(shape.spec.zMax - 0.7), 0.745 + lift]], false);
+      ctx.lineWidth = 0.008;
+      smoothPath(ctx, [[0.52, 0.612 + lift], [cA - 0.03, 0.632 + lift], [cA + 0.13, 0.708 + lift]], false);
       ctx.stroke();
     } else if (pass === 'orm') {
       ctx.fillStyle = ormStyle(LENS_ORM);
@@ -953,19 +981,24 @@ function genericFascia(c: LayerCtx): Layer {
       ctx.fill();
       ctx.fillStyle = '#fff6dc';
       ctx.beginPath();
-      ctx.arc(cA - 0.17, 0.65 + lift, 0.045, 0, Math.PI * 2);
-      ctx.arc(cA - 0.04, 0.65 + lift, 0.04, 0, Math.PI * 2);
+      ctx.arc(cA - 0.17, 0.645 + lift, 0.03, 0, Math.PI * 2);
+      ctx.ellipse(cA - 0.02, 0.665 + lift, 0.06, 0.04, 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    // lower intake + fogs
-    poly(ctx, [[-0.55, 0.27], [0.55, 0.27], [0.6, 0.2], [-0.6, 0.2]]);
+    // lower lip and triangular fog-lamp recesses at the bumper corners
+    poly(ctx, [[-0.5, 0.235], [0.5, 0.235], [0.55, 0.19], [-0.55, 0.19]]);
     fillPass(ctx, pass, '#0c0d0f', [0.2, 0.7, 0]);
-    for (const sx of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(sx * (cA - 0.1), 0.3 + lift * 0.5, 0.06, 0.03, 0, 0, Math.PI * 2);
-      fillPass(ctx, pass, '#20252a', [0.6, 0.2, 0.4]);
-    }
+    const fogTri: [number, number][] = [[cA - 0.34, 0.24 + lift * 0.5], [cA + 0.04, 0.26 + lift * 0.5], [cA + 0.02, 0.43 + lift * 0.5]];
+    poly(ctx, fogTri);
+    fillPass(ctx, pass, '#0d0f11', [0.25, 0.6, 0]);
+    ctx.beginPath();
+    ctx.ellipse(cA - 0.06, 0.3 + lift * 0.5, 0.05, 0.028, 0.35, 0, Math.PI * 2);
+    fillPass(ctx, pass, '#c9d1d8', [0.08, 0.2, 0.6]);
     if (pass === 'color') {
+      ctx.strokeStyle = '#aeb6bd';
+      ctx.lineWidth = 0.008;
+      poly(ctx, fogTri);
+      ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fillRect(-0.28, 0.4 + lift * 0.4, 0.56, 0.135);
     }

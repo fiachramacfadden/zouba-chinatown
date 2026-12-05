@@ -1057,27 +1057,37 @@ export function companionPath(w: WalkPath, side: number): WalkPath {
  * Each file's scene is a root group holding an 'rb_scale' group (centimetres to metres) and the rig.
  */
 const RB_FILES = [
-  'Male_Adult_09', 'Male_Adult_10', 'Business_Male_02', 'Business_Male_06', 'Male_Adult_15', 'Male_Adult_17',
-  'Female_Adult_03', 'Female_Adult_05', 'Business_Female_03', 'Business_Female_01', 'Female_Adult_06', 'Chef_Female_01',
+  'Male_Adult_16_MaleAdult10', 'Male_Adult_09', 'Male_Adult_01_BusinessMale06', 'Male_Adult_11_BusinessMale02',
+  'Male_Adult_11_MaleAdult17', 'Business_Male_02', 'Business_Male_06', 'Male_Adult_15',
+  'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03',
+  'Business_Female_03', 'Female_Adult_06', 'Chef_Female_01',
 ] as const;
 type RbName = (typeof RB_FILES)[number];
 
+// Street wear for 31 degrees: tees, polos, shorts and short sleeves; office shirts only for office workers;
+// tudung and long dress for Malay women. (Bodies with an "_X" suffix carry a Singaporean head from X.)
 const RB_BY_TYPE: Record<Archetype, RbName[]> = {
-  uncle: ['Business_Male_06'],
-  office: ['Business_Male_02', 'Male_Adult_09'],
-  youngM: ['Male_Adult_10', 'Male_Adult_09'],
-  student: ['Male_Adult_10'],
-  tourist: ['Male_Adult_09', 'Male_Adult_10'],
+  uncle: ['Male_Adult_01_BusinessMale06'],
+  office: ['Male_Adult_11_BusinessMale02', 'Business_Male_02'],
+  youngM: ['Male_Adult_16_MaleAdult10', 'Male_Adult_09'],
+  student: ['Male_Adult_16_MaleAdult10'],
+  tourist: ['Male_Adult_09', 'Male_Adult_16_MaleAdult10'],
   malayM: ['Male_Adult_15'],
-  indianM: ['Male_Adult_17'],
-  auntie: ['Female_Adult_05', 'Business_Female_03'],
-  officeF: ['Business_Female_03', 'Female_Adult_03'],
-  youngF: ['Female_Adult_03', 'Female_Adult_05'],
-  studentF: ['Female_Adult_03'],
-  touristF: ['Female_Adult_05'],
+  indianM: ['Male_Adult_11_MaleAdult17'],
+  auntie: ['Female_Adult_17_BusinessFemale03', 'Female_Adult_08_FemaleAdult03'],
+  officeF: ['Business_Female_03', 'Female_Adult_08_FemaleAdult03'],
+  youngF: ['Female_Adult_03', 'Female_Adult_08_FemaleAdult03'],
+  studentF: ['Female_Adult_08_FemaleAdult03'],
+  touristF: ['Female_Adult_03'],
   malayF: ['Female_Adult_06'],
-  indianF: ['Business_Female_01'],
+  indianF: ['Female_Adult_08_BusinessFemale01'],
 };
+
+/** Bodies whose plain tee/shirt (the centre column of the body atlas) takes a per-person colour. */
+const RB_TEE = new Set<RbName>(['Male_Adult_16_MaleAdult10', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
+const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#3f4a3a', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
+/** Hair cards on swapped heads were painted for other hair colours: darken to black/brown. */
+const RB_DARK_HAIR = new Set<RbName>(['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 
 export interface RbClips {
   idle: THREE.AnimationClip;
@@ -1088,8 +1098,32 @@ export interface RbClips {
   phone: THREE.AnimationClip;
 }
 
-/** Rocketbox Biped models face +X in their own frame; turn them to face +Z like the rest of the game. */
-export const RB_YAW = 0;
+/** Recolours a tee by luminance inside the shirt column of the body atlas (sleeves/trousers/skin untouched). */
+function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
+  return cached(`rbtee|${src.uuid}|${colour}`, () => {
+    const m = src.clone();
+    const c = new THREE.Color(colour);
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTee = { value: c };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTee;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 uv = vMapUv;
+  float inShirt = step(0.3, uv.x) * step(uv.x, 0.7) * step(uv.y, 0.9);
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float skin = smoothstep(0.05, 0.12, c.r - c.b) * smoothstep(0.02, 0.06, c.r - c.g);
+  float k = inShirt * (1.0 - skin) * step(0.015, lum);
+  diffuseColor.rgb = mix(c, uTee * clamp(lum / 0.22, 0.25, 1.6), k);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'rb-tee';
+    return m;
+  });
+}
 
 export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
   const [anims, ...avatars] = await Promise.all([
@@ -1102,38 +1136,61 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
   };
   const M = clipSet(anims[0]);
   const F = clipSet(anims[1]);
-  const scenes = new Map<RbName, THREE.Object3D>();
+  const scenes = new Map<RbName, { scene: THREE.Object3D; height: number; hip: number }>();
   RB_FILES.forEach((n, i) => {
     const sc = avatars[i].scene as THREE.Object3D;
     sc.traverse((o: any) => {
-      if (o.name === 'rb_scale') o.rotation.y = RB_YAW;
       if (!o.isMesh) return;
       const m = o.material as THREE.MeshStandardMaterial;
       // Skin and cloth both read better slightly matte under the tropical sun.
       if (m.name === 'rb_head') m.roughness = 0.62;
       if (m.name === 'rb_body') m.roughness = 0.82;
-      if (m.name === 'rb_hair') m.roughness = 0.55;
+      if (m.name === 'rb_hair') {
+        m.roughness = 0.55;
+        if (RB_DARK_HAIR.has(n)) m.color.setRGB(0.16, 0.12, 0.1);
+      }
     });
-    scenes.set(n, sc);
+    sc.updateMatrixWorld(true);
+    // Bind-pose height (head top bone) and hip height, in metres.
+    const p = new THREE.Vector3();
+    const top = sc.getObjectByName('HeadTop_End');
+    const hip = sc.getObjectByName('Bip01');
+    const height = top ? top.getWorldPosition(p).y + 0.02 : 1.8;
+    scenes.set(n, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9 });
   });
   return {
     make(female: boolean, v: number, look: Look | null, role: LookRole) {
       let name: RbName;
-      if (!look) name = 'Male_Adult_09'; // the player: young Singaporean Chinese man, black hair, casual tee
-      else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Business_Male_06' : 'Male_Adult_17';
+      // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
+      if (!look) name = 'Male_Adult_16_MaleAdult10';
+      else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
       else {
         const opts = RB_BY_TYPE[look.archetype];
         name = opts[v % opts.length];
       }
-      const model = cloneSkinned(scenes.get(name)!);
+      const src = scenes.get(name)!;
+      const model = cloneSkinned(src.scene);
+      // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m.
+      const r = rng(v * 977 + (female ? 7 : 3));
+      const target = !look ? 1.74 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
+      const f = target / src.height;
+      const inner = model.getObjectByName('rb_scale');
+      if (inner) inner.scale.multiplyScalar(f);
+      if (look) {
+        look.height = 1;
+        look.build = 0.96 + r() * 0.1;
+      }
+      const tee = RB_TEE.has(name) ? (!look ? '#1f2a44' : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
       model.traverse((o: any) => {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
         o.frustumCulled = false;
+        if (tee && o.material?.name === 'rb_body') o.material = teeMaterial(o.material, tee);
+        if (Array.isArray(o.material)) o.material = o.material.map((m: any) => (tee && m.name === 'rb_body' ? teeMaterial(m, tee) : m));
       });
       model.userData.rocketbox = name;
-      return { model, clips: female ? F : M };
+      return { model, clips: female ? F : M, hip: src.hip * f };
     },
   };
 }

@@ -47,7 +47,8 @@ export function useHeadAnchor(ref: React.RefObject<HTMLElement | null>, gap = 4)
       const H = window.innerHeight;
       const h = window.__zbHead;
       let x = h?.visible ? h.x : W / 2;
-      let y = h?.visible ? h.y - gap : H * 0.42;
+      // The engine projects a point a little above the hair; pull down in proportion to the viewport.
+      let y = h?.visible ? h.y - gap + H * 0.02 : H * 0.42;
       const vp = document.getElementById('vehicle-prompt');
       if (vp && vp !== el) {
         const r = vp.getBoundingClientRect();
@@ -86,7 +87,7 @@ export const HeadCard: React.FC<{
       <style>{CSS}</style>
       <div
         className={leaving ? 'hc-out' : 'hc-in'}
-        style={{ zoom: 'max(1, calc(var(--hud, 1.35) * 0.78))' as unknown as number, fontFamily: SANS }}
+        style={{ zoom: 'clamp(1, calc(var(--hud, 1.35) * 0.78), 1.12)' as unknown as number, fontFamily: SANS }}
       >
         <div className="pointer-events-auto text-white" style={{ width: 248, background: BG, borderRadius: 8, padding: '12px 14px 11px' }}>
           {children}

@@ -169,7 +169,7 @@ export const BadgesPanel: React.FC = () => {
       {/* Strip: sits directly under the stat bars, scales with the HUD. */}
       <div
         className="bp-strip fixed left-4 z-30 flex items-center gap-[3px] select-none"
-        style={{ top: 'calc((10px + 110px * var(--hud, 1.35)) / var(--hud, 1.35))', zoom: 'var(--hud, 1.35)' as unknown as number }}
+        style={{ top: 'calc((12px + 72px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number }}
       >
         {stripList.map((b) => (
           <button
@@ -179,14 +179,14 @@ export const BadgesPanel: React.FC = () => {
             title={`${b.hanzi} ${b.pinyin} · ${b.english} → ${b.ability}`}
           >
             <div className="bp-anim" style={{ animation: fresh === b.id ? 'bp-in 220ms cubic-bezier(0.2,0.8,0.2,1) both' : undefined }}>
-              <Medal id={b.id} hanzi={b.hanzi} size={30} tier={tierOf(b.id, earned[b.id], mastery)} glow={2} />
+              <Medal id={b.id} hanzi={b.hanzi} size={24} tier={tierOf(b.id, earned[b.id], mastery)} glow={2} />
             </div>
           </button>
         ))}
         <button
           onClick={() => setOpen((o) => !o)}
-          className="pointer-events-auto cursor-pointer flex items-center gap-1 h-[22px] pl-1 pr-1.5 ml-1 text-[11px] text-white/85 hover:text-white"
-          style={{ background: 'rgba(0,0,0,0.6)', borderRadius: 2 }}
+          className="pointer-events-auto cursor-pointer flex items-center gap-1.5 h-[20px] pl-1 pr-2 text-[10.5px] text-white/80 hover:text-white"
+          style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 6, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
           title="Badges (B)"
         >
           <GtaKey small>B</GtaKey>

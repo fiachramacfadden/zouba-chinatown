@@ -539,7 +539,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
       <style>{CARD_CSS}</style>
       {/* Hawker menu stays a list on the left; the word to say always sits above the player's head. */}
       {hasMenu && (
-        <div className="fixed left-4 z-40" style={{ top: 'calc(12px + 146px * var(--hud, 1.35))' }}>
+        <div className="fixed left-4 z-40" style={{ top: 'calc(12px + 104px * var(--hudq, 1))' }}>
           <div
             ref={cardRef}
             className="gt-card w-[312px] select-none pointer-events-auto text-white pb-1.5"

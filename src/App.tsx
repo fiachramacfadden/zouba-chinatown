@@ -1985,7 +1985,7 @@ export default function App() {
         )}
         <div
           className="fixed left-4 z-20 max-w-xs space-y-2 pointer-events-auto"
-          style={{ top: 'calc((12px + 146px * var(--hud, 1.35)) / (var(--hud, 1.35) * 0.8))', zoom: 'calc(var(--hud, 1.35) * 0.8)' as unknown as number }}
+          style={{ top: 'calc((12px + 104px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number }}
         >
           {telemetry.nearest && !telemetry.isDriving ? null : showBootHint ? (
             <div
@@ -2009,16 +2009,17 @@ export default function App() {
           (Zero logo spam, zero wireframe stars, zero floating yellow buttons!)
           ================================================================= */}
       <div
-        className="fixed top-[176px] right-6 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
+        className="fixed right-4 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
         style={{
-          zoom: 'var(--hud, 1.35)' as unknown as number,
-          textShadow: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 3px 8px rgba(0,0,0,0.85)',
+          top: 'calc((12px + 52px * var(--hudq, 1)) / var(--hudq, 1))',
+          zoom: 'var(--hudq, 1)' as unknown as number,
+          textShadow: '0 1px 2px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.35)',
         }}
       >
         {fluencyStars > 0 && (
           <div className="flex items-center gap-1">
             {Array.from({ length: fluencyStars }).map((_, idx) => (
-              <Star key={idx} className="w-4 h-4 fill-white text-white" />
+              <Star key={idx} className="w-3 h-3 fill-white text-white" />
             ))}
           </div>
         )}
@@ -2036,8 +2037,8 @@ export default function App() {
             </div>
           )}
           <div
-            className="text-[26px] font-bold tracking-tight text-[#7cc576] leading-none"
-            style={{ fontFamily: '"Oswald", sans-serif' }}
+            className="text-[17px] font-bold tracking-tight text-[#8fd39a] leading-none tabular-nums"
+            style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
           >
             ${streetCred.toLocaleString()}
           </div>
@@ -2059,15 +2060,15 @@ export default function App() {
       {/* BOTTOM-LEFT: LIVE SINGAPORE GOOGLE MAPS RADAR */}
       <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
         <div
-          className="px-2.5 py-1 flex items-center gap-2 text-[13px] font-bold tracking-wide text-white select-none pointer-events-none"
-          style={{ background: 'rgba(0,0,0,0.72)', borderRadius: 2, fontFamily: '"Oswald", sans-serif', zoom: 'var(--hud, 1.35)' as unknown as number }}
+          className="px-2 py-[3px] flex items-center gap-1.5 text-[10.5px] font-semibold text-white/75 select-none pointer-events-none tabular-nums"
+          style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 6, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", zoom: 'var(--hudq, 1)' as unknown as number }}
         >
           <span>
-            WORDS <span className="text-[#ffd23f]">{wordsLearned}</span>/{CORE_WORDS.length}
+            Words <span className="text-white">{wordsLearned}</span>/{CORE_WORDS.length}
           </span>
-          <span className="text-white/40">·</span>
+          <span className="text-white/35">·</span>
           <span>
-            HANZI <span className="text-[#ffb347]">{hanziFound}</span>/{HANZI_COLLECTIBLES.length}
+            Hanzi <span className="text-white">{hanziFound}</span>/{HANZI_COLLECTIBLES.length}
           </span>
         </div>
         <ViceMiniMap telemetry={telemetry} blips={mapBlips} />
@@ -2093,10 +2094,10 @@ export default function App() {
               className="pointer-events-none text-right pb-1 select-none"
               style={{ textShadow: '0 2px 8px rgba(0,0,0,0.92), 0 1px 2px rgba(0,0,0,0.95)' }}
             >
-              <div className="text-[19px] font-semibold tracking-tight text-white/95 leading-snug">
+              <div className="text-[15px] font-semibold tracking-tight text-white/90 leading-snug" style={{ zoom: 'calc(var(--hudq, 1) / var(--hud, 1.35))' as unknown as number }}>
                 {toNaturalTitle(telemetry.zoneName)}
               </div>
-              <div className="text-[12px] font-cn text-zinc-300/90 tracking-wide">
+              <div className="text-[11px] font-cn text-zinc-300/85 tracking-wide" style={{ zoom: 'calc(var(--hudq, 1) / var(--hud, 1.35))' as unknown as number }}>
                 {telemetry.zoneCn}
               </div>
             </div>

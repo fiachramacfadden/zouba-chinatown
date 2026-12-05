@@ -16,7 +16,10 @@ const HUD_ZOOM: React.CSSProperties = { zoom: 'var(--hud, 1.35)' as unknown as n
 if (typeof window !== 'undefined') {
   const setHud = () => {
     const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-    document.documentElement.style.setProperty('--hud', String(Math.max(1, Math.min(1.9, 1.35 * Math.pow(s, 0.8))).toFixed(3)));
+    const hud = Math.max(1, Math.min(1.9, 1.35 * Math.pow(s, 0.8)));
+    document.documentElement.style.setProperty('--hud', hud.toFixed(3));
+    // Quiet HUD scale for the always-on corners (stats, clock, map, counters): grows far less.
+    document.documentElement.style.setProperty('--hudq', Math.max(1, Math.min(1.25, hud * 0.72)).toFixed(3));
   };
   setHud();
   window.addEventListener('resize', setHud);
@@ -52,28 +55,20 @@ function useLatest<T extends GameEvent['type']>(type: T) {
 }
 
 /* ---------------- top-left stat bars ---------------- */
-const StatBar: React.FC<{ icon: string; color: string; label: string; cn: string; value: number }> = ({
-  icon,
-  color,
-  label,
-  cn,
-  value,
-}) => (
-  <div className="flex items-center gap-2">
-    <div
-      className="w-[30px] h-[30px] rounded-full flex items-center justify-center text-[14px] shrink-0"
-      style={{ background: '#1b1b1f', border: '3px solid #000', color, boxShadow: '0 2px 0 rgba(0,0,0,0.5)' }}
-    >
-      {icon}
+const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
+const QUIET_ZOOM: React.CSSProperties = { zoom: 'var(--hudq, 1)' as unknown as number };
+const QUIET_SHADOW = '0 1px 2px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.35)';
+
+const StatBar: React.FC<{ color: string; label: string; cn: string; value: number }> = ({ color, label, cn, value }) => (
+  <div className="flex items-center gap-2" title={`${cn} ${label}`}>
+    <div className="w-[64px] text-[10.5px] leading-none text-white/80 whitespace-nowrap">
+      <span className="font-cn font-bold text-white">{cn}</span> <span className="opacity-75">{label}</span>
     </div>
-    <div className="relative w-[160px] h-[18px]" style={{ background: 'rgba(20,20,24,0.75)', border: '3px solid #000' }}>
+    <div className="relative w-[84px] h-[4px] overflow-hidden" style={{ background: 'rgba(255,255,255,0.18)', borderRadius: 2 }}>
       <div
         className="h-full transition-[width] duration-500 ease-out"
-        style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color, boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.18)' }}
+        style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color, borderRadius: 2 }}
       />
-    </div>
-    <div className="text-[13px] leading-none" style={OUTLINE}>
-      <span className="font-cn">{cn}</span> <span className="text-[11px] opacity-90">{label}</span>
     </div>
   </div>
 );
@@ -84,10 +79,12 @@ const StatsPanel: React.FC = () => {
   const qi = s?.qi ?? 0.8;
   const ear = s?.ear ?? 0.3;
   return (
-    <div className="vh-stats fixed top-3 left-4 z-30 flex flex-col gap-1.5 pointer-events-none select-none" style={HUD_ZOOM}>
-      <StatBar icon="❤" color="#ff7eb6" cn="面子" label="FACE" value={face} />
-      <StatBar icon="⚡" color="#7ff0c4" cn="气" label="ENERGY" value={qi} />
-      <StatBar icon="👁" color="#c3a8ff" cn="耳" label="LISTENING" value={ear} />
+    <div className="vh-stats fixed top-3 left-4 z-30 pointer-events-none select-none" style={QUIET_ZOOM}>
+      <div className="flex flex-col gap-[7px] px-2.5 py-2" style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 8, fontFamily: SANS, textShadow: QUIET_SHADOW }}>
+        <StatBar color="#ff8fc0" cn="面子" label="Face" value={face} />
+        <StatBar color="#8ff0c8" cn="气" label="Energy" value={qi} />
+        <StatBar color="#c9b3ff" cn="耳" label="Listening" value={ear} />
+      </div>
     </div>
   );
 };
@@ -126,32 +123,24 @@ const TopRight: React.FC = () => {
   const xp = p ? p.xp / Math.max(1, p.xpToNext) : 0;
   const stars = w?.stars ?? 0;
   return (
-    <div className="fixed top-3 right-4 z-30 flex flex-col items-end gap-1 pointer-events-none select-none" style={HUD_ZOOM}>
-      <div className="flex items-center gap-2">
-        <div className="text-[34px] leading-none" style={{ ...OUTLINE, WebkitTextStroke: '2px #000' }}>
-          {clock}
+    <div
+      className="fixed top-3 right-4 z-30 flex flex-col items-end gap-1 pointer-events-none select-none text-white"
+      style={{ ...QUIET_ZOOM, fontFamily: SANS, textShadow: QUIET_SHADOW }}
+    >
+      <div className="text-[20px] font-bold leading-none tabular-nums tracking-tight">{clock}</div>
+      <div className="text-[11px] leading-none mt-1 text-white/85 whitespace-nowrap" title="Language proficiency">
+        Lv {level} · <span className="font-cn">华语</span> <span className="text-white/65">{title}</span>
+      </div>
+      <div className="w-[120px] h-[3px] overflow-hidden" style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 2 }}>
+        <div className="h-full transition-[width] duration-500 ease-out" style={{ width: `${Math.min(1, xp) * 100}%`, background: '#7fd49a', borderRadius: 2 }} />
+      </div>
+      {stars > 0 && (
+        <div className="flex gap-0.5 mt-1" style={{ zoom: 0.7 as unknown as number }} aria-label={`Wanted level ${stars}`}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <StarIcon key={i} on={i < stars} />
+          ))}
         </div>
-        <div
-          className="w-[34px] h-[34px] rounded-full flex items-center justify-center text-[15px] font-cn font-bold"
-          style={{ background: '#3fbf5f', border: '3px solid #000', color: '#fff', textShadow: '1px 1px 0 #000' }}
-        >
-          华
-        </div>
-      </div>
-      <div className="text-[11px] tracking-[0.12em] leading-none mt-1" style={{ ...OUTLINE, WebkitTextStroke: '0.8px #000' }}>
-        LANGUAGE PROFICIENCY
-      </div>
-      <div className="text-[17px] leading-none" style={{ ...OUTLINE, color: '#9ff2b0' }}>
-        Lv {level} · <span className="font-cn">华语</span> {title}
-      </div>
-      <div className="w-[190px] h-[12px]" style={{ background: 'rgba(20,20,24,0.75)', border: '3px solid #000' }}>
-        <div className="h-full transition-[width] duration-500 ease-out" style={{ width: `${Math.min(1, xp) * 100}%`, background: '#3fbf5f' }} />
-      </div>
-      <div className="flex gap-0.5 mt-0.5">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <StarIcon key={i} on={i < stars} />
-        ))}
-      </div>
+      )}
     </div>
   );
 };

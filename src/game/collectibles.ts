@@ -14,14 +14,14 @@ export interface HanziCollectible {
   z: number;
 }
 
-/** Seed points on real road centrelines; each sign goes on the nearest solid wall or pillar. */
+/** Seed points on real street centrelines (Pagoda, Smith, Temple St…); each sign goes on the nearest shop wall. */
 export const HANZI_COLLECTIBLES: HanziCollectible[] = [
-  { hanzi: '龙', pinyin: 'lóng', english: 'dragon', note: 'Dragons bring luck. Look for them on temple roofs!', x: 20, z: -35 },
+  { hanzi: '龙', pinyin: 'lóng', english: 'dragon', note: 'Dragons bring luck. Look for them on temple roofs!', x: 12.8, z: 264.7 },
   { hanzi: '猫', pinyin: 'māo', english: 'cat', note: 'Shop cats keep Chinatown mice away.', x: -64, z: 98 },
   { hanzi: '福', pinyin: 'fú', english: 'good luck', note: 'Hung upside-down at New Year: 福到了, luck has arrived!', x: -109, z: 178 },
   { hanzi: '月', pinyin: 'yuè', english: 'moon', note: 'Mooncakes are eaten at the Mid-Autumn Festival.', x: 10, z: -108 },
-  { hanzi: '火', pinyin: 'huǒ', english: 'fire', note: 'Looks like a little campfire with sparks.', x: 62, z: -100 },
-  { hanzi: '山', pinyin: 'shān', english: 'mountain', note: 'Three peaks: it even looks like a mountain!', x: 90, z: -67 },
+  { hanzi: '火', pinyin: 'huǒ', english: 'fire', note: 'Looks like a little campfire with sparks.', x: 72.3, z: 166.1 },
+  { hanzi: '山', pinyin: 'shān', english: 'mountain', note: 'Three peaks: it even looks like a mountain!', x: 40.8, z: 209.4 },
   { hanzi: '水', pinyin: 'shuǐ', english: 'water', note: 'Ask for 水 at any hawker stall.', x: -118, z: 71 },
   { hanzi: '狮', pinyin: 'shī', english: 'lion', note: 'Lion dancers jump around at Chinese New Year.', x: 57, z: -13 },
 ];
@@ -134,22 +134,22 @@ function march(solid: Solid, x: number, z: number, dx: number, dz: number, far: 
   return -1;
 }
 
-/** Nearest real wall or pillar face near (x, z): its surface point and outward normal. */
+/** Nearest building face near (x, z): its surface point and outward normal. */
 function findWall(solid: Solid, x: number, z: number): { px: number; pz: number; nx: number; nz: number } | null {
   let best: { d: number; a: number } | null = null;
   for (let k = 0; k < 32; k++) {
     const a = (k / 32) * Math.PI * 2;
     const dx = Math.cos(a);
     const dz = Math.sin(a);
-    const d = march(solid, x, z, dx, dz, 16);
+    const d = march(solid, x, z, dx, dz, 22);
     if (d < 0) continue;
-    // something with depth (a wall or pillar), not a thin pole
-    if (!solid(x + dx * (d + 0.35), z + dz * (d + 0.35))) continue;
+    // a building face: solid all the way in for a few metres (not a tree, bin, bollard or planter)
+    if (![0.4, 1.2, 2.2, 3.4].every((k) => solid(x + dx * (d + k), z + dz * (d + k)))) continue;
     if (!best || d < best.d) best = { d, a };
   }
   if (!best) return null;
   const at = (a: number) => {
-    const d = march(solid, x, z, Math.cos(a), Math.sin(a), 18);
+    const d = march(solid, x, z, Math.cos(a), Math.sin(a), 24);
     return d < 0 ? null : new THREE.Vector2(x + Math.cos(a) * d, z + Math.sin(a) * d);
   };
   const p = at(best.a)!;
@@ -180,15 +180,22 @@ export class HanziCollection {
   private group = new THREE.Group();
   private signs: (THREE.Mesh | null)[] = [];
   private mats: THREE.MeshStandardMaterial[][] = [];
+  private placed: boolean[] = [];
+  private wood = new THREE.MeshStandardMaterial({ color: 0x3a2315, roughness: 0.6, metalness: 0 });
+  private nextTry = 0;
+  private giveUpAt = -1;
   found = new Set<number>();
 
   /**
-   * @param solid static building collision (2D). Each sign snaps to the nearest wall face; without
-   *              it (or with no wall in reach) the sign stands on a small timber post instead.
+   * @param solid static building collision (2D). Each sign snaps to the nearest wall face once the
+   *              buildings have loaded; with no wall in reach it stands on a small timber post.
    */
-  constructor(private scene: THREE.Scene, floorY: (x: number, z: number) => number, solid?: Solid) {
+  constructor(
+    private scene: THREE.Scene,
+    private floorY: (x: number, z: number) => number,
+    private solid?: Solid
+  ) {
     this.group.name = 'hanzi-collectibles';
-    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2315, roughness: 0.6, metalness: 0 });
     HANZI_COLLECTIBLES.forEach((c, i) => {
       const paper = PAPER.has(c.hanzi);
       const map = paper ? paperTexture(c.hanzi, i) : plaqueTexture(c.hanzi, i);
@@ -205,50 +212,68 @@ export class HanziCollection {
       });
       const mesh = paper
         ? new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), face)
-        : new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.54, 0.04), [wood, wood, wood, wood, face, wood]);
-      this.mats[i] = [face];
-
-      let floor = 0;
-      const fy = (x: number, z: number) => {
-        try {
-          const y = floorY(x, z);
-          return Number.isFinite(y) ? y : 0;
-        } catch {
-          return 0;
-        }
-      };
-      const wall = solid ? findWall(solid, c.x, c.z) : null;
-      if (wall) {
-        const lift = paper ? 0.012 : 0.022;
-        const sx = wall.px + wall.nx * lift;
-        const sz = wall.pz + wall.nz * lift;
-        // pickup point: a step out from the wall, on the pavement in front of the sign
-        c.x = wall.px + wall.nx * 1.1;
-        c.z = wall.pz + wall.nz * 1.1;
-        floor = fy(c.x, c.z);
-        mesh.position.set(sx, floor + EYE, sz);
-        mesh.lookAt(sx + wall.nx, floor + EYE, sz + wall.nz);
-        if (paper) mesh.rotateZ(Math.PI / 4);
-      } else {
-        // free-standing: a little timber post by the kerb
-        floor = fy(c.x, c.z);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, EYE - 0.25, 0.07), wood);
-        post.position.set(c.x, floor + (EYE - 0.25) / 2, c.z);
-        this.group.add(post);
-        mesh.position.set(c.x, floor + EYE, c.z + 0.05);
-        if (paper) mesh.rotateZ(Math.PI / 4);
-      }
-      mesh.castShadow = false;
+        : new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.54, 0.04), [this.wood, this.wood, this.wood, this.wood, face, this.wood]);
       mesh.receiveShadow = true;
       mesh.userData.hanziIndex = i;
-      this.group.add(mesh);
+      this.mats[i] = [face];
       this.signs[i] = mesh;
+      this.placed[i] = false;
     });
     scene.add(this.group);
   }
 
+  private fy(x: number, z: number) {
+    try {
+      const y = this.floorY(x, z);
+      return Number.isFinite(y) ? y : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Put sign i on the nearest wall, or (fallback) on a post at its seed point. */
+  private place(i: number, fallback: boolean): boolean {
+    const c = HANZI_COLLECTIBLES[i];
+    const mesh = this.signs[i]!;
+    const paper = PAPER.has(c.hanzi);
+    const wall = this.solid ? findWall(this.solid, c.x, c.z) : null;
+    if (wall) {
+      const lift = paper ? 0.012 : 0.022;
+      const sx = wall.px + wall.nx * lift;
+      const sz = wall.pz + wall.nz * lift;
+      // pickup point: a step out from the wall, on the pavement in front of the sign
+      c.x = wall.px + wall.nx * 1.1;
+      c.z = wall.pz + wall.nz * 1.1;
+      const floor = this.fy(c.x, c.z);
+      mesh.position.set(sx, floor + EYE, sz);
+      mesh.lookAt(sx + wall.nx, floor + EYE, sz + wall.nz);
+      if (paper) mesh.rotateZ(Math.PI / 4);
+    } else if (fallback) {
+      const floor = this.fy(c.x, c.z);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, EYE - 0.25, 0.07), this.wood);
+      post.position.set(c.x, floor + (EYE - 0.25) / 2, c.z);
+      this.group.add(post);
+      mesh.position.set(c.x, floor + EYE, c.z + 0.05);
+      if (paper) mesh.rotateZ(Math.PI / 4);
+    } else {
+      return false;
+    }
+    this.group.add(mesh);
+    this.placed[i] = true;
+    return true;
+  }
+
   /** Sheen on nearby signs; returns the index of a collectible picked up this frame, or -1. */
   update(px: number, pz: number, timeS: number, driving: boolean): number {
+    // Buildings (and so their collision) stream in after start: keep trying to find walls for a while.
+    if (this.giveUpAt < 0) this.giveUpAt = timeS + 40;
+    if (timeS >= this.nextTry && this.placed.some((p, i) => !p && this.signs[i])) {
+      this.nextTry = timeS + 1.5;
+      const late = timeS > this.giveUpAt;
+      this.placed.forEach((p, i) => {
+        if (!p && this.signs[i]) this.place(i, late);
+      });
+    }
     const reach = driving ? 6 : 2.6;
     let hit = -1;
     for (let i = 0; i < this.signs.length; i++) {
@@ -282,11 +307,13 @@ export class HanziCollection {
     this.group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.geometry.dispose();
     });
+    this.signs.forEach((s) => s?.geometry.dispose());
     this.mats.forEach((ms) =>
       ms.forEach((m) => {
         m.map?.dispose();
         m.dispose();
       })
     );
+    this.wood.dispose();
   }
 }

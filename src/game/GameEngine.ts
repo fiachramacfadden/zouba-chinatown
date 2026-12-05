@@ -5,6 +5,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
+import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { AdaptiveQuality, showQualityToast, type GfxSetting, type QualityState } from './adaptiveQuality';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -65,8 +66,8 @@ const DAY_SUN = 4.8;
 const DAY_SUN_COLOR = '#fff2df';
 const DAY_ENV = 0.6;
 const DAY_HEMI = 0.18;
-const DAY_HEMI_SKY = '#d3e4f3';
-const DAY_HEMI_GROUND = '#a8957c';
+const DAY_HEMI_SKY = '#e6e9ea';
+const DAY_HEMI_GROUND = '#b49a7a';
 
 export type CameraMode = 'third-person' | 'gta-top';
 export type TimeOfDay = 'day' | 'night';
@@ -414,6 +415,7 @@ export class GameEngine {
   private frameNo = 0;
   private shopLod: ((x: number, z: number) => void) | null = null;
   public staticBatchInfo: { meshes: number; batches: number } | null = null;
+  public instanceChunkInfo: { split: number; chunks: number } | null = null;
   /** Pixel-ratio cap for the current tier; adaptive resolution scales below it. */
   private basePixelRatio = 1;
   private lastShadowX = NaN;
@@ -793,8 +795,8 @@ export class GameEngine {
 
       // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
       // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
-      // Gated behind ?rb while the new avatars are being verified.
-      const rb = !new URLSearchParams(location.search).has('rb') ? null : await loadRocketbox(loadGltf).catch((e) => {
+      // ?rpm brings back the old Ready Player Me crowd for comparison.
+      const rb = new URLSearchParams(location.search).has('rpm') ? null : await loadRocketbox(loadGltf).catch((e) => {
         console.warn('Rocketbox avatars unavailable', e);
         return null;
       });
@@ -816,7 +818,7 @@ export class GameEngine {
         const look = isFemale || v !== 0 ? pickLook(isFemale, v, role) : null;
         if (rb && role !== 'police') {
           const r = rb.make(isFemale, v, look, role);
-          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true };
+          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
         }
         const src = isFemale ? female : look?.archetype === 'tourist' && v % 2 === 0 ? maleB : maleA;
         const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
@@ -879,7 +881,7 @@ export class GameEngine {
           }
         });
         const mixer = new THREE.AnimationMixer(model);
-        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false };
+        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false, hip: 0 };
       };
 
       // Player Character
@@ -1003,7 +1005,7 @@ export class GameEngine {
       // Seated diners at the hawker tables
       this.city.hawkerDiners.forEach((dn, i) => {
         const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner');
-        const root = place(h, h.clips.idle, dn.x, dn.y - (h.rocketbox ? 0.43 : 0.48), dn.z, dn.heading, false);
+        const root = place(h, h.clips.idle, dn.x, (h.rocketbox ? dn.y + 0.45 - h.hip : dn.y - 0.48), dn.z, dn.heading, false);
         const bones: any = {};
         root.traverse((o: any) => {
           if (!o.isBone) return;
@@ -1373,6 +1375,14 @@ export class GameEngine {
    */
   private scheduleStaticBatching() {
     const snap = new Map<THREE.Mesh, THREE.Matrix4>();
+    let instSnaps: InstanceSnapshot[] = [];
+    const instExcluded = () => {
+      const s = new Set<THREE.Object3D>(this.people.map((p) => p.obj));
+      this.carLods.forEach((c) => s.add(c.group));
+      if (this.tiles) s.add(this.tiles.group);
+      s.add(this.playerRoot);
+      return s;
+    };
     const collect = () => {
       const excluded = new Set<THREE.Object3D>();
       const ex = (o: THREE.Object3D | null | undefined) => o && excluded.add(o);
@@ -1411,6 +1421,7 @@ export class GameEngine {
       .then(() => {
         this.scene.updateMatrixWorld();
         for (const m of collect()) snap.set(m, m.matrixWorld.clone());
+        instSnaps = collectChunkableInstances(this.scene, instExcluded());
         return new Promise((r) => setTimeout(r, 1500));
       })
       .then(() => {
@@ -1420,6 +1431,13 @@ export class GameEngine {
           } catch (err) {
             console.warn('static batching skipped', err);
           }
+          try {
+            // World-spanning instanced trees/bins/bollards -> per-cell chunks the cameras can cull.
+            this.instanceChunkInfo = chunkInstancedMeshes(instSnaps);
+          } catch (err) {
+            console.warn('instance chunking skipped', err);
+          }
+          instSnaps = [];
           this.markLoaded('batched');
         };
         const ric = (window as any).requestIdleCallback;

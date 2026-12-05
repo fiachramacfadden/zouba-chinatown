@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
-import { buildInteriorAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import type { UnitLook } from './shopfrontData';
+import { buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -456,6 +459,7 @@ export function buildShophouseLayer(
   const trimB = new Bucket(); // fine plaster mouldings (architraves, sills, hoods, capitals): hidden past ~90 m
   const tubeB = new Bucket(); // emissive tube lights and lamp lenses
   const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
+  const potShrubs: { g: THREE.BufferGeometry; x: number; z: number }[] = []; // leaf-card shrubs in pots
   const SHUTTER_COLS = ['#5a3b26', '#6b4a2e', '#7a5532', '#4e3424', '#634632', '#80603f', '#2f4a3a', '#34483c', '#3a4f42', '#5f625f', '#6f6c66', '#4c5250'];
 
   const CREAM = new THREE.Color('#f3ecdc');
@@ -707,7 +711,8 @@ export function buildShophouseLayer(
         const ci = nUnits > 1 ? pickColour(mid[0], mid[1], useed + 0.5) : bci;
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
-        const fcol = facade(ci);
+        const look = getUnitLook(mid[0], mid[1], e.nx, e.nz); // real facade colours / canopy from Street View
+        const fcol = look?.wall ? new THREE.Color(look.wall) : facade(ci);
         const entry = SHOPS[signShop];
         unitShops.push(-1); // no invented vertical signboards
 
@@ -766,12 +771,15 @@ export function buildShophouseLayer(
           plasterB.flat([P(s0 + inset0, 0), P(s1 - inset0, 0), P(s1 - inset0, -0.05), P(s0 + inset0, -0.05)], yc - sh / 2, false);
         }
 
+        // --- canopy over the five-foot way from Street View: glazed / clay tile pent roof on brackets
+        if (look && (look.canopy === 'green_tile' || look.canopy === 'clay_tile') && w > 1.5) tileCanopy(e, P, s0, s1, look.canopy === 'green_tile', useed);
         // --- awning / canopy where the real shop has one (colour from Street View)
-        if (hasShop && entry.awning && w > 2) {
+        const awningCol = entry.awning || (look?.canopy === 'metal' ? look.canopyColor || '#5f6468' : undefined);
+        if (hasShop && awningCol && w > 2) {
           const yA = D > 0 ? BEAM_B - 0.14 : CEIL - 0.1;
           const aw = w - 0.3, ad = 1.3;
           const [ax0, az0] = P((s0 + s1) / 2, -ad / 2 - 0.05);
-          propB.setColor(entry.awning);
+          propB.setColor(awningCol);
           propB.box(ax0, yA, az0, aw, ad, 0.06, e.rx, e.rz);
           const [vx, vz] = P((s0 + s1) / 2, -ad - 0.05);
           propB.box(vx, yA - 0.34, vz, aw, 0.04, 0.4, e.rx, e.rz);
@@ -779,7 +787,7 @@ export function buildShophouseLayer(
 
         // --- upper storeys of this unit
         for (let f = 0; f < floors; f++) {
-          upperStorey(e, P, s0, s1, f, floors, ci, useed, fcol);
+          upperStorey(e, P, s0, s1, f, floors, ci, useed, fcol, look);
           if (f > 0) {
             // string course between upper floors
             plasterB.setColor(CREAM);
@@ -896,8 +904,21 @@ export function buildShophouseLayer(
         if (c1 - c0 > 1.6) {
           const ms = hash(useed * 6.6) < 0.5 ? c0 + 0.35 : c1 - 0.35;
           const [mbx, mbz] = P(ms, D - 0.09);
-          propB.setColor(['#7a1f1f', '#2f4a32', '#5f6468', '#1f3550'][Math.floor(hash(useed * 7.1) * 4)]);
+          // steel letterbox: body, overhanging lid, letter slot, name card and lock
+          const lbc = new THREE.Color(['#5f6468', '#3d4a42', '#8a8d8f', '#6b3a2e', '#4a4f54'][Math.floor(hash(useed * 7.1) * 5)]);
+          propB.setColor(lbc);
           propB.box(mbx, 1.05, mbz, 0.3, 0.16, 0.38, e.rx, e.rz);
+          propB.setColor(lbc.clone().multiplyScalar(0.8));
+          const [lx2, lz2] = P(ms, D - 0.1);
+          propB.box(lx2, 1.43, lz2, 0.34, 0.19, 0.035, e.rx, e.rz);
+          propB.setColor('#141414');
+          const [sx3, sz3] = P(ms, D - 0.172);
+          propB.box(sx3, 1.31, sz3, 0.2, 0.012, 0.022, e.rx, e.rz);
+          propB.setColor('#e9e5da');
+          propB.box(sx3, 1.16, sz3, 0.11, 0.008, 0.05, e.rx, e.rz);
+          propB.setColor('#b9b2a0');
+          const [kx3, kz3] = P(ms + 0.1, D - 0.172);
+          propB.box(kx3, 1.1, kz3, 0.025, 0.012, 0.025, e.rx, e.rz);
           const [npx, npz] = P(c0 + 0.32, D - 0.02);
           propB.setColor('#1e3a5f');
           propB.box(npx, 2.35, npz, 0.26, 0.03, 0.18, e.rx, e.rz);
@@ -909,7 +930,7 @@ export function buildShophouseLayer(
         if (hash(useed * 12.3) < 0.1) {
           const bs = hash(useed * 4.9) < 0.5 ? s0 + COL / 2 + 1.0 : s1 - COL / 2 - 1.0;
           const [bx2, bz2] = P(bs, 0.62);
-          bicycle(bx2, bz2, e.rx, e.rz, ['#1d4ed8', '#111', '#b91c1c', '#e5e5e5', '#2f6b3f'][Math.floor(hash(useed * 3.3) * 5)]);
+          bicycle(bx2, bz2, e.rx, e.rz, ['#2b2d30', '#1f2a3a', '#5b6064', '#33403a', '#6e2a26', '#c9c6be'][Math.floor(hash(useed * 3.3) * 6)]);
         }
         // a stool and a crate by the door of older shops
         if (!entry.tables && hash(useed * 8.8) < 0.3) {
@@ -1090,15 +1111,52 @@ export function buildShophouseLayer(
    * facade with glazed casements and an interior-mapped room behind, tile panels, vents,
    * sill plants and the odd laundry pole.
    */
-  function upperStorey(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, f: number, floors: number, ci: number, useed: number, fcol: THREE.Color) {
+  /** Pent roof of glazed (green) or clay tiles over the five-foot way, stepped courses with barrel rolls, eave board and brackets. */
+  function tileCanopy(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, green: boolean, useed: number) {
+    const W = s1 - s0, mid = (s0 + s1) / 2;
+    const base = new THREE.Color(green ? '#2f6b4a' : '#a4532f'), roll = new THREE.Color(green ? '#3f8a5e' : '#bd6a3f');
+    const yTop = GROUND_H + 0.6, yBot = GROUND_H + 0.12, tOut = -0.95, N = 4;
+    for (let k = 0; k < N; k++) {
+      const f = k / (N - 1);
+      const t = -0.05 + (tOut + 0.05) * f, y = yTop + (yBot - yTop) * f;
+      const [cx, cz] = P(mid, t - 0.1);
+      plasterB.setColor(base.clone().multiplyScalar(0.9 + 0.1 * (1 - f)));
+      plasterB.box(cx, y - 0.06, cz, W, 0.32, 0.07, e.rx, e.rz);
+      plasterB.setColor(roll);
+      const nr = Math.max(2, Math.floor(W / 0.22));
+      for (let i = 0; i < nr; i++) {
+        const s = s0 + (W * (i + 0.5)) / nr;
+        const [rx2, rz2] = P(s, t - 0.1);
+        plasterB.box(rx2, y + 0.01, rz2, 0.08, 0.32, 0.045, e.rx, e.rz);
+      }
+    }
+    // eave board with drip tiles, ridge roll against the wall
+    const [ex, ez] = P(mid, tOut - 0.22);
+    plasterB.setColor(base.clone().multiplyScalar(0.75));
+    plasterB.box(ex, yBot - 0.16, ez, W, 0.05, 0.16, e.rx, e.rz);
+    const [rx3, rz3] = P(mid, -0.06);
+    plasterB.setColor(roll);
+    plasterB.box(rx3, yTop - 0.02, rz3, W, 0.12, 0.1, e.rx, e.rz);
+    // brackets
+    plasterB.setColor(CREAM.clone().multiplyScalar(0.92));
+    for (const s of [s0 + 0.2, mid, s1 - 0.2]) {
+      if (s === mid && W < 3) continue;
+      for (let b = 0; b < 3; b++) {
+        const [bx, bz] = P(s, -0.1 - b * 0.22);
+        plasterB.box(bx, yBot - 0.5 + b * 0.12, bz, 0.08, 0.22, 0.5 - b * 0.16, e.rx, e.rz);
+      }
+    }
+    void useed;
+  }
+  function upperStorey(e: Edge, P: (s: number, t?: number) => [number, number], s0: number, s1: number, f: number, floors: number, ci: number, useed: number, fcol: THREE.Color, look: UnitLook | null = null) {
     const y0 = GROUND_H + f * FLOOR_H, y1 = y0 + FLOOR_H;
     const nx = e.nx, nz = e.nz;
     const W = s1 - s0;
     const useedU = ci * 17 + Math.floor(useed) * 0.37; // unit-wide choices, same on both storeys
     const style = Math.floor(hash(useedU + 4) * 4); // 0 Early, 1 First Transitional, 2 Late, 3 Art Deco
-    const wallC = fcol.clone().offsetHSL(0, 0.05 + (hash(useed * 1.31) - 0.5) * 0.06, (hash(useed * 2.17) - 0.5) * 0.04);
-    const trimC = hash(useedU + 1) < 0.65 ? mixc(CREAM, wallC, 0.15) : wallC.clone().multiplyScalar(0.9);
-    const shutC = new THREE.Color(SHUTTER_COLS[Math.floor(hash(useedU + 2) * SHUTTER_COLS.length)]);
+    const wallC = look?.wall ? fcol.clone() : fcol.clone().offsetHSL(0, 0.05 + (hash(useed * 1.31) - 0.5) * 0.06, (hash(useed * 2.17) - 0.5) * 0.04);
+    const trimC = look?.trim ? new THREE.Color(look.trim) : hash(useedU + 1) < 0.65 ? mixc(CREAM, wallC, 0.15) : wallC.clone().multiplyScalar(0.9);
+    const shutC = look?.shutter ? new THREE.Color(look.shutter) : new THREE.Color(SHUTTER_COLS[Math.floor(hash(useedU + 2) * SHUTTER_COLS.length)]);
     const pw = Math.min(0.38, W * 0.07);
     const inner0 = s0 + pw, inner1 = s1 - pw, innerW = inner1 - inner0;
     let n = style === 0 ? 2 : 3;
@@ -1562,11 +1620,12 @@ export function buildShophouseLayer(
         void n;
       }
     } else {
-      // clipped shrub
-      propB.setColor(green);
+      // leafy shrub (leaf-card clump from the street-planting kit; the occasional flowering one)
       const fr = pr * (1.2 + hash(seed) * 0.5);
       const fh = size * 0.55;
-      propB.lathe(x, z, [[pr * 0.9, fy], [fr * 1.05, fy + fh * 0.3], [fr, fy + fh * 0.6], [fr * 0.6, fy + fh * 0.88], [0.0, fy + fh]], 9, hash(seed) * 2, false);
+      propB.setColor(new THREE.Color('#3b2f24'));
+      propB.lathe(x, z, [[pr * 0.95, fy - 0.02], [pr * 0.95, fy + 0.01]], 8); // soil
+      potShrubs.push({ g: shrubClump(x, fy, z, fr * 1.15, fh, Math.abs(seed) % 1000, hash(seed * 8.1) < 0.3, hash(seed) * 6), x, z });
     }
   }
   function lantern(x: number, z: number, col: string, r: number, yc = CEIL - 0.75, hangTop = CEIL) {
@@ -1602,34 +1661,96 @@ export function buildShophouseLayer(
     acB.setColor('#8a8f92');
     acB.box(x - nx * 0.02, y - 0.05, z - nz * 0.02, 0.9, 0.42, 0.05, ux, uz);
   }
-  function disc(x: number, y: number, z: number, ux: number, uz: number, r: number) {
-    // vertical disc in the plane spanned by (ux,uz) and up, both faces
-    const pts: V3[] = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      pts.push([x + ux * Math.cos(a) * r, y + Math.sin(a) * r, z + uz * Math.cos(a) * r]);
-    }
-    for (const sgn of [1, -1]) {
-      const n: V3 = [-uz * sgn, 0, ux * sgn];
-      for (let i = 1; i + 1 < pts.length; i += 2) propB.quad([pts[0], pts[i], pts[i + 1], pts[Math.min(i + 2, pts.length - 1)]], n);
+  /** thin 4-sided tube from a to b (bike frames, spokes, rails) */
+  function rod(a: V3, b: V3, r: number) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const l = Math.hypot(d[0], d[1], d[2]) || 1;
+    const t = [d[0] / l, d[1] / l, d[2] / l];
+    // any perpendicular pair
+    let p1 = Math.abs(t[1]) < 0.9 ? [t[2], 0, -t[0]] : [1, 0, 0];
+    const pl = Math.hypot(p1[0], p1[1], p1[2]) || 1;
+    p1 = [p1[0] / pl, p1[1] / pl, p1[2] / pl];
+    const p2 = [t[1] * p1[2] - t[2] * p1[1], t[2] * p1[0] - t[0] * p1[2], t[0] * p1[1] - t[1] * p1[0]];
+    const off = (k: number): number[] => {
+      const c = Math.cos((k * Math.PI) / 2), s2 = Math.sin((k * Math.PI) / 2);
+      return [p1[0] * c + p2[0] * s2, p1[1] * c + p2[1] * s2, p1[2] * c + p2[2] * s2];
+    };
+    for (let k = 0; k < 4; k++) {
+      const o0 = off(k), o1 = off(k + 1), om = off(k + 0.5);
+      propB.quad(
+        [
+          [a[0] + o0[0] * r, a[1] + o0[1] * r, a[2] + o0[2] * r],
+          [a[0] + o1[0] * r, a[1] + o1[1] * r, a[2] + o1[2] * r],
+          [b[0] + o1[0] * r, b[1] + o1[1] * r, b[2] + o1[2] * r],
+          [b[0] + o0[0] * r, b[1] + o0[1] * r, b[2] + o0[2] * r],
+        ],
+        [om[0], om[1], om[2]]
+      );
     }
   }
+  /** Parked bicycle: tyres, rims and spokes, a thin-tube diamond frame, bars, saddle, crank. */
   function bicycle(x: number, z: number, ux: number, uz: number, col: string) {
-    const r = 0.33, wb = 0.52;
-    propB.setColor('#1c1c1c');
-    disc(x - ux * wb, FLOOR_Y + r, z - uz * wb, ux, uz, r);
-    disc(x + ux * wb, FLOOR_Y + r, z + uz * wb, ux, uz, r);
-    propB.setColor('#bdbdbd');
-    disc(x - ux * wb + -uz * 0.004, FLOOR_Y + r, z - uz * wb + ux * 0.004, ux, uz, r * 0.82);
-    disc(x + ux * wb + -uz * 0.004, FLOOR_Y + r, z + uz * wb + ux * 0.004, ux, uz, r * 0.82);
+    const r = 0.34, wb = 0.52;
+    const at = (a: number, y: number, side = 0): V3 => [x + ux * a - uz * side, y, z + uz * a + ux * side];
+    const wheel = (a: number) => {
+      const cy = FLOOR_Y + r;
+      const ring = (rad: number, th: number, seg: number) => {
+        for (let k = 0; k < seg; k++) {
+          const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+          rod(at(a + Math.cos(a0) * rad, cy + Math.sin(a0) * rad), at(a + Math.cos(a1) * rad, cy + Math.sin(a1) * rad), th);
+        }
+      };
+      propB.setColor('#1b1b1b');
+      ring(r - 0.018, 0.02, 12); // tyre
+      propB.setColor('#9a9ea2');
+      ring(r - 0.045, 0.009, 12); // rim
+      propB.setColor('#b8bcc0');
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2;
+        const sd = k % 2 ? 0.02 : -0.02;
+        rod(at(a, cy, sd), at(a + Math.cos(ang) * (r - 0.05), cy + Math.sin(ang) * (r - 0.05)), 0.0025);
+      }
+      propB.setColor('#5a5e62');
+      rod(at(a, cy, -0.05), at(a, cy, 0.05), 0.022); // hub
+    };
+    wheel(-wb);
+    wheel(wb);
+    // diamond frame
+    const rear = at(-wb, FLOOR_Y + r), bb = at(-0.02, FLOOR_Y + r - 0.04);
+    const seatTop = at(-0.17, FLOOR_Y + r + 0.5), headTop = at(0.4, FLOOR_Y + r + 0.5), headBot = at(0.43, FLOOR_Y + r + 0.36);
+    const front = at(wb, FLOOR_Y + r);
     propB.setColor(col);
-    propB.box(x, FLOOR_Y + r + 0.32, z, wb * 1.5, 0.04, 0.04, ux, uz); // top tube
-    propB.box(x - ux * 0.18, FLOOR_Y + r - 0.05, z - uz * 0.18, 0.05, 0.04, 0.42, ux, uz); // seat tube
-    propB.box(x + ux * 0.45, FLOOR_Y + r - 0.05, z + uz * 0.45, 0.05, 0.04, 0.5, ux, uz); // head tube
-    propB.box(x, FLOOR_Y + r - 0.02, z, wb * 1.3, 0.04, 0.04, ux, uz); // down tube (flattened)
-    propB.setColor('#111');
-    propB.box(x - ux * 0.2, FLOOR_Y + r + 0.4, z - uz * 0.2, 0.24, 0.1, 0.05, ux, uz); // saddle
-    propB.box(x + ux * 0.47, FLOOR_Y + r + 0.45, z + uz * 0.47, 0.06, 0.5, 0.03, ux, uz); // handlebar
+    rod(seatTop, headTop, 0.016); // top tube
+    rod(bb, headBot, 0.019); // down tube
+    rod(bb, seatTop, 0.017); // seat tube
+    for (const sd of [-0.045, 0.045]) {
+      rod(at(-wb, FLOOR_Y + r, sd), bb, 0.009); // chain stays
+      rod(at(-wb, FLOOR_Y + r, sd), at(-0.15, FLOOR_Y + r + 0.47, 0), 0.008); // seat stays
+      rod(at(wb, FLOOR_Y + r, sd), headBot, 0.011); // fork
+    }
+    rod(headBot, headTop, 0.02); // head tube
+    void rear;
+    void front;
+    // stem, bars, saddle, crank and chainring
+    propB.setColor('#2a2c2e');
+    const stem = at(0.39, FLOOR_Y + r + 0.62);
+    rod(headTop, stem, 0.013);
+    rod(at(0.36, FLOOR_Y + r + 0.63, -0.27), at(0.36, FLOOR_Y + r + 0.63, 0.27), 0.012);
+    propB.setColor('#141414');
+    for (const sd of [-0.27, 0.27]) rod(at(0.36, FLOOR_Y + r + 0.63, sd * 0.78), at(0.36, FLOOR_Y + r + 0.63, sd), 0.018); // grips
+    rod(at(-0.17, FLOOR_Y + r + 0.5), at(-0.18, FLOOR_Y + r + 0.58), 0.011); // seat post
+    const sp = at(-0.2, 0);
+    propB.box(sp[0], FLOOR_Y + r + 0.58, sp[2], 0.25, 0.1, 0.05, ux, uz); // saddle
+    propB.setColor('#55595d');
+    const cyb = bb[1];
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k / 6) * Math.PI * 2, a1 = ((k + 1) / 6) * Math.PI * 2;
+      rod(at(-0.02 + Math.cos(a0) * 0.09, cyb + Math.sin(a0) * 0.09, 0.05), at(-0.02 + Math.cos(a1) * 0.09, cyb + Math.sin(a1) * 0.09, 0.05), 0.008);
+    }
+    rod(at(-0.02 - 0.08, cyb - 0.12, 0.07), at(-0.02 + 0.08, cyb + 0.12, 0.07), 0.01); // crank arm
+    propB.setColor('#2b2b2b');
+    rod(at(-wb, FLOOR_Y + r + 0.02, 0.055), at(-0.02, cyb + 0.06, 0.055), 0.004); // chain top run
+    rod(at(-wb, FLOOR_Y + r - 0.03, 0.055), at(-0.02, cyb - 0.08, 0.055), 0.004);
   }
   function stool(x: number, z: number, col: string) {
     propB.setColor(col);
@@ -1690,8 +1811,9 @@ export function buildShophouseLayer(
   add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
   const shopAtlas = buildInteriorAtlas(paintBackWall);
   add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 160);
-  add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas }), true, false, 'shop-glass', 0, 160);
-  add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false }), true, false, 'shop-open', 0, 160);
+  const midAtlas = buildInteriorMidAtlas();
+  add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas, mid: midAtlas }), true, false, 'shop-glass', 0, 160);
+  add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false, mid: midAtlas }), true, false, 'shop-open', 0, 160);
   add(tileB, std({ map: peranakanTiles(), roughness: 0.25 }), false, false, 'tiles', 90, 128);
   add(tubeB, std({ vertexColors: true, emissive: new THREE.Color('#fff6e8'), emissiveIntensity: 1.6 }), true, false, 'tubes', 90, 128);
   // louvred shutter leaves: one instanced mesh per ground cell, hidden past LEAF_FAR (the dark
@@ -1727,6 +1849,30 @@ export function buildShophouseLayer(
     }
   }
   const propMat = std({ vertexColors: true, roughness: 0.7 });
+  // potted shrubs: merged per 96 m cell, hidden with the other street props past 110 m
+  if (potShrubs.length) {
+    const shrubMat = leafCardMaterial('/textures/foliage/shrub_atlas.png');
+    const cells = new Map<number, typeof potShrubs>();
+    for (const p of potShrubs) {
+      const k = Math.floor(p.x / 96) * 4096 + Math.floor(p.z / 96);
+      let a = cells.get(k);
+      if (!a) cells.set(k, (a = []));
+      a.push(p);
+    }
+    for (const list of cells.values()) {
+      const g = mergeGeometries(list.map((p) => p.g), false);
+      list.forEach((p) => p.g.dispose());
+      if (!g) continue;
+      g.computeBoundingBox();
+      const bb = g.boundingBox!;
+      const m = new THREE.Mesh(g, shrubMat);
+      m.name = 'pot-shrubs';
+      m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      group.add(m);
+      farChunks.push({ m, minX: bb.min.x, maxX: bb.max.x, minZ: bb.min.z, maxZ: bb.max.z, far: 110 });
+    }
+  }
   add(propB, propMat, true, false, 'props', 110, 96); // ~300k triangles of street furniture
   add(acB, propMat, true, false, 'ac-units');
   add(detailB, std({ map: atl.details, roughness: 0.75 }), false, false, 'details');

@@ -331,18 +331,18 @@ export function buildPalm(seed: number, h: number): PalmGeo {
   const lean = new THREE.Vector3((hash(seed) - 0.5) * 0.6, 0, (hash(seed + 1) - 0.5) * 0.6);
   const top = new THREE.Vector3(lean.x, h, lean.z);
   const mid = new THREE.Vector3(lean.x * 0.2, h * 0.5, lean.z * 0.2);
-  const trunk = taperedTube([new THREE.Vector3(0, 0, 0), mid, top], 0.17, 0.12, 8, 10);
+  const trunk = taperedTube([new THREE.Vector3(0, 0, 0), mid, top], 0.23, 0.16, 8, 10);
   // swollen base
-  const foot = new THREE.CylinderGeometry(0.17, 0.24, 0.35, 10, 1, true);
+  const foot = new THREE.CylinderGeometry(0.23, 0.31, 0.35, 10, 1, true);
   foot.translate(0, 0.17, 0);
   const trunkG = mergeGeometries([trunk.index ? trunk.toNonIndexed() : trunk, foot.toNonIndexed()], false)!;
   const shaftH = 0.9 + hash(seed + 2) * 0.3;
-  const shaft = new THREE.CylinderGeometry(0.11, 0.15, shaftH, 10);
+  const shaft = new THREE.CylinderGeometry(0.15, 0.2, shaftH, 10);
   shaft.translate(top.x, h + shaftH / 2, top.z);
   const crown = new THREE.Vector3(top.x, h + shaftH, top.z);
   const crownS = new THREE.Vector3(2.4, 1.2, 2.4);
   const fronds: THREE.BufferGeometry[] = [];
-  const nF = 16 + Math.floor(hash(seed + 3) * 3);
+  const nF = 19 + Math.floor(hash(seed + 3) * 3);
   for (let i = 0; i < nF; i++) {
     const h1 = hash(seed * 7 + i * 1.3), h2 = hash(seed * 3 + i * 2.7);
     const yaw = i * 2.39996 + h1 * 0.3;

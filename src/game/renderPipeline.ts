@@ -92,8 +92,7 @@ const GradeShader = {
       // Film-like S-curve: a little more depth in the mids without crushing.
       vec3 s = c * c * (3.0 - 2.0 * c);
       c = mix(c, s, uContrast);
-      // Split tone: neutral-cool shadows, sun-warm highlights.
-      vec3 tone = mix(vec3(0.99, 1.0, 1.015), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l));
+      vec3 tone = mix(vec3(1.0), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l)); // neutral shadows, sun-warm highlights
       c *= mix(vec3(1.0), tone, uWarm);
       c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat);
       // Natural lens falloff.
@@ -174,7 +173,7 @@ function makeFusedOutputMaterial() {
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 s = c * c * (3.0 - 2.0 * c);
         c = mix(c, s, uContrast);
-        vec3 tone = mix(vec3(0.99, 1.0, 1.015), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l));
+        vec3 tone = mix(vec3(1.0), vec3(1.022, 1.0, 0.968), smoothstep(0.35, 0.95, l)); // neutral shadows, sun-warm highlights
         c *= mix(vec3(1.0), tone, uWarm);
         c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat);
         c *= 1.0 - uVignette * smoothstep(0.18, 0.62, length(d * vec2(1.0, 0.82)));
@@ -340,6 +339,20 @@ export class RenderPipeline {
         const shift = Math.round((SKY_YAW / (Math.PI * 2)) * W);
         const out = new Float32Array(data.length);
         const MAX = 5.0;
+        // Average sky luminance (upper hemisphere) sets the strength of the warm ground bounce.
+        let skyL = 0;
+        for (let y = 0; y < H / 2; y++) for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          skyL += Math.min(MAX, 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+        }
+        skyL /= (W * H) / 2;
+        // Singapore shade is lit by warm paving and walls, not only blue sky: the lower hemisphere
+        // becomes sunlit warm-grey ground, and the sky's blue is pulled 30% toward neutral so
+        // white walls in shade read off-white rather than lavender. (Lighting only; the visible
+        // sky is the separate LDR texture below.)
+        const GROUND = [0.43, 0.37, 0.3];
+        const gL = 0.2126 * GROUND[0] + 0.7152 * GROUND[1] + 0.0722 * GROUND[2];
+        const bounce = (skyL * 0.42) / gL;
         for (let y = 0; y < H; y++) {
           for (let x = 0; x < W; x++) {
             const sx = (((x + shift) % W) + W) % W;
@@ -351,6 +364,12 @@ export class RenderPipeline {
               const k = MAX / m;
               r *= k; g *= k; b *= k;
             }
+            const el = 0.5 - (y + 0.5) / H; // +0.5 zenith .. -0.5 nadir
+            const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r += (l - r) * 0.3; g += (l - g) * 0.3; b += (l - b) * 0.3;
+            // Blend into the ground over the last few degrees above the horizon.
+            const k = Math.min(1, Math.max(0, (0.03 - el) / 0.06));
+            r += (GROUND[0] * bounce - r) * k; g += (GROUND[1] * bounce - g) * k; b += (GROUND[2] * bounce - b) * k;
             out[di] = r; out[di + 1] = g; out[di + 2] = b; out[di + 3] = 1;
           }
         }

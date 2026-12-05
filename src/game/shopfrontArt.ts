@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chalkMenu, menuLightbox } from './facadeKit';
 import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
 
 // Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
@@ -504,8 +505,18 @@ function shutter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   if (hash(seed) < 0.7) {
     ctx.fillStyle = '#fafafa';
     ctx.fillRect(x + w * 0.62, y + h * 0.45, 46, 58);
-    ctx.fillStyle = '#333';
-    for (let i = 0; i < 6; i++) ctx.fillRect(x + w * 0.62 + 5, y + h * 0.45 + 8 + i * 8, 36 - hash(i + seed) * 14, 3);
+    // a printed notice: closing days / to let
+    const nt = [['CLOSED', 'MON', '休息'], ['TO LET', '9123 4567', '招租'], ['SALE', 'ON NOW', '大减价'], ['NOTICE', 'BACK 2PM', '通告']][Math.floor(hash(seed * 3.7) * 4)];
+    ctx.fillStyle = '#b3141b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 14px "PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif';
+    ctx.fillText(nt[2], x + w * 0.62 + 23, y + h * 0.45 + 14);
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 9px "Helvetica Neue",Arial,sans-serif';
+    ctx.fillText(nt[0], x + w * 0.62 + 23, y + h * 0.45 + 32, 42);
+    ctx.font = '7px "Helvetica Neue",Arial,sans-serif';
+    ctx.fillText(nt[1], x + w * 0.62 + 23, y + h * 0.45 + 46, 42);
   }
   grime(ctx, x, y, w, h, seed * 7, 1.6);
   // dirt at the base
@@ -1776,10 +1787,7 @@ const IPAINT: Record<string, IPaint> = {
         ctx.fillStyle = i % 2 ? '#5d3f2b' : '#674733';
         ctx.fillRect(X + i * 32, Y + 200, 32, 312);
       }
-      ctx.fillStyle = '#1e1e1e';
-      ctx.fillRect(X + 120, Y + 70, 270, 110);
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      for (let l = 0; l < 6; l++) ctx.fillRect(X + 134, Y + 84 + l * 15, 120 + hash(seed + l) * 110, 3);
+      chalkMenu(ctx, X + 120, Y + 70, 270, 110, seed);
       pendants(ctx, X, Y, 3, '#2a2a2a');
     }
     tableRow(ctx, X, Y, 3, v === 1 ? '#d9d4c8' : '#4a2f1c', '#222', 400);
@@ -1787,14 +1795,7 @@ const IPAINT: Record<string, IPaint> = {
   },
   eatery: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#f4f1ea', '#f3e3c2', '#e7eef0'][v % 3]);
-    ctx.fillStyle = ['#c8102e', '#1f3f7a', '#2a6e2a'][v % 3];
-    ctx.fillRect(X + 30, Y + 60, 452, 130);
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = `hsl(${30 + hash(seed + i) * 30},55%,${55 + hash(i) * 15}%)`;
-      ctx.fillRect(X + 44 + i * 88, Y + 74, 76, 70);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(X + 44 + i * 88, Y + 152, 60, 6);
-    }
+    menuLightbox(ctx, X + 30, Y + 60, 452, 130, false, seed + v);
     counterTop(ctx, X, Y, 320, '#b9bec2', '#d6d2c8');
     ifig(ctx, X + 260, Y + 320, 1.5, '#ffffff');
   },
@@ -1985,9 +1986,6 @@ export function buildInteriorAtlas(legacy: (ctx: CanvasRenderingContext2D, X: nu
       const p = IPAINT[e.kind];
       if (p) p(c.ctx, 0, 0, v, slot * 7.3 + 1);
       else legacy(c.ctx, 0, 0, e.front, slot * 7.3 + 1, e.kind === 'jeweller');
-      // dim it a little: interiors read darker than the street
-      c.ctx.fillStyle = 'rgba(20,16,12,0.12)';
-      c.ctx.fillRect(0, 0, 512, 512);
       c.ctx.restore();
     });
   }
@@ -2141,10 +2139,130 @@ function paintGarment(ctx: CanvasRenderingContext2D, X: number, Y: number, k: nu
 /** Real facade colours / canopy type for the unit whose frontage midpoint is (x, z), or null when not surveyed. */
 export function getUnitLook(x: number, z: number, nx: number, nz: number): UnitLook | null {
   let best: UnitLook | null = null, bestD = 3.2;
+  let near: UnitLook | null = null, nearD = 11;
   for (const l of UNIT_LOOKS) {
-    if (l.nx * nx + l.nz * nz < 0.7) continue;
+    const dot = l.nx * nx + l.nz * nz;
+    if (dot < 0.7) continue;
     const d = Math.hypot(l.x - x, l.z - z);
     if (d < bestD) { bestD = d; best = l; }
+    // the five-foot-way canopy usually runs along the whole row: lend it to an unsurveyed neighbour on the same frontage
+    const along = Math.abs((l.x - x) * nz - (l.z - z) * nx);
+    if (dot > 0.95 && Math.abs((l.x - x) * nx + (l.z - z) * nz) < 0.8 && along < nearD && l.canopy && l.canopy !== 'none') { nearD = along; near = l; }
   }
-  return best;
+  if (best) return best;
+  return near ? { x, z, nx, nz, canopy: near.canopy, canopyColor: near.canopyColor } : null;
+}
+
+// ------------------------------------------------------------------ interior mid-ground (tables, chairs, diners) as alpha cut-outs
+
+const FOOD = new Set(['restaurant', 'eatery', 'cafe', 'bar', 'japanese', 'eating house', 'bakery', 'bak kwa']);
+const SHIRTS = ['#f2f2f2', '#2b2b2b', '#3d5a80', '#c1121f', '#6b8f71', '#e9c46a', '#8d6e63', '#b0bec5', '#ef8fa0', '#1f3f7a'];
+
+function seatedDiner(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number, facing: number) {
+  // seated figure ~1.25 m: legs under the table, torso, head with hair
+  ctx.fillStyle = '#2d2a28';
+  ctx.fillRect(x - 9 * s, yFloor - 46 * s, 18 * s, 46 * s);
+  ctx.fillStyle = shirt;
+  ctx.beginPath();
+  ctx.moveTo(x - 15 * s, yFloor - 44 * s);
+  ctx.lineTo(x - 13 * s, yFloor - 92 * s);
+  ctx.quadraticCurveTo(x, yFloor - 102 * s, x + 13 * s, yFloor - 92 * s);
+  ctx.lineTo(x + 15 * s, yFloor - 44 * s);
+  ctx.fill();
+  ctx.fillStyle = ['#c99a78', '#a8785a', '#e0b896', '#8a5a3c'][Math.floor(hash(seed) * 4)];
+  ctx.beginPath();
+  ctx.arc(x + facing * 2 * s, yFloor - 112 * s, 10 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = hash(seed * 3) < 0.2 ? '#8a8a8a' : '#151210';
+  ctx.beginPath();
+  ctx.arc(x, yFloor - 116 * s, 10.5 * s, Math.PI * (facing > 0 ? 0.9 : 1.1), Math.PI * (facing > 0 ? 2.0 : 2.2));
+  ctx.fill();
+  // arm reaching to the table
+  ctx.fillStyle = shirt;
+  ctx.fillRect(x + facing * 8 * s, yFloor - 80 * s, facing * 22 * s, 7 * s);
+}
+function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: number, top: string, leg: string, seed: number, busy: number) {
+  // chairs behind
+  ctx.fillStyle = leg;
+  for (const sx of [-1, 1]) {
+    const x = cx + sx * 46 * s;
+    ctx.fillRect(x - 2 * s, yFloor - 90 * s, 4 * s, 90 * s);
+    ctx.fillRect(x - 16 * s, yFloor - 46 * s, 32 * s, 5 * s);
+    ctx.fillRect(x + sx * 14 * s, yFloor - 46 * s, 3 * s, 46 * s);
+  }
+  // diners
+  let k = 0;
+  for (const sx of [-1, 1]) {
+    if (hash(seed + sx * 3.7) < busy) seatedDiner(ctx, cx + sx * 46 * s, yFloor, s, SHIRTS[Math.floor(hash(seed * 7 + k++) * SHIRTS.length)], seed + sx, -sx);
+  }
+  // table
+  ctx.fillStyle = leg;
+  ctx.fillRect(cx - 3 * s, yFloor - 70 * s, 6 * s, 70 * s);
+  ctx.fillRect(cx - 18 * s, yFloor - 4 * s, 36 * s, 4 * s);
+  ctx.fillStyle = top;
+  ctx.fillRect(cx - 34 * s, yFloor - 74 * s, 68 * s, 6 * s);
+  // plates / cups / bowls
+  ctx.fillStyle = '#f4f1ea';
+  ctx.fillRect(cx - 22 * s, yFloor - 78 * s, 12 * s, 4 * s);
+  ctx.fillRect(cx + 8 * s, yFloor - 80 * s, 9 * s, 6 * s);
+}
+function standing(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number) {
+  ctx.fillStyle = '#2d2a28';
+  ctx.fillRect(x - 8 * s, yFloor - 80 * s, 7 * s, 80 * s);
+  ctx.fillRect(x + 1 * s, yFloor - 80 * s, 7 * s, 80 * s);
+  ctx.fillStyle = shirt;
+  ctx.beginPath();
+  ctx.moveTo(x - 14 * s, yFloor - 78 * s);
+  ctx.lineTo(x - 13 * s, yFloor - 138 * s);
+  ctx.quadraticCurveTo(x, yFloor - 148 * s, x + 13 * s, yFloor - 138 * s);
+  ctx.lineTo(x + 14 * s, yFloor - 78 * s);
+  ctx.fill();
+  ctx.fillStyle = '#c99a78';
+  ctx.beginPath();
+  ctx.arc(x, yFloor - 158 * s, 10 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#151210';
+  ctx.beginPath();
+  ctx.arc(x, yFloor - 162 * s, 10.5 * s, Math.PI, Math.PI * 2);
+  ctx.fill();
+  void seed;
+}
+
+/** Alpha atlas (8 x 8 slots, same layout as the interior atlas) of furniture and people seen in the shop's depth. */
+export function buildInteriorMidAtlas(): THREE.Texture {
+  const T = 256;
+  const c = cv(8 * T, 8 * T);
+  for (let t = 0; t < interiorSlots.length; t++) {
+    const kind = SHOPS[t].kind;
+    interiorSlots[t].forEach((slot, v) => {
+      const ctx = c.ctx;
+      ctx.save();
+      ctx.translate((slot % 8) * T, Math.floor(slot / 8) * T);
+      ctx.beginPath();
+      ctx.rect(0, 0, T, T);
+      ctx.clip();
+      // tile spans the opening: ~4 m wide x ~3 m high -> ~64 px per metre horizontally, ~85 vertically
+      const yF = T - 1, sc = 0.85;
+      const seed = slot * 3.1 + 0.7;
+      if (FOOD.has(kind)) {
+        const tops = ['#5a3a22', '#e9e4d8', '#2a2a2a', '#c9b68a'];
+        const top = tops[(v + slot) % tops.length], leg = kind === 'bar' ? '#111' : '#3a2a1c';
+        if (kind === 'bar') {
+          for (let i = 0; i < 3; i++) standing(ctx, 50 + i * 75 + hash(seed + i) * 20, yF, sc, SHIRTS[Math.floor(hash(seed * 5 + i) * SHIRTS.length)], seed + i);
+        } else {
+          const n = 2;
+          for (let i = 0; i < n; i++) tableSet(ctx, 70 + i * 120, yF, sc, top, leg, seed + i * 11, 0.65);
+          if (hash(seed * 9) < 0.5) standing(ctx, 128, yF, sc, '#ffffff', seed);
+        }
+      } else if (kind === 'office' || kind === 'coworking') {
+        if (hash(seed) < 0.6) standing(ctx, 70 + hash(seed * 2) * 120, yF, sc, '#2f3d4f', seed);
+      } else if (kind === 'retail' || kind === 'souvenir' || kind === 'beauty' || kind === 'clinic' || kind === 'tailor') {
+        if (hash(seed * 1.3) < 0.7) standing(ctx, 60 + hash(seed * 4) * 140, yF, sc, SHIRTS[Math.floor(hash(seed * 6) * SHIRTS.length)], seed);
+      }
+      ctx.restore();
+    });
+  }
+  const t = tex(c.c);
+  t.premultiplyAlpha = false;
+  return t;
 }

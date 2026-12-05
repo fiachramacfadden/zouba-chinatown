@@ -306,6 +306,98 @@ const BACK: Record<string, string> = {
   shutter: '#555', timber: '#3a2a1a',
 };
 
+// Hawker / kopitiam menu content: everyday dishes and drinks with typical prices (no business names)
+const DISHES: [string, string, string, string][] = [
+  // [Chinese, English, price, plate colour]
+  ['鸡饭', 'CHICKEN RICE', '4.50', '#e9d6a8'],
+  ['叉烧饭', 'CHAR SIEW RICE', '5.00', '#b5432c'],
+  ['炒粿条', 'CHAR KWAY TEOW', '5.50', '#7a4a26'],
+  ['云吞面', 'WANTON MEE', '5.00', '#c99a4a'],
+  ['鱼片汤', 'FISH SOUP', '6.00', '#e8e2cf'],
+  ['叻沙', 'LAKSA', '5.50', '#d9822b'],
+  ['炒饭', 'FRIED RICE', '5.00', '#d8b25a'],
+  ['虾面', 'PRAWN NOODLE', '6.00', '#b8532f'],
+];
+const DRINKS: [string, string, string, string][] = [
+  ['咖啡', 'KOPI', '1.60', '#6b4426'],
+  ['咖啡乌', 'KOPI O', '1.40', '#3a2414'],
+  ['茶', 'TEH', '1.60', '#b07a4a'],
+  ['美禄', 'MILO', '2.20', '#5a3a22'],
+  ['薏米水', 'BARLEY', '1.80', '#e6dcc0'],
+  ['酸柑水', 'LIME JUICE', '2.00', '#b9cf6a'],
+];
+const CN_FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif';
+
+/** Back-lit menu panel above a stall: dish photos (plate + food), Chinese and English names, prices. */
+export function menuLightbox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, drinks: boolean, seed: number) {
+  ctx.fillStyle = '#2b2b2b';
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  ctx.fillStyle = drinks ? '#fbf6e8' : '#fff4dc';
+  ctx.fillRect(x, y, w, h);
+  const list = drinks ? DRINKS : DISHES;
+  const n = 5;
+  const cw = w / n;
+  for (let i = 0; i < n; i++) {
+    const [cn, en, price, food] = list[(i + Math.floor(seed * 3)) % list.length];
+    const cx = x + cw * i + cw / 2;
+    // photo tile
+    ctx.fillStyle = '#d9cbb0';
+    ctx.fillRect(cx - cw / 2 + 5, y + 6, cw - 10, h * 0.5);
+    ctx.fillStyle = drinks ? '#f2f2f2' : '#ffffff';
+    ctx.beginPath();
+    if (drinks) ctx.fillRect(cx - 12, y + 16, 24, h * 0.5 - 18); // glass mug
+    else ctx.ellipse(cx, y + 6 + h * 0.27, cw * 0.36, h * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = food;
+    ctx.beginPath();
+    if (drinks) ctx.fillRect(cx - 10, y + 24, 20, h * 0.5 - 28);
+    else ctx.ellipse(cx, y + 4 + h * 0.27, cw * 0.25, h * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (!drinks) {
+      // garnish specks
+      ctx.fillStyle = h1(i + seed) < 0.5 ? '#4f8a3a' : '#e3e0d2';
+      for (let k = 0; k < 6; k++) ctx.fillRect(cx - 14 + h1(k * 3.1 + i) * 28, y + h * 0.22 + h1(k * 7.7 + i) * 14, 4, 3);
+    }
+    // number, names, price
+    ctx.fillStyle = '#b3141b';
+    ctx.font = `bold ${Math.round(h * 0.13)}px ${CN_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cn, cx, y + h * 0.66);
+    ctx.fillStyle = '#222';
+    ctx.font = `600 ${Math.round(h * 0.075)}px "Helvetica Neue",Arial,sans-serif`;
+    ctx.fillText(en, cx, y + h * 0.79, cw - 6);
+    ctx.fillStyle = '#b3141b';
+    ctx.font = `bold ${Math.round(h * 0.1)}px "Helvetica Neue",Arial,sans-serif`;
+    ctx.fillText('$' + price, cx, y + h * 0.91);
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.fillRect(x + cw * (i + 1) - 1, y + 4, 2, h - 8);
+  }
+}
+
+/** Chalkboard menu: handwritten-style lines of real coffee-shop items and prices. */
+export function chalkMenu(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number) {
+  ctx.fillStyle = '#6b4a2e';
+  ctx.fillRect(x - 5, y - 5, w + 10, h + 10);
+  ctx.fillStyle = '#26292a';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillRect(x + 10, y + 20, w - 30, h - 40);
+  const items = [['LATTE', '6.50'], ['FLAT WHITE', '6.00'], ['LONG BLACK', '5.00'], ['KOPI C', '2.00'], ['TEA', '4.50'], ['CROISSANT', '4.00'], ['KAYA TOAST', '3.50'], ['ICED MOCHA', '7.00']];
+  ctx.fillStyle = 'rgba(245,240,225,0.9)';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(h * 0.12)}px "Marker Felt","Chalkboard SE","Comic Sans MS",sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('MENU', x + w / 2, y + h * 0.12);
+  ctx.font = `${Math.round(h * 0.085)}px "Chalkboard SE","Marker Felt","Comic Sans MS",sans-serif`;
+  for (let l = 0; l < 6; l++) {
+    const [it, pr] = items[(l + Math.floor(seed * 5)) % items.length];
+    const ly = y + h * (0.27 + l * 0.12);
+    ctx.textAlign = 'left';
+    ctx.fillText(`${it}  ${pr}`, x + 10, ly, w - 20);
+  }
+}
+
 /** Paint one 512x512 back-wall tile for the given shop front kind (seen through the shopfront glass). */
 export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: number, front: string, seed: number, gold: boolean) {
   const S = 512;
@@ -420,10 +512,7 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
     case 'cafe':
     case 'hotel':
       shelving(ctx, X + 260, Y + 60, 230, 240, 3, wood, PRODUCT_PAL.bakery, seed, 'tin');
-      ctx.fillStyle = '#2a2a2a';
-      ctx.fillRect(X + 30, Y + 70, 190, 120); // menu blackboard
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      for (let l = 0; l < 7; l++) ctx.fillRect(X + 44, Y + 84 + l * 14, 80 + h1(l + seed) * 80, 3);
+      chalkMenu(ctx, X + 30, Y + 70, 190, 120, seed); // menu blackboard
       counter(ctx, X + 20, Y + 360, 472, 152, '#d9d4c8', front === 'hotel' ? '#2a1b12' : '#6b4a2e', null);
       person(ctx, X + 360, Y + 360, 1.7, '#2f4f3e');
       break;
@@ -446,15 +535,7 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
             ctx.fillRect(X + tx * 20, Y + 352 + ty * 20, 19, 19);
           }
       }
-      ctx.fillStyle = front === 'kopitiam' ? '#f6f1e3' : '#f3d9a0';
-      ctx.fillRect(X + 40, Y + 120, 430, 120);
-      for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = ['#d62828', '#f4a261', '#2a9d8f', '#e9c46a', '#b23a48', '#8a5a2b'][(i + Math.floor(seed)) % 6];
-        ctx.fillRect(X + 52 + i * 70, Y + 132, 58, 58);
-        ctx.fillStyle = '#222';
-        ctx.fillRect(X + 52 + i * 70, Y + 198, 58, 6);
-        ctx.fillRect(X + 52 + i * 70, Y + 212, 40, 4);
-      }
+      menuLightbox(ctx, X + 40, Y + 110, 430, 140, front === 'kopitiam', seed);
       counter(ctx, X + 20, Y + 330, 472, 182, '#c9c3b5', front === 'kopitiam' ? '#7a8a80' : '#5a2a1a', null);
       person(ctx, X + 160, Y + 330, 1.6, '#ffffff');
       person(ctx, X + 330, Y + 330, 1.6, '#c1121f');
@@ -491,7 +572,7 @@ export function shopInteriorAtlas(shops: { front: string; kind: string }[]): THR
  * mode 'room': a residential room 3.6 m deep with curtains; some rooms lit at night.
  * mode 'shop': a shop 5 m deep; back wall from the shelf atlas (index = SHOPS index), tube-lit ceiling.
  */
-export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Texture; glass?: boolean } = {}): THREE.MeshStandardMaterial {
+export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Texture; glass?: boolean; mid?: THREE.Texture } = {}): THREE.MeshStandardMaterial {
   const glass = opts.glass ?? true;
   const m = new THREE.MeshStandardMaterial({
     color: new THREE.Color(glass ? '#050607' : '#000000'),
@@ -504,6 +585,7 @@ export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Te
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fkNight = FACADE_NIGHT;
     if (atlas) sh.uniforms.fkAtlas = { value: atlas };
+    if (opts.mid) sh.uniforms.fkMid = { value: opts.mid };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vIW;\nvarying vec3 vIN;\nvarying vec2 vIUv;\nvarying vec3 vICol;')
       .replace(
@@ -524,6 +606,7 @@ varying vec2 vIUv;
 varying vec3 vICol;
 uniform float fkNight;
 ${atlas ? 'uniform sampler2D fkAtlas;' : ''}
+${opts.mid ? 'uniform sampler2D fkMid;' : ''}
 ${NOISE_GLSL}`
       )
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vec3(' + (glass ? '0.02' : '0.0') + ');')
@@ -617,13 +700,29 @@ ${NOISE_GLSL}`
     if (abs(tz2 - 0.5) < 0.035 && h.x > x0 + 0.4 && h.x < x1 - 0.4) col = vec3(4.0, 4.0, 3.8);
   }
   float fall = mix(1.0, 0.55, depthF) * (0.75 + 0.25 * smoothstep(y0, y1, h.y));
+  ${opts.mid ? `
+  // furniture / diners: two cut-out layers (same slot of the mid atlas) at different depths for parallax
+  vec2 mtile = vec2(mod(idx, 8.0), floor(idx / 8.0));
+  for (int L = 1; L >= 0; L--) {
+    float zm = L == 0 ? 1.15 + seed * 0.4 : 2.7 + seed * 0.6;
+    float tm = zm / d.z;
+    if (tm < t) {
+      vec3 hm = p + d * tm;
+      vec2 mu = vec2((hm.x - x0) / (x1 - x0), (hm.y - y0) / (y1 - y0));
+      if (L == 1) mu.x = 1.0 - mu.x;
+      if (mu.x > 0.01 && mu.x < 0.99 && mu.y > 0.0 && mu.y < 0.99) {
+        vec4 mc = texture2D(fkMid, vec2((mtile.x + mu.x) / 8.0, 1.0 - (mtile.y + 1.0 - mu.y) / 8.0));
+        if (mc.a > 0.5) { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
+      }
+    }
+  }` : ''}
   vec3 lightC = vec3(1.0, 0.93, 0.8);
-  totalEmissiveRadiance = col * fall * lightC * mix(0.85, 1.25, fkNight);`
+  totalEmissiveRadiance = col * fall * lightC * mix(1.05, 1.45, fkNight);`
   }
 }`
       );
   };
-  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}`;
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}`;
   return m;
 }
 

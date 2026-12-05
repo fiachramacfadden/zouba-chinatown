@@ -139,7 +139,7 @@ function hash(n: number) {
 // Each texture is one bay (3.2 m) x one storey; canvas y runs top-down, v = 0 is the floor line.
 
 const TW = 128, TH = 144;
-function canvasTex(draw: (g: CanvasRenderingContext2D) => void, scale = 1): THREE.Texture {
+function canvasTex(draw: (g: CanvasRenderingContext2D) => void, scale = 2): THREE.Texture {
   const cv = document.createElement('canvas');
   cv.width = TW * scale;
   cv.height = TH * scale;
@@ -154,18 +154,64 @@ function canvasTex(draw: (g: CanvasRenderingContext2D) => void, scale = 1): THRE
   t.anisotropy = 4;
   return t;
 }
+let glassSeed = 0;
+/**
+ * A recessed window: frame, a reveal shadowed along the head and one jamb (sun from above-left),
+ * sky reflection on the pane, glazing bars, and sometimes a curtain or blind behind the glass,
+ * so the openings read as set into the wall instead of flat black rectangles.
+ */
 const glass = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, frame = '#4a4e52') => {
+  const r = hash(++glassSeed * 7.31);
+  // reveal: dark head and right jamb, lit sill
+  g.fillStyle = 'rgba(0,0,0,0.38)';
+  g.fillRect(x - 3, y - 4, w + 6, 4);
+  g.fillRect(x + w - 1, y - 2, 4, h + 4);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(x - 4, y + h + 2, w + 8, 3);
   g.fillStyle = frame;
   g.fillRect(x - 2, y - 2, w + 4, h + 4);
-  const gr = g.createLinearGradient(0, y, 0, y + h);
-  gr.addColorStop(0, '#6f8794');
-  gr.addColorStop(0.45, '#3b4b56');
-  gr.addColorStop(1, '#27323a');
+  const gr = g.createLinearGradient(x, y, x + w * 0.6, y + h);
+  gr.addColorStop(0, '#9fb4bf');
+  gr.addColorStop(0.35, '#5f7682');
+  gr.addColorStop(0.6, '#3e4e58');
+  gr.addColorStop(1, '#2c3840');
   g.fillStyle = gr;
   g.fillRect(x, y, w, h);
+  // what is behind the glass: drawn curtains, a blind, or a dim room with a ceiling light
+  if (r < 0.3) {
+    g.fillStyle = ['rgba(226,220,204,0.75)', 'rgba(200,190,170,0.7)', 'rgba(170,180,186,0.7)'][Math.floor(r * 10) % 3];
+    g.fillRect(x + 1, y + 1, w * 0.32, h - 2);
+    g.fillRect(x + w * 0.68 - 1, y + 1, w * 0.32, h - 2);
+  } else if (r < 0.5) {
+    g.fillStyle = 'rgba(214,210,198,0.8)';
+    g.fillRect(x + 1, y + 1, w - 2, h * (0.25 + r * 0.6));
+    g.fillStyle = 'rgba(0,0,0,0.08)';
+    for (let yy = y + 3; yy < y + h * (0.25 + r * 0.6); yy += 3) g.fillRect(x + 1, yy, w - 2, 1);
+  } else if (r < 0.62) {
+    g.fillStyle = 'rgba(255,244,214,0.35)';
+    g.fillRect(x + w * 0.3, y + 3, w * 0.4, 2);
+  }
+  // sky streak and the shadow of the head inside the pane
+  g.fillStyle = 'rgba(235,244,250,0.18)';
+  g.beginPath();
+  g.moveTo(x, y + h * 0.15);
+  g.lineTo(x + w * 0.35, y);
+  g.lineTo(x + w * 0.55, y);
+  g.lineTo(x, y + h * 0.5);
+  g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.22)';
+  g.fillRect(x, y, w, Math.min(5, h * 0.1));
+  // glazing bars: a transom and a centre mullion on larger openings
+  g.fillStyle = frame;
+  if (h > 40) g.fillRect(x, y + h * 0.3, w, 2);
+  if (w > 30) g.fillRect(x + w / 2 - 1, y, 2, h);
 };
 /** generic trade words (no invented business names): Chinese line + English line */
 const signText = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ink: string, label: [string, string]) => {
+  g.save();
+  // the wall quads run u to the viewer's left, so letters are painted mirrored to read correctly
+  g.translate(2 * x + w, 0);
+  g.scale(-1, 1);
   g.fillStyle = ink;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -177,6 +223,7 @@ const signText = (g: CanvasRenderingContext2D, x: number, y: number, w: number, 
   g.font = `600 ${s}px "Helvetica Neue",Arial,sans-serif`;
   while (s > 4 && g.measureText(en).width > w - 8) g.font = `600 ${--s}px "Helvetica Neue",Arial,sans-serif`;
   g.fillText(en, x + w / 2, y + h * 0.8);
+  g.restore();
 };
 
 function makeTextures() {
@@ -242,20 +289,30 @@ function makeTextures() {
       for (const x of [32, 96]) {
         g.fillStyle = '#d8d3c8';
         g.fillRect(x - 22, 18, 44, 110); // moulded surround
+        g.fillStyle = 'rgba(0,0,0,0.35)'; // reveal shadow under the head and down one jamb
+        g.fillRect(x - 19, 20, 38, 4);
+        g.fillRect(x + 17, 20, 3, 102);
+        glass(g, x - 18, 22, 36, 18, '#e4e0d6'); // glazed fanlight over the shutters
         g.fillStyle = shut;
-        g.fillRect(x - 18, 22, 36, 100); // pair of louvred shutters
-        g.fillStyle = 'rgba(0,0,0,0.25)';
-        for (let y = 26; y < 120; y += 4) g.fillRect(x - 16, y, 32, 2);
+        g.fillRect(x - 18, 42, 36, 80); // pair of louvred shutters
+        for (let y = 46; y < 120; y += 4) {
+          g.fillStyle = 'rgba(0,0,0,0.28)';
+          g.fillRect(x - 16, y, 32, 2);
+          g.fillStyle = 'rgba(255,255,255,0.12)';
+          g.fillRect(x - 16, y + 2, 32, 1);
+        }
         g.fillStyle = 'rgba(0,0,0,0.45)';
-        g.fillRect(x - 1, 22, 2, 100);
-        g.fillStyle = 'rgba(255,255,255,0.18)';
-        g.fillRect(x - 18, 22, 36, 6);
+        g.fillRect(x - 1, 42, 2, 80);
+        g.fillStyle = 'rgba(255,255,255,0.22)';
+        g.fillRect(x - 18, 42, 36, 3);
+        g.fillRect(x - 18, 42, 2, 80); // leaf stiles
+        g.fillRect(x + 16, 42, 2, 80);
         g.fillStyle = '#ece8e0';
         g.fillRect(x - 24, 124, 48, 6); // sill
       }
     });
   T.colGreen = colonial('#3f6b55');
-  T.colDark = colonial('#3d4144');
+  T.colDark = colonial('#6f7672');
   T.colBrown = colonial('#6e4632');
   T.arcade = canvasTex((g) => {
     // five-foot-way arcade: arched opening over a shaded walkway and glazed shopfront
@@ -273,7 +330,7 @@ function makeTextures() {
     g.fillRect(30, 80, TW - 60, TH - 80);
     g.fillStyle = '#d9d5cc';
     g.fillRect(0, 0, TW, 8);
-  });
+  }, 4);
   // --- ground storeys
   const shop = (bg: string, ink: string, awning: string, seed: number, label: [string, string]) =>
     canvasTex((g) => {
@@ -321,7 +378,7 @@ function makeTextures() {
     g.fillRect(4, 60, TW - 8, 3);
     g.fillStyle = 'rgba(255,240,210,0.35)';
     g.fillRect(8, 64, TW - 16, TH - 64);
-  });
+  }, 4);
   T.mosaic = canvasTex((g) => {
     // 1970s mosaic-tiled pillar either side of a glazed opening
     for (let y = 0; y < TH; y += 6)
@@ -352,7 +409,7 @@ function makeTextures() {
     g.fillRect(70, 48, 34, 10);
     g.fillStyle = 'rgba(255,230,190,0.25)';
     g.fillRect(16, 30, TW - 32, 70);
-  });
+  }, 4);
   T.clanGround = canvasTex((g) => {
     g.fillStyle = '#d5cdbb';
     g.fillRect(0, 0, TW, 16);
@@ -367,7 +424,7 @@ function makeTextures() {
     g.arc(22, 46, 7, 0, Math.PI * 2);
     g.arc(106, 46, 7, 0, Math.PI * 2);
     g.fill();
-  });
+  }, 4);
   T.templeGround = canvasTex((g) => {
     g.fillStyle = '#e6dfcf';
     g.fillRect(0, 0, TW, TH);
@@ -379,7 +436,7 @@ function makeTextures() {
     g.fillRect(TW / 2 - 28, 56, 56, TH - 56);
     g.fillStyle = '#b54a32';
     g.fillRect(0, TH - 10, TW, 10);
-  });
+  }, 4);
   return T;
 }
 

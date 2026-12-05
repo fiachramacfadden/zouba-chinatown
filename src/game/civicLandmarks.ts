@@ -1152,6 +1152,26 @@ const stationInteriorTex = () =>
     c.fillStyle = '#8f9499';
     c.fillRect(0, 196, 256, 18);
   });
+/** back wall of the Jinrikisha arcade seen through an arch (fit to the opening): shaded white
+ * plaster, a varnished timber door with a glazed fanlight, terracotta floor line */
+const arcadeBackTex = () =>
+  canvasTex(128, 192, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 192);
+    g.addColorStop(0, '#8d8a84');
+    g.addColorStop(1, '#c9c4ba');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 192);
+    c.fillStyle = '#5a3a22';
+    c.fillRect(38, 70, 52, 112);
+    c.fillStyle = '#3e2716';
+    c.fillRect(62, 70, 4, 112);
+    c.fillStyle = '#2a3a42';
+    c.beginPath(); c.arc(64, 70, 26, Math.PI, 0); c.fill();
+    c.strokeStyle = '#efe9dc'; c.lineWidth = 3;
+    c.beginPath(); c.arc(64, 70, 26, Math.PI, 0); c.stroke();
+    c.fillStyle = '#9a4d33';
+    c.fillRect(0, 182, 128, 10);
+  });
 /** ceramic frit on glazing: fine white dot band fading downward (transparent) */
 const fritTex = () =>
   canvasTex(128, 128, (c) => {
@@ -1259,6 +1279,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new Bucket(),
     cRubber: new Bucket(),
     cShrub: new Bucket(),
+    cArcadeBack: new Bucket(),
+    cPave: new Bucket(),
+    cTactile: new Bucket(),
     cInterior: new Bucket(),
     cPath: new Bucket(),
     cBaluGreen: new Bucket(),
@@ -1297,7 +1320,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     nagore: new THREE.MeshStandardMaterial({ map: nagoreBayTex(), roughness: 0.8 }),
     fesGlass: new THREE.MeshStandardMaterial({ map: fesGlassTex(), roughness: 0.2, metalness: 0.3 }),
     tiles: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), roughness: 0.75, side: THREE.DoubleSide }),
-    domeGreen: new THREE.MeshStandardMaterial({ color: '#86b9a0', roughness: 0.45, metalness: 0.15 }),
+    domeGreen: new THREE.MeshStandardMaterial({ color: '#7d9a8a', roughness: 0.55, metalness: 0.25 }),
     mint: new THREE.MeshStandardMaterial({ color: '#a8d8bd', roughness: 0.75 }),
     mintWall: new THREE.MeshStandardMaterial({ map: mintWallTex(), roughness: 0.8, side: THREE.DoubleSide }),
     redCoping: new THREE.MeshStandardMaterial({ color: '#9e2a22', roughness: 0.6 }),
@@ -1317,9 +1340,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     brown: new THREE.MeshStandardMaterial({ color: '#9d5b25', roughness: 0.55 }),
     mouth: new THREE.MeshStandardMaterial({ map: mouthTex(), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.18, emissiveMap: null }),
     bark: opts.barkMat ?? new THREE.MeshStandardMaterial({ color: '#6b5a48', roughness: 0.9 }),
-    cBrick: pbr('brick', { color: '#ffd9c2', grime: 0.9, normal: 1.2 }),
-    cBrickShade: pbr('brick', { color: '#8a6a5c', normal: 1.2 }),
-    cRender: pbr('render', { color: '#fffcf4', grime: 0.3, normal: 0.7 }),
+    cBrick: (() => { const m = pbr('brick', { grime: 0.45, normal: 1.3 }); m.color.setRGB(1.5, 0.88, 0.6, THREE.LinearSRGBColorSpace); return m; })(),
+    cBrickShade: (() => { const m = pbr('brick', { normal: 1.3 }); m.color.setRGB(0.9, 0.55, 0.4, THREE.LinearSRGBColorSpace); return m; })(),
+    cRender: pbr('render', { color: '#fff8ec', grime: 0.3, normal: 0.7 }),
     cRenderShade: pbr('render', { color: '#c9c5bc', normal: 0.8 }),
     cSash: new THREE.MeshStandardMaterial({ map: sashTex(2, 3), roughness: 0.16, metalness: 0.3, envMapIntensity: 1.4 }),
     cSashArch: new THREE.MeshStandardMaterial({ map: sashTex(2, 4), roughness: 0.16, metalness: 0.3, envMapIntensity: 1.4 }),
@@ -1345,7 +1368,15 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new THREE.MeshStandardMaterial({ color: '#9d5b25', roughness: 0.45, metalness: 0.2 }),
     cRubber: new THREE.MeshStandardMaterial({ color: '#1d1f21', roughness: 0.5 }),
     cShrub: new THREE.MeshStandardMaterial({ map: shrubTex(), roughness: 0.85 }),
-    cPath: Object.assign(pbr('concrete', { color: '#e2dccf' }), { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    cArcadeBack: new THREE.MeshStandardMaterial({ map: arcadeBackTex(), roughness: 0.8 }),
+    // red clay brick pavers (Poly Haven brick_walk set already in public/textures/pbr)
+    cPave: (() => {
+      const m = new THREE.MeshStandardMaterial({ map: pbrTex('brick_walk_diffuse.jpg', true), normalMap: pbrTex('brick_walk_nor_gl.jpg', false), roughnessMap: pbrTex('brick_walk_rough.jpg', false), color: '#e8b8a0', roughness: 1 });
+      weather(m, 0.3);
+      return m;
+    })(),
+    cTactile: new THREE.MeshStandardMaterial({ color: '#d9a21b', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    cPath: Object.assign(pbr('concrete', { color: '#b7b0a4' }), { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     cBaluGreen: new THREE.MeshStandardMaterial({ map: balustradeTex('#2f6b4a'), alphaTest: 0.5, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }),
     cStep: new THREE.MeshStandardMaterial({ color: '#8e959a', metalness: 0.8, roughness: 0.35 }),
     leaf: opts.leafMat ?? new THREE.MeshStandardMaterial({ color: '#4c7a33', roughness: 0.8, side: THREE.DoubleSide }),
@@ -1634,7 +1665,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     footprints.push(r);
     opts.collide(r);
     const H = 9.2, F1 = 4.7, P0 = 0.4;
-    const ground = { wall: B.cBrick, tm: 1, reveal: B.cBrickShade, depth: 0.45, pane: B.cSashArch, frame: B.cRender, frameW: 0.3, frameOut: 0.05, keystone: true };
+    // open arcade: arches on brick piers, a 2.4 m covered walkway behind them (white soffit and
+    // sides) and the back wall with timber doors and fanlights
+    const ground = { wall: B.cBrick, tm: 1, reveal: B.cRender, depth: 2.4, pane: B.cArcadeBack, frame: B.cRender, frameW: 0.3, frameOut: 0.05, keystone: true };
     const upper = { wall: B.cBrick, tm: 1, reveal: B.cBrickShade, depth: 0.28, pane: B.cSash, frame: B.cRender, frameW: 0.16, frameOut: 0.05, sill: B.cRender };
     // skip the tower's edges (4,5) so it can be built as its own octagon
     for (let i = 0; i < r.length; i++) {
@@ -1797,7 +1830,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
       facade(a, c, n, BY0, BY1, [{ u0: L / 2 - 0.3, u1: L / 2 + 0.3, v0: BY0 + 0.35, v1: BY1 - 0.3, shape: 'arch' }],
         { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.25, pane: B.cVoid });
-      box(B.cRender, 0.16, BY1 - BY0, 0.16, a[0] + n[0] * 0.05, (BY0 + BY1) / 2, a[1] + n[1] * 0.05, 0);
+      cyl(B.cRender, 0.11, 0.13, BY1 - BY0, a[0] + n[0] * 0.15, (BY0 + BY1) / 2, a[1] + n[1] * 0.15, 12);
     }
     band(B.cRender, bR, BY0 - 0.35, 0.35, 0.25, 2);
     band(B.cRender, bR, BY1, 0.22, 0.18, 2);
@@ -1956,6 +1989,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     }
   }
   addPalms(scene, civicPalms, 0.12, 'civicPalms');
+  const ixora: THREE.BufferGeometry[] = [];
   // Jinrikisha Station: low clipped shrub beds with pink flowers along both street fronts, in a
   // granite kerb, between the palms
   for (const ei of [6, 2]) {
@@ -1965,7 +1999,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     const P = (d: number, off: number): [number, number] => [a0[0] + ((a1[0] - a0[0]) * d) / L + n[0] * off, a0[1] + ((a1[1] - a0[1]) * d) / L + n[1] * off];
     const bedR: Ring = [P(3, 1.0), P(L - 2, 1.0), P(L - 2, 3.8), P(3, 3.8)];
     // red clay-tile walkway along the arcade
-    cap(B.terracotta, [P(0, 0.05), P(L, 0.05), P(L, 1.0), P(0, 1.0)], GROUND + 0.012, true, 1);
+    cap(B.terracotta, [P(0, 0.05), P(L, 0.05), P(L, 1.0), P(0, 1.0)], 0.16, true, 1);
     // green steel railing along the outer edge of the bed
     {
       const [x0, z0] = P(3, 4.0), [x1, z1] = P(L - 2, 4.0);
@@ -1976,18 +2010,51 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         cyl(B.link, 0.03, 0.03, 1.0, x0 + (x1 - x0) * t, 0.5 + GROUND / 2, z0 + (z1 - z0) * t, 6);
       }
     }
-    prismWalls(B.granite, bedR, GROUND - 0.02, 0.35, 2.4, 2.4);
-    const inner = offsetRing(bedR, -0.15);
-    prismWalls(B.cShrub, inner, 0.35, 0.85, 1.5, 1.5);
-    cap(B.cShrub, inner, 0.85, true, 1.5);
-    // rounded mounds on top so the hedge line is not a box
-    for (let d = 3.6; d < L - 2.5; d += 1.3) {
-      const [x, z] = P(d, 1.6 + ((d * 7) % 1.2));
-      const g = new THREE.SphereGeometry(0.75, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(1, 0.55, 1);
-      g.translate(x, 0.82, z);
-      B.cShrub.add(g);
-    }
+    // low granite kerb, then loose flowering ixora clumps spilling over it (foliage.ts sprays)
+    prismWalls(B.granite, bedR, GROUND - 0.02, 0.3, 2.4, 2.4);
+    for (let d = 3.4; d < L - 2.3; d += 0.75)
+      for (let off = 1.35; off < 3.6; off += 0.55) {
+        const [x, z] = P(d + ((off * 13) % 0.4), off);
+        const k = x * 2.7 + z * 1.9;
+        ixora.push(shrubClump(x, 0.28, z, 0.65 + (Math.sin(k) * 0.5 + 0.5) * 0.25, 0.95 + (Math.cos(k * 1.7) * 0.5 + 0.5) * 0.4, k, Math.sin(k * 3.1) > -0.6));
+      }
+  }
+  if (ixora.length) {
+    const im = new THREE.Mesh(mergeShrubs(ixora, false)!, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
+    ixora.forEach((g) => g.dispose());
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.name = 'jinrikishaIxora';
+    root.add(im);
+  }
+  // Jinrikisha: footpath band round the building (concrete slabs, granite kerb), yellow tactile
+  // strip at the apex crossing, a heritage lamp post on the corner
+  {
+    const r = JINRIKISHA;
+    const outer = offsetRing(r, 5.6);
+    const sh = new THREE.Shape(outer.map(([x, z]) => new THREE.Vector2(x, -z)));
+    sh.holes.push(new THREE.Path(r.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const g = new THREE.ShapeGeometry(sh);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 0.152, 0);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.0, uv.getY(i) / 2.0);
+    B.cPave.add(g);
+    prismWalls(B.granite, outer, 0, 0.152, 2.4, 2.4);
+    const tip = r[5];
+    const [ccx, ccz] = centroid(r);
+    const dl = Math.hypot(tip[0] - ccx, tip[1] - ccz);
+    const ex = (tip[0] - ccx) / dl, ez = (tip[1] - ccz) / dl;
+    const cx = tip[0] + ex * 4.6, cz = tip[1] + ez * 4.6;
+    box(B.cTactile, 3.0, 0.01, 0.6, cx, 0.158, cz, Math.atan2(-ex, -ez));
+    // lamp post: tapered green-black pole, swan-neck arm, lantern head
+    const lx = tip[0] + ex * 4.0 - ez * 3.2, lz = tip[1] + ez * 4.0 + ex * 3.2;
+    cyl(B.steel, 0.07, 0.12, 6.2, lx, 3.25, lz, 10);
+    cyl(B.steel, 0.16, 0.18, 0.6, lx, 0.45, lz, 10);
+    beam(B.steel, lx, lz, lx + ex * 0.9, lz + ez * 0.9, 0.06, 0.06, 6.2);
+    cyl(B.steel, 0.18, 0.1, 0.35, lx + ex * 0.9, 5.95, lz + ez * 0.9, 8);
+    cyl(B.cLight, 0.13, 0.13, 0.25, lx + ex * 0.9, 5.72, lz + ez * 0.9, 8);
+    opts.collide([[lx - 0.2, lz - 0.2], [lx + 0.2, lz - 0.2], [lx + 0.2, lz + 0.2], [lx - 0.2, lz + 0.2]]);
   }
   // Maxwell Chambers: mature rain trees in the verge along Maxwell Rd
   for (const ei of [3, 7, 8]) {
@@ -2194,6 +2261,11 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     for (const [x, z, sc] of pk.trees) {
       tree(x, z, wooded ? sc * 1.55 : sc, wooded && Math.round(x * 7 + z) % 3 === 0 ? 1 : 0);
       if (wooded) {
+        // denser canopy: two smaller companions tucked in beside each surveyed tree
+        for (const k of [0, 1]) {
+          const a = x * 0.37 + z * 0.11 + k * 3.1;
+          tree(x + Math.cos(a) * 3.2, z + Math.sin(a) * 3.2, sc * (1.0 + k * 0.15), k);
+        }
         // understorey: a ring of leafy shrub clumps round each trunk, as on the hillside
         for (let k = 0; k < 6; k++) {
           const a = k * 1.05 + x;

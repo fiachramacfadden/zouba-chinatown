@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 /** ~270 px at 1280x800, ~340 px at 1920x1080. */
 function autoSize() {
   const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-  return Math.round(Math.max(180, Math.min(360, 270 * Math.pow(s, 0.8))));
+  return Math.round(Math.max(150, Math.min(220, 172 * Math.pow(s, 0.6))));
 }
 import { HudTelemetry } from '../game/GameEngine';
 import { CHINATOWN_SPOTS, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, gpsToLocalXZ } from '../game/chinatownGps';

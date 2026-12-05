@@ -359,13 +359,74 @@ export const FAST_TRAVEL_DESTINATIONS: FastTravelDestination[] = [
   { name: 'Boat Quay & Singapore River', cn: '驳船码头 · 新加坡河', lat: 1.2862, lng: 103.8495, yaw: -1.1 },
 ];
 
+/** Chinese names of the real streets in the OSM road set. */
+const STREET_CN: Record<string, string> = {
+  'South Bridge Road': '桥南路', 'New Bridge Road': '新桥路', 'Smith Street': '史密斯街', 'Pagoda Street': '宝塔街',
+  'Temple Street': '登婆街', 'Trengganu Street': '丁加奴街', 'Sago Street': '硕莪街', 'Sago Lane': '硕莪巷',
+  'Mosque Street': '摩士街', 'Neil Road': '尼路', 'Maxwell Road': '麦士威路', 'Upper Cross Street': '克罗士街',
+  'Cross Street': '克罗士街', 'Club Street': '总会街', 'Ann Siang Road': '安祥路', 'Ann Siang Hill': '安祥山',
+  'Telok Ayer Street': '直落亚逸街', 'Kreta Ayer Road': '牛车水路', 'Kreta Ayer Square': '牛车水广场',
+  'Eu Tong Sen Street': '余东旋街', 'Keong Saik Road': '恭锡路', 'Tanjong Pagar Road': '丹戎巴葛路', 'Amoy Street': '厦门街',
+  'China Street': '中国街', 'Duxton Hill': '达士敦山', 'Duxton Road': '达士敦路', 'Erskine Road': '厄士金路',
+  'Boon Tat Street': '文达街', 'Banda Street': '万达街', 'Hokien Street': '福建街', 'Upper Hokien Street': '福建街',
+  'Chin Chew Street': '真珠街', 'Pickering Street': '必麒麟街', 'Upper Pickering Street': '必麒麟街', 'Cecil Street': '丝丝街',
+  'Peck Seah Street': '柏城街', 'Craig Road': '克力路', 'Teck Lim Road': '德林路', 'Jiak Chuan Road': '若泉路',
+  'Park Crescent': '柏龄弯', 'McCallum Street': '麦加林街', 'Stanley Street': '史丹利街', 'Mohamed Ali Lane': '穆罕默德阿里巷',
+  'Gemmill Lane': '吉米尔巷', 'Cook Street': '库克街', 'Spring Street': '春街', 'Tras Street': '道拉实街',
+  'Pekin Street': '北京街', 'Nankin Street': '南京街', 'George Street': '佐治街', 'Kadayanallur Street': '卡达亚纳鲁街',
+};
+
+type Street = { n: string; p: [number, number][]; w: number };
+let streets: Street[] | null = null;
+let streetsLoading = false;
+function loadStreets() {
+  if (streetsLoading) return;
+  streetsLoading = true;
+  fetch('/data/chinatown_real.json')
+    .then((r) => r.json())
+    .then((d: { roads?: { n?: string; p: [number, number][]; w?: number }[] }) => {
+      streets = (d.roads || []).filter((r) => r.n && r.p?.length > 1).map((r) => ({ n: r.n!, p: r.p, w: r.w || 8 }));
+    })
+    .catch(() => {
+      streetsLoading = false;
+    });
+}
+
+/** The named real street whose edge is nearest (x, z), within `max` metres; null until the road data loads. */
+export function nearestStreet(x: number, z: number, max = 22): string | null {
+  if (!streets) {
+    loadStreets();
+    return null;
+  }
+  let best: string | null = null;
+  let bestD = max;
+  for (const s of streets) {
+    for (let i = 1; i < s.p.length; i++) {
+      const [ax, az] = s.p[i - 1];
+      const [bx, bz] = s.p[i];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const L = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L));
+      const d = Math.hypot(x - (ax + vx * t), z - (az + vz * t)) - s.w / 2;
+      if (d < bestD) {
+        bestD = d;
+        best = s.n;
+      }
+    }
+  }
+  return best;
+}
+
 export function getChinatownZone(lat: number, lng: number): { en: string; cn: string } {
   const { x, z } = gpsToLocalXZ(lat, lng);
   const m = worldToMaxwellLocalXZ(x, z);
   if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 46) return { en: 'Maxwell Food Centre', cn: '麦士威熟食中心' };
-  if (Math.hypot(x - 15, z - 52) < 48) return { en: 'Buddha Tooth Relic Temple', cn: '新加坡佛牙寺 · 桥南路' };
-  if (Math.hypot(x - -92, z - 188) < 42) return { en: 'Sri Mariamman · Pagoda St', cn: '马里安曼兴都庙 · 宝塔街' };
-  if (Math.hypot(x - -122, z - 242) < 45) return { en: 'Jamae Mosque · Mosque St', cn: '詹美回教堂 · 摩士街' };
+  if (Math.hypot(x - 15, z - 52) < 30) return { en: 'Buddha Tooth Relic Temple', cn: '新加坡佛牙寺 · 桥南路' };
+  if (Math.hypot(x - -92, z - 188) < 22) return { en: 'Sri Mariamman Temple', cn: '马里安曼兴都庙' };
+  if (Math.hypot(x - -122, z - 242) < 22) return { en: 'Jamae Mosque', cn: '詹美回教堂' };
+  const st = nearestStreet(x, z);
+  if (st) return { en: st, cn: STREET_CN[st] ? `牛车水 · ${STREET_CN[st]}` : '新加坡 · 牛车水' };
   if (z > 480) return { en: 'Boat Quay · Singapore River', cn: '驳船码头 · 新加坡河' };
   if (z < -15) return { en: 'Neil Rd · Maxwell Rd', cn: '尼路 · 麦士威路' };
   return { en: 'South Bridge Road', cn: '新加坡 · 牛车水桥南路' };
