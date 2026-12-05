@@ -8,6 +8,10 @@ Record at 1280×800 or larger. Open the live URL and wait about 10 seconds for t
 *On screen:* you're standing on South Bridge Road with real Chinatown behind you. Start walking.
 > "If you live in Singapore and want to speak Mandarin with your hawker auntie, ZǒuBa drops you into the real Chinatown, built from Google's 3D map, and you learn by talking out loud."
 
+**0:12–0:30 · Your Mandarin is your controller**
+*On screen:* the game opens frozen. Press W and nothing happens. Hold **Space** and say **走**. The meter fills past 70%, **SUCCESS** appears, and you can walk.
+> "You can't even move until you speak. Gemini scores my 走, and I need 70% or better. Below that, I say it again."
+
 **0:12–0:35 · It's the real place**
 *On screen:* walk past the shophouses and turn toward the Buddha Tooth Relic Temple. Press **Tab** → Fast travel → **Maxwell Food Centre Front Steps**, then walk up the steps into the hall.
 > "These are the real streets, from Google Photorealistic 3D Tiles. Maxwell Food Centre is hand-built so you can walk inside: the queue at Tian Tian, uncles at the tables, the fans."
