@@ -6,6 +6,7 @@ import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
+import { buildRoadGreenery } from './greenery';
 import { buildLandmarks, isLandmarkSite } from './landmarks';
 
 import {
@@ -366,8 +367,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // ============================================================================
   // 1. LASER-SCANNED 1K CC0 PBR MATERIALS (DIFFUSE + NORMAL + ROUGHNESS!)
   // ============================================================================
-  const asphaltDiff = loadTex(loader, '/textures/pbr/asphalt_diffuse.jpg', true, 1, 1);
-  const asphaltNor = loadTex(loader, '/textures/pbr/asphalt_nor_gl.jpg', false, 1, 1);
+  const asphaltDiff = loadTex(loader, '/textures/pbr/asphalt_sg_diffuse.jpg', true, 1, 1);
+  const asphaltNor = loadTex(loader, '/textures/pbr/asphalt_sg_nor_gl.jpg', false, 1, 1);
   const asphaltRough = loadTex(loader, '/textures/pbr/asphalt_rough.jpg', false, 1, 1);
 
 
@@ -1179,7 +1180,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
       // --- STEP D: AUTHENTIC SINGAPORE STREETLAMPS (BOTH LTA GALVANIZED LED & CHINATOWN HANGING CARRIAGE LANTERN!) ---
       const galvSteelMat = new THREE.MeshStandardMaterial({ color: '#9ca3af', metalness: 0.76, roughness: 0.3 });
-      const bronzeLampMat = new THREE.MeshStandardMaterial({ color: '#27241f', metalness: 0.65, roughness: 0.36 });
+      // Street View: the heritage lamps along South Bridge Rd are painted mid-grey, not black
+      const bronzeLampMat = new THREE.MeshStandardMaterial({ color: '#6c7075', metalness: 0.45, roughness: 0.42 });
 
       const hazardCanvas = document.createElement('canvas');
       hazardCanvas.width = 64;
@@ -1204,6 +1206,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       });
 
       // Helper 1: Authentic Singapore LTA Tapered Galvanized-Steel Cobra-Head LED Streetlamp (01_maxwell_front.jpg left!)
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const spawnLtaCobraLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
         lg.position.set(x, 0.12, z);
@@ -1303,11 +1306,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           const lz = s.z + nz * side * 6.45;
           const faceRoad = s.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
           // South of Buddha Tooth / Maxwell Y-junction uses modern LTA galvanized cobra-heads; Chinatown shophouse spine uses heritage hanging carriage lamps!
-          if (lz < 18) {
-            spawnLtaCobraLamp(lx, lz, faceRoad);
-          } else {
-            spawnChinatownCarriageLamp(lx, lz, faceRoad);
-          }
+          // Street View shows the same grey swan-neck lantern posts right down to Maxwell Rd
+          spawnChinatownCarriageLamp(lx, lz, faceRoad);
         }
       }
 
@@ -1366,6 +1366,22 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         [-92.0, 122.0, 1.1],
       ];
       treePlacements.forEach(([tx, tz, sc], i) => spawnPhotorealisticAngsanaTree(tx, tz, sc, i + 1));
+
+      // Continuous rain-tree planting and kerbed median planters along the main roads (greenery.ts)
+      {
+        const green = buildRoadGreenery(scene, {
+          roads: data.roads,
+          onCarriageway: street.onCarriageway,
+          insideBuilding,
+          leafMat: realLeafMat,
+          barkMat: realBarkMat,
+          avoid: [[-22.0, -18.5], ...treePlacements.map(([tx, tz]) => [tx, tz] as [number, number])],
+          busStops: data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
+          radius: PLAIN_RADIUS + 60,
+        });
+        for (const ring of green.rings) registerBuildingPoly(ring);
+        for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35 });
+      }
 
       // Dark-Green Cast-Iron Singapore Pedestrian Railings + Green NEA Litter Bins + Red Fire Hydrants (02_south_bridge_ne.jpg!)
       const darkGreenIron = new THREE.MeshStandardMaterial({ color: '#143824', metalness: 0.5, roughness: 0.45 });

@@ -37,6 +37,12 @@ const MARIAMMAN: Ring = [[-57.91, 197.35], [-57.91, 198.05], [-58.11, 198.73], [
 const JAMAE: Ring = [[-68.83, 238.47], [-74.37, 262.06], [-74.75, 263.71], [-100.3, 257.62], [-94.63, 261.63], [-97.08, 265.99], [-109.33, 259.78], [-108.32, 256.2], [-119.72, 253.78], [-118.07, 245.31], [-125.1, 243.44], [-131.45, 239.91], [-134.61, 238.15], [-133.16, 235.59], [-131.69, 232.97], [-128.53, 234.73], [-116.52, 236.95], [-114.86, 227.72], [-105.48, 229.68], [-94.59, 231.96], [-90.18, 233.21], [-89.8, 231.35], [-94.13, 229.79], [-92.26, 220.54], [-84.95, 221.52], [-82.42, 223.05], [-84.34, 234.77]];
 // Maxwell Chambers (28-32 Maxwell Rd, the 1929-32 former Traffic Police and Customs blocks)
 const MAXWELL_CHAMBERS: Ring = [[-157.3, -373.7], [-163.4, -370.4], [-173.7, -362.0], [-174.9, -356.1], [-137.0, -308.4], [-134.3, -310.4], [-128.3, -302.1], [-130.1, -300.4], [-103.2, -264.7], [-77.5, -230.7], [-70.4, -236.0], [-66.8, -255.9], [-67.3, -257.7], [-65.5, -259.4], [-102.5, -303.5], [-99.5, -306.3], [-109.8, -320.1], [-112.3, -317.9]];
+// Telok Ayer St: Thian Hock Keng block (temple + neighbours), Al-Abrar Mosque, Nagore Dargah,
+// Far East Square (game outlines from chinatown_real.json)
+const THK_BLOCK: Ring = [[-336.66, 35.26], [-340.34, 41.95], [-368.71, 26.52], [-354.57, 0.55], [-334.31, -36.64], [-313.73, -26.96], [-322.79, -5.97], [-302.76, 4.88], [-303.69, 7.01], [-305.46, 9.79], [-308.16, 14.67], [-310.24, 18.45], [-312.84, 23.18], [-314.99, 27.06], [-318.05, 32.63], [-321.16, 38.26], [-322.28, 40.29], [-323.46, 42.44]];
+const AL_ABRAR: Ring = [[-312.99, -86.83], [-290.21, -76.03], [-297.07, -61.84], [-319.91, -72.61]];
+const NAGORE: Ring = [[-385.23, 53.06], [-382.18, 47.65], [-379.25, 42.45], [-360.41, 52.92], [-366.38, 63.54]];
+const FAR_EAST_SQ: Ring = [[-368.61, 244.69], [-364.58, 237.8], [-375.25, 230.98], [-386.67, 222.01], [-399.06, 208.6], [-393.83, 199.33], [-403.83, 194.21], [-394.13, 178.2], [-345.77, 204.88], [-330.47, 213.78], [-333.31, 218.53], [-329.73, 220.75], [-345.55, 248.69], [-350.1, 246.1], [-354.21, 253.37]];
 const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
 const LAWN: Ring = [
   [-66.3, -58.2], [-59.1, -50.7], [-72.1, -39.1], [-63.4, -30.5], [-57.2, -36.2], [-44.0, -23.4],
@@ -67,7 +73,7 @@ const PARKS: { ring: Ring; grass: boolean; trees: [number, number, number][] }[]
 ];
 
 /** Building footprints rebuilt here: the tile mask clips the photogrammetry inside them. */
-export const LANDMARK_FOOTPRINTS: Ring[] = [EXIT2, EXIT1, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA, MARIAMMAN, JAMAE, MAXWELL_CHAMBERS];
+export const LANDMARK_FOOTPRINTS: Ring[] = [EXIT2, EXIT1, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA, MARIAMMAN, JAMAE, MAXWELL_CHAMBERS, THK_BLOCK, AL_ABRAR, NAGORE, FAR_EAST_SQ];
 
 // OSM building centroids (as stored in chinatown_real.json) that these landmarks replace, so the
 // shophouse / plain-building layers and the kept-tile set leave them alone.
@@ -81,6 +87,10 @@ const SITE_CENTRES: [number, number][] = [
   [-76.56, 188.07], // Sri Mariamman Temple (hero outline centre)
   [-96.85, 244.44], // Masjid Jamae (Chulia) (hero outline centre)
   [-117.9, -304.1], // Maxwell Chambers
+  [-334.6, 7.6], // Thian Hock Keng block
+  [-305.1, -74.3], // Masjid Al-Abrar
+  [-372.8, 53.0], // Nagore Dargah
+  [-365.9, 215.2], // Far East Square
 ];
 const disabled = () => typeof window !== 'undefined' && !!(window as any).__zbTune?.noLandmarks;
 export function isLandmarkSite(cx: number, cz: number): boolean {
@@ -483,6 +493,126 @@ const mintWallTex = () =>
     c.fillStyle = 'rgba(255,255,255,0.4)';
     c.fillRect(0, 0, 4, 128);
   });
+// Thian Hock Keng front hall bay (4 m x 5 m): dark lacquered timber between red columns, gold
+// carved friezes, granite dado, a moon window with lattice
+const thkBayTex = () =>
+  canvasTex(256, 320, (c) => {
+    c.fillStyle = '#2a1714';
+    c.fillRect(0, 0, 256, 320);
+    c.fillStyle = '#b9b2a6';
+    c.fillRect(0, 260, 256, 60);
+    c.fillStyle = 'rgba(90,85,80,0.4)';
+    for (let x = 0; x < 256; x += 64) c.fillRect(x, 260, 2, 60);
+    c.fillStyle = '#8e1c18';
+    c.fillRect(0, 0, 22, 320);
+    c.fillRect(234, 0, 22, 320);
+    c.fillStyle = '#c9a045';
+    c.fillRect(22, 18, 212, 14);
+    c.fillRect(22, 46, 212, 6);
+    c.fillStyle = '#7a5a2a';
+    for (let x = 26; x < 230; x += 12) c.fillRect(x, 33, 8, 12);
+    c.strokeStyle = '#c9a045';
+    c.lineWidth = 8;
+    c.beginPath(); c.arc(128, 150, 62, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#1a0f0c';
+    c.beginPath(); c.arc(128, 150, 58, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#8a6a3a';
+    c.lineWidth = 3;
+    for (let k = -50; k <= 50; k += 14) { c.beginPath(); c.moveTo(128 + k, 92); c.lineTo(128 + k, 208); c.stroke(); c.beginPath(); c.moveTo(70, 150 + k); c.lineTo(186, 150 + k); c.stroke(); }
+  });
+// Central doors: red leaves with painted door gods, gold studs, granite threshold, name board
+const thkDoorTex = () =>
+  canvasTex(256, 320, (c) => {
+    c.fillStyle = '#2a1714';
+    c.fillRect(0, 0, 256, 320);
+    c.fillStyle = '#b9b2a6';
+    c.fillRect(0, 290, 256, 30);
+    c.fillStyle = '#1b1b1b';
+    c.fillRect(48, 6, 160, 40);
+    c.fillStyle = '#d8b050';
+    c.font = 'bold 30px "PingFang SC","Heiti SC",sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('天福宫', 128, 27);
+    c.fillStyle = '#9b1d16';
+    c.fillRect(30, 60, 96, 230);
+    c.fillRect(130, 60, 96, 230);
+    const god = (x: number, robe: string) => {
+      c.fillStyle = robe;
+      c.fillRect(x + 20, 120, 56, 130);
+      c.fillStyle = '#e8c9a0';
+      c.beginPath(); c.arc(x + 48, 104, 16, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1a1a1a';
+      c.fillRect(x + 32, 82, 32, 10);
+      c.fillStyle = '#d8a630';
+      c.fillRect(x + 20, 160, 56, 8);
+      c.fillStyle = '#2c6a5a';
+      c.fillRect(x + 8, 140, 12, 80);
+      c.fillRect(x + 76, 140, 12, 80);
+    };
+    god(30, '#1f4f7a');
+    god(130, '#6a2a6a');
+    c.fillStyle = '#d8a630';
+    for (let y = 70; y < 285; y += 22) { c.fillRect(34, y, 4, 4); c.fillRect(218, y, 4, 4); }
+  });
+// Al-Abrar Mosque facade bay (3.2 m x 8 m): cream, ground-floor arch, upper arched window, white
+// balustraded parapet
+const abrarBayTex = () =>
+  canvasTex(128, 320, (c) => {
+    c.fillStyle = '#efe3c4';
+    c.fillRect(0, 0, 128, 320);
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, 128, 40);
+    c.fillStyle = '#d8c9a2';
+    for (let x = 6; x < 128; x += 12) c.fillRect(x, 10, 6, 26);
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 150, 128, 12);
+    c.fillStyle = '#3a3a34';
+    c.beginPath(); c.moveTo(24, 320); c.lineTo(24, 228); c.arc(64, 228, 40, Math.PI, 0); c.lineTo(104, 320); c.fill();
+    c.fillStyle = '#5a7a6a';
+    c.beginPath(); c.moveTo(40, 136); c.lineTo(40, 86); c.arc(64, 86, 24, Math.PI, 0); c.lineTo(88, 136); c.fill();
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 40, 8, 280);
+    c.fillRect(120, 40, 8, 280);
+  });
+// Nagore Dargah facade bay (3 m x 8 m): salmon-pink render, white pilasters, arched windows,
+// pierced parapet
+const nagoreBayTex = () =>
+  canvasTex(128, 320, (c) => {
+    c.fillStyle = '#e8c3ae';
+    c.fillRect(0, 0, 128, 320);
+    c.fillStyle = '#f6efe6';
+    c.fillRect(0, 0, 128, 44);
+    c.fillStyle = '#c99c86';
+    for (let x = 8; x < 128; x += 16) { c.beginPath(); c.arc(x + 4, 22, 5, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#f6efe6';
+    c.fillRect(0, 44, 10, 276);
+    c.fillRect(118, 44, 10, 276);
+    c.fillRect(0, 160, 128, 10);
+    for (const [y0, y1] of [[200, 300], [70, 145]] as [number, number][]) {
+      c.fillStyle = '#f6efe6';
+      c.beginPath(); c.moveTo(30, y1 + 4); c.lineTo(30, y0); c.arc(64, y0, 34, Math.PI, 0); c.lineTo(98, y1 + 4); c.fill();
+      c.fillStyle = '#4a3a34';
+      c.beginPath(); c.moveTo(38, y1); c.lineTo(38, y0); c.arc(64, y0, 26, Math.PI, 0); c.lineTo(90, y1); c.fill();
+    }
+  });
+// Far East Square: green glass louvre skin (one repeat = 3 m x 3 m)
+const fesGlassTex = () =>
+  canvasTex(128, 128, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#5fa79a');
+    g.addColorStop(1, '#2f6f68');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 10) {
+      c.fillStyle = 'rgba(210,240,230,0.35)';
+      c.fillRect(0, y, 128, 3);
+      c.fillStyle = 'rgba(20,50,45,0.35)';
+      c.fillRect(0, y + 7, 128, 2);
+    }
+    c.fillStyle = '#3d4a48';
+    c.fillRect(0, 0, 4, 128);
+  });
 // Vertical garden: ferns and creepers on a trellis (one repeat = 2 m)
 const greenWallTex = () =>
   canvasTex(256, 256, (c) => {
@@ -675,6 +805,15 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     mosqueGate: new Bucket(),
     mosqueGreen: new Bucket(),
     concrete: new Bucket(),
+    thkBay: new Bucket(),
+    thkDoor: new Bucket(),
+    thkRed: new Bucket(),
+    thkGreen: new Bucket(),
+    thkTile: new Bucket(),
+    teal: new Bucket(),
+    abrar: new Bucket(),
+    nagore: new Bucket(),
+    fesGlass: new Bucket(),
     tiles: new Bucket(),
     domeGreen: new Bucket(),
     mint: new Bucket(),
@@ -716,6 +855,15 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     mosqueGate: new THREE.MeshStandardMaterial({ map: mosqueGateTex(), roughness: 0.8 }),
     mosqueGreen: new THREE.MeshStandardMaterial({ color: '#2f7d4a', roughness: 0.6 }),
     concrete: new THREE.MeshStandardMaterial({ map: tGranite, color: '#a9aeae', roughness: 0.85 }),
+    thkBay: new THREE.MeshStandardMaterial({ map: thkBayTex(), roughness: 0.6 }),
+    thkDoor: new THREE.MeshStandardMaterial({ map: thkDoorTex(), roughness: 0.6 }),
+    thkRed: new THREE.MeshStandardMaterial({ color: '#8e1c18', roughness: 0.55 }),
+    thkGreen: new THREE.MeshStandardMaterial({ color: '#3b7a55', roughness: 0.35, metalness: 0.1 }),
+    thkTile: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), color: '#c9a58a', roughness: 0.6, side: THREE.DoubleSide }),
+    teal: new THREE.MeshStandardMaterial({ color: '#2c8c8c', roughness: 0.4 }),
+    abrar: new THREE.MeshStandardMaterial({ map: abrarBayTex(), roughness: 0.8 }),
+    nagore: new THREE.MeshStandardMaterial({ map: nagoreBayTex(), roughness: 0.8 }),
+    fesGlass: new THREE.MeshStandardMaterial({ map: fesGlassTex(), roughness: 0.2, metalness: 0.3 }),
     tiles: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), roughness: 0.75, side: THREE.DoubleSide }),
     domeGreen: new THREE.MeshStandardMaterial({ color: '#86b9a0', roughness: 0.45, metalness: 0.15 }),
     mint: new THREE.MeshStandardMaterial({ color: '#a8d8bd', roughness: 0.75 }),
@@ -1104,6 +1252,268 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     for (let d = 6; d < L - 4; d += 14) {
       const t = d / L;
       tree(a0[0] + (a1[0] - a0[0]) * t + n[0] * 5.5, a0[1] + (a1[1] - a0[1]) * t + n[1] * 5.5, 1.5);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Thian Hock Keng (Telok Ayer St): Hokkien temple on a granite plinth. Front hall with a raised
+  // centre bay, lacquered timber and moon windows, door-god doors, stone lions; main hall behind a
+  // courtyard; glazed-edged clay roofs with curved swallowtail ridges, dragons and figurines.
+  // The rest of the OSM block (white three-storey on the north, shophouse and clan house on the
+  // south) is filled with plain rendered blocks so nothing is left empty.
+  {
+    footprints.push(THK_BLOCK);
+    const C0: [number, number] = [-355.5, 2.0];
+    const U: [number, number] = [-0.478, 0.878]; // along Telok Ayer St, south -> north
+    const W: [number, number] = [0.878, 0.478]; // inward, away from the street
+    const FORE = 6.0; // granite forecourt with bollards between the kerb and the steps
+    const C: [number, number] = [C0[0] + W[0] * FORE, C0[1] + W[1] * FORE];
+    const L = (sAl: number, d: number): [number, number] => [C[0] + U[0] * sAl + W[0] * d, C[1] + U[1] * sAl + W[1] * d];
+    const rect = (s0: number, s1: number, d0: number, d1: number): Ring => [L(s0, d0), L(s1, d0), L(s1, d1), L(s0, d1)];
+    const rotU = -Math.atan2(U[1], U[0]); // box local x along U
+    const V3 = (sAl: number, d: number, y: number) => { const [x, z] = L(sAl, d); return new THREE.Vector3(x, y, z); };
+    // gable roof over s0..s1, d0..d1; eaves at y0, ridge at y1 (ridge along s)
+    const gable = (s0: number, s1: number, d0: number, d1: number, y0: number, y1: number) => {
+      const o = 0.9;
+      const dm = (d0 + d1) / 2;
+      const run = (d1 - d0) / 2 + o;
+      const slope = Math.hypot(run, y1 - y0);
+      for (const [da, sign] of [[d0 - o, -1], [d1 + o, 1]] as [number, number][]) {
+        const n = new THREE.Vector3(W[0] * sign * (y1 - y0), run, W[1] * sign * (y1 - y0)).normalize();
+        quad(B.thkTile, [V3(s0 - o, da, y0), V3(s1 + o, da, y0), V3(s1 + o, dm, y1), V3(s0 - o, dm, y1)],
+          [[0, 0], [(s1 - s0 + 2 * o) / 3.4, 0], [(s1 - s0 + 2 * o) / 3.4, slope / 3.4], [0, slope / 3.4]], n);
+        // green glazed eave band
+        box(B.thkGreen, s1 - s0 + 2 * o, 0.16, 0.45, ...((): [number, number, number] => { const [x, z] = L((s0 + s1) / 2, da + sign * 0.1); return [x, y0 + 0.05, z]; })(), rotU);
+      }
+      // gable ends
+      for (const sv of [s0 - o, s1 + o]) {
+        const n = new THREE.Vector3(U[0] * Math.sign(sv - (s0 + s1) / 2), 0, U[1] * Math.sign(sv - (s0 + s1) / 2));
+        const g = new THREE.BufferGeometry();
+        const a = V3(sv, d0 - o, y0), b = V3(sv, d1 + o, y0), t = V3(sv, dm, y1);
+        g.setFromPoints([a, b, t]);
+        g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
+        g.computeVertexNormals();
+        if (g.attributes.normal.getX(0) * n.x + g.attributes.normal.getZ(0) * n.z < 0) { g.setFromPoints([a, t, b]); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0.5, 1, 1, 0], 2)); g.computeVertexNormals(); }
+        B.thkRed.add(g);
+      }
+      // ridge: straight in the middle, sweeping up into forked swallowtails at both ends
+      const half = (s1 - s0) / 2 + o;
+      const mid = (s0 + s1) / 2;
+      for (let k = 0; k <= 24; k++) {
+        const sv = mid - half + (2 * half * k) / 24;
+        const f = Math.abs(sv - mid) / half;
+        const lift = Math.pow(f, 5) * 1.3;
+        const [x, z] = L(sv, dm);
+        box(B.plaster, (2 * half) / 24 + 0.08, 0.38, 0.38, x, y1 + 0.2 + lift, z, rotU);
+      }
+      for (const sg of [-1, 1]) {
+        const [x, z] = L(mid + sg * (half + 0.3), dm);
+        for (const fork of [-1, 1]) {
+          const g = new THREE.BoxGeometry(1.4, 0.16, 0.16);
+          g.rotateZ(sg * 0.7);
+          g.rotateY(rotU + fork * 0.35 * sg);
+          g.translate(x, y1 + 1.75, z);
+          B.plaster.add(g);
+        }
+      }
+      // twin dragons facing a flaming pearl at the ridge centre, figurines along the ridge
+      const [px, pz] = L(mid, dm);
+      const pearl = new THREE.SphereGeometry(0.3, 10, 8);
+      pearl.translate(px, y1 + 1.05, pz);
+      B.gold.add(pearl);
+      for (const sg of [-1, 1]) {
+        for (let k = 0; k < 6; k++) {
+          const [x, z] = L(mid + sg * (0.7 + k * 0.38), dm);
+          const g = new THREE.SphereGeometry(0.2 - k * 0.015, 7, 5);
+          g.translate(x, y1 + 0.75 + Math.sin(k * 1.3) * 0.22, z);
+          B.thkGreen.add(g);
+        }
+        const [hx, hz] = L(mid + sg * 0.55, dm);
+        box(B.gold, 0.35, 0.3, 0.3, hx, y1 + 0.85, hz, rotU);
+        for (let k = 1; k <= 3; k++) {
+          const [fx, fz] = L(mid + sg * (half * (0.25 + k * 0.17)), dm);
+          box(k % 2 ? B.teal : B.gold, 0.22, 0.5, 0.22, fx, y1 + 0.7, fz, rotU);
+        }
+      }
+    };
+    // granite plinth + steps
+    const plinth = rect(-17, 17, -0.5, 40);
+    prismWalls(B.granite, plinth, GROUND, 0.75, 2.4, 2.4);
+    cap(B.granite, plinth, 0.75, true, 2.4);
+    for (let k = 0; k < 3; k++) {
+      const st = rect(-5, 5, -0.5 - 0.4 * (k + 1), -0.5);
+      cap(B.granite, st, 0.75 - 0.2 * (k + 1), true, 2.4);
+      prismWalls(B.granite, st, GROUND, 0.75 - 0.2 * (k + 1), 2.4, 2.4);
+    }
+    // front hall: centre bay (doors) + side bays (moon windows), flanking lower wings
+    const bayWall = (s0: number, s1: number, d0: number, d1: number, h: number, front: Bucket) => {
+      const r = rect(s0, s1, d0, d1);
+      wall(front, r[0], r[1], 0.75, h, [-W[0], -W[1]], 4, h - 0.75 + 0.75, 0);
+      wall(B.thkRed, r[1], r[2], 0.75, h, [U[0], U[1]], 1, 1);
+      wall(B.thkRed, r[2], r[3], 0.75, h, [W[0], W[1]], 1, 1);
+      wall(B.thkRed, r[3], r[0], 0.75, h, [-U[0], -U[1]], 1, 1);
+      opts.collide(r);
+    };
+    // centre door bay: one texture across 6 m
+    {
+      const r = rect(-3, 3, 1.5, 12);
+      quad(B.thkDoor, [V3(-3, 1.5, 0.75), V3(3, 1.5, 0.75), V3(3, 1.5, 5.6), V3(-3, 1.5, 5.6)], [[0, 0], [1, 0], [1, 1], [0, 1]], new THREE.Vector3(-W[0], 0, -W[1]));
+      wall(B.thkRed, r[1], r[2], 0.75, 5.6, [U[0], U[1]], 1, 1);
+      wall(B.thkRed, r[3], r[0], 0.75, 5.6, [-U[0], -U[1]], 1, 1);
+      opts.collide(rect(-3, 3, 2.0, 12));
+    }
+    bayWall(-11, -3, 1.5, 12, 5.0, B.thkBay);
+    bayWall(3, 11, 1.5, 12, 5.0, B.thkBay);
+    bayWall(-17, -11, 2.5, 11, 4.2, B.thkBay);
+    bayWall(11, 17, 2.5, 11, 4.2, B.thkBay);
+    // verandah columns along the front
+    for (let sv = -10.5; sv <= 10.5; sv += 3.5) {
+      const [x, z] = L(sv, 0.4);
+      cyl(B.granite, 0.22, 0.25, 5.0, x, 3.25, z, 10);
+      opts.collide([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]]);
+    }
+    gable(-5, 5, -0.2, 12.5, 6.0, 8.6);
+    gable(-11.5, -5.2, 0.2, 12.2, 5.3, 7.4);
+    gable(5.2, 11.5, 0.2, 12.2, 5.3, 7.4);
+    gable(-17, -11.6, 1.6, 11.6, 4.5, 6.2);
+    gable(11.6, 17, 1.6, 11.6, 4.5, 6.2);
+    // red lanterns along the front eave
+    for (let sv = -9; sv <= 9; sv += 1.5) {
+      const [x, z] = L(sv, -0.2);
+      const g = new THREE.SphereGeometry(0.28, 8, 6);
+      g.scale(1, 0.85, 1);
+      g.translate(x, 4.7, z);
+      B.thkRed.add(g);
+    }
+    // stone lions either side of the steps
+    for (const sg of [-1, 1]) {
+      const [x, z] = L(sg * 4.3, -1.0);
+      box(B.granite, 0.9, 0.7, 0.9, x, GROUND + 0.35, z, rotU, 0);
+      box(B.granite, 0.7, 0.8, 0.6, x, GROUND + 1.1, z, rotU, 0);
+      const hd = new THREE.SphereGeometry(0.42, 10, 8);
+      hd.translate(x - W[0] * 0.15, GROUND + 1.8, z - W[1] * 0.15);
+      B.granite.add(hd);
+      opts.collide([[x - 0.6, z - 0.6], [x + 0.6, z - 0.6], [x + 0.6, z + 0.6], [x - 0.6, z + 0.6]]);
+    }
+    // main hall behind the courtyard, and the rear hall
+    bayWall(-12, 12, 16, 27, 6.0, B.thkBay);
+    gable(-12, 12, 16, 27, 6.4, 10.2);
+    gable(-6, 6, 16.5, 26.5, 8.8, 11.6);
+    bayWall(-14, 14, 30, 39.5, 5.2, B.thkBay);
+    gable(-14, 14, 30, 39.5, 5.6, 8.6);
+    // courtyard paving
+    cap(B.granite, rect(-12, 12, 12, 16), 0.77, true, 2.4);
+    // forecourt: granite slabs and a row of bollards along the kerb, green iron railing at the verandah
+    cap(B.granite, rect(-20, 20, -FORE, -0.6), GROUND + 0.012, true, 2.4);
+    for (let sv = -18; sv <= 18; sv += 2.4) {
+      const [x, z] = L(sv, -FORE + 0.6);
+      cyl(B.granite, 0.13, 0.15, 0.85, x, GROUND + 0.42, z, 10);
+    }
+    for (const [a0, a1] of [[-10.8, -5.3], [5.3, 10.8]] as [number, number][]) {
+      const [ax, az] = L(a0, 0.1), [bx, bz] = L(a1, 0.1);
+      beam(B.mosqueGreen, ax, az, bx, bz, 0.06, 0.06, 1.75);
+      for (let t = 0; t <= 1.0001; t += 0.08) cyl(B.mosqueGreen, 0.025, 0.025, 1.0, ax + (bx - ax) * t, 1.25, az + (bz - az) * t, 5);
+    }
+    // neighbours in the same OSM block
+    const plain = (r: Ring, h: number, bucket: Bucket, tv: number) => {
+      prismWalls(bucket, r, 0, h, 4, tv);
+      prismWalls(B.plaster, offsetRing(r, 0.15), h - 0.5, h, 1, 1);
+      cap(B.roof, r, h - 0.05, true, 4);
+      opts.collide(r);
+    };
+    plain(rect(17.5, 28.5, -FORE, 31 - FORE), 11.5, B.chambers, 17); // white three-storey on the north
+    plain(rect(-44, -18, -FORE, 22 - FORE), 10.0, B.chambers, 17); // shophouse + clan house frontage on the south
+  }
+
+  // Masjid Al-Abrar (Telok Ayer St): cream two-storey facade, arched colonnade, balustraded
+  // parapet, two slender white minarets at the front corners, clay hip roof behind
+  {
+    const r = AL_ABRAR;
+    footprints.push(r);
+    opts.collide(r);
+    prismWalls(B.abrar, r, 0, 8, 3.2, 8);
+    hipRoof(B.tiles, offsetRing(r, -0.6), 7.6, 3.0, 1.8);
+    for (const p of [r[3], r[0]]) {
+      const [cx, cz] = centroid(r);
+      const dl = Math.hypot(cx - p[0], cz - p[1]);
+      const x = p[0] + ((cx - p[0]) / dl) * 0.7, z = p[1] + ((cz - p[1]) / dl) * 0.7;
+      cyl(B.plaster, 0.55, 0.6, 12.5, x, 6.25, z, 8);
+      cyl(B.gold, 0.7, 0.7, 0.18, x, 8.2, z, 8);
+      cyl(B.plaster, 0.75, 0.75, 0.3, x, 12.6, z, 8);
+      const d = new THREE.SphereGeometry(0.55, 10, 8);
+      d.scale(1, 1.3, 1);
+      d.translate(x, 13.3, z);
+      B.plaster.add(d);
+      cyl(B.gold, 0.03, 0.04, 0.9, x, 14.4, z, 6);
+    }
+  }
+
+  // Nagore Dargah (Telok Ayer St): salmon-pink and white Indo-Islamic shrine, pierced parapet,
+  // tiered "wedding cake" minarets at the corners and small turrets along the parapet
+  {
+    const r = NAGORE;
+    footprints.push(r);
+    opts.collide(r);
+    prismWalls(B.nagore, r, 0, 8, 3, 8);
+    cap(B.plaster, r, 7.95, true, 2);
+    const minaret = (x: number, z: number, big: boolean) => {
+      const tiers = big ? 6 : 3;
+      let y = 0, rad = big ? 1.1 : 0.55;
+      for (let k = 0; k < tiers; k++) {
+        const h = k === 0 ? (big ? 7.5 : 8.2) : 1.6;
+        const g = new THREE.CylinderGeometry(rad, rad, h, 8);
+        g.translate(x, y + h / 2, z);
+        B.nagore.add(g);
+        y += h;
+        cyl(B.plaster, rad + 0.18, rad + 0.18, 0.25, x, y + 0.12, z, 8);
+        y += 0.25;
+        rad *= 0.88;
+      }
+      const d = new THREE.ConeGeometry(rad, 1.2, 8);
+      d.translate(x, y + 0.6, z);
+      B.plaster.add(d);
+    };
+    minaret(r[0][0], r[0][1], true);
+    minaret(r[2][0], r[2][1], true);
+    minaret(r[3][0], r[3][1], false);
+    minaret(r[4][0], r[4][1], false);
+    // small turrets along the street parapet
+    for (const [a, c] of [[r[0], r[1]], [r[1], r[2]]] as [[number, number], [number, number]][])
+      for (let t = 0.25; t < 1; t += 0.25) cyl(B.plaster, 0.22, 0.25, 1.6, a[0] + (c[0] - a[0]) * t, 8.8, a[1] + (c[1] - a[1]) * t, 8);
+  }
+
+  // Far East Square: Cross St frontage of green glass louvres over a colonnade of round columns
+  {
+    const r = FAR_EAST_SQ;
+    footprints.push(r);
+    const inner = offsetRing(r, -3.0);
+    opts.collide(inner);
+    prismWalls(B.glass, inner, 0, 5, 1.5, 5);
+    prismWalls(B.fesGlass, r, 5, 18, 3, 3);
+    cap(B.soffit, r, 5, false, 2);
+    prismWalls(B.white, offsetRing(r, 0.1), 18, 18.6, 1, 1);
+    cap(B.roof, r, 18.5, true, 4);
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], c = r[(i + 1) % r.length];
+      const Lr = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const n = edgeNormal(r, i);
+      const cnt = Math.max(1, Math.round(Lr / 6.5));
+      for (let k = 0; k < cnt; k++) {
+        const t = (k + 0.5) / cnt;
+        const x = a[0] + (c[0] - a[0]) * t - n[0] * 0.6, z = a[1] + (c[1] - a[1]) * t - n[1] * 0.6;
+        cyl(B.white, 0.35, 0.35, 5, x, 2.5, z, 12);
+        opts.collide([[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]]);
+      }
+    }
+    // street trees along Cross St (edges 7, 8)
+    for (const ei of [7, 8]) {
+      const a = r[ei], c = r[(ei + 1) % r.length];
+      const n = edgeNormal(r, ei);
+      const Lr = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      for (let d = 4; d < Lr - 3; d += 9) {
+        const t = d / Lr;
+        tree(a[0] + (c[0] - a[0]) * t + n[0] * 3.4, a[1] + (c[1] - a[1]) * t + n[1] * 3.4, 1.15);
+      }
     }
   }
 

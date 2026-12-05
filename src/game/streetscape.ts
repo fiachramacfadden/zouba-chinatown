@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { queueStaticCollider } from './busStop';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
 // kerbs, precast drain covers, tactile paving, zebra & signalised crossings.
@@ -533,9 +534,9 @@ export function buildStreetscape(
       new THREE.MeshStandardMaterial({
         map: textures.asphaltDiff,
         normalMap: textures.asphaltNor,
-        normalScale: new THREE.Vector2(0.9, 0.9),
+        normalScale: new THREE.Vector2(0.45, 0.45),
         roughnessMap: textures.asphaltRough,
-        color: '#8c9097',
+        color: '#dfe1e5',
         roughness: 0.84,
         metalness: 0.02,
       })
@@ -939,7 +940,7 @@ export function buildStreetscape(
     if (pg) {
       const m = new THREE.Mesh(
         pg,
-        new THREE.MeshStandardMaterial({ color: '#3b3d41', roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+        new THREE.MeshStandardMaterial({ color: '#6a6d72', roughness: 0.9, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       );
       m.receiveShadow = true;
       scene.add(m);
@@ -1008,6 +1009,7 @@ export function buildStreetscape(
           const cg = new THREE.BoxGeometry(1.0, 8.6, 1.0);
           cg.translate(cx, PAVE_Y + 4.3, cz);
           frame.push(cg);
+          queueStaticCollider(cx, cz, 0.62);
           // tree-like raking struts to the roof
           const top: [number, number, number] = [cx, PAVE_Y + 8.6, cz];
           const tx = (z1 - z0) / L, tz = -(x1 - x0) / L; // along-street unit (rotated normal)

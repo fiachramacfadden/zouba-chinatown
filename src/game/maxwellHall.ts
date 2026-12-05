@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
 import { createPalmFrondTexture } from './pbrTextures';
+import { queueStaticCollider } from './busStop';
 import {
   canvasTex,
   CN_FONT,
@@ -1513,6 +1514,15 @@ function buildMaxwellExterior(
 ) {
   const { orangeSteel, creamMat, plinthMat, F, yb, halfLen } = m;
   const r = rand(4242);
+  // world-space collider for a square post of half-width h at Maxwell-local (lx, lz)
+  const solid = (lx: number, lz: number, h: number) => {
+    const w = maxwellLocalToWorldXZ(lx, lz);
+    queueStaticCollider(w.x, w.z, h * 1.2);
+  };
+  // a solid local-axis rectangle, filled with overlapping post colliders
+  const solidRect = (x0: number, x1: number, z0: number, z1: number) => {
+    for (let x = x0 + 0.4; x <= x1 - 0.4 + 0.01; x += 0.7) for (let z = z0 + 0.4; z <= z1 - 0.4 + 0.01; z += 0.7) solid(x, z, 0.42);
+  };
 
   // ---- striped canvas blinds hanging under the side fascia ----
   {
@@ -1591,6 +1601,8 @@ function buildMaxwellExterior(
     const H = 4.6;
     const at = (u: number, y: number, n: number) => (axis === 'x' ? mat4(cx + u, y, cz + n * out) : mat4(cx + n * out, y, cz + u, 0, Math.PI / 2, 0));
     for (const u of [-span / 2, span / 2]) {
+      if (axis === 'x') solid(cx + u, cz, 0.48);
+      else solid(cx, cz + u, 0.48);
       B.add(plinthMat, new THREE.BoxGeometry(0.95, 1.35, 0.95), at(u, y0 + 0.675, 0));
       B.add(orangeSteel, new THREE.BoxGeometry(0.78, H - 1.35, 0.78), at(u, y0 + 1.35 + (H - 1.35) / 2, 0));
       B.add(creamMat, new THREE.BoxGeometry(1.02, 0.22, 1.02), at(u, y0 + H - 0.4, 0));
@@ -1646,6 +1658,7 @@ function buildMaxwellExterior(
   const fronds = createPalmFrondTexture();
   const frondMat = new THREE.MeshStandardMaterial({ map: fronds, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: '#cfe0b0' });
   const palm = (x: number, z: number, h: number) => {
+    solid(x, z, 0.2);
     const trunk = new THREE.CylinderGeometry(0.13, 0.19, h, 7);
     B.add(bark, trunk, mat4(x + 0, 0.3 + h / 2, z, (r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08));
     B.add(hedge, new THREE.CylinderGeometry(0.24, 0.16, 0.6, 7), mat4(x, 0.3 + h + 0.1, z));
@@ -1674,7 +1687,51 @@ function buildMaxwellExterior(
   };
   // Maxwell Rd side (local +x), either side of the side gateway
   planter(23.6, 30.5, -36, -6.5, 4);
-  planter(23.6, 30.5, 6.5, 36, 4);
+  planter(23.6, 30.5, 6.5, 12.5, 1);
+
+  // ---- north-end pavilions (toilet block and kiosk): cream plaster, orange corner
+  // pilasters and bargeboards, pale gabled roofs, green "Maxwell" board on the kiosk gable ----
+  {
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#d9d6cf', roughness: 0.6, side: THREE.DoubleSide });
+    const darkMat = new THREE.MeshStandardMaterial({ color: '#3a3430', roughness: 0.8 });
+    const pavilion = (x0: number, x1: number, z0: number, z1: number, h: number, sign: boolean) => {
+      const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      B.add(creamMat, new THREE.BoxGeometry(w, h, d), mat4(cx, h / 2, cz));
+      B.add(plinthMat, new THREE.BoxGeometry(w + 0.06, 0.45, d + 0.06), mat4(cx, 0.22, cz));
+      for (const px of [x0, x1]) for (const pz of [z0, z1]) B.add(orangeSteel, new THREE.BoxGeometry(0.4, h, 0.4), mat4(px, h / 2, pz));
+      // doorways / louvred openings on the long faces
+      for (let z = z0 + 1.4; z < z1 - 1.0; z += 2.4) {
+        B.add(darkMat, new THREE.BoxGeometry(w + 0.04, 2.2, 1.1), mat4(cx, 1.1 + 0.3, z));
+      }
+      // gable roof, ridge along local z, wide eaves
+      const rise = 1.6, half = w / 2 + 0.7;
+      const sl = Math.hypot(half, rise), ang = Math.atan2(rise, half);
+      for (const sx of [-1, 1]) {
+        B.add(roofMat, new THREE.BoxGeometry(sl, 0.1, d + 1.4), mat4(cx + (sx * half) / 2, h + rise / 2, cz, 0, 0, -sx * ang));
+        // orange bargeboards on both gables
+        for (const ez of [z0 - 0.7, z1 + 0.7]) B.add(orangeSteel, new THREE.BoxGeometry(sl, 0.28, 0.1), mat4(cx + (sx * half) / 2, h + rise / 2 - 0.1, ez, 0, 0, -sx * ang));
+      }
+      // cream gable infill
+      for (const ez of [z0, z1]) {
+        const sh = new THREE.Shape();
+        sh.moveTo(-w / 2, 0);
+        sh.lineTo(w / 2, 0);
+        sh.lineTo(0, rise * (w / 2) / half);
+        sh.closePath();
+        const g = new THREE.ShapeGeometry(sh);
+        B.add(creamMat, g, mat4(cx, h, ez + (ez === z0 ? -0.01 : 0.01), 0, ez === z0 ? Math.PI : 0, 0));
+      }
+      if (sign) {
+        for (const ez of [z0 - 0.05, z1 + 0.05]) {
+          const pg = new THREE.PlaneGeometry(2.8, 0.7);
+          B.add(signMat, pg, mat4(cx, h + 0.55, ez + (ez < cz ? -0.02 : 0.02), 0, ez < cz ? Math.PI : 0, 0));
+        }
+      }
+      solidRect(x0, x1, z0, z1);
+    };
+    pavilion(24.2, 29.8, 14.5, 20.5, 3.0, true); // kiosk
+    pavilion(24.0, 30.4, 23.0, 33.5, 3.2, false); // toilet block
+  }
   // Kadayanallur side (local -x): lawn strip with hedge on the street edge
   {
     const x0 = -27.5, x1 = -20.6;

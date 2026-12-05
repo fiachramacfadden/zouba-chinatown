@@ -7,6 +7,15 @@ import { canvasTex } from './hawkerArt';
 
 interface Box { minX: number; maxX: number; minZ: number; maxZ: number }
 
+// Static props built by modules that aren't handed the world collider list (Maxwell
+// gateways/pavilions/palms, the Smith St canopy columns) queue their boxes here. The
+// world builds those modules first, and the first bus stop built moves the queue into
+// the shared collider list, which is the same array the movement check reads.
+const staticColliderQueue: Box[] = [];
+export function queueStaticCollider(x: number, z: number, half: number) {
+  staticColliderQueue.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half });
+}
+
 const STOP_INFO: Record<string, { code: string; name: string; services: string[] }> = {
   'Maxwell Station Exit 2': { code: '05049', name: 'Maxwell Stn Exit 2', services: ['61', '80', '145', '166', '197', '961'] },
   'Opposite Hong Lim Comple': { code: '05059', name: 'Opp Hong Lim Cplx', services: ['2', '12', '33', '54', '147', '190'] },
@@ -25,6 +34,7 @@ export function buildLtaBusStop(
   sz: number,
   rawName: string
 ): { x: number; z: number; code: string } {
+  if (staticColliderQueue.length) colliders.push(...staticColliderQueue.splice(0));
   const info = STOP_INFO[rawName] ?? { code: '05' + String(Math.abs(Math.round(sx * 7 + sz * 3)) % 1000).padStart(3, '0'), name: rawName, services: ['61', '145', '197'] };
 
   // snap to the nearest carriageway edge (ignore footpaths and service lanes)
@@ -210,6 +220,35 @@ export function buildLtaBusStop(
   busBox.rotation.x = -Math.PI / 2;
   busBox.position.set(0, 0.01, 1.25 + 0.6 + 0.28 + 1.6);
   grp.add(busBox);
+
+  if (info.code === '05049') {
+    // Covered link from the shelter back to Maxwell Exit 2's canopy (the stop sits right
+    // in front of the station mouth). Exit 2 mouth edge, as drawn in landmarks.ts:
+    const ax = -32.7, az = 21.2, bx = -12.4, bz = -8.8;
+    const el = Math.hypot(bx - ax, bz - az);
+    const dist = Math.abs(((ox - ax) * (bz - az) - (oz - az) * (bx - ax)) / el);
+    const depth = Math.max(2.0, Math.min(8.0, dist - 1.0));
+    const linkRoof = new THREE.MeshStandardMaterial({ color: '#e9ebec', roughness: 0.6, side: THREE.DoubleSide });
+    add(new THREE.BoxGeometry(L + 1.2, 0.18, depth - 1.25 + 0.2), linkRoof, 0, 3.02, -(1.25 + depth) / 2);
+    add(new THREE.BoxGeometry(L + 1.2, 0.32, 0.12), frame, 0, 2.95, -depth);
+    for (const px of [-L / 2, 0, L / 2]) add(new THREE.BoxGeometry(0.16, 2.95, 0.16), frame, px, 1.47, -depth + 0.2);
+    for (const px of [-L / 2, 0, L / 2]) block(px, -depth + 0.2, px, -depth + 0.2, 0.12);
+    add(new THREE.BoxGeometry(L + 1.6, 0.07, depth - 1.0), paving, 0, 0.035, -(1.25 + depth) / 2);
+    // yellow "PICK UP" bay marking on the carriageway just upstream of the bus box
+    const puTex = canvasTex(512, 128, (g) => {
+      g.strokeStyle = '#e8b62c';
+      g.lineWidth = 8;
+      g.strokeRect(6, 6, 500, 116);
+      g.fillStyle = '#e8b62c';
+      g.font = 'bold 76px Arial';
+      g.textAlign = 'center';
+      g.fillText('PICK UP', 256, 92);
+    });
+    const pu = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), new THREE.MeshBasicMaterial({ map: puTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    pu.rotation.x = -Math.PI / 2;
+    pu.position.set(-12.5, 0.01, 1.25 + 0.6 + 0.28 + 1.4);
+    grp.add(pu);
+  }
 
   scene.add(grp);
 

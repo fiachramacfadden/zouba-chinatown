@@ -52,14 +52,14 @@ const wallTex = () =>
 // Glazed dark brown-grey roof tiles: rows of half-round tiles running down the slope
 const tileTex = () =>
   canvasTex(128, 128, (c) => {
-    c.fillStyle = '#2a2320';
+    c.fillStyle = '#1e1a18';
     c.fillRect(0, 0, 128, 128);
     for (let x = 0; x < 128; x += 16) {
       const g = c.createLinearGradient(x, 0, x + 16, 0);
-      g.addColorStop(0, '#332a26');
-      g.addColorStop(0.45, '#6a5c54');
-      g.addColorStop(0.6, '#54483f');
-      g.addColorStop(1, '#2a2220');
+      g.addColorStop(0, '#26201d');
+      g.addColorStop(0.45, '#4a403a');
+      g.addColorStop(0.6, '#3a322d');
+      g.addColorStop(1, '#1e1918');
       c.fillStyle = g;
       c.fillRect(x + 2, 0, 12, 128);
     }
@@ -405,9 +405,9 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   const mats: Record<string, THREE.Material> = {
     stone: weatherMaterial(new THREE.MeshStandardMaterial({ map: graniteSlabTexture(), color: '#f3efe6', roughness: 0.78 }), { streaks: 0.6 }),
     wall: weatherMaterial(new THREE.MeshStandardMaterial({ map: wallTex(), roughness: 0.8 }), { grime: 0.5, ground: 1.4 }),
-    roof: new THREE.MeshStandardMaterial({ color: '#4a403b', roughness: 0.4, metalness: 0.1 }),
+    roof: new THREE.MeshStandardMaterial({ color: '#352e2a', roughness: 0.4, metalness: 0.1 }),
     tiles: new THREE.MeshStandardMaterial({ map: tileTex(), roughness: 0.38, metalness: 0.12, side: THREE.DoubleSide }),
-    ridge: new THREE.MeshStandardMaterial({ color: '#2e2724', roughness: 0.45, metalness: 0.1 }),
+    ridge: new THREE.MeshStandardMaterial({ color: '#221d1b', roughness: 0.45, metalness: 0.1 }),
     soffit: new THREE.MeshStandardMaterial({ color: '#58251a', roughness: 0.7, side: THREE.DoubleSide }),
     bracket: new THREE.MeshStandardMaterial({ map: bracketTex(), roughness: 0.7 }),
     gold: new THREE.MeshStandardMaterial({ color: '#b39257', roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide }),
