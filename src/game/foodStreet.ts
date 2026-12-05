@@ -8,6 +8,9 @@ import { queueStaticCollider } from './busStop';
 //  - yellow/black hazard strips along both edges of the raised deck.
 // Two merged meshes (red steel, black fans) plus one strip mesh.
 
+/** spinning rotors of the Smith St fans; singaporeWorld adds them to city.ceilingFans */
+export const foodStreetFans: THREE.Object3D[] = [];
+
 function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -45,7 +48,7 @@ function stripTexture() {
 /**
  * @param pts deck centreline (densified), y deck level, dw deck half width, yRidge canopy ridge height
  */
-export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, number][], y: number, dw: number, yRidge: number) {
+export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, number][], y: number, dw: number, yRidge: number): THREE.Object3D[] {
   const red: THREE.BufferGeometry[] = [];
   const black: THREE.BufferGeometry[] = [];
   const strip: number[] = [], stripUv: number[] = [];
@@ -89,26 +92,44 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
     for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) box(red, base, L, 0.03, 0.1, 0, 0.46, sd * (0.66 + k * 0.11));
   };
 
-  /** HVLS fan: down rod from the ridge, motor drum, six long black blades */
-  const fan = (x: number, z: number, yaw: number) => {
-    const base = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z);
-    const hub = 8.4;
-    tube(black, base, 0.05, V(0, hub + 0.3, 0), V(0, yRidge - 0.15, 0));
+  /** HVLS fan: down rod from the ridge (static), then a spinning rotor: motor drum, six long
+   * black blades with tip winglets. One shared rotor geometry; each fan is a pivot that the frame
+   * loop turns (foodStreetFans -> city.ceilingFans). */
+  const hub = 8.4;
+  const rotorParts: THREE.BufferGeometry[] = [];
+  {
+    const I = new THREE.Matrix4();
     const drum = new THREE.CylinderGeometry(0.32, 0.36, 0.42, 14);
-    put(black, drum, base.clone().multiply(new THREE.Matrix4().setPosition(0, hub + 0.12, 0)));
+    put(rotorParts, drum, I.clone().setPosition(0, 0.2, 0));
     const cap = new THREE.CylinderGeometry(0.2, 0.32, 0.12, 14);
-    put(black, cap, base.clone().multiply(new THREE.Matrix4().setPosition(0, hub - 0.15, 0)));
+    put(rotorParts, cap, I.clone().setPosition(0, -0.07, 0));
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * Math.PI * 2;
       const g = new THREE.BoxGeometry(2.5, 0.035, 0.24);
       g.translate(1.55, 0, 0);
-      const m = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(0.1)).setPosition(0, hub - 0.08, 0);
-      put(black, g, base.clone().multiply(m));
-      // winglet at the tip
+      put(rotorParts, g, new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(0.1)));
       const w = new THREE.BoxGeometry(0.04, 0.16, 0.3);
       w.translate(2.8, 0.05, 0);
-      put(black, w, base.clone().multiply(new THREE.Matrix4().makeRotationY(a).setPosition(0, hub - 0.08, 0)));
+      put(rotorParts, w, new THREE.Matrix4().makeRotationY(a));
     }
+  }
+  const rotorGeo = mergeGeometries(rotorParts, false)!;
+  rotorParts.forEach((g) => g.dispose());
+  const blackMat = new THREE.MeshStandardMaterial({ color: '#161616', roughness: 0.5, metalness: 0.3 });
+  const fans: THREE.Object3D[] = [];
+  const fan = (x: number, z: number, yaw: number) => {
+    const base = new THREE.Matrix4().setPosition(x, 0, z);
+    tube(black, base, 0.05, V(0, hub + 0.3, 0), V(0, yRidge - 0.15, 0));
+    const pivot = new THREE.Group();
+    pivot.position.set(x, hub - 0.08, z);
+    pivot.rotation.y = yaw;
+    const m = new THREE.Mesh(rotorGeo, blackMat);
+    m.castShadow = true;
+    m.name = 'foodStreetFanRotor';
+    pivot.add(m);
+    pivot.name = 'foodStreetFan';
+    scene.add(pivot);
+    fans.push(pivot);
   };
 
   let acc = 0, accFan = 7, run = 0, n = 0;
@@ -165,7 +186,7 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
     scene.add(mesh);
   };
   add(red, new THREE.MeshStandardMaterial({ color: '#a51f1b', roughness: 0.42, metalness: 0.45 }), 'foodStreetTables');
-  add(black, new THREE.MeshStandardMaterial({ color: '#161616', roughness: 0.5, metalness: 0.3 }), 'foodStreetFans');
+  add(black, blackMat, 'foodStreetFanRods');
   if (strip.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(strip, 3));
@@ -176,4 +197,6 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
     m.name = 'foodStreetEdge';
     scene.add(m);
   }
+  foodStreetFans.push(...fans);
+  return fans;
 }

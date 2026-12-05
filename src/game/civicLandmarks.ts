@@ -42,6 +42,8 @@ export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [
 // Hong Lim Complex (1978-80), Upper Cross St: podium outline from chinatown_real.json. Its towers keep
 // their photogrammetry above the 16.6 m procedural podium; the podium gets its white arched skin here.
 export const HONG_LIM: Ring = [[-97.93, 465.51], [-107.07, 460.05], [-146.17, 436.77], [-218.0, 393.98], [-180.76, 332.3], [-161.85, 343.56], [-152.46, 328.02], [-121.26, 346.61], [-132.54, 365.28], [-119.09, 373.3], [-117.78, 371.11], [-94.95, 384.71], [-84.5, 367.39], [-42.32, 392.53], [-54.58, 412.83], [-80.95, 456.5], [-89.43, 451.45], [-96.46, 463.07]];
+// Tung On Wui Kun (東安會館, 1966), New Bridge Rd: the shophouse plot it stands on (chinatown_real.json)
+export const TUNG_ON: Ring = [[249.21, 118.39], [253.33, 112.16], [280.17, 135.33], [276.19, 140.14]];
 export const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
 export const LAWN: Ring = [
   [-66.3, -58.2], [-59.1, -50.7], [-72.1, -39.1], [-63.4, -30.5], [-57.2, -36.2], [-44.0, -23.4],
@@ -1178,6 +1180,19 @@ const arcadeBackTex = () =>
     c.fillStyle = '#9a4d33';
     c.fillRect(0, 182, 128, 10);
   });
+/** Tung On Wui Kun parapet: 東安會館 in raised dark characters over the date 1966, on grey render */
+const tungNameTex = () =>
+  canvasTex(512, 160, (c) => {
+    c.fillStyle = '#a9aeac';
+    c.fillRect(0, 0, 512, 160);
+    c.fillStyle = '#2a2c2c';
+    c.font = 'bold 84px "Noto Serif SC","Songti SC","STSong",serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    ['東', '安', '會', '館'].forEach((ch, i) => c.fillText(ch, 80 + i * 118, 62));
+    c.font = 'bold 34px "Helvetica Neue",Arial,sans-serif';
+    c.fillText('1 9 6 6', 256, 132);
+  });
 /** Hong Lim Complex arcade arch seen through (fit to the hole): shopfronts at the back of the arcade,
  * the white mezzanine slab edge and balcony railing across the arch, dark recess above */
 const hlArchTex = () =>
@@ -1435,6 +1450,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     hlArch: new Bucket(),
     bridgeOrange: new Bucket(),
     louvreGreen: new Bucket(),
+    tungGrey: new Bucket(),
+    tungBlue: new Bucket(),
+    tungName: new Bucket(),
     cGuardGreen: new Bucket(),
     cNagTrimShade: new Bucket(),
     cNagDoor: new Bucket(),
@@ -1539,6 +1557,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     wellFloor: new THREE.MeshBasicMaterial({ map: wellTex() }),
     hlArch: new THREE.MeshStandardMaterial({ map: hlArchTex(), roughness: 0.8 }),
     bridgeOrange: pbr('metal', { color: '#c25632', metalness: 0.5, roughness: 0.55, normal: 0.4 }),
+    tungGrey: pbr('render', { color: '#a9aeac', grime: 0.7, normal: 0.7 }),
+    tungBlue: new THREE.MeshStandardMaterial({ color: '#3d6ea3', roughness: 0.45, metalness: 0.3 }),
+    tungName: new THREE.MeshStandardMaterial({ map: tungNameTex(), roughness: 0.85 }),
     louvreGreen: pbr('metal', { color: '#2f6e5e', metalness: 0.45, roughness: 0.5, normal: 0.4 }),
     cGuardGreen: new THREE.MeshStandardMaterial({ color: '#3f7f5e', roughness: 0.5, metalness: 0.2 }),
     cNagTrimShade: pbr('render', { color: '#a9806c', normal: 0.7 }),
@@ -2591,12 +2612,12 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       box(B.bridgeOrange, 0.14, 0.22, hw * 2 + 0.6, bx, D + 3.15, bz, rot);
     }
     for (const o of [-hw - 0.05, hw + 0.05]) {
-      for (let k = 0; k < 8; k++) {
+      for (let k = 0; k < 7; k++) {
         const [lx, lz] = P(Lb / 2, o);
-        const g = new THREE.BoxGeometry(Lb, 0.16, 0.02);
-        g.rotateX(o < 0 ? -0.5 : 0.5);
+        const g = new THREE.BoxGeometry(Lb, 0.24, 0.02);
+        g.rotateX(o < 0 ? -0.3 : 0.3);
         g.rotateY(rot);
-        g.translate(lx, D + 1.3 + k * 0.2, lz);
+        g.translate(lx, D + 1.55 + k * 0.21, lz);
         B.louvreGreen.add(g);
       }
       const [rx, rz] = P(Lb / 2, o);
@@ -2675,6 +2696,47 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     fm.castShadow = true;
     fm.name = 'footbridgeFlowers';
     scene.add(fm);
+  }
+
+  // Tung On Wui Kun (東安會館, 1966), New Bridge Rd (Street View V133): three storeys of grey render,
+  // blue-framed ribbon windows on the upper floors over sun-shade ledges, a shop at street level,
+  // and the name and date on the parapet
+  {
+    const r = TUNG_ON;
+    footprints.push(r);
+    opts.collide(r);
+    const H = 12.0, PH = 14.0;
+    const fi = 2; // New Bridge Rd frontage: (280.17,135.33) -> (276.19,140.14)
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], c = r[(i + 1) % r.length];
+      const n = edgeNormal(r, i);
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (i !== fi) { wall(B.tungGrey, a, c, GROUND, i === 0 ? PH : H, n, 2, 2); continue; }
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      facade(a, c, n, GROUND, 4.4, [{ u0: 0.5, u1: L - 0.5, v0: GROUND + 0.05, v1: 3.7, shape: 'rect' }], { wall: B.tungGrey, tm: 2, reveal: B.cRenderShade, depth: 0.3, pane: B.ppcShop });
+      const ribbons: Hole[] = [{ u0: 0.45, u1: L - 0.45, v0: 5.3, v1: 7.3, shape: 'rect' }, { u0: 0.45, u1: L - 0.45, v0: 8.6, v1: 10.6, shape: 'rect' }];
+      facade(a, c, n, 4.4, H, ribbons, { wall: B.tungGrey, tm: 2, reveal: B.cRenderShade, depth: 0.18, pane: B.cGlass, frame: B.tungBlue, frameW: 0.1, frameOut: 0.03 });
+      // blue mullions and a transom across each ribbon
+      for (const [v0, v1] of [[5.3, 7.3], [8.6, 10.6]]) {
+        const k = Math.max(2, Math.round((L - 0.9) / 0.95));
+        for (let q = 1; q < k; q++) {
+          const t = (0.45 + ((L - 0.9) * q) / k) / L;
+          box(B.tungBlue, 0.07, v1 - v0, 0.08, a[0] + (c[0] - a[0]) * t - n[0] * 0.12, (v0 + v1) / 2, a[1] + (c[1] - a[1]) * t - n[1] * 0.12, rot);
+        }
+        beam(B.tungBlue, a[0] + (c[0] - a[0]) * (0.45 / L) - n[0] * 0.12, a[1] + (c[1] - a[1]) * (0.45 / L) - n[1] * 0.12, a[0] + (c[0] - a[0]) * ((L - 0.45) / L) - n[0] * 0.12, a[1] + (c[1] - a[1]) * ((L - 0.45) / L) - n[1] * 0.12, 0.08, 0.06, v0 + 0.7);
+      }
+      // sun-shade ledges over each storey
+      for (const y of [4.4, 7.7, 11.0]) {
+        const [mx, mz] = [(a[0] + c[0]) / 2 + n[0] * 0.35, (a[1] + c[1]) / 2 + n[1] * 0.35];
+        box(B.cRender, L + 0.2, 0.14, 0.7, mx, y, mz, rot);
+      }
+      // parapet with the name panel
+      wall(B.tungGrey, a, c, H, PH, n, 2, 2);
+      quad(B.tungName, [new THREE.Vector3(a[0] + n[0] * 0.04, H + 0.15, a[1] + n[1] * 0.04), new THREE.Vector3(c[0] + n[0] * 0.04, H + 0.15, c[1] + n[1] * 0.04), new THREE.Vector3(c[0] + n[0] * 0.04, PH - 0.15, c[1] + n[1] * 0.04), new THREE.Vector3(a[0] + n[0] * 0.04, PH - 0.15, a[1] + n[1] * 0.04)], [[1, 0], [0, 0], [0, 1], [1, 1]], new THREE.Vector3(n[0], 0, n[1]));
+    }
+    // parapet returns on the side walls near the front, roof
+    cap(B.cConcrete, r, H, true, 4);
+    band(B.cRenderShade, r, PH - 0.15, 0.15, 0.08, 2);
   }
 
   // Hong Lim Complex podium skin (Street View V143): white, a shop arcade on square piers, a tier of

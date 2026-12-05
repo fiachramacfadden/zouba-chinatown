@@ -21,7 +21,8 @@
    "shutter": "#2a2c30",
    "canopyColor": "#2a2c30",
    "canopy": "fabric",
-   "awningText": "NOX DINE IN THE DARK"
+   "awningText": "NOX DINE IN THE DARK",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -45,7 +46,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#2a3a5a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -94,7 +96,8 @@
   "look": {
    "wall": "#a9a7a1",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "blue_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -141,7 +144,8 @@
   "look": {
    "wall": "#e1e6ec",
    "shutter": "#bdc6cf",
-   "canopy": "none"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -218,7 +222,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#e8e8e4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -243,7 +248,8 @@
    "wall": "#e2e2de",
    "shutter": "#3a3a32",
    "canopyColor": "#8a8a88",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -268,7 +274,8 @@
    "wall": "#a09b95",
    "shutter": "#c0303a",
    "trim": "#c0303a",
-   "canopy": "green_tile"
+   "canopy": "blue_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -318,7 +325,8 @@
    "wall": "#ecece8",
    "shutter": "#2a3a30",
    "canopyColor": "#2a3550",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -365,8 +373,10 @@
    "wall": "#eeeeec",
    "shutter": "#6e7276",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric",
-   "awningText": "weber"
+   "canopy": "green_tile",
+   "awningText": "weber",
+   "tiles": false,
+   "fabric": "#1e1e1e"
   },
   "lookConfidence": "high"
  },
@@ -391,7 +401,8 @@
    "wall": "#7391c1",
    "shutter": "#e8eef4",
    "trim": "#e8eef4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -447,7 +458,6 @@
    "wall": "#6a9a7a",
    "shutter": "#f2f2ee",
    "canopy": "green_tile",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -472,7 +482,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#e8e8e4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -640,7 +651,8 @@
   "look": {
    "wall": "#9c9997",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "blue_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -731,7 +743,8 @@
    "wall": "#3c7ee0",
    "shutter": "#2a5ab8",
    "trim": "#e8eef4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -784,7 +797,8 @@
    "shutter": "#f0ede6",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "好好吃饭 天天湘上 湘南菜"
+   "awningText": "好好吃饭 天天湘上 湘南菜",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -811,7 +825,8 @@
    "trim": "#7a2a2a",
    "canopyColor": "#b8202a",
    "canopy": "fabric",
-   "awningText": "蜂標燕窩保健"
+   "awningText": "蜂標燕窩保健",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -997,7 +1012,8 @@
    "wall": "#ebebe8",
    "shutter": "#ece8e2",
    "canopyColor": "#9a2030",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -1022,7 +1038,8 @@
    "wall": "#ece6d6",
    "shutter": "#4a4e52",
    "trim": "#7a7c7a",
-   "canopy": "clay_tile"
+   "canopy": "clay_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -1132,7 +1149,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#3a6a4a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1156,7 +1174,8 @@
   "look": {
    "wall": "#cfd9e3",
    "shutter": "#8f9aa6",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -1242,7 +1261,8 @@
    "wall": "#e8d27a",
    "shutter": "#e8e4da",
    "trim": "#c8303a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1338,7 +1358,8 @@
   "look": {
    "wall": "#a7a398",
    "shutter": "#2f3a35",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -1394,7 +1415,8 @@
    "wall": "#a8a4d8",
    "shutter": "#c4c2ea",
    "trim": "#ece8f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1471,7 +1493,8 @@
    "shutter": "#f0f0ee",
    "trim": "#6e767c",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -1496,8 +1519,10 @@
    "wall": "#e6d86a",
    "shutter": "#4a3a30",
    "canopyColor": "#1e4a9a",
-   "canopy": "fabric",
-   "awningText": "VISA"
+   "canopy": "green_tile",
+   "awningText": "VISA",
+   "tiles": false,
+   "fabric": "#1e4a9a"
   },
   "lookConfidence": "medium"
  },
@@ -1521,7 +1546,8 @@
   "look": {
    "wall": "#6cc0b0",
    "shutter": "#a8dcd0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1545,7 +1571,8 @@
   "look": {
    "wall": "#d4d5d5",
    "shutter": "#c8c8c4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1594,7 +1621,8 @@
   "look": {
    "wall": "#bbc1c1",
    "shutter": "#2e7a4a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1618,7 +1646,8 @@
   "look": {
    "wall": "#dcc8bc",
    "shutter": "#8a6a50",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -1643,7 +1672,8 @@
    "wall": "#e0d4bc",
    "shutter": "#c03030",
    "canopyColor": "#3a2a2a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1769,7 +1799,8 @@
    "wall": "#b9d3df",
    "shutter": "#d8303a",
    "trim": "#e8a0a0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1823,7 +1854,8 @@
    "trim": "#2a3440",
    "canopyColor": "#c8202a",
    "canopy": "fabric",
-   "awningText": "上上签四川小酒馆"
+   "awningText": "上上签四川小酒馆",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1896,7 +1928,6 @@
    "wall": "#ececea",
    "shutter": "#7f837d",
    "canopy": "none",
-   "front": "wall",
    "tiles": false
   },
   "lookConfidence": "medium"
@@ -1939,7 +1970,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#d8d8d2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -1963,7 +1995,8 @@
   "look": {
    "wall": "#e6d6b0",
    "shutter": "#8a6a50",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -1990,7 +2023,8 @@
    "trim": "#f0f0ee",
    "canopyColor": "#55585c",
    "canopy": "fabric",
-   "awningText": "87 Club Street Wine Room"
+   "awningText": "87 Club Street Wine Room",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2045,7 +2079,8 @@
    "wall": "#d0507a",
    "shutter": "#4a4a4a",
    "canopyColor": "#3c3a38",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2094,7 +2129,8 @@
   "look": {
    "wall": "#d6c49e",
    "shutter": "#6e4e36",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2119,7 +2155,8 @@
    "wall": "#e8d8a0",
    "shutter": "#b8303a",
    "canopyColor": "#4a4a4a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -2144,7 +2181,8 @@
    "wall": "#e8d27a",
    "shutter": "#e8e4da",
    "trim": "#c8303a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2194,7 +2232,8 @@
   "look": {
    "wall": "#e0d6a8",
    "shutter": "#e0d6a8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2237,7 +2276,8 @@
    "wall": "#3a6fae",
    "shutter": "#2a2a2a",
    "trim": "#f0f0ec",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2262,7 +2302,8 @@
    "wall": "#d8dadb",
    "shutter": "#e8e8e4",
    "trim": "#8c9aa8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2287,7 +2328,8 @@
    "wall": "#42474e",
    "shutter": "#c0282c",
    "canopyColor": "#2a2a2a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2339,7 +2381,8 @@
    "trim": "#6a9ad0",
    "canopyColor": "#2a2a2a",
    "canopy": "fabric",
-   "awningText": "JIA LIANG LP GAS Tel: 6250 5287"
+   "awningText": "JIA LIANG LP GAS Tel: 6250 5287",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2363,7 +2406,8 @@
   "look": {
    "wall": "#e6e4de",
    "shutter": "#d8d8d4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2387,7 +2431,8 @@
   "look": {
    "wall": "#f0ede4",
    "shutter": "#1f6a3a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -2440,7 +2485,6 @@
    "wall": "#c9c5ba",
    "shutter": "#f0f0ee",
    "canopy": "green_tile",
-   "front": "door",
    "tiles": true
   },
   "lookConfidence": "high"
@@ -2533,7 +2577,8 @@
    "wall": "#b9d3df",
    "shutter": "#d8303a",
    "trim": "#e8a0a0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -2605,7 +2650,8 @@
   "look": {
    "wall": "#e8e8e3",
    "shutter": "#c8ccca",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2630,7 +2676,8 @@
    "wall": "#cac8c8",
    "shutter": "#ece6d8",
    "trim": "#5a3e30",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2706,7 +2753,8 @@
    "shutter": "#d07a8a",
    "canopyColor": "#a0443a",
    "canopy": "fabric",
-   "awningText": "Gum Gang Won"
+   "awningText": "Gum Gang Won",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -2834,7 +2882,8 @@
   "look": {
    "wall": "#e2e0d8",
    "shutter": "#6c6a66",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2882,7 +2931,8 @@
   "look": {
    "wall": "#fefefe",
    "shutter": "#3a3a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2906,7 +2956,8 @@
   "look": {
    "wall": "#a8404f",
    "shutter": "#2e2a30",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -2930,7 +2981,8 @@
   "look": {
    "wall": "#e8dcbc",
    "shutter": "#a2afc8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -2981,7 +3033,6 @@
    "wall": "#2f528f",
    "shutter": "#f2f2ee",
    "canopy": "green_tile",
-   "front": "door",
    "tiles": true
   },
   "lookConfidence": "high"
@@ -3032,7 +3083,8 @@
   "look": {
    "wall": "#d6d0c2",
    "shutter": "#b03a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3054,7 +3106,8 @@
   "poiName": "Tuckshop",
   "addr": "51 Neil Road",
   "look": {
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -3104,7 +3157,8 @@
    "wall": "#596773",
    "shutter": "#f0f0f0",
    "canopyColor": "#2a2a2a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3146,7 +3200,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3171,7 +3226,8 @@
    "wall": "#e8e2d0",
    "shutter": "#e8e4da",
    "canopyColor": "#2e6a4a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3197,7 +3253,8 @@
    "shutter": "#6a4a3a",
    "canopyColor": "#b0202a",
    "canopy": "fabric",
-   "awningText": "思味冒菜"
+   "awningText": "思味冒菜",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3221,7 +3278,8 @@
   "look": {
    "wall": "#cecfd1",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3296,7 +3354,8 @@
   "look": {
    "wall": "#a8a79e",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3338,7 +3397,8 @@
   "look": {
    "wall": "#c0beb2",
    "shutter": "#7a4a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3364,7 +3424,8 @@
    "shutter": "#9a2a30",
    "canopyColor": "#c83a3a",
    "canopy": "fabric",
-   "awningText": "TAM KAH SHARK'S FIN"
+   "awningText": "TAM KAH SHARK'S FIN",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3424,7 +3485,8 @@
    "shutter": "#e6dfc0",
    "trim": "#4a78c0",
    "canopyColor": "#5a5c60",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3473,7 +3535,8 @@
    "wall": "#eeeeec",
    "shutter": "#ebebe8",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3539,7 +3602,8 @@
    "shutter": "#5a9a4a",
    "trim": "#f0e8d0",
    "canopyColor": "#f0f0f0",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3581,7 +3645,8 @@
   "look": {
    "wall": "#b8ac9c",
    "shutter": "#8e8e86",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -3606,7 +3671,8 @@
    "wall": "#eba5a0",
    "shutter": "#e8a8a0",
    "canopyColor": "#3a3a3a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3630,7 +3696,8 @@
   "look": {
    "wall": "#eceae4",
    "shutter": "#4a3a30",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3654,7 +3721,8 @@
   "look": {
    "wall": "#e0ccaa",
    "shutter": "#a0503a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3680,7 +3748,8 @@
    "shutter": "#e8e6e0",
    "canopyColor": "#e8d08a",
    "canopy": "fabric",
-   "awningText": "kele"
+   "awningText": "kele",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3705,7 +3774,8 @@
    "wall": "#ecece8",
    "shutter": "#e8e8e4",
    "canopyColor": "#2a2a2a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3729,7 +3799,8 @@
   "look": {
    "wall": "#e8eef2",
    "shutter": "#3e5f8f",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3753,7 +3824,8 @@
   "look": {
    "wall": "#a2a2a0",
    "shutter": "#5a2e22",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3778,7 +3850,8 @@
    "wall": "#eeeeec",
    "shutter": "#ebebe8",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -3802,7 +3875,8 @@
   "look": {
    "wall": "#fefefe",
    "shutter": "#3a3a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3826,7 +3900,8 @@
   "look": {
    "wall": "#bebcaa",
    "shutter": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -3899,7 +3974,8 @@
    "wall": "#ecece8",
    "shutter": "#d8ccb0",
    "canopyColor": "#6a6c6a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -4049,7 +4125,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#2a3a5a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4092,7 +4169,8 @@
    "wall": "#8cc8bc",
    "shutter": "#e8f0ec",
    "trim": "#f0f0ec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4118,7 +4196,8 @@
    "shutter": "#3f4341",
    "trim": "#1e3a8a",
    "canopyColor": "#c8c8c8",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -4142,7 +4221,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#e8e8e4",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -4184,7 +4264,8 @@
   "look": {
    "wall": "#babcbd",
    "shutter": "#6a4a34",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4234,8 +4315,10 @@
    "wall": "#a1a9b1",
    "shutter": "#f0f0ee",
    "canopyColor": "#2a2c30",
-   "canopy": "fabric",
-   "awningText": "NOX DINE IN THE DARK"
+   "canopy": "green_tile",
+   "awningText": "NOX DINE IN THE DARK",
+   "tiles": false,
+   "fabric": "#2a2c30"
   },
   "lookConfidence": "medium"
  },
@@ -4286,7 +4369,8 @@
    "wall": "#ece0b2",
    "shutter": "#5a6470",
    "canopyColor": "#2a3f8c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4310,7 +4394,8 @@
   "look": {
    "wall": "#d4dde2",
    "shutter": "#a8acac",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4355,7 +4440,8 @@
    "trim": "#2a3440",
    "canopyColor": "#c8202a",
    "canopy": "fabric",
-   "awningText": "上上签四川小酒馆"
+   "awningText": "上上签四川小酒馆",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4457,7 +4543,8 @@
   "look": {
    "wall": "#afaa91",
    "shutter": "#8a6a50",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -4481,7 +4568,8 @@
   "look": {
    "wall": "#ebebe7",
    "shutter": "#6b4f36",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4529,7 +4617,8 @@
   "look": {
    "wall": "#dcdfe0",
    "shutter": "#a0a8a8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4554,7 +4643,8 @@
    "wall": "#d1c9b5",
    "shutter": "#a0503a",
    "canopyColor": "#6a6a68",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4579,7 +4669,8 @@
    "wall": "#ecebe8",
    "shutter": "#5a3a30",
    "trim": "#a8282a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4603,7 +4694,8 @@
   "look": {
    "wall": "#e6e6e2",
    "shutter": "#d8dcdc",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4654,7 +4746,8 @@
   "look": {
    "wall": "#dcdee0",
    "shutter": "#e8e8e6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -4729,7 +4822,8 @@
   "look": {
    "wall": "#78a4bf",
    "shutter": "#e8dcd8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4756,7 +4850,8 @@
    "trim": "#2a3440",
    "canopyColor": "#c8202a",
    "canopy": "fabric",
-   "awningText": "上上签四川小酒馆"
+   "awningText": "上上签四川小酒馆",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4780,7 +4875,8 @@
   "look": {
    "wall": "#bec1c2",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4804,7 +4900,8 @@
   "look": {
    "wall": "#cccdcf",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -4872,7 +4969,8 @@
    "wall": "#f0eee8",
    "shutter": "#1e6a3a",
    "trim": "#1e6a3a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -4977,7 +5075,8 @@
    "shutter": "#3a8a5a",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "lluvia"
+   "awningText": "lluvia",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5055,7 +5154,8 @@
   "look": {
    "wall": "#cdd2d2",
    "shutter": "#6f7880",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5147,7 +5247,8 @@
    "wall": "#c4c2c2",
    "shutter": "#b8403a",
    "trim": "#a83a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5172,7 +5273,8 @@
    "wall": "#6b7896",
    "shutter": "#e8e8e4",
    "canopyColor": "#8a8e90",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5221,7 +5323,8 @@
   "addr": "39 Temple Street",
   "look": {
    "wall": "#e2d8c8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -5245,7 +5348,8 @@
   "look": {
    "wall": "#d8dde0",
    "shutter": "#6a5048",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5271,7 +5375,8 @@
    "shutter": "#f2e6e4",
    "trim": "#f4ecea",
    "canopyColor": "#8c8c8a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5450,7 +5555,8 @@
   "look": {
    "wall": "#555b5f",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5475,7 +5581,9 @@
    "wall": "#efece4",
    "shutter": "#3a8a5a",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#1e1e1e"
   },
   "lookConfidence": "medium"
  },
@@ -5500,7 +5608,8 @@
    "wall": "#ecebe8",
    "shutter": "#5a3a30",
    "trim": "#a8282a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5541,7 +5650,8 @@
   "addr": null,
   "look": {
    "wall": "#eeead6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5565,7 +5675,8 @@
   "look": {
    "wall": "#dcdcd6",
    "shutter": "#3a3e40",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -5617,7 +5728,8 @@
   "look": {
    "wall": "#b4b7ba",
    "shutter": "#5e7088",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5700,7 +5812,8 @@
    "wall": "#d8d2c8",
    "shutter": "#5a5a50",
    "canopyColor": "#4a4e4e",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -5725,7 +5838,8 @@
    "wall": "#eae6e5",
    "shutter": "#7a3a30",
    "canopyColor": "#8a2e2e",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5751,7 +5865,8 @@
    "shutter": "#3a3a3a",
    "trim": "#6a6e70",
    "canopyColor": "#2e4a8a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5776,7 +5891,8 @@
    "wall": "#dfe6dc",
    "shutter": "#d8dcd8",
    "trim": "#2fb84a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5827,7 +5943,8 @@
   "look": {
    "wall": "#e0e7e8",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5852,7 +5969,8 @@
    "wall": "#b8b8b2",
    "shutter": "#7a4a3a",
    "canopyColor": "#b8302a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -5876,7 +5994,8 @@
   "look": {
    "wall": "#c3c2c4",
    "shutter": "#6a4a36",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -5943,7 +6062,6 @@
    "wall": "#ececea",
    "shutter": "#797d75",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "medium"
@@ -5986,7 +6104,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#8a8e8e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6011,7 +6130,8 @@
    "wall": "#727a84",
    "shutter": "#7a5a44",
    "canopyColor": "#ece4d8",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6036,7 +6156,8 @@
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
    "trim": "#8e9298",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6078,7 +6199,8 @@
   "look": {
    "wall": "#f0f1f0",
    "shutter": "#c8c2b4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6103,7 +6225,8 @@
    "wall": "#f0f0ee",
    "shutter": "#f0f0ee",
    "trim": "#8a6a40",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -6171,7 +6294,8 @@
    "wall": "#aeaaa9",
    "shutter": "#6a3a2a",
    "canopyColor": "#8a4a3a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6212,7 +6336,8 @@
   "addr": "Neil Road",
   "look": {
    "canopyColor": "#3e5a48",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -6261,7 +6386,8 @@
   "look": {
    "wall": "#465261",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -6285,7 +6411,8 @@
   "look": {
    "wall": "#5e6770",
    "shutter": "#e6e8e8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -6310,7 +6437,8 @@
    "wall": "#e8e0cc",
    "shutter": "#5a3a30",
    "canopyColor": "#2a2a2a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6335,7 +6463,8 @@
    "wall": "#e4e0d6",
    "shutter": "#4a3028",
    "trim": "#8a3a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -6406,7 +6535,8 @@
    "wall": "#bdbdb9",
    "shutter": "#e8e6de",
    "canopyColor": "#2e5a9a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6458,7 +6588,8 @@
   "look": {
    "wall": "#eeede6",
    "shutter": "#3a3a36",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -6511,7 +6642,8 @@
    "wall": "#e6e4da",
    "shutter": "#5a4a3c",
    "canopyColor": "#1f6b5a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6589,8 +6721,10 @@
    "wall": "#cdd2dc",
    "shutter": "#f0f0ee",
    "canopyColor": "#1e2428",
-   "canopy": "fabric",
-   "awningText": "poke THEORY"
+   "canopy": "green_tile",
+   "awningText": "poke THEORY",
+   "tiles": false,
+   "fabric": "#1e2428"
   },
   "lookConfidence": "medium"
  },
@@ -6682,7 +6816,8 @@
   "look": {
    "wall": "#eeeeea",
    "shutter": "#8a8e8e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6730,7 +6865,8 @@
   "look": {
    "wall": "#e2e4e2",
    "shutter": "#9aa0a0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -6778,7 +6914,8 @@
   "look": {
    "wall": "#f9f9f6",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6802,7 +6939,8 @@
   "look": {
    "wall": "#eceae2",
    "shutter": "#2f8a4a",
-   "canopy": "clay_tile"
+   "canopy": "clay_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -6827,7 +6965,6 @@
    "wall": "#f0f0ee",
    "trim": "#2a2a2a",
    "canopy": "none",
-   "front": "wall",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -6880,7 +7017,8 @@
    "trim": "#c4303a",
    "canopyColor": "#c0282e",
    "canopy": "fabric",
-   "awningText": "L'Entrecôte"
+   "awningText": "L'Entrecôte",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -6924,7 +7062,6 @@
    "shutter": "#eeeeee",
    "trim": "#eeeeee",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "medium"
@@ -6965,7 +7102,8 @@
   "poiName": "Don Dae Bak",
   "addr": null,
   "look": {
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -7115,7 +7253,8 @@
    "shutter": "#3e7a4a",
    "trim": "#e09a30",
    "canopyColor": "#1e5fb0",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -7166,7 +7305,8 @@
   "look": {
    "wall": "#e0d8c6",
    "shutter": "#8a7a6e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -7239,7 +7379,9 @@
    "wall": "#8e8b80",
    "shutter": "#3c4044",
    "canopyColor": "#a8703c",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#a8703c"
   },
   "lookConfidence": "medium"
  },
@@ -7263,7 +7405,8 @@
   "look": {
    "wall": "#e8eae8",
    "shutter": "#d8dcd8",
-   "canopy": "none"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -7337,7 +7480,8 @@
    "wall": "#b2beca",
    "shutter": "#2a5ab0",
    "canopyColor": "#2e7a5a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -7469,7 +7613,8 @@
   "look": {
    "wall": "#e02a22",
    "shutter": "#8a4a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -7550,7 +7695,8 @@
   "look": {
    "wall": "#efefec",
    "shutter": "#e6e6e2",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -7598,7 +7744,8 @@
    "wall": "#b1b0ae",
    "shutter": "#d8d8d4",
    "canopyColor": "#1e5cb4",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -7622,7 +7769,8 @@
   "look": {
    "wall": "#ddd4c0",
    "shutter": "#4a3830",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -7647,7 +7795,8 @@
    "wall": "#bbc2ca",
    "shutter": "#4a4e52",
    "canopyColor": "#3a3a3c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -7671,7 +7820,8 @@
   "look": {
    "wall": "#a6c6dc",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -7726,8 +7876,10 @@
    "wall": "#ececea",
    "shutter": "#8a8c8e",
    "canopyColor": "#222222",
-   "canopy": "fabric",
-   "awningText": "PAPPU"
+   "canopy": "green_tile",
+   "awningText": "PAPPU",
+   "tiles": false,
+   "fabric": "#222222"
   },
   "lookConfidence": "medium"
  },
@@ -7835,7 +7987,8 @@
    "wall": "#eeeeea",
    "shutter": "#6f86a8",
    "trim": "#6f86a8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -7859,7 +8012,8 @@
   "look": {
    "wall": "#e6dfcf",
    "shutter": "#e8e4da",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -8001,7 +8155,8 @@
   "look": {
    "wall": "#ece9e2",
    "shutter": "#3c3e40",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8052,7 +8207,8 @@
    "shutter": "#f0f0ee",
    "trim": "#e8e8e6",
    "canopyColor": "#5a524a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -8135,7 +8291,8 @@
    "wall": "#8fa0cf",
    "shutter": "#ecebe6",
    "trim": "#ecebe6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8160,8 +8317,10 @@
    "wall": "#d6deeb",
    "shutter": "#8a8c90",
    "canopyColor": "#262626",
-   "canopy": "fabric",
-   "awningText": "SINGAPORE'S OG HANDROLL BAR"
+   "canopy": "green_tile",
+   "awningText": "SINGAPORE'S OG HANDROLL BAR",
+   "tiles": false,
+   "fabric": "#262626"
   },
   "lookConfidence": "high"
  },
@@ -8255,7 +8414,8 @@
   "look": {
    "wall": "#7f8ca0",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8279,7 +8439,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#3e4044",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -8303,7 +8464,8 @@
   "look": {
    "wall": "#e2e0d6",
    "shutter": "#d8d6ce",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -8351,7 +8513,8 @@
   "look": {
    "wall": "#e8eae8",
    "shutter": "#d8dcd8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -8428,8 +8591,10 @@
    "wall": "#eeeeec",
    "shutter": "#6a6e74",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric",
-   "awningText": "weber"
+   "canopy": "green_tile",
+   "awningText": "weber",
+   "tiles": false,
+   "fabric": "#1e1e1e"
   },
   "lookConfidence": "high"
  },
@@ -8568,7 +8733,8 @@
    "wall": "#939997",
    "shutter": "#4e4a52",
    "trim": "#c4c8c4",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8624,7 +8790,8 @@
    "wall": "#cac9ca",
    "shutter": "#1e3c9a",
    "trim": "#c83a64",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8648,7 +8815,8 @@
   "look": {
    "wall": "#b8b8b2",
    "shutter": "#7a4a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -8672,7 +8840,8 @@
   "look": {
    "wall": "#dec6a6",
    "shutter": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -8748,7 +8917,8 @@
   "look": {
    "wall": "#c13933",
    "shutter": "#8a4a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -8772,7 +8942,8 @@
   "look": {
    "wall": "#e3e7ea",
    "shutter": "#6a6e70",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8796,7 +8967,8 @@
   "look": {
    "wall": "#e0e7ec",
    "shutter": "#e4e8e6",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -8950,7 +9122,6 @@
    "shutter": "#e8eeec",
    "trim": "#e8eeec",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -9001,7 +9172,6 @@
    "wall": "#dfc5b1",
    "shutter": "#2a9a3a",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -9052,7 +9222,8 @@
    "wall": "#efeeea",
    "shutter": "#8a2a35",
    "trim": "#8a2a35",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9077,7 +9248,8 @@
    "wall": "#ecebe6",
    "shutter": "#9aa4a4",
    "trim": "#c89890",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -9125,7 +9297,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#4e5254",
-   "canopy": "none"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -9168,7 +9341,6 @@
    "wall": "#e6d8b4",
    "shutter": "#e2d4ac",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -9194,7 +9366,8 @@
    "wall": "#eeeeec",
    "shutter": "#1e3c9a",
    "trim": "#c83a64",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9219,7 +9392,8 @@
    "wall": "#e9ebec",
    "shutter": "#f0f0ee",
    "trim": "#6a6e70",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9243,7 +9417,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#6e6e6d",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -9369,7 +9544,8 @@
   "look": {
    "wall": "#d8d8d4",
    "shutter": "#f0ede6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -9394,8 +9570,10 @@
    "wall": "#ececea",
    "shutter": "#2a332e",
    "canopyColor": "#2e7d5a",
-   "canopy": "fabric",
-   "awningText": "SPROUT"
+   "canopy": "green_tile",
+   "awningText": "SPROUT",
+   "tiles": false,
+   "fabric": "#2e7d5a"
   },
   "lookConfidence": "high"
  },
@@ -9419,7 +9597,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#5e6264",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9495,7 +9674,8 @@
    "wall": "#eceeee",
    "shutter": "#3e4a5e",
    "trim": "#4a5262",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9618,7 +9798,8 @@
   "look": {
    "wall": "#d1d1d0",
    "shutter": "#cbc69e",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -9643,7 +9824,8 @@
    "wall": "#9cc8c0",
    "shutter": "#f2f2ee",
    "trim": "#6e7e8a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9667,7 +9849,8 @@
   "look": {
    "wall": "#f0f1f3",
    "shutter": "#a8c0b0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9693,7 +9876,8 @@
    "shutter": "#a88aa8",
    "canopyColor": "#b01e2e",
    "canopy": "fabric",
-   "awningText": "电话: 6531 0368"
+   "awningText": "电话: 6531 0368",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9744,7 +9928,8 @@
   "look": {
    "wall": "#eff3f4",
    "shutter": "#5a3e2e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9939,7 +10124,8 @@
    "shutter": "#2a3a6a",
    "trim": "#3a8a3a",
    "canopyColor": "#1f6a4a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -9964,7 +10150,8 @@
    "wall": "#ece0b2",
    "shutter": "#5a6470",
    "canopyColor": "#2a3f8c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10032,7 +10219,8 @@
    "wall": "#e5e9e8",
    "shutter": "#f0f0ee",
    "trim": "#6a6e70",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -10112,7 +10300,8 @@
    "shutter": "#2a3430",
    "canopyColor": "#8a2030",
    "canopy": "fabric",
-   "awningText": "Traditional Desserts"
+   "awningText": "Traditional Desserts",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -10189,7 +10378,8 @@
    "wall": "#ecebe6",
    "shutter": "#4a8fd0",
    "trim": "#1f4fa0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10371,8 +10561,10 @@
    "wall": "#ecebe6",
    "shutter": "#3a3c3a",
    "canopyColor": "#3a3a3a",
-   "canopy": "fabric",
-   "awningText": "Etna Italian Restaurant"
+   "canopy": "green_tile",
+   "awningText": "Etna Italian Restaurant",
+   "tiles": false,
+   "fabric": "#3a3a3a"
   },
   "lookConfidence": "high"
  },
@@ -10397,7 +10589,8 @@
    "wall": "#b2a99e",
    "shutter": "#3e3a30",
    "canopyColor": "#1e1e1e",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10421,7 +10614,8 @@
   "look": {
    "wall": "#e1e2e1",
    "shutter": "#a8c0b0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -10447,8 +10641,10 @@
    "shutter": "#f0f0ee",
    "trim": "#f0f0ee",
    "canopyColor": "#b52a35",
-   "canopy": "fabric",
-   "awningText": "for wine lovers"
+   "canopy": "green_tile",
+   "awningText": "for wine lovers",
+   "tiles": false,
+   "fabric": "#b52a35"
   },
   "lookConfidence": "medium"
  },
@@ -10491,7 +10687,6 @@
    "wall": "#b6b6b6",
    "shutter": "#4a4434",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -10543,7 +10738,8 @@
   "look": {
    "wall": "#f3f6e8",
    "shutter": "#4a5054",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -10619,7 +10815,8 @@
    "wall": "#9cc8c0",
    "shutter": "#f0f2ee",
    "trim": "#6e7e8a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10668,7 +10865,8 @@
   "look": {
    "wall": "#ebe8e0",
    "shutter": "#2e7a5a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10768,7 +10966,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#5a4a44",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10793,7 +10992,8 @@
    "wall": "#2e3e70",
    "shutter": "#c8603e",
    "trim": "#c8603e",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -10843,7 +11043,8 @@
   "look": {
    "wall": "#f8f7ed",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -10920,7 +11121,8 @@
   "look": {
    "wall": "#ececea",
    "shutter": "#8a8c8e",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11024,7 +11226,8 @@
   "look": {
    "wall": "#cfb07a",
    "shutter": "#7a5a40",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11048,7 +11251,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#50545a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11092,7 +11296,6 @@
    "shutter": "#eef2f0",
    "trim": "#4a5a6a",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -11117,7 +11320,8 @@
   "look": {
    "wall": "#f8f7f7",
    "shutter": "#c8a050",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11141,7 +11345,8 @@
   "look": {
    "wall": "#e6d8b8",
    "shutter": "#6a3a28",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11211,7 +11416,8 @@
   "look": {
    "wall": "#ececea",
    "shutter": "#2e6e4a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11236,7 +11442,8 @@
    "wall": "#ecebe8",
    "shutter": "#5a3a30",
    "trim": "#a8282a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11261,7 +11468,8 @@
    "wall": "#ece6d6",
    "shutter": "#a8303a",
    "trim": "#c88a8a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11307,7 +11515,8 @@
   "look": {
    "wall": "#eeece4",
    "shutter": "#ecebe4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11468,7 +11677,8 @@
   "look": {
    "wall": "#e1e2e6",
    "shutter": "#6a7a88",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11492,7 +11702,8 @@
   "look": {
    "wall": "#f2f2f0",
    "shutter": "#f2f2f0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11544,7 +11755,8 @@
    "trim": "#ece8e0",
    "canopyColor": "#c0282c",
    "canopy": "fabric",
-   "awningText": "LIM CHEE GUAN"
+   "awningText": "LIM CHEE GUAN",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11621,7 +11833,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#8a8e94",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11663,7 +11876,8 @@
   "look": {
    "wall": "#eceae6",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11688,7 +11902,8 @@
    "wall": "#3fc4b0",
    "shutter": "#2e7d56",
    "trim": "#9fe0d0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11712,7 +11927,8 @@
   "look": {
    "wall": "#e6d4a0",
    "shutter": "#fdf3ea",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -11736,7 +11952,8 @@
   "look": {
    "wall": "#e8dcb8",
    "shutter": "#4a4a48",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11760,7 +11977,8 @@
   "look": {
    "wall": "#ece3c6",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11809,7 +12027,8 @@
   "look": {
    "wall": "#aaa69a",
    "shutter": "#b03a30",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -11833,7 +12052,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#4e5254",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -11857,7 +12077,8 @@
   "look": {
    "wall": "#8ea78c",
    "shutter": "#4a3a30",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11881,7 +12102,8 @@
   "look": {
    "wall": "#eceeee",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11905,7 +12127,8 @@
   "look": {
    "wall": "#c2c2bf",
    "shutter": "#3a3a3a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -11953,7 +12176,8 @@
   "look": {
    "wall": "#f0f0ec",
    "shutter": "#2e6a40",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -11977,7 +12201,8 @@
   "look": {
    "wall": "#f0f0ee",
    "shutter": "#1e2a4a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12027,7 +12252,8 @@
    "wall": "#dde2c0",
    "shutter": "#e8ecd8",
    "trim": "#8fbf80",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12133,7 +12359,8 @@
   "look": {
    "wall": "#ada899",
    "shutter": "#4a3228",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12259,7 +12486,8 @@
    "wall": "#eeeeea",
    "shutter": "#2a2f33",
    "canopyColor": "#9a9c98",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12284,7 +12512,8 @@
    "wall": "#98a2ab",
    "shutter": "#f0f0f0",
    "trim": "#5a6068",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12333,7 +12562,8 @@
   "look": {
    "wall": "#e2e8ec",
    "shutter": "#b8c4cc",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12406,7 +12636,8 @@
   "look": {
    "wall": "#3f4b5c",
    "shutter": "#e4e6e6",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12430,7 +12661,8 @@
   "look": {
    "wall": "#e8eae8",
    "shutter": "#d8dcd8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12503,7 +12735,8 @@
   "look": {
    "wall": "#e8eae8",
    "shutter": "#d8dcd8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -12528,7 +12761,8 @@
    "wall": "#99a5ae",
    "shutter": "#7a8590",
    "trim": "#c0c6cc",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12553,7 +12787,8 @@
    "wall": "#cbcfd3",
    "shutter": "#e8eaec",
    "trim": "#3a63a8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12577,7 +12812,8 @@
   "look": {
    "wall": "#5e6770",
    "shutter": "#e6e8e8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12602,7 +12838,8 @@
    "wall": "#ecebe8",
    "shutter": "#5a3a30",
    "trim": "#a8282a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12778,7 +13015,8 @@
   "look": {
    "wall": "#eceef0",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12802,7 +13040,8 @@
   "look": {
    "wall": "#e1e6e9",
    "shutter": "#3a4048",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12827,7 +13066,8 @@
    "wall": "#e8a8c8",
    "shutter": "#b0405a",
    "canopyColor": "#c82020",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12851,7 +13091,8 @@
   "look": {
    "wall": "#bcbbb8",
    "shutter": "#4a3228",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12879,7 +13120,8 @@
    "canopyColor": "#b81e32",
    "canopy": "fabric",
    "awningText": "TRAPEZE REC. CLUB",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12906,7 +13148,8 @@
    "trim": "#e6e0d4",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "HOTEL 1900 SINGAPORE"
+   "awningText": "HOTEL 1900 SINGAPORE",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -12956,7 +13199,8 @@
    "wall": "#e7e8e6",
    "shutter": "#5a4a3a",
    "canopyColor": "#b02a2a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -12980,7 +13224,8 @@
   "look": {
    "wall": "#b6b8b5",
    "shutter": "#d8dcd8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13031,7 +13276,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13057,7 +13303,6 @@
    "shutter": "#2a2a2a",
    "trim": "#2a2a2a",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -13083,7 +13328,8 @@
    "wall": "#cfd0c8",
    "shutter": "#c8dca8",
    "trim": "#a8c484",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -13133,7 +13379,9 @@
    "wall": "#b4d0e4",
    "shutter": "#f0f2f2",
    "canopyColor": "#2a2a2a",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#2a2a2a"
   },
   "lookConfidence": "high"
  },
@@ -13183,7 +13431,8 @@
   "look": {
    "wall": "#ececea",
    "shutter": "#2e6e4a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13207,7 +13456,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -13268,7 +13518,8 @@
    "wall": "#ecebe6",
    "shutter": "#4a8fd0",
    "trim": "#1f4fa0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13292,7 +13543,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#716969",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -13317,7 +13569,8 @@
    "wall": "#ecebe8",
    "shutter": "#d6c7a4",
    "canopyColor": "#9a5a4a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13374,7 +13627,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -13422,7 +13676,8 @@
    "wall": "#f0f0ee",
    "shutter": "#f0f0ee",
    "trim": "#1f3a8a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13446,7 +13701,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#7d8a96",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13471,7 +13727,8 @@
    "wall": "#bcb3a2",
    "shutter": "#a8303a",
    "trim": "#a84a4a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -13496,7 +13753,8 @@
    "wall": "#d3d2d3",
    "shutter": "#8a6cc0",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -13520,7 +13778,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#7d8a96",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13592,7 +13851,8 @@
   "look": {
    "wall": "#ececea",
    "shutter": "#6c6e70",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13642,7 +13902,8 @@
   "look": {
    "wall": "#8aa4dc",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -13668,7 +13929,6 @@
    "shutter": "#5a7a3a",
    "canopyColor": "#f0f0ec",
    "canopy": "green_tile",
-   "front": "door",
    "tiles": false,
    "fabric": "#f0f0ec"
   },
@@ -13697,7 +13957,8 @@
    "trim": "#f0f0ee",
    "canopyColor": "#b8232e",
    "canopy": "fabric",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13721,7 +13982,8 @@
   "look": {
    "wall": "#e6e6e0",
    "shutter": "#3a3a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -13775,7 +14037,6 @@
    "shutter": "#2e5aa8",
    "trim": "#3a5aa8",
    "canopy": "none",
-   "front": "door",
    "tiles": false
   },
   "lookConfidence": "high"
@@ -13901,7 +14162,8 @@
   "addr": "20 Duxton Road",
   "look": {
    "wall": "#c3bca6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15401,7 +15663,8 @@
    "shutter": "#f1f1ec",
    "trim": "#8f9395",
    "canopy": "none",
-   "front": "door"
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15424,7 +15687,8 @@
    "shutter": "#8f9395",
    "trim": "#8f9395",
    "canopy": "none",
-   "front": "wall"
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15447,7 +15711,8 @@
    "shutter": "#8f9395",
    "trim": "#8f9395",
    "canopy": "none",
-   "front": "wall"
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15489,7 +15754,8 @@
    "shutter": "#4e4238",
    "trim": "#efe2cf",
    "canopy": "none",
-   "front": "door"
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15511,7 +15777,8 @@
    "wall": "#eeeeea",
    "shutter": "#3b464a",
    "trim": "#f6f6f3",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15552,7 +15819,9 @@
   "look": {
    "wall": "#f2f1ec",
    "shutter": "#efeee8",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -15575,7 +15844,8 @@
    "wall": "#eceef0",
    "shutter": "#f0f0f0",
    "canopyColor": "#c8283c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19388,7 +19658,9 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#eeeeea",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19403,7 +19675,9 @@
   "look": {
    "wall": "#e6e4de",
    "shutter": "#d8d8d4",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19418,7 +19692,9 @@
   "look": {
    "wall": "#e6e4de",
    "shutter": "#d8d8d4",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19433,7 +19709,9 @@
   "look": {
    "wall": "#e6e4de",
    "shutter": "#d8d8d4",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19448,7 +19726,8 @@
   "look": {
    "wall": "#f0f0ee",
    "shutter": "#eeeeea",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19478,7 +19757,8 @@
   "look": {
    "wall": "#f2f2ee",
    "shutter": "#c8c2b4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19495,7 +19775,8 @@
    "shutter": "#c8c2b4",
    "canopyColor": "#1f5a45",
    "canopy": "fabric",
-   "awningText": "LUXURY BESPOKE TAILORS"
+   "awningText": "LUXURY BESPOKE TAILORS",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19510,7 +19791,8 @@
   "look": {
    "wall": "#f2f2ee",
    "shutter": "#c8c2b4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19525,7 +19807,9 @@
   "look": {
    "wall": "#f0f4f3",
    "shutter": "#c8c2b4",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19540,7 +19824,9 @@
   "look": {
    "wall": "#eeeeee",
    "shutter": "#c8c2b4",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19556,7 +19842,8 @@
    "wall": "#b8aa94",
    "shutter": "#ece6d6",
    "trim": "#1f5a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19572,7 +19859,8 @@
    "wall": "#b8aa94",
    "shutter": "#ece6d6",
    "trim": "#1f5a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19604,7 +19892,8 @@
    "wall": "#b8aa94",
    "shutter": "#ece6d6",
    "trim": "#1f5a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19680,7 +19969,8 @@
    "wall": "#e4e0d6",
    "shutter": "#4a3028",
    "trim": "#8a3a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19805,7 +20095,8 @@
    "shutter": "#f0f0ee",
    "canopyColor": "#7a1f2e",
    "canopy": "fabric",
-   "awningText": "CENZO"
+   "awningText": "CENZO",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19823,7 +20114,8 @@
    "trim": "#f0f0ee",
    "canopyColor": "#b8232e",
    "canopy": "fabric",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19841,7 +20133,8 @@
    "trim": "#f0f0ee",
    "canopyColor": "#b8232e",
    "canopy": "fabric",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19874,7 +20167,8 @@
    "trim": "#f0f0ee",
    "canopyColor": "#b5202a",
    "canopy": "fabric",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -19890,7 +20184,9 @@
    "wall": "#b6b6b8",
    "shutter": "#e8e4e0",
    "trim": "#7a2a35",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19906,7 +20202,8 @@
    "wall": "#dde2c0",
    "shutter": "#e8ecd8",
    "trim": "#8fbf80",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -19921,7 +20218,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#5a4a44",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20069,7 +20367,8 @@
   "look": {
    "wall": "#aeb2b0",
    "shutter": "#8a8e90",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20084,7 +20383,8 @@
   "look": {
    "wall": "#bdc0bf",
    "shutter": "#8a8e90",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20100,7 +20400,8 @@
    "wall": "#3fa6a8",
    "shutter": "#2f6a4a",
    "trim": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20115,7 +20416,8 @@
   "look": {
    "wall": "#91908a",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20130,7 +20432,8 @@
   "look": {
    "wall": "#ebebe7",
    "shutter": "#f0f0ec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20146,7 +20449,8 @@
    "wall": "#ebebe7",
    "shutter": "#6e6e6a",
    "canopyColor": "#8a7c68",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20161,7 +20465,8 @@
   "look": {
    "wall": "#e6dccb",
    "shutter": "#7a5a3e",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20176,7 +20481,8 @@
   "look": {
    "wall": "#e6dccb",
    "shutter": "#cfcfc8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20206,7 +20512,8 @@
   "look": {
    "wall": "#e2d8bf",
    "shutter": "#2a2a2a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20220,7 +20527,9 @@
   "src": "filler",
   "look": {
    "wall": "#c3b699",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20234,7 +20543,9 @@
   "src": "filler",
   "look": {
    "wall": "#ddd1b6",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20248,7 +20559,9 @@
   "src": "filler",
   "look": {
    "wall": "#edebd7",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20264,7 +20577,8 @@
    "wall": "#f2f2f0",
    "shutter": "#3a6fa8",
    "trim": "#2a2f78",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20280,7 +20594,9 @@
    "wall": "#f2f2f0",
    "shutter": "#3a6fa8",
    "trim": "#2a2f78",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20296,7 +20612,9 @@
    "wall": "#f2f2f0",
    "shutter": "#3a6fa8",
    "trim": "#2a2f78",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20313,7 +20631,9 @@
    "shutter": "#f0efe8",
    "trim": "#f2efe2",
    "canopyColor": "#6a645c",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#6a645c"
   },
   "lookConfidence": "high"
  },
@@ -20330,7 +20650,9 @@
    "shutter": "#f0efe8",
    "trim": "#f2efe2",
    "canopyColor": "#6a645c",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#6a645c"
   },
   "lookConfidence": "high"
  },
@@ -20346,7 +20668,8 @@
    "wall": "#d2cec7",
    "shutter": "#ebe9e0",
    "trim": "#e3d27a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20361,7 +20684,8 @@
   "look": {
    "wall": "#ece9df",
    "shutter": "#ebe9e0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -20406,7 +20730,8 @@
   "look": {
    "wall": "#eeece4",
    "shutter": "#ecebe4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20421,7 +20746,8 @@
   "look": {
    "wall": "#eeece4",
    "shutter": "#ecebe4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -20438,7 +20764,8 @@
    "shutter": "#d8d8d4",
    "trim": "#4a4c4c",
    "canopyColor": "#b9ab98",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20455,7 +20782,8 @@
    "shutter": "#dcdcd8",
    "trim": "#4a4c4c",
    "canopyColor": "#b9ab98",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20472,7 +20800,8 @@
    "shutter": "#6e7070",
    "trim": "#3a3c3c",
    "canopyColor": "#3a3a3a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20487,7 +20816,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#6a6e72",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20502,7 +20832,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#e8e8e4",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20517,7 +20848,8 @@
   "look": {
    "wall": "#dcd8cf",
    "shutter": "#9a6a40",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20532,7 +20864,8 @@
   "look": {
    "wall": "#a4aaa8",
    "shutter": "#4e5256",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20548,7 +20881,8 @@
    "wall": "#b2b8b2",
    "shutter": "#3a3c3e",
    "trim": "#e2e4e0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20565,7 +20899,9 @@
    "shutter": "#e6e6e2",
    "trim": "#5a5e62",
    "canopyColor": "#2a2a2a",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#2a2a2a"
   },
   "lookConfidence": "high"
  },
@@ -20581,7 +20917,8 @@
    "wall": "#929593",
    "shutter": "#3e4846",
    "trim": "#eef0ec",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20596,7 +20933,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#eeeeec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20611,7 +20949,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#6e7274",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20626,7 +20965,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#e8e8e4",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -20641,7 +20981,8 @@
   "look": {
    "wall": "#ececea",
    "shutter": "#4a3426",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20656,7 +20997,9 @@
   "look": {
    "wall": "#69777d",
    "shutter": "#ece8dc",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -20671,7 +21014,9 @@
   "look": {
    "wall": "#5f7580",
    "shutter": "#ece8dc",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22126,7 +22471,8 @@
    "wall": "#e6e6e4",
    "shutter": "#f0f0ee",
    "trim": "#b0b4b8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22141,7 +22487,8 @@
   "look": {
    "wall": "#9198a1",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22156,7 +22503,8 @@
   "look": {
    "wall": "#747e87",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22173,7 +22521,8 @@
    "shutter": "#f0f0ee",
    "canopyColor": "#8a9098",
    "canopy": "fabric",
-   "awningText": "LA CABANE"
+   "awningText": "LA CABANE",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22189,7 +22538,8 @@
    "wall": "#e8cfb2",
    "shutter": "#e2e0da",
    "trim": "#f0f0ec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22205,7 +22555,8 @@
    "wall": "#bebdc1",
    "shutter": "#8a3040",
    "trim": "#a8323a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22249,7 +22600,9 @@
   "look": {
    "wall": "#78a4bf",
    "shutter": "#e8dcd8",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22265,7 +22618,8 @@
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
    "trim": "#8e9298",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22281,7 +22635,8 @@
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
    "trim": "#8e9298",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22297,7 +22652,8 @@
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
    "trim": "#8e9298",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22313,7 +22669,8 @@
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
    "trim": "#a0a4a8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22329,7 +22686,8 @@
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
    "trim": "#a0a4a8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22345,7 +22703,8 @@
    "wall": "#e8e8e6",
    "shutter": "#5a5850",
    "trim": "#9a9ea2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22390,7 +22749,8 @@
   "look": {
    "wall": "#cdd0d6",
    "shutter": "#dcdedf",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22406,7 +22766,8 @@
    "wall": "#ecebe6",
    "shutter": "#5a3e2c",
    "trim": "#9a9e9c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22422,7 +22783,8 @@
    "wall": "#ecebe6",
    "shutter": "#5a3e2c",
    "trim": "#9a9e9c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22452,7 +22814,9 @@
   "look": {
    "wall": "#e6dfd0",
    "shutter": "#e8e0cc",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22467,7 +22831,8 @@
   "look": {
    "wall": "#959793",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22482,7 +22847,8 @@
   "look": {
    "wall": "#e4e4de",
    "shutter": "#e8e8e4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22498,7 +22864,8 @@
    "wall": "#e8e2d6",
    "shutter": "#b03028",
    "canopyColor": "#1f4f9c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22529,7 +22896,8 @@
    "wall": "#dcdedc",
    "shutter": "#eeeeec",
    "trim": "#7c848a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22545,7 +22913,9 @@
    "wall": "#d89a48",
    "shutter": "#f0eee8",
    "trim": "#b0503a",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22576,7 +22946,8 @@
    "trim": "#8a6a4a",
    "canopyColor": "#8a6a4a",
    "canopy": "metal",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22591,7 +22962,8 @@
   "look": {
    "wall": "#495461",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22608,8 +22980,10 @@
    "shutter": "#9aa4a4",
    "trim": "#c89890",
    "canopyColor": "#1f63c8",
-   "canopy": "fabric",
-   "awningText": "Endowus · INVEST WITH THE BEST INGREDIENTS — CASH, CPF, SRS"
+   "canopy": "green_tile",
+   "awningText": "Endowus · INVEST WITH THE BEST INGREDIENTS — CASH, CPF, SRS",
+   "tiles": false,
+   "fabric": "#1f63c8"
   },
   "lookConfidence": "high"
  },
@@ -22626,8 +23000,10 @@
    "shutter": "#9aa4a4",
    "trim": "#c89890",
    "canopyColor": "#1f63c8",
-   "canopy": "fabric",
-   "awningText": "Endowus · INVEST WITH THE BEST INGREDIENTS — CASH, CPF, SRS"
+   "canopy": "green_tile",
+   "awningText": "Endowus · INVEST WITH THE BEST INGREDIENTS — CASH, CPF, SRS",
+   "tiles": false,
+   "fabric": "#1f63c8"
   },
   "lookConfidence": "high"
  },
@@ -22644,8 +23020,10 @@
    "shutter": "#9aa89e",
    "trim": "#c89890",
    "canopyColor": "#1c66d0",
-   "canopy": "fabric",
-   "awningText": "海洋 OCEAN CURRY FISHHEAD"
+   "canopy": "green_tile",
+   "awningText": "海洋 OCEAN CURRY FISHHEAD",
+   "tiles": false,
+   "fabric": "#1c66d0"
   },
   "lookConfidence": "high"
  },
@@ -22660,7 +23038,8 @@
   "look": {
    "wall": "#4e575e",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22675,7 +23054,9 @@
   "look": {
    "wall": "#f5f3e5",
    "shutter": "#f0f0ec",
-   "canopy": "clay_tile"
+   "canopy": "clay_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22690,7 +23071,9 @@
   "look": {
    "wall": "#f5f1e3",
    "shutter": "#e6e6e0",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22721,7 +23104,9 @@
    "wall": "#ececea",
    "shutter": "#2a2e30",
    "canopyColor": "#1e6a58",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22737,7 +23122,9 @@
    "wall": "#d8dcdc",
    "shutter": "#9fb3c9",
    "trim": "#7a8088",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22752,7 +23139,8 @@
   "look": {
    "wall": "#e0e2e2",
    "shutter": "#708393",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22768,7 +23156,9 @@
    "wall": "#ececea",
    "shutter": "#2a2e30",
    "canopyColor": "#1e6a58",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22785,7 +23175,9 @@
    "shutter": "#4a5054",
    "trim": "#8a9094",
    "canopyColor": "#1f6e58",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22816,7 +23208,8 @@
    "wall": "#d4d1c1",
    "shutter": "#3a4044",
    "canopyColor": "#c03a3a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -22834,7 +23227,8 @@
    "trim": "#4a5560",
    "canopyColor": "#1e2224",
    "canopy": "fabric",
-   "awningText": "FIERCE PRIDE"
+   "awningText": "FIERCE PRIDE",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22850,7 +23244,8 @@
    "wall": "#b6c6d5",
    "shutter": "#2a64b0",
    "canopyColor": "#e07a7a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22866,7 +23261,8 @@
    "wall": "#aac0d4",
    "shutter": "#2a64b0",
    "canopyColor": "#e07a7a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22881,7 +23277,8 @@
   "look": {
    "wall": "#dcdddd",
    "shutter": "#3a4048",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22896,7 +23293,8 @@
   "look": {
    "wall": "#cdcece",
    "shutter": "#3a4048",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -22911,7 +23309,8 @@
   "look": {
    "wall": "#bbbfc0",
    "shutter": "#f0f0f0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22927,7 +23326,9 @@
    "wall": "#c3c5c5",
    "shutter": "#5e8a68",
    "canopyColor": "#2a5ca8",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#2a5ca8"
   },
   "lookConfidence": "high"
  },
@@ -22943,8 +23344,10 @@
    "wall": "#cacdcc",
    "shutter": "#5e8a68",
    "canopyColor": "#4a4a48",
-   "canopy": "fabric",
-   "awningText": "CHIC 雞 CHIC"
+   "canopy": "green_tile",
+   "awningText": "CHIC 雞 CHIC",
+   "tiles": false,
+   "fabric": "#4a4a48"
   },
   "lookConfidence": "high"
  },
@@ -22960,8 +23363,10 @@
    "wall": "#bdc0bc",
    "shutter": "#5e8a68",
    "canopyColor": "#4a4a48",
-   "canopy": "fabric",
-   "awningText": "CHIC"
+   "canopy": "green_tile",
+   "awningText": "CHIC",
+   "tiles": false,
+   "fabric": "#4a4a48"
   },
   "lookConfidence": "medium"
  },
@@ -22977,7 +23382,8 @@
    "wall": "#cecfca",
    "shutter": "#c8dca8",
    "trim": "#a8c484",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -22994,8 +23400,10 @@
    "shutter": "#b04050",
    "trim": "#d8b8c0",
    "canopyColor": "#b8283a",
-   "canopy": "fabric",
-   "awningText": "东北饭店 烧烤 · KHIM SENG"
+   "canopy": "green_tile",
+   "awningText": "东北饭店 烧烤 · KHIM SENG",
+   "tiles": false,
+   "fabric": "#b8283a"
   },
   "lookConfidence": "high"
  },
@@ -23011,7 +23419,9 @@
    "wall": "#bbb6ae",
    "shutter": "#6a5048",
    "canopyColor": "#c8303a",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#c8303a"
   },
   "lookConfidence": "medium"
  },
@@ -23027,8 +23437,10 @@
    "wall": "#b9bcba",
    "shutter": "#3e4e48",
    "canopyColor": "#9a2030",
-   "canopy": "fabric",
-   "awningText": "四川人家 Si Chuan Village"
+   "canopy": "green_tile",
+   "awningText": "四川人家 Si Chuan Village",
+   "tiles": false,
+   "fabric": "#9a2030"
   },
   "lookConfidence": "medium"
  },
@@ -23045,7 +23457,8 @@
    "shutter": "#2e6a50",
    "canopyColor": "#9a2030",
    "canopy": "fabric",
-   "awningText": "川味人家 Si Chuan Village Tel: 6226 3316 · UNION GAS HOLDINGS LIMITED"
+   "awningText": "川味人家 Si Chuan Village Tel: 6226 3316 · UNION GAS HOLDINGS LIMITED",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23062,7 +23475,8 @@
    "shutter": "#2e6a50",
    "canopyColor": "#9a2030",
    "canopy": "fabric",
-   "awningText": "川味人家 Si Chuan Village Tel: 6226 3316 · UNION GAS HOLDINGS LIMITED"
+   "awningText": "川味人家 Si Chuan Village Tel: 6226 3316 · UNION GAS HOLDINGS LIMITED",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23078,7 +23492,8 @@
    "wall": "#eceef0",
    "shutter": "#f0f0f0",
    "canopyColor": "#c8283c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23094,7 +23509,8 @@
    "wall": "#eceeee",
    "shutter": "#f0f0f0",
    "canopyColor": "#b8283a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23112,7 +23528,8 @@
    "trim": "#e6e0d4",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "HOTEL 1900 SINGAPORE"
+   "awningText": "HOTEL 1900 SINGAPORE",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23130,7 +23547,8 @@
    "trim": "#e6e0d4",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "HOTEL 1900 SINGAPORE"
+   "awningText": "HOTEL 1900 SINGAPORE",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23148,7 +23566,8 @@
    "trim": "#e6e0d4",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "HOTEL 1900 CHINATOWN SINGAPORE"
+   "awningText": "HOTEL 1900 CHINATOWN SINGAPORE",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23166,7 +23585,8 @@
    "trim": "#e6e0d4",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "HOTEL 1900"
+   "awningText": "HOTEL 1900",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23181,7 +23601,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#8a2a28",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23199,7 +23620,8 @@
    "trim": "#e6e0d4",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "HOTEL 1900"
+   "awningText": "HOTEL 1900",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23214,7 +23636,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#8a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23229,7 +23652,8 @@
   "look": {
    "wall": "#f0f0ee",
    "shutter": "#c0282c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23245,7 +23669,8 @@
    "wall": "#c8cdd1",
    "shutter": "#5a5e62",
    "canopyColor": "#3a3a3a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23259,7 +23684,9 @@
   "src": "filler",
   "look": {
    "canopyColor": "#3e5a48",
-   "canopy": "metal"
+   "canopy": "metal",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23276,7 +23703,8 @@
    "shutter": "#a8b4c4",
    "trim": "#9aa8b8",
    "canopyColor": "#1e4ea8",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23293,7 +23721,8 @@
    "shutter": "#a8b4c4",
    "trim": "#9aa8b8",
    "canopyColor": "#1e4ea8",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23308,7 +23737,9 @@
   "look": {
    "wall": "#ccccce",
    "shutter": "#1e1e1e",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23323,7 +23754,9 @@
   "look": {
    "wall": "#ecebe8",
    "shutter": "#404140",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23338,7 +23771,8 @@
   "look": {
    "wall": "#cfdde9",
    "shutter": "#4f80b5",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23353,7 +23787,8 @@
   "look": {
    "wall": "#c5cccc",
    "shutter": "#4a2e24",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23368,7 +23803,8 @@
   "look": {
    "wall": "#e4ded2",
    "shutter": "#6a4a38",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23383,7 +23819,9 @@
   "look": {
    "wall": "#c7cacd",
    "shutter": "#d8dcd8",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23398,7 +23836,8 @@
   "look": {
    "wall": "#c3c6c8",
    "shutter": "#5a6066",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23428,7 +23867,8 @@
   "look": {
    "wall": "#e6dcc8",
    "shutter": "#e8e4da",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23443,7 +23883,8 @@
   "look": {
    "wall": "#e8e0cc",
    "shutter": "#e8e4da",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23461,7 +23902,8 @@
    "trim": "#f0ede6",
    "canopyColor": "#e8682e",
    "canopy": "fabric",
-   "awningText": "Fragrance"
+   "awningText": "Fragrance",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23477,7 +23919,8 @@
    "wall": "#dfe3d6",
    "shutter": "#5a6470",
    "canopyColor": "#2a3f8c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23493,7 +23936,8 @@
    "wall": "#e6e4da",
    "shutter": "#3f6e48",
    "canopyColor": "#1f6b5a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23510,7 +23954,8 @@
    "shutter": "#5a4a3c",
    "canopyColor": "#1f6b5a",
    "canopy": "fabric",
-   "awningText": "LONG PHUNG"
+   "awningText": "LONG PHUNG",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23524,7 +23969,8 @@
   "src": "filler",
   "look": {
    "canopyColor": "#8a8a86",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23540,7 +23986,8 @@
    "wall": "#8fa0cf",
    "shutter": "#ecebe6",
    "trim": "#ecebe6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23554,7 +24001,8 @@
   "src": "filler",
   "look": {
    "canopyColor": "#8a8a86",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23568,7 +24016,8 @@
   "src": "filler",
   "look": {
    "canopyColor": "#3a3a3a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23583,7 +24032,8 @@
   "look": {
    "wall": "#bab7b1",
    "shutter": "#a8283c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23632,7 +24082,8 @@
    "wall": "#c2c1bf",
    "shutter": "#e8e4dc",
    "canopyColor": "#c4161c",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23648,7 +24099,8 @@
    "wall": "#ebe4d4",
    "shutter": "#c0705a",
    "canopyColor": "#5a2a7a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23666,7 +24118,8 @@
    "trim": "#a9c3dc",
    "canopyColor": "#3a2c24",
    "canopy": "fabric",
-   "awningText": "TERRA Cafe"
+   "awningText": "TERRA Cafe",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23681,7 +24134,8 @@
   "look": {
    "wall": "#e6e4de",
    "shutter": "#5a4a3c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23696,7 +24150,8 @@
   "look": {
    "wall": "#e8e7e7",
    "shutter": "#5a3e2e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23712,7 +24167,8 @@
    "wall": "#c4c4c5",
    "shutter": "#6a4e3c",
    "trim": "#d88a8a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23728,7 +24184,8 @@
    "wall": "#d2d1d2",
    "shutter": "#c49ac8",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23744,7 +24201,8 @@
    "wall": "#c2c1bf",
    "shutter": "#a88060",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23760,7 +24218,8 @@
    "wall": "#c8c2bf",
    "shutter": "#d8b860",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23776,7 +24235,8 @@
    "wall": "#cfcccb",
    "shutter": "#cdb98f",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23792,7 +24252,8 @@
    "wall": "#ebe7e3",
    "shutter": "#d8a0c0",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -23824,7 +24285,8 @@
    "wall": "#d5ccc7",
    "shutter": "#5a5ad0",
    "trim": "#d8a09a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23839,7 +24301,8 @@
   "look": {
    "wall": "#c0bcae",
    "shutter": "#7a3a30",
-   "canopy": "clay_tile"
+   "canopy": "clay_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23854,7 +24317,8 @@
   "look": {
    "wall": "#e8e4dc",
    "shutter": "#a83a32",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23885,7 +24349,9 @@
    "wall": "#e1e4e2",
    "shutter": "#a83a32",
    "canopyColor": "#8a6a5a",
-   "canopy": "metal"
+   "canopy": "clay_tile",
+   "tiles": false,
+   "fabric": "#8a6a5a"
   },
   "lookConfidence": "low"
  },
@@ -23901,7 +24367,9 @@
    "wall": "#ecece8",
    "shutter": "#d8ccb0",
    "canopyColor": "#6a6c6a",
-   "canopy": "metal"
+   "canopy": "clay_tile",
+   "tiles": false,
+   "fabric": "#6a6c6a"
   },
   "lookConfidence": "low"
  },
@@ -23917,7 +24385,9 @@
    "wall": "#e5e7e1",
    "shutter": "#d8ccb0",
    "canopyColor": "#6a6c6a",
-   "canopy": "metal"
+   "canopy": "clay_tile",
+   "tiles": false,
+   "fabric": "#6a6c6a"
   },
   "lookConfidence": "low"
  },
@@ -23932,7 +24402,8 @@
   "look": {
    "wall": "#d9d8d2",
    "shutter": "#d8ccb0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23947,7 +24418,8 @@
   "look": {
    "wall": "#b0adb2",
    "shutter": "#e8e6e0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23963,7 +24435,8 @@
    "wall": "#fbfafa",
    "shutter": "#7a5a48",
    "trim": "#e0a8a8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -23978,7 +24451,8 @@
   "look": {
    "wall": "#d6c9bc",
    "shutter": "#6a4e3c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -23993,7 +24467,8 @@
   "look": {
    "wall": "#e2b24c",
    "shutter": "#7a5440",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -24040,7 +24515,8 @@
    "wall": "#e8dca0",
    "shutter": "#e8e4dc",
    "canopyColor": "#e0d0a0",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -24055,7 +24531,8 @@
   "look": {
    "wall": "#ebe9e2",
    "shutter": "#4a3c34",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24071,7 +24548,8 @@
    "wall": "#d0507a",
    "shutter": "#3a3a3a",
    "canopyColor": "#3c3a38",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24087,7 +24565,8 @@
    "wall": "#ece8e2",
    "shutter": "#b02a2a",
    "canopyColor": "#c0282c",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24103,7 +24582,8 @@
    "wall": "#c98d68",
    "shutter": "#7a4a3a",
    "canopyColor": "#2e7a5a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24119,7 +24599,8 @@
    "wall": "#e8e4dc",
    "shutter": "#939ba1",
    "trim": "#c04a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -24149,7 +24630,8 @@
   "look": {
    "wall": "#ecece8",
    "shutter": "#e8e8e4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24164,7 +24646,8 @@
   "look": {
    "wall": "#bbb6b5",
    "shutter": "#e8e8e4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24180,7 +24663,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24196,7 +24680,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24212,7 +24697,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24228,7 +24714,8 @@
    "wall": "#b3b2b6",
    "shutter": "#4a9a5a",
    "trim": "#e8b830",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24244,7 +24731,8 @@
    "wall": "#a2a2a3",
    "shutter": "#4a9a5a",
    "trim": "#e8b830",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24260,7 +24748,8 @@
    "wall": "#a09fa1",
    "shutter": "#4a9a5a",
    "trim": "#e8b830",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -24276,7 +24765,8 @@
    "wall": "#ecece8",
    "shutter": "#e8e8e4",
    "canopyColor": "#2a2a2a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24307,7 +24797,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24323,7 +24814,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24339,7 +24831,8 @@
    "wall": "#ecebe6",
    "shutter": "#c8282c",
    "trim": "#2a2a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24355,7 +24848,8 @@
    "wall": "#ecece8",
    "shutter": "#3a3a3a",
    "canopyColor": "#2a2a2a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -24370,7 +24864,8 @@
   "look": {
    "wall": "#e8e8e4",
    "shutter": "#2a3a5a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -24385,7 +24880,8 @@
   "look": {
    "wall": "#ece6d6",
    "shutter": "#e8e6e0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24400,7 +24896,8 @@
   "look": {
    "wall": "#ece6d6",
    "shutter": "#e8e6e0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -24416,7 +24913,8 @@
    "wall": "#3c7ee0",
    "shutter": "#2a5ab8",
    "trim": "#e8eef4",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -24433,7 +24931,8 @@
    "shutter": "#2a3a6a",
    "trim": "#3a8a3a",
    "canopyColor": "#1f6a4a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24449,7 +24948,8 @@
    "wall": "#a8cce4",
    "shutter": "#2a2a2a",
    "trim": "#ecece8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": true
   },
   "lookConfidence": "high"
  },
@@ -24464,7 +24964,8 @@
   "look": {
    "wall": "#bbb7a9",
    "shutter": "#a8303a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -24480,7 +24981,8 @@
    "wall": "#ece6d6",
    "shutter": "#a8303a",
    "trim": "#c88a8a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25179,7 +25681,8 @@
    "wall": "#c6c9ce",
    "shutter": "#a8283a",
    "trim": "#a8283a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25195,7 +25698,8 @@
    "wall": "#c9cccf",
    "shutter": "#a8283a",
    "trim": "#a8283a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25224,7 +25728,8 @@
   "src": "filler",
   "look": {
    "wall": "#c4b8a6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25241,7 +25746,8 @@
    "shutter": "#f0f0ee",
    "canopyColor": "#c0242c",
    "canopy": "fabric",
-   "awningText": "ESQUINA"
+   "awningText": "ESQUINA",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25270,7 +25776,9 @@
   "src": "filler",
   "look": {
    "wall": "#e6e6e2",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25286,7 +25794,8 @@
    "wall": "#5d6573",
    "shutter": "#ece8e2",
    "trim": "#b8282c",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25302,7 +25811,8 @@
    "wall": "#b3b7bd",
    "shutter": "#ece8e2",
    "trim": "#4e5560",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25317,7 +25827,8 @@
   "look": {
    "wall": "#ebebe8",
    "shutter": "#ece8e2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25332,7 +25843,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#ece8e2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25347,7 +25859,9 @@
   "look": {
    "wall": "#e8e6e0",
    "shutter": "#5a3a28",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25362,7 +25876,9 @@
   "look": {
    "wall": "#e8e6e0",
    "shutter": "#5a3a28",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25376,7 +25892,9 @@
   "src": "filler",
   "look": {
    "wall": "#e8e6e0",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25391,7 +25909,8 @@
   "look": {
    "wall": "#eeece6",
    "shutter": "#2a2a2a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25407,7 +25926,8 @@
    "wall": "#cfd0d0",
    "shutter": "#7e8488",
    "trim": "#5c5e60",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25423,7 +25943,8 @@
    "wall": "#cfd0d0",
    "shutter": "#7e8488",
    "trim": "#5c5e60",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25439,7 +25960,8 @@
    "wall": "#cfd0d0",
    "shutter": "#7e8488",
    "trim": "#5c5e60",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25456,7 +25978,8 @@
    "shutter": "#f0ede6",
    "trim": "#8a2a2a",
    "canopyColor": "#5e4e44",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25472,7 +25995,8 @@
    "wall": "#e3dac6",
    "shutter": "#f0ede6",
    "canopyColor": "#5e4e44",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25488,7 +26012,8 @@
    "wall": "#e8e3d6",
    "shutter": "#f0ede6",
    "canopyColor": "#6a5446",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25505,7 +26030,8 @@
    "shutter": "#2e5fae",
    "trim": "#1e3a7a",
    "canopyColor": "#2a4a8a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25522,7 +26048,8 @@
    "shutter": "#2e5fae",
    "trim": "#1e3a7a",
    "canopyColor": "#2a4a8a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25539,7 +26066,8 @@
    "shutter": "#2e5fae",
    "trim": "#1e3a7a",
    "canopyColor": "#2a4a8a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25570,7 +26098,9 @@
   "look": {
    "wall": "#eceae6",
    "shutter": "#d6c7a4",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25588,7 +26118,8 @@
    "trim": "#6a9ad0",
    "canopyColor": "#2a2a2a",
    "canopy": "fabric",
-   "awningText": "JIA LIANG LP GAS Tel: 6250 5287"
+   "awningText": "JIA LIANG LP GAS Tel: 6250 5287",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25606,7 +26137,8 @@
    "trim": "#f0e8e8",
    "canopyColor": "#1e6a4a",
    "canopy": "fabric",
-   "awningText": "Incense full pot"
+   "awningText": "Incense full pot",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25623,7 +26155,8 @@
    "shutter": "#e8b84a",
    "trim": "#e8b84a",
    "canopyColor": "#b8202e",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25639,7 +26172,8 @@
    "wall": "#e6cc80",
    "shutter": "#6e3a2a",
    "canopyColor": "#b0303a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25655,7 +26189,8 @@
    "wall": "#dcdad6",
    "shutter": "#8a8c90",
    "canopyColor": "#4a4a4a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25672,7 +26207,8 @@
    "shutter": "#f0ede6",
    "canopyColor": "#8a2030",
    "canopy": "fabric",
-   "awningText": "YLH Gas 蜀乡坊"
+   "awningText": "YLH Gas 蜀乡坊",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25687,7 +26223,8 @@
   "look": {
    "wall": "#e4e2dc",
    "shutter": "#8a3a30",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25703,7 +26240,8 @@
    "wall": "#c2c1c0",
    "shutter": "#6a3a2a",
    "trim": "#d8c070",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25719,7 +26257,8 @@
    "wall": "#ebe6da",
    "shutter": "#7a5a48",
    "canopyColor": "#1e7a5a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25734,7 +26273,8 @@
   "look": {
    "wall": "#e8dcc4",
    "shutter": "#6a3a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25751,7 +26291,8 @@
    "shutter": "#c8b0cc",
    "canopyColor": "#8a2030",
    "canopy": "fabric",
-   "awningText": "WONG'S JEWELLERY 王氏珠宝"
+   "awningText": "WONG'S JEWELLERY 王氏珠宝",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25768,7 +26309,8 @@
    "shutter": "#c8b0cc",
    "canopyColor": "#2a2a2a",
    "canopy": "fabric",
-   "awningText": "Alex Wong"
+   "awningText": "Alex Wong",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25785,7 +26327,8 @@
    "shutter": "#c8b0cc",
    "canopyColor": "#8a2030",
    "canopy": "fabric",
-   "awningText": "WONG'S JEWELLERY"
+   "awningText": "WONG'S JEWELLERY",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25800,7 +26343,8 @@
   "look": {
    "wall": "#c1c1bf",
    "shutter": "#c0504a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25818,7 +26362,8 @@
    "trim": "#c0303e",
    "canopyColor": "#9a2030",
    "canopy": "fabric",
-   "awningText": "亨來聚海鮮 电话: 81100028"
+   "awningText": "亨來聚海鮮 电话: 81100028",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25833,7 +26378,8 @@
   "look": {
    "wall": "#efe2b6",
    "shutter": "#7a3a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25850,7 +26396,8 @@
    "shutter": "#8a9cb0",
    "canopyColor": "#c0202a",
    "canopy": "fabric",
-   "awningText": "老四川豆花鱼庄 Tel: +65 6226 1448"
+   "awningText": "老四川豆花鱼庄 Tel: +65 6226 1448",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25865,7 +26412,8 @@
   "look": {
    "wall": "#dcdcd8",
    "shutter": "#5a6a80",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25880,7 +26428,8 @@
   "look": {
    "wall": "#efe4c4",
    "shutter": "#c8a050",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25895,7 +26444,8 @@
   "look": {
    "wall": "#f0e4d3",
    "shutter": "#c89a40",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -25926,7 +26476,8 @@
    "wall": "#525c6a",
    "shutter": "#6a4a40",
    "canopyColor": "#e8e0d0",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25941,7 +26492,9 @@
   "look": {
    "wall": "#eceae4",
    "shutter": "#ece8e0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25956,7 +26509,9 @@
   "look": {
    "wall": "#eaebe8",
    "shutter": "#ece8e0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -25971,7 +26526,8 @@
   "look": {
    "wall": "#e8dcc8",
    "shutter": "#5a3428",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -25986,7 +26542,9 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#2e6a40",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26001,7 +26559,8 @@
   "look": {
    "wall": "#ecedec",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26016,7 +26575,8 @@
   "look": {
    "wall": "#e0d8c6",
    "shutter": "#8a7a6e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26031,7 +26591,8 @@
   "look": {
    "wall": "#e0d8c6",
    "shutter": "#8a7a6e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26046,7 +26607,9 @@
   "look": {
    "wall": "#8c98ac",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26061,7 +26624,9 @@
   "look": {
    "wall": "#eaecee",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26076,7 +26641,9 @@
   "look": {
    "wall": "#eceef0",
    "shutter": "#4a5466",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26091,7 +26658,9 @@
   "look": {
    "wall": "#949aa5",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26106,7 +26675,9 @@
   "look": {
    "wall": "#eceae4",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26121,7 +26692,9 @@
   "look": {
    "wall": "#eceeee",
    "shutter": "#f0f0ee",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26137,7 +26710,9 @@
    "wall": "#eceeee",
    "shutter": "#f0f0ee",
    "trim": "#4a5262",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26152,7 +26727,9 @@
   "look": {
    "wall": "#a8cce6",
    "shutter": "#f0f0ee",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26167,7 +26744,8 @@
   "look": {
    "wall": "#f9f8f7",
    "shutter": "#a03a30",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26182,7 +26760,8 @@
   "look": {
    "wall": "#d4523a",
    "shutter": "#f0ece6",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26197,7 +26776,8 @@
   "look": {
    "wall": "#f0ece6",
    "shutter": "#2e5a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26243,7 +26823,8 @@
    "wall": "#d4d2c9",
    "shutter": "#f0f0ee",
    "trim": "#e8e8e6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26259,7 +26840,8 @@
    "wall": "#cfcec4",
    "shutter": "#f0f0ee",
    "trim": "#e8e8e6",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26275,7 +26857,8 @@
    "wall": "#fbf9f4",
    "shutter": "#f0f0ee",
    "canopyColor": "#5a524a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26290,7 +26873,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#8a3a2e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26306,7 +26890,8 @@
    "wall": "#c1bfb9",
    "shutter": "#ddd8cc",
    "canopyColor": "#3aa060",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26322,7 +26907,8 @@
    "wall": "#bfbcba",
    "shutter": "#7a4a35",
    "canopyColor": "#8a8a88",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26365,7 +26951,8 @@
    "wall": "#e8e6e0",
    "shutter": "#2a2a2a",
    "canopyColor": "#e0e0dc",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26397,7 +26984,8 @@
    "wall": "#ebe3d3",
    "shutter": "#8fa890",
    "canopyColor": "#7a2a2a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26411,7 +26999,8 @@
   "src": "filler",
   "look": {
    "canopyColor": "#9a9a96",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26425,7 +27014,8 @@
   "src": "filler",
   "look": {
    "canopyColor": "#9a9a96",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26440,7 +27030,8 @@
   "look": {
    "wall": "#8a7058",
    "shutter": "#82878b",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26530,7 +27121,8 @@
    "wall": "#f0a050",
    "shutter": "#8a5a3a",
    "canopyColor": "#2a2a2a",
-   "canopy": "metal"
+   "canopy": "metal",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26545,7 +27137,8 @@
   "look": {
    "wall": "#e4e6e6",
    "shutter": "#24305a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26560,7 +27153,9 @@
   "look": {
    "wall": "#c1c3c2",
    "shutter": "#7d8fa0",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -26575,7 +27170,9 @@
   "look": {
    "wall": "#eeece6",
    "shutter": "#6a4a35",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26590,7 +27187,8 @@
   "look": {
    "wall": "#f0d8dc",
    "shutter": "#f7f3f2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26606,7 +27204,8 @@
    "wall": "#eeb07a",
    "trim": "#c84a3c",
    "canopyColor": "#2a2f8a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26637,7 +27236,9 @@
   "look": {
    "wall": "#ece4cc",
    "shutter": "#8a5a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26652,7 +27253,8 @@
   "look": {
    "wall": "#ebe6da",
    "shutter": "#e8e6e0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": true
   },
   "lookConfidence": "low"
  },
@@ -26668,7 +27270,9 @@
    "wall": "#eeece6",
    "shutter": "#e8e6e0",
    "canopyColor": "#4a6aa8",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": true,
+   "fabric": "#4a6aa8"
   },
   "lookConfidence": "medium"
  },
@@ -26683,7 +27287,8 @@
   "look": {
    "wall": "#e8e6e0",
    "shutter": "#3a3a32",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26698,7 +27303,8 @@
   "look": {
    "wall": "#e8e6e0",
    "shutter": "#3a3a32",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26713,7 +27319,8 @@
   "look": {
    "wall": "#ece8e0",
    "shutter": "#c8323a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26741,7 +27348,8 @@
   "look": {
    "wall": "#ece4cc",
    "shutter": "#61665e",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26756,7 +27364,8 @@
   "look": {
    "wall": "#4e6253",
    "shutter": "#7a4a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26771,7 +27380,8 @@
   "look": {
    "wall": "#3e6a52",
    "shutter": "#7a4a2a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26894,7 +27504,9 @@
   "src": "filler",
   "look": {
    "wall": "#e4e1cf",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -26909,7 +27521,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#d8d8d2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26924,7 +27537,8 @@
   "look": {
    "wall": "#eceae4",
    "shutter": "#d8d8d2",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26939,7 +27553,8 @@
   "look": {
    "wall": "#bbb0a7",
    "shutter": "#3a3c3a",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -26955,7 +27570,9 @@
    "wall": "#ecebe6",
    "shutter": "#5a3a2a",
    "canopyColor": "#3a8a7a",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#3a8a7a"
   },
   "lookConfidence": "medium"
  },
@@ -26984,7 +27601,9 @@
   "look": {
    "wall": "#69767a",
    "shutter": "#e8e6de",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27001,7 +27620,8 @@
    "shutter": "#b02a3a",
    "trim": "#5a5e62",
    "canopyColor": "#b02a30",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27016,7 +27636,9 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#8a8e90",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27031,7 +27653,8 @@
   "look": {
    "wall": "#eeeeec",
    "shutter": "#8a8e90",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27046,7 +27669,9 @@
   "look": {
    "wall": "#fcfcfb",
    "shutter": "#5a5a5a",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27062,7 +27687,8 @@
    "wall": "#bcb9b5",
    "shutter": "#8a8e8c",
    "canopyColor": "#6a8a80",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27108,7 +27734,8 @@
   "look": {
    "wall": "#a8b4c0",
    "shutter": "#e8eaec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27123,7 +27750,8 @@
   "look": {
    "wall": "#9da7b3",
    "shutter": "#e8eaec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27138,7 +27766,8 @@
   "look": {
    "wall": "#9da8b4",
    "shutter": "#e8eaec",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -27154,7 +27783,8 @@
    "wall": "#b4c4e4",
    "shutter": "#f0f0f0",
    "canopyColor": "#1a5ac8",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27170,7 +27800,9 @@
    "wall": "#b4c4e4",
    "shutter": "#f0f0f0",
    "canopyColor": "#1a5ac8",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27186,7 +27818,9 @@
    "wall": "#9cc8c0",
    "shutter": "#f2f2ee",
    "trim": "#6e7e8a",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "door",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27202,7 +27836,8 @@
    "wall": "#ecebe6",
    "shutter": "#c23a4a",
    "canopyColor": "#a82838",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -27217,7 +27852,8 @@
   "look": {
    "wall": "#b8d0c8",
    "shutter": "#e8ece8",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -27234,7 +27870,8 @@
    "shutter": "#3a7a50",
    "trim": "#e0a838",
    "canopyColor": "#3e5a6a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27250,7 +27887,8 @@
    "wall": "#efeeea",
    "shutter": "#8a2a35",
    "trim": "#8a2a35",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27321,8 +27959,10 @@
    "shutter": "#4a90c8",
    "trim": "#c8a898",
    "canopyColor": "#1d4fb0",
-   "canopy": "fabric",
-   "awningText": "OCEAN CURRY FISH HEAD"
+   "canopy": "green_tile",
+   "awningText": "OCEAN CURRY FISH HEAD",
+   "tiles": false,
+   "fabric": "#1d4fb0"
   },
   "lookConfidence": "high"
  },
@@ -27338,7 +27978,8 @@
    "wall": "#e8eaec",
    "shutter": "#e8eaec",
    "trim": "#8a9298",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27355,7 +27996,8 @@
    "shutter": "#a8c8a0",
    "canopyColor": "#1e1e1e",
    "canopy": "fabric",
-   "awningText": "FIERCE PRIDE"
+   "awningText": "FIERCE PRIDE",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27372,7 +28014,8 @@
    "shutter": "#2a2a2a",
    "canopyColor": "#2a2a2a",
    "canopy": "fabric",
-   "awningText": "DOME BAKERY"
+   "awningText": "DOME BAKERY",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27389,7 +28032,8 @@
    "shutter": "#2a2a2a",
    "canopyColor": "#2a2a2a",
    "canopy": "fabric",
-   "awningText": "DOME BAKERY"
+   "awningText": "DOME BAKERY",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27404,7 +28048,8 @@
   "look": {
    "wall": "#efeeea",
    "shutter": "#a83a3a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27419,7 +28064,8 @@
   "look": {
    "wall": "#efeeea",
    "shutter": "#9a3a38",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27434,7 +28080,8 @@
   "look": {
    "wall": "#cdd2d6",
    "shutter": "#2f5a48",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27467,7 +28114,8 @@
    "shutter": "#5a6a72",
    "canopyColor": "#a81e2a",
    "canopy": "fabric",
-   "awningText": "思味小串串"
+   "awningText": "思味小串串",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27525,7 +28173,8 @@
   "look": {
    "wall": "#ecebe6",
    "shutter": "#b8283a",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27631,7 +28280,8 @@
    "shutter": "#3a3e48",
    "trim": "#4a5056",
    "canopy": "none",
-   "brick": true
+   "brick": true,
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27666,7 +28316,8 @@
    "wall": "#c2c1c6",
    "shutter": "#8a2a35",
    "trim": "#8a2a35",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27681,7 +28332,9 @@
   "look": {
    "wall": "#e6dcc4",
    "shutter": "#6a4a30",
-   "canopy": "none"
+   "canopy": "none",
+   "front": "wall",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27696,7 +28349,8 @@
   "look": {
    "wall": "#f0f0ee",
    "shutter": "#c8d4e0",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27712,7 +28366,9 @@
    "wall": "#e8e2d6",
    "shutter": "#a0acc0",
    "canopyColor": "#2a7a50",
-   "canopy": "fabric"
+   "canopy": "green_tile",
+   "tiles": false,
+   "fabric": "#2a7a50"
   },
   "lookConfidence": "low"
  },
@@ -27729,7 +28385,8 @@
    "shutter": "#e8e8e6",
    "canopyColor": "#1e2a4a",
    "canopy": "fabric",
-   "awningText": "SIA HUAT"
+   "awningText": "SIA HUAT",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27744,7 +28401,8 @@
   "look": {
    "wall": "#ece6dc",
    "shutter": "#5a3a28",
-   "canopy": "green_tile"
+   "canopy": "green_tile",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },
@@ -27760,7 +28418,8 @@
    "wall": "#ece8e0",
    "shutter": "#3a3a3a",
    "canopyColor": "#8a2a3a",
-   "canopy": "fabric"
+   "canopy": "fabric",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -27777,7 +28436,8 @@
    "shutter": "#8a9ab8",
    "canopyColor": "#c8202a",
    "canopy": "fabric",
-   "awningText": "TECH YIN SOON CHINESE MEDICAL HALL"
+   "awningText": "TECH YIN SOON CHINESE MEDICAL HALL",
+   "tiles": false
   },
   "lookConfidence": "high"
  },
@@ -27805,7 +28465,8 @@
   "look": {
    "wall": "#d0d0cc",
    "shutter": "#aea7a2",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "low"
  },
@@ -27867,7 +28528,8 @@
    "wall": "#eeeeec",
    "shutter": "#4a5058",
    "trim": "#4a5058",
-   "canopy": "none"
+   "canopy": "none",
+   "tiles": false
   },
   "lookConfidence": "medium"
  },

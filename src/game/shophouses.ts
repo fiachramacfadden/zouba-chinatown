@@ -4,7 +4,7 @@ import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
-import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt } from './shopfrontArt';
+import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
 import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -633,7 +633,7 @@ export function buildShophouseLayer(
     const floorKind = Math.floor(hash(bseed * 3.3) * 4);
     const bci = pickColour(cx, cz, bseed);
     place(cx, cz, -1, bci);
-    const surveyedWall = nearestWallLook(cx, cz); // side/end walls follow the surveyed front
+    const surveyedWall = buildingWallLook(ring, cx, cz) ?? nearestWallLook(cx, cz); // side/end walls follow the surveyed fronts on this outline
     const wallCol = surveyedWall ? new THREE.Color(surveyedWall) : facade(bci);
 
     // ---- walls
@@ -651,6 +651,11 @@ export function buildShophouseLayer(
           plasterB.wall(e.ax, e.az, e.bx, e.bz, CEIL, GROUND_H, e.nx, e.nz);
           // exposed side/back elevation: windows from the upper atlas, ~5 m per bay
           const nb = Math.max(1, Math.round(e.len / 5));
+          // tint the painted elevation from its palette colour to the surveyed wall colour
+          if (surveyedWall) {
+            const base = facade(bci);
+            upperB.setColor(new THREE.Color(Math.min(2.5, wallCol.r / Math.max(0.02, base.r)), Math.min(2.5, wallCol.g / Math.max(0.02, base.g)), Math.min(2.5, wallCol.b / Math.max(0.02, base.b))));
+          } else upperB.setColor('#ffffff');
           for (let k = 0; k < nb; k++) {
             const t0 = k / nb, t1 = (k + 1) / nb;
             const x0 = e.ax + (e.bx - e.ax) * t0, z0 = e.az + (e.bz - e.az) * t0;
@@ -1932,7 +1937,7 @@ export function buildShophouseLayer(
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
   add(shopB, std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 }), false, false, 'shopfronts');
   add(signB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 }), false, false, 'signs');
-  add(upperB, plasterize(std({ map: atl.upper }), { detail: 0.6, base: 0 }), false, true, 'upper');
+  add(upperB, plasterize(std({ map: atl.upper, vertexColors: true }), { detail: 0.6, base: 0 }), true, true, 'upper');
   add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));

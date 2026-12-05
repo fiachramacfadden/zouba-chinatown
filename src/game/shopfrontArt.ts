@@ -2450,3 +2450,22 @@ export function tilesAt(x: number, z: number, nx: number, nz: number): boolean |
   }
   return best ? !!best.tiles : undefined;
 }
+
+/** Surveyed wall colour for a whole building: the look nearest its centre among those lying on its outline (within 2.5 m). */
+export function buildingWallLook(ring: [number, number][], cx: number, cz: number): string | null {
+  let best: string | null = null, bd = Infinity;
+  for (const l of UNIT_LOOKS) {
+    if (!l.wall) continue;
+    let dmin = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((l.x - ax) * dx + (l.z - az) * dz) / L2));
+      dmin = Math.min(dmin, Math.hypot(ax + dx * t - l.x, az + dz * t - l.z));
+    }
+    if (dmin > 2.5) continue;
+    const d = Math.hypot(l.x - cx, l.z - cz);
+    if (d < bd) { bd = d; best = l.wall; }
+  }
+  return best;
+}

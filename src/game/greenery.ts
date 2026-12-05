@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ROAD_Y, islandKerbTexture, type RoadLike } from './streetscape';
-import { addPalms, buildSpeciesTree, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
+import { PAVE_Y, ROAD_Y, islandKerbTexture, type RoadLike } from './streetscape';
+import { addPalms, buildSpeciesTree, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
@@ -292,7 +292,34 @@ const SHOPHOUSE_FRONT = new Set(['South Bridge Road', 'Upper Cross Street', 'New
 const BIG: TreeSpecies[] = ['rain', 'angsana', 'rain', 'tembusu', 'flame', 'rain', 'seaapple', 'angsana'];
 const FY = 0.12; // footpath level
 
+// Planted-roof pedestrian pavilion on the island between New Bridge Rd and Eu Tong Sen St by
+// People's Park (Street View V144): maroon columns, green fascia, rounded white planter roof with
+// shrubs, small trees and cascading bougainvillea. Local frame: along New Bridge Rd from its
+// (101, 374) node, offset towards Eu Tong Sen St.
+const PAV = { ox: 101, oz: 374, ux: 0.646, uz: -0.763, s0: 12, s1: 45, o0: 7.4, o1: 14.6 };
+function inPavilion(x: number, z: number, pad = 0.6) {
+  const dx = x - PAV.ox, dz = z - PAV.oz;
+  const s = dx * PAV.ux + dz * PAV.uz, o = dx * PAV.uz * -1 + dz * PAV.ux;
+  return s > PAV.s0 - pad && s < PAV.s1 + pad && o > PAV.o0 - pad && o < PAV.o1 + pad;
+}
+
 interface TreeSpot { x: number; z: number; s: number; sx: number; yaw: number; sp: TreeSpecies; v: number; grate: boolean }
+
+let lawnMat: THREE.MeshStandardMaterial | null = null;
+/** ambientCG grass (civ_grass_*), tinted per vertex for wear */
+function lawnMaterial() {
+  if (lawnMat) return lawnMat;
+  const L = new THREE.TextureLoader();
+  const map = L.load('/textures/pbr/civ_grass_diff.jpg');
+  map.colorSpace = THREE.SRGBColorSpace;
+  const nor = L.load('/textures/pbr/civ_grass_nor.jpg');
+  for (const t of [map, nor]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+  }
+  lawnMat = new THREE.MeshStandardMaterial({ map, normalMap: nor, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return lawnMat;
+}
 
 /**
  * Shrub belt / verge filler: merges clumps into one mesh per material per 120 m cell, so the
@@ -301,6 +328,8 @@ interface TreeSpot { x: number; z: number; s: number; sx: number; yaw: number; s
 class Planting {
   private cells = new Map<string, THREE.BufferGeometry[]>();
   private soil: THREE.BufferGeometry[] = [];
+  private lawnPos: number[] = [];
+  private lawnCol: number[] = [];
   mats: THREE.Material[];
   constructor() {
     this.mats = [
@@ -311,6 +340,7 @@ class Planting {
   }
   /** block types along a belt: 0 green, 1 ixora, 2 red-leaf, 3 variegated/dark */
   clump(x: number, z: number, r: number, h: number, seed: number, kind: number, yaw: number) {
+    if (inPavilion(x, z)) return;
     const mi = kind >= 2 ? 1 : 0;
     const g = shrubClump(x, FY, z, r, h, seed, kind === 1 || kind === 2, yaw);
     const key = `${mi}|${Math.floor(x / 120)},${Math.floor(z / 120)}`;
@@ -330,10 +360,36 @@ class Planting {
     if (!c) this.cells.set(key, (c = []));
     c.push(g);
   }
+  /**
+   * Grass verge strip between offsets o0..o1 from the kerb line a->b (normal n), split into
+   * ~1.2 m columns so a vertex-colour pass can wear it: browner along the kerb and in patches.
+   */
+  lawn(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, o0: number, o1: number) {
+    if (o1 - o0 < 0.4) return;
+    const y = PAVE_Y + 0.006;
+    const cols = Math.max(1, Math.round((o1 - o0) / 1.2));
+    const wear = (x: number, z: number, off: number) => {
+      const n = hash(Math.floor(x / 2.3) * 3.1 + Math.floor(z / 2.3) * 7.7) * 0.6 + hash(Math.floor(x / 0.9) * 1.3 + Math.floor(z / 0.9) * 2.9) * 0.4;
+      const edge = Math.max(0, 1 - (off - o0) / 0.8) * 0.5; // trampled kerb edge
+      const w = Math.min(1, Math.max(0, (n - 0.62) * 2.2) + edge);
+      return [0.92 + 0.12 * n - 0.0 * w, 0.95 + 0.05 * n - 0.18 * w, 0.85 - 0.35 * w];
+    };
+    for (let c = 0; c < cols; c++) {
+      const f0 = o0 + ((o1 - o0) * c) / cols, f1 = o0 + ((o1 - o0) * (c + 1)) / cols;
+      const P = [
+        [ax + nx * f0, az + nz * f0, f0], [bx + nx * f0, bz + nz * f0, f0], [bx + nx * f1, bz + nz * f1, f1],
+        [ax + nx * f0, az + nz * f0, f0], [bx + nx * f1, bz + nz * f1, f1], [ax + nx * f1, az + nz * f1, f1],
+      ];
+      for (const [x, z, off] of P) {
+        this.lawnPos.push(x, y, z);
+        this.lawnCol.push(...wear(x, z, off));
+      }
+    }
+  }
   /** dark mulch/soil quad under a belt segment */
   bed(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, w0: number, w1: number) {
     const g = new THREE.BufferGeometry();
-    const y = FY + 0.012;
+    const y = PAVE_Y + 0.01;
     const p = [ax, y, az, bx, y, bz, bx + nx * w1, y, bz + nz * w1, ax, y, az, bx + nx * w1, y, bz + nz * w1, ax + nx * w0, y, az + nz * w0];
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
@@ -384,6 +440,24 @@ class Planting {
       scene.add(m);
     }
     this.cells.clear();
+    if (this.lawnPos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(this.lawnPos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(this.lawnCol, 3));
+      const uv: number[] = [];
+      for (let i = 0; i < this.lawnPos.length; i += 3) uv.push(this.lawnPos[i] / 2.5, this.lawnPos[i + 2] / 2.5);
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const nrm = new Float32Array(this.lawnPos.length);
+      for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, lawnMaterial());
+      m.receiveShadow = true;
+      m.name = 'vergeLawn';
+      scene.add(m);
+      this.lawnPos = [];
+      this.lawnCol = [];
+    }
     if (this.soil.length) {
       const g = mergeGeometries(this.soil, false);
       this.soil.forEach((x) => x.dispose());
@@ -509,6 +583,22 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     if (name === 'New Bridge Road' && mid.x < 225 && mid.z > 240) return;
     // the palm beds are on the southern (Chinatown Point / Tung On) stretch of New Bridge Rd
     if (name === 'New Bridge Road' && mid.x < 225) palmSt = false;
+    if (palmSt && name === 'Cecil Street') {
+      // Cecil St: royal palms and young trees on a grass verge along the kerb (Street View V100)
+      const vw = Math.min(2.6, Math.max(1.4, Math.min(...run.map((p) => p.clear)) - 3.0));
+      for (let i = 0; i < run.length - 1; i++) {
+        const a = run[i], b = run[i + 1];
+        P.lawn(a.x, a.z, b.x, b.z, a.nx, a.nz, 0.05, vw);
+      }
+      for (let i = 3; i < run.length - 2; i += 6) {
+        const p = run[i];
+        const x = p.x + p.nx * vw * 0.5, z = p.z + p.nz * vw * 0.5;
+        if (near(x, z, 6, o.avoid)) continue;
+        palms.push([x, z, 1.2 + hash(x + z) * 0.35]);
+        trunks.push([x, z]);
+      }
+      return;
+    }
     if (palmSt && run.filter((p) => p.clear < 12).length > run.length * 0.6) {
       // palm street with a shopfront footpath: railed beds ~6-9 m long, a palm in each
       const bedW = 1.3;
@@ -529,6 +619,21 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     // shrub belt along the kerb, width from the clearance (leave >= ~3 m of footpath)
     const maxW = main ? (len > 30 && run.some((p) => p.clear >= 12) ? 3.6 : 2.4) : 1.8;
     const ws = run.map((p) => THREE.MathUtils.clamp(p.clear - 3.4, 0, maxW));
+    // Eu Tong Sen St verges alternate open lawn under the rain trees with shrub beds (V063 / V068)
+    const lawnOnly = (p: { x: number; z: number }) => name === 'Eu Tong Sen Street' && hash(Math.floor((p.x + p.z) / 22) * 5.3) < 0.45;
+    run.forEach((p, i) => {
+      if (lawnOnly(p)) ws[i] = 0;
+    });
+    // grass verge behind the belt (or kerb to footpath on lawn blocks) where the verge is wide
+    if (main)
+      for (let i = 0; i < run.length - 1; i++) {
+        const a = run[i], b = run[i + 1];
+        const back = Math.min(a.clear, b.clear) - 2.8;
+        const front = lawnOnly(a) ? 0.05 : Math.max(ws[i], ws[i + 1]) - 0.1;
+        if (back - front < 1.0 || (!lawnOnly(a) && Math.min(a.clear, b.clear) < 9)) continue;
+        if (inPavilion(a.x + a.nx * front, a.z + a.nz * front, 2) || inPavilion(a.x + a.nx * back, a.z + a.nz * back, 2)) continue;
+        P.lawn(a.x, a.z, b.x, b.z, a.nx, a.nz, Math.max(0.05, front), back);
+      }
     let along = 0;
     for (let i = 0; i < run.length - 1; i++) {
       const a = run[i], b = run[i + 1];
@@ -580,6 +685,8 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
         off = w * (0.4 + h * 0.2);
       } else continue;
       const x = p.x + p.nx * off, z = p.z + p.nz * off;
+      // People's Park Complex frontage: only a low hedge behind the railing, no trees (Street View)
+      if (x > 95 && x < 205 && z > 295 && z < 375) continue;
       if (near(x, z, sp === 'young' ? 4 : 8, o.avoid)) continue;
       if (o.insideBuilding(x, z, sp === 'young' ? 1.5 : 3)) continue;
       if (placed.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (sp === 'young' ? 4.5 : 8) ** 2)) continue;
@@ -704,11 +811,141 @@ export function plantVerges(scene: THREE.Object3D, polys: [number, number][][], 
   return spots;
 }
 
+/** The planted-roof pavilion at People's Park (see PAV): one vertex-coloured mesh + roof planting. */
+function buildPavilion(scene: THREE.Scene, trunks: [number, number][], barkMat: THREE.Material) {
+  const nx = -PAV.uz, nz = PAV.ux;
+  const W = (s: number, o: number): [number, number] => [PAV.ox + PAV.ux * s + nx * o, PAV.oz + PAV.uz * s + nz * o];
+  const yaw = Math.atan2(PAV.ux, PAV.uz);
+  const parts: THREE.BufferGeometry[] = [];
+  const col = new THREE.Color();
+  const tint = (g: THREE.BufferGeometry, c: string) => {
+    col.set(c);
+    const n = g.attributes.position.count;
+    const ca = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) ca.set([col.r, col.g, col.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+    g.deleteAttribute('uv');
+    parts.push(g);
+  };
+  // box spanning s0..s1 along and o0..o1 across, y0..y1
+  const slab = (s0: number, s1: number, o0: number, o1: number, y0: number, y1: number, c: string) => {
+    const g = new THREE.BoxGeometry(o1 - o0, y1 - y0, s1 - s0).toNonIndexed();
+    g.rotateY(yaw);
+    const [x, z] = W((s0 + s1) / 2, (o0 + o1) / 2);
+    g.translate(x, (y0 + y1) / 2, z);
+    tint(g, c);
+  };
+  const { s0, s1, o0, o1 } = PAV;
+  const Y = PAVE_Y;
+  const MAROON = '#74222a', GREEN = '#1d6a55', WHITE = '#e6e4dc';
+  // columns, two rows
+  for (let s = s0 + 1.6; s <= s1 - 1.5; s += 4.8)
+    for (const o of [o0 + 1.0, o1 - 1.0]) {
+      const [x, z] = W(s, o);
+      const g = new THREE.CylinderGeometry(0.3, 0.32, 3.05, 14).toNonIndexed();
+      g.translate(x, Y + 1.52, z);
+      tint(g, MAROON);
+      trunks.push([x, z]);
+    }
+  // green fascia beams round the edge, white soffit slab, white planter walls with rounded lips
+  slab(s0, s1, o0, o0 + 0.35, Y + 3.0, Y + 3.55, GREEN);
+  slab(s0, s1, o1 - 0.35, o1, Y + 3.0, Y + 3.55, GREEN);
+  slab(s0, s0 + 0.35, o0, o1, Y + 3.0, Y + 3.55, GREEN);
+  slab(s1 - 0.35, s1, o0, o1, Y + 3.0, Y + 3.55, GREEN);
+  slab(s0, s1, o0 + 0.35, o1 - 0.35, Y + 3.35, Y + 3.55, WHITE);
+  slab(s0, s1, o0 + 0.2, o1 - 0.2, Y + 3.55, Y + 3.75, WHITE);
+  slab(s0, s1, o0 + 0.3, o1 - 0.3, Y + 3.75, Y + 4.25, '#d9d6cc');
+  slab(s0 + 0.3, s1 - 0.3, o0 + 0.5, o1 - 0.5, Y + 4.25, Y + 4.32, '#3b3026');
+  const L = s1 - s0;
+  for (const o of [o0 + 0.42, o1 - 0.42]) {
+    const g = new THREE.CylinderGeometry(0.42, 0.42, L, 16, 1).toNonIndexed();
+    g.rotateX(Math.PI / 2);
+    g.rotateY(yaw);
+    const [x, z] = W((s0 + s1) / 2, o);
+    g.translate(x, Y + 4.0, z);
+    tint(g, WHITE);
+  }
+  for (const s of [s0 + 0.42, s1 - 0.42]) {
+    const g = new THREE.CylinderGeometry(0.42, 0.42, o1 - o0 - 0.4, 16, 1).toNonIndexed();
+    g.rotateZ(Math.PI / 2);
+    g.rotateY(yaw);
+    const [x, z] = W(s, (o0 + o1) / 2);
+    g.translate(x, Y + 4.0, z);
+    tint(g, WHITE);
+  }
+  const mg = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  if (mg) {
+    const m = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.name = 'parkPavilion';
+    scene.add(m);
+  }
+  // roof garden: shrubs over the whole bed, a few small trees, bougainvillea mounding over the
+  // long edges and cascading down the rounded lips
+  const top = Y + 4.3;
+  const shrubs: THREE.BufferGeometry[] = [];
+  const boug: THREE.BufferGeometry[] = [];
+  for (let s = s0 + 0.9; s < s1 - 0.6; s += 0.85)
+    for (let o = o0 + 1.0; o < o1 - 0.8; o += 0.9) {
+      const h = hash(s * 3.1 + o * 7.3);
+      const [x, z] = W(s + (h - 0.5) * 0.3, o);
+      shrubs.push(shrubClump(x, top, z, 0.5, 0.7 + h * 0.6, h * 91, h < 0.1, h * 6.28));
+    }
+  for (const [o, out] of [[o0 + 0.45, -1], [o1 - 0.45, 1]] as [number, number][]) {
+    for (let s = s0 + 0.6; s < s1 - 0.5; s += 0.7) {
+      const h = hash(s * 5.7 + o * 1.3);
+      if (h < 0.35) continue; // gaps between plants, as on the real roof
+      const [x, z] = W(s, o);
+      const centre = new THREE.Vector3(x, top, z);
+      const sc = new THREE.Vector3(1.2, 1.0, 1.2);
+      const sh = () => 0.85;
+      // mound on top
+      boug.push(leafCard(new THREE.Vector3(x, top - 0.1, z), new THREE.Vector3(nx * out * 0.4, 1, nz * out * 0.4), 1.3 + h * 0.6, h * 6.28, Math.floor(h * 40) % 4, centre, sc, sh));
+      // cascade over the lip: card hangs outward and down
+      if (h > 0.5) {
+        const lip = new THREE.Vector3(x + nx * out * 0.5, top + 0.05, z + nz * out * 0.5);
+        const dn = new THREE.Vector3(nx * out * 0.35, -1, nz * out * 0.35);
+        boug.push(leafCard(lip, dn, 1.4 + h * 0.9, h * 3.1, Math.floor(h * 17) % 4, centre, sc, sh));
+      }
+    }
+  }
+  const addM = (gs: THREE.BufferGeometry[], mat: THREE.Material, name: string) => {
+    if (!gs.length) return;
+    const g = mergeGeometries(gs.map((x) => (x.index ? x.toNonIndexed() : x)), false);
+    gs.forEach((x) => x.dispose());
+    if (!g) return;
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true;
+    m.name = name;
+    scene.add(m);
+  };
+  addM(shrubs, leafCardMaterial('/textures/foliage/shrub_atlas.png', '#c8cfba'), 'pavilionShrubs');
+  addM(boug, leafCardMaterial('/textures/foliage/bougainvillea_atlas.png'), 'pavilionBougainvillea');
+  // small trees in the roof bed
+  const tg = buildSpeciesTree(71, 'seaapple');
+  const mat4 = new THREE.Matrix4();
+  const spots = [[s0 + 5, (o0 + o1) / 2 - 1], [s0 + 14, (o0 + o1) / 2 + 1.2], [s0 + 24, (o0 + o1) / 2 - 0.6]];
+  for (const [g, m] of [[tg.bark, barkMat], [tg.leaves, leafCardMaterial(SPECIES_ATLAS.seaapple.url, SPECIES_ATLAS.seaapple.tint)]] as [THREE.BufferGeometry, THREE.Material][]) {
+    const im = new THREE.InstancedMesh(g, m, spots.length);
+    spots.forEach(([s, o], i) => {
+      const [x, z] = W(s, o);
+      im.setMatrixAt(i, mat4.compose(new THREE.Vector3(x, top, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.1), new THREE.Vector3(0.62, 0.62, 0.62)));
+    });
+    im.castShadow = true;
+    im.computeBoundingSphere();
+    im.name = 'pavilionTrees';
+    scene.add(im);
+  }
+}
+
 export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): GreeneryResult {
   const rings: [number, number][][] = [];
   const trunks: [number, number][] = [];
   buildMedians(scene, o, rings);
   buildTrees(scene, o, trunks);
+  buildPavilion(scene, trunks, o.barkMat);
   // (no planters on the Buddha Tooth porch: Street View shows open stone steps)
   void buildTemplePlanters;
   return { rings, trunks };

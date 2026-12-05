@@ -21,6 +21,7 @@ const WEBP = new Set([
   '/textures/foliage/broadleaf_atlas.png',
   '/textures/foliage/tembusu_atlas.png',
   '/textures/foliage/shrubmix_atlas.png',
+  '/textures/foliage/bougainvillea_atlas.png',
 ]);
 function tex(url: string) {
   loader ??= new THREE.TextureLoader();

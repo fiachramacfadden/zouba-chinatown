@@ -48,6 +48,7 @@ const SITE_CENTRES: [number, number][] = [
   [-372.8, 53.0], // Nagore Dargah
   [-365.9, 215.2], // Far East Square
   [219.5, 347.0], // People's Park Complex
+  [264.3, 126.2], // Tung On Wui Kun
 ];
 const disabled = () => typeof window !== 'undefined' && !!(window as any).__zbTune?.noLandmarks;
 export function isLandmarkSite(cx: number, cz: number): boolean {
