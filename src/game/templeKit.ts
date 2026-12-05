@@ -89,7 +89,7 @@ export function registerNightGlow(m: THREE.MeshStandardMaterial, day: number, ni
   }, 500);
 }
 
-/** Red silk lantern skin: 16 bamboo ribs, a gold band near each end, a gold 福 on two sides. */
+/** Red silk lantern skin: 16 bamboo ribs and a gold band near each end (plain, no lettering). */
 function lanternTexture() {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
@@ -112,10 +112,6 @@ function lanternTexture() {
   c.fillStyle = '#d9a63c';
   c.fillRect(0, 18, 512, 9);
   c.fillRect(0, 229, 512, 9);
-  c.font = 'bold 84px "PingFang SC", "Songti SC", serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  for (const x of [128, 384]) c.fillText('福', x, 132);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

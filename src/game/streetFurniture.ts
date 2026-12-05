@@ -62,7 +62,7 @@ function litterBin(): THREE.BufferGeometry {
 
 function hydrant(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const red = '#b4231c';
+  const red = '#a3362c'; // faded SCDF red
   const flange = new THREE.CylinderGeometry(0.15, 0.17, 0.08, 14);
   flange.translate(0, 0.04, 0);
   parts.push(tinted(flange, '#7d1a15'));
@@ -151,7 +151,7 @@ export function buildStreetFurniture(
       pts.forEach((s, i) => {
         if (Math.hypot(s.x, s.z) > radius) return;
         const nx = -s.tz * side, nz = s.tx * side;
-        const off = r.w / 2 + 0.55;
+        const off = r.w / 2 + 0.75; // ~0.5 m behind the kerb face
         const x = s.x + nx * off, z = s.z + nz * off;
         // on the footpath, with paving behind (not a five-foot way or a wall), clear of junctions
         if (onCarriageway(x, z) || onCarriageway(x - nx * 0.35, z - nz * 0.35) === false && onCarriageway(x - nx * 1.2, z - nz * 1.2) === false) return;
@@ -198,7 +198,11 @@ export function buildStreetFurniture(
     scene.add(im);
   };
   inst(litterBin(), mat, bins, 'litterBins');
-  inst(hydrant(), mat, hyd, 'fireHydrants');
+  // hydrants: matte, sun-faded paint, ~0.75 m tall
+  const hydMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
+  const hg = hydrant();
+  hg.scale(0.88, 0.88, 0.88);
+  inst(hg, hydMat, hyd, 'fireHydrants');
   inst(bollard(), steel, bol, 'kerbBollards');
   // soft contact shadows under everything (fake AO where it meets the paving)
   const all = [...bins.map((p) => [p, 0.95] as const), ...hyd.map((p) => [p, 0.6] as const), ...bol.map((p) => [p, 0.35] as const)];

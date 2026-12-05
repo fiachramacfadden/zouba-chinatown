@@ -63,3 +63,9 @@ Leaf-cluster atlases composited from [ambientCG](https://ambientcg.com) leaf sca
 |---|---|---|
 | raintree_atlas.png | [Leaf001](https://ambientcg.com/view?id=Leaf001) | rain tree and angsana canopies (greenery.ts / foliage.ts) |
 | shrub_atlas.png | [Leaf001](https://ambientcg.com/view?id=Leaf001) | median shrubs, red ixora, Buddha Tooth forecourt planters |
+
+## Singaporean crowd and player (public/models/rb/*)
+- Avatars and animations from **Microsoft Rocketbox** (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation.
+- Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
+- Animations: idle, walk, jog, talk and phone clips from the Rocketbox animation set, trimmed.
+- Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).

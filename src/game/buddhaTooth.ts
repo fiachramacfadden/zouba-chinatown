@@ -297,33 +297,8 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
       g.translate(sx, P + 1.9, dz + 0.02);
       latticeGeo.push(g);
     }
-    // lanterns hanging from the porch beam (lit, glowing at night)
-    for (const sx of [-5.2, -2.6, 2.6, 5.2]) {
-      // ribbed silk barrel: lathe profile with 16 bamboo ribs pressed into the cloth
-      const lz = pz + pd0 / 2 + 0.35, ly = P + ph - 1.82;
-      const prof: THREE.Vector2[] = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14;
-        prof.push(new THREE.Vector2(0.2 + 0.26 * Math.pow(Math.sin(Math.PI * t), 0.7), -0.48 + t * 0.96));
-      }
-      const l = new THREE.LatheGeometry(prof, 48);
-      const lp = l.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < lp.count; i++) {
-        const x = lp.getX(i), z = lp.getZ(i), a = Math.atan2(z, x);
-        const k = 1 - 0.045 * Math.pow(Math.abs(Math.cos(a * 8)), 6);
-        lp.setX(i, x * k);
-        lp.setZ(i, z * k);
-      }
-      l.computeVertexNormals();
-      l.translate(sx, ly, lz);
-      both.add('lantern', l, { uv: 'keep' });
-      // flared gold caps, hanging cord, tassel with a gold bead
-      hi.cyl('gold', 0.235, 0.12, 0.12, sx, ly + 0.44, lz, 14, { tint: GOLD });
-      hi.cyl('gold', 0.12, 0.235, 0.12, sx, ly - 0.56, lz, 14, { tint: GOLD });
-      hi.cyl('redLacquer', 0.015, 0.015, 0.75, sx, ly + 0.56, lz, 4, { tint: '#3a0a06' });
-      hi.add('gold', new THREE.SphereGeometry(0.05, 8, 6).translate(sx, ly - 0.62, lz), { tint: GOLD });
-      hi.add('redLacquer', new THREE.ConeGeometry(0.075, 0.5, 10, 1, true).translate(sx, ly - 0.9, lz), { tint: '#c4180e' });
-    }
+    // no lanterns on the porch: Street View of the South Bridge Rd frontage shows none hanging
+    // from the eaves or porch beam
     // granite guardian lions on carved plinths either side of the steps
     for (const sx of [-1, 1]) {
       const lx = sx * 5.6, lz = zF + 6.8;

@@ -14,9 +14,11 @@ function hash(n: number) {
 }
 
 let loader: THREE.TextureLoader | null = null;
+// The big leaf atlases ship as WebP too (alpha kept, ~5x smaller than the PNG masters).
+const WEBP = new Set(['/textures/foliage/raintree_atlas.png', '/textures/foliage/shrub_atlas.png']);
 function tex(url: string) {
   loader ??= new THREE.TextureLoader();
-  const t = loader.load(url);
+  const t = loader.load(WEBP.has(url) ? url.replace(/\.png$/, '.webp') : url);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   t.generateMipmaps = true;

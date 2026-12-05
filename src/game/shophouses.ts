@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
-import { buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -664,6 +664,54 @@ export function buildShophouseLayer(
               acUnit(ax2, GROUND_H + f * FLOOR_H + 0.35, az2, -e.nz, e.nx, e.nx, e.nz);
             }
           }
+          // exposed end wall at street level: plinth, pilaster lines at the bay breaks, a barred
+          // window or a louvred vent per bay, and a downpipe at one corner (not a blank plaster slab)
+          const gl = Math.hypot(ib[0] - ia[0], ib[1] - ia[1]);
+          // flush end wall (no walkway under an overhang): pilasters and pipe can run to the roof
+          const flush = Math.abs((ia[0] - e.ax) * e.nx + (ia[1] - e.az) * e.nz) < 0.3;
+          const vTop = flush ? top : CEIL;
+          if (gl > 1.5) {
+            const gx = (t: number, o = 0.03): [number, number] => [ia[0] + (ib[0] - ia[0]) * t + e.nx * o, ia[1] + (ib[1] - ia[1]) * t + e.nz * o];
+            const ux = (ib[0] - ia[0]) / gl, uz = (ib[1] - ia[1]) / gl;
+            const [mx, mz] = gx(0.5);
+            plasterB.setColor(mixc(wallCol, new THREE.Color('#6f6a62'), 0.55));
+            plasterB.box(mx, 0, mz, gl, 0.08, 0.45, ux, uz); // plinth
+            const gb = Math.max(1, Math.round(gl / 3.2));
+            plasterB.setColor(mixc(wallCol, CREAM, 0.6));
+            for (let k = 0; k <= gb; k++) {
+              const [px, pz] = gx(Math.min(0.98, Math.max(0.02, k / gb)), 0.05);
+              plasterB.box(px, 0.45, pz, 0.32, 0.1, vTop - 0.45, ux, uz); // pilaster strip
+            }
+            for (let k = 0; k < gb; k++) {
+              const t = (k + 0.5) / gb;
+              const hv = hash(bseed * 2.9 + i * 5.3 + k);
+              if (hv < 0.5) {
+                // small barred window with a sill
+                const [wx, wz] = gx(t, 0.04);
+                propB.setColor('#2a2f33');
+                propB.box(wx, 1.35, wz, 0.9, 0.06, 1.0, ux, uz);
+                propB.setColor('#7d8286');
+                for (let b2 = 0; b2 < 5; b2++) {
+                  const [bx3, bz3] = gx(t + ((b2 - 2) * 0.18) / gl, 0.09);
+                  propB.box(bx3, 1.35, bz3, 0.025, 0.025, 1.0, ux, uz);
+                }
+                plasterB.setColor(CREAM);
+                const [sx4, sz4] = gx(t, 0.08);
+                plasterB.box(sx4, 1.27, sz4, 1.05, 0.14, 0.08, ux, uz);
+              } else if (hv < 0.8) {
+                // louvred vent grille high on the wall
+                const [vx2, vz2] = gx(t, 0.04);
+                propB.setColor('#5d6266');
+                propB.box(vx2, 2.55, vz2, 0.6, 0.05, 0.45, ux, uz);
+                propB.setColor('#2b2e31');
+                for (let l = 0; l < 4; l++) propB.box(vx2 + e.nx * 0.03, 2.6 + l * 0.1, vz2 + e.nz * 0.03, 0.54, 0.02, 0.03, ux, uz);
+              }
+            }
+            // downpipe at one end, roof gutter to the drain
+            const [dpx, dpz] = gx(hash(bseed + i) < 0.5 ? 0.06 : 0.94, 0.12);
+            propB.setColor('#5d625f');
+            propB.lathe(dpx, dpz, [[0.05, 0.05], [0.05, flush ? top + FRIEZE_H : CEIL]], 6, 0, false);
+          }
         }
       } else {
         buildFront(e, ia, ib, i);
@@ -774,15 +822,12 @@ export function buildShophouseLayer(
         // --- canopy over the five-foot way from Street View: glazed / clay tile pent roof on brackets
         if (look && (look.canopy === 'green_tile' || look.canopy === 'clay_tile') && w > 1.5) tileCanopy(e, P, s0, s1, look.canopy === 'green_tile', useed);
         // --- awning / canopy where the real shop has one (colour from Street View)
-        const awningCol = entry.awning || (look?.canopy === 'metal' ? look.canopyColor || '#5f6468' : undefined);
+        const awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : undefined);
         if (hasShop && awningCol && w > 2) {
-          const yA = D > 0 ? BEAM_B - 0.14 : CEIL - 0.1;
-          const aw = w - 0.3, ad = 1.3;
-          const [ax0, az0] = P((s0 + s1) / 2, -ad / 2 - 0.05);
-          propB.setColor(awningCol);
-          propB.box(ax0, yA, az0, aw, ad, 0.06, e.rx, e.rz);
-          const [vx, vz] = P((s0 + s1) / 2, -ad - 0.05);
-          propB.box(vx, yA - 0.34, vz, aw, 0.04, 0.4, e.rx, e.rz);
+          // sloped fabric awning (built as one mesh in shopfrontArt), from just under the signboard
+          const yA = D > 0 ? BEAM_B - 0.06 : CEIL;
+          const [a0x, a0z] = P(s0 + 0.12, -0.08), [a1x, a1z] = P(s1 - 0.12, -0.08);
+          queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: entry.awningText ?? look?.awningText ?? undefined, fg: entry.real ? entry.fg : undefined });
         }
 
         // --- upper storeys of this unit
@@ -1807,13 +1852,15 @@ export function buildShophouseLayer(
   add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));
-  add(plasterB, plasterMat, true, true, 'plaster', 0, 160); // casts shadows
+  add(plasterB, plasterMat, true, true, 'plaster', 0, 240); // casts shadows
   add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
   const shopAtlas = buildInteriorAtlas(paintBackWall);
-  add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 160);
+  add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 240);
   const midAtlas = buildInteriorMidAtlas();
-  add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas, mid: midAtlas }), true, false, 'shop-glass', 0, 160);
-  add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false, mid: midAtlas }), true, false, 'shop-open', 0, 160);
+  const awningMesh = buildAwningMesh();
+  if (awningMesh) scene.add(awningMesh);
+  add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas, mid: midAtlas }), true, false, 'shop-glass', 0, 240);
+  add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false, mid: midAtlas }), true, false, 'shop-open', 0, 240);
   add(tileB, std({ map: peranakanTiles(), roughness: 0.25 }), false, false, 'tiles', 90, 128);
   add(tubeB, std({ vertexColors: true, emissive: new THREE.Color('#fff6e8'), emissiveIntensity: 1.6 }), true, false, 'tubes', 90, 128);
   // louvred shutter leaves: one instanced mesh per ground cell, hidden past LEAF_FAR (the dark

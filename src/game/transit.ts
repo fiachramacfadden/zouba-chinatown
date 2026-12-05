@@ -5,7 +5,7 @@
 // 6 draw calls + wheels per bus; geometry and side textures are shared per type, end textures per route.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type BusType = 'single' | 'double';
 
@@ -36,6 +36,12 @@ const WHEEL_R = 0.5;
 const BOT = 0.32;
 /** Low floor height inside (m). */
 const FLOOR = 0.6;
+/** Plan-view corner radius of the body, roof-edge radius, windscreen bulge (m). */
+const CORNER = 0.25;
+const ROOF_R = 0.2;
+const BULGE = 0.05;
+/** Radius of the rounded front dome where the front meets the roof. */
+const DOME: Record<BusType, number> = { single: 0.3, double: 0.6 };
 
 /** Window bands (y0, y1) per deck, doors (metres from the front) on the kerb side. */
 const LAYOUT: Record<BusType, { bands: [number, number][]; pitch: number; doors: [number, number][]; doorTop: number; screens: [number, number][]; led: [number, number]; decks: { floor: number; ceil: number }[] }> = {
@@ -360,12 +366,22 @@ function endMaterial(type: BusType, r: BusRoute, plate: string) {
   const { W, H } = BUS_DIMS[type];
   const lay = LAYOUT[type];
   const PX = 220;
+  // Each end wraps round both rounded corners; the face artwork is centred, the corners carry on
+  // the mask / paint.
+  const Wc = Math.round(endArc(W) * PX);
   const w = Math.round((W - 0.12) * PX), h = Math.round((H - BOT) * PX);
-  const { c, ctx } = canvas(w * 2, h);
-  const glow = canvas(w * 2, h);
+  const pad = Math.round((Wc - w) / 2);
+  const { c, ctx } = canvas(Wc * 2, h);
+  const glow = canvas(Wc * 2, h);
   glow.ctx.fillStyle = '#000';
-  glow.ctx.fillRect(0, 0, w * 2, h);
+  glow.ctx.fillRect(0, 0, Wc * 2, h);
   const Y = (y: number) => (H - y) * PX;
+  ctx.fillStyle = LIME;
+  ctx.fillRect(0, 0, Wc * 2, h);
+  ctx.fillStyle = '#08090a';
+  ctx.fillRect(0, 0, Wc, Y(1.12));
+  ctx.translate(pad, 0);
+  glow.ctx.translate(pad, 0);
   // ---- front
   ctx.fillStyle = LIME;
   ctx.fillRect(0, 0, w, h);
@@ -423,8 +439,8 @@ function endMaterial(type: BusType, r: BusRoute, plate: string) {
   ctx.fillRect(0, Y(0.44), w, 0.12 * PX);
   ctx.fillStyle = '#0a0b0c';
   ctx.fillRect(w / 2 - 0.05 * PX, Y(0.4), 0.1 * PX, 0.05 * PX);
-  // ---- rear (x offset w)
-  const R = w;
+  // ---- rear (second half of the atlas)
+  const R = Wc;
   ctx.fillStyle = LIME;
   ctx.fillRect(R, 0, w, h);
   ctx.fillStyle = '#08090a';
@@ -471,21 +487,116 @@ function endMaterial(type: BusType, r: BusRoute, plate: string) {
   return m;
 }
 
-/** Side planes (kerb top half of the atlas, offside bottom half) as one geometry. */
+/** Arc length of one end of the body in plan: the face plus both rounded corners. */
+function endArc(W: number) {
+  return W - 2 * CORNER + Math.PI * CORNER;
+}
+
+/** Height rows for the body skin, denser towards the roof where the front dome curves. */
+function skinRows(H: number) {
+  const top = H - ROOF_R;
+  const out: number[] = [];
+  const n = 26;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push(BOT + (top - BOT) * (1 - (1 - t) * (1 - t) * 0.5 - (1 - t) * 0.5));
+  }
+  return out;
+}
+
+/** Round the front top edge of the body into a dome (square-to-circle map in the y-z plane). */
+function domeDeform(g: THREE.BufferGeometry, type: BusType) {
+  const { L, H } = BUS_DIMS[type];
+  const rd = DOME[type];
+  const zc = L / 2 + BULGE - rd, yc = H - rd;
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const dz = pos.getZ(i) - zc, dy = pos.getY(i) - yc;
+    if (dz <= 0 || dy <= 0) continue;
+    const k = Math.max(dz, dy) / Math.hypot(dz, dy);
+    pos.setZ(i, zc + dz * k);
+    pos.setY(i, yc + dy * k);
+  }
+  pos.needsUpdate = true;
+  return g;
+}
+
+/**
+ * One end of the body skin (front or rear), from the side tangent round the corner, across the
+ * (slightly bulged, at the front) face and round the other corner. u runs along the arc, v up.
+ * `s0`/`s1` crop it along the arc (m); `inset` pulls it inwards (for the glass behind holes).
+ */
+function endSkin(type: BusType, front: boolean, y0: number, y1: number, rows: number[] | null, inset = 0, s0 = 0, s1 = Infinity) {
+  const { L, W, H } = BUS_DIMS[type];
+  const R = CORNER, hx = W / 2 - R;
+  const S = endArc(W);
+  const pts: { x: number; z: number; nx: number; nz: number; s: number }[] = [];
+  const corner = (cx: number, th0: number, th1: number, sBase: number) => {
+    for (let i = 0; i <= 10; i++) {
+      const th = th0 + ((th1 - th0) * i) / 10;
+      pts.push({ x: cx + R * Math.cos(th), z: L / 2 - R + R * Math.sin(th), nx: Math.cos(th), nz: Math.sin(th), s: sBase + (R * Math.abs(th - th0)) });
+    }
+  };
+  corner(-hx, Math.PI, Math.PI / 2, 0);
+  const sFace = (Math.PI / 2) * R;
+  for (let i = 1; i < 16; i++) {
+    const x = -hx + (2 * hx * i) / 16;
+    const b = front ? BULGE * (1 - (x / hx) ** 2) : 0;
+    const slope = front ? (-2 * BULGE * x) / (hx * hx) : 0;
+    const nl = Math.hypot(slope, 1);
+    pts.push({ x, z: L / 2 + b, nx: -slope / nl, nz: 1 / nl, s: sFace + (x + hx) });
+  }
+  corner(hx, Math.PI / 2, 0, sFace + 2 * hx);
+  const sel = pts.filter((p) => p.s >= s0 - 1e-6 && p.s <= s1 + 1e-6);
+  const ys = rows ? rows.filter((y) => y > y0 && y < y1) : [];
+  const yl = [y0, ...ys, y1];
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (const y of yl) {
+    for (const p of sel) {
+      let x = p.x - p.nx * inset, z = p.z - p.nz * inset;
+      if (!front) {
+        x = -x;
+        z = -z;
+      }
+      pos.push(x, y, z);
+      uv.push((front ? 0 : 0.5) + (p.s / S) * 0.5, (y - BOT) / (H - BOT));
+    }
+  }
+  const n = sel.length;
+  for (let j = 0; j < yl.length - 1; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Side skin (kerb top half of the atlas, offside bottom half) between the rounded corners. */
 function sideGeometry(type: BusType) {
   let g = sideGeos.get(type);
   if (g) return g;
   const { L, W, H } = BUS_DIMS[type];
-  const sideH = H - BOT - 0.02;
+  const top = H - ROOF_R;
   const mk = (kerb: boolean) => {
-    const p = new THREE.PlaneGeometry(L, sideH);
+    const p = new THREE.PlaneGeometry(L - 2 * CORNER, top - BOT, 36, 26);
     const uv = p.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setY(i, kerb ? 0.5 + uv.getY(i) * 0.5 : uv.getY(i) * 0.5);
+    for (let i = 0; i < uv.count; i++) {
+      const u = (CORNER + uv.getX(i) * (L - 2 * CORNER)) / L;
+      const v = (uv.getY(i) * (top - BOT)) / (H - BOT);
+      uv.setXY(i, u, kerb ? 0.5 + v * 0.5 : v * 0.5);
+    }
     p.rotateY(kerb ? Math.PI / 2 : -Math.PI / 2);
-    p.translate(kerb ? W / 2 + 0.005 : -W / 2 - 0.005, BOT + sideH / 2, 0);
+    p.translate(kerb ? W / 2 : -W / 2, (BOT + top) / 2, 0);
     return p;
   };
   g = mergeGeometries([mk(true), mk(false)])!;
+  domeDeform(g, type);
+  g.computeVertexNormals();
   sideGeos.set(type, g);
   return g;
 }
@@ -493,41 +604,40 @@ function sideGeometry(type: BusType) {
 function endGeometry(type: BusType) {
   let g = endGeos.get(type);
   if (g) return g;
-  const { L, W, H } = BUS_DIMS[type];
-  const sideH = H - BOT - 0.02;
-  const mk = (front: boolean) => {
-    const p = new THREE.PlaneGeometry(W - 0.12, sideH);
-    const uv = p.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, front ? uv.getX(i) * 0.5 : 0.5 + uv.getX(i) * 0.5);
-    if (!front) p.rotateY(Math.PI);
-    p.translate(0, BOT + sideH / 2, front ? L / 2 + 0.006 : -L / 2 - 0.006);
-    return p;
-  };
-  g = mergeGeometries([mk(true), mk(false)])!;
+  const { H } = BUS_DIMS[type];
+  const rows = skinRows(H);
+  g = mergeGeometries([endSkin(type, true, BOT, H - ROOF_R, rows), endSkin(type, false, BOT, H - ROOF_R, rows)])!;
+  domeDeform(g, type);
+  g.computeVertexNormals();
   endGeos.set(type, g);
   return g;
 }
 
-/** Glass just inside every hole in the side and end textures. */
+/** Glass just inside every hole in the side and end textures (curved round the windscreen). */
 function glassGeometry(type: BusType) {
   let g = glassGeos.get(type);
   if (g) return g;
-  const { L, W } = BUS_DIMS[type];
+  const { L, W, H } = BUS_DIMS[type];
   const lay = LAYOUT[type];
   const parts: THREE.BufferGeometry[] = [];
   const x = W / 2 - 0.02;
   for (const sx of [-1, 1]) {
-    for (const [y0, y1] of lay.bands) parts.push(new THREE.PlaneGeometry(L - 0.4, y1 - y0).rotateY((sx * Math.PI) / 2).translate(sx * x, (y0 + y1) / 2, 0.15));
+    for (const [y0, y1] of lay.bands) parts.push(new THREE.PlaneGeometry(L - 2 * CORNER - 0.04, y1 - y0, 12, 4).rotateY((sx * Math.PI) / 2).translate(sx * x, (y0 + y1) / 2, 0));
   }
   for (const [d0, d1] of lay.doors) {
     const zc = L / 2 - (d0 + d1) / 2;
     parts.push(new THREE.PlaneGeometry(d1 - d0, lay.doorTop - 0.6).rotateY(Math.PI / 2).translate(x, (lay.doorTop + 0.6) / 2, zc));
   }
-  for (const [y0, y1] of lay.screens) parts.push(new THREE.PlaneGeometry(W - 0.3, y1 - y0).translate(0, (y0 + y1) / 2, L / 2 - 0.02));
-  g = mergeGeometries(parts.map((p) => (p.deleteAttribute('uv'), p)))!;
+  const S = endArc(W);
+  const rows = skinRows(H);
+  for (const [y0, y1] of lay.screens) parts.push(endSkin(type, true, y0, y1, rows, 0.025, S / 2 - 1.13, S / 2 + 1.13).toNonIndexed());
+  g = mergeGeometries(parts.map((p) => (p.deleteAttribute('uv'), p.deleteAttribute('normal'), p.index ? p.toNonIndexed() : p)))!;
+  domeDeform(g, type);
+  g.computeVertexNormals();
   glassGeos.set(type, g);
   return g;
 }
+
 /** Wheel-arch spans along z (tandem axles merged). */
 function archSpans(type: BusType) {
   const { axles } = BUS_DIMS[type];
@@ -543,8 +653,8 @@ function archSpans(type: BusType) {
 }
 
 /**
- * Hollow body: skirt under the floor, wheel housings, roof, corner posts, deck slab, mirrors on
- * arms and wipers (paint material, vertex colours). The textured side / end planes are the walls.
+ * Hollow body: skirt under the floor, wheel housings, radiused roof, deck slab, mirrors on
+ * arms and wipers (paint material, vertex colours). The textured side / end skins are the walls.
  */
 function bodyGeo(type: BusType) {
   let g = bodyGeos.get(type);
@@ -556,21 +666,46 @@ function bodyGeo(type: BusType) {
   // skirt below the floor, between and outside the arches
   let zTop = L / 2;
   for (const [z0, z1] of archSpans(type)) {
-    if (zTop - z1 > 0.05) parts.push(box(W - 0.04, FLOOR - BOT, zTop - z1, 0, (FLOOR + BOT) / 2, (zTop + z1) / 2, LIME));
+    const zt = Math.min(zTop, L / 2 - 0.14);
+    if (zt - z1 > 0.05) parts.push(box(W - 0.12, FLOOR - BOT, zt - z1, 0, (FLOOR + BOT) / 2, (zt + z1) / 2, LIME));
     // wheel housing: dark well inboard of the wheels, and a lid level with the arch tops
     parts.push(box(W - 0.75, wellTop - BOT, z1 - z0, 0, (wellTop + BOT) / 2, (z0 + z1) / 2, '#0e0e0e'));
     parts.push(box(W - 0.06, 0.05, z1 - z0, 0, wellTop, (z0 + z1) / 2, '#3a3d40'));
     zTop = z0;
   }
-  if (zTop + L / 2 > 0.05) parts.push(box(W - 0.04, FLOOR - BOT, zTop + L / 2, 0, (FLOOR + BOT) / 2, (zTop - L / 2) / 2, LIME));
-  // roof with rounded edges
-  parts.push(prep(new RoundedBoxGeometry(W - 0.02, 0.36, L + 0.01, 3, 0.12).translate(0, H - 0.16, 0), LIME));
-  // rounded corner posts (the planes cover the flat faces)
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const col = sz > 0 ? '#08090a' : LIME;
-      parts.push(prep(new RoundedBoxGeometry(0.16, H - BOT - 0.3, 0.16, 2, 0.07).translate(sx * (W / 2 - 0.07), (H + BOT - 0.3) / 2, sz * (L / 2 - 0.07)), col));
+  if (zTop + L / 2 > 0.2) parts.push(box(W - 0.12, FLOOR - BOT, zTop + L / 2 - 0.14, 0, (FLOOR + BOT) / 2, (zTop - L / 2 + 0.14) / 2, LIME));
+  // roof: the rounded-rectangle plan extruded with a round bevel, so the roof edge is radiused
+  // all the way round and meets the rounded corners; the front edge then becomes the dome
+  {
+    // a few mm inside the skin, so the skin never shows through the roof's lower edge
+    const hw = W / 2 - ROOF_R - 0.008, hl = L / 2 - ROOF_R - 0.008, r = CORNER - ROOF_R;
+    const sh = new THREE.Shape();
+    sh.moveTo(-hw + r, -hl);
+    sh.lineTo(hw - r, -hl);
+    sh.absarc(hw - r, -hl + r, r, -Math.PI / 2, 0, false);
+    sh.lineTo(hw, hl - r);
+    sh.absarc(hw - r, hl - r, r, 0, Math.PI / 2, false);
+    sh.lineTo(-hw + r, hl);
+    sh.absarc(-hw + r, hl - r, r, Math.PI / 2, Math.PI, false);
+    sh.lineTo(-hw, -hl + r);
+    sh.absarc(-hw + r, -hl + r, r, Math.PI, Math.PI * 1.5, false);
+    let roof: THREE.BufferGeometry = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: ROOF_R, bevelSize: ROOF_R, bevelSegments: 6, curveSegments: 6 });
+    roof.rotateX(-Math.PI / 2);
+    roof.translate(0, H - ROOF_R - 0.05 + 0.002, 0);
+    roof.deleteAttribute('normal');
+    roof.deleteAttribute('uv');
+    roof = mergeVertices(roof);
+    // the windscreen bulge carries on into the roof's front edge
+    const p = roof.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getZ(i) > L / 2 - CORNER) {
+        const xr = Math.min(1, Math.abs(p.getX(i)) / (W / 2 - CORNER));
+        p.setZ(i, p.getZ(i) + BULGE * (1 - xr * xr) * Math.min(1, (p.getZ(i) - (L / 2 - CORNER)) / CORNER));
+      }
     }
+    domeDeform(roof, type);
+    roof.computeVertexNormals();
+    parts.push(prep(roof, LIME));
   }
   if (type === 'single') {
     // battery / aircon pods on the roof
@@ -579,7 +714,7 @@ function bodyGeo(type: BusType) {
   } else {
     parts.push(prep(new RoundedBoxGeometry(W - 0.8, 0.14, 2.2, 2, 0.05).translate(0, H + 0.06, -3.2), LIME));
     // upper deck floor slab between the window bands
-    parts.push(box(W - 0.06, lay.decks[1].floor - lay.decks[0].ceil, L - 0.1, 0, (lay.decks[1].floor + lay.decks[0].ceil) / 2, 0, '#55595d'));
+    parts.push(box(W - 0.06, lay.decks[1].floor - lay.decks[0].ceil, L - 0.5, 0, (lay.decks[1].floor + lay.decks[0].ceil) / 2, 0, '#55595d'));
   }
   // "rabbit ear" mirrors: arms curving forward from the front corners, heads hanging down
   const mY = type === 'single' ? H - 0.3 : 2.45;
@@ -598,7 +733,7 @@ function bodyGeo(type: BusType) {
   // wipers parked along the bottom of the lower windscreen
   const wy = LAYOUT[type].screens[0][0] + 0.06;
   for (const x0 of [-0.95, 0.05]) {
-    parts.push(box(0.9, 0.02, 0.02, x0 + 0.45, wy, L / 2 + 0.01, '#0b0b0b'));
+    parts.push(box(0.9, 0.02, 0.02, x0 + 0.45, wy, L / 2 + 0.065, '#0b0b0b'));
   }
   g = mergeGeometries(parts)!;
   bodyGeos.set(type, g);
@@ -649,19 +784,19 @@ function cabinGeo(type: BusType) {
   lay.decks.forEach((deck, di) => {
     const { floor, ceil } = deck;
     // floor and ceiling
-    parts.push(prep(new THREE.PlaneGeometry(iw, L - 0.12).rotateX(-Math.PI / 2).translate(0, floor + 0.004, 0), floorC));
-    parts.push(prep(new THREE.PlaneGeometry(iw, L - 0.12).rotateX(Math.PI / 2).translate(0, ceil - 0.004, 0), ceilC));
+    parts.push(prep(new THREE.PlaneGeometry(iw, L - 0.5).rotateX(-Math.PI / 2).translate(0, floor + 0.004, 0), floorC));
+    parts.push(prep(new THREE.PlaneGeometry(iw, L - 0.5).rotateX(Math.PI / 2).translate(0, ceil - 0.004, 0), ceilC));
     for (const sx of [-1, 1]) {
       parts.push(box(0.12, 0.02, L - 1.2, sx * 0.62, ceil - 0.02, -0.3, '#fbfbf6'));
       // linings below and above the window band
       const band = lay.bands[di];
-      wallX(sx, floor, band[0], -L / 2 + 0.06, L / 2 - 0.06);
-      if (ceil > band[1]) wallX(sx, band[1], ceil, -L / 2 + 0.06, L / 2 - 0.06);
+      wallX(sx, floor, band[0], -L / 2 + CORNER, L / 2 - CORNER);
+      if (ceil > band[1]) wallX(sx, band[1], ceil, -L / 2 + CORNER, L / 2 - CORNER);
       // ceiling grab rails
       parts.push(prep(new THREE.CylinderGeometry(0.016, 0.016, L - 2.4, 6).rotateX(Math.PI / 2).translate(sx * 0.32, ceil - 0.2, -0.6), pole));
     }
     // rear inner wall
-    parts.push(prep(new THREE.PlaneGeometry(iw, ceil - floor).translate(0, (floor + ceil) / 2, -L / 2 + 0.05), lining));
+    parts.push(prep(new THREE.PlaneGeometry(iw, ceil - floor).translate(0, (floor + ceil) / 2, -L / 2 + 0.2), lining));
     // seat rows: pairs either side of the aisle, facing forward
     const zStart = di === 0 ? L / 2 - lay.doors[0][1] - 0.45 : L / 2 - 0.7;
     const zEnd = -L / 2 + 0.75;
@@ -700,7 +835,7 @@ function cabinGeo(type: BusType) {
   // cockpit: dashboard across the front, binnacle, fare reader by the front door, cab screen
   const zf = L / 2;
   const dashTop = lay.screens[0][0] - 0.04;
-  parts.push(box(W - 0.14, dashTop - f, 0.42, 0, (dashTop + f) / 2, zf - 0.26, '#17191b'));
+  parts.push(box(W - 0.3, dashTop - f, 0.42, 0, (dashTop + f) / 2, zf - 0.26, '#17191b'));
   parts.push(box(0.7, 0.16, 0.36, -0.55, dashTop + 0.05, zf - 0.42, '#202326'));
   parts.push(box(0.2, 0.3, 0.12, 0.25, f + 0.95, zf - 0.95, '#2a2e33'));
   parts.push(box(0.16, 0.12, 0.02, 0.25, f + 1.12, zf - 0.88, '#4fa3d8'));
@@ -716,10 +851,11 @@ function cabinGeo(type: BusType) {
     const uf = lay.decks[1].floor;
     sitter(parts, 0.55, uf + 0.48, zf - 0.68, '#c96f9a', SKINS[3], HAIR[2]);
     sitter(parts, -0.78, uf + 0.48, zf - 0.68, '#556b4a', SKINS[1], HAIR[0]);
-    parts.push(box(W - 0.14, 0.5, 0.12, 0, uf + 0.25, zf - 0.12, '#17191b'));
+    parts.push(box(W - 0.4, 0.5, 0.12, 0, uf + 0.25, zf - 0.12, '#17191b'));
     parts.push(prep(new THREE.CylinderGeometry(0.02, 0.02, W - 0.2, 6).rotateZ(Math.PI / 2).translate(0, uf + 0.95, zf - 0.2), pole));
   }
   g = mergeGeometries(parts)!;
+  domeDeform(g, type);
   cabinGeos.set(type, g);
   return g;
 }

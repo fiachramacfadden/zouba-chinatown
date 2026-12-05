@@ -52,6 +52,10 @@ export interface ShopEntry {
   tpl?: number;
   /** a real business from OSM / Street View */
   real?: boolean;
+  /** coloured band across the signboard (e.g. a white board with a blue stripe) */
+  band?: string;
+  /** text printed on the fabric awning's valance */
+  awningText?: string;
   /** red couplets on a timber front (only where the real place has them) */
   couplets?: boolean;
 }
@@ -140,6 +144,8 @@ for (const r of REAL_SHOPFRONTS) {
     open: tpl.open,
     shutter: tpl.shutter,
     awning: r.awning,
+    band: r.band,
+    awningText: r.awningText,
     tpl: TPL(tplKind),
     real: true,
   });
@@ -199,6 +205,7 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
 /** reset per-build state (the layer can be rebuilt) */
 export function resetShopAssignment() {
   usedReal.clear();
+  AWNINGS.length = 0;
   UNIT_LOG.length = 0;
 }
 
@@ -262,9 +269,13 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
   g.addColorStop(1, 'rgba(0,0,0,0.18)');
   ctx.fillStyle = g;
   ctx.fillRect(x, y, W, H);
+  if (e.band) {
+    ctx.fillStyle = e.band;
+    ctx.fillRect(x, y + H * 0.7, W, H * 0.3);
+  }
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  const cx = x + W / 2, cy = y + H / 2;
+  const cx = x + W / 2, cy = e.band ? y + H * 0.36 : y + H / 2;
   const emboss = (text: string, tx: number, ty: number) => {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillText(text, tx + 2, ty + 2);
@@ -2265,4 +2276,92 @@ export function buildInteriorMidAtlas(): THREE.Texture {
   const t = tex(c.c);
   t.premultiplyAlpha = false;
   return t;
+}
+
+// ------------------------------------------------------------------ sloped fabric awnings (Street View colour + printed name)
+
+interface AwningQ { ax: number; az: number; bx: number; bz: number; ox: number; oz: number; y: number; depth: number; drop: number; color: string; text?: string; font?: string; fg?: string }
+const AWNINGS: AwningQ[] = [];
+/** Queue a fabric awning along the top edge a->b (outward normal o), mounted at height y, projecting `depth` metres. */
+export function queueAwning(q: AwningQ) {
+  AWNINGS.push(q);
+}
+
+function paintAwning(ctx: CanvasRenderingContext2D, X: number, Y: number, q: AwningQ, seed: number) {
+  const W = 512, SL = 168, VL = 88;
+  const base = new THREE.Color(q.color);
+  // slope: cloth with soft folds along its fall line and light seams
+  ctx.fillStyle = q.color;
+  ctx.fillRect(X, Y, W, SL);
+  for (let i = 0; i < 14; i++) {
+    const g = ctx.createLinearGradient(X + i * 37, 0, X + i * 37 + 37, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.10)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.07)');
+    g.addColorStop(1, 'rgba(0,0,0,0.10)');
+    ctx.fillStyle = g;
+    ctx.fillRect(X + i * 37, Y, 37, SL);
+  }
+  const sh = ctx.createLinearGradient(0, Y, 0, Y + SL);
+  sh.addColorStop(0, 'rgba(0,0,0,0.18)');
+  sh.addColorStop(1, 'rgba(255,255,255,0.05)');
+  ctx.fillStyle = sh;
+  ctx.fillRect(X, Y, W, SL);
+  // valance with scalloped hem and the printed name
+  ctx.fillStyle = `#${base.clone().multiplyScalar(0.88).getHexString()}`;
+  ctx.fillRect(X, Y + SL, W, VL);
+  ctx.clearRect(X, Y + SL + VL - 1, W, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(X, Y + SL, W, 3);
+  if (q.text) {
+    const lum = base.getHSL({ h: 0, s: 0, l: 0 }).l;
+    ctx.fillStyle = q.fg || (lum > 0.55 ? '#1a1a1a' : '#f4efe2');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    fit(ctx, q.text, W - 60, 52, q.font || EN_SERIF);
+    ctx.fillText(q.text, X + W / 2, Y + SL + VL / 2 + 2);
+  }
+  grime(ctx, X, Y, W, SL + VL, seed, 0.4);
+}
+
+/** One mesh for every queued awning (sloped cloth + valance + side cheeks); clears the queue. */
+export function buildAwningMesh(): THREE.Mesh | null {
+  if (!AWNINGS.length) return null;
+  const cols = 4, rows = Math.ceil(AWNINGS.length / cols);
+  const c = cv(cols * 512, rows * 256);
+  AWNINGS.forEach((q, i) => paintAwning(c.ctx, (i % cols) * 512, Math.floor(i / cols) * 256, q, i * 13 + 5));
+  const pos: number[] = [], uv: number[] = [];
+  const tri = (a: number[], b: number[], d: number[], ua: number[], ub: number[], ud: number[]) => {
+    pos.push(...a, ...b, ...d);
+    uv.push(...ua, ...ub, ...ud);
+  };
+  AWNINGS.forEach((q, i) => {
+    const u0 = (i % cols) / cols, u1 = (i % cols + 1) / cols;
+    const rowTop = 1 - Math.floor(i / cols) / rows, rowH = 1 / rows;
+    const vSlopeTop = rowTop, vSlopeBot = rowTop - rowH * (168 / 256), vValBot = rowTop - rowH * (255 / 256);
+    const VAL = 0.32;
+    const A = [q.ax, q.y, q.az], B = [q.bx, q.y, q.bz];
+    const A2 = [q.ax + q.ox * q.depth, q.y - q.drop, q.az + q.oz * q.depth], B2 = [q.bx + q.ox * q.depth, q.y - q.drop, q.bz + q.oz * q.depth];
+    const A3 = [A2[0], A2[1] - VAL, A2[2]], B3 = [B2[0], B2[1] - VAL, B2[2]];
+    // slope (a->b runs to the viewer's right seen from outside)
+    tri(A, A2, B2, [u0, vSlopeTop], [u0, vSlopeBot], [u1, vSlopeBot]);
+    tri(A, B2, B, [u0, vSlopeTop], [u1, vSlopeBot], [u1, vSlopeTop]);
+    // valance
+    tri(A2, A3, B3, [u0, vSlopeBot], [u0, vValBot], [u1, vValBot]);
+    tri(A2, B3, B2, [u0, vSlopeBot], [u1, vValBot], [u1, vSlopeBot]);
+    // side cheeks
+    tri(A, A3, A2, [u0, vSlopeTop], [u0, vValBot], [u0 + 0.01, vSlopeBot]);
+    tri(B, B2, B3, [u1, vSlopeTop], [u1 - 0.01, vSlopeBot], [u1, vValBot]);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  const t = tex(c.c);
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'shop-awnings';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  AWNINGS.length = 0;
+  return mesh;
 }

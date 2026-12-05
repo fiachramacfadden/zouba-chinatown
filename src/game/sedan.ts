@@ -278,7 +278,7 @@ export function plateGeometry(style: CarStyle) {
   let g = plateGeos.get(style);
   if (g) return g;
   const spec = SPECS[style];
-  const fy = style === 'prius' ? 0.472 : style === 'suv' ? 0.53 : 0.47;
+  const fy = style === 'prius' ? 0.472 : style === 'suv' ? 0.53 : 0.37;
   const ry = style === 'prius' ? 0.605 : style === 'suv' ? 0.86 : 0.63;
   const fz = spec.zMax + (spec.deform?.(spec.zMax, fy) ?? 0) + 0.012;
   const rz = spec.zMin + (spec.deform?.(spec.zMin, ry) ?? 0) - 0.012;

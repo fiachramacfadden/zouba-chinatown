@@ -16,7 +16,7 @@ export interface InstanceSnapshot {
 
 const triCount = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3;
 
-export function collectChunkableInstances(root: THREE.Object3D, excluded: Set<THREE.Object3D>, minTris = 20000): InstanceSnapshot[] {
+export function collectChunkableInstances(root: THREE.Object3D, excluded: Set<THREE.Object3D>, minTris = 40000): InstanceSnapshot[] {
   const out: InstanceSnapshot[] = [];
   const walk = (o: THREE.Object3D) => {
     if (excluded.has(o)) return;
@@ -30,7 +30,7 @@ export function collectChunkableInstances(root: THREE.Object3D, excluded: Set<TH
   return out;
 }
 
-export function chunkInstancedMeshes(snaps: InstanceSnapshot[], cell = 48): { split: number; chunks: number } {
+export function chunkInstancedMeshes(snaps: InstanceSnapshot[], cell = 120): { split: number; chunks: number } {
   let split = 0;
   let chunks = 0;
   const m = new THREE.Matrix4();

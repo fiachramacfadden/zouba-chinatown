@@ -416,6 +416,27 @@ export class GameEngine {
   private shopLod: ((x: number, z: number) => void) | null = null;
   public staticBatchInfo: { meshes: number; batches: number } | null = null;
   public instanceChunkInfo: { split: number; chunks: number } | null = null;
+  /** Static shadow casters under ~1.2 m radius: switched off while driving. */
+  private smallCasters: THREE.Mesh[] | null = null;
+  private smallCastersOff = false;
+
+  private collectSmallCasters(excluded: Set<THREE.Object3D>) {
+    const out: THREE.Mesh[] = [];
+    const sphere = new THREE.Sphere();
+    const walk = (o: THREE.Object3D) => {
+      if (excluded.has(o)) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.castShadow && !(m as any).isSkinnedMesh) {
+        const g = m.geometry;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        sphere.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld);
+        if (!(m as any).isInstancedMesh && sphere.radius < 1.2) out.push(m);
+      }
+      for (const c of o.children) walk(c);
+    };
+    for (const c of this.scene.children) walk(c);
+    this.smallCasters = out;
+  }
   /** Pixel-ratio cap for the current tier; adaptive resolution scales below it. */
   private basePixelRatio = 1;
   private lastShadowX = NaN;
@@ -774,11 +795,17 @@ export class GameEngine {
     carPromise.catch(() => {});
 
     try {
-      const [maleA, maleB, female, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] =
+      // The other Ready Player Me rigs only serve police officers and the no-Rocketbox fallback:
+      // they load after the first frames instead of on the critical path (~1 MB).
+      const rpmExtra = { maleB: null as any, female: null as any };
+      const loadRpmExtra = () =>
+        Promise.all([loadGltf('/models/casual_male_2.glb'), loadGltf('/models/casual_female.glb')]).then(([b, f]) => {
+          rpmExtra.maleB = b;
+          rpmExtra.female = f;
+        });
+      const [maleA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] =
         await Promise.all([
           loadGltf('/models/casual_male.glb'),
-          loadGltf('/models/casual_male_2.glb'),
-          loadGltf('/models/casual_female.glb'),
           loadGltf('/models/anims/m_idle.glb'),
           loadGltf('/models/anims/m_walk.glb'),
           loadGltf('/models/anims/m_jog.glb'),
@@ -800,6 +827,8 @@ export class GameEngine {
         console.warn('Rocketbox avatars unavailable', e);
         return null;
       });
+      if (rb) setTimeout(() => loadRpmExtra().catch(() => {}), 9000);
+      else await loadRpmExtra().catch(() => {});
 
       // Linear multipliers on the avatar skin texture (>1 lightens). Weighted to Chinatown's mostly Chinese
       // crowd, with Malay and Indian Singaporeans too.
@@ -820,7 +849,7 @@ export class GameEngine {
           const r = rb.make(isFemale, v, look, role);
           return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
         }
-        const src = isFemale ? female : look?.archetype === 'tourist' && v % 2 === 0 ? maleB : maleA;
+        const src = (isFemale ? rpmExtra.female : look?.archetype === 'tourist' && v % 2 === 0 ? rpmExtra.maleB : maleA) ?? maleA;
         const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
         if (look) dressHuman(model, look);
         model.traverse((obj: any) => {
@@ -1434,6 +1463,7 @@ export class GameEngine {
           try {
             // World-spanning instanced trees/bins/bollards -> per-cell chunks the cameras can cull.
             this.instanceChunkInfo = chunkInstancedMeshes(instSnaps);
+            this.collectSmallCasters(instExcluded());
           } catch (err) {
             console.warn('instance chunking skipped', err);
           }
@@ -1448,7 +1478,8 @@ export class GameEngine {
   }
 
   private batchStaticMeshes(meshes: THREE.Mesh[]) {
-    const CELL = 64;
+    // 120 m cells: few enough batches to keep draw calls low, small enough to still frustum-cull.
+    const CELL = 120;
     const buckets = new Map<string, THREE.Mesh[]>();
     const c = new THREE.Vector3();
     for (const m of meshes) {
@@ -1791,21 +1822,39 @@ export class GameEngine {
   private vehicleCandidate(): { kind: 'spot' | 'traffic' | 'bus' | 'cop'; i: number; d: number; group: THREE.Object3D; inst?: LiveSpotInstance } | null {
     if (this.activeVehicle || this.entry) return null;
     let best: { kind: 'spot' | 'traffic' | 'bus' | 'cop'; i: number; d: number; group: THREE.Object3D; inst?: LiveSpotInstance } | null = null;
-    const consider = (kind: 'spot' | 'traffic' | 'bus' | 'cop', i: number, g: THREE.Object3D, hw: number, hl: number, inst?: LiveSpotInstance) => {
+    const consider = (kind: 'spot' | 'traffic' | 'bus' | 'cop', i: number, g: THREE.Object3D, hw: number, hl: number, inst?: LiveSpotInstance, speed = 0) => {
       if (!g.visible && kind !== 'spot') return;
       const d = this.vehicleBoxDist(g, hw, hl);
       // Parked cars win ties with traffic queued alongside them.
       const score = kind === 'spot' ? d - 1 : d;
-      if (d <= VEHICLE_REACH && (!best || score < best.d)) best = { kind, i, d: score, group: g, inst };
+      // Moving vehicles get extra reach (about half a second of travel) so a running grab still lands.
+      if (d <= VEHICLE_REACH + Math.min(3, speed * 0.5) && (!best || score < best.d)) best = { kind, i, d: score, group: g, inst };
     };
     this.spots.forEach((inst, i) => {
       if (inst.spot.kind !== 'vehicle' || !inst.vehicleState) return;
       consider('spot', i, inst.vehicleState.group, inst.bus ? inst.bus.halfWid : 0.95, inst.bus ? inst.bus.halfLen : 2.3, inst);
     });
-    this.trafficVehicles.forEach((tv, i) => consider('traffic', i, tv.group, 0.95, 2.3));
-    this.transitBuses.forEach((b, i) => consider('bus', i, b.group, b.halfWid, b.halfLen));
-    if (this.chaos) this.chaos.copGroups().forEach((g, i) => consider('cop', i, g, 0.95, 2.4));
+    this.trafficVehicles.forEach((tv, i) => consider('traffic', i, tv.group, 0.95, 2.3, undefined, tv.v ?? 0));
+    this.transitBuses.forEach((b, i) => consider('bus', i, b.group, b.halfWid, b.halfLen, undefined, b.v ?? 0));
+    if (this.chaos) this.chaos.copGroups().forEach((g, i) => consider('cop', i, g, 0.95, 2.4, undefined, 4));
     return best;
+  }
+
+  /** The vehicle the prompt last offered, so F right after it showed still lands if the car rolled on. */
+  private lastPrompted: { group: THREE.Object3D; t: number } | null = null;
+
+  /** Re-find a vehicle (by its group) in whichever list it is in now. */
+  private candidateForGroup(g: THREE.Object3D) {
+    if (this.activeVehicle || this.entry) return null;
+    const si = this.spots.findIndex((s) => s.vehicleState?.group === g);
+    if (si >= 0) return { kind: 'spot' as const, i: si, d: 0, group: g, inst: this.spots[si] };
+    const ti = this.trafficVehicles.findIndex((tv) => tv.group === g);
+    if (ti >= 0) return { kind: 'traffic' as const, i: ti, d: 0, group: g };
+    const bi = this.transitBuses.findIndex((b) => b.group === g);
+    if (bi >= 0) return { kind: 'bus' as const, i: bi, d: 0, group: g };
+    const ci = this.chaos ? this.chaos.copGroups().indexOf(g) : -1;
+    if (ci >= 0) return { kind: 'cop' as const, i: ci, d: 0, group: g };
+    return null;
   }
 
   /** What the on-screen vehicle prompt should say (null = nothing in reach / not on foot). */
@@ -1813,6 +1862,7 @@ export class GameEngine {
     if (this.inputPaused || this.isSitting) return null;
     const c = this.vehicleCandidate();
     if (!c) return null;
+    this.lastPrompted = { group: c.group, t: performance.now() };
     if (c.kind === 'bus' || c.inst?.bus) return { verb: 'Take the bus', cn: '抢巴士', what: 'Bus Uncle', occupied: true, kind: 'bus' };
     if (c.kind === 'cop') return { verb: 'Pull out the officer', cn: '抢警车', what: 'Police car', occupied: true, kind: 'police' };
     let occupied: boolean;
@@ -1832,7 +1882,14 @@ export class GameEngine {
 
   /** F / E on foot: take whichever vehicle the prompt is showing (claims traffic, buses and police cars). */
   private claimNearestVehicle(): LiveSpotInstance | null {
-    const c = this.vehicleCandidate();
+    let c = this.vehicleCandidate();
+    const lp = this.lastPrompted;
+    if (!c && lp && performance.now() - lp.t < 1200) {
+      // The prompt was showing a moment ago: take that vehicle even if it has just rolled out of reach.
+      const g = lp.group;
+      if (Math.hypot(g.position.x - this.playerPos.x, g.position.z - this.playerPos.z) < 14) c = this.candidateForGroup(g);
+    }
+    this.lastPrompted = null;
     if (!c) return null;
     if (c.kind === 'spot') return c.inst ?? null;
     if (c.kind === 'traffic') return this.claimTrafficCar(c.i);
@@ -4163,10 +4220,20 @@ export class GameEngine {
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = false;
     const st = this.sunTarget.position;
-    if (driving || this.perf.shadowEvery <= 1 || this.frameNo % this.perf.shadowEvery === 1 || st.x !== this.lastShadowX || st.z !== this.lastShadowZ) {
+    // Below high the map is re-rendered every other frame even while driving: a skipped frame reuses
+    // the previous map together with its own matrix, so shadows stay put and only lag one frame.
+    const highShadows = this.quality.tier === 'high';
+    const moved = st.x !== this.lastShadowX || st.z !== this.lastShadowZ;
+    if (this.perf.shadowEvery <= 1 || this.frameNo % this.perf.shadowEvery === 1 || (highShadows && (driving || moved))) {
       sm.needsUpdate = true;
       this.lastShadowX = st.x;
       this.lastShadowZ = st.z;
+    }
+
+    // From the car, small props (a few shadow texels each) stop casting: fewer shadow draw calls.
+    if (this.smallCasters && driving !== this.smallCastersOff) {
+      this.smallCastersOff = driving;
+      for (const m of this.smallCasters) m.castShadow = !driving;
     }
 
     this.quality.beginGpu();

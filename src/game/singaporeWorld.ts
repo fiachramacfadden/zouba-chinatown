@@ -825,6 +825,33 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       ctxA.beginPath();
       ctxA.arc(toPxX(0), toPxY(0), PLAIN_RADIUS * pxPerMeter, 0, Math.PI * 2);
       ctxA.fill();
+      // ...except unmapped ground: places more than 25 m from any mapped building or park (e.g. the
+      // blocks and slopes off New Bridge Rd towards Outram that have no footprints in our data).
+      // Nothing procedural stands there, and wiping them left their parts outside the disc as torn
+      // ribbons and an empty field, so their tiles stay whole. Road corridors are cleared below.
+      {
+        const { c: uc, ctx: u } = makeMaskCanvas();
+        u.fillStyle = '#ffffff';
+        u.beginPath();
+        u.arc(toPxX(0), toPxY(0), PLAIN_RADIUS * pxPerMeter, 0, Math.PI * 2);
+        u.fill();
+        u.fillStyle = '#000000';
+        u.strokeStyle = '#000000';
+        u.lineJoin = 'round';
+        u.lineWidth = 50 * pxPerMeter;
+        for (const ring of [...data.buildings.map((b) => b.p), ...data.parks]) {
+          if (ring.length < 3) continue;
+          u.beginPath();
+          u.moveTo(toPxX(ring[0][0]), toPxY(ring[0][1]));
+          for (let i = 1; i < ring.length; i++) u.lineTo(toPxX(ring[i][0]), toPxY(ring[i][1]));
+          u.closePath();
+          u.fill();
+          u.stroke();
+        }
+        ctxA.globalCompositeOperation = 'lighten';
+        ctxA.drawImage(uc, 0, 0);
+        ctxA.globalCompositeOperation = 'source-over';
+      }
       ctxA.strokeStyle = '#000000';
       ctxA.lineCap = 'round';
       ctxA.lineJoin = 'round';
@@ -1362,22 +1389,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       void darkGreenIron;
 
       // Red Fire Hydrant & Green NEA Bins outside Maxwell MRT Exit 2 & Buddha Tooth (exact match to 02_south_bridge_ne.jpg!)
-      for (const [hx, hz] of [[-16.2, 12.2], [-62.0, 108.0]]) {
-        const hyd = new THREE.Group();
-        hyd.position.set(hx, 0.12, hz);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.72, 10), hydrantRedMat);
-        body.position.y = 0.36;
-        body.castShadow = true;
-        hyd.add(body);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), hydrantRedMat);
-        cap.position.y = 0.72;
-        hyd.add(cap);
-        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 8), hydrantRedMat);
-        nozzle.rotation.z = Math.PI / 2;
-        nozzle.position.y = 0.52;
-        hyd.add(nozzle);
-        scene.add(hyd);
-      }
+      // (hand-placed glossy hydrants removed: streetFurniture.ts places SCDF hydrants on the footpath)
+      void hydrantRedMat;
 
       for (const [bx, bz] of [[-17.8, 16.5], [-6.8, 28.0], [-102.0, 184.0]]) {
         const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.24, 0.92, 12), neaGreenMat);

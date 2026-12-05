@@ -1091,13 +1091,27 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     gable(11.6, 17, 1.6, 11.6, 4.5, 5.8, true);
     // dark timber clerestory between the centre roof and the side roofs
     wall(B.thkBay, L(-5.6, 1.0), L(5.6, 1.0), 5.0, 6.6, [-W[0], -W[1]], 4, 5, 0);
-    // red lanterns along the front eave
-    for (const sv of [-6.5, -1.6, 1.6, 6.5]) {
-      const [x, z] = L(sv, -0.2);
-      void x; void z;
-      tk.both.add('lantern', new THREE.SphereGeometry(0.34, 14, 10).scale(1, 0.9, 1).translate(sv, 4.6, 0.2), { uv: 'keep' });
-      tk.hi.cyl('gold', 0.16, 0.16, 0.08, sv, 4.88, 0.2, 10, { tint: '#d0a040' });
-      tk.hi.cyl('gold', 0.16, 0.16, 0.08, sv, 4.24, 0.2, 10, { tint: '#d0a040' });
+    // Street View (Telok Ayer St frontage) shows exactly two large red silk lanterns, hung under the
+    // eave either side of the central doorway in the centre bay
+    for (const sv of [-1.9, 1.9]) {
+      const prof: THREE.Vector2[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        prof.push(new THREE.Vector2(0.18 + 0.27 * Math.pow(Math.sin(Math.PI * t), 0.7), -0.36 + t * 0.72));
+      }
+      const lg = new THREE.LatheGeometry(prof, 40);
+      const lp = lg.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < lp.count; i++) {
+        const k = 1 - 0.045 * Math.pow(Math.abs(Math.cos(Math.atan2(lp.getZ(i), lp.getX(i)) * 8)), 6);
+        lp.setX(i, lp.getX(i) * k);
+        lp.setZ(i, lp.getZ(i) * k);
+      }
+      lg.computeVertexNormals();
+      tk.both.add('lantern', lg.translate(sv, 4.1, 0.2), { uv: 'keep' });
+      tk.hi.cyl('gold', 0.2, 0.12, 0.1, sv, 4.44, 0.2, 12, { tint: '#d0a040' });
+      tk.hi.cyl('gold', 0.12, 0.2, 0.1, sv, 3.66, 0.2, 12, { tint: '#d0a040' });
+      tk.hi.cyl('redLacquer', 0.012, 0.012, 0.55, sv, 4.54, 0.2, 4, { tint: '#3a0a06' });
+      tk.hi.add('redLacquer', new THREE.ConeGeometry(0.07, 0.42, 10, 1, true).translate(sv, 3.42, 0.2), { tint: '#c4180e' });
     }
     // stone lions either side of the steps
     for (const sg of [-1, 1]) {

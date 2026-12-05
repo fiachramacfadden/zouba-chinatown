@@ -148,7 +148,7 @@ const SEDAN: BodySpec = {
   yMax: [[2.35, 0.52], [1.5, 0.66], [0, 0.68], [-2.35, 0.72]],
   hwBot: [[2.35, 0.8], [0, 0.83], [-2.35, 0.8]],
   nTop: [[2.35, 4], [1.0, 5], [0.7, 3.2], [-1.2, 3.0], [-1.6, 5], [-2.35, 5]],
-  planF: { zc: 1.65, n: 2.6 },
+  planF: { zc: 1.45, n: 2.15 },
   planR: { zc: -1.95, n: 3.2 },
   axles: [1.4, -1.4],
   wheelR: 0.33,
@@ -882,14 +882,14 @@ function genericFascia(c: LayerCtx): Layer {
     const cA = A(shape.spec.zMax - 0.35);
     // grille
     // slim upper grille with a chrome bar and the badge
-    poly(ctx, [[-0.42, 0.665 + lift], [0.42, 0.665 + lift], [0.48, 0.63 + lift], [-0.48, 0.63 + lift]]);
+    poly(ctx, [[-0.34, 0.665 + lift], [0.34, 0.665 + lift], [0.39, 0.635 + lift], [-0.39, 0.635 + lift]]);
     fillPass(ctx, pass, '#0c0d0f', [0.4, 0.4, 0]);
     if (pass === 'color') {
       ctx.fillStyle = '#c9d0d6';
-      ctx.fillRect(-0.44, 0.643 + lift, 0.88, 0.012);
+      ctx.fillRect(-0.36, 0.644 + lift, 0.72, 0.01);
     }
     // hexagonal lower grille with a chrome surround and horizontal slats (Hyundai "fluidic" face)
-    const gr: [number, number][] = [[0, 0.585 + lift], [0.27, 0.585 + lift], [0.45, 0.5 + lift], [0.42, 0.31 + lift * 0.6], [0.3, 0.235 + lift * 0.6], [0, 0.235 + lift * 0.6]];
+    const gr: [number, number][] = [[0, 0.52 + lift], [0.25, 0.52 + lift], [0.38, 0.45 + lift], [0.36, 0.28 + lift * 0.6], [0.26, 0.2 + lift * 0.6], [0, 0.2 + lift * 0.6]];
     const hex: [number, number][] = [...gr, ...gr.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])];
     poly(ctx, hex);
     if (pass === 'color') {
@@ -899,7 +899,7 @@ function genericFascia(c: LayerCtx): Layer {
       ctx.clip();
       ctx.strokeStyle = livery === 'police' ? '#353a40' : '#5b636c';
       ctx.lineWidth = 0.01;
-      for (let y = 0.27; y < 0.58 + lift; y += 0.045) {
+      for (let y = 0.23; y < 0.52 + lift; y += 0.04) {
         ctx.beginPath();
         ctx.moveTo(-0.5, y + lift * 0.6);
         ctx.lineTo(0.5, y + lift * 0.6);
@@ -986,7 +986,7 @@ function genericFascia(c: LayerCtx): Layer {
       ctx.fill();
     }
     // lower lip and triangular fog-lamp recesses at the bumper corners
-    poly(ctx, [[-0.5, 0.235], [0.5, 0.235], [0.55, 0.19], [-0.55, 0.19]]);
+    poly(ctx, [[-0.42, 0.19], [0.42, 0.19], [0.46, 0.16], [-0.46, 0.16]]);
     fillPass(ctx, pass, '#0c0d0f', [0.2, 0.7, 0]);
     const fogTri: [number, number][] = [[cA - 0.34, 0.24 + lift * 0.5], [cA + 0.04, 0.26 + lift * 0.5], [cA + 0.02, 0.43 + lift * 0.5]];
     poly(ctx, fogTri);
@@ -1000,7 +1000,7 @@ function genericFascia(c: LayerCtx): Layer {
       poly(ctx, fogTri);
       ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.fillRect(-0.28, 0.4 + lift * 0.4, 0.56, 0.135);
+      if (suv) ctx.fillRect(-0.28, 0.4 + lift * 0.4, 0.56, 0.135);
     }
     // rear: wide tail lamps wrapping the corners, boot/tailgate shut line
     const R = (d: number) => len - d;
@@ -1067,9 +1067,9 @@ function policeBands(c: LayerCtx): Layer {
     // front: two wide red-orange stripes on each corner - one just inside the headlamp down to
     // the bumper's lower edge, one over the corner and fender (the fog lamp sits in the white
     // between); the fascia (lamps, grilles) is drawn over them
-    poly(ctx, [[0.3, 0.68], [0.54, 0.68], [0.66, 0.08], [0.42, 0.08]]);
+    poly(ctx, [[0.3, 0.08], [0.56, 0.08], [cA - 0.02, 0.66], [cA - 0.28, 0.66]]);
     fillPass(ctx, pass, SPF_RED, VINYL_ORM);
-    poly(ctx, [[cA + 0.06, 0.8], [cA + 0.34, 0.8], [cA + 0.24, 0.08], [cA - 0.04, 0.08]]);
+    poly(ctx, [[cA - 0.08, 0.08], [cA + 0.2, 0.08], [cA + 0.62, 0.84], [cA + 0.34, 0.84]]);
     fillPass(ctx, pass, SPF_RED, VINYL_ORM);
     // rear quarter: two forward-pointing chevrons side by side, navy above the shoulder line,
     // red-orange below it; the first crosses the C pillar and runs down behind the rear arch,
@@ -1106,9 +1106,9 @@ function topLayer(c: LayerCtx): Layer {
       // the badge straight back along the right edge to the right A-pillar base, one from the
       // nose just left of the badge sweeping diagonally back to the left A-pillar base
       const zf = spec.zMax + 0.05, zc = G.cowl - 0.03;
-      poly(ctx, [[-0.47, zf], [-0.12, zf], [-0.5, zc], [-0.82, zc]]);
+      poly(ctx, [[-0.36, zf], [-0.03, zf], [-0.5, zc], [-0.82, zc]]);
       fillPass(ctx, pass, SPF_NAVY, VINYL_ORM);
-      poly(ctx, [[0.04, zf], [0.42, zf], [0.84, zc + 0.08], [0.82, zc], [0.54, zc]]);
+      poly(ctx, [[0.03, zf], [0.38, zf], [0.84, zc + 0.08], [0.82, zc], [0.54, zc]]);
       fillPass(ctx, pass, SPF_NAVY, VINYL_ORM);
       if (pass === 'color') {
         // POLICE between the bands, reading from the front

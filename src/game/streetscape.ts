@@ -444,6 +444,45 @@ export function buildStreetscape(
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
+  // Kerbside parking (Street View, Telok Ayer St / Amoy St / Club St): the OSM centreline only
+  // covers the running lane, so the angled parking bays in front of the shophouses came out as a
+  // wide paved plaza. Where a side has more than a normal footpath's worth of room before the
+  // building line, add a parking strip of asphalt with bay markings, leaving a 2.6 m footpath.
+  const PARKING_STREETS = new Set(['Telok Ayer Street', 'Amoy Street', 'Club Street', 'Gemmill Lane']);
+  const bayStrips: { p: [number, number][]; w: number; side: number }[] = [];
+  for (const r of roads) {
+    if (!r.n || !PARKING_STREETS.has(r.n) || r.k === 'pedestrian' || r.p.length < 2) continue;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+      const L = Math.hypot(bx - ax, bz - az);
+      if (L < 6) continue;
+      const tx = (bx - ax) / L, tz = (bz - az) / L;
+      for (const side of [-1, 1]) {
+        const nx = -tz * side, nz = tx * side;
+        // clearance to the building line, sampled at three points along the segment
+        let clear = 99;
+        for (const f of [0.25, 0.5, 0.75]) {
+          const mx = ax + (bx - ax) * f, mz = az + (bz - az) * f;
+          let d = r.w / 2;
+          while (d < 16 && !isInsideBuilding(mx + nx * d, mz + nz * d)) d += 0.25;
+          clear = Math.min(clear, d);
+        }
+        const extra = Math.min(5.2, clear - r.w / 2 - 2.6 - 1.8); // footpath + five-foot way
+        if (extra < 2.2 || clear >= 16) continue;
+        const off = r.w / 2 + extra / 2 - 0.05;
+        const inset = Math.min(2.5, L * 0.15);
+        bayStrips.push({
+          p: [
+            [ax + tx * inset + nx * off, az + tz * inset + nz * off],
+            [bx - tx * inset + nx * off, bz - tz * inset + nz * off],
+          ],
+          w: extra + 0.1,
+          side,
+        });
+      }
+    }
+  }
+  roads = [...roads, ...bayStrips.map((b) => ({ p: b.p, w: b.w, k: 'service', n: 'parking bays' }) as RoadLike)];
   const carRoads = roads.filter((r) => r.k !== 'pedestrian' && r.p.length >= 2);
   const pedRoads = roads.filter((r) => r.k === 'pedestrian' && r.p.length >= 2);
 
@@ -795,6 +834,23 @@ export function buildStreetscape(
   const belishaTex = repTex(belishaPoleCanvas());
   const belishaMat = new THREE.MeshStandardMaterial({ map: belishaTex, roughness: 0.5 });
   const pushBoxMat = new THREE.MeshStandardMaterial({ color: '#d9b51c', roughness: 0.5 });
+
+  // angled parking bay lines (white, ~2.5 m apart, raked 60 degrees) along each parking strip
+  for (const b of bayStrips) {
+    const [[ax, az], [bx, bz]] = b.p;
+    const L = Math.hypot(bx - ax, bz - az);
+    const tx = (bx - ax) / L, tz = (bz - az) / L;
+    const nx = -tz * b.side, nz = tx * b.side;
+    const hw = b.w / 2 - 0.15;
+    for (let d = 0.5; d < L - 0.4; d += 2.5) {
+      const cx = ax + tx * d, cz = az + tz * d;
+      const s0x = cx - nx * hw, s0z = cz - nz * hw;
+      const s1x = cx + nx * hw + tx * hw * 0.55, s1z = cz + nz * hw + tz * hw * 0.55;
+      white.seg(s0x, s0z, s1x, s1z, 0.1, PY);
+    }
+    // the bay end line along the running lane
+    white.seg(ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw, 0.1, PY);
+  }
 
   // painted road text (LTA): LOOK RIGHT at each kerb of a crossing, SLOW on zebra approaches
   const lookB = new FlatBucket();

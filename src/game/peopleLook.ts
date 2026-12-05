@@ -1085,7 +1085,7 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
 
 /** Bodies whose plain tee/shirt (the centre column of the body atlas) takes a per-person colour. */
 const RB_TEE = new Set<RbName>(['Male_Adult_16_MaleAdult10', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
-const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#3f4a3a', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
+const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
 /** Hair cards on swapped heads were painted for other hair colours: darken to black/brown. */
 const RB_DARK_HAIR = new Set<RbName>(['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 
@@ -1096,6 +1096,45 @@ export interface RbClips {
   talk: THREE.AnimationClip;
   cook: THREE.AnimationClip;
   phone: THREE.AnimationClip;
+}
+
+/** Forest green, kept out of the NPC palette so the player never matches anyone. */
+const PLAYER_TEE = '#2f4034';
+const PLAYER_JEANS = '#232a3a';
+const JEANS_COLOURS = ['#232a3a', '#1b1d22', '#3a4a66', '#8a7f68', '#4b4f55', '#2c3550'];
+
+/**
+ * The blue-tee body (Male_Adult_16): tee, sleeves and jeans each sit in their own atlas block, so all three
+ * can be recoloured. Jeans are flattened to a clean, even wash (no faded whiskering).
+ */
+function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: string) {
+  return cached(`rbtj|${src.uuid}|${tee}|${jeans}`, () => {
+    const m = src.clone();
+    const t = new THREE.Color(tee);
+    const j = new THREE.Color(jeans);
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTee = { value: t };
+      sh.uniforms.uJeans = { value: j };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTee;\nuniform vec3 uJeans;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 uv = vMapUv;
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float side = 1.0 - step(0.30, uv.x) * step(uv.x, 0.70);
+  float jeans = side * step(uv.y, 0.43) * step(0.01, lum);
+  float sleeve = side * step(0.43, uv.y) * step(uv.y, 0.585) * step(0.01, lum) * step(c.r, c.b);
+  float shirt = step(0.32, uv.x) * step(uv.x, 0.68) * step(uv.y, 0.87) * step(0.01, lum);
+  diffuseColor.rgb = mix(c, uTee * clamp(0.55 + lum * 2.0, 0.5, 1.4), max(shirt, sleeve));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uJeans * clamp(0.8 + (lum - 0.3) * 0.6, 0.65, 1.0), jeans);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'rb-tee-jeans';
+    return m;
+  });
 }
 
 /** Recolours a tee by luminance inside the shirt column of the body atlas (sleeves/trousers/skin untouched). */
@@ -1180,14 +1219,15 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         look.height = 1;
         look.build = 0.96 + r() * 0.1;
       }
-      const tee = RB_TEE.has(name) ? (!look ? '#1f2a44' : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
+      const tee = RB_TEE.has(name) ? (!look ? PLAYER_TEE : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
+      const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
+      const recolour = (m: any) => (m?.name !== 'rb_body' || !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee));
       model.traverse((o: any) => {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
         o.frustumCulled = false;
-        if (tee && o.material?.name === 'rb_body') o.material = teeMaterial(o.material, tee);
-        if (Array.isArray(o.material)) o.material = o.material.map((m: any) => (tee && m.name === 'rb_body' ? teeMaterial(m, tee) : m));
+        o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
       model.userData.rocketbox = name;
       return { model, clips: female ? F : M, hip: src.hip * f };

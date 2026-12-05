@@ -69,7 +69,7 @@ function lookFor(c?: [number, number]): Look | null {
 
 const BAY = 3.2;
 const PARAPET = 0.9;
-const CELL = 200;
+const CELL = 300;
 
 const PALETTE = {
   neutral: ['#eee6d3', '#f1efe8', '#d9d8d2', '#e4ddcc', '#cfcac0', '#e9e4d8', '#dcd6c8', '#f3ede0'],
