@@ -6,7 +6,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { TilesRenderer } from '3d-tiles-renderer';
+import { GoogleCloudAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { createSkyDome } from './models';
 import { createPlateTexture } from './pbrTextures';
 import {
@@ -103,17 +106,6 @@ export interface GameEngineCallbacks {
   onBlockedAction: (action: 'walk' | 'run' | 'drive') => void;
 }
 
-const OUTFIT_PALETTES: { top: string; bottom: string; shoes: string }[] = [
-  { top: '#27272a', bottom: '#1e3a5f', shoes: '#e4e4e7' },
-  { top: '#dbeafe', bottom: '#1e293b', shoes: '#18181b' },
-  { top: '#7f1d1d', bottom: '#292524', shoes: '#44403c' },
-  { top: '#14532d', bottom: '#334155', shoes: '#f5f5f4' },
-  { top: '#f8fafc', bottom: '#2563eb', shoes: '#e2e8f0' },
-  { top: '#1e3a8a', bottom: '#78716c', shoes: '#27272a' },
-  { top: '#a16207', bottom: '#1e293b', shoes: '#f8fafc' },
-  { top: '#3f3f46', bottom: '#1d4ed8', shoes: '#d4d4d8' },
-];
-
 function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip {
   const cloned = clip.clone();
   for (const track of cloned.tracks) {
@@ -141,6 +133,14 @@ export class GameEngine {
   private skyDome: ReturnType<typeof createSkyDome>;
   private dayHdrTexture: THREE.Texture | null = null;
   private city: SingaporeCityResult;
+  private tiles: TilesRenderer | null = null;
+  private tilesCalibrated = false;
+  private tilesCalibStart = 0;
+  private lastCalibAttempt = 0;
+  private tilesLoadedFlag = false;
+  private tileRaycaster = new THREE.Raycaster();
+  private cooks: THREE.Object3D[] = [];
+  private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } }[] = [];
 
   private dracoLoader: DRACOLoader;
   private gltfLoader: GLTFLoader;
@@ -216,7 +216,7 @@ export class GameEngine {
       48,
       container.clientWidth / container.clientHeight,
       0.25,
-      2400
+      8000
     );
 
     // GTA V Post-Processing Pipeline (RenderPass + Subtle High-Threshold Sunlit Bloom + ACES OutputPass!)
@@ -231,6 +231,25 @@ export class GameEngine {
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
+    // GTA V-style grade: warmer highlights, richer saturation, a touch more contrast, soft vignette
+    this.composer.addPass(
+      new ShaderPass({
+        uniforms: { tDiffuse: { value: null } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `
+          uniform sampler2D tDiffuse; varying vec2 vUv;
+          void main(){
+            vec3 c = texture2D(tDiffuse, vUv).rgb;
+            float l = dot(c, vec3(0.299, 0.587, 0.114));
+            c = mix(vec3(l), c, 1.2);
+            c = (c - 0.5) * 1.08 + 0.5;
+            c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.05, 1.0, 0.92), smoothstep(0.25, 0.85, l));
+            float vig = smoothstep(0.95, 0.35, length(vUv - 0.5));
+            c *= mix(0.82, 1.0, vig);
+            gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+          }`,
+      })
+    );
 
     // Bright equatorial Singapore sunlight + cool blue sky hemisphere fill
     this.hemiLight = new THREE.HemisphereLight('#e0f2fe', '#78716c', 0.95);
@@ -254,6 +273,7 @@ export class GameEngine {
     this.updateSunShadowFollow();
 
     this.city = buildPhotorealisticSingapore(this.scene);
+    this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);
 
     this.dracoLoader = new DRACOLoader();
     this.dracoLoader.setDecoderPath('/draco/');
@@ -269,6 +289,7 @@ export class GameEngine {
 
     this.initSpotAnchors();
     this.loadHumanAndVehicleAssets();
+    this.initGoogleTiles();
 
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
@@ -277,7 +298,122 @@ export class GameEngine {
     window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('mouseup', this.handleMouseUp);
 
+    (window as any).__zb = this;
     this.animate();
+  }
+
+  private async initGoogleTiles() {
+    try {
+      const cfg = await fetch('/api/maps-config').then((r) => r.json());
+      if (!cfg?.mapsApiKey) {
+        console.warn('No Maps key: skipping Google 3D Tiles');
+        return;
+      }
+      const tiles = new TilesRenderer();
+      tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: cfg.mapsApiKey, autoRefreshToken: true }) as any);
+      tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: this.dracoLoader }) as any);
+      tiles.registerPlugin(
+        new ReorientationPlugin({
+          lat: 1.28098 * THREE.MathUtils.DEG2RAD,
+          lon: 103.84452 * THREE.MathUtils.DEG2RAD,
+          height: 22,
+          recenter: true,
+        }) as any
+      );
+      tiles.errorTarget = 3;
+      (tiles as any).loadSiblings = false;
+      tiles.setCamera(this.camera);
+      tiles.setResolutionFromRenderer(this.camera, this.renderer);
+      tiles.addEventListener('load-model', (e: any) => {
+        e.scene.traverse((obj: any) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m: THREE.Material) => this.patchTileMaterial(m));
+        });
+        this.tilesLoadedFlag = true;
+      });
+      this.scene.add(tiles.group);
+      this.tiles = tiles;
+      this.tilesCalibStart = performance.now();
+    } catch (err) {
+      console.error('Google 3D Tiles failed to start:', err);
+    }
+  }
+
+  // Clip melted photogrammetry roads/cars and the sealed Maxwell roof, using the world-space mask.
+  private patchTileMaterial(m: THREE.Material) {
+    if ((m as any).__zbPatched) return;
+    (m as any).__zbPatched = true;
+    const mask = this.city.maskTexture;
+    const mb = this.city.maskBounds;
+    // GTA-ish grade on the photogrammetry so it sits with our lit street layer
+    const anyM = m as any;
+    if (anyM.color) anyM.color.multiplyScalar(1.0);
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uZbMask = { value: mask };
+      shader.uniforms.uZbMaskMin = { value: new THREE.Vector2(mb.minX, mb.minZ) };
+      shader.uniforms.uZbMaskSize = { value: mb.size };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vZbWorld;')
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvZbWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform sampler2D uZbMask;\nuniform vec2 uZbMaskMin;\nuniform float uZbMaskSize;\nvarying vec3 vZbWorld;'
+        )
+        .replace(
+          'void main() {',
+          `void main() {
+            {
+              vec2 muv = (vZbWorld.xz - uZbMaskMin) / uZbMaskSize;
+              if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
+                vec4 mk = texture2D(uZbMask, muv);
+                float h = vZbWorld.y;
+                if ((mk.g > 0.5 && h < 40.0) || (mk.r > 0.5 && h < 3.2) || (mk.b > 0.5 && h < 0.7) || h < 0.25) discard;
+              }
+            }`
+        );
+    };
+    m.customProgramCacheKey = () => 'zb-tile-mask';
+    m.needsUpdate = true;
+  }
+
+  // Snap the photogrammetry street surface to y = 0 by raycasting known road points.
+  private calibrateTiles(now: number) {
+    if (!this.tiles || this.tilesCalibrated) return;
+    if (now - this.lastCalibAttempt < 500) return;
+    this.lastCalibAttempt = now;
+    if (now - this.tilesCalibStart > 20000) {
+      this.tilesCalibrated = true;
+      return;
+    }
+    const pts: [number, number][] = [
+      [1.1, 1.7],
+      [-33.2, 46],
+      [-60.3, 90.6],
+      [this.playerPos.x + 3, this.playerPos.z + 3],
+    ];
+    const ys: number[] = [];
+    const down = new THREE.Vector3(0, -1, 0);
+    this.tiles.group.updateMatrixWorld(true);
+    for (const [x, z] of pts) {
+      this.tileRaycaster.set(new THREE.Vector3(x, 200, z), down);
+      this.tileRaycaster.far = 400;
+      const hits = this.tileRaycaster.intersectObject(this.tiles.group, true);
+      // lowest plausible surface (skips awnings/trees above the road)
+      const ok = hits.map((h) => h.point.y).filter((y) => Math.abs(y) < 60);
+      if (ok.length) ys.push(Math.min(...ok));
+    }
+    if (ys.length < 2) return;
+    ys.sort((a, b) => a - b);
+    const med = ys[Math.floor(ys.length / 2)];
+    // hits are post-offset, so shift by the residual
+    this.tiles.group.position.y -= med;
   }
 
   private loadDaytimeHdriSky() {
@@ -301,7 +437,7 @@ export class GameEngine {
           depthWrite: false,
           uniforms: {
             uHdr: { value: hdrTex },
-            uHaze: { value: new THREE.Color('#cddbe8') },
+            uHaze: { value: new THREE.Color("#a9c3dc") },
           },
           vertexShader: `
             varying vec3 vDir;
@@ -320,15 +456,20 @@ export class GameEngine {
               float clampedY = max(d.y, 0.27);
               float v = asin(clamp(clampedY, -1.0, 1.0)) / 3.14159265 + 0.5;
               vec3 hdrCol = texture2D(uHdr, vec2(u, v)).rgb;
-              // Softly tone-compress raw HDR sky highlights & blend horizon cleanly into city haze
               hdrCol = hdrCol / (hdrCol + vec3(0.85)) * 1.65;
-              float horizonFade = smoothstep(0.04, 0.28, d.y);
-              vec3 finalCol = mix(uHaze, hdrCol, horizonFade);
+              // GTA-style clear tropical sky: deep blue zenith, pale horizon, HDR clouds as white puffs
+              float up = clamp(d.y, 0.0, 1.0);
+              vec3 sky = mix(vec3(0.50, 0.66, 0.84), vec3(0.06, 0.24, 0.62), pow(up, 0.6));
+              float lum = dot(hdrCol, vec3(0.299, 0.587, 0.114));
+              float cloud = smoothstep(1.05, 1.4, lum) * smoothstep(0.02, 0.2, d.y);
+              sky = mix(sky, vec3(1.0, 0.99, 0.97), cloud * 0.7);
+              float horizonFade = smoothstep(0.0, 0.22, d.y);
+              vec3 finalCol = mix(uHaze, sky, horizonFade);
               gl_FragColor = vec4(finalCol, 1.0);
             }
           `,
         });
-        const hdrSkyMesh = new THREE.Mesh(new THREE.SphereGeometry(2100, 40, 24), skyMat);
+        const hdrSkyMesh = new THREE.Mesh(new THREE.SphereGeometry(5000, 40, 24), skyMat);
         this.scene.add(hdrSkyMesh);
         this.dayHdrTexture = hdrTex;
       },
@@ -371,7 +512,7 @@ export class GameEngine {
   private initSpotAnchors() {
     for (const spot of CHINATOWN_SPOTS) {
       const { x, z } = gpsToLocalXZ(spot.lat, spot.lng);
-      const y = spot.kind === 'vehicle' ? 0.04 : 0.12;
+      const y = spot.kind === 'vehicle' ? 0.04 : this.city.getWalkableFloorY(x, z);
       const pos = new THREE.Vector3(x, y, z);
 
       const color =
@@ -402,95 +543,78 @@ export class GameEngine {
     }
   }
 
-  private applyCasualOutfit(humanRoot: THREE.Object3D, paletteIdx: number) {
-    const pal = OUTFIT_PALETTES[paletteIdx % OUTFIT_PALETTES.length];
-    let headBone: THREE.Object3D | null = null;
-
-    humanRoot.traverse((obj: any) => {
-      if (obj.name === 'Head') headBone = obj;
-      if (!obj.isMesh) return;
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-      obj.frustumCulled = false;
-
-      if (obj.material) {
-        const mName = (obj.material.name || '').toLowerCase();
-        if (mName.includes('headwear') || mName.includes('beard')) {
-          obj.visible = false;
-          return;
-        }
-        if (mName.includes('outfit_top')) {
-          obj.material = obj.material.clone();
-          obj.material.color.set(pal.top);
-        } else if (mName.includes('outfit_bottom')) {
-          obj.material = obj.material.clone();
-          obj.material.color.set(pal.bottom);
-        } else if (mName.includes('footwear')) {
-          obj.material = obj.material.clone();
-          obj.material.color.set(pal.shoes);
-        }
-      }
-    });
-
-    // Attach natural short dark hair cap to Head bone so characters never look bald!
-    void headBone;
-  }
-
   private async loadHumanAndVehicleAssets() {
     const loadGltf = (url: string) =>
       new Promise<any>((resolve, reject) => this.gltfLoader.load(url, resolve, undefined, reject));
 
     try {
-      const [maleGltf, femaleGltf, idleGltf, walkGltf, jogGltf, talkGltf] = await Promise.all([
-        loadGltf('/models/player_male.glb'),
-        loadGltf('/models/ped_female.glb'),
-        loadGltf('/models/anims/m_idle.glb'),
-        loadGltf('/models/anims/m_walk.glb'),
-        loadGltf('/models/anims/m_jog.glb'),
-        loadGltf('/models/anims/m_talk.glb'),
-      ]);
+      const [maleA, maleB, female, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] =
+        await Promise.all([
+          loadGltf('/models/casual_male.glb'),
+          loadGltf('/models/casual_male_2.glb'),
+          loadGltf('/models/casual_female.glb'),
+          loadGltf('/models/anims/m_idle.glb'),
+          loadGltf('/models/anims/m_walk.glb'),
+          loadGltf('/models/anims/m_jog.glb'),
+          loadGltf('/models/anims/m_talk.glb'),
+          loadGltf('/models/anims/m_cook.glb'),
+          loadGltf('/models/anims/f_idle.glb'),
+          loadGltf('/models/anims/f_walk.glb'),
+          loadGltf('/models/anims/f_jog.glb'),
+          loadGltf('/models/anims/f_talk.glb'),
+        ]);
+      const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
+      const M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
+      const F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
 
-      const clipMaleIdle = sanitizeRootMotionClip(idleGltf.animations[0]);
-      const clipMaleWalk = sanitizeRootMotionClip(walkGltf.animations[0]);
-      const clipMaleRun = sanitizeRootMotionClip(jogGltf.animations[0]);
-      const clipMaleTalk = sanitizeRootMotionClip(talkGltf.animations[0]);
+      const SKIN = ['#ffffff', '#f6e2d3', '#ead0bb', '#d9b394', '#c09070', '#a57758'];
+      const HAIR = ['#1a1410', '#2a1d15', '#3b2a1e', '#120e0c'];
+      const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
+      const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
 
-      const femAnims = femaleGltf.animations as THREE.AnimationClip[];
-      const clipFemIdle = femAnims.find((a) => a.name === 'Idle') || femAnims[0];
-      const clipFemWalk = femAnims.find((a) => a.name === 'Walking') || femAnims[0];
-
-      const femTeeColors = ['#be123c', '#0369a1', '#f1f5f9', '#15803d', '#4338ca', '#c2410c'];
-      const prepareFemaleClone = (idx: number) => {
-        const clone = SkeletonUtils.clone(femaleGltf.scene);
-        clone.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(clone);
-        const rawH = Math.max(0.1, box.max.y - box.min.y);
-        clone.scale.multiplyScalar(1.68 / rawH);
-        clone.traverse((obj: any) => {
+      const makeHuman = (isFemale: boolean, variant: number) => {
+        const v = Math.abs(Math.floor(variant));
+        const src = isFemale ? female : v % 3 === 2 ? maleB : maleA;
+        const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
+        model.traverse((obj: any) => {
           if (!obj.isMesh) return;
           obj.castShadow = true;
           obj.receiveShadow = true;
           obj.frustumCulled = false;
-          const mn = (obj.material?.name || '').toLowerCase();
-          if (mn.includes('t-shirt')) {
-            obj.material = obj.material.clone();
-            obj.material.color.set(femTeeColors[idx % femTeeColors.length]);
+          const mat = obj.material as THREE.MeshStandardMaterial;
+          if (!mat) return;
+          const n = mat.name || '';
+          if (n === 'Wolf3D_Outfit_Top') {
+            const m2 = mat.clone();
+            m2.map = null; // removes the "READY PLAYER ME" logo; normal map keeps the folds
+            m2.color.set(TOPS[(v * 5 + 1) % TOPS.length]);
+            obj.material = m2;
+          } else if (n === 'Wolf3D_Outfit_Bottom') {
+            const m2 = mat.clone();
+            m2.map = null;
+            m2.color.set(BOTTOMS[(v * 3) % BOTTOMS.length]);
+            obj.material = m2;
+          } else if (n === 'Wolf3D_Skin' || n === 'Wolf3D_Body') {
+            const m2 = mat.clone();
+            m2.color.set(SKIN[(v * 7 + 2) % SKIN.length]);
+            obj.material = m2;
+          } else if (n === 'Wolf3D_Hair') {
+            const m2 = mat.clone();
+            m2.color.set(HAIR[v % HAIR.length]);
+            obj.material = m2;
           }
         });
-        return clone;
+        const mixer = new THREE.AnimationMixer(model);
+        return { model, mixer, clips: isFemale ? F : M };
       };
 
       // Player Character
-      const playerModel = SkeletonUtils.clone(maleGltf.scene);
-      playerModel.scale.setScalar(0.95);
-      this.applyCasualOutfit(playerModel, 0);
-      this.playerRoot.add(playerModel);
-
-      this.playerMixer = new THREE.AnimationMixer(playerModel);
-      this.idleAction = this.playerMixer.clipAction(clipMaleIdle);
-      this.walkAction = this.playerMixer.clipAction(clipMaleWalk);
-      this.runAction = this.playerMixer.clipAction(clipMaleRun);
-
+      const player = makeHuman(false, 0);
+      this.playerRoot.add(player.model);
+      this.playerMixer = player.mixer;
+      this.idleAction = this.playerMixer.clipAction(M.idle);
+      this.walkAction = this.playerMixer.clipAction(M.walk);
+      this.runAction = this.playerMixer.clipAction(M.jog);
       this.idleAction.play();
       this.walkAction.play();
       this.runAction.play();
@@ -498,98 +622,77 @@ export class GameEngine {
       this.walkAction.setEffectiveWeight(0);
       this.runAction.setEffectiveWeight(0);
 
+      const place = (h: ReturnType<typeof makeHuman>, clip: THREE.AnimationClip, x: number, y: number, z: number, heading: number, shadow = true) => {
+        h.model.position.set(x, y, z);
+        h.model.rotation.y = heading;
+        if (shadow) {
+          const sh = this.makeSoftShadow(0.95, 0.95, 0.5);
+          sh.position.y = 0.03;
+          h.model.add(sh);
+        }
+        this.scene.add(h.model);
+        const act = h.mixer.clipAction(clip);
+        act.play();
+        h.mixer.update(Math.random() * 3);
+        this.ambientMixers.push(h.mixer);
+        return h.model;
+      };
+
       // Interactive Locals
       for (const inst of this.spots) {
         if (inst.spot.kind !== 'npc') continue;
-        if (inst.spot.isFemaleNpc) {
-          const clone = prepareFemaleClone(inst.spot.outfitIndex ?? 1);
-          clone.position.copy(inst.position);
-          clone.rotation.y = inst.spot.heading ?? 0;
-          clone.add(this.makeSoftShadow(0.95, 0.95, 0.5));
-          this.scene.add(clone);
-          inst.mesh = clone;
-          if (clipFemIdle) {
-            const mx = new THREE.AnimationMixer(clone);
-            mx.clipAction(clipFemIdle).play();
-            this.ambientMixers.push(mx);
-          }
-        } else {
-          const npcClone = SkeletonUtils.clone(maleGltf.scene);
-          npcClone.scale.setScalar(0.94);
-          this.applyCasualOutfit(npcClone, inst.spot.outfitIndex ?? 1);
-          npcClone.position.copy(inst.position);
-          npcClone.rotation.y = inst.spot.heading ?? 0;
-          npcClone.add(this.makeSoftShadow(1.0, 1.0, 0.5));
-          this.scene.add(npcClone);
-          inst.mesh = npcClone;
-
-          const mx = new THREE.AnimationMixer(npcClone);
-          mx.clipAction(inst.spot.id === 'npc-uncle-tan' ? clipMaleTalk : clipMaleIdle).play();
-          this.ambientMixers.push(mx);
-        }
+        const fem = Boolean(inst.spot.isFemaleNpc);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1);
+        const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
+        inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
       }
+
+      // Hawker cooks behind the Maxwell counters
+      this.city.hawkerCooks.forEach((ck, i) => {
+        const h = makeHuman(ck.female, ck.outfit + 3 + i);
+        this.cooks.push(place(h, ck.female ? h.clips.talk : h.clips.cook, ck.x, ck.y, ck.z, ck.heading, false));
+      });
+
+      // Seated diners at the hawker tables
+      this.city.hawkerDiners.forEach((dn, i) => {
+        const h = makeHuman(dn.female, dn.outfit + 5 + i);
+        const root = place(h, h.clips.idle, dn.x, dn.y - 0.48, dn.z, dn.heading, false);
+        const bones: any = {};
+        root.traverse((o: any) => {
+          if (!o.isBone) return;
+          if (o.name === 'LeftUpLeg') bones.thighL = o;
+          if (o.name === 'LeftLeg') bones.shinL = o;
+          if (o.name === 'RightUpLeg') bones.thighR = o;
+          if (o.name === 'RightLeg') bones.shinR = o;
+        });
+        this.seatedDiners.push({ root, heading: dn.heading, bones });
+      });
 
       // Conversing Sidewalk Pairs
       this.city.chatPairs.forEach((pair, pIdx) => {
-        const humanA = SkeletonUtils.clone(maleGltf.scene);
-        humanA.scale.setScalar(0.94);
-        this.applyCasualOutfit(humanA, pair.outfitA);
-        humanA.position.set(pair.x, 0.12, pair.z);
-        humanA.rotation.y = 0.6;
-        humanA.add(this.makeSoftShadow(0.95, 0.95, 0.48));
-        this.scene.add(humanA);
-        const mxA = new THREE.AnimationMixer(humanA);
-        mxA.clipAction(clipMaleTalk).play();
-        this.ambientMixers.push(mxA);
-
-        const humanB = prepareFemaleClone(pIdx + 1);
-        humanB.position.set(pair.x + 0.65, 0.12, pair.z + 0.85);
-        humanB.rotation.y = -2.4;
-        humanB.add(this.makeSoftShadow(0.95, 0.95, 0.48));
-        this.scene.add(humanB);
-        if (clipFemIdle) {
-          const mxB = new THREE.AnimationMixer(humanB);
-          mxB.clipAction(clipFemIdle).play();
-          this.ambientMixers.push(mxB);
-        }
+        const y = this.city.getWalkableFloorY(pair.x, pair.z);
+        const a = makeHuman(false, pair.outfitA + pIdx);
+        place(a, a.clips.talk, pair.x, y, pair.z, 0.6);
+        const b = makeHuman(true, pair.outfitB + pIdx + 1);
+        place(b, b.clips.idle, pair.x + 0.65, y, pair.z + 0.85, -2.4);
       });
 
-      // Strolling Pedestrians along Curved Real Sidewalk Polylines!
+      // Strolling Pedestrians along real sidewalk polylines
       for (const sp of this.city.strollerPaths) {
         const g = new THREE.Group();
-        let mx: THREE.AnimationMixer;
-        if (sp.female) {
-          const ped = prepareFemaleClone(sp.outfit);
-          g.add(ped);
-          mx = new THREE.AnimationMixer(ped);
-          if (clipFemWalk) mx.clipAction(clipFemWalk).play();
-        } else {
-          const ped = SkeletonUtils.clone(maleGltf.scene);
-          ped.scale.setScalar(0.94);
-          this.applyCasualOutfit(ped, sp.outfit + 2);
-          g.add(ped);
-          mx = new THREE.AnimationMixer(ped);
-          mx.clipAction(clipMaleWalk).play();
-        }
+        const h = makeHuman(sp.female, sp.outfit + 2);
+        g.add(h.model);
+        h.mixer.clipAction(h.clips.walk).play();
         const sh = this.makeSoftShadow(0.95, 0.95, 0.46);
         sh.position.y = 0.015;
         g.add(sh);
-
         const smp = samplePolyline(sp.points, sp.cumLengths, sp.initialDist);
         g.position.set(smp.x, 0.12, smp.z);
         g.rotation.y = sp.dir > 0 ? smp.heading : smp.heading + Math.PI;
         this.scene.add(g);
-
-        mx.update((sp.outfit * 0.43) % 2.0);
-        this.ambientMixers.push(mx);
-
-        this.strollers.push({
-          group: g,
-          mixer: mx,
-          path: sp,
-          dist: sp.initialDist,
-          dir: sp.dir,
-        });
+        h.mixer.update((sp.outfit * 0.43) % 2.0);
+        this.ambientMixers.push(h.mixer);
+        this.strollers.push({ group: g, mixer: h.mixer, path: sp, dist: sp.initialDist, dir: sp.dir });
       }
     } catch (err) {
       console.error('Human load error:', err);
@@ -818,7 +921,9 @@ export class GameEngine {
     vs.speed = 0;
     const sideX = Math.cos(vs.heading) * 2.5;
     const sideZ = -Math.sin(vs.heading) * 2.5;
-    this.playerPos.set(vs.group.position.x + sideX, 0.12, vs.group.position.z + sideZ);
+    const ex = vs.group.position.x + sideX;
+    const ez = vs.group.position.z + sideZ;
+    this.playerPos.set(ex, this.floorY(ex, ez), ez);
     this.playerYaw = vs.heading;
     this.activeVehicle = null;
     this.playerRoot.visible = true;
@@ -854,7 +959,7 @@ export class GameEngine {
     const nx = this.playerPos.x + Math.sin(this.playerYaw) * dist;
     const nz = this.playerPos.z + Math.cos(this.playerYaw) * dist;
     if (!this.collidesPoint(nx, nz, 0.5)) {
-      this.playerPos.set(nx, 0.12, nz);
+      this.playerPos.set(nx, this.floorY(nx, nz), nz);
     }
   }
 
@@ -862,7 +967,7 @@ export class GameEngine {
     if (this.activeVehicle) this.exitVehicle();
     this.isSitting = false;
     const { x, z } = gpsToLocalXZ(lat, lng);
-    this.playerPos.set(x, 0.12, z);
+    this.playerPos.set(x, this.floorY(x, z), z);
     if (typeof targetYaw === 'number') {
       this.playerYaw = targetYaw;
     }
@@ -892,13 +997,12 @@ export class GameEngine {
   }
 
   private collidesPoint(x: number, z: number, pad: number): boolean {
-    if (x < -1200 || x > 1200 || z < -1200 || z > 1200) return true;
-    for (const c of this.city.colliders) {
-      if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) {
-        return true;
-      }
-    }
-    return false;
+    if (x < -600 || x > 600 || z < -600 || z > 600) return true;
+    return this.city.isPointBlocked(x, z, pad);
+  }
+
+  private floorY(x: number, z: number): number {
+    return this.city.getWalkableFloorY(x, z);
   }
 
   private handleMouseDown = (e: MouseEvent) => {
@@ -1080,6 +1184,8 @@ export class GameEngine {
       this.setLocoState('idle');
     }
 
+    const fy = this.floorY(this.playerPos.x, this.playerPos.z);
+    this.playerPos.y += (fy - this.playerPos.y) * Math.min(1, dt * 14);
     this.playerRoot.position.copy(this.playerPos);
     this.playerRoot.rotation.y = this.playerYaw;
     this.playerMixer?.update(dt);
@@ -1160,6 +1266,17 @@ export class GameEngine {
       for (const w of tv.wheels) {
         w.rotation.x -= effSpeed * dt * 2.2;
       }
+    }
+
+    for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
+    for (const p of this.city.steamParticles) {
+      const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
+      p.mesh.position.set(p.origin.x + Math.sin(elapsed + p.phase) * 0.08, p.origin.y + t * 2.0, p.origin.z);
+      p.mesh.scale.setScalar(0.6 + t * 1.6);
+      const mat = p.mesh.material as THREE.MeshBasicMaterial;
+      mat.transparent = true;
+      mat.depthWrite = false;
+      mat.opacity = 0.32 * Math.sin(t * Math.PI);
     }
 
     for (const l of this.city.swayingLanterns) {
@@ -1292,7 +1409,7 @@ export class GameEngine {
       isSitting: this.isSitting,
       cameraMode: this.cameraMode,
       timeOfDay: this.timeOfDay,
-      tilesLoaded: true,
+      tilesLoaded: this.tilesLoadedFlag || !this.tiles,
       nearest: this.nearestSpot
         ? {
             id: this.nearestSpot.spot.id,
@@ -1317,6 +1434,41 @@ export class GameEngine {
     });
   }
 
+  private _sv1 = new THREE.Vector3();
+  private _sv2 = new THREE.Vector3();
+  private _sq1 = new THREE.Quaternion();
+  private _sq2 = new THREE.Quaternion();
+  private _sq3 = new THREE.Quaternion();
+
+  private aimBone(bone: THREE.Object3D | undefined, target: THREE.Vector3) {
+    if (!bone || !bone.parent) return;
+    const child = bone.children.find((c: any) => c.isBone);
+    if (!child) return;
+    const bp = bone.getWorldPosition(this._sv1);
+    const cp = child.getWorldPosition(this._sv2);
+    const cur = cp.sub(bp).normalize();
+    const delta = this._sq1.setFromUnitVectors(cur, target);
+    const worldQ = bone.getWorldQuaternion(this._sq2);
+    const newWorld = delta.multiply(worldQ);
+    const parentQ = bone.parent.getWorldQuaternion(this._sq3).invert();
+    bone.quaternion.copy(parentQ.multiply(newWorld));
+    bone.updateMatrixWorld(true);
+  }
+
+  // Bend legs of seated diners after the mixer has posed them (thighs forward, shins down)
+  private applySeatedPoses() {
+    for (const d of this.seatedDiners) {
+      const fx = Math.sin(d.heading);
+      const fz = Math.cos(d.heading);
+      const thighDir = new THREE.Vector3(fx, -0.12, fz).normalize();
+      const shinDir = new THREE.Vector3(fx * 0.12, -1, fz * 0.12).normalize();
+      this.aimBone(d.bones.thighL, thighDir);
+      this.aimBone(d.bones.shinL, shinDir);
+      this.aimBone(d.bones.thighR, thighDir);
+      this.aimBone(d.bones.shinR, shinDir);
+    }
+  }
+
   private animate = () => {
     this.rafId = requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
@@ -1326,7 +1478,13 @@ export class GameEngine {
     this.updatePlayer(dt);
     this.updateVehicle(dt);
     this.updateAmbient(dt, elapsed);
+    this.applySeatedPoses();
     this.updateCamera(dt);
+    if (this.tiles) {
+      this.camera.updateMatrixWorld();
+      this.tiles.update();
+      this.calibrateTiles(now);
+    }
 
     this.composer.render();
     this.emitTelemetry(now);

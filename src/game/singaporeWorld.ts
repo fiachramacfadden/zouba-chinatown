@@ -546,9 +546,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const asphaltRough = loadTex(loader, '/textures/pbr/asphalt_rough.jpg', false, 1, 1);
 
   // Separate repeat instances so pedestrian ribbons never inherit 520x ground repeats!
-  const groundBrickDiff = loadTex(loader, '/textures/pbr/brick_walk_diffuse.jpg', true, 640, 640);
-  const groundBrickNor = loadTex(loader, '/textures/pbr/brick_walk_nor_gl.jpg', false, 640, 640);
-  const groundBrickRough = loadTex(loader, '/textures/pbr/brick_walk_rough.jpg', false, 640, 640);
+  const groundBrickDiff = loadTex(loader, '/textures/pbr/brick_walk_diffuse.jpg', true, 320, 320);
+  const groundBrickNor = loadTex(loader, '/textures/pbr/brick_walk_nor_gl.jpg', false, 320, 320);
+  const groundBrickRough = loadTex(loader, '/textures/pbr/brick_walk_rough.jpg', false, 320, 320);
 
   const pedBrickDiff = loadTex(loader, '/textures/pbr/brick_walk_diffuse.jpg', true, 1, 1);
   const pedBrickNor = loadTex(loader, '/textures/pbr/brick_walk_nor_gl.jpg', false, 1, 1);
@@ -587,7 +587,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
   // Base Urban Pedestrian Paver Ground Plane (sits cleanly under all 3D Tiles buildings & roads!)
   const brickGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(2400, 2400),
+    new THREE.PlaneGeometry(1200, 1200),
     new THREE.MeshStandardMaterial({
       map: groundBrickDiff,
       normalMap: groundBrickNor,
