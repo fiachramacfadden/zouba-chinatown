@@ -627,7 +627,7 @@ const CSS = `
 .zbt-bottom{position:absolute;left:0;right:0;bottom:0;padding:0 6vw 4vh;display:flex;flex-direction:column;align-items:center;gap:18px;
   background:linear-gradient(180deg,rgba(10,3,22,0) 0%,rgba(10,3,22,.72) 45%,rgba(10,3,22,.9) 100%);padding-top:12vh}
 .zbt-tip{display:flex;align-items:center;gap:18px;max-width:760px;width:100%;padding:12px 20px;
-  background:rgba(8,2,18,.62);border-left:4px solid #ff3d8b;transition:opacity .35s, transform .35s}
+  background:rgba(0,0,0,.72);border-radius:2px;transition:opacity .35s, transform .35s}
 .zbt-tip-out{opacity:0;transform:translateY(6px)}
 .zbt-tip-han{font-family:"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;font-weight:900;
   font-size:44px;line-height:1;color:#5ff5e6;text-shadow:2px 2px 0 #1a0630;flex:none;min-width:1.2em;text-align:center}

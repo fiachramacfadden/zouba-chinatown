@@ -177,7 +177,7 @@ const Objective: React.FC = () => {
   }, []);
 
   let line: React.ReactNode = null;
-  if (o) {
+  if (o && o.text) {
     // Keep "(120 m)" together on one line (same length, so highlight indices still line up).
     const text = o.text.replace(/ (?=\(\d+ m\))/g, '\u00a0').replace(/(\d) m\)/g, '$1\u00a0m)');
     const hl = o.highlight;
@@ -216,7 +216,7 @@ const Objective: React.FC = () => {
         </div>
       )}
       {line && (
-        <div className="text-[22px] leading-tight" style={{ ...OUTLINE, fontFamily: "'Arial Black', Impact, sans-serif", fontWeight: 900, WebkitTextStroke: '1px #000' }}>
+        <div key={o?.text.replace(/\(\d+.m\)/, '')} className="vh-anim text-[22px] leading-tight" style={{ ...OUTLINE, fontFamily: "'Arial Black', Impact, sans-serif", fontWeight: 900, WebkitTextStroke: '1px #000', animation: 'vh-pop 260ms ease-out both' }}>
           {line}
         </div>
       )}
@@ -356,9 +356,8 @@ const Notifications: React.FC = () => {
         key={current.id}
         className="vh-anim flex items-center gap-3 w-[400px] px-4 py-3"
         style={{
-          background: 'rgba(8,8,12,0.82)',
-          borderLeft: '5px solid #ff5fa2',
-          boxShadow: '0 10px 24px rgba(0,0,0,0.55)',
+          background: 'rgba(0,0,0,0.8)',
+          borderRadius: 2,
           animation: 'vh-notify 260ms cubic-bezier(0.2,0.8,0.2,1) both',
         }}
       >
