@@ -20,9 +20,9 @@ export interface BusRoute {
  */
 export const CHINATOWN_ROUTES: BusRoute[] = [
   { no: '80', dest: 'HARBOURFRONT INT', via: 'S BRIDGE RD' },
-  { no: '61', dest: 'BT BATOK INT', via: 'S BRIDGE RD' },
-  { no: '197', dest: 'BOON LAY INT', via: 'S BRIDGE RD' },
-  { no: '961', dest: 'WOODLANDS INT', via: 'S BRIDGE RD' },
+  { no: '61', dest: 'BT BATOK INT', via: 'TELOK BLANGAH' },
+  { no: '197', dest: 'JURONG EAST INT', via: 'BT MERAH' },
+  { no: '961', dest: 'WOODLANDS INT', via: 'BT MERAH' },
 ];
 
 export const BUS_DIMS: Record<BusType, { L: number; W: number; H: number; axles: number[] }> = {

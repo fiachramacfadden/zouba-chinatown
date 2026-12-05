@@ -3,7 +3,7 @@
 // across the whole fleet; each car is ~10 draw calls (paint, glass, trim, livery, plates,
 // 4 wheels, roof sign).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type CarStyle = 'sedan' | 'suv' | 'prius';
 export type CarLivery = 'private' | 'cdg' | 'cdg_yellow';
@@ -56,7 +56,7 @@ const PROFILES: Record<CarStyle, Profile> = {
   // Honda Vezel / Toyota RAV4 proportions
   suv: { L: 4.55, W: 1.84, bot: 0.38, wheelR: 0.36, axle: 1.33, nose: 0.94, bonnet: 1.08, bonnetZ: 1.15, waist: 1.12, deck: 1.16, tailZ: -2.2, roof: 1.68, roofF: 0.35, roofR: -1.95, glassR: -2.15 },
   // Toyota Prius (XW50), the ComfortDelGro taxi
-  prius: { L: 4.54, W: 1.76, bot: 0.25, wheelR: 0.31, axle: 1.35, nose: 0.76, bonnet: 0.97, bonnetZ: 0.98, waist: 1.0, deck: 1.1, tailZ: -2.2, roof: 1.52, roofF: 0.12, roofR: -0.82, glassR: -1.86, noseTaper: 0.17, tumble: 0.13 },
+  prius: { L: 4.54, W: 1.76, bot: 0.25, wheelR: 0.31, axle: 1.35, nose: 0.76, bonnet: 0.97, bonnetZ: 1.1, waist: 1.0, deck: 1.1, tailZ: -2.2, roof: 1.52, roofF: 0.02, roofR: -0.82, glassR: -1.86, noseTaper: 0.17, tumble: 0.13 },
 };
 
 interface StyleGeo {
@@ -115,14 +115,14 @@ function at(g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry
 }
 
 /** Extrude a side profile (z, y) across the car's width, centred on x = 0. */
-function extrudeProfile(shape: THREE.Shape, width: number, bevel: number) {
+function extrudeProfile(shape: THREE.Shape, width: number, bevel: number, curveSegments = 6) {
   const g = new THREE.ExtrudeGeometry(shape, {
     depth: width - bevel * 2,
     bevelEnabled: bevel > 0,
     bevelThickness: bevel,
     bevelSize: Math.min(bevel, 0.03),
     bevelSegments: 2,
-    curveSegments: 6,
+    curveSegments,
   });
   g.rotateY(-Math.PI / 2);
   g.translate((width - bevel * 2) / 2, 0, 0);
@@ -313,16 +313,70 @@ function buildPrius(): StyleGeo {
   b.absarc(axle, R + 0.02, arch, Math.PI, 0, true);
   b.lineTo(F - 0.1, bot);
   b.quadraticCurveTo(F - 0.01, bot + 0.0, F + 0.0, bot + 0.12); // full-height bumper face
-  b.lineTo(F + 0.03, 0.56); // pointed nose
-  b.quadraticCurveTo(F + 0.0, 0.7, F - 0.22, p.nose);
-  b.quadraticCurveTo(F - 0.85, p.nose + 0.13, p.bonnetZ, p.bonnet); // wedge bonnet
+  b.quadraticCurveTo(F + 0.05, 0.42, F + 0.04, 0.56); // pointed nose
+  b.quadraticCurveTo(F + 0.02, 0.69, F - 0.24, p.nose);
+  b.quadraticCurveTo(F - 0.8, p.nose + 0.12, p.bonnetZ, p.bonnet); // wedge bonnet
   b.lineTo(p.glassR - 0.02, p.deck - 0.01); // rising beltline
   b.lineTo(-F + 0.2, p.deck + 0.01);
   b.quadraticCurveTo(-F + 0.04, p.deck + 0.06, -F - 0.02, p.deck + 0.05); // spoiler lip
   b.lineTo(-F, p.deck - 0.07);
   b.lineTo(-F - 0.01, 0.5); // Kammback
   b.quadraticCurveTo(-F, bot + 0.03, -F + 0.06, bot);
-  const body = taper(extrudeProfile(b, W, 0.09), p);
+  // Smooth-shaded shell: weld the extrusion's vertices so the curved nose and bonnet don't facet.
+  let body = taper(extrudeProfile(b, W, 0.09, 14), p);
+  body.deleteAttribute('uv');
+  body.deleteAttribute('normal');
+  body = mergeVertices(body, 1e-4);
+  body.computeVertexNormals();
+
+  // Drape thin parts (lamps, intake, slashes) onto the shell by ray-casting against it.
+  const shell = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  shell.updateMatrixWorld(true);
+  const rc = new THREE.Raycaster();
+  const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const project = (pt: THREE.Vector3, out: THREE.Vector3) => {
+    const d = out.clone().normalize();
+    rc.set(pt.clone().addScaledVector(d, 0.6), d.clone().negate());
+    const h = rc.intersectObject(shell)[0];
+    if (!h) return { p: pt.clone(), n: d };
+    const n = h.face!.normal.clone();
+    if (n.dot(d) < 0) n.negate();
+    return { p: h.point, n };
+  };
+  /** A ribbon following `path` over the shell, `width(t)` wide, lifted `lift` off the paint. */
+  const ribbon = (path: THREE.Vector3[], out: THREE.Vector3, width: (t: number) => number, color: string, lift = 0.006) => {
+    const pts = path.map((q) => project(q, out));
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const L2: THREE.Vector3[] = [];
+    const R2: THREE.Vector3[] = [];
+    pts.forEach((s0, i) => {
+      const a = pts[Math.max(0, i - 1)].p, bb = pts[Math.min(pts.length - 1, i + 1)].p;
+      const tan = bb.clone().sub(a).normalize();
+      const sideV = new THREE.Vector3().crossVectors(s0.n, tan).normalize();
+      const w = width(i / (pts.length - 1)) / 2;
+      const base = s0.p.clone().addScaledVector(s0.n, lift);
+      L2.push(base.clone().addScaledVector(sideV, w));
+      R2.push(base.clone().addScaledVector(sideV, -w));
+    });
+    for (let i = 0; i < pts.length - 1; i++) {
+      const quad = [L2[i], R2[i], L2[i + 1], R2[i], R2[i + 1], L2[i + 1]];
+      const ns = [pts[i].n, pts[i].n, pts[i + 1].n, pts[i].n, pts[i + 1].n, pts[i + 1].n];
+      // keep the outward winding
+      const e1 = R2[i].clone().sub(L2[i]), e2 = L2[i + 1].clone().sub(L2[i]);
+      const flip = new THREE.Vector3().crossVectors(e1, e2).dot(pts[i].n) < 0;
+      const order = flip ? [0, 2, 1, 3, 5, 4] : [0, 1, 2, 3, 4, 5];
+      for (const k of order) {
+        pos.push(quad[k].x, quad[k].y, quad[k].z);
+        nor.push(ns[k].x, ns[k].y, ns[k].z);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    return prep(g, color);
+  };
+  const curve = (...q: THREE.Vector3[]) => new THREE.CatmullRomCurve3(q).getPoints(14);
 
   // Glasshouse: straight raked screen, arched roof (peak over the B pillar), fastback hatch glass.
   const roofCurve = new THREE.CubicBezierCurve(
@@ -347,50 +401,47 @@ function buildPrius(): StyleGeo {
   for (const v of skin) r.lineTo(v.x, v.y + 0.022);
   for (const v of [...skin].reverse()) r.lineTo(v.x, v.y - 0.03);
   const roof = taper(extrudeProfile(r, W - 0.06, 0.02), p, 1.01);
-  const paint = mergeGeometries([prep(body), prep(roof)])!;
+  // Body-colour door mirrors
+  const mirrors = [-1, 1].map((sx) => prep(at(new THREE.BoxGeometry(0.17, 0.1, 0.11), sx * (W / 2 + 0.06), p.bonnet + 0.08, p.bonnetZ - 0.3)));
+  const paint = mergeGeometries([prep(body), prep(roof), ...mirrors])!;
 
   const black = '#0b0c0e';
-  const lamp = '#d3dae2';
   const chrome = '#c9ced4';
+  const fwd = v3(0, 0.15, 1);
+  const badge = project(v3(0, 0.6, F), fwd);
+  const disc = (r: number, color: string, lift: number) =>
+    prep(new THREE.CircleGeometry(r, 18).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), badge.n)).translate(badge.p.x + badge.n.x * lift, badge.p.y + badge.n.y * lift, badge.p.z + badge.n.z * lift), color);
   const parts: THREE.BufferGeometry[] = [
-    // big black lower intake (trapezoid) and the slim upper slot under the badge
-    flat([[-0.64, 0.45], [0.64, 0.45], [0.52, 0.27], [-0.52, 0.27]], F + 0.06, black),
-    flat([[-0.46, 0.56], [0.46, 0.56], [0.38, 0.52], [-0.38, 0.52]], F + 0.065, black),
+    // Large black lower intake spanning the bumper, and the slim slot under the badge
+    ribbon(curve(v3(-0.66, 0.36, F), v3(0, 0.355, F), v3(0.66, 0.36, F)), v3(0, 0, 1), (t) => 0.24 - 0.08 * Math.abs(t * 2 - 1) ** 3, black),
+    ribbon(curve(v3(-0.42, 0.52, F), v3(0, 0.515, F), v3(0.42, 0.52, F)), fwd, (t) => 0.04 - 0.02 * Math.abs(t * 2 - 1) ** 2, black),
     // Toyota badge on the nose
-    prep(at(new THREE.CircleGeometry(0.055, 16), 0, 0.62, F + 0.045), chrome),
-    prep(at(new THREE.CircleGeometry(0.04, 16), 0, 0.62, F + 0.048), '#2a5d9c'),
+    disc(0.06, chrome, 0.008),
+    disc(0.045, '#24539a', 0.011),
   ];
   for (const sx of [-1, 1]) {
-    // Boomerang headlamp: a sharp blade swept up and back along the wing.
-    const hl = new THREE.BoxGeometry(0.56, 0.1, 0.3);
-    hl.rotateZ(sx * 0.16);
-    hl.rotateY(sx * 0.58);
-    parts.push(prep(at(hl, sx * 0.56, 0.735, F - 0.15), '#5d6670'));
-    const lens = new THREE.BoxGeometry(0.3, 0.07, 0.3);
-    lens.rotateZ(sx * 0.16);
-    lens.rotateY(sx * 0.58);
-    parts.push(prep(at(lens, sx * 0.61, 0.75, F - 0.135), lamp));
-    const tip = new THREE.BoxGeometry(0.28, 0.04, 0.08);
-    tip.rotateZ(-sx * 0.35);
-    tip.rotateY(sx * 0.35);
-    parts.push(prep(at(tip, sx * 0.36, 0.69, F - 0.08), lamp));
-    parts.push(prep(at(new THREE.BoxGeometry(0.05, 0.05, 0.42).rotateY(sx * 0.62), sx * 0.56, 0.68, F - 0.1), '#f4f8ff'));
-    // Vertical fog-lamp slash in the bumper corner (black surround + lamp)
-    const fs = new THREE.BoxGeometry(0.08, 0.2, 0.06);
-    fs.rotateZ(sx * 0.35);
-    fs.rotateY(sx * 0.7);
-    parts.push(prep(at(fs, sx * 0.64, 0.42, F - 0.08), black));
-    const fl = new THREE.BoxGeometry(0.035, 0.15, 0.06);
-    fl.rotateZ(sx * 0.35);
-    fl.rotateY(sx * 0.7);
-    parts.push(prep(at(fl, sx * 0.645, 0.42, F - 0.055), lamp));
+    // Boomerang headlamp: from beside the badge out to the corner, then swept back along the
+    // bonnet edge toward the A pillar. Chrome housing, clear lens, LED strip under it.
+    const out = v3(sx * 0.55, 0.75, 0.6);
+    const lampPath = curve(v3(sx * 0.2, 0.61, F), v3(sx * 0.46, 0.66, F - 0.06), v3(sx * 0.68, 0.72, F - 0.3), v3(sx * 0.7, 0.8, F - 0.6), v3(sx * 0.66, 0.86, F - 0.85));
+    const wHouse = (t: number) => 0.04 + 0.15 * Math.sin(Math.min(1, t * 1.45) * Math.PI * 0.75) * (1 - t * 0.6);
+    parts.push(ribbon(lampPath, out, (t) => wHouse(t) + 0.025, '#2e343b', 0.005));
+    parts.push(ribbon(lampPath, out, wHouse, '#aeb8c3', 0.009));
+    // dark projector band inside the clear lens
+    parts.push(ribbon(lampPath.slice(4, 12), out, (t) => 0.06 * Math.sin(t * Math.PI) + 0.01, '#39414b', 0.011));
+    parts.push(ribbon(lampPath.slice(2, 13), out, (t) => 0.018 * Math.sin(t * Math.PI) + 0.006, '#f6f9ff', 0.013));
+    // Vertical fog-lamp slash in each bumper corner (black surround, lamp inside)
+    const fogOut = v3(sx * 0.75, 0, 0.66);
+    const fogPath = curve(v3(sx * 0.6, 0.56, F - 0.05), v3(sx * 0.66, 0.45, F - 0.12), v3(sx * 0.7, 0.32, F - 0.2));
+    parts.push(ribbon(fogPath, fogOut, (t) => 0.06 + 0.03 * Math.sin(t * Math.PI), black, 0.006));
+    parts.push(ribbon(fogPath.slice(2, 13), fogOut, (t) => 0.02 + 0.02 * Math.sin(t * Math.PI), '#eef3fb', 0.01));
     // Kammback tail lamps: tall red blades on the tail corners and a bar under the spoiler.
     const tl = new THREE.BoxGeometry(0.08, 0.36, 0.2);
     tl.rotateY(-sx * 0.5);
     parts.push(prep(at(tl, sx * (W / 2 - 0.12), 0.8, -F + 0.04), '#b0101a'));
     parts.push(prep(at(new THREE.BoxGeometry(0.45, 0.05, 0.05), sx * 0.5, p.deck - 0.1, -F - 0.02), '#b0101a'));
     // Mirrors, door handles, black sills
-    parts.push(prep(at(new THREE.BoxGeometry(0.19, 0.11, 0.1), sx * (W / 2 + 0.03), p.bonnet + 0.06, p.bonnetZ - 0.2), black));
+    parts.push(prep(at(new THREE.BoxGeometry(0.06, 0.05, 0.12), sx * (W / 2 - 0.0), p.bonnet + 0.04, p.bonnetZ - 0.28), black));
     for (const dz of [0.15, -0.95]) parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.035, 0.16), sx * (W / 2 * taperAt(p, 0.86, dz) + 0.008), 0.86, dz), '#d0d4d8'));
     parts.push(prep(at(new THREE.BoxGeometry(0.03, 0.08, 2 * axle - 2 * arch - 0.06), sx * (W / 2 - 0.03), bot + 0.04, 0), black));
     // Black window frames: over the side glass, along the beltline, A pillar; B and C pillars
@@ -424,7 +475,7 @@ function buildPrius(): StyleGeo {
   const ruv = rp.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < ruv.count; i++) ruv.setY(i, ruv.getY(i) * 0.5);
   const plate = mergeGeometries([
-    prep(at(fp, 0, 0.37, F + 0.075), undefined, true),
+    prep(at(fp, 0, 0.375, project(v3(0, 0.375, F), v3(0, 0, 1)).p.z + 0.022), undefined, true),
     prep(at(rp, 0, 0.6, -F - 0.05, 0, Math.PI), undefined, true),
   ])!;
 

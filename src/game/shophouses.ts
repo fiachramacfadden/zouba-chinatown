@@ -522,6 +522,8 @@ export function buildShophouseLayer(
     // Taller buildings stay as the real Google photogrammetry
     // (OSM tags many 3-storey heritage rows at 16.2 m, so allow a little slack for those)
     if (h > (b.s === 'shophouse' ? 17 : 16)) continue;
+    // Non-shophouse blocks (theatres, offices, malls, institutions) go to plainBuildings instead
+    if (b.s !== 'shophouse') continue;
     if (skip(cx, cz)) continue;
     // Religious and heritage buildings keep their real photogrammetry
     if (b.n && /temple|mosque|kuil|masjid/i.test(b.n)) continue;

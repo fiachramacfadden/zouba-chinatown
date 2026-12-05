@@ -976,7 +976,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           .map(([, hh]) => hh.p);
         const list = data.buildings.filter((b) => {
           if (shopSrc.has(b.p) || b.p.length < 3) return false;
-          if ((b.h || 12) > 25) return false;
+          // towers keep their tiles; temples (e.g. Sri Layan Sithi Vinayagar's 38 m gopuram tag) do not
+          if ((b.h || 12) > 25 && !(b.n && /temple|vinayagar/i.test(b.n))) return false;
           if (Math.hypot(b.c[0], b.c[1]) > PLAIN_RADIUS) return false;
           const m = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return false;
@@ -985,7 +986,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (isLandmarkSite(b.c[0], b.c[1])) return false;
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
-          if (b.n && /mariamman|jamae|masjid|mosque/i.test(b.n)) return false;
+          if (b.n && /mariamman temple|jamae|chulia/i.test(b.n)) return false;
           return true;
         });
         for (const b of list) plainSrc.add(b.p);
