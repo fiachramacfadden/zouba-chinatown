@@ -5,7 +5,7 @@
 // materials are shared across the pool; the lens materials are per car so each flashes on its own.
 import * as THREE from 'three';
 import { createPlateTexture } from './pbrTextures';
-import { getBodyMaterial, getStyle, glassMaterial, paletteMaterial, shellMaterial, wheelGeometry } from './carModels';
+import { getBodyMaterial, getStyle, glassMaterial, paletteMaterial, shadowProxy, shellMaterial, wheelGeometry } from './carModels';
 
 const WHITE = '#f3f5f7';
 
@@ -80,8 +80,9 @@ export function buildPoliceCar(plate: string): PoliceCarParts {
     group.add(o);
     return o;
   };
-  mesh(st.near, body, true);
-  mesh(st.paintParts, body, true);
+  mesh(st.near, body);
+  mesh(st.paintParts, body);
+  group.add(shadowProxy(st));
   mesh(st.glass, glassMaterial()).renderOrder = 1;
   mesh(st.shell, shellMaterial());
   mesh(st.trim, paletteMaterial());
@@ -95,7 +96,6 @@ export function buildPoliceCar(plate: string): PoliceCarParts {
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = new THREE.Mesh(wg, paletteMaterial());
-      w.castShadow = true;
       w.position.set(sx * (spec.hwMax[1][1] - 0.12), spec.wheelR, z);
       w.scale.x = sx;
       w.rotation.order = 'YXZ';

@@ -43,3 +43,14 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - **3d-tiles-renderer**, Apache-2.0. https://github.com/NASA-AMMOS/3DTilesRendererJS
 - **N8AO** (screen-space ambient occlusion) by N8python, ISC. https://github.com/N8python/n8ao
 - **postprocessing** (peer dependency of N8AO) by Raoul van Rüschen, Zlib. https://github.com/pmndrs/postprocessing
+
+## People (public/models/casual_*.glb, public/models/anims/*)
+
+| Asset | Source | Licence |
+|---|---|---|
+| casual_male.glb, casual_male_2.glb, casual_female.glb | [Ready Player Me](https://readyplayer.me) avatars | Ready Player Me terms of use (avatars may be used in apps and games) |
+| anims/m_*.glb, anims/f_*.glb | Ready Player Me animation library (Mixamo-compatible rig) | Ready Player Me terms of use |
+
+No extra model files are used for crowd variety. Clothing prints (floral, batik, stripes, checks, jersey),
+hairstyles (bob, bun, ponytail, perm, tudung), glasses and props (phones, totes, plastic bags, umbrellas,
+backpacks, lanyards, market trolleys) are generated in code in `src/game/peopleLook.ts`.

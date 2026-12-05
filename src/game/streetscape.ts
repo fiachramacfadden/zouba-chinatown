@@ -494,10 +494,17 @@ export function buildStreetscape(
   // ---- 2. Asphalt: wide world-UV ribbons sitting below the footpath plane ----
   {
     const pos: number[] = [];
-    const add = (x: number, z: number) => pos.push(x, ROAD_Y, z);
+    // wear.x = distance across the carriageway from its left edge (m), wear.y = 1 on ribbons
+    const wear: number[] = [];
+    let wx = 0, wy = 0;
+    const add = (x: number, z: number) => {
+      pos.push(x, ROAD_Y, z);
+      wear.push(wx, wy);
+    };
     for (const r of carRoads) {
       const pts = r.p;
       const hw = r.w / 2 + 1.6;
+      const L = -1.6, Rr = r.w + 1.6;
       for (let i = 0; i < pts.length - 1; i++) {
         const [x1, z1] = pts[i];
         const [x2, z2] = pts[i + 1];
@@ -506,8 +513,11 @@ export function buildStreetscape(
         const nx = -(z2 - z1) / l, nz = (x2 - x1) / l;
         const a = [x1 - nx * hw, z1 - nz * hw], b = [x1 + nx * hw, z1 + nz * hw];
         const c2 = [x2 - nx * hw, z2 - nz * hw], d = [x2 + nx * hw, z2 + nz * hw];
-        add(a[0], a[1]); add(b[0], b[1]); add(c2[0], c2[1]);
-        add(b[0], b[1]); add(d[0], d[1]); add(c2[0], c2[1]);
+        wy = 1;
+        wx = L; add(a[0], a[1]); wx = Rr; add(b[0], b[1]); wx = L; add(c2[0], c2[1]);
+        wx = Rr; add(b[0], b[1]); add(d[0], d[1]); wx = L; add(c2[0], c2[1]);
+        wy = 0;
+        wx = 0;
       }
       for (const [cx, cz] of pts) {
         const S = 14;
@@ -521,6 +531,7 @@ export function buildStreetscape(
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('wear', new THREE.Float32BufferAttribute(wear, 2));
     const uv = new Float32Array((pos.length / 3) * 2);
     const nor = new Float32Array(pos.length);
     for (let i = 0; i < pos.length / 3; i++) {
@@ -537,11 +548,32 @@ export function buildStreetscape(
         normalMap: textures.asphaltNor,
         normalScale: new THREE.Vector2(0.45, 0.45),
         roughnessMap: textures.asphaltRough,
-        color: '#dfe1e5',
+        // texture averages sRGB #707070 (≈0.16 linear albedo): darker than the footpaths
+        color: '#ffffff',
         roughness: 0.84,
         metalness: 0.02,
       })
     );
+    // tyre-wear: two darker, slightly polished wheel tracks per 3.3 m lane
+    (m.material as THREE.MeshStandardMaterial).onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 wear;\nvarying vec2 vWear;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vWear;\nfloat zbTrack;')
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+  {
+    float f = fract(vWear.x / 3.3);
+    float t = exp(-pow((f - 0.24) / 0.075, 2.0)) + exp(-pow((f - 0.76) / 0.075, 2.0));
+    zbTrack = t * step(0.5, vWear.y) * step(0.0, vWear.x);
+    diffuseColor.rgb *= 1.0 - 0.17 * zbTrack;
+  }`
+        )
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= 1.0 - 0.18 * zbTrack;');
+    };
+    (m.material as THREE.MeshStandardMaterial).customProgramCacheKey = () => 'zbAsphaltWear';
     m.receiveShadow = true;
     scene.add(m);
   }

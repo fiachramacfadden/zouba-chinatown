@@ -899,6 +899,8 @@ export interface WalkPath {
   points: [number, number][];
   cumLengths: number[];
   totalLength: number;
+  /** On a pedestrian mall (Pagoda, Smith, Trengganu, Sago St): the busiest walks. */
+  mall?: boolean;
 }
 
 function cum(points: [number, number][]): WalkPath {
@@ -948,7 +950,7 @@ export function buildStreetWalks(
       const flush = () => {
         if (run.length > 1) {
           const w = cum(run);
-          if (w.totalLength >= 34) out.push(w);
+          if (w.totalLength >= 34) out.push({ ...w, mall: r.k === 'pedestrian' });
         }
         run = [];
       };

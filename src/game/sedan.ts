@@ -5,7 +5,7 @@
 // merged coarse body plus wheels.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SPECS, getBodyMaterial, getStyle, glassMaterial, paletteMaterial, setBodyLamps, shellMaterial, wheelGeometry } from './carModels';
+import { SPECS, getBodyMaterial, getStyle, glassMaterial, paletteMaterial, setBodyLamps, shadowProxy, shellMaterial, wheelGeometry } from './carModels';
 
 export type CarStyle = 'sedan' | 'suv' | 'prius';
 export type CarLivery = 'private' | 'cdg' | 'cdg_yellow';
@@ -183,13 +183,14 @@ export function buildSedan(o: SedanOptions): SedanParts {
     return m;
   };
   // Detailed body (glass cut out, cabin behind it) near; one merged coarse shell far away.
-  add(st.near, bodyMat, true, near);
-  add(st.paintParts, bodyMat, true, near);
+  add(st.near, bodyMat, false, near);
+  add(st.paintParts, bodyMat, false, near);
+  group.add(shadowProxy(st));
   const glass = add(st.glass, glassMaterial(), false, near);
   glass.renderOrder = 1;
   add(st.shell, shellMaterial(), false, near);
   add(st.trim, paletteMaterial(), false, near);
-  const farBody = add(st.far, bodyMat, true);
+  const farBody = add(st.far, bodyMat, false);
   farBody.visible = false;
   far.push(farBody);
   const detail: THREE.Object3D[] = [];
@@ -208,7 +209,7 @@ export function buildSedan(o: SedanOptions): SedanParts {
   for (const z of spec.axles) {
     for (const sx of [-1, 1]) {
       const w = new THREE.Mesh(wg, paletteMaterial());
-      w.castShadow = true;
+      w.castShadow = false; // the body's shadow and the contact blob cover the wheels
       w.position.set(sx * (spec.hwMax[1][1] - 0.12), spec.wheelR, z);
       w.scale.x = sx; // outer face outward on both sides
       // Steer about the car's vertical axis, then roll: front wheels turn with the steering.

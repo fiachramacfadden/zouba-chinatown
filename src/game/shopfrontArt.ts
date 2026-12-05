@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REAL_SHOPFRONTS } from './shopfrontData';
 
 // Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
 // shopfront), 64 upper-floor bay variants, five-foot-way floor tiles and cut-out goods for the
@@ -38,7 +39,7 @@ export interface ShopEntry {
   fg: string;
   cnFont?: string;
   enFont?: string;
-  layout: 'cnBig' | 'enBig' | 'cnOnly' | 'enOnly' | 'split' | 'mart' | 'blank';
+  layout: 'cnBig' | 'enBig' | 'cnOnly' | 'enOnly' | 'split' | 'mart' | 'blank' | 'none';
   front: Front;
   shutter?: string;
   lanterns?: boolean;
@@ -46,45 +47,155 @@ export interface ShopEntry {
   tables?: boolean;
   awning?: string; // awning stripe colour
   open?: boolean;
+  /** front template index (real signboards point at the template whose front they use) */
+  tpl?: number;
+  /** a real business from OSM / Street View */
+  real?: boolean;
+  /** red couplets on a timber front (only where the real place has them) */
+  couplets?: boolean;
 }
 
 // Goods atlas tiles
 const G_TSHIRT = 0, G_SOUVENIR = 1, G_SACKS = 2, G_FRUIT = 3, G_FABRIC = 4, G_MENU = 5, G_PLANTS = 6, G_STOOLS = 7, G_SLIPPERS = 8, G_PAPER = 9;
 
+// ---------------------------------------------------------------- front templates
+// The first entries are shopfront *templates* (one 512 px tile each in the shopfront and interior atlases):
+// they carry no business name. Every real unit gets its own signboard entry appended after them, built from
+// OpenStreetMap + Street View (shopfrontData.ts), pointing back at the template whose front it uses.
 export const SHOPS: ShopEntry[] = [
-  { kind: 'medical hall', cn: '德安堂参茸药行', en: 'TECK AN MEDICAL HALL', bg: '#141210', fg: '#e8c25a', cnFont: CN_KAI, layout: 'cnBig', front: 'herbs', open: true },
-  { kind: 'kopitiam', cn: '新联发咖啡店', en: 'SIN LIAN FATT EATING HOUSE', sub: 'KOPI · TEH · KAYA TOAST', bg: '#fbf3df', fg: '#b3261e', cnFont: CN_SERIF, layout: 'split', front: 'kopitiam', tables: true, open: true },
-  { kind: 'tailor', en: 'Golden Thread Tailor', sub: 'BESPOKE SUITS · 24 HOUR SERVICE', bg: '#1d2a4a', fg: '#f1ede4', enFont: EN_DIDOT, layout: 'enBig', front: 'tailor', open: true },
-  { kind: 'money changer', en: 'LUCKY STAR MONEY CHANGER', cn: '幸运星找换店', bg: '#ffd400', fg: '#c8102e', enFont: EN_COND, layout: 'enBig', front: 'counter', open: true },
-  { kind: 'souvenir', en: 'CHINATOWN SOUVENIRS', sub: '3 FOR $10 · T-SHIRTS · MAGNETS · FANS', cn: '纪念品', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enBig', front: 'souvenir', goods: [G_TSHIRT, G_SOUVENIR], open: true },
-  { kind: 'convenience', en: '24hr MART', bg: '#ffffff', fg: '#14823c', layout: 'mart', front: 'mart', open: true },
-  { kind: 'indian textiles', en: 'SRI LAKSHMI TEXTILES', alt: 'ஸ்ரீ லக்ஷ்மி ஜவுளி', altFont: TAMIL, sub: 'SAREES · SILK · DHOTIS', bg: '#6d1a36', fg: '#f3c969', enFont: EN_SERIF, layout: 'enBig', front: 'textiles', goods: [G_FABRIC], open: true },
-  { kind: 'muslim restaurant', en: 'RESTORAN AL-JILANI', alt: 'مطعم الجيلاني', altFont: ARABIC, sub: 'NASI BRIYANI · ROTI PRATA · TEH TARIK · HALAL', bg: '#0f6b3a', fg: '#ffffff', enFont: EN_SANS, layout: 'enBig', front: 'restaurant', tables: true, goods: [G_MENU], open: true },
-  { kind: 'dim sum', cn: '金龙点心楼', en: 'GOLDEN DRAGON DIM SUM', bg: '#8b0000', fg: '#f5c542', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', goods: [G_MENU], open: true },
-  { kind: 'pharmacy', en: 'WELLCARE PHARMACY', sub: 'HEALTH · BEAUTY · PRESCRIPTIONS', bg: '#ffffff', fg: '#0067b1', enFont: EN_ROUND, layout: 'enBig', front: 'glass', open: true },
-  { kind: 'bakery', cn: '合利饼家', en: 'HUP LEE CONFECTIONERY', sub: 'EGG TARTS 蛋挞 · LOTUS PASTRY · SINCE 1935', bg: '#151311', fg: '#dcb65c', cnFont: CN_SERIF, layout: 'split', front: 'bakery', open: true },
-  { kind: 'bak kwa', cn: '金香肉干', en: 'KIM HIANG BAK KWA', sub: 'BBQ DRIED MEAT · 炭烤', bg: '#d71920', fg: '#ffd700', cnFont: CN_KAI, layout: 'cnBig', front: 'bakkwa', open: true },
-  { kind: 'bar', en: 'THE OLD ROOSTER', sub: 'CRAFT BEER · COCKTAILS · HAPPY HOUR 5-8PM', bg: '#0d0d0d', fg: '#ff9f1c', enFont: EN_TYPE, layout: 'enBig', front: 'bar', goods: [G_MENU], open: true },
-  { kind: 'cafe', en: 'brew & bean', sub: 'specialty coffee · brunch', bg: '#e8efe9', fg: '#2f4f3e', enFont: EN_ROUND, layout: 'enBig', front: 'cafe', awning: '#2f4f3e', goods: [G_PLANTS], open: true },
-  { kind: 'tea merchant', cn: '源记茶庄', bg: '#121110', fg: '#d9b25a', cnFont: CN_KAI, layout: 'cnOnly', front: 'tea', open: true },
-  { kind: 'hardware', cn: '福和兴五金', bg: '#1f3f7a', fg: '#ffffff', cnFont: CN_SANS, layout: 'cnOnly', front: 'hardware', goods: [G_STOOLS], open: true },
-  { kind: 'joss', cn: '老和成香烛庄', bg: '#a01818', fg: '#ffd34d', cnFont: CN_KAI, layout: 'cnOnly', front: 'joss', lanterns: true, goods: [G_PAPER], open: true },
-  { kind: 'to let', en: 'TO LET', cn: '出租', sub: 'TEL 9123 4567', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'split', front: 'shutter', shutter: '#9a9ea3' },
-  { kind: 'clinic', en: 'CHINATOWN FAMILY CLINIC', cn: '牛车水家庭诊所', sub: 'GP · MON-SAT 8.30AM-9PM · CHAS', bg: '#ffffff', fg: '#00796b', enFont: EN_SANS, layout: 'enBig', front: 'glass', open: true },
-  { kind: 'hotel', en: 'DRAGON INN', sub: 'BOUTIQUE HOTEL · EST. 1929', bg: '#1b1b1b', fg: '#d4af37', enFont: EN_DIDOT, layout: 'enBig', front: 'hotel', goods: [G_PLANTS], open: true },
-  { kind: 'watches', cn: '永利钟表', en: 'WING LEE WATCHES & CLOCKS', bg: '#141414', fg: '#d4af37', cnFont: CN_SANS, layout: 'split', front: 'counter', open: true },
-  { kind: 'optical', en: 'HENRY OPTICAL', cn: '亨利眼镜', bg: '#f7f7f5', fg: '#222222', enFont: EN_SANS, layout: 'enBig', front: 'glass', open: true },
-  { kind: 'provision', cn: '和兴杂货', en: 'WO HING PROVISION SHOP', bg: '#2a6e2a', fg: '#fff8dc', cnFont: CN_SANS, layout: 'cnBig', front: 'provision', goods: [G_SACKS, G_FRUIT], open: true },
-  { kind: 'spices', en: "MUTHU'S SPICES", alt: 'முத்து மசாலா', altFont: TAMIL, sub: 'CURRY POWDER · DHAL · RICE', bg: '#ff7f11', fg: '#3d0c02', enFont: EN_SERIF, layout: 'enBig', front: 'provision', goods: [G_SACKS], open: true },
-  { kind: 'izakaya', alt: '居酒屋 風', altFont: JP, en: 'IZAKAYA KAZE', bg: '#f4efe6', fg: '#1a1a1a', enFont: EN_SERIF, layout: 'enBig', front: 'izakaya', open: true },
-  { kind: 'reflexology', cn: '足底按摩', en: 'FOOT REFLEXOLOGY', sub: '$28 / 40 MIN · WALK-IN WELCOME', bg: '#5b2a86', fg: '#ffffff', cnFont: CN_SANS, layout: 'split', front: 'glass', goods: [G_SLIPPERS], open: true },
-  { kind: 'dumplings', cn: '鼎香小笼包', en: 'DING XIANG DUMPLING HOUSE', bg: '#f7f0e1', fg: '#8b1a1a', cnFont: CN_SERIF, layout: 'cnBig', front: 'restaurant', goods: [G_MENU], open: true },
-  { kind: 'clan association', cn: '林氏宗亲会', bg: '#121110', fg: '#d4af37', cnFont: CN_KAI, layout: 'cnOnly', front: 'timber', lanterns: true },
-  { kind: 'goldsmith', cn: '大成金铺', en: 'TAI SENG GOLDSMITH & JEWELLERY', bg: '#b8860b', fg: '#3b0d0c', cnFont: CN_SERIF, layout: 'cnBig', front: 'counter', open: true },
-  { kind: 'phones', en: 'HELLO MOBILE', sub: 'PREPAID SIM · REPAIRS · 手机配件', bg: '#ff2d55', fg: '#ffffff', enFont: EN_ROUND, layout: 'enBig', front: 'glass', open: true },
+  { kind: 'cafe', en: 'café', bg: '#f4efe4', fg: '#3b3a36', enFont: EN_SERIF, layout: 'enOnly', front: 'cafe', goods: [G_PLANTS], open: true },
+  { kind: 'bar', bg: '#151311', fg: '#151311', layout: 'blank', front: 'bar', goods: [G_MENU], open: true },
+  { kind: 'restaurant', bg: '#1d1d1b', fg: '#1d1d1b', layout: 'blank', front: 'restaurant', goods: [G_MENU], open: true },
+  { kind: 'office', bg: '#ece6da', fg: '#ece6da', layout: 'none', front: 'glass', open: true },
+  { kind: 'clinic', bg: '#ffffff', fg: '#00796b', layout: 'blank', front: 'glass', open: true },
+  { kind: 'hotel', bg: '#1b1b1b', fg: '#d4af37', layout: 'blank', front: 'hotel', goods: [G_PLANTS], open: true },
+  { kind: 'retail', bg: '#f7f7f5', fg: '#222222', layout: 'blank', front: 'glass', open: true },
+  { kind: 'souvenir', en: 'SOUVENIRS', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enOnly', front: 'souvenir', goods: [G_TSHIRT, G_SOUVENIR], open: true },
+  { kind: 'medical hall', bg: '#141210', fg: '#e8c25a', layout: 'blank', front: 'herbs', open: true },
   { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'blank', front: 'shutter', shutter: '#5f7fa0' },
-  { kind: 'chicken rice', cn: '海南鸡饭', en: 'HAINANESE CHICKEN RICE', sub: 'ROASTED · STEAMED · 烧鸡 白鸡', bg: '#ffffff', fg: '#c8102e', cnFont: CN_SANS, layout: 'split', front: 'kopitiam', tables: true, open: true },
+  { kind: 'to let', en: 'FOR RENT', cn: '出租', sub: 'ENQUIRIES WELCOME', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'split', front: 'shutter', shutter: '#9a9ea3' },
+  { kind: 'eating house', bg: '#fbf3df', fg: '#b3261e', layout: 'blank', front: 'kopitiam', tables: true, open: true },
+  { kind: 'bakery', bg: '#151311', fg: '#dcb65c', layout: 'blank', front: 'bakery', open: true },
+  { kind: 'convenience', bg: '#ffffff', fg: '#14823c', layout: 'blank', front: 'mart', open: true },
+  { kind: 'money changer', bg: '#ffd400', fg: '#c8102e', layout: 'blank', front: 'counter', open: true },
+  { kind: 'tailor', bg: '#1d2a4a', fg: '#f1ede4', layout: 'blank', front: 'tailor', open: true },
+  { kind: 'provision', bg: '#2a6e2a', fg: '#fff8dc', layout: 'blank', front: 'provision', goods: [G_SACKS, G_FRUIT], open: true },
+  { kind: 'tea merchant', bg: '#121110', fg: '#d9b25a', layout: 'blank', front: 'tea', open: true },
+  { kind: 'japanese', bg: '#f4efe6', fg: '#1a1a1a', layout: 'blank', front: 'izakaya', open: true },
+  { kind: 'bak kwa', bg: '#d71920', fg: '#ffd700', layout: 'blank', front: 'bakkwa', open: true },
+  { kind: 'beauty', bg: '#f5ece9', fg: '#5b2a3a', layout: 'blank', front: 'glass', open: true },
+  { kind: 'religious goods', bg: '#a01818', fg: '#ffd34d', layout: 'blank', front: 'joss', goods: [G_PAPER], open: true },
+  { kind: 'association', bg: '#121110', fg: '#d4af37', layout: 'blank', front: 'timber' },
+  { kind: 'jeweller', bg: '#141414', fg: '#d4af37', layout: 'blank', front: 'counter', open: true },
+  { kind: 'pharmacy', bg: '#ffffff', fg: '#0067b1', layout: 'blank', front: 'glass', open: true },
+  { kind: 'textiles', bg: '#6d1a36', fg: '#f3c969', layout: 'blank', front: 'textiles', goods: [G_FABRIC], open: true },
+  { kind: 'hardware', bg: '#1f3f7a', fg: '#ffffff', layout: 'blank', front: 'hardware', goods: [G_STOOLS], open: true },
+  { kind: 'eatery', bg: '#ffffff', fg: '#c8102e', layout: 'blank', front: 'restaurant', tables: true, goods: [G_MENU], open: true },
+  { kind: 'coworking', bg: '#222222', fg: '#ffffff', layout: 'none', front: 'glass', open: true },
 ];
+/** number of front templates (tiles in the shopfront / interior atlases); real signboards follow */
+export const TEMPLATE_COUNT = SHOPS.length;
+const TPL = (k: string) => Math.max(0, SHOPS.findIndex((s) => s.kind === k));
+
+const FONT_BY_STYLE: Record<string, string> = {
+  serif: EN_SERIF, sans: EN_SANS, cond: EN_COND, didot: EN_DIDOT, round: EN_ROUND, type: EN_TYPE,
+  script: '"Snell Roundhand","Brush Script MT","Savoye LET",cursive', mono: EN_TYPE,
+};
+const CN_BY_STYLE: Record<string, string> = { kai: CN_KAI, serif: CN_SERIF, sans: CN_SANS };
+
+/** template used for each kind of real business */
+const TPL_FOR_KIND: Record<string, string> = {
+  cafe: 'cafe', bar: 'bar', pub: 'bar', restaurant: 'restaurant', eatery: 'eatery', office: 'office', coworking: 'coworking',
+  clinic: 'clinic', dentist: 'clinic', hotel: 'hotel', hostel: 'hotel', retail: 'retail', souvenir: 'souvenir',
+  'medical hall': 'medical hall', tcm: 'medical hall', closed: 'closed', 'to let': 'to let', 'eating house': 'eating house',
+  kopitiam: 'eating house', bakery: 'bakery', convenience: 'convenience', 'money changer': 'money changer', tailor: 'tailor',
+  provision: 'provision', tea: 'tea merchant', 'tea merchant': 'tea merchant', japanese: 'japanese', 'bak kwa': 'bak kwa',
+  beauty: 'beauty', spa: 'beauty', massage: 'beauty', salon: 'beauty', 'religious goods': 'religious goods', association: 'association',
+  jeweller: 'jeweller', pharmacy: 'pharmacy', textiles: 'textiles', hardware: 'hardware', gallery: 'retail', fitness: 'retail',
+};
+
+const realStart = SHOPS.length;
+for (const r of REAL_SHOPFRONTS) {
+  const tplKind = TPL_FOR_KIND[r.kind] || 'retail';
+  const tpl = SHOPS[TPL(tplKind)];
+  const hasCn = !!r.cn, hasEn = !!r.en;
+  SHOPS.push({
+    kind: r.kind,
+    cn: r.cn,
+    en: r.en,
+    sub: r.sub,
+    bg: r.bg,
+    fg: r.fg,
+    enFont: FONT_BY_STYLE[r.font || 'sans'] || EN_SANS,
+    cnFont: CN_BY_STYLE[r.cnFont || 'sans'] || CN_SANS,
+    layout: r.layout || (hasCn && hasEn ? 'split' : hasCn ? 'cnBig' : hasEn ? 'enOnly' : 'blank'),
+    front: tpl.front,
+    goods: tpl.goods,
+    tables: r.tables ?? tpl.tables,
+    open: tpl.open,
+    shutter: tpl.shutter,
+    awning: r.awning,
+    tpl: TPL(tplKind),
+    real: true,
+  });
+}
+
+// ---------------------------------------------------------------- unit assignment
+
+/** Real frontage records keyed by unit midpoint; matched to the nearest generated unit at build time. */
+const usedReal = new Set<number>();
+/** Units seen during the last build (debug / data tooling: window.__shopUnits). */
+export const UNIT_LOG: { x: number; z: number; nx: number; nz: number; road: string; shop: number }[] = [];
+if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof UNIT_LOG }).__shopUnits = UNIT_LOG;
+
+/** neutral fillers by street character (no invented businesses) */
+function fillerFor(road: string): [string, number][] {
+  if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
+    return [['office', 4], ['closed', 2], ['to let', 1.5], ['cafe', 2.5]];
+  if (/Pagoda|Trengganu|Smith|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5], ['to let', 1.5], ['cafe', 2.5]];
+  if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 3], ['office', 2.5], ['cafe', 2.5], ['to let', 2]];
+  return [['closed', 3], ['office', 2], ['to let', 2], ['cafe', 3]];
+}
+
+/**
+ * Which business occupies the shophouse unit whose frontage midpoint is (x, z) with outward normal (nx, nz).
+ * Returns `shop` (SHOPS index of its signboard, also what SHOP_SIGNS / the sign challenges read) and `tpl`
+ * (the front template drawn in the shopfront / interior atlases).
+ */
+export function getShopForUnit(x: number, z: number, nx: number, nz: number, road: string, seed: number): { shop: number; tpl: number } {
+  let best = -1, bestD = 3.2;
+  for (let i = 0; i < REAL_SHOPFRONTS.length; i++) {
+    if (usedReal.has(i)) continue;
+    const r = REAL_SHOPFRONTS[i];
+    if (r.nx * nx + r.nz * nz < 0.7) continue;
+    const d = Math.hypot(r.x - x, r.z - z);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  let shop: number;
+  if (best >= 0) {
+    usedReal.add(best);
+    shop = realStart + best;
+  } else {
+    const mix = fillerFor(road);
+    const tot = mix.reduce((a, m) => a + m[1], 0);
+    let u = hash(seed * 13.7 + 0.31) * tot;
+    let k = mix[0][0];
+    for (const [kk, w] of mix) { if ((u -= w) <= 0) { k = kk; break; } }
+    shop = TPL(k);
+  }
+  UNIT_LOG.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, nx: Math.round(nx * 1000) / 1000, nz: Math.round(nz * 1000) / 1000, road, shop });
+  return { shop, tpl: SHOPS[shop].tpl ?? shop };
+}
+
+/** reset per-build state (the layer can be rebuilt) */
+export function resetShopAssignment() {
+  usedReal.clear();
+  UNIT_LOG.length = 0;
+}
+
+/** signboard atlas grid: 4 columns of 512 x 64 px tiles */
+export const SIGN_COLS = 4;
+export const signRows = () => Math.max(16, Math.ceil(SHOPS.length / SIGN_COLS / 16) * 16);
 
 function cv(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -169,6 +280,8 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
     ctx.fillStyle = '#333';
     fit(ctx, 'DRINKS · SNACKS · TOP-UP · ATM', 380, 26, EN_SANS, '600');
     ctx.fillText('DRINKS · SNACKS · TOP-UP · ATM', x + 780, cy - 14);
+  } else if (e.layout === 'none') {
+    // plain painted fascia, no board text (offices, residences)
   } else if (e.layout === 'blank') {
     // faded fascia where an old sign was removed: ghost rectangle + screw holes
     ctx.fillStyle = 'rgba(0,0,0,0.06)';
@@ -466,7 +579,8 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
     for (let i = 0; i < 6; i++) plank(ctx, ox + (i * ow) / 6, oy, ow / 6, oh, i % 2 ? '#6e3b1f' : '#7a4424');
     ctx.fillStyle = '#d4af37';
     ctx.fillRect(ox + ow / 2 - 3, oy + oh * 0.5, 6, 18);
-    // door gods / red couplets
+    // red couplets only where the real place has them
+    if (e.couplets) {
     ctx.fillStyle = '#c1121f';
     ctx.fillRect(ox + 8, oy + 20, 22, oh - 60);
     ctx.fillRect(ox + ow - 30, oy + 20, 22, oh - 60);
@@ -477,6 +591,7 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
     for (let i = 0; i < 7; i++) {
       ctx.fillText(cL[i], ox + 19, oy + 40 + i * 24);
       ctx.fillText(cR[i], ox + ow - 19, oy + 40 + i * 24);
+    }
     }
   } else {
     interior(ctx, ox, oy, ow, oh, interiorWall[e.front] || '#d8d0c0', warm);
@@ -711,11 +826,20 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
 // Muted heritage pastels of the URA conservation area (nothing candy-bright)
 // muted Chinatown pastels (Street View): chalky creams, dusty pinks, pale mint, grey-blue
 export const FACADE_COLOURS = [
-  '#e4ded0', '#ccd5cb', '#c9d1d5', '#dac7bb', '#ddd3b9', '#e0d1cd', '#c9cdbc', '#d2cdd3',
-  '#c7d1ce', '#dfcebe', '#d0c5ae', '#d3daca', '#d0d7dc', '#dcd7cc', '#cbb5ab', '#afbdb7',
-  '#e0d2c0', '#d6d9d0', '#e9e4d9', '#d7c5c1', '#ded8bf', '#bfcdca', '#dbd2c2', '#b7c4b8',
-  '#e3dec8', '#bfc4ca', '#cdd2bc', '#bfc9cf', '#d3c1b7', '#d9cfb3', '#e6e0d4', '#bfccc2',
-  '#ece8de', '#e8e2d2', '#efe9da', '#e2ddd2',
+  // warm creams and whites (the majority in Street View)
+  '#f1e6cc', '#efe2c4', '#f4ecd8', '#ece0c2', '#f3e9d2', '#efe6d6', '#f6efe0', '#e9dcc0',
+  // pastel yellows / ochres
+  '#f0d98c', '#ead27e', '#f2df9e', '#e8c97a', '#f3e2a8',
+  // peach, apricot and dusty pinks
+  '#f0c9a8', '#ebbc9b', '#f2cfb6', '#e9b8a6', '#eec1b4', '#e6a99a',
+  // mint and sage
+  '#cfe3c8', '#c4dcc0', '#d6e6cf', '#bcd6c4', '#c9e0d2',
+  // pale sky blue and duck-egg (a few)
+  '#c6dde3', '#cde2e6', '#bfd8de',
+  // terracotta red / deep salmon accents
+  '#d98a72', '#e0957a',
+  // more warm whites so they stay most common
+  '#f2ead9', '#efe3cf', '#f5eddc', '#eadfc8', '#f0e4c8', '#eee5d3', '#f4e9cf',
 ];
 // timber louvred shutters (Street View): mostly varnished timber browns, then dark green and grey
 const SHUTTERS = ['#5a3b26', '#6b4a2e', '#7a5532', '#4e3424', '#634632', '#80603f', '#2f4a3a', '#34483c', '#3a4f42', '#5f625f', '#6f6c66', '#4c5250'];
@@ -1359,7 +1483,7 @@ function tex(c: HTMLCanvasElement, repeat = false) {
 
 export interface ShopAtlases {
   shopfront: THREE.Texture; // 8 x 4 tiles of 512
-  signs: THREE.Texture; // 2 x 16 tiles of 1024 x 128
+  signs: THREE.Texture; // SIGN_COLS x signRows() tiles of 512 x 64, one per SHOPS entry
   upper: THREE.Texture; // 8 x 8 tiles of 256 (colour * 2 + variant)
   goods: THREE.Texture; // 8 x 2 tiles of 256, alpha
   floors: THREE.Texture[];
@@ -1368,9 +1492,16 @@ export interface ShopAtlases {
 
 export function buildShopAtlases(): ShopAtlases {
   const A = cv(4096, 2048);
-  SHOPS.forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
-  const S = cv(2048, 2048);
-  SHOPS.forEach((e, i) => paintSign(S.ctx, (i % 2) * 1024, Math.floor(i / 2) * 128, 1024, 128, e, i * 5 + 1));
+  SHOPS.slice(0, Math.min(32, TEMPLATE_COUNT)).forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
+  // signboards: one 512 x 64 tile per entry (painted at 1024 x 128 design size, scaled down)
+  const S = cv(SIGN_COLS * 512, signRows() * 64);
+  SHOPS.forEach((e, i) => {
+    S.ctx.save();
+    S.ctx.translate((i % SIGN_COLS) * 512, Math.floor(i / SIGN_COLS) * 64);
+    S.ctx.scale(0.5, 0.5);
+    paintSign(S.ctx, 0, 0, 1024, 128, e, i * 5 + 1);
+    S.ctx.restore();
+  });
   const U = cv(2048, 2048);
   for (let ci = 0; ci < 32; ci++) for (let v = 0; v < 2; v++) {
     const idx = ci * 2 + v;

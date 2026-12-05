@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { canvasTex } from './hawkerArt';
 import { graniteSlabTexture } from './streetscape';
 import { makeRoofTiles } from './shophouses';
-import { Kit, roof, dragon, stoneLion, doorGodTexture, templeMaterials, gopuram, gopuramExtras, nandi, signboardTexture } from './templeKit';
+import { Kit, roof, dragon, stoneLion, doorGodTexture, templeMaterials, gopuram, gopuramExtras, nandi, signboardTexture, registerNightGlow } from './templeKit';
 import { buildCivicLandmarks, EXIT1, EXIT2, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA, JAMAE, MAXWELL_CHAMBERS, AL_ABRAR, NAGORE, FAR_EAST_SQ } from './civicLandmarks';
 
 /**
@@ -1028,12 +1028,13 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
       tk.both.box('timber', 3.1, 1.75, 0.25, 0, 4.45, -1.62, { tint: '#5a3420', ao: 0.8 });
       {
         const nb = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.9), new THREE.MeshStandardMaterial({ map: signboardTexture('天福宮'), roughness: 0.4, metalness: 0.2 }));
-        nb.position.set(0, 5.3, -1.48);
+        nb.position.set(0, 5.95, 0.0);
         tkFrame.add(nb);
       }
-      tk.both.box('void', 3.1, 3.7, 5.5, 0, 0.75, -4.3, { tint: '#140c08' });
+      tk.both.room('darkLacquer', 3.1, 3.7, 5.6, 0, 0.75, -4.35, { tint: '#4a2c1c', ao: (p) => 0.35 + 0.4 * Math.max(0, Math.min(1, (-p.z - 1.6) / 5)) });
       {
-        const back = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.6), new THREE.MeshStandardMaterial({ color: '#3a2212', emissive: '#ff9a48', emissiveIntensity: 0.32, roughness: 1 }));
+        const back = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.6), new THREE.MeshStandardMaterial({ color: '#2a1810', emissive: '#c8702c', emissiveIntensity: 0.18, roughness: 1 }));
+        registerNightGlow(back.material, 0.18, 1.1);
         back.position.set(0, 0.75 + 1.8, -6.9);
         tkFrame.add(back);
         tk.both.box('gold', 1.6, 1.4, 0.5, 0, 0.75, -6.5, { tint: '#c8963c', ao: 0.6 }); // altar
@@ -1062,9 +1063,9 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     for (const sv of [-10.5, -7, -3.5, 3.5, 7, 10.5]) {
       const [x, z] = L(sv, 0.4);
       // dressed granite column on a lotus-moulded base, with a capital block
-      tk.both.cyl('granite', 0.27, 0.25, 4.6, sv, 1.1, -0.4, 16, { tint: '#9e9b94', ao: (p) => 0.7 + 0.3 * Math.min(1, (p.y - 0.75) / 2) });
+      tk.both.cyl('granite', 0.27, 0.25, 4.0, sv, 1.1, -0.4, 16, { tint: '#6f6c67', ao: (p) => 0.7 + 0.3 * Math.min(1, (p.y - 0.75) / 2) });
       tk.both.add('granite', new THREE.LatheGeometry([[0.0, 0], [0.46, 0], [0.46, 0.12], [0.4, 0.2], [0.34, 0.3], [0.3, 0.36], [0.27, 0.36]].map(([r, h]) => new THREE.Vector2(r, h)), 16).translate(sv, 0.75, -0.4), { tint: '#a9a69e' });
-      tk.both.box('granite', 0.62, 0.3, 0.62, sv, 5.6, -0.4, { tint: '#8f8c85', ao: 0.7 });
+      tk.both.box('granite', 0.62, 0.3, 0.62, sv, 4.95, -0.4, { tint: '#6a6762', ao: 0.7 });
       if (Math.abs(sv) < 5) {
         // carved granite dragon coiling down the door columns, head at the top
         const pts: THREE.Vector3[] = [];
@@ -1072,18 +1073,24 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
           const a = k * 0.62 + (sv > 0 ? Math.PI : 0);
           pts.push(new THREE.Vector3(sv + Math.cos(a) * 0.36, 5.0 - k * 0.19, -0.4 + Math.sin(a) * 0.36));
         }
-        dragon(tk.hi, pts, { r: 0.12, key: 'granite', body: '#a3a098', belly: '#b8b5ad', fin: '#8f8c84', head: '#aaa79f', legs: true });
+        dragon(tk.hi, pts, { r: 0.13, key: 'granite', body: '#7a7771', belly: '#8e8b84', fin: '#66635e', head: '#85827b', legs: true });
       }
       opts.collide([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]]);
     }
     // tiered front: tall centre roof, lower roofs over the side bays, lowest over the wings
-    gable(-5, 5, -0.2, 12.5, 6.6, 8.9);
-    gable(-11.5, -5.2, 0.2, 12.2, 5.3, 7.0, true);
-    gable(5.2, 11.5, 0.2, 12.2, 5.3, 7.0, true);
+    gable(-5.6, 5.6, -0.2, 12.5, 6.0, 8.2);
+    gable(-11.8, -5.0, 0.2, 12.2, 5.25, 6.9, true);
+    gable(5.0, 11.8, 0.2, 12.2, 5.25, 6.9, true);
+    // carved timber architrave + gilt frieze across the whole verandah, so the roofs sit on the
+    // facade with no daylight under the raised centre roof
+    tk.both.box('timber', 34.5, 0.55, 0.45, 0, 4.95, -0.4, { tint: '#6a3e26', ao: 0.7 });
+    tk.both.box('gold', 34.6, 0.14, 0.5, 0, 5.2, -0.4, { tint: '#b8903c', ao: 0.8 });
+    tk.both.box('timber', 11.4, 1.15, 0.4, 0, 5.4, -0.25, { tint: '#5e3622', ao: 0.6 });
+    for (let k = -5; k <= 5; k++) if (Math.abs(k) > 1) tk.hi.box('gold', 0.5, 0.7, 0.06, k * 1.0, 5.6, -0.03, { tint: '#c8a04a', ao: 0.75 });
     gable(-17, -11.6, 1.6, 11.6, 4.5, 5.8, true);
     gable(11.6, 17, 1.6, 11.6, 4.5, 5.8, true);
     // dark timber clerestory between the centre roof and the side roofs
-    wall(B.thkBay, L(-5, 1.0), L(5, 1.0), 5.6, 6.7, [-W[0], -W[1]], 4, 5, 0);
+    wall(B.thkBay, L(-5.6, 1.0), L(5.6, 1.0), 5.0, 6.6, [-W[0], -W[1]], 4, 5, 0);
     // red lanterns along the front eave
     for (const sv of [-6.5, -1.6, 1.6, 6.5]) {
       const [x, z] = L(sv, -0.2);
@@ -1195,7 +1202,7 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     const ux = (f1[0] - f0[0]) / fl, uz = (f1[1] - f0[1]) / fl;
     let nx = uz, nz = -ux; // outward (toward the road, -X)
     if (nx > 0) { nx = -nx; nz = -nz; }
-    const gx = (f0[0] + f1[0]) / 2 - nx * 2.0, gz = (f0[1] + f1[1]) / 2 - nz * 2.0;
+    const gx = (f0[0] + f1[0]) / 2 + nx * 0.3, gz = (f0[1] + f1[1]) / 2 + nz * 0.3; // gateway stands proud of the jagged OSM frontage
     const rot = -Math.atan2(uz, ux);
     {
       // detailed gopuram in a local frame: x along the frontage, +z out to South Bridge Rd
@@ -1207,7 +1214,7 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
       g.matrixAutoUpdate = false;
       g.matrix.makeBasis(ax, new THREE.Vector3(0, 1, 0), outN).setPosition(gx, 0, gz);
       const gk = { hi: new Kit(), lo: new Kit(), both: new Kit() };
-      gopuram(gk.hi, gk.lo, gk.both, { w: 11, d: 7, baseH: 5.6, tiers: 6, tierH: 1.55, text: 'SRI MARIAMMAN TEMPLE' });
+      gopuram(gk.hi, gk.lo, gk.both, { w: 11, d: 7, baseH: 5.6, tiers: 6, tierH: 1.55, text: 'SRI MARIAMMAN' });
       for (const e of gopuramExtras.splice(0)) g.add(e);
       const tm = templeMaterials();
       g.add(gk.both.build(tm));

@@ -63,7 +63,25 @@ export function templeMaterials(): Record<string, THREE.Material> {
     lantern: new THREE.MeshStandardMaterial({ color: '#c81c12', emissive: '#ff3a14', emissiveIntensity: 0.55, roughness: 0.55 }),
     lamp: new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.6 }),
   };
+  registerNightGlow(matCache.lantern as THREE.MeshStandardMaterial, 0.55, 2.4);
+  registerNightGlow(matCache.lamp as THREE.MeshStandardMaterial, 0.9, 2.2);
   return matCache;
+}
+
+/** Emissive materials (lanterns, lamp-lit interiors) that glow brighter at night. */
+const nightGlow: { m: THREE.MeshStandardMaterial; day: number; night: number }[] = [];
+let nightTimer = 0;
+export function registerNightGlow(m: THREE.MeshStandardMaterial, day: number, night: number) {
+  nightGlow.push({ m, day, night });
+  m.emissiveIntensity = day;
+  if (nightTimer || typeof window === 'undefined') return;
+  let last = '';
+  nightTimer = window.setInterval(() => {
+    const tod = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb?.timeOfDay ?? 'day';
+    if (tod === last) return;
+    last = tod;
+    for (const g of nightGlow) g.m.emissiveIntensity = tod === 'night' ? g.night : g.day;
+  }, 500);
 }
 
 /** One tile pitch (u) x one course (v): lap shadow at the lower edge of each tile, slight glaze sheen. */
@@ -157,6 +175,16 @@ export class Kit {
   box(key: string, w: number, h: number, d: number, x: number, y: number, z: number, o: AddOpts & { ry?: number } = {}) {
     const g = new THREE.BoxGeometry(w, h, d);
     if (o.ry) g.rotateY(o.ry);
+    g.translate(x, y + h / 2, z);
+    return this.add(key, g, o);
+  }
+  /** a room seen from outside through an opening: box with faces turned inward (front face culled) */
+  room(key: string, w: number, h: number, d: number, x: number, y: number, z: number, o: AddOpts = {}) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    const idx = g.index!.array as Uint16Array;
+    for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+    const n = g.attributes.normal as THREE.BufferAttribute;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
     g.translate(x, y + h / 2, z);
     return this.add(key, g, o);
   }
@@ -617,7 +645,7 @@ function bracketSet() {
 /** a row of bracket sets along a wall from (x0,z0) to (x1,z1), projecting along the outward normal */
 export function bracketRow(kit: Kit, x0: number, z0: number, x1: number, z1: number, y: number, spacing = 1.3, scale = 1, colours = { red: '#7c2418', gold: '#b8903c', green: '#2f5e4c' }) {
   const L = Math.hypot(x1 - x0, z1 - z0);
-  const n = Math.max(2, Math.round(L / (spacing * 1.4)));
+  const n = Math.max(2, Math.round(L / (spacing * 1.8)));
   const dx = (x1 - x0) / L, dz = (z1 - z0) / L;
   const yaw = Math.atan2(dz, -dx) - Math.PI / 2; // local +z -> outward (right-hand normal of the run)
   const proto = bracketSet();
@@ -1077,7 +1105,8 @@ export function gopuram(hi: Kit, lo: Kit, both: Kit, o: { w: number; d: number; 
     const inset = 0.45;
     frustum('render', tw - 0.3, tierH, td - 0.3, y0, inset, inset * 0.5, { tint: '#d8c49a', ao: (p) => 0.55 + 0.35 * ((p.y - y0) / tierH) });
     for (const sx of [-1, 1]) frustum('render', 1.0, tierH, td, y0, 0.15, inset * 0.5, { tint: pick(), ao: (p) => 0.75 + 0.25 * ((p.y - y0) / tierH) }).translate(sx * (tw / 2 - 0.5 - inset * 0.5), 0, 0);
-    both.box('render', 1.5, tierH, td + 0.2, 0, y0, 0, { tint: pick(), ao: (p) => 0.75 + 0.25 * ((p.y - y0) / tierH) });
+    // projecting central bay (shala) on front and back
+    both.box('render', 1.6, tierH + 0.15, td + 0.7, 0, y0, 0, { tint: pick(), ao: (p) => 0.75 + 0.25 * ((p.y - y0) / tierH) });
     // two staggered rows of figures, front row larger, so the face is densely packed
     const fs = tierH * 0.8;
     const place = (x: number, z: number, yaw: number, sc: number, yy: number) => {
@@ -1096,11 +1125,21 @@ export function gopuram(hi: Kit, lo: Kit, both: Kit, o: { w: number; d: number; 
       }
     };
     for (const sg of [1, -1]) {
-      faceRow(tw - 0.4, td / 2, 'x', sg, 0.5, fs * 0.62, y0 + tierH * 0.42, 0.5, 0.25); // back row, higher, smaller
-      faceRow(tw - 0.2, td / 2, 'x', sg, 0.6, fs * 0.78, y0 + 0.02, 0, -0.02); // front row on the ledge
-      faceRow(td - 0.6, tw / 2, 'z', sg, 0.6, fs * 0.7, y0 + 0.02, 0, 0.05);
+      faceRow(tw - 0.4, td / 2, 'x', sg, 0.85, fs * 0.66, y0 + tierH * 0.42, 0.5, 0.25); // back row, higher, smaller
+      faceRow(tw - 0.2, td / 2, 'x', sg, 0.62, fs * 0.95, y0 + 0.02, 0, -0.02); // front row on the ledge
+      faceRow(td - 0.6, tw / 2, 'z', sg, 0.85, fs * 0.72, y0 + 0.02, 0, 0.05);
     }
-    hi.add('gold', new THREE.TorusGeometry(0.62, 0.07, 5, 12, Math.PI).translate(0, y0 + tierH * 0.6, td / 2 + 0.12), { tint: '#d8a840' });
+    hi.add('gold', new THREE.TorusGeometry(0.62, 0.07, 5, 12, Math.PI).translate(0, y0 + tierH * 0.6, td / 2 + 0.37), { tint: '#d8a840' });
+    hi.add('gold', new THREE.TorusGeometry(0.62, 0.07, 5, 12, Math.PI).rotateY(Math.PI).translate(0, y0 + tierH * 0.6, -td / 2 - 0.37), { tint: '#d8a840' });
+    // kudu (horseshoe) arches framing the figures along the tier
+    for (const sg of [1, -1]) for (let x = -tw / 2 + 0.9; x < tw / 2 - 0.6; x += 1.24) {
+      if (Math.abs(x) < 1.0) continue;
+      const k = new THREE.TorusGeometry(0.3, 0.045, 4, 8, Math.PI * 1.3);
+      k.rotateZ(-Math.PI * 0.15);
+      if (sg < 0) k.rotateY(Math.PI);
+      k.translate(x, y0 + tierH * 0.62, sg * (td / 2 - 0.12));
+      hi.add('painted', k, { tint: pick() });
+    }
     lo.box('painted', tw - 0.1, tierH * 0.85, td - 0.1, 0, y0, 0, { tint: '#c89a7a' });
     y = y0 + tierH;
     w -= 1.15; d -= 0.42;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, peranakanTiles, plasterize, pollNight, shopInteriorAtlas } from './facadeKit';
-import { buildShopAtlases, FACADE_COLOURS, SHOPS, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { buildShopAtlases, FACADE_COLOURS, getShopForUnit, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -358,6 +358,7 @@ export function buildShophouseLayer(
   extraSolids: Ring[] = []
 ): ShophouseLayerResult {
   SHOP_SIGNS.length = 0;
+  resetShopAssignment();
   const replaced: Ring[] = [];
   const replacedSrc: Ring[] = [];
   const colliders: Ring[] = [];
@@ -699,13 +700,16 @@ export function buildShophouseLayer(
         const mid = P((s0 + s1) / 2);
         const useed = bseed * 1.3 + ei * 17.1 + k * 5.7;
         const hasShop = nUnits > 0;
-        const shop = hasShop ? pickShop(mid[0], mid[1], e.road, useed) : KIND('closed');
+        // real business for this unit (OSM + Street View), else a neutral filler: see getShopForUnit
+        const unitPick = hasShop ? getShopForUnit(mid[0], mid[1], e.nx, e.nz, e.road, useed) : { shop: KIND('closed'), tpl: KIND('closed') };
+        const shop = unitPick.tpl; // front template (shopfront + interior atlases)
+        const signShop = unitPick.shop; // signboard / SHOP_SIGNS entry
         const ci = nUnits > 1 ? pickColour(mid[0], mid[1], useed + 0.5) : bci;
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
-        if (hasShop && shop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop });
+        if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
         const fcol = facade(ci);
-        const entry = SHOPS[shop];
-        unitShops.push(hasShop ? shop : -1);
+        const entry = SHOPS[signShop];
+        unitShops.push(-1); // no invented vertical signboards
 
         // --- walkway floor & ceiling (polygon between column line and shopfront line)
         if (D > 0) {
@@ -748,13 +752,13 @@ export function buildShophouseLayer(
         }
 
         // --- signboard on the fascia
-        if (hasShop && w > 2) {
+        if (hasShop && w > 2 && entry.layout !== 'none') {
           const inset0 = D > 0 ? COL / 2 + 0.12 : 0.25;
           const sw = w - inset0 * 2;
           const sh = Math.min(0.8, (sw / 8) * 1.45);
           const yc = D > 0 ? (BEAM_B + GROUND_H) / 2 : CEIL + 0.22;
           const [g0x, g0z] = P(s0 + inset0, -0.05), [g1x, g1z] = P(s1 - inset0, -0.05);
-          const [u0, v0, u1, v1] = tileUV(shop % 2, Math.floor(shop / 2), 2, 16);
+          const [u0, v0, u1, v1] = tileUV(signShop % SIGN_COLS, Math.floor(signShop / SIGN_COLS), SIGN_COLS, signRows(), 0.0005);
           signB.wall(g0x, g0z, g1x, g1z, yc - sh / 2, yc + sh / 2, e.nx, e.nz, [u0, v0, u1, v1]);
           // board edges
           plasterB.setColor(new THREE.Color(entry.bg).multiplyScalar(0.6));
@@ -1081,7 +1085,7 @@ export function buildShophouseLayer(
     const W = s1 - s0;
     const useedU = ci * 17 + Math.floor(useed) * 0.37; // unit-wide choices, same on both storeys
     const style = Math.floor(hash(useedU + 4) * 4); // 0 Early, 1 First Transitional, 2 Late, 3 Art Deco
-    const wallC = fcol.clone().offsetHSL(0, (hash(useed * 1.31) - 0.5) * 0.04, (hash(useed * 2.17) - 0.5) * 0.04);
+    const wallC = fcol.clone().offsetHSL(0, 0.05 + (hash(useed * 1.31) - 0.5) * 0.06, (hash(useed * 2.17) - 0.5) * 0.04);
     const trimC = hash(useedU + 1) < 0.65 ? mixc(CREAM, wallC, 0.15) : wallC.clone().multiplyScalar(0.9);
     const shutC = new THREE.Color(SHUTTER_COLS[Math.floor(hash(useedU + 2) * SHUTTER_COLS.length)]);
     const pw = Math.min(0.38, W * 0.07);
@@ -1679,7 +1683,7 @@ export function buildShophouseLayer(
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 160); // casts shadows
   add(trimB, plasterMat, true, false, 'plaster-trim', 90, 96); // AO supplies the contact shadow; skipping the shadow pass keeps the cascades cheap
-  const shopAtlas = shopInteriorAtlas(SHOPS);
+  const shopAtlas = shopInteriorAtlas(SHOPS.slice(0, TEMPLATE_COUNT));
   add(glassRoomB, interiorMaterial('room'), true, false, 'win-glass', 0, 160);
   add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas }), true, false, 'shop-glass', 0, 160);
   add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false }), true, false, 'shop-open', 0, 160);

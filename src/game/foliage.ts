@@ -27,7 +27,8 @@ function tex(url: string) {
 export function leafCardMaterial(url: string, tint = '#ffffff') {
   const m = new THREE.MeshStandardMaterial({
     map: tex(url),
-    alphaTest: 0.42,
+    alphaTest: 0.4,
+    alphaToCoverage: true,
     side: THREE.DoubleSide,
     vertexColors: true,
     color: tint,
@@ -41,7 +42,7 @@ export function leafCardMaterial(url: string, tint = '#ffffff') {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal );')
       .replace(
         '#include <opaque_fragment>',
-        'outgoingLight += diffuseColor.rgb * vec3(0.10, 0.13, 0.035);\n#include <opaque_fragment>'
+        'outgoingLight += diffuseColor.rgb * vec3(0.05, 0.07, 0.02) * vColor.r;\n#include <opaque_fragment>'
       );
   };
   m.customProgramCacheKey = () => 'zbLeafCard';
@@ -129,7 +130,7 @@ export function buildStreetTree(seed: number, kind: 'rain' | 'angsana'): TreeGeo
   const bark: THREE.BufferGeometry[] = [];
   const cards: THREE.BufferGeometry[] = [];
   const R = kind === 'rain' ? 5.6 : 4.4;
-  const trunkH = (kind === 'rain' ? 2.7 : 3.6) + hash(seed) * 0.7;
+  const trunkH = (kind === 'rain' ? 3.9 : 4.6) + hash(seed) * 0.6; // canopies clear ~4 m
   const top = kind === 'rain' ? trunkH + 5.6 : trunkH + 6.2;
   const crownC = new THREE.Vector3(0, top - (kind === 'rain' ? 2.6 : 3.0), 0);
   const crownS = new THREE.Vector3(R, kind === 'rain' ? 2.2 : 3.2, R);

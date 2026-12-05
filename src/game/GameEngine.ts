@@ -148,7 +148,7 @@ interface PersonEntity {
 
 // People LOD (metres from the camera)
 const PEOPLE_HIDE_DIST = 120;
-const PEOPLE_FULL_ANIM_DIST = 45;
+const PEOPLE_FULL_ANIM_DIST = 30;
 const PEOPLE_SHADOW_DIST = 38;
 const PEOPLE_FAR_ANIM_STEP = 1 / 15;
 // Car LOD: which car.glb meshes cast shadows, and which are cabin/brake detail hidden past CAR_DETAIL_DIST.
@@ -987,11 +987,11 @@ export class GameEngine {
         const roads = (await (await fetch('/data/chinatown_real.json')).json()).roads;
         const blocked = (x: number, z: number) => this.city.isPointBlocked(x, z, 0.45) || Math.abs(this.city.getWalkableFloorY(x, z) - 0.12) > 0.3;
         const lines = buildStreetWalks(roads, blocked, { x: 0, z: 150 }, 270);
-        lines.sort((a, b) => b.totalLength - a.totalLength);
+        lines.sort((a, b) => Number(!!b.mall) - Number(!!a.mall) || b.totalLength - a.totalLength);
         let n = 0;
         for (let i = 0; i < lines.length && n < 34; i++) {
           const w = lines[i];
-          const reps = w.totalLength > 110 ? 2 : 1;
+          const reps = w.mall ? Math.min(3, 1 + Math.floor(w.totalLength / 45)) : w.totalLength > 110 ? 2 : 1;
           for (let k = 0; k < reps && n < 34; k++, n++) {
             const seed = 300 + n * 7;
             const female = (n * 5 + 1) % 3 !== 0;

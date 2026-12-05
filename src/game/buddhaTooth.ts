@@ -102,7 +102,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
       for (let i = 0; i <= n; i++) {
         const t = i / n;
         const px = x0 + (x1 - x0) * t, pz = zz0 + (zz1 - zz0) * t;
-        both.cyl('redLacquer', colR, colR * 0.92, h - 0.5, px, y0 + 0.45, pz, 12, { tint: RED, ao: storeyAo(y0, y0 + h) });
+        both.cyl('redLacquer', colR, colR * 0.92, h - 0.5, px, y0 + 0.45, pz, 10, { tint: RED, ao: storeyAo(y0, y0 + h) });
         both.cyl('granite', colR * 1.45, colR * 1.3, 0.32, px, y0, pz, 10, { tint: '#d9d5cc' });
         if (i < n) {
           // lattice window in each bay, recessed between the columns
@@ -285,7 +285,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     group.add(new THREE.Mesh(fl, new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.9, side: THREE.DoubleSide })));
     // main doors: deep reveal with warm interior glow, red leaves folded back, lattice transoms
     const dz = zF + 0.05;
-    both.box('darkLacquer', 5.2, 4.2, 1.2, 0, P, dz - 0.6, { tint: '#2a120c', ao: 0.45 });
+    both.room('darkLacquer', 5.2, 4.2, 1.4, 0, P, dz - 0.7, { tint: '#5a2a18', ao: 0.55 });
     const glow = new THREE.PlaneGeometry(4.6, 3.6);
     glow.translate(0, P + 1.8, dz - 1.15);
     both.add('lamp', glow, { tint: '#ffffff', uv: 'keep' });

@@ -1232,6 +1232,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new Bucket(),
     cRubber: new Bucket(),
     cShrub: new Bucket(),
+    cBaluGreen: new Bucket(),
     cStep: new Bucket(),
     leaf: new Bucket(),
   };
@@ -1289,8 +1290,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     bark: opts.barkMat ?? new THREE.MeshStandardMaterial({ color: '#6b5a48', roughness: 0.9 }),
     cBrick: pbr('brick', { color: '#ffd9c2', grime: 0.9, normal: 1.2 }),
     cBrickShade: pbr('brick', { color: '#8a6a5c', normal: 1.2 }),
-    cRender: pbr('render', { color: '#fffcf6', grime: 0.45, normal: 0.8 }),
-    cRenderShade: pbr('render', { color: '#a9a59c', normal: 0.8 }),
+    cRender: pbr('render', { color: '#fffcf4', grime: 0.3, normal: 0.7 }),
+    cRenderShade: pbr('render', { color: '#c9c5bc', normal: 0.8 }),
     cSash: new THREE.MeshStandardMaterial({ map: sashTex(2, 3), roughness: 0.16, metalness: 0.3, envMapIntensity: 1.4 }),
     cSashArch: new THREE.MeshStandardMaterial({ map: sashTex(2, 4), roughness: 0.16, metalness: 0.3, envMapIntensity: 1.4 }),
     cShutter: new THREE.MeshStandardMaterial({ map: shutterTex(), roughness: 0.7 }),
@@ -1301,8 +1302,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cGrass: pbr('grass', { color: '#d8e6c0', normal: 1.0 }),
     cConcrete: pbr('concrete', { color: '#cfcdc6', grime: 0.8 }),
     cTerrazzo: pbr('terrazzo', { color: '#e6e2da', roughness: 0.7 }),
-    cMint: pbr('render', { color: '#c8e8d0', grime: 0.9, normal: 0.8 }),
-    cMintShade: pbr('render', { color: '#7aa18c', normal: 0.8 }),
+    cMint: pbr('render', { color: '#c6ead2', grime: 0.4, normal: 0.8 }),
+    cMintShade: pbr('render', { color: '#93b9a2', normal: 0.8 }),
     cCream: pbr('render', { color: '#faf2dc', grime: 0.7, normal: 0.8 }),
     cCreamShade: pbr('render', { color: '#9a917c', normal: 0.8 }),
     cPink: pbr('render', { color: '#f4ead8', grime: 0.8, normal: 0.8 }),
@@ -1314,6 +1315,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new THREE.MeshStandardMaterial({ color: '#9d5b25', roughness: 0.45, metalness: 0.2 }),
     cRubber: new THREE.MeshStandardMaterial({ color: '#1d1f21', roughness: 0.5 }),
     cShrub: new THREE.MeshStandardMaterial({ map: shrubTex(), roughness: 0.85 }),
+    cBaluGreen: new THREE.MeshStandardMaterial({ map: balustradeTex('#2f6b4a'), alphaTest: 0.5, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }),
     cStep: new THREE.MeshStandardMaterial({ color: '#8e959a', metalness: 0.8, roughness: 0.35 }),
     leaf: opts.leafMat ?? new THREE.MeshStandardMaterial({ color: '#4c7a33', roughness: 0.8, side: THREE.DoubleSide }),
   };
@@ -1661,11 +1663,11 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       facade(a, c, n, PF, H - 0.3, back ? [] : [{ u0: L / 2 - 0.65, u1: L / 2 + 0.65, v0: PF + 0.75, v1: H - 1.2, shape: 'arch' }], pu);
       if (back) continue;
       // coupled Tuscan columns either side of the arch, on plinths, with capitals
-      for (const du of [-2.15, -1.65, 1.65, 2.15]) {
-        const [x, z] = at(L / 2 + du, 0.38);
-        box(B.cRender, 0.5, 0.6, 0.5, x, P0 + 0.3, z, rot);
-        cyl(B.cRender, 0.17, 0.2, PF - 0.3 - P0 - 0.6, x, (P0 + 0.6 + PF - 0.3) / 2, z, 14);
-        box(B.cRender, 0.48, 0.25, 0.48, x, PF - 0.42, z, rot);
+      for (const du of [-2.2, -1.6, 1.6, 2.2]) {
+        const [x, z] = at(L / 2 + du, 0.6);
+        box(B.cRender, 0.66, 0.75, 0.66, x, P0 + 0.37, z, rot);
+        cyl(B.cRender, 0.24, 0.28, PF - 0.3 - P0 - 0.75, x, (P0 + 0.75 + PF - 0.3) / 2, z, 16);
+        box(B.cRender, 0.62, 0.3, 0.62, x, PF - 0.45, z, rot);
       }
       // paired pilasters on the upper storey
       for (const du of [-1.65, -1.2, 1.2, 1.65]) {
@@ -1675,8 +1677,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       }
     }
     prismWalls(B.cRenderShade, offsetRing(port, 0.08), GROUND - 0.02, P0, 2, 2);
-    band(B.cRender, port, PF - 0.3, 0.3, 0.45, 2);
-    band(B.cRender, port, PF, 0.18, 0.6, 2);
+    band(B.cRender, port, PF - 0.3, 0.3, 0.9, 2);
+    band(B.cRender, port, PF, 0.18, 1.0, 2);
     band(B.cRender, port, H - 0.55, 0.25, 0.2, 2);
     band(B.cRender, port, H - 0.3, 0.45, 0.4, 2);
     // balcony on the apex face: slab on brackets, turned-baluster railing on three sides
@@ -1694,7 +1696,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       for (const [p0, p1] of rail) {
         const nn: [number, number] = [-(p1[1] - p0[1]), p1[0] - p0[0]];
         const nl = Math.hypot(nn[0], nn[1]);
-        wall(B.cBalu, p0, p1, PF + 0.4, PF + 1.3, [nn[0] / nl, nn[1] / nl], 0.8, 0.9);
+        wall(B.cBaluGreen, p0, p1, PF + 0.4, PF + 1.3, [nn[0] / nl, nn[1] / nl], 0.8, 0.9);
         beam(B.cRender, p0[0], p0[1], p1[0], p1[1], 0.2, 0.1, PF + 1.35);
       }
       for (const s1 of [-1, -0.33, 0.33, 1]) {
@@ -1706,7 +1708,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     {
       const a = port[0], c = port[1];
       const f = wallFrame(a, c, edgeNormal(port, 0));
-      const tri = [new THREE.Vector2(-0.3, H + 0.15), new THREE.Vector2(f.L + 0.3, H + 0.15), new THREE.Vector2(f.L / 2, H + 1.5)];
+      const tri: THREE.Vector2[] = [];
+      for (let q = 0; q <= 16; q++) { const t = Math.PI * (1 - q / 16); tri.push(new THREE.Vector2(f.L / 2 + Math.cos(t) * (f.L / 2 + 0.3), H + 0.15 + Math.sin(t) * 1.5)); }
       wallShape(B.cRender, f, tri, [], 0.32, 2);
       extrudeSides(B.cRender, f, tri, 0.0, 0.32, false, 2);
     }
@@ -2262,10 +2265,21 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const a = r[k], c = r[(k + 1) % r.length];
       const n = edgeNormal(r, k);
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      // the two frontage edges either side of the gate vertex are replaced by the gate block
+      if (Math.hypot(a[0] + 133.16, a[1] - 235.59) < 0.1 || Math.hypot(c[0] + 133.16, c[1] - 235.59) < 0.1) continue;
       facade(a, c, n, 0.3, 3.2, L > 2.5 ? bays(L, 1.6, 0.62, 1.55, 2.17, 'round', 0.5) : [], { wall: B.cMint, tm: 2, reveal: B.cMintShade, depth: 0.3 });
     }
-    prismWalls(B.cMintShade, offsetRing(r, 0.05), GROUND - 0.02, 0.3, 2, 2);
-    band(B.cRender, r, 3.2, 0.25, 0.1, 2);
+    {
+      const atGate = (p: [number, number]) => Math.hypot(p[0] + 133.16, p[1] - 235.59) < 0.1;
+      const pr = offsetRing(r, 0.05);
+      for (let k = 0; k < r.length; k++) {
+        const j = (k + 1) % r.length;
+        if (atGate(r[k]) || atGate(r[j])) continue;
+        wall(B.cMintShade, pr[k], pr[j], GROUND - 0.02, 0.3, edgeNormal(r, k), 2, 2);
+        const n = edgeNormal(r, k);
+        beam(B.cRender, r[k][0] + n[0] * 0.02, r[k][1] + n[1] * 0.02, r[j][0] + n[0] * 0.02, r[j][1] + n[1] * 0.02, 0.42, 0.25, 3.32);
+      }
+    }
     // prayer hall: white render with tall arched green-shuttered windows, clay hipped roofs
     const hall = offsetRing(r, -3.0);
     for (let k = 0; k < hall.length; k++) {
@@ -2276,52 +2290,57 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     }
     band(B.cMint, hall, 5.5, 0.5, 0.12, 2);
     hipRoof(B.tiles, offsetRing(hall, 0.6), 6.0, 2.6, 2.0);
-    // gate on the South Bridge Rd frontage
+    // gate on the South Bridge Rd frontage: a LOW gate block (about 1.5 storeys) with a big open
+    // round arch at street level, a pierced parapet of miniature arches on top, and the two
+    // stepped minarets rising from its front corners to about 2.5x its height
     const gcx = -133.16, gcz = 235.59;
     const ux = -0.48, uz = 0.877; // along the road
     const nx = -0.877, nz = -0.48; // toward the road
     const rot = -Math.atan2(uz, ux);
-    const bx = gcx - nx * 2.6, bz = gcz - nz * 2.6;
+    const GH = 5.4, HW = 4.4, HD = 2.0;
+    const bx = gcx - nx * (HD - 0.3), bz = gcz - nz * (HD - 0.3);
     const gq = (hw: number, hd: number, cx: number, cz: number): Ring => [
       [cx + ux * hw + nx * hd, cz + uz * hw + nz * hd], [cx - ux * hw + nx * hd, cz - uz * hw + nz * hd],
       [cx - ux * hw - nx * hd, cz - uz * hw - nz * hd], [cx + ux * hw - nx * hd, cz + uz * hw - nz * hd],
     ];
-    const gate = gq(3, 2.25, bx, bz);
+    const gate = gq(HW, HD, bx, bz);
     for (let k = 0; k < 4; k++) {
       const a = gate[k], c = gate[(k + 1) % 4];
       const n = edgeNormal(gate, k);
-      const road = n[0] * nx + n[1] * nz > 0.9;
-      const back = n[0] * nx + n[1] * nz < -0.9;
-      facade(a, c, n, 0.3, 8.0, road || back ? [{ u0: 1.6, u1: 4.4, v0: 0.32, v1: 5.4, shape: 'arch' }] : [],
-        { wall: B.cMint, tm: 2, reveal: B.cRender, depth: 4.5, frame: B.cRender, frameW: 0.25, frameOut: 0.06, keystone: true });
+      const dn = n[0] * nx + n[1] * nz;
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      facade(a, c, n, 0.3, GH, Math.abs(dn) > 0.9 ? [{ u0: L / 2 - 1.6, u1: L / 2 + 1.6, v0: 0.32, v1: 4.4, shape: 'arch' }] : [],
+        { wall: B.cMint, tm: 2, reveal: B.cRender, depth: HD * 2, frame: B.cRender, frameW: 0.28, frameOut: 0.07, keystone: true });
     }
     prismWalls(B.cMintShade, offsetRing(gate, 0.06), GROUND - 0.02, 0.3, 2, 2);
-    band(B.cRender, gate, 5.9, 0.3, 0.12, 2);
-    band(B.cRender, gate, 7.9, 0.35, 0.25, 2);
-    cap(B.cRender, gate, 8.25, true, 2);
-    // miniature palace facade on top: a tiny storey of arched doors and windows, balustrade, cornice
-    const pal = gq(2.2, 0.6, bx - nx * 1.2, bz - nz * 1.2);
-    for (let k = 0; k < 4; k++) {
-      const a = pal[k], c = pal[(k + 1) % 4];
-      const n = edgeNormal(pal, k);
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      facade(a, c, n, 8.25, 10.5, L > 3 ? bays(L, 0.6, 0.36, 8.55, 10.1, 'arch', 0.15) : [], { wall: B.cMint, tm: 2, reveal: B.cRender, depth: 0.15, frame: B.cRender, frameW: 0.06, frameOut: 0.03 });
+    band(B.cRender, gate, 4.75, 0.22, 0.1, 2);
+    band(B.cRender, gate, GH - 0.1, 0.3, 0.22, 2);
+    cap(B.cRender, gate, GH + 0.2, true, 2);
+    // pierced parapet between the minarets: miniature arches, both faces, white coping
+    {
+      const pf = bx + nx * (HD - 0.3), pz = bz + nz * (HD - 0.3);
+      const half = HW - 2.5;
+      const a: [number, number] = [pf - ux * half, pz - uz * half], c: [number, number] = [pf + ux * half, pz + uz * half];
+      const L = half * 2;
+      const holes = bays(L, 0.62, 0.36, GH + 0.45, GH + 1.45, 'arch', 0.12);
+      const o = { wall: B.cMint, tm: 2, reveal: B.cRender, depth: 0.25, frame: B.cRender, frameW: 0.05, frameOut: 0.02 };
+      facade(a, c, [nx, nz], GH + 0.2, GH + 1.75, holes, o);
+      facade(c, a, [-nx, -nz], GH + 0.2, GH + 1.75, holes.map((h) => ({ ...h, u0: L - h.u1, u1: L - h.u0 })), o);
+      beam(B.cRender, a[0] - nx * 0.12, a[1] - nz * 0.12, c[0] - nx * 0.12, c[1] - nz * 0.12, 0.45, 0.16, GH + 1.83);
+      // little domed finials along the coping
+      for (let t = 0; t <= 4; t++) {
+        const x = a[0] + (c[0] - a[0]) * (t / 4) - nx * 0.12, z = a[1] + (c[1] - a[1]) * (t / 4) - nz * 0.12;
+        cyl(B.cMint, 0.1, 0.12, 0.45, x, GH + 2.13, z, 8);
+        const d = new THREE.SphereGeometry(0.14, 8, 6);
+        d.scale(1, 1.4, 1);
+        d.translate(x, GH + 2.45, z);
+        B.cRender.add(d);
+      }
     }
-    band(B.cRender, pal, 10.5, 0.2, 0.15, 2);
-    cap(B.cRender, pal, 10.7, true, 2);
-    prismWalls(B.cBalu, offsetRing(pal, 0.05), 10.7, 11.2, 1.0, 0.5);
-    prismWalls(B.cBalu, offsetRing(gate, 0.02), 8.25, 8.85, 1.0, 0.6);
-    for (let k = -2; k <= 2; k++) {
-      const x = bx - nx * 1.2 + ux * k * 1.05, z = bz - nz * 1.2 + uz * k * 1.05;
-      cyl(B.cMint, 0.09, 0.09, 0.8, x - nx * 0.65, 11.1, z - nz * 0.65, 6);
-      const d = new THREE.ConeGeometry(0.14, 0.4, 6);
-      d.translate(x - nx * 0.65, 11.7, z - nz * 0.65);
-      B.cRender.add(d);
-    }
-    // minarets: broad stepped "miniature palace" towers flanking the gate, mint with white bands
+    // minarets: broad stepped "miniature palace" towers on the gate's front corners
     for (const sd of [-1, 1]) {
-      const mx = gcx + ux * sd * 4.1 - nx * 2.4, mz = gcz + uz * sd * 4.1 - nz * 2.4;
-      tierTower(mx, mz, -rot, { w: 2.8, tiers: 7, baseH: 6.5, tierH: 1.65, wall: B.cMint, shade: B.cMintShade, shrink: 0.94 });
+      const mx = bx + ux * sd * (HW - 1.25) + nx * (HD - 1.15), mz = bz + uz * sd * (HW - 1.25) + nz * (HD - 1.15);
+      tierTower(mx, mz, -rot, { w: 2.5, tiers: 6, baseH: GH + 0.9, tierH: 1.6, wall: B.cMint, shade: B.cMintShade, shrink: 0.93 });
     }
   }
 

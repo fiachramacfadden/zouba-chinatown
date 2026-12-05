@@ -2,6 +2,27 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROAD_Y, islandKerbTexture, type RoadLike } from './streetscape';
 import { buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
+import { LANDMARK_FOOTPRINTS } from './landmarks';
+
+// Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
+// Relic Temple forecourt, Sri Mariamman, Masjid Jamae. Axis-aligned bounds, padded at use.
+const OPEN_FRONTAGES: [number, number, number, number][] = [
+  [-9.3, 73.7, 25.8, 88.2], // Buddha Tooth Relic Temple
+  [-99.3, -52.2, 175.3, 201.8], // Sri Mariamman Temple
+  [-134.6, -68.8, 220.5, 266.0], // Masjid Jamae (Chulia)
+];
+function nearRing(ring: [number, number][], x: number, z: number, pad: number) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside || nearestOnLine([...ring, ring[0]], x, z).d < pad;
+}
+function onOpenFrontage(x: number, z: number) {
+  if (OPEN_FRONTAGES.some(([a, b, c, d]) => x > a - 12 && x < b + 12 && z > c - 12 && z < d + 12)) return true;
+  return LANDMARK_FOOTPRINTS.some((r) => nearRing(r as [number, number][], x, z, 7));
+}
 
 // Roadside greenery for the main roads, as seen on Street View:
 //  - raised kerbed median planters (black/white kerb, clipped hedge, red ixora) where a road
@@ -235,7 +256,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   }
   const add = (gs: THREE.BufferGeometry[], m: THREE.Material, cast: boolean) => {
     if (!gs.length) return;
-    const g = mergeGeometries(gs.map((x) => x.toNonIndexed()), false);
+    const g = mergeGeometries(gs.map((x) => (x.index ? x.toNonIndexed() : x)), false);
     gs.forEach((x) => x.dispose());
     if (!g) return;
     const mesh = new THREE.Mesh(g, m);
@@ -274,6 +295,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
         // keep shopfront doors and five-foot ways clear
         if (o.insideBuilding(x, z, 2.4)) continue;
         if (near(x, z, 9, o.avoid) || near(x, z, 8, o.busStops)) continue;
+        if (onOpenFrontage(x, z)) continue;
         if (placed.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 10 * 10)) continue;
         // crown width from the clearance to the nearest facade
         let clear = 2.4;
@@ -284,7 +306,7 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
     }
   }
   if (!placed.length) return;
-  const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#e8f0d8');
+  const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#b8c8a4');
   const grateMat = new THREE.MeshStandardMaterial({
     map: canvasTex(64, 64, (ctx) => {
       ctx.fillStyle = '#9a958c';
@@ -353,7 +375,74 @@ export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): Greenery
   const trunks: [number, number][] = [];
   buildMedians(scene, o, rings);
   buildTrees(scene, o, trunks);
+  buildTemplePlanters(scene, o, rings);
   return { rings, trunks };
+}
+
+/**
+ * Buddha Tooth Relic Temple forecourt (Street View): open granite with a row of low planter boxes
+ * framed in red-lacquered timber rails, each holding a clipped round shrub.
+ */
+function buildTemplePlanters(scene: THREE.Scene, o: GreeneryOpts, rings: [number, number][][]) {
+  const A: [number, number] = [3.8, 25.8], B: [number, number] = [-9.3, 49.5];
+  const ex = B[0] - A[0], ez = B[1] - A[1];
+  const el = Math.hypot(ex, ez);
+  const tx = ex / el, tz = ez / el;
+  const nx = -tz, nz = tx; // away from the temple, towards South Bridge Rd
+  const yaw = Math.atan2(tx, tz);
+  const stone: THREE.BufferGeometry[] = [], rail: THREE.BufferGeometry[] = [], soil: THREE.BufferGeometry[] = [], shrub: THREE.BufferGeometry[] = [];
+  const put = (arr: THREE.BufferGeometry[], w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    arr.push(g);
+  };
+  const Y = 0.13, S = 1.5;
+  for (const t of [0.12, 0.31, 0.5, 0.69, 0.88]) {
+    const x = A[0] + ex * t + nx * 3.4, z = A[1] + ez * t + nz * 3.4;
+    if (o.onCarriageway(x, z) || o.onCarriageway(x + nx * 1.2, z + nz * 1.2)) continue;
+    put(stone, S, 0.32, S, x, Y + 0.16, z);
+    put(soil, S - 0.2, 0.04, S - 0.2, x, Y + 0.36, z);
+    // red timber rail frame on stubby corner posts
+    for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+      const ox = (a * (S / 2 - 0.05)), oz = (b * (S / 2 - 0.05));
+      put(rail, 0.09, 0.42, 0.09, x + tx * oz + nx * ox, Y + 0.53, z + tz * oz + nz * ox);
+    }
+    for (const yy of [0.52, 0.7]) {
+      for (const sd of [-1, 1]) {
+        put(rail, S, 0.07, 0.07, x + nx * sd * (S / 2 - 0.05), Y + yy, z + nz * sd * (S / 2 - 0.05));
+      }
+      for (const sd of [-1, 1]) {
+        const g = new THREE.BoxGeometry(0.07, 0.07, S).toNonIndexed();
+        g.rotateY(yaw + Math.PI / 2);
+        g.translate(x + tx * sd * (S / 2 - 0.05), Y + yy, z + tz * sd * (S / 2 - 0.05));
+        rail.push(g);
+      }
+    }
+    shrub.push(shrubClump(x, Y + 0.36, z, 0.62, 1.05, t * 40, false, yaw));
+    const h = S / 2;
+    rings.push([
+      [x - tx * h - nx * h, z - tz * h - nz * h],
+      [x + tx * h - nx * h, z + tz * h - nz * h],
+      [x + tx * h + nx * h, z + tz * h + nz * h],
+      [x - tx * h + nx * h, z - tz * h + nz * h],
+    ]);
+  }
+  const add = (gs: THREE.BufferGeometry[], m: THREE.Material) => {
+    if (!gs.length) return;
+    const g = mergeGeometries(gs, false);
+    gs.forEach((x) => x.dispose());
+    if (!g) return;
+    const mesh = new THREE.Mesh(g, m);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = 'templePlanters';
+    scene.add(mesh);
+  };
+  add(stone, new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.75 }));
+  add(soil, new THREE.MeshStandardMaterial({ color: '#3b2f24', roughness: 1 }));
+  add(rail, new THREE.MeshStandardMaterial({ color: '#8c1d14', roughness: 0.45 }));
+  add(shrub, leafCardMaterial('/textures/foliage/shrub_atlas.png'));
 }
 
 // ---------------------------------------------------------------- Pagoda St market

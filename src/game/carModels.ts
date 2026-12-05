@@ -1376,3 +1376,17 @@ export function getBodyMaterial(style: ModelStyle, livery: ModelLivery, color: s
   }
   return m;
 }
+
+let shadowProxyMat: THREE.MeshBasicMaterial | null = null;
+/**
+ * Invisible stand-in that casts the car's shadow from the coarse body, so the detailed meshes
+ * never enter the shadow pass.
+ */
+export function shadowProxy(st: StyleAssets) {
+  shadowProxyMat ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const m = new THREE.Mesh(st.far, shadowProxyMat);
+  m.castShadow = true;
+  m.receiveShadow = false;
+  m.renderOrder = -1;
+  return m;
+}

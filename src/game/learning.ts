@@ -51,11 +51,63 @@ export const SIGN_WORDS: Record<string, SignWord> = {
   'chicken rice': { focus: '鸡', pinyin: 'jī', english: 'chicken', note: '海南鸡饭 = Hainanese chicken rice.' },
 };
 
+/** Common characters on real Chinatown signboards, for signs whose kind has no word above. */
+export const SIGN_CHARS: SignWord[] = [
+  { focus: '药', pinyin: 'yào', english: 'medicine', note: 'Medical halls sell herbs, ginseng and dried roots.' },
+  { focus: '茶', pinyin: 'chá', english: 'tea', note: 'Tea houses let you smell the leaves before you buy.' },
+  { focus: '咖啡', pinyin: 'kāfēi', english: 'coffee', note: 'Kopi is Singapore coffee with condensed milk.' },
+  { focus: '面', pinyin: 'miàn', english: 'noodles', note: 'Noodles: 面 also means "face".' },
+  { focus: '饭', pinyin: 'fàn', english: 'rice / meal', note: '吃饭 = to eat (literally "eat rice").' },
+  { focus: '鸡', pinyin: 'jī', english: 'chicken', note: '鸡饭 = chicken rice.' },
+  { focus: '肉', pinyin: 'ròu', english: 'meat', note: '肉干 = bak kwa, sweet dried meat.' },
+  { focus: '鱼', pinyin: 'yú', english: 'fish', note: '鱼 sounds like 余 "surplus", a lucky word.' },
+  { focus: '酒', pinyin: 'jiǔ', english: 'alcohol / wine', note: '酒吧 = bar, 酒店 = hotel.' },
+  { focus: '饼', pinyin: 'bǐng', english: 'pastry / biscuit', note: '饼家 = pastry shop.' },
+  { focus: '包', pinyin: 'bāo', english: 'bun / dumpling', note: '小笼包 = soup dumplings.' },
+  { focus: '汤', pinyin: 'tāng', english: 'soup', note: 'Soup is a big part of Cantonese meals.' },
+  { focus: '粥', pinyin: 'zhōu', english: 'porridge', note: 'Congee, eaten for breakfast or when ill.' },
+  { focus: '菜', pinyin: 'cài', english: 'dish / vegetable', note: '点菜 = to order food.' },
+  { focus: '馆', pinyin: 'guǎn', english: 'hall / restaurant', note: '饭馆 = restaurant, 会馆 = clan hall.' },
+  { focus: '店', pinyin: 'diàn', english: 'shop', note: '商店 = shop, 酒店 = hotel.' },
+  { focus: '堂', pinyin: 'táng', english: 'hall', note: 'Medical halls are often called ...堂.' },
+  { focus: '楼', pinyin: 'lóu', english: 'building / restaurant', note: 'Big Cantonese restaurants are ...楼.' },
+  { focus: '金', pinyin: 'jīn', english: 'gold', note: 'Gold: a lucky word in shop names.' },
+  { focus: '福', pinyin: 'fú', english: 'good fortune', note: '福 is hung upside down: "luck has arrived".' },
+  { focus: '龙', pinyin: 'lóng', english: 'dragon', note: 'Dragons are lucky in Chinese culture.' },
+  { focus: '香', pinyin: 'xiāng', english: 'fragrant', note: '香港 = Hong Kong, "fragrant harbour".' },
+  { focus: '记', pinyin: 'jì', english: 'mark (shop name)', note: '...记 "kee" ends many old family shop names.' },
+  { focus: '家', pinyin: 'jiā', english: 'home / family', note: '家 = home; also ends shop names.' },
+  { focus: '新', pinyin: 'xīn', english: 'new', note: '新加坡 = Singapore.' },
+  { focus: '老', pinyin: 'lǎo', english: 'old', note: '老字号 = an old, trusted brand.' },
+  { focus: '中', pinyin: 'zhōng', english: 'middle / China', note: '中国 = China, "the middle kingdom".' },
+  { focus: '华', pinyin: 'huá', english: 'Chinese / splendid', note: '华人 = ethnic Chinese.' },
+  { focus: '大', pinyin: 'dà', english: 'big', note: 'One of the first characters to learn.' },
+  { focus: '小', pinyin: 'xiǎo', english: 'small', note: '小吃 = snacks.' },
+  { focus: '天', pinyin: 'tiān', english: 'sky / day', note: '今天 = today.' },
+  { focus: '人', pinyin: 'rén', english: 'person', note: 'A person walking: two legs.' },
+  { focus: '海', pinyin: 'hǎi', english: 'sea', note: '海南 = Hainan, home of chicken rice.' },
+  { focus: '山', pinyin: 'shān', english: 'mountain', note: 'Three peaks: a picture character.' },
+  { focus: '水', pinyin: 'shuǐ', english: 'water', note: '牛车水 = Chinatown ("bullock-cart water").' },
+  { focus: '东', pinyin: 'dōng', english: 'east', note: '东西 (east-west) = "thing".' },
+  { focus: '南', pinyin: 'nán', english: 'south', note: '南洋 = Nanyang, old name for Southeast Asia.' },
+  { focus: '一', pinyin: 'yī', english: 'one', note: 'The simplest character there is.' },
+  { focus: '牛', pinyin: 'niú', english: 'cow / beef', note: '牛肉面 = beef noodles.' },
+  { focus: '猪', pinyin: 'zhū', english: 'pig / pork', note: '猪 is also a zodiac animal.' },
+  { focus: '烧', pinyin: 'shāo', english: 'roast', note: '烧腊 = Cantonese roast meats.' },
+  { focus: '鲜', pinyin: 'xiān', english: 'fresh', note: '海鲜 = seafood.' },
+  { focus: '味', pinyin: 'wèi', english: 'flavour', note: '好味 = tasty.' },
+  { focus: '食', pinyin: 'shí', english: 'food / eat', note: '美食 = good food.' },
+  { focus: '出租', pinyin: 'chūzū', english: 'for rent', note: 'You will see 出租 on empty shops and on taxis too.' },
+];
+
+/** The word to read on a sign: its kind's word if the real sign shows it, else a common sign character it contains. */
 export function signFor(shopIndex: number) {
   const s = SHOPS[shopIndex];
   if (!s || !s.cn) return null;
-  const w = SIGN_WORDS[s.kind];
-  if (!w || !s.cn.includes(w.focus)) return null;
+  const k = SIGN_WORDS[s.kind];
+  if (k && s.cn.includes(k.focus)) return { shop: s, word: k };
+  const w = SIGN_CHARS.find((c) => c.note && s.cn!.includes(c.focus));
+  if (!w) return null;
   return { shop: s, word: w };
 }
 
@@ -63,7 +115,8 @@ export function signQuiz(shopIndex: number): QuizDef | null {
   const f = signFor(shopIndex);
   if (!f) return null;
   const { shop, word } = f;
-  const others = shuffle(Object.values(SIGN_WORDS).filter((w) => w.focus !== word.focus)).slice(0, 3);
+  const pool = [...Object.values(SIGN_WORDS), ...SIGN_CHARS.filter((c) => c.note)];
+  const others = shuffle(pool.filter((w, i) => w.focus !== word.focus && pool.findIndex((p) => p.focus === w.focus) === i)).slice(0, 3);
   const opt = (w: SignWord): QuizOption => ({ hanzi: w.focus, pinyin: w.pinyin, english: w.english });
   return quiz('sign', '看 · Read the sign', `What does ${word.focus} on this sign mean?`, opt(word), others.map(opt), {
     optionLang: 'english',

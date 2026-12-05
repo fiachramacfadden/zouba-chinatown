@@ -118,7 +118,7 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   // second, rotated lookup hides the tiling at a distance
   float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.385 - 1.0) * 2.2;
   lum = mix(lum, lum * lum2, 0.35);
-  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.6, 1.2), ${(0.85 * detail).toFixed(3)});
+  diffuseColor.rgb *= mix(1.0, clamp(lum, 0.72, 1.18), ${(0.85 * detail).toFixed(3)});
   fkRough = texture2D(fkR, fkUv).r;
   float b = fkNoise(wc * 0.35) * 0.6 + fkNoise(wc * 1.3 + 7.3) * 0.4;
   diffuseColor.rgb *= 1.0 - 0.09 * (b - 0.4);
@@ -129,9 +129,9 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float below = 1.0 - smoothstep(0.0, 1.6 + 0.8 * fkNoise(vec2(wc.x * 1.3, 2.0)), ${storey.toFixed(2)} - fl);
   float topStreak = smoothstep(${(storey - 2.2).toFixed(2)}, ${storey.toFixed(2)}, fl);
   float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
-  float streak = col * topStreak * vert * ${(0.32 * streaks).toFixed(3)};
+  float streak = col * topStreak * vert * ${(0.22 * streaks).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
-  float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
+  float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.07 * streaks).toFixed(3)};
   diffuseColor.rgb *= 1.0 - haze;
   // splash-darkened base and dirt line at the foot of the walls
   float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${(0.38 * base).toFixed(3)};
