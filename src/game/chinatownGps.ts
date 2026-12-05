@@ -335,7 +335,7 @@ export interface FastTravelDestination {
 export const FAST_TRAVEL_DESTINATIONS: FastTravelDestination[] = [
   { name: 'South Bridge Rd & Buddha Tooth', cn: '桥南路 · 新加坡佛牙寺', ...localXZToGps(-9.5, 4.5), yaw: -0.52 },
   { name: 'Inside Maxwell Food Centre', cn: '麦士威熟食中心内 · 档口', ...maxwellLocalToGps(0.0, 31.0), yaw: MAXWELL_ROT_Y - Math.PI },
-  { name: 'Maxwell Front Steps & Terrace', cn: '麦士威熟食中心正门台阶', ...maxwellLocalToGps(0.0, 46.5), yaw: MAXWELL_ROT_Y - Math.PI },
+  { name: 'Maxwell Front Steps & Terrace', cn: '麦士威熟食中心正门台阶', ...maxwellLocalToGps(0.0, 53.0), yaw: MAXWELL_ROT_Y - Math.PI },
   { name: 'Sago St & Buddha Tooth Plaza', cn: '硕莪街 · 佛牙寺广场', ...localXZToGps(-24.0, 48.0), yaw: 1.05 },
   { name: 'Smith & Temple St Shophouses', cn: '史密斯街 · 登婆街骑楼', ...localXZToGps(-64.0, 106.0), yaw: -0.54 },
   { name: 'Sri Mariamman & Pagoda Arch', cn: '马里安曼兴都庙 · 宝塔街', ...localXZToGps(-105.0, 174.0), yaw: -0.54 },
