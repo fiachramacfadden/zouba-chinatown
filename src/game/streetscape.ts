@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
+import { buildParkedCars, type ParkingBay } from './parkedCars';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
 // kerbs, precast drain covers, tactile paving, zebra & signalised crossings.
@@ -440,7 +441,9 @@ export function buildStreetscape(
   roads: RoadLike[],
   ground: StreetGround,
   textures: { asphaltDiff: THREE.Texture; asphaltNor: THREE.Texture; asphaltRough: THREE.Texture },
-  isInsideBuilding: (x: number, z: number) => boolean
+  isInsideBuilding: (x: number, z: number) => boolean,
+  /** bus stop positions: bins and hydrants keep out of the bus bays */
+  busStops: [number, number][] = []
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
@@ -448,6 +451,11 @@ export function buildStreetscape(
   // covers the running lane, so the angled parking bays in front of the shophouses came out as a
   // wide paved plaza. Where a side has more than a normal footpath's worth of room before the
   // building line, add a parking strip of asphalt with bay markings, leaving a 2.6 m footpath.
+  // OSM tags these one-way secondaries at 10.4 m; on Street View each is a two-lane carriageway of
+  // about 7.4 m, and the full width turned the Neil Rd / Tanjong Pagar Rd fork round Jinrikisha
+  // Station into an asphalt field.
+  const REAL_WIDTH: Record<string, number> = { 'Neil Road': 7.4, 'Tanjong Pagar Road': 7.4 };
+  roads = roads.map((r) => (r.n && REAL_WIDTH[r.n] && r.w > REAL_WIDTH[r.n] ? { ...r, w: REAL_WIDTH[r.n] } : r));
   const PARKING_STREETS = new Set(['Telok Ayer Street', 'Amoy Street', 'Club Street', 'Gemmill Lane']);
   const bayStrips: { p: [number, number][]; w: number; side: number }[] = [];
   for (const r of roads) {
@@ -467,7 +475,7 @@ export function buildStreetscape(
           while (d < 16 && !isInsideBuilding(mx + nx * d, mz + nz * d)) d += 0.25;
           clear = Math.min(clear, d);
         }
-        const extra = Math.min(5.2, clear - r.w / 2 - 2.6 - 1.8); // footpath + five-foot way
+        const extra = Math.min(5.2, clear - r.w / 2 - 1.9 - 1.8); // footpath + five-foot way
         if (extra < 2.2 || clear >= 16) continue;
         const off = r.w / 2 + extra / 2 - 0.05;
         const inset = Math.min(2.5, L * 0.15);
@@ -836,6 +844,7 @@ export function buildStreetscape(
   const pushBoxMat = new THREE.MeshStandardMaterial({ color: '#d9b51c', roughness: 0.5 });
 
   // angled parking bay lines (white, ~2.5 m apart, raked 60 degrees) along each parking strip
+  const bays: ParkingBay[] = [];
   for (const b of bayStrips) {
     const [[ax, az], [bx, bz]] = b.p;
     const L = Math.hypot(bx - ax, bz - az);
@@ -850,7 +859,17 @@ export function buildStreetscape(
     }
     // the bay end line along the running lane
     white.seg(ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw, 0.1, PY);
+    // parked cars nose-in between the raked lines (only where the strip is deep enough)
+    if (b.w >= 4.0) {
+      const rx = nx * 2 * hw + tx * hw * 0.55, rz = nz * 2 * hw + tz * hw * 0.55;
+      const yaw = Math.atan2(rx, rz);
+      for (let d = 0.5 + 1.25; d < L - 1.6; d += 2.5) {
+        const cx = ax + tx * (d + hw * 0.275), cz = az + tz * (d + hw * 0.275);
+        bays.push({ x: cx, z: cz, yaw });
+      }
+    }
   }
+  buildParkedCars(scene, bays, ROAD_Y);
 
   // painted road text (LTA): LOOK RIGHT at each kerb of a crossing, SLOW on zebra approaches
   const lookB = new FlatBucket();
@@ -1249,7 +1268,7 @@ float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
   }
 
-  buildStreetFurniture(scene, roads, onCarriageway, isInsideBuilding, PAVE_Y);
+  buildStreetFurniture(scene, roads, onCarriageway, isInsideBuilding, PAVE_Y, 420, busStops);
 
   return { onCarriageway, roadPoint, treeGrate };
 }

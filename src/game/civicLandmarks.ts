@@ -62,7 +62,7 @@ export const PARKS: { ring: Ring; grass: boolean; trees: [number, number, number
   // Duxton Plain Park
   { ring: [[362.4, -274.6], [351.7, -266.4], [362.1, -242.0], [355.8, -236.4], [366.3, -200.4], [369.5, -149.7], [361.9, -85.7], [350.8, -56.1], [341.0, -25.6], [341.1, -12.7], [330.6, 14.5], [338.0, 17.6], [327.5, 47.1], [299.2, 46.5], [298.9, 64.0], [317.1, 100.7], [346.1, 66.9], [366.6, 44.1], [343.5, 15.3], [368.8, -23.6], [376.5, -58.8], [384.5, -67.1], [390.2, -119.9], [393.8, -152.4], [389.2, -197.9], [376.6, -196.1], [375.0, -207.1], [385.2, -209.7], [372.6, -249.9], [368.3, -247.7]], grass: true, trees: [[305.1, 52.3, 0.89], [305.9, 60.6, 0.85], [305.2, 69.4, 1.11], [313.6, 52.8, 0.91], [311.7, 61.7, 1.14], [312.7, 72.7, 1.24], [313.8, 82.4, 1.24], [323.2, 54.0, 1.19], [320.7, 63.2, 0.95], [322.1, 70.8, 0.85], [320.9, 81.2, 1.2], [320.3, 92.0, 1.17], [329.8, 52.3, 0.98], [331.0, 62.4, 0.92], [330.2, 72.7, 0.97], [329.3, 80.6, 1.13], [338.8, 6.7, 1.09], [337.4, 27.3, 0.89], [341.2, 34.8, 1.21], [337.5, 44.3, 1.16], [339.5, 53.6, 1.2], [337.7, 64.7, 1.06], [338.3, 71.1, 0.96], [348.9, -36.2, 0.9], [349.2, -27.6, 1.19], [346.6, -17.9, 0.97], [349.1, -7.5, 1.11], [348.8, 2.1, 0.94], [346.1, 25.2, 1.07], [347.1, 37.4, 0.91], [349.2, 46.9, 1.13], [350.5, 55.5, 1.19], [346.1, 63.0, 0.97], [356.7, -62.0, 0.96], [359.8, -55.5, 1.02], [356.7, -43.2, 1.14], [356.2, -37.4, 1.15], [357.1, -28.7, 0.9], [358.5, -17.3, 1.17], [355.3, -9.2, 0.91], [356.4, 46.3, 1.08], [364.9, -244.7, 1.04], [367.6, -235.6, 1.05], [366.1, -222.7, 1.05], [367.9, -217.4, 1.21], [367.9, -106.4, 1.24], [367.7, -100.6, 1.14], [366.8, -91.2, 1.17], [365.6, -79.4, 1.2], [365.9, -73.9, 1.18], [364.7, -65.0, 1.2], [365.1, -55.3, 1.01], [367.5, -46.6, 0.98], [364.2, -37.3, 1.15], [367.1, -26.6, 1.21], [373.8, -223.5, 0.85], [373.5, -218.1, 1.16], [373.4, -187.5, 1.0], [377.5, -179.1, 1.08], [375.2, -170.8, 1.08], [377.7, -163.5, 0.92], [377.9, -152.2, 1.1], [375.2, -146.5, 0.94], [376.9, -136.2, 1.09], [375.3, -127.7, 0.87], [373.2, -116.0, 0.95], [375.5, -107.7, 1.15], [373.7, -99.5, 1.15], [376.2, -90.2, 1.11], [376.8, -79.2, 1.06], [373.4, -74.0, 1.12], [376.3, -63.4, 1.13], [385.0, -186.6, 1.17], [386.2, -180.0, 0.9], [386.0, -173.1, 1.14], [383.4, -160.6, 1.11], [384.5, -153.2, 0.97], [386.9, -143.8, 1.23], [382.5, -137.5, 0.92], [383.5, -123.7, 0.9], [384.5, -115.3, 0.97], [383.4, -109.5, 0.87], [384.8, -98.8, 0.94], [384.7, -90.1, 1.13], [383.1, -82.5, 1.2]] },
   // Telok Ayer Green
-  { ring: [[-368.7, 26.5], [-379.3, 42.4], [-360.4, 52.9], [-366.4, 63.5], [-359.4, 68.8], [-337.8, 83.9], [-321.9, 55.4], [-316.6, 46.0], [-323.5, 42.4], [-336.7, 35.3], [-340.3, 42.0]], grass: false, trees: [[-374.5, 40.6, 0.87], [-367.2, 40.6, 1.01], [-358.6, 40.9, 1.05], [-357.7, 48.9, 0.91], [-357.0, 58.3, 1.22], [-346.8, 41.1, 1.24], [-345.5, 47.1, 1.21], [-347.6, 58.5, 0.86], [-350.0, 68.5, 1.0], [-337.2, 42.4, 0.98], [-339.2, 48.5, 0.88], [-340.5, 56.4, 1.15], [-340.4, 67.5, 1.24], [-330.3, 41.4, 1.11], [-331.2, 46.8, 0.88], [-330.6, 58.2, 0.85]] },
+  { ring: [[-368.7, 26.5], [-379.3, 42.4], [-360.4, 52.9], [-366.4, 63.5], [-359.4, 68.8], [-337.8, 83.9], [-321.9, 55.4], [-316.6, 46.0], [-323.5, 42.4], [-336.7, 35.3], [-340.3, 42.0]], grass: true, trees: [[-374.5, 40.6, 0.87], [-367.2, 40.6, 1.01], [-358.6, 40.9, 1.05], [-357.7, 48.9, 0.91], [-357.0, 58.3, 1.22], [-346.8, 41.1, 1.24], [-345.5, 47.1, 1.21], [-347.6, 58.5, 0.86], [-350.0, 68.5, 1.0], [-337.2, 42.4, 0.98], [-339.2, 48.5, 0.88], [-340.5, 56.4, 1.15], [-340.4, 67.5, 1.24], [-330.3, 41.4, 1.11], [-331.2, 46.8, 0.88], [-330.6, 58.2, 0.85]] },
 ];
 
 // ---- geometry helpers -------------------------------------------------------------------------
@@ -1172,6 +1172,22 @@ const arcadeBackTex = () =>
     c.fillStyle = '#9a4d33';
     c.fillRect(0, 182, 128, 10);
   });
+/** Nagore arcade bay (fit to the arch): brown panelled timber double doors, semicircular fanlight
+ * with radiating glazing bars in the arch head */
+const nagDoorTex = () =>
+  canvasTex(128, 256, (c) => {
+    c.fillStyle = '#7a6a5c';
+    c.fillRect(0, 0, 128, 256);
+    c.fillStyle = '#3a4448';
+    c.fillRect(0, 0, 128, 70);
+    c.strokeStyle = '#efe7da'; c.lineWidth = 4;
+    for (let k = 0; k <= 6; k++) { const a = Math.PI + (k / 6) * Math.PI; c.beginPath(); c.moveTo(64, 70); c.lineTo(64 + Math.cos(a) * 70, 70 + Math.sin(a) * 70); c.stroke(); }
+    c.fillStyle = '#efe7da'; c.fillRect(0, 68, 128, 6);
+    c.fillStyle = '#6b5a4c';
+    c.fillRect(8, 82, 54, 170); c.fillRect(66, 82, 54, 170);
+    c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 3;
+    for (const x of [8, 66]) for (const y of [90, 170]) c.strokeRect(x + 8, y, 38, 70);
+  });
 /** ceramic frit on glazing: fine white dot band fading downward (transparent) */
 const fritTex = () =>
   canvasTex(128, 128, (c) => {
@@ -1279,6 +1295,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new Bucket(),
     cRubber: new Bucket(),
     cShrub: new Bucket(),
+    cNagTrim: new Bucket(),
+    cNagTrimShade: new Bucket(),
+    cNagDoor: new Bucket(),
     cArcadeBack: new Bucket(),
     cPave: new Bucket(),
     cTactile: new Bucket(),
@@ -1368,6 +1387,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cTeBrown: new THREE.MeshStandardMaterial({ color: '#9d5b25', roughness: 0.45, metalness: 0.2 }),
     cRubber: new THREE.MeshStandardMaterial({ color: '#1d1f21', roughness: 0.5 }),
     cShrub: new THREE.MeshStandardMaterial({ map: shrubTex(), roughness: 0.85 }),
+    cNagTrim: pbr('render', { color: '#eab79c', grime: 0.3, normal: 0.7 }),
+    cNagTrimShade: pbr('render', { color: '#a9806c', normal: 0.7 }),
+    cNagDoor: new THREE.MeshStandardMaterial({ map: nagDoorTex(), roughness: 0.75 }),
     cArcadeBack: new THREE.MeshStandardMaterial({ map: arcadeBackTex(), roughness: 0.8 }),
     // red clay brick pavers (Poly Haven brick_walk set already in public/textures/pbr)
     cPave: (() => {
@@ -1402,7 +1424,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
    * tiers, every tier pierced by a row of small round-arched openings, a moulded cornice and a
    * crenellated lip at each setback, topped by a small onion dome and finial.
    */
-  const tierTower = (x: number, z: number, rot: number, o: { w: number; tiers: number; baseH: number; tierH: number; wall: Bucket; shade: Bucket; oct?: boolean; shrink?: number }) => {
+  const tierTower = (x: number, z: number, rot: number, o: { w: number; tiers: number; baseH: number; tierH: number; wall: Bucket; shade: Bucket; oct?: boolean; shrink?: number; trim?: Bucket; plainBase?: boolean }) => {
     const ring = (hw: number): Ring => {
       const out: Ring = [];
       const nS = o.oct ? 8 : 4;
@@ -1422,7 +1444,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         const n = edgeNormal(r, i);
         const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
         let holes: Hole[];
-        if (t === 0) holes = [{ u0: L / 2 - 0.3, u1: L / 2 + 0.3, v0: y + 1.2, v1: y + h - 1.0, shape: 'arch' }];
+        if (t === 0) holes = o.plainBase ? [] : [{ u0: L / 2 - 0.3, u1: L / 2 + 0.3, v0: y + 1.2, v1: y + h - 1.0, shape: 'arch' }];
         else {
           const cnt = Math.max(1, Math.floor((L - 0.2) / 0.55));
           holes = bays(L, (L - 0.3) / cnt, Math.min(0.3, ((L - 0.3) / cnt) * 0.55), y + 0.3, y + h - 0.32, 'arch', 0.15);
@@ -1430,7 +1452,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         facade(a, c, n, y, y + h, holes, { wall: o.wall, tm: 2, reveal: o.shade, depth: 0.22, pane: B.cVoid, frame: B.cRender, frameW: 0.05, frameOut: 0.02 });
       }
       // cornice: moulded band plus a crenellated lip of little merlons
-      band(B.cRender, r, y + h - 0.06, 0.16, 0.1, 2);
+      band(o.trim ?? B.cRender, r, y + h - 0.06, 0.16, 0.1, 2);
       band(B.cRender, r, y + h + 0.1, 0.1, 0.18, 2);
       for (let i = 0; i < r.length; i++) {
         const a = r[i], c = r[(i + 1) % r.length];
@@ -2164,59 +2186,83 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     }
   }
 
-  // Nagore Dargah (Telok Ayer St): salmon-pink and white Indo-Islamic shrine. Arcaded ground floor
-  // with white surrounds, arched upper windows, pierced balustrade parapet studded with small domed
-  // turrets, tiered "wedding cake" minarets at the corners.
+  // Nagore Dargah (Telok Ayer St), matched to Street View (Telok Ayer / Boon Tat St): bright white
+  // render with salmon-peach trim. Ground floor an arcade of round arches with brown timber doors
+  // and fanlights between white pilasters; above the cornice a tall pierced parapet of three rows of
+  // tiny "doll's house" openings, crowned by a row of sawtooth gables with little domed finials.
+  // Slim tiered minarets at the corners, only modestly taller than the facade.
   {
     const r = NAGORE;
     footprints.push(r);
     opts.collide(r);
-    const H = 8, F1 = 4.2;
-    const arc = { wall: B.cPink, tm: 2, reveal: B.cPinkShade, depth: 1.2, pane: B.cVoid, frame: B.cRender, frameW: 0.2, frameOut: 0.05, keystone: true };
-    const up = { wall: B.cPink, tm: 2, reveal: B.cPinkShade, depth: 0.25, pane: B.cShutter, frame: B.cRender, frameW: 0.14, frameOut: 0.04, sill: B.cRender };
+    const F1 = 4.7, PT = 7.15; // cornice, top of the pierced parapet
+    const arc = { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.35, pane: B.cNagDoor, frame: B.cNagTrim, frameW: 0.12, frameOut: 0.04 };
+    const pierce = { wall: B.cRender, tm: 2, reveal: B.cNagTrimShade, depth: 0.12, pane: B.cVoid };
     for (let i = 0; i < r.length; i++) {
       const a = r[i], c = r[(i + 1) % r.length];
       const n = edgeNormal(r, i);
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      const front = i === 0 || i === 1;
-      facade(a, c, n, 0.3, F1, bays(L, 2.6, 1.7, 0.32, 3.5, 'arch', 1.1), front ? arc : up);
-      facade(a, c, n, F1, H, bays(L, 2.6, 1.0, F1 + 0.7, F1 + 2.9, 'arch', 1.1), up);
-      // white pilasters between bays
-      const nb = Math.max(1, Math.floor((L - 2.2) / 2.6)), pitch = (L - 2.2) / nb;
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      facade(a, c, n, 0.3, F1, bays(L, 2.7, 1.6, 0.32, 3.9, 'arch', 1.3), arc);
+      // white pilasters with peach capitals between the arches
+      const nb = Math.max(1, Math.floor((L - 2.6) / 2.7)), pitch = (L - 2.6) / nb;
       for (let k = 0; k <= nb; k++) {
-        const t = (1.1 + pitch * k) / L;
-        box(B.cRender, 0.32, H - 0.6, 0.1, a[0] + (c[0] - a[0]) * t + n[0] * 0.05, 0.3 + (H - 0.6) / 2, a[1] + (c[1] - a[1]) * t + n[1] * 0.05, -Math.atan2(c[1] - a[1], c[0] - a[0]));
+        const t = (1.3 + pitch * k) / L;
+        const x = a[0] + (c[0] - a[0]) * t + n[0] * 0.1, z = a[1] + (c[1] - a[1]) * t + n[1] * 0.1;
+        box(B.cRender, 0.36, F1 - 0.3, 0.18, x, 0.3 + (F1 - 0.3) / 2, z, rot);
+        box(B.cNagTrim, 0.46, 0.2, 0.26, x, F1 - 0.35, z, rot);
+      }
+      // impost blocks at the arch springing line on every pilaster
+      for (let k = 0; k <= nb; k++) {
+        const t = (1.3 + pitch * k) / L;
+        box(B.cNagTrim, 0.5, 0.12, 0.24, a[0] + (c[0] - a[0]) * t + n[0] * 0.12, 3.1, a[1] + (c[1] - a[1]) * t + n[1] * 0.12, rot);
+      }
+      // pierced parapet: two tight rows of tiny arched openings with peach banding between
+      const holes: Hole[] = [];
+      for (const [v0, v1] of [[F1 + 0.45, F1 + 1.1], [F1 + 1.4, F1 + 2.05]]) holes.push(...bays(L, 0.42, 0.22, v0, v1, 'arch', 0.3));
+      facade(a, c, n, F1, PT, holes, pierce);
+      // crest of small triangular pediments (~0.9 m), each pierced by a tiny round window, with a
+      // little domed finial at every apex and every valley
+      const f = wallFrame(a, c, n);
+      const cnt = Math.max(1, Math.round(L / 0.9)), gw = L / cnt;
+      for (let k = 0; k < cnt; k++) {
+        const u0 = k * gw, u1 = u0 + gw, um = (u0 + u1) / 2;
+        const tri = [new THREE.Vector2(u0, PT), new THREE.Vector2(u1, PT), new THREE.Vector2(um, PT + 0.62)];
+        const hole: THREE.Vector2[] = [];
+        for (let q = 0; q < 10; q++) { const an = -(q / 10) * Math.PI * 2; hole.push(new THREE.Vector2(um + Math.cos(an) * 0.08, PT + 0.24 + Math.sin(an) * 0.08)); }
+        wallShape(B.cRender, f, tri, [hole], 0.02, 2);
+        wallShape(B.cVoid, f, [new THREE.Vector2(um - 0.12, PT + 0.12), new THREE.Vector2(um + 0.12, PT + 0.12), new THREE.Vector2(um + 0.12, PT + 0.36), new THREE.Vector2(um - 0.12, PT + 0.36)], [], -0.06, 1);
+        extrudeSides(B.cNagTrim, f, tri, -0.12, 0.05, false, 2);
+        for (const [u, v, sc] of [[um, PT + 0.62, 1], [u1, PT, 0.8]] as const) {
+          if (u >= L - 0.01 && v === PT) continue;
+          const P = wp(f, u, v, 0.0);
+          cyl(B.cRender, 0.05 * sc, 0.06 * sc, 0.16 * sc, P.x, v + 0.08 * sc, P.z, 6);
+          const d = new THREE.SphereGeometry(0.085 * sc, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+          d.scale(1, 1.6, 1);
+          d.translate(P.x, v + 0.16 * sc, P.z);
+          B.cNagTrim.add(d);
+        }
       }
     }
-    prismWalls(B.cPinkShade, offsetRing(r, 0.05), GROUND - 0.02, 0.3, 2, 2);
-    band(B.cRender, r, F1 - 0.15, 0.3, 0.12, 2);
-    band(B.cRender, r, H - 0.3, 0.35, 0.22, 2);
-    cap(B.cRender, r, H - 0.05, true, 2);
-    // pierced parapet: a continuous arcade of miniature arches with a white moulded coping
-    for (let i = 0; i < r.length; i++) {
-      const a = r[i], c = r[(i + 1) % r.length];
-      const n = edgeNormal(r, i);
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      const cnt = Math.max(1, Math.floor(L / 0.7));
-      facade(a, c, n, H, H + 1.5, bays(L, (L - 0.3) / cnt, 0.4, H + 0.25, H + 1.2, 'arch', 0.15), { wall: B.cPink, tm: 2, reveal: B.cPinkShade, depth: 0.15, frame: B.cRender, frameW: 0.05, frameOut: 0.02 });
-    }
-    band(B.cRender, r, H + 1.5, 0.16, 0.12, 2);
+    prismWalls(B.cNagTrimShade, offsetRing(r, 0.05), GROUND - 0.02, 0.3, 2, 2);
+    band(B.cNagTrim, r, F1 - 0.1, 0.22, 0.14, 2);
+    band(B.cRender, r, F1 + 0.12, 0.14, 0.2, 2);
+    band(B.cNagTrim, r, F1 + 1.2, 0.12, 0.06, 2);
+    band(B.cNagTrim, r, F1 + 2.15, 0.1, 0.06, 2);
+    band(B.cNagTrim, r, PT - 0.12, 0.12, 0.1, 2);
+    cap(B.cRender, offsetRing(r, -0.2), PT - 0.2, true, 2);
+    // corner minarets: slim, square, tiered, white with peach bands, domed and finialled
     const nrot = Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]);
-    tierTower(r[0][0], r[0][1], nrot, { w: 2.2, tiers: 10, baseH: 7.6, tierH: 1.5, wall: B.cPink, shade: B.cPinkShade, oct: true, shrink: 0.93 });
-    tierTower(r[2][0], r[2][1], nrot, { w: 1.9, tiers: 7, baseH: 7.6, tierH: 1.4, wall: B.cPink, shade: B.cPinkShade, oct: true, shrink: 0.92 });
-    tierTower(r[3][0], r[3][1], nrot, { w: 1.1, tiers: 3, baseH: 8.4, tierH: 1.2, wall: B.cPink, shade: B.cPinkShade, oct: true });
-    tierTower(r[4][0], r[4][1], nrot, { w: 1.1, tiers: 3, baseH: 8.4, tierH: 1.2, wall: B.cPink, shade: B.cPinkShade, oct: true });
-    // small domed turrets along the street parapet
-    for (const [a, c] of [[r[0], r[1]], [r[1], r[2]]] as [[number, number], [number, number]][])
-      for (let t = 0.25; t < 1; t += 0.25) {
-        const x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
-        cyl(B.cPink, 0.24, 0.26, 2.3, x, H + 1.15, z, 8);
-        cyl(B.cRender, 0.34, 0.34, 0.12, x, H + 2.35, z, 8);
-        const d = new THREE.SphereGeometry(0.26, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-        d.scale(1, 1.4, 1);
-        d.translate(x, H + 2.4, z);
-        B.cRender.add(d);
-      }
+    tierTower(r[0][0], r[0][1], nrot, { w: 2.0, tiers: 12, baseH: F1, tierH: 0.82, wall: B.cRender, shade: B.cRenderShade, trim: B.cNagTrim, shrink: 0.965, plainBase: true });
+    tierTower(r[2][0], r[2][1], nrot, { w: 2.0, tiers: 12, baseH: F1, tierH: 0.82, wall: B.cRender, shade: B.cRenderShade, trim: B.cNagTrim, shrink: 0.965, plainBase: true });
+    // peach string courses up the plain lower shafts, as on the real minarets
+    for (const [k, hw] of [[0, 1.0], [2, 1.0], [3, 0.65], [4, 0.65]] as const) {
+      const sq: Ring = [];
+      for (let q = 0; q < 4; q++) { const a = nrot + (q / 4) * Math.PI * 2 + Math.PI / 4; sq.push([r[k][0] + Math.cos(a) * hw * Math.SQRT2, r[k][1] + Math.sin(a) * hw * Math.SQRT2]); }
+      for (let y = 1.0; y < F1 - 0.4; y += 1.05) band(B.cNagTrim, sq, y, 0.1, 0.05, 2);
+    }
+    tierTower(r[3][0], r[3][1], nrot, { w: 1.3, tiers: 7, baseH: F1, tierH: 0.75, wall: B.cRender, shade: B.cRenderShade, trim: B.cNagTrim, shrink: 0.92, plainBase: true });
+    tierTower(r[4][0], r[4][1], nrot, { w: 1.3, tiers: 7, baseH: F1, tierH: 0.75, wall: B.cRender, shade: B.cRenderShade, trim: B.cNagTrim, shrink: 0.92, plainBase: true });
   }
 
   // Far East Square: Cross St frontage of green glass louvres over a colonnade of round columns
@@ -2254,21 +2300,31 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     }
   }
 
+  const inRing = (r: Ring, x: number, z: number) => {
+    let c = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, zi] = r[i], [xj, zj] = r[j];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
   const parkShrubs: THREE.BufferGeometry[] = [];
   for (const pk of PARKS) {
     if (pk.grass) lawnSimple(pk.ring);
-    const wooded = pk === PARKS[0];
+    const wooded = pk === PARKS[0] || pk === PARKS[PARKS.length - 1]; // Ann Siang Hill, Telok Ayer Green
     for (const [x, z, sc] of pk.trees) {
       tree(x, z, wooded ? sc * 1.55 : sc, wooded && Math.round(x * 7 + z) % 3 === 0 ? 1 : 0);
       if (wooded) {
         // denser canopy: two smaller companions tucked in beside each surveyed tree
         for (const k of [0, 1]) {
           const a = x * 0.37 + z * 0.11 + k * 3.1;
-          tree(x + Math.cos(a) * 3.2, z + Math.sin(a) * 3.2, sc * (1.0 + k * 0.15), k);
+          const tx = x + Math.cos(a) * 3.2, tz = z + Math.sin(a) * 3.2;
+          if (!inRing(NAGORE, tx, tz) && inRing(pk.ring, tx, tz)) tree(tx, tz, sc * (1.0 + k * 0.15), k);
         }
         // understorey: a ring of leafy shrub clumps round each trunk, as on the hillside
         for (let k = 0; k < 6; k++) {
           const a = k * 1.05 + x;
+          if (inRing(NAGORE, x + Math.cos(a) * 1.8, z + Math.sin(a) * 1.8)) continue;
           parkShrubs.push(shrubClump(x + Math.cos(a) * 1.8, GROUND, z + Math.sin(a) * 1.8, 0.8, 1.1 + (k % 3) * 0.25, x * 3 + z + k, false));
         }
       }

@@ -137,7 +137,8 @@ export function buildStreetFurniture(
   onCarriageway: (x: number, z: number) => boolean,
   isInsideBuilding: (x: number, z: number) => boolean,
   footY: number,
-  radius = 420
+  radius = 420,
+  busStops: [number, number][] = []
 ) {
   type P = { x: number; z: number; yaw: number };
   const bins: P[] = [], hyd: P[] = [], bol: P[] = [];
@@ -158,6 +159,8 @@ export function buildStreetFurniture(
         if (isInsideBuilding(x, z) || isInsideBuilding(x + nx * 1.0, z + nz * 1.0)) return;
         for (const k of [4, -4]) if (onCarriageway(x + s.tx * k, z + s.tz * k)) return;
         if (!free(x, z, 3)) return;
+        // bus bays are indented carriageway that the road mask doesn't know about
+        if (busStops.some(([bx, bz]) => (bx - x) ** 2 + (bz - z) ** 2 < 16 * 16)) return;
         const yaw = Math.atan2(nx, nz);
         const h = hash(x * 0.31 + z * 0.77 + i);
         if (i % 4 === 1 && major) {

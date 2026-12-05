@@ -1120,7 +1120,7 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 {
-  vec2 uv = vMapUv;
+  vec2 uv = vec2(vMapUv.x, 1.0 - vMapUv.y); // atlas image rows, top = 0
   vec3 c = diffuseColor.rgb;
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float side = 1.0 - step(0.30, uv.x) * step(uv.x, 0.70);

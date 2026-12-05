@@ -375,7 +375,8 @@ export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): Greenery
   const trunks: [number, number][] = [];
   buildMedians(scene, o, rings);
   buildTrees(scene, o, trunks);
-  buildTemplePlanters(scene, o, rings);
+  // (no planters on the Buddha Tooth porch: Street View shows open stone steps)
+  void buildTemplePlanters;
   return { rings, trunks };
 }
 

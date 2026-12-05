@@ -34,12 +34,22 @@ export interface TierSettings {
   tilesErrorTarget: number;
   /** People (and their draw calls) beyond this distance are hidden. */
   peopleDistance: number;
+  /** Half-size (m) of the sun's shadow box around the player: smaller = fewer shadow casters. */
+  shadowHalf: number;
+  /** Re-render the shadow map every N frames on foot (high also re-renders while moving/driving). */
+  shadowEvery: number;
+  /** Traverse the Google tileset every N frames on foot (every 2nd while driving below high). */
+  tilesEvery: number;
+  /** Small static props (<1.2 m) never cast shadows (they always stop while driving). */
+  smallCastersOff: boolean;
+  /** Multiplier on shophouse street-detail draw distances (props, trim, tiles, tubes). */
+  detailScale: number;
 }
 
 export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
-  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadowCasterDistance: 60, tilesErrorTarget: 6, peopleDistance: 110 },
-  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 80 },
-  low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 55 },
+  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadowCasterDistance: 60, tilesErrorTarget: 6, peopleDistance: 110, shadowHalf: 66, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1.2 },
+  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 80, shadowHalf: 66, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1 },
+  low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 45, shadowHalf: 46, shadowEvery: 3, tilesEvery: 3, smallCastersOff: true, detailScale: 0.6 },
 };
 
 /** Sun offset from the shadow target (world units). Shared with the directional light. */

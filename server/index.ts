@@ -117,6 +117,24 @@ app.get('/api/minimap', async (req, res) => {
 /**
  * Real Google Street View panorama snapshot at any Chinatown GPS location!
  */
+/** Street View panorama metadata (pano id, location, date, copyright) for the map-build scripts; no key echoed. */
+app.get('/api/streetview/meta', async (req, res) => {
+  if (!GOOGLE_MAPS_API_KEY) {
+    res.status(400).json({ error: 'Maps API key not configured' });
+    return;
+  }
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  const radius = Math.min(100, Math.max(5, Number(req.query.radius) || 30));
+  const source = req.query.source === 'outdoor' ? '&source=outdoor' : '';
+  try {
+    const r = await fetch(`https://maps.googleapis.com/maps/api/streetview/metadata?location=${lat},${lng}&radius=${radius}${source}&key=${GOOGLE_MAPS_API_KEY}`);
+    const j: any = await r.json();
+    res.json({ status: j.status, pano: j.pano_id || null, location: j.location || null, date: j.date || null, copyright: j.copyright || null });
+  } catch {
+    res.status(502).json({ error: 'metadata fetch error' });
+  }
+});
+
 app.get('/api/streetview', async (req, res) => {
   if (!GOOGLE_MAPS_API_KEY) {
     res.status(400).send('Maps API key not configured');
@@ -125,7 +143,12 @@ app.get('/api/streetview', async (req, res) => {
   const lat = Number(req.query.lat) || 1.28046;
   const lng = Number(req.query.lng) || 103.84476;
   const heading = Number(req.query.heading) || 320;
-  const url = `https://maps.googleapis.com/maps/api/streetview?size=1280x720&location=${lat},${lng}&heading=${heading}&pitch=4&fov=95&key=${GOOGLE_MAPS_API_KEY}`;
+  // optional: source=outdoor (official captures only), pano=<id> (lock to a panorama), fov
+  const source = req.query.source === 'outdoor' ? '&source=outdoor' : '';
+  const pano = typeof req.query.pano === 'string' && /^[\w-]+$/.test(req.query.pano) ? req.query.pano : '';
+  const fov = Math.min(120, Math.max(20, Number(req.query.fov) || 95));
+  const where = pano ? `pano=${pano}` : `location=${lat},${lng}`;
+  const url = `https://maps.googleapis.com/maps/api/streetview?size=1280x720&${where}&heading=${heading}&pitch=4&fov=${fov}${source}&key=${GOOGLE_MAPS_API_KEY}`;
   try {
     const resp = await fetch(url);
     const buf = Buffer.from(await resp.arrayBuffer());

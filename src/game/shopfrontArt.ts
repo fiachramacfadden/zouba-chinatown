@@ -100,7 +100,7 @@ export const SHOPS: ShopEntry[] = [
   // more closed units, so a street of fillers isn't one colour of roller shutter
   { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#a3a7ab' },
   { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#4f6a58' },
-  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#7a5a3e' },
+  { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#e4e2da' }, // pale: hoarding / white doors
 ];
 /** number of front templates (tiles in the shopfront / interior atlases); real signboards follow */
 export const TEMPLATE_COUNT = SHOPS.length;
@@ -199,7 +199,22 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
     }
   }
   UNIT_LOG.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, nx: Math.round(nx * 1000) / 1000, nz: Math.round(nz * 1000) / 1000, road, shop });
-  return { shop, tpl: SHOPS[shop].tpl ?? shop };
+  let tpl = SHOPS[shop].tpl ?? shop;
+  if (SHOPS[tpl].kind === 'closed') {
+    // a real closed front: the closed template whose shutter is nearest the surveyed colour (else vary by position)
+    const look = getUnitLook(x, z, nx, nz);
+    const cl = SHOPS.map((s, i) => (s.kind === 'closed' && i < TEMPLATE_COUNT ? i : -1)).filter((i) => i >= 0);
+    if (look?.shutter && best >= 0) {
+      const want = new THREE.Color(look.shutter);
+      let bd = Infinity;
+      for (const i of cl) {
+        const c = new THREE.Color(SHOPS[i].shutter || '#888');
+        const d = (c.r - want.r) ** 2 + (c.g - want.g) ** 2 + (c.b - want.b) ** 2;
+        if (d < bd) { bd = d; tpl = i; }
+      }
+    } else if (best >= 0) tpl = cl[Math.floor(hash(x * 0.37 + z * 1.13) * cl.length) % cl.length];
+  }
+  return { shop, tpl };
 }
 
 /** reset per-build state (the layer can be rebuilt) */

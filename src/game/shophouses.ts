@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
+import { buildCornerFeatures } from './cornerFeatures';
 import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -688,8 +689,10 @@ export function buildShophouseLayer(
               if (hv < 0.5) {
                 // small barred window with a sill
                 const [wx, wz] = gx(t, 0.04);
-                propB.setColor('#2a2f33');
-                propB.box(wx, 1.35, wz, 0.9, 0.06, 1.0, ux, uz);
+                propB.setColor('#c9c4b6'); // frame
+                propB.box(wx, 1.3, wz, 1.0, 0.05, 1.1, ux, uz);
+                propB.setColor('#3a454c'); // glass
+                propB.box(wx + e.nx * 0.01, 1.35, wz + e.nz * 0.01, 0.9, 0.05, 1.0, ux, uz);
                 propB.setColor('#7d8286');
                 for (let b2 = 0; b2 < 5; b2++) {
                   const [bx3, bz3] = gx(t + ((b2 - 2) * 0.18) / gl, 0.09);
@@ -1838,11 +1841,14 @@ export function buildShophouseLayer(
     }
   };
   /** Called by the engine every few frames with the camera position. */
+  group.userData.lodScale = 1; // set by the graphics tier (low tier draws street detail over a shorter range)
   group.userData.updateLod = (x: number, z: number) => {
     pollNight();
+    const k = group.userData.lodScale as number;
     for (const c of farChunks) {
       const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ);
-      c.m.visible = dx * dx + dz * dz < c.far * c.far;
+      const far = c.far * k;
+      c.m.visible = dx * dx + dz * dz < far * far;
     }
   };
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
@@ -1859,6 +1865,7 @@ export function buildShophouseLayer(
   const midAtlas = buildInteriorMidAtlas();
   const awningMesh = buildAwningMesh();
   if (awningMesh) scene.add(awningMesh);
+  scene.add(buildCornerFeatures()); // rounded art deco corner of The Working Capitol
   add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas, mid: midAtlas }), true, false, 'shop-glass', 0, 240);
   add(openShopB, interiorMaterial('shop', { atlas: shopAtlas, glass: false, mid: midAtlas }), true, false, 'shop-open', 0, 240);
   add(tileB, std({ map: peranakanTiles(), roughness: 0.25 }), false, false, 'tiles', 90, 128);

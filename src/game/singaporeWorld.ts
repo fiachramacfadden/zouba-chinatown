@@ -1163,7 +1163,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         data.roads,
         streetGround,
         { asphaltDiff, asphaltNor, asphaltRough },
-        (x, z) => insideBuilding(x, z, 0)
+        (x, z) => insideBuilding(x, z, 0),
+        data.busStops.map(([bx, bz]) => [bx, bz] as [number, number])
       );
       streetOnCarriageway = street.onCarriageway;
       // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb

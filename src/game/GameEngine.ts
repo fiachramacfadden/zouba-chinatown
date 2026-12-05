@@ -61,11 +61,13 @@ const SHAKE_MS = 1800;
 const SHAKE_RANGE = 2.2;
 
 
-// Tropical midday: strong, slightly warm sun; IBL from the sky carries most of the fill.
-const DAY_SUN = 4.8;
+// Tropical midday: strong, slightly warm sun; IBL from the sky carries most of the fill. With the sun
+// high and pale walls and paving all around, shade in Singapore is bright: shaded whites sit at roughly
+// 60-65% of sunlit ones on screen (Street View), hence the strong warm-neutral fill.
+const DAY_SUN = 4.3;
 const DAY_SUN_COLOR = '#fff2df';
-const DAY_ENV = 0.6;
-const DAY_HEMI = 0.18;
+const DAY_ENV = 1.4;
+const DAY_HEMI = 0.45;
 const DAY_HEMI_SKY = '#e6e9ea';
 const DAY_HEMI_GROUND = '#b49a7a';
 
@@ -327,6 +329,11 @@ export class GameEngine {
   private tilesCalibStart = 0;
   private lastCalibAttempt = 0;
   private tilesLoadedFlag = false;
+  /** loaded tile scenes, and those still to be tested against the clip mask (see cullClippedTiles) */
+  private tileScenes = new Set<THREE.Object3D>();
+  private tileCullQueue: THREE.Object3D[] = [];
+  private tileMaskVersion = -1;
+  private tileCullStats = { tested: 0, hidden: 0 };
   private tileRaycaster = new THREE.Raycaster();
   private cooks: THREE.Object3D[] = [];
   private life!: PeopleLife;
@@ -419,6 +426,7 @@ export class GameEngine {
   /** Static shadow casters under ~1.2 m radius: switched off while driving. */
   private smallCasters: THREE.Mesh[] | null = null;
   private smallCastersOff = false;
+  private smallCastersTier = false;
 
   private collectSmallCasters(excluded: Set<THREE.Object3D>) {
     const out: THREE.Mesh[] = [];
@@ -463,6 +471,17 @@ export class GameEngine {
       sh.map?.dispose();
       (sh as any).map = null;
     }
+    const cam = sh.camera;
+    if (cam.right !== t.shadowHalf) {
+      cam.left = cam.bottom = -t.shadowHalf;
+      cam.right = cam.top = t.shadowHalf;
+      cam.updateProjectionMatrix();
+    }
+    this.perf.shadowEvery = t.shadowEvery;
+    this.perf.tilesEvery = t.tilesEvery;
+    this.smallCastersTier = t.smallCastersOff;
+    const shop = this.scene.getObjectByName('shophouses');
+    if (shop) shop.userData.lodScale = t.detailScale;
     this.renderer.shadowMap.needsUpdate = true;
     if (this.tiles) {
       this.tiles.errorTarget = t.tilesErrorTarget;
@@ -621,6 +640,15 @@ export class GameEngine {
         });
         this.tilesLoadedFlag = true;
       });
+      // Tiles whose every pixel the clip mask discards cost draw calls for nothing: test each new tile
+      // (a few per frame, see cullClippedTiles) and hide its meshes if the shader would drop them all.
+      tiles.addEventListener('load-model', (e: any) => {
+        this.tileScenes.add(e.scene);
+        this.tileCullQueue.push(e.scene);
+      });
+      tiles.addEventListener('dispose-model', (e: any) => {
+        this.tileScenes.delete(e.scene);
+      });
       // Fires whenever the queue for the current view drains: the street around the camera is in.
       tiles.addEventListener('tiles-load-end', () => {
         if (((tiles as any).stats?.loaded ?? 0) >= 150) this.markLoaded('tiles');
@@ -631,6 +659,65 @@ export class GameEngine {
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
       this.markLoaded('tiles');
+    }
+  }
+
+  /**
+   * Hide tile meshes that the clip mask discards entirely. A mesh is hidden only if, at every mask
+   * texel under its world AABB (and each texel's neighbours, to cover the linear filtering), the
+   * patchTileMaterial discard rule holds at the AABB's top height; the rules are all "below a height",
+   * so that implies every fragment is discarded. Re-run for every tile whenever the mask changes.
+   */
+  private cullClippedTiles() {
+    const city = this.city;
+    const tiles = this.tiles;
+    if (!city || !tiles) return;
+    const mask = city.maskTexture;
+    if (mask.version !== this.tileMaskVersion) {
+      this.tileMaskVersion = mask.version;
+      this.tileCullQueue = [...this.tileScenes];
+    }
+    if (!this.tileCullQueue.length || mask.version < 2) return; // version 1 is the empty placeholder mask
+    const data = mask.image.data as Uint8Array;
+    const R = mask.image.width;
+    const mb = city.maskBounds;
+    const groupMW = tiles.group.matrixWorld;
+    const box = new THREE.Box3();
+    const m4 = new THREE.Matrix4();
+    const clippedAt = (i: number, h: number) => {
+      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255, a = data[i + 3] / 255;
+      return (
+        (g > 0.85 && h < 40.0) || (g > 0.5 && h < 16.0) || (g > 0.2 && h < 8.0) || (r > 0.75 && h < 3.2) || (r > 0.25 && h < 6.0) ||
+        (b > 0.5 && h < 0.7) || (a < 0.75 && (h < 52.0 || a > 0.25)) || h < 0.25
+      );
+    };
+    const allClipped = (bb: THREE.Box3) => {
+      const h = bb.max.y;
+      const px0 = Math.floor(((bb.min.x - mb.minX) / mb.size) * R) - 1, px1 = Math.ceil(((bb.max.x - mb.minX) / mb.size) * R) + 1;
+      const py0 = Math.floor(((bb.min.z - mb.minZ) / mb.size) * R) - 1, py1 = Math.ceil(((bb.max.z - mb.minZ) / mb.size) * R) + 1;
+      if (px0 < 0 || py0 < 0 || px1 >= R || py1 >= R) return false; // partly outside the mask: shader keeps it
+      if ((px1 - px0) * (py1 - py0) > 250000) return false; // huge low-detail tile: not worth testing
+      for (let py = py0; py <= py1; py++)
+        for (let px = px0; px <= px1; px++) if (!clippedAt((py * R + px) * 4, h)) return false;
+      return true;
+    };
+    for (let n = 0; n < 24 && this.tileCullQueue.length; n++) {
+      const scene = this.tileCullQueue.pop()!;
+      if (!this.tileScenes.has(scene)) continue;
+      scene.updateMatrixWorld(true);
+      // tile scenes may not be parented to the tiles group yet: resolve their world matrix through it
+      const viaGroup = scene.parent !== tiles.group;
+      scene.traverse((obj: any) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        m4.copy(obj.matrixWorld);
+        if (viaGroup) m4.premultiply(groupMW);
+        box.copy(obj.geometry.boundingBox).applyMatrix4(m4);
+        const hide = allClipped(box);
+        this.tileCullStats.tested++;
+        if (hide) this.tileCullStats.hidden++;
+        obj.visible = !hide;
+      });
     }
   }
 
@@ -666,9 +753,9 @@ export class GameEngine {
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
                 float h = vZbWorld.y;
-                // A (replaced / cleared ground) only clips below 52 m: everything rebuilt is lower, so
-                // a tower overhanging its footprint pad keeps an intact crown instead of a torn one
-                if ((mk.g > 0.85 && h < 40.0) || (mk.g > 0.5 && h < 16.0) || (mk.g > 0.2 && h < 8.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < 6.0) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75 && h < 52.0) || h < 0.25) discard;
+                // A: replaced footprints (grey, ~0.5) clip at every height; cleared ground (black) only
+                // below 52 m, so a tower overhanging its footprint pad keeps an intact crown
+                if ((mk.g > 0.85 && h < 40.0) || (mk.g > 0.5 && h < 16.0) || (mk.g > 0.2 && h < 8.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < 6.0) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75 && (h < 52.0 || mk.a > 0.25)) || h < 0.25) discard;
               }
             }`
         );
@@ -4208,11 +4295,13 @@ export class GameEngine {
     }
     if (this.tiles) {
       // Traversing the Google tileset costs several ms of CPU; while walking, every other frame is plenty.
-      if (driving || this.frameNo % this.perf.tilesEvery === 0) {
+      const tilesEvery = driving ? (this.quality.tier === 'high' ? 1 : 2) : this.perf.tilesEvery;
+      if (this.frameNo % tilesEvery === 0) {
         this.camera.updateMatrixWorld();
         this.tiles.update();
       }
       this.calibrateTiles(now);
+      this.cullClippedTiles();
     }
 
     // Shadow map: re-render every other frame on foot (alternating with the tiles traversal),
@@ -4231,9 +4320,10 @@ export class GameEngine {
     }
 
     // From the car, small props (a few shadow texels each) stop casting: fewer shadow draw calls.
-    if (this.smallCasters && driving !== this.smallCastersOff) {
-      this.smallCastersOff = driving;
-      for (const m of this.smallCasters) m.castShadow = !driving;
+    const castersOff = driving || this.smallCastersTier;
+    if (this.smallCasters && castersOff !== this.smallCastersOff) {
+      this.smallCastersOff = castersOff;
+      for (const m of this.smallCasters) m.castShadow = !castersOff;
     }
 
     this.quality.beginGpu();
