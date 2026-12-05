@@ -30,6 +30,11 @@ browser (Vite + React + three.js)
  ├─ singaporeWorld.ts  street layer from OSM, a walkable Maxwell Food Centre,
  │                     and a world-space mask that clips melted photogrammetry
  │                     roads and the sealed Maxwell roof out of the 3D Tiles
+ ├─ maxwellHall.ts     Maxwell Food Centre rebuilt from reference photos: orange
+ │                     steel trusses, zinc roof with skylights, ~80 stalls with
+ │                     lightbox signs, tables, queues, cooks and seated diners
+ ├─ shophouses.ts      GTA-style Chinatown shophouses drawn on real OSM
+ │                     footprints, replacing the blurry photogrammetry up close
  ├─ chinatownGps.ts    GPS ↔ local metres (origin 1.28098, 103.84452)
  └─ App.tsx + components/  HUD: top-left card, radar, phone, speedometer
         │

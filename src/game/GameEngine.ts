@@ -374,7 +374,7 @@ export class GameEngine {
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
                 float h = vZbWorld.y;
-                if ((mk.g > 0.5 && h < 40.0) || (mk.r > 0.5 && h < 3.2) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.5 && h < 10.0) || h < 0.25) discard;
+                if ((mk.g > 0.5 && h < 40.0) || (mk.r > 0.5 && h < 3.2) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75) || h < 0.25) discard;
               }
             }`
         );

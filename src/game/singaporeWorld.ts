@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall, MaxwellStallConfig } from './maxwellHall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildShophouseLayer } from './shophouses';
 import {
   createHeritagePlaqueTexture,
   createStreetSignTexture,
@@ -551,16 +553,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
     if (Math.abs(lx) < 22.5 && Math.abs(lz) < 44.5) {
-      // Inside Maxwell Food Centre plot: ONLY collide against the 8 stall counter blocks & side retaining ledges!
-      // Left & Right stall banks (with open cross-aisle in the middle |lz| < 2.2 and ends |lz| > 31.5!)
-      for (const t of maxwellTables) {
-        const dx = lx - t.lx, dz = lz - t.lz;
-        if (dx * dx + dz * dz < (0.95 + pad) * (0.95 + pad)) return true;
-      }
-      const inStallZ = (lz > 2.2 && lz < 31.5) || (lz < -2.2 && lz > -31.5);
-      if (inStallZ && Math.abs(lx) > 9.4 - pad && Math.abs(lx) < 15.8 + pad) {
-        return true;
-      }
+      if (isBlockedInMaxwellHall(lx, lz, pad, maxwellTables)) return true;
       // Raised platform side drop-offs where there are no stairs
       if (Math.abs(lz) < 38.5 && lx < -19.5 + pad && lx > -21.2 - pad) {
         return true;
@@ -822,22 +815,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       step.receiveShadow = true;
       mg.add(step);
     }
-    // 3 sets of twin looped stainless-steel stair handrails (exact match to 01_maxwell_front.jpg!)
-    for (const rx of [-8.2, 0, 8.2]) {
-      for (const subX of [-0.22, 0.22]) {
-        const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 4.9, 8), stainlessMat);
-        topRail.rotation.x = Math.PI / 2 - 0.18;
-        topRail.position.set(rx + subX, 1.32, 41.5);
-        mg.add(topRail);
-
-        for (const postZ of [39.4, 41.5, 43.6]) {
-          const postY = 0.88 - ((postZ - 39.2) / 4.8) * 0.76;
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.9, 8), stainlessMat);
-          post.position.set(rx + subX, postY + 0.45, postZ);
-          mg.add(post);
-        }
-      }
-    }
+    buildMaxwellRailings(mg);
 
     // Back SE & Side NE secondary stairs so every side looks grounded & architectural
     for (let st = 0; st < 5; st++) {
@@ -865,189 +843,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const globe = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 12), warmGlobeMat);
       globe.position.set(lx, 0.88 + 3.42, 38.6);
       mg.add(globe);
-    }
-
-    // 3. THREE OPEN-AIR HERITAGE BAYS + RAISED CLERESTORY JACK-ROOFS + STEEL TRUSSES + CEILING FANS!
-    //    (ZERO solid exterior wall blocking entry — you see & walk straight inside!)
-    const bayCenters = [-12.0, 0, 12.0];
-    const bayW = 12.0;
-    const hallLen = 74.0;
-    const eaveY = 5.65;
-    const ridgeRise = 2.25;
-
-    for (const bx of bayCenters) {
-      // A) Main Pitched Roof Slopes (thin architectural roof deck so interior ceiling is high & open!)
-      const slopeLen = Math.hypot(bayW * 0.5 + 0.55, ridgeRise);
-      const slopeAngle = Math.atan2(ridgeRise, bayW * 0.5 + 0.55);
-
-      for (const side of [-1, 1]) {
-        const deck = new THREE.Mesh(
-          new THREE.BoxGeometry(slopeLen, 0.14, hallLen + 1.6),
-          zincRoofMat
-        );
-        deck.position.set(
-          bx + side * (bayW * 0.25 + 0.18),
-          eaveY + ridgeRise * 0.5,
-          0
-        );
-        deck.rotation.z = -side * slopeAngle;
-        deck.castShadow = true;
-        deck.receiveShadow = true;
-        mg.add(deck);
-
-        // White overhanging soffit eave trim
-        const fascia = new THREE.Mesh(
-          new THREE.BoxGeometry(0.14, 0.26, hallLen + 1.7),
-          whiteSoffitMat
-        );
-        fascia.position.set(bx + side * (bayW * 0.5 + 0.45), eaveY - 0.05, 0);
-        mg.add(fascia);
-      }
-
-      // B) Authentic Raised Central Clerestory Ventilation "Jack-Roof" (01_maxwell_front.jpg ridge!)
-      const louverMat = new THREE.MeshStandardMaterial({ color: '#3f3f46', roughness: 0.7 });
-      for (const side of [-1, 1]) {
-        const louverWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, hallLen - 1.0), louverMat);
-        louverWall.position.set(bx + side * 1.45, eaveY + ridgeRise - 0.1, 0);
-        mg.add(louverWall);
-
-        const jackDeck = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, hallLen + 1.2), zincRoofMat);
-        jackDeck.position.set(bx + side * 0.88, eaveY + ridgeRise + 0.56, 0);
-        jackDeck.rotation.z = -side * 0.38;
-        jackDeck.castShadow = true;
-        mg.add(jackDeck);
-      }
-      // White triangular jack-roof front/back end gables
-      for (const gz of [-hallLen * 0.5 - 0.4, hallLen * 0.5 + 0.4]) {
-        const jShape = new THREE.Shape();
-        jShape.moveTo(-1.65, 0);
-        jShape.lineTo(1.65, 0);
-        jShape.lineTo(0, 0.72);
-        jShape.closePath();
-        const jEnd = new THREE.Mesh(new THREE.ShapeGeometry(jShape), whiteSoffitMat);
-        jEnd.position.set(bx, eaveY + ridgeRise + 0.22, gz);
-        if (gz < 0) jEnd.rotation.y = Math.PI;
-        mg.add(jEnd);
-      }
-
-      // C) Terracotta-Ochre Wavy Scalloped Heritage Gable Valance + Round Maxwell Crest at Front & Back!
-      for (const endDir of [1, -1]) {
-        const gz = endDir * (hallLen * 0.5);
-        const valShape = new THREE.Shape();
-        valShape.moveTo(-bayW * 0.5, 0.15);
-        // Scalloped heritage wave along bottom edge (01_maxwell_front.jpg!)
-        valShape.quadraticCurveTo(-bayW * 0.28, -0.45, -bayW * 0.12, 0.05);
-        valShape.quadraticCurveTo(0, 0.38, bayW * 0.12, 0.05);
-        valShape.quadraticCurveTo(bayW * 0.28, -0.45, bayW * 0.5, 0.15);
-        valShape.lineTo(0, ridgeRise);
-        valShape.closePath();
-
-        const valGeo = new THREE.ExtrudeGeometry(valShape, { depth: 0.24, bevelEnabled: false });
-        valGeo.translate(0, 0, -0.12);
-        const valance = new THREE.Mesh(valGeo, ochreWaveTrim);
-        valance.position.set(bx, eaveY - 0.1, gz);
-        mg.add(valance);
-
-        // Cream gable rake bargeboards
-        for (const side of [-1, 1]) {
-          const rake = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.2, 0.22, 0.34), whiteSoffitMat);
-          rake.position.set(bx + side * (bayW * 0.25 + 0.15), eaveY + ridgeRise * 0.5 + 0.06, gz);
-          rake.rotation.z = -side * slopeAngle;
-          mg.add(rake);
-        }
-
-        // Round heritage medallion crest in the gable peak
-        const crestRing = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.3, 20), whiteSoffitMat);
-        crestRing.rotation.x = Math.PI / 2;
-        crestRing.position.set(bx, eaveY + 1.15, gz + endDir * 0.08);
-        mg.add(crestRing);
-        const crestCore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 20), ochreWaveTrim);
-        crestCore.rotation.x = Math.PI / 2;
-        crestCore.position.set(bx, eaveY + 1.15, gz + endDir * 0.09);
-        mg.add(crestCore);
-      }
-
-      // D) Interior Exposed Steel Pratt Roof Trusses + Spinning Ceiling Fans + Linear Warm Market Tubes!
-      for (let tz = -32; tz <= 32; tz += 10.6) {
-        const tieBeam = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.4, 0.14, 0.14), darkTrussSteel);
-        tieBeam.position.set(bx, eaveY - 0.08, tz);
-        mg.add(tieBeam);
-
-        const kingPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, ridgeRise - 0.1, 0.12), darkTrussSteel);
-        kingPost.position.set(bx, eaveY + ridgeRise * 0.5, tz);
-        mg.add(kingPost);
-
-        // Warm linear fluorescent light fixture along truss
-        const tube = new THREE.Mesh(
-          new THREE.BoxGeometry(3.4, 0.06, 0.12),
-          new THREE.MeshStandardMaterial({
-            color: '#fffbeb',
-            emissive: '#fef3c7',
-            emissiveIntensity: 1.6,
-          })
-        );
-        tube.position.set(bx, eaveY - 0.18, tz);
-        mg.add(tube);
-      }
-
-      // Spinning industrial ceiling fans down each aisle!
-      for (let fz = -24; fz <= 24; fz += 16) {
-        const downrod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 8), darkTrussSteel);
-        downrod.position.set(bx, eaveY - 0.42, fz);
-        mg.add(downrod);
-
-        const fanHub = new THREE.Group();
-        fanHub.position.set(bx, eaveY - 0.74, fz);
-        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 12), darkTrussSteel);
-        fanHub.add(motor);
-        for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.02, 0.16), whiteSoffitMat);
-          blade.rotation.y = (b * Math.PI * 2) / 3;
-          blade.position.set(Math.cos(blade.rotation.y) * 0.62, 0, -Math.sin(blade.rotation.y) * 0.62);
-          fanHub.add(blade);
-        }
-        mg.add(fanHub);
-        ceilingFans.push(fanHub);
-      }
-    }
-
-    // Center bay Maxwell Food Centre Heritage Archway Signboard on NW Front Portal!
-    const maxwellPlaque = createHeritagePlaqueTexture(
-      '麦士威熟食中心',
-      'MAXWELL FOOD CENTRE · EST. 1928',
-      '#7c2d12',
-      '#fef3c7'
-    );
-    const frontSign = new THREE.Mesh(
-      new THREE.BoxGeometry(7.2, 0.92, 0.18),
-      new THREE.MeshStandardMaterial({ map: maxwellPlaque, roughness: 0.4 })
-    );
-    frontSign.position.set(0, 4.95, 37.1);
-    mg.add(frontSign);
-
-    // 4. Slender Cream-and-Ochre Heritage Colonnade Pillars (completely open bays!)
-    for (const px of [-18.0, -6.0, 6.0, 18.0]) {
-      for (let pz = -36; pz <= 36; pz += 12) {
-        // Keep central dining concourse unobstructed while framing outer colonnade & stall rows
-        if (Math.abs(px) === 6.0 && Math.abs(pz) < 34) continue;
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.62, 4.85, 0.62), creamPlaster);
-        col.position.set(px, 0.88 + 2.42, pz);
-        col.castShadow = true;
-        col.receiveShadow = true;
-        mg.add(col);
-
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.85, 0.74), ochreWaveTrim);
-        base.position.set(px, 0.88 + 0.42, pz);
-        mg.add(base);
-      }
-    }
-
-    // Warm interior ambient PointLights illuminating the hawker stalls & tables
-    for (const lz of [-20, 0, 22]) {
-      const pl = new THREE.PointLight('#fff4d6', 18, 32, 1.4);
-      pl.position.set(0, 4.9, lz);
-      mg.add(pl);
-      nightLights.push(pl);
     }
 
     // ============================================================================
@@ -1162,287 +957,15 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       },
     ];
 
-    const whiteTileWallMat = new THREE.MeshStandardMaterial({
-      color: '#f1f5f9',
-      roughness: 0.35,
-      metalness: 0.08,
+    buildMaxwellHall(mg, stallConfigs as MaxwellStallConfig[], {
+      ceilingFans,
+      nightLights,
+      steamParticles,
+      hawkerCooks,
+      hawkerDiners,
+      hawkerStanding,
+      maxwellTables,
     });
-    const glassCaseMat = new THREE.MeshPhysicalMaterial({
-      color: '#e0f2fe',
-      transparent: true,
-      opacity: 0.34,
-      roughness: 0.06,
-      metalness: 0.1,
-      clearcoat: 1.0,
-    });
-    const poachedChickenMat = new THREE.MeshStandardMaterial({
-      color: '#f3c668',
-      roughness: 0.28,
-      metalness: 0.05,
-    });
-    const roastDuckMat = new THREE.MeshStandardMaterial({
-      color: '#8c2d19',
-      roughness: 0.22,
-      metalness: 0.1,
-    });
-    const flameMat = new THREE.MeshBasicMaterial({ color: '#f97316' });
-    const wokIronMat = new THREE.MeshStandardMaterial({ color: '#1c1917', metalness: 0.72, roughness: 0.4 });
-    const steamMat = new THREE.MeshBasicMaterial({
-      color: '#f8fafc',
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
-
-    stallConfigs.forEach((sc, sIdx) => {
-      const sg = new THREE.Group();
-      // Place stall counter front at |lx| = 9.8, stall depth 4.8m back to |lx| = 14.6
-      sg.position.set(sc.side * 12.2, 0.88, sc.lz);
-      // Local +Z of sg faces INTO the central concourse!
-      sg.rotation.y = sc.side < 0 ? Math.PI / 2 : -Math.PI / 2;
-      mg.add(sg);
-
-      const stallW = 12.6;
-
-      // Back tiled kitchen wall & side partition walls
-      const backWall = new THREE.Mesh(new THREE.BoxGeometry(stallW, 3.85, 0.22), whiteTileWallMat);
-      backWall.position.set(0, 1.92, -2.2);
-      backWall.castShadow = true;
-      backWall.receiveShadow = true;
-      sg.add(backWall);
-
-      for (const px of [-stallW * 0.5, stallW * 0.5]) {
-        const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.85, 4.6), creamPlaster);
-        partWall.position.set(px, 1.92, 0);
-        sg.add(partWall);
-      }
-
-      // Stainless-steel exhaust hood at back kitchen ceiling
-      const hood = new THREE.Mesh(new THREE.BoxGeometry(stallW - 0.5, 0.75, 1.35), stainlessMat);
-      hood.position.set(0, 3.3, -1.55);
-      sg.add(hood);
-
-      // Front Stainless-Steel Prep & Ordering Counter (at local z = +1.95 -> |lx| = 10.25!)
-      const counterBase = new THREE.Mesh(new THREE.BoxGeometry(stallW - 0.25, 0.98, 0.95), stainlessMat);
-      counterBase.position.set(0, 0.49, 1.9);
-      counterBase.castShadow = true;
-      counterBase.receiveShadow = true;
-      sg.add(counterBase);
-
-      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(stallW - 0.15, 0.07, 1.08), stainlessMat);
-      counterTop.position.set(0, 1.01, 1.9);
-      sg.add(counterTop);
-
-      // Backlit Overhead Hawker Signboard + Menu Strip (at local y = 3.22, z = +2.22!)
-      const signTex = createHawkerSignboardTexture(sc);
-      const signBox = new THREE.Mesh(
-        new THREE.BoxGeometry(stallW - 0.25, 1.18, 0.22),
-        new THREE.MeshStandardMaterial({
-          map: signTex,
-          emissive: '#ffffff',
-          emissiveMap: signTex,
-          emissiveIntensity: 0.48,
-          roughness: 0.28,
-        })
-      );
-      signBox.position.set(0, 3.28, 2.18);
-      sg.add(signBox);
-
-      // Glass Food Display Showcase on left half of front counter!
-      const caseFrame = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.15, 0.78), glassCaseMat);
-      caseFrame.position.set(-2.6, 1.62, 1.92);
-      sg.add(caseFrame);
-
-      const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.9, 8), stainlessMat);
-      topBar.rotation.z = Math.PI / 2;
-      topBar.position.set(-2.6, 2.02, 1.92);
-      sg.add(topBar);
-
-      if (sc.showcaseKind === 'poached_chicken' || sc.showcaseKind === 'roast_duck') {
-        const birdMat = sc.showcaseKind === 'poached_chicken' ? poachedChickenMat : roastDuckMat;
-        for (let b = 0; b < 6; b++) {
-          const bx = -4.1 + b * 0.58;
-          const bird = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.22, 8, 10), birdMat);
-          bird.position.set(bx, 1.72, 1.92);
-          sg.add(bird);
-          const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), stainlessMat);
-          hook.position.set(bx, 1.94, 1.92);
-          sg.add(hook);
-        }
-      } else if (sc.showcaseKind === 'kopi_pots') {
-        const brassMat = new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.82, roughness: 0.22 });
-        for (let p = 0; p < 4; p++) {
-          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.44, 12), p % 2 === 0 ? stainlessMat : brassMat);
-          pot.position.set(-3.8 + p * 0.75, 1.26, 1.92);
-          sg.add(pot);
-        }
-      } else if (sc.showcaseKind === 'coconuts') {
-        const cocoMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.65 });
-        for (let c = 0; c < 8; c++) {
-          const coco = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), cocoMat);
-          coco.position.set(-4.1 + (c % 4) * 0.55, 1.18 + Math.floor(c / 4) * 0.24, 1.92);
-          sg.add(coco);
-        }
-      } else {
-        // Stainless soup stockpots & trays of golden fritters
-        for (let p = 0; p < 3; p++) {
-          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.24, 0.36, 14), stainlessMat);
-          pot.position.set(-3.8 + p * 1.1, 1.22, 1.92);
-          sg.add(pot);
-        }
-      }
-
-      // Wooden Butcher Block + Stacked Melamine Bowls + Sizzling Wok Range on right half of counter!
-      const chopBlock = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.26, 0.26, 0.12, 14),
-        new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.75 })
-      );
-      chopBlock.position.set(0.6, 1.1, 1.88);
-      sg.add(chopBlock);
-
-      // Glowing gas burner + cast-iron wok right in front of the cook!
-      const burnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 16), flameMat);
-      burnerRing.rotation.x = Math.PI / 2;
-      burnerRing.position.set(2.35, 1.07, 1.65);
-      sg.add(burnerRing);
-
-      const wok = new THREE.Mesh(
-        new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45),
-        wokIronMat
-      );
-      wok.position.set(2.35, 1.28, 1.65);
-      sg.add(wok);
-
-      // Compute exact world-space position of the wok for rising 3D steam plumes & cook spawn!
-      const cookLocalInMaxwellX = sc.side * 12.2 + (sc.side < 0 ? 0.65 : -0.65);
-      const cookLocalInMaxwellZ = sc.lz + (sc.side < 0 ? -2.1 : 2.1);
-      const cookWorld = maxwellLocalToWorldXZ(cookLocalInMaxwellX, cookLocalInMaxwellZ);
-      const cookHeading = MAXWELL_ROT_Y + (sc.side < 0 ? Math.PI / 2 : -Math.PI / 2);
-
-      hawkerCooks.push({
-        x: cookWorld.x,
-        y: 0.88,
-        z: cookWorld.z,
-        heading: cookHeading,
-        female: sc.femaleCook,
-        outfit: sIdx,
-      });
-
-      // Stall assistant beside the cook
-      const asstWorld = maxwellLocalToWorldXZ(cookLocalInMaxwellX, cookLocalInMaxwellZ + (sc.side < 0 ? 1.7 : -1.7));
-      hawkerStanding.push({ x: asstWorld.x, y: 0.88, z: asstWorld.z, heading: cookHeading, female: !sc.femaleCook, outfit: sIdx + 11, talk: true });
-
-      // Customers queueing at the counter (Tian Tian always has the longest line)
-      const qLen = sIdx === 0 ? 7 : 1 + (sIdx % 3);
-      for (let q = 0; q < qLen; q++) {
-        const qx = sc.side * (8.5 - (q > 2 ? 0 : 0)) ;
-        const qz = sc.lz + (sc.side < 0 ? -2.1 : 2.1) + (q * 0.78) * (sc.lz >= 0 ? -1 : 1);
-        const qWorld = maxwellLocalToWorldXZ(qx, qz);
-        hawkerStanding.push({
-          x: qWorld.x,
-          y: 0.88,
-          z: qWorld.z,
-          heading: MAXWELL_ROT_Y + (sc.side < 0 ? -Math.PI / 2 : Math.PI / 2),
-          female: (q + sIdx) % 2 === 0,
-          outfit: sIdx * 5 + q + 20,
-          talk: false,
-        });
-      }
-
-      const wokWorld = maxwellLocalToWorldXZ(
-        sc.side * 12.2 + (sc.side < 0 ? 1.65 : -1.65),
-        sc.lz + (sc.side < 0 ? -2.35 : 2.35)
-      );
-      for (let st = 0; st < 3; st++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.22 + st * 0.07, 8, 8), steamMat);
-        const origin = new THREE.Vector3(wokWorld.x, 2.08, wokWorld.z);
-        puff.position.copy(origin);
-        scene.add(puff);
-        steamParticles.push({
-          mesh: puff,
-          origin,
-          phase: sIdx * 1.3 + st * 2.1,
-          speed: 0.75 + st * 0.18,
-        });
-      }
-    });
-
-    // ============================================================================
-    // 6. ROUND SINGAPORE HAWKER TABLES, FIXED STOOLS, PLATED DISHES & SEATED DINERS!
-    // ============================================================================
-    const tableMat = new THREE.MeshStandardMaterial({ color: '#e8762a', roughness: 0.4 });
-    const stoolMat = new THREE.MeshStandardMaterial({ color: '#f2c230', roughness: 0.45 });
-    const plateWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25 });
-    const kopiCupMat = new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.3 });
-    const chiliDishMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
-
-    let dinerCount = 0;
-    for (let rowZ = -29.4; rowZ <= 29.5; rowZ += 4.2) {
-      if (Math.abs(rowZ) < 2.5) continue; // Keep center cross-aisle open
-      for (const tx of [-6.3, -2.4, 2.4, 6.3]) {
-        maxwellTables.push({ lx: tx, lz: rowZ });
-        const tg = new THREE.Group();
-        tg.position.set(tx, 0.88, rowZ);
-        mg.add(tg);
-
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.06, 18), tableMat);
-        top.position.y = 0.76;
-        top.castShadow = true;
-        top.receiveShadow = true;
-        tg.add(top);
-
-        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.75, 10), stainlessMat);
-        ped.position.y = 0.375;
-        tg.add(ped);
-
-        // Plated Hainanese Chicken Rice / Laksa Bowl + Green Kopi Cup + Tissue Packet on tabletop!
-        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.03, 12), plateWhiteMat);
-        plate.position.set(0.24, 0.805, 0.18);
-        tg.add(plate);
-        const riceMound = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), whiteSoffitMat);
-        riceMound.scale.y = 0.55;
-        riceMound.position.set(0.24, 0.83, 0.18);
-        tg.add(riceMound);
-
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.1, 10), kopiCupMat);
-        cup.position.set(-0.22, 0.84, -0.2);
-        tg.add(cup);
-
-        const tissue = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.07), chiliDishMat);
-        tissue.position.set(-0.18, 0.805, 0.24);
-        tg.add(tissue);
-
-        // 4 Fixed Round Hawker Stools around each table
-        for (let s = 0; s < 4; s++) {
-          const ang = (s * Math.PI) / 2 + 0.4;
-          const sx = Math.cos(ang) * 1.06;
-          const sz = Math.sin(ang) * 1.06;
-          const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 14), stoolMat);
-          stoolTop.position.set(sx, 0.48, sz);
-          stoolTop.castShadow = true;
-          tg.add(stoolTop);
-          const stoolLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.48, 8), stainlessMat);
-          stoolLeg.position.set(sx, 0.24, sz);
-          tg.add(stoolLeg);
-
-          // Populate 10 lively seated diners across the front & mid tables!
-          const seatHash = Math.abs(Math.sin(rowZ * 12.9898 + tx * 78.233 + s * 37.719) * 43758.5453) % 1;
-          if (dinerCount < 36 && seatHash < 0.42) {
-            const dWorld = maxwellLocalToWorldXZ(tx + sx, rowZ + sz);
-            const faceCenterYaw = MAXWELL_ROT_Y + Math.atan2(-sx, -sz);
-            hawkerDiners.push({
-              x: dWorld.x,
-              y: 0.88,
-              z: dWorld.z,
-              heading: faceCenterYaw,
-              female: dinerCount % 2 === 1,
-              outfit: dinerCount + 2,
-            });
-            dinerCount++;
-          }
-        }
-      }
-    }
   }
 
   // ============================================================================
@@ -1562,6 +1085,28 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           paintPoly(ctxA, heroObj.p, 2.0);
           registerBuildingPoly(heroObj.p);
         }
+      }
+
+      // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
+      // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
+      const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
+      const { replaced } = buildShophouseLayer(scene, data.buildings, (cx, cz) => {
+        const m = worldToMaxwellLocalXZ(cx, cz);
+        if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
+        return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
+      });
+      for (const ring of replaced) {
+        if (ring.length < 3) continue;
+        ctxA.fillStyle = '#808080';
+        ctxA.strokeStyle = '#808080';
+        ctxA.lineJoin = 'round';
+        ctxA.lineWidth = 3.5 * 2 * pxPerMeter; // wider than the 3 m white pad so no photogrammetry band survives
+        ctxA.beginPath();
+        ctxA.moveTo(toPxX(ring[0][0]), toPxY(ring[0][1]));
+        for (let i = 1; i < ring.length; i++) ctxA.lineTo(toPxX(ring[i][0]), toPxY(ring[i][1]));
+        ctxA.closePath();
+        ctxA.fill();
+        ctxA.stroke();
       }
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;
