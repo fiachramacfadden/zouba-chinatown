@@ -22,6 +22,8 @@ export interface ActiveInteraction {
   persona?: string;
   colorVocabId?: string;
   forcedVocabId?: string;
+  /** Speaking test (not a lesson): no Continue skip; after maxTries misses (or walking away after a miss) onFail runs. */
+  test?: { maxTries: number; onFail: () => void; title?: string };
 }
 
 interface GtaTopLeftMenuProps {
@@ -89,7 +91,20 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   const vocab: VocabItem = VOCAB_MAP[selectedVocabId] || VOCAB_MAP.nihao;
   const wordState: MasteryState = mastery[vocab.id] || 'unseen';
 
+  const test = interaction.test;
+  const [fails, setFails] = useState(0);
+  const failedOutRef = useRef(false);
+  const failOut = () => {
+    if (failedOutRef.current || !test) return;
+    failedOutRef.current = true;
+    test.onFail();
+  };
+  const closeCard = () => {
+    if (test && fails > 0) failOut();
+    else onClose();
+  };
   const [stage, setStage] = useState<'teach' | 'choice' | 'speak' | 'passed'>(() => {
+    if (test) return 'speak';
     if (wordState === 'unseen') return 'teach';
     const hash = interaction.entityId.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
     return hash % 2 === 0 ? 'choice' : 'speak';
@@ -249,6 +264,11 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
               ? { type: 'banner', text: score >= 90 ? '完美!' : 'PASSED', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
               : { type: 'banner', text: 'TRY AGAIN', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
           );
+          if (!passed && test) {
+            const n = fails + 1;
+            setFails(n);
+            if (n >= test.maxTries) setTimeout(failOut, 1300);
+          }
           if (passed) {
             onMarkWord(
               vocab.id,
@@ -288,7 +308,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
-        onClose();
+        closeCard();
         return;
       }
       if (e.code === 'Space' && !e.repeat && (stage === 'teach' || stage === 'speak')) {
@@ -361,7 +381,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             {interaction.cnName && <span className="font-cn"> · {interaction.cnName}</span>}
           </div>
           <button
-            onClick={onClose}
+            onClick={closeCard}
             className="w-6 h-6 flex items-center justify-center text-white/45 hover:text-white cursor-pointer shrink-0"
             title="Close (Esc)"
             aria-label="Close"
@@ -369,6 +389,19 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {test && (
+          <div className="flex items-center justify-between px-3.5 pt-1.5">
+            <span className="text-[13px] font-bold tracking-wide" style={{ color: KEY_PINK, fontFamily: GTA_DISPLAY }}>
+              {test.title ?? 'SAY IT!'}
+            </span>
+            <span className="flex items-center gap-1" title={`${test.maxTries - fails} tries left`}>
+              {Array.from({ length: test.maxTries }).map((_, i) => (
+                <span key={i} className="w-2.5 h-2.5 rounded-full" style={{ background: i < test.maxTries - fails ? KEY_GREEN : KEY_RED, border: '1px solid #000' }} />
+              ))}
+            </span>
+          </div>
+        )}
 
         {/* Hawker menu: GTA list, white selection bar */}
         {interaction.menuVocabIds && interaction.menuVocabIds.length > 0 && (
@@ -489,7 +522,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
                 >
                   {scorePct}%
                 </span>
-              ) : canSpeak && !isRecording && !isEvaluating ? (
+              ) : canSpeak && !isRecording && !isEvaluating && !test ? (
                 <button onClick={doContinue} className="text-[11.5px] text-white/45 hover:text-white cursor-pointer">
                   Continue ›
                 </button>
@@ -545,7 +578,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
                 <FeedbackLine text={evalResult.feedback} />
               </div>
             )}
-            {showResult && stage !== 'passed' && (
+            {showResult && stage !== 'passed' && !test && (
               <div className="flex justify-end mt-1">
                 <button onClick={doContinue} className="text-[11.5px] text-white/45 hover:text-white cursor-pointer">
                   Continue ›

@@ -24,7 +24,7 @@ export function buildLtaBusStop(
   sx: number,
   sz: number,
   rawName: string
-) {
+): { x: number; z: number; code: string } {
   const info = STOP_INFO[rawName] ?? { code: '05' + String(Math.abs(Math.round(sx * 7 + sz * 3)) % 1000).padStart(3, '0'), name: rawName, services: ['61', '145', '197'] };
 
   // snap to the nearest carriageway edge (ignore footpaths and service lanes)
@@ -218,4 +218,5 @@ export function buildLtaBusStop(
   block(-3.0, -0.95, 0.6, -0.95, 0.2);
   block(-4.9, -0.7, -4.9, -0.7, 0.25);
   block(4.95, 1.1, 4.95, 1.1, 0.08);
+  return { x: ox, z: oz, code: info.code };
 }

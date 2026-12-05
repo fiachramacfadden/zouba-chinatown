@@ -49,7 +49,7 @@ function grime(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number
   }
 }
 
-function makeRoofTiles(): THREE.Texture {
+export function makeRoofTiles(): THREE.Texture {
   // Marseille interlocking clay tiles: 8 x 8 tiles per 3.4 m repeat, two ribs per tile, weathered
   const W = 256, H = 256;
   const cv = document.createElement('canvas');
@@ -327,6 +327,9 @@ const VSIGN_FOR: Record<string, number[]> = {
 
 // ---------------------------------------------------------------- layer
 
+/** Every shop unit placed on the street (front-line midpoint, outward normal, SHOPS index): read by the HUD sign-reading prompt. */
+export const SHOP_SIGNS: { x: number; z: number; nx: number; nz: number; shop: number }[] = [];
+
 export interface ShophouseLayerResult {
   /** cleaned footprints that were replaced (for the tile clip mask) */
   replaced: Ring[];
@@ -353,6 +356,7 @@ export function buildShophouseLayer(
   roads: OsmRoad[] = [],
   extraSolids: Ring[] = []
 ): ShophouseLayerResult {
+  SHOP_SIGNS.length = 0;
   const replaced: Ring[] = [];
   const replacedSrc: Ring[] = [];
   const colliders: Ring[] = [];
@@ -513,7 +517,7 @@ export function buildShophouseLayer(
     const b = buildings[bi];
     if (!b.p || b.p.length < 3) continue;
     const [cx, cz] = b.c;
-    if (Math.hypot(cx, cz) > 380) continue;
+    if (Math.hypot(cx, cz) > 450) continue;
     const h = b.h || 12;
     // Taller buildings stay as the real Google photogrammetry
     // (OSM tags many 3-storey heritage rows at 16.2 m, so allow a little slack for those)
@@ -687,6 +691,7 @@ export function buildShophouseLayer(
         const shop = hasShop ? pickShop(mid[0], mid[1], e.road, useed) : KIND('closed');
         const ci = nUnits > 1 ? pickColour(mid[0], mid[1], useed + 0.5) : bci;
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
+        if (hasShop && shop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop });
         const fcol = facade(ci);
         const entry = SHOPS[shop];
         unitShops.push(hasShop ? shop : -1);

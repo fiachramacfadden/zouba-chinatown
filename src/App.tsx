@@ -14,6 +14,13 @@ import { gameEvents } from './game/gameEvents';
 import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
+import { Bubble, ContextBubble } from './components/ContextBubble';
+import { SHOP_SIGNS } from './game/shophouses';
+import { SHOPS } from './game/shopfrontArt';
+import {
+  CROWD_LAUGH, DIRECTIONS, Direction, haggleCost, haggleQuiz, listenQuiz, MENU_ITEMS, menuQuiz, OVERHEARD, Overheard,
+  RELATIVE_CALL, signFor, signQuiz, SNUB_LINES, STALL_REFUSE, TONE_PAIRS, toneQuiz, WRONG_DISHES,
+} from './game/learning';
 
 const STORAGE_KEY = 'zouba_mastery_v3';
 
@@ -50,6 +57,14 @@ const PASSED: Record<string, { text: string; xp: number }> = {
   qu: { text: '去 qù · Taxi fares unlocked!', xp: 30 },
   zaijian: { text: '再见 zàijiàn · See you soon, Uncle Tan!', xp: 50 },
 };
+
+/** Text messages from friends, in Mandarin only: read them and go there (a hint with pinyin comes later). */
+const SMS = [
+  { from: '表哥 Cousin', text: '快来麦士威！我请你吃鸡饭！', dest: 'maxwell', hint: 'kuài lái Màishìwēi! Come to Maxwell quick, chicken rice is on me!' },
+  { from: '妈妈 Mum', text: '去佛牙寺帮我上香。', dest: 'temple', hint: 'qù Fóyá Sì: go to the Buddha Tooth temple and light incense for me.' },
+  { from: '朋友 Friend', text: '我在宝塔街，你来吗？', dest: 'pagoda', hint: "wǒ zài Bǎotǎ Jiē: I'm on Pagoda Street, coming?" },
+  { from: '老板 Boss', text: '去肉干店买肉干！', dest: 'bakkwa', hint: 'qù ròugān diàn: go to the bak kwa shop and buy some!' },
+];
 
 const PASSENGERS = ['An auntie', 'A schoolboy', 'An uncle', 'A tourist', 'A grandma'];
 
@@ -282,7 +297,7 @@ export default function App() {
   const [progressionMode, setProgressionMode] = useState<'free-roam' | 'speak-unlock'>('speak-unlock');
   // Session-only unlocks so every demo run starts locked (speak 走 to walk).
   const [unlocked, setUnlocked] = useState<Record<string, boolean>>({});
-  const [quiz, setQuiz] = useState<(QuizDef & { onDone: (ok: boolean) => void }) | null>(null);
+  const [quiz, setQuiz] = useState<(QuizDef & { onDone: (ok: boolean, index?: number) => void }) | null>(null);
   const [bonusMoney, setBonusMoney] = useState(0);
   const [nearPerson, setNearPerson] = useState<string | null>(null);
   const shakeHintShownRef = useRef(false);
@@ -334,7 +349,7 @@ export default function App() {
   const handleInteractRef = useRef<(spot: ChinatownSpot) => void>(() => {});
   const handleBlockedRef = useRef<(action: 'walk' | 'run' | 'drive') => void>(() => {});
 
-  const openQuiz = (q: QuizDef, onDone: (ok: boolean) => void) => setQuiz({ ...q, onDone });
+  const openQuiz = (q: QuizDef, onDone: (ok: boolean, index?: number) => void) => setQuiz({ ...q, onDone });
 
   const has = (id: string) => progression.hasBadge(id);
   const busy = () => Boolean(quiz || activeInteraction);
@@ -349,7 +364,7 @@ export default function App() {
   };
 
   const openCarQuiz = (vehicleId: string) => {
-    openQuiz(QUIZZES.car(), (ok) => {
+    openQuiz({ ...QUIZZES.car(), stakes: 'Wrong: the engine stalls · -$5' }, (ok) => {
       if (ok) {
         progression.correct(20);
         markWord('che', 'practiced');
@@ -359,22 +374,44 @@ export default function App() {
         if (progression.awardBadge('che')) learnedRef.current('che');
         else gameEvents.emit({ type: 'banner', text: '车', sub: 'chē · car · You got in!', tone: 'success' });
       } else {
-        progression.wrong();
+        // The car won't start for you: find another one (or come back in 20 s).
+        punishRef.current({
+          speaker: 'The engine',
+          line: { text: '咔…咔…咔……', english: '*cough* *splutter* The engine stalls.' },
+          cost: 5,
+          banner: '熄火',
+          sub: 'xīhuǒ · The engine stalls · try another car',
+          cool: [`car:${vehicleId}`],
+          coolMs: 20000,
+        });
       }
     });
   };
 
+  // Police stop: each wrong answer adds a wanted star and a fine. After three tries they write you a ticket.
+  const policeTriesRef = useRef(0);
   const openPoliceQuiz = () => {
-    const q = QUIZZES.police();
+    const q = { ...QUIZZES.police(), stakes: 'Wrong: +1 wanted star · -$20', timeLimit: 12 };
     openQuiz(q, (ok) => {
       if (ok) {
+        policeTriesRef.current = 0;
         if (q.options[q.correctIndex].hanzi === '对不起') progression.awardBadge('duibuqi');
         progression.correct(25);
         progression.clearStars();
       } else {
-        progression.wrong();
-        gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '你说什么？再说一次！', english: 'What did you say? Say it again!' });
-        setTimeout(() => openPoliceQuizRef.current(), 1600);
+        const n = ++policeTriesRef.current;
+        progression.stars = Math.min(5, progression.stars + 1);
+        gameEvents.emit({ type: 'wanted', stars: progression.stars });
+        progression.punish({ speaker: '警察 Police', line: { text: '你说什么？再说一次！', english: 'What did you say? Say it again!' }, cost: 20, banner: '警察', sub: 'jǐngchá · +1 wanted star' });
+        if (n < 3) setTimeout(() => openPoliceQuizRef.current(), 2200);
+        else {
+          policeTriesRef.current = 0;
+          setTimeout(() => {
+            progression.fine(50, 'TICKET');
+            gameEvents.emit({ type: 'banner', text: 'TICKET', sub: '罚单 fádān · -$50 · the stars stay on you', tone: 'fail' });
+            gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '罚单！回去学中文！', english: 'Ticket! Go and study your Chinese!' });
+          }, 1800);
+        }
       }
     });
   };
@@ -458,16 +495,79 @@ export default function App() {
     setActiveInteraction({ entityId, kind: 'prop', name, cnName: `${item.hanzi} (${item.pinyin})`, vocabIds: [vocabId], forcedVocabId: vocabId });
   };
 
+  // A wrong answer in an errand is not re-asked: the local reacts (walks off, refuses to serve,
+  // charges you), and you have to come back later or find someone else. The lesson itself is kept.
+  const ERRAND_FAIL: Record<string, { cool: string[]; cost: number; sub: string; refuse?: boolean; snub?: string }> = {
+    thanks: { cool: ['spot:npc-master-wu'], cost: 5, sub: 'Master Wu walks off · back in 60s', snub: 'npc-master-wu' },
+    price: { cool: ['spot:npc-bakkwa'], cost: 5, sub: "Uncle Lim won't sell to you · 60s", refuse: true, snub: 'npc-bakkwa' },
+    qu: { cool: ['spot:npc-uncle-tan'], cost: 10, sub: 'The meter was running! Uncle Tan drives off · 60s', snub: 'npc-uncle-tan' },
+    haochi: { cool: ['spot:seat-maxwell', 'spot:stall-tiantian'], cost: 5, sub: 'The auntie takes your plate away · 60s', refuse: true },
+    bye: { cool: ['spot:npc-uncle-tan'], cost: 5, sub: 'Uncle Tan turns his back · 60s', snub: 'npc-uncle-tan' },
+    ask: { cool: [], cost: 5, sub: 'They walk off · ask someone else' },
+  };
   const missionQuizRef = useRef<(make: () => QuizDef, mission: string, speaker: string, onPass: (q: QuizDef) => void) => void>(() => {});
   missionQuizRef.current = (make, mission, speaker, onPass) => {
     const q = make();
+    const f = ERRAND_FAIL[mission];
+    if (f && !q.stakes) q.stakes = `Wrong: ${f.sub.split(' · ')[0].toLowerCase()} · -$${f.cost} · -面子`;
     openQuiz(q, (ok) => {
       if (ok) onPass(q);
       else {
-        progression.missionWrong(mission, speaker);
-        setTimeout(() => missionQuizRef.current(make, mission, speaker, onPass), 1800);
+        const cool = mission === 'ask' ? [`person:${speaker}`] : f?.cool ?? [];
+        punishRef.current({
+          speaker,
+          line: progression.teaseFor(mission),
+          cost: f?.cost ?? 5,
+          banner: '没面子',
+          sub: f?.sub ?? 'Not quite!',
+          cool,
+          snub: mission === 'ask' ? speaker : f?.snub,
+          after: f?.refuse ? () => gameEvents.emit({ type: 'taunt', speaker, ...STALL_REFUSE }) : undefined,
+        });
+        if (mission === 'haochi') engineRef.current?.standUp();
       }
     });
+  };
+
+  // ---------------------------------------------------------------- consequences
+  // Cooldowns: an offended local (spot:/person:), a stall that won't serve you, a stalled car, a sign.
+  const coolRef = useRef(new Map<string, number>());
+  const cool = (key: string, ms = 60000) => coolRef.current.set(key, performance.now() + ms);
+  const coolLeft = (key: string) => Math.max(0, Math.ceil(((coolRef.current.get(key) ?? 0) - performance.now()) / 1000));
+
+  /** A failed test: cost, 面子, the local reacts; repeated failures stack (crowd laughs, then a relative or the police). */
+  type Punish = {
+    speaker: string;
+    line: { text: string; english: string };
+    cost?: number;
+    banner: string;
+    sub: string;
+    cool?: string[];
+    coolMs?: number;
+    snub?: number | string;
+    after?: () => void;
+  };
+  const punishRef = useRef<(o: Punish) => number>(() => 0);
+  punishRef.current = (o) => {
+    const engine = engineRef.current;
+    const lvl = progression.punish({ speaker: o.speaker, line: o.line, cost: o.cost, banner: o.banner, sub: o.sub });
+    (o.cool ?? []).forEach((k) => cool(k, o.coolMs ?? 60000));
+    if (o.snub !== undefined) engine?.learnReact(o.snub, 'snub', 4000);
+    if (o.after) setTimeout(o.after, 1500);
+    if (lvl === 2) {
+      // Public shame: people nearby turn and laugh.
+      const names = engine?.learnCrowdLaugh(16, 3) ?? [];
+      const l = CROWD_LAUGH[Math.floor(Math.random() * CROWD_LAUGH.length)];
+      setTimeout(() => gameEvents.emit({ type: 'taunt', speaker: names[0] ?? 'Passer-by', ...l }), o.after ? 3100 : 1700);
+    } else if (lvl >= 3) {
+      const l = RELATIVE_CALL[Math.floor(Math.random() * RELATIVE_CALL.length)];
+      engine?.learnCrowdLaugh(16, 4);
+      setTimeout(() => {
+        gameEvents.emit({ type: 'taunt', ...l });
+        gameEvents.emit({ type: 'notify', title: `${lvl} fails in a row · wanted ★`, body: 'Word is spreading about your Mandarin. Get one right to break the streak (press B for your badges).', hanzi: '丢脸' });
+      }, o.after ? 3100 : 1700);
+    }
+    return lvl;
   };
 
   /** Start an errand. Returns false if a card or quiz is already open. */
@@ -544,6 +644,14 @@ export default function App() {
   const talkToNpc = (spot: ChinatownSpot) => {
     if (busy()) return;
     const who = short(spot.name);
+    const left = coolLeft(`spot:${spot.id}`);
+    if (left > 0) {
+      engineRef.current?.learnReact(spot.id, 'snub', 2500);
+      const l = SNUB_LINES[left % SNUB_LINES.length];
+      gameEvents.emit({ type: 'taunt', speaker: who, ...l });
+      showSubtitle(`${who} is still offended.`, `Come back in ${left}s, or practise with someone else.`);
+      return;
+    }
     if (!has('nihao')) {
       gameEvents.emit({ type: 'notify', title: `${who} says hi!`, body: 'Learn your first greeting: 你好 nǐ hǎo (hello)', hanzi: '你好' });
       setActiveInteraction({ entityId: spot.id, kind: 'npc', name: spot.name, cnName: spot.cnName, vocabIds: ['nihao'], forcedVocabId: 'nihao', persona: spot.persona });
@@ -557,14 +665,14 @@ export default function App() {
     if (!greetTestedRef.current.has(spot.id)) {
       greetTestedRef.current.add(spot.id);
       engineRef.current?.triggerHandshake(spot.id);
-      openQuiz(QUIZZES.greeting(), (ok) => {
+      openQuiz({ ...QUIZZES.greeting(), stakes: `Wrong: ${who} walks off · -$5 · -面子` }, (ok) => {
         if (ok) {
           progression.correct(20);
           markWord('nihao', 'practiced');
           gameEvents.emit({ type: 'taunt', speaker: who, text: '你好你好！不错嘛！', english: 'Hello hello! Not bad!' });
         } else {
           greetTestedRef.current.delete(spot.id);
-          progression.wrong();
+          punishRef.current({ speaker: who, line: SNUB_LINES[0], cost: 5, banner: '没面子', sub: `${who} is offended · back in 60s`, cool: [`spot:${spot.id}`], snub: spot.id });
         }
       });
       return;
@@ -578,7 +686,7 @@ export default function App() {
     if (busy()) return;
     const driver = spot.driverName || 'The driver';
     teachThen('xiache', `${driver} · In the driver's seat`, () => {
-      openQuiz(QUIZZES.carjack(driver), (ok) => {
+      openQuiz({ ...QUIZZES.carjack(driver), stakes: 'Wrong: they lock the doors and drive off · -$10' }, (ok) => {
         const engine = engineRef.current;
         if (ok) {
           markWord('xiache', 'practiced');
@@ -588,7 +696,7 @@ export default function App() {
           else gameEvents.emit({ type: 'banner', text: '下车', sub: 'xià chē · The driver hops out!  +25 XP', tone: 'success' });
         } else {
           (engine as any)?.refuseCarjack?.(spot.id);
-          progression.missionWrong('carjack', driver);
+          punishRef.current({ speaker: driver, line: progression.teaseFor('carjack'), cost: 10, banner: '没面子', sub: `${driver} locks the doors and drives off` });
         }
       });
     });
@@ -604,6 +712,14 @@ export default function App() {
       engine.resolveHandshake(null);
       return;
     }
+    const left = coolLeft(`person:${who.name}`);
+    if (left > 0) {
+      engine.resolveHandshake(null);
+      engine.learnReact(who.name, 'snub', 2500);
+      gameEvents.emit({ type: 'taunt', speaker: who.name, ...SNUB_LINES[left % SNUB_LINES.length] });
+      showSubtitle(`${who.name} doesn't want to talk to you right now.`, `Try someone else (or wait ${left}s).`);
+      return;
+    }
     if (!progression.handshakeTaught) {
       engine.resolveHandshake(true);
       markWord('woshou', 'practiced');
@@ -617,13 +733,15 @@ export default function App() {
       errandRef.current('ask', who.name);
       return;
     }
-    openQuiz(QUIZZES.handshake(who.name, shakeVariantRef.current++), (ok) => {
+    openQuiz({ ...QUIZZES.handshake(who.name, shakeVariantRef.current++), stakes: 'Wrong: left hanging · -$5 · -面子' }, (ok) => {
       engineRef.current?.resolveHandshake(ok);
       if (ok) {
         markWord('woshou', 'practiced');
         progression.handshakeSuccess(who.name);
         progression.awardBadge('woshou');
-      } else progression.handshakeFail(who.name);
+      } else {
+        punishRef.current({ speaker: who.name, line: progression.teaseFor('handshake'), cost: 5, banner: '没面子', sub: `Left hanging! ${who.name} walks off`, cool: [`person:${who.name}`] });
+      }
     });
   };
 
@@ -642,9 +760,27 @@ export default function App() {
   };
 
   const pedHitRef = useRef<() => void>(() => {});
+  // Hitting people never opens a quiz (no tests while driving): it only adds wanted stars and the police chase.
+  // The 对不起 police quiz runs only when you are BUSTED (stopped and boxed in, or caught on foot).
   pedHitRef.current = () => {
     progression.pedestrianHit();
-    if (!quiz) setTimeout(() => openPoliceQuizRef.current(), 1400);
+  };
+
+  // Police chase BUSTED: the 对不起 quiz decides between a warning (small fine) and an impounded car.
+  const bustedRef = useRef<() => boolean>(() => false);
+  bustedRef.current = () => {
+    if (busy()) return false;
+    const q = QUIZZES.police();
+    openQuiz(q, (ok) => {
+      if (ok) {
+        if (q.options[q.correctIndex].hanzi === '对不起') progression.awardBadge('duibuqi');
+        progression.correct(25);
+      } else {
+        progression.wrong();
+      }
+      engineRef.current?.resolveBusted(ok);
+    });
+    return true;
   };
 
   handleInteractRef.current = (spot: ChinatownSpot) => {
@@ -656,6 +792,16 @@ export default function App() {
     if (busy()) return;
     if (spot.kind === 'vehicle' && spot.occupied) {
       carjackRef.current(spot);
+      return;
+    }
+    if (spot.kind === 'vehicle' && coolLeft(`car:${spot.id}`) > 0) {
+      engineRef.current?.playHorn();
+      showSubtitle('咔…咔… The engine is flooded.', `Try another car, or wait ${coolLeft(`car:${spot.id}`)}s.`);
+      return;
+    }
+    if ((spot.kind === 'stall' || spot.kind === 'seat') && coolLeft(`spot:${spot.id}`) > 0) {
+      gameEvents.emit({ type: 'taunt', speaker: short(spot.name), ...STALL_REFUSE });
+      showSubtitle(`${short(spot.name)} won't serve you.`, `Come back in ${coolLeft(`spot:${spot.id}`)}s.`);
       return;
     }
     if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock') {
@@ -703,7 +849,7 @@ export default function App() {
       entityId: `unlock-${mapId}`,
       kind: action === 'drive' ? 'vehicle' : 'prop',
       name: `Unlock ${item.english}`,
-      cnName: `${item.hanzi} (${item.pinyin})`,
+      cnName: '',
       vocabIds: [mapId],
       forcedVocabId: mapId,
     });
@@ -718,6 +864,7 @@ export default function App() {
       onNpcFirstNear: (spot) => npcNearRef.current(spot),
       onPedestrianHit: () => pedHitRef.current(),
       onHandshakeRequest: (who) => handshakeRef.current(who),
+      onBusted: () => bustedRef.current(),
       onNearPersonChange: (name) => nearPersonRef.current(name),
     });
     engineRef.current = engine;
@@ -866,6 +1013,52 @@ export default function App() {
         if (sp) handleInteractRef.current(sp);
         return sp ? 'ok' : 'no seat';
       },
+      /** Current contextual prompt (world bubble), and pressing its R / G action. */
+      bubble: () => {
+        const c = ctxRef.current;
+        return c ? { id: c.bubble.id, title: c.bubble.title, muted: c.bubble.muted, lines: c.bubble.lines.map((l) => `${l.key} ${l.verb} ${l.hanzi ?? ''} ${l.rest ?? ''}`.trim()), r: Boolean(c.r), g: Boolean(c.g) } : null;
+      },
+      r: () => (ctxRef.current?.r ? (ctxRef.current.r(), 'ok') : 'no r'),
+      g: () => (ctxRef.current?.g ? (ctxRef.current.g(), 'ok') : 'no g'),
+      /** Cooldowns (offended locals, stalls, cars, signs): list, or clear them all. */
+      cools: () => Object.fromEntries([...coolRef.current.keys()].map((k) => [k, coolLeft(k)]).filter(([, v]) => (v as number) > 0)),
+      clearCools: () => {
+        coolRef.current.clear();
+        shoutNextAtRef.current = 0;
+        return 'ok';
+      },
+      /** Fail the open speaking test (as if all tries missed). */
+      failSay: () => {
+        const t = devRef.current.activeInteraction?.test;
+        if (!t) return 'no test';
+        t.onFail();
+        return 'ok';
+      },
+      /** Stand in front of a readable shop sign (optionally of a kind, e.g. 'souvenir'). */
+      sign: (kind?: string, nth = 0) => {
+        const list = SHOP_SIGNS.map((s, k) => ({ s, k })).filter(({ s }) => signFor(s.shop) && (!kind || SHOPS[s.shop].kind === kind));
+        const it = list[nth];
+        if (!it) return 'no sign';
+        const g = localXZToGps(it.s.x + it.s.nx * 2.2, it.s.z + it.s.nz * 2.2);
+        engineRef.current?.teleportToGps(g.lat, g.lng);
+        return `${SHOPS[it.s.shop].kind} ${SHOPS[it.s.shop].cn} #${it.k}`;
+      },
+      /** Start a tone duel with the nearest passer-by. */
+      duel: () => {
+        const c = engineRef.current?.learnPeopleNear(15, 8).find((q) => q.kind !== 'npc' && q.kind !== 'diner');
+        if (!c) return 'nobody near';
+        duelRef.current = { i: c.i, name: c.name, pair: 0, until: performance.now() + 60000 };
+        return c.name;
+      },
+      /** Make the passenger call a direction now: dir('left' | 'right' | 'straight'). */
+      dir: (id: Direction['id'] = 'left') => {
+        forceDirRef.current = id;
+        return 'ok';
+      },
+      /** Send the next text message now. */
+      sms: () => sendSmsRef.current(),
+      smsState: () => (smsRef.current ? { text: smsRef.current.m.text, hinted: smsRef.current.hinted, x: smsRef.current.x, z: smsRef.current.z } : null),
+      dirState: () => ({ call: dirRef.current ? { id: dirRef.current.d.id, practice: dirRef.current.practice } : null, fare: fareRef.current ? { tip: fareRef.current.tip, cut: fareRef.current.cut, wrong: fareRef.current.wrong } : null }),
       /** Simulate F on an occupied traffic car. */
       carjack: (id = 'car-blue-taxi', driverName = 'Ah Seng') => {
         const sp = engineRef.current?.getSpotById(id);
@@ -879,7 +1072,35 @@ export default function App() {
   // ---------------------------------------------------------------- open-world tick
   // Light GTA-style guide: nearest optional activity (never forced), taxi fares, hidden hanzi.
   const lastObjRef = useRef('');
-  const fareRef = useRef<{ dest: (typeof FARE_DESTS)[number]; x: number; z: number; start: number } | null>(null);
+  const seenActsRef = useRef(new Set<string>());
+  const flashRef = useRef<{ text: string; hl?: string; until: number } | null>(null);
+  const fareRef = useRef<{ dest: (typeof FARE_DESTS)[number]; x: number; z: number; start: number; tip: number; cut: number; wrong: number } | null>(null);
+  // Back-seat directions during a fare: 左转 / 右转 / 直走. The first calls are practice (English shown).
+  const dirRef = useRef<{ d: Direction; start: number; h0: number; practice: boolean } | null>(null);
+  const nextDirAtRef = useRef(0);
+  const forceDirRef = useRef<Direction['id'] | null>(null);
+  const dirCallsRef = useRef(0);
+  const dirWinsRef = useRef(0);
+  const smsRef = useRef<{ m: (typeof SMS)[number]; x: number; z: number; start: number; hinted: boolean } | null>(null);
+  const nextSmsAtRef = useRef(performance.now() + 150000);
+  const smsIdxRef = useRef(0);
+  const sendSmsRef = useRef<() => boolean>(() => false);
+  sendSmsRef.current = () => {
+    const t = telRef.current;
+    for (let k = 0; k < SMS.length; k++) {
+      const m = SMS[(smsIdxRef.current + k) % SMS.length];
+      const d = FARE_DESTS.find((f) => f.id === m.dest);
+      const p = d ? fareXZ(d) : null;
+      if (!p || Math.hypot(p.x - t.x, p.z - t.z) < 60) continue;
+      smsIdxRef.current += k + 1;
+      smsRef.current = { m, x: p.x, z: p.z, start: performance.now(), hinted: false };
+      engineRef.current?.playSuccessChime();
+      gameEvents.emit({ type: 'notify', title: `SMS · ${m.from}`, body: `${m.text}  (Can you read it? Go there for a bonus. Pinyin hint in 45 s.)`, hanzi: '短信' });
+      return true;
+    }
+    return false;
+  };
+  const [dirCall, setDirCall] = useState<{ d: Direction; practice: boolean; result?: 'ok' | 'bad'; key: number } | null>(null);
   const nextFareAtRef = useRef(0);
   const faresDoneRef = useRef(0);
   const wasDrivingRef = useRef(false);
@@ -893,7 +1114,19 @@ export default function App() {
     );
     if (!options.length) return false;
     const o = options[Math.floor(Math.random() * options.length)];
-    fareRef.current = { dest: o.d, x: o.p.x, z: o.p.z, start: performance.now() };
+    fareRef.current = { dest: o.d, x: o.p.x, z: o.p.z, start: performance.now(), tip: 0, cut: 0, wrong: 0 };
+    nextDirAtRef.current = performance.now() + 7000;
+    if (dirCallsRef.current === 0)
+      setTimeout(
+        () =>
+          gameEvents.emit({
+            type: 'notify',
+            title: 'Back-seat directions · 左右',
+            body: '左转 zuǒ zhuǎn = turn left · 右转 yòu zhuǎn = turn right · 直走 zhí zǒu = go straight. Follow them for tips; get them wrong and the fare drops.',
+            hanzi: '左',
+          }),
+        2500
+      );
     const passenger = PASSENGERS[Math.floor(Math.random() * PASSENGERS.length)];
     gameEvents.emit({ type: 'taunt', speaker: `${passenger} waves you down`, text: `${o.d.hanzi}！`, english: `${o.d.pinyin} · To ${o.d.name}, please!` });
     gameEvents.emit({ type: 'notify', title: `Taxi fare · ${o.d.hanzi}`, body: `${o.d.pinyin}: "Go to ${o.d.name}". Drive there for cash! (Get out to cancel.)`, hanzi: '去' });
@@ -914,13 +1147,17 @@ export default function App() {
       const d = Math.hypot(fare.x - t.x, fare.z - t.z);
       if (!t.isDriving) {
         fareRef.current = null;
+        dirRef.current = null;
+        setDirCall(null);
         nextFareAtRef.current = now + 25000;
         gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: '哎呀，我自己走吧！', english: 'Aiya, I will just walk then!' });
       } else if (d < 24) {
         fareRef.current = null;
         faresDoneRef.current++;
         nextFareAtRef.current = now + 20000;
-        const pay = 30 + Math.min(faresDoneRef.current, 5) * 5;
+        dirRef.current = null;
+        setDirCall(null);
+        const pay = Math.max(5, 30 + Math.min(faresDoneRef.current, 5) * 5 + fare.tip - fare.cut);
         engine.playSuccessChime();
         progression.reward(pay, 'FARE');
         progression.addXp(15);
@@ -928,7 +1165,63 @@ export default function App() {
         gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: '谢谢司机！开得真好！', english: 'Thank you, driver! Great driving!' });
       } else if (now - fare.start > 150000) {
         fareRef.current = null;
+        dirRef.current = null;
+        setDirCall(null);
         nextFareAtRef.current = now + 20000;
+      } else {
+        // Directions from the back seat.
+        const h = engine.learnCarHeading();
+        const dr = dirRef.current;
+        if (h !== null && !dr && !busy() && (forceDirRef.current || (now > nextDirAtRef.current && t.speedKmh > 8))) {
+          const d = DIRECTIONS.find((x) => x.id === forceDirRef.current) ?? DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
+          forceDirRef.current = null;
+          const practice = dirCallsRef.current < 2;
+          dirCallsRef.current++;
+          dirRef.current = { d, start: now, h0: h, practice };
+          setDirCall({ d, practice, key: now });
+          playMandarinPronunciation(d.hanzi, d.pinyin);
+        } else if (h !== null && dr) {
+          let dh = h - dr.h0;
+          while (dh > Math.PI) dh -= 2 * Math.PI;
+          while (dh < -Math.PI) dh += 2 * Math.PI;
+          const el = now - dr.start;
+          const T = 0.85;
+          let res: 'ok' | 'bad' | null = null;
+          if (dr.d.id === 'left') res = dh > T ? 'ok' : dh < -T ? 'bad' : el > 11000 ? 'bad' : null;
+          else if (dr.d.id === 'right') res = dh < -T ? 'ok' : dh > T ? 'bad' : el > 11000 ? 'bad' : null;
+          else res = Math.abs(dh) > T ? 'bad' : el > 6000 ? 'ok' : null;
+          if (res) {
+            dirRef.current = null;
+            nextDirAtRef.current = now + 10000;
+            setDirCall((c) => (c ? { ...c, result: res! } : c));
+            setTimeout(() => setDirCall((c) => (c && c.result ? null : c)), 1600);
+            if (res === 'ok') {
+              fare.tip += 5;
+              progression.reward(5, 'TIP');
+              gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: '对对对！', english: 'Yes, yes, yes!' });
+              if (!dr.practice && ++dirWinsRef.current >= 2) skillWin('zuoyou', '左右 zuǒ yòu · You follow directions!');
+            } else if (dr.practice) {
+              progression.breakStreak();
+              gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: `不是这边啦！${dr.d.hanzi}！`, english: `Not this way! ${dr.d.pinyin} = ${dr.d.english}!` });
+            } else {
+              fare.wrong++;
+              fare.cut += 10;
+              if (fare.wrong >= 3) {
+                // Three wrong turns: the passenger gets out without paying.
+                fareRef.current = null;
+                setDirCall(null);
+                nextFareAtRef.current = now + 25000;
+                engine.learnStallCar();
+                punishRef.current({ speaker: 'Passenger', line: { text: '停车！我自己下车！不给钱！', english: "Stop! I'm getting out! Not paying!" }, cost: 0, banner: 'NO FARE', sub: 'The passenger jumped out without paying' });
+              } else {
+                progression.breakStreak();
+                progression.loseFace(0.04);
+                gameEvents.emit({ type: 'banner', text: '错了', sub: `cuò le · ${dr.d.hanzi} ${dr.d.pinyin} = ${dr.d.english}  ·  fare -$10`, tone: 'fail' });
+                gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: `错了！我说${dr.d.hanzi}！`, english: `Wrong! I said ${dr.d.english}!` });
+              }
+            }
+          }
+        }
       }
     } else if (t.isDriving && has('qu') && !busy() && now > nextFareAtRef.current && t.speedKmh > 5) {
       nextFareAtRef.current = now + 6000;
@@ -936,7 +1229,48 @@ export default function App() {
     }
     wasDrivingRef.current = t.isDriving;
 
-    // Objective line: a fare if you have one, else the nearest optional activity.
+    // Text messages: read the hanzi, go to the place. No minimap help until the hint arrives.
+    const sms = smsRef.current;
+    if (sms) {
+      const d = Math.hypot(sms.x - t.x, sms.z - t.z);
+      if (d < 25) {
+        smsRef.current = null;
+        nextSmsAtRef.current = now + 150000;
+        const pay = sms.hinted ? 20 : 40;
+        engine.playSuccessChime();
+        progression.reward(pay, 'SMS');
+        progression.addXp(sms.hinted ? 10 : 25);
+        gameEvents.emit({ type: 'banner', text: '到了！', sub: `dào le · You made it${sms.hinted ? '' : ' without the hint'}  +$${pay}`, tone: 'success' });
+        gameEvents.emit({ type: 'taunt', speaker: sms.m.from, text: '你来了！太好了！', english: "You're here! Great!" });
+      } else if (!sms.hinted && now - sms.start > 45000) {
+        sms.hinted = true;
+        gameEvents.emit({ type: 'notify', title: `SMS · ${sms.m.from} (hint)`, body: `${sms.m.text} = ${sms.m.hint} It's on your minimap now.`, hanzi: '短信' });
+      } else if (now - sms.start > 200000) {
+        smsRef.current = null;
+        nextSmsAtRef.current = now + 150000;
+        progression.loseFace(0.04);
+        gameEvents.emit({ type: 'taunt', speaker: sms.m.from, text: '算了，不等你了！', english: "Forget it, I'm not waiting any more!" });
+      }
+    } else if (has('qu') && !busy() && !fareRef.current && now > nextSmsAtRef.current) {
+      nextSmsAtRef.current = now + 30000;
+      sendSmsRef.current();
+    }
+
+    // Tone duels: now and then a passer-by challenges you (on foot, nothing else going on).
+    const duel = duelRef.current;
+    if (duel && now > duel.until) duelRef.current = null;
+    if (!t.isDriving && !duelRef.current && unlocked.zou && !busy() && now > nextDuelAtRef.current) {
+      nextDuelAtRef.current = now + 9000;
+      const c = engine.learnPeopleNear(9, 8).find((q) => q.kind !== 'npc' && q.kind !== 'diner' && q.d > 2.2 && coolLeft(`person:${q.name}`) === 0);
+      if (c && !t.nearest) {
+        duelRef.current = { i: c.i, name: c.name, pair: Math.floor(Math.random() * TONE_PAIRS.length), until: now + 12000 };
+        nextDuelAtRef.current = now + 45000;
+        engine.learnReact(c.i, 'wave', 3000);
+      }
+    }
+
+    // Objective line: only the 走 gate and a live fare stay on screen. Anything newly unlocked is
+    // announced for a few seconds and then fades; everything else is a contextual world prompt.
     let text = '';
     let hl: string | undefined;
     const live = fareRef.current;
@@ -948,23 +1282,22 @@ export default function App() {
       text = `Fare: drive to ${live.dest.name} · ${live.dest.hanzi} (${d} m)`;
       hl = live.dest.hanzi;
     } else {
-      const acts = availableActs();
-      let best: { a: Activity; d: number } | null = null;
-      for (const a of acts) {
-        const p = a.at();
-        if (!p) continue;
-        const d = Math.hypot(p.x - t.x, p.z - t.z);
-        if (!best || d < best.d) best = { a, d };
+      const ids = availableActs().map((a) => a.id);
+      const fresh = ids.filter((id) => !seenActsRef.current.has(id));
+      if (fresh.length) {
+        const first = seenActsRef.current.size === 0;
+        fresh.forEach((id) => seenActsRef.current.add(id));
+        const a = ACTIVITIES.find((x) => x.id === fresh[0]);
+        flashRef.current = first
+          ? { text: 'Explore Chinatown', hl: undefined, until: now + 7000 }
+          : a
+            ? { text: `New: ${a.hanzi} · ${whereOf(a)}`, hl: a.hanzi, until: now + 6000 }
+            : null;
       }
-      if (best) {
-        const m = Math.max(5, Math.round(best.d / 5) * 5);
-        text = `Optional: ${best.a.hanzi} at ${whereOf(best.a)} (${m} m)`;
-        hl = best.a.hanzi;
-      } else if (acts.length) {
-        text = `Optional: ${acts[0].hanzi} · ${whereOf(acts[0])}`;
-        hl = acts[0].hanzi;
-      } else {
-        text = `Free roam · find hidden hanzi (${hanziFound}/${HANZI_COLLECTIBLES.length})${has('qu') ? ' · drive taxi fares' : ''}`;
+      const f = flashRef.current;
+      if (f && now < f.until) {
+        text = f.text;
+        hl = f.hl;
       }
     }
     if (text !== lastObjRef.current) {
@@ -1051,6 +1384,14 @@ export default function App() {
         e.preventDefault();
         setPhoneOpen((o) => !o);
       }
+      if ((e.code === 'KeyR' || e.code === 'KeyG') && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        const c = ctxRef.current;
+        const fn = e.code === 'KeyR' ? c?.r : c?.g;
+        if (fn) {
+          e.preventDefault();
+          fn();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1061,6 +1402,12 @@ export default function App() {
     const item = VOCAB_MAP[vocabId];
     setActiveInteraction(null);
     engine?.playSuccessChime();
+    const test = speechTestRef.current;
+    if (test && inter.entityId === test.entityId) {
+      speechTestRef.current = null;
+      test.onPass();
+      return;
+    }
     const lesson = lessonRef.current;
     if (lesson && inter.entityId === lesson.entityId) {
       // Errand teaching card passed: now test the word in context.
@@ -1161,63 +1508,403 @@ export default function App() {
     await session.connect(learnedWords, telemetry.zoneName);
   };
 
-  // Top-centre invite: the nearest untried thing within ~12 m ("Press E to learn 你好 from Auntie Ling").
-  type Invite = { key: string; hanzi: string; text: string; inReach: boolean; d: number; spotId?: string; onClick: () => void };
-  const inviteBox: { best: Invite | null } = { best: null };
-  if (engineRef.current && !telemetry.isDriving && !quiz && !activeInteraction && unlocked.zou && progressionMode === 'speak-unlock') {
-    const e = engineRef.current;
-    const consider = (c: Invite) => {
-      if (c.d <= 12 && (!inviteBox.best || c.d < inviteBox.best.d)) inviteBox.best = c;
-    };
-    const clickSpot = (id: string) => () => {
-      const sp = e.getSpotById(id);
-      if (sp) handleInteractRef.current(sp);
-    };
-    for (const a of availableActs()) {
-      if (a.key === 'H') {
-        if (nearPerson)
-          consider({
-            key: 'H',
-            hanzi: a.hanzi,
-            d: 1,
-            inReach: true,
-            text: a.id === 'zainali' ? `· ask ${nearPerson} where the bak kwa is` : `· shake hands with ${nearPerson}`,
-            onClick: () => e.requestHandshake(),
-          });
-      } else if (a.id === 'che') {
-        const id = e.nearestVehicleId();
-        const p = id ? e.spotXZ(id) : null;
-        if (id && p) {
-          const d = Math.hypot(p.x - telemetry.x, p.z - telemetry.z);
-          consider({ key: 'F', hanzi: a.hanzi, d, inReach: d < 4.2, spotId: id, text: '· get in the car', onClick: clickSpot(id) });
+  // ---------------------------------------------------------------- street challenges (R / G)
+  // Each one is contextual (it only shows up where it makes sense), teaches on first contact and
+  // tests later. A failed test costs something that fits the scene.
+  const learnedSignsRef = useRef(new Set<string>());
+  const heardRef = useRef<Overheard[]>([]);
+  const lastOverhearTeachRef = useRef(false);
+  const tonePracticedRef = useRef(new Set<number>());
+  const menuTaughtRef = useRef(false);
+  const shoutNextAtRef = useRef(0);
+  const duelRef = useRef<{ i: number; name: string; pair: number; until: number } | null>(null);
+  const nextDuelAtRef = useRef(performance.now() + 60000);
+  const speechTestRef = useRef<{ entityId: string; onPass: () => void } | null>(null);
+  const skillWin = (id: string, text: string, xp = 40) => {
+    if (progression.awardBadge(id)) {
+      engineRef.current?.playSuccessChime();
+      progression.missionPassed(text, xp);
+    }
+  };
+
+  /** Readable shop sign nearest the player (within maxD), skipping ones on cooldown. */
+  const nearestSign = (maxD = 6.5) => {
+    const t = telRef.current;
+    let best: { idx: number; d: number } | null = null;
+    for (let k = 0; k < SHOP_SIGNS.length; k++) {
+      const s = SHOP_SIGNS[k];
+      const d = Math.hypot(s.x - t.x, s.z - t.z);
+      if (d > maxD || (best && d >= best.d)) continue;
+      if (!signFor(s.shop) || coolLeft(`sign:${k}`) > 0) continue;
+      best = { idx: k, d };
+    }
+    return best;
+  };
+
+  const readSignRef = useRef<(idx: number) => void>(() => {});
+  readSignRef.current = (idx) => {
+    const s = SHOP_SIGNS[idx];
+    const f = s && signFor(s.shop);
+    if (!f || busy()) return;
+    const w = f.word;
+    const shopName = f.shop.en ?? f.shop.cn ?? 'Shopkeeper';
+    if (!learnedSignsRef.current.has(w.focus)) {
+      // First time: just teach the character (never punished).
+      learnedSignsRef.current.add(w.focus);
+      cool(`sign:${idx}`, 25000);
+      playMandarinPronunciation(w.focus, w.pinyin);
+      progression.addXp(5);
+      gameEvents.emit({ type: 'banner', text: w.focus, sub: `${w.pinyin} · ${w.english}  ·  new sign word`, tone: 'info' });
+      gameEvents.emit({ type: 'notify', title: `Sign · ${f.shop.cn}`, body: `${w.focus} ${w.pinyin} = ${w.english}. ${w.note} Find another ${w.focus} sign to test yourself.`, hanzi: w.focus });
+      return;
+    }
+    const q = signQuiz(s.shop);
+    if (!q) return;
+    openQuiz(q, (ok) => {
+      cool(`sign:${idx}`, 45000);
+      if (ok) {
+        progression.correct(15);
+        playMandarinPronunciation(w.focus, w.pinyin);
+        gameEvents.emit({ type: 'taunt', speaker: shopName, text: '对！你会看中文！', english: 'Right! You can read Chinese!' });
+        skillWin('kan', '看 kàn · You can read the street!');
+      } else {
+        punishRef.current({
+          speaker: shopName,
+          line: { text: '哈哈，看不懂吧？', english: "Haha, can't read it, eh?" },
+          cost: 5,
+          banner: '看不懂',
+          sub: `kàn bù dǒng · ${w.focus} ${w.pinyin} = ${w.english}`,
+        });
+      }
+    });
+  };
+
+  const haggleRef = useRef<(idx: number) => void>(() => {});
+  haggleRef.current = (idx) => {
+    if (busy()) return;
+    const q = haggleQuiz();
+    gameEvents.emit({ type: 'taunt', speaker: 'Souvenir auntie', text: `磁铁！${q.audio}！`, english: `Fridge magnet! $${q.ask}!` });
+    openQuiz(q, (ok, i) => {
+      cool(`sign:${idx}`, 60000);
+      if (ok) {
+        progression.correct(15);
+        progression.reward(q.ask - q.offer, 'BARGAIN');
+        gameEvents.emit({ type: 'taunt', speaker: 'Souvenir auntie', text: `好啦好啦，${q.options[q.correctIndex].hanzi}！`, english: `Fine, fine, $${q.offer}!` });
+        skillWin('jiangjia', '讲价 jiǎngjià · Haggled like a local!');
+      } else {
+        const paid = i !== undefined && i >= 0 ? haggleCost(q, i) : q.ask;
+        punishRef.current({
+          speaker: 'Souvenir auntie',
+          line: paid > q.ask ? { text: '哇，你要多给？好啊！谢谢老板！', english: 'Wow, you want to pay MORE? Sure! Thanks, boss!' } : { text: `不讲价？好，${q.audio}！`, english: `No haggling? OK, full price!` },
+          cost: Math.max(5, paid - q.offer),
+          banner: '被宰了',
+          sub: `bèi zǎi le · Ripped off! You paid $${paid} (could have paid $${q.offer})`,
+        });
+      }
+    });
+  };
+
+  const menuRef = useRef<(spotId: string) => void>(() => {});
+  menuRef.current = (spotId) => {
+    if (busy()) return;
+    const who = short(engineRef.current?.getSpotById(spotId)?.name ?? 'Hawker');
+    if (!menuTaughtRef.current) {
+      menuTaughtRef.current = true;
+      progression.addXp(5);
+      playMandarinPronunciation(MENU_ITEMS.map((m) => m.hanzi).join('，'));
+      gameEvents.emit({ type: 'banner', text: '菜单', sub: 'càidān · menu', tone: 'info' });
+      gameEvents.emit({ type: 'notify', title: 'Menu · 菜单 càidān', body: MENU_ITEMS.map((m) => `${m.hanzi} ${m.pinyin} ${m.english}`).join(' · ') + '. Next time, order from the menu!', hanzi: '菜' });
+      return;
+    }
+    const q = menuQuiz();
+    openQuiz(q, (ok) => {
+      const want = q.options[q.correctIndex];
+      if (ok) {
+        progression.correct(15);
+        showSubtitle(`${who}: "${want.hanzi}，好！" (${want.pinyin})`, `Served: ${want.english}. +$ and XP`);
+        skillWin('caidan', '菜单 càidān · You read the menu!');
+      } else {
+        const dish = WRONG_DISHES[Math.floor(Math.random() * WRONG_DISHES.length)];
+        const lvl = punishRef.current({
+          speaker: who,
+          line: { text: '你点的嘛！', english: 'You ordered it!' },
+          cost: 4,
+          banner: '点错了',
+          sub: `diǎn cuò le · You got ${dish.english} (${dish.hanzi}). ${want.english} = ${want.hanzi}`,
+        });
+        if (lvl >= 2) {
+          cool(`spot:${spotId}`, 45000);
+          setTimeout(() => gameEvents.emit({ type: 'taunt', speaker: who, ...STALL_REFUSE }), 3200);
         }
-      } else if (a.id === 'nihao') {
-        for (const sp of CHINATOWN_SPOTS) {
-          if (sp.kind !== 'npc') continue;
-          const p = e.spotXZ(sp.id);
+      }
+    });
+  };
+
+  const overhearRef = useRef<(i: number, name: string) => void>(() => {});
+  overhearRef.current = (i, name) => {
+    if (busy()) return;
+    const pkey = `person:${name}`;
+    const unheard = OVERHEARD.filter((o) => !heardRef.current.includes(o));
+    if ((!lastOverhearTeachRef.current || heardRef.current.length < 1) && unheard.length) {
+      // Overhear with subtitles (the lesson).
+      const line = unheard[0];
+      heardRef.current.push(line);
+      lastOverhearTeachRef.current = true;
+      engineRef.current?.learnReact(i, 'laugh', 3000);
+      playMandarinPronunciation(line.cn);
+      showSubtitle(`${name}: "${line.cn}"  ${line.pinyin}`, line.english);
+      progression.ear = Math.min(1, progression.ear + 0.03);
+      progression.emitStats();
+      progression.addXp(5);
+      cool(pkey, 8000);
+      return;
+    }
+    lastOverhearTeachRef.current = false;
+    const line = heardRef.current[Math.floor(Math.random() * heardRef.current.length)];
+    openQuiz(listenQuiz(line), (ok) => {
+      if (ok) {
+        progression.correct(15);
+        progression.ear = Math.min(1, progression.ear + 0.06);
+        progression.emitStats();
+        gameEvents.emit({ type: 'taunt', speaker: name, text: '你也听得懂啊？厉害！', english: 'You understand us too? Impressive!' });
+        skillWin('ting', '听 tīng · You understood the locals!');
+      } else {
+        punishRef.current({
+          speaker: name,
+          line: { text: '你在偷听吗？！', english: 'Are you eavesdropping?!' },
+          cost: 5,
+          banner: '被发现了',
+          sub: `bèi fāxiàn le · Caught snooping! They said "${line.english}"`,
+          cool: [pkey],
+          snub: i,
+        });
+      }
+    });
+  };
+
+  const duelGoRef = useRef<() => void>(() => {});
+  duelGoRef.current = () => {
+    const d = duelRef.current;
+    if (!d || busy()) return;
+    duelRef.current = null;
+    const pair = TONE_PAIRS[d.pair];
+    const practice = !tonePracticedRef.current.has(d.pair);
+    tonePracticedRef.current.add(d.pair);
+    const q = toneQuiz(pair, practice);
+    engineRef.current?.learnReact(d.i, 'laugh', 4000);
+    gameEvents.emit({ type: 'taunt', speaker: d.name, text: '来！比赛！听好了！', english: 'Come on, a duel! Listen carefully!' });
+    openQuiz(q, (ok) => {
+      if (ok) {
+        progression.correct(practice ? 5 : 20);
+        if (!practice) progression.reward(10, 'DUEL');
+        gameEvents.emit({ type: 'taunt', speaker: d.name, text: '哇，你赢了！', english: 'Whoa, you won!' });
+        if (!practice) skillWin('shengdiao', '声调 shēngdiào · Tone duel won!');
+      } else if (practice) {
+        progression.breakStreak();
+        showSubtitle(`It was ${q.said.hanzi} ${q.said.pinyin}: ${q.said.english}.`, 'Practice round, no penalty. The next duel counts!');
+      } else {
+        punishRef.current({
+          speaker: d.name,
+          line: { text: `哈哈！是${q.said.hanzi}，不是那个！`, english: `Haha! It was ${q.said.pinyin}, not that one!` },
+          cost: 5,
+          banner: '输了',
+          sub: `shū le · You lost the duel: it was ${q.said.hanzi} ${q.said.pinyin} (${q.said.english})`,
+          cool: [`person:${d.name}`],
+          coolMs: 30000,
+        });
+      }
+    });
+  };
+
+  /** Shout 你好 out of the car window at a pedestrian (speaking test; 3 tries; first time it is a lesson). */
+  const shoutRef = useRef<(i: number, name: string) => void>(() => {});
+  shoutRef.current = (i, name) => {
+    if (busy()) return;
+    shoutNextAtRef.current = performance.now() + 15000;
+    engineRef.current?.learnStallCar();
+    const wave = () => {
+      engineRef.current?.learnReact(i, 'wave', 3200);
+      gameEvents.emit({ type: 'taunt', speaker: name, text: '你好你好！', english: 'Hello, hello!' });
+    };
+    if (!has('nihao')) {
+      const entityId = 'mission-shout-nihao';
+      lessonRef.current = {
+        entityId,
+        onLearned: () => {
+          markWord('nihao', 'practiced');
+          progression.greetingTaught = true;
+          if (progression.awardBadge('nihao')) learnedRef.current('nihao');
+          wave();
+        },
+      };
+      setActiveInteraction({ entityId, kind: 'prop', name: `${name} · on the pavement`, cnName: '你好 (nǐ hǎo)', vocabIds: ['nihao'], forcedVocabId: 'nihao' });
+      return;
+    }
+    const entityId = `shout-${Date.now()}`;
+    speechTestRef.current = {
+      entityId,
+      onPass: () => {
+        wave();
+        progression.correct(15);
+        progression.reward(10, 'HELLO');
+        skillWin('han', '喊 hǎn · Drive-by hello!');
+      },
+    };
+    setActiveInteraction({
+      entityId,
+      kind: 'prop',
+      name: `${name} · on the pavement`,
+      cnName: 'Shout out of the window',
+      vocabIds: ['nihao'],
+      forcedVocabId: 'nihao',
+      test: {
+        maxTries: 3,
+        title: 'SHOUT 你好 OUT THE WINDOW!',
+        onFail: () => {
+          speechTestRef.current = null;
+          setActiveInteraction(null);
+          punishRef.current({ speaker: name, line: { text: '……你说什么？神经病！', english: '…What did you say? Weirdo!' }, cost: 5, banner: '没面子', sub: `${name} pretends not to hear you`, cool: [`person:${name}`], snub: i });
+        },
+      },
+    });
+  };
+
+  // ---------------------------------------------------------------- contextual world prompt
+  // One prompt at a time, pinned over the person or thing it is about, only when it is relevant.
+  type Ctx = { bubble: Bubble; r?: () => void; g?: () => void };
+  const ctxRef = useRef<Ctx | null>(null);
+  let ctx: Ctx | null = null;
+  const eng = engineRef.current;
+  if (eng && !quiz && !activeInteraction && !phoneOpen && unlocked.zou && progressionMode === 'speak-unlock') {
+    const t = telemetry;
+    const now = performance.now();
+    const actFor = (spotId: string) => availableActs().find((a) => a.spotId === spotId);
+    if (t.isDriving) {
+      if (t.speedKmh < 32 && now > shoutNextAtRef.current) {
+        const ped = eng.learnPeopleNear(15, 8).find((q) => q.d > 2 && coolLeft(`person:${q.name}`) === 0);
+        if (ped) {
+          const g = () => shoutRef.current(ped.i, ped.name);
+          ctx = {
+            bubble: { id: `shout-${ped.i}`, anchor: { person: ped.i }, title: has('nihao') ? 'Drive-by hello' : 'New word', accent: '#ff7eb6', lines: [{ key: 'G', verb: 'Shout', hanzi: '你好!', rest: has('nihao') ? `at ${ped.name}` : '· learn it', onClick: g }] },
+            g,
+          };
+        }
+      }
+    } else {
+      const n = t.nearest;
+      const spot = n ? eng.getSpotById(n.id) : undefined;
+      if (n && spot && !(spot.kind === 'vehicle' && (spot.occupied || nearPerson))) {
+        const p = eng.spotXZ(n.id);
+        const anchor = p ? { x: p.x, y: n.kind === 'vehicle' ? 1.9 : 2.5, z: p.z } : null;
+        const who = short(n.name);
+        const act = actFor(n.id);
+        const open = () => handleInteractRef.current(spot);
+        const left = coolLeft(n.kind === 'vehicle' ? `car:${n.id}` : `spot:${n.id}`);
+        const b: Bubble = { id: `spot-${n.id}`, anchor, lines: [] };
+        let r: (() => void) | undefined;
+        if (left > 0) {
+          b.muted = n.kind === 'vehicle' ? `Engine flooded · try again in ${left}s` : n.kind === 'npc' ? `${who} is offended · back in ${left}s` : `不卖给你！ Won't serve you · ${left}s`;
+          b.title = who;
+        } else if (n.kind === 'vehicle') {
+          b.lines.push({ key: 'F', verb: has('che') ? 'Get in' : 'Learn', hanzi: '车', rest: who, onClick: open });
+        } else if (n.kind === 'stall') {
+          b.title = who;
+          b.lines.push(act ? { key: 'E', verb: 'Order', hanzi: act.hanzi, rest: '· new word', onClick: open } : { key: 'E', verb: 'Order food', onClick: open });
+          if (has('jifan')) {
+            r = () => menuRef.current(n.id);
+            b.lines.push({ key: 'R', verb: menuTaughtRef.current ? 'Order from the menu' : 'Read the menu', hanzi: '菜单', onClick: r });
+          }
+        } else if (n.kind === 'npc') {
+          b.title = who;
+          const learn = !has('nihao') ? '你好' : act?.hanzi;
+          b.lines.push(learn ? { key: 'E', verb: 'Learn', hanzi: learn, rest: `from ${who}`, onClick: open } : { key: 'E', verb: 'Talk to', rest: who, onClick: open });
+        } else if (n.kind === 'seat') {
+          b.lines.push({ key: 'C', verb: 'Sit down and eat', hanzi: act ? act.hanzi : '', onClick: open });
+        } else {
+          b.lines.push({ key: 'E', verb: 'Look at', rest: who, onClick: open });
+        }
+        ctx = { bubble: b, r };
+      }
+      // A kid or auntie challenges you to a tone duel.
+      const duel = duelRef.current;
+      if (!ctx && duel && now < duel.until) {
+        const pair = TONE_PAIRS[duel.pair];
+        ctx = {
+          bubble: { id: `duel-${duel.i}`, anchor: { person: duel.i }, title: `${duel.name}: 来比赛！`, accent: '#5db6e5', lines: [{ key: 'R', verb: 'Tone duel', hanzi: `${pair.a.hanzi} / ${pair.b.hanzi}`, rest: '?', onClick: () => duelGoRef.current() }] },
+          r: () => duelGoRef.current(),
+        };
+      }
+      // Someone right next to you: shake hands / ask the way / eavesdrop.
+      if (!ctx && nearPerson) {
+        const ped = eng.learnPeopleNear(3.2, 1)[0];
+        if (ped) {
+          const left = coolLeft(`person:${ped.name}`);
+          const shake = () => eng.requestHandshake();
+          const b: Bubble = { id: `ped-${ped.i}`, anchor: { person: ped.i }, title: ped.name, lines: [] };
+          let r: (() => void) | undefined;
+          if (left > 0) b.muted = `Not talking to you · ${left}s`;
+          else {
+            if (!has('woshou')) b.lines.push({ key: 'H', verb: 'Learn', hanzi: '握手', rest: '· shake hands', onClick: shake });
+            else if (!has('zainali')) b.lines.push({ key: 'H', verb: 'Ask the way', hanzi: '在哪里', rest: '?', onClick: shake });
+            else b.lines.push({ key: 'H', verb: 'Shake hands', hanzi: '握手', onClick: shake });
+            if (ped.kind === 'chat') {
+              r = () => overhearRef.current(ped.i, ped.name);
+              b.lines.push({ key: 'R', verb: 'Eavesdrop', hanzi: '听', onClick: r });
+            }
+          }
+          ctx = { bubble: b, r };
+        }
+      }
+      // A shop sign you can read (or haggle at the souvenir shop).
+      if (!ctx) {
+        const sg = nearestSign();
+        if (sg) {
+          const s = SHOP_SIGNS[sg.idx];
+          const f = signFor(s.shop)!;
+          const anchor = { x: s.x, y: 4.3, z: s.z };
+          if (SHOPS[s.shop].kind === 'souvenir' && has('duoshaoqian')) {
+            const r = () => haggleRef.current(sg.idx);
+            ctx = { bubble: { id: `sign-${sg.idx}`, anchor, title: 'Souvenir shop', accent: '#7cc576', lines: [{ key: 'R', verb: 'Haggle', hanzi: '讲价', rest: '· fridge magnet', onClick: r }] }, r };
+          } else {
+            const known = learnedSignsRef.current.has(f.word.focus);
+            const r = () => readSignRef.current(sg.idx);
+            ctx = { bubble: { id: `sign-${sg.idx}`, anchor, title: 'Shop sign', accent: '#ffb347', lines: [{ key: 'R', verb: known ? 'Read the sign:' : 'Read the sign', hanzi: known ? `${f.word.focus}?` : f.word.focus, rest: known ? '' : '· new word', onClick: r }] }, r };
+          }
+        }
+      }
+      // People chatting nearby: listen in.
+      if (!ctx) {
+        const chat = eng.learnPeopleNear(7, 6).find((q) => q.kind === 'chat' && coolLeft(`person:${q.name}`) === 0);
+        if (chat) {
+          const r = () => overhearRef.current(chat.i, chat.name);
+          ctx = { bubble: { id: `chat-${chat.i}`, anchor: { person: chat.i }, title: 'Locals chatting', accent: '#5db6e5', lines: [{ key: 'R', verb: 'Eavesdrop', hanzi: '听', rest: '· what are they saying?', onClick: r }] }, r };
+        }
+      }
+      // Walking towards something new: a quieter "walk up" prompt over it.
+      if (!ctx) {
+        let best: { a: Activity; d: number; p: { x: number; z: number } } | null = null;
+        for (const a of availableActs()) {
+          if (a.key === 'H' || a.key === 'Shift') continue;
+          const p = a.at();
           if (!p) continue;
-          const d = Math.hypot(p.x - telemetry.x, p.z - telemetry.z);
-          consider({ key: 'E', hanzi: a.hanzi, d, inReach: telemetry.nearest?.id === sp.id, spotId: sp.id, text: `from ${short(sp.name)}`, onClick: clickSpot(sp.id) });
+          const d = Math.hypot(p.x - t.x, p.z - t.z);
+          if (d < 14 && (!best || d < best.d)) best = { a, d, p };
         }
-      } else if (a.spotId) {
-        const p = e.spotXZ(a.spotId);
-        if (!p) continue;
-        const d = Math.hypot(p.x - telemetry.x, p.z - telemetry.z);
-        const text = a.key === 'C' ? '· sit down and eat' : a.spotId.startsWith('stall') ? `at ${a.who}` : `from ${a.who}`;
-        consider({ key: a.key, hanzi: a.hanzi, d, inReach: telemetry.nearest?.id === a.spotId, spotId: a.spotId, text, onClick: clickSpot(a.spotId) });
+        if (best) {
+          ctx = { bubble: { id: `walkup-${best.a.id}`, anchor: { x: best.p.x, y: 2.6, z: best.p.z }, title: 'Walk up', lines: [{ key: best.a.key, verb: 'Learn', hanzi: best.a.hanzi, rest: `· ${best.a.who}` }] } };
+        }
       }
     }
   }
-  // One prompt at a time: a "walk up" invite yields to a direct action you can take right now.
-  const inv = inviteBox.best && !inviteBox.best.inReach && telemetry.nearest && !telemetry.isDriving ? null : inviteBox.best;
-  const inviteHidesNearest = Boolean(inv && inv.inReach && inv.spotId && telemetry.nearest?.id === inv.spotId);
-  const inviteHidesShake = Boolean(inv && inv.key === 'H');
+  ctxRef.current = ctx;
 
   // Minimap blips for every activity you could start now (hanzi labels; nearest one is bigger).
   const mapBlips: MapBlip[] = [];
   if (engineRef.current) {
     const fare = fareRef.current;
     if (fare) mapBlips.push({ x: fare.x, z: fare.z, label: '$', color: '#7cc576', big: true });
+    const sms = smsRef.current;
+    if (sms?.hinted) mapBlips.push({ x: sms.x, z: sms.z, label: '信', color: '#5db6e5', big: true });
     for (const a of availableActs()) {
       const p = a.at();
       if (p) mapBlips.push({ x: p.x, z: p.z, label: a.hanzi.slice(0, 1), color: '#ff5fa2' });
@@ -1234,6 +1921,9 @@ export default function App() {
       });
       mapBlips[bi].big = true;
     }
+    // Police cars: flashing red/blue blips.
+    const copFlash = Math.floor(Date.now() / 250) % 2 === 0;
+    for (const c of telemetry.police ?? []) mapBlips.push({ x: c.x, z: c.z, label: '警', color: copFlash ? '#ef4444' : '#3b82f6' });
   }
 
   const learnedCount = VOCAB_LIST.filter((v) => isLearned(v.id)).length;
@@ -1261,73 +1951,28 @@ export default function App() {
         />
       ) : (
         <>
-        {/* TOP-CENTRE: GTA help box for the nearby action, under the notification slot */}
-        {(inv || (telemetry.nearest && !telemetry.isDriving) || (nearPerson && !telemetry.isDriving && !quiz)) && (
+        {/* CONTEXT PROMPT: pinned over whoever / whatever you can act on right now */}
+        {ctx && <ContextBubble key={ctx.bubble.id} engine={engineRef.current} bubble={ctx.bubble} />}
+        {dirCall && (
           <div
-            className="fixed left-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-auto"
-            style={{
-              top: 'calc(112px / (var(--hud, 1.35) * 0.9))',
-              transform: 'translateX(-50%)',
-              zoom: 'calc(var(--hud, 1.35) * 0.9)' as unknown as number,
-            }}
+            key={dirCall.key}
+            className="fixed z-50 flex flex-col items-end pointer-events-none select-none"
+            style={{ right: 24, top: '36%', animation: 'vh-pop 220ms ease-out both' }}
           >
-            {inv && (
-              <button
-                onClick={inv.inReach ? inv.onClick : undefined}
-                className="px-4 py-2.5 text-[16px] text-white whitespace-nowrap cursor-pointer hover:bg-black"
-                style={{ background: 'rgba(0,0,0,0.82)', borderRadius: 2, fontFamily: GTA_FONT, borderBottom: `3px solid ${KEY_YELLOW}` }}
-              >
-                {inv.inReach ? 'Press' : 'Walk up and press'} <GtaKey>{inv.key}</GtaKey> to learn{' '}
-                <span className="font-cn font-bold" style={{ color: KEY_YELLOW }}>{inv.hanzi}</span> {inv.text}
-              </button>
-            )}
-            {telemetry.nearest && !telemetry.isDriving && !inviteHidesNearest ? (
-              <button
-                onClick={() => {
-                  const spot = engineRef.current?.getSpotById(telemetry.nearest!.id);
-                  if (spot) handleInteractRef.current(spot);
-                }}
-                className="px-4 py-2.5 text-[16px] text-white whitespace-nowrap cursor-pointer hover:bg-black"
-                style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
-              >
-                Press <GtaKey>{telemetry.nearest.kind === 'seat' ? 'C' : telemetry.nearest.kind === 'vehicle' ? 'F' : 'E'}</GtaKey>
-                {telemetry.nearest.kind === 'vehicle' && (
-                  <>
-                    or <GtaKey>E</GtaKey>
-                  </>
-                )}
-                {telemetry.nearest.kind === 'vehicle' ? (
-                  <>
-                    to get in <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span> ·{' '}
-                    <span className="font-cn font-bold" style={{ color: KEY_YELLOW }}>车</span>
-                  </>
-                ) : telemetry.nearest.kind === 'stall' ? (
-                  <>
-                    to order at <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span>
-                  </>
-                ) : telemetry.nearest.kind === 'npc' ? (
-                  <>
-                    to speak with <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span>
-                  </>
-                ) : telemetry.nearest.kind === 'seat' ? (
-                  <>to sit down</>
-                ) : (
-                  <>
-                    to inspect <span style={{ color: KEY_BLUE }}>{telemetry.nearest.name}</span>
-                  </>
-                )}
-              </button>
-            ) : null}
-            {nearPerson && !telemetry.isDriving && !quiz && !inviteHidesShake && (
-              <button
-                onClick={() => engineRef.current?.requestHandshake()}
-                className="px-4 py-2.5 text-[16px] text-white whitespace-nowrap cursor-pointer hover:bg-black"
-                style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
-              >
-                Press <GtaKey>H</GtaKey> to shake hands with <span style={{ color: KEY_BLUE }}>{nearPerson}</span> ·{' '}
-                <span className="font-cn font-bold" style={{ color: KEY_YELLOW }}>握手</span>
-              </button>
-            )}
+            <div
+              className="px-6 py-2 flex items-baseline gap-3"
+              style={{
+                background: dirCall.result === 'ok' ? 'rgba(34,120,60,0.9)' : dirCall.result === 'bad' ? 'rgba(160,30,30,0.9)' : 'rgba(0,0,0,0.85)',
+                borderRadius: 2,
+              }}
+            >
+              <span className="font-cn font-bold text-white leading-none" style={{ fontSize: 56 }}>{dirCall.d.hanzi}！</span>
+              <span className="text-[22px] font-bold" style={{ color: KEY_YELLOW }}>{dirCall.d.pinyin}</span>
+              {(dirCall.practice || dirCall.result) && <span className="text-[16px] text-white/85">{dirCall.d.english}</span>}
+            </div>
+            <div className="mt-1 text-[12px] text-white/85" style={{ textShadow: '0 1px 3px #000' }}>
+              {dirCall.result === 'ok' ? '对！ +$5 tip' : dirCall.result === 'bad' ? (dirCall.practice ? 'Practice: no penalty' : '错了！ fare -$10') : dirCall.practice ? 'Practice round' : 'Wrong turn = fare -$10 · 3 wrong and they get out'}
+            </div>
           </div>
         )}
         <div
@@ -1400,8 +2045,10 @@ export default function App() {
               className="absolute right-full top-0 mr-3 flex flex-col items-end leading-none whitespace-nowrap"
               style={{ fontFamily: '"Oswald", sans-serif', animation: 'ow-pop 2.2s ease-out both' }}
             >
-              <span className="text-[20px] font-bold text-[#9ff2b0]">+${cashPop.amount}</span>
-              {cashPop.streak >= 2 && <span className="text-[11px] font-bold tracking-wide text-[#ffd23f]">COMBO x{cashPop.streak}</span>}
+              <span className="text-[20px] font-bold" style={{ color: cashPop.amount < 0 ? '#ff6b6b' : '#9ff2b0' }}>
+                {cashPop.amount < 0 ? `-$${-cashPop.amount}` : `+$${cashPop.amount}`}
+              </span>
+              {cashPop.amount > 0 && cashPop.streak >= 2 && <span className="text-[11px] font-bold tracking-wide text-[#ffd23f]">COMBO x{cashPop.streak}</span>}
             </div>
           )}
           <div
@@ -1501,14 +2148,18 @@ export default function App() {
       {quiz && (
         <ChoiceCard
           quiz={quiz}
-          onAnswer={(ok) => {
+          onAnswer={(ok, i) => {
             const done = quiz.onDone;
             setQuiz(null);
-            done(ok);
+            done(ok, i);
           }}
           onClose={() => {
+            const done = quiz.onDone;
+            const staked = Boolean(quiz.stakes && !quiz.stakes.startsWith('Practice'));
             setQuiz(null);
-            engineRef.current?.resolveHandshake(null);
+            // Walking away from a test counts as failing it (no free re-rolls).
+            if (staked) done(false, -1);
+            else engineRef.current?.resolveHandshake(null);
           }}
         />
       )}

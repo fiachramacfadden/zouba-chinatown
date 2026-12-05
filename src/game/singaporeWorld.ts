@@ -5,6 +5,9 @@ import { buildShophouseLayer } from './shophouses';
 import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { buildBuddhaToothTemple } from './buddhaTooth';
+import { buildPlainBuildings } from './plainBuildings';
+
+const PLAIN_RADIUS = 450;
 import {
   createHeritagePlaqueTexture,
   createStreetSignTexture,
@@ -85,6 +88,8 @@ export interface SingaporeCityResult {
   skyscraperMaterials: THREE.MeshStandardMaterial[];
   steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
   trafficPaths: PolylineTrafficPath[];
+  /** Built LTA bus stops (shelter centre), filled once the OSM layer loads. */
+  busStops: { x: number; z: number; code: string }[];
   strollerPaths: PolylineStrollerPath[];
   chatPairs: { x: number; z: number; outfitA: number; outfitB: number }[];
   hawkerCooks: HawkerCookSpawn[];
@@ -727,6 +732,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // ============================================================================
   // 3. LOAD REAL CHINATOWN OSM POLYGONS -> RASTERIZE 3D-TILES MASK + BUILD GTA STREETS!
   // ============================================================================
+  const builtBusStops: { x: number; z: number; code: string }[] = [];
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then((data: ChinatownOsmData) => {
@@ -789,11 +795,33 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
       }
 
+      const isOpenSite = (c: [number, number]) => !(window as any).__zbTune?.noSite && Math.hypot(c[0] - 214.4, c[1] + 27.3) < 3;
+      // N: the bare carriageway, ignoring building outlines. Where a kept real building's wall stands
+      // in the road (the scan and the OSM centre lines disagree by a few metres, e.g. the Fairfield
+      // church on Maxwell Rd) its smeared ground floor is cut to NEAR_ROAD_CLIP_H (R = mid-grey).
+      const { ctx: ctxN } = makeMaskCanvas();
+      ctxN.strokeStyle = '#ffffff';
+      ctxN.lineCap = 'round';
+      ctxN.lineJoin = 'round';
+      for (const road of data.roads) {
+        if (road.p.length < 2 || road.k === 'pedestrian') continue;
+        ctxN.lineWidth = (road.w + ((window as any).__zbTune?.nearW ?? 1.0)) * pxPerMeter;
+        ctxN.beginPath();
+        ctxN.moveTo(toPxX(road.p[0][0]), toPxY(road.p[0][1]));
+        for (let i = 1; i < road.p.length; i++) ctxN.lineTo(toPxX(road.p[i][0]), toPxY(road.p[i][1]));
+        ctxN.stroke();
+      }
+
       // A: the photogrammetry is only cleared along the streets and plazas the player uses
       // (carriageway + 20 m either side). Block interiors, yards and construction sites keep their
       // tiles whole: clipping them at an arbitrary line left sliced trees and cranes floating.
       ctxA.fillStyle = '#ffffff';
       ctxA.fillRect(0, 0, MASK_RES, MASK_RES);
+      // Inside the play area everything that is not a kept tower is cleared (procedural city).
+      ctxA.fillStyle = '#000000';
+      ctxA.beginPath();
+      ctxA.arc(toPxX(0), toPxY(0), PLAIN_RADIUS * pxPerMeter, 0, Math.PI * 2);
+      ctxA.fill();
       ctxA.strokeStyle = '#000000';
       ctxA.lineCap = 'round';
       ctxA.lineJoin = 'round';
@@ -863,6 +891,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         // Maxwell MRT junction block: no real building in the scan, only a pale ground blob.
         // Leave it out of the kept set (and collision) so it reads as open pavement.
         if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) continue;
+        // Neil Rd / Kreta Ayer Rd construction site: the 50 m outline is still an open site in the scan
+        // (cranes, hoarding, overhanging roadside trees), so its tiles get the open-ground treatment.
+        if (isOpenSite(b.c)) {
+          registerBuildingPoly(b.p);
+          continue;
+        }
         // Footprints inside the Buddha Tooth block are covered by the procedural temple
         if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) continue;
 
@@ -927,6 +961,32 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (let i = buildingPolys.length - 1; i >= 0; i--) if (src.has(buildingPolys[i].p)) buildingPolys.splice(i, 1);
         for (const ring of shopLayer.colliders) registerBuildingPoly(ring);
       }
+      // Every other low-rise block in the play area (markets, clan halls, institutional blocks,
+      // podiums) is rebuilt procedurally as well: up close their photogrammetry is a melted shell.
+      // Only towers / slabs over 25 m and the two hero temples keep their Google tiles.
+      const plainSrc = new Set<[number, number][]>();
+      {
+        const shopSrc = new Set(shopLayer.replacedSrc);
+        const keepRings = Object.entries(data.heroes)
+          .filter(([n, hh]) => !n.includes('Maxwell') && hh.p !== buddhaRing)
+          .map(([, hh]) => hh.p);
+        const list = data.buildings.filter((b) => {
+          if (shopSrc.has(b.p) || b.p.length < 3) return false;
+          if ((b.h || 12) > 25) return false;
+          if (Math.hypot(b.c[0], b.c[1]) > PLAIN_RADIUS) return false;
+          const m = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
+          if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return false;
+          if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
+          if (isOpenSite(b.c)) return false;
+          if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
+          if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
+          if (b.n && /mariamman|jamae|masjid|mosque/i.test(b.n)) return false;
+          return true;
+        });
+        for (const b of list) plainSrc.add(b.p);
+        const rings = buildPlainBuildings(scene, list);
+        for (const r of rings) replaced.push(r);
+      }
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -962,7 +1022,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const mTest = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
         if (Math.abs(mTest.lx) < 23 && Math.abs(mTest.lz) < 43) return false;
         if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
+        if (isOpenSite(b.c)) return false;
         if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
+        if (plainSrc.has(b.p)) return false;
         return true;
       });
       // The photogrammetry walls sit up to ~4 m off the OSM outlines and lean, so a tight pad
@@ -1011,13 +1073,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
 
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;
+      const imgN = ctxN.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgG = ctxG.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgT = ctxT.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgB = ctxB.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgA = ctxA.getImageData(0, 0, MASK_RES, MASK_RES).data;
       for (let p = 0; p < MASK_RES * MASK_RES; p++) {
         const i4 = p * 4;
-        maskData[i4] = imgR[i4];
+        maskData[i4] = Math.max(imgR[i4], imgN[i4] >> 1);
         maskData[i4 + 1] = Math.max(imgG[i4], imgT[i4]);
         maskData[i4 + 2] = imgB[i4];
         maskData[i4 + 3] = imgA[i4];
@@ -1367,7 +1430,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
 
       // Real OSM LTA bus stops (shelter, pole sign, BUS box, colliders)
-      for (const [bx, bz, bName] of data.busStops) buildLtaBusStop(scene, colliders, data.roads, bx, bz, bName);
+      for (const [bx, bz, bName] of data.busStops) builtBusStops.push(buildLtaBusStop(scene, colliders, data.roads, bx, bz, bName));
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);
@@ -1388,6 +1451,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     skyscraperMaterials,
     steamParticles,
     trafficPaths,
+    busStops: builtBusStops,
     strollerPaths,
     chatPairs,
     hawkerCooks,

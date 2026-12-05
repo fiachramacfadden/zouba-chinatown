@@ -22,6 +22,16 @@ export interface QuizDef {
   prompt: string;
   options: QuizOption[];
   correctIndex: number;
+  /** Mandarin to play (TTS) when the card opens, with a replay button: listening questions. */
+  audio?: string;
+  /** Show the English meaning on each option instead of the hanzi (e.g. "what did they mean?"). */
+  optionLang?: 'hanzi' | 'english' | 'both';
+  /** A shop sign to show on the card, with the character being asked about highlighted. */
+  sign?: { text: string; focus: string; bg: string; fg: string; en?: string };
+  /** What a wrong answer costs, shown on the card ("Wrong: -$10 · they walk off"). */
+  stakes?: string;
+  /** Seconds before the card counts as a wrong answer (GTA pressure). */
+  timeLimit?: number;
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -243,10 +253,21 @@ export const BADGES: Record<string, Badge> = {
   haochi: { id: 'haochi', hanzi: '好吃', pinyin: 'hǎochī', english: 'delicious', ability: 'Complimenting hawkers' },
   xiache: { id: 'xiache', hanzi: '下车', pinyin: 'xià chē', english: 'get out of the car', ability: 'Taking cars' },
   zaijian: { id: 'zaijian', hanzi: '再见', pinyin: 'zàijiàn', english: 'goodbye', ability: 'Saying goodbye' },
+  // Street skills: earned through the contextual challenges (not needed for Act 1).
+  kan: { id: 'kan', hanzi: '看', pinyin: 'kàn', english: 'read / look', ability: 'Reading shop signs' },
+  ting: { id: 'ting', hanzi: '听', pinyin: 'tīng', english: 'listen', ability: 'Eavesdropping' },
+  han: { id: 'han', hanzi: '喊', pinyin: 'hǎn', english: 'shout', ability: 'Drive-by greetings' },
+  jiangjia: { id: 'jiangjia', hanzi: '讲价', pinyin: 'jiǎngjià', english: 'haggle', ability: 'Haggling' },
+  caidan: { id: 'caidan', hanzi: '菜单', pinyin: 'càidān', english: 'menu', ability: 'Reading menus' },
+  shengdiao: { id: 'shengdiao', hanzi: '声调', pinyin: 'shēngdiào', english: 'tones', ability: 'Tone duels' },
+  zuoyou: { id: 'zuoyou', hanzi: '左右', pinyin: 'zuǒ yòu', english: 'left & right', ability: 'Taxi directions' },
 };
 
-/** Words that make up Act 1. 对不起 (police) is a bonus, so it is not required. */
-export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi');
+/** Street-skill badges: bonus, outside Act 1. */
+export const SKILL_BADGES = ['kan', 'ting', 'han', 'jiangjia', 'caidan', 'shengdiao', 'zuoyou'];
+
+/** Words that make up Act 1. 对不起 (police) and the street skills are bonuses, so they are not required. */
+export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id));
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -269,6 +290,8 @@ class Progression {
   private tauntIdx = 0;
   /** Consecutive passes without a wrong answer (combo). */
   streak = 0;
+  /** Consecutive failed tests: penalties stack (1 = cost, 2 = public shame, 3+ = wanted star). */
+  failStreak = 0;
   bestStreak = 0;
   /** Called on level-up so the engine can apply perks. */
   onLevel: (lvl: (typeof LEVELS)[number]) => void = () => {};
@@ -329,6 +352,7 @@ class Progression {
     this.emitStats();
     this.addXp(xp);
     this.streak++;
+    this.failStreak = 0;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
     this.reward(10 * Math.min(this.streak, 5));
   }
@@ -338,6 +362,37 @@ class Progression {
     if (amount <= 0) return;
     this.money += amount;
     gameEvents.emit({ type: 'cash', amount, streak: this.streak, label });
+  }
+
+  /** Cash penalty with a red "-$10" pop. Never takes you below $0 of earned cash. */
+  fine(amount: number, label?: string) {
+    const a = Math.max(0, Math.min(amount, Math.max(0, this.money + 50)));
+    if (a <= 0) return 0;
+    this.money -= a;
+    gameEvents.emit({ type: 'cash', amount: -a, streak: 0, label });
+    return a;
+  }
+
+  /**
+   * A failed test, with stacking consequences. Returns the fail streak so the caller can add
+   * world reactions (2 = people point and laugh, 3+ = escalation such as a wanted star).
+   */
+  punish(o: { speaker: string; line: { text: string; english: string }; cost?: number; face?: number; banner: string; sub: string }) {
+    this.breakStreak();
+    this.failStreak++;
+    const lvl = this.failStreak;
+    const cost = Math.round((o.cost ?? 5) * (lvl >= 3 ? 2 : lvl === 2 ? 1.5 : 1));
+    this.face = clamp01(this.face - (o.face ?? 0.1) * (lvl >= 2 ? 1.4 : 1));
+    this.qi = clamp01(this.qi - 0.04);
+    this.emitStats();
+    const paid = this.fine(cost, o.banner);
+    gameEvents.emit({ type: 'banner', text: o.banner, sub: `${o.sub}${paid ? `  ·  -$${paid}` : ''}  ·  -面子`, tone: 'fail' });
+    gameEvents.emit({ type: 'taunt', speaker: o.speaker, ...o.line });
+    if (lvl >= 3) {
+      this.stars = Math.min(5, this.stars + 1);
+      gameEvents.emit({ type: 'wanted', stars: this.stars });
+    }
+    return lvl;
   }
 
   /** Any miss breaks the combo. */
@@ -413,6 +468,12 @@ class Progression {
   }
 
   private missionTeaseIdx = 0;
+
+  /** Next funny tease line for a mission (falls back to the handshake teases). */
+  teaseFor(mission: string) {
+    const lines = MISSION_TEASES[mission] ?? HANDSHAKE_TEASES;
+    return lines[this.missionTeaseIdx++ % lines.length];
+  }
 
   /** Wrong answer in a Chinatown errand: a mission-specific tease and -面子 face. */
   missionWrong(mission: string, speaker: string) {

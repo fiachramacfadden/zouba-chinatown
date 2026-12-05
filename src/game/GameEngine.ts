@@ -30,6 +30,9 @@ import {
 } from './singaporeWorld';
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
+import { ChaosSystem, type ChaosPerson } from './chaos';
+import { buildSedan, fleetEntry } from './sedan';
+import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import type { Attire } from './maxwellHall';
 
 const BLOCKED_WORDS = {
@@ -130,6 +133,8 @@ interface PersonEntity {
   lodMeshes?: THREE.Mesh[];
   lodShadow?: boolean;
   animAcc?: number;
+  /** Cartoon knockdown in progress (owned by ChaosSystem). */
+  knock?: ChaosPerson['knock'];
 }
 
 // People LOD (metres from the camera)
@@ -170,6 +175,27 @@ interface AmbientTrafficVehicle {
   driver?: CarDriver;
   /** performance.now() until which the car drives on even with the player near its path. */
   ignorePlayerUntil?: number;
+  /** Fleet taxi (ComfortDelGro, CityCab, ...). */
+  taxi?: boolean;
+  /** Current speed (m/s), eased toward the lane's target so queues form behind stopped buses. */
+  v?: number;
+}
+
+/** SG Bus on the kerb lane: not enterable, solid, calls at the real LTA stops. */
+interface TransitBus {
+  group: THREE.Group;
+  wheels: THREE.Object3D[];
+  path: PolylineTrafficPath;
+  dist: number;
+  v: number;
+  halfLen: number;
+  halfWid: number;
+  type: BusType;
+  /** Stop distance being served / last served, and when the dwell ends. */
+  served: number;
+  dwellUntil: number;
+  /** Lateral pull toward the kerb at stops (m). */
+  side: number;
 }
 
 /** A seated driver model. Pooled drivers hop between the nearest traffic cars; dedicated ones stay with a car. */
@@ -229,6 +255,10 @@ export interface HudTelemetry {
     distance: number;
   } | null;
   vehicles: { id: string; lat: number; lng: number; color: string }[];
+  /** Active police cars (world x/z) for flashing minimap blips. */
+  police?: { x: number; z: number }[];
+  /** Where the police are searching while you are out of sight (minimap circle). */
+  policeSearch?: { x: number; z: number; r: number } | null;
   zoneName: string;
   zoneCn: string;
 }
@@ -244,6 +274,8 @@ export interface GameEngineCallbacks {
   onPedestrianHit?: () => void;
   /** Player pressed H next to someone. The engine waits for resolveHandshake(). */
   onHandshakeRequest?: (who: { name: string; kind: string; id?: string }) => void;
+  /** Police caught the player: run the 对不起 quiz, then call engine.resolveBusted(ok). Return false if busy. */
+  onBusted?: () => boolean;
   /** Nearest person you could shake hands with changed (null = nobody in reach). */
   onNearPersonChange?: (name: string | null) => void;
 }
@@ -320,6 +352,8 @@ export class GameEngine {
   public lastShakeKind: string | null = null;
   private playerShakeUntil = 0;
   private trafficVehicles: AmbientTrafficVehicle[] = [];
+  private transitBuses: TransitBus[] = [];
+  private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
   private makeHumanFn: ((female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
@@ -327,7 +361,7 @@ export class GameEngine {
   private lastDriverAssign = 0;
   /** Claimed traffic cars that still have their driver in the seat, by spot id. */
   private carjacks = new Map<string, { driver: CarDriver; tv: AmbientTrafficVehicle; name: string }>();
-  private exitingDrivers: { d: CarDriver; t0: number; yaw: number; walking: boolean }[] = [];
+  private exitingDrivers: { d: CarDriver; t0: number; yaw: number; walking: boolean; angry?: boolean }[] = [];
   private tauntIdx = 0;
 
   private isSitting = false;
@@ -350,6 +384,11 @@ export class GameEngine {
   private lastBlockedNotice = 0;
   private metNpcIds = new Set<string>();
   private lastPedHit = 0;
+  /** Knockdowns, wanted stars and police pursuits. */
+  private chaos!: ChaosSystem;
+  private camShakeStart = -1e9;
+  private camShakeMs = 1;
+  private camShakeAmp = 0;
   /** Progression perks: multipliers for run speed and car top speed. */
   public runSpeedMul = 1;
   public carSpeedMul = 1;
@@ -494,6 +533,7 @@ export class GameEngine {
     window.addEventListener('mousemove', this.handleMouseMove);
     window.addEventListener('mouseup', this.handleMouseUp);
 
+    this.chaos = this.createChaos();
     (window as any).__zb = this;
     this.animate();
   }
@@ -581,7 +621,7 @@ export class GameEngine {
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
                 float h = vZbWorld.y;
-                if ((mk.g > 0.75 && h < 40.0) || (mk.g > 0.25 && h < 9.0) || (mk.r > 0.5 && h < 3.2) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75) || h < 0.25) discard;
+                if ((mk.g > 0.75 && h < 40.0) || (mk.g > 0.25 && h < 9.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < ${((window as any).__zbTune?.nearH ?? 6).toFixed(1)}) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75) || h < 0.25) discard;
               }
             }`
         );
@@ -1111,13 +1151,23 @@ export class GameEngine {
         return { carGroup, wheels };
       };
 
+      const buildFleetCar = (opts: Parameters<typeof buildSedan>[0]) => {
+        const p = buildSedan(opts);
+        p.group.add(this.makeSoftShadow(2.3, 4.9, 0.7));
+        this.carLods.push({ group: p.group, detail: p.detail, small: p.small, near: [], far: [], level: 0 });
+        return { carGroup: p.group, wheels: p.wheels, taxi: p.taxi };
+      };
+
       for (const inst of this.spots) {
         if (inst.spot.kind !== 'vehicle') continue;
-        const { carGroup, wheels } = buildCarInstance(
-          inst.spot.vehicleColor || '#0284c7',
-          Boolean(inst.spot.isTaxi),
-          inst.spot.plate || 'SHC 8821A'
-        );
+        // Taxi spots are the real fleet saloon (blue i40 for ComfortDelGro); sports cars stay GLB.
+        const { carGroup, wheels } = inst.spot.isTaxi && !inst.spot.isSports
+          ? buildFleetCar({ style: 'sedan', livery: 'cdg', plate: inst.spot.plate || 'SHC 8821A', sign: 'TAXI' })
+          : buildCarInstance(
+            inst.spot.vehicleColor || '#0284c7',
+            Boolean(inst.spot.isTaxi),
+            inst.spot.plate || 'SHC 8821A'
+          );
         carGroup.position.set(inst.position.x, 0.04, inst.position.z);
         carGroup.rotation.y = inst.spot.heading ?? 2.6;
 
@@ -1145,19 +1195,13 @@ export class GameEngine {
         };
       }
 
-      const kindColorMap: Record<PolylineTrafficPath['kind'], { color: string; taxi: boolean }> = {
-        taxi_blue: { color: '#0284c7', taxi: true },
-        taxi_yellow: { color: '#eab308', taxi: true },
-        taxi_red: { color: '#dc2626', taxi: true },
-        sedan_white: { color: '#f8fafc', taxi: false },
-        sedan_silver: { color: '#94a3b8', taxi: false },
-        sedan_black: { color: '#18181b', taxi: false },
-        sedan_navy: { color: '#1e3a8a', taxi: false },
-      };
-
+      // Realistic Singapore mix: fleet taxis and muted saloons / SUVs, the odd exotic.
       this.city.trafficPaths.forEach((tp, idx) => {
-        const spec = kindColorMap[tp.kind];
-        const { carGroup, wheels } = buildCarInstance(spec.color, spec.taxi, `SGX ${3100 + idx * 77}A`);
+        const fe = fleetEntry(idx);
+        const built = fe.opts
+          ? buildFleetCar(fe.opts)
+          : { ...buildCarInstance(fe.color ?? '#c1121f', false, `SLX ${3100 + idx * 77}A`), taxi: false };
+        const { carGroup, wheels } = built;
         const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
         carGroup.position.set(smp.x, 0.04, smp.z);
         carGroup.rotation.y = smp.heading;
@@ -1168,8 +1212,11 @@ export class GameEngine {
           wheels,
           path: tp,
           dist: tp.initialDist,
+          taxi: built.taxi,
         });
       });
+
+      this.spawnBuses();
     } catch (err) {
       console.error('Vehicle load error:', err);
     }
@@ -1427,6 +1474,112 @@ export class GameEngine {
     };
   }
 
+  // ---------------------------------------------------------------- SG Bus public transport
+
+  /**
+   * Four SG Bus services on the kerb (left) lane of South Bridge Rd: Yutong E12 / BYD-style
+   * single-deckers and a double-decker, spaced round the loop with the first one about to pull
+   * into LTA stop 05049 (Maxwell Stn Exit 2) near the start.
+   */
+  private spawnBuses() {
+    const lane = this.city.trafficPaths[0];
+    if (!lane) return;
+    const total = lane.totalLength;
+    const near05049 = stopsAlongLane(lane.points, lane.cumLengths, [{ x: -14.3, z: 3.4, code: '05049' }])[0]?.dist ?? 300;
+    const types: BusType[] = ['single', 'double', 'single', 'single'];
+    const plates = ['SG3093A', 'SG5847E', 'SG3112B', 'SG6034T'];
+    types.forEach((type, i) => {
+      const route = CHINATOWN_ROUTES[i % CHINATOWN_ROUTES.length];
+      const b = buildSgBus(type, route, plates[i]);
+      b.group.add(this.makeSoftShadow(3.2, b.halfLen * 2 + 0.6, 0.75));
+      const dist = (((near05049 - 70 - (i * total) / types.length) % total) + total) % total;
+      const path: PolylineTrafficPath = { ...lane, speed: 8.5, initialDist: dist };
+      const smp = samplePolyline(path.points, path.cumLengths, dist);
+      b.group.position.set(smp.x, 0.04, smp.z);
+      b.group.rotation.y = smp.heading;
+      this.scene.add(b.group);
+      this.transitBuses.push({ group: b.group, wheels: b.wheels, path, dist, v: path.speed, halfLen: b.halfLen, halfWid: b.halfWid, type, served: -1, dwellUntil: 0, side: 0 });
+    });
+  }
+
+  /** Free road (m) ahead of a vehicle in its lane: nearest car or bus in front, bumper to bumper. */
+  private laneGap(points: [number, number][], total: number, dist: number, halfLen: number, self: object) {
+    let gap = Infinity;
+    const check = (o: object, p: [number, number][], d: number, hl: number) => {
+      if (o === self || p !== points) return;
+      const ahead = (((d - dist) % total) + total) % total;
+      if (ahead > 80) return;
+      gap = Math.min(gap, ahead - hl - halfLen);
+    };
+    for (const tv of this.trafficVehicles) check(tv, tv.path.points, tv.dist, 2.4);
+    for (const b of this.transitBuses) check(b, b.path.points, b.dist, b.halfLen);
+    return gap;
+  }
+
+  private updateBuses(dt: number, nowMs: number) {
+    if (!this.transitBuses.length) return;
+    if (!this.busStopDists && this.city.busStops.length) {
+      const lane = this.transitBuses[0].path;
+      this.busStopDists = stopsAlongLane(lane.points, lane.cumLengths, this.city.busStops);
+    }
+    const stops = this.busStopDists ?? [];
+    for (const b of this.transitBuses) {
+      const total = b.path.totalLength;
+      let target = b.path.speed;
+      let pull = 0;
+      // Next stop: the bus halts with its front door at the shelter.
+      for (const st of stops) {
+        const stopAt = st.dist + b.halfLen - 3.2;
+        const ahead = (((stopAt - b.dist) % total) + total) % total;
+        if (st.dist === b.served && (ahead < 4 || ahead > total - 60)) {
+          if (nowMs < b.dwellUntil) {
+            target = 0;
+            pull = 1;
+          } else if (ahead > total - 25) pull = 1; // pulling out
+          continue;
+        }
+        if (ahead > 60) continue;
+        pull = Math.max(pull, ahead < 35 ? 1 : 0);
+        if (ahead < 0.35) {
+          b.served = st.dist;
+          b.dwellUntil = nowMs + 7000;
+          target = 0;
+        } else target = Math.min(target, Math.max(0.7, Math.sqrt(2 * 1.4 * ahead)));
+        break;
+      }
+      // Queue behind traffic and stop for the player.
+      const gap = this.laneGap(b.path.points, total, b.dist, b.halfLen, b);
+      target = Math.min(target, Math.max(0, (gap - 2.5) * 0.9));
+      const look = samplePolyline(b.path.points, b.path.cumLengths, b.dist + b.halfLen + 3.5);
+      const pv = this.activeVehicle?.vehicleState?.group.position ?? this.playerPos;
+      if (Math.hypot(look.x - pv.x, look.z - pv.z) < 4.5) target = 0;
+      const dv = target - b.v;
+      b.v = Math.max(0, b.v + Math.max(-6 * dt, Math.min(1.6 * dt, dv)));
+      b.dist = (b.dist + b.v * dt) % total;
+      b.side += Math.max(-0.6 * dt, Math.min(0.6 * dt, pull * 1.0 - b.side));
+      const smp = samplePolyline(b.path.points, b.path.cumLengths, b.dist);
+      // Kerbside pull-in: local +x is the bus's left (Singapore drives on the left).
+      b.group.position.set(smp.x + Math.cos(smp.heading) * b.side, 0.04, smp.z - Math.sin(smp.heading) * b.side);
+      b.group.rotation.y = smp.heading;
+      for (const w of b.wheels) w.rotation.x -= b.v * dt * 2;
+    }
+  }
+
+  /** Oriented-box hit test against the buses. */
+  private busAt(x: number, z: number, pad: number): boolean {
+    for (const b of this.transitBuses) {
+      const g = b.group;
+      const dx = x - g.position.x;
+      const dz = z - g.position.z;
+      if (dx * dx + dz * dz > (b.halfLen + 3) ** 2) continue;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h);
+      const lz = dx * Math.sin(h) + dz * Math.cos(h);
+      if (Math.abs(lx) < b.halfWid + pad && Math.abs(lz) < b.halfLen + pad) return true;
+    }
+    return false;
+  }
+
   /**
    * GTA-style: any passing taxi or car within reach can be taken. It stops, leaves the
    * traffic loop and becomes a drivable vehicle spot.
@@ -1443,7 +1596,7 @@ export class GameEngine {
     });
     if (best < 0) return null;
     const tv = this.trafficVehicles.splice(best, 1)[0];
-    const isTaxi = tv.path.kind.startsWith('taxi');
+    const isTaxi = tv.taxi ?? tv.path.kind.startsWith('taxi');
     const id = `traffic-car-${Math.round(performance.now())}`;
     const driver = tv.driver;
     let driverName: string | undefined;
@@ -1772,6 +1925,131 @@ export class GameEngine {
     return { ...before, mode, driving: Boolean(this.activeVehicle), exiting: this.exitingDrivers.length, backInTraffic: this.trafficVehicles.includes(tv) };
   }
 
+  // ---------------------------------------------------------------- chaos: knockdowns + police
+
+  private _civCars: THREE.Object3D[] = [];
+  private _civFrame = -1;
+
+  private createChaos() {
+    return new ChaosSystem({
+      scene: this.scene,
+      camera: this.camera,
+      people: () => this.people as unknown as ChaosPerson[],
+      blocked: (x, z, pad) => this.city.isPointBlocked(x, z, pad),
+      player: () => {
+        const vs = this.activeVehicle?.vehicleState;
+        return vs
+          ? { x: vs.group.position.x, z: vs.group.position.z, driving: true, speed: vs.speed, heading: vs.heading }
+          : { x: this.playerPos.x, z: this.playerPos.z, driving: false, speed: this.currentMoveSpeed, heading: this.playerYaw };
+      },
+      civilianCars: () => {
+        if (this._civFrame !== this.frameNo) {
+          this._civFrame = this.frameNo;
+          this._civCars.length = 0;
+          for (const tv of this.trafficVehicles) this._civCars.push(tv.group);
+          for (const inst of this.spots) if (inst.vehicleState && inst !== this.activeVehicle && inst.vehicleState.group.visible) this._civCars.push(inst.vehicleState.group);
+        }
+        return this._civCars;
+      },
+      playerCar: () => this.activeVehicle?.vehicleState?.group ?? null,
+      makeHuman: (female, variant) => this.makeHumanFn?.(female, variant) ?? null,
+      audio: () => {
+        try {
+          if (!this.audioCtx) this.audioCtx = new AudioContext();
+          if (this.audioCtx.state === 'suspended') this.audioCtx.resume().catch(() => undefined);
+          return this.audioCtx;
+        } catch {
+          return null;
+        }
+      },
+      startReact: (p, ms, which) => this.startReact(p as unknown as PersonEntity, ms, which),
+      aimArm: (p, upper, lower, k) => {
+        if (!p.arm) return;
+        p.arm.updateWorldMatrix(true, true);
+        this.aimBoneBlend(p.arm, upper, k);
+        this.aimBoneBlend(p.fore, lower, k);
+      },
+      shake: (amp, ms) => this.shakeCamera(amp, ms),
+      inputPaused: () => this.inputPaused,
+      onBusted: () => this.callbacks.onBusted?.() ?? false,
+      confiscate: (pavement) => this.impoundCar(pavement),
+    });
+  }
+
+  public shakeCamera(amp: number, ms: number) {
+    this.camShakeStart = performance.now();
+    this.camShakeMs = Math.max(1, ms);
+    this.camShakeAmp = amp;
+  }
+
+  /** Failed the police quiz: out of the car, car towed (parked cars back to their bay), player on the pavement. */
+  private impoundCar(pavement: (x: number, z: number) => { x: number; z: number }) {
+    const inst = this.activeVehicle;
+    if (inst?.vehicleState) {
+      const vs = inst.vehicleState;
+      this.exitVehicle();
+      if (inst.spot.lat && inst.spot.lng) {
+        const { x, z } = gpsToLocalXZ(inst.spot.lat, inst.spot.lng);
+        vs.heading = inst.spot.heading ?? 2.6;
+        vs.group.position.set(x, 0.04, z);
+        vs.group.rotation.y = vs.heading;
+        inst.position.set(x, 0.04, z);
+      } else {
+        // A borrowed traffic car is towed away for good.
+        const i = this.spots.indexOf(inst);
+        if (i >= 0) this.spots.splice(i, 1);
+        if (this.nearestSpot === inst) this.nearestSpot = null;
+        vs.group.visible = false;
+        vs.group.position.set(9999, -50, 9999);
+      }
+    }
+    const p = pavement(this.playerPos.x, this.playerPos.z);
+    this.playerPos.set(p.x, this.floorY(p.x, p.z), p.z);
+    this.playerRoot.position.copy(this.playerPos);
+    this.currentMoveSpeed = 0;
+    this.cameraInitialized = false;
+  }
+
+  /** The UI's police quiz finished (true = 对不起 accepted). */
+  public resolveBusted(ok: boolean) {
+    this.chaos.resolveBusted(ok);
+  }
+
+  /** Dev: knock over the nearest pedestrian as if hit by a car at ~45 km/h. */
+  public debugKnockdown() {
+    let best: PersonEntity | null = null;
+    let bd = 60;
+    for (const p of this.people) {
+      if (p.knock || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing') continue;
+      const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    if (!best) return { error: 'nobody within 60 m' };
+    const h = Math.atan2(best.obj.position.x - this.playerPos.x, best.obj.position.z - this.playerPos.z);
+    const cx = best.obj.position.x - Math.sin(h) * 2.4;
+    const cz = best.obj.position.z - Math.cos(h) * 2.4;
+    this.chaos.knockdown(best, cx, cz, h, 12.5);
+    return { name: best.name, kind: best.kind, dist: +bd.toFixed(1) };
+  }
+
+  /** Dev: set the wanted level (0..5); police respond as in play. */
+  public debugWanted(n: number) {
+    return this.chaos.debugWanted(n);
+  }
+
+  /** Dev: get busted right now (opens the 对不起 police quiz). */
+  public debugBusted() {
+    this.chaos.debugBusted();
+    return 'busted';
+  }
+
+  public debugChaos() {
+    return this.chaos.debugState();
+  }
+
   public setLocks(locks: MovementLocks) {
     this.locks = locks;
   }
@@ -1897,6 +2175,287 @@ export class GameEngine {
     }
   }
 
+  // ---------------------------------------------------------------- GTA-style car entry (door, pull-out, climb in)
+
+  private entry: {
+    inst: LiveSpotInstance;
+    t0: number;
+    door: { pivot: THREE.Object3D; aperture: THREE.Object3D; halfW: number };
+    driver: CarDriver | null;
+    driverName: string;
+    yanked: boolean;
+    from: THREE.Vector3;
+    fromYaw: number;
+    doorPt: THREE.Vector3;
+    seatPt: THREE.Vector3;
+    tw: number;
+    tClimb: number;
+    tEnd: number;
+  } | null = null;
+  private tossed: { d: CarDriver; t0: number; from: THREE.Vector3; to: THREE.Vector3; yaw: number; spin: number; name: string; phase: 'fly' | 'down' | 'up' }[] = [];
+  private _entryV = new THREE.Vector3();
+  private _entryM = new THREE.Matrix4();
+
+  /** A hinged driver's door for any car group (the car GLB has no separate door node, so add a proxy slab). */
+  private carDoor(g: THREE.Object3D) {
+    const cached = g.userData.zbDoor as { pivot: THREE.Object3D; aperture: THREE.Object3D; halfW: number } | undefined;
+    if (cached) return cached;
+    g.updateMatrixWorld(true);
+    const inv = this._entryM.copy(g.matrixWorld).invert();
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    let bodyMat: THREE.Material | null = null;
+    g.traverse((o: any) => {
+      if (!o.isMesh || !/^body$/i.test(o.name || '')) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      box.union(tmp);
+      bodyMat ??= o.material;
+    });
+    // Procedural sedans (sedan.ts) describe their door; the sports-car GLB is measured.
+    const info = g.userData.zbDoorInfo as { halfW: number; mat: THREE.Material; y0: number; y1: number; roof: number } | undefined;
+    const halfW = info ? info.halfW : box.isEmpty() ? 0.95 : Math.min(1.05, Math.max(-box.min.x, box.max.x));
+    const body = info?.mat ?? bodyMat ?? new THREE.MeshStandardMaterial({ color: '#f5f7fa', roughness: 0.3 });
+    const y0 = info ? info.y0 : 0.37, y1 = info ? info.y1 : 0.87;
+    const inner = new THREE.MeshStandardMaterial({ color: '#1e1f22', roughness: 0.7 });
+    const len = 1.15;
+    const pivot = new THREE.Group();
+    // Driver's side is the car's right (local -x); hinge at the front edge of the door.
+    pivot.position.set(-halfW + 0.02, 0, 0.55);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.07, y1 - y0, len), [inner, body, body, body, body, body]);
+    slab.position.set(-0.035, (y0 + y1) / 2, -len / 2);
+    slab.castShadow = true;
+    pivot.add(slab);
+    if (info) {
+      // Saloon door: the window frame goes with it.
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.03, info.roof - y1, len - 0.12), new THREE.MeshStandardMaterial({ color: '#1d2a38', roughness: 0.08, metalness: 0.5 }));
+      win.position.set(-0.05, (info.roof + y1) / 2, -len / 2 - 0.04);
+      pivot.add(win);
+    }
+    pivot.visible = false;
+    g.add(pivot);
+    const aperture = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.06, (info ? info.roof : y1) - y0 - 0.04), new THREE.MeshBasicMaterial({ color: '#141518' }));
+    aperture.position.set(-halfW - 0.004, ((info ? info.roof : y1) + y0) / 2, 0.55 - len / 2);
+    aperture.rotation.y = -Math.PI / 2;
+    aperture.visible = false;
+    g.add(aperture);
+    const door = { pivot, aperture, halfW };
+    g.userData.zbDoor = door;
+    return door;
+  }
+
+  private startEntry(inst: LiveSpotInstance) {
+    const vs = inst.vehicleState!;
+    const g = vs.group;
+    const door = this.carDoor(g);
+    const cj = this.carjacks.get(inst.spot.id);
+    let driver: CarDriver | null = null;
+    let driverName = 'Driver';
+    if (cj) {
+      // Keep the driver in the seat until the player yanks them out.
+      this.carjacks.delete(inst.spot.id);
+      (inst.spot as ChinatownSpot & { occupied?: boolean }).occupied = false;
+      driver = cj.driver;
+      driverName = cj.name;
+    }
+    g.updateMatrixWorld(true);
+    const doorPt = g.localToWorld(new THREE.Vector3(-door.halfW - 0.6, 0, -0.5));
+    const seatPt = g.localToWorld(DRIVER_SEAT.clone());
+    const from = this.playerPos.clone();
+    let dist = Math.hypot(doorPt.x - from.x, doorPt.z - from.z);
+    if (dist > 7) {
+      // Too far to walk convincingly (teleports, dev hooks): start right next to the door.
+      from.set(doorPt.x - Math.sin(vs.heading) * 1.2, from.y, doorPt.z - Math.cos(vs.heading) * 1.2);
+      dist = 1.2;
+    }
+    const tw = Math.max(0.25, Math.min(0.7, dist / 3.4));
+    const tClimb = tw + (driver ? 0.95 : 0.32);
+    this.entry = {
+      inst, t0: performance.now(), door, driver, driverName, yanked: false,
+      from, fromYaw: this.playerYaw, doorPt, seatPt, tw, tClimb, tEnd: tClimb + 0.85,
+    };
+    this.activeVehicle = inst;
+    vs.speed = 0;
+    this.playerRoot.visible = true;
+    door.pivot.visible = true;
+    this.camYawOffset = 0;
+  }
+
+  /** Pull the driver out of the seat and throw them onto the road (cartoon, no injuries). */
+  private yankDriver() {
+    const e = this.entry;
+    if (!e || !e.driver || e.yanked) return;
+    e.yanked = true;
+    const d = e.driver;
+    const g = e.inst.vehicleState!.group;
+    const from = d.model.getWorldPosition(new THREE.Vector3());
+    this.detachDriver(d);
+    d.model.traverse((o: any) => {
+      if (o.isMesh) o.material = o.material.clone(); // own materials, so the later fade touches only this driver
+    });
+    let to = g.localToWorld(new THREE.Vector3(-e.door.halfW - 1.9, 0, 2.0));
+    if (this.collidesPoint(to.x, to.z, 0.3)) to = g.localToWorld(new THREE.Vector3(-e.door.halfW - 1.3, 0, 1.6));
+    to.y = this.floorY(to.x, to.z);
+    d.model.position.copy(from);
+    d.model.rotation.order = 'YXZ';
+    d.model.rotation.set(0, g.rotation.y, 0);
+    d.model.visible = true;
+    this.scene.add(d.model);
+    d.mixer.stopAllAction();
+    d.current = d.mixer.clipAction(d.clips.idle);
+    d.current.reset().play();
+    this.tossed.push({ d, t0: performance.now(), from, to, yaw: g.rotation.y - Math.PI / 2, spin: (Math.random() < 0.5 ? -1 : 1) * Math.PI, name: e.driverName, phase: 'fly' });
+    this.shakeCamera(0.12, 300);
+    gameEvents.emit({ type: 'taunt', speaker: e.driverName, text: '哎哟！你干什么！', english: 'Ow! What are you doing?!' });
+  }
+
+  private finishEntry() {
+    const e = this.entry;
+    if (!e) return;
+    if (e.driver && !e.yanked) this.yankDriver();
+    this.entry = null;
+    e.door.pivot.rotation.y = 0;
+    e.door.pivot.visible = false;
+    e.door.aperture.visible = false;
+    const vs = e.inst.vehicleState!;
+    this.playerPos.set(vs.group.position.x, 0.04, vs.group.position.z);
+    this.playerYaw = vs.heading;
+    this.playerRoot.visible = false;
+    if (this.playerModel) {
+      this.playerModel.rotation.set(0, 0, 0);
+      this.playerModel.position.set(0, 0, 0);
+    }
+    this.setLocoState('idle');
+    this.camYawOffset = 0;
+    this.playHorn();
+  }
+
+  private updateEntry(dt: number, now: number) {
+    this.updateTossed(now);
+    const e = this.entry;
+    if (!e) return;
+    const t = (now - e.t0) / 1000;
+    const vs = e.inst.vehicleState!;
+    const smooth = (x: number) => {
+      const k = Math.max(0, Math.min(1, x));
+      return k * k * (3 - 2 * k);
+    };
+    const doorYaw = Math.atan2(vs.group.position.x - e.doorPt.x, vs.group.position.z - e.doorPt.z);
+    // Door: swings open after the walk-up, closes once the player is in.
+    const open = smooth((t - e.tw + 0.05) / 0.35) * (1 - smooth((t - e.tClimb - 0.5) / 0.3));
+    e.door.pivot.rotation.y = open * 1.1;
+    e.door.aperture.visible = open > 0.05;
+    if (t < e.tw) {
+      // Walk (or jog) to the driver's door.
+      const k = smooth(t / e.tw);
+      this.playerPos.set(e.from.x + (e.doorPt.x - e.from.x) * k, 0, e.from.z + (e.doorPt.z - e.from.z) * k);
+      const walkYaw = Math.atan2(e.doorPt.x - e.from.x, e.doorPt.z - e.from.z);
+      const target = k > 0.7 ? doorYaw : walkYaw;
+      this.playerYaw += wrapAngle(target - this.playerYaw) * Math.min(1, dt * 12);
+      this.setLocoState('walk');
+    } else if (t < e.tClimb) {
+      this.playerPos.set(e.doorPt.x, 0, e.doorPt.z);
+      this.playerYaw += wrapAngle(doorYaw - this.playerYaw) * Math.min(1, dt * 12);
+      this.setLocoState('idle');
+      if (e.driver && !e.yanked && t > e.tw + 0.55) this.yankDriver();
+    } else if (t < e.tClimb + 0.5) {
+      // Climb in: slide into the seat, sink down and turn to face forward.
+      const k = smooth((t - e.tClimb) / 0.5);
+      this.playerPos.set(e.doorPt.x + (e.seatPt.x - e.doorPt.x) * k, -0.3 * k, e.doorPt.z + (e.seatPt.z - e.doorPt.z) * k);
+      this.playerYaw = doorYaw + wrapAngle(vs.heading - doorYaw) * k;
+      this.setLocoState(k < 0.6 ? 'walk' : 'idle');
+    } else {
+      this.playerRoot.visible = false;
+    }
+    if (t >= e.tEnd) {
+      this.finishEntry();
+      return;
+    }
+    const fy = this.floorY(this.playerPos.x, this.playerPos.z);
+    this.playerRoot.position.set(this.playerPos.x, fy + this.playerPos.y, this.playerPos.z);
+    this.playerRoot.rotation.y = this.playerYaw;
+    this.playerMixer?.update(dt);
+  }
+
+  /** Drivers thrown out of their car: arc onto the road, lie dazed, get up angry, then walk off. */
+  private updateTossed(now: number) {
+    for (let i = this.tossed.length - 1; i >= 0; i--) {
+      const s = this.tossed[i];
+      const t = (now - s.t0) / 1000;
+      const m = s.d.model;
+      if (t < 0.6) {
+        const k = t / 0.6;
+        m.position.set(s.from.x + (s.to.x - s.from.x) * k, s.from.y + (s.to.y + 0.12 - s.from.y) * k + Math.sin(k * Math.PI) * 1.0, s.from.z + (s.to.z - s.from.z) * k);
+        m.rotation.set(-Math.PI / 2 * Math.min(1, k * 1.3), s.yaw + s.spin * k, Math.sin(k * 9) * 0.3);
+      } else if (t < 1.6) {
+        if (s.phase === 'fly') {
+          s.phase = 'down';
+          this.playThunk();
+          this.shakeCamera(0.1, 250);
+        }
+        m.position.set(s.to.x, s.to.y + 0.12, s.to.z);
+        m.rotation.set(-Math.PI / 2, s.yaw + s.spin, 0);
+      } else if (t < 2.0) {
+        const k = (t - 1.6) / 0.4;
+        m.position.set(s.to.x, s.to.y + 0.12 * (1 - k) + Math.sin(k * Math.PI) * 0.15, s.to.z);
+        m.rotation.set(-Math.PI / 2 * (1 - k * k * (3 - 2 * k)), s.yaw + s.spin, 0);
+      } else {
+        m.rotation.order = 'XYZ';
+        m.rotation.set(0, Math.atan2(this.playerPos.x - s.to.x, this.playerPos.z - s.to.z), 0);
+        m.position.set(s.to.x, s.to.y, s.to.z);
+        this.playDriverClip(s.d, s.d.clips.talk);
+        this.exitingDrivers.push({ d: s.d, t0: now, yaw: m.rotation.y, walking: false, angry: true });
+        const [text, english] = CARJACK_LINES[this.tauntIdx++ % CARJACK_LINES.length];
+        gameEvents.emit({ type: 'taunt', speaker: s.name, text, english });
+        this.tossed.splice(i, 1);
+        continue;
+      }
+      s.d.mixer.update(1 / 60);
+    }
+  }
+
+  /** After the mixers: the player's reach-and-yank, flailing tossed drivers, angry fists. */
+  private applyEntryPoses(now: number) {
+    const e = this.entry;
+    if (e && this.playerModel) {
+      const t = (now - e.t0) / 1000;
+      const reach0 = e.tw + 0.15;
+      const reachEnd = e.driver ? e.tw + 0.9 : e.tw + 0.3;
+      const k = Math.max(0, Math.min(1, (t - reach0) / 0.2, (reachEnd - t) / 0.2));
+      // Lean back on the yank.
+      const yank = e.driver && t > e.tw + 0.5 && t < e.tw + 0.9 ? Math.sin(((t - e.tw - 0.5) / 0.4) * Math.PI) : 0;
+      this.playerModel.rotation.x = -0.25 * yank;
+      if (k > 0 && this.playerArm.arm) {
+        const yaw = this.playerYaw;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        const dir = this._entryV.set(fx, -0.15 + yank * 0.2, fz).normalize();
+        this.playerArm.arm.updateWorldMatrix(true, true);
+        this.aimBoneBlend(this.playerArm.arm, dir, k);
+        this.aimBoneBlend(this.playerArm.fore, dir, k);
+      }
+    }
+    for (const s of this.tossed) {
+      if (s.phase !== 'fly') continue;
+      const b = s.d.bones;
+      const flail = Math.sin(now / 60);
+      s.d.model.updateWorldMatrix(true, true);
+      this.aimBone(b.armL, this._entryV.set(flail * 0.4, 1, 0.3).normalize());
+      this.aimBone(b.armR, this._entryV.set(-flail * 0.4, 1, -0.3).normalize());
+    }
+    for (const x of this.exitingDrivers) {
+      if (!x.angry || x.walking || !x.d.bones.armR) continue;
+      const t = (now - x.t0) / 1000;
+      const k = Math.max(0, Math.min(1, t / 0.25, (2.5 - t) / 0.3));
+      if (k <= 0) continue;
+      const yaw = x.d.model.rotation.y;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const shake = Math.sin(now / 55) * 0.25;
+      x.d.bones.armR.updateWorldMatrix(true, true);
+      this.aimBoneBlend(x.d.bones.armR, this._entryV.set(fx * 0.35, 0.85, fz * 0.35).normalize(), k);
+      this.aimBoneBlend(x.d.bones.foreR, this._entryV.set(fx * 0.25 + shake * 0.3, 1, fz * 0.25).normalize(), k);
+    }
+  }
+
   public enterVehicle(vehicleId: string) {
     if (!this.locks.canDrive) {
       this.blockedFeedback('drive');
@@ -1905,15 +2464,13 @@ export class GameEngine {
     }
     const inst = this.spots.find((s) => s.spot.id === vehicleId && s.vehicleState);
     if (!inst || !inst.vehicleState) return;
-    this.ejectDriver(inst);
+    if (this.entry) this.finishEntry();
     this.isSitting = false;
-    this.activeVehicle = inst;
-    this.playerRoot.visible = false;
-    this.camYawOffset = 0;
-    this.playHorn();
+    this.startEntry(inst);
   }
 
   public exitVehicle() {
+    if (this.entry) this.finishEntry();
     if (!this.activeVehicle?.vehicleState) return;
     const vs = this.activeVehicle.vehicleState;
     vs.speed = 0;
@@ -2016,6 +2573,22 @@ export class GameEngine {
     }
   }
 
+  /** Is (x, z) inside a civilian car (parked or traffic, not the player's)? */
+  private carBodyAt(x: number, z: number, pad: number): boolean {
+    const hit = (g: THREE.Object3D) => {
+      const dx = x - g.position.x;
+      const dz = z - g.position.z;
+      if (dx * dx + dz * dz > 16) return false;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h);
+      const lz = dx * Math.sin(h) + dz * Math.cos(h);
+      return Math.abs(lx) < 1.0 + pad && Math.abs(lz) < 2.3 + pad;
+    };
+    for (const inst of this.spots) if (inst.vehicleState && inst !== this.activeVehicle && hit(inst.vehicleState.group)) return true;
+    for (const tv of this.trafficVehicles) if (hit(tv.group)) return true;
+    return this.busAt(x, z, pad);
+  }
+
   private collidesPoint(x: number, z: number, pad: number): boolean {
     if (x < -600 || x > 600 || z < -600 || z > 600) return true;
     if (this.city.isPointBlocked(x, z, pad)) return true;
@@ -2033,6 +2606,8 @@ export class GameEngine {
       if (inst.vehicleState && inst !== this.activeVehicle && hitCar(inst.vehicleState.group)) return true;
     }
     for (const tv of this.trafficVehicles) if (hitCar(tv.group)) return true;
+    if (this.busAt(x, z, pad)) return true;
+    if (this.chaos) for (const g of this.chaos.copGroups()) if (hitCar(g)) return true;
     // People are solid for the player (pad < 1). Cars use their own pedestrian check.
     if (pad < 1 && this.personAt(x, z, PERSON_HIT - 0.01)) return true;
     return false;
@@ -2210,6 +2785,10 @@ export class GameEngine {
       return;
     }
 
+    if (this.entry && (code === 'KeyF' || code === 'Escape')) {
+      this.finishEntry();
+      return;
+    }
     if (code === 'KeyH' && this.activeVehicle) {
       this.playHorn();
       return;
@@ -2472,7 +3051,7 @@ export class GameEngine {
   }
 
   private updateVehicle(dt: number) {
-    if (!this.activeVehicle?.vehicleState) return;
+    if (!this.activeVehicle?.vehicleState || this.entry) return;
     const vs = this.activeVehicle.vehicleState;
     const maxSpd = (this.activeVehicle.spot.isSports ? 32 : 24) * this.carSpeedMul;
     const accelRate = this.activeVehicle.spot.isSports ? 20 : 16;
@@ -2500,31 +3079,41 @@ export class GameEngine {
 
     const nx = vs.group.position.x + Math.sin(vs.heading) * vs.speed * dt;
     const nz = vs.group.position.z + Math.cos(vs.heading) * vs.speed * dt;
-    // Pedestrian safety: the car never passes through people. Bumping one stops the car dead.
+    // Pedestrians: a slow nudge stops the car; above ~8 km/h they go flying (cartoon knockdown).
     if (Math.abs(vs.speed) > 0.5) {
-      const hx = vs.group.position.x + Math.sin(vs.heading) * Math.sign(vs.speed) * 2.2;
-      const hz = vs.group.position.z + Math.cos(vs.heading) * Math.sign(vs.speed) * 2.2;
-      let hit = false;
-      for (const st of this.strollers) {
-        if (Math.hypot(st.group.position.x - hx, st.group.position.z - hz) < 1.6) { hit = true; break; }
-      }
-      if (!hit) {
-        for (const inst of this.spots) {
-          if (inst.spot.kind !== 'npc') continue;
-          if (Math.hypot(inst.position.x - hx, inst.position.z - hz) < 1.6) { hit = true; break; }
+      const sgn = Math.sign(vs.speed);
+      const hx = vs.group.position.x + Math.sin(vs.heading) * sgn * 2.2;
+      const hz = vs.group.position.z + Math.cos(vs.heading) * sgn * 2.2;
+      let hitP: PersonEntity | null = null;
+      for (const p of this.people) {
+        if (p.knock || p.kind === 'diner' || p.kind === 'cook') continue;
+        const dx = p.obj.position.x - hx, dz = p.obj.position.z - hz;
+        if (dx * dx + dz * dz < 1.6 * 1.6) {
+          hitP = p;
+          break;
         }
       }
-      if (!hit) hit = Boolean(this.personAt(hx, hz, 1.6));
-      if (hit) {
-        const fast = Math.abs(vs.speed) > 6;
-        vs.speed = 0;
-        const now = performance.now();
-        if (fast && now - this.lastPedHit > 2500) {
-          this.lastPedHit = now;
-          this.playHorn();
-          this.callbacks.onPedestrianHit?.();
+      if (hitP) {
+        if (Math.abs(vs.speed) > 2.2) {
+          this.chaos.knockdown(hitP, vs.group.position.x, vs.group.position.z, vs.heading, vs.speed);
+          vs.speed *= 0.62;
+          if (this.engaged === hitP) this.engaged = null;
+        } else {
+          vs.speed = 0;
+          const now = performance.now();
+          if (now - this.lastPedHit > 2500) {
+            this.lastPedHit = now;
+            this.playHorn();
+          }
+          return;
         }
-        return;
+      }
+      // Ramming: police cars always count, civilian cars only at speed.
+      if (Math.abs(vs.speed) > 5) {
+        const fx = vs.group.position.x + Math.sin(vs.heading) * sgn * 2.6;
+        const fz = vs.group.position.z + Math.cos(vs.heading) * sgn * 2.6;
+        if (this.chaos.copAt(fx, fz, 0.3)) this.chaos.ram('police', vs.speed);
+        else if (this.carBodyAt(fx, fz, 0.3)) this.chaos.ram('car', vs.speed);
       }
     }
     const cx = vs.group.position.x, cz = vs.group.position.z;
@@ -2674,7 +3263,13 @@ export class GameEngine {
     for (const tv of this.trafficVehicles) {
       const lookAhead = samplePolyline(tv.path.points, tv.path.cumLengths, tv.dist + 7.5);
       const distToPlayer = Math.hypot(lookAhead.x - this.playerPos.x, lookAhead.z - this.playerPos.z);
-      const effSpeed = distToPlayer < 6.0 && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
+      let target = distToPlayer < 6.0 && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
+      // Follow the vehicle ahead (queues behind buses at stops).
+      const gap = this.laneGap(tv.path.points, tv.path.totalLength, tv.dist, 2.4, tv);
+      target = Math.min(target, Math.max(0, (gap - 2.0) * 1.1));
+      const cur = tv.v ?? target;
+      tv.v = Math.max(0, cur + Math.max(-12 * dt, Math.min(3.5 * dt, target - cur)));
+      const effSpeed = tv.v;
 
       tv.dist = (tv.dist + effSpeed * dt) % tv.path.totalLength;
       const smp = samplePolyline(tv.path.points, tv.path.cumLengths, tv.dist);
@@ -2685,6 +3280,7 @@ export class GameEngine {
       }
     }
 
+    this.updateBuses(dt, nowMs);
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
@@ -2866,6 +3462,7 @@ export class GameEngine {
 
   private updatePeople(dt: number, now: number) {
     for (const p of this.people) {
+      if (p.knock) continue;
       // End reactions
       if (p.react && now > p.reactUntil) this.endReact(p);
       // Small step back when pushed (free-standing NPCs only)
@@ -3022,15 +3619,17 @@ export class GameEngine {
   }
 
   private updateCamera(dt: number) {
-    const target = this.activeVehicle?.vehicleState
-      ? this.activeVehicle.vehicleState.group.position
+    // While climbing in, the camera stays on the player and eases into the driving view afterwards.
+    const veh = this.entry ? null : this.activeVehicle;
+    const target = veh?.vehicleState
+      ? veh.vehicleState.group.position
       : this.playerPos;
     const yaw =
-      (this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.heading : this.playerYaw) +
+      (veh?.vehicleState ? veh.vehicleState.heading : this.playerYaw) +
       this.camYawOffset;
 
-    const speedRatio = this.activeVehicle?.vehicleState
-      ? Math.min(1, Math.abs(this.activeVehicle.vehicleState.speed) / 30)
+    const speedRatio = veh?.vehicleState
+      ? Math.min(1, Math.abs(veh.vehicleState.speed) / 30)
       : Math.min(1, this.currentMoveSpeed / 8.8);
     const targetFov = 48 + speedRatio * 11;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
@@ -3045,7 +3644,7 @@ export class GameEngine {
     const lookTarget = this._camLook;
 
     if (this.cameraMode === 'third-person') {
-      if (this.activeVehicle) {
+      if (veh) {
         const dist = 6.2 + speedRatio * 1.5;
         const height = 2.04 + this.camPitchOffset * 2.5;
         desiredPos.set(
@@ -3074,7 +3673,7 @@ export class GameEngine {
         );
       }
     } else {
-      const h = this.activeVehicle ? 64 : 52;
+      const h = veh ? 64 : 52;
       desiredPos.set(target.x - fwdX * 26, target.y + h, target.z - fwdZ * 26);
       lookTarget.set(target.x + fwdX * 8, target.y + 1.5, target.z + fwdZ * 8);
     }
@@ -3091,6 +3690,14 @@ export class GameEngine {
       const amp = 0.06 * (1 - ft);
       this.camera.position.x += Math.sin(ft * 47) * amp;
       this.camera.position.y += Math.sin(ft * 61 + 1.3) * amp * 0.6;
+    }
+    const st = (performance.now() - this.camShakeStart) / this.camShakeMs;
+    if (st >= 0 && st < 1) {
+      const amp = this.camShakeAmp * (1 - st) * (1 - st);
+      const tt = st * this.camShakeMs / 1000;
+      this.camera.position.x += Math.sin(tt * 53) * amp;
+      this.camera.position.y += Math.sin(tt * 71 + 1.3) * amp * 0.7;
+      this.camera.position.z += Math.sin(tt * 61 + 2.1) * amp;
     }
     this.skyDome.mesh.position.copy(this.camera.position);
     this.updateSunShadowFollow();
@@ -3152,6 +3759,8 @@ export class GameEngine {
           }
         : null,
       vehicles,
+      police: this.chaos.policeBlips(),
+      policeSearch: this.chaos.searchArea(),
       zoneName: zone.en,
       zoneCn: zone.cn,
     });
@@ -3208,9 +3817,13 @@ export class GameEngine {
 
     this.updatePlayer(dt);
     this.updateVehicle(dt);
+    this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
+    this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.applyHandshakePoses();
+    this.chaos.applyPoses(now);
+    this.applyEntryPoses(now);
     this.updateCamera(dt);
     this.writeHeadScreen();
     this.frameNo++;
@@ -3260,5 +3873,75 @@ export class GameEngine {
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }
+  }
+
+  // ---------------------------------------------------------------- learning layer hooks (HUD prompts)
+  private _learnV = new THREE.Vector3();
+
+  /** People near the player (or the player's car), nearest first. Cooks behind stalls are skipped. */
+  public learnPeopleNear(radius = 12, n = 8) {
+    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
+    const out: { i: number; name: string; kind: string; female: boolean; x: number; z: number; d: number; spotId?: string }[] = [];
+    this.people.forEach((p, i) => {
+      if (p.kind === 'cook' || !p.obj.visible) return;
+      const d = Math.hypot(p.obj.position.x - src.x, p.obj.position.z - src.z);
+      if (d < radius) out.push({ i, name: p.name, kind: p.kind, female: p.female, x: p.obj.position.x, z: p.obj.position.z, d, spotId: p.spot?.spot.id });
+    });
+    return out.sort((a, b) => a.d - b.d).slice(0, n);
+  }
+
+  /** Live world position of person i (feet). */
+  public learnPersonPos(i: number) {
+    const p = this.people[i];
+    return p ? { x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z } : null;
+  }
+
+  /** Project a world point to CSS pixels (for world-anchored HUD bubbles). */
+  public learnProject(x: number, y: number, z: number) {
+    const v = this._learnV.set(x, y, z).project(this.camera);
+    const el = this.renderer.domElement;
+    return {
+      x: ((v.x + 1) / 2) * el.clientWidth,
+      y: ((1 - v.y) / 2) * el.clientHeight,
+      visible: v.z > -1 && v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05,
+    };
+  }
+
+  /** A person reacts to the player: wave back, turn their back on you, or laugh at you. */
+  public learnReact(target: number | string, mood: 'wave' | 'snub' | 'laugh', ms = 2600) {
+    const p = typeof target === 'number' ? this.people[target] : this.people.find((q) => q.spot?.spot.id === target || q.name === target);
+    if (!p) return;
+    const now = performance.now();
+    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
+    if (mood === 'snub') {
+      if (p.canTurn) {
+        p.faceYaw = Math.atan2(p.obj.position.x - src.x, p.obj.position.z - src.z);
+        p.faceUntil = now + ms;
+      }
+      this.startReact(p, Math.min(ms, 2200), 'talk');
+      if (p.stroller) p.stroller.pauseUntil = now + 300;
+    } else {
+      this.faceTowards(p, src.x, src.z, ms);
+      this.startReact(p, ms, 'talk');
+      if (p.stroller) p.stroller.pauseUntil = now + ms;
+    }
+  }
+
+  /** Nearby people turn to look and laugh (a short "shame" moment). Returns their names. */
+  public learnCrowdLaugh(radius = 14, n = 3) {
+    const near = this.learnPeopleNear(radius, n + 2).filter((q) => q.d > 0.5).slice(0, n);
+    near.forEach((q) => this.learnReact(q.i, 'laugh', 2600));
+    return near.map((q) => q.name);
+  }
+
+  /** The car stalls: dead stop. */
+  public learnStallCar() {
+    const vs = this.activeVehicle?.vehicleState;
+    if (vs) vs.speed = 0;
+  }
+
+  /** Heading of the car being driven (radians, + = turning left), or null on foot. */
+  public learnCarHeading(): number | null {
+    return this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.heading : null;
   }
 }
