@@ -309,6 +309,7 @@ export default function App() {
         markWord('che', 'practiced');
         engineRef.current?.playSuccessChime();
         engineRef.current?.enterVehicle(vehicleId);
+        setUnlocked((u) => ({ ...u, che: true }));
         progression.awardBadge('che');
         if (!completeStepRef.current('car')) {
           gameEvents.emit({ type: 'banner', text: '车', sub: 'chē · car · You got in!', tone: 'success' });
@@ -461,6 +462,11 @@ export default function App() {
       return;
     }
     if (spot.kind === 'vehicle' && progressionMode === 'speak-unlock') {
+      // Once you've earned 车, just get in (GTA-style); a refresher quiz pops up 1 time in 5.
+      if (unlocked.che && Math.random() > 0.2) {
+        engineRef.current?.enterVehicle(spot.id);
+        return;
+      }
       openCarQuiz(spot.id);
       return;
     }

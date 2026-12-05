@@ -1002,6 +1002,45 @@ export class GameEngine {
     }
   }
 
+  /**
+   * GTA-style: any passing taxi or car within reach can be taken. It stops, leaves the
+   * traffic loop and becomes a drivable vehicle spot.
+   */
+  private claimTrafficCar(): LiveSpotInstance | null {
+    let best = -1;
+    let bestD = 4.6;
+    this.trafficVehicles.forEach((tv, i) => {
+      const d = Math.hypot(tv.group.position.x - this.playerPos.x, tv.group.position.z - this.playerPos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    if (best < 0) return null;
+    const tv = this.trafficVehicles.splice(best, 1)[0];
+    const isTaxi = tv.path.kind.startsWith('taxi');
+    const id = `traffic-car-${Math.round(performance.now())}`;
+    const inst: LiveSpotInstance = {
+      spot: {
+        id,
+        kind: 'vehicle',
+        name: isTaxi ? 'Taxi' : 'Car',
+        cnName: isTaxi ? '德士' : '车',
+        lat: 0,
+        lng: 0,
+        heading: tv.group.rotation.y,
+        radius: 3,
+        vocabIds: ['che'],
+        isTaxi,
+      } as ChinatownSpot,
+      position: tv.group.position.clone(),
+      mesh: tv.group,
+      vehicleState: { group: tv.group, heading: tv.group.rotation.y, speed: 0, wheels: tv.wheels, headlights: [] },
+    };
+    this.spots.push(inst);
+    return inst;
+  }
+
   public setLocks(locks: MovementLocks) {
     this.locks = locks;
   }
@@ -1449,7 +1488,7 @@ export class GameEngine {
         this.exitVehicle();
         return;
       }
-      const car = this.findNearestByKind('vehicle');
+      const car = this.findNearestByKind('vehicle') ?? this.claimTrafficCar();
       if (car) {
         this.callbacks.onInteractRequest(car.spot);
         return;
@@ -1489,11 +1528,11 @@ export class GameEngine {
     let bestDist = Infinity;
     for (const inst of this.spots) {
       if (inst.spot.kind !== kind) continue;
-      const d = Math.hypot(
-        inst.position.x - this.playerPos.x,
-        inst.position.z - this.playerPos.z
-      );
-      if (d <= inst.spot.radius + 2.5 && d < bestDist) {
+      // Vehicles move: measure from where the car is now, not where it spawned.
+      const src = inst.vehicleState ? inst.vehicleState.group.position : inst.position;
+      const d = Math.hypot(src.x - this.playerPos.x, src.z - this.playerPos.z);
+      const reach = inst.vehicleState ? 4.2 : inst.spot.radius + 2.5;
+      if (d <= reach && d < bestDist) {
         bestDist = d;
         best = inst;
       }
