@@ -9,9 +9,9 @@
 import { gameEvents } from './gameEvents';
 import { MAXWELL_CENTER_X, MAXWELL_CENTER_Z } from './chinatownGps';
 
-/** Buddha Tooth Relic Temple, world XZ (matches the 'landmark-temple' spot). */
-const TEMPLE_X = -6.5;
-const TEMPLE_Z = 42;
+/** Buddha Tooth Relic Temple footprint centre, world XZ (heroes in public/data/chinatown_real.json). */
+const TEMPLE_X = 32.4;
+const TEMPLE_Z = 56.2;
 
 const LS_MUTED = 'zb-ambient-muted';
 const LS_VOL = 'zb-ambient-volume';
@@ -82,7 +82,7 @@ class AmbientAudio {
   private weights = { maxwell: 0, temple: 0, driving: false };
   private lastSpeed = 0;
   private muted = false;
-  private volume = 0.6;
+  private volume = 0.45;
   private recording = false;
   private grading = false;
   private speechSafety = 0;
@@ -294,7 +294,7 @@ class AmbientAudio {
     this.templeBus.connect(this.duckGain);
 
     // Chant-like drone: two slightly detuned buzzes through "o"/"m" formants, slow breathing.
-    const breath = this.gain(0.07);
+    const breath = this.gain(0.045);
     const f1 = this.filter('bandpass', 430, 5);
     const f2 = this.filter('bandpass', 780, 6);
     const f2g = this.gain(0.45);
@@ -310,12 +310,12 @@ class AmbientAudio {
     f1.connect(breath);
     f2.connect(f2g).connect(breath);
     breath.connect(this.templeBus);
-    this.lfo(breath.gain, 0.11, 0.04);
+    this.lfo(breath.gain, 0.11, 0.025);
     this.lfo(f1.frequency, 0.07, 110); // o ↔ m
     // Sub hum an octave down.
     const hum = ctx.createOscillator();
     hum.frequency.value = 49;
-    hum.connect(this.gain(0.05)).connect(this.templeBus);
+    hum.connect(this.gain(0.035)).connect(this.templeBus);
     hum.start();
     this.chantOsc.push(hum);
   }
@@ -518,7 +518,7 @@ class AmbientAudio {
     const speedRaw = zb?.activeVehicle?.vehicleState?.speed;
     const driving = typeof speedRaw === 'number';
     const wM = p ? falloff(Math.hypot(p.x - MAXWELL_CENTER_X, p.z - MAXWELL_CENTER_Z), 20, 60) : 0;
-    const wT = p ? falloff(Math.hypot(p.x - TEMPLE_X, p.z - TEMPLE_Z), 14, 55) : 0;
+    const wT = p ? falloff(Math.hypot(p.x - TEMPLE_X, p.z - TEMPLE_Z), 24, 68) : 0;
     this.weights = { maxwell: wM, temple: wT, driving };
 
     const cabin = driving ? 0.45 : 1;

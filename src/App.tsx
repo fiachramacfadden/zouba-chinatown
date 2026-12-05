@@ -968,47 +968,26 @@ export default function App() {
     }
 
     const session = new GeminiLiveSession({
-      onStatus: setLiveStatus,
+      onStatus: (status) => setLiveStatus(status === 'disconnected' ? 'idle' : status),
       onTranscript: (text) => showSubtitle(text),
       onVolume: setMicVolume,
-      onWorldAction: (action, wordHanzi) => {
+      onToolAction: (vocabId) => {
         const engine = engineRef.current;
         if (!engine) return;
-        const found = VOCAB_LIST.find((v) => wordHanzi?.includes(v.hanzi));
-        if (found) markWord(found.id, 'practiced');
-
-        if (action === 'walk') {
-          markWord('zou', 'practiced');
-          engine.performVoiceStep(false);
-        } else if (action === 'run') {
-          markWord('pao', 'practiced');
-          engine.performVoiceStep(true);
-        } else if (action === 'sit') {
-          markWord('zuo', 'practiced');
-          engine.sitOnSpot();
-        } else if (action === 'stand') {
-          markWord('zhan', 'practiced');
-          engine.standUp();
-        } else if (action === 'enter_car') {
-          markWord('che', 'practiced');
-          engine.enterVehicle('car-blue-taxi');
-        } else if (action === 'exit_car') {
-          engine.exitVehicle();
-        } else if (action === 'shake_hands') {
-          markWord('woshou', 'practiced');
-          engine.triggerHandshake();
-        }
+        if (VOCAB_MAP[vocabId]) markWord(vocabId, 'practiced');
+        if (vocabId === 'zou') engine.performVoiceStep(false);
+        else if (vocabId === 'pao') engine.performVoiceStep(true);
+        else if (vocabId === 'zuo') engine.sitOnSpot();
+        else if (vocabId === 'zhan') engine.standUp();
+        else if (vocabId === 'che' || vocabId === 'kaiche') engine.enterVehicle('car-blue-taxi');
+        else if (vocabId === 'woshou') engine.triggerHandshake();
         engine.playSuccessChime();
       },
     });
 
     liveRef.current = session;
     const learnedWords = VOCAB_LIST.filter((v) => isLearned(v.id)).map((v) => v.hanzi);
-    await session.start(
-      `Player is at ${telemetry.zoneName} in Chinatown, Singapore. Known Mandarin: ${
-        learnedWords.join(', ') || 'none yet'
-      }.`
-    );
+    await session.connect(learnedWords, telemetry.zoneName);
   };
 
   const learnedCount = VOCAB_LIST.filter((v) => isLearned(v.id)).length;

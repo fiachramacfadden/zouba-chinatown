@@ -29,6 +29,7 @@ import {
 } from './singaporeWorld';
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
+import type { Attire } from './maxwellHall';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -884,6 +885,7 @@ export class GameEngine {
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
         const h = makeHuman(ck.female, ck.outfit + 3 + i);
+        this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
         const clip = ck.female ? h.clips.talk : h.clips.cook;
         const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
         this.cooks.push(m);
@@ -893,6 +895,7 @@ export class GameEngine {
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
         const h = makeHuman(st.female, st.outfit + i);
+        this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
         addPerson(h, m, clip, 'standing', st.female);
@@ -1131,6 +1134,68 @@ export class GameEngine {
     };
     this.spots.push(inst);
     return inst;
+  }
+
+  // ---------------------------------------------------------------- hawker attire
+
+  private attireMats = new Map<string, THREE.MeshStandardMaterial>();
+  private attireGeo: Record<string, THREE.BufferGeometry> | null = null;
+
+  private attireMat(color: string) {
+    let m = this.attireMats.get(color);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color, roughness: 0.88, side: THREE.DoubleSide });
+      this.attireMats.set(color, m);
+    }
+    return m;
+  }
+
+  /**
+   * Stall workers' clothing from the Maxwell data: tudung (head covering over the hair, open at the face,
+   * draped over the shoulders), a cap, or an apron. Simple rigid pieces on the head/neck/hip bones,
+   * sharing geometry and one material per colour.
+   */
+  private applyAttire(model: THREE.Object3D, attire: Attire | undefined, female: boolean) {
+    if (!attire || (!attire.headscarf && !attire.cap && !attire.apron)) return;
+    if (!this.attireGeo) {
+      const face = 1.5; // face opening (radians around the head)
+      this.attireGeo = {
+        crown: new THREE.SphereGeometry(0.112, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.4),
+        sides: new THREE.SphereGeometry(0.112, 18, 8, Math.PI / 2 + face / 2, Math.PI * 2 - face, Math.PI * 0.38, Math.PI * 0.5),
+        drape: new THREE.CylinderGeometry(0.078, 0.175, 0.2, 18, 1, true),
+        cap: new THREE.CylinderGeometry(0.098, 0.104, 0.075, 18),
+        apron: new THREE.BoxGeometry(0.36, 0.6, 0.012),
+        bib: new THREE.BoxGeometry(0.26, 0.3, 0.012),
+      };
+    }
+    const g = this.attireGeo;
+    const bones: Record<string, THREE.Object3D> = {};
+    model.traverse((o: any) => {
+      if (o.isBone) bones[o.name] = o;
+    });
+    const add = (bone: string, geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, rx = 0) => {
+      const b = bones[bone];
+      if (!b) return;
+      const m = new THREE.Mesh(geo, this.attireMat(color));
+      m.position.set(x, y, z);
+      m.rotation.x = rx;
+      m.castShadow = false;
+      b.add(m);
+    };
+    if (attire.headscarf) {
+      model.traverse((o: any) => {
+        if (o.isMesh && o.material?.name === 'Wolf3D_Hair') o.visible = false;
+      });
+      add('Head', g.crown, attire.headscarf, 0, 0.088, -0.006);
+      add('Head', g.sides, attire.headscarf, 0, 0.088, -0.006);
+      add('Neck', g.drape, attire.headscarf, 0, -0.035, 0.0);
+    } else if (attire.cap) {
+      add('Head', g.cap, attire.cap, 0, 0.155, -0.004);
+    }
+    if (attire.apron) {
+      add('Hips', g.apron, attire.apron, 0, -0.2, 0.125);
+      add('Spine2', g.bib, attire.apron, 0, -0.08, female ? 0.175 : 0.14);
+    }
   }
 
   // ---------------------------------------------------------------- traffic drivers & carjacking

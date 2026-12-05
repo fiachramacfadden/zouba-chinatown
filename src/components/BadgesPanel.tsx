@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameEvent, gameEvents } from '../game/gameEvents';
+import { BADGES } from '../game/progression';
 import { playMandarinPronunciation } from '../services/geminiClient';
 import { GtaKey } from './GtaTopLeftMenu';
 
@@ -19,16 +20,10 @@ interface BadgeDef {
   color: string;
 }
 
-/** Display order = the order you meet them in the story. */
-export const BADGE_DEFS: BadgeDef[] = [
-  { id: 'zou', hanzi: '走', pinyin: 'zǒu', english: 'walk', ability: 'Walking', color: '#7ff0c4' },
-  { id: 'nihao', hanzi: '你好', pinyin: 'nǐ hǎo', english: 'hello', ability: 'Greeting', color: '#ff7eb6' },
-  { id: 'pao', hanzi: '跑', pinyin: 'pǎo', english: 'run', ability: 'Running', color: '#ffd23f' },
-  { id: 'jifan', hanzi: '鸡饭', pinyin: 'jī fàn', english: 'chicken rice', ability: 'Ordering food', color: '#ffa94d' },
-  { id: 'woshou', hanzi: '握手', pinyin: 'wò shǒu', english: 'shake hands', ability: 'Handshake', color: '#c3a8ff' },
-  { id: 'che', hanzi: '车', pinyin: 'chē', english: 'car', ability: 'Driving', color: '#6ec6ff' },
-  { id: 'duibuqi', hanzi: '对不起', pinyin: 'duì bu qǐ', english: 'sorry', ability: 'Apologising', color: '#ff8a80' },
-];
+const PALETTE = ['#7ff0c4', '#ff7eb6', '#ffd23f', '#ffa94d', '#c3a8ff', '#6ec6ff', '#ff8a80', '#9ff2b0', '#f7a8ff', '#ffe27a', '#80e0ff', '#ffb38a', '#b8f27a', '#d0b8ff'];
+
+/** Single source of truth: progression's BADGES, in story order (its key order). */
+export const BADGE_DEFS: BadgeDef[] = Object.values(BADGES).map((b, i) => ({ ...b, color: PALETTE[i % PALETTE.length] }));
 const DEF = Object.fromEntries(BADGE_DEFS.map((b) => [b.id, b]));
 const HANZI_TO_ID = Object.fromEntries(BADGE_DEFS.map((b) => [b.hanzi, b.id]));
 
@@ -46,7 +41,7 @@ function load(): Earned {
 
 const DISPLAY = "'Impact','Haettenschweiler','Arial Black',sans-serif";
 const CSS = `
-@keyframes bp-toast { 0% { transform: translateY(-16px); opacity: 0 } 9% { transform: none; opacity: 1 } 88% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes bp-toast { 0% { transform: translateX(24px); opacity: 0 } 9% { transform: none; opacity: 1 } 88% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes bp-stamp { 0% { transform: scale(2.2) rotate(-12deg); opacity: 0 } 55% { transform: scale(0.92) rotate(2deg); opacity: 1 } 100% { transform: none } }
 @keyframes bp-in { 0% { transform: scale(0.4); opacity: 0 } 70% { transform: scale(1.12) } 100% { transform: none; opacity: 1 } }
 @keyframes bp-panel { 0% { opacity: 0; transform: translateY(6px) } 100% { opacity: 1; transform: none } }
@@ -193,11 +188,12 @@ export const BadgesPanel: React.FC = () => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none select-none" style={{ top: '17%' }}>
+        // Right side under the cash, clear of the top-centre prompts and the centre banner.
+        <div className="fixed right-4 z-50 pointer-events-none select-none" style={{ top: 'calc(40px + 200px * var(--hud, 1.35))' }}>
           <div
             key={toast.k}
             className="bp-anim flex items-center gap-4 pl-4 pr-6 py-3"
-            style={{ ...{ zoom: 'var(--hud, 1.35)' as unknown as number }, background: 'rgba(0,0,0,0.8)', borderRadius: 2, animation: 'bp-toast 3600ms ease-out both' }}
+            style={{ zoom: 'calc(var(--hud, 1.35) * 0.85)' as unknown as number, background: 'rgba(0,0,0,0.8)', borderRadius: 2, animation: 'bp-toast 3600ms ease-out both' }}
           >
             <div className="bp-anim" style={{ animation: 'bp-stamp 520ms cubic-bezier(0.2,0.9,0.3,1.2) 120ms both' }}>
               <Medallion def={toast.def} earned size={58} />
@@ -222,7 +218,7 @@ export const BadgesPanel: React.FC = () => {
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-auto" onClick={() => setOpen(false)}>
           <div
-            className="bp-anim w-[520px] select-none"
+            className="bp-anim w-[680px] select-none"
             onClick={(e) => e.stopPropagation()}
             style={{ zoom: 'calc(var(--hud, 1.35) * 0.8)' as unknown as number, background: 'rgba(0,0,0,0.82)', borderRadius: 2, animation: 'bp-panel 160ms ease-out both' }}
           >
@@ -247,30 +243,30 @@ export const BadgesPanel: React.FC = () => {
             <div className="h-[3px]" style={{ background: 'rgba(255,255,255,0.1)' }}>
               <div className="h-full" style={{ width: `${(got.length / BADGE_DEFS.length) * 100}%`, background: '#9ff2b0' }} />
             </div>
-            <div className="py-1">
+            <div className="py-1 grid grid-cols-2">
               {BADGE_DEFS.map((b) => {
                 const e = earned[b.id];
                 return (
                   <button
                     key={b.id}
                     onClick={() => playMandarinPronunciation(b.hanzi, b.pinyin)}
-                    className="group w-full flex items-center gap-4 px-5 py-2 text-left cursor-pointer hover:bg-white/10"
+                    className="group w-full flex items-center gap-3 px-4 py-2 text-left cursor-pointer hover:bg-white/10 min-w-0"
                   >
-                    <Medallion def={b} earned={!!e} size={46} />
+                    <Medallion def={b} earned={!!e} size={42} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline gap-2 leading-none">
-                        <span className={`font-cn text-[22px] font-bold ${e ? 'text-white' : 'text-white/45'}`}>{b.hanzi}</span>
+                        <span className={`font-cn text-[20px] font-bold shrink-0 ${e ? 'text-white' : 'text-white/45'}`}>{b.hanzi}</span>
                         <span className="text-[15px] font-semibold" style={{ color: e ? '#ffd23f' : 'rgba(255,210,63,0.45)' }}>
                           {b.pinyin}
                         </span>
-                        <span className={`text-[13px] ${e ? 'text-white/80' : 'text-white/40'}`}>· {b.english}</span>
+                        <span className={`text-[12.5px] truncate ${e ? 'text-white/80' : 'text-white/40'}`}>· {b.english}</span>
                       </div>
-                      <div className={`text-[12.5px] mt-1 ${e ? 'text-white/90' : 'text-white/40'}`}>
+                      <div className={`text-[12px] mt-1 truncate ${e ? 'text-white/90' : 'text-white/40'}`}>
                         → <span style={{ color: e ? b.color : undefined }}>{b.ability}</span>
-                        {!e && <span className="text-white/35"> · locked: say {b.hanzi} to earn it</span>}
+                        {!e && <span className="text-white/35"> · say {b.hanzi} to earn</span>}
                       </div>
                     </div>
-                    <div className="text-right shrink-0 w-[70px]">
+                    <div className="text-right shrink-0 w-[46px]">
                       {e ? (
                         e.best != null ? (
                           <>
