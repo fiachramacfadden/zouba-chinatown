@@ -1869,6 +1869,22 @@ export function getBodyMaterial(style: ModelStyle, livery: ModelLivery, color: s
   return m;
 }
 
+/**
+ * Body material for instanced parked cars: one per style, the paint taken from each instance's
+ * colour. `hideAttr`: the geometry carries a per-instance `zbHide` flag (1 = skip in the colour
+ * pass, keep casting the shadow).
+ */
+export function getFleetBodyMaterial(style: ModelStyle, hideAttr: boolean) {
+  const key = `${style}-fleet-${hideAttr ? 'h' : 'n'}`;
+  let m = bodyMats.get(key);
+  if (!m) {
+    m = bodyMaterial('#ffffff', getTextures(style, 'private'), { roughness: 0.35, metalness: 0.4 }, { hideAttr });
+    m.emissiveIntensity = 0.06;
+    bodyMats.set(key, m);
+  }
+  return m;
+}
+
 let shadowProxyMat: THREE.MeshBasicMaterial | null = null;
 /**
  * Invisible stand-in that casts the car's shadow from the coarse body, so the detailed meshes

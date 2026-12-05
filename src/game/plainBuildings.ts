@@ -743,6 +743,106 @@ class Bucket {
   }
 }
 
+// Shop awnings on the Keong Saik walk-up's five-foot way, as on Street View (2024): LouLou's maroon
+// canvas, and Kok Sen's charcoal canvases with 國成 in white brush script over the sponsor valance,
+// plus Kok Sen's small red vertical board on the first-floor pier. [x0, z0, x1, z1] run along the
+// column line (outward normal +x, towards Keong Saik Rd).
+const PANEL_AWNINGS: { a: [number, number]; b: [number, number]; bg: string; title: string; sub: string; brush?: boolean }[] = [
+  { a: [330.0, -163.5], b: [329.2, -172.6], bg: '#7e1d2e', title: 'LOULOU', sub: 'French Cuisine & Wine Bar' },
+  { a: [329.0, -175.2], b: [328.3, -182.6], bg: '#3b3e42', title: '國成', sub: 'MEGA GAS ENTERPRISE PTE LTD   TEL: 6567 4000', brush: true },
+  { a: [328.2, -183.2], b: [327.0, -190.6], bg: '#3b3e42', title: '國成', sub: 'MEGA GAS ENTERPRISE PTE LTD', brush: true },
+];
+
+function awningTex(bg: string, title: string, sub: string, brush: boolean, valance: boolean): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = valance ? 96 : 384;
+  const g = c.getContext('2d')!;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  // canvas weave and sun-fade toward the front edge
+  for (let y = 0; y < c.height; y += 3) {
+    g.fillStyle = `rgba(255,255,255,${0.02 + (y % 6 === 0 ? 0.02 : 0)})`;
+    g.fillRect(0, y, c.width, 1);
+  }
+  g.fillStyle = '#f3efe6';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (valance) {
+    g.font = '600 40px Arial, Helvetica, sans-serif';
+    if (brush) g.fillText(sub, 512, 50);
+  } else if (brush) {
+    g.font = 'bold 230px "STKaiti", "KaiTi", "Kaiti SC", serif';
+    g.fillText(title[0], 330, 200);
+    g.fillText(title[1], 700, 200);
+    g.font = '600 34px Georgia, serif';
+    g.fillText('KOK SEN', 515, 205);
+  } else {
+    g.font = '400 150px "Didot", "Bodoni 72", Georgia, serif';
+    g.fillText(title.split('').join(String.fromCharCode(8202)), 512, 170);
+    g.font = 'italic 64px "Snell Roundhand", "Brush Script MT", Georgia, serif';
+    g.fillText(sub, 512, 300);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function panelAwnings(): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'panel-awnings';
+  const Y0 = 4.0, OUT = 1.9, DROP = 1.35, VAL = 0.3;
+  for (const aw of PANEL_AWNINGS) {
+    const [ax, az] = aw.a, [bx, bz] = aw.b;
+    const L = Math.hypot(bx - ax, bz - az);
+    const ux = (bx - ax) / L, uz = (bz - az) / L;
+    let nx = uz, nz = -ux;
+    if (nx < 0) { nx = -nx; nz = -nz; } // outward = towards Keong Saik Rd (+x)
+    const p = (t: number, o: number, y: number) => [ax + ux * t + nx * o, y, az + uz * t + nz * o];
+    const quad = (q: number[][], tex: THREE.Texture) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]], 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], 2));
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide }));
+      m.castShadow = true;
+      grp.add(m);
+    };
+    // sloping canvas, read from the street, then the hanging valance
+    const slope = awningTex(aw.bg, aw.title, aw.sub, !!aw.brush, false);
+    quad([p(0, 0.1, Y0), p(L, 0.1, Y0), p(L, OUT, Y0 - DROP), p(0, OUT, Y0 - DROP)], slope);
+    quad([p(0, OUT, Y0 - DROP), p(L, OUT, Y0 - DROP), p(L, OUT, Y0 - DROP - VAL), p(0, OUT, Y0 - DROP - VAL)], awningTex(aw.bg, aw.title, aw.sub, !!aw.brush, true));
+  }
+  // Kok Sen's red vertical board on the first-floor pier
+  {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 448;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#b3242a';
+    g.fillRect(0, 0, 128, 448);
+    g.strokeStyle = '#f0e4cf';
+    g.lineWidth = 5;
+    g.strokeRect(8, 8, 112, 432);
+    g.fillStyle = '#f6efe0';
+    g.font = 'bold 86px "STKaiti", "Kaiti SC", serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    ['國', '成', '餐', '室'].forEach((ch, i) => g.fillText(ch, 64, 64 + i * 104));
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 0.5), [
+      new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }),
+      new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }),
+      ...Array(4).fill(new THREE.MeshStandardMaterial({ color: '#8a1c20' })),
+    ]);
+    board.position.set(329.1, 5.6, -175.0);
+    grp.add(board);
+  }
+  return grp;
+}
+
 export interface PlainBuildingInput {
   p: Ring;
   h: number;
@@ -928,7 +1028,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
       }
       if (style === 'panel') {
         // white concrete frame: pilasters on the bay lines and a band at every floor
-        const fr = new THREE.Color('#eeede8');
+        const fr = new THREE.Color('#d6d5cf'); // weathered grey-white concrete
         for (let k = 0; k <= bays; k++) {
           const t = Math.min(len - 0.18, Math.max(0.18, k * bw));
           const a = P(t - 0.18, 0, 0), b2 = P(t + 0.18, 0, 0), c2 = P(t + 0.18, 0, 0.22), d2 = P(t - 0.18, 0, 0.22);
@@ -1118,6 +1218,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
       group.add(m);
     }
   }
+  if (list.some((b) => lookFor(b.c)?.style === 'panel')) group.add(panelAwnings());
   scene.add(group);
   return rings;
 }

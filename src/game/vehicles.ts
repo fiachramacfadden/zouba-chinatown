@@ -5,14 +5,17 @@
 // sides, sometimes a pipe rack, a cage over crates or a canvas cover) or white box bodies;
 // working scooters carry top boxes.
 //
-// createParkedVehicle() returns a group with its own LOD: the detailed model within ~14 m of the
-// camera, the coarse body further out. For long rows, parkedFarParts() gives the far geometry
-// and material so callers can draw them instanced instead.
+// buildParkedFleet() draws whole streets of parked vehicles instanced: per car body style one
+// coarse far mesh (every car, also the shadow caster) and four detailed meshes (body, glass,
+// trim + wheels, plates) holding just the cars near the camera, so the draw-call count does not
+// grow with the number of cars. createParkedVehicle() returns a single self-LODed group, for
+// one-off vehicles.
 import * as THREE from 'three';
-import { getBodyMaterial, getStyle, paletteMaterial } from './carModels';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getBodyMaterial, getFleetBodyMaterial, getStyle, glassMaterial, paletteMaterial, SPECS, STYLE_CFG, wheelGeometry } from './carModels';
 import { buildLorry, lorryFarGeometry, LORRY_HALF_LEN, type LorryBody, type LorryCargo } from './lorry';
-import { buildMotorcycle, motorcycleGeometry, MOTORCYCLE_HALF_LEN, MOTORCYCLE_HALF_WID } from './motorcycle';
-import { buildSedan, sgPlate, type CarStyle } from './sedan';
+import { buildMotorcycle, motorcycleGeometry, MOTORCYCLE_HALF_LEN, MOTORCYCLE_HALF_WID, PARKED_LEAN } from './motorcycle';
+import { buildSedan, drawPlate, plateGeometry, sgPlate, type CarStyle } from './sedan';
 
 export type ParkedKind = CarStyle | 'lorry' | 'motorcycle';
 
@@ -123,4 +126,272 @@ export function parkedFarParts(kind: ParkedKind, colour: string, o: { lorryBody?
   }
   if (kind === 'lorry') return lorryFarGeometry(colour, o.lorryBody ?? 'aluminium', o.cargo ?? 'none');
   return [{ geometry: getStyle(kind).far, material: getBodyMaterial(kind, 'private', colour) }];
+}
+
+// ------------------------------------------------------------------ instanced parked fleet
+
+export interface ParkedSpot {
+  kind: ParkedKind;
+  colour: string;
+  x: number;
+  y: number;
+  z: number;
+  /** heading: the way the nose points (local +z) */
+  yaw: number;
+  /** picks the registration */
+  seed?: number;
+  lorryBody?: LorryBody;
+  cargo?: LorryCargo;
+  topBox?: boolean;
+}
+
+const PLATE_ROWS = 32;
+let plateAtlasMat: THREE.MeshStandardMaterial | null = null;
+/** 32 registrations in one texture; each instance picks its row (zbRow). */
+function plateAtlasMaterial() {
+  if (plateAtlasMat) return plateAtlasMat;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64 * PLATE_ROWS;
+  const ctx = c.getContext('2d')!;
+  for (let r = 0; r < PLATE_ROWS; r++) drawPlate(ctx, r * 64, plateFor(r));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.1 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'attribute float zbRow;\nvoid main() {')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n vMapUv.y = 1.0 - ( zbRow + 1.0 ) / ${PLATE_ROWS}.0 + vMapUv.y / ${PLATE_ROWS}.0;`);
+  };
+  m.customProgramCacheKey = () => 'zbPlateAtlas';
+  return (plateAtlasMat = m);
+}
+const plateFor = (row: number) => sgPlate(7919 + row * 131);
+
+/** Plate geometry with both plates mapped to a whole atlas row (0..1). */
+const atlasPlateGeos = new Map<CarStyle, THREE.BufferGeometry>();
+function atlasPlateGeometry(style: CarStyle) {
+  let g = atlasPlateGeos.get(style);
+  if (g) return g;
+  g = plateGeometry(style).clone();
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, pos.getZ(i) > 0 ? (uv.getY(i) - 0.5) * 2 : uv.getY(i) * 2);
+  atlasPlateGeos.set(style, g);
+  return g;
+}
+
+/** Cabin trim, interior and the four wheels as one palette-material geometry. */
+const trimWheelGeos = new Map<CarStyle, THREE.BufferGeometry>();
+function trimWheelGeometry(style: CarStyle) {
+  let g = trimWheelGeos.get(style);
+  if (g) return g;
+  const keep = (src: THREE.BufferGeometry) => {
+    const o = src.index ? src.toNonIndexed() : src.clone();
+    for (const k of Object.keys(o.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) o.deleteAttribute(k);
+    return o;
+  };
+  const spec = SPECS[style];
+  const wg = wheelGeometry(spec.wheelR, STYLE_CFG[style].wheel);
+  const parts = [keep(getStyle(style).trim)];
+  for (const z of spec.axles) {
+    for (const sx of [-1, 1]) {
+      const w = keep(wg);
+      w.applyMatrix4(new THREE.Matrix4().makeScale(sx, 1, 1).setPosition(sx * (spec.hwMax[1][1] - 0.12), spec.wheelR, z));
+      if (sx < 0) {
+        // mirrored: restore the winding so the front faces still face out
+        for (const k of ['position', 'normal', 'color', 'uv']) {
+          const a = w.getAttribute(k) as THREE.BufferAttribute;
+          const arr = a.array as Float32Array, n = a.itemSize;
+          for (let i = 0; i < a.count; i += 3) {
+            for (let c = 0; c < n; c++) {
+              const t = arr[(i + 1) * n + c];
+              arr[(i + 1) * n + c] = arr[(i + 2) * n + c];
+              arr[(i + 2) * n + c] = t;
+            }
+          }
+        }
+      }
+      parts.push(w);
+    }
+  }
+  g = mergeGeometries(parts)!;
+  trimWheelGeos.set(style, g);
+  return g;
+}
+
+const isCarStyle = (k: ParkedKind): k is CarStyle => k !== 'lorry' && k !== 'motorcycle';
+
+/**
+ * Parked vehicles drawn instanced. Cars: per body style, one far mesh with every car (coarse body,
+ * casts all the shadows; near cars are dropped from its colour pass) and four detailed meshes
+ * holding only the cars within `nearIn` m of the camera, so a style costs at most 5 draw calls
+ * however many cars it has. Scooters: one mesh per colour. Lorries: instanced far parts, the
+ * full model built on approach. Nothing here collides; callers add colliders.
+ */
+export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { nearIn?: number; nearOut?: number } = {}) {
+  const nearIn = o.nearIn ?? 14, nearOut = o.nearOut ?? 18;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3(), col = new THREE.Color();
+  const matrixOf = (s: ParkedSpot, out: THREE.Matrix4, scale = one) => out.compose(p.set(s.x, s.y, s.z), q.setFromAxisAngle(up, s.yaw), scale);
+  const roots: THREE.Object3D[] = [];
+  const addIm = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, name: string, shadow: boolean) => {
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    im.name = name;
+    im.castShadow = shadow;
+    im.receiveShadow = true;
+    scene.add(im);
+    roots.push(im);
+    return im;
+  };
+
+  type CarBucket = { style: CarStyle; spots: ParkedSpot[]; on: boolean[]; far: THREE.InstancedMesh; hide: THREE.InstancedBufferAttribute; near: THREE.InstancedMesh[]; row: THREE.InstancedBufferAttribute };
+  const cars = new Map<CarStyle, CarBucket>();
+  type LorryCar = { spot: ParkedSpot; ims: [THREE.InstancedMesh, number][]; group: THREE.Group | null; parts: ReturnType<typeof buildSedan> | null; on: boolean };
+  const lorries: LorryCar[] = [];
+  const lorryIms = new Map<string, { list: [ParkedSpot, LorryCar][]; parts: ReturnType<typeof lorryFarGeometry> }>();
+  const motos = new Map<string, ParkedSpot[]>();
+
+  for (const s of spots) {
+    if (isCarStyle(s.kind)) {
+      let b = cars.get(s.kind);
+      if (!b) cars.set(s.kind, (b = { style: s.kind, spots: [], on: [] } as unknown as CarBucket));
+      b.spots.push(s);
+      b.on.push(false);
+    } else if (s.kind === 'motorcycle') {
+      const key = s.colour + (s.topBox ?? true ? '+box' : '');
+      if (!motos.has(key)) motos.set(key, []);
+      motos.get(key)!.push(s);
+    } else {
+      const body = s.lorryBody ?? 'aluminium', cargo = s.cargo ?? 'none';
+      const key = `${s.colour}|${body}|${cargo}`;
+      if (!lorryIms.has(key)) lorryIms.set(key, { list: [], parts: lorryFarGeometry(s.colour, body, cargo) });
+      const lc: LorryCar = { spot: s, ims: [], group: null, parts: null, on: false };
+      lorries.push(lc);
+      lorryIms.get(key)!.list.push([s, lc]);
+    }
+  }
+
+  for (const b of cars.values()) {
+    const n = b.spots.length;
+    const st = getStyle(b.style);
+    // far: own geometry wrapper (shared buffers) so the per-instance hide flag stays local
+    const fg = new THREE.BufferGeometry();
+    fg.setIndex(st.far.index);
+    for (const [k, a] of Object.entries(st.far.attributes)) fg.setAttribute(k, a);
+    b.hide = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    fg.setAttribute('zbHide', b.hide);
+    b.far = addIm(fg, getFleetBodyMaterial(b.style, true), n, 'parkedFleetFar', true);
+    b.far.frustumCulled = false; // spread along whole streets
+    b.spots.forEach((s, i) => {
+      b.far.setMatrixAt(i, matrixOf(s, m4));
+      b.far.setColorAt(i, col.set(s.colour));
+    });
+    // near: detailed body, glass, trim + wheels, plates; filled with the cars near the camera
+    const pg = atlasPlateGeometry(b.style).clone();
+    b.row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    pg.setAttribute('zbRow', b.row);
+    b.near = [
+      addIm(st.near, getFleetBodyMaterial(b.style, false), n, 'parkedFleetNear', false),
+      addIm(st.glass, glassMaterial(), n, 'parkedFleetNear', false),
+      addIm(trimWheelGeometry(b.style), paletteMaterial(), n, 'parkedFleetNear', false),
+      addIm(pg, plateAtlasMaterial(), n, 'parkedFleetNear', false),
+    ];
+    b.near[1].renderOrder = 1;
+    b.near[0].setColorAt(0, col.set('#ffffff'));
+    for (const im of b.near) {
+      im.count = 0;
+      im.visible = false;
+    }
+  }
+
+  for (const [, list] of motos) {
+    const s0 = list[0];
+    const lean = new THREE.Matrix4().makeRotationZ(PARKED_LEAN);
+    const im = addIm(motorcycleGeometry(s0.colour, s0.topBox ?? true), paletteMaterial(), list.length, 'parkedFleetMoto', true);
+    im.frustumCulled = false;
+    list.forEach((s, i) => im.setMatrixAt(i, matrixOf(s, m4).multiply(lean)));
+  }
+
+  for (const [, { list, parts }] of lorryIms) {
+    for (const part of parts) {
+      const im = addIm(part.geometry, part.material, list.length, 'parkedFleetLorry', true);
+      im.frustumCulled = false;
+      list.forEach(([s, lc], i) => {
+        im.setMatrixAt(i, matrixOf(s, m4));
+        lc.ims.push([im, i]);
+      });
+    }
+  }
+
+  // LOD pass, a few times a second, from the view camera only (shadow cameras are orthographic)
+  let frame = 0;
+  const update = (cam: THREE.Camera) => {
+    const cx = cam.position.x, cz = cam.position.z;
+    for (const b of cars.values()) {
+      let n = 0, hideDirty = false;
+      b.spots.forEach((s, i) => {
+        const d = Math.hypot(s.x - cx, s.z - cz);
+        const near = b.on[i] ? d < nearOut : d < nearIn;
+        if (near !== b.on[i]) {
+          b.on[i] = near;
+          b.hide.setX(i, near ? 1 : 0);
+          hideDirty = true;
+        }
+        if (!near) return;
+        matrixOf(s, m4);
+        for (const im of b.near) im.setMatrixAt(n, m4);
+        b.near[0].setColorAt(n, col.set(s.colour));
+        b.row.setX(n, (s.seed ?? i) % PLATE_ROWS);
+        n++;
+      });
+      if (hideDirty) b.hide.needsUpdate = true;
+      for (const im of b.near) {
+        im.count = n;
+        im.visible = n > 0;
+        if (!n) continue;
+        im.instanceMatrix.needsUpdate = true;
+        im.computeBoundingSphere();
+      }
+      if (n) {
+        b.near[0].instanceColor!.needsUpdate = true;
+        b.row.needsUpdate = true;
+      }
+    }
+    for (const lc of lorries) {
+      const d = Math.hypot(lc.spot.x - cx, lc.spot.z - cz);
+      const near = lc.on ? d < nearOut : d < nearIn;
+      if (near === lc.on) continue;
+      lc.on = near;
+      if (near && !lc.group) {
+        const s = lc.spot;
+        const seed = s.seed ?? 1;
+        lc.parts = buildSedan({ style: 'lorry', livery: 'private', color: s.colour, plate: sgPlate(seed, (['GBA', 'GBB', 'XD', 'YN'] as const)[seed % 4]), plateStyle: 'black', lorryBody: s.lorryBody, cargo: s.cargo });
+        lc.group = lc.parts.group;
+        lc.group.name = 'parkedLorry';
+        lc.group.position.set(s.x, s.y, s.z);
+        lc.group.rotation.y = s.yaw;
+        for (const m of lc.parts.far) m.visible = false;
+        scene.add(lc.group);
+        roots.push(lc.group);
+      }
+      lc.group!.visible = near;
+      for (const [im, i] of lc.ims) {
+        im.setMatrixAt(i, matrixOf(lc.spot, m4, near ? zero : one));
+        im.instanceMatrix.needsUpdate = true;
+      }
+    }
+  };
+  const driver = roots[0] as THREE.Mesh | undefined;
+  if (driver) {
+    const prev = driver.onBeforeRender;
+    driver.onBeforeRender = function (r, s, camera, ...rest) {
+      prev.call(this, r, s, camera, ...rest);
+      if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+      if (frame++ % 10) return;
+      update(camera);
+    };
+  }
+  return { objects: roots, update };
 }

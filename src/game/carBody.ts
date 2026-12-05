@@ -531,7 +531,12 @@ export function bake(inp: BakeInput): BakedTextures {
  * map elsewhere. Clearcoat / roughness / metalness come from the ORM map (r / g / b), which is
  * also the bump map.
  */
-export function bodyMaterial(color: string, tex: BakedTextures, paint: { roughness: number; metalness: number }) {
+export function bodyMaterial(
+  color: string,
+  tex: BakedTextures,
+  paint: { roughness: number; metalness: number },
+  fleet?: { hideAttr: boolean },
+) {
   const m = new THREE.MeshPhysicalMaterial({
     color,
     map: tex.map,
@@ -550,15 +555,27 @@ export function bodyMaterial(color: string, tex: BakedTextures, paint: { roughne
     envMapIntensity: 1.0,
   });
   void paint;
+  // Fleet variant (instanced parked cars): the paint comes from the instance colour and tints
+  // only the bare paint, not the baked lamps / trim; with `hideAttr`, instances whose zbHide is 1
+  // are dropped from the colour pass but still cast shadows (the depth material ignores it).
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <map_fragment>',
       `#ifdef USE_MAP
         vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-        diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - sampledDiffuseColor.a ) + sampledDiffuseColor.rgb;
+        vec3 zbPaint = diffuseColor.rgb;
+        ${fleet ? '#ifdef USE_COLOR\n zbPaint *= vColor.rgb;\n #endif' : ''}
+        diffuseColor.rgb = zbPaint * ( 1.0 - sampledDiffuseColor.a ) + sampledDiffuseColor.rgb;
       #endif`,
     );
+    if (fleet) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '');
+    if (fleet?.hideAttr) {
+      sh.vertexShader = sh.vertexShader
+        .replace('void main() {', 'attribute float zbHide;\nvoid main() {')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n if ( zbHide > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );');
+    }
   };
-  m.customProgramCacheKey = () => 'zbCarBodyPm';
+  const key = fleet ? (fleet.hideAttr ? 'zbCarBodyFleetH' : 'zbCarBodyFleet') : 'zbCarBodyPm';
+  m.customProgramCacheKey = () => key;
   return m;
 }

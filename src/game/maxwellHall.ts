@@ -988,8 +988,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const def: StallDef = hero ? heroStallDef(hero) : spare ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
         // Street View at lunch: nearly every unit trades; of the spare units ~1 in 6 is shuttered
         // and some are provision shops, the rest open with their own menu
-        const closed = spare && closedIdx % 6 === 1;
-        const provision = spare && (closedIdx % 6 === 3 || closedIdx % 6 === 5);
+        const closed = spare && closedIdx % 6 === 3;
+        const provision = spare && (closedIdx % 6 === 1 || closedIdx % 6 === 5);
         const seed = unitNo * 13 + (row.frontX > 0 ? 7 : 0);
 
         // shell: pilasters, side + back walls, ceiling

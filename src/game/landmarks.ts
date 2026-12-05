@@ -49,6 +49,7 @@ const SITE_CENTRES: [number, number][] = [
   [-365.9, 215.2], // Far East Square
   [219.5, 347.0], // People's Park Complex
   [264.3, 126.2], // Tung On Wui Kun
+  [-203.6, 149.2], // Chinese Weekly Entertainment Club, 76 Club St
 ];
 const disabled = () => typeof window !== 'undefined' && !!(window as any).__zbTune?.noLandmarks;
 export function isLandmarkSite(cx: number, cz: number): boolean {

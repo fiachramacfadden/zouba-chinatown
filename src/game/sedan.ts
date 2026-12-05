@@ -147,20 +147,23 @@ function getSign(sign: TaxiSign, yellow = false) {
   return m;
 }
 
+/** Draw one 256 x 64 plate at canvas row y. */
+export function drawPlate(ctx: CanvasRenderingContext2D, y: number, text: string, bg = '#0b0b0c', fg = '#ffffff') {
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, y, 256, 64);
+  ctx.strokeStyle = fg === '#ffffff' ? '#d4d4d8' : '#111111';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(4, y + 4, 248, 56);
+  ctx.fillStyle = fg;
+  ctx.font = "800 36px 'Arial Narrow', 'Arial', sans-serif";
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, y + 34, 236);
+}
+
 export function plateTexture(text: string, style: 'black' | 'wy') {
   return canvasTex(256, 128, (ctx) => {
-    const draw = (y: number, bg: string, fg: string) => {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, y, 256, 64);
-      ctx.strokeStyle = fg === '#ffffff' ? '#d4d4d8' : '#111111';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(4, y + 4, 248, 56);
-      ctx.fillStyle = fg;
-      ctx.font = "800 36px 'Arial Narrow', 'Arial', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, 128, y + 34, 236);
-    };
+    const draw = (y: number, bg: string, fg: string) => drawPlate(ctx, y, text, bg, fg);
     if (style === 'wy') {
       draw(0, '#f7f7f5', '#111111'); // front
       draw(64, '#f6c915', '#111111'); // rear
@@ -170,7 +173,6 @@ export function plateTexture(text: string, style: 'black' | 'wy') {
     }
   });
 }
-
 export function buildSedan(opts: SedanOptions): SedanParts {
   if (opts.style === 'lorry') {
     const l = buildLorry({ color: opts.color, body: opts.lorryBody, cargo: opts.cargo, plate: opts.plate });

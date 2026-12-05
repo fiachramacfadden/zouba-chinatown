@@ -44,6 +44,8 @@ export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [
 export const HONG_LIM: Ring = [[-97.93, 465.51], [-107.07, 460.05], [-146.17, 436.77], [-218.0, 393.98], [-180.76, 332.3], [-161.85, 343.56], [-152.46, 328.02], [-121.26, 346.61], [-132.54, 365.28], [-119.09, 373.3], [-117.78, 371.11], [-94.95, 384.71], [-84.5, 367.39], [-42.32, 392.53], [-54.58, 412.83], [-80.95, 456.5], [-89.43, 451.45], [-96.46, 463.07]];
 // Tung On Wui Kun (東安會館, 1966), New Bridge Rd: the shophouse plot it stands on (chinatown_real.json)
 export const TUNG_ON: Ring = [[249.21, 118.39], [253.33, 112.16], [280.17, 135.33], [276.19, 140.14]];
+// Chinese Weekly Entertainment Club, 76 Club St (OSM footprint); edge 0 is the Club St frontage
+export const CLUB76: Ring = [[-191.67, 151.14], [-209.06, 158.71], [-212.84, 150.14], [-208.92, 148.43], [-210.44, 144.97], [-200.04, 140.45], [-198.39, 144.19], [-195.33, 142.86]];
 // Tokio Marine Centre, Cecil St / McCallum St (chinatown_real.json): tower tiles kept above 8 m
 export const TOKIO_MARINE: Ring = [[-408.34, -146.37], [-393.28, -173.32], [-385.15, -175.61], [-357.41, -159.19], [-355.88, -146.9], [-369.02, -123.32]];
 export const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
@@ -1183,6 +1185,17 @@ const arcadeBackTex = () =>
     c.fillRect(0, 182, 128, 10);
   });
 /** Tung On Wui Kun parapet: 東安會館 in raised dark characters over the date 1966, on grey render */
+const clubSignTex = () =>
+  canvasTex(512, 64, (c) => {
+    c.fillStyle = '#1d4636';
+    c.fillRect(0, 0, 512, 64);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.fillRect(0, 58, 512, 6);
+    c.fillStyle = '#f1ede2';
+    c.font = 'italic bold 30px Georgia, "Times New Roman", serif';
+    c.textBaseline = 'middle';
+    c.fillText('NO ENTRY', 26, 32);
+  });
 const tungNameTex = () =>
   canvasTex(512, 160, (c) => {
     c.fillStyle = '#a9aeac';
@@ -1457,6 +1470,10 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     shutterDark: new Bucket(),
     tungBlue: new Bucket(),
     tungName: new Bucket(),
+    clubRender: new Bucket(),
+    clubGreen: new Bucket(),
+    clubCol: new Bucket(),
+    clubSign: new Bucket(),
     cGuardGreen: new Bucket(),
     cNagTrimShade: new Bucket(),
     cNagDoor: new Bucket(),
@@ -1566,6 +1583,11 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     tungGrey: pbr('render', { color: '#a9aeac', grime: 0.7, normal: 0.7 }),
     tungBlue: new THREE.MeshStandardMaterial({ color: '#3d6ea3', roughness: 0.45, metalness: 0.3 }),
     tungName: new THREE.MeshStandardMaterial({ map: tungNameTex(), roughness: 0.85 }),
+    // 76 Club St: beige pebble-dash render, deep green joinery, cream gate columns
+    clubRender: pbr('render', { color: '#d9c9a2', grime: 0.45, normal: 1.6 }),
+    clubGreen: new THREE.MeshStandardMaterial({ color: '#1f4a39', roughness: 0.5, metalness: 0.1 }),
+    clubCol: pbr('render', { color: '#eee3c8', grime: 0.3, normal: 0.6 }),
+    clubSign: new THREE.MeshStandardMaterial({ map: clubSignTex(), roughness: 0.6 }),
     louvreGreen: pbr('metal', { color: '#2f6e5e', metalness: 0.45, roughness: 0.5, normal: 0.4 }),
     cGuardGreen: new THREE.MeshStandardMaterial({ color: '#3f7f5e', roughness: 0.5, metalness: 0.2 }),
     cNagTrimShade: pbr('render', { color: '#a9806c', normal: 0.7 }),
@@ -2826,6 +2848,149 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     // parapet returns on the side walls near the front, roof
     cap(B.cConcrete, r, H, true, 4);
     band(B.cRenderShade, r, PH - 0.15, 0.15, 0.08, 2);
+  }
+
+  // Chinese Weekly Entertainment Club, 76 Club St (Street View V028): beige pebble-dash over a red-brick
+  // ground storey, green-glazed tile eaves skirting each floor, a taller corner bay with stacked
+  // eaves, the dark-green "NO ENTRY" carriage entrance, and a green-tiled gate pavilion on cream columns
+  {
+    const r = CLUB76;
+    footprints.push(r);
+    opts.collide(r);
+    const G1 = 3.6, E1 = 7.0, E2 = 10.4, TOP = 12.6;
+    const lerp = (a: [number, number], c: [number, number], t: number): [number, number] => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+    // green-glazed tile skirt along every face at height y
+    const skirt = (ring: Ring, y: number, dep: number, drop: number) => {
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length];
+        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (L < 2.5) continue;
+        const n = edgeNormal(ring, i);
+        const u = [(c[0] - a[0]) / L, (c[1] - a[1]) / L];
+        const iA = [a[0] - u[0] * dep, a[1] - u[1] * dep], iC = [c[0] + u[0] * dep, c[1] + u[1] * dep];
+        const oA = [iA[0] + n[0] * dep, iA[1] + n[1] * dep], oC = [iC[0] + n[0] * dep, iC[1] + n[1] * dep];
+        const sl = Math.hypot(dep, drop), W = L + 2 * dep;
+        const pts = [new THREE.Vector3(oA[0], y - drop, oA[1]), new THREE.Vector3(oC[0], y - drop, oC[1]), new THREE.Vector3(iC[0], y, iC[1]), new THREE.Vector3(iA[0], y, iA[1])];
+        quad(B.thkTile, pts, [[0, 0], [W / 1.6, 0], [W / 1.6, sl / 1.6], [0, sl / 1.6]], new THREE.Vector3(n[0] * drop, dep, n[1] * drop).normalize());
+        quad(B.cRenderShade, pts.map((p) => p.clone().setY(p.y - 0.06)), [[0, 0], [W / 2, 0], [W / 2, sl / 2], [0, sl / 2]], new THREE.Vector3(-n[0] * drop, -dep, -n[1] * drop).normalize());
+        beam(B.thkGreen, oA[0], oA[1], oC[0], oC[1], 0.08, 0.16, y - drop - 0.03);
+        beam(B.thkGreen, iA[0] + n[0] * 0.08, iA[1] + n[1] * 0.08, iC[0] + n[0] * 0.08, iC[1] + n[1] * 0.08, 0.16, 0.16, y + 0.05);
+      }
+    };
+    // white-framed casements with white timber shutters folded back
+    const windows = (a: [number, number], c: [number, number], n: [number, number], y0: number, y1: number, holes: Hole[]) => {
+      facade(a, c, n, y0, y1, holes, { wall: B.clubRender, tm: 2, reveal: B.cRenderShade, depth: 0.18, pane: B.cSashDark, frame: B.white, frameW: 0.07, frameOut: 0.03 });
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      for (const h of holes) {
+        if (h.u0 < 0.3 || h.u1 > L - 0.3) continue;
+        for (const uu of [h.u0 - 0.26, h.u1 + 0.26]) {
+          const [x, z] = lerp(a, c, uu / L);
+          box(B.white, 0.46, h.v1 - h.v0, 0.05, x + n[0] * 0.05, (h.v0 + h.v1) / 2, z + n[1] * 0.05, rot);
+        }
+        const [x, z] = lerp(a, c, (h.u0 + h.u1) / 2 / L);
+        box(B.clubRender, h.u1 - h.u0 + 0.5, 0.12, 0.3, x + n[0] * 0.15, h.v0 - 0.08, z + n[1] * 0.15, rot);
+      }
+    };
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], c = r[(i + 1) % r.length];
+      const n = edgeNormal(r, i);
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+      // ground storey: red brick
+      if (i === 0) {
+        // carriage entrance at the A end under a deep green fascia, then brick with arched openings
+        const m: [number, number] = lerp(a, c, 7.2 / L);
+        facade(a, m, n, GROUND, G1, [{ u0: 1.0, u1: 6.6, v0: GROUND + 0.05, v1: 2.7, shape: 'rect' }], { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 2.4, pane: B.cVoid });
+        facade(m, c, n, GROUND, G1, bays(L - 7.2, 2.9, 1.3, GROUND + 0.05, 2.9, 'arch', 0.9), { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 0.3, pane: B.cNagDoor });
+        const [fx, fz] = lerp(a, c, 3.8 / L);
+        box(B.clubGreen, 6.6, 0.95, 0.3, fx + n[0] * 0.15, 3.1, fz + n[1] * 0.15, rot);
+        const s0 = lerp(a, c, 0.9 / L), s1 = lerp(a, c, 6.7 / L);
+        const o = 0.31;
+        quad(B.clubSign, [new THREE.Vector3(s0[0] + n[0] * o, 2.7, s0[1] + n[1] * o), new THREE.Vector3(s1[0] + n[0] * o, 2.7, s1[1] + n[1] * o), new THREE.Vector3(s1[0] + n[0] * o, 3.55, s1[1] + n[1] * o), new THREE.Vector3(s0[0] + n[0] * o, 3.55, s0[1] + n[1] * o)], [[1, 0], [0, 0], [0, 1], [1, 1]], new THREE.Vector3(n[0], 0, n[1]));
+      } else if (L > 5) {
+        facade(a, c, n, GROUND, G1, bays(L, 3.0, 1.2, 0.9, 2.8, 'arch', 0.8), { wall: B.cBrick, tm: 2, reveal: B.cBrickShade, depth: 0.25, pane: B.cSashDark });
+      } else wall(B.cBrick, a, c, GROUND, G1, n, 2, 2);
+      // upper storeys: beige render, casements with shutters
+      if (L > 3.5) {
+        windows(a, c, n, G1, E1, bays(L, 2.7, 1.2, G1 + 0.9, E1 - 0.7, 'rect', 0.7));
+        windows(a, c, n, E1, E2, bays(L, 2.7, 1.2, E1 + 0.7, E2 - 0.7, 'rect', 0.7));
+        windows(a, c, n, E2, TOP, bays(L, 2.7, 1.0, E2 + 0.5, TOP - 0.4, 'rect', 0.7));
+      } else wall(B.clubRender, a, c, G1, TOP, n, 2, 2);
+    }
+    band(B.cBrickShade, r, G1 - 0.1, 0.2, 0.08, 2);
+    skirt(r, E1 + 0.35, 0.95, 0.5);
+    skirt(r, E2 + 0.35, 0.95, 0.5);
+    hipRoof(B.thkTile, offsetRing(r, 0.9), TOP, 3.0, 2.0, 1.6);
+    // corner bay at the A end rises a storey higher under its own stacked eaves
+    {
+      const a = r[0], c = r[1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const n = edgeNormal(r, 0);
+      const p0 = lerp(a, c, 0.4 / L), p1 = lerp(a, c, 6.2 / L);
+      const d = 5.2;
+      const t: Ring = [p0, p1, [p1[0] - n[0] * d, p1[1] - n[1] * d], [p0[0] - n[0] * d, p0[1] - n[1] * d]];
+      const T2 = TOP + 2.6;
+      for (let i = 0; i < 4; i++) {
+        const ta = t[i], tc = t[(i + 1) % 4];
+        const tn = edgeNormal(t, i);
+        const tl = Math.hypot(tc[0] - ta[0], tc[1] - ta[1]);
+        windows(ta, tc, tn, TOP, T2, bays(tl, 2.6, 1.0, TOP + 0.6, T2 - 0.5, 'rect', 0.8));
+      }
+      skirt(t, TOP + 0.5, 0.8, 0.45);
+      hipRoof(B.thkTile, offsetRing(t, 0.9), T2, 2.2, 2.6, 1.6);
+    }
+    // gate pavilion east of the frontage: cream columns with green bands, green-tiled hipped roof
+    {
+      const a = r[0], c = r[1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const n = edgeNormal(r, 0);
+      const e: [number, number] = [-(c[0] - a[0]) / L, -(c[1] - a[1]) / L];
+      const P = (de: number, dn: number): [number, number] => [a[0] + e[0] * de + n[0] * dn, a[1] + e[1] * de + n[1] * dn];
+      const rot = -Math.atan2(e[1], e[0]);
+      const e0 = 1.6, e1 = 6.6, nF = 1.2, nB = -0.9, YB = 3.3;
+      for (const de of [e0 + 0.3, e1 - 0.3])
+        for (const dn of [nF, nB]) {
+          const [x, z] = P(de, dn);
+          cyl(B.thkGreen, 0.34, 0.34, 0.3, x, 0.15, z, 14);
+          cyl(B.clubCol, 0.26, 0.26, YB - 0.3, x, 0.3 + (YB - 0.3) / 2, z, 14);
+          cyl(B.clubGreen, 0.285, 0.285, 0.18, x, 0.62, z, 14);
+          cyl(B.clubGreen, 0.285, 0.285, 0.1, x, 0.95, z, 14);
+          cyl(B.clubCol, 0.32, 0.32, 0.2, x, YB - 0.05, z, 14);
+          opts.collide([[x - 0.35, z - 0.35], [x + 0.35, z - 0.35], [x + 0.35, z + 0.35], [x - 0.35, z + 0.35]]);
+        }
+      for (const dn of [nF, nB]) {
+        const [x0, z0] = P(e0, dn), [x1, z1] = P(e1, dn);
+        beam(B.clubCol, x0, z0, x1, z1, 0.3, 0.32, YB + 0.12);
+      }
+      for (const de of [e0 + 0.3, e1 - 0.3]) {
+        const [x0, z0] = P(de, nF), [x1, z1] = P(de, nB);
+        beam(B.clubCol, x0, z0, x1, z1, 0.3, 0.32, YB + 0.12);
+      }
+      const roof: Ring = [P(e0 - 0.9, nF + 0.9), P(e1 + 0.9, nF + 0.9), P(e1 + 0.9, nB - 0.9), P(e0 - 0.9, nB - 0.9)];
+      cap(B.cRenderShade, roof, YB + 0.28, false, 2);
+      hipRoof(B.thkTile, roof, YB + 0.3, 1.3, 1.0, 1.6);
+      const [r0x, r0z] = P(e0 + 0.6, (nF + nB) / 2), [r1x, r1z] = P(e1 - 0.6, (nF + nB) / 2);
+      beam(B.thkGreen, r0x, r0z, r1x, r1z, 0.2, 0.2, YB + 1.38);
+      // black iron gate on the back line, brick piers each side, brick wall back to the building
+      const gl = nB - 0.25;
+      for (let k = 0; k <= 24; k++) {
+        const [x, z] = P(e0 + 0.5 + (k / 24) * (e1 - e0 - 1.0), gl);
+        box(B.steel, 0.03, 2.1, 0.03, x, 1.1, z, rot);
+      }
+      for (const y of [0.15, 1.1, 2.1]) {
+        const [x0, z0] = P(e0 + 0.5, gl), [x1, z1] = P(e1 - 0.5, gl);
+        beam(B.steel, x0, z0, x1, z1, 0.05, 0.06, y);
+      }
+      for (const de of [e0, e1 + 0.5]) {
+        const [x, z] = P(de, gl);
+        box(B.cBrick, 0.7, 2.5, 0.7, x, 1.25, z, rot);
+        box(B.clubCol, 0.8, 0.12, 0.8, x, 2.56, z, rot);
+      }
+      {
+        const [x0, z0] = P(0, gl), [x1, z1] = P(e0, gl);
+        beam(B.cBrick, x0, z0, x1, z1, 0.3, 2.3, 1.15);
+      }
+      opts.collide([P(e0, gl + 0.2), P(e1 + 0.8, gl + 0.2), P(e1 + 0.8, gl - 0.4), P(e0, gl - 0.4)]);
+    }
   }
 
   // Hong Lim Complex podium skin (Street View V143): white, a shop arcade on square piers, a tier of
