@@ -62,7 +62,7 @@ function makeRoofTiles(): THREE.Texture {
     for (let c = 0; c < 8; c++) {
       const x = c * 32, y = r * 32;
       const tone = 0.85 + hash(r * 8.1 + c * 3.7) * 0.3;
-      const col = new THREE.Color('#b8653f').multiplyScalar(tone);
+      const col = new THREE.Color('#a45a3c').multiplyScalar(tone);
       ctx.fillStyle = `#${col.getHexString()}`;
       ctx.fillRect(x + 1, y + 2, 30, 28);
       ctx.fillStyle = 'rgba(255,210,170,0.18)';
@@ -446,8 +446,7 @@ export function buildShophouseLayer(
     0: [1.4, 1.9], 1: [1.2, 1.85], 2: [1.5, 1.05], 3: [1.4, 1.15], 4: [1.3, 2.0], 5: [0.55, 1.0], 6: [1.4, 1.25], 7: [1.2, 1.0], 8: [1.2, 0.95], 9: [1.1, 1.25],
   };
   const colKeys = new Set<string>();
-  const dbg: { bi: number; c: number[]; ffwOk: boolean; kinds: string }[] = [];
-  (window as any).__shopDbg = dbg;
+
 
   // ------------------------------------------------------------ per-building
   for (let bi = 0; bi < buildings.length; bi++) {
@@ -544,7 +543,6 @@ export function buildShophouseLayer(
         if (along < -0.05 * e.len) ffwOk = false;
       }
     }
-    dbg.push({ bi, c: [cx, cz], ffwOk, kinds: edges.map((e) => e.kind[0] + e.len.toFixed(1)).join(' ') });
     if (!ffwOk) for (let i = 0; i < N; i++) inset[i] = [ring[i][0], ring[i][1]];
     const D = ffwOk ? FFW : 0;
 
@@ -736,7 +734,8 @@ export function buildShophouseLayer(
         // --- five-foot-way props
         const sIn = (s: number) => Math.max(c0 + 0.1, Math.min(c1 - 0.1, s));
         // lanterns hanging from the ceiling
-        if (entry.lanterns) {
+        // a single pair at the clan association; temple-goods shops only now and then
+        if (entry.lanterns && (entry.kind !== 'joss' || hash(useed * 2.2) < 0.25)) {
           const nl = 2;
           for (let l = 0; l < nl; l++) {
             const s = s0 + (w * (l + 1)) / (nl + 1);
@@ -1044,7 +1043,7 @@ export function buildShophouseLayer(
   }
   function stool(x: number, z: number, col: string) {
     propB.setColor(col);
-    propB.lathe(x, z, [[0.17, FLOOR_Y], [0.13, FLOOR_Y + 0.44], [0.15, FLOOR_Y + 0.46]], 8);
+    propB.lathe(x, z, [[0.17, FLOOR_Y], [0.13, FLOOR_Y + 0.44], [0.15, FLOOR_Y + 0.46]], 6);
   }
   function table(x: number, z: number, seed: number, marble: boolean) {
     propB.setColor('#6b6f73');

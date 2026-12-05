@@ -938,6 +938,15 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         ctxA.stroke();
       }
       for (const b of tallKept) paintPoly(ctxA, b.p, Math.hypot(b.c[0], b.c[1]) > 380 ? 3.0 : 1.5);
+      // Kreta Ayer HDB slab (Banda St): its photogrammetry walls and void deck stand up to ~4 m
+      // outside the zig-zag OSM outline, so the tight pad sliced the lower storeys off. Keep a
+      // wider pad, and drop everything below 0.7 m across it (B) so the draped ground between the
+      // staggered blocks and the stray low fragments go, while the walls stay.
+      for (const b of tallKept) {
+        if (Math.hypot(b.c[0] - 121.5, b.c[1] - 23) > 3) continue;
+        paintPoly(ctxA, b.p, 4.5);
+        paintPoly(ctxB, b.p, 5.0);
+      }
       for (const [heroName, heroObj] of Object.entries(data.heroes)) {
         if (heroName.includes('Maxwell') || heroObj.p === buddhaRing) continue;
         paintPoly(ctxA, heroObj.p, 2.0);

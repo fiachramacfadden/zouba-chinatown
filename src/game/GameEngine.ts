@@ -511,7 +511,9 @@ export class GameEngine {
           recenter: true,
         }) as any
       );
-      tiles.errorTarget = 3;
+      // 6 px screen-space error: same tiles on screen around Chinatown as 3, but the traversal touches
+      // half as many nodes (~4200 -> ~2000), halving tiles.update() CPU.
+      tiles.errorTarget = 6;
       (tiles as any).loadSiblings = false;
       // Tiles are re-traversed only every other frame (see animate); keep loaded-but-offscreen tiles
       // displayable so turning the camera between traversals never shows holes.
@@ -865,6 +867,11 @@ export class GameEngine {
         p.lodMeshes = lodMeshes;
         p.lodShadow = true;
         p.animAcc = 0;
+        // Hidden people skip the per-frame matrix pass over their ~70 bones (saves ~1 ms a frame).
+        const rootUpdate = obj.updateMatrixWorld.bind(obj);
+        obj.updateMatrixWorld = (force?: boolean) => {
+          if (obj.visible) rootUpdate(force);
+        };
         this.people.push(p);
         return p;
       };
