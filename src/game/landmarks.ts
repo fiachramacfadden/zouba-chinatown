@@ -31,6 +31,9 @@ const EXIT3_CANOPY: Ring = [
 ];
 // Jinrikisha Station (1903), 1 Neil Rd: red-brick wedge at the Neil Rd / Tanjong Pagar Rd fork
 const JINRIKISHA: Ring = [[77.4, -104.7], [76.3, -96.3], [88.3, -77.3], [65.1, -63.2], [63.0, -62.5], [61.2, -63.2], [60.1, -65.2], [69.7, -105.7]];
+// Sri Mariamman Temple (South Bridge Rd) and Masjid Jamae (Chulia): compound outlines from OSM
+const MARIAMMAN: Ring = [[-57.91, 197.35], [-57.91, 198.05], [-58.11, 198.73], [-58.32, 199.1], [-58.58, 199.43], [-59.09, 199.82], [-59.86, 200.11], [-60.65, 200.13], [-61.37, 199.91], [-62.06, 200.11], [-62.23, 201.82], [-76.9, 200.36], [-76.56, 192.09], [-79.53, 191.85], [-82.42, 199.01], [-99.09, 192.64], [-96.87, 186.07], [-99.27, 185.65], [-98.81, 183.46], [-98.55, 181.29], [-98.27, 179.15], [-97.94, 177.92], [-95.41, 178.13], [-95.19, 175.28], [-59.9, 180.48], [-59.55, 180.22], [-59.16, 180.05], [-58.57, 179.91], [-58.27, 179.9], [-58.01, 179.93], [-57.72, 179.98], [-57.04, 180.27], [-56.64, 180.58], [-56.31, 180.95], [-56.08, 181.39], [-55.95, 181.85], [-55.9, 182.47], [-56.04, 183.12], [-56.32, 183.69], [-56.7, 184.12], [-56.4, 184.94], [-55.53, 184.86], [-54.92, 184.8], [-54.31, 184.88], [-53.44, 185.26], [-52.74, 185.91], [-52.31, 186.75], [-52.18, 187.42], [-52.24, 188.11], [-52.45, 188.76], [-52.83, 189.36], [-53.36, 189.84], [-54.1, 190.22], [-54.92, 190.35], [-55.74, 190.25], [-56.74, 191.39], [-56.78, 192.13], [-56.98, 192.79], [-57.42, 193.39], [-58.01, 193.83], [-58.75, 194.08], [-58.63, 195.97], [-58.34, 196.31], [-58.11, 196.7]];
+const JAMAE: Ring = [[-68.83, 238.47], [-74.37, 262.06], [-74.75, 263.71], [-100.3, 257.62], [-94.63, 261.63], [-97.08, 265.99], [-109.33, 259.78], [-108.32, 256.2], [-119.72, 253.78], [-118.07, 245.31], [-125.1, 243.44], [-131.45, 239.91], [-134.61, 238.15], [-133.16, 235.59], [-131.69, 232.97], [-128.53, 234.73], [-116.52, 236.95], [-114.86, 227.72], [-105.48, 229.68], [-94.59, 231.96], [-90.18, 233.21], [-89.8, 231.35], [-94.13, 229.79], [-92.26, 220.54], [-84.95, 221.52], [-82.42, 223.05], [-84.34, 234.77]];
 const VENT: Ring = [[-67.4, -22.0], [-75.3, -29.1], [-70.1, -34.8], [-62.2, -27.6]];
 const LAWN: Ring = [
   [-66.3, -58.2], [-59.1, -50.7], [-72.1, -39.1], [-63.4, -30.5], [-57.2, -36.2], [-44.0, -23.4],
@@ -39,8 +42,29 @@ const LAWN: Ring = [
 const KADA_LAWN: Ring = [[-92.8, -61.5], [-90.6, -66.7], [-86.3, -70.5], [-81.5, -71.1], [-81.6, -76.0], [-77.1, -77.8], [-79.7, -82.5], [-95.9, -74.9]];
 const CARPARK: Ring = [[-56.4, -5.8], [-69.7, -17.9], [-55.8, -33.0], [-42.5, -20.9]];
 
+// Public parks in the play area (OSM leisure=park): lawn where it is clear of carriageways, and
+// trees placed clear of roads, buildings and the park edge.
+const PARKS: { ring: Ring; grass: boolean; trees: [number, number, number][] }[] = [
+  // Ann Siang Hill Park
+  { ring: [[-218.9, 24.9], [-242.7, 11.1], [-236.1, 0.1], [-228.1, -14.7], [-212.2, -54.8], [-210.2, -63.4], [-208.9, -75.8], [-207.5, -89.3], [-185.4, -78.7], [-187.7, -64.2], [-186.6, -58.4], [-204.4, -43.9], [-205.2, -28.1], [-189.3, -3.3], [-163.9, 24.1], [-148.7, 38.9], [-136.7, 44.0], [-116.7, 52.0], [-117.6, 57.6], [-144.5, 46.4], [-157.6, 37.2], [-172.8, 21.4], [-193.7, -7.9], [-206.3, -1.4], [-212.8, 11.1], [-211.6, 27.1]], grass: false, trees: [[-229.3, -4.6, 1.25], [-230.7, 4.8, 0.93], [-228.5, 13.1, 0.99], [-218.8, -31.2, 1.23], [-219.6, -20.2, 0.97], [-221.7, -13.1, 0.9], [-220.8, -1.5, 0.98], [-222.7, 2.9, 0.92], [-218.8, 13.5, 0.97], [-211.3, -50.1, 1.01], [-213.5, -40.2, 0.95], [-209.3, -29.1, 1.05], [-213.5, -23.0, 0.95], [-212.7, -14.1, 1.2], [-213.0, -6.0, 1.22], [-201.4, -83.3, 1.11], [-200.6, -75.7, 1.11], [-201.3, -68.0, 1.22], [-199.9, -59.9, 1.24], [-203.9, -12.1, 1.08], [-193.3, -75.7, 0.86], [-195.5, -66.3, 1.05], [-123.3, 52.6, 0.92]] },
+  // Amoy St park
+  { ring: [[-204.7, -206.6], [-212.0, -181.3], [-213.3, -177.0], [-203.5, -165.2], [-195.8, -155.9], [-177.3, -170.7], [-178.5, -172.4], [-196.4, -196.0]], grass: true, trees: [[-199.5, -192.3, 1.21], [-201.9, -182.4, 0.92], [-198.7, -177.5, 1.16], [-201.4, -167.6, 0.86], [-192.4, -185.5, 1.23], [-188.5, -174.2, 1.24], [-193.0, -164.1, 1.13], [-182.5, -173.9, 1.19]] },
+  // Duxton park
+  { ring: [[186.3, -227.3], [184.6, -250.1], [163.7, -258.9], [162.1, -255.7], [164.1, -226.0]], grass: false, trees: [[168.8, -236.4, 0.87], [175.0, -245.6, 0.99], [175.3, -238.2, 0.86]] },
+  // Duxton park
+  { ring: [[214.0, -217.0], [227.3, -230.2], [222.6, -235.5], [197.6, -233.4], [198.8, -215.9]], grass: true, trees: [[200.5, -230.4, 1.09], [202.6, -220.9, 0.86], [209.5, -223.1, 1.02], [218.5, -231.8, 1.12]] },
+  // Duxton park
+  { ring: [[190.8, -250.8], [192.9, -245.6], [222.9, -246.9], [214.8, -253.7]], grass: true, trees: [[206.2, -248.7, 1.25]] },
+  // Duxton park
+  { ring: [[206.5, -306.3], [201.2, -294.3], [179.1, -303.8], [184.4, -315.8], [188.4, -314.1]], grass: true, trees: [[185.2, -309.4, 0.88], [192.5, -300.5, 0.93]] },
+  // Duxton Plain Park
+  { ring: [[362.4, -274.6], [351.7, -266.4], [362.1, -242.0], [355.8, -236.4], [366.3, -200.4], [369.5, -149.7], [361.9, -85.7], [350.8, -56.1], [341.0, -25.6], [341.1, -12.7], [330.6, 14.5], [338.0, 17.6], [327.5, 47.1], [299.2, 46.5], [298.9, 64.0], [317.1, 100.7], [346.1, 66.9], [366.6, 44.1], [343.5, 15.3], [368.8, -23.6], [376.5, -58.8], [384.5, -67.1], [390.2, -119.9], [393.8, -152.4], [389.2, -197.9], [376.6, -196.1], [375.0, -207.1], [385.2, -209.7], [372.6, -249.9], [368.3, -247.7]], grass: true, trees: [[305.1, 52.3, 0.89], [305.9, 60.6, 0.85], [305.2, 69.4, 1.11], [313.6, 52.8, 0.91], [311.7, 61.7, 1.14], [312.7, 72.7, 1.24], [313.8, 82.4, 1.24], [323.2, 54.0, 1.19], [320.7, 63.2, 0.95], [322.1, 70.8, 0.85], [320.9, 81.2, 1.2], [320.3, 92.0, 1.17], [329.8, 52.3, 0.98], [331.0, 62.4, 0.92], [330.2, 72.7, 0.97], [329.3, 80.6, 1.13], [338.8, 6.7, 1.09], [337.4, 27.3, 0.89], [341.2, 34.8, 1.21], [337.5, 44.3, 1.16], [339.5, 53.6, 1.2], [337.7, 64.7, 1.06], [338.3, 71.1, 0.96], [348.9, -36.2, 0.9], [349.2, -27.6, 1.19], [346.6, -17.9, 0.97], [349.1, -7.5, 1.11], [348.8, 2.1, 0.94], [346.1, 25.2, 1.07], [347.1, 37.4, 0.91], [349.2, 46.9, 1.13], [350.5, 55.5, 1.19], [346.1, 63.0, 0.97], [356.7, -62.0, 0.96], [359.8, -55.5, 1.02], [356.7, -43.2, 1.14], [356.2, -37.4, 1.15], [357.1, -28.7, 0.9], [358.5, -17.3, 1.17], [355.3, -9.2, 0.91], [356.4, 46.3, 1.08], [364.9, -244.7, 1.04], [367.6, -235.6, 1.05], [366.1, -222.7, 1.05], [367.9, -217.4, 1.21], [367.9, -106.4, 1.24], [367.7, -100.6, 1.14], [366.8, -91.2, 1.17], [365.6, -79.4, 1.2], [365.9, -73.9, 1.18], [364.7, -65.0, 1.2], [365.1, -55.3, 1.01], [367.5, -46.6, 0.98], [364.2, -37.3, 1.15], [367.1, -26.6, 1.21], [373.8, -223.5, 0.85], [373.5, -218.1, 1.16], [373.4, -187.5, 1.0], [377.5, -179.1, 1.08], [375.2, -170.8, 1.08], [377.7, -163.5, 0.92], [377.9, -152.2, 1.1], [375.2, -146.5, 0.94], [376.9, -136.2, 1.09], [375.3, -127.7, 0.87], [373.2, -116.0, 0.95], [375.5, -107.7, 1.15], [373.7, -99.5, 1.15], [376.2, -90.2, 1.11], [376.8, -79.2, 1.06], [373.4, -74.0, 1.12], [376.3, -63.4, 1.13], [385.0, -186.6, 1.17], [386.2, -180.0, 0.9], [386.0, -173.1, 1.14], [383.4, -160.6, 1.11], [384.5, -153.2, 0.97], [386.9, -143.8, 1.23], [382.5, -137.5, 0.92], [383.5, -123.7, 0.9], [384.5, -115.3, 0.97], [383.4, -109.5, 0.87], [384.8, -98.8, 0.94], [384.7, -90.1, 1.13], [383.1, -82.5, 1.2]] },
+  // Telok Ayer Green
+  { ring: [[-368.7, 26.5], [-379.3, 42.4], [-360.4, 52.9], [-366.4, 63.5], [-359.4, 68.8], [-337.8, 83.9], [-321.9, 55.4], [-316.6, 46.0], [-323.5, 42.4], [-336.7, 35.3], [-340.3, 42.0]], grass: false, trees: [[-374.5, 40.6, 0.87], [-367.2, 40.6, 1.01], [-358.6, 40.9, 1.05], [-357.7, 48.9, 0.91], [-357.0, 58.3, 1.22], [-346.8, 41.1, 1.24], [-345.5, 47.1, 1.21], [-347.6, 58.5, 0.86], [-350.0, 68.5, 1.0], [-337.2, 42.4, 0.98], [-339.2, 48.5, 0.88], [-340.5, 56.4, 1.15], [-340.4, 67.5, 1.24], [-330.3, 41.4, 1.11], [-331.2, 46.8, 0.88], [-330.6, 58.2, 0.85]] },
+];
+
 /** Building footprints rebuilt here: the tile mask clips the photogrammetry inside them. */
-export const LANDMARK_FOOTPRINTS: Ring[] = [EXIT2, EXIT1, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA];
+export const LANDMARK_FOOTPRINTS: Ring[] = [EXIT2, EXIT1, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA, MARIAMMAN, JAMAE];
 
 // OSM building centroids (as stored in chinatown_real.json) that these landmarks replace, so the
 // shophouse / plain-building layers and the kept-tile set leave them alone.
@@ -51,6 +75,8 @@ const SITE_CENTRES: [number, number][] = [
   [145.9, -50.9], // Exit 3 canopy
   [-68.8, -28.4], // ventilation building
   [72.6, -82.4], // Jinrikisha Station
+  [-76.56, 188.07], // Sri Mariamman Temple (hero outline centre)
+  [-96.85, 244.44], // Masjid Jamae (Chulia) (hero outline centre)
 ];
 const disabled = () => typeof window !== 'undefined' && !!(window as any).__zbTune?.noLandmarks;
 export function isLandmarkSite(cx: number, cz: number): boolean {
@@ -275,6 +301,108 @@ const brickBayTex = () =>
     c.fillStyle = '#efe9dc';
     c.fillRect((ux0 + ux1) / 2 - 10, uyt - 22, 20, 24);
   });
+// Gopuram tier: cream band of niches, each holding a painted figure in muted temple colours,
+// gold trim above and below (one repeat = one tier face)
+const gopuramTierTex = () =>
+  canvasTex(512, 96, (c) => {
+    c.fillStyle = '#efe4c8';
+    c.fillRect(0, 0, 512, 96);
+    const cols = ['#5f86b0', '#d4a03e', '#c46f74', '#78a374', '#b8623a', '#8a6fa8', '#3f8f8c'];
+    let s = 21;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 12; i++) {
+      const x = 6 + i * 42;
+      c.fillStyle = '#d9c9a0';
+      c.fillRect(x, 16, 34, 62);
+      c.fillStyle = '#6d4a2a';
+      c.beginPath();
+      c.moveTo(x, 30); c.quadraticCurveTo(x + 17, 6, x + 34, 30); c.lineTo(x + 34, 78); c.lineTo(x, 78);
+      c.fill();
+      // figure
+      const col = cols[Math.floor(rnd() * cols.length)];
+      c.fillStyle = col;
+      c.fillRect(x + 10, 42, 14, 30);
+      c.beginPath(); c.arc(x + 17, 36, 6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#d4a03e';
+      c.fillRect(x + 12, 27, 10, 4);
+      c.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      c.fillRect(x + 4, 50, 6, 18);
+      c.fillRect(x + 24, 50, 6, 18);
+    }
+    c.fillStyle = '#c9a045';
+    c.fillRect(0, 0, 512, 8);
+    c.fillRect(0, 84, 512, 12);
+    c.fillStyle = '#9c3b2a';
+    c.fillRect(0, 8, 512, 4);
+  });
+// Gopuram base: cream granite-look storey with the dark timber temple door and pilasters
+const gopuramBaseTex = () =>
+  canvasTex(256, 128, (c) => {
+    c.fillStyle = '#e8dcc0';
+    c.fillRect(0, 0, 256, 128);
+    c.fillStyle = '#cdbf9e';
+    for (let x = 8; x < 256; x += 32) c.fillRect(x, 10, 6, 112);
+    c.fillStyle = '#4a2c18';
+    c.fillRect(100, 34, 56, 94);
+    c.fillStyle = '#c9a045';
+    c.fillRect(96, 30, 64, 5);
+    c.fillRect(126, 36, 4, 92);
+    c.fillStyle = '#9c3b2a';
+    c.fillRect(0, 0, 256, 6);
+    c.fillStyle = '#c9a045';
+    c.fillRect(0, 6, 256, 3);
+  });
+// Temple boundary wall: cream render, red-ochre plinth band
+const templeWallTex = () =>
+  canvasTex(128, 128, (c) => {
+    c.fillStyle = '#efe7d4';
+    c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#a8432e';
+    c.fillRect(0, 112, 128, 16);
+    c.fillStyle = '#d8cdb4';
+    c.fillRect(0, 0, 128, 6);
+    c.fillRect(0, 60, 128, 3);
+  });
+// Jamae Mosque wall bay (3 m x 6.5 m): white, green arched shutters, green string course
+const mosqueWallTex = () =>
+  canvasTex(128, 256, (c) => {
+    c.fillStyle = '#f4f1e8';
+    c.fillRect(0, 0, 128, 256);
+    c.fillStyle = '#2f7d4a';
+    c.fillRect(0, 118, 128, 6);
+    c.fillRect(0, 0, 128, 8);
+    for (const [y0, y1] of [[150, 236], [34, 104]] as [number, number][]) {
+      c.fillStyle = '#2f7d4a';
+      c.beginPath();
+      c.moveTo(40, y1); c.lineTo(40, y0 + 16); c.arc(64, y0 + 16, 24, Math.PI, 0); c.lineTo(88, y1);
+      c.fill();
+      c.fillStyle = '#1f5533';
+      for (let y = y0 + 10; y < y1; y += 7) c.fillRect(44, y, 40, 2);
+    }
+    c.fillStyle = '#e2ddd0';
+    c.fillRect(0, 246, 128, 10);
+  });
+// Jamae gatehouse face: white with a tall green pointed-arch doorway and two small windows
+const mosqueGateTex = () =>
+  canvasTex(256, 256, (c) => {
+    c.fillStyle = '#f4f1e8';
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = '#2f7d4a';
+    c.fillRect(0, 0, 256, 10);
+    c.fillRect(0, 96, 256, 5);
+    c.beginPath();
+    c.moveTo(92, 256); c.lineTo(92, 160); c.quadraticCurveTo(128, 100, 164, 160); c.lineTo(164, 256);
+    c.fill();
+    c.fillStyle = '#5a3a22';
+    c.fillRect(100, 168, 56, 88);
+    c.fillStyle = '#2f7d4a';
+    for (const x of [30, 196]) {
+      c.beginPath(); c.moveTo(x, 200); c.lineTo(x, 150); c.arc(x + 15, 150, 15, Math.PI, 0); c.lineTo(x + 30, 200); c.fill();
+      c.beginPath(); c.moveTo(x, 80); c.lineTo(x, 40); c.arc(x + 15, 40, 15, Math.PI, 0); c.lineTo(x + 30, 80); c.fill();
+    }
+    c.fillStyle = '#2f7d4a';
+    for (let x = 100; x < 160; x += 20) { c.beginPath(); c.moveTo(x, 40); c.lineTo(x, 22); c.arc(x + 7, 22, 7, Math.PI, 0); c.lineTo(x + 14, 40); c.fill(); }
+  });
 // Vertical garden: ferns and creepers on a trellis (one repeat = 2 m)
 const greenWallTex = () =>
   canvasTex(256, 256, (c) => {
@@ -459,6 +587,13 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     terracotta: new Bucket(),
     dome: new Bucket(),
     windowDark: new Bucket(),
+    gopuram: new Bucket(),
+    gopuramBase: new Bucket(),
+    templeWall: new Bucket(),
+    gold: new Bucket(),
+    mosqueWall: new Bucket(),
+    mosqueGate: new Bucket(),
+    mosqueGreen: new Bucket(),
     white: new Bucket(), // fascia, roof edges, column casings
     steel: new Bucket(), // dark grey steel columns, frames, bins
     soffit: new Bucket(),
@@ -486,6 +621,13 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     terracotta: new THREE.MeshStandardMaterial({ color: '#a4553a', roughness: 0.85 }),
     dome: new THREE.MeshStandardMaterial({ color: '#8f4a34', roughness: 0.6, metalness: 0.1 }),
     windowDark: new THREE.MeshStandardMaterial({ color: '#23402f', roughness: 0.6 }),
+    gopuram: new THREE.MeshStandardMaterial({ map: gopuramTierTex(), roughness: 0.75 }),
+    gopuramBase: new THREE.MeshStandardMaterial({ map: gopuramBaseTex(), roughness: 0.8 }),
+    templeWall: new THREE.MeshStandardMaterial({ map: templeWallTex(), roughness: 0.85, side: THREE.DoubleSide }),
+    gold: new THREE.MeshStandardMaterial({ color: '#c9a045', metalness: 0.65, roughness: 0.35 }),
+    mosqueWall: new THREE.MeshStandardMaterial({ map: mosqueWallTex(), roughness: 0.8 }),
+    mosqueGate: new THREE.MeshStandardMaterial({ map: mosqueGateTex(), roughness: 0.8 }),
+    mosqueGreen: new THREE.MeshStandardMaterial({ color: '#2f7d4a', roughness: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: '#eceff1', metalness: 0.2, roughness: 0.4 }),
     steel: new THREE.MeshStandardMaterial({ color: '#3b4248', metalness: 0.55, roughness: 0.4 }),
     soffit: new THREE.MeshStandardMaterial({ map: tSoffit, roughness: 0.7, side: THREE.DoubleSide }),
@@ -797,6 +939,11 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
   ] as [number, number, number][])
     tree(x, z, s);
 
+  for (const pk of PARKS) {
+    if (pk.grass) lawnSimple(pk.ring);
+    for (const [x, z, sc] of pk.trees) tree(x, z, sc);
+  }
+
   // Benches (timber slats on steel legs) along the lawn edges
   const bench = (x: number, z: number, rot: number) => {
     box(B.timber, 1.8, 0.07, 0.45, x, 0.47, z, rot);
@@ -870,6 +1017,158 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
       uv.setXY(i, (x * ux + z * uz) / 2.5, (x * -uz + z * ux) / 16);
     }
     B.bay.add(geo);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Sri Mariamman Temple: cream boundary wall with reclining Nandi bulls along its top, the
+  // six-storey gopuram over the South Bridge Rd entrance (painted figures in tiered niches,
+  // barrel-vaulted crown with gold kalasams), the mandapam hall and vimanam domes behind.
+  {
+    const r = MARIAMMAN;
+    footprints.push(r);
+    const WALL = 4.2;
+    prismWalls(B.templeWall, r, 0, WALL, 4, WALL);
+    cap(B.granite, r, GROUND + 0.01, true, 2.4);
+    // Nandi bulls every ~3.5 m along the wall top
+    {
+      let acc = 1.5;
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], c = r[(i + 1) % r.length];
+        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
+        while (acc < L) {
+          const t = acc / L;
+          const x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
+          box(B.plaster, 1.0, 0.45, 0.5, x, WALL + 0.25, z, rot);
+          box(B.plaster, 0.32, 0.36, 0.3, x + Math.cos(rot) * 0.55, WALL + 0.62, z - Math.sin(rot) * 0.55, rot);
+          box(B.plaster, 0.3, 0.3, 0.3, x - Math.cos(rot) * 0.2, WALL + 0.6, z + Math.sin(rot) * 0.2, rot); // hump
+          acc += 3.5;
+        }
+        acc -= L;
+      }
+    }
+    // Gopuram straddling the east (South Bridge Rd) wall
+    const f0: [number, number] = [-95.19, 175.28], f1: [number, number] = [-99.09, 192.64];
+    const fl = Math.hypot(f1[0] - f0[0], f1[1] - f0[1]);
+    const ux = (f1[0] - f0[0]) / fl, uz = (f1[1] - f0[1]) / fl;
+    let nx = uz, nz = -ux; // outward (toward the road, -X)
+    if (nx > 0) { nx = -nx; nz = -nz; }
+    const gx = (f0[0] + f1[0]) / 2 - nx * 2.0, gz = (f0[1] + f1[1]) / 2 - nz * 2.0;
+    const rot = -Math.atan2(uz, ux);
+    box(B.gopuramBase, 11, 5.6, 7, gx, 2.8, gz, rot);
+    let y = 5.6, w = 11, d = 7;
+    for (let k = 0; k < 5; k++) {
+      box(B.gold, w + 0.5, 0.25, d + 0.5, gx, y + 0.12, gz, rot); // cornice
+      w -= 1.15; d -= 0.55;
+      box(B.gopuram, w, 1.75, d, gx, y + 0.25 + 0.875, gz, rot);
+      y += 2.0;
+    }
+    box(B.gold, w + 0.4, 0.25, d + 0.4, gx, y + 0.12, gz, rot);
+    // barrel-vault crown (shala) along the frontage, five gold kalasams
+    {
+      const g = new THREE.CylinderGeometry(1.25, 1.25, w, 12, 1, false, 0, Math.PI);
+      g.rotateZ(Math.PI / 2);
+      g.rotateY(rot);
+      g.translate(gx, y + 0.25, gz);
+      B.gopuram.add(g);
+      for (let k = -2; k <= 2; k++) {
+        const kx = gx + ux * k * (w / 5.5), kz = gz + uz * k * (w / 5.5);
+        cyl(B.gold, 0.05, 0.2, 0.9, kx, y + 1.9, kz, 8);
+        const s = new THREE.SphereGeometry(0.22, 8, 6);
+        s.translate(kx, y + 1.7, kz);
+        B.gold.add(s);
+      }
+    }
+    // mandapam hall + vimanam domes over the sanctums (west, behind the gopuram)
+    const hx = -73, hz = 188.5;
+    box(B.templeWall, 24, 6.5, 13, hx, 3.25, hz, rot + Math.PI / 2, 4);
+    box(B.plaster, 24.6, 0.5, 13.6, hx, 6.6, hz, rot + Math.PI / 2);
+    const vimanam = (vx: number, vz: number, base: number) => {
+      let yy = 6.85, s = base;
+      for (let k = 0; k < 3; k++) {
+        box(B.gopuram, s, 1.2, s, vx, yy + 0.6, vz, rot);
+        box(B.gold, s + 0.3, 0.18, s + 0.3, vx, yy + 1.29, vz, rot);
+        yy += 1.38;
+        s *= 0.72;
+      }
+      const dome = new THREE.SphereGeometry(s * 0.75, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      dome.translate(vx, yy, vz);
+      B.gold.add(dome);
+      cyl(B.gold, 0.04, 0.16, 0.8, vx, yy + s * 0.75 + 0.35, vz, 8);
+    };
+    vimanam(-66.5, 189.0, 5.2);
+    vimanam(-77.5, 194.0, 3.4);
+    vimanam(-77.5, 183.0, 3.4);
+  }
+
+  // Masjid Jamae (Chulia): white prayer hall with green shutters, and the green-and-white
+  // South Bridge Rd gatehouse flanked by two octagonal minarets, the miniature palace facade
+  // ("doll's house") between them.
+  {
+    const r = JAMAE;
+    footprints.push(r);
+    prismWalls(B.mosqueWall, r, 0, 6.5, 3, 6.5);
+    cap(B.plaster, r, 6.5, true, 2);
+    prismWalls(B.mosqueGreen, offsetRing(r, 0.08), 6.5, 7.1, 1, 1);
+    // gate on the South Bridge Rd frontage
+    const gcx = -133.16, gcz = 235.59;
+    const ux = -0.48, uz = 0.877; // along the road
+    const nx = -0.877, nz = -0.48; // toward the road
+    const rot = -Math.atan2(uz, ux);
+    const bx = gcx - nx * 2.2, bz = gcz - nz * 2.2;
+    {
+      const g = new THREE.BoxGeometry(9, 8.5, 5);
+      const mat = [B.mosqueWall, B.mosqueWall, B.plaster, B.plaster, B.mosqueGate, B.mosqueGate];
+      // split faces by group into their buckets
+      for (const grp of g.groups) {
+        const sub = new THREE.BufferGeometry();
+        const idx = g.index!.array.slice(grp.start, grp.start + grp.count);
+        sub.setAttribute('position', g.attributes.position);
+        sub.setAttribute('normal', g.attributes.normal);
+        sub.setAttribute('uv', g.attributes.uv);
+        sub.setIndex(Array.from(idx));
+        sub.rotateY(rot);
+        sub.translate(bx, 4.25, bz);
+        mat[grp.materialIndex ?? 0].add(sub);
+      }
+    }
+    box(B.mosqueGreen, 9.4, 0.4, 5.4, bx, 8.7, bz, rot);
+    // miniature palace facade on top: small storey with tiny windows and a green crest
+    box(B.mosqueWall, 5.2, 2.4, 2.4, bx, 10.1, bz, rot, 1.2);
+    box(B.mosqueGreen, 5.6, 0.3, 2.8, bx, 11.45, bz, rot);
+    box(B.plaster, 2.0, 1.0, 1.6, bx, 12.1, bz, rot);
+    // minarets
+    for (const s of [-1, 1]) {
+      const mx = gcx + ux * s * 5.3 - nx * 1.0, mz = gcz + uz * s * 5.3 - nz * 1.0;
+      const oct = (rad: number, h: number, y0: number, b: Bucket) => {
+        const g = new THREE.CylinderGeometry(rad, rad, h, 8);
+        g.translate(mx, y0 + h / 2, mz);
+        b.add(g);
+      };
+      oct(1.25, 7.0, 0, B.plaster);
+      oct(1.55, 0.35, 7.0, B.mosqueGreen);
+      oct(1.05, 5.0, 7.35, B.plaster);
+      oct(1.35, 0.3, 12.35, B.mosqueGreen);
+      oct(0.85, 3.6, 12.65, B.plaster);
+      oct(1.1, 0.3, 16.25, B.mosqueGreen);
+      // onion dome + crescent spire
+      const dome = new THREE.SphereGeometry(0.95, 10, 8);
+      dome.scale(1, 1.2, 1);
+      dome.translate(mx, 17.4, mz);
+      B.plaster.add(dome);
+      const tip = new THREE.ConeGeometry(0.5, 1.2, 8);
+      tip.translate(mx, 18.9, mz);
+      B.plaster.add(tip);
+      cyl(B.gold, 0.04, 0.05, 1.0, mx, 19.9, mz, 6);
+      // green arched niches up the shaft
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        for (const [yy, rr] of [[3.5, 1.2], [9.8, 1.0], [14.4, 0.8]] as [number, number][])
+          box(B.mosqueGreen, 0.35, 1.1, 0.06, mx + Math.cos(a) * rr * 0.97, yy, mz - Math.sin(a) * rr * 0.97, a + Math.PI / 2);
+      }
+      const t = 1.4;
+      opts.collide([[mx - t, mz - t], [mx + t, mz - t], [mx + t, mz + t], [mx - t, mz + t]]);
+    }
   }
 
   // ---- merge per material

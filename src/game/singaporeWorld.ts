@@ -991,7 +991,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (const b of list) plainSrc.add(b.p);
         // Sri Mariamman and Jamae: low whitewashed compounds, melted in the scan at street level
         const heroList = Object.entries(data.heroes)
-          .filter(([n, hh]) => !n.includes('Maxwell') && hh.p !== buddhaRing && Math.hypot(hh.c[0], hh.c[1]) <= PLAIN_RADIUS)
+          .filter(([n, hh]) => !n.includes('Maxwell') && hh.p !== buddhaRing && Math.hypot(hh.c[0], hh.c[1]) <= PLAIN_RADIUS && !isLandmarkSite(hh.c[0], hh.c[1]))
           .map(([, hh]) => ({ p: hh.p, h: 9, tint: '#f3efe6' }));
         const rings = buildPlainBuildings(scene, [...list, ...heroList]);
         for (const r of rings) replaced.push(r);

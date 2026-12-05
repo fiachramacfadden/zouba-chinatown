@@ -311,8 +311,8 @@ function buildPrius(): StyleGeo {
   b.absarc(-axle, R + 0.02, arch, Math.PI, 0, true);
   b.lineTo(axle - arch, bot);
   b.absarc(axle, R + 0.02, arch, Math.PI, 0, true);
-  b.lineTo(F - 0.2, bot);
-  b.quadraticCurveTo(F - 0.03, bot + 0.02, F - 0.01, bot + 0.2);
+  b.lineTo(F - 0.1, bot);
+  b.quadraticCurveTo(F - 0.01, bot + 0.0, F + 0.0, bot + 0.12); // full-height bumper face
   b.lineTo(F + 0.03, 0.56); // pointed nose
   b.quadraticCurveTo(F + 0.0, 0.7, F - 0.22, p.nose);
   b.quadraticCurveTo(F - 0.85, p.nose + 0.13, p.bonnetZ, p.bonnet); // wedge bonnet
@@ -362,15 +362,19 @@ function buildPrius(): StyleGeo {
   ];
   for (const sx of [-1, 1]) {
     // Boomerang headlamp: a sharp blade swept up and back along the wing.
-    const hl = new THREE.BoxGeometry(0.62, 0.1, 0.16);
-    hl.rotateZ(sx * 0.22);
-    hl.rotateY(sx * 0.62);
-    parts.push(prep(at(hl, sx * 0.55, 0.79, F - 0.36), lamp));
+    const hl = new THREE.BoxGeometry(0.56, 0.1, 0.3);
+    hl.rotateZ(sx * 0.16);
+    hl.rotateY(sx * 0.58);
+    parts.push(prep(at(hl, sx * 0.56, 0.735, F - 0.15), '#5d6670'));
+    const lens = new THREE.BoxGeometry(0.3, 0.07, 0.3);
+    lens.rotateZ(sx * 0.16);
+    lens.rotateY(sx * 0.58);
+    parts.push(prep(at(lens, sx * 0.61, 0.75, F - 0.135), lamp));
     const tip = new THREE.BoxGeometry(0.28, 0.04, 0.08);
     tip.rotateZ(-sx * 0.35);
     tip.rotateY(sx * 0.35);
     parts.push(prep(at(tip, sx * 0.36, 0.69, F - 0.08), lamp));
-    parts.push(prep(at(new THREE.BoxGeometry(0.05, 0.05, 0.42).rotateY(sx * 0.62), sx * 0.56, 0.755, F - 0.33), '#2b3036'));
+    parts.push(prep(at(new THREE.BoxGeometry(0.05, 0.05, 0.42).rotateY(sx * 0.62), sx * 0.56, 0.68, F - 0.1), '#f4f8ff'));
     // Vertical fog-lamp slash in the bumper corner (black surround + lamp)
     const fs = new THREE.BoxGeometry(0.08, 0.2, 0.06);
     fs.rotateZ(sx * 0.35);
@@ -427,10 +431,10 @@ function buildPrius(): StyleGeo {
   // Slim roof sign in the body colour, LED face on both ends.
   const sy = p.roof + 0.065;
   const sz = -0.32;
-  const signBase = at(new THREE.BoxGeometry(0.52, 0.1, 0.17), 0, sy, sz);
+  const signBase = at(new THREE.BoxGeometry(0.62, 0.12, 0.2), 0, sy + 0.01, sz);
   const signFace = mergeGeometries([
-    prep(at(new THREE.PlaneGeometry(0.46, 0.075), 0, sy, sz + 0.087), undefined, true),
-    prep(at(new THREE.PlaneGeometry(0.46, 0.075), 0, sy, sz - 0.087, 0, Math.PI), undefined, true),
+    prep(at(new THREE.PlaneGeometry(0.56, 0.09), 0, sy + 0.01, sz + 0.102), undefined, true),
+    prep(at(new THREE.PlaneGeometry(0.56, 0.09), 0, sy + 0.01, sz - 0.102, 0, Math.PI), undefined, true),
   ])!;
 
   return { p, paint, glass: prep(cabin), trim, decal, plate, signBase, signFace };
