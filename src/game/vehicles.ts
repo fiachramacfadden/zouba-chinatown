@@ -246,7 +246,16 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     return im;
   };
 
-  type CarBucket = { style: CarStyle; spots: ParkedSpot[]; on: boolean[]; far: THREE.InstancedMesh; hide: THREE.InstancedBufferAttribute; near: THREE.InstancedMesh[]; row: THREE.InstancedBufferAttribute };
+  type CarBucket = { style: CarStyle; spots: ParkedSpot[]; on: boolean[]; far: THREE.InstancedMesh; hide: THREE.InstancedBufferAttribute; near: THREE.InstancedMesh[]; row: THREE.InstancedBufferAttribute; cull: Cullable };
+  // The far meshes span whole streets, so three.js cannot cull them; each frame they are compacted
+  // to the instances that can show: in the view frustum, or close enough to cast a shadow into it.
+  type Cullable = { im: THREE.InstancedMesh; spots: ParkedSpot[]; mats: Float32Array; cols: Float32Array | null; hide: Float32Array | null; slots: Int32Array; n: number; dirty: boolean };
+  const cullables: Cullable[] = [];
+  const makeCullable = (im: THREE.InstancedMesh, list: ParkedSpot[], hide: Float32Array | null) => {
+    const c: Cullable = { im, spots: list, mats: (im.instanceMatrix.array as Float32Array).slice(0, list.length * 16), cols: im.instanceColor ? (im.instanceColor.array as Float32Array).slice(0, list.length * 3) : null, hide, slots: new Int32Array(list.length).fill(-1), n: -1, dirty: true };
+    cullables.push(c);
+    return c;
+  };
   const cars = new Map<CarStyle, CarBucket>();
   type LorryCar = { spot: ParkedSpot; ims: [THREE.InstancedMesh, number][]; group: THREE.Group | null; parts: ReturnType<typeof buildSedan> | null; on: boolean };
   const lorries: LorryCar[] = [];
@@ -288,6 +297,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       b.far.setMatrixAt(i, matrixOf(s, m4));
       b.far.setColorAt(i, col.set(s.colour));
     });
+    b.cull = makeCullable(b.far, b.spots, new Float32Array(n));
     // near: detailed body, glass, trim + wheels, plates; filled with the cars near the camera
     const pg = atlasPlateGeometry(b.style).clone();
     b.row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
@@ -312,6 +322,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     const im = addIm(motorcycleGeometry(s0.colour, s0.topBox ?? true), paletteMaterial(), list.length, 'parkedFleetMoto', true);
     im.frustumCulled = false;
     list.forEach((s, i) => im.setMatrixAt(i, matrixOf(s, m4).multiply(lean)));
+    makeCullable(im, list, null);
   }
 
   for (const [, { list, parts }] of lorryIms) {
@@ -336,7 +347,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
         const near = b.on[i] ? d < nearOut : d < nearIn;
         if (near !== b.on[i]) {
           b.on[i] = near;
-          b.hide.setX(i, near ? 1 : 0);
+          b.cull.hide![i] = near ? 1 : 0;
           hideDirty = true;
         }
         if (!near) return;
@@ -346,7 +357,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
         b.row.setX(n, (s.seed ?? i) % PLATE_ROWS);
         n++;
       });
-      if (hideDirty) b.hide.needsUpdate = true;
+      if (hideDirty) b.cull.dirty = true;
       for (const im of b.near) {
         im.count = n;
         im.visible = n > 0;
@@ -383,15 +394,56 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       }
     }
   };
-  const driver = roots[0] as THREE.Mesh | undefined;
-  if (driver) {
-    const prev = driver.onBeforeRender;
-    driver.onBeforeRender = function (r, s, camera, ...rest) {
-      prev.call(this, r, s, camera, ...rest);
-      if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
-      if (frame++ % 10) return;
-      update(camera);
-    };
-  }
+  // Keep every car within this range (covers the largest sun shadow box, 66 m half-size, around a
+  // camera that trails the player), plus anything whose bounding sphere touches the view frustum.
+  const KEEP2 = 120 * 120, R = 3.5;
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere();
+  const cull = (cam: THREE.Camera) => {
+    pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(pv);
+    const cx = cam.matrixWorld.elements[12], cz = cam.matrixWorld.elements[14];
+    for (const c of cullables) {
+      let n = 0, changed = c.dirty;
+      for (let i = 0; i < c.spots.length; i++) {
+        const s = c.spots[i];
+        const dx = s.x - cx, dz = s.z - cz;
+        if (dx * dx + dz * dz > KEEP2) {
+          sph.center.set(s.x, s.y + 1, s.z);
+          sph.radius = R;
+          if (!frustum.intersectsSphere(sph)) continue;
+        }
+        if (c.slots[n] !== i) {
+          c.slots[n] = i;
+          changed = true;
+        }
+        n++;
+      }
+      if (n !== c.n) changed = true;
+      if (!changed) continue;
+      c.n = n;
+      c.dirty = false;
+      const ma = c.im.instanceMatrix.array as Float32Array;
+      const ca = c.im.instanceColor?.array as Float32Array | undefined;
+      const ha = c.hide ? ((c.im.geometry.getAttribute('zbHide') as THREE.InstancedBufferAttribute).array as Float32Array) : null;
+      for (let k = 0; k < n; k++) {
+        const i = c.slots[k];
+        ma.set(c.mats.subarray(i * 16, i * 16 + 16), k * 16);
+        if (ca && c.cols) ca.set(c.cols.subarray(i * 3, i * 3 + 3), k * 3);
+        if (ha) ha[k] = c.hide![i];
+      }
+      c.im.count = n;
+      c.im.instanceMatrix.needsUpdate = true;
+      if (c.im.instanceColor) c.im.instanceColor.needsUpdate = true;
+      if (ha) (c.im.geometry.getAttribute('zbHide') as THREE.InstancedBufferAttribute).needsUpdate = true;
+    }
+  };
+  // Runs before three.js gathers the render list, so the new instance data is uploaded this frame.
+  const prevSceneHook = scene.onBeforeRender;
+  scene.onBeforeRender = function (r, s, camera, ...rest) {
+    prevSceneHook.call(this, r, s, camera, ...rest);
+    if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+    if (frame++ % 10 === 0) update(camera);
+    cull(camera);
+  };
   return { objects: roots, update };
 }
