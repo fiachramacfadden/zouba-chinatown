@@ -23,7 +23,7 @@ import { WebGLPathTracer } from 'three-gpu-pathtracer';
 // @ts-ignore: deep import without type declarations (the worker build of three-mesh-bvh)
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/src/workers/GenerateMeshBVHWorker.js';
 import { CENTER } from 'three-mesh-bvh';
-import { SKY_YAW } from './renderPipeline';
+import { DAY_HDRI_URL, SKY_YAW } from './renderPipeline';
 // @ts-ignore -- internal module, no type declarations
 import { RenderTarget2DArray } from 'three-gpu-pathtracer/src/uniforms/RenderTarget2DArray.js';
 
@@ -1042,7 +1042,7 @@ async function loadSkyHdr(): Promise<{ data: Float32Array; width: number; height
   if (hdrCache) return hdrCache;
   const loader = new RGBELoader();
   loader.setDataType(THREE.FloatType);
-  const hdr = await loader.loadAsync('/textures/env_kloofendal_48d_1k.hdr');
+  const hdr = await loader.loadAsync(DAY_HDRI_URL);
   const img = hdr.image as { data: Float32Array; width: number; height: number };
   hdrCache = { data: img.data, width: img.width, height: img.height };
   hdr.dispose();

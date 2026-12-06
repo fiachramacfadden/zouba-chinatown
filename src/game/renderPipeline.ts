@@ -60,6 +60,8 @@ export const SUN_DIR = SUN_OFFSET.clone().normalize();
 // The sun in kloppenheim_03_puresky sits at u = 0.6001, 58 deg elevation.
 const HDRI_SUN_AZ = 0.6001 * Math.PI * 2 - Math.PI;
 /** Yaw added to a world direction to find its place in the HDRI, so the HDRI sun lines up with the light. */
+/** The day sky HDRI (also read by photo mode, so the two always light the scene the same way). */
+export const DAY_HDRI_URL = '/textures/env_kloppenheim_03_1k.hdr';
 export const SKY_YAW = HDRI_SUN_AZ - Math.atan2(SUN_OFFSET.z, SUN_OFFSET.x);
 
 /** Humid Singapore horizon haze: the fog, the sky's horizon and distant tiles all share it. */
@@ -387,7 +389,7 @@ export class RenderPipeline {
     const rgbe = new RGBELoader();
     rgbe.setDataType(THREE.FloatType);
     rgbe.load(
-      '/textures/env_kloppenheim_03_1k.hdr',
+      DAY_HDRI_URL,
       (hdr) => {
         const img = hdr.image as { data: Float32Array; width: number; height: number };
         const { width: W, height: H, data } = img;

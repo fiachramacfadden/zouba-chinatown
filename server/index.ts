@@ -301,6 +301,12 @@ Rules:
  * Returns raw PCM (24kHz) or wav base64, cached in memory.
  */
 app.post('/api/tts', async (req, res) => {
+  // Local test servers set ZB_NO_TTS=1 so automated runs don't spend the daily TTS quota
+  // (the client falls back to the browser voice).
+  if (process.env.ZB_NO_TTS === '1') {
+    res.status(503).json({ error: 'TTS disabled on this server' });
+    return;
+  }
   const ai = getAI();
   const { text, pinyin } = req.body || {};
   if (!ai || !text) {
