@@ -16,8 +16,9 @@ import { getBodyMaterial, getFleetBodyMaterial, getStyle, glassMaterial, palette
 import { buildLorry, lorryFarGeometry, LORRY_HALF_LEN, type LorryBody, type LorryCargo } from './lorry';
 import { buildMotorcycle, motorcycleGeometry, MOTORCYCLE_HALF_LEN, MOTORCYCLE_HALF_WID, PARKED_LEAN } from './motorcycle';
 import { buildSedan, drawPlate, plateGeometry, sgPlate, type CarStyle } from './sedan';
+import { COACH_HALF_LEN, COACH_HALF_WID, COACH_LIVERIES, coachDetailGeometry, coachGeometry, coachMaterial, coachPlateGeometry } from './coach';
 
-export type ParkedKind = CarStyle | 'lorry' | 'motorcycle';
+export type ParkedKind = CarStyle | 'lorry' | 'motorcycle' | 'coach';
 
 /** Surveyed private-car colours (paint hex, weight). */
 export const SG_CAR_COLOURS: [string, number][] = [
@@ -90,6 +91,21 @@ export function createParkedVehicle(kind: ParkedKind, colour: string, o: ParkedV
     m.group.name = 'parkedMotorcycle';
     return { group: m.group, kind, halfLen: MOTORCYCLE_HALF_LEN, halfWid: MOTORCYCLE_HALF_WID };
   }
+  if (kind === 'coach') {
+    const group = new THREE.Group();
+    const f = buildParkedFleet(group as unknown as THREE.Scene, [{ kind, colour, x: 0, y: 0, z: 0, yaw: 0, seed }], { nearIn: o.nearDist });
+    // a group gets no scene hook: drive the near detail from the coach body's own render callback
+    // (positions are fleet-local, so compare against the camera in group space)
+    const wp = new THREE.Vector3();
+    const cam = new THREE.PerspectiveCamera();
+    (f.objects[0] as THREE.Mesh).onBeforeRender = (_r, _s, camera) => {
+      if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+      cam.position.copy(group.worldToLocal(wp.copy(camera.position)));
+      f.update(cam);
+    };
+    group.name = 'parkedCoach';
+    return { group, kind, halfLen: COACH_HALF_LEN, halfWid: COACH_HALF_WID };
+  }
   const plate = o.plate ?? sgPlate(seed, kind === 'lorry' ? (['GBA', 'GBB', 'XD', 'YN'] as const)[seed % 4] : undefined);
   const parts = buildSedan({ style: kind, livery: 'private', color: colour, plate, plateStyle: 'black', lorryBody: o.lorryBody, cargo: o.cargo });
   const near2 = (o.nearDist ?? 14) ** 2;
@@ -125,6 +141,7 @@ export function parkedFarParts(kind: ParkedKind, colour: string, o: { lorryBody?
     return [{ geometry: motorcycleGeometry(colour, o.topBox ?? true), material: paletteMaterial(), matrix: m }];
   }
   if (kind === 'lorry') return lorryFarGeometry(colour, o.lorryBody ?? 'aluminium', o.cargo ?? 'none');
+  if (kind === 'coach') return []; // coaches need their per-instance livery: use buildParkedFleet
   return [{ geometry: getStyle(kind).far, material: getBodyMaterial(kind, 'private', colour) }];
 }
 
@@ -167,7 +184,9 @@ function plateAtlasMaterial() {
   m.customProgramCacheKey = () => 'zbPlateAtlas';
   return (plateAtlasMat = m);
 }
-const plateFor = (row: number) => sgPlate(7919 + row * 131);
+// rows 28..31 are private-hire coach plates (PC prefix)
+const plateFor = (row: number) => sgPlate(7919 + row * 131, row >= 28 ? 'PC' : undefined);
+const COACH_ROW0 = 28;
 
 /** Plate geometry with both plates mapped to a whole atlas row (0..1). */
 const atlasPlateGeos = new Map<CarStyle, THREE.BufferGeometry>();
@@ -221,7 +240,7 @@ function trimWheelGeometry(style: CarStyle) {
   return g;
 }
 
-const isCarStyle = (k: ParkedKind): k is CarStyle => k !== 'lorry' && k !== 'motorcycle';
+const isCarStyle = (k: ParkedKind): k is CarStyle => k !== 'lorry' && k !== 'motorcycle' && k !== 'coach';
 
 /**
  * Parked vehicles drawn instanced. Cars: per body style, one far mesh with every car (coarse body,
@@ -261,6 +280,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
   const lorries: LorryCar[] = [];
   const lorryIms = new Map<string, { list: [ParkedSpot, LorryCar][]; parts: ReturnType<typeof lorryFarGeometry> }>();
   const motos = new Map<string, ParkedSpot[]>();
+  const coaches: ParkedSpot[] = [];
 
   for (const s of spots) {
     if (isCarStyle(s.kind)) {
@@ -268,6 +288,8 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       if (!b) cars.set(s.kind, (b = { style: s.kind, spots: [], on: [] } as unknown as CarBucket));
       b.spots.push(s);
       b.on.push(false);
+    } else if (s.kind === 'coach') {
+      coaches.push(s);
     } else if (s.kind === 'motorcycle') {
       const key = s.colour + (s.topBox ?? true ? '+box' : '');
       if (!motos.has(key)) motos.set(key, []);
@@ -336,6 +358,36 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     }
   }
 
+  // Coaches (one coach park): every coach in one far mesh (paint + skirt band per instance; three.js
+  // culls it as a whole), mirrors / wipers and plates added near the camera.
+  let coach: { far: THREE.InstancedMesh; near: THREE.InstancedMesh[]; row: THREE.InstancedBufferAttribute; on: boolean[] } | null = null;
+  if (coaches.length) {
+    const n = coaches.length;
+    const cg = coachGeometry();
+    const fg = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(cg.attributes)) fg.setAttribute(k, a);
+    const band = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    fg.setAttribute('zbBand', band);
+    const far = addIm(fg, coachMaterial(), n, 'parkedFleetCoach', true);
+    coaches.forEach((s, i) => {
+      const [paint, bandCol] = COACH_LIVERIES[s.colour] ?? COACH_LIVERIES.white;
+      far.setMatrixAt(i, matrixOf(s, m4));
+      far.setColorAt(i, col.set(paint));
+      col.set(bandCol);
+      band.setXYZ(i, col.r, col.g, col.b);
+    });
+    far.computeBoundingSphere();
+    const pg = coachPlateGeometry().clone();
+    const row = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    pg.setAttribute('zbRow', row);
+    const near = [addIm(coachDetailGeometry(), paletteMaterial(), n, 'parkedFleetCoach', false), addIm(pg, plateAtlasMaterial(), n, 'parkedFleetCoach', false)];
+    for (const im of near) {
+      im.count = 0;
+      im.visible = false;
+    }
+    coach = { far, near, row, on: coaches.map(() => false) };
+  }
+
   // LOD pass, a few times a second, from the view camera only (shadow cameras are orthographic)
   let frame = 0;
   const update = (cam: THREE.Camera) => {
@@ -369,6 +421,27 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
         b.near[0].instanceColor!.needsUpdate = true;
         b.row.needsUpdate = true;
       }
+    }
+    if (coach) {
+      // a 12 m coach: its detail comes in a little further out than a car's
+      let n = 0;
+      coaches.forEach((s, i) => {
+        const d = Math.hypot(s.x - cx, s.z - cz);
+        coach!.on[i] = coach!.on[i] ? d < nearOut + 8 : d < nearIn + 8;
+        if (!coach!.on[i]) return;
+        matrixOf(s, m4);
+        for (const im of coach!.near) im.setMatrixAt(n, m4);
+        coach!.row.setX(n, COACH_ROW0 + ((s.seed ?? i) % (PLATE_ROWS - COACH_ROW0)));
+        n++;
+      });
+      for (const im of coach.near) {
+        im.count = n;
+        im.visible = n > 0;
+        if (!n) continue;
+        im.instanceMatrix.needsUpdate = true;
+        im.computeBoundingSphere();
+      }
+      if (n) coach.row.needsUpdate = true;
     }
     for (const lc of lorries) {
       const d = Math.hypot(lc.spot.x - cx, lc.spot.z - cz);

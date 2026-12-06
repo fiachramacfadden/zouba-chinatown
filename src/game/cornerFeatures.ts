@@ -73,6 +73,7 @@ export function buildCornerFeatures(): THREE.Group {
     }
   }
   g.add(buildYaKun());
+  g.add(workingCapitolLettering());
   return g;
 }
 
@@ -188,4 +189,27 @@ function buildYaKun(): THREE.Group {
   sign.rotation.y = Math.atan2(nx, nz);
   g.add(sign);
   return g;
+}
+
+/** "THE WORKING CAPITOL" in black capitals on the Club St corner bay, above the Merci Marcel awnings (Street View). */
+function workingCapitolLettering(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 96;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#1c1c1c';
+  ctx.font = '600 58px "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '6px';
+  ctx.fillText('THE WORKING CAPITOL', 512, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const nx = 0.998, nz = 0.061; // the corner bay facing the Club St / Gemmill Ln junction (unit -284.2, 178.9)
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.32), mat);
+  m.position.set(-284.2 + nx * 0.14, GROUND_H + 0.3, 178.9 + nz * 0.14);
+  m.rotation.y = Math.atan2(nx, nz);
+  m.name = 'working-capitol-lettering';
+  return m;
 }

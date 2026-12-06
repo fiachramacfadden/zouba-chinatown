@@ -503,7 +503,7 @@ const KERB_PARKING: KerbPark[] = [
   { n: 'Neil Road', side: 133, box: [250, 302, -226, -168] },
 ];
 /** zebra and signalised crossings (kept in step with the crossing() calls below): no lots within 10 m */
-const CROSSING_PTS: [number, number][] = [[-13, 18], [-63, 97], [-83, 132], [-111, 182], [22, -87], [-44, 31], [-40, 151], [44, -21], [-125, 259]];
+const CROSSING_PTS: [number, number][] = [[-13, 18], [-63, 97], [-83, 132], [-111, 182], [22, -87], [53, -46.5], [51.5, -75.5], [-44, 31], [-40, 151], [44, -21], [-125, 259]];
 
 export interface BayStrip {
   /** lot centreline, start to end */
@@ -912,7 +912,16 @@ export function buildStreetscape(
         const o0 = off(i, hw + kerbW), o1 = off(i + 1, hw + kerbW);
         const u0 = cum, u1 = cum + seg;
         const faceN = [-mnx, 0, -mnz];
-        const kB = major ? kerbBW : kerbB;
+        // LTA black/white kerbs: main roads, plus traffic islands and medians on any road
+        // (the kerb backs onto another carriageway within 12 m with no building between)
+        let island = false;
+        if (!major)
+          for (let d = 1; d <= 12; d += 1) {
+            const qx = mx + mnx * (hw + d), qz = mz + mnz * (hw + d);
+            if (isInsideBuilding(qx, qz)) break;
+            if (onCarriageway(qx, qz)) { island = true; break; }
+          }
+        const kB = major || island ? kerbBW : kerbB;
         const lo = ROAD_Y - 0.02, hi = KERB_TOP - 0.03;
         pushQuad(kB, [i0[0], lo, i0[1]], [i1[0], lo, i1[1]], [i1[0], hi, i1[1]], [i0[0], hi, i0[1]], faceN, u0, u1, 0.0, 0.45);
         const chN = [-mnx * 0.7, 0.7, -mnz * 0.7];
@@ -1185,10 +1194,32 @@ export function buildStreetscape(
       prev = nxt;
     }
   };
-  const crossing = (name: string, hx: number, hz: number, kind: 'signal' | 'zebra') => {
+  /** across: optional crossing direction for junction crossings that run diagonally to the
+   *  OSM centreline (the crossing is then centred on (hx,hz) itself) */
+  const crossing = (name: string, hx: number, hz: number, kind: 'signal' | 'zebra', across?: [number, number], part = false): void => {
     const rp = roadPoint(name, hx, hz);
     if (!rp) return;
-    const { x, z, dx, dz } = rp;
+    let { x, z, dx, dz } = rp;
+    if (across) {
+      const l = Math.hypot(across[0], across[1]) || 1;
+      x = hx;
+      z = hz;
+      dx = across[1] / l;
+      dz = -across[0] / l;
+      if (!part) {
+        // one crossing per carriageway the line passes over (refuge islands in between)
+        let t0: number | null = null;
+        for (let t = -14; t <= 14.05; t += 0.1) {
+          const on = t < 14 && onCarriageway(x - dz * t, z + dx * t);
+          if (on && t0 === null) t0 = t;
+          if (!on && t0 !== null) {
+            if (t - t0 >= 2.5) crossing(name, x - dz * ((t0 + t) / 2), z + dx * ((t0 + t) / 2), kind, across, true);
+            t0 = null;
+          }
+        }
+        return;
+      }
+    }
     const nx = -dz, nz = dx;
     // find the carriageway extent across the road at this point
     let tmin = 0, tmax = 0;
@@ -1212,7 +1243,7 @@ export function buildStreetscape(
         white.seg(s0x, s0z, s1x, s1z, 0.3, PY);
       }
       // zig-zag approach lines along both kerbs beyond the stop lines
-      for (const tl of [tmin + 0.35, tmax - 0.35]) for (const dir of [-1, 1]) zig(tl, dir * (W / 2 + 2.6), dir, at, 8);
+      if (!across) for (const tl of [tmin + 0.35, tmax - 0.35]) for (const dir of [-1, 1]) zig(tl, dir * (W / 2 + 2.6), dir, at, 8);
     } else {
       // zebra: white bars running with the traffic, 0.6 m bars / 0.6 m gaps
       for (let t = tmin + 0.3; t < tmax - 0.5; t += 1.2) {
@@ -1310,6 +1341,11 @@ export function buildStreetscape(
   crossing('South Bridge Road', -83, 132, 'signal');
   crossing('South Bridge Road', -111, 182, 'signal');
   crossing('Maxwell Road', 22, -87, 'signal');
+  // Jinrikisha junction (South Bridge / Neil / Tanjong Pagar / Maxwell), per Street View panos
+  // 1ufUHZ3e6lVc_8CxVz0pIw and HGqeusiaZEENrr7D_PYqog (2024): the stud crossing over South Bridge
+  // Rd before the fork, and the diagonal one from the Jinrikisha Station tip over Tanjong Pagar Rd
+  crossing('South Bridge Road', 53, -46.5, 'signal');
+  crossing('Tanjong Pagar Road', 51.1, -75.7, 'signal', [-16, -10.5]);
   // Zebra crossings on the quieter streets
   crossing('Erskine Road', -44, 31, 'zebra');
   crossing('Temple Street', -40, 151, 'zebra');

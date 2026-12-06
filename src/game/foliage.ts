@@ -22,6 +22,7 @@ const WEBP = new Set([
   '/textures/foliage/tembusu_atlas.png',
   '/textures/foliage/shrubmix_atlas.png',
   '/textures/foliage/bougainvillea_atlas.png',
+  '/textures/foliage/flowerbed_atlas.png',
 ]);
 function tex(url: string) {
   loader ??= new THREE.TextureLoader();
@@ -429,6 +430,33 @@ export function shrubClump(
   topOut.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + seed);
   const tb = new THREE.Vector3(x, y + h * 0.75, z).addScaledVector(topOut, -r * 0.9);
   parts.push(leafCard(tb, topOut, r * 2.0, 0, flowers ? Math.floor(seed) % 2 : 2, centre, scale, shade));
+  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()), false)!;
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+/**
+ * Low bedding shrub for island / median beds (flowerbed_atlas: 0 pink, 1 white, 2 orange-red
+ * ixora, 3 fine clipped green). `tile` 0-2 gives a flowering clump (one green card mixed in),
+ * 3 a plain small-leaved green one. Same card layout as shrubClump.
+ */
+export function bedClump(x: number, y: number, z: number, r: number, h: number, seed: number, tile: number, yaw = 0): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const centre = new THREE.Vector3(x, y + h * 0.3, z);
+  const scale = new THREE.Vector3(r, h, r);
+  const shade = (p: THREE.Vector3) => 0.5 + 0.55 * THREE.MathUtils.clamp((p.y - y) / h, 0, 1);
+  const n = 4;
+  for (let k = 0; k < n; k++) {
+    const h1 = hash(seed + k * 3.1), h2 = hash(seed * 1.7 + k * 5.3);
+    const a = yaw + (k / n) * Math.PI + h1 * 0.4;
+    const base = new THREE.Vector3(x + (h2 - 0.5) * r * 0.5, y - 0.04, z + (h1 - 0.5) * r * 0.5);
+    const out = new THREE.Vector3((h1 - 0.5) * 0.5, 1, (h2 - 0.5) * 0.5);
+    parts.push(leafCard(base, out, Math.max(r * 2.0, h * 1.7), a, tile < 3 && k === 3 ? 3 : tile, centre, scale, shade));
+  }
+  const topOut = new THREE.Vector3(0.15, 0.3, 1).normalize();
+  topOut.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + seed);
+  const tb = new THREE.Vector3(x, y + h * 0.72, z).addScaledVector(topOut, -r * 0.85);
+  parts.push(leafCard(tb, topOut, r * 1.9, 0, tile, centre, scale, shade));
   const g = mergeGeometries(parts.map((p) => p.toNonIndexed()), false)!;
   parts.forEach((p) => p.dispose());
   return g;

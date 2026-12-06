@@ -105,6 +105,99 @@ function bollard(): THREE.BufferGeometry {
   return mergeGeometries(parts, false)!;
 }
 
+/** Bike-share bicycle (the white/blue fleet parked loose on Chinatown footpaths): step-through
+ *  frame, blue rims, black tyres, front basket, kickstand. Built along +z, origin at the ground. */
+function shareBike(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const R = 0.33, WB = 0.54;
+  const tube = (a: [number, number, number], b: [number, number, number], r: number, col: string) => {
+    const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+    const l = va.distanceTo(vb);
+    const g = new THREE.CylinderGeometry(r, r, l, 6, 1);
+    g.translate(0, l / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize()));
+    g.translate(...a);
+    parts.push(tinted(g, col));
+  };
+  for (const zc of [-WB, WB]) {
+    const tyre = new THREE.TorusGeometry(R - 0.025, 0.025, 6, 20);
+    tyre.rotateY(Math.PI / 2);
+    tyre.translate(0, R, zc);
+    parts.push(tinted(tyre, '#161616'));
+    const rim = new THREE.CylinderGeometry(R - 0.05, R - 0.05, 0.03, 18, 1);
+    rim.rotateZ(Math.PI / 2);
+    rim.translate(0, R, zc);
+    parts.push(tinted(rim, '#2f5fa8')); // solid blue wheel covers
+  }
+  const W = '#e9ecee', B = '#2f5fa8', K = '#1c1d1f';
+  const bb: [number, number, number] = [0, R - 0.02, -0.04];
+  const head: [number, number, number] = [0, R + 0.48, 0.38];
+  tube(bb, [0, R + 0.12, 0.3], 0.03, W); // low step-through down tube
+  tube([0, R + 0.12, 0.3], head, 0.03, W);
+  tube(bb, [0, R + 0.5, -0.17], 0.028, W); // seat tube
+  for (const x of [-0.05, 0.05]) {
+    tube([x, R, -WB], bb, 0.012, W);
+    tube([x, R, -WB], [0, R + 0.42, -0.15], 0.012, W);
+    tube([x, R, WB], [0, R + 0.4, 0.4], 0.016, B); // fork
+  }
+  tube([0, R + 0.5, -0.17], [0, R + 0.62, -0.2], 0.016, K); // seat post
+  const saddle = new THREE.BoxGeometry(0.15, 0.07, 0.27);
+  saddle.translate(0, R + 0.66, -0.21);
+  parts.push(tinted(saddle, K));
+  tube(head, [0, R + 0.66, 0.34], 0.018, K); // stem
+  tube([-0.3, R + 0.68, 0.32], [0.3, R + 0.68, 0.32], 0.012, K); // bars
+  // front basket on the head tube
+  const bk = new THREE.BoxGeometry(0.34, 0.2, 0.26);
+  bk.translate(0, R + 0.48, 0.6);
+  parts.push(tinted(bk, '#202224'));
+  const lock = new THREE.BoxGeometry(0.1, 0.12, 0.16);
+  lock.translate(0, R + 0.32, -0.46);
+  parts.push(tinted(lock, B)); // rear wheel smart lock
+  tube([0, R - 0.02, -0.1], [0.18, 0.0, -0.22], 0.01, K); // kickstand
+  const g = mergeGeometries(parts, false)!;
+  // stood on its kickstand
+  g.rotateZ(0.09);
+  return g;
+}
+
+/** green traffic-island railing: two rails on posts, close vertical bars (~0.9 m) */
+function islandRailing(pts: [number, number][], out: THREE.BufferGeometry[], y0: number) {
+  const H = 0.9, col = '#2c5e37';
+  const put = (w: number, h: number, d: number, x: number, y: number, z: number, yaw: number) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    out.push(tinted(g, col));
+  };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const l = Math.hypot(bx - ax, bz - az);
+    if (l < 0.3) continue;
+    const yaw = Math.atan2(bx - ax, bz - az);
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    put(0.05, 0.035, l + 0.03, mx, y0 + H, mz, yaw);
+    put(0.035, 0.03, l, mx, y0 + 0.12, mz, yaw);
+    put(0.06, H + 0.02, 0.06, ax, y0 + (H + 0.02) / 2, az, yaw);
+    const n = Math.max(1, Math.round(l / 0.13));
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      put(0.016, H - 0.12, 0.016, ax + (bx - ax) * t, y0 + 0.12 + (H - 0.12) / 2, az + (bz - az) * t, yaw);
+    }
+  }
+  const [lx, lz] = pts[pts.length - 1];
+  put(0.06, H + 0.02, 0.06, lx, y0 + (H + 0.02) / 2, lz, 0);
+}
+
+/**
+ * Planted traffic islands that carry the low green railing on Street View (pano
+ * wEYk1F1YjzgIU3zEjPZ6EA, 2024-06: the South Bridge Rd island before the Jinrikisha junction;
+ * gk0PQTktfqkLXa7wdtGTTQ, 2024-06: the island at the Spring St end).
+ * Centre of the island; the railing follows its outline ~1.9 m in from the kerb, behind the kerbside bed.
+ */
+const RAILED_ISLANDS: [number, number][] = [[42, -47.6], [24.7, -29.8]];
+/** bike-share bicycles parked by the Jinrikisha Station corner (pano HGqeusiaZEENrr7D_PYqog) */
+const SHARE_BIKES: { x: number; z: number; yaw: number }[] = [{ x: 56.2, z: -67.3, yaw: Math.atan2(-0.23, 0.97) }];
+
 function contactShadowTex() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -181,7 +274,42 @@ export function buildStreetFurniture(
       });
     }
   }
+  // island railings: radial scan of the island outline, inset from the kerb
+  const railG: THREE.BufferGeometry[] = [];
+  for (const [cx, cz] of RAILED_ISLANDS) {
+    const ring: ([number, number] | null)[] = [];
+    const N = 120;
+    for (let k = 0; k < N; k++) {
+      const a = (k / N) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
+      let r = 0;
+      while (r < 40 && !onCarriageway(cx + ux * r, cz + uz * r)) r += 0.1;
+      // open sides (no carriageway close by) and building edges get no railing
+      if (r >= 40 || r < 2.8 || isInsideBuilding(cx + ux * (r - 1.9), cz + uz * (r - 1.9))) ring.push(null);
+      else ring.push([cx + ux * (r - 1.9), cz + uz * (r - 1.9)]);
+    }
+    // split into runs, break at sharp radius jumps (nose tips) and leave the path gaps
+    let run: [number, number][] = [];
+    const flush = () => {
+      if (run.length >= 3) islandRailing(run, railG, footY);
+      run = [];
+    };
+    for (let k = 0; k <= N; k++) {
+      const p = ring[k % N];
+      if (!p) { flush(); continue; }
+      const q = run[run.length - 1];
+      if (q && Math.hypot(p[0] - q[0], p[1] - q[1]) > 2.5) flush();
+      run.push(p);
+    }
+    flush();
+  }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.15 });
+  if (railG.length) {
+    const rm = new THREE.Mesh(mergeGeometries(railG, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }));
+    rm.name = 'islandRailings';
+    rm.castShadow = true;
+    rm.receiveShadow = true;
+    scene.add(rm);
+  }
   const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 });
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -207,6 +335,7 @@ export function buildStreetFurniture(
   hg.scale(0.88, 0.88, 0.88);
   inst(hg, hydMat, hyd, 'fireHydrants');
   inst(bollard(), steel, bol, 'kerbBollards');
+  inst(shareBike(), mat, SHARE_BIKES, 'shareBikes');
   // soft contact shadows under everything (fake AO where it meets the paving)
   const all = [...bins.map((p) => [p, 0.95] as const), ...hyd.map((p) => [p, 0.6] as const), ...bol.map((p) => [p, 0.35] as const)];
   if (all.length) {

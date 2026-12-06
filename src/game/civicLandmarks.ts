@@ -2300,7 +2300,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
   for (const [x, z, s] of [
     [-33.5, -32.0, 1.25], [-42.0, -41.5, 1.35], [-50.5, -52.0, 1.2], [-57.5, -60.0, 1.1],
     [-49.5, -34.5, 1.0], [-62.0, -44.0, 1.05], [-30.0, -26.5, 0.85],
-    [-87.5, -73.5, 1.1], [-90.5, -66.5, 0.9],
+    [-87.5, -73.5, 1.1], [-93.5, -69.5, 0.9], // second tree kept 5 m off the curved block (crown pierced it at the lawn corner)
   ] as [number, number, number][])
     tree(x, z, s);
 

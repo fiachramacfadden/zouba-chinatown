@@ -17,6 +17,8 @@ app.use(express.json({ limit: '12mb' }));
 const PORT = Number(process.env.PORT) || 8080;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
+// Places is used only by the local map-build scripts; the key is not set on the public deploy.
+const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || '';
 
 // Confirmed active on hackathon key!
 const GEMINI_TEXT_MODELS = [
@@ -165,8 +167,8 @@ app.get('/api/streetview', async (req, res) => {
  * Used by the map-build scripts to name real shopfronts. Returns a trimmed list; never echoes the key.
  */
 app.get('/api/places', async (req, res) => {
-  if (!GOOGLE_MAPS_API_KEY) {
-    res.status(400).json({ error: 'Maps API key not configured' });
+  if (!GOOGLE_PLACES_API_KEY) {
+    res.status(404).json({ error: 'not available' });
     return;
   }
   const lat = Number(req.query.lat), lng = Number(req.query.lng);
@@ -180,7 +182,7 @@ app.get('/api/places', async (req, res) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY,
+        'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
         'X-Goog-FieldMask': 'places.id,places.displayName,places.types,places.primaryType,places.formattedAddress,places.location,places.businessStatus',
       },
       body: JSON.stringify({ maxResultCount: 20, rankPreference: 'DISTANCE', locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } } }),
@@ -196,7 +198,7 @@ app.get('/api/places', async (req, res) => {
       return;
     }
     // legacy Nearby Search fallback
-    const legacy = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&key=${GOOGLE_MAPS_API_KEY}`);
+    const legacy = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&key=${GOOGLE_PLACES_API_KEY}`);
     const lj: any = await legacy.json().catch(() => ({}));
     if (lj.status === 'OK' || lj.status === 'ZERO_RESULTS') {
       const places = (lj.results || []).map((p: any) => ({

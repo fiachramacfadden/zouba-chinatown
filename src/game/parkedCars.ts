@@ -54,6 +54,23 @@ const SCOOTERS: [string, number][] = [
   ['#a3121c', 0.2],
 ];
 
+// Tour coaches in the Banda St end of the Spring St lot (official Street View, Banda St, 2024-02): a row
+// of five nose-out along the far (south-west) hedge, one more side-on beyond them, and a black coach
+// standing in the aisle near Banda St. Liveries in the order seen. [x, z, yaw, livery]
+const SW_A: [number, number] = [102.2, -53.3], SW_B: [number, number] = [59.0, -23.9];
+const COACHES: [number, number, number, string][] = (() => {
+  const ex = SW_B[0] - SW_A[0], ez = SW_B[1] - SW_A[1], el = Math.hypot(ex, ez);
+  const tx = ex / el, tz = ez / el, nx = tz, nz = -tx; // nx, nz: into the lot (north-east)
+  const yawOut = Math.atan2(nx, nz);
+  const at = (s: number, inset: number) => [SW_A[0] + ex * s + nx * inset, SW_A[1] + ez * s + nz * inset];
+  const row = ([[0.56, 'white-red'], [0.495, 'white-grey'], [0.43, 'white-red'], [0.365, 'white'], [0.3, 'yellow']] as [number, string][]).map(([s, l]) => {
+    const [x, z] = at(s, 7.2);
+    return [x, z, yawOut, l] as [number, number, number, string];
+  });
+  const [sx, sz] = at(0.12, 2.6);
+  return [...row, [sx, sz, Math.atan2(tx, tz), 'white-grey'], [102.5, -14.7, 2.79, 'black']];
+})();
+
 function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -61,6 +78,23 @@ function hash(n: number) {
 
 export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: number, occupancy = 0.8) {
   const spots: ParkedSpot[] = [];
+  // coaches first; car lots under a coach (plus a 1.2 m margin) stay empty
+  const underCoach = (x: number, z: number) =>
+    COACHES.some(([cx, cz, yaw]) => {
+      const dx = x - cx, dz = z - cz;
+      const along = dx * Math.sin(yaw) + dz * Math.cos(yaw), across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      return Math.abs(along) < 6 + 1.2 && Math.abs(across) < 1.25 + 1.2;
+    });
+  COACHES.forEach(([x, z, yaw, livery], i) => {
+    let y = roadY, best = Infinity;
+    for (const b of bays) {
+      const d = Math.hypot(b.x - x, b.z - z);
+      if (d < best && d < 40) [best, y] = [d, b.y ?? roadY];
+    }
+    spots.push({ kind: 'coach', colour: livery, x, y, z, yaw, seed: 500 + i });
+    for (let k = -2; k <= 2; k++) queueStaticCollider(x + Math.sin(yaw) * k * 2.4, z + Math.cos(yaw) * k * 2.4, 1.3);
+  });
+  bays = bays.filter((b) => !underCoach(b.x, b.z));
   const taken = new Set<number>();
   const collide = (x: number, z: number, yaw: number, halfLen: number) => {
     const n = Math.max(2, Math.round(halfLen / 1.15));

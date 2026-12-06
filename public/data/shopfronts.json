@@ -58,12 +58,10 @@
   "nz": -0.126,
   "road": "Keong Saik Road",
   "kind": "restaurant",
-  "en": "MooJaa Mookata Thai BBQ Steamboat",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#5f6366",
+  "fg": "#d9d9d9",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3759836245",
   "poiType": "amenity=restaurant",
   "poiName": "MooJaa Mookata Thai BBQ Steamboat",
@@ -74,7 +72,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "GASTON"
  },
  "184.3,-193.9": {
   "x": 184.3,
@@ -155,13 +154,11 @@
   "nx": 0.827,
   "nz": -0.562,
   "road": "Ann Siang Road",
-  "kind": "restaurant",
-  "en": "Back Benchers",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "association",
+  "bg": "#d8d2c8",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4723049350",
   "poiType": "amenity=restaurant",
   "poiName": "Back Benchers",
@@ -172,7 +169,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "CHING YOON WOOI KWOON"
  },
  "-153.8,238.7": {
   "x": -153.8,
@@ -232,12 +230,10 @@
   "nz": -0.858,
   "road": "Duxton Hill",
   "kind": "restaurant",
-  "en": "Ju Hua Tai",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#e6d6ae",
+  "fg": "#3a2a1a",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n10277273715",
   "poiType": "amenity=restaurant",
   "poiName": "Ju Hua Tai",
@@ -249,7 +245,8 @@
    "canopy": "blue_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "XIAO YA TOU"
  },
  "111.6,-91.8": {
   "x": 111.6,
@@ -282,13 +279,11 @@
   "nx": 0.866,
   "nz": 0.5,
   "road": "South Bridge Road",
-  "kind": "retail",
-  "en": "Eu Yan Sang",
-  "cn": "余仁生药材店",
+  "kind": "closed",
   "bg": "#f7f7f5",
   "fg": "#222222",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3759118175",
   "poiType": "shop=medical_supply",
   "poiName": "Eu Yan Sang",
@@ -300,7 +295,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "23.1,82.5": {
   "x": 23.1,
@@ -358,13 +355,11 @@
   "nx": -0.492,
   "nz": 0.871,
   "road": "Smith Street",
-  "kind": "restaurant",
-  "en": "Noodle Man",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "cafe",
+  "bg": "#f0ede6",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756813984",
   "poiType": "amenity=restaurant",
   "poiName": "Noodle Man",
@@ -376,7 +371,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "GRANDPA DURIAN"
  },
  "-377.7,15.4": {
   "x": -377.7,
@@ -664,26 +660,19 @@
   "nx": 0.859,
   "nz": 0.511,
   "road": "Telok Ayer Street",
-  "kind": "office",
-  "en": null,
-  "cn": null,
-  "bg": "#1f6b4a",
+  "kind": "restaurant",
+  "bg": "#1f5a48",
   "fg": "#ffffff",
-  "font": "sans",
+  "font": "serif",
   "src": "sv",
   "poi": "n3759024653",
   "poiType": "amenity=food_court",
   "poiName": "Telok Ayer Coffee Shop",
   "addr": "121 Telok Ayer Street",
   "confidence": "high",
-  "sub": null,
-  "awning": "#1d5c4c",
-  "tables": true,
   "seen": "green awning with white lettering, hawker stalls and tables inside",
   "osm": "Telok Ayer Coffee Shop",
-  "awningText": null,
   "audit": "same art deco block corner: green sloped cloth awning rather than flat metal canopy",
-  "layout": "none",
   "manual": "part of The Working Capitol; no separate signboard",
   "look": {
    "wall": "#e4e7e6",
@@ -692,7 +681,8 @@
    "canopyColor": "#1f5a4a",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Telok Ayer Coffee Shop"
  },
  "-104.5,155.0": {
   "x": -104.5,
@@ -1714,16 +1704,15 @@
   "nz": -0.531,
   "road": "Club Street",
   "kind": "retail",
-  "en": "Fiore Dorato",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
+  "bg": "#f4f2ee",
+  "fg": "#c0392b",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4723314863",
   "poiType": "shop=yes",
   "poiName": "Fiore Dorato",
-  "addr": null
+  "addr": null,
+  "en": "CULT"
  },
  "-339.1,273.1": {
   "x": -339.1,
@@ -1910,17 +1899,17 @@
   "nx": 0.502,
   "nz": -0.865,
   "road": "Smith Street",
-  "kind": "restaurant",
-  "en": "Lee Place Wanton Mee",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#3a1e14",
+  "fg": "#e8c860",
+  "font": "sans",
+  "src": "sv",
   "poi": "n13123994201",
   "poiType": "amenity=restaurant",
   "poiName": "Lee Place Wanton Mee",
-  "addr": "68 Smith Street"
+  "addr": "68 Smith Street",
+  "en": "BEE'S BRAND",
+  "sub": "BIRD'S NEST & HEALTH PRODUCTS"
  },
  "130.3,-152.5": {
   "x": 130.3,
@@ -1978,13 +1967,11 @@
   "nx": 0.82,
   "nz": 0.573,
   "road": "Club Street",
-  "kind": "restaurant",
-  "en": "Cugini Trattoria Pizzeria",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "bar",
+  "bg": "#3a3a3a",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756896497",
   "poiType": "amenity=restaurant",
   "poiName": "Cugini Trattoria Pizzeria",
@@ -1998,7 +1985,8 @@
    "awningText": "87 Club Street Wine Room",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "87 Club Street Wine Room"
  },
  "99.0,-83.9": {
   "x": 99,
@@ -2164,13 +2152,11 @@
   "nx": 0.37,
   "nz": -0.929,
   "road": "",
-  "kind": "tea",
-  "en": "Enjoy Tea",
-  "cn": null,
-  "bg": "#121110",
-  "fg": "#d9b25a",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n2881830809",
   "poiType": "shop=tea",
   "poiName": "Enjoy Tea",
@@ -2182,7 +2168,9 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "layout": "none",
+  "tables": false
  },
  "203.7,-208.1": {
   "x": 203.7,
@@ -2364,13 +2352,11 @@
   "nx": -0.689,
   "nz": 0.725,
   "road": "Club Street",
-  "kind": "restaurant",
-  "en": "Los Primos",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3759044162",
   "poiType": "amenity=restaurant",
   "poiName": "Los Primos",
@@ -2381,7 +2367,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "-412.2,103.0": {
   "x": -412.2,
@@ -2633,13 +2621,11 @@
   "nx": -0.491,
   "nz": 0.871,
   "road": "Smith Street",
-  "kind": "bar",
-  "en": "Hometeam NS (Chinatown)",
-  "cn": null,
-  "bg": "#141210",
-  "fg": "#e9c27a",
-  "font": "didot",
-  "src": "osm",
+  "kind": "cafe",
+  "bg": "#f2f0ea",
+  "fg": "#1f3f9a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756786308",
   "poiType": "amenity=bar",
   "poiName": "Hometeam NS (Chinatown)",
@@ -2651,7 +2637,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "WHISKDOM",
+  "cn": "威敦"
  },
  "-69.0,93.4": {
   "x": -69,
@@ -3310,16 +3298,16 @@
   "nz": -0.567,
   "road": "Club Street",
   "kind": "restaurant",
-  "en": "Jerry's Barbeque & Grill",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#1a1a1a",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3756896499",
   "poiType": "amenity=restaurant",
   "poiName": "Jerry's Barbeque & Grill",
-  "addr": "92 Club Street"
+  "addr": "92 Club Street",
+  "en": "PICANHAS'",
+  "sub": "Steaks for the people"
  },
  "-59.8,119.4": {
   "x": -59.8,
@@ -3652,12 +3640,10 @@
   "nz": 0.87,
   "road": "Upper Cross Street",
   "kind": "retail",
-  "en": "Apple Vacations",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
+  "bg": "#8E2A20",
+  "fg": "#F2E6D0",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4738763661",
   "poiType": "shop=travel_agency",
   "poiName": "Apple Vacations",
@@ -3668,7 +3654,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "Eu Yan Sang",
+  "cn": "余仁生"
  },
  "-36.3,110.7": {
   "x": -36.3,
@@ -3754,13 +3742,11 @@
   "nx": -0.526,
   "nz": -0.851,
   "road": "Duxton Hill",
-  "kind": "bakery",
-  "en": "Flor Patisserie",
-  "cn": null,
-  "bg": "#151311",
-  "fg": "#dcb65c",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756869636",
   "poiType": "shop=confectionery",
   "poiName": "Flor Patisserie",
@@ -3771,7 +3757,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "125.1,-215.3": {
   "x": 125.1,
@@ -3903,13 +3891,11 @@
   "nx": 0.501,
   "nz": -0.865,
   "road": "Smith Street",
-  "kind": "restaurant",
-  "en": "Tak Po",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756813481",
   "poiType": "amenity=restaurant",
   "poiName": "Tak Po",
@@ -3921,7 +3907,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "layout": "none",
+  "tables": false
  },
  "-389.1,-74.4": {
   "x": -389.1,
@@ -4349,17 +4337,16 @@
   "nx": 0.5,
   "nz": -0.866,
   "road": "Mosque Street",
-  "kind": "bakery",
-  "en": "Tai Thong Cake Shop",
-  "cn": null,
-  "bg": "#151311",
-  "fg": "#dcb65c",
-  "font": "serif",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#8a1c22",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756817955",
   "poiType": "shop=bakery",
   "poiName": "Tai Thong Cake Shop",
-  "addr": "35 Mosque Street"
+  "addr": "35 Mosque Street",
+  "cn": "茅台酱香"
  },
  "269.9,153.8": {
   "x": 269.9,
@@ -4624,13 +4611,11 @@
   "nx": -0.88,
   "nz": 0.476,
   "road": "Kreta Ayer Road",
-  "kind": "restaurant",
-  "en": "Yong Soon You Tiao",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3759845203",
   "poiType": "amenity=restaurant",
   "poiName": "Yong Soon You Tiao",
@@ -4641,7 +4626,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "285.6,-122.7": {
   "x": 285.6,
@@ -5057,13 +5044,11 @@
   "nx": 0.874,
   "nz": 0.485,
   "road": "",
-  "kind": "restaurant",
-  "en": "Wonderful Durian",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756821376",
   "poiType": "amenity=restaurant",
   "poiName": "Wonderful Durian",
@@ -5076,7 +5061,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "246.1,-175.2": {
   "x": 246.1,
@@ -5109,13 +5096,11 @@
   "nx": -0.809,
   "nz": -0.588,
   "road": "Club Street",
-  "kind": "restaurant",
-  "en": "Da Paolo",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756879213",
   "poiType": "amenity=restaurant",
   "poiName": "Da Paolo",
@@ -5126,7 +5111,9 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "layout": "none",
+  "tables": false
  },
  "-24.4,58.2": {
   "x": -24.4,
@@ -5821,12 +5808,10 @@
   "nz": 0.061,
   "road": "Tanjong Pagar Road",
   "kind": "restaurant",
-  "en": "SODAM",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#1a3a2a",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n12208443699",
   "poiType": "amenity=restaurant",
   "poiName": "SODAM",
@@ -5838,7 +5823,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "FLOWER PIG 360"
  },
  "-357.1,-126.2": {
   "x": -357.1,
@@ -6016,17 +6002,16 @@
   "nx": 0.5,
   "nz": -0.866,
   "road": "Pagoda Street",
-  "kind": "restaurant",
-  "en": "Jang Won Korean Restaurant Pte Ltd",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#1a1a1a",
+  "fg": "#f0d040",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756882474",
   "poiType": "amenity=restaurant",
   "poiName": "Jang Won Korean Restaurant Pte Ltd",
-  "addr": "44 Pagoda Street"
+  "addr": "44 Pagoda Street",
+  "en": "MONEY CHANGE"
  },
  "-215.4,163.0": {
   "x": -215.4,
@@ -6111,17 +6096,16 @@
   "nx": -0.811,
   "nz": -0.584,
   "road": "Club Street",
-  "kind": "beauty",
-  "en": "Lee Na Young",
-  "cn": null,
-  "bg": "#f5ece9",
-  "fg": "#5b2a3a",
-  "font": "round",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#1a1a1a",
+  "fg": "#ffffff",
+  "font": "serif",
+  "src": "sv",
   "poi": "n4723314860",
   "poiType": "shop=beauty",
   "poiName": "Lee Na Young",
-  "addr": "Club Street"
+  "addr": "Club Street",
+  "en": "MAZZO"
  },
  "-238.1,168.8": {
   "x": -238.1,
@@ -6155,12 +6139,10 @@
   "nz": 0.499,
   "road": "South Bridge Road",
   "kind": "bar",
-  "en": "Carlsberg KTV",
-  "cn": null,
-  "bg": "#141210",
-  "fg": "#e9c27a",
-  "font": "didot",
-  "src": "osm",
+  "bg": "#2a2440",
+  "fg": "#d8b870",
+  "font": "sans",
+  "src": "sv",
   "poi": "n11975373458",
   "poiType": "amenity=nightclub",
   "poiName": "Carlsberg KTV",
@@ -6172,7 +6154,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "KTV",
+  "cn": "新起点"
  },
  "103.8,323.8": {
   "x": 103.8,
@@ -6746,13 +6730,11 @@
   "nx": 0.382,
   "nz": 0.924,
   "road": "Club Street",
-  "kind": "japanese",
-  "en": "Izy",
-  "cn": null,
-  "bg": "#f4efe6",
-  "fg": "#1a1a1a",
+  "kind": "restaurant",
+  "bg": "#f4f2ee",
+  "fg": "#c8443a",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3759044161",
   "poiType": "amenity=restaurant",
   "poiName": "Izy",
@@ -6763,7 +6745,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "BOCHINCHE",
+  "sub": "ARGENTINE STEAKHOUSE & BAR"
  },
  "-245.0,-78.9": {
   "x": -245,
@@ -6796,12 +6780,10 @@
   "nz": 0.921,
   "road": "Club Street",
   "kind": "beauty",
-  "en": "Tang Dynasty",
-  "cn": null,
-  "bg": "#f5ece9",
-  "fg": "#5b2a3a",
-  "font": "round",
-  "src": "osm",
+  "bg": "#1e1e1e",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4723049352",
   "poiType": "shop=beauty",
   "poiName": "Tang Dynasty",
@@ -6812,7 +6794,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "PALACE THERAPY",
+  "sub": "BODY MASSAGE · FOOT REFLEXOLOGY"
  },
  "-170.3,136.7": {
   "x": -170.3,
@@ -6844,13 +6828,11 @@
   "nx": -0.502,
   "nz": 0.865,
   "road": "Upper Cross Street",
-  "kind": "convenience",
-  "en": "Cheers",
-  "cn": null,
-  "bg": "#ffffff",
-  "fg": "#e5007e",
-  "font": "round",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#4A4A48",
+  "fg": "#D8D2C0",
+  "font": "serif",
+  "src": "sv",
   "poi": "n4738763664",
   "poiType": "shop=convenience",
   "poiName": "Cheers",
@@ -6861,7 +6843,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "SPRING COURT"
  },
  "17.2,274.9": {
   "x": 17.2,
@@ -7235,13 +7218,11 @@
   "nx": 0.986,
   "nz": 0.169,
   "road": "Tras Street",
-  "kind": "retail",
-  "en": "Wedding Design",
-  "cn": null,
+  "kind": "closed",
   "bg": "#f7f7f5",
   "fg": "#222222",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n10277272617",
   "poiType": "shop=clothes",
   "poiName": "Wedding Design",
@@ -7252,7 +7233,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "-117.4,62.1": {
   "x": -117.4,
@@ -7384,13 +7367,11 @@
   "nx": -0.876,
   "nz": -0.482,
   "road": "Amoy Street",
-  "kind": "restaurant",
-  "en": "Wang Dae Bok Korean BBQ Restaurant",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3759020881",
   "poiType": "amenity=restaurant",
   "poiName": "Wang Dae Bok Korean BBQ Restaurant",
@@ -7401,7 +7382,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "325.5,-102.1": {
   "x": 325.5,
@@ -8085,13 +8068,11 @@
   "nx": 0.929,
   "nz": 0.371,
   "road": "Duxton Road",
-  "kind": "retail",
-  "en": "Circle Inn",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
+  "kind": "bar",
+  "bg": "#1e1e1e",
+  "fg": "#c8a860",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4745227700",
   "poiType": "shop=yes",
   "poiName": "Circle Inn",
@@ -8102,7 +8083,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "BEAU MONDE DE SINGAPORE",
+  "sub": "Whisky Bar"
  },
  "-295.7,-107.7": {
   "x": -295.7,
@@ -8769,13 +8752,11 @@
   "nx": -0.861,
   "nz": -0.509,
   "road": "Amoy Street",
-  "kind": "fitness",
-  "en": "Ufit",
-  "cn": null,
-  "bg": "#111111",
-  "fg": "#f5d000",
-  "font": "cond",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#1e1e1e",
+  "fg": "#c9a95a",
+  "font": "serif",
+  "src": "sv",
   "poi": "n4725018643",
   "poiType": "leisure=fitness_centre",
   "poiName": "Ufit",
@@ -8789,7 +8770,9 @@
    "tiles": false,
    "fabric": "#2b2b2b"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "KULTO",
+  "sub": "Spanish Restaurant"
  },
  "-251.2,-62.0": {
   "x": -251.2,
@@ -8954,13 +8937,11 @@
   "nx": -0.847,
   "nz": -0.532,
   "road": "Stanley Street",
-  "kind": "beauty",
-  "en": "Nude Wax Parlour",
-  "cn": null,
-  "bg": "#f5ece9",
-  "fg": "#5b2a3a",
-  "font": "round",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#2a2a2a",
+  "fg": "#e8e8e8",
+  "font": "serif",
+  "src": "sv",
   "poi": "n6259954931",
   "poiType": "shop=beauty",
   "poiName": "Nude Wax Parlour",
@@ -8971,7 +8952,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "MIZNON"
  },
  "-360.7,-121.1": {
   "x": -360.7,
@@ -9000,23 +8982,22 @@
   },
   "lookConfidence": "low"
  },
- "-355.4,265.1": {
-  "x": -355.4,
-  "z": 265.1,
-  "nx": 0.518,
-  "nz": -0.855,
+ "-357.6,273.4": {
+  "x": -357.6,
+  "z": 273.4,
+  "nx": 0.852,
+  "nz": 0.523,
   "road": "",
   "kind": "restaurant",
-  "en": "Lai Huat Signatures",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "bg": "#f3f0e8",
+  "fg": "#c41e2a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n9907417171",
   "poiType": "amenity=restaurant",
   "poiName": "Lai Huat Signatures",
-  "addr": null
+  "addr": null,
+  "en": "Lai Huat"
  },
  "323.5,-35.1": {
   "x": 323.5,
@@ -9050,13 +9031,11 @@
   "nx": -0.997,
   "nz": 0.074,
   "road": "Tanjong Pagar Road",
-  "kind": "restaurant",
-  "en": "Meatchelin",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756874774",
   "poiType": "amenity=restaurant",
   "poiName": "Meatchelin",
@@ -9067,7 +9046,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "85.9,-177.2": {
   "x": 85.9,
@@ -9270,12 +9251,10 @@
   "nz": -0.663,
   "road": "Neil Road",
   "kind": "restaurant",
-  "en": "Victory Seafood",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#3a1c1c",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3759836215",
   "poiType": "amenity=food_court",
   "poiName": "Victory Seafood",
@@ -9287,7 +9266,10 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "awning": "#c41e3a",
+  "tables": false
  },
  "17.3,-290.0": {
   "x": 17.3,
@@ -9578,23 +9560,19 @@
   "nx": -0.951,
   "nz": -0.308,
   "road": "Amoy Street",
-  "kind": "bar",
-  "en": "NATIVE",
-  "cn": null,
-  "bg": "#F4F1EA",
-  "fg": "#2A2A2A",
-  "font": "sans",
+  "kind": "restaurant",
+  "bg": "#f2f0ea",
+  "fg": "#2a2a2a",
+  "font": "serif",
   "src": "sv",
   "poi": "n4725018635",
   "poiType": "amenity=restaurant",
   "poiName": "Nouri",
   "addr": "72 Amoy Street",
   "confidence": "low",
-  "sub": null,
-  "awning": null,
-  "tables": false,
   "seen": "hanging white/terracotta NATIVE sign under arched five-foot way, ochre wall, panelled wooden door",
-  "osm": "Nouri"
+  "osm": "Nouri",
+  "en": "NOURI"
  },
  "78.3,-133.0": {
   "x": 78.3,
@@ -9677,13 +9655,11 @@
   "nx": -0.916,
   "nz": -0.402,
   "road": "Duxton Road",
-  "kind": "bakery",
-  "en": "Bonheur Patisserie",
-  "cn": null,
-  "bg": "#151311",
-  "fg": "#dcb65c",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756813814",
   "poiType": "shop=confectionery",
   "poiName": "Bonheur Patisserie",
@@ -9694,7 +9670,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "330.4,-57.8": {
   "x": 330.4,
@@ -9754,12 +9732,10 @@
   "nz": -0.867,
   "road": "Mosque Street",
   "kind": "restaurant",
-  "en": "Momma Kong’s",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#b81e2a",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n5854971185",
   "poiType": "amenity=restaurant",
   "poiName": "Momma Kong’s",
@@ -9772,7 +9748,8 @@
    "awningText": "电话: 6531 0368",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "cn": "食叁妖"
  },
  "110.6,-347.8": {
   "x": 110.6,
@@ -9832,13 +9809,11 @@
   "nx": 0.942,
   "nz": 0.335,
   "road": "Tanjong Pagar Road",
-  "kind": "beauty",
-  "en": "The Obelisk",
-  "cn": null,
-  "bg": "#f5ece9",
-  "fg": "#5b2a3a",
-  "font": "round",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#ffffff",
+  "fg": "#d42a22",
+  "font": "serif",
+  "src": "sv",
   "poi": "n3759797740",
   "poiType": "shop=hairdresser",
   "poiName": "The Obelisk",
@@ -9850,7 +9825,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "OBBa BBQ Jjajang"
  },
  "82.3,-268.0": {
   "x": 82.3,
@@ -10073,12 +10049,10 @@
   "nz": -0.516,
   "road": "Amoy Street",
   "kind": "restaurant",
-  "en": "Swee Kee Fish Head Noodle House",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#c8102e",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4725018645",
   "poiType": "amenity=restaurant",
   "poiName": "Swee Kee Fish Head Noodle House",
@@ -10089,7 +10063,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "CHENGDU",
+  "cn": "成都"
  },
  "17.6,-295.5": {
   "x": 17.6,
@@ -10331,23 +10307,19 @@
   "nx": -0.938,
   "nz": -0.347,
   "road": "Amoy Street",
-  "kind": "restaurant",
-  "en": "K-Tower",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
+  "kind": "bar",
+  "bg": "#f2f0ea",
+  "fg": "#d9612f",
+  "font": "sans",
   "src": "sv",
   "poi": "n4725018637",
   "poiType": "amenity=restaurant",
   "poiName": "K-Tower",
   "addr": "74 Amoy Street",
   "confidence": "low",
-  "sub": null,
-  "awning": null,
-  "tables": false,
   "seen": "interior only: yellow textured walls, bentwood chairs, framed posters (looks like the same venue as Cudito next door)",
-  "osm": "K-Tower"
+  "osm": "K-Tower",
+  "en": "FURA"
  },
  "-306.2,-87.2": {
   "x": -306.2,
@@ -10565,13 +10537,11 @@
   "nx": -1,
   "nz": 0.021,
   "road": "Keong Saik Road",
-  "kind": "restaurant",
-  "en": "Wine & Chef",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#e9a9ae",
+  "fg": "#3a2a2a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n5040225369",
   "poiType": "amenity=restaurant",
   "poiName": "Wine & Chef",
@@ -10582,7 +10552,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "COACH"
  },
  "108.9,-343.4": {
   "x": 108.9,
@@ -10719,13 +10690,11 @@
   "nx": -0.825,
   "nz": -0.565,
   "road": "Keong Saik Road",
-  "kind": "restaurant",
-  "en": "Justin et Daryl - French Bistronomy",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n13685988701",
   "poiType": "amenity=restaurant",
   "poiName": "Justin et Daryl - French Bistronomy",
@@ -10736,7 +10705,9 @@
    "trim": "#8f97a5",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "125.7,-274.6": {
   "x": 125.7,
@@ -11052,12 +11023,10 @@
   "nz": -0.336,
   "road": "Amoy Street",
   "kind": "restaurant",
-  "en": "Korean Restaurant",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#1a1a1a",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4725018639",
   "poiType": "amenity=restaurant",
   "poiName": "Korean Restaurant",
@@ -11069,7 +11038,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "GO! K-JJAJANG & BBQ"
  },
  "231.7,-160.3": {
   "x": 231.7,
@@ -11102,13 +11072,11 @@
   "nx": 0.932,
   "nz": 0.363,
   "road": "Duxton Road",
-  "kind": "japanese",
-  "en": "Kreams",
-  "cn": null,
-  "bg": "#f4efe6",
-  "fg": "#1a1a1a",
-  "font": "serif",
-  "src": "osm",
+  "kind": "cafe",
+  "bg": "#f2f0ea",
+  "fg": "#2a2a2a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756853414",
   "poiType": "amenity=restaurant",
   "poiName": "Inaho's Kitchen Bar",
@@ -11119,7 +11087,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "ROUTINE"
  },
  "-142.6,-33.7": {
   "x": -142.6,
@@ -11145,13 +11114,11 @@
   "nx": -0.945,
   "nz": -0.327,
   "road": "Keong Saik Road",
-  "kind": "bar",
-  "en": "The Old Man",
-  "cn": null,
-  "bg": "#141210",
-  "fg": "#e9c27a",
-  "font": "didot",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#8aa0a0",
+  "fg": "#c8a050",
+  "font": "serif",
+  "src": "sv",
   "poi": "n7106320485",
   "poiType": "amenity=bar",
   "poiName": "The Old Man",
@@ -11163,7 +11130,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "OLIVIA"
  },
  "-101.0,325.9": {
   "x": -101,
@@ -11553,13 +11521,11 @@
   "nx": 0.882,
   "nz": 0.47,
   "road": "Telok Ayer Street",
-  "kind": "office",
-  "en": "Ksubaka",
-  "cn": null,
-  "bg": "#2b2b2b",
-  "fg": "#f2f2f2",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n6259954925",
   "poiType": "office=company",
   "poiName": "Ksubaka",
@@ -11570,7 +11536,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "59.7,299.5": {
   "x": 59.7,
@@ -11903,13 +11871,11 @@
   "nx": 0.91,
   "nz": 0.414,
   "road": "Duxton Road",
-  "kind": "restaurant",
-  "en": "Taboo",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "bar",
+  "bg": "#f4f2ee",
+  "fg": "#2a2a2a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n10277273709",
   "poiType": "amenity=restaurant",
   "poiName": "Taboo",
@@ -11920,7 +11886,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "BOOK BAR"
  },
  "-66.2,16.0": {
   "x": -66.2,
@@ -11953,13 +11920,11 @@
   "nx": 0.986,
   "nz": 0.167,
   "road": "Tras Street",
-  "kind": "restaurant",
-  "en": "Chef’s Table",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#1e3a8a",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n10277272714",
   "poiType": "amenity=restaurant",
   "poiName": "Chef’s Table",
@@ -11970,7 +11935,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "DURAVIT"
  },
  "30.4,-366.3": {
   "x": 30.4,
@@ -12236,12 +12202,10 @@
   "nz": -0.453,
   "road": "Erskine Road",
   "kind": "beauty",
-  "en": "Beauty Empire",
-  "cn": null,
-  "bg": "#f5ece9",
-  "fg": "#5b2a3a",
-  "font": "round",
-  "src": "osm",
+  "bg": "#1e2a22",
+  "fg": "#f0e6c8",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3759094221",
   "poiType": "shop=beauty",
   "poiName": "Beauty Empire",
@@ -12253,7 +12217,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "LYNA VIET",
+  "sub": "Massage & Spa"
  },
  "-295.6,-123.3": {
   "x": -295.6,
@@ -12363,12 +12329,10 @@
   "nz": -0.492,
   "road": "Teck Lim Road",
   "kind": "hotel",
-  "en": "Park 22 Hotel",
-  "cn": null,
-  "bg": "#1b1b1b",
-  "fg": "#d4af37",
-  "font": "didot",
-  "src": "osm",
+  "bg": "#e9e6e0",
+  "fg": "#8a8478",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4302906103",
   "poiType": "tourism=hotel",
   "poiName": "Park 22 Hotel",
@@ -12380,7 +12344,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "BUTTERNUT TREE"
  },
  "85.8,-338.7": {
   "x": 85.8,
@@ -12388,13 +12353,11 @@
   "nx": 0.966,
   "nz": 0.258,
   "road": "Tanjong Pagar Road",
-  "kind": "retail",
-  "en": "Seasons Glamour",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
-  "font": "sans",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#2a2a2a",
+  "fg": "#ffffff",
+  "font": "serif",
+  "src": "sv",
   "poi": "n3759784396",
   "poiType": "shop=florist",
   "poiName": "Seasons Glamour",
@@ -12405,7 +12368,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "OBBA JJAJANG"
  },
  "21.8,-317.7": {
   "x": 21.8,
@@ -12688,13 +12652,11 @@
   "nx": 0.849,
   "nz": 0.529,
   "road": "South Bridge Road",
-  "kind": "hotel",
-  "en": "iStay.inn",
-  "cn": null,
-  "bg": "#1b1b1b",
-  "fg": "#d4af37",
-  "font": "didot",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4302906625",
   "poiType": "tourism=hotel",
   "poiName": "iStay.inn",
@@ -12706,7 +12668,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "63.7,183.5": {
   "x": 63.7,
@@ -12786,13 +12750,11 @@
   "nx": -0.506,
   "nz": 0.862,
   "road": "",
-  "kind": "hotel",
-  "en": "5footway.inn (Chinatown 1)",
-  "cn": null,
-  "bg": "#1b1b1b",
-  "fg": "#d4af37",
-  "font": "didot",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4302906629",
   "poiType": "tourism=hotel",
   "poiName": "5footway.inn (Chinatown 1)",
@@ -12803,7 +12765,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "208.0,-278.1": {
   "x": 208,
@@ -12967,13 +12931,11 @@
   "nx": 0.996,
   "nz": 0.087,
   "road": "Tanjong Pagar Road",
-  "kind": "bar",
-  "en": "Kilo lounge",
-  "cn": null,
-  "bg": "#141210",
-  "fg": "#e9c27a",
-  "font": "didot",
-  "src": "osm",
+  "kind": "restaurant",
+  "bg": "#1a1a1a",
+  "fg": "#e8e8e8",
+  "font": "serif",
+  "src": "sv",
   "poi": "n6573053186",
   "poiType": "amenity=bar",
   "poiName": "Kilo lounge",
@@ -12988,7 +12950,8 @@
    "brick": true,
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "TODAMGOL"
  },
  "32.1,355.3": {
   "x": 32.1,
@@ -12997,12 +12960,10 @@
   "nz": -0.864,
   "road": "Mosque Street",
   "kind": "hotel",
-  "en": "Porcelain Hotel",
-  "cn": null,
-  "bg": "#1b1b1b",
-  "fg": "#d4af37",
-  "font": "didot",
-  "src": "osm",
+  "bg": "#1e1e1e",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4302906120",
   "poiType": "tourism=hotel",
   "poiName": "Porcelain Hotel",
@@ -13016,7 +12977,9 @@
    "awningText": "HOTEL 1900 SINGAPORE",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "HOTEL 1900",
+  "sub": "SINGAPORE"
  },
  "-272.5,-13.4": {
   "x": -272.5,
@@ -13452,13 +13415,11 @@
   "nx": 0.845,
   "nz": 0.534,
   "road": "South Bridge Road",
-  "kind": "restaurant",
-  "en": "WANt Food Chinatown Taiwanese Delights",
-  "cn": "恋恋湾味",
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n9907355319",
   "poiType": "amenity=restaurant",
   "poiName": "WANt Food Chinatown Taiwanese Delights",
@@ -13470,7 +13431,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "21.7,277.6": {
   "x": 21.7,
@@ -13629,17 +13592,16 @@
   "nx": 0.98,
   "nz": 0.198,
   "road": "Keong Saik Road",
-  "kind": "restaurant",
-  "en": "Pasta Inc",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "convenience",
+  "bg": "#ffffff",
+  "fg": "#e0301e",
+  "font": "sans",
+  "src": "sv",
   "poi": "n2486388535",
   "poiType": "amenity=restaurant",
   "poiName": "Pasta Inc",
-  "addr": null
+  "addr": null,
+  "en": "7-ELEVEN"
  },
  "-45.2,51.7": {
   "x": -45.2,
@@ -14618,21 +14580,14 @@
   "nz": 0.472,
   "road": "Telok Ayer Street",
   "src": "sv",
-  "kind": "bar",
+  "kind": "closed",
   "confidence": "medium",
-  "en": "WINE COCKTAIL",
-  "cn": null,
-  "sub": null,
-  "bg": "#6e2a3a",
-  "fg": "#ffffff",
-  "awning": "#7a1f2b",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
   "font": "sans",
-  "tables": false,
   "seen": "vacant unit, white roller shutters/boarded front with small yellow door, green tiled canopy roof above",
   "osm": null,
-  "layout": "none",
   "audit": "real WINE COCKTAIL awning is on this unit (game shows a plain maroon awning here); set kind bar so the awning text renders; keep green tile canopy above",
-  "awningText": "WINE COCKTAIL",
   "manual": "matched-pose audit: Wine Cocktail is here",
   "look": {
    "wall": "#dcdcdd",
@@ -14640,7 +14595,9 @@
    "trim": "#525256",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "-405.9,60.8": {
   "x": -405.9,
@@ -14680,17 +14637,11 @@
   "src": "sv",
   "kind": "cafe",
   "confidence": "low",
-  "en": "THE WORKING CAPITOL",
-  "cn": null,
-  "sub": null,
-  "bg": "#f0eeea",
-  "fg": "#2a2a2a",
-  "awning": "#c4d0d6",
-  "font": "sans",
-  "tables": true,
+  "bg": "#f4efe4",
+  "fg": "#2d2a26",
+  "font": "serif",
   "seen": "pale grey awning over open café counter with shelves, outdoor tables; neighbour block signed THE WORKING CAPITOL",
   "osm": null,
-  "layout": "none",
   "audit": "corner unit is The Working Capitol: dark lettering painted on the white wall, pale blue-grey cloth awning",
   "look": {
    "wall": "#e2dccb",
@@ -14699,7 +14650,10 @@
    "canopyColor": "#8fa9a6",
    "canopy": "fabric"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "layout": "none",
+  "awning": "#8fa9a6",
+  "tables": true
  },
  "-47.8,55.8": {
   "x": -47.8,
@@ -14877,26 +14831,22 @@
   "nz": 0.862,
   "road": "Smith Street",
   "src": "sv",
-  "kind": "retail",
+  "kind": "cafe",
   "confidence": "medium",
-  "en": null,
-  "cn": null,
-  "sub": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
-  "awning": "#4A4440",
+  "bg": "#c8323a",
+  "fg": "#ffffff",
   "font": "sans",
-  "tables": true,
   "seen": "magenta 3-storey shophouse, long dark grey awning, red walls with Chinese scroll boards, wooden stools and tables",
   "osm": null,
-  "layout": "none",
   "look": {
    "wall": "#c95a78",
    "shutter": "#3a3d42",
    "canopyColor": "#584846",
    "canopy": "metal"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "NANYANG OLD COFFEE",
+  "cn": "南洋老咖啡"
  },
  "-26.9,103.7": {
   "x": -26.9,
@@ -15820,14 +15770,18 @@
   "nx": -0.491,
   "nz": 0.871,
   "road": "Smith Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#ddd3d6",
    "shutter": "#b05a48",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "BOON TONG KEE",
+  "bg": "#c8161d",
+  "fg": "#f2c94c",
+  "font": "serif"
  },
  "-48.4,103.9": {
   "x": -48.4,
@@ -15963,15 +15917,20 @@
   "nx": -0.985,
   "nz": -0.17,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#d9a46a",
    "shutter": "#e4e2da",
    "trim": "#e8e6de",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "명가 II BBQ",
+  "cn": "名家",
+  "bg": "#1f1f1f",
+  "fg": "#e02020",
+  "font": "serif"
  },
  "51.6,-143.3": {
   "x": 51.6,
@@ -15996,8 +15955,8 @@
   "nx": 0.999,
   "nz": 0.045,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#a07a66",
    "shutter": "#e6e8ea",
@@ -16005,7 +15964,11 @@
    "canopyColor": "#cc4b55",
    "canopy": "metal"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "FIZ",
+  "bg": "#c0272d",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "55.3,-151.3": {
   "x": 55.3,
@@ -16136,14 +16099,19 @@
   "nx": -0.492,
   "nz": 0.871,
   "road": "Upper Cross Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#f0efea",
    "shutter": "#4b4941",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "GUO RICE NOODLE",
+  "cn": "锅港式米线",
+  "bg": "#c8232c",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "-127.4,309.9": {
   "x": -127.4,
@@ -17994,12 +17962,16 @@
   "nx": 0.388,
   "nz": -0.922,
   "road": "Amoy Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "생활맥주",
+  "bg": "#1A1A1A",
+  "fg": "#FFFFFF",
+  "font": "serif"
  },
  "-288.2,-125.6": {
   "x": -288.2,
@@ -18130,15 +18102,19 @@
   "nx": 0.929,
   "nz": 0.371,
   "road": "Amoy Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "bar",
+  "src": "sv",
   "look": {
    "wall": "#efe6cf",
    "shutter": "#3a5a8a",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "JERMYN STREET",
+  "bg": "#F2EFE8",
+  "fg": "#1E1E1E",
+  "font": "sans"
  },
  "-272.9,-39.9": {
   "x": -272.9,
@@ -18626,15 +18602,19 @@
   "nx": 0.835,
   "nz": -0.55,
   "road": "Ann Siang Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "beauty",
+  "src": "sv",
   "look": {
    "wall": "#cecece",
    "shutter": "#f0f0ee",
    "canopy": "green_tile",
    "tiles": true
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "TRUEFITT & HILL",
+  "bg": "#1f3a6b",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "-139.3,17.9": {
   "x": -139.3,
@@ -18693,8 +18673,8 @@
   "nx": 0.837,
   "nz": -0.548,
   "road": "Ann Siang Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "association",
+  "src": "sv",
   "look": {
    "wall": "#d4c6ab",
    "shutter": "#5a7a8a",
@@ -18702,7 +18682,11 @@
    "front": "door",
    "tiles": true
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "cn": "李氏書室",
+  "bg": "#f2efe8",
+  "fg": "#1a1a1a",
+  "font": "sans"
  },
  "-149.9,1.4": {
   "x": -149.9,
@@ -18975,8 +18959,8 @@
   "nx": 0.554,
   "nz": -0.833,
   "road": "Boon Tat Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#606970",
    "shutter": "#3a6db5",
@@ -18986,7 +18970,12 @@
    "awningText": "Santi's OPEN-FLAMED PIZZAS & PRODUCE",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Santi's",
+  "bg": "#1f5a45",
+  "fg": "#ffffff",
+  "font": "serif",
+  "sub": "OPEN-FLAMED PIZZAS & PRODUCE"
  },
  "-382.5,62.9": {
   "x": -382.5,
@@ -18994,8 +18983,8 @@
   "nx": 0.554,
   "nz": -0.833,
   "road": "Boon Tat Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#556071",
    "shutter": "#3a6db5",
@@ -19005,7 +18994,12 @@
    "awningText": "Santi's OPEN-FLAMED PIZZAS & PRODUCE",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Santi's",
+  "bg": "#1f5a45",
+  "fg": "#ffffff",
+  "font": "serif",
+  "sub": "OPEN-FLAMED PIZZAS & PRODUCE"
  },
  "-319.6,-289.5": {
   "x": -319.6,
@@ -19544,8 +19538,8 @@
   "nx": 0.833,
   "nz": 0.553,
   "road": "Club Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#b3b6bb",
    "shutter": "#f0f0ee",
@@ -19554,7 +19548,11 @@
    "awningText": "CENZO",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "CENZO",
+  "bg": "#7a1f35",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "52.1,-229.1": {
   "x": 52.1,
@@ -19562,8 +19560,8 @@
   "nx": 0.144,
   "nz": -0.99,
   "road": "Cook Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "cafe",
+  "src": "sv",
   "look": {
    "wall": "#9a4a3a",
    "shutter": "#f0f0ee",
@@ -19573,7 +19571,11 @@
    "brick": true,
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "FIVE OARS",
+  "bg": "#c0202a",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "42.1,-230.5": {
   "x": 42.1,
@@ -20316,8 +20318,8 @@
   "nx": 0.927,
   "nz": 0.376,
   "road": "Duxton Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#b2b8b2",
    "shutter": "#3a3c3e",
@@ -20325,7 +20327,11 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "KATSUMATA",
+  "bg": "#3a2a30",
+  "fg": "#e8e8e8",
+  "font": "serif"
  },
  "135.2,-296.8": {
   "x": 135.2,
@@ -20385,15 +20391,20 @@
   "nx": 0.996,
   "nz": -0.091,
   "road": "Duxton Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "clinic",
+  "src": "sv",
   "look": {
    "wall": "#eeeeec",
    "shutter": "#6e7274",
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "LONG ZHONG",
+  "cn": "隆中堂",
+  "bg": "#d9b98a",
+  "fg": "#b0202a",
+  "font": "sans"
  },
  "123.4,-237.8": {
   "x": 123.4,
@@ -20631,15 +20642,19 @@
   "nx": -0.655,
   "nz": 0.755,
   "road": "Gemmill Lane",
-  "kind": null,
-  "src": "filler",
+  "kind": "hotel",
+  "src": "sv",
   "look": {
    "wall": "#fbf8e3",
    "shutter": "#ecebe6",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "BASE",
+  "bg": "#c8ccc4",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "-280.5,167.6": {
   "x": -280.5,
@@ -20666,8 +20681,8 @@
   "nx": -0.664,
   "nz": 0.748,
   "road": "Gemmill Lane",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#3e4044",
    "shutter": "#4e555e",
@@ -20676,7 +20691,11 @@
    "awningText": "LUKE'S",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "LUKE'S",
+  "bg": "#1f5aa8",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "-297.6,146.0": {
   "x": -297.6,
@@ -20684,8 +20703,8 @@
   "nx": -0.572,
   "nz": 0.82,
   "road": "Gemmill Lane",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#f9f9f9",
    "shutter": "#c8c8c6",
@@ -20694,7 +20713,11 @@
    "awningText": "GUCCIO RISTORANTE",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "GUCCIO RISTORANTE",
+  "bg": "#4a4a4e",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "-354.1,145.8": {
   "x": -354.1,
@@ -21448,15 +21471,19 @@
   "nx": -1,
   "nz": 0.022,
   "road": "Keong Saik Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "bar",
+  "src": "sv",
   "look": {
    "wall": "#c84a3e",
    "shutter": "#2e5a48",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "salud",
+  "bg": "#2a2a2a",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "255.0,109.4": {
   "x": 255,
@@ -21780,8 +21807,8 @@
   "nx": 0.994,
   "nz": 0.108,
   "road": "Keong Saik Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#e6e8e8",
    "shutter": "#f0f0ee",
@@ -21790,7 +21817,12 @@
    "awningText": "LA CABANE",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "LA CABANE",
+  "bg": "#8a8d90",
+  "fg": "#ffffff",
+  "font": "serif",
+  "sub": "BY BISTRO BOSTON"
  },
  "328.8,-134.6": {
   "x": 328.8,
@@ -21895,8 +21927,8 @@
   "nx": 0.951,
   "nz": 0.309,
   "road": "Keong Saik Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#e8e8e8",
    "shutter": "#f0f0f0",
@@ -21904,7 +21936,11 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "1929",
+  "bg": "#e8e8e6",
+  "fg": "#2f3540",
+  "font": "serif"
  },
  "308.3,-25.0": {
   "x": 308.3,
@@ -22239,8 +22275,8 @@
   "nx": 0.474,
   "nz": -0.88,
   "road": "McCallum Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#ecebe6",
    "shutter": "#9aa4a4",
@@ -22251,7 +22287,12 @@
    "tiles": false,
    "fabric": "#1f63c8"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Ocean Curry Fish Head",
+  "cn": "海洋咖喱鱼头",
+  "bg": "#e8e4dc",
+  "fg": "#c0392b",
+  "font": "serif"
  },
  "-309.9,-134.7": {
   "x": -309.9,
@@ -22299,15 +22340,19 @@
   "nx": 0.507,
   "nz": -0.862,
   "road": "McCallum Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "convenience",
+  "src": "sv",
   "look": {
    "wall": "#4e575e",
    "shutter": "#f0f0f0",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "7-ELEVEn",
+  "bg": "#ffffff",
+  "fg": "#008061",
+  "font": "sans"
  },
  "-189.9,173.9": {
   "x": -189.9,
@@ -22468,8 +22513,8 @@
   "nx": -0.843,
   "nz": -0.538,
   "road": "South Bridge Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "cafe",
+  "src": "sv",
   "look": {
    "wall": "#d4d1c1",
    "shutter": "#3a4044",
@@ -22477,7 +22522,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "CHOCOELF",
+  "bg": "#c0272d",
+  "fg": "#ffffff",
+  "font": "sans",
+  "sub": "CHOCOLATE · COFFEE · GELATO"
  },
  "-174.8,180.1": {
   "x": -174.8,
@@ -22538,15 +22588,19 @@
   "nx": -0.502,
   "nz": 0.865,
   "road": "Mosque Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#dcdddd",
    "shutter": "#3a4048",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "THE VAULT MASTER Fine Dining",
+  "bg": "#1e1e1e",
+  "fg": "#d8d8d8",
+  "font": "serif"
  },
  "-21.8,310.0": {
   "x": -21.8,
@@ -22554,15 +22608,20 @@
   "nx": -0.502,
   "nz": 0.865,
   "road": "Mosque Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#cdcece",
    "shutter": "#3a4048",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "JIAJIA BEEF POT",
+  "cn": "家家跷脚牛肉",
+  "bg": "#f3ece0",
+  "fg": "#c0282d",
+  "font": "serif"
  },
  "5.4,325.7": {
   "x": 5.4,
@@ -22716,8 +22775,8 @@
   "nx": -0.501,
   "nz": 0.865,
   "road": "Mosque Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#dcdedb",
    "shutter": "#2e6a50",
@@ -22726,7 +22785,12 @@
    "awningText": "川味人家 Si Chuan Village Tel: 6226 3316 · UNION GAS HOLDINGS LIMITED",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Si Chuan Village",
+  "cn": "川味人家",
+  "bg": "#8a1f2a",
+  "fg": "#f2d08a",
+  "font": "serif"
  },
  "60.1,357.4": {
   "x": 60.1,
@@ -22929,8 +22993,8 @@
   "nx": -0.759,
   "nz": -0.651,
   "road": "Neil Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#c8cdd1",
    "shutter": "#5a5e62",
@@ -22938,7 +23002,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Hook on Books",
+  "cn": "童言童語",
+  "bg": "#e8e6e2",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "265.2,-172.4": {
   "x": 265.2,
@@ -23293,15 +23362,19 @@
   "nx": -0.508,
   "nz": 0.861,
   "road": "Pagoda Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#bab7b1",
    "shutter": "#a8283c",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "HOTPOT & BBQ BUFFET",
+  "bg": "#ffffff",
+  "fg": "#1f3a8a",
+  "font": "serif"
  },
  "86.9,313.3": {
   "x": 86.9,
@@ -23359,8 +23432,8 @@
   "nx": 0.501,
   "nz": -0.865,
   "road": "Pagoda Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#ebe4d4",
    "shutter": "#c0705a",
@@ -23368,7 +23441,11 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "SG Gift Shop",
+  "bg": "#3a2f8f",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "9.0,270.3": {
   "x": 9,
@@ -23376,8 +23453,8 @@
   "nx": 0.501,
   "nz": -0.865,
   "road": "Pagoda Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#e0743a",
    "shutter": "#e8eaea",
@@ -23387,7 +23464,11 @@
    "awningText": "TERRA Cafe",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "TERRA Cafe",
+  "bg": "#3a2a24",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "-43.8,-329.3": {
   "x": -43.8,
@@ -23495,8 +23576,8 @@
   "nx": -0.489,
   "nz": 0.872,
   "road": "Smith Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#cfcccb",
    "shutter": "#cdb98f",
@@ -23504,7 +23585,11 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "The Silk & Porcelain House",
+  "bg": "#ffffff",
+  "fg": "#3a5a8a",
+  "font": "sans"
  },
  "50.4,145.9": {
   "x": 50.4,
@@ -23545,8 +23630,8 @@
   "nx": -0.489,
   "nz": 0.872,
   "road": "Smith Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "cafe",
+  "src": "sv",
   "look": {
    "wall": "#d5ccc7",
    "shutter": "#5a5ad0",
@@ -23554,7 +23639,12 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "STARBUCKS",
+  "cn": "星巴克",
+  "bg": "#ffffff",
+  "fg": "#333333",
+  "font": "sans"
  },
  "137.8,211.3": {
   "x": 137.8,
@@ -23808,8 +23898,8 @@
   "nx": -0.859,
   "nz": -0.512,
   "road": "South Bridge Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "cafe",
+  "src": "sv",
   "look": {
    "wall": "#d0507a",
    "shutter": "#3a3a3a",
@@ -23817,7 +23907,12 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "NANYANG OLD COFFEE",
+  "cn": "南洋老咖啡",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "-51.9,105.3": {
   "x": -51.9,
@@ -23859,8 +23954,8 @@
   "nx": -0.859,
   "nz": -0.512,
   "road": "South Bridge Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#e8e4dc",
    "shutter": "#939ba1",
@@ -23868,7 +23963,11 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "HAPPY HARRY'S TAILORS",
+  "bg": "#f2d21b",
+  "fg": "#c0272d",
+  "font": "sans"
  },
  "-135.9,240.4": {
   "x": -135.9,
@@ -23974,8 +24073,8 @@
   "nx": 0.845,
   "nz": 0.535,
   "road": "South Bridge Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#b3b2b6",
    "shutter": "#4a9a5a",
@@ -23983,7 +24082,11 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "SING GOLDSMITHS",
+  "bg": "#8b1a1a",
+  "fg": "#e8c66a",
+  "font": "sans"
  },
  "-165.1,259.4": {
   "x": -165.1,
@@ -24108,8 +24211,8 @@
   "nx": 0.867,
   "nz": 0.499,
   "road": "South Bridge Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "hotel",
+  "src": "sv",
   "look": {
    "wall": "#ecece8",
    "shutter": "#3a3a3a",
@@ -24117,7 +24220,11 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "HERITAGE COLLECTION ON CHINATOWN",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "sans"
  },
  "-114.5,172.3": {
   "x": -114.5,
@@ -24490,8 +24597,8 @@
   "nx": -0.944,
   "nz": -0.33,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#ece8e0",
    "shutter": "#d89aa0",
@@ -24501,7 +24608,11 @@
    "tiles": false,
    "fabric": "#3a3a38"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "NEW HARBOUR cafe",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "77.2,-260.4": {
   "x": 77.2,
@@ -24590,15 +24701,19 @@
   "nx": -0.985,
   "nz": 0.174,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#3a8a4a",
    "shutter": "#e8e8e4",
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "꽃돼지360 FLOWER PIG 360",
+  "bg": "#1f6a3a",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "102.2,-326.0": {
   "x": 102.2,
@@ -24606,15 +24721,19 @@
   "nx": -0.929,
   "nz": -0.37,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#ebe9e4",
    "shutter": "#e0ded6",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "cn": "陽太郎",
+  "bg": "#ffffff",
+  "fg": "#2b2b2b",
+  "font": "serif"
  },
  "91.0,-303.0": {
   "x": 91,
@@ -24670,15 +24789,19 @@
   "nx": -0.938,
   "nz": 0.348,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#e6dcc4",
    "shutter": "#9a6a45",
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "Noodle Star",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "78.8,-309.0": {
   "x": 78.8,
@@ -24789,8 +24912,8 @@
   "nx": 0.999,
   "nz": -0.053,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#9c4c3a",
    "shutter": "#f2f2ee",
@@ -24801,7 +24924,11 @@
    "brick": true,
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "THE OYSTER BANK",
+  "bg": "#c0272d",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "58.7,-220.9": {
   "x": 58.7,
@@ -24829,8 +24956,8 @@
   "nx": 0.999,
   "nz": -0.032,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "cafe",
+  "src": "sv",
   "look": {
    "wall": "#9c4c3a",
    "shutter": "#f2f2ee",
@@ -24841,7 +24968,12 @@
    "brick": true,
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "FIVE OARS",
+  "bg": "#a3182a",
+  "fg": "#ffffff",
+  "font": "sans",
+  "sub": "COFFEE ROASTERS"
  },
  "59.8,-199.3": {
   "x": 59.8,
@@ -25255,8 +25387,8 @@
   "nx": -0.482,
   "nz": 0.876,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#e3dac6",
    "shutter": "#f0ede6",
@@ -25264,7 +25396,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Binlin",
+  "bg": "#eeeaf0",
+  "fg": "#8b1a2b",
+  "font": "sans",
+  "sub": "LINEN MANUFACTURE"
  },
  "-6.6,177.2": {
   "x": -6.6,
@@ -25307,8 +25444,8 @@
   "nx": -0.482,
   "nz": 0.876,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#c1c3c5",
    "shutter": "#2e5fae",
@@ -25317,7 +25454,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "LAU CHOY SENG",
+  "cn": "劉再成",
+  "bg": "#1a1a1a",
+  "fg": "#e0b84a",
+  "font": "sans"
  },
  "7.9,185.1": {
   "x": 7.9,
@@ -25325,8 +25467,8 @@
   "nx": -0.48,
   "nz": 0.877,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#d8e2ee",
    "shutter": "#2e5fae",
@@ -25335,7 +25477,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "LAU CHOY SENG",
+  "cn": "劉再成",
+  "bg": "#1a1a1a",
+  "fg": "#e0b84a",
+  "font": "sans"
  },
  "52.8,209.3": {
   "x": 52.8,
@@ -25414,8 +25561,8 @@
   "nx": -0.506,
   "nz": 0.862,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#2e6ec8",
    "shutter": "#e8b84a",
@@ -25424,7 +25571,13 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "PENG CHENG XIAO CHU",
+  "cn": "彭城小厨",
+  "bg": "#ffffff",
+  "fg": "#1a1a1a",
+  "font": "serif",
+  "sub": "Northern Jiangsu Cuisine"
  },
  "99.2,236.7": {
   "x": 99.2,
@@ -25432,8 +25585,8 @@
   "nx": -0.508,
   "nz": 0.861,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "bar",
+  "src": "sv",
   "look": {
    "wall": "#e6cc80",
    "shutter": "#6e3a2a",
@@ -25441,7 +25594,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "KNOB N KNOCKERS",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "sans",
+  "sub": "PUB"
  },
  "104.0,239.5": {
   "x": 104,
@@ -25466,8 +25624,8 @@
   "nx": -0.505,
   "nz": 0.863,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#bdb4a7",
    "shutter": "#f0ede6",
@@ -25476,7 +25634,11 @@
    "awningText": "YLH Gas 蜀乡坊",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "cn": "蜀乡坊",
+  "bg": "#8b1a2b",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "127.7,253.5": {
   "x": 127.7,
@@ -25655,8 +25817,8 @@
   "nx": 0.51,
   "nz": -0.86,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#c5c9cd",
    "shutter": "#8a9cb0",
@@ -25665,7 +25827,11 @@
    "awningText": "老四川豆花鱼庄 Tel: +65 6226 1448",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "cn": "豆花鱼庄",
+  "bg": "#c8232c",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "11.6,201.0": {
   "x": 11.6,
@@ -25705,15 +25871,20 @@
   "nx": 0.488,
   "nz": -0.873,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#f0e4d3",
    "shutter": "#c89a40",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "cn": "胡子串烧",
+  "bg": "#ffffff",
+  "fg": "#d71920",
+  "font": "serif",
+  "sub": "东北菜 · 川菜 · BBQ"
  },
  "-8.1,189.5": {
   "x": -8.1,
@@ -26291,15 +26462,19 @@
   "nx": 0.508,
   "nz": -0.861,
   "road": "",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#8a7058",
    "shutter": "#82878b",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "SPICE TABLE",
+  "bg": "#F4F1EA",
+  "fg": "#B8282A",
+  "font": "serif"
  },
  "-359.7,262.6": {
   "x": -359.7,
@@ -27062,8 +27237,8 @@
   "nx": -0.992,
   "nz": -0.126,
   "road": "Keong Saik Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#ecebe6",
    "shutter": "#c23a4a",
@@ -27071,7 +27246,11 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "GU·UM",
+  "bg": "#8e1b2c",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "312.6,-1.7": {
   "x": 312.6,
@@ -27291,15 +27470,19 @@
   "nx": 0.496,
   "nz": -0.868,
   "road": "Mosque Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#efeeea",
    "shutter": "#9a3a38",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Jang Won Korean Restaurant",
+  "bg": "#f2efe8",
+  "fg": "#2a2a2a",
+  "font": "serif"
  },
  "-49.3,309.5": {
   "x": -49.3,
@@ -27339,8 +27522,8 @@
   "nx": 0.5,
   "nz": -0.866,
   "road": "Mosque Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#e5e6ea",
    "shutter": "#5a6a72",
@@ -27349,7 +27532,11 @@
    "awningText": "思味小串串",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "cn": "思味小串串",
+  "bg": "#8e1f2a",
+  "fg": "#ffffff",
+  "font": "serif"
  },
  "-273.2,367.2": {
   "x": -273.2,
@@ -27371,13 +27558,17 @@
   "nx": -0.751,
   "nz": -0.661,
   "road": "Neil Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "canopyColor": "#3a4a40",
    "canopy": "metal"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "PASTARIA ABATE",
+  "bg": "#f0ece0",
+  "fg": "#2a4a2a",
+  "font": "serif"
  },
  "285.5,135.5": {
   "x": 285.5,
@@ -27610,8 +27801,8 @@
   "nx": -0.482,
   "nz": 0.876,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#efefec",
    "shutter": "#e8e8e6",
@@ -27620,7 +27811,12 @@
    "awningText": "SIA HUAT",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "BAO YUAN TRADING",
+  "cn": "寶源貿易有限公司",
+  "bg": "#3a2418",
+  "fg": "#e8d9b0",
+  "font": "sans"
  },
  "38.6,203.8": {
   "x": 38.6,
@@ -27661,8 +27857,8 @@
   "nx": -0.491,
   "nz": 0.871,
   "road": "Temple Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "medical hall",
+  "src": "sv",
   "look": {
    "wall": "#c7c2bf",
    "shutter": "#8a9ab8",
@@ -27671,7 +27867,12 @@
    "awningText": "TECH YIN SOON CHINESE MEDICAL HALL",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "TECK YIN SOON",
+  "bg": "#c0392b",
+  "fg": "#ffffff",
+  "font": "sans",
+  "sub": "CHINESE MEDICAL HALL"
  },
  "119.0,262.4": {
   "x": 119,
@@ -27739,14 +27940,18 @@
   "nx": 0.986,
   "nz": 0.169,
   "road": "Tras Street",
-  "kind": null,
-  "src": "filler",
+  "kind": "cafe",
+  "src": "sv",
   "look": {
    "wall": "#eeeeea",
    "shutter": "#2a6a48",
    "canopy": "green_tile"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "NESUTO",
+  "bg": "#f2f0ea",
+  "fg": "#6b6b6b",
+  "font": "sans"
  },
  "19.1,-365.9": {
   "x": 19.1,
@@ -27779,5 +27984,71 @@
    "canopy": "none"
   },
   "lookConfidence": "high"
+ },
+ "-119.6,65.7": {
+  "x": -119.6,
+  "z": 65.7,
+  "nx": 0.846,
+  "nz": 0.533,
+  "road": "Club Street",
+  "kind": "bar",
+  "en": "BAR•NKD",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv"
+ },
+ "53.8,407.7": {
+  "x": 53.8,
+  "z": 407.7,
+  "nx": 0.784,
+  "nz": 0.621,
+  "road": "New Bridge Road",
+  "kind": "convenience",
+  "en": "7-ELEVEn",
+  "bg": "#ffffff",
+  "fg": "#e2231a",
+  "font": "sans",
+  "src": "sv"
+ },
+ "49.9,294.0": {
+  "x": 49.9,
+  "z": 294,
+  "nx": 0.502,
+  "nz": -0.865,
+  "road": "Pagoda Street",
+  "kind": "retail",
+  "en": "SG Gift Shop",
+  "bg": "#2b2f7a",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv"
+ },
+ "289.9,-89.5": {
+  "x": 289.9,
+  "z": -89.5,
+  "nx": -0.866,
+  "nz": 0.5,
+  "road": "Teck Lim Road",
+  "kind": "restaurant",
+  "en": "CHEZ SUZETTE",
+  "bg": "#2b2b2b",
+  "fg": "#ffffff",
+  "font": "serif",
+  "src": "sv"
+ },
+ "12.1,390.3": {
+  "x": 12.1,
+  "z": 390.3,
+  "nx": -0.502,
+  "nz": 0.865,
+  "road": "Upper Cross Street",
+  "kind": "hotel",
+  "en": "Bliss",
+  "bg": "#ffffff",
+  "fg": "#1a1a1a",
+  "font": "sans",
+  "sub": "HOTEL",
+  "src": "sv"
  }
 }

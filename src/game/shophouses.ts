@@ -549,7 +549,8 @@ export function buildShophouseLayer(
     const b = buildings[bi];
     if (!b.p || b.p.length < 3) continue;
     const [cx, cz] = b.c;
-    if (Math.hypot(cx, cz) > 450) continue;
+    // 450 m build radius; the China St row past it carries Lai Huat (sign confirmed in Street View)
+    if (Math.hypot(cx, cz) > 450 && Math.hypot(cx + 368.2, cz - 266.9) > 0.5) continue;
     const h = b.h || 12;
     // Taller buildings stay as the real Google photogrammetry
     // (OSM tags many 3-storey heritage rows at 16.2 m, so allow a little slack for those)
