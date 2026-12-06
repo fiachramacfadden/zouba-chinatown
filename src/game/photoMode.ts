@@ -52,6 +52,8 @@ export interface PhotoHost {
   /** Draws one normal game frame to the canvas. */
   renderFrame: () => void;
   night: () => boolean;
+  /** The game's camera grade uniforms (contrast, saturation, warmth, vignette, sharpening). */
+  grade?: () => Record<string, THREE.IUniform>;
 }
 
 /** Everything within this radius is traced (shadow casters and bounce surfaces behind the camera). */
@@ -61,7 +63,7 @@ const R_FAR = 180;
 /** Triangle budget: beyond it the far radius shrinks. */
 const MAX_TRIS = 1_200_000;
 /** Texture layers in the tracer's texture array (each TEX_SIZE square, RGBA8). */
-const MAX_TEX = 160;
+const MAX_TEX = 224;
 const TEX_SIZE = 512;
 /** Traced pixels per sample; larger canvases trace at reduced scale and are upsampled. */
 const MAX_PIXELS = 0.6e6;
@@ -107,6 +109,7 @@ interface Bucket {
 
 const _m = new THREE.Matrix4();
 const _box = new THREE.Box3();
+const _tri = new THREE.Triangle();
 const _nm = new THREE.Matrix3();
 const _v = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -130,6 +133,11 @@ const avgCache = new WeakMap<THREE.Texture, THREE.Vector4 | null>();
 /** Alpha-weighted average colour (what a cut-out or decal looks like where it is opaque). */
 const coverCache = new WeakMap<THREE.Texture, THREE.Color>();
 let avgCanvas: OffscreenCanvas | HTMLCanvasElement | null = null;
+/** sRGB transfer to linear (three 0.172 keeps its own helper internal). */
+function srgbToLinear(c: number) {
+  return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
+}
+
 function texAverage(t: THREE.Texture | null | undefined): THREE.Vector4 | null {
   if (!t) return null;
   if (avgCache.has(t)) return avgCache.get(t)!;
@@ -161,7 +169,7 @@ function texAverage(t: THREE.Texture | null | undefined): THREE.Vector4 | null {
     }
     if (px) {
       const srgb = t.colorSpace === THREE.SRGBColorSpace;
-      const lin = (v: number) => (srgb ? THREE.SRGBToLinear(v) : v);
+      const lin = (v: number) => (srgb ? srgbToLinear(v) : v);
       let r = 0, g = 0, b = 0, a = 0, wsum = 0, ra = 0, ga = 0, ba = 0;
       for (let i = 0; i < px.length; i += 4) {
         // colour unweighted by alpha: many opaque maps carry an unused (zero) alpha channel
@@ -212,11 +220,16 @@ function hasWorldHook(src: THREE.Material): boolean {
 const GROUND_NEAR_CELL = 24; // m per 512 px layer at the camera (~5 cm/px)
 const GROUND_FAR_CELL = 192; // quadtree root; a cell splits while the camera is within a quarter of its size
 const GROUND_MIN_AREA = 150; // m^2 of upward-facing surface in reach before a material is baked
-const GROUND_MAX_MATS = 2;
+const GROUND_MAX_MATS = 4;
+const BAKE_RES = 1024;
+/** Self-light of leaf cards, as a fraction of their albedo (light through the leaves). */
+const LEAF_FILL = 0.22;
+/** Floats per kept-aside ground triangle: 9 position, 9 normal, 9 colour, 6 uv. */
+const TRI_STRIDE = 33;
 interface GroundSet {
   src: THREE.Material;
   objs: Set<THREE.Mesh>;
-  /** per triangle: 9 position, 9 normal, 9 colour floats (already wound and offset) */
+  /** per triangle: TRI_STRIDE floats (already wound and offset) */
   tri: FBuf;
   area: number;
   fallback: Bucket;
@@ -317,6 +330,15 @@ function convertMaterial(src: THREE.Material): THREE.MeshStandardMaterial | null
       p.specularColor.copy(s.specularColor);
     }
     m = p;
+    // Leaf cards: the tracer has no light through leaves, and a crown of alpha-tested cards shades
+    // itself nearly black inside, where the game shows lit, translucent foliage. A little of the
+    // leaf colour as self-light stands in for the light passing through.
+    const leafy = s.map && texAverage(s.map) ? coverCache.get(s.map) : null; // colour where the card is opaque
+    if (leafy && s.alphaTest > 0 && s.side === THREE.DoubleSide && leafy.g > leafy.r && leafy.g > leafy.b && !LUMA(s.emissive)) {
+      p.emissive.copy(s.color).multiplyScalar(LEAF_FILL);
+      p.emissiveMap = s.map;
+      p.emissiveIntensity = 1;
+    }
     // Colour patched in by a shader hook (people's clothes, car paint under its decals): bake it.
     const baked = bakeAlbedo(src as THREE.MeshStandardMaterial);
     if (baked) {
@@ -445,6 +467,16 @@ class Gatherer {
     return this.frustum.containsPoint(_c.set(x, y, z));
   }
 
+  /** A big triangle (a whole ground plane) counts when any part of it comes within the near radius. */
+  bigTriNear(vx: Float32Array) {
+    const e = Math.max(Math.abs(vx[0] - vx[3]) + Math.abs(vx[2] - vx[5]), Math.abs(vx[0] - vx[6]) + Math.abs(vx[2] - vx[8]));
+    if (e < this.rNear) return false;
+    _tri.a.set(vx[0], vx[1], vx[2]);
+    _tri.b.set(vx[3], vx[4], vx[5]);
+    _tri.c.set(vx[6], vx[7], vx[8]);
+    return _tri.closestPointToPoint(this.camPos, _c).distanceToSquared(this.camPos) < this.rNear2;
+  }
+
   tileClipped(x: number, y: number, z: number) {
     if (!this.clipH) return false;
     const u = (x - this.maskB.minX) / this.maskB.size, v = (z - this.maskB.minZ) / this.maskB.size;
@@ -490,7 +522,8 @@ class Gatherer {
     tint: THREE.Color | null,
     isTile: boolean,
     posOverride: Float32Array | null = null,
-    norOverride: Float32Array | null = null
+    norOverride: Float32Array | null = null,
+    range: { start: number; count: number } | null = null
   ) {
     const pos = g.attributes.position as THREE.BufferAttribute;
     if (!pos) return;
@@ -504,7 +537,8 @@ class Gatherer {
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     const groups = Array.isArray(obj.material) && g.groups.length ? g.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
     const total = index ? index.count : pos.count;
-    const dStart = g.drawRange.start, dEnd = Math.min(total, g.drawRange.start + g.drawRange.count);
+    const dStart = range ? range.start : g.drawRange.start;
+    const dEnd = Math.min(total, range ? range.start + range.count : g.drawRange.start + g.drawRange.count);
     const P = posOverride, N = norOverride;
     const vx = new Float32Array(9);
     const nv = new Float32Array(9);
@@ -558,7 +592,7 @@ class Gatherer {
           vx[t * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
         }
         const cx = (vx[0] + vx[3] + vx[6]) / 3, cy = (vx[1] + vx[4] + vx[7]) / 3, cz = (vx[2] + vx[5] + vx[8]) / 3;
-        if (!whole && !this.inRange(cx, cy, cz)) continue;
+        if (!whole && !this.inRange(cx, cy, cz) && !this.bigTriNear(vx)) continue;
         if (isTile && this.tileClipped(cx, cy, cz)) continue;
         // Merged box kits repeat faces (shared walls, doubled panels). Coincident triangles make the
         // tracer flip between them pixel by pixel, so each position triple is kept once per mesh.
@@ -652,7 +686,7 @@ class Gatherer {
           // kept aside: baked top-down later (or returned to the plain bucket)
           gs.objs.add(obj);
           gs.area += 0.5 * fl;
-          gs.tri.reserve(27);
+          gs.tri.reserve(TRI_STRIDE);
           const T = gs.tri.a;
           let q = gs.tri.n;
           for (const t of order) {
@@ -665,6 +699,10 @@ class Gatherer {
           for (const t of order) {
             const vi = vid[t];
             T[q++] = useCol ? col!.getX(vi) : 1; T[q++] = useCol ? col!.getY(vi) : 1; T[q++] = useCol ? col!.getZ(vi) : 1;
+          }
+          for (const t of order) {
+            const vi = vid[t];
+            T[q++] = uv ? uv.getX(vi) : 0; T[q++] = uv ? uv.getY(vi) : 0;
           }
           gs.tri.n = q;
           this.tris++;
@@ -699,6 +737,53 @@ class Gatherer {
         this.tris++;
       }
     }
+  }
+
+  /**
+   * A BatchedMesh draws whatever its onBeforeRender lists for a camera (survey trees pick their
+   * near or far form per tree there). Ask it, through four 120-degree cameras at the eye covering
+   * every direction, for the draws it would make, and take each listed instance with its matrix,
+   * colour and geometry range.
+   */
+  addBatched(bm: THREE.BatchedMesh, renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE.Vector3) {
+    const b = bm as unknown as {
+      _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number;
+      _indirectTexture: THREE.DataTexture; _colorsTexture: THREE.DataTexture | null;
+    };
+    const g = bm.geometry;
+    const bpe = g.index ? (g.index.array as Uint16Array | Uint32Array).BYTES_PER_ELEMENT : 1;
+    const draws = new Map<number, [number, number]>();
+    const cam = new THREE.PerspectiveCamera(120, 1, 0.1, this.rFar + 20);
+    for (let k = 0; k < 4; k++) {
+      cam.position.copy(eye);
+      cam.rotation.set(0, (k * Math.PI) / 2, 0);
+      cam.updateMatrixWorld();
+      cam.updateProjectionMatrix();
+      bm.onBeforeRender(renderer, scene, cam, g, bm.material as THREE.Material, null as unknown as THREE.Group);
+      const ids = b._indirectTexture.image.data as unknown as Uint32Array;
+      for (let n = 0; n < b._multiDrawCount; n++) draws.set(ids[n], [b._multiDrawStarts[n] / bpe, b._multiDrawCounts[n]]);
+    }
+    const im = new THREE.Matrix4();
+    const w = new THREE.Matrix4();
+    const tint = b._colorsTexture ? new THREE.Color() : null;
+    const sph = new THREE.Sphere();
+    const box = new THREE.Box3();
+    for (const [id, [start, count]] of draws) {
+      bm.getMatrixAt(id, im);
+      w.multiplyMatrices(bm.matrixWorld, im);
+      // bounds of this instance's own vertex range
+      box.makeEmpty();
+      const P = g.attributes.position as THREE.BufferAttribute;
+      const step = Math.max(1, Math.floor(count / 64));
+      for (let v = start; v < start + count; v += step) box.expandByPoint(_v.fromBufferAttribute(P, g.index ? g.index.getX(v) : v));
+      box.getBoundingSphere(sph).applyMatrix4(w);
+      sph.radius += 0.5;
+      const cls = this.classify(sph);
+      if (!cls) continue;
+      if (tint) bm.getColorAt(id, tint);
+      this.addGeometry(bm as unknown as THREE.Mesh, g, w, cls === 2, tint, false, null, null, { start, count });
+    }
+    this.meshes++;
   }
 
   addMesh(o: THREE.Mesh, isTile: boolean) {
@@ -772,7 +857,7 @@ class Gatherer {
   bakeGround(renderer: THREE.WebGLRenderer) {
     const sets = [...this.ground.values()].sort((a, b) => b.area - a.area);
     const baked = sets.filter((g) => g.area >= GROUND_MIN_AREA && g.tri.n > 0).slice(0, GROUND_MAX_MATS);
-    for (const g of sets) if (!baked.includes(g)) this.pushTris(g.fallback, g.tri.a, 0, g.tri.n / 27, null);
+    for (const g of sets) if (!baked.includes(g)) this.pushTris(g.fallback, g.tri.a, 0, g.tri.n / TRI_STRIDE, null);
     if (!baked.length) return;
     const tmp = new THREE.Scene();
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
@@ -783,7 +868,7 @@ class Gatherer {
     const cx = this.camPos.x, cz = this.camPos.z;
     for (const g of baked) {
       const T = g.tri.a;
-      const n = g.tri.n / 27;
+      const n = g.tri.n / TRI_STRIDE;
       // Cells: a quadtree over the reach, finer near the camera (a cell splits while the camera is
       // closer than a quarter of its size). A triangle joins every leaf its bounds touch (big ground quads
       // span many) and is clipped to each; leaves out of reach are left out, as the gather does
@@ -822,7 +907,7 @@ class Gatherer {
         c.idx.push(i);
       };
       for (let i = 0; i < n; i++) {
-        const o = i * 27;
+        const o = i * TRI_STRIDE;
         yMax = Math.max(yMax, T[o + 1], T[o + 4], T[o + 7]);
         bx0 = Math.max(Math.min(T[o], T[o + 3], T[o + 6]), cx - this.rFar);
         bx1 = Math.min(Math.max(T[o], T[o + 3], T[o + 6]), cx + this.rFar);
@@ -833,10 +918,18 @@ class Gatherer {
       }
       // The game's material, its hook included, writing out the albedo it computes (no lighting).
       const src = g.src as THREE.MeshStandardMaterial;
+      const bakeAA = { value: 1 };
       const albedo = src.clone();
       albedo.onBeforeCompile = (sh, r) => {
         src.onBeforeCompile(sh, r);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
+        // Screen-space antialiasing in the hook (fwidth-wide crack and sealant lines, as on the
+        // weathered asphalt) would smear across a whole bake texel, tens of cm, and darken the
+        // road: scale it down to what a viewer a few metres away sees.
+        sh.uniforms.zbBakeAA = bakeAA;
+        sh.fragmentShader = sh.fragmentShader
+          .replace('void main() {', 'uniform float zbBakeAA;\nvoid main() {')
+          .replace(/\bfwidth\s*\(/g, 'zbBakeAA * fwidth(')
+          .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
       };
       albedo.customProgramCacheKey = () => 'zbPhotoAlbedo|' + src.customProgramCacheKey();
       albedo.side = THREE.DoubleSide;
@@ -854,10 +947,12 @@ class Gatherer {
       }
       const base = this.matCache.get(g.src)!;
       for (const c of cells.values()) {
-        const rt = new THREE.WebGLRenderTarget(512, 512, { colorSpace: THREE.SRGBColorSpace, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
+        // drawn at 2x: the tracer's copy into its 512 px layer then averages 2x2
+        const rt = new THREE.WebGLRenderTarget(BAKE_RES, BAKE_RES, { colorSpace: THREE.SRGBColorSpace, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
+        bakeAA.value = Math.min(1, 0.015 / (c.size / BAKE_RES));
         rt.texture.wrapS = rt.texture.wrapT = THREE.ClampToEdgeWrapping;
         // a texel of margin so bilinear lookups at the cell border stay inside the cell
-        const m = c.size / 512;
+        const m = c.size / BAKE_RES;
         cam.left = -c.size / 2 - m; cam.right = c.size / 2 + m; cam.top = c.size / 2 + m; cam.bottom = -c.size / 2 - m;
         cam.position.set(c.x0 + c.size / 2, yMax + 50, c.z0 + c.size / 2);
         cam.up.set(0, 0, -1);
@@ -892,7 +987,7 @@ class Gatherer {
 
   /**
    * Append stored triangles to a bucket. With a cell, each triangle is clipped to the cell's square
-   * (in x/z) and given planar UVs; otherwise triangles [from, to) are copied with zero UVs.
+   * (in x/z) and given planar UVs; otherwise triangles [from, to) are copied with their own UVs.
    */
   private pushTris(
     b: Bucket,
@@ -901,14 +996,14 @@ class Gatherer {
     to: number,
     planar: { idx: number[]; u: (x: number) => number; v: (z: number) => number; cell: { x0: number; z0: number; size: number } } | null
   ) {
-    const emit = (P: number[], N: number[], C: number[]) => {
+    const emit = (P: number[], N: number[], C: number[], U: number[] | null = null) => {
       b.pos.reserve(9); b.nor.reserve(9); b.uv.reserve(6); b.col.reserve(9);
       for (let t = 0; t < 3; t++) {
         b.pos.a[b.pos.n++] = P[t * 3]; b.pos.a[b.pos.n++] = P[t * 3 + 1]; b.pos.a[b.pos.n++] = P[t * 3 + 2];
         b.nor.a[b.nor.n++] = N[t * 3]; b.nor.a[b.nor.n++] = N[t * 3 + 1]; b.nor.a[b.nor.n++] = N[t * 3 + 2];
         b.col.a[b.col.n++] = C[t * 3]; b.col.a[b.col.n++] = C[t * 3 + 1]; b.col.a[b.col.n++] = C[t * 3 + 2];
-        b.uv.a[b.uv.n++] = planar ? planar.u(P[t * 3]) : 0;
-        b.uv.a[b.uv.n++] = planar ? planar.v(P[t * 3 + 2]) : 0;
+        b.uv.a[b.uv.n++] = planar ? planar.u(P[t * 3]) : U ? U[t * 2] : 0;
+        b.uv.a[b.uv.n++] = planar ? planar.v(P[t * 3 + 2]) : U ? U[t * 2 + 1] : 0;
       }
       const ax = P[3] - P[0], ay = P[4] - P[1], az = P[5] - P[2], bx = P[6] - P[0], by = P[7] - P[1], bz = P[8] - P[2];
       const area = 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
@@ -917,13 +1012,13 @@ class Gatherer {
       b.tris++;
     };
     const tri = (i: number) => {
-      const o = i * 27;
-      return { P: Array.from(T.subarray(o, o + 9)), N: Array.from(T.subarray(o + 9, o + 18)), C: Array.from(T.subarray(o + 18, o + 27)) };
+      const o = i * TRI_STRIDE;
+      return { P: Array.from(T.subarray(o, o + 9)), N: Array.from(T.subarray(o + 9, o + 18)), C: Array.from(T.subarray(o + 18, o + 27)), U: Array.from(T.subarray(o + 27, o + 33)) };
     };
     if (!planar) {
       for (let i = from; i < to; i++) {
         const t = tri(i);
-        emit(t.P, t.N, t.C);
+        emit(t.P, t.N, t.C, t.U);
       }
       return;
     }
@@ -1060,7 +1155,8 @@ function buildEnvironment(
   sunDir: THREE.Vector3,
   sunIrradiance: THREE.Color,
   envIntensity: number,
-  sunRadiusDeg: number
+  sunRadiusDeg: number,
+  hemi: { sky: THREE.Color; ground: THREE.Color } | null = null
 ): THREE.DataTexture {
   const { width: W0, height: H0, data } = src;
   const shift = Math.round((SKY_YAW / (Math.PI * 2)) * W0);
@@ -1091,6 +1187,13 @@ function buildEnvironment(
       r += (l - r) * 0.3; g += (l - g) * 0.3; b += (l - b) * 0.3;
       const k = Math.min(1, Math.max(0, (0.03 - el) / 0.06));
       r += (GROUND[0] * bounce - r) * k; g += (GROUND[1] * bounce - g) * k; b += (GROUND[2] * bounce - b) * k;
+      if (hemi) {
+        // the game's hemisphere fill light, as sky radiance (already divided by the env intensity)
+        const t = Math.min(1, Math.max(0, (el + 0.03) / 0.06));
+        r += hemi.ground.r + (hemi.sky.r - hemi.ground.r) * t;
+        g += hemi.ground.g + (hemi.sky.g - hemi.ground.g) * t;
+        b += hemi.ground.b + (hemi.sky.b - hemi.ground.b) * t;
+      }
       base[di] = r; base[di + 1] = g; base[di + 2] = b;
     }
   }
@@ -1358,15 +1461,21 @@ function makeCompositeMaterial() {
       uContrast: { value: 0.12 },
       uSat: { value: 1.03 },
       uWarm: { value: 1.0 },
-      uVignette: { value: 0.22 },
+      uVignette: { value: 0.08 },
+      uSharpen: { value: 0.32 },
+      uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 800) },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D tTrace, tFrame; uniform float uMix, uContrast, uSat, uWarm, uVignette; varying vec2 vUv;
+      uniform sampler2D tTrace, tFrame; uniform float uMix, uContrast, uSat, uWarm, uVignette, uSharpen; uniform vec2 uTexel; varying vec2 vUv;
       void main() {
         vec3 frame = texture2D(tFrame, vUv).rgb;
         vec4 t = texture2D(tTrace, vUv); // display-referred, straight alpha = traced coverage
         vec3 c = clamp(t.rgb, 0.0, 1.0);
+        // the game's in-camera sharpening (the traced image is upscaled and filtered)
+        vec3 n = texture2D(tTrace, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tTrace, vUv - vec2(uTexel.x, 0.0)).rgb
+               + texture2D(tTrace, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tTrace, vUv - vec2(0.0, uTexel.y)).rgb;
+        c = clamp(c + clamp((c - n * 0.25) * uSharpen * 1.5, -0.06, 0.06), 0.0, 1.0);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 s = c * c * (3.0 - 2.0 * c);
         c = mix(c, s, uContrast);
@@ -1475,20 +1584,13 @@ export class PhotoMode {
       if (night) {
         // The game's night fill is a hemisphere light (the tracer has none): as sky radiance it is
         // colour * intensity / pi above and the ground colour below. The moon comes in as a light.
-        let top = new THREE.Color(0.02, 0.03, 0.06), bottom = new THREE.Color(0.01, 0.01, 0.01);
-        this.host.scene.traverseVisible((o) => {
-          const h = o as THREE.HemisphereLight;
-          if (!h.isHemisphereLight) return;
-          top = h.color.clone().multiplyScalar(h.intensity / Math.PI);
-          bottom = h.groundColor.clone().multiplyScalar(h.intensity / Math.PI);
-        });
-        const k = 1 / Math.max(0.05, envIntensity);
-        this.envTex = nightEnvironment(top.multiplyScalar(k), bottom.multiplyScalar(k));
+        const h = this.hemisphere(envIntensity) ?? { sky: new THREE.Color(0.02, 0.03, 0.06), ground: new THREE.Color(0.01, 0.01, 0.01) };
+        this.envTex = nightEnvironment(h.sky, h.ground);
       } else {
         const hdr = await loadSkyHdr();
         if (token !== this.token) return;
         const irr = sun.color.clone().multiplyScalar(sun.visible ? sun.intensity : 0);
-        this.envTex = buildEnvironment(hdr, sunDir, irr, envIntensity, this.opts.sunRadius ?? SUN_RADIUS_DEG);
+        this.envTex = buildEnvironment(hdr, sunDir, irr, envIntensity, this.opts.sunRadius ?? SUN_RADIUS_DEG, this.hemisphere(envIntensity));
       }
       this.ptScene.environment = this.envTex;
       this.ptScene.environmentIntensity = envIntensity;
@@ -1550,6 +1652,9 @@ export class PhotoMode {
       this.renderGBuffer(w * 2, h * 2);
       // The scene copy has been merged into the tracer's own buffers: drop it.
       disposeScene(this.ptScene, false);
+      // The bakes now live in the tracer's texture array and the guide buffers: free the originals.
+      owned.forEach((t) => t.dispose());
+      owned.clear();
       const tone = makeToneMaterial();
       tone.defines.TONE_NEUTRAL = renderer.toneMapping === THREE.ACESFilmicToneMapping ? 0 : 1;
       tone.uniforms.tAlbedo.value = this.gAlbedo!.texture;
@@ -1689,7 +1794,9 @@ export class PhotoMode {
       if (!o.visible || exclude.has(o) || (this.opts.noTiles && o === this.host.tiles())) return;
       const isTiles = inTiles || o === tiles;
       const m = o as THREE.Mesh;
-      if (m.isMesh && !(m as any).isSprite) {
+      if ((o as THREE.BatchedMesh).isBatchedMesh) {
+        if (!isTiles) g.addBatched(o as THREE.BatchedMesh, this.host.renderer, scene, camera.position);
+      } else if (m.isMesh && !(m as any).isSprite) {
         if (isTiles) {
           g.tileBucket ??= {
             mat: Object.assign(new THREE.MeshStandardMaterial({ color: 0x8b8378, roughness: 1, metalness: 0, side: THREE.DoubleSide }), { matte: true }),
@@ -1714,6 +1821,22 @@ export class PhotoMode {
     walk(scene, false);
     bakeRenderer = null;
     return g;
+  }
+
+  /**
+   * The game's hemisphere fill light as sky radiance (colour * intensity / pi above, ground colour
+   * below), divided by the environment intensity the tracer will apply. The tracer has no
+   * hemisphere lights.
+   */
+  private hemisphere(envIntensity: number) {
+    let out: { sky: THREE.Color; ground: THREE.Color } | null = null;
+    const k = 1 / Math.max(0.05, envIntensity) / Math.PI;
+    this.host.scene.traverseVisible((o) => {
+      const h = o as THREE.HemisphereLight;
+      if (!h.isHemisphereLight || out) return;
+      out = { sky: h.color.clone().multiplyScalar(h.intensity * k), ground: h.groundColor.clone().multiplyScalar(h.intensity * k) };
+    });
+    return out as { sky: THREE.Color; ground: THREE.Color } | null;
   }
 
   private addLights(target: THREE.Scene) {
@@ -1811,6 +1934,10 @@ export class PhotoMode {
     m.uniforms.tFrame.value = this.frameTex;
     m.uniforms.tTrace.value = this.ldrRT?.texture ?? this.frameTex;
     m.uniforms.uMix.value = this.ldrRT ? mix : 0;
+    // follow the game's live grade (it changes with time of day and with tuning)
+    const gu = this.host.grade?.();
+    if (gu) for (const k of ['uContrast', 'uSat', 'uWarm', 'uVignette', 'uSharpen'] as const) if (gu[k]) m.uniforms[k].value = gu[k].value;
+    if (this.ldrRT) m.uniforms.uTexel.value.set(1 / this.ldrRT.width, 1 / this.ldrRT.height);
     const og = renderer.getRenderTarget();
     renderer.setRenderTarget(null);
     this.compQuad.render(renderer);

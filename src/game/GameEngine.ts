@@ -4544,6 +4544,7 @@ export class GameEngine {
         exclude: () => [this.skyDome.mesh],
         renderFrame: () => this.pipeline.render(this.clock.elapsedTime),
         night: () => this.timeOfDay === 'night',
+        grade: () => this.pipeline.gradePass.uniforms,
       });
       return this.photo.enter();
     });
