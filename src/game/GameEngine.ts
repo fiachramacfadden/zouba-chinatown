@@ -38,6 +38,7 @@ import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import type { Attire } from './maxwellHall';
 import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
+import { getFittedRoads } from './kerbFit';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -1290,7 +1291,8 @@ export class GameEngine {
       };
       const walkers: PolylineStrollerPath[] = [...this.city.strollerPaths];
       try {
-        const roads = (await (await fetch('/data/chinatown_real.json')).json()).roads;
+        // the kerb-fitted carriageways when the city has them (kerbFit.ts), so walkers keep to the footpath
+        const roads = getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads;
         const blocked = (x: number, z: number) => this.city.isPointBlocked(x, z, 0.45) || Math.abs(this.city.getWalkableFloorY(x, z) - 0.12) > 0.3;
         const lines = buildStreetWalks(roads, blocked, { x: 0, z: 150 }, 270);
         lines.sort((a, b) => Number(!!b.mall) - Number(!!a.mall) || b.totalLength - a.totalLength);

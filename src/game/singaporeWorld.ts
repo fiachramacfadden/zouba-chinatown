@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildShophouseLayer } from './shophouses';
 import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
+import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
+import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
 import { correctBuildingLines } from './buildingLines';
@@ -801,11 +803,23 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       requestAnimationFrame(() => setTimeout(go, 0));
       setTimeout(go, 60);
     });
+  const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
+  const ltaRoad = loadLtaRoadData();
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
+      // carriageways re-centred and re-widened onto the LTA kerb lines (kerbFit.ts), before the tile
+      // mask, kerbs, paint, trees and bus stops are laid from them
+      const kerbs = await ltaKerbs;
+      if (kerbs) {
+        const tFit = performance.now();
+        const fit = fitRoadsToKerbs(data.roads, kerbs, data.buildings);
+        data.roads = fit.roads;
+        setFittedRoads(fit.roads);
+        console.info(`[kerbFit] ${fit.stats.roads} roads -> ${fit.stats.pieces} pieces; samples both/one/none ${fit.stats.samplesBoth}/${fit.stats.samplesOne}/${fit.stats.samplesNone}; held back by buildings ${fit.stats.capped}; ${(performance.now() - tFit).toFixed(0)} ms`);
+      }
       // --- STEP A: RASTERIZE SURGICAL 3D TILES MASK (R = Carriageway, G = Maxwell, B = Sidewalks) ---
       const makeMaskCanvas = () => {
         const c = document.createElement('canvas');
@@ -1255,12 +1269,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // --- STEP B: ALL 411 REAL CURVING CHINATOWN STREETS: SUNKEN ASPHALT, RAISED PAVED FOOTPATHS, GRANITE KERBS ---
       // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
       // signalised & zebra crossings with tactile paving, manholes.
+      const lta = kerbs ? await ltaRoad : null;
       const street = buildStreetscape(
         scene,
         data.roads,
         streetGround,
         (x, z) => insideBuilding(x, z, 0),
-        data.busStops.map(([bx, bz]) => [bx, bz] as [number, number])
+        data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
+        lta
       );
       streetOnCarriageway = street.onCarriageway;
       // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb
@@ -1398,8 +1414,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const nz = Math.sin(s.heading);
 
         for (const side of [-1, 1]) {
-          const lx = s.x + nx * side * 6.45;
-          const lz = s.z + nz * side * 6.45;
+          // 6.45 m out, or further where the carriageway (fitted to the LTA kerbs) reaches that far:
+          // the post stands 0.6 m behind the kerb
+          let off = 6.45;
+          while (off < 11 && [0, 0.3, 0.6].some((e) => street.onCarriageway(s.x + nx * side * (off - e), s.z + nz * side * (off - e)))) off += 0.25;
+          if (off >= 11 || insideBuilding(s.x + nx * side * off, s.z + nz * side * off, 0.3)) continue;
+          const lx = s.x + nx * side * off;
+          const lz = s.z + nz * side * off;
           const faceRoad = s.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
           // South of Buddha Tooth / Maxwell Y-junction uses modern LTA galvanized cobra-heads; Chinatown shophouse spine uses heritage hanging carriage lamps!
           // Street View shows the same grey swan-neck lantern posts right down to Maxwell Rd

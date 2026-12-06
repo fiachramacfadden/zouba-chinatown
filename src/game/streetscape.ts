@@ -5,6 +5,7 @@ import { buildStreetFurniture } from './streetFurniture';
 import { buildFoodStreetFurniture } from './foodStreet';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
+import { buildLtaPaint, type LtaRoadData } from './ltaRoadPaint';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
 // kerbs, precast drain covers, tactile paving, zebra & signalised crossings.
@@ -23,6 +24,8 @@ export interface RoadLike {
   k: string;
   n?: string;
   ow?: number;
+  /** carriageway width at each vertex, where it varies (kerbFit.ts): the kerb follows it, `w` is the mask width */
+  wv?: number[];
 }
 
 const MASK_N = 3072;
@@ -479,6 +482,54 @@ function densify(pts: [number, number][], step: number): [number, number][] {
   return out.filter((p, i) => i === 0 || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 0.02);
 }
 
+/** a road with per-vertex widths, cut into runs of near-constant width (each as wide as its middle) */
+function widthRuns(r: RoadLike): RoadLike[] {
+  if (!r.wv || r.wv.length !== r.p.length) return [r];
+  const { pts, hws } = densifyW(r, 2.0);
+  const out: RoadLike[] = [];
+  let a = 0, lo = hws[0], hi = hws[0];
+  const flush = (b: number) => {
+    if (b > a) out.push({ p: pts.slice(a, b + 1), w: lo + hi, k: r.k, n: r.n });
+  };
+  for (let i = 1; i < pts.length; i++) {
+    const nlo = Math.min(lo, hws[i]), nhi = Math.max(hi, hws[i]);
+    if (nhi - nlo > 0.24 && i > a + 1) {
+      flush(i - 1);
+      a = i - 1;
+      lo = Math.min(hws[i - 1], hws[i]);
+      hi = Math.max(hws[i - 1], hws[i]);
+      continue;
+    }
+    lo = nlo;
+    hi = nhi;
+  }
+  flush(pts.length - 1);
+  return out;
+}
+
+/** densify, carrying the half width (per-vertex `wv` where the road has it) */
+function densifyW(r: RoadLike, step: number): { pts: [number, number][]; hws: number[] } {
+  if (!r.wv || r.wv.length !== r.p.length) {
+    const pts = densify(r.p, step);
+    return { pts, hws: pts.map(() => r.w / 2) };
+  }
+  const pts: [number, number][] = [r.p[0]];
+  const hws: number[] = [r.wv[0] / 2];
+  for (let i = 1; i < r.p.length; i++) {
+    const [x0, z0] = r.p[i - 1], [x1, z1] = r.p[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const q: [number, number] = [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+      const last = pts[pts.length - 1];
+      if (Math.hypot(q[0] - last[0], q[1] - last[1]) <= 0.02) continue;
+      pts.push(q);
+      hws.push((r.wv[i - 1] + (r.wv[i] - r.wv[i - 1]) * t) / 2);
+    }
+  }
+  return { pts, hws };
+}
+
 /** per-vertex unit normals (left of travel), mitred */
 function vertexNormals(pts: [number, number][]): [number, number][] {
   return pts.map((_, i) => {
@@ -747,7 +798,9 @@ export function buildStreetscape(
   ground: StreetGround,
   isInsideBuilding: (x: number, z: number) => boolean,
   /** bus stop positions: bins and hydrants keep out of the bus bays */
-  busStops: [number, number][] = []
+  busStops: [number, number][] = [],
+  /** LTA surveyed road paint and URA parking lots (ltaRoadPaint.ts); procedural paint where absent */
+  lta: LtaRoadData | null = null
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
@@ -755,13 +808,16 @@ export function buildStreetscape(
   // about 7.4 m, and the full width turned the Neil Rd / Tanjong Pagar Rd fork round Jinrikisha
   // Station into an asphalt field.
   const REAL_WIDTH: Record<string, number> = { 'Neil Road': 7.4, 'Tanjong Pagar Road': 7.4 };
-  roads = roads.map((r) => (r.n && REAL_WIDTH[r.n] && r.w > REAL_WIDTH[r.n] ? { ...r, w: REAL_WIDTH[r.n] } : r));
+  // (stretches fitted to the LTA kerbs already have their real width: only the OSM-width ones change)
+  roads = roads.map((r) => (r.n && REAL_WIDTH[r.n] && r.w > REAL_WIDTH[r.n] && (!lta || Math.abs(r.w - 10.4) < 0.01) ? { ...r, w: REAL_WIDTH[r.n] } : r));
   // Kerbside parking, surveyed street by street on official Street View:
   // the conservation streets are lined with parallel lots marked by short yellow corner ticks, with
   // double yellow lines on the kerbs that have none; raked bays only at the north end of Telok Ayer St.
   // Where the lots stand beyond the OSM carriageway a strip of asphalt is added up to the kerb line,
   // which leaves a ~1.2 m footpath in front of the five-foot way.
-  const bayStrips = kerbsideStrips(roads, isInsideBuilding, busStops);
+  // (with the LTA survey loaded the lots come from URA's lot polygons instead, and the carriageway
+  // already reaches the real kerb: kerbFit.ts)
+  const bayStrips = lta ? [] : kerbsideStrips(roads, isInsideBuilding, busStops);
   const inBayStrip = (x: number, z: number) =>
     bayStrips.some((b) => {
       const dx = b.b[0] - b.a[0], dz = b.b[1] - b.a[1];
@@ -809,7 +865,9 @@ export function buildStreetscape(
       stroke(r, r.w + 0.2 + 2 * d, `rgb(0,${Math.round((255 * k) / STEPS)},0)`);
     }
   }
-  for (const r of carRoads) stroke(r, r.w + 0.2, 'rgb(255,255,255)');
+  // the carriageway itself; kerb-fitted roads in runs whose width varies by at most 0.24 m, so the
+  // mask edge (half width + 0.1 m) stays under the kerb stone laid along the smooth edge
+  for (const r of carRoads) for (const q of widthRuns(r)) stroke(q, q.w + 0.2, 'rgb(255,255,255)');
   const img = ctx.getImageData(0, 0, MASK_N, MASK_N).data;
   const carr = new Uint8Array(MASK_N * MASK_N);
   for (let i = 0; i < carr.length; i++) carr[i] = img[i * 4];
@@ -922,10 +980,13 @@ export function buildStreetscape(
   };
   const kerbRuns: { x: number; z: number; nx: number; nz: number; dx: number; dz: number; major: boolean; w: number }[] = [];
   for (const r of carRoads) {
-    const pts = densify(r.p, 1.0);
+    // kerb-fitted roads carry their width per vertex: the kerb follows that smooth edge, and the
+    // piece's constant mask edge lies under the stone (kerbFit.ts)
+    const { pts, hws } = densifyW(r, 1.0);
     if (pts.length < 2) continue;
     const ns = vertexNormals(pts);
     const major = r.k === 'primary' || r.k === 'secondary';
+    const own = r.wv ? 0.2 : 0; // the own mask edge may lie up to 0.22 m behind the kerb face
     let cum = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
@@ -933,15 +994,16 @@ export function buildStreetscape(
         const off = (j: number, o: number) => [pts[j][0] + ns[j][0] * s * o, pts[j][1] + ns[j][1] * s * o];
         const mx = (pts[i][0] + pts[i + 1][0]) / 2, mz = (pts[i][1] + pts[i + 1][1]) / 2;
         const mnx = (ns[i][0] + ns[i + 1][0]) / 2 * s, mnz = (ns[i][1] + ns[i + 1][1]) / 2 * s;
-        const hw = r.w / 2;
+        const hw = (hws[i] + hws[i + 1]) / 2;
         if (onCarriageway(mx + mnx * (hw + 0.55), mz + mnz * (hw + 0.55))) continue;
-        if (onCarriageway(mx + mnx * (hw + 0.15), mz + mnz * (hw + 0.15))) {
+        if (onCarriageway(mx + mnx * (hw + 0.15 + own), mz + mnz * (hw + 0.15 + own))) {
           // the kerb itself sits on someone else's carriageway (junction mouth)
-          if (onCarriageway(mx + mnx * (hw + 0.3), mz + mnz * (hw + 0.3))) continue;
+          if (onCarriageway(mx + mnx * (hw + 0.3 + own * 0.6), mz + mnz * (hw + 0.3 + own * 0.6))) continue;
         }
-        const i0 = off(i, hw), i1 = off(i + 1, hw);
-        const c0 = off(i, hw + 0.03), c1 = off(i + 1, hw + 0.03);
-        const o0 = off(i, hw + kerbW), o1 = off(i + 1, hw + kerbW);
+        const ha = hws[i], hb = hws[i + 1];
+        const i0 = off(i, ha), i1 = off(i + 1, hb);
+        const c0 = off(i, ha + 0.03), c1 = off(i + 1, hb + 0.03);
+        const o0 = off(i, ha + kerbW), o1 = off(i + 1, hb + kerbW);
         const u0 = cum, u1 = cum + seg;
         const faceN = [-mnx, 0, -mnz];
         // LTA black/white kerbs: main roads, plus traffic islands and medians on any road
@@ -961,7 +1023,7 @@ export function buildStreetscape(
         pushQuad(kB, [c0[0], KERB_TOP, c0[1]], [c1[0], KERB_TOP, c1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [0, 1, 0], u0, u1, 0.55, 1.0);
         // back face down to the footpath (1.5 cm lip)
         pushQuad(kB, [o0[0], PAVE_Y - 0.01, o0[1]], [o1[0], PAVE_Y - 0.01, o1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [mnx, 0, mnz], u0, u1, 0.95, 1.0);
-        if (i % 9 === 4) kerbRuns.push({ x: mx, z: mz, nx: mnx, nz: mnz, dx: pts[i + 1][0] - pts[i][0], dz: pts[i + 1][1] - pts[i][1], major, w: r.w });
+        if (i % 9 === 4) kerbRuns.push({ x: mx, z: mz, nx: mnx, nz: mnz, dx: pts[i + 1][0] - pts[i][0], dz: pts[i + 1][1] - pts[i][1], major, w: hw * 2 });
       }
       cum += seg;
     }
@@ -1019,7 +1081,15 @@ export function buildStreetscape(
   // ---- 5. Road paint from the real centrelines ----
   const white = new FlatBucket();
   const yellow = new FlatBucket();
+  const red = new FlatBucket();
+  const wordB = new FlatBucket();
   const PY = ROAD_Y + 0.008;
+  // surface car parks that URA surveys lot by lot get the real lots instead of the generated layout
+  const carParkOks = SURFACE_CAR_PARKS.map((poly) => carParkOk(poly));
+  const carParkAt = (x: number, z: number) => (carParkOks.some((ok) => ok(x, z)) ? PAVE_Y : null);
+  const t0Lta = performance.now();
+  const ltaPaint = lta ? buildLtaPaint(lta, { onCarriageway, white, yellow, red, words: wordB, y: PY, carParkAt }) : null;
+  const ltaMs = performance.now() - t0Lta;
   const roadIndexOf = new Map<RoadLike, number>();
   carRoads.forEach((r, i) => roadIndexOf.set(r, i));
   // is (x,z) inside the carriageway of a higher-priority road than `self`?
@@ -1057,6 +1127,9 @@ export function buildStreetscape(
     }
     return false;
   };
+  // procedural lanes, edge lines and arrows only where LTA has no survey of the road surface
+  let procM = 0;
+  const procedural = (x: number, z: number, r: RoadLike) => !ltaPaint || !ltaPaint.surveyed(x, z, r.w / 2 + 2);
   for (const r of carRoads) {
     if (r.k === 'service') continue;
     const pts = densify(r.p, 0.5);
@@ -1071,6 +1144,11 @@ export function buildStreetscape(
       const seg = Math.hypot(x1 - x0, z1 - z0);
       const [nx, nz] = ns[i];
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      if (!procedural(mx, mz, r)) {
+        cum += seg;
+        continue;
+      }
+      procM += seg;
       // edge lines: double yellow (no parking) 0.3 m off each kerb, only where the kerb is real
       for (const s of [-1, 1]) {
         const eo = r.w / 2 - 0.3;
@@ -1117,7 +1195,7 @@ export function buildStreetscape(
         for (let L = 0; L < lanes; L++) {
           const o = -r.w / 2 + (r.w * (L + 0.5)) / lanes;
           const cx = x0 + nx * o, cz = z0 + nz * o;
-          if (coveredByOther(r, cx, cz, -0.5) || !onCarriageway(cx, cz)) continue;
+          if (coveredByOther(r, cx, cz, -0.5) || !onCarriageway(cx, cz) || !procedural(cx, cz, r)) continue;
           white.quad(cx - ax * 0.6, cz - az * 0.6, ax, az, 2.4, 0.18, PY);
           // arrow head as two angled bars
           for (const sd of [-1, 1]) {
@@ -1208,12 +1286,22 @@ export function buildStreetscape(
       bays.push({ x: ax + tx * (d + rake / 2), z: az + tz * (d + rake / 2), yaw, occ: b.occ });
     }
   }
+  // URA's surveyed lots (ltaRoadPaint.ts): kerbside and surface car-park lots, in street order
+  const KERB_OCC = new Map(KERB_PARKING.map((k) => [k.n.toLowerCase(), k.occ ?? 0.8]));
+  const uraLotsIn = new Set<number>();
+  if (ltaPaint) {
+    for (const b of ltaPaint.bays) {
+      const occ = KERB_OCC.get(b.place.toLowerCase()) ?? (b.street ? 0.75 : 0.8);
+      bays.push({ x: b.x, z: b.z, yaw: b.yaw, occ, len: b.len, moto: b.moto, y: b.street ? undefined : PAVE_Y });
+      if (!b.street) SURFACE_CAR_PARKS.forEach((poly, i) => { if (inPoly(poly, b.x, b.z)) uraLotsIn.add(i); });
+    }
+  }
   // surface car parks: asphalt laid on the paving (1 m cells inside the lot, clear of buildings and the
   // road verge), white lot lines, parked cars
   {
     const CY = PAVE_Y + 0.012;
     const pos: number[] = [], uv: number[] = [];
-    for (const poly of SURFACE_CAR_PARKS) {
+    for (const [pi, poly] of SURFACE_CAR_PARKS.entries()) {
       const ok = carParkOk(poly);
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -1221,6 +1309,7 @@ export function buildStreetscape(
         if (!ok(x + 0.5, z + 0.5)) continue;
         for (const [px, pz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x, z], [x + 1, z + 1], [x + 1, z]]) { pos.push(px, CY, pz); uv.push(px / 6, pz / 6); }
       }
+      if (uraLotsIn.has(pi)) continue; // URA lots painted and parked above
       const lay = carParkLayout(poly, (x, z) => !ok(x, z));
       // the Banda St end of the Spring St lot is the tour-coach park (V105: open tarmac, coaches at the far end)
       const coach = (x: number, z: number) => x > 90 && z < 25 && z > -60;
@@ -1288,6 +1377,8 @@ export function buildStreetscape(
     if (span < 3) return;
     const at = (t: number, a: number) => [x + nx * t + dx * a, z + nz * t + dz * a];
     const W = kind === 'signal' ? 4.0 : 3.2;
+    // with the LTA survey the paint comes from it (buildLtaPaint); these keep their poles and tiles
+    if (!lta) {
     if (kind === 'signal') {
       // two lines of white road studs bounding the crossing + stop lines
       for (const a of [-W / 2, W / 2]) {
@@ -1335,6 +1426,7 @@ export function buildStreetscape(
         // text top towards the crossing for traffic approaching from this side
         slowB.quad(sx, sz, sgn < 0 ? -nx : nx, sgn < 0 ? -nz : nz, Math.min(1.9, span / 2 - 0.6), 3.2, PY + 0.003);
       }
+    }
     }
     // tactile warning tiles on the footpath at each end, plus poles
     for (const side of [-1, 1]) {
@@ -1410,6 +1502,49 @@ export function buildStreetscape(
   crossing('Temple Street', -40, 151, 'zebra');
   crossing('Spring Street', 44, -21, 'zebra');
   crossing('Mosque Street', -125, 259, 'zebra');
+  if (ltaPaint) {
+    // LTA crossings: LOOK RIGHT (or LEFT, where one-way traffic comes the other way) at each kerb, and
+    // tactile tiles on the footpath, except where a crossing above already laid them
+    const oneWayDir = (x: number, z: number) => {
+      let best: [number, number] | null = null, bd = 6;
+      for (const r of carRoads) {
+        if (r.k === 'service') continue;
+        for (let i = 0; i < r.p.length - 1; i++) {
+          const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+          const dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+          const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+          if (d < bd) { bd = d; const l = Math.hypot(dx, dz) || 1; best = r.ow === 1 ? [dx / l, dz / l] : null; }
+        }
+      }
+      return best;
+    };
+    for (const c of ltaPaint.crossings) {
+      const [ax, az] = c.a, [bx, bz] = c.b;
+      const L = Math.hypot(bx - ax, bz - az);
+      const ux = (bx - ax) / L, uz = (bz - az) / L;
+      const flow = oneWayDir((ax + bx) / 2, (az + bz) / 2);
+      const hand = CROSSING_PTS.some(([hx, hz]) => Math.hypot(hx - (ax + bx) / 2, hz - (az + bz) / 2) < 8);
+      for (const end of [0, 1]) {
+        // the pedestrian stands at this end facing across: f; traffic in the near lane comes from the
+        // right unless a one-way flow runs the other way
+        const fx = end ? -ux : ux, fz = end ? -uz : uz;
+        const ex = end ? bx : ax, ez = end ? bz : az;
+        const rx = -fz, rz = fx; // pedestrian's right (x points west)
+        const fromRight = flow ? flow[0] * rx + flow[1] * rz < 0 : true;
+        if (c.kind !== 'unmarked' && L > 4) {
+          const px = ex + fx * 0.8, pz = ez + fz * 0.8;
+          // text reads for the pedestrian: its 'travel' is the walking direction f
+          const bearing = (Math.atan2(-fx, fz) * 180) / Math.PI;
+          ltaPaint.word(fromRight ? 'LOOK RIGHT' : 'LOOK LEFT', px, pz, bearing, 0.55, Math.min(2.6, c.w - 0.6));
+        }
+        if (hand) continue;
+        const tx = ex - fx * 0.65, tz = ez - fz * 0.65;
+        if (onCarriageway(tx, tz) || isInsideBuilding(tx, tz)) continue;
+        tactB.quad(tx, tz, -uz, ux, c.kind === 'unmarked' ? 2.4 : c.w, 0.6, PAVE_Y + 0.006, (c.kind === 'unmarked' ? 2.4 : c.w) / 0.6, 1);
+      }
+    }
+  }
 
   // thermoplastic paint, 3 mm proud of the asphalt: ragged chipped edges, tyre-worn holes that show
   // the asphalt below (discarded, so the real road surface shows through), a lit bevel on the edges
@@ -1505,6 +1640,33 @@ float zbPH;`
     const m = new THREE.Mesh(yg, paintMat('#d9a520'));
     m.receiveShadow = true;
     scene.add(m);
+  }
+  if (ltaPaint) {
+    // full-day bus lane red, and the LTA words (one atlas)
+    const rg = red.build();
+    if (rg) {
+      const m = new THREE.Mesh(rg, paintMat('#a8322a'));
+      m.receiveShadow = true;
+      m.name = 'roadPaintRed';
+      scene.add(m);
+    }
+    const tex = new THREE.CanvasTexture(ltaPaint.drawAtlas());
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const wg2 = wordB.build();
+    if (wg2) {
+      const m = new THREE.Mesh(wg2, paintMat('#e8e9e6', tex));
+      m.receiveShadow = true;
+      m.name = 'roadTextLta';
+      scene.add(m);
+    }
+    const st = ltaPaint.stats;
+    console.info(
+      `[roadpaint] LTA paint ${ltaMs.toFixed(0)} ms: lines on our streets ${st.lineM.toFixed(0)} m (snapped ${st.lineSnappedM.toFixed(0)} m, clipped ${st.lineClippedM.toFixed(0)} m; beyond the modelled streets ${st.lineOutsideM.toFixed(0)} m), ` +
+        `arrows ${st.arrows} (${st.arrowsSnapped} snapped, ${st.arrowsDropped} dropped, ${st.arrowsOutside} beyond), words ${st.words} (${st.wordsSnapped} snapped, ${st.wordsDropped} dropped, ${st.wordsOutside} beyond), ` +
+        `crossings ${JSON.stringify(st.crossings)}, humps ${st.humps}, strips ${st.strips}, pickup ${st.pickups}, lots ${JSON.stringify(st.lots)}, procedural fallback ${procM.toFixed(0)} m`
+    );
+    (window as unknown as { __roadpaint?: unknown }).__roadpaint = { ...st, procM };
   }
   const tg = tactB.build();
   if (tg) {

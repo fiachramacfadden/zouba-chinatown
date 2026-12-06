@@ -472,7 +472,7 @@ export function clippedBandSeg(
   o0: number, o1: number, y0: number, h: number, tile: number, seed: number
 ): { cards: THREE.BufferGeometry; core: THREE.BufferGeometry } | null {
   const len = Math.hypot(bx - ax, bz - az);
-  if (len < 0.05 || o1 - o0 < 0.3) return null;
+  if (len < 0.1 || o1 - o0 < 0.3) return null; // (shorter than one 0.26 m step: nothing to merge)
   const tx = (bx - ax) / len, tz = (bz - az) / len;
   const at = (s: number, o: number) => [ax + tx * s + nx * o, az + tz * s + nz * o] as const;
   const parts: THREE.BufferGeometry[] = [];
