@@ -803,7 +803,9 @@ export function buildStreetscape(
   lta: LtaRoadData | null = null,
   /** surveyed LTA signal posts, beacons and bollards are placed by ltaFurniture.ts instead:
    *  crossings with a surveyed signal or beacon nearby get no guessed poles */
-  ltaFurn?: { signalNear: (x: number, z: number) => boolean }
+  ltaFurn?: { signalNear: (x: number, z: number) => boolean },
+  /** LTA kerb islands the fitted carriageways run over: cut back out of the carriageway */
+  islands: [number, number][][] = []
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
@@ -871,6 +873,18 @@ export function buildStreetscape(
   // the carriageway itself; kerb-fitted roads in runs whose width varies by at most 0.24 m, so the
   // mask edge (half width + 0.1 m) stays under the kerb stone laid along the smooth edge
   for (const r of carRoads) for (const q of widthRuns(r)) stroke(q, q.w + 0.2, 'rgb(255,255,255)');
+  if (islands.length) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000';
+    for (const ring of islands) {
+      ctx.beginPath();
+      ctx.moveTo(toPx(ring[0][0]), toPx(ring[0][1]));
+      for (let i = 1; i < ring.length; i++) ctx.lineTo(toPx(ring[i][0]), toPx(ring[i][1]));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'lighten';
+  }
   const img = ctx.getImageData(0, 0, MASK_N, MASK_N).data;
   const carr = new Uint8Array(MASK_N * MASK_N);
   for (let i = 0; i < carr.length; i++) carr[i] = img[i * 4];

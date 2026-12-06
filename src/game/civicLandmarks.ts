@@ -1836,6 +1836,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       vent?: { x: number; z: number; w: number; d: number; h: number; rot: number };
       /** solid walls clad in terracotta tile under a dark grey horizontal-louvre band */
       tile?: boolean;
+      /** no name pylon in front of the mouth */
+      noPylon?: boolean;
     }
   ) => {
     footprints.push(ring);
@@ -1902,21 +1904,23 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
         // jamb fins
         for (const p of [p0, p1]) box(B.steel, 0.3, o.h - 0.35, 0.6, p[0] + n[0] * 0.3, (o.h + 0.35) / 2, p[1] + n[1] * 0.3, -Math.atan2(c[1] - a[1], c[0] - a[0]));
         // name pylon in front of the mouth
-        const po = (o.inset ?? 0) + o.overhang + 1.8;
-        const mx = (p0[0] + p1[0]) / 2 + n[0] * po, mz = (p0[1] + p1[1]) / 2 + n[1] * po;
-        const off = (m / 2 + 1.6) / L;
-        const px = mx + (c[0] - a[0]) * off, pz = mz + (c[1] - a[1]) * off;
-        const pyl = new THREE.Mesh(
-          new THREE.BoxGeometry(1.1, 4.4, 0.35),
-          [mats.steel, mats.steel, mats.steel, mats.steel, new THREE.MeshStandardMaterial({ map: pylonTex(o.exit), roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.12, emissiveMap: null }), new THREE.MeshStandardMaterial({ map: pylonTex(o.exit), roughness: 0.5 })]
-        );
-        const pm = pyl.material as THREE.MeshStandardMaterial[];
-        pm[4].emissiveMap = pm[4].map;
-        pyl.position.set(px, GROUND + 2.2, pz);
-        pyl.rotation.y = Math.atan2(n[0], n[1]);
-        pyl.castShadow = true;
-        extras.push(pyl);
-        opts.collide([[px - 0.6, pz - 0.6], [px + 0.6, pz - 0.6], [px + 0.6, pz + 0.6], [px - 0.6, pz + 0.6]]);
+        if (!o.noPylon) {
+          const po = (o.inset ?? 0) + o.overhang + 1.8;
+          const mx = (p0[0] + p1[0]) / 2 + n[0] * po, mz = (p0[1] + p1[1]) / 2 + n[1] * po;
+          const off = (m / 2 + 1.6) / L;
+          const px = mx + (c[0] - a[0]) * off, pz = mz + (c[1] - a[1]) * off;
+          const pyl = new THREE.Mesh(
+            new THREE.BoxGeometry(1.1, 4.4, 0.35),
+            [mats.steel, mats.steel, mats.steel, mats.steel, new THREE.MeshStandardMaterial({ map: pylonTex(o.exit), roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.12, emissiveMap: null }), new THREE.MeshStandardMaterial({ map: pylonTex(o.exit), roughness: 0.5 })]
+          );
+          const pm = pyl.material as THREE.MeshStandardMaterial[];
+          pm[4].emissiveMap = pm[4].map;
+          pyl.position.set(px, GROUND + 2.2, pz);
+          pyl.rotation.y = Math.atan2(n[0], n[1]);
+          pyl.castShadow = true;
+          extras.push(pyl);
+          opts.collide([[px - 0.6, pz - 0.6], [px + 0.6, pz - 0.6], [px + 0.6, pz + 0.6], [px - 0.6, pz + 0.6]]);
+        }
         // fascia lettering over the mouth
         const fl = new THREE.Mesh(
           new THREE.PlaneGeometry(8, 1),
@@ -1998,6 +2002,9 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     overhang: 1.2,
     inset: 4.5,
     exit: '2',
+    // Street View in front of the mouth: a covered walk with a small sign post, and the bus stop
+    // service road with its zebra where the pylon stood (it was out in that road)
+    noPylon: true,
     greenRoof: false,
     vent: { x: -36.5, z: 0.5, w: 13, d: 8, h: 10.5, rot: -0.56 },
   });

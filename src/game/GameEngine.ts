@@ -345,6 +345,8 @@ export class GameEngine {
   private tileCullQueue: THREE.Object3D[] = [];
   private tileMaskVersion = -1;
   private tileCullStats = { tested: 0, hidden: 0 };
+  /** the photogrammetry is unlit and baked in daylight: shaded down with the night (toggleTimeOfDay) */
+  private tileLum = { value: new THREE.Color(1, 1, 1) };
   private tileTriQueue: { mesh: THREE.Mesh; scene: THREE.Object3D; viaGroup: boolean }[] = [];
   private tileClipH: Float32Array | null = null;
   private tileRaycaster = new THREE.Raycaster();
@@ -856,6 +858,7 @@ export class GameEngine {
       shader.uniforms.uZbMask = { value: mask };
       shader.uniforms.uZbMaskMin = { value: new THREE.Vector2(mb.minX, mb.minZ) };
       shader.uniforms.uZbMaskSize = { value: mb.size };
+      shader.uniforms.uZbTileLum = this.tileLum;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vZbWorld;')
         .replace(
@@ -865,8 +868,9 @@ export class GameEngine {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uZbMask;\nuniform vec2 uZbMaskMin;\nuniform float uZbMaskSize;\nvarying vec3 vZbWorld;'
+          '#include <common>\nuniform sampler2D uZbMask;\nuniform vec2 uZbMaskMin;\nuniform float uZbMaskSize;\nuniform vec3 uZbTileLum;\nvarying vec3 vZbWorld;'
         )
+        .replace('#include <opaque_fragment>', 'outgoingLight *= uZbTileLum;\n#include <opaque_fragment>')
         .replace(
           'void main() {',
           `void main() {
@@ -2763,6 +2767,9 @@ export class GameEngine {
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
+      // the scanned towers keep their sunlit daytime photo: at night they stood out like floodlit
+      // white walls over the dark streets
+      this.tileLum.value.setRGB(0.2, 0.21, 0.26);
     } else {
       this.skyDome.mesh.visible = !this.dayHdrTexture;
       this.scene.background = DAY_HAZE.clone();
@@ -2778,6 +2785,7 @@ export class GameEngine {
       for (const nl of this.city.nightLights) nl.intensity = 20;
       setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;
+      this.tileLum.value.setRGB(1, 1, 1);
     }
 
     for (const inst of this.spots) {

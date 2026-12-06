@@ -182,6 +182,8 @@ interface Spot {
 }
 
 const FY = 0.12;
+/** trunk centre to kerb line, at least (m) */
+const TRUNK_CLEAR = 0.6;
 
 export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: SurveyTreeOpts): SurveyTreeResult {
   const stats: SurveyTreeResult = {
@@ -207,7 +209,11 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
   const ok = (x: number, z: number): 'ok' | 'building' | 'carriageway' | 'site' => {
     if (o.siteBlocked(x, z)) return 'site';
     if (o.insideBuilding(x, z, 0.35)) return 'building';
-    if (o.onCarriageway(x, z) && !inPlanter(x, z)) return 'carriageway';
+    if (inPlanter(x, z)) return 'ok';
+    // the whole trunk and its root flare on the footpath: a nudge that only cleared the centre
+    // point left trunks standing half over the kerb line, in the traffic lane
+    if (o.onCarriageway(x, z)) return 'carriageway';
+    for (let k = 0; k < 8; k++) if (o.onCarriageway(x + Math.cos((k * Math.PI) / 4) * TRUNK_CLEAR, z + Math.sin((k * Math.PI) / 4) * TRUNK_CLEAR)) return 'carriageway';
     return 'ok';
   };
 

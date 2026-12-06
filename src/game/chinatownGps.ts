@@ -331,7 +331,10 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     kind: 'npc',
     name: 'Kai (Jamae Mosque Corner)',
     cnName: '阿凯 · 摄影师',
-    ...localXZToGps(-144.0, 248.0),
+    // on the east footpath of South Bridge Rd at the corner across from the mosque, looking over
+    // at it (the old point was mid-carriageway, and the step to the nearest kerb put him under the
+    // shophouse arcade)
+    ...localXZToGps(-157.5, 246.5),
     heading: 1.8,
     outfitIndex: 5,
     radius: 6,

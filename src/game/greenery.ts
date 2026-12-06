@@ -12,6 +12,7 @@ const OPEN_FRONTAGES: [number, number, number, number][] = [
   [-9.3, 73.7, 25.8, 88.2], // Buddha Tooth Relic Temple
   [-99.3, -52.2, 175.3, 201.8], // Sri Mariamman Temple
   [-134.6, -68.8, 220.5, 266.0], // Masjid Jamae (Chulia)
+  [-164.0, -152.0, 240.0, 254.0], // the corner across South Bridge Rd from it: open brick paving (Street View)
 ];
 function nearRing(ring: [number, number][], x: number, z: number, pad: number) {
   let inside = false;
@@ -44,6 +45,11 @@ export interface GreeneryOpts {
   avoid: [number, number][];
   busStops: [number, number][];
   radius: number;
+  /**
+   * LTA kerb islands (closed kerb lines) that the fitted carriageways had paved over and that are
+   * cut out of the carriageway (streetscape.ts): planted along their length like the medians
+   */
+  islands?: [number, number][][];
 }
 
 export interface GreeneryResult {
@@ -117,6 +123,50 @@ interface MedianSample {
   tx: number;
   tz: number;
   w: number;
+}
+
+/**
+ * Bed samples along a surveyed kerb island: sliced square to its long axis every metre, the bed
+ * filling the kerb-to-kerb width. Stretches already planted from the road pairs, and the wide
+ * paved island ends (over 5 m), are left as they are.
+ */
+function islandStrips(poly: [number, number][], o: GreeneryOpts, taken: [number, number][], strips: MedianSample[][]) {
+  const n = poly.length;
+  if (n < 4) return;
+  let cx = 0, cz = 0;
+  for (const [x, z] of poly) { cx += x / n; cz += z / n; }
+  let sxx = 0, szz = 0, sxz = 0;
+  for (const [x, z] of poly) { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); }
+  const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  const tx = Math.cos(ang), tz = Math.sin(ang), nx = -tz, nz = tx;
+  let u0 = Infinity, u1 = -Infinity;
+  for (const [x, z] of poly) { const u = (x - cx) * tx + (z - cz) * tz; u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
+  let cur: MedianSample[] = [];
+  const flush = () => {
+    if (cur.length >= 6) strips.push(cur);
+    cur = [];
+  };
+  for (let u = u0 + 0.5; u <= u1 - 0.5; u += 1.0) {
+    let v0 = Infinity, v1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      const ua = (a[0] - cx) * tx + (a[1] - cz) * tz, ub = (b[0] - cx) * tx + (b[1] - cz) * tz;
+      if ((ua - u) * (ub - u) > 0 || ua === ub) continue;
+      const f = (u - ua) / (ub - ua);
+      const v = ((a[0] - cx) * nx + (a[1] - cz) * nz) * (1 - f) + ((b[0] - cx) * nx + (b[1] - cz) * nz) * f;
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    const w = v1 - v0, vm = (v0 + v1) / 2;
+    const x = cx + tx * u + nx * vm, z = cz + tz * u + nz * vm;
+    const near = taken.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < Math.max(1.2, w / 2 + 0.6) ** 2);
+    if (!(w >= 1.0 && w <= 5) || near || Math.hypot(x, z) > o.radius || o.insideBuilding(x, z, 0.3)) {
+      flush();
+      continue;
+    }
+    cur.push({ x, z, tx, tz, w });
+  }
+  flush();
 }
 
 function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, number][][]) {
@@ -202,6 +252,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
     flush();
     for (const st of strips) for (const p of st) taken.push([p.x, p.z]);
   }
+  for (const isl of o.islands ?? []) islandStrips(isl, o, taken, strips);
   if (!strips.length) return;
 
   const kerbTex = islandKerbTexture();
@@ -542,6 +593,8 @@ function blockHeight(kind: number, x: number, z: number) {
 function islandFlower(x: number, z: number, h: number) {
   if (x > 28 && x < 52 && z > -60 && z < -40) return h < 0.62 ? 0 : 1;
   if (x > 10 && x < 34 && z > -40 && z < -20) return 2;
+  // the median from the bus stop by the spawn: clipped green with orange-red ixora (Street View, heading 313)
+  if (x > -4 && x < 20 && z > -25 && z < 8) return 2;
   const b = hash(Math.floor((x + z * 0.7) / 25) * 5.9);
   return b < 0.55 ? 2 : b < 0.85 ? 0 : 1;
 }
