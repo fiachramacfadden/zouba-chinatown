@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
-import { addPalms, bedClump, buildSpeciesTree, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
+import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
@@ -190,6 +190,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   const kerbG: THREE.BufferGeometry[] = [];
   const soilG: THREE.BufferGeometry[] = [];
   const shrubG: THREE.BufferGeometry[] = [];
+  const coreG: THREE.BufferGeometry[] = [];
   const KH = 0.32; // kerb height above the carriageway
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, yaw: number, uvLen = 0) => {
     const g = new THREE.BoxGeometry(w, h, d);
@@ -204,7 +205,6 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   };
 
   for (const st of strips) {
-    let along = 0;
     // collision: one quad per ~6 m
     for (let i = 0; i < st.length - 1; i += 6) {
       const a = st[i], b = st[Math.min(st.length - 1, i + 6)];
@@ -228,28 +228,31 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
         kerbG.push(box(0.2, KH, len, mx + nx * off, ROAD_Y + KH / 2, mz + nz * off, yaw, 1));
       }
       soilG.push(box(w - 0.38, 0.06, len, mx, ROAD_Y + KH - 0.06, mz, yaw));
-      const hw = Math.max(0.6, w - 0.9);
-      // layered bed (Street View): low flowering shrubs along both kerbs with ground-cover gaps,
-      // a few 0.6-0.8 m green shrubs down the middle; no solid hedge
-      along += len;
-      while (along >= 0.55) {
-        along -= 0.55;
-        const px = b.x - Math.sin(yaw) * along, pz = b.z - Math.cos(yaw) * along;
-        const h = hash(px * 1.7 + pz * 3.1);
-        if (hash(Math.floor((px + pz) / 2.4) * 3.3) < 0.16) continue; // ground-cover gap
-        const across = w >= 1.9 ? [-(hw / 2 - 0.2), 0, hw / 2 - 0.2] : [(h - 0.5) * 0.3];
-        across.forEach((so, k) => {
-          const x = px + nx * so, z = pz + nz * so;
-          const edge = across.length > 1 && k !== 1;
-          const hk = hash(h * 13 + k);
-          if (edge) {
-            if (hk < 0.12) return;
-            const tile = hash(h * 23 + k) < 0.75 ? islandFlower(x, z, hash(h * 29 + k)) : 3;
-            shrubG.push(bedClump(x, ROAD_Y + KH, z, 0.28 + h * 0.08, 0.32 + hk * 0.16, h * 97 + k, tile, yaw));
-          } else if (hk > (across.length > 1 ? 0.45 : 0.25)) {
-            shrubG.push(bedClump(x, ROAD_Y + KH, z, 0.4 + h * 0.08, (across.length > 1 ? 0.6 : 0.42) + hk * 0.18, h * 97 + k, across.length > 1 ? 3 : islandFlower(x, z, hk), yaw));
+      // clipped municipal bands (Street View): a low flowering band inside each kerb, a slightly
+      // taller clipped green band down the middle of wider medians; no tall solid hedge
+      const y0 = ROAD_Y + KH - 0.02;
+      // mostly clipped green (Maxwell Rd median, pano BjAKQACcUylkwDxXtOouJg), flowering in some 25 m stretches
+      const col = hash(Math.floor((mx + mz * 0.7) / 25) * 2.9 + 0.7) < 0.35 ? islandFlower(mx, mz, 0) : 3;
+      const sd = mx * 2.3 + mz;
+      const put = (r: ReturnType<typeof clippedBandSeg>) => {
+        if (!r) return;
+        shrubG.push(r.cards);
+        coreG.push(r.core);
+      };
+      const inner = w - 0.4; // kerb face to kerb face
+      if (hash(Math.floor((mx + mz) / 9) * 4.7 + 0.3) >= 0.04) {
+        if (inner >= 1.9) {
+          const bw = Math.min(0.75, inner * 0.3);
+          for (const side of [-1, 1]) {
+            const kx = side * (w / 2 - 0.2);
+            put(clippedBandSeg(a.x + nx * kx, a.z + nz * kx, b.x + nx * kx, b.z + nz * kx, -side * nx, -side * nz, 0.06, bw, y0, 0.42, col, sd + side));
           }
-        });
+          const kx = -(w / 2 - 0.2);
+          put(clippedBandSeg(a.x + nx * kx, a.z + nz * kx, b.x + nx * kx, b.z + nz * kx, nx, nz, bw + 0.3, inner - bw - 0.3, y0, 0.58, 3, sd + 3));
+        } else {
+          const kx = -(w / 2 - 0.2);
+          put(clippedBandSeg(a.x + nx * kx, a.z + nz * kx, b.x + nx * kx, b.z + nz * kx, nx, nz, 0.06, Math.max(0.36, inner - 0.06), y0, 0.45, col, sd));
+        }
       }
     }
     // end caps (kerb noses)
@@ -271,6 +274,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
   };
   add(kerbG, kerbMat, false);
   add(soilG, soilMat, false);
+  add(coreG, new THREE.MeshStandardMaterial({ color: '#33482a', roughness: 1 }), false);
   add(shrubG, shrubMat, true);
 }
 
@@ -340,15 +344,20 @@ class Planting {
       leafCardMaterial('/textures/foliage/shrubmix_atlas.png', '#d6dcc8'),
       new THREE.MeshStandardMaterial({ color: '#26361f', roughness: 1 }),
       leafCardMaterial('/textures/foliage/flowerbed_atlas.png', '#d8dccb'),
+      new THREE.MeshStandardMaterial({ color: '#33482a', roughness: 1 }),
     ];
   }
-  /** low island-bed shrub (flowerbed_atlas tile: 0 pink, 1 white, 2 ixora, 3 green) */
-  bedPlant(x: number, z: number, r: number, h: number, seed: number, tile: number, yaw: number) {
-    if (inPavilion(x, z)) return;
-    const key = `3|${Math.floor(x / 120)},${Math.floor(z / 120)}`;
-    let l = this.cells.get(key);
-    if (!l) this.cells.set(key, (l = []));
-    l.push(bedClump(x, FY, z, r, h, seed, tile, yaw));
+  /** clipped bed band (see clippedBandSeg): leaf shell in the flowerbed material, core box in the dark core one */
+  band(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, o0: number, o1: number, h: number, tile: number, seed: number) {
+    if (inPavilion((ax + bx) / 2 + nx * o0, (az + bz) / 2 + nz * o0)) return;
+    const r = clippedBandSeg(ax, az, bx, bz, nx, nz, o0, o1, FY, h, tile, seed);
+    if (!r) return;
+    const cell = `${Math.floor(ax / 120)},${Math.floor(az / 120)}`;
+    for (const [mi, g] of [[3, r.cards], [4, r.core]] as const) {
+      let l = this.cells.get(`${mi}|${cell}`);
+      if (!l) this.cells.set(`${mi}|${cell}`, (l = []));
+      l.push(g);
+    }
   }
   /** block types along a belt: 0 green, 1 ixora, 2 red-leaf, 3 variegated/dark */
   clump(x: number, z: number, r: number, h: number, seed: number, kind: number, yaw: number) {
@@ -507,7 +516,7 @@ function blockHeight(kind: number, x: number, z: number) {
 function islandFlower(x: number, z: number, h: number) {
   if (x > 28 && x < 52 && z > -60 && z < -40) return h < 0.62 ? 0 : 1;
   if (x > 10 && x < 34 && z > -40 && z < -20) return 2;
-  const b = hash(Math.floor((x + z * 0.7) / 7) * 5.9);
+  const b = hash(Math.floor((x + z * 0.7) / 25) * 5.9);
   return b < 0.55 ? 2 : b < 0.85 ? 0 : 1;
 }
 /** the two railed islands (streetFurniture RAILED_ISLANDS): their kerbs read as islands even where the probe ends on a building */
@@ -516,63 +525,50 @@ const nearRailedIsland = (x: number, z: number) => (x - 42) ** 2 + (z + 47.6) **
 const inV063 = (x: number, z: number) => x > 228 && x < 268 && z > 200 && z < 248;
 
 /**
- * Layered island bed along one kerb segment a->b (Street View J3/J6/J8/V003): low flowering
- * shrubs 0.3-0.5 m in two loose rows along the kerb with ground-cover gaps, a clear band where the
- * green railing runs (~1.9 m in from the kerb face), and sparse 0.6-0.8 m shrubs further in.
+ * Island bed along one kerb segment a->b, as NParks maintains them (Street View J3/J6/J8/V003):
+ * a continuous clipped ~0.45 m band of one flowering species along the kerb, the railing line
+ * (~1.9 m in from the kerb face) left clear over ground cover, and a clipped ~0.6 m green band
+ * behind it.
  */
-function islandBed(P: Planting, a: { x: number; z: number; nx: number; nz: number }, b: { x: number; z: number }, half: number, along0: number) {
-  const l = Math.hypot(b.x - a.x, b.z - a.z);
-  let along = along0;
-  for (; along < l; along += 0.46) {
-    const t = along / l;
-    const x0 = a.x + (b.x - a.x) * t, z0 = a.z + (b.z - a.z) * t;
-    if (hash(Math.floor((x0 + z0) / 2.4) * 3.3) < 0.16) continue; // ground-cover gap
-    for (const [k, off] of [[0, 0.32], [1, 0.92]] as const) {
-      if (off > half - 0.25) break;
-      const h = hash(x0 * 3.1 + z0 * 1.7 + k * 5.3);
-      if (hash(h * 19) < (k ? 0.22 : 0.08)) continue;
-      const x = x0 + a.nx * off + (h - 0.5) * 0.18, z = z0 + a.nz * off + (hash(h * 9) - 0.5) * 0.18;
-      const tile = hash(h * 23) < 0.85 ? islandFlower(x, z, hash(h * 29)) : 3;
-      P.bedPlant(x, z, 0.34 + h * 0.08, (k ? 0.4 : 0.32) + hash(h * 13) * 0.14, h * 97 + k, tile, h * 6.28);
-    }
-  }
-  // further in, past the railing line: a few mid shrubs over ground cover
-  for (let m = along0; m < l; m += 0.95) {
-    const t = m / l;
-    const x0 = a.x + (b.x - a.x) * t, z0 = a.z + (b.z - a.z) * t;
-    for (let off = 2.35; off < half - 0.35; off += 0.85) {
-      const h = hash(x0 * 1.9 + z0 * 2.3 + off * 7.1);
-      if (h < 0.28) continue;
-      const x = x0 + a.nx * off + (hash(h * 5) - 0.5) * 0.3, z = z0 + a.nz * off + (hash(h * 7) - 0.5) * 0.3;
-      const tile = hash(h * 31) < 0.28 ? islandFlower(x, z, hash(h * 37)) : 3;
-      P.bedPlant(x, z, 0.4 + h * 0.1, 0.6 + hash(h * 11) * 0.2, h * 53, tile, h * 6.28);
-    }
-  }
-  return along - l;
+function islandBed(P: Planting, a: { x: number; z: number; nx: number; nz: number }, b: { x: number; z: number }, half: number) {
+  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+  if (hash(Math.floor((mx + mz) / 9) * 4.7 + 0.3) < 0.04) return; // the odd replanting gap
+  // kerb band: one species / colour per island, clipped flat at ~0.45 m
+  P.band(a.x, a.z, b.x, b.z, a.nx, a.nz, 0.22, Math.min(1.15, half - 0.2), 0.45, islandFlower(mx, mz, 0), mx * 3.1 + mz);
+  // behind the railing line: a slightly taller clipped green band
+  if (half >= 3.3) P.band(a.x, a.z, b.x, b.z, a.nx, a.nz, 2.25, Math.min(3.15, half - 0.25), 0.62, 3, mx * 1.7 + mz * 2.9);
 }
 
-/** island bed from a radial scan of the kerb around (cx, cz): kerb band of low flowering shrubs, mid shrubs inside the railing line */
+/** island bed from a radial scan of the kerb around (cx, cz): one clipped kerb band (radial depth is not island width, so no inner band) */
 function plantRadialIsland(P: Planting, o: GreeneryOpts, cx: number, cz: number) {
   const N = 96;
+  const onCar = o.onCarriageway;
+  const kerb: ({ x: number; z: number; ux: number; uz: number; r: number } | null)[] = [];
   for (let k = 0; k < N; k++) {
     const a = (k / N) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
     let r = 0;
     while (r < 25 && !o.onCarriageway(cx + ux * r, cz + uz * r)) r += 0.1;
-    if (r >= 25 || r < 1.0) continue;
-    for (const [d, low] of [[0.5, true], [1.05, true], [2.5, false], [3.3, false]] as const) {
-      const rr = r - d;
-      if (rr < 0.3) break;
-      const x = cx + ux * rr, z = cz + uz * rr;
-      const h = hash(x * 3.7 + z * 1.3 + d);
-      if (o.insideBuilding(x, z, 0.3) || o.avoid.some(([p, q]) => (p - x) ** 2 + (q - z) ** 2 < 1.2)) continue;
-      if (low) {
-        if (hash(Math.floor(k / 5) * 3.3) < 0.15 || h < (d > 0.5 ? 0.2 : 0.08)) continue;
-        P.bedPlant(x, z, 0.34 + h * 0.08, (d > 0.5 ? 0.42 : 0.34) + hash(h * 13) * 0.14, h * 97, h < 0.85 ? islandFlower(x, z, h) : 3, h * 6.28);
-      } else {
-        if (h < 0.35 || k % 2) continue;
-        P.bedPlant(x, z, 0.42 + h * 0.08, 0.6 + hash(h * 11) * 0.2, h * 53, hash(h * 31) < 0.3 ? islandFlower(x, z, h) : 3, h * 6.28);
-      }
+    kerb.push(r >= 25 || r < 1.2 || o.insideBuilding(cx + ux * (r - 0.6), cz + uz * (r - 0.6), 0.3) ? null : { x: cx + ux * r, z: cz + uz * r, ux, uz, r });
+  }
+  for (let k = 0; k < N; k++) {
+    const a = kerb[k], b = kerb[(k + 1) % N];
+    if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > 2.0) continue;
+    // band normal square to the kerb chord (not radial: on a long island the radial direction is
+    // oblique to the kerb and the face cards would stand like louvres), pointing into the island
+    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    let nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+    if (nx * (cx - a.x) + nz * (cz - a.z) < 0) {
+      nx = -nx;
+      nz = -nz;
     }
+    const r = Math.min(a.r, b.r);
+    const sd = (a.x * 0.37 + a.z) * 2.3;
+    // narrow noses: pull the inner edge back until the whole band is on the island
+    const onRoad = (d: number) => [a, b].some((p) => onCar(p.x + nx * d, p.z + nz * d)) || onCar((a.x + b.x) / 2 + nx * d, (a.z + b.z) / 2 + nz * d);
+    let o1 = Math.min(1.35, r - 0.3);
+    while (o1 > 0.85 && onRoad(o1 + 0.1)) o1 -= 0.1;
+    if (o1 <= 0.85 || onRoad(0.5)) continue;
+    P.band(a.x, a.z, b.x, b.z, nx, nz, 0.5, o1, 0.45, islandFlower(a.x, a.z, 0), sd);
   }
 }
 
@@ -744,12 +740,11 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
         P.lawn(a.x, a.z, b.x, b.z, a.nx, a.nz, Math.max(0.05, front), back);
       }
     let along = 0;
-    let islAlong = 0;
     for (let i = 0; i < run.length - 1; i++) {
       const a = run[i], b = run[i + 1];
       if (layered(a) && layered(b)) {
         const half = Math.min(a.clear, b.clear) * 0.5;
-        if (half >= 1.0) islAlong = islandBed(P, a, b, half, islAlong);
+        if (half >= 1.0) islandBed(P, a, b, half);
         continue;
       }
       const w0 = ws[i], w1 = ws[i + 1];

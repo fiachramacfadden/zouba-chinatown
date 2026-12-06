@@ -58,6 +58,10 @@ export interface ShopEntry {
   awningText?: string;
   /** red couplets on a timber front (only where the real place has them) */
   couplets?: boolean;
+  /** where the name is mounted: 'inner' | 'awning' | 'blade' | 'facade', '+'-joined (see RealShopfront) */
+  signMount?: string;
+  /** backlit / neon sign */
+  lit?: boolean;
 }
 
 // Goods atlas tiles
@@ -146,6 +150,8 @@ for (const r of REAL_SHOPFRONTS) {
     awning: r.awning,
     band: r.band,
     awningText: r.awningText,
+    signMount: r.signMount,
+    lit: r.lit,
     tpl: TPL(tplKind),
     real: true,
   });
@@ -1534,7 +1540,14 @@ export interface ShopAtlases {
   goods: THREE.Texture; // 8 x 2 tiles of 256, alpha
   floors: THREE.Texture[];
   details: THREE.Texture; // 16 friezes (2 x 8 of 512x64, top half) + 32 vertical signs (16 x 2 of 64x256, bottom half)
+  blades: THREE.Texture; // BLADE_COLS x bladeRows() tiles of 256 x 128, one per shop with a blade sign (BLADE_TILE)
 }
+
+/** SHOPS index -> tile in the blade-sign atlas (projecting signs perpendicular to the street) */
+export const BLADE_TILE = new Map<number, number>();
+export const BLADE_COLS = 4;
+export const bladeRows = () => Math.max(1, Math.ceil(BLADE_TILE.size / BLADE_COLS));
+SHOPS.forEach((e, i) => { if (e.signMount?.includes('blade')) BLADE_TILE.set(i, BLADE_TILE.size); });
 
 export function buildShopAtlases(): ShopAtlases {
   const A = cv(4096, 2048);
@@ -1561,6 +1574,14 @@ export function buildShopAtlases(): ShopAtlases {
   for (let v = 0; v < VSIGNS.length; v++) paintVSign(Dt.ctx, (v % 16) * 64, 512 + Math.floor(v / 16) * 256, v);
   const goods = tex(G.c);
   goods.premultiplyAlpha = false;
+  const Bl = cv(BLADE_COLS * 256, bladeRows() * 128);
+  for (const [i, t] of BLADE_TILE) {
+    Bl.ctx.save();
+    Bl.ctx.translate((t % BLADE_COLS) * 256, Math.floor(t / BLADE_COLS) * 128);
+    Bl.ctx.scale(0.5, 0.5);
+    paintSign(Bl.ctx, 0, 0, 512, 256, SHOPS[i], i * 5 + 1);
+    Bl.ctx.restore();
+  }
   return {
     shopfront: tex(A.c),
     signs: tex(S.c),
@@ -1568,6 +1589,7 @@ export function buildShopAtlases(): ShopAtlases {
     goods,
     floors: [0, 1, 2, 3].map((k) => tex(floorCanvas(k), true)),
     details: tex(Dt.c),
+    blades: tex(Bl.c),
   };
 }
 

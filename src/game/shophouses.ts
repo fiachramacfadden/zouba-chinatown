@@ -6,7 +6,7 @@ import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
-import { buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { BLADE_COLS, BLADE_TILE, bladeRows, buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -459,6 +459,8 @@ export function buildShophouseLayer(
   // ---- buckets (one per material)
   const shopB = new Bucket();
   const signB = new Bucket();
+  const signLitB = new Bucket(); // backlit / neon boxes
+  const bladeB = new Bucket(); // projecting blade signs (own atlas)
   const upperB = new Bucket();
   const goodsB = new Bucket();
   const floorB = [new Bucket(), new Bucket(), new Bucket(), new Bucket()];
@@ -847,30 +849,62 @@ export function buildShophouseLayer(
           }
         }
 
-        // --- signboard on the fascia
-        if (hasShop && w > 2 && entry.layout !== 'none') {
+        // --- canopy over the five-foot way from Street View: glazed / clay tile pent roof on brackets
+        if (look && (look.canopy === 'green_tile' || look.canopy === 'clay_tile' || look.canopy === 'blue_tile') && w > 1.5) tileCanopy(e, P, s0, s1, look.canopy !== 'clay_tile', useed, look.canopy === 'blue_tile');
+        // --- shop name, mounted where Street View shows it (entry.signMount). Real shophouses carry no name on
+        // the tile canopy, pilaster faces or upper floors: by default it is a board over the doors inside the
+        // five-foot way, or the awning valance where there is an awning; 'facade' boards only where surveyed.
+        let awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : look?.fabric);
+        const mounts = new Set((entry.signMount ?? (awningCol && entry.real ? 'awning' : 'inner')).split('+'));
+        if (mounts.has('awning') && !awningCol && hasShop && entry.real) awningCol = entry.bg;
+        const named = hasShop && w > 2 && entry.layout !== 'none';
+        const [su0, sv0, su1, sv1] = tileUV(signShop % SIGN_COLS, Math.floor(signShop / SIGN_COLS), SIGN_COLS, signRows(), 0.0005);
+        const sB = entry.lit ? signLitB : signB;
+        if (named && (mounts.has('facade') || D === 0 || (mounts.has('inner') && c1 - c0 < 1.2))) {
+          // board on the street face (surveyed facade signs; units without a five-foot way)
           const inset0 = D > 0 ? COL / 2 + 0.12 : 0.25;
           const sw = w - inset0 * 2;
           const sh = Math.min(0.8, (sw / 8) * 1.45);
           const yc = D > 0 ? (BEAM_B + GROUND_H) / 2 : CEIL + 0.22;
           const [g0x, g0z] = P(s0 + inset0, -0.05), [g1x, g1z] = P(s1 - inset0, -0.05);
-          const [u0, v0, u1, v1] = tileUV(signShop % SIGN_COLS, Math.floor(signShop / SIGN_COLS), SIGN_COLS, signRows(), 0.0005);
-          signB.wall(g0x, g0z, g1x, g1z, yc - sh / 2, yc + sh / 2, e.nx, e.nz, [u0, v0, u1, v1]);
-          // board edges
+          sB.wall(g0x, g0z, g1x, g1z, yc - sh / 2, yc + sh / 2, e.nx, e.nz, [su0, sv0, su1, sv1]);
           plasterB.setColor(new THREE.Color(entry.bg).multiplyScalar(0.6));
           plasterB.flat([P(s0 + inset0, 0), P(s1 - inset0, 0), P(s1 - inset0, -0.05), P(s0 + inset0, -0.05)], yc + sh / 2, true);
           plasterB.flat([P(s0 + inset0, 0), P(s1 - inset0, 0), P(s1 - inset0, -0.05), P(s0 + inset0, -0.05)], yc - sh / 2, false);
+        } else if (named && mounts.has('inner')) {
+          // inner fascia: on the recessed shopfront wall above the doors and transom, under the walkway soffit
+          const iw = Math.min(c1 - c0 - 0.4, 4.4);
+          const ih = Math.min(0.5, (iw / 8) * 1.45);
+          // top just under the beam soffit line so the board reads from the street between the columns
+          const sc = (c0 + c1) / 2, yT = BEAM_B - 0.05, yB = yT - ih, t = D - 0.07;
+          const [g0x, g0z] = P(sc - iw / 2, t), [g1x, g1z] = P(sc + iw / 2, t);
+          sB.wall(g0x, g0z, g1x, g1z, yB, yT, e.nx, e.nz, [su0, sv0, su1, sv1]);
+          plasterB.setColor(new THREE.Color(entry.bg).multiplyScalar(0.55));
+          plasterB.flat([P(sc - iw / 2, D), P(sc + iw / 2, D), P(sc + iw / 2, t), P(sc - iw / 2, t)], yB, false);
+          plasterB.wall(...P(sc - iw / 2, D), ...P(sc - iw / 2, t), yB, yT, -e.rx, -e.rz);
+          plasterB.wall(...P(sc + iw / 2, t), ...P(sc + iw / 2, D), yB, yT, e.rx, e.rz);
         }
-
-        // --- canopy over the five-foot way from Street View: glazed / clay tile pent roof on brackets
-        if (look && (look.canopy === 'green_tile' || look.canopy === 'clay_tile' || look.canopy === 'blue_tile') && w > 1.5) tileCanopy(e, P, s0, s1, look.canopy !== 'clay_tile', useed, look.canopy === 'blue_tile');
-        // --- awning / canopy where the real shop has one (colour from Street View)
-        const awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : look?.fabric);
+        const bt = BLADE_TILE.get(signShop);
+        if (named && D > 0 && mounts.has('blade') && bt !== undefined) {
+          // projecting blade sign on the unit's left pilaster, double-sided, perpendicular to the street
+          const [bu0, bv0, bu1, bv1] = tileUV(bt % BLADE_COLS, Math.floor(bt / BLADE_COLS), BLADE_COLS, bladeRows(), 0.002);
+          // hangs clear of an awning's valance when the unit has one
+          const sb = s0 + 0.32, tA = -0.1, tB = -0.95, yT = awningCol ? 2.42 : 2.95, yB = yT - 0.42;
+          const [ax, az] = P(sb, tA), [bx, bz] = P(sb, tB);
+          const ox = e.rx * 0.02, oz = e.rz * 0.02;
+          bladeB.wall(ax + ox, az + oz, bx + ox, bz + oz, yB, yT, e.rx, e.rz, [bu0, bv0, bu1, bv1]);
+          bladeB.wall(ax - ox, az - oz, bx - ox, bz - oz, yB, yT, -e.rx, -e.rz, [bu0, bv0, bu1, bv1]);
+          propB.setColor('#2e2f31');
+          const [mx, mz] = P(sb, (tA + tB) / 2);
+          propB.box(mx, yT, mz, Math.abs(tB - tA) + 0.08, 0.04, 0.035, e.nx, e.nz);
+        }
+        // --- awning / canopy where the real shop has one (colour from Street View); name on the valance if mounted there
         if (hasShop && awningCol && w > 2) {
-          // sloped fabric awning (built as one mesh in shopfrontArt), from just under the signboard
+          // sloped fabric awning (built as one mesh in shopfrontArt), hung from the canopy edge
           const yA = D > 0 ? BEAM_B - 0.06 : CEIL;
           const [a0x, a0z] = P(s0 + 0.12, -0.08), [a1x, a1z] = P(s1 - 0.12, -0.08);
-          queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: entry.awningText ?? look?.awningText ?? undefined, fg: entry.real ? entry.fg : undefined });
+          const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
+          queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined });
         }
 
         // --- upper storeys of this unit
@@ -1986,6 +2020,8 @@ export function buildShophouseLayer(
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
   add(shopB, std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 }), false, false, 'shopfronts');
   add(signB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 }), false, false, 'signs');
+  add(signLitB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55, roughness: 0.4 }), false, false, 'signs-lit');
+  add(bladeB, std({ map: atl.blades, emissiveMap: atl.blades, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22, roughness: 0.5 }), false, false, 'signs-blade');
   add(upperB, plasterize(std({ map: atl.upper, vertexColors: true }), { detail: 0.6, base: 0 }), true, true, 'upper');
   add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));

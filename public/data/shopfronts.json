@@ -24,7 +24,8 @@
    "awningText": "NOX DINE IN THE DARK",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-111.9,167.9": {
   "x": -111.9,
@@ -73,7 +74,8 @@
    "tiles": false
   },
   "lookConfidence": "low",
-  "en": "GASTON"
+  "en": "GASTON",
+  "signMount": "awning"
  },
  "184.3,-193.9": {
   "x": 184.3,
@@ -121,7 +123,8 @@
    "shutter": "#e8dca8",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+inner"
  },
  "241.8,-141.0": {
   "x": 241.8,
@@ -170,7 +173,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "CHING YOON WOOI KWOON"
+  "en": "CHING YOON WOOI KWOON",
+  "signMount": "facade"
  },
  "-153.8,238.7": {
   "x": -153.8,
@@ -195,7 +199,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "86.8,118.5": {
   "x": 86.8,
@@ -221,7 +226,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "179.1,-190.6": {
   "x": 179.1,
@@ -246,7 +252,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "XIAO YA TOU"
+  "en": "XIAO YA TOU",
+  "signMount": "inner"
  },
  "111.6,-91.8": {
   "x": 111.6,
@@ -271,7 +278,8 @@
    "trim": "#dcd8cc",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-74.1,102.2": {
   "x": -74.1,
@@ -319,7 +327,8 @@
   "look": {
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "124.6,-220.0": {
   "x": 124.6,
@@ -347,7 +356,8 @@
    "tiles": false,
    "fabric": "#1e1e1e"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "14.5,125.7": {
   "x": 14.5,
@@ -372,7 +382,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "GRANDPA DURIAN"
+  "en": "GRANDPA DURIAN",
+  "signMount": "facade+inner"
  },
  "-377.7,15.4": {
   "x": -377.7,
@@ -403,7 +414,8 @@
    "trim": "#a8323a",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "-144.9,9.6": {
   "x": -144.9,
@@ -428,7 +440,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-123.8,190.0": {
   "x": -123.8,
@@ -453,7 +466,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "125.1,-100.2": {
   "x": 125.1,
@@ -477,7 +491,8 @@
    "shutter": "#9fb2c8",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "120.4,-97.3": {
   "x": 120.4,
@@ -501,7 +516,8 @@
    "shutter": "#6f9a8e",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-42.7,47.6": {
   "x": -42.7,
@@ -535,7 +551,8 @@
    "canopyColor": "#a8282a",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+awning"
  },
  "-392.2,73.1": {
   "x": -392.2,
@@ -569,7 +586,8 @@
    "canopyColor": "#353433",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-406.9,54.3": {
   "x": -406.9,
@@ -597,7 +615,8 @@
    "tiles": false,
    "fabric": "#7a2a35"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "189.1,-197.4": {
   "x": 189.1,
@@ -682,7 +701,8 @@
    "canopy": "fabric"
   },
   "lookConfidence": "high",
-  "en": "Telok Ayer Coffee Shop"
+  "en": "Telok Ayer Coffee Shop",
+  "signMount": "awning"
  },
  "-104.5,155.0": {
   "x": -104.5,
@@ -708,7 +728,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-63.4,83.6": {
   "x": -63.4,
@@ -735,7 +756,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "113.5,245.1": {
   "x": 113.5,
@@ -762,7 +784,8 @@
    "awningText": "好好吃饭 天天湘上 湘南菜",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+blade"
  },
  "151.4,219.3": {
   "x": 151.4,
@@ -790,7 +813,8 @@
    "awningText": "蜂標燕窩保健",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+facade"
  },
  "131.2,-136.8": {
   "x": 131.2,
@@ -815,7 +839,8 @@
    "trim": "#d6b84e",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade+facade"
  },
  "103.1,-86.5": {
   "x": 103.1,
@@ -870,7 +895,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-261.9,-115.8": {
   "x": -261.9,
@@ -924,7 +950,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "-353.6,84.5": {
   "x": -353.6,
@@ -951,7 +978,8 @@
    "awningText": "1 BOON TAT STREET",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "285.3,-75.3": {
   "x": 285.3,
@@ -977,7 +1005,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "-69.5,11.3": {
   "x": -69.5,
@@ -1003,7 +1032,8 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "-395.2,77.7": {
   "x": -395.2,
@@ -1036,7 +1066,8 @@
    "trim": "#c8b9a8",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-45.4,155.9": {
   "x": -45.4,
@@ -1061,7 +1092,8 @@
    "trim": "#e6e2d7",
    "canopy": "clay_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-361.0,79.9": {
   "x": -361,
@@ -1089,7 +1121,8 @@
    "awningText": "TANDOORI PEARL 5 BOON TAT STREET",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-254.3,-87.8": {
   "x": -254.3,
@@ -1114,7 +1147,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "195.6,-138.5": {
   "x": 195.6,
@@ -1172,7 +1206,8 @@
    "canopyColor": "#2b2b2b",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-289.1,170.2": {
   "x": -289.1,
@@ -1200,7 +1235,8 @@
    "awningText": "MERCI MARCEL",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-8.8,125.4": {
   "x": -8.8,
@@ -1226,7 +1262,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-152.7,132.1": {
   "x": -152.7,
@@ -1251,7 +1288,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+blade",
+  "lit": true
  },
  "-433.5,36.6": {
   "x": -433.5,
@@ -1354,7 +1393,8 @@
    "trim": "#d2a434",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "5.7,120.7": {
   "x": 5.7,
@@ -1380,7 +1420,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-357.3,82.1": {
   "x": -357.3,
@@ -1407,7 +1448,8 @@
    "awningText": "3 BOON TAT STREET",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-105.4,62.7": {
   "x": -105.4,
@@ -1486,7 +1528,8 @@
    "tiles": false,
    "fabric": "#1e4a9a"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-58.0,350.2": {
   "x": -58,
@@ -1511,7 +1554,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "-11.5,315.9": {
   "x": -11.5,
@@ -1536,7 +1580,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "84.0,296.9": {
   "x": 84,
@@ -1561,7 +1606,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade",
+  "lit": true
  },
  "-261.3,-80.3": {
   "x": -261.3,
@@ -1611,7 +1658,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+blade"
  },
  "-94.6,137.8": {
   "x": -94.6,
@@ -1637,7 +1685,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+facade"
  },
  "-137.6,248.4": {
   "x": -137.6,
@@ -1670,7 +1719,8 @@
    "canopyColor": "#3f5e55",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "69.5,107.8": {
   "x": 69.5,
@@ -1712,7 +1762,8 @@
   "poiType": "shop=yes",
   "poiName": "Fiore Dorato",
   "addr": null,
-  "en": "CULT"
+  "en": "CULT",
+  "signMount": "inner"
  },
  "-339.1,273.1": {
   "x": -339.1,
@@ -1737,7 +1788,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "blade"
  },
  "29.5,147.2": {
   "x": 29.5,
@@ -1818,7 +1870,8 @@
    "awningText": "上上签四川小酒馆",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-121.9,69.0": {
   "x": -121.9,
@@ -1866,7 +1919,8 @@
    "shutter": "#e2e6ea",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "-331.6,149.6": {
   "x": -331.6,
@@ -1909,7 +1963,8 @@
   "poiName": "Lee Place Wanton Mee",
   "addr": "68 Smith Street",
   "en": "BEE'S BRAND",
-  "sub": "BIRD'S NEST & HEALTH PRODUCTS"
+  "sub": "BIRD'S NEST & HEALTH PRODUCTS",
+  "signMount": "facade+awning"
  },
  "130.3,-152.5": {
   "x": 130.3,
@@ -1934,7 +1989,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "15.1,139.0": {
   "x": 15.1,
@@ -1986,7 +2042,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "87 Club Street Wine Room"
+  "en": "87 Club Street Wine Room",
+  "signMount": "awning"
  },
  "99.0,-83.9": {
   "x": 99,
@@ -2042,7 +2099,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+facade"
  },
  "-270.9,-44.6": {
   "x": -270.9,
@@ -2092,7 +2150,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "108.7,242.3": {
   "x": 108.7,
@@ -2118,7 +2177,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning+inner"
  },
  "-4.1,128.1": {
   "x": -4.1,
@@ -2144,7 +2204,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "64.3,105.5": {
   "x": 64.3,
@@ -2195,7 +2256,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+blade"
  },
  "220.8,166.5": {
   "x": 220.8,
@@ -2213,7 +2275,8 @@
   "poi": "n3759845200",
   "poiType": "amenity=food_court",
   "poiName": "Tiong Shian Seafood House",
-  "addr": "91 Keong Saik Road"
+  "addr": "91 Keong Saik Road",
+  "signMount": "awning"
  },
  "129.2,-166.4": {
   "x": 129.2,
@@ -2239,7 +2302,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade+facade"
  },
  "146.5,-289.2": {
   "x": 146.5,
@@ -2291,7 +2355,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "115.6,337.3": {
   "x": 115.6,
@@ -2344,7 +2409,8 @@
    "awningText": "JIA LIANG LP GAS Tel: 6250 5287",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-143.9,96.5": {
   "x": -143.9,
@@ -2422,7 +2488,8 @@
    "tiles": false,
    "fabric": "#2a2a2a"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+blade"
  },
  "-137.2,22.4": {
   "x": -137.2,
@@ -2447,7 +2514,8 @@
    "canopy": "green_tile",
    "tiles": true
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-38.3,81.3": {
   "x": -38.3,
@@ -2472,7 +2540,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+blade"
  },
  "-138.3,111.7": {
   "x": -138.3,
@@ -2490,7 +2559,8 @@
   "poi": "n3756879212",
   "poiType": "amenity=restaurant",
   "poiName": "Barrio Chino",
-  "addr": "60 Club Street"
+  "addr": "60 Club Street",
+  "signMount": "awning"
  },
  "88.4,299.5": {
   "x": 88.4,
@@ -2588,7 +2658,8 @@
    "shutter": "#e8dca8",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+inner"
  },
  "243.1,-172.0": {
   "x": 243.1,
@@ -2613,7 +2684,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "10.1,123.2": {
   "x": 10.1,
@@ -2639,7 +2711,8 @@
   },
   "lookConfidence": "medium",
   "en": "WHISKDOM",
-  "cn": "威敦"
+  "cn": "威敦",
+  "signMount": "facade+inner"
  },
  "-69.0,93.4": {
   "x": -69,
@@ -2689,7 +2762,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "118.2,247.9": {
   "x": 118.2,
@@ -2716,7 +2790,8 @@
    "awningText": "Gum Gang Won",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+inner"
  },
  "129.6,-103.0": {
   "x": 129.6,
@@ -2740,7 +2815,8 @@
    "shutter": "#7f6556",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner+facade"
  },
  "335.2,-96.9": {
   "x": 335.2,
@@ -2768,7 +2844,8 @@
    "awningText": "東亞 Tong Ah Eating House",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-66.5,89.0": {
   "x": -66.5,
@@ -2841,7 +2918,8 @@
    "shutter": "#909695",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-131.0,202.6": {
   "x": -131,
@@ -2866,7 +2944,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "239.7,-168.8": {
   "x": 239.7,
@@ -2891,7 +2970,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "130.8,-147.1": {
   "x": 130.8,
@@ -2916,7 +2996,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner"
  },
  "-92.6,-33.6": {
   "x": -92.6,
@@ -2942,7 +3023,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "-155.4,-6.9": {
   "x": -155.4,
@@ -2967,7 +3049,8 @@
    "canopy": "green_tile",
    "tiles": true
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-267.9,-51.8": {
   "x": -267.9,
@@ -3018,7 +3101,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "211.2,-146.4": {
   "x": 211.2,
@@ -3066,7 +3150,8 @@
    "trim": "#e8b89e",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-328.4,-145.1": {
   "x": -328.4,
@@ -3092,7 +3177,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "332.7,-80.6": {
   "x": 332.7,
@@ -3135,7 +3221,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "-141.8,219.4": {
   "x": -141.8,
@@ -3161,7 +3248,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-80.7,291.7": {
   "x": -80.7,
@@ -3188,7 +3276,8 @@
    "awningText": "思味冒菜",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-7.2,318.4": {
   "x": -7.2,
@@ -3213,7 +3302,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "276.8,-116.0": {
   "x": 276.8,
@@ -3240,7 +3330,8 @@
    "awningText": "ESQUINA",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+awning"
  },
  "83.6,-196.2": {
   "x": 83.6,
@@ -3307,7 +3398,8 @@
   "poiName": "Jerry's Barbeque & Grill",
   "addr": "92 Club Street",
   "en": "PICANHAS'",
-  "sub": "Steaks for the people"
+  "sub": "Steaks for the people",
+  "signMount": "facade"
  },
  "-59.8,119.4": {
   "x": -59.8,
@@ -3332,7 +3424,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner+facade"
  },
  "142.4,213.9": {
   "x": 142.4,
@@ -3359,7 +3452,8 @@
    "awningText": "TAM KAH SHARK'S FIN",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "-386.6,64.1": {
   "x": -386.6,
@@ -3393,7 +3487,8 @@
    "canopyColor": "#3f8a72",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "127.4,-205.5": {
   "x": 127.4,
@@ -3444,7 +3539,8 @@
    "shutter": "#8a8f8c",
    "canopy": "green_tile"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "127.0,-210.6": {
   "x": 127,
@@ -3492,7 +3588,8 @@
   "look": {
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-120.9,86.5": {
   "x": -120.9,
@@ -3537,7 +3634,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "317.4,-144.7": {
   "x": 317.4,
@@ -3580,7 +3678,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner"
  },
  "119.6,200.6": {
   "x": 119.6,
@@ -3606,7 +3705,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "247.4,-152.6": {
   "x": 247.4,
@@ -3631,7 +3731,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-79.5,338.1": {
   "x": -79.5,
@@ -3656,7 +3757,8 @@
   },
   "lookConfidence": "medium",
   "en": "Eu Yan Sang",
-  "cn": "余仁生"
+  "cn": "余仁生",
+  "signMount": "inner"
  },
  "-36.3,110.7": {
   "x": -36.3,
@@ -3683,7 +3785,8 @@
    "awningText": "kele",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-137.1,211.6": {
   "x": -137.1,
@@ -3709,7 +3812,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+awning"
  },
  "185.2,-134.0": {
   "x": 185.2,
@@ -3785,7 +3889,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-128.7,198.6": {
   "x": -128.7,
@@ -3810,7 +3915,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "35.7,342.4": {
   "x": 35.7,
@@ -3835,7 +3941,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "75.2,291.7": {
   "x": 75.2,
@@ -3858,7 +3965,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner"
  },
  "-131.5,31.4": {
   "x": -131.5,
@@ -3883,7 +3991,8 @@
    "canopy": "green_tile",
    "tiles": true
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "96.9,187.2": {
   "x": 96.9,
@@ -3970,7 +4079,8 @@
    "canopyColor": "#9c3a50",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-272.6,180.9": {
   "x": -272.6,
@@ -3995,7 +4105,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "138.9,-165.8": {
   "x": 138.9,
@@ -4035,7 +4146,9 @@
   "look": {
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+blade",
+  "lit": true
  },
  "-118.8,181.2": {
   "x": -118.8,
@@ -4078,7 +4191,8 @@
   "poi": "n5855474286",
   "poiType": "amenity=cafe",
   "poiName": "Afterglow by Anglow",
-  "addr": null
+  "addr": null,
+  "signMount": "awning"
  },
  "-63.4,347.3": {
   "x": -63.4,
@@ -4104,7 +4218,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-418.6,115.0": {
   "x": -418.6,
@@ -4131,7 +4246,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "123.7,-233.2": {
   "x": 123.7,
@@ -4156,7 +4272,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner+blade"
  },
  "288.2,-70.7": {
   "x": 288.2,
@@ -4199,7 +4316,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-3.1,192.3": {
   "x": -3.1,
@@ -4224,7 +4342,8 @@
    "canopyColor": "#a8b0a0",
    "canopy": "metal"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-133.0,85.4": {
   "x": -133,
@@ -4252,7 +4371,8 @@
    "tiles": false,
    "fabric": "#2a2c30"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "-78.3,-1.2": {
   "x": -78.3,
@@ -4304,7 +4424,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "165.3,-124.0": {
   "x": 165.3,
@@ -4329,7 +4450,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-70.2,297.6": {
   "x": -70.2,
@@ -4346,7 +4468,8 @@
   "poiType": "shop=bakery",
   "poiName": "Tai Thong Cake Shop",
   "addr": "35 Mosque Street",
-  "cn": "茅台酱香"
+  "cn": "茅台酱香",
+  "signMount": "awning"
  },
  "269.9,153.8": {
   "x": 269.9,
@@ -4374,7 +4497,8 @@
    "awningText": "上上签四川小酒馆",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-395.5,-63.9": {
   "x": -395.5,
@@ -4401,7 +4525,8 @@
    "tiles": false,
    "fabric": "#1a6ab8"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-148.4,-20.5": {
   "x": -148.4,
@@ -4452,7 +4577,8 @@
    "canopyColor": "#3f5e55",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "128.7,206.0": {
   "x": 128.7,
@@ -4477,7 +4603,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "150.9,-173.4": {
   "x": 150.9,
@@ -4551,7 +4678,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "-54.5,110.2": {
   "x": -54.5,
@@ -4577,7 +4705,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "-151.4,234.9": {
   "x": -151.4,
@@ -4603,7 +4732,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "274.2,16.1": {
   "x": 274.2,
@@ -4655,7 +4785,8 @@
    "awningText": "UTU",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "18.6,-301.3": {
   "x": 18.6,
@@ -4706,7 +4837,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade+inner"
  },
  "-278.1,-29.8": {
   "x": -278.1,
@@ -4731,7 +4863,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "321.0,-75.1": {
   "x": 321,
@@ -4784,7 +4917,8 @@
    "awningText": "上上签四川小酒馆",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "1.2,323.3": {
   "x": 1.2,
@@ -4809,7 +4943,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner+blade"
  },
  "-3.1,320.8": {
   "x": -3.1,
@@ -4903,7 +5038,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-12.8,258.0": {
   "x": -12.8,
@@ -4952,7 +5088,8 @@
    "shutter": "#beaf9f",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "-331.6,-71.5": {
   "x": -331.6,
@@ -4982,7 +5119,8 @@
    "shutter": "#7d6c60",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "-354.2,-28.0": {
   "x": -354.2,
@@ -5009,7 +5147,8 @@
    "awningText": "lluvia",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "58.1,-166.0": {
   "x": 58.1,
@@ -5036,7 +5175,8 @@
    "canopy": "fabric",
    "brick": true
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "42.3,203.4": {
   "x": 42.3,
@@ -5113,7 +5253,8 @@
   },
   "lookConfidence": "low",
   "layout": "none",
-  "tables": false
+  "tables": false,
+  "signMount": "awning"
  },
  "-24.4,58.2": {
   "x": -24.4,
@@ -5137,7 +5278,8 @@
    "shutter": "#2f5a3a",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "177.6,261.0": {
   "x": 177.6,
@@ -5207,7 +5349,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade",
+  "lit": true
  },
  "-343.7,103.5": {
   "x": -343.7,
@@ -5233,7 +5377,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "75.4,222.7": {
   "x": 75.4,
@@ -5257,7 +5402,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "205.7,-143.7": {
   "x": 205.7,
@@ -5282,7 +5428,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "44.2,220.0": {
   "x": 44.2,
@@ -5309,7 +5456,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "160.3,225.0": {
   "x": 160.3,
@@ -5327,7 +5475,8 @@
   "poi": "n3756833799",
   "poiType": "amenity=restaurant",
   "poiName": "Yuet Sing Seafood",
-  "addr": "70 Smith Street"
+  "addr": "70 Smith Street",
+  "signMount": "facade+awning"
  },
  "-27.2,62.8": {
   "x": -27.2,
@@ -5358,7 +5507,8 @@
    "trim": "#e0dccb",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-361.1,132.3": {
   "x": -361.1,
@@ -5410,7 +5560,8 @@
    "awningText": "Pilsner Urquell",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+inner"
  },
  "-121.6,22.8": {
   "x": -121.6,
@@ -5439,7 +5590,8 @@
    "awningText": "SEAMLESS",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-275.2,-34.6": {
   "x": -275.2,
@@ -5489,7 +5641,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-351.1,-33.4": {
   "x": -351.1,
@@ -5516,7 +5669,8 @@
    "tiles": false,
    "fabric": "#1e1e1e"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-144.3,223.2": {
   "x": -144.3,
@@ -5542,7 +5696,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "67.1,-278.1": {
   "x": 67.1,
@@ -5609,7 +5764,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "-282.8,163.6": {
   "x": -282.8,
@@ -5637,7 +5793,8 @@
    "awningText": "ROYAL SIAM CUISINE",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "319.8,-69.7": {
   "x": 319.8,
@@ -5689,7 +5846,8 @@
    "tiles": false,
    "fabric": "#2a3a6a"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-336.7,-60.4": {
   "x": -336.7,
@@ -5772,7 +5930,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-307.3,138.8": {
   "x": -307.3,
@@ -5799,7 +5958,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "85.9,-182.0": {
   "x": 85.9,
@@ -5824,7 +5984,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "FLOWER PIG 360"
+  "en": "FLOWER PIG 360",
+  "signMount": "blade+inner"
  },
  "-357.1,-126.2": {
   "x": -357.1,
@@ -5851,7 +6012,8 @@
    "tiles": false,
    "fabric": "#3a3e42"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "15.6,-280.0": {
   "x": 15.6,
@@ -5876,7 +6038,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade"
  },
  "-68.3,133.2": {
   "x": -68.3,
@@ -5902,7 +6065,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-41.5,-334.7": {
   "x": -41.5,
@@ -5927,7 +6091,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner+blade"
  },
  "76.9,309.9": {
   "x": 76.9,
@@ -5945,7 +6110,8 @@
   "poi": "n12244063106",
   "poiType": "amenity=restaurant",
   "poiName": "Si Chuan Restaurant",
-  "addr": "72 Pagoda Street"
+  "addr": "72 Pagoda Street",
+  "signMount": "blade"
  },
  "-178.1,167.5": {
   "x": -178.1,
@@ -5969,7 +6135,8 @@
    "shutter": "#7d7f81",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "-333.6,153.1": {
   "x": -333.6,
@@ -6011,7 +6178,9 @@
   "poiType": "amenity=restaurant",
   "poiName": "Jang Won Korean Restaurant Pte Ltd",
   "addr": "44 Pagoda Street",
-  "en": "MONEY CHANGE"
+  "en": "MONEY CHANGE",
+  "signMount": "facade",
+  "lit": true
  },
  "-215.4,163.0": {
   "x": -215.4,
@@ -6062,7 +6231,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "306.6,-19.8": {
   "x": 306.6,
@@ -6088,7 +6258,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "-143.8,119.7": {
   "x": -143.8,
@@ -6105,7 +6276,8 @@
   "poiType": "shop=beauty",
   "poiName": "Lee Na Young",
   "addr": "Club Street",
-  "en": "MAZZO"
+  "en": "MAZZO",
+  "signMount": "awning+blade"
  },
  "-238.1,168.8": {
   "x": -238.1,
@@ -6130,7 +6302,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-121.3,185.6": {
   "x": -121.3,
@@ -6156,7 +6329,8 @@
   },
   "lookConfidence": "high",
   "en": "KTV",
-  "cn": "新起点"
+  "cn": "新起点",
+  "signMount": "facade+inner"
  },
  "103.8,323.8": {
   "x": 103.8,
@@ -6174,7 +6348,9 @@
   "poi": "n12244063104",
   "poiType": "shop=erotic",
   "poiName": "Casanova",
-  "addr": "82 Pagoda Street"
+  "addr": "82 Pagoda Street",
+  "signMount": "blade+facade",
+  "lit": true
  },
  "-327.8,80.0": {
   "x": -327.8,
@@ -6225,7 +6401,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "171.7,268.9": {
   "x": 171.7,
@@ -6292,7 +6469,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-340.2,-150.3": {
   "x": -340.2,
@@ -6317,7 +6495,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+blade",
+  "lit": true
  },
  "227.8,-156.4": {
   "x": 227.8,
@@ -6342,7 +6522,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-92.3,133.8": {
   "x": -92.3,
@@ -6368,7 +6549,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+facade"
  },
  "-177.3,144.3": {
   "x": -177.3,
@@ -6394,7 +6576,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "131.1,-141.6": {
   "x": 131.1,
@@ -6418,7 +6601,8 @@
    "shutter": "#8c97a8",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-118.7,218.2": {
   "x": -118.7,
@@ -6440,7 +6624,8 @@
   "look": {
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+blade"
  },
  "72.6,307.4": {
   "x": 72.6,
@@ -6600,7 +6785,8 @@
    "tiles": false,
    "fabric": "#3a3e42"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "325.1,-212.0": {
   "x": 325.1,
@@ -6626,7 +6812,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-306.9,-120.7": {
   "x": -306.9,
@@ -6654,7 +6841,8 @@
    "tiles": false,
    "fabric": "#1e2428"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-96.4,282.8": {
   "x": -96.4,
@@ -6679,7 +6867,8 @@
    "canopyColor": "#9a3040",
    "canopy": "metal"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-124.4,91.6": {
   "x": -124.4,
@@ -6697,7 +6886,8 @@
   "poi": "n3759058313",
   "poiType": "shop=clothes",
   "poiName": "My-thology",
-  "addr": "88 Club Street"
+  "addr": "88 Club Street",
+  "signMount": "blade"
  },
  "84.5,-191.2": {
   "x": 84.5,
@@ -6747,7 +6937,8 @@
   },
   "lookConfidence": "medium",
   "en": "BOCHINCHE",
-  "sub": "ARGENTINE STEAKHOUSE & BAR"
+  "sub": "ARGENTINE STEAKHOUSE & BAR",
+  "signMount": "facade"
  },
  "-245.0,-78.9": {
   "x": -245,
@@ -6771,7 +6962,8 @@
   "awning": "#1F5A3C",
   "tables": false,
   "seen": "interior only: textured limewash walls, framed prints, green slat sign board 'CUDITO presents… cocktails'",
-  "osm": "Dapper Coffee"
+  "osm": "Dapper Coffee",
+  "signMount": "inner"
  },
  "-226.8,166.1": {
   "x": -226.8,
@@ -6796,7 +6988,8 @@
   },
   "lookConfidence": "low",
   "en": "PALACE THERAPY",
-  "sub": "BODY MASSAGE · FOOT REFLEXOLOGY"
+  "sub": "BODY MASSAGE · FOOT REFLEXOLOGY",
+  "signMount": "inner"
  },
  "-170.3,136.7": {
   "x": -170.3,
@@ -6820,7 +7013,8 @@
    "shutter": "#343920",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "2.4,385.0": {
   "x": 2.4,
@@ -6844,7 +7038,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "SPRING COURT"
+  "en": "SPRING COURT",
+  "signMount": "awning+blade"
  },
  "17.2,274.9": {
   "x": 17.2,
@@ -6869,7 +7064,8 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-349.5,148.4": {
   "x": -349.5,
@@ -6919,7 +7115,8 @@
    "canopyColor": "#239a86",
    "canopy": "metal"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "194.7,-279.3": {
   "x": 194.7,
@@ -6947,7 +7144,8 @@
    "awningText": "L'Entrecôte",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning+blade"
  },
  "174.6,265.1": {
   "x": 174.6,
@@ -7009,7 +7207,8 @@
   "poi": "n9671017623",
   "poiType": "amenity=cafe",
   "poiName": "Gong He Guan",
-  "addr": "28 Upper Cross Street"
+  "addr": "28 Upper Cross Street",
+  "signMount": "inner+blade"
  },
  "248.1,-32.1": {
   "x": 248.1,
@@ -7032,7 +7231,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+blade"
  },
  "68.2,232.4": {
   "x": 68.2,
@@ -7132,7 +7332,8 @@
    "canopyColor": "#a8a8a0",
    "canopy": "fabric"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "82.6,-201.3": {
   "x": 82.6,
@@ -7183,7 +7384,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "334.7,-91.3": {
   "x": 334.7,
@@ -7210,7 +7412,8 @@
    "awningText": "東亞 Tong Ah Eating House",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "2.5,-281.1": {
   "x": 2.5,
@@ -7259,7 +7462,8 @@
    "shutter": "#403b32",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-55.4,68.0": {
   "x": -55.4,
@@ -7283,7 +7487,8 @@
    "shutter": "#5a5040",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+awning"
  },
  "138.9,-273.9": {
   "x": 138.9,
@@ -7310,7 +7515,8 @@
    "tiles": false,
    "fabric": "#a8703c"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "267.8,-206.2": {
   "x": 267.8,
@@ -7410,7 +7616,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-299.0,194.1": {
   "x": -299,
@@ -7443,7 +7650,8 @@
    "canopyColor": "#3e3c3a",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-322.6,70.5": {
   "x": -322.6,
@@ -7469,7 +7677,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+blade"
  },
  "-392.2,-69.3": {
   "x": -392.2,
@@ -7518,7 +7727,8 @@
    "canopyColor": "#3a6cc0",
    "canopy": "metal"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-171.7,270.6": {
   "x": -171.7,
@@ -7543,7 +7753,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "81.6,-206.5": {
   "x": 81.6,
@@ -7568,7 +7779,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-297.5,-102.8": {
   "x": -297.5,
@@ -7600,7 +7812,8 @@
    "shutter": "#a48d79",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "148.3,-294.0": {
   "x": 148.3,
@@ -7674,7 +7887,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-309.6,-115.0": {
   "x": -309.6,
@@ -7699,7 +7913,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner+blade"
  },
  "301.3,-212.1": {
   "x": 301.3,
@@ -7725,7 +7940,9 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade+inner",
+  "lit": true
  },
  "258.1,-164.6": {
   "x": 258.1,
@@ -7750,7 +7967,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+blade"
  },
  "-339.6,-55.0": {
   "x": -339.6,
@@ -7780,7 +7998,9 @@
    "shutter": "#4f5263",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade",
+  "lit": true
  },
  "137.2,-301.2": {
   "x": 137.2,
@@ -7808,7 +8028,8 @@
    "tiles": false,
    "fabric": "#222222"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "83.8,-272.2": {
   "x": 83.8,
@@ -7833,7 +8054,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "74.7,-297.6": {
   "x": 74.7,
@@ -7858,7 +8080,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "-323.2,-87.6": {
   "x": -323.2,
@@ -7891,7 +8114,8 @@
    "trim": "#8a6670",
    "canopy": "clay_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "174.1,-187.4": {
   "x": 174.1,
@@ -7917,7 +8141,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "74.0,385.0": {
   "x": 74,
@@ -7942,7 +8167,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-128.3,36.5": {
   "x": -128.3,
@@ -7969,7 +8195,8 @@
    "awningText": "Les Bouchons",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-289.0,185.2": {
   "x": -289,
@@ -8002,7 +8229,8 @@
    "canopyColor": "#8fa9a6",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-318.2,-63.0": {
   "x": -318.2,
@@ -8060,7 +8288,8 @@
    "awningText": "27 TANJONG PAGAR ROAD",
    "brick": true
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "123.9,-270.3": {
   "x": 123.9,
@@ -8085,7 +8314,8 @@
   },
   "lookConfidence": "high",
   "en": "BEAU MONDE DE SINGAPORE",
-  "sub": "Whisky Bar"
+  "sub": "Whisky Bar",
+  "signMount": "awning"
  },
  "-295.7,-107.7": {
   "x": -295.7,
@@ -8110,7 +8340,8 @@
    "trim": "#e0e4e6",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-12.0,376.6": {
   "x": -12,
@@ -8137,7 +8368,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-363.9,-115.8": {
   "x": -363.9,
@@ -8195,7 +8427,8 @@
    "trim": "#9a7a48",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "57.7,402.8": {
   "x": 57.7,
@@ -8275,7 +8508,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-103.8,-67.3": {
   "x": -103.8,
@@ -8318,7 +8552,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "123.1,-242.3": {
   "x": 123.1,
@@ -8343,7 +8578,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade",
+  "lit": true
  },
  "235.9,-164.7": {
   "x": 235.9,
@@ -8368,7 +8605,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "142.6,-309.6": {
   "x": 142.6,
@@ -8392,7 +8630,8 @@
    "shutter": "#8c8f87",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner"
  },
  "260.7,-198.6": {
   "x": 260.7,
@@ -8442,7 +8681,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+inner"
  },
  "-370.2,-105.4": {
   "x": -370.2,
@@ -8469,7 +8709,8 @@
    "tiles": false,
    "fabric": "#2e7a5a"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "124.3,-224.4": {
   "x": 124.3,
@@ -8497,7 +8738,8 @@
    "tiles": false,
    "fabric": "#1e1e1e"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "336.9,-107.8": {
   "x": 336.9,
@@ -8525,7 +8767,8 @@
    "awningText": "Tilly's · IRISH BAR & GRILL · TILLY'S x BUTCHER BOY",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "81.2,-264.0": {
   "x": 81.2,
@@ -8550,7 +8793,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-328.2,-55.2": {
   "x": -328.2,
@@ -8637,7 +8881,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "326.0,-107.7": {
   "x": 326,
@@ -8664,7 +8909,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "304.9,-216.0": {
   "x": 304.9,
@@ -8694,7 +8940,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "-65.4,128.5": {
   "x": -65.4,
@@ -8719,7 +8966,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+awning"
  },
  "233.0,-135.7": {
   "x": 233,
@@ -8772,7 +9020,8 @@
   },
   "lookConfidence": "high",
   "en": "KULTO",
-  "sub": "Spanish Restaurant"
+  "sub": "Spanish Restaurant",
+  "signMount": "awning"
  },
  "-251.2,-62.0": {
   "x": -251.2,
@@ -8796,7 +9045,8 @@
    "shutter": "#e0e0dc",
    "canopy": "green_tile"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner"
  },
  "-169.3,266.7": {
   "x": -169.3,
@@ -8821,7 +9071,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "122.7,-246.8": {
   "x": 122.7,
@@ -8871,7 +9122,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade"
  },
  "77.0,-122.8": {
   "x": 77,
@@ -8903,7 +9155,8 @@
    "canopyColor": "#4f729b",
    "canopy": "fabric"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "79.9,-239.2": {
   "x": 79.9,
@@ -8929,7 +9182,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "-367.1,-110.7": {
   "x": -367.1,
@@ -8953,7 +9207,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "MIZNON"
+  "en": "MIZNON",
+  "signMount": "facade+inner"
  },
  "-360.7,-121.1": {
   "x": -360.7,
@@ -8997,7 +9252,8 @@
   "poiType": "amenity=restaurant",
   "poiName": "Lai Huat Signatures",
   "addr": null,
-  "en": "Lai Huat"
+  "en": "Lai Huat",
+  "signMount": "inner+blade"
  },
  "323.5,-35.1": {
   "x": 323.5,
@@ -9073,7 +9329,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade+inner"
  },
  "-440.8,17.9": {
   "x": -440.8,
@@ -9098,7 +9355,8 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "318.0,-60.9": {
   "x": 318,
@@ -9124,7 +9382,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-304.2,-127.1": {
   "x": -304.2,
@@ -9150,7 +9409,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "110.5,195.3": {
   "x": 110.5,
@@ -9174,7 +9434,8 @@
    "shutter": "#e8e8e8",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner+blade"
  },
  "153.6,-330.8": {
   "x": 153.6,
@@ -9217,7 +9478,8 @@
   "poi": "n9801185118",
   "poiType": "tourism=hostel",
   "poiName": "The Bohemian Chic Hostel",
-  "addr": null
+  "addr": null,
+  "signMount": "facade"
  },
  "310.9,3.4": {
   "x": 310.9,
@@ -9269,7 +9531,8 @@
   "lookConfidence": "high",
   "layout": "none",
   "awning": "#c41e3a",
-  "tables": false
+  "tables": false,
+  "signMount": "inner"
  },
  "17.3,-290.0": {
   "x": 17.3,
@@ -9295,7 +9558,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade"
  },
  "-317.7,-98.3": {
   "x": -317.7,
@@ -9328,7 +9592,8 @@
    "trim": "#2f4a9a",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+blade"
  },
  "99.5,321.0": {
   "x": 99.5,
@@ -9354,7 +9619,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "96.6,-310.2": {
   "x": 96.6,
@@ -9379,7 +9645,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "250.7,-27.2": {
   "x": 250.7,
@@ -9422,7 +9689,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "122.0,-255.7": {
   "x": 122,
@@ -9450,7 +9718,8 @@
    "tiles": false,
    "fabric": "#2e7d5a"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "157.4,-339.1": {
   "x": 157.4,
@@ -9500,7 +9769,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-149.8,127.7": {
   "x": -149.8,
@@ -9526,7 +9796,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "20.0,-371.3": {
   "x": 20,
@@ -9552,7 +9823,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-243.3,-84.4": {
   "x": -243.3,
@@ -9572,7 +9844,8 @@
   "confidence": "low",
   "seen": "hanging white/terracotta NATIVE sign under arched five-foot way, ochre wall, panelled wooden door",
   "osm": "Nouri",
-  "en": "NOURI"
+  "en": "NOURI",
+  "signMount": "inner"
  },
  "78.3,-133.0": {
   "x": 78.3,
@@ -9597,7 +9870,8 @@
    "canopyColor": "#2f5f9a",
    "canopy": "metal"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "88.9,-356.3": {
   "x": 88.9,
@@ -9622,7 +9896,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "339.9,-145.9": {
   "x": 339.9,
@@ -9647,7 +9922,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "160.2,-318.9": {
   "x": 160.2,
@@ -9698,7 +9974,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "23.5,-328.3": {
   "x": 23.5,
@@ -9749,7 +10026,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "cn": "食叁妖"
+  "cn": "食叁妖",
+  "signMount": "awning+blade"
  },
  "110.6,-347.8": {
   "x": 110.6,
@@ -9776,7 +10054,8 @@
    "tiles": false,
    "fabric": "#4a4440"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-42.6,-345.6": {
   "x": -42.6,
@@ -9801,7 +10080,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "70.9,-286.9": {
   "x": 70.9,
@@ -9826,7 +10106,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "OBBa BBQ Jjajang"
+  "en": "OBBa BBQ Jjajang",
+  "signMount": "facade+inner"
  },
  "82.3,-268.0": {
   "x": 82.3,
@@ -9851,7 +10132,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+inner"
  },
  "-301.0,-97.9": {
   "x": -301,
@@ -9882,7 +10164,8 @@
    "shutter": "#5e5446",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-333.1,-44.9": {
   "x": -333.1,
@@ -9914,7 +10197,8 @@
    "shutter": "#4a3e34",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-303.6,-92.5": {
   "x": -303.6,
@@ -9944,7 +10228,8 @@
    "shutter": "#3e4446",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-278.1,171.9": {
   "x": -278.1,
@@ -9969,7 +10254,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-99.7,146.7": {
   "x": -99.7,
@@ -9996,7 +10282,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "259.1,166.4": {
   "x": 259.1,
@@ -10022,7 +10309,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "21.6,257.4": {
   "x": 21.6,
@@ -10065,7 +10353,8 @@
   },
   "lookConfidence": "high",
   "en": "CHENGDU",
-  "cn": "成都"
+  "cn": "成都",
+  "signMount": "facade+blade"
  },
  "17.6,-295.5": {
   "x": 17.6,
@@ -10116,7 +10405,8 @@
    "trim": "#f0f0ec",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "59.9,-193.5": {
   "x": 59.9,
@@ -10145,7 +10435,8 @@
    "brick": true,
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "137.2,259.1": {
   "x": 137.2,
@@ -10172,7 +10463,8 @@
    "awningText": "Traditional Desserts",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-308.8,46.4": {
   "x": -308.8,
@@ -10199,7 +10491,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "89.4,-299.0": {
   "x": 89.4,
@@ -10277,7 +10570,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "48.8,276.1": {
   "x": 48.8,
@@ -10319,7 +10613,8 @@
   "confidence": "low",
   "seen": "interior only: yellow textured walls, bentwood chairs, framed posters (looks like the same venue as Cudito next door)",
   "osm": "K-Tower",
-  "en": "FURA"
+  "en": "FURA",
+  "signMount": "inner"
  },
  "-306.2,-87.2": {
   "x": -306.2,
@@ -10351,7 +10646,8 @@
    "shutter": "#b0a48c",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-97.6,55.4": {
   "x": -97.6,
@@ -10378,7 +10674,8 @@
    "tiles": false,
    "fabric": "#2a5aa8"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "86.5,-280.7": {
   "x": 86.5,
@@ -10431,7 +10728,8 @@
    "tiles": false,
    "fabric": "#3a3a3a"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "339.8,-173.5": {
   "x": 339.8,
@@ -10457,7 +10755,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "24.1,-333.2": {
   "x": 24.1,
@@ -10529,7 +10828,8 @@
   "poi": "n3759797732",
   "poiType": "shop=beauty",
   "poiName": "Miss Korean Hair & Nail",
-  "addr": "59 Tanjong Pagar Road"
+  "addr": "59 Tanjong Pagar Road",
+  "signMount": "facade"
  },
  "339.2,-184.9": {
   "x": 339.2,
@@ -10553,7 +10853,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "COACH"
+  "en": "COACH",
+  "signMount": "facade"
  },
  "108.9,-343.4": {
   "x": 108.9,
@@ -10580,7 +10881,8 @@
    "awningText": "CHUG CHUG",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-134.7,203.2": {
   "x": -134.7,
@@ -10631,7 +10933,8 @@
    "canopyColor": "#1a5cb0",
    "canopy": "metal"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade"
  },
  "99.4,-318.0": {
   "x": 99.4,
@@ -10732,7 +11035,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "98.0,-314.2": {
   "x": 98,
@@ -10782,7 +11086,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "90.0,-289.1": {
   "x": 90,
@@ -10808,7 +11113,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "275.7,-313.2": {
   "x": 275.7,
@@ -10885,7 +11191,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-2.4,382.2": {
   "x": -2.4,
@@ -10910,7 +11217,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade+blade"
  },
  "72.7,-292.1": {
   "x": 72.7,
@@ -10938,7 +11246,8 @@
    "awningText": "THE FEATHER BLADE / PROPER STEAKS · PROPER COCKTAILS",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "95.2,-306.0": {
   "x": 95.2,
@@ -11039,7 +11348,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "GO! K-JJAJANG & BBQ"
+  "en": "GO! K-JJAJANG & BBQ",
+  "signMount": "inner"
  },
  "231.7,-160.3": {
   "x": 231.7,
@@ -11064,7 +11374,9 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner",
+  "lit": true
  },
  "155.3,-334.8": {
   "x": 155.3,
@@ -11088,7 +11400,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "ROUTINE"
+  "en": "ROUTINE",
+  "signMount": "inner"
  },
  "-142.6,-33.7": {
   "x": -142.6,
@@ -11131,7 +11444,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "OLIVIA"
+  "en": "OLIVIA",
+  "signMount": "inner"
  },
  "-101.0,325.9": {
   "x": -101,
@@ -11156,7 +11470,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "27.2,-349.2": {
   "x": 27.2,
@@ -11199,7 +11514,8 @@
   "poi": "w172904455",
   "poiType": "amenity=restaurant",
   "poiName": "Ajoomma Korean Charcoal BBQ",
-  "addr": "4 Gemmill Lane"
+  "addr": "4 Gemmill Lane",
+  "signMount": "blade"
  },
  "-255.9,-49.9": {
   "x": -255.9,
@@ -11227,7 +11543,8 @@
    "tiles": false,
    "fabric": "#8c2a38"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning+inner"
  },
  "122.4,-266.6": {
   "x": 122.4,
@@ -11252,7 +11569,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "-148.9,231.1": {
   "x": -148.9,
@@ -11278,7 +11596,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade",
+  "lit": true
  },
  "-79.3,111.3": {
   "x": -79.3,
@@ -11304,7 +11624,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-77.5,219.8": {
   "x": -77.5,
@@ -11385,7 +11706,8 @@
    "trim": "#53585e",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "83.4,-327.1": {
   "x": 83.4,
@@ -11412,7 +11734,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner+facade"
  },
  "100.7,-321.9": {
   "x": 100.7,
@@ -11513,7 +11836,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-345.4,-44.0": {
   "x": -345.4,
@@ -11563,7 +11887,8 @@
    "canopyColor": "#e8e8e8",
    "canopy": "metal"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "106.3,347.4": {
   "x": 106.3,
@@ -11591,7 +11916,8 @@
    "awningText": "LIM CHEE GUAN",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+blade"
  },
  "76.7,-303.1": {
   "x": 76.7,
@@ -11617,7 +11943,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "57.3,-161.8": {
   "x": 57.3,
@@ -11669,7 +11996,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "83.2,-165.8": {
   "x": 83.2,
@@ -11738,7 +12066,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-90.3,332.0": {
   "x": -90.3,
@@ -11763,7 +12092,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner"
  },
  "29.3,-360.8": {
   "x": 29.3,
@@ -11788,7 +12118,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-124.2,72.5": {
   "x": -124.2,
@@ -11863,7 +12194,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "149.4,-322.4": {
   "x": 149.4,
@@ -11887,7 +12219,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "BOOK BAR"
+  "en": "BOOK BAR",
+  "signMount": "facade"
  },
  "-66.2,16.0": {
   "x": -66.2,
@@ -11936,7 +12269,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "DURAVIT"
+  "en": "DURAVIT",
+  "signMount": "inner+blade"
  },
  "30.4,-366.3": {
   "x": 30.4,
@@ -12010,7 +12344,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-342.5,-49.5": {
   "x": -342.5,
@@ -12060,7 +12395,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "273.0,-317.2": {
   "x": 273,
@@ -12111,7 +12447,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-17.5,240.1": {
   "x": -17.5,
@@ -12168,7 +12505,8 @@
    "shutter": "#9fb0bb",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "267.7,-325.2": {
   "x": 267.7,
@@ -12193,7 +12531,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "-83.3,-9.8": {
   "x": -83.3,
@@ -12219,7 +12558,8 @@
   },
   "lookConfidence": "high",
   "en": "LYNA VIET",
-  "sub": "Massage & Spa"
+  "sub": "Massage & Spa",
+  "signMount": "inner+facade"
  },
  "-295.6,-123.3": {
   "x": -295.6,
@@ -12269,7 +12609,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+inner"
  },
  "-173.4,67.9": {
   "x": -173.4,
@@ -12320,7 +12661,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "306.9,-41.6": {
   "x": 306.9,
@@ -12345,7 +12687,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "en": "BUTTERNUT TREE"
+  "en": "BUTTERNUT TREE",
+  "signMount": "facade"
  },
  "85.8,-338.7": {
   "x": 85.8,
@@ -12369,7 +12712,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "OBBA JJAJANG"
+  "en": "OBBA JJAJANG",
+  "signMount": "facade+inner"
  },
  "21.8,-317.7": {
   "x": 21.8,
@@ -12394,7 +12738,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner+blade"
  },
  "105.3,-334.1": {
   "x": 105.3,
@@ -12593,7 +12938,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "217.3,-149.6": {
   "x": 217.3,
@@ -12619,7 +12965,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "223.0,-153.0": {
   "x": 223,
@@ -12644,7 +12991,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-146.7,227.1": {
   "x": -146.7,
@@ -12696,7 +13044,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "128.8,-188.8": {
   "x": 128.8,
@@ -12714,7 +13063,8 @@
   "poi": "n10277273712",
   "poiType": "office=company",
   "poiName": "Imkov Shipping Agency",
-  "addr": null
+  "addr": null,
+  "signMount": "inner"
  },
  "236.5,182.1": {
   "x": 236.5,
@@ -12742,7 +13092,8 @@
    "awningText": "UNION ENERGY GROUP 6333 5555",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "62.0,283.9": {
   "x": 62,
@@ -12789,7 +13140,8 @@
   "look": {
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-330.6,-50.2": {
   "x": -330.6,
@@ -12898,7 +13250,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "265.3,-328.9": {
   "x": 265.3,
@@ -12951,7 +13304,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "en": "TODAMGOL"
+  "en": "TODAMGOL",
+  "signMount": "inner"
  },
  "32.1,355.3": {
   "x": 32.1,
@@ -12979,7 +13333,8 @@
   },
   "lookConfidence": "high",
   "en": "HOTEL 1900",
-  "sub": "SINGAPORE"
+  "sub": "SINGAPORE",
+  "signMount": "awning+blade"
  },
  "-272.5,-13.4": {
   "x": -272.5,
@@ -13030,7 +13385,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "257.2,-194.9": {
   "x": 257.2,
@@ -13055,7 +13411,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-30.8,163.9": {
   "x": -30.8,
@@ -13081,7 +13438,8 @@
    "canopyColor": "#2f5fc0",
    "canopy": "metal"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning+inner"
  },
  "-220.1,351.8": {
   "x": -220.1,
@@ -13107,7 +13465,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-363.2,140.7": {
   "x": -363.2,
@@ -13159,7 +13518,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade+blade"
  },
  "301.5,-71.2": {
   "x": 301.5,
@@ -13211,7 +13571,8 @@
    "tiles": false,
    "fabric": "#2a2a2a"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-116.2,33.2": {
   "x": -116.2,
@@ -13262,7 +13623,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "13.1,-333.7": {
   "x": 13.1,
@@ -13323,7 +13685,8 @@
   "poi": "n12244063108",
   "poiType": "shop=gift",
   "poiName": "Giftmaster Souvenirs",
-  "addr": "66 Pagoda Street"
+  "addr": "66 Pagoda Street",
+  "signMount": "facade"
  },
  "259.5,-337.7": {
   "x": 259.5,
@@ -13349,7 +13712,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "63.3,215.1": {
   "x": 63.3,
@@ -13375,7 +13739,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "-32.1,100.6": {
   "x": -32.1,
@@ -13407,7 +13772,8 @@
    "canopyColor": "#584846",
    "canopy": "metal"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-237.9,381.5": {
   "x": -237.9,
@@ -13456,7 +13822,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "280.7,-305.5": {
   "x": 280.7,
@@ -13482,7 +13849,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "256.7,-341.7": {
   "x": 256.7,
@@ -13507,7 +13875,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-82.2,116.2": {
   "x": -82.2,
@@ -13533,7 +13902,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "inner+facade"
  },
  "27.7,133.1": {
   "x": 27.7,
@@ -13584,7 +13954,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner+blade"
  },
  "324.5,-96.8": {
   "x": 324.5,
@@ -13601,7 +13972,9 @@
   "poiType": "amenity=restaurant",
   "poiName": "Pasta Inc",
   "addr": null,
-  "en": "7-ELEVEN"
+  "en": "7-ELEVEN",
+  "signMount": "facade",
+  "lit": true
  },
  "-45.2,51.7": {
   "x": -45.2,
@@ -13631,7 +14004,8 @@
    "shutter": "#e0e0dc",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade+blade"
  },
  "153.3,-304.0": {
   "x": 153.3,
@@ -13656,7 +14030,8 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-134.3,2.0": {
   "x": -134.3,
@@ -13762,7 +14137,8 @@
    "brick": true,
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-138.6,244.8": {
   "x": -138.6,
@@ -13787,7 +14163,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-127.7,12.7": {
   "x": -127.7,
@@ -13815,7 +14192,8 @@
    "front": "door",
    "tiles": true
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "341.7,-151.5": {
   "x": 341.7,
@@ -13867,7 +14245,8 @@
    "trim": "#f4eee6",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "blade"
  },
  "-255.8,-83.3": {
   "x": -255.8,
@@ -13916,7 +14295,8 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "facade"
  },
  "-124.6,17.8": {
   "x": -124.6,
@@ -14003,7 +14383,8 @@
   "poi": "n11472827655",
   "poiType": "shop=books",
   "poiName": "Book Bar",
-  "addr": "57 Duxton Road"
+  "addr": "57 Duxton Road",
+  "signMount": "blade"
  },
  "-72.8,6.8": {
   "x": -72.8,
@@ -14083,7 +14464,8 @@
    "canopyColor": "#a9a8a2",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-292.8,188.7": {
   "x": -292.8,
@@ -14113,7 +14495,8 @@
    "canopyColor": "#8fa9a6",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "-260.5,178.1": {
   "x": -260.5,
@@ -14142,7 +14525,8 @@
    "canopyColor": "#2f6a4e",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-264.3,181.2": {
   "x": -264.3,
@@ -14168,7 +14552,8 @@
    "shutter": "#343c48",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-268.7,182.9": {
   "x": -268.7,
@@ -14224,7 +14609,8 @@
    "trim": "#53585e",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-408.7,70.0": {
   "x": -408.7,
@@ -14285,7 +14671,8 @@
    "canopyColor": "#1f5a4a",
    "canopy": "fabric"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "-389.4,36.2": {
   "x": -389.4,
@@ -14344,7 +14731,8 @@
    "shutter": "#b0303a",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-409.7,98.9": {
   "x": -409.7,
@@ -14399,7 +14787,8 @@
    "trim": "#c9b54a",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-399.0,82.2": {
   "x": -399,
@@ -14429,7 +14818,8 @@
    "canopyColor": "#9c3a3a",
    "canopy": "fabric"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-333.8,-65.8": {
   "x": -333.8,
@@ -14457,7 +14847,8 @@
    "trim": "#e8eef4",
    "canopy": "green_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-328.7,-76.9": {
   "x": -328.7,
@@ -14486,7 +14877,8 @@
    "shutter": "#a8988c",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-320.5,-92.8": {
   "x": -320.5,
@@ -14515,7 +14907,8 @@
    "trim": "#8a6670",
    "canopy": "clay_tile"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-312.3,-109.4": {
   "x": -312.3,
@@ -14543,7 +14936,8 @@
    "trim": "#c9c3b8",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "-315.7,-67.7": {
   "x": -315.7,
@@ -14626,7 +15020,8 @@
    "trim": "#525256",
    "canopy": "green_tile"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "-285.7,182.4": {
   "x": -285.7,
@@ -14653,7 +15048,8 @@
   "lookConfidence": "low",
   "layout": "none",
   "awning": "#8fa9a6",
-  "tables": true
+  "tables": true,
+  "signMount": "awning"
  },
  "-47.8,55.8": {
   "x": -47.8,
@@ -14680,7 +15076,8 @@
    "shutter": "#dfe1e4",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "-38.7,242.1": {
   "x": -38.7,
@@ -14708,7 +15105,8 @@
    "trim": "#cfcfcc",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "blade"
  },
  "-33.0,245.3": {
   "x": -33,
@@ -14736,7 +15134,8 @@
    "trim": "#cfcfcc",
    "canopy": "none"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "blade"
  },
  "-2.8,244.7": {
   "x": -2.8,
@@ -14793,7 +15192,8 @@
    "trim": "#cac8c3",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-42.6,94.5": {
   "x": -42.6,
@@ -14822,7 +15222,8 @@
    "canopyColor": "#8a2a2e",
    "canopy": "metal"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner+facade"
  },
  "-37.4,97.5": {
   "x": -37.4,
@@ -14846,7 +15247,8 @@
   },
   "lookConfidence": "high",
   "en": "NANYANG OLD COFFEE",
-  "cn": "南洋老咖啡"
+  "cn": "南洋老咖啡",
+  "signMount": "facade+inner"
  },
  "-26.9,103.7": {
   "x": -26.9,
@@ -14874,7 +15276,8 @@
    "canopyColor": "#584846",
    "canopy": "metal"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-69.9,141.6": {
   "x": -69.9,
@@ -15055,7 +15458,8 @@
    "canopyColor": "#68696a",
    "canopy": "metal"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "46.4,196.0": {
   "x": 46.4,
@@ -15085,7 +15489,8 @@
    "canopyColor": "#68696a",
    "canopy": "metal"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "awning"
  },
  "90.5,-78.6": {
   "x": 90.5,
@@ -15140,7 +15545,8 @@
    "trim": "#c8bca6",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "233.5,139.9": {
   "x": 233.5,
@@ -15168,7 +15574,8 @@
    "trim": "#c8bca6",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "inner"
  },
  "236.0,136.0": {
   "x": 236,
@@ -15225,7 +15632,8 @@
    "trim": "#5a6472",
    "canopy": "none"
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "signMount": "facade"
  },
  "73.1,-108.3": {
   "x": 73.1,
@@ -15253,7 +15661,8 @@
    "trim": "#f0f0ec",
    "canopy": "green_tile"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "74.1,-113.8": {
   "x": 74.1,
@@ -15280,7 +15689,8 @@
    "canopyColor": "#6e6a5c",
    "canopy": "metal"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "74.8,-118.5": {
   "x": 74.8,
@@ -15309,7 +15719,8 @@
    "canopyColor": "#5c7666",
    "canopy": "fabric"
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "signMount": "awning"
  },
  "-159.7,291.6": {
   "x": -159.7,
@@ -15356,7 +15767,8 @@
    "shutter": "#3c3f44",
    "trim": "#c9ccca"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-400.4,39.7": {
   "x": -400.4,
@@ -15378,7 +15790,8 @@
    "shutter": "#3c3f44",
    "trim": "#c9ccca"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "-404.8,37.1": {
   "x": -404.8,
@@ -15400,7 +15813,8 @@
    "shutter": "#3c3f44",
    "trim": "#c9ccca"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "160.3,-121.5": {
   "x": 160.3,
@@ -15419,7 +15833,8 @@
    "trim": "#f4eee6",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-169.4,82.1": {
   "x": -169.4,
@@ -15443,7 +15858,8 @@
    "front": "door",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "inner"
  },
  "-116.4,176.9": {
   "x": -116.4,
@@ -15466,7 +15882,8 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "237.3,-52.3": {
   "x": 237.3,
@@ -15489,7 +15906,8 @@
    "canopy": "none",
    "front": "door"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "facade"
  },
  "232.7,-55.3": {
   "x": 232.7,
@@ -15533,7 +15951,8 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "57.7,194.3": {
   "x": 57.7,
@@ -15557,7 +15976,8 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "signMount": "awning"
  },
  "28.1,246.7": {
   "x": 28.1,
@@ -15572,7 +15992,8 @@
   "awning": "#4a3426",
   "en": "HAI XIAN LAO",
   "font": "serif",
-  "manual": "QA V027: Hai Xian Lao, timber-roofed dining deck in front"
+  "manual": "QA V027: Hai Xian Lao, timber-roofed dining deck in front",
+  "signMount": "facade"
  },
  "107.3,-89.1": {
   "x": 107.3,
@@ -15781,7 +16202,8 @@
   "en": "BOON TONG KEE",
   "bg": "#c8161d",
   "fg": "#f2c94c",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "inner"
  },
  "-48.4,103.9": {
   "x": -48.4,
@@ -15930,7 +16352,9 @@
   "cn": "名家",
   "bg": "#1f1f1f",
   "fg": "#e02020",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade",
+  "lit": true
  },
  "51.6,-143.3": {
   "x": 51.6,
@@ -15968,7 +16392,8 @@
   "en": "FIZ",
   "bg": "#c0272d",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "55.3,-151.3": {
   "x": 55.3,
@@ -16111,7 +16536,8 @@
   "cn": "锅港式米线",
   "bg": "#c8232c",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "inner"
  },
  "-127.4,309.9": {
   "x": -127.4,
@@ -17971,7 +18397,8 @@
   "en": "생활맥주",
   "bg": "#1A1A1A",
   "fg": "#FFFFFF",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "-288.2,-125.6": {
   "x": -288.2,
@@ -18114,7 +18541,8 @@
   "en": "JERMYN STREET",
   "bg": "#F2EFE8",
   "fg": "#1E1E1E",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade"
  },
  "-272.9,-39.9": {
   "x": -272.9,
@@ -18614,7 +19042,8 @@
   "en": "TRUEFITT & HILL",
   "bg": "#1f3a6b",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "awning+blade"
  },
  "-139.3,17.9": {
   "x": -139.3,
@@ -18686,7 +19115,8 @@
   "cn": "李氏書室",
   "bg": "#f2efe8",
   "fg": "#1a1a1a",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade+inner"
  },
  "-149.9,1.4": {
   "x": -149.9,
@@ -18975,7 +19405,8 @@
   "bg": "#1f5a45",
   "fg": "#ffffff",
   "font": "serif",
-  "sub": "OPEN-FLAMED PIZZAS & PRODUCE"
+  "sub": "OPEN-FLAMED PIZZAS & PRODUCE",
+  "signMount": "awning"
  },
  "-382.5,62.9": {
   "x": -382.5,
@@ -18999,7 +19430,8 @@
   "bg": "#1f5a45",
   "fg": "#ffffff",
   "font": "serif",
-  "sub": "OPEN-FLAMED PIZZAS & PRODUCE"
+  "sub": "OPEN-FLAMED PIZZAS & PRODUCE",
+  "signMount": "awning"
  },
  "-319.6,-289.5": {
   "x": -319.6,
@@ -19552,7 +19984,8 @@
   "en": "CENZO",
   "bg": "#7a1f35",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning+blade"
  },
  "52.1,-229.1": {
   "x": 52.1,
@@ -19575,7 +20008,8 @@
   "en": "FIVE OARS",
   "bg": "#c0202a",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "awning"
  },
  "42.1,-230.5": {
   "x": 42.1,
@@ -20331,7 +20765,8 @@
   "en": "KATSUMATA",
   "bg": "#3a2a30",
   "fg": "#e8e8e8",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade"
  },
  "135.2,-296.8": {
   "x": 135.2,
@@ -20404,7 +20839,8 @@
   "cn": "隆中堂",
   "bg": "#d9b98a",
   "fg": "#b0202a",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner+blade"
  },
  "123.4,-237.8": {
   "x": 123.4,
@@ -20654,7 +21090,8 @@
   "en": "BASE",
   "bg": "#c8ccc4",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade"
  },
  "-280.5,167.6": {
   "x": -280.5,
@@ -20695,7 +21132,8 @@
   "en": "LUKE'S",
   "bg": "#1f5aa8",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "-297.6,146.0": {
   "x": -297.6,
@@ -20717,7 +21155,8 @@
   "en": "GUCCIO RISTORANTE",
   "bg": "#4a4a4e",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "-354.1,145.8": {
   "x": -354.1,
@@ -21483,7 +21922,8 @@
   "en": "salud",
   "bg": "#2a2a2a",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade"
  },
  "255.0,109.4": {
   "x": 255,
@@ -21822,7 +22262,8 @@
   "bg": "#8a8d90",
   "fg": "#ffffff",
   "font": "serif",
-  "sub": "BY BISTRO BOSTON"
+  "sub": "BY BISTRO BOSTON",
+  "signMount": "awning"
  },
  "328.8,-134.6": {
   "x": 328.8,
@@ -21940,7 +22381,8 @@
   "en": "1929",
   "bg": "#e8e8e6",
   "fg": "#2f3540",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade"
  },
  "308.3,-25.0": {
   "x": 308.3,
@@ -22292,7 +22734,8 @@
   "cn": "海洋咖喱鱼头",
   "bg": "#e8e4dc",
   "fg": "#c0392b",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade"
  },
  "-309.9,-134.7": {
   "x": -309.9,
@@ -22352,7 +22795,9 @@
   "en": "7-ELEVEn",
   "bg": "#ffffff",
   "fg": "#008061",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner+facade",
+  "lit": true
  },
  "-189.9,173.9": {
   "x": -189.9,
@@ -22527,7 +22972,8 @@
   "bg": "#c0272d",
   "fg": "#ffffff",
   "font": "sans",
-  "sub": "CHOCOLATE · COFFEE · GELATO"
+  "sub": "CHOCOLATE · COFFEE · GELATO",
+  "signMount": "facade+awning"
  },
  "-174.8,180.1": {
   "x": -174.8,
@@ -22600,7 +23046,8 @@
   "en": "THE VAULT MASTER Fine Dining",
   "bg": "#1e1e1e",
   "fg": "#d8d8d8",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "inner"
  },
  "-21.8,310.0": {
   "x": -21.8,
@@ -22621,7 +23068,8 @@
   "cn": "家家跷脚牛肉",
   "bg": "#f3ece0",
   "fg": "#c0282d",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade+blade"
  },
  "5.4,325.7": {
   "x": 5.4,
@@ -22790,7 +23238,8 @@
   "cn": "川味人家",
   "bg": "#8a1f2a",
   "fg": "#f2d08a",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning+facade"
  },
  "60.1,357.4": {
   "x": 60.1,
@@ -23007,7 +23456,8 @@
   "cn": "童言童語",
   "bg": "#e8e6e2",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner"
  },
  "265.2,-172.4": {
   "x": 265.2,
@@ -23374,7 +23824,8 @@
   "en": "HOTPOT & BBQ BUFFET",
   "bg": "#ffffff",
   "fg": "#1f3a8a",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "inner+blade"
  },
  "86.9,313.3": {
   "x": 86.9,
@@ -23445,7 +23896,9 @@
   "en": "SG Gift Shop",
   "bg": "#3a2f8f",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade+blade",
+  "lit": true
  },
  "9.0,270.3": {
   "x": 9,
@@ -23468,7 +23921,8 @@
   "en": "TERRA Cafe",
   "bg": "#3a2a24",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade+blade"
  },
  "-43.8,-329.3": {
   "x": -43.8,
@@ -23589,7 +24043,8 @@
   "en": "The Silk & Porcelain House",
   "bg": "#ffffff",
   "fg": "#3a5a8a",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade"
  },
  "50.4,145.9": {
   "x": 50.4,
@@ -23644,7 +24099,8 @@
   "cn": "星巴克",
   "bg": "#ffffff",
   "fg": "#333333",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade+blade"
  },
  "137.8,211.3": {
   "x": 137.8,
@@ -23912,7 +24368,8 @@
   "cn": "南洋老咖啡",
   "bg": "#2b2b2b",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "awning"
  },
  "-51.9,105.3": {
   "x": -51.9,
@@ -23967,7 +24424,8 @@
   "en": "HAPPY HARRY'S TAILORS",
   "bg": "#f2d21b",
   "fg": "#c0272d",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade+blade"
  },
  "-135.9,240.4": {
   "x": -135.9,
@@ -24086,7 +24544,8 @@
   "en": "SING GOLDSMITHS",
   "bg": "#8b1a1a",
   "fg": "#e8c66a",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner"
  },
  "-165.1,259.4": {
   "x": -165.1,
@@ -24224,7 +24683,8 @@
   "en": "HERITAGE COLLECTION ON CHINATOWN",
   "bg": "#2b2b2b",
   "fg": "#ffffff",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "facade+blade"
  },
  "-114.5,172.3": {
   "x": -114.5,
@@ -24612,7 +25072,8 @@
   "en": "NEW HARBOUR cafe",
   "bg": "#2b2b2b",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "77.2,-260.4": {
   "x": 77.2,
@@ -24713,7 +25174,8 @@
   "en": "꽃돼지360 FLOWER PIG 360",
   "bg": "#1f6a3a",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "blade+inner"
  },
  "102.2,-326.0": {
   "x": 102.2,
@@ -24733,7 +25195,8 @@
   "cn": "陽太郎",
   "bg": "#ffffff",
   "fg": "#2b2b2b",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "blade"
  },
  "91.0,-303.0": {
   "x": 91,
@@ -24801,7 +25264,8 @@
   "en": "Noodle Star",
   "bg": "#2b2b2b",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade"
  },
  "78.8,-309.0": {
   "x": 78.8,
@@ -24928,7 +25392,8 @@
   "en": "THE OYSTER BANK",
   "bg": "#c0272d",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "58.7,-220.9": {
   "x": 58.7,
@@ -24973,7 +25438,8 @@
   "bg": "#a3182a",
   "fg": "#ffffff",
   "font": "sans",
-  "sub": "COFFEE ROASTERS"
+  "sub": "COFFEE ROASTERS",
+  "signMount": "awning"
  },
  "59.8,-199.3": {
   "x": 59.8,
@@ -25401,7 +25867,8 @@
   "bg": "#eeeaf0",
   "fg": "#8b1a2b",
   "font": "sans",
-  "sub": "LINEN MANUFACTURE"
+  "sub": "LINEN MANUFACTURE",
+  "signMount": "inner"
  },
  "-6.6,177.2": {
   "x": -6.6,
@@ -25459,7 +25926,8 @@
   "cn": "劉再成",
   "bg": "#1a1a1a",
   "fg": "#e0b84a",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner"
  },
  "7.9,185.1": {
   "x": 7.9,
@@ -25482,7 +25950,8 @@
   "cn": "劉再成",
   "bg": "#1a1a1a",
   "fg": "#e0b84a",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner"
  },
  "52.8,209.3": {
   "x": 52.8,
@@ -25577,7 +26046,8 @@
   "bg": "#ffffff",
   "fg": "#1a1a1a",
   "font": "serif",
-  "sub": "Northern Jiangsu Cuisine"
+  "sub": "Northern Jiangsu Cuisine",
+  "signMount": "facade+awning"
  },
  "99.2,236.7": {
   "x": 99.2,
@@ -25599,7 +26069,8 @@
   "bg": "#2b2b2b",
   "fg": "#ffffff",
   "font": "sans",
-  "sub": "PUB"
+  "sub": "PUB",
+  "signMount": "facade"
  },
  "104.0,239.5": {
   "x": 104,
@@ -25638,7 +26109,8 @@
   "cn": "蜀乡坊",
   "bg": "#8b1a2b",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning+blade"
  },
  "127.7,253.5": {
   "x": 127.7,
@@ -25831,7 +26303,8 @@
   "cn": "豆花鱼庄",
   "bg": "#c8232c",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade+awning"
  },
  "11.6,201.0": {
   "x": 11.6,
@@ -25884,7 +26357,8 @@
   "bg": "#ffffff",
   "fg": "#d71920",
   "font": "serif",
-  "sub": "东北菜 · 川菜 · BBQ"
+  "sub": "东北菜 · 川菜 · BBQ",
+  "signMount": "facade"
  },
  "-8.1,189.5": {
   "x": -8.1,
@@ -26474,7 +26948,8 @@
   "en": "SPICE TABLE",
   "bg": "#F4F1EA",
   "fg": "#B8282A",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade"
  },
  "-359.7,262.6": {
   "x": -359.7,
@@ -27250,7 +27725,8 @@
   "en": "GU·UM",
   "bg": "#8e1b2c",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "312.6,-1.7": {
   "x": 312.6,
@@ -27482,7 +27958,8 @@
   "en": "Jang Won Korean Restaurant",
   "bg": "#f2efe8",
   "fg": "#2a2a2a",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "facade"
  },
  "-49.3,309.5": {
   "x": -49.3,
@@ -27536,7 +28013,8 @@
   "cn": "思味小串串",
   "bg": "#8e1f2a",
   "fg": "#ffffff",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "awning"
  },
  "-273.2,367.2": {
   "x": -273.2,
@@ -27568,7 +28046,8 @@
   "en": "PASTARIA ABATE",
   "bg": "#f0ece0",
   "fg": "#2a4a2a",
-  "font": "serif"
+  "font": "serif",
+  "signMount": "inner+blade"
  },
  "285.5,135.5": {
   "x": 285.5,
@@ -27816,7 +28295,8 @@
   "cn": "寶源貿易有限公司",
   "bg": "#3a2418",
   "fg": "#e8d9b0",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner"
  },
  "38.6,203.8": {
   "x": 38.6,
@@ -27872,7 +28352,8 @@
   "bg": "#c0392b",
   "fg": "#ffffff",
   "font": "sans",
-  "sub": "CHINESE MEDICAL HALL"
+  "sub": "CHINESE MEDICAL HALL",
+  "signMount": "inner"
  },
  "119.0,262.4": {
   "x": 119,
@@ -27951,7 +28432,8 @@
   "en": "NESUTO",
   "bg": "#f2f0ea",
   "fg": "#6b6b6b",
-  "font": "sans"
+  "font": "sans",
+  "signMount": "inner"
  },
  "19.1,-365.9": {
   "x": 19.1,
@@ -27996,7 +28478,8 @@
   "bg": "#2b2b2b",
   "fg": "#ffffff",
   "font": "sans",
-  "src": "sv"
+  "src": "sv",
+  "signMount": "awning"
  },
  "53.8,407.7": {
   "x": 53.8,
@@ -28009,7 +28492,8 @@
   "bg": "#ffffff",
   "fg": "#e2231a",
   "font": "sans",
-  "src": "sv"
+  "src": "sv",
+  "signMount": "facade+inner"
  },
  "49.9,294.0": {
   "x": 49.9,
@@ -28022,7 +28506,9 @@
   "bg": "#2b2f7a",
   "fg": "#ffffff",
   "font": "sans",
-  "src": "sv"
+  "src": "sv",
+  "signMount": "facade",
+  "lit": true
  },
  "289.9,-89.5": {
   "x": 289.9,
@@ -28035,7 +28521,8 @@
   "bg": "#2b2b2b",
   "fg": "#ffffff",
   "font": "serif",
-  "src": "sv"
+  "src": "sv",
+  "signMount": "awning"
  },
  "12.1,390.3": {
   "x": 12.1,
@@ -28049,6 +28536,7 @@
   "fg": "#1a1a1a",
   "font": "sans",
   "sub": "HOTEL",
-  "src": "sv"
+  "src": "sv",
+  "signMount": "inner"
  }
 }

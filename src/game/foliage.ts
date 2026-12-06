@@ -462,6 +462,86 @@ export function bedClump(x: number, y: number, z: number, r: number, h: number, 
   return g;
 }
 
+/**
+ * Clipped municipal bed band (NParks style) along one kerb segment a->b: a continuous band from
+ * offset o0 to o1 along the normal n, even height h, flat top with softly rounded shoulders and a
+ * crisp face. Leaf cards (flowerbed_atlas `tile`) shell a dark core box so the band reads closed.
+ */
+export function clippedBandSeg(
+  ax: number, az: number, bx: number, bz: number, nx: number, nz: number,
+  o0: number, o1: number, y0: number, h: number, tile: number, seed: number
+): { cards: THREE.BufferGeometry; core: THREE.BufferGeometry } | null {
+  const len = Math.hypot(bx - ax, bz - az);
+  if (len < 0.05 || o1 - o0 < 0.3) return null;
+  const tx = (bx - ax) / len, tz = (bz - az) / len;
+  const at = (s: number, o: number) => [ax + tx * s + nx * o, az + tz * s + nz * o] as const;
+  const parts: THREE.BufferGeometry[] = [];
+  const ox = (tile % 2) * 0.5, oy = 0.5 - Math.floor(tile / 2) * 0.5;
+  // quad from a PlaneGeometry already placed; normal/shade per vertex
+  const finish = (g: THREE.BufferGeometry, up: number) => {
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, ox + uv.getX(i) * 0.5, oy + uv.getY(i) * 0.5);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const nor = g.attributes.normal as THREE.BufferAttribute;
+    const col = new Float32Array(pos.count * 3);
+    const n = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      n.fromBufferAttribute(nor, i);
+      n.y = Math.abs(n.y) * 1.0 + up;
+      n.normalize();
+      nor.setXYZ(i, n.x, n.y, n.z);
+      const k = 0.62 + 0.45 * THREE.MathUtils.clamp((pos.getY(i) - y0) / h, 0, 1);
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(g.index ? g.toNonIndexed() : g);
+  };
+  const yawN = Math.atan2(nx, nz); // plane +Z faces along n after rotateY(yawN)
+  const STEP = 0.26;
+  let k = 0;
+  for (let s = STEP * 0.5; s < len + 0.05; s += STEP, k++) {
+    const j = hash(seed + k * 1.31);
+    // faces: kerb side (-n) and inner side (+n), slightly scalloped
+    for (const [o, dir] of [[o0, -1], [o0 + 0.09, -1], [o1, 1], [o1 - 0.09, 1]] as const) {
+      // the tile's bare stems (bottom ~30%) go below ground so the face is all leaves
+      const fh = (h + 0.04) / 0.7;
+      const g = new THREE.PlaneGeometry(0.6, fh);
+      g.translate(0, fh * 0.2, 0);
+      g.rotateY(yawN + (dir < 0 ? Math.PI : 0) + (j - 0.5) * 0.35);
+      const [x, z] = at(s + (j - 0.5) * 0.08 + (o === o0 || o === o1 ? 0 : STEP * 0.5), o + dir * (0.02 + j * 0.03));
+      g.translate(x, y0, z);
+      finish(g, 0.15);
+    }
+    // top: flat cards, the outer ones tilted down for rounded shoulders
+    const across = Math.max(2, Math.round((o1 - o0) / 0.3));
+    for (let c = 0; c <= across; c++) {
+      const jj = hash(seed * 1.7 + k * 3.3 + c * 7.1);
+      const o = o0 + 0.06 + ((o1 - o0 - 0.12) * c) / across;
+      const edge = c === 0 ? -1 : c === across ? 1 : 0;
+      const g = new THREE.PlaneGeometry(0.72, 0.72);
+      g.rotateX(-Math.PI / 2);
+      g.rotateY(jj * Math.PI * 2);
+      if (edge) {
+        // tilt about the band tangent so the shoulder card leans out over its face
+        const lean = Math.sign(-tz * nx + tx * nz) || 1;
+        g.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(tx, 0, tz), edge * lean * 0.55));
+      }
+      const [x, z] = at(s + (jj - 0.5) * 0.1, o + edge * 0.02);
+      g.translate(x, y0 + h - (edge ? 0.05 : 0) + (jj - 0.5) * 0.025, z);
+      finish(g, 0.9);
+    }
+  }
+  const cards = mergeGeometries(parts, false)!;
+  parts.forEach((p) => p.dispose());
+  // core stops short of the segment ends so a band's open end shows leaves, not the box
+  const core = new THREE.BoxGeometry(o1 - o0 - 0.2, h - 0.06, Math.max(0.1, len - 0.3)).toNonIndexed();
+  core.deleteAttribute('uv');
+  core.rotateY(Math.atan2(tx, tz));
+  const [cx, cz] = at(len / 2, (o0 + o1) / 2);
+  core.translate(cx, y0 + (h - 0.06) / 2, cz);
+  return { cards, core };
+}
+
 // ---------------------------------------------------------------- palms
 
 let palmMats: { frond: THREE.MeshStandardMaterial; trunk: THREE.MeshStandardMaterial; shaft: THREE.MeshStandardMaterial } | null = null;
