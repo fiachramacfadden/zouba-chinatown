@@ -6,6 +6,7 @@ import { buildFoodStreetFurniture } from './foodStreet';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
 import { buildLtaPaint, type LtaRoadData } from './ltaRoadPaint';
+import { inRing, type KerbIsland } from './kerbIslands';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
 // kerbs, precast drain covers, tactile paving, zebra & signalised crossings.
@@ -804,8 +805,8 @@ export function buildStreetscape(
   /** surveyed LTA signal posts, beacons and bollards are placed by ltaFurniture.ts instead:
    *  crossings with a surveyed signal or beacon nearby get no guessed poles */
   ltaFurn?: { signalNear: (x: number, z: number) => boolean },
-  /** LTA kerb islands the fitted carriageways run over: cut back out of the carriageway */
-  islands: [number, number][][] = []
+  /** LTA kerb islands the fitted carriageways run over: cut back out of the carriageway and kerbed */
+  islands: KerbIsland[] = []
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
@@ -876,7 +877,7 @@ export function buildStreetscape(
   if (islands.length) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000';
-    for (const ring of islands) {
+    for (const { ring } of islands) {
       ctx.beginPath();
       ctx.moveTo(toPx(ring[0][0]), toPx(ring[0][1]));
       for (let i = 1; i < ring.length; i++) ctx.lineTo(toPx(ring[i][0]), toPx(ring[i][1]));
@@ -996,6 +997,8 @@ export function buildStreetscape(
     }
   };
   const kerbRuns: { x: number; z: number; nx: number; nz: number; dx: number; dz: number; major: boolean; w: number }[] = [];
+  /** kerb face midpoints of the road kerbs, so an island's own kerb is not laid twice */
+  const roadKerbAt: [number, number][] = [];
   for (const r of carRoads) {
     // kerb-fitted roads carry their width per vertex: the kerb follows that smooth edge, and the
     // piece's constant mask edge lies under the stone (kerbFit.ts)
@@ -1040,9 +1043,56 @@ export function buildStreetscape(
         pushQuad(kB, [c0[0], KERB_TOP, c0[1]], [c1[0], KERB_TOP, c1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [0, 1, 0], u0, u1, 0.55, 1.0);
         // back face down to the footpath (1.5 cm lip)
         pushQuad(kB, [o0[0], PAVE_Y - 0.01, o0[1]], [o1[0], PAVE_Y - 0.01, o1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [mnx, 0, mnz], u0, u1, 0.95, 1.0);
+        roadKerbAt.push([(i0[0] + i1[0]) / 2, (i0[1] + i1[1]) / 2]);
         if (i % 9 === 4) kerbRuns.push({ x: mx, z: mz, nx: mnx, nz: mnz, dx: pts[i + 1][0] - pts[i][0], dz: pts[i + 1][1] - pts[i][1], major, w: hw * 2 });
       }
       cum += seg;
+    }
+  }
+  // the restored kerb islands: LTA black-and-white kerb round the loop wherever no road kerb
+  // already runs along it (a median's sides are its carriageways' own kerbs); on the narrow
+  // dividers the two kerb tops meet over the island
+  if (islands.length) {
+    const near = new Map<number, [number, number][]>();
+    const cell = (x: number, z: number) => (Math.floor(x / 2) + 8192) * 16384 + Math.floor(z / 2) + 8192;
+    for (const p of roadKerbAt) {
+      const k = cell(p[0], p[1]);
+      const a = near.get(k);
+      if (a) a.push(p);
+      else near.set(k, [p]);
+    }
+    const kerbed = (x: number, z: number) => {
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (const [px, pz] of near.get(cell(x + i * 2, z + j * 2)) ?? []) if ((px - x) ** 2 + (pz - z) ** 2 < 0.5 * 0.5) return true;
+      return false;
+    };
+    for (const isl of islands) {
+      const ring = isl.ring;
+      const kw = Math.max(0.12, Math.min(kerbW, isl.w / 2 - 0.01));
+      let cum = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (seg < 0.02) continue;
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        let nx = (b[1] - a[1]) / seg, nz = -(b[0] - a[0]) / seg;
+        if (!inRing(ring, mx - nx * 0.05, mz - nz * 0.05)) {
+          nx = -nx;
+          nz = -nz;
+        }
+        // (n points out of the island, onto the road)
+        const u0 = cum, u1 = cum + seg;
+        cum += seg;
+        if (kerbed(mx, mz)) continue;
+        const lo = ROAD_Y - 0.02, hi = KERB_TOP - 0.03;
+        const at = (p: [number, number], d: number) => [p[0] - nx * d, p[1] - nz * d];
+        const c0 = at(a, 0.03), c1 = at(b, 0.03), o0 = at(a, kw), o1 = at(b, kw);
+        pushQuad(kerbBW, [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], hi, b[1]], [a[0], hi, a[1]], [nx, 0, nz], u0, u1, 0.0, 0.45);
+        pushQuad(kerbBW, [a[0], hi, a[1]], [b[0], hi, b[1]], [c1[0], KERB_TOP, c1[1]], [c0[0], KERB_TOP, c0[1]], [nx * 0.7, 0.7, nz * 0.7], u0, u1, 0.45, 0.55);
+        pushQuad(kerbBW, [c0[0], KERB_TOP, c0[1]], [c1[0], KERB_TOP, c1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [0, 1, 0], u0, u1, 0.55, 1.0);
+        pushQuad(kerbBW, [o0[0], PAVE_Y - 0.01, o0[1]], [o1[0], PAVE_Y - 0.01, o1[1]], [o1[0], KERB_TOP, o1[1]], [o0[0], KERB_TOP, o0[1]], [-nx, 0, -nz], u0, u1, 0.95, 1.0);
+      }
     }
   }
   const kerbTex = repTex(kerbCanvas());

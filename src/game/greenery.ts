@@ -5,6 +5,7 @@ import { weatherGrass, weatherKerb } from './roadSurface';
 import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 import { surveyCovers } from './surveyTrees';
+import { inRing, insetRing, ringEdgeDist, type KerbIsland } from './kerbIslands';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
 // Relic Temple forecourt, Sri Mariamman, Masjid Jamae. Axis-aligned bounds, padded at use.
@@ -49,7 +50,7 @@ export interface GreeneryOpts {
    * LTA kerb islands (closed kerb lines) that the fitted carriageways had paved over and that are
    * cut out of the carriageway (streetscape.ts): planted along their length like the medians
    */
-  islands?: [number, number][][];
+  islands?: KerbIsland[];
 }
 
 export interface GreeneryResult {
@@ -128,9 +129,10 @@ interface MedianSample {
 /**
  * Bed samples along a surveyed kerb island: sliced square to its long axis every metre, the bed
  * filling the kerb-to-kerb width. Stretches already planted from the road pairs, and the wide
- * paved island ends (over 5 m), are left as they are.
+ * paved island ends (over isl.maxBed, 5 m by default), are left as they are.
  */
-function islandStrips(poly: [number, number][], o: GreeneryOpts, taken: [number, number][], strips: MedianSample[][]) {
+function islandStrips(isl: KerbIsland, o: GreeneryOpts, taken: [number, number][], strips: MedianSample[][]) {
+  const poly = isl.ring;
   const n = poly.length;
   if (n < 4) return;
   let cx = 0, cz = 0;
@@ -160,7 +162,7 @@ function islandStrips(poly: [number, number][], o: GreeneryOpts, taken: [number,
     const w = v1 - v0, vm = (v0 + v1) / 2;
     const x = cx + tx * u + nx * vm, z = cz + tz * u + nz * vm;
     const near = taken.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < Math.max(1.2, w / 2 + 0.6) ** 2);
-    if (!(w >= 1.0 && w <= 5) || near || Math.hypot(x, z) > o.radius || o.insideBuilding(x, z, 0.3)) {
+    if (!(w >= 1.0 && w <= isl.maxBed) || near || Math.hypot(x, z) > o.radius || o.insideBuilding(x, z, 0.3)) {
       flush();
       continue;
     }
@@ -252,7 +254,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
     flush();
     for (const st of strips) for (const p of st) taken.push([p.x, p.z]);
   }
-  for (const isl of o.islands ?? []) islandStrips(isl, o, taken, strips);
+  for (const isl of o.islands ?? []) if (isl.bed === 'median') islandStrips(isl, o, taken, strips);
   if (!strips.length) return;
 
   const kerbTex = islandKerbTexture();
@@ -572,6 +574,68 @@ class Planting {
       }
     }
   }
+}
+
+/**
+ * Lawn and shrub-bed kerb islands, filled kerb to kerb inside their LTA kerb line (the kerb itself
+ * is streetscape.ts's): a worn grass lawn (Telok Ayer St slip-road island, Street View heading
+ * 297) or dense clipped municipal shrubs on dark soil (Maxwell Rd / Peck Seah St, heading 24).
+ * The surveyed trees in them come from surveyTrees.ts.
+ */
+function buildIslandBeds(scene: THREE.Scene, islands: KerbIsland[]) {
+  const beds = islands.filter((i) => i.bed === 'lawn' || i.bed === 'shrubs');
+  if (!beds.length) return;
+  const plant = new Planting();
+  const lawnPos: number[] = [], lawnCol: number[] = [], soilPos: number[] = [];
+  for (const isl of beds) {
+    // inside the kerb stones (0.3 m tops; less on a narrow island)
+    const contour = insetRing(isl.ring, Math.min(0.28, isl.w / 2 - 0.05)).map(([x, z]) => new THREE.Vector2(x, z));
+    const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    const lawn = isl.bed === 'lawn';
+    const y = PAVE_Y + (lawn ? 0.006 : 0.01);
+    for (const t of tris)
+      for (const k of t) {
+        const { x, y: z } = contour[k];
+        if (lawn) {
+          const n = hash(Math.floor(x / 2.3) * 3.1 + Math.floor(z / 2.3) * 7.7);
+          lawnPos.push(x, y, z);
+          lawnCol.push(1.5 + 0.15 * n, 1.6 + 0.1 * n, 1.15 - 0.1 * n);
+        } else soilPos.push(x, y, z);
+      }
+    if (lawn) continue;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of isl.ring) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    }
+    for (let x = minX + 0.3; x < maxX; x += 0.62)
+      for (let z = minZ + 0.3; z < maxZ; z += 0.62) {
+        const h = hash(x * 3.7 + z * 1.9);
+        const px = x + (h - 0.5) * 0.3, pz = z + (hash(h * 31) - 0.5) * 0.3;
+        if (!inRing(isl.ring, px, pz) || ringEdgeDist(isl.ring, px, pz) < 0.42) continue;
+        const kind = h < 0.7 ? 0 : 3;
+        plant.clump(px, pz, 0.42 + h * 0.1, 0.55 * (0.85 + hash(h * 7) * 0.3), h * 97, kind, h * 6.28);
+      }
+  }
+  plant.flush(scene);
+  const mesh = (pos: number[], m: THREE.Material, name: string, col?: number[]) => {
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const uv: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 2.5, pos[i + 2] / 2.5);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const nrm = new Float32Array(pos.length);
+    for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.computeBoundingSphere();
+    const m2 = new THREE.Mesh(g, m);
+    m2.receiveShadow = true;
+    m2.name = name;
+    scene.add(m2);
+  };
+  mesh(lawnPos, lawnMaterial(), 'islandLawn', lawnCol);
+  mesh(soilPos, new THREE.MeshStandardMaterial({ color: '#3a3026', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'islandSoil');
 }
 
 /** planting blocks 3-8 m long along a belt, as municipal belts are planted */
@@ -1281,6 +1345,7 @@ export function buildRoadGreenery(scene: THREE.Scene, o: GreeneryOpts): Greenery
   const rings: [number, number][][] = [];
   const trunks: [number, number][] = [];
   buildMedians(scene, o, rings);
+  buildIslandBeds(scene, o.islands ?? []);
   buildTrees(scene, o, trunks);
   buildPavilion(scene, trunks, o.barkMat);
   buildCarParkVerges(scene, o, trunks);

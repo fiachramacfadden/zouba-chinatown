@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { addSignalHead, PED_FLASH_END, PED_WALK_END, resetSignalHeads, signalClock, SIGNAL_AMBER_END, SIGNAL_CYCLE, SIGNAL_GREEN_END, SIGNAL_GROUP_SHIFT } from './trafficSignals';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
+import { islandSpot, type KerbIsland } from './kerbIslands';
 import { buildSignAtlas, faceForSign, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
 
 // Kerbside furniture at its surveyed LTA positions (LTA DataMall / data.gov.sg layers in
@@ -81,6 +82,8 @@ export interface LtaFurnitureOpts {
   radius: number;
   /** names of merged railing meshes already in the scene: surveyed railings are not doubled there */
   existingRailings?: string[];
+  /** restored LTA kerb islands: surveyed signs, lamps and bollards on them stand on them */
+  islands?: KerbIsland[];
   /** ground height a bollard stands on where it is not the footpath (a raised station plinth) */
   bollardY?: (x: number, z: number) => number | null;
 }
@@ -264,6 +267,27 @@ function lowBollardGeometry(): THREE.BufferGeometry {
   const band = new THREE.CylinderGeometry(0.078, 0.078, 0.06, 10, 1, true);
   band.translate(0, 0.72, 0);
   parts.push(colored(band, '#d7dadc'));
+  return merge(parts);
+}
+
+/**
+ * Flexible delineator post on a traffic island's nose (Street View, Craig Rd / Kadayanallur St /
+ * Smith St): a slim round post about 1 m high in yellow and black reflective bands on a black base.
+ */
+function islandPostGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const base = new THREE.CylinderGeometry(0.1, 0.11, 0.05, 12);
+  base.translate(0, 0.025, 0);
+  parts.push(colored(base, '#1a1a1a'));
+  const H = 0.95, n = 6;
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.CylinderGeometry(0.04, 0.042, H / n, 10, 1, true);
+    g.translate(0, 0.05 + (i + 0.5) * (H / n), 0);
+    parts.push(colored(g, i % 2 ? '#141414' : '#e8b40c'));
+  }
+  const cap = new THREE.SphereGeometry(0.04, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2);
+  cap.translate(0, 0.05 + H, 0);
+  parts.push(colored(cap, '#141414'));
   return merge(parts);
 }
 
@@ -745,9 +769,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (!inDisc(x0, z0)) continue;
       const pre = String(code).slice(0, 5);
       const heritage = HERITAGE_ROADS.has(pre);
-      const s = snap(L, x0, z0, heritage ? 0.7 : 0.8, 0.3);
+      const isl = islandSpot(o.islands ?? [], x0, z0, 0.35);
+      const s = isl ? { x: isl[0], z: isl[1], moved: Math.hypot(isl[0] - x0, isl[1] - z0), ux: 0, uz: 0, dc: Infinity } : snap(L, x0, z0, heritage ? 0.7 : 0.8, 0.3);
       if (!s) continue;
-      if (!clearOf(s, 0.2)) {
+      if (!isl && !clearOf(s, 0.2)) {
         skip(L, 'blocked');
         continue;
       }
@@ -1088,6 +1113,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       let px: number, pz: number, postR = 0.038;
       let topY: number;
       let wall = false;
+      let onIsland: XZ | null = null;
       if (host) {
         px = host.x;
         pz = host.z;
@@ -1106,6 +1132,9 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
           px = s.x;
           pz = s.z;
           wall = true;
+        } else if ((onIsland = islandSpot(o.islands ?? [], gx, gz, 0.15))) {
+          // on a restored kerb island: the post stands on the island where surveyed
+          [px, pz] = onIsland;
         } else {
           const s = snap(L, gx, gz, 0.5, 0.25, 4.5);
           if (!s) {
@@ -1189,9 +1218,20 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   {
     const L = 'bollards';
     const list: THREE.Matrix4[] = [];
+    const islandPosts: THREE.Matrix4[] = [];
     for (const [x0, z0] of data.bollards) {
       if (!inDisc(x0, z0)) continue;
       let x = x0, z = z0;
+      // the yellow-and-black posts guarding the noses of the restored kerb islands and dividers
+      const isl = islandSpot(o.islands ?? [], x0, z0, 0.1, 0.8);
+      if (isl) {
+        islandPosts.push(mat(isl[0], PAVE_Y, isl[1], hash(x0 * 3.1 + z0) * Math.PI * 2));
+        solidSquare(isl[0], isl[1], 0.07);
+        rec('bollard', isl[0], isl[1]);
+        S(L).placed++;
+        if (Math.hypot(isl[0] - x0, isl[1] - z0) > 0.05) S(L).nudged++;
+        continue;
+      }
       if (onC(x, z)) {
         const e2 = exitProbe(x, z, 1.6);
         if (!e2) {
@@ -1224,6 +1264,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     }
     const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 });
     addInst('ltaBollards', lowBollardGeometry(), steel, list, false);
+    addInst('ltaIslandPosts', islandPostGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }), islandPosts, false);
   }
 
   lap('bollards');

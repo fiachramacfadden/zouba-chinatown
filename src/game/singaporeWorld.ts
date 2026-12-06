@@ -17,6 +17,7 @@ import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks
 import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
 import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
+import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
 import {
   createStreetSignTexture,
@@ -553,7 +554,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // So once the street layer exists, both lanes and both walks are re-laid from the real kerbs:
   // the left lane (buses, which pull in at the stops) 2.3 m off the left kerb, the right lane one
   // lane further over, and the walks on the footpath just behind each kerb.
-  const refitSpinePaths = (onC: (x: number, z: number) => boolean, blocked: (x: number, z: number, pad: number) => boolean) => {
+  const refitSpinePaths = (onC: (x: number, z: number) => boolean, blocked: (x: number, z: number, pad: number) => boolean, islands: KerbIsland[] = []) => {
     // samples every 2 m with unit tangent; +n is the drivers' right (this frame has x pointing west)
     const S: { x: number; z: number; nx: number; nz: number }[] = [];
     for (let i = 0; i < sbMainSpine.length - 1; i++) {
@@ -720,7 +721,16 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       for (let i = 0; i < N; i++) {
         const w = offs[k].slice(Math.max(0, i - 3), i + 4).sort((a, b) => a - b);
         const sg = k === 0 ? -1 : 1;
-        walks[k].push(at(i, edge[k][i] + sg * w[w.length >> 1]));
+        // across a side-street mouth the walk passes round a kerb island standing in it
+        let o = edge[k][i] + sg * w[w.length >> 1];
+        for (const d of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) {
+          const q = at(i, o + d);
+          if (!islands.some((isl) => inRing(isl.ring, q[0], q[1]) || ringEdgeDist(isl.ring, q[0], q[1]) < 0.9)) {
+            o += d;
+            break;
+          }
+        }
+        walks[k].push(at(i, o));
       }
     const thin = (p: [number, number][]) => p.filter((_, i) => i % 2 === 0 || i === p.length - 1);
     const swap = (old: [number, number][], pts: [number, number][]) => {
@@ -1442,6 +1452,27 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Tokio Marine Centre stands on raking columns over an open plaza: its base is built in
       // civicLandmarks.ts, so it gets no podium block (its tiles are still cut below 8 m)
       buildPlainBuildings(scene, podiums.filter((b) => b.n !== 'Tokio Marine Centre').map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, s: b.s, c: b.c })));
+      // Mondrian Duxton: the rain tree at its foot on Duxton Hill (Street View heading 190) and the
+      // old shophouse fronts reach 10-25 m into the outline's pad, and were left as torn shards
+      // hanging over the rebuilt street. Outside a 1.75 m skin round its walls (1.5 mask texels)
+      // the pad is cut below 40 m (G white); the walls and the tower above stay as scanned.
+      const fillPad = (ctx: CanvasRenderingContext2D, ring: [number, number][], w: number, col: string) => {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = col;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = w * 2 * pxPerMeter;
+        ctx.beginPath();
+        ctx.moveTo(toPxX(ring[0][0]), toPxY(ring[0][1]));
+        for (let i = 1; i < ring.length; i++) ctx.lineTo(toPxX(ring[i][0]), toPxY(ring[i][1]));
+        ctx.closePath();
+        ctx.fill();
+        if (w > 0) ctx.stroke();
+      };
+      const mondrian = tallKept.find((b) => b.n === 'Mondrian Singapore Duxton');
+      if (mondrian) {
+        fillPad(ctxT, mondrian.p, 5.0, '#ffffff');
+        fillPad(ctxT, mondrian.p, 1.75, '#555555');
+      }
       for (const ring of replaced) {
         if (ring.length < 3) continue;
         ctxA.fillStyle = '#808080';
@@ -1511,22 +1542,43 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
       // signalised & zebra crossings with tactile paving, manholes.
       const lta = kerbs ? await ltaRoad : null;
-      // Kerb islands the fitted carriageways pave over: the median between South Bridge Rd's two
-      // carriageways from its nose by the bus stop (Street View at the spawn, headings 223 and 313:
-      // a kerbed bed of clipped ixora with a railing and lamp posts in it) to the Maxwell Rd beds.
-      // Each is the closed LTA kerb line round the given point.
-      const PAVED_ISLANDS: [number, number][] = [[10.9, -10.0]];
-      const kerbIslands = (kerbs ?? []).filter((k) => {
-        if (k.length < 4 || Math.hypot(k[0][0] - k[k.length - 1][0], k[0][1] - k[k.length - 1][1]) > 0.5) return false;
-        return PAVED_ISLANDS.some(([px, pz]) => {
-          let c = false;
-          for (let i = 0, j = k.length - 1; i < k.length; j = i++) {
-            const [xi, zi] = k[i], [xj, zj] = k[j];
-            if (zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) c = !c;
-          }
-          return c;
-        });
-      });
+      // Kerb islands the fitted carriageways pave over, each the closed LTA kerb line round the
+      // given point, checked against Street View (headings from the nearest road):
+      const KERB_ISLANDS: { at: [number, number]; bed?: IslandBed; maxBed?: number }[] = [
+        // the median between South Bridge Rd's two carriageways from its nose by the bus stop
+        // (spawn, headings 223 and 313: a kerbed bed of clipped ixora with a railing and lamp posts
+        // in it) to the Maxwell Rd beds
+        { at: [10.9, -10.0], bed: 'median' },
+        // Telok Ayer St's south end, the island splitting the slip road (Keep Left / Pass Either
+        // Side signs): a long kerbed lawn with two young street trees and a drain cover (headings
+        // 119, 297)
+        { at: [-286.2, -329.2], bed: 'lawn' },
+        // Maxwell Rd / Peck Seah St corner: a planted channelising island round a rain tree and a
+        // lamp column (headings 24, 304)
+        { at: [-71.7, -221.0], bed: 'shrubs' },
+        // paved refuges: Keong Saik Rd / Kreta Ayer Rd (yellow-black object marker and Keep Left
+        // post, heading 25), Telok Ayer St / McCallum St (Keep Left post between bollards, heading 23)
+        // and the Pass Either Side sign island at South Bridge Rd / Chin Chew St
+        { at: [288.4, 38.1] },
+        { at: [-289.5, -141.7] },
+        { at: [-213.5, 338.4] },
+        // narrow black-and-white kerb dividers with yellow-black posts at their ends: Smith St
+        // between the Food Street and the traffic lane (heading 280), Craig Rd (headings 326),
+        // Kadayanallur St (heading 51) and Spring St (heading 311)
+        { at: [151.8, 211.4] },
+        { at: [271.4, -312.3] },
+        { at: [252.2, -341.6] },
+        { at: [-62.2, -104.4] },
+        { at: [57.7, -13.0] },
+        // (the 80 m loop down Maxwell Rd at (-52, -175) is not there: Street View shows one open
+        // carriageway, heading 336)
+      ];
+      const kerbIslands: KerbIsland[] = [];
+      for (const k of kerbs ?? []) {
+        if (k.length < 4 || Math.hypot(k[0][0] - k[k.length - 1][0], k[0][1] - k[k.length - 1][1]) > 0.5) continue;
+        const spec = KERB_ISLANDS.find(({ at }) => inRing(k, at[0], at[1]));
+        if (spec) kerbIslands.push(kerbIsland(k, spec.bed, spec.maxBed));
+      }
       const street = buildStreetscape(
         scene,
         data.roads,
@@ -1740,7 +1792,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           avoid: [[-22.0, -18.5], ...treePlacements.map(([tx, tz]) => [tx, tz] as [number, number])],
           busStops: data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
           radius: PLAIN_RADIUS + 60,
-          islands: kerbIslands,
+          islands: kerbIslands.filter((k) => k.bed),
         });
         // NParks Trees.SG inventory: every surveyed street and park tree where the tiles are cleared
         const survey = await loadSurveyTrees();
@@ -1870,6 +1922,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           ],
           radius: PLAIN_RADIUS,
           existingRailings: ['islandRailings', 'planterRails'],
+          // (the spawn median keeps its kerbside placement: its posts and lamps were checked there)
+          islands: kerbIslands.filter((k) => k.bed !== 'median'),
           // the surveyed bollards along Maxwell Exit 2's covered walk stand inside its outline, on
           // the station's granite plinth (top 0.35 m, civicLandmarks.ts), not sunk into it
           bollardY: (x, z) => ([EXIT1, EXIT2, EXIT3] as [number, number][][]).some((r) => pointInPoly(r, x, z)) ? 0.35 : null,
@@ -1878,7 +1932,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       // South Bridge Rd traffic lanes and walks onto the fitted carriageway, clear of everything now
       // standing (see refitSpinePaths)
-      if (kerbs) refitSpinePaths(street.onCarriageway, isPointBlocked);
+      if (kerbs) refitSpinePaths(street.onCarriageway, isPointBlocked, kerbIslands);
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);
