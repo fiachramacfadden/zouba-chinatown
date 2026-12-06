@@ -279,8 +279,32 @@ export function speciesSize(s: TreeSpecies) {
  * scattered through a species-shaped crown shell and wired to visible limbs, so every species
  * reads with its own outline from far away.
  */
-export function buildSpeciesTree(seed: number, species: TreeSpecies): TreeGeo {
-  const sp = SPECIES[species];
+export interface TreeForm {
+  /** overrides of the species spec (metres) */
+  H?: number;
+  base?: number;
+  R?: number;
+  trunkR?: number;
+  /** multipliers on card count and card size */
+  cards?: number;
+  size?: number;
+  /** distant level of detail: fewer, bigger cards and only the trunk and main limbs in bark */
+  far?: boolean;
+}
+
+export function buildSpeciesTree(seed: number, species: TreeSpecies, form: TreeForm = {}): TreeGeo {
+  const spec = SPECIES[species];
+  const sm = form.size ?? 1;
+  const sp: SpeciesSpec = {
+    ...spec,
+    H: form.H ?? spec.H,
+    base: form.base ?? spec.base,
+    R: form.R ?? spec.R,
+    trunkR: form.trunkR ?? spec.trunkR,
+    cards: Math.round(spec.cards * (form.cards ?? 1)),
+    size: [spec.size[0] * sm, spec.size[1] * sm],
+  };
+  const far = !!form.far;
   const H = sp.H * (0.92 + hash(seed + 0.5) * 0.16);
   const base = sp.base * (0.92 + hash(seed + 1.5) * 0.16);
   const R = sp.R * (0.9 + hash(seed + 2.5) * 0.2);
@@ -302,8 +326,8 @@ export function buildSpeciesTree(seed: number, species: TreeSpecies): TreeGeo {
   // trunk: excurrent species keep a leader to near the top, the rest split where the crown starts
   const trunkTopY = sp.leader ? base + CH * 0.86 : base * (species === 'rain' ? 0.72 : 0.88);
   const trunkTop = new THREE.Vector3(lean.x, trunkTopY, lean.z);
-  bark.push(taperedTube([new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(lean.x * 0.25, trunkTopY * 0.5, lean.z * 0.25), trunkTop], sp.trunkR, sp.leader ? sp.trunkR * 0.25 : sp.trunkR * 0.7, 6, sp.trunkR > 0.2 ? 9 : 6));
-  if (sp.trunkR > 0.2) {
+  bark.push(taperedTube([new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(lean.x * 0.25, trunkTopY * 0.5, lean.z * 0.25), trunkTop], sp.trunkR, sp.leader ? sp.trunkR * 0.25 : sp.trunkR * 0.7, far ? 3 : 6, far ? 5 : sp.trunkR > 0.2 ? 9 : 6));
+  if (sp.trunkR > 0.2 && !far) {
     const flare = new THREE.CylinderGeometry(sp.trunkR * 0.85, sp.trunkR * 1.45, 0.45, 9, 1, true);
     flare.translate(0, 0.18, 0);
     bark.push(flare);
@@ -329,7 +353,7 @@ export function buildSpeciesTree(seed: number, species: TreeSpecies): TreeGeo {
       const end = shell(theta, Math.min(1, v + (species === 'young' ? 0.18 : 0.04)), 0.78);
       const mid = from.clone().lerp(end, 0.5);
       mid.y += species === 'young' ? 0.25 : 0.1;
-      bark.push(taperedTube([from, mid, end], sp.trunkR * 0.38, 0.025, 3, 4));
+      if (!far) bark.push(taperedTube([from, mid, end], sp.trunkR * 0.38, 0.025, 3, 4));
       tips.push({ p: end, theta, v });
       tips.push({ p: from.clone().lerp(end, 0.55), theta, v });
     } else {
@@ -337,7 +361,7 @@ export function buildSpeciesTree(seed: number, species: TreeSpecies): TreeGeo {
       const end = shell(theta, v1, species === 'rain' ? 0.62 : 0.5);
       const mid = trunkTop.clone().lerp(end, 0.45);
       mid.y += species === 'rain' ? 0.3 : 0.7;
-      bark.push(taperedTube([trunkTop.clone().add(new THREE.Vector3(0, -0.35, 0)), mid, end], sp.trunkR * 0.55, sp.trunkR * 0.22, 5, 6));
+      bark.push(taperedTube([trunkTop.clone().add(new THREE.Vector3(0, -0.35, 0)), mid, end], sp.trunkR * 0.55, sp.trunkR * 0.22, far ? 3 : 5, far ? 4 : 6));
       const subs = 3 + Math.floor(hash(seed + i * 7) * 2);
       for (let s = 0; s < subs; s++) {
         const st = theta + (s - (subs - 1) / 2) * (Math.PI * 2 / sp.limbs / subs) * 1.3 + (hash(seed + i * 11 + s) - 0.5) * 0.3;
@@ -346,7 +370,7 @@ export function buildSpeciesTree(seed: number, species: TreeSpecies): TreeGeo {
         const from = s === 0 ? mid.clone() : end.clone();
         const smid = from.clone().lerp(tip, 0.5);
         smid.y += 0.3;
-        bark.push(taperedTube([from, smid, tip], sp.trunkR * 0.22, 0.03, 4, 5));
+        if (!far) bark.push(taperedTube([from, smid, tip], sp.trunkR * 0.22, 0.03, 4, 5));
         tips.push({ p: tip, theta: st, v: sv });
         tips.push({ p: smid, theta: st, v: (sv + v1) / 2 });
       }
@@ -618,29 +642,31 @@ export interface PalmGeo {
  * slightly curved grey trunk with ring scars, smooth green crownshaft, 16–18 arching fronds and a
  * couple of drooping brown old ones. Local space, base at origin, height `h` to the crown.
  */
-export function buildPalm(seed: number, h: number): PalmGeo {
+export function buildPalm(seed: number, h: number, o: { trunk?: number; fronds?: number; frondLen?: number } = {}): PalmGeo {
+  const tk = o.trunk ?? 1, fl = o.frondLen ?? 1;
   const lean = new THREE.Vector3((hash(seed) - 0.5) * 0.6, 0, (hash(seed + 1) - 0.5) * 0.6);
   const top = new THREE.Vector3(lean.x, h, lean.z);
   const mid = new THREE.Vector3(lean.x * 0.2, h * 0.5, lean.z * 0.2);
-  const trunk = taperedTube([new THREE.Vector3(0, 0, 0), mid, top], 0.23, 0.16, 8, 10);
+  const trunk = taperedTube([new THREE.Vector3(0, 0, 0), mid, top], 0.23 * tk, 0.16 * tk, o.fronds ? 3 : 8, o.fronds ? 6 : 10);
   // swollen base
-  const foot = new THREE.CylinderGeometry(0.23, 0.31, 0.35, 10, 1, true);
+  const foot = new THREE.CylinderGeometry(0.23 * tk, 0.31 * tk, 0.35, 10, 1, true);
   foot.translate(0, 0.17, 0);
   const trunkG = mergeGeometries([trunk.index ? trunk.toNonIndexed() : trunk, foot.toNonIndexed()], false)!;
-  const shaftH = 0.9 + hash(seed + 2) * 0.3;
-  const shaft = new THREE.CylinderGeometry(0.15, 0.2, shaftH, 10);
+  // royal / cabbage palms (thick trunk) carry a long smooth green crownshaft
+  const shaftH = (0.9 + hash(seed + 2) * 0.3) * (tk > 1.2 ? 1.8 : 1);
+  const shaft = new THREE.CylinderGeometry(0.15 * tk, 0.2 * tk, shaftH, 10);
   shaft.translate(top.x, h + shaftH / 2, top.z);
   const crown = new THREE.Vector3(top.x, h + shaftH, top.z);
   const crownS = new THREE.Vector3(2.4, 1.2, 2.4);
   const fronds: THREE.BufferGeometry[] = [];
-  const nF = 19 + Math.floor(hash(seed + 3) * 3);
+  const nF = o.fronds ?? 19 + Math.floor(hash(seed + 3) * 3);
   for (let i = 0; i < nF; i++) {
     const h1 = hash(seed * 7 + i * 1.3), h2 = hash(seed * 3 + i * 2.7);
     const yaw = i * 2.39996 + h1 * 0.3;
     // younger fronds near the spear point upward, older ones spread and arch over
     const age = i / nF;
     const pitch = 1.25 - age * 1.0 + (h2 - 0.5) * 0.2;
-    const g = frondGeo(2.7 + h1 * 0.8, 0.78, yaw, pitch, 0.6 + age * 0.9, false, crown, crownS);
+    const g = frondGeo((2.7 + h1 * 0.8) * fl, 0.78 * Math.sqrt(fl) * (o.fronds ? 1.25 : 1), yaw, pitch, 0.6 + age * 0.9, false, crown, crownS);
     g.translate(crown.x, crown.y - age * 0.25, crown.z);
     fronds.push(g);
   }

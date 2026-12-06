@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
+import { surveyCovers } from './surveyTrees';
 import { chainLinkTexture } from './pearlsHill';
 
 // Two sites on the edge of the play area whose photogrammetry stood at eye level as melted shards:
@@ -286,7 +287,9 @@ export function buildEdgeSites(scene: THREE.Scene, barkMat: THREE.Material): Edg
         if (Math.hypot(jx, jz) > 560) continue; // beyond that the tiles stay (out of reach of the clip)
         trees.push([jx, jz, jx * 3.1 + jz]);
       }
-    const variants = [buildStreetTree(13, 'angsana'), buildStreetTree(37, 'rain')];
+    // inside the NParks survey window the park's real trees are planted from the inventory instead
+    trees.splice(0, trees.length, ...trees.filter(([x, z]) => !surveyCovers(x, z)));
+    const variants = trees.length ? [buildStreetTree(13, 'angsana'), buildStreetTree(37, 'rain')] : [];
     const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#b8c8a4');
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     variants.forEach((vg, v) => {

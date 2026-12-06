@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
 import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
+import { surveyCovers } from './surveyTrees';
 
 // Landmark frontages stay open (Street View: no street trees in front of these): the Buddha Tooth
 // Relic Temple forecourt, Sri Mariamman, Masjid Jamae. Axis-aligned bounds, padded at use.
@@ -304,7 +305,7 @@ const FY = 0.12; // footpath level
 // shrubs, small trees and cascading bougainvillea. Local frame: along New Bridge Rd from its
 // (101, 374) node, offset towards Eu Tong Sen St.
 const PAV = { ox: 101, oz: 374, ux: 0.646, uz: -0.763, s0: 12, s1: 45, o0: 7.4, o1: 14.6 };
-function inPavilion(x: number, z: number, pad = 0.6) {
+export function inPavilion(x: number, z: number, pad = 0.6) {
   const dx = x - PAV.ox, dz = z - PAV.oz;
   const s = dx * PAV.ux + dz * PAV.uz, o = dx * PAV.uz * -1 + dz * PAV.ux;
   return s > PAV.s0 - pad && s < PAV.s1 + pad && o > PAV.o0 - pad && o < PAV.o1 + pad;
@@ -816,6 +817,14 @@ function buildTrees(scene: THREE.Scene, o: GreeneryOpts, trunks: [number, number
   // it, so plant it from a radial scan of its kerb, as streetFurniture places the railing
   plantRadialIsland(P, o, 24.7, -29.8);
 
+  // Inside the NParks survey window the real trees are planted from the inventory (surveyTrees.ts):
+  // the guessed ones here give way, the beds, lawns and railings stay.
+  const keepTrees = placed.filter((p) => !surveyCovers(p.x, p.z));
+  const keepPalms = palms.filter(([x, z]) => !surveyCovers(x, z));
+  const keepTrunks = trunks.filter(([x, z]) => !surveyCovers(x, z));
+  placed.splice(0, placed.length, ...keepTrees);
+  palms.splice(0, palms.length, ...keepPalms);
+  trunks.splice(0, trunks.length, ...keepTrunks);
   P.flush(scene);
   if (rail.length) {
     const g = mergeGeometries(rail, false);
@@ -1166,6 +1175,7 @@ function buildCarParkVerges(scene: THREE.Scene, o: GreeneryOpts, trunks: [number
       scene.add(m);
     }
   }
+  trees.splice(0, trees.length, ...trees.filter((t) => !surveyCovers(t.x, t.z))); // survey trees replace these
   if (!trees.length) return;
   const mat = new THREE.Matrix4();
   const q = new THREE.Quaternion();
