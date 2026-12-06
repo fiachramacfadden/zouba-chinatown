@@ -40,8 +40,14 @@ export interface KerbFitStats {
 }
 
 const STEP = 2.0;
-const MAX_OUT = 6.0; // a kerb may sit at most this far outside the OSM edge
-const MAX_IN = 3.0; // ...or this far inside it
+// a kerb may sit at most this far outside the OSM edge. 8 m, not 6: along South Bridge Rd between
+// Sago St and Temple St the OSM line runs ~5 m east of the real carriageway, and with a 6 m reach the
+// west kerb was out of range (the road then sat on the east footpath, against the shopfronts)
+const MAX_OUT = 8.0;
+// ...or anywhere inside it: the same stretch has its east kerb ~2 m from the OSM centre line, which
+// a 3 m inner limit skipped (the ray then ran on to the shopfronts). Refuge islands and junction
+// noses are short and fall to the running median below.
+const MAX_IN = Infinity;
 const PAR_COS = Math.cos((35 * Math.PI) / 180);
 // footpath kept in front of a building: shophouses keep their five-foot way plus a strip of paving
 const CLEAR_SHOP = 1.6;

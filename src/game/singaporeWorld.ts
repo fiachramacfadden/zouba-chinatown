@@ -541,6 +541,219 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     });
   }
 
+  // The spine above is the old OSM centre line. Once the carriageway is fitted to the LTA kerbs
+  // (kerbFit.ts) South Bridge Rd is up to 17 m wide and the spine runs well off its middle: the left
+  // lane rode the kerb and the bus-lane line, and the walks at a fixed ±7.6 m ended up in the road.
+  // So once the street layer exists, both lanes and both walks are re-laid from the real kerbs:
+  // the left lane (buses, which pull in at the stops) 2.3 m off the left kerb, the right lane one
+  // lane further over, and the walks on the footpath just behind each kerb.
+  const refitSpinePaths = (onC: (x: number, z: number) => boolean, blocked: (x: number, z: number, pad: number) => boolean) => {
+    // samples every 2 m with unit tangent; +n is the drivers' right (this frame has x pointing west)
+    const S: { x: number; z: number; nx: number; nz: number }[] = [];
+    for (let i = 0; i < sbMainSpine.length - 1; i++) {
+      const [ax, az] = sbMainSpine[i], [bx, bz] = sbMainSpine[i + 1];
+      const l = Math.hypot(bx - ax, bz - az);
+      const tx = (bx - ax) / l, tz = (bz - az) / l;
+      for (let s = 0; s < l; s += 2) S.push({ x: ax + tx * s, z: az + tz * s, nx: -tz, nz: tx });
+    }
+    const last = sbMainSpine[sbMainSpine.length - 1];
+    S.push({ ...S[S.length - 1], x: last[0], z: last[1] });
+    const N = S.length;
+    // Across each sample the carriageway is a set of runs (two where an island splits it), so the
+    // paths keep to one carriageway and do not hop over a traffic island the old centre line follows.
+    const raw: (number | null)[][] = [[], []];
+    const R = 16, STEPD = 0.2;
+    for (const s of S) {
+      const runs: [number, number][] = [];
+      let r0: number | null = null;
+      for (let d = -R; d <= R + 1e-6; d += STEPD) {
+        const on = onC(s.x + s.nx * d, s.z + s.nz * d);
+        if (on && r0 === null) r0 = d;
+        if ((!on || d + STEPD > R) && r0 !== null) {
+          runs.push([r0, on ? d : d - STEPD]);
+          r0 = null;
+        }
+      }
+      // the run under the spine; where the spine runs along an island, the carriageway on the
+      // drivers' left (-n: Singapore drives on the left, so that is the one going this way)
+      let run: [number, number] | null = runs.find((q) => q[0] <= 0 && q[1] >= 0) ?? null;
+      let best = run ? 0 : Infinity;
+      if (!run) {
+        const neg = runs.filter((q) => q[1] < 0 && q[1] > -6).pop();
+        const pos = runs.find((q) => q[0] > 0 && q[0] < 6);
+        run = neg ?? pos ?? null;
+        best = run ? Math.min(Math.abs(run[0]), Math.abs(run[1])) : Infinity;
+      }
+      if (!run || best > 6) {
+        raw[0].push(null);
+        raw[1].push(null);
+        continue;
+      }
+      const eA = run[0] <= -R + 0.01 ? null : run[0] - STEPD / 2;
+      const eB = run[1] >= R - 0.01 ? null : run[1] + STEPD / 2;
+      raw[0].push(eA);
+      raw[1].push(eB);
+    }
+    // a junction mouth or a side street reads as a far edge: running median, then bridge the gaps
+    const edge = raw.map((r) => {
+      const med = r.map((v, i) => {
+        if (v === null) return null;
+        const w: number[] = [];
+        for (let j = Math.max(0, i - 4); j <= Math.min(N - 1, i + 4); j++) if (r[j] !== null) w.push(r[j]!);
+        if (w.length < 3) return null;
+        w.sort((a, b) => a - b);
+        return w[w.length >> 1];
+      });
+      const e = med.slice();
+      for (let i = 0; i < N; i++) {
+        if (e[i] !== null) continue;
+        let a = i - 1, b = i + 1;
+        while (a >= 0 && med[a] === null) a--;
+        while (b < N && med[b] === null) b++;
+        e[i] = a >= 0 && b < N ? med[a]! + ((med[b]! - med[a]!) * (i - a)) / (b - a) : a >= 0 ? med[a]! : b < N ? med[b]! : 0;
+      }
+      return e.map((_, i) => {
+        let s = 0, n = 0;
+        for (let j = Math.max(0, i - 4); j <= Math.min(N - 1, i + 4); j++) { s += e[j]!; n++; }
+        return s / n;
+      });
+    });
+    const at = (i: number, d: number): [number, number] => [S[i].x + S[i].nx * d, S[i].z + S[i].nz * d];
+    const left: [number, number][] = [], right: [number, number][] = [];
+    const walks: [number, number][][] = [[], []];
+    const offs: number[][] = [[], []];
+    const laneOff: number[][] = [[], []];
+    const fitOff: number[][] = [[], []];
+    for (let i = 0; i < N; i++) {
+      // lanes keep to the narrowest carriageway within ±6 m (an island nose comes up fast)
+      let eA = -Infinity, eB = Infinity;
+      for (let j = Math.max(0, i - 3); j <= Math.min(N - 1, i + 3); j++) {
+        eA = Math.max(eA, edge[0][j]);
+        eB = Math.min(eB, edge[1][j]);
+      }
+      let oL = eA + 2.3, oR = oL + 3.4;
+      if (oR > eB - 2.0) {
+        const c = (eA + eB) / 2;
+        oL = Math.min(oL, c - 1.6);
+        oR = Math.max(oL + 3.0, Math.min(oR, eB - 1.8));
+      }
+      laneOff[0].push(oL);
+      laneOff[1].push(oR);
+      // walks: on the footpath 1.1..3.2 m behind the kerb, clear of buildings
+      for (let k = 0; k < 2; k++) {
+        const sg = k === 0 ? -1 : 1, e = edge[k][i];
+        let o = 2.0;
+        for (const off of [2.0, 1.5, 2.6, 1.1, 3.2]) {
+          const q = at(i, e + sg * off);
+          if (!onC(q[0], q[1]) && !blocked(q[0], q[1], 0.35)) {
+            o = off;
+            break;
+          }
+        }
+        offs[k].push(o);
+      }
+    }
+    // a lane steers round what stands in it (island noses, railings, planters): the nearest clear
+    // lateral shift, spread over the neighbouring samples so the car eases across
+    for (let k = 0; k < 2; k++) {
+      // per sample the smallest clear shift each way (0 when the lane is clear)
+      const need = laneOff[k].map((o, i) => {
+        const ok = (d: number) => {
+          // the sample and the way on to the next one (a lane crossing a junction moves sideways fast)
+          const q = at(i, o + d), r = i + 1 < N ? at(i + 1, laneOff[k][i + 1] + d) : q;
+          for (const t of [0, 0.5]) {
+            const x = q[0] + (r[0] - q[0]) * t, z = q[1] + (r[1] - q[1]) * t;
+            if (!onC(x, z) || blocked(x, z, 1.1)) return false;
+          }
+          return true;
+        };
+        if (ok(0)) return [0, 0];
+        let p = 3, m = 3;
+        for (let d = 0.4; d <= 2.8; d += 0.4) if (ok(d)) { p = d; break; }
+        for (let d = 0.4; d <= 2.8; d += 0.4) if (ok(-d)) { m = d; break; }
+        return [p, m];
+      });
+      // over a stretch, one side (the nearer) and the largest shift it needs
+      const wide = need.map((_, i) => {
+        let p = 0, m = 0;
+        for (let j = Math.max(0, i - 5); j <= Math.min(N - 1, i + 5); j++) { p = Math.max(p, need[j][0]); m = Math.max(m, need[j][1]); }
+        return p <= m ? Math.min(p, 2.8) : -Math.min(m, 2.8);
+      });
+      for (let i = 0; i < N; i++) {
+        let a = 0, n = 0;
+        for (let j = Math.max(0, i - 2); j <= Math.min(N - 1, i + 2); j++) { a += wide[j]; n++; }
+        fitOff[k].push(laneOff[k][i] + a / n);
+      }
+    }
+    // Where the hand-drawn lanes (±2.5 m off the spine) still sit well inside the carriageway, clear
+    // of everything, they stay: through the Maxwell junction they were drawn round the islands. The
+    // refitted lanes take over, blended over ~10 m, wherever either old lane fails.
+    const oldOk = (i: number, o: number) => {
+      for (const d of [0, -1.3, 1.3]) {
+        const q = at(i, o + d);
+        if (!onC(q[0], q[1])) return false;
+      }
+      const q = at(i, o);
+      return !blocked(q[0], q[1], 1.1);
+    };
+    const bad = S.map((_, i) => (oldOk(i, -2.5) && oldOk(i, 2.5) ? 0 : 1));
+    const grow = bad.map((_, i) => {
+      let m = 0;
+      for (let j = Math.max(0, i - 4); j <= Math.min(N - 1, i + 4); j++) m = Math.max(m, bad[j]);
+      return m;
+    });
+    for (let i = 0; i < N; i++) {
+      let a = 0, n = 0;
+      for (let j = Math.max(0, i - 3); j <= Math.min(N - 1, i + 3); j++) { a += grow[j]; n++; }
+      const w = a / n;
+      left.push(at(i, -2.5 * (1 - w) + fitOff[0][i] * w));
+      right.push(at(i, 2.5 * (1 - w) + fitOff[1][i] * w));
+    }
+    // a walker keeps a steady line: median of the chosen setbacks
+    for (let k = 0; k < 2; k++)
+      for (let i = 0; i < N; i++) {
+        const w = offs[k].slice(Math.max(0, i - 3), i + 4).sort((a, b) => a - b);
+        const sg = k === 0 ? -1 : 1;
+        walks[k].push(at(i, edge[k][i] + sg * w[w.length >> 1]));
+      }
+    const thin = (p: [number, number][]) => p.filter((_, i) => i % 2 === 0 || i === p.length - 1);
+    const swap = (old: [number, number][], pts: [number, number][]) => {
+      const c = buildCumLengths(pts);
+      for (const tp of trafficPaths) if (tp.points === old) Object.assign(tp, { points: pts, cumLengths: c.cumLengths, totalLength: c.totalLength });
+      for (const sp of strollerPaths) if (sp.points === old) Object.assign(sp, { points: pts, cumLengths: c.cumLengths, totalLength: c.totalLength });
+    };
+    swap(laneLeft, left);
+    swap(laneRight, right);
+    // Where the far side of a walk is carriageway again it is out on a traffic island (the Maxwell
+    // junction): the walk keeps its longest stretch without such a run (short ones are side-street
+    // mouths, crossed at the kerb line).
+    const keep = (k: number) => {
+      const sg = k === 0 ? -1 : 1;
+      const bad = walks[k].map(([x, z], i) => {
+        if (onC(x, z)) return true;
+        for (let d = 1; d <= 6; d += 1) if (onC(x + S[i].nx * sg * d, z + S[i].nz * sg * d)) return true;
+        return false;
+      });
+      // stretches split by bad runs longer than 12 samples; keep the longest
+      let best: [number, number] = [0, -1], a = 0;
+      for (let i = 0; i <= N; i++) {
+        if (i < N && !bad[i]) continue;
+        let j = i;
+        while (j < N && bad[j]) j++;
+        if (j - i > 12 || j >= N) {
+          const b = j >= N && j - i <= 12 ? N - 1 : i - 1;
+          if (b - a > best[1] - best[0]) best = [a, b];
+          a = j;
+        }
+        i = j;
+      }
+      if (best[1] - best[0] < 20) best = [0, N - 1];
+      return walks[k].slice(best[0], best[1] + 1);
+    };
+    swap(walkEast, thin(keep(0)));
+    swap(walkWest, thin(keep(1)));
+  };
+
   const chatPairs = [
     { x: -17.2, z: 9.5, outfitA: 2, outfitB: 5 },    // Outside Maxwell MRT / Bus Stop
     { x: -10.5, z: 38.0, outfitA: 1, outfitB: 6 },   // Outside Buddha Tooth Relic Temple
@@ -1014,6 +1227,19 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         // (cranes, hoarding, overhanging roadside trees), so its tiles get the open-ground treatment.
         if (isOpenSite(b.c)) {
           registerBuildingPoly(b.p);
+          // ...but the new block's top storeys and crane jib stand above the 52 m line that open
+          // ground keeps, and floated as a white-and-red fragment over Maxwell Rd once the rest was
+          // cut: clip the site at every height (A = mid-grey)
+          ctxA.fillStyle = '#808080';
+          ctxA.strokeStyle = '#808080';
+          ctxA.lineJoin = 'round';
+          ctxA.lineWidth = 7 * 2 * pxPerMeter; // the crown overhangs the outline by up to ~5 m
+          ctxA.beginPath();
+          ctxA.moveTo(toPxX(b.p[0][0]), toPxY(b.p[0][1]));
+          for (let i = 1; i < b.p.length; i++) ctxA.lineTo(toPxX(b.p[i][0]), toPxY(b.p[i][1]));
+          ctxA.closePath();
+          ctxA.fill();
+          ctxA.stroke();
           continue;
         }
         // Footprints inside the Buddha Tooth block are covered by the procedural temple
@@ -1508,12 +1734,28 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
             }
             return c;
           };
+          // Shophouse outlines: the ground-floor collision stops at the back of the five-foot way,
+          // so a trunk could stand under the arcade with its crown through the upper floors
+          const shopGrid = new Map<number, [number, number][][]>();
+          for (const b of data.buildings) {
+            if (b.s !== 'shophouse' || b.p.length < 3) continue;
+            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+            for (const [x, z] of b.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+            for (let cx = Math.floor(x0 / 16); cx <= Math.floor(x1 / 16); cx++)
+              for (let cz = Math.floor(z0 / 16); cz <= Math.floor(z1 / 16); cz++) {
+                const k = (cx + 4096) * 8192 + cz + 4096;
+                let a = shopGrid.get(k);
+                if (!a) shopGrid.set(k, (a = []));
+                a.push(b.p);
+              }
+          }
+          const inShophouse = (x: number, z: number) => (shopGrid.get((Math.floor(x / 16) + 4096) * 8192 + Math.floor(z / 16) + 4096) ?? []).some((r) => inRing(r, x, z));
           const st = buildSurveyTrees(scene, survey, {
             parks: data.parks,
             planters: green.rings,
             onCarriageway: street.onCarriageway,
             insideBuilding,
-            siteBlocked: (x, z) => maxwellSite(x, z) || inPavilion(x, z, 1) || LANDMARK_FOOTPRINTS.some((r) => inRing(r as [number, number][], x, z)) || (!!buddhaRing && inRing(buddhaRing, x, z)),
+            siteBlocked: (x, z) => maxwellSite(x, z) || inShophouse(x, z) || inPavilion(x, z, 1) || LANDMARK_FOOTPRINTS.some((r) => inRing(r as [number, number][], x, z)) || (!!buddhaRing && inRing(buddhaRing, x, z)),
             treeGrate: street.treeGrate,
             barkMat: realBarkMat,
             tilesCleared: (x, z) => {
@@ -1607,6 +1849,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         });
         (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
       }
+      // South Bridge Rd traffic lanes and walks onto the fitted carriageway, clear of everything now
+      // standing (see refitSpinePaths)
+      if (kerbs) refitSpinePaths(street.onCarriageway, isPointBlocked);
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);
