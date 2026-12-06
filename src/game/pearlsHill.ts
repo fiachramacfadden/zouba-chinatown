@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
 
@@ -156,6 +157,7 @@ export function buildPearlsHill(scene: THREE.Scene): { collide: Ring } {
     color: '#9cb27e',
     side: THREE.DoubleSide,
   });
+  weatherGrass(grassMat);
   const grass = new THREE.Mesh(gg, grassMat);
   grass.name = 'pearls-slope';
   grass.receiveShadow = true;

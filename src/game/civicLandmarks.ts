@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weatherGrass } from './roadSurface';
 import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 import { mergeGeometries as mergeShrubs } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1652,7 +1653,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     roof: new THREE.MeshStandardMaterial({ color: '#b9bec2', metalness: 0.4, roughness: 0.5 }),
     green: new THREE.MeshStandardMaterial({ map: tGrass, color: '#a7c08a', roughness: 0.95 }),
     granite: new THREE.MeshStandardMaterial({ map: tGranite, color: '#d6d2ca', roughness: 0.8 }),
-    grass: Object.assign(pbr('grass', { color: '#d8e6c0' }), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    grass: weatherGrass(Object.assign(pbr('grass', { color: '#d8e6c0' }), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     bay: new THREE.MeshStandardMaterial({ map: tBay, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     link: new THREE.MeshStandardMaterial({ color: '#2f5f3e', metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide }),
     linkPost: new THREE.MeshStandardMaterial({ color: '#c9ced1', metalness: 0.4, roughness: 0.45 }),

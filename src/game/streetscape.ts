@@ -4,6 +4,7 @@ import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
 import { buildFoodStreetFurniture } from './foodStreet';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
+import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
 
 // Singapore street surface: sunken asphalt carriageways, raised paved footpaths with granite
 // kerbs, precast drain covers, tactile paving, zebra & signalised crossings.
@@ -141,7 +142,7 @@ function graniteSlabCanvas() {
 
 function kerbCanvas() {
   const { c, ctx } = canvas(256, 64);
-  ctx.fillStyle = '#8e8c87';
+  ctx.fillStyle = '#7d7b76';
   ctx.fillRect(0, 0, 256, 64);
   speckle(ctx, 0, 0, 256, 64, 5, 900, 0.25);
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
@@ -203,6 +204,48 @@ function grateCanvas() {
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, 122, 250);
   speckle(ctx, 0, 0, 128, 256, 21, 300, 0.25);
+  return c;
+}
+
+/** Cast-iron manhole cover: raised diamond grip pattern inside a plain rim, rust and road dirt. */
+function manholeCanvas() {
+  const N = 256;
+  const { c, ctx } = canvas(N, N);
+  ctx.fillStyle = '#2f2d2b';
+  ctx.fillRect(0, 0, N, N);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(N / 2, N / 2, N * 0.42, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#3a3835';
+  ctx.fillRect(0, 0, N, N);
+  for (let y = -N; y < N * 2; y += 12)
+    for (let x = -N; x < N * 2; x += 12) {
+      const o = ((y / 12) & 1) * 6;
+      ctx.fillStyle = hash(x * 0.37 + y * 1.91) < 0.12 ? '#4f4a44' : '#57544f';
+      ctx.fillRect(x + o, y, 6, 3);
+    }
+  ctx.restore();
+  ctx.strokeStyle = '#1c1b1a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(N / 2, N / 2, N * 0.43, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#4a4743';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(N / 2, N / 2, N * 0.47, 0, Math.PI * 2);
+  ctx.stroke();
+  // rust bloom and grime from the asphalt
+  for (let i = 0; i < 26; i++) {
+    const x = hash(i * 3.3) * N, y = hash(i * 7.9) * N, r = 8 + hash(i * 1.7) * 30;
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, i % 3 ? 'rgba(25,22,20,0.28)' : 'rgba(92,52,30,0.22)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  speckle(ctx, 0, 0, N, N, 41, 600, 0.2);
   return c;
 }
 
@@ -291,6 +334,7 @@ varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
 uniform sampler2D uSide; uniform sampler2D uPed; uniform sampler2D uPlaza;
 uniform vec4 uPlazaRect[4]; uniform float uPlazaAng[4];
+${ZB_NOISE}
 vec3 paveBump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float fd) {
   vec3 vSigmaX = normalize(dFdx(surf_pos));
   vec3 vSigmaY = normalize(dFdy(surf_pos));
@@ -320,7 +364,7 @@ vec2 tg = length(gr) > 1e-4 ? normalize(vec2(-gr.y, gr.x)) : vec2(1.0, 0.0);
 float along = dot(pw, tg);
 float jn = abs(fract(along) - 0.5);
 float joint = 1.0 - smoothstep(0.475, 0.49, jn);
-vec3 cDrain = mix(vec3(0.33, 0.32, 0.30), vec3(0.62, 0.60, 0.57) * (0.86 + 0.28 * cPlaza.r), joint);
+vec3 cDrain = mix(vec3(0.24, 0.235, 0.22), vec3(0.47, 0.455, 0.43) * (0.86 + 0.28 * cPlaza.r), joint);
 float inPlaza = 0.0;
 float plazaEdge = 0.0;
 for (int i = 0; i < 4; i++) {
@@ -345,6 +389,18 @@ if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
   pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g);
 float paveH = dot(pc, vec3(0.3, 0.55, 0.15));
+// weathering: tonal drift between laying batches, rain-dried water stains, gum and drips,
+// and road grit blown up against the kerb
+{
+  float gm = zbN(pw * 0.31) * 0.6 + zbN(pw * 1.9 + 3.0) * 0.4;
+  pc *= 0.88 + 0.2 * gm;
+  float stain = smoothstep(0.66, 0.9, zbN(pw * 0.7 + 13.0) * 0.65 + zbN(pw * 4.3) * 0.35);
+  pc *= 1.0 - 0.2 * stain;
+  float spot = smoothstep(0.86, 0.95, zbN(pw * 9.0 + 7.0));
+  pc *= 1.0 - 0.3 * spot;
+  float grit = onRamp * (1.0 - smoothstep(0.0, 0.55, dd)) * (0.6 + 0.4 * zbN(pw * 3.0));
+  pc = mix(pc, pc * vec3(0.66, 0.63, 0.58), grit);
+}
 diffuseColor.rgb *= pc;`
       )
       .replace(
@@ -689,7 +745,6 @@ export function buildStreetscape(
   scene: THREE.Scene,
   roads: RoadLike[],
   ground: StreetGround,
-  textures: { asphaltDiff: THREE.Texture; asphaltNor: THREE.Texture; asphaltRough: THREE.Texture },
   isInsideBuilding: (x: number, z: number) => boolean,
   /** bus stop positions: bins and hydrants keep out of the bus bays */
   busStops: [number, number][] = []
@@ -785,14 +840,18 @@ export function buildStreetscape(
     // wear.x = distance across the carriageway from its left edge (m), wear.y = 1 on ribbons
     const wear: number[] = [];
     let wx = 0, wy = 0;
+    // the round joints sit 5 mm under the ribbons, so the two never fight for depth (the wheel
+    // tracks on the ribbons would flicker through the plain joints)
+    let jy = 0;
     const add = (x: number, z: number) => {
-      pos.push(x, ROAD_Y, z);
+      pos.push(x, ROAD_Y - jy, z);
       wear.push(wx, wy);
     };
     for (const r of carRoads) {
       const pts = r.p;
       const hw = r.w / 2 + 1.6;
       const L = -1.6, Rr = r.w + 1.6;
+      jy = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         const [x1, z1] = pts[i];
         const [x2, z2] = pts[i + 1];
@@ -807,6 +866,7 @@ export function buildStreetscape(
         wy = 0;
         wx = 0;
       }
+      jy = 0.005;
       for (const [cx, cz] of pts) {
         const S = 14;
         for (let s = 0; s < S; s++) {
@@ -829,39 +889,9 @@ export function buildStreetscape(
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    const m = new THREE.Mesh(
-      g,
-      new THREE.MeshStandardMaterial({
-        map: textures.asphaltDiff,
-        normalMap: textures.asphaltNor,
-        normalScale: new THREE.Vector2(0.45, 0.45),
-        roughnessMap: textures.asphaltRough,
-        // texture averages sRGB #707070 (≈0.16 linear albedo): darker than the footpaths
-        color: '#ffffff',
-        roughness: 0.84,
-        metalness: 0.02,
-      })
-    );
-    // tyre-wear: two darker, slightly polished wheel tracks per 3.3 m lane
-    (m.material as THREE.MeshStandardMaterial).onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 wear;\nvarying vec2 vWear;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vWear;\nfloat zbTrack;')
-        .replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
-  {
-    float f = fract(vWear.x / 3.3);
-    float t = exp(-pow((f - 0.24) / 0.075, 2.0)) + exp(-pow((f - 0.76) / 0.075, 2.0));
-    zbTrack = t * step(0.5, vWear.y) * step(0.0, vWear.x);
-    diffuseColor.rgb *= 1.0 - 0.17 * zbTrack;
-  }`
-        )
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= 1.0 - 0.18 * zbTrack;');
-    };
-    (m.material as THREE.MeshStandardMaterial).customProgramCacheKey = () => 'zbAsphaltWear';
+    // weathered asphalt: aggregate, cracks, sealant, patches, wheel tracks, gutter grime (roadSurface.ts)
+    const m = new THREE.Mesh(g, makeAsphaltMaterial({ mask: maskTex, maskBox: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) }));
+    m.name = 'carriageway';
     m.receiveShadow = true;
     scene.add(m);
   }
@@ -942,6 +972,7 @@ export function buildStreetscape(
   kerbGeo.setAttribute('normal', new THREE.Float32BufferAttribute(kerbB.nor, 3));
   kerbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(kerbB.uv, 2));
   const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.82 });
+  weatherKerb(kerbMat, false);
   const kerbMesh = new THREE.Mesh(kerbGeo, kerbMat);
   kerbMesh.receiveShadow = true;
   kerbMesh.castShadow = true;
@@ -953,7 +984,9 @@ export function buildStreetscape(
     g.setAttribute('uv', new THREE.Float32BufferAttribute(kerbBW.uv, 2));
     const t = repTex(islandKerbCanvas());
     t.repeat.set(0.5, 1); // 1 m painted blocks
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+    const bwMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
+    weatherKerb(bwMat, true);
+    const m = new THREE.Mesh(g, bwMat);
     m.receiveShadow = m.castShadow = true;
     m.name = 'kerbBlackWhite';
     scene.add(m);
@@ -968,6 +1001,14 @@ export function buildStreetscape(
     if (isInsideBuilding(gx, gz) || onCarriageway(gx, gz)) continue;
     grateB.quad(gx, gz, k.dx, k.dz, 0.9, 0.42, PAVE_Y + 0.004);
   }
+  // road gullies: a steel grating in the gutter against the kerb every ~27 m on every street
+  kerbRuns.forEach((k, i) => {
+    if (hash(i * 7.31 + k.x * 0.13) > 0.4) return;
+    const off = k.w / 2 - 0.14;
+    const gx = k.x + k.nx * off, gz = k.z + k.nz * off;
+    if (!onCarriageway(gx, gz) || !onCarriageway(gx - k.nx * 0.5, gz - k.nz * 0.5)) return;
+    grateB.quad(gx, gz, k.dx, k.dz, 0.9, 0.24, ROAD_Y + 0.004);
+  });
   const gg = grateB.build();
   if (gg) {
     const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: repTex(grateCanvas()), metalness: 0.5, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -1191,7 +1232,7 @@ export function buildStreetscape(
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: textures.asphaltDiff, normalMap: textures.asphaltNor, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: textures.asphaltRough, roughness: 0.86, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      const m = new THREE.Mesh(g, makeAsphaltMaterial({ polygonOffset: true }));
       m.receiveShadow = true;
       m.name = 'surfaceCarParks';
       scene.add(m);
@@ -1370,42 +1411,63 @@ export function buildStreetscape(
   crossing('Spring Street', 44, -21, 'zebra');
   crossing('Mosque Street', -125, 259, 'zebra');
 
-  // thermoplastic paint, scuffed by tyres: world-space wear noise lets the asphalt show through
+  // thermoplastic paint, 3 mm proud of the asphalt: ragged chipped edges, tyre-worn holes that show
+  // the asphalt below (discarded, so the real road surface shows through), a lit bevel on the edges
   const paintMat = (color: string, map?: THREE.Texture) => {
     const m = new THREE.MeshStandardMaterial({
       color,
       map,
       transparent: !!map,
-      roughness: 0.62,
+      roughness: 0.55,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vPW;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+        .replace('#include <common>', '#include <common>\nvarying vec2 vPW;\nvarying vec2 vPUv;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xz;\nvPUv = uv;');
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
 varying vec2 vPW;
-float zbH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(zbH(i), zbH(i + vec2(1, 0)), f.x), mix(zbH(i + vec2(0, 1)), zbH(i + vec2(1, 1)), f.x), f.y); }`
+varying vec2 vPUv;
+${ZB_NOISE}
+float zbPH;`
         )
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
   {
+    float dist = length(vViewPosition);
+    float near = 1.0 - smoothstep(6.0, 16.0, dist);
     float w = zbN(vPW * 1.7) * 0.6 + zbN(vPW * 9.0) * 0.3 + zbN(vPW * 41.0) * 0.25;
-    float worn = smoothstep(0.62, 0.86, w);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.16, 0.165), worn * 0.85);
+    float worn = smoothstep(0.66, 0.92, w);
+    // pitted wear: tyres strip the paint in specks and flakes down to the asphalt
+    float speck = zbN(vPW * 70.0) * 0.6 + zbN(vPW * 23.0) * 0.4;
+    if (speck < worn * 0.4 * near) discard;
+    float edge = 1.0;
+    ${map ? '' : `{
+      // ragged long edges: chips bitten out of the line
+      float across = min(vPUv.y, 1.0 - vPUv.y);
+      float chip = zbN(vPW * 31.0 + 5.0) * 0.7 + zbN(vPW * 97.0) * 0.3;
+      float lim = 0.015 + 0.08 * smoothstep(0.68, 0.95, chip);
+      if (across < lim * near) discard;
+      edge = smoothstep(0.0, 0.12, across);
+    }`}
+    diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.78, 0.77, 0.74), diffuseColor.rgb, smoothstep(0.2, 0.6, speck + 0.25 - worn * 0.4));
     diffuseColor.rgb *= 0.9 + 0.1 * zbN(vPW * 23.0);
+    zbPH = edge;
   }`
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+  normal = zbBump(-vViewPosition, normal, vec2(dFdx(zbPH), dFdy(zbPH)) * 0.6, faceDirection);`
         );
     };
-    m.customProgramCacheKey = () => 'zbRoadPaint' + (map ? 'T' : '');
+    m.customProgramCacheKey = () => 'zbRoadPaint2' + (map ? 'T' : '');
     return m;
   };
   const wordTex = (word: string, w: number, h: number) => {
@@ -1458,7 +1520,6 @@ float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   // ---- 7. Manhole covers & utility patches on the major carriageways ----
   {
     const mh: THREE.BufferGeometry[] = [];
-    const patch = new FlatBucket();
     let n = 0;
     for (const r of carRoads) {
       if (r.k !== 'primary' && r.k !== 'secondary') continue;
@@ -1470,33 +1531,18 @@ float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const o = (h - 0.17) * 18;
           const x = pts[i][0] + nx * o, z = pts[i][1] + nz * o;
           if (!onCarriageway(x, z) || coveredByOther(r, x, z, -0.2)) continue;
-          const c = new THREE.CircleGeometry(0.33, 18);
+          const c = new THREE.CircleGeometry(0.36, 24);
           c.rotateX(-Math.PI / 2);
           c.translate(x, ROAD_Y + 0.006, z);
           mh.push(c);
           n++;
-        } else if (h > 0.85) {
-          const o = (h - 0.92) * 40;
-          const x = pts[i][0] + nx * o, z = pts[i][1] + nz * o;
-          if (!onCarriageway(x, z)) continue;
-          const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1];
-          patch.quad(x, z, dx, dz, 2 + h * 3, 1.0 + hash(h) * 1.4, ROAD_Y + 0.004);
         }
       }
     }
     if (mh.length) {
       const m = new THREE.Mesh(
         mergeGeometries(mh, false),
-        new THREE.MeshStandardMaterial({ color: '#4a4744', metalness: 0.55, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
-      );
-      m.receiveShadow = true;
-      scene.add(m);
-    }
-    const pg = patch.build();
-    if (pg) {
-      const m = new THREE.Mesh(
-        pg,
-        new THREE.MeshStandardMaterial({ color: '#6a6d72', roughness: 0.9, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+        new THREE.MeshStandardMaterial({ map: repTex(manholeCanvas()), metalness: 0.45, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
       );
       m.receiveShadow = true;
       scene.add(m);

@@ -414,9 +414,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // ============================================================================
   // 1. LASER-SCANNED 1K CC0 PBR MATERIALS (DIFFUSE + NORMAL + ROUGHNESS!)
   // ============================================================================
-  const asphaltDiff = loadTex(loader, '/textures/pbr/asphalt_sg_diffuse.jpg', true, 1, 1);
-  const asphaltNor = loadTex(loader, '/textures/pbr/asphalt_sg_nor_gl.jpg', false, 1, 1);
-  const asphaltRough = loadTex(loader, '/textures/pbr/asphalt_rough.jpg', false, 1, 1);
+  // carriageway asphalt textures are loaded by roadSurface.ts
 
 
   const hallFloorDiff = loadTex(loader, '/textures/pbr/granite_walk_diffuse.jpg', true, 18, 36);
@@ -1261,7 +1259,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         scene,
         data.roads,
         streetGround,
-        { asphaltDiff, asphaltNor, asphaltRough },
         (x, z) => insideBuilding(x, z, 0),
         data.busStops.map(([bx, bz]) => [bx, bz] as [number, number])
       );
