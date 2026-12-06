@@ -710,13 +710,11 @@
   "nx": 0.867,
   "nz": 0.498,
   "road": "South Bridge Road",
-  "kind": "jeweller",
-  "en": "On Cheong",
-  "cn": null,
-  "bg": "#141414",
-  "fg": "#d4af37",
-  "font": "serif",
-  "src": "osm",
+  "kind": "association",
+  "bg": "#c8245a",
+  "fg": "#ffffff",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4723314852",
   "poiType": "shop=jewelry",
   "poiName": "On Cheong",
@@ -729,6 +727,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
+  "en": "Zi Jing Cultural Centre",
+  "cn": "紫经文化中心",
   "signMount": "inner"
  },
  "-63.4,83.6": {
@@ -1244,13 +1244,11 @@
   "nx": 0.494,
   "nz": -0.87,
   "road": "Smith Street",
-  "kind": "restaurant",
-  "en": "Ju Dian",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756834161",
   "poiType": "amenity=restaurant",
   "poiName": "Ju Dian",
@@ -1262,7 +1260,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "-152.7,132.1": {
   "x": -152.7,
@@ -1401,13 +1401,11 @@
   "nx": -0.492,
   "nz": 0.871,
   "road": "Smith Street",
-  "kind": "restaurant",
-  "en": "Holland Village XO Fish Head Bee Hoon Restaurant",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756813981",
   "poiType": "amenity=restaurant",
   "poiName": "Holland Village XO Fish Head Bee Hoon Restaurant",
@@ -1419,7 +1417,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "-357.3,82.1": {
   "x": -357.3,
@@ -2521,13 +2521,11 @@
   "nx": -0.858,
   "nz": -0.513,
   "road": "South Bridge Road",
-  "kind": "restaurant",
-  "en": "Oppa",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "kind": "clinic",
+  "bg": "#5a3a24",
+  "fg": "#f2e6c8",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4723049348",
   "poiType": "amenity=restaurant",
   "poiName": "Oppa",
@@ -2538,7 +2536,10 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "Edward TCM",
+  "cn": "愛德中醫",
+  "signMount": "facade+blade"
  },
  "-138.3,111.7": {
   "x": -138.3,
@@ -2664,13 +2665,11 @@
   "nx": 0.665,
   "nz": 0.747,
   "road": "Neil Road",
-  "kind": "bar",
-  "en": "Taboo",
-  "cn": null,
-  "bg": "#141210",
-  "fg": "#e9c27a",
-  "font": "didot",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3759828403",
   "poiType": "amenity=nightclub",
   "poiName": "Taboo",
@@ -2682,7 +2681,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "signMount": "facade"
+  "layout": "none",
+  "tables": false
  },
  "10.1,123.2": {
   "x": 10.1,
@@ -2951,12 +2951,10 @@
   "nz": 0.702,
   "road": "Neil Road",
   "kind": "restaurant",
-  "en": "Fav Korean Grillbar",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "bg": "#ffffff",
+  "fg": "#c4161c",
+  "font": "sans",
+  "src": "sv",
   "poi": "n10277274515",
   "poiType": "amenity=restaurant",
   "poiName": "Fav Korean Grillbar",
@@ -2968,6 +2966,7 @@
    "tiles": false
   },
   "lookConfidence": "medium",
+  "en": "Hansing Pocha",
   "signMount": "facade"
  },
  "130.8,-147.1": {
@@ -3081,13 +3080,11 @@
   "nx": 0.747,
   "nz": 0.664,
   "road": "New Bridge Road",
-  "kind": "restaurant",
-  "en": "G7 Sinma Live Bull Frog Clayport Porridge",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756803575",
   "poiType": "amenity=restaurant",
   "poiName": "G7 Sinma Live Bull Frog Clayport Porridge",
@@ -3098,7 +3095,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "211.2,-146.4": {
   "x": 211.2,
@@ -3200,13 +3199,11 @@
   "nx": 0.866,
   "nz": 0.5,
   "road": "South Bridge Road",
-  "kind": "cafe",
-  "en": "Butter Town Breakfast Club",
-  "cn": null,
-  "bg": "#f4efe4",
-  "fg": "#2d2a26",
+  "kind": "restaurant",
+  "bg": "#1a1a1a",
+  "fg": "#d9c38a",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4723314855",
   "poiType": "amenity=cafe",
   "poiName": "Butter Town Breakfast Club",
@@ -3217,7 +3214,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "2.RL",
+  "signMount": "facade+inner"
  },
  "-141.8,219.4": {
   "x": -141.8,
@@ -3225,13 +3224,11 @@
   "nx": 0.851,
   "nz": 0.525,
   "road": "South Bridge Road",
-  "kind": "pharmacy",
-  "en": "AMBER",
-  "cn": null,
-  "bg": "#ffffff",
-  "fg": "#0067b1",
-  "font": "round",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#1f6b2e",
+  "fg": "#f0d860",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4723314845",
   "poiType": "amenity=pharmacy",
   "poiName": "Amber",
@@ -3243,7 +3240,10 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "Shi Zhong Bao",
+  "cn": "石中宝",
+  "signMount": "facade+blade"
  },
  "-80.7,291.7": {
   "x": -80.7,
@@ -3917,13 +3917,11 @@
   "nx": -0.502,
   "nz": 0.865,
   "road": "Mosque Street",
-  "kind": "restaurant",
-  "en": "Lee Kui (Ah Hoi) Restaurant",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756845514",
   "poiType": "amenity=restaurant",
   "poiName": "Lee Kui (Ah Hoi) Restaurant",
@@ -3934,7 +3932,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "75.2,291.7": {
   "x": 75.2,
@@ -4653,13 +4653,11 @@
   "nx": -0.501,
   "nz": 0.865,
   "road": "Mosque Street",
-  "kind": "retail",
-  "en": "Utterly Art",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
-  "font": "sans",
-  "src": "osm",
+  "kind": "cafe",
+  "bg": "#1a1a1a",
+  "fg": "#e6c77a",
+  "font": "serif",
+  "src": "sv",
   "poi": "n2497047979",
   "poiType": "tourism=gallery",
   "poiName": "Utterly Art",
@@ -4670,7 +4668,10 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Tang Ren Jie Desserts",
+  "cn": "糖人街甜品",
+  "signMount": "facade+blade"
  },
  "-54.5,110.2": {
   "x": -54.5,
@@ -4705,13 +4706,11 @@
   "nx": 0.849,
   "nz": 0.529,
   "road": "South Bridge Road",
-  "kind": "restaurant",
-  "en": "Hong Hock Eating House",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756813982",
   "poiType": "amenity=food_court",
   "poiName": "Hong Hock Eating House",
@@ -4723,7 +4722,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "layout": "none",
+  "tables": false
  },
  "274.2,16.1": {
   "x": 274.2,
@@ -5062,13 +5063,11 @@
   "nx": -0.858,
   "nz": -0.513,
   "road": "South Bridge Road",
-  "kind": "retail",
-  "en": "Teck Soon Medical Hall Pte Ltd",
-  "cn": null,
-  "bg": "#f7f7f5",
+  "kind": "cafe",
+  "bg": "#f5f2ea",
   "fg": "#222222",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3759102510",
   "poiType": "shop=medical_supply",
   "poiName": "Teck Soon Medical Hall Pte Ltd",
@@ -5078,7 +5077,10 @@
    "shutter": "#beaf9f",
    "canopy": "none"
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Breakfast Hola",
+  "cn": "早餐好了",
+  "signMount": "facade"
  },
  "-331.6,-71.5": {
   "x": -331.6,
@@ -5736,12 +5738,10 @@
   "nz": -0.538,
   "road": "South Bridge Road",
   "kind": "retail",
-  "en": "Chinese Furniture",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
+  "bg": "#f2f2f0",
+  "fg": "#1a1a1a",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4723049346",
   "poiType": "shop=furniture",
   "poiName": "Chinese Furniture",
@@ -5752,7 +5752,10 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "en": "SGFrames.com",
+  "sub": "Frame Maker and Glass Merchant",
+  "signMount": "facade"
  },
  "-282.8,163.6": {
   "x": -282.8,
@@ -6415,13 +6418,11 @@
   "nx": -0.749,
   "nz": -0.663,
   "road": "Neil Road",
-  "kind": "retail",
-  "en": "Billboard",
-  "cn": null,
+  "kind": "closed",
   "bg": "#f7f7f5",
   "fg": "#222222",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4745393499",
   "poiType": "shop=yes",
   "poiName": "Billboard",
@@ -6431,7 +6432,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "low"
+  "lookConfidence": "low",
+  "layout": "none",
+  "tables": false
  },
  "80.9,-212.1": {
   "x": 80.9,
@@ -7032,13 +7035,11 @@
   "nx": 0.502,
   "nz": -0.865,
   "road": "Pagoda Street",
-  "kind": "restaurant",
-  "en": "The Singapore Heritage Restaurant",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3756881149",
   "poiType": "amenity=restaurant",
   "poiName": "The Singapore Heritage Restaurant",
@@ -7049,7 +7050,9 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "-349.5,148.4": {
   "x": -349.5,
@@ -7934,13 +7937,11 @@
   "nx": -0.75,
   "nz": -0.662,
   "road": "Neil Road",
-  "kind": "retail",
-  "en": "Harbour Handlers",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
-  "font": "sans",
-  "src": "osm",
+  "kind": "bar",
+  "bg": "#2a2740",
+  "fg": "#e0303a",
+  "font": "script",
+  "src": "sv",
   "poi": "n4745393498",
   "poiType": "shop=yes",
   "poiName": "Harbour Handlers",
@@ -7952,6 +7953,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
+  "en": "Billboard",
   "signMount": "facade"
  },
  "-339.6,-55.0": {
@@ -8047,13 +8049,11 @@
   "nx": 0.941,
   "nz": 0.337,
   "road": "Tanjong Pagar Road",
-  "kind": "cafe",
-  "en": "Borderless Coffee",
-  "cn": null,
-  "bg": "#f4efe4",
-  "fg": "#2d2a26",
-  "font": "serif",
-  "src": "osm",
+  "kind": "closed",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "src": "sv",
   "poi": "n12556244357",
   "poiType": "amenity=cafe",
   "poiName": "Borderless Coffee",
@@ -8064,7 +8064,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "layout": "none",
+  "tables": false
  },
  "-323.2,-87.6": {
   "x": -323.2,
@@ -8472,13 +8474,11 @@
   "nx": -0.997,
   "nz": 0.075,
   "road": "Tanjong Pagar Road",
-  "kind": "retail",
-  "en": "The GogiJip",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
+  "kind": "restaurant",
+  "bg": "#2a2a2a",
+  "fg": "#f2f2f2",
   "font": "sans",
-  "src": "osm",
+  "src": "sv",
   "poi": "n4745227693",
   "poiType": "shop=yes",
   "poiName": "The GogiJip",
@@ -8490,7 +8490,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "KKO KKO NARA",
+  "signMount": "facade"
  },
  "-103.8,-67.3": {
   "x": -103.8,
@@ -8930,13 +8932,11 @@
   "nx": -0.857,
   "nz": -0.514,
   "road": "South Bridge Road",
-  "kind": "convenience",
-  "en": "Wall's",
-  "cn": null,
-  "bg": "#ffffff",
-  "fg": "#14823c",
-  "font": "round",
-  "src": "osm",
+  "kind": "retail",
+  "bg": "#3a2a20",
+  "fg": "#e8d9b0",
+  "font": "serif",
+  "src": "sv",
   "poi": "n4723049347",
   "poiType": "shop=convenience",
   "poiName": "Wall's",
@@ -8947,7 +8947,9 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "East Inspirations",
+  "signMount": "inner"
  },
  "233.0,-135.7": {
   "x": 233,
@@ -9035,12 +9037,10 @@
   "nz": 0.533,
   "road": "South Bridge Road",
   "kind": "restaurant",
-  "en": "Small Seaf and BBQ",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
-  "font": "serif",
-  "src": "osm",
+  "bg": "#ffffff",
+  "fg": "#d0202a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n4723314842",
   "poiType": "amenity=restaurant",
   "poiName": "Small Seaf and BBQ",
@@ -9051,7 +9051,10 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "en": "Warming Rice Noodle",
+  "cn": "无名缘米粉",
+  "signMount": "facade+inner"
  },
  "122.7,-246.8": {
   "x": 122.7,
@@ -9144,12 +9147,10 @@
   "nz": 0.076,
   "road": "Tanjong Pagar Road",
   "kind": "restaurant",
-  "en": "Kko Kko Nara",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#2a2622",
+  "fg": "#e8d6a8",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3759800124",
   "poiType": "amenity=restaurant",
   "poiName": "Kko Kko Nara",
@@ -9162,6 +9163,8 @@
    "tiles": false
   },
   "lookConfidence": "high",
+  "en": "MEATCHELIN",
+  "sub": "Korean premium BBQ & Bistro",
   "signMount": "facade"
  },
  "-367.1,-110.7": {
@@ -10242,13 +10245,11 @@
   "nx": 0.867,
   "nz": 0.499,
   "road": "South Bridge Road",
-  "kind": "retail",
-  "en": "Heng Fatt",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
-  "font": "sans",
-  "src": "osm",
+  "kind": "jeweller",
+  "bg": "#2f6b3c",
+  "fg": "#e8d8a8",
+  "font": "serif",
+  "src": "sv",
   "poi": "n4723314853",
   "poiType": "shop=pawnbroker",
   "poiName": "Heng Fatt",
@@ -10261,7 +10262,11 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "On Cheong",
+  "cn": "安昌",
+  "sub": "Est. 1936",
+  "signMount": "facade"
  },
  "259.1,166.4": {
   "x": 259.1,
@@ -10796,17 +10801,17 @@
   "nx": 0.942,
   "nz": 0.336,
   "road": "Tanjong Pagar Road",
-  "kind": "beauty",
-  "en": "Miss Korean Hair & Nail",
-  "cn": null,
-  "bg": "#f5ece9",
-  "fg": "#5b2a3a",
-  "font": "round",
-  "src": "osm",
+  "kind": "office",
+  "bg": "#e9e6dc",
+  "fg": "#2a2a2a",
+  "font": "sans",
+  "src": "sv",
   "poi": "n3759797732",
   "poiType": "shop=beauty",
   "poiName": "Miss Korean Hair & Nail",
-  "addr": "59 Tanjong Pagar Road"
+  "addr": "59 Tanjong Pagar Road",
+  "en": "ADDP Architects",
+  "signMount": "inner"
  },
  "339.2,-184.9": {
   "x": 339.2,
@@ -13344,12 +13349,10 @@
   "nz": -0.549,
   "road": "South Bridge Road",
   "kind": "retail",
-  "en": "The Hangout by Crinacle",
-  "cn": null,
-  "bg": "#f7f7f5",
-  "fg": "#222222",
-  "font": "sans",
-  "src": "osm",
+  "bg": "#8c1c24",
+  "fg": "#e8c05a",
+  "font": "serif",
+  "src": "sv",
   "poi": "n13812643001",
   "poiType": "shop=hifi",
   "poiName": "The Hangout by Crinacle",
@@ -13361,7 +13364,9 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "cn": "五粮液 旗舰店",
+  "signMount": "facade"
  },
  "257.2,-194.9": {
   "x": 257.2,
@@ -24732,8 +24737,8 @@
   "nx": 0.866,
   "nz": 0.5,
   "road": "South Bridge Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "retail",
+  "src": "sv",
   "look": {
    "wall": "#bfc2c3",
    "shutter": "#2a3a6a",
@@ -24742,7 +24747,12 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "Heng Fatt",
+  "bg": "#f7f7f5",
+  "fg": "#222222",
+  "font": "sans",
+  "signMount": "facade"
  },
  "-87.4,125.4": {
   "x": -87.4,
@@ -25073,8 +25083,8 @@
   "nx": -0.995,
   "nz": -0.095,
   "road": "Tanjong Pagar Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "sv",
   "look": {
    "wall": "#ebe9e2",
    "shutter": "#8a8a84",
@@ -25082,7 +25092,12 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "en": "The GogiJip",
+  "bg": "#111111",
+  "fg": "#f2f2f2",
+  "font": "sans",
+  "signMount": "blade"
  },
  "79.8,-244.3": {
   "x": 79.8,
