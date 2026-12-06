@@ -14,6 +14,7 @@ import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildEdgeSites } from './edgeSites';
 import { buildPagodaStalls, buildRoadGreenery, inPavilion } from './greenery';
 import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks';
+import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
 import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 
@@ -478,10 +479,15 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     [-24.5, 32.9],
     [-15.0, 23.5],
     [-5.9, 10.7],
-    [1.1, 1.7],
-    [10.0, -7.5],
-    [29.0, -25.1],
-    [65.1, -52.1],
+    // south of the bus stop the street splits round the planted median (LTA kerb island): the
+    // southbound carriageway is the east one (Street View at the spawn, heading 223, and at the
+    // Maxwell Rd beds, heading 300), on to the Maxwell Rd / Tanjong Pagar Rd junction
+    [-2.1, -2.1],
+    [4.5, -12.4],
+    [10.4, -23.3],
+    [25.4, -42.1],
+    [39.8, -61.6],
+    [48.0, -64.0],
   ];
 
   const offsetPolyline = (pts: [number, number][], lateralOffset: number): [number, number][] =>
@@ -1505,6 +1511,22 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
       // signalised & zebra crossings with tactile paving, manholes.
       const lta = kerbs ? await ltaRoad : null;
+      // Kerb islands the fitted carriageways pave over: the median between South Bridge Rd's two
+      // carriageways from its nose by the bus stop (Street View at the spawn, headings 223 and 313:
+      // a kerbed bed of clipped ixora with a railing and lamp posts in it) to the Maxwell Rd beds.
+      // Each is the closed LTA kerb line round the given point.
+      const PAVED_ISLANDS: [number, number][] = [[10.9, -10.0]];
+      const kerbIslands = (kerbs ?? []).filter((k) => {
+        if (k.length < 4 || Math.hypot(k[0][0] - k[k.length - 1][0], k[0][1] - k[k.length - 1][1]) > 0.5) return false;
+        return PAVED_ISLANDS.some(([px, pz]) => {
+          let c = false;
+          for (let i = 0, j = k.length - 1; i < k.length; j = i++) {
+            const [xi, zi] = k[i], [xj, zj] = k[j];
+            if (zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) c = !c;
+          }
+          return c;
+        });
+      });
       const street = buildStreetscape(
         scene,
         data.roads,
@@ -1512,7 +1534,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         (x, z) => insideBuilding(x, z, 0),
         data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
         lta,
-        furnData ? { signalNear: (x, z) => furnData.signals.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 15 * 15) } : undefined
+        furnData ? { signalNear: (x, z) => furnData.signals.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 15 * 15) } : undefined,
+        kerbIslands
       );
       streetOnCarriageway = street.onCarriageway;
       // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb
@@ -1717,6 +1740,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           avoid: [[-22.0, -18.5], ...treePlacements.map(([tx, tz]) => [tx, tz] as [number, number])],
           busStops: data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
           radius: PLAIN_RADIUS + 60,
+          islands: kerbIslands,
         });
         // NParks Trees.SG inventory: every surveyed street and park tree where the tiles are cleared
         const survey = await loadSurveyTrees();
@@ -1846,6 +1870,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           ],
           radius: PLAIN_RADIUS,
           existingRailings: ['islandRailings', 'planterRails'],
+          // the surveyed bollards along Maxwell Exit 2's covered walk stand inside its outline, on
+          // the station's granite plinth (top 0.35 m, civicLandmarks.ts), not sunk into it
+          bollardY: (x, z) => ([EXIT1, EXIT2, EXIT3] as [number, number][][]).some((r) => pointInPoly(r, x, z)) ? 0.35 : null,
         });
         (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
       }

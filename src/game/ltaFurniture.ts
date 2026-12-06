@@ -81,6 +81,8 @@ export interface LtaFurnitureOpts {
   radius: number;
   /** names of merged railing meshes already in the scene: surveyed railings are not doubled there */
   existingRailings?: string[];
+  /** ground height a bollard stands on where it is not the footpath (a raised station plinth) */
+  bollardY?: (x: number, z: number) => number | null;
 }
 
 interface LayerStat {
@@ -1214,7 +1216,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         skip(L, 'inside building');
         continue;
       }
-      list.push(mat(x, PAVE_Y, z, 0));
+      list.push(mat(x, o.bollardY?.(x, z) ?? PAVE_Y, z, 0));
       solidSquare(x, z, 0.09);
       rec('bollard', x, z);
       S(L).placed++;
