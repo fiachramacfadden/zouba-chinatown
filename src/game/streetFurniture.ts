@@ -231,7 +231,9 @@ export function buildStreetFurniture(
   isInsideBuilding: (x: number, z: number) => boolean,
   footY: number,
   radius = 420,
-  busStops: [number, number][] = []
+  busStops: [number, number][] = [],
+  /** guessed corner bollards off when the surveyed LTA bollards are placed instead */
+  cornerBollards = true
 ) {
   type P = { x: number; z: number; yaw: number };
   const bins: P[] = [], hyd: P[] = [], bol: P[] = [];
@@ -261,7 +263,7 @@ export function buildStreetFurniture(
         } else if (h < 0.6) {
           bins.push({ x, z, yaw });
           // corner bollards where the footpath meets a side road just ahead
-          for (const k of [6, -6]) {
+          if (cornerBollards) for (const k of [6, -6]) {
             if (onCarriageway(x + s.tx * k, z + s.tz * k) && !onCarriageway(x + s.tx * (k * 0.6), z + s.tz * (k * 0.6))) {
               for (let b = 0; b < 3; b++) {
                 const bx = x + s.tx * k * (0.55 + b * 0.09) - nx * 0.05, bz = z + s.tz * k * (0.55 + b * 0.09) - nz * 0.05;

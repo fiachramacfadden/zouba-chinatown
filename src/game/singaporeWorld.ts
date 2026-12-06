@@ -11,7 +11,8 @@ import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildEdgeSites } from './edgeSites';
 import { buildPagodaStalls, buildRoadGreenery } from './greenery';
-import { buildLandmarks, isLandmarkSite } from './landmarks';
+import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks';
+import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
 
 import {
   createStreetSignTexture,
@@ -782,6 +783,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // 3. LOAD REAL CHINATOWN OSM POLYGONS -> RASTERIZE 3D-TILES MASK + BUILD GTA STREETS!
   // ============================================================================
   const builtBusStops: { x: number; z: number; code: string }[] = [];
+  // surveyed LTA street furniture (ltaFurniture.ts): fetched now, built in the last step
+  const ltaFurnitureData = loadLtaFurnitureData();
   // The build runs in steps with a short break between them, so the loading screen keeps painting
   // (one 6+ s block froze it at 0% on slower machines). A hidden tab gets no animation frames, so
   // the break also ends on a timer.
@@ -1252,6 +1255,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       maskTexture.needsUpdate = true;
 
       await buildStep(0.5, 'Laying the streets');
+      const furnData = await ltaFurnitureData;
       // --- STEP B: ALL 411 REAL CURVING CHINATOWN STREETS: SUNKEN ASPHALT, RAISED PAVED FOOTPATHS, GRANITE KERBS ---
       // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
       // signalised & zebra crossings with tactile paving, manholes.
@@ -1260,7 +1264,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         data.roads,
         streetGround,
         (x, z) => insideBuilding(x, z, 0),
-        data.busStops.map(([bx, bz]) => [bx, bz] as [number, number])
+        data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
+        furnData ? { signalNear: (x, z) => furnData.signals.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 15 * 15) } : undefined
       );
       streetOnCarriageway = street.onCarriageway;
       // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb
@@ -1392,20 +1397,10 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         scene.add(lg);
       };
 
-      for (let d = 14; d < spineStats.totalLength - 18; d += 28) {
-        const s = samplePolyline(sbMainSpine, spineStats.cumLengths, d);
-        const nx = -Math.cos(s.heading);
-        const nz = Math.sin(s.heading);
-
-        for (const side of [-1, 1]) {
-          const lx = s.x + nx * side * 6.45;
-          const lz = s.z + nz * side * 6.45;
-          const faceRoad = s.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
-          // South of Buddha Tooth / Maxwell Y-junction uses modern LTA galvanized cobra-heads; Chinatown shophouse spine uses heritage hanging carriage lamps!
-          // Street View shows the same grey swan-neck lantern posts right down to Maxwell Rd
-          spawnChinatownCarriageLamp(lx, lz, faceRoad);
-        }
-      }
+      // (the guessed lantern posts every 28 m along South Bridge Rd gave way to the surveyed LTA lamp
+      // posts, built with the same lantern model by ltaFurniture.ts)
+      void spawnChinatownCarriageLamp;
+      void spineStats;
 
       await buildStep(0.82, 'Planting the trees');
       // --- STEP E: ANGSANA TREES, GREEN CAST-IRON RAILINGS, NEA BINS, RED FIRE HYDRANTS & LTA BUS STOPS! ---
@@ -1525,37 +1520,37 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         [-136.5, 249.0, 'Mosque Street', '摩士街'],
         [-3.5, -15.5, 'Maxwell Road', '麦士威路'],
       ];
-      for (const [sx, sz, en, cn] of cornerSigns) {
-        const sg = new THREE.Group();
-        sg.position.set(sx, 0.12, sz);
-        sg.rotation.y = -0.52;
-
-        for (const lx of [-0.62, 0.62]) {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.95, 8), galvSteelMat);
-          leg.position.set(lx, 0.97, 0);
-          sg.add(leg);
-        }
-        const stTex = createStreetSignTexture(en, cn);
-        const plate = new THREE.Mesh(
-          new THREE.BoxGeometry(1.48, 0.42, 0.04),
-          new THREE.MeshStandardMaterial({ map: stTex, roughness: 0.35 })
-        );
-        plate.position.set(0, 1.78, 0);
-        sg.add(plate);
-
-        const nePost = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 2.45, 8), galvSteelMat);
-        nePost.position.set(1.35, 1.22, 0.4);
-        sg.add(nePost);
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), noEntryMat);
-        disc.position.set(1.35, 2.32, 0.43);
-        sg.add(disc);
-
-        scene.add(sg);
-      }
+      // (hand-placed corner signs replaced by the surveyed LTA street name and no-entry signs)
+      void cornerSigns;
+      void noEntryMat;
 
       // Real OSM LTA bus stops (shelter, pole sign, BUS box, colliders)
       await buildStep(0.95, 'Putting up the bus stops');
       for (const [bx, bz, bName] of data.busStops) builtBusStops.push(buildLtaBusStop(scene, colliders, data.roads, bx, bz, bName));
+
+      // Surveyed LTA kerbside furniture: lamp posts, signals, signs, bollards, controller boxes,
+      // mirrors, railings, guardrails, covered linkways (ltaFurniture.ts)
+      await buildStep(0.97, 'Putting up the signs and signals');
+      if (furnData) {
+        const t0 = performance.now();
+        const furn = buildLtaFurniture({
+          scene,
+          data: furnData,
+          roads: data.roads,
+          outlines: [...data.buildings.map((b) => b.p), ...Object.values(data.heroes).map((hh) => hh.p), ...(LANDMARK_FOOTPRINTS as [number, number][][])],
+          onCarriageway: street.onCarriageway,
+          insideSolid: insideBuilding,
+          addSolid: registerBuildingPoly,
+          colliders,
+          linkwaysBuilt: [
+            [[-32.7, 21.2], [-12.4, -8.8]],
+            [[-29.0, -21.2], [-26.8, -27.0], [-24.6, -32.6]],
+          ],
+          radius: PLAIN_RADIUS,
+          existingRailings: ['islandRailings', 'planterRails'],
+        });
+        (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
+      }
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);

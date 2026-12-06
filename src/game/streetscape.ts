@@ -747,7 +747,10 @@ export function buildStreetscape(
   ground: StreetGround,
   isInsideBuilding: (x: number, z: number) => boolean,
   /** bus stop positions: bins and hydrants keep out of the bus bays */
-  busStops: [number, number][] = []
+  busStops: [number, number][] = [],
+  /** surveyed LTA signal posts, beacons and bollards are placed by ltaFurniture.ts instead:
+   *  crossings with a surveyed signal or beacon nearby get no guessed poles */
+  lta?: { signalNear: (x: number, z: number) => boolean }
 ): StreetscapeResult {
   const ppm = MASK_N / MASK_SIZE;
   const toPx = (v: number) => (v - MASK_MIN) * ppm;
@@ -1343,7 +1346,7 @@ export function buildStreetscape(
       if (onCarriageway(px, pz)) continue;
       tactB.quad(px, pz, dx, dz, W, 0.6, PAVE_Y + 0.006, W / 0.6, 1);
       const [qx, qz] = at(tEdge + side * 0.75, W / 2 + 0.55);
-      if (isInsideBuilding(qx, qz)) continue;
+      if (lta?.signalNear(qx, qz) || isInsideBuilding(qx, qz)) continue;
       const g = new THREE.Group();
       g.position.set(qx, PAVE_Y, qz);
       // face across the road
@@ -1671,7 +1674,7 @@ float zbPH;`
     }
   }
 
-  buildStreetFurniture(scene, roads, onCarriageway, isInsideBuilding, PAVE_Y, 420, busStops);
+  buildStreetFurniture(scene, roads, onCarriageway, isInsideBuilding, PAVE_Y, 420, busStops, !lta);
 
   return { onCarriageway, roadPoint, treeGrate, buildParked: () => buildParkedCars(scene, parkedBays, ROAD_Y) };
 }
