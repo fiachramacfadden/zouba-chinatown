@@ -1730,7 +1730,22 @@ float zbPH;`
   {
     const smith = pedRoads.find((r) => r.n === 'Smith Street' && r.p.some(([x, z]) => Math.hypot(x + 47, z - 98) < 4));
     if (smith) {
-      const pts = densify(smith.p, 3.0);
+      let pts = densify(smith.p, 1.0);
+      // The mall's centre line runs on to the South Bridge Rd centre line; the deck and canopy stop
+      // at the kerb (with the kerb fit the carriageway reaches its real width, and the deck end lay
+      // across the road)
+      {
+        const wet = (i: number) => {
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+          return [-4.7, -2.4, 0, 2.4, 4.7].some((d) => onCarriageway(pts[i][0] + nx * d, pts[i][1] + nz * d));
+        };
+        let i0 = 0, i1 = pts.length - 1;
+        while (i0 < i1 - 2 && wet(i0)) i0++;
+        while (i1 > i0 + 2 && wet(i1)) i1--;
+        pts = pts.slice(i0, i1 + 1).filter((_, i, a) => i % 3 === 0 || i === a.length - 1);
+      }
       const frame: THREE.BufferGeometry[] = [];
       const glass: THREE.BufferGeometry[] = [];
       const hw = 4.7;

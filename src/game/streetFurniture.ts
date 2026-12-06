@@ -252,6 +252,9 @@ export function buildStreetFurniture(
         // on the footpath, with paving behind (not a five-foot way or a wall), clear of junctions
         if (onCarriageway(x, z) || onCarriageway(x - nx * 0.35, z - nz * 0.35) === false && onCarriageway(x - nx * 1.2, z - nz * 1.2) === false) return;
         if (isInsideBuilding(x, z) || isInsideBuilding(x + nx * 1.0, z + nz * 1.0)) return;
+        // not out on a median or traffic island (carriageway again just beyond): with the kerb-fitted
+        // widths the island between Maxwell Rd's carriageways got a hydrant in its flower bed
+        for (let d = 2; d <= 9; d++) if (onCarriageway(x + nx * d, z + nz * d)) return;
         for (const k of [4, -4]) if (onCarriageway(x + s.tx * k, z + s.tz * k)) return;
         if (!free(x, z, 3)) return;
         // bus bays are indented carriageway that the road mask doesn't know about

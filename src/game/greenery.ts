@@ -165,6 +165,25 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
         cz = s.z + nz * (a.w / 2 + gap / 2);
         w = gap > 7 ? 3.4 : Math.min(gap - 0.2, 5); // wide islands: a central bed, paving either side
       }
+      // The carriageways are fitted to the LTA kerbs (kerbFit.ts) and no longer match their OSM
+      // spacing: keep the bed inside the gap the asphalt actually leaves, 0.15 m clear each side.
+      {
+        const room = (sg: number) => {
+          let d = 0;
+          while (d < w / 2 + 0.15 && !o.onCarriageway(cx + nx * sg * d, cz + nz * sg * d)) d += 0.1;
+          return d - 0.15;
+        };
+        const l = room(-1), r = room(1);
+        const fit = Math.min(w, l + r);
+        if (fit < 1.2) {
+          flush();
+          continue;
+        }
+        const sh = (r - l) / 2;
+        cx += nx * Math.max(-(w - fit) / 2, Math.min((w - fit) / 2, sh));
+        cz += nz * Math.max(-(w - fit) / 2, Math.min((w - fit) / 2, sh));
+        w = fit;
+      }
       // stop short of junctions: any other road's carriageway within 4 m of the nose
       let blocked = false;
       for (const c of cross) {

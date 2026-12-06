@@ -1213,9 +1213,30 @@ export class GameEngine {
         return h.model;
       };
 
+      // Keep people standing about on the footpath (raised kerb level), not in bus bays or on the carriageway.
+      const onFootpath = (x: number, z: number) => {
+        if (this.city.isPointBlocked(x, z, 0.4)) return false;
+        for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (this.city.getWalkableFloorY(x + dx, z + dz) < 0.08) return false;
+        return true;
+      };
+
       // Interactive Locals
       for (const inst of this.spots) {
         if (inst.spot.kind !== 'npc') continue;
+        // The kerb-fitted streets (kerbFit.ts) are wider than the OSM ones the locals were placed
+        // beside, and some now stood in the road: step them onto the nearest footpath.
+        if (this.city.getWalkableFloorY(inst.position.x, inst.position.z) < 0.08) {
+          search: for (let rr = 0.5; rr <= 8; rr += 0.5) {
+            for (let k = 0; k < 16; k++) {
+              const x = inst.position.x + Math.cos((k / 16) * Math.PI * 2) * rr, z = inst.position.z + Math.sin((k / 16) * Math.PI * 2) * rr;
+              if (onFootpath(x, z)) {
+                inst.position.set(x, this.city.getWalkableFloorY(x, z), z);
+                inst.marker?.position.set(x, inst.marker.position.y, z);
+                break search;
+              }
+            }
+          }
+        }
         const fem = Boolean(inst.spot.isFemaleNpc);
         const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1);
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
@@ -1259,12 +1280,6 @@ export class GameEngine {
       });
 
       // Conversing Sidewalk Pairs
-      // Keep idle groups on the footpath (raised kerb level), not in bus bays or on the carriageway.
-      const onFootpath = (x: number, z: number) => {
-        if (this.city.isPointBlocked(x, z, 0.4)) return false;
-        for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (this.city.getWalkableFloorY(x + dx, z + dz) < 0.08) return false;
-        return true;
-      };
       this.city.chatPairs.forEach((pair, pIdx) => {
         if (!onFootpath(pair.x, pair.z) || !onFootpath(pair.x + 0.65, pair.z + 0.85)) {
           search: for (let rr = 0.5; rr <= 10; rr += 0.5) {
@@ -1450,6 +1465,50 @@ export class GameEngine {
       };
 
       const buildFleetCar = (opts: Parameters<typeof buildSedan>[0]) => this.buildFleetCar(opts);
+
+      // The drivable cars were placed beside the old OSM lanes. With the carriageway fitted to the
+      // LTA kerbs and the traffic lanes laid on it, some stood in a lane and the traffic drove
+      // through them: pull each one in to the nearer kerb that leaves both lanes clear.
+      {
+        const lanes = [...new Set(this.city.trafficPaths.map((t) => t.points))];
+        const laneDist = (x: number, z: number) => {
+          let m = Infinity;
+          for (const P of lanes)
+            for (let i = 0; i < P.length - 1; i++) {
+              const [ax, az] = P[i], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az;
+              const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+              m = Math.min(m, Math.hypot(ax + dx * t - x, az + dz * t - z));
+            }
+          return m;
+        };
+        const road = (x: number, z: number) => this.city.getWalkableFloorY(x, z) < 0.08;
+        for (const inst of this.spots) {
+          if (inst.spot.kind !== 'vehicle' || !lanes.length) continue;
+          const { x, z } = inst.position;
+          if (laneDist(x, z) >= 2.4) continue;
+          const h = inst.spot.heading ?? 2.6;
+          let best: [number, number] | null = null, bestMove = Infinity;
+          for (const sg of [1, -1]) {
+            // local +x is the car's left (Singapore drives on the left)
+            const nx = Math.cos(h) * sg, nz = -Math.sin(h) * sg;
+            let d = 0;
+            while (d < 14 && road(x + nx * d, z + nz * d)) d += 0.1;
+            if (d >= 14) continue;
+            const move = d - 1.25;
+            const px = x + nx * move, pz = z + nz * move;
+            if (laneDist(px, pz) < 2.4 || Math.abs(move) >= bestMove) continue;
+            // the whole body on the carriageway, clear of anything standing
+            if (!road(px + Math.sin(h) * 2.2, pz + Math.cos(h) * 2.2) || !road(px - Math.sin(h) * 2.2, pz - Math.cos(h) * 2.2)) continue;
+            if (this.city.isPointBlocked(px, pz, 0.9)) continue;
+            best = [px, pz];
+            bestMove = Math.abs(move);
+          }
+          if (best) {
+            inst.position.set(best[0], inst.position.y, best[1]);
+            inst.marker?.position.set(best[0], inst.marker.position.y, best[1]);
+          }
+        }
+      }
 
       for (const inst of this.spots) {
         if (inst.spot.kind !== 'vehicle') continue;
