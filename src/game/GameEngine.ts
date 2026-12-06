@@ -37,6 +37,7 @@ import { buildSedan, fleetEntry, setCarLamps } from './sedan';
 import { driverDoorSpan as modelDoorSpan } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
+import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
@@ -198,6 +199,56 @@ interface AmbientTrafficVehicle {
   taxi?: boolean;
   /** Current speed (m/s), eased toward the lane's target so queues form behind stopped buses. */
   v?: number;
+  /** Stop line (s along the lane) it has committed to cross on amber. */
+  passStop?: number;
+  /** Reaction: when a stopped vehicle may pull away once it is free to. */
+  goAt?: number;
+  /** Since when it has stood still (deadlock fallback). */
+  stillSince?: number;
+  /** Pulling round a blockage in the next lane until then; lateral offset (m, + = its left). */
+  overtakeUntil?: number;
+  side?: number;
+}
+
+/** Signal-controlled vehicle state shared by cars and buses. */
+type SignalDriver = Pick<AmbientTrafficVehicle, 'passStop' | 'goAt' | 'stillSince'>;
+
+/** Car half length for stop lines and queues (bumper to centre). */
+const CAR_HALF = 2.4;
+/** Stand-still gap in a queue (bumper to bumper, m) and the braking used to close up on it. */
+const QUEUE_GAP = 2.3;
+const QUEUE_DECEL = 3.0;
+/** Comfortable braking to a stop line (m/s^2); harder than this on amber and the driver goes on. */
+const STOP_DECEL = 2.2;
+const AMBER_GO_DECEL = 3.0;
+/** Stood still this long without a red light holding it: pull round whatever blocks the lane. */
+const DEADLOCK_MS = 75000;
+
+/**
+ * Safe following speed: one that can still stop QUEUE_GAP behind the vehicle ahead should it brake
+ * as hard as QUEUE_DECEL (so a leader braking for a light gently is followed gently).
+ */
+function followCap(gap: number, leadV: number) {
+  if (gap === Infinity) return Infinity;
+  const room = gap - QUEUE_GAP;
+  return room <= 0 ? 0 : Math.sqrt(leadV * leadV + 2 * QUEUE_DECEL * room);
+}
+
+/**
+ * A driver at rest pulls away only once there is room to (`room`: the speed the car ahead and the
+ * light allow; 2.5 m/s is the car ahead a metre on), after a moment's reaction (0.5-1.3 s): a queue
+ * moves off car by car.
+ */
+function reactionHold(st: SignalDriver, v: number, target: number, room: number, nowMs: number) {
+  if (v < 0.15) {
+    if (room < 2.5 || target < 0.3) {
+      st.goAt = undefined;
+      return 0;
+    }
+    st.goAt ??= nowMs + 500 + Math.random() * 800;
+    if (nowMs < st.goAt) return 0;
+  } else if (v > 0.5) st.goAt = undefined;
+  return target;
 }
 
 /** SG Bus on the kerb lane: not enterable, solid, calls at the real LTA stops. */
@@ -215,6 +266,8 @@ interface TransitBus {
   dwellUntil: number;
   /** Lateral pull toward the kerb at stops (m). */
   side: number;
+  passStop?: number;
+  goAt?: number;
 }
 
 /** A seated driver model. Pooled drivers hop between the nearest traffic cars; dedicated ones stay with a car. */
@@ -1882,17 +1935,78 @@ export class GameEngine {
     });
   }
 
+  /**
+   * Speed cap (m/s) for the next signalised stop line ahead in the lane: the comfortable braking
+   * curve to the line at red, and at amber when there is room to stop (else the driver goes on).
+   * Infinity when the way is clear. The stop points are precomputed per lane (trafficSignals.ts).
+   */
+  private signalCap(path: PolylineTrafficPath, dist: number, v: number, halfLen: number, st: SignalDriver, nowMs: number) {
+    const stops = stopPointsFor(path.points, path.cumLengths);
+    if (!stops.length) return Infinity;
+    const total = path.totalLength;
+    const front = dist + halfLen;
+    let ahead = Infinity, sp = stops[0];
+    for (const q of stops) {
+      // front bumper to 0.8 m short of the line; just over it (stopped a touch late) counts as at it
+      let a = (((q.s - 0.8 - front) % total) + total) % total;
+      if (a > total - 2.5) a -= total;
+      if (a < ahead) {
+        ahead = a;
+        sp = q;
+      }
+    }
+    if (ahead > 80) return Infinity;
+    if (st.passStop === sp.s) return Infinity;
+    st.passStop = undefined;
+    const asp = vehicleAspect(sp.off, sp.grp, nowMs / 1000);
+    if (asp === 'green') return Infinity;
+    const d = Math.max(0, ahead);
+    const need = (v * v) / (2 * Math.max(0.05, d));
+    // amber: stop if it can be done comfortably; red: only a car that cannot stop any more runs it
+    if (need > (asp === 'amber' ? AMBER_GO_DECEL : 7)) {
+      st.passStop = sp.s;
+      return Infinity;
+    }
+    return Math.sqrt(2 * STOP_DECEL * d);
+  }
+
+  private laneSideCache = new WeakMap<object, number>();
+  /** Lateral offset (m, + = drivers' left) from a lane to the next lane over, for pulling round. */
+  private nextLaneSide(path: PolylineTrafficPath) {
+    let s = this.laneSideCache.get(path.points);
+    if (s === undefined) {
+      s = 0;
+      const mid = samplePolyline(path.points, path.cumLengths, path.totalLength / 2);
+      for (const tp of this.city.trafficPaths) {
+        if (tp.points === path.points) continue;
+        const p = projectOnLane(tp.points, tp.cumLengths, mid.x, mid.z);
+        // the other lane's lateral of this lane's midpoint is minus this lane's to the other one
+        if (p.d < 8) s = -p.lat;
+      }
+      if (s === 0) s = -3.3;
+      this.laneSideCache.set(path.points, s);
+    }
+    return s;
+  }
+
+  /** Speed of the vehicle ahead found by the last laneGap call. */
+  private leadV = 0;
   /** Free road (m) ahead of a vehicle in its lane: nearest car or bus in front, bumper to bumper. */
   private laneGap(points: [number, number][], total: number, dist: number, halfLen: number, self: object) {
     let gap = Infinity;
-    const check = (o: object, p: [number, number][], d: number, hl: number) => {
+    this.leadV = 0;
+    const check = (o: object, p: [number, number][], d: number, hl: number, v: number) => {
       if (o === self || p !== points) return;
       const ahead = (((d - dist) % total) + total) % total;
       if (ahead > 80) return;
-      gap = Math.min(gap, ahead - hl - halfLen);
+      if (ahead - hl - halfLen < gap) {
+        gap = ahead - hl - halfLen;
+        this.leadV = v;
+      }
     };
-    for (const tv of this.trafficVehicles) check(tv, tv.path.points, tv.dist, 2.4);
-    for (const b of this.transitBuses) check(b, b.path.points, b.dist, b.halfLen);
+    // (a car pulling round a blockage in the next lane is out of this one)
+    for (const tv of this.trafficVehicles) if (Math.abs(tv.side ?? 0) < 1.5) check(tv, tv.path.points, tv.dist, CAR_HALF, tv.v ?? 0);
+    for (const b of this.transitBuses) check(b, b.path.points, b.dist, b.halfLen, b.v);
     return gap;
   }
 
@@ -1927,14 +2041,17 @@ export class GameEngine {
         } else target = Math.min(target, Math.max(0.7, Math.sqrt(2 * 1.4 * ahead)));
         break;
       }
-      // Queue behind traffic and stop for the player.
+      // Queue behind traffic, stop at red lights and for the player.
       const gap = this.laneGap(b.path.points, total, b.dist, b.halfLen, b);
-      target = Math.min(target, Math.max(0, (gap - 2.5) * 0.9));
+      const fol = followCap(gap + QUEUE_GAP - 2.5, this.leadV);
+      const sig = this.signalCap(b.path, b.dist, b.v, b.halfLen, b, nowMs);
+      target = Math.min(target, fol, sig);
       const look = samplePolyline(b.path.points, b.path.cumLengths, b.dist + b.halfLen + 3.5);
       const pv = this.activeVehicle?.vehicleState?.group.position ?? this.playerPos;
       if (Math.hypot(look.x - pv.x, look.z - pv.z) < 4.5) target = 0;
+      target = reactionHold(b, b.v, target, Math.min(fol, sig), nowMs);
       const dv = target - b.v;
-      b.v = Math.max(0, b.v + Math.max(-6 * dt, Math.min(1.6 * dt, dv)));
+      b.v = Math.max(0, b.v + Math.max(-6 * dt, Math.min(1.3 * dt, dv)));
       b.dist = (b.dist + b.v * dt) % total;
       b.side += Math.max(-0.6 * dt, Math.min(0.6 * dt, pull * 1.0 - b.side));
       const smp = samplePolyline(b.path.points, b.path.cumLengths, b.dist);
@@ -3905,6 +4022,21 @@ export class GameEngine {
     }
   }
 
+  private isRoadAt = (x: number, z: number) => this.city.getWalkableFloorY(x, z) < 0.08;
+  private strollerWaits(st: AmbientStroller, nowMs: number) {
+    const xs = pedCrossingsFor(st.path.points, st.path.cumLengths, this.isRoadAt);
+    for (const c of xs) {
+      const toKerb = st.dir > 0 ? c.s0 - st.dist : st.dist - c.s1;
+      if (toKerb < 0.25 || toKerb > 1.4) continue;
+      if (pedAspect(c.off, c.grp, nowMs / 1000) === 'walk') return false;
+      st.pauseUntil = nowMs + 200;
+      if (st.person && !st.person.react) this.startReact(st.person, 900, 'idle');
+      else if (st.person?.react) st.person.reactUntil = Math.max(st.person.reactUntil, nowMs + 600);
+      return true;
+    }
+    return false;
+  }
+
   private updateAmbient(dt: number, elapsed: number) {
     this.city.waterUniforms.uTime.value = elapsed;
 
@@ -3957,6 +4089,8 @@ export class GameEngine {
           st.person.reactUntil = 0;
         }
       }
+      // At a signalised crossing: wait at the kerb for the green man (start only on the steady one).
+      if (this.strollerWaits(st, nowMs)) continue;
       st.dist += st.dir * st.path.speed * dt;
       if (st.dist > st.path.totalLength - 8) {
         st.dist = st.path.totalLength - 8;
@@ -3982,16 +4116,42 @@ export class GameEngine {
       // Brake for a player ahead in the lane, or right alongside (about to open the door).
       const alongside = !this.activeVehicle && this.vehicleBoxDist(tv.group, 0.95, 2.3) < 1.4;
       let target = (distToPlayer < 6.0 || alongside) && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
-      // Follow the vehicle ahead (queues behind buses at stops).
-      const gap = this.laneGap(tv.path.points, tv.path.totalLength, tv.dist, 2.4, tv);
-      target = Math.min(target, Math.max(0, (gap - 2.0) * 1.1));
+      const overtaking = (tv.overtakeUntil ?? 0) > nowMs;
+      // Follow the vehicle ahead (queues at red lights, behind buses at stops).
+      const gap = overtaking ? Infinity : this.laneGap(tv.path.points, tv.path.totalLength, tv.dist, CAR_HALF, tv);
+      const fol = followCap(gap, this.leadV);
+      // Stop at red (and at amber when there is room to), at the surveyed stop lines.
       const cur = tv.v ?? target;
-      tv.v = Math.max(0, cur + Math.max(-12 * dt, Math.min(3.5 * dt, target - cur)));
+      const sig = this.signalCap(tv.path, tv.dist, cur, CAR_HALF, tv, nowMs);
+      target = Math.min(target, fol, sig);
+      target = reactionHold(tv, cur, target, Math.min(fol, sig), nowMs);
+      // Deadlock fallback: stood still a full cycle and more with no red light holding it
+      // (a parked or abandoned car, the player in the lane): pull round it in the next lane.
+      if (cur < 0.2 && sig > 0.5) {
+        tv.stillSince ??= nowMs;
+        if (nowMs - tv.stillSince > DEADLOCK_MS && !overtaking) {
+          tv.overtakeUntil = nowMs + 9000;
+          tv.ignorePlayerUntil = nowMs + 9000;
+          tv.stillSince = undefined;
+        }
+      } else if (cur > 0.5) tv.stillSince = undefined;
+      // pulling away from rest: about 2.5 m/s^2, easing off towards cruising speed
+      const acc = Math.max(1.2, 2.7 - 0.12 * cur);
+      tv.v = Math.max(0, cur + Math.max(-12 * dt, Math.min(acc * dt, target - cur)));
       const effSpeed = tv.v;
 
       tv.dist = (tv.dist + effSpeed * dt) % tv.path.totalLength;
       const smp = samplePolyline(tv.path.points, tv.path.cumLengths, tv.dist);
-      tv.group.position.set(smp.x, 0.04, smp.z);
+      const sideTo = overtaking ? this.nextLaneSide(tv.path) : 0;
+      if (sideTo !== 0 || tv.side) {
+        const ds = sideTo - (tv.side ?? 0);
+        // steer across as it rolls, not sideways on the spot
+        const lat = Math.min(1.6, 0.3 + 0.25 * effSpeed) * dt;
+        tv.side = (tv.side ?? 0) + Math.max(-lat, Math.min(lat, ds));
+        if (Math.abs(tv.side) < 0.01 && sideTo === 0) tv.side = 0;
+      }
+      const sd = tv.side ?? 0;
+      tv.group.position.set(smp.x + Math.cos(smp.heading) * sd, 0.04, smp.z - Math.sin(smp.heading) * sd);
       tv.group.rotation.y = smp.heading;
       for (const w of tv.wheels) {
         w.rotation.x -= effSpeed * dt * 2.2;

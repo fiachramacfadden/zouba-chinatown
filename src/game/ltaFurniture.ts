@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addSignalHead, PED_FLASH_END, PED_WALK_END, resetSignalHeads, signalClock, SIGNAL_AMBER_END, SIGNAL_CYCLE, SIGNAL_GREEN_END, SIGNAL_GROUP_SHIFT } from './trafficSignals';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
 import { buildSignAtlas, faceForSign, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
@@ -827,6 +828,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     const lensA: number[] = [];
     const headWorld: { x: number; z: number; b: number; lensStart: number; lensCount: number; ped: boolean }[] = [];
     const R_POLE = 0.057;
+    resetSignalHeads();
     for (const p of sigPoles) {
       const hasOver = p.heads.some((h) => h.kind === 'over');
       const beacon = p.heads.every((h) => h.kind === 'beacon');
@@ -941,11 +943,14 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         const a = axis.get(r);
         const ax = a ? Math.atan2(a.s, a.c) / 2 : 0;
         const grp = Math.abs(Math.cos((h.b * Math.PI) / 180 - ax)) >= Math.SQRT1_2 ? 0 : 1;
-        const off = hash(r * 3.17 + 1) * 60;
+        const off = hash(r * 3.17 + 1) * SIGNAL_CYCLE;
         for (let k = 0; k < h.lensCount; k++) {
           lensA[(h.lensStart + k) * 4 + 1] = grp;
           lensA[(h.lensStart + k) * 4 + 2] = off;
         }
+        // the same phase on the CPU for the traffic and the walkers (trafficSignals.ts)
+        const yaw = yawOfBearing(h.b);
+        addSignalHead({ x: h.x, z: h.z, fx: Math.sin(yaw), fz: Math.cos(yaw), ped: h.ped, grp, off, junction: r });
       });
     }
     addInst('ltaSignalHeads', vehicleHeadGeometry(), darkHousing, vehM);
@@ -1597,7 +1602,8 @@ function signFaceMesh(name: string, g: THREE.BufferGeometry, tex: THREE.Texture,
  * All signal aspects in one instanced mesh. Each lens knows its aspect, its junction's phase group
  * and cycle offset; the vertex shader works out which are lit from the clock:
  * 60 s cycle per junction, group 0 green 0-24 s, amber 24-27 s, red after; group 1 the same 30 s
- * later. Green man with its traffic group for 16 s, flashing for 6 s, red otherwise.
+ * later. Green man with its traffic group for 16 s, flashing for 6 s, red otherwise. Timing and
+ * clock come from trafficSignals.ts, where the traffic reads the same state.
  */
 function signalLensMesh(list: THREE.Matrix4[], attrs: number[]): THREE.InstancedMesh {
   const c = document.createElement('canvas');
@@ -1672,14 +1678,14 @@ function signalLensMesh(list: THREE.Matrix4[], attrs: number[]): THREE.Instanced
         '#include <uv_vertex>',
         `#include <uv_vertex>
   vMapUv = vec2(aLens.w * 0.25, 0.0) + uv * vec2(0.25, 1.0);
-  float tg = mod(uT + aLens.z - aLens.y * 30.0, 60.0);
-  float green = step(tg, 24.0);
-  float amber = step(24.0, tg) * step(tg, 27.0);
+  float tg = mod(uT + aLens.z - aLens.y * ${SIGNAL_GROUP_SHIFT.toFixed(1)}, ${SIGNAL_CYCLE.toFixed(1)});
+  float green = step(tg, ${SIGNAL_GREEN_END.toFixed(1)});
+  float amber = step(${SIGNAL_GREEN_END.toFixed(1)}, tg) * step(tg, ${SIGNAL_AMBER_END.toFixed(1)});
   float red = 1.0 - green - amber;
   float blink = step(0.5, fract(uT * 1.1));
-  float pedGreen = step(tg, 16.0) + step(16.0, tg) * step(tg, 22.0) * blink;
+  float pedGreen = step(tg, ${PED_WALK_END.toFixed(1)}) + step(${PED_WALK_END.toFixed(1)}, tg) * step(tg, ${PED_FLASH_END.toFixed(1)}) * blink;
   float a = aLens.x;
-  vOn = a < 0.5 ? red : a < 1.5 ? amber : a < 2.5 ? green : a < 3.5 ? 1.0 - min(1.0, step(tg, 22.0)) : a < 4.5 ? pedGreen : a < 5.5 ? blink : 0.0;
+  vOn = a < 0.5 ? red : a < 1.5 ? amber : a < 2.5 ? green : a < 3.5 ? 1.0 - min(1.0, step(tg, ${PED_FLASH_END.toFixed(1)})) : a < 4.5 ? pedGreen : a < 5.5 ? blink : 0.0;
   vLens = a < 0.5 ? vec3(1.0, 0.09, 0.04) : a < 1.5 ? vec3(1.0, 0.5, 0.03) : a < 2.5 ? vec3(0.1, 1.0, 0.62) : a < 3.5 ? vec3(1.0, 0.12, 0.05) : a < 4.5 ? vec3(0.15, 1.0, 0.6) : vec3(1.0, 0.5, 0.03);`
       );
     sh.fragmentShader = sh.fragmentShader
@@ -1698,7 +1704,7 @@ function signalLensMesh(list: THREE.Matrix4[], attrs: number[]): THREE.Instanced
   im.computeBoundingSphere();
   im.name = 'ltaSignalLenses';
   im.onBeforeRender = () => {
-    uT.value = performance.now() / 1000;
+    uT.value = signalClock(); // the clock the traffic reads too
   };
   return im;
 }
