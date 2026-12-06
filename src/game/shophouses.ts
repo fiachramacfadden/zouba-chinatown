@@ -902,7 +902,12 @@ export function buildShophouseLayer(
         if (hasShop && awningCol && w > 2) {
           // sloped fabric awning (built as one mesh in shopfrontArt), hung from the canopy edge
           const yA = D > 0 ? BEAM_B - 0.06 : CEIL;
-          const [a0x, a0z] = P(s0 + 0.12, -0.08), [a1x, a1z] = P(s1 - 0.12, -0.08);
+          // at a corner whose other face is also a shopfront, stop short of the corner so the two awnings
+          // (each 1.5 m deep) don't run into each other and their valance text stays separate
+          const cornerA = (adj: Edge) => adj.kind === 'front' && adj.nx * e.nx + adj.nz * e.nz < 0.85;
+          let ia = k === 0 && cornerA(leftAdj) ? 1.62 : 0.12, ib = k === bounds.length - 2 && cornerA(rightAdj) ? 1.62 : 0.12;
+          if (w - ia - ib < 1.4) { const f = Math.max(0, w - 1.4) / (ia + ib); ia *= f; ib *= f; }
+          const [a0x, a0z] = P(s0 + ia, -0.08), [a1x, a1z] = P(s1 - ib, -0.08);
           const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
           queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined });
         }

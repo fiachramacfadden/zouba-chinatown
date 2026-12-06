@@ -124,7 +124,7 @@
    "canopy": "none"
   },
   "lookConfidence": "low",
-  "signMount": "facade+inner"
+  "signMount": "inner"
  },
  "241.8,-141.0": {
   "x": 241.8,
@@ -840,7 +840,7 @@
    "canopy": "green_tile"
   },
   "lookConfidence": "high",
-  "signMount": "blade+facade"
+  "signMount": "blade"
  },
  "103.1,-86.5": {
   "x": 103.1,
@@ -951,7 +951,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "facade+inner"
+  "signMount": "facade"
  },
  "-353.6,84.5": {
   "x": -353.6,
@@ -1262,8 +1262,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "-152.7,132.1": {
   "x": -152.7,
@@ -1420,8 +1419,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "-357.3,82.1": {
   "x": -357.3,
@@ -2303,7 +2301,7 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "signMount": "blade+facade"
+  "signMount": "blade"
  },
  "146.5,-289.2": {
   "x": 146.5,
@@ -2540,8 +2538,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low",
-  "signMount": "facade+blade"
+  "lookConfidence": "low"
  },
  "-138.3,111.7": {
   "x": -138.3,
@@ -2816,7 +2813,7 @@
    "canopy": "green_tile"
   },
   "lookConfidence": "medium",
-  "signMount": "inner+facade"
+  "signMount": "inner"
  },
  "335.2,-96.9": {
   "x": 335.2,
@@ -3101,8 +3098,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "211.2,-146.4": {
   "x": 211.2,
@@ -3221,8 +3217,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high",
-  "signMount": "facade+inner"
+  "lookConfidence": "high"
  },
  "-141.8,219.4": {
   "x": -141.8,
@@ -3248,8 +3243,7 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade+blade"
+  "lookConfidence": "medium"
  },
  "-80.7,291.7": {
   "x": -80.7,
@@ -3424,8 +3418,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "inner+facade"
+  "lookConfidence": "medium"
  },
  "142.4,213.9": {
   "x": 142.4,
@@ -3813,7 +3806,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "facade+awning"
+  "signMount": "facade"
  },
  "185.2,-134.0": {
   "x": 185.2,
@@ -3941,8 +3934,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "75.2,291.7": {
   "x": 75.2,
@@ -4147,7 +4139,7 @@
    "canopy": "none"
   },
   "lookConfidence": "low",
-  "signMount": "facade+blade",
+  "signMount": "facade",
   "lit": true
  },
  "-118.8,181.2": {
@@ -4604,7 +4596,7 @@
    "tiles": false
   },
   "lookConfidence": "low",
-  "signMount": "facade"
+  "signMount": "inner"
  },
  "150.9,-173.4": {
   "x": 150.9,
@@ -4678,8 +4670,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high",
-  "signMount": "facade+inner"
+  "lookConfidence": "high"
  },
  "-54.5,110.2": {
   "x": -54.5,
@@ -4732,8 +4723,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high",
-  "signMount": "facade+inner"
+  "lookConfidence": "high"
  },
  "274.2,16.1": {
   "x": 274.2,
@@ -5088,8 +5078,7 @@
    "shutter": "#beaf9f",
    "canopy": "none"
   },
-  "lookConfidence": "high",
-  "signMount": "facade"
+  "lookConfidence": "high"
  },
  "-331.6,-71.5": {
   "x": -331.6,
@@ -5377,8 +5366,7 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "75.4,222.7": {
   "x": 75.4,
@@ -5476,7 +5464,7 @@
   "poiType": "amenity=restaurant",
   "poiName": "Yuet Sing Seafood",
   "addr": "70 Smith Street",
-  "signMount": "facade+awning"
+  "signMount": "facade+blade"
  },
  "-27.2,62.8": {
   "x": -27.2,
@@ -5697,7 +5685,7 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "signMount": "facade+blade"
+  "signMount": "facade"
  },
  "67.1,-278.1": {
   "x": 67.1,
@@ -5764,8 +5752,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "low",
-  "signMount": "facade"
+  "lookConfidence": "low"
  },
  "-282.8,163.6": {
   "x": -282.8,
@@ -6550,7 +6537,7 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "signMount": "awning+facade"
+  "signMount": "awning"
  },
  "-177.3,144.3": {
   "x": -177.3,
@@ -6602,7 +6589,7 @@
    "canopy": "green_tile"
   },
   "lookConfidence": "medium",
-  "signMount": "facade+blade"
+  "signMount": "blade"
  },
  "-118.7,218.2": {
   "x": -118.7,
@@ -6946,23 +6933,21 @@
   "nx": -0.957,
   "nz": -0.291,
   "road": "Amoy Street",
-  "kind": "bar",
-  "en": "CUDITO",
-  "cn": null,
-  "bg": "#1F5A3C",
-  "fg": "#FFFFFF",
-  "font": "sans",
+  "kind": "restaurant",
+  "bg": "#f6f6f3",
+  "fg": "#1e2d5c",
+  "font": "script",
   "src": "sv",
   "poi": "n4729016994",
   "poiType": "amenity=cafe",
   "poiName": "Dapper Coffee",
   "addr": null,
   "confidence": "low",
-  "sub": null,
-  "awning": "#1F5A3C",
-  "tables": false,
   "seen": "interior only: textured limewash walls, framed prints, green slat sign board 'CUDITO presents… cocktails'",
   "osm": "Dapper Coffee",
+  "en": "alati",
+  "sub": "DIVINE GREEK CUISINE",
+  "tables": false,
   "signMount": "inner"
  },
  "-226.8,166.1": {
@@ -7064,8 +7049,7 @@
    "canopy": "clay_tile",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "-349.5,148.4": {
   "x": -349.5,
@@ -7394,12 +7378,10 @@
   "nz": -0.04,
   "road": "Keong Saik Road",
   "kind": "restaurant",
-  "en": "Taratata Bistrot",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#b5202c",
+  "fg": "#ffffff",
   "font": "serif",
-  "src": "osm",
+  "src": "sv",
   "poi": "n3756864120",
   "poiType": "amenity=restaurant",
   "poiName": "Taratata Bistrot",
@@ -7413,6 +7395,8 @@
    "tiles": false
   },
   "lookConfidence": "medium",
+  "en": "TARATATA",
+  "sub": "BRASSERIE",
   "signMount": "blade"
  },
  "2.5,-281.1": {
@@ -7968,7 +7952,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "facade+blade"
+  "signMount": "facade"
  },
  "-339.6,-55.0": {
   "x": -339.6,
@@ -8029,7 +8013,7 @@
    "fabric": "#222222"
   },
   "lookConfidence": "medium",
-  "signMount": "facade+blade"
+  "signMount": "awning+blade"
  },
  "83.8,-272.2": {
   "x": 83.8,
@@ -8080,8 +8064,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade+inner"
+  "lookConfidence": "medium"
  },
  "-323.2,-87.6": {
   "x": -323.2,
@@ -8167,8 +8150,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "-128.3,36.5": {
   "x": -128.3,
@@ -8508,8 +8490,7 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "-103.8,-67.3": {
   "x": -103.8,
@@ -8606,7 +8587,7 @@
    "tiles": false
   },
   "lookConfidence": "low",
-  "signMount": "facade"
+  "signMount": "inner"
  },
  "142.6,-309.6": {
   "x": 142.6,
@@ -8882,7 +8863,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "facade"
+  "signMount": "awning"
  },
  "326.0,-107.7": {
   "x": 326,
@@ -8941,7 +8922,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "facade+inner"
+  "signMount": "facade"
  },
  "-65.4,128.5": {
   "x": -65.4,
@@ -8966,8 +8947,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade+awning"
+  "lookConfidence": "medium"
  },
  "233.0,-135.7": {
   "x": 233,
@@ -9071,8 +9051,7 @@
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade+inner"
+  "lookConfidence": "medium"
  },
  "122.7,-246.8": {
   "x": 122.7,
@@ -10282,8 +10261,7 @@
    "canopy": "fabric",
    "tiles": false
   },
-  "lookConfidence": "high",
-  "signMount": "facade"
+  "lookConfidence": "high"
  },
  "259.1,166.4": {
   "x": 259.1,
@@ -10828,8 +10806,7 @@
   "poi": "n3759797732",
   "poiType": "shop=beauty",
   "poiName": "Miss Korean Hair & Nail",
-  "addr": "59 Tanjong Pagar Road",
-  "signMount": "facade"
+  "addr": "59 Tanjong Pagar Road"
  },
  "339.2,-184.9": {
   "x": 339.2,
@@ -11375,7 +11352,7 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "signMount": "facade+inner",
+  "signMount": "inner",
   "lit": true
  },
  "155.3,-334.8": {
@@ -11570,7 +11547,7 @@
    "tiles": false
   },
   "lookConfidence": "medium",
-  "signMount": "facade+inner"
+  "signMount": "facade"
  },
  "-148.9,231.1": {
   "x": -148.9,
@@ -11996,8 +11973,7 @@
    "canopy": "green_tile",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade"
+  "lookConfidence": "medium"
  },
  "83.2,-165.8": {
   "x": 83.2,
@@ -12559,7 +12535,7 @@
   "lookConfidence": "high",
   "en": "LYNA VIET",
   "sub": "Massage & Spa",
-  "signMount": "inner+facade"
+  "signMount": "facade+inner"
  },
  "-295.6,-123.3": {
   "x": -295.6,
@@ -13385,8 +13361,7 @@
    "canopy": "metal",
    "tiles": false
   },
-  "lookConfidence": "medium",
-  "signMount": "facade+blade"
+  "lookConfidence": "medium"
  },
  "257.2,-194.9": {
   "x": 257.2,
@@ -13519,7 +13494,7 @@
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "facade+blade"
+  "signMount": "facade"
  },
  "301.5,-71.2": {
   "x": 301.5,
@@ -13973,7 +13948,7 @@
   "poiName": "Pasta Inc",
   "addr": null,
   "en": "7-ELEVEN",
-  "signMount": "facade",
+  "signMount": "blade",
   "lit": true
  },
  "-45.2,51.7": {
@@ -15223,7 +15198,7 @@
    "canopy": "metal"
   },
   "lookConfidence": "medium",
-  "signMount": "inner+facade"
+  "signMount": "facade+inner"
  },
  "-37.4,97.5": {
   "x": -37.4,
@@ -20766,7 +20741,7 @@
   "bg": "#3a2a30",
   "fg": "#e8e8e8",
   "font": "serif",
-  "signMount": "facade"
+  "signMount": "awning"
  },
  "135.2,-296.8": {
   "x": 135.2,
@@ -21091,7 +21066,7 @@
   "bg": "#c8ccc4",
   "fg": "#ffffff",
   "font": "sans",
-  "signMount": "facade"
+  "signMount": "inner"
  },
  "-280.5,167.6": {
   "x": -280.5,
@@ -22973,7 +22948,7 @@
   "fg": "#ffffff",
   "font": "sans",
   "sub": "CHOCOLATE · COFFEE · GELATO",
-  "signMount": "facade+awning"
+  "signMount": "facade"
  },
  "-174.8,180.1": {
   "x": -174.8,
@@ -23069,7 +23044,7 @@
   "bg": "#f3ece0",
   "fg": "#c0282d",
   "font": "serif",
-  "signMount": "facade+blade"
+  "signMount": "facade"
  },
  "5.4,325.7": {
   "x": 5.4,
@@ -23897,7 +23872,7 @@
   "bg": "#3a2f8f",
   "fg": "#ffffff",
   "font": "sans",
-  "signMount": "facade+blade",
+  "signMount": "facade+inner",
   "lit": true
  },
  "9.0,270.3": {
@@ -28493,7 +28468,7 @@
   "fg": "#e2231a",
   "font": "sans",
   "src": "sv",
-  "signMount": "facade+inner"
+  "signMount": "facade"
  },
  "49.9,294.0": {
   "x": 49.9,
