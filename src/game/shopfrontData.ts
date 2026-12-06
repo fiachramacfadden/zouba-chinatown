@@ -1599,7 +1599,7 @@ export const REAL_SHOPFRONTS: RealShopfront[] = [
   { x: 236.5, z: 182.1, nx: -0.708, nz: 0.706, kind: "restaurant", en: "Tiong Shian Food Court", bg: "#1d1d1b", fg: "#f0e6cf", font: "serif", signMount: "awning", src: "osm" },
   { x: 238.4, z: 132.4, nx: -0.827, nz: -0.562, kind: "to let", en: "FOR RENT", sub: "9172 4385", bg: "#FFFFFF", fg: "#1E7A3A", font: "sans", tables: false, signMount: "facade", src: "sv" },
   { x: 240.6, z: 128.6, nx: -0.825, nz: -0.565, kind: "closed", bg: "#f7f7f5", fg: "#222222", font: "sans", layout: "none", tables: false, src: "sv" },
-  { x: 304.9, z: -14.5, nx: 0.951, nz: 0.309, kind: "restaurant", en: "1929", bg: "#e8e8e6", fg: "#2f3540", font: "serif", signMount: "facade", src: "sv" },
+  { x: 304.2, z: -12.4, nx: 0.951, nz: 0.309, kind: "restaurant", en: "1929", bg: "#e8e8e6", fg: "#2f3540", font: "serif", signMount: "facade", src: "sv" },
   { x: 306.6, z: -19.8, nx: 0.951, nz: 0.309, kind: "hotel", en: "hotel 1929", bg: "#1b1b1b", fg: "#d4af37", font: "didot", signMount: "blade", src: "osm" },
   { x: 310.9, z: 3.4, nx: -0.95, nz: -0.312, kind: "hotel", en: "KINN Studios", bg: "#1b1b1b", fg: "#d4af37", font: "didot", src: "osm" },
   { x: 318, z: -60.9, nx: 0.982, nz: 0.187, kind: "restaurant", en: "Potato Head", bg: "#1d1d1b", fg: "#f0e6cf", font: "serif", signMount: "inner", src: "osm" },

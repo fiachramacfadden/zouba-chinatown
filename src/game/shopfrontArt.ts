@@ -162,7 +162,7 @@ for (const r of REAL_SHOPFRONTS) {
 /** Real frontage records keyed by unit midpoint; matched to the nearest generated unit at build time. */
 const usedReal = new Set<number>();
 /** Units seen during the last build (debug / data tooling: window.__shopUnits). */
-export const UNIT_LOG: { x: number; z: number; nx: number; nz: number; road: string; shop: number }[] = [];
+export const UNIT_LOG: { x: number; z: number; nx: number; nz: number; road: string; shop: number; rec: number; w?: number; ura?: number; L?: number; k?: number; b?: number }[] = [];
 if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof UNIT_LOG }).__shopUnits = UNIT_LOG;
 
 /** neutral fillers by street character (no invented businesses) */
@@ -180,15 +180,28 @@ function fillerFor(road: string): [string, number][] {
  * Returns `shop` (SHOPS index of its signboard, also what SHOP_SIGNS / the sign challenges read) and `tpl`
  * (the front template drawn in the shopfront / interior atlases).
  */
-export function getShopForUnit(x: number, z: number, nx: number, nz: number, road: string, seed: number): { shop: number; tpl: number } {
+export function getShopForUnit(x: number, z: number, nx: number, nz: number, road: string, seed: number, halfW = 0): { shop: number; tpl: number } {
   let best = -1, bestD = 3.2;
-  for (let i = 0; i < REAL_SHOPFRONTS.length; i++) {
-    if (usedReal.has(i)) continue;
-    const r = REAL_SHOPFRONTS[i];
-    if (r.nx * nx + r.nz * nz < 0.7) continue;
-    const d = Math.hypot(r.x - x, r.z - z);
-    if (d < bestD) { bestD = d; best = i; }
+  // a record whose surveyed position lies on this unit's frontage (between its party walls) belongs to it
+  if (halfW > 0) {
+    let ba = Infinity;
+    for (let i = 0; i < REAL_SHOPFRONTS.length; i++) {
+      if (usedReal.has(i)) continue;
+      const r = REAL_SHOPFRONTS[i];
+      if (r.nx * nx + r.nz * nz < 0.9) continue;
+      const dx = r.x - x, dz = r.z - z;
+      const along = Math.abs(dx * nz - dz * nx), perp = Math.abs(dx * nx + dz * nz);
+      if (along <= halfW + 0.05 && perp < 1.2 && along < ba) { ba = along; best = i; }
+    }
   }
+  if (best < 0 && halfW <= 0)
+    for (let i = 0; i < REAL_SHOPFRONTS.length; i++) {
+      if (usedReal.has(i)) continue;
+      const r = REAL_SHOPFRONTS[i];
+      if (r.nx * nx + r.nz * nz < 0.7) continue;
+      const d = Math.hypot(r.x - x, r.z - z);
+      if (d < bestD) { bestD = d; best = i; }
+    }
   let shop: number;
   if (best >= 0) {
     usedReal.add(best);
@@ -205,11 +218,11 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
       shop = cl[Math.floor(hash(seed * 3.3 + 0.7) * cl.length) % cl.length];
     }
   }
-  UNIT_LOG.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, nx: Math.round(nx * 1000) / 1000, nz: Math.round(nz * 1000) / 1000, road, shop });
+  UNIT_LOG.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, nx: Math.round(nx * 1000) / 1000, nz: Math.round(nz * 1000) / 1000, road, shop, rec: best });
   let tpl = SHOPS[shop].tpl ?? shop;
   if (SHOPS[tpl].kind === 'closed') {
     // a real closed front: the closed template whose shutter is nearest the surveyed colour (else vary by position)
-    const look = getUnitLook(x, z, nx, nz);
+    const look = getUnitLook(x, z, nx, nz, halfW);
     const cl = SHOPS.map((s, i) => (s.kind === 'closed' && i < TEMPLATE_COUNT ? i : -1)).filter((i) => i >= 0);
     if (look?.shutter && best >= 0) {
       const want = new THREE.Color(look.shutter);
@@ -2186,7 +2199,18 @@ function paintGarment(ctx: CanvasRenderingContext2D, X: number, Y: number, k: nu
 // ------------------------------------------------------------------ per-unit facade look (Street View samples)
 
 /** Real facade colours / canopy type for the unit whose frontage midpoint is (x, z), or null when not surveyed. */
-export function getUnitLook(x: number, z: number, nx: number, nz: number): UnitLook | null {
+export function getUnitLook(x: number, z: number, nx: number, nz: number, halfW = 0): UnitLook | null {
+  if (halfW > 0) {
+    // the surveyed sample lying on this unit's frontage (between its party walls), nearest its middle
+    let hit: UnitLook | null = null, ha = Infinity;
+    for (const l of UNIT_LOOKS) {
+      if (l.nx * nx + l.nz * nz < 0.9) continue;
+      const dx = l.x - x, dz = l.z - z;
+      const along = Math.abs(dx * nz - dz * nx), perp = Math.abs(dx * nx + dz * nz);
+      if (along <= halfW + 0.05 && perp < 1.2 && along < ha) { ha = along; hit = l; }
+    }
+    if (hit) return hit;
+  }
   let best: UnitLook | null = null, bestD = 3.2;
   let near: UnitLook | null = null, nearD = 11;
   for (const l of UNIT_LOOKS) {
