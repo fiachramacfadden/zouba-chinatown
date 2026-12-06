@@ -71,6 +71,7 @@ function readEngine(elapsed: number) {
 export function TitleScreen({ onStart }: { onStart?: () => void }) {
   const [phase, setPhase] = useState<Phase>(() => (shouldAutoSkip() ? 'gone' : 'loading'));
   const [progress, setProgress] = useState(0);
+  const [loadError, setLoadError] = useState('');
   const [label, setLabel] = useState('Starting the engine');
   const [tipIdx, setTipIdx] = useState(0);
   const [tipShown, setTipShown] = useState(true);
@@ -140,6 +141,9 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
     const t0 = performance.now();
     let shown = 0;
     let readySince = 0;
+    let lastLabel = '';
+    let labelSince = performance.now();
+    let stallReported = false;
     const id = setInterval(() => {
       const elapsed = performance.now() - t0;
       const eng = readEngine(elapsed);
@@ -159,6 +163,16 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
       setProgress(shown);
       setLabel(eng.label);
       if (elapsed > ESCAPE_AFTER_MS) setShowEscape(true);
+      // Same stage for 40 s: report it once (with the boot timeline) and offer a reload.
+      if (eng.label !== lastLabel) {
+        lastLabel = eng.label;
+        labelSince = performance.now();
+      } else if (!stallReported && performance.now() - labelSince > 40000) {
+        stallReported = true;
+        (window as any).__zbReport?.('stall', 'loader stuck', '', eng.label);
+      }
+      const errs: string[] = (window as any).__zbErrors || [];
+      if (errs.length && elapsed > 8000) setLoadError(errs[0]);
     }, 200);
     return () => clearInterval(id);
   }, [phase]);
@@ -230,6 +244,12 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
               <span>{label}</span>
               <span className="zbt-pct">{Math.round(progress * 100)}%</span>
             </div>
+            {loadError && (
+              <div className="zbt-error">
+                Something went wrong while loading: {loadError.slice(0, 140)}
+                <button onClick={(e) => { e.stopPropagation(); location.reload(); }}>Reload</button>
+              </div>
+            )}
             {showEscape && (
               <button className="zbt-escape" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
                 Start anyway
@@ -255,6 +275,8 @@ const CSS = `
   font-family:"Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;user-select:none;cursor:default;
   transition:opacity .8s cubic-bezier(.4,0,.2,1)}
 .zbt-leaving{opacity:0;pointer-events:none}
+.zbt-error{margin-top:14px;font-size:13px;line-height:1.45;color:rgba(255,255,255,.82);max-width:520px}
+.zbt-error button{margin-left:10px;padding:3px 10px;border:1px solid rgba(255,255,255,.6);border-radius:3px;background:transparent;color:#fff;font:inherit;cursor:pointer}
 /* Hide the gameplay HUD (rendered after this) until the player starts. */
 .zbt-root:not(.zbt-leaving) ~ *{visibility:hidden !important}
 .zbt-curtain{position:absolute;inset:0;background:#000;transition:opacity 1.6s ease}

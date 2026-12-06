@@ -218,6 +218,22 @@ app.get('/api/places', async (req, res) => {
  * Mint a short-lived ephemeral token for Gemini 4 Live API WebSocket!
  * Includes live function declarations so Gemini can directly trigger 3D world actions!
  */
+// Browser error reports (loading screen stalls / script errors), written to the server log.
+// Small, rate-limited per address, and only the error text and boot timeline are kept.
+const clientLogHits = new Map<string, { n: number; t: number }>();
+app.post('/api/clientlog', (req, res) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const h = clientLogHits.get(ip);
+  if (h && now - h.t < 600000 && h.n >= 20) return res.status(429).end();
+  clientLogHits.set(ip, h && now - h.t < 600000 ? { n: h.n + 1, t: h.t } : { n: 1, t: now });
+  if (clientLogHits.size > 5000) clientLogHits.clear();
+  const b = req.body || {};
+  const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\r\n]+/g, ' ').slice(0, n);
+  console.error('[client]', JSON.stringify({ kind: clip(b.kind, 20), msg: clip(b.msg, 600), stack: clip(b.stack, 1500), boot: clip(JSON.stringify(b.boot ?? []), 1500), ua: clip(req.headers['user-agent'], 200), build: clip(b.build, 60), stage: clip(b.stage, 80) }));
+  res.status(204).end();
+});
+
 app.post('/api/live-token', async (req, res) => {
   const ai = getAI('v1alpha');
   if (!ai) {

@@ -438,6 +438,8 @@ export interface StreetscapeResult {
   /** nearest point on a named road: position + unit direction */
   roadPoint: (name: string, hx: number, hz: number) => { x: number; z: number; dx: number; dz: number; w: number } | null;
   treeGrate: (x: number, z: number, size?: number) => void;
+  /** Builds the parked cars in the surveyed bays (kept separate so the loader can paint between). */
+  buildParked: () => void;
 }
 
 // ------------------------------------------------------------------ kerbside parking
@@ -980,14 +982,29 @@ export function buildStreetscape(
   const roadIndexOf = new Map<RoadLike, number>();
   carRoads.forEach((r, i) => roadIndexOf.set(r, i));
   // is (x,z) inside the carriageway of a higher-priority road than `self`?
+  const pri = (q: RoadLike) => (q.k === 'primary' ? 3 : q.k === 'secondary' ? 2 : q.k === 'residential' ? 1 : 0);
+  // whole-road bounding boxes, so a far road is skipped without walking its segments
+  const roadBox = carRoads.map((r) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [px, pz] of r.p) {
+      if (px < x0) x0 = px;
+      if (px > x1) x1 = px;
+      if (pz < z0) z0 = pz;
+      if (pz > z1) z1 = pz;
+    }
+    return [x0, x1, z0, z1];
+  });
+  const roadPri = carRoads.map(pri);
   const coveredByOther = (self: RoadLike, x: number, z: number, margin: number) => {
     const si = roadIndexOf.get(self)!;
+    const sp = pri(self);
     for (let ri = 0; ri < carRoads.length; ri++) {
       const r = carRoads[ri];
       if (r === self) continue;
-      const pri = (q: RoadLike) => (q.k === 'primary' ? 3 : q.k === 'secondary' ? 2 : q.k === 'residential' ? 1 : 0);
-      if (pri(r) < pri(self) || (pri(r) === pri(self) && ri > si)) continue;
+      if (roadPri[ri] < sp || (roadPri[ri] === sp && ri > si)) continue;
       const hw = r.w / 2 + margin;
+      const bb = roadBox[ri];
+      if (x < bb[0] - hw || x > bb[1] + hw || z < bb[2] - hw || z > bb[3] + hw) continue;
       for (let i = 0; i < r.p.length - 1; i++) {
         const [ax, az] = r.p[i];
         const [bx, bz] = r.p[i + 1];
@@ -1180,7 +1197,8 @@ export function buildStreetscape(
       scene.add(m);
     }
   }
-  buildParkedCars(scene, bays, ROAD_Y);
+  // parked cars are built by the caller after a break (they take ~2 s of car-paint baking)
+  const parkedBays = bays;
 
   // painted road text (LTA): LOOK RIGHT at each kerb of a crossing, SLOW on zebra approaches
   const lookB = new FlatBucket();
@@ -1609,7 +1627,7 @@ float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 
   buildStreetFurniture(scene, roads, onCarriageway, isInsideBuilding, PAVE_Y, 420, busStops);
 
-  return { onCarriageway, roadPoint, treeGrate };
+  return { onCarriageway, roadPoint, treeGrate, buildParked: () => buildParkedCars(scene, parkedBays, ROAD_Y) };
 }
 
 /** Black/white painted kerb texture for traffic islands (exported for medians). */

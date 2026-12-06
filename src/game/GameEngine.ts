@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -521,6 +522,7 @@ export class GameEngine {
   private callbacks: GameEngineCallbacks;
 
   constructor(container: HTMLElement, callbacks: GameEngineCallbacks) {
+    bootMark('engine');
     this.container = container;
     this.callbacks = callbacks;
 
@@ -560,6 +562,7 @@ export class GameEngine {
     );
 
     // Photographic pipeline: HDRI IBL + photo sky, N8AO, bloom, ACES, SMAA, camera grade.
+    bootMark('renderer');
     this.pipeline = new RenderPipeline(this.renderer, this.scene, this.camera, container.clientWidth, container.clientHeight);
     this.composer = this.pipeline.composer;
     this.bloomPass = this.pipeline.bloomPass;
@@ -587,10 +590,13 @@ export class GameEngine {
     this.updateSunShadowFollow();
 
     // Graphics tier (auto by default): sets pixel ratio, post chain, shadow map, tile detail, LOD.
+    bootMark('pipeline');
     this.quality = new AdaptiveQuality(this.renderer, this.applyQuality);
     this.quality.init();
 
+    bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
+    bootMark('city started');
     this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);
 
     this.dracoLoader = new DRACOLoader();
@@ -623,6 +629,7 @@ export class GameEngine {
 
     this.chaos = this.createChaos();
     (window as any).__zb = this;
+    bootMark('engine ready');
     this.animate();
   }
 
@@ -1008,6 +1015,8 @@ export class GameEngine {
       const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
       const M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
       const F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
+      // The city builds in steps now: people and traffic spawn on its paths, so wait for all of it.
+      await this.city.readyPromise.catch(() => {});
 
       // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
       // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
@@ -1334,6 +1343,7 @@ export class GameEngine {
 
     // Load Clearcoat Vehicles & Spawn One-Way Curving Chinatown Traffic!
     try {
+      await this.city.readyPromise.catch(() => {});
       const [carGltf, carLodGltf] = await Promise.all([carPromise, carLodPromise]);
       // Far LOD: the simplified car merged into one body mesh, one vertex-coloured mesh for everything
       // else and one per wheel (so wheels still spin): ~6 draw calls instead of ~45 per distant car.
@@ -1501,6 +1511,7 @@ export class GameEngine {
 
   private markLoaded(k: keyof GameEngine['loadMarks']) {
     if (this.loadMarks[k]) return;
+    bootMark('loaded ' + k);
     this.loadMarks[k] = Math.round(performance.now() - this.loadT0);
     const m = this.loadMarks;
     // Everything placed: upload every texture and compile every shader now, behind the title screen,
@@ -1559,10 +1570,11 @@ export class GameEngine {
     const t: any = this.tiles;
     const s: any = t?.stats ?? {};
     const tilesFrac = m.tiles ? 1 : t ? Math.min(0.95, (t.loadProgress ?? 0) * Math.min(1, (s.loaded ?? 0) / 60)) : 0;
-    const parts = [m.world ? 1 : 0, m.people ? 1 : 0, m.cars ? 1 : 0, m.batched ? 1 : 0, m.warm ? 1 : 0];
+    const parts = [m.world ? 1 : Math.min(0.95, this.city?.buildStage?.frac ?? 0), m.people ? 1 : 0, m.cars ? 1 : 0, m.batched ? 1 : 0, m.warm ? 1 : 0];
     const progress = (parts.reduce((a, b) => a + b, 0) + tilesFrac * 3) / (parts.length + 3);
+    const bs = this.city?.buildStage;
     const label = !m.world
-      ? 'Building Chinatown'
+      ? bs?.label || 'Building Chinatown'
       : !m.people
         ? 'Bringing people onto the street'
         : !m.cars

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bootMark } from './boot';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall, MaxwellStallConfig } from './maxwellHall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
@@ -102,6 +103,8 @@ export interface SingaporeCityResult {
   hawkerDiners: HawkerDinerSpawn[];
   hawkerStanding: (HawkerCookSpawn & { talk: boolean })[];
   readyPromise: Promise<void>;
+  /** Progress of the city build (0..1) and what it is doing, for the loading screen. */
+  buildStage: { frac: number; label: string };
 }
 
 interface ChinatownOsmData {
@@ -308,7 +311,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   };
 
   // Real OSM building footprints for collision (point-in-polygon + distance to walls)
-  const buildingPolys: { p: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  const buildingPolys: { p: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number; stamp: number }[] = [];
   const registerBuildingPoly = (ring: [number, number][]) => {
     if (ring.length < 3) return;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -318,11 +321,53 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       if (pz < minZ) minZ = pz;
       if (pz > maxZ) maxZ = pz;
     }
-    buildingPolys.push({ p: ring, minX, maxX, minZ, maxZ });
+    buildingPolys.push({ p: ring, minX, maxX, minZ, maxZ, stamp: 0 });
+    polyGridDirty = true;
+  };
+  // Uniform grid over the footprints: the build asks insideBuilding() hundreds of thousands of
+  // times, and scanning every footprint each time cost ~1.5 s at startup.
+  const POLY_CELL = 24;
+  let polyGridDirty = true;
+  let polyGridLen = 0;
+  let polyStamp = 0;
+  const polyGrid = new Map<number, typeof buildingPolys>();
+  const cellKey = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
+  const rebuildPolyGrid = () => {
+    polyGrid.clear();
+    for (const b of buildingPolys) {
+      const x0 = Math.floor(b.minX / POLY_CELL), x1 = Math.floor(b.maxX / POLY_CELL);
+      const z0 = Math.floor(b.minZ / POLY_CELL), z1 = Math.floor(b.maxZ / POLY_CELL);
+      for (let cx = x0; cx <= x1; cx++)
+        for (let cz = z0; cz <= z1; cz++) {
+          const k = cellKey(cx, cz);
+          let a = polyGrid.get(k);
+          if (!a) polyGrid.set(k, (a = []));
+          a.push(b);
+        }
+    }
+    polyGridDirty = false;
+    polyGridLen = buildingPolys.length;
   };
   const insideBuilding = (x: number, z: number, pad: number): boolean => {
-    for (const b of buildingPolys) {
-      if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
+    if (polyGridDirty || polyGridLen !== buildingPolys.length) rebuildPolyGrid();
+    const stamp = ++polyStamp;
+    const pp = Math.max(0, pad);
+    const x0 = Math.floor((x - pp) / POLY_CELL), x1 = Math.floor((x + pp) / POLY_CELL);
+    const z0 = Math.floor((z - pp) / POLY_CELL), z1 = Math.floor((z + pp) / POLY_CELL);
+    for (let cx = x0; cx <= x1; cx++)
+      for (let cz = z0; cz <= z1; cz++) {
+        const cell = polyGrid.get(cellKey(cx, cz));
+        if (cell) for (const b of cell) {
+          if (b.stamp === stamp) continue;
+          b.stamp = stamp;
+          if (insidePoly(b, x, z, pad)) return true;
+        }
+      }
+    return false;
+  };
+  const insidePoly = (b: (typeof buildingPolys)[number], x: number, z: number, pad: number): boolean => {
+    {
+      if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) return false;
       const r = b.p;
       let inside = false;
       for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
@@ -739,9 +784,28 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // 3. LOAD REAL CHINATOWN OSM POLYGONS -> RASTERIZE 3D-TILES MASK + BUILD GTA STREETS!
   // ============================================================================
   const builtBusStops: { x: number; z: number; code: string }[] = [];
+  // The build runs in steps with a short break between them, so the loading screen keeps painting
+  // (one 6+ s block froze it at 0% on slower machines). A hidden tab gets no animation frames, so
+  // the break also ends on a timer.
+  const buildStage = { frac: 0, label: 'Building Chinatown' };
+  const buildStep = (frac: number, label: string) =>
+    new Promise<void>((resolve) => {
+      bootMark(buildStage.label);
+      buildStage.frac = frac;
+      buildStage.label = label;
+      let done = false;
+      const go = () => {
+        if (!done) {
+          done = true;
+          resolve();
+        }
+      };
+      requestAnimationFrame(() => setTimeout(go, 0));
+      setTimeout(go, 60);
+    });
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
-    .then((data: ChinatownOsmData) => {
+    .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
       // --- STEP A: RASTERIZE SURGICAL 3D TILES MASK (R = Carriageway, G = Maxwell, B = Sidewalks) ---
@@ -973,6 +1037,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
       }
 
+      await buildStep(0.15, 'Raising the shophouses');
       // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
       // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
       const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
@@ -995,6 +1060,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       {
         const src = new Set(shopLayer.replacedSrc);
         for (let i = buildingPolys.length - 1; i >= 0; i--) if (src.has(buildingPolys[i].p)) buildingPolys.splice(i, 1);
+        polyGridDirty = true;
         for (const ring of shopLayer.colliders) registerBuildingPoly(ring);
       }
       // Every other low-rise block in the play area (markets, clan halls, institutional blocks,
@@ -1031,6 +1097,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (const r of rings) replaced.push(r);
       }
       // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
+      await buildStep(0.35, 'Building the landmarks');
       for (const r of buildLandmarks(scene, { collide: registerBuildingPoly, leafMat: realLeafMat, barkMat: realBarkMat })) replaced.push(r);
       for (const ring of replaced) {
         if (ring.length < 3) continue;
@@ -1170,6 +1237,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         for (const r of edge.clip) fillRing(ctxA, r, '#808080');
       }
 
+      await buildStep(0.45, 'Fitting the city to the map');
       const imgR = ctxR.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgN = ctxN.getImageData(0, 0, MASK_RES, MASK_RES).data;
       const imgG = ctxG.getImageData(0, 0, MASK_RES, MASK_RES).data;
@@ -1185,6 +1253,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       maskTexture.needsUpdate = true;
 
+      await buildStep(0.5, 'Laying the streets');
       // --- STEP B: ALL 411 REAL CURVING CHINATOWN STREETS: SUNKEN ASPHALT, RAISED PAVED FOOTPATHS, GRANITE KERBS ---
       // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
       // signalised & zebra crossings with tactile paving, manholes.
@@ -1202,6 +1271,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const f = maxwellLocalToWorldXZ(0, 52);
         streetGround.setPlaza(0, f.x, f.z, 23.5, 8.2, MAXWELL_ROT_Y);
       }
+      await buildStep(0.62, 'Parking the cars');
+      street.buildParked();
+      await buildStep(0.75, 'Lighting the streets');
       const spineStats = buildCumLengths(sbMainSpine);
 
 
@@ -1338,6 +1410,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
       }
 
+      await buildStep(0.82, 'Planting the trees');
       // --- STEP E: ANGSANA TREES, GREEN CAST-IRON RAILINGS, NEA BINS, RED FIRE HYDRANTS & LTA BUS STOPS! ---
       const spawnPhotorealisticAngsanaTree = (tx: number, tz: number, scale = 1.0, seed = 0) => {
         const tg = new THREE.Group();
@@ -1484,6 +1557,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
 
       // Real OSM LTA bus stops (shelter, pole sign, BUS box, colliders)
+      await buildStep(0.95, 'Putting up the bus stops');
       for (const [bx, bz, bName] of data.busStops) builtBusStops.push(buildLtaBusStop(scene, colliders, data.roads, bx, bz, bName));
     })
     .catch((err) => {
@@ -1512,5 +1586,6 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     hawkerDiners,
     hawkerStanding,
     readyPromise,
+    buildStage,
   };
 }

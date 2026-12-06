@@ -1616,14 +1616,36 @@ export function getStyle(style: ModelStyle): StyleAssets {
  * a dark mesh panel and chrome bars, each vertex dropped onto the body surface by ray casts.
  */
 function mpvGrille(body: THREE.BufferGeometry) {
-  const mesh = new THREE.Mesh(body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  // Only the triangles under the grille outline can be hit by its rays (they run along -z inside
+  // |x| < 0.55, 0.25 < y < 1.0), so cast against just those: the full body made this ~1 s.
+  const src = body.index ? body.toNonIndexed() : body;
+  const sp = src.attributes.position as THREE.BufferAttribute;
+  const keep: number[] = [];
+  for (let t = 0; t < sp.count; t += 3) {
+    let x0 = Infinity, x1 = -Infinity, y0b = Infinity, y1b = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      const x = sp.getX(t + k), y = sp.getY(t + k);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0b = Math.min(y0b, y); y1b = Math.max(y1b, y);
+    }
+    if (x1 < -0.55 || x0 > 0.55 || y1b < 0.25 || y0b > 1.0) continue;
+    for (let k = 0; k < 3; k++) keep.push(sp.getX(t + k), sp.getY(t + k), sp.getZ(t + k));
+  }
+  const sub = new THREE.BufferGeometry();
+  sub.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  const mesh = new THREE.Mesh(sub, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   mesh.updateMatrixWorld();
   const rc = new THREE.Raycaster();
   const dir = new THREE.Vector3(0, 0, -1);
+  const hitCache = new Map<string, number>();
   const surfZ = (x: number, y: number) => {
+    const key = `${x.toFixed(5)},${y.toFixed(5)}`;
+    const c = hitCache.get(key);
+    if (c !== undefined) return c;
     rc.set(new THREE.Vector3(x, y, 5), dir);
     const h = rc.intersectObject(mesh, false)[0];
-    return h ? h.point.z : 2.3;
+    const z = h ? h.point.z : 2.3;
+    hitCache.set(key, z);
+    return z;
   };
   const V = (x: number, y: number, off: number) => [x, y, surfZ(x, y) + off];
   const y0 = 0.3, y1 = 0.95;

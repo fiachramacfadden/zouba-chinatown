@@ -3,6 +3,33 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 
+((window as any).__zbBoot ||= []).push(['main', Math.round(performance.now())]);
+// Script errors and loading stalls go to our own server log (/api/clientlog), so a loader that
+// hangs on someone else's machine can be diagnosed. At most 6 reports per page.
+let zbReports = 0;
+export function reportClientIssue(kind: string, msg: string, stack = '', stage = '') {
+  const w = window as any;
+  (w.__zbErrors ||= []).push(msg);
+  if (zbReports++ >= 6) return;
+  const build = Array.from(document.scripts).map((s) => s.src).find((s) => s.includes('/assets/index-')) || '';
+  const body = JSON.stringify({ kind, msg, stack, stage, boot: w.__zbBoot || [], build: build.replace(/^.*\/assets\//, '') });
+  try {
+    if (!navigator.sendBeacon?.('/api/clientlog', new Blob([body], { type: 'application/json' })))
+      fetch('/api/clientlog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  } catch {
+    /* reporting must never throw */
+  }
+}
+(window as any).__zbReport = reportClientIssue;
+window.addEventListener('error', (e) => {
+  if (!e.message || /ResizeObserver loop/.test(e.message)) return;
+  reportClientIssue('error', e.message, (e.error && e.error.stack) || `${e.filename}:${e.lineno}`);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const r: any = e.reason;
+  reportClientIssue('rejection', String(r?.message ?? r), String(r?.stack ?? ''));
+});
+
 // If this page is an old cached copy, reload once onto the current deploy.
 fetch('/api/build', { cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : null))
