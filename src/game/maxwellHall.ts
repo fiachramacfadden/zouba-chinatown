@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
 import { addPalms, leafCardMaterial, shrubClump } from './foliage';
@@ -1887,6 +1888,7 @@ function buildMaxwellExterior(
   grassTex.repeat.set(4.5, 20);
   grassTex.anisotropy = 8;
   const grass = new THREE.MeshStandardMaterial({ map: grassTex, color: '#c9d4b0', roughness: 0.95 });
+  weatherGrass(grass, 1.6);
   // planter kerbs: granite slab texture, weathered darker than new stone
   const kerbTex = graniteSlabTexture().clone();
   kerbTex.repeat.set(6, 1);

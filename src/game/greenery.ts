@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
+import { weatherGrass, weatherKerb } from './roadSurface';
 import { addPalms, buildSpeciesTree, clippedBandSeg, leafCard, leafCardMaterial, shrubClump, speciesSize, SPECIES_ATLAS, type TreeSpecies } from './foliage';
 import { LANDMARK_FOOTPRINTS } from './landmarks';
 
@@ -185,6 +186,7 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
 
   const kerbTex = islandKerbTexture();
   const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8 });
+  weatherKerb(kerbMat, true, 2);
   const soilMat = new THREE.MeshStandardMaterial({ color: '#46502f', roughness: 1 }); // low ground cover between the shrubs
   const shrubMat = leafCardMaterial('/textures/foliage/flowerbed_atlas.png', '#d8dccb');
   const kerbG: THREE.BufferGeometry[] = [];
@@ -198,6 +200,9 @@ function buildMedians(scene: THREE.Scene, o: GreeneryOpts, rings: [number, numbe
       // u runs along the length (local z) in kerb-stripe units of 2 m
       const uv = g.attributes.uv as THREE.BufferAttribute;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (d / 2), uv.getY(i));
+      // top face (vertices 8-11): along-kerb stripes, read as the top of the profile
+      const pa = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 8; i < 12; i++) uv.setXY(i, (d / 2 - pa.getZ(i)) / 2, 1);
     }
     g.rotateY(yaw);
     g.translate(x, y, z);
@@ -325,6 +330,7 @@ function lawnMaterial() {
     t.anisotropy = 8;
   }
   lawnMat = new THREE.MeshStandardMaterial({ map, normalMap: nor, normalScale: new THREE.Vector2(0.6, 0.6), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  weatherGrass(lawnMat);
   return lawnMat;
 }
 

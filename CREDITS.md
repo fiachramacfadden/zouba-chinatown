@@ -28,6 +28,8 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
   - `civ_metal_*`: ambientCG `Metal009`, https://ambientcg.com/view?id=Metal009 (brushed aluminium cladding, MRT exits)
   - `civ_grass_*`: ambientCG `Grass004`, https://ambientcg.com/view?id=Grass004 (lawns and parks)
   - `civ_terrazzo_*`: ambientCG `Terrazzo009`, https://ambientcg.com/view?id=Terrazzo009 (station floors)
+- `public/textures/pbr/asphalt_fine.jpg`, `asphalt_fine_nor.jpg`: Poly Haven `asphalt_pit_lane` by Dimitrios Savva (1K JPG diff / nor_gl / rough / disp), CC0. https://polyhaven.com/a/asphalt_pit_lane. Repacked by `tools/gen_road_maps.py`: R = aggregate tone with the low-frequency blotches removed, G = roughness, B = height.
+- `public/textures/pbr/road_damage.webp`: crack, sealed-crack and patch-repair distance fields, generated procedurally by `tools/gen_road_maps.py` (no third-party content).
 - `public/textures/foliage/*`: leaf-cluster atlases composited from ambientCG leaf scans, CC0. https://ambientcg.com
 
 ## HDRI / sky

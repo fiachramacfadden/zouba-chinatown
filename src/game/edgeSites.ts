@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 import { chainLinkTexture } from './pearlsHill';
@@ -190,6 +191,7 @@ export function buildEdgeSites(scene: THREE.Scene, barkMat: THREE.Material): Edg
     gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
     gt.colorSpace = THREE.SRGBColorSpace;
     grassMat.map = gt;
+    weatherGrass(grassMat);
     const grass = new THREE.Mesh(mergeGeometries([flatPoly(verge, 0.14), flatPoly(DUXTON_PLAIN, 0.135)]), grassMat);
     grass.receiveShadow = true;
     root.add(grass);
