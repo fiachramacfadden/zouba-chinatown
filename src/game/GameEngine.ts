@@ -67,10 +67,10 @@ const SHAKE_RANGE = 2.2;
 // Tropical midday: strong, slightly warm sun; IBL from the sky carries most of the fill. With the sun
 // high and pale walls and paving all around, shade in Singapore is bright: shaded whites sit at roughly
 // 60-65% of sunlit ones on screen (Street View), hence the strong warm-neutral fill.
-const DAY_SUN = 4.3;
+const DAY_SUN = 4.0;
 const DAY_SUN_COLOR = '#fff2df';
-const DAY_ENV = 1.4;
-const DAY_HEMI = 0.45;
+const DAY_ENV = 1.0;
+const DAY_HEMI = 0.3;
 const DAY_HEMI_SKY = '#e6e9ea';
 const DAY_HEMI_GROUND = '#b49a7a';
 
@@ -667,7 +667,12 @@ export class GameEngine {
           obj.castShadow = false;
           obj.receiveShadow = false;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m: THREE.Material) => this.patchTileMaterial(m));
+          mats.forEach((m: THREE.Material) => {
+            this.patchTileMaterial(m);
+            // Photogrammetry facades are mostly seen at grazing angles: 4x anisotropic keeps them sharp.
+            const map = (m as THREE.MeshStandardMaterial).map;
+            if (map && map.anisotropy < 4) map.anisotropy = 4;
+          });
         });
         this.tilesLoadedFlag = true;
       });
@@ -2674,17 +2679,18 @@ export class GameEngine {
 
     if (isNight) {
       this.skyDome.mesh.visible = true;
-      this.skyDome.uniforms.uTopColor.value.set('#020617');
-      this.skyDome.uniforms.uHorizonColor.value.set('#1e1b4b');
+      // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
+      this.skyDome.uniforms.uTopColor.value.set('#070b14');
+      this.skyDome.uniforms.uHorizonColor.value.set('#2e2a30');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
-      this.scene.background = new THREE.Color('#050914');
+      this.scene.background = new THREE.Color('#0a0d14');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.scene.fog = new THREE.FogExp2('#0a1020', 0.0018);
-      this.hemiLight.color.set('#38bdf8');
-      this.hemiLight.intensity = 0.55;
-      this.sunLight.color.set('#93c5fd');
-      this.sunLight.intensity = 0.55;
+      this.scene.fog = new THREE.FogExp2('#14141a', 0.0018);
+      this.hemiLight.color.set('#6f80a0');
+      this.hemiLight.intensity = 0.5;
+      this.sunLight.color.set('#a9bcd8');
+      this.sunLight.intensity = 0.45;
       this.city.lanternMaterial.emissiveIntensity = 2.4;
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);

@@ -9,18 +9,19 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 
 /**
- * Photographic render pipeline: Poly Haven sky (IBL + visible sky), screen-space AO,
- * bloom, ACES, SMAA and a camera-like grade (gentle S-curve, warm highlights, edge-only
- * chromatic aberration, light sharpening, fine grain, soft vignette).
+ * Photographic render pipeline: hazy Poly Haven sky (IBL + visible sky), screen-space AO,
+ * bloom, Khronos PBR Neutral tone mapping, SMAA/FXAA and a camera-like grade (gentle S-curve,
+ * warm highlights, contrast-adaptive sharpening, fine grain, faint vignette, muted saturation).
  *
  * Quality tiers:
  *   high   : AO (half res) + bloom + SMAA + full grade (lens CA), 4096 shadow map, DPR <= 1.5
- *   medium : one fused output pass (ACES + sRGB + FXAA + grade), night-only bloom,
- *            2048 shadow map, DPR <= 1.25                                  (default)
- *   low    : fused output pass without FXAA, night-only bloom, 1024 shadows, DPR 1
+ *   medium : AO (half res, 8 samples, one denoise pass) + one fused output pass
+ *            (tone map + sRGB + FXAA + CAS + grade), night-only bloom, 2048 shadows, DPR <= 1.25 (default)
+ *   low    : fused output pass without FXAA or AO, night-only bloom, 1024 shadows, DPR 1
  *
  * On medium/low the whole post chain after the scene render is a single full-screen pass
- * (two at night), which is what keeps Retina laptops at 60 fps.
+ * (two at night), which is what keeps Retina laptops at 60 fps. Under resolution pressure the
+ * AO pass is the first thing dropped.
  */
 export type GfxQuality = 'low' | 'medium' | 'high';
 
@@ -56,20 +57,22 @@ export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
 export const SUN_OFFSET = new THREE.Vector3(64, 108, -48);
 export const SUN_DIR = SUN_OFFSET.clone().normalize();
 
-// The sun in kloofendal_48d_partly_cloudy_puresky sits at u = 0.6017, 48 deg elevation.
-const HDRI_SUN_AZ = 0.6017 * Math.PI * 2 - Math.PI;
+// The sun in kloppenheim_03_puresky sits at u = 0.6001, 58 deg elevation.
+const HDRI_SUN_AZ = 0.6001 * Math.PI * 2 - Math.PI;
 /** Yaw added to a world direction to find its place in the HDRI, so the HDRI sun lines up with the light. */
 export const SKY_YAW = HDRI_SUN_AZ - Math.atan2(SUN_OFFSET.z, SUN_OFFSET.x);
 
 /** Humid Singapore horizon haze: the fog, the sky's horizon and distant tiles all share it. */
-export const DAY_HAZE = new THREE.Color('#bdd1e4');
+export const DAY_HAZE = new THREE.Color('#c9d3da');
 export const DAY_FOG_DENSITY = 0.0011;
 export const DAY_EXPOSURE = 1.2;
+/** Visible-sky look: exposure, saturation, haze veil over the dome and horizon falloff power. */
+export const SKY_TUNE = { exposure: 1.7, sat: 0.7, veil: 0.4, horizon: 7.0 };
 
 /** Tone curve. ACES crushes and greys high-albedo plaster; Khronos PBR Neutral keeps albedo close to true. */
 export type ToneCurve = 'aces' | 'neutral' | 'agx';
 /** Exposure multiplier per curve so the sunlit road lands at the same brightness (ACES has a built-in 1/0.6 gain). */
-const TONE_GAIN: Record<ToneCurve, number> = { aces: 1, neutral: 1.3, agx: 1.5 };
+const TONE_GAIN: Record<ToneCurve, number> = { aces: 1, neutral: 1.0, agx: 1.2 };
 const TONE_THREE: Record<ToneCurve, THREE.ToneMapping> = {
   aces: THREE.ACESFilmicToneMapping,
   neutral: THREE.NeutralToneMapping,
@@ -83,10 +86,10 @@ const GradeShader = {
     uTime: { value: 0 },
     uSharpen: { value: 0.32 },
     uCA: { value: 0.0022 },
-    uVignette: { value: 0.22 },
-    uGrain: { value: 0.022 },
-    uSat: { value: 1.03 },
-    uContrast: { value: 0.12 },
+    uVignette: { value: 0.08 },
+    uGrain: { value: 0.015 },
+    uSat: { value: 0.88 },
+    uContrast: { value: 0.16 },
     uWarm: { value: 1.0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -138,11 +141,11 @@ function makeFusedOutputMaterial() {
       toneMappingExposure: { value: 1 },
       uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 800) },
       uTime: { value: 0 },
-      uSharpen: { value: 0.22 },
-      uVignette: { value: 0.22 },
-      uGrain: { value: 0.022 },
-      uSat: { value: 1.03 },
-      uContrast: { value: 0.12 },
+      uSharpen: { value: 0.55 },
+      uVignette: { value: 0.08 },
+      uGrain: { value: 0.015 },
+      uSat: { value: 0.88 },
+      uContrast: { value: 0.16 },
       uWarm: { value: 1.0 },
     },
     vertexShader: /* glsl */ `
@@ -191,10 +194,13 @@ function makeFusedOutputMaterial() {
           c = (lB < lMin || lB > lMax) ? a : b;
         }
       #endif
-        // Light unsharp mask against the diagonal neighbours, clamped so it never rings.
-        vec3 n = (cNW + cNE + cSW + cSE) * 0.25;
-        c += clamp((c - n) * uSharpen, -0.05, 0.05);
-        c = clamp(c, 0.0, 1.0);
+        // Contrast-adaptive sharpening (AMD CAS) on the diagonal neighbours: strong on soft texture
+        // detail, backs off on edges that are already high-contrast, so it never rings or re-aliases.
+        vec3 mn = min(cM, min(min(cNW, cNE), min(cSW, cSE)));
+        vec3 mx = max(cM, max(max(cNW, cNE), max(cSW, cSE)));
+        vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0));
+        vec3 w = -amp / mix(8.0, 5.0, uSharpen);
+        c = clamp((c + (cNW + cNE + cSW + cSE) * w) / (1.0 + 4.0 * w), 0.0, 1.0);
         vec2 d = vUv - 0.5;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 s = c * c * (3.0 - 2.0 * c);
@@ -249,9 +255,9 @@ export class RenderPipeline {
     ao.halfRes = true;
     ao.gammaCorrection = false; // OutputPass handles tone mapping + sRGB
     ao.screenSpaceRadius = false;
-    ao.aoRadius = 3.5; // metres: five-foot-way arcades, eaves, kerbs, cars on the road
-    ao.distanceFalloff = 2;
-    ao.intensity = 3.5;
+    ao.aoRadius = 2.5; // metres: five-foot-way arcades, eaves, kerbs, cars on the road
+    ao.distanceFalloff = 1;
+    ao.intensity = 4.5;
     ao.color = new THREE.Color(0x0b0a0c);
     this.composer.addPass(this.aoPass);
 
@@ -286,7 +292,9 @@ export class RenderPipeline {
 
   setQuality(q: GfxQuality) {
     this.quality = q;
-    if (q === 'high') this.aoPass.setQualityMode('Medium');
+    this.aoPass.setQualityMode(q === 'high' ? 'Medium' : 'Performance');
+    // One half-res denoise pass is enough under the grain and FXAA, and halves the AO cost on medium.
+    if (q !== 'high') this.aoPass.configuration.denoiseIterations = 1;
     const fm = this.fusedPass.material;
     const fxaa = q !== 'low';
     if (('USE_FXAA' in fm.defines) !== fxaa) {
@@ -304,9 +312,12 @@ export class RenderPipeline {
     this.applyPassToggles();
   }
 
-  private applyPassToggles() {
+  /** Tiers that run screen-space AO (tunable at runtime for A/B tests). */
+  aoTiers: GfxQuality[] = ['high', 'medium'];
+
+  applyPassToggles() {
     const high = this.quality === 'high';
-    const ao = high && !this.aoSuspended;
+    const ao = this.aoTiers.includes(this.quality) && !this.aoSuspended;
     this.aoPass.enabled = ao;
     this.renderPass.enabled = !ao;
     // Daytime bloom (strength 0.16, threshold 0.9) only catches chrome glints: high tier only.
@@ -343,9 +354,9 @@ export class RenderPipeline {
     this.bloomPass.radius = night ? 0.6 : 0.45;
     this.bloomPass.threshold = night ? 0.7 : 0.9;
     u.uWarm.value = night ? 0.4 : 1.0;
-    u.uVignette.value = night ? 0.3 : 0.22;
-    u.uGrain.value = night ? 0.03 : 0.022;
-    u.uSat.value = night ? 1.0 : 1.03;
+    u.uVignette.value = night ? 0.2 : 0.08;
+    u.uGrain.value = night ? 0.025 : 0.015;
+    u.uSat.value = night ? 0.95 : 0.88;
     const f = this.fusedPass.uniforms;
     f.uWarm.value = u.uWarm.value;
     f.uVignette.value = u.uVignette.value;
@@ -353,7 +364,7 @@ export class RenderPipeline {
     f.uSat.value = u.uSat.value;
     this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
     this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone];
-    this.aoPass.configuration.intensity = night ? 2.5 : 3.5;
+    this.aoPass.configuration.intensity = night ? 3 : 4.5;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();
   }
@@ -367,15 +378,16 @@ export class RenderPipeline {
   }
 
   /**
-   * Loads the Poly Haven sky: the 1K HDR becomes the PMREM environment (sun clamped out,
-   * since the directional light already carries it) and a 4K LDR copy of the upper
-   * hemisphere becomes the visible sky, blended into the fog colour at the horizon.
+   * Loads the Poly Haven sky (kloppenheim_03: bright sun through thin high cloud, the humid
+   * equatorial look): the 1K HDR becomes the PMREM environment (sun clamped out, since the
+   * directional light already carries it) and a 4K LDR copy of the upper hemisphere becomes
+   * the visible sky, desaturated, veiled in haze and blended into the fog colour at the horizon.
    */
   loadDaySky(onReady: (envTex: THREE.Texture) => void, onError: () => void) {
     const rgbe = new RGBELoader();
     rgbe.setDataType(THREE.FloatType);
     rgbe.load(
-      '/textures/env_kloofendal_48d_1k.hdr',
+      '/textures/env_kloppenheim_03_1k.hdr',
       (hdr) => {
         const img = hdr.image as { data: Float32Array; width: number; height: number };
         const { width: W, height: H, data } = img;
@@ -431,7 +443,7 @@ export class RenderPipeline {
       onError
     );
 
-    new THREE.TextureLoader().load('/textures/sky_kloofendal_48d_top.jpg', (tex) => {
+    new THREE.TextureLoader().load('/textures/sky_kloppenheim_03_top.jpg', (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       // No mips: the atan() seam would otherwise pick the smallest mip and draw a line.
@@ -446,8 +458,11 @@ export class RenderPipeline {
           uSky: { value: tex },
           uHaze: { value: DAY_HAZE.clone() },
           uYaw: { value: SKY_YAW },
-          uExposure: { value: 1.45 },
+          uExposure: { value: SKY_TUNE.exposure },
           uSunDir: { value: SUN_DIR.clone() },
+          uSat: { value: SKY_TUNE.sat },
+          uVeil: { value: SKY_TUNE.veil },
+          uHorizon: { value: SKY_TUNE.horizon },
         },
         vertexShader: /* glsl */ `
           varying vec3 vDir;
@@ -458,6 +473,7 @@ export class RenderPipeline {
           }`,
         fragmentShader: /* glsl */ `
           uniform sampler2D uSky; uniform vec3 uHaze; uniform float uYaw; uniform float uExposure; uniform vec3 uSunDir;
+          uniform float uSat, uVeil, uHorizon;
           varying vec3 vDir;
           void main() {
             vec3 d = normalize(vDir);
@@ -465,18 +481,18 @@ export class RenderPipeline {
             float u = fract((atan(d.z, d.x) + uYaw) / 6.2831853 + 0.5);
             float v = asin(clamp(el, 0.0, 1.0)) / 1.5707963;
             vec3 sky = texture2D(uSky, vec2(u, max(v, 0.004))).rgb * uExposure;
-            // Equatorial sky is paler and more humid than the source: lift it towards haze.
-            // Deepen the blue a touch: Street View's equatorial sky is saturated, with bright white cumulus.
+            // Humid equatorial sky: the blue gaps are milky, never postcard blue.
             float sl = dot(sky, vec3(0.2126, 0.7152, 0.0722));
-            sky = max(mix(vec3(sl), sky, 1.2), 0.0);
-            sky = mix(sky, uHaze, 0.25 * pow(1.0 - el, 4.0));
-            // Aerial perspective: the last ~12 degrees dissolve into the same haze as the fog.
-            float haze = pow(1.0 - el, 12.0);
+            sky = max(mix(vec3(sl), sky, uSat), 0.0);
+            // A thin veil of water vapour over the whole dome, thickening towards the horizon.
+            sky = mix(sky, uHaze * max(1.0, sl), uVeil * (0.55 + 0.45 * pow(1.0 - el, 2.0)));
+            // Aerial perspective: the last degrees dissolve into the same haze as the fog.
+            float haze = pow(1.0 - el, uHorizon);
             vec3 col = mix(sky, uHaze, clamp(haze, 0.0, 1.0));
             if (d.y < 0.0) col = uHaze;
-            // Forward-scattering glow around the sun.
+            // Broad forward-scattering glow around the (diffused) sun; the photo already holds the disc.
             float sd = max(dot(d, uSunDir), 0.0);
-            col += vec3(1.0, 0.93, 0.82) * (pow(sd, 1200.0) * 24.0 + pow(sd, 48.0) * 0.35 + pow(sd, 6.0) * 0.06);
+            col += vec3(1.0, 0.95, 0.88) * (pow(sd, 24.0) * 0.25 + pow(sd, 4.0) * 0.05);
             gl_FragColor = vec4(col, 1.0);
           }`,
       });

@@ -32,10 +32,10 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 
 ## HDRI / sky
 
-- **Kloofendal 48d Partly Cloudy (Pure Sky)** by Greg Zaal (original) and Jarod Guest (sky edits), Poly Haven, CC0.
-  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
-  - `public/textures/env_kloofendal_48d_1k.hdr`: the 1K HDR, used for image-based lighting (PMREM). The sun is clamped when it loads and the map is rotated to match the game's sun direction.
-  - `public/textures/sky_kloofendal_48d_top.jpg`: the upper hemisphere of Poly Haven's tonemapped JPG, downscaled to 4096x1024 and used as the visible sky.
+- **Kloppenheim 03 (Pure Sky)** by Greg Zaal (original) and Jarod Guest (sky edits), Poly Haven, CC0.
+  https://polyhaven.com/a/kloppenheim_03_puresky
+  - `public/textures/env_kloppenheim_03_1k.hdr`: the 1K HDR, used for image-based lighting (PMREM). The sun is clamped when it loads and the map is rotated to match the game's sun direction.
+  - `public/textures/sky_kloppenheim_03_top.jpg`: the upper hemisphere of Poly Haven's tonemapped JPG, downscaled to 4096x1024 and used as the visible sky (desaturated and hazed in the sky shader).
 
 ## Libraries
 
