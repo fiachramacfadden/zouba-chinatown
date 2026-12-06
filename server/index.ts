@@ -672,7 +672,7 @@ const STATIC_TYPES: Record<string, string> = {
 };
 const setStaticCache = (res: express.Response, urlPath: string) => {
   if (urlPath.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed
-  else if (urlPath.endsWith('.html') || urlPath === '/') res.setHeader('Cache-Control', 'no-cache');
+  else if (urlPath.endsWith('.html') || urlPath === '/') res.setHeader('Cache-Control', 'no-store');
   else res.setHeader('Cache-Control', 'public, max-age=3600'); // models, textures, data
 };
 app.use((req, res, next) => {
@@ -692,8 +692,16 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(distDir, { cacheControl: false, setHeaders: (res, filePath) => setStaticCache(res, '/' + path.relative(distDir, filePath)) }));
+// The entry bundle this deploy serves. The page compares it with the bundle it is running and
+// reloads once if they differ, so a browser holding an old copy always catches up.
+let buildEntry = '';
+try { buildEntry = (fs.readFileSync(path.join(distDir, 'index.html'), 'utf8').match(/\/assets\/index-[^"']+\.js/) || [''])[0]; } catch { /* dev */ }
+app.get('/api/build', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ entry: buildEntry });
+});
 app.get('*', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(distDir, 'index.html'));
 });
 
