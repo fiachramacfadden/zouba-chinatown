@@ -79,3 +79,14 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 - Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
 - Animations: idle, walk, jog, talk and phone clips from the Rocketbox animation set, trimmed.
 - Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).
+
+## Open map data (public/data/open/*)
+
+Per-layer sources, dataset links, feature counts and fetch dates are listed in `public/data/open/SOURCES.md`. All layers were fetched on 2026-12-06.
+
+- **OpenStreetMap**: (c) OpenStreetMap contributors, available under the Open Database Licence (ODbL) 1.0. https://www.openstreetmap.org/copyright (`osm_points.json`, `osm_lines.json`, `osm_areas.json`, and the roads and buildings in `public/data/chinatown_real.json`)
+- **Land Transport Authority (LTA)**: contains information from LTA DataMall static geospatial data and from LTA datasets on data.gov.sg, accessed on 2026-12-06 and made available under the terms of the Singapore Open Data Licence version 1.0. https://datamall.lta.gov.sg, https://data.gov.sg/open-data-licence (lamp posts, traffic signals and signs, bollards, controller boxes, convex mirrors, bus stops, taxi stands, MRT exits, kerb lines, road section lines, lane, arrow and word markings, road crossings, road humps, speed strips, pick-up bays, footpaths, covered linkways, pedestrian bridges, railings, guardrails, retaining walls)
+- **Urban Redevelopment Authority (URA)**: contains information from the URA Master Plan 2025 (Conserved Building, Conservation Area, Monument, Building, Building Height Control and Land Use layers) and from URA Parking Lot, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
+- **Housing & Development Board (HDB)**: contains information from HDB Existing Building and HDB Property Information, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
+- **National Parks Board (NParks)**: street, park and heritage tree inventory from NParks Trees.SG (https://treessg.nparks.gov.sg), (c) National Parks Board. Also contains information from NParks Heritage Trees and NParks Park Facilities, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
+- **National Library Board (NLB)**: contains information from Street and Places, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
