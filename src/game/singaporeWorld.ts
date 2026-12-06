@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildShophouseLayer } from './shophouses';
 import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
+import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
+import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
 import { correctBuildingLines } from './buildingLines';
@@ -809,11 +811,23 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       setTimeout(go, 60);
     });
   loadSurveyTrees(); // NParks tree inventory, fetched alongside the city data
+  const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
+  const ltaRoad = loadLtaRoadData();
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
+      // carriageways re-centred and re-widened onto the LTA kerb lines (kerbFit.ts), before the tile
+      // mask, kerbs, paint, trees and bus stops are laid from them
+      const kerbs = await ltaKerbs;
+      if (kerbs) {
+        const tFit = performance.now();
+        const fit = fitRoadsToKerbs(data.roads, kerbs, data.buildings);
+        data.roads = fit.roads;
+        setFittedRoads(fit.roads);
+        console.info(`[kerbFit] ${fit.stats.roads} roads -> ${fit.stats.pieces} pieces; samples both/one/none ${fit.stats.samplesBoth}/${fit.stats.samplesOne}/${fit.stats.samplesNone}; held back by buildings ${fit.stats.capped}; ${(performance.now() - tFit).toFixed(0)} ms`);
+      }
       // --- STEP A: RASTERIZE SURGICAL 3D TILES MASK (R = Carriageway, G = Maxwell, B = Sidewalks) ---
       const makeMaskCanvas = () => {
         const c = document.createElement('canvas');
@@ -1264,12 +1278,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // --- STEP B: ALL 411 REAL CURVING CHINATOWN STREETS: SUNKEN ASPHALT, RAISED PAVED FOOTPATHS, GRANITE KERBS ---
       // (streetscape.ts) carriageway mask -> footpath plane holes, kerbs, drain covers, road paint,
       // signalised & zebra crossings with tactile paving, manholes.
+      const lta = kerbs ? await ltaRoad : null;
       const street = buildStreetscape(
         scene,
         data.roads,
         streetGround,
         (x, z) => insideBuilding(x, z, 0),
         data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
+        lta,
         furnData ? { signalNear: (x, z) => furnData.signals.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 15 * 15) } : undefined
       );
       streetOnCarriageway = street.onCarriageway;

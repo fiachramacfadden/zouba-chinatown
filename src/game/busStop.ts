@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ltaBusZoneNear } from './ltaRoadPaint';
 import { canvasTex } from './hawkerArt';
 
 // Singapore LTA-style bus shelter: flat dark-grey canopy with a translucent panel on
@@ -231,10 +232,12 @@ export function buildLtaBusStop(
     g.textAlign = 'center';
     g.fillText('BUS', 256, 94);
   });
+  // (where LTA surveyed the bus zone its own box and words are painted instead: ltaRoadPaint.ts)
+  const ltaZone = ltaBusZoneNear(ox, oz);
   const busBox = new THREE.Mesh(new THREE.PlaneGeometry(12, 3.0), new THREE.MeshBasicMaterial({ map: busTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
   busBox.rotation.x = -Math.PI / 2;
   busBox.position.set(0, 0.01, 1.25 + 0.6 + 0.28 + 1.6);
-  grp.add(busBox);
+  if (!ltaZone) grp.add(busBox);
 
   if (info.code === '05049') {
     // Covered link from the shelter back to Maxwell Exit 2's canopy (the stop sits right
@@ -242,7 +245,14 @@ export function buildLtaBusStop(
     const ax = -32.7, az = 21.2, bx = -12.4, bz = -8.8;
     const el = Math.hypot(bx - ax, bz - az);
     const dist = Math.abs(((ox - ax) * (bz - az) - (oz - az) * (bx - ax)) / el);
-    const depth = Math.max(2.0, Math.min(8.0, dist - 1.0));
+    let depth = Math.max(2.0, Math.min(8.0, dist - 1.0));
+    // stop short of the slip lane behind the island (its kerb comes from the LTA survey)
+    const inRoad = (p: { x: number; z: number }) => roads.some((r) => r.k !== 'footway' && r.k !== 'pedestrian' && r.p.some((q, i) => {
+      const e = r.p[i + 1]; if (!e) return false;
+      const ex = e[0] - q[0], ez = e[1] - q[1], t = Math.max(0, Math.min(1, ((p.x - q[0]) * ex + (p.z - q[1]) * ez) / (ex * ex + ez * ez || 1)));
+      return Math.hypot(p.x - q[0] - ex * t, p.z - q[1] - ez * t) < r.w / 2 + 0.4;
+    }));
+    while (depth > 2.0 && [-L / 2, 0, L / 2].some((px) => inRoad(toWorld(px, -depth + 0.2)))) depth -= 0.25;
     const linkRoof = new THREE.MeshStandardMaterial({ color: '#e9ebec', roughness: 0.6, side: THREE.DoubleSide });
     add(new THREE.BoxGeometry(L + 1.2, 0.18, depth - 1.25 + 0.2), linkRoof, 0, 3.02, -(1.25 + depth) / 2);
     add(new THREE.BoxGeometry(L + 1.2, 0.32, 0.12), frame, 0, 2.95, -depth);
@@ -262,7 +272,7 @@ export function buildLtaBusStop(
     const pu = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), new THREE.MeshBasicMaterial({ map: puTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     pu.rotation.x = -Math.PI / 2;
     pu.position.set(-12.5, 0.01, 1.25 + 0.6 + 0.28 + 1.4);
-    grp.add(pu);
+    if (!ltaZone) grp.add(pu);
   }
 
   scene.add(grp);
