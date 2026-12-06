@@ -10,9 +10,10 @@ import { buildPlainBuildings } from './plainBuildings';
 import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildEdgeSites } from './edgeSites';
-import { buildPagodaStalls, buildRoadGreenery } from './greenery';
+import { buildPagodaStalls, buildRoadGreenery, inPavilion } from './greenery';
 import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks';
 import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
+import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 
 import {
   createStreetSignTexture,
@@ -253,6 +254,8 @@ export function samplePolyline(
 export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityResult {
   const loader = new THREE.TextureLoader();
   const colliders: ColliderBox[] = [];
+  /** NParks survey tree trunks (surveyTrees.ts), a grid lookup */
+  let treeTrunkBlocked: ((x: number, z: number, pad: number) => boolean) | null = null;
   const swayingLanterns: { mesh: THREE.Object3D; phase: number }[] = [];
   const ceilingFans: THREE.Object3D[] = [];
   const riverBoats: RiverBoat[] = [];
@@ -409,6 +412,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         return true;
       }
     }
+    if (treeTrunkBlocked && treeTrunkBlocked(x, z, pad)) return true;
     return insideBuilding(x, z, pad * 0.5);
   };
 
@@ -804,6 +808,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       requestAnimationFrame(() => setTimeout(go, 0));
       setTimeout(go, 60);
     });
+  loadSurveyTrees(); // NParks tree inventory, fetched alongside the city data
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then(async (data: ChinatownOsmData) => {
@@ -1405,6 +1410,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       await buildStep(0.82, 'Planting the trees');
       // --- STEP E: ANGSANA TREES, GREEN CAST-IRON RAILINGS, NEA BINS, RED FIRE HYDRANTS & LTA BUS STOPS! ---
       const spawnPhotorealisticAngsanaTree = (tx: number, tz: number, scale = 1.0, seed = 0) => {
+        if (surveyCovers(tx, tz)) return; // the NParks survey plants the real trees here
         const tg = new THREE.Group();
         tg.position.set(tx, 0.12, tz);
         tg.rotation.y = seed * 2.1;
@@ -1470,6 +1476,40 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           busStops: data.busStops.map(([bx, bz]) => [bx, bz] as [number, number]),
           radius: PLAIN_RADIUS + 60,
         });
+        // NParks Trees.SG inventory: every surveyed street and park tree where the tiles are cleared
+        const survey = await loadSurveyTrees();
+        if (survey) {
+          const t0 = performance.now();
+          const maxwellSite = (x: number, z: number) => {
+            const { lx, lz } = worldToMaxwellLocalXZ(x, z);
+            return Math.abs(lx) < 23.5 && Math.abs(lz) < 45;
+          };
+          const inRing = (r: [number, number][], x: number, z: number) => {
+            let c = false;
+            for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+              const [xi, zi] = r[i], [xj, zj] = r[j];
+              if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+            }
+            return c;
+          };
+          const st = buildSurveyTrees(scene, survey, {
+            parks: data.parks,
+            planters: green.rings,
+            onCarriageway: street.onCarriageway,
+            insideBuilding,
+            siteBlocked: (x, z) => maxwellSite(x, z) || inPavilion(x, z, 1) || LANDMARK_FOOTPRINTS.some((r) => inRing(r as [number, number][], x, z)) || (!!buddhaRing && inRing(buddhaRing, x, z)),
+            treeGrate: street.treeGrate,
+            barkMat: realBarkMat,
+            tilesCleared: (x, z) => {
+              const px = Math.floor(toPxX(x)), py = Math.floor(toPxY(z));
+              if (px < 0 || py < 0 || px >= MASK_RES || py >= MASK_RES) return false;
+              return maskData[(py * MASK_RES + px) * 4 + 3] < 200;
+            },
+          });
+          treeTrunkBlocked = st.blocked;
+          (window as any).__surveyTrees = st;
+          console.info(`[trees] NParks survey (${(performance.now() - t0).toFixed(0)} ms): ${st.placed} placed (${st.nudged} nudged), skipped ${JSON.stringify(st.skipped)}, grates ${st.grates}, ${JSON.stringify(st.byArchetype)}`);
+        }
         for (const ring of green.rings) registerBuildingPoly(ring);
         for (const ring of buildPagodaStalls(scene, data.roads, insideBuilding)) registerBuildingPoly(ring);
         for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35 });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { weatherGrass } from './roadSurface';
 import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
+import { surveyCovers } from './surveyTrees';
 import { mergeGeometries as mergeShrubs } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex } from './hawkerArt';
@@ -2293,6 +2294,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
   // normals and baked AO), instanced once all positions are known. sc is relative to a ~8 m crown.
   const civicTrees: [number, number, number, number][] = [];
   const tree = (x: number, z: number, sc: number, kind = 0) => {
+    if (surveyCovers(x, z)) return; // planted from the NParks survey instead (surveyTrees.ts)
     civicTrees.push([x, z, sc, kind]);
     const t = 0.45 * sc;
     opts.collide([[x - t, z - t], [x + t, z - t], [x + t, z + t], [x - t, z + t]]);
@@ -2401,6 +2403,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
   // Palms: shared modelled palm (foliage.ts) – ringed curved trunk, crownshaft, arching fronds
   const civicPalms: [number, number, number][] = [];
   const palm = (x: number, z: number, h: number) => {
+    if (surveyCovers(x, z)) return;
     civicPalms.push([x, z, (h + 0.2) / 5.3]);
   };
   // Jinrikisha Station: palms in the planting strip along both street fronts
@@ -3640,7 +3643,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
 
   // ---- instanced trees and park understorey
   {
-    const variants = [buildStreetTree(7, 'rain'), buildStreetTree(29, 'rain'), buildStreetTree(61, 'angsana')];
+    const variants = civicTrees.length ? [buildStreetTree(7, 'rain'), buildStreetTree(29, 'rain'), buildStreetTree(61, 'angsana')] : [];
     const leafMat = leafCardMaterial('/textures/foliage/raintree_atlas.png', '#b8c8a4');
     const barkMat = opts.barkMat ?? mats.bark;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
