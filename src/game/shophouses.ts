@@ -5,8 +5,9 @@ import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, p
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
+import { URA_UNIT_RINGS } from './shopfrontUnitsData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
-import { BLADE_COLS, BLADE_TILE, bladeRows, buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { BLADE_COLS, BLADE_TILE, bladeRows, buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -268,6 +269,141 @@ function ringArea(r: Ring) {
   let a = 0;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
   return a / 2;
+}
+
+// ---------------------------------------------------------------- real unit plots (URA conserved buildings)
+
+/** URA Master Plan conserved-building footprints, one per shophouse plot, in a 16 m grid for point lookups. */
+interface UraPlot { r: Ring; minX: number; maxX: number; minZ: number; maxZ: number }
+let uraPlots: UraPlot[] | null = null;
+const uraGrid = new Map<number, number[]>();
+const URA_CELL = 16;
+const uraKey = (i: number, j: number) => i * 100003 + j;
+function uraIndex() {
+  if (uraPlots) return uraPlots;
+  uraPlots = [];
+  for (const flat of URA_UNIT_RINGS) {
+    const r: Ring = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) r.push([flat[i] / 10, flat[i + 1] / 10]);
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of r) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+    const id = uraPlots.length;
+    uraPlots.push({ r, minX, maxX, minZ, maxZ });
+    for (let i = Math.floor(minX / URA_CELL); i <= Math.floor(maxX / URA_CELL); i++)
+      for (let j = Math.floor(minZ / URA_CELL); j <= Math.floor(maxZ / URA_CELL); j++) {
+        const k = uraKey(i, j);
+        let l = uraGrid.get(k);
+        if (!l) uraGrid.set(k, (l = []));
+        l.push(id);
+      }
+  }
+  return uraPlots;
+}
+/** index of the URA plot containing (x, z), or -1 */
+function uraAt(x: number, z: number): number {
+  const plots = uraIndex();
+  const l = uraGrid.get(uraKey(Math.floor(x / URA_CELL), Math.floor(z / URA_CELL)));
+  if (!l) return -1;
+  for (const id of l) {
+    const p = plots[id];
+    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+    if (pointInRing(p.r, x, z)) return id;
+  }
+  return -1;
+}
+
+/** One shophouse unit along a front: [s0, s1] along the edge, its URA plot (-1 = none), and whether s0 is a real party wall. */
+interface UnitSpan { s0: number; s1: number; plot: number; wallL: boolean }
+
+/**
+ * Cut a street front of length L into units at the real party walls: the URA plot under each point just behind
+ * the shopfront line (P(s, depth)) is sampled along the front and the plot changes are bisected to ~2 cm.
+ * Stretches with no conserved plot (and very wide plots, e.g. the long side of a corner house) fall back to the
+ * procedural ~5.4 m bays, so a front with no URA data splits exactly as before.
+ */
+function realUnitSpans(L: number, P: (s: number, t?: number) => [number, number], depth: number, ring: Ring): UnitSpan[] {
+  const STEP = 0.3;
+  // just behind the outline first (an oblique party wall drifts with depth), else behind the shopfront line
+  const at = (s: number) => {
+    const id = uraAt(...P(s, 0.7));
+    return id >= 0 ? id : uraAt(...P(s, depth));
+  };
+  const plots = uraIndex();
+  const own = (id: number) => {
+    const p = plots[id];
+    return pointInRing(ring, (p.minX + p.maxX) / 2, (p.minZ + p.maxZ) / 2) || pointInRing(ring, p.r[0][0] * 0.5 + p.r[Math.floor(p.r.length / 2)][0] * 0.5, p.r[0][1] * 0.5 + p.r[Math.floor(p.r.length / 2)][1] * 0.5);
+  };
+  // plot sequence along the front, sampled a little past both ends so the plot walls nearest the ends are seen
+  const EXT = 2.4;
+  const n = Math.max(1, Math.ceil((L + 2 * EXT) / STEP));
+  const sAt = (i: number) => -EXT + ((i + 0.5) * (L + 2 * EXT)) / n;
+  const ids: number[] = [];
+  for (let i = 0; i < n; i++) ids.push(at(sAt(i)));
+  const raw: { id: number; a: number; b: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const last = raw[raw.length - 1];
+    if (last && last.id === ids[i]) continue;
+    let a = -EXT;
+    if (last) {
+      // bisect the change between samples i-1 and i
+      let lo = sAt(i - 1), hi = sAt(i);
+      for (let k = 0; k < 5; k++) {
+        const m = (lo + hi) / 2;
+        if (at(m) === last.id) lo = m; else hi = m;
+      }
+      a = (lo + hi) / 2;
+      last.b = a;
+    }
+    raw.push({ id: ids[i], a, b: L + EXT });
+  }
+  // The OSM outline and the URA plots can be offset along the street by a metre or two. Where a plot wall lies near
+  // an end of this front (a party wall or the plot's corner), the plot walls are fitted to the outline ends by a
+  // shift and stretch, so the units keep their real widths and order instead of leaving slivers at the ends.
+  const walls = raw.slice(1).map((r) => r.a);
+  const nearest = (s: number) => {
+    let best = s, bd = 2.2;
+    for (const w of walls) if (Math.abs(w - s) < bd) { bd = Math.abs(w - s); best = w; }
+    return best;
+  };
+  let bL = nearest(0), bR = nearest(L);
+  if (bR - bL < L * 0.75 || bR - bL > L * 1.33) { bL = 0; bR = L; }
+  const map = (x: number) => ((x - bL) * L) / (bR - bL);
+  const runs: { id: number; a: number; b: number }[] = [];
+  for (const r of raw) {
+    const ra = Math.max(0, map(r.a)), rb = Math.min(L, map(r.b));
+    if (rb - ra > 0.01) runs.push({ id: r.id, a: ra, b: rb });
+  }
+  if (!runs.length) runs.push({ id: -1, a: 0, b: L });
+  runs[0].a = 0;
+  runs[runs.length - 1].b = L;
+  // slivers (outline misfit at the ends, gaps between plots) join their neighbours; so does a short run at either
+  // end that is a gap or the neighbouring building's plot (seen past an oblique party wall or a corner splay)
+  const sliver = (i: number) => {
+    const r = runs[i], w = r.b - r.a;
+    if (w < 2.4) return true;
+    return (i === 0 || i === runs.length - 1) && (w < 3 || (w < 3.6 && (r.id < 0 || !own(r.id))));
+  };
+  for (;;) {
+    let si = -1;
+    for (let i = 0; i < runs.length; i++) if (runs.length > 1 && sliver(i) && (si < 0 || runs[i].b - runs[i].a < runs[si].b - runs[si].a)) si = i;
+    if (si < 0) break;
+    const r = runs[si], pv = runs[si - 1], nx = runs[si + 1];
+    if (pv && nx) {
+      if (pv.id === nx.id) { pv.b = nx.b; runs.splice(si, 2); continue; }
+      const m = (r.a + r.b) / 2;
+      pv.b = m; nx.a = m;
+    } else if (pv) pv.b = r.b;
+    else nx.a = r.a;
+    runs.splice(si, 1);
+  }
+  const out: UnitSpan[] = [];
+  for (let i = 0; i < runs.length; i++) {
+    const r = runs[i], w = r.b - r.a;
+    const k = r.id < 0 ? Math.max(1, Math.round(w / 5.4)) : w > 7.6 ? Math.max(2, Math.round(w / 5.2)) : 1;
+    for (let j = 0; j < k; j++)
+      out.push({ s0: r.a + (w * j) / k, s1: r.a + (w * (j + 1)) / k, plot: r.id, wallL: j === 0 && i > 0 && r.id >= 0 && runs[i - 1].id >= 0 });
+  }
+  return out;
 }
 
 /** Outward move (m) the building-line survey applied to the footprint edge a->b, 0 if none. */
@@ -665,6 +801,9 @@ export function buildShophouseLayer(
     for (const e of edges) if (e.kind === 'front' && (!mainFront || e.len > mainFront.len)) mainFront = e;
     const eaves = floors === 1 && !!mainFront && /Tanjong Pagar Road/.test(mainFront.road);
     const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
+    // real party walls met on the street fronts (URA plot boundaries): carried up through the roof as fire walls
+    const partyLines: [number, number][] = [];
+    const partyNormals: [number, number][] = [];
 
     // ---- walls
     for (let i = 0; i < N; i++) {
@@ -783,25 +922,52 @@ export function buildShophouseLayer(
       const prevE = edges[(ei - 1 + N) % N], nextE = edges[(ei + 1) % N];
       const leftAdj = leftIsA ? prevE : nextE, rightAdj = leftIsA ? nextE : prevE;
 
-      const nUnits = L < 2.2 ? 0 : Math.max(1, Math.round(L / 5.4));
+      // units at the real URA party walls (procedural ~5.4 m bays where there is no conserved plot)
+      const spans = L < 2.2 ? [] : realUnitSpans(L, P, Math.max(1.2, D + 0.6), ring);
+      const nUnits = spans.length;
       const unitShops: number[] = [];
-      const bounds: number[] = [];
-      for (let k = 0; k <= Math.max(1, nUnits); k++) bounds.push((k * L) / Math.max(1, nUnits));
+      const bounds: number[] = nUnits ? [...spans.map((u) => u.s0), L] : [0, L];
+      if (nUnits) for (const u of spans) if (u.wallL) { partyLines.push(P(u.s0)); partyNormals.push([e.nx, e.nz]); }
+      let grpPlot = -2, grpCi = bci;
       const flUV = (x: number, z: number): [number, number] => [((x - Lx) * e.rx + (z - Lz) * e.rz) / 0.8, ((x - Lx) * -e.nx + (z - Lz) * -e.nz) / 0.8];
+
+      // real business for each unit (OSM + Street View), else a neutral filler: see getShopForUnit. The bays of one
+      // wide plot (a double unit cut into two bays) are one business: a real record found in one runs across the other.
+      // Long side elevations of deep corner plots keep their own fillers.
+      const picks: { shop: number; tpl: number }[] = [];
+      const logAt: number[] = [];
+      for (let k = 0; k < nUnits; k++) {
+        const s0 = bounds[k], s1 = bounds[k + 1], mid = P((s0 + s1) / 2);
+        picks.push(getShopForUnit(mid[0], mid[1], e.nx, e.nz, e.road, bseed * 1.3 + ei * 17.1 + k * 5.7, (s1 - s0) / 2));
+        logAt.push(UNIT_LOG.length - 1);
+      }
+      for (let k = 0; k < nUnits; k++) {
+        if (spans[k].plot < 0 || SHOPS[picks[k].shop].real) continue;
+        if (spans.filter((u) => u.plot === spans[k].plot).length !== 2) continue;
+        for (const j of [k - 1, k + 1]) {
+          if (j < 0 || j >= nUnits || spans[j].plot !== spans[k].plot || !SHOPS[picks[j].shop].real) continue;
+          picks[k] = picks[j];
+          UNIT_LOG[logAt[k]].shop = picks[j].shop;
+          break;
+        }
+      }
 
       for (let k = 0; k < bounds.length - 1; k++) {
         const s0 = bounds[k], s1 = bounds[k + 1], w = s1 - s0;
         const mid = P((s0 + s1) / 2);
         const useed = bseed * 1.3 + ei * 17.1 + k * 5.7;
         const hasShop = nUnits > 0;
-        // real business for this unit (OSM + Street View), else a neutral filler: see getShopForUnit
-        const unitPick = hasShop ? getShopForUnit(mid[0], mid[1], e.nx, e.nz, e.road, useed) : { shop: KIND('closed'), tpl: KIND('closed') };
+        const unitPick = hasShop ? picks[k] : { shop: KIND('closed'), tpl: KIND('closed') };
         const shop = unitPick.tpl; // front template (shopfront + interior atlases)
         const signShop = unitPick.shop; // signboard / SHOP_SIGNS entry
-        const ci = nUnits > 1 ? pickColour(mid[0], mid[1], useed + 0.5) : bci;
+        // one colour per real plot (a wide plot's bays share it), else per unit
+        const plot = nUnits ? spans[k].plot : -1;
+        const ci = nUnits <= 1 ? bci : plot >= 0 && plot === grpPlot ? grpCi : pickColour(mid[0], mid[1], useed + 0.5);
+        grpPlot = plot; grpCi = ci;
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
+        if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
-        const look = getUnitLook(mid[0], mid[1], e.nx, e.nz); // real facade colours / canopy from Street View
+        const look = getUnitLook(mid[0], mid[1], e.nx, e.nz, w / 2); // real facade colours / canopy from Street View
         const fcol = look?.wall ? new THREE.Color(look.wall) : facade(ci);
         const entry = SHOPS[signShop];
         unitShops.push(-1); // no invented vertical signboards
@@ -1225,6 +1391,35 @@ export function buildShophouseLayer(
         try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
         for (const t of tris) roofFlatB.flat(t.map((k) => [contour[k].x, contour[k].y] as [number, number]), base, true, (x, z) => [x / 4, z / 4]);
       } else {
+        // party walls between real units rise just above the roof slope, front to back across the row
+        const PW = 0.12;
+        for (let q = 0; q < partyLines.length; q++) {
+          const [px, pz] = partyLines[q], [qnx, qnz] = partyNormals[q];
+          const inR = (t: number) => pointInRing(ring, px - qnx * t, pz - qnz * t);
+          let t1 = 0.3;
+          while (t1 < 60 && inR(t1 + 0.5)) t1 += 0.5;
+          if (t1 < 2) continue;
+          const ts = [0.25, t1 - 0.1];
+          const d0 = dOf(px - qnx * ts[0], pz - qnz * ts[0]), d1 = dOf(px - qnx * ts[1], pz - qnz * ts[1]);
+          if ((d0 > 0) !== (d1 > 0) && Math.abs(d0 - d1) > 1e-3) ts.splice(1, 0, ts[0] + ((ts[1] - ts[0]) * d0) / (d0 - d1));
+          const rx = qnz, rz = -qnx;
+          const yb = top + FRIEZE_H;
+          plasterB.setColor(mixc(wallCol, CREAM, 0.35).multiplyScalar(0.88));
+          for (let k = 0; k + 1 < ts.length; k++) {
+            const xa = px - qnx * ts[k], za = pz - qnz * ts[k], xb = px - qnx * ts[k + 1], zb = pz - qnz * ts[k + 1];
+            const ha = hAt(xa, za) + 0.3, hb = hAt(xb, zb) + 0.3;
+            for (const sg of [1, -1]) {
+              const ox = rx * PW * sg, oz = rz * PW * sg;
+              plasterB.quad([[xa + ox, yb, za + oz], [xb + ox, yb, zb + oz], [xb + ox, hb, zb + oz], [xa + ox, ha, za + oz]], [rx * sg, 0, rz * sg]);
+            }
+            plasterB.quad([[xa - rx * PW, ha, za - rz * PW], [xa + rx * PW, ha, za + rz * PW], [xb + rx * PW, hb, zb + rz * PW], [xb - rx * PW, hb, zb - rz * PW]], [0, 1, 0]);
+          }
+          // end faces (street and rear)
+          for (const [t, sg] of [[ts[0], 1], [ts[ts.length - 1], -1]] as [number, number][]) {
+            const x = px - qnx * t, z = pz - qnz * t, h = hAt(x, z) + 0.3;
+            plasterB.wall(x - rx * PW, z - rz * PW, x + rx * PW, z + rz * PW, yb, h, qnx * sg, qnz * sg);
+          }
+        }
         // gable/party walls up to the roof line
         plasterB.setColor(mixc(wallCol, CREAM, 0.35).multiplyScalar(0.9));
         for (let i = 0; i < N; i++) {
