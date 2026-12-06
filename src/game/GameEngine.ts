@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { AdaptiveQuality, showQualityToast, type GfxSetting, type QualityState } from './adaptiveQuality';
@@ -326,6 +327,12 @@ export class GameEngine {
   private sunTarget = new THREE.Object3D();
   private skyDome: ReturnType<typeof createSkyDome>;
   private dayHdrTexture: THREE.Texture | null = null;
+  /** Path-traced photo mode (P): its module loads on first use; nothing exists until then. */
+  private photo: PhotoMode | null = null;
+  /** Enter photo mode after ~6 s without input (off by default; ?photoIdle turns it on). */
+  public photoIdleAuto = new URLSearchParams(location.search).has('photoIdle');
+  private lastInputAt = performance.now();
+  private photoReq = 0;
   private city: SingaporeCityResult;
   private tiles: TilesRenderer | null = null;
   private tilesCalibrated = false;
@@ -3321,6 +3328,7 @@ export class GameEngine {
   }
 
   private handleMouseDown = (e: MouseEvent) => {
+    this.lastInputAt = performance.now();
     if (this.cameraMode !== 'third-person') return;
     this.isDraggingCam = true;
     this.lastDragX = e.clientX;
@@ -3370,6 +3378,19 @@ export class GameEngine {
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
     const code = e.code;
+    this.lastInputAt = performance.now();
+    if (MOVE_KEYS.has(code)) this.photoReq++; // cancels a photo still loading
+    if (this.photo?.active) {
+      // P / Esc close photo mode; a movement key closes it and moves straight away.
+      if (code === 'KeyP' || code === 'Escape' || !MOVE_KEYS.has(code)) {
+        if (code === 'KeyP' || code === 'Escape') this.photo.exit();
+        return;
+      }
+      this.photo.exit();
+    } else if (code === 'KeyP' && !e.repeat && !this.inputPaused && !this.entry) {
+      this.photoMode(true);
+      return;
+    }
     if (code === 'KeyV') {
       this.toggleCameraMode();
       return;
@@ -4423,10 +4444,20 @@ export class GameEngine {
 
   private animate = () => {
     this.rafId = requestAnimationFrame(this.animate);
+    if (this.photo?.active) {
+      // The world is frozen while the photo refines.
+      this.clock.getDelta();
+      this.photo.frame();
+      return;
+    }
     const rawDt = this.clock.getDelta();
     const dt = Math.min(rawDt, 0.05);
     const elapsed = this.clock.elapsedTime;
     const now = performance.now();
+    if (this.photoIdleAuto && now - this.lastInputAt > 6000 && !this.inputPaused && this.keys.size === 0) {
+      this.lastInputAt = now;
+      this.photoMode(true);
+    }
     this.updateAdaptiveResolution(rawDt, now);
 
     this.updatePlayer(dt);
@@ -4487,7 +4518,33 @@ export class GameEngine {
     this.emitTelemetry(now);
   };
 
+  /** Path-traced photo of the current view (P). `on` defaults to toggling. */
+  public photoMode(on = !this.photo?.active): Promise<void> {
+    const req = ++this.photoReq;
+    if (!on) {
+      this.photo?.exit();
+      return Promise.resolve();
+    }
+    if (this.photo?.active) return Promise.resolve();
+    return import('./photoMode').then(({ PhotoMode }) => {
+      if (req !== this.photoReq) return;
+      this.photo ??= new PhotoMode({
+        renderer: this.renderer,
+        scene: this.scene,
+        camera: this.camera,
+        sun: this.sunLight,
+        tiles: () => this.tiles?.group ?? null,
+        mask: () => (this.city ? { texture: this.city.maskTexture, bounds: this.city.maskBounds } : null),
+        exclude: () => [this.skyDome.mesh],
+        renderFrame: () => this.pipeline.render(this.clock.elapsedTime),
+        night: () => this.timeOfDay === 'night',
+      });
+      return this.photo.enter();
+    });
+  }
+
   public dispose() {
+    this.photo?.exit();
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
