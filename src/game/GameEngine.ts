@@ -1244,6 +1244,7 @@ export class GameEngine {
           if (obj.visible) rootUpdate(force);
         };
         this.people.push(p);
+        if (h.look) obj.userData.learnArchetype = h.look.archetype; // for the inspect layer (src/learn)
         if (h.look) {
           // Height and build vary for people on their feet in the open (not at counters or seats).
           if (kind === 'stroller' || kind === 'chat' || kind === 'npc' || (kind === 'standing' && h.look.height < 1)) {
@@ -1611,6 +1612,8 @@ export class GameEngine {
           ? buildFleetCar(fe.opts)
           : { ...buildCarInstance(fe.color ?? '#c1121f', false, `SLX ${3100 + idx * 77}A`), taxi: false };
         const { carGroup, wheels } = built;
+        // What the inspect layer (src/learn) names it: fleet kind, paint and taxi livery.
+        carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
         const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
         carGroup.position.set(smp.x, 0.04, smp.z);
         carGroup.rotation.y = smp.heading;
@@ -1928,6 +1931,7 @@ export class GameEngine {
     types.forEach((type, i) => {
       const route = CHINATOWN_ROUTES[i % CHINATOWN_ROUTES.length];
       const b = buildSgBus(type, route, plates[i]);
+      b.group.userData.learn = { bus: route.no, dest: route.dest, double: type === 'double', plate: plates[i] };
       b.group.add(this.makeSoftShadow(3.2, b.halfLen * 2 + 0.6, 0.75));
       const dist = (((near05049 - 70 - (i * total) / types.length) % total) + total) % total;
       const path: PolylineTrafficPath = { ...lane, speed: 8.5, initialDist: dist };
@@ -4811,6 +4815,21 @@ export class GameEngine {
       if (d < radius) out.push({ i, name: p.name, kind: p.kind, female: p.female, x: p.obj.position.x, z: p.obj.position.z, d, spotId: p.spot?.spot.id });
     });
     return out.sort((a, b) => a.d - b.d).slice(0, n);
+  }
+
+  /** Read-only view of the live world for the inspect layer (src/learn/worldIndex.ts). No per-frame cost. */
+  public learnWorld() {
+    return {
+      camera: this.camera,
+      player: this.playerPos,
+      driving: this.activeVehicle?.vehicleState?.group ?? null,
+      photo: Boolean(this.photo?.active),
+      traffic: this.trafficVehicles as { group: THREE.Group }[],
+      buses: this.transitBuses as { group: THREE.Group; type: string }[],
+      spots: this.spots,
+      cops: this.chaos ? this.chaos.copGroups() : [],
+      people: this.people as { obj: THREE.Object3D; name: string; kind: string; female: boolean }[],
+    };
   }
 
   /** Live world position of person i (feet). */

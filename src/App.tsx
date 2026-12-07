@@ -8,6 +8,11 @@ import { ViceHud } from './components/ViceHud';
 import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
 import { GtaPhone } from './components/GtaPhone';
+import { LearnLayer } from './components/learn/LearnLayer';
+import { phrasebook } from './learn/phrasebook';
+import { learnBus } from './learn/bus';
+import { isTaught, quizMissing } from './learn/taught';
+import { lessonWords } from './learn/lessonFor';
 import { GeminiLiveSession, playMandarinPronunciation } from './services/geminiClient';
 import { ChoiceCard } from './components/ChoiceCard';
 import { gameEvents } from './game/gameEvents';
@@ -335,6 +340,7 @@ export default function App() {
   }, [mastery]);
 
   const markWord = useCallback((vocabId: string, state: MasteryState) => {
+    if (state !== 'unseen' && VOCAB_MAP[vocabId]) phrasebook.markTaughtText(VOCAB_MAP[vocabId].hanzi);
     setMastery((prev) => {
       const order: MasteryState[] = ['unseen', 'taught', 'practiced', 'mastered'];
       const curr = prev[vocabId] || 'unseen';
@@ -351,10 +357,40 @@ export default function App() {
   const handleInteractRef = useRef<(spot: ChinatownSpot) => void>(() => {});
   const handleBlockedRef = useRef<(action: 'walk' | 'run' | 'drive', autoRecord?: boolean) => void>(() => {});
 
-  const openQuiz = (q: QuizDef, onDone: (ok: boolean, index?: number) => void) => setQuiz({ ...q, onDone });
+  // Words taught before this session's phrasebook existed (saved mastery) count as taught.
+  useEffect(() => {
+    Object.entries(mastery).forEach(([id, st]) => st !== 'unseen' && VOCAB_MAP[id] && phrasebook.markTaughtText(VOCAB_MAP[id].hanzi));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * Every quiz goes through here, and through the quiz gate: a quiz whose words have not been
+   * taught is never shown. Instead the words are taught (a lesson card), then:
+   *  'now'   the quiz follows when the player presses Continue (errands, police, carjack, duels);
+   *  'later' the quiz is dropped for now (ambient challenges); onTaught runs.
+   */
+  const openQuiz = (q: QuizDef, onDone: (ok: boolean, index?: number) => void, mode: 'now' | 'later' = 'now', onTaught?: () => void) => {
+    const missing = quizMissing(q);
+    if (!missing.length) {
+      setQuiz({ ...q, onDone });
+      return true;
+    }
+    const { words, mark } = lessonWords(missing, q, isTaught);
+    mark.forEach((m) => phrasebook.markTaughtText(m));
+    missing.forEach((m) => phrasebook.markTaughtText(m));
+    learnBus.lesson({
+      title: q.title.split(' · ').pop() ?? q.title,
+      why: mode === 'now' ? 'Learn this first. The test comes next.' : 'Learn this now. You can be tested on it next time.',
+      words,
+      then: mode === 'now' ? () => setQuiz({ ...q, onDone }) : onTaught,
+    });
+    return false;
+  };
+  const [lessonOpen, setLessonOpen] = useState(false);
+  useEffect(() => learnBus.on((l) => setLessonOpen(Boolean(l))) as unknown as () => void, []);
 
   const has = (id: string) => progression.hasBadge(id);
-  const busy = () => Boolean(quiz || activeInteraction);
+  const busy = () => Boolean(quiz || activeInteraction || learnBus.current());
 
   /** A word was learned (or first passed in context): MISSION PASSED banner, chime, XP. */
   const learnedRef = useRef<(vocabId: string) => void>(() => {});
@@ -726,6 +762,7 @@ export default function App() {
       engine.resolveHandshake(true);
       markWord('woshou', 'practiced');
       progression.teachHandshake(who.name);
+      phrasebook.markTaughtText('很高兴认识你');
       learnedRef.current('woshou');
       return;
     }
@@ -744,7 +781,9 @@ export default function App() {
       } else {
         punishRef.current({ speaker: who.name, line: progression.teaseFor('handshake'), cost: 5, banner: '没面子', sub: `Left hanging! ${who.name} walks off`, cool: [`person:${who.name}`] });
       }
-    });
+    }, 'later');
+    // Not taught yet: you shake hands and learn the greeting instead of being tested on it.
+    if (learnBus.current()) engine.resolveHandshake(true);
   };
 
   const nearPersonRef = useRef<(name: string | null) => void>(() => {});
@@ -896,20 +935,71 @@ export default function App() {
     };
   }, []);
 
+  // Nothing is locked behind speaking: you can walk, run and drive from the start. 走 and 跑 are
+  // taught by doing them (a passive toast), and the boot 走 card is an invitation, not a gate.
   useEffect(() => {
-    const free = progressionMode === 'free-roam';
-    engineRef.current?.setLocks({
-      canWalk: free || Boolean(unlocked.zou),
-      canRun: free || Boolean(unlocked.pao),
-      canDrive: free || Boolean(unlocked.zou),
-    });
+    engineRef.current?.setLocks({ canWalk: true, canRun: true, canDrive: true });
   }, [progressionMode, unlocked]);
+
+  // Passive lessons for movement: walking away from the boot card teaches 走; running teaches 跑.
+  const moveTeachRef = useRef<{ x: number; z: number } | null>(null);
+  // On-foot speed from telemetry (m/s, smoothed): walking is ~4.4, running ~8.8.
+  const footRef = useRef({ x: 0, z: 0, t: 0, v: 0, fastSince: 0 });
+  const footSpeed = (t: HudTelemetry) => {
+    const f = footRef.current;
+    const now = performance.now();
+    const dt = (now - f.t) / 1000;
+    if (dt > 0.05) {
+      const d = Math.hypot(t.x - f.x, t.z - f.z);
+      const v = dt < 1 && d < 10 ? d / dt : 0;
+      f.v = f.v * 0.6 + v * 0.4;
+      f.x = t.x;
+      f.z = t.z;
+      f.t = now;
+      // Running = a sustained run speed (a teleport is one huge jump, not a run).
+      if (v > 6.4 && v < 13) f.fastSince ||= now;
+      else f.fastSince = 0;
+    }
+    return f.fastSince && now - f.fastSince > 600 ? f.v : 0;
+  };
+  useEffect(() => {
+    const t = telemetry;
+    if (progressionMode !== 'speak-unlock') return;
+    const inter = activeInteraction;
+    if (!unlocked.zou) {
+      // Measure from where you stand once the world is up; a spawn or teleport resets it.
+      const o = moveTeachRef.current;
+      if (!t.tilesLoaded || t.isDriving || !o || Math.hypot(t.x - o.x, t.z - o.z) > 12) {
+        moveTeachRef.current = { x: t.x, z: t.z };
+        return;
+      }
+      if (Math.hypot(t.x - o.x, t.z - o.z) > 3 && t.speedKmh > 3) {
+        moveTeachRef.current = null;
+        if (inter?.entityId === 'unlock-zou') setActiveInteraction(null);
+        markWord('zou', 'taught');
+        setUnlocked((u) => ({ ...u, zou: true }));
+        if (progression.awardBadge('zou')) {
+          gameEvents.emit({ type: 'notify', title: '走 zǒu · walk', body: "That's what you're doing. 走吧 zǒu ba = let's go! (the name of this game). Hold Shift to run.", hanzi: '走' });
+          progression.addXp(10);
+        }
+      }
+    } else if (!unlocked.pao && !t.isDriving && !t.isSitting && !inter && footSpeed(t) > 6.4) {
+      markWord('pao', 'taught');
+      setUnlocked((u) => ({ ...u, pao: true }));
+      if (progression.awardBadge('pao')) {
+        gameEvents.emit({ type: 'notify', title: '跑 pǎo · run', body: '足 on the left is a foot: legs at work. Let go of Shift to 走 again.', hanzi: '跑' });
+        progression.addXp(10);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [telemetry]);
 
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    // Any card or quiz freezes movement (and clears held keys, so Shift can't get stuck).
-    engine.setInputPaused(Boolean(quiz || activeInteraction));
+    // Any card or quiz freezes movement (and clears held keys, so Shift can't get stuck). The 走
+    // invitation and the lesson card do not: you can always just walk off.
+    engine.setInputPaused(Boolean(quiz || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
     if (activeInteraction?.kind === 'npc') engine.engageWith(activeInteraction.entityId);
     else if (!quiz) engine.disengage();
   }, [activeInteraction, quiz]);
@@ -1179,7 +1269,8 @@ export default function App() {
         if (h !== null && !dr && !busy() && (forceDirRef.current || (now > nextDirAtRef.current && t.speedKmh > 8))) {
           const d = DIRECTIONS.find((x) => x.id === forceDirRef.current) ?? DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
           forceDirRef.current = null;
-          const practice = dirCallsRef.current < 2;
+          const practice = dirCallsRef.current < 2 || !isTaught(d.hanzi);
+          if (practice) phrasebook.markTaughtText(d.hanzi);
           dirCallsRef.current++;
           dirRef.current = { d, start: now, h0: h, practice };
           setDirCall({ d, practice, key: now });
@@ -1554,6 +1645,7 @@ export default function App() {
     if (!learnedSignsRef.current.has(w.focus)) {
       // First time: just teach the character (never punished).
       learnedSignsRef.current.add(w.focus);
+      phrasebook.markTaughtText(w.focus);
       cool(`sign:${idx}`, 25000);
       playMandarinPronunciation(w.focus, w.pinyin);
       progression.addXp(5);
@@ -1579,7 +1671,7 @@ export default function App() {
           sub: `kàn bù dǒng · ${w.focus} ${w.pinyin} = ${w.english}`,
         });
       }
-    });
+    }, 'later');
   };
 
   const haggleRef = useRef<(idx: number) => void>(() => {});
@@ -1604,7 +1696,7 @@ export default function App() {
           sub: `bèi zǎi le · Ripped off! You paid $${paid} (could have paid $${q.offer})`,
         });
       }
-    });
+    }, 'later', () => cool(`sign:${idx}`, 20000));
   };
 
   const menuRef = useRef<(spotId: string) => void>(() => {});
@@ -1613,6 +1705,7 @@ export default function App() {
     const who = short(engineRef.current?.getSpotById(spotId)?.name ?? 'Hawker');
     if (!menuTaughtRef.current) {
       menuTaughtRef.current = true;
+      MENU_ITEMS.forEach((m) => phrasebook.markTaughtText(m.hanzi));
       progression.addXp(5);
       playMandarinPronunciation(MENU_ITEMS.map((m) => m.hanzi).join('，'));
       gameEvents.emit({ type: 'banner', text: '菜单', sub: 'càidān · menu', tone: 'info' });
@@ -1640,7 +1733,7 @@ export default function App() {
           setTimeout(() => gameEvents.emit({ type: 'taunt', speaker: who, ...STALL_REFUSE }), 3200);
         }
       }
-    });
+    }, 'later');
   };
 
   const overhearRef = useRef<(i: number, name: string) => void>(() => {});
@@ -1652,6 +1745,7 @@ export default function App() {
       // Overhear with subtitles (the lesson).
       const line = unheard[0];
       heardRef.current.push(line);
+      phrasebook.markTaughtText(line.cn);
       lastOverhearTeachRef.current = true;
       engineRef.current?.learnReact(i, 'laugh', 3000);
       playMandarinPronunciation(line.cn);
@@ -1682,7 +1776,7 @@ export default function App() {
           snub: i,
         });
       }
-    });
+    }, 'later');
   };
 
   const duelGoRef = useRef<() => void>(() => {});
@@ -1764,9 +1858,12 @@ export default function App() {
         maxTries: 3,
         title: 'SHOUT 你好 OUT THE WINDOW!',
         onFail: () => {
+          // Speaking is optional and only ever rewarded: a miss just means they didn't hear you.
           speechTestRef.current = null;
           setActiveInteraction(null);
-          punishRef.current({ speaker: name, line: { text: '……你说什么？神经病！', english: '…What did you say? Weirdo!' }, cost: 5, banner: '没面子', sub: `${name} pretends not to hear you`, cool: [`person:${name}`], snub: i });
+          cool(`person:${name}`, 20000);
+          gameEvents.emit({ type: 'taunt', speaker: name, text: '……啊？', english: "…Huh? (they didn't catch it)" });
+          showSubtitle(`${name} didn't catch it.`, 'No penalty. Listen to 你好 again and try someone else.');
         },
       },
     });
@@ -1778,7 +1875,7 @@ export default function App() {
   const ctxRef = useRef<Ctx | null>(null);
   let ctx: Ctx | null = null;
   const eng = engineRef.current;
-  if (eng && !quiz && !activeInteraction && !phoneOpen && unlocked.zou && progressionMode === 'speak-unlock') {
+  if (eng && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && unlocked.zou && progressionMode === 'speak-unlock') {
     const t = telemetry;
     const now = performance.now();
     const actFor = (spotId: string) => availableActs().find((a) => a.spotId === spotId);
@@ -2075,6 +2172,7 @@ export default function App() {
       </div>
       <ViceHud />
       <BadgesPanel />
+      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen)} />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME

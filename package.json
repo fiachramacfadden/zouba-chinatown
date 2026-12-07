@@ -8,7 +8,9 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",
     "build": "vite build && tsc -p tsconfig.server.json",
-    "start": "node dist-server/index.js"
+    "start": "node dist-server/index.js",
+    "validate:lexicon": "tsx scripts/validate-lexicon.ts",
+    "test:quiz-gate": "tsx scripts/test-quiz-gate.ts"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
