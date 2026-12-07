@@ -1,3 +1,5 @@
+// First import: texture URL rewrites must be in place before any module starts a texture load.
+import './game/textureUrls';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';

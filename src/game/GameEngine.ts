@@ -459,6 +459,8 @@ export class GameEngine {
   private transitBuses: TransitBus[] = [];
   private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
+  /** The Ready Player Me rig police officers wear has loaded (see loadHumanAndVehicleAssets). */
+  private policeRigReady = false;
   private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
   private driverSerial = 0;
@@ -747,7 +749,19 @@ export class GameEngine {
         return;
       }
       const tiles = new TilesRenderer();
-      tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: cfg.mapsApiKey, autoRefreshToken: true }) as any);
+      const auth = new GoogleCloudAuthPlugin({ apiToken: cfg.mapsApiKey, autoRefreshToken: true }) as any;
+      // The download queue frees a slot as soon as a tile's response headers arrive, so without
+      // this every queued tile's body streams at once and they share the bandwidth evenly: on a
+      // slow connection the tiles the camera stands in finish last. Reading the body inside the
+      // job keeps the queue's limit (and its nearest-first order) on the actual downloads.
+      const authFetch = auth.fetchData.bind(auth);
+      auth.fetchData = async (url: string, options: RequestInit) => {
+        const res = await authFetch(url, options);
+        if (!(res instanceof Response) || !res.ok) return res;
+        const body = await res.arrayBuffer();
+        return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+      };
+      tiles.registerPlugin(auth);
       tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: this.dracoLoader }) as any);
       tiles.registerPlugin(
         new ReorientationPlugin({
@@ -1214,12 +1228,13 @@ export class GameEngine {
           return null;
         });
 
-    const rigsPromise = Promise.all(
-      ['casual_male', 'anims/m_idle', 'anims/m_walk', 'anims/m_jog', 'anims/m_talk', 'anims/m_cook', 'anims/f_idle', 'anims/f_walk', 'anims/f_jog', 'anims/f_talk'].map((n) =>
-        loadGltf(`/models/${n}.glb`)
-      )
-    );
-    Promise.allSettled([carPromise, carLodPromise, rbPromise, rigsPromise]).then(() => this.modelsDownloaded());
+    // The Ready Player Me rig and its clips (~1.6 MB) only dress police officers once the Rocketbox
+    // crowd is in, so they download after the title is up; they are on the critical path only
+    // when the Rocketbox avatars fail (or with ?rpm).
+    const RIGS = ['casual_male', 'anims/m_idle', 'anims/m_walk', 'anims/m_jog', 'anims/m_talk', 'anims/m_cook', 'anims/f_idle', 'anims/f_walk', 'anims/f_jog', 'anims/f_talk'];
+    let rigsPromise: Promise<any[]> | null = null;
+    const loadRigs = () => (rigsPromise ??= Promise.all(RIGS.map((n) => loadGltf(`/models/${n}.glb`))));
+    Promise.allSettled([carPromise, carLodPromise, rbPromise]).then(() => this.modelsDownloaded());
 
     try {
       // The other Ready Player Me rigs only serve police officers and the no-Rocketbox fallback:
@@ -1230,18 +1245,36 @@ export class GameEngine {
           rpmExtra.maleB = b;
           rpmExtra.female = f;
         });
-      const [maleA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] = await rigsPromise;
-      const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
-      const M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
-      const F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
+      let maleA: any = null;
+      let M: any = null;
+      let F: any = null;
+      const useRigs = (all: any[]) => {
+        const [mA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] = all;
+        const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
+        M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
+        F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
+        maleA = mA;
+        this.policeRigReady = true;
+      };
       // The city builds in steps now: people and traffic spawn on its paths, so wait for all of it.
       await this.city.readyPromise.catch(() => {});
 
       // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
       // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
       const rb = await rbPromise;
-      if (rb) setTimeout(() => loadRpmExtra().catch(() => {}), 9000);
-      else await loadRpmExtra().catch(() => {});
+      if (rb) {
+        // Once the start view's tiles are in (the title is up), or 30 s on at the latest.
+        const later = () => loadRigs().then(useRigs).then(() => loadRpmExtra()).catch(() => {});
+        const t0 = performance.now();
+        const poll = setInterval(() => {
+          if (!this.loadMarks.tiles && performance.now() - t0 < 30000) return;
+          clearInterval(poll);
+          later();
+        }, 500);
+      } else {
+        useRigs(await loadRigs());
+        await loadRpmExtra().catch(() => {});
+      }
 
       // Linear multipliers on the avatar skin texture (>1 lightens). Weighted to Chinatown's mostly Chinese
       // crowd, with Malay and Indian Singaporeans too.
@@ -1577,6 +1610,7 @@ export class GameEngine {
     try {
       await this.city.readyPromise.catch(() => {});
       const [carGltf, carLodGltf] = await Promise.all([carPromise, carLodPromise]);
+      bootMark('car models parsed');
       // Far LOD: the simplified car merged into one body mesh, one vertex-coloured mesh for everything
       // else and one per wheel (so wheels still spin): ~6 draw calls instead of ~45 per distant car.
       const far = carLodGltf ? this.buildCarFarParts(carLodGltf.scene) : null;
@@ -1778,6 +1812,7 @@ export class GameEngine {
       console.error('Vehicle load error:', err);
     }
     // Body textures bake in workers: the cars count as loaded once every one has its paint.
+    bootMark('cars placed');
     await carBakesSettled();
     this.markLoaded('cars');
   }
@@ -2925,7 +2960,9 @@ export class GameEngine {
         return this._civCars;
       },
       playerCar: () => this.activeVehicle?.vehicleState?.group ?? null,
-      makeHuman: (female, variant) => this.makeHumanFn?.(female, variant, 'police') ?? null,
+      // Officers wear the Ready Player Me rig, which loads after the title: none until it is in
+      // (chaos.ts copes with a null officer and asks again later).
+      makeHuman: (female, variant) => (this.policeRigReady ? this.makeHumanFn?.(female, variant, 'police') ?? null : null),
       audio: () => {
         try {
           if (!this.audioCtx) this.audioCtx = new AudioContext();

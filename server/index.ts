@@ -695,7 +695,9 @@ const STATIC_TYPES: Record<string, string> = {
 const setStaticCache = (res: express.Response, urlPath: string) => {
   if (urlPath.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed
   else if (urlPath.endsWith('.html') || urlPath === '/') res.setHeader('Cache-Control', 'no-store');
-  else res.setHeader('Cache-Control', 'public, max-age=3600'); // models, textures, data
+  // Models, textures and data keep their names across deploys: fresh for an hour, then a returning
+  // visitor's copy is used at once while it revalidates (ETag) in the background.
+  else res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
 };
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
