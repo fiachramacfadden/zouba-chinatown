@@ -328,7 +328,8 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     recRef.current = null;
     const blob = await r.stop();
     if (!blob) {
-      setRec({ phase: 'err', msg: "Didn't hear you. Hold T and speak up.", hz: c.phrase.hz });
+      // Speaking is optional: no sound just means no bonus, never a telling-off.
+      setRec({ phase: 'err', msg: 'No sound came through. Saying it is optional (bonus points only).', hz: c.phrase.hz });
       return;
     }
     setRec({ phase: 'grading', hz: c.phrase.hz });
