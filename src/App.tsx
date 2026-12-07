@@ -2182,7 +2182,8 @@ export default function App() {
     const actFor = (spotId: string) => availableActs().find((a) => a.spotId === spotId);
     if (t.isDriving) {
       // Not mid-chase: with the police on you, a "shout hello" prompt is noise.
-      if (t.speedKmh < 32 && now > shoutNextAtRef.current && !t.police?.length) {
+      // Only a greeting you already know: never a "new word" prompt while driving, never mid-mission.
+      if (t.speedKmh < 32 && has('nihao') && !missions.active && now > shoutNextAtRef.current && !t.police?.length) {
         const ped = eng.learnPeopleNear(15, 8).find((q) => q.d > 2 && coolLeft(`person:${q.name}`) === 0);
         if (ped) {
           const g = () => shoutRef.current(ped.i, ped.name);
