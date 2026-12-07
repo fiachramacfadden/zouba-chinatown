@@ -15,6 +15,8 @@ export interface DriveHost {
   onImpact(imp: Impact, carSpeed: number): void;
   /** Every contact with another vehicle (not throttled): momentum goes to the car that was hit. */
   onVehicleContact?(imp: Impact): void;
+  /** Mass (kg) of the vehicle at a point, for the momentum exchange. */
+  massAt?(x: number, z: number, kind: SolidKind): number | undefined;
 }
 
 export interface DrivenVehicle {
@@ -45,6 +47,13 @@ export interface DriveTelemetry {
   roll: number;
   heave: number;
   impact: number; // strongest impact this frame (m/s)
+  /** Sliding contact this frame (m/s along the surface, 0 = none) and where (world), for sparks and scrape sound. */
+  scrape: number;
+  scrapeX: number;
+  scrapeZ: number;
+  scrapeTx: number;
+  scrapeTz: number;
+  scrapeKind: number;
 }
 
 interface Spring { x: number; v: number }
@@ -80,6 +89,7 @@ export class DriveController {
   readonly tel: DriveTelemetry = {
     speed: 0, vLong: 0, slip: 0, yawRate: 0, aLong: 0, aLat: 0, rpm: 0, gear: 0, throttle: 0, skid: 0,
     burnout: 0, topSpeed: 40, halfLen: 2.3, pitch: 0, roll: 0, heave: 0, impact: 0,
+    scrape: 0, scrapeX: 0, scrapeZ: 0, scrapeTx: 0, scrapeTz: 0, scrapeKind: 0,
   };
 
   constructor(private host: DriveHost) {
@@ -253,9 +263,22 @@ export class DriveController {
     // ---------- impacts
     let strongest = 0;
     let best: Impact | null = null;
+    const tel0 = this.tel;
+    tel0.scrape = 0;
     for (const imp of s.impacts) {
       if (imp.strength > strongest) { strongest = imp.strength; best = imp; }
       if (imp.kind >= 2) this.host.onVehicleContact?.(imp);
+      if (imp.slide > 2 && imp.slide > tel0.scrape) {
+        // metal sliding along metal (or a wall): the direction it slides, for the sparks
+        tel0.scrape = imp.slide;
+        tel0.scrapeX = imp.x;
+        tel0.scrapeZ = imp.z;
+        const tx = -imp.nz, tz = imp.nx;
+        const sg = tx * s.vx + tz * s.vz >= 0 ? 1 : -1;
+        tel0.scrapeTx = tx * sg;
+        tel0.scrapeTz = tz * sg;
+        tel0.scrapeKind = imp.kind;
+      }
     }
     const now = performance.now();
     if (best && (best.strength > 1.2 || best.slide > 6) && now - this.lastImpactAt > 140) {

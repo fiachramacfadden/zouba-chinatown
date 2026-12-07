@@ -78,6 +78,11 @@ class AmbientAudio {
   private squealGain!: GainNode;
   private squealBp!: BiquadFilterNode;
   private lastImpactAt = 0;
+  private lastCrashAt = 0;
+  /** Metal scraping along another car or a wall (looped, level driven every frame while in contact). */
+  private scrapeGain: GainNode | null = null;
+  private scrapeBp: BiquadFilterNode | null = null;
+  private scrapeLevel = 0;
   private chantOsc: OscillatorNode[] = [];
   private noise: Record<'white' | 'pink' | 'brown', AudioBuffer> | null = null;
   private voices: Voice[] = [];
@@ -365,6 +370,141 @@ class AmbientAudio {
     whine.connect(this.gain(0.025)).connect(this.squealGain);
     whine.start();
     this.squealGain.connect(this.carBus);
+    // Metal on metal: two resonant noise bands, the upper one wandering (grinding), plus a low judder.
+    this.scrapeGain = this.gain(0);
+    this.scrapeBp = this.filter('bandpass', 2300, 3.5);
+    const sc = this.loop('white');
+    sc.connect(this.scrapeBp).connect(this.scrapeGain);
+    sc.connect(this.filter('bandpass', 820, 2.2)).connect(this.gain(0.7)).connect(this.scrapeGain);
+    this.loop('brown').connect(this.filter('lowpass', 160)).connect(this.gain(0.9)).connect(this.scrapeGain);
+    this.lfo(this.scrapeBp.frequency, 11, 650);
+    this.scrapeGain.connect(this.carBus);
+  }
+
+  /** Sliding contact with another car or a wall: 0 (none) .. 1 (hard scrape at speed). */
+  setScrape(level: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.scrapeGain) return;
+    const l = Math.max(0, Math.min(1, level));
+    if (Math.abs(l - this.scrapeLevel) < 0.02) return;
+    this.scrapeLevel = l;
+    this.scrapeGain.gain.setTargetAtTime(l * 0.3, ctx.currentTime, l > 0 ? 0.03 : 0.09);
+    this.scrapeBp?.frequency.setTargetAtTime(1700 + 1400 * l, ctx.currentTime, 0.05);
+  }
+
+  /**
+   * A crash, layered by how hard it was (dv: the car's change of speed, closing: the closing speed, m/s):
+   * a sub-bass body hit, crumpling sheet metal (a cluster of short resonant noise grains), the clang of
+   * panels ringing, and breaking glass (a hiss plus scattered tinkles) when windows or lamps went.
+   * `onFoot` routes it to the street mix (heard while walking) instead of the car's.
+   */
+  crash(dv: number, closing: number, glass: number, pan = 0, onFoot = false, dist = 0) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.noise) return;
+    const now = performance.now();
+    if (now - this.lastCrashAt < 90) return;
+    this.lastCrashAt = now;
+    this.lastImpactAt = now;
+    const t = ctx.currentTime + 0.005;
+    const k = Math.min(1, Math.max(dv / 13, closing / 24));
+    const far = 1 / (1 + dist * 0.06);
+    const out = onFoot ? this.cityBus : this.carBus;
+    const amp = far * (onFoot ? 1.6 : 1);
+    // body hit
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(70 + 60 * k, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.3 + 0.2 * k);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime((0.3 + 0.65 * k) * amp, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4 + 0.3 * k);
+    o.connect(g).connect(this.oneShotOut(out, pan));
+    o.start(t);
+    o.stop(t + 0.75 + 0.3 * k);
+    // the slam: broadband, darker for soft hits
+    this.noiseBurst(out, t, 'lowpass', 900 + 3200 * k, 0.7, (0.14 + 0.5 * k) * amp, 0.003, 0.2 + 0.35 * k, pan);
+    // crumpling metal: grains spread over the first few hundred ms
+    const grains = Math.round(4 + 14 * k);
+    for (let i = 0; i < grains; i++) {
+      const at = t + Math.pow(Math.random(), 1.6) * (0.08 + 0.32 * k);
+      this.noiseBurst(out, at, 'bandpass', rand(350, 2600), rand(2, 7), (0.05 + 0.22 * k) * rand(0.4, 1) * amp, 0.002, rand(0.025, 0.09), pan + rand(-0.15, 0.15));
+    }
+    // panels ringing (inharmonic, like a struck car door)
+    if (k > 0.15) this.partials(out, t + 0.01, rand(150, 260), [1, 2.32, 4.25, 6.8], [0.5 + 0.5 * k, 0.35 + 0.3 * k, 0.22, 0.12], (0.03 + 0.08 * k) * amp, pan);
+    if (k > 0.55) this.partials(out, t + 0.06, rand(380, 620), [1, 1.71, 3.1], [0.3, 0.2, 0.1], 0.04 * k * amp, -pan);
+    // glass: a bright hiss and a scatter of shards landing
+    if (glass > 0) {
+      const gk = Math.min(1, glass / 80);
+      this.noiseBurst(out, t + 0.01, 'highpass', 4200, 0.8, (0.05 + 0.16 * gk) * amp, 0.002, 0.25 + 0.3 * gk, pan);
+      const n = Math.round(4 + 14 * gk);
+      for (let i = 0; i < n; i++) {
+        const at = t + 0.03 + Math.random() * (0.25 + 0.6 * gk);
+        const p = ctx.createOscillator();
+        const pg = ctx.createGain();
+        p.type = 'sine';
+        p.frequency.value = rand(3200, 8200);
+        pg.gain.setValueAtTime(0.0001, at);
+        pg.gain.exponentialRampToValueAtTime(rand(0.012, 0.035) * amp, at + 0.002);
+        pg.gain.exponentialRampToValueAtTime(0.0001, at + rand(0.04, 0.14));
+        p.connect(pg).connect(this.oneShotOut(out, pan + rand(-0.3, 0.3)));
+        p.start(at);
+        p.stop(at + 0.2);
+      }
+    }
+  }
+
+  /** A vehicle explodes `dist` m away: a deep boom, a roar of fire, debris crackle. Heard everywhere. */
+  explosion(dist = 0, pan = 0) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.noise) return;
+    const t = ctx.currentTime + 0.005;
+    const amp = 1 / (1 + dist * 0.04);
+    const out = this.duckGain;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(62, t);
+    o.frequency.exponentialRampToValueAtTime(22, t + 1.4);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.9 * amp, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    o.connect(g).connect(this.oneShotOut(out, pan));
+    o.start(t);
+    o.stop(t + 1.9);
+    this.noiseBurst(out, t, 'lowpass', 2400, 0.6, 0.7 * amp, 0.004, 0.5, pan);
+    this.noiseBurst(out, t + 0.02, 'lowpass', 380, 0.9, 0.55 * amp, 0.05, 2.6, pan);
+    for (let i = 0; i < 26; i++) {
+      const at = t + 0.1 + Math.pow(Math.random(), 1.4) * 1.8;
+      this.noiseBurst(out, at, 'bandpass', rand(900, 4200), rand(3, 8), rand(0.02, 0.07) * amp, 0.001, rand(0.015, 0.05), pan + rand(-0.4, 0.4));
+    }
+  }
+
+  /** The car that was hit leans on its horn. */
+  victimHorn(long = false, dist = 6) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.25;
+    const amp = 1.6 / (1 + dist * 0.08);
+    const lp = this.filter('lowpass', 1800);
+    const g = this.gain(0);
+    lp.connect(g).connect(this.oneShotOut(this.cityBus, rand(-0.5, 0.5)));
+    const base = rand(390, 450);
+    const blasts = long ? [[0, 1.4]] : [[0, 0.22], [0.32, 0.6]];
+    for (const [at0, len] of blasts) {
+      for (const r of [1, 1.26]) {
+        const o = ctx.createOscillator();
+        o.type = 'square';
+        o.frequency.value = base * r;
+        o.connect(lp);
+        o.start(t + at0);
+        o.stop(t + at0 + len);
+      }
+      g.gain.setValueAtTime(0, t + at0);
+      g.gain.linearRampToValueAtTime(0.05 * amp, t + at0 + 0.02);
+      g.gain.setValueAtTime(0.05 * amp, t + at0 + len - 0.03);
+      g.gain.linearRampToValueAtTime(0, t + at0 + len);
+    }
   }
 
   /** A collision: a body thump scaled by the closing speed, with a metal scrape on glancing hits. */

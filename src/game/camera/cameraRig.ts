@@ -84,6 +84,16 @@ export class CameraRig {
     this.trauma = Math.min(1, this.trauma + a);
   }
 
+  /** A crash jolt: the camera is thrown along (x, y, z) (m/s) and springs back, like the body it rides on. */
+  kick(x: number, y: number, z: number) {
+    this.kv.x += x;
+    this.kv.y += y;
+    this.kv.z += z;
+  }
+  private kp = new THREE.Vector3();
+  private kv = new THREE.Vector3();
+  private sh = { ox: 0, oy: 0, oz: 0, roll: 0 };
+
   /** V: next view. Returns 'top' when the engine's top-down map view should take over. */
   cycle(driving: boolean): 'chase' | 'top' {
     this.snapNext = true;
@@ -163,11 +173,27 @@ export class CameraRig {
     const tr = this.trauma * this.trauma;
     const hi = 0.012 * speedFrac * speedFrac; // fine high-speed buzz
     const t = this.t;
-    const ox = noise(t * 24, 1) * tr * 0.32 + Math.sin(t * 57) * hi;
-    const oy = noise(t * 26, 7) * tr * 0.24 + Math.sin(t * 71 + 1) * hi;
-    const oz = noise(t * 22, 3) * tr * 0.32;
-    const roll = noise(t * 18, 5) * tr * 0.05;
-    return { ox, oy, oz, roll };
+    // jolt spring (about 4 Hz, a little under-damped)
+    const kp = this.kp, kv = this.kv;
+    if (kv.x || kv.y || kv.z || kp.x || kp.y || kp.z) {
+      const w = 26, z2 = 2 * 0.45 * w;
+      kv.x += (-w * w * kp.x - z2 * kv.x) * dt;
+      kv.y += (-w * w * kp.y - z2 * kv.y) * dt;
+      kv.z += (-w * w * kp.z - z2 * kv.z) * dt;
+      kp.x += kv.x * dt;
+      kp.y += kv.y * dt;
+      kp.z += kv.z * dt;
+      if (Math.abs(kp.x) + Math.abs(kp.y) + Math.abs(kp.z) + Math.abs(kv.x) + Math.abs(kv.y) + Math.abs(kv.z) < 1e-4) {
+        kp.set(0, 0, 0);
+        kv.set(0, 0, 0);
+      }
+    }
+    const o = this.sh;
+    o.ox = noise(t * 24, 1) * tr * 0.32 + Math.sin(t * 57) * hi + kp.x;
+    o.oy = noise(t * 26, 7) * tr * 0.24 + Math.sin(t * 71 + 1) * hi + kp.y;
+    o.oz = noise(t * 22, 3) * tr * 0.32 + kp.z;
+    o.roll = noise(t * 18, 5) * tr * 0.05;
+    return o;
   }
 
   private applyFov(target: number, dt: number) {
