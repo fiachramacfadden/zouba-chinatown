@@ -24,6 +24,9 @@ import { REVIEW_MOMENTS } from '../src/lessons/review';
 import { OVERHEARD as HEARD, RADIO } from '../src/lessons/listening';
 import { STORIES } from '../src/lessons/stories';
 import type { Ask, Task } from '../src/lessons/types';
+import { STORY_MISSIONS, RADIO as VAN_RADIO } from '../src/story/missions';
+import { STORY_WORDS } from '../src/story/words';
+import { BADGES, CORE_WORDS, STORY_BADGE_IDS } from '../src/game/progression';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => {
@@ -300,6 +303,61 @@ phrasebook.reset();
 for (const l of LESSONS) for (const q of lessonAsks(l)) check(!quizAllowed(q), `lesson ${l.id} ${q.id}: opens with nothing taught`);
 console.log(`course: lessons ${LESSONS.length} · tour stops ${TOUR.stops.length} · errands ${ERRANDS.length} · review moments ${REVIEW_MOMENTS.length} · asks ${courseAsks} · options ${courseOptions} (all taught)`);
 
+// 8. The 红乐 storyline (src/story). Its six chapters are side missions, so sections 1 and 6 above
+//    already prove each chapter's intro card teaches everything its asks test and that every option is
+//    taught. On top of that, the story's own rules:
+//    - it unlocks only after the basics (你好, 再见) and the chicken-rice order (点菜), then chapter by chapter;
+//    - strict closure: a chapter may only use words from its own intro card, earlier chapters' cards and
+//      the basics it needs (so a recurring word is always re-shown before it is asked again);
+//    - every "state secret" ask accepts 这个不能说 (the refusal the finale counts);
+//    - the van chapter never opens a card while you drive: its asks are the radio lines (gate proofs for
+//      what you act on) and the parked debrief replays only;
+//    - the opening fiction notice sits on chapter 1 and nowhere else;
+//    - every story word is in the lexicon, every story badge exists and none of them is an Act 1 word.
+{
+  let storyAsks = 0;
+  check(STORY_MISSIONS.length === 6, `story: ${STORY_MISSIONS.length} chapters, expected 6`);
+  for (const m of STORY_MISSIONS) check(MISSIONS.includes(m), `story ${m.id} is not in MISSIONS`);
+  check(['nihao', 'zaijian', 'diancai'].every((b) => STORY_MISSIONS[0].needs.includes(b)), 'story: chapter 1 must need 你好, 再见 and 点菜');
+  STORY_MISSIONS.forEach((m, i) => {
+    check(m.story === i + 1, `story ${m.id}: chapter number ${m.story}`);
+    if (i > 0) check(m.needs.includes(STORY_MISSIONS[i - 1].reward.badge), `story ${m.id}: does not need chapter ${i}'s badge ${STORY_MISSIONS[i - 1].reward.badge}`);
+    check(Boolean(BADGES[m.reward.badge]) && STORY_BADGE_IDS.includes(m.reward.badge) && !CORE_WORDS.includes(m.reward.badge), `story ${m.id}: badge ${m.reward.badge} missing or counted as an Act 1 word`);
+    check(i === 0 ? Boolean(m.notice) : !m.notice, `story ${m.id}: the fiction notice belongs on chapter 1 only`);
+  });
+  for (const e of STORY_WORDS) check(LEX[e.id]?.hz === e.hz, `story word ${e.id} ${e.hz} is not in the lexicon`);
+  const basics = STORY_MISSIONS[0].needs.filter((id) => LEX[id]);
+  for (let r = 0; r < 8; r++)
+    STORY_MISSIONS.forEach((m, i) => {
+      phrasebook.reset();
+      const taught = [...basics, ...STORY_MISSIONS.slice(0, i + 1).flatMap((x) => [...x.teach, ...x.needs.filter((id) => LEX[id])])];
+      taught.forEach((id) => phrasebook.markSeen(id));
+      for (const q of m.asks()) {
+        storyAsks++;
+        check(quizAllowed(q), `story ${m.id} ${q.id}: tests untaught ${quizMissing(q).join(',')}`);
+        for (const o of q.options) {
+          const han = o.hanzi.replace(/[^\p{Script=Han}]/gu, '');
+          check(!han || isTaught(han), `story ${m.id} ${q.id}: option "${o.hanzi}" is not made of words taught by chapter ${i + 1}`);
+        }
+        // a state secret: the refusal is always a right answer
+        if (/secret|h6-d3/.test(q.id)) {
+          const rights = [q.correctIndex, ...((q as { accept?: number[] }).accept ?? [])].map((k) => q.options[k].hanzi);
+          check(rights.some((h) => h.startsWith('这个不能说')), `story ${m.id} ${q.id}: 这个不能说 is not accepted on a state secret`);
+        }
+      }
+      // nothing tested in a chapter before its own card: with only earlier chapters taught, its new words are refused
+      phrasebook.reset();
+      [...basics, ...STORY_MISSIONS.slice(0, i).flatMap((x) => x.teach)].forEach((id) => phrasebook.markSeen(id));
+      const fresh = m.teach.filter((id) => !basics.includes(id) && !STORY_MISSIONS.slice(0, i).some((x) => x.teach.includes(id)) && LEX[id] && !isTaught(LEX[id].hz));
+      for (const id of fresh) check(!isTaught(LEX[id].hz), `story ${m.id}: ${LEX[id].hz} counts as taught before its card`);
+    });
+  // the van: radio lines are gate proofs; the only real cards are the parked debrief replays
+  const van = STORY_MISSIONS.find((m) => m.id === 'hongle5')!;
+  for (const q of van.asks()) check(/^h5-(radio|debrief)-/.test(q.id), `story van: ask ${q.id} would open while driving`);
+  for (const k of Object.keys(VAN_RADIO)) check(van.asks().some((q) => q.id === `h5-radio-${k}`), `story van: radio line ${k} has no gate proof`);
+  for (const k of Object.keys(VAN_RADIO)) check(van.teach.some((id) => LEX[id] && VAN_RADIO[k as keyof typeof VAN_RADIO].test.includes(LEX[id].hz)) || van.teach.some((id) => LEX[id]?.hz === VAN_RADIO[k as keyof typeof VAN_RADIO].test), `story van: radio line ${VAN_RADIO[k as keyof typeof VAN_RADIO].hz} is not on its intro card`);
+  console.log(`story chapters ${STORY_MISSIONS.length} · story asks checked ${storyAsks} · story words ${STORY_WORDS.length}`);
+}
 console.log(`side missions ${MISSIONS.length} · mission asks checked ${missionAsks}`);
 console.log(`quiz generators ${gens.length} · variants checked ${generated} · lexicon words ${LEXICON.length} · taught-then-opened ${opened}`);
 if (fails) {

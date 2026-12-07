@@ -44,7 +44,7 @@ import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -1335,11 +1335,11 @@ export class GameEngine {
       const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
       const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
 
-      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped') => {
+      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look) => {
         const v = Math.abs(Math.floor(variant));
         // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
-        // only appears as a backpacker.
-        const look = isFemale || v !== 0 ? pickLook(isFemale, v, role) : null;
+        // only appears as a backpacker. Story characters bring their own fixed design.
+        const look = forced ?? (isFemale || v !== 0 ? pickLook(isFemale, v, role) : null);
         if (rb && role !== 'police') {
           const r = rb.make(isFemale, v, look, role);
           return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
@@ -1523,7 +1523,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined);
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
@@ -5591,6 +5591,51 @@ export class GameEngine {
   public missionWanted(stars: number, why: string) {
     this.chaos?.addStars(Math.max(0, stars - progression.stars), why);
     return progression.stars;
+  }
+
+  // ---------------------------------------------------------------- the 红乐 storyline (src/story)
+  /** The scene, for the storyline's few props (satay grills, lanterns, signs, crates). */
+  public storyScene() {
+    return this.scene;
+  }
+
+  /** Walking height at a point (rooms, Maxwell's raised floor, kerbs). */
+  public storyGroundY(x: number, z: number) {
+    return this.city.getWalkableFloorY(x, z);
+  }
+
+  /** Move a named local (an npc spot) to a new place, e.g. 红乐 turning up where the next scene is. */
+  public storyPlaceNpc(spotId: string, x: number, z: number, yaw?: number) {
+    const inst = this.spots.find((s) => s.spot.id === spotId);
+    if (!inst) return false;
+    const y = this.city.getWalkableFloorY(x, z);
+    inst.position.set(x, y, z);
+    inst.marker?.position.set(x, inst.marker.position.y, z);
+    const p = this.people.find((q) => q.spot?.spot.id === spotId);
+    if (p) {
+      p.obj.position.set(x, y, z);
+      if (yaw !== undefined) p.obj.rotation.y = yaw;
+    }
+    return true;
+  }
+
+  /** A parked vehicle spot's mesh (the van gets its stencil). */
+  public storySpotMesh(id: string): THREE.Object3D | null {
+    return this.spots.find((s) => s.spot.id === id)?.mesh ?? null;
+  }
+
+  /** Tests and the debug hook: move the car you are driving (stopped) to a point. */
+  public storyWarpVehicle(x: number, z: number, heading?: number) {
+    const vs = this.activeVehicle?.vehicleState;
+    if (!vs) return false;
+    vs.group.position.set(x, vs.group.position.y, z);
+    if (heading !== undefined) {
+      vs.heading = heading;
+      vs.group.rotation.y = heading;
+    }
+    vs.speed = 0;
+    this.playerPos.set(x, this.playerPos.y, z);
+    return true;
   }
 
   /** Heading of the car being driven (radians, + = turning left), or null on foot. */

@@ -2,6 +2,7 @@
 // Singapore; pinyin one syllable per character with tone marks (citation tones, except the
 // conventional 一 / 不 changes, which are written as said). Checked by scripts/validate-lexicon.ts.
 import { LESSON_WORDS } from '../lessons/words';
+import { STORY_WORDS } from '../story/words';
 
 export type LexCat = 'vehicle' | 'colour' | 'street' | 'shop' | 'food' | 'tree' | 'place' | 'people' | 'number' | 'time' | 'grammar';
 
@@ -606,11 +607,13 @@ add('food', [
 
 // The lesson course's own words (src/lessons/words.ts): the glue of survival Mandarin.
 for (const e of LESSON_WORDS) if (!L.some((x) => x.id === e.id || x.hz === e.hz)) L.push(e);
+// The 红乐 storyline's words (src/story/words.ts), merged the same way.
+for (const e of STORY_WORDS) if (!L.some((x) => x.id === e.id || x.hz === e.hz)) L.push(e);
 
 export const LEXICON: LexEntry[] = L;
 export const LEX: Record<string, LexEntry> = Object.fromEntries(L.map((e) => [e.id, e]));
 // A lesson word already in the lexicon under another id (same characters) answers to both ids.
-for (const e of LESSON_WORDS) if (!LEX[e.id]) { const same = L.find((x) => x.hz === e.hz); if (same) LEX[e.id] = same; }
+for (const e of [...LESSON_WORDS, ...STORY_WORDS]) if (!LEX[e.id]) { const same = L.find((x) => x.hz === e.hz); if (same) LEX[e.id] = same; }
 /** headword -> entry (first wins) */
 export const LEX_BY_HZ: Record<string, LexEntry> = {};
 for (const e of L) LEX_BY_HZ[e.hz] ??= e;

@@ -3,6 +3,7 @@
 // where the character is used only for its sound in a foreign name). Readings are checked against
 // the lexicon by scripts/validate-lexicon.ts.
 import { LESSON_CHARS } from '../lessons/words';
+import { STORY_CHARS } from '../story/words';
 
 export interface CharInfo {
   /** readings, '/'-separated, first = the usual one */
@@ -498,5 +499,6 @@ const C: Record<string, [string, string, string]> = {
 
 // The lesson course's new characters (src/lessons/words.ts); existing notes win.
 for (const [k, v] of Object.entries(LESSON_CHARS)) C[k] ??= v;
+for (const [k, v] of Object.entries(STORY_CHARS)) C[k] ??= v;
 
 export const CHARS: Record<string, CharInfo> = Object.fromEntries(Object.entries(C).map(([k, [py, m, parts]]) => [k, { py, m, parts }]));

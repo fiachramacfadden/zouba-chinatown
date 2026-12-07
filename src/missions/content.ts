@@ -6,6 +6,7 @@ import type { QuizDef, QuizOption } from '../game/progression';
 import type { AskDef, Line, MissionCtx, MissionDef, Pt } from './types';
 import { opt } from './types';
 import { INTERIOR_MISSIONS } from '../interiors/missions';
+import { STORY_MISSIONS } from '../story/missions';
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -544,6 +545,7 @@ const chase: MissionDef = {
 };
 
 // + the ordering scenes at the walk-in interiors (Ya Kun, Tong Ah, Lim Chee Guan, the medical hall, Giftmaster, 7-Eleven)
-export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase, ...INTERIOR_MISSIONS];
+// + the six chapters of the 红乐 storyline (src/story/missions.ts), unlocked after the basics and chicken rice
+export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase, ...INTERIOR_MISSIONS, ...STORY_MISSIONS];
 export const MISSION_BY_ID: Record<string, MissionDef> = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 export type { MissionCtx };

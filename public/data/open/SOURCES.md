@@ -122,3 +122,9 @@ Not a data layer: the dishes and prices on the stall boards in Maxwell Food Cent
 ## Streetscape realism references (docs/realism/SG_STREETSCAPE.md)
 
 Reference only: no data, images or text were copied into the repo. The geometry changes made from these references are all procedural: the LTA lamp columns, the Chinatown special pole, the bamboo and PVC blinds, and the fleet cars on the drivable spots. The references are LTA's street-work submission guide (Mar 2025) and its street-lighting checklist, LTA SDRE drawings 14-3 and 14-8, URA conservation and signage guidelines, and news and travel articles on the Chinatown light-ups. The links are in that doc. No Google Maps or Street View content was used.
+
+## The 红乐 storyline (src/story, docs/story/HONGLE.md)
+
+No new data source. Every story placement (红乐's table at Amoy Street Food Centre, the three satay stalls on Boon Tat St, the four Amoy St lanterns, the Swee Tower lobby door on Cecil St, the DC1 loading bay on Stanley St, the M5 route through Cecil St, McCallum St, Telok Ayer St and Cross St) was picked from the OpenStreetMap footprints and roads already in `public/data/chinatown_real.json` (ODbL 1.0, see above), checked so that no point falls inside a building. Swee Tower, Swee DC1 and Megaswee are fictional: generic signs drawn in code, no real logos, names or tenants. No Google Maps, Street View or 3D Tiles content was used to place or draw anything.
+
+One correction to the existing OSM extract, applied in code at load (`src/game/singaporeWorld.ts`): the Amoy Street Food Centre footprint carried a 207 m height (a neighbouring tower's), so it is drawn as the two-storey hawker centre it is (11 m).

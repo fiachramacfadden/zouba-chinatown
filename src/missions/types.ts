@@ -74,7 +74,7 @@ export interface MissionCtx {
   line(l: Line): Promise<void>;
   ask(a: AskDef): Promise<{ index: number; firstTry: boolean }>;
   objective(text: string, target?: (Pt & { caption: string }) | null, hl?: string): void;
-  callout(c: { hz: string; py: string; en: string; showEn: boolean; note?: string } | null): void;
+  callout(c: Callout | null): void;
   until(pred: () => boolean, timeoutMs?: number): Promise<boolean>;
   sleep(ms: number): Promise<void>;
   fail(reason: string): never;
@@ -84,6 +84,26 @@ export interface MissionCtx {
   bonus(label: string, cash: number): void;
   /** the police stop happened while this mission wanted to handle it */
   busted(): boolean;
+}
+
+/** A loudspeaker or radio line during a drive. `audioOnly`: heard, not shown (no words on screen while driving). */
+export interface Callout {
+  hz: string;
+  py: string;
+  en: string;
+  showEn: boolean;
+  note?: string;
+  /** who is speaking (default the police loudspeaker) */
+  who?: string;
+  audioOnly?: boolean;
+}
+
+/** A full-screen notice shown (and read aloud) before a mission's intro card until it has been read once. */
+export interface MissionNotice {
+  title: string;
+  body: string[];
+  cn: string;
+  py: string;
 }
 
 export interface MissionDef {
@@ -112,6 +132,12 @@ export interface MissionDef {
   /** every ask the mission can open (all variants), for the quiz-gate proof */
   asks(): (AskDef | QuizDef)[];
   run(ctx: MissionCtx): Promise<void>;
+  /** story missions (src/story): chapter number, shown on the card */
+  story?: number;
+  /** shown before the intro the first time (the storyline's fiction notice) */
+  notice?: MissionNotice;
+  /** the mission handles a police stop itself (the chase, the van) */
+  handlesBust?: boolean;
 }
 
 export const opt = (hanzi: string, pinyin: string, english: string): QuizOption => ({ hanzi, pinyin, english });

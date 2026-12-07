@@ -273,16 +273,26 @@ export const BADGES: Record<string, Badge> = {
   huanjia: { id: 'huanjia', hanzi: '还价', pinyin: 'huánjià', english: 'bargain down', ability: 'Haggling the price down' },
   dailu: { id: 'dailu', hanzi: '带路', pinyin: 'dài lù', english: 'show the way', ability: 'Giving directions' },
   tingdong: { id: 'tingdong', hanzi: '听懂', pinyin: 'tīng dǒng', english: 'understand (by ear)', ability: 'Understanding the police' },
+  // The 红乐 storyline (src/story): one badge per chapter, each unlocking the next.
+  xinghui: { id: 'xinghui', hanzi: '幸会', pinyin: 'xìng huì', english: 'a pleasure to meet you', ability: 'Formal introductions' },
+  anhao: { id: 'anhao', hanzi: '暗号', pinyin: 'àn hào', english: 'password', ability: 'Codes and notes' },
+  bufangbian: { id: 'bufangbian', hanzi: '不方便', pinyin: 'bù fāng biàn', english: 'not convenient (to say)', ability: 'Polite refusals' },
+  chengjiao: { id: 'chengjiao', hanzi: '成交', pinyin: 'chéng jiāo', english: 'deal!', ability: 'Big numbers and deals' },
+  jieche: { id: 'jieche', hanzi: '劫车', pinyin: 'jié chē', english: 'hijack a vehicle', ability: 'Radio directions at speed' },
+  jifang: { id: 'jifang', hanzi: '机房', pinyin: 'jī fáng', english: 'server room', ability: 'Passed 红乐’s test' },
 };
 
 /** Side-mission badges: bonus, outside Act 1. */
 export const MISSION_BADGES = ['diancai', 'zaike', 'zuobashi', 'huanjia', 'dailu', 'tingdong'];
 
+/** Story badges (the 红乐 storyline): bonus, outside Act 1. */
+export const STORY_BADGE_IDS = ['xinghui', 'anhao', 'bufangbian', 'chengjiao', 'jieche', 'jifang'];
+
 /** Street-skill badges: bonus, outside Act 1. */
 export const SKILL_BADGES = ['kan', 'ting', 'han', 'jiangjia', 'caidan', 'shengdiao', 'zuoyou'];
 
 /** Words that make up Act 1. 对不起 (police) and the street skills are bonuses, so they are not required. */
-export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id) && !MISSION_BADGES.includes(id));
+export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id) && !MISSION_BADGES.includes(id) && !STORY_BADGE_IDS.includes(id));
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 

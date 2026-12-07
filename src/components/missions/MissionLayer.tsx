@@ -203,7 +203,7 @@ const Intro: React.FC<{ v: Extract<View, { kind: 'intro' }> }> = ({ v }) => {
   const b = BADGES[m.reward.badge];
   return (
     <Shell id="intro" data={{ mission: m.id }}>
-      <Kicker color={KEY_YELLOW}>{v.replay ? 'Side mission · replay' : 'Side mission'}</Kicker>
+      <Kicker color={m.story ? KEY_RED : KEY_YELLOW}>{m.story ? `Story · 红乐 · chapter ${m.story} of 6` : 'Side mission'}{v.replay ? ' · replay' : ''}</Kicker>
       <div className="mt-1 flex items-baseline gap-3">
         <ToneHanzi hz={m.cn} py={m.py} className="text-[30px] font-bold leading-none" />
         <span className="text-[22px] font-bold leading-none" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{m.title}</span>
@@ -380,15 +380,85 @@ const SummaryCard: React.FC<{ v: Extract<View, { kind: 'summary' }> }> = ({ v })
 const Callout: React.FC = () => {
   const c = missions.hud.callout;
   if (!c) return null;
+  if (c.audioOnly)
+    // heard, not shown: while you drive only a small radio light says someone is talking
+    return (
+      <div key={c.key} id="mission-callout" data-hz={c.hz} data-audio="1" className="fixed z-50 flex items-center gap-2 pointer-events-none select-none ms-pop" style={{ right: 24, top: '30%', background: 'rgba(0,0,0,0.78)', border: `2px solid ${KEY_RED}`, borderRadius: 2, padding: '6px 12px' }}>
+        <Volume2 className="w-4 h-4" style={{ color: KEY_RED }} />
+        <span className="text-[12px] font-bold tracking-[0.14em] text-white/85">{c.who ?? 'RADIO'}</span>
+      </div>
+    );
   return (
     <div key={c.key} id="mission-callout" data-hz={c.hz} className="fixed z-50 flex flex-col items-end pointer-events-none select-none ms-pop" style={{ right: 24, top: '30%' }}>
       <div className="ms-siren px-6 py-2 flex items-baseline gap-3" style={{ background: 'rgba(0,0,0,0.86)', border: '3px solid #ef4444', borderRadius: 2 }}>
-        <span className="text-[11px] font-bold tracking-[0.16em] text-white/60 self-center">警察</span>
+        <span className="text-[11px] font-bold tracking-[0.16em] text-white/60 self-center">{c.who ?? '警察'}</span>
         <span className="font-cn font-bold text-white leading-none" style={{ fontSize: 60 }}>{c.hz}</span>
         <span className="text-[22px] font-bold" style={{ color: KEY_YELLOW }}>{c.py}</span>
         {c.showEn && <span className="text-[16px] text-white/85">{c.en}</span>}
       </div>
       {c.note && <div className="mt-1 text-[12px] text-white/85" style={{ textShadow: '0 1px 3px #000' }}>{c.note}</div>}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------- the story's fiction notice (full screen)
+/** when the notice went up: it cannot be skipped the first time (Enter works after a few seconds) */
+let noticeAt = 0;
+const NOTICE_MIN_MS = 3500;
+const NoticeCard: React.FC<{ v: Extract<View, { kind: 'notice' }> }> = ({ v }) => {
+  const n = v.m.notice!;
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    noticeAt = performance.now();
+    const t = setTimeout(() => setReady(true), NOTICE_MIN_MS);
+    // read aloud: the English (browser voice, when there is one), then the Chinese line
+    try {
+      const sp = window.speechSynthesis;
+      if (sp) {
+        sp.cancel();
+        const u = new SpeechSynthesisUtterance([n.title, ...n.body].join(' '));
+        u.lang = 'en-GB';
+        u.rate = 1.02;
+        u.onend = () => say(n.cn, n.py);
+        sp.speak(u);
+      } else say(n.cn, n.py);
+    } catch {
+      say(n.cn, n.py);
+    }
+    return () => {
+      clearTimeout(t);
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [n]);
+  return (
+    <div id="story-notice" data-mission={v.m.id} className="fixed inset-0 z-[60] flex items-center justify-center select-none" style={{ background: 'rgba(4,4,4,0.97)', fontFamily: GTA_FONT }} role="dialog" aria-modal="true" aria-label="Fiction notice">
+      <div className="ms-card w-[min(640px,92vw)] text-white">
+        <Kicker color={KEY_RED}>Before the story · 红乐</Kicker>
+        <div className="mt-3 text-[26px] font-bold leading-tight" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.01em' }}>{n.title}</div>
+        {n.body.map((p, i) => (
+          <p key={i} className="mt-3 text-[14.5px] leading-relaxed text-white/85">{p}</p>
+        ))}
+        <div className="mt-5 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+          <div className="font-cn text-[19px] font-semibold leading-snug text-white/95">{n.cn}</div>
+          <div className="mt-1 text-[12.5px] text-white/60">{n.py}</div>
+          <div className="mt-1 text-[11px] text-white/40">Shown, not tested.</div>
+        </div>
+        <div className="mt-6 flex items-center justify-end gap-4 text-[12.5px]">
+          <button className="cursor-pointer text-white/60 hover:text-white" onClick={() => missions.quit()}><GtaKey small>Esc</GtaKey> Not now</button>
+          <button
+            className="cursor-pointer font-semibold"
+            style={{ color: ready ? '#fff' : 'rgba(255,255,255,0.35)' }}
+            disabled={!ready}
+            onClick={() => missions.cont()}
+          >
+            <GtaKey small>Enter</GtaKey> {ready ? 'I understand · continue' : 'Please read…'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
@@ -457,7 +527,7 @@ export const MissionLayer: React.FC<{
       if (cur.kind === 'ask' && n >= 0 && !cur.reveal) {
         if (n % 4 < cur.ask.options.length) missions.pick(n % 4);
       } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && cur.kind !== 'ask')) {
-        if (!e.repeat) missions.cont();
+        if (!e.repeat && !(cur.kind === 'notice' && performance.now() - noticeAt < NOTICE_MIN_MS)) missions.cont();
       } else if (e.code === 'Escape') missions.quit();
       else if ((e.code === 'KeyR' || e.code === 'KeyL') && !e.repeat) {
         if (cur.kind === 'line') say(cur.line.hz, cur.line.py);
@@ -492,6 +562,7 @@ export const MissionLayer: React.FC<{
       <style>{CSS}</style>
       <Markers engine={engine} markers={markers} player={player} hidden={hideMarkers || Boolean(v)} />
       <Callout />
+      {v?.kind === 'notice' && <NoticeCard v={v} />}
       {v?.kind === 'intro' && <Intro v={v} />}
       {v?.kind === 'line' && <LineCard v={v} />}
       {v?.kind === 'ask' && <AskCard v={v} rec={rec} />}

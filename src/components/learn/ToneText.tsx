@@ -4,6 +4,8 @@ import { syllables, TONE_COLOR, zipHanPy, hanOf } from '../../learn/pinyin';
 
 /** Lexicon-style pinyin ("chū zū chē") for any phrase: falls back to the lexicon when the given one is run together. */
 export function spacedPy(hz: string, py: string) {
+  // Latin words said as written (Megaswee, Wi-Fi, kopi) sit in both lines: leave them out of the pairing
+  for (const w of hz.match(/[A-Za-z0-9][A-Za-z0-9.%-]*/g) ?? []) py = py.replace(w, ' ');
   if (syllables(py).length === hanOf(hz).length) return py;
   const e = LEX_BY_HZ[hanOf(hz).join('')];
   return e ? e.py : py;

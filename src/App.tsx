@@ -26,6 +26,12 @@ import { gameEvents } from './game/gameEvents';
 import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
+import { STORY_MISSIONS } from './story/missions';
+import { storySpotXZ, SWEE_DOOR, DC1_DOOR, LANTERNS, LANTERN_RIGHT, ROUTE, dc1At, DC1_DOORS_S, DC1_PARTITION_T } from './story/places';
+import { DC1_RIGHT_DOOR } from './story/rooms';
+import { storyWorld } from './story/world';
+import { storyState } from './story/state';
+import { interiors } from './interiors';
 import { Bubble, ContextBubble } from './components/ContextBubble';
 import { ControlsHelp } from './components/ControlsHelp';
 import { VehiclePrompt } from './components/VehiclePrompt';
@@ -1097,7 +1103,7 @@ export default function App() {
         const t = telRef.current;
         return { x: t.x, z: t.z, yaw: t.yaw, speedKmh: t.speedKmh, isDriving: t.isDriving, drivingVehicleId: t.drivingVehicleId };
       },
-      spotXZ: (id) => engineRef.current?.spotXZ(id) ?? null,
+      spotXZ: (id) => storySpotXZ(id) ?? engineRef.current?.spotXZ(id) ?? null,
       gate: (q, present) => missionGateRef.current(q, present),
       play: (hz, py) => void playMandarinPronunciation(hz, py)?.catch?.(() => undefined),
       chime: () => engineRef.current?.playSuccessChime(),
@@ -1121,6 +1127,51 @@ export default function App() {
     engineRef.current?.playSuccessChime();
     return true;
   };
+  // ---------------------------------------------------------------- the 红乐 storyline (src/story)
+  // Props go into the world once its people and cars are in; a story room is never a trap (outside a
+  // story mission you are walked back out to its door); jump into any chapter with __prog.story(n) or ?story=n.
+  const storyJumpRef = useRef<(n: number) => string>(() => 'not ready');
+  storyJumpRef.current = (n: number) => {
+    const e = engineRef.current;
+    const m = STORY_MISSIONS[n - 1];
+    if (!e || !m) return `no chapter ${n}`;
+    if (missions.active) missions.quit();
+    setUnlocked((u) => ({ ...u, zou: true, pao: true, che: true }));
+    e.setLocks({ canWalk: true, canRun: true, canDrive: true });
+    // the basics and the earlier chapters, as if played
+    for (const b of ['zou', 'nihao', 'zaijian', 'jifan', 'diancai', ...STORY_MISSIONS.slice(0, n - 1).map((x) => x.reward.badge)]) progression.awardBadge(b);
+    for (const x of STORY_MISSIONS.slice(0, n - 1)) x.teach.forEach((id) => phrasebook.markSeen(id));
+    if (n > 1) storyState.markNotice();
+    const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
+    if (p) {
+      const g = localXZToGps(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 1.2), p.z);
+      e.teleportToGps(g.lat, g.lng);
+    }
+    setTimeout(() => startMissionRef.current(m.id), 700);
+    return m.id;
+  };
+  useEffect(() => {
+    const want = Number(new URLSearchParams(window.location.search).get('story') || 0);
+    let jumped = !want;
+    const t = setInterval(() => {
+      const e = engineRef.current;
+      if (!e) return;
+      if (!e.storySpotMesh('car-swee-van')) return; // people and cars are not in yet
+      storyWorld.attach(e);
+      if (!jumped && !busy()) {
+        jumped = true;
+        storyJumpRef.current(want);
+      }
+      // never stuck in a sealed story room
+      const room = interiors.current();
+      if ((room === 'megaswee' || room === 'swee-dc1') && !missions.active?.story) {
+        const d = room === 'megaswee' ? SWEE_DOOR : DC1_DOOR;
+        storyWorld.teleport(d, d.yaw + Math.PI);
+      }
+    }, 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // E at a mission marker starts it (before the engine sees E: a parked car or a stall would take it).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1239,7 +1290,7 @@ export default function App() {
     const fresh = missions.freshlyUnlocked(has);
     fresh.forEach((m, i) =>
       setTimeout(
-        () => gameEvents.emit({ type: 'notify', title: `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph }),
+        () => gameEvents.emit({ type: 'notify', title: m.story ? `Story · 红乐 chapter ${m.story} · ${m.cn} ${m.title}` : `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph }),
         3500 + i * 4000
       )
     );
@@ -1250,7 +1301,7 @@ export default function App() {
     if (!e || missions.active) return [];
     const out: MarkerInfo[] = [];
     for (const m of missions.available((id) => progression.hasBadge(id))) {
-      const p = e.spotXZ(m.startSpot);
+      const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
       if (p) out.push({ id: m.id, glyph: m.glyph, cn: m.cn, title: m.title, x: p.x, y: m.startSpot.startsWith('car-') ? 2.2 : m.startSpot.startsWith('stall-') ? 3.3 : 2.75, z: p.z, done: missions.completed(m.id) > 0 });
     }
     return out;
@@ -1470,6 +1521,7 @@ export default function App() {
           if (v.kind === 'line') return { kind: v.kind, mission: v.m.id, hz: v.line.hz };
           if (v.kind === 'intro') return { kind: v.kind, mission: v.m.id, words: v.words.map((w) => w.hz) };
           if (v.kind === 'fail') return { kind: v.kind, mission: v.m.id, reason: v.reason };
+          if (v.kind === 'notice') return { kind: v.kind, mission: v.m.id };
           return { kind: v.kind, mission: v.m.id, cash: v.s.cash, badge: v.s.badge, words: v.s.words.map((w) => ({ hz: w.e.hz, firstTry: w.firstTry, mastery: w.mastery, dueIn: w.dueIn })) };
         },
         hud: () => ({ ...missions.hud, active: missions.active?.id ?? null }),
@@ -1487,6 +1539,26 @@ export default function App() {
         copNear: (on = true) => (missionDbgRef.current.copNear = on),
         fail: (reason?: string) => (missions.debugFail(reason), 'ok'),
       },
+      /**
+       * The 红乐 storyline: story(n) grants the basics and chapters 1..n-1, puts you at chapter n's start
+       * and opens it. story.state() for tests; story.warp(x, z, yaw) moves the car you drive;
+       * story.bothHands() is the two-handed card take; story.points() lists the targets each chapter uses.
+       */
+      story: Object.assign((n: number) => storyJumpRef.current(n), {
+        state: () => ({ refusals: storyState.refusals, notice: storyState.noticeSeen(), room: interiors.current(), active: missions.active?.id ?? null, chapters: STORY_MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id) })) }),
+        warp: (x: number, z: number, yaw?: number) => engineRef.current?.storyWarpVehicle(x, z, yaw) ?? false,
+        bothHands: () => {
+          const f = (window as unknown as { __storyBothHands?: () => void }).__storyBothHands;
+          if (!f) return 'no card offered';
+          f();
+          return 'ok';
+        },
+        points: () => ({ lanterns: LANTERNS, right: LANTERN_RIGHT, route: ROUTE, sweeDoor: SWEE_DOOR, dc1Door: DC1_DOOR, dc1RightDoor: dc1At(DC1_DOORS_S[DC1_RIGHT_DOOR], DC1_PARTITION_T - 0.7) }),
+        /** get out of the vehicle (as F does) */
+        exit: () => (engineRef.current?.exitVehicle(), 'ok'),
+        refusals: (n?: number) => (n === undefined ? storyState.refusals : (storyState.set(n), n)),
+        reset: () => (storyState.reset(), 'ok'),
+      }),
       /** Simulate F on an occupied traffic car. */
       carjack: (id = 'car-blue-taxi', driverName = 'Ah Seng') => {
         const sp = engineRef.current?.getSpotById(id);
