@@ -305,7 +305,9 @@ export class LessonRunner {
     const at = this.placeXZ(p);
     const t = this.host!.tel();
     if (!at) return false;
-    return Math.hypot(at.x - t.x, at.z - t.z) <= (p.r ?? 6) && !this.host!.busy();
+    // Not while the police want you: a task never completes (and never opens a sit-down card that
+    // pauses input) in the middle of a chase, or right after you knocked someone down.
+    return Math.hypot(at.x - t.x, at.z - t.z) <= (p.r ?? 6) && !this.host!.busy() && this.host!.stars() === 0;
   }
   /** Debug/tests: jump to the task's place. */
   taskPlace(): Pt | null {

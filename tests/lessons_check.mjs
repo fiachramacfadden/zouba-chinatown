@@ -3,6 +3,7 @@
 //   npm i --no-save puppeteer-core
 //   npm run dev            # or a preview build
 //   URL=http://localhost:5173 CHROME=/path/to/chrome node tests/lessons_check.mjs
+//   (or PORT=8094 for a local server; CHROME defaults to Google Chrome on macOS, else /usr/bin/google-chrome)
 //
 // Optional env: HEADLESS=0 to watch, OUT=dir for screenshots (default tests/out).
 // Covers: the teacher's opening (走 taught once, no head card, no "didn't hear you"), the teacher
@@ -13,8 +14,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 
-const URL = process.env.URL || 'http://localhost:5173';
-const CHROME = process.env.CHROME || process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/google-chrome';
+// ?title: headless browsers skip the title screen by default; this check starts from it.
+const URL = process.env.URL || `http://localhost:${process.env.PORT || 5173}/?title`;
+const CHROME =
+  process.env.CHROME ||
+  process.env.PUPPETEER_EXECUTABLE_PATH ||
+  (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome');
 const OUT = process.env.OUT || 'tests/out';
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -30,7 +35,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: process.env.HEADLESS === '0' ? false : 'new',
-  args: ['--use-gl=angle', '--ignore-gpu-blocklist', '--enable-gpu', '--autoplay-policy=no-user-gesture-required', '--window-size=1440,900'],
+  args: ['--mute-audio', '--use-gl=angle', '--ignore-gpu-blocklist', '--enable-gpu', '--autoplay-policy=no-user-gesture-required', '--window-size=1440,900'],
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
@@ -93,7 +98,8 @@ await page.keyboard.press('Enter');
 await until(() => window.__zbTitleGone && window.__prog?.lessons, 60_000, 'title gone and hooks up');
 
 // ---------------------------------------------------------------- 1. the opening
-const opening = await until(() => document.getElementById('opening-card'), 60_000, 'the teacher opening card');
+const opening = // (!! : a DOM node does not survive page.evaluate's serialisation, it comes back undefined)
+await until(() => !!document.getElementById('opening-card'), 60_000, 'the teacher opening card');
 ok(Boolean(opening), 'opening: 黄老师 opening card appears once the street is playable');
 await shot('01-opening');
 ok((await L())?.act?.id === 'first-steps', 'opening: the first-steps lesson is running');
@@ -103,12 +109,17 @@ await page.keyboard.down('KeyW');
 await sleep(2200);
 await page.keyboard.up('KeyW');
 await until(() => !document.getElementById('opening-card'), 10_000, 'opening card to close on walking');
-ok(await ev(() => window.__prog.getBadges().includes('zou')), 'opening: 走 learned by walking');
+ok(await ev(() => window.__prog.getBadges().some((b) => b.id === 'zou')), 'opening: 走 learned by walking');
 const obj = await L();
 ok(/Maxwell|黄老师/.test(obj?.objective ?? ''), `opening: objective points to the teacher (${obj?.objective})`);
-// No 走 card hanging over the player's head while walking around.
+// No 走 card hanging over the player's head while walking around, and no 走 word sheet either.
 await sleep(1500);
-ok(!(await ev(() => document.getElementById('opening-card'))), 'opening: no head card after 走 is learned');
+ok(!(await ev(() => !!(document.getElementById('opening-card') || document.getElementById('head-card')))), 'opening: no head card after 走 is learned');
+ok(!(await ev(() => window.__prog.lessons.onScreen())).includes('lesson-sheet'), 'opening: no persistent word sheet for the walk to her table');
+// Her line is brief: it fades from the HUD after a few seconds, while her marker stays on the map.
+await sleep(8000);
+ok(!(await ev(() => window.__prog.objective()?.text)), 'opening: the objective line fades');
+ok(Boolean(await ev(() => window.__prog.lessons.target())), 'opening: her map marker stays');
 await drive((s) => s.step === 'debrief');
 await shot('02-opening-debrief');
 await drive();
@@ -154,7 +165,7 @@ await ev(() => window.__prog.lessons.quit());
 // ---------------------------------------------------------------- 4. an errand by text
 await ev(() => window.__prog.lessons.complete('survival', 'numbers', 'kopi'));
 await ev(() => window.__prog.lessons.sendErrand('teacher-kopi'));
-await until(() => document.getElementById('teacher-toast'), 5000, 'the errand text toast');
+await until(() => !!document.getElementById('teacher-toast'), 5000, 'the errand text toast');
 await shot('05-errand-text');
 ok((await ev(() => window.__prog.lessons.errand('teacher-kopi'))) === true, 'errand: taken from the text');
 await drive();
