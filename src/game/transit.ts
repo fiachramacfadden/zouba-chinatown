@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { BUS_DIMS, LAYOUT, LIME, WHEEL_R, BOT, FLOOR, CORNER, ROOF_R, BULGE, domeDeform, archSpans, busPlan, type BusType } from './bus/busSpec';
+import { BUS_DIMS, LAYOUT, LIME, WHEEL_R, BOT, FLOOR, CAB_FLOOR, CORNER, ROOF_R, BULGE, domeDeform, archSpans, busPlan, type BusType } from './bus/busSpec';
 import { addBusDoors, addBusInterior, type BusDoors, type BusScreens } from './bus/busInterior';
 export { BUS_DIMS, type BusType };
 
@@ -595,9 +595,14 @@ function bodyGeo(type: BusType) {
   for (const [z0, z1] of archSpans(type)) {
     const zt = Math.min(zTop, L / 2 - 0.14);
     if (zt - z1 > 0.05) parts.push(box(W - 0.12, FLOOR - BOT, zt - z1, 0, (FLOOR + BOT) / 2, (zt + z1) / 2, LIME));
-    // wheel housing: dark well inboard of the wheels, and a lid level with the arch tops
-    parts.push(box(W - 0.75, wellTop - BOT, z1 - z0, 0, (wellTop + BOT) / 2, (z0 + z1) / 2, '#0e0e0e'));
-    parts.push(box(W - 0.06, 0.05, z1 - z0, 0, wellTop, (z0 + z1) / 2, '#3a3d40'));
+    // wheel housings: a dark well inboard of each wheel, outboard of the gangway (the cabin's arch
+    // casings line them inside); the floor carries on between them
+    for (const sx of [-1, 1]) {
+      const xi = 0.4, xo = W / 2 - 0.36;
+      parts.push(box(xo - xi, wellTop - BOT, z1 - z0, sx * (xi + xo) / 2, (wellTop + BOT) / 2, (z0 + z1) / 2, '#0e0e0e'));
+      parts.push(box(W / 2 - 0.03 - xi, 0.05, z1 - z0, sx * (xi + W / 2 - 0.03) / 2, wellTop, (z0 + z1) / 2, '#3a3d40'));
+    }
+    parts.push(box(0.8, FLOOR - BOT, z1 - z0, 0, (FLOOR + BOT) / 2, (z0 + z1) / 2, '#0e0e0e'));
     zTop = z0;
   }
   if (zTop + L / 2 > 0.2) parts.push(box(W - 0.12, FLOOR - BOT, zTop + L / 2 - 0.14, 0, (FLOOR + BOT) / 2, (zTop - L / 2 + 0.14) / 2, LIME));
@@ -622,6 +627,13 @@ function bodyGeo(type: BusType) {
     roof.deleteAttribute('normal');
     roof.deleteAttribute('uv');
     roof = mergeVertices(roof);
+    {
+      // flatten the bevel's underside: the round edge stays outside (the skin hides the rest), and the
+      // upper saloon gets its headroom under a flat inner roof
+      const rp = roof.getAttribute('position') as THREE.BufferAttribute;
+      const yMid = H - ROOF_R - 0.05 + 0.002;
+      for (let i = 0; i < rp.count; i++) if (rp.getY(i) < yMid) rp.setY(i, yMid - (yMid - rp.getY(i)) * 0.08);
+    }
     // the windscreen bulge carries on into the roof's front edge
     const p = roof.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -642,7 +654,8 @@ function bodyGeo(type: BusType) {
     parts.push(prep(new RoundedBoxGeometry(W - 0.8, 0.14, 2.2, 2, 0.05).translate(0, H + 0.06, -3.2), LIME));
     // upper deck floor slab between the window bands, with the stairwell left open
     const st = busPlan(type).stairs!;
-    const th = lay.decks[1].floor - lay.decks[0].ceil, yc = (lay.decks[1].floor + lay.decks[0].ceil) / 2;
+    // a little inside both cabin surfaces (the lower ceiling, the upper floor), so neither z-fights with it
+    const th = lay.decks[1].floor - lay.decks[0].ceil - 0.03, yc = (lay.decks[1].floor + lay.decks[0].ceil) / 2;
     const zA = -L / 2 + 0.25, zB = L / 2 - 0.25, hz0 = st.zTop - 0.05, hz1 = st.zBottom + 0.05;
     parts.push(box(W - 0.06, th, hz0 - zA, 0, yc, (zA + hz0) / 2, '#55595d'));
     parts.push(box(W - 0.06, th, zB - hz1, 0, yc, (zB + hz1) / 2, '#55595d'));
@@ -763,7 +776,7 @@ export function buildSgBus(type: BusType, route: BusRoute, plate: string): BusPa
   const screens = addBusInterior(group, type, route);
   const doors = addBusDoors(group, type);
   const captain = add(getCaptain(), cabinMat);
-  captain.position.set(-W / 2 + 0.75, FLOOR + 0.48, L / 2 - 1.28);
+  captain.position.set(-W / 2 + 0.75, CAB_FLOOR + 0.48, L / 2 - 1.28);
   const glass = add(glassGeometry(type), glassMat);
   glass.renderOrder = 1;
   glass.receiveShadow = false;
