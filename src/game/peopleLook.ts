@@ -91,6 +91,7 @@ const T = {
 export type LookRole = 'ped' | 'cook' | 'diner' | 'npc' | 'driver' | 'police';
 
 export function pickLook(female: boolean, variant: number, role: LookRole = 'ped'): Look {
+  if (role === 'police') return policeLook(female, variant);
   const r = rng(variant * 7919 + (female ? 101 : 0));
   const u = r();
   let a: Archetype;
@@ -181,6 +182,33 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
     // Hawkers get their caps, scarves and aprons from the stall (maxwellHall attire), so keep the base hair.
     L.hairStyle = 'orig';
     L.headscarf = undefined;
+  }
+  return L;
+}
+
+/** SPF dark police blue: shirt a shade lighter than the trousers, as in daylight photos. */
+export const SPF_SHIRT = '#1d2639';
+export const SPF_TROUSERS = '#171e2d';
+
+/**
+ * A Singapore Police Force officer: Chinese, Malay and Indian Singaporeans, men and women; short
+ * regulation crops, hair up in a bun for women, and the dark blue uniform tudung some Muslim women
+ * officers wear (allowed with the uniform since 2021). Black boots.
+ */
+function policeLook(female: boolean, variant: number): Look {
+  const r = rng(variant * 4447 + (female ? 211 : 17));
+  const e = r();
+  const eth = e < 0.58 ? 'chinese' : e < 0.83 ? 'malay' : 'indian';
+  const a: Archetype = female ? (eth === 'malay' ? 'malayF' : eth === 'indian' ? 'indianF' : 'officeF') : eth === 'malay' ? 'malayM' : eth === 'indian' ? 'indianM' : 'office';
+  const L: Look = {
+    archetype: a, female, top: SPF_SHIRT, bottom: SPF_TROUSERS, shoe: '#0b0b0c', pattern: 'plain',
+    skin: pick(r, eth === 'malay' ? SKIN_MALAY : eth === 'indian' ? SKIN_INDIAN : SKIN_CHINESE),
+    hair: pick(r, HAIR_BLACK), hairStyle: female ? 'bun' : 'crop', glasses: r() < 0.15, beard: false,
+    height: female ? 0.95 + r() * 0.04 : 0.98 + r() * 0.05, build: female ? 0.98 + r() * 0.05 : 1.02 + r() * 0.07,
+  };
+  if (female && eth === 'malay' && r() < 0.55) {
+    L.hairStyle = 'tudung';
+    L.headscarf = '#1a2234';
   }
   return L;
 }
@@ -1087,6 +1115,19 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
 const RB_TEE = new Set<RbName>(['Male_Adult_16_MaleAdult10', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
 /** Hair cards on swapped heads were painted for other hair colours: darken to black/brown. */
+/** Police officers: bodies whose atlas uniformMaterial can repaint (never Male_Adult_16, the player). */
+const RB_POLICE_M: Partial<Record<Archetype, RbName[]>> = {
+  office: ['Male_Adult_11_BusinessMale02'],
+  malayM: ['Male_Adult_11_BusinessMale02'],
+  indianM: ['Male_Adult_11_MaleAdult17'],
+};
+const RB_POLICE_F: RbName[] = ['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03'];
+function policeBody(female: boolean, v: number, look: Look): RbName {
+  if (female) return RB_POLICE_F[v % RB_POLICE_F.length];
+  const o = RB_POLICE_M[look.archetype] ?? RB_POLICE_M.office!;
+  return o[v % o.length];
+}
+
 const RB_DARK_HAIR = new Set<RbName>(['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 
 export interface RbClips {
@@ -1133,6 +1174,54 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 #endif`);
     };
     m.customProgramCacheKey = () => 'rb-tee-jeans';
+    return m;
+  });
+}
+
+/**
+ * SPF uniform on a Rocketbox body atlas: shirt and trousers become police blue with the cloth's own
+ * folds kept but its print and wash flattened, and footwear goes black. Atlas blocks per body family
+ * (image rows, top = 0): Male_Adult_11 has the collared shirt down the centre column and jeans in the
+ * lower side blocks; Female_Adult_08/17 have the tee in the centre column and jeans in the upper side blocks.
+ */
+function uniformMaterial(src: THREE.MeshStandardMaterial, family: 'm11' | 'f08', shirt: string, trousers: string) {
+  return cached(`rbspf|${src.uuid}|${family}|${shirt}|${trousers}`, () => {
+    const m = src.clone();
+    m.roughness = 0.78;
+    const s = new THREE.Color(shirt);
+    const t = new THREE.Color(trousers);
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uShirt = { value: s };
+      sh.uniforms.uTrousers = { value: t };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uShirt;\nuniform vec3 uTrousers;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 uv = vMapUv;
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float skin = smoothstep(0.05, 0.12, c.r - c.b) * smoothstep(0.02, 0.06, c.r - c.g) * step(0.08, lum);
+  float centre = step(0.29, uv.x) * step(uv.x, 0.705);
+  float sides = 1.0 - centre;
+  float lit = step(0.012, lum);
+${family === 'm11'
+  ? `  float collar = step(abs(uv.x - 0.5), 0.105) * step(0.03, uv.y);
+  float shirt = lit * max(max(centre * step(0.14, uv.y), collar), sides * step(0.4, uv.y) * step(uv.y, 0.555));
+  float trousers = sides * step(0.555, uv.y) * lit;
+  float shoes = step(uv.y, 0.14) * step(0.2, uv.x) * step(uv.x, 0.8) * (1.0 - step(0.4, uv.x) * step(uv.x, 0.6)) * lit * step(lum, 0.3);`
+  : `  float shirt = centre * step(0.125, uv.y) * lit;
+  float trousers = (sides * step(uv.y, 0.42) + centre * step(uv.y, 0.125)) * lit;
+  float shoes = sides * step(0.68, uv.y) * step(0.16, abs(uv.x - 0.5)) * step(abs(uv.x - 0.5), 0.34) * lit * step(lum, 0.3);`}
+  // folds from the luminance, print and fading squashed to a narrow band
+  float fold = clamp(0.82 + (lum - 0.35) * 0.45, 0.62, 1.05);
+  diffuseColor.rgb = mix(c, uShirt * fold, shirt);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTrousers * fold, trousers);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.025) * clamp(lum / 0.12, 0.5, 2.2), shoes);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => `rb-spf-${family}`;
     return m;
   });
 }
@@ -1202,6 +1291,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       let name: RbName;
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
       if (!look) name = 'Male_Adult_16_MaleAdult10';
+      else if (role === 'police') name = policeBody(female, v, look);
       else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
       else {
         const opts = RB_BY_TYPE[look.archetype];
@@ -1219,9 +1309,13 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         look.height = 1;
         look.build = 0.96 + r() * 0.1;
       }
+      const cop = role === 'police' && look ? look : null;
       const tee = RB_TEE.has(name) ? (!look ? PLAYER_TEE : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
       const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
-      const recolour = (m: any) => (m?.name !== 'rb_body' || !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee));
+      const recolour = (m: any) =>
+        m?.name !== 'rb_body' ? m
+        : cop ? uniformMaterial(m, female ? 'f08' : 'm11', cop.top, cop.bottom)
+        : !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee);
       model.traverse((o: any) => {
         if (!o.isMesh) return;
         o.castShadow = true;
