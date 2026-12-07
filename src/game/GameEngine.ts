@@ -5614,7 +5614,32 @@ export class GameEngine {
     return true;
   }
 
+  private dbgCam: { pos: THREE.Vector3; target: THREE.Vector3; fov: number | null } | null = null;
+  /**
+   * Screenshot/debug camera: holds the camera at pos looking at target (optional fov) until called
+   * with null. The player and the world keep running underneath.
+   */
+  public debugCam(pos: [number, number, number] | null, target?: [number, number, number], fov?: number) {
+    if (!pos || !target) {
+      this.dbgCam = null;
+      return;
+    }
+    this.dbgCam = { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target), fov: fov ?? null };
+  }
+
   private updateCamera(dt: number) {
+    if (this.dbgCam) {
+      const d = this.dbgCam;
+      if (d.fov && Math.abs(this.camera.fov - d.fov) > 0.01) {
+        this.camera.fov = d.fov;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.position.copy(d.pos);
+      this.camera.lookAt(d.target);
+      this.skyDome.mesh.position.copy(this.camera.position);
+      this.updateSunShadowFollow();
+      return;
+    }
     const onBus = this.busSys.updateCamera(dt);
     // Inside a 2.5 m-wide cabin the street-scale AO (2.5 m radius) blackens and mottles everything.
     const ao = this.pipeline.aoPass.configuration;
