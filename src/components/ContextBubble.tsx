@@ -74,6 +74,7 @@ export const ContextBubble: React.FC<{ engine: GameEngine | null; bubble: Bubble
   const accent = bubble.muted ? '#8a8a8a' : bubble.accent ?? KEY_YELLOW;
   return (
     <div
+      id="context-bubble"
       ref={ref}
       key={bubble.id}
       data-bubble={bubble.id}

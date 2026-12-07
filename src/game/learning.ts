@@ -179,6 +179,7 @@ export function toneQuiz(pair: TonePair, practice: boolean): QuizDef & { said: Q
     prompt: practice ? `Same sound, different tone! ${pair.a.hanzi} ${pair.a.pinyin} = ${pair.a.english}, ${pair.b.hanzi} ${pair.b.pinyin} = ${pair.b.english}. Which did the kid say?` : 'The kid says a word. Which one was it?',
     options,
     correctIndex: options.indexOf(said),
+    tests: [pair.a.hanzi, pair.b.hanzi],
     audio: said.hanzi,
     optionLang: 'both',
     stakes: practice ? 'Practice round: no penalty' : 'Lose: the kid calls the whole family to laugh · -$5',

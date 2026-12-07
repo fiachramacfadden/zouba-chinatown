@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { gradeOffline } from '../learn/speak';
+import { spacedPy } from './learn/ToneText';
 import { Volume2, X } from 'lucide-react';
 import { MasteryState, VOCAB_MAP, VocabItem } from '../data/vocab';
 import {
   evaluateSpokenMandarin,
+  pitchOf,
   fetchNpcChat,
   playMandarinPronunciation,
   SpeechEvalResult,
@@ -266,6 +269,10 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             targetPinyin: vocab.pinyin,
             targetEnglish: vocab.english,
             context: `${interaction.name} in Chinatown, Singapore`,
+          }).catch(async () => {
+            // Grader unavailable (quota, offline): check the tones on this device instead.
+            const off = gradeOffline(await pitchOf(blob), vocab.hanzi, spacedPy(vocab.hanzi, vocab.pinyin));
+            return { ...off, feedback: off.tip ? `${off.tip} (tone check on this device)` : 'Tone check on this device' };
           });
           clearTimeout(gradeTimer);
           setEvalResult(result);
@@ -318,10 +325,18 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
     }
   };
 
-  useEffect(() => {
+  // Key handlers read the latest state through a ref and are registered once, at first paint.
+  const keysRef = useRef<{ down: (e: KeyboardEvent) => void; up: (e: KeyboardEvent) => void } | null>(null);
+  {
     const onDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
         closeCard();
+        return;
+      }
+      if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && stage !== 'passed' && stage !== 'choice' && !isRecording && !isEvaluating) {
+        e.preventDefault();
+        if (test) onClose();
+        else doContinue();
         return;
       }
       if (e.code === 'Space' && !e.repeat && (stage === 'teach' || stage === 'speak')) {
@@ -340,13 +355,19 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
         stopRecording();
       }
     };
-    window.addEventListener('keydown', onDown);
-    window.addEventListener('keyup', onUp);
+    keysRef.current = { down: onDown, up: onUp };
+  }
+  // Layout effect: listening from the first paint (passive effects can lag seconds under load).
+  useLayoutEffect(() => {
+    const down = (e: KeyboardEvent) => keysRef.current?.down(e);
+    const up = (e: KeyboardEvent) => keysRef.current?.up(e);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
     return () => {
-      window.removeEventListener('keydown', onDown);
-      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
     };
-  });
+  }, []);
 
   const handlePick = (c: { hanzi: string; isCorrect: boolean }) => {
     if (c.isCorrect) {
@@ -430,10 +451,15 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
     </span>
   ) : null;
 
+  // Saying it is optional: Continue (Enter) is always there; a speaking challenge can be skipped.
   const skip =
-    !test && (micError || (showResult && !pass)) ? (
-      <button onClick={doContinue} className="text-[11px] text-white/40 hover:text-white cursor-pointer shrink-0">
-        Skip
+    stage !== 'passed' && !isRecording && !isEvaluating ? (
+      <button
+        onClick={test ? onClose : doContinue}
+        className="flex items-center gap-1 text-[11px] text-white/45 hover:text-white cursor-pointer shrink-0"
+        title={test ? 'Skip (no penalty)' : 'Continue without speaking'}
+      >
+        {test ? 'Skip' : 'Continue'} <Keycap>Enter</Keycap>
       </button>
     ) : null;
 

@@ -45,17 +45,40 @@ function playPcm24k(base64: string, audioCtx?: AudioContext): Promise<void> {
   });
 }
 
+/** Set once the TTS endpoint says it is unavailable (quota, disabled): the session then goes straight to the browser voice. */
+let ttsUnavailable = false;
+const clipCache = new Map<string, { audioBase64: string; mimeType?: string }>();
+
+/** Best zh voice for the browser fallback (Singapore or mainland Mandarin). */
+function zhVoice(): SpeechSynthesisVoice | undefined {
+  const vs = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : [];
+  return vs.find((v) => /zh[-_]SG/i.test(v.lang)) ?? vs.find((v) => /zh[-_]CN/i.test(v.lang)) ?? vs.find((v) => /^zh/i.test(v.lang) && !/HK|yue/i.test(v.lang));
+}
+
 /** Speak a Mandarin word using Gemini TTS (cached on backend), falling back cleanly to zh-CN Web Speech */
 export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
-  try {
+  const cached = clipCache.get(hanzi);
+  if (cached) {
+    try {
+      if (cached.mimeType && !cached.mimeType.includes('L16') && !cached.mimeType.includes('pcm')) await new Audio(`data:${cached.mimeType};base64,${cached.audioBase64}`).play();
+      else await playPcm24k(cached.audioBase64);
+      return;
+    } catch {
+      /* fall through */
+    }
+  }
+  if (!ttsUnavailable) try {
     const res = await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: hanzi, pinyin }),
     });
+    if (!res.ok && (res.status === 503 || res.status === 429 || res.status === 502 || res.status === 400)) ttsUnavailable = true;
     if (res.ok) {
       const data = await res.json();
       if (data.audioBase64) {
+        if (clipCache.size > 200) clipCache.clear();
+        clipCache.set(hanzi, { audioBase64: data.audioBase64, mimeType: data.mimeType });
         if (data.mimeType && !data.mimeType.includes('L16') && !data.mimeType.includes('pcm')) {
           const audio = new Audio(`data:${data.mimeType};base64,${data.audioBase64}`);
           await audio.play();
@@ -73,7 +96,9 @@ export async function playMandarinPronunciation(hanzi: string, pinyin?: string):
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(hanzi);
-    utter.lang = 'zh-CN';
+    const v = zhVoice();
+    if (v) utter.voice = v;
+    utter.lang = v?.lang ?? 'zh-CN';
     utter.rate = 0.82;
     window.speechSynthesis.speak(utter);
   }
@@ -134,7 +159,7 @@ export function trackPitch(x: Float32Array, sr: number): { f0: number[]; rms: nu
 const F0_BASE_KEY = 'zouba_f0_baseline_v1';
 
 /** Decode a recording and track its pitch; also keeps a rolling speaker baseline (median F0). */
-async function pitchOf(blob: Blob): Promise<{ f0: number[]; rms: number[]; speakerF0?: number } | undefined> {
+export async function pitchOf(blob: Blob): Promise<{ f0: number[]; rms: number[]; speakerF0?: number } | undefined> {
   try {
     const AC = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
     const ctx = new AC();

@@ -32,6 +32,11 @@ export interface QuizDef {
   stakes?: string;
   /** Seconds before the card counts as a wrong answer (GTA pressure). */
   timeLimit?: number;
+  /**
+   * The words this quiz tests (learn/gate.ts). Default: the Chinese in the correct option. Every
+   * quiz goes through the gate, which refuses to test a word the player has not been taught.
+   */
+  tests?: string[];
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -43,9 +48,9 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function makeQuiz(id: string, title: string, prompt: string, correct: QuizOption, wrong: QuizOption[]): QuizDef {
+function makeQuiz(id: string, title: string, prompt: string, correct: QuizOption, wrong: QuizOption[], tests?: string[]): QuizDef {
   const options = shuffle([correct, ...wrong.slice(0, 3)]);
-  return { id, title, prompt, options, correctIndex: options.indexOf(correct) };
+  return { id, title, prompt, options, correctIndex: options.indexOf(correct), ...(tests ? { tests } : {}) };
 }
 
 // Mirrors the HUD clock (ViceHud): starts 10:45am, 1 real second = 1 game minute.
@@ -121,7 +126,7 @@ export const QUIZZES = {
       { hanzi: '肉干在这里', pinyin: 'ròugān zài zhèlǐ', english: 'The bak kwa is here' },
       { hanzi: '肉干去哪里', pinyin: 'ròugān qù nǎlǐ', english: 'Where is the bak kwa going?!' },
       { hanzi: '肉干那里', pinyin: 'ròugān nàlǐ', english: 'Bak kwa… over there' },
-    ]),
+    ], ['在哪里']),
   /** The shopkeeper says a price in hanzi; pick the right money. Distractors are look-alike numbers. */
   price: () => {
     const PRICES = [

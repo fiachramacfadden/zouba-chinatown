@@ -1,0 +1,46 @@
+import React from 'react';
+import { LEX_BY_HZ } from '../../learn/lexicon';
+import { syllables, TONE_COLOR, zipHanPy, hanOf } from '../../learn/pinyin';
+
+/** Lexicon-style pinyin ("chū zū chē") for any phrase: falls back to the lexicon when the given one is run together. */
+export function spacedPy(hz: string, py: string) {
+  if (syllables(py).length === hanOf(hz).length) return py;
+  const e = LEX_BY_HZ[hanOf(hz).join('')];
+  return e ? e.py : py;
+}
+
+/** Hanzi, each character coloured by its tone. */
+export const ToneHanzi: React.FC<{ hz: string; py: string; className?: string; style?: React.CSSProperties }> = ({ hz, py, className, style }) => (
+  <span className={`font-cn ${className ?? ''}`} style={style} lang="zh-Hans">
+    {zipHanPy(hz, spacedPy(hz, py)).map((p, i) => (
+      <span key={i} style={{ color: p.s ? TONE_COLOR[p.s.tone] : undefined }}>
+        {p.c}
+      </span>
+    ))}
+  </span>
+);
+
+/** Pinyin, each syllable coloured by its tone. */
+export const TonePinyin: React.FC<{ py: string; className?: string; style?: React.CSSProperties }> = ({ py, className, style }) => (
+  <span className={className} style={style}>
+    {py.split(/(\s+)/).map((t, i) => {
+      if (/^\s+$/.test(t)) return t;
+      const s = syllables(t)[0];
+      return (
+        <span key={i} style={{ color: s ? TONE_COLOR[s.tone] : undefined }}>
+          {t}
+        </span>
+      );
+    })}
+  </span>
+);
+
+/** A small tone contour for one syllable (the same shapes as the tone lesson). */
+export const ToneMark: React.FC<{ tone: number; size?: number }> = ({ tone, size = 14 }) => {
+  const d: Record<number, string> = { 1: 'M2 4 L14 4', 2: 'M2 11 L14 3', 3: 'M2 7 Q6 14 9 12 T14 5', 4: 'M2 3 L14 13', 5: 'M7 8 L9 8' };
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+      <path d={d[tone] ?? d[5]} fill="none" stroke={TONE_COLOR[tone] ?? TONE_COLOR[5]} strokeWidth={tone === 5 ? 3 : 1.8} strokeLinecap="round" />
+    </svg>
+  );
+};

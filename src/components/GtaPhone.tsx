@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { PhrasebookApp } from './learn/PhrasebookApp';
+import { learnBus } from '../learn/bus';
 import {
   BookOpen,
   ChevronLeft,
@@ -117,7 +119,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                   : app === 'streetview'
                     ? 'Street View 360'
                     : app === 'passport'
-                      ? 'Passport'
+                      ? '词典 Words'
                       : app === 'gps'
                         ? 'Chinatown GPS'
                         : 'Settings'}
@@ -181,7 +183,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                   },
                   {
                     id: 'passport' as PhoneApp,
-                    label: 'Passport',
+                    label: 'Words',
                     icon: BookOpen,
                     bg: 'from-rose-600 to-red-900',
                   },
@@ -317,46 +319,14 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
             </div>
           )}
 
-          {/* MANDARIN PASSPORT */}
+          {/* 我的词典: every word met in the world, with spaced review */}
           {app === 'passport' && (
-            <div className="flex-1 bg-[#2a0909] p-3 overflow-y-auto space-y-2">
-              <div className="rounded-xl p-2 bg-[#7f1d1d] border border-amber-500/50 text-center">
-                <div className="text-xs font-extrabold text-amber-100">
-                  MANDARIN PASSPORT · {learnedCount}/{VOCAB_LIST.length}
-                </div>
-              </div>
-              {VOCAB_LIST.map((v) => {
-                const st = mastery[v.id] || 'unseen';
-                return (
-                  <div
-                    key={v.id}
-                    className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-black/45 border border-amber-500/20"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        onClick={() => playMandarinPronunciation(v.hanzi, v.pinyin)}
-                        className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/35 font-cn font-black text-base text-amber-200 cursor-pointer"
-                      >
-                        {v.hanzi}
-                      </button>
-                      <div>
-                        <div className="text-xs font-bold text-white">
-                          {v.pinyin}{' '}
-                          <span className="text-[10px] font-normal text-zinc-400">· {v.english}</span>
-                        </div>
-                        <div className="text-[9px] uppercase font-bold text-emerald-400">{st}</div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => onPracticeWord(v.id)}
-                      className="px-2 py-1 rounded-lg bg-amber-500/20 text-[10px] font-bold text-amber-200 cursor-pointer"
-                    >
-                      {st === 'unseen' ? 'Learn' : 'Test'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+            <PhrasebookApp
+              onReview={() => {
+                onClose();
+                setTimeout(() => learnBus.startReview(), 200);
+              }}
+            />
           )}
 
           {/* CHINATOWN GPS FAST TRAVEL */}
