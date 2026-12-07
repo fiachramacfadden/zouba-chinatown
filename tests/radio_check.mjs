@@ -85,7 +85,7 @@ await page.evaluateOnNewDocument(() => {
 await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120_000 });
 await until(() => /ENTER to start/i.test(document.body.innerText), 180_000, 'title screen ready');
 await page.keyboard.press('Enter');
-await until(() => window.__zbTitleGone && window.__prog && window.__radio && window.__zb, 60_000, 'title gone and hooks up');
+await until(() => !!(window.__zbTitleGone && window.__prog && window.__radio && window.__zb), 60_000, 'title gone and hooks up');
 await sleep(3000);
 await ev(() => window.__prog.unlock());
 
@@ -101,13 +101,15 @@ await ev(() => window.__prog.tp('car-blue-taxi', 2.5));
 await sleep(1000);
 await ev(() => window.__prog.taxi());
 await until(() => window.__radio.debug().inCar, 10_000, 'in a car');
+// The banner shows for about 3 s on getting in, so look for it straight away, before the audio has buffered.
+const bannerSeen = await page.waitForSelector('#radio-banner', { timeout: 4000 }).then(() => true, () => false);
 await until(() => window.__radio.debug().el?.src && !window.__radio.debug().el.paused, 15_000, 'the radio to start');
 r = await R();
 ok(r.station === 'classic', `in car: last station tuned in (${r.station})`);
 ok(r.loaded && r.item && /\/radio\/.+\.webm$/.test(r.el.src), `in car: audio element streams a station file (${r.el?.src})`);
 ok(!r.el.paused, 'in car: audio element playing');
 ok(r.el.muted, 'test browser: audio element muted');
-ok(!!(await ev(() => document.getElementById('radio-banner'))), 'in car: station banner shown');
+ok(bannerSeen, 'in car: station banner shown');
 await shot('radio-01-in-car');
 
 // ---------------------------------------------------------------- cycle stations with . and ,
