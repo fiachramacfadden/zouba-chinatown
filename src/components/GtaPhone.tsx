@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { PhrasebookApp } from './learn/PhrasebookApp';
 import { TeacherApp } from './lessons/TeacherApp';
 import { learnBus } from '../learn/bus';
+import { RadioSettings } from './RadioLayer';
 import {
   BookOpen,
   ChevronLeft,
@@ -403,6 +404,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                   {cameraMode === 'third-person' ? 'Street' : 'Aerial'}
                 </span>
               </button>
+              <RadioSettings />
             </div>
           )}
 
