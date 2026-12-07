@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { playMandarinPronunciation } from '../../services/geminiClient';
 import { CAT_LABEL, LEXICON, type LexCat } from '../../learn/lexicon';
+import { dishMw } from '../../food/dishes';
 import { masteryOf, MASTERY_COLOR, phrasebook, type Mastery } from '../../learn/phrasebook';
 import { ToneHanzi, TonePinyin } from './ToneText';
 
@@ -23,7 +24,7 @@ const MLABEL: Record<Mastery, string> = { new: 'New', learning: 'Learning', fami
 export const PhrasebookApp: React.FC<{ onReview: () => void }> = ({ onReview }) => {
   const [, force] = useState(0);
   useEffect(() => phrasebook.subscribe(() => force((n) => n + 1)) as unknown as () => void, []);
-  const [cat, setCat] = useState<LexCat | 'all'>('all');
+  const [cat, setCat] = useState<LexCat | 'all' | 'dishes'>('all');
   const words = phrasebook.all();
   const met = LEXICON.filter((e) => words[e.id]);
   const due = phrasebook.dueCount();
@@ -35,6 +36,8 @@ export const PhrasebookApp: React.FC<{ onReview: () => void }> = ({ onReview }) 
     met.forEach((e) => c[masteryOf(words[e.id])]++);
     return c;
   }, [met, words]);
+  // Dishes you have ordered at a stall (src/food/order.ts counts them), most eaten first.
+  const dishes = LEXICON.filter((e) => e.cat === 'food' && phrasebook.missionCount(`dish:${e.id}`) > 0).sort((a, b) => phrasebook.missionCount(`dish:${b.id}`) - phrasebook.missionCount(`dish:${a.id}`));
   const list = met.filter((e) => cat === 'all' || e.cat === cat).sort((a, b) => (words[b.id]?.last ?? 0) - (words[a.id]?.last ?? 0));
   const cats = ORDER.filter((c) => met.some((e) => e.cat === c));
 
@@ -80,18 +83,41 @@ export const PhrasebookApp: React.FC<{ onReview: () => void }> = ({ onReview }) 
       ) : (
         <>
           <div className="flex gap-1 px-3 py-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-            {(['all', ...cats] as (LexCat | 'all')[]).map((c) => (
+            {(['all', ...(dishes.length ? ['dishes'] : []), ...cats] as (LexCat | 'all' | 'dishes')[]).map((c) => (
               <button
                 key={c}
                 onClick={() => setCat(c)}
                 className="px-2 py-0.5 rounded-full text-[10.5px] whitespace-nowrap cursor-pointer"
                 style={{ background: cat === c ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)', color: cat === c ? 'white' : 'rgba(255,255,255,0.55)' }}
               >
-                {c === 'all' ? 'All' : CAT_LABEL[c].en}
+                {c === 'all' ? 'All' : c === 'dishes' ? `Dishes ordered ${dishes.length}` : CAT_LABEL[c].en}
               </button>
             ))}
           </div>
-          <div className="px-2 pb-3">
+          {cat === 'dishes' && (
+            <div id="phrasebook-dishes" className="px-2 pb-3">
+              <div className="px-1.5 pb-1 text-[10.5px] text-white/45">Every dish you have ordered, with the measure word you order it by.</div>
+              {dishes.map((e) => {
+                const mw = dishMw(e);
+                const n = phrasebook.missionCount(`dish:${e.id}`);
+                return (
+                  <button key={e.id} onClick={() => playMandarinPronunciation(`一${mw.hz}${e.hz}`)} className="w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded-md text-left hover:bg-white/5 cursor-pointer" title="Listen">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <ToneHanzi hz={e.hz} py={e.py} className="text-[16px] shrink-0" />
+                        <TonePinyin py={e.py} className="text-[10.5px] truncate" />
+                      </span>
+                      <span className="block text-[10.5px] text-white/55 truncate">
+                        <span className="font-cn text-white/75">一{mw.hz}</span> {mw.py} · {e.en}
+                      </span>
+                    </span>
+                    <span className="text-[10.5px] text-white/50 shrink-0">×{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="px-2 pb-3" style={{ display: cat === 'dishes' ? 'none' : undefined }}>
             {list.map((e) => {
               const m = masteryOf(words[e.id]);
               return (

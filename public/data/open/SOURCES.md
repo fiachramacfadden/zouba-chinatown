@@ -96,3 +96,15 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 - **data.gov.sg** downloads come from `https://api-open.data.gov.sg/v1/public/api/datasets/{id}/initiate-download` then `/poll-download`, with no key.
 - **OpenStreetMap** data was fetched with the Overpass API on 2026-12-06 and is licensed under ODbL 1.0. Any derived database must stay under ODbL.
 - **Shopfront names (`src/game/shopfrontData.ts`, `public/data/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). Only Google `placeId` values are stored, as the Places terms allow; names are the text shown on the real signboards. Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
+
+## Hawker menus and prices (src/game/maxwellStalls.ts, src/food)
+
+Not a data layer: the dishes and prices on the stall boards in Maxwell Food Centre, which are also what you can order (`src/food/stalls.ts` reads the same roster the boards are painted from). Facts only (names, dishes, typical prices); no text or images copied.
+
+| Stall | What was checked | Source | Licence / use |
+|---|---|---|---|
+| Tian Tian Hainanese Chicken Rice (#01-10) | chicken rice about $5-6 a plate | Time Out Singapore, https://www.timeout.com/singapore/restaurants/tian-tian-hainanese-chicken-rice ; Michelin Guide, https://guide.michelin.com/sg/en/singapore-region/singapore/restaurant/tian-tian-hainanese-chicken-rice | facts from editorial reviews (not copyrightable); no text reused |
+| Zhen Zhen Porridge (#01-54) | fish / century egg / chicken porridge $3-5 by bowl size; youtiao on the side | Seth Lui, https://sethlui.com/zhen-zhen-porridge-singapore/ ; Miss Tam Chiak, https://www.misstamchiak.com/zhen-zhen-porridge/ ; Burpple, https://www.burpple.com/zhen-zhen-porridge-maxwell-food-centre | as above |
+| Maxwell Fuzhou Oyster Cake (#01-05) | oyster cake $2-2.50 | Seth Lui, https://sethlui.com/maxwell-fuzhou-oyster-cake-singapore/ ; HungryGoWhere, https://www.hungrygowhere.com/critics-reviews/maxwell-fuzhou-oyster-cake ; Burpple, https://www.burpple.com/dishes/1055614/oyster-cake-01-05-maxwell-fuzhou-oyster-cake | as above |
+| Fu Shun roast meat, China Street Fritters, the kopi / juice stalls, and every unnamed stall | category staples at typical 2026 hawker prices, as painted on the in-game signboard | signboard in game (no outside source) | original |
+| Kopi / teh terms (kopi-o, kopi-c, teh peng, 咖啡乌, 茶冰...) | Hokkien 乌 o͘ "black"; "C" usually traced to Hainanese *si* (鲜, fresh evaporated milk), often linked to the Carnation brand; *peng* is Hokkien 冰 "ice"; *kosong* is Malay "empty" (no sugar) | general knowledge of Singapore coffee-shop usage | original notes |

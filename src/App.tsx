@@ -11,8 +11,12 @@ import { GtaPhone } from './components/GtaPhone';
 import { LearnLayer } from './components/learn/LearnLayer';
 import { MissionLayer, type MarkerInfo } from './components/missions/MissionLayer';
 import { missions } from './missions/runner';
+import { OrderLayer } from './components/food/OrderLayer';
+import { orders } from './food/order';
+import { maxwellFoodStalls, kopitiamStall, signatureOf, type FoodStall } from './food/stalls';
 import { MISSIONS, MISSION_BY_ID } from './missions/content';
 import { phrasebook } from './learn/phrasebook';
+import { LEX } from './learn/lexicon';
 import { learnBus } from './learn/bus';
 import { isTaught, quizMissing } from './learn/taught';
 import { lessonWords } from './learn/lessonFor';
@@ -399,8 +403,9 @@ export default function App() {
   useEffect(() => learnBus.on((l) => setLessonOpen(Boolean(l))) as unknown as () => void, []);
 
   const has = (id: string) => progression.hasBadge(id);
-  const busy = () => Boolean(quiz || activeInteraction || learnBus.current() || missions.modal);
+  const busy = () => Boolean(quiz || activeInteraction || learnBus.current() || missions.modal || orders.modal);
   const missionVersion = useSyncExternalStore((f) => missions.subscribe(f) as unknown as () => void, () => missions.version);
+  const orderVersion = useSyncExternalStore((f) => orders.subscribe(f) as unknown as () => void, () => orders.version);
 
   /** A word was learned (or first passed in context): MISSION PASSED banner, chime, XP. */
   const learnedRef = useRef<(vocabId: string) => void>(() => {});
@@ -1011,12 +1016,12 @@ export default function App() {
     if (!engine) return;
     // Any card or quiz freezes movement (and clears held keys, so Shift can't get stuck). The 走
     // invitation and the lesson card do not: you can always just walk off.
-    engine.setInputPaused(Boolean(quiz || missions.modal || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
+    engine.setInputPaused(Boolean(quiz || missions.modal || orders.modal || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
     const mnpc = missions.modal && missions.active?.startSpot.startsWith('npc-') && !telRef.current.isDriving ? missions.active.startSpot : null;
     if (activeInteraction?.kind === 'npc') engine.engageWith(activeInteraction.entityId);
     else if (mnpc) engine.engageWith(mnpc);
     else if (!quiz) engine.disengage();
-  }, [activeInteraction, quiz, missionVersion]);
+  }, [activeInteraction, quiz, missionVersion, orderVersion]);
 
 
   // ---------------------------------------------------------------- side missions (src/missions)
@@ -1070,6 +1075,100 @@ export default function App() {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
+  // ---------------------------------------------------------------- ordering food (src/food)
+  // Every open Maxwell stall and every kopitiam: E at the counter opens the order card.
+  const kopitiamRef = useRef<{ n: number; list: FoodStall[] }>({ n: -1, list: [] });
+  const foodStalls = (): FoodStall[] => {
+    const k = kopitiamRef.current;
+    if (k.n !== SHOP_SIGNS.length) {
+      k.n = SHOP_SIGNS.length;
+      k.list = SHOP_SIGNS.flatMap((sg, i) => (SHOPS[sg.shop]?.front === 'kopitiam' ? [kopitiamStall(i, sg, SHOPS[sg.shop])] : []));
+    }
+    return [...maxwellFoodStalls(), ...k.list];
+  };
+  /** The counter you are standing at: Maxwell stalls from the aisle in front, kopitiams under their sign. */
+  const nearestFood = (): { s: FoodStall; d: number } | null => {
+    const t = telRef.current;
+    if (t.isDriving) return null;
+    let best: { s: FoodStall; d: number } | null = null;
+    for (const s of foodStalls()) {
+      const dx = t.x - s.x;
+      const dz = t.z - s.z;
+      const d = Math.hypot(dx, dz);
+      const kopi = s.cuisine === 'kopitiam';
+      if (d > (kopi ? 3.2 : 1.9)) continue;
+      // in the aisle, not behind the counter: along the outward normal no further back than the counter
+      if (!kopi && dx * s.nx + dz * s.nz < -0.9) continue;
+      if (!best || d < best.d) best = { s, d };
+    }
+    return best;
+  };
+  const SPOT_FOOD: Record<string, string> = { 'stall-tiantian': 'tiantian', 'stall-roast': 'roast', 'stall-kopi': 'kopi' };
+  const foodById = (id: string) => foodStalls().find((s) => s.id === (SPOT_FOOD[id] ?? id));
+  const foodRef = useRef<FoodStall | null>(null);
+  const openFoodRef = useRef<(s: FoodStall) => boolean>(() => false);
+  openFoodRef.current = (s) => {
+    if (busy()) return false;
+    const spotId = Object.keys(SPOT_FOOD).find((k) => SPOT_FOOD[k] === s.id);
+    const left = coolLeft(spotId ? `spot:${spotId}` : `food:${s.id}`);
+    if (left > 0) {
+      gameEvents.emit({ type: 'taunt', speaker: s.en, ...STALL_REFUSE });
+      return false;
+    }
+    return orders.open(s);
+  };
+  const cashRef = useRef(0);
+  useEffect(() => {
+    orders.setHost({
+      gate: (q, present) => missionGateRef.current(q, present),
+      isTaught,
+      teach: (id) => phrasebook.markSeen(id),
+      play: (hz, py) => void playMandarinPronunciation(hz, py)?.catch?.(() => undefined),
+      chime: () => engineRef.current?.playSuccessChime(),
+      money: () => cashRef.current,
+      pay: (cents) => {
+        const paid = Math.min(cents, Math.max(0, Math.round(cashRef.current * 100)));
+        if (paid > 0) {
+          progression.money -= paid / 100;
+          gameEvents.emit({ type: 'cash', amount: -paid / 100, streak: 0, label: '付钱' });
+        }
+        return paid;
+      },
+      energy: (delta) => {
+        const before = progression.qi;
+        progression.qi = Math.max(0, Math.min(1, progression.qi + delta));
+        progression.emitStats();
+        return progression.qi - before;
+      },
+      xp: (n) => progression.addXp(n),
+      cash: (amount, label) => progression.reward(amount, label),
+      count: (key) => phrasebook.missionCount(key),
+      bump: (key) => {
+        phrasebook.bumpMission(key);
+        return phrasebook.missionCount(key);
+      },
+      served: (s, dish) => {
+        // Ordering Tian Tian's chicken rice counts as learning 鸡饭 (the old teaching card's badge).
+        if (s.id === 'tiantian' && (dish === 'hainanjifan' || dish === 'jifan') && progression.awardBadge('jifan')) {
+          markWord('jifan', 'practiced');
+          learnedRef.current('jifan');
+        }
+      },
+    });
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || orders.modal) return;
+      const s = foodRef.current;
+      if (!s || offerRef.current) return;
+      if (!openFoodRef.current(s)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
   // A mission unlocks as the story goes: announce it once, with its marker on the map.
   useEffect(() => {
     if (!unlocked.zou) return;
@@ -1244,6 +1343,43 @@ export default function App() {
       sms: () => sendSmsRef.current(),
       smsState: () => (smsRef.current ? { text: smsRef.current.m.text, hinted: smsRef.current.hinted, x: smsRef.current.x, z: smsRef.current.z } : null),
       dirState: () => ({ call: dirRef.current ? { id: dirRef.current.d.id, practice: dirRef.current.practice } : null, fare: fareRef.current ? { tip: fareRef.current.tip, cut: fareRef.current.cut, wrong: fareRef.current.wrong } : null }),
+      /** Ordering food (headless checks): every counter, open one, read and drive the card. */
+      order: {
+        stalls: () => foodStalls().map((s) => ({ id: s.id, cn: s.cn, en: s.en, unit: s.unit, cuisine: s.cuisine, x: s.x, z: s.z, menu: s.menu.map((m) => ({ dish: m.dish, hz: LEX[m.dish]?.hz, cents: m.cents })) })),
+        /** stand at the counter (in the aisle, facing it) */
+        tp: (id: string) => {
+          const s = foodById(id);
+          const e = engineRef.current;
+          if (!s || !e) return 'no stall ' + id;
+          const g = localXZToGps(s.x, s.z);
+          e.teleportToGps(g.lat, g.lng, Math.atan2(-s.nx, -s.nz));
+          return 'ok';
+        },
+        near: () => nearestFood()?.s.id ?? null,
+        prompt: () => foodRef.current?.id ?? null,
+        open: (id: string) => {
+          const s = foodById(id);
+          return s ? openFoodRef.current(s) : 'no stall ' + id;
+        },
+        view: () => {
+          const v = orders.view;
+          if (!v) return null;
+          const base = { kind: v.kind, stall: v.stall.id };
+          if (v.kind === 'menu') return { ...base, greet: v.greet.hz, usual: v.usual ? v.usual.item.dish : null, menu: v.stall.menu.map((m) => m.dish) };
+          if (v.kind === 'teach') return { ...base, step: v.step, phrase: v.phrase.hz, words: v.words.map((w) => w.e.hz) };
+          if (v.kind === 'ask') return { ...base, step: v.step, ask: v.ask.id, correct: v.ask.correctIndex, accept: v.ask.accept ?? [], tests: v.ask.tests, options: v.ask.options.map((o) => o.hanzi), ok: v.ok, tries: v.tries, reveal: v.reveal };
+          if (v.kind === 'pay') return { ...base, cents: v.cents, line: v.line.hz, usual: v.usual };
+          return { ...base, dish: v.dish.id, qty: v.qty, takeaway: v.takeaway, cents: v.cents, paid: v.paid, qi: v.qi, times: v.times, first: v.first };
+        },
+        choose: (i: number) => (orders.choose(i), 'ok'),
+        pick: (i: number) => (orders.pick(i), 'ok'),
+        cont: () => (orders.cont(), 'ok'),
+        quit: () => (orders.quit(), 'ok'),
+        said: () => (orders.saidRight(), 'ok'),
+        fast: (on = true) => ((orders.fast = on), 'ok'),
+        untaught: (hz: string) => !isTaught(hz),
+        stats: () => ({ qi: progression.qi, cash: cashRef.current, money: progression.money }),
+      },
       /** Side missions: list, start, answer, continue (headless checks). */
       missions: {
         list: () => MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id), at: engineRef.current?.spotXZ(m.startSpot) })),
@@ -2025,6 +2161,13 @@ export default function App() {
   // Side missions: the one whose start marker you are standing at (on foot, nothing else open).
   const offer = eng && unlocked.zou && !telemetry.isDriving && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && !missions.active ? missions.offerAt(telemetry, has) : null;
   offerRef.current = null;
+  foodRef.current = null;
+  // An "E Order" line for a food counter: the stall name and its signature dish.
+  const orderLine = (s: FoodStall, open: () => void) => {
+    const sig = signatureOf(s);
+    const d = sig ? LEX[sig.dish] : undefined;
+    return { key: 'E', verb: 'Order', hanzi: d?.hz ?? '', rest: d ? `· ${d.en} $${(sig.cents / 100).toFixed(2)}` : '', onClick: open };
+  };
   if (eng && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && unlocked.zou && progressionMode === 'speak-unlock') {
     const t = telemetry;
     const now = performance.now();
@@ -2057,11 +2200,18 @@ export default function App() {
         const start = () => startMissionRef.current(o.m.id);
         const b: Bubble = { id: `mission-${o.m.id}`, anchor: { x: o.at.x, y: o.m.startSpot.startsWith('car-') ? 2.0 : 2.7, z: o.at.z }, title: done ? 'Side mission · replay' : 'Side mission', accent: KEY_YELLOW, lines: [{ key: 'E', verb: done ? 'Replay' : 'Start', hanzi: o.m.cn, rest: `· ${o.m.title}`, onClick: start }] };
         let r: (() => void) | undefined;
+        let g: (() => void) | undefined;
         if (o.m.startSpot === 'stall-tiantian' && has('jifan')) {
           r = () => menuRef.current('stall-tiantian');
           b.lines.push({ key: 'R', verb: menuTaughtRef.current ? 'Order from the menu' : 'Read the menu', hanzi: '菜单', onClick: r });
+          // Any dish on the board, any time: G orders (E is the mission here).
+          const fs = foodById('stall-tiantian');
+          if (fs) {
+            g = () => void openFoodRef.current(fs);
+            b.lines.push({ ...orderLine(fs, g), key: 'G' });
+          }
         }
-        return { bubble: b, r };
+        return { bubble: b, r, g };
       };
       const carStart = Boolean(offer?.m.startSpot.startsWith('car-'));
       if (!carStart) ctx = missionCtx();
@@ -2069,6 +2219,23 @@ export default function App() {
       const spot = n ? eng.getSpotById(n.id) : undefined;
       // Landmarks ("Look at") are big and generic: they only prompt when nothing closer does (below).
       const generic = spot && (spot.kind === 'landmark' || spot.kind === 'prop');
+      // A food counter right in front of you (any Maxwell stall, any kopitiam). A story stall spot
+      // (Tian Tian, Fu Shun, the kopi stall) is wide: the counter you actually stand at wins.
+      const food = nearestFood();
+      const spotFood = n?.kind === 'stall' ? SPOT_FOOD[n.id] : undefined;
+      if (!ctx && food && food.s.id !== spotFood && closer(food.d)) {
+        const fs = food.s;
+        const open = () => void openFoodRef.current(fs);
+        const left = coolLeft(`food:${fs.id}`);
+        const kopi = fs.cuisine === 'kopitiam';
+        const b: Bubble = { id: `food-${fs.id}`, anchor: { x: fs.x - fs.nx * (kopi ? 0 : 1.0), y: kopi ? 3.4 : 2.6, z: fs.z - fs.nz * (kopi ? 0 : 1.0) }, title: fs.cn && fs.cn !== fs.en ? `${fs.cn} · ${fs.en}` : fs.en, accent: '#ffb347', lines: [] };
+        if (left > 0) b.muted = `不卖给你！ Won't serve you · ${left}s`;
+        else {
+          b.lines.push(orderLine(fs, open));
+          foodRef.current = fs;
+        }
+        ctx = { bubble: b };
+      }
       if (!ctx && n && spot && spot.kind !== 'vehicle' && !generic) {
         const p = eng.spotXZ(n.id);
         const anchor = p ? { x: p.x, y: n.kind === 'vehicle' ? 1.9 : 2.5, z: p.z } : null;
@@ -2085,7 +2252,12 @@ export default function App() {
           b.lines.push({ key: 'F', verb: has('che') ? 'Get in' : 'Learn', hanzi: '车', rest: who, onClick: open });
         } else if (n.kind === 'stall') {
           b.title = who;
-          b.lines.push(act ? { key: 'E', verb: 'Order', hanzi: act.hanzi, rest: '· new word', onClick: open } : { key: 'E', verb: 'Order food', onClick: open });
+          // A word to learn here first (鸡饭 at Tian Tian) keeps its teaching card; then E orders anything on the board.
+          const fs = act ? undefined : foodById(n.id);
+          if (fs) {
+            b.lines.push(orderLine(fs, () => void openFoodRef.current(fs)));
+            foodRef.current = fs;
+          } else b.lines.push(act ? { key: 'E', verb: 'Order', hanzi: act.hanzi, rest: '· new word', onClick: open } : { key: 'E', verb: 'Order food', onClick: open });
           if (has('jifan')) {
             r = () => menuRef.current(n.id);
             b.lines.push({ key: 'R', verb: menuTaughtRef.current ? 'Order from the menu' : 'Read the menu', hanzi: '菜单', onClick: r });
@@ -2195,7 +2367,8 @@ export default function App() {
     }
   }
   // A side-mission card is open: no world prompts behind or around it.
-  if (missions.modal) ctx = null;
+  if (missions.modal || orders.modal) ctx = null;
+  if (!ctx?.bubble.lines.some((l) => l.key === 'E' && l.verb === 'Order')) foodRef.current = null;
   ctxRef.current = ctx;
   // E starts the mission only when its prompt is the one showing.
   offerRef.current = offer && (ctx?.bubble.id === `mission-${offer.m.id}` || ctx?.bubble.lines.some((l) => l.key === 'E' && l.hanzi === offer.m.cn)) ? offer : null;
@@ -2238,6 +2411,7 @@ export default function App() {
   const masteredCount = VOCAB_LIST.filter((v) => mastery[v.id] === 'mastered').length;
   const fluencyStars = Math.min(5, Math.floor(learnedCount / 4));
   const streetCred = 50 + learnedCount * 25 + masteredCount * 40 + bonusMoney;
+  cashRef.current = streetCred;
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-black">
@@ -2261,7 +2435,7 @@ export default function App() {
         <>
         {/* CONTEXT PROMPT: pinned over whoever / whatever you can act on right now */}
         {ctx && <ContextBubble key={ctx.bubble.id} engine={engineRef.current} bubble={ctx.bubble} />}
-        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen || lessonOpen || missions.modal)} />
+        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen || lessonOpen || missions.modal || orders.modal)} />
         {progressionMode === 'speak-unlock' && !unlocked.zou && !quiz && !phoneOpen && (
           <IdleWordCard hanzi="走" pinyin="zǒu" english={VOCAB_MAP.zou.english} onListen={() => playMandarinPronunciation('走', 'zǒu')} onSpeak={() => handleBlockedRef.current('walk', true)} />
         )}
@@ -2335,7 +2509,7 @@ export default function App() {
               style={{ fontFamily: '"Oswald", sans-serif', animation: 'ow-pop 2.2s ease-out both' }}
             >
               <span className="text-[20px] font-bold" style={{ color: cashPop.amount < 0 ? '#ff6b6b' : '#9ff2b0' }}>
-                {cashPop.amount < 0 ? `-$${-cashPop.amount}` : `+$${cashPop.amount}`}
+                {(() => { const m = Math.abs(cashPop.amount); const t = Number.isInteger(Math.round(m * 100) / 100) ? String(Math.round(m)) : m.toFixed(2); return cashPop.amount < 0 ? `-$${t}` : `+$${t}`; })()}
               </span>
               {cashPop.amount > 0 && cashPop.streak >= 2 && <span className="text-[11px] font-bold tracking-wide text-[#ffd23f]">COMBO x{cashPop.streak}</span>}
             </div>
@@ -2344,7 +2518,7 @@ export default function App() {
             className="text-[17px] font-bold tracking-tight text-[#8fd39a] leading-none tabular-nums"
             style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
           >
-            ${streetCred.toLocaleString()}
+            ${streetCred.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(Math.round(streetCred * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })}
           </div>
         </div>
         <style>{'@keyframes ow-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.9) } 10% { opacity: 1; transform: none } 80% { opacity: 1 } 100% { opacity: 0; transform: translateY(-6px) } } @media (prefers-reduced-motion: reduce) { [style*="ow-pop"] { animation-duration: 1ms !important } }'}</style>
@@ -2379,9 +2553,10 @@ export default function App() {
       </div>
       <ViceHud />
       <BadgesPanel />
-      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal)} />
-      <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal)} />
-      <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction)} />
+      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal)} />
+      <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal)} />
+      <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal)} />
+      <OrderLayer cash={() => cashRef.current} />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME

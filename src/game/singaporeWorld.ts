@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bootMark } from './boot';
-import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall, MaxwellStallConfig } from './maxwellHall';
+import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from './maxwellHall';
+import { MAXWELL_HERO_STALLS } from './maxwellStalls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
 import { buildLtaBusStop } from './busStop';
@@ -894,116 +895,10 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     // ============================================================================
     // 5. EIGHT ULTRA-DETAILED 3D SINGAPORE HAWKER STALLS + WOK FIRES + HANGING DUCKS/CHICKENS!
     // ============================================================================
-    const stallConfigs = [
-      // LEFT BANK (lx = -12.6, facing +X into central concourse!)
-      {
-        side: -1 as const,
-        lz: 22.0,
-        unit: '#01-10',
-        cnTitle: '天天海南鸡饭',
-        enTitle: 'Tian Tian Hainanese Chicken Rice',
-        dishes: ['香滑白斩鸡饭 $5.00', '烧鸡腿饭 $6.00', '油菜蚝油 $4.00', '酸柑水 $2.00'],
-        bgHex: '#0284c7', // Iconic Tian Tian bright blue signboard!
-        accentHex: '#e0f2fe',
-        textHex: '#ffffff',
-        showcaseKind: 'poached_chicken' as const,
-        femaleCook: false,
-      },
-      {
-        side: -1 as const,
-        lz: 7.5,
-        unit: '#01-18',
-        cnTitle: '南洋传统老咖啡',
-        enTitle: 'Maxwell Nanyang Kopi & Kaya Toast',
-        dishes: ['南洋咖啡 Kopi $1.60', '拉茶 Teh Tarik $1.70', '咖椰牛油吐司 $2.60', '半生熟蛋 $1.80'],
-        bgHex: '#14532d',
-        accentHex: '#fef3c7',
-        textHex: '#fde68a',
-        showcaseKind: 'kopi_pots' as const,
-        femaleCook: true,
-      },
-      {
-        side: -1 as const,
-        lz: -8.5,
-        unit: '#01-07',
-        cnTitle: '真真广东粥品',
-        enTitle: 'Zhen Zhen Cantonese Porridge',
-        dishes: ['招牌鱼生粥 $4.50', '皮蛋瘦肉滑鸡粥 $4.50', '香脆油条 $1.50', '热中国茶 $1.50'],
-        bgHex: '#065f46',
-        accentHex: '#ecfdf5',
-        textHex: '#ffffff',
-        showcaseKind: 'porridge_pots' as const,
-        femaleCook: true,
-      },
-      {
-        side: -1 as const,
-        lz: -22.5,
-        unit: '#01-05',
-        cnTitle: '麦士威福州蛎饼',
-        enTitle: 'Maxwell Fuzhou Oyster Cake',
-        dishes: ['传统鲜蚝花生蛎饼 $3.00', '手工鲜虾五香饼 $3.00', '炸春卷 $2.00', '冰豆花水 $1.80'],
-        bgHex: '#9a3412',
-        accentHex: '#ffedd5',
-        textHex: '#fef08a',
-        showcaseKind: 'fritters' as const,
-        femaleCook: true,
-      },
-      // RIGHT BANK (lx = +12.6, facing -X into central concourse!)
-      {
-        side: 1 as const,
-        lz: 22.0,
-        unit: '#01-12',
-        cnTitle: '福顺广式烧腊面',
-        enTitle: 'Fu Shun Shao La Roast Duck & Noodle',
-        dishes: ['明炉脆皮烧鸭饭 $5.50', '蜜汁叉烧云吞面 $5.00', '脆皮烧肉双拼 $6.50', '老火例汤 $2.00'],
-        bgHex: '#991b1b',
-        accentHex: '#fef2f2',
-        textHex: '#fde047',
-        showcaseKind: 'roast_duck' as const,
-        femaleCook: false,
-      },
-      {
-        side: 1 as const,
-        lz: 7.5,
-        unit: '#01-22',
-        cnTitle: '滨海炒福建虾面·叻沙',
-        enTitle: 'Marina South Hokkien Mee & Laksa',
-        dishes: ['炭炒福建鲜虾面 $5.50', '浓汤鲜蛤椰浆叻沙 $5.00', '黑甜酱炒萝卜糕 $4.50', '鲜榨甘蔗水 $2.20'],
-        bgHex: '#c2410c',
-        accentHex: '#fff7ed',
-        textHex: '#ffffff',
-        showcaseKind: 'wok_noodles' as const,
-        femaleCook: false,
-      },
-      {
-        side: 1 as const,
-        lz: -8.5,
-        unit: '#01-28',
-        cnTitle: '兴兴鲜榨甘蔗·泰国椰子',
-        enTitle: 'Heng Heng Sugarcane & Fresh Coconut',
-        dishes: ['冰镇柠檬甘蔗汁 $2.20', '原粒泰国香水椰 $4.50', '清凉马蹄水 $1.80', '仙草豆奶 $2.00'],
-        bgHex: '#15803d',
-        accentHex: '#f0fdf4',
-        textHex: '#fef08a',
-        showcaseKind: 'coconuts' as const,
-        femaleCook: true,
-      },
-      {
-        side: 1 as const,
-        lz: -22.5,
-        unit: '#01-31',
-        cnTitle: '中国街传统五香贯肠',
-        enTitle: 'China Street Heritage Fritters',
-        dishes: ['手工灌肠拼盘 $6.00', '脆炸豆腐鱼饼 $4.50', '百年秘制甜辣酱 $0.50', '冰镇菊花茶 $1.80'],
-        bgHex: '#7f1d1d',
-        accentHex: '#fef3c7',
-        textHex: '#fde68a',
-        showcaseKind: 'fritters' as const,
-        femaleCook: false,
-      },
-    ];
+    // Names, units and menus of the eight named stalls live in maxwellStalls.ts (shared with ordering).
+    const stallConfigs = MAXWELL_HERO_STALLS;
 
-    buildMaxwellHall(mg, stallConfigs as MaxwellStallConfig[], {
+    buildMaxwellHall(mg, stallConfigs, {
       ceilingFans,
       nightLights,
       steamParticles,

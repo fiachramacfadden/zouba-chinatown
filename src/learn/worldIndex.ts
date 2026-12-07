@@ -3,8 +3,9 @@
 // is built; moving things (traffic, buses, police, parked spots, people) are read live from the
 // engine at scan time. The scanner (scanner.ts) asks this at 4 Hz, never per frame.
 import type * as THREE from 'three';
+import { maxwellFoodStalls } from '../food/stalls';
 import type { GameEngine } from '../game/GameEngine';
-import { CHINATOWN_SPOTS, gpsToLocalXZ, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, MAXWELL_ROT_Y, maxwellLocalToWorldXZ, nearestStreet } from '../game/chinatownGps';
+import { CHINATOWN_SPOTS, gpsToLocalXZ, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, nearestStreet } from '../game/chinatownGps';
 import { SHOP_SIGNS } from '../game/shophouses';
 import { SHOPS } from '../game/shopfrontArt';
 import { signFor } from '../game/learning';
@@ -12,7 +13,7 @@ import { loadSurveyTrees } from '../game/surveyTrees';
 import { gameHour } from '../game/progression';
 import { streetEntryId } from './lexicon';
 import {
-  busStopSubject, busSubject, crossingSubject, landmarkSubject, MAXWELL_STALLS, mrtSubject, personSubject, shopSubject, signalSubject,
+  busStopSubject, busSubject, foodStallSubject, crossingSubject, landmarkSubject, MAXWELL_STALLS, mrtSubject, personSubject, shopSubject, signalSubject,
   signIsLearnable, signSubject, stallSubject, taxiStandSubject, treeSubject, vehicleSubject, type InspectSubject, type LearnKind,
 } from './registry';
 
@@ -144,11 +145,15 @@ export function buildStaticIndex(engine: GameEngine): Promise<void> {
       }));
     });
     // Maxwell hawker stalls (real menus) and the hall itself.
-    for (const st of MAXWELL_STALLS) {
-      // The stall front (|lx| = 11.5) faces the centre aisle.
-      const p = maxwellLocalToWorldXZ(st.side * 12.2, st.lz);
-      const c = Math.cos(MAXWELL_ROT_Y), sn = Math.sin(MAXWELL_ROT_Y);
-      put(lazy({ key: `stall-${st.id}`, kind: 'stall', x: p.x, y: 2.5, z: p.z, near: 4.5, nx: -st.side * c, nz: st.side * sn }, () => stallSubject(st)));
+    // Every open stall gets a label over its counter: the stall's name and its signature dish. The
+    // eight hero stalls keep their curated words (registry MAXWELL_STALLS).
+    for (const fs of maxwellFoodStalls()) {
+      const hero = MAXWELL_STALLS.find((h) => h.id === fs.id);
+      // fs.x/z is where you stand; the label sits over the counter top, 1.7 m behind (as before)
+      put(lazy({ key: `stall-${fs.id}`, kind: 'stall', x: fs.x - fs.nx * 1.7, y: 2.5, z: fs.z - fs.nz * 1.7, near: 4.5, nx: fs.nx, nz: fs.nz }, () => {
+        const sub = hero ? stallSubject(hero) : foodStallSubject(fs);
+        return hero ? { ...sub, kicker: `Hawker stall · ${fs.en}` } : sub;
+      }));
     }
     put(lazy({ key: 'landmark-maxwell', kind: 'landmark', x: MAXWELL_CENTER_X, y: 7, z: MAXWELL_CENTER_Z, near: 22 }, () => landmarkSubject('maxwell', 'landmark-maxwell')));
     for (const sp of CHINATOWN_SPOTS) {

@@ -58,8 +58,11 @@ function leadFor(s: InspectSubject) {
       return 'Greet them';
     case 'sign':
       return s.phraseIds[0]?.startsWith('st-') ? 'This street is' : 'This sign means';
-    case 'stall':
-      return 'This stall sells';
+    case 'stall': {
+      // "Tian Tian Hainanese Chicken Rice · signature dish"
+      const name = s.kicker.split(' · ').slice(1).join(' · ');
+      return name ? `${name} · signature dish` : 'This stall sells';
+    }
     case 'landmark':
     case 'mrt':
       return 'This is';

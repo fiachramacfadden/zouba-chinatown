@@ -56,6 +56,34 @@ import('node:fs').then(() => undefined);
   console.log(`mission lines checked ${n}`);
 }
 
+// Hawker ordering (src/food): fixed hawker lines, every order phrase, every spoken price on every board.
+{
+  const { ORDER_LINES } = await import('../src/food/order');
+  const { maxwellFoodStalls, kopitiamMenu } = await import('../src/food/stalls');
+  const { orderPhrase, priceSay, numMw, hereLine, qtyLine, totalLine } = await import('../src/food/asks');
+  const { dishMw } = await import('../src/food/dishes');
+  let n = 0;
+  for (const [hz, py] of ORDER_LINES) (n++, checkLine(`order line "${hz}"`, hz, py, false));
+  const items = [...maxwellFoodStalls().flatMap((s) => s.menu), ...kopitiamMenu().menu];
+  for (const it of items) {
+    const d = LEX[it.dish];
+    if (!d) { bad('food', `menu dish ${it.dish} missing`); continue; }
+    for (let q = 1; q <= 3; q++) {
+      const o = orderPhrase(d.id, q);
+      checkLine(`order "${o.hz}"`, o.hz, o.py, true);
+      const p = priceSay(it.cents * q);
+      checkLine(`price "${p.hz}"`, p.hz, p.py, true);
+      const t = totalLine(it.cents * q, 'x');
+      checkLine(`total "${t.hz}"`, t.hz, t.py, false);
+      const m = numMw(q, dishMw(d));
+      checkLine(`count "${m.hz}"`, m.hz, m.py, true);
+    }
+    for (const l of [hereLine(d, 'x'), qtyLine(d, 'x')]) checkLine(`hawker "${l.hz}"`, l.hz, l.py, false);
+    n += 12;
+  }
+  console.log(`ordering lines checked ${n} (${items.length} menu items)`);
+}
+
 const byCat: Record<string, number> = {};
 LEXICON.forEach((e) => (byCat[e.cat] = (byCat[e.cat] ?? 0) + 1));
 const chars = new Set(LEXICON.flatMap((e) => hanOf(e.hz)));

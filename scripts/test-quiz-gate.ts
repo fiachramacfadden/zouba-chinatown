@@ -11,6 +11,10 @@ import { canSpeakTest, quizTargets } from '../src/learn/gate';
 import { isTaught, quizAllowed, quizMissing } from '../src/learn/taught';
 import { LEX, LEXICON } from '../src/learn/lexicon';
 import { MISSIONS } from '../src/missions/content';
+import { maxwellFoodStalls, kopitiamStall, type FoodStall } from '../src/food/stalls';
+import { hereAsk, hereTeachIds, orderAsk, orderPhrase, orderTeachIds, payAsk, payTeachIds, priceSay, qtyAsk, qtyTeachIds } from '../src/food/asks';
+import { dishMw } from '../src/food/dishes';
+import { hanOf } from '../src/learn/pinyin';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => {
@@ -121,6 +125,68 @@ console.log(`mission options checked ${missionOptions} (all taught)`);
 // Speaking in a mission is only offered for taught words.
 phrasebook.reset();
 for (const m of MISSIONS) for (const q of m.asks()) check(!canSpeakTest(q.options[q.correctIndex].hanzi, isTaught), `mission ${m.id} ${q.id}: speaking offered before teaching`);
+
+
+// 7. Hawker ordering (src/food): every stall in the world, every dish on its board, every step.
+//    Nothing taught: the order, here/takeaway, how-many and pay asks are all refused (the flow shows
+//    the teach cards instead). After exactly the teach cards the flow shows, every ask opens and
+//    every option, right or wrong, is made only of taught words. Measure words are checked too.
+{
+  const stalls: FoodStall[] = [...maxwellFoodStalls(), kopitiamStall(0, { x: 0, z: 0, nx: 1, nz: 0 }, { cn: '咖啡店', en: 'Kopitiam' })];
+  const optionTaught = (o: { hanzi: string; pinyin: string }) => {
+    const h = hanOf(o.hanzi).join('') || hanOf(o.pinyin).join('');
+    return !h || isTaught(h);
+  };
+  let dishes = 0;
+  let foodAsks = 0;
+  let foodOptions = 0;
+  check(stalls.length >= 60, `only ${stalls.length} food stalls found in Maxwell`);
+  for (const st of stalls) {
+    check(st.menu.length > 0, `stall ${st.id} ${st.en}: empty menu`);
+    check(st.unmapped.length === 0, `stall ${st.id} ${st.en}: board items that cannot be ordered: ${st.unmapped.join(', ')}`);
+    for (const it of st.menu) {
+      dishes++;
+      const d = LEX[it.dish];
+      check(Boolean(d), `stall ${st.id}: dish ${it.dish} is not in the lexicon`);
+      if (!d) continue;
+      check(Boolean(d.mw && LEX[d.mw]), `dish ${d.id} ${d.hz}: no measure word`);
+      check(it.cents > 0 && it.cents % 10 === 0, `stall ${st.id} ${d.hz}: price ${it.cents} is not a whole number of ten cents`);
+      // the spoken order really uses the dish's measure word
+      check(orderPhrase(d.id).hz.includes(`一${dishMw(d).hz}${d.hz}`), `order phrase for ${d.hz} lacks its measure word`);
+      for (let q = 1; q <= 3; q++) check(priceSay(it.cents * q).hz.length > 0, `no spoken price for ${it.cents * q}`);
+      // (a) nothing taught: nothing can be asked
+      phrasebook.reset();
+      const who = 'Auntie';
+      const asksNone = [orderAsk(st, d.id, isTaught), hereAsk(d.id, who), qtyAsk(d.id, who), payAsk(it.cents, who, isTaught)];
+      for (const a of asksNone) if (a) check(!quizAllowed(a), `${st.id} ${d.hz} ${a.id}: allowed with nothing taught`);
+      check(!orderAsk(st, d.id, isTaught), `${st.id} ${d.hz}: an order ask was built before anything was taught`);
+      // (b) teach exactly what the flow's teach cards teach, then every step opens with taught options only
+      for (const id of [...orderTeachIds(d.id), ...hereTeachIds(d), ...qtyTeachIds(d)]) phrasebook.markSeen(id);
+      for (let q = 1; q <= 3; q++) for (const id of payTeachIds(it.cents * q)) phrasebook.markSeen(id);
+      for (let r = 0; r < 3; r++) {
+        const steps = [orderAsk(st, d.id, isTaught, r + 1), hereAsk(d.id, who, r + 1), qtyAsk(d.id, who, r + 1), ...[1, 2, 3].map((q) => payAsk(it.cents * q, who, isTaught, r + 1))];
+        check(Boolean(steps[0]), `${st.id} ${d.hz}: no order ask after the order teach card`);
+        for (const a of steps) {
+          if (!a) continue;
+          foodAsks++;
+          check(quizAllowed(a), `${st.id} ${d.hz} ${a.id}: refused after its teach card (${quizMissing(a).join(',')})`);
+          check(a.options.length >= 2, `${st.id} ${d.hz} ${a.id}: fewer than two options`);
+          check(new Set(a.options.map((o) => o.hanzi)).size === a.options.length, `${st.id} ${d.hz} ${a.id}: duplicate options`);
+          for (const o of a.options) {
+            foodOptions++;
+            check(optionTaught(o), `${st.id} ${d.hz} ${a.id}: option "${o.hanzi}" uses an untaught word`);
+          }
+        }
+      }
+      // (c) and with only the order card taught, the later steps are still refused (each step teaches first)
+      phrasebook.reset();
+      for (const id of orderTeachIds(d.id)) phrasebook.markSeen(id);
+      const ha = hereAsk(d.id, who);
+      check(!quizAllowed(ha) || hereTeachIds(d).every((id) => phrasebook.word(id)), `${st.id} ${d.hz}: here/takeaway asked before its teach card`);
+    }
+  }
+  console.log(`food stalls ${stalls.length} · dishes on boards ${dishes} · ordering asks checked ${foodAsks} · options checked ${foodOptions} (all taught)`);
+}
 
 console.log(`side missions ${MISSIONS.length} · mission asks checked ${missionAsks}`);
 console.log(`quiz generators ${gens.length} · variants checked ${generated} · lexicon words ${LEXICON.length} · taught-then-opened ${opened}`);
