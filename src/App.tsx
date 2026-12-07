@@ -33,8 +33,8 @@ import { IdleWordCard } from './components/HeadCard';
 import { SHOP_SIGNS } from './game/shophouses';
 import { SHOPS } from './game/shopfrontArt';
 import {
-  CROWD_LAUGH, DIRECTIONS, Direction, haggleCost, haggleQuiz, listenQuiz, MENU_ITEMS, menuQuiz, OVERHEARD, Overheard,
-  RELATIVE_CALL, signFor, signQuiz, SNUB_LINES, STALL_REFUSE, TONE_PAIRS, toneQuiz, WRONG_DISHES,
+  DIRECTIONS, Direction, haggleCost, haggleQuiz, listenQuiz, MENU_ITEMS, menuQuiz, OVERHEARD, Overheard,
+  signFor, signQuiz, SNUB_LINES, STALL_REFUSE, TONE_PAIRS, toneQuiz, WRONG_DISHES,
 } from './game/learning';
 
 const STORAGE_KEY = 'zouba_mastery_v3';
@@ -607,17 +607,11 @@ export default function App() {
     (o.cool ?? []).forEach((k) => cool(k, o.coolMs ?? 60000));
     if (o.snub !== undefined) engine?.learnReact(o.snub, 'snub', 4000);
     if (o.after) setTimeout(o.after, 1500);
-    if (lvl === 2) {
-      // Public shame: people nearby turn and laugh.
-      const names = engine?.learnCrowdLaugh(16, 3) ?? [];
-      const l = CROWD_LAUGH[Math.floor(Math.random() * CROWD_LAUGH.length)];
-      setTimeout(() => gameEvents.emit({ type: 'taunt', speaker: names[0] ?? 'Passer-by', ...l }), o.after ? 3100 : 1700);
-    } else if (lvl >= 3) {
-      const l = RELATIVE_CALL[Math.floor(Math.random() * RELATIVE_CALL.length)];
-      engine?.learnCrowdLaugh(16, 4);
+    // A run of misses gets help, not public shame or the police: laughter and wanted stars for
+    // wrong answers make players stop guessing, which is exactly what a learner needs to do.
+    if (lvl === 3) {
       setTimeout(() => {
-        gameEvents.emit({ type: 'taunt', ...l });
-        gameEvents.emit({ type: 'notify', title: `${lvl} fails in a row · wanted ★`, body: 'Word is spreading about your Mandarin. Get one right to break the streak (press B for your badges).', hanzi: '丢脸' });
+        gameEvents.emit({ type: 'notify', title: 'Tricky run · 没关系', body: 'Wrong answers cost nothing extra. Press J to review the words you have seen, or Q on anything nearby to see it again.', hanzi: '加油' });
       }, o.after ? 3100 : 1700);
     }
     return lvl;
