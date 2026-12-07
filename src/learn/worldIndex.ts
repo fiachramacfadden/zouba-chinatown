@@ -223,7 +223,7 @@ export function dynamicNear(engine: GameEngine, x: number, z: number, r: number,
   const hour = gameHour();
   w.people.forEach((p, i) => {
     const o = p.obj;
-    if (!o.visible || p.kind === 'cook' || !near(o)) return;
+    if (!o.visible || p.kind === 'cook' || !near(o) || w.isDown(p)) return;
     const key = `person-${i}`;
     const arch = o.userData.learnArchetype as string | undefined;
     out.push({ key, kind: 'person', x: o.position.x, y: o.position.y + 2.2, z: o.position.z, near: 3.2, live: livePos(o, 2.2), make: () => personSubject(key, p.name, arch, p.female, hour) });
