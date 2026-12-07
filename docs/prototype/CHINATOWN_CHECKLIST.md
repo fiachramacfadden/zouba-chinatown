@@ -29,6 +29,10 @@ Status key:
 | M3 | Get into ANY vehicle, including buses | live | |
 | M4 | Door animation not glitchy; you're seen pulling the driver out, and he's angry | live | |
 | M5 | Ride the bus: board, walk the aisle, sit; or pull the driver out and drive | live | |
+| M7 | Bus interior more realistic and less glitchy | building | am-businside, matched to real SG bus photos |
+| M8 | Car-on-car crashes badass and realistic (GTA-style) | building | am-crash: crumple, glass, smoke, angry drivers |
+| M9 | In-car music: classic Chinese, karaoke | building | am-radio; commercial-safe only (public-domain or original arrangements); karaoke lyrics only when stopped |
+| M10 | Police look like real Singapore Police Force | building | am-police: uniform, kit, patrol cars |
 | M6 | The app loads much faster and runs smoother | building | SMOOTH, TILES, SLOWLINK |
 
 ## Places and things to do
