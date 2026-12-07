@@ -7,7 +7,10 @@ import { TOUR } from '../../lessons/tour';
 import { ERRANDS } from '../../lessons/errands';
 import { TEACHER } from '../../lessons/teacher';
 import { phrasebook } from '../../learn/phrasebook';
-import { TeacherAvatar } from './LessonsLayer';
+import { TeacherAvatar, SubLine } from './LessonsLayer';
+import { STORIES, type Story } from '../../lessons/stories';
+import { idsInText } from '../../lessons/runner';
+import { playMandarinPronunciation } from '../../services/geminiClient';
 
 /*
  * 黄老师 in your phone: a lesson about what you are doing now, the next lesson in the course, the
@@ -18,7 +21,7 @@ import { TeacherAvatar } from './LessonsLayer';
 const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
 const ACCENT = '#7fd1a8';
 
-type Tab = 'chat' | 'course' | 'settings';
+type Tab = 'chat' | 'read' | 'course' | 'settings';
 
 const Row: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; onClick?: () => void; right?: React.ReactNode; id?: string; tone?: 'primary' | 'plain' }> = ({ title, sub, onClick, right, id, tone = 'plain' }) => (
   <button
@@ -41,6 +44,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   useSyncExternalStore((f) => lessonStore.subscribe(f) as unknown as () => void, () => lessonStore.version());
   const [tab, setTab] = useState<Tab>('chat');
   const [note, setNote] = useState<string | null>(null);
+  const [story, setStory] = useState<Story | null>(null);
   const go = (r: true | string) => {
     if (r === true) onClose();
     else setNote(r === 'busy' ? 'Finish what you are doing first (or stop it below).' : r === 'driving' ? "You're driving: she'll text you when you've parked." : r);
@@ -62,9 +66,9 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         </div>
       </div>
       <div className="flex px-2 pt-1.5 gap-1">
-        {(['chat', 'course', 'settings'] as Tab[]).map((t) => (
+        {(['chat', 'read', 'course', 'settings'] as Tab[]).map((t) => (
           <button key={t} onClick={() => setTab(t)} className="flex-1 text-[10.5px] font-bold py-1 rounded-lg cursor-pointer" style={{ background: tab === t ? 'rgba(255,255,255,0.12)' : 'transparent', color: tab === t ? 'white' : 'rgba(255,255,255,0.5)' }}>
-            {t === 'chat' ? '老师 Lessons' : t === 'course' ? '课程 Course' : '设置 Settings'}
+            {t === 'chat' ? '老师 Lessons' : t === 'read' ? '读 Read' : t === 'course' ? '课程 Course' : '设置 Settings'}
           </button>
         ))}
       </div>
@@ -80,7 +84,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                   <Row id="teacher-now" tone="primary" title={`Lesson about what I'm doing now`} sub={`${now.lesson.cn} ${now.lesson.title} · ${now.why === 'here' ? 'right where you are' : now.why === 'first' ? `first, so "${now.for?.title ?? ''}" makes sense` : now.why === 'next' ? 'next in the course' : 'a refresher'}`} onClick={() => go(lessons.startLesson(now.lesson.id))} />
                 )}
                 {next && next.id !== now?.lesson.id && <Row title={`Next in the course: ${next.cn}`} sub={next.title} onClick={() => go(lessons.startLesson(next.id))} />}
-                <Row title={`Walking tour · ${TOUR.cn}`} sub={st.tourStop ? `Carry on from stop ${st.tourStop + 1} of ${TOUR.stops.length}` : `${TOUR.stops.length} stops, Maxwell to Jamae Mosque · ${TOUR.title}`} onClick={() => go(lessons.startTour())} />
+                <Row id="teacher-tour" title={`Walking tour · ${TOUR.cn}`} sub={st.tourStop ? `Carry on from stop ${st.tourStop + 1} of ${TOUR.stops.length}` : `${TOUR.stops.length} stops, Pagoda Street to Maxwell · ${TOUR.title}`} onClick={() => go(lessons.startTour())} />
                 <div className="pt-1 text-[9.5px] uppercase tracking-wider text-white/40">Errands</div>
                 {open.length ? (
                   open.slice(0, 3).map((e) => <Row key={e.id} title={`${e.fromCn} ${e.from}: ${e.msg.hz}`} sub={e.msg.en} onClick={() => go(lessons.startErrand(e.id))} />)
@@ -103,6 +107,27 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               </div>
             ))}
             {!lessons.inbox.length && <div className="text-[10px] text-white/45 px-1">"{TEACHER.bio}"</div>}
+          </>
+        )}
+        {tab === 'read' && !story && (
+          <>
+            <div className="text-[10px] text-white/60 px-0.5 leading-snug">Short stories made of words you have learned. Read along, tap a line to hear it. Re-reading the easy ones is how reading gets fast.</div>
+            {STORIES.map((s) => {
+              const open = lessonStore.isDone(s.after);
+              return <Row key={s.id} id={`story-${s.id}`} title={<span className="font-cn">{s.cn} <span className="font-sans text-white/60 font-normal">· {s.title}</span></span>} sub={open ? `${s.lines.length} lines · ${s.py}` : `After the lesson ${LESSON_BY_ID[s.after]?.cn ?? ''} ${LESSON_BY_ID[s.after]?.title ?? ''}`} onClick={open ? () => { setStory(s); lessonStore.encounter(s.uses); s.lines.forEach((l) => lessonStore.encounter(idsInText(l.hz))); } : undefined} />;
+            })}
+          </>
+        )}
+        {tab === 'read' && story && (
+          <>
+            <button onClick={() => setStory(null)} className="text-[10.5px] cursor-pointer" style={{ color: ACCENT }}>← All stories</button>
+            <div className="font-cn text-[16px] text-white">{story.cn}</div>
+            <div className="text-[10px] text-white/55 -mt-1">{story.py} · {story.title}</div>
+            {story.lines.map((l, i) => (
+              <button key={i} className="block w-full text-left rounded-lg px-2 py-1 cursor-pointer hover:bg-white/5" onClick={() => void playMandarinPronunciation(l.hz, l.py)?.catch?.(() => undefined)}>
+                <SubLine l={l} mode={lessonStore.settings.subs === 'off' ? 'hz' : lessonStore.settings.subs} size={15} />
+              </button>
+            ))}
           </>
         )}
         {tab === 'course' && (

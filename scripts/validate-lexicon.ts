@@ -64,6 +64,7 @@ import('node:fs').then(() => undefined);
   const { ERRANDS } = await import('../src/lessons/errands');
   const { OVERHEARD, RADIO } = await import('../src/lessons/listening');
   const { REVIEW_MOMENTS } = await import('../src/lessons/review');
+  const { STORIES } = await import('../src/lessons/stories');
   type Ln = { hz: string; py: string };
   const lines: [string, Ln][] = [];
   const opts = (where: string, qs: { options: { hanzi: string; pinyin: string }[]; line?: Ln; replies?: Record<number, Ln> }[]) => {
@@ -97,7 +98,8 @@ import('node:fs').then(() => undefined);
     if (e.then) beatLines(e.then, `errand ${e.id}`);
     for (const id of [...e.uses, ...(e.teach ?? [])]) if (!LEX[id]) bad(`errand ${e.id}`, `word "${id}" not in the lexicon`);
   }
-  for (const seg of [...OVERHEARD, ...RADIO]) {
+  for (const st of STORIES) lines.push([`story ${st.id} title`, { hz: st.cn, py: st.py }]);
+  for (const seg of [...OVERHEARD, ...RADIO, ...STORIES]) {
     seg.lines.forEach((x) => lines.push([`listening ${seg.id}`, x]));
     for (const id of seg.uses) if (!LEX[id]) bad(`listening ${seg.id}`, `word "${id}" not in the lexicon`);
   }

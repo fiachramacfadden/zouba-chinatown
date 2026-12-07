@@ -11,6 +11,7 @@ import { TOUR } from '../src/lessons/tour';
 import { ERRANDS } from '../src/lessons/errands';
 import { OVERHEARD, RADIO } from '../src/lessons/listening';
 import { REVIEW_MOMENTS } from '../src/lessons/review';
+import { STORIES } from '../src/lessons/stories';
 import { MISSIONS } from '../src/missions/content';
 import type { Ask, Line, Task } from '../src/lessons/types';
 
@@ -47,6 +48,7 @@ for (const s of TOUR.stops) add(`tour:${s.id}`, 'tour', [...s.story.map((x) => x
 for (const e of ERRANDS) add(`errand:${e.id}`, 'errand', [e.msg.hz, taskText(e.task), e.then ? taskText(e.then) : '', e.done.hz].join(' '), [...e.uses, ...(e.teach ?? [])]);
 for (const o of OVERHEARD) add(`overheard:${o.id}`, 'overheard', o.lines.map((x: Line) => x.hz).join(' '), o.uses);
 for (const r of RADIO) add(`radio:${r.id}`, 'radio', r.lines.map((x: Line) => x.hz).join(' '), r.uses);
+for (const st of STORIES) add(`story:${st.id}`, 'story', st.lines.map((x) => x.hz).join(' '), st.uses);
 for (const m of REVIEW_MOMENTS) add(`review:${m.id}`, 'review', [...m.lines.map((x) => x.hz), ...m.asks().map(askText)].join(' '), m.reviews);
 for (const m of MISSIONS) add(`mission:${m.id}`, 'mission', m.asks().map((q) => askText(q as Ask)).join(' '), [...m.teach, ...m.needs]);
 
@@ -88,13 +90,18 @@ for (const e of ERRANDS) {
   sec.fluency += 30; // known words, real purpose, a little time pressure (someone is waiting)
 }
 for (const o of [...OVERHEARD, ...RADIO]) sec.input += o.lines.length * 6 * 2;
+// stories: read once as input, then re-read (known material, own pace) as fluency practice
+for (const st of STORIES) {
+  sec.input += st.lines.length * 10;
+  sec.fluency += st.lines.length * 6;
+}
 for (const m of REVIEW_MOMENTS) sec.fluency += m.asks().length * 10 * 3;
 const total = Object.values(sec).reduce((a, b) => a + b, 0);
 const pct = (k: keyof typeof sec) => Math.round((sec[k] / total) * 100);
 
 const md = process.argv.includes('--md');
 const log = (...a: unknown[]) => console.log(...a);
-log(`activities ${acts.length} (lessons ${LESSONS.length}, tour stops ${TOUR.stops.length}, errands ${ERRANDS.length}, overheard ${OVERHEARD.length}, radio ${RADIO.length}, review moments ${REVIEW_MOMENTS.length}, missions ${MISSIONS.length})`);
+log(`activities ${acts.length} (lessons ${LESSONS.length}, tour stops ${TOUR.stops.length}, errands ${ERRANDS.length}, overheard ${OVERHEARD.length}, radio ${RADIO.length}, review moments ${REVIEW_MOMENTS.length}, stories ${STORIES.length}, missions ${MISSIONS.length})`);
 log(`core words ${rows.length} · with 8+ encounter opportunities ${ge8} (${Math.round((ge8 / rows.length) * 100)}%) · median ${median} · under 4: ${lt4.length}`);
 log(`HSK 1 (150): taught as a word ${inCourse.length} · inside a taught chunk ${inChunk.length} · world lexicon only ${inLex.length} · not anywhere ${missing.length}`);
 log(`four strands (est. ${Math.round(total / 60)} min): input ${pct('input')}% · output ${pct('output')}% · language-focused ${pct('focus')}% · fluency ${pct('fluency')}%`);

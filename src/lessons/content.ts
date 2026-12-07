@@ -115,7 +115,7 @@ const greetings: LessonDef = {
     title: 'Two 3rd tones in a row',
     body: '你好 is written nǐ hǎo but said ní hǎo: when two 3rd tones meet, the first one rises. You will hear it in 可以 and 我很好 too. In Singapore the second 谢 of 谢谢 often keeps its full falling tone, where Beijing makes it light.',
     examples: [['你好', 'nǐ hǎo', 'said ní hǎo'], ['可以', 'kě yǐ', 'said ké yǐ']],
-    words: ['haode', 'hao'],
+    words: ['haode', 'hao', 'huanying'],
   },
   checks: () => [
     mk('g-c1', '你好 · Check', '黄老师 says 谢谢. You answer:', O.bukeqi, [O.zaijian, O.nihao], { tests: ['不客气'], hint: '不客气 bú kè qi is the reply to 谢谢.', line: L(T, '谢谢！', 'xiè xie!', 'Thank you!', false) }),
@@ -601,7 +601,7 @@ const smalltalk: LessonDef = {
   title: 'Small talk with an auntie',
   cando: 'Greet like a local (早, 吃饭了吗), talk about the heat, and say what you like.',
   ctx: ['maxwell', 'street', 'kopi', 'start'],
-  after: ['greetings', 'temple'],
+  after: ['temple', 'kopi'],
   intro: "Here's a secret: Singaporeans don't ask 'how are you'. They ask if you've eaten. Let's chat like a neighbour.",
   model: [
     L('Auntie Ling', '早！吃饭了吗？', 'zǎo! chī fàn le ma?', 'Morning! Eaten yet?'),

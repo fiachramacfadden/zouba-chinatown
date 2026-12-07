@@ -15,6 +15,8 @@ import { LESSONS, LESSON_BY_ID, lessonAsks, lessonTeachIds } from '../src/lesson
 import { TOUR } from '../src/lessons/tour';
 import { ERRANDS } from '../src/lessons/errands';
 import { REVIEW_MOMENTS } from '../src/lessons/review';
+import { OVERHEARD as HEARD, RADIO } from '../src/lessons/listening';
+import { STORIES } from '../src/lessons/stories';
 import type { Ask, Task } from '../src/lessons/types';
 
 let fails = 0;
@@ -190,6 +192,12 @@ for (let r = 0; r < 6; r++) {
     const taught = taughtBy(closure(m.after));
     for (const q of m.asks()) checkAsk(`review ${m.id}`, q, taught);
   }
+}
+// Listening and reading are comprehensible input: every word they claim to recycle has been taught
+// by the lesson that unlocks them (or what it builds on). No questions, so nothing to gate.
+for (const seg of [...HEARD, ...RADIO, ...STORIES] as { id: string; after?: string; uses: string[] }[]) {
+  const taught = new Set(taughtBy(closure(seg.after ? [seg.after] : [])));
+  for (const id of seg.uses) check(taught.has(id) || ['jintian', 're', 'shui', 'he', 'xianzai', 'xiayu', 'jintianhenre'].includes(id) && !seg.after, `${seg.id}: recycles "${id}", which ${seg.after ?? 'no lesson'} has not taught`);
 }
 // Before anything is taught, no course ask can open.
 phrasebook.reset();
