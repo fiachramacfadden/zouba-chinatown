@@ -1014,6 +1014,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     .then(async (data: ChinatownOsmData) => {
       // street fronts moved onto the real building lines (buildingLines.ts) before any layer uses them
       correctBuildingLines(data.buildings);
+      // Amoy Street Food Centre is a two-storey hawker centre (the 红乐 storyline's meeting place); the
+      // OSM extract carries a neighbouring tower's 207 m height on its footprint.
+      for (const b of data.buildings as { n?: string; h: number; s: string }[]) if (b.n === 'Amoy Street Food Centre' && b.h > 40) Object.assign(b, { h: 11, s: 'midrise' });
       // carriageways re-centred and re-widened onto the LTA kerb lines (kerbFit.ts), before the tile
       // mask, kerbs, paint, trees and bus stops are laid from them
       const kerbs = await ltaKerbs;
