@@ -126,6 +126,23 @@ export class EntryDirector {
     return rig;
   }
 
+  /** A front door on either side (crash damage hangs it): -1 the driver's (shared with entry), +1 the left. */
+  sideDoorFor(g: THREE.Object3D, side: -1 | 1): DoorRig | null {
+    if (side === -1) return this.doorFor(g);
+    if (g.userData.zbDoorRigL !== undefined) return g.userData.zbDoorRigL as DoorRig | null;
+    const spec = this.doorSpec(g);
+    let rig: DoorRig | null = null;
+    try {
+      rig = spec ? splitDoor(g, { ...spec, side: 1 }, this.host.lodNear(g)) : null;
+    } catch (err) {
+      console.warn('door split failed', err);
+      rig = null;
+    }
+    if (rig) this.host.lodNear(g)?.push(...rig.meshes);
+    g.userData.zbDoorRigL = rig;
+    return rig;
+  }
+
   private doorSpec(g: THREE.Object3D): DoorSpec | null {
     const info = g.userData.zbDoorInfo as { halfW: number; y0: number; y1: number; roof: number } | undefined;
     const span = this.host.doorSpan(g);

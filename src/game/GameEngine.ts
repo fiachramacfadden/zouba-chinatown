@@ -39,7 +39,7 @@ import { releaseFollower, startFollower, updateFollower, type FollowState } from
 import { Crowd, ShovePose } from './body/crowd';
 import type { CarBox, RagdollWorld } from './body/ragdoll';
 import { buildSedan, fleetEntry, setCarLamps, sgPlate } from './sedan';
-import { driverDoorSpan as modelDoorSpan } from './carModels';
+import { driverDoorSpan as modelDoorSpan, getBodyMaterial, glassMaterial } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
@@ -49,13 +49,15 @@ import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
 import { OTHER_MASS, type Impact, type SolidKind } from './drive/carPhysics';
-import { VehicleKnock } from './drive/vehicleKnock';
+import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnock';
+import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamage';
+import { CrashFx } from './drive/crashFx';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
 import { EntryDirector } from './vehicles/entry';
-import { JackedDrivers } from './vehicles/jackedDriver';
+import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
 import { createParkedVehicle } from './vehicles';
@@ -231,6 +233,16 @@ interface AmbientTrafficVehicle {
   /** performance.now() since when it has been held up by someone lying in the road. */
   bodyWait?: number;
   side?: number;
+  /** Crashed into: stopped until then; floors it away until then; its driver is out of the car. */
+  holdUntil?: number;
+  fleeUntil?: number;
+  driverOut?: boolean;
+  /** Left in the road (driver ran off, burnt out) since then: towed away once the player is far off. */
+  abandonedAt?: number;
+  crashT?: number;
+  /** The driver gets out at this time, to react this way. */
+  outAt?: number;
+  outReact?: Reaction;
 }
 
 /** Signal-controlled vehicle state shared by cars and buses. */
@@ -1921,6 +1933,8 @@ export class GameEngine {
       while (!(this.loadMarks.people && this.loadMarks.cars)) await new Promise((r) => setTimeout(r, 50));
       // The first police car (livery bake + programs) behind the title, not at the first chase.
       this.chaos.prewarm();
+      // Crash damage variants of the car paint and glass (dents, smashed lamps, cracked windows).
+      this.crash.prewarm(this.scene, getBodyMaterial('sedan', 'private', '#c8ccd2'), glassMaterial());
       // People and cars: their programs gate the title, their textures do not (whatever the start
       // view shows is uploaded by drawing it; the rest follows behind the title).
       (await this.warmPass()).uploads.catch(() => {});
@@ -2841,7 +2855,7 @@ export class GameEngine {
       this.lastDriverAssign = nowMs;
       const cp = this.camera.position;
       const near = this.trafficVehicles
-        .filter((tv) => !tv.driver?.dedicated && Math.hypot(tv.group.position.x - cp.x, tv.group.position.z - cp.z) < DRIVER_DIST)
+        .filter((tv) => !tv.driver?.dedicated && !tv.driverOut && Math.hypot(tv.group.position.x - cp.x, tv.group.position.z - cp.z) < DRIVER_DIST)
         .sort((a, b) => Math.hypot(a.group.position.x - cp.x, a.group.position.z - cp.z) - Math.hypot(b.group.position.x - cp.x, b.group.position.z - cp.z))
         .slice(0, this.driverPool.length);
       for (const d of this.driverPool) if (d.car && !near.includes(d.car)) this.detachDriver(d);
@@ -3447,6 +3461,22 @@ export class GameEngine {
   }
 
   private createVehicleSystems() {
+    this.crashFx = new CrashFx(this.scene, (x, z) => this.floorY(x, z));
+    this.crash = new CrashDamage({
+      fx: this.crashFx,
+      doorFor: (g, side) => {
+        if ((g.userData.halfLen as number | undefined) !== undefined && (g.userData.halfLen as number) > 3.5) return null;
+        return this.entryDir ? this.entryDir.sideDoorFor(g, side) : null;
+      },
+      onExplode: (g, x, z) => this.onVehicleExplode(g, x, z),
+      onGlass: () => undefined,
+    });
+    const w = window as unknown as Record<string, unknown>;
+    w.__zbCrashStats = () => ({ list: this.crash.stats(), fx: this.crashFx.active, knock: this.knock.count, timeScale: this.crashTimeScale(performance.now()) });
+    w.__zbCrashRepair = () => {
+      this.crash.repairAll();
+      this.crashFx.clear();
+    };
     this.jack = new JackedDrivers({
       scene: this.scene,
       world: this.jackWorld,
@@ -4402,18 +4432,446 @@ export class GameEngine {
         scene: this.scene,
         solidAt: this.driveSolidAt,
         floorY: (x, z) => this.floorY(x, z),
-        onImpact: (imp, carSpeed) => {
-          // Feel it: shake scaled by the closing speed, a thump, and the police / road-rage bookkeeping.
-          this.camRig.addTrauma(Math.min(0.85, imp.strength * 0.045 + (imp.slide > 6 ? 0.04 : 0)));
-          ambientAudio.impact(imp.strength, imp.slide);
-          if (imp.kind === 3 && (imp.strength > 2.5 || carSpeed > 5)) this.chaos.ram('police', carSpeed);
-          else if (imp.kind === 2 || imp.kind === 4) this.chaos.ram('car', carSpeed);
-        },
+        onImpact: (imp, carSpeed) => this.onCarImpact(imp, carSpeed),
         onVehicleContact: (imp) => this.shoveHitVehicle(imp),
+        massAt: (x, z) => this.crashBodyAt(x, z, 0.3)?.mass,
       });
     }
     return this._drive;
   }
+
+  // ---------------------------------------------------------------- crashes (drive/crashDamage.ts, drive/crashFx.ts)
+
+  private crashFx!: CrashFx;
+  private crash!: CrashDamage;
+  /** performance.now() of the last huge hit (hit-stop + slow motion), 0 = none running. */
+  private hitStopAt = 0;
+  private lastHitStop = -1e9;
+  private _crashRes: CrashResult = { dv: 0, glass: 0, lamps: 0, bumper: false, door: false, wrecked: false };
+  private _crashRes2: CrashResult = { dv: 0, glass: 0, lamps: 0, bumper: false, door: false, wrecked: false };
+  private _crashHit: CrashHit = { px: 0, pz: 0, nx: 0, nz: 0, dv: 0, vx: 0, vz: 0, tall: false };
+  private _handling = { pull: 0, power: 1 };
+  private _bodyAt: { g: THREE.Object3D | null; mass: number; hl: number; hw: number; kind: 'traffic' | 'spot' | 'bus' | 'cop'; tv: AmbientTrafficVehicle | null } = { g: null, mass: 0, hl: 0, hw: 0, kind: 'traffic', tv: null };
+  private _parkedAhead: ParkedEntry[] = [];
+  private _crashV = new THREE.Vector3();
+  private scrapeSpark = 0;
+  private scrapeScuffAt = 0;
+  private crashSerial = 0;
+  private busHornAt = 0;
+  private wreckNote: { g: THREE.Object3D | null; dead: boolean; fire: boolean } = { g: null, dead: false, fire: false };
+
+  /** Time scale for hit-stop and slow motion after a huge crash: a 70 ms freeze, then 0.22x easing back over 0.9 s. */
+  private crashTimeScale(now: number) {
+    if (!this.hitStopAt) return 1;
+    const t = now - this.hitStopAt;
+    if (t < 70) return 0.04;
+    if (t < 970) {
+      const k = (t - 70) / 900;
+      return 0.22 + 0.78 * k * k;
+    }
+    this.hitStopAt = 0;
+    return 1;
+  }
+
+  /** Mass (kg) of a vehicle by what it is. */
+  private vehicleMass(g: THREE.Object3D, hl: number) {
+    const fs = g.userData.fleetStyle as string | undefined;
+    if (hl > 4) return hl > 5.8 ? 13000 : 12000;
+    if (fs === 'lorry') return 3600;
+    if (fs === 'van' || fs === 'mpv') return 2100;
+    if (fs === 'suv') return 1900;
+    if (fs === 'motorcycle' || hl < 1.4) return 260;
+    return 1450;
+  }
+
+  /** The vehicle (other than the player's) whose box contains (x, z), with its mass: reused object, or null. */
+  private crashBodyAt(x: number, z: number, pad: number) {
+    const o = this._bodyAt;
+    const inBox = (g: THREE.Object3D, hw: number, hl: number) => {
+      const dx = x - g.position.x, dz = z - g.position.z;
+      const h = g.rotation.y, c = Math.cos(h), sn = Math.sin(h);
+      return Math.abs(dx * c - dz * sn) < hw + pad && Math.abs(dx * sn + dz * c) < hl + pad;
+    };
+    for (const b of this.transitBuses) {
+      if (!inBox(b.group, b.halfWid, b.halfLen)) continue;
+      o.g = b.group; o.hl = b.halfLen; o.hw = b.halfWid; o.kind = 'bus'; o.tv = null;
+      o.mass = b.type === 'double' ? 18000 : 12000;
+      return o;
+    }
+    for (const g of this._nearCops) {
+      if (!inBox(g, 0.98, 2.3)) continue;
+      o.g = g; o.hl = 2.3; o.hw = 0.98; o.kind = 'cop'; o.tv = null; o.mass = 1650;
+      return o;
+    }
+    for (const g of this._nearCars) {
+      const hl = (g.userData.halfLen as number | undefined) ?? 2.3;
+      const hw = (g.userData.halfWid as number | undefined) ?? (hl > 4 ? 1.25 : 0.98);
+      if (!inBox(g, hw, hl)) continue;
+      let tv: AmbientTrafficVehicle | null = null;
+      for (const t of this.trafficVehicles) if (t.group === g) { tv = t; break; }
+      o.g = g; o.hl = hl; o.hw = hw; o.kind = tv ? 'traffic' : 'spot'; o.tv = tv;
+      o.mass = this.vehicleMass(g, hl);
+      return o;
+    }
+    return null;
+  }
+
+  /** Feel a crash of the player's car: damage to both vehicles, camera, sound, slow motion, the other driver, the police. */
+  private onCarImpact(imp: Impact, carSpeed: number) {
+    const inst = this.activeVehicle, vs = inst?.vehicleState, drive = this._drive;
+    if (!inst || !vs || !drive?.spec || !drive.car) return;
+    const mP = drive.spec.mass;
+    const dvP = imp.j / mP;
+    const cs = drive.car.s;
+    const other = imp.kind >= 2 ? this.crashBodyAt(imp.x - imp.nx * 0.25, imp.z - imp.nz * 0.25, 0.35) : null;
+    const h = this._crashHit;
+    h.px = imp.x; h.pz = imp.z; h.nx = imp.nx; h.nz = imp.nz; h.dv = dvP; h.vx = cs.vx; h.vz = cs.vz;
+    h.tall = imp.kind === 1 || imp.kind === 4 || (other ? other.mass > 3000 : false);
+    const r1 = this.crash.hit(vs.group, h, Boolean(inst.bus), this._crashRes);
+    let glass = r1 ? r1.glass + r1.lamps * 8 : 0;
+    if (other?.g) {
+      const g = other.g;
+      const dvO = imp.j / (Number.isFinite(imp.m2) ? imp.m2 : other.mass);
+      const kv = this.knock.velocity(g);
+      h.nx = -imp.nx; h.nz = -imp.nz; h.dv = dvO; h.vx = kv ? kv.vx : 0; h.vz = kv ? kv.vz : 0; h.tall = false;
+      const r2 = this.crash.hit(g, h, other.kind === 'bus' || other.mass > 3000, this._crashRes2);
+      if (r2) glass += r2.glass + r2.lamps * 8;
+      this.crashReact(g, dvO);
+    }
+    if (dvP > 1.4 || imp.strength > 2.5) {
+      // shake by how hard the car was knocked, and a jolt the way it went
+      this.camRig.addTrauma(Math.min(0.95, 0.05 + dvP * 0.055 + imp.strength * 0.012 + (imp.slide > 6 ? 0.04 : 0)));
+      const kick = Math.min(4, dvP * 0.32);
+      this.camRig.kick(imp.nx * kick, Math.min(1.4, dvP * 0.1), imp.nz * kick);
+      ambientAudio.crash(dvP, imp.strength, glass);
+    } else ambientAudio.impact(imp.strength, imp.slide);
+    const now = performance.now();
+    if (((imp.strength > 17 && imp.kind >= 2) || dvP > 12) && now - this.lastHitStop > 6000) {
+      this.hitStopAt = now;
+      this.lastHitStop = now;
+    }
+    // police and road rage (chaos.ts rules)
+    if (imp.kind === 3 && (imp.strength > 2.5 || carSpeed > 5)) this.chaos.ram('police', carSpeed);
+    else if (imp.kind === 2 || imp.kind === 4) this.chaos.ram('car', carSpeed);
+  }
+
+  /** After the drive step: scraping sparks and sound, the wreck's state for the player. */
+  private crashAfterDrive(dt: number, pg: THREE.Object3D) {
+    const drive = this._drive;
+    if (!drive) return;
+    const tel = drive.tel;
+    const now = performance.now();
+    if (tel.scrape > 2.5) {
+      const lvl = Math.min(1, (tel.scrape - 2) / 10);
+      ambientAudio.setScrape(lvl);
+      this.scrapeSpark += dt * 80 * lvl;
+      if (this.scrapeSpark >= 1) {
+        const n = Math.min(12, this.scrapeSpark | 0);
+        this.scrapeSpark -= n;
+        this.crashFx.sparkBurst(tel.scrapeX, 0.42, tel.scrapeZ, tel.scrapeTx, tel.scrapeTz, tel.scrape * 0.8, n);
+      }
+      if (now - this.scrapeScuffAt > 220) {
+        this.scrapeScuffAt = now;
+        this.crash.scuff(pg, tel.scrapeX, tel.scrapeZ, lvl);
+        if (tel.scrapeKind >= 2) {
+          const o = this.crashBodyAt(tel.scrapeX, tel.scrapeZ, 0.4);
+          if (o?.g) this.crash.scuff(o.g, tel.scrapeX, tel.scrapeZ, lvl);
+        }
+      }
+    } else {
+      ambientAudio.setScrape(0);
+      this.scrapeSpark = 0;
+    }
+    // the player's own car: dead engine, fire, explosion
+    const n = this.wreckNote;
+    if (n.g !== pg) {
+      n.g = pg;
+      n.dead = n.fire = false;
+    }
+    if (this.crash.exploded(pg)) {
+      this.exitVehicle(true);
+      return;
+    }
+    if (!n.fire && this.crash.burning(pg)) {
+      n.fire = true;
+      gameEvents.emit({ type: 'banner', text: '着火了！', sub: 'Fire! Get out · 快下车 kuài xià chē', tone: 'fail' });
+    } else if (!n.dead && this.crash.wrecked(pg)) {
+      n.dead = true;
+      gameEvents.emit({ type: 'notify', title: 'Engine wrecked · 车坏了 chē huài le', body: 'The engine is dead. 下车 xià chē: get out and find another car.', hanzi: '坏' });
+    }
+  }
+
+  /** Kerbside parked car about to be hit: swap the instanced one for a real car so it can be shoved and dented. */
+  private claimParkedAhead(x: number, z: number, vx: number, vz: number, hl: number, hw: number) {
+    const sp = Math.hypot(vx, vz);
+    const ux = vx / sp, uz = vz / sp;
+    const look = hl + sp * 0.2 + 1.2;
+    const list = parkedRegistry.near(x + ux * look * 0.5, z + uz * look * 0.5, look * 0.5 + 6, this._parkedAhead);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.taken) continue;
+      const dx = e.spot.x - x, dz = e.spot.z - z;
+      const along = dx * ux + dz * uz;
+      const lat = Math.abs(dx * uz - dz * ux);
+      const reach = Math.max(e.halfLen, e.halfWid);
+      if (along < -hl || along > look + reach) continue;
+      if (lat > hw + reach + 0.4) continue;
+      this.claimParked(e);
+    }
+  }
+
+  /** Someone was hit: brake and honk, get out and have a go at the player, floor it, or run for it. */
+  private crashReact(g: THREE.Object3D, dv: number) {
+    const now = performance.now();
+    const pp = this.playerPos;
+    const dist = Math.hypot(g.position.x - pp.x, g.position.z - pp.z);
+    let tv: AmbientTrafficVehicle | null = null;
+    for (const t of this.trafficVehicles) if (t.group === g) { tv = t; break; }
+    if (!tv) {
+      for (const b of this.transitBuses) {
+        if (b.group !== g || dv < 0.25 || now - this.busHornAt < 4000) continue;
+        this.busHornAt = now;
+        ambientAudio.victimHorn(true, dist);
+      }
+      return;
+    }
+    if (tv.driverOut || tv.outAt !== undefined || now - (tv.crashT ?? -1e9) < 5000) return;
+    tv.crashT = now;
+    const wrecked = this.crash.wrecked(g);
+    if (dv < 2.2 && !wrecked) {
+      ambientAudio.victimHorn(false, dist);
+      tv.holdUntil = now + 1800;
+      return;
+    }
+    if (wrecked || dv > 11) {
+      // a bad one: shaken, they get out and run
+      tv.outAt = now + 900;
+      tv.outReact = 'flee';
+      tv.holdUntil = Infinity;
+      return;
+    }
+    const pick = this.crashSerial++ % 5;
+    if (pick === 3) {
+      // floors it, leaning on the horn
+      ambientAudio.victimHorn(true, dist);
+      tv.fleeUntil = now + 9000;
+      tv.ignorePlayerUntil = now + 9000;
+      return;
+    }
+    ambientAudio.victimHorn(pick === 1, dist);
+    tv.holdUntil = Infinity;
+    tv.outAt = now + 1300;
+    tv.outReact = pick === 4 ? 'phone' : 'fist';
+  }
+
+  /** The driver of a crashed car climbs out (reusing the jacked-driver reactions in vehicles/jackedDriver.ts). */
+  private victimOut(tv: AmbientTrafficVehicle, reaction: Reaction) {
+    tv.outAt = undefined;
+    const d = tv.driver;
+    const g = tv.group;
+    if (reaction === 'flee') {
+      tv.abandonedAt = performance.now();
+      this.knock.stay(g, true);
+    }
+    if (!d || !this.makeHumanFn || this.jack.count > 3) {
+      if (reaction !== 'flee') tv.holdUntil = performance.now() + 1500;
+      else tv.driverOut = true;
+      return;
+    }
+    if (!d.dedicated) {
+      // the pool gets a fresh driver; this one is in the scene on their own for a while
+      d.dedicated = true;
+      const i = this.driverPool.indexOf(d);
+      if (i >= 0) this.driverPool.splice(i, 1);
+      this.driverPool.push(this.makeDriver());
+    }
+    this.detachDriver(d);
+    tv.driverOut = true;
+    tv.holdUntil = Infinity;
+    this.knock.stay(g, true);
+    const info = g.userData.zbDoorInfo as { hingeZ?: number; halfW?: number } | undefined;
+    const doorAt = (out: THREE.Vector3) => {
+      g.updateMatrixWorld(true);
+      return out.set(-((info?.halfW ?? 0.92) + 0.55), 0, (info?.hingeZ ?? 0.5) - 0.45).applyMatrix4(g.matrixWorld);
+    };
+    const p = doorAt(this._crashV);
+    const m = d.model;
+    this.scene.add(m);
+    m.position.set(p.x, this.floorY(p.x, p.z), p.z);
+    m.rotation.set(0, Math.atan2(this.playerPos.x - p.x, this.playerPos.z - p.z), 0);
+    m.visible = true;
+    const name = (tv.taxi ? 'Taxi ' : '') + (d.female ? 'Auntie' : 'Uncle');
+    const home = () => {
+      if (!this.trafficVehicles.includes(tv) || this.crash.exploded(g)) return null;
+      const q = doorAt(this._crashV);
+      return { x: q.x, z: q.z };
+    };
+    const done = reaction === 'flee' ? null : () => {
+      tv.driverOut = false;
+      tv.holdUntil = performance.now() + 700;
+      this.knock.stay(g, false);
+      m.removeFromParent();
+      this.attachDriver(d, tv);
+      d.mixer.stopAllAction();
+      d.current = d.mixer.clipAction(d.clips.idle);
+      d.current.reset().play();
+      m.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) o.castShadow = false;
+      });
+    };
+    this.jack.confront(d, name, reaction, home, done);
+  }
+
+  /** A car left wrecked in the road is towed (repaired, back in its lane) once the player is well away. */
+  private maybeTow(tv: AmbientTrafficVehicle, nowMs: number) {
+    if (nowMs - (tv.abandonedAt ?? nowMs) < 45000) return;
+    const g = tv.group;
+    if (Math.hypot(g.position.x - this.playerPos.x, g.position.z - this.playerPos.z) < 80 || this.crash.burning(g)) return;
+    this.crash.repair(g);
+    this.knock.release(g);
+    tv.abandonedAt = undefined;
+    tv.driverOut = false;
+    tv.holdUntil = 0;
+    tv.crashT = undefined;
+  }
+
+  /** A vehicle blew up: boom, shake, everything near shoved away; its driver bails; the player is thrown out of theirs. */
+  private onVehicleExplode(g: THREE.Object3D, x: number, z: number) {
+    const pp = this.playerPos;
+    const dist = Math.hypot(x - pp.x, z - pp.z);
+    ambientAudio.explosion(dist);
+    this.camRig.addTrauma(Math.max(0, Math.min(1, 1.2 - dist * 0.03)));
+    if (dist < 30) this.camRig.kick((pp.x - x) / (dist + 1) * 3, 1.5, (pp.z - z) / (dist + 1) * 3);
+    const now = performance.now();
+    if (dist < 25 && now - this.lastHitStop > 3000) {
+      this.hitStopAt = now;
+      this.lastHitStop = now;
+    }
+    const R = 9;
+    const shove = (o: THREE.Object3D, mass: number, hl: number, hw: number, free: boolean) => {
+      if (o === g) return;
+      const dx = o.position.x - x, dz = o.position.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d > R || d < 1e-3) return;
+      const J = 26000 * (1 - d / R) * Math.min(1, mass / 1500);
+      this.knock.hit(o, mass, hl, hw, o.position.x - (dx / d) * hl * 0.5, o.position.z - (dz / d) * hl * 0.5, (dx / d) * J, (dz / d) * J, free);
+    };
+    for (const t of this.trafficVehicles) shove(t.group, this.vehicleMass(t.group, (t.group.userData.halfLen as number | undefined) ?? 2.3), (t.group.userData.halfLen as number | undefined) ?? 2.3, 0.95, false);
+    for (const inst of this.spots) {
+      const vs = inst.vehicleState;
+      if (!vs || inst === this.activeVehicle || !vs.group.visible) continue;
+      const hl = (vs.group.userData.halfLen as number | undefined) ?? 2.3;
+      shove(vs.group, this.vehicleMass(vs.group, hl), hl, 0.95, true);
+    }
+    const drive = this._drive;
+    const pv = this.activeVehicle?.vehicleState;
+    if (pv && drive?.car && pv.group !== g) {
+      const dx = pv.group.position.x - x, dz = pv.group.position.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d < R && d > 1e-3) {
+        const k = (9 * (1 - d / R)) / d;
+        drive.car.s.vx += dx * k;
+        drive.car.s.vz += dz * k;
+      }
+    }
+    for (const t of this.trafficVehicles) {
+      if (t.group !== g) continue;
+      t.abandonedAt = now;
+      t.holdUntil = Infinity;
+      if (t.driver && !t.driverOut) this.victimOut(t, 'flee');
+      else t.driverOut = true;
+      this.knock.stay(g, true);
+    }
+    if (pv && pv.group === g) {
+      gameEvents.emit({ type: 'banner', text: '爆炸！', sub: 'Your car blew up · bàozhà', tone: 'fail' });
+    }
+  }
+
+  /** Dev / tests: set the nearest traffic car on fire (it blows up a few seconds later), or blow it up now. */
+  public debugCarFire(now = false) {
+    const pp = this.playerPos;
+    let best: AmbientTrafficVehicle | null = null;
+    let bd = Infinity;
+    for (const t of this.trafficVehicles) {
+      const d = Math.hypot(t.group.position.x - pp.x, t.group.position.z - pp.z);
+      if (d < bd) { bd = d; best = t; }
+    }
+    if (!best) return null;
+    if (now) this.crash.explodeNow(best.group);
+    else this.crash.ignite(best.group);
+    return { dist: Math.round(bd), engine: this.crash.engine(best.group), fire: this.crash.burning(best.group) };
+  }
+
+  // ---------------------------------------------------------------- knocked vehicles running into others (pile-ups)
+
+  private knockHost: KnockHost = {
+    blocked: (x, z) => this.city.isPointBlocked(x, z, 0),
+    boxesNear: (x, z, out) => this.knockBoxes(x, z, out),
+    onContact: (a, b, px, pz, nx, nz, j, closing) => this.knockContact(a, b, px, pz, nx, nz, j, closing),
+  };
+
+  private pushBox(out: KnockBox[], n: number, x: number, z: number, g: THREE.Object3D, hl: number, hw: number, mass: number, vx: number, vz: number, kind: KnockBox['kind']) {
+    if (n >= out.length) return n;
+    const dx = g.position.x - x, dz = g.position.z - z;
+    if (dx * dx + dz * dz > (hl + 10) * (hl + 10)) return n;
+    const b = out[n];
+    b.g = g; b.x = g.position.x; b.z = g.position.z; b.h = g.rotation.y; b.hl = hl; b.hw = hw; b.mass = mass; b.vx = vx; b.vz = vz; b.kind = kind;
+    return n + 1;
+  }
+
+  private knockBoxes(x: number, z: number, out: KnockBox[]) {
+    let n = 0;
+    const pv = this.activeVehicle?.vehicleState, drive = this._drive;
+    if (pv && drive?.car && drive.spec) {
+      const bus = this.activeVehicle!.bus;
+      n = this.pushBox(out, n, x, z, pv.group, bus ? bus.halfLen : drive.spec.halfLen, bus ? bus.halfWid : drive.spec.halfWid, drive.spec.mass, drive.car.s.vx, drive.car.s.vz, 'player');
+    }
+    for (const t of this.trafficVehicles) {
+      const g = t.group, hl = (g.userData.halfLen as number | undefined) ?? 2.3, v = t.v ?? 0;
+      n = this.pushBox(out, n, x, z, g, hl, 0.95, this.vehicleMass(g, hl), Math.sin(g.rotation.y) * v, Math.cos(g.rotation.y) * v, 'lane');
+    }
+    for (const inst of this.spots) {
+      const vs = inst.vehicleState;
+      if (!vs || inst === this.activeVehicle || !vs.group.visible) continue;
+      const g = vs.group, hl = (g.userData.halfLen as number | undefined) ?? 2.3;
+      n = this.pushBox(out, n, x, z, g, hl, (g.userData.halfWid as number | undefined) ?? 0.95, this.vehicleMass(g, hl), 0, 0, 'free');
+    }
+    for (const b of this.transitBuses) n = this.pushBox(out, n, x, z, b.group, b.halfLen, b.halfWid, b.type === 'double' ? 18000 : 12000, Math.sin(b.group.rotation.y) * b.v, Math.cos(b.group.rotation.y) * b.v, 'lane');
+    if (this.chaos) for (const c of this.chaos.copGroups()) n = this.pushBox(out, n, x, z, c, 2.3, 0.98, 1650, 0, 0, 'cop');
+    return n;
+  }
+
+  private knockContact(a: THREE.Object3D, b: KnockBox, px: number, pz: number, nx: number, nz: number, j: number, closing: number) {
+    const mA = this.knock.mass(a) || 1450;
+    const dvA = j / mA, dvB = j / b.mass;
+    const h = this._crashHit;
+    const va = this.knock.velocity(a);
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = dvA; h.vx = va ? va.vx : 0; h.vz = va ? va.vz : 0; h.tall = b.mass > 3000;
+    const r1 = this.crash.hit(a, h, mA > 3000, this._crashRes);
+    let glass = r1 ? r1.glass + r1.lamps * 8 : 0;
+    if (b.g) {
+      h.nx = -nx; h.nz = -nz; h.dv = dvB; h.tall = mA > 3000;
+      const r2 = this.crash.hit(b.g, h, b.mass > 3000, this._crashRes2);
+      if (r2) glass += r2.glass + r2.lamps * 8;
+    }
+    if (b.kind === 'player' && this._drive?.car && this._drive.spec) {
+      // shunted by a car the player sent flying
+      const m = this._drive.spec.mass;
+      this._drive.car.s.vx -= (j * nx) / m;
+      this._drive.car.s.vz -= (j * nz) / m;
+      this.camRig.addTrauma(Math.min(0.6, dvB * 0.06));
+    } else if (b.kind === 'cop' && b.g) this.chaos.shoveCop(b.g, (-j * nx) / b.mass, (-j * nz) / b.mass, px, pz);
+    const pp = this.playerPos;
+    const dist = Math.hypot(px - pp.x, pz - pp.z);
+    const dv = Math.max(dvA, dvB);
+    if (dv > 1.2) {
+      ambientAudio.crash(dv, closing, glass, 0, !this.activeVehicle, dist);
+      if (dist < 25 && b.kind !== 'player') this.camRig.addTrauma(Math.min(0.35, dv * 0.03 * (1 - dist / 25)));
+    }
+    this.crashReact(a, dvA);
+    if (b.g && b.kind !== 'player') this.crashReact(b.g, dvB);
+  }
+
 
   /** Pass a crash impulse on to the vehicle that was hit (traffic, parked, bus or police). */
   private shoveHitVehicle(imp: Impact) {
@@ -4431,13 +4889,13 @@ export class GameEngine {
       return;
     }
     if (imp.kind === 4) {
-      for (const b of this.transitBuses) if (inBox(b.group, b.halfWid, b.halfLen)) { this.knock.hit(b.group, OTHER_MASS[4], b.halfLen, b.halfWid, px, pz, jx, jz, false); return; }
+      for (const b of this.transitBuses) if (inBox(b.group, b.halfWid, b.halfLen)) { this.knock.hit(b.group, Number.isFinite(imp.m2) ? imp.m2 : OTHER_MASS[4], b.halfLen, b.halfWid, px, pz, jx, jz, false); return; }
     }
     for (const g of this._nearCars) {
       const hl = (g.userData.halfLen as number | undefined) ?? 2.3;
       if (!inBox(g, hl > 4 ? 1.25 : 0.98, hl)) continue;
       const tv = this.trafficVehicles.find((t) => t.group === g);
-      const mass = hl > 4 ? OTHER_MASS[4] : hl > 2.7 ? 3500 : OTHER_MASS[2];
+      const mass = Number.isFinite(imp.m2) ? imp.m2 : hl > 4 ? OTHER_MASS[4] : hl > 2.7 ? 3500 : OTHER_MASS[2];
       const spot = tv ? undefined : this.spots.find((s) => s.vehicleState?.group === g);
       this.knock.hit(g, mass, hl, hl > 4 ? 1.25 : 0.98, px, pz, jx, jz, !tv, spot?.vehicleState);
       return;
@@ -4487,9 +4945,14 @@ export class GameEngine {
   };
 
   private updateVehicle(dt: number) {
-    if (this.knock.count) this.knock.update(dt, (x, z) => this.city.isPointBlocked(x, z, 0));
+    if (this.knock.count) this.knock.update(dt, this.knockHost);
+    this.crash.update(dt);
+    this.crashFx.setViewport(this.renderer.domElement.height, this.camera.fov);
+    this.crashFx.setNight(this.timeOfDay === 'night');
+    this.crashFx.update(dt);
     this.props.update(dt, this.playerPos.x, this.playerPos.z);
     if (!this.activeVehicle?.vehicleState || this.entry) {
+      ambientAudio.setScrape(0);
       this.props.softFrame(null, dt);
       if (this._drive) {
         if (this._drive.active && !this.activeVehicle) this._drive.detach();
@@ -4533,9 +4996,20 @@ export class GameEngine {
       }
     }
 
+    // Kerbside parked cars are instanced street dressing (immovable): one about to be hit becomes a real car
+    // first, so it is shoved, spun and dented like any other.
+    if (drive.car && drive.car.speed > 2.5) this.claimParkedAhead(drive.car.s.x, drive.car.s.z, drive.car.s.vx, drive.car.s.vz, bus ? bus.halfLen : drive.spec?.halfLen ?? 2.3, bus ? bus.halfWid : drive.spec?.halfWid ?? 0.95);
     this.gatherNearCars(vs.group.position.x, vs.group.position.z, (bus ? bus.halfLen : 2.6) + 4.5);
-    if (drive.car) this.props.setCar(drive.car);
+    if (drive.car) {
+      this.props.setCar(drive.car);
+      // crash damage: a pull to one side, less power, a dead engine
+      const hd = this.crash.handling(vs.group, this._handling);
+      drive.car.dmgSteer = hd.pull;
+      drive.car.dmgPower = hd.power;
+    }
     drive.update(dt, this.keys, vs, this.exitWhenStopped);
+    this.crashAfterDrive(dt, vs.group);
+    if (!this.activeVehicle) return;
     // props the car went through this step: knocked over, and the speed they cost; then foliage drag
     this.props.afterDrive(drive.car);
     this.props.softFrame(drive.car, dt);
@@ -4725,6 +5199,10 @@ export class GameEngine {
       target = Math.min(target, fol, sig, ped);
       target = reactionHold(tv, cur, target, Math.min(fol, sig, ped), nowMs);
       if (this.knock.stunned(tv.group)) target = 0; // just been hit: stops, then pulls back into the lane
+      else if ((tv.fleeUntil ?? 0) > nowMs) target = Math.min(fol, ped, tv.path.speed * 1.8); // floors it away from the crash
+      if ((tv.holdUntil ?? 0) > nowMs) target = 0;
+      if (tv.outAt !== undefined && nowMs > tv.outAt) this.victimOut(tv, tv.outReact ?? 'fist');
+      if (tv.abandonedAt !== undefined) this.maybeTow(tv, nowMs);
       // Deadlock fallback: stood still a full cycle and more with no red light holding it
       // (a parked or abandoned car, the player in the lane): pull round it in the next lane.
       if (cur < 0.2 && sig > 0.5) {
@@ -5357,9 +5835,10 @@ export class GameEngine {
       return;
     }
     const rawDt = this.clock.getDelta();
-    const dt = Math.min(rawDt, 0.05);
-    const elapsed = this.clock.elapsedTime;
     const now = performance.now();
+    // a huge crash: a beat of hit-stop, then slow motion easing back to real time
+    const dt = Math.min(rawDt, 0.05) * (this.hitStopAt ? this.crashTimeScale(now) : 1) * ((window as { __zbTimeScale?: number }).__zbTimeScale ?? 1);
+    const elapsed = this.clock.elapsedTime;
     if (this.photoIdleAuto && now - this.lastInputAt > 6000 && !this.inputPaused && this.keys.size === 0) {
       this.lastInputAt = now;
       this.photoMode(true);

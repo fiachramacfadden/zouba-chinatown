@@ -38,13 +38,17 @@ export const JACK_LINES = {
   phone: [['报警！', 'Call the police!'], ['喂，警察吗？有人抢车！', 'Hello, police? Someone stole a car!']] as [string, string][],
   flee: [['救命啊！', 'Help!'], ['不要打我！', "Don't hit me!"]] as [string, string][],
   bus: [['你疯了吗？！', 'Are you crazy?!'], ['我的巴士！', 'My bus!'], ['下来！你不能开！', "Get down! You can't drive it!"]] as [string, string][],
+  /** Crashed into: out of the car to have a go at the player. */
+  crash: [['你怎么开车的？！', 'How do you drive?!'], ['我的车！你看看！', 'My car! Look at it!'], ['你瞎了吗？！', 'Are you blind?!'], ['神经病！', "You're crazy!"]] as [string, string][],
+  crash2: [['赔钱！', 'Pay for it!'], ['下车！', 'Get out of the car!'], ['你会不会开车？', 'Can you even drive?']] as [string, string][],
+  crashPhone: [['喂，警察吗？有人撞了我的车！', 'Hello, police? Someone crashed into my car!']] as [string, string][],
 };
 
 interface Jacked {
   p: JackedPerson;
   name: string;
   rag: Ragdoll | null;
-  phase: 'fall' | 'down' | 'getup' | 'react' | 'leave' | 'fade';
+  phase: 'fall' | 'down' | 'getup' | 'react' | 'home' | 'leave' | 'fade';
   t: number;
   reaction: Reaction;
   yaw: number;
@@ -54,6 +58,8 @@ interface Jacked {
   actions: { idle: THREE.AnimationAction; walk: THREE.AnimationAction; talk: THREE.AnimationAction };
   called: boolean;
   bus: boolean;
+  /** Crash victim (not pulled out): own lines; `home` is where to walk back to, `done` re-seats them. */
+  crash?: { home: () => { x: number; z: number } | null; done: (() => void) | null };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -129,6 +135,34 @@ export class JackedDrivers {
     return j.reaction;
   }
 
+  /**
+   * A crash victim climbs out of their car (`p.model` already standing by the door, a scene child) and
+   * reacts: 'fist' (shouts, shakes a fist, then walks back and gets in: `done` re-seats them), 'phone'
+   * (calls the police: a wanted star, then back in), or 'flee' (runs off and is gone; `done` is not called).
+   */
+  confront(p: JackedPerson, name: string, reaction: Reaction, home: () => { x: number; z: number } | null, done: (() => void) | null) {
+    const o = p.model;
+    o.traverse((m: any) => {
+      if (m.isMesh) {
+        m.material = m.material.clone();
+        m.castShadow = true;
+      }
+    });
+    const idle = p.mixer.clipAction(p.clips.idle);
+    const walk = p.mixer.clipAction(p.clips.walk);
+    const talk = p.mixer.clipAction(p.clips.talk);
+    p.mixer.stopAllAction();
+    const fy = this.host.floorY(o.position.x, o.position.z);
+    o.position.y = fy;
+    const j: Jacked = {
+      p, name, rag: null, phase: 'react', t: 0, reaction, yaw: o.rotation.y, y0: fy, floor0: fy, lineIdx: this.serial++,
+      actions: { idle, walk, talk }, called: false, bus: false, crash: { home, done },
+    };
+    this.list.push(j);
+    this.startReact(j);
+    return reaction;
+  }
+
   private say(j: Jacked, text: string, english: string, ms = 2200) {
     this.host.bubble(j.p.model, text, ms);
     gameEvents.emit({ type: 'taunt', speaker: j.name, text, english });
@@ -148,7 +182,9 @@ export class JackedDrivers {
   private startReact(j: Jacked) {
     j.phase = 'react';
     j.t = 0;
-    const L = JACK_LINES[j.reaction === 'fist' && j.bus ? 'bus' : j.reaction];
+    const L = j.crash
+      ? JACK_LINES[j.reaction === 'flee' ? 'flee' : j.reaction === 'phone' ? 'crashPhone' : 'crash']
+      : JACK_LINES[j.reaction === 'fist' && j.bus ? 'bus' : j.reaction];
     const [text, en] = L[j.lineIdx % L.length];
     this.say(j, text, en, 2400);
     if (j.reaction === 'chase') this.play(j, 'walk', 1.9);
@@ -220,14 +256,39 @@ export class JackedDrivers {
             j.yaw += wrap(toP - j.yaw) * Math.min(1, dt * 4);
             if (!j.called && j.t > 2.2) {
               j.called = true;
-              const [text, en] = JACK_LINES.phone[1];
+              const [text, en] = j.crash ? JACK_LINES.crashPhone[0] : JACK_LINES.phone[1];
               this.say(j, text, en, 2600);
               this.host.addStars(1, 'Someone called the police on you!');
             }
             if (j.t > 5.2) this.leave(j, 'phone');
           } else {
             j.yaw += wrap(toP - j.yaw) * Math.min(1, dt * 5);
-            if (j.t > 2.8) this.leave(j, 'fist');
+            if (j.crash && !j.called && j.t > 2.0) {
+              // a second go at the player before getting back in
+              j.called = true;
+              const [text, en] = JACK_LINES.crash2[j.lineIdx % JACK_LINES.crash2.length];
+              this.say(j, text, en, 1800);
+            }
+            if (j.t > (j.crash ? 4.0 : 2.8)) this.leave(j, 'fist');
+          }
+          break;
+        }
+        case 'home': {
+          // back to the car door, then into the seat
+          const h = j.crash?.home();
+          if (!h) {
+            this.leave(j, 'fist');
+            j.crash = undefined;
+            break;
+          }
+          const d = Math.hypot(h.x - o.position.x, h.z - o.position.z);
+          j.yaw += wrap(Math.atan2(h.x - o.position.x, h.z - o.position.z) - j.yaw) * Math.min(1, dt * 6);
+          this.step(j, Math.min(1.5, d * 2), dt);
+          if (d < 0.45 || j.t > 7) {
+            j.p.mixer.stopAllAction();
+            this.list.splice(i, 1);
+            j.crash?.done?.();
+            continue;
           }
           break;
         }
@@ -261,8 +322,13 @@ export class JackedDrivers {
   }
 
   private leave(j: Jacked, why: Reaction) {
-    j.phase = 'leave';
     j.t = 0;
+    if (j.crash?.done && why !== 'flee') {
+      j.phase = 'home';
+      this.play(j, 'walk', 1);
+      return;
+    }
+    j.phase = 'leave';
     // walk away from the player, at a run if scared
     const pl = this.host.player();
     const o = j.p.model;
