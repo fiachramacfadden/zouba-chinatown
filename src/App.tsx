@@ -1583,7 +1583,8 @@ export default function App() {
           }
         }
       }
-    } else if (t.isDriving && has('qu') && !busy() && !missions.active && now > nextFareAtRef.current && t.speedKmh > 5) {
+    } else if (t.isDriving && /taxi/i.test(t.drivingVehicleName ?? '') && has('qu') && !busy() && !missions.active && now > nextFareAtRef.current && t.speedKmh > 5) {
+      // Fares only come to a player who chose to drive a taxi: joyriding in any other car stays a joyride.
       nextFareAtRef.current = now + 6000;
       if (Math.random() < 0.5) startFareRef.current();
     }
