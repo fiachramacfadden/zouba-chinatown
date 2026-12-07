@@ -1303,7 +1303,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
       // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
       const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
-      const shopLayer = buildShophouseLayer(
+      const shopLayer = await buildShophouseLayer(
         scene,
         data.buildings,
         (cx, cz) => {
@@ -1314,7 +1314,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
-        Object.values(data.heroes).map((hh) => hh.p)
+        Object.values(data.heroes).map((hh) => hh.p),
+        (f) => {
+          buildStage.frac = 0.15 + 0.15 * f;
+          return new Promise((r) => setTimeout(r, 0));
+        }
       );
       const { replaced } = shopLayer;
       // Replaced shophouses collide on their ground-floor footprint (behind the five-foot way)

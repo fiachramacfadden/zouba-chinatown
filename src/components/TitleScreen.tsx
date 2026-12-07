@@ -69,8 +69,14 @@ function readEngine(elapsed: number) {
 // ---------------------------------------------------------------- component
 
 export function TitleScreen({ onStart }: { onStart?: () => void }) {
-  const [phase, setPhase] = useState<Phase>(() => (shouldAutoSkip() ? 'gone' : 'loading'));
-  const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<Phase>(() => {
+    const skip = shouldAutoSkip();
+    // Set before the engine's first frame: nothing is drawn behind the curtain while loading.
+    (window as any).__zbHoldRender = !skip;
+    return skip ? 'gone' : 'loading';
+  });
+  // Carry on from the first-paint bar in index.html (it creeps to 6% over 3 s).
+  const [progress, setProgress] = useState(() => Math.min(0.06, (performance.now() / 3000) * 0.06));
   const [loadError, setLoadError] = useState('');
   const [label, setLabel] = useState('Starting the engine');
   const [tipIdx, setTipIdx] = useState(0);
@@ -117,12 +123,15 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
     return () => clearTimeout(t);
   }, [phase]);
 
-  // Backdrop is the live game: fade in once the engine is drawing, and drift the camera
-  // slowly around the spawn point (skipped with reduced motion).
+  // Backdrop is the live game: it stays behind the curtain (and the engine skips drawing it, see
+  // __zbHoldRender) until the street is built and the GPU warmed up, so a half-built city is never
+  // shown; then it fades in and the camera drifts slowly around the spawn point (skipped with
+  // reduced motion).
   useEffect(() => {
     if (phase === 'leaving' || phase === 'gone') {
       const zb = (window as any).__zb;
       if (zb) zb.attractStart = null;
+      (window as any).__zbHoldRender = false;
       return;
     }
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -130,8 +139,12 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
     const id = setInterval(() => {
       const zb = (window as any).__zb;
       if (zb && !still && zb.attractStart == null) zb.attractStart = performance.now();
-      if (zb && performance.now() - t0 > 1500) setReveal(true);
-    }, 250);
+      const warm = Boolean(zb?.getLoadState?.().marks?.warm);
+      if ((zb && warm) || phase === 'ready' || performance.now() - t0 > TIMEOUT_MS) {
+        (window as any).__zbHoldRender = false;
+        setReveal(true);
+      }
+    }, 100);
     return () => clearInterval(id);
   }, [phase]);
 
@@ -139,7 +152,7 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
   useEffect(() => {
     if (phase !== 'loading') return;
     const t0 = performance.now();
-    let shown = 0;
+    let shown = Math.min(0.06, (performance.now() / 3000) * 0.06);
     let readySince = 0;
     let lastLabel = '';
     let labelSince = performance.now();
@@ -148,7 +161,7 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
       const elapsed = performance.now() - t0;
       const eng = readEngine(elapsed);
       // Timed fallback keeps the bar moving even when the tiles report nothing.
-      const timed = 0.6 * (1 - Math.exp(-elapsed / 6000));
+      const timed = 0.5 * (1 - Math.exp(-elapsed / 8000));
       const target = Math.min(0.98, Math.max(eng.frac, timed));
       shown = Math.max(shown, shown + (target - shown) * 0.25);
       if (eng.ready && elapsed > 2500) readySince ||= performance.now();
@@ -290,7 +303,7 @@ const CSS = `
 .zbt-tag{margin:1.4vh 0 0;font-size:clamp(12px,.95vw,16px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.78)}
 .zbt-load{margin-top:4.5vh;width:min(440px,40vw)}
 .zbt-bar{height:2px;background:rgba(255,255,255,.18);overflow:hidden}
-.zbt-fill{height:100%;width:100%;background:#fff;transform-origin:left;transition:transform .2s linear}
+.zbt-fill{height:100%;width:100%;background:#fff;transform-origin:left;transition:transform .45s ease-out}
 .zbt-load-row{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;font-weight:500;color:rgba(255,255,255,.6)}
 .zbt-pct{font-variant-numeric:tabular-nums;color:#fff}
 .zbt-escape{margin-top:14px;background:none;border:0;padding:0;font:inherit;font-size:12px;color:rgba(255,255,255,.7);

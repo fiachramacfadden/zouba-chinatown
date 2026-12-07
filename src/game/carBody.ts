@@ -433,7 +433,22 @@ function sample(img: ImageData, fx: number, fy: number, out: Float32Array) {
 }
 
 
+/** Raw baked texels (premultiplied colour, ORM, half-size emissive): what a bake worker returns. */
+export interface BakedArrays {
+  col: Uint8ClampedArray;
+  orm: Uint8ClampedArray;
+  emi: Uint8ClampedArray;
+  W: number;
+  H: number;
+  ms: number;
+}
+
 export function bake(inp: BakeInput): BakedTextures {
+  return bakedTextures(bakeArrays(inp));
+}
+
+/** The bake itself: plain arrays, no DOM or WebGL, so it can run in a worker (carBakeWorker.ts). */
+export function bakeArrays(inp: BakeInput): BakedArrays {
   const { shape, width: W, height: H } = inp;
   const spec = shape.spec;
   const half = H / 2;
@@ -548,8 +563,15 @@ export function bake(inp: BakeInput): BakedTextures {
       }
     }
   }
+  return { col, orm, emi, W, H, ms: Math.round(performance.now() - t0) };
+}
+
+/** Textures for baked arrays (all zero = bare paint until the real texels arrive). */
+export function bakedTextures(a: BakedArrays): BakedTextures {
+  const { col, orm, emi, W, H } = a;
+  const EW = W / 2, EH = H / 2;
   (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs ??= [];
-  (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs!.push(Math.round(performance.now() - t0));
+  (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs!.push(a.ms);
   const mk = (data: Uint8ClampedArray, w: number, h: number, srgb: boolean) => {
     const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
     t.flipY = false;

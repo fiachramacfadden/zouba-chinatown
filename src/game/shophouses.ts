@@ -506,13 +506,16 @@ interface Edge {
   pedestrian: boolean;
 }
 
-export function buildShophouseLayer(
+export async function buildShophouseLayer(
   scene: THREE.Scene,
   buildings: OsmBuilding[],
   skip: (cx: number, cz: number) => boolean,
   roads: OsmRoad[] = [],
-  extraSolids: Ring[] = []
-): ShophouseLayerResult {
+  extraSolids: Ring[] = [],
+  /** Called every ~60 ms of building work with the fraction done; the build waits for it, so the
+   * loading screen, network callbacks and the tile traversal get the main thread in between. */
+  pause?: (frac: number) => Promise<void>
+): Promise<ShophouseLayerResult> {
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -683,7 +686,12 @@ export function buildShophouseLayer(
 
 
   // ------------------------------------------------------------ per-building
+  let lastPause = performance.now();
   for (let bi = 0; bi < buildings.length; bi++) {
+    if (pause && performance.now() - lastPause > 60) {
+      await pause(bi / buildings.length);
+      lastPause = performance.now();
+    }
     const b = buildings[bi];
     if (!b.p || b.p.length < 3) continue;
     const [cx, cz] = b.c;
