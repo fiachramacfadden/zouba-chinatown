@@ -31,8 +31,8 @@ Status key:
 | M5 | Ride the bus: board, walk the aisle, sit; or pull the driver out and drive | live | |
 | M7 | Bus interior more realistic and less glitchy | live | am-businside, matched to real SG bus photos |
 | M8 | Car-on-car crashes badass and realistic (GTA-style) | live | am-crash: crumple, glass, smoke, angry drivers |
-| M9 | In-car music: classic Chinese, karaoke | building | am-radio; commercial-safe only (public-domain or original arrangements); karaoke lyrics only when stopped |
-| M10 | Police look like real Singapore Police Force | building | am-police: uniform, kit, patrol cars |
+| M9 | In-car music: classic Chinese, karaoke | live | am-radio; commercial-safe only (public-domain or original arrangements); karaoke lyrics only when stopped |
+| M10 | Police look like real Singapore Police Force | live | am-police: uniform, kit, patrol cars |
 | M6 | The app loads much faster and runs smoother | building | SMOOTH, TILES, SLOWLINK |
 
 ## Places and things to do
@@ -57,7 +57,7 @@ Status key:
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | S1 | 红乐 spy parody: Megaswee, CBD, state-secrets comedy tied to learning | live | v0.3 plot approved; the owner wants to play it, not read it; all 6 missions being built (am-hongle) |
-| S3 | 红乐 wears a red qipao with gold trim | review | replaces the pink dress (2026-12-08): deep red silk, faint brocade, gold piping and frog buttons, knee length, modest side slits, black low heels; keeps the long black hair, slim tortoiseshell glasses and tea thermos |
+| S3 | 红乐 wears a red qipao with gold trim | live | replaces the pink dress (2026-12-08): deep red silk, faint brocade, gold piping and frog buttons, knee length, modest side slits, black low heels; keeps the long black hair, slim tortoiseshell glasses and tea thermos |
 | S2 | Teck Lim Rd hotel: just call it "hotel" | live | sign reads HOTEL |
 
 ## Ways of working

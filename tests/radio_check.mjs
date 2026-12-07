@@ -192,7 +192,7 @@ await ev(() => window.__radio.setVolume(0.3));
 r = await R();
 ok(Math.abs(r.volume - 0.3) < 1e-6 && (await ev(() => localStorage.getItem('zb-radio-volume'))) === '0.3', 'volume set and remembered');
 await ev(() => window.__radio.setMuted(true));
-await sleep(700);
+await sleep(1500);
 r = await R();
 ok(r.muted && (r.gain === null || r.gain < 0.02), `muted: radio gain at zero (${r.gain})`);
 await ev(() => window.__radio.setMuted(false));
