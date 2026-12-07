@@ -78,7 +78,7 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 
 ## Singaporean crowd and player (public/models/rb/*)
 - Avatars and animations from **Microsoft Rocketbox** (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation.
-- Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
+- Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 11, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
 - Animations: idle, walk, jog, talk and phone clips from the Rocketbox animation set, trimmed.
 - Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).
 
@@ -103,4 +103,4 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 >
 > 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
 
-红乐 is an original character (body: the Rocketbox `Business_Female_03` avatar, MIT, recoloured in code; hair and glasses are the game's own procedural pieces). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.
+红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar, MIT, its dress, sleeves and boots repainted by `tools/hongle-dress.py`; hair and glasses are the game's own procedural pieces). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.

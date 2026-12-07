@@ -15,8 +15,9 @@ import * as THREE from 'three';
  *
  * Hair frame: metres, origin at the Head bone in the first frame of the idle clip, +y up, +z the way the
  * face looks. Measured on Business_Female_03; the other Rocketbox women use the same frame scaled by head
- * size, with a fitted variant for their fuller heads (LongHairFit). Clipping was checked in idle and walk
- * by counting hair vertices inside the head and body meshes.
+ * size, with a fitted variant for their fuller heads (LongHairFit) or a per-axis squeeze for narrower ones
+ * (红乐's Female_Adult_11). Clipping was checked in idle and walk by counting hair vertices inside the head
+ * and body meshes.
  */
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -183,7 +184,7 @@ interface Strand {
  * One strand at u around the head. off lifts it off the skull (layers), m is its collision margin,
  * tipJitter moves the cut end up or down.
  */
-function strand(u: number, off: number, m: number, tipJitter: number, rows: number): Strand {
+function strand(u: number, off: number, m: number, tipJitter: number, rows: number, rootK = 0): Strand {
   const s = u < 0.5 ? u / 0.5 : (1 - u) / 0.5;
   const root = slerpDir(PART_FRONT, PART_CROWN, smooth(0, 1, s) * 0.85 + s * 0.15);
   const exit = dirOf(HAIRLINE.getPoint(u));
@@ -192,7 +193,7 @@ function strand(u: number, off: number, m: number, tipJitter: number, rows: numb
   for (let i = 0; i <= NA; i++) {
     const k = i / NA;
     // a little lift from the part, then lying close over the skull
-    pts.push(onSkull(slerpDir(root, exit, k), off * (0.45 + 0.55 * smooth(0, 0.35, k))));
+    pts.push(onSkull(slerpDir(root, exit, rootK + k * (1 - rootK)), off * (0.45 + 0.55 * smooth(0, 0.35, k))));
     if (FULL === 2 && i > 1) pushBaked(pts[i], off);
     if (FULL === 1 && i > 1) pushNape(pts[i], off);
   }
@@ -220,6 +221,12 @@ function strand(u: number, off: number, m: number, tipJitter: number, rows: numb
       free[i].copy(free[i - 1]).addScaledVector(d.normalize(), seg);
       collide(free[i], m);
     }
+  }
+  // Fairing: a few passes of smoothing with a softer margin, so a length coming off the shoulder bends in a
+  // curve instead of folding at the shoulder's edge.
+  for (let it = 0; it < 10; it++) {
+    for (let i = 2; i < n; i++) free[i].lerp(free[i - 1].clone().add(free[i + 1]).multiplyScalar(0.5), 0.5);
+    for (let i = 2; i <= n; i++) collide(free[i], m * 0.6);
   }
   // Cut: an even length that ends a little higher over the chest, a soft U across the back.
   const yTip = -0.4 + 0.1 * f + 0.025 * Math.abs(u - 0.5) * 2 * (1 - f) + tipJitter;
@@ -279,8 +286,10 @@ class Builder {
   si: number[] = [];
   sw: number[] = [];
   sway: number[] = [];
+  scalp: number[] = [];
   idx: number[] = [];
-  vert(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number) {
+  vert(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, scalp = 0) {
+    this.scalp.push(scalp);
     this.pos.push(p.x, p.y, p.z);
     this.nor.push(n.x, n.y, n.z);
     this.uv.push(u, v);
@@ -302,6 +311,7 @@ class Builder {
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setAttribute('sway', new THREE.Float32BufferAttribute(this.sway, 1));
+    g.setAttribute('scalp', new THREE.Float32BufferAttribute(this.scalp, 1));
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     return g;
@@ -361,25 +371,64 @@ export function longHairGeometry(fit: LongHairFit = 'slim') {
       }
   }
 
-  // Outer cards: loose locks laid over the sheet, each a slightly convex ribbon, with extra locks round
-  // the face where the sheet parts between the front locks and the ones behind the shoulder.
-  const CARDS = 104, FRONT = 36, CROWS = 16;
+  // The part: a narrow line of scalp from the front hairline back towards the crown, narrowing to nothing.
+  {
+    const N = 14;
+    const ids: number[][] = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i / N;
+      const d = slerpDir(PART_FRONT, PART_CROWN, k * 0.8);
+      const p = onSkull(d, 0.0064);
+      const ahead = onSkull(slerpDir(PART_FRONT, PART_CROWN, Math.min(1, k * 0.8 + 0.02)), 0.0064);
+      const t = ahead.sub(p).normalize();
+      const n = d.clone();
+      const b = t.clone().cross(n).normalize();
+      const w = 0.0034 * (1 - smooth(0.45, 1, k)) * (0.75 + 0.25 * smooth(0, 0.12, k));
+      const v = 0.985; // a solid row near the root of the sheet texture
+      ids.push([B.vert(p.clone().addScaledVector(b, -w / 2), n, SHEET_U0 + 0.1, v, 1), B.vert(p.clone().addScaledVector(b, w / 2), n, SHEET_U0 + 0.2, v, 1)]);
+    }
+    for (let i = 0; i < N; i++) B.quad(ids[i][0], ids[i][1], ids[i + 1][0], ids[i + 1][1]);
+  }
+
+  // Outer cards: loose locks laid over the sheet, each a slightly convex ribbon, with many fine locks round
+  // the face where the sheet parts between the front locks and the ones behind the shoulder. Card frames are
+  // carried down the strand (parallel transport, eased towards facing outward) so a card never twists or
+  // folds where the strand turns over the shoulder.
+  const CARDS = 150, FRONT = 84, CROWS = 18;
   for (let k = 0; k < CARDS + FRONT; k++) {
     const u =
       k < CARDS
         ? clamp((k + 0.15 + rnd() * 0.7) / CARDS, 0.004, 0.996)
-        : ((q: number) => (q < 0.5 ? q * 0.16 : 1 - (q - 0.5) * 0.16))(((k - CARDS) + rnd()) / FRONT);
-    const lift = 0.0105 + rnd() * 0.008;
-    const st = strand(u, lift, lift + 0.004, (rnd() - 0.5) * 0.05, CROWS);
-    const w0 = frontness(u) > 0.5 ? 0.012 + rnd() * 0.01 : 0.02 + rnd() * 0.014;
+        : ((q: number) => (q < 0.5 ? q * 0.2 : 1 - (q - 0.5) * 0.2))(((k - CARDS) + rnd()) / FRONT);
+    const front = frontness(u) > 0.5;
+    const lift = (front ? 0.0095 : 0.0105) + rnd() * (front ? 0.009 : 0.008);
+    // roots start a few millimetres off the part so the part line stays clean
+    const st = strand(u, lift, lift + 0.004, (rnd() - 0.5) * 0.05, CROWS, 0.04 + rnd() * 0.05);
+    // Strands from neighbouring roots would hang down the same path and stack into one thick ribbon: fan
+    // each card out a little (more for the locks in front of the shoulders) below the ears.
+    {
+      const spread = front ? 0.016 : 0.007;
+      const off = V((rnd() - 0.5) * 2 * spread, 0, (rnd() - 0.5) * 2 * spread);
+      for (const q of st.pts) {
+        const k = smooth(0.05, -0.12, q.y);
+        if (k <= 0) continue;
+        q.addScaledVector(off, k);
+        collide(q, lift + 0.004);
+      }
+    }
+    const w0 = front ? 0.0065 + rnd() * 0.007 : 0.014 + rnd() * 0.012;
     const ids: number[][] = [];
+    let n = new THREE.Vector3();
+    let tPrev = new THREE.Vector3();
     for (let r = 0; r < CROWS; r++) {
       const p = st.pts[r];
       const t = st.pts[Math.min(CROWS - 1, r + 1)].clone().sub(st.pts[Math.max(0, r - 1)]).normalize();
-      let n = outward(p);
-      n = n.addScaledVector(t, -n.dot(t)).normalize();
+      if (r === 0) n = outward(p);
+      else n.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(tPrev, t)).lerp(outward(p), 0.18);
+      n.addScaledVector(t, -n.dot(t)).normalize();
+      tPrev = t;
       const b = t.clone().cross(n).normalize();
-      const w = w0 * (1 - 0.35 * st.t[r]) * (r === 0 ? 0.6 : 1);
+      const w = w0 * (1 - 0.4 * st.t[r]) * (r === 0 ? 0.5 : 1);
       const v = 1 - st.t[r];
       const l = p.clone().addScaledVector(b, -w / 2).addScaledVector(n, -w * 0.12);
       const rr = p.clone().addScaledVector(b, w / 2).addScaledVector(n, -w * 0.12);
@@ -474,45 +523,83 @@ function strandTexture() {
 }
 
 const HAIR_TIME = { value: 0 };
+const SCALP = new THREE.Color('#b98f78');
+const ALPHA_CUT = 0.42;
 const matCache = new Map<string, THREE.MeshPhysicalMaterial>();
 
-/** Hair material for one colour: alpha-tested strands, double-sided, anisotropic shine, slight sway. */
-export function longHairMaterial(color: string) {
-  let m = matCache.get(color);
+/**
+ * Hair material for one colour: alpha-tested strands, double-sided, anisotropic shine, slight sway.
+ * With `edge`, the companion pass drawn after it: only the strand fringes the alpha test threw away,
+ * blended, without depth writes, so card edges fade out instead of ending in a hard cut.
+ */
+export function longHairMaterial(color: string, edge = false) {
+  const key = color + (edge ? '|edge' : '');
+  let m = matCache.get(key);
   if (m) return m;
   const c = new THREE.Color(color);
   m = new THREE.MeshPhysicalMaterial({
-    name: 'zb_long_hair',
+    name: edge ? 'zb_long_hair_edge' : 'zb_long_hair',
     color: c,
     map: strandTexture(),
-    alphaTest: 0.42,
+    alphaTest: edge ? 0 : ALPHA_CUT,
+    transparent: edge,
+    depthWrite: !edge,
     side: THREE.DoubleSide,
-    roughness: 0.3,
+    roughness: 0.4,
     metalness: 0,
-    // Highlight stretched across the strands (uv.x runs across them), as on real hair.
-    anisotropy: 0.9,
-    specularIntensity: 1,
-    specularColor: new THREE.Color('#f0e2d2'),
-    sheen: 0.35,
-    sheenRoughness: 0.5,
-    sheenColor: c.clone().lerp(new THREE.Color('#8a6a52'), 0.6),
+    // Hair shines in a band running across the strands: the microfacets are stretched along each strand
+    // (uv.y), so the anisotropy direction is turned a quarter turn from the default (uv.x, across them).
+    anisotropy: 0.95,
+    anisotropyRotation: Math.PI / 2,
+    // Dark hair's highlight is dim and warm, never white: at 0.8 the sun glinted white off single cards.
+    specularIntensity: edge ? 0.2 : 0.4,
+    specularColor: new THREE.Color('#d9b99a'),
+    sheen: edge ? 0 : 0.55,
+    sheenRoughness: 0.45,
+    sheenColor: c.clone().lerp(new THREE.Color('#9a7a62'), 0.65),
   });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHairT = HAIR_TIME;
+    sh.uniforms.uScalp = { value: SCALP };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uHairT;\nattribute float sway;')
+      .replace('#include <common>', '#include <common>\nuniform float uHairT;\nattribute float sway;\nattribute float scalp;\nvarying float vScalp;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+vScalp = scalp;
 {
   float ph = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 1.3;
   transformed.x += sway * 0.006 * sin(uHairT * 1.7 + ph);
   transformed.z += sway * 0.004 * sin(uHairT * 1.2 + ph * 0.7);
 }`
       );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uScalp;\nvarying float vScalp;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+${edge ? `if (diffuseColor.a >= ${ALPHA_CUT.toFixed(2)} || diffuseColor.a < 0.03) discard;
+diffuseColor.a = diffuseColor.a / ${ALPHA_CUT.toFixed(2)};` : ''}
+diffuseColor.rgb = mix(diffuseColor.rgb, uScalp, vScalp);`
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.6, vScalp);')
+      // A card seen edge-on is a sliver of many strands, not a mirror: without this the Fresnel term turned
+      // those slivers into bright white streaks down the back.
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+{
+  float facing = smoothstep(0.08, 0.45, abs(dot(normal, normalize(vViewPosition))));
+  material.specularColor *= facing;
+  material.specularF90 *= facing;
+  #ifdef USE_SHEEN
+  material.sheenColor *= facing;
+  #endif
+}`
+      );
   };
-  m.customProgramCacheKey = () => 'zb-long-hair';
-  matCache.set(color, m);
+  m.customProgramCacheKey = () => (edge ? 'zb-long-hair-edge-2' : 'zb-long-hair-3');
+  matCache.set(key, m);
   return m;
 }
 
@@ -520,7 +607,14 @@ export function longHairMaterial(color: string) {
  * Puts long hair on a Rocketbox body (its own hair mesh should be hidden by the caller). The body is posed
  * in the first idle frame while the hair binds, so the drape (made against an idle body) fits it.
  */
-export function attachLongHair(model: THREE.Object3D, color: string, idle: THREE.AnimationClip | undefined, fit: LongHairFit = 'slim') {
+export function attachLongHair(
+  model: THREE.Object3D,
+  color: string,
+  idle: THREE.AnimationClip | undefined,
+  fit: LongHairFit = 'slim',
+  /** per-axis scale of the hair frame, for heads narrower or deeper than the one it was measured on */
+  squeeze: [number, number, number] = [1, 1, 1],
+) {
   const head = model.getObjectByName('Head');
   const neck = model.getObjectByName('Neck');
   const chest = model.getObjectByName('Spine2');
@@ -536,7 +630,7 @@ export function attachLongHair(model: THREE.Object3D, color: string, idle: THREE
   head.matrixWorld.decompose(hp, hq, hs);
   const s = hs.x / LONG_HAIR_REF_SCALE;
   const rootQ = model.getWorldQuaternion(new THREE.Quaternion());
-  const want = new THREE.Matrix4().compose(hp, rootQ, new THREE.Vector3(s, s, s));
+  const want = new THREE.Matrix4().compose(hp, rootQ, new THREE.Vector3(s * squeeze[0], s * squeeze[1], s * squeeze[2]));
   const local = new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(want);
   const mesh = new THREE.SkinnedMesh(longHairGeometry(fit), longHairMaterial(color));
   mesh.name = 'long-hair';
@@ -549,7 +643,19 @@ export function attachLongHair(model: THREE.Object3D, color: string, idle: THREE
   };
   model.add(mesh);
   mesh.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton([head, neck, chest] as THREE.Bone[]), mesh.matrixWorld);
+  const skeleton = new THREE.Skeleton([head, neck, chest] as THREE.Bone[]);
+  mesh.bind(skeleton, mesh.matrixWorld);
+  // Soft fringes: the same geometry and skeleton again, blended after the opaque pass.
+  const edge = new THREE.SkinnedMesh(mesh.geometry, longHairMaterial(color, true));
+  edge.name = 'long-hair-edge';
+  edge.position.copy(mesh.position);
+  edge.quaternion.copy(mesh.quaternion);
+  edge.scale.copy(mesh.scale);
+  edge.frustumCulled = false;
+  edge.renderOrder = 1;
+  model.add(edge);
+  edge.updateMatrixWorld(true);
+  edge.bind(skeleton, edge.matrixWorld);
   if (act && mixer) {
     act.stop();
     mixer.uncacheRoot(model);
