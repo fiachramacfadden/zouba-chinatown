@@ -1478,7 +1478,7 @@ const fritTex = () =>
   });
 
 export interface CivicOptions {
-  collide: (ring: Ring) => void;
+  collide: (ring: Ring, src?: string) => void;
   leafMat?: THREE.Material;
   barkMat?: THREE.Material;
 }
@@ -1919,7 +1919,12 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
           pyl.rotation.y = Math.atan2(n[0], n[1]);
           pyl.castShadow = true;
           extras.push(pyl);
-          opts.collide([[px - 0.6, pz - 0.6], [px + 0.6, pz - 0.6], [px + 0.6, pz + 0.6], [px - 0.6, pz + 0.6]]);
+          // collide on the pylon itself (1.1 x 0.35 m, turned to face out), not a 1.2 m square round it
+          {
+            const ry = pyl.rotation.y, ca = Math.cos(ry), sa = Math.sin(ry);
+            const P = (lx: number, lz: number): [number, number] => [px + lx * ca + lz * sa, pz - lx * sa + lz * ca];
+            opts.collide([P(-0.6, -0.22), P(0.6, -0.22), P(0.6, 0.22), P(-0.6, 0.22)]);
+          }
         }
         // fascia lettering over the mouth
         const fl = new THREE.Mesh(
@@ -2396,7 +2401,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       const x = cx + (maxx - minx) * 0.4 * f, z = cz + (maxz - minz) * 0.4 * g;
       if (inIsl(x, z)) tree(x, z, 0.7);
     }
-    opts.collide(isl);
+    opts.collide(isl, 'landmarks:bed'); // kerbed shrub island: cars drive through (src/game/props)
   }
   if (exit1Shrubs.length) {
     const sm = new THREE.Mesh(mergeShrubs(exit1Shrubs, false)!, leafCardMaterial('/textures/foliage/shrub_atlas.png'));

@@ -370,6 +370,24 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   lod.addLevel(hi.build(mats), 0);
   lod.addLevel(lo.build(mats, false), LOD_DIST);
   group.add(lod);
+  // Collision as built (world XZ rings): the podium, the porch plinth, the steps, the lion plinths and
+  // the forecourt planters. The OSM outline is wider than the 30 m hall on the Sago St side, and
+  // colliding on it left a ~4 m invisible wall along the walkway.
+  {
+    const th = group.rotation.y, c = Math.cos(th), sn = Math.sin(th);
+    const rect = (x0: number, x1: number, z0: number, z1: number): [number, number][] =>
+      ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][]).map(([lx, lz]) => [cx + lx * c + lz * sn, cz - lx * sn + lz * c]);
+    const rc = (x: number, z: number, w: number, d: number) => rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+    group.userData.collide = [
+      rc(0, zC, W + 2, Dm + 2),
+      rc(0, pz, pw0 + 1, pd0 + 0.6),
+      rect(-4.5, 4.5, zF + 6.4 - 0.21, zF + 6.4 + 2 * 0.42 + 0.21),
+      rc(-5.6, zF + 6.8, 1.7, 2.0),
+      rc(5.6, zF + 6.8, 1.7, 2.0),
+      rc(-W / 2 + 2.2, zF + 6.5, 3.6, 3.6),
+      rc(W / 2 - 2.2, zF + 6.5, 3.6, 3.6),
+    ];
+  }
   const tris = both.tris + hi.tris;
   (window as any).__templeTris = { ...((window as any).__templeTris || {}), buddhaTooth: { near: Math.round(tris), far: Math.round(both.tris + lo.tris), hi: hi.byKey, both: both.byKey } };
   scene.add(group);

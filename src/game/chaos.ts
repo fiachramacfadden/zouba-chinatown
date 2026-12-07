@@ -791,6 +791,22 @@ export class ChaosSystem {
     }
   }
 
+  /**
+   * Public property smashed with the player's car (src/game/props: lamp posts, signs, railings...).
+   * Points decay over time; a rampage draws one star at most, and only when not already wanted.
+   */
+  private vandalPts = 0;
+  private vandalAt = 0;
+  vandalism(points: number) {
+    const now = performance.now();
+    this.vandalPts = Math.max(0, this.vandalPts - ((now - this.vandalAt) / 1000) * 0.2) + points;
+    this.vandalAt = now;
+    if (this.vandalPts < 7 || progression.stars > 0) return;
+    this.vandalPts = 0;
+    this.addStars(1, 'vandalism');
+    gameEvents.emit({ type: 'taunt', speaker: '路人 Passer-by', text: '喂！那是公共财产！', english: 'Hey! That is public property!' });
+  }
+
   /** The player's car hit police car `g`: velocity change (dvx, dvz) at world point (px, pz). */
   shoveCop(g: THREE.Object3D, dvx: number, dvz: number, px: number, pz: number) {
     const c = this.cops.find((k) => k.active && k.group === g);

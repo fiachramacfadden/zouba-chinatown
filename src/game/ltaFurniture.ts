@@ -64,6 +64,20 @@ export function loadLtaFurnitureData(): Promise<LtaFurnitureData | null> {
     .catch(() => null);
 }
 
+/** One pedestrian railing panel: its collision ring and its vertex range in a merged railing mesh. */
+export interface LtaRailPanel {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  ring: XZ[];
+  mesh: THREE.Mesh;
+  v0: number;
+  v1: number;
+}
+/** Filled by buildLtaFurniture (src/game/props reads it to knock panels out). */
+export const ltaRailPanels: LtaRailPanel[] = [];
+
 export interface LtaFurnitureOpts {
   scene: THREE.Scene;
   data: LtaFurnitureData;
@@ -74,7 +88,7 @@ export interface LtaFurnitureOpts {
   /** collision footprints (ground floors, columns, tree trunks, shelters...) */
   insideSolid: (x: number, z: number, pad: number) => boolean;
   /** registers a collision footprint */
-  addSolid: (ring: XZ[]) => void;
+  addSolid: (ring: XZ[], src?: string) => void;
   /** axis-aligned colliders already in the world (bus shelters, bins, trunks) */
   colliders: { minX: number; maxX: number; minZ: number; maxZ: number }[];
   /** existing covered walkways (centre lines) that already stand where LTA maps a linkway */
@@ -710,15 +724,15 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
 
   // colliders are registered at the end: each registration rebuilds the world's footprint grid
   // on its next query, and the bollard pass queries it
-  const solids: XZ[][] = [];
-  const addSolid = (r: XZ[]) => solids.push(r);
-  const solidSquare = (x: number, z: number, h: number) =>
+  const solids: [XZ[], string][] = [];
+  const addSolid = (r: XZ[], src = 'lta') => solids.push([r, src]);
+  const solidSquare = (x: number, z: number, h: number, src: string) =>
     addSolid([
       [x - h, z - h],
       [x + h, z - h],
       [x + h, z + h],
       [x - h, z + h],
-    ]);
+    ], src);
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -789,7 +803,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       (heritage ? her : twin ? dbl : std).push(mm);
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
       rec('lamp', s.x, s.z, yaw);
-      solidSquare(s.x, s.z, 0.15);
+      solidSquare(s.x, s.z, 0.15, 'lta:lamp');
       S(L).placed++;
       if (s.moved > 0.05) S(L).nudged++;
     }
@@ -872,7 +886,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       }
       S(L).placed += p.heads.length;
       if (s.moved > 0.05) S(L).nudged += p.heads.length;
-      solidSquare(s.x, s.z, 0.12);
+      solidSquare(s.x, s.z, 0.12, 'lta:signal');
       rec(beacon ? 'beacon' : 'signal', s.x, s.z);
       if (beacon) {
         beaconM.push(mat(s.x, PAVE_Y, s.z, 0));
@@ -1193,7 +1207,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       });
       if (!host && !wall && r0.mount !== '2-Pole') {
         poleM.push(mat(px, PAVE_Y, pz, 0, postR, topY + 0.04, postR));
-        solidSquare(px, pz, 0.08);
+        solidSquare(px, pz, 0.08, 'lta:sign');
         rec('post', px, pz);
         posts++;
       }
@@ -1226,7 +1240,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       const isl = islandSpot(o.islands ?? [], x0, z0, 0.1, 0.8);
       if (isl) {
         islandPosts.push(mat(isl[0], PAVE_Y, isl[1], hash(x0 * 3.1 + z0) * Math.PI * 2));
-        solidSquare(isl[0], isl[1], 0.07);
+        solidSquare(isl[0], isl[1], 0.07, 'lta:islandSign');
         rec('bollard', isl[0], isl[1]);
         S(L).placed++;
         if (Math.hypot(isl[0] - x0, isl[1] - z0) > 0.05) S(L).nudged++;
@@ -1257,7 +1271,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         continue;
       }
       list.push(mat(x, o.bollardY?.(x, z) ?? PAVE_Y, z, 0));
-      solidSquare(x, z, 0.09);
+      solidSquare(x, z, 0.09, 'lta:bollard');
       rec('bollard', x, z);
       S(L).placed++;
       if (Math.hypot(x - x0, z - z0) > 0.05) S(L).nudged++;
@@ -1287,7 +1301,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       rec('box', s.x, s.z, yaw);
       const cx = Math.abs(Math.cos(yaw)) * 0.45 + Math.abs(Math.sin(yaw)) * 0.23;
       const cz = Math.abs(Math.sin(yaw)) * 0.45 + Math.abs(Math.cos(yaw)) * 0.23;
-      addSolid([[s.x - cx, s.z - cz], [s.x + cx, s.z - cz], [s.x + cx, s.z + cz], [s.x - cx, s.z + cz]]);
+      addSolid([[s.x - cx, s.z - cz], [s.x + cx, s.z - cz], [s.x + cx, s.z + cz], [s.x - cx, s.z + cz]], 'lta:controlBox');
       S(L).placed++;
       if (s.moved > 0.05) S(L).nudged++;
     }
@@ -1303,7 +1317,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       const s = snap(L, x0, z0, 0.4, 0.2);
       if (!s) continue;
       list.push(mat(s.x, PAVE_Y, s.z, yawOfBearing(b)));
-      solidSquare(s.x, s.z, 0.08);
+      solidSquare(s.x, s.z, 0.08, 'lta:mirror');
       S(L).placed++;
       if (s.moved > 0.05) S(L).nudged++;
     }
@@ -1314,6 +1328,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
 
   lap('boxmirror');
   // ================================ RAILINGS / GUARDRAILS =====================================
+  const railPanels: (Omit<LtaRailPanel, 'mesh'> & { batch: BoxBatch })[] = [];
   const cellBuckets = new Map<string, Map<string, BoxBatch>>();
   const bucket = (kind: string, x: number, z: number) => {
     const k = `${Math.floor(x / 120)},${Math.floor(z / 120)}`;
@@ -1448,30 +1463,37 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         const run = simplify(smooth(run0), 0.04);
         let since = 0;
         for (let i = 0; i < run.length - 1; i++) {
-          const [ax, az] = run[i], [bx, bz] = run[i + 1];
-          const l = Math.hypot(bx - ax, bz - az);
-          if (l < 0.05) continue;
-          const yaw = Math.atan2(bx - ax, bz - az);
-          const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-          rec('rail', mx, mz);
-          const out = bucket('rail', mx, mz);
-          out.box(mx, PAVE_Y + H, mz, 0.045, 0.05, l + 0.02, yaw, GRN);
-          out.box(mx, PAVE_Y + 0.12, mz, 0.035, 0.04, l + 0.02, yaw, GRN);
-          const nb = Math.max(1, Math.round(l / 0.125));
-          for (let k = 0; k < nb; k++) {
-            const t = (k + 0.5) / nb;
-            out.bar(ax + (bx - ax) * t, PAVE_Y + 0.12, az + (bz - az) * t, 0.012, H - 0.12, GRN);
-          }
-          // posts at the corners and every ~2 m between
-          const np = Math.max(1, Math.round(l / 2.0));
-          for (let k = 0; k < np; k++) {
-            const t = k / np;
-            out.box(ax + (bx - ax) * t, PAVE_Y + (H + 0.03) / 2, az + (bz - az) * t, 0.06, H + 0.03, 0.06, yaw, '#1a5134');
+          const [sx0, sz0] = run[i], [sx1, sz1] = run[i + 1];
+          const sl = Math.hypot(sx1 - sx0, sz1 - sz0);
+          if (sl < 0.05) continue;
+          const yaw = Math.atan2(sx1 - sx0, sz1 - sz0);
+          // Built as panels of at most ~2.4 m, each with its own post, rails, bars and collision strip,
+          // so a car takes out one panel (src/game/props) rather than a whole straight run.
+          const np = Math.max(1, Math.ceil(sl / 2.4));
+          for (let pi = 0; pi < np; pi++) {
+            const ax = sx0 + ((sx1 - sx0) * pi) / np, az = sz0 + ((sz1 - sz0) * pi) / np;
+            const bx = sx0 + ((sx1 - sx0) * (pi + 1)) / np, bz = sz0 + ((sz1 - sz0) * (pi + 1)) / np;
+            const l = sl / np;
+            const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+            rec('rail', mx, mz);
+            const out = bucket('rail', mx, mz);
+            const v0 = out.pos.length / 3;
+            out.box(mx, PAVE_Y + H, mz, 0.045, 0.05, l + 0.02, yaw, GRN);
+            out.box(mx, PAVE_Y + 0.12, mz, 0.035, 0.04, l + 0.02, yaw, GRN);
+            const nb = Math.max(1, Math.round(l / 0.125));
+            for (let k = 0; k < nb; k++) {
+              const t = (k + 0.5) / nb;
+              out.bar(ax + (bx - ax) * t, PAVE_Y + 0.12, az + (bz - az) * t, 0.012, H - 0.12, GRN);
+            }
+            // a post at the start of every panel
+            out.box(ax, PAVE_Y + (H + 0.03) / 2, az, 0.06, H + 0.03, 0.06, yaw, '#1a5134');
+            // thin collision strip along the panel
+            const nx = Math.cos(yaw) * 0.05, nz = -Math.sin(yaw) * 0.05;
+            const ring: XZ[] = [[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz]];
+            addSolid(ring, 'lta:railing');
+            railPanels.push({ ax, az, bx, bz, ring, batch: out, v0, v1: out.pos.length / 3 });
           }
           void since;
-          // thin collision strip along the run
-          const nx = Math.cos(yaw) * 0.05, nz = -Math.sin(yaw) * 0.05;
-          addSolid([[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz]]);
         }
         const [lx, lz] = run[run.length - 1];
         bucket('rail', lx, lz).box(lx, PAVE_Y + (H + 0.03) / 2, lz, 0.06, H + 0.03, 0.06, 0, '#1a5134');
@@ -1504,7 +1526,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
           for (let k = 0; k < np; k++) out.box(ax + ((bx - ax) * k) / np, PAVE_Y + 0.375, az + ((bz - az) * k) / np, 0.1, 0.75, 0.12, yaw, '#8f9395');
           void since;
           const nx = Math.cos(yaw) * 0.08, nz = -Math.sin(yaw) * 0.08;
-          addSolid([[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz]]);
+          addSolid([[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz]], 'lta:guardrail');
         }
       }
     }
@@ -1570,7 +1592,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
           pz += (dz / dl) * 0.25;
           if (onC(px, pz) || inOutline(px, pz, 0.1)) continue;
           bucket('linkPost', cx, cz).box(px, (ROOF_Y + PAVE_Y - 0.2) / 2, pz, 0.12, ROOF_Y - PAVE_Y - 0.2, 0.12, 0, '#9ea3a6');
-          solidSquare(px, pz, 0.08);
+          solidSquare(px, pz, 0.08, 'lta:linkway');
         }
         acc = (acc + l) % 3.5;
       }
@@ -1584,6 +1606,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     linkRoof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide }),
     linkPost: paint,
   };
+  const batchMesh = new Map<BoxBatch, THREE.Mesh>();
   for (const [kind, cells] of cellBuckets) {
     for (const [, batch] of cells) {
       if (!batch.pos.length) continue;
@@ -1592,13 +1615,21 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       m.castShadow = true;
       m.receiveShadow = true;
       m.name = 'lta_' + kind;
+      // railing panels can be knocked out (src/game/props): keep the mesh out of static batching
+      if (kind === 'rail') m.userData.breakable = true;
       scene.add(m);
       meshes.push(m);
+      batchMesh.set(batch, m);
     }
+  }
+  ltaRailPanels.length = 0;
+  for (const r of railPanels) {
+    const mesh = batchMesh.get(r.batch);
+    if (mesh) ltaRailPanels.push({ ax: r.ax, az: r.az, bx: r.bx, bz: r.bz, ring: r.ring, v0: r.v0, v1: r.v1, mesh });
   }
 
   lap('merge');
-  for (const r of solids) o.addSolid(r);
+  for (const [r, src] of solids) o.addSolid(r, src);
   (window as unknown as { __ltaFurnDbg: unknown }).__ltaFurnDbg = { pts: dbg, onC, inOutline, raw: data };
   const out: LtaFurnitureStats = { ...stats } as LtaFurnitureStats;
   (out as Record<string, unknown>).colliders = solids.length;

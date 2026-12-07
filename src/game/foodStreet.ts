@@ -8,6 +8,19 @@ import { queueStaticCollider } from './busStop';
 //  - yellow/black hazard strips along both edges of the raised deck.
 // Two merged meshes (red steel, black fans) plus one strip mesh.
 
+/** One table set (table + two benches): its vertex range in the merged 'foodStreetTables' mesh. */
+export interface FoodStreetSet {
+  x: number;
+  z: number;
+  yaw: number;
+  y: number;
+  mesh: THREE.Mesh;
+  v0: number;
+  v1: number;
+}
+/** Filled by buildFoodStreetFurniture (src/game/props knocks sets over). */
+export const foodStreetSets: FoodStreetSet[] = [];
+
 function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -49,6 +62,7 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
   const red: THREE.BufferGeometry[] = [];
   const black: THREE.BufferGeometry[] = [];
   const strip: number[] = [], stripUv: number[] = [];
+  const sets: { x: number; z: number; yaw: number; g0: number; g1: number }[] = [];
   const put = (arr: THREE.BufferGeometry[], g: THREE.BufferGeometry, m: THREE.Matrix4) => {
     g.applyMatrix4(m);
     arr.push(g.index ? g.toNonIndexed() : g);
@@ -167,8 +181,11 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
           if (hash(n * 3.7 + off) < 0.12) continue;
           const jit = (hash(n * 1.9 + off) - 0.5) * 0.6;
           const x = px + nx * off + tx * jit, z = pz + nz * off + tz * jit;
-          tableSet(local(x, z, yaw + (hash(n + off) - 0.5) * 0.08));
-          queueStaticCollider(x, z, 0.9);
+          const g0 = red.length;
+          const syaw = yaw + (hash(n + off) - 0.5) * 0.08;
+          tableSet(local(x, z, syaw));
+          sets.push({ x, z, yaw: syaw, g0, g1: red.length });
+          queueStaticCollider(x, z, 0.9, 'foodStreet');
         }
       }
       if (accFan >= 15) {
@@ -179,17 +196,25 @@ export function buildFoodStreetFurniture(scene: THREE.Scene, pts: [number, numbe
     run += L;
   }
   const add = (gs: THREE.BufferGeometry[], m: THREE.Material, name: string) => {
-    if (!gs.length) return;
+    if (!gs.length) return null;
     const g = mergeGeometries(gs, false);
     gs.forEach((x) => x.dispose());
-    if (!g) return;
+    if (!g) return null;
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = name;
     scene.add(mesh);
+    return mesh;
   };
-  add(red, new THREE.MeshStandardMaterial({ color: '#a51f1b', roughness: 0.42, metalness: 0.45 }), 'foodStreetTables');
+  // vertex offset of every part in the merged table mesh (non-indexed parts)
+  const startOf: number[] = [0];
+  for (const g of red) startOf.push(startOf[startOf.length - 1] + g.attributes.position.count);
+  const tables = add(red, new THREE.MeshStandardMaterial({ color: '#a51f1b', roughness: 0.42, metalness: 0.45 }), 'foodStreetTables');
+  if (tables) {
+    tables.userData.breakable = true; // keeps it out of static batching (props layer knocks sets over)
+    for (const st of sets) foodStreetSets.push({ x: st.x, z: st.z, yaw: st.yaw, y, mesh: tables, v0: startOf[st.g0], v1: startOf[st.g1] });
+  }
   add(black, blackMat, 'foodStreetFanRods');
   if (strip.length) {
     const g = new THREE.BufferGeometry();

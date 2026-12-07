@@ -353,7 +353,7 @@ export function buildStreetFurniture(
     im.name = 'furnitureContactShadows';
     scene.add(im);
   }
-  for (const p of bins) queueStaticCollider(p.x, p.z, 0.3);
-  for (const p of hyd) queueStaticCollider(p.x, p.z, 0.2);
+  for (const p of bins) queueStaticCollider(p.x, p.z, 0.3, 'bin');
+  for (const p of hyd) queueStaticCollider(p.x, p.z, 0.2, 'hydrant');
   return { bins: bins.length, hydrants: hyd.length, bollards: bol.length };
 }

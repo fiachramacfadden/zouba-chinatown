@@ -806,7 +806,7 @@ const mouthTex = () =>
 // ---- the builder ------------------------------------------------------------------------------
 export interface LandmarkOptions {
   /** register a solid footprint for player / NPC collision */
-  collide: (ring: Ring) => void;
+  collide: (ring: Ring, src?: string) => void;
   /** foliage card + bark materials shared with the street trees */
   leafMat?: THREE.Material;
   barkMat?: THREE.Material;
