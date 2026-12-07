@@ -11,6 +11,11 @@ import { canSpeakTest, quizTargets } from '../src/learn/gate';
 import { isTaught, quizAllowed, quizMissing } from '../src/learn/taught';
 import { LEX, LEXICON } from '../src/learn/lexicon';
 import { MISSIONS } from '../src/missions/content';
+import { LESSONS, LESSON_BY_ID, lessonAsks, lessonTeachIds } from '../src/lessons/content';
+import { TOUR } from '../src/lessons/tour';
+import { ERRANDS } from '../src/lessons/errands';
+import { REVIEW_MOMENTS } from '../src/lessons/review';
+import type { Ask, Task } from '../src/lessons/types';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => {
@@ -121,6 +126,75 @@ console.log(`mission options checked ${missionOptions} (all taught)`);
 // Speaking in a mission is only offered for taught words.
 phrasebook.reset();
 for (const m of MISSIONS) for (const q of m.asks()) check(!canSpeakTest(q.options[q.correctIndex].hanzi, isTaught), `mission ${m.id} ${q.id}: speaking offered before teaching`);
+
+
+// 7. The lesson course (src/lessons): lessons, the walking tour and errands. Strict: every ask may
+//    use only the words taught by that activity so far plus the lessons it is offered after (and
+//    their prerequisites). The runner's "teach it first" fallback is never relied on.
+const closure = (ids: string[], seen = new Set<string>()): Set<string> => {
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const l = LESSON_BY_ID[id];
+    check(Boolean(l), `prerequisite "${id}" is not a lesson`);
+    if (!l) continue;
+    seen.add(id);
+    closure(l.after ?? [], seen);
+  }
+  return seen;
+};
+const taughtBy = (lessonIds: Iterable<string>) => [...lessonIds].flatMap((id) => lessonTeachIds(LESSON_BY_ID[id]));
+const missionTeach = (t: Task) => (t.kind === 'mission' ? [...t.needs, ...(MISSIONS.find((m) => m.id === t.mission)?.teach ?? [])] : []);
+let courseAsks = 0;
+let courseOptions = 0;
+function checkAsk(where: string, q: Ask, taught: string[]) {
+  phrasebook.reset();
+  taught.forEach((id) => {
+    check(Boolean(LEX[id]), `${where}: teaches "${id}", which is not in the lexicon`);
+    phrasebook.markSeen(id);
+  });
+  courseAsks++;
+  check(quizTargets(q).length > 0, `${where} ${q.id}: no Chinese target`);
+  check(quizAllowed(q), `${where} ${q.id}: tests untaught ${quizMissing(q).join(',')}`);
+  check(q.correctIndex >= 0 && q.correctIndex < q.options.length, `${where} ${q.id}: bad correctIndex`);
+  for (const o of q.options) {
+    courseOptions++;
+    const han = (o.hanzi + (/^\$|^[A-Za-z]/.test(o.hanzi) ? o.pinyin : '')).replace(/[^\p{Script=Han}]/gu, '');
+    // "(not said this way)" options are deliberate wrong forms built from taught characters.
+    check(!han || isTaught(han) || /not said/.test(o.english), `${where} ${q.id}: option "${o.hanzi}" uses untaught words`);
+  }
+}
+const taskAsks = (t: Task): Ask[] => (t.kind === 'talk' ? t.beats.flatMap((b) => ('ask' in b ? [b.ask()] : [])) : []);
+for (let r = 0; r < 6; r++) {
+  for (const l of LESSONS) {
+    const prior = closure(l.after ?? []);
+    const taught = [...taughtBy(prior), ...lessonTeachIds(l), ...[...prior].flatMap((id) => missionTeach(LESSON_BY_ID[id].task))];
+    for (const q of lessonAsks(l)) checkAsk(`lesson ${l.id}`, q, taught);
+    for (const id of l.reuse ?? []) check(Boolean(LEX[id]), `lesson ${l.id}: reuses "${id}", not in the lexicon`);
+  }
+  {
+    const prior = closure(TOUR.after);
+    const sofar = taughtBy(prior);
+    TOUR.stops.forEach((st, i) => {
+      sofar.push(...st.teach);
+      checkAsk(`tour stop ${i + 1} ${st.id}`, st.ask(), sofar);
+    });
+  }
+  for (const e of ERRANDS) {
+    const prior = closure(e.after);
+    const taught = [...taughtBy(prior), ...(e.teach ?? [])];
+    for (const id of e.uses) check(taught.includes(id), `errand ${e.id}: uses "${id}" but ${e.after.join(',')} never teaches it`);
+    for (const q of [...taskAsks(e.task), ...(e.then ? taskAsks(e.then) : [])]) checkAsk(`errand ${e.id}`, q, taught);
+  }
+  // Context review moments: only words the course has taught, options too.
+  for (const m of REVIEW_MOMENTS) {
+    const taught = taughtBy(closure(m.after));
+    for (const q of m.asks()) checkAsk(`review ${m.id}`, q, taught);
+  }
+}
+// Before anything is taught, no course ask can open.
+phrasebook.reset();
+for (const l of LESSONS) for (const q of lessonAsks(l)) check(!quizAllowed(q), `lesson ${l.id} ${q.id}: opens with nothing taught`);
+console.log(`course: lessons ${LESSONS.length} · tour stops ${TOUR.stops.length} · errands ${ERRANDS.length} · review moments ${REVIEW_MOMENTS.length} · asks ${courseAsks} · options ${courseOptions} (all taught)`);
 
 console.log(`side missions ${MISSIONS.length} · mission asks checked ${missionAsks}`);
 console.log(`quiz generators ${gens.length} · variants checked ${generated} · lexicon words ${LEXICON.length} · taught-then-opened ${opened}`);

@@ -236,7 +236,7 @@ export class LessonRunner {
       const ok = i === q.correctIndex || Boolean(q.accept?.includes(i));
       const reply = q.replies?.[i] ?? null;
       const picked = q.options[i];
-      if (picked) this.host?.play(picked.hanzi.replace(/……/g, ''), picked.pinyin);
+      if (picked && hanOf(picked.hanzi).length) this.host?.play(picked.hanzi.replace(/……/g, ''), picked.pinyin);
       if (ok) {
         lessonStore.answered(firstTry);
         lessonStore.encounter(idsInText(picked.hanzi));
@@ -382,7 +382,8 @@ export class LessonRunner {
         await this.show({ step: 'teach', ids, i, n: teachN }, modal, ph++, N);
       }
       this.teachIds(def.focus.words ?? []);
-      lessonStore.encounter(def.reuse ?? []);
+      // Reused words count as encounters only once they have been taught (otherwise they are just input).
+      lessonStore.encounter((def.reuse ?? []).filter((id) => LEX[id] && isTaught(LEX[id].hz)));
       await this.show({ step: 'focus', focus: def.focus }, modal, ph++, N);
       for (const c of def.checks()) await this.ask(() => c, modal, ph++, N);
     }
@@ -512,6 +513,7 @@ export class LessonRunner {
     return true;
   }
   private async runErrand(e: ErrandDef) {
+    if (e.teach?.length) this.teachIds(e.teach);
     this.heardLine(e.msg);
     lessonStore.encounter(e.uses);
     this.host!.play(e.msg.hz, e.msg.py);

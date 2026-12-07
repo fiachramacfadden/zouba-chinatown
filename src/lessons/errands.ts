@@ -42,7 +42,7 @@ export const ERRANDS: ErrandDef[] = [
     fromCn: '妈妈',
     msg: L('妈妈', '你在牛车水吗？肉干多少钱？', 'nǐ zài niú chē shuǐ ma? ròu gān duō shao qián?', 'Are you in Chinatown? How much is bak kwa?'),
     after: ['numbers'],
-    uses: ['niucheshui', 'ma', 'duoshaoqian', 'zhege'],
+    uses: ['duoshaoqian', 'zhege', 'kuai'],
     task: {
       kind: 'talk',
       who: 'Uncle Lim',
@@ -65,7 +65,7 @@ export const ERRANDS: ErrandDef[] = [
     fromCn: '表哥',
     msg: L('表哥', '我在麦士威。帮我打包一份鸡饭！', 'wǒ zài mài shì wēi. bāng wǒ dǎ bāo yí fèn jī fàn!', "I'm at Maxwell. Get me a chicken rice to take away!"),
     after: ['chickenrice'],
-    uses: ['dabao', 'fen', 'jifan', 'maishiwei', 'woyao'],
+    uses: ['dabao', 'fen', 'jifan', 'woyao'],
     task: {
       kind: 'talk',
       who: 'Tian Tian auntie',
@@ -119,8 +119,9 @@ export const ERRANDS: ErrandDef[] = [
     from: 'Auntie Ling',
     fromCn: '玲姐',
     msg: L('玲姐', '今天很热！来我的店喝茶吧。', 'jīn tiān hěn rè! lái wǒ de diàn hē chá ba.', "It's hot today! Come to my shop for some tea."),
-    after: ['smalltalk'],
-    uses: ['jintianhenre', 'he', 'cha', 'ba-particle'],
+    after: ['smalltalk', 'kopi'],
+    teach: ['cha'],
+    uses: ['jintianhenre', 'he', 'cha'],
     task: {
       kind: 'talk',
       who: 'Auntie Ling',
@@ -129,9 +130,9 @@ export const ERRANDS: ErrandDef[] = [
       hl: '喝茶',
       beats: [
         { line: L('Auntie Ling', '你来了！喝茶吗？', 'nǐ lái le! hē chá ma?', "You came! Tea?", false) },
-        { ask: () => mk('e-ling-1', '短信 · Auntie Ling', 'Accept the tea:', opt('好的，谢谢', 'hǎo de, xiè xie', 'OK, thank you'), [opt('太贵了', 'tài guì le', 'too expensive'), opt('不可以', 'bù kě yǐ', 'not allowed')], { tests: ['好的', '谢谢'], hint: '好的，谢谢.' }) },
+        { ask: () => mk('e-ling-1', '短信 · Auntie Ling', 'Accept the tea:', opt('好的，谢谢', 'hǎo de, xiè xie', 'OK, thank you'), [opt('不可以', 'bù kě yǐ', 'not allowed'), opt('再见', 'zài jiàn', 'goodbye')], { tests: ['好的', '谢谢'], hint: '好的，谢谢.' }) },
         { line: L('Auntie Ling', '好喝吗？', 'hǎo hē ma?', 'Is it good?', false) },
-        { ask: () => mk('e-ling-2', '短信 · Auntie Ling', 'Tell her you like it:', opt('很喜欢！', 'hěn xǐ huan!', 'I like it a lot!'), [opt('听不懂', 'tīng bu dǒng', "I don't understand"), opt('不知道', 'bù zhī dào', "I don't know")], { tests: ['很喜欢'], hint: '很喜欢！' }) },
+        { ask: () => mk('e-ling-2', '短信 · Auntie Ling', 'Tell her you like it:', opt('很喜欢！', 'hěn xǐ huan!', 'I like it a lot!'), [opt('听不懂', 'tīng bu dǒng', "I don't understand"), opt('吃了', 'chī le', "I've eaten")], { tests: ['很喜欢'], hint: '很喜欢！' }) },
       ],
     },
     done: L('玲姐', '下次再来！', 'xià cì zài lái!', 'Come again next time!'),

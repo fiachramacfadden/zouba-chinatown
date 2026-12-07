@@ -99,6 +99,7 @@ const greetings: LessonDef = {
     title: 'Two 3rd tones in a row',
     body: '你好 is written nǐ hǎo but said ní hǎo: when two 3rd tones meet, the first one rises. You will hear it in 可以 and 我很好 too. In Singapore the second 谢 of 谢谢 often keeps its full falling tone, where Beijing makes it light.',
     examples: [['你好', 'nǐ hǎo', 'said ní hǎo'], ['可以', 'kě yǐ', 'said ké yǐ']],
+    words: ['haode'],
   },
   checks: () => [
     mk('g-c1', '你好 · Check', '黄老师 says 谢谢. You answer:', O.bukeqi, [O.zaijian, O.nihao], { tests: ['不客气'], hint: '不客气 bú kè qi is the reply to 谢谢.', line: L(T, '谢谢！', 'xiè xie!', 'Thank you!', false) }),
@@ -152,6 +153,7 @@ const survival: LessonDef = {
     title: '不 changes its tone',
     body: '不 is 4th tone (bù) on its own and before tones 1-3: 不好 bù hǎo, 不知道 bù zhī dào. Before another 4th tone it rises: 不要 bú yào, 不客气 bú kè qi. In the middle of 听不懂 it goes light and quick: tīng bu dǒng.',
     examples: [['不要', 'bú yào', "don't want"], ['不好', 'bù hǎo', 'not good']],
+    words: ['qing', 'buhaoyisi'],
   },
   checks: () => [
     mk('s-c1', '听不懂 · Check', 'The hawker talks too fast. You say:', O.tingbudong, [O.bukeqi, O.zaijian], { tests: ['听不懂'], hint: '听不懂 = I hear it but do not understand.' }),
@@ -192,7 +194,7 @@ const numbers: LessonDef = {
   title: 'Numbers and prices',
   cando: 'Count to 99, ask how much something is, and understand a price in dollars.',
   ctx: ['shop', 'souvenir', 'stall', 'street'],
-  after: ['greetings'],
+  after: ['survival'],
   intro: 'Chinese numbers are a gift: learn one to ten and you can build all the way to ninety-nine. Then one question gets you through every shop in Chinatown.',
   model: [
     L(YOU, '叔叔，这个多少钱？', 'shū shu, zhè ge duō shao qián?', 'Uncle, how much is this?'),
@@ -246,7 +248,7 @@ const kopi: LessonDef = {
   title: 'Order kopi like a local',
   cando: 'Order a drink your way (black, less sweet, no sugar, iced), and say here or takeaway.',
   ctx: ['kopi', 'maxwell', 'stall'],
-  after: ['greetings'],
+  after: ['numbers'],
   intro: "Now the most Singaporean sentence there is. The kopi stall has its own language: part Hokkien, part Malay, part Mandarin. I'll give you the Mandarin that works everywhere, and the stall words you'll hear.",
   model: [
     L(YOU, '阿姨，我要一杯咖啡乌，少甜。', 'ā yí, wǒ yào yì bēi kā fēi wū, shǎo tián.', 'Auntie, one kopi-o, less sweet please.'),
@@ -259,7 +261,7 @@ const kopi: LessonDef = {
     title: 'The kopi code',
     body: 'Orders stack in a fixed order: drink, milk, sweetness, ice. Kopi alone comes with condensed milk. Kopi-o is black with sugar (咖啡乌). Kopi-c has evaporated milk. Siew dai is less sweet (少甜), kosong is no sugar (不要糖, from Malay "zero"), peng is iced (冰的, from Hokkien). So "kopi-o kosong peng" = 咖啡乌，不要糖，冰的.',
     examples: [['咖啡乌，不要糖', 'kā fēi wū, bú yào táng', 'kopi-o kosong'], ['咖啡乌，冰的', 'kā fēi wū, bīng de', 'kopi-o peng']],
-    words: ['buyaotang', 'bingde'],
+    words: ['buyaotang', 'bingde', 'zai', 'zheli', 'he'],
   },
   checks: () => [
     mk('k-c1', '咖啡乌 · Check', 'Black coffee with sugar (kopi-o) in Mandarin:', opt('咖啡乌', 'kā fēi wū', 'kopi-o'), [opt('少甜', 'shǎo tián', 'less sweet'), opt('打包', 'dǎ bāo', 'takeaway')], { tests: ['咖啡乌'], hint: '乌 wū = black.' }),
@@ -317,7 +319,7 @@ const chickenRice: LessonDef = {
     title: 'Measure words',
     body: 'A plate of food is 一份 (a portion), a drink is 一杯 (a cup), a bowl of noodles is 一碗, most other things are 一个. Pattern: 我要 + number + measure word + thing: 我要一份鸡饭, 我要一杯咖啡乌.',
     examples: [['一份鸡饭', 'yí fèn jī fàn', 'a plate of chicken rice'], ['一碗面', 'yì wǎn miàn', 'a bowl of noodles']],
-    words: ['wan'],
+    words: ['wan', 'jifan'],
   },
   checks: () => [
     mk('c-c1', '点鸡饭 · Check', 'A plate of chicken rice:', opt('一份鸡饭', 'yí fèn jī fàn', 'a plate of chicken rice'), [opt('一杯鸡饭', 'yì bēi jī fàn', 'a CUP of chicken rice'), opt('一碗鸡饭', 'yì wǎn jī fàn', 'a BOWL of chicken rice')], { tests: ['一份鸡饭'], hint: 'Plates of food take 份.' }),
@@ -339,7 +341,7 @@ const directions: LessonDef = {
   title: 'Asking the way',
   cando: 'Ask where a place is, understand left, right and straight on, and say you have arrived.',
   ctx: ['lost', 'street', 'temple', 'mrt'],
-  after: ['greetings'],
+  after: ['survival'],
   intro: 'Chinatown is small, but the streets all look alike at first. Asking the way is also the easiest way to start a conversation with a stranger.',
   model: [
     L(YOU, '请问，佛牙寺在哪里？', 'qǐng wèn, fó yá sì zài nǎ lǐ?', 'Excuse me, where is the Buddha Tooth temple?'),
@@ -347,13 +349,13 @@ const directions: LessonDef = {
     L('Uncle', '在前面，很近。', 'zài qián mian, hěn jìn.', "It's just ahead, very close."),
     L(YOU, '谢谢！', 'xiè xie!', 'Thank you!'),
   ],
-  teach: ['qingwen', 'zainali', 'zhizou', 'zuozhuan', 'youzhuan', 'qianmian'],
+  teach: ['qingwen', 'zainali', 'zhizou', 'zuozhuan', 'youzhuan', 'qianmian', 'foyasi'],
   reuse: ['foyasi', 'jin'],
   focus: {
     title: 'Where-questions keep their order',
     body: 'Thing + 在哪里？ "thing is-at where?" The answer fills the same slot: 佛牙寺在前面 "the temple is ahead". Listen for the tone: 哪 nǎ (3rd) asks "where?", 那 nà (4th) points "there".',
     examples: [['佛牙寺在哪里？', 'fó yá sì zài nǎ lǐ?', 'Where is the temple?'], ['佛牙寺在前面。', 'fó yá sì zài qián mian.', 'The temple is ahead.']],
-    words: ['nali-there'],
+    words: ['nali-there', 'zai'],
   },
   checks: () => [
     mk('d-c1', '在哪里 · Check', 'Ask politely where the Buddha Tooth temple is:', opt('请问，佛牙寺在哪里？', 'qǐng wèn, fó yá sì zài nǎ lǐ?', 'Excuse me, where is the Buddha Tooth temple?'), [opt('佛牙寺在前面', 'fó yá sì zài qián mian', 'The temple is ahead'), opt('请再说一次', 'qǐng zài shuō yí cì', 'Please say it again')], { tests: ['请问', '在哪里'], hint: '请问 + place + 在哪里？' }),
@@ -423,7 +425,7 @@ const bus: LessonDef = {
     title: 'Hundreds',
     body: '百 is a hundred: 九百六十一 = 9 hundred, 6 ten, 1 = 961. Singapore buses are 号 "number": 八十号. In China, bus routes are 路: 八十路. Many Singaporeans also just say bus numbers in English, even mid-Mandarin.',
     examples: [['九百六十一号', 'jiǔ bǎi liù shí yī hào', 'number 961']],
-    words: ['n100'],
+    words: ['n100', 'hao-number', 'bashizhan'],
   },
   checks: () => [
     mk('b-c1', '几号 · Listen', 'Which bus did she say?', opt('八十号', 'bā shí hào', '80'), [opt('十八号', 'shí bā hào', '18'), opt('八号', 'bā hào', '8')], { tests: ['八十号'], hint: '八十 = 8 × 10.', audio: '八十号', optionLang: 'english' }),
@@ -479,7 +481,7 @@ const temple: LessonDef = {
   title: 'Visiting a temple respectfully',
   cando: 'Ask permission with 可以…吗, understand yes and no, and follow "please be quiet".',
   ctx: ['temple'],
-  after: ['greetings'],
+  after: ['survival'],
   intro: 'The Buddha Tooth Relic Temple is a working temple: people come here to pray. Let us learn how to ask before you do something.',
   model: [
     L(YOU, '你好！这里可以拍照吗？', 'nǐ hǎo! zhè lǐ kě yǐ pāi zhào ma?', 'Hello! Can I take photos here?'),
@@ -492,6 +494,7 @@ const temple: LessonDef = {
     title: 'Yes-no questions with 吗',
     body: 'Add 吗 to a statement to ask yes or no: 可以拍照 "can take photos" → 可以拍照吗？ "can I take photos?" Chinese has no single word for "yes": you answer with the verb, 可以 or 不可以.',
     examples: [['可以拍照吗？', 'kě yǐ pāi zhào ma?', 'May I take photos?'], ['不可以。', 'bù kě yǐ.', 'No, you may not.']],
+    words: ['zheli', 'foyasi'],
   },
   checks: () => [
     mk('t-c1', '可以吗 · Check', 'Ask: may I take photos here?', opt('这里可以拍照吗？', 'zhè lǐ kě yǐ pāi zhào ma?', 'May I take photos here?'), [opt('这里不可以拍照', 'zhè lǐ bù kě yǐ pāi zhào', 'No photos here'), opt('拍照，谢谢', 'pāi zhào, xiè xie', 'Photo, thanks')], { tests: ['可以拍照吗'], hint: 'Statement + 吗 = question.' }),
@@ -505,15 +508,15 @@ const temple: LessonDef = {
     hl: '可以吗',
     beats: [
       say('Master Wu', '你好！欢迎来佛牙寺。', 'nǐ hǎo! huān yíng lái fó yá sì.', 'Hello! Welcome to the Buddha Tooth temple.'),
-      ask(() => mk('t-t1', '可以吗 · Temple', 'Greet him and ask if you may take photos here:', opt('你好！这里可以拍照吗？', 'nǐ hǎo! zhè lǐ kě yǐ pāi zhào ma?', 'Hello! May I take photos here?'), [opt('你好！我要一杯咖啡乌', 'nǐ hǎo! wǒ yào yì bēi kā fēi wū', "Hello! I'd like a kopi-o"), opt('你好！太贵了', 'nǐ hǎo! tài guì le', "Hello! Too expensive")], {
+      ask(() => mk('t-t1', '可以吗 · Temple', 'Greet him and ask if you may take photos here:', opt('你好！这里可以拍照吗？', 'nǐ hǎo! zhè lǐ kě yǐ pāi zhào ma?', 'Hello! May I take photos here?'), [opt('你好！这里不可以拍照', 'nǐ hǎo! zhè lǐ bù kě yǐ pāi zhào', 'Hello! No photos here'), opt('你好！请再说一次', 'nǐ hǎo! qǐng zài shuō yí cì', 'Hello! Please say that again')], {
         tests: ['你好', '可以拍照吗'],
         hint: '你好 + 这里可以拍照吗？',
         replies: [[opt('你好！我要一杯咖啡乌', 'nǐ hǎo! wǒ yào yì bēi kā fēi wū', "Hello! I'd like a kopi-o"), L('Master Wu', '这里是庙，没有咖啡乌！', 'zhè lǐ shì miào, méi yǒu kā fēi wū!', 'This is a temple, there is no kopi-o here!')]],
       })),
       hear('Master Wu', '外面可以。里面不可以。', 'wài miàn kě yǐ. lǐ miàn bù kě yǐ.', 'Outside, yes. Inside, no.'),
-      ask(() => mk('t-t2', '可以吗 · Temple', '里面 is "inside". Inside, photos are:', opt('不可以', 'bù kě yǐ', 'not allowed'), [opt('可以', 'kě yǐ', 'allowed'), opt('太贵了', 'tài guì le', 'too expensive')], { tests: ['不可以'], hint: '里面不可以: inside, no.', optionLang: 'english' })),
+      ask(() => mk('t-t2', '可以吗 · Temple', '里面 is "inside". Inside, photos are:', opt('不可以', 'bù kě yǐ', 'not allowed'), [opt('可以', 'kě yǐ', 'allowed'), opt('安静', 'ān jìng', 'quiet')], { tests: ['不可以'], hint: '里面不可以: inside, no.', optionLang: 'english' })),
       say('Master Wu', '请安静。谢谢！', 'qǐng ān jìng. xiè xie!', 'Please keep quiet. Thank you!'),
-      ask(() => mk('t-t3', '可以吗 · Temple', 'Answer him:', opt('好的，谢谢', 'hǎo de, xiè xie', 'OK, thank you'), [opt('听不懂', 'tīng bu dǒng', "I don't understand"), opt('太贵了', 'tài guì le', 'too expensive')], { tests: ['谢谢'], hint: '好的，谢谢 "OK, thanks".' })),
+      ask(() => mk('t-t3', '可以吗 · Temple', 'Answer him:', opt('好的，谢谢', 'hǎo de, xiè xie', 'OK, thank you'), [opt('不客气', 'bú kè qi', "you're welcome"), opt('再见', 'zài jiàn', 'goodbye')], { tests: ['谢谢'], hint: '好的，谢谢 "OK, thanks".' })),
     ],
   },
   debrief: {
@@ -558,7 +561,7 @@ const mrt: LessonDef = {
       say(T, '你在地铁站！看看那个牌子。', 'nǐ zài dì tiě zhàn! kàn kan nà ge pái zi.', "You're at the MRT! Look at that sign."),
       ask(() => mk('m-t1', '出口 · Maxwell MRT', 'Which way out? This sign says:', opt('出口', 'chū kǒu', 'Exit'), [opt('入口', 'rù kǒu', 'Entrance'), opt('下一站', 'xià yí zhàn', 'Next stop')], { tests: ['出口'], hint: '出口: the way out.', optionLang: 'english', sign: { text: '出口 3', focus: '出口', bg: '#1f5f3a', fg: '#ffffff', en: 'EXIT 3' } })),
       say(T, '对！地铁站叫什么？', 'duì! dì tiě zhàn jiào shén me?', "Right! What's the station called?"),
-      ask(() => mk('m-t2', '出口 · Maxwell MRT', 'The station is called:', opt('麦士威', 'mài shì wēi', 'Maxwell'), [opt('牛车水', 'niú chē shuǐ', 'Chinatown'), opt('港湾', 'gǎng wān', 'HarbourFront')], { tests: ['麦士威'], hint: '麦士威 mài shì wēi is a sound loan of "Maxwell".', optionLang: 'english', sign: { text: '麦士威地铁站', focus: '麦士威', bg: '#5c4033', fg: '#ffffff', en: 'Maxwell' } })),
+      ask(() => mk('m-t2', '出口 · Maxwell MRT', 'The station is called:', opt('麦士威', 'mài shì wēi', 'Maxwell'), [opt('牛车水', 'niú chē shuǐ', 'Chinatown'), opt('佛牙寺', 'fó yá sì', 'Buddha Tooth temple')], { tests: ['麦士威'], hint: '麦士威 mài shì wēi is a sound loan of "Maxwell".', optionLang: 'english', sign: { text: '麦士威地铁站', focus: '麦士威', bg: '#5c4033', fg: '#ffffff', en: 'Maxwell' } })),
       say(T, '很好！下一站：牛车水。', 'hěn hǎo! xià yí zhàn: niú chē shuǐ.', 'Very good! Next stop: Chinatown.'),
     ],
   },
@@ -595,7 +598,7 @@ const smalltalk: LessonDef = {
   },
   checks: () => [
     mk('st-c1', '吃饭了吗 · Check', '吃饭了吗？ The polite reply:', opt('吃了', 'chī le', "I've eaten"), [O.bukeqi, O.zaijian], { tests: ['吃了'], hint: 'It is a greeting: 吃了 is the friendly answer.' }),
-    mk('st-c2', '吃饭了吗 · Check', "It's hot today:", opt('今天很热', 'jīn tiān hěn rè', "it's hot today"), [opt('今天很好', 'jīn tiān hěn hǎo', 'today is good'), opt('我喜欢', 'wǒ xǐ huan', 'I like it')], { tests: ['今天很热'], hint: '今天 today + 很 + 热 hot.' }),
+    mk('st-c2', '吃饭了吗 · Check', "It's hot today:", opt('今天很热', 'jīn tiān hěn rè', "it's hot today"), [opt('很喜欢', 'hěn xǐ huan', 'I like it a lot'), opt('吃了', 'chī le', "I've eaten")], { tests: ['今天很热'], hint: '今天 today + 很 + 热 hot.' }),
   ],
   task: {
     kind: 'talk',
@@ -605,11 +608,11 @@ const smalltalk: LessonDef = {
     hl: '吃饭了吗',
     beats: [
       hear('Auntie Ling', '你好！吃饭了吗？', 'nǐ hǎo! chī fàn le ma?', 'Hello! Eaten yet?'),
-      ask(() => mk('st-t1', '吃饭了吗 · Pagoda St', 'Answer her:', opt('吃了', 'chī le', "I've eaten"), [O.bukeqi, opt('太贵了', 'tài guì le', 'too expensive')], { tests: ['吃了'], hint: '吃了！' })),
+      ask(() => mk('st-t1', '吃饭了吗 · Pagoda St', 'Answer her:', opt('吃了', 'chī le', "I've eaten"), [O.bukeqi, opt('今天很热', 'jīn tiān hěn rè', "it's hot today")], { tests: ['吃了'], hint: '吃了！' })),
       hear('Auntie Ling', '今天很热，是不是？', 'jīn tiān hěn rè, shì bu shì?', "It's hot today, isn't it?"),
-      ask(() => mk('st-t2', '吃饭了吗 · Pagoda St', 'Agree with her:', opt('对，很热！', 'duì, hěn rè!', 'Yes, very hot!'), [opt('听不懂', 'tīng bu dǒng', "I don't understand"), opt('再见', 'zài jiàn', 'goodbye')], { tests: ['对', '很热'], hint: '对 right + 很热 very hot.' })),
+      ask(() => mk('st-t2', '吃饭了吗 · Pagoda St', 'Agree with her:', opt('对，很热！', 'duì, hěn rè!', 'Yes, very hot!'), [O.bukeqi, opt('再见', 'zài jiàn', 'goodbye')], { tests: ['对', '很热'], hint: '对 right + 很热 very hot.' })),
       hear('Auntie Ling', '你喜欢新加坡吗？', 'nǐ xǐ huan xīn jiā pō ma?', 'Do you like Singapore?'),
-      ask(() => mk('st-t3', '吃饭了吗 · Pagoda St', 'Tell her you like it a lot:', opt('很喜欢！', 'hěn xǐ huan!', 'I like it a lot!'), [opt('不可以', 'bù kě yǐ', 'not allowed'), opt('多少钱', 'duō shao qián', 'how much?')], { tests: ['很喜欢'], hint: '很 + 喜欢.' })),
+      ask(() => mk('st-t3', '吃饭了吗 · Pagoda St', 'Tell her you like it a lot:', opt('很喜欢！', 'hěn xǐ huan!', 'I like it a lot!'), [opt('吃了', 'chī le', "I've eaten"), opt('再见', 'zài jiàn', 'goodbye')], { tests: ['很喜欢'], hint: '很 + 喜欢.' })),
       say('Auntie Ling', '好！下次来喝茶！', 'hǎo! xià cì lái hē chá!', 'Great! Come for tea next time!'),
     ],
   },
@@ -644,8 +647,8 @@ const police: LessonDef = {
     words: ['buhaoyisi'],
   },
   checks: () => [
-    mk('p-c1', '对不起 · Listen', 'The officer says this. You should:', opt('停车', 'tíng chē', 'stop the car'), [opt('下车', 'xià chē', 'get out of the car'), opt('开车', 'kāi chē', 'drive')], { tests: ['停车'], hint: '停 = stop.', audio: '停车', optionLang: 'english' }),
-    mk('p-c2', '对不起 · Check', 'You hit their wing mirror. Apologise:', opt('对不起', 'duì bu qǐ', "I'm sorry"), [opt('不客气', 'bú kè qi', "you're welcome"), opt('太贵了', 'tài guì le', 'too expensive')], { tests: ['对不起'], hint: '对不起 for a real apology.' }),
+    mk('p-c1', '对不起 · Listen', 'The officer says this. You should:', opt('停车', 'tíng chē', 'stop the car'), [opt('下车', 'xià chē', 'get out of the car'), opt('不知道', 'bù zhī dào', "I don't know")], { tests: ['停车'], hint: '停 = stop.', audio: '停车', optionLang: 'english' }),
+    mk('p-c2', '对不起 · Check', 'You hit their wing mirror. Apologise:', opt('对不起', 'duì bu qǐ', "I'm sorry"), [opt('不客气', 'bú kè qi', "you're welcome"), opt('不知道', 'bù zhī dào', "I don't know")], { tests: ['对不起'], hint: '对不起 for a real apology.' }),
   ],
   task: { kind: 'mission', mission: 'chase', needs: ['che', 'xiache'], text: 'Take the red sports car job: start the side mission at the yellow ◆', hl: '对不起' },
   debrief: {

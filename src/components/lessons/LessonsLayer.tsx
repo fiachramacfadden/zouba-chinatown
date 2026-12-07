@@ -339,7 +339,10 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
         <div className="rounded-lg p-2.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
           <SubLine l={s.e.msg} mode={subs === 'off' ? 'hz' : subs} size={18} speaker={false} />
         </div>
-        <div className="mt-2">{s.e.uses.slice(0, 5).map((id) => <WordRow key={id} id={id} />)}</div>
+        {s.e.teach?.length ? <div className="text-[10.5px] uppercase tracking-[0.08em] mt-2" style={{ color: ACCENT }}>New word</div> : null}
+        {(s.e.teach ?? []).map((id) => <WordRow key={id} id={id} />)}
+        <div className="text-[10.5px] uppercase tracking-[0.08em] mt-2" style={{ color: QUIET }}>You know these</div>
+        <div>{s.e.uses.filter((id) => !(s.e.teach ?? []).includes(id)).slice(0, 5).map((id) => <WordRow key={id} id={id} />)}</div>
       </>
     );
     foot = (

@@ -112,11 +112,13 @@ export interface ErrandDef {
   /** contact name, e.g. 妈妈 Mum */
   from: string;
   fromCn: string;
-  /** the text message, in Mandarin (only taught words) */
+  /** the text message, in Mandarin (taught words, plus `teach`; always shown with pinyin and English) */
   msg: Line;
   /** lessons whose words the errand uses (offered only after these) */
   after: string[];
-  /** words the errand uses (all must be taught by `after`) */
+  /** one or two new words the message itself introduces (taught on the message card) */
+  teach?: string[];
+  /** words the errand uses (all must be taught by `after` or `teach`) */
   uses: string[];
   /** the job */
   task: Task;
