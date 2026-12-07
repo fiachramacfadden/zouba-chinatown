@@ -33,6 +33,8 @@ import {
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
 import { ChaosSystem, type ChaosPerson } from './chaos';
+import { Crowd, ShovePose } from './body/crowd';
+import type { CarBox } from './body/ragdoll';
 import { buildSedan, fleetEntry, setCarLamps } from './sedan';
 import { driverDoorSpan as modelDoorSpan } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
@@ -129,7 +131,7 @@ interface PersonEntity {
   female: boolean;
   mixer: THREE.AnimationMixer;
   base: THREE.AnimationAction;
-  clips: { idle: THREE.AnimationClip; talk: THREE.AnimationClip };
+  clips: { idle: THREE.AnimationClip; talk: THREE.AnimationClip; walk?: THREE.AnimationClip };
   react: THREE.AnimationAction | null;
   reactUntil: number;
   lastBump: number;
@@ -153,7 +155,7 @@ interface PersonEntity {
   lodMeshes?: THREE.Mesh[];
   lodShadow?: boolean;
   animAcc?: number;
-  /** Cartoon knockdown in progress (owned by ChaosSystem). */
+  /** Knocked over / staggering (owned by ChaosSystem; ragdoll in body/ragdoll.ts). */
   knock?: ChaosPerson['knock'];
 }
 
@@ -207,6 +209,8 @@ interface AmbientTrafficVehicle {
   stillSince?: number;
   /** Pulling round a blockage in the next lane until then; lateral offset (m, + = its left). */
   overtakeUntil?: number;
+  /** performance.now() since when it has been held up by someone lying in the road. */
+  bodyWait?: number;
   side?: number;
 }
 
@@ -479,6 +483,17 @@ export class GameEngine {
   private lastPedHit = 0;
   /** Knockdowns, wanted stars and police pursuits. */
   private chaos!: ChaosSystem;
+  /** People on foot: avoidance, traffic braking corridors, car hit tests (body/crowd.ts). */
+  private crowd = new Crowd({
+    blocked: (x, z, pad) => this.city.isPointBlocked(x, z, pad),
+    isRoad: (x, z) => this.isRoadAt(x, z),
+    isDown: (p) => this.chaos.isDown(p as unknown as ChaosPerson),
+  });
+  private shovePose = new ShovePose();
+  private lastShove = 0;
+  private _pedOut = { down: false };
+  private _bodyOut = { x: 0, y: 0, z: 0, vx: 0, vz: 0 };
+  private _motion = { x: 0, z: 0, heading: 0, speed: 0, halfW: 0.95, halfL: 2.3, boxH: 0 };
   private camShakeStart = -1e9;
   private camShakeMs = 1;
   private camShakeAmp = 0;
@@ -1219,7 +1234,7 @@ export class GameEngine {
           female,
           mixer: h.mixer,
           base: h.mixer.clipAction(baseClip),
-          clips: { idle: h.clips.idle, talk: h.clips.talk },
+          clips: { idle: h.clips.idle, talk: h.clips.talk, walk: h.clips.walk },
           react: null,
           reactUntil: 0,
           lastBump: -1e9,
@@ -2059,7 +2074,9 @@ export class GameEngine {
       const look = samplePolyline(b.path.points, b.path.cumLengths, b.dist + b.halfLen + 3.5);
       const pv = this.activeVehicle?.vehicleState?.group.position ?? this.playerPos;
       if (Math.hypot(look.x - pv.x, look.z - pv.z) < 4.5) target = 0;
-      target = reactionHold(b, b.v, target, Math.min(fol, sig), nowMs);
+      const ped = this.pedCap(b.group, b.halfLen, b.halfWid);
+      target = Math.min(target, ped);
+      target = reactionHold(b, b.v, target, Math.min(fol, sig, ped), nowMs);
       const dv = target - b.v;
       b.v = Math.max(0, b.v + Math.max(-6 * dt, Math.min(1.3 * dt, dv)));
       b.dist = (b.dist + b.v * dt) % total;
@@ -2733,7 +2750,110 @@ export class GameEngine {
       inputPaused: () => this.inputPaused,
       onBusted: () => this.callbacks.onBusted?.() ?? false,
       confiscate: (pavement) => this.impoundCar(pavement),
+      floorY: (x, z) => this.floorY(x, z),
+      carBoxes: (x, z, out) => this.carBoxesNear(x, z, out),
+      playerBody: () => {
+        if (this.activeVehicle) return null;
+        const b = this._bodyOut;
+        b.x = this.playerPos.x;
+        b.y = this.playerPos.y;
+        b.z = this.playerPos.z;
+        b.vx = Math.sin(this.playerYaw) * this.currentMoveSpeed;
+        b.vz = Math.cos(this.playerYaw) * this.currentMoveSpeed;
+        return b;
+      },
     });
+  }
+
+  /**
+   * The player's vehicle as a moving box (null on foot): position, heading, signed speed (m/s) and size.
+   * Read-only view of the vehicle state for pedestrian hits; one shared object, no allocation.
+   */
+  public vehicleMotion() {
+    const inst = this.activeVehicle;
+    const vs = inst?.vehicleState;
+    if (!inst || !vs) return null;
+    const m = this._motion;
+    m.x = vs.group.position.x;
+    m.z = vs.group.position.z;
+    m.heading = vs.heading;
+    m.speed = vs.speed;
+    m.halfW = inst.bus ? inst.bus.halfWid : 0.95;
+    m.halfL = inst.bus ? inst.bus.halfLen : (vs.group.userData.halfLen as number | undefined) ?? 2.3;
+    m.boxH = inst.bus ? 3.1 : vs.group.userData.fleetStyle === 'lorry' ? 2.6 : 0;
+    return m;
+  }
+
+  /** Vehicles within reach of a body (player's car moving, traffic moving, parked and buses), for ragdoll collisions. */
+  private carBoxesNear(x: number, z: number, out: CarBox[]) {
+    let n = 0;
+    const m = this.vehicleMotion();
+    if (m) n = this.pushCarBox(out, n, x, z, m.x, m.z, m.heading, m.speed, m.halfW, m.halfL, m.boxH);
+    for (const tv of this.trafficVehicles) {
+      const g = tv.group;
+      n = this.pushCarBox(out, n, x, z, g.position.x, g.position.z, g.rotation.y, tv.v ?? 0, 0.95, (g.userData.halfLen as number | undefined) ?? 2.3, g.userData.fleetStyle === 'lorry' ? 2.6 : 0);
+    }
+    for (const inst of this.spots) {
+      const vs = inst.vehicleState;
+      if (!vs || inst === this.activeVehicle || !vs.group.visible) continue;
+      n = this.pushCarBox(out, n, x, z, vs.group.position.x, vs.group.position.z, vs.group.rotation.y, 0, 0.95, 2.3, 0);
+    }
+    for (const b of this.transitBuses) n = this.pushCarBox(out, n, x, z, b.group.position.x, b.group.position.z, b.group.rotation.y, b.v, b.halfWid, b.halfLen, 3.1);
+    return n;
+  }
+
+  private pushCarBox(out: CarBox[], n: number, x: number, z: number, cx: number, cz: number, heading: number, v: number, halfW: number, halfL: number, boxH: number) {
+    if (n >= out.length) return n;
+    const r = halfL + 5;
+    if ((cx - x) * (cx - x) + (cz - z) * (cz - z) > r * r) return n;
+    const b = out[n];
+    b.x = cx;
+    b.z = cz;
+    b.heading = heading;
+    b.vx = Math.sin(heading) * v;
+    b.vz = Math.cos(heading) * v;
+    b.halfW = halfW;
+    b.halfL = halfL;
+    b.boxH = boxH;
+    return n + 1;
+  }
+
+  /** Speed cap (m/s) so a vehicle stops short of people in its path, and of anyone lying in the road. */
+  private pedCap(g: THREE.Object3D, halfL: number, halfW: number) {
+    const d = this.crowd.pedAhead(g.position.x, g.position.z, g.rotation.y, halfL, halfW, 13, this._pedOut);
+    if (d === Infinity) return Infinity;
+    return Math.sqrt(2 * 5 * Math.max(0, d - 1.6));
+  }
+
+  /** Q on foot: a two-handed shove at whoever is right in front. */
+  private shoveAction() {
+    const now = performance.now();
+    if (now - this.lastShove < 650 || !this.locks.canWalk || !this.playerModel) return;
+    this.lastShove = now;
+    this.shovePose.bind(this.playerModel);
+    this.shovePose.trigger(now);
+    const fx = Math.sin(this.playerYaw), fz = Math.cos(this.playerYaw);
+    let best: PersonEntity | null = null;
+    let bd = 1.4;
+    for (const p of this.people) {
+      if (p.kind === 'diner' || p.kind === 'cook' || this.chaos.isDown(p as unknown as ChaosPerson)) continue;
+      const dx = p.obj.position.x - this.playerPos.x, dz = p.obj.position.z - this.playerPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bd && d > 1e-3 && (dx * fx + dz * fz) / d > 0.45) {
+        bd = d;
+        best = p;
+      }
+    }
+    if (!best) return;
+    const dx = best.obj.position.x - this.playerPos.x, dz = best.obj.position.z - this.playerPos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const sp = this.currentMoveSpeed;
+    if (this.chaos.shove(best as unknown as ChaosPerson, this.playerPos.x, this.playerPos.z, dx / d, dz / d, Math.max(5.5, sp + 2.6), sp > 6 ? 0.55 : 0.12)) {
+      best.lastBump = now;
+      if (this.engaged === best) this.engaged = null;
+      this.shakeCamera(0.05, 160);
+      progression.bumpedPerson(best.name);
+    }
   }
 
   public shakeCamera(amp: number, ms: number) {
@@ -3634,6 +3754,10 @@ export class GameEngine {
         return;
       }
     }
+    if (code === 'KeyQ' && !e.repeat && !this.activeVehicle && !this.entry && !this.isSitting) {
+      this.shoveAction();
+      return;
+    }
     if (code === 'KeyC') {
       if (this.isSitting) {
         this.standUp();
@@ -3751,6 +3875,7 @@ export class GameEngine {
       const nz = this.playerPos.z + Math.cos(this.playerYaw) * dir * this.currentMoveSpeed * dt;
       const px = this.playerPos.x, pz = this.playerPos.z;
       // Walking into someone: they react (cooldown per person).
+      const now0 = performance.now();
       const bumped = this.personAt(nx, nz, PERSON_HIT);
       if (bumped) {
         const tx = bumped.obj.position.x - px;
@@ -3758,7 +3883,17 @@ export class GameEngine {
         const tl = Math.hypot(tx, tz) || 1;
         const mx = nx - px, mz = nz - pz;
         const ml = Math.hypot(mx, mz) || 1;
-        if ((tx * mx + tz * mz) / (tl * ml) > 0.35) this.bumpPerson(bumped);
+        if ((tx * mx + tz * mz) / (tl * ml) > 0.35) {
+          // Sprinting into someone shoves them (stagger, sometimes a fall); walking just nudges them aside.
+          if (this.currentMoveSpeed > 6.2 && now0 - bumped.lastBump > 900) {
+            bumped.lastBump = now0;
+            if (this.chaos.shove(bumped as unknown as ChaosPerson, px, pz, mx / ml, mz / ml, this.currentMoveSpeed, 0.4)) {
+              this.currentMoveSpeed *= 0.45;
+              this.shakeCamera(0.06, 180);
+              progression.bumpedPerson(bumped.name);
+            }
+          } else if (this.currentMoveSpeed <= 6.2) this.bumpPerson(bumped);
+        }
       }
       // Slide around people, then check buildings and cars.
       const r = this.resolvePeople(nx, nz);
@@ -3906,28 +4041,21 @@ export class GameEngine {
 
     const nx = vs.group.position.x + Math.sin(vs.heading) * vs.speed * dt;
     const nz = vs.group.position.z + Math.cos(vs.heading) * vs.speed * dt;
-    // Pedestrians: a slow nudge stops the car; above ~8 km/h they go flying (cartoon knockdown).
+    // Pedestrians: a slow nudge stops the car; faster, a physical hit (stagger, or a ragdoll; chaos.ts).
     if (Math.abs(vs.speed) > 0.5) {
       const sgn = Math.sign(vs.speed);
-      const reach = bus ? bus.halfLen + 0.3 : 2.2;
-      const hx = vs.group.position.x + Math.sin(vs.heading) * sgn * reach;
-      const hz = vs.group.position.z + Math.cos(vs.heading) * sgn * reach;
-      let hitP: PersonEntity | null = null;
-      for (const p of this.people) {
-        if (p.knock || p.kind === 'diner' || p.kind === 'cook') continue;
-        const dx = p.obj.position.x - hx, dz = p.obj.position.z - hz;
-        if (dx * dx + dz * dz < 1.6 * 1.6) {
-          hitP = p;
-          break;
-        }
-      }
+      const m = this.vehicleMotion()!;
+      const hitP = this.crowd.carHit<PersonEntity>(m.x, m.z, m.heading, vs.speed, m.halfW, m.halfL, dt, (p) =>
+        p.kind === 'diner' || p.kind === 'cook' || this.chaos.isSimulating(p as unknown as ChaosPerson));
       if (hitP) {
         if (Math.abs(vs.speed) > 2.2) {
-          this.chaos.knockdown(hitP, vs.group.position.x, vs.group.position.z, vs.heading, vs.speed);
-          vs.speed *= 0.62;
+          this.chaos.knockdown(hitP, m.x, m.z, vs.heading, vs.speed, m.halfW, m.halfL);
+          // A 70 kg body barely slows a 1.3 t car: a thump, not a wall.
+          vs.speed *= bus ? 0.97 : 0.9;
           if (this.engaged === hitP) this.engaged = null;
         } else {
           vs.speed = 0;
+          this.chaos.nudge(hitP, m.x, m.z, vs.heading);
           const now = performance.now();
           if (now - this.lastPedHit > 2500) {
             this.lastPedHit = now;
@@ -4140,8 +4268,17 @@ export class GameEngine {
       // Stop at red (and at amber when there is room to), at the surveyed stop lines.
       const cur = tv.v ?? target;
       const sig = this.signalCap(tv.path, tv.dist, cur, CAR_HALF, tv, nowMs);
-      target = Math.min(target, fol, sig);
-      target = reactionHold(tv, cur, target, Math.min(fol, sig), nowMs);
+      // People in the lane (crossing, or lying in the road): brake; held up by a body, pull round it.
+      const ped = this.pedCap(tv.group, CAR_HALF, 0.95);
+      if (ped < 0.3 && this._pedOut.down && cur < 0.3) {
+        tv.bodyWait ??= nowMs;
+        if (nowMs - tv.bodyWait > 2500 && !overtaking) {
+          tv.overtakeUntil = nowMs + 9000;
+          tv.bodyWait = undefined;
+        }
+      } else if (ped === Infinity) tv.bodyWait = undefined;
+      target = Math.min(target, fol, sig, ped);
+      target = reactionHold(tv, cur, target, Math.min(fol, sig, ped), nowMs);
       // Deadlock fallback: stood still a full cycle and more with no red light holding it
       // (a parked or abandoned car, the player in the lane): pull round it in the next lane.
       if (cur < 0.2 && sig > 0.5) {
@@ -4263,14 +4400,17 @@ export class GameEngine {
     p.lastBump = now;
     this.faceTowards(p, this.playerPos.x, this.playerPos.z, 3200);
     this.startReact(p, 1700, 'talk');
-    if (p.stroller) p.stroller.pauseUntil = Math.max(p.stroller.pauseUntil, now + 2000);
-    if (p.free) {
+    if (p.stroller) p.stroller.pauseUntil = Math.max(p.stroller.pauseUntil, now + 1100);
+    if (p.free || p.kind === 'standing' || p.kind === 'chat') {
       const dx = p.obj.position.x - this.playerPos.x;
       const dz = p.obj.position.z - this.playerPos.z;
       const d = Math.hypot(dx, dz) || 1;
-      // Step back, but never wander more than ~0.9 m from where they stand.
-      const tx = p.obj.position.x + (dx / d) * 0.3;
-      const tz = p.obj.position.z + (dz / d) * 0.3;
+      // Sidestep out of the player's way (to the side they are already on), a little back too,
+      // but never wander more than ~0.9 m from where they stand.
+      const fx = Math.sin(this.playerYaw), fz = Math.cos(this.playerYaw);
+      const side = dx * fz - dz * fx >= 0 ? 1 : -1;
+      const tx = p.obj.position.x + fz * side * 0.42 + (dx / d) * 0.12;
+      const tz = p.obj.position.z - fx * side * 0.42 + (dz / d) * 0.12;
       if (Math.hypot(tx - p.homeX, tz - p.homeZ) < 0.9) {
         p.stepX = tx - p.obj.position.x;
         p.stepZ = tz - p.obj.position.z;
@@ -4708,11 +4848,14 @@ export class GameEngine {
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
+    this.crowd.rebuild(this.people);
+    this.crowd.steer(dt, now, this.playerPos.x, this.playerPos.z, !this.activeVehicle);
     this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.life.apply(now, this.camera.position);
     this.applyHandshakePoses();
     this.chaos.applyPoses(now);
+    if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);
     this.applyEntryPoses(now);
     this.updateCamera(dt);
     this.writeHeadScreen();
