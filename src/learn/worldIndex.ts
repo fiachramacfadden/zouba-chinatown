@@ -220,7 +220,7 @@ export function dynamicNear(engine: GameEngine, x: number, z: number, r: number,
     const g = s.vehicleState.group;
     if (g === w.driving || !near(g) || /^(traffic-car|bus|police-car)-/.test(sp.id)) continue;
     const key = `spot-${sp.id}`;
-    const type = sp.isTaxi ? 'taxi' : sp.isSports ? 'sports' : 'sedan';
+    const type = sp.isTaxi ? 'taxi' : sp.isSports ? 'sports' : sp.carStyle ?? 'sedan';
     const livery = sp.isTaxi ? (/yellow/i.test(sp.name) ? 'cdg_yellow' : 'cdg') : undefined;
     out.push({ key, kind: 'vehicle', x: g.position.x, y: 1.7, z: g.position.z, near: 5.5, live: livePos(g, 1.7), make: () => cached(key, () => vehicleSubject({ key, type, color: sp.vehicleColor, livery, plate: sp.plate })) });
   }

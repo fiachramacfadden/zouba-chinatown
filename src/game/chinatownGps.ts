@@ -75,6 +75,8 @@ export interface ChinatownSpot {
   vehicleColor?: string;
   isTaxi?: boolean;
   isSports?: boolean;
+  /** Private car body (sedan.ts fleet style) for drivable non-taxi spots: what Singapore really parks. */
+  carStyle?: 'sedan' | 'premium' | 'suv' | 'mpv' | 'hatch';
   isFemaleNpc?: boolean;
   outfitIndex?: number;
   plate?: string;
@@ -150,15 +152,15 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
   {
     id: 'car-red-gt',
     kind: 'vehicle',
-    name: 'Crimson GT (Sago & Smith St)',
-    cnName: '红色跑车 · 硕莪街 (车)',
+    name: 'Red Saloon (Sago & Smith St)',
+    cnName: '红色轿车 · 硕莪街 (车)',
     ...localXZToGps(-44.5, 68.0),
     heading: 2.60,
     radius: 7.5,
     vocabIds: ['che', 'kaiche'],
     colorVocabId: 'hong',
-    vehicleColor: '#dc2626',
-    isSports: true,
+    vehicleColor: '#8e1b1b',
+    carStyle: 'sedan',
     plate: 'SGP 4000Z',
   },
   {
@@ -178,27 +180,27 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
   {
     id: 'car-black-boatquay',
     kind: 'vehicle',
-    name: 'Midnight GT (Pagoda St)',
-    cnName: '黑色跑车 · 宝塔街 (车)',
+    name: 'Black MPV (Pagoda St)',
+    cnName: '黑色商务车 · 宝塔街 (车)',
     ...localXZToGps(-124.0, 206.0),
     heading: 2.60,
     radius: 7.5,
     vocabIds: ['che', 'kaiche'],
-    vehicleColor: '#18181b',
-    isSports: true,
+    vehicleColor: '#17181b',
+    carStyle: 'mpv',
     plate: 'SGR 8888X',
   },
   {
     id: 'car-white-civic',
     kind: 'vehicle',
-    name: 'Pearl White GT (Jamae Mosque)',
-    cnName: '白色跑车 · 詹美回教堂 (车)',
+    name: 'White SUV (Jamae Mosque)',
+    cnName: '白色SUV · 詹美回教堂 (车)',
     ...localXZToGps(-156.0, 262.0),
     heading: 2.60,
     radius: 7.5,
     vocabIds: ['che', 'kaiche'],
-    vehicleColor: '#f8fafc',
-    isSports: true,
+    vehicleColor: '#f2f3f4',
+    carStyle: 'suv',
     plate: 'SGV 1965A',
   },
 

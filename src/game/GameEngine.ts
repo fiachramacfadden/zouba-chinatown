@@ -1791,9 +1791,13 @@ export class GameEngine {
 
       for (const inst of this.spots) {
         if (inst.spot.kind !== 'vehicle') continue;
-        // Taxi spots are the real fleet saloon (blue i40 for ComfortDelGro); sports cars stay GLB.
-        const { carGroup, wheels } = inst.spot.isTaxi && !inst.spot.isSports
-          ? buildFleetCar({ style: 'prius', livery: 'cdg', plate: inst.spot.plate || 'SHC 8821A', sign: 'TAXI' })
+        // Taxi spots are the real fleet saloon (blue Comfort / yellow CityCab), private spots the
+        // fleet body Singapore actually parks; only a spot still flagged isSports uses the GLB.
+        const sp = inst.spot;
+        const { carGroup, wheels } = sp.isTaxi && !sp.isSports
+          ? buildFleetCar({ style: 'prius', livery: /yellow/i.test(sp.name) ? 'cdg_yellow' : 'cdg', plate: sp.plate || 'SHC 8821A', sign: 'TAXI' })
+          : sp.carStyle && !sp.isSports
+          ? buildFleetCar({ style: sp.carStyle, livery: 'private', color: sp.vehicleColor, plate: sp.plate || 'SHC 8821A', plateStyle: 'black' })
           : buildCarInstance(
             inst.spot.vehicleColor || '#0284c7',
             Boolean(inst.spot.isTaxi),
