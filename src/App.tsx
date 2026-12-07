@@ -1674,6 +1674,7 @@ export default function App() {
   // Hidden hanzi: bob the sprites and pick them up by distance (walking or driving through).
   const hanziRef = useRef<HanziCollection | null>(null);
   const [hanziFound, setHanziFound] = useState(0);
+  const heldHanziRef = useRef<number[]>([]);
   useEffect(() => {
     let raf = 0;
     const loop = () => {
@@ -1681,17 +1682,28 @@ export default function App() {
       const col = hanziRef.current;
       if (!col) return;
       const t = telRef.current;
+      // Picked up from a car: the word card waits until you are on foot (no word popups while driving).
+      if (!t.isDriving && heldHanziRef.current.length) {
+        for (const h of heldHanziRef.current.splice(0)) {
+          const c = HANZI_COLLECTIBLES[h];
+          gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
+        }
+      }
       const i = col.update(t.x, t.z, performance.now() / 1000, t.isDriving);
       if (i < 0) return;
       const c = HANZI_COLLECTIBLES[i];
       const n = col.found.size;
       setHanziFound(n);
       engineRef.current?.playSuccessChime();
-      playMandarinPronunciation(c.hanzi, c.pinyin);
       progression.reward(15, 'HANZI');
       progression.addXp(10);
-      gameEvents.emit({ type: 'banner', text: c.hanzi, sub: `${c.pinyin} · ${c.english}  ·  Hidden hanzi ${n}/${HANZI_COLLECTIBLES.length}`, tone: 'info' });
-      gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
+      if (t.isDriving) {
+        heldHanziRef.current.push(i);
+      } else {
+        playMandarinPronunciation(c.hanzi, c.pinyin);
+        gameEvents.emit({ type: 'banner', text: c.hanzi, sub: `${c.pinyin} · ${c.english}  ·  Hidden hanzi ${n}/${HANZI_COLLECTIBLES.length}`, tone: 'info' });
+        gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
+      }
       if (n === HANZI_COLLECTIBLES.length) {
         setTimeout(() => gameEvents.emit({ type: 'banner', text: 'ALL HANZI FOUND', sub: `${HANZI_COLLECTIBLES.map((h) => h.hanzi).join(' ')}  ·  Chinatown explorer!`, tone: 'success' }), 2400);
       }
