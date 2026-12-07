@@ -76,7 +76,9 @@ export interface ChinatownSpot {
   isTaxi?: boolean;
   isSports?: boolean;
   /** Private car body (sedan.ts fleet style) for drivable non-taxi spots: what Singapore really parks. */
-  carStyle?: 'sedan' | 'premium' | 'suv' | 'mpv' | 'hatch';
+  carStyle?: 'sedan' | 'premium' | 'suv' | 'mpv' | 'hatch' | 'van';
+  /** a story character's fixed design (peopleLook.ts hongleLook) */
+  look?: 'hongle';
   isFemaleNpc?: boolean;
   outfitIndex?: number;
   plate?: string;
@@ -399,6 +401,78 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     radius: 4,
     vocabIds: ['nihao', 'laoshi'],
     persona: 'Retired primary-school Chinese teacher, early sixties, kopi-o kosong at Maxwell most mornings; warm, unhurried, dry humour; tutors anyone who asks.',
+  },
+
+  // =====================================================
+  // 5. THE 红乐 STORYLINE (src/story): fictional characters on real streets
+  // =====================================================
+  {
+    // Megaswee's founder, at Amoy Street Food Centre (her "office canteen"). An original character.
+    id: 'npc-hongle',
+    kind: 'npc',
+    name: 'Hong Le (Megaswee)',
+    cnName: '红乐 · 红姐',
+    ...localXZToGps(-242.5, -131.0),
+    heading: 0.2,
+    isFemaleNpc: true,
+    look: 'hongle',
+    radius: 5,
+    vocabIds: ['nihao'],
+    persona: 'Founder and CEO of the fictional Megaswee Pte Ltd: a sharp, unhurried woman in a persimmon trouser suit with a thermos of chrysanthemum tea.',
+  },
+  {
+    // Satay street: Boon Tat St between Telok Ayer St and the CBD (the real one is a block east, by Lau Pa Sat).
+    id: 'npc-satay-uncle',
+    kind: 'npc',
+    name: 'Satay Uncle (Boon Tat St)',
+    cnName: '沙爹叔叔 · 文达街',
+    ...localXZToGps(-402.4, 39.5),
+    heading: -0.52,
+    outfitIndex: 7,
+    radius: 5,
+    vocabIds: ['nihao'],
+    persona: 'Satay man fanning charcoal on Boon Tat Street, convinced his satay is the cheapest in Singapore.',
+  },
+  {
+    id: 'npc-satay-2',
+    kind: 'npc',
+    name: 'Satay Auntie (Boon Tat St)',
+    cnName: '沙爹安娣',
+    ...localXZToGps(-412.4, 34.0),
+    heading: -0.52,
+    isFemaleNpc: true,
+    outfitIndex: 8,
+    radius: 4,
+    vocabIds: ['nihao'],
+    persona: 'Satay auntie on Boon Tat Street.',
+  },
+  {
+    id: 'npc-satay-3',
+    kind: 'npc',
+    name: 'Satay Man (Boon Tat St)',
+    cnName: '沙爹摊',
+    ...localXZToGps(-423.4, 27.5),
+    heading: -0.52,
+    outfitIndex: 9,
+    radius: 4,
+    vocabIds: ['nihao'],
+    persona: 'The third satay stall on Boon Tat Street, quietly keeping a tin for someone.',
+  },
+  {
+    // The "server" van, parked outside Swee Tower on Cecil Street. A security man dozes at the wheel.
+    id: 'car-swee-van',
+    kind: 'vehicle',
+    name: 'White Van (Cecil St)',
+    cnName: '白色面包车 · 丝丝街',
+    ...localXZToGps(-419.0, -148.3),
+    heading: 2.59,
+    radius: 6.5,
+    vocabIds: ['mianbaoche'],
+    vehicleColor: '#f2f2ef',
+    carStyle: 'van',
+    plate: 'GBE 8866K',
+    occupied: true,
+    driverName: '保安 Security guard',
   },
 ];
 

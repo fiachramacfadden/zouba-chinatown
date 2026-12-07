@@ -44,7 +44,7 @@ import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -1335,11 +1335,11 @@ export class GameEngine {
       const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
       const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
 
-      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped') => {
+      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look) => {
         const v = Math.abs(Math.floor(variant));
         // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
-        // only appears as a backpacker.
-        const look = isFemale || v !== 0 ? pickLook(isFemale, v, role) : null;
+        // only appears as a backpacker. Story characters bring their own fixed design.
+        const look = forced ?? (isFemale || v !== 0 ? pickLook(isFemale, v, role) : null);
         if (rb && role !== 'police') {
           const r = rb.make(isFemale, v, look, role);
           return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
@@ -1523,7 +1523,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined);
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });

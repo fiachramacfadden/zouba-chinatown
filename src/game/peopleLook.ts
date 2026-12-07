@@ -34,6 +34,10 @@ export interface Look {
   hairStyle: HairStyle;
   headscarf?: string;
   glasses: boolean;
+  /** frame colour (default near-black) */
+  glassesColor?: string;
+  /** a named story character with a fixed design (see hongleLook) */
+  special?: 'hongle';
   beard: boolean;
   /** Height multiplier and build (x/z) multiplier. */
   height: number;
@@ -675,7 +679,8 @@ export function dressHuman(model: THREE.Object3D, L: Look) {
     }
   }
   if (head && L.glasses) {
-    const fm = cached('glasses', () => new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.35, metalness: 0.4 }));
+    const gc = L.glassesColor ?? '#141414';
+    const fm = cached(`glasses|${gc}`, () => new THREE.MeshStandardMaterial({ color: gc, roughness: 0.35, metalness: gc === '#141414' ? 0.4 : 0.1 }));
     add(head, g.glassesAll, fm, 0, 0, 0);
   }
 }
@@ -1138,6 +1143,94 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 }
 
 /** Recolours a tee by luminance inside the shirt column of the body atlas (sleeves/trousers/skin untouched). */
+/**
+ * 红乐 (src/story): a persimmon trouser suit and white sneakers on the Business_Female_03 body. Its atlas
+ * keeps the legs (skin, top corners), the jacket and skirt (grey-brown, middle), hands (skin, bottom
+ * corners) and shoes (dark grey, bottom). Skin in the leg block and every cloth pixel become the suit;
+ * the shoe pixels go white; hands and the neckline stay as painted.
+ */
+function suitMaterial(src: THREE.MeshStandardMaterial, suit: string, shoe: string) {
+  return cached(`rbsuit|${src.uuid}|${suit}|${shoe}`, () => {
+    const m = src.clone();
+    const sc = new THREE.Color(suit);
+    const sh = new THREE.Color(shoe);
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uSuit = { value: sc };
+      s.uniforms.uShoe = { value: sh };
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSuit;\nuniform vec3 uShoe;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 uv = vec2(vMapUv.x, 1.0 - vMapUv.y);
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float warm = c.r - c.b;
+  float skin = step(0.07, warm) * step(0.18, lum);
+  float legs = step(uv.y, 0.30) * skin;
+  float neck = step(0.40, uv.x) * step(uv.x, 0.60) * step(0.30, uv.y) * step(uv.y, 0.58);
+  float hands = step(0.70, uv.y) * skin;
+  float shoes = step(0.76, uv.y) * (1.0 - skin) * step(abs(uv.x - 0.5), 0.36) * step(0.18, abs(uv.x - 0.5));
+  float cloth = (1.0 - skin) * (1.0 - neck) * (1.0 - shoes) * step(0.02, lum);
+  float shade = clamp(0.62 + (lum - 0.3) * 1.3, 0.45, 1.25);
+  diffuseColor.rgb = mix(c, uSuit * shade, max(legs, cloth) * (1.0 - hands));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uShoe * clamp(0.85 + lum, 0.8, 1.1), shoes);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'rb-suit';
+    return m;
+  });
+}
+
+/**
+ * Hair and glasses for a Rocketbox head: the Head bone there is in centimetres with its axes turned, so
+ * the shared pieces (modelled in metres on the Ready Player Me head frame) hang off an axis-aligned holder.
+ */
+function dressRocketboxHead(model: THREE.Object3D, L: Look) {
+  model.updateMatrixWorld(true);
+  const head = model.getObjectByName('Head');
+  if (!head) return;
+  model.traverse((o: any) => {
+    if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair' && L.hairStyle !== 'orig') o.visible = false;
+  });
+  const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  head.matrixWorld.decompose(pos, q, sc);
+  const inner = model.getObjectByName('rb_scale');
+  const k = inner ? inner.getWorldScale(new THREE.Vector3()).y : 1;
+  const want = new THREE.Matrix4().compose(pos, new THREE.Quaternion(), new THREE.Vector3(k, k, k));
+  const holder = new THREE.Object3D();
+  holder.name = 'head-dress';
+  holder.matrixAutoUpdate = false;
+  holder.matrix.copy(new THREE.Matrix4().copy(head.matrixWorld).invert().multiply(want));
+  head.add(holder);
+  const g = geo();
+  const add = (gg: THREE.BufferGeometry, mat: THREE.Material) => {
+    const m = new THREE.Mesh(gg, mat);
+    m.position.set(0, -0.005, 0.012);
+    m.castShadow = false;
+    holder.add(m);
+  };
+  if (L.hairStyle === 'bob') add(g.hairBob, hairMat(L.hair));
+  if (L.glasses) {
+    const gc = L.glassesColor ?? '#141414';
+    add(g.glassesAll, cached(`glasses|${gc}`, () => new THREE.MeshStandardMaterial({ color: gc, roughness: 0.35, metalness: 0.1 })));
+  }
+}
+
+/**
+ * 红乐 Hóng Lè, founder of the fictional Megaswee (src/story): late forties, a silver-streaked chin-length
+ * bob, oversized tortoiseshell glasses, a tailored persimmon-red trouser suit and spotless white sneakers.
+ * Glamorous the way a very good lawyer is. An original design, not based on any real person.
+ */
+export function hongleLook(): Look {
+  return {
+    archetype: 'officeF', female: true, top: '#cf4a26', bottom: '#cf4a26', shoe: '#f5f5f3', pattern: 'plain',
+    skin: [1.68, 1.48, 1.3], hair: '#77726d', hairStyle: 'bob', glasses: true, glassesColor: '#5a3418', beard: false,
+    height: 1, build: 0.97, special: 'hongle',
+  };
+}
+
 function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
   return cached(`rbtee|${src.uuid}|${colour}`, () => {
     const m = src.clone();
@@ -1202,6 +1295,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       let name: RbName;
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
       if (!look) name = 'Male_Adult_16_MaleAdult10';
+      else if (look.special === 'hongle') name = 'Business_Female_03';
       else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
       else {
         const opts = RB_BY_TYPE[look.archetype];
@@ -1211,7 +1305,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       const model = cloneSkinned(src.scene);
       // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m.
       const r = rng(v * 977 + (female ? 7 : 3));
-      const target = !look ? 1.74 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
+      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
       const f = target / src.height;
       const inner = model.getObjectByName('rb_scale');
       if (inner) inner.scale.multiplyScalar(f);
@@ -1221,7 +1315,8 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       }
       const tee = RB_TEE.has(name) ? (!look ? PLAYER_TEE : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
       const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
-      const recolour = (m: any) => (m?.name !== 'rb_body' || !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee));
+      const hongle = look?.special === 'hongle';
+      const recolour = (m: any) => (hongle && m?.name === 'rb_body' ? suitMaterial(m, look!.top, look!.shoe) : m?.name !== 'rb_body' || !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee));
       model.traverse((o: any) => {
         if (!o.isMesh) return;
         o.castShadow = true;
@@ -1229,6 +1324,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         o.frustumCulled = false;
         o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
+      if (hongle) dressRocketboxHead(model, look!);
       model.userData.rocketbox = name;
       return { model, clips: female ? F : M, hip: src.hip * f };
     },
