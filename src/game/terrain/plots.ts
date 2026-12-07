@@ -103,18 +103,25 @@ function roadEdgeDist(x: number, z: number): number {
 }
 
 /**
- * Front-door height of a footprint: the edge whose outside faces the nearest road (not another
- * building) is the front; the plot floor is the highest ground just outside that edge, so the
- * five-foot way is never below the footpath (on the low side there is a step up, as on site).
+ * Floor height of a footprint, at its front door. The front is the open edge (not a party wall
+ * against another building) that best faces a road: nearest the carriageway, longest frontage.
+ * The floor is the highest ground just outside that edge, so the five-foot way is never below the
+ * footpath; along a falling street the low end steps up to it, and drape.ts carries the base of
+ * the building down to the ground there (a plinth), as Chinatown's rows do.
+ * A side or back door on another road (a corner, a back lane) may be up to BACK_STEP below the
+ * ground outside it (a few steps down, common on Singapore's back lanes); where that road is
+ * higher still, the floor rises to keep it within BACK_STEP. Edges facing open ground away from
+ * any road (a hillside behind) may be cut into, as real buildings are.
  */
+const ROAD_FACING = 6;
+const BACK_STEP = 0.45;
 function plotHeight(r: Ring, inOther: (x: number, z: number) => boolean): number {
-  // orientation: positive area = counter-clockwise in (x, z)
+  // orientation: this form of the shoelace sum is positive for a counter-clockwise ring
   let area = 0;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) area += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
-  const ccw = area < 0;
-  let bestScore = Infinity;
-  let bestH = NaN;
-  let anyH = -Infinity;
+  const ccw = area > 0;
+  let bestScore = Infinity, frontH = NaN;
+  let roadH = -Infinity, openH = -Infinity;
   for (let i = 0; i < r.length; i++) {
     const a = r[i], b = r[(i + 1) % r.length];
     const dx = b[0] - a[0], dz = b[1] - a[1];
@@ -123,27 +130,28 @@ function plotHeight(r: Ring, inOther: (x: number, z: number) => boolean): number
     // outward normal
     let nx = dz / L, nz = -dx / L;
     if (!ccw) { nx = -nx; nz = -nz; }
-    let hMax = -Infinity, dSum = 0, blocked = 0;
-    const n = Math.max(2, Math.min(8, Math.ceil(L / 3)));
+    const n = Math.max(2, Math.min(60, Math.ceil(L / 1.5)));
+    let hMax = -Infinity, dSum = 0, open = 0, roadMax = -Infinity;
     for (let k = 0; k <= n; k++) {
-      const t = 0.08 + (0.84 * k) / n;
+      const t = 0.02 + (0.96 * k) / n;
       const x = a[0] + dx * t + nx * 0.8, z = a[1] + dz * t + nz * 0.8;
-      if (inOther(x, z)) { blocked++; continue; }
+      if (inOther(x, z)) continue;
+      open++;
       const h = sampleGrid(x, z);
       if (h > hMax) hMax = h;
-      dSum += roadEdgeDist(x, z);
+      const d = roadEdgeDist(x, z);
+      dSum += Math.min(d, 30);
+      if (d < ROAD_FACING && h > roadMax) roadMax = h;
     }
-    if (hMax > anyH) anyH = hMax;
-    const open = n + 1 - blocked;
+    if (hMax > openH) openH = hMax;
+    if (roadMax > roadH) roadH = roadMax;
     if (open < (n + 1) * 0.5) continue;
     const score = dSum / open - Math.min(L, 12) * 0.05;
-    if (score < bestScore) {
-      bestScore = score;
-      bestH = hMax;
-    }
+    if (score < bestScore) { bestScore = score; frontH = hMax; }
   }
-  if (Number.isFinite(bestH)) return bestH;
-  if (Number.isFinite(anyH)) return anyH;
+  if (Number.isFinite(frontH)) return Number.isFinite(roadH) ? Math.max(frontH, roadH - BACK_STEP) : frontH;
+  if (Number.isFinite(roadH)) return roadH;
+  if (Number.isFinite(openH)) return openH;
   // fully enclosed (a courtyard block): the ground at its centroid
   let cx = 0, cz = 0;
   for (const p of r) { cx += p[0]; cz += p[1]; }

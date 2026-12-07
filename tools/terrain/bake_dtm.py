@@ -60,6 +60,7 @@ SRTM_URL = 'https://elevation-tiles-prod.s3.amazonaws.com/skadi/N01/N01E103.hgt.
 
 CAMBER = 0.025  # crossfall of a two-way carriageway (LTA Standard Details: 2.5 %)
 CAMBER_ONEWAY = 0.02  # one-way: same crown, gentler (most Chinatown one-ways are crowned, not tilted)
+MAX_GRADE = 0.12  # steepest street grade kept (Singapore's steepest town streets are ~10-12 %)
 ROAD_SIGMA = 10.0  # metres: longitudinal smoothing of the road profile (a vertical curve)
 ENV_SIGMA = (1.2, 0.85)  # DEM cells: envelope kernel, coarse then fine passes
 STEP_RISE = 0.15  # metres per step (OSM step_count anchors)
@@ -364,6 +365,16 @@ def smooth_profile(h, s, sigma):
     return out
 
 
+def limit_grade(h, s, g):
+    """Cap a road profile's grade by cutting, never filling: the profile becomes the lower envelope
+    h_i = min_j (h_j + g |s_i - s_j|). The 30 m DEM smears a hillside onto the street at its foot
+    (Park Crescent under Pearl's Hill, behind its retaining wall); the street is graded down into
+    the slope there, as it is on site, and the bank (pearlsHill.ts) takes the difference."""
+    if len(h) < 3:
+        return h
+    return np.min(h[None, :] + g * np.abs(s[:, None] - s[None, :]), axis=1)
+
+
 def burn_roads(H, rds, steps_fix):
     """grade every carriageway along its centre line and add camber; footpaths ease into the ground"""
     n = H.shape[0]
@@ -380,7 +391,20 @@ def burn_roads(H, rds, steps_fix):
         seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
         s = np.concatenate([[0], np.cumsum(seg)])
         hs = bilinear(H, (P[:, 0] - MIN_X) / CELL, (P[:, 1] - MIN_Z) / CELL)
-        prof = smooth_profile(hs, s, ROAD_SIGMA) if s[-1] > 6 else hs
+        # smooth over the piece extended straight on past both ends, so pieces meeting at a
+        # junction see the same ground there (one-sided smoothing left steps of up to 2 m)
+        ext = 2 * ROAD_SIGMA
+        d0 = P[0] - P[1]; d0 = d0 / max(np.hypot(*d0), 1e-9)
+        d1 = P[-1] - P[-2]; d1 = d1 / max(np.hypot(*d1), 1e-9)
+        k = np.arange(1, int(ext / 2) + 1) * 2.0
+        pre = P[0][None, :] + d0[None, :] * k[::-1, None]
+        post = P[-1][None, :] + d1[None, :] * k[:, None]
+        PE = np.vstack([pre, P, post])
+        sE = np.concatenate([-k[::-1], s, s[-1] + k])
+        hE = bilinear(H, (PE[:, 0] - MIN_X) / CELL, (PE[:, 1] - MIN_Z) / CELL)
+        profE = smooth_profile(hE, sE, ROAD_SIGMA)
+        profE = limit_grade(profE, sE, MAX_GRADE)
+        prof = profE[len(k):len(k) + len(P)]
         half = max(2.5, r['w'] / 2)
         crown = half * (CAMBER_ONEWAY if r['ow'] else CAMBER)
         reach = half + 4.0 + EASE
@@ -416,9 +440,10 @@ def burn_roads(H, rds, steps_fix):
         on = best_d < half
         cam = np.where(on, crown * (1 - (best_d / half) ** 2), 0.0)
         sl = (slice(z0, z1 + 1), slice(x0, x1 + 1))
-        acc[sl] += best_h * prox * (wgt > 0)
-        wsum[sl] += prox * (wgt > 0)
-        camb[sl] += cam * prox
+        # weights fade with the ease, so a road's influence ends smoothly where another's takes over
+        acc[sl] += best_h * prox * wgt
+        wsum[sl] += prox * wgt
+        camb[sl] += cam * prox * wgt
         core[sl] = np.maximum(core[sl], wgt)
         cnt[sl] += on
     road_h = np.where(wsum > 0, acc / np.maximum(wsum, 1e-12), H)
@@ -427,6 +452,58 @@ def burn_roads(H, rds, steps_fix):
     cam = np.where(cnt > 1, cam * 0.35, cam)
     out = H * (1 - core) + road_h * core + cam
     return out, profiles
+
+
+def burn_steps(H):
+    """Grade a straight ramp under every surface OSM flight of steps (the game builds the treads on
+    it, src/game/terrain/steps.ts): the ground between the flight's two ends rises linearly with
+    arc length inside a 2 m corridor, easing back to the surface over 3 m."""
+    n = H.shape[0]
+    flights = 0
+    for e in load_json('public/data/open/osm_lines.json')['items'].get('steps', []):
+        t = e['tags']
+        try:
+            layer = float(t.get('layer', 0) or 0)
+            level = float(str(t.get('level', 0)).split(';')[0] or 0)
+        except ValueError:
+            layer, level = 0, 0
+        if layer != 0 or level < 0:
+            continue
+        P = resample_line(e['p'], 1.0)
+        if len(P) < 2:
+            continue
+        seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
+        s = np.concatenate([[0], np.cumsum(seg)])
+        if s[-1] < 1:
+            continue
+        hs = bilinear(H, (P[:, 0] - MIN_X) / CELL, (P[:, 1] - MIN_Z) / CELL)
+        prof = hs[0] + (hs[-1] - hs[0]) * s / s[-1]
+        flights += 1
+        reach = 1.0 + 3.0
+        x0 = max(0, int((P[:, 0].min() - reach - MIN_X) / CELL)); x1 = min(n - 1, int((P[:, 0].max() + reach - MIN_X) / CELL) + 1)
+        z0 = max(0, int((P[:, 1].min() - reach - MIN_Z) / CELL)); z1 = min(n - 1, int((P[:, 1].max() + reach - MIN_Z) / CELL) + 1)
+        gx = MIN_X + np.arange(x0, x1 + 1) * CELL
+        gz = MIN_Z + np.arange(z0, z1 + 1) * CELL
+        Xg, Zg = np.meshgrid(gx, gz)
+        best_d = np.full(Xg.shape, np.inf)
+        best_h = np.zeros(Xg.shape)
+        for k in range(len(P) - 1):
+            ax, az = P[k]; bx, bz = P[k + 1]
+            ddx, ddz = bx - ax, bz - az
+            L2 = ddx * ddx + ddz * ddz
+            if L2 < 1e-9:
+                continue
+            tt = np.clip(((Xg - ax) * ddx + (Zg - az) * ddz) / L2, 0, 1)
+            d = np.hypot(ax + ddx * tt - Xg, az + ddz * tt - Zg)
+            m = d < best_d
+            best_d[m] = d[m]
+            best_h[m] = prof[k] + (prof[k + 1] - prof[k]) * tt[m]
+        u = np.clip((best_d - 1.0) / 3.0, 0, 1)
+        w = 1 - u * u * (3 - 2 * u)
+        sl = (slice(z0, z1 + 1), slice(x0, x1 + 1))
+        H[sl] = H[sl] * (1 - w) + best_h * w
+    print('step flights graded', flights, file=sys.stderr)
+    return H
 
 
 # ---------------------------------------------------------------- output
@@ -497,6 +574,7 @@ def main():
     H = apply_anchors(H, gx, gz, anchors)
     rds = roads()
     H, profiles = burn_roads(H, rds, None)
+    H = burn_steps(H)
     origin = float(bilinear(H, np.array([(ox - MIN_X) / CELL]), np.array([(oz - MIN_Z) / CELL]))[0])
     Hrel = H - origin
     nbytes = write_bin(Hrel, origin)

@@ -69,8 +69,11 @@ export async function buildTerrainSteps(scene: THREE.Scene): Promise<THREE.Mesh 
   for (const w of ways) {
     const layer = parseFloat(w.tags.layer ?? '0'), level = parseFloat(w.tags.level ?? '0');
     if (layer < 0 || level < 0 || layer > 0) continue;
-    const p = w.p;
+    // always built from the low end up: each tread then stands half a riser above the graded ramp
+    // under it (tools/terrain/bake_dtm.py burn_steps), its back edge flush, never buried
+    let p = w.p;
     if (p.length < 2) continue;
+    if (sampleGrid(p[p.length - 1][0], p[p.length - 1][1]) < sampleGrid(p[0][0], p[0][1])) p = [...p].reverse();
     const L = polyLen(p);
     if (L < 1) continue;
     const h0 = sampleGrid(p[0][0], p[0][1]), h1 = sampleGrid(p[p.length - 1][0], p[p.length - 1][1]);
@@ -84,8 +87,8 @@ export async function buildTerrainSteps(scene: THREE.Scene): Promise<THREE.Mesh 
     for (let k = 0; k < n; k++) {
       const s = (k + 0.5) * run;
       const a = along(p, s);
-      // tread k sits at the k-th riser above the lower end, measured from the actual ends' heights
-      const top = h0 + (rise * (k + 1)) / (n + 1);
+      // tread k is k + 1 risers above the lower end; the last one is level with the top landing
+      const top = h0 + (rise * (k + 1)) / n;
       // bottom: below the lowest ground under the tread (no gap on a cross-slope)
       const px = -a.dz, pz = a.dx;
       let g = Infinity;

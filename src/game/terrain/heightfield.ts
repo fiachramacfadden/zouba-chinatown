@@ -86,6 +86,18 @@ export function loadTerrain(): Promise<HeightGrid | null> {
   return loading;
 }
 
+/** Decode a whole .bin file (header + deflated payload) given the inflated payload. */
+export function decodeTerrainFile(buf: ArrayBuffer, inflated: ArrayBuffer): HeightGrid {
+  return decodeHeightGrid(new DataView(buf, 0, 40), inflated);
+}
+
+/** For tools and tests (node): install a decoded grid without fetching. */
+export function setTerrainGrid(g: HeightGrid | null) {
+  grid = g;
+  loading = Promise.resolve(g);
+  if (!g) active = false;
+}
+
 export function terrainGrid(): HeightGrid | null {
   return grid;
 }

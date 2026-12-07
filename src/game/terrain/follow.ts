@@ -8,7 +8,7 @@
 // Actors placed through getWalkableFloorY (the player, pedestrians) already stand on the relief and
 // are never registered here.
 import type * as THREE from 'three';
-import { terrainActive } from './heightfield';
+import { heightAt, terrainActive } from './heightfield';
 import { liftAt } from './drape';
 
 interface FollowState {
@@ -60,7 +60,7 @@ export function unfollowTerrain(o: THREE.Object3D) {
 export function markOnTerrain(o: THREE.Object3D) {
   const st = o.userData.zbFollow as FollowState | undefined;
   if (!st) return;
-  st.lift = terrainActive() ? liftAt(o.position.x, o.position.z) : 0;
+  st.lift = !terrainActive() ? 0 : st.tilt ? heightAt(o.position.x, o.position.z) : liftAt(o.position.x, o.position.z);
   st.lastY = o.position.y;
   st.pitch = 0;
   st.roll = 0;
@@ -68,10 +68,14 @@ export function markOnTerrain(o: THREE.Object3D) {
   st.lastRZ = o.rotation.z;
 }
 
-/** Ground pitch/roll (radians, YXZ convention) of a footprint at (x, z) heading h. */
+/**
+ * Ground pitch/roll (radians, YXZ convention) of a footprint at (x, z) heading h. Bare ground only
+ * (heightAt): a vehicle is on a carriageway, never on a building's plot floor, even where a
+ * footprint's raster cell overlaps the kerb.
+ */
 export function groundTilt(x: number, z: number, h: number, halfLen: number, halfWid: number, out = { pitch: 0, roll: 0 }) {
   const c = Math.cos(h), s = Math.sin(h);
-  const at = (lx: number, lz: number) => liftAt(x + lx * c + lz * s, z - lx * s + lz * c);
+  const at = (lx: number, lz: number) => heightAt(x + lx * c + lz * s, z - lx * s + lz * c);
   const fl = at(halfWid, halfLen), fr = at(-halfWid, halfLen), rl = at(halfWid, -halfLen), rr = at(-halfWid, -halfLen);
   // same signs as the drive controller: positive pitch = nose down, positive roll = left side up
   out.pitch = Math.atan(-((fl + fr) / 2 - (rl + rr) / 2) / (2 * halfLen));
@@ -90,7 +94,8 @@ export function updateFollowers() {
     const p = o.position;
     // the owner wrote a new (flat) height since our last write, or it is still ours
     const flatY = p.y === st.lastY ? p.y - st.lift : p.y;
-    const lift = liftAt(p.x, p.z);
+    // vehicles (tilt) stand on the bare ground; people on the floor they walk on (plot floors too)
+    const lift = st.tilt ? heightAt(p.x, p.z) : liftAt(p.x, p.z);
     p.y = flatY + lift;
     st.lift = lift;
     st.lastY = p.y;

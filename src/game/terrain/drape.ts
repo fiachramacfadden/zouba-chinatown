@@ -113,7 +113,12 @@ export function drapeObjectRigid(o: THREE.Object3D): number {
   _box.setFromObject(o);
   if (_box.isEmpty()) return 0;
   const cx = (_box.min.x + _box.max.x) / 2, cz = (_box.min.z + _box.max.z) / 2;
-  const lift = liftRaw(cx, cz);
+  // a pole stands on the ground under its centre; anything with a real base (a control box, a
+  // bench, a stall) on the lowest ground under its footprint: on a slope its uphill edge beds into
+  // the paving a little, as a plinth does, and no edge ever floats
+  let lift = liftRaw(cx, cz);
+  if (_box.max.x - _box.min.x > 0.4 || _box.max.z - _box.min.z > 0.4)
+    for (const [x, z] of [[_box.min.x, _box.min.z], [_box.max.x, _box.min.z], [_box.min.x, _box.max.z], [_box.max.x, _box.max.z]]) lift = Math.min(lift, liftRaw(x, z));
   translateWorldY(o, lift);
   return lift;
 }
@@ -143,7 +148,7 @@ function patchShader(mat: THREE.Material, stats: DrapeStats) {
 }
 
 /** longest edge (metres, world) a ground-hugging triangle may keep before it is split */
-const MAX_EDGE = 4;
+const MAX_EDGE = 2.5;
 const MAX_TRIS = 400000;
 
 /**
@@ -349,7 +354,9 @@ function visit(o: THREE.Object3D, stats: DrapeStats, geoUse: Map<THREE.BufferGeo
     stats.skipped.push(`huge:${o.name || o.type}`);
     return;
   }
-  if (Math.max(sx, sz) <= RIGID_SIZE && !hasInstanced(o)) {
+  // small and flat (a tree grate, a manhole, a mat of paint): follows the slope vertex by vertex
+  const flat = any.isMesh && _box.max.y - _box.min.y < 0.3 && Math.max(sx, sz) > 0.4;
+  if (Math.max(sx, sz) <= RIGID_SIZE && !hasInstanced(o) && !flat) {
     drapeObjectRigid(o);
     o.userData.zbDraped = true;
     stats.rigid++;

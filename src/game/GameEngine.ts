@@ -4392,7 +4392,8 @@ export class GameEngine {
       this._drive = new DriveController({
         scene: this.scene,
         solidAt: this.driveSolidAt,
-        floorY: (x, z) => this.floorY(x, z),
+        // terrain: wheels ride the local floor (kerbs) on the bare ground, never on a plot floor
+        floorY: (x, z) => this.city.getLocalFloorY(x, z) + heightAt(x, z),
         slopeAt: (x, z) => slopeAt(x, z, this._slope), // terrain: gravity along the slope
         onImpact: (imp, carSpeed) => {
           // Feel it: shake scaled by the closing speed, a thump, and the police / road-rage bookkeeping.
