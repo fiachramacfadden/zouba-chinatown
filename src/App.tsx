@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Star, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
 import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps } from './game/chinatownGps';
@@ -9,6 +9,9 @@ import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
 import { GtaPhone } from './components/GtaPhone';
 import { LearnLayer } from './components/learn/LearnLayer';
+import { MissionLayer, type MarkerInfo } from './components/missions/MissionLayer';
+import { missions } from './missions/runner';
+import { MISSIONS, MISSION_BY_ID } from './missions/content';
 import { phrasebook } from './learn/phrasebook';
 import { learnBus } from './learn/bus';
 import { isTaught, quizMissing } from './learn/taught';
@@ -356,6 +359,8 @@ export default function App() {
   );
 
   const handleInteractRef = useRef<(spot: ChinatownSpot) => void>(() => {});
+  const offerRef = useRef<ReturnType<typeof missions.offerAt>>(null);
+  const startMissionRef = useRef<(id: string) => boolean>(() => false);
   const handleBlockedRef = useRef<(action: 'walk' | 'run' | 'drive', autoRecord?: boolean) => void>(() => {});
 
   // Words taught before this session's phrasebook existed (saved mastery) count as taught.
@@ -370,10 +375,12 @@ export default function App() {
    *  'now'   the quiz follows when the player presses Continue (errands, police, carjack, duels);
    *  'later' the quiz is dropped for now (ambient challenges); onTaught runs.
    */
-  const openQuiz = (q: QuizDef, onDone: (ok: boolean, index?: number) => void, mode: 'now' | 'later' = 'now', onTaught?: () => void) => {
+  const openQuiz = (q: QuizDef, onDone: (ok: boolean, index?: number) => void, mode: 'now' | 'later' = 'now', onTaught?: () => void, present?: () => void) => {
+    // present: a side mission shows its own card for the quiz (the gate is the same).
+    const show = present ?? (() => setQuiz({ ...q, onDone }));
     const missing = quizMissing(q);
     if (!missing.length) {
-      setQuiz({ ...q, onDone });
+      show();
       return true;
     }
     const { words, mark } = lessonWords(missing, q, isTaught);
@@ -383,7 +390,7 @@ export default function App() {
       title: q.title.split(' · ').pop() ?? q.title,
       why: mode === 'now' ? 'Learn this first. The test comes next.' : 'Learn this now. You can be tested on it next time.',
       words,
-      then: mode === 'now' ? () => setQuiz({ ...q, onDone }) : onTaught,
+      then: mode === 'now' ? show : onTaught,
     });
     return false;
   };
@@ -391,7 +398,8 @@ export default function App() {
   useEffect(() => learnBus.on((l) => setLessonOpen(Boolean(l))) as unknown as () => void, []);
 
   const has = (id: string) => progression.hasBadge(id);
-  const busy = () => Boolean(quiz || activeInteraction || learnBus.current());
+  const busy = () => Boolean(quiz || activeInteraction || learnBus.current() || missions.modal);
+  const missionVersion = useSyncExternalStore((f) => missions.subscribe(f) as unknown as () => void, () => missions.version);
 
   /** A word was learned (or first passed in context): MISSION PASSED banner, chime, XP. */
   const learnedRef = useRef<(vocabId: string) => void>(() => {});
@@ -811,6 +819,8 @@ export default function App() {
   // Police chase BUSTED: the 对不起 quiz decides between a warning (small fine) and an impounded car.
   const bustedRef = useRef<() => boolean>(() => false);
   bustedRef.current = () => {
+    // The police chase mission handles its own stop (下车, then the officer's question).
+    if (missions.onBust()) return true;
     if (busy()) return false;
     const q = QUIZZES.police();
     openQuiz(q, (ok) => {
@@ -1000,10 +1010,88 @@ export default function App() {
     if (!engine) return;
     // Any card or quiz freezes movement (and clears held keys, so Shift can't get stuck). The 走
     // invitation and the lesson card do not: you can always just walk off.
-    engine.setInputPaused(Boolean(quiz || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
+    engine.setInputPaused(Boolean(quiz || missions.modal || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
+    const mnpc = missions.modal && missions.active?.startSpot.startsWith('npc-') && !telRef.current.isDriving ? missions.active.startSpot : null;
     if (activeInteraction?.kind === 'npc') engine.engageWith(activeInteraction.entityId);
+    else if (mnpc) engine.engageWith(mnpc);
     else if (!quiz) engine.disengage();
-  }, [activeInteraction, quiz]);
+  }, [activeInteraction, quiz, missionVersion]);
+
+
+  // ---------------------------------------------------------------- side missions (src/missions)
+  // Optional story beats that use taught words: start at a yellow ◆ marker with E. Every ask goes
+  // through openQuiz (the quiz gate); the mission card presents it.
+  const missionGateRef = useRef<(q: QuizDef, present: () => void) => void>(() => {});
+  missionGateRef.current = (q, present) => {
+    openQuiz(q, () => undefined, 'now', undefined, present);
+  };
+  const missionDbgRef = useRef({ copNear: false });
+  useEffect(() => {
+    missions.setHost({
+      tel: () => {
+        const t = telRef.current;
+        return { x: t.x, z: t.z, yaw: t.yaw, speedKmh: t.speedKmh, isDriving: t.isDriving, drivingVehicleId: t.drivingVehicleId };
+      },
+      spotXZ: (id) => engineRef.current?.spotXZ(id) ?? null,
+      gate: (q, present) => missionGateRef.current(q, present),
+      play: (hz, py) => void playMandarinPronunciation(hz, py)?.catch?.(() => undefined),
+      chime: () => engineRef.current?.playSuccessChime(),
+      fare: (dest, done) => startFareRef.current(dest, done),
+      follow: (id) => void engineRef.current?.missionFollow(id),
+      policeNear: (r) => missionDbgRef.current.copNear || Boolean(engineRef.current?.missionPoliceNear(r)),
+      wanted: (n, why) => void engineRef.current?.missionWanted(n, why),
+      stars: () => progression.stars,
+      stopCar: () => engineRef.current?.learnStallCar(),
+      resolveBusted: (ok) => {
+        const e = engineRef.current;
+        if (!e) return;
+        if ((e.debugChaos() as { state?: string }).state === 'busted') e.resolveBusted(ok);
+        else if (progression.stars > 0) progression.clearStars();
+      },
+      react: (t, mood, ms) => engineRef.current?.learnReact(t, mood, ms),
+    });
+  }, []);
+  startMissionRef.current = (id) => {
+    if (busy() || !missions.start(id)) return false;
+    engineRef.current?.playSuccessChime();
+    return true;
+  };
+  // E at a mission marker starts it (before the engine sees E: a parked car or a stall would take it).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey) return;
+      const o = offerRef.current;
+      if (!o || missions.active) return;
+      if (!startMissionRef.current(o.m.id)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  // A mission unlocks as the story goes: announce it once, with its marker on the map.
+  useEffect(() => {
+    if (!unlocked.zou) return;
+    const fresh = missions.freshlyUnlocked(has);
+    fresh.forEach((m, i) =>
+      setTimeout(
+        () => gameEvents.emit({ type: 'notify', title: `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph }),
+        3500 + i * 4000
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked.zou, progression.badges.length]);
+  const missionMarkers = useCallback((): MarkerInfo[] => {
+    const e = engineRef.current;
+    if (!e || missions.active) return [];
+    const out: MarkerInfo[] = [];
+    for (const m of missions.available((id) => progression.hasBadge(id))) {
+      const p = e.spotXZ(m.startSpot);
+      if (p) out.push({ id: m.id, glyph: m.glyph, cn: m.cn, title: m.title, x: p.x, y: m.startSpot.startsWith('car-') ? 2.2 : m.startSpot.startsWith('stall-') ? 3.3 : 2.75, z: p.z, done: missions.completed(m.id) > 0 });
+    }
+    return out;
+  }, []);
+  const playerXZ = useCallback(() => ({ x: telRef.current.x, z: telRef.current.z }), []);
 
   // Dev hook: record gameplay events (window.__ev) for headless checks.
   useEffect(() => {
@@ -1131,12 +1219,13 @@ export default function App() {
       },
       /** Stand in front of a readable shop sign (optionally of a kind, e.g. 'souvenir'). */
       sign: (kind?: string, nth = 0) => {
-        const list = SHOP_SIGNS.map((s, k) => ({ s, k })).filter(({ s }) => signFor(s.shop) && (!kind || SHOPS[s.shop].kind === kind));
+        // Souvenir shops haggle without a readable Chinese sign (most only have English boards).
+        const list = SHOP_SIGNS.map((s, k) => ({ s, k })).filter(({ s }) => (kind === 'souvenir' ? SHOPS[s.shop].kind === 'souvenir' : signFor(s.shop) && (!kind || SHOPS[s.shop].kind === kind)));
         const it = list[nth];
         if (!it) return 'no sign';
         const g = localXZToGps(it.s.x + it.s.nx * 2.2, it.s.z + it.s.nz * 2.2);
         engineRef.current?.teleportToGps(g.lat, g.lng);
-        return `${SHOPS[it.s.shop].kind} ${SHOPS[it.s.shop].cn} #${it.k}`;
+        return `${SHOPS[it.s.shop].kind} ${SHOPS[it.s.shop].cn ?? SHOPS[it.s.shop].en ?? ''} #${it.k}`;
       },
       /** Start a tone duel with the nearest passer-by. */
       duel: () => {
@@ -1154,6 +1243,35 @@ export default function App() {
       sms: () => sendSmsRef.current(),
       smsState: () => (smsRef.current ? { text: smsRef.current.m.text, hinted: smsRef.current.hinted, x: smsRef.current.x, z: smsRef.current.z } : null),
       dirState: () => ({ call: dirRef.current ? { id: dirRef.current.d.id, practice: dirRef.current.practice } : null, fare: fareRef.current ? { tip: fareRef.current.tip, cut: fareRef.current.cut, wrong: fareRef.current.wrong } : null }),
+      /** Side missions: list, start, answer, continue (headless checks). */
+      missions: {
+        list: () => MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id), at: engineRef.current?.spotXZ(m.startSpot) })),
+        start: (id: string) => startMissionRef.current(id),
+        offer: () => offerRef.current?.m.id ?? null,
+        view: () => {
+          const v = missions.view;
+          if (!v) return null;
+          if (v.kind === 'ask') return { kind: v.kind, mission: v.m.id, ask: v.ask.id, correct: v.ask.correctIndex, accept: v.ask.accept ?? [], tries: v.tries, ok: v.ok, reveal: v.reveal, tests: v.ask.tests, options: v.ask.options.map((o) => o.hanzi) };
+          if (v.kind === 'line') return { kind: v.kind, mission: v.m.id, hz: v.line.hz };
+          if (v.kind === 'intro') return { kind: v.kind, mission: v.m.id, words: v.words.map((w) => w.hz) };
+          if (v.kind === 'fail') return { kind: v.kind, mission: v.m.id, reason: v.reason };
+          return { kind: v.kind, mission: v.m.id, cash: v.s.cash, badge: v.s.badge, words: v.s.words.map((w) => ({ hz: w.e.hz, firstTry: w.firstTry, mastery: w.mastery, dueIn: w.dueIn })) };
+        },
+        hud: () => ({ ...missions.hud, active: missions.active?.id ?? null }),
+        cont: () => (missions.cont(), 'ok'),
+        pick: (i: number) => (missions.pick(i), 'ok'),
+        /** pick the right answer (or a wrong one) on the open ask */
+        answer: (right = true) => {
+          const v = missions.view;
+          if (!v || v.kind !== 'ask') return 'no ask';
+          const i = right ? v.ask.correctIndex : v.ask.options.findIndex((_, k) => k !== v.ask.correctIndex && !v.ask.accept?.includes(k));
+          missions.pick(i);
+          return 'ok';
+        },
+        quit: () => (missions.quit(), 'ok'),
+        copNear: (on = true) => (missionDbgRef.current.copNear = on),
+        fail: (reason?: string) => (missions.debugFail(reason), 'ok'),
+      },
       /** Simulate F on an occupied traffic car. */
       carjack: (id = 'car-blue-taxi', driverName = 'Ah Seng') => {
         const sp = engineRef.current?.getSpotById(id);
@@ -1169,7 +1287,13 @@ export default function App() {
   const lastObjRef = useRef('');
   const seenActsRef = useRef(new Set<string>());
   const flashRef = useRef<{ text: string; hl?: string; until: number } | null>(null);
-  const fareRef = useRef<{ dest: (typeof FARE_DESTS)[number]; x: number; z: number; start: number; tip: number; cut: number; wrong: number } | null>(null);
+  const fareRef = useRef<{ dest: (typeof FARE_DESTS)[number]; x: number; z: number; start: number; tip: number; cut: number; wrong: number; done?: (ok: boolean) => void } | null>(null);
+  /** A fare ended: paid (true) or lost (false). Side missions listen. */
+  const endFare = (ok: boolean) => {
+    const f = fareRef.current;
+    fareRef.current = null;
+    f?.done?.(ok);
+  };
   // Back-seat directions during a fare: 左转 / 右转 / 直走. The first calls are practice (English shown).
   const dirRef = useRef<{ d: Direction; start: number; h0: number; practice: boolean } | null>(null);
   const nextDirAtRef = useRef(0);
@@ -1201,15 +1325,15 @@ export default function App() {
   const wasDrivingRef = useRef(false);
   const fareXZ = (d: (typeof FARE_DESTS)[number]) => (d.spot ? engineRef.current?.spotXZ(d.spot) ?? null : { x: d.x, z: d.z });
 
-  const startFareRef = useRef<() => boolean>(() => false);
-  startFareRef.current = () => {
+  const startFareRef = useRef<(destId?: string, done?: (ok: boolean) => void) => boolean>(() => false);
+  startFareRef.current = (destId, done) => {
     const t = telRef.current;
     const options = FARE_DESTS.map((d) => ({ d, p: fareXZ(d) })).filter(
-      (o): o is { d: (typeof FARE_DESTS)[number]; p: { x: number; z: number } } => Boolean(o.p) && Math.hypot(o.p!.x - t.x, o.p!.z - t.z) > 70
+      (o): o is { d: (typeof FARE_DESTS)[number]; p: { x: number; z: number } } => Boolean(o.p) && (destId ? o.d.id === destId : Math.hypot(o.p!.x - t.x, o.p!.z - t.z) > 70)
     );
     if (!options.length) return false;
     const o = options[Math.floor(Math.random() * options.length)];
-    fareRef.current = { dest: o.d, x: o.p.x, z: o.p.z, start: performance.now(), tip: 0, cut: 0, wrong: 0 };
+    fareRef.current = { dest: o.d, x: o.p.x, z: o.p.z, start: performance.now(), tip: 0, cut: 0, wrong: 0, done };
     nextDirAtRef.current = performance.now() + 7000;
     if (dirCallsRef.current === 0)
       setTimeout(
@@ -1222,10 +1346,13 @@ export default function App() {
           }),
         2500
       );
-    const passenger = PASSENGERS[Math.floor(Math.random() * PASSENGERS.length)];
-    gameEvents.emit({ type: 'taunt', speaker: `${passenger} waves you down`, text: `${o.d.hanzi}！`, english: `${o.d.pinyin} · To ${o.d.name}, please!` });
+    if (!done) {
+      // A side mission already played the passenger's line on its card.
+      const passenger = PASSENGERS[Math.floor(Math.random() * PASSENGERS.length)];
+      gameEvents.emit({ type: 'taunt', speaker: `${passenger} waves you down`, text: `${o.d.hanzi}！`, english: `${o.d.pinyin} · To ${o.d.name}, please!` });
+      playMandarinPronunciation(o.d.hanzi, o.d.pinyin);
+    }
     gameEvents.emit({ type: 'notify', title: `Taxi fare · ${o.d.hanzi}`, body: `${o.d.pinyin}: "Go to ${o.d.name}". Drive there for cash! (Get out to cancel.)`, hanzi: '去' });
-    playMandarinPronunciation(o.d.hanzi, o.d.pinyin);
     return true;
   };
 
@@ -1241,13 +1368,13 @@ export default function App() {
     if (fare) {
       const d = Math.hypot(fare.x - t.x, fare.z - t.z);
       if (!t.isDriving) {
-        fareRef.current = null;
+        endFare(false);
         dirRef.current = null;
         setDirCall(null);
         nextFareAtRef.current = now + 25000;
         gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: '哎呀，我自己走吧！', english: 'Aiya, I will just walk then!' });
       } else if (d < 24) {
-        fareRef.current = null;
+        endFare(true);
         faresDoneRef.current++;
         nextFareAtRef.current = now + 20000;
         dirRef.current = null;
@@ -1258,8 +1385,8 @@ export default function App() {
         progression.addXp(15);
         gameEvents.emit({ type: 'banner', text: 'FARE PAID', sub: `${fare.dest.hanzi} · ${fare.dest.name}  +$${pay}`, tone: 'success' });
         gameEvents.emit({ type: 'taunt', speaker: 'Passenger', text: '谢谢司机！开得真好！', english: 'Thank you, driver! Great driving!' });
-      } else if (now - fare.start > 150000) {
-        fareRef.current = null;
+      } else if (now - fare.start > (fare.done ? 240000 : 150000)) {
+        endFare(false);
         dirRef.current = null;
         setDirCall(null);
         nextFareAtRef.current = now + 20000;
@@ -1304,7 +1431,7 @@ export default function App() {
               fare.cut += 10;
               if (fare.wrong >= 3) {
                 // Three wrong turns: the passenger gets out without paying.
-                fareRef.current = null;
+                endFare(false);
                 setDirCall(null);
                 nextFareAtRef.current = now + 25000;
                 engine.learnStallCar();
@@ -1319,7 +1446,7 @@ export default function App() {
           }
         }
       }
-    } else if (t.isDriving && has('qu') && !busy() && now > nextFareAtRef.current && t.speedKmh > 5) {
+    } else if (t.isDriving && has('qu') && !busy() && !missions.active && now > nextFareAtRef.current && t.speedKmh > 5) {
       nextFareAtRef.current = now + 6000;
       if (Math.random() < 0.5) startFareRef.current();
     }
@@ -1347,7 +1474,7 @@ export default function App() {
         progression.loseFace(0.04);
         gameEvents.emit({ type: 'taunt', speaker: sms.m.from, text: '算了，不等你了！', english: "Forget it, I'm not waiting any more!" });
       }
-    } else if (has('qu') && !busy() && !fareRef.current && now > nextSmsAtRef.current) {
+    } else if (has('qu') && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
       nextSmsAtRef.current = now + 30000;
       sendSmsRef.current();
     }
@@ -1355,7 +1482,7 @@ export default function App() {
     // Tone duels: now and then a passer-by challenges you (on foot, nothing else going on).
     const duel = duelRef.current;
     if (duel && now > duel.until) duelRef.current = null;
-    if (!t.isDriving && !duelRef.current && unlocked.zou && !busy() && now > nextDuelAtRef.current) {
+    if (!t.isDriving && !duelRef.current && unlocked.zou && !busy() && !missions.active && now > nextDuelAtRef.current) {
       nextDuelAtRef.current = now + 9000;
       const c = engine.learnPeopleNear(9, 8).find((q) => q.kind !== 'npc' && q.kind !== 'diner' && q.d > 2.2 && coolLeft(`person:${q.name}`) === 0);
       if (c && !t.nearest) {
@@ -1370,8 +1497,12 @@ export default function App() {
     let text = '';
     let hl: string | undefined;
     const live = fareRef.current;
+    const mo = missions.hud.objective;
     if (progressionMode === 'speak-unlock' && !unlocked.zou) {
       // The 走 gate is the word card above the player's head; no objective line.
+    } else if (mo && !live) {
+      text = mo.text;
+      hl = mo.hl;
     } else if (live) {
       const d = Math.round(Math.hypot(live.x - t.x, live.z - t.z) / 10) * 10;
       text = `Fare: drive to ${live.dest.name} · ${live.dest.hanzi} (${d} m)`;
@@ -1636,6 +1767,20 @@ export default function App() {
     return best;
   };
 
+  /** Souvenir shopfront nearest the player: haggling needs no readable sign (most have English-only boards). */
+  const nearestSouvenir = (maxD = 6.5) => {
+    const t = telRef.current;
+    let best: { idx: number; d: number } | null = null;
+    for (let k = 0; k < SHOP_SIGNS.length; k++) {
+      const s = SHOP_SIGNS[k];
+      if (SHOPS[s.shop]?.kind !== 'souvenir') continue;
+      const d = Math.hypot(s.x - t.x, s.z - t.z);
+      if (d > maxD || (best && d >= best.d) || coolLeft(`sign:${k}`) > 0) continue;
+      best = { idx: k, d };
+    }
+    return best;
+  };
+
   const readSignRef = useRef<(idx: number) => void>(() => {});
   readSignRef.current = (idx) => {
     const s = SHOP_SIGNS[idx];
@@ -1876,6 +2021,9 @@ export default function App() {
   const ctxRef = useRef<Ctx | null>(null);
   let ctx: Ctx | null = null;
   const eng = engineRef.current;
+  // Side missions: the one whose start marker you are standing at (on foot, nothing else open).
+  const offer = eng && unlocked.zou && !telemetry.isDriving && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && !missions.active ? missions.offerAt(telemetry, has) : null;
+  offerRef.current = null;
   if (eng && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && unlocked.zou && progressionMode === 'speak-unlock') {
     const t = telemetry;
     const now = performance.now();
@@ -1891,11 +2039,35 @@ export default function App() {
           };
         }
       }
-    } else if (!eng.vehiclePrompt()) {
-      // Next to a vehicle, the head-height VehiclePrompt is the only prompt.
+    } else {
+      // Next to a vehicle the head-height VehiclePrompt (F) shows. Anything else you could do here
+      // (talk with E, read a sign, listen in, a duel) still gets its prompt when it is about as close
+      // as the car is: a taxi queued at the kerb must not hide the person you walked up to.
+      const vp = eng.vehiclePrompt();
+      const vpd = vp ? (vp.dist ?? 0) + 1.5 : Infinity;
+      const closer = (d: number) => !vp || d < vpd;
+      // A side mission starts here. At a person or a stall it is the first thing offered; at a parked
+      // car (the taxi job, the chase) it comes after people and signs nearby, which the car would hide.
+      const missionCtx = (): Ctx | null => {
+        if (!offer) return null;
+        const o = offer;
+        const done = missions.completed(o.m.id) > 0;
+        const start = () => startMissionRef.current(o.m.id);
+        const b: Bubble = { id: `mission-${o.m.id}`, anchor: { x: o.at.x, y: o.m.startSpot.startsWith('car-') ? 2.0 : 2.7, z: o.at.z }, title: done ? 'Side mission · replay' : 'Side mission', accent: KEY_YELLOW, lines: [{ key: 'E', verb: done ? 'Replay' : 'Start', hanzi: o.m.cn, rest: `· ${o.m.title}`, onClick: start }] };
+        let r: (() => void) | undefined;
+        if (o.m.startSpot === 'stall-tiantian' && has('jifan')) {
+          r = () => menuRef.current('stall-tiantian');
+          b.lines.push({ key: 'R', verb: menuTaughtRef.current ? 'Order from the menu' : 'Read the menu', hanzi: '菜单', onClick: r });
+        }
+        return { bubble: b, r };
+      };
+      const carStart = Boolean(offer?.m.startSpot.startsWith('car-'));
+      if (!carStart) ctx = missionCtx();
       const n = t.nearest;
       const spot = n ? eng.getSpotById(n.id) : undefined;
-      if (n && spot && spot.kind !== 'vehicle') {
+      // Landmarks ("Look at") are big and generic: they only prompt when nothing closer does (below).
+      const generic = spot && (spot.kind === 'landmark' || spot.kind === 'prop');
+      if (!ctx && n && spot && spot.kind !== 'vehicle' && !generic) {
         const p = eng.spotXZ(n.id);
         const anchor = p ? { x: p.x, y: n.kind === 'vehicle' ? 1.9 : 2.5, z: p.z } : null;
         const who = short(n.name);
@@ -1929,7 +2101,8 @@ export default function App() {
       }
       // A kid or auntie challenges you to a tone duel.
       const duel = duelRef.current;
-      if (!ctx && duel && now < duel.until) {
+      const duelP = duel ? eng.learnPersonPos(duel.i) : null;
+      if (!ctx && duel && now < duel.until && (!duelP || closer(Math.hypot(duelP.x - t.x, duelP.z - t.z)))) {
         const pair = TONE_PAIRS[duel.pair];
         ctx = {
           bubble: { id: `duel-${duel.i}`, anchor: { person: duel.i }, title: `${duel.name}: 来比赛！`, accent: '#5db6e5', lines: [{ key: 'R', verb: 'Tone duel', hanzi: `${pair.a.hanzi} / ${pair.b.hanzi}`, rest: '?', onClick: () => duelGoRef.current() }] },
@@ -1939,7 +2112,7 @@ export default function App() {
       // Someone right next to you: shake hands / ask the way / eavesdrop.
       if (!ctx && nearPerson) {
         const ped = eng.learnPeopleNear(3.2, 1)[0];
-        if (ped) {
+        if (ped && closer(ped.d)) {
           const left = coolLeft(`person:${ped.name}`);
           const shake = () => eng.requestHandshake();
           const b: Bubble = { id: `ped-${ped.i}`, anchor: { person: ped.i }, title: ped.name, lines: [] };
@@ -1957,10 +2130,19 @@ export default function App() {
           ctx = { bubble: b, r };
         }
       }
+      // A souvenir shop: haggle (once you can ask 多少钱).
+      if (!ctx && has('duoshaoqian')) {
+        const sv = nearestSouvenir();
+        if (sv && closer(sv.d)) {
+          const s = SHOP_SIGNS[sv.idx];
+          const r = () => haggleRef.current(sv.idx);
+          ctx = { bubble: { id: `sign-${sv.idx}`, anchor: { x: s.x, y: 4.3, z: s.z }, title: 'Souvenir shop', accent: '#7cc576', lines: [{ key: 'R', verb: 'Haggle', hanzi: '讲价', rest: '· fridge magnet', onClick: r }] }, r };
+        }
+      }
       // A shop sign you can read (or haggle at the souvenir shop).
       if (!ctx) {
         const sg = nearestSign();
-        if (sg) {
+        if (sg && closer(sg.d)) {
           const s = SHOP_SIGNS[sg.idx];
           const f = signFor(s.shop)!;
           const anchor = { x: s.x, y: 4.3, z: s.z };
@@ -1977,13 +2159,25 @@ export default function App() {
       // People chatting nearby: listen in.
       if (!ctx) {
         const chat = eng.learnPeopleNear(7, 6).find((q) => q.kind === 'chat' && coolLeft(`person:${q.name}`) === 0);
-        if (chat) {
+        if (chat && closer(chat.d)) {
           const r = () => overhearRef.current(chat.i, chat.name);
           ctx = { bubble: { id: `chat-${chat.i}`, anchor: { person: chat.i }, title: 'Locals chatting', accent: '#5db6e5', lines: [{ key: 'R', verb: 'Eavesdrop', hanzi: '听', rest: '· what are they saying?', onClick: r }] }, r };
         }
       }
+      if (carStart) {
+        // At a parked car the mission shares the bubble with whatever else is here (other keys).
+        const mc = missionCtx();
+        if (!ctx) ctx = mc;
+        else if (mc && !ctx.bubble.lines.some((l) => l.key === 'E')) ctx.bubble.lines.push(mc.bubble.lines[0]);
+      }
+      // A landmark you are standing at: look at it.
+      if (!ctx && !vp && n && spot && generic) {
+        const p = eng.spotXZ(n.id);
+        const open = () => handleInteractRef.current(spot);
+        ctx = { bubble: { id: `spot-${n.id}`, anchor: p ? { x: p.x, y: 2.5, z: p.z } : null, lines: [{ key: 'E', verb: 'Look at', rest: short(n.name), onClick: open }] } };
+      }
       // Walking towards something new: a quieter "walk up" prompt over it.
-      if (!ctx) {
+      if (!ctx && !vp) {
         let best: { a: Activity; d: number; p: { x: number; z: number } } | null = null;
         for (const a of availableActs()) {
           if (a.key === 'H' || a.key === 'Shift') continue;
@@ -1998,7 +2192,11 @@ export default function App() {
       }
     }
   }
+  // A side-mission card is open: no world prompts behind or around it.
+  if (missions.modal) ctx = null;
   ctxRef.current = ctx;
+  // E starts the mission only when its prompt is the one showing.
+  offerRef.current = offer && (ctx?.bubble.id === `mission-${offer.m.id}` || ctx?.bubble.lines.some((l) => l.key === 'E' && l.hanzi === offer.m.cn)) ? offer : null;
 
   // Minimap blips for every activity you could start now (hanzi labels; nearest one is bigger).
   const mapBlips: MapBlip[] = [];
@@ -2007,11 +2205,17 @@ export default function App() {
     if (fare) mapBlips.push({ x: fare.x, z: fare.z, label: '$', color: '#7cc576', big: true });
     const sms = smsRef.current;
     if (sms?.hinted) mapBlips.push({ x: sms.x, z: sms.z, label: '信', color: '#5db6e5', big: true });
+    // Side missions: yellow diamonds at each start; while one runs, its target with the place name.
+    const mt = missions.hud.objective?.target;
+    if (mt) mapBlips.push({ x: mt.x, z: mt.z, label: mt.caption.slice(0, 1), color: KEY_YELLOW, big: true, caption: mt.caption });
+    if (fare) mapBlips[0].caption = fare.dest.hanzi.replace(/^去/, '');
+    if (!missions.active)
+      for (const m of missionMarkers()) mapBlips.push({ x: m.x, z: m.z, label: m.glyph, color: m.done ? '#a3a3a3' : KEY_YELLOW, diamond: true });
     for (const a of availableActs()) {
       const p = a.at();
       if (p) mapBlips.push({ x: p.x, z: p.z, label: a.hanzi.slice(0, 1), color: '#ff5fa2' });
     }
-    if (!fare && mapBlips.length) {
+    if (!fare && !mt && mapBlips.length) {
       let bi = 0;
       let bd = Infinity;
       mapBlips.forEach((b, i) => {
@@ -2055,7 +2259,7 @@ export default function App() {
         <>
         {/* CONTEXT PROMPT: pinned over whoever / whatever you can act on right now */}
         {ctx && <ContextBubble key={ctx.bubble.id} engine={engineRef.current} bubble={ctx.bubble} />}
-        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen)} />
+        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen || missions.modal)} />
         {progressionMode === 'speak-unlock' && !unlocked.zou && !quiz && !phoneOpen && (
           <IdleWordCard hanzi="走" pinyin="zǒu" english={VOCAB_MAP.zou.english} onListen={() => playMandarinPronunciation('走', 'zǒu')} onSpeak={() => handleBlockedRef.current('walk', true)} />
         )}
@@ -2173,7 +2377,8 @@ export default function App() {
       </div>
       <ViceHud />
       <BadgesPanel />
-      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen)} />
+      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal)} />
+      <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction)} />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME

@@ -341,6 +341,49 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     vocabIds: ['nihao', 'woshou', 'caise', 'chuanghu'],
     persona: 'Street photographer capturing Jamae Mosque, shophouses, and People’s Park Complex.',
   },
+
+  // =====================================================
+  // 5. SIDE-MISSION LOCALS (src/missions): ordinary locals until their mission unlocks
+  // =====================================================
+  {
+    // LTA stop 05069 Opp Sri Mariamman Tp, South Bridge Rd (services 61, 80, 145, 166, 197, 961)
+    id: 'npc-bus-auntie',
+    kind: 'npc',
+    name: 'Auntie Koh (Bus Stop 05069)',
+    cnName: '许阿姨 · 巴士站',
+    ...localXZToGps(-85.2, 125.2),
+    heading: 2.6,
+    isFemaleNpc: true,
+    outfitIndex: 5,
+    radius: 5,
+    vocabIds: ['nihao', 'zuo', 'xiexie'],
+    persona: 'Elderly Chinatown auntie waiting at the South Bridge Road bus stop opposite Sri Mariamman Temple; her eyesight is not what it was.',
+  },
+  {
+    id: 'npc-souvenir-auntie',
+    kind: 'npc',
+    name: 'Auntie Siew (Pagoda St Souvenirs)',
+    cnName: '秀姐 · 纪念品摊',
+    ...localXZToGps(-98.8, 204.5),
+    heading: -2.6,
+    isFemaleNpc: true,
+    outfitIndex: 2,
+    radius: 5,
+    vocabIds: ['nihao', 'duoshaoqian'],
+    persona: 'Sharp, funny souvenir stall auntie on Pagoda Street selling fridge magnets, fans and T-shirts; loves a haggle.',
+  },
+  {
+    id: 'npc-lost-tourist',
+    kind: 'npc',
+    name: 'Mr Wang (Lost Tourist, Smith St)',
+    cnName: '王先生 · 游客',
+    ...localXZToGps(-60.0, 100.0),
+    heading: 2.4,
+    outfitIndex: 0,
+    radius: 5,
+    vocabIds: ['nihao', 'zainali'],
+    persona: 'A friendly tourist with a paper map who has got turned around near Smith Street and wants the Buddha Tooth Relic Temple.',
+  },
 ];
 
 export interface FastTravelDestination {

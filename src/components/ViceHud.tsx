@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { missions } from '../missions/runner';
 import { GameEvent, gameEvents } from '../game/gameEvents';
 
 const DISPLAY = "'Impact','Haettenschweiler','Arial Black',sans-serif";
@@ -316,8 +317,16 @@ const Notifications: React.FC = () => {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
+    let shown: Note | null = null;
     const next = () => {
+      // Held while a side-mission card is open (nothing sits behind it); shown after.
+      if (missions.modal) {
+        busy.current = false;
+        setCurrent(null);
+        return;
+      }
       const n = queue.current.shift();
+      shown = n ?? null;
       if (!n) {
         busy.current = false;
         setCurrent(null);
@@ -332,8 +341,18 @@ const Notifications: React.FC = () => {
       queue.current.push({ ...e, id: ++idRef.current });
       if (!busy.current) next();
     });
+    const offM = missions.subscribe(() => {
+      if (missions.modal && busy.current) {
+        // A card opened over a toast: put it back to show (whole) after the card.
+        clearTimeout(timer);
+        if (shown) queue.current.unshift(shown);
+        shown = null;
+        next();
+      } else if (!missions.modal && !busy.current && queue.current.length) next();
+    });
     return () => {
       off();
+      offM();
       clearTimeout(timer);
     };
   }, []);

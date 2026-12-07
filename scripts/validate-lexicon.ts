@@ -41,6 +41,21 @@ for (const e of LEXICON) {
 for (const [c, info] of Object.entries(CHARS)) info.py.split('/').forEach((r) => checkSyl(parseSyl(r.trim())).forEach((m) => bad(`chars ${c}`, m)));
 for (const id of registryTargets()) if (!LEX[id]) bad('registry', `points at missing entry "${id}"`);
 
+// Side-mission dialogue and answer options (src/missions/content.ts): one valid syllable per character.
+import('node:fs').then(() => undefined);
+{
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/missions/content.ts', import.meta.url), 'utf8');
+  const re = /(?:\bL\(\s*[^,]+,|\bopt\(|\bnum\()\s*'([^']*)',\s*'([^']*)'/g;
+  let n = 0;
+  for (const m of src.matchAll(re)) {
+    n++;
+    checkLine(`mission line "${m[1]}"`, m[1], m[2], false);
+  }
+  if (n < 60) bad('missions', `only ${n} mission lines found: the pattern no longer matches content.ts`);
+  console.log(`mission lines checked ${n}`);
+}
+
 const byCat: Record<string, number> = {};
 LEXICON.forEach((e) => (byCat[e.cat] = (byCat[e.cat] ?? 0) + 1));
 const chars = new Set(LEXICON.flatMap((e) => hanOf(e.hz)));
