@@ -18,6 +18,8 @@ export type SolidKind = 0 | 1 | 2 | 3 | 4;
 
 export interface PhysHost {
   solidAt(x: number, z: number): SolidKind;
+  /** Ground gradient (dh/dx, dh/dz) under a point: slopes pull the car downhill (terrain/heightfield.ts). */
+  slopeAt?(x: number, z: number): { x: number; z: number };
 }
 
 export interface Impact {
@@ -358,6 +360,18 @@ export class CarPhysics {
       if (!moving && driveA === 0 && sp2 < 0.25 && s.burnout < 0.2) {
         nvx = 0; nvz = 0;
         if (Math.abs(w) < 0.05) w = 0;
+      }
+    }
+    // Gravity along the slope (terrain): the tyres take the sideways part, the rest pulls along the
+    // car. Coasting with no pedal, a car on a grade steeper than ~4 % creeps back; the brake or the
+    // handbrake holds it, as on Ann Siang Hill or Club St.
+    if (host.slopeAt) {
+      const sl = host.slopeAt(s.x, s.z);
+      const aF = -G * (sl.x * fx + sl.z * fz);
+      const held = inp.handbrake || inp.brake > 0 || inp.throttle > 0 ? 1.6 : 0.4;
+      if (Math.abs(aF) > held || Math.hypot(nvx, nvz) > 0.3) {
+        nvx += fx * aF * h;
+        nvz += fz * aF * h;
       }
     }
     // Yaw damping.

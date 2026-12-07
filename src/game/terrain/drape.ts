@@ -57,6 +57,7 @@ export interface DrapeStats {
   buildingMeshes: number;
   vertices: number;
   cloned: number;
+  subdivided: number;
   plots: number;
   shaderPatched: number;
   skipped: string[];
@@ -141,6 +142,72 @@ function patchShader(mat: THREE.Material, stats: DrapeStats) {
   m.needsUpdate = true;
 }
 
+/** longest edge (metres, world) a ground-hugging triangle may keep before it is split */
+const MAX_EDGE = 4;
+const MAX_TRIS = 400000;
+
+/**
+ * Split the long triangles of a flat, ground-hugging mesh (road ribbons, kerbs, paint, footpath
+ * strips are built with vertices only at the polyline points) until no edge spans more than
+ * MAX_EDGE in world x/z, so per-vertex displacement follows the relief. Every attribute is
+ * interpolated; groups are kept. Returns a non-indexed geometry, or the input when nothing is long.
+ */
+export function subdivideForRelief(g: THREE.BufferGeometry, world: THREE.Matrix4): THREE.BufferGeometry {
+  const src = g.index ? g.toNonIndexed() : g;
+  const pos = src.getAttribute('position');
+  if (!pos || (pos as any).isInterleavedBufferAttribute) return g;
+  const e = world.elements;
+  const wx = (k: number) => e[0] * pos.getX(k) + e[4] * pos.getY(k) + e[8] * pos.getZ(k) + e[12];
+  const wz = (k: number) => e[2] * pos.getX(k) + e[6] * pos.getY(k) + e[10] * pos.getZ(k) + e[14];
+  const triCount = pos.count / 3;
+  let long = false;
+  for (let t = 0; t < triCount && !long; t++) {
+    for (let a = 0; a < 3; a++) {
+      const i = t * 3 + a, j = t * 3 + ((a + 1) % 3);
+      if (Math.hypot(wx(i) - wx(j), wz(i) - wz(j)) > MAX_EDGE) { long = true; break; }
+    }
+  }
+  if (!long) return g;
+  const names = Object.keys(src.attributes).filter((n) => !(src.getAttribute(n) as any).isInterleavedBufferAttribute);
+  const attrs = names.map((n) => src.getAttribute(n) as THREE.BufferAttribute);
+  const sizes = attrs.map((a) => a.itemSize);
+  const out: number[][] = names.map(() => []);
+  // a vertex is a flat record of every attribute, plus its world x/z for the edge test
+  type V = { d: number[][]; x: number; z: number };
+  const vert = (k: number): V => ({ d: attrs.map((a, n) => { const r: number[] = []; for (let c = 0; c < sizes[n]; c++) r.push(a.array[k * sizes[n] + c] as number); return r; }), x: wx(k), z: wz(k) });
+  const mid = (a: V, b: V): V => ({ d: a.d.map((r, n) => r.map((v, c) => (v + b.d[n][c]) / 2)), x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+  let emitted = 0;
+  const emit = (a: V, b: V, c: V, depth: number) => {
+    const ab = Math.hypot(a.x - b.x, a.z - b.z), bc = Math.hypot(b.x - c.x, b.z - c.z), ca = Math.hypot(c.x - a.x, c.z - a.z);
+    const m = Math.max(ab, bc, ca);
+    if (m > MAX_EDGE && depth < 14 && emitted < MAX_TRIS) {
+      // split the longest edge: two triangles, same winding
+      if (m === ab) { const p = mid(a, b); emit(a, p, c, depth + 1); emit(p, b, c, depth + 1); }
+      else if (m === bc) { const p = mid(b, c); emit(a, b, p, depth + 1); emit(a, p, c, depth + 1); }
+      else { const p = mid(c, a); emit(a, b, p, depth + 1); emit(p, b, c, depth + 1); }
+      return;
+    }
+    emitted++;
+    for (const v of [a, b, c]) for (let n = 0; n < names.length; n++) out[n].push(...v.d[n]);
+  };
+  const groups = src.groups.length ? src.groups : [{ start: 0, count: pos.count, materialIndex: 0 }];
+  const newGroups: { start: number; count: number; materialIndex?: number }[] = [];
+  for (const gr of groups) {
+    const before = out[0].length / sizes[0];
+    for (let k = gr.start; k + 2 < gr.start + gr.count; k += 3) emit(vert(k), vert(k + 1), vert(k + 2), 0);
+    newGroups.push({ start: before, count: out[0].length / sizes[0] - before, materialIndex: gr.materialIndex });
+  }
+  const ng = new THREE.BufferGeometry();
+  names.forEach((n, i) => {
+    const a = attrs[i];
+    const Ctor = (a.array as any).constructor as { new (n: number[]): ArrayLike<number> };
+    ng.setAttribute(n, new THREE.BufferAttribute(new (Ctor as any)(out[i]), sizes[i], a.normalized));
+  });
+  if (src.groups.length) for (const gr of newGroups) ng.addGroup(gr.start, gr.count, gr.materialIndex);
+  ng.userData = { ...g.userData };
+  return ng;
+}
+
 function drapeVertices(mesh: THREE.Mesh, building: boolean, stats: DrapeStats, geoUse: Map<THREE.BufferGeometry, number>) {
   let g = mesh.geometry as THREE.BufferGeometry;
   const pos0 = g.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
@@ -150,9 +217,22 @@ function drapeVertices(mesh: THREE.Mesh, building: boolean, stats: DrapeStats, g
     mesh.geometry = g;
     stats.cloned++;
   }
+  mesh.updateMatrixWorld(true);
+  if (!building) {
+    // ground-hugging (under 2 m tall) meshes get enough vertices to follow the relief
+    _box.setFromObject(mesh);
+    if (_box.max.y - _box.min.y < 2) {
+      const sg = subdivideForRelief(g, mesh.matrixWorld);
+      if (sg !== g) {
+        g.dispose(); // a clone, or used by this mesh only (shared geometry was cloned above)
+        g = sg;
+        mesh.geometry = g;
+        stats.subdivided++;
+      }
+    }
+  }
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const nrm = g.getAttribute('normal') as THREE.BufferAttribute | undefined;
-  mesh.updateMatrixWorld(true);
   _m.copy(mesh.matrixWorld);
   _mi.copy(_m).invert();
   const e = _m.elements, ei = _mi.elements;
@@ -291,7 +371,7 @@ function visit(o: THREE.Object3D, stats: DrapeStats, geoUse: Map<THREE.BufferGeo
  */
 export function drapeWorld(scene: THREE.Scene, roots?: THREE.Object3D[]): DrapeStats {
   const t0 = performance.now();
-  const stats: DrapeStats = { ms: 0, roots: 0, rigid: 0, instances: 0, vertexMeshes: 0, buildingMeshes: 0, vertices: 0, cloned: 0, plots: 0, shaderPatched: 0, skipped: [] };
+  const stats: DrapeStats = { ms: 0, roots: 0, rigid: 0, instances: 0, vertexMeshes: 0, buildingMeshes: 0, vertices: 0, cloned: 0, subdivided: 0, plots: 0, shaderPatched: 0, skipped: [] };
   if (!terrainGrid()) {
     stats.ms = performance.now() - t0;
     return stats;
@@ -321,7 +401,7 @@ export function drapeWorld(scene: THREE.Scene, roots?: THREE.Object3D[]): DrapeS
  */
 export function drapeLate(o: THREE.Object3D) {
   if (!terrainActive() || o.userData.zbDraped || o.userData.zbNoDrape) return;
-  const stats: DrapeStats = { ms: 0, roots: 1, rigid: 0, instances: 0, vertexMeshes: 0, buildingMeshes: 0, vertices: 0, cloned: 0, plots: 0, shaderPatched: 0, skipped: [] };
+  const stats: DrapeStats = { ms: 0, roots: 1, rigid: 0, instances: 0, vertexMeshes: 0, buildingMeshes: 0, vertices: 0, cloned: 0, subdivided: 0, plots: 0, shaderPatched: 0, skipped: [] };
   o.updateMatrixWorld(true);
   visit(o, stats, new Map(), 0);
 }

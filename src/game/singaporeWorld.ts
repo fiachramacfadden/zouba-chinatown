@@ -18,6 +18,7 @@ import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
 import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
+import { buildTerrainSteps, drapeWorld, liftAt, loadTerrain, registerPlotRing, setPlotRoads } from './terrain';
 
 import {
   createStreetSignTexture,
@@ -89,7 +90,10 @@ export interface HawkerDinerSpawn {
 export interface SingaporeCityResult {
   colliders: ColliderBox[];
   isPointBlocked: (x: number, z: number, pad: number) => boolean;
+  /** floor to stand on, relief included (terrain/drape.ts liftAt + the local floor) */
   getWalkableFloorY: (x: number, z: number) => number;
+  /** the local floor alone, as built flat: 0 on a carriageway, 0.12 on a footpath, 0.88 in Maxwell */
+  getLocalFloorY: (x: number, z: number) => number;
   maskTexture: THREE.DataTexture;
   maskBounds: { minX: number; minZ: number; size: number };
   waterUniforms: { uTime: { value: number }; uNight: { value: number } };
@@ -292,8 +296,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
   let streetOnCarriageway: ((x: number, z: number) => boolean) | null = null;
 
-  // Deterministic walkable ground & Maxwell step elevation function!
-  const getWalkableFloorY = (x: number, z: number): number => {
+  // terrain: the baked heightfield is fetched alongside the city data; the world is draped onto it
+  // once the build is complete (end of readyPromise)
+  const terrainPromise = loadTerrain();
+
+  // Deterministic walkable ground & Maxwell step elevation function! (flat frame; the relief is
+  // added in getWalkableFloorY below)
+  const getLocalFloorY = (x: number, z: number): number => {
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
     // Inside Maxwell Food Centre's raised granite hall
     if (Math.abs(lx) <= 19.6 && Math.abs(lz) <= 39.2) {
@@ -317,6 +326,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     if (streetOnCarriageway && streetOnCarriageway(x, z)) return ROAD_Y;
     return 0.12;
   };
+  // terrain: the relief (plot floor inside a building footprint, ground elsewhere) under the local floor
+  const getWalkableFloorY = (x: number, z: number): number => getLocalFloorY(x, z) + liftAt(x, z);
 
   // Real OSM building footprints for collision (point-in-polygon + distance to walls)
   const buildingPolys: { p: [number, number][]; minX: number; maxX: number; minZ: number; maxZ: number; stamp: number }[] = [];
@@ -331,6 +342,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     }
     buildingPolys.push({ p: ring, minX, maxX, minZ, maxZ, stamp: 0 });
     polyGridDirty = true;
+    // terrain: every solid footprint is a level plot at its front-door height (terrain/plots.ts)
+    registerPlotRing(ring);
   };
   // Uniform grid over the footprints: the build asks insideBuilding() hundreds of thousands of
   // times, and scanning every footprint each time cost ~1.5 s at startup.
@@ -1055,6 +1068,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const fit = fitRoadsToKerbs(data.roads, kerbs, data.buildings);
         data.roads = fit.roads;
         setFittedRoads(fit.roads);
+        setPlotRoads(fit.roads); // terrain: plots find their front door on the nearest road
         console.info(`[kerbFit] ${fit.stats.roads} roads -> ${fit.stats.pieces} pieces; samples both/one/none ${fit.stats.samplesBoth}/${fit.stats.samplesOne}/${fit.stats.samplesNone}; held back by buildings ${fit.stats.capped}; ${(performance.now() - tFit).toFixed(0)} ms`);
       }
       // --- STEP A: RASTERIZE SURGICAL 3D TILES MASK (R = Carriageway, G = Maxwell, B = Sidewalks) ---
@@ -1940,12 +1954,26 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);
+    })
+    // terrain: set the finished flat-built city onto the relief, then switch the relief on for
+    // feet, wheels and cameras; the steps go on top. Flat (and complete) if the heightfield fails.
+    .then(async () => {
+      if (!(await terrainPromise)) return;
+      try {
+        const st = drapeWorld(scene);
+        const steps = await buildTerrainSteps(scene);
+        console.info(`[terrain] draped ${st.roots} roots: ${st.vertexMeshes} meshes (${st.buildingMeshes} buildings, ${st.subdivided} subdivided, ${st.vertices} vertices), ${st.rigid} rigid, ${st.instances} instances, ${st.plots} plots, ${st.shaderPatched} shaders; steps ${steps ? 'built' : 'none'}; ${st.ms} ms`);
+        (window as unknown as { __zbTerrain: unknown }).__zbTerrain = st;
+      } catch (err) {
+        console.error('[terrain] drape failed:', err);
+      }
     });
 
   return {
     colliders,
     isPointBlocked,
     getWalkableFloorY,
+    getLocalFloorY,
     maskTexture,
     maskBounds,
     waterUniforms,

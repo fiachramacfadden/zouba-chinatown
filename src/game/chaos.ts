@@ -3,6 +3,7 @@
 // tumble, get up and give you a piece of their mind in Mandarin. Bad hits leave someone lying still until
 // the street is out of view, then they are quietly recycled.
 import * as THREE from 'three';
+import { followTerrain } from './terrain/follow';
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
 import { learnBus } from '../learn/bus';
@@ -1622,6 +1623,7 @@ export class ChaosSystem {
     cop.active = true;
     cop.group.visible = true;
     cop.group.position.set(cop.x, 0.04, cop.z);
+    followTerrain(cop.group, { tilt: true }); // terrain: flat-placed, lifted each frame (terrain/follow.ts)
     cop.group.rotation.y = cop.heading;
     return true;
   }
@@ -1993,6 +1995,7 @@ export class ChaosSystem {
       if (sp < 0.05 && Math.abs(c.kw) < 0.02) c.kvx = c.kvz = c.kw = 0;
     }
     c.group.position.set(c.x, 0.04, c.z);
+    followTerrain(c.group, { tilt: true }); // terrain (idempotent)
     c.group.rotation.y = c.heading;
     for (const w of c.wheels) w.rotation.x -= c.speed * dt * 2.3;
 
@@ -2006,6 +2009,7 @@ export class ChaosSystem {
         c.ox = c.x - Math.cos(h) * 1.6;
         c.oz = c.z + Math.sin(h) * 1.6;
         o.model.position.set(c.ox, 0.06, c.oz);
+        followTerrain(o.model); // terrain (idempotent)
         o.model.visible = true;
         gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '站住！别跑！', english: 'Stop! Don\'t run!' });
         this.say(o.model, '站住！', 2200, null);
@@ -2041,6 +2045,7 @@ export class ChaosSystem {
     o.run.setEffectiveWeight(running ? 1 : 0);
     o.idle.setEffectiveWeight(running ? 0 : 1);
     o.model.position.set(c.ox, 0.06, c.oz);
+    followTerrain(o.model); // terrain (idempotent)
     if (d > 0.05) o.model.rotation.y = Math.atan2(dx, dz);
     o.mixer.update(dt);
     if (c.officerState === 'back' && d < 1.0) {

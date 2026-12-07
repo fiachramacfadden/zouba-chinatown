@@ -16,6 +16,8 @@
 //  36  uint32   payload bytes
 //  40  payload: zlib-deflated int16[nz][nx], each row delta-coded from the previous column
 
+import * as THREE from 'three';
+
 export interface HeightGrid {
   nx: number;
   nz: number;
@@ -88,9 +90,51 @@ export function terrainGrid(): HeightGrid | null {
   return grid;
 }
 
+let tex: THREE.DataTexture | null = null;
+
+/**
+ * The relief as a texture for shaders (the Google tiles' clip works relative to it): half-float
+ * red channel, metres, one texel per grid sample. All zeros until the relief is active.
+ * Sample at uv = ((xz - minXZ) / cell + 0.5) / n, see terrainTexInfo().
+ */
+export function terrainTexture(): THREE.DataTexture {
+  if (!tex) {
+    tex = new THREE.DataTexture(new Uint16Array(4), 2, 2, THREE.RedFormat, THREE.HalfFloatType);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.flipY = false;
+    tex.needsUpdate = true;
+  }
+  return tex;
+}
+
+/** (minX, minZ, cell, n) of the texture's grid; a 2 x 2 dummy until the relief is active */
+export function terrainTexInfo(): THREE.Vector4 {
+  const g = grid;
+  return active && g ? new THREE.Vector4(g.minX, g.minZ, g.cell, g.nx) : new THREE.Vector4(-600, -600, 600, 2);
+}
+
 /** Turn the relief on (called by the drape pass once the static world sits on it). */
 export function setTerrainActive(on: boolean) {
   active = on && !!grid;
+  if (active && grid) {
+    const t = terrainTexture();
+    const d = new Uint16Array(grid.nx * grid.nz);
+    for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(grid.h[i]);
+    // the 2 x 2 placeholder's GPU storage is immutable: drop it so the full grid is allocated anew
+    t.dispose();
+    t.image = { data: d, width: grid.nx, height: grid.nz } as unknown as typeof t.image;
+    t.needsUpdate = true;
+    for (const f of listeners) f();
+  }
+}
+
+const listeners: (() => void)[] = [];
+/** Call back once the relief switches on (immediately when it already is). */
+export function onTerrainActive(f: () => void) {
+  if (active) f();
+  else listeners.push(f);
 }
 
 export function terrainActive(): boolean {

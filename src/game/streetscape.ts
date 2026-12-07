@@ -417,6 +417,8 @@ normal = paveBump(-vViewPosition, normal, vec2(dFdx(paveH), dFdy(paveH)) * 1.1, 
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(MASK_MIN + MASK_SIZE / 2, PAVE_Y, MASK_MIN + MASK_SIZE / 2);
   mesh.receiveShadow = true;
+  // terrain/drape.ts rebuilds this plane as a grid on the relief (terrain/ground.ts)
+  mesh.userData.zbGroundPlane = true;
   scene.add(mesh);
   return {
     mesh,

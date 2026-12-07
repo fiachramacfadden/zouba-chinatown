@@ -5,12 +5,15 @@ import * as THREE from 'three';
 import { CarPhysics, type Impact, type SolidKind } from './carPhysics';
 import { classifyVehicle, type VehicleSpec } from './vehicleSpecs';
 import { SkidMarks, TyreSmoke } from './driveFx';
+import { markOnTerrain } from '../terrain/follow';
 
 export interface DriveHost {
   scene: THREE.Scene;
   /** What is solid at a point for the player's car (buildings, colliders, other vehicles). */
   solidAt(x: number, z: number): SolidKind;
   floorY(x: number, z: number): number;
+  /** Ground gradient under a point (terrain/heightfield.ts slopeAt): gravity along the slope. */
+  slopeAt?(x: number, z: number): { x: number; z: number };
   /** A collision worth feeling: shake, sound, police ram bookkeeping. */
   onImpact(imp: Impact, carSpeed: number): void;
   /** Every contact with another vehicle (not throttled): momentum goes to the car that was hit. */
@@ -92,6 +95,7 @@ export class DriveController {
     this.detach();
     const g = v.group;
     this.veh = v;
+    g.userData.zbDriven = true; // terrain/follow.ts: the drive controller places this car itself
     this.spec = classifyVehicle({ id: v.id, isSports: v.isSports, isTaxi: v.isTaxi, bus: v.bus, fleetStyle: g.userData.fleetStyle });
     this.car = new CarPhysics(this.spec, g.position.x, g.position.z, heading);
     g.rotation.order = 'YXZ';
@@ -123,6 +127,9 @@ export class DriveController {
       g.rotation.z = 0;
       g.position.y = this.floorAvg + this.lift;
       for (const w of v.wheels) if (w.userData.front === true) w.rotation.y = 0;
+      // terrain: back to its owner already on the relief (follow.ts must not lift it again)
+      g.userData.zbDriven = false;
+      markOnTerrain(g);
     }
     for (let i = 0; i < 4; i++) this.skids.break(i);
     this.veh = null;

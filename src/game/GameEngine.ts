@@ -51,6 +51,8 @@ import { VehicleKnock } from './drive/vehicleKnock';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
+import { heightAt, slopeAt, terrainActive, followTerrain, updateFollowers } from './terrain';
+import { terrainTexture, terrainTexInfo, onTerrainActive } from './terrain/heightfield';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -884,13 +886,17 @@ export class GameEngine {
    * children, which lie inside it) is never drawn, so it is treated as out of view and never
    * downloaded. Cached per tile for the current mask and tiles-group height.
    */
+  private _slope = { x: 0, z: 0 };
+  /** terrain: the clip tests were last run with the relief on (they are relative to it) */
+  private tileTerrSeen = false;
   private tileVolumeClipped(tile: any): boolean {
     const cm = this.tileClipMap();
     const tiles = this.tiles;
     if (!cm || !tiles) return false;
     const gy = tiles.group.position.y;
     const c = tile.__zbClip;
-    if (c && c.v === this.tileClipVersion && c.gy === gy) return c.clipped;
+    const terr = terrainActive();
+    if (c && c.v === this.tileClipVersion && c.gy === gy && c.terr === terr) return c.clipped;
     const bv = tile.engineData?.boundingVolume;
     let clipped = false;
     if (bv) {
@@ -909,10 +915,10 @@ export class GameEngine {
       const py0 = Math.floor((wb.min.z - mb.minZ) * sx), py1 = Math.floor((wb.max.z - mb.minZ) * sx);
       if (px0 >= 0 && py0 >= 0 && px1 < R && py1 < R && (px1 - px0 + 1) * (py1 - py0 + 1) <= 250000) {
         clipped = true;
-        for (let py = py0; py <= py1 && clipped; py++) for (let px = px0; px <= px1; px++) if (!(h < HM[py * R + px])) { clipped = false; break; }
+        for (let py = py0; py <= py1 && clipped; py++) for (let px = px0; px <= px1; px++) if (!(h < HM[py * R + px] + heightAt(mb.minX + (px + 0.5) / sx, mb.minZ + (py + 0.5) / sx))) { clipped = false; break; }
       }
     }
-    tile.__zbClip = { v: this.tileClipVersion, gy, clipped };
+    tile.__zbClip = { v: this.tileClipVersion, gy, clipped, terr };
     return clipped;
   }
   private tileClipVersion = -1;
@@ -968,8 +974,9 @@ export class GameEngine {
     const tiles = this.tiles;
     if (!city || !tiles) return;
     const mask = city.maskTexture;
-    if (mask.version !== this.tileMaskVersion) {
+    if (mask.version !== this.tileMaskVersion || terrainActive() !== this.tileTerrSeen) {
       this.tileMaskVersion = mask.version;
+      this.tileTerrSeen = terrainActive();
       this.tileCullQueue = [...this.tileScenes];
       this.tileTriQueue = [];
       this.tileClipH = null;
@@ -983,7 +990,7 @@ export class GameEngine {
     const clipH = (x: number, z: number) => {
       const px = Math.floor((x - mb.minX) * sx), py = Math.floor((z - mb.minZ) * sx);
       if (px < 0 || py < 0 || px >= R || py >= R) return -1;
-      return HM[py * R + px];
+      return HM[py * R + px] + heightAt(x, z);
     };
     const groupMW = tiles.group.matrixWorld;
     const box = new THREE.Box3();
@@ -994,7 +1001,7 @@ export class GameEngine {
       const py0 = Math.floor((bb.min.z - mb.minZ) * sx), py1 = Math.floor((bb.max.z - mb.minZ) * sx);
       if (px0 < 0 || py0 < 0 || px1 >= R || py1 >= R) return false;
       if ((px1 - px0 + 1) * (py1 - py0 + 1) > 250000) return false;
-      for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) if (!(h < HM[py * R + px])) return false;
+      for (let py = py0; py <= py1; py++) for (let px = px0; px <= px1; px++) if (!(h < HM[py * R + px] + heightAt(mb.minX + (px + 0.5) / sx, mb.minZ + (py + 0.5) / sx))) return false;
       return true;
     };
     for (let n = 0; n < 24 && this.tileCullQueue.length; n++) {
@@ -1073,6 +1080,10 @@ export class GameEngine {
       shader.uniforms.uZbMaskMin = { value: new THREE.Vector2(mb.minX, mb.minZ) };
       shader.uniforms.uZbMaskSize = { value: mb.size };
       shader.uniforms.uZbTileLum = this.tileLum;
+      // terrain: clip heights are measured from the relief, not from y = 0 (terrain/heightfield.ts)
+      shader.uniforms.uZbTerr = { value: terrainTexture() };
+      shader.uniforms.uZbTerrInfo = { value: terrainTexInfo() };
+      onTerrainActive(() => { shader.uniforms.uZbTerrInfo.value = terrainTexInfo(); });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vZbWorld;')
         .replace(
@@ -1082,7 +1093,7 @@ export class GameEngine {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uZbMask;\nuniform vec2 uZbMaskMin;\nuniform float uZbMaskSize;\nuniform vec3 uZbTileLum;\nvarying vec3 vZbWorld;'
+          '#include <common>\nuniform sampler2D uZbMask;\nuniform vec2 uZbMaskMin;\nuniform float uZbMaskSize;\nuniform vec3 uZbTileLum;\nuniform sampler2D uZbTerr;\nuniform vec4 uZbTerrInfo;\nvarying vec3 vZbWorld;'
         )
         .replace('#include <opaque_fragment>', 'outgoingLight *= uZbTileLum;\n#include <opaque_fragment>')
         .replace(
@@ -1092,7 +1103,7 @@ export class GameEngine {
               vec2 muv = (vZbWorld.xz - uZbMaskMin) / uZbMaskSize;
               if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
                 vec4 mk = texture2D(uZbMask, muv);
-                float h = vZbWorld.y;
+                float h = vZbWorld.y - texture2D(uZbTerr, ((vZbWorld.xz - uZbTerrInfo.xy) / uZbTerrInfo.z + 0.5) / uZbTerrInfo.w).r;
                 // A: replaced footprints (grey, ~0.5) clip at every height; cleared ground (black) only
                 // below 52 m, so a tower overhanging its footprint pad keeps an intact crown
                 if ((mk.g > 0.85 && h < 40.0) || (mk.g > 0.5 && h < 16.0) || (mk.g > 0.2 && h < 8.0) || (mk.r > 0.75 && h < 3.2) || (mk.r > 0.25 && h < 6.0) || (mk.b > 0.5 && h < 0.7) || (mk.a < 0.75 && (h < 52.0 || mk.a > 0.25)) || h < 0.25) discard;
@@ -1453,7 +1464,7 @@ export class GameEngine {
       // Keep people standing about on the footpath (raised kerb level), not in bus bays or on the carriageway.
       const onFootpath = (x: number, z: number) => {
         if (this.city.isPointBlocked(x, z, 0.4)) return false;
-        for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (this.city.getWalkableFloorY(x + dx, z + dz) < 0.08) return false;
+        for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (this.city.getLocalFloorY(x + dx, z + dz) < 0.08) return false;
         return true;
       };
 
@@ -1462,7 +1473,7 @@ export class GameEngine {
         if (inst.spot.kind !== 'npc') continue;
         // The kerb-fitted streets (kerbFit.ts) are wider than the OSM ones the locals were placed
         // beside, and some now stood in the road: step them onto the nearest footpath.
-        if (this.city.getWalkableFloorY(inst.position.x, inst.position.z) < 0.08) {
+        if (this.city.getLocalFloorY(inst.position.x, inst.position.z) < 0.08) {
           search: for (let rr = 0.5; rr <= 8; rr += 0.5) {
             for (let k = 0; k < 16; k++) {
               const x = inst.position.x + Math.cos((k / 16) * Math.PI * 2) * rr, z = inst.position.z + Math.sin((k / 16) * Math.PI * 2) * rr;
@@ -1552,7 +1563,7 @@ export class GameEngine {
       try {
         // the kerb-fitted carriageways when the city has them (kerbFit.ts), so walkers keep to the footpath
         const roads = getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads;
-        const blocked = (x: number, z: number) => this.city.isPointBlocked(x, z, 0.45) || Math.abs(this.city.getWalkableFloorY(x, z) - 0.12) > 0.3;
+        const blocked = (x: number, z: number) => this.city.isPointBlocked(x, z, 0.45) || Math.abs(this.city.getLocalFloorY(x, z) - 0.12) > 0.3;
         const lines = buildStreetWalks(roads, blocked, { x: 0, z: 150 }, 270);
         lines.sort((a, b) => Number(!!b.mall) - Number(!!a.mall) || b.totalLength - a.totalLength);
         let n = 0;
@@ -1591,6 +1602,7 @@ export class GameEngine {
         g.add(sh);
         const smp = samplePolyline(sp.points, sp.cumLengths, sp.initialDist);
         g.position.set(smp.x, 0.12, smp.z);
+        followTerrain(g); // terrain: flat-placed, lifted each frame (terrain/follow.ts)
         g.rotation.y = sp.dir > 0 ? smp.heading : smp.heading + Math.PI;
         this.scene.add(g);
         h.mixer.update((sp.outfit * 0.43) % 2.0);
@@ -1719,7 +1731,7 @@ export class GameEngine {
             }
           return m;
         };
-        const road = (x: number, z: number) => this.city.getWalkableFloorY(x, z) < 0.08;
+        const road = (x: number, z: number) => this.city.getLocalFloorY(x, z) < 0.08;
         for (const inst of this.spots) {
           if (inst.spot.kind !== 'vehicle' || !lanes.length) continue;
           const { x, z } = inst.position;
@@ -1759,6 +1771,7 @@ export class GameEngine {
             inst.spot.plate || 'SHC 8821A'
           );
         carGroup.position.set(inst.position.x, 0.04, inst.position.z);
+        followTerrain(carGroup, { tilt: true }); // terrain
         carGroup.rotation.y = inst.spot.heading ?? 2.6;
 
         const headlights: THREE.SpotLight[] = [];
@@ -1796,6 +1809,7 @@ export class GameEngine {
         carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
         const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
         carGroup.position.set(smp.x, 0.04, smp.z);
+        followTerrain(carGroup, { tilt: true }); // terrain
         carGroup.rotation.y = smp.heading;
         this.scene.add(carGroup);
 
@@ -2187,6 +2201,7 @@ export class GameEngine {
       const path: PolylineTrafficPath = { ...lane, speed: 8.5, initialDist: dist };
       const smp = samplePolyline(path.points, path.cumLengths, dist);
       b.group.position.set(smp.x, 0.04, smp.z);
+      followTerrain(b.group, { tilt: true, halfLen: b.halfLen * 0.7, halfWid: 1.1 }); // terrain
       b.group.rotation.y = smp.heading;
       this.scene.add(b.group);
       this.transitBuses.push({ group: b.group, wheels: b.wheels, path, dist, v: path.speed, halfLen: b.halfLen, halfWid: b.halfWid, type, served: -1, dwellUntil: 0, side: 0 });
@@ -3110,6 +3125,7 @@ export class GameEngine {
         const { x, z } = gpsToLocalXZ(inst.spot.lat, inst.spot.lng);
         vs.heading = inst.spot.heading ?? 2.6;
         vs.group.position.set(x, 0.04, z);
+        followTerrain(vs.group, { tilt: true }); // terrain
         vs.group.rotation.y = vs.heading;
         inst.position.set(x, 0.04, z);
       } else {
@@ -4377,6 +4393,7 @@ export class GameEngine {
         scene: this.scene,
         solidAt: this.driveSolidAt,
         floorY: (x, z) => this.floorY(x, z),
+        slopeAt: (x, z) => slopeAt(x, z, this._slope), // terrain: gravity along the slope
         onImpact: (imp, carSpeed) => {
           // Feel it: shake scaled by the closing speed, a thump, and the police / road-rage bookkeeping.
           this.camRig.addTrauma(Math.min(0.85, imp.strength * 0.045 + (imp.slide > 6 ? 0.04 : 0)));
@@ -4575,7 +4592,7 @@ export class GameEngine {
     }
   }
 
-  private isRoadAt = (x: number, z: number) => this.city.getWalkableFloorY(x, z) < 0.08;
+  private isRoadAt = (x: number, z: number) => this.city.getLocalFloorY(x, z) < 0.08;
   private strollerWaits(st: AmbientStroller, nowMs: number) {
     const xs = pedCrossingsFor(st.path.points, st.path.cumLengths, this.isRoadAt);
     for (const c of xs) {
@@ -4660,6 +4677,7 @@ export class GameEngine {
       const ox = smp.x + Math.cos(smp.heading) * st.side;
       const oz = smp.z - Math.sin(smp.heading) * st.side;
       st.group.position.set(ox, 0.12, oz);
+      followTerrain(st.group); // terrain (idempotent)
       st.group.rotation.y = easeYaw(st.group.rotation.y, st.dir > 0 ? smp.heading : smp.heading + Math.PI, dt);
     }
 
@@ -4715,6 +4733,7 @@ export class GameEngine {
       }
       const sd = tv.side ?? 0;
       tv.group.position.set(smp.x + Math.cos(smp.heading) * sd, 0.04, smp.z - Math.sin(smp.heading) * sd);
+      followTerrain(tv.group, { tilt: true }); // terrain (idempotent)
       tv.group.rotation.y = smp.heading;
       this.knock.apply(tv.group);
       for (const w of tv.wheels) {
@@ -5080,6 +5099,11 @@ export class GameEngine {
     this.cameraInitialized = true;
     this.camYawOffset = offsets.yaw;
     this.camPitchOffset = offsets.pitch;
+    // terrain: never under the ground (a chase camera behind a car climbing Club St, or below a hillside)
+    {
+      const cp = this.camera.position, gy = this.floorY(cp.x, cp.z) + 0.35;
+      if (cp.y < gy) cp.y = gy;
+    }
     const ft = this.frictionT(performance.now());
     if (ft >= 0 && ft < 1) {
       const amp = 0.06 * (1 - ft);
@@ -5092,6 +5116,8 @@ export class GameEngine {
   }
 
   private updateCamera(dt: number) {
+    // terrain: every system has placed its actors for this frame; lift the flat-placed ones onto the relief
+    updateFollowers();
     if (this.attractStart == null && this.cameraMode === 'third-person' && this.updateRigCamera(dt)) return;
     // While climbing in, the camera stays on the player and eases into the driving view afterwards.
     const veh = this.entry ? null : this.activeVehicle;
