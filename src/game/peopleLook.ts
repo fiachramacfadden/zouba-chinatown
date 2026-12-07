@@ -1162,18 +1162,20 @@ function suitMaterial(src: THREE.MeshStandardMaterial, suit: string, shoe: strin
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 {
-  vec2 uv = vec2(vMapUv.x, 1.0 - vMapUv.y);
+  // glTF uv rows run top-down like the atlas image: legs at the top, hands and shoes at the bottom
+  vec2 uv = vMapUv;
   vec3 c = diffuseColor.rgb;
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  float warm = c.r - c.b;
-  float skin = step(0.07, warm) * step(0.18, lum);
+  float skin = step(0.07, c.r - c.b) * step(0.18, lum);
   float legs = step(uv.y, 0.30) * skin;
   float neck = step(0.40, uv.x) * step(uv.x, 0.60) * step(0.30, uv.y) * step(uv.y, 0.58);
   float hands = step(0.70, uv.y) * skin;
   float shoes = step(0.76, uv.y) * (1.0 - skin) * step(abs(uv.x - 0.5), 0.36) * step(0.18, abs(uv.x - 0.5));
-  float cloth = (1.0 - skin) * (1.0 - neck) * (1.0 - shoes) * step(0.02, lum);
-  float shade = clamp(0.62 + (lum - 0.3) * 1.3, 0.45, 1.25);
+  float blouse = neck * (1.0 - skin) * step(lum, 0.05); // the dark shirt in the V of the jacket
+  float cloth = (1.0 - skin) * (1.0 - blouse) * (1.0 - shoes) * step(0.005, lum);
+  float shade = clamp(0.7 + (lum - 0.15) * 1.6, 0.5, 1.25);
   diffuseColor.rgb = mix(c, uSuit * shade, max(legs, cloth) * (1.0 - hands));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.85, 0.82) * clamp(0.75 + lum * 2.0, 0.7, 1.1), blouse);
   diffuseColor.rgb = mix(diffuseColor.rgb, uShoe * clamp(0.85 + lum, 0.8, 1.1), shoes);
 }
 #endif`);
@@ -1183,39 +1185,56 @@ function suitMaterial(src: THREE.MeshStandardMaterial, suit: string, shoe: strin
   });
 }
 
+/** Silver streaks through dark hair: the painted hair is mixed part-way to grey. */
+function silverHair(src: THREE.MeshStandardMaterial, grey: string) {
+  return cached(`rbsilver|${src.uuid}|${grey}`, () => {
+    const m = src.clone();
+    const g = new THREE.Color(grey);
+    m.color.setRGB(1, 1, 1);
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uGrey = { value: g };
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uGrey;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGrey * clamp(0.35 + lum * 2.5, 0.3, 1.0), 0.45 * smoothstep(0.02, 0.06, lum));
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'rb-silver';
+    return m;
+  });
+}
+
 /**
- * Hair and glasses for a Rocketbox head: the Head bone there is in centimetres with its axes turned, so
- * the shared pieces (modelled in metres on the Ready Player Me head frame) hang off an axis-aligned holder.
+ * Glasses for a Rocketbox head (its own short hair stays, tinted silver): the Head bone there is in
+ * centimetres with its axes turned, so the shared frames (modelled in metres on the Ready Player Me head
+ * frame) hang off an axis-aligned holder, pushed forward and a little oversized.
  */
 function dressRocketboxHead(model: THREE.Object3D, L: Look) {
   model.updateMatrixWorld(true);
-  const head = model.getObjectByName('Head');
-  if (!head) return;
   model.traverse((o: any) => {
-    if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair' && L.hairStyle !== 'orig') o.visible = false;
+    if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair') o.material = silverHair(o.material, L.hair);
   });
+  const head = model.getObjectByName('Head');
+  if (!head || !L.glasses) return;
   const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   head.matrixWorld.decompose(pos, q, sc);
-  const inner = model.getObjectByName('rb_scale');
-  const k = inner ? inner.getWorldScale(new THREE.Vector3()).y : 1;
-  const want = new THREE.Matrix4().compose(pos, new THREE.Quaternion(), new THREE.Vector3(k, k, k));
+  // metres, axis-aligned with the model (the head bone's own scale is centimetres)
+  const want = new THREE.Matrix4().compose(pos, new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
   const holder = new THREE.Object3D();
   holder.name = 'head-dress';
   holder.matrixAutoUpdate = false;
   holder.matrix.copy(new THREE.Matrix4().copy(head.matrixWorld).invert().multiply(want));
   head.add(holder);
-  const g = geo();
-  const add = (gg: THREE.BufferGeometry, mat: THREE.Material) => {
-    const m = new THREE.Mesh(gg, mat);
-    m.position.set(0, -0.005, 0.012);
-    m.castShadow = false;
-    holder.add(m);
-  };
-  if (L.hairStyle === 'bob') add(g.hairBob, hairMat(L.hair));
-  if (L.glasses) {
-    const gc = L.glassesColor ?? '#141414';
-    add(g.glassesAll, cached(`glasses|${gc}`, () => new THREE.MeshStandardMaterial({ color: gc, roughness: 0.35, metalness: 0.1 })));
-  }
+  const gc = L.glassesColor ?? '#141414';
+  const m = new THREE.Mesh(geo().glassesAll, cached(`glasses|${gc}`, () => new THREE.MeshStandardMaterial({ color: gc, roughness: 0.35, metalness: 0.1 })));
+  m.scale.setScalar(1.02);
+  m.position.set(0, 0.006, 0.006);
+  m.castShadow = false;
+  holder.add(m);
 }
 
 /**
@@ -1226,7 +1245,7 @@ function dressRocketboxHead(model: THREE.Object3D, L: Look) {
 export function hongleLook(): Look {
   return {
     archetype: 'officeF', female: true, top: '#cf4a26', bottom: '#cf4a26', shoe: '#f5f5f3', pattern: 'plain',
-    skin: [1.68, 1.48, 1.3], hair: '#77726d', hairStyle: 'bob', glasses: true, glassesColor: '#5a3418', beard: false,
+    skin: [1.68, 1.48, 1.3], hair: '#a9a6a1', hairStyle: 'bob', glasses: true, glassesColor: '#5a3418', beard: false,
     height: 1, build: 0.97, special: 'hongle',
   };
 }

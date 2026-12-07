@@ -203,5 +203,5 @@ if (!ONLY) ok(st.chapters.every((c) => c.done > 0), 'all six chapters done');
 const bad = errors.filter((e) => !/favicon|404|net::ERR|Failed to load resource|tts|speech|gemini|3D Tiles|Unexpected end of JSON/i.test(e));
 ok(bad.length === 0, `no page errors${bad.length ? `: ${bad.slice(0, 3).join(' | ')}` : ''}`);
 await browser.close();
-console.log(fails ? `${fails} check(s) failed` : 'STORY CHECK OK: all six chapters play through');
+console.log(fails ? `${fails} check(s) failed` : ONLY ? `STORY CHECK OK: chapter ${ONLY} plays through` : 'STORY CHECK OK: all six chapters play through');
 process.exit(fails ? 1 : 0);
