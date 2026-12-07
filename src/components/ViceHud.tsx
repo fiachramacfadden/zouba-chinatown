@@ -190,7 +190,7 @@ const Objective: React.FC = () => {
       );
   }
   return (
-    <div className="fixed left-1/2 -translate-x-1/2 bottom-[84px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ ...HUD_ZOOM, maxWidth: 'calc((100vw - 2 * 290px * var(--hud, 1.35)) / var(--hud, 1.35))', minWidth: 280 }}>
+    <div id="hud-objective" className="fixed left-1/2 -translate-x-1/2 bottom-[84px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ ...HUD_ZOOM, maxWidth: 'calc((100vw - 2 * 290px * var(--hud, 1.35)) / var(--hud, 1.35))', minWidth: 280 }}>
       {taunt && (
         <div
           key={tKey}
