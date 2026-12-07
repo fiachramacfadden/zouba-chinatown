@@ -999,6 +999,14 @@ export default function App() {
         moveTeachRef.current = { x: t.x, z: t.z };
         return;
       }
+      // A new player: 黄老师's opening card is about to teach 走 (walking off it is the proof). Don't
+      // teach it here first and then again on her card. Never wait on her for more than 40 s of play.
+      const goneAt = (window as unknown as { __zbTitleGoneAt?: number }).__zbTitleGoneAt;
+      const waitForTeacher = lessons.openingDue && (goneAt === undefined || performance.now() - goneAt < 40000);
+      if (waitForTeacher) {
+        moveTeachRef.current = { x: t.x, z: t.z };
+        return;
+      }
       if (Math.hypot(t.x - o.x, t.z - o.z) > 3 && t.speedKmh > 3) {
         moveTeachRef.current = null;
         if (inter?.entityId === 'unlock-zou') setActiveInteraction(null);
@@ -1713,8 +1721,14 @@ export default function App() {
       text = mo.text;
       hl = mo.hl;
     } else if (lessons.hud.objective && !live) {
-      text = lessons.hud.objective.text;
-      hl = lessons.hud.objective.hl;
+      const lo = lessons.hud.objective;
+      // A brief line (the teacher's opening) fades after a few seconds; her marker stays on the map.
+      if (!lo.until || now < lo.until) {
+        text = lo.text;
+        hl = lo.hl;
+      }
+      // What unlocked meanwhile is on the map: no "New: ..." flash over her line or after it.
+      availableActs().forEach((a) => seenActsRef.current.add(a.id));
     } else if (live) {
       const d = Math.round(Math.hypot(live.x - t.x, live.z - t.z) / 10) * 10;
       text = `Fare: drive to ${live.dest.name} · ${live.dest.hanzi} (${d} m)`;

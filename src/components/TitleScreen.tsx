@@ -116,7 +116,10 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
 
   // The lesson layer starts the teacher's opening only once the title is gone.
   useEffect(() => {
-    if (phase === 'gone') (window as any).__zbTitleGone = true;
+    if (phase === 'gone' && !(window as any).__zbTitleGone) {
+      (window as any).__zbTitleGone = true;
+      (window as any).__zbTitleGoneAt = performance.now();
+    }
   }, [phase]);
 
   useEffect(() => {
