@@ -11,7 +11,7 @@ export interface Story {
   cn: string;
   py: string;
   title: string;
-  /** unlocks after this lesson */
+  /** unlocks after this lesson ('tour' = after finishing the walking tour) */
   after: string;
   /** taught words it recycles (checked: all taught by `after` and what it builds on) */
   uses: string[];
@@ -136,6 +136,22 @@ export const STORIES: Story[] = [
       L('我', '好的！几点？', 'hǎo de! jǐ diǎn?', 'OK! What time?'),
       L('朋友', '上午十点。', 'shàng wǔ shí diǎn.', '10 a.m.'),
       L('我', '好，明天见！', 'hǎo, míng tiān jiàn!', 'Great, see you tomorrow!'),
+    ],
+  },
+  {
+    id: 'st-tour',
+    cn: '牛车水散步',
+    py: 'niú chē shuǐ sàn bù',
+    title: 'A walk through Chinatown',
+    after: 'tour',
+    uses: ['jie', 'dianwu', 'wujiaoji', 'miao', 'huijiaotang', 'foyasi', 'basha', 'tanwei', 'shushizhongxin', 'xiayu'],
+    lines: [
+      L(N, '今天我和黄老师去散步。', 'jīn tiān wǒ hé huáng lǎo shī qù sàn bù.', 'Today I went for a walk with Mdm Ng.'),
+      L(N, '宝塔街有很多店屋。', 'bǎo tǎ jiē yǒu hěn duō diàn wū.', 'Pagoda Street has lots of shophouses.'),
+      L(N, '下雨了！我们走五脚基。', 'xià yǔ le! wǒ men zǒu wǔ jiǎo jī.', 'It rained! We walked under the five-foot way.'),
+      L(N, '一条路上，有兴都庙，有回教堂，也有佛牙寺。', 'yì tiáo lù shang, yǒu xīng dū miào, yǒu huí jiào táng, yě yǒu fó yá sì.', 'On one road: a Hindu temple, a mosque and the Buddha Tooth temple.'),
+      L(N, '麦士威熟食中心以前是巴刹。', 'mài shì wēi shú shí zhōng xīn yǐ qián shì bā shā.', 'Maxwell Food Centre used to be a market.'),
+      L(N, '现在有很多摊位。我们喝咖啡！', 'xiàn zài yǒu hěn duō tān wèi. wǒ men hē kā fēi!', 'Now it has lots of stalls. We had coffee!'),
     ],
   },
   {

@@ -30,7 +30,7 @@ export const TOUR: TourDef = {
         L(T, '下雨的时候，走五脚基！', 'xià yǔ de shí hou, zǒu wǔ jiǎo jī!', 'When it rains, walk under the five-foot way!'),
       ],
       background: 'Shophouses had the business downstairs and the family upstairs. The covered walkway in front, the "five-foot way", was required by the 1822 town plan. In the 1800s many of these rooms were packed with newly arrived labourers; the Chinatown Heritage Centre on this street has restored some of them.',
-      teach: ['jie', 'dianwu', 'wujiaoji'],
+      teach: ['jie', 'dianwu', 'wujiaoji', 'xiayu'],
       ask: () => mk('tour-1', '牛车水散步 · Pagoda Street', 'Street names put the type last. On this sign, 街 means:', opt('街', 'jiē', 'street'), [opt('店屋', 'diàn wū', 'shophouse'), opt('五脚基', 'wǔ jiǎo jī', 'five-foot way')], { tests: ['街'], hint: '宝塔 pagoda + 街 street.', optionLang: 'english', sign: { text: '宝塔街', focus: '街', bg: '#24527a', fg: '#ffffff', en: 'Pagoda Street' } }),
     },
     {

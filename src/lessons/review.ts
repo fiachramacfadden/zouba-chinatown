@@ -125,6 +125,28 @@ export const REVIEW_MOMENTS: ReviewMoment[] = [
     ],
   },
   {
+    id: 'rv-tour-maxwell',
+    spot: 'npc-teacher-ng',
+    r: 9,
+    after: ['tour'],
+    reviews: ['basha', 'shushizhongxin', 'tanwei'],
+    lines: [L('黄老师', '还记得吗？这里以前是……', 'hái jì de ma? zhè lǐ yǐ qián shì …', 'Remember? This place used to be a…', false)],
+    asks: () => [
+      mk('rv-tm-1', '复习 · Maxwell', '黄老师 waves you over. Maxwell used to be a:', opt('巴刹', 'bā shā', 'market'), [opt('摊位', 'tān wèi', 'stall'), opt('回教堂', 'huí jiào táng', 'mosque')], { tests: ['巴刹'], hint: '巴刹 bāshā, from Malay pasar: a market.', optionLang: 'english' }),
+    ],
+  },
+  {
+    id: 'rv-tour-pagoda',
+    spot: 'landmark-pagoda',
+    r: 14,
+    after: ['tour'],
+    reviews: ['dianwu', 'wujiaoji', 'jie'],
+    lines: [L('Shopkeeper', '下雨了！', 'xià yǔ le!', "It's raining!", false)],
+    asks: () => [
+      mk('rv-tp-2', '复习 · Pagoda St', 'It starts to pour. Where do you walk?', opt('五脚基', 'wǔ jiǎo jī', 'the five-foot way'), [opt('店屋', 'diàn wū', 'a shophouse'), opt('街', 'jiē', 'the street')], { tests: ['五脚基'], hint: 'The covered walkway in front of the shophouses: 五脚基.', optionLang: 'both' }),
+    ],
+  },
+  {
     id: 'rv-mrt',
     spot: 'npc-uncle-tan',
     r: 10,

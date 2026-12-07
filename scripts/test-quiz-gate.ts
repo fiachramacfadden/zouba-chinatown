@@ -136,6 +136,11 @@ for (const m of MISSIONS) for (const q of m.asks()) check(!canSpeakTest(q.option
 const closure = (ids: string[], seen = new Set<string>()): Set<string> => {
   for (const id of ids) {
     if (seen.has(id)) continue;
+    if (id === 'tour') {
+      seen.add(id);
+      closure(TOUR.after, seen);
+      continue;
+    }
     const l = LESSON_BY_ID[id];
     check(Boolean(l), `prerequisite "${id}" is not a lesson`);
     if (!l) continue;
@@ -144,7 +149,7 @@ const closure = (ids: string[], seen = new Set<string>()): Set<string> => {
   }
   return seen;
 };
-const taughtBy = (lessonIds: Iterable<string>) => [...lessonIds].flatMap((id) => lessonTeachIds(LESSON_BY_ID[id]));
+const taughtBy = (lessonIds: Iterable<string>) => [...lessonIds].flatMap((id) => (id === 'tour' ? TOUR.stops.flatMap((s) => s.teach) : lessonTeachIds(LESSON_BY_ID[id])));
 const missionTeach = (t: Task) => (t.kind === 'mission' ? [...t.needs, ...(MISSIONS.find((m) => m.id === t.mission)?.teach ?? [])] : []);
 let courseAsks = 0;
 let courseOptions = 0;
@@ -169,7 +174,7 @@ const taskAsks = (t: Task): Ask[] => (t.kind === 'talk' ? t.beats.flatMap((b) =>
 for (let r = 0; r < 6; r++) {
   for (const l of LESSONS) {
     const prior = closure(l.after ?? []);
-    const taught = [...taughtBy(prior), ...lessonTeachIds(l), ...[...prior].flatMap((id) => missionTeach(LESSON_BY_ID[id].task))];
+    const taught = [...taughtBy(prior), ...lessonTeachIds(l), ...[...prior].filter((id) => id !== 'tour').flatMap((id) => missionTeach(LESSON_BY_ID[id].task))];
     for (const q of lessonAsks(l)) checkAsk(`lesson ${l.id}`, q, taught);
     for (const id of l.reuse ?? []) check(Boolean(LEX[id]), `lesson ${l.id}: reuses "${id}", not in the lexicon`);
   }

@@ -564,7 +564,7 @@ export class LessonRunner {
   /** A due word, and you are standing where it belongs: someone there needs it. Returns the moment, or null. */
   reviewMomentHere(dueIds: Set<string>, near: (spot: string, r: number) => boolean, now = Date.now()): ReviewMoment | null {
     for (const m of REVIEW_MOMENTS) {
-      if (!m.after.every((a) => lessonStore.isDone(a))) continue;
+      if (!m.after.every((a) => (a === 'tour' ? lessonStore.state.tourDone > 0 : lessonStore.isDone(a)))) continue;
       if (now - (this.reviewedAt[m.id] ?? -Infinity) < 20 * 60_000) continue;
       if (!m.reviews.some((id) => dueIds.has(id) && LEX[id] && isTaught(LEX[id].hz))) continue;
       if (near(m.spot, m.r)) return m;

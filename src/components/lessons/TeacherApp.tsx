@@ -113,8 +113,8 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <>
             <div className="text-[10px] text-white/60 px-0.5 leading-snug">Short stories made of words you have learned. Read along, tap a line to hear it. Re-reading the easy ones is how reading gets fast.</div>
             {STORIES.map((s) => {
-              const open = lessonStore.isDone(s.after);
-              return <Row key={s.id} id={`story-${s.id}`} title={<span className="font-cn">{s.cn} <span className="font-sans text-white/60 font-normal">· {s.title}</span></span>} sub={open ? `${s.lines.length} lines · ${s.py}` : `After the lesson ${LESSON_BY_ID[s.after]?.cn ?? ''} ${LESSON_BY_ID[s.after]?.title ?? ''}`} onClick={open ? () => { setStory(s); lessonStore.encounter(s.uses); s.lines.forEach((l) => lessonStore.encounter(idsInText(l.hz))); } : undefined} />;
+              const open = s.after === 'tour' ? st.tourDone > 0 : lessonStore.isDone(s.after);
+              return <Row key={s.id} id={`story-${s.id}`} title={<span className="font-cn">{s.cn} <span className="font-sans text-white/60 font-normal">· {s.title}</span></span>} sub={open ? `${s.lines.length} lines · ${s.py}` : s.after === 'tour' ? 'After the walking tour' : `After the lesson ${LESSON_BY_ID[s.after]?.cn ?? ''} ${LESSON_BY_ID[s.after]?.title ?? ''}`} onClick={open ? () => { setStory(s); lessonStore.encounter(s.uses); s.lines.forEach((l) => lessonStore.encounter(idsInText(l.hz))); } : undefined} />;
             })}
           </>
         )}

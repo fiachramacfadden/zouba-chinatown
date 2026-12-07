@@ -180,7 +180,7 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       }
       if (cardRef.current && blockedRef.current) closeCard();
       // Gentle review nudge: at most every 4 minutes, only on foot and with 3+ words due.
-      if (!blockedRef.current && !t.isDriving && !cardRef.current && !reviewRef.current && now - nudgeAt.current > 240000 && phrasebook.dueCount() >= 3) {
+      if (!blockedRef.current && !t.isDriving && !cardRef.current && !reviewRef.current && now - nudgeAt.current > 600000 && phrasebook.dueCount() >= 3) {
         nudgeAt.current = now;
         setNudge(now);
       }
