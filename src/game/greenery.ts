@@ -1673,8 +1673,16 @@ export function buildPagodaStalls(
           box(0.6, 0.9, 0.04, ax, Y0 + 0.5, az, yaw, '#f4f1e6', 0.18);
           box(0.6, 0.9, 0.04, ax, Y0 + 0.5, az, yaw, '#5a4a3a', -0.18);
         }
-        const c = [at(-W / 2, -D / 2), at(W / 2, -D / 2), at(W / 2, D / 2), at(-W / 2, D / 2)];
-        rings.push(c);
+        // Collision follows what stands in the bay (the open frame is walk-in): the four posts, plus the
+        // counter and rack of a trading bay or the A-frame board of an empty one. (It used to block
+        // the whole 2.9 x 2.3 m bay: an invisible box round every open stall.)
+        const sq = (a: number, f: number, h: number) => {
+          const [cx, cz] = at(a, f);
+          rings.push([[cx - h, cz - h], [cx + h, cz - h], [cx + h, cz + h], [cx - h, cz + h]]);
+        };
+        for (const a of [-W / 2 + 0.06, W / 2 - 0.06]) for (const f of [-D / 2 + 0.06, D / 2 - 0.06]) sq(a, f, 0.07);
+        if (h < 0.58) rings.push([at(-(W - 0.5) / 2, -D / 2 + 0.38), at((W - 0.5) / 2, -D / 2 + 0.38), at((W - 0.5) / 2, D / 2 - 0.08), at(-(W - 0.5) / 2, D / 2 - 0.08)]);
+        else if (h > 0.9) sq(0.3, D / 2 - 0.6, 0.32);
       }
     }
   }

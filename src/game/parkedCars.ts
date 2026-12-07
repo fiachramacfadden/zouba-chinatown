@@ -92,7 +92,7 @@ export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: n
       if (d < best && d < 40) [best, y] = [d, b.y ?? roadY];
     }
     spots.push({ kind: 'coach', colour: livery, x, y, z, yaw, seed: 500 + i });
-    for (let k = -2; k <= 2; k++) queueStaticCollider(x + Math.sin(yaw) * k * 2.4, z + Math.cos(yaw) * k * 2.4, 1.3);
+    for (let k = -2; k <= 2; k++) queueStaticCollider(x + Math.sin(yaw) * k * 2.4, z + Math.cos(yaw) * k * 2.4, 1.3, 'parkedCars');
   });
   bays = bays.filter((b) => !underCoach(b.x, b.z));
   const taken = new Set<number>();
@@ -100,7 +100,7 @@ export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: n
     const n = Math.max(2, Math.round(halfLen / 1.15));
     for (let k = 0; k < n; k++) {
       const s = -halfLen + 0.95 + ((2 * halfLen - 1.9) * k) / Math.max(1, n - 1);
-      queueStaticCollider(x + Math.sin(yaw) * s, z + Math.cos(yaw) * s, 0.95);
+      queueStaticCollider(x + Math.sin(yaw) * s, z + Math.cos(yaw) * s, 0.95, 'parkedCars');
     }
   };
   bays.forEach((b, i) => {
@@ -111,7 +111,7 @@ export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: n
     const h2 = hash(h * 51.3 + 7.1), h3 = hash(h * 97.7 + 3.3);
     if (b.moto) {
       spots.push({ kind: 'motorcycle', colour: pickWeighted(SCOOTERS, h2), x: b.x, y, z: b.z, yaw: b.yaw + (h3 > 0.5 ? Math.PI : 0), seed: i + 101, topBox: true });
-      queueStaticCollider(b.x, b.z, 0.5);
+      queueStaticCollider(b.x, b.z, 0.5, 'parkedCars');
       return;
     }
     let kind = pickWeighted(KINDS, h2);

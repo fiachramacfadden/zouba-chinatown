@@ -8,6 +8,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
+import { installAuditHook } from './props/devHooks';
+import { PropSystem } from './props/propSystem';
 import { AdaptiveQuality, showQualityToast, type GfxSetting, type QualityState } from './adaptiveQuality';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -518,6 +520,7 @@ export class GameEngine {
   private lastCamMouseAt = -1e9;
   /** Cars the player has crashed into: shoved, spun, then back to their lane. */
   private knock = new VehicleKnock();
+  private props!: PropSystem;
 
   private rafId = 0;
   private frameNo = 0;
@@ -696,6 +699,20 @@ export class GameEngine {
     this.city = buildPhotorealisticSingapore(this.scene);
     bootMark('city started');
     this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);
+    // Breakable / drive-through street props (src/game/props): registered once the city is built,
+    // before static batching merges the loose meshes
+    this.props = new PropSystem({
+      scene: this.scene,
+      city: this.city,
+      camera: () => this.camera,
+      renderer: this.renderer,
+      floorY: (x, z) => this.city.getWalkableFloorY(x, z),
+      survey: () => (window as any).__surveyTrees ?? null,
+      trauma: (a) => this.camRig.addTrauma(a),
+      sound: (strength) => ambientAudio.impact(strength, 0),
+      vandalism: (pts) => this.chaos?.vandalism(pts),
+    });
+    this.city.readyPromise.then(() => this.props.init()).catch((err) => console.warn('props layer skipped', err));
 
     this.dracoLoader = new DRACOLoader();
     this.dracoLoader.setDecoderPath('/draco/');
@@ -736,6 +753,19 @@ export class GameEngine {
 
     this.chaos = this.createChaos();
     (window as any).__zb = this;
+    // Collision audit hook (props/devHooks.ts): loads nothing until a test calls it
+    installAuditHook({
+      renderer: this.renderer,
+      scene: this.scene,
+      world: this.city,
+      dynamic: () => [
+        this.playerRoot,
+        ...this.spots.flatMap((s) => (s.vehicleState ? [s.vehicleState.group] : [])),
+        ...this.trafficVehicles.map((t) => t.group),
+        ...this.transitBuses.map((b) => b.group),
+        ...(this.chaos ? this.chaos.copGroups() : []),
+      ],
+    });
     bootMark('engine ready');
     this.animate();
   }
@@ -4444,7 +4474,9 @@ export class GameEngine {
   /** Collision query for the player's car body samples: 1 world, 2 car, 3 police, 4 bus. */
   private driveSolidAt = (x: number, z: number): SolidKind => {
     if (x < -600 || x > 600 || z < -600 || z > 600) return 1;
-    if (this.city.isPointBlocked(x, z, 0.1)) return 1;
+    // the car skips drive-through beds and breakable props; the props layer decides those (GTA rules)
+    if (this.city.isCarBlocked(x, z, 0.1)) return 1;
+    if (this.props.carSolidAt(x, z)) return 1;
     const inBox = (g: THREE.Object3D) => {
       const dx = x - g.position.x, dz = z - g.position.z;
       const h = g.rotation.y;
@@ -4461,7 +4493,9 @@ export class GameEngine {
 
   private updateVehicle(dt: number) {
     if (this.knock.count) this.knock.update(dt, (x, z) => this.city.isPointBlocked(x, z, 0));
+    this.props.update(dt, this.playerPos.x, this.playerPos.z);
     if (!this.activeVehicle?.vehicleState || this.entry) {
+      this.props.softFrame(null, dt);
       if (this._drive) {
         if (this._drive.active && !this.activeVehicle) this._drive.detach();
         this._drive.idle(dt);
@@ -4505,7 +4539,11 @@ export class GameEngine {
     }
 
     this.gatherNearCars(vs.group.position.x, vs.group.position.z, (bus ? bus.halfLen : 2.6) + 4.5);
+    if (drive.car) this.props.setCar(drive.car);
     drive.update(dt, this.keys, vs);
+    // props the car went through this step: knocked over, and the speed they cost; then foliage drag
+    this.props.afterDrive(drive.car);
+    this.props.softFrame(drive.car, dt);
 
     this.activeVehicle.position.copy(vs.group.position);
     this.playerPos.set(vs.group.position.x, 0.04, vs.group.position.z);

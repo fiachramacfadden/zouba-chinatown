@@ -141,7 +141,32 @@ export interface SurveyTreeResult {
   trunks: [number, number, TreeArchetype, boolean][];
   /** survey trees not planted: [x, z, reason] */
   skippedAt: [number, number, string][];
+  /** trunk collision for the player's car: knocked or breakable (young, slim) trees left out */
+  carBlocked: (x: number, z: number, pad: number) => boolean;
+  /** props layer (src/game/props): one record per planted tree */
+  props: SurveyTreeProp[];
+  /** hide / show one tree (knocked over, then reset); a hidden tree does not collide */
+  setDown: (k: number, down: boolean) => void;
+  /** the full-detail parts of tree k, for a stand-in that falls (geometry in the tree's own frame) */
+  partsOf: (k: number) => { geo: THREE.BufferGeometry; mat: THREE.Material; matrix: THREE.Matrix4 }[];
 }
+
+export interface SurveyTreeProp {
+  k: number;
+  x: number;
+  z: number;
+  /** trunk radius (m) */
+  r: number;
+  H: number;
+  girth: number;
+  palm: boolean;
+  /** a young or slim tree a car snaps; the rest stop a car like a wall */
+  breakable: boolean;
+}
+
+/** GTA-style: saplings and slim young street trees snap; mature trunks are walls. */
+export const BREAKABLE_GIRTH = 0.5;
+export const BREAKABLE_HEIGHT = 8;
 
 function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -196,6 +221,10 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
     blocked: () => false,
     trunks: [],
     skippedAt: [],
+    carBlocked: () => false,
+    props: [],
+    setDown: () => undefined,
+    partsOf: () => [],
   };
   const parkBoxes = o.parks.map((r) => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -344,7 +373,13 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
     bm.frustumCulled = false; // per-tree culling inside
     bm.userData.surveyTrees = true; // keeps it out of the engine's static batching
     const ids = new Map<THREE.BufferGeometry, number>();
-    for (const g of geos) ids.set(g, bm.addGeometry(g));
+    const byId: THREE.BufferGeometry[] = [];
+    for (const g of geos) {
+      const id = bm.addGeometry(g);
+      ids.set(g, id);
+      byId[id] = g;
+    }
+    bm.userData.geos = byId; // geometry by id: a knocked tree's stand-in reuses it
     return { bm, ids };
   };
   const leafLists = ATLAS.map((_, ai) => insts.filter((i) => !i.palm && i.atlas === ai));
@@ -483,6 +518,24 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
     return L;
   };
   const NEAR2 = 85 * 85, FAR2 = 95 * 95;
+  /** knocked over (props layer): left out of every draw list and of collision */
+  const down = new Uint8Array(N);
+  stats.setDown = (k, d) => {
+    if (k < 0 || k >= N || down[k] === (d ? 1 : 0)) return;
+    down[k] = d ? 1 : 0;
+    for (const L of lists.values()) L.n = -1; // rebuild each camera's list
+  };
+  stats.partsOf = (k) => {
+    const out: { geo: THREE.BufferGeometry; mat: THREE.Material; matrix: THREE.Matrix4 }[] = [];
+    for (const [bm, id, gn] of parts[k] ?? []) {
+      const g = bm.userData.geos?.[gn] as THREE.BufferGeometry | undefined;
+      if (!g) continue;
+      const matrix = new THREE.Matrix4();
+      bm.getMatrixAt(id, matrix);
+      out.push({ geo: g, mat: bm.material as THREE.Material, matrix });
+    }
+    return out;
+  };
   const isNear = new Uint8Array(N);
   const last = new THREE.Vector3(1e9, 0, 1e9);
   const camPos = new THREE.Vector3();
@@ -520,7 +573,7 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
       for (let j = 0; j < L.n; j++) {
         const k = L.ids[j];
         const id = inst[k];
-        if (id < 0) continue;
+        if (id < 0 || down[k]) continue;
         const near = !shadow && isNear[k];
         starts[n] = near ? startN[k] : startF[k]; // non-indexed: start in vertices
         counts[n] = near ? countN[k] : countF[k];
@@ -552,23 +605,34 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
 
   // ---- trunk collision grid
   const CELL = 8;
-  const grid = new Map<number, [number, number, number][]>();
+  const grid = new Map<number, [number, number, number, number][]>();
   const ck = (cx: number, cz: number) => (cx + 1000) * 4096 + (cz + 1000);
-  spots.forEach((p) => {
+  const breakable = new Uint8Array(N);
+  spots.forEach((p, k) => {
     const r = p.arch === 'palm' ? 0.2 : THREE.MathUtils.clamp(p.girth / (2 * Math.PI), 0.1, 0.7);
     const key = ck(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
     let l = grid.get(key);
     if (!l) grid.set(key, (l = []));
-    l.push([p.x, p.z, r]);
+    l.push([p.x, p.z, r, k]);
+    const brk = p.arch !== 'palm' && p.girth < BREAKABLE_GIRTH && p.H <= BREAKABLE_HEIGHT;
+    breakable[k] = brk ? 1 : 0;
+    stats.props.push({ k, x: p.x, z: p.z, r, H: p.H, girth: p.girth, palm: p.arch === 'palm', breakable: brk });
   });
-  stats.blocked = (x, z, pad) => {
+  const query = (x: number, z: number, pad: number, car: boolean) => {
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
         const l = grid.get(ck(cx + i, cz + j));
-        if (l) for (const [tx, tz, r] of l) if ((tx - x) ** 2 + (tz - z) ** 2 < (r + pad) ** 2) return true;
+        if (l) for (const [tx, tz, r, k] of l) {
+          if (down[k] || (car && breakable[k])) continue;
+          if ((tx - x) ** 2 + (tz - z) ** 2 < (r + pad) ** 2) return true;
+        }
       }
     return false;
   };
+  stats.blocked = (x, z, pad) => query(x, z, pad, false);
+  // the car's outline samples are up to ~1 m apart: widen trunks by half that for it, or a slim trunk
+  // slips between two samples and the car drives through a tree it should stop dead against
+  stats.carBlocked = (x, z, pad) => query(x, z, pad + 0.45, true);
   return stats;
 }

@@ -1722,7 +1722,7 @@ function buildMaxwellExterior(
   // world-space collider for a square post of half-width h at Maxwell-local (lx, lz)
   const solid = (lx: number, lz: number, h: number) => {
     const w = maxwellLocalToWorldXZ(lx, lz);
-    queueStaticCollider(w.x, w.z, h * 1.2);
+    queueStaticCollider(w.x, w.z, h * 1.2, 'maxwellGate');
   };
   // a solid local-axis rectangle, filled with overlapping post colliders
   const solidRect = (x0: number, x1: number, z0: number, z1: number) => {
