@@ -66,6 +66,8 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
   },
 ];
 
+const HIDE_CSS = `body.zb-help-open :is(#vehicle-prompt, #context-bubble, #learn-tag, #hud-head-prompt, #hud-banner, #hud-notify, #hud-objective) { visibility: hidden !important }`;
+
 const HINT_KEY = 'zb.controlsHint';
 const HINT_MS = 9000;
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -120,8 +122,16 @@ export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> 
     };
   }, []);
 
+  // While the panel is open it is the only thing on screen: the world prompts, the learning tag and the
+  // top banners/notifications step out (CSS on a body class, so their own trackers need no changes).
+  useEffect(() => {
+    document.body.classList.toggle('zb-help-open', open);
+    return () => document.body.classList.remove('zb-help-open');
+  }, [open]);
+
   return (
     <>
+      <style>{HIDE_CSS}</style>
       {hint && !open && !suppressed && (
         <div
           id="controls-hint"
@@ -145,7 +155,7 @@ export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> 
           <style>{'@keyframes ch-fade { from { opacity: 0 } to { opacity: 1 } } @media (prefers-reduced-motion: reduce) { #controls-help { animation: none !important } }'}</style>
           <div
             className="pointer-events-auto text-white"
-            style={{ background: 'rgba(0,0,0,0.84)', borderRadius: 2, fontFamily: GTA_FONT, padding: '18px 22px 16px', zoom: 'var(--hudq, 1)' as unknown as number, maxWidth: 'calc(100vw - 32px)' }}
+            style={{ background: 'rgba(8,8,9,0.96)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)', borderRadius: 2, fontFamily: GTA_FONT, padding: '18px 22px 16px', zoom: 'var(--hudq, 1)' as unknown as number, maxWidth: 'calc(100vw - 32px)' }}
           >
             <div className="flex items-baseline justify-between gap-6 mb-3">
               <div className="text-[13px] font-bold uppercase tracking-[0.12em] text-white/90">Controls</div>
