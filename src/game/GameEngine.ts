@@ -682,6 +682,12 @@ export class GameEngine {
     this.city.readyPromise.then(() => this.markLoaded('world')).catch(() => this.markLoaded('world'));
 
     window.addEventListener('resize', this.handleResize);
+    // The container can still be 0 px tall when the engine starts (styles not applied yet) and no
+    // window resize follows, which leaves a zero-size framebuffer (black screen in WebKit).
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObs = new ResizeObserver(() => this.handleResize());
+      this.resizeObs.observe(container);
+    }
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.clearKeys);
@@ -3541,10 +3547,13 @@ export class GameEngine {
     this.isDraggingCam = false;
   };
 
+  private resizeObs: ResizeObserver | null = null;
+
   private handleResize = () => {
     if (!this.container) return;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    if (w <= 0 || h <= 0) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -4783,6 +4792,7 @@ export class GameEngine {
     this.photo?.exit();
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    this.resizeObs?.disconnect();
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.clearKeys);

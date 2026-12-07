@@ -1434,8 +1434,19 @@ export function buildShophouseLayer(
           for (let k = 0; k + 1 < pts.length; k++) {
             const [x0, z0] = pts[k], [x1, z1] = pts[k + 1];
             const h0 = hAt(x0, z0), h1 = hAt(x1, z1);
-            if (Math.max(h0, h1) <= top + PARAPET_TOP + 0.02) continue;
-            plasterB.quad([[x0, top + PARAPET_TOP - 0.05, z0], [x1, top + PARAPET_TOP - 0.05, z1], [x1, h1, z1], [x0, h0, z0]], [e.nx, 0, e.nz]);
+            // Starts at the parapet top (no overlap with the parapet face: a coplanar strip in another
+            // colour z-fought), and only the part above it: where the roof line dips below the parapet the
+            // quad folded into a bow-tie whose second triangle faced inward and z-fought the neighbour's gable.
+            const lo = top + PARAPET_TOP;
+            if (Math.max(h0, h1) <= lo + 0.02) continue;
+            if (h0 >= lo && h1 >= lo) {
+              plasterB.quad([[x0, lo, z0], [x1, lo, z1], [x1, h1, z1], [x0, h0, z0]], [e.nx, 0, e.nz]);
+            } else {
+              const t = (lo - h0) / (h1 - h0);
+              const xm = x0 + (x1 - x0) * t, zm = z0 + (z1 - z0) * t;
+              const tri: V3[] = h0 > h1 ? [[x0, lo, z0], [xm, lo, zm], [x0, h0, z0]] : [[xm, lo, zm], [x1, lo, z1], [x1, h1, z1]];
+              plasterB.quad([tri[0], tri[1], tri[2], tri[2]], [e.nx, 0, e.nz]);
+            }
           }
         }
       }

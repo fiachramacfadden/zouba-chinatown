@@ -65,6 +65,9 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     return 1 - 0.5 * top - 0.18 * foot;
   };
 
+  /** Core walls stop this far inside the cream plinth band and the red architrave boxes that wrap them. */
+  const CORE_INSET = 0.02;
+
   // ---- Granite podium, forecourt, steps --------------------------------------------------
   const P = 0.75;
   const zF = D / 2 + 0.5; // main facade line
@@ -81,7 +84,8 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   const storey = (w: number, d: number, z0: number, y0: number, h: number, bay = 3.2, colR = 0.32, frontOnly = false) => {
     const ao = storeyAo(y0, y0 + h);
     // core wall, set back from the column line so the bays read as recesses
-    both.box('redLacquer', w - 0.9, h, d - 0.9, 0, y0, z0, { tint: RED_DK, ao });
+    // (2 cm inside the plinth band and the architrave: flush bottoms/tops in two colours z-fought)
+    both.box('redLacquer', w - 0.9, h - CORE_INSET * 2, d - 0.9, 0, y0 + CORE_INSET, z0, { tint: RED_DK, ao });
     // cream plinth band and stringcourse
     both.box('render', w + 0.2, 0.45, d + 0.2, 0, y0, z0, { tint: CREAM, ao: 0.92 });
     // architrave + painted frieze (green-blue with gold beads) under the brackets
@@ -190,7 +194,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   for (const sx of [-1, 1]) {
     const wx = sx * (W / 2 - 2.6), wz = zF - 4.6, ww = 8.6, wd = 8.2;
     const ao = storeyAo(y, y + 4.6);
-    both.box('redLacquer', ww - 0.8, 4.6, wd - 0.8, wx, y, wz, { tint: RED_DK, ao });
+    both.box('redLacquer', ww - 0.8, 4.6 - CORE_INSET * 2, wd - 0.8, wx, y + CORE_INSET, wz, { tint: RED_DK, ao });
     both.box('render', ww + 0.2, 0.4, wd + 0.2, wx, y, wz, { tint: CREAM });
     both.box('redLacquer', ww + 0.3, 0.5, wd + 0.3, wx, y + 4.1, wz, { tint: RED, ao: 0.75 });
     both.box('painted', ww + 0.36, 0.2, wd + 0.36, wx, y + 3.85, wz, { tint: '#2f6a5c', ao: 0.7 });
@@ -221,7 +225,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   for (const sx of [-1, 1]) for (const zz of [zF - 6.8, zF - Dm + 6.8]) towers.push([sx * (w4 / 2 - towerW / 2 + 1.2), zz]);
   for (const [tx, tz] of towers) {
     const ao = storeyAo(y, y + 4.6);
-    both.box('redLacquer', towerW - 0.8, 4.6, towerW - 0.8, tx, y, tz, { tint: RED_DK, ao });
+    both.box('redLacquer', towerW - 0.8, 4.6 - CORE_INSET * 2, towerW - 0.8, tx, y + CORE_INSET, tz, { tint: RED_DK, ao });
     both.box('render', towerW + 0.2, 0.4, towerW + 0.2, tx, y, tz, { tint: CREAM });
     both.box('redLacquer', towerW + 0.3, 0.5, towerW + 0.3, tx, y + 4.1, tz, { tint: RED, ao: 0.75 });
     for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]])
