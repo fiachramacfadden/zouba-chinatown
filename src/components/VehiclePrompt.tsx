@@ -28,7 +28,7 @@ export const VehiclePrompt: React.FC<{ engine: GameEngine | null; hidden?: boole
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const p = hiddenRef.current ? null : engine.vehiclePrompt();
-      const key = p ? `${p.verb}|${p.cn}` : '';
+      const key = p ? `${p.key ?? 'F'}|${p.verb}|${p.cn}|${p.alt?.verb ?? ''}` : '';
       if (key !== keyRef.current) {
         keyRef.current = key;
         setPrompt(p);
@@ -71,11 +71,22 @@ export const VehiclePrompt: React.FC<{ engine: GameEngine | null; hidden?: boole
         }}
       >
         <span style={{ zoom: 'calc(var(--hud, 1.35) * 1.05)' } as React.CSSProperties}>
-          <GtaKey>F</GtaKey>
+          <GtaKey>{prompt.key ?? 'F'}</GtaKey>
         </span>
         <span>{prompt.verb}</span>
         <span className="text-white/55">·</span>
         <span className="font-cn">{prompt.cn}</span>
+        {prompt.alt && (
+          <>
+            <span className="text-white/35" style={{ margin: '0 2px' }}>|</span>
+            <span style={{ zoom: 'calc(var(--hud, 1.35) * 1.05)' } as React.CSSProperties}>
+              <GtaKey>{prompt.alt.key}</GtaKey>
+            </span>
+            <span>{prompt.alt.verb}</span>
+            <span className="text-white/55">·</span>
+            <span className="font-cn">{prompt.alt.cn}</span>
+          </>
+        )}
       </div>
     </div>
   );
