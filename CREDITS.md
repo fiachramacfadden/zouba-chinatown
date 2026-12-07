@@ -6,6 +6,10 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
      "HDRI / sky" and "Libraries" are reconstructed from code comments; owners please re-check
      the exact asset IDs. -->
 
+## Radio music
+
+- `public/radio/*`: all in-car radio music and jingles are original to ZǒuBa, synthesised in code by `tools/radio/render.ts`. There are no third-party recordings or samples. The public-domain melodies are 茉莉花 (traditional), 送别 (J. P. Ordway 1851, lyrics Li Shutong 1915) and 两只老虎 (Frère Jacques, traditional); everything else is original. Per-track record: `public/data/open/SOURCES.md`, "In-car radio music". In game: Phone > Settings > Music credits.
+
 ## Textures
 
 - `public/textures/pbr/asphalt_*`, `brick_walk_*`, `granite_walk_*`, `plaster_*`, `roof_tile_*`: Poly Haven, CC0. https://polyhaven.com/textures
