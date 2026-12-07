@@ -15,10 +15,10 @@ Status key:
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | L1 | Photoreal and reference-matched everywhere; no toy, gimmicky or orientalist look | building | the standing bar for every change |
-| L2 | Streets look European or American, not Singapore (South Bridge Rd screenshot, 7 Dec) | merged | lamps, awnings and cars fixed; five-foot way on the row opposite the temple still to do; street furniture, lamps, awnings, road markings, five-foot ways, signage; checked against real photos |
+| L2 | Streets look European or American, not Singapore (South Bridge Rd screenshot, 7 Dec) | live | lamps, awnings and cars fixed; five-foot way on the row opposite the temple still to do; street furniture, lamps, awnings, road markings, five-foot ways, signage; checked against real photos |
 | L3 | Real hills and dips (Ann Siang Hill etc.), "super super accurate" | merged | open elevation data (am-terrain); needs Ann Siang screenshots |
 | L4 | Buildings like Pinnacle@Duxton load slowly or look grey and melted | building | tile streaming (TILES), loading speed (SLOWLINK) |
-| L5 | Shop interiors look real (merchandise, packaging, layout) | merged | Lim Chee Guan still has too much bare wall |
+| L5 | Shop interiors look real (merchandise, packaging, layout) | live | Lim Chee Guan still has too much bare wall |
 | L6 | Lego-block or gimmicky props anywhere | todo | full sweep after L2 |
 
 ## Moving around
@@ -26,27 +26,27 @@ Status key:
 |---|---|---|---|
 | M1 | No invisible barriers; the character can walk everywhere properly | live | invisible-wall clusters went from 139 to 16 |
 | M2 | Driving knocks over trees and railings, and goes through bushes (GTA-style) | live | |
-| M3 | Get into ANY vehicle, including buses | merged | |
-| M4 | Door animation not glitchy; you're seen pulling the driver out, and he's angry | merged | |
-| M5 | Ride the bus: board, walk the aisle, sit; or pull the driver out and drive | merged | |
+| M3 | Get into ANY vehicle, including buses | live | |
+| M4 | Door animation not glitchy; you're seen pulling the driver out, and he's angry | live | |
+| M5 | Ride the bus: board, walk the aisle, sit; or pull the driver out and drive | live | |
 | M6 | The app loads much faster and runs smoother | building | SMOOTH, TILES, SLOWLINK |
 
 ## Places and things to do
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | P1 | Order from ANY stall, not just chicken rice | live | 70 stalls, 291 dishes |
-| P2 | Go inside places like Ya Kun Kaya Toast, and lots of buildings | merged | 6 interiors; more to come |
+| P2 | Go inside places like Ya Kun Kaya Toast, and lots of buildings | live | 6 interiors; more to come |
 
 ## Learning
 | # | Feedback | Status | Notes |
 |---|---|---|---|
-| E1 | No 走 card always over the head | merged | am-lessons: words show only when you look |
-| E2 | No random words while driving | merged | review fixes and lessons |
-| E3 | Words learned in context, genuinely useful | merged | lessons and errands |
-| E4 | A recurring Chinese teacher who gives lessons on what you're doing | merged | 黄老师 |
-| E5 | Guided-tour and immersion activities | merged | walking tour |
-| E6 | Curriculum audit: can someone actually learn this way? | merged | docs/learning/DESIGN.md |
-| E7 | Fun, not intrusive, entry points to learn everywhere (expert review) | merged | docs/review/LEARNING_GAME_REVIEW.md; top-5 backlog still to do |
+| E1 | No 走 card always over the head | live | am-lessons: words show only when you look |
+| E2 | No random words while driving | live | review fixes and lessons |
+| E3 | Words learned in context, genuinely useful | live | lessons and errands |
+| E4 | A recurring Chinese teacher who gives lessons on what you're doing | live | 黄老师 |
+| E5 | Guided-tour and immersion activities | live | walking tour |
+| E6 | Curriculum audit: can someone actually learn this way? | live | docs/learning/DESIGN.md |
+| E7 | Fun, not intrusive, entry points to learn everywhere (expert review) | live | docs/review/LEARNING_GAME_REVIEW.md; top-5 backlog still to do |
 | E8 | Later: Hokkien, Cantonese, Malay, Tamil, Singlish | todo | keep the learning system language-agnostic |
 
 ## Story
@@ -54,7 +54,7 @@ Status key:
 |---|---|---|---|
 | S1 | 红乐 spy parody: Megaswee, CBD, state-secrets comedy tied to learning | building | v0.3 plot approved; the owner wants to play it, not read it; all 6 missions being built (am-hongle) |
 | S3 | 红乐 wears a pink dress | todo | apply when am-hongle lands: replaces the red trouser suit; tailored, knee-length; keep the bob, glasses, white sneakers and tea thermos |
-| S2 | Teck Lim Rd hotel: just call it "hotel" | merged | sign reads HOTEL |
+| S2 | Teck Lim Rd hotel: just call it "hotel" | live | sign reads HOTEL |
 
 ## Ways of working
 | # | Feedback | Status | Notes |
