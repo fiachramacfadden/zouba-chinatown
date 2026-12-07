@@ -85,6 +85,7 @@ export function classifyVehicle(o: { id: string; isSports?: boolean; isTaxi?: bo
   }
   if (/^police/.test(o.id)) return VEHICLE_SPECS.police;
   if (o.isSports) return VEHICLE_SPECS.sports;
+  if (o.fleetStyle === 'motorcycle') return VEHICLE_SPECS.motorbike;
   if (o.fleetStyle === 'lorry') return VEHICLE_SPECS.lorry;
   if (o.fleetStyle === 'van' || o.fleetStyle === 'mpv') return VEHICLE_SPECS.van;
   if (o.isTaxi) return VEHICLE_SPECS.taxi;

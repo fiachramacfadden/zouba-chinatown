@@ -2154,3 +2154,9 @@ export function lodShadowBody(geo: THREE.BufferGeometry, mat: THREE.Material) {
   m.renderOrder = -1;
   return m;
 }
+
+/** Side-glass outline for the door splitter (vehicles/doorRig.ts): window front at the belt, windscreen top. */
+export function doorGlazing(style: ModelStyle) {
+  const G = GLAZING[style];
+  return { dloFront: G.dloFront, screenTop: G.screenTop, bPillar: G.bPillar, fdF: G.fdF };
+}

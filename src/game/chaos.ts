@@ -1327,6 +1327,11 @@ export class ChaosSystem {
 
   // ------------------------------------------------------------ speech bubbles
 
+  /** A speech bubble over anyone's head (vehicles/jackedDriver.ts, bus/busRide.ts). */
+  bubble(follow: THREE.Object3D, text: string, ms: number) {
+    this.say(follow, text, ms, null);
+  }
+
   /** A comic speech bubble over someone's head (world space, always on top). */
   private say(follow: THREE.Object3D, text: string, ms: number, person: ChaosPerson | null): Bubble {
     const now = performance.now();

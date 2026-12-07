@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { buildParkedFleet, pickWeighted, SG_CAR_COLOURS, type ParkedKind, type ParkedSpot } from './vehicles';
 import type { LorryBody, LorryCargo } from './lorry';
 import { queueStaticCollider } from './busStop';
+import { parkedRegistry, type ColliderBox } from './vehicles/parkedRegistry';
+import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
+import { LORRY_HALF_LEN } from './lorry';
 
 // Static parked vehicles in the kerbside lots (Street View survey of the conservation streets): most
 // lots taken, mostly saloons, SUVs and MPVs in Singapore's real colour mix, with the odd Hiace-type
@@ -78,6 +81,8 @@ function hash(n: number) {
 
 export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: number, occupancy = 0.8) {
   const spots: ParkedSpot[] = [];
+  // Each parked vehicle's colliders, so taking it (parkedRegistry) clears the way.
+  const colliderOf = new Map<ParkedSpot, ColliderBox[]>();
   // coaches first; car lots under a coach (plus a 1.2 m margin) stay empty
   const underCoach = (x: number, z: number) =>
     COACHES.some(([cx, cz, yaw]) => {
@@ -91,17 +96,22 @@ export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: n
       const d = Math.hypot(b.x - x, b.z - z);
       if (d < best && d < 40) [best, y] = [d, b.y ?? roadY];
     }
-    spots.push({ kind: 'coach', colour: livery, x, y, z, yaw, seed: 500 + i });
-    for (let k = -2; k <= 2; k++) queueStaticCollider(x + Math.sin(yaw) * k * 2.4, z + Math.cos(yaw) * k * 2.4, 1.3);
+    const s: ParkedSpot = { kind: 'coach', colour: livery, x, y, z, yaw, seed: 500 + i };
+    spots.push(s);
+    const boxes: ColliderBox[] = [];
+    for (let k = -2; k <= 2; k++) boxes.push(queueStaticCollider(x + Math.sin(yaw) * k * 2.4, z + Math.cos(yaw) * k * 2.4, 1.3));
+    colliderOf.set(s, boxes);
   });
   bays = bays.filter((b) => !underCoach(b.x, b.z));
   const taken = new Set<number>();
   const collide = (x: number, z: number, yaw: number, halfLen: number) => {
     const n = Math.max(2, Math.round(halfLen / 1.15));
+    const boxes: ColliderBox[] = [];
     for (let k = 0; k < n; k++) {
       const s = -halfLen + 0.95 + ((2 * halfLen - 1.9) * k) / Math.max(1, n - 1);
-      queueStaticCollider(x + Math.sin(yaw) * s, z + Math.cos(yaw) * s, 0.95);
+      boxes.push(queueStaticCollider(x + Math.sin(yaw) * s, z + Math.cos(yaw) * s, 0.95));
     }
+    colliderOf.set(spots[spots.length - 1], boxes);
   };
   bays.forEach((b, i) => {
     if (taken.has(i)) return;
@@ -111,7 +121,7 @@ export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: n
     const h2 = hash(h * 51.3 + 7.1), h3 = hash(h * 97.7 + 3.3);
     if (b.moto) {
       spots.push({ kind: 'motorcycle', colour: pickWeighted(SCOOTERS, h2), x: b.x, y, z: b.z, yaw: b.yaw + (h3 > 0.5 ? Math.PI : 0), seed: i + 101, topBox: true });
-      queueStaticCollider(b.x, b.z, 0.5);
+      colliderOf.set(spots[spots.length - 1], [queueStaticCollider(b.x, b.z, 0.5)]);
       return;
     }
     let kind = pickWeighted(KINDS, h2);
@@ -139,5 +149,11 @@ export function buildParkedCars(scene: THREE.Scene, bays: ParkingBay[], roadY: n
     collide(x, z, b.yaw, 2.3);
   });
   if (!spots.length) return;
-  buildParkedFleet(scene, spots);
+  const fleet = buildParkedFleet(scene, spots);
+  // Every one of them can be taken (GTA-style): the engine finds them through the registry.
+  const HALF: Record<string, [number, number]> = { motorcycle: [0.95, 0.36], coach: [COACH_HALF_LEN, COACH_HALF_WID], lorry: [LORRY_HALF_LEN, 1.0], van: [2.35, 0.86], mpv: [2.47, 0.94] };
+  for (const s of spots) {
+    const [halfLen, halfWid] = HALF[s.kind] ?? [2.3, 0.93];
+    parkedRegistry.add({ spot: s, halfLen, halfWid, colliders: colliderOf.get(s) ?? [], hide: () => fleet.hide(s) });
+  }
 }

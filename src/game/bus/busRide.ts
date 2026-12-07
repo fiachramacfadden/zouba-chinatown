@@ -1,0 +1,997 @@
+// Riding the SG Bus, and taking it over. Buses pull in at the real LTA stops and open their doors; G
+// (GTA's passenger key) boards: through the front door, tap the card on the SimplyGo reader (beep), and
+// you are inside, free to walk the aisle, climb to the top deck of a double-decker, and sit down (E).
+// The bus carries on along its route with the city going past the windows. Ring the bell (G, 下一站)
+// and it stops at the next stop; walk to a door and press F to get off. F at the cab (or F outside,
+// GTA's driver key) hauls the bus captain out of the seat and you drive; the passengers scream and get
+// off at the first chance. Captains and passengers near the player are real rigged people.
+import * as THREE from 'three';
+import { BUS_DIMS, busPlan, floorAt, type BusPlan, type BusSeat, type BusType } from './busSpec';
+import type { BusDoors, BusScreens } from './busInterior';
+import { applySeatPose, armsUp, reachFor, seatBones } from '../vehicles/seatPose';
+import { ensureStandPose, type JackedDrivers } from '../vehicles/jackedDriver';
+
+export interface RideBus {
+  group: THREE.Group;
+  type: BusType;
+  v: number;
+  dist: number;
+  dwellUntil: number;
+  served: number;
+  halfLen: number;
+  halfWid: number;
+  path: { totalLength: number };
+}
+
+type Human = { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: { idle: THREE.AnimationClip; walk: THREE.AnimationClip; talk: THREE.AnimationClip } };
+
+export interface BusHost {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  buses(): RideBus[];
+  stops(): { dist: number; code: string }[];
+  playerPos: THREE.Vector3;
+  playerRoot: THREE.Object3D;
+  playerModel(): THREE.Object3D | null;
+  getYaw(): number;
+  setYaw(y: number): void;
+  setLoco(s: 'idle' | 'walk' | 'run'): void;
+  mixerUpdate(dt: number): void;
+  keys: Set<string>;
+  camOffsets(): { yaw: number; pitch: number };
+  makeHuman(female: boolean, variant: number): Human | null;
+  floorY(x: number, z: number): number;
+  blocked(x: number, z: number, pad: number): boolean;
+  jack: JackedDrivers;
+  bubble(follow: THREE.Object3D, text: string, ms: number): void;
+  speak(text: string): void;
+  audio(): AudioContext | null;
+  notify(title: string, body: string, hanzi?: string): void;
+  taunt(speaker: string, text: string, english: string): void;
+  /** Hijack done: the bus becomes the player's vehicle, the player in the captain's seat. */
+  takeBus(bus: RideBus): void;
+  /** The ride is over: the camera rig takes back over (blend). */
+  onRideEnd(): void;
+}
+
+/** Stop names for the next-stop screen (LTA codes as in busStop.ts). */
+const STOP_NAMES: Record<string, [string, string]> = {
+  '05049': ['Maxwell Stn Exit 2', '麦士威地铁站'],
+  '05059': ['Opp Hong Lim Cplx', '芳林大厦对面'],
+  '05069': ['Opp Sri Mariamman Tp', '马里安曼兴都庙对面'],
+  '05013': ['Chinatown Stn Exit C', '牛车水地铁站'],
+  '05271': ['Aft Kreta Ayer Rd', '克达亚逸路'],
+  '05023': ['New Bridge Ctr', '新桥中心'],
+  '05261': ['Opp Fairfield Meth', '花菲卫理公会对面'],
+};
+
+type RideState = 'board' | 'walk' | 'sitting' | 'seated' | 'standing' | 'alight' | 'hijack';
+
+interface Ride {
+  bus: RideBus;
+  plan: BusPlan;
+  state: RideState;
+  t: number;
+  /** Bus-space position (feet) and facing (0 = towards the front). */
+  p: THREE.Vector3;
+  yaw: number;
+  deck: number;
+  /** Scripted walk: bus-space points, and what to do on arrival. */
+  path: THREE.Vector3[];
+  seat: BusSeat | null;
+  standFrom: THREE.Vector3 | null;
+  bell: boolean;
+  tapped: boolean;
+  /** Hijack: the captain being pulled, the pull clock. */
+  captain: Human | null;
+  pullT: number;
+  pullFrom: THREE.Vector3 | null;
+  camL: THREE.Vector3 | null;
+}
+
+interface Crew {
+  bus: RideBus;
+  captain: Human | null;
+  passengers: { h: Human; seat: BusSeat; state: 'seated' | 'leaving' | 'out'; t: number; path: THREE.Vector3[]; p: THREE.Vector3; yaw: number; scare: number }[];
+  holder: THREE.Group;
+  acc?: number;
+}
+
+interface Hijacked {
+  bus: RideBus;
+  crew: Crew;
+  stillT: number;
+  doorK: number;
+  screamed: boolean;
+}
+
+const smooth = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
+};
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const SCREAMS: [string, string][] = [['啊！', 'Aah!'], ['救命啊！', 'Help!'], ['司机！', 'Driver!'], ['停车！', 'Stop the bus!']];
+
+export class BusSystem {
+  ride: Ride | null = null;
+  /** Dev / tests: keep this bus standing with its doors open. */
+  debugHold: RideBus | null = null;
+  private crews = new Map<RideBus, Crew>();
+  private hijacked: Hijacked | null = null;
+  private humanPool: Human[] = [];
+  private humanSerial = 0;
+  private hipH = new WeakMap<THREE.Object3D, number>();
+  private doorK = new WeakMap<RideBus, number>();
+  private lastCrew = 0;
+  private walkers: { h: Human; yaw: number; t: number }[] = [];
+  private fareNotified = false;
+  /** Where the ride last put the player (a teleport in between ends the ride). */
+  private placed: THREE.Vector3 | null = null;
+  private _v = new THREE.Vector3();
+  private _q = new THREE.Quaternion();
+  private camSm = new THREE.Vector3();
+  private lookSm = new THREE.Vector3();
+
+  constructor(private host: BusHost) {}
+
+  get riding() {
+    return this.ride !== null;
+  }
+
+  /** The bus the player is inside (stop it skipping stops, keep it from stopping for the player). */
+  isRiding(b: RideBus) {
+    return this.ride?.bus === b;
+  }
+
+  // ------------------------------------------------------------ stop policy (GameEngine.updateBuses)
+
+  /** Riding and nobody rang: the bus runs past the stops. */
+  skipStops(b: RideBus) {
+    return this.ride?.bus === b && !this.ride.bell && this.ride.state !== 'board';
+  }
+
+  /** Hold the bus where it is (boarding, getting off, a hijack in progress). */
+  holds(b: RideBus) {
+    if (b === this.debugHold) return true;
+    const r = this.ride;
+    if (!r || r.bus !== b) return false;
+    return r.state === 'board' || r.state === 'alight' || r.state === 'hijack' || (r.state === 'walk' && this.nearDoor(r) >= 0 && (this.doorK.get(b) ?? 0) > 0.5 && b.v < 0.2);
+  }
+
+  // ------------------------------------------------------------ starting a ride / hijack from outside
+
+  /** G next to a stopped bus: walk in by the front door. */
+  board(b: RideBus) {
+    if (this.ride) return false;
+    const plan = busPlan(b.type);
+    const local = b.group.worldToLocal(this.host.playerPos.clone()).setY(0);
+    const d = plan.doors[0];
+    const out = d.outside.clone().setZ(d.inside.z);
+    const reader = new THREE.Vector3(0.55, plan.decks[0].floor, plan.readers[0][2]);
+    const aisle = new THREE.Vector3(0.05, plan.decks[0].floor, plan.L / 2 - 2.5);
+    const path = [local, out, d.inside.clone(), reader, aisle];
+    if (local.distanceTo(out) > 8) path.splice(0, 1, out.clone().add(new THREE.Vector3(0.6, 0, -1)));
+    this.ride = this.newRide(b, plan, 'board', path);
+    this.ensureCrew(b, true);
+    return true;
+  }
+
+  /** F at a bus from outside: in by the front door and straight to the cab. */
+  hijackFromOutside(b: RideBus) {
+    if (this.ride) return false;
+    const plan = busPlan(b.type);
+    const local = b.group.worldToLocal(this.host.playerPos.clone()).setY(0);
+    const d = plan.doors[0];
+    const out = d.outside.clone().setZ(d.inside.z);
+    const path = [local, out, d.inside.clone(), this.cabSpot(plan)];
+    if (local.distanceTo(out) > 8) path.splice(0, 1, out.clone().add(new THREE.Vector3(0.6, 0, -1)));
+    this.ride = this.newRide(b, plan, 'hijack', path);
+    this.ensureCrew(b, true);
+    return true;
+  }
+
+  private newRide(b: RideBus, plan: BusPlan, state: RideState, path: THREE.Vector3[]): Ride {
+    const p = path[0].clone();
+    const r: Ride = { bus: b, plan, state, t: 0, p, yaw: Math.atan2(path[1].x - p.x, path[1].z - p.z), deck: 0, path: path.slice(1), seat: null, standFrom: null, bell: false, tapped: false, captain: null, pullT: 0, pullFrom: null, camL: null };
+    this.host.playerRoot.visible = true;
+    return r;
+  }
+
+  private cabSpot(plan: BusPlan) {
+    return new THREE.Vector3(0.28, plan.decks[0].floor, plan.L / 2 - 0.85);
+  }
+
+  // ------------------------------------------------------------ keys and prompts
+
+  /** Keys while riding. true = handled. */
+  handleKey(code: string): boolean {
+    const r = this.ride;
+    if (!r) return false;
+    if (code === 'KeyE') {
+      if (r.state === 'walk') {
+        const s = this.freeSeatNear(r);
+        if (s) {
+          r.seat = s;
+          r.standFrom = r.p.clone();
+          r.state = 'sitting';
+          r.t = 0;
+        }
+        return true;
+      }
+      if (r.state === 'seated') {
+        r.state = 'standing';
+        r.t = 0;
+        return true;
+      }
+      return true;
+    }
+    if (code === 'KeyG') {
+      if ((r.state === 'walk' || r.state === 'seated') && !r.bell) this.ringBell(r);
+      return true;
+    }
+    if (code === 'KeyF') {
+      if (r.state !== 'walk') return true;
+      const di = this.nearDoor(r);
+      if (di >= 0 && (this.doorK.get(r.bus) ?? 0) > 0.6) {
+        const d = r.plan.doors[di];
+        const outside = d.outside.clone();
+        outside.z = Math.max(d.z0 + 0.25, Math.min(d.z1 - 0.25, r.p.z));
+        r.path = [d.inside.clone().setZ(outside.z), outside];
+        r.state = 'alight';
+        r.t = 0;
+        return true;
+      }
+      if (this.nearCab(r)) {
+        r.path = [this.cabSpot(r.plan)];
+        r.state = 'hijack';
+        r.t = 0;
+        return true;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** What the on-screen prompt should say while riding. */
+  prompt(): { key: string; verb: string; cn: string; alt?: { key: string; verb: string; cn: string } } | null {
+    const r = this.ride;
+    if (!r) return null;
+    const bell = !r.bell ? { key: 'G', verb: 'Ring the bell', cn: '下一站' } : undefined;
+    if (r.state === 'seated') return { key: 'E', verb: 'Stand up', cn: '站起来', alt: bell };
+    if (r.state !== 'walk') return null;
+    const di = this.nearDoor(r);
+    if (di >= 0 && (this.doorK.get(r.bus) ?? 0) > 0.6) return { key: 'F', verb: 'Get off', cn: '下车' };
+    if (this.nearCab(r)) return { key: 'F', verb: 'Pull out the bus captain', cn: '抢巴士', alt: bell };
+    if (this.freeSeatNear(r)) return { key: 'E', verb: 'Sit down', cn: '坐下', alt: bell };
+    if (di >= 0) return { key: 'G', verb: r.bell ? 'Wait for the doors' : 'Ring the bell', cn: '下一站' };
+    return bell ? { ...bell } : null;
+  }
+
+  private nearDoor(r: Ride) {
+    if (r.deck !== 0) return -1;
+    return r.plan.doors.findIndex((d) => r.p.x > r.plan.W / 2 - 0.95 && r.p.z > d.z0 - 0.15 && r.p.z < d.z1 + 0.15);
+  }
+
+  private nearCab(r: Ride) {
+    return r.deck === 0 && r.p.z > r.plan.L / 2 - 2.6 && r.p.x > -0.15 && r.p.x < 0.9 && Boolean(this.crews.get(r.bus)?.captain);
+  }
+
+  private occupied(r: Ride, s: BusSeat) {
+    const c = this.crews.get(r.bus);
+    return Boolean(c?.passengers.some((p) => p.seat === s && p.state === 'seated'));
+  }
+
+  private freeSeatNear(r: Ride): BusSeat | null {
+    let best: BusSeat | null = null, bd = 1.0;
+    for (const s of r.plan.seats) {
+      if (s.deck !== r.deck || this.occupied(r, s)) continue;
+      const d = Math.hypot(s.x - r.p.x, s.z - r.p.z);
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  private ringBell(r: Ride) {
+    r.bell = true;
+    this.ding();
+    this.host.taunt('Bus', '下一站停车', 'Bus stopping at the next stop');
+  }
+
+  // ------------------------------------------------------------ per frame
+
+  update(dt: number, now: number) {
+    const buses = this.host.buses();
+    // crews: real people in the buses near the camera (a few times a second)
+    if (now - this.lastCrew > 400) {
+      this.lastCrew = now;
+      this.assignCrews(buses);
+    }
+    // doors and next-stop screens
+    const stops = this.host.stops();
+    for (const b of buses) {
+      const dwell = b.v < 0.15 && now < b.dwellUntil;
+      const want = dwell || this.holds(b) ? 1 : 0;
+      let k = this.doorK.get(b) ?? 0;
+      k += Math.max(-dt / 0.9, Math.min(dt / 0.9, want - k));
+      this.doorK.set(b, k);
+      const info = b.group.userData.zbBus as { doors: BusDoors; screens: BusScreens; inner?: THREE.Object3D | null } | undefined;
+      if (info) {
+        // the cabin (seats, poles, linings: ~130k vertices) only near the camera
+        if (info.inner === undefined) info.inner = b.group.getObjectByName('busInterior') ?? null;
+        if (info.inner) {
+          const cam = this.host.camera.position;
+          info.inner.visible = this.ride?.bus === b || Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z) < 45;
+        }
+        info.doors.set(0, k);
+        info.doors.set(1, k);
+        if (stops.length && (this.ride?.bus === b || (now | 0) % 1000 < 40)) {
+          const total = b.path.totalLength;
+          let next = stops[0], bestA = Infinity;
+          for (const st of stops) {
+            const a = (((st.dist + b.halfLen - 3.2 - b.dist) % total) + total) % total;
+            if (a > 1 && a < bestA) {
+              bestA = a;
+              next = st;
+            }
+          }
+          const nm = STOP_NAMES[next.code] ?? [next.code, next.code];
+          info.screens.setNextStop(nm[0], nm[1], this.ride?.bus === b && this.ride.bell);
+        }
+      }
+    }
+    this.updateCrews(dt, now);
+    this.updateHijacked(dt, now);
+    this.updateWalkers(dt);
+    const r = this.ride;
+    if (!r) return;
+    if (this.placed && Math.hypot(this.host.playerPos.x - this.placed.x, this.host.playerPos.z - this.placed.z) > 3) {
+      // teleported off the bus (map travel, a scripted move): the ride just ends
+      this.placed = null;
+      this.endRide(r, false);
+      return;
+    }
+    r.t += dt;
+    switch (r.state) {
+      case 'board':
+        if (this.followPath(r, dt, 1.7)) {
+          r.state = 'walk';
+          r.t = 0;
+        }
+        // tap the card at the reader
+        if (!r.tapped && r.path.length === 1) {
+          r.tapped = true;
+          this.beep();
+          if (!this.fareNotified) {
+            this.fareNotified = true;
+            this.host.notify('刷卡 shuā kǎ · tap your card', 'Beep! The 车费 chēfèi (fare) comes off your card. Walk in and find a seat: E to sit, G to ring the bell.', '刷卡');
+          }
+        }
+        break;
+      case 'walk':
+        this.freeWalk(r, dt);
+        if (r.bell && (this.doorK.get(r.bus) ?? 0) > 0.95) r.bell = false; // doors open: the bell resets
+        break;
+      case 'sitting': {
+        const k = smooth(r.t / 0.6);
+        const s = r.seat!;
+        r.p.set(r.standFrom!.x + (s.x - r.standFrom!.x) * k, r.standFrom!.y + (s.y - 0.48 - r.standFrom!.y) * k, r.standFrom!.z + (s.z - r.standFrom!.z) * k);
+        r.yaw += wrap(s.yaw - r.yaw) * Math.min(1, dt * 8);
+        if (r.t >= 0.6) {
+          r.state = 'seated';
+          r.t = 0;
+        }
+        this.host.setLoco(k < 0.6 ? 'walk' : 'idle');
+        break;
+      }
+      case 'seated':
+        if (r.bell && (this.doorK.get(r.bus) ?? 0) > 0.95) r.bell = false;
+        this.host.setLoco('idle');
+        break;
+      case 'standing': {
+        const k = smooth(r.t / 0.5);
+        const s = r.seat!;
+        const to = r.standFrom!;
+        r.p.set(s.x + (to.x - s.x) * k, s.y - 0.48 + (to.y - (s.y - 0.48)) * k, s.z + (to.z - s.z) * k);
+        if (r.t >= 0.5) {
+          r.state = 'walk';
+          r.seat = null;
+          r.t = 0;
+        }
+        this.host.setLoco('idle');
+        break;
+      }
+      case 'alight':
+        if (this.followPath(r, dt, 1.8)) {
+          this.endRide(r, true);
+          return;
+        }
+        break;
+      case 'hijack':
+        if (this.hijackStep(r, dt)) return;
+        break;
+    }
+    this.place(r);
+    this.host.mixerUpdate(dt);
+  }
+
+  /** Walk a scripted path in bus space; true when done. Steps up / down at the doors. */
+  private followPath(r: Ride, dt: number, speed: number) {
+    const tgt = r.path[0];
+    if (!tgt) return true;
+    const dx = tgt.x - r.p.x, dz = tgt.z - r.p.z;
+    const d = Math.hypot(dx, dz);
+    const step = speed * dt;
+    if (d > 0.02) r.yaw += wrap(Math.atan2(dx, dz) - r.yaw) * Math.min(1, dt * 10);
+    if (d <= step) {
+      r.p.x = tgt.x;
+      r.p.z = tgt.z;
+      r.path.shift();
+    } else {
+      r.p.x += (dx / d) * step;
+      r.p.z += (dz / d) * step;
+    }
+    // inside the body: the deck floor; outside: the street (bus space y = 0 is about road level)
+    const inside = Math.abs(r.p.x) < r.plan.W / 2 - 0.05;
+    r.p.y += ((inside ? r.plan.decks[0].floor : 0) - r.p.y) * Math.min(1, dt * 14);
+    r.deck = 0;
+    this.host.setLoco(r.path.length ? 'walk' : 'idle');
+    return r.path.length === 0;
+  }
+
+  /** On foot inside the bus: WASD within the cabin, the stairs between the decks. */
+  private freeWalk(r: Ride, dt: number) {
+    const keys = this.host.keys;
+    const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const turn = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+    const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    if (turn) r.yaw += turn * 2.2 * dt;
+    if (!fwd) {
+      this.host.setLoco('idle');
+      return;
+    }
+    const sp = (run ? 2.8 : 1.55) * (fwd > 0 ? 1 : -0.6);
+    const nx = r.p.x + Math.sin(r.yaw) * sp * dt, nz = r.p.z + Math.cos(r.yaw) * sp * dt;
+    const tryMove = (x: number, z: number) => {
+      const f = floorAt(r.plan, r.deck, x, z);
+      if (f === null) return false;
+      // stairs: no jumping more than a step
+      if (Math.abs(f - r.p.y) > 0.4) return false;
+      r.p.set(x, f, z);
+      const st = r.plan.stairs;
+      if (st) {
+        const mid = (r.plan.decks[0].floor + r.plan.decks[1].floor) / 2;
+        r.deck = f > mid ? 1 : 0;
+      }
+      return true;
+    };
+    // slide along walls and seat ends
+    if (!tryMove(nx, nz) && !tryMove(nx, r.p.z)) tryMove(r.p.x, nz);
+    this.host.setLoco(run ? 'run' : 'walk');
+  }
+
+  /** Put the player's model where the ride says (bus space to world). */
+  private place(r: Ride) {
+    const g = r.bus.group;
+    g.updateMatrixWorld(true);
+    const w = this._v.copy(r.p).applyMatrix4(g.matrixWorld);
+    const busYaw = g.rotation.y;
+    this.host.playerRoot.position.copy(w);
+    this.host.playerRoot.rotation.set(0, busYaw + r.yaw, 0);
+    this.host.playerPos.set(w.x, w.y, w.z);
+    (this.placed ??= new THREE.Vector3()).copy(w);
+    this.host.setYaw(busYaw + r.yaw);
+  }
+
+  private endRide(r: Ride, onStreet: boolean) {
+    const g = r.bus.group;
+    if (onStreet) {
+      const w = g.localToWorld(r.p.clone());
+      w.y = this.host.floorY(w.x, w.z);
+      this.host.playerPos.copy(w);
+      this.host.playerRoot.position.copy(w);
+      this.host.playerRoot.rotation.set(0, g.rotation.y + r.yaw, 0);
+      this.host.setYaw(g.rotation.y + r.yaw);
+      this.host.setLoco('idle');
+    }
+    this.ride = null;
+    this.placed = null;
+    this.host.onRideEnd();
+  }
+
+  // ------------------------------------------------------------ hijack
+
+  private hijackStep(r: Ride, dt: number): boolean {
+    const crew = this.crews.get(r.bus);
+    if (r.path.length) {
+      this.followPath(r, dt, 2.2);
+      return false;
+    }
+    if (!r.captain && r.pullT === 0) {
+      // no rigged captain (yet): get one into the seat first (none to be had: the seat is free)
+      const cap = crew?.captain ?? null;
+      if (!cap) {
+        this.ensureCrew(r.bus, true);
+        if (r.t > 1.5) r.pullT = 1.3;
+        return false;
+      }
+      r.captain = cap;
+      crew!.captain = null;
+      r.pullT = 0;
+      // face the captain, record the standing pose, then haul
+      const m = cap.model;
+      const wp = m.getWorldPosition(new THREE.Vector3());
+      const wq = m.getWorldQuaternion(new THREE.Quaternion());
+      m.removeFromParent();
+      m.position.copy(wp);
+      m.rotation.set(0, new THREE.Euler().setFromQuaternion(wq, 'YXZ').y, 0);
+      this.host.scene.add(m);
+      ensureStandPose(m, cap.mixer);
+      r.pullFrom = wp.clone();
+      this.host.taunt('You', '下车！', 'Get off the bus!');
+      this.passengersPanic(r.bus);
+    }
+    const cap = r.captain;
+    r.pullT += dt;
+    const g = r.bus.group;
+    const plan = r.plan;
+    const seatSide = plan.driverSeat;
+    r.yaw += wrap(Math.atan2(seatSide.x - r.p.x, seatSide.z - r.p.z) - r.yaw) * Math.min(1, dt * 10);
+    const t = r.pullT;
+    if (cap && r.pullFrom) {
+      // up out of the seat into the gangway, dragged to the front door, shoved down the step
+      const k1 = smooth((t - 0.25) / 0.5), k2 = smooth((t - 0.75) / 0.5);
+      const deck = g.localToWorld(new THREE.Vector3(0.2, plan.decks[0].floor, plan.L / 2 - 1.1));
+      const door = g.localToWorld(plan.doors[0].inside.clone().add(new THREE.Vector3(0.2, 0, 0)));
+      const m = cap.model;
+      const ax = r.pullFrom.x + (deck.x - r.pullFrom.x) * k1, ay = r.pullFrom.y + (deck.y - r.pullFrom.y) * k1, az = r.pullFrom.z + (deck.z - r.pullFrom.z) * k1;
+      m.position.set(ax + (door.x - ax) * k2, ay + (door.y - 0.2 - ay) * k2, az + (door.z - az) * k2);
+      m.rotation.y = g.rotation.y + Math.PI / 2 * k1;
+      if (t >= 1.3) {
+        const dir = new THREE.Vector3(1, 0, -0.1).normalize().applyQuaternion(g.getWorldQuaternion(this._q));
+        this.host.jack.begin(cap, 'Bus Captain 巴士司机', new THREE.Vector3(dir.x * 3.4, 0.7, dir.z * 3.4), { bus: true });
+        r.captain = null;
+        r.pullFrom = null;
+        r.pullT = 1.3;
+      }
+    }
+    if (t >= 1.35) {
+      // into the seat
+      const k = smooth((t - 1.35) / 0.7);
+      const from = this.cabSpot(plan);
+      const to = new THREE.Vector3(plan.driverSeat.x, plan.driverSeat.y - 0.48 + 0.0, plan.driverSeat.z);
+      r.p.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k);
+      r.yaw += wrap(0 - r.yaw) * Math.min(1, dt * 6);
+      if (t >= 2.05) {
+        const b = r.bus;
+        const crewNow = this.crews.get(b);
+        this.crews.delete(b);
+        this.ride = null;
+        this.placed = null;
+        if (crewNow) {
+          if (this.hijacked) this.dropCrew(this.hijacked.crew);
+          this.hijacked = { bus: b, crew: crewNow, stillT: 0, doorK: this.doorK.get(b) ?? 1, screamed: true };
+        }
+        this.host.takeBus(b);
+        this.host.onRideEnd();
+        return true;
+      }
+    }
+    this.host.setLoco('idle');
+    return false;
+  }
+
+  /**
+   * The bus is being taken from outside (F): hand over the rigged captain in the seat (still a child of
+   * the bus, or null); the riders panic and get off at the first stop.
+   */
+  releaseCaptain(b: RideBus): Human | null {
+    const c = this.crews.get(b);
+    if (!c) return null;
+    this.crews.delete(b);
+    const cap = c.captain;
+    c.captain = null;
+    if (c.passengers.length) {
+      if (this.hijacked) this.dropCrew(this.hijacked.crew);
+      this.hijacked = { bus: b, crew: c, stillT: 0, doorK: this.doorK.get(b) ?? 0, screamed: true };
+      this.panic(c);
+    } else c.holder.removeFromParent();
+    return cap;
+  }
+
+  private passengersPanic(b: RideBus) {
+    const c = this.crews.get(b);
+    if (c) this.panic(c);
+  }
+
+  private panic(c: Crew) {
+    let n = 0;
+    for (const p of c.passengers) {
+      p.scare = 1.6;
+      if (n < 2) {
+        const [text, en] = SCREAMS[(n + this.humanSerial) % SCREAMS.length];
+        this.host.bubble(p.h.model, text, 1600);
+        if (n === 0) this.host.taunt('Passenger 乘客', text, en);
+        n++;
+      }
+    }
+  }
+
+  /** The player is driving a bus with people still on it: they get off at the first stop. */
+  private updateHijacked(dt: number, now: number) {
+    const h = this.hijacked;
+    if (!h) return;
+    const g = h.bus.group;
+    if (!g.parent) {
+      this.hijacked = null;
+      return;
+    }
+    const prev = h.bus.group.userData.zbPrevPos as THREE.Vector3 | undefined;
+    const cur = g.position.clone();
+    const sp = prev ? prev.distanceTo(cur) / Math.max(1e-3, dt) : 0;
+    g.userData.zbPrevPos = cur;
+    h.stillT = sp < 0.4 ? h.stillT + dt : 0;
+    const leaving = h.stillT > 1.0 && h.crew.passengers.some((p) => p.state !== 'out');
+    h.doorK += Math.max(-dt / 0.9, Math.min(dt / 0.9, (leaving ? 1 : 0) - h.doorK));
+    const info = g.userData.zbBus as { doors: BusDoors } | undefined;
+    info?.doors.set(0, h.doorK);
+    info?.doors.set(1, h.doorK);
+    const plan = busPlan(h.bus.type);
+    for (const p of h.crew.passengers) {
+      if (p.state === 'seated' && leaving && h.doorK > 0.8) {
+        // up and out of the nearest door
+        p.state = 'leaving';
+        const door = plan.doors.reduce((a, d) => (Math.abs((d.z0 + d.z1) / 2 - p.seat.z) < Math.abs((a.z0 + a.z1) / 2 - p.seat.z) ? d : a));
+        const aisle = new THREE.Vector3(0.05, plan.decks[p.seat.deck].floor, p.seat.z + 0.35);
+        const path: THREE.Vector3[] = [aisle];
+        if (p.seat.deck === 1 && plan.stairs) {
+          path.push(new THREE.Vector3(0.05, plan.decks[1].floor, plan.stairs.zTop - 0.3), new THREE.Vector3((plan.stairs.x0 + plan.stairs.x1) / 2, plan.decks[1].floor, plan.stairs.zTop - 0.2), new THREE.Vector3((plan.stairs.x0 + plan.stairs.x1) / 2, plan.decks[0].floor, plan.stairs.zBottom + 0.2), new THREE.Vector3(0.05, plan.decks[0].floor, plan.stairs.zBottom + 0.3));
+        }
+        path.push(new THREE.Vector3(0.05, plan.decks[0].floor, (door.z0 + door.z1) / 2), door.inside.clone(), door.outside.clone().setX(door.outside.x + 1.2));
+        p.path = path;
+        p.p = new THREE.Vector3(p.seat.x, p.seat.y - 0.48, p.seat.z);
+        p.t = Math.random() * 0.8;
+        p.h.mixer.clipAction(p.h.clips.walk).reset().play();
+        p.h.mixer.clipAction(p.h.clips.idle).fadeOut(0.2);
+      }
+    }
+    if (h.crew.passengers.every((p) => p.state === 'out')) {
+      this.hijacked = null;
+      h.crew.holder.removeFromParent();
+    }
+    void now;
+  }
+
+  // ------------------------------------------------------------ crews
+
+  private takeHuman(): Human | null {
+    const free = this.humanPool.pop();
+    if (free) return free;
+    const h = this.host.makeHuman(this.humanSerial % 3 !== 0, 70 + this.humanSerial * 3);
+    this.humanSerial++;
+    if (!h) return null;
+    h.model.traverse((o: any) => {
+      if (o.isMesh) o.castShadow = false;
+    });
+    h.mixer.clipAction(h.clips.idle).play();
+    h.mixer.update(Math.random() * 2);
+    return h;
+  }
+
+  private giveBack(h: Human) {
+    h.model.removeFromParent();
+    this.humanPool.push(h);
+  }
+
+  /** Standing hip height of a model (to sit it on a cushion). */
+  private hips(h: Human) {
+    let v = this.hipH.get(h.model);
+    if (v !== undefined) return v;
+    const b = seatBones(h.model).hips;
+    h.model.updateMatrixWorld(true);
+    v = b ? b.getWorldPosition(this._v).y - h.model.getWorldPosition(new THREE.Vector3()).y : 0.95;
+    if (!(v > 0.5 && v < 1.3)) v = 0.95;
+    this.hipH.set(h.model, v);
+    return v;
+  }
+
+  private ensureCrew(b: RideBus, withPassengers: boolean) {
+    let c = this.crews.get(b);
+    if (!c) {
+      const holder = new THREE.Group();
+      holder.name = 'busPeople';
+      holder.userData.zbNotDriver = true;
+      b.group.add(holder);
+      c = { bus: b, captain: null, passengers: [], holder };
+      this.crews.set(b, c);
+    }
+    const plan = busPlan(b.type);
+    if (!c.captain) {
+      const h = this.takeHuman();
+      if (h) {
+        c.captain = h;
+        const s = plan.driverSeat;
+        b.group.add(h.model);
+        h.model.position.set(s.x, s.y + 0.06 - this.hips(h), s.z);
+        h.model.rotation.set(0, 0, 0);
+        h.model.visible = true;
+      }
+    }
+    if (withPassengers && !c.passengers.length) {
+      // a handful of riders in deterministic seats (not the front pair, kept free for the player)
+      const seats = plan.seats.filter((s, i) => (i * 7 + b.group.id) % 4 === 0 && !(s.deck === 0 && s.z > plan.L / 2 - 3.3)).slice(0, 6);
+      for (const seat of seats) {
+        const h = this.takeHuman();
+        if (!h) break;
+        c.holder.add(h.model);
+        h.model.position.set(seat.x, seat.y + 0.06 - this.hips(h), seat.z);
+        h.model.rotation.set(0, seat.yaw, 0);
+        h.model.visible = true;
+        c.passengers.push({ h, seat, state: 'seated', t: 0, path: [], p: new THREE.Vector3(), yaw: seat.yaw, scare: 0 });
+      }
+    }
+    return c;
+  }
+
+  private dropCrew(c: Crew) {
+    if (c.captain) this.giveBack(c.captain);
+    for (const p of c.passengers) if (p.state !== 'out') this.giveBack(p.h);
+    c.holder.removeFromParent();
+    this.crews.delete(c.bus);
+  }
+
+  private assignCrews(buses: RideBus[]) {
+    const cam = this.host.camera.position;
+    const ridden = this.ride?.bus;
+    const want = new Set<RideBus>();
+    const sorted = buses
+      .map((b) => ({ b, d: Math.hypot(b.group.position.x - cam.x, b.group.position.z - cam.z) }))
+      .filter((x) => x.d < 40 || x.b === ridden)
+      .sort((a, c) => a.d - c.d);
+    // captains in the two nearest buses; riders only in the nearest one close up (or the one you are on)
+    for (const { b } of sorted.slice(0, 2)) want.add(b);
+    if (ridden) want.add(ridden);
+    for (const c of [...this.crews.values()]) if (!want.has(c.bus)) this.dropCrew(c);
+    const first = sorted[0];
+    for (const b of want) {
+      const riders = b === ridden || (first?.b === b && first.d < 24);
+      const c = this.ensureCrew(b, riders);
+      if (!riders && c.passengers.length && (first?.b !== b || first.d > 32)) {
+        for (const p of c.passengers) if (p.state !== 'out') this.giveBack(p.h);
+        c.passengers.length = 0;
+      }
+    }
+  }
+
+  private updateCrews(dt: number, now: number) {
+    const all = [...this.crews.values()];
+    if (this.hijacked) all.push(this.hijacked.crew);
+    for (const c of all) {
+      const q = c.bus.group.getWorldQuaternion(this._q).clone();
+      // Seated people barely move: pose them at 10 Hz unless the player is on board (the pose sticks to
+      // the bones in between, and turns with the bus).
+      const close = this.ride?.bus === c.bus || this.hijacked?.crew === c;
+      c.acc = (c.acc ?? 0) + dt;
+      const tick = close || c.acc >= 0.1;
+      const sdt = c.acc;
+      if (tick) c.acc = 0;
+      if (c.captain && tick) {
+        c.captain.mixer.update(sdt);
+        applySeatPose(c.captain.model, q, 'bus-wheel', 1);
+      }
+      for (const p of c.passengers) {
+        if (p.state === 'out') continue;
+        if (p.state === 'seated' && !tick && p.scare <= 0) continue;
+        p.h.mixer.update(p.state === 'seated' ? sdt : dt);
+        if (p.state === 'seated') {
+          applySeatPose(p.h.model, q, 'bench', 1);
+          if (p.scare > 0) {
+            p.scare -= dt;
+            armsUp(p.h.model, c.bus.group.rotation.y, now, Math.min(1, p.scare));
+          }
+          continue;
+        }
+        // leaving: walk the path in bus space, then out on to the pavement as a walker
+        p.t -= dt;
+        if (p.t > 0) {
+          applySeatPose(p.h.model, q, 'bench', 1);
+          continue;
+        }
+        const tgt = p.path[0];
+        if (!tgt) {
+          // off the bus: hand to the pavement walkers
+          const m = p.h.model;
+          const w = m.getWorldPosition(new THREE.Vector3());
+          m.removeFromParent();
+          m.position.set(w.x, this.host.floorY(w.x, w.z), w.z);
+          this.host.scene.add(m);
+          p.state = 'out';
+          this.walkers.push({ h: p.h, yaw: c.bus.group.rotation.y + Math.PI / 2 + (Math.random() - 0.5), t: 0 });
+          continue;
+        }
+        const dx = tgt.x - p.p.x, dz = tgt.z - p.p.z, d = Math.hypot(dx, dz);
+        const step = 1.9 * dt;
+        p.yaw = Math.atan2(dx, dz);
+        if (d <= step) {
+          p.p.copy(tgt);
+          p.path.shift();
+        } else {
+          p.p.x += (dx / d) * step;
+          p.p.z += (dz / d) * step;
+          p.p.y += (tgt.y - p.p.y) * Math.min(1, dt * 6);
+        }
+        const inside = Math.abs(p.p.x) < BUS_DIMS[c.bus.type].W / 2;
+        p.h.model.position.set(p.p.x, inside ? p.p.y : 0, p.p.z);
+        p.h.model.rotation.set(0, p.yaw, 0);
+      }
+    }
+  }
+
+  private updateWalkers(dt: number) {
+    for (let i = this.walkers.length - 1; i >= 0; i--) {
+      const w = this.walkers[i];
+      w.t += dt;
+      const m = w.h.model;
+      const nx = m.position.x + Math.sin(w.yaw) * 1.6 * dt, nz = m.position.z + Math.cos(w.yaw) * 1.6 * dt;
+      if (!this.host.blocked(nx, nz, 0.3)) m.position.set(nx, this.host.floorY(nx, nz), nz);
+      else w.yaw += 2 * dt;
+      m.rotation.set(0, w.yaw, 0);
+      w.h.mixer.update(dt);
+      if (w.t > 6) {
+        w.h.mixer.stopAllAction();
+        w.h.mixer.clipAction(w.h.clips.idle).reset().play();
+        this.giveBack(w.h);
+        this.walkers.splice(i, 1);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ poses and camera
+
+  /** After the mixers: the player seated / holding on, reaching for the captain. */
+  applyPoses(now: number) {
+    const r = this.ride;
+    const m = this.host.playerModel();
+    if (!r || !m) return;
+    const q = r.bus.group.getWorldQuaternion(this._q);
+    if (r.state === 'seated') applySeatPose(m, q, 'bench', 1);
+    else if (r.state === 'sitting') applySeatPose(m, q, 'bench', smooth(r.t / 0.6));
+    else if (r.state === 'standing') applySeatPose(m, q, 'bench', 1 - smooth(r.t / 0.5));
+    else if (r.state === 'walk' && r.bus.v > 0.5 && !this.host.keys.has('KeyW')) applySeatPose(m, q, 'grab', 0.9);
+    else if (r.state === 'hijack' && r.captain) {
+      const head = seatBones(r.captain.model).head;
+      if (head) {
+        const at = head.getWorldPosition(this._v);
+        reachFor(m, true, at, 1);
+        reachFor(m, false, at, 1);
+      }
+    } else if (r.state === 'hijack' && !r.path.length && r.pullT > 1.35) applySeatPose(m, q, 'bus-wheel', smooth((r.pullT - 1.35) / 0.7));
+    void now;
+  }
+
+  /** Inside the bus: a close shoulder camera kept inside the cabin. true = handled. */
+  updateCamera(dt: number): boolean {
+    const r = this.ride;
+    if (!r) return false;
+    const cam = this.host.camera;
+    const g = r.bus.group;
+    g.updateMatrixWorld(true);
+    const { W, L } = r.plan;
+    const off = this.host.camOffsets();
+    const yaw = r.yaw + off.yaw;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const inside = Math.abs(r.p.x) < W / 2 - 0.05;
+    const seated = r.state === 'seated' || r.state === 'sitting';
+    const headY = r.p.y + (seated ? 1.25 : 1.6);
+    let back = seated ? 1.15 : 1.45;
+    let up = seated ? 0.35 : 0.22;
+    if (!inside) {
+      back = 3.2;
+      up = 0.5;
+    }
+    const want = new THREE.Vector3(r.p.x - fx * back + Math.cos(yaw) * 0.18, headY + up - off.pitch * 0.8, r.p.z - fz * back - Math.sin(yaw) * 0.18);
+    if (inside) {
+      const deck = r.plan.decks[r.deck];
+      // keep well clear of the ceiling and linings: a lens a hand's width from a surface shows only noise
+      want.x = Math.max(-W / 2 + 0.38, Math.min(W / 2 - 0.38, want.x));
+      want.z = Math.max(-L / 2 + 0.45, Math.min(L / 2 - 0.5, want.z));
+      want.y = Math.max(deck.floor + 0.5, Math.min(deck.ceil - 0.4, want.y));
+    }
+    const look = new THREE.Vector3(r.p.x + fx * 3, (inside ? Math.min(headY, r.plan.decks[r.deck].ceil - 0.45) : headY) - 0.1 - off.pitch * 1.6, r.p.z + fz * 3);
+    if (!r.camL) {
+      // start from where the camera is now (no cut)
+      r.camL = g.worldToLocal(cam.position.clone());
+      this.lookSm.copy(look);
+    }
+    const k = 1 - Math.exp(-dt * (inside ? 9 : 5));
+    r.camL.lerp(want, k);
+    this.lookSm.lerp(look, 1 - Math.exp(-dt * 12));
+    this.camSm.copy(r.camL).applyMatrix4(g.matrixWorld);
+    cam.position.copy(this.camSm);
+    cam.lookAt(this._v.copy(this.lookSm).applyMatrix4(g.matrixWorld));
+    const fov = inside ? 64 : 55;
+    if (Math.abs(cam.fov - fov) > 0.05) {
+      cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
+      cam.updateProjectionMatrix();
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ sounds
+
+  /** SimplyGo reader: a short bright double beep. */
+  private beep() {
+    const ctx = this.host.audio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime + 0.01;
+      for (const [d, f] of [[0, 2730], [0.11, 2730]] as [number, number][]) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'square';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + d);
+        g.gain.exponentialRampToValueAtTime(0.05, t + d + 0.005);
+        g.gain.setValueAtTime(0.05, t + d + 0.07);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.09);
+        o.connect(g).connect(ctx.destination);
+        o.start(t + d);
+        o.stop(t + d + 0.1);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Bell: the two-tone "ding" over the cab. */
+  private ding() {
+    const ctx = this.host.audio();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime + 0.01;
+      for (const [d, f] of [[0, 1318], [0.18, 1046]] as [number, number][]) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + d);
+        g.gain.exponentialRampToValueAtTime(0.12, t + d + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.9);
+        o.connect(g).connect(ctx.destination);
+        o.start(t + d);
+        o.stop(t + d + 1);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Dev / tests. */
+  debug() {
+    const r = this.ride;
+    return {
+      riding: Boolean(r),
+      state: r?.state ?? null,
+      deck: r?.deck ?? null,
+      local: r ? [+r.p.x.toFixed(2), +r.p.y.toFixed(2), +r.p.z.toFixed(2)] : null,
+      bell: r?.bell ?? false,
+      busV: r ? +r.bus.v.toFixed(2) : null,
+      doors: r ? +(this.doorK.get(r.bus) ?? 0).toFixed(2) : null,
+      crews: this.crews.size,
+      hijackedPassengers: this.hijacked ? this.hijacked.crew.passengers.map((p) => p.state) : null,
+    };
+  }
+
+  /** Dev / tests: put the player at a spot in the current bus. */
+  debugPlace(x: number, z: number, deck = 0) {
+    const r = this.ride;
+    if (!r) return false;
+    r.p.set(x, r.plan.decks[deck].floor, z);
+    r.deck = deck;
+    r.state = 'walk';
+    r.path = [];
+    return true;
+  }
+}

@@ -14,7 +14,10 @@ interface Box { minX: number; maxX: number; minZ: number; maxZ: number }
 // the shared collider list, which is the same array the movement check reads.
 const staticColliderQueue: Box[] = [];
 export function queueStaticCollider(x: number, z: number, half: number) {
-  staticColliderQueue.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half });
+  const b = { minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half };
+  staticColliderQueue.push(b);
+  // The same object ends up in the shared list: collapsing it later removes the collider.
+  return b;
 }
 
 const STOP_INFO: Record<string, { code: string; name: string; services: string[] }> = {

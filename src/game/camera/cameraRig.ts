@@ -178,7 +178,43 @@ export class CameraRig {
     }
   }
 
+  /**
+   * Ease from wherever the camera is now into what the rig computes over the next `ms` (getting into or
+   * out of a vehicle, stepping off a bus): the rig's state snaps, the view glides.
+   */
+  beginBlend(ms = 900) {
+    const cam = this.camera;
+    this.blend = { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, t0: performance.now(), ms };
+  }
+
+  private blend: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number; t0: number; ms: number } | null = null;
+
+  private finishBlend() {
+    const b = this.blend;
+    if (!b) return;
+    const k = (performance.now() - b.t0) / b.ms;
+    if (k >= 1) {
+      this.blend = null;
+      return;
+    }
+    const e = k * k * (3 - 2 * k);
+    const cam = this.camera;
+    cam.position.lerpVectors(b.pos, cam.position, e);
+    cam.quaternion.slerpQuaternions(b.quat, cam.quaternion, e);
+    const fov = b.fov + (cam.fov - b.fov) * e;
+    if (Math.abs(fov - cam.fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
   driving(v: RigVehicle, c: RigCommon) {
+    if (!this.wasDriving && !c.snap) this.beginBlend(1100);
+    this.drivingInner(v, c);
+    this.finishBlend();
+  }
+
+  private drivingInner(v: RigVehicle, c: RigCommon) {
     const dt = c.dt;
     const cam = this.camera;
     const snap = c.snap || this.snapNext || !this.wasDriving;
@@ -315,6 +351,12 @@ export class CameraRig {
   }
 
   onFoot(p: RigFoot, c: RigCommon) {
+    if (this.wasDriving && !c.snap) this.beginBlend(900);
+    this.onFootInner(p, c);
+    this.finishBlend();
+  }
+
+  private onFootInner(p: RigFoot, c: RigCommon) {
     const dt = c.dt;
     const cam = this.camera;
     const snap = c.snap || this.snapNext || this.wasDriving;

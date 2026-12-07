@@ -75,6 +75,7 @@ export class DriveController {
   private axleR = -1.4;
   private track = 0.8;
   private lastImpactAt = 0;
+  private bikeLean = 0;
   private smokeAcc = 0;
   readonly tel: DriveTelemetry = {
     speed: 0, vLong: 0, slip: 0, yawRate: 0, aLong: 0, aLat: 0, rpm: 0, gear: 0, throttle: 0, skid: 0,
@@ -213,7 +214,11 @@ export class DriveController {
     this.roll.x = clamp(this.roll.x, -0.16, 0.16);
     g.position.y = this.heave.x + this.lift - Math.abs(this.roll.x) * 0.15;
     g.rotation.order = 'YXZ';
-    g.rotation.set(this.pitch.x, s.h, this.roll.x);
+    if (sp.cls === 'motorbike') {
+      // two wheels: lean into the turn (balance angle for the cornering force), no body roll
+      this.bikeLean += (clamp(-Math.atan2(s.aLat, 9.81), -0.75, 0.75) - this.bikeLean) * Math.min(1, dt * 6);
+      g.rotation.set(this.pitch.x * 0.5, s.h, this.bikeLean);
+    } else g.rotation.set(this.pitch.x, s.h, this.roll.x);
 
     // ---------- wheels: spin (incremental, so GLB wheel nodes keep their own base pose) and steer
     const dF = s.spinF - this.lastSpinF, dR = s.spinR - this.lastSpinR;
