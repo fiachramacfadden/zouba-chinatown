@@ -1144,10 +1144,10 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 
 /** Recolours a tee by luminance inside the shirt column of the body atlas (sleeves/trousers/skin untouched). */
 /**
- * 红乐 (src/story): a persimmon trouser suit and white sneakers on the Business_Female_03 body. Its atlas
+ * 红乐 (src/story): a knee-length pink dress and white sneakers on the Business_Female_03 body. Its atlas
  * keeps the legs (skin, top corners), the jacket and skirt (grey-brown, middle), hands (skin, bottom
- * corners) and shoes (dark grey, bottom). Skin in the leg block and every cloth pixel become the suit;
- * the shoe pixels go white; hands and the neckline stay as painted.
+ * corners) and shoes (dark grey, bottom). Every cloth pixel, the shirt in the neckline included, becomes
+ * the dress, so jacket and skirt read as one dress; the legs stay bare skin and the shoe pixels go white.
  */
 function suitMaterial(src: THREE.MeshStandardMaterial, suit: string, shoe: string) {
   return cached(`rbsuit|${src.uuid}|${suit}|${shoe}`, () => {
@@ -1174,13 +1174,13 @@ function suitMaterial(src: THREE.MeshStandardMaterial, suit: string, shoe: strin
   float blouse = neck * (1.0 - skin) * step(lum, 0.05); // the dark shirt in the V of the jacket
   float cloth = (1.0 - skin) * (1.0 - blouse) * (1.0 - shoes) * step(0.005, lum);
   float shade = clamp(0.7 + (lum - 0.15) * 1.6, 0.5, 1.25);
-  diffuseColor.rgb = mix(c, uSuit * shade, max(legs, cloth) * (1.0 - hands));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.85, 0.82) * clamp(0.75 + lum * 2.0, 0.7, 1.1), blouse);
+  diffuseColor.rgb = mix(c, uSuit * shade, cloth * (1.0 - hands));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSuit * clamp(0.75 + lum * 2.0, 0.7, 1.1), blouse);
   diffuseColor.rgb = mix(diffuseColor.rgb, uShoe * clamp(0.85 + lum, 0.8, 1.1), shoes);
 }
 #endif`);
     };
-    m.customProgramCacheKey = () => 'rb-suit';
+    m.customProgramCacheKey = () => 'rb-dress';
     return m;
   });
 }
@@ -1239,12 +1239,12 @@ function dressRocketboxHead(model: THREE.Object3D, L: Look) {
 
 /**
  * 红乐 Hóng Lè, founder of the fictional Megaswee (src/story): late forties, a silver-streaked chin-length
- * bob, oversized tortoiseshell glasses, a tailored persimmon-red trouser suit and spotless white sneakers.
+ * bob, oversized tortoiseshell glasses, a tailored knee-length pink dress and spotless white sneakers.
  * Glamorous the way a very good lawyer is. An original design, not based on any real person.
  */
 export function hongleLook(): Look {
   return {
-    archetype: 'officeF', female: true, top: '#cf4a26', bottom: '#cf4a26', shoe: '#f5f5f3', pattern: 'plain',
+    archetype: 'officeF', female: true, top: '#e07a9a', bottom: '#e07a9a', shoe: '#f5f5f3', pattern: 'plain',
     skin: [1.68, 1.48, 1.3], hair: '#a9a6a1', hairStyle: 'bob', glasses: true, glassesColor: '#5a3418', beard: false,
     height: 1, build: 0.97, special: 'hongle',
   };

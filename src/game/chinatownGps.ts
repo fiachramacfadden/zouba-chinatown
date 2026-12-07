@@ -418,7 +418,7 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     look: 'hongle',
     radius: 5,
     vocabIds: ['nihao'],
-    persona: 'Founder and CEO of the fictional Megaswee Pte Ltd: a sharp, unhurried woman in a persimmon trouser suit with a thermos of chrysanthemum tea.',
+    persona: 'Founder and CEO of the fictional Megaswee Pte Ltd: a sharp, unhurried woman in a tailored pink dress with a thermos of chrysanthemum tea.',
   },
   {
     // Satay street: Boon Tat St between Telok Ayer St and the CBD (the real one is a block east, by Lau Pa Sat).
