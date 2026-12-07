@@ -1097,7 +1097,7 @@ const RB_FILES = [
   'Male_Adult_11_MaleAdult17', 'Business_Male_02', 'Business_Male_06', 'Male_Adult_15',
   'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03',
   'Business_Female_03', 'Female_Adult_06', 'Chef_Female_01',
-  // 红乐 only: the knit-dress body with its texture repainted offline (pink, sleeveless, bare legs, white heels).
+  // 红乐 only: the knit-dress body with its textures repainted offline (red qipao, bare arms and legs, black heels).
   'Female_Adult_11_Hongle',
 ] as const;
 type RbName = (typeof RB_FILES)[number];
@@ -1197,13 +1197,14 @@ function dressRocketboxHead(model: THREE.Object3D, L: Look) {
 
 /**
  * 红乐 Hóng Lè, founder of the fictional Megaswee (src/story): late forties, long straight near-black hair
- * with a side part, slim rectangular tortoiseshell glasses, a fitted sleeveless knee-length pink dress and
- * white heels. The body is Rocketbox Female_Adult_11 with its texture repainted offline (tools/hongle-dress.py).
+ * with a side part, slim rectangular tortoiseshell glasses, a sleeveless knee-length red silk qipao with gold
+ * piping and frog buttons, and black low heels. The body is Rocketbox Female_Adult_11 with its textures
+ * repainted offline (tools/hongle-dress.py).
  * Glamorous the way a very good lawyer is. An original design, not based on any real person.
  */
 export function hongleLook(): Look {
   return {
-    archetype: 'officeF', female: true, top: '#e07a9a', bottom: '#e07a9a', shoe: '#f5f5f3', pattern: 'plain',
+    archetype: 'officeF', female: true, top: '#8e1119', bottom: '#8e1119', shoe: '#141212', pattern: 'plain',
     skin: [1.68, 1.48, 1.3], hair: '#2a1f19', hairStyle: 'long', glasses: true, glassesColor: '#5a3418', beard: false,
     height: 1, build: 0.97, special: 'hongle',
   };
@@ -1253,6 +1254,34 @@ ${family === 'm11'
 #endif`);
     };
     m.customProgramCacheKey = () => `rb-spf-${family}`;
+    return m;
+  });
+}
+
+/**
+ * 红乐's body and head (which carries the collar): the qipao's red silk and gold piping shine (lower roughness, picked out of the texture by
+ * colour), the black leather heels a little too; skin stays as it was.
+ */
+function silkMaterial(src: THREE.MeshStandardMaterial) {
+  return cached(`rbsilk|${src.uuid}`, () => {
+    const m = src.clone();
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+#ifdef USE_MAP
+{
+  vec3 c = texture2D(map, vMapUv).rgb;
+  float red = 1.0 - smoothstep(0.06, 0.16, c.g / max(c.r, 1e-3));
+  float gold = smoothstep(0.25, 0.4, c.r) * smoothstep(0.08, 0.18, c.g) * (1.0 - smoothstep(0.1, 0.17, c.b / max(c.r, 1e-3)));
+  float shoe = 1.0 - smoothstep(0.004, 0.01, dot(c, vec3(0.333)));
+  roughnessFactor = mix(roughnessFactor, 0.42, max(red, shoe * 0.8));
+  roughnessFactor = mix(roughnessFactor, 0.35, gold * 0.7);
+}
+#endif`,
+      );
+    };
+    m.customProgramCacheKey = () => 'rb-silk';
     return m;
   });
 }
@@ -1346,7 +1375,8 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
       const hongle = look?.special === 'hongle';
       const recolour = (m: any) =>
-        m?.name !== 'rb_body' ? m
+        hongle && (m?.name === 'rb_body' || m?.name === 'rb_head') ? silkMaterial(m) // the head mesh carries her collar
+        : m?.name !== 'rb_body' ? m
         : cop ? uniformMaterial(m, female ? 'f08' : 'm11', cop.top, cop.bottom)
         : !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee);
       model.traverse((o: any) => {

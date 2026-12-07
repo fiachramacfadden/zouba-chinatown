@@ -107,4 +107,4 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 >
 > 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
 
-红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar, MIT, its dress, sleeves and boots repainted by `tools/hongle-dress.py`; hair and glasses are the game's own procedural pieces). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.
+红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar, MIT, its dress repainted as a qipao, and its sleeves and boots as bare arms, calves and heels, by `tools/hongle-dress.py`; hair and glasses are the game's own procedural pieces). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.

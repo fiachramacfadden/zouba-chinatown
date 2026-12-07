@@ -184,10 +184,11 @@ interface Strand {
  * One strand at u around the head. off lifts it off the skull (layers), m is its collision margin,
  * tipJitter moves the cut end up or down.
  */
-function strand(u: number, off: number, m: number, tipJitter: number, rows: number, rootK = 0): Strand {
+function strand(u: number, off: number, m: number, tipJitter: number, rows: number, rootK = 0, tuck = false): Strand {
   const s = u < 0.5 ? u / 0.5 : (1 - u) / 0.5;
   const root = slerpDir(PART_FRONT, PART_CROWN, smooth(0, 1, s) * 0.85 + s * 0.15);
-  const exit = dirOf(HAIRLINE.getPoint(u));
+  // a lock tucked behind the ear leaves the hairline over the ear instead of at the temple
+  const exit = dirOf(HAIRLINE.getPoint(tuck ? (u < 0.5 ? u + 0.075 : u - 0.075) : u));
   const pts: THREE.Vector3[] = [];
   const NA = 10;
   for (let i = 0; i <= NA; i++) {
@@ -202,7 +203,7 @@ function strand(u: number, off: number, m: number, tipJitter: number, rows: numb
   const seg = 0.02, n = 34;
   const e = pts[NA];
   const dir = e.clone().sub(pts[NA - 1]).normalize();
-  const f = frontness(u);
+  const f = tuck ? 0 : frontness(u);
   // Around the shoulders the front locks are nudged forward and the rest firmly back, and all a touch
   // towards the middle, so nothing rests along the top of the shoulder or slides out to the arm. Lower
   // down only gravity acts, so the lengths hang straight against the back and chest.
@@ -400,15 +401,20 @@ export function longHairGeometry(fit: LongHairFit = 'slim') {
       k < CARDS
         ? clamp((k + 0.15 + rnd() * 0.7) / CARDS, 0.004, 0.996)
         : ((q: number) => (q < 0.5 ? q * 0.2 : 1 - (q - 0.5) * 0.2))(((k - CARDS) + rnd()) / FRONT);
-    const front = frontness(u) > 0.5;
-    const lift = (front ? 0.0095 : 0.0105) + rnd() * (front ? 0.009 : 0.008);
-    // roots start a few millimetres off the part so the part line stays clean
-    const st = strand(u, lift, lift + 0.004, (rnd() - 0.5) * 0.05, CROWS, 0.04 + rnd() * 0.05);
+    // Some of the locks round the face are tucked behind the ears, so the hair in front of the shoulders is
+    // a few uneven layers rather than two solid curtains.
+    const tuck = k >= CARDS && rnd() < 0.42;
+    const front = frontness(u) > 0.5 && !tuck;
+    const lift = (front ? 0.0095 : 0.0105) + rnd() * (front ? 0.011 : 0.008);
+    // roots start a few millimetres off the part so the part line stays clean; the front layers end at
+    // staggered lengths
+    const tip = (rnd() - 0.5) * (front ? 0.13 : 0.05);
+    const st = strand(u, lift, lift + 0.004, tip, CROWS, 0.04 + rnd() * 0.05, tuck);
     // Strands from neighbouring roots would hang down the same path and stack into one thick ribbon: fan
     // each card out a little (more for the locks in front of the shoulders) below the ears.
     {
       const spread = front ? 0.016 : 0.007;
-      const off = V((rnd() - 0.5) * 2 * spread, 0, (rnd() - 0.5) * 2 * spread);
+      const off = V((rnd() - 0.5) * 2 * spread * (front ? 1.4 : 1), 0, (rnd() - 0.5) * 2 * spread);
       for (const q of st.pts) {
         const k = smooth(0.05, -0.12, q.y);
         if (k <= 0) continue;
