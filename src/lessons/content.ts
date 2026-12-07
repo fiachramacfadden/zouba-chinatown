@@ -678,7 +678,61 @@ const police: LessonDef = {
   },
 };
 
-export const LESSONS: LessonDef[] = [firstSteps, greetings, survival, numbers, kopi, chickenRice, directions, taxi, bus, haggle, temple, mrt, smalltalk, police];
+
+// ---------------------------------------------------------------- U8 · 明天见 time and plans
+const twoOclock = opt('现在两点', 'xiàn zài liǎng diǎn', "it's two o'clock");
+const plans: LessonDef = {
+  id: 'plans',
+  unit: 'U8',
+  cn: '明天见',
+  py: 'míng tiān jiàn',
+  title: 'Making plans',
+  cando: 'Ask and tell the time, say today or tomorrow, morning or afternoon, and fix a time to meet.',
+  ctx: ['maxwell', 'street', 'busstop'],
+  after: ['smalltalk', 'numbers', 'taxi'],
+  intro: 'Your friend Jas wants to meet up. Making a plan needs only three things: when, what time, and where. You already have "where".',
+  model: [
+    L('Jas', '我们明天去佛牙寺吧！', 'wǒ men míng tiān qù fó yá sì ba!', "Let's go to the Buddha Tooth temple tomorrow!"),
+    L(YOU, '好的！几点？', 'hǎo de! jǐ diǎn?', 'Sure! What time?'),
+    L('Jas', '上午十点。', 'shàng wǔ shí diǎn.', '10 a.m.'),
+    L(YOU, '好，明天见！', 'hǎo, míng tiān jiàn!', 'OK, see you tomorrow!'),
+  ],
+  teach: ['mingtian', 'jidian', 'dian-oclock', ['shangwu', 'xiawu'], 'mingtianjian'],
+  reuse: ['foyasi', 'ba-particle', 'haode'],
+  focus: {
+    title: 'When comes first',
+    body: 'Time goes before the verb, never at the end: 我们明天去 "we tomorrow go", not 我们去明天. Bigger before smaller: 明天上午十点 "tomorrow, morning, ten o\'clock". And two o\'clock is 两点, like 两块.',
+    examples: [['明天上午十点', 'míng tiān shàng wǔ shí diǎn', 'tomorrow at 10 a.m.'], ['下午两点', 'xià wǔ liǎng diǎn', '2 p.m.']],
+    words: ['women', 'xianzai', 'jintian'],
+  },
+  checks: () => [
+    mk('pl-c1', '明天见 · Listen', 'What time did she say?', opt('下午三点', 'xià wǔ sān diǎn', '3 p.m.'), [opt('下午四点', 'xià wǔ sì diǎn', '4 p.m.'), opt('上午十点', 'shàng wǔ shí diǎn', '10 a.m.')], { tests: ['下午三点'], hint: '下午 afternoon + 三点 three o\'clock.', audio: '下午三点', optionLang: 'english' }),
+    mk('pl-c2', '明天见 · Check', 'Which is the right order?', opt('我们明天去', 'wǒ men míng tiān qù', "we'll go tomorrow"), [opt('我们去明天', 'wǒ men qù míng tiān', '(not said this way)')], { tests: ['我们明天去'], hint: 'Time before the verb: 我们 + 明天 + 去.' }),
+  ],
+  task: {
+    kind: 'talk',
+    who: 'Jas',
+    place: { spot: 'seat-maxwell', caption: 'Jas · Maxwell tables', r: 6 },
+    text: 'Meet your friend Jas at the Maxwell tables and fix a time for tomorrow',
+    hl: '几点',
+    beats: [
+      hear('Jas', '我们明天去佛牙寺吧！', 'wǒ men míng tiān qù fó yá sì ba!', "Let's go to the Buddha Tooth temple tomorrow!"),
+      ask(() => mk('pl-t1', '明天见 · Jas', 'Say yes, and ask what time:', opt('好的！几点？', 'hǎo de! jǐ diǎn?', 'Sure! What time?'), [O.bukeqi, opt('这是什么？', 'zhè shì shén me?', 'what is this?')], { tests: ['几点'], hint: '好的 + 几点？' })),
+      hear('Jas', '明天上午十点，好吗？', 'míng tiān shàng wǔ shí diǎn, hǎo ma?', 'Tomorrow at 10 a.m., OK?'),
+      ask(() => mk('pl-t2', '明天见 · Jas', 'When are you meeting?', opt('明天上午十点', 'míng tiān shàng wǔ shí diǎn', 'tomorrow, 10 a.m.'), [opt('今天上午十点', 'jīn tiān shàng wǔ shí diǎn', 'today, 10 a.m.'), opt('明天下午四点', 'míng tiān xià wǔ sì diǎn', 'tomorrow, 4 p.m.')], { tests: ['明天上午十点'], hint: '明天 tomorrow, 上午 morning, 十点 ten.', optionLang: 'english' })),
+      hear('Jas', '好！现在几点？', 'hǎo! xiàn zài jǐ diǎn?', 'Great! What time is it now?'),
+      ask(() => mk('pl-t3', '明天见 · Jas', 'Your phone says 2:00. Tell her:', twoOclock, [opt('现在二点', 'xiàn zài èr diǎn', '(not said this way)'), opt('现在十二点', 'xiàn zài shí èr diǎn', "it's twelve o'clock")], { tests: ['现在两点'], hint: 'Two o\'clock is 两点, like 两块.', replies: [[opt('现在二点', 'xiàn zài èr diǎn', '(not said this way)'), L('Jas', '两点？', 'liǎng diǎn?', 'Two?')]] })),
+      say('Jas', '两点了！我要走了。', 'liǎng diǎn le! wǒ yào zǒu le.', "Two already! I've got to go."),
+      ask(() => mk('pl-t4', '明天见 · Jas', 'You will see her tomorrow. Say:', opt('明天见！', 'míng tiān jiàn!', 'see you tomorrow!'), [O.bukeqi, opt('吃了！', 'chī le!', "I've eaten!")], { tests: ['明天见'], hint: '明天 + 见.' })),
+    ],
+  },
+  debrief: {
+    locals: [L('Local', '等一下见！', 'děng yí xià jiàn!', 'See you later!'), L('Local', '明天十点 can 吗？', 'míng tiān shí diǎn can ma?', 'Tomorrow at ten, can?')],
+    note: 'In Singapore, 等一下 "wait a moment" also means "later": 等一下见 "see you later". Friends often mix in English: "明天十点 can 吗?" is everyday Singapore speech. Your Standard Mandarin sentence is understood everywhere, here and in Beijing or Taipei.',
+  },
+};
+
+export const LESSONS: LessonDef[] = [firstSteps, greetings, survival, numbers, kopi, chickenRice, directions, taxi, bus, haggle, temple, mrt, smalltalk, plans, police];
 export const LESSON_BY_ID: Record<string, LessonDef> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
 
 /** All lexicon ids a lesson teaches (chunk cards and focus words). */

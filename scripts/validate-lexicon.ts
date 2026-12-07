@@ -106,7 +106,12 @@ import('node:fs').then(() => undefined);
     opts(`review ${m.id}`, m.asks());
   }
   // Latin words inside a Mandarin line ("Smith") are allowed on both sides.
-  for (const [w, x] of lines) checkLine(`${w} "${x.hz}"`, x.hz.replace(/[A-Za-z]+/g, ''), x.py.replace(/\b[A-Z][a-z]+\b/g, ''), false);
+  for (const [w, x] of lines) {
+    const latin = x.hz.match(/[A-Za-z]+/g) ?? [];
+    let py = x.py;
+    for (const word of latin) py = py.replace(new RegExp(`\\b${word}\\b`), '');
+    checkLine(`${w} "${x.hz}"`, x.hz.replace(/[A-Za-z]+/g, ''), py, false);
+  }
   console.log(`course lines checked ${lines.length}`);
 }
 
