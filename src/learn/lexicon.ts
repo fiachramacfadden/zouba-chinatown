@@ -1,6 +1,7 @@
 // The learnable lexicon: every word the world can teach. Simplified characters as written in
 // Singapore; pinyin one syllable per character with tone marks (citation tones, except the
 // conventional 一 / 不 changes, which are written as said). Checked by scripts/validate-lexicon.ts.
+import { LESSON_WORDS } from '../lessons/words';
 
 export type LexCat = 'vehicle' | 'colour' | 'street' | 'shop' | 'food' | 'tree' | 'place' | 'people' | 'number' | 'time' | 'grammar';
 
@@ -390,6 +391,9 @@ add('place', [
 add('shop', [
   { id: 'citie', hz: '磁铁', py: 'cí tiě', en: 'magnet', lit: 'magnetic + iron', how: '冰箱磁铁 bīng xiāng cí tiě, a fridge magnet: the classic Chinatown souvenir.' },
 ]);
+
+// The lesson course's own words (src/lessons/words.ts): the glue of survival Mandarin.
+for (const e of LESSON_WORDS) if (!L.some((x) => x.id === e.id || x.hz === e.hz)) L.push(e);
 
 export const LEXICON: LexEntry[] = L;
 export const LEX: Record<string, LexEntry> = Object.fromEntries(L.map((e) => [e.id, e]));

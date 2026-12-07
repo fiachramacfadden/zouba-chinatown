@@ -18,6 +18,8 @@ import { canSpeakTest } from '../../learn/gate';
 import { isTaught } from '../../learn/taught';
 import { Keycap, ToneOverlay } from '../HeadCard';
 import { ToneHanzi, TonePinyin, ToneMark } from './ToneText';
+import { lessons } from '../../lessons/runner';
+import { lessonStore } from '../../lessons/store';
 
 /*
  * The learning layer: everything you can learn from the world, on your terms.
@@ -104,6 +106,11 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
   const lessonRef = useRef(lesson);
   lessonRef.current = lesson;
   const nudgeAt = useRef(0);
+  // Labels are opt-in and in context: when you stop and look, while you hold Q ("look"), or when the
+  // thing is part of your current lesson task. Never while driving (the scanner returns nothing).
+  const lookRef = useRef({ held: false, at: 0 });
+  const rawRef = useRef<ScanTarget | null>(null);
+  const moveRef = useRef({ x: 0, z: 0, at: 0 });
 
   useEffect(() => phrasebook.subscribe(() => force((n) => n + 1)) as unknown as () => void, []);
   useEffect(() => learnBus.on(setLesson) as unknown as () => void, []);
@@ -135,7 +142,16 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       if (!sc) return;
       const t = tel();
       const off = blockedRef.current || !phrasebook.settings.hints || t.isSitting;
-      const next = off ? null : sc.scan({ driving: t.isDriving, speedKmh: t.speedKmh });
+      const raw = off ? null : sc.scan({ driving: t.isDriving, speedKmh: t.speedKmh });
+      rawRef.current = raw;
+      const nowMs = performance.now();
+      const mv = moveRef.current;
+      if (Math.hypot(t.x - mv.x, t.z - mv.z) > 0.5) Object.assign(mv, { x: t.x, z: t.z, at: nowMs });
+      const look = lookRef.current.held && nowMs - lookRef.current.at > 200;
+      const still = nowMs - mv.at > 900;
+      const task = Boolean(raw && lessons.hud.sheet.length && raw.subject.phraseIds.some((id) => lessons.hud.sheet.includes(id)));
+      const mode = lessonStore.settings.labels;
+      const next = raw && (look || task || mode === 'always' || (mode === 'stop' && still)) ? raw : null;
       const prev = targetRef.current;
       targetRef.current = next;
       if (next?.cand.key !== prev?.cand.key || next?.isNear !== prev?.isNear) setTarget(next);
@@ -363,8 +379,9 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
         return;
       }
       if (e.code === 'KeyQ' && !e.repeat) {
+        // Tap Q: open the card for what you are looking at. Hold Q: "look" (labels while held).
         if (c) closeCard();
-        else if (targetRef.current) openCard(targetRef.current.subject);
+        else lookRef.current = { held: true, at: performance.now() };
         return;
       }
       if (e.code === 'KeyJ' && !e.repeat) {
@@ -381,6 +398,12 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === 'KeyT') endSay();
+      if (e.code === 'KeyQ' && lookRef.current.held) {
+        const tap = performance.now() - lookRef.current.at < 260;
+        lookRef.current = { held: false, at: 0 };
+        const t = targetRef.current ?? rawRef.current;
+        if (tap && t && !blockedRef.current && !cardRef.current) openCard(t.subject);
+      }
     };
     keysRef.current = { down, up };
   }

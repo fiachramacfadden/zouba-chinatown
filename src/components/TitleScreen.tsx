@@ -12,11 +12,11 @@ import { ambientAudio } from '../game/ambientAudio';
 type Tip = { hanzi: string; pinyin: string; english: string };
 
 const TIPS: Tip[] = [
-  { hanzi: '走', pinyin: 'zǒu', english: "walk. You can't move until you say it!" },
+  { hanzi: '走', pinyin: 'zǒu', english: 'walk; go. Your teacher, 黄老师, teaches it in the first minute.' },
   { hanzi: '说', pinyin: 'shuō', english: 'speak. Hold SPACE to speak, let go to be scored.' },
   { hanzi: '握手', pinyin: 'wòshǒu', english: 'shake hands. Press H next to someone.' },
   { hanzi: '徽章', pinyin: 'huīzhāng', english: 'badges. Press B to see every word you have earned.' },
-  { hanzi: '跑', pinyin: 'pǎo', english: 'run. Say it to unlock SHIFT.' },
+  { hanzi: '跑', pinyin: 'pǎo', english: 'run. Hold SHIFT.' },
   { hanzi: '车', pinyin: 'chē', english: 'car. Press F beside one to get in.' },
   { hanzi: '好吃', pinyin: 'hǎochī', english: 'delicious. Maxwell Food Centre is just across the road.' },
   { hanzi: '谢谢', pinyin: 'xièxie', english: 'thank you. Hawkers love to hear it.' },
@@ -116,6 +116,11 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
       return 'skipped';
     };
   }, [onStart]);
+
+  // The lesson layer starts the teacher's opening only once the title is gone.
+  useEffect(() => {
+    if (phase === 'gone') (window as any).__zbTitleGone = true;
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;

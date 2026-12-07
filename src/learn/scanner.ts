@@ -47,10 +47,11 @@ export class LearnScanner {
 
   constructor(private engine: GameEngine) {}
 
-  /** The best target now, or null. Driving fast hides everything. */
+  /** The best target now, or null. Driving hides everything. */
   scan(o: ScanOpts): ScanTarget | null {
     const w = this.engine.learnWorld();
-    if (w.photo || (o.driving && o.speedKmh > 30)) return (this.current = null);
+    // Never while driving: words come from what you are doing, not from what you drive past.
+    if (w.photo || o.driving) return (this.current = null);
     const origin = w.driving ? w.driving.position : w.player;
     const cam = w.camera;
     cam.getWorldDirection(fwd);

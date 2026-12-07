@@ -274,7 +274,8 @@ export class HanziCollection {
         if (!p && this.signs[i]) this.place(i, late);
       });
     }
-    const reach = driving ? 6 : 2.6;
+    // On foot only: you find a sign by walking up to it, never by driving through it.
+    const reach = driving ? 0 : 2.6;
     let hit = -1;
     for (let i = 0; i < this.signs.length; i++) {
       if (!this.signs[i]) continue;

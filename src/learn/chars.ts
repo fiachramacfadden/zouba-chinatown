@@ -2,6 +2,7 @@
 // parts (semantic radical + sound component where the decomposition is standard; "sound loan"
 // where the character is used only for its sound in a foreign name). Readings are checked against
 // the lexicon by scripts/validate-lexicon.ts.
+import { LESSON_CHARS } from '../lessons/words';
 
 export interface CharInfo {
   /** readings, '/'-separated, first = the usual one */
@@ -386,5 +387,8 @@ const C: Record<string, [string, string, string]> = {
   港: ['gǎng', 'harbour; port', '氵 water + 巷 xiàng lane, for the sound: a water lane.'],
   湾: ['wān', 'bay', '氵 water + 弯 wān bend: where the shore bends.'],
 };
+
+// The lesson course's new characters (src/lessons/words.ts); existing notes win.
+for (const [k, v] of Object.entries(LESSON_CHARS)) C[k] ??= v;
 
 export const CHARS: Record<string, CharInfo> = Object.fromEntries(Object.entries(C).map(([k, [py, m, parts]]) => [k, { py, m, parts }]));
