@@ -6,7 +6,7 @@
 // GTA's driver key) hauls the bus captain out of the seat and you drive; the passengers scream and get
 // off at the first chance. Captains and passengers near the player are real rigged people.
 import * as THREE from 'three';
-import { BUS_DIMS, busPlan, floorAt, type BusPlan, type BusSeat, type BusType } from './busSpec';
+import { BUS_DIMS, busPlan, floorAt, lowerFloorAt, type BusPlan, type BusSeat, type BusType } from './busSpec';
 import type { BusDoors, BusScreens } from './busInterior';
 import { applySeatPose, armsUp, reachFor, seatBones } from '../vehicles/seatPose';
 import { ensureStandPose, type JackedDrivers } from '../vehicles/jackedDriver';
@@ -435,7 +435,7 @@ export class BusSystem {
     }
     // inside the body: the deck floor; outside: the street (bus space y = 0 is about road level)
     const inside = Math.abs(r.p.x) < r.plan.W / 2 - 0.05;
-    r.p.y += ((inside ? r.plan.decks[0].floor : 0) - r.p.y) * Math.min(1, dt * 14);
+    r.p.y += ((inside ? lowerFloorAt(r.plan, r.p.z) : 0) - r.p.y) * Math.min(1, dt * 14);
     r.deck = 0;
     this.host.setLoco(r.path.length ? 'walk' : 'idle');
     return r.path.length === 0;
@@ -498,6 +498,7 @@ export class BusSystem {
     }
     this.ride = null;
     this.placed = null;
+    this.host.playerRoot.visible = true;
     this.host.onRideEnd();
   }
 
@@ -574,6 +575,7 @@ export class BusSystem {
           if (this.hijacked) this.dropCrew(this.hijacked.crew);
           this.hijacked = { bus: b, crew: crewNow, stillT: 0, doorK: this.doorK.get(b) ?? 1, screamed: true };
         }
+        this.host.playerRoot.visible = true;
         this.host.takeBus(b);
         this.host.onRideEnd();
         return true;
@@ -644,7 +646,7 @@ export class BusSystem {
         // up and out of the nearest door
         p.state = 'leaving';
         const door = plan.doors.reduce((a, d) => (Math.abs((d.z0 + d.z1) / 2 - p.seat.z) < Math.abs((a.z0 + a.z1) / 2 - p.seat.z) ? d : a));
-        const aisle = new THREE.Vector3(0.05, plan.decks[p.seat.deck].floor, p.seat.z + 0.35);
+        const aisle = new THREE.Vector3(0.05, p.seat.deck === 0 ? lowerFloorAt(plan, p.seat.z + 0.35) : plan.decks[1].floor, p.seat.z + 0.35);
         const path: THREE.Vector3[] = [aisle];
         if (p.seat.deck === 1 && plan.stairs) {
           path.push(new THREE.Vector3(0.05, plan.decks[1].floor, plan.stairs.zTop - 0.3), new THREE.Vector3((plan.stairs.x0 + plan.stairs.x1) / 2, plan.decks[1].floor, plan.stairs.zTop - 0.2), new THREE.Vector3((plan.stairs.x0 + plan.stairs.x1) / 2, plan.decks[0].floor, plan.stairs.zBottom + 0.2), new THREE.Vector3(0.05, plan.decks[0].floor, plan.stairs.zBottom + 0.3));
@@ -874,8 +876,11 @@ export class BusSystem {
   /** Inside the bus: a close shoulder camera kept inside the cabin. true = handled. */
   updateCamera(dt: number): boolean {
     const r = this.ride;
-    if (!r) return false;
     const cam = this.host.camera;
+    if (!r) {
+      this.setNear(cam, false);
+      return false;
+    }
     const g = r.bus.group;
     g.updateMatrixWorld(true);
     const { W, L } = r.plan;
@@ -884,45 +889,142 @@ export class BusSystem {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const inside = Math.abs(r.p.x) < W / 2 - 0.05;
     const seated = r.state === 'seated' || r.state === 'sitting';
-    const headY = r.p.y + (seated ? 1.25 : 1.6);
-    let back = seated ? 1.15 : 1.45;
-    let up = seated ? 0.35 : 0.22;
+    const deck = r.plan.decks[r.deck];
+    // the arm's pivot: the head; seated, out over the aisle above the seat backs (a seat back behind the
+    // head leaves no room for a camera)
+    const headY = r.p.y + (seated ? 1.18 : 1.52);
+    const pivot = this._pivot.set(r.p.x, headY, r.p.z);
+    if (seated && inside) {
+      pivot.x = Math.sign(r.p.x || 1) * 0.06;
+      pivot.y = Math.min(deck.ceil - 0.16, headY + 0.32);
+      pivot.z = r.p.z + 0.1;
+    }
+    let back = seated ? 0.75 : 1.25;
+    let up = seated ? 0.05 : 0.2;
     if (!inside) {
       back = 3.2;
       up = 0.5;
     }
-    const want = new THREE.Vector3(r.p.x - fx * back + Math.cos(yaw) * 0.18, headY + up - off.pitch * 0.8, r.p.z - fz * back - Math.sin(yaw) * 0.18);
-    if (inside) {
-      const deck = r.plan.decks[r.deck];
-      // keep well clear of the ceiling and linings: a lens a hand's width from a surface shows only noise
-      want.x = Math.max(-W / 2 + 0.38, Math.min(W / 2 - 0.38, want.x));
-      want.z = Math.max(-L / 2 + 0.45, Math.min(L / 2 - 0.5, want.z));
-      want.y = Math.max(deck.floor + 0.5, Math.min(deck.ceil - 0.4, want.y));
-    }
-    if (r.state === 'hijack' && !r.path.length && inside) {
+    // standing in the gangway the camera stays on its centre line (the poles stand at its edges)
+    const side = inside ? (seated ? 0.22 : 0.04) : 0.18;
+    const want = this._want.set(pivot.x - fx * back + Math.cos(yaw) * side, pivot.y + up - off.pitch * 0.8, pivot.z - fz * back - Math.sin(yaw) * side);
+    const hijackView = r.state === 'hijack' && !r.path.length && inside;
+    if (hijackView) {
       // pulling the captain out: stand the camera back in the gangway, three-quarter on the cab, so the
       // captain is seen hauled from the seat to the door
-      want.set(r.plan.W / 2 - 0.4, r.plan.decks[0].floor + 1.55, r.plan.L / 2 - 0.9);
+      want.set(r.plan.W / 2 - 0.42, r.plan.decks[0].floor + 1.62, r.plan.L / 2 - 0.95);
     }
-    const look0 = r.state === 'hijack' && !r.path.length && inside ? new THREE.Vector3(-0.6, r.plan.decks[0].floor + 0.9, r.plan.L / 2 - 1.6) : null;
-    const look = look0 ?? new THREE.Vector3(r.p.x + fx * 3, (inside ? Math.min(headY, r.plan.decks[r.deck].ceil - 0.45) : headY) - 0.1 - off.pitch * 1.6, r.p.z + fz * 3);
+    const look0 = hijackView ? new THREE.Vector3(-0.6, r.plan.decks[0].floor + 0.9, r.plan.L / 2 - 1.6) : null;
+    const lookY = inside ? Math.min(headY, deck.ceil - 0.3) - 0.12 - off.pitch * 1.6 : headY - 0.1 - off.pitch * 1.6;
+    const look = look0 ?? new THREE.Vector3(pivot.x + fx * 3, lookY, pivot.z + fz * 3);
     if (!r.camL) {
       // start from where the camera is now (no cut)
       r.camL = g.worldToLocal(cam.position.clone());
       this.lookSm.copy(look);
     }
-    const k = 1 - Math.exp(-dt * (inside ? 9 : 5));
+    if (inside && !hijackView) {
+      // the arm straight back may be blocked (a partition, the stairs, a seat): swing it round to the
+      // side with the most room instead of collapsing into the player's head
+      const len = Math.hypot(want.x - pivot.x, want.z - pivot.z);
+      let best = -1, bestYaw = 0;
+      for (const dy of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+        const a = Math.atan2(want.x - pivot.x, want.z - pivot.z) + dy;
+        this._probe.set(pivot.x + Math.sin(a) * len, want.y, pivot.z + Math.cos(a) * len);
+        const free = this.armFree(r, pivot, this._probe) * (1 - Math.abs(dy) * 0.12);
+        if (free > best + 0.02) {
+          best = free;
+          bestYaw = dy;
+        }
+        if (dy === 0 && free > 0.85) break;
+      }
+      if (bestYaw !== 0) {
+        const a = Math.atan2(want.x - pivot.x, want.z - pivot.z) + bestYaw;
+        want.set(pivot.x + Math.sin(a) * len, want.y, pivot.z + Math.cos(a) * len);
+      }
+    }
+    const k = 1 - Math.exp(-dt * (inside ? 10 : 5));
     r.camL.lerp(want, k);
+    if (inside) this.keepInCabin(r, r.camL, hijackView ? null : pivot);
+    // a lens inside the head shows its inside: closer than a hand to it, the player model steps out of view
+    this.host.playerRoot.visible = !inside || r.camL.distanceTo(this._probe.set(r.p.x, headY, r.p.z)) > 0.42;
     this.lookSm.lerp(look, 1 - Math.exp(-dt * 12));
     this.camSm.copy(r.camL).applyMatrix4(g.matrixWorld);
     cam.position.copy(this.camSm);
     cam.lookAt(this._v.copy(this.lookSm).applyMatrix4(g.matrixWorld));
-    const fov = inside ? 64 : 55;
+    this.setNear(cam, inside);
+    const fov = inside ? 66 : 55;
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
       cam.updateProjectionMatrix();
     }
     return true;
+  }
+
+  private _pivot = new THREE.Vector3();
+  private _want = new THREE.Vector3();
+  private _probe = new THREE.Vector3();
+  private nearSaved: number | null = null;
+
+  /** Inside a 2.5 m cabin the street camera's 25 cm near plane slices through seats and poles. */
+  private setNear(cam: THREE.PerspectiveCamera, inside: boolean) {
+    if (inside && this.nearSaved === null) {
+      this.nearSaved = cam.near;
+      cam.near = 0.06;
+      cam.updateProjectionMatrix();
+    } else if (!inside && this.nearSaved !== null) {
+      cam.near = this.nearSaved;
+      this.nearSaved = null;
+      cam.updateProjectionMatrix();
+    }
+  }
+
+  /** How far (0..1) along pivot -> c the arm runs before it meets a solid. */
+  private armFree(r: Ride, pivot: THREE.Vector3, c: THREE.Vector3) {
+    const n = 10;
+    const p = new THREE.Vector3();
+    for (let i = 1; i <= n; i++) {
+      p.lerpVectors(pivot, c, i / n);
+      if (this.inSolid(r, p)) return (i - 1) / n;
+    }
+    return 1;
+  }
+
+  private inSolid(r: Ride, p: THREE.Vector3) {
+    const m = 0.1;
+    for (const s of r.plan.solids) if (p.x > s.x0 - m && p.x < s.x1 + m && p.y > s.y0 - m && p.y < s.y1 + m && p.z > s.z0 - m && p.z < s.z1 + m) return true;
+    const { W, L } = r.plan;
+    return Math.abs(p.x) > W / 2 - 0.12 || Math.abs(p.z) > L / 2 - 0.2;
+  }
+
+  /**
+   * Spring arm: the camera stays inside the cabin (walls, floor, ceiling of the deck the head is on) and
+   * out of the seats, the cab, the stairs and the arches; walked in from the pivot, it stops short of
+   * the first solid.
+   */
+  private keepInCabin(r: Ride, c: THREE.Vector3, pivot: THREE.Vector3 | null) {
+    const { W, L } = r.plan;
+    const deck = r.plan.decks[r.deck];
+    const st = r.plan.stairs;
+    const onStairs = st && r.p.x > st.x0 - 0.1 && r.p.x < st.x1 + 0.1 && r.p.z < st.zBottom + 0.1 && r.p.z > st.zTop - 0.1;
+    const yMin = onStairs ? r.p.y + 0.5 : deck.floor + 0.45;
+    const yMax = onStairs ? Math.max(r.plan.decks[0].ceil, r.p.y + 1.7) : deck.ceil - 0.12;
+    c.x = Math.max(-W / 2 + 0.2, Math.min(W / 2 - 0.2, c.x));
+    // the upper deck's front is under the domed roof: keep back from it
+    c.z = Math.max(-L / 2 + 0.32, Math.min(L / 2 - (r.deck === 1 ? 0.75 : 0.3), c.z));
+    c.y = Math.max(yMin, Math.min(yMax, c.y));
+    // walking the gangway, keep off the poles along its edges
+    if (r.state === 'walk' && Math.abs(r.p.x) < 0.3 && !onStairs) c.x = Math.max(-0.1, Math.min(0.1, c.x));
+    if (!pivot) return;
+    const hit = (p: THREE.Vector3) => this.inSolid(r, p);
+    if (!hit(c)) return;
+    const n = 14;
+    let t = 0;
+    for (let i = 1; i <= n; i++) {
+      this._probe.lerpVectors(pivot, c, i / n);
+      if (hit(this._probe)) break;
+      t = i / n;
+    }
+    c.lerpVectors(pivot, c, t);
   }
 
   // ------------------------------------------------------------ sounds

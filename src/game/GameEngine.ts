@@ -2372,10 +2372,15 @@ export class GameEngine {
       b.v = Math.max(0, b.v + Math.max(-6 * dt, Math.min(1.3 * dt, dv)));
       b.dist = (b.dist + b.v * dt) % total;
       b.side += Math.max(-0.6 * dt, Math.min(0.6 * dt, pull * 1.0 - b.side));
-      const smp = samplePolyline(b.path.points, b.path.cumLengths, b.dist);
+      // Pose from the two axles' points on the lane (a chord), not the segment under the centre: the
+      // heading then turns smoothly through the polyline's corners instead of snapping at each vertex
+      // (from inside, a snap jerks the whole street past the windows).
+      const fa = samplePolyline(b.path.points, b.path.cumLengths, b.dist + 2.6);
+      const ra = samplePolyline(b.path.points, b.path.cumLengths, b.dist - 2.6);
+      const heading = Math.atan2(fa.x - ra.x, fa.z - ra.z);
       // Kerbside pull-in: local +x is the bus's left (Singapore drives on the left).
-      b.group.position.set(smp.x + Math.cos(smp.heading) * b.side, 0.04, smp.z - Math.sin(smp.heading) * b.side);
-      b.group.rotation.y = smp.heading;
+      b.group.position.set((fa.x + ra.x) / 2 + Math.cos(heading) * b.side, 0.04, (fa.z + ra.z) / 2 - Math.sin(heading) * b.side);
+      b.group.rotation.y = heading;
       this.knock.apply(b.group);
       for (const w of b.wheels) w.rotation.x -= b.v * dt * 2;
     }
