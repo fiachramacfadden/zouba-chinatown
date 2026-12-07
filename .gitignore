@@ -12,3 +12,7 @@ dist-server/
 
 # Local notes
 HANDOVER.md
+
+# terrain bake: raw DEM downloads and caches stay local
+tools/terrain/.cache/
+__pycache__/
