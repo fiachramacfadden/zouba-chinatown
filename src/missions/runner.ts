@@ -8,7 +8,8 @@ import { LEX, type LexEntry } from '../learn/lexicon';
 import { hanOf } from '../learn/pinyin';
 import { BOX_WAIT, masteryOf, phrasebook, type Mastery } from '../learn/phrasebook';
 import { MISSIONS, MISSION_BY_ID } from './content';
-import type { AskDef, Line, MissionDef, MissionHost, Pt } from './types';
+import type { AskDef, Callout, Line, MissionDef, MissionHost, Pt } from './types';
+import { storyState } from '../story/state';
 
 const REVIEW_SOON = 10 * 60_000;
 
@@ -31,6 +32,7 @@ export interface Summary {
 }
 
 export type View =
+  | { kind: 'notice'; m: MissionDef }
   | { kind: 'intro'; m: MissionDef; words: LexEntry[]; replay: boolean }
   | { kind: 'line'; m: MissionDef; line: Line }
   | { kind: 'ask'; m: MissionDef; ask: AskDef; tries: number; picked: number | null; ok: boolean | null; reply: Line | null; reveal: boolean }
@@ -39,7 +41,7 @@ export type View =
 
 export interface Hud {
   objective: { text: string; hl?: string; target: (Pt & { caption: string }) | null } | null;
-  callout: { hz: string; py: string; en: string; showEn: boolean; note?: string; key: number } | null;
+  callout: (Callout & { key: number }) | null;
 }
 
 class Abort extends Error {}
@@ -126,16 +128,24 @@ export class MissionRunner {
     this.results.clear();
     this.bonuses = [];
     this.bustFlag = false;
-    const replay = this.completed(id) > 0;
-    this.setView({ kind: 'intro', m, words: m.teach.map((w) => LEX[w]).filter(Boolean), replay });
+    if (m.notice && !storyState.noticeSeen()) this.setView({ kind: 'notice', m });
+    else this.showIntro(m);
     return true;
+  }
+
+  private showIntro(m: MissionDef) {
+    const replay = this.completed(m.id) > 0;
+    this.setView({ kind: 'intro', m, words: m.teach.map((w) => LEX[w]).filter(Boolean), replay });
   }
 
   /** Continue: intro -> run, line -> next, fail -> retry, summary -> close. */
   cont() {
     const v = this.view;
     if (!v) return;
-    if (v.kind === 'intro') {
+    if (v.kind === 'notice') {
+      storyState.markNotice();
+      this.showIntro(v.m);
+    } else if (v.kind === 'intro') {
       // Teach first: every word the mission will ask for is now shown, heard and in the phrasebook.
       v.words.forEach((e) => phrasebook.markSeen(e.id));
       this.setView(null);
@@ -174,12 +184,13 @@ export class MissionRunner {
     const m = this.active;
     this.active = null;
     this.setView(null);
-    if (m && v?.kind !== 'intro') gameEvents.emit({ type: 'notify', title: `Mission paused · ${m.cn}`, body: `No harm done. Come back to the ◆ marker any time to try ${m.title.toLowerCase()} again.`, hanzi: m.glyph });
+    if (m && v?.kind !== 'intro' && v?.kind !== 'notice') gameEvents.emit({ type: 'notify', title: `Mission paused · ${m.cn}`, body: `No harm done. Come back to the ◆ marker any time to try ${m.title.toLowerCase()} again.`, hanzi: m.glyph });
   }
 
   /** The police stopped you while a mission is handling it (the chase). */
   onBust() {
-    if (this.active?.id !== 'chase' || this.view?.kind === 'intro') return false;
+    const m = this.active;
+    if (!m || !(m.id === 'chase' || m.handlesBust) || this.view?.kind === 'intro' || this.view?.kind === 'notice') return false;
     this.bustFlag = true;
     return true;
   }
@@ -270,7 +281,7 @@ export class MissionRunner {
         this.hud = { ...this.hud, objective: text ? { text, hl, target: target ?? null } : null };
         this.changed();
       },
-      callout: (c: { hz: string; py: string; en: string; showEn: boolean; note?: string } | null) => {
+      callout: (c: Callout | null) => {
         this.hud = { ...this.hud, callout: c ? { ...c, key: performance.now() } : null };
         this.changed();
       },

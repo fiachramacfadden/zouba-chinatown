@@ -5593,6 +5593,51 @@ export class GameEngine {
     return progression.stars;
   }
 
+  // ---------------------------------------------------------------- the 红乐 storyline (src/story)
+  /** The scene, for the storyline's few props (satay grills, lanterns, signs, crates). */
+  public storyScene() {
+    return this.scene;
+  }
+
+  /** Walking height at a point (rooms, Maxwell's raised floor, kerbs). */
+  public storyGroundY(x: number, z: number) {
+    return this.city.getWalkableFloorY(x, z);
+  }
+
+  /** Move a named local (an npc spot) to a new place, e.g. 红乐 turning up where the next scene is. */
+  public storyPlaceNpc(spotId: string, x: number, z: number, yaw?: number) {
+    const inst = this.spots.find((s) => s.spot.id === spotId);
+    if (!inst) return false;
+    const y = this.city.getWalkableFloorY(x, z);
+    inst.position.set(x, y, z);
+    inst.marker?.position.set(x, inst.marker.position.y, z);
+    const p = this.people.find((q) => q.spot?.spot.id === spotId);
+    if (p) {
+      p.obj.position.set(x, y, z);
+      if (yaw !== undefined) p.obj.rotation.y = yaw;
+    }
+    return true;
+  }
+
+  /** A parked vehicle spot's mesh (the van gets its stencil). */
+  public storySpotMesh(id: string): THREE.Object3D | null {
+    return this.spots.find((s) => s.spot.id === id)?.mesh ?? null;
+  }
+
+  /** Tests and the debug hook: move the car you are driving (stopped) to a point. */
+  public storyWarpVehicle(x: number, z: number, heading?: number) {
+    const vs = this.activeVehicle?.vehicleState;
+    if (!vs) return false;
+    vs.group.position.set(x, vs.group.position.y, z);
+    if (heading !== undefined) {
+      vs.heading = heading;
+      vs.group.rotation.y = heading;
+    }
+    vs.speed = 0;
+    this.playerPos.set(x, this.playerPos.y, z);
+    return true;
+  }
+
   /** Heading of the car being driven (radians, + = turning left), or null on foot. */
   public learnCarHeading(): number | null {
     return this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.heading : null;

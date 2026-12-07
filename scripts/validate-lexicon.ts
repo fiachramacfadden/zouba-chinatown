@@ -69,6 +69,32 @@ import('node:fs').then(() => undefined);
   }
   for (const m of msrc.matchAll(/words: \[([^\]]*)\]/g)) for (const id of m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean)) if (!LEX[id]) bad('menus', `menu item teaches missing word "${id}"`);
   console.log(`interior mission lines checked ${ni} · menu items checked ${nm}`);
+  // the 红乐 storyline (src/story/missions.ts): every line and option, one valid syllable per character
+  const ssrc = fs.readFileSync(new URL('../src/story/missions.ts', import.meta.url), 'utf8');
+  let ns = 0;
+  // Latin words in a line (Megaswee, Wi-Fi, kopi, GPU, DC1, 99.9%) are said as written: checked on both sides, then left out.
+  const latin = (hz: string, py: string): [string, string] => {
+    const words = hz.match(/[A-Za-z0-9][A-Za-z0-9.%-]*/g) ?? [];
+    let p = py;
+    for (const w of words) {
+      if (!p.includes(w)) bad(`story line "${hz}"`, `"${w}" is in the hanzi but not the pinyin`);
+      p = p.replace(w, ' ');
+    }
+    return [hz.replace(/[A-Za-z0-9][A-Za-z0-9.%-]*/g, ''), p];
+  };
+  for (const m of ssrc.matchAll(re)) {
+    ns++;
+    const [hz, py] = latin(m[1], m[2]);
+    checkLine(`story line "${m[1]}"`, hz, py, false);
+  }
+  if (ns < 120) bad('story', `only ${ns} story lines found: the pattern no longer matches src/story/missions.ts`);
+  for (const m of ssrc.matchAll(/hz: '([^']*)', py: '([^']*)'/g)) {
+    ns++;
+    const [hz, py] = latin(m[1], m[2]);
+    checkLine(`story radio "${m[1]}"`, hz, py, false);
+  }
+  console.log(`story lines checked ${ns}`);
+  n += ns;
   n += ni;
   console.log(`mission lines checked ${n}`);
 }
