@@ -1609,10 +1609,11 @@ export default function App() {
       } else if (now - sms.start > 200000) {
         smsRef.current = null;
         nextSmsAtRef.current = now + 150000;
-        progression.loseFace(0.04);
+        // Ignoring an optional text costs nothing: the friend just gives up.
         gameEvents.emit({ type: 'taunt', speaker: sms.m.from, text: '算了，不等你了！', english: "Forget it, I'm not waiting any more!" });
       }
-    } else if (has('qu') && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
+    } else if (has('qu') && !t.isDriving && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
+      // Never arrives while driving: reading hanzi is a stop-and-look moment.
       nextSmsAtRef.current = now + 30000;
       sendSmsRef.current();
     }
