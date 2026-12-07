@@ -46,6 +46,8 @@ const C: Record<string, [string, string, string]> = {
   地: ['dì', 'ground; earth', '土 earth + 也 (sound).'],
   铁: ['tiě', 'iron', '钅 metal + 失 (sound).'],
   站: ['zhàn', 'stand; station', '立 stand + 占 (sound).'],
+  住: ['zhù', 'live; stay; hold still', '亻 person + 主 (sound): a person staying put.'],
+  动: ['dòng', 'move', '云 (sound) + 力 strength: moving takes strength.'],
   颜: ['yán', 'face; colour', '彦 (sound) + 页 head.'],
   色: ['sè', 'colour', ''],
   红: ['hóng', 'red', '纟 silk + 工 (sound): dyed silk.'],

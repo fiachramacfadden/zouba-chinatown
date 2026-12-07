@@ -483,7 +483,7 @@ export class GameEngine {
   private transitBuses: TransitBus[] = [];
   private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
-  /** The Ready Player Me rig police officers wear has loaded (see loadHumanAndVehicleAssets). */
+  /** A rig police officers can wear has loaded: Rocketbox, or the Ready Player Me fallback (see loadHumanAndVehicleAssets). */
   private policeRigReady = false;
   private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
@@ -1324,6 +1324,7 @@ export class GameEngine {
       // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
       const rb = await rbPromise;
       if (rb) {
+        this.policeRigReady = true;
         // Once the start view's tiles are in (the title is up), or 30 s on at the latest.
         const later = () => loadRigs().then(useRigs).then(() => loadRpmExtra()).catch(() => {});
         const t0 = performance.now();
@@ -1352,7 +1353,7 @@ export class GameEngine {
         // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
         // only appears as a backpacker. Story characters bring their own fixed design.
         const look = forced ?? (isFemale || v !== 0 ? pickLook(isFemale, v, role) : null);
-        if (rb && role !== 'police') {
+        if (rb) {
           const r = rb.make(isFemale, v, look, role);
           return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
         }
@@ -3076,8 +3077,8 @@ export class GameEngine {
         return this._civCars;
       },
       playerCar: () => this.activeVehicle?.vehicleState?.group ?? null,
-      // Officers wear the Ready Player Me rig, which loads after the title: none until it is in
-      // (chaos.ts copes with a null officer and asks again later).
+      // Officers are Rocketbox bodies in SPF uniform (or the Ready Player Me rig when Rocketbox failed,
+      // which loads after the title): none until one is in (chaos.ts asks again later).
       makeHuman: (female, variant) => (this.policeRigReady ? this.makeHumanFn?.(female, variant, 'police') ?? null : null),
       audio: () => {
         try {

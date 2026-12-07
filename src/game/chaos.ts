@@ -8,6 +8,8 @@ import { gameEvents } from './gameEvents';
 import { learnBus } from '../learn/bus';
 import { samplePolyline } from './singaporeWorld';
 import { buildPoliceCar } from './policeCar';
+import { kitOfficer, kitOptions } from './policeOfficer';
+import type { Look } from './peopleLook';
 import { Ragdoll, RagdollPool, rigFor, B_ARM_L, B_ARM_R, B_FORE_L, B_FORE_R, B_SPINE, B_SPINE1, type CarBox, type RagdollWorld } from './body/ragdoll';
 import { aimBone } from './body/crowd';
 
@@ -56,7 +58,7 @@ export interface ChaosHost {
   /** Civilian cars (traffic + parked, not the player's) as obstacles. */
   civilianCars: () => THREE.Object3D[];
   playerCar: () => THREE.Object3D | null;
-  makeHuman: (female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any } | null;
+  makeHuman: (female: boolean, variant: number) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any; look?: Look | null; rocketbox?: boolean } | null;
   audio: () => AudioContext | null;
   startReact: (p: ChaosPerson, ms: number, which: 'talk' | 'idle') => void;
   aimArm: (p: ChaosPerson, upper: THREE.Vector3, lower: THREE.Vector3, k: number) => void;
@@ -355,7 +357,27 @@ interface Officer {
   run: THREE.AnimationAction;
   idle: THREE.AnimationAction;
   busy: boolean;
+  /** Next shout (ms) and how many so far. */
+  shoutAt: number;
+  shoutN: number;
 }
+
+/**
+ * What SPF officers shout on foot: short commands in English and Mandarin. Shouts are not quizzes;
+ * the Mandarin is in the lexicon (停下 tingxia, 不要动 buyaodong, 站住 zhanzhu, 警察 jingcha).
+ */
+const OFFICER_SHOUTS = {
+  chase: [
+    { cn: '停下！', en: 'tíng xià! · Stop!' },
+    { cn: 'Police! Stop!', en: 'Police! Stop!' },
+    { cn: '警察！停下！', en: 'jǐngchá! tíng xià! · Police! Stop!' },
+    { cn: '站住！', en: 'zhànzhù! · Stop right there!' },
+  ],
+  close: [
+    { cn: '不要动！', en: "bú yào dòng! · Don't move!" },
+    { cn: "Police! Don't move!", en: "Police! Don't move!" },
+  ],
+};
 
 interface Cop {
   /** Crash shove from the player's car (m/s, rad/s), decays on the tyres. */
@@ -1700,33 +1722,19 @@ export class ChaosSystem {
     let o = this.officers.find((x) => !x.busy) ?? null;
     if (!o) {
       if (this.officers.length >= MAX_COPS) return null;
-      const h = this.host.makeHuman(false, 1);
+      // Officers come in pairs of a man and a woman per two cars; variants spread faces, ethnicity and kit.
+      const n = this.officers.length;
+      const female = n % 2 === 1;
+      const variant = 3 + n * 7;
+      const h = this.host.makeHuman(female, variant);
       if (!h) return null;
-      // SPF uniform: dark blue shirt and trousers, plus a peaked cap.
-      h.model.traverse((obj: any) => {
-        if (!obj.isMesh || !obj.material) return;
-        const n = obj.material.name || '';
-        if (n === 'Wolf3D_Outfit_Top') obj.material = new THREE.MeshStandardMaterial({ color: '#23395d', roughness: 0.8, normalMap: obj.material.normalMap ?? null });
-        if (n === 'Wolf3D_Outfit_Bottom') obj.material = new THREE.MeshStandardMaterial({ color: '#141c2b', roughness: 0.85, normalMap: obj.material.normalMap ?? null });
-        if (n === 'Wolf3D_Outfit_Footwear') obj.material = new THREE.MeshStandardMaterial({ color: '#0a0a0a', roughness: 0.4 });
+      // SPF frontline kit over the uniform (policeOfficer.ts); the uniform colours come from the police look.
+      const rb = Boolean(h.rocketbox);
+      kitOfficer(h.model, kitOptions(female, variant, !rb && h.look?.hairStyle === 'tudung', !rb || female));
+      if (!rb && h.look) h.model.scale.set(h.look.build, h.look.height, h.look.build);
+      h.model.traverse((x: any) => {
+        if (x.isMesh) x.castShadow = true;
       });
-      let head: THREE.Object3D | null = null;
-      h.model.traverse((b: any) => {
-        if (b.isBone && b.name === 'Head') head = b;
-      });
-      if (head) {
-        const cap = new THREE.Group();
-        const capMat = new THREE.MeshStandardMaterial({ color: '#1b2a4a', roughness: 0.6 });
-        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.1, 0.08, 16), capMat);
-        crown.position.y = 0.17;
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 12, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: '#0a0a0a', roughness: 0.3 }));
-        brim.scale.set(1.6, 1, 1.6);
-        brim.position.set(0, 0.14, 0.1);
-        const badge = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.01), new THREE.MeshStandardMaterial({ color: '#e5c35a', metalness: 0.8, roughness: 0.3 }));
-        badge.position.set(0, 0.18, 0.112);
-        cap.add(crown, brim, badge);
-        (head as THREE.Object3D).add(cap);
-      }
       h.model.visible = false;
       this.host.scene.add(h.model);
       o = {
@@ -1735,6 +1743,8 @@ export class ChaosSystem {
         run: h.mixer.clipAction(h.clips.jog),
         idle: h.mixer.clipAction(h.clips.idle),
         busy: false,
+        shoutAt: 0,
+        shoutN: 0,
       };
       o.run.play();
       o.idle.play();
@@ -2028,8 +2038,10 @@ export class ChaosSystem {
         c.oz = c.z + Math.sin(h) * 1.6;
         o.model.position.set(c.ox, 0.06, c.oz);
         o.model.visible = true;
-        gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '站住！别跑！', english: 'Stop! Don\'t run!' });
-        this.say(o.model, '站住！', 2200, null);
+        gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '警察！停下！', english: 'jǐngchá! tíng xià! · Police! Stop!' });
+        this.say(o.model, '警察！停下！', 2200, null);
+        o.shoutAt = performance.now() + 2600;
+        o.shoutN = 1;
       }
     }
   }
@@ -2064,13 +2076,21 @@ export class ChaosSystem {
     o.model.position.set(c.ox, 0.06, c.oz);
     if (d > 0.05) o.model.rotation.y = Math.atan2(dx, dz);
     o.mixer.update(dt);
+    // Commands while on foot after you: Mandarin and English, "don't move" once they are on you.
+    if (c.officerState === 'out' && !paused && this.state === 'free' && now > o.shoutAt) {
+      const set = d < 4 ? OFFICER_SHOUTS.close : OFFICER_SHOUTS.chase;
+      const line = set[o.shoutN % set.length];
+      o.shoutN++;
+      o.shoutAt = now + 2600 + Math.random() * 1400;
+      this.say(o.model, line.cn, 1800, null);
+      if (o.shoutN % 2 === 0) gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: line.cn, english: line.en });
+    }
     if (c.officerState === 'back' && d < 1.0) {
       o.busy = false;
       o.model.visible = false;
       c.officer = null;
       c.officerState = 'none';
     }
-    void now;
   }
 }
 
