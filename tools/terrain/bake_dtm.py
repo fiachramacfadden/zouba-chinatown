@@ -62,6 +62,7 @@ CAMBER = 0.025  # crossfall of a two-way carriageway (LTA Standard Details: 2.5 
 CAMBER_ONEWAY = 0.02  # one-way: same crown, gentler (most Chinatown one-ways are crowned, not tilted)
 ROAD_SIGMA = 10.0  # metres: longitudinal smoothing of the road profile (a vertical curve)
 ENV_SIGMA = (1.2, 0.85)  # DEM cells: envelope kernel, coarse then fine passes
+STEP_RISE = 0.15  # metres per step (OSM step_count anchors)
 EASE = 8.0  # metres: footpath edge back into bare earth
 
 
@@ -286,6 +287,9 @@ def bare_earth(dsm, X, Z, label):
     for it in range(12):
         r = R - G
         wr = np.where(r < 0.5, 1.0, np.exp(-((r - 0.5) / 1.5) ** 2))
+        # only built-up cells are suspected of standing above the ground: an open hilltop
+        # (Pearl's Hill) is the ground, and an envelope would erode every convex top
+        wr = 1 - (1 - wr) * np.clip(cov_b / 0.15, 0, 1) * np.clip((Hm - 4) / 12, 0.15, 1)
         G, den = wblur(R, w0 * wr, ENV_SIGMA[0] if it < 6 else ENV_SIGMA[1])
     Gb, _ = wblur(R, w0 * wr, 3.0)
     conf = np.clip(den / 0.25, 0, 1)
@@ -300,7 +304,28 @@ def bare_earth(dsm, X, Z, label):
 def apply_anchors(H, gx, gz, anchors):
     """anchors: absolute (EGM2008 m) or relative-to-origin pulls, each a Gaussian blend"""
     Xg, Zg = np.meshgrid(gx, gz)
+    def h_at(x, z):
+        return float(bilinear(H, np.array([(x - MIN_X) / CELL]), np.array([(z - MIN_Z) / CELL]))[0])
+    def pull(x, z, s, dh):
+        H[...] += dh * np.exp(-((Xg - x) ** 2 + (Zg - z) ** 2) / (2 * s * s))
+    osm_ways = {}
+    for cls in load_json('public/data/open/osm_lines.json')['items'].values():
+        for e in cls:
+            osm_ways[e['id']] = e
     for a in anchors:
+        if a.get('kind') == 'steps':
+            e = osm_ways.get(a['osm'])
+            if not e:
+                print('anchor: OSM way missing', a['osm'], file=sys.stderr)
+                continue
+            (x0, z0), (x1, z1) = e['p'][0], e['p'][-1]
+            sign = -1 if e['tags'].get('incline') == 'down' else 1
+            want = sign * a['steps'] * STEP_RISE
+            have = h_at(x1, z1) - h_at(x0, z0)
+            c = want - have
+            pull(x1, z1, a.get('radius', 10), c / 2)
+            pull(x0, z0, a.get('radius', 10), -c / 2)
+            continue
         if a.get('kind') not in ('abs', 'rel', 'delta'):
             continue
         x, z = a['x'], a['z']

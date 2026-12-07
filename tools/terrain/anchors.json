@@ -1,0 +1,12 @@
+{
+  "notes": "Corrections applied after the DEM bare-earth fit (tools/terrain/bake_dtm.py). Every anchor must come from an openly licensed, commercially usable source; never from Google. kind rel: target height relative to the game-origin street; kind steps: height change along an OSM steps way (step_count x 0.15 m riser). radius: Gaussian pull radius in metres.",
+  "anchors": [
+    {"id": "gedtm-annsiang", "kind": "rel", "x": -212.6, "z": -22.5, "h": 6.3, "radius": 30, "src": "GEDTM30 v1.2 (OpenGeoHub, CC-BY 4.0) nearest pixel 13.1 m minus origin 6.8 m, EGM2008; docs/terrain/RESEARCH_NOTES.md"},
+    {"id": "gedtm-pearls", "kind": "rel", "x": 509.8, "z": 394.6, "h": 46.6, "radius": 45, "src": "GEDTM30 v1.2 nearest pixel 53.4 m minus origin 6.8 m (OSM peak ele=45 is unsourced; Copernicus DSM 53.95)"},
+    {"id": "gedtm-duxton", "kind": "rel", "x": 357.2, "z": -101.7, "h": 8.5, "radius": 35, "src": "GEDTM30 v1.2 nearest pixel 15.3 m minus origin 6.8 m"},
+    {"id": "gedtm-keongsaik", "kind": "rel", "x": 325.0, "z": -119.4, "h": 9.1, "radius": 25, "src": "GEDTM30 v1.2 nearest pixel 15.9 m minus origin 6.8 m"},
+    {"id": "gedtm-telokayer", "kind": "rel", "x": -348.3, "z": -25.4, "h": 3.6, "radius": 45, "src": "GEDTM30 v1.2 nearest pixel 10.4 m minus origin 6.8 m (the 1820s shoreline street)"},
+    {"id": "gedtm-boatquay", "kind": "rel", "x": -554.2, "z": 577.2, "h": 2.0, "radius": 60, "src": "GEDTM30 v1.2 nearest pixel 8.8 m minus origin 6.8 m"},
+    {"id": "osm-steps-746726530", "kind": "steps", "osm": 746726530, "steps": 39, "radius": 10, "src": "OSM way 746726530 (ODbL): incline=up, step_count=39 (Ann Siang Hill Park)"}
+  ]
+}
