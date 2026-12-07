@@ -29,7 +29,7 @@ interface Store {
   heardIds: string[];
 }
 
-const blank = (): Store => ({ v: 1, done: {}, started: {}, tourStop: 0, tourDone: 0, errandsDone: {}, opened: false, enc: {}, raw: {}, settings: { subs: 'all', radio: true, labels: 'stop', nudges: true, smart: true }, asked: 0, firstTry: 0, heardIds: [] });
+const blank = (): Store => ({ v: 1, done: {}, started: {}, tourStop: 0, tourDone: 0, errandsDone: {}, opened: false, enc: {}, raw: {}, settings: { subs: 'all', radio: true, labels: 'look', nudges: true, smart: true }, asked: 0, firstTry: 0, heardIds: [] });
 
 function load(): Store {
   try {

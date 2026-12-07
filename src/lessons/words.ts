@@ -59,15 +59,15 @@ export const LESSON_WORDS: W[] = [
   ]),
   // ---------------------------------------------------------------- kopi and hawker orders
   ...w('food', [
-    { id: 'kafeiwu', hz: '咖啡乌', py: 'kā fēi wū', en: 'kopi-o (black coffee with sugar)', lit: 'coffee + black', sg: 'At a Singapore kopi stall most people say the Hokkien "kopi-o" even mid-Mandarin. 乌 wū "black" is the Mandarin reading of the same character.', how: 'Kopi orders stack in a fixed order: drink, milk, sweetness, ice: kopi-o siew dai peng = 咖啡乌，少甜，冰的.', ex: ['阿姨，一杯咖啡乌。', 'ā yí, yì bēi kā fēi wū.', 'Auntie, one kopi-o please.'] },
-    { id: 'shaotian', hz: '少甜', py: 'shǎo tián', en: 'less sweet (kopi "siew dai")', lit: 'less + sweet', sg: 'The kopi-stall word is "siew dai" (Cantonese 少底). In Mandarin, 少甜 or 少糖 is understood everywhere.' },
+    { id: 'kafeiwu', hz: '咖啡乌', py: 'kā fēi wū', en: 'kopi-o (black coffee with sugar)', lit: 'coffee + black', sg: 'A Singapore word (in the official Singapore Mandarin database). At the stall most people say "kopi-o" even mid-Mandarin: kopi is Malay, "o" is Hokkien for 乌 "black". In other Mandarin-speaking places say 黑咖啡 hēi kāfēi, and ask for sugar separately.', how: 'Kopi orders stack in a fixed order: drink, milk, sweetness, ice: kopi-o siew dai peng = 咖啡乌，少甜，冰的.', ex: ['阿姨，一杯咖啡乌。', 'ā yí, yì bēi kā fēi wū.', 'Auntie, one kopi-o please.'] },
+    { id: 'shaotian', hz: '少甜', py: 'shǎo tián', en: 'less sweet (kopi "siew dai")', lit: 'less + sweet', sg: 'At the kopi stall you will hear "siew dai" (its origin is debated, and it has no settled characters). In Mandarin, 少甜 or 少糖 is understood everywhere.' },
     { id: 'tang-sugar', hz: '糖', py: 'táng', en: 'sugar', how: 'Same sound as 汤 tāng "soup" but a different tone: táng rises, tāng stays high.' },
     { id: 'buyaotang', hz: '不要糖', py: 'bú yào táng', en: 'no sugar (kopi "kosong")', sg: '"Kosong" is Malay for "zero". At the stall, kopi-o kosong = 咖啡乌，不要糖: black, no sugar.' },
     { id: 'bingde', hz: '冰的', py: 'bīng de', en: 'iced (kopi "peng")', lit: 'ice + (the kind)', sg: '"Peng" is the Hokkien for 冰. Iced drinks usually cost a little more.' },
     { id: 'woyao', hz: '我要', py: 'wǒ yào', en: "I'd like; I want", how: 'The ordering chunk: 我要 + number + measure word + thing. 我要一杯咖啡 "I\'d like a coffee". It is polite enough at any stall.' },
     { id: 'yibei', hz: '一杯', py: 'yì bēi', en: 'a cup of; one cup', how: '一 is said yì before a 1st tone (杯 bēi). Drinks are counted in 杯.' },
     { id: 'zaizhelichi', hz: '在这里吃', py: 'zài zhè lǐ chī', en: 'eat here (dine in)', how: 'The stall will ask 在这里吃还是打包？ "here, or takeaway?" Answer with one of the two.' },
-    { id: 'basha', hz: '巴刹', py: 'bā shā', en: 'wet market (Singapore)', sg: 'From Malay "pasar". Maxwell Food Centre began as a market (巴刹) before it became a hawker centre.' },
+    { id: 'basha', hz: '巴刹', py: 'bā shā', en: 'wet market (Singapore)', sg: 'From Malay "pasar". In the official Singapore Mandarin database; elsewhere it is 菜市场 càishìchǎng.' },
   ]),
   // ---------------------------------------------------------------- places, directions, signs
   ...w('street', [

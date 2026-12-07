@@ -616,9 +616,20 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
         }
       }
       // Context review: something you learned is due, and you are standing right where it belongs.
-      if (still > 2000 && !qcRef.current && now - lastQc.current > 3 * 60_000) {
+      // Rare: at most one every six minutes, only for due words that were taught, never driving.
+      if (still > 2000 && !qcRef.current && now - lastQc.current > 6 * 60_000) {
         const ids = contextIds(t);
         const due = new Set(phrasebook.due().map((e) => e.id));
+        // First choice: an authored moment (someone here needs the word). Else a plain recognise card.
+        const nearSpot = (spot: string, r: number) => {
+          const p = engine?.spotXZ(spot);
+          return Boolean(p && Math.hypot(p.x - t.x, p.z - t.z) < r);
+        };
+        const moment = lessons.reviewMomentHere(due, nearSpot);
+        if (moment && lessons.startReview(moment.id) === true) {
+          lastQc.current = now;
+          return;
+        }
         for (const id of ids) {
           if (!due.has(id)) continue;
           const rq = reviewQuestion(id, 'recognise');

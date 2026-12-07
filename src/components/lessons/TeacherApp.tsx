@@ -77,7 +77,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             ) : (
               <>
                 {now && (
-                  <Row id="teacher-now" tone="primary" title={`Lesson about what I'm doing now`} sub={`${now.lesson.cn} ${now.lesson.title} · ${now.why === 'here' ? 'right where you are' : now.why === 'next' ? 'next in the course' : 'a refresher'}`} onClick={() => go(lessons.startLesson(now.lesson.id))} />
+                  <Row id="teacher-now" tone="primary" title={`Lesson about what I'm doing now`} sub={`${now.lesson.cn} ${now.lesson.title} · ${now.why === 'here' ? 'right where you are' : now.why === 'first' ? `first, so "${now.for?.title ?? ''}" makes sense` : now.why === 'next' ? 'next in the course' : 'a refresher'}`} onClick={() => go(lessons.startLesson(now.lesson.id))} />
                 )}
                 {next && next.id !== now?.lesson.id && <Row title={`Next in the course: ${next.cn}`} sub={next.title} onClick={() => go(lessons.startLesson(next.id))} />}
                 <Row title={`Walking tour · ${TOUR.cn}`} sub={st.tourStop ? `Carry on from stop ${st.tourStop + 1} of ${TOUR.stops.length}` : `${TOUR.stops.length} stops, Maxwell to Jamae Mosque · ${TOUR.title}`} onClick={() => go(lessons.startTour())} />

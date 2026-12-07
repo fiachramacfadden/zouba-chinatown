@@ -35,6 +35,22 @@ export function mk(
   return { id, title, prompt, options, correctIndex: options.indexOf(right), accept: alsoRight.map((o) => options.indexOf(o)), replies: rep, optionLang: 'both', ...rest };
 }
 
+/**
+ * Tone identification with feedback (high-variability phonetic training, in a small way): hear a
+ * taught word, pick its tone from the four. Options are tone shapes, not other words, so nothing
+ * untaught is shown. `marked` lists the syllable with tones 1-4.
+ */
+const CONTOUR = ['high and level', 'rises, like "huh?"', 'low, dipping', 'falls, like a firm "No!"'];
+export function toneAsk(id: string, title: string, hz: string, marked: [string, string, string, string], tone: 1 | 2 | 3 | 4, hint: string): Ask {
+  const o = marked.map((m, i) => opt(m, m, `${m} · ${CONTOUR[i]}`));
+  return mk(id, title, `Listen to ${hz}. Which tone did you hear?`, o[tone - 1], o.filter((_, i) => i !== tone - 1), { tests: [hz], hint, audio: hz, optionLang: 'english' });
+}
+/** Hear one of two taught words, pick which (a minimal pair). */
+function pairAsk(id: string, title: string, a: [string, string, string], b: [string, string, string], hint: string): Ask {
+  const [x, y] = Math.random() < 0.5 ? [a, b] : [b, a];
+  return mk(id, title, 'Listen. Which one did you hear?', opt(...x), [opt(...y)], { tests: [x[0]], hint, audio: x[0], optionLang: 'both' });
+}
+
 const T = TEACHER.cn;
 const YOU = 'You';
 const say = (who: string, hz: string, py: string, en: string) => ({ line: L(who, hz, py, en) }) as Beat;
@@ -99,10 +115,11 @@ const greetings: LessonDef = {
     title: 'Two 3rd tones in a row',
     body: '你好 is written nǐ hǎo but said ní hǎo: when two 3rd tones meet, the first one rises. You will hear it in 可以 and 我很好 too. In Singapore the second 谢 of 谢谢 often keeps its full falling tone, where Beijing makes it light.',
     examples: [['你好', 'nǐ hǎo', 'said ní hǎo'], ['可以', 'kě yǐ', 'said ké yǐ']],
-    words: ['haode'],
+    words: ['haode', 'hao'],
   },
   checks: () => [
     mk('g-c1', '你好 · Check', '黄老师 says 谢谢. You answer:', O.bukeqi, [O.zaijian, O.nihao], { tests: ['不客气'], hint: '不客气 bú kè qi is the reply to 谢谢.', line: L(T, '谢谢！', 'xiè xie!', 'Thank you!', false) }),
+    toneAsk('g-c3', '你好 · Tones', '好', ['hāo', 'háo', 'hǎo', 'hào'], 3, '好 hǎo dips low. (Before another 3rd tone, as in 你好, the 你 rises instead.)'),
     mk('g-c2', '你好 · Check', 'Someone asks your name. You answer:', O.wojiao, [O.bukeqi, O.xiexie], { tests: ['我叫'], hint: '我叫 + your name.', line: L('Auntie', '你叫什么名字？', 'nǐ jiào shén me míng zi?', "What's your name?", false) }),
   ],
   task: {
@@ -153,11 +170,12 @@ const survival: LessonDef = {
     title: '不 changes its tone',
     body: '不 is 4th tone (bù) on its own and before tones 1-3: 不好 bù hǎo, 不知道 bù zhī dào. Before another 4th tone it rises: 不要 bú yào, 不客气 bú kè qi. In the middle of 听不懂 it goes light and quick: tīng bu dǒng.',
     examples: [['不要', 'bú yào', "don't want"], ['不好', 'bù hǎo', 'not good']],
-    words: ['qing', 'buhaoyisi'],
+    words: ['qing', 'buhaoyisi', 'dong'],
   },
   checks: () => [
     mk('s-c1', '听不懂 · Check', 'The hawker talks too fast. You say:', O.tingbudong, [O.bukeqi, O.zaijian], { tests: ['听不懂'], hint: '听不懂 = I hear it but do not understand.' }),
     mk('s-c2', '听不懂 · Check', 'Ask them to say it again:', opt('再说一次', 'zài shuō yí cì', 'say it again'), [O.xiexie, O.nihao], { tests: ['再说一次'], hint: '再 again + 说 say + 一次 one time.' }),
+    toneAsk('s-c4', '听不懂 · Tones', '懂', ['dōng', 'dóng', 'dǒng', 'dòng'], 3, '懂 dǒng is a low dip. 东 dōng "east" is high and level.'),
     mk('s-c3', '听不懂 · Check', 'Point at a dish you do not know and ask:', opt('这是什么', 'zhè shì shén me', 'what is this?'), [O.wojiao, O.bukeqi], { tests: ['这是什么'], hint: '这 this + 是 is + 什么 what.' }),
   ],
   task: {
@@ -212,6 +230,7 @@ const numbers: LessonDef = {
   checks: () => [
     mk('n-c1', '多少钱 · Listen', 'How much did he say?', price('十五块', 'shí wǔ kuài', '$15'), [price('五十块', 'wǔ shí kuài', '$50'), price('五块', 'wǔ kuài', '$5')], { tests: ['十五块'], hint: '十五 = 10 + 5.', audio: '十五块', optionLang: 'english' }),
     mk('n-c2', '多少钱 · Check', 'Point at something and ask the price:', opt('这个多少钱', 'zhè ge duō shao qián', 'how much is this?'), [O.wojiao, opt('再说一次', 'zài shuō yí cì', 'say it again')], { tests: ['这个多少钱'], hint: '这个 this one + 多少钱 how much.' }),
+    pairAsk('n-c4', '多少钱 · Listen', ['十', 'shí', '10'], ['四', 'sì', '4'], '十 shí rises; 四 sì falls. Many Singaporeans say 十 close to "sí", so listen for the tone, not the consonant.'),
     mk('n-c3', '多少钱 · Check', 'Two dollars is:', price('两块', 'liǎng kuài', '$2'), [price('二块', 'èr kuài', '(not said this way)'), price('十二块', 'shí èr kuài', '$12')], { tests: ['两块'], hint: 'Before a measure word like 块, two is 两.' }),
   ],
   task: {
@@ -261,10 +280,11 @@ const kopi: LessonDef = {
     title: 'The kopi code',
     body: 'Orders stack in a fixed order: drink, milk, sweetness, ice. Kopi alone comes with condensed milk. Kopi-o is black with sugar (咖啡乌). Kopi-c has evaporated milk. Siew dai is less sweet (少甜), kosong is no sugar (不要糖, from Malay "zero"), peng is iced (冰的, from Hokkien). So "kopi-o kosong peng" = 咖啡乌，不要糖，冰的.',
     examples: [['咖啡乌，不要糖', 'kā fēi wū, bú yào táng', 'kopi-o kosong'], ['咖啡乌，冰的', 'kā fēi wū, bīng de', 'kopi-o peng']],
-    words: ['buyaotang', 'bingde', 'zai', 'zheli', 'he'],
+    words: ['buyaotang', 'tang-sugar', 'bingde', 'zai', 'zheli', 'he'],
   },
   checks: () => [
     mk('k-c1', '咖啡乌 · Check', 'Black coffee with sugar (kopi-o) in Mandarin:', opt('咖啡乌', 'kā fēi wū', 'kopi-o'), [opt('少甜', 'shǎo tián', 'less sweet'), opt('打包', 'dǎ bāo', 'takeaway')], { tests: ['咖啡乌'], hint: '乌 wū = black.' }),
+    toneAsk('k-c4', '咖啡乌 · Tones', '糖', ['tāng', 'táng', 'tǎng', 'tàng'], 2, '糖 táng "sugar" rises. 2nd and 3rd tones are the pair learners mix up most: the 2nd climbs, the 3rd sinks first.'),
     mk('k-c2', '咖啡乌 · Check', 'Takeaway:', opt('打包', 'dǎ bāo', 'takeaway'), [opt('一杯', 'yì bēi', 'one cup'), opt('阿姨', 'ā yí', 'auntie')], { tests: ['打包'], hint: '打包 dǎ bāo: "pack it up".' }),
     mk('k-c3', '咖啡乌 · Check', 'Order: one kopi-o, less sweet:', opt('一杯咖啡乌，少甜', 'yì bēi kā fēi wū, shǎo tián', 'one kopi-o, less sweet'), [opt('一杯咖啡乌，打包', 'yì bēi kā fēi wū, dǎ bāo', 'one kopi-o, takeaway'), opt('阿姨，少甜', 'ā yí, shǎo tián', 'Auntie, less sweet')], { tests: ['一杯咖啡乌', '少甜'], hint: '一杯 + 咖啡乌 + 少甜.' }),
   ],
@@ -355,10 +375,11 @@ const directions: LessonDef = {
     title: 'Where-questions keep their order',
     body: 'Thing + 在哪里？ "thing is-at where?" The answer fills the same slot: 佛牙寺在前面 "the temple is ahead". Listen for the tone: 哪 nǎ (3rd) asks "where?", 那 nà (4th) points "there".',
     examples: [['佛牙寺在哪里？', 'fó yá sì zài nǎ lǐ?', 'Where is the temple?'], ['佛牙寺在前面。', 'fó yá sì zài qián mian.', 'The temple is ahead.']],
-    words: ['nali-there', 'zai'],
+    words: ['nali', 'nali-there', 'zai'],
   },
   checks: () => [
     mk('d-c1', '在哪里 · Check', 'Ask politely where the Buddha Tooth temple is:', opt('请问，佛牙寺在哪里？', 'qǐng wèn, fó yá sì zài nǎ lǐ?', 'Excuse me, where is the Buddha Tooth temple?'), [opt('佛牙寺在前面', 'fó yá sì zài qián mian', 'The temple is ahead'), opt('请再说一次', 'qǐng zài shuō yí cì', 'Please say it again')], { tests: ['请问', '在哪里'], hint: '请问 + place + 在哪里？' }),
+    pairAsk('d-c3', '在哪里 · Listen', ['哪里', 'nǎ lǐ', 'where?'], ['那里', 'nà lǐ', 'there'], '哪 nǎ dips (a question); 那 nà falls (pointing).'),
     mk('d-c2', '在哪里 · Listen', 'He points and says this. Which way?', opt('左转', 'zuǒ zhuǎn', 'turn left'), [opt('右转', 'yòu zhuǎn', 'turn right'), opt('直走', 'zhí zǒu', 'straight on')], { tests: ['左转'], hint: '左 left, 右 right, 直 straight.', audio: '左转', optionLang: 'english' }),
   ],
   task: { kind: 'mission', mission: 'tourist', needs: ['zainali'], text: 'Help the lost tourist near Smith Street: start the side mission at the yellow ◆', hl: '在哪里' },

@@ -75,7 +75,7 @@ export const TOUR: TourDef = {
         L(T, '"史密斯"是英文名字：Smith。', '"shǐ mì sī" shì yīng wén míng zi: Smith.', '"Shimisi" is an English name: Smith.'),
         L(T, '晚上这里有很多吃的。', 'wǎn shang zhè lǐ yǒu hěn duō chī de.', 'In the evening there is lots to eat here.'),
       ],
-      background: 'Many Chinatown streets carry sound-loan names: 史密斯 shǐmìsī is simply "Smith". In the evenings part of Smith Street becomes Chinatown Food Street. Street names end in 街 "street" or 路 "road".',
+      background: 'Many Chinatown streets carry sound-loan names: 史密斯 shǐmìsī is simply "Smith". It was once called "theatre street" after the Lai Chun Yuen Cantonese opera house (1887); since 2001 part of it has been Chinatown Food Street in the evenings. Street names end in 街 "street" or 路 "road".',
       teach: ['lu', 'wanshang'],
       ask: () => mk('tour-4', '牛车水散步 · Smith Street', 'Smith Street meets South Bridge Road. On this sign, the last character means:', opt('路', 'lù', 'road'), [opt('街', 'jiē', 'street'), opt('庙', 'miào', 'temple')], { tests: ['路'], hint: '街 jiē is a street, 路 lù a road.', optionLang: 'english', sign: { text: '桥南路', focus: '路', bg: '#24527a', fg: '#ffffff', en: 'South Bridge Road' } }),
     },
@@ -105,7 +105,7 @@ export const TOUR: TourDef = {
         L(T, '以前这里是巴刹。现在有很多摊位。', 'yǐ qián zhè lǐ shì bā shā. xiàn zài yǒu hěn duō tān wèi.', 'It used to be a market. Now there are lots of stalls.'),
         L(T, '走了很久，喝咖啡吧！', 'zǒu le hěn jiǔ, hē kā fēi ba!', "We've walked a long way. Let's have a coffee!"),
       ],
-      background: 'Maxwell began as a market (巴刹, from Malay "pasar") and became a hawker centre in the 1980s. Singapore\'s hawker culture was added to UNESCO\'s list of intangible cultural heritage in 2020.',
+      background: 'Maxwell began as a market (巴刹, from Malay "pasar") and later became a hawker centre. Singapore\'s hawker culture was added to UNESCO\'s list of intangible cultural heritage in 2020.',
       teach: ['shushizhongxin', 'basha', 'tanwei'],
       ask: () => mk('tour-6', '牛车水散步 · Maxwell', '巴刹 bāshā is a Singapore word, from Malay. It means:', opt('巴刹', 'bā shā', 'a market'), [opt('摊位', 'tān wèi', 'a stall'), opt('熟食中心', 'shú shí zhōng xīn', 'a hawker centre')], { tests: ['巴刹'], hint: '巴刹 = pasar, a market.', optionLang: 'english' }),
     },
@@ -115,5 +115,5 @@ export const TOUR: TourDef = {
 /** The closing card after the last stop: Chinatown's own name. */
 export const TOUR_END = {
   line: L(T, '牛车水，就是"牛车的水"。', 'niú chē shuǐ, jiù shì "niú chē de shuǐ".', 'Niucheshui: "the bullock carts\' water".'),
-  note: 'In the 1800s Chinatown had no piped water: it was brought in on bullock carts. The Malay name Kreta Ayer means the same thing. That is why Chinatown is 牛车水.',
+  note: 'In the 1800s Chinatown had no piped water: carts pulled by bullocks brought it in from wells. The Malay name Kreta Ayer, "water cart", says the same thing, and the MRT station is 牛车水站. That is why Chinatown is 牛车水.',
 };

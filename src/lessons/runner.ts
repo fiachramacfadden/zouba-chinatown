@@ -12,6 +12,7 @@ import { ERRANDS, ERRAND_BY_ID } from './errands';
 import { lessonStore } from './store';
 import { TEACHER, TEACHER_SAYS } from './teacher';
 import { TOUR, TOUR_END } from './tour';
+import { REVIEW_MOMENTS, type ReviewMoment } from './review';
 import type { Ask, Ctx, ErrandDef, LessonDef, Line, Place, Pt, Task, TourStop } from './types';
 
 export interface LessonHost {
@@ -37,7 +38,7 @@ export interface LessonHost {
   stars(): number;
 }
 
-export type ActKind = 'lesson' | 'tour' | 'errand';
+export type ActKind = 'lesson' | 'tour' | 'errand' | 'review';
 export interface Act {
   kind: ActKind;
   id: string;
@@ -411,6 +412,17 @@ export class LessonRunner {
   /** set by the debrief's "Next lesson" button */
   chainNext = false;
 
+  /** The earliest unfinished lesson this one builds on (depth-first through `after`). */
+  firstMissing(l: LessonDef, seen = new Set<string>()): LessonDef | null {
+    for (const a of l.after ?? []) {
+      if (seen.has(a) || lessonStore.isDone(a)) continue;
+      seen.add(a);
+      const d = LESSON_BY_ID[a];
+      if (!d) continue;
+      return this.firstMissing(d, seen) ?? d;
+    }
+    return null;
+  }
   /** The next lesson in the course: the first not done whose "after" lessons are done (or just the first not done). */
   nextLesson(): LessonDef | null {
     const open = LESSONS.filter((l) => !lessonStore.isDone(l.id));
@@ -440,12 +452,20 @@ export class LessonRunner {
     return out;
   }
   /** Best lesson for right now: an unfinished one about this place, else a refresher, else the next one. */
-  lessonForNow(): { lesson: LessonDef; why: 'here' | 'refresh' | 'next' } | null {
+  lessonForNow(): { lesson: LessonDef; why: 'here' | 'refresh' | 'next' | 'first'; for?: LessonDef } | null {
     const ctx = this.contextNow();
     const order = LESSONS.filter((l) => l.id !== 'first-steps');
     const match = (l: LessonDef) => l.ctx.some((c) => ctx.includes(c));
-    const fresh = order.find((l) => match(l) && !lessonStore.isDone(l.id));
+    const ready = (l: LessonDef) => (l.after ?? []).every((a) => lessonStore.isDone(a));
+    const fresh = order.find((l) => match(l) && !lessonStore.isDone(l.id) && ready(l));
     if (fresh) return { lesson: fresh, why: 'here' };
+    // A lesson about this place exists but needs an earlier one first: offer that one (the course
+    // builds on itself, and its questions only use words taught so far).
+    const wanted = order.find((l) => match(l) && !lessonStore.isDone(l.id));
+    if (wanted) {
+      const first = this.firstMissing(wanted);
+      if (first) return { lesson: first, why: 'first', for: wanted };
+    }
     const next = this.nextLesson();
     if (next && next.id !== 'first-steps') return { lesson: next, why: 'next' };
     const again = order.find(match);
@@ -525,6 +545,46 @@ export class LessonRunner {
     this.heardLine(e.done);
     this.host!.play(e.done.hz, e.done.py);
     await this.show({ step: 'done', title: `${e.fromCn} ${e.from}`, line: e.done, reward: e.reward }, false);
+    this.end();
+  }
+
+  // ---------------------------------------------------------------- context review moments
+  /** A due word, and you are standing where it belongs: someone there needs it. Returns the moment, or null. */
+  reviewMomentHere(dueIds: Set<string>, near: (spot: string, r: number) => boolean, now = Date.now()): ReviewMoment | null {
+    for (const m of REVIEW_MOMENTS) {
+      if (!m.after.every((a) => lessonStore.isDone(a))) continue;
+      if (now - (this.reviewedAt[m.id] ?? -Infinity) < 20 * 60_000) continue;
+      if (!m.reviews.some((id) => dueIds.has(id) && LEX[id] && isTaught(LEX[id].hz))) continue;
+      if (near(m.spot, m.r)) return m;
+    }
+    return null;
+  }
+  private reviewedAt: Record<string, number> = {};
+  startReview(id: string): true | string {
+    const m = REVIEW_MOMENTS.find((x) => x.id === id);
+    if (!m || !this.host) return 'no such review';
+    if (this.act) return 'busy';
+    if (this.host.tel().isDriving) return 'driving';
+    this.reviewedAt[m.id] = Date.now();
+    this.act = { kind: 'review', id, cn: '复习', title: 'Quick review', via: 'person' };
+    void this.runReview(m).catch((e) => {
+      if (!(e instanceof Abort)) console.error(e);
+      this.end();
+    });
+    return true;
+  }
+  private async runReview(m: ReviewMoment) {
+    const spot = m.spot.startsWith('npc-') ? m.spot : null;
+    if (spot) this.engageSpot(spot);
+    for (const l of m.lines) {
+      this.heardLine(l);
+      this.host!.play(l.hz, l.py);
+    }
+    // Non-modal: you can walk away (Esc) at any time; a miss only brings the word back sooner.
+    for (const a of m.asks()) {
+      const ok = await this.ask(() => a, false);
+      for (const id of m.reviews) if (LEX[id] && isTaught(LEX[id].hz)) phrasebook.review(id, ok);
+    }
     this.end();
   }
 
