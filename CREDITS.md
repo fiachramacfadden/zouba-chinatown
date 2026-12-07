@@ -92,3 +92,15 @@ Per-layer sources, dataset links, feature counts and fetch dates are listed in `
 - **Housing & Development Board (HDB)**: contains information from HDB Existing Building and HDB Property Information, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
 - **National Parks Board (NParks)**: street, park and heritage tree inventory from NParks Trees.SG (https://treessg.nparks.gov.sg), (c) National Parks Board. Every street and park tree in the play area is planted at its surveyed position, as its species' crown type and at its surveyed height and girth (`trees.json`, `src/game/surveyTrees.ts`). Also contains information from NParks Heritage Trees and NParks Park Facilities, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
 - **National Library Board (NLB)**: contains information from Street and Places, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
+
+## The 红乐 storyline (fiction notice)
+
+Shown full-screen and read aloud before the storyline's first chapter, and repeated here:
+
+> **This is a work of fiction and parody.**
+> 红乐, Megaswee Pte Ltd, and every person, company, deal, crate and air fryer in this story are invented. The story does not depict real events, real companies or real people, and it makes no claim about anyone's conduct. Any resemblance to real persons or businesses is coincidental, and any resemblance to the news is satire.
+> The streets are real; the spies are not. Please do not try to buy ten thousand air fryers.
+>
+> 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
+
+红乐 is an original character (body: the Rocketbox `Business_Female_03` avatar, MIT, recoloured in code; hair and glasses are the game's own procedural pieces). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.

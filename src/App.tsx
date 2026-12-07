@@ -27,7 +27,8 @@ import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
 import { STORY_MISSIONS } from './story/missions';
-import { storySpotXZ, SWEE_DOOR, DC1_DOOR, LANTERNS, LANTERN_RIGHT, ROUTE } from './story/places';
+import { storySpotXZ, SWEE_DOOR, DC1_DOOR, LANTERNS, LANTERN_RIGHT, ROUTE, dc1At, DC1_DOORS_S, DC1_PARTITION_T } from './story/places';
+import { DC1_RIGHT_DOOR } from './story/rooms';
 import { storyWorld } from './story/world';
 import { storyState } from './story/state';
 import { interiors } from './interiors';
@@ -1544,7 +1545,9 @@ export default function App() {
           f();
           return 'ok';
         },
-        points: () => ({ lanterns: LANTERNS, right: LANTERN_RIGHT, route: ROUTE, sweeDoor: SWEE_DOOR, dc1Door: DC1_DOOR }),
+        points: () => ({ lanterns: LANTERNS, right: LANTERN_RIGHT, route: ROUTE, sweeDoor: SWEE_DOOR, dc1Door: DC1_DOOR, dc1RightDoor: dc1At(DC1_DOORS_S[DC1_RIGHT_DOOR], DC1_PARTITION_T - 0.7) }),
+        /** get out of the vehicle (as F does) */
+        exit: () => (engineRef.current?.exitVehicle(), 'ok'),
         refusals: (n?: number) => (n === undefined ? storyState.refusals : (storyState.set(n), n)),
         reset: () => (storyState.reset(), 'ok'),
       }),

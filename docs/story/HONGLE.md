@@ -1,11 +1,12 @@
 # 红乐 · HÓNG LÈ: "State Secrets & Air Fryers"
 
-*A satirical spy storyline for ZǒuBa 走吧. Design outline only, no game code yet.*
+*A satirical spy storyline for ZǒuBa 走吧. Playable since v0.4: see §10 for what was built and what moved.*
 
-Status: draft v0.3 · Owner: story · Branch: `am-story`
+Status: v0.4 · playable · Owner: story · Branch: `am-hongle` (design from `am-story`)
 Depends on: `src/missions/*` (mission card format), `src/learn/gate.ts` (teach-first gate), `src/lessons/*` on `am-lessons` (units U0–U9, listening, review).
 
 **Changelog**
+- v0.4 · Built and playable end to end (`src/story`). Beats moved where the world stops short of Lau Pa Sat and Robinson Road (§10). The chicken-rice auntie in the finale is a generic 鸡饭阿姨 at Maxwell and the screen reads 鸡饭辣椒酱配方, so no real stall is named in the joke. M5 starts the van outside Swee Tower on Cecil St.
 - v0.3 · Simpler cast: 红乐 now founds and runs Megaswee; the cast is just 红乐 and 小走 (Boss Ong, Chet / LumenCore and Agent Barb are cut); 8 missions became 6, all driven by 红乐's requests; the CBD build list is trimmed; the doc is shortened.
 
 ---
@@ -345,3 +346,32 @@ Photo mode burns in bilingual subtitles (汉字 + pinyin + English), so shared c
 - [ ] Speaking is optional on every ask. No popups while driving.
 - [ ] Street-sign Chinese is verified on site or from official signage before modelling.
 - [ ] Megaswee and Swee Tower have been run through name searches for real companies, and renamed on a collision.
+
+---
+
+## 10. What was built (v0.4)
+
+**Code:** `src/story/` (`missions.ts` the six chapters, `words.ts` the 62 story words merged into the lexicon, `places.ts` every story point, `rooms.ts` the two fictional rooms, `world.ts` the props, `state.ts` the refusal score). The chapters are ordinary side missions on `src/missions/runner.ts`, so the intro card teaches first, every ask goes through the quiz gate, wrong answers get an in-character reply, a hint and the answer after three tries, and speaking is optional. `scripts/test-quiz-gate.ts` §8 proves the story's rules; `tests/story_check.mjs` plays all six chapters headless.
+
+**Unlock:** chapter 1 needs 你好, 再见 and the chicken-rice order (点菜, the side mission at Tian Tian); each chapter needs the one before. Debug: `window.__prog.story(n)` or `?story=n` jumps into chapter n with the earlier ones granted.
+
+**How each chapter plays**
+1. **幸会** at Amoy Street Food Centre (north entrance): the fiction notice (full screen, read aloud, Enter after a few seconds), then formal greetings, the two-handed card (hold both Shift keys; one hand just gets 一只手？), your surname, your cover story, a register check with the kopi uncle, state secret #1 (kaya toast), 合作愉快.
+2. **暗号** on Boon Tat St: three satay stalls and the password drill (the satay uncle butts in; the auntie makes small talk in the same 可是 frame; the third stall answers), the note, then find 厦门街 by its street signs and walk under 左边第二个灯笼 (no card: wrong lanterns get a radio nudge). Bring the key to 红乐 on Ann Siang Hill; state secret #2 (peanut sauce).
+3. **不方便** at Swee Tower, Cecil St: walk to the lobby door and the lift takes you to Unit 08-08 (8th floor, a room inside the tower footprint): cover story, small talk, the refusal ladder (any polite refusal counts), the intern's secret, the Wi-Fi password that is on the whiteboard, 红乐 scores the refusals out of ten, then the lift back down.
+4. **成交** at Amoy Street Food Centre: name your fee (两块 is a kopi), counter-offer (or take 九千九 and be teased), hear the petrol price, add it up with 一共, read 几十亿 on the invoice, state secret #4 (tissue-packet chope), shake on it.
+5. **劫车** from Cecil St: carjack the 空气炸锅 van (F), two wanted stars, and 红乐 on the radio: heard, never shown (a small radio light only). Direction calls are worked out from where the van faces; 快一点 when you dawdle, 前面有警察 when a patrol is close, 慢一点/小心 when the crates fly out by the satay grills. 停车, 下车, then the parked debrief replays the lines you missed with subtitles. A police stop is no failure: 红乐 rings the officer, "that van is mine".
+6. **机房** at Swee DC1, Stanley St: the keypad code 八八八六六六, the night guard, then the four signed doors (危险 / 出口 / 机房 / 禁止进入) read in the world, the screen (鸡饭辣椒酱配方 · 99.9%), out through 出口, and the finale at Maxwell: five review questions, the twist, the refusal count (你说了 N 次"这个不能说"。你及格了。), the printout, the auntie, 合作愉快.
+
+**Moved beats (the world stops at about x = −540 m, just short of Lau Pa Sat and Robinson Road; extending the OSM extract and the tile mask was left for later):**
+
+| Design | Built | Why |
+|---|---|---|
+| Satay street by Lau Pa Sat (Boon Tat St east of Robinson Rd) | Boon Tat St between Telok Ayer St and the CBD edge, one block west | same street; the Lau Pa Sat block is outside the built world |
+| M5 chase Boon Tat → Robinson → Cecil → Cross | Cecil St (Swee Tower) → McCallum St → Telok Ayer St, past the satay grills → Cross St | Robinson Rd is not in the road data; McCallum St links Cecil and Telok Ayer the same way |
+| M5 van idling on Boon Tat St | outside Swee Tower on Cecil St | it is Megaswee's van, and the route then passes the satay street mid-chase |
+| Finale at the Lau Pa Sat clock tower | Maxwell Food Centre, by the chicken-rice stall | Lau Pa Sat is outside the world; Maxwell is where the chicken-rice auntie already works |
+| Swee DC1 "warehouse" (location open) | an unmarked loading bay on Stanley St, in a mid-rise footprint | a quiet back street between Cecil and Telok Ayer |
+| Unit 08-08 lobby + office | one room, 30 m up inside a Cecil St tower footprint, reached by walking into the lobby door | no lobby interior; the "lift" is a short teleport |
+
+**Not built yet (from this design):** the daily phone check-in from 红乐 (§5), the Suspicion / Cover meter (wrong answers get in-character replies instead), photo-mode subtitle burn-in, Boon Tat St closing to cars at night, the 万 slider, the satay uncle fanning charcoal with a GPU (the crates do burst open, one showing a GPU in an air-fryer manual), curriculum units U10–U13 in the lesson course (the words are taught on each chapter's intro card), native-speaker review of the Mandarin, and the name searches in the safeguards checklist.
