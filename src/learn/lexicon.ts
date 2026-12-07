@@ -363,6 +363,34 @@ add('time', [
   { id: 'xianzai', hz: '现在', py: 'xiàn zài', en: 'now', ex: ['现在几点？', 'xiàn zài jǐ diǎn?', 'What time is it now?'] },
 ]);
 
+// ---------------------------------------------------------------- side missions (src/missions): ordering, haggling, buses, directions
+add('grammar', [
+  { id: 'wo', hz: '我', py: 'wǒ', en: 'I; me', how: '我要 wǒ yào "I would like": the everyday way to order.' },
+  { id: 'yao-want', hz: '要', py: 'yào', en: 'to want; would like', how: '要 + thing: 我要一份鸡饭 "one chicken rice, please". Same sound as 药 yào (medicine), different character.', ex: ['我要一份海南鸡饭。', 'wǒ yào yí fèn hǎi nán jī fàn.', "I'd like one Hainanese chicken rice."] },
+  { id: 'fen', hz: '份', py: 'fèn', en: 'portion; serving (measure word)', how: '一份 yí fèn "one portion": a plate of hawker food. 一 is said yí before a 4th tone.', ex: ['老板，两份鸡饭！', 'lǎo bǎn, liǎng fèn jī fàn!', 'Boss, two chicken rice!'] },
+  { id: 'haishi', hz: '还是', py: 'hái shi', en: 'or (in a question)', how: 'A 还是 B? asks you to choose: 鸡还是鸭？ "chicken or duck?"' },
+  { id: 'zheli', hz: '这里', py: 'zhè lǐ', en: 'here', how: '这里 here, 那里 there, 哪里 where. 在这里吃 "eat here".' },
+  { id: 'zhege', hz: '这个', py: 'zhè ge', en: 'this one', how: '个 is said lightly after 这: zhè ge.', ex: ['这个多少钱？', 'zhè ge duō shao qián?', 'How much is this one?'] },
+  { id: 'tai', hz: '太', py: 'tài', en: 'too (much)', how: '太 … 了 frames it: 太贵了 "too expensive!", 太好了 "great!"' },
+  { id: 'le', hz: '了', py: 'le', en: '(particle: a change, or emphasis)', how: 'Light and short. After 太 + adjective it adds the "!": 太贵了.' },
+  { id: 'yidian', hz: '一点', py: 'yì diǎn', en: 'a little; a bit', how: 'After an adjective: 便宜一点 "a bit cheaper", 快一点 "a bit faster". 一 is said yì before a 3rd tone.' },
+  { id: 'ji-howmany', hz: '几', py: 'jǐ', en: 'how many; which (number)', how: 'For small numbers and numbered things: 几号？ "which number?", 几点？ "what time?"' },
+  { id: 'qingwen', hz: '请问', py: 'qǐng wèn', en: 'excuse me, may I ask…', lit: 'please + ask', how: 'The polite way to stop a stranger: 请问，佛牙寺在哪里？' },
+  { id: 'zenmezou', hz: '怎么走', py: 'zěn me zǒu', en: 'how do I get there?', lit: 'how + walk', how: 'Place + 怎么走: 佛牙寺怎么走？ "How do I get to the temple?"' },
+  { id: 'daole', hz: '到了', py: 'dào le', en: "we're here", lit: 'arrive + (done)', ex: ['安哥，到了！谢谢！', 'ān gē, dào le! xiè xie!', "Uncle, we're here! Thanks!"] },
+]);
+add('number', [
+  { id: 'taiguile', hz: '太贵了', py: 'tài guì le', en: 'too expensive!', how: "The haggler's opening line. Follow it with 便宜一点 \"a bit cheaper\".", ex: ['太贵了！便宜一点吧。', 'tài guì le! pián yi yì diǎn ba.', 'Too expensive! A bit cheaper?'] },
+  { id: 'pianyiyidian', hz: '便宜一点', py: 'pián yi yì diǎn', en: 'a bit cheaper (please)', how: 'Add 吧 ba to soften it: 便宜一点吧？' },
+  { id: 'jihao', hz: '几号', py: 'jǐ hào', en: 'which number?', sg: 'Singapore buses go by 号: 几号巴士？ "which bus?" (in China, 几路).', ex: ['去港湾坐几号巴士？', 'qù gǎng wān zuò jǐ hào bā shì?', 'Which bus goes to HarbourFront?'] },
+]);
+add('place', [
+  { id: 'gangwan', hz: '港湾', py: 'gǎng wān', en: 'HarbourFront', lit: 'harbour + bay', sg: 'The Chinese name of HarbourFront (MRT station and bus interchange), where bus 80 ends.' },
+]);
+add('shop', [
+  { id: 'citie', hz: '磁铁', py: 'cí tiě', en: 'magnet', lit: 'magnetic + iron', how: '冰箱磁铁 bīng xiāng cí tiě, a fridge magnet: the classic Chinatown souvenir.' },
+]);
+
 export const LEXICON: LexEntry[] = L;
 export const LEX: Record<string, LexEntry> = Object.fromEntries(L.map((e) => [e.id, e]));
 /** headword -> entry (first wins) */

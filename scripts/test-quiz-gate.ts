@@ -9,7 +9,8 @@ import { DIRECTIONS } from '../src/game/learning';
 import { phrasebook, reviewQuestion } from '../src/learn/phrasebook';
 import { canSpeakTest, quizTargets } from '../src/learn/gate';
 import { isTaught, quizAllowed, quizMissing } from '../src/learn/taught';
-import { LEXICON } from '../src/learn/lexicon';
+import { LEX, LEXICON } from '../src/learn/lexicon';
+import { MISSIONS } from '../src/missions/content';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => {
@@ -28,6 +29,8 @@ const gens: [string, () => QuizDef | null][] = [
   ['menuQuiz', menuQuiz],
   // taxi directions are built in App from DIRECTIONS: model that card here
   ...DIRECTIONS.map((d) => [`direction(${d.id})`, () => ({ id: 'dir', title: '', prompt: '', options: DIRECTIONS.map((x) => ({ hanzi: x.hanzi, pinyin: x.pinyin, english: x.english })), correctIndex: DIRECTIONS.indexOf(d) })] as [string, () => QuizDef]),
+  // Side missions (src/missions): every ask each mission can open, every variant.
+  ...MISSIONS.flatMap((m) => m.asks().map((_, k) => [`mission.${m.id}[${k}]`, () => m.asks()[k]] as [string, () => QuizDef])),
 ];
 
 // 1. Nothing taught: every quiz, every random variant, is refused.
@@ -76,6 +79,50 @@ const rq = reviewQuestion('bashi', 'recognise');
 check(!!rq && rq.options.every((o) => phrasebook.word(o.id)), 'review options include an unseen word');
 check(reviewQuestion('ditie', 'recall') === null, 'review built for unseen 地铁');
 
+// 6. Side missions teach first: the intro card's words are exactly enough to open every ask the
+//    mission makes, and the mission cannot ask anything before its intro has been shown.
+let missionAsks = 0;
+for (const m of MISSIONS) {
+  for (const id of m.teach) check(Boolean(LEX[id]), `mission ${m.id}: teaches "${id}", which is not in the lexicon`);
+  for (let r = 0; r < 12; r++) {
+    phrasebook.reset();
+    const asks = m.asks();
+    for (const q of asks) {
+      check(quizTargets(q).length > 0, `mission ${m.id} ${q.id}: no Chinese target`);
+      check(!quizAllowed(q), `mission ${m.id} ${q.id}: allowed before the intro taught anything`);
+    }
+    m.teach.forEach((id) => phrasebook.markSeen(id));
+    for (const q of asks) {
+      missionAsks++;
+      check(quizAllowed(q), `mission ${m.id} ${q.id}: the intro does not teach ${quizMissing(q).join(',')}`);
+      // Every right answer (incl. the equally-right ones) is something that was taught.
+      const rights = [q.correctIndex, ...((q as { accept?: number[] }).accept ?? [])];
+      for (const i of rights) check(isTaught(q.options[i].hanzi) || isTaught(q.options[i].pinyin.replace(/[^\p{Script=Han}]/gu, '')) || /^\$/.test(q.options[i].hanzi) || (q.tests ?? []).length > 0, `mission ${m.id} ${q.id}: right answer ${q.options[i].hanzi} untaught`);
+    }
+  }
+}
+// Every option a mission shows, right or wrong, uses only words the player has been taught by then:
+// the intro card's words plus the words the mission needs to unlock. No untaught distractors.
+let missionOptions = 0;
+for (const m of MISSIONS) {
+  for (const id of m.needs) check(Boolean(LEX[id]), `mission ${m.id}: unlock word "${id}" is not in the lexicon`);
+  phrasebook.reset();
+  [...m.teach, ...m.needs].forEach((id) => LEX[id] && phrasebook.markSeen(id));
+  for (let r = 0; r < 24; r++)
+    for (const q of m.asks())
+      for (const o of q.options) {
+        missionOptions++;
+        const han = o.hanzi.replace(/[^\p{Script=Han}]/gu, '');
+        check(!han || isTaught(han), `mission ${m.id} ${q.id}: option "${o.hanzi}" uses a word the mission has not taught`);
+      }
+}
+console.log(`mission options checked ${missionOptions} (all taught)`);
+
+// Speaking in a mission is only offered for taught words.
+phrasebook.reset();
+for (const m of MISSIONS) for (const q of m.asks()) check(!canSpeakTest(q.options[q.correctIndex].hanzi, isTaught), `mission ${m.id} ${q.id}: speaking offered before teaching`);
+
+console.log(`side missions ${MISSIONS.length} · mission asks checked ${missionAsks}`);
 console.log(`quiz generators ${gens.length} · variants checked ${generated} · lexicon words ${LEXICON.length} · taught-then-opened ${opened}`);
 if (fails) {
   console.error(`${fails} failure(s)`);

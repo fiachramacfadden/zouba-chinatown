@@ -266,13 +266,23 @@ export const BADGES: Record<string, Badge> = {
   caidan: { id: 'caidan', hanzi: '菜单', pinyin: 'càidān', english: 'menu', ability: 'Reading menus' },
   shengdiao: { id: 'shengdiao', hanzi: '声调', pinyin: 'shēngdiào', english: 'tones', ability: 'Tone duels' },
   zuoyou: { id: 'zuoyou', hanzi: '左右', pinyin: 'zuǒ yòu', english: 'left & right', ability: 'Taxi directions' },
+  // Side missions (src/missions): one badge each, bonus, outside Act 1.
+  diancai: { id: 'diancai', hanzi: '点菜', pinyin: 'diǎn cài', english: 'order food', ability: 'Ordering at a hawker stall' },
+  zaike: { id: 'zaike', hanzi: '载客', pinyin: 'zài kè', english: 'carry passengers', ability: 'Taxi driver' },
+  zuobashi: { id: 'zuobashi', hanzi: '坐巴士', pinyin: 'zuò bāshì', english: 'take the bus', ability: 'Reading bus numbers' },
+  huanjia: { id: 'huanjia', hanzi: '还价', pinyin: 'huánjià', english: 'bargain down', ability: 'Haggling the price down' },
+  dailu: { id: 'dailu', hanzi: '带路', pinyin: 'dài lù', english: 'show the way', ability: 'Giving directions' },
+  tingdong: { id: 'tingdong', hanzi: '听懂', pinyin: 'tīng dǒng', english: 'understand (by ear)', ability: 'Understanding the police' },
 };
+
+/** Side-mission badges: bonus, outside Act 1. */
+export const MISSION_BADGES = ['diancai', 'zaike', 'zuobashi', 'huanjia', 'dailu', 'tingdong'];
 
 /** Street-skill badges: bonus, outside Act 1. */
 export const SKILL_BADGES = ['kan', 'ting', 'han', 'jiangjia', 'caidan', 'shengdiao', 'zuoyou'];
 
 /** Words that make up Act 1. 对不起 (police) and the street skills are bonuses, so they are not required. */
-export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id));
+export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id) && !MISSION_BADGES.includes(id));
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 

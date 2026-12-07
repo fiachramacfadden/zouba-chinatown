@@ -33,6 +33,7 @@ import {
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
 import { ChaosSystem, type ChaosPerson } from './chaos';
+import { releaseFollower, startFollower, updateFollower, type FollowState } from '../missions/follow';
 import { Crowd, ShovePose } from './body/crowd';
 import type { CarBox } from './body/ragdoll';
 import { buildSedan, fleetEntry, setCarLamps } from './sedan';
@@ -2509,13 +2510,13 @@ export class GameEngine {
   }
 
   /** What the on-screen vehicle prompt should say (null = nothing in reach / not on foot). */
-  public vehiclePrompt(): { verb: string; cn: string; what: string; occupied: boolean; kind: string } | null {
+  public vehiclePrompt(): { verb: string; cn: string; what: string; occupied: boolean; kind: string; dist?: number } | null {
     if (this.inputPaused || this.isSitting) return null;
     const c = this.vehicleCandidate();
     if (!c) return null;
     this.lastPrompted = { group: c.group, t: performance.now() };
-    if (c.kind === 'bus' || c.inst?.bus) return { verb: 'Take the bus', cn: '抢巴士', what: 'Bus Uncle', occupied: true, kind: 'bus' };
-    if (c.kind === 'cop') return { verb: 'Pull out the officer', cn: '抢警车', what: 'Police car', occupied: true, kind: 'police' };
+    if (c.kind === 'bus' || c.inst?.bus) return { verb: 'Take the bus', cn: '抢巴士', what: 'Bus Uncle', occupied: true, kind: 'bus', dist: Math.max(0, c.d) };
+    if (c.kind === 'cop') return { verb: 'Pull out the officer', cn: '抢警车', what: 'Police car', occupied: true, kind: 'police', dist: Math.max(0, c.d) };
     let occupied: boolean;
     let taxi: boolean;
     if (c.kind === 'traffic') {
@@ -2527,8 +2528,9 @@ export class GameEngine {
       occupied = Boolean(sp.occupied);
       taxi = Boolean(sp.isTaxi) || /taxi/i.test(sp.name) || /taxi/i.test(sp.id);
     }
-    if (occupied) return { verb: taxi ? 'Pull out the taxi uncle' : 'Pull out the driver', cn: '抢车', what: taxi ? 'Taxi' : 'Car', occupied, kind: taxi ? 'taxi' : 'car' };
-    return { verb: 'Get in', cn: '上车', what: taxi ? 'Taxi' : 'Car', occupied, kind: taxi ? 'taxi' : 'car' };
+    const dist = this.vehicleBoxDist(c.group, 0.95, 2.3);
+    if (occupied) return { verb: taxi ? 'Pull out the taxi uncle' : 'Pull out the driver', cn: '抢车', what: taxi ? 'Taxi' : 'Car', occupied, kind: taxi ? 'taxi' : 'car', dist };
+    return { verb: 'Get in', cn: '上车', what: taxi ? 'Taxi' : 'Car', occupied, kind: taxi ? 'taxi' : 'car', dist };
   }
 
   /** F / E on foot: take whichever vehicle the prompt is showing (claims traffic, buses and police cars). */
@@ -4124,7 +4126,13 @@ export class GameEngine {
         this.exitVehicle();
         return;
       }
-      // E also gets you into a car when one is right next to you (no need to remember F).
+      // E talks to the person / stall / seat you are standing at, even with a car in reach (a taxi
+      // queued at Uncle Tan's bus stop must not swallow "talk"); otherwise E gets you into the car.
+      const talk = this.nearestSpot && ['npc', 'stall', 'seat'].includes(this.nearestSpot.spot.kind) ? this.nearestSpot : null;
+      if (talk) {
+        this.callbacks.onInteractRequest(talk.spot);
+        return;
+      }
       const carE = this.claimNearestVehicle();
       if (carE) {
         this.callbacks.onInteractRequest(carE.spot);
@@ -4981,6 +4989,8 @@ export class GameEngine {
       this.playerYaw += wrapAngle(want - this.playerYaw) * Math.min(1, dt * 8);
     }
 
+    if (this.follower) updateFollower(this.follower, dt, now, this.playerPos, this.playerYaw, Boolean(this.activeVehicle), (x, z) => this.city.isPointBlocked(x, z, 0.3));
+
     // Handshake hint: nearest person in reach
     const near = this.findShakeable();
     if (near !== this.nearPerson) {
@@ -5498,6 +5508,32 @@ export class GameEngine {
   public learnStallCar() {
     const vs = this.activeVehicle?.vehicleState;
     if (vs) vs.speed = 0;
+  }
+
+  // ---------------------------------------------------------------- side missions (src/missions)
+  private follower: FollowState | null = null;
+
+  /** Side missions: the named local at spot `spotId` walks after the player (null lets them go). */
+  public missionFollow(spotId: string | null) {
+    if (this.follower) releaseFollower(this.follower);
+    this.follower = null;
+    if (!spotId) return true;
+    const p = this.people.find((q) => q.spot?.spot.id === spotId);
+    if (!p) return false;
+    this.follower = startFollower(p);
+    return true;
+  }
+
+  /** Side missions: police cars within r metres of the player (or the player's car). */
+  public missionPoliceNear(r: number) {
+    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
+    return this.chaos ? this.chaos.policeNear(src.x, src.z, r) : false;
+  }
+
+  /** Side missions: the police take an interest in you (wanted stars, as in play). */
+  public missionWanted(stars: number, why: string) {
+    this.chaos?.addStars(Math.max(0, stars - progression.stars), why);
+    return progression.stars;
   }
 
   /** Heading of the car being driven (radians, + = turning left), or null on foot. */

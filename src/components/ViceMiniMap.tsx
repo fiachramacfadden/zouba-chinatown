@@ -18,6 +18,10 @@ export interface MapBlip {
   color: string;
   /** Bigger and pinned to the ring edge when off-screen. */
   big?: boolean;
+  /** A place name drawn under the blip (taxi and mission destinations). */
+  caption?: string;
+  /** Diamond instead of a circle (side-mission starts). */
+  diamond?: boolean;
 }
 
 interface ViceMiniMapProps {
@@ -224,7 +228,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       }
       ctx.restore();
 
-      const blip = (x: number, z: number, fill: string, rad: number, clamp = false, label?: string) => {
+      const blip = (x: number, z: number, fill: string, rad: number, clamp = false, label?: string, caption?: string, diamond?: boolean) => {
         let [bx, by] = toDisp(x, z);
         const dx = bx - r, dy = by - r;
         const dist = Math.hypot(dx, dy);
@@ -235,12 +239,30 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
           by = r + (dy / dist) * lim;
         }
         ctx.beginPath();
-        ctx.arc(bx, by, rad, 0, Math.PI * 2);
+        if (diamond) {
+          const q = rad * 1.25;
+          ctx.moveTo(bx, by - q);
+          ctx.lineTo(bx + q, by);
+          ctx.lineTo(bx, by + q);
+          ctx.lineTo(bx - q, by);
+          ctx.closePath();
+        } else ctx.arc(bx, by, rad, 0, Math.PI * 2);
         ctx.fillStyle = fill;
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = '#111';
         ctx.stroke();
+        if (caption) {
+          ctx.font = `bold 12px 'PingFang SC', 'Noto Sans SC', sans-serif`;
+          const w = ctx.measureText(caption).width + 8;
+          const cy = by + rad + 10;
+          ctx.fillStyle = 'rgba(0,0,0,0.78)';
+          ctx.fillRect(bx - w / 2, cy - 8, w, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(caption, bx, cy + 0.5);
+        }
         if (label) {
           ctx.fillStyle = '#111';
           ctx.font = `bold ${Math.round(rad * 1.2)}px 'Arial Black', 'PingFang SC', 'Noto Sans SC', sans-serif`;
@@ -253,8 +275,8 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       blip(MAXWELL_CENTER_X, MAXWELL_CENTER_Z, '#ff8c42', 7, true, 'M');
       const extra = blipsRef.current;
       if (extra) {
-        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, b.color, 7, false, b.label));
-        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, b.color, 10, true, b.label));
+        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, b.color, 7, b.diamond, b.label, b.caption, b.diamond));
+        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, b.color, 10, true, b.label, b.caption, b.diamond));
       } else {
         const obj = objectiveTarget();
         if (obj) blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');

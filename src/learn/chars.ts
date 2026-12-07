@@ -373,6 +373,18 @@ const C: Record<string, [string, string, string]> = {
   邮: ['yóu', 'post; mail', '阝 (a town) + 由 yóu for the sound.'],
   局: ['jú', 'office; bureau', ''],
   国: ['guó', 'country', '囗 a border around 玉 jade (traditional 國).'],
+  我: ['wǒ', 'I; me', 'Once a picture of a pronged weapon, borrowed for its sound to mean "I".'],
+  要: ['yào/yāo', 'want; need', 'Once a picture of hands at the waist (腰 yāo, which later took 月 body); borrowed for "want".'],
+  份: ['fèn', 'portion; share', '亻 person + 分 fēn divide (sound and meaning): one person\'s share.'],
+  几: ['jǐ', 'how many; a few', 'A picture of a small low table.'],
+  问: ['wèn', 'ask', '门 door + 口 mouth: a mouth at the door, asking.'],
+  怎: ['zěn', 'how', '乍 zhà for the sound + 心 heart.'],
+  么: ['me', 'question suffix (什么, 怎么)', 'Only used inside words such as 什么 and 怎么.'],
+  到: ['dào', 'arrive; to', '至 reach + 刂 knife (from 刀 dāo, for the sound).'],
+  磁: ['cí', 'magnetic; porcelain', '石 stone + 兹 zī for the sound: the lodestone.'],
+  还: ['hái/huán', 'still; also; give back', '辶 walking + 不: hái in 还是 "or", huán in "give back".'],
+  港: ['gǎng', 'harbour; port', '氵 water + 巷 xiàng lane, for the sound: a water lane.'],
+  湾: ['wān', 'bay', '氵 water + 弯 wān bend: where the shore bends.'],
 };
 
 export const CHARS: Record<string, CharInfo> = Object.fromEntries(Object.entries(C).map(([k, [py, m, parts]]) => [k, { py, m, parts }]));
