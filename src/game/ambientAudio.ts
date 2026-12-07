@@ -74,6 +74,10 @@ class AmbientAudio {
   private engLP!: BiquadFilterNode;
   private engGain!: GainNode;
   private roadGain!: GainNode;
+  /** Tyre squeal (band-passed noise + a whine) and its level, driven by the car model's skid. */
+  private squealGain!: GainNode;
+  private squealBp!: BiquadFilterNode;
+  private lastImpactAt = 0;
   private chantOsc: OscillatorNode[] = [];
   private noise: Record<'white' | 'pink' | 'brown', AudioBuffer> | null = null;
   private voices: Voice[] = [];
@@ -341,6 +345,46 @@ class AmbientAudio {
     // Road noise under the cabin.
     this.roadGain = this.gain(0);
     this.loop('brown').connect(this.filter('lowpass', 180)).connect(this.roadGain).connect(this.carBus);
+    // Tyre squeal: two narrow noise bands plus a wavering whine.
+    this.squealGain = this.gain(0);
+    this.squealBp = this.filter('bandpass', 1050, 9);
+    const sq = this.loop('white');
+    sq.connect(this.squealBp).connect(this.squealGain);
+    sq.connect(this.filter('bandpass', 2100, 14)).connect(this.gain(0.5)).connect(this.squealGain);
+    const whine = ctx.createOscillator();
+    whine.type = 'triangle';
+    whine.frequency.value = 880;
+    this.lfo(whine.frequency, 7, 35);
+    whine.connect(this.gain(0.025)).connect(this.squealGain);
+    whine.start();
+    this.squealGain.connect(this.carBus);
+  }
+
+  /** A collision: a body thump scaled by the closing speed, with a metal scrape on glancing hits. */
+  impact(strength: number, slide = 0) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.noise) return;
+    const now = performance.now();
+    if (now - this.lastImpactAt < 120) return;
+    this.lastImpactAt = now;
+    const t = ctx.currentTime + 0.01;
+    const k = Math.min(1, strength / 12);
+    if (strength > 1) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(95 + 40 * k, t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25 + 0.5 * k, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      o.connect(g).connect(this.carBus);
+      o.start(t);
+      o.stop(t + 0.32);
+      this.noiseBurst(this.carBus, t, 'lowpass', 700 + 1600 * k, 0.8, 0.12 + 0.4 * k, 0.004, 0.18 + 0.25 * k, 0);
+      if (k > 0.45) this.noiseBurst(this.carBus, t + 0.02, 'bandpass', 3200, 2, 0.08 * k, 0.005, 0.35, 0.2); // glass / trim rattle
+    }
+    if (slide > 6) this.noiseBurst(this.carBus, t, 'bandpass', 2600, 3, Math.min(0.12, slide * 0.008), 0.02, 0.4, 0);
   }
 
   // ---------------------------------------------------------------- one-shots
@@ -596,6 +640,23 @@ class AmbientAudio {
   };
 
   private updateEngine(speed: number, t: number) {
+    const dr = (window as unknown as { __zbDrive?: { rpm: number; throttle: number; skid: number; burnout: number; gear: number } | null }).__zbDrive;
+    if (dr) {
+      // The car model's own gearbox: pitch follows rpm, load opens the filter, skids squeal.
+      const rpm = dr.rpm;
+      const load = 0.45 + 0.55 * dr.throttle;
+      const f = 28 + rpm * 92;
+      this.engOsc.frequency.setTargetAtTime(f, t, 0.035);
+      this.engSub.frequency.setTargetAtTime(f / 2, t, 0.035);
+      this.engLP.frequency.setTargetAtTime(220 + rpm * 1100 * load, t, 0.05);
+      this.engGain.gain.setTargetAtTime(0.13 + rpm * 0.16 * load, t, 0.06);
+      this.roadGain.gain.setTargetAtTime(Math.min(0.5, speed / 40), t, 0.3);
+      const sq = Math.max(0, Math.min(1, dr.skid * 1.15 - 0.15)) * (speed > 1.5 || dr.burnout > 0.3 ? 1 : 0);
+      this.squealGain.gain.setTargetAtTime(sq * 0.22, t, sq > 0 ? 0.04 : 0.09);
+      this.squealBp.frequency.setTargetAtTime(900 + Math.min(500, speed * 14), t, 0.1);
+      return;
+    }
+    this.squealGain.gain.setTargetAtTime(0, t, 0.05);
     // Fake gearbox: rpm climbs within each gear, drops on the shift.
     const gears = [0, 6, 13, 21, 30, 999];
     let g = 0;

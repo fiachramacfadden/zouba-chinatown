@@ -357,6 +357,13 @@ interface Officer {
 }
 
 interface Cop {
+  /** Crash shove from the player's car (m/s, rad/s), decays on the tyres. */
+  kvx?: number;
+  kvz?: number;
+  kw?: number;
+  /** Boxed in behind stopped traffic: seconds so far, and until when it squeezes past civilian cars. */
+  carBlockT?: number;
+  passUntil?: number;
   group: THREE.Group;
   wheels: THREE.Object3D[];
   red: THREE.MeshBasicMaterial;
@@ -781,6 +788,18 @@ export class ChaosSystem {
       this.addStars(1, 'You rammed a car!');
       gameEvents.emit({ type: 'taunt', speaker: 'Driver', text: '我的车！你疯了吗？', english: 'My car! Are you crazy?' });
     }
+  }
+
+  /** The player's car hit police car `g`: velocity change (dvx, dvz) at world point (px, pz). */
+  shoveCop(g: THREE.Object3D, dvx: number, dvz: number, px: number, pz: number) {
+    const c = this.cops.find((k) => k.active && k.group === g);
+    if (!c) return;
+    c.kvx = (c.kvx ?? 0) + dvx;
+    c.kvz = (c.kvz ?? 0) + dvz;
+    // Spin from an off-centre hit (+ turns left, same as the heading).
+    const rx = px - c.x, rz = pz - c.z;
+    c.kw = Math.max(-2.5, Math.min(2.5, (c.kw ?? 0) + ((rz * dvx - rx * dvz) * 12) / (4.6 * 4.6 + 2 * 2)));
+    c.speed *= 0.6;
   }
 
   /** Front of the player's car vs police cars (for ramming). */
@@ -1608,7 +1627,8 @@ export class ChaosSystem {
 
   private obstacleAt(x: number, z: number, self: Cop, includePlayer: boolean) {
     if (this.host.blocked(x, z, 0.7)) return true;
-    for (const g of this.host.civilianCars()) {
+    // Sirens on and stuck behind a queue: traffic makes room (the cop threads past).
+    if (!(performance.now() < (self.passUntil ?? 0))) for (const g of this.host.civilianCars()) {
       const dx = g.position.x - x, dz = g.position.z - z;
       if (dx * dx + dz * dz < 2.6 * 2.6) return true;
     }
@@ -1885,14 +1905,19 @@ export class ChaosSystem {
       }
 
       const reversing = now < c.reverseUntil;
-      const maxSp = (c.mode === 'leave' ? 13 : 17 + this.stars * 1.2);
+      // Pursuit pace matches the player's cars (sedans top out near 40 m/s); a cop that has fallen far
+      // behind but still has eyes on you pushes harder so the chase never just evaporates.
+      // Only as fast as the chase needs: against a slow or parked player they keep the old, careful
+      // approach pace (faster cops wedge themselves on tight corners).
+      const pursuit = Math.min(22 + this.stars * 2.2 + (this.seen && c.dist > 45 ? 6 : 0), Math.abs(pl.speed) + 8);
+      const maxSp = c.mode === 'leave' ? 13 : Math.max(17 + this.stars * 1.2, pursuit);
       let target = reversing ? -4.5 : maxSp * (1 - Math.min(0.75, Math.abs(diff) / 1.3)) * slow;
       if (c.mode === 'chase' && !reversing) {
         // Brake to box the player in rather than ploughing into them.
         const stopAt = pl.driving ? 4.6 : 6.5;
         if (c.dist < stopAt + 8) target = Math.min(target, Math.max(0, (c.dist - stopAt) * 1.8));
       }
-      const acc = target > c.speed ? 9 : 18;
+      const acc = target > c.speed ? (Math.abs(pl.speed) > 12 ? 10.5 : 9) : 18;
       c.speed += Math.max(-acc * dt, Math.min(acc * dt, target - c.speed));
       const turnRate = 0.7 + 1.7 * Math.min(1, Math.abs(c.speed) / 6);
       const steer = reversing ? c.reverseSteer : Math.max(-1, Math.min(1, diff * 2));
@@ -1908,6 +1933,10 @@ export class ChaosSystem {
       c.stuck = Math.max(0, c.stuck - dt);
     } else {
       c.speed *= 0.3;
+      if (c.mode === 'chase' && c.dist > 12 && !this.host.blocked(nx + Math.sin(c.heading) * 1.6, nz + Math.cos(c.heading) * 1.6, 0.7)) {
+        c.carBlockT = (c.carBlockT ?? 0) + dt;
+        if (c.carBlockT > 1.2) { c.passUntil = now + 2500; c.carBlockT = 0; }
+      }
       if (c.mode !== 'stop' && c.officerState === 'none' && !(c.mode === 'chase' && c.dist < 7)) {
         c.stuck += dt;
         c.stuckTotal += dt;
@@ -1923,6 +1952,18 @@ export class ChaosSystem {
       this.despawn(c);
       this.nextSpawn = 0;
       return;
+    }
+    if (c.kvx || c.kvz || c.kw) {
+      // Rammed: slide and spin with the hit, scrubbing it off.
+      const kx = c.x + (c.kvx ?? 0) * dt, kz = c.z + (c.kvz ?? 0) * dt;
+      if (!this.host.blocked(kx, kz, 0.7)) { c.x = kx; c.z = kz; }
+      c.heading = wrap(c.heading + (c.kw ?? 0) * dt);
+      const sp = Math.hypot(c.kvx ?? 0, c.kvz ?? 0);
+      const k = sp > 0 ? Math.max(0, sp - 8 * dt) / sp : 0;
+      c.kvx = (c.kvx ?? 0) * k;
+      c.kvz = (c.kvz ?? 0) * k;
+      c.kw = (c.kw ?? 0) * Math.exp(-dt * 2.6);
+      if (sp < 0.05 && Math.abs(c.kw) < 0.02) c.kvx = c.kvz = c.kw = 0;
     }
     c.group.position.set(c.x, 0.04, c.z);
     c.group.rotation.y = c.heading;
