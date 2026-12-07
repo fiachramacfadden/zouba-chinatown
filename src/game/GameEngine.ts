@@ -3936,7 +3936,7 @@ export class GameEngine {
         return;
       }
     }
-    if (code === 'KeyQ' && !e.repeat && !this.activeVehicle && !this.entry && !this.isSitting) {
+    if (code === 'KeyX' && !e.repeat && !this.activeVehicle && !this.entry && !this.isSitting) {
       this.shoveAction();
       return;
     }
