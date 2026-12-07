@@ -53,6 +53,7 @@ Status key:
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | S1 | 红乐 spy parody: Megaswee, CBD, state-secrets comedy tied to learning | building | v0.3 plot approved; the owner wants to play it, not read it; all 6 missions being built (am-hongle) |
+| S3 | 红乐 wears a pink dress | todo | apply when am-hongle lands: replaces the red trouser suit; tailored, knee-length; keep the bob, glasses, white sneakers and tea thermos |
 | S2 | Teck Lim Rd hotel: just call it "hotel" | merged | sign reads HOTEL |
 
 ## Ways of working
