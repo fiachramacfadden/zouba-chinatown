@@ -38,7 +38,15 @@ export type Place = { spot: string; caption: string; r?: number } | { at: Pt; ca
 
 export type Task =
   /** walk (or drive) there */
-  | { kind: 'reach'; place: Place; text: string; hl?: string }
+  | {
+      kind: 'reach';
+      place: Place;
+      text: string;
+      hl?: string;
+      /** an unasked-for task (the opening): the objective line shows for a few seconds and then
+       *  fades, with no word sheet; the map marker stays until you get there */
+      brief?: boolean;
+    }
   /** go there, then a short exchange with someone */
   | { kind: 'talk'; place: Place; text: string; hl?: string; who: string; beats: Beat[] }
   /** play one of the side missions (src/missions) to the end */

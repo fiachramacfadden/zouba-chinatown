@@ -491,6 +491,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
     if (!ready) return;
     if (lessonStore.state.opened || zouKnown || lessonStore.isDone('first-steps')) {
       if (!lessonStore.state.opened) lessonStore.setOpened();
+      lessons.openingDue = false;
       return;
     }
     // Wait until the street is actually playable (people and cars in), then a short beat.
@@ -503,6 +504,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
       fired = true;
       clearInterval(iv);
       setTimeout(() => {
+        lessons.openingDue = false;
         if (lessons.act) return;
         const p = tel();
         openAt.current = { x: p.x, z: p.z };
@@ -806,6 +808,7 @@ if (typeof window !== 'undefined') {
     skipOpening: () => {
       if (lessons.view?.s.step === 'opening') lessons.quit();
       lessonStore.setOpened();
+      lessons.openingDue = false;
     },
     store: () => lessonStore.state,
     ctx: () => lessons.contextNow(),

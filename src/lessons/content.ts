@@ -84,7 +84,7 @@ const firstSteps: LessonDef = {
     body: '走 is a low, dipping 3rd tone: start low, go lower, and let it lift a little at the end only when it stands alone. Before 吧 it just stays low, and 吧 is light and quick: zǒu ba.',
   },
   checks: () => [],
-  task: { kind: 'reach', place: { spot: TEACHER.spot, caption: '黄老师 · Maxwell', r: 4 }, text: '走 to Maxwell Food Centre: find 黄老师 at her table', hl: '走' },
+  task: { kind: 'reach', place: { spot: TEACHER.spot, caption: '黄老师 · Maxwell', r: 4 }, text: '走 to Maxwell Food Centre: find 黄老师 at her table', hl: '走', brief: true },
   debrief: {
     locals: [L(T, '你来了！很好。', 'nǐ lái le! hěn hǎo.', 'You made it! Good.')],
     note: "That's how we'll work. I teach you a few words, you go and use them out there, then we talk about how it went. Press E when you're next to me for a lesson, or call me from your phone (Tab) wherever you are.",

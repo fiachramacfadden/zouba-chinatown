@@ -71,7 +71,7 @@ export interface View {
 }
 
 export interface Hud {
-  objective: { text: string; hl?: string; target: (Pt & { caption: string }) | null } | null;
+  objective: { text: string; hl?: string; target: (Pt & { caption: string }) | null; /** performance.now() after which the line fades (the map marker stays) */ until?: number } | null;
   /** the chunks you need for the current task (a cheat sheet) */
   sheet: string[];
 }
@@ -111,6 +111,9 @@ export function idsInText(hz: string): string[] {
   return out;
 }
 
+/** how long a brief objective line stays up before it fades */
+export const BRIEF_MS = 8000;
+
 export class LessonRunner {
   view: View | null = null;
   hud: Hud = { objective: null, sheet: [] };
@@ -133,6 +136,12 @@ export class LessonRunner {
   private pendingDriving: string | null = null;
   /** the exchange in the world, as it happened (replayed in the debrief) */
   private transcript: Line[] | null = null;
+  /**
+   * The teacher's opening has not happened yet (a new player, before she calls). While it is due,
+   * App does not award 走 for walking: she teaches it once, on her card, instead of twice.
+   * LessonsLayer clears it when she calls, when the opening is skipped or already done.
+   */
+  openingDue = !lessonStore.state.opened && !lessonStore.isDone('first-steps');
   /** dev / tests: run task checks instantly */
   debugTeleport = false;
 
@@ -273,9 +282,9 @@ export class LessonRunner {
   private placeXZ(p: Place): Pt | null {
     return 'spot' in p ? this.host?.spotXZ(p.spot) ?? null : p.at;
   }
-  private setObjective(text: string, p: Place | null, hl?: string, sheet: string[] = []) {
+  private setObjective(text: string, p: Place | null, hl?: string, sheet: string[] = [], brief = false) {
     const at = p ? this.placeXZ(p) : null;
-    this.hud = { objective: { text, hl, target: at ? { ...at, caption: p!.caption } : null }, sheet };
+    this.hud = { objective: { text, hl, target: at ? { ...at, caption: p!.caption } : null, until: brief ? performance.now() + BRIEF_MS : undefined }, sheet };
     this.view = null;
     this.emit();
   }
@@ -296,7 +305,9 @@ export class LessonRunner {
     const at = this.placeXZ(p);
     const t = this.host!.tel();
     if (!at) return false;
-    return Math.hypot(at.x - t.x, at.z - t.z) <= (p.r ?? 6) && !this.host!.busy();
+    // Not while the police want you: a task never completes (and never opens a sit-down card that
+    // pauses input) in the middle of a chase, or right after you knocked someone down.
+    return Math.hypot(at.x - t.x, at.z - t.z) <= (p.r ?? 6) && !this.host!.busy() && this.host!.stars() === 0;
   }
   /** Debug/tests: jump to the task's place. */
   taskPlace(): Pt | null {
@@ -311,7 +322,8 @@ export class LessonRunner {
       await this.until(() => this.host!.missionCompleted(t.mission) > before);
       return;
     }
-    this.setObjective(t.text, t.place, t.hl, sheet);
+    const brief = t.kind === 'reach' && Boolean(t.brief);
+    this.setObjective(t.text, t.place, t.hl, brief ? [] : sheet, brief);
     await this.until(() => this.near(t.place) && !this.host!.tel().isDriving);
     if (t.kind === 'reach') return;
     const spot = 'spot' in t.place ? t.place.spot : null;
