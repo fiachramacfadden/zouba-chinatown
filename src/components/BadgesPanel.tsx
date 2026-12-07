@@ -230,7 +230,7 @@ export const BadgesPanel: React.FC = () => {
 
       {/* Badge case (B) */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-auto" onClick={() => setOpen(false)}>
+        <div id="badges-panel" className="fixed inset-0 z-50 flex items-center justify-center pointer-events-auto" onClick={() => setOpen(false)}>
           <div
             className="bp-anim w-[800px] select-none"
             onClick={(e) => e.stopPropagation()}
