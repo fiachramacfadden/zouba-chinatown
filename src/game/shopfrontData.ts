@@ -1914,7 +1914,7 @@ export const REAL_SHOPFRONTS: RealShopfront[] = [
   { x: 245.6, z: -140, nx: 0.853, nz: -0.522, kind: "closed", bg: "#f7f7f5", fg: "#222222", font: "sans", layout: "none", tables: false, src: "sv" },
   { x: 274.3, z: -93.8, nx: 0.853, nz: -0.521, kind: "restaurant", en: "Bistro Soori", bg: "#1d1d1b", fg: "#f0e6cf", font: "serif", signMount: "awning", src: "osm" },
   { x: 285.3, z: -75.3, nx: 0.854, nz: -0.52, kind: "restaurant", en: "Leila", bg: "#1d1d1b", fg: "#f0e6cf", font: "serif", awning: "#1d1d1b", signMount: "awning+blade", placeId: "ChIJDyDiFuEZ2jERBuobsH0BAZE", src: "sv" },
-  { x: 288.2, z: -70.7, nx: 0.856, nz: -0.518, kind: "hotel", bg: "#1b1b1b", fg: "#d4af37", font: "didot", layout: "none", placeId: "ChIJscUDPgAZ2jER8Cgj84dSWf8", src: "sv" },
+  { x: 288.2, z: -70.7, nx: 0.856, nz: -0.518, kind: "hotel", en: "HOTEL", sub: "Teck Lim", bg: "#1b1b1b", fg: "#d4af37", font: "didot", placeId: "ChIJscUDPgAZ2jER8Cgj84dSWf8", src: "sv" },
   { x: 289.9, z: -89.5, nx: -0.866, nz: 0.5, kind: "restaurant", en: "CHEZ SUZETTE", bg: "#2b2b2b", fg: "#ffffff", font: "serif", signMount: "awning", placeId: "ChIJ9zVJobgZ2jERBCldKFZn9Qc", src: "sv" },
   { x: 301.5, z: -71.2, nx: -0.851, nz: 0.525, kind: "office", bg: "#ece6da", fg: "#2a2a2a", font: "sans", layout: "none", tables: false, src: "sv" },
   { x: 306.9, z: -41.6, nx: 0.87, nz: -0.492, kind: "hotel", en: "BUTTERNUT TREE", bg: "#e9e6e0", fg: "#8a8478", font: "sans", signMount: "facade", placeId: "ChIJoyVoLcgZ2jERApQWfKAj0OE", src: "sv" },
