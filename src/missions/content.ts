@@ -203,6 +203,9 @@ const taxi: MissionDef = {
       if (!ctx.host.fare(f.dest, (ok) => (result = ok))) ctx.fail('No fare could start. Get back in the taxi and try again.');
       await ctx.until(() => result !== null, 240000);
       if (result !== true) ctx.fail('The passenger got out before the ride was done.');
+      // Stop the car before the passenger speaks: a mission line freezes input.
+      ctx.host.stopCar();
+      await ctx.sleep(400);
       await ctx.line(L(f.who, '到了！谢谢！', 'dào le! xiè xie!', "We're here! Thank you!"));
     }
   },
