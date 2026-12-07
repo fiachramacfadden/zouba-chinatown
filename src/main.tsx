@@ -3,6 +3,17 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 
+// Automated test browsers (navigator.webdriver) stay silent: the browser voice goes through the
+// OS speech service, which no browser mute flag reaches.
+if (typeof navigator !== 'undefined' && navigator.webdriver) {
+  try {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.speak = (u: SpeechSynthesisUtterance) => { setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 300); };
+    const AC = (window as any).AudioContext;
+    if (AC) { const orig = AC.prototype.resume; AC.prototype.resume = function () { void this.suspend?.(); return Promise.resolve(); }; void orig; }
+    const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
+  } catch { /* ignore */ }
+}
+
 ((window as any).__zbBoot ||= []).push(['main', Math.round(performance.now())]);
 // Script errors and loading stalls go to our own server log (/api/clientlog), so a loader that
 // hangs on someone else's machine can be diagnosed. At most 6 reports per page.
