@@ -305,7 +305,7 @@ class Progression {
   private tauntIdx = 0;
   /** Consecutive passes without a wrong answer (combo). */
   streak = 0;
-  /** Consecutive failed tests: penalties stack (1 = cost, 2 = public shame, 3+ = wanted star). */
+  /** Consecutive failed tests: penalties stack (1 = cost, 2 = a bigger cost, 3 = a supportive hint). */
   failStreak = 0;
   bestStreak = 0;
   /** Called on level-up so the engine can apply perks. */
@@ -390,7 +390,7 @@ class Progression {
 
   /**
    * A failed test, with stacking consequences. Returns the fail streak so the caller can add
-   * world reactions (2 = people point and laugh, 3+ = escalation such as a wanted star).
+   * the caller (App punishRef) offers help at 3; never shame or a wanted star.
    */
   punish(o: { speaker: string; line: { text: string; english: string }; cost?: number; face?: number; banner: string; sub: string }) {
     this.breakStreak();
@@ -403,10 +403,7 @@ class Progression {
     const paid = this.fine(cost, o.banner);
     gameEvents.emit({ type: 'banner', text: o.banner, sub: `${o.sub}${paid ? `  ·  -$${paid}` : ''}  ·  -面子`, tone: 'fail' });
     gameEvents.emit({ type: 'taunt', speaker: o.speaker, ...o.line });
-    if (lvl >= 3) {
-      this.stars = Math.min(5, this.stars + 1);
-      gameEvents.emit({ type: 'wanted', stars: this.stars });
-    }
+    // No wanted stars for wrong Mandarin: the police chase is for crimes, not for mistakes.
     return lvl;
   }
 

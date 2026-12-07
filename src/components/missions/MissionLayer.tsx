@@ -12,6 +12,13 @@ import { startRecording, type Recording } from '../../learn/recorder';
 import { gradeSpeech } from '../../learn/speak';
 import { canSpeakTest } from '../../learn/gate';
 import { isTaught } from '../../learn/taught';
+import { learnBus } from '../../learn/bus';
+
+/** Another panel is open that Esc should close first (it must never also quit the mission). */
+const otherPanelOpen = () =>
+  learnBus.panelOpen ||
+  document.body.classList.contains('zb-help-open') ||
+  Boolean(document.getElementById('head-card') || document.getElementById('badges-panel') || document.querySelector('.cc-card'));
 
 /*
  * Side missions on screen:
@@ -436,7 +443,8 @@ export const MissionLayer: React.FC<{
       const t = e.target as HTMLElement | null;
       if (!cur) {
         // Out in the world mid-mission: Esc leaves it (kindly); the next Esc is the game's again.
-        if (e.code === 'Escape' && !e.repeat && missions.active && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) {
+        // Not when Esc is closing something else (a word card, review, lesson, quiz, controls, badges).
+        if (e.code === 'Escape' && !e.repeat && missions.active && !otherPanelOpen() && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) {
           missions.quit();
           e.preventDefault();
           e.stopPropagation();

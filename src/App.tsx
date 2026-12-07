@@ -33,8 +33,8 @@ import { IdleWordCard } from './components/HeadCard';
 import { SHOP_SIGNS } from './game/shophouses';
 import { SHOPS } from './game/shopfrontArt';
 import {
-  CROWD_LAUGH, DIRECTIONS, Direction, haggleCost, haggleQuiz, listenQuiz, MENU_ITEMS, menuQuiz, OVERHEARD, Overheard,
-  RELATIVE_CALL, signFor, signQuiz, SNUB_LINES, STALL_REFUSE, TONE_PAIRS, toneQuiz, WRONG_DISHES,
+  DIRECTIONS, Direction, haggleCost, haggleQuiz, listenQuiz, MENU_ITEMS, menuQuiz, OVERHEARD, Overheard,
+  signFor, signQuiz, SNUB_LINES, STALL_REFUSE, TONE_PAIRS, toneQuiz, WRONG_DISHES,
 } from './game/learning';
 
 const STORAGE_KEY = 'zouba_mastery_v3';
@@ -607,17 +607,11 @@ export default function App() {
     (o.cool ?? []).forEach((k) => cool(k, o.coolMs ?? 60000));
     if (o.snub !== undefined) engine?.learnReact(o.snub, 'snub', 4000);
     if (o.after) setTimeout(o.after, 1500);
-    if (lvl === 2) {
-      // Public shame: people nearby turn and laugh.
-      const names = engine?.learnCrowdLaugh(16, 3) ?? [];
-      const l = CROWD_LAUGH[Math.floor(Math.random() * CROWD_LAUGH.length)];
-      setTimeout(() => gameEvents.emit({ type: 'taunt', speaker: names[0] ?? 'Passer-by', ...l }), o.after ? 3100 : 1700);
-    } else if (lvl >= 3) {
-      const l = RELATIVE_CALL[Math.floor(Math.random() * RELATIVE_CALL.length)];
-      engine?.learnCrowdLaugh(16, 4);
+    // A run of misses gets help, not public shame or the police: laughter and wanted stars for
+    // wrong answers make players stop guessing, which is exactly what a learner needs to do.
+    if (lvl === 3) {
       setTimeout(() => {
-        gameEvents.emit({ type: 'taunt', ...l });
-        gameEvents.emit({ type: 'notify', title: `${lvl} fails in a row · wanted ★`, body: 'Word is spreading about your Mandarin. Get one right to break the streak (press B for your badges).', hanzi: '丢脸' });
+        gameEvents.emit({ type: 'notify', title: 'Tricky run · 没关系', body: 'Wrong answers cost nothing extra. Press J to review the words you have seen, or Q on anything nearby to see it again.', hanzi: '加油' });
       }, o.after ? 3100 : 1700);
     }
     return lvl;
@@ -1583,7 +1577,8 @@ export default function App() {
           }
         }
       }
-    } else if (t.isDriving && has('qu') && !busy() && !missions.active && now > nextFareAtRef.current && t.speedKmh > 5) {
+    } else if (t.isDriving && /taxi/i.test(t.drivingVehicleName ?? '') && has('qu') && !busy() && !missions.active && now > nextFareAtRef.current && t.speedKmh > 5) {
+      // Fares only come to a player who chose to drive a taxi: joyriding in any other car stays a joyride.
       nextFareAtRef.current = now + 6000;
       if (Math.random() < 0.5) startFareRef.current();
     }
@@ -1608,10 +1603,11 @@ export default function App() {
       } else if (now - sms.start > 200000) {
         smsRef.current = null;
         nextSmsAtRef.current = now + 150000;
-        progression.loseFace(0.04);
+        // Ignoring an optional text costs nothing: the friend just gives up.
         gameEvents.emit({ type: 'taunt', speaker: sms.m.from, text: '算了，不等你了！', english: "Forget it, I'm not waiting any more!" });
       }
-    } else if (has('qu') && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
+    } else if (has('qu') && !t.isDriving && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
+      // Never arrives while driving: reading hanzi is a stop-and-look moment.
       nextSmsAtRef.current = now + 30000;
       sendSmsRef.current();
     }
@@ -1672,6 +1668,7 @@ export default function App() {
   // Hidden hanzi: bob the sprites and pick them up by distance (walking or driving through).
   const hanziRef = useRef<HanziCollection | null>(null);
   const [hanziFound, setHanziFound] = useState(0);
+  const heldHanziRef = useRef<number[]>([]);
   useEffect(() => {
     let raf = 0;
     const loop = () => {
@@ -1679,17 +1676,28 @@ export default function App() {
       const col = hanziRef.current;
       if (!col) return;
       const t = telRef.current;
+      // Picked up from a car: the word card waits until you are on foot (no word popups while driving).
+      if (!t.isDriving && heldHanziRef.current.length) {
+        for (const h of heldHanziRef.current.splice(0)) {
+          const c = HANZI_COLLECTIBLES[h];
+          gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
+        }
+      }
       const i = col.update(t.x, t.z, performance.now() / 1000, t.isDriving);
       if (i < 0) return;
       const c = HANZI_COLLECTIBLES[i];
       const n = col.found.size;
       setHanziFound(n);
       engineRef.current?.playSuccessChime();
-      playMandarinPronunciation(c.hanzi, c.pinyin);
       progression.reward(15, 'HANZI');
       progression.addXp(10);
-      gameEvents.emit({ type: 'banner', text: c.hanzi, sub: `${c.pinyin} · ${c.english}  ·  Hidden hanzi ${n}/${HANZI_COLLECTIBLES.length}`, tone: 'info' });
-      gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
+      if (t.isDriving) {
+        heldHanziRef.current.push(i);
+      } else {
+        playMandarinPronunciation(c.hanzi, c.pinyin);
+        gameEvents.emit({ type: 'banner', text: c.hanzi, sub: `${c.pinyin} · ${c.english}  ·  Hidden hanzi ${n}/${HANZI_COLLECTIBLES.length}`, tone: 'info' });
+        gameEvents.emit({ type: 'notify', title: `Hidden hanzi · ${c.hanzi} ${c.pinyin}`, body: `${c.english}. ${c.note}`, hanzi: c.hanzi });
+      }
       if (n === HANZI_COLLECTIBLES.length) {
         setTimeout(() => gameEvents.emit({ type: 'banner', text: 'ALL HANZI FOUND', sub: `${HANZI_COLLECTIBLES.map((h) => h.hanzi).join(' ')}  ·  Chinatown explorer!`, tone: 'success' }), 2400);
       }
@@ -2174,7 +2182,8 @@ export default function App() {
     const actFor = (spotId: string) => availableActs().find((a) => a.spotId === spotId);
     if (t.isDriving) {
       // Not mid-chase: with the police on you, a "shout hello" prompt is noise.
-      if (t.speedKmh < 32 && now > shoutNextAtRef.current && !t.police?.length) {
+      // Only a greeting you already know: never a "new word" prompt while driving, never mid-mission.
+      if (t.speedKmh < 32 && has('nihao') && !missions.active && now > shoutNextAtRef.current && !t.police?.length) {
         const ped = eng.learnPeopleNear(15, 8).find((q) => q.d > 2 && coolLeft(`person:${q.name}`) === 0);
         if (ped) {
           const g = () => shoutRef.current(ped.i, ped.name);
