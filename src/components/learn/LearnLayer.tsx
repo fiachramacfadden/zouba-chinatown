@@ -447,6 +447,11 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       },
       card: () => (cardRef.current ? { hz: cardRef.current.phrase.hz, kind: cardRef.current.kind } : null),
       close: () => closeCard(),
+      /** Hold-to-look (as if Q were held): look(true) / look(false). */
+      look: (on = true) => {
+        lookRef.current = on ? { held: true, at: performance.now() - 1000 } : { held: false, at: 0 };
+        return on;
+      },
       review: () => startReview(),
       reviewState: () => (reviewRef.current ? { id: reviewRef.current.q.id, kind: reviewRef.current.q.kind, correct: reviewRef.current.q.correct } : null),
       answer: (i: number) => answerReview(i),

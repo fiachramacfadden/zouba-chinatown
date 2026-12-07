@@ -57,7 +57,7 @@ export type Step =
   | { step: 'ask'; ask: Ask; picked: number | null; tries: number; reply: Line | null; result: 'right' | 'wrong' | 'shown' | null }
   | { step: 'stop'; stop: TourStop; i: number; n: number }
   | { step: 'message'; e: ErrandDef }
-  | { step: 'debrief'; locals: Line[]; note: string; asked: number; firstTry: number; words: string[]; next: LessonDef | null; extra?: string }
+  | { step: 'debrief'; locals: Line[]; note: string; asked: number; firstTry: number; words: string[]; next: LessonDef | null; extra?: string; replay: Line[] }
   | { step: 'done'; title: string; line: Line; note?: string; reward: number };
 
 export interface View {
@@ -131,6 +131,8 @@ export class LessonRunner {
   private nudged = new Set<string>();
   private still = { x: 0, z: 0, since: 0 };
   private pendingDriving: string | null = null;
+  /** the exchange in the world, as it happened (replayed in the debrief) */
+  private transcript: Line[] | null = null;
   /** dev / tests: run task checks instantly */
   debugTeleport = false;
 
@@ -239,6 +241,11 @@ export class LessonRunner {
       const picked = q.options[i];
       if (picked && hanOf(picked.hanzi).length) this.host?.play(picked.hanzi.replace(/……/g, ''), picked.pinyin);
       if (ok) {
+        if (this.transcript && picked) {
+          if (q.line) this.transcript.push(q.line);
+          this.transcript.push({ who: 'You', hz: picked.hanzi, py: picked.pinyin, en: picked.english, showEn: true });
+          if (reply) this.transcript.push(reply);
+        }
         lessonStore.answered(firstTry);
         lessonStore.encounter(idsInText(picked.hanzi));
         this.host?.chime();
@@ -309,11 +316,13 @@ export class LessonRunner {
     if (t.kind === 'reach') return;
     const spot = 'spot' in t.place ? t.place.spot : null;
     if (spot) this.engageSpot(spot);
+    this.transcript = [];
     const beats = t.beats;
     const asks = beats.filter((b) => 'ask' in b).length;
     let k = 0;
     for (const b of beats) {
       if ('line' in b) {
+        this.transcript?.push(b.line);
         this.heardLine(b.line);
         this.host!.play(b.line.hz, b.line.py);
         await this.show({ step: 'line', line: b.line }, true, k, asks);
@@ -389,7 +398,10 @@ export class LessonRunner {
       for (const c of def.checks()) await this.ask(() => c, modal, ph++, N);
     }
     const sheet = lessonTeachIds(def).filter((id) => LEX[id]);
+    this.transcript = null;
     await this.task(def.task, sheet);
+    const replay = this.transcript ?? [];
+    this.transcript = null;
     lessonStore.markDone(def.id);
     this.host!.reward(def.id === 'first-steps' ? 10 : 25, 'LESSON', 20);
     const next = this.nextLesson();
@@ -397,7 +409,7 @@ export class LessonRunner {
     this.act!.via = this.isPerson() ? 'person' : 'phone';
     def.debrief.locals.forEach((l) => this.heardLine(l));
     await this.show(
-      { step: 'debrief', locals: def.debrief.locals, note: def.debrief.note, asked: lessonStore.state.asked - asked0, firstTry: lessonStore.state.firstTry - first0, words: sheet, next },
+      { step: 'debrief', locals: def.debrief.locals, note: def.debrief.note, asked: lessonStore.state.asked - asked0, firstTry: lessonStore.state.firstTry - first0, words: sheet, next, replay },
       this.act!.via === 'person',
       N - 1,
       N

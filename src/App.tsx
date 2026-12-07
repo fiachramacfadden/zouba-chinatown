@@ -1174,6 +1174,14 @@ export default function App() {
   useEffect(() => {
     (window as any).__prog = {
       progression,
+      /** The lesson course (src/lessons): see window.__lessons in LessonsLayer. */
+      get lessons() {
+        return (window as any).__lessons;
+      },
+      /** World labels (src/components/learn): target(), look(on). */
+      get labels() {
+        return (window as any).__learn;
+      },
       /** Simulate saying the word on the open teaching card correctly. */
       say: (vocabId?: string) => {
         const inter = devRef.current.activeInteraction;
@@ -1243,6 +1251,12 @@ export default function App() {
         if (!e || !p) return 'no spot ' + id;
         const g = localXZToGps(p.x + d, p.z);
         e.teleportToGps(g.lat, g.lng);
+        return 'ok';
+      },
+      /** Teleport to a point in the local frame (lesson task targets: __prog.lessons.target()). */
+      tpXZ: (x: number, z: number) => {
+        const g = localXZToGps(x, z);
+        engineRef.current?.teleportToGps(g.lat, g.lng);
         return 'ok';
       },
       /** Get into the nearest parked car. */

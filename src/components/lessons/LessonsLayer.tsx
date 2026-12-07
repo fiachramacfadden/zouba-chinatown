@@ -12,6 +12,7 @@ import { lessonStore, type SubMode } from '../../lessons/store';
 import { LESSONS, LESSON_BY_ID, lessonTeachIds } from '../../lessons/content';
 import { TOUR } from '../../lessons/tour';
 import { OVERHEARD, RADIO, RADIO_STATION } from '../../lessons/listening';
+import { REVIEW_MOMENTS } from '../../lessons/review';
 import { TEACHER, TEACHER_SAYS } from '../../lessons/teacher';
 import type { Line } from '../../lessons/types';
 import { Keycap } from '../HeadCard';
@@ -359,6 +360,15 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
           <div className="text-[13px] text-white mt-0.5">
             {s.firstTry} of {s.asked} right first time{s.firstTry === s.asked ? '. 很好！' : '. The misses come back in your reviews.'}
           </div>
+        )}
+        {s.replay.length > 0 && (
+          <>
+            <div className="flex items-center gap-2 mt-2.5">
+              <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: QUIET }}>Your exchange, replayed</div>
+              <button id="ls-replay" onClick={() => playLines(s.replay)} className="text-white/55 hover:text-white cursor-pointer" aria-label="Play your exchange"><Volume2 className="w-3.5 h-3.5" /></button>
+            </div>
+            <div className="space-y-1 mt-1 max-h-40 overflow-y-auto pr-1">{s.replay.map((l, i) => <SubLine key={i} l={l} mode="all" size={14} />)}</div>
+          </>
         )}
         <div className="text-[10.5px] uppercase tracking-[0.08em] mt-2.5" style={{ color: QUIET }}>What locals actually say</div>
         <div className="space-y-1.5 mt-1">{s.locals.map((l, i) => <SubLine key={i} l={l} mode="all" size={16} />)}</div>
@@ -785,12 +795,26 @@ if (typeof window !== 'undefined') {
     target: () => lessons.taskPlace(),
     done: (id: string) => lessonStore.isDone(id),
     markDone: (...ids: string[]) => ids.forEach((id) => LESSON_BY_ID[id] && lessonStore.markDone(id)),
+    /** As if these lessons had been taken: their words taught and the lessons marked done. */
+    complete: (...ids: string[]) =>
+      ids.forEach((id) => {
+        const l = LESSON_BY_ID[id];
+        if (!l) return;
+        lessonTeachIds(l).forEach((w) => LEX[w] && phrasebook.markSeen(w));
+        lessonStore.markDone(id);
+      }),
     skipOpening: () => {
       if (lessons.view?.s.step === 'opening') lessons.quit();
       lessonStore.setOpened();
     },
     store: () => lessonStore.state,
     ctx: () => lessons.contextNow(),
+    review: (id: string) => lessons.startReview(id),
+    reviewIds: () => REVIEW_MOMENTS.map((m) => m.id),
+    /** the HUD objective and its map target, the task cheat sheet */
+    hud: () => ({ objective: lessons.hud.objective, sheet: lessons.hud.sheet }),
+    /** what is on screen right now (DOM ids), for headless checks */
+    onScreen: () => ['opening-card', 'lesson-card', 'lesson-sheet', 'radio-sub', 'overheard-sub', 'teacher-toast', 'quick-check'].filter((id) => document.getElementById(id)),
     text: (s: string) => lessons.text(s),
   };
 }
