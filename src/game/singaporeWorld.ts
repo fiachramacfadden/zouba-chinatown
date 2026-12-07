@@ -3,6 +3,7 @@ import { bootMark } from './boot';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall, MaxwellStallConfig } from './maxwellHall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
+import { interiorBlocked, interiorFloorY } from '../interiors';
 import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
@@ -294,6 +295,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
   // Deterministic walkable ground & Maxwell step elevation function!
   const getWalkableFloorY = (x: number, z: number): number => {
+    const roomY = interiorFloorY(x, z);
+    if (roomY !== undefined) return roomY;
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
     // Inside Maxwell Food Centre's raised granite hall
     if (Math.abs(lx) <= 19.6 && Math.abs(lz) <= 39.2) {
@@ -397,6 +400,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // Oriented collision check: lets player walk freely up the steps & down every aisle of Maxwell Food Centre!
   const isPointBlocked = (x: number, z: number, pad: number): boolean => {
     if (x < -1400 || x > 1400 || z < -1400 || z > 1400) return true;
+    // walk-in interiors own their rooms, doorways and five-foot ways (src/interiors)
+    const inRoom = interiorBlocked(x, z, pad);
+    if (inRoom !== undefined) return inRoom;
 
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
     if (Math.abs(lx) < 22.5 && Math.abs(lz) < 44.5) {

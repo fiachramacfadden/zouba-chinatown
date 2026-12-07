@@ -385,6 +385,21 @@ const C: Record<string, [string, string, string]> = {
   还: ['hái/huán', 'still; also; give back', '辶 walking + 不: hái in 还是 "or", huán in "give back".'],
   港: ['gǎng', 'harbour; port', '氵 water + 巷 xiàng lane, for the sound: a water lane.'],
   湾: ['wān', 'bay', '氵 water + 弯 wān bend: where the shore bends.'],
+  套: ['tào', 'set; cover; measure word for sets', '大 big + 镸 long hair: a long wrap that covers; 套餐 a set meal.'],
+  奶: ['nǎi', 'milk', '女 woman + 乃 nǎi for the sound: mother\'s milk.'],
+  乌: ['wū', 'black; crow', '鸟 bird without the dot of its eye: the crow, too black to see its eye. Hokkien "O" in kopi-O.'],
+  枸: ['gǒu', 'wolfberry (in 枸杞)', '木 tree + 句 gōu for the sound.'],
+  杞: ['qǐ', 'wolfberry (in 枸杞)', '木 tree + 己 jǐ for the sound.'],
+  参: ['shēn/cān', 'ginseng; take part', '厶 + 大 + 彡: shēn in 人参 ginseng, cān in 参观 visit.'],
+  斤: ['jīn', 'catty (about 600 g); axe', 'A picture of an axe; borrowed as a weight. 公斤 is a kilogram.'],
+  箱: ['xiāng', 'box; chest', '⺮ bamboo + 相 xiāng for the sound: a bamboo box.'],
+  贴: ['tiē', 'stick on; paste', '贝 shell (money) + 占 zhān for the sound.'],
+  尾: ['wěi', 'tail', '尸 body + 毛 hair: the hairy end of a body.'],
+  狮: ['shī', 'lion', '犭 animal + 师 shī for the sound.'],
+  欢: ['huān', 'happy; joyful', '又 hand + 欠 a person with mouth open: a shout of joy.'],
+  迎: ['yíng', 'welcome; greet', '辶 walking + 卬 áng: walking out to meet someone.'],
+  光: ['guāng', 'light; bright', 'Fire 火 above a kneeling person: someone carrying a torch.'],
+  临: ['lín', 'arrive; be near', 'A person bending over to look down: to come close. 光临 "your light arrives", a polite welcome.'],
 };
 
 export const CHARS: Record<string, CharInfo> = Object.fromEntries(Object.entries(C).map(([k, [py, m, parts]]) => [k, { py, m, parts }]));

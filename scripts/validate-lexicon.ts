@@ -53,6 +53,23 @@ import('node:fs').then(() => undefined);
     checkLine(`mission line "${m[1]}"`, m[1], m[2], false);
   }
   if (n < 60) bad('missions', `only ${n} mission lines found: the pattern no longer matches content.ts`);
+  // the walk-in interiors' ordering scenes (src/interiors/missions.ts) and their menus (src/interiors/menus.ts)
+  const isrc = fs.readFileSync(new URL('../src/interiors/missions.ts', import.meta.url), 'utf8');
+  let ni = 0;
+  for (const m of isrc.matchAll(re)) {
+    ni++;
+    checkLine(`interior mission line "${m[1]}"`, m[1], m[2], false);
+  }
+  if (ni < 40) bad('interiors', `only ${ni} interior mission lines found: the pattern no longer matches src/interiors/missions.ts`);
+  const msrc = fs.readFileSync(new URL('../src/interiors/menus.ts', import.meta.url), 'utf8');
+  let nm = 0;
+  for (const m of msrc.matchAll(/hz: '([^']*)', py: '([^']*)'/g)) {
+    nm++;
+    checkLine(`menu item "${m[1]}"`, m[1], m[2], false);
+  }
+  for (const m of msrc.matchAll(/words: \[([^\]]*)\]/g)) for (const id of m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean)) if (!LEX[id]) bad('menus', `menu item teaches missing word "${id}"`);
+  console.log(`interior mission lines checked ${ni} · menu items checked ${nm}`);
+  n += ni;
   console.log(`mission lines checked ${n}`);
 }
 
