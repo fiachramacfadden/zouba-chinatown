@@ -43,8 +43,6 @@ class StoryWorld {
   private vanDone = false;
   private crates: { m: THREE.Object3D; v: THREE.Vector3; spin: THREE.Vector3; rest: number }[] = [];
   private raf = 0;
-  /** lantern meshes (the glow pulses on the right one once you have read the note) */
-  private lanterns = new Map<LanternId, THREE.Mesh>();
 
   attach(e: StoryEngine) {
     this.e = e;
@@ -135,7 +133,6 @@ class StoryWorld {
       tassel.position.set(0, 2.18, 0.55);
       g.add(post, arm, l, capT, capB, tassel);
       g.rotation.y = Math.random() * Math.PI * 2;
-      this.lanterns.set(id, l);
       this.root.add(g);
     });
   }
@@ -286,11 +283,6 @@ class StoryWorld {
   clearCrates() {
     for (const c of this.crates) this.root.remove(c.m);
     this.crates = [];
-  }
-
-  /** The right lantern glows a little brighter once the note is read (a hint, never the answer by itself). */
-  glowLantern(id: LanternId | null) {
-    for (const [k, m] of this.lanterns) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = k === id ? 0.55 : 0.55;
   }
 
   // ---------------------------------------------------------------- moving people and the player
