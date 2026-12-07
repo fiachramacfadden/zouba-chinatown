@@ -43,6 +43,8 @@ export interface CrashHit {
   vz: number;
   /** What hit it is tall (bus, lorry, wall): the crush reaches higher. */
   tall?: boolean;
+  /** Health damage scale: the player's car is tougher (0.5), like a game hero car; others 1. */
+  tough?: number;
 }
 
 /** What a hit broke, for the sound mix. */
@@ -287,7 +289,8 @@ export class CrashDamage {
       return out;
     }
     out.pull = Math.max(-0.075, Math.min(0.075, (d.wheelL - d.wheelR) * 0.0042));
-    out.power = d.engine <= 0 ? 0 : d.engine < 350 ? 0.5 + (0.5 * d.engine) / 350 : 1;
+    // a dead engine still limps (never a trap the player cannot drive out of); only an exploded car is dead
+    out.power = d.exploded ? 0 : d.engine <= 0 ? 0.28 : d.engine < 350 ? 0.5 + (0.5 * d.engine) / 350 : 1;
     return out;
   }
 
@@ -511,7 +514,9 @@ export class CrashDamage {
     const side = lx >= 0 ? 1 : -1;
 
     // health: GTA-like 0..1000 pools, the engine sits up front
-    const dmg = Math.min(700, 3.4 * dv * dv) * stiff;
+    // bumps under about 11 km/h of velocity change only scuff; above that the damage grows with energy
+    const over = Math.max(0, dv - 3);
+    const dmg = Math.min(650, 2.6 * over * over) * stiff * (h.tough ?? 1);
     d.body -= dmg;
     d.engine -= front ? dmg * 0.85 : rear ? dmg * 0.2 : dmg * 0.35;
 

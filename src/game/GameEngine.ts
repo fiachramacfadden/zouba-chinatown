@@ -3225,7 +3225,9 @@ export class GameEngine {
         vs.group.rotation.y = vs.heading;
         inst.position.set(x, 0.04, z);
       } else {
-        // A borrowed traffic car is towed away for good.
+        // A borrowed traffic car is towed away for good: its dented copy and crash state go with it.
+        this.crash.repair(vs.group);
+        this.knock.release(vs.group);
         const i = this.spots.indexOf(inst);
         if (i >= 0) this.spots.splice(i, 1);
         if (this.nearestSpot === inst) this.nearestSpot = null;
@@ -4532,13 +4534,14 @@ export class GameEngine {
     const h = this._crashHit;
     h.px = imp.x; h.pz = imp.z; h.nx = imp.nx; h.nz = imp.nz; h.dv = dvP; h.vx = cs.vx; h.vz = cs.vz;
     h.tall = imp.kind === 1 || imp.kind === 4 || (other ? other.mass > 3000 : false);
+    h.tough = 0.5;
     const r1 = this.crash.hit(vs.group, h, Boolean(inst.bus), this._crashRes);
     let glass = r1 ? r1.glass + r1.lamps * 8 : 0;
     if (other?.g) {
       const g = other.g;
       const dvO = imp.j / (Number.isFinite(imp.m2) ? imp.m2 : other.mass);
       const kv = this.knock.velocity(g);
-      h.nx = -imp.nx; h.nz = -imp.nz; h.dv = dvO; h.vx = kv ? kv.vx : 0; h.vz = kv ? kv.vz : 0; h.tall = false;
+      h.nx = -imp.nx; h.nz = -imp.nz; h.dv = dvO; h.vx = kv ? kv.vx : 0; h.vz = kv ? kv.vz : 0; h.tall = false; h.tough = 1;
       const r2 = this.crash.hit(g, h, other.kind === 'bus' || other.mass > 3000, this._crashRes2);
       if (r2) glass += r2.glass + r2.lamps * 8;
       this.crashReact(g, dvO);
@@ -4602,7 +4605,7 @@ export class GameEngine {
       gameEvents.emit({ type: 'banner', text: '着火了！', sub: 'Fire! Get out · 快下车 kuài xià chē', tone: 'fail' });
     } else if (!n.dead && this.crash.wrecked(pg)) {
       n.dead = true;
-      gameEvents.emit({ type: 'notify', title: 'Engine wrecked · 车坏了 chē huài le', body: 'The engine is dead. 下车 xià chē: get out and find another car.', hanzi: '坏' });
+      gameEvents.emit({ type: 'notify', title: 'Engine wrecked · 车坏了 chē huài le', body: 'The engine is barely running. 下车 xià chē: get out and find another car.', hanzi: '坏' });
     }
   }
 
@@ -4851,11 +4854,11 @@ export class GameEngine {
     const dvA = j / mA, dvB = j / b.mass;
     const h = this._crashHit;
     const va = this.knock.velocity(a);
-    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = dvA; h.vx = va ? va.vx : 0; h.vz = va ? va.vz : 0; h.tall = b.mass > 3000;
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = dvA; h.vx = va ? va.vx : 0; h.vz = va ? va.vz : 0; h.tall = b.mass > 3000; h.tough = 1;
     const r1 = this.crash.hit(a, h, mA > 3000, this._crashRes);
     let glass = r1 ? r1.glass + r1.lamps * 8 : 0;
     if (b.g) {
-      h.nx = -nx; h.nz = -nz; h.dv = dvB; h.tall = mA > 3000;
+      h.nx = -nx; h.nz = -nz; h.dv = dvB; h.tall = mA > 3000; h.tough = b.kind === 'player' ? 0.5 : 1;
       const r2 = this.crash.hit(b.g, h, b.mass > 3000, this._crashRes2);
       if (r2) glass += r2.glass + r2.lamps * 8;
     }
