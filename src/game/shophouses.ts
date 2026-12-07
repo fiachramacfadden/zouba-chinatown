@@ -46,6 +46,15 @@ const BEAM_D = 0.32; // beam depth
 const COL = 0.5; // square column
 const FLOOR_Y = 0.14; // walkway floor (footpath is 0.12)
 
+/**
+ * Kreta Ayer conservation core (South Bridge Rd both sides, Sago / Temple / Trengganu / Smith / Pagoda
+ * St, out to New Bridge Rd), in local metres. Club St, Ann Siang, Boon Tat St and Keong Saik keep their
+ * surveyed restaurant awnings.
+ */
+function inChinatownCore(x: number, z: number) {
+  return x > -135 && x < 25 && z > -5 && z < 215;
+}
+
 function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -1035,6 +1044,15 @@ export async function buildShophouseLayer(
         let awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : look?.fabric);
         const mounts = new Set((entry.signMount ?? (awningCol && entry.real ? 'awning' : 'inner')).split('+'));
         if (mounts.has('awning') && !awningCol && hasShop && entry.real) awningCol = entry.bg;
+        // Kreta Ayer core: no sloped canvas awnings (the upper floor already shades the five-foot way).
+        // Shops there hang roll-down bamboo chicks or PVC sun blinds at the column line, and the name
+        // goes on the board over the doors instead of a valance.
+        const [umx, umz] = P((s0 + s1) / 2, 0);
+        const blind: 'bamboo' | 'pvc' | undefined = awningCol && look?.canopy !== 'metal' && inChinatownCore(umx, umz) ? (hash(useed * 3.3) < 0.55 ? 'bamboo' : 'pvc') : undefined;
+        if (blind) {
+          if (mounts.delete('awning')) mounts.add('inner');
+          awningCol = D > 0 ? (blind === 'bamboo' ? ['#b8975e', '#a88552', '#c2a46c'][Math.floor(hash(useed * 5.1) * 3)] : ['#3d6b55', '#3f5f86', '#6f7a74'][Math.floor(hash(useed * 7.9) * 3)]) : undefined;
+        }
         const named = hasShop && w > 2 && entry.layout !== 'none';
         const [su0, sv0, su1, sv1] = tileUV(signShop % SIGN_COLS, Math.floor(signShop / SIGN_COLS), SIGN_COLS, signRows(), 0.0005);
         const sB = entry.lit ? signLitB : signB;
@@ -1086,8 +1104,15 @@ export async function buildShophouseLayer(
           let ia = k === 0 && cornerA(leftAdj) ? 1.62 : 0.12, ib = k === bounds.length - 2 && cornerA(rightAdj) ? 1.62 : 0.12;
           if (w - ia - ib < 1.4) { const f = Math.max(0, w - 1.4) / (ia + ib); ia *= f; ib *= f; }
           const [a0x, a0z] = P(s0 + ia, -0.08), [a1x, a1z] = P(s1 - ib, -0.08);
-          const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
-          queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined });
+          if (blind) {
+            // roll-down blind half lowered between the columns, just inside the column line
+            const [b0x, b0z] = P(c0 + 0.05, COL / 2 + 0.03), [b1x, b1z] = P(c1 - 0.05, COL / 2 + 0.03);
+            const drop = 0.7 + hash(useed * 9.7) * 0.9;
+            queueAwning({ ax: b0x, az: b0z, bx: b1x, bz: b1z, ox: e.nx, oz: e.nz, y: BEAM_B - 0.02, depth: 0.04, drop, color: awningCol, blind });
+          } else {
+            const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
+            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined });
+          }
         }
 
         // --- upper storeys of this unit

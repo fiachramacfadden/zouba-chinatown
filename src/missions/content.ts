@@ -465,9 +465,9 @@ const chase: MissionDef = {
   cn: '听懂',
   py: 'tīng dǒng',
   title: 'Police chase',
-  blurb: 'Take the Crimson GT on Sago Street for a fast spin. The Singapore Police will shout at you in Mandarin: understand them and do what they say for a bonus.',
+  blurb: 'Take the red saloon on Sago Street for a fast spin. The Singapore Police will shout at you in Mandarin: understand them and do what they say for a bonus.',
   glyph: '警',
-  giver: 'The Crimson GT',
+  giver: 'The red saloon',
   startSpot: 'car-red-gt',
   radius: 5,
   needs: ['che', 'xiache'],
@@ -480,8 +480,8 @@ const chase: MissionDef = {
     const car = () => h.spotXZ('car-red-gt');
     if (!h.tel().isDriving) {
       const p = car();
-      ctx.objective('Get in the Crimson GT (F)', p ? { ...p, caption: '车' } : null, '车');
-      if (!(await ctx.until(() => h.tel().isDriving, 120000))) ctx.fail('You never got in. The GT is still on Sago Street.');
+      ctx.objective('Get in the red saloon (F)', p ? { ...p, caption: '车' } : null, '车');
+      if (!(await ctx.until(() => h.tel().isDriving, 120000))) ctx.fail('You never got in. The red saloon is still on Sago Street.');
     }
     ctx.objective('Floor it: get up to 60 km/h', null);
     let fastSince = 0;

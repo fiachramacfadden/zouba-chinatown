@@ -113,11 +113,12 @@ export interface LtaFurnitureStats {
   [layer: string]: LayerStat | number;
 }
 
-// Lamp roads (LTA lamp roadCode prefix) that carry the grey conservation-area lantern posts:
-// South Bridge Rd and the Chinatown / Telok Ayer conservation streets and pedestrian malls.
-const HERITAGE_ROADS = new Set(['SOB02', 'ZZZ38', 'PAS10', 'TRS03', 'SMS00', 'SAS01', 'TES12', 'MOS03', 'TES07', 'CLS09', 'ANS24', 'ANH00', 'AMS00', 'GEL00', 'BOS03']);
+// Lamp roads (LTA lamp roadCode prefix) that carry the Chinatown special poles: the Chinatown /
+// Telok Ayer conservation streets and pedestrian malls. South Bridge Rd itself is an arterial and has
+// the standard galvanised columns (LTA lists the special poles for the side streets only).
+const HERITAGE_ROADS = new Set(['ZZZ38', 'PAS10', 'TRS03', 'SMS00', 'SAS01', 'TES12', 'MOS03', 'TES07', 'CLS09', 'ANS24', 'ANH00', 'AMS00', 'GEL00', 'BOS03']);
 // Arterials get the taller 10 m columns
-const MAIN_ROADS = new Set(['EUS01', 'NEB00', 'UPS01', 'CRS01', 'MAX00', 'CES00', 'TAP11', 'NEI00', 'MUT02']);
+const MAIN_ROADS = new Set(['SOB02', 'EUS01', 'NEB00', 'UPS01', 'CRS01', 'MAX00', 'CES00', 'TAP11', 'NEI00', 'MUT02']);
 
 function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -201,32 +202,41 @@ function stdLampGeometry(double: boolean): { body: THREE.BufferGeometry; lens: T
   return { body: merge(parts), lens: merge(lens) };
 }
 
-/** grey conservation-area lantern post (same model as the old South Bridge Rd spine lamps) */
+/**
+ * LTA Chinatown "special pole" (LTA street-work submission guide, Mar 2025: 7.6 m class, used on
+ * Smith, Sago, Temple, Trengganu, Pagoda St and the other conservation streets): a plain round
+ * steel column painted charcoal, two short banner arms on the footpath side, and a straight
+ * outreach arm at the top carrying a compact pendant LED luminaire. No scrolls, swan necks or
+ * glass carriage lanterns: those read as Victorian street furniture, which these are not.
+ */
 function heritageLampGeometry(): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
-  const col = '#6c7075';
+  const H = 7.6;
+  const col = '#3b3f43';
   const parts: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry, x: number, y: number, z: number) => {
+  const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, c = col) => {
     g.translate(x, y, z);
-    parts.push(colored(g, col));
+    parts.push(colored(g, c, 0.7, 0.6));
   };
-  add(new THREE.CylinderGeometry(0.14, 0.19, 0.75, 8, 1, true), 0, 0.375, 0);
-  const collar = new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8, 1, true);
-  add(collar, 0, 0.8, 0);
-  add(new THREE.CylinderGeometry(0.058, 0.095, 6.2, 8, 1, true), 0, 3.45, 0);
-  const arch = new THREE.TorusGeometry(0.68, 0.032, 4, 10, Math.PI);
-  add(arch, 0.68, 6.5, 0);
-  add(new THREE.TorusGeometry(0.28, 0.018, 3, 8), 0.34, 6.18, 0);
-  add(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 6), 1.36, 6.38, 0);
-  add(new THREE.ConeGeometry(0.25, 0.2, 6), 1.36, 6.18, 0);
-  const fin = new THREE.ConeGeometry(0.11, 0.14, 6);
-  fin.rotateX(Math.PI);
-  add(fin, 1.36, 5.7, 0);
-  const body = merge(parts);
-  body.rotateY(-Math.PI / 2); // arm from +x to +z
-  const glass = new THREE.CylinderGeometry(0.17, 0.11, 0.34, 6);
-  glass.translate(1.36, 5.93, 0);
-  glass.rotateY(-Math.PI / 2);
-  return { body, lens: glass };
+  // base sleeve over the foundation bolts, then the column
+  add(new THREE.CylinderGeometry(0.13, 0.15, 0.6, 10, 1, true), 0, 0.3, 0);
+  add(new THREE.CylinderGeometry(0.135, 0.135, 0.04, 10), 0, 0.62, 0);
+  add(new THREE.CylinderGeometry(0.06, 0.085, H - 0.6, 10, 1, true), 0, 0.6 + (H - 0.6) / 2, 0);
+  // service door
+  add(new THREE.BoxGeometry(0.08, 0.3, 0.03), 0, 1.0, -0.085);
+  // banner arms (empty outside festival periods), pointing away from the road
+  for (const y of [3.3, 5.5]) add(new THREE.BoxGeometry(0.03, 0.03, 0.62), 0, y, -0.34);
+  // straight outreach arm with a small knee brace
+  add(new THREE.BoxGeometry(0.06, 0.06, 1.1), 0, H - 0.05, 0.55);
+  const brace = new THREE.BoxGeometry(0.03, 0.03, 0.55);
+  brace.rotateX(0.62);
+  add(brace, 0, H - 0.27, 0.22);
+  // pendant LED luminaire: short drop rod, flat-topped cylindrical housing
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 6), 0, H - 0.16, 1.02);
+  add(new THREE.CylinderGeometry(0.12, 0.2, 0.2, 14), 0, H - 0.34, 1.02, '#45494d');
+  const lens = new THREE.CircleGeometry(0.17, 14);
+  lens.rotateX(Math.PI / 2);
+  lens.translate(0, H - 0.445, 1.02);
+  return { body: merge(parts), lens };
 }
 
 /** unit pole: radius 1, height 1, base at the origin (scaled per instance) */
