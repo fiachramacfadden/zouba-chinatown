@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { missions } from '../missions/runner';
+import { orders } from '../food/order';
+
+const cardOpen = () => missions.modal || orders.modal;
 import { GameEvent, gameEvents } from '../game/gameEvents';
 import { learnBus } from '../learn/bus';
 
@@ -330,7 +333,7 @@ const Notifications: React.FC = () => {
     let shown: Note | null = null;
     const next = () => {
       // Held while a side-mission card is open (nothing sits behind it); shown after.
-      if (missions.modal) {
+      if (cardOpen()) {
         busy.current = false;
         setCurrent(null);
         return;
@@ -351,18 +354,21 @@ const Notifications: React.FC = () => {
       queue.current.push({ ...e, id: ++idRef.current });
       if (!busy.current) next();
     });
-    const offM = missions.subscribe(() => {
-      if (missions.modal && busy.current) {
+    const onCard = () => {
+      if (cardOpen() && busy.current) {
         // A card opened over a toast: put it back to show (whole) after the card.
         clearTimeout(timer);
         if (shown) queue.current.unshift(shown);
         shown = null;
         next();
-      } else if (!missions.modal && !busy.current && queue.current.length) next();
-    });
+      } else if (!cardOpen() && !busy.current && queue.current.length) next();
+    };
+    const offM = missions.subscribe(onCard);
+    const offO = orders.subscribe(onCard);
     return () => {
       off();
       offM();
+      offO();
       clearTimeout(timer);
     };
   }, []);
