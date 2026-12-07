@@ -153,7 +153,7 @@ Sources for these facts:
 | **Overheard conversations** (13) | Stand near a stall, the bus stop, a temple or the tables, and you hear two people talk, using only chunks you've been taught. Subtitles are your choice. No questions. | input | `listening.ts` |
 | **Car radio** (12 segments) | 狮城电台: the DJ, traffic news, an ad. Audio while you drive, with subtitles at the screen edge (or off). It never asks anything. | input | `listening.ts` |
 | **Graded stories** (9) | 读 Read in the teacher app: a short story per unit built from taught words, tap to hear. Re-reading the easy ones builds speed. | input, fluency | `stories.ts` |
-| **Hold-to-look** | Hold Q on foot to see the name of what you're looking at. Tap Q to open its card. Labels also appear by themselves for things in your current task. | input | `LearnLayer.tsx` |
+| **Hold-to-look** | Hold Q on foot to see the name of what you're looking at. Tap Q to open its card. Labels also appear by themselves for things in your current task. For a word you were already taught, the tag first shows only the meaning ("You know this one. Say it in your head…") and reveals the Chinese 1.5 s later, so the label becomes a recall. | input, retrieval | `LearnLayer.tsx` |
 | **Phrasebook reviews** | Spaced boxes: 5 min, 10 min, 1 d, 3 d, 7 d, 21 d. These were already in the game and now also count lesson words. | retrieval | `phrasebook.ts` |
 
 **About the teacher.** 黄老师 is Mdm Ng. Her surname 黄 is written Ng on her IC, the Teochew/Hokkien reading, as with many Singaporean surnames. She taught 华文 at a neighbourhood primary school for thirty years, has her kopi-o kosong at Maxwell most mornings, and tutors on the side. She is warm, unhurried and dry. She explains in English and models in Mandarin. She is an in-world NPC (`npc-teacher-ng`), sitting at a Maxwell table by the kopi stall, and she is in your phone (老师 app: lessons, the tour, errands, messages, the course map, settings).
@@ -281,7 +281,7 @@ Nation's guideline is about 25% each.
 ### 5.6 Gaps that remain
 
 1. **Encounters.** About two thirds of core words are under 8 authored encounter opportunities. More stories and overheard lines are the cheapest fix. The audit script lists the weakest words.
-2. **Labels should prompt recall.** Hold-to-look shows the answer straight away. Research suggests hiding it first ("what's this?") for words you've already been taught, which turns a label into a retrieval.
+2. **Recall from labels is unchecked.** Tags for words you've been taught now show the meaning first and reveal the Chinese 1.5 s later, as a recall prompt. But that recall is silent and unscored, so it doesn't count as a successful retrieval for spacing.
 3. **Unscripted contingencies.** NPCs mostly follow the script. Real service encounters throw curveballs (卖完了 "sold out", 要冰吗？). Add random variant beats.
 4. **Free production.** Nothing asks the player to build a sentence (tile ordering, typing pinyin, or speech with tolerant grading).
 5. **Characters.** Reading is taught for signs (出口, 入口, 街, 路, 寺) and through hanzi on every card. There is no handwriting and no systematic character curriculum. Each unit lists only 3–6 target characters.

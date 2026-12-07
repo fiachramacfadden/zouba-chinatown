@@ -499,11 +499,21 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
   });
 
+  // Recall first: for a word you were already taught, the tag shows the meaning and asks you to
+  // think of the Chinese for a moment before revealing it (a retrieval, not just another look).
+  const [revealKey, setRevealKey] = useState<string | null>(null);
+  const tKey = target ? `${target.cand.key}-${target.isNear ? 'n' : 'f'}` : null;
+  useEffect(() => {
+    if (!tKey) return;
+    const t = setTimeout(() => setRevealKey(tKey), 1500);
+    return () => clearTimeout(t);
+  }, [tKey]);
   const hideTag = blocked || !target || !!card || !!review;
   const s = target?.subject;
   const near = !!target?.isNear;
   const fresh = labelSeen && labelSeen.key === target?.cand.key ? labelSeen.fresh : [];
   const driving = tel().isDriving;
+  const recall = Boolean(s && near && !driving && s.phraseIds.length && s.phraseIds.every((id) => phrasebook.word(id)) && revealKey !== tKey);
 
   return (
     <>
@@ -522,6 +532,13 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
           {near ? (
             <div style={{ background: BG, borderRadius: 8, padding: driving ? '6px 10px' : '8px 12px 7px', minWidth: 120, maxWidth: 280 }}>
               <div className="text-[10.5px] leading-tight text-white/55 truncate">{leadFor(s)}</div>
+              {recall ? (
+                <div data-recall="1" className="mt-0.5">
+                  <div className="text-[13px] text-white/90">{s.phrase.en}</div>
+                  <div className="text-[11px] leading-tight mt-0.5" style={{ color: '#7fd1a8' }}>You know this one. Say it in your head…</div>
+                </div>
+              ) : (
+              <>
               <div className="flex items-center gap-2 mt-0.5">
                 <ToneHanzi hz={s.phrase.hz} py={s.phrase.py} className="font-semibold" style={{ fontSize: driving ? 19 : 23, lineHeight: 1.15 }} />
                 <button
@@ -536,6 +553,8 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
               </div>
               <TonePinyin py={s.phrase.py} className="block text-[12px] leading-tight" />
               <div className="text-[11.5px] leading-tight text-white/80 mt-0.5 truncate">{s.phrase.en}</div>
+              </>
+              )}
               {!driving && (
                 <div className="flex items-center justify-between gap-3 mt-1.5 text-[10.5px] text-white/45">
                   <span style={{ color: fresh.length ? '#ffd23f' : undefined }}>{fresh.length ? `New word · +$${2 * fresh.length}` : s.kicker.split(' · ')[0]}</span>
