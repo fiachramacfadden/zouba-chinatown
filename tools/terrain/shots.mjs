@@ -14,7 +14,7 @@ export const VIEWS = [
   { n: 'erskine_rd', cam: [-53, 24], eye: 1.7, look: [-100, -72], ly: 1.5 },
   { n: 'overview_hill', cam: [10, 110], eye: 32, look: [-150, 30], ly: 0 },
 ];
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
 const p = await b.newPage();
 await p.setViewport({ width: 1280, height: 800 });
 const errs = [];

@@ -1,3 +1,5 @@
+# Summarise an Overpass JSON dump of terrain features (ele, incline, steps, retaining walls).
+# usage: python3 tools/terrain/osm_sum.py overpass.json   (query: see docs/terrain/RESEARCH_NOTES.md section 3)
 import json,sys,collections
 d=json.load(open(sys.argv[1]))
 els=d['elements']

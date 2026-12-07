@@ -1,7 +1,7 @@
 import puppeteer from 'puppeteer-core';
 const PORT = process.env.PORT || '8140';
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
 const p = await b.newPage();
 await p.setViewport({ width: 1280, height: 800 });
 await p.goto(`http://localhost:${PORT}/?skipTitle`, { waitUntil: 'domcontentloaded' });

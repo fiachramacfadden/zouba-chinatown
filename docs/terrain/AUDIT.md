@@ -40,7 +40,7 @@
   - 462560364: 16 steps, +2.40 m
 
 ## 7. drapeWorld on a synthetic scene
-- ran: 2 meshes (1 building, 1 subdivided, 4644 vertices), 1 rigid, 10 instances, 1458 plots, 186 ms
+- ran: 2 meshes (1 building, 1 subdivided, 4644 vertices), 1 rigid, 10 instances, 1458 plots, 267 ms
 - road ribbon (South Bridge Rd, 86 m, climbs 2.37 m): 1536 triangles after subdividing; vertices off the ground max 0.0 cm, triangle centres max 1.6 cm
 - lamp base 1.774 m, ground 1.774 m: off by 0.0 cm
 - instanced bollards: worst 0.0 cm off their ground

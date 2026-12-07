@@ -96,3 +96,15 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 - **data.gov.sg** downloads come from `https://api-open.data.gov.sg/v1/public/api/datasets/{id}/initiate-download` then `/poll-download`, with no key.
 - **OpenStreetMap** data was fetched with the Overpass API on 2026-12-06 and is licensed under ODbL 1.0. Any derived database must stay under ODbL.
 - **Shopfront names (`src/game/shopfrontData.ts`, `public/data/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). Only Google `placeId` values are stored, as the Places terms allow; names are the text shown on the real signboards. Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
+
+## Terrain (ground relief)
+
+Baked by `tools/terrain/bake_dtm.py` into `public/data/terrain/chinatown_dtm.bin` (+ `chinatown_dtm.json`), a 2 m heightfield relative to the origin street. Raw DEMs are not committed. Method, accuracy and the full licence review: `docs/terrain/DATA.md`.
+
+| Input | Source | Licence | Commercial | Attribution |
+|---|---|---|---|---|
+| Base surface (DSM, bare earth derived) | Copernicus DEM GLO-30, tile N01 E103, https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N01_00_E103_00_DEM/ (fetched 2026-12-07) | Copernicus DEM licence (ESA / EU), Art. 4 reproduction, distribution, adaptation | Yes | Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. |
+| Spot anchors (6 values, `tools/terrain/anchors.json`) | GEDTM30 v1.2, OpenGeoHub, https://zenodo.org/records/18887460 | CC-BY 4.0 | Yes | GEDTM30 v1.2, Ho et al. (2025), OpenGeoHub, CC-BY 4.0, doi:10.7717/peerj.19673 |
+| Step flights, `step_count`, road centre lines | OpenStreetMap (`osm_lines.json`, `chinatown_real.json`) | ODbL 1.0 | Yes (Produced Work; keep attribution) | (c) OpenStreetMap contributors, ODbL 1.0 |
+| Bare-earth mask: footprints, tree crowns | OSM, URA MP25, HDB, NParks Trees.SG (files above) | ODbL 1.0 / Singapore Open Data Licence v1.0 / NParks | Yes | As listed above |
+| Not used | FABDEM, FathomDEM (CC BY-NC-SA: non-commercial); Google Elevation API and 3D Tiles (terms forbid derived terrain); SLA LiDAR / OneMap (licensed) | — | No | — |

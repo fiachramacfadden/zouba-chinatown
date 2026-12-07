@@ -19,6 +19,7 @@ import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 import { buildTerrainSteps, drapeWorld, liftAt, loadTerrain, registerPlotRing, setPlotRoads } from './terrain';
+import { installTerrainProbe } from './terrain/probe';
 
 import {
   createStreetSignTexture,
@@ -1963,7 +1964,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const st = drapeWorld(scene);
         const steps = await buildTerrainSteps(scene);
         console.info(`[terrain] draped ${st.roots} roots: ${st.vertexMeshes} meshes (${st.buildingMeshes} buildings, ${st.subdivided} subdivided, ${st.vertices} vertices), ${st.rigid} rigid, ${st.instances} instances, ${st.plots} plots, ${st.shaderPatched} shaders; steps ${steps ? 'built' : 'none'}; ${st.ms} ms`);
-        (window as unknown as { __zbTerrain: unknown }).__zbTerrain = st;
+        installTerrainProbe(scene, st, getWalkableFloorY, () => (window as unknown as { __zb?: { playerPos?: THREE.Vector3 } }).__zb?.playerPos ?? null);
       } catch (err) {
         console.error('[terrain] drape failed:', err);
       }
