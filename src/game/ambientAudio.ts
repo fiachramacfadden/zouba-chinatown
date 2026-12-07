@@ -84,6 +84,8 @@ class AmbientAudio {
   private timer = 0;
   private timers = { horn: 0, beep: 0, passby: 0, wok: 0, sizzle: 0, clink: 0, bell: 0, chant: 0 };
   private weights = { maxwell: 0, temple: 0, driving: false };
+  /** inside a walk-in interior (src/interiors): the street is muffled; cafés and kopitiams get a murmur */
+  private indoor: 'kopitiam' | 'shop' | 'cafe' | null = null;
   private lastSpeed = 0;
   private muted = false;
   private volume = 0.45;
@@ -155,6 +157,11 @@ class AmbientAudio {
     this.offEvents?.();
     this.ctx?.close().catch(() => undefined);
     this.ctx = null;
+  }
+
+  /** Hook for src/interiors: the room the player just walked into (null when back outside). */
+  setIndoor(kind: 'kopitiam' | 'shop' | 'cafe' | null) {
+    this.indoor = kind;
   }
 
   isMuted() {
@@ -561,13 +568,14 @@ class AmbientAudio {
     const p = zb?.playerPos;
     const speedRaw = zb?.activeVehicle?.vehicleState?.speed;
     const driving = typeof speedRaw === 'number';
-    const wM = p ? falloff(Math.hypot(p.x - MAXWELL_CENTER_X, p.z - MAXWELL_CENTER_Z), 20, 60) : 0;
+    const room = this.indoor;
+    const wM = Math.max(p ? falloff(Math.hypot(p.x - MAXWELL_CENTER_X, p.z - MAXWELL_CENTER_Z), 20, 60) : 0, room === 'kopitiam' ? 0.45 : room === 'cafe' ? 0.3 : 0);
     const wT = p ? falloff(Math.hypot(p.x - TEMPLE_X, p.z - TEMPLE_Z), 24, 68) : 0;
     this.weights = { maxwell: wM, temple: wT, driving };
 
     const cabin = driving ? 0.45 : 1;
-    this.cityBus.gain.setTargetAtTime((0.9 - 0.45 * wM) * (driving ? 0.7 : 1), t, 0.4);
-    this.cityMuffle.frequency.setTargetAtTime(driving ? 1400 : 16000 - 14500 * wM, t, 0.4);
+    this.cityBus.gain.setTargetAtTime((0.9 - 0.45 * wM) * (driving ? 0.7 : 1) * (room ? 0.5 : 1), t, 0.4);
+    this.cityMuffle.frequency.setTargetAtTime(driving ? 1400 : room ? 700 : 16000 - 14500 * wM, t, 0.4);
     this.maxBus.gain.setTargetAtTime(wM * cabin, t, 0.4);
     this.templeBus.gain.setTargetAtTime(wT * cabin, t, 0.6);
     this.carBus.gain.setTargetAtTime(driving ? 1 : 0, t, driving ? 0.25 : 0.12);
@@ -594,11 +602,11 @@ class AmbientAudio {
 
     // Maxwell: skip the one-shots and phrase scheduling entirely when far away.
     if (wM > 0.03) {
-      if (t > this.timers.wok) {
+      if (t > this.timers.wok && !room) {
         this.wokClang(t + 0.05);
         this.timers.wok = t + rand(2.2, 6);
       }
-      if (t > this.timers.sizzle) {
+      if (t > this.timers.sizzle && !room) {
         this.sizzle(t + 0.05);
         this.timers.sizzle = t + rand(3.5, 8);
       }

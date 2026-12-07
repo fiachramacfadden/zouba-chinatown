@@ -4,6 +4,7 @@ import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
+import { claimShopfront } from '../interiors/registry';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
@@ -1003,7 +1004,10 @@ export async function buildShophouseLayer(
         if (c1 - c0 > 0.2) {
           const [q0x, q0z] = P(c0, D), [q1x, q1z] = P(c1, D);
           const wallFront = look?.front ?? (hasShop && (entry.front === 'door' || entry.front === 'wall') ? entry.front : undefined);
-          if (wallFront) {
+          // a walk-in interior (src/interiors) builds this unit's front and the room behind it
+          if (hasShop && claimShopfront(mid[0], mid[1], e.nx, e.nz, [q0x, q0z], [q1x, q1z], D, CEIL, ring)) {
+            /* left open */
+          } else if (wallFront) {
             doorWall(e, P, c0, c1, D, fcol, look, wallFront === 'door', useed);
           } else if (hasShop && (entry.front === 'shutter' || entry.front === 'timber')) {
             const [u0, v0, u1, v1] = tileUV(shop % 8, Math.floor(shop / 8), 8, 4);

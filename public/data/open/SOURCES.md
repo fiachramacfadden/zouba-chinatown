@@ -80,6 +80,16 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 | `osm_lines.json` | 828 | 433 | OpenStreetMap via Overpass API (https://overpass-api.de/api/interpreter), bbox S1.2755 W103.8395 N1.2875 E103.8500: trees, street furniture, crossings, signals, barriers, amenities, footways, landuse/leisure | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
 | `osm_areas.json` | 106 | 57 | OpenStreetMap via Overpass API (https://overpass-api.de/api/interpreter), bbox S1.2755 W103.8395 N1.2875 E103.8500: trees, street furniture, crossings, signals, barriers, amenities, footways, landuse/leisure | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
 
+## Walk-in interiors (src/interiors)
+
+| What | Files | Source | Licence |
+|---|---|---|---|
+| Marble, light wood, dark wood, wood floor and white tile PBR textures (diffuse 1024 px; normal and roughness 512 px) | `public/textures/interior/{marble,wood,wood_dark,woodfloor,tiles}_{diff,nor,rough}.jpg` | ambientCG https://ambientcg.com: Marble012, Wood066, Wood051, WoodFloor051, Tiles107 (downloaded 2026-12-07, resized) | CC0 1.0 |
+| Which businesses have walk-in rooms, their addresses and status | `src/interiors/places/*.ts` (`placeId` fields) | Google Places API (New), checked 2026-12-07: Ya Kun Kaya Toast (Maxwell) 297 South Bridge Rd, Tong Ah Eating House 35 Keong Saik Rd, Lim Chee Guan 203 New Bridge Rd, Thye Shan Medical Hall 201 New Bridge Rd, Giftmaster 70 Pagoda St, 7-Eleven 50 Club St | Only place ids are stored (Google Maps Platform terms). No Google photos are stored or shipped. |
+| Room layouts, colours, fittings and sign wording | `src/interiors/places/*.ts` | Studied from public photos of each outlet (Google Places photos, press and blog photos); everything is modelled and painted in code. Menu and price-card text is retyped from those photos (Ya Kun's set and drinks menu, Tong Ah's wall menu, Lim Chee Guan's 2018 price cards). Wall posters and prints are original drawings. | Facts and prices only; no images copied |
+| Shop merchandise (packaging atlas and product shapes) | `src/interiors/goods.ts` | Painted in code at run time: invented brand names, labels, barcodes and price stickers; no real trademarks, logos or photos | Original work |
+| Menu prices | `src/interiors/menus.ts` | The same menus; Lim Chee Guan current price per 500 g from Business Times / Eatbook reporting (2025-2026); medical hall and 7-Eleven prices are typical, not surveyed | Facts |
+
 ## Searched but empty in this area
 
 - data.gov.sg LTA Bicycle Rack (d_937424cca6d1617288a82a7aeb89f76d): no racks inside the window.

@@ -5,6 +5,7 @@
 import type { QuizDef, QuizOption } from '../game/progression';
 import type { AskDef, Line, MissionCtx, MissionDef, Pt } from './types';
 import { opt } from './types';
+import { INTERIOR_MISSIONS } from '../interiors/missions';
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -542,6 +543,7 @@ const chase: MissionDef = {
   },
 };
 
-export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase];
+// + the ordering scenes at the walk-in interiors (Ya Kun, Tong Ah, Lim Chee Guan, the medical hall, Giftmaster, 7-Eleven)
+export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase, ...INTERIOR_MISSIONS];
 export const MISSION_BY_ID: Record<string, MissionDef> = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 export type { MissionCtx };

@@ -53,6 +53,7 @@ import { VehicleKnock } from './drive/vehicleKnock';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
+import { interiors } from '../interiors';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -697,6 +698,13 @@ export class GameEngine {
 
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
+    interiors.attach(this.scene);
+    // walking into a shop: muffle the street, a café murmur, and name the place
+    const named = new Map<string, number>();
+    interiors.onChange((e) => {
+      ambientAudio.setIndoor(e.ambience ?? null);
+      if (e.id && performance.now() - (named.get(e.id) ?? -1e9) > 90000 && named.set(e.id, performance.now())) gameEvents.emit({ type: 'notify', title: e.en ?? '', body: 'Walk up to the counter to order.', hanzi: e.cn ?? undefined });
+    });
     bootMark('city started');
     this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);
     // Breakable / drive-through street props (src/game/props): registered once the city is built,
@@ -766,6 +774,7 @@ export class GameEngine {
         ...(this.chaos ? this.chaos.copGroups() : []),
       ],
     });
+    (window as any).__interiors = interiors;
     bootMark('engine ready');
     this.animate();
   }
@@ -1511,6 +1520,8 @@ export class GameEngine {
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
       }
 
+      // Staff and customers inside the walk-in interiors join the hawker lists below
+      interiors.pushPeople(this.city);
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
         const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook');
@@ -3940,7 +3951,7 @@ export class GameEngine {
   /** World position of a spot (NPC/vehicle/stall); vehicles report where the car is now. */
   public spotXZ(id: string): { x: number; z: number } | null {
     const inst = this.spots.find((s) => s.spot.id === id);
-    if (!inst) return null;
+    if (!inst) return interiors.spotXZ(id);
     const g = inst.vehicleState?.group;
     return g ? { x: g.position.x, z: g.position.z } : { x: inst.position.x, z: inst.position.z };
   }
@@ -5349,6 +5360,7 @@ export class GameEngine {
     this.updateAdaptiveResolution(rawDt, now);
 
     this.updatePlayer(dt);
+    interiors.update(this.playerPos.x, this.playerPos.z);
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);

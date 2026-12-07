@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clayRoofMaterial, plasterize } from './facadeKit';
+import { yakunShellCuts, YK_PORCH_CEIL } from '../interiors/places/yakunShell';
 
 // Distinctive corner buildings the generic shophouse kit can't express. The Working Capitol
 // (Telok Ayer St / Boon Tat St): a white 1930s art deco block with a rounded corner drum,
@@ -93,9 +94,26 @@ function buildYaKun(): THREE.Group {
   const quad = (p: number[][]) => { for (const k of [0, 1, 2, 0, 2, 3]) pos.push(...p[k]); };
   const tri = (p: number[][]) => { for (const k of [0, 1, 2]) pos.push(...p[k]); };
   const ring = [A, B, C, D];
+  // The walk-in Ya Kun (src/interiors/places/yakun.ts) builds the South Bridge Rd five-foot way and shopfront
+  // under the C-D end and needs the Erskine Rd door open: the shell leaves those parts out.
+  const cuts = yakunShellCuts(Math.hypot(C[0] - B[0], C[1] - B[1]));
   for (let i = 0; i < 4; i++) {
     const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % 4];
-    quad([[ax, 0, az], [bx, 0, bz], [bx, EAVE, bz], [ax, EAVE, az]]);
+    const y0 = i === 2 ? YK_PORCH_CEIL : 0;
+    if (i !== 1) {
+      quad([[ax, y0, az], [bx, y0, bz], [bx, EAVE, bz], [ax, EAVE, az]]);
+      continue;
+    }
+    const len = Math.hypot(bx - ax, bz - az);
+    const P = (s: number, y: number) => [ax + ((bx - ax) * s) / len, y, az + ((bz - az) * s) / len];
+    const piece = (s0: number, s1: number, y0: number, y1: number) => s1 - s0 > 1e-3 && y1 > y0 && quad([P(s0, y0), P(s1, y0), P(s1, y1), P(s0, y1)]);
+    let cur = 0;
+    for (const [s0, s1, , h] of cuts) {
+      piece(cur, s0, 0, EAVE);
+      piece(s0, Math.min(s1, len), h, EAVE);
+      cur = Math.min(s1, len);
+    }
+    piece(cur, len, 0, EAVE);
   }
   const mAB = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], mCD = [(C[0] + D[0]) / 2, (C[1] + D[1]) / 2];
   // gable ends (short sides A-B and C-D)
@@ -150,13 +168,11 @@ function buildYaKun(): THREE.Group {
   };
   const louvre = new THREE.MeshStandardMaterial({ color: new THREE.Color('#f1f1ec'), roughness: 0.6 });
   const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color('#2b2a28'), roughness: 0.8 });
-  const timber = new THREE.MeshStandardMaterial({ color: new THREE.Color('#efefe9'), roughness: 0.6 });
   const tileMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#a8442e'), roughness: 0.7 });
   const trim = new THREE.MeshStandardMaterial({ color: new THREE.Color('#e9e9e4'), roughness: 0.8 });
   // the door sits in front of the Ya Kun unit (game unit -44.9, 37.2)
   const sDoor = (-44.9 - B[0]) * rx + (37.2 - B[1]) * rz;
-  box(1.3, 2.5, 0.12, sDoor, 1.25, -0.02, dark);
-  box(1.15, 2.35, 0.06, sDoor, 1.2, 0.03, timber);
+  // (the door itself stands open: the Ya Kun interior is behind it)
   for (const sx of [-0.72, 0.72]) box(0.12, 2.7, 0.1, sDoor + sx, 1.35, 0.04, trim);
   // red clay-tile door hood on two brackets
   const hood = box(1.9, 0.12, 0.75, sDoor, 2.95, 0.38, tileMat);

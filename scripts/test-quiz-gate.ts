@@ -15,6 +15,8 @@ import { maxwellFoodStalls, kopitiamStall, type FoodStall } from '../src/food/st
 import { hereAsk, hereTeachIds, orderAsk, orderPhrase, orderTeachIds, payAsk, payTeachIds, priceSay, qtyAsk, qtyTeachIds } from '../src/food/asks';
 import { dishMw } from '../src/food/dishes';
 import { hanOf } from '../src/learn/pinyin';
+import { MENUS, ORDER_POINTS } from '../src/interiors/menus';
+import { INTERIOR_MISSIONS } from '../src/interiors/missions';
 
 let fails = 0;
 const check = (ok: boolean, msg: string) => {
@@ -188,6 +190,30 @@ for (const m of MISSIONS) for (const q of m.asks()) check(!canSpeakTest(q.option
   console.log(`food stalls ${stalls.length} · dishes on boards ${dishes} · ordering asks checked ${foodAsks} · options checked ${foodOptions} (all taught)`);
 }
 
+// 7. Walk-in interiors (src/interiors): every counter serves a known menu, every interior ordering scene
+//    starts at a counter, and a menu item's words are exactly what an order card for it may test: once
+//    those are taught its words open, and nothing on the menu is tested before.
+let menuItems = 0;
+for (const p of ORDER_POINTS) check(Boolean(MENUS[p.menu]), `order point ${p.spot}: menu "${p.menu}" missing`);
+for (const m of INTERIOR_MISSIONS) {
+  check(MISSIONS.includes(m), `interior mission ${m.id} is not in MISSIONS`);
+  check(ORDER_POINTS.some((p) => p.spot === m.startSpot), `interior mission ${m.id}: start ${m.startSpot} is not an order point`);
+}
+for (const menu of Object.values(MENUS))
+  for (const sec of menu.sections)
+    for (const it of sec.items) {
+      menuItems++;
+      for (const id of it.words) {
+        check(Boolean(LEX[id]), `menu ${menu.id} ${it.id}: word "${id}" missing from the lexicon`);
+        if (!LEX[id]) continue;
+        phrasebook.reset();
+        check(!isTaught(LEX[id].hz), `menu ${menu.id} ${it.id}: ${LEX[id].hz} counts as taught before teaching`);
+        phrasebook.markSeen(id);
+        check(isTaught(LEX[id].hz), `menu ${menu.id} ${it.id}: ${LEX[id].hz} not taught after teaching`);
+      }
+      check(it.hz.length === it.py.split(' ').length, `menu ${menu.id} ${it.id}: ${it.hz} has ${it.hz.length} characters but ${it.py.split(' ').length} syllables`);
+    }
+console.log(`interior order points ${ORDER_POINTS.length} · menu items checked ${menuItems} · interior missions ${INTERIOR_MISSIONS.length}`);
 console.log(`side missions ${MISSIONS.length} · mission asks checked ${missionAsks}`);
 console.log(`quiz generators ${gens.length} · variants checked ${generated} · lexicon words ${LEXICON.length} · taught-then-opened ${opened}`);
 if (fails) {
