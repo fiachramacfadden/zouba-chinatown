@@ -899,7 +899,13 @@ export class BusSystem {
       want.z = Math.max(-L / 2 + 0.45, Math.min(L / 2 - 0.5, want.z));
       want.y = Math.max(deck.floor + 0.5, Math.min(deck.ceil - 0.4, want.y));
     }
-    const look = new THREE.Vector3(r.p.x + fx * 3, (inside ? Math.min(headY, r.plan.decks[r.deck].ceil - 0.45) : headY) - 0.1 - off.pitch * 1.6, r.p.z + fz * 3);
+    if (r.state === 'hijack' && !r.path.length && inside) {
+      // pulling the captain out: stand the camera back in the gangway, three-quarter on the cab, so the
+      // captain is seen hauled from the seat to the door
+      want.set(r.plan.W / 2 - 0.4, r.plan.decks[0].floor + 1.55, r.plan.L / 2 - 0.9);
+    }
+    const look0 = r.state === 'hijack' && !r.path.length && inside ? new THREE.Vector3(-0.6, r.plan.decks[0].floor + 0.9, r.plan.L / 2 - 1.6) : null;
+    const look = look0 ?? new THREE.Vector3(r.p.x + fx * 3, (inside ? Math.min(headY, r.plan.decks[r.deck].ceil - 0.45) : headY) - 0.1 - off.pitch * 1.6, r.p.z + fz * 3);
     if (!r.camL) {
       // start from where the camera is now (no cut)
       r.camL = g.worldToLocal(cam.position.clone());
