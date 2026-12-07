@@ -8,7 +8,26 @@
       // The Google 3D Tiles config, requested before the game script and the models: the tileset's
       // chain of nested JSON files can then start straight away (GameEngine.initGoogleTiles).
       window.__zbMapsCfg = fetch('/api/maps-config').then(function (r) { return r.json(); });
+      // Slow link (docs/perf/SLOWLINK.md; src/game/netProfile.ts decides the same way, plus measured
+      // throughput): the web fonts (~2 MB of CJK slices) wait until the title's world is ready.
+      (function () {
+        var slow = false;
+        try {
+          var q = location.search, c = navigator.connection, pin = localStorage.getItem('zbNet');
+          if (/[?&]slow\b/.test(q) || pin === 'slow') slow = true;
+          else if (/[?&]fast\b/.test(q) || pin === 'fast') slow = false;
+          else if (c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || '') || (c.downlink > 0 && c.downlink < 3))) slow = true;
+          else if (!c && localStorage.getItem('zbNetLast') === 'slow') slow = true;
+        } catch (e) {}
+        window.__zbSlowFonts = slow;
+        window.__zbFonts = function () {
+          window.__zbSlowFonts = false;
+          if (window.__zbFontLink) window.__zbFontLink.media = 'all';
+        };
+      })();
     </script>
+    <!-- The Google 3D Tiles host: TLS set up while the game script downloads. -->
+    <link rel="preconnect" href="https://tile.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Not render- or script-blocking: the game starts loading without waiting for the font CSS
@@ -17,7 +36,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Oswald:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap"
       rel="stylesheet"
       media="print"
-      onload="this.media='all'"
+      onload="if (window.__zbSlowFonts) window.__zbFontLink = this; else this.media = 'all'"
     />
     <noscript>
       <link

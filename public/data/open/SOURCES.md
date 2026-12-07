@@ -108,3 +108,15 @@ Not a data layer: the dishes and prices on the stall boards in Maxwell Food Cent
 | Maxwell Fuzhou Oyster Cake (#01-05) | oyster cake $2-2.50 | Seth Lui, https://sethlui.com/maxwell-fuzhou-oyster-cake-singapore/ ; HungryGoWhere, https://www.hungrygowhere.com/critics-reviews/maxwell-fuzhou-oyster-cake ; Burpple, https://www.burpple.com/dishes/1055614/oyster-cake-01-05-maxwell-fuzhou-oyster-cake | as above |
 | Fu Shun roast meat, China Street Fritters, the kopi / juice stalls, and every unnamed stall | category staples at typical 2026 hawker prices, as painted on the in-game signboard | signboard in game (no outside source) | original |
 | Kopi / teh terms (kopi-o, kopi-c, teh peng, 咖啡乌, 茶冰...) | Hokkien 乌 o͘ "black"; "C" usually traced to Hainanese *si* (鲜, fresh evaporated milk), often linked to the Carnation brand; *peng* is Hokkien 冰 "ice"; *kosong* is Malay "empty" (no sugar) | general knowledge of Singapore coffee-shop usage | original notes |
+
+## Slow-link asset copies and tools (docs/perf/SLOWLINK.md)
+
+Not new content: smaller copies of assets already in the game, made by `tools/slowlink-assets.mjs` (build-time only; nothing below runs in the browser or on the server).
+
+| Output | Made from | Tool | Tool licence |
+|---|---|---|---|
+| `public/models/rb/lo/*.glb` (avatars, textures at half size), `public/models/rb/tex/*.glb` (full-size materials only) | the Microsoft Rocketbox avatars already in `public/models/rb` (MIT, see CREDITS.md) | glTF-Transform 4 (`@gltf-transform/core`, `extensions`), sharp (libvips) | MIT; sharp Apache-2.0, libvips LGPL-3.0 |
+| `public/textures/lo/**` (half-size textures), `public/textures/lo/env_kloppenheim_03_512.hdr` | the textures and the Poly Haven HDRI already in `public/textures` (licences unchanged, see CREDITS.md) | sharp; three.js RGBELoader for the HDRI | Apache-2.0 / LGPL-3.0; MIT |
+| `public/models/car.glb`, `car_lod.glb` re-encoded (same geometry, smaller Draco stream) | the existing car models | glTF-Transform, draco3dgltf (Google Draco) | MIT; Apache-2.0 |
+
+Runtime: nothing new. The game already uses three.js's GLTFLoader, MeshoptDecoder and DRACOLoader (MIT; the Draco decoder in `public/draco` is Apache-2.0). `tools/perf/check-glb.mjs` loads every GLB with the same three.js loaders in node; `tests/slowlink_check.mjs` uses puppeteer-core (Apache-2.0), installed with `--no-save` and not shipped.

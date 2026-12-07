@@ -5,13 +5,14 @@ import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAX
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
 import { ViceHud } from './components/ViceHud';
-import { BadgesPanel } from './components/BadgesPanel';
+import { BadgesPanel } from './components/lazyPanels'; // SLOWLINK: lazily loaded chunk
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
-import { GtaPhone } from './components/GtaPhone';
-import { LearnLayer } from './components/learn/LearnLayer';
-import { MissionLayer, type MarkerInfo } from './components/missions/MissionLayer';
+import { GtaPhone } from './components/lazyPanels';
+import { LearnLayer } from './components/lazyPanels';
+import { MissionLayer } from './components/lazyPanels';
+import type { MarkerInfo } from './components/missions/MissionLayer';
 import { missions } from './missions/runner';
-import { OrderLayer } from './components/food/OrderLayer';
+import { OrderLayer } from './components/lazyPanels';
 import { orders } from './food/order';
 import { maxwellFoodStalls, kopitiamStall, signatureOf, type FoodStall } from './food/stalls';
 import { MISSIONS, MISSION_BY_ID } from './missions/content';

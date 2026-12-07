@@ -691,9 +691,15 @@ const STATIC_TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
+  '.bin': 'application/octet-stream',
 };
+// Content hashes of models / textures / Draco (vite.config.ts assetVersions): the client asks for
+// them as ?v=<hash>, and a request whose hash matches the file on disk is cached for good.
+let assetVersions: Record<string, string> = {};
+try { assetVersions = JSON.parse(fs.readFileSync(path.join(distDir, 'asset-versions.json'), 'utf8')); } catch { /* dev */ }
 const setStaticCache = (res: express.Response, urlPath: string) => {
-  if (urlPath.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed
+  const v = (res.req?.query?.v as string | undefined) ?? '';
+  if (urlPath.startsWith('/assets/') || (v && assetVersions[urlPath] === v)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed
   else if (urlPath.endsWith('.html') || urlPath === '/') res.setHeader('Cache-Control', 'no-store');
   // Models, textures and data keep their names across deploys: fresh for an hour, then a returning
   // visitor's copy is used at once while it revalidates (ETag) in the background.

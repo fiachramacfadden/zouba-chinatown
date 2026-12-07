@@ -1164,10 +1164,16 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
   });
 }
 
-export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
+/**
+ * `lo` (slow links, docs/perf/SLOWLINK.md): the avatars come with half-size textures
+ * (models/rb/lo, tools/slowlink-assets.mjs); `upgrade()` later loads the full-size textures alone
+ * (models/rb/tex, no geometry) and swaps them into the same Texture objects, which every clone and
+ * recoloured material shares.
+ */
+export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, lo = false) {
   const [anims, ...avatars] = await Promise.all([
     Promise.all([loadGltf('/models/rb/rb_m_anims.glb'), loadGltf('/models/rb/rb_f_anims.glb')]),
-    ...RB_FILES.map((n) => loadGltf(`/models/rb/${n}.glb`)),
+    ...RB_FILES.map((n) => loadGltf(`/models/rb/${lo ? 'lo/' : ''}${n}.glb`)),
   ]);
   const clipSet = (g: any): RbClips => {
     const get = (n: string) => g.animations.find((a: THREE.AnimationClip) => a.name === n) as THREE.AnimationClip;
@@ -1197,7 +1203,35 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
     const height = top ? top.getWorldPosition(p).y + 0.02 : 1.8;
     scenes.set(n, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9 });
   });
+  let upgraded: Promise<void> | null = lo ? null : Promise.resolve();
+  const upgrade = () =>
+    (upgraded ??= (async () => {
+      for (let i = 0; i < RB_FILES.length; i++) {
+        const hi = await loadGltf(`/models/rb/tex/${RB_FILES[i]}.glb`).catch(() => null);
+        if (!hi) continue;
+        const mats: THREE.Material[] = await hi.parser.getDependencies('material');
+        const byName = new Map(mats.map((m) => [m.name, m as any]));
+        const seen = new Set<THREE.Material>();
+        (avatars[i].scene as THREE.Object3D).traverse((o: any) => {
+          if (!o.isMesh || seen.has(o.material)) return;
+          seen.add(o.material);
+          const src = byName.get(o.material.name);
+          if (!src) return;
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) {
+            const t = o.material[k] as THREE.Texture | null;
+            const n = src[k] as THREE.Texture | null;
+            if (!t || !n?.image) continue;
+            // New pixel size: free the GPU copy so the next draw allocates it afresh.
+            t.dispose();
+            t.image = n.image;
+            t.needsUpdate = true;
+          }
+        });
+      }
+    })());
   return {
+    /** Swap the full-size textures in (slow links); resolves at once when they already are. */
+    upgrade,
     make(female: boolean, v: number, look: Look | null, role: LookRole) {
       let name: RbName;
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.

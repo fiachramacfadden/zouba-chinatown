@@ -1,0 +1,47 @@
+{
+ "fast": {
+  "staged": false,
+  "title": {
+   "files": 119,
+   "raw": 24345602,
+   "sent": 22405289,
+   "missing": []
+  },
+  "play": {
+   "files": 12,
+   "raw": 3950980,
+   "sent": 2703982,
+   "missing": []
+  },
+  "total": {
+   "files": 133,
+   "raw": 28666976,
+   "sent": 25202510
+  },
+  "js": 969523,
+  "missing": []
+ },
+ "slow": {
+  "staged": false,
+  "title": {
+   "files": 119,
+   "raw": 24345602,
+   "sent": 20015289,
+   "missing": []
+  },
+  "play": {
+   "files": 12,
+   "raw": 3950980,
+   "sent": 5093982,
+   "missing": []
+  },
+  "total": {
+   "files": 133,
+   "raw": 28666976,
+   "sent": 25202510
+  },
+  "js": 969523,
+  "missing": []
+ },
+ "distBytes": 76218989
+}

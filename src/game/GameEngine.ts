@@ -6,7 +6,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
-import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
+import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS, DAY_HDRI_URL, DAY_HDRI_LO_URL } from './renderPipeline';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { AdaptiveQuality, showQualityToast, type GfxSetting, type QualityState } from './adaptiveQuality';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -51,6 +51,9 @@ import { VehicleKnock } from './drive/vehicleKnock';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
+// SLOWLINK: staged downloads on slow connections (docs/perf/SLOWLINK.md).
+import { slowLink, markNetIdle, whenNetIdle } from './netProfile';
+import { upgradeLoTextures } from './textureUrls';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -605,7 +608,7 @@ export class GameEngine {
     if (shop) shop.userData.lodScale = t.detailScale;
     this.renderer.shadowMap.needsUpdate = true;
     if (this.tiles) {
-      this.tiles.errorTarget = t.tilesErrorTarget;
+      this.tiles.errorTarget = t.tilesErrorTarget * this.tileErrorScale;
       this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
     }
     this.peopleHideDist = Math.min(PEOPLE_HIDE_DIST, t.peopleDistance);
@@ -774,7 +777,7 @@ export class GameEngine {
       );
       // 6 px screen-space error: same tiles on screen around Chinatown as 3, but the traversal touches
       // half as many nodes (~4200 -> ~2000), halving tiles.update() CPU.
-      tiles.errorTarget = TIER_SETTINGS[this.quality.tier].tilesErrorTarget;
+      tiles.errorTarget = TIER_SETTINGS[this.quality.tier].tilesErrorTarget * this.tileErrorScale;
       (tiles as any).loadSiblings = false;
       // Until the people and car models (on the same critical path) have downloaded, the tiles
       // download 6 at a time instead of 25, so on a slow connection they share the bandwidth
@@ -782,7 +785,7 @@ export class GameEngine {
       const dq = (tiles as any).downloadQueue;
       if (dq && !this.modelsFetched) {
         this.tileJobsFull = dq.maxJobsPerOrigin ?? 25;
-        dq.maxJobsPerOrigin = Math.min(6, this.tileJobsFull);
+        dq.maxJobsPerOrigin = Math.min(slowLink ? 4 : 6, this.tileJobsFull);
       }
       // A tile whose whole volume the clip mask discards is never drawn: count it as out of view, so
       // neither it nor its children (which lie inside it) are ever downloaded or parsed: about one
@@ -823,7 +826,7 @@ export class GameEngine {
       });
       // Fires whenever the queue for the current view drains: the street around the camera is in.
       tiles.addEventListener('tiles-load-end', () => {
-        if (((tiles as any).stats?.loaded ?? 0) >= 150) this.markLoaded('tiles');
+        if (((tiles as any).stats?.loaded ?? 0) >= this.tileGateMin) this.markLoaded('tiles');
       });
       this.scene.add(tiles.group);
       this.tiles = tiles;
@@ -930,7 +933,7 @@ export class GameEngine {
    */
   private checkTilesGate() {
     const t = this.tiles as any;
-    if (!t || (t.stats?.loaded ?? 0) < 150 || !this.loadMarks.world) return;
+    if (!t || (t.stats?.loaded ?? 0) < this.tileGateMin || !this.loadMarks.world) return;
     let pending = 0;
     let worst = 0;
     for (const tile of t.loadingTiles as Set<any>) {
@@ -1145,7 +1148,9 @@ export class GameEngine {
       },
       () => {
         this.skyDome.mesh.visible = true;
-      }
+      },
+      // SLOWLINK: half-size HDRI first on a slow link (the 1k one at net idle, maybeNetIdle).
+      slowLink ? DAY_HDRI_LO_URL : undefined
     );
   }
 
@@ -1215,19 +1220,22 @@ export class GameEngine {
   private async loadHumanAndVehicleAssets() {
     const loadGltf = (url: string) =>
       new Promise<any>((resolve, reject) => this.gltfLoader.load(url, resolve, undefined, reject));
-    // Start the car downloads now, in parallel with the people, rather than after them.
-    const carPromise = loadGltf('/models/car.glb');
-    // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
-    const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
-    carPromise.catch(() => {});
     // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
     // ?rpm brings back the old Ready Player Me crowd for comparison.
+    // SLOWLINK: on a slow link with half-size textures first (rb.upgrade() at net idle).
     const rbPromise = new URLSearchParams(location.search).has('rpm')
       ? Promise.resolve(null)
-      : loadRocketbox(loadGltf).catch((e) => {
+      : loadRocketbox(loadGltf, slowLink).catch((e) => {
           console.warn('Rocketbox avatars unavailable', e);
           return null;
         });
+    // Start the car downloads now, in parallel with the people, rather than after them.
+    // SLOWLINK: on a slow link after the people instead (the moving traffic does not need them).
+    const afterPeople = slowLink ? rbPromise.then(() => undefined, () => undefined) : Promise.resolve();
+    const carPromise = afterPeople.then(() => loadGltf('/models/car.glb'));
+    // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
+    const carLodPromise = afterPeople.then(() => loadGltf('/models/car_lod.glb')).catch(() => null);
+    carPromise.catch(() => {});
 
     // The Ready Player Me rig and its clips (~1.6 MB) only dress police officers once the Rocketbox
     // crowd is in, so they download after the title is up; they are on the critical path only
@@ -1235,7 +1243,8 @@ export class GameEngine {
     const RIGS = ['casual_male', 'anims/m_idle', 'anims/m_walk', 'anims/m_jog', 'anims/m_talk', 'anims/m_cook', 'anims/f_idle', 'anims/f_walk', 'anims/f_jog', 'anims/f_talk'];
     let rigsPromise: Promise<any[]> | null = null;
     const loadRigs = () => (rigsPromise ??= Promise.all(RIGS.map((n) => loadGltf(`/models/${n}.glb`))));
-    Promise.allSettled([carPromise, carLodPromise, rbPromise]).then(() => this.modelsDownloaded());
+    // SLOWLINK: on a slow link the tiles get their full concurrency back once the people are in.
+    Promise.allSettled(slowLink ? [rbPromise] : [carPromise, carLodPromise, rbPromise]).then(() => this.modelsDownloaded());
 
     try {
       // The other Ready Player Me rigs only serve police officers and the no-Rocketbox fallback:
@@ -1270,8 +1279,10 @@ export class GameEngine {
         const poll = setInterval(() => {
           if (!this.loadMarks.tiles && performance.now() - t0 < 30000) return;
           clearInterval(poll);
-          later();
+          // SLOWLINK: police-only rigs (~2.6 MB) wait for net idle on a slow link.
+          whenNetIdle(later);
         }, 500);
+        this.rbUpgrade = rb.upgrade;
       } else {
         useRigs(await loadRigs());
         await loadRpmExtra().catch(() => {});
@@ -1610,6 +1621,13 @@ export class GameEngine {
     // Load Clearcoat Vehicles & Spawn One-Way Curving Chinatown Traffic!
     try {
       await this.city.readyPromise.catch(() => {});
+      // SLOWLINK: the moving traffic is procedural (sedan.ts): on a slow link it spawns before
+      // car.glb (parked cars only) has downloaded, and counts as the cars being in.
+      if (slowLink) {
+        this.spawnTraffic(null);
+        bootMark('traffic placed');
+        void carBakesSettled().then(() => this.markLoaded('cars'));
+      }
       const [carGltf, carLodGltf] = await Promise.all([carPromise, carLodPromise]);
       bootMark('car models parsed');
       // Far LOD: the simplified car merged into one body mesh, one vertex-coloured mesh for everything
@@ -1785,30 +1803,8 @@ export class GameEngine {
         };
       }
 
-      // Realistic Singapore mix: fleet taxis and muted saloons / SUVs, the odd exotic.
-      this.city.trafficPaths.forEach((tp, idx) => {
-        const fe = fleetEntry(idx);
-        const built = fe.opts
-          ? buildFleetCar(fe.opts)
-          : { ...buildCarInstance(fe.color ?? '#c1121f', false, `SLX ${3100 + idx * 77}A`), taxi: false };
-        const { carGroup, wheels } = built;
-        // What the inspect layer (src/learn) names it: fleet kind, paint and taxi livery.
-        carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
-        const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
-        carGroup.position.set(smp.x, 0.04, smp.z);
-        carGroup.rotation.y = smp.heading;
-        this.scene.add(carGroup);
-
-        this.trafficVehicles.push({
-          group: carGroup,
-          wheels,
-          path: tp,
-          dist: tp.initialDist,
-          taxi: built.taxi,
-        });
-      });
-
-      this.spawnBuses();
+      if (!slowLink) this.spawnTraffic((color, plate) => buildCarInstance(color, false, plate));
+      else void this.warmPass().catch(() => {}); // SLOWLINK: the parked GLB cars' programs
     } catch (err) {
       console.error('Vehicle load error:', err);
     }
@@ -1816,6 +1812,39 @@ export class GameEngine {
     bootMark('cars placed');
     await carBakesSettled();
     this.markLoaded('cars');
+  }
+
+  /**
+   * Realistic Singapore mix: fleet taxis and muted saloons / SUVs, the odd exotic. Fleet entries
+   * without sedan options use `buildGlb` (car.glb); while it has not loaded (SLOWLINK traffic-first)
+   * they get a private saloon in their colour instead.
+   */
+  private spawnTraffic(buildGlb: ((color: string, plate: string) => { carGroup: THREE.Group; wheels: THREE.Object3D[] }) | null) {
+    this.city.trafficPaths.forEach((tp, idx) => {
+      const fe = fleetEntry(idx);
+      const built = fe.opts
+        ? this.buildFleetCar(fe.opts)
+        : buildGlb
+          ? { ...buildGlb(fe.color ?? '#c1121f', `SLX ${3100 + idx * 77}A`), taxi: false }
+          : this.buildFleetCar({ style: 'sedan', livery: 'private', color: fe.color ?? '#c1121f', plate: `SLX ${3100 + idx * 77}A`, plateStyle: 'black' } as Parameters<typeof buildSedan>[0]);
+      const { carGroup, wheels } = built;
+      // What the inspect layer (src/learn) names it: fleet kind, paint and taxi livery.
+      carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
+      const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
+      carGroup.position.set(smp.x, 0.04, smp.z);
+      carGroup.rotation.y = smp.heading;
+      this.scene.add(carGroup);
+
+      this.trafficVehicles.push({
+        group: carGroup,
+        wheels,
+        path: tp,
+        dist: tp.initialDist,
+        taxi: built.taxi,
+      });
+    });
+
+    this.spawnBuses();
   }
 
   // ------------------------------------------------------------ loading / readiness
@@ -1827,6 +1856,29 @@ export class GameEngine {
 
   private tileJobsFull = 0;
   private modelsFetched = false;
+  // SLOWLINK: coarser tiles and a smaller tile gate until the network is idle (docs/perf/SLOWLINK.md).
+  private tileErrorScale = slowLink ? 1.6 : 1;
+  private tileGateMin = slowLink ? 90 : 150;
+  private rbUpgrade: (() => Promise<void>) | null = null;
+  /** SLOWLINK: once everything the start street needs is in, the deferred downloads begin. */
+  private maybeNetIdle() {
+    const m = this.loadMarks;
+    if (!slowLink || this.netIdleStarted || !(m.world && m.people && m.cars && m.tiles && m.warm)) return;
+    this.netIdleStarted = true;
+    markNetIdle();
+    whenNetIdle(() => {
+      this.tileErrorScale = 1;
+      if (this.tiles) this.tiles.errorTarget = TIER_SETTINGS[this.quality.tier].tilesErrorTarget;
+      // The 1k HDRI (environment map only), then the full-size textures: world first (nearest
+      // surfaces were requested first), then the people.
+      this.pipeline.loadDaySky((env) => (this.dayHdrTexture = env), () => {}, DAY_HDRI_URL, false);
+      void upgradeLoTextures(this.scene)
+        .then(() => this.rbUpgrade?.())
+        .then(() => bootMark('textures upgraded'))
+        .catch((e) => console.warn('texture upgrade', e));
+    });
+  }
+  private netIdleStarted = false;
   /** The people and car models are in: the tiles get their full download concurrency back. */
   private modelsDownloaded() {
     this.modelsFetched = true;
@@ -1849,6 +1901,7 @@ export class GameEngine {
       this.warmStarted = true;
       this.warmUpGpu().finally(() => this.markLoaded('warm'));
     }
+    this.maybeNetIdle();
   }
 
   /** Programs compiled: frames may be drawn (still under the title's curtain). */

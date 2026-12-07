@@ -62,6 +62,8 @@ const HDRI_SUN_AZ = 0.6001 * Math.PI * 2 - Math.PI;
 /** Yaw added to a world direction to find its place in the HDRI, so the HDRI sun lines up with the light. */
 /** The day sky HDRI (also read by photo mode, so the two always light the scene the same way). */
 export const DAY_HDRI_URL = '/textures/env_kloppenheim_03_1k.hdr';
+/** SLOWLINK: half-size copy (tools/slowlink-assets.mjs) used until the network is idle. */
+export const DAY_HDRI_LO_URL = '/textures/lo/env_kloppenheim_03_512.hdr';
 export const SKY_YAW = HDRI_SUN_AZ - Math.atan2(SUN_OFFSET.z, SUN_OFFSET.x);
 
 /** Humid Singapore horizon haze: the fog, the sky's horizon and distant tiles all share it. */
@@ -385,11 +387,15 @@ export class RenderPipeline {
    * directional light already carries it) and a 4K LDR copy of the upper hemisphere becomes
    * the visible sky, desaturated, veiled in haze and blended into the fog colour at the horizon.
    */
-  loadDaySky(onReady: (envTex: THREE.Texture) => void, onError: () => void) {
+  /**
+   * `hdrUrl` / `withSky` (SLOWLINK): a slow link starts on the half-size HDRI and later calls this
+   * again with the 1k one and `withSky` false, which only rebuilds the environment map.
+   */
+  loadDaySky(onReady: (envTex: THREE.Texture) => void, onError: () => void, hdrUrl = DAY_HDRI_URL, withSky = true) {
     const rgbe = new RGBELoader();
     rgbe.setDataType(THREE.FloatType);
     rgbe.load(
-      DAY_HDRI_URL,
+      hdrUrl,
       (hdr) => {
         const img = hdr.image as { data: Float32Array; width: number; height: number };
         const { width: W, height: H, data } = img;
@@ -438,12 +444,14 @@ export class RenderPipeline {
         const envRT = pmrem.fromEquirectangular(hdr);
         pmrem.dispose();
         hdr.dispose();
+        // (A replaced map is not disposed: photo mode may hold it to restore on exit.)
         this.scene.environment = envRT.texture;
         onReady(envRT.texture);
       },
       undefined,
       onError
     );
+    if (!withSky) return;
 
     new THREE.TextureLoader().load('/textures/sky_kloppenheim_03_top.jpg', (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
