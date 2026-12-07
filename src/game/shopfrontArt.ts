@@ -72,17 +72,17 @@ const G_TSHIRT = 0, G_SOUVENIR = 1, G_SACKS = 2, G_FRUIT = 3, G_FABRIC = 4, G_ME
 // they carry no business name. Every real unit gets its own signboard entry appended after them, built from
 // OpenStreetMap + Street View (shopfrontData.ts), pointing back at the template whose front it uses.
 export const SHOPS: ShopEntry[] = [
-  { kind: 'cafe', en: 'café', bg: '#f4efe4', fg: '#3b3a36', enFont: EN_SERIF, layout: 'enOnly', front: 'cafe', goods: [G_PLANTS], open: true },
+  { kind: 'cafe', bg: '#f4efe4', fg: '#3b3a36', enFont: EN_SERIF, layout: 'blank', front: 'cafe', goods: [G_PLANTS], open: true },
   { kind: 'bar', bg: '#151311', fg: '#151311', layout: 'blank', front: 'bar', goods: [G_MENU], open: true },
   { kind: 'restaurant', bg: '#1d1d1b', fg: '#1d1d1b', layout: 'blank', front: 'restaurant', goods: [G_MENU], open: true },
   { kind: 'office', bg: '#ece6da', fg: '#ece6da', layout: 'none', front: 'glass', open: true },
   { kind: 'clinic', bg: '#ffffff', fg: '#00796b', layout: 'blank', front: 'glass', open: true },
   { kind: 'hotel', bg: '#1b1b1b', fg: '#d4af37', layout: 'blank', front: 'hotel', goods: [G_PLANTS], open: true },
   { kind: 'retail', bg: '#f7f7f5', fg: '#222222', layout: 'blank', front: 'glass', open: true },
-  { kind: 'souvenir', en: 'SOUVENIRS', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'enOnly', front: 'souvenir', goods: [G_TSHIRT, G_SOUVENIR], open: true },
+  { kind: 'souvenir', bg: '#c8102e', fg: '#ffe680', enFont: EN_COND, layout: 'none', front: 'souvenir', goods: [G_TSHIRT, G_SOUVENIR], open: true },
   { kind: 'medical hall', bg: '#141210', fg: '#e8c25a', layout: 'blank', front: 'herbs', open: true },
   { kind: 'closed', bg: '#d9d2c3', fg: '#d9d2c3', layout: 'none', front: 'shutter', shutter: '#5f7fa0' },
-  { kind: 'to let', en: 'FOR RENT', cn: '出租', sub: 'ENQUIRIES WELCOME', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'split', front: 'shutter', shutter: '#9a9ea3' },
+  { kind: 'to let', bg: '#ffffff', fg: '#d0021b', enFont: EN_SANS, layout: 'none', front: 'shutter', shutter: '#9a9ea3' },
   { kind: 'eating house', bg: '#fbf3df', fg: '#b3261e', layout: 'blank', front: 'kopitiam', tables: true, open: true },
   { kind: 'bakery', bg: '#151311', fg: '#dcb65c', layout: 'blank', front: 'bakery', open: true },
   { kind: 'convenience', bg: '#ffffff', fg: '#14823c', layout: 'blank', front: 'mart', open: true },
@@ -165,14 +165,18 @@ const usedReal = new Set<number>();
 export const UNIT_LOG: { x: number; z: number; nx: number; nz: number; road: string; shop: number; rec: number; w?: number; ura?: number; L?: number; k?: number; b?: number }[] = [];
 if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof UNIT_LOG }).__shopUnits = UNIT_LOG;
 
-/** neutral fillers by street character (no invented businesses) */
+/**
+ * neutral fillers by street character for units with no surveyed business. No invented signs: a unit is only
+ * "to let" (出租) or a café where Street View / Places say so (a real record), so unsurveyed units are
+ * shuttered, offices, or (on the souvenir lanes) an unnamed souvenir stall.
+ */
 function fillerFor(road: string): [string, number][] {
   if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
-    return [['office', 4], ['closed', 2.5], ['to let', 0.8], ['cafe', 1.2]];
-  if (/Smith/.test(road)) return [['closed', 2.5], ['to let', 0.6], ['cafe', 0.8]]; // Food Street: restaurants (real records) and shuttered units, no invented souvenir shops
-  if (/Pagoda|Trengganu|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5], ['to let', 0.8], ['cafe', 1]];
-  if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 2], ['office', 3.5], ['cafe', 1.2], ['to let', 0.8]];
-  return [['closed', 3.5], ['office', 3], ['to let', 0.8], ['cafe', 1.2]];
+    return [['office', 4], ['closed', 2.5]];
+  if (/Smith/.test(road)) return [['closed', 1]]; // Food Street: restaurants (real records) and shuttered units
+  if (/Pagoda|Trengganu|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5]];
+  if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 2], ['office', 3.5]];
+  return [['closed', 3.5], ['office', 3]];
 }
 
 /**
@@ -344,20 +348,11 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     for (const px of [x + 94, x + W - 98]) for (const py of [y + 22, y + H - 26]) ctx.fillRect(px, py, 4, 4);
   } else if (e.layout === 'cnOnly') {
-    // carved/painted Chinese characters, wide spacing, red seal stamps at the ends
+    // carved/painted Chinese characters, wide spacing (only the characters on the real board)
     const chars = Array.from(e.cn || '');
-    const step = Math.min(150, (W - 220) / chars.length);
+    const step = Math.min(150, (W - 80) / chars.length);
     ctx.font = `bold ${Math.min(96, step * 0.92)}px ${e.cnFont || CN_KAI}`;
     chars.forEach((ch, i) => emboss(ch, cx + (i - (chars.length - 1) / 2) * step, cy + 4));
-    ctx.fillStyle = '#b3201c';
-    ctx.fillRect(x + 30, cy - 30, 54, 60);
-    ctx.fillRect(x + W - 84, cy - 30, 54, 60);
-    ctx.fillStyle = '#f3e0b5';
-    ctx.font = `bold 22px ${CN_KAI}`;
-    ctx.fillText('老', x + 57, cy - 12);
-    ctx.fillText('号', x + 57, cy + 14);
-    ctx.fillText('正', x + W - 57, cy - 12);
-    ctx.fillText('宗', x + W - 57, cy + 14);
   } else if (e.layout === 'cnBig') {
     const cnS = fit(ctx, e.cn || '', W * 0.6, 84, e.cnFont || CN_SANS);
     ctx.textAlign = 'left';
@@ -403,8 +398,18 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
     const remain = x + W - 30 - left - badge;
     ctx.textAlign = 'center';
     const mid = left + remain / 2;
-    fit(ctx, e.en || '', remain, e.sub ? 60 : 74, e.enFont || EN_SANS);
-    emboss(e.en || '', mid, e.sub ? cy - 14 : cy);
+    const en = e.en || '';
+    const one = fit(ctx, en, remain, e.sub ? 60 : 74, e.enFont || EN_SANS);
+    const sp = [...en.matchAll(/ /g)].map((m) => m.index!);
+    if (one < 46 && !e.sub && sp.length) {
+      // a long name on a long board breaks onto two lines (as painted signs do) rather than shrinking
+      const cut = sp.reduce((a, b) => (Math.abs(b - en.length / 2) < Math.abs(a - en.length / 2) ? b : a));
+      const l1 = en.slice(0, cut), l2 = en.slice(cut + 1);
+      const s2 = Math.min(fit(ctx, l1, remain, 48, e.enFont || EN_SANS), fit(ctx, l2, remain, 48, e.enFont || EN_SANS));
+      ctx.font = `bold ${s2}px ${e.enFont || EN_SANS}`;
+      emboss(l1, mid, cy - s2 * 0.5);
+      emboss(l2, mid, cy + s2 * 0.5);
+    } else emboss(en, mid, e.sub ? cy - 14 : cy);
     if (e.sub) {
       fit(ctx, e.sub, remain, 24, EN_SANS, '600');
       ctx.fillStyle = e.fg;
