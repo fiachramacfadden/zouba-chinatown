@@ -29,8 +29,8 @@ Status key:
 | M3 | Get into ANY vehicle, including buses | live | |
 | M4 | Door animation not glitchy; you're seen pulling the driver out, and he's angry | live | |
 | M5 | Ride the bus: board, walk the aisle, sit; or pull the driver out and drive | live | |
-| M7 | Bus interior more realistic and less glitchy | building | am-businside, matched to real SG bus photos |
-| M8 | Car-on-car crashes badass and realistic (GTA-style) | building | am-crash: crumple, glass, smoke, angry drivers |
+| M7 | Bus interior more realistic and less glitchy | live | am-businside, matched to real SG bus photos |
+| M8 | Car-on-car crashes badass and realistic (GTA-style) | live | am-crash: crumple, glass, smoke, angry drivers |
 | M9 | In-car music: classic Chinese, karaoke | building | am-radio; commercial-safe only (public-domain or original arrangements); karaoke lyrics only when stopped |
 | M10 | Police look like real Singapore Police Force | building | am-police: uniform, kit, patrol cars |
 | M6 | The app loads much faster and runs smoother | building | SMOOTH, TILES, SLOWLINK |
@@ -56,7 +56,7 @@ Status key:
 ## Story
 | # | Feedback | Status | Notes |
 |---|---|---|---|
-| S1 | 红乐 spy parody: Megaswee, CBD, state-secrets comedy tied to learning | building | v0.3 plot approved; the owner wants to play it, not read it; all 6 missions being built (am-hongle) |
+| S1 | 红乐 spy parody: Megaswee, CBD, state-secrets comedy tied to learning | live | v0.3 plot approved; the owner wants to play it, not read it; all 6 missions being built (am-hongle) |
 | S3 | 红乐 wears a pink dress | todo | apply when am-hongle lands: replaces the red trouser suit; tailored, knee-length; keep the bob, glasses, white sneakers and tea thermos |
 | S2 | Teck Lim Rd hotel: just call it "hotel" | live | sign reads HOTEL |
 
