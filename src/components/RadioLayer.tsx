@@ -41,6 +41,8 @@ function segment(hz: string): { text: string; lex?: string }[] {
 const BANNER_CSS = `
 @keyframes zb-radio-in { 0% { opacity: 0; transform: translate(-50%, -8px) } 100% { opacity: 1; transform: translate(-50%, 0) } }
 #radio-banner { animation: zb-radio-in .25s ease-out }
+/* While karaoke lyrics are up they take the objective's place at the bottom centre; it comes back when they go. */
+body.zb-karaoke #hud-objective { opacity: 0; transition: opacity .2s }
 @media (prefers-reduced-motion: reduce) { #radio-banner, #karaoke-ball { animation: none !important; transition: none !important } }
 `;
 
@@ -103,6 +105,10 @@ const Karaoke: React.FC<{ lines: LyricLine[] }> = ({ lines }) => {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
+  }, []);
+  useEffect(() => {
+    document.body.classList.add('zb-karaoke');
+    return () => document.body.classList.remove('zb-karaoke');
   }, []);
   // current line: the last one that has started (shown a beat early), else the first
   let li = lines.findIndex((l, i) => t >= l.t - 1.2 && (i === lines.length - 1 || t < lines[i + 1].t - 1.2));
