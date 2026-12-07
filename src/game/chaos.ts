@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
+import { learnBus } from '../learn/bus';
 import { samplePolyline } from './singaporeWorld';
 import { buildPoliceCar } from './policeCar';
 import { Ragdoll, RagdollPool, rigFor, B_ARM_L, B_ARM_R, B_FORE_L, B_FORE_R, B_SPINE, B_SPINE1, type CarBox, type RagdollWorld } from './body/ragdoll';
@@ -454,6 +455,7 @@ export class ChaosSystem {
   private bustedAt = 0;
   private bustHandled = false;
   private bustQuizSeen = false;
+  private bustPendingAt = 0;
   private stars = 0;
   private lineIdx = 0;
   private flash = 0;
@@ -770,21 +772,20 @@ export class ChaosSystem {
     return rag;
   }
 
-  /** The player's car rammed something. kind 'police' always counts; civilian cars only when fast. */
+  /** The player's car rammed something. kind 'police' always counts; civilian cars only when fast. The crash
+   *  itself is heard from the drive model (ambientAudio.impact), so nothing is played here. */
   ram(kind: 'police' | 'car', speed: number) {
     const now = performance.now();
     if (kind === 'police') {
       if (now - this.lastStarAt < 2500) return;
       this.lastStarAt = now;
       this.host.shake(0.3, 500);
-      this.playBonk(speed);
       this.addStars(progression.stars === 0 ? 2 : 1, 'You rammed a police car!');
       gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '喂！停车！', english: 'Hey! Pull over!' });
     } else {
       if (Math.abs(speed) < 9 || now - this.lastCivRam < 4000) return;
       this.lastCivRam = now;
       this.host.shake(0.25, 400);
-      this.playBonk(speed);
       this.addStars(1, 'You rammed a car!');
       gameEvents.emit({ type: 'taunt', speaker: 'Driver', text: '我的车！你疯了吗？', english: 'My car! Are you crazy?' });
     }
@@ -1396,41 +1397,55 @@ export class ChaosSystem {
         y = o.position.y + 1.25;
       }
       const s = Math.min(1, (now - b.start) / 140, (b.until - now) / 140);
-      b.sprite.position.set(x, y, z);
-      b.sprite.scale.set(2.4 * s, 0.82 * s, 1);
+      // Close to the camera a world-sized bubble fills a third of the screen and runs off the top:
+      // shrink it with distance (about a quarter of the screen width at most) and keep it near the head.
+      const cam = this.host.camera.position;
+      const f = Math.max(0.3, Math.min(1, Math.hypot(x - cam.x, y - cam.y, z - cam.z) / 9));
+      b.sprite.position.set(x, y - 0.42 * (1 - f), z);
+      b.sprite.scale.set(2.4 * s * f, 0.82 * s * f, 1);
     }
   }
 
   // ------------------------------------------------------------ sounds
 
+  private noiseBuf: AudioBuffer | null = null;
+
+  /** A body hit: a dull low thump with a short muffled scuff (no cartoon pitch sweep). Louder with speed. */
   private playBonk(speed: number) {
     const ctx = this.host.audio();
     if (!ctx) return;
     try {
       const t = ctx.currentTime;
+      const k = Math.min(1, Math.abs(speed) / 12);
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(150, t);
-      o.frequency.exponentialRampToValueAtTime(42, t + 0.22);
-      g.gain.setValueAtTime(0.35, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      o.frequency.setValueAtTime(110 + 30 * k, t);
+      o.frequency.exponentialRampToValueAtTime(45, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.16 + 0.22 * k, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
       o.connect(g).connect(ctx.destination);
       o.start(t);
-      o.stop(t + 0.3);
-      // cartoon "boing"
-      const b = ctx.createOscillator();
-      const bg = ctx.createGain();
-      b.type = 'triangle';
-      b.frequency.setValueAtTime(260, t + 0.03);
-      b.frequency.exponentialRampToValueAtTime(620 + Math.min(300, speed * 12), t + 0.18);
-      b.frequency.exponentialRampToValueAtTime(330, t + 0.38);
-      bg.gain.setValueAtTime(0.0001, t);
-      bg.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
-      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
-      b.connect(bg).connect(ctx.destination);
-      b.start(t);
-      b.stop(t + 0.44);
+      o.stop(t + 0.24);
+      if (!this.noiseBuf || this.noiseBuf.sampleRate !== ctx.sampleRate) {
+        const n = Math.floor(ctx.sampleRate * 0.25);
+        this.noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 600 + 900 * k;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.exponentialRampToValueAtTime(0.1 + 0.18 * k, t + 0.004);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.14 + 0.1 * k);
+      src.connect(lp).connect(ng).connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.26);
     } catch {
       // audio unavailable
     }
@@ -1550,6 +1565,13 @@ export class ChaosSystem {
   private inView(x: number, z: number) {
     this._sphere.center.set(x, 1, z);
     return this._frustum.intersectsSphere(this._sphere);
+  }
+
+  /** Build the first police car up front (livery bake, meshes) so the first chase does not hitch. */
+  prewarm() {
+    if (this.cops.length) return;
+    const c = this.makeCop();
+    if (c) this.cops.push(c);
   }
 
   private spawnCop(now: number): boolean {
@@ -1803,9 +1825,14 @@ export class ChaosSystem {
     }
     if (this.state === 'busted' && this.bustHandled) {
       // The quiz closed without an answer (walked away): that counts as failing it.
-      if (paused) this.bustQuizSeen = true;
-      else if (this.bustQuizSeen) this.resolveBusted(false);
-      else if (now - this.bustedAt > 6000) this.resolveBusted(true);
+      // The quiz may first show a "learn this first" lesson (no input pause): that is still the officer
+      // waiting for an answer, and so is the short hand-over from the lesson to the quiz.
+      if (paused || learnBus.current()) {
+        this.bustQuizSeen = true;
+        this.bustPendingAt = now;
+      } else if (this.bustQuizSeen) {
+        if (now - this.bustPendingAt > 700) this.resolveBusted(false);
+      } else if (now - this.bustedAt > 6000) this.resolveBusted(true);
     }
 
     // Drive.

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { GameEngine } from '../game/GameEngine';
 import { GTA_FONT, GtaKey } from './GtaTopLeftMenu';
+import { leftOfPanels } from './hudAvoid';
 
 type Prompt = NonNullable<ReturnType<GameEngine['vehiclePrompt']>>;
 
@@ -40,7 +41,7 @@ export const VehiclePrompt: React.FC<{ engine: GameEngine | null; hidden?: boole
       // Pinned just above the head; the third-person camera keeps that near the screen centre.
       const x = h?.visible ? Math.max(W * 0.3, Math.min(W * 0.7, h.x)) : W / 2;
       const y = h?.visible ? Math.max(120, Math.min(H * 0.6, h.y - 26)) : H * 0.4;
-      el.style.left = `${Math.round(x)}px`;
+      el.style.left = `${Math.round(leftOfPanels(x, el.offsetWidth / 2))}px`;
       el.style.top = `${Math.round(y)}px`;
     };
     tick();

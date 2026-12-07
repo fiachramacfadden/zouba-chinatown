@@ -191,8 +191,9 @@ export class CameraRig {
     if (this.driveMode === 'hood') {
       // On the bonnet, riding the body's pitch and roll.
       const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-      const fwd = v.isBus ? v.halfLen - 0.9 : v.halfLen * 0.5;
-      const hgt = v.isBus ? 2.55 : 1.28;
+      // Looking back from the bonnet would only show your own roof: look back from the boot instead.
+      const fwd = c.lookBehind ? -(v.isBus ? v.halfLen - 0.4 : v.halfLen * 0.92) : v.isBus ? v.halfLen - 0.9 : v.halfLen * 0.5;
+      const hgt = v.isBus ? 2.55 : c.lookBehind ? 1.05 : 1.28;
       this.pos.set(v.x + fx * fwd, v.y + hgt, v.z + fz * fwd);
       const yawL = v.heading + c.offsets.yaw + (c.lookBehind ? Math.PI : 0);
       cam.position.set(this.pos.x + sh.ox * 0.4, this.pos.y + sh.oy * 0.4, this.pos.z + sh.oz * 0.4);

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameEvent, gameEvents } from '../game/gameEvents';
+import { learnBus } from '../learn/bus';
 
 const DISPLAY = "'Impact','Haettenschweiler','Arial Black',sans-serif";
 const OUTLINE: React.CSSProperties = {
@@ -251,8 +252,17 @@ const Banner: React.FC = () => {
         show();
       }
     });
+    // A card that has to be read (e.g. the police stop's "learn this first") takes over from the banner.
+    const offLesson = learnBus.on((l) => {
+      if (!l) return;
+      queue.length = 0;
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      setB(null);
+    });
     return () => {
       off();
+      offLesson();
       if (timer) clearTimeout(timer);
     };
   }, []);
@@ -263,7 +273,7 @@ const Banner: React.FC = () => {
   const score = m ? m[1] : null;
   const rest = m ? m[2] : b.e.sub;
   return (
-    <div className="fixed inset-x-0 top-[30%] z-40 pointer-events-none select-none">
+    <div id="hud-banner" className="fixed inset-x-0 top-[30%] z-40 pointer-events-none select-none">
       <div
         key={`band${b.k}`}
         className="vh-anim absolute inset-x-0 -top-[3vh] -bottom-[3vh]"
@@ -340,7 +350,7 @@ const Notifications: React.FC = () => {
 
   if (!current) return null;
   return (
-    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none">
+    <div id="hud-notify" className="fixed top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none">
       <div
         key={current.id}
         className="vh-anim flex items-center gap-3 w-[400px] px-4 py-3"
@@ -412,7 +422,7 @@ const HeadPrompt: React.FC = () => {
   if (!ev) return null;
   const { e } = ev;
   return (
-    <div ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform' }}>
+    <div id="hud-head-prompt" ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform' }}>
       <div key={ev.k} className="vh-anim" style={{ ...HUD_ZOOM, animation: 'vh-wiggle 520ms ease-out both' }}>
         <div className="vh-anim flex flex-col items-center px-3 py-2" style={{ background: 'rgba(0,0,0,0.75)', borderRadius: 2, animation: 'vh-pulse 1.4s ease-in-out 520ms infinite' }}>
           <div className="flex items-baseline gap-2 leading-none">

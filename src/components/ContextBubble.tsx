@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { GameEngine } from '../game/GameEngine';
 import { GTA_DISPLAY, GTA_FONT, GtaKey, KEY_YELLOW } from './GtaTopLeftMenu';
+import { leftOfPanels } from './hudAvoid';
 
 export type BubbleAnchor = { person: number; h?: number } | { x: number; y: number; z: number };
 
@@ -56,13 +57,13 @@ export const ContextBubble: React.FC<{ engine: GameEngine | null; bubble: Bubble
       const W = window.innerWidth;
       const H = window.innerHeight;
       if (p && p.visible) {
-        const x = Math.max(200, Math.min(W - 200, p.x));
+        const x = leftOfPanels(Math.max(200, Math.min(W - 200, p.x)), el.offsetWidth / 2);
         const y = Math.max(190, Math.min(H - 200, p.y));
         el.style.left = `${x}px`;
         el.style.top = `${y}px`;
         el.dataset.docked = '0';
       } else {
-        el.style.left = `${W / 2}px`;
+        el.style.left = `${leftOfPanels(W / 2, el.offsetWidth / 2)}px`;
         el.style.top = `${Math.round(H * 0.3)}px`;
         el.dataset.docked = '1';
       }

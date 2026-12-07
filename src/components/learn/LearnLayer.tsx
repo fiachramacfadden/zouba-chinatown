@@ -30,6 +30,8 @@ import { ToneHanzi, TonePinyin, ToneMark } from './ToneText';
 const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
 const BG = 'rgba(0,0,0,0.72)';
 const SCAN_MS = 250;
+/** Action prompts the approach tag must never cover or stack under. */
+const PROMPT_IDS = ['vehicle-prompt', 'context-bubble', 'hud-head-prompt'];
 const DWELL_MS = 800;
 
 const CSS = `
@@ -197,13 +199,23 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       }
       const W = window.innerWidth;
       const box = el.getBoundingClientRect();
-      const x = Math.max(box.width / 2 + 10, Math.min(W - box.width / 2 - 10, s.x));
+      let x = Math.max(box.width / 2 + 10, Math.min(W - box.width / 2 - 10, s.x));
       let y = Math.max(box.height + 70, Math.min(window.innerHeight - 140, s.y));
-      // Never on top of the F prompt: sit just under it instead.
-      const vp = document.getElementById('vehicle-prompt') ?? document.getElementById('context-bubble');
-      if (vp) {
+      // Never on top of (or stacked under) an action prompt: the prompt is what you press, the tag is
+      // what it is called. Sit beside the prompt, top edges aligned; under it only if neither side fits.
+      for (const id of PROMPT_IDS) {
+        const vp = document.getElementById(id);
+        if (!vp) continue;
         const r = vp.getBoundingClientRect();
-        if (r.height > 0 && y > r.top - 4 && y - box.height < r.bottom + 4 && Math.abs(x - (r.left + r.width / 2)) < (r.width + box.width) / 2) y = r.bottom + 8 + box.height;
+        const gap = 14;
+        const hits = (cx: number, cy: number) => cy > r.top - gap && cy - box.height < r.bottom + gap && Math.abs(cx - (r.left + r.width / 2)) < (r.width + box.width) / 2 + gap;
+        if (r.height <= 0 || !hits(x, y)) continue;
+        const right = r.right + gap + box.width / 2;
+        const left = r.left - gap - box.width / 2;
+        const top = Math.max(box.height + 70, r.top + box.height);
+        if (right + box.width / 2 < W - 10 && (s.x >= r.left + r.width / 2 || left - box.width / 2 < 10)) [x, y] = [right, top];
+        else if (left - box.width / 2 > 10) [x, y] = [left, top];
+        else y = r.bottom + gap + box.height;
       }
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;

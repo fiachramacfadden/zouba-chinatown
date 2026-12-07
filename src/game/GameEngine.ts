@@ -1829,6 +1829,8 @@ export class GameEngine {
       await world.uploads;
       this.gpuReady = true;
       while (!(this.loadMarks.people && this.loadMarks.cars)) await new Promise((r) => setTimeout(r, 50));
+      // The first police car (livery bake + programs) behind the title, not at the first chase.
+      this.chaos.prewarm();
       // People and cars: their programs gate the title, their textures do not (whatever the start
       // view shows is uploaded by drawing it; the rest follows behind the title).
       (await this.warmPass()).uploads.catch(() => {});
@@ -3246,7 +3248,8 @@ export class GameEngine {
 
   public playSuccessChime() {
     try {
-      const ctx = new AudioContext();
+      const ctx = this.sfxCtx();
+      if (!ctx) return;
       [523.25, 659.25, 783.99].forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -3438,7 +3441,43 @@ export class GameEngine {
     }
     this.setLocoState('idle');
     this.camYawOffset = 0;
-    this.playHorn();
+    this.playDoorShut();
+  }
+
+  /** In and the door pulled shut: a muffled body thud and a short latch click (no horn on every entry). */
+  private playDoorShut() {
+    const ctx = this.sfxCtx();
+    if (!ctx) return;
+    try {
+      const t = ctx.currentTime + 0.01;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(90, t);
+      o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.22, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + 0.2);
+      const n = Math.floor(ctx.sampleRate * 0.05);
+      const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2400;
+      bp.Q.value = 1.2;
+      const ng = ctx.createGain();
+      ng.gain.value = 0.09;
+      src.connect(bp).connect(ng).connect(ctx.destination);
+      src.start(t + 0.015);
+    } catch {
+      // ignore
+    }
   }
 
   private updateEntry(dt: number, now: number) {
@@ -3678,26 +3717,81 @@ export class GameEngine {
     this.cameraInitialized = false;
   }
 
-  public playHorn() {
+  /** The engine's shared AudioContext (one for the whole session: never one per sound). */
+  private sfxCtx(): AudioContext | null {
     try {
-      const ctx = new AudioContext();
-      const now = ctx.currentTime;
-      for (const freq of [392, 494]) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.06, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.29);
-      }
+      if (!this.audioCtx) this.audioCtx = new AudioContext();
+      if (this.audioCtx.state === 'suspended') this.audioCtx.resume().catch(() => undefined);
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  private horn: { stop: () => void; until: number } | null = null;
+
+  /**
+   * Car horn: two detuned reed tones (about 415 / 520 Hz, like a dual electric horn) through a body
+   * resonance, sounding while H is held (or for `ms` when the game honks for you).
+   */
+  public playHorn(ms = 320) {
+    const ctx = this.sfxCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (this.horn) {
+      this.horn.until = Math.max(this.horn.until, performance.now() + ms);
+      return;
+    }
+    try {
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, now);
+      out.gain.exponentialRampToValueAtTime(0.075, now + 0.012);
+      const body = ctx.createBiquadFilter();
+      body.type = 'bandpass';
+      body.frequency.value = 1100;
+      body.Q.value = 0.7;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3200;
+      body.connect(lp).connect(out).connect(ctx.destination);
+      const oscs = [415, 521].map((f, i) => {
+        const o = ctx.createOscillator();
+        o.type = 'square';
+        o.frequency.value = f;
+        o.detune.value = i ? -6 : 4;
+        o.connect(body);
+        o.start(now);
+        return o;
+      });
+      const h = {
+        until: performance.now() + ms,
+        stop: () => {
+          const t = ctx.currentTime;
+          out.gain.cancelScheduledValues(t);
+          out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), t);
+          out.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+          for (const o of oscs) o.stop(t + 0.08);
+        },
+      };
+      this.horn = h;
+      const tick = () => {
+        if (this.horn !== h) return;
+        if (performance.now() >= h.until) {
+          h.stop();
+          this.horn = null;
+        } else setTimeout(tick, 30);
+      };
+      setTimeout(tick, 30);
     } catch {
       // ignore
     }
   }
+
+  /** H released: let go of the horn (a tap still sounds briefly). */
+  private releaseHorn() {
+    if (this.horn) this.horn.until = Math.min(this.horn.until, performance.now() + 60);
+  }
+
 
   /** Is (x, z) inside a civilian car (parked or traffic, not the player's)? */
   private carBodyAt(x: number, z: number, pad: number): boolean {
@@ -3950,7 +4044,8 @@ export class GameEngine {
       return;
     }
     if (code === 'KeyH' && this.activeVehicle) {
-      this.playHorn();
+      // Held: the horn sounds until H is released (key repeat just keeps it going; 6 s at most).
+      this.playHorn(e.repeat ? 250 : 6000);
       return;
     }
     if (code === 'KeyH') {
@@ -4008,6 +4103,7 @@ export class GameEngine {
 
   private handleKeyUp = (e: KeyboardEvent) => {
     this.syncShift(e);
+    if (e.code === 'KeyH') this.releaseHorn();
     this.keys.delete(e.code);
   };
 
@@ -4601,6 +4697,10 @@ export class GameEngine {
 
     let best: LiveSpotInstance | null = null;
     let bestDist = Infinity;
+    // A named local knocked off their feet is not someone to talk to until they are back up.
+    const downSpots = this._downSpots;
+    downSpots.length = 0;
+    for (const p of this.people) if (p.spot && p.knock && this.chaos.isDown(p as unknown as ChaosPerson)) downSpots.push(p.spot);
     for (const inst of this.spots) {
       if (inst.marker) {
         const pulse = 1 + Math.sin(elapsed * 4.0 + inst.position.x) * 0.05;
@@ -4612,7 +4712,7 @@ export class GameEngine {
         inst.position.x - this.playerPos.x,
         inst.position.z - this.playerPos.z
       );
-      if (d <= inst.spot.radius && d < bestDist) {
+      if (d <= inst.spot.radius && d < bestDist && !downSpots.includes(inst)) {
         bestDist = d;
         best = inst;
       }
@@ -4688,12 +4788,15 @@ export class GameEngine {
     progression.bumpedPerson(p.name);
   }
 
+  private _downSpots: LiveSpotInstance[] = [];
+
   private findShakeable(): PersonEntity | null {
     if (this.activeVehicle) return null;
     let best: PersonEntity | null = null;
     let bestD = SHAKE_RANGE;
     for (const p of this.people) {
-      if (p.kind === 'cook') continue;
+      // Not the cook behind the counter, and not someone you just knocked or shoved.
+      if (p.kind === 'cook' || p.knock) continue;
       const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
       if (d < bestD) {
         bestD = d;
@@ -5285,7 +5388,8 @@ export class GameEngine {
     const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
     const out: { i: number; name: string; kind: string; female: boolean; x: number; z: number; d: number; spotId?: string }[] = [];
     this.people.forEach((p, i) => {
-      if (p.kind === 'cook' || !p.obj.visible) return;
+      // Cooks behind stalls, and anyone knocked off their feet (no greeting someone lying in the road).
+      if (p.kind === 'cook' || !p.obj.visible || this.chaos.isDown(p as unknown as ChaosPerson)) return;
       const d = Math.hypot(p.obj.position.x - src.x, p.obj.position.z - src.z);
       if (d < radius) out.push({ i, name: p.name, kind: p.kind, female: p.female, x: p.obj.position.x, z: p.obj.position.z, d, spotId: p.spot?.spot.id });
     });
@@ -5304,6 +5408,8 @@ export class GameEngine {
       spots: this.spots,
       cops: this.chaos ? this.chaos.copGroups() : [],
       people: this.people as { obj: THREE.Object3D; name: string; kind: string; female: boolean }[],
+      /** Knocked down / getting up: not a learning target. */
+      isDown: (p: unknown) => this.chaos.isDown(p as ChaosPerson),
     };
   }
 

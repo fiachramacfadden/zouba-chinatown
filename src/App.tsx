@@ -20,6 +20,7 @@ import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
 import { Bubble, ContextBubble } from './components/ContextBubble';
+import { ControlsHelp } from './components/ControlsHelp';
 import { VehiclePrompt } from './components/VehiclePrompt';
 import { IdleWordCard } from './components/HeadCard';
 import { SHOP_SIGNS } from './game/shophouses';
@@ -1881,7 +1882,8 @@ export default function App() {
     const now = performance.now();
     const actFor = (spotId: string) => availableActs().find((a) => a.spotId === spotId);
     if (t.isDriving) {
-      if (t.speedKmh < 32 && now > shoutNextAtRef.current) {
+      // Not mid-chase: with the police on you, a "shout hello" prompt is noise.
+      if (t.speedKmh < 32 && now > shoutNextAtRef.current && !t.police?.length) {
         const ped = eng.learnPeopleNear(15, 8).find((q) => q.d > 2 && coolLeft(`person:${q.name}`) === 0);
         if (ped) {
           const g = () => shoutRef.current(ped.i, ped.name);
@@ -2055,7 +2057,7 @@ export default function App() {
         <>
         {/* CONTEXT PROMPT: pinned over whoever / whatever you can act on right now */}
         {ctx && <ContextBubble key={ctx.bubble.id} engine={engineRef.current} bubble={ctx.bubble} />}
-        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen)} />
+        <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen || lessonOpen)} />
         {progressionMode === 'speak-unlock' && !unlocked.zou && !quiz && !phoneOpen && (
           <IdleWordCard hanzi="走" pinyin="zǒu" english={VOCAB_MAP.zou.english} onListen={() => playMandarinPronunciation('走', 'zǒu')} onSpeak={() => handleBlockedRef.current('walk', true)} />
         )}
@@ -2174,6 +2176,7 @@ export default function App() {
       <ViceHud />
       <BadgesPanel />
       <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen)} />
+      <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen)} />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME
