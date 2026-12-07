@@ -18,6 +18,8 @@ import { canSpeakTest } from '../../learn/gate';
 import { isTaught } from '../../learn/taught';
 import { Keycap, ToneOverlay } from '../HeadCard';
 import { ToneHanzi, TonePinyin, ToneMark } from './ToneText';
+import { lessons } from '../../lessons/runner';
+import { lessonStore } from '../../lessons/store';
 
 /*
  * The learning layer: everything you can learn from the world, on your terms.
@@ -107,6 +109,11 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
   const lessonRef = useRef(lesson);
   lessonRef.current = lesson;
   const nudgeAt = useRef(0);
+  // Labels are opt-in and in context: when you stop and look, while you hold Q ("look"), or when the
+  // thing is part of your current lesson task. Never while driving (the scanner returns nothing).
+  const lookRef = useRef({ held: false, at: 0 });
+  const rawRef = useRef<ScanTarget | null>(null);
+  const moveRef = useRef({ x: 0, z: 0, at: 0 });
 
   useEffect(() => phrasebook.subscribe(() => force((n) => n + 1)) as unknown as () => void, []);
   useEffect(() => learnBus.on(setLesson) as unknown as () => void, []);
@@ -138,7 +145,16 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       if (!sc) return;
       const t = tel();
       const off = blockedRef.current || !phrasebook.settings.hints || t.isSitting;
-      const next = off ? null : sc.scan({ driving: t.isDriving, speedKmh: t.speedKmh });
+      const raw = off ? null : sc.scan({ driving: t.isDriving, speedKmh: t.speedKmh });
+      rawRef.current = raw;
+      const nowMs = performance.now();
+      const mv = moveRef.current;
+      if (Math.hypot(t.x - mv.x, t.z - mv.z) > 0.5) Object.assign(mv, { x: t.x, z: t.z, at: nowMs });
+      const look = lookRef.current.held && nowMs - lookRef.current.at > 200;
+      const still = nowMs - mv.at > 900;
+      const task = Boolean(raw && lessons.hud.sheet.length && raw.subject.phraseIds.some((id) => lessons.hud.sheet.includes(id)));
+      const mode = lessonStore.settings.labels;
+      const next = raw && (look || task || mode === 'always' || (mode === 'stop' && still)) ? raw : null;
       const prev = targetRef.current;
       targetRef.current = next;
       if (next?.cand.key !== prev?.cand.key || next?.isNear !== prev?.isNear) setTarget(next);
@@ -167,7 +183,7 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       }
       if (cardRef.current && blockedRef.current) closeCard();
       // Gentle review nudge: at most every 4 minutes, only on foot and with 3+ words due.
-      if (!blockedRef.current && !t.isDriving && !cardRef.current && !reviewRef.current && now - nudgeAt.current > 240000 && phrasebook.dueCount() >= 3) {
+      if (!blockedRef.current && !t.isDriving && !cardRef.current && !reviewRef.current && now - nudgeAt.current > 600000 && phrasebook.dueCount() >= 3) {
         nudgeAt.current = now;
         setNudge(now);
       }
@@ -367,8 +383,9 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
         return;
       }
       if (e.code === 'KeyQ' && !e.repeat) {
+        // Tap Q: open the card for what you are looking at. Hold Q: "look" (labels while held).
         if (c) closeCard();
-        else if (targetRef.current) openCard(targetRef.current.subject);
+        else lookRef.current = { held: true, at: performance.now() };
         return;
       }
       if (e.code === 'KeyJ' && !e.repeat) {
@@ -385,6 +402,12 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === 'KeyT') endSay();
+      if (e.code === 'KeyQ' && lookRef.current.held) {
+        const tap = performance.now() - lookRef.current.at < 260;
+        lookRef.current = { held: false, at: 0 };
+        const t = targetRef.current ?? rawRef.current;
+        if (tap && t && !blockedRef.current && !cardRef.current) openCard(t.subject);
+      }
     };
     keysRef.current = { down, up };
   }
@@ -427,6 +450,11 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       },
       card: () => (cardRef.current ? { hz: cardRef.current.phrase.hz, kind: cardRef.current.kind } : null),
       close: () => closeCard(),
+      /** Hold-to-look (as if Q were held): look(true) / look(false). */
+      look: (on = true) => {
+        lookRef.current = on ? { held: true, at: performance.now() - 1000 } : { held: false, at: 0 };
+        return on;
+      },
       review: () => startReview(),
       reviewState: () => (reviewRef.current ? { id: reviewRef.current.q.id, kind: reviewRef.current.q.kind, correct: reviewRef.current.q.correct } : null),
       answer: (i: number) => answerReview(i),
@@ -474,11 +502,21 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
   });
 
+  // Recall first: for a word you were already taught, the tag shows the meaning and asks you to
+  // think of the Chinese for a moment before revealing it (a retrieval, not just another look).
+  const [revealKey, setRevealKey] = useState<string | null>(null);
+  const tKey = target ? `${target.cand.key}-${target.isNear ? 'n' : 'f'}` : null;
+  useEffect(() => {
+    if (!tKey) return;
+    const t = setTimeout(() => setRevealKey(tKey), 1500);
+    return () => clearTimeout(t);
+  }, [tKey]);
   const hideTag = blocked || !target || !!card || !!review;
   const s = target?.subject;
   const near = !!target?.isNear;
   const fresh = labelSeen && labelSeen.key === target?.cand.key ? labelSeen.fresh : [];
   const driving = tel().isDriving;
+  const recall = Boolean(s && near && !driving && s.phraseIds.length && s.phraseIds.every((id) => phrasebook.word(id)) && revealKey !== tKey);
 
   return (
     <>
@@ -497,6 +535,13 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
           {near ? (
             <div style={{ background: BG, borderRadius: 8, padding: driving ? '6px 10px' : '8px 12px 7px', minWidth: 120, maxWidth: 280 }}>
               <div className="text-[10.5px] leading-tight text-white/55 truncate">{leadFor(s)}</div>
+              {recall ? (
+                <div data-recall="1" className="mt-0.5">
+                  <div className="text-[13px] text-white/90">{s.phrase.en}</div>
+                  <div className="text-[11px] leading-tight mt-0.5" style={{ color: '#7fd1a8' }}>You know this one. Say it in your head…</div>
+                </div>
+              ) : (
+              <>
               <div className="flex items-center gap-2 mt-0.5">
                 <ToneHanzi hz={s.phrase.hz} py={s.phrase.py} className="font-semibold" style={{ fontSize: driving ? 19 : 23, lineHeight: 1.15 }} />
                 <button
@@ -511,6 +556,8 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
               </div>
               <TonePinyin py={s.phrase.py} className="block text-[12px] leading-tight" />
               <div className="text-[11.5px] leading-tight text-white/80 mt-0.5 truncate">{s.phrase.en}</div>
+              </>
+              )}
               {!driving && (
                 <div className="flex items-center justify-between gap-3 mt-1.5 text-[10.5px] text-white/45">
                   <span style={{ color: fresh.length ? '#ffd23f' : undefined }}>{fresh.length ? `New word · +$${2 * fresh.length}` : s.kicker.split(' · ')[0]}</span>

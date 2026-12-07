@@ -29,7 +29,9 @@ import { TitleScreen } from './components/TitleScreen';
 import { Bubble, ContextBubble } from './components/ContextBubble';
 import { ControlsHelp } from './components/ControlsHelp';
 import { VehiclePrompt } from './components/VehiclePrompt';
-import { IdleWordCard } from './components/HeadCard';
+import { LessonsLayer } from './components/lessons/LessonsLayer';
+import { lessons } from './lessons/runner';
+import { TEACHER } from './lessons/teacher';
 import { SHOP_SIGNS } from './game/shophouses';
 import { SHOPS } from './game/shopfrontArt';
 import {
@@ -80,6 +82,13 @@ const SMS = [
   { from: '朋友 Friend', text: '我在宝塔街，你来吗？', dest: 'pagoda', hint: "wǒ zài Bǎotǎ Jiē: I'm on Pagoda Street, coming?" },
   { from: '老板 Boss', text: '去肉干店买肉干！', dest: 'bakkwa', hint: 'qù ròugān diàn: go to the bak kwa shop and buy some!' },
 ];
+
+/**
+ * Random texts used to arrive on a timer, often with words nobody had taught yet. Texts now come
+ * from the lesson course as errands (src/lessons/errands.ts) once their words are taught; the old
+ * ones stay reachable for tests (__prog.sms()).
+ */
+const SMS_AUTO = false;
 
 const PASSENGERS = ['An auntie', 'A schoolboy', 'An uncle', 'A tourist', 'A grandma'];
 
@@ -403,9 +412,11 @@ export default function App() {
   useEffect(() => learnBus.on((l) => setLessonOpen(Boolean(l))) as unknown as () => void, []);
 
   const has = (id: string) => progression.hasBadge(id);
-  const busy = () => Boolean(quiz || activeInteraction || learnBus.current() || missions.modal || orders.modal);
+  const busy = () => Boolean(quiz || activeInteraction || learnBus.current() || missions.modal || orders.modal || lessons.modal);
   const missionVersion = useSyncExternalStore((f) => missions.subscribe(f) as unknown as () => void, () => missions.version);
   const orderVersion = useSyncExternalStore((f) => orders.subscribe(f) as unknown as () => void, () => orders.version);
+  // The lesson course (src/lessons): re-render when a lesson card opens, closes or moves on.
+  const lessonsVersion = useSyncExternalStore((f) => lessons.subscribe(f) as unknown as () => void, () => lessons.version);
 
   /** A word was learned (or first passed in context): MISSION PASSED banner, chime, XP. */
   const learnedRef = useRef<(vocabId: string) => void>(() => {});
@@ -862,6 +873,12 @@ export default function App() {
       return;
     }
     if (busy()) return;
+    if (spot.id === TEACHER.spot) {
+      // 黄老师: a lesson about what you are doing (in person), or a word if one is under way.
+      const r = lessons.act ? 'busy' : lessons.startNow();
+      if (r === 'busy') showSubtitle(`${TEACHER.cn}: "Finish what you are doing first. I will wait."`, lessons.act ? `${lessons.act.cn} · ${lessons.act.title}` : undefined);
+      return;
+    }
     if ((spot.kind === 'stall' || spot.kind === 'seat') && coolLeft(`spot:${spot.id}`) > 0) {
       gameEvents.emit({ type: 'taunt', speaker: short(spot.name), ...STALL_REFUSE });
       showSubtitle(`${short(spot.name)} won't serve you.`, `Come back in ${coolLeft(`spot:${spot.id}`)}s.`);
@@ -934,10 +951,8 @@ export default function App() {
     } catch {
       hanziRef.current = null;
     }
-    // Fast first unlock: open the 走 teaching card right away.
-    const bootTeach = setTimeout(() => handleBlockedRef.current('walk'), 1500);
+    // No boot 走 card: the teacher's opening (src/lessons) teaches 走 once, then gets out of the way.
     return () => {
-      clearTimeout(bootTeach);
       hanziRef.current?.dispose();
       hanziRef.current = null;
       liveRef.current?.stop();
@@ -990,7 +1005,8 @@ export default function App() {
         markWord('zou', 'taught');
         setUnlocked((u) => ({ ...u, zou: true }));
         if (progression.awardBadge('zou')) {
-          gameEvents.emit({ type: 'notify', title: '走 zǒu · walk', body: "That's what you're doing. 走吧 zǒu ba = let's go! (the name of this game). Hold Shift to run.", hanzi: '走' });
+          // The teacher's opening card already taught 走 and 走吧; only a returning player gets this toast.
+          if (lessons.act?.id !== 'first-steps') gameEvents.emit({ type: 'notify', title: '走 zǒu · walk', body: "That's what you're doing. 走吧 zǒu ba = let's go! (the name of this game). Hold Shift to run.", hanzi: '走' });
           progression.addXp(10);
         }
       }
@@ -1010,12 +1026,53 @@ export default function App() {
     if (!engine) return;
     // Any card or quiz freezes movement (and clears held keys, so Shift can't get stuck). The 走
     // invitation and the lesson card do not: you can always just walk off.
-    engine.setInputPaused(Boolean(quiz || missions.modal || orders.modal || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
+    engine.setInputPaused(Boolean(quiz || missions.modal || orders.modal || lessons.modal || (activeInteraction && !activeInteraction.entityId.startsWith('unlock-'))));
     const mnpc = missions.modal && missions.active?.startSpot.startsWith('npc-') && !telRef.current.isDriving ? missions.active.startSpot : null;
+    const lnpc = lessons.engaged && !telRef.current.isDriving ? lessons.engaged : null;
     if (activeInteraction?.kind === 'npc') engine.engageWith(activeInteraction.entityId);
     else if (mnpc) engine.engageWith(mnpc);
+    else if (lnpc) engine.engageWith(lnpc);
     else if (!quiz) engine.disengage();
-  }, [activeInteraction, quiz, missionVersion, orderVersion]);
+  }, [activeInteraction, quiz, missionVersion, orderVersion, lessonsVersion]);
+
+  // ---------------------------------------------------------------- the lesson course (src/lessons)
+  // 黄老师's lessons, the walking tour and errands. Every ask goes through openQuiz (the quiz gate).
+  const lessonBusyRef = useRef<() => boolean>(() => false);
+  lessonBusyRef.current = () => Boolean(quiz || activeInteraction || learnBus.current() || missions.modal || orders.modal || phoneOpen);
+  useEffect(() => {
+    lessons.setHost({
+      tel: () => {
+        const t = telRef.current;
+        return { x: t.x, z: t.z, speedKmh: t.speedKmh, isDriving: t.isDriving };
+      },
+      spotXZ: (id) => engineRef.current?.spotXZ(id) ?? null,
+      gate: (q, present) => missionGateRef.current(q, present),
+      play: (hz, py) => void playMandarinPronunciation(hz, py)?.catch?.(() => undefined),
+      chime: () => engineRef.current?.playSuccessChime(),
+      missionCompleted: (id) => missions.completed(id),
+      missionRunning: () => Boolean(missions.active),
+      ensureBadges: (ids) => ids.forEach((id) => progression.hasBadge(id) || progression.awardBadge(id)),
+      reward: (cash, label, xp) => {
+        progression.reward(cash, label);
+        progression.addXp(xp);
+      },
+      engage: () => undefined,
+      busy: () => lessonBusyRef.current(),
+      near: (r) => {
+        const e = engineRef.current;
+        const t = telRef.current;
+        if (!e) return [];
+        const out: { id: string; d: number }[] = [];
+        for (const sp of CHINATOWN_SPOTS) {
+          const p = e.spotXZ(sp.id);
+          const d = p ? Math.hypot(p.x - t.x, p.z - t.z) : Infinity;
+          if (d < r) out.push({ id: sp.id, d });
+        }
+        return out.sort((a, b) => a.d - b.d);
+      },
+      stars: () => progression.stars,
+    });
+  }, []);
 
 
   // ---------------------------------------------------------------- side missions (src/missions)
@@ -1163,6 +1220,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
+  // 走 learned through the teacher's opening (or any other path): the world opens up the same way.
+  useEffect(() => {
+    if (!unlocked.zou && has('zou')) setUnlocked((u) => ({ ...u, zou: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progression.badges.length]);
   // A mission unlocks as the story goes: announce it once, with its marker on the map.
   useEffect(() => {
     if (!unlocked.zou) return;
@@ -1205,6 +1267,14 @@ export default function App() {
   useEffect(() => {
     (window as any).__prog = {
       progression,
+      /** The lesson course (src/lessons): see window.__lessons in LessonsLayer. */
+      get lessons() {
+        return (window as any).__lessons;
+      },
+      /** World labels (src/components/learn): target(), look(on). */
+      get labels() {
+        return (window as any).__learn;
+      },
       /** Simulate saying the word on the open teaching card correctly. */
       say: (vocabId?: string) => {
         const inter = devRef.current.activeInteraction;
@@ -1274,6 +1344,12 @@ export default function App() {
         if (!e || !p) return 'no spot ' + id;
         const g = localXZToGps(p.x + d, p.z);
         e.teleportToGps(g.lat, g.lng);
+        return 'ok';
+      },
+      /** Teleport to a point in the local frame (lesson task targets: __prog.lessons.target()). */
+      tpXZ: (x: number, z: number) => {
+        const g = localXZToGps(x, z);
+        engineRef.current?.teleportToGps(g.lat, g.lng);
         return 'ok';
       },
       /** Get into the nearest parked car. */
@@ -1606,7 +1682,7 @@ export default function App() {
         // Ignoring an optional text costs nothing: the friend just gives up.
         gameEvents.emit({ type: 'taunt', speaker: sms.m.from, text: '算了，不等你了！', english: "Forget it, I'm not waiting any more!" });
       }
-    } else if (has('qu') && !t.isDriving && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
+    } else if (SMS_AUTO && has('qu') && !t.isDriving && !busy() && !missions.active && !fareRef.current && now > nextSmsAtRef.current) {
       // Never arrives while driving: reading hanzi is a stop-and-look moment.
       nextSmsAtRef.current = now + 30000;
       sendSmsRef.current();
@@ -1636,6 +1712,9 @@ export default function App() {
     } else if (mo && !live) {
       text = mo.text;
       hl = mo.hl;
+    } else if (lessons.hud.objective && !live) {
+      text = lessons.hud.objective.text;
+      hl = lessons.hud.objective.hl;
     } else if (live) {
       const d = Math.round(Math.hypot(live.x - t.x, live.z - t.z) / 10) * 10;
       text = `Fare: drive to ${live.dest.name} · ${live.dest.hanzi} (${d} m)`;
@@ -2271,6 +2350,11 @@ export default function App() {
             r = () => menuRef.current(n.id);
             b.lines.push({ key: 'R', verb: menuTaughtRef.current ? 'Order from the menu' : 'Read the menu', hanzi: '菜单', onClick: r });
           }
+        } else if (n.kind === 'npc' && n.id === TEACHER.spot) {
+          b.title = `${TEACHER.cn} · ${TEACHER.name}`;
+          b.accent = '#7fd1a8';
+          const f = lessons.lessonForNow();
+          b.lines.push(lessons.act ? { key: 'E', verb: 'Talk to', hanzi: TEACHER.cn, onClick: open } : { key: 'E', verb: 'Lesson', hanzi: f?.lesson.cn ?? '上课', rest: f ? `· ${f.lesson.title}` : '', onClick: open });
         } else if (n.kind === 'npc') {
           b.title = who;
           const learn = !has('nihao') ? '你好' : act?.hanzi;
@@ -2392,6 +2476,9 @@ export default function App() {
     // Side missions: yellow diamonds at each start; while one runs, its target with the place name.
     const mt = missions.hud.objective?.target;
     if (mt) mapBlips.push({ x: mt.x, z: mt.z, label: mt.caption.slice(0, 1), color: KEY_YELLOW, big: true, caption: mt.caption });
+    // A lesson, tour stop or errand: where to go next.
+    const lt = !mt ? lessons.hud.objective?.target : null;
+    if (lt) mapBlips.push({ x: lt.x, z: lt.z, label: lt.caption.slice(0, 1), color: '#7fd1a8', big: true, caption: lt.caption });
     if (fare) mapBlips[0].caption = fare.dest.hanzi.replace(/^去/, '');
     if (!missions.active)
       for (const m of missionMarkers()) mapBlips.push({ x: m.x, z: m.z, label: m.glyph, color: m.done ? '#a3a3a3' : KEY_YELLOW, diamond: true });
@@ -2399,7 +2486,7 @@ export default function App() {
       const p = a.at();
       if (p) mapBlips.push({ x: p.x, z: p.z, label: a.hanzi.slice(0, 1), color: '#ff5fa2' });
     }
-    if (!fare && !mt && mapBlips.length) {
+    if (!fare && !mt && !lt && mapBlips.length) {
       let bi = 0;
       let bd = Infinity;
       mapBlips.forEach((b, i) => {
@@ -2445,9 +2532,6 @@ export default function App() {
         {/* CONTEXT PROMPT: pinned over whoever / whatever you can act on right now */}
         {ctx && <ContextBubble key={ctx.bubble.id} engine={engineRef.current} bubble={ctx.bubble} />}
         <VehiclePrompt engine={engineRef.current} hidden={Boolean(quiz || phoneOpen || lessonOpen || missions.modal || orders.modal)} />
-        {progressionMode === 'speak-unlock' && !unlocked.zou && !quiz && !phoneOpen && (
-          <IdleWordCard hanzi="走" pinyin="zǒu" english={VOCAB_MAP.zou.english} onListen={() => playMandarinPronunciation('走', 'zǒu')} onSpeak={() => handleBlockedRef.current('walk', true)} />
-        )}
         {dirCall && (
           <div
             key={dirCall.key}
@@ -2474,7 +2558,7 @@ export default function App() {
           className="fixed left-4 z-20 max-w-xs space-y-2 pointer-events-auto"
           style={{ top: 'calc((12px + 104px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number }}
         >
-          {telemetry.nearest && !telemetry.isDriving ? null : showBootHint ? (
+          {telemetry.nearest && !telemetry.isDriving ? null : showBootHint && !lessons.view ? (
             <div
               className="px-3.5 py-2.5 text-[13px] text-white leading-relaxed"
               style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
@@ -2562,9 +2646,17 @@ export default function App() {
       </div>
       <ViceHud />
       <BadgesPanel />
-      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal)} />
-      <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal)} />
-      <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal)} />
+      <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
+      <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
+      <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal || lessons.modal)} />
+      <LessonsLayer
+        engine={engineRef.current}
+        tel={() => telRef.current}
+        blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal)}
+        ready={Boolean(telemetry.tilesLoaded && (window as unknown as { __zbTitleGone?: boolean }).__zbTitleGone)}
+        zouKnown={Boolean(progression.hasBadge('zou') && !lessons.act)}
+        missionIds={() => missions.available((id) => progression.hasBadge(id)).map((m) => m.id)}
+      />
       <OrderLayer cash={() => cashRef.current} />
 
       {/* =================================================================

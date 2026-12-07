@@ -384,6 +384,20 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     vocabIds: ['nihao', 'zainali'],
     persona: 'A friendly tourist with a paper map who has got turned around near Smith Street and wants the Buddha Tooth Relic Temple.',
   },
+  {
+    // The player's Mandarin teacher (src/lessons): Mdm Ng, 黄老师, at a Maxwell table by the kopi stall.
+    id: 'npc-teacher-ng',
+    kind: 'npc',
+    name: 'Mdm Ng (Mandarin teacher)',
+    cnName: '黄老师',
+    ...maxwellLocalToGps(-3.2, 12.4),
+    heading: -2.4,
+    isFemaleNpc: true,
+    outfitIndex: 1,
+    radius: 4,
+    vocabIds: ['nihao', 'laoshi'],
+    persona: 'Retired primary-school Chinese teacher, early sixties, kopi-o kosong at Maxwell most mornings; warm, unhurried, dry humour; tutors anyone who asks.',
+  },
 ];
 
 export interface FastTravelDestination {

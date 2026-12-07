@@ -101,6 +101,67 @@ import('node:fs').then(() => undefined);
   console.log(`ordering lines checked ${n} (${items.length} menu items)`);
 }
 
+// The lesson course (src/lessons): every line someone says, every option, every tour story,
+// errand text, overheard conversation and radio segment: one valid syllable per character.
+{
+  const { LESSONS, lessonLines, lessonAsks } = await import('../src/lessons/content');
+  const { TOUR, TOUR_END } = await import('../src/lessons/tour');
+  const { ERRANDS } = await import('../src/lessons/errands');
+  const { OVERHEARD, RADIO } = await import('../src/lessons/listening');
+  const { REVIEW_MOMENTS } = await import('../src/lessons/review');
+  const { STORIES } = await import('../src/lessons/stories');
+  type Ln = { hz: string; py: string };
+  const lines: [string, Ln][] = [];
+  const opts = (where: string, qs: { options: { hanzi: string; pinyin: string }[]; line?: Ln; replies?: Record<number, Ln> }[]) => {
+    for (const q of qs) {
+      for (const o of q.options) if (/\p{Script=Han}/u.test(o.hanzi)) lines.push([`${where} option`, { hz: o.hanzi, py: o.pinyin }]);
+      if (q.line) lines.push([`${where} ask line`, q.line]);
+      for (const r of Object.values(q.replies ?? {})) lines.push([`${where} reply`, r]);
+    }
+  };
+  for (const l of LESSONS) {
+    lessonLines(l).forEach((x) => lines.push([`lesson ${l.id}`, x]));
+    opts(`lesson ${l.id}`, lessonAsks(l));
+    for (const [hz, py] of l.focus.examples ?? []) lines.push([`lesson ${l.id} focus`, { hz, py }]);
+    for (const id of [...l.teach.flat(), ...(l.focus.words ?? []), ...(l.reuse ?? [])]) if (!LEX[id]) bad(`lesson ${l.id}`, `word "${id}" not in the lexicon`);
+  }
+  for (const st of TOUR.stops) {
+    st.story.forEach((x) => lines.push([`tour ${st.id}`, x]));
+    lines.push([`tour ${st.id} name`, { hz: st.cn, py: st.py }]);
+    opts(`tour ${st.id}`, [st.ask()]);
+    for (const id of st.teach) if (!LEX[id]) bad(`tour ${st.id}`, `word "${id}" not in the lexicon`);
+  }
+  lines.push(['tour end', TOUR_END.line]);
+  const beatLines = (t: import('../src/lessons/types').Task, w: string) => {
+    if (t.kind !== 'talk') return;
+    for (const b of t.beats) if ('line' in b) lines.push([w, b.line]);
+    opts(w, t.beats.flatMap((b) => ('ask' in b ? [b.ask()] : [])));
+  };
+  for (const e of ERRANDS) {
+    lines.push([`errand ${e.id}`, e.msg], [`errand ${e.id} done`, e.done]);
+    beatLines(e.task, `errand ${e.id}`);
+    if (e.then) beatLines(e.then, `errand ${e.id}`);
+    for (const id of [...e.uses, ...(e.teach ?? [])]) if (!LEX[id]) bad(`errand ${e.id}`, `word "${id}" not in the lexicon`);
+  }
+  for (const st of STORIES) lines.push([`story ${st.id} title`, { hz: st.cn, py: st.py }]);
+  for (const seg of [...OVERHEARD, ...RADIO, ...STORIES]) {
+    seg.lines.forEach((x) => lines.push([`listening ${seg.id}`, x]));
+    for (const id of seg.uses) if (!LEX[id]) bad(`listening ${seg.id}`, `word "${id}" not in the lexicon`);
+  }
+  for (const m of REVIEW_MOMENTS) {
+    m.lines.forEach((x) => lines.push([`review ${m.id}`, x]));
+    opts(`review ${m.id}`, m.asks());
+  }
+  // Latin words inside a Mandarin line ("Smith") are allowed on both sides.
+  for (const [w, x] of lines) {
+    const latin = x.hz.match(/[A-Za-z]+/g) ?? [];
+    let py = x.py;
+    for (const word of latin) py = py.replace(new RegExp(`\\b${word}\\b`), '');
+    checkLine(`${w} "${x.hz}"`, x.hz.replace(/[A-Za-z]+/g, ''), py, false);
+  }
+  console.log(`course lines checked ${lines.length}`);
+}
+
 const byCat: Record<string, number> = {};
 LEXICON.forEach((e) => (byCat[e.cat] = (byCat[e.cat] ?? 0) + 1));
 const chars = new Set(LEXICON.flatMap((e) => hanOf(e.hz)));

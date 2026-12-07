@@ -2,6 +2,7 @@
 // parts (semantic radical + sound component where the decomposition is standard; "sound loan"
 // where the character is used only for its sound in a foreign name). Readings are checked against
 // the lexicon by scripts/validate-lexicon.ts.
+import { LESSON_CHARS } from '../lessons/words';
 
 export interface CharInfo {
   /** readings, '/'-separated, first = the usual one */
@@ -494,5 +495,8 @@ const C: Record<string, [string, string, string]> = {
   光: ['guāng', 'light; bright', 'Fire 火 above a kneeling person: someone carrying a torch.'],
   临: ['lín', 'arrive; be near', 'A person bending over to look down: to come close. 光临 "your light arrives", a polite welcome.'],
 };
+
+// The lesson course's new characters (src/lessons/words.ts); existing notes win.
+for (const [k, v] of Object.entries(LESSON_CHARS)) C[k] ??= v;
 
 export const CHARS: Record<string, CharInfo> = Object.fromEntries(Object.entries(C).map(([k, [py, m, parts]]) => [k, { py, m, parts }]));

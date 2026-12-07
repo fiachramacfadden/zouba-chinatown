@@ -12,7 +12,7 @@ import { ambientAudio } from '../game/ambientAudio';
 type Tip = { hanzi: string; pinyin: string; english: string };
 
 const TIPS: Tip[] = [
-  { hanzi: '走', pinyin: 'zǒu', english: "walk. Just start walking: that's the word." },
+  { hanzi: '走', pinyin: 'zǒu', english: 'walk; go. Your teacher, 黄老师, teaches it in the first minute.' },
   { hanzi: '说', pinyin: 'shuō', english: 'speak. Saying words aloud is optional: hold T on a word card to try.' },
   { hanzi: '握手', pinyin: 'wòshǒu', english: 'shake hands. Press H next to someone.' },
   { hanzi: '徽章', pinyin: 'huīzhāng', english: 'badges. Press B to see every word you have earned.' },
@@ -113,6 +113,11 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
       return 'skipped';
     };
   }, [onStart]);
+
+  // The lesson layer starts the teacher's opening only once the title is gone.
+  useEffect(() => {
+    if (phase === 'gone') (window as any).__zbTitleGone = true;
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;
