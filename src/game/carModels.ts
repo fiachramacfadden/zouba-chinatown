@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   TA, TB, bake, linearT, bodyMaterial, loftGeometry, makeLayer, makeShape, ormStyle, uOfZ,
-  type BakedTextures, type BodyShape, type BodySpec, type Layer, type Orm, type Region,
+  type BakeInput, type BakedTextures, type BodyShape, type BodySpec, type Layer, type Orm, type Region,
 } from './carBody';
 
 export type ModelStyle = 'prius' | 'sedan' | 'suv' | 'premium' | 'hatch' | 'mpv' | 'van' | 'cab';
@@ -365,7 +365,7 @@ const GLAZING: Record<ModelStyle, Glazing> = {
 
 // ---------------------------------------------------------------- regions
 
-function regionFn(style: ModelStyle, shape: BodyShape) {
+export function regionFn(style: ModelStyle, shape: BodyShape) {
   const G = GLAZING[style];
   const archGap = (z: number, y: number) => {
     // inner lip of the wheel arch: a dark band just inside the arch edge
@@ -1763,9 +1763,16 @@ export function getTextures(style: ModelStyle, livery: ModelLivery): BakedTextur
   const c: LayerCtx = { style, livery, shape, A: shape.beltS };
   const layers = [aoLayer(c), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : style === 'van' || style === 'cab' ? boxFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
   const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'police';
-  t = bake({ shape, width: big ? 2048 : 1536, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM });
+  const inp = { shape, width: big ? 2048 : 1536, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM };
+  t = asyncBaker?.(style, inp) ?? bake(inp);
   texSets.set(key, t);
   return t;
+}
+
+/** Off-thread baking (carBakePool.ts registers it on the main thread; workers never do). */
+let asyncBaker: ((style: ModelStyle, inp: BakeInput) => BakedTextures | null) | null = null;
+export function setAsyncBaker(f: typeof asyncBaker) {
+  asyncBaker = f;
 }
 
 // ---------------------------------------------------------------- trim, interior, parts

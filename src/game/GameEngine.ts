@@ -41,6 +41,7 @@ import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect
 import type { Attire } from './maxwellHall';
 import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
+import { carBakesSettled } from './carBakePool';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -534,6 +535,7 @@ export class GameEngine {
   }
   /** Pixel-ratio cap for the current tier; adaptive resolution scales below it. */
   private basePixelRatio = 1;
+  private resizeObs: ResizeObserver | null = null;
   private lastShadowX = NaN;
   private lastShadowZ = NaN;
   /** Adaptive graphics quality (F8 / ?gfx= / auto). */
@@ -682,6 +684,15 @@ export class GameEngine {
     this.city.readyPromise.then(() => this.markLoaded('world')).catch(() => this.markLoaded('world'));
 
     window.addEventListener('resize', this.handleResize);
+    // The container can get its size after the engine starts (layout still settling, no window
+    // resize event): follow the element itself too.
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObs = new ResizeObserver(() => {
+        const r = this.renderer.getSize(new THREE.Vector2());
+        if (r.x !== container.clientWidth || r.y !== container.clientHeight) this.handleResize();
+      });
+      this.resizeObs.observe(container);
+    }
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.clearKeys);
@@ -698,7 +709,8 @@ export class GameEngine {
 
   private async initGoogleTiles() {
     try {
-      const cfg = await fetch('/api/maps-config').then((r) => r.json());
+      const early = (window as any).__zbMapsCfg as Promise<any> | undefined;
+      const cfg = await (early ?? Promise.reject()).catch(() => fetch('/api/maps-config').then((r) => r.json()));
       if (!cfg?.mapsApiKey) {
         console.warn('No Maps key: skipping Google 3D Tiles');
         this.markLoaded('tiles');
@@ -719,6 +731,22 @@ export class GameEngine {
       // half as many nodes (~4200 -> ~2000), halving tiles.update() CPU.
       tiles.errorTarget = TIER_SETTINGS[this.quality.tier].tilesErrorTarget;
       (tiles as any).loadSiblings = false;
+      // Until the people and car models (on the same critical path) have downloaded, the tiles
+      // download 6 at a time instead of 25, so on a slow connection they share the bandwidth
+      // instead of starving them. loadHumanAndVehicleAssets() lifts the cap.
+      const dq = (tiles as any).downloadQueue;
+      if (dq && !this.modelsFetched) {
+        this.tileJobsFull = dq.maxJobsPerOrigin ?? 25;
+        dq.maxJobsPerOrigin = Math.min(6, this.tileJobsFull);
+      }
+      // A tile whose whole volume the clip mask discards is never drawn: count it as out of view, so
+      // neither it nor its children (which lie inside it) are ever downloaded or parsed: about one
+      // tile request in seven around the start street is such a cleared-ground or replaced-block tile.
+      const baseViewError = (tiles as any).calculateTileViewError.bind(tiles);
+      (tiles as any).calculateTileViewError = (tile: any, target: any) => {
+        baseViewError(tile, target);
+        if (target.inView && this.tileVolumeClipped(tile)) target.inView = false;
+      };
       // Tiles are re-traversed only every other frame (see animate); keep loaded-but-offscreen tiles
       // displayable so turning the camera between traversals never shows holes.
       tiles.displayActiveTiles = true;
@@ -762,31 +790,18 @@ export class GameEngine {
   }
 
   /**
-   * Hide tile meshes that the clip mask discards entirely.
-   *
-   * Per mask version a clip-height map is built: for every texel, the height below which the
-   * patchTileMaterial rule discards a fragment there, then min-filtered over the 3x3 neighbourhood
-   * (the mask is sampled with linear filtering). A fragment at height h over a texel is certainly
-   * discarded when h is under that value.
-   *  1. Cheap test: the mesh's world AABB top is under the clip height of every texel it covers.
-   *  2. Otherwise, for meshes inside the mask that are not huge low-detail tiles, a triangle test
-   *     (a time-budgeted queue): every vertex, edge midpoint and centroid of every triangle (more
-   *     points on long triangles) is under the clip height of its texel. Tiles that only carry the
-   *     cleared street ground and replaced blocks around the player fail test 1 on a single kept
-   *     texel at their corner but pass this one.
+   * Clip-height map of the tile mask (see cullClippedTiles), or null while the mask is still the
+   * empty placeholder. Rebuilt when the mask changes.
    */
-  private cullClippedTiles() {
+  private tileClipMap(): { HM: Float32Array; R: number; mb: { minX: number; minZ: number; size: number } } | null {
     const city = this.city;
-    const tiles = this.tiles;
-    if (!city || !tiles) return;
+    if (!city) return null;
     const mask = city.maskTexture;
-    if (mask.version !== this.tileMaskVersion) {
-      this.tileMaskVersion = mask.version;
-      this.tileCullQueue = [...this.tileScenes];
-      this.tileTriQueue = [];
+    if (mask.version < 2) return null; // version 1 is the empty placeholder mask
+    if (mask.version !== this.tileClipVersion) {
+      this.tileClipVersion = mask.version;
       this.tileClipH = null;
     }
-    if (mask.version < 2) return; // version 1 is the empty placeholder mask
     const R = mask.image.width;
     const mb = city.maskBounds;
     if (!this.tileClipH) {
@@ -816,7 +831,108 @@ export class GameEngine {
         for (let x = 0; x < R; x++) M[y * R + x] = Math.min(T[Math.max(0, y - 1) * R + x], T[y * R + x], T[Math.min(R - 1, y + 1) * R + x]);
       this.tileClipH = M;
     }
-    const HM = this.tileClipH;
+    return { HM: this.tileClipH!, R, mb };
+  }
+
+  /**
+   * True when the mask discards everything inside a tile's bounding volume: such a tile (and its
+   * children, which lie inside it) is never drawn, so it is treated as out of view and never
+   * downloaded. Cached per tile for the current mask and tiles-group height.
+   */
+  private tileVolumeClipped(tile: any): boolean {
+    const cm = this.tileClipMap();
+    const tiles = this.tiles;
+    if (!cm || !tiles) return false;
+    const gy = tiles.group.position.y;
+    const c = tile.__zbClip;
+    if (c && c.v === this.tileClipVersion && c.gy === gy) return c.clipped;
+    const bv = tile.engineData?.boundingVolume;
+    let clipped = false;
+    if (bv) {
+      const box = this._tvBox, m = this._tvMat, p = this._tvPt, wb = this._tvWorld;
+      bv.getOBB(box, m);
+      m.premultiply(tiles.group.matrixWorld);
+      wb.makeEmpty();
+      for (let i = 0; i < 8; i++) {
+        p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(m);
+        wb.expandByPoint(p);
+      }
+      const { HM, R, mb } = cm;
+      const sx = R / mb.size;
+      const h = wb.max.y;
+      const px0 = Math.floor((wb.min.x - mb.minX) * sx), px1 = Math.floor((wb.max.x - mb.minX) * sx);
+      const py0 = Math.floor((wb.min.z - mb.minZ) * sx), py1 = Math.floor((wb.max.z - mb.minZ) * sx);
+      if (px0 >= 0 && py0 >= 0 && px1 < R && py1 < R && (px1 - px0 + 1) * (py1 - py0 + 1) <= 250000) {
+        clipped = true;
+        for (let py = py0; py <= py1 && clipped; py++) for (let px = px0; px <= px1; px++) if (!(h < HM[py * R + px])) { clipped = false; break; }
+      }
+    }
+    tile.__zbClip = { v: this.tileClipVersion, gy, clipped };
+    return clipped;
+  }
+  private tileClipVersion = -1;
+  private _tvBox = new THREE.Box3();
+  private _tvMat = new THREE.Matrix4();
+  private _tvPt = new THREE.Vector3();
+  private _tvWorld = new THREE.Box3();
+
+  /**
+   * The start view's tiles are in once every tile still loading for the view is a last refinement:
+   * its screen-space error (which is what its parent, drawn meanwhile, is off by, halved) is within
+   * 1.5x of the target. Downloads run coarse and high-error first, so the tail of the queue is fine
+   * detail across the view, and the tile cache usually fills (refusing the rest) soon after; that
+   * tail streams in behind the title instead of holding it.
+   */
+  private checkTilesGate() {
+    const t = this.tiles as any;
+    if (!t || (t.stats?.loaded ?? 0) < 150 || !this.loadMarks.world) return;
+    let pending = 0;
+    let worst = 0;
+    for (const tile of t.loadingTiles as Set<any>) {
+      if (!tile.traversal?.inFrustum) continue;
+      pending++;
+      const e = tile.traversal.error;
+      if (!(e <= worst)) worst = e; // NaN / Infinity (tileset JSON levels) count as not ready
+    }
+    // On a slow connection the tiles are the last thing left: from then on the bound loosens by a
+    // quarter of the target a second, to at most 4x (a pending tile's parent at most two levels
+    // coarse). What is still pending keeps refining behind the title.
+    const m = this.loadMarks;
+    const restAt = m.people && m.cars && m.batched && m.warm ? Math.max(m.people, m.cars, m.batched, m.warm) : 0;
+    const waited = restAt ? Math.max(0, performance.now() - this.loadT0 - restAt) / 1000 : 0;
+    const k = Math.min(4, 1.5 + 0.25 * waited);
+    if (pending && worst <= k * t.errorTarget) this.markLoaded('tiles');
+  }
+
+  /**
+   * Hide tile meshes that the clip mask discards entirely.
+   *
+   * Per mask version a clip-height map is built: for every texel, the height below which the
+   * patchTileMaterial rule discards a fragment there, then min-filtered over the 3x3 neighbourhood
+   * (the mask is sampled with linear filtering). A fragment at height h over a texel is certainly
+   * discarded when h is under that value.
+   *  1. Cheap test: the mesh's world AABB top is under the clip height of every texel it covers.
+   *  2. Otherwise, for meshes inside the mask that are not huge low-detail tiles, a triangle test
+   *     (a time-budgeted queue): every vertex, edge midpoint and centroid of every triangle (more
+   *     points on long triangles) is under the clip height of its texel. Tiles that only carry the
+   *     cleared street ground and replaced blocks around the player fail test 1 on a single kept
+   *     texel at their corner but pass this one.
+   */
+  private cullClippedTiles() {
+    const city = this.city;
+    const tiles = this.tiles;
+    if (!city || !tiles) return;
+    const mask = city.maskTexture;
+    if (mask.version !== this.tileMaskVersion) {
+      this.tileMaskVersion = mask.version;
+      this.tileCullQueue = [...this.tileScenes];
+      this.tileTriQueue = [];
+      this.tileClipH = null;
+    }
+    const cm = this.tileClipMap();
+    if (!cm) return; // version 1 is the empty placeholder mask
+    const { R, mb } = cm;
+    const HM = cm.HM;
     const sx = R / mb.size;
     // clip height under a world point (-1 outside the mask: the shader keeps everything there)
     const clipH = (x: number, z: number) => {
@@ -1059,6 +1175,21 @@ export class GameEngine {
     // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
     const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
     carPromise.catch(() => {});
+    // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
+    // ?rpm brings back the old Ready Player Me crowd for comparison.
+    const rbPromise = new URLSearchParams(location.search).has('rpm')
+      ? Promise.resolve(null)
+      : loadRocketbox(loadGltf).catch((e) => {
+          console.warn('Rocketbox avatars unavailable', e);
+          return null;
+        });
+
+    const rigsPromise = Promise.all(
+      ['casual_male', 'anims/m_idle', 'anims/m_walk', 'anims/m_jog', 'anims/m_talk', 'anims/m_cook', 'anims/f_idle', 'anims/f_walk', 'anims/f_jog', 'anims/f_talk'].map((n) =>
+        loadGltf(`/models/${n}.glb`)
+      )
+    );
+    Promise.allSettled([carPromise, carLodPromise, rbPromise, rigsPromise]).then(() => this.modelsDownloaded());
 
     try {
       // The other Ready Player Me rigs only serve police officers and the no-Rocketbox fallback:
@@ -1069,19 +1200,7 @@ export class GameEngine {
           rpmExtra.maleB = b;
           rpmExtra.female = f;
         });
-      const [maleA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] =
-        await Promise.all([
-          loadGltf('/models/casual_male.glb'),
-          loadGltf('/models/anims/m_idle.glb'),
-          loadGltf('/models/anims/m_walk.glb'),
-          loadGltf('/models/anims/m_jog.glb'),
-          loadGltf('/models/anims/m_talk.glb'),
-          loadGltf('/models/anims/m_cook.glb'),
-          loadGltf('/models/anims/f_idle.glb'),
-          loadGltf('/models/anims/f_walk.glb'),
-          loadGltf('/models/anims/f_jog.glb'),
-          loadGltf('/models/anims/f_talk.glb'),
-        ]);
+      const [maleA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] = await rigsPromise;
       const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
       const M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
       const F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
@@ -1090,11 +1209,7 @@ export class GameEngine {
 
       // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
       // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
-      // ?rpm brings back the old Ready Player Me crowd for comparison.
-      const rb = new URLSearchParams(location.search).has('rpm') ? null : await loadRocketbox(loadGltf).catch((e) => {
-        console.warn('Rocketbox avatars unavailable', e);
-        return null;
-      });
+      const rb = await rbPromise;
       if (rb) setTimeout(() => loadRpmExtra().catch(() => {}), 9000);
       else await loadRpmExtra().catch(() => {});
 
@@ -1629,6 +1744,8 @@ export class GameEngine {
     } catch (err) {
       console.error('Vehicle load error:', err);
     }
+    // Body textures bake in workers: the cars count as loaded once every one has its paint.
+    await carBakesSettled();
     this.markLoaded('cars');
   }
 
@@ -1639,56 +1756,108 @@ export class GameEngine {
   };
   private warmStarted = false;
 
+  private tileJobsFull = 0;
+  private modelsFetched = false;
+  /** The people and car models are in: the tiles get their full download concurrency back. */
+  private modelsDownloaded() {
+    this.modelsFetched = true;
+    const dq = (this.tiles as any)?.downloadQueue;
+    if (this.tileJobsFull && dq) dq.maxJobsPerOrigin = this.tileJobsFull;
+    this.tileJobsFull = 0;
+  }
+
   private markLoaded(k: keyof GameEngine['loadMarks']) {
     if (this.loadMarks[k]) return;
     bootMark('loaded ' + k);
     this.loadMarks[k] = Math.round(performance.now() - this.loadT0);
     const m = this.loadMarks;
-    // Everything placed: upload every texture and compile every shader now, behind the title screen,
-    // so nothing hitches or pops the first time it comes into view after Start.
-    if (!this.warmStarted && m.world && m.people && m.cars && m.batched) {
+    // Upload every texture and compile every shader behind the title screen, so nothing hitches or
+    // pops the first time it comes into view after Start. It starts as soon as the world is built
+    // (the main thread is mostly idle while car bakes and people models load) and finishes with
+    // whatever the people and cars add. Static batching only merges geometry (same materials), so
+    // it need not wait for that.
+    if (!this.warmStarted && m.world) {
       this.warmStarted = true;
       this.warmUpGpu().finally(() => this.markLoaded('warm'));
     }
   }
 
+  /** Programs compiled: frames may be drawn (still under the title's curtain). */
+  private gpuReady = false;
+  /** One frame while the curtain is still down: the first draw's buffer uploads and shadow and
+   * post-processing programs overlap the wait for the car bakes instead of following it. */
+  private drawOnce = false;
+  private warmSeen = new Set<THREE.Texture>();
+
   private async warmUpGpu() {
     try {
-      const seen = new Set<THREE.Texture>();
-      this.scene.traverse((o: any) => {
-        if (!o.material) return;
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-          for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap']) {
-            const t = m[k] as THREE.Texture | undefined;
-            if (t && !seen.has(t) && (t as any).image) seen.add(t);
-          }
-        }
-      });
-      // Spread uploads over frames so the title screen stays smooth.
-      const list = [...seen];
-      for (let i = 0; i < list.length; i += 8) {
-        for (const t of list.slice(i, i + 8)) this.renderer.initTexture(t);
-        await new Promise((r) => requestAnimationFrame(r));
-      }
-      // Far-LOD and hidden variants are not drawn yet: compile them too.
-      const hidden: THREE.Object3D[] = [];
-      this.scene.traverse((o) => {
-        if (!o.visible && (o as any).isMesh) {
-          hidden.push(o);
-          o.visible = true;
-        }
-      });
-      // compileAsync() collects the programs synchronously, so visibility is restored right away.
-      let pending: Promise<unknown>;
-      try {
-        pending = this.renderer.compileAsync(this.scene, this.camera);
-      } finally {
-        for (const o of hidden) o.visible = false;
-      }
-      await pending;
+      const world = await this.warmPass();
+      this.drawOnce = true;
+      await world.uploads;
+      this.gpuReady = true;
+      while (!(this.loadMarks.people && this.loadMarks.cars)) await new Promise((r) => setTimeout(r, 50));
+      // People and cars: their programs gate the title, their textures do not (whatever the start
+      // view shows is uploaded by drawing it; the rest follows behind the title).
+      (await this.warmPass()).uploads.catch(() => {});
     } catch (err) {
       console.warn('GPU warm-up skipped', err);
     }
+    this.gpuReady = true;
+  }
+
+  /**
+   * Compile every program in the scene (hidden variants too); resolves once compiled, with the
+   * upload of the textures not yet sent (spread over frames) still running.
+   */
+  private async warmPass(): Promise<{ uploads: Promise<void> }> {
+    // Far-LOD and hidden variants are not drawn yet: compile them too. compileAsync() collects the
+    // programs synchronously, so visibility is restored right away; with KHR_parallel_shader_compile
+    // the driver compiles them off the main thread.
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible && (o as any).isMesh) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    let pending: Promise<unknown>;
+    try {
+      pending = this.renderer.compileAsync(this.scene, this.camera);
+    } finally {
+      for (const o of hidden) o.visible = false;
+    }
+    await pending;
+    const seen = this.warmSeen;
+    const list: THREE.Texture[] = [];
+    // Google tiles are left out: they upload as they are drawn, and stream in and out anyway.
+    const tilesGroup = this.tiles?.group;
+    const walk = (o: any) => {
+      if (o === tilesGroup) return;
+      for (const c of o.children) walk(c);
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap']) {
+          const t = m[k] as THREE.Texture | undefined;
+          if (t && !seen.has(t) && (t as any).image) {
+            seen.add(t);
+            list.push(t);
+          }
+        }
+      }
+    };
+    walk(this.scene);
+    // Spread uploads over frames (about 12 ms of them a frame) so the title screen stays smooth;
+    // while nothing is drawn yet (curtain down), in 30 ms slices between other tasks instead.
+    const uploads = (async () => {
+      for (let i = 0; i < list.length; ) {
+        const held = (window as any).__zbHoldRender && !this.gpuReady;
+        const t0 = performance.now();
+        do this.renderer.initTexture(list[i++]);
+        while (i < list.length && performance.now() - t0 < (held ? 30 : 12));
+        await new Promise((r) => (held ? setTimeout(r, 0) : requestAnimationFrame(r)));
+      }
+    })();
+    return { uploads };
   }
 
   /**
@@ -1699,9 +1868,18 @@ export class GameEngine {
     const m = this.loadMarks;
     const t: any = this.tiles;
     const s: any = t?.stats ?? {};
-    const tilesFrac = m.tiles ? 1 : t ? Math.min(0.95, (t.loadProgress ?? 0) * Math.min(1, (s.loaded ?? 0) / 60)) : 0;
-    const parts = [m.world ? 1 : Math.min(0.95, this.city?.buildStage?.frac ?? 0), m.people ? 1 : 0, m.cars ? 1 : 0, m.batched ? 1 : 0, m.warm ? 1 : 0];
-    const progress = (parts.reduce((a, b) => a + b, 0) + tilesFrac * 3) / (parts.length + 3);
+    const tilesFrac = m.tiles ? 1 : t ? Math.min(0.95, (t.loadProgress ?? 0) * Math.min(1, (s.loaded ?? 0) / 150)) : 0;
+    // Weighted by how long each part usually takes, so the bar moves at a steady pace: the city
+    // build is the bulk of the CPU time, the tiles of the network time.
+    const parts: [number, number][] = [
+      [0.4, m.world ? 1 : Math.min(0.97, this.city?.buildStage?.frac ?? 0)],
+      [0.05, m.people ? 1 : 0],
+      [0.07, m.cars ? 1 : 0],
+      [0.03, m.batched ? 1 : 0],
+      [0.1, m.warm ? 1 : this.gpuReady ? 0.5 : 0],
+      [0.35, tilesFrac],
+    ];
+    const progress = parts.reduce((a, [w, f]) => a + w * f, 0);
     const bs = this.city?.buildStage;
     const label = !m.world
       ? bs?.label || 'Building Chinatown'
@@ -1714,7 +1892,7 @@ export class GameEngine {
             : !m.warm
               ? 'Warming up the renderer'
               : 'Chinatown is ready';
-    return { ready: Boolean(m.world && m.people && m.cars && m.tiles && m.warm), progress, label, marks: { ...m } };
+    return { ready: Boolean(m.world && m.people && m.cars && m.batched && m.tiles && m.warm), progress, label, marks: { ...m } };
   }
 
   public isReady() {
@@ -1775,17 +1953,21 @@ export class GameEngine {
       }
       return out;
     };
+    // Snapshot every candidate's matrix, then batch only those that have not moved since: anything
+    // animated has moved within a second (it is redrawn every frame).
     this.city.readyPromise
-      .then(() => new Promise((r) => setTimeout(r, 800)))
+      .then(() => new Promise((r) => setTimeout(r, 300)))
       .then(() => {
         this.scene.updateMatrixWorld();
         for (const m of collect()) snap.set(m, m.matrixWorld.clone());
         instSnaps = collectChunkableInstances(this.scene, instExcluded());
-        return new Promise((r) => setTimeout(r, 1500));
+        return new Promise((r) => setTimeout(r, 1000));
       })
       .then(() => {
         const run = () => {
           try {
+            // matrices as of now (no frame may have been drawn since the snapshot)
+            this.scene.updateMatrixWorld();
             this.batchStaticMeshes(collect().filter((m) => snap.get(m)?.equals(m.matrixWorld)));
           } catch (err) {
             console.warn('static batching skipped', err);
@@ -1802,7 +1984,7 @@ export class GameEngine {
           this.markLoaded('batched');
         };
         const ric = (window as any).requestIdleCallback;
-        if (ric) ric(run, { timeout: 1500 });
+        if (ric) ric(run, { timeout: 400 });
         else run();
       })
       .catch(() => this.markLoaded('batched'));
@@ -3549,6 +3731,9 @@ export class GameEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.pipeline.setSize(w, h);
+    // The tiles' screen-space error uses the drawing-buffer size: a canvas that started at 0 x 0
+    // (window still opening) would otherwise never request a tile.
+    this.tiles?.setResolutionFromRenderer(this.camera, this.renderer);
   };
 
   /** Forget every held key (window blur, tab hidden, a card opening or closing). */
@@ -4722,6 +4907,7 @@ export class GameEngine {
         this.tiles.update();
       }
       this.calibrateTiles(now);
+      if (!this.loadMarks.tiles && this.frameNo % 6 === 0) this.checkTilesGate();
       this.cullClippedTiles();
     }
 
@@ -4747,6 +4933,15 @@ export class GameEngine {
       for (const m of this.smallCasters) m.castShadow = !castersOff;
     }
 
+    // While the title's curtain hides the city being built (TitleScreen sets __zbHoldRender), draw
+    // nothing: frames of a half-built street would only cost time, and each new material would
+    // compile on the spot. Drawing resumes, still under the curtain, once the warm-up has compiled
+    // the finished world's programs in parallel.
+    if ((window as any).__zbHoldRender && !this.gpuReady && !this.drawOnce) {
+      this.emitTelemetry(now);
+      return;
+    }
+    this.drawOnce = false;
     this.quality.beginGpu();
     this.pipeline.render(elapsed);
     this.quality.endGpu();
@@ -4783,6 +4978,7 @@ export class GameEngine {
     this.photo?.exit();
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    this.resizeObs?.disconnect();
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.clearKeys);
