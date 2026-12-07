@@ -86,14 +86,15 @@ export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => <GtaKe
  * Skeuomorphic Brushed-Chrome & Recessed Carbon Automotive Chronograph Speedometer
  * (Machined metal bezel, radial dial ticks, backlit LCD odometer, glowing pointer, curved glass reflection)
  */
-const SkeuomorphicSpeedometer: React.FC<{ speedKmh: number; rpmRatio: number }> = ({
+const SkeuomorphicSpeedometer: React.FC<{ speedKmh: number; rpmRatio: number; gear?: string }> = ({
   speedKmh,
   rpmRatio,
+  gear: gearIn,
 }) => {
   const maxSpeed = 160;
   const clamped = Math.min(maxSpeed, Math.max(0, speedKmh));
   const needleDeg = -126 + (clamped / maxSpeed) * 252;
-  const gear = speedKmh === 0 ? 'N' : speedKmh < 26 ? '1' : speedKmh < 56 ? '2' : speedKmh < 88 ? '3' : '4';
+  const gear = gearIn ?? (speedKmh === 0 ? 'N' : speedKmh < 26 ? '1' : speedKmh < 56 ? '2' : speedKmh < 88 ? '3' : '4');
 
   const ticks = [];
   for (let i = 0; i <= 32; i++) {
@@ -2087,6 +2088,7 @@ export default function App() {
               <SkeuomorphicSpeedometer
                 speedKmh={telemetry.speedKmh}
                 rpmRatio={telemetry.rpmRatio}
+                gear={telemetry.gear}
               />
             </div>
           ) : (

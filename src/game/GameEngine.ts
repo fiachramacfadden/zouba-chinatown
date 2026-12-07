@@ -41,6 +41,12 @@ import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect
 import type { Attire } from './maxwellHall';
 import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
+import { DriveController } from './drive/driveController';
+import { OTHER_MASS, type Impact, type SolidKind } from './drive/carPhysics';
+import { VehicleKnock } from './drive/vehicleKnock';
+import { CameraRig, showCamToast } from './camera/cameraRig';
+import { makeCameraOccluder } from './camera/occluders';
+import { ambientAudio } from './ambientAudio';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -308,6 +314,8 @@ export interface HudTelemetry {
   yaw: number;
   speedKmh: number;
   rpmRatio: number;
+  /** Gearbox display: 'R', 'N' or '1'..'6'. */
+  gear?: string;
   isDriving: boolean;
   drivingVehicleName: string | null;
   drivingVehicleId: string | null;
@@ -485,6 +493,12 @@ export class GameEngine {
   /** Progression perks: multipliers for run speed and car top speed. */
   public runSpeedMul = 1;
   public carSpeedMul = 1;
+  /** Arcade car model (src/game/drive) and the chase / follow camera (src/game/camera). */
+  private _drive: DriveController | null = null;
+  private camRig!: CameraRig;
+  private lastCamMouseAt = -1e9;
+  /** Cars the player has crashed into: shoved, spun, then back to their lane. */
+  private knock = new VehicleKnock();
 
   private rafId = 0;
   private frameNo = 0;
@@ -623,6 +637,7 @@ export class GameEngine {
       0.25,
       8000
     );
+    this.camRig = new CameraRig(this.camera);
 
     // Photographic pipeline: HDRI IBL + photo sky, N8AO, bloom, ACES, SMAA, camera grade.
     bootMark('renderer');
@@ -2062,6 +2077,7 @@ export class GameEngine {
       // Kerbside pull-in: local +x is the bus's left (Singapore drives on the left).
       b.group.position.set(smp.x + Math.cos(smp.heading) * b.side, 0.04, smp.z - Math.sin(smp.heading) * b.side);
       b.group.rotation.y = smp.heading;
+      this.knock.apply(b.group);
       for (const w of b.wheels) w.rotation.x -= b.v * dt * 2;
     }
   }
@@ -2731,6 +2747,7 @@ export class GameEngine {
   }
 
   public shakeCamera(amp: number, ms: number) {
+    this.camRig.addTrauma(Math.min(0.8, amp * 2.2 * Math.min(1.5, ms / 400)));
     this.camShakeStart = performance.now();
     this.camShakeMs = Math.max(1, ms);
     this.camShakeAmp = amp;
@@ -2852,9 +2869,11 @@ export class GameEngine {
     this.keys.clear();
   }
 
+  /** V: near -> far -> hood -> cinematic -> top-down in a car; near -> far -> top-down on foot. */
   public toggleCameraMode() {
-    this.cameraMode = this.cameraMode === 'third-person' ? 'gta-top' : 'third-person';
+    this.cameraMode = this.camRig.cycle(Boolean(this.activeVehicle)) === 'top' ? 'gta-top' : 'third-person';
     this.camYawOffset = 0;
+    showCamToast(this.camRig.modeLabel);
   }
 
   /** Graphics tier: 'high' (AO 16 samples), 'medium' (AO 8 samples, default), 'low' (no AO / SMAA). */
@@ -3281,6 +3300,7 @@ export class GameEngine {
     this.playerPos.set(ex, this.floorY(ex, ez), ez);
     this.playerYaw = vs.heading;
     this.activeVehicle = null;
+    this.drive.detach();
     this.playerRoot.visible = true;
     this.playerRoot.position.copy(this.playerPos);
   }
@@ -3512,7 +3532,18 @@ export class GameEngine {
 
   // Never trap the player: if already overlapping something, allow moving out
   private canMoveTo(fromX: number, fromZ: number, x: number, z: number, pad: number): boolean {
-    return !this.collidesPoint(x, z, pad) || this.collidesPoint(fromX, fromZ, pad);
+    if (!this.collidesPoint(x, z, pad)) return true;
+    if (!this.collidesPoint(fromX, fromZ, pad)) return false;
+    // Already overlapping something (spawned or shoved into it): only moves that do not go deeper,
+    // so you can step out but never walk on through the wall.
+    return this.overlapDepth(x, z, pad) <= this.overlapDepth(fromX, fromZ, pad);
+  }
+
+  /** 0..3: how far into solid geometry a point is (tested at the full pad, two thirds, a third, none). */
+  private overlapDepth(x: number, z: number, pad: number) {
+    let d = 0;
+    for (const k of [1, 0.6, 0.25, 0]) if (this.collidesPoint(x, z, pad * k)) d++;
+    return d;
   }
 
   private floorY(x: number, z: number): number {
@@ -3534,6 +3565,7 @@ export class GameEngine {
     this.lastDragX = e.clientX;
     this.lastDragY = e.clientY;
     this.camYawOffset -= dx * 0.006;
+    this.lastCamMouseAt = performance.now();
     this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.004));
   };
 
@@ -3624,6 +3656,10 @@ export class GameEngine {
         this.callbacks.onInteractRequest(car.spot);
         return;
       }
+    }
+    if (code === 'KeyC' && this.activeVehicle) {
+      this.keys.add(code); // held: look behind
+      return;
     }
     if (code === 'KeyC') {
       if (this.isSitting) {
@@ -3867,36 +3903,111 @@ export class GameEngine {
     window.__zbHead = o;
   }
 
+  /** The arcade car model, created on first use (it adds the skid-mark and smoke meshes to the scene). */
+  private get drive(): DriveController {
+    if (!this._drive) {
+      this._drive = new DriveController({
+        scene: this.scene,
+        solidAt: this.driveSolidAt,
+        floorY: (x, z) => this.floorY(x, z),
+        onImpact: (imp, carSpeed) => {
+          // Feel it: shake scaled by the closing speed, a thump, and the police / road-rage bookkeeping.
+          this.camRig.addTrauma(Math.min(0.85, imp.strength * 0.045 + (imp.slide > 6 ? 0.04 : 0)));
+          ambientAudio.impact(imp.strength, imp.slide);
+          if (imp.kind === 3 && (imp.strength > 2.5 || carSpeed > 5)) this.chaos.ram('police', carSpeed);
+          else if (imp.kind === 2 || imp.kind === 4) this.chaos.ram('car', carSpeed);
+        },
+        onVehicleContact: (imp) => this.shoveHitVehicle(imp),
+      });
+    }
+    return this._drive;
+  }
+
+  /** Pass a crash impulse on to the vehicle that was hit (traffic, parked, bus or police). */
+  private shoveHitVehicle(imp: Impact) {
+    if (imp.j <= 0) return;
+    // The contact point sits inside the other body; step a little further in to be sure.
+    const px = imp.x - imp.nx * 0.15, pz = imp.z - imp.nz * 0.15;
+    const jx = -imp.j * imp.nx, jz = -imp.j * imp.nz;
+    const inBox = (g: THREE.Object3D, hw: number, hl: number) => {
+      const dx = px - g.position.x, dz = pz - g.position.z;
+      const h = g.rotation.y;
+      return Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) < hw + 0.3 && Math.abs(dx * Math.sin(h) + dz * Math.cos(h)) < hl + 0.3;
+    };
+    if (imp.kind === 3) {
+      for (const g of this._nearCops) if (inBox(g, 0.98, 2.3)) { this.chaos.shove(g, jx / OTHER_MASS[3], jz / OTHER_MASS[3], px, pz); return; }
+      return;
+    }
+    if (imp.kind === 4) {
+      for (const b of this.transitBuses) if (inBox(b.group, b.halfWid, b.halfLen)) { this.knock.hit(b.group, OTHER_MASS[4], b.halfLen, b.halfWid, px, pz, jx, jz, false); return; }
+    }
+    for (const g of this._nearCars) {
+      const hl = (g.userData.halfLen as number | undefined) ?? 2.3;
+      if (!inBox(g, hl > 4 ? 1.25 : 0.98, hl)) continue;
+      const tv = this.trafficVehicles.find((t) => t.group === g);
+      const mass = hl > 4 ? OTHER_MASS[4] : hl > 2.7 ? 3500 : OTHER_MASS[2];
+      const spot = tv ? undefined : this.spots.find((s) => s.vehicleState?.group === g);
+      this.knock.hit(g, mass, hl, hl > 4 ? 1.25 : 0.98, px, pz, jx, jz, !tv, spot?.vehicleState);
+      return;
+    }
+  }
+
+  /** Vehicles near the player's car, gathered once a frame for the car's collision samples. */
+  private _nearCars: THREE.Object3D[] = [];
+  private _nearCops: THREE.Object3D[] = [];
+  private gatherNearCars(x: number, z: number, r: number) {
+    const near = this._nearCars, cops = this._nearCops;
+    near.length = 0;
+    cops.length = 0;
+    const r2 = r * r;
+    const take = (g: THREE.Object3D, into: THREE.Object3D[]) => {
+      const dx = g.position.x - x, dz = g.position.z - z;
+      if (dx * dx + dz * dz < r2) into.push(g);
+    };
+    for (const inst of this.spots) {
+      if (!inst.vehicleState || inst === this.activeVehicle) continue;
+      // An abandoned bus keeps its own size for the box test.
+      if (inst.bus) inst.vehicleState.group.userData.halfLen ??= inst.bus.halfLen;
+      take(inst.vehicleState.group, near);
+    }
+    for (const tv of this.trafficVehicles) take(tv.group, near);
+    if (this.chaos) for (const g of this.chaos.copGroups()) take(g, cops);
+  }
+
+  /** Collision query for the player's car body samples: 1 world, 2 car, 3 police, 4 bus. */
+  private driveSolidAt = (x: number, z: number): SolidKind => {
+    if (x < -600 || x > 600 || z < -600 || z > 600) return 1;
+    if (this.city.isPointBlocked(x, z, 0.1)) return 1;
+    const inBox = (g: THREE.Object3D) => {
+      const dx = x - g.position.x, dz = z - g.position.z;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h);
+      const lz = dx * Math.sin(h) + dz * Math.cos(h);
+      const hl = (g.userData.halfLen as number | undefined) ?? 2.3;
+      return Math.abs(lx) < (hl > 4 ? 1.25 : 0.98) && Math.abs(lz) < hl;
+    };
+    for (const g of this._nearCars) if (inBox(g)) return 2;
+    for (const g of this._nearCops) if (inBox(g)) return 3;
+    if (this.busAt(x, z, 0)) return 4;
+    return 0;
+  };
+
   private updateVehicle(dt: number) {
-    if (!this.activeVehicle?.vehicleState || this.entry) return;
-    const vs = this.activeVehicle.vehicleState;
-    const bus = this.activeVehicle.bus;
-    const maxSpd = (bus ? 15 : this.activeVehicle.spot.isSports ? 32 : 24) * this.carSpeedMul;
-    const accelRate = bus ? 5.5 : this.activeVehicle.spot.isSports ? 20 : 16;
-
-    const accel =
-      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-      (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
-    const steer =
-      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) -
-      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0);
-    const brake = this.keys.has('Space');
-
-    if (accel > 0) vs.speed = Math.min(maxSpd, vs.speed + accelRate * dt);
-    else if (accel < 0) vs.speed = Math.max(-12, vs.speed - 20 * dt);
-    else {
-      vs.speed *= Math.pow(0.3, dt);
-      if (Math.abs(vs.speed) < 0.08) vs.speed = 0;
+    if (this.knock.count) this.knock.update(dt, (x, z) => this.city.isPointBlocked(x, z, 0));
+    if (!this.activeVehicle?.vehicleState || this.entry) {
+      if (this._drive) {
+        if (this._drive.active && !this.activeVehicle) this._drive.detach();
+        this._drive.idle(dt);
+      }
+      return;
     }
-    if (brake) vs.speed *= Math.pow(0.03, dt);
+    const inst = this.activeVehicle;
+    const vs = inst.vehicleState!;
+    const bus = inst.bus;
+    const drive = this.drive;
+    drive.attach({ id: inst.spot.id, group: vs.group, wheels: vs.wheels, isSports: inst.spot.isSports, isTaxi: Boolean(inst.spot.isTaxi), bus }, vs.heading);
+    if (drive.car) drive.car.perf = 1 + (this.carSpeedMul - 1) * 0.4;
 
-    if (Math.abs(vs.speed) > 0.25) {
-      const dir = vs.speed >= 0 ? 1 : -1;
-      vs.heading += steer * dir * (bus ? 1.05 : 2.1) * Math.min(1, Math.abs(vs.speed) / (bus ? 4 : 5.5)) * dt;
-    }
-
-    const nx = vs.group.position.x + Math.sin(vs.heading) * vs.speed * dt;
-    const nz = vs.group.position.z + Math.cos(vs.heading) * vs.speed * dt;
     // Pedestrians: a slow nudge stops the car; above ~8 km/h they go flying (cartoon knockdown).
     if (Math.abs(vs.speed) > 0.5) {
       const sgn = Math.sign(vs.speed);
@@ -3916,9 +4027,11 @@ export class GameEngine {
         if (Math.abs(vs.speed) > 2.2) {
           this.chaos.knockdown(hitP, vs.group.position.x, vs.group.position.z, vs.heading, vs.speed);
           vs.speed *= 0.62;
+          this.camRig.addTrauma(0.25);
           if (this.engaged === hitP) this.engaged = null;
         } else {
           vs.speed = 0;
+          drive.car?.scaleVelocity(0);
           const now = performance.now();
           if (now - this.lastPedHit > 2500) {
             this.lastPedHit = now;
@@ -3927,44 +4040,14 @@ export class GameEngine {
           return;
         }
       }
-      // Ramming: police cars always count, civilian cars only at speed.
-      if (Math.abs(vs.speed) > 5) {
-        const fx = vs.group.position.x + Math.sin(vs.heading) * sgn * 2.6;
-        const fz = vs.group.position.z + Math.cos(vs.heading) * sgn * 2.6;
-        if (this.chaos.copAt(fx, fz, 0.3)) this.chaos.ram('police', vs.speed);
-        else if (this.carBodyAt(fx, fz, 0.3)) this.chaos.ram('car', vs.speed);
-      }
-    }
-    const cx = vs.group.position.x, cz = vs.group.position.z;
-    if (bus) {
-      // A bus is long: test its nose and tail as well as its middle.
-      const fx = Math.sin(vs.heading) * (bus.halfLen - 1.2), fz = Math.cos(vs.heading) * (bus.halfLen - 1.2);
-      const ok = (x: number, z: number) =>
-        this.canMoveTo(cx + fx, cz + fz, x + fx, z + fz, 1.2) && this.canMoveTo(cx - fx, cz - fz, x - fx, z - fz, 1.2) && this.canMoveTo(cx, cz, x, z, 1.2);
-      if (ok(nx, nz)) {
-        vs.group.position.x = nx;
-        vs.group.position.z = nz;
-      } else {
-        vs.speed *= -0.15;
-        if (Math.abs(vs.speed) > 4) this.shakeCamera(0.15, 300);
-      }
-    } else {
-    if (this.canMoveTo(cx, cz, nx, cz, 1.3)) vs.group.position.x = nx;
-    else vs.speed *= -0.2;
-    if (this.canMoveTo(vs.group.position.x, cz, vs.group.position.x, nz, 1.3)) vs.group.position.z = nz;
-    else vs.speed *= -0.2;
     }
 
-    vs.group.rotation.y = vs.heading;
+    this.gatherNearCars(vs.group.position.x, vs.group.position.z, (bus ? bus.halfLen : 2.6) + 4.5);
+    drive.update(dt, this.keys, vs);
+
     this.activeVehicle.position.copy(vs.group.position);
     this.playerPos.set(vs.group.position.x, 0.04, vs.group.position.z);
     this.playerYaw = vs.heading;
-
-    for (const w of vs.wheels) {
-      w.rotation.x -= vs.speed * dt * 2.5;
-      // Procedural sedans and buses: front wheels follow the steering.
-      if (w.userData.front) w.rotation.y += (steer * 0.42 - w.rotation.y) * Math.min(1, dt * 10);
-    }
   }
 
   private _frustum = new THREE.Frustum();
@@ -4133,6 +4216,7 @@ export class GameEngine {
       const sig = this.signalCap(tv.path, tv.dist, cur, CAR_HALF, tv, nowMs);
       target = Math.min(target, fol, sig);
       target = reactionHold(tv, cur, target, Math.min(fol, sig), nowMs);
+      if (this.knock.stunned(tv.group)) target = 0; // just been hit: stops, then pulls back into the lane
       // Deadlock fallback: stood still a full cycle and more with no red light holding it
       // (a parked or abandoned car, the player in the lane): pull round it in the next lane.
       if (cur < 0.2 && sig > 0.5) {
@@ -4161,6 +4245,7 @@ export class GameEngine {
       const sd = tv.side ?? 0;
       tv.group.position.set(smp.x + Math.cos(smp.heading) * sd, 0.04, smp.z - Math.sin(smp.heading) * sd);
       tv.group.rotation.y = smp.heading;
+      this.knock.apply(tv.group);
       for (const w of tv.wheels) {
         w.rotation.x -= effSpeed * dt * 2.2;
       }
@@ -4478,7 +4563,53 @@ export class GameEngine {
     this.quality.frame(rawDt, now, Boolean(this.loadMarks.warm));
   }
 
+  /** Camera collision for the rig: building footprints and solid street furniture. */
+  private camBlocked = makeCameraOccluder((x, z, pad) => this.city.isPointBlocked(x, z, pad));
+
+  /** Chase / follow camera (camera/cameraRig.ts). False when the classic path below should run. */
+  private updateRigCamera(dt: number): boolean {
+    const veh = this.entry ? null : this.activeVehicle;
+    const offsets = { yaw: this.camYawOffset, pitch: this.camPitchOffset };
+    const common = {
+      dt,
+      offsets,
+      mouseIdle: this.isDraggingCam ? 0 : (performance.now() - this.lastCamMouseAt) / 1000,
+      lookBehind: Boolean(veh) && this.keys.has('KeyC'),
+      snap: !this.cameraInitialized,
+      blocked: this.camBlocked,
+    };
+    const drive = this._drive;
+    if (veh?.vehicleState && drive?.car) {
+      const g = veh.vehicleState.group, t = drive.tel, cs = drive.car.s;
+      this.camRig.driving({
+        x: g.position.x, y: g.position.y, z: g.position.z, heading: veh.vehicleState.heading, speed: t.speed, vLong: t.vLong,
+        slip: t.slip, yawRate: t.yawRate, aLong: t.aLong, halfLen: t.halfLen, isBus: Boolean(veh.bus), pitch: t.pitch, roll: t.roll,
+        vx: cs.vx, vz: cs.vz,
+      }, common);
+      drive.smoke.setViewport(this.renderer.domElement.height, this.camera.fov);
+      if (this.timeOfDay === 'night') drive.smoke.setTint(0.2, 0.21, 0.24);
+      else drive.smoke.setTint(0.86, 0.86, 0.84);
+    } else if (veh) return false;
+    else {
+      const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+      this.camRig.onFoot({ x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
+    }
+    this.cameraInitialized = true;
+    this.camYawOffset = offsets.yaw;
+    this.camPitchOffset = offsets.pitch;
+    const ft = this.frictionT(performance.now());
+    if (ft >= 0 && ft < 1) {
+      const amp = 0.06 * (1 - ft);
+      this.camera.position.x += Math.sin(ft * 47) * amp;
+      this.camera.position.y += Math.sin(ft * 61 + 1.3) * amp * 0.6;
+    }
+    this.skyDome.mesh.position.copy(this.camera.position);
+    this.updateSunShadowFollow();
+    return true;
+  }
+
   private updateCamera(dt: number) {
+    if (this.attractStart == null && this.cameraMode === 'third-person' && this.updateRigCamera(dt)) return;
     // While climbing in, the camera stays on the player and eases into the driving view afterwards.
     const veh = this.entry ? null : this.activeVehicle;
     const target = veh?.vehicleState
@@ -4601,8 +4732,9 @@ export class GameEngine {
       lat: gps.lat,
       lng: gps.lng,
       yaw: this.playerYaw,
-      speedKmh: Math.round(rawSpd * 3.8),
-      rpmRatio: Math.min(1, rawSpd / 32),
+      speedKmh: Math.round(rawSpd * 3.6),
+      rpmRatio: this.drive.active ? this.drive.tel.rpm : 0,
+      gear: this.drive.active ? (this.drive.tel.gear < 0 ? 'R' : this.drive.tel.gear === 0 ? 'N' : String(this.drive.tel.gear)) : 'N',
       isDriving: Boolean(this.activeVehicle),
       drivingVehicleName: this.activeVehicle?.spot.name ?? null,
       drivingVehicleId: this.activeVehicle?.spot.id ?? null,
