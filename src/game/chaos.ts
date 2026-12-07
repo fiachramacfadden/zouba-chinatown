@@ -1,10 +1,14 @@
-// Street chaos: cartoon pedestrian knockdowns, wanted stars and Singapore Police pursuits.
-// Kept family friendly: people tumble, see stars, get up and shake a fist. Nobody is ever hurt.
+// Street chaos: pedestrian knockdowns, wanted stars and Singapore Police pursuits.
+// Hits are physical (a ragdoll over the real skeleton, body/ragdoll.ts) but never gory: people stumble,
+// tumble, get up and give you a piece of their mind in Mandarin. Bad hits leave someone lying still until
+// the street is out of view, then they are quietly recycled.
 import * as THREE from 'three';
 import { progression } from './progression';
 import { gameEvents } from './gameEvents';
 import { samplePolyline } from './singaporeWorld';
 import { buildPoliceCar } from './policeCar';
+import { Ragdoll, RagdollPool, rigFor, B_ARM_L, B_ARM_R, B_FORE_L, B_FORE_R, B_SPINE, B_SPINE1, type CarBox, type RagdollWorld } from './body/ragdoll';
+import { aimBone } from './body/crowd';
 
 // ---------------------------------------------------------------- shared shapes
 
@@ -35,6 +39,11 @@ export interface ChaosPerson {
     sideTarget: number;
   };
   knock?: KnockState;
+  /** Animation state shared with the engine (PersonEntity). */
+  base?: THREE.AnimationAction;
+  react?: THREE.AnimationAction | null;
+  reactUntil?: number;
+  clips?: { idle: THREE.AnimationClip; talk: THREE.AnimationClip; walk?: THREE.AnimationClip };
 }
 
 export interface ChaosHost {
@@ -56,31 +65,46 @@ export interface ChaosHost {
   onBusted: () => boolean;
   /** Failed the police quiz: eject from the car, impound it, put the player on the pavement. */
   confiscate: (pavement: (x: number, z: number) => { x: number; z: number }) => void;
+  /** Walkable ground height. */
+  floorY: (x: number, z: number) => number;
+  /** Vehicles near (x, z) as boxes with their velocity (bodies land on them and are carried). */
+  carBoxes: (x: number, z: number, out: CarBox[]) => number;
+  /** The player on foot (null when driving): bodies on the ground are pushed aside, not walked through. */
+  playerBody: () => { x: number; y: number; z: number; vx: number; vz: number } | null;
 }
 
+type KnockPhase = 'stagger' | 'ragdoll' | 'down' | 'getup' | 'angry' | 'limp' | 'out';
+
 interface KnockState {
-  phase: 'fly' | 'down' | 'up' | 'angry' | 'limp';
+  phase: KnockPhase;
   t: number;
+  /** Stagger: feet sliding velocity (m/s). */
   vx: number;
-  vy: number;
   vz: number;
-  rx: number;
-  rz: number;
-  spin: number;
+  dur: number;
+  /** Stagger: push direction (unit), initial speed, lean sign (+1 with the push), turning to face the pusher. */
+  dirX: number;
+  dirZ: number;
+  spd0: number;
+  lean: number;
+  turn: boolean;
   yaw: number;
   y0: number;
+  floor0: number;
   downFor: number;
   byX: number;
   byZ: number;
-  shadows: THREE.Object3D[];
-  rig: StarRig | null;
+  /** Blob shadows and carried props hidden while the body is off its feet. */
+  hidden: THREE.Object3D[];
   bubble: Bubble | null;
   line: number;
-}
-
-interface StarRig {
-  group: THREE.Group;
-  busy: boolean;
+  rag: Ragdoll | null;
+  /** Lies still until recycled out of view. */
+  severe: boolean;
+  /** A gentle nudge (no shouting match afterwards). */
+  mild: boolean;
+  /** Says something when back on their feet (shoves, hits). */
+  angryLines: [string, string][];
 }
 
 interface Bubble {
@@ -94,18 +118,50 @@ interface Bubble {
   start: number;
 }
 
-const KNOCK_MIN_SPEED = 2.2; // m/s, about 8 km/h
+/** Below this a car only shoves (stagger, no fall); m/s, about 15 km/h. */
+const STAGGER_MAX = 4.2;
+/** At or above this a hit is severe: they stay down (never a spot NPC); m/s, about 50 km/h. */
+const SEVERE_SPEED = 14;
 const ANGRY_LINES: [string, string][] = [
-  ['你会不会开车啊！', 'Do you even know how to drive?!'],
-  ['看路啊！', 'Watch the road!'],
-  ['开慢一点！', 'Slow down!'],
-  ['哎呀，我的腰！', 'Aiyah, my back!'],
+  ['你会不会开车啊！', 'nǐ huì bu huì kāichē a! · Do you even know how to drive?!'],
+  ['看路啊！', 'kàn lù a! · Watch the road!'],
+  ['开慢一点！', 'kāi màn yìdiǎn! · Slow down!'],
+  ['哎呀，我的腰！', 'āiyā, wǒ de yāo! · Aiyah, my back!'],
+  ['你干什么！', 'nǐ gàn shénme! · What are you doing?!'],
 ];
 const OUCH_LINES: [string, string][] = [
-  ['哎哟！', 'Ouch!'],
-  ['哎哟喂！', 'Owww!'],
-  ['救命啊！', 'Help!'],
+  ['哎哟！', 'āiyō! · Ouch!'],
+  ['哎哟喂！', 'āiyō wèi! · Owww!'],
+  ['救命啊！', 'jiùmìng a! · Help!'],
 ];
+const SHOVE_LINES: [string, string][] = [
+  ['你干什么！', 'nǐ gàn shénme! · What are you doing?!'],
+  ['别推我！', 'bié tuī wǒ! · Don\'t push me!'],
+  ['看路！', 'kàn lù! · Watch where you\'re going!'],
+  ['小心点！', 'xiǎoxīn diǎn! · Be careful!'],
+  ['没礼貌！', 'méi lǐmào! · So rude!'],
+];
+const NUDGE_LINES: [string, string][] = [
+  ['不好意思…', 'bù hǎoyìsi… · Excuse me…'],
+  ['借过。', 'jièguò. · Coming through.'],
+  ['小心！', 'xiǎoxīn! · Careful!'],
+];
+const HONK_LINES: [string, string][] = [
+  ['你干什么！', 'nǐ gàn shénme! · What are you doing?!'],
+  ['停车！', 'tíngchē! · Stop the car!'],
+];
+
+/** A stumbling copy of each walk clip (its own action, so the walking base clip is untouched). */
+const stumbleClips = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
+function stumbleClip(walk: THREE.AnimationClip) {
+  let c = stumbleClips.get(walk);
+  if (!c) {
+    c = walk.clone();
+    c.name = walk.name + '_stumble';
+    stumbleClips.set(walk, c);
+  }
+  return c;
+}
 
 function wrap(a: number) {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -348,7 +404,34 @@ export class ChaosSystem {
   private graph: RoadGraph | null = null;
   private cops: Cop[] = [];
   private officers: Officer[] = [];
-  private rigs: StarRig[] = [];
+  private pool = new RagdollPool(4);
+  private lastThud = 0;
+  private outCheck = 0;
+  private world: RagdollWorld = {
+    floorY: (x, z) => this.host.floorY(x, z),
+    blocked: (x, z, pad) => this.host.blocked(x, z, pad),
+    cars: (x, z, out) => {
+      let n = this.host.carBoxes(x, z, out);
+      for (const c of this.cops) {
+        if (!c.active || n >= out.length || (c.x - x) ** 2 + (c.z - z) ** 2 > 7.5 * 7.5) continue;
+        const b = out[n++];
+        b.x = c.x;
+        b.z = c.z;
+        b.heading = c.heading;
+        b.vx = Math.sin(c.heading) * c.speed;
+        b.vz = Math.cos(c.heading) * c.speed;
+        b.halfW = 0.95;
+        b.halfL = 2.4;
+        b.boxH = 0;
+      }
+      return n;
+    },
+    playerBody: () => this.host.playerBody(),
+  };
+  private _ax = new THREE.Vector3();
+  private _qa = new THREE.Quaternion();
+  private _qb = new THREE.Quaternion();
+  private _qc = new THREE.Quaternion();
   private bubbles: Bubble[] = [];
   private knocked = new Set<ChaosPerson>();
   private fleeing: { p: ChaosPerson; until: number; speed: number }[] = [];
@@ -367,7 +450,6 @@ export class ChaosSystem {
   private stars = 0;
   private lineIdx = 0;
   private flash = 0;
-  private starTex: THREE.CanvasTexture | null = null;
   private glowTex: THREE.CanvasTexture | null = null;
   private siren: { osc: OscillatorNode[]; gain: GainNode; next: number; hi: boolean } | null = null;
   private _v1 = new THREE.Vector3();
@@ -457,63 +539,228 @@ export class ChaosSystem {
     }
   }
 
-  /** Player's car hit a pedestrian at speed: send them flying (cartoon style). */
-  knockdown(p: ChaosPerson, carX: number, carZ: number, heading: number, speed: number) {
-    if (p.knock) return;
+  /**
+   * A vehicle hit a pedestrian. Under ~15 km/h the bumper shoves them and they stagger; faster, a ragdoll
+   * takes the hit from the car's velocity and where it struck them: knocked down and rolling, or, at
+   * speed, scooped over the bonnet (centre hits) or thrown off to the side (corner hits).
+   * Hits by the player draw police heat.
+   */
+  knockdown(p: ChaosPerson, carX: number, carZ: number, heading: number, speed: number, halfW = 0.95, halfL = 2.3, byPlayer = true) {
+    if (p.kind === 'diner' || p.kind === 'cook') return;
+    // Someone already lying in the road is shoved along by the car, never driven through.
+    const lying = p.knock?.phase === 'down' || p.knock?.phase === 'out';
+    if (p.knock && !this.upright(p.knock) && !lying) return;
+    void halfL;
     const now = performance.now();
     const spd = Math.abs(speed);
-    const fx = Math.sin(heading) * Math.sign(speed || 1);
-    const fz = Math.cos(heading) * Math.sign(speed || 1);
-    // Push away from the car's centre line as well as forwards.
-    const dx = p.obj.position.x - carX, dz = p.obj.position.z - carZ;
-    const side = Math.sign(dx * fz - dz * fx) || 1;
-    const rx = fz * side, rz = -fx * side;
-    const fwd = Math.min(14, spd * 0.6 + 2);
-    const lat = 2 + spd * 0.12;
-    const shadows: THREE.Object3D[] = [];
-    p.obj.traverse((o: any) => {
-      if (o.isMesh && !o.isSkinnedMesh && o.geometry?.type === 'PlaneGeometry' && o.visible) {
-        o.visible = false;
-        shadows.push(o);
+    const sgn = speed >= 0 ? 1 : -1;
+    const fx = Math.sin(heading) * sgn, fz = Math.cos(heading) * sgn;
+    const o = p.obj;
+    const dx = o.position.x - carX, dz = o.position.z - carZ;
+    // Across the car: where on the front they were struck (-1..1 = corner to corner).
+    const sx = fz, sz = -fx;
+    const off = Math.max(-1.6, Math.min(1.6, (dx * sx + dz * sz) / Math.max(0.5, halfW)));
+    let severe = false;
+    if (spd < STAGGER_MAX && !lying) {
+      // The bumper shoves them: stumbling forwards-and-aside, no fall.
+      const push = 0.9 + spd * 0.5;
+      const side = (off >= 0 ? 1 : -1) * (0.3 + Math.abs(off) * 0.45);
+      this.stagger(p, (fx + sx * side) * push, (fz + sz * side) * push, carX, carZ, 0.8, -1, ANGRY_LINES, false);
+      this.host.shake(0.08, 220);
+      this.playBonk(spd * 0.5);
+    } else {
+      severe = (spd >= SEVERE_SPEED || (lying && p.knock!.severe)) && !p.spot && p.kind !== 'npc' && p.kind !== 'chat';
+      const rag = this.beginRagdoll(p, carX, carZ, severe);
+      if (!rag) {
+        this.stagger(p, fx * 3, fz * 3, carX, carZ, 1, -1, ANGRY_LINES, false);
+        return;
       }
-    });
-    p.knock = {
-      phase: 'fly',
-      t: 0,
-      vx: fx * fwd + rx * lat,
-      vz: fz * fwd + rz * lat,
-      vy: Math.min(7.5, 3.2 + spd * 0.2),
-      rx: 0,
-      rz: 0,
-      spin: -(5 + spd * 0.35),
-      yaw: Math.atan2(carX - p.obj.position.x, carZ - p.obj.position.z),
-      y0: p.obj.position.y,
-      downFor: 4 + Math.random() * 1.6,
-      byX: carX,
-      byZ: carZ,
-      shadows,
-      rig: null,
-      bubble: null,
-      line: this.lineIdx++,
-    };
-    p.obj.rotation.order = 'YXZ';
-    p.faceYaw = null;
-    p.stepX = p.stepZ = 0;
-    if (p.stroller) p.stroller.pauseUntil = Infinity;
-    this.host.startReact(p, 9000, 'idle');
-    this.knocked.add(p);
-    const [ouch, ouchEn] = OUCH_LINES[p.knock.line % OUCH_LINES.length];
-    p.knock.bubble = this.say(p.obj, ouch, 2200, p);
-    gameEvents.emit({ type: 'taunt', speaker: p.name, text: ouch, english: ouchEn });
-    this.host.shake(0.22 + Math.min(0.25, spd * 0.01), 450);
-    this.playBonk(spd);
-    this.scatter(p.obj.position.x, p.obj.position.z, carX, carZ, p);
-    // Each knockdown is a wanted star (a short grace window so one sweep through a crowd is not five).
-    if (now - this.lastStarAt > 900) {
-      this.lastStarAt = now;
-      this.addStars(1, 'You knocked someone over!');
-      progression.loseFace(0.06);
+      const k = p.knock!;
+      k.downFor = severe ? Infinity : spd < 8 ? 2.2 + Math.random() * 1.2 : 3.4 + Math.random() * 1.6;
+      // Bumper height takes the legs at the car's speed, the bonnet edge the hips, the upper body lags:
+      // the body folds onto the bonnet. Corner hits add sideways speed (thrown clear of the car).
+      const P = rag.pos;
+      const gy = this.host.floorY(o.position.x, o.position.z);
+      const latV = off * spd * (0.1 + 0.22 * Math.min(1, Math.abs(off)));
+      for (let i = 0; i < 16; i++) {
+        const h = P[i * 3 + 1] - gy;
+        const kk = h < 0.6 ? 1.04 : h < 1.0 ? 0.78 : 0.32;
+        const up = h < 0.6 ? spd * 0.1 : h < 1.0 ? spd * 0.05 : 0;
+        rag.setVelocity(i, fx * spd * kk + sx * latV, up, fz * spd * kk + sz * latV);
+      }
+      if (!severe && !lying) {
+        const [ouch, ouchEn] = OUCH_LINES[k.line % OUCH_LINES.length];
+        k.bubble = this.say(o, ouch, 1800, p);
+        gameEvents.emit({ type: 'taunt', speaker: p.name, text: ouch, english: ouchEn });
+      }
+      this.host.shake(0.22 + Math.min(0.3, spd * 0.012), 450);
+      this.playBonk(spd);
     }
+    this.scatter(o.position.x, o.position.z, carX, carZ, p);
+    // Each knockdown is a wanted star (a short grace window so one sweep through a crowd is not five).
+    if (byPlayer && now - this.lastStarAt > 900) {
+      this.lastStarAt = now;
+      this.addStars(severe ? 2 : 1, 'You knocked someone over!');
+      progression.loseFace(severe ? 0.12 : 0.06);
+    }
+  }
+
+  /** A car crept into someone at walking pace (the car stops): they step back, turn and tell the driver off. */
+  nudge(p: ChaosPerson, carX: number, carZ: number, heading: number) {
+    if (p.knock || p.kind === 'diner' || p.kind === 'cook') return;
+    const dx = p.obj.position.x - carX, dz = p.obj.position.z - carZ;
+    const d = Math.hypot(dx, dz) || 1;
+    const vx = Math.sin(heading) * 0.7 + (dx / d) * 0.4, vz = Math.cos(heading) * 0.7 + (dz / d) * 0.4;
+    this.stagger(p, vx, vz, carX, carZ, 0.45, -1, HONK_LINES, false);
+  }
+
+  /**
+   * The player on foot ran into (or shoved, Q) someone. `speed` is the player's speed, (dirX, dirZ) the push
+   * direction. Walking pace barely rocks them; a sprint sends them stumbling and sometimes off their feet.
+   * Returns true if anything happened.
+   */
+  shove(p: ChaosPerson, px: number, pz: number, dirX: number, dirZ: number, speed: number, fallChance: number) {
+    if (p.kind === 'diner' || p.kind === 'cook') return false;
+    if (p.knock && !this.upright(p.knock)) return false;
+    if (speed > 7 && Math.random() < fallChance) {
+      const rag = this.beginRagdoll(p, px, pz, false);
+      if (rag) {
+        const k = p.knock!;
+        k.downFor = 1.4 + Math.random() * 0.9;
+        k.angryLines = SHOVE_LINES;
+        // Pushed at the chest: the upper body goes, the feet stay, they sit down hard / fall backwards.
+        const P = rag.pos;
+        const gy = this.host.floorY(p.obj.position.x, p.obj.position.z);
+        for (let i = 0; i < 16; i++) {
+          const h = P[i * 3 + 1] - gy;
+          const kk = h > 1.05 ? 0.62 : h > 0.7 ? 0.42 : 0.06;
+          rag.setVelocity(i, dirX * speed * kk, h > 1.05 ? 0.4 : 0, dirZ * speed * kk);
+        }
+        const [ouch, ouchEn] = OUCH_LINES[k.line % OUCH_LINES.length];
+        k.bubble = this.say(p.obj, ouch, 1500, p);
+        gameEvents.emit({ type: 'taunt', speaker: p.name, text: ouch, english: ouchEn });
+        this.playThud(0.35);
+        this.onlookers(p, 9);
+        return true;
+      }
+    }
+    const push = 0.7 + speed * 0.34;
+    this.stagger(p, dirX * push, dirZ * push, px, pz, 0.35 + speed * 0.05, 1, speed > 5 ? SHOVE_LINES : NUDGE_LINES, speed <= 5);
+    this.playThud(0.12 + Math.min(0.2, speed * 0.02));
+    if (speed > 5) this.onlookers(p, 7);
+    return true;
+  }
+
+  /** Standing (not on the ground): can be hit or shoved again. */
+  private upright(k: KnockState) {
+    return k.phase === 'stagger' || k.phase === 'angry' || k.phase === 'limp';
+  }
+
+  /** A body the ragdoll is moving right now (cars push it physically instead of hitting it again). */
+  isSimulating(p: ChaosPerson) {
+    return Boolean(p.knock?.rag);
+  }
+
+  /** On the ground (traffic stops for them; strollers give them room). */
+  isDown(p: ChaosPerson) {
+    const k = p.knock;
+    return Boolean(k && !this.upright(k));
+  }
+
+  private ensureKnock(p: ChaosPerson, byX: number, byZ: number): KnockState {
+    let k = p.knock;
+    if (!k) {
+      const hidden: THREE.Object3D[] = [];
+      p.obj.traverse((o: any) => {
+        if (o.isMesh && !o.isSkinnedMesh && o.geometry?.type === 'PlaneGeometry' && o.visible) {
+          o.visible = false;
+          hidden.push(o);
+        }
+      });
+      k = {
+        phase: 'stagger',
+        t: 0,
+        vx: 0,
+        vz: 0,
+        dur: 0,
+        dirX: 0,
+        dirZ: 1,
+        spd0: 0,
+        lean: 1,
+        turn: false,
+        yaw: p.obj.rotation.y,
+        y0: p.obj.position.y,
+        floor0: this.host.floorY(p.obj.position.x, p.obj.position.z),
+        downFor: 3,
+        byX,
+        byZ,
+        hidden,
+        bubble: null,
+        line: this.lineIdx++,
+        rag: null,
+        severe: false,
+        mild: false,
+        angryLines: ANGRY_LINES,
+      };
+      p.knock = k;
+      this.knocked.add(p);
+      p.faceYaw = null;
+      p.stepX = p.stepZ = 0;
+      if (p.stroller) p.stroller.pauseUntil = Infinity;
+    }
+    k.byX = byX;
+    k.byZ = byZ;
+    return k;
+  }
+
+  /** Knocked off their feet: bind a pooled ragdoll to their current pose. Null if none can be had. */
+  private beginRagdoll(p: ChaosPerson, byX: number, byZ: number, severe: boolean): Ragdoll | null {
+    if (!rigFor(p.obj)) return null;
+    let rag = this.pool.take();
+    if (!rag) {
+      // All busy: the longest-running body goes still where it is.
+      let oldest: ChaosPerson | null = null;
+      for (const q of this.knocked) {
+        const qk = q.knock!;
+        if (qk.rag && qk.phase === 'ragdoll' && (!oldest || qk.t > oldest.knock!.t)) oldest = q;
+      }
+      if (oldest) {
+        this.settle(oldest);
+        rag = this.pool.take();
+      }
+    }
+    if (!rag) return null;
+    const o = p.obj;
+    const vis = o.visible;
+    o.visible = true;
+    const ok = rag.bind(o, o.rotation.y);
+    o.visible = vis;
+    if (!ok) {
+      rag.release();
+      return null;
+    }
+    const k = this.ensureKnock(p, byX, byZ);
+    // Props carried on the root (shopping trolley) are left where they fell.
+    for (const c of o.children) {
+      if (!c.visible || k.hidden.includes(c)) continue;
+      let skinned = false;
+      c.traverse((m: any) => {
+        if (m.isSkinnedMesh) skinned = true;
+      });
+      if (!skinned) {
+        c.visible = false;
+        k.hidden.push(c);
+      }
+    }
+    // The ragdoll owns the skeleton now (no clip writes over it while it lies still).
+    p.mixer.stopAllAction();
+    p.react = null;
+    k.rag = rag;
+    k.phase = 'ragdoll';
+    k.t = 0;
+    k.severe = severe;
+    k.vx = k.vz = 0;
+    return rag;
   }
 
   /** The player's car rammed something. kind 'police' always counts; civilian cars only when fast. */
@@ -623,18 +870,28 @@ export class ChaosSystem {
 
   update(dt: number, now: number) {
     this.flash += dt;
-    this.updateKnocked(dt, now);
+    if (this.knocked.size) this.updateKnocked(dt, now);
     this.updateFleeing(now);
     this.updateBubbles(now);
     if (this.cops.length === 0 && this.stars === 0) return;
     this.updatePolice(dt, now);
   }
 
-  /** After the mixers: raised, shaking fists. */
+  /** After the mixers: ragdoll bodies, stagger leans, raised shaking fists. */
   applyPoses(now: number) {
+    if (!this.knocked.size) return;
     for (const p of this.knocked) {
       const k = p.knock;
-      if (!k || k.phase !== 'angry') continue;
+      if (!k) continue;
+      if (k.rag) {
+        k.rag.pose();
+        continue;
+      }
+      if (k.phase === 'stagger') {
+        this.staggerPose(p, k);
+        continue;
+      }
+      if (k.phase !== 'angry' || k.mild) continue;
       const yaw = p.obj.rotation.y;
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       const rx = -Math.cos(yaw), rz = Math.sin(yaw);
@@ -646,133 +903,278 @@ export class ChaosSystem {
     }
   }
 
-  // ------------------------------------------------------------ knockdown animation
+  /** Off balance: the upper body tips (with the push for a shove, against it when the feet are taken), arms out. */
+  private staggerPose(p: ChaosPerson, k: KnockState) {
+    const rig = rigFor(p.obj);
+    if (!rig) return;
+    const e = Math.min(1, k.t / 0.1) * Math.max(0, 1 - k.t / (k.dur + 0.3));
+    if (e <= 0) return;
+    const amt = Math.min(1, k.spd0 / 2.2);
+    const ang = 0.34 * amt * e * k.lean;
+    const spine = rig.bones[B_SPINE1] ?? rig.bones[B_SPINE];
+    if (spine?.parent) {
+      spine.parent.updateWorldMatrix(true, false);
+      const ax = this._ax.set(k.dirZ, 0, -k.dirX).normalize();
+      spine.parent.matrixWorld.decompose(this._v1, this._qb, this._v2);
+      this._qa.setFromAxisAngle(ax, ang);
+      // world' = R * world, so local' = parent^-1 * R * parent * local
+      this._qc.copy(this._qb).invert().multiply(this._qa).multiply(this._qb);
+      spine.quaternion.premultiply(this._qc);
+    }
+    // arms out for balance
+    const yaw = p.obj.rotation.y;
+    const lx = Math.cos(yaw), lz = -Math.sin(yaw);
+    const w = 0.75 * e * Math.min(1, amt + 0.3);
+    for (const [arm, fore, side] of [[B_ARM_L, B_FORE_L, 1], [B_ARM_R, B_FORE_R, -1]] as const) {
+      const up = rig.bones[arm];
+      if (!up?.parent) continue;
+      up.parent.updateWorldMatrix(true, false);
+      const d1 = this._v1.set(lx * side * 0.8 - k.dirX * 0.25 * k.lean, 0.1, lz * side * 0.8 - k.dirZ * 0.25 * k.lean).normalize();
+      aimBone(up, d1, w);
+      const d2 = this._v2.set(lx * side * 0.5 - k.dirX * 0.3, 0.6, lz * side * 0.5 - k.dirZ * 0.3).normalize();
+      aimBone(rig.bones[fore] ?? undefined, d2, w);
+    }
+  }
+
+  // ------------------------------------------------------------ knockdowns
+
+  /**
+   * Stumble with the push: feet sliding with decaying speed, stumbling steps, upper body off balance.
+   * lean: +1 pushed at the chest (tips with the push), -1 feet taken (tips against it).
+   */
+  private stagger(p: ChaosPerson, vx: number, vz: number, byX: number, byZ: number, dur: number, lean: number, lines: [string, string][], mild: boolean) {
+    const k = this.ensureKnock(p, byX, byZ);
+    if (k.rag) return;
+    const sp = Math.hypot(vx, vz) || 1;
+    k.phase = 'stagger';
+    k.t = 0;
+    k.vx = vx;
+    k.vz = vz;
+    k.spd0 = sp;
+    k.dirX = vx / sp;
+    k.dirZ = vz / sp;
+    k.dur = dur;
+    k.lean = lean;
+    k.angryLines = lines;
+    k.mild = mild;
+    // Pushed from in front: they back-step and turn to face whoever did it; from behind: stumble forwards.
+    const yaw = p.obj.rotation.y;
+    const fwd = Math.sin(yaw) * k.dirX + Math.cos(yaw) * k.dirZ;
+    k.turn = fwd < 0.3;
+    const walk = p.clips?.walk;
+    if (walk && sp > 0.5) {
+      const act = p.mixer.clipAction(stumbleClip(walk));
+      if (p.react !== act) {
+        act.reset();
+        act.setEffectiveTimeScale(k.turn ? -1.5 : 1.6);
+        act.setEffectiveWeight(1);
+        act.play();
+        act.fadeIn(0.12);
+        if (p.react) p.react.fadeOut(0.12);
+        else p.base?.fadeOut(0.12);
+        p.react = act;
+        p.reactUntil = Infinity;
+      }
+    }
+  }
+
+  /** The body has come to rest: free its ragdoll slot (the pose stays, the mixer is stopped). */
+  private settle(p: ChaosPerson) {
+    const k = p.knock!;
+    if (k.rag) {
+      k.rag.pose();
+      k.rag.release();
+      k.rag = null;
+    }
+    k.phase = k.severe ? 'out' : 'down';
+    k.t = 0;
+    if (k.severe) {
+      // Someone nearby calls for an ambulance.
+      let best: ChaosPerson | null = null;
+      let bd = 18;
+      for (const q of this.host.people()) {
+        if (q === p || q.knock || q.kind === 'diner' || q.kind === 'cook') continue;
+        const d = Math.hypot(q.obj.position.x - p.obj.position.x, q.obj.position.z - p.obj.position.z);
+        if (d < bd) (bd = d), (best = q);
+      }
+      if (best) {
+        this.say(best.obj, '快叫救护车！', 2600, best);
+        gameEvents.emit({ type: 'taunt', speaker: best.name, text: '快叫救护车！', english: 'kuài jiào jiùhùchē! · Call an ambulance!' });
+        best.faceYaw = Math.atan2(p.obj.position.x - best.obj.position.x, p.obj.position.z - best.obj.position.z);
+        best.faceUntil = performance.now() + 5000;
+        this.host.startReact(best, 3000, 'talk');
+      }
+    }
+  }
+
+  /** Back on their feet: ragdoll blends into the idle clip. */
+  private startGetup(p: ChaosPerson) {
+    const k = p.knock!;
+    const rag = this.pool.take();
+    if (!rag) return; // try again next frame
+    const o = p.obj;
+    const vis = o.visible;
+    o.visible = true;
+    const ok = rag.bind(o, o.rotation.y);
+    o.visible = vis;
+    if (!ok) {
+      rag.release();
+      this.release(p, performance.now());
+      return;
+    }
+    rag.beginGetup(this.world, k.y0, k.floor0);
+    o.position.set(rag.standX, rag.standY, rag.standZ);
+    o.rotation.y = rag.standYaw;
+    k.yaw = rag.standYaw;
+    // Clips back on underneath (idle), the ragdoll pose on top until it hands over.
+    const idle = p.clips?.idle;
+    if (p.base) {
+      p.base.reset();
+      p.base.setEffectiveTimeScale(1);
+      p.base.play();
+    }
+    if (idle && p.base && p.base.getClip() !== idle) {
+      const a = p.mixer.clipAction(idle);
+      a.reset();
+      a.setEffectiveWeight(1);
+      a.play();
+      p.base.setEffectiveWeight(0);
+      p.react = a;
+      p.reactUntil = Infinity;
+    } else {
+      p.base?.setEffectiveWeight(1);
+      p.react = null;
+    }
+    k.rag = rag;
+    k.phase = 'getup';
+    k.t = 0;
+  }
+
+  private toAngry(p: ChaosPerson) {
+    const k = p.knock!;
+    k.phase = 'angry';
+    k.t = 0;
+    const [line, en] = k.angryLines[k.line % k.angryLines.length];
+    k.bubble = this.say(p.obj, line, k.mild ? 1600 : 2400, p);
+    gameEvents.emit({ type: 'taunt', speaker: p.name, text: line, english: en });
+    this.host.startReact(p, k.mild ? 1500 : 2600, 'talk');
+  }
 
   private updateKnocked(dt: number, now: number) {
     for (const p of this.knocked) {
       const k = p.knock!;
       const o = p.obj;
       k.t += dt;
-      if (k.phase === 'fly') {
-        k.vy -= 17 * dt;
-        let nx = o.position.x + k.vx * dt;
-        let nz = o.position.z + k.vz * dt;
-        if (this.host.blocked(nx, nz, 0.25)) {
-          // Bounce off walls and parked things.
-          k.vx *= -0.3;
-          k.vz *= -0.3;
-          nx = o.position.x;
-          nz = o.position.z;
-        }
-        o.position.x = nx;
-        o.position.z = nz;
-        o.position.y += k.vy * dt;
-        k.rx += k.spin * dt;
-        k.rz = Math.sin(k.t * 9) * 0.25;
-        if (o.position.y <= k.y0 + 0.14 && k.vy < 0) {
-          o.position.y = k.y0 + 0.14;
-          if (Math.abs(k.vy) > 3.2 && k.t < 1.4) {
-            k.vy = -k.vy * 0.32;
-            k.vx *= 0.45;
-            k.vz *= 0.45;
-            k.spin *= 0.5;
-            this.playThud(0.6);
-          } else {
-            k.phase = 'down';
-            k.t = 0;
-            k.rx = wrap(k.rx);
-            this.playThud(0.45);
+      switch (k.phase) {
+        case 'stagger': {
+          const sp = Math.hypot(k.vx, k.vz);
+          if (sp > 0) {
+            const ns = Math.max(0, sp - 4.5 * dt);
+            k.vx *= ns / sp;
+            k.vz *= ns / sp;
+            const nx = o.position.x + k.vx * dt, nz = o.position.z + k.vz * dt;
+            if (this.host.blocked(nx, nz, 0.25)) k.vx = k.vz = 0;
+            else {
+              o.position.x = nx;
+              o.position.z = nz;
+              o.position.y = k.y0 + (this.host.floorY(nx, nz) - k.floor0);
+            }
           }
+          if (k.turn) {
+            const want = Math.atan2(k.byX - o.position.x, k.byZ - o.position.z);
+            k.yaw += wrap(want - k.yaw) * Math.min(1, dt * 6);
+          }
+          if (k.t > k.dur && sp < 0.35) {
+            if (p.react) p.react.fadeOut(0.2);
+            this.toAngry(p);
+          }
+          break;
         }
-      } else if (k.phase === 'down') {
-        // Settle flat on the back, slide to a stop.
-        k.rx += (-Math.PI / 2 - k.rx) * Math.min(1, dt * 10);
-        k.rz *= Math.pow(0.02, dt);
-        k.vx *= Math.pow(0.02, dt);
-        k.vz *= Math.pow(0.02, dt);
-        const nx = o.position.x + k.vx * dt, nz = o.position.z + k.vz * dt;
-        if (!this.host.blocked(nx, nz, 0.25)) {
-          o.position.x = nx;
-          o.position.z = nz;
+        case 'ragdoll': {
+          const rag = k.rag!;
+          rag.step(dt, this.world);
+          const P = rag.pos;
+          o.position.x = P[0];
+          o.position.z = P[2];
+          o.position.y = k.y0 + (this.host.floorY(P[0], P[2]) - k.floor0);
+          if (rag.impact > 2.5) {
+            if (now - this.lastThud > 160) {
+              this.lastThud = now;
+              this.playThud(Math.min(0.75, 0.2 + rag.impact * 0.05));
+            }
+          }
+          rag.impact = 0;
+          if (rag.settled) this.settle(p);
+          break;
         }
-        o.position.y += (k.y0 + 0.14 - o.position.y) * Math.min(1, dt * 10);
-        if (!k.rig && k.t > 0.2) k.rig = this.takeRig();
-        if (k.rig) {
-          const g = k.rig.group;
-          // Head lies ~1.55 m behind the feet (they fell on their back).
-          g.position.set(o.position.x - Math.sin(k.yaw) * 1.5, k.y0 + 0.55, o.position.z - Math.cos(k.yaw) * 1.5);
-          g.rotation.y = now / 260;
-          g.children.forEach((c, i) => {
-            c.position.y = Math.sin(now / 180 + i * 1.6) * 0.06;
-          });
+        case 'down':
+          if (k.t > k.downFor) this.startGetup(p);
+          break;
+        case 'getup': {
+          const rag = k.rag!;
+          rag.step(dt, this.world);
+          if (rag.getupDone) {
+            rag.release();
+            k.rag = null;
+            this.toAngry(p);
+          }
+          break;
         }
-        if (k.t > k.downFor) {
-          k.phase = 'up';
-          k.t = 0;
-          if (k.rig) this.freeRig(k.rig);
-          k.rig = null;
-        }
-      } else if (k.phase === 'up') {
-        const u = Math.min(1, k.t / 0.55);
-        const e = u * u * (3 - 2 * u);
-        k.rx = -Math.PI / 2 * (1 - e);
-        o.position.y = k.y0 + 0.14 * (1 - e) + Math.sin(u * Math.PI) * 0.18;
-        if (u >= 1) {
-          k.phase = 'angry';
-          k.t = 0;
+        case 'out':
+          // Lies still; once nobody can see, quietly recycled (strollers rejoin their walk elsewhere).
+          if (k.t > 10 && Math.floor(k.t) !== Math.floor(k.t - dt)) this.tryRecycle(p, now);
+          break;
+        case 'angry': {
           const pl = this.host.player();
-          k.yaw = Math.atan2(pl.x - o.position.x, pl.z - o.position.z);
-          const [line, en] = ANGRY_LINES[k.line % ANGRY_LINES.length];
-          k.bubble = this.say(o, line, 2600, p);
-          gameEvents.emit({ type: 'taunt', speaker: p.name, text: line, english: en });
-          this.host.startReact(p, 2600, 'talk');
+          const want = Math.atan2(pl.x - o.position.x, pl.z - o.position.z);
+          k.yaw += wrap(want - k.yaw) * Math.min(1, dt * 5);
+          if (k.t > (k.mild ? 1.4 : 2.6)) {
+            k.phase = 'limp';
+            k.t = 0;
+            if (p.stroller && p.base && p.react) {
+              // walk back onto their path
+              p.base.enabled = true;
+              p.base.setEffectiveTimeScale(1);
+              p.base.play();
+              p.react.crossFadeTo(p.base, 0.3, false);
+              p.react = null;
+            }
+          }
+          break;
+        }
+        case 'limp': {
+          // Strollers walk back to where they were going; everyone else stays where they ended up.
+          let done = true;
           if (p.stroller) {
-            p.stroller.pauseUntil = Infinity;
+            const st = p.stroller;
+            const smp = samplePolyline(st.path.points, st.path.cumLengths, st.dist);
+            const dx = smp.x - o.position.x, dz = smp.z - o.position.z;
+            const d = Math.hypot(dx, dz);
+            done = d < 0.08 || k.t > 8;
+            if (!done) {
+              const step = Math.min(d, 1.15 * dt);
+              o.position.x += (dx / d) * step;
+              o.position.z += (dz / d) * step;
+              k.yaw += wrap(Math.atan2(dx, dz) - k.yaw) * Math.min(1, dt * 6);
+              done = k.t > 1.2 && d < 0.3;
+            }
+            if (done) {
+              o.position.set(smp.x, k.y0, smp.z);
+              st.side = 0;
+              st.sideTarget = 0;
+            }
+          } else {
+            p.homeX = o.position.x;
+            p.homeZ = o.position.z;
           }
-        }
-      } else if (k.phase === 'angry') {
-        // Keep glaring at the player while shaking a fist.
-        const pl = this.host.player();
-        const want = Math.atan2(pl.x - o.position.x, pl.z - o.position.z);
-        k.yaw += wrap(want - k.yaw) * Math.min(1, dt * 5);
-        o.position.y = k.y0 + Math.abs(Math.sin(k.t * 7)) * 0.05;
-        if (k.t > 2.6) {
-          k.phase = 'limp';
-          k.t = 0;
-        }
-      } else if (k.phase === 'limp') {
-        // Limp back to where they were going (strollers rejoin their path), wobbling.
-        k.rz = Math.sin(k.t * 7) * 0.09;
-        o.position.y = k.y0 - Math.abs(Math.sin(k.t * 7)) * 0.05;
-        let done = k.t > 3.2;
-        if (p.stroller) {
-          const st = p.stroller;
-          const smp = samplePolyline(st.path.points, st.path.cumLengths, st.dist);
-          const dx = smp.x - o.position.x, dz = smp.z - o.position.z;
-          const d = Math.hypot(dx, dz);
-          if (d > 0.08) {
-            const step = Math.min(d, 1.1 * dt);
-            o.position.x += (dx / d) * step;
-            o.position.z += (dz / d) * step;
-            k.yaw += wrap(Math.atan2(dx, dz) - k.yaw) * Math.min(1, dt * 6);
-            done = k.t > 1.2 && d < 0.3 ? true : k.t > 8;
-          } else done = k.t > 1.2;
           if (done) {
-            o.position.set(smp.x, k.y0, smp.z);
-            st.side = 0;
-            st.sideTarget = 0;
+            this.release(p, now);
+            continue;
           }
-        } else if (done) {
-          // Free-standing people stay where they landed.
-          p.homeX = o.position.x;
-          p.homeZ = o.position.z;
-        }
-        if (done) {
-          this.release(p, now);
-          continue;
+          break;
         }
       }
-      o.rotation.set(k.rx, k.yaw, k.rz);
+      if (!k.rag) o.rotation.set(0, k.yaw, 0);
       if (p.spot) {
         p.spot.position.x = o.position.x;
         p.spot.position.z = o.position.z;
@@ -781,18 +1183,76 @@ export class ChaosSystem {
     }
   }
 
+  /** A body that stays down is recycled once out of view: strollers reappear further along their walk, others at home. */
+  private tryRecycle(p: ChaosPerson, now: number) {
+    const k = p.knock!;
+    const cam = this.host.camera;
+    this._pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this._frustum.setFromProjectionMatrix(this._pv);
+    const pl = this.host.player();
+    const o = p.obj;
+    const seen = (x: number, z: number) => this.inView(x, z) && Math.hypot(x - pl.x, z - pl.z) < 140;
+    if (seen(o.position.x, o.position.z)) return;
+    if (p.stroller) {
+      const st = p.stroller;
+      for (const off of [70, -70, 140, -140, 35, -35]) {
+        const d = Math.max(8, Math.min(st.path.totalLength - 8, st.dist + off));
+        const smp = samplePolyline(st.path.points, st.path.cumLengths, d);
+        if (seen(smp.x, smp.z) || Math.hypot(smp.x - pl.x, smp.z - pl.z) < 25) continue;
+        st.dist = d;
+        st.side = 0;
+        st.sideTarget = 0;
+        o.position.set(smp.x, o.position.y, smp.z);
+        k.yaw = st.dir > 0 ? smp.heading : smp.heading + Math.PI;
+        this.release(p, now);
+        return;
+      }
+      return;
+    }
+    if (seen(p.homeX, p.homeZ)) return;
+    o.position.set(p.homeX, o.position.y, p.homeZ);
+    k.yaw = p.homeYaw;
+    this.release(p, now);
+  }
+
   private release(p: ChaosPerson, now: number) {
     const k = p.knock!;
-    for (const s of k.shadows) s.visible = true;
-    if (k.rig) this.freeRig(k.rig);
-    p.obj.rotation.order = 'XYZ';
-    p.obj.rotation.set(0, k.yaw, 0);
-    p.obj.position.y = k.y0;
+    for (const s of k.hidden) s.visible = true;
+    if (k.rag) k.rag.release();
+    k.rag = null;
+    const o = p.obj;
+    o.rotation.set(0, k.yaw, 0);
+    o.position.y = k.y0 + (this.host.floorY(o.position.x, o.position.z) - k.floor0);
     p.knock = undefined;
     p.faceYaw = null;
     if (p.stroller) p.stroller.pauseUntil = now;
+    // Make sure the base clip is running again (a recycled body's mixer was stopped).
+    if (p.base && !p.base.isRunning()) {
+      p.base.reset();
+      p.base.setEffectiveTimeScale(1);
+      p.base.setEffectiveWeight(1);
+      p.base.play();
+      if (p.react && !p.react.isRunning()) p.react = null;
+    }
     this.host.startReact(p, 10, 'idle');
     this.knocked.delete(p);
+  }
+
+  /** People nearby stop and look (a shove on the pavement: no panic). */
+  private onlookers(victim: ChaosPerson, r: number) {
+    const now = performance.now();
+    let n = 0;
+    for (const q of this.host.people()) {
+      if (q === victim || q.knock || q.kind === 'diner' || q.kind === 'cook') continue;
+      const dx = victim.obj.position.x - q.obj.position.x, dz = victim.obj.position.z - q.obj.position.z;
+      if (dx * dx + dz * dz > r * r) continue;
+      q.faceYaw = Math.atan2(dx, dz);
+      q.faceUntil = now + 2200;
+      if (q.stroller) q.stroller.pauseUntil = Math.max(q.stroller.pauseUntil, now + 1400);
+      this.host.startReact(q, 1500, 'talk');
+      if (n === 0) this.say(q.obj, '哇！', 1300, q);
+      if (++n >= 4) break;
+    }
   }
 
   /** Nearby pedestrians scream 小心! and scatter from the crash. */
@@ -845,50 +1305,7 @@ export class ChaosSystem {
     }
   }
 
-  // ------------------------------------------------------------ dazed stars + speech bubbles
-
-  private takeRig(): StarRig {
-    let r = this.rigs.find((x) => !x.busy);
-    if (!r) {
-      this.starTex ??= makeCanvasTex(64, 64, (ctx) => {
-        ctx.translate(32, 32);
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-          const rr = i % 2 === 0 ? 28 : 12;
-          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        }
-        ctx.closePath();
-        ctx.fillStyle = '#ffd60a';
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = '#7a4a00';
-        ctx.stroke();
-      });
-      const group = new THREE.Group();
-      const mat = new THREE.SpriteMaterial({ map: this.starTex, depthWrite: false });
-      for (let i = 0; i < 4; i++) {
-        const holder = new THREE.Group();
-        const s = new THREE.Sprite(mat);
-        s.scale.setScalar(0.26);
-        const a = (i / 4) * Math.PI * 2;
-        s.position.set(Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38);
-        holder.add(s);
-        group.add(holder);
-      }
-      this.host.scene.add(group);
-      r = { group, busy: false };
-      this.rigs.push(r);
-    }
-    r.busy = true;
-    r.group.visible = true;
-    return r;
-  }
-
-  private freeRig(r: StarRig) {
-    r.busy = false;
-    r.group.visible = false;
-  }
+  // ------------------------------------------------------------ speech bubbles
 
   /** A comic speech bubble over someone's head (world space, always on top). */
   private say(follow: THREE.Object3D, text: string, ms: number, person: ChaosPerson | null): Bubble {
@@ -955,11 +1372,9 @@ export class ChaosSystem {
       const o = b.follow;
       const k = b.person?.knock;
       let x = o.position.x, y = o.position.y + 2.4, z = o.position.z;
-      if (k && (k.phase === 'fly' || k.phase === 'down')) {
-        // Flying or lying: float over the body rather than above the feet.
-        x -= Math.sin(k.yaw) * 0.9;
-        z -= Math.cos(k.yaw) * 0.9;
-        y = o.position.y + 1.4;
+      if (k && (k.phase === 'ragdoll' || k.phase === 'down' || k.phase === 'out' || (k.phase === 'getup' && k.t < 1.2))) {
+        // On the ground: the root follows the pelvis, so float just over the body.
+        y = o.position.y + 1.25;
       }
       const s = Math.min(1, (now - b.start) / 140, (b.until - now) / 140);
       b.sprite.position.set(x, y, z);
@@ -1201,6 +1616,12 @@ export class ChaosSystem {
       if (c === self || !c.active) continue;
       const dx = c.x - x, dz = c.z - z;
       if (dx * dx + dz * dz < 2.8 * 2.8) return true;
+    }
+    // nobody drives over someone lying in the road
+    for (const p of this.knocked) {
+      if (!this.isDown(p)) continue;
+      const dx = p.obj.position.x - x, dz = p.obj.position.z - z;
+      if (dx * dx + dz * dz < 2.2 * 2.2) return true;
     }
     if (includePlayer) {
       const pc = this.host.playerCar();
