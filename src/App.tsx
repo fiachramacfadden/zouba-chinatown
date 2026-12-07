@@ -34,6 +34,7 @@ import { storyState } from './story/state';
 import { interiors } from './interiors';
 import { Bubble, ContextBubble } from './components/ContextBubble';
 import { ControlsHelp } from './components/ControlsHelp';
+import { RadioLayer } from './components/RadioLayer';
 import { VehiclePrompt } from './components/VehiclePrompt';
 import { LessonsLayer } from './components/lessons/LessonsLayer';
 import { lessons } from './lessons/runner';
@@ -2734,6 +2735,7 @@ export default function App() {
       <BadgesPanel />
       <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
+      <RadioLayer suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal || lessons.modal)} />
       <LessonsLayer
         engine={engineRef.current}

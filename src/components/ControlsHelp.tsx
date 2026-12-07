@@ -34,6 +34,8 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
       [['C'], 'Hold to look behind'],
       [['H'], 'Horn'],
       [['G'], 'Shout hello (when offered)'],
+      [[',', '.'], 'Radio station (or mouse wheel)'],
+      [['I'], 'Karaoke lyrics (when stopped)'],
       [['F'], 'Get out'],
     ],
   },

@@ -209,6 +209,11 @@ class AmbientAudio {
     return () => this.listeners.delete(l);
   }
 
+  /** A voice is playing or being recorded (TTS, Gemini audio, the mic): music should duck under it. */
+  voiceActive() {
+    return this.duckTarget() < 0.6 || (typeof speechSynthesis !== 'undefined' && speechSynthesis.speaking);
+  }
+
   /** Debug snapshot for headless checks. */
   debug() {
     return { state: this.ctx?.state, muted: this.muted, volume: this.volume, duck: this.duckTarget(), ...this.weights };
@@ -851,7 +856,8 @@ class AmbientAudio {
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       const el = this;
       const r = origPlay.call(el);
-      if (!(el as any).__zbDuck) {
+      // The car radio (src/game/radio) is music, not a voice: it never ducks the street.
+      if (!(el as any).__zbDuck && !(el as any).__zbRadio) {
         (el as any).__zbDuck = true;
         self.mediaPlaying++;
         let done = false;
