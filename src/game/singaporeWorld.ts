@@ -34,6 +34,8 @@ import {
 
 /** Low-rise footprints inside this radius are procedural; their Google tiles are cleared. */
 const PLAIN_RADIUS = 450;
+/** Widest gap between the player's car outline samples (drive/carPhysics.ts): thinner solids are widened to it. */
+const CAR_SAMPLE_GAP = 0.55;
 
 /**
  * How a car treats a collider: 'soft' = drives through it (shrub beds, hedges, planters), 'prop' = a
@@ -115,6 +117,18 @@ export interface SingaporeCityResult {
   isPointBlocked: (x: number, z: number, pad: number) => boolean;
   /** The player's car: skips 'soft' (drive-through) and 'prop' (breakable) colliders. */
   isCarBlocked: (x: number, z: number, pad: number) => boolean;
+  /**
+   * What stops the player's car at (x, z): the footprint or box in the way, its source tag and whether it is
+   * a small solid (a column, a post: under 1.2 m across). null = nothing (props and vehicles not included).
+   */
+  carSurfaceAt: (x: number, z: number) => { src: string; small: boolean; poly: boolean } | null;
+  /**
+   * A shopfront the car has smashed into: building footprints stop blocking the car inside this
+   * rectangle (centre (cx, cz) on the front wall, inward normal (-nx, -nz), depth into the shop, half width
+   * along the wall). Columns and boxes stay solid.
+   */
+  addCarHole: (cx: number, cz: number, nx: number, nz: number, depth: number, halfW: number) => void;
+  inCarHole: (x: number, z: number) => boolean;
   /** Collision audit: the sources of every collider covering (x, z). */
   colliderTagsAt: (x: number, z: number, pad: number) => string[];
   /** Small colliders whose centre lies within r of (x, z) (props layer: claim a prop's footprint). */
@@ -459,7 +473,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
     for (const c of colliders) {
       // for the car, thin solids (posts, trunks) are widened so they can't slip between its outline samples
-      const p = forCar ? pad + Math.min(0.4, Math.max(0, (0.9 - Math.min(c.maxX - c.minX, c.maxZ - c.minZ)) / 2)) : pad;
+      const p = forCar ? pad + Math.min(0.25, Math.max(0, (CAR_SAMPLE_GAP - Math.min(c.maxX - c.minX, c.maxZ - c.minZ)) / 2)) : pad;
       if (x > c.minX - p && x < c.maxX + p && z > c.minZ - p && z < c.maxZ + p) {
         if (c.off || (forCar && c.car)) continue;
         return true;
@@ -468,7 +482,49 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     if (treeTrunkBlocked && (forCar ? treeTrunkCarBlocked ?? treeTrunkBlocked : treeTrunkBlocked)(x, z, pad)) return true;
     return insideBuilding(x, z, pad * 0.5, forCar);
   };
-  const isCarBlocked = (x: number, z: number, pad: number) => isPointBlocked(x, z, pad, true);
+  // smashed shopfronts (the car only): footprints give way inside these rectangles
+  const carHoles: { cx: number; cz: number; nx: number; nz: number; depth: number; halfW: number }[] = [];
+  const inCarHole = (x: number, z: number) => {
+    for (const h of carHoles) {
+      const dx = x - h.cx, dz = z - h.cz;
+      const into = -(dx * h.nx + dz * h.nz);
+      if (into < -0.6 || into > h.depth) continue;
+      if (Math.abs(dx * h.nz - dz * h.nx) <= h.halfW) return true;
+    }
+    return false;
+  };
+  const addCarHole = (cx: number, cz: number, nx: number, nz: number, depth: number, halfW: number) => {
+    carHoles.push({ cx, cz, nx, nz, depth, halfW });
+    if (carHoles.length > 48) carHoles.shift();
+  };
+  const carSurfaceAt = (x: number, z: number): { src: string; small: boolean; poly: boolean } | null => {
+    if (interiorBlocked(x, z, 0.05) !== undefined) return interiorBlocked(x, z, 0.05) ? { src: 'interior', small: false, poly: false } : null;
+    for (const c of colliders) {
+      if (c.off || c.car) continue;
+      if (x > c.minX - 0.1 && x < c.maxX + 0.1 && z > c.minZ - 0.1 && z < c.maxZ + 0.1) return { src: c.src ?? '?', small: Math.max(c.maxX - c.minX, c.maxZ - c.minZ) < 1.2, poly: false };
+    }
+    if (polyGridDirty || polyGridLen !== buildingPolys.length) rebuildPolyGrid();
+    const cell = polyGrid.get(cellKey(Math.floor(x / POLY_CELL), Math.floor(z / POLY_CELL)));
+    if (cell) for (const b of cell) {
+      if (b.off || b.car) continue;
+      if (insidePoly(b, x, z, 0.08)) return { src: b.src ?? '?', small: Math.max(b.maxX - b.minX, b.maxZ - b.minZ) < 1.2, poly: true };
+    }
+    return null;
+  };
+  const isCarBlocked = (x: number, z: number, pad: number) => {
+    if (carHoles.length && inCarHole(x, z)) {
+      // inside a smashed shopfront: only boxes (columns registered as boxes, posts) and small rings stay solid
+      for (const c of colliders) {
+        const p = pad + Math.min(0.25, Math.max(0, (CAR_SAMPLE_GAP - Math.min(c.maxX - c.minX, c.maxZ - c.minZ)) / 2));
+        if (x > c.minX - p && x < c.maxX + p && z > c.minZ - p && z < c.maxZ + p && !c.off && !c.car) return true;
+      }
+      if (polyGridDirty || polyGridLen !== buildingPolys.length) rebuildPolyGrid();
+      const cell = polyGrid.get(cellKey(Math.floor(x / POLY_CELL), Math.floor(z / POLY_CELL)));
+      if (cell) for (const b of cell) if (!b.off && !b.car && Math.max(b.maxX - b.minX, b.maxZ - b.minZ) < 1.2 && insidePoly(b, x, z, pad * 0.5)) return true;
+      return false;
+    }
+    return isPointBlocked(x, z, pad, true);
+  };
   const colliderTagsAt = (x: number, z: number, pad: number): string[] => {
     const out: string[] = [];
     const { lx, lz } = worldToMaxwellLocalXZ(x, z);
@@ -1926,6 +1982,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     colliders,
     isPointBlocked: (x: number, z: number, pad: number) => isPointBlocked(x, z, pad),
     isCarBlocked,
+    carSurfaceAt,
+    addCarHole,
+    inCarHole,
     colliderTagsAt,
     collidersNear,
     colliderRings,

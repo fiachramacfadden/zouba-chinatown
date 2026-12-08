@@ -49,10 +49,12 @@ import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStree
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
-import { OTHER_MASS, type Impact, type SolidKind } from './drive/carPhysics';
+import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
 import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnock';
 import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamage';
 import { CrashFx } from './drive/crashFx';
+import { StreetDamage } from './drive/streetDamage';
+import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
@@ -3483,6 +3485,16 @@ export class GameEngine {
 
   private createVehicleSystems() {
     this.crashFx = new CrashFx(this.scene, (x, z) => this.floorY(x, z));
+    this.street = new StreetDamage(this.scene, { fx: this.crashFx });
+    clutterLayer.init({
+      scene: this.scene,
+      floorY: (x, z) => this.floorY(x, z),
+      burst: (x, y, z, vx, vz, n, color) => this.crashFx.bitsBurst(x, y, z, vx, vz, n, color),
+      sound: (k) => ambientAudio.impact(k, 0),
+      vandalism: (pts) => this.chaos?.vandalism(pts),
+      panic: (x, z) => this.panicNear(x, z),
+    });
+    (window as unknown as { __zbClutter?: unknown }).__zbClutter = clutterLayer;
     this.crash = new CrashDamage({
       fx: this.crashFx,
       doorFor: (g, side) => {
@@ -4464,6 +4476,9 @@ export class GameEngine {
   // ---------------------------------------------------------------- crashes (drive/crashDamage.ts, drive/crashFx.ts)
 
   private crashFx!: CrashFx;
+  /** Chips in walls and columns, smashed shopfronts (drive/streetDamage.ts). */
+  private street!: StreetDamage;
+  private panicAt = 0;
   private crash!: CrashDamage;
   /** performance.now() of the last huge hit (hit-stop + slow motion), 0 = none running. */
   private hitStopAt = 0;
@@ -4572,9 +4587,78 @@ export class GameEngine {
       this.hitStopAt = now;
       this.lastHitStop = now;
     }
+    if (imp.kind === 1) this.wallDamage(imp, cs.vx, cs.vz);
     // police and road rage (chaos.ts rules)
     if (imp.kind === 3 && (imp.strength > 2.5 || carSpeed > 5)) this.chaos.ram('police', carSpeed);
     else if (imp.kind === 2 || imp.kind === 4) this.chaos.ram('car', carSpeed);
+  }
+
+  /** Hit a wall or a column (the world, not a vehicle): chips, dust and flakes; people near it scatter. */
+  private wallDamage(imp: Impact, vx: number, vz: number) {
+    const surf = this.city.carSurfaceAt(imp.x - imp.nx * 0.12, imp.z - imp.nz * 0.12);
+    if (surf && /prop|soft/.test(surf.src)) return;
+    this.street.wallHit(imp.x, imp.z, imp.nx, imp.nz, imp.strength, imp.slide, surf?.small ?? false, vx, vz);
+    if (imp.strength > 6) this.panicNear(imp.x, imp.z);
+  }
+
+  private panicNear(x: number, z: number) {
+    const now = performance.now();
+    if (now - this.panicAt < 1500) return;
+    this.panicAt = now;
+    const g = this.activeVehicle?.vehicleState?.group.position;
+    this.chaos.panic(x, z, g?.x ?? x, g?.z ?? z);
+  }
+
+  /**
+   * GTA shopfronts: driven into at speed, a shophouse's glass front (the wall behind its five-foot way,
+   * never a column) gives way. The glass bursts, the car ploughs about a car-length's nose into the shop
+   * and is dragged to a stop there; the back of the shop is still a wall.
+   */
+  private shopfrontAhead(car: CarPhysics, dt: number, pg: THREE.Object3D) {
+    const s = car.s, sp = car.spec;
+    const city = this.city;
+    const fx = Math.sin(s.h), fz = Math.cos(s.h);
+    const v = car.speed;
+    // inside a smashed shop: crumpling through the stock and fittings drags the car to a stop
+    if (city.inCarHole(s.x + fx * sp.halfLen * 0.5, s.z + fz * sp.halfLen * 0.5)) car.scaleVelocity(Math.exp(-dt * 4.2));
+    if (v < 6 || s.vLong < 5) return;
+    const look = sp.halfLen + 0.12 + v * dt * 1.6;
+    const px = s.x + fx * look, pz = s.z + fz * look;
+    if (city.inCarHole(px, pz)) return;
+    const surf = city.carSurfaceAt(px, pz);
+    if (!surf || !surf.poly || surf.small || surf.src !== 'shophouse') return;
+    // the wall's outward normal: the free directions round the point
+    let nx = 0, nz = 0;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+      if (!city.isCarBlocked(px + dx * 0.7, pz + dz * 0.7, 0)) { nx += dx; nz += dz; }
+    }
+    const nl = Math.hypot(nx, nz);
+    if (nl < 1e-3) return;
+    nx /= nl; nz /= nl;
+    // head-on enough (within ~55 degrees of square to the wall)
+    if (-(fx * nx + fz * nz) < 0.57) return;
+    // a shopfront has the five-foot way's columns out in front of it (a side or back wall does not)
+    let front = false;
+    const tx = nz, tz = -nx;
+    for (let k = -4; k <= 4 && !front; k++)
+      for (const out of [1.6, 1.9, 2.2]) {
+        const q = city.carSurfaceAt(px + nx * out + tx * k, pz + nz * out + tz * k);
+        if (q && q.small && q.src === 'shophouse') { front = true; break; }
+      }
+    if (!front) return;
+    city.addCarHole(px, pz, nx, nz, 1.7, sp.halfWid + 0.45);
+    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz);
+    // the hit: the car loses a good part of its speed and takes a frontal knock
+    const dv = v * 0.38;
+    const h = this._crashHit;
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = dv; h.vx = s.vx; h.vz = s.vz; h.tall = false; h.tough = 0.5;
+    const r = this.crash.hit(pg, h, false, this._crashRes);
+    car.scaleVelocity(0.62);
+    ambientAudio.crash(dv, v, 70 + (r ? r.glass : 0));
+    this.camRig.addTrauma(Math.min(0.7, 0.2 + v * 0.025));
+    this.chaos.vandalism(3);
+    this.panicNear(px, pz);
   }
 
   /** After the drive step: scraping sparks and sound, the wreck's state for the player. */
@@ -4993,6 +5077,7 @@ export class GameEngine {
     this.crashFx.setNight(this.timeOfDay === 'night');
     this.crashFx.update(dt);
     this.props.update(dt, this.playerPos.x, this.playerPos.z);
+    clutterLayer.update(dt, this.playerPos.x, this.playerPos.z);
     if (!this.activeVehicle?.vehicleState || this.entry) {
       ambientAudio.setScrape(0);
       this.props.softFrame(null, dt);
@@ -5060,11 +5145,18 @@ export class GameEngine {
       drive.car.dmgSteer = hd.pull;
       drive.car.dmgPower = hd.power;
     }
+    if (drive.car && !bus) this.shopfrontAhead(drive.car, dt, vs.group);
     drive.update(dt, this.keys, vs, this.exitWhenStopped);
     this.crashAfterDrive(dt, vs.group);
     if (!this.activeVehicle) return;
     // props the car went through this step: knocked over, and the speed they cost; then foliage drag
     this.props.afterDrive(drive.car);
+    if (drive.car) {
+      // five-foot-way racks, tables, pots and bicycles in the way go flying (props/clutter.ts)
+      const c = drive.car, cs = c.s;
+      const k = clutterLayer.carSweep(cs.x, cs.z, cs.h, c.spec.halfLen, c.spec.halfWid, cs.vx, cs.vz);
+      if (k < 1) c.scaleVelocity(k);
+    }
     this.props.softFrame(drive.car, dt);
     if (this.exitWhenStopped && Math.abs(vs.speed) < 0.8) {
       this.exitVehicle();
