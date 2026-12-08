@@ -99,6 +99,14 @@ export class RoomBuilder {
    * roughness / metalness bucket.
    */
   add(m: Mat, src: THREE.BufferGeometry, mx?: THREE.Matrix4 | null, o: AddOpts = {}) {
+    // recorded now, worked later in slices (see steps): the generator's own run stays short
+    this.ops.push({ m, src, mx: mx ?? null, o, tr: this.tint.r, tg: this.tint.g, tb: this.tint.b });
+  }
+
+  private ops: { m: Mat; src: THREE.BufferGeometry; mx: THREE.Matrix4 | null; o: AddOpts; tr: number; tg: number; tb: number }[] = [];
+
+  private run(op: { m: Mat; src: THREE.BufferGeometry; mx: THREE.Matrix4 | null; o: AddOpts; tr: number; tg: number; tb: number }) {
+    const { m, src, mx, o } = op;
     let g = src.index ? src.toNonIndexed() : src.clone();
     if (mx) g.applyMatrix4(mx);
     let fold: THREE.Color | null = null;
@@ -141,9 +149,9 @@ export class RoomBuilder {
     for (let i = 0; i < n; i++) {
       const a = useAO ? aoAt(this.ao, pos.getX(i), pos.getY(i), pos.getZ(i)) : 1;
       ao[i] = a;
-      col[i * 3] = this.tint.r * a * (fold ? fold.r : 1);
-      col[i * 3 + 1] = this.tint.g * a * (fold ? fold.g : 1);
-      col[i * 3 + 2] = this.tint.b * a * (fold ? fold.b : 1);
+      col[i * 3] = op.tr * a * (fold ? fold.r : 1);
+      col[i * 3 + 1] = op.tg * a * (fold ? fold.g : 1);
+      col[i * 3 + 2] = op.tb * a * (fold ? fold.b : 1);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
@@ -254,11 +262,12 @@ export class RoomBuilder {
 
   // ------------------------------------------------------------ output
 
-  private mesh(parts: Map<string, Part>, name: string) {
+  private *mesh(parts: Map<string, Part>, name: string): Generator<void, { grp: THREE.Group; calls: number; tris: number }> {
     const grp = new THREE.Group();
     grp.name = name;
     let calls = 0, tris = 0;
     for (const { mat, geos } of parts.values()) {
+      yield;
       const merged = mergeGeometries(geos, false);
       if (!merged) continue;
       merged.computeBoundingSphere();
@@ -277,13 +286,42 @@ export class RoomBuilder {
     return { grp, calls, tris };
   }
 
-  /** Merge into meshes. The builder's geometry is released; call once. */
+  /** Merge into meshes in one go. The builder's geometry is released; call once. */
   flush(): RoomMeshes {
-    const main = this.mesh(this.main, 'main');
-    const detail = this.mesh(this.detail, 'detail');
+    const it = this.steps();
+    for (;;) {
+      const n = it.next();
+      if (n.done) return n.value;
+    }
+  }
+
+  /** How many pieces the generator has recorded (a measure of the work ahead). */
+  get pieces() {
+    return this.ops.length;
+  }
+
+  /**
+   * The same work as flush, in steps: each next() does a small piece (a batch of recorded pieces, one merged
+   * mesh), so the caller can spread a room's build over several frames. The last step returns the meshes.
+   */
+  *steps(): Generator<void, RoomMeshes> {
+    let since = 0;
+    for (const op of this.ops) {
+      this.run(op);
+      // a step every few hundred vertices' worth of pieces
+      since += op.src.getAttribute('position').count;
+      if (since > 900) {
+        since = 0;
+        yield;
+      }
+    }
+    this.ops = [];
+    const main = yield* this.mesh(this.main, 'main');
+    const detail = yield* this.mesh(this.detail, 'detail');
     const flat = new THREE.Group();
     flat.name = 'flat';
     let fCalls = 0, fTris = 0;
+    yield;
     if (this.flatGeos.length) {
       const merged = mergeGeometries(this.flatGeos, false);
       if (merged) {
@@ -297,7 +335,7 @@ export class RoomBuilder {
         fTris += merged.getAttribute('position').count / 3;
       }
     }
-    const keep = this.mesh(this.flatKeep, 'keep');
+    const keep = yield* this.mesh(this.flatKeep, 'keep');
     for (const c of [...keep.grp.children]) flat.add(c);
     fCalls += keep.calls;
     fTris += keep.tris;

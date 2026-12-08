@@ -564,7 +564,7 @@ export class PeopleLife {
     const rbRig = !!model.userData.rocketbox;
     // Activities.
     if (look.child) e.act = 'none';
-    else if (p.kind === 'diner') e.act = 'eat';
+    else if (p.kind === 'diner') e.act = model.userData.zbTablePose ? 'none' : 'eat'; // shop-room diners are posed onto their own table (shopRooms/roomPose.ts)
     // staff behind counters (aprons, uniforms) keep their hands free
     else if (p.kind === 'cook' || p.kind === 'npc' || p.kind === 'chat' || model.userData.zbStaff) e.act = 'none';
     else if (walking) {

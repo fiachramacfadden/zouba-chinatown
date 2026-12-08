@@ -1621,6 +1621,8 @@ export class GameEngine {
             ? makeHuman(s.female, v, s.role === 'diner' ? 'diner' : 'ped', { ...pickLook(s.female, v, 'ped'), archetype: s.female ? 'auntie' : 'uncle' }, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined, keepArchetype: true })
             : makeHuman(s.female, v, role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
           if (s.role === 'staff') h.model.userData.zbStaff = true;
+          // their arms are posed onto the real table by the room (shopRooms/roomPose.ts), not by the hawker-table layer
+          if (s.tablePose) h.model.userData.zbTablePose = true;
           if (s.role === 'diner') {
             const root = place(h, h.clips.idle, s.x, s.y + 0.45 - h.hip, s.z, s.heading, false);
             const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
@@ -1638,10 +1640,10 @@ export class GameEngine {
             const person = addPerson(h, root, h.clips.idle, 'diner', s.female);
             return { root, mixer: h.mixer, person };
           }
-          const clip = s.talk ? h.clips.talk : h.clips.idle;
+          const clip = s.clip === 'cook' ? h.clips.cook : s.clip === 'idle' || s.clip === 'walk' ? h.clips.idle : s.talk ? h.clips.talk : h.clips.idle;
           const root = place(h, clip, s.x, s.y, s.z, s.heading, false);
           const person = addPerson(h, root, clip, s.role === 'staff' ? 'cook' : 'standing', s.female, s.name);
-          return { root, mixer: h.mixer, person };
+          return { root, mixer: h.mixer, person, clips: s.clip === 'walk' ? { idle: h.clips.idle, walk: h.clips.walk, walkSpeed: walkSpeed(h) } : undefined };
         },
         despawn: (r) => {
           const person = r.person as PersonEntity;
@@ -6897,6 +6899,7 @@ export class GameEngine {
     this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.life.apply(now, this.camera.position);
+    shopRooms.pose(dt, this.camera.position, this.activeVehicle ? null : this.playerPos);
     this.applyHandshakePoses();
     this.chaos.applyPoses(now);
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);

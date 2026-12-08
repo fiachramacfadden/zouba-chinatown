@@ -35,8 +35,11 @@ export interface ShopOpening {
   /** room space available behind the opening: metres to the left of p0 and right of p1 up to the party walls */
   padL: number;
   padR: number;
-  /** how deep the building runs behind the shopfront line (m) */
+  /** how deep the room may run behind the shopfront line (m): the plot's depth there */
   depth: number;
+  /** the plot's measured depth behind the opening: shallowest of five samples, and their median */
+  plotMin: number;
+  plotMed: number;
 }
 
 const openings: ShopOpening[] = [];
@@ -121,7 +124,7 @@ function nearestInRing(ring: [number, number][], x: number, z: number, dx: numbe
   return best;
 }
 
-export interface OpeningReport extends Omit<ShopOpening, 'id' | 'depth' | 'padL' | 'padR'> {
+export interface OpeningReport extends Omit<ShopOpening, 'id' | 'depth' | 'padL' | 'padR' | 'plotMin' | 'plotMed'> {
   /** party-wall to party-wall span of the unit on the shopfront line (world XZ), left and right from the street */
   u0: [number, number];
   u1: [number, number];
@@ -161,7 +164,7 @@ export function reportShopOpening(r: OpeningReport): number {
   const padR = Math.max(0, Math.min(uR, toR - w / 2 - 0.12));
   const { u0: _u0, u1: _u1, ring: _ring, ...rest } = r;
   void _u0; void _u1; void _ring;
-  const o: ShopOpening = { ...rest, id: openings.length, padL, padR, depth };
+  const o: ShopOpening = { ...rest, id: openings.length, padL, padR, depth, plotMin: ds[0], plotMed: ds[2] };
   openings.push(o);
   rec.room = o.id;
   for (const f of listeners) f(o);

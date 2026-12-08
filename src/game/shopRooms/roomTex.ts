@@ -205,6 +205,61 @@ export function floorMaterial(kind: FloorKind): THREE.MeshStandardMaterial {
 }
 export const FLOOR_REPEAT = 1.2;
 
+let brushed: THREE.MeshStandardMaterial | null = null;
+/**
+ * Brushed stainless sheet for worktops: fine grain along u, long scratches, a few dull ring marks where cups
+ * and pots stand. Box-map it at 0.6 m per repeat. Kept dielectric: under a roof a true metal has nothing bright
+ * to mirror and goes black.
+ */
+export function brushedSteelMaterial(): THREE.MeshStandardMaterial {
+  if (brushed) return brushed;
+  const N = lowTier() ? 256 : 512;
+  const a = cv(N), r = cv(N);
+  const R = rng(4241);
+  a.g.fillStyle = '#c3c8cc';
+  a.g.fillRect(0, 0, N, N);
+  r.g.fillStyle = '#5c5c5c';
+  r.g.fillRect(0, 0, N, N);
+  // the grain: thousands of hair-fine streaks of slightly different brightness, wrapping in u
+  for (let i = 0; i < N * 14; i++) {
+    const y = R() * N, x = R() * N, len = N * (0.15 + R() * 0.6), v = R();
+    a.g.fillStyle = v < 0.5 ? `rgba(255,255,255,${0.03 + R() * 0.07})` : `rgba(40,46,52,${0.03 + R() * 0.07})`;
+    r.g.fillStyle = v < 0.5 ? `rgba(40,40,40,${0.06 + R() * 0.1})` : `rgba(200,200,200,${0.06 + R() * 0.1})`;
+    for (const ox of [0, -N]) {
+      a.g.fillRect(x + ox, y, len, 1);
+      r.g.fillRect(x + ox, y, len, 1);
+    }
+  }
+  // a few deeper scratches across the grain, and dull rings
+  for (let i = 0; i < 14; i++) {
+    a.g.strokeStyle = `rgba(250,252,255,${0.1 + R() * 0.12})`;
+    r.g.strokeStyle = 'rgba(215,215,215,0.5)';
+    a.g.lineWidth = r.g.lineWidth = 0.8;
+    const x = R() * N, y = R() * N, dx = (R() - 0.5) * N * 0.3, dy = (R() - 0.5) * N * 0.3;
+    for (const g of [a.g, r.g]) {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + dx, y + dy);
+      g.stroke();
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = N * (0.15 + R() * 0.7), y = N * (0.15 + R() * 0.7), rad = N * (0.035 + R() * 0.03);
+    a.g.strokeStyle = 'rgba(70,74,78,0.1)';
+    r.g.strokeStyle = 'rgba(225,225,225,0.55)';
+    a.g.lineWidth = r.g.lineWidth = N * 0.006;
+    for (const g of [a.g, r.g]) {
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  brushed = new THREE.MeshStandardMaterial({ map: texOf(a.c, true), roughnessMap: texOf(r.c, false), roughness: 1, metalness: 0, vertexColors: true });
+  brushed.envMapIntensity = 1.3;
+  brushed.name = 'shoproom:brushed-steel';
+  return brushed;
+}
+
 // ------------------------------------------------------------------ shared decal atlas
 
 export interface RoomDecals {
@@ -239,6 +294,14 @@ export interface RoomDecals {
   vent: AtlasRegion;
   /** a folded Chinese-language newspaper, front page up (invented masthead) */
   news: AtlasRegion;
+  /** jar labels: pandan kaya, Hainanese kaya (invented brand) */
+  kaya: AtlasRegion[];
+  /** wrap-round labels for cans, packet drinks and bottles (invented brands): six colourways */
+  drinks: AtlasRegion[];
+  /** printed top and side of a tissue box */
+  tissueBox: AtlasRegion;
+  /** cash register keypad and display */
+  till: AtlasRegion;
 }
 
 let decals: RoomDecals | null = null;
@@ -703,6 +766,85 @@ export function roomDecals(): RoomDecals {
     }
   });
   atlas.texture.needsUpdate = true;
-  decals = { atlas, blob, menu, dishes, clock, calendar, licence, grade, qr, juice, noSmoking, specials, fridge, tv, redPaper, toast, tins, fanGuard, vent, news };
+  const kaya = [0, 1].map((i) =>
+    P(200, 110, (g, w, h) => {
+      g.fillStyle = i ? '#f6ecd2' : '#eef4dc';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = i ? '#8a4a1c' : '#2f7a3d';
+      g.fillRect(0, 0, w, h * 0.16);
+      g.fillRect(0, h * 0.84, w, h * 0.16);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (const cx of [w * 0.25, w * 0.75]) {
+        fit(g, '咖椰', cx, h * 0.4, w * 0.4, (px) => `900 ${px}px ${CN_FONT}`, Math.round(h * 0.34));
+        fit(g, i ? 'HAINANESE KAYA' : 'PANDAN KAYA', cx, h * 0.68, w * 0.44, (px) => `800 ${px}px ${EN_FONT}`, Math.round(h * 0.14));
+      }
+    }),
+  );
+  const drinks = [0, 1, 2, 3, 4, 5].map((i) =>
+    P(192, 96, (g, w, h) => {
+      // invented brands: no real trade dress
+      const d: [string, string, string, string][] = [
+        ['#1f7a3d', '#ffffff', '菊花茶', 'CHRYSANTHEMUM'],
+        ['#f2c230', '#7a1a1a', '柠檬茶', 'LEMON TEA'],
+        ['#c8141e', '#ffffff', '汽水', 'COLA'],
+        ['#f4f1e6', '#1f5fae', '豆奶', 'SOYA MILK'],
+        ['#e36a1c', '#ffffff', '橙汁', 'ORANGE'],
+        ['#2aa1a1', '#ffffff', '100', 'ISOTONIC'],
+      ];
+      const [bg, fg, cn, en] = d[i];
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = fg;
+      g.globalAlpha = 0.25;
+      g.beginPath();
+      g.ellipse(w * 0.25, h * 0.5, w * 0.2, h * 0.42, 0, 0, Math.PI * 2);
+      g.ellipse(w * 0.75, h * 0.5, w * 0.2, h * 0.42, 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (const cx of [w * 0.25, w * 0.75]) {
+        fit(g, cn, cx, h * 0.38, w * 0.4, (px) => `900 ${px}px ${CN_FONT}`, Math.round(h * 0.36));
+        fit(g, en, cx, h * 0.72, w * 0.42, (px) => `800 ${px}px ${EN_FONT}`, Math.round(h * 0.16));
+      }
+    }),
+  );
+  const tissueBox = P(180, 96, (g, w, h) => {
+    g.fillStyle = '#dbe9f4';
+    g.fillRect(0, 0, w, h);
+    const R = rng(91);
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = ['#b9d3ea', '#f4f8fb', '#9cc0e0', '#f2c9d2'][i % 4];
+      g.beginPath();
+      g.arc(R() * w, R() * h, h * (0.04 + R() * 0.07), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#1f4f8a';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    fit(g, 'SOFT TISSUE', w / 2, h * 0.5, w * 0.8, (px) => `800 ${px}px ${EN_FONT}`, Math.round(h * 0.2));
+  });
+  const till = P(200, 200, (g, w, h) => {
+    g.fillStyle = '#2b2d30';
+    g.fillRect(0, 0, w, h);
+    // display window
+    g.fillStyle = '#0c1a12';
+    g.fillRect(w * 0.08, h * 0.06, w * 0.84, h * 0.2);
+    g.fillStyle = '#5dff9a';
+    g.textAlign = 'right';
+    g.textBaseline = 'middle';
+    g.font = `700 ${Math.round(h * 0.14)}px "Courier New",monospace`;
+    g.fillText('3.20', w * 0.88, h * 0.165);
+    // keys: number pad in pale grey, a column of coloured function keys
+    for (let r = 0; r < 5; r++)
+      for (let c = 0; c < 6; c++) {
+        g.fillStyle = c >= 4 ? ['#c8141e', '#e0a21c', '#2f7a3d', '#1f5fae', '#7a7d82'][r] : c === 3 ? '#8d9196' : '#d9dbdd';
+        g.fillRect(w * (0.08 + c * 0.143), h * (0.34 + r * 0.125), w * 0.12, h * 0.1);
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.fillRect(w * (0.08 + c * 0.143), h * (0.34 + r * 0.125) + h * 0.085, w * 0.12, h * 0.015);
+      }
+  });
+  decals = { atlas, blob, menu, dishes, clock, calendar, licence, grade, qr, juice, noSmoking, specials, fridge, tv, redPaper, toast, tins, fanGuard, vent, news, kaya, drinks, tissueBox, till };
   return decals;
 }

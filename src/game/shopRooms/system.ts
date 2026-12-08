@@ -17,12 +17,14 @@ import { RoomBuilder, disposeRoomMeshes, type RoomMeshes } from './rb';
 import { paintRoomLight, setRoomLightStrength, type RoomLightPatch } from './roomLight';
 import { roomDecals } from './roomTex';
 import { material } from '../../interiors/kit';
-import { KM } from './kopiProps';
+import { KM, kopiPotGeo } from './kopiProps';
+import { RoomPoser, type PoseAct } from './roomPose';
+import { kopiCupGeo, cupHandleGeo, saucerGeo, mergeAll } from '../hawker/propGeo';
 import { kopitiamRoom } from './kopitiam';
 import { shelfShopRoom } from './shelfShop';
 import { diningRoom } from './diningRoom';
 import { counterShopRoom } from './counterShop';
-import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle } from './types';
+import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle, SlotAct } from './types';
 
 export type RoomTier = 'low' | 'medium' | 'high';
 
@@ -40,6 +42,12 @@ const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
 const LIGHT_GAIN = 5.4;
+/** Night: the room light as a share of its day strength (see applyLightLevels), and the lit panels and tubes. */
+const NIGHT_ROOM = 0.5;
+const NIGHT_LIT = 0.5;
+/** The spill outside an opening by day, as a share of the room's strength, and how far it reaches (m). */
+const SPILL_DAY = 0.3;
+const SPILL_REACH = 4.2;
 
 const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom];
 const kindOf = new Map<string, RoomKind>();
@@ -77,6 +85,9 @@ interface Room {
   wantPeople: boolean;
   d: number;
   buildMs: number;
+  /** the longest slice of its build and how many frames it took */
+  buildWorst?: number;
+  buildSlices?: number;
   /** its generator threw: left as a far card */
   failed?: boolean;
   peopleFailed?: boolean;
@@ -174,7 +185,7 @@ if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Positi
   float corner = 0.72 + 0.28 * smoothstep(0.0, 0.6, min(ex, min(ey, abs(h.z - D) + 0.3)));
   float depthF = 1.0 - 0.18 * clamp(h.z / max(D, 6.0), 0.0, 1.0);
   vec3 lightC = vec3(1.0, 0.953, 0.875);
-  totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52 * (1.0 - 0.8 * srNight));
+  totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52 * (1.0 - ${(1 - NIGHT_ROOM).toFixed(2)} * srNight));
 }`,
       );
   };
@@ -331,6 +342,7 @@ class ShopRoomSystem {
   }
 
   private clear() {
+    this.pending = null;
     for (const r of this.rooms) this.release(r);
     this.rooms = [];
     this.known = 0;
@@ -349,11 +361,19 @@ class ShopRoomSystem {
     const patches: RoomLightPatch[] = [];
     for (const r of this.rooms) {
       const W = r.dims.width, D = r.dims.depth;
-      // the room box plus a little spill onto the five-foot way; rooms that are not built yet use their kind's usual light
-      patches.push({ pts: [this.toWorld(r, 0, -0.6), this.toWorld(r, W, -0.6), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)], color: r.content?.light.color ?? DEFAULT_LIGHT.color, power: r.content?.light.power ?? DEFAULT_LIGHT.power });
+      // the room box (a hand's width past the threshold), and the light that falls out of the opening across the
+      // five-foot way and onto the kerb; rooms that are not built yet use their kind's usual light
+      const power = r.content?.light.power ?? DEFAULT_LIGHT.power;
+      const o = r.o;
+      patches.push({
+        pts: [this.toWorld(r, 0, -0.15), this.toWorld(r, W, -0.15), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)],
+        color: r.content?.light.color ?? DEFAULT_LIGHT.color,
+        power,
+        spill: { a: [o.p0[0], o.p0[1]], b: [o.p1[0], o.p1[1]], n: [o.nx, o.nz], reach: SPILL_REACH, power: power * (o.kind === 'glass' ? 0.5 : 0.62) },
+      });
     }
     paintRoomLight(patches, ROOM_LOD[this.tier].lightPx);
-    setRoomLightStrength(patches.length ? LIGHT_GAIN : 0);
+    this.applyLightLevels();
   }
 
   private rebuildFar() {
@@ -458,12 +478,51 @@ class ShopRoomSystem {
     }
   }
 
-  private build(r: Room) {
+  /** The room being built: its generator has run (the pieces are recorded); the merging is spread over frames. */
+  private pending: { r: Room; content: RoomContent; it: Generator<void, RoomMeshes>; ms: number; slices: number; worst: number } | null = null;
+
+  /** Start a room: run its generator (records the pieces; quick) and leave the heavy part to buildStep. */
+  private beginBuild(r: Room) {
     const t0 = performance.now();
     const dc = roomDecals();
     const b = new RoomBuilder({ width: r.dims.width, depth: r.dims.depth, height: r.dims.height }, dc.atlas);
     const content = r.kind.build(b, r.o, r.dims, seeded(r.o.seed + r.o.id * 0.37));
-    const meshes = b.flush();
+    const ms = performance.now() - t0;
+    this.pending = { r, content, it: b.steps(), ms, slices: 1, worst: ms };
+  }
+
+  /** Work on the pending room for at most `budget` ms. True when it has just been finished. */
+  private buildStep(budget: number): boolean {
+    const p = this.pending;
+    if (!p) return false;
+    const t0 = performance.now();
+    let done: RoomMeshes | null = null;
+    for (;;) {
+      const n = p.it.next();
+      if (n.done) {
+        done = n.value;
+        break;
+      }
+      if (performance.now() - t0 >= budget) break;
+    }
+    const dt = performance.now() - t0;
+    p.ms += dt;
+    p.slices++;
+    p.worst = Math.max(p.worst, dt);
+    if (!done) return false;
+    this.pending = null;
+    const lightChanged = this.finishBuild(p.r, p.content, done);
+    p.r.buildMs = p.ms;
+    p.r.buildWorst = p.worst;
+    p.r.buildSlices = p.slices;
+    this.worstSlice = Math.max(this.worstSlice, p.worst);
+    if (lightChanged) this.lightDirty = true;
+    return true;
+  }
+  /** the longest single slice of room building so far (ms): the hitch a player could feel */
+  worstSlice = 0;
+
+  private finishBuild(r: Room, content: RoomContent, meshes: RoomMeshes) {
     const g = new THREE.Group();
     g.name = `shoproom-${r.o.id}-${r.o.front}`;
     g.position.set(r.ox, r.floorY, r.oz);
@@ -504,7 +563,6 @@ class ShopRoomSystem {
     r.group = g;
     r.meshes = meshes;
     r.content = content;
-    r.buildMs = performance.now() - t0;
     return lightChanged;
   }
 
@@ -525,9 +583,58 @@ class ShopRoomSystem {
 
   private dropPeople(r: Room) {
     if (!r.people.length) return;
-    for (const p of r.people) this.api?.despawn(p.h);
+    for (const p of r.people) {
+      this.poser.remove(p.h.root);
+      this.api?.despawn(p.h);
+    }
     this.peopleCount -= r.people.length;
     r.people = [];
+  }
+
+  private poser = new RoomPoser();
+  private propMats: Record<string, THREE.MeshStandardMaterial> = {};
+  private propGeos: Record<string, THREE.BufferGeometry> = {};
+
+  private worldAct(r: Room, a: SlotAct, s: PersonSlot): PoseAct | null {
+    if (a.kind === 'table') {
+      const [cx, cz] = this.toWorld(r, a.x, a.z);
+      return { kind: 'table', cx, cz, top: r.floorY + a.top, r: a.r, seatTop: r.floorY + (s.seat ?? 0.46), style: a.style };
+    }
+    if (a.kind === 'wipe') {
+      const [cx, cz] = this.toWorld(r, a.x, a.z);
+      return { kind: 'wipe', cx, cz, top: r.floorY + a.top, r: a.r };
+    }
+    if (a.kind === 'carry') return { kind: 'carry', path: a.path.map(([x, z]) => this.toWorld(r, x, z)), speed: 0.85, pause: 5 };
+    if (a.kind === 'pull') return { kind: 'pull' };
+    if (a.kind === 'serve') return { kind: 'serve' };
+    return null;
+  }
+
+  /** The things in a worker's hands: shared geometry and materials, one small mesh each. */
+  private actProps(a: PoseAct): THREE.Object3D[] {
+    const mat = (key: string, color: string, rough: number, metal = 0) => (this.propMats[key] ??= Object.assign(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { name: `shoproom:prop-${key}` }));
+    const mesh = (geo: THREE.BufferGeometry, m: THREE.Material) => {
+      const o = new THREE.Mesh(geo, m);
+      o.castShadow = false;
+      o.receiveShadow = false;
+      o.visible = false;
+      this.root.add(o);
+      return o;
+    };
+    const cup = () => (this.propGeos.cup ??= mergeAll([saucerGeo().clone(), kopiCupGeo().clone().translate(0, 0.012, 0), cupHandleGeo().clone().translate(0, 0.012, 0)]));
+    if (a.kind === 'pull') {
+      const mug = (this.propGeos.mug ??= mergeAll([kopiCupGeo().clone(), cupHandleGeo().clone()]));
+      const stream = (this.propGeos.stream ??= new THREE.CylinderGeometry(0.0035, 0.0028, 1, 6));
+      return [mesh(kopiPotGeo(), mat('alu', '#c9ccce', 0.3, 0.2)), mesh(mug, mat('ceramic', '#f6f4ec', 0.18)), mesh(stream, mat('kopi', '#2a160b', 0.1))];
+    }
+    if (a.kind === 'wipe') return [mesh((this.propGeos.cloth ??= new THREE.BoxGeometry(0.2, 0.012, 0.15, 3, 1, 2)), mat('cloth', '#e6d9a8', 0.95))];
+    if (a.kind === 'carry') return [mesh(cup(), mat('ceramic', '#f6f4ec', 0.18))];
+    return [];
+  }
+
+  /** After the engine has animated everyone: arms onto tables, the turn to a customer (roomPose.ts). */
+  pose(dt: number, cam: THREE.Vector3, player: THREE.Vector3 | null) {
+    this.poser.apply(dt, cam, player);
   }
 
   /** One more person for the nearest room that wants one (at most one a frame). */
@@ -557,9 +664,18 @@ class ShopRoomSystem {
     const [x, z] = this.toWorld(r, s.x, s.z);
     const dx = r.ax * Math.sin(s.face) - r.o.nx * Math.cos(s.face), dz = r.az * Math.sin(s.face) - r.o.nz * Math.cos(s.face);
     try {
-      const h = this.api.spawn({ x, y: r.floorY, z, heading: Math.atan2(dx, dz), female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name, elder: s.elder });
+      const heading = Math.atan2(dx, dz);
+      const k = s.act?.kind;
+      const h = this.api.spawn({
+        x, y: r.floorY, z, heading, female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name, elder: s.elder,
+        tablePose: k === 'table', clip: k === 'carry' ? 'walk' : k === 'pull' || k === 'wipe' ? 'idle' : undefined,
+      });
       r.people.push({ slot: s, h });
       this.peopleCount++;
+      if (s.act) {
+        const act = this.worldAct(r, s.act, s);
+        if (act) this.poser.add(h.root, act, heading, s.variant + r.o.id * 37, this.actProps(act), h.mixer, h.clips);
+      }
     } catch (e) {
       // leave this room without more people rather than retry every frame
       r.wantPeople = false;
@@ -603,14 +719,23 @@ class ShopRoomSystem {
       if (r.group) built++;
       if (r.state === 'full' || r.state === 'main') for (let i = 0; i < r.fans.length; i++) r.fans[i].rotation.y += dt * (5.2 + ((r.o.id + i) % 3) * 0.9);
     }
-    // one room build at a time, nearest first, never two frames running
-    if (toBuild && this.frame - this.lastBuildFrame > 3) {
+    // one room at a time, nearest first, a few milliseconds of it a frame
+    if (this.pending) {
+      const p = this.pending;
+      try {
+        if (this.buildStep(this.buildBudget)) built++;
+      } catch (e) {
+        this.pending = null;
+        p.r.failed = true;
+        console.error(`[shopRooms] room ${p.r.o.id} (${p.r.o.front}) failed to build`, e);
+      }
+    } else if (toBuild && this.frame - this.lastBuildFrame > 1) {
       this.lastBuildFrame = this.frame;
       try {
-        if (this.build(toBuild)) this.lightDirty = true;
-        built++;
+        this.beginBuild(toBuild);
       } catch (e) {
         // a room that cannot be built keeps its far card: never let one bad room stop the frame loop
+        this.pending = null;
         toBuild.failed = true;
         console.error(`[shopRooms] room ${toBuild.o.id} (${toBuild.o.front}) failed to build`, e);
       }
@@ -621,18 +746,8 @@ class ShopRoomSystem {
       for (let i = 0; i < Math.min(far.length, built - lod.keep); i++) this.release(far[i]);
     }
     if (this.frame % 2 === 0) this.fillPeople(lod);
-    // The night exposure is several stops up: the same tubes would burn out. Bring the field down as night comes on
-    // so a lit shop reads bright against the dark street without clipping.
-    setRoomLightStrength(LIGHT_GAIN * (1 - 0.8 * FACADE_NIGHT.value));
-    // lit panels and tubes too: at the night exposure their day strength blooms into a white haze over the whole shop
-    if (this.frame % 20 === 0) {
-      const k = 1 - 0.82 * FACADE_NIGHT.value;
-      if (k !== this.litK) {
-        this.litK = k;
-        const tex = roomDecals().atlas.texture;
-        for (const spec of [KM.tube, KM.warmLamp, KM.redLamp, KM.atlasLit]) material(spec, tex).emissiveIntensity = (spec.emissiveIntensity ?? 1) * k;
-      }
-    }
+    this.poser.step(dt);
+    this.applyLightLevels();
     if (this.stateDirty && this.state) {
       this.state.needsUpdate = true;
       this.stateDirty = false;
@@ -643,7 +758,31 @@ class ShopRoomSystem {
     }
   }
   private lightDirty = false;
-  private litK = 1;
+  private litK = -1;
+  /** tests: multipliers on the room light, the spill and the lit panels (bisecting a lighting fault) */
+  dbg = { light: 1, spill: 1, lit: 1 };
+
+  /**
+   * Day and night levels. By day the room competes with the sun on the street (exposure 1.38); at night the
+   * exposure is 1.0 and the room is the brightest thing in view: its painted walls should sit just under the
+   * bloom threshold (0.7 linear), so only the tubes and the lit menu glow and the room keeps its contrast.
+   */
+  private applyLightLevels() {
+    const n = FACADE_NIGHT.value;
+    if (!this.rooms.length) {
+      setRoomLightStrength(0, 0);
+      return;
+    }
+    setRoomLightStrength(LIGHT_GAIN * (1 - (1 - NIGHT_ROOM) * n) * this.dbg.light, LIGHT_GAIN * (SPILL_DAY + (NIGHT_ROOM - SPILL_DAY) * n) * this.dbg.spill);
+    const k = (1 - (1 - NIGHT_LIT) * n) * this.dbg.lit;
+    if (k !== this.litK) {
+      this.litK = k;
+      const tex = roomDecals().atlas.texture;
+      for (const spec of [KM.tube, KM.warmLamp, KM.redLamp, KM.atlasLit]) material(spec, tex).emissiveIntensity = (spec.emissiveIntensity ?? 1) * k;
+    }
+  }
+  /** milliseconds of room building allowed per frame */
+  buildBudget = 2.5;
   /** tests: keep rooms drawn when the camera is inside them (the player never is) */
   insideViews = false;
 
@@ -662,7 +801,7 @@ class ShopRoomSystem {
       tier: this.tier, failed: this.rooms.filter((r) => r.failed || r.peopleFailed).map((r) => r.o.id), rooms: this.rooms.length, openings: shopOpenings().length, states: by, built: this.rooms.filter((r) => r.group).length, people: this.peopleCount, tris: Math.round(tris), calls,
       nearest: [...this.rooms].sort((a, b) => a.d - b.d).slice(0, 8).map((r) => ({
         id: r.o.id, front: r.o.front, sign: r.o.sign, d: +r.d.toFixed(1), state: r.state, w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), plot: +r.o.depth.toFixed(1), people: r.people.length,
-        slots: r.content?.people.length ?? null, buildMs: +r.buildMs.toFixed(1), tris: r.meshes ? r.meshes.tris : null, calls: r.meshes ? r.meshes.calls : null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)],
+        slots: r.content?.people.length ?? null, buildMs: +r.buildMs.toFixed(1), buildWorst: +(r.buildWorst ?? 0).toFixed(1), buildSlices: r.buildSlices ?? 0, tris: r.meshes ? r.meshes.tris : null, calls: r.meshes ? r.meshes.calls : null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)],
         // where the person you deal with stands (world x, z), for tests that look at the counter
         staff: ((m) => (m ? this.toWorld(r, m.x, m.z).map((v) => +v.toFixed(2)) : null))(r.content?.people.find((q) => q.must)),
       })),
@@ -671,7 +810,7 @@ class ShopRoomSystem {
 
   /** Every room: where it is and what it is (tests, screenshots, the perf walk). */
   list() {
-    return this.rooms.map((r) => ({ id: r.o.id, front: r.o.front, trade: r.o.trade, kind: r.o.kind, sign: r.o.sign, en: r.o.en ?? null, cn: r.o.cn ?? null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)], w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), state: r.state }));
+    return this.rooms.map((r) => ({ id: r.o.id, front: r.o.front, trade: r.o.trade, kind: r.o.kind, sign: r.o.sign, en: r.o.en ?? null, cn: r.o.cn ?? null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)], w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), plotMin: +r.o.plotMin.toFixed(2), plotMed: +r.o.plotMed.toFixed(2), walkway: +r.o.walkway.toFixed(2), state: r.state }));
   }
 
   /** Every shopfront in the city by front kind: how many there are and how many have a real room (inventory). */
