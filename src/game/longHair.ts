@@ -606,6 +606,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uScalp, vScalp);`
       );
   };
   m.customProgramCacheKey = () => (edge ? 'zb-long-hair-edge-2' : 'zb-long-hair-3');
+  // the fringe needs three's back-then-front order: drawn in one pass, a card can cover the face from
+  // the side (see GameEngine.splitTwoPassMaterials)
+  if (edge) m.userData.zbKeepTwoPass = true;
   matCache.set(key, m);
   return m;
 }
