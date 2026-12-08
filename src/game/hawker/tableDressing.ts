@@ -240,12 +240,12 @@ function pedestalGeo() {
 function stoolSeatGeo() {
   // moulded fibreglass dish: rolled rim, dished top (origin at the underside centre)
   return G.cached('stoolSeat', () =>
-    G.lathe([[0.0005, 0.0], [0.05, 0.0], [0.13, 0.012], [0.168, 0.026], [0.178, 0.04], [0.176, 0.052], [0.166, 0.056], [0.14, 0.05], [0.08, 0.04], [0.0005, 0.037]], 20, [])
+    G.lathe([[0.0005, 0.0], [0.05, 0.0], [0.13, 0.012], [0.168, 0.026], [0.178, 0.04], [0.176, 0.052], [0.166, 0.056], [0.14, 0.05], [0.08, 0.04], [0.0005, 0.037]], 14, [])
   );
 }
 function stoolPostGeo() {
   // a black post on a round floor plate bolted down (origin on the floor, seat cup at the top)
-  return G.cached('stoolPost', () => G.lathe([[0.0005, 0.008], [0.1, 0.008], [0.1, 0.0], [0.11, 0.0], [0.11, 0.008], [0.045, 0.016], [0.026, 0.03], [0.026, 0.41], [0.05, 0.43], [0.06, 0.44], [0.0005, 0.441]], 14, [1, 2, 3, 4, 7]));
+  return G.cached('stoolPost', () => G.lathe([[0.0005, 0.008], [0.1, 0.008], [0.1, 0.0], [0.11, 0.0], [0.11, 0.008], [0.045, 0.016], [0.026, 0.03], [0.026, 0.41], [0.05, 0.43], [0.06, 0.44], [0.0005, 0.441]], 10, [1, 2, 3, 4, 7]));
 }
 function stoolArmGeo() {
   // a curved steel arm from the pedestal foot out and up under the seat, along +x
