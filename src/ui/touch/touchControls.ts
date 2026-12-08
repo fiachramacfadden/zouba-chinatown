@@ -2,7 +2,8 @@
 //
 // Driving: a steering track under the left thumb, 走 (go) and 停 (stop) pedals under the right, a
 // handbrake, 下车 (get out) and the camera. On foot: a move stick that appears where the left thumb
-// lands (push it to the edge to run), a look drag on the right half, and one button for E.
+// lands (push it to the edge to run), a look drag on the right half (engine.cameraLookBy when the
+// build has it), and one button for E.
 // Everything is an outline until it is touched: nothing covers the street.
 //
 // Driving writes into a TouchDrive object (the contract in src/game/drive/driveInput.ts: steer -1..1
@@ -241,14 +242,26 @@ function buildWalk() {
   const canvas = () => document.querySelector('canvas');
   const mouse = (type: string, e: PointerEvent) =>
     (type === 'mousedown' ? canvas() : window)?.dispatchEvent(new MouseEvent(type, { clientX: e.clientX, clientY: e.clientY, movementX: e.movementX, movementY: e.movementY, button: 0, buttons: type === 'mouseup' ? 0 : 1, bubbles: true }));
+  // the engine's own touch look when it has one (cameraLookBy: finger movement in CSS px); else mouse drags
+  const lookBy = () => (window as unknown as { __zb?: { cameraLookBy?: (dx: number, dy: number) => void } }).__zb?.cameraLookBy;
   let lastLook: PointerEvent | null = null;
+  let dragging = false;
   track(look, {
-    down: (e) => mouse('mousedown', e),
-    move: (e) => {
+    down: (e) => {
       lastLook = e;
-      mouse('mousemove', e);
+      dragging = !lookBy();
+      if (dragging) mouse('mousedown', e);
     },
-    up: () => lastLook && mouse('mouseup', lastLook),
+    move: (e) => {
+      const by = lookBy();
+      if (by && !dragging && lastLook) by(e.clientX - lastLook.clientX, e.clientY - lastLook.clientY);
+      else mouse('mousemove', e);
+      lastLook = e;
+    },
+    up: () => {
+      if (dragging && lastLook) mouse('mouseup', lastLook);
+      dragging = false;
+    },
   });
   root.appendChild(look);
 
