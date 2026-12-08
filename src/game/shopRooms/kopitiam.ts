@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { MatSpec } from '../../interiors/kit';
 import { RoomBuilder } from './rb';
-import { floorMaterial, floorSurface, FLOOR_REPEAT, roomDecals, type FloorKind } from './roomTex';
+import { floorMaterial, floorSurface, FLOOR_MEAN, FLOOR_REPEAT, roomDecals, type FloorKind } from './roomTex';
 import type { PersonSlot, RoomContent, RoomKind } from './types';
 import {
   KM, CHAIR_SEAT, TABLE_TOP, altarShelf, condiments, crateStack, cupStack, drinksFridge, eggSaucer, eggTray, fanHub, gasCylinder, glassRiser,
@@ -26,14 +26,21 @@ const PALETTES: { wall: string; band: string }[] = [
 ];
 const DADO = 1.45;
 
+/** The first draws of a room's seeded sequence: which side the stall is on, the wall palette, the floor. */
+function finishes(rnd: () => number) {
+  const flip = rnd() < 0.5;
+  const pal = PALETTES[Math.floor(rnd() * PALETTES.length)];
+  const floorKind: FloorKind = (['mosaic', 'cement', 'terrazzo'] as FloorKind[])[Math.floor(rnd() * 3)];
+  return { flip, pal, floorKind };
+}
+const farOf = (pal: { wall: string }, floorKind: FloorKind) => ({ wall: pal.wall, dado: '#eeebe1', floor: FLOOR_MEAN[floorKind], dadoH: DADO });
+
 function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameters<RoomKind['build']>[2], rnd: () => number): RoomContent {
   const dc = roomDecals();
   const W = d.width, Dp = d.depth, H = d.height;
-  const flip = rnd() < 0.5; // the stall on the left instead of the right
+  const { flip, pal, floorKind } = finishes(rnd); // flip: the stall on the left instead of the right
   const X = (x: number) => (flip ? W - x : x);
   const RY = (ry: number) => (flip ? -ry : ry);
-  const pal = PALETTES[Math.floor(rnd() * PALETTES.length)];
-  const floorKind: FloorKind = (['mosaic', 'cement', 'terrazzo'] as FloorKind[])[Math.floor(rnd() * 3)];
   const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: pal.wall, bright: 1.6, roughness: 0.92, normalScale: 0.35 };
   const band: MatSpec = { color: pal.band, roughness: 0.2, envMapIntensity: 0.9 };
   const people: PersonSlot[] = [];
@@ -273,8 +280,16 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     people,
     fans,
     light: { color: '#fff3df', power: 0.9 },
-    far: { wall: pal.wall, dado: '#eeebe1', floor: floorSurface(floorKind).mean, dadoH: DADO },
+    far: farOf(pal, floorKind),
   };
 }
 
-export const kopitiamRoom: RoomKind = { fronts: ['kopitiam'], maxDepth: 9.2, build };
+export const kopitiamRoom: RoomKind = {
+  fronts: ['kopitiam'],
+  maxDepth: 9.2,
+  build,
+  far: (_o, rnd) => {
+    const f = finishes(rnd);
+    return farOf(f.pal, f.floorKind);
+  },
+};

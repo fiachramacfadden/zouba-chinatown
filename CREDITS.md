@@ -121,3 +121,7 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 ## Hawker props (public/textures/props/*)
 - Dish photo atlas: generated with Google Gemini image models from text prompts (see public/data/open/SOURCES.md).
 - Everything else at the stalls and tables (geometry, labels, posters, textures) is procedural and original to ZǒuBa; all brands shown are invented.
+
+## Shop rooms (src/game/shopRooms/*)
+- Room geometry, furniture, equipment, floor textures, menu boards and all printed matter are procedural and original to ZǒuBa; all brands shown are invented.
+- Reference photos (Wikimedia Commons, studied only, nothing shipped): see "Shop rooms behind the shophouse shopfronts" in public/data/open/SOURCES.md.

@@ -245,3 +245,21 @@ are drawn in code (canvas).
 | Drink labels (16 invented brands), posters, hygiene grade cards, calendar, clock face, cup print, unit and licence plates | Painted in code at run time (`propMats.ts`, `maxwellDressing.ts`, `tableDressing.ts`) | Original work, owned by the game | All brands, licence numbers and notices are invented. |
 | Stainless, laminate, condensation, fibreglass, meat skin textures | Painted in code at run time | Original work, owned by the game | |
 | All prop geometry (crockery, woks, pots, fridges, glass cases, hanging meats, tables, stools, cups) | Procedural (lathes and sweeps in `propGeo.ts`) | Original work, owned by the game | |
+
+## Shop rooms behind the shophouse shopfronts (src/game/shopRooms/*)
+
+Real rooms replace the painted shop interiors. Everything in them is modelled and painted in code (geometry,
+floor mosaic / terrazzo / cement-tile textures, menu boards, clock, calendar, labels; all brands invented).
+Surfaces reuse the CC0 scans already listed above (marble, wood, tiles, plaster, metal). The photos below were
+studied as references only: nothing is shipped, traced or sampled from them.
+
+| Reference (Wikimedia Commons) | Date | Licence | Author | Studied for |
+|---|---|---|---|---|
+| [Drinks stall in a coffee shop in Singapore - 20131030.jpg](https://commons.wikimedia.org/wiki/File:Drinks_stall_in_a_coffee_shop_in_Singapore_-_20131030.jpg) | 2013-10-30 | CC0 | ProjectManhattan | Kopitiam drinks counter: stainless counter, glass riser, cold-drink dispensers, hanging kopi pots, glass-door fridge, crates, lit menu, wall fan |
+| [Coffeemakers; Storytellers.jpg](https://commons.wikimedia.org/wiki/File:Coffeemakers;_Storytellers.jpg) | 2023-07-01 | CC BY-SA 4.0 | Limgengabraham | Kopi station of a coffee shop open since 1974: steel cup cabinet with sliding glass, cloth socks on a wall hook, opened condensed-milk tins, white dado tiles with paint above, small floor tiles |
+| [Economical rice stall in a coffee shop in Singapore - 20131031.jpg](https://commons.wikimedia.org/wiki/File:Economical_rice_stall_in_a_coffee_shop_in_Singapore_-_20131031.jpg) | 2013-10-31 | CC0 | ProjectManhattan | Cooked-food stall inside a coffee shop |
+| [Chin Mee Chin Confectionery (2025) - img 04.jpg](https://commons.wikimedia.org/wiki/File:Chin_Mee_Chin_Confectionery_(2025)_-_img_04.jpg) | 2025-03-15 | CC BY 4.0 | Chainwit. | Coffee-shop entry: tiled dado, shelf on brackets, folding gate |
+| [Kaya toast dip into soft boiled egg.jpg](https://commons.wikimedia.org/wiki/File:Kaya_toast_dip_into_soft_boiled_egg.jpg) | 2020-10-18 | CC BY-SA 4.0 | Pinklily08 | Table setting: kaya toast, soft-boiled eggs in a saucer |
+
+The menu boards in a kopitiam list exactly what its order card sells (`src/food/boards.ts`). No Google Maps,
+Street View or Places imagery was used for the rooms.

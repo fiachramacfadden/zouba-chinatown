@@ -53,7 +53,6 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { bakePeopleSprites } from './peopleSprites';
 import { RB_POOL } from './crowdCatalog';
 import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
@@ -1756,8 +1755,6 @@ export class GameEngine {
       }
 
       this.makeHumanFn = makeHuman;
-      // People seen through the shop windows: Rocketbox cut-outs baked once into the interior atlases.
-      setTimeout(() => void bakePeopleSprites(this.renderer, makeHuman, (m) => rb.hd.untrack(m)).catch((e) => console.warn('people sprites', e)), 0);
       for (let i = 0; i < DRIVER_POOL; i++) this.driverPool.push(this.makeDriver());
     } catch (err) {
       console.error('Human load error:', err);

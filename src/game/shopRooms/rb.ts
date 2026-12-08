@@ -29,6 +29,8 @@ export interface AddOpts {
   noFlat?: boolean;
   /** colour of this piece in the flat layer when the material's own colour is not it (atlas decals) */
   flat?: string;
+  /** only in the flat layer: a stand-in for something the main layer draws another way (instanced goods) */
+  flatOnly?: boolean;
 }
 
 interface Part {
@@ -66,6 +68,10 @@ export class RoomBuilder {
   private detail = new Map<string, Part>();
   private flatGeos: THREE.BufferGeometry[] = [];
   private flatKeep = new Map<string, Part>();
+  /** geometry that is in no main / detail part (flat-only pieces), freed at flush */
+  private strays: THREE.BufferGeometry[] = [];
+  /** meshes built another way (shop goods) that belong to the main or detail layer */
+  private extras: { layer: 'main' | 'detail'; add: (parent: THREE.Object3D) => void }[] = [];
   tint = new THREE.Color(1, 1, 1);
   constructor(readonly ao: AOField, readonly atlas: RoomAtlas | null) {}
 
@@ -74,6 +80,11 @@ export class RoomBuilder {
     _e.set(rx, ry, rz, 'YXZ');
     _q.setFromEuler(_e);
     return new THREE.Matrix4().compose(_v.set(x, y, z), _q, _s.set(sx, sy, sz));
+  }
+
+  /** Something that builds its own meshes (interiors/goods.ts batches): called at flush with the layer's group. */
+  extra(layer: 'main' | 'detail', add: (parent: THREE.Object3D) => void) {
+    this.extras.push({ layer, add });
   }
 
   setTint(c: string | THREE.Color | null) {
@@ -136,10 +147,12 @@ export class RoomBuilder {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
-    const layer = o.detail ? this.detail : this.main;
-    let p = layer.get(key);
-    if (!p) layer.set(key, (p = { mat, geos: [] }));
-    p.geos.push(g);
+    if (!o.flatOnly) {
+      const layer = o.detail ? this.detail : this.main;
+      let p = layer.get(key);
+      if (!p) layer.set(key, (p = { mat, geos: [] }));
+      p.geos.push(g);
+    } else this.strays.push(g);
     if (o.detail || o.noFlat) return;
     // the flat layer: lit panels and glass keep their own material, everything else becomes vertex colour
     const std = mat as THREE.MeshStandardMaterial;
@@ -291,6 +304,22 @@ export class RoomBuilder {
     // every geometry pushed was a private clone: free them now that the merged copies exist
     for (const layer of [this.main, this.detail]) for (const p of layer.values()) p.geos.forEach((g) => g.dispose());
     this.flatGeos.forEach((g) => g.dispose());
+    this.strays.forEach((g) => g.dispose());
+    this.strays = [];
+    const count = (grp: THREE.Group) => {
+      let calls = 0, tris = 0;
+      grp.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        calls++;
+        tris += (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3;
+      });
+      return { calls, tris };
+    };
+    for (const e of this.extras) e.add(e.layer === 'main' ? main.grp : detail.grp);
+    this.extras = [];
+    const cm = count(main.grp), cd = count(detail.grp);
+    main.calls = cm.calls; main.tris = cm.tris; detail.calls = cd.calls; detail.tris = cd.tris;
     this.main.clear();
     this.detail.clear();
     this.flatKeep.clear();

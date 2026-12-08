@@ -52,7 +52,7 @@ export interface RoomContent {
   /** colour and strength (0..1) of the room's lighting in the room light field */
   light: { color: string; power: number };
   /** colours of the far card (the room seen from beyond the real range): walls above and below the dado, floor */
-  far: { wall: string; dado: string; floor: string; dadoH: number };
+  far: { wall: string; dado: string; floor: string; dadoH: number; /** stocked shelving on the side walls: mean colour and height */ side?: string; sideH?: number };
 }
 
 /** Builds one kind of room into the builder and says who is in it. `rnd` is seeded per opening. */
@@ -64,6 +64,8 @@ export interface RoomKind {
   fronts: string[];
   maxDepth: number;
   build: RoomGenerator;
+  /** the far card's colours without building the room (same seeded `rnd` as build gets) */
+  far(o: ShopOpening, rnd: () => number): RoomContent['far'];
 }
 
 export interface RoomPersonSpawn {

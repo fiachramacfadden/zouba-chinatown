@@ -54,9 +54,30 @@ export function setShopRoomsEnabled(on: boolean) {
   enabled = on;
 }
 
+/** Every shopfront reported, with or without a real room behind it (inventory, tests, what to build next). */
+export interface ShopfrontRecord {
+  front: string;
+  trade: string;
+  kind: OpeningKind;
+  /** midpoint of the opening and its outward normal */
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  w: number;
+  en?: string;
+  /** id of the real room, or -1 while the front is still the painted fill */
+  room: number;
+}
+const fronts: ShopfrontRecord[] = [];
+export function shopfrontRecords(): readonly ShopfrontRecord[] {
+  return fronts;
+}
+
 /** A new city build starts: forget the previous openings. */
 export function resetShopOpenings() {
   openings.length = 0;
+  fronts.length = 0;
 }
 
 export function shopOpenings(): readonly ShopOpening[] {
@@ -111,8 +132,10 @@ export interface OpeningReport extends Omit<ShopOpening, 'id' | 'depth' | 'padL'
  * opening's id when a real room takes it (the caller then leaves the opening empty), or -1 to keep the old fill.
  */
 export function reportShopOpening(r: OpeningReport): number {
-  if (!enabled || !supported.has(r.front)) return -1;
   const w = Math.hypot(r.p1[0] - r.p0[0], r.p1[1] - r.p0[1]);
+  const rec: ShopfrontRecord = { front: r.front, trade: r.trade, kind: r.kind, x: (r.p0[0] + r.p1[0]) / 2, z: (r.p0[1] + r.p1[1]) / 2, nx: r.nx, nz: r.nz, w, en: r.en, room: -1 };
+  fronts.push(rec);
+  if (!enabled || !supported.has(r.front)) return -1;
   if (w < 1.2) return -1;
   const ax = -r.nz, az = r.nx; // left to right as seen from the street
   const mx = (r.p0[0] + r.p1[0]) / 2, mz = (r.p0[1] + r.p1[1]) / 2;
@@ -133,6 +156,7 @@ export function reportShopOpening(r: OpeningReport): number {
   void _u0; void _u1; void _ring;
   const o: ShopOpening = { ...rest, id: openings.length, padL, padR, depth };
   openings.push(o);
+  rec.room = o.id;
   for (const f of listeners) f(o);
   return o.id;
 }

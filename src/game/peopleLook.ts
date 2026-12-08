@@ -1,6 +1,6 @@
 /**
  * The look and everyday life of Chinatown's people, all Microsoft Rocketbox avatars (MIT): street crowds,
- * shop staff, hawkers, diners, drivers, police, and the cut-outs seen through shop windows (peopleSprites.ts).
+ * shop staff, hawkers, diners, drivers and police.
  *
  * pickLook(): a Singapore crowd. Mostly Chinese, with Malay and Indian Singaporeans and some tourists,
  * by archetype (uncle, auntie, office worker, student...), with realistic clothing colours, hairstyles,

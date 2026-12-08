@@ -12,11 +12,13 @@
 // person behind the counter first. Light comes from the room light field (roomLight.ts).
 import * as THREE from 'three';
 import { FACADE_NIGHT } from '../facadeKit';
-import { onShopOpening, shopOpenings, supportShopFronts, type ShopOpening } from './openings';
+import { onShopOpening, shopfrontRecords, shopOpenings, supportShopFronts, type ShopOpening } from './openings';
 import { RoomBuilder, disposeRoomMeshes, type RoomMeshes } from './rb';
 import { paintRoomLight, setRoomLightStrength, type RoomLightPatch } from './roomLight';
 import { roomDecals } from './roomTex';
 import { kopitiamRoom } from './kopitiam';
+import { shelfShopRoom } from './shelfShop';
+import { diningRoom } from './diningRoom';
 import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle } from './types';
 
 export type RoomTier = 'low' | 'medium' | 'high';
@@ -30,10 +32,13 @@ export const ROOM_LOD: Record<RoomTier, { detail: number; main: number; flat: nu
 const HYST = 2;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
 const DEFAULT_LIGHT = { color: '#fff3df', power: 0.9 };
-/** Strength of the room light field (irradiance at power 1). */
-const LIGHT_GAIN = 5.2;
+/**
+ * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
+ * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
+ */
+const LIGHT_GAIN = 2.3;
 
-const KINDS: RoomKind[] = [kopitiamRoom];
+const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom];
 const kindOf = new Map<string, RoomKind>();
 for (const k of KINDS) for (const f of k.fronts) kindOf.set(f, k);
 supportShopFronts([...kindOf.keys()]);
@@ -63,6 +68,9 @@ interface Room {
   wantPeople: boolean;
   d: number;
   buildMs: number;
+  /** its generator threw: left as a far card */
+  failed?: boolean;
+  peopleFailed?: boolean;
 }
 
 function seeded(seed: number) {
@@ -84,7 +92,8 @@ function seeded(seed: number) {
  * paint, tiled dado, floor colour and tube-lit ceiling) in parallax. No furniture and no people: it is
  * never shown closer than the flat layer's range, where neither can be told apart.
  * Geometry: uv = metres from the opening's lower-left, color = wall paint, aRoom = (width, height, depth, id),
- * aRoom2 = (floor rgb, dado height). A card whose state texel is set is collapsed in the vertex shader.
+ * aRoom2 = (floor rgb, dado height), aRoom3 = (shelf stock rgb, shelf height; 0 = bare walls). A card whose
+ * state texel is set is collapsed in the vertex shader.
  */
 function farCardMaterial(state: THREE.DataTexture, glass: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: glass ? '#050607' : '#000000', roughness: glass ? 0.04 : 1, metalness: 0, vertexColors: true });
@@ -94,7 +103,7 @@ function farCardMaterial(state: THREE.DataTexture, glass: boolean): THREE.MeshSt
     sh.uniforms.srStateW = { value: state.image.width };
     sh.uniforms.srNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aRoom;\nattribute vec4 aRoom2;\nuniform sampler2D srState;\nuniform float srStateW;\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aRoom;\nattribute vec4 aRoom2;\nattribute vec4 aRoom3;\nuniform sampler2D srState;\nuniform float srStateW;\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nvarying vec4 vSrRoom3;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -103,7 +112,8 @@ vSrN = normalize(mat3(modelMatrix) * objectNormal);
 vSrUv = uv;
 vSrWall = color;
 vSrRoom = aRoom;
-vSrRoom2 = aRoom2;`,
+vSrRoom2 = aRoom2;
+vSrRoom3 = aRoom3;`,
       )
       .replace(
         '#include <project_vertex>',
@@ -111,7 +121,7 @@ vSrRoom2 = aRoom2;`,
 if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nuniform float srNight;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nvarying vec4 vSrRoom3;\nuniform float srNight;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb = vec3(${glass ? '0.02' : '0.0'});`)
       .replace(
         '#include <emissivemap_fragment>',
@@ -145,6 +155,8 @@ if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Positi
     // walls: tiled dado, its glazed band, paint above
     col = h.y < vSrRoom2.a ? vec3(0.9, 0.89, 0.84) : vSrWall;
     if (abs(h.y - vSrRoom2.a) < 0.03) col *= 0.45;
+    // stocked shelving down the side walls: the stock's colour, banded by the shelves
+    if (t == tx && h.y < vSrRoom3.a) col = vSrRoom3.rgb * (0.62 + 0.38 * step(0.3, fract(h.y / 0.4)));
     up = 0.82;
   }
   // light falls off toward the corners and the back of the room, as in the real one
@@ -330,15 +342,16 @@ class ShopRoomSystem {
       if (!c) cells.set(key, (c = { glass: r.o.kind === 'glass', rooms: [] }));
       c.rooms.push(i);
     });
-    const col = new THREE.Color(), fl = new THREE.Color();
+    const col = new THREE.Color(), fl = new THREE.Color(), side = new THREE.Color();
     for (const c of cells.values()) {
       const k = c.rooms.length;
-      const pos = new Float32Array(k * 18), nor = new Float32Array(k * 18), uv = new Float32Array(k * 12), color = new Float32Array(k * 18), a1 = new Float32Array(k * 24), a2 = new Float32Array(k * 24);
+      const pos = new Float32Array(k * 18), nor = new Float32Array(k * 18), uv = new Float32Array(k * 12), color = new Float32Array(k * 18), a1 = new Float32Array(k * 24), a2 = new Float32Array(k * 24), a3 = new Float32Array(k * 24);
       c.rooms.forEach((ri, q) => {
         const r = this.rooms[ri], o = r.o;
-        const far = r.content?.far ?? { wall: '#e8e0c6', dado: '#eeebe1', floor: '#b0aa98', dadoH: 1.45 };
+        const far: RoomContent['far'] = r.content?.far ?? r.kind.far(o, seeded(o.seed + o.id * 0.37));
         col.set(far.wall);
         fl.set(far.floor);
+        side.set(far.side ?? '#000000');
         const w0 = Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]);
         const yb = o.kind === 'glass' ? o.floorY + 0.3 : o.floorY, H = o.topY - o.floorY;
         // just behind the shopfront line, so shutter rails and mullions stay in front
@@ -363,6 +376,7 @@ class ShopRoomSystem {
           color[b3] = col.r; color[b3 + 1] = col.g; color[b3 + 2] = col.b;
           a1[b4] = w0; a1[b4 + 1] = H; a1[b4 + 2] = r.dims.depth; a1[b4 + 3] = ri;
           a2[b4] = fl.r; a2[b4 + 1] = fl.g; a2[b4 + 2] = fl.b; a2[b4 + 3] = far.dadoH;
+          a3[b4] = side.r; a3[b4 + 1] = side.g; a3[b4 + 2] = side.b; a3[b4 + 3] = far.sideH ?? 0;
         });
       });
       const g = new THREE.BufferGeometry();
@@ -372,6 +386,7 @@ class ShopRoomSystem {
       g.setAttribute('color', new THREE.BufferAttribute(color, 3));
       g.setAttribute('aRoom', new THREE.BufferAttribute(a1, 4));
       g.setAttribute('aRoom2', new THREE.BufferAttribute(a2, 4));
+      g.setAttribute('aRoom3', new THREE.BufferAttribute(a3, 4));
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, c.glass ? this.farMats.glass : this.farMats.open);
       mesh.name = 'shoproom-far';
@@ -471,7 +486,7 @@ class ShopRoomSystem {
     let bestSlot: PersonSlot | null = null;
     let bestScore = Infinity;
     for (const r of this.rooms) {
-      if (!r.wantPeople || !r.content) continue;
+      if (!r.wantPeople || !r.content || r.peopleFailed) continue;
       const have = r.people.length;
       const want = Math.min(lod.perRoom, r.content.people.length);
       if (have >= want) continue;
@@ -490,9 +505,16 @@ class ShopRoomSystem {
     const s = bestSlot, r = best;
     const [x, z] = this.toWorld(r, s.x, s.z);
     const dx = r.ax * Math.sin(s.face) - r.o.nx * Math.cos(s.face), dz = r.az * Math.sin(s.face) - r.o.nz * Math.cos(s.face);
-    const h = this.api.spawn({ x, y: r.floorY, z, heading: Math.atan2(dx, dz), female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name });
-    r.people.push({ slot: s, h });
-    this.peopleCount++;
+    try {
+      const h = this.api.spawn({ x, y: r.floorY, z, heading: Math.atan2(dx, dz), female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name });
+      r.people.push({ slot: s, h });
+      this.peopleCount++;
+    } catch (e) {
+      // leave this room without more people rather than retry every frame
+      r.wantPeople = false;
+      r.peopleFailed = true;
+      console.error(`[shopRooms] could not seat someone in room ${r.o.id}`, e);
+    }
   }
 
   /** Once a frame, with the camera position. */
@@ -523,7 +545,7 @@ class ShopRoomSystem {
       r.wantPeople = front && d < lim(lod.people, r.people.length > 0);
       if (!r.wantPeople && r.people.length) this.dropPeople(r);
       if (want !== 'far' && !r.group) {
-        if (!toBuild || d < toBuild.d) toBuild = r;
+        if (!r.failed && (!toBuild || d < toBuild.d)) toBuild = r;
         want = 'far';
       }
       this.setState(r, want);
@@ -533,8 +555,14 @@ class ShopRoomSystem {
     // one room build at a time, nearest first, never two frames running
     if (toBuild && this.frame - this.lastBuildFrame > 3) {
       this.lastBuildFrame = this.frame;
-      if (this.build(toBuild)) this.lightDirty = true;
-      built++;
+      try {
+        if (this.build(toBuild)) this.lightDirty = true;
+        built++;
+      } catch (e) {
+        // a room that cannot be built keeps its far card: never let one bad room stop the frame loop
+        toBuild.failed = true;
+        console.error(`[shopRooms] room ${toBuild.o.id} (${toBuild.o.front}) failed to build`, e);
+      }
     }
     // release the farthest built rooms past the tier's keep count
     if (built > lod.keep && this.frame % 30 === 0) {
@@ -565,7 +593,7 @@ class ShopRoomSystem {
       if (r.state === 'full') { tris += r.meshes.tris.detail; calls += r.meshes.calls.detail; }
     }
     return {
-      tier: this.tier, rooms: this.rooms.length, openings: shopOpenings().length, states: by, built: this.rooms.filter((r) => r.group).length, people: this.peopleCount, tris: Math.round(tris), calls,
+      tier: this.tier, failed: this.rooms.filter((r) => r.failed || r.peopleFailed).map((r) => r.o.id), rooms: this.rooms.length, openings: shopOpenings().length, states: by, built: this.rooms.filter((r) => r.group).length, people: this.peopleCount, tris: Math.round(tris), calls,
       nearest: [...this.rooms].sort((a, b) => a.d - b.d).slice(0, 8).map((r) => ({
         id: r.o.id, front: r.o.front, sign: r.o.sign, d: +r.d.toFixed(1), state: r.state, w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), plot: +r.o.depth.toFixed(1), people: r.people.length,
         slots: r.content?.people.length ?? null, buildMs: +r.buildMs.toFixed(1), tris: r.meshes ? r.meshes.tris : null, calls: r.meshes ? r.meshes.calls : null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)],
@@ -576,6 +604,26 @@ class ShopRoomSystem {
   /** Every room: where it is and what it is (tests, screenshots, the perf walk). */
   list() {
     return this.rooms.map((r) => ({ id: r.o.id, front: r.o.front, trade: r.o.trade, kind: r.o.kind, sign: r.o.sign, en: r.o.en ?? null, cn: r.o.cn ?? null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)], w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), state: r.state }));
+  }
+
+  /** Every shopfront in the city by front kind: how many there are and how many have a real room (inventory). */
+  census() {
+    const by: Record<string, { open: number; glass: number; real: number }> = {};
+    for (const f of shopfrontRecords()) {
+      const c = (by[f.front] ??= { open: 0, glass: 0, real: 0 });
+      c[f.kind]++;
+      if (f.room >= 0) c.real++;
+    }
+    return by;
+  }
+
+  /** Shopfronts of one front kind nearest a point (tests, screenshots). */
+  frontsNear(x: number, z: number, front?: string, n = 5) {
+    return shopfrontRecords()
+      .filter((f) => !front || f.front === front)
+      .map((f) => ({ ...f, d: +Math.hypot(f.x - x, f.z - z).toFixed(1) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, n);
   }
 
   /** Room-local point to world (tests and screenshots). */

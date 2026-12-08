@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
-import { drawPersonSprite } from './peopleSprites';
 
 // Shared facade materials for the shophouse and plain-building layers:
 //  - world-space weathered lime plaster (Poly Haven painted_plaster_wall, CC0) with normal + roughness maps,
@@ -344,11 +343,6 @@ function counter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   }
 }
 
-/** Shopkeeper behind a counter whose top is at y (Rocketbox cut-out, peopleSprites.ts). */
-function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
-  drawPersonSprite(ctx, shirt === '#ffffff' || shirt === '#f2f2f2' ? 'staff' : 'stand', x, y + 33 * s, 56 * s, x * 0.29 + y * 0.91, { clipY: y });
-}
-
 const BACK: Record<string, string> = {
   herbs: '#5e4129', kopitiam: '#d6ccb2', tailor: '#e4dccf', counter: '#7a1d1d', souvenir: '#efe4cc', mart: '#f0f2f2',
   textiles: '#6d2a2a', restaurant: '#a9402c', glass: '#eef2f4', bakery: '#f1dfbd', bakkwa: '#9c2a1e', bar: '#2a1b12',
@@ -472,7 +466,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
         for (let k = 0; k < 18; k++) ctx.fillRect(X + 28 + i * 98 + (k % 6) * 12, Y + 60 + Math.floor(k / 6) * 90, 7, 26);
       }
       counter(ctx, X + 16, Y + 380, 480, 132, '#d9d4c8', '#2a2a2a', gold ? '#f5c542' : '#e0e0e0');
-      person(ctx, X + 300, Y + 380, 1.6, '#f2f2f2');
       break;
     case 'mart':
     case 'glass':
@@ -530,7 +523,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
     case 'bakkwa':
       shelving(ctx, X + 10, Y + 60, 492, 260, 4, wood, PRODUCT_PAL.bakery, seed, 'box');
       counter(ctx, X + 20, Y + 360, 472, 152, '#e9e4d8', front === 'bakkwa' ? '#8b1a1a' : '#6b4a2e', '#e0a458');
-      person(ctx, X + 140, Y + 360, 1.7, '#ffffff');
       break;
     case 'bar':
     case 'izakaya':
@@ -548,7 +540,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
       shelving(ctx, X + 260, Y + 60, 230, 240, 3, wood, PRODUCT_PAL.bakery, seed, 'tin');
       chalkMenu(ctx, X + 30, Y + 70, 190, 120, seed); // menu blackboard
       counter(ctx, X + 20, Y + 360, 472, 152, '#d9d4c8', front === 'hotel' ? '#2a1b12' : '#6b4a2e', null);
-      person(ctx, X + 360, Y + 360, 1.7, '#2f4f3e');
       break;
     case 'tailor':
       for (let i = 0; i < 14; i++) {
@@ -571,8 +562,6 @@ export function paintBackWall(ctx: CanvasRenderingContext2D, X: number, Y: numbe
       }
       menuLightbox(ctx, X + 40, Y + 110, 430, 140, front === 'kopitiam', seed);
       counter(ctx, X + 20, Y + 330, 472, 182, '#c9c3b5', front === 'kopitiam' ? '#7a8a80' : '#5a2a1a', null);
-      person(ctx, X + 160, Y + 330, 1.6, '#ffffff');
-      person(ctx, X + 330, Y + 330, 1.6, '#c1121f');
       break;
     }
     default:

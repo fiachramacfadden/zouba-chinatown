@@ -67,6 +67,8 @@ function cv(n: number) {
 }
 
 export type FloorKind = 'mosaic' | 'terrazzo' | 'cement';
+/** Mean albedo of each floor (the simplified room and the far card use it without painting the texture). */
+export const FLOOR_MEAN: Record<FloorKind, string> = { mosaic: '#b9ab90', terrazzo: '#a9a999', cement: '#a5ad9c' };
 const floors = new Map<FloorKind, SurfaceSet>();
 
 /**
@@ -81,7 +83,7 @@ export function floorSurface(kind: FloorKind): SurfaceSet {
   const N = lowTier() ? 512 : 1024;
   const a = cv(N), r = cv(N), h = cv(N);
   const R = rng(kind.length * 31 + 7);
-  let mean = '#b9b0a0';
+  const mean = FLOOR_MEAN[kind];
   if (kind === 'mosaic') {
     const n = 48; // 25 mm tiles over 1.2 m
     const s = N / n;
@@ -110,7 +112,6 @@ export function floorSurface(kind: FloorKind): SurfaceSet {
         h.g.fillStyle = `rgb(${hv},${hv},${hv})`;
         h.g.fillRect(x * s + gx / 2 + o, y * s + gx / 2 - o, s - gx, s - gx);
       }
-    mean = '#b9ab90';
   } else if (kind === 'terrazzo') {
     a.g.fillStyle = '#a9ab9c';
     a.g.fillRect(0, 0, N, N);
@@ -138,7 +139,6 @@ export function floorSurface(kind: FloorKind): SurfaceSet {
       h.g.fillRect(p - 1.5, 0, 3, N);
       h.g.fillRect(0, p - 1.5, N, 3);
     }
-    mean = '#a9a999';
   } else {
     const n = 6; // 200 mm tiles
     const s = N / n;
@@ -172,7 +172,6 @@ export function floorSurface(kind: FloorKind): SurfaceSet {
       h.g.fillRect(k * s - 1.6, 0, 3.2, N);
       h.g.fillRect(0, k * s - 1.6, N, 3.2);
     }
-    mean = '#a5ad9c';
   }
   // years of mopping: soft darker patches and a fine grain over everything
   for (let i = 0; i < 26; i++) {
