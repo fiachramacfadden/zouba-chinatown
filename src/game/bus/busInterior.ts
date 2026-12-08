@@ -695,6 +695,13 @@ function foldedSeat(sea: G[], hard: G[], x: number, f: number, z: number, col: s
   hard.push(rbox(0.05, 0.92, 0.44, 0.02, x, f + 0.86, z, SHELL));
 }
 
+/** Hanging strap grips (the bottom bar of each triangle), bus space, per type: for the riders' hands. */
+const GRIPS = new Map<BusType, { x: number; y: number; z: number; deck: number }[]>();
+export function busGrips(type: BusType) {
+  if (!GRIPS.has(type)) cabinGeometry(type);
+  return GRIPS.get(type) ?? [];
+}
+
 function cabinGeometry(type: BusType): CabinGeos {
   const got = cabins.get(type);
   if (got) return got;
@@ -702,6 +709,8 @@ function cabinGeometry(type: BusType): CabinGeos {
   const lay = LAYOUT[type];
   const plan = busPlan(type);
   const S = SCHEMES[type];
+  const grips: { x: number; y: number; z: number; deck: number }[] = [];
+  GRIPS.set(type, grips);
   const lin: G[] = [];
   const cei: G[] = [];
   const pol: G[] = [];
@@ -871,6 +880,7 @@ function cabinGeometry(type: BusType): CabinGeos {
         if (hole && sx < 0 && z > hole[2] - 0.1 && z < hole[3] + 0.1) continue;
         if (z < rz - rl / 2 || z > rz + rl / 2) continue;
         // a webbing strap and the triangular grip
+        grips.push({ x: rx, y: ceil - 0.5, z, deck: di });
         pol.push(box(0.012, 0.2, 0.03, rx, ceil - 0.32, z, S.gripsEverywhere ? '#6d7073' : '#3c3f42'));
         pol.push(prep(new THREE.TorusGeometry(0.065, 0.011, 6, 3).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(rx, ceil - 0.47, z), S.grip));
       }

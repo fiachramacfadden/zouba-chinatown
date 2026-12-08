@@ -24,6 +24,7 @@ import { WebGLPathTracer } from 'three-gpu-pathtracer';
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/src/workers/GenerateMeshBVHWorker.js';
 import { CENTER } from 'three-mesh-bvh';
 import { DAY_HDRI_URL, SKY_YAW } from './renderPipeline';
+import { dropRestored, restoreGeometry } from './gpuMemory';
 // @ts-ignore -- internal module, no type declarations
 import { RenderTarget2DArray } from 'three-gpu-pathtracer/src/uniforms/RenderTarget2DArray.js';
 
@@ -143,7 +144,8 @@ function texAverage(t: THREE.Texture | null | undefined): THREE.Vector4 | null {
   if (avgCache.has(t)) return avgCache.get(t)!;
   let out: THREE.Vector4 | null = null;
   try {
-    const img = t.image as any;
+    // a map whose page copy was dropped after upload (gpuMemory.ts) keeps a 16 px thumbnail
+    const img = (t.image as any)?.zbThumb ?? (t.image as any);
     const N = 16;
     let px: ArrayLike<number> | null = null;
     let scale = 255;
@@ -789,6 +791,7 @@ class Gatherer {
   addMesh(o: THREE.Mesh, isTile: boolean) {
     const g = o.geometry;
     if (!g?.attributes?.position) return;
+    restoreGeometry(g); // static blocks drop their vertex arrays after upload (gpuMemory.ts)
     if (!g.boundingSphere) g.computeBoundingSphere();
     const inst = o as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {
@@ -1572,6 +1575,7 @@ export class PhotoMode {
       if (g.tris > MAX_TRIS) g = this.gather(Math.max(this.rNear + 10, rFar * Math.sqrt(MAX_TRIS / g.tris)));
       g.bakeGround(renderer);
       const res = g.build(this.opts.maxTex ?? MAX_TEX);
+      dropRestored(); // the traced scene has its own copies now
       if (token !== this.token) return disposeScene(res.scene);
       this.ptScene = res.scene;
       Object.assign(this.stats, { tris: res.tris, meshes: res.meshes, textures: res.textures, droppedTex: res.dropped, gatherMs: Math.round(performance.now() - t0) });
@@ -1991,6 +1995,7 @@ export class PhotoMode {
     this.worker = null;
     if (this.ptScene) disposeScene(this.ptScene);
     this.ptScene = null;
+    dropRestored();
     this.ptCamera = null;
     this.envTex?.dispose();
     this.envTex = null;

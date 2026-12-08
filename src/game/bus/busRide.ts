@@ -7,8 +7,8 @@
 // off at the first chance. Captains and passengers near the player are real rigged people.
 import * as THREE from 'three';
 import { BUS_DIMS, busPlan, floorAt, lowerFloorAt, type BusPlan, type BusSeat, type BusType } from './busSpec';
-import type { BusDoors, BusScreens } from './busInterior';
-import { applySeatPose, armsUp, reachFor, seatBones } from '../vehicles/seatPose';
+import { busGrips, type BusDoors, type BusScreens } from './busInterior';
+import { applySeatPose, armReach, armsUp, reachFor, reachIK, seatBones } from '../vehicles/seatPose';
 import { ensureStandPose, type JackedDrivers } from '../vehicles/jackedDriver';
 
 export interface RideBus {
@@ -35,7 +35,7 @@ export interface BusHost {
   playerModel(): THREE.Object3D | null;
   getYaw(): number;
   setYaw(y: number): void;
-  setLoco(s: 'idle' | 'walk' | 'run'): void;
+  setLoco(s: 'idle' | 'walk' | 'run', speed?: number): void;
   mixerUpdate(dt: number): void;
   keys: Set<string>;
   camOffsets(): { yaw: number; pitch: number };
@@ -87,6 +87,41 @@ interface Ride {
   pullT: number;
   pullFrom: THREE.Vector3 | null;
   camL: THREE.Vector3 | null;
+  /** Standing: the grip the hand is on (bus space), which hand, and how far the arm is on it (0..1). */
+  hold: { p: THREE.Vector3; right: boolean } | null;
+  holdK: number;
+  /** Camera arm swung round an obstruction (radians, eased) and the swing it is heading for. */
+  swing: number;
+  swingT: number;
+  /** The body hidden because the lens is in the head (with hysteresis, no flicker). */
+  hideBody: boolean;
+  turnV?: number;
+  /** Through the door: the camera cuts in or out of the cabin behind a quick dip to black (never sweeps through the wall). */
+  cut?: 'out' | 'snap' | null;
+  cutAt?: number;
+  /** After boarding: turn to face the front (the camera then has the open gangway behind the player). */
+  faceTo?: number | null;
+}
+
+/** A short dip to black over the game (getting on and off the bus): `mid` runs at the darkest point. */
+function dipToBlack(ms: number, mid: () => void) {
+  let el = document.getElementById('zb-dip') as HTMLDivElement | null;
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'zb-dip';
+    Object.assign(el.style, { position: 'fixed', inset: '0', background: '#000', opacity: '0', pointerEvents: 'none', zIndex: '40', transition: `opacity ${ms / 2}ms ease-in-out` });
+    document.body.appendChild(el);
+  }
+  el.style.transition = `opacity ${ms / 2}ms ease-in-out`;
+  // force the start state before the transition
+  void el.offsetWidth;
+  el.style.opacity = '1';
+  window.setTimeout(() => {
+    mid();
+    window.setTimeout(() => {
+      if (el) el.style.opacity = '0';
+    }, 40);
+  }, ms / 2);
 }
 
 interface Crew {
@@ -168,7 +203,8 @@ export class BusSystem {
     const d = plan.doors[0];
     const out = d.outside.clone().setZ(d.inside.z);
     const reader = new THREE.Vector3(0.55, plan.decks[0].floor, plan.readers[0][2]);
-    const aisle = new THREE.Vector3(0.05, plan.decks[0].floor, plan.L / 2 - 2.5);
+    // inside, a step past the cab (standing at the cab offered "pull out the captain"), by the first grips
+    const aisle = new THREE.Vector3(0.05, plan.decks[0].floor, plan.L / 2 - 3.15);
     const path = [local, out, d.inside.clone(), reader, aisle];
     if (local.distanceTo(out) > 8) path.splice(0, 1, out.clone().add(new THREE.Vector3(0.6, 0, -1)));
     this.ride = this.newRide(b, plan, 'board', path);
@@ -191,8 +227,12 @@ export class BusSystem {
   }
 
   private newRide(b: RideBus, plan: BusPlan, state: RideState, path: THREE.Vector3[]): Ride {
+    // start exactly where the player stands (height too: the pavement is above the bus's road level)
     const p = path[0].clone();
-    const r: Ride = { bus: b, plan, state, t: 0, p, yaw: Math.atan2(path[1].x - p.x, path[1].z - p.z), deck: 0, path: path.slice(1), seat: null, standFrom: null, bell: false, tapped: false, captain: null, pullT: 0, pullFrom: null, camL: null };
+    p.y = this.host.playerPos.y - b.group.position.y;
+    // and facing the way the player faces (the walk then turns toward the door)
+    const yaw0 = wrap(this.host.getYaw() - b.group.rotation.y);
+    const r: Ride = { bus: b, plan, state, t: 0, p, yaw: yaw0, deck: 0, path: path.slice(1), seat: null, standFrom: null, bell: false, tapped: false, captain: null, pullT: 0, pullFrom: null, camL: null, hold: null, holdK: 0, swing: 0, swingT: 0, hideBody: false };
     this.host.playerRoot.visible = true;
     return r;
   }
@@ -236,7 +276,12 @@ export class BusSystem {
         const d = r.plan.doors[di];
         const outside = d.outside.clone();
         outside.z = Math.max(d.z0 + 0.25, Math.min(d.z1 - 0.25, r.p.z));
-        r.path = [d.inside.clone().setZ(outside.z), outside];
+        // step down, then a pace along the kerb toward the front: the player ends up beside the bus, facing
+        // along it, so the street camera behind them is out on the pavement and not inside the bus
+        const along = outside.clone();
+        along.x += Math.sign(outside.x) * 0.35;
+        along.z += 0.9;
+        r.path = [d.inside.clone().setZ(outside.z), outside, along];
         r.state = 'alight';
         r.t = 0;
         return true;
@@ -359,6 +404,7 @@ export class BusSystem {
         if (this.followPath(r, dt, 1.7)) {
           r.state = 'walk';
           r.t = 0;
+          r.faceTo = 0;
         }
         // tap the card at the reader
         if (!r.tapped && r.path.length === 1) {
@@ -383,7 +429,7 @@ export class BusSystem {
           r.state = 'seated';
           r.t = 0;
         }
-        this.host.setLoco(k < 0.6 ? 'walk' : 'idle');
+        this.host.setLoco(k < 0.6 ? 'walk' : 'idle', 1.1);
         break;
       }
       case 'seated':
@@ -433,11 +479,18 @@ export class BusSystem {
       r.p.x += (dx / d) * step;
       r.p.z += (dz / d) * step;
     }
-    // inside the body: the deck floor; outside: the street (bus space y = 0 is about road level)
+    // inside the body: the deck floor; outside: the pavement or road under the feet (in bus space)
     const inside = Math.abs(r.p.x) < r.plan.W / 2 - 0.05;
-    r.p.y += ((inside ? lowerFloorAt(r.plan, r.p.z) : 0) - r.p.y) * Math.min(1, dt * 14);
+    let fy: number;
+    if (inside) fy = lowerFloorAt(r.plan, r.p.z);
+    else {
+      const w = this._v.copy(r.p).applyMatrix4(r.bus.group.matrixWorld);
+      fy = this.host.floorY(w.x, w.z) - r.bus.group.position.y;
+    }
+    // a step up or down is taken over a stride, not in one frame
+    r.p.y += (fy - r.p.y) * Math.min(1, dt * 9);
     r.deck = 0;
-    this.host.setLoco(r.path.length ? 'walk' : 'idle');
+    this.host.setLoco(r.path.length ? 'walk' : 'idle', speed);
     return r.path.length === 0;
   }
 
@@ -447,7 +500,15 @@ export class BusSystem {
     const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const turn = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
     const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    if (turn) r.yaw += turn * 2.2 * dt;
+    // turning eases in and out like on the street
+    r.turnV = (r.turnV ?? 0) + (turn * 2.2 - (r.turnV ?? 0)) * (1 - Math.exp(-dt / 0.08));
+    r.yaw += r.turnV * dt;
+    if (turn || fwd) r.faceTo = null;
+    else if (r.faceTo != null) {
+      const d = wrap(r.faceTo - r.yaw);
+      r.yaw += d * (1 - Math.exp(-dt * 3.2));
+      if (Math.abs(d) < 0.02) r.faceTo = null;
+    }
     if (!fwd) {
       this.host.setLoco('idle');
       return;
@@ -469,7 +530,17 @@ export class BusSystem {
     };
     // slide along walls and seat ends
     if (!tryMove(nx, nz) && !tryMove(nx, r.p.z)) tryMove(r.p.x, nz);
-    this.host.setLoco(run ? 'run' : 'walk');
+    this.host.setLoco(run ? 'run' : 'walk', Math.abs(sp));
+  }
+
+  /**
+   * After the buses have moved this frame: put the player back on the ride's spot in the bus. update()
+   * runs before the traffic step, so without this the player is drawn where the bus was a frame ago, and
+   * shakes against the cabin by however far the bus moved (worse the uneven the frames).
+   */
+  follow() {
+    const r = this.ride;
+    if (r) this.place(r);
   }
 
   /** Put the player's model where the ride says (bus space to world). */
@@ -854,15 +925,15 @@ export class BusSystem {
   // ------------------------------------------------------------ poses and camera
 
   /** After the mixers: the player seated / holding on, reaching for the captain. */
-  applyPoses(now: number) {
+  applyPoses(now: number, dt = 1 / 60) {
     const r = this.ride;
     const m = this.host.playerModel();
     if (!r || !m) return;
     const q = r.bus.group.getWorldQuaternion(this._q);
+    this.holdOn(r, m, dt);
     if (r.state === 'seated') applySeatPose(m, q, 'bench', 1);
     else if (r.state === 'sitting') applySeatPose(m, q, 'bench', smooth(r.t / 0.6));
     else if (r.state === 'standing') applySeatPose(m, q, 'bench', 1 - smooth(r.t / 0.5));
-    else if (r.state === 'walk' && r.bus.v > 0.5 && !this.host.keys.has('KeyW')) applySeatPose(m, q, 'grab', 0.9);
     else if (r.state === 'hijack' && r.captain) {
       const head = seatBones(r.captain.model).head;
       if (head) {
@@ -872,6 +943,79 @@ export class BusSystem {
       }
     } else if (r.state === 'hijack' && !r.path.length && r.pullT > 1.35) applySeatPose(m, q, 'bus-wheel', smooth((r.pullT - 1.35) / 0.7));
     void now;
+  }
+
+  private _g = new THREE.Vector3();
+  private _hint = new THREE.Vector3();
+
+  /**
+   * Standing in the bus, a hand goes to the nearest hanging strap, pole or seat-back handle within reach
+   * (two-bone IK, so the hand is on it, not waving at the ceiling); it eases on and off, and lets go to
+   * walk. Bus space throughout, so the grip rides with the bus.
+   */
+  private holdOn(r: Ride, m: THREE.Object3D, dt: number) {
+    const keys = this.host.keys;
+    const moving = keys.has('KeyW') || keys.has('KeyS') || keys.has('ArrowUp') || keys.has('ArrowDown');
+    const standing = r.state === 'walk' && !moving && Math.abs(r.p.x) < r.plan.W / 2 - 0.3;
+    const reachR = armReach(m, true) || 0.55, reachL = armReach(m, false) || 0.55;
+    if (standing) {
+      // shoulders in bus space (facing r.yaw; +x local of the body is its left)
+      const fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
+      const shY = r.p.y + 1.42;
+      const keep = r.hold;
+      if (keep) {
+        const right = keep.right;
+        const sx = r.p.x + (right ? -fz : fz) * 0.19, sz = r.p.z + (right ? fx : -fx) * 0.19;
+        const d = Math.hypot(keep.p.x - sx, keep.p.y - shY, keep.p.z - sz);
+        if (d > (right ? reachR : reachL) + 0.12) r.hold = null;
+      }
+      if (!r.hold && r.holdK < 0.05) r.hold = this.nearestGrip(r, shY, reachR, reachL);
+    }
+    const want = standing && r.hold ? 1 : 0;
+    r.holdK += Math.max(-dt / 0.3, Math.min(dt / 0.35, want - r.holdK));
+    if (r.holdK <= 0.001 || !r.hold) {
+      if (!standing) r.hold = null;
+      return;
+    }
+    const g = r.bus.group;
+    const wp = this._g.copy(r.hold.p).applyMatrix4(g.matrixWorld);
+    // elbow down and out to the side of the hand
+    const yaw = g.rotation.y + r.yaw;
+    const side = r.hold.right ? -1 : 1;
+    this._hint.set(Math.cos(yaw) * side * 0.8 - Math.sin(yaw) * 0.2, -1, -Math.sin(yaw) * side * 0.8 - Math.cos(yaw) * 0.2);
+    reachIK(m, r.hold.right, wp, smooth(r.holdK), this._hint);
+  }
+
+  /** The nearest grip either hand can reach: straps, poles (at hand height), seat-back handles. */
+  private nearestGrip(r: Ride, shY: number, reachR: number, reachL: number): Ride['hold'] {
+    const fx = Math.sin(r.yaw), fz = Math.cos(r.yaw);
+    let best: Ride['hold'] = null, bd = Infinity;
+    const consider = (x: number, y: number, z: number) => {
+      for (const right of [true, false]) {
+        const sx = r.p.x + (right ? -fz : fz) * 0.19, sz = r.p.z + (right ? fx : -fx) * 0.19;
+        const d = Math.hypot(x - sx, y - shY, z - sz);
+        // a little in front reads better than behind the shoulder
+        const ahead = (x - r.p.x) * fx + (z - r.p.z) * fz;
+        const score = d - Math.min(0.25, Math.max(-0.25, ahead)) * 0.4 + (right ? 0 : 0.03);
+        if (d < (right ? reachR : reachL) * 0.98 && score < bd) {
+          bd = score;
+          best = { p: new THREE.Vector3(x, y, z), right };
+        }
+      }
+    };
+    for (const gp of busGrips(r.bus.type)) if (gp.deck === r.deck) consider(gp.x, gp.y, gp.z);
+    const deck = r.plan.decks[r.deck];
+    for (const pl of r.plan.poles) {
+      if (pl.deck !== r.deck) continue;
+      const fy = r.deck === 0 ? lowerFloorAt(r.plan, pl.z) : deck.floor;
+      consider(pl.x, Math.max(fy + 1.0, Math.min(deck.ceil - 0.2, shY + 0.1)), pl.z);
+    }
+    for (const b of r.plan.benches) {
+      if (b.deck !== r.deck || b.w > 1.2) continue;
+      // the handle on top of the seat back, at its gangway end
+      consider(b.cx - Math.sign(b.cx) * 0.38, b.fy + 1.12, b.z - 0.26);
+    }
+    return best;
   }
 
   /** Inside the bus: a close shoulder camera kept inside the cabin. true = handled. */
@@ -915,40 +1059,62 @@ export class BusSystem {
       // captain is seen hauled from the seat to the door
       want.set(r.plan.W / 2 - 0.42, r.plan.decks[0].floor + 1.62, r.plan.L / 2 - 0.95);
     }
-    const look0 = hijackView ? new THREE.Vector3(-0.6, r.plan.decks[0].floor + 0.9, r.plan.L / 2 - 1.6) : null;
+    const look0 = hijackView ? this._look0.set(-0.6, r.plan.decks[0].floor + 0.9, r.plan.L / 2 - 1.6) : null;
     const lookY = inside ? Math.min(headY, deck.ceil - 0.3) - 0.12 - off.pitch * 1.6 : headY - 0.1 - off.pitch * 1.6;
-    const look = look0 ?? new THREE.Vector3(pivot.x + fx * 3, lookY, pivot.z + fz * 3);
+    const look = look0 ?? this._look1.set(pivot.x + fx * 3, lookY, pivot.z + fz * 3);
     if (!r.camL) {
       // start from where the camera is now (no cut)
       r.camL = g.worldToLocal(cam.position.clone());
       this.lookSm.copy(look);
     }
+    // the player has gone through the door but the camera is still on the other side of the wall (or the
+    // other way round): dip to black and cut, rather than flying the lens through the bodywork
+    const camIn = Math.abs(r.camL.x) < W / 2 - 0.1;
+    const now = performance.now();
+    if (camIn !== inside && !r.cut && !hijackView && now - (r.cutAt ?? -1e9) > 1500) {
+      r.cut = 'out';
+      r.cutAt = now;
+      dipToBlack(260, () => {
+        if (this.ride === r) r.cut = 'snap';
+      });
+    }
     if (inside && !hijackView) {
       // the arm straight back may be blocked (a partition, the stairs, a seat): swing it round to the
-      // side with the most room instead of collapsing into the player's head
+      // side with the most room instead of collapsing into the player's head. The swing is chosen with
+      // hysteresis (the current one is kept unless another is clearly better) and eased, so the view
+      // glides round instead of cutting between candidates frame to frame.
       const len = Math.hypot(want.x - pivot.x, want.z - pivot.z);
-      let best = -1, bestYaw = 0;
+      const a0 = Math.atan2(want.x - pivot.x, want.z - pivot.z);
+      const freeAt = (dy: number) => {
+        this._probe.set(pivot.x + Math.sin(a0 + dy) * len, want.y, pivot.z + Math.cos(a0 + dy) * len);
+        return this.armFree(r, pivot, this._probe) * (1 - Math.abs(dy) * 0.12);
+      };
+      let best = freeAt(r.swingT) + 0.08, bestYaw = r.swingT;
       for (const dy of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
-        const a = Math.atan2(want.x - pivot.x, want.z - pivot.z) + dy;
-        this._probe.set(pivot.x + Math.sin(a) * len, want.y, pivot.z + Math.cos(a) * len);
-        const free = this.armFree(r, pivot, this._probe) * (1 - Math.abs(dy) * 0.12);
-        if (free > best + 0.02) {
+        if (dy === r.swingT) continue;
+        const free = freeAt(dy);
+        if (free > best) {
           best = free;
           bestYaw = dy;
         }
         if (dy === 0 && free > 0.85) break;
       }
-      if (bestYaw !== 0) {
-        const a = Math.atan2(want.x - pivot.x, want.z - pivot.z) + bestYaw;
-        want.set(pivot.x + Math.sin(a) * len, want.y, pivot.z + Math.cos(a) * len);
-      }
+      r.swingT = bestYaw;
+      r.swing += (r.swingT - r.swing) * (1 - Math.exp(-dt * 5));
+      if (Math.abs(r.swing) > 1e-3) want.set(pivot.x + Math.sin(a0 + r.swing) * len, want.y, pivot.z + Math.cos(a0 + r.swing) * len);
     }
-    const k = 1 - Math.exp(-dt * (inside ? 10 : 5));
+    const k = r.cut === 'out' ? 0 : r.cut === 'snap' ? 1 : 1 - Math.exp(-dt * (inside ? 10 : 5));
     r.camL.lerp(want, k);
-    if (inside) this.keepInCabin(r, r.camL, hijackView ? null : pivot);
+    if (inside && r.cut !== 'out') this.keepInCabin(r, r.camL, hijackView ? null : pivot);
     // a lens inside the head shows its inside: closer than a hand to it, the player model steps out of view
-    this.host.playerRoot.visible = !inside || r.camL.distanceTo(this._probe.set(r.p.x, headY, r.p.z)) > 0.42;
-    this.lookSm.lerp(look, 1 - Math.exp(-dt * 12));
+    // (with hysteresis: a lens hovering at the threshold must not flicker the body on and off)
+    const dHead = r.camL.distanceTo(this._probe.set(r.p.x, headY, r.p.z));
+    r.hideBody = inside && (r.hideBody ? dHead < 0.5 : dHead < 0.36);
+    this.host.playerRoot.visible = !r.hideBody;
+    if (r.cut === 'snap') {
+      this.lookSm.copy(look);
+      r.cut = null;
+    } else this.lookSm.lerp(look, 1 - Math.exp(-dt * 12));
     this.camSm.copy(r.camL).applyMatrix4(g.matrixWorld);
     cam.position.copy(this.camSm);
     cam.lookAt(this._v.copy(this.lookSm).applyMatrix4(g.matrixWorld));
@@ -962,6 +1128,8 @@ export class BusSystem {
   }
 
   private _pivot = new THREE.Vector3();
+  private _look0 = new THREE.Vector3();
+  private _look1 = new THREE.Vector3();
   private _want = new THREE.Vector3();
   private _probe = new THREE.Vector3();
   private nearSaved: number | null = null;
@@ -980,9 +1148,10 @@ export class BusSystem {
   }
 
   /** How far (0..1) along pivot -> c the arm runs before it meets a solid. */
+  private _arm = new THREE.Vector3();
   private armFree(r: Ride, pivot: THREE.Vector3, c: THREE.Vector3) {
     const n = 10;
-    const p = new THREE.Vector3();
+    const p = this._arm;
     for (let i = 1; i <= n; i++) {
       p.lerpVectors(pivot, c, i / n);
       if (this.inSolid(r, p)) return (i - 1) / n;
@@ -1013,8 +1182,11 @@ export class BusSystem {
     // the upper deck's front is under the domed roof: keep back from it
     c.z = Math.max(-L / 2 + 0.32, Math.min(L / 2 - (r.deck === 1 ? 0.75 : 0.3), c.z));
     c.y = Math.max(yMin, Math.min(yMax, c.y));
-    // walking the gangway, keep off the poles along its edges
-    if (r.state === 'walk' && Math.abs(r.p.x) < 0.3 && !onStairs) c.x = Math.max(-0.1, Math.min(0.1, c.x));
+    // walking the gangway, keep to its middle (eased in by how central the player is: no snap at an edge)
+    if (r.state === 'walk' && !onStairs) {
+      const w = 1 - smooth((Math.abs(r.p.x) - 0.2) / 0.2);
+      if (w > 0) c.x += (Math.max(-0.1, Math.min(0.1, c.x)) - c.x) * w;
+    }
     if (!pivot) return;
     const hit = (p: THREE.Vector3) => this.inSolid(r, p);
     if (!hit(c)) return;
