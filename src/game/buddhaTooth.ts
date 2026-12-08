@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TierLOD } from './landmarkSculpt';
 import {
   Kit, roof, bracketRing, bracketRow, stoneLion, templeMaterials, signboardTexture, buddhistFlagTexture, latticeTexture,
 } from './templeKit';
@@ -413,7 +414,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   // ---- Assemble with LOD ----------------------------------------------------------------
   const baseGrp = both.build(mats);
   group.add(baseGrp);
-  const lod = new THREE.LOD();
+  const lod = new TierLOD(undefined, false, { low: [0, LOD_DIST * 0.4], medium: [0, LOD_DIST * 0.85], high: [0, LOD_DIST] });
   lod.addLevel(hi.build(mats), 0);
   lod.addLevel(lo.build(mats, false), LOD_DIST);
   group.add(lod);

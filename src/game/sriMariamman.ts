@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, templeMaterials, registerNightGlow, type AddOpts } from './templeKit';
-import { SculptBatch, TierLOD, sculptLib, sculptMaterial, gfxTier, type SculptLib } from './landmarkSculpt';
+import { SculptBatch, TierLOD, sculptLib, sculptMaterial, gfxTier, weatheredPlaster, type SculptLib } from './landmarkSculpt';
 import { releaseAfterUpload } from './gpuMemory';
 
 /**
@@ -41,7 +41,7 @@ function materials() {
   const brass = (tm.gold as THREE.MeshStandardMaterial).clone(); brass.roughness = 0.32; brass.normalScale = new THREE.Vector2(0.15, 0.15);
   teak.emissive = new THREE.Color('#ffd9a8'); teak.emissiveMap = teak.map; registerNightGlow(teak, 0.03, 0.12);
   brass.emissive = new THREE.Color('#8a6420'); registerNightGlow(brass, 0.04, 0.25);
-  mats = { ...tm, smTrim: trim, enamel, masonry, teak, brass };
+  mats = { ...tm, smTrim: trim, enamel, masonry, teak, brass, plaster: weatheredPlaster(tm.render as THREE.MeshStandardMaterial, 0.8) };
   return mats;
 }
 
@@ -119,7 +119,8 @@ const place = (list: Placement[], id: string, x: number, y: number, z: number, y
 };
 /** one TierLOD of merged statuary; placements are in the parent's frame, the LOD sits at `centre` */
 function statuary(lib: SculptLib, list: Placement[], centre: THREE.Vector3, near = 40, far = 115, tris?: Record<string, number>): THREE.Object3D {
-  const lod = new TierLOD();
+  // full sculpts only near and never on the low tier; the far level takes over early there (docs/perf/BUDGETS.md)
+  const lod = new TierLOD(undefined, true, { low: [0, 0, 12], medium: [0, near * 0.7, far * 0.85], high: [0, near, far] });
   lod.position.copy(centre);
   const shift = new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z);
   const mat = sculptMaterial('mariamman');
@@ -128,7 +129,7 @@ function statuary(lib: SculptLib, list: Placement[], centre: THREE.Vector3, near
     const b = new SculptBatch(lib, L);
     for (const p of list) b.add(p.id, shift.clone().multiply(p.m), p.mirror);
     if (tris) tris['lod' + L] = (tris['lod' + L] ?? 0) + Math.round(b.tris);
-    lod.addLevel(b.build(mat, L < 2), dist[L]);
+    lod.addLevel(b.build(mat, L === 0), dist[L]);
   }
   return lod;
 }
@@ -384,7 +385,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
   }
 
   grp.add(both.build(M));
-  const lod = new TierLOD({ low: 0.55, medium: 0.85, high: 1 }, false);
+  const lod = new TierLOD({ low: 0.3, medium: 0.85, high: 1 }, false);
   lod.addLevel(hi.build(M), 0);
   lod.addLevel(lo.build(M, false), 70);
   grp.add(lod);
@@ -487,13 +488,13 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
   for (let k = 0; k < WALL_PROFILE.length; k++) {
     const [e, h, tint] = WALL_PROFILE[k];
     const ring = outer(e);
-    if (k > 0) ringBand(both, 'render', prev, y, ring, y, skip, { tint: WALL_PROFILE[e > WALL_PROFILE[k - 1][0] ? k : k - 1][2], ao: 0.82 }); // soffit or ledge
+    if (k > 0) ringBand(both, 'plaster', prev, y, ring, y, skip, { tint: WALL_PROFILE[e > WALL_PROFILE[k - 1][0] ? k : k - 1][2], ao: 0.82 }); // soffit or ledge
     const y0 = y;
-    ringBand(both, 'render', ring, y, ring, y + h, skip, { tint, ao: k === 1 ? (p) => 0.84 + 0.16 * Math.min(1, (p.y - y0) / 1.2) : tint === MAROON ? 0.92 : 1 });
+    ringBand(both, 'plaster', ring, y, ring, y + h, skip, { tint, ao: k === 1 ? (p) => 0.84 + 0.16 * Math.min(1, (p.y - y0) / 1.2) : tint === MAROON ? 0.92 : 1 });
     y += h; prev = ring;
   }
-  ringBand(both, 'render', prev, y, outer(-0.3), y, skip, { tint: CREAM });
-  ringBand(both, 'render', outer(-0.3), y, outer(-0.3), G, skip, { tint: CREAM, ao: 0.8 });
+  ringBand(both, 'plaster', prev, y, outer(-0.3), y, skip, { tint: CREAM });
+  ringBand(both, 'plaster', outer(-0.3), y, outer(-0.3), G, skip, { tint: CREAM, ao: 0.8 });
   // slots in the blocking course (short pointed openings, as on the parapet over the halls)
   const statues: Placement[] = [];
   const edgeFrame = (i: number) => { const a = r[i], b = r[(i + 1) % N]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L; const q = outer(1); const mx = (q[i][0] + q[(i + 1) % N][0]) / 2 - (a[0] + b[0]) / 2, mz = (q[i][1] + q[(i + 1) % N][1]) / 2 - (a[1] + b[1]) / 2; const ml = Math.hypot(mx, mz) || 1; return { a, b, L, tx, tz, ox: mx / ml, oz: mz / ml }; };
@@ -531,25 +532,25 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
     both.add('terracotta', slab, { tint: '#b4553a' });
     for (let c = 0; c < Math.round(span / 0.24); c++) { const [cx, cz] = mid(t0 + 0.12 + c * 0.24, 0.5); hi.add('terracotta', new THREE.CylinderGeometry(0.06, 0.06, 1.17, 6, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(0.42).rotateY(yaw).translate(cx, yb + 0.36, cz), { tint: '#a84c34' }); }
     const [bx, bz] = mid(t0 + span / 2, -0.08);
-    both.box('render', span, 0.62, 0.3, bx, yb, bz, { tint: CREAM, ry: yaw });
-    for (const t of [t0 + 0.25, t0 + span - 0.25]) { const [kx, kz] = mid(t, 0.42); hi.box('render', 0.22, 0.5, 0.5, kx, G + 2.5, kz, { tint: MAROON, ry: yaw }); hi.box('render', 0.3, 0.14, 0.62, kx, G + 2.9, kz, { tint: MAROON, ry: yaw }); }
+    both.box('plaster', span, 0.62, 0.3, bx, yb, bz, { tint: CREAM, ry: yaw });
+    for (const t of [t0 + 0.25, t0 + span - 0.25]) { const [kx, kz] = mid(t, 0.42); hi.box('plaster', 0.22, 0.5, 0.5, kx, G + 2.5, kz, { tint: MAROON, ry: yaw }); hi.box('plaster', 0.3, 0.14, 0.62, kx, G + 2.9, kz, { tint: MAROON, ry: yaw }); }
     // round window: red lattice in a moulded ring
-    const [wx, wz] = mid(t0 + span / 2, 0.02);
+    const [wx, wz] = mid(t0 + span / 2, 0.075);
     const ringG = new THREE.TorusGeometry(0.5, 0.06, 8, 24).rotateY(yaw).translate(wx, G + 1.55, wz);
-    both.add('render', ringG, { tint: MAROON });
+    both.add('plaster', ringG, { tint: MAROON });
     hi.add('void', new THREE.CircleGeometry(0.48, 20).rotateY(yaw).translate(wx + e.ox * 0.005, G + 1.55, wz + e.oz * 0.005), { tint: '#1d1512' });
     for (let b = -3; b <= 3; b++) for (const rot of [Math.PI / 4, -Math.PI / 4]) {
       const len = 2 * Math.sqrt(Math.max(0, 0.48 * 0.48 - (b * 0.14) ** 2));
       if (len < 0.1) continue;
       const bar = new THREE.BoxGeometry(len, 0.035, 0.03).translate(0, b * 0.14, 0).rotateZ(rot).rotateY(yaw).translate(wx + e.ox * 0.02, G + 1.55, wz + e.oz * 0.02);
-      hi.add('render', bar, { tint: '#8f2f2a' });
+      hi.add('plaster', bar, { tint: '#8f2f2a' });
     }
     const [lx, lz] = mid(t0 + span / 2, 0.0);
     place(statues, 'lion', lx, yb + 0.66, lz, yaw, 0.85, i === i1);
     // roof-top shrine behind the wall: a deity under a crested arch between two attendants
     const [hx, hz] = mid(t0 + span / 2, -2.6);
-    both.box('render', 4.2, 4.9, 3.2, hx, G, hz, { tint: CREAM, ry: yaw, ao: (p) => 0.8 + 0.2 * Math.min(1, p.y / 3) });
-    both.box('render', 4.5, 0.3, 3.5, hx, G + 4.6, hz, { tint: MAROON, ry: yaw });
+    both.box('plaster', 4.2, 4.9, 3.2, hx, G, hz, { tint: CREAM, ry: yaw, ao: (p) => 0.8 + 0.2 * Math.min(1, p.y / 3) });
+    both.box('plaster', 4.5, 0.3, 3.5, hx, G + 4.6, hz, { tint: MAROON, ry: yaw });
     const [qx, qz] = mid(t0 + span / 2, -1.5);
     place(statues, 'kirtiA', qx, G + 4.95, qz - 0, yaw, 2.3);
     place(statues, i === i1 ? 'deityC' : 'deityB', qx + e.ox * 0.25, G + 4.9, qz + e.oz * 0.25, yaw, 0.92, i === i1);
@@ -560,9 +561,9 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
   {
     const rot = -Math.atan2(uz, ux) + Math.PI / 2;
     const hx = -73, hz = 188.5;
-    both.box('render', 24, 5.6, 13, hx, G, hz, { tint: CREAM, ry: rot, ao: (p) => 0.8 + 0.2 * Math.min(1, p.y / 3) });
-    both.box('render', 24.5, 0.45, 13.5, hx, G + 5.6, hz, { tint: MAROON, ry: rot });
-    both.box('render', 24.1, 0.5, 13.1, hx, G + 6.05, hz, { tint: CREAM, ry: rot });
+    both.box('plaster', 24, 5.6, 13, hx, G, hz, { tint: CREAM, ry: rot, ao: (p) => 0.8 + 0.2 * Math.min(1, p.y / 3) });
+    both.box('plaster', 24.5, 0.45, 13.5, hx, G + 5.6, hz, { tint: MAROON, ry: rot });
+    both.box('plaster', 24.1, 0.5, 13.1, hx, G + 6.05, hz, { tint: CREAM, ry: rot });
     const vim = (vx: number, vz: number, base: number) => {
       let yy = G + 6.55, s = base;
       const yawV = rot;

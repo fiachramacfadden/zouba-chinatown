@@ -122,7 +122,8 @@ export class TierLOD extends THREE.LOD {
   private base: number[] = [];
   private tier = '';
   /** scale of each level's distance per tier; level 0 always starts at 0 */
-  constructor(private tierScale: Record<string, number> = { low: 0, medium: 0.7, high: 1 }, private keepFar = true) { super(); }
+  /** perTier, when given, lists each level's start distance for every tier (level 0 is always 0) and overrides the scale */
+  constructor(private tierScale: Record<string, number> = { low: 0, medium: 0.7, high: 1 }, private keepFar = true, private perTier: Record<string, number[]> | null = null) { super(); }
   addLevel(object: THREE.Object3D, distance = 0, hysteresis = 0): this {
     super.addLevel(object, distance, hysteresis);
     this.base = this.levels.map((l) => (l as any).__base ?? ((l as any).__base = l.distance));
@@ -135,6 +136,7 @@ export class TierLOD extends THREE.LOD {
       const s = this.tierScale[t] ?? 1;
       const n = this.levels.length;
       for (let i = 1; i < n; i++) {
+        if (this.perTier?.[t]) { this.levels[i].distance = this.perTier[t][i] ?? this.levels[i].distance; continue; }
         const b = (this.levels[i] as any).__base as number;
         // on low the first switch collapses to 0, so the top level is never drawn; the far switch keeps its range
         this.levels[i].distance = i === n - 1 && this.keepFar && n > 2 ? b * Math.max(s, 0.6) : b * s;
@@ -142,4 +144,33 @@ export class TierLOD extends THREE.LOD {
     }
     super.update(camera);
   }
+}
+
+/**
+ * Weathered lime plaster: the given render material plus rain streaks, mottling and grime at the foot,
+ * computed from world position in the shader (so it needs no UVs and no extra texture memory).
+ */
+export function weatheredPlaster(base: THREE.MeshStandardMaterial, strength = 1): THREE.MeshStandardMaterial {
+  const m = base.clone();
+  m.normalScale = new THREE.Vector2(1.25, 1.25);
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vZbW;').replace('#include <project_vertex>', '#include <project_vertex>\nvZbW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vZbW;
+float zbH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float zbN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(zbH(i), zbH(i + vec2(1.0, 0.0)), f.x), mix(zbH(i + vec2(0.0, 1.0)), zbH(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 q = vec2(vZbW.x * 0.83 + vZbW.z * 0.56, vZbW.y);
+  float streak = zbN(vec2(q.x * 9.0, q.y * 0.3)) * zbN(vec2(q.x * 1.7, q.y * 0.8 + 3.0));
+  float mott = zbN(q * 1.3) * 0.55 + zbN(q * 5.0) * 0.3 + zbN(q * 19.0) * 0.15;
+  float foot = smoothstep(1.4, 0.0, vZbW.y - 0.13) * (0.5 + 0.5 * zbN(q * vec2(2.5, 1.0)));
+  float dirt = clamp(${strength.toFixed(2)} * (0.85 * smoothstep(0.2, 0.62, streak) + 0.5 * (0.5 - mott) + 0.7 * foot), 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.52, 0.44), dirt * 0.55);
+  diffuseColor.rgb *= 0.94 + 0.12 * mott;
+}`);
+  };
+  m.customProgramCacheKey = () => 'zbPlaster' + strength;
+  return m;
 }
