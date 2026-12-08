@@ -158,6 +158,9 @@ export class CarPhysics {
   }
   private grounded = false;
 
+  /** How many steps one overlap check stands for (the game checks once a frame: the ease-out rate covers the frame). */
+  freeScale = 1;
+
   /** Sample the ground under the wheels on every step (tests, simple callers). The game samples once a frame instead (ground()). */
   autoGround = true;
 
@@ -198,7 +201,11 @@ export class CarPhysics {
     return Math.hypot(this.s.vx, this.s.vz);
   }
 
-  step(dt: number, input: DriveInput, host: PhysHost) {
+  /**
+   * @param freeCheck look for (and work out of) an overlap the body starts in. The game steps several times a
+   *   frame and asks for this on the first step only, as before; each substep still tests its own move.
+   */
+  step(dt: number, input: DriveInput, host: PhysHost, freeCheck = true) {
     const s = this.s;
     s.impacts.length = 0;
     s.skidF = 0;
@@ -216,7 +223,7 @@ export class CarPhysics {
     if (this.autoGround || !this.grounded) this.sampleGround(host);
     // Never trapped: a body that starts the frame inside something (a parked car shoved onto it, a prop
     // that turned solid as the car slowed, a teleport) is moved out to the nearest free pose first.
-    if (this.firstHit(s.x, s.z, s.h, host)) this.depenetrate(dt, host);
+    if (freeCheck && this.firstHit(s.x, s.z, s.h, host)) this.depenetrate(dt * this.freeScale, host);
     for (let i = 0; i < n; i++) this.substep(h, input, host);
     // Smoothed local accelerations for weight transfer and body motion (exclude collision spikes a bit).
     const aL = (s.vLong - prevVL) / dt;

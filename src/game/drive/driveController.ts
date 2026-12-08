@@ -270,11 +270,13 @@ export class DriveController {
     // the ground under the wheels is read once a frame (the tyres ease onto it), not on every physics step
     car.autoGround = false;
     if (this.acc >= DRIVE_STEP) car.ground(this.physHost);
+    // an overlap the car starts the frame in is looked for once a frame, and eased out of at the frame's pace
+    car.freeScale = Math.max(1, Math.floor(this.acc / DRIVE_STEP));
     while (this.acc >= DRIVE_STEP) {
       this.acc -= DRIVE_STEP;
       this.snapPrev();
       const h0 = s.h;
-      car.step(DRIVE_STEP, input, this.physHost);
+      car.step(DRIVE_STEP, input, this.physHost, !stepped);
       // heading re-wrapped inside the step: keep the previous pose on the same turn
       if (Math.abs(s.h - h0) > Math.PI) this.prev[2] += Math.round((s.h - h0) / (2 * Math.PI)) * 2 * Math.PI;
       stepped = true;
