@@ -62,6 +62,7 @@ import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { getLiveWeather } from './env/liveWeather';
 import { setTouchDriving } from './drive/touchControls';
+import { advanceShopGlass } from './facadeKit';
 import { interiors } from '../interiors';
 import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
@@ -4474,7 +4475,7 @@ export class GameEngine {
       }
     if (!front) return;
     city.addCarHole(px, pz, nx, nz, 1.7, sp.halfWid + 0.45);
-    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 0.4);
+    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 0.4, this.floorY(px + nx * 0.8, pz + nz * 0.8));
     // the hit: the car loses a good part of its speed and takes a frontal knock
     const dv = v * 0.38;
     const h = this._crashHit;
@@ -4902,6 +4903,8 @@ export class GameEngine {
   public wetTest = new URLSearchParams(location.search).has('wet');
 
   private updateVehicle(dt: number) {
+    advanceShopGlass(dt);
+    this.street.update();
     setTouchDriving(Boolean(this.activeVehicle?.vehicleState) && !this.entry && !this.inputPaused);
     if (this.knock.count) this.knock.update(dt, this.knockHost);
     this.crash.update(dt);

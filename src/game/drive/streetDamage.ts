@@ -4,7 +4,7 @@
 // costs a fixed few draw calls; the shards, flakes and dust go through the crash particle pools (crashFx.ts).
 import * as THREE from 'three';
 import type { CrashFx } from './crashFx';
-import { smashShopGlass, clearShopGlassSmashes } from '../facadeKit';
+import { smashShopGlass, clearShopGlassSmashes, FACADE_NOW } from '../facadeKit';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -92,6 +92,45 @@ function scrapeTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/**
+ * Toughened glass on the floor: thousands of little dice, thick along the line of the pane and thinning
+ * out either side, each with a lit top and a dark side so the heap has grain (seen from above).
+ */
+function granuleTexture(): THREE.CanvasTexture {
+  const W = 1024, H = 512;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d')!;
+  g.clearRect(0, 0, W, H);
+  const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 2;
+  for (let k = 0; k < 9000; k++) {
+    // most within a hand's width of the pane line, a tail flung out to both sides, fewer toward the ends
+    const far = Math.random() < 0.22;
+    const y = H / 2 + gauss() * H * (far ? 0.42 : 0.14);
+    const x = W / 2 + gauss() * W * 0.46;
+    const s = rnd(2.2, 4.6) * (Math.random() < 0.07 ? 2.2 : 1);
+    const a = Math.random() * Math.PI;
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.fillStyle = 'rgba(20,34,32,0.55)';
+    g.fillRect(-s / 2 + 0.8, -s / 2 + 0.9, s, s);
+    const l = 170 + ((Math.random() * 80) | 0);
+    g.fillStyle = `rgba(${l - 28},${l},${l - 8},${rnd(0.75, 0.98)})`;
+    g.fillRect(-s / 2, -s / 2, s, s);
+    if (Math.random() < 0.35) {
+      g.fillStyle = 'rgba(255,255,255,0.95)';
+      g.fillRect(-s / 2, -s / 2, s * 0.45, s * 0.45);
+    }
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 /** A fixed pool of flat marks stuck on walls (instanced quads; the oldest is reused when full). */
 class MarkPool {
   readonly mesh: THREE.InstancedMesh;
@@ -127,6 +166,19 @@ class MarkPool {
       if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     }
   }
+  /** A w x d mark lying on the ground at (x, y, z), its width along the direction `yaw`. */
+  putFlat(x: number, y: number, z: number, yaw: number, w: number, d: number) {
+    const i = this.next;
+    this.next = (this.next + 1) % this.cap;
+    if (this.mesh.count < this.cap) this.mesh.count++;
+    this._e.set(-Math.PI / 2, yaw, 0);
+    this._q.setFromEuler(this._e);
+    this._p.set(x, y, z);
+    this._s.set(w, d, 1);
+    this._m.compose(this._p, this._q, this._s);
+    this.mesh.setMatrixAt(i, this._m);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
   clear() {
     this.mesh.count = 0;
     this.next = 0;
@@ -140,7 +192,20 @@ export interface StreetDamageHost {
 export class StreetDamage {
   private chips: MarkPool;
   private scrapes: MarkPool;
+  private piles: MarkPool;
   private lastChip = { x: 0, z: 0, t: -1e9 };
+  /** Things due a little later, in game time (so slow motion keeps the glass in step with the break). */
+  private due: { at: number; fn: () => void }[] = [];
+  private later(s: number, fn: () => void) {
+    this.due.push({ at: FACADE_NOW.value + s, fn });
+  }
+
+  /** Once a frame. */
+  update() {
+    if (!this.due.length) return;
+    const now = FACADE_NOW.value;
+    for (let i = this.due.length - 1; i >= 0; i--) if (this.due[i].at <= now) this.due.splice(i, 1)[0].fn();
+  }
 
   constructor(scene: THREE.Object3D, private host: StreetDamageHost) {
     const decal = (map: THREE.Texture, rough: number) =>
@@ -148,7 +213,10 @@ export class StreetDamage {
     this.chips = new MarkPool(96, decal(chipTexture(), 0.95), 'wallChips');
     this.scrapes = new MarkPool(64, decal(scrapeTexture(), 0.5), 'paintScrapes');
     this.scrapes.mesh.setColorAt(0, new THREE.Color(0xffffff));
-    scene.add(this.chips.mesh, this.scrapes.mesh);
+    // glass dice glint: smooth, a little mirror-like, lit by the sky
+    const pileMat = new THREE.MeshStandardMaterial({ map: granuleTexture(), transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.55, envMapIntensity: 2.4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    this.piles = new MarkPool(12, pileMat, 'glassPiles');
+    scene.add(this.chips.mesh, this.scrapes.mesh, this.piles.mesh);
   }
 
   /**
@@ -187,11 +255,15 @@ export class StreetDamage {
    * the pane is broken out `halfW` either side of the car (facadeKit.ts draws the opening, the daggers
    * left standing and the cracks), and the glass that was there falls.
    */
-  shopSmash(x: number, z: number, nx: number, nz: number, speed: number, vx: number, vz: number, halfW = 1.3) {
+  shopSmash(x: number, z: number, nx: number, nz: number, speed: number, vx: number, vz: number, halfW = 1.3, floorY = 0.12) {
     const fx = this.host.fx;
     smashShopGlass(x, z, halfW);
-    const n = Math.min(300, 150 + Math.round(speed * 9));
-    fx.paneBurst(x, z, nx, nz, halfW + 0.25, 2.4, vx, vz, n);
+    const n = Math.min(420, 260 + Math.round(speed * 9));
+    // the pane crazes first (a tenth of a second), then pours out of the frame from the impact outward
+    this.later(0.11, () => fx.paneBurst(x, z, nx, nz, halfW + 0.3, 2.4, vx, vz, Math.round(n * 0.6)));
+    this.later(0.3, () => fx.paneBurst(x, z, nx, nz, halfW + 0.45, 2.5, vx * 0.3, vz * 0.3, Math.round(n * 0.4)));
+    // and ends as a heap of dice along the sill, spilling into the shop and out onto the five-foot way
+    this.later(0.52, () => this.piles.putFlat(x - nx * 0.25, floorY + 0.012, z - nz * 0.25, Math.atan2(nz, -nx) + Math.PI / 2, (halfW + 0.5) * 2.5, 2.3));
     // crumbs hanging in the frame let go a moment later, top first
     fx.glassBurst(x + nx * 0.05, 2.3, z + nz * 0.05, nx * 0.6, nz * 0.6, 26, 0xdbe8ee, halfW * 0.8, 0.03);
     fx.bitsBurst(x, 1.8, z, nx * 2, nz * 2, 14, 0x3a3f44); // frame and shutter-box bits
@@ -203,5 +275,6 @@ export class StreetDamage {
     clearShopGlassSmashes();
     this.chips.clear();
     this.scrapes.clear();
+    this.piles.clear();
   }
 }

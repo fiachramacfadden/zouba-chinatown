@@ -63,16 +63,18 @@ export class DriveLights {
     this.root.name = 'driveLights';
   }
 
-  attach(group: THREE.Object3D, kind: 'car' | 'bus' | 'lorry' | 'bike') {
+  /** halfWid / halfLen: the body's collision half extents (the mesh box can include mirrors, shadows and door rigs). */
+  attach(group: THREE.Object3D, kind: 'car' | 'bus' | 'lorry' | 'bike', halfWid: number, halfLen: number) {
     this.detach();
     localBodyBox(group, _box);
     if (_box.isEmpty()) return;
-    const zr = _box.min.z - 0.02;
-    const hw = Math.max(Math.abs(_box.min.x), Math.abs(_box.max.x));
-    const H = _box.max.y - _box.min.y;
+    // the tail and nose from the meshes where they agree with the collision box, else the box
+    const zr = (Math.abs(-_box.min.z - halfLen) < 0.5 ? _box.min.z : -halfLen) - 0.02;
+    const hw = halfWid;
+    const H = Math.min(_box.max.y - _box.min.y, kind === 'bus' ? 4.6 : kind === 'lorry' ? 3.2 : 1.9);
     const y = _box.min.y + (kind === 'bus' ? 1.05 : kind === 'lorry' ? 0.95 : kind === 'bike' ? 0.78 : Math.min(0.95, 0.6 * H));
     const geo = new THREE.PlaneGeometry(1, 1);
-    const zf = _box.max.z + 0.02;
+    const zf = (Math.abs(_box.max.z - halfLen) < 0.5 ? _box.max.z : halfLen) + 0.02;
     const add = (mat: THREE.Material, x: number, yy: number, w: number, h: number, front = false) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, yy, front ? zf : zr);
@@ -88,18 +90,18 @@ export class DriveLights {
       add(this.headMat, 0, y + 0.12, 0.5, 0.5, true);
     } else {
       const x = hw * (kind === 'bus' ? 0.84 : 0.74);
-      const w = kind === 'bus' ? 0.5 : 0.62, h = kind === 'bus' ? 0.5 : 0.34;
+      const w = kind === 'bus' ? 0.42 : 0.46, h = kind === 'bus' ? 0.42 : 0.22;
       add(this.brakeMat, x, y, w, h);
       add(this.brakeMat, -x, y, w, h);
       // reverse lamps sit just inboard of / below the brake lamps
-      add(this.revMat, x * 0.72, y - 0.06, 0.3, 0.22);
-      add(this.revMat, -x * 0.72, y - 0.06, 0.3, 0.22);
+      add(this.revMat, x * 0.7, y - 0.05, 0.22, 0.16);
+      add(this.revMat, -x * 0.7, y - 0.05, 0.22, 0.16);
       // headlamps (lit at night)
       const yh = _box.min.y + (kind === 'bus' ? 0.95 : kind === 'lorry' ? 0.9 : Math.min(0.78, 0.5 * H));
-      add(this.headMat, x * 0.98, yh, 0.7, 0.5, true);
-      add(this.headMat, -x * 0.98, yh, 0.7, 0.5, true);
+      add(this.headMat, x * 0.96, yh, 0.5, 0.34, true);
+      add(this.headMat, -x * 0.96, yh, 0.5, 0.34, true);
       // high-mount stop lamp on cars
-      if (kind === 'car') add(this.brakeMat, 0, _box.min.y + Math.min(1.25, 0.84 * H), 0.4, 0.14);
+      if (kind === 'car') add(this.brakeMat, 0, _box.min.y + Math.min(1.25, 0.84 * H), 0.34, 0.1);
     }
     group.add(this.root);
     this.parent = group;

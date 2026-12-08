@@ -306,7 +306,7 @@ export class CameraRig {
     } else {
       // Loose in town (the car turns in frame and the camera swings wide behind it), tighter at speed
       // where lag would hide the road ahead.
-      const w = c.lookBehind ? 14 : 3.1 + speedFrac * 2.4;
+      const w = c.lookBehind ? 14 : 3.6 + speedFrac * 2.6;
       this.springYaw(target, w, dt);
     }
     const yaw = this.yaw;

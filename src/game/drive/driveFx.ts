@@ -97,7 +97,7 @@ const SMOKE_N = 360;
 /** What a puff is made of: sets its colour, how it grows, rises and how long it hangs. */
 export type PuffKind = 'smoke' | 'dust' | 'spray' | 'exhaust' | 'diesel';
 const PUFF: Record<PuffKind, { tint: [number, number, number]; life: number; size0: number; grow: number; rise: number; alpha: number; drag: number; spread: number }> = {
-  smoke: { tint: [1, 1, 1], life: 1.5, size0: 0.7, grow: 4.4, rise: 0.8, alpha: 0.36, drag: 1.8, spread: 1.2 },
+  smoke: { tint: [0.9, 0.9, 0.9], life: 1.5, size0: 0.45, grow: 2.5, rise: 0.95, alpha: 0.27, drag: 1.8, spread: 0.9 },
   dust: { tint: [0.84, 0.76, 0.62], life: 1.1, size0: 0.5, grow: 3.0, rise: 0.5, alpha: 0.3, drag: 2.4, spread: 1.0 },
   spray: { tint: [0.92, 0.95, 1.0], life: 0.55, size0: 0.35, grow: 2.6, rise: 1.6, alpha: 0.22, drag: 3.0, spread: 0.8 },
   exhaust: { tint: [0.78, 0.78, 0.8], life: 0.7, size0: 0.16, grow: 1.1, rise: 0.35, alpha: 0.16, drag: 2.6, spread: 0.3 },

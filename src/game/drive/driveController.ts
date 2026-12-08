@@ -83,7 +83,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const DRIVE_STEP = 1 / 120;
 const MAX_STEPS = 8;
 /** The body's pitch and roll are drawn a little larger than the springs give, so squat, dive and lean read from the chase camera. */
-const PITCH_SHOW = 1.7;
+const PITCH_SHOW = 1.45;
 const ROLL_SHOW = 1.25;
 
 interface WheelVis {
@@ -187,7 +187,7 @@ export class DriveController {
     this.tel.halfLen = sp.halfLen;
     this.tel.cls = sp.cls;
     this.tel.redline = sp.redline;
-    this.lights.attach(g, v.bus ? 'bus' : sp.cls === 'lorry' ? 'lorry' : sp.cls === 'motorbike' ? 'bike' : 'car');
+    this.lights.attach(g, v.bus ? 'bus' : sp.cls === 'lorry' ? 'lorry' : sp.cls === 'motorbike' ? 'bike' : 'car', sp.halfWid, sp.halfLen);
   }
 
   /** Back on foot: leave the car level on the ground. */
@@ -283,7 +283,7 @@ export class DriveController {
         const dv = Math.min(12, imp.j / sp.mass);
         const fx = Math.sin(s.h), fz = Math.cos(s.h);
         const nLong = imp.nx * fx + imp.nz * fz, nLat = imp.nx * fz - imp.nz * fx;
-        d.kick(clamp(-nLong * dv * 0.16, -1.6, 1.6), clamp(nLat * dv * 0.14, -1.6, 1.6), 0);
+        d.kick(clamp(-nLong * dv * 0.07, -0.7, 0.7), clamp(nLat * dv * 0.06, -0.6, 0.6), 0);
       }
     }
     const a = clamp(this.acc / DRIVE_STEP, 0, 1);
@@ -342,9 +342,10 @@ export class DriveController {
       const mark = wh.load > 200 ? wh.skid * (this.wet ? 0.45 : 1) : 0;
       this.skids.add(i, px, pz, gy, sideX, sideZ, mark, sp.cls === 'bus' || sp.cls === 'busDouble' || sp.cls === 'lorry' ? 0.32 : sp.cls === 'motorbike' ? 0.14 : 0.24);
       // smoke where a tyre is really sliding (wet: steam-thin)
-      const smokeAmt = wh.skid * (this.wet ? 0.35 : 1) * (wh.load > 200 ? 1 : 0);
-      if (smokeAmt > 0.3 && stepped) {
-        this.emitAcc[i] += dt * 46 * smokeAmt;
+      // (rubber only smokes when it is dragged fast: a slow scrub at full lock squeals and marks, no more)
+      const smokeAmt = wh.skid * clamp((wh.slideV - 3.5) / 5, 0, 1) * (this.wet ? 0.35 : 1) * (wh.load > 200 ? 1 : 0);
+      if (smokeAmt > 0.2 && stepped) {
+        this.emitAcc[i] += dt * 34 * smokeAmt;
         while (this.emitAcc[i] > 1) {
           this.emitAcc[i] -= 1;
           this.smoke.emit(px, gy, pz, s.vx * 0.22, s.vz * 0.22, smokeAmt, 'smoke');

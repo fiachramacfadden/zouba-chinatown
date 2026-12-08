@@ -69,8 +69,9 @@ export interface Wheel {
   /** Tyre force in the wheel's own frame (N): along its heading, and to its left. */
   fx: number;
   fy: number;
-  /** 0..1: how hard this tyre is sliding (marks, smoke, squeal). */
+  /** 0..1: how hard this tyre is sliding (marks, smoke, squeal), and how fast its contact patch slides over the road (m/s). */
   skid: number;
+  slideV: number;
   /** ABS release factor (1 = full brake pressure). */
   abs: number;
   /** Static load (N), spring rate (N/m), damper (N s/m), anti-roll rate (N/m). */
@@ -175,7 +176,7 @@ export class VehicleDynamics {
       const k = mc * (2 * Math.PI * hz) * (2 * Math.PI * hz);
       this.wheels.push({
         x: i % 2 === 0 ? t : -t, z: front ? a : -b, front, drive: front ? dF : dR, omega: 0, rot: 0, steer: 0, groundRaw: 0, ground: 0,
-        comp: 0, compV: 0, load: n0, ratio: 0, angle: 0, slip: 0, fx: 0, fy: 0, skid: 0, abs: 1, n0, k,
+        comp: 0, compV: 0, load: n0, ratio: 0, angle: 0, slip: 0, fx: 0, fy: 0, skid: 0, slideV: 0, abs: 1, n0, k,
         c: 2 * sp.dampRatio * Math.sqrt(k * mc), arb: ((front ? sp.antiRollF : sp.antiRollR) * k) / 2,
       });
     }
@@ -476,6 +477,7 @@ export class VehicleDynamics {
       const slideV = Math.hypot(om * R - vwx, vwy);
       const sk = wh.load > wh.n0 * 0.15 ? smooth(1.15, 2.6, sN) * smooth(0.8, 3.5, slideV) : 0;
       wh.skid = sk;
+      wh.slideV = slideV;
       if (wh.front) skF = Math.max(skF, sk);
       else skR = Math.max(skR, sk);
       if (wh.drive > 0) slipDrive = Math.max(slipDrive, wh.ratio * dir);

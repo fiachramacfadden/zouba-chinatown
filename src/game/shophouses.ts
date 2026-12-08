@@ -1978,7 +1978,10 @@ export async function buildShophouseLayer(
       for (let i = 0; i <= nm; i++) {
         const s = a + (OW * i) / nm + (i === 0 ? 0.03 : i === nm ? -0.03 : 0);
         const [mx2, mz2] = P(s, D - 0.03);
+        // the bars between panes come away with the glass when a car goes through (the two jambs stay)
+        if (i > 0 && i < nm) tagItem(mx2, mz2, 0.12, 0.98, alu ? 0xa9adb0 : 0x3f2c1e);
         propB.box(mx2, FLOOR_Y + 0.3, mz2, 0.06, 0.08, H - 0.3, e.rx, e.rz);
+        tagItem();
       }
       const [tx, tz] = P((a + b) / 2, D - 0.03);
       propB.box(tx, yT - 0.06, tz, OW, 0.08, 0.06, e.rx, e.rz);

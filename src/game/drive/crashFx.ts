@@ -474,24 +474,24 @@ export class CrashFx {
   }
 
   /**
-   * A shop pane breaking out: glass all over the broken area (centre (x, z) on the wall, outward normal
-   * (nx, nz), `halfW` either side, up to `top` metres) lets go at once. Most of it is carried in with the
-   * car, the rest drops straight down or sprays back onto the five-foot way; plate-glass daggers and
-   * sheets among the crumbs. It lies where it lands for a couple of minutes.
+   * A toughened shop pane letting go: the glass all over the broken area (centre (x, z) on the wall,
+   * outward normal (nx, nz), `halfW` either side, up to `top` metres) drops as granules and clumps of
+   * granules still stuck together. Near the car it is carried inward; the rest pours straight down and
+   * skitters out a little either side of the wall. It lies where it lands for a couple of minutes.
+   * `delay` (s) holds each piece in the frame until the break has reached it (it spreads from the impact).
    */
   paneBurst(x: number, z: number, nx: number, nz: number, halfW: number, top: number, vx: number, vz: number, n: number) {
     const tx = nz, tz = -nx;
     for (let i = 0; i < n; i++) {
       const a = rnd(-halfW, halfW), y = rnd(0.35, top);
-      const big = Math.random() < 0.3;
-      // near the middle the car throws it inward; toward the edges and the top it just falls
+      const clump = Math.random() < 0.16;
       const mid = 1 - Math.min(1, Math.abs(a) / halfW);
-      const carry = rnd(0.15, 0.75) * mid * (y < 1.5 ? 1 : 0.45);
-      const out = Math.random() < 0.22 ? rnd(0.5, 3.2) : rnd(-0.4, 0.5);
+      const carry = rnd(0.1, 0.6) * mid * (y < 1.5 ? 1 : 0.35);
+      const out = Math.random() < 0.3 ? rnd(0.3, 2.2) : rnd(-0.5, 0.5);
       this.glass.emit(
         x + tx * a + nx * 0.04, y, z + tz * a + nz * 0.04,
-        vx * carry + nx * out + tx * rnd(-0.9, 0.9), rnd(-0.6, 1.6), vz * carry + nz * out + tz * rnd(-0.9, 0.9),
-        big ? rnd(0.06, 0.17) : rnd(0.014, 0.034), Math.random() < 0.5 ? 0xd4e3e8 : 0xbfd2d8, rnd(110, 160), big ? rnd(0.06, 0.14) : rnd(0.55, 0.9),
+        vx * carry + nx * out + tx * rnd(-0.7, 0.7), rnd(-0.8, 0.6), vz * carry + nz * out + tz * rnd(-0.7, 0.7),
+        clump ? rnd(0.05, 0.085) : rnd(0.02, 0.036), Math.random() < 0.5 ? 0xcfe6e2 : 0xb8d6d2, rnd(110, 160), clump ? rnd(0.45, 0.7) : rnd(0.7, 1),
       );
     }
   }

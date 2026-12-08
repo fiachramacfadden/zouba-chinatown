@@ -143,7 +143,7 @@ export const VEHICLE_SPECS: Record<VehicleClass, VehicleSpec> = {
   premium: {
     ...base, cls: 'premium', mass: 1620, cgToFront: 1.32, cgToRear: 1.38, cgHeight: 0.52, drive: 'RWD', torque: 400, redline: 6800, gears: 8,
     firstGearKmh: 58, topGearKmh: 300, shiftTime: 0.15, topSpeed: 62, dragArea: 0.56, lsd: 0.5, brakeG: 1.35, brakeBias: 0.62, grip: 1.12, gripBiasFront: 1.0,
-    slideGrip: 0.82, rideHzF: 1.6, rideHzR: 1.75, dampRatio: 0.46, antiRollF: 0.7, antiRollR: 0.4, steerRate: 6, counterSteer: 0.9, tc: 0.25, stability: 0.62, handbrakeTurn: 2.3,
+    slideGrip: 0.82, rideHzF: 1.6, rideHzR: 1.75, dampRatio: 0.46, antiRollF: 0.7, antiRollR: 0.4, steerRate: 6, counterSteer: 0.9, tc: 0.2, stability: 0.48, handbrakeTurn: 2.3,
   },
   // The parked sports car: rear-drive, sharp, loose when provoked.
   sports: {
