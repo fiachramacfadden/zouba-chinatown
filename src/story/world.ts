@@ -279,6 +279,35 @@ class StoryWorld {
     return this.crates.length;
   }
 
+  /** A parking space choped Singapore-style: a traffic cone with a tissue packet balanced on top (null removes it). */
+  private chope: THREE.Group | null = null;
+  placeChope(p: P | null, yaw = 0) {
+    if (this.chope) this.root.remove(this.chope);
+    this.chope = null;
+    if (!p) return;
+    const g = new THREE.Group();
+    const orange = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.6 });
+    const white = new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.8 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), orange);
+    base.position.y = 0.02;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.72, 20), orange);
+    cone.position.y = 0.4;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.1, 20), white);
+    band.position.y = 0.48;
+    // the packet: white, a blue stripe, balanced on the tip
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.06, 0.11), white);
+    pack.position.y = 0.79;
+    pack.rotation.z = 0.06;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.212, 0.008, 0.04), new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.6 }));
+    stripe.position.y = 0.823;
+    stripe.rotation.z = 0.06;
+    g.add(base, cone, band, pack, stripe);
+    g.position.set(p.x, this.y(p.x, p.z), p.z);
+    g.rotation.y = yaw;
+    this.root.add(g);
+    this.chope = g;
+  }
+
   /** Clear the crates (a replay starts clean). */
   clearCrates() {
     for (const c of this.crates) this.root.remove(c.m);

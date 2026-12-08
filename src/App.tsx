@@ -829,14 +829,20 @@ export default function App() {
   const nearPersonRef = useRef<(name: string | null) => void>(() => {});
   nearPersonRef.current = (name) => {
     setNearPerson(name);
-    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz && !missions.active && !missions.view && !engineRef.current?.storyIsDriving() && unlocked.zou && !has('woshou')) {
-      shakeHintShownRef.current = true;
-      gameEvents.emit({
-        type: 'notify',
-        title: 'Press H to shake hands · 握手',
-        body: 'Stand next to anyone and press H to learn 握手. Totally optional!',
-        hanzi: '握手',
-      });
+    // Never next to a mission start (walking up to 红乐) or during one: the HUD holds a toast behind a
+    // mission card and shows it after, so a tip fired here would land in the middle of the chapter.
+    const quiet = () => Boolean(activeInteraction || quiz || missions.active || missions.view || offerRef.current || engineRef.current?.storyIsDriving());
+    if (name && !shakeHintShownRef.current && !quiet() && unlocked.zou && !has('woshou')) {
+      setTimeout(() => {
+        if (shakeHintShownRef.current || quiet()) return;
+        shakeHintShownRef.current = true;
+        gameEvents.emit({
+          type: 'notify',
+          title: 'Press H to shake hands · 握手',
+          body: 'Stand next to anyone and press H to learn 握手. Totally optional!',
+          hanzi: '握手',
+        });
+      }, 1200);
     }
   };
 
