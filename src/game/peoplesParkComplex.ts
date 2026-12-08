@@ -154,29 +154,33 @@ function drawLogo(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
   const X = (u: number) => x + u * sx, Y = (v: number) => y + v * sy;
   g.save();
   g.fillStyle = '#ffffff';
-  // shell: lens from the pearl's equator down to the hinge point
+  // shell: a cup that wraps the pearl from about ten and two o'clock, narrowing to the hinge point
+  // (owner photos ppc_3, ppc_4: the cup's rim rises well above the pearl's equator)
   g.beginPath();
-  g.moveTo(X(1.5), Y(19.5));
-  g.bezierCurveTo(X(-1.5), Y(35), X(13), Y(48), X(24.5), Y(51.5));
-  g.bezierCurveTo(X(36), Y(48), X(50), Y(35), X(47), Y(19.5));
+  g.moveTo(X(4), Y(6));
+  g.bezierCurveTo(X(-3), Y(26), X(10), Y(44), X(24.5), Y(51.5));
+  g.bezierCurveTo(X(39), Y(44), X(52), Y(26), X(45), Y(6));
+  g.bezierCurveTo(X(40), Y(16), X(34), Y(30), X(24.5), Y(30.5));
+  g.bezierCurveTo(X(15), Y(30), X(9), Y(16), X(4), Y(6));
   g.closePath();
   g.fill();
-  // red gap round the pearl and the shell's two ribs
+  // red gap round the pearl and the shell's ribs, fanning from the hinge
   g.strokeStyle = bg;
-  g.lineWidth = 2.2 * sx;
+  g.lineWidth = 3.0 * sx;
   g.beginPath();
-  g.arc(X(23.5), Y(12.5), 17 * sx, 0, Math.PI * 2);
+  g.arc(X(24.5), Y(14), 17 * sx, 0, Math.PI * 2);
   g.stroke();
+  g.lineWidth = 1.6 * sx;
   g.beginPath();
-  g.moveTo(X(5), Y(26));
-  g.bezierCurveTo(X(10), Y(37), X(17), Y(45), X(23), Y(48));
-  g.moveTo(X(44), Y(26));
-  g.bezierCurveTo(X(39), Y(37), X(31), Y(45), X(26), Y(48));
+  for (const [ux, uy] of [[9, 30], [15, 36], [34, 36], [40, 30]] as [number, number][]) {
+    g.moveTo(X(24.5), Y(50));
+    g.quadraticCurveTo(X((ux + 24.5) / 2 + (ux < 24.5 ? -2 : 2)), Y(45), X(ux), Y(uy));
+  }
   g.stroke();
   // the pearl
   g.fillStyle = '#ffffff';
   g.beginPath();
-  g.ellipse(X(23.5), Y(12.5), 15 * sx, 15 * sy, 0, 0, Math.PI * 2);
+  g.ellipse(X(24.5), Y(14), 14 * sx, 14 * sy, 0, 0, Math.PI * 2);
   g.fill();
   g.restore();
 }
@@ -195,7 +199,8 @@ function logoDecal(wM: number, floors: number) {
   const pxf = H / floors;
   for (let y = 0; y < H; y++) {
     const fy = ((H - y) % pxf) / pxf * FH; // metres above the floor
-    const inWindow = fy > 0.95 && fy < 2.25;
+    // the logo's paint covers the sills and frames too, so only a narrow strip of glass shows dark
+    const inWindow = fy > 1.2 && fy < 2.05;
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
       const white = d[i] > 128 && d[i + 3] > 128;
@@ -438,7 +443,7 @@ function shopTile() {
     g.fillRect(x + 6, 72, 116, H - 72);
     // goods and people behind the glass
     for (let j = 0; j < 6; j++) {
-      g.fillStyle = `hsl(${Math.floor(r() * 360)},35%,${40 + r() * 25}%)`;
+      g.fillStyle = `hsl(${Math.floor(r() * 360)},14%,${30 + r() * 22}%)`;
       g.fillRect(x + 10 + r() * 100, 150 + r() * 80, 10 + r() * 14, 30 + r() * 60);
     }
     g.fillStyle = '#a9aeae';
@@ -679,7 +684,7 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
       if (l > 20) {
         for (const f of [0.12, 0.88]) {
           const s = f * l;
-          F.face(cloud, F.tFromLeft(s) - 4, F.tFromLeft(s) + 4, PH - 6.2, PH - 3.8, 0.14, F.tRight ? [0, 0, 1, 1] : [1, 0, 0, 1]);
+          F.face(cloud, F.tFromLeft(s) - 4, F.tFromLeft(s) + 4, PH - 6.2, PH - 3.8, 0.14);
         }
       }
     }
@@ -694,7 +699,8 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
       // billboard 16 m x 10 m, a little left of centre as seen from the street
       const s0 = F.L * 0.42 - 8;
       const tl = F.tFromLeft(s0), tr = F.tFromLeft(s0 + 16);
-      const [u0, u1] = F.tRight ? [0, 1] : [1, 0];
+      // tl and tr are already the left and right ends as seen, so u runs 0 -> 1 between them
+      const [u0, u1] = [0, 1];
       bq.quad(F.P(tl, 9, 0.35), F.P(tl, 19, 0.35), F.P(tr, 19, 0.35), F.P(tr, 9, 0.35), F.N, [u0, 0, u1, 1]);
       F.box(fq, Math.min(tl, tr) - 0.3, Math.max(tl, tr) + 0.3, 8.7, 19.3, 0, 0.3);
       grp.add(fq.mesh(stdMat({ color: '#2a2a2a', roughness: 0.6 }), 'ppc-billboard-frame'));
