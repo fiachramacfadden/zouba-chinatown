@@ -5,6 +5,7 @@ import { clayRoofMaterial, dayBounce, FACADE_NIGHT, interiorMaterial, louvreLeaf
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { claimShopfront } from '../interiors/registry';
+import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRooms/openings';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
@@ -550,6 +551,7 @@ export async function buildShophouseLayer(
   pause?: (frac: number) => Promise<void>
 ): Promise<ShophouseLayerResult> {
   ffwLights.length = 0;
+  resetShopOpenings();
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -1053,7 +1055,7 @@ export async function buildShophouseLayer(
               propB.box(hx, CEIL - 0.42, hz, c1 - c0 - 0.1, 0.24, 0.32, e.rx, e.rz);
             }
           } else if (hasShop) {
-            shopfront(e, P, c0, c1, s0, w, shop, useed, D);
+            shopfront(e, P, c0, c1, s0, w, shop, useed, D, { ring, sign: signShop >= 0 ? SHOP_SIGNS.length - 1 : -1, signEntry: entry });
           } else {
             plasterB.setColor(mixc(fcol, CREAM, 0.3));
             plasterB.wall(q0x, q0z, q1x, q1z, 0, CEIL, e.nx, e.nz);
@@ -1232,7 +1234,8 @@ export async function buildShophouseLayer(
           gs = Math.max(gs, (c0 + c1) / 2 + 0.7);
         }
         // kopitiam / restaurant tables & stools
-        if (entry.tables) {
+        // (a kopitiam with a real room sets out its own marble tables and stools: shopRooms/kopitiam.ts)
+        if (entry.tables && !(shopRoomsEnabled() && entry.front === 'kopitiam')) {
           const nt = w > 4.2 ? 2 : 1;
           for (let t = 0; t < nt; t++) {
             const s = s0 + (w * (t + 1)) / (nt + 1);
@@ -1912,7 +1915,7 @@ export async function buildShophouseLayer(
    * reveals, then either a glazed aluminium/timber shopfront or an open front under a roller-shutter
    * housing, with an interior-mapped shop (shelves, counter, tube-lit ceiling) in parallax behind.
    */
-  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number) {
+  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number, unit?: { ring: [number, number][]; sign: number; signEntry?: { kind: string; en?: string; cn?: string; bg: string; fg: string } }) {
     const entry = SHOPS[shop];
     const TB = 0.62;
     const yT = CEIL - TB;
@@ -1937,9 +1940,23 @@ export async function buildShophouseLayer(
     const open = ['kopitiam', 'restaurant', 'provision', 'herbs', 'hardware', 'joss', 'bakkwa', 'souvenir'].includes(entry.front);
     const code = new THREE.Color((interiorSlot(shop, useed) + hash(useed * 8.1) * 0.99) / 64, OW / 8, H / 8);
     const [g0x, g0z] = P(a, D + (open ? 0.05 : 0.02)), [g1x, g1z] = P(b, D + (open ? 0.05 : 0.02));
+    // A real room behind the opening (shopRooms/): lit 3D geometry and real people instead of the painted fill.
+    let room = -1;
+    if (unit) {
+      const pa = P(a, D), pb = P(b, D), ua = P(c0, D), ub = P(c1, D);
+      const lr = (pb[0] - pa[0]) * -nz + (pb[1] - pa[1]) * nx >= 0; // a -> b runs left to right as seen from the street
+      const se = unit.signEntry;
+      room = reportShopOpening({
+        p0: lr ? pa : pb, p1: lr ? pb : pa, u0: lr ? ua : ub, u1: lr ? ub : ua, nx, nz, floorY: FLOOR_Y, topY: yT,
+        kind: open ? 'open' : 'glass', walkway: Math.max(0, D), front: entry.front, trade: se?.kind ?? entry.kind, sign: unit.sign,
+        en: se?.en, cn: se?.cn, bg: se?.bg ?? entry.bg, fg: se?.fg ?? entry.fg, seed: useed, ring: unit.ring,
+      });
+    }
     if (open) {
-      openShopB.setColor(code);
-      openShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y, yT, nx, nz, [0, 0, OW, H]);
+      if (room < 0) {
+        openShopB.setColor(code);
+        openShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y, yT, nx, nz, [0, 0, OW, H]);
+      }
       // roller-shutter housing and guide rails
       propB.setColor('#7d8286');
       const [hx, hz] = P((a + b) / 2, D - 0.13);
@@ -1961,8 +1978,10 @@ export async function buildShophouseLayer(
       plasterB.setColor(alu ? '#5b5f62' : '#4a3424');
       const [k0x, k0z] = P(a, D), [k1x, k1z] = P(b, D);
       plasterB.wall(k0x, k0z, k1x, k1z, FLOOR_Y - 0.04, FLOOR_Y + 0.3, nx, nz);
-      glassShopB.setColor(code);
-      glassShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y + 0.3, yT, nx, nz, [0, 0.3, OW, H]);
+      if (room < 0) {
+        glassShopB.setColor(code);
+        glassShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y + 0.3, yT, nx, nz, [0, 0.3, OW, H]);
+      }
       propB.setColor(fc);
       const nm = Math.max(1, Math.round(OW / 1.25));
       for (let i = 0; i <= nm; i++) {

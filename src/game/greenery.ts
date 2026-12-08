@@ -1504,6 +1504,45 @@ function souvenirAtlas() {
   });
 }
 
+/** Lit kiosk fascias (2 x 4 cells), invented shop names in the street's real sign styles. */
+function kioskSignAtlas(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  const signs: [string, string, string, string][] = [
+    ['The Lucky Merlion', 'Souvenir · Magnet · Gift', '#c8161d', '#ffffff'],
+    ['牛车水礼品', 'Chinatown Gifts', '#1f6b3a', '#ffffff'],
+    ['Pagoda Souvenir', 'Keychain · T-shirt · Fan', '#b5121b', '#ffe9a8'],
+    ['Kopi & Kaya Gifts', 'Local snacks · Postcards', '#7a1f14', '#f6d36a'],
+    ['SG Memories', 'Souvenir · Chocolate', '#0f4c81', '#ffffff'],
+    ['红灯笼工艺', 'Red Lantern Crafts', '#d0141c', '#ffd75e'],
+    ['Little Red Dot', 'Gifts · Tees · Magnets', '#e2231a', '#ffffff'],
+    ['Ah Kong Trading', 'Fans · Chopsticks · Tea', '#2b2b2b', '#f2c14e'],
+  ];
+  signs.forEach(([a, b, bg, fg], i) => {
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 128;
+    g.fillStyle = bg;
+    g.fillRect(x, y, 512, 128);
+    g.fillStyle = 'rgba(255,255,255,0.12)';
+    g.fillRect(x, y, 512, 10);
+    g.fillStyle = fg;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let fs = 54;
+    const font = (n: number) => `bold ${n}px "PingFang SC","Heiti SC","Arial Black",Arial,sans-serif`;
+    g.font = font(fs);
+    while (g.measureText(a).width > 470 && fs > 20) g.font = font(--fs);
+    g.fillText(a, x + 256, y + 50);
+    g.font = '22px Arial,sans-serif';
+    g.fillText(b, x + 256, y + 100);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 /**
  * Pagoda Street market (Street View): a row of small stalls with shed canopies along both
  * shopfront sides of the pedestrian mall, leaving the middle clear. One merged vertex-coloured mesh.
@@ -1547,6 +1586,26 @@ export function buildPagodaStalls(
     for (let i = 0; i < uv.count; i++) goodsUv.push(ox + uv.getX(i) * 0.25, oy + uv.getY(i) * 0.5);
     goodsPos.push(...(g.attributes.position.array as Float32Array));
   };
+  const signPos: number[] = [], signUv: number[] = [];
+  /** lit fascia quad, atlas cell 0..7 (2 x 4 cells), pushed `out` m in front of its board */
+  const signQuad = (x: number, y: number, z: number, yaw: number, w: number, h: number, out: number, cell: number) => {
+    const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
+    g.translate(0, 0, out);
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    const ox = (cell % 2) * 0.5, oy = 0.75 - Math.floor(cell / 2) * 0.25;
+    for (let i = 0; i < uv.count; i++) signUv.push(ox + uv.getX(i) * 0.5, oy + uv.getY(i) * 0.25);
+    signPos.push(...(g.attributes.position.array as Float32Array));
+  };
+  const glassPos: number[] = [];
+  const glassQuad = (x: number, y: number, z: number, yaw: number, w: number, h: number) => {
+    const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
+    g.rotateY(yaw);
+    g.translate(x, y, z);
+    glassPos.push(...(g.attributes.position.array as Float32Array));
+  };
+  const stallsOut: { x: number; z: number; fx: number; fz: number }[] = [];
   const GOODS = ['#b5342a', '#d8b04a', '#3d6e8f', '#e6e0d0', '#5f8a3f', '#9b5a8a', '#c9772f'];
   const W = 2.9, D = 2.3;
   for (const r of street) {
@@ -1591,88 +1650,68 @@ export function buildPagodaStalls(
         const yaw = Math.atan2(-nx, -nz);
         const fx = -nx, fz = -nz;
         const at = (a: number, f: number): [number, number] => [x + s.tx * a + fx * f, z + s.tz * a + fz * f];
-        // Permanent stall frame (Street View): square white posts, a corrugated zinc shed roof
-        // rising toward the shophouses, a deep white fascia, and a white painted outline on the
-        // brick paving. Bays stand shoulder to shoulder; the frames stay open so the facades show.
-        const Y0 = 0.12, HF = 2.55, HB = 2.95;
-        for (const a of [-W / 2 + 0.06, W / 2 - 0.06])
-          for (const f of [-D / 2 + 0.06, D / 2 - 0.06]) {
+        // Chinatown Street Market kiosks as rebuilt in 2017-18 (Commons: Pagoda St 2019-11-04 and
+        // 2025-02-24): enclosed kiosks with a dark grey steel frame, glass display sides, a flat roof
+        // with a projecting canopy and a lit fascia, packed with magnets, key chains and tees, and
+        // white tiered racks of goods spilling onto the paving in front. Almost every bay trades.
+        const Y0 = 0.12, H = 2.6, FR = '#3b3e41';
+        for (const a of [-W / 2 + 0.05, W / 2 - 0.05])
+          for (const f of [-D / 2 + 0.05, D / 2 - 0.05]) {
             const [px, pz] = at(a, f);
-            const ph = f > 0 ? HF : HB;
-            box(0.1, ph, 0.1, px, Y0 + ph / 2, pz, yaw, '#eeede8');
+            box(0.09, H, 0.09, px, Y0 + H / 2, pz, yaw, FR);
           }
-        // top beams: front, back and the two sides (sloped)
+        // roof slab and the canopy over the front, with the fascia under its lip
         {
-          const [fx0, fz0] = at(0, D / 2 - 0.06);
-          box(W, 0.12, 0.08, fx0, Y0 + HF - 0.06, fz0, yaw, '#eeede8');
-          const [bx0, bz0] = at(0, -D / 2 + 0.06);
-          box(W, 0.12, 0.08, bx0, Y0 + HB - 0.06, bz0, yaw, '#eeede8');
+          const [rx, rz] = at(0, 0.25);
+          box(W + 0.08, 0.12, D + 0.5, rx, Y0 + H + 0.06, rz, yaw, FR);
+          const [cx, cz] = at(0, D / 2 + 0.47);
+          box(W + 0.08, 0.36, 0.06, cx, Y0 + H - 0.12, cz, yaw, FR);
+          signQuad(cx, Y0 + H - 0.12, cz, yaw, W - 0.1, 0.3, 0.032, Math.floor(hash(h * 5.3) * 8));
         }
-        const slope = Math.atan2(HB - HF, D);
-        for (const a of [-W / 2 + 0.06, W / 2 - 0.06]) {
-          const [sx, sz] = at(a, 0);
-          box(0.08, 0.12, D + 0.02, sx, Y0 + (HF + HB) / 2 - 0.06, sz, yaw, '#eeede8', -slope);
-        }
-        // zinc roof sheet with standing ribs, overhanging the front by 0.35 m
+        // solid back (against the five-foot way) and side walls: dark plinth, glass above
         {
-          const [rx, rz] = at(0, 0.17);
-          const rl = D + 0.35;
-          const ry = Y0 + (HF + HB) / 2 + 0.03 - 0.35 * Math.tan(slope) / 2;
-          box(W + 0.1, 0.03, rl, rx, ry, rz, yaw, '#cfd2d0', -slope);
-          for (let k = 0; k < 9; k++) {
-            const [qx, qz] = at(-W / 2 + 0.05 + (k * (W - 0.1)) / 8, 0.17);
-            box(0.035, 0.05, rl, qx, ry + 0.035, qz, yaw, '#bfc3c2', -slope);
+          const [bx, bz] = at(0, -D / 2 + 0.03);
+          box(W - 0.1, H - 0.1, 0.05, bx, Y0 + (H - 0.1) / 2, bz, yaw, '#5b5e61');
+          for (const a of [-W / 2 + 0.05, W / 2 - 0.05]) {
+            const [sx, sz] = at(a, 0);
+            box(0.05, 0.55, D - 0.1, sx, Y0 + 0.275, sz, yaw, FR);
+            glassQuad(sx, Y0 + 0.55 + (H - 0.75) / 2, sz, yaw + Math.PI / 2, D - 0.12, H - 0.75);
           }
-          // deep white fascia board along the front edge
-          const [vx, vz] = at(0, D / 2 + 0.35);
-          box(W + 0.12, 0.3, 0.04, vx, Y0 + HF - 0.12 - 0.35 * Math.tan(slope), vz, yaw, '#f2f1ec');
+          // front: a display window on one side of the counter opening
+          const [gx, gz] = at(-W / 4, D / 2 - 0.05);
+          box(W / 2 - 0.1, 0.55, 0.05, gx, Y0 + 0.275, gz, yaw, FR);
+          glassQuad(gx, Y0 + 0.55 + (H - 0.75) / 2, gz, yaw, W / 2 - 0.12, H - 0.75);
         }
-        // white painted outline of the bay on the paving
-        for (const f of [-D / 2, D / 2]) {
-          const [lx, lz] = at(0, f);
-          box(W, 0.006, 0.07, lx, Y0 + 0.004, lz, yaw, '#e9e8e2');
-        }
-        for (const a of [-W / 2, W / 2]) {
-          const [lx, lz] = at(a, 0);
-          box(0.07, 0.006, D, lx, Y0 + 0.004, lz, yaw, '#e9e8e2');
-        }
-        // about half the bays are trading: a cloth-covered trestle counter with trays of magnets,
-        // fans, key chains and postcards, and a pipe rack of printed tees / bags / batik behind
-        if (h < 0.58) {
-          const cloth = ['#7e2f29', '#24476b', '#e6e0d0', '#2f5d46'][Math.floor(hash(h * 11) * 4)];
-          const [tx, tz] = at(0, D / 2 - 0.45);
-          box(W - 0.5, 0.04, 0.7, tx, Y0 + 0.8, tz, yaw, cloth);
-          const [qx, qz] = at(0, D / 2 - 0.1);
-          box(W - 0.5, 0.55, 0.02, qx, Y0 + 0.52, qz, yaw, cloth); // cloth skirt
-          for (const a of [-W / 2 + 0.35, W / 2 - 0.35])
-            for (const f of [D / 2 - 0.75, D / 2 - 0.15]) {
-              const [lx, lz] = at(a, f);
-              box(0.035, 0.8, 0.035, lx, Y0 + 0.4, lz, yaw, '#d8d8d4');
-            }
-          for (let k = 0; k < 4; k++) {
-            const [gx, gz] = at(-W / 2 + 0.5 + k * ((W - 1.0) / 3), D / 2 - 0.45);
-            box(0.46, 0.05, 0.46, gx, Y0 + 0.85, gz, yaw, '#e8e4da');
-            goodsQuad(gx, Y0 + 0.95, gz, yaw, 0.44, 0.42, -1.05, [2, 3, 5, 7][Math.floor(hash(h * 7 + k) * 4)]);
+        // inside: the back and side walls are racks of goods from floor to ceiling, and a counter
+        for (let k = 0; k < 4; k++)
+          for (let row = 0; row < 3; row++) {
+            const [qx, qz] = at(-W / 2 + 0.42 + k * ((W - 0.84) / 3), -D / 2 + 0.08);
+            goodsQuad(qx, Y0 + 0.7 + row * 0.62, qz, yaw, 0.62, 0.58, 0, [0, 2, 3, 4, 5, 7][Math.floor(hash(h * 13 + k * 3 + row) * 6)]);
           }
-          // freestanding pipe rack
-          {
-            const [rx, rz] = at(0, -D / 2 + 0.45);
-            box(W - 0.6, 0.03, 0.03, rx, Y0 + 1.85, rz, yaw, '#bdbfbf');
-            for (const a of [-(W - 0.6) / 2, (W - 0.6) / 2]) {
-              const [lx, lz] = at(a, -D / 2 + 0.45);
-              box(0.03, 1.85, 0.03, lx, Y0 + 0.92, lz, yaw, '#bdbfbf');
-            }
+        for (const a of [-W / 2 + 0.1, W / 2 - 0.1])
+          for (let k = 0; k < 2; k++) {
+            const [qx, qz] = at(a, -D / 2 + 0.55 + k * 0.75);
+            goodsQuad(qx, Y0 + 1.35, qz, yaw + (a < 0 ? Math.PI / 2 : -Math.PI / 2), 0.7, 1.6, 0, [1, 2, 6][Math.floor(hash(h * 17 + k + a) * 3)]);
           }
-          for (let k = 0; k < 4; k++) {
-            const [gx, gz] = at(-W / 2 + 0.55 + k * ((W - 1.1) / 3), -D / 2 + 0.47);
-            goodsQuad(gx, Y0 + 1.52, gz, yaw, 0.42, 0.62, 0, [0, 1, 4, 6][Math.floor(hash(h * 3 + k) * 4)]);
-          }
-        } else if (h > 0.9) {
-          // empty bay with a "retail space for rent" A-frame board
-          const [ax, az] = at(0.3, D / 2 - 0.6);
-          box(0.6, 0.9, 0.04, ax, Y0 + 0.5, az, yaw, '#f4f1e6', 0.18);
-          box(0.6, 0.9, 0.04, ax, Y0 + 0.5, az, yaw, '#5a4a3a', -0.18);
+        {
+          const [kx, kz] = at(W / 4, D / 2 - 0.45);
+          box(W / 2 - 0.2, 0.95, 0.5, kx, Y0 + 0.475, kz, yaw, '#e9e7e1');
         }
+        // white tiered racks of magnets and trinkets out front (1 or 2 per kiosk), under the canopy
+        const nRacks = hash(h * 9.1) < 0.6 ? 2 : 1;
+        for (let k = 0; k < nRacks; k++) {
+          const a = nRacks === 1 ? -W / 4 : -W / 4 + (k - 0.5) * 0.75;
+          for (let t = 0; t < 4; t++) {
+            const [rx, rz] = at(a, D / 2 + 0.2 + t * 0.07);
+            box(0.62, 0.025, 0.2, rx, Y0 + 0.35 + (3 - t) * 0.3, rz, yaw, '#f3f3f0');
+            goodsQuad(rx, Y0 + 0.47 + (3 - t) * 0.3, rz, yaw, 0.6, 0.22, -0.35, [2, 3, 5, 7][Math.floor(hash(h * 7 + k * 5 + t) * 4)]);
+          }
+          for (const e of [-0.3, 0.3]) {
+            const [lx, lz] = at(a + e, D / 2 + 0.3);
+            box(0.025, 1.4, 0.3, lx, Y0 + 0.7, lz, yaw, '#f3f3f0');
+          }
+        }
+        stallsOut.push({ x, z, fx, fz });
         // Collision follows what stands in the bay (the open frame is walk-in): the four posts, plus the
         // counter and rack of a trading bay or the A-frame board of an empty one. (It used to block
         // the whole 2.9 x 2.3 m bay: an invisible box round every open stall.)
@@ -1680,9 +1719,9 @@ export function buildPagodaStalls(
           const [cx, cz] = at(a, f);
           rings.push([[cx - h, cz - h], [cx + h, cz - h], [cx + h, cz + h], [cx - h, cz + h]]);
         };
-        for (const a of [-W / 2 + 0.06, W / 2 - 0.06]) for (const f of [-D / 2 + 0.06, D / 2 - 0.06]) sq(a, f, 0.07);
-        if (h < 0.58) rings.push([at(-(W - 0.5) / 2, -D / 2 + 0.38), at((W - 0.5) / 2, -D / 2 + 0.38), at((W - 0.5) / 2, D / 2 - 0.08), at(-(W - 0.5) / 2, D / 2 - 0.08)]);
-        else if (h > 0.9) sq(0.3, D / 2 - 0.6, 0.32);
+        // the kiosk is enclosed: collide with its footprint and the racks out front
+        rings.push([at(-W / 2, -D / 2), at(W / 2, -D / 2), at(W / 2, D / 2 + 0.55), at(-W / 2, D / 2 + 0.55)]);
+        void sq;
       }
     }
   }
@@ -1701,10 +1740,30 @@ export function buildPagodaStalls(
     gm.name = 'pagodaGoods';
     scene.add(gm);
   }
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.name = 'pagodaStalls';
   scene.add(mesh);
+  if (signPos.length) {
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(signPos, 3));
+    sg.setAttribute('uv', new THREE.Float32BufferAttribute(signUv, 2));
+    sg.computeVertexNormals();
+    const tex = kioskSignAtlas();
+    const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.4 }));
+    sm.name = 'pagodaFascias';
+    scene.add(sm);
+  }
+  if (glassPos.length) {
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(glassPos, 3));
+    gg.computeVertexNormals();
+    const gm = new THREE.Mesh(gg, new THREE.MeshPhysicalMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false }));
+    gm.name = 'pagodaGlass';
+    gm.renderOrder = 2;
+    scene.add(gm);
+  }
+  (window as unknown as { __pagodaStalls?: typeof stallsOut }).__pagodaStalls = stallsOut;
   return rings;
 }

@@ -1,6 +1,6 @@
 /**
  * The look and everyday life of Chinatown's people, all Microsoft Rocketbox avatars (MIT): street crowds,
- * shop staff, hawkers, diners, drivers, police, and the cut-outs seen through shop windows (peopleSprites.ts).
+ * shop staff, hawkers, diners, drivers and police.
  *
  * pickLook(): a Singapore crowd. Mostly Chinese, with Malay and Indian Singaporeans and some tourists,
  * by archetype (uncle, auntie, office worker, student...), with realistic clothing colours, hairstyles,
@@ -535,6 +535,15 @@ export class PeopleLife {
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+  }
+
+  /** Forget a person who has left the world (shop-room people come and go with distance): their prop goes too. */
+  release(p: LivingPerson) {
+    const gone = this.all.filter((e) => e.p === p);
+    if (!gone.length) return;
+    for (const e of gone) e.prop?.removeFromParent();
+    this.all = this.all.filter((e) => e.p !== p);
+    this.list = this.list.filter((e) => e.p !== p);
   }
 
   /** Give a person an everyday activity (with its prop) suited to who they are and what they are doing. */
