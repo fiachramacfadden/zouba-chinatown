@@ -88,7 +88,7 @@ import('node:fs').then(() => undefined);
     const [hz, py] = latin(m[1], m[2]);
     checkLine(`story line "${m[1]}"`, hz, py, false);
   }
-  if (ns < 15) bad('story', `only ${ns} story lines found: the pattern no longer matches src/story/missions.ts`);
+  if (ns < 10) bad('story', `only ${ns} story lines found: the pattern no longer matches src/story/missions.ts`);
   for (const m of ssrc.matchAll(/hz: '([^']*)', py: '([^']*)'/g)) {
     ns++;
     const [hz, py] = latin(m[1], m[2]);

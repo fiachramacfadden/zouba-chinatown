@@ -168,7 +168,7 @@ async function play(n) {
   let leg = 0;
   let lastCard = '';
   let radioShots = 0;
-  let hallShot = false;
+  let hallShot = false, chopeShot = false;
   const snap = async (tag) => {
     if (shots >= SHOTS_PER + 1) return;
     shots++;
@@ -223,6 +223,11 @@ async function play(n) {
       if (h.callout && st.drv && radioShots < 2) {
         radioShots++;
         await snap('radio');
+      }
+      if (h.sub && /choped you a space/.test(h.sub.en) && !chopeShot) {
+        chopeShot = true;
+        await sleep(300);
+        await snap('chope');
       }
       if (h.sub && /GPUs|giant screen/.test(h.sub.en) && !hallShot) {
         hallShot = true;

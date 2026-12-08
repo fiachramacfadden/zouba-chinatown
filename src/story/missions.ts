@@ -125,23 +125,16 @@ const S1 = {
     teach: ['ninhao', 'mingpian'],
     lines: [
       L(HL, '您好。', 'nín hǎo.', 'Hello. (您好: the polite 你好.)'),
-      E(HL, 'I hear you are a good driver. I am 红乐. I run Megaswee.'),
-      E(HL, 'My 名片. Take it with both hands.'),
-      E(HL, 'Mm. Both hands. Good.'),
+      E(HL, 'I am 红乐, Megaswee. My 名片. Take it with both hands.'),
       E(HL, 'One hand? … Fine.'),
-      E('', 'You hand her yours. It is a used kopi receipt. She files it with perfect dignity.'),
+      E('', 'You give her yours: a used kopi receipt. She files it with perfect dignity.'),
       E(HL, 'I need a driver. Get a 车. 走!'),
     ],
   },
   drive: {
     lines: [
-      E(HL, '去 Cecil Street. Swee Tower.'),
-      E(HL, 'Megaswee makes air fryers. Ten thousand of them.'),
-      E(HL, 'Our office is small. Ten desks, one cat.'),
-      E(HL, 'The cat is Head of Sales.'),
-      E(HL, 'My 名片 is also a USB stick. And a ruler. Do not put it in the toaster.'),
-      E(HL, 'Air fryers… I do love air.'),
-      E(HL, 'If anyone asks, we are a normal company. Normal. Very normal.'),
+      E(HL, 'Megaswee makes air fryers. Our Head of Sales is a cat.'),
+      E(HL, 'If anyone asks, we are a normal company. Very normal.'),
       E(HL, 'You drive well. I will call you 小走. Little Walk.'),
     ],
   },
@@ -150,13 +143,12 @@ const S1 = {
     lines: [
       E('Car-park guard', '您好! Card, please.'),
       E('Car-park guard', 'A kopi receipt? Ha. The 名片, please.'),
-      E('Car-park guard', 'Megaswee. OK, go in. Your boss choped the visitor bay with a tissue packet. Since March.'),
-      L('You', '您好！', 'nín hǎo!', 'Hello!'),
+      E('Car-park guard', 'Megaswee. Go in. Your boss choped the visitor bay with a tissue packet. Since March.'),
       E('Car-park guard', 'Wah, so polite!'),
     ],
   },
   bye: {
-    lines: [E(HL, 'Good driving, 小走. Tomorrow I will text you.'), L(HL, '再见。', 'zài jiàn.', 'Goodbye.')],
+    lines: [L(HL, '再见。', 'zài jiàn.', 'Goodbye, 小走. I will text you.')],
   },
 } satisfies Record<string, Scene>;
 
@@ -223,17 +215,16 @@ const m1: MissionDef = {
     // 1. she greets you: 您好 is taught on the spot, above her
     await ctx.line(m[0]);
     await ctx.teach('ninhao', HER);
-    await ctx.line(m[1]);
     // 2. the card: 名片 above her, and you take it with both hands
     await ctx.teach('mingpian', HER);
-    await ctx.line(m[2]);
+    await ctx.line(m[1]);
     ctx.objective('Take the 名片 with both hands: hold both Shift keys', null, '名片');
     const both = await bothHands(9000);
     ctx.objective('', null);
     if (both) ctx.bonus('Both hands', 10);
-    await ctx.line(both ? m[3] : m[4]);
-    await ctx.line(m[5]);
-    await ctx.line(m[6]);
+    else await ctx.line(m[2]);
+    await ctx.line(m[3]);
+    await ctx.line(m[4]);
     // 3. a car, then her
     await getCar(ctx, 'Get a car (F): any car will do');
     await pickUp(ctx);
@@ -255,7 +246,6 @@ const m1: MissionDef = {
       ctx.heard('您好', true);
       ctx.bonus('Polite', 5);
       await ctx.line(b[3]);
-      await ctx.line(b[4]);
     }
     ctx.objective('', null);
     await ctx.play(S1.bye.lines);
@@ -272,7 +262,6 @@ const S2 = {
     lines: [
       E('Satay uncle', '红乐 sent you? She left a photo for you.'),
       E(HL_PHONE, 'Amoy Street. On the 左边. The second 灯笼.'),
-      E('Satay uncle', 'Amoy Street is that way. 走!'),
     ],
   },
   lanterns: {
@@ -282,8 +271,7 @@ const S2 = {
       E(HL_PHONE, 'No! That is the 右边!'),
       E(HL_PHONE, '左边. The second one.'),
       E('', 'A key, taped under the 灯笼. The tape says TOP SECRET KEY, in marker.'),
-      E(HL_PHONE, 'You found it? Good. The cat did not.'),
-      E(HL_PHONE, 'Now get a 车. Bring it to Ann Siang Hill. I will call the turns.'),
+      E(HL_PHONE, 'Now get a 车. Ann Siang Hill. I will call the turns.'),
     ],
   },
   drive: {
@@ -296,9 +284,9 @@ const S2 = {
   },
   hill: {
     lines: [
-      E('', '红乐 is standing in a parking space she has choped with a tissue packet.'),
-      E(HL, 'The key. Good. It opens nothing. I wanted to see if you can read 左边.'),
-      E(HL, 'Friday is the office party. You are my driver. 再见.'),
+      E(HL, 'I choped you a space.'),
+      E(HL, 'The key opens nothing. I wanted to see if you can read 左边.'),
+      E(HL, 'Office party next. 再见.'),
     ],
   },
 } satisfies Record<string, Scene>;
@@ -353,7 +341,6 @@ const m2: MissionDef = {
     await ctx.teach('zuobian', { spot: 'npc-satay-uncle' });
     await ctx.teach('denglong', { spot: 'npc-satay-uncle' });
     await ctx.line(n[1]);
-    await ctx.line(n[2]);
     // walk to Amoy St
     ctx.objective('Walk to Amoy Street', { ...AMOY_ENTRY, caption: 'Amoy St' }, 'Amoy St');
     if (!(await reach(ctx, AMOY_ENTRY, 10, 300000))) ctx.fail('The note can wait. Amoy Street is just off Boon Tat Street.');
@@ -387,7 +374,7 @@ const m2: MissionDef = {
     if (misses === 0) ctx.bonus('Read the note first time', 15);
     ctx.objective('', null);
     ctx.host.chime();
-    await ctx.play([s[3], s[4], s[5]]);
+    await ctx.play([s[3], s[4]]);
     // the drive: she calls 左边/右边 when a turn is coming; what the car does next is the answer
     await getCar(ctx);
     ctx.objective('Drive the key to Ann Siang Hill', { ...ANN_SIANG_HILL, caption: 'Ann Siang Hill' }, 'Ann Siang Hill');
@@ -428,7 +415,17 @@ const m2: MissionDef = {
     ctx.callout(null);
     if (!arrived) ctx.fail('红乐 waited on Ann Siang Hill, then went for tea.');
     await pullUp(ctx, 'Pull over');
+    // she has choped the space just ahead on your left (the kerb side in Singapore), where the chase
+    // camera sees it: a cone with a tissue packet on top, and her beside it
+    const t = ctx.host.tel();
+    const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw);
+    const lx = Math.cos(t.yaw), lz = -Math.sin(t.yaw);
+    const at = (f: number, l: number) => ({ x: t.x + fx * f + lx * l, z: t.z + fz * f + lz * l });
+    storyWorld.placeChope(at(4.2, 2.2), t.yaw);
+    placeHer(ctx, at(3.4, 3.1), t.yaw + Math.PI * 0.75);
+    await ctx.sleep(400);
     await ctx.play(S2.hill.lines);
+    storyWorld.placeChope(null);
     homeWhenAway(ctx);
   },
 };
@@ -441,9 +438,7 @@ const S3 = {
     lines: [
       E(HL_PHONE, 'The party is today. Bring a box of air fryers up.'),
       E('', 'You lift a box. It is very heavy for an air fryer.'),
-      E('Megaswee staff', 'New guy? Where do you live?'),
-      E('Megaswee staff', 'Married? Girlfriend? How much is your salary?'),
-      E('Megaswee staff', 'So shy!'),
+      E('Megaswee staff', 'New guy? Married? How much is your salary?'),
     ],
   },
   lift: {
@@ -454,21 +449,15 @@ const S3 = {
   reception: {
     teach: ['zhegebunengshuo'],
     lines: [
-      E('', 'Ten desks, one cat, and a tissue packet choping every chair. Nobody is sitting down.'),
       E('Receptionist', '您好! And what do you do?'),
-      E(HL_PHONE, 'Say it: 这个不能说. “That, I cannot say.”'),
-      L('You', '这个不能说。', 'zhè ge bù néng shuō.', 'That, I cannot say.'),
       E('Receptionist', 'Wah. So mysterious. Go in.'),
-      E('You', 'Air fryers! I… sell air.'),
-      E('Receptionist', 'Air? … OK. Go in.'),
+      E('Receptionist', 'You sell… air? OK. Go in.'),
     ],
   },
   boss: {
     lines: [
-      L(HL, '这个不能说……', 'zhè ge bù néng shuō……', '“That, I cannot say”… Very good. Very good.'),
-      E(HL, 'The Wi-Fi password is a state secret. It is also on the whiteboard.'),
-      E(HL, 'The cat is employee of the month again. Twelve months in a row. I have spoken to HR.'),
-      E(HL, 'Take the lift down. Next time, we talk money.'),
+      L(HL, '这个不能说……', 'zhè ge bù néng shuō……', '“That, I cannot say”… Very good.'),
+      E(HL, 'Yes, the cat won again. I have spoken to HR. Next time, we talk money.'),
     ],
   },
 } satisfies Record<string, Scene>;
@@ -512,7 +501,7 @@ const m3: MissionDef = {
     if (!(await reach(ctx, van, 4.5, 180000))) ctx.fail('The boxes are still in the van on Cecil Street.');
     await ctx.line(bx[1]);
     ctx.objective('Carry it into Swee Tower', { x: SWEE_DOOR.x, z: SWEE_DOOR.z, caption: 'Swee Tower' }, 'Swee Tower');
-    const talk = ctx.chatter([bx[2], bx[3], bx[4]], 900);
+    const talk = ctx.chatter([bx[2]], 900);
     if (!(await reach(ctx, SWEE_DOOR, 2.6, 180000))) ctx.fail('You put the box down on Cecil Street. It is still there.');
     talk.stop();
     ctx.objective('', null);
@@ -535,16 +524,14 @@ const m3: MissionDef = {
     const rc = S3.reception.lines;
     const desk: Anchor = { ...officeAt(9.9, 10.9), h: 1.95 };
     await ctx.line(rc[0]);
-    await ctx.line(rc[1]);
     await ctx.teach('zhegebunengshuo', desk);
-    await ctx.line(rc[2]);
     if (await ctx.prompt({ key: 'KeyT', verb: 'Say', hz: '这个不能说', py: 'zhè ge bù néng shuō', en: 'That, I cannot say', ms: 9000 })) {
       storyState.refuse('hongle3:reception');
       ctx.heard('这个不能说', true);
-      await ctx.play([rc[3], rc[4]]);
+      await ctx.line(rc[1]);
     } else {
       ctx.heard('这个不能说', false);
-      await ctx.play([rc[5], rc[6]]);
+      await ctx.line(rc[2]);
     }
     // 4. walk over to her
     const her = officeAt(OFFICE_HONGLE.s, OFFICE_HONGLE.t);
@@ -569,25 +556,17 @@ const SWEE_MID_DOOR = { x: SWEE_FACADE.mid.x, z: SWEE_FACADE.mid.z };
 // Her "collections" round: drive her to two stalls, ask what she owes, get the bak kwa price down with
 // 太贵了, keep her secret, then shake on your fee (成交) and drive her home.
 const S4 = {
-  start: { lines: [E(HL, 'Today we do my collections. Get a 车. 走.')] },
-  drive1: {
-    lines: [E(HL, 'First stop: the kopi stall at Maxwell.'), E(HL, 'They have a bill for me. Twelve kopi.'), E(HL, 'Do not ask why twelve.')],
-  },
+  start: { lines: [E(HL, 'Collections day. Get a 车. 走.')] },
   kopi: {
-    lines: [E('Kopi uncle', 'Fifty people in the queue and she sends you to the front. 红乐 again? Her bill.'), L('You', '多少钱？', 'duō shao qián?', 'How much?'), E('Kopi uncle', 'Twelve dollars. She never pays herself.')],
+    lines: [E('Kopi uncle', 'Fifty people in the queue and she sends you to the front. Her bill?'), E('Kopi uncle', 'Twelve kopi, twelve dollars. Do not ask why twelve. She never pays herself.')],
   },
-  drive2: { lines: [E(HL, 'Next: bak kwa, for the office. The cat likes it.'), E(HL, 'The cat also has a fee. It is paid in bak kwa. It is a better negotiator than you.')] },
   bakkwa: {
     teach: ['taiguile'],
     lines: [
-      E('Bak kwa uncle', 'Half a kilo for 红乐? Two hundred dollars.'),
-      E(HL, 'Two hundred? Tell him: 太贵了!'),
-      L('You', '太贵了！', 'tài guì le!', 'Too expensive!'),
+      E('Bak kwa uncle', 'Half a kilo for 红乐? Eighty dollars.'),
       E('Bak kwa uncle', 'Aiyoh. Forty, can or not?'),
-      E('', 'You pay forty. 红乐 calls it daylight robbery and eats a slice anyway.'),
+      E('', 'Eighty it is. 红乐 calls it daylight robbery and eats a slice anyway.'),
       E('Bak kwa uncle', 'So much air fryer… What does she really make?'),
-      L('You', '这个不能说。', 'zhè ge bù néng shuō.', 'That, I cannot say.'),
-      E('Bak kwa uncle', 'Aiyoh, so secret.'),
     ],
   },
   fee: {
@@ -595,16 +574,12 @@ const S4 = {
     choice: true,
     lines: [
       E(HL, 'Now your fee. Ten thousand dollars. To drive one van.'),
-      E(HL, 'Say 成交 and it is a deal.'),
       E(HL, '太贵了? For ME to pay YOU? You are a very nice person. … Try again.'),
-      L(HL, '成交。', 'chéng jiāo.', 'Deal.'),
-      E(HL, 'Drive me home.'),
+      L(HL, '成交。', 'chéng jiāo.', 'Deal. Now drive me home.'),
     ],
   },
-  drive3: {
-    lines: [E(HL, 'The invoice says ten thousand air fryers.'), E(HL, 'Each one costs more than a car. Very expensive air.'), E(HL, 'That is a state secret.')],
-  },
-  home: { lines: [E(HL, 'Friday. The white van. Do not be late.'), L(HL, '再见。', 'zài jiàn.', 'Goodbye.')] },
+  drive3: { lines: [E(HL, 'Ten thousand air fryers. Each costs more than a car. Very expensive air.')] },
+  home: { lines: [E(HL, 'Friday. The white van. Do not be late. 再见.')] },
 } satisfies Record<string, Scene>;
 
 const c4Fee = (): ChoiceDef => ({
@@ -614,7 +589,7 @@ const c4Fee = (): ChoiceDef => ({
   hint: '成交: deal!',
   options: [
     { hz: '成交', py: 'chéng jiāo', en: 'Deal!', right: true },
-    { hz: '太贵了', py: 'tài guì le', en: 'Too expensive!', reply: S4.fee.lines[2] },
+    { hz: '太贵了', py: 'tài guì le', en: 'Too expensive!', reply: S4.fee.lines[1] },
   ],
 });
 const secretGate = (id: string): QuizDef => ({ id, title: '', prompt: '', options: [opt('这个不能说', 'zhè ge bù néng shuō', 'that, I cannot say')], correctIndex: 0, tests: ['这个不能说'] });
@@ -656,51 +631,44 @@ const m4: MissionDef = {
     // stop 1: the kopi stall. You ask the bill (recycled 多少钱, recall-first)
     const kopi = ctx.host.spotXZ('stall-kopi');
     herInCar(ctx, kopi ? { x: kopi.x + 2.5, z: kopi.z + 2.5 } : AMOY_FC);
-    const t1 = ctx.chatter(S4.drive1.lines, 2200);
     await stallStop(ctx, 'stall-kopi', 'Maxwell kopi stall');
-    t1.stop();
     const k = S4.kopi.lines;
     await ctx.line(k[0]);
     const asked = await ctx.prompt({ key: 'KeyT', verb: 'Ask', hz: '多少钱', py: 'duō shao qián', en: 'How much?', recall: true, ms: 8000 });
     ctx.heard('多少钱', asked);
-    if (asked) await ctx.line(k[1]);
-    await ctx.line(k[2]);
+    await ctx.line(k[1]);
     ctx.bonus('Paid her kopi bill', -12);
     // stop 2: bak kwa. 太贵了 gets the price down
     await getCar(ctx, 'Back to the car (F)');
     const bk = ctx.host.spotXZ('npc-bakkwa');
     herInCar(ctx, bk ? { x: bk.x + 2.2, z: bk.z - 1.8 } : AMOY_FC);
-    const t2 = ctx.chatter(S4.drive2.lines, 2200);
     await stallStop(ctx, 'npc-bakkwa', 'the bak kwa shop');
-    t2.stop();
     const b = S4.bakkwa.lines;
     await ctx.line(b[0]);
     await ctx.teach('taiguile', { spot: 'npc-bakkwa' });
-    await ctx.line(b[1]);
     if (await ctx.prompt({ key: 'KeyT', verb: 'Say', hz: '太贵了', py: 'tài guì le', en: 'Too expensive!', ms: 9000 })) {
       ctx.heard('太贵了', true);
       ctx.host.react('npc-bakkwa', 'laugh', 2200);
-      await ctx.play([b[2], b[3]]);
+      await ctx.line(b[1]);
       ctx.bonus('Bak kwa, haggled', -40);
     } else {
       ctx.heard('太贵了', false);
-      await ctx.line(b[4]);
+      await ctx.line(b[2]);
       ctx.bonus('Bak kwa, full price', -80);
     }
     // the uncle pries: keep her secret (recycled 这个不能说, recall-first)
-    await ctx.line(b[5]);
+    await ctx.line(b[3]);
     if (await ctx.prompt({ key: 'KeyT', verb: 'Keep it secret', hz: '这个不能说', py: 'zhè ge bù néng shuō', en: 'That, I cannot say', recall: true, ms: 8000 })) {
       storyState.refuse('hongle4:bakkwa');
       ctx.heard('这个不能说', true);
-      await ctx.play([b[6], b[7]]);
+      ctx.host.react('npc-bakkwa', 'laugh', 1800);
     }
     // the fee, on the pavement by the car: 成交 (the one choice)
     const f = S4.fee.lines;
     await ctx.line(f[0]);
     await ctx.teach('chengjiao', HER);
-    await ctx.line(f[1]);
     await ctx.choose(c4Fee());
-    await ctx.play([f[3], f[4]]);
+    await ctx.line(f[2]);
     // drive her home
     await getCar(ctx, 'Back to the car (F)');
     herInCar(ctx, AMOY_FC);
@@ -743,15 +711,13 @@ const S5 = {
     lines: [
       L('Police', '下车！', 'xià chē!', 'Get out of the van!'),
       E(HL_PHONE, 'Officer, that van is mine. … Yes, mine. No problem.'),
-      E('Police', 'Any durian inside?'),
-      E('Police', 'Only air fryers? … OK, can go.'),
+      E('Police', 'Any durian inside? … Only air fryers? OK, can go.'),
     ],
   },
   end: {
     lines: [
       E(HL_RADIO, 'Good. Leave the van. We walk.'),
-      E(HL, 'The crates? If anyone asks, those are very small air fryers.'),
-      E(HL, 'Next: DC1.'),
+      E(HL, 'The crates? Very small air fryers. Next: DC1.'),
     ],
   },
 } satisfies Record<string, Scene>;
@@ -889,15 +855,14 @@ const S6 = {
   },
   sneak: {
     lines: [
-      E(HL_RADIO, 'A night guard. When he looks at his phone, move. When he looks up, freeze. Be a coat stand.'),
+      E(HL_RADIO, 'Night guard. Phone down: move. Head up: freeze. Be a coat stand.'),
       E('Night guard', '…Hm?'),
-      E('Night guard', 'Hello? Anyone there? … Must be the cat.'),
+      E('Night guard', 'Hello? … Must be the cat.'),
     ],
   },
   doors: {
     teach: ['jifang'],
     lines: [
-      E(HL_RADIO, 'Find the 机房. The server room. Read the doors.'),
       E(HL_RADIO, 'That one says danger! Not that one!'),
       E(HL_RADIO, 'That is the exit. Not yet.'),
       E(HL_RADIO, 'No entry. Try another.'),
@@ -905,31 +870,22 @@ const S6 = {
   },
   hall: {
     lines: [
-      E('', 'Ten thousand GPUs, kept warm by one tray of kaya toast. One giant screen.'),
-      E('Screen', 'Chicken-rice chilli sauce recipe · 99.9%'),
-      E(HL_RADIO, 'Print it. Then out.'),
-      E('', 'An alarm starts to whoop.'),
+      E(HL_RADIO, 'Ten thousand GPUs, kept warm by kaya toast. All to crack one chilli recipe.'),
     ],
   },
   exit: {
     teach: ['chukou'],
-    lines: [E(HL_RADIO, 'The 出口! Fast!'), E(HL_RADIO, 'Too slow. … It is fine. It is my alarm. It plays my ringtone.')],
+    lines: [E(HL_RADIO, 'Printed? Alarm! The 出口! Fast!'), E(HL_RADIO, 'Too slow. … It is fine. It is my alarm. It plays my ringtone.')],
   },
   finale: {
     choice: true,
     lines: [
-      E(HL_RADIO, 'Come to Maxwell. The chicken-rice stall.'),
-      E(HL, 'Sit. That van? Mine. That 机房? Also mine.'),
-      E(HL, 'There was nobody else. Only me. It was a test.'),
+      E(HL, 'Sit. The van, the 机房: all mine. It was a test.'),
       E(HL, 'You said 这个不能说 every time it mattered. You passed.'),
       E(HL, 'You never once said 这个不能说… but you are very honest. You passed too.'),
-      E(HL, 'Ten thousand “air fryers”, one question: the chicken-rice chilli recipe.'),
       E('Printout', 'Recipe: chilli, ginger, garlic and… Auntie’s mood.'),
       E('Chicken-rice auntie', 'Correct. Bad mood today. Not selling!'),
-      E(HL, '… One hundred percent.'),
-      E('Chicken-rice auntie', 'My recipe? From a computer? Wrong. It forgot my mood.'),
-      E('Chicken-rice auntie', 'Bad mood today. Not selling!'),
-      E(HL, '… She is right. One hundred percent.'),
+      E('Chicken-rice auntie', 'From a computer? It forgot my mood. Bad mood today. Not selling!'),
       E(HL, 'A pleasure, 小走. Next time, I will text you.'),
     ],
   },
@@ -1012,7 +968,6 @@ const m6: MissionDef = {
     ctx.objective('', null);
     // 3. read the doors: 机房
     const ds = S6.doors.lines;
-    await ctx.line(ds[0]);
     await ctx.teach('jifang');
     ctx.objective('Find the 机房: read the door signs', null, '机房');
     let misses = 0;
@@ -1024,7 +979,7 @@ const m6: MissionDef = {
       if (k === DC1_RIGHT_DOOR) break;
       misses++;
       const sign = DC1_SIGNS[k];
-      void ctx.line(sign === '危险' ? ds[1] : sign === '出口' ? ds[2] : ds[3]);
+      void ctx.line(sign === '危险' ? ds[0] : sign === '出口' ? ds[1] : ds[2]);
       if (performance.now() - t0 > 60000 || misses >= 3) {
         const s = DC1_DOORS_S[DC1_RIGHT_DOOR];
         ctx.objective('Find the 机房: the door marked 机房', { ...dc1At(s, DC1_PARTITION_T - 0.7), caption: '机房' }, '机房');
@@ -1060,16 +1015,14 @@ const m6: MissionDef = {
     const stall = ctx.host.spotXZ(FINALE_SPOT) ?? { x: -34.8, z: -46.1 };
     const meet = { x: stall.x + 2.2, z: stall.z - 1.6 };
     placeHer(ctx, meet, 0);
-    await ctx.line(fn[0]);
     ctx.objective('Meet 红乐 at Maxwell Food Centre', { ...meet, caption: 'Maxwell' }, 'Maxwell');
     if (!(await reach(ctx, meet, 4, 400000))) ctx.fail('红乐 finished her tea at Maxwell and left. Come back to DC1 to try again.');
     ctx.objective('', null);
-    await ctx.play([fn[1], fn[2]]);
-    await ctx.line(storyState.refusals > 0 ? fn[3] : fn[4]);
-    await ctx.line(fn[5]);
+    await ctx.line(fn[0]);
+    await ctx.line(storyState.refusals > 0 ? fn[1] : fn[2]);
     const r = await ctx.choose(c6Printout());
-    await ctx.play(r.index === 0 ? [fn[6], fn[7], fn[8]] : [fn[9], fn[10], fn[11]]);
-    await ctx.line(fn[12]);
+    await ctx.play(r.index === 0 ? [fn[3], fn[4]] : [fn[5]]);
+    await ctx.line(fn[6]);
     homeWhenAway(ctx);
   },
 };
