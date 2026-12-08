@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { radio, LyricLine, StationId, STATION_ORDER } from '../game/radio/radio';
 import { LEX_BY_HZ } from '../learn/lexicon';
 import { phrasebook } from '../learn/phrasebook';
-import { TONE_COLOR, isHan, zipHanPy } from '../learn/pinyin';
-import { GTA_FONT, GtaKey, KEY_GREEN, KEY_YELLOW } from './GtaTopLeftMenu';
+import { isHan, zipHanPy } from '../learn/pinyin';
 
 /*
  * The car radio's on-screen parts: the GTA-style station banner (station name and song when you
@@ -72,22 +71,24 @@ export const RadioLayer: React.FC<{ suppressed?: boolean }> = ({ suppressed }) =
         <div
           id="radio-banner"
           className="fixed left-1/2 top-[64px] z-[40] pointer-events-none text-center"
-          style={{ transform: 'translateX(-50%)', fontFamily: GTA_FONT, textShadow: '0 2px 4px #000, 0 0 2px #000' }}
+          style={{ transform: 'translateX(-50%)' }}
         >
-          {station.freq && <div className="text-[11px] font-bold tracking-[0.25em] text-white/70">{station.freq}</div>}
-          <div className="text-[26px] font-black leading-tight" style={{ color: KEY_YELLOW }}>
-            {station.cn} <span className="text-white">{station.en}</span>
+          <div className="zb-ui zb-shadow">
+          {station.freq && <div className="text-[11px] font-semibold tracking-[0.2em] text-white/55">{station.freq}</div>}
+          <div className="text-[20px] font-semibold leading-tight" style={{ color: '#F2B33D' }}>
+            <span className="zb-hz">{station.cn}</span> <span className="text-white">{station.en}</span>
           </div>
           {track && radio.station !== 'off' && (
-            <div className="text-[13px] text-white/90 font-semibold">
+            <div className="text-[13px] text-white/75 font-medium">
               {track.cn} · {track.title}
             </div>
           )}
+          </div>
         </div>
       )}
       {karaoke && !suppressed && stopped && !radio.lyricsOn && (
-        <div id="karaoke-hint" className="fixed left-1/2 bottom-[118px] z-[40] -translate-x-1/2 pointer-events-none bg-black/80 px-3 py-1.5 text-[12px] text-white" style={{ fontFamily: GTA_FONT }}>
-          <GtaKey>I</GtaKey> Show lyrics <span style={{ color: KEY_YELLOW }}>歌词 gēcí</span>
+        <div id="karaoke-hint" className="fixed left-1/2 bottom-[118px] z-[40] -translate-x-1/2 pointer-events-none zb-ui zb-shadow text-[13px] text-white/80 flex items-center gap-2">
+          <span className="zb-key">I</span> Show lyrics <span className="zb-hz" style={{ color: '#F2B33D' }}>歌词</span>
         </div>
       )}
       {radio.lyricsVisible() && !suppressed && track?.lyrics && <Karaoke lines={track.lyrics} />}
@@ -119,18 +120,17 @@ const Karaoke: React.FC<{ lines: LyricLine[] }> = ({ lines }) => {
   return (
     <div
       id="karaoke-lyrics"
-      className="fixed left-1/2 bottom-[96px] z-[40] -translate-x-1/2 pointer-events-none text-center px-6 py-3 max-w-[92vw]"
-      style={{ fontFamily: GTA_FONT, background: 'linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.8))', borderRadius: 6, opacity: done ? 0.4 : 1 }}
+      className="fixed left-1/2 bottom-[70px] z-[40] -translate-x-1/2 pointer-events-none text-center px-6 max-w-[92vw] zb-ui zb-shadow"
+      style={{ opacity: done ? 0.4 : 1 }}
     >
-      <div className="flex items-center justify-center gap-2 text-[10px] tracking-[0.2em] text-white/60 mb-1">
-        <span style={{ color: KEY_YELLOW }}>卡拉OK</span> KARAOKE <span className="text-white/40">·</span> <GtaKey small>I</GtaKey> hide
-        <span className="text-white/40">·</span>
-        <span style={{ color: KEY_GREEN }}>green</span> = words you know
+      <div className="flex items-center justify-center gap-2 text-[12px] text-white/55 mb-1">
+        <span className="zb-hz font-semibold" style={{ color: '#F2B33D' }}>卡拉OK</span>
+        <span className="zb-key zb-key-dim">I</span> hide
       </div>
       <SungLine key={li} line={line} t={t} />
-      {radio.english && <div className="text-[13px] text-white/85 mt-1 italic">{line.en}</div>}
+      {radio.english && <div className="text-[15px] text-white/78 mt-1">{line.en}</div>}
       {next && (
-        <div className="text-[15px] text-white/45 mt-1.5" style={{ letterSpacing: '0.08em' }}>
+        <div className="zb-hz text-[17px] text-white/45 mt-1.5" style={{ letterSpacing: '0.04em' }}>
           {next.hz}
         </div>
       )}
@@ -178,7 +178,7 @@ const SungLine: React.FC<{ line: LyricLine; t: number }> = ({ line, t }) => {
         <div
           id="karaoke-ball"
           className="absolute top-0 w-[11px] h-[11px] rounded-full"
-          style={{ left: ball.x - 5.5, transform: `translateY(${ball.y}px)`, background: KEY_YELLOW, boxShadow: '0 0 8px #ffd23f' }}
+          style={{ left: ball.x - 5.5, transform: `translateY(${ball.y}px)`, background: '#F2B33D', boxShadow: '0 0 8px rgba(242,179,61,0.7)' }}
         />
       )}
       {cells.map((c, i) => {
@@ -194,15 +194,15 @@ const SungLine: React.FC<{ line: LyricLine; t: number }> = ({ line, t }) => {
             data-known={c.known ? '1' : undefined}
             title={c.lex ? (c.known ? 'You know this word' : 'In the lexicon') : undefined}
           >
-            <span className="text-[12px] leading-none h-[14px]" style={{ color: c.tone ? TONE_COLOR[c.tone] : 'transparent', opacity: sung ? 1 : 0.6 }}>
+            <span className="text-[12px] leading-none h-[14px]" style={{ color: c.py ? 'rgba(255,255,255,0.7)' : 'transparent', opacity: sung ? 1 : 0.6 }}>
               {c.py ?? ''}
             </span>
             <span
-              className="text-[30px] leading-[1.15] font-bold"
+              className="zb-hz text-[30px] leading-[1.15] font-medium"
               style={{
-                color: sung ? (c.known ? KEY_GREEN : KEY_YELLOW) : c.known ? '#bfe9c4' : '#ffffff',
-                textShadow: isNow ? '0 0 10px rgba(255,210,63,0.8)' : '0 2px 3px #000',
-                borderBottom: c.known ? `2px solid ${KEY_GREEN}` : c.lex ? '1px dotted rgba(255,255,255,0.35)' : '2px solid transparent',
+                color: sung ? '#F2B33D' : '#ffffff',
+                textShadow: isNow ? '0 0 10px rgba(242,179,61,0.6)' : undefined,
+                borderBottom: c.known ? '1px solid rgba(242,179,61,0.7)' : '1px solid transparent',
               }}
             >
               {c.c}

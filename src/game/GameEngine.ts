@@ -6097,6 +6097,16 @@ export class GameEngine {
     return p ? { x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z } : null;
   }
 
+  /** Index of the person standing at a spot (by spot id) or with a name, for world-anchored UI. -1 if none. */
+  public learnPersonIndex(spotOrName: string) {
+    return this.people.findIndex((p) => p.spot?.spot.id === spotOrName || p.name === spotOrName);
+  }
+
+  /** Ground height at a point (read-only; for world-anchored UI and props). */
+  public learnFloorY(x: number, z: number) {
+    return this.floorY(x, z);
+  }
+
   /** Project a world point to CSS pixels (for world-anchored HUD bubbles). */
   public learnProject(x: number, y: number, z: number) {
     const v = this._learnV.set(x, y, z).project(this.camera);

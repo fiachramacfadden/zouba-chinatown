@@ -4,6 +4,7 @@ import { GameEngine, HudTelemetry } from './game/GameEngine';
 import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
+import { LearnUiRoot } from './ui/LearnUiRoot';
 import { ViceHud } from './components/ViceHud';
 import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
@@ -2660,34 +2661,23 @@ export default function App() {
         {dirCall && (
           <div
             key={dirCall.key}
-            className="fixed z-50 flex flex-col items-end pointer-events-none select-none"
-            style={{ right: 24, top: '36%', animation: 'vh-pop 220ms ease-out both' }}
+            id="dir-call"
+            className="fixed z-50 left-1/2 flex flex-col items-center pointer-events-none select-none zb-ui zb-shadow"
+            style={{ bottom: 150, transform: 'translateX(-50%)', animation: 'zb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
           >
-            <div
-              className="px-6 py-2 flex items-baseline gap-3"
-              style={{
-                background: dirCall.result === 'ok' ? 'rgba(34,120,60,0.9)' : dirCall.result === 'bad' ? 'rgba(160,30,30,0.9)' : 'rgba(0,0,0,0.85)',
-                borderRadius: 2,
-              }}
-            >
-              <span className="font-cn font-bold text-white leading-none" style={{ fontSize: 56 }}>{dirCall.d.hanzi}！</span>
-              <span className="text-[22px] font-bold" style={{ color: KEY_YELLOW }}>{dirCall.d.pinyin}</span>
-              {(dirCall.practice || dirCall.result) && <span className="text-[16px] text-white/85">{dirCall.d.english}</span>}
+            <div className="flex items-baseline gap-3">
+              <span className="zb-hz font-bold text-white leading-none" style={{ fontSize: 44 }}>{dirCall.d.hanzi}！</span>
+              <span className="text-[18px] font-semibold" style={{ color: dirCall.result === 'bad' ? 'rgba(255,255,255,0.55)' : '#F2B33D' }}>{dirCall.d.pinyin}</span>
+              {(dirCall.practice || dirCall.result) && <span className="text-[15px] text-white/80">{dirCall.d.english}</span>}
             </div>
-            <div className="mt-1 text-[12px] text-white/85" style={{ textShadow: '0 1px 3px #000' }}>
-              {dirCall.result === 'ok' ? '对！ +$5 tip' : dirCall.result === 'bad' ? (dirCall.practice ? 'Practice: no penalty' : '错了！ fare -$10') : dirCall.practice ? 'Practice round' : 'Wrong turn = fare -$10 · 3 wrong and they get out'}
+            <div className="mt-1.5 text-[13px] text-white/80">
+              {dirCall.result === 'ok' ? '对！ +$5 tip' : dirCall.result === 'bad' ? (dirCall.practice ? 'Practice: no penalty' : 'Wrong turn · fare −$10') : dirCall.practice ? 'Practice round' : ''}
             </div>
           </div>
         )}
-        <div
-          className="fixed left-4 z-20 max-w-xs space-y-2 pointer-events-auto"
-          style={{ top: 'calc((12px + 104px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number }}
-        >
+        <div className="fixed left-1/2 z-20 pointer-events-none select-none" style={{ bottom: 120, transform: 'translateX(-50%)' }}>
           {telemetry.nearest && !telemetry.isDriving ? null : showBootHint && !lessons.view ? (
-            <div
-              className="px-3.5 py-2.5 text-[13px] text-white leading-relaxed"
-              style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}
-            >
+            <div id="boot-hint" className="zb-ui zb-shadow zb-in text-[14px] text-white/85 leading-relaxed text-center">
               Use <PhysicalKeycap label="W" />
               <PhysicalKeycap label="A" />
               <PhysicalKeycap label="S" />
@@ -2755,21 +2745,10 @@ export default function App() {
 
       {/* BOTTOM-LEFT: LIVE SINGAPORE GOOGLE MAPS RADAR */}
       <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
-        <div
-          className="px-2 py-[3px] flex items-center gap-1.5 text-[10.5px] font-semibold text-white/75 select-none pointer-events-none tabular-nums"
-          style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 6, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", zoom: 'var(--hudq, 1)' as unknown as number }}
-        >
-          <span>
-            Words <span className="text-white">{wordsLearned}</span>/{CORE_WORDS.length}
-          </span>
-          <span className="text-white/35">·</span>
-          <span>
-            Hanzi <span className="text-white">{hanziFound}</span>/{HANZI_COLLECTIBLES.length}
-          </span>
-        </div>
         <ViceMiniMap telemetry={telemetry} blips={mapBlips} />
       </div>
       <ViceHud />
+      <LearnUiRoot engine={engineRef.current} />
       <BadgesPanel />
       <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
