@@ -1551,7 +1551,7 @@ export default function App() {
         },
         cont: () => (missions.cont(), 'ok'),
         skip: () => (missions.skip(), 'ok'),
-        ff: (on = true) => ((missions.ff = on), 'ok'),
+        ff: (on = true) => ((window as any).__ui?.subtitle.fastForward(on), 'ok'),
         pick: (i: number) => (missions.pick(i), 'ok'),
         /** pick the right option (or a wrong one) on the open choice */
         answer: (right = true) => {

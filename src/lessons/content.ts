@@ -561,7 +561,8 @@ const mrt: LessonDef = {
     L(T, '出口在那里。入口在这里。', 'chū kǒu zài nà lǐ. rù kǒu zài zhè lǐ.', 'The exit is over there. The entrance is here.'),
     L(T, '下一站：牛车水。', 'xià yí zhàn: niú chē shuǐ.', 'Next station: Chinatown.'),
   ],
-  teach: ['ditiezhan', 'chukou', 'rukou', 'xiayizhan', 'niucheshui'],
+  // 麦士威 is the station's name (the lost-tourist mission no longer teaches it: it teaches only directions)
+  teach: ['ditiezhan', 'chukou', 'rukou', 'xiayizhan', 'niucheshui', 'maishiwei'],
   reuse: ['zheli', 'nali-there'],
   focus: {
     title: 'Read the parts',

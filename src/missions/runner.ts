@@ -5,13 +5,15 @@
 // over the thing as you do it. Kind fail and retry, and the summary (words used, phrasebook update,
 // rewards). No React here: components/missions/MissionLayer.tsx renders `view` and `hud`.
 import { gameEvents } from '../game/gameEvents';
-import { progression } from '../game/progression';
+import { progression, type QuizDef } from '../game/progression';
 import { LEX, type LexEntry } from '../learn/lexicon';
 import { hanOf } from '../learn/pinyin';
 import { BOX_WAIT, masteryOf, phrasebook, type Mastery } from '../learn/phrasebook';
 import { MISSIONS, MISSION_BY_ID } from './content';
 import type { Anchor, AskDef, Callout, ChoiceDef, Line, MissionDef, MissionHost, PromptDef, Pt } from './types';
 import { storyState } from '../story/state';
+import { choice as uiChoice, subtitle, wordCard } from '../ui/learnUi';
+import type { Anchor as UiAnchor } from '../ui/anchor';
 
 const REVIEW_SOON = 10 * 60_000;
 
@@ -74,10 +76,6 @@ const STORE = 'side:';
 export class MissionRunner {
   view: View | null = null;
   hud: Hud = NO_HUD();
-  /** Enter held: subtitles run ~8x faster */
-  ff = false;
-  private skipLine = false;
-  private choiceDone: ((r: { index: number; firstTry: boolean }) => void) | null = null;
   private promptDone: ((ok: boolean) => void) | null = null;
   private keypadDone: ((ok: boolean) => void) | null = null;
   private chatterToken = { stopped: true };
@@ -202,7 +200,7 @@ export class MissionRunner {
     this.pending?.rej(new Abort());
     this.pending = null;
     this.lineDone = null;
-    this.choiceDone = this.promptDone = this.keypadDone = null;
+    this.promptDone = this.keypadDone = null;
     this.cleanup();
     const m = this.active;
     this.active = null;
@@ -219,35 +217,13 @@ export class MissionRunner {
   }
 
   // ---------------------------------------------------------------- input from the UI (keys, clicks, tests)
-  /** Enter: skip the subtitle on screen (holding it sets ff). */
+  /** Enter: skip the subtitle on screen (the shared UI owns the key; tests call this). */
   skip() {
-    if (this.hud.sub) this.skipLine = true;
+    subtitle.skip();
   }
-  /** pick an option of the open choice. Wrong: the other person answers in character, try again. */
+  /** pick an option of the open choice (number keys reach the shared UI first; tests call this). */
   pick(i: number) {
-    const cv = this.hud.choice;
-    if (!cv || cv.ok) return;
-    const o = cv.c.options[i];
-    if (!o) return;
-    if (o.right) {
-      const firstTry = cv.tries === 0;
-      for (const t of cv.c.tests) if (!this.results.has(t)) this.results.set(t, firstTry);
-      this.hud = { ...this.hud, choice: { ...cv, picked: i, ok: true } };
-      this.host?.chime();
-      this.changed();
-      const done = this.choiceDone;
-      this.choiceDone = null;
-      setTimeout(() => {
-        if (this.hud.choice?.c === cv.c) {
-          this.hud = { ...this.hud, choice: null };
-          this.changed();
-        }
-        done?.({ index: i, firstTry });
-      }, 650);
-      return;
-    }
-    this.hud = { ...this.hud, choice: { ...cv, tries: cv.tries + 1, picked: i, ok: false }, sub: o.reply ? { ...o.reply, key: performance.now(), mark: [] } : this.hud.sub };
-    this.changed();
+    if (this.hud.choice) uiChoice.pick(i);
   }
   /** the open one-key prompt was pressed */
   press() {
@@ -257,13 +233,23 @@ export class MissionRunner {
     this.changed();
     const f = this.promptDone;
     this.promptDone = null;
+    if (this.promptCard) wordCard.hide(this.promptCard);
+    this.promptCard = null;
     setTimeout(() => {
       if (this.hud.prompt?.stamp === p.stamp) {
         this.hud = { ...this.hud, prompt: null };
         this.changed();
       }
-    }, 900);
+    }, 300);
     f?.(true);
+  }
+  private promptCard: string | null = null;
+  /** our anchors in the shared UI's terms */
+  uiAnchor(a: Anchor | null): UiAnchor | null {
+    if (!a) return null;
+    if ('spot' in a) return { spot: a.spot };
+    const w = this.where(a);
+    return w ? { at: w } : null;
   }
   /** a digit on the keypad */
   digit(d: string) {
@@ -295,6 +281,9 @@ export class MissionRunner {
   // ---------------------------------------------------------------- running a script
   private cleanup() {
     this.chatterToken.stopped = true;
+    if (subtitle.current()) subtitle.clear();
+    if (this.hud.card || this.promptCard) wordCard.hide();
+    if (this.hud.choice) uiChoice.pick(-1);
     this.hud = NO_HUD();
     this.host?.follow(null);
     this.changed();
@@ -314,17 +303,21 @@ export class MissionRunner {
     };
     // one subtitle at a time: a line resolves after its reading time (Enter skips, held Enter fast-forwards)
     const sayRaw = async (l: Line, live: () => boolean, mark: string[] = []) => {
+      if (!live()) return;
       const key = performance.now();
-      this.skipLine = false;
       this.hud = { ...this.hud, sub: { ...l, key, mark } };
       this.changed();
-      const dur = readMs(l);
-      let t = 0;
-      while (t < dur && !this.skipLine && live()) {
-        await new Promise((r) => setTimeout(r, 100));
-        t += this.ff ? 800 : 100;
-      }
-      this.skipLine = false;
+      // English-led lines (a few known words inside) show the English as the main line
+      const zh = Boolean(l.hz);
+      const main = zh ? l.hz : l.en;
+      const target = mark.filter((m) => m && main.includes(m));
+      const p = subtitle.say(l.who, main, zh ? l.py : '', zh ? l.en : '', { target, noEnglish: zh && l.showEn === false });
+      // stop with the mission (abort) or the chatter (stop)
+      const watch = setInterval(() => {
+        if (!live() && subtitle.current()?.hz === main) subtitle.clear();
+      }, 150);
+      await p;
+      clearInterval(watch);
       if (this.hud.sub?.key === key) {
         this.hud = { ...this.hud, sub: null };
         this.changed();
@@ -366,43 +359,61 @@ export class MissionRunner {
         check();
         const e = LEX[id];
         if (!e) return;
+        // shown at the moment it is needed: that is when it counts as taught
         phrasebook.markSeen(id);
         this.taught.add(id);
         const key = performance.now();
         this.hud = { ...this.hud, card: { e, at: at ?? null, key } };
         this.changed();
-        // the card stays up for a while on its own; the script carries on after a short beat
-        setTimeout(() => {
-          if (this.hud.card?.key === key) {
-            this.hud = { ...this.hud, card: null };
-            this.changed();
-          }
-        }, 7000);
-        this.skipLine = false;
-        let t = 0;
-        while (t < 1600 && !this.skipLine && !token.aborted) {
-          await new Promise((r) => setTimeout(r, 100));
-          t += this.ff ? 800 : 100;
-        }
-        this.skipLine = false;
+        const anchor = this.uiAnchor(at ?? null) ?? { get: () => { const t = host.tel(); return { x: t.x, y: host.groundY(t.x, t.z) + 2.3, z: t.z }; } };
+        const cid = wordCard.show(anchor, { hz: e.hz, py: e.py, en: e.en, ids: [id] }, {
+          maxDist: 40,
+          onClose: () => {
+            if (this.hud.card?.key === key) {
+              this.hud = { ...this.hud, card: null };
+              this.changed();
+            }
+          },
+        });
+        setTimeout(() => wordCard.hide(cid), 6500);
+        // the script carries on after a short beat; the card stays up a little longer
+        await new Promise((r) => setTimeout(r, 1500));
         check();
       },
       choose: (c: ChoiceDef) =>
         new Promise<{ index: number; firstTry: boolean }>((res, rej) => {
           check();
           this.pending = { res, rej };
-          const present = () => {
+          const present = async () => {
             if (token.aborted) return;
-            this.choiceDone = (r) => {
-              this.pending = null;
-              res(r);
-            };
-            this.hud = { ...this.hud, choice: { c, tries: 0, picked: null, ok: null, key: performance.now() } };
-            this.changed();
+            let tries = 0;
+            for (;;) {
+              this.hud = { ...this.hud, choice: { c, tries, picked: null, ok: null, key: performance.now() } };
+              this.changed();
+              const i = await uiChoice.ask(c.options.map((o) => ({ label: o.en, hz: o.hz || undefined, py: o.py })), c.prompt);
+              if (token.aborted || !this.pending) return;
+              const o = c.options[i];
+              if (o?.right) {
+                const firstTry = tries === 0;
+                for (const t of c.tests) if (!this.results.has(t)) this.results.set(t, firstTry);
+                this.hud = { ...this.hud, choice: null };
+                this.changed();
+                host.chime();
+                this.pending = null;
+                res({ index: i, firstTry });
+                return;
+              }
+              tries++;
+              // wrong: an in-character reply, then the same choice again (no red, no penalty)
+              this.hud = { ...this.hud, choice: null };
+              this.changed();
+              const reply = o?.reply ?? (c.hint ? { who: '', hz: '', py: '', en: c.hint } : null);
+              if (reply) await sayRaw(tries >= 2 && c.hint ? { ...reply, en: `${reply.en} (${c.hint})` } : reply, () => !token.aborted);
+            }
           };
           // a choice that tests words goes through the quiz gate (never quiz what was not taught)
-          if (c.tests.length) host.gate(choiceQuiz(c), present);
-          else present();
+          if (c.tests.length) host.gate(choiceQuiz(c), () => void present());
+          else void present();
         }),
       prompt: (pd: PromptDef) =>
         new Promise<boolean>((res, rej) => {
@@ -415,8 +426,19 @@ export class MissionRunner {
           };
           this.hud = { ...this.hud, prompt: { ...pd, stamp: key, pressed: false } };
           this.changed();
+          // a plain prompt card above you: the keycap and the word (recall-first: the English cue)
+          const me = { get: () => { const t = host.tel(); return { x: t.x, y: host.groundY(t.x, t.z) + 2.3, z: t.z }; } };
+          const k = pd.key === 'KeyT' ? 'T' : 'E';
+          this.promptCard = wordCard.show(me, pd.recall ? { hz: `“${pd.en}”`, py: '', en: '', ctx: pd.verb } : { hz: pd.hz, py: pd.py ?? '', en: pd.en, ctx: pd.verb }, {
+            word: false,
+            maxDist: 1e6,
+            closeCodes: [],
+            actions: [{ code: pd.key, key: k, label: pd.verb, run: () => this.press(), keep: true }],
+          });
           setTimeout(() => {
             if (this.hud.prompt?.stamp !== key || this.hud.prompt.pressed) return;
+            if (this.promptCard) wordCard.hide(this.promptCard);
+            this.promptCard = null;
             this.hud = { ...this.hud, prompt: null };
             this.changed();
             const f = this.promptDone;
@@ -460,6 +482,11 @@ export class MissionRunner {
       callout: (c: Callout | null) => {
         this.hud = { ...this.hud, callout: c ? { ...c, key: performance.now() } : null };
         this.changed();
+        // a radio or loudspeaker call is a subtitle like any other line
+        if (c) {
+          const zh = Boolean(c.hz);
+          void subtitle.say(c.who ?? '警察 Police', zh ? c.hz : c.en, zh ? c.py : '', zh ? c.en : '', { noEnglish: zh && !c.showEn, ms: 2600, target: marks().filter((m) => (zh ? c.hz : c.en).includes(m)) });
+        }
       },
       until: async (pred: () => boolean, timeoutMs = 60000) => {
         const t0 = performance.now();
@@ -539,7 +566,7 @@ export class MissionRunner {
 }
 
 /** The gate's view of a choice: what it tests, with its options (for the quiz-gate proof too). */
-export function choiceQuiz(c: ChoiceDef) {
+export function choiceQuiz(c: ChoiceDef): QuizDef & { accept: number[] } {
   return {
     id: c.id,
     title: '',

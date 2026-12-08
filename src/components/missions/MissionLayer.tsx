@@ -4,6 +4,7 @@ import { GTA_FONT, KEY_YELLOW } from '../GtaTopLeftMenu';
 import { playMandarinPronunciation } from '../../services/geminiClient';
 import { missions, type Summary, type View } from '../../missions/runner';
 import { learnBus } from '../../learn/bus';
+import { T } from '../../ui/tokens';
 
 /** Another panel is open that Esc should close first (it must never also quit the mission). */
 const otherPanelOpen = () =>
@@ -107,179 +108,22 @@ const Markers: React.FC<{ engine: GameEngine | null; markers: () => MarkerInfo[]
   );
 };
 
-// ---------------------------------------------------------------- the look (LEARN_UX.md §4)
-// One accent, one ink, no borders, no rainbow tones, no kickers. These mirror the tokens workstream (a)
-// lands in src/ui/tokens.ts; swap them for the shared <Subtitle>/<WordCard>/<Choice> once those exist.
-const ACC = '#F2B33D';
-const INK = 'rgba(14,14,16,0.80)';
-const G1 = 'rgba(255,255,255,.78)';
-const G2 = 'rgba(255,255,255,.55)';
-const SHADOW_TEXT = '0 1px 2px rgba(0,0,0,.85), 0 0 14px rgba(0,0,0,.45)';
-const SHADOW_CARD = '0 8px 30px rgba(0,0,0,.35)';
-const UI = "'Plus Jakarta Sans', 'Noto Sans SC', system-ui, sans-serif";
-const HAN = "'Noto Sans SC', 'PingFang SC', sans-serif";
-/** subtitles sit bottom-centre, above the minimap row */
-const SUB_BOTTOM = 112;
-
-/** key legends show the first two times a control is relevant, then go (LEARN_UX §4) */
-function useSeenHint(id: string, active: boolean) {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    if (!active) return;
-    const k = `zb-hint-${id}`;
-    const n = Number(localStorage.getItem(k) || 0);
-    setShow(n < 2);
-    if (n < 2) localStorage.setItem(k, String(n + 1));
-  }, [id, active]);
-  return show;
-}
+// ---------------------------------------------------------------- the look (src/ui/tokens.ts)
+// Subtitles, word cards, the choice and the one-key prompts are the shared learning UI (src/ui/learnUi.ts,
+// rendered by LearnUiRoot); this layer only adds the mission briefing, fail and summary cards and the keypad.
+const ACC = T.acc;
+const INK = T.ink;
+const G1 = T.g1;
+const G2 = T.g2;
+const SHADOW_CARD = T.cardShadow;
+const UI = T.ui;
+const HAN = T.hz;
+/** the cards sit bottom-centre, above the subtitle band */
+const SUB_BOTTOM = 150;
 
 const Cap: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 text-[11px] font-bold text-black" style={{ background: '#f4f4f5', borderRadius: 5, fontFamily: UI, boxShadow: '0 1px 0 rgba(0,0,0,.4)' }}>{children}</span>
 );
-
-/** hanzi with the taught / tool words underlined in the accent */
-const Marked: React.FC<{ text: string; mark: string[] }> = ({ text, mark }) => {
-  const ms = mark.filter((m) => m && text.includes(m)).sort((x, y) => y.length - x.length);
-  if (!ms.length) return <>{text}</>;
-  const out: React.ReactNode[] = [];
-  let i = 0;
-  let k = 0;
-  while (i < text.length) {
-    const m = ms.find((x) => text.startsWith(x, i));
-    if (m) {
-      out.push(<span key={k++} style={{ textDecoration: 'underline', textDecorationColor: ACC, textDecorationThickness: 3, textUnderlineOffset: 6 }}>{m}</span>);
-      i += m.length;
-    } else {
-      let j = i + 1;
-      while (j < text.length && !ms.some((x) => text.startsWith(x, j))) j++;
-      out.push(text.slice(i, j));
-      i = j;
-    }
-  }
-  return <>{out}</>;
-};
-
-const hasHan = (t: string) => /\p{Script=Han}/u.test(t);
-
-// ---------------------------------------------------------------- subtitle (bottom-centre, no box)
-const SubtitleView: React.FC<{ raise: number }> = ({ raise }) => {
-  const h = missions.hud;
-  const sub = h.sub ?? (h.callout ? { who: h.callout.who ?? '警察 Police', hz: h.callout.hz, py: h.callout.py, en: h.callout.en, showEn: h.callout.showEn, key: h.callout.key, mark: [] as string[] } : null);
-  const legend = useSeenHint('sub-skip', Boolean(h.sub));
-  if (!sub) return null;
-  const zhFirst = Boolean(sub.hz);
-  return (
-    <div key={sub.key} id="mission-sub" data-hz={sub.hz} className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none ms-card" style={{ bottom: SUB_BOTTOM + raise, fontFamily: UI }}>
-      <div className="max-w-[min(860px,92vw)] text-center" style={{ textShadow: SHADOW_TEXT }}>
-        <div className="text-[13px] font-semibold" style={{ color: ACC, fontFamily: hasHan(sub.who) ? HAN : UI }}>{sub.who}</div>
-        {zhFirst ? (
-          <>
-            <div className="mt-0.5 text-white leading-tight" style={{ fontFamily: HAN, fontSize: 30, fontWeight: 500 }}><Marked text={sub.hz} mark={sub.mark} /></div>
-            {sub.showEn !== false && sub.en && <div className="mt-1 text-[15px]" style={{ color: G1 }}>{sub.en}</div>}
-          </>
-        ) : (
-          <div className="mt-0.5 text-white leading-snug" style={{ fontSize: 20, fontWeight: 600 }}><Marked text={sub.en} mark={sub.mark} /></div>
-        )}
-        {legend && h.sub && <div className="mt-2 text-[11px] flex items-center justify-center gap-1.5" style={{ color: G2 }}><Cap>Enter</Cap> skip · hold to fast-forward</div>}
-      </div>
-    </div>
-  );
-};
-
-// ---------------------------------------------------------------- word card (above the person or thing)
-const WordCardView: React.FC<{ engine: GameEngine | null }> = ({ engine }) => {
-  const box = useRef<HTMLDivElement | null>(null);
-  const c = missions.hud.card;
-  useEffect(() => {
-    if (!c) return;
-    let raf = 0;
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
-      const el = box.current;
-      if (!el) return;
-      const w = missions.where(c.at);
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const bw = el.offsetWidth;
-      const bh = el.offsetHeight;
-      let x = W / 2;
-      let y = H - SUB_BOTTOM - 150;
-      if (w && engine) {
-        const pr = engine.learnProject(w.x, w.y, w.z);
-        if (pr.visible) {
-          x = pr.x;
-          y = pr.y - 14;
-        }
-      }
-      // clamp 24 px from every edge (and clear of the subtitle band)
-      x = Math.max(24 + bw / 2, Math.min(W - 24 - bw / 2, x));
-      y = Math.max(24 + bh, Math.min(H - SUB_BOTTOM - 110, y));
-      el.style.transform = `translate(${x - bw / 2}px, ${y - bh}px)`;
-      el.dataset.anchorXy = `${Math.round(x)},${Math.round(y)}`;
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [c, engine]);
-  if (!c) return null;
-  return (
-    <div ref={box} id="mission-wordcard" data-anchor-id={c.at && 'spot' in c.at ? c.at.spot : 'point'} data-hz={c.e.hz} className="fixed left-0 top-0 z-40 pointer-events-none select-none" style={{ fontFamily: UI, willChange: 'transform' }}>
-      <div className="ms-card px-5 pt-3.5 pb-3 text-center" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD, minWidth: 150 }}>
-        <div className="text-white leading-none" style={{ fontFamily: HAN, fontSize: 46, fontWeight: 700 }}>{c.e.hz}</div>
-        <div className="mt-1.5 text-[15px] font-semibold" style={{ color: ACC }}>{c.e.py}</div>
-        <div className="mt-0.5 text-[15px]" style={{ color: G1 }}>{c.e.en}</div>
-        <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: G2 }}><Cap>L</Cap> Hear it</div>
-      </div>
-      <div className="mx-auto" style={{ width: 0, height: 0, borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: `7px solid ${INK}` }} />
-    </div>
-  );
-};
-
-// ---------------------------------------------------------------- the one choice (above the subtitle)
-const ChoiceView: React.FC = () => {
-  const cv = missions.hud.choice;
-  if (!cv) return null;
-  return (
-    <div id="mission-choice" data-choice={cv.c.id} className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none" style={{ bottom: SUB_BOTTOM + 96, fontFamily: UI }}>
-      <div className="ms-card pointer-events-auto px-4 py-3" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD }}>
-        <div className="text-[13px] text-center" style={{ color: G1 }}>{cv.c.prompt}</div>
-        <div className="mt-2 flex items-stretch justify-center gap-2">
-          {cv.c.options.map((o, i) => {
-            const dim = cv.picked === i && cv.ok === false;
-            const good = cv.ok && cv.picked === i;
-            return (
-              <button key={i} data-opt={i} onClick={() => missions.pick(i)} className="flex items-center gap-2.5 px-3 py-2 cursor-pointer text-left" style={{ background: good ? 'rgba(242,179,61,0.22)' : 'rgba(255,255,255,0.06)', borderRadius: 10, opacity: dim ? 0.4 : 1 }}>
-                <Cap>{i + 1}</Cap>
-                <span>
-                  {o.hz && <span className="block text-white leading-tight" style={{ fontFamily: HAN, fontSize: 24, fontWeight: 600 }}>{o.hz}</span>}
-                  {(!o.hz || dim || good) && <span className="block text-[13px]" style={{ color: o.hz ? G2 : '#fff' }}>{o.en}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {cv.tries >= 2 && !cv.ok && cv.c.hint && <div className="mt-2 text-[12px] text-center" style={{ color: G1 }}>{cv.c.hint}</div>}
-      </div>
-    </div>
-  );
-};
-
-// ---------------------------------------------------------------- one-key action, keypad
-const PromptView: React.FC = () => {
-  const p = missions.hud.prompt;
-  if (!p) return null;
-  const k = p.key === 'KeyT' ? 'T' : 'E';
-  const showHz = !p.recall || p.pressed;
-  return (
-    <div id="mission-prompt" data-key={k} className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none" style={{ bottom: SUB_BOTTOM + 96, fontFamily: UI }}>
-      <div className="ms-card flex items-center gap-2.5 px-3.5 py-2" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD, opacity: p.pressed ? 0.6 : 1 }}>
-        <Cap>{k}</Cap>
-        <span className="text-[15px] text-white font-semibold">{p.verb}</span>
-        {showHz && p.hz ? <span className="text-white" style={{ fontFamily: HAN, fontSize: 24, fontWeight: 600, textDecoration: 'underline', textDecorationColor: ACC, textDecorationThickness: 3, textUnderlineOffset: 6 }}>{p.hz}</span> : <span className="text-[15px]" style={{ color: G1 }}>“{p.en}”</span>}
-      </div>
-    </div>
-  );
-};
 
 const KeypadView: React.FC = () => {
   const k = missions.hud.keypad;
@@ -434,9 +278,9 @@ export const MissionLayer: React.FC<{
   useRunner();
   const v = missions.view;
 
-  // Keys (capture phase). Cards that wait (notice, briefing, fail, summary) take Enter/Esc. In play:
-  // Enter skips a subtitle (held: fast-forward), 1-3 pick the choice, T/E the one-key action, digits
-  // the keypad, L hears the word card or line (audio only ever on the player's own key press).
+  // Keys (capture phase). Cards that wait (notice, briefing, fail, summary) take Enter/Esc. In play the
+  // shared UI owns Enter (skip / hold to fast-forward), the choice numbers and the prompt keys; this
+  // layer only takes the keypad digits and Esc (leave the mission).
   const stateRef = useRef({ v });
   stateRef.current = { v };
   useEffect(() => {
@@ -460,20 +304,6 @@ export const MissionLayer: React.FC<{
         if (h.keypad && d >= 0) {
           if (!e.repeat) missions.digit(String((d + 1) % 10));
           used = true;
-        } else if (h.choice && d >= 0 && d < h.choice.c.options.length) {
-          if (!e.repeat) missions.pick(d);
-          used = true;
-        } else if (h.prompt && e.code === h.prompt.key) {
-          if (!e.repeat) missions.press();
-          used = true;
-        } else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && (h.sub || h.card)) {
-          if (e.repeat) missions.ff = true;
-          else missions.skip();
-          used = true;
-        } else if (e.code === 'KeyL' && !e.repeat && (h.card || h.sub)) {
-          if (h.card) say(h.card.e.hz, h.card.e.py);
-          else if (h.sub?.hz) say(h.sub.hz, h.sub.py);
-          used = true;
         } else if (e.code === 'Escape' && !e.repeat && !otherPanelOpen()) {
           // Out in the world mid-mission: Esc leaves it (kindly); not when Esc is closing something else.
           missions.quit();
@@ -485,28 +315,16 @@ export const MissionLayer: React.FC<{
         e.stopPropagation();
       }
     };
-    const up = (e: KeyboardEvent) => {
-      if (e.code === 'Enter' || e.code === 'NumpadEnter') missions.ff = false;
-    };
     window.addEventListener('keydown', down, true);
-    window.addEventListener('keyup', up, true);
-    return () => {
-      window.removeEventListener('keydown', down, true);
-      window.removeEventListener('keyup', up, true);
-    };
+    return () => window.removeEventListener('keydown', down, true);
   }, []);
 
   const h = missions.hud;
-  const raise = 0;
   return (
     <>
       <style>{CSS}</style>
       <Markers engine={engine} markers={markers} player={player} hidden={hideMarkers || Boolean(v)} />
-      {!v && <SubtitleView raise={raise} />}
-      {!v && <WordCardView engine={engine} />}
-      {!v && h.choice && <ChoiceView />}
-      {!v && !h.choice && h.prompt && <PromptView />}
-      {!v && !h.choice && h.keypad && <KeypadView />}
+      {!v && h.keypad && <KeypadView />}
       {v?.kind === 'notice' && <NoticeCard v={v} />}
       {v?.kind === 'intro' && <Intro v={v} />}
       {v?.kind === 'fail' && <FailCard v={v} />}
