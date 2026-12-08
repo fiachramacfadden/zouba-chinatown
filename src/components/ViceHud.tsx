@@ -267,9 +267,11 @@ const Notifications: React.FC = () => {
     });
     const onCard = () => {
       if (cardOpen() && busy.current) {
-        // A card opened over a toast: put it back to show (whole) after the card.
+        // A card opened over a toast: put it back to show (whole) after the card, unless it was a
+        // tip about that moment (transient), which would be stale by then.
         clearTimeout(timer);
-        if (shown) queue.current.unshift(shown);
+        if (shown && !shown.transient) queue.current.unshift(shown);
+        queue.current = queue.current.filter((n) => !n.transient);
         shown = null;
         next();
       } else if (!cardOpen() && !busy.current && queue.current.length) next();

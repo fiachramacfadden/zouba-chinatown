@@ -1177,7 +1177,7 @@ export default function App() {
     // never over a running mission (its word cards sit where the toast would): wait until it is over
     const announce = (m: (typeof fresh)[number]) => {
       if (missions.active || missions.view) return void setTimeout(() => announce(m), 4000);
-      gameEvents.emit({ type: 'notify', title: m.story ? `Story · 红乐 chapter ${m.story} · ${m.cn} ${m.title}` : `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph });
+      gameEvents.emit({ type: 'notify', title: m.story ? `红乐 Chapter ${m.story} · ${m.title}` : `${m.cn} ${m.title}`, body: 'yellow ◆ on your map', hanzi: m.glyph });
     };
     fresh.forEach((m, i) => setTimeout(() => announce(m), 3500 + i * 4000));
     // eslint-disable-next-line react-hooks/exhaustive-deps

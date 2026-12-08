@@ -53,6 +53,14 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
+// The word budget (src/ui/words.ts): every surface shown during the chapters is measured against it.
+await page.evaluateOnNewDocument(() => {
+  try {
+    sessionStorage.setItem('zbWordsWatch', '1');
+  } catch {
+    /* no storage */
+  }
+});
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => {
@@ -378,6 +386,8 @@ for (const n of chapters) {
 }
 const st = await ev(() => window.__prog.story.state());
 if (!ONLY) ok(st.chapters.every((c) => c.done > 0), 'all six chapters done');
+const wordsOver = (await page.evaluate(() => (window.__words ? window.__words.over() : null)).catch(() => null)) ?? null;
+ok(wordsOver !== null && wordsOver.length === 0, `every surface stayed within its word budget${wordsOver === null ? ' (not measured)' : wordsOver.length ? ': ' + wordsOver.slice(0, 6).map((o) => `${o.kind} ${o.words}/${o.max} ${o.where} "${o.text.slice(0, 70)}"`).join(' | ') : ''}`);
 const bad = errors.filter((e) => !/favicon|404|net::ERR|Failed to load resource|tts|speech|gemini|3D Tiles|Unexpected end of JSON/i.test(e));
 ok(bad.length === 0, `no page errors${bad.length ? `: ${bad.slice(0, 3).join(' | ')}` : ''}`);
 await browser.close();

@@ -938,3 +938,16 @@ body:has(.zb-dock) :is(#hud-objective, #context-bubble, #vehicle-prompt, #boot-h
   text-wrap: pretty;
   animation: zb-fade var(--zb-in) var(--zb-ease) both;
 }
+
+/* ------------------------------------------------------------------ reduced motion: everything, with no exceptions.
+   Durations collapse but delays stay, so a toast still leaves when its time is up. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

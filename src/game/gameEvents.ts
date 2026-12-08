@@ -3,7 +3,7 @@
 
 export type GameEvent =
   | { type: 'banner'; text: string; sub?: string; tone: 'success' | 'fail' | 'info' } // big centre word, e.g. SUCCESS / 加油
-  | { type: 'notify'; title: string; body: string; hanzi?: string } // top rectangle notification
+  | { type: 'notify'; title: string; body: string; hanzi?: string; /** a tip about this moment: dropped, not replayed, if a card covers it */ transient?: boolean } // top rectangle notification
   | { type: 'objective'; text: string; highlight?: string; target?: { x: number; z: number } | null } // bottom-centre mission line, highlight shown in pink; target = minimap blip (null hides it)
   | { type: 'stats'; face: number; qi: number; ear: number } // 0..1 bars: 面子 face, 气 energy, 耳 listening
   | { type: 'proficiency'; level: number; title: string; xp: number; xpToNext: number }
