@@ -29,9 +29,9 @@ export const teacherGps = () => {
 /** Short things she says between activities (English with a little Mandarin, never scolding). */
 export const TEACHER_SAYS = {
   welcomeBack: 'Ah, you came back. 很好. Sit, sit.',
-  onPhone: "I'm on the phone, so keep your eyes on the road… or on the hawker. Listen first.",
+  onPhone: "I'm on the phone, so eyes on the road… or the hawker. Listen first.",
   driving: "You're driving! 安全第一, safety first. I'll text you when you've parked.",
   busy: 'Finish what you are doing first. I will wait. 慢慢来, take your time.',
   noContext: "Nothing in particular happening? Then let's do the next lesson in the course.",
-  skipped: 'OK, go and explore. I am in your phone (Tab) whenever you want a lesson.',
+  skipped: 'OK, go explore. I am in your phone (Tab) whenever you want a lesson.',
 };

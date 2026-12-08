@@ -40,11 +40,11 @@ export const ToneHanzi: React.FC<{ hz: string; py: string; className?: string; s
 /** Pinyin, each syllable coloured by its tone when tone colours are on; the quiet grey otherwise. */
 export const TonePinyin: React.FC<{ py: string; className?: string; style?: React.CSSProperties }> = ({ py, className, style }) =>
   !useTones() ? (
-    <span className={className} style={{ color: 'var(--zb-text-2)', ...style }}>
+    <span className={className} lang="zh-Latn" style={{ color: 'var(--zb-text-2)', ...style }}>
       {py}
     </span>
   ) : (
-  <span className={className} style={style}>
+  <span className={className} lang="zh-Latn" style={style}>
     {py.split(/(\s+)/).map((t, i) => {
       if (/^\s+$/.test(t)) return t;
       const s = syllables(t)[0];

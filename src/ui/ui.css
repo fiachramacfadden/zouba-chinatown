@@ -913,3 +913,28 @@ body:has(.zb-dock) :is(#hud-objective, #context-bubble, #vehicle-prompt, #boot-h
 .zb-keypad > span[data-next] {
   background: var(--zb-raise-2);
 }
+
+/* ------------------------------------------------------------------ more: a long explanation behind a tap */
+.zb-more {
+  margin-top: 8px;
+}
+.zb-more-btn {
+  color: var(--zb-text-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-more-btn:hover {
+    color: var(--zb-text);
+  }
+}
+.zb-more-body {
+  margin-top: 6px;
+  max-width: 46ch;
+  max-height: 30vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font: 500 var(--zb-t-13) / 1.5 var(--zb-font);
+  color: var(--zb-text-2);
+  text-align: left;
+  text-wrap: pretty;
+  animation: zb-fade var(--zb-in) var(--zb-ease) both;
+}

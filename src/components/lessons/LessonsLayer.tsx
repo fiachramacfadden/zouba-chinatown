@@ -15,7 +15,8 @@ import { OVERHEARD, RADIO, RADIO_STATION } from '../../lessons/listening';
 import { REVIEW_MOMENTS } from '../../lessons/review';
 import { TEACHER, TEACHER_SAYS } from '../../lessons/teacher';
 import type { Line } from '../../lessons/types';
-import { IconButton, K, Pill, Row, Speech } from '../../ui/kit';
+import { IconButton, K, More, Pill, Row, Speech, isFresh, pager, usePages } from '../../ui/kit';
+import { BUDGET, brief, countWords } from '../../ui/words';
 import { ToneHanzi, TonePinyin, ToneMark, ToneScope } from '../learn/ToneText';
 
 /*
@@ -87,6 +88,19 @@ const Lines: React.FC<{ lines: Line[]; mode: SubMode; size?: number; max?: numbe
   </div>
 );
 
+/** A dialogue shown `per` lines at a time (one exchange): Enter turns the page before it moves on. */
+const PagedLines: React.FC<{ lines: Line[]; mode: SubMode; per: number; size?: number; id: string }> = ({ lines, mode, per, size = 18, id }) => {
+  const { page, i, n } = usePages(lines, per, id);
+  const named = lines.some((x) => x.who !== lines[0].who);
+  return (
+    <div className="ls-lines" key={i} data-page={`${i + 1}/${n}`}>
+      {page.map((l, k) => (
+        <SubLine key={k} l={l} mode={mode} size={size} speaker={named} />
+      ))}
+    </div>
+  );
+};
+
 const Dots: React.FC<{ i: number; n: number }> = ({ i, n }) =>
   n > 8 ? (
     <div className="zb-en zb-num zb-halo" style={{ fontSize: 12 }}>
@@ -102,7 +116,7 @@ const Dots: React.FC<{ i: number; n: number }> = ({ i, n }) =>
 
 /** The continue pill: 好 (or another short word), Enter. */
 const Go: React.FC<{ hz?: string; py?: string; label: string; onClick?: () => void }> = ({ hz = '好', py = 'hǎo', label, onClick }) => (
-  <Pill id="ls-continue" k="↵" hz={hz} py={py} tone="acc" aria-label={label} onClick={onClick ?? (() => lessons.cont())} />
+  <Pill id="ls-continue" k="↵" hz={hz} py={py} tone="acc" aria-label={label} onClick={() => { if (!pager.step?.()) (onClick ?? (() => lessons.cont()))(); }} />
 );
 const Leave: React.FC<{ label: string; onClick?: () => void; i?: number }> = ({ label, onClick, i = 2 }) => (
   <IconButton label={`${label} (Esc)`} quiet small i={i} onClick={onClick ?? (() => lessons.quit())} style={{ alignSelf: 'center' }}>
@@ -120,7 +134,9 @@ const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
   const e = LEX[id];
   if (!e) return null;
   const sy = syllables(e.py);
-  const note = big ? e.sg ?? e.how : null;
+  const full = big ? e.sg ?? e.how : null;
+  // one short usage note sits on the card; a longer one waits behind "More"
+  const note = full && countWords(full) <= BUDGET.bubble ? full : null;
   return (
     <button type="button" className="ls-word" data-big={big ? '' : undefined} onClick={() => say(e.hz, e.py)} title="Listen (L)">
       <ToneHanzi hz={e.hz} py={e.py} className="ls-word-hz" />
@@ -129,9 +145,14 @@ const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
         <span className="flex gap-0.5">{sy.map((x, i) => <ToneMark key={i} tone={x.tone} size={13} />)}</span>
       </span>
       <span className="ls-word-en">{big ? e.en : gloss(e.en)}</span>
-      {note && <span className="ls-clamp ls-word-note" title={note}>{note}</span>}
+      {note && <span className="ls-word-note">{note}</span>}
     </button>
   );
+};
+const wordMore = (id: string) => {
+  const e = LEX[id];
+  const full = e?.sg ?? e?.how;
+  return full && countWords(full) > BUDGET.bubble ? full : null;
 };
 
 /** A word as a chip: hanzi and a short gloss. Tap to hear it. */
@@ -168,7 +189,13 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
   let note: React.ReactNode = null;
   let acts: React.ReactNode = <Go label="Continue" />;
   if (s.step === 'intro') {
-    body = <p className="ls-text">{s.text}</p>;
+    const b = brief(s.text);
+    body = (
+      <>
+        <p className="ls-text" data-words="brief">{b.head}</p>
+        <More text={b.rest} />
+      </>
+    );
     acts = (
       <>
         <Go label="Start" />
@@ -176,7 +203,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
       </>
     );
   } else if (s.step === 'model') {
-    body = <Lines lines={s.lines} mode={mode} />;
+    body = <PagedLines lines={s.lines} mode={mode} per={2} id={`${a.id}-model`} />;
     acts = (
       <>
         <Go label="Got it" />
@@ -188,20 +215,24 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
       s.ids.length > 3 ? (
         <div className="zb-row">{s.ids.map((id) => <WordRow key={id} id={id} />)}</div>
       ) : (
-        <div className="ls-words">{s.ids.map((id) => <WordCard key={id} id={id} big={s.ids.length === 1} />)}</div>
+        <>
+          <div className="ls-words">{s.ids.map((id) => <WordCard key={id} id={id} big={s.ids.length === 1} />)}</div>
+          {s.ids.length === 1 && <More text={wordMore(s.ids[0])} />}
+        </>
       );
   } else if (s.step === 'focus') {
     // the one place tone colours show: a focus card that is about tones, opened by the player, in muted tints
     body = (
       <ToneScope.Provider value={/tone/i.test(s.focus.title)}>
         <div className="ls-title">{s.focus.title}</div>
-        <p className="ls-text ls-clamp" data-lines="4" title={s.focus.body}>{s.focus.body}</p>
+        {!s.focus.examples?.length && <p className="ls-text" data-words="brief">{brief(s.focus.body).head}</p>}
         {s.focus.examples?.slice(0, 3).map((x, i) => (
           <button key={i} type="button" onClick={() => say(x[0], x[1])} className="ls-example">
             <ToneHanzi hz={x[0]} py={x[1]} style={{ fontSize: 17 }} /> <TonePinyin py={x[1]} style={{ ...QUIET, fontSize: 13 }} /> <span className="zb-en" style={{ fontSize: 13 }}>{x[2]}</span>
           </button>
         ))}
         {s.focus.words?.length ? <div className="zb-row" style={{ marginTop: 8, justifyContent: 'flex-start' }}>{s.focus.words.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}</div> : null}
+        <More label="Why" text={s.focus.examples?.length ? s.focus.body : brief(s.focus.body).rest} />
       </ToneScope.Provider>
     );
   } else if (s.step === 'line') {
@@ -221,7 +252,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
         {q.sign && <SignArt sign={q.sign} />}
       </>
     );
-    note = s.result === 'wrong' || s.result === 'shown' ? q.hint : q.prompt;
+    note = brief(s.result === 'wrong' || s.result === 'shown' ? q.hint : q.prompt, BUDGET.note).head;
     acts = (
       <>
         {q.options.map((o, i) => {
@@ -230,7 +261,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
           return lang === 'english' ? (
             <Pill key={i} data-opt={i} i={i} k={String(i + 1)} state={state} en={o.english} py={reveal ? `${o.hanzi} ${o.pinyin}` : undefined} onClick={() => lessons.pick(i)} />
           ) : (
-            <Pill key={i} data-opt={i} i={i} k={String(i + 1)} state={state} hz={o.hanzi} py={o.pinyin} en={lang !== 'hanzi' || reveal ? gloss(o.english) : undefined} onClick={() => lessons.pick(i)} />
+            <Pill key={i} data-opt={i} i={i} k={String(i + 1)} state={state} hz={o.hanzi} py={o.pinyin} en={reveal || (lang !== 'hanzi' && isFresh(o.hanzi)) ? gloss(o.english) : undefined} onClick={() => lessons.pick(i)} />
           );
         })}
         {q.audio && <Play i={q.options.length} onClick={() => say(q.audio!)} />}
@@ -244,9 +275,9 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
         <div className="ls-title">
           <span className="zb-hz" lang="zh-Hans">{st.cn}</span> <span style={QUIET}>{st.title}</span>
         </div>
-        <Lines lines={st.story} mode={mode} size={16} max={3} />
-        <p className="ls-text ls-clamp" data-quiet="" title={st.background}>{st.background}</p>
-        <div className="zb-row" style={{ marginTop: 8, justifyContent: 'flex-start' }}>{st.teach.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}</div>
+        <PagedLines lines={st.story.slice(0, 3)} mode={mode} per={1} size={18} id={`${st.id}-story`} />
+        <div className="zb-row" style={{ marginTop: 10, justifyContent: 'flex-start' }}>{st.teach.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}</div>
+        <More label="History" text={st.background} />
       </>
     );
     acts = (
@@ -279,7 +310,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
           </div>
         )}
         <Lines lines={s.locals} mode="all" size={16} max={2} />
-        <p className="ls-text ls-clamp" title={s.note}>{s.note}</p>
+        <More label="Why" text={s.note} />
       </>
     );
     acts = (
@@ -305,7 +336,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
     body = (
       <>
         <SubLine l={s.line} mode="all" size={18} speaker={false} />
-        {s.note && <p className="ls-text ls-clamp" title={s.note}>{s.note}</p>}
+        <More text={s.note} />
       </>
     );
     note = <span className="zb-num">+${s.reward}</span>;
@@ -457,6 +488,11 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
       const s = view.s;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') {
         if (s.step === 'ask' && !s.result) return;
+        if (pager.step?.()) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (s.step === 'debrief' && s.next) lessons.chainNext = true;
         lessons.cont();
       } else if (e.code === 'Escape') {
@@ -632,7 +668,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
                 {toast.fromCn === TEACHER.cn ? <TeacherAvatar size={22} /> : null}
                 <span className="zb-hz" lang="zh-Hans">{toast.fromCn}</span>
               </div>
-              {toast.line ? <SubLine l={toast.line} mode={subs === 'off' ? 'hz' : subs} size={16} speaker={false} /> : <div className="ls-text">{toast.text}</div>}
+              {toast.line ? <SubLine l={toast.line} mode="hz" size={16} speaker={false} forceEn={subs === 'all'} /> : <div className="ls-text" data-words="brief">{brief(toast.text ?? '').head}</div>}
               <div className="zb-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
                 {toast.action && <Pill k="Y" en={toast.action.label} tone="acc" onClick={() => lessons.act_on(toast)} style={{ animation: 'none' }} />}
                 <IconButton label="Later (it stays in your phone)" quiet small onClick={() => lessons.dismissToast()} style={{ background: 'none', animation: 'none', alignSelf: 'center' }}>

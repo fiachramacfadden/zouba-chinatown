@@ -324,3 +324,72 @@ export const Keypad: React.FC<{ len: number; typed: string; id?: string }> = ({ 
     ))}
   </div>
 );
+
+// ---------------------------------------------------------------- more
+/**
+ * A long explanation, kept behind a tap (or M): the card shows a single quiet "More" until it is
+ * asked for. Renders nothing when there is nothing more to say.
+ */
+export const More: React.FC<{ text?: string | null; label?: string; children?: React.ReactNode }> = ({ text, label = 'More', children }) => {
+  const [open, setOpen] = useState(false);
+  const has = Boolean(text?.trim()) || Boolean(children);
+  useEffect(() => {
+    if (!has) return;
+    const down = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.code !== 'KeyM' || e.repeat || e.metaKey || e.ctrlKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
+      setOpen((o) => !o);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', down, true);
+    return () => window.removeEventListener('keydown', down, true);
+  }, [has]);
+  if (!has) return null;
+  return (
+    <div className="zb-more" data-open={open ? '' : undefined}>
+      <button type="button" className="zb-act zb-more-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <K>M</K>
+        {open ? 'Less' : label}
+      </button>
+      {open && (
+        <div className="zb-more-body" data-words="skip">
+          {text}
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * A few things shown one page at a time. `step()` moves on and says whether it did (false on the
+ * last page, so the caller's own "continue" runs). The holder lets a key handler elsewhere ask.
+ */
+export const pager: { step: (() => boolean) | null } = { step: null };
+export function usePages<T>(items: T[], per: number, key: string): { page: T[]; i: number; n: number; next: () => boolean } {
+  const [i, setI] = useState(0);
+  const last = useRef(key);
+  const n = Math.max(1, Math.ceil(items.length / per));
+  const ref = useRef({ i, n });
+  if (last.current !== key) {
+    last.current = key;
+    ref.current.i = 0;
+    if (i !== 0) setI(0);
+  }
+  ref.current.n = n;
+  const next = () => {
+    if (ref.current.i >= ref.current.n - 1) return false;
+    ref.current.i += 1;
+    setI(ref.current.i);
+    return true;
+  };
+  useEffect(() => {
+    pager.step = next;
+    return () => {
+      if (pager.step === next) pager.step = null;
+    };
+  });
+  const at = Math.min(ref.current.i, n - 1);
+  return { page: items.slice(at * per, at * per + per), i: at, n, next };
+}
