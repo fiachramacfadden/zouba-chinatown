@@ -722,7 +722,7 @@ export class PeopleLife {
 // ------------------------------------------------------------------ walking
 
 /** Ground speed (m/s) of a walk clip with root motion stripped: how fast the planted foot slides back. */
-export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMixer, clip: THREE.AnimationClip): number {
+export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMixer, clip: THREE.AnimationClip, max = 3): number {
   const bones: THREE.Object3D[] = [];
   model.traverse((o: any) => {
     if (o.isBone && (o.name === 'LeftFoot' || o.name === 'RightFoot')) bones.push(o);
@@ -756,7 +756,7 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
   }
   const sc = model.scale.z || 1;
   const v = n ? (sum / n) * (N / dur) * sc : 1.4;
-  return v > 0.5 && v < 3 ? v : 1.4;
+  return v > 0.5 && v < max ? v : 1.4;
 }
 
 /** Shortest-way eased yaw. */

@@ -160,9 +160,14 @@ export class CameraRig {
     return best;
   }
 
-  /** Pull in at once when something gets in the way; ease back out when it clears. */
+  /**
+   * Spring arm: push in quickly but smoothly when something gets in the way (a hard cut in reads as a
+   * glitch; ~60 ms to close most of the gap, and anything left near the lens is dithered out by
+   * camera/sightFade.ts), ease back out slowly when it clears.
+   */
   private follow(target: number, dt: number, snap: boolean) {
-    if (snap || target < this.dist) this.dist = target;
+    if (snap) this.dist = target;
+    else if (target < this.dist) this.dist += (target - this.dist) * damp(18, dt);
     else this.dist += (target - this.dist) * damp(2.6, dt);
     return this.dist;
   }

@@ -56,6 +56,8 @@ import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnoc
 import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamage';
 import { CrashFx } from './drive/crashFx';
 import { CameraRig, showCamToast } from './camera/cameraRig';
+import { addSightFadeTree, setSightLine } from './camera/sightFade';
+import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
@@ -63,6 +65,7 @@ import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
+import { installShaderGuard, samplerAudit } from './shaderGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
@@ -396,6 +399,16 @@ export interface GameEngineCallbacks {
   onNearPersonChange?: (name: string | null) => void;
 }
 
+/** What syncMaterialMirrors copies from a split material to its clones (maps, flags and factors). */
+const MIRROR_SCALARS = [
+  'visible', 'opacity', 'transparent', 'alphaTest', 'depthWrite', 'depthTest', 'side', 'blending', 'toneMapped', 'fog',
+  'vertexColors', 'flatShading', 'wireframe', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'colorWrite',
+  'map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'bumpMap', 'envMap',
+  'emissiveIntensity', 'roughness', 'metalness', 'envMapIntensity', 'aoMapIntensity', 'lightMapIntensity', 'bumpScale',
+  'transmission', 'thickness', 'ior', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'iridescence', 'specularIntensity',
+];
+const MIRROR_COLORS = ['color', 'emissive', 'sheenColor', 'specularColor', 'attenuationColor'];
+
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -436,6 +449,7 @@ export class GameEngine {
   private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone }; thighDir?: THREE.Vector3; shinDir?: THREE.Vector3 }[] = [];
 
   private dracoLoader: DRACOLoader;
+  private dracoRecycle = 0;
   private gltfLoader: GLTFLoader;
 
   private playerRoot = new THREE.Group();
@@ -625,10 +639,21 @@ export class GameEngine {
     if (this.tiles) {
       this.tiles.errorTarget = t.tilesErrorTarget;
       this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
+      this.applyTileCacheBudget();
     }
+    if (this.rbHd) this.rbHd.max = t.hdPeople;
     this.peopleHideDist = Math.min(PEOPLE_HIDE_DIST, t.peopleDistance);
     this.peopleShadowDist = Math.min(PEOPLE_SHADOW_DIST, t.shadowCasterDistance);
   };
+
+  /** The tier's tile cache budget (docs/perf/BUDGETS.md); the cache evicts down to it as it next loads. */
+  private applyTileCacheBudget() {
+    const lru = (this.tiles as any)?.lruCache;
+    if (!lru) return;
+    const [lo, hi] = TIER_SETTINGS[this.quality.tier].tileCacheMB;
+    lru.minBytesSize = lo * 1048576;
+    lru.maxBytesSize = hi * 1048576;
+  }
 
   /** Runtime performance knobs (also handy for A/B tests via window.__zb.perf). */
   public perf = { tilesEvery: 2, shadowEvery: 2 };
@@ -647,6 +672,9 @@ export class GameEngine {
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
     // multisampled Retina backbuffer costs fill rate and memory for nothing.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
+    installShaderGuard(this.renderer, () => this.scene ?? null);
+    (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
     this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);
     this.renderer.setPixelRatio(this.basePixelRatio);
@@ -741,6 +769,7 @@ export class GameEngine {
     this.gltfLoader = new GLTFLoader();
     this.gltfLoader.setDRACOLoader(this.dracoLoader);
     this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    this.dracoRecycle = window.setInterval(() => recycleIdleDracoWorkers(this.dracoLoader), 6000);
 
     const pShadow = this.makeSoftShadow(1.05, 1.05, 0.56);
     pShadow.position.y = 0.015;
@@ -812,6 +841,13 @@ export class GameEngine {
       const authFetch = auth.fetchData.bind(auth);
       auth.fetchData = async (url: string, options: RequestInit) => {
         const res = await authFetch(url, options);
+        // Refused (the shared daily cap on root loads, or a bad key): give the tiles ~8 s to come in
+        // anyway, then play on with the procedural city (see dropGoogleTiles).
+        if (res instanceof Response && (res.status === 403 || res.status === 429) && !this.tilesRefusedTimer) {
+          this.tilesRefusedTimer = window.setTimeout(() => {
+            if (this.tiles === tiles && !((tiles as any).stats?.loaded > 0)) this.dropGoogleTiles(`refused (${res.status})`);
+          }, 8000);
+        }
         if (!(res instanceof Response) || !res.ok) return res;
         const body = await res.arrayBuffer();
         return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
@@ -869,11 +905,32 @@ export class GameEngine {
       // Tiles whose every pixel the clip mask discards cost draw calls for nothing: test each new tile
       // (a few per frame, see cullClippedTiles) and hide its meshes if the shader would drop them all.
       tiles.addEventListener('load-model', (e: any) => {
+        // The parsed glTF result is kept on the tile as metadata, and its parser caches the tile's whole
+        // binary (compressed meshes, photo bytes) for as long as the tile is loaded. Only the asset
+        // block is ever read again (the Google attribution): keep that, let the rest go.
+        const ed = e.tile?.engineData;
+        if (ed?.metadata?.parser) ed.metadata = { asset: ed.metadata.asset };
         this.tileScenes.add(e.scene);
         this.tileCullQueue.push(e.scene);
+        // Upload the new tile's textures ahead of its first draw (see uploadTileTextures).
+        e.scene.traverse((o: any) => {
+          for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
+            if (m.map && m.map.image) {
+              // the decoded photo is dead weight once on the GPU (a tile is never re-uploaded: it is
+              // disposed and fetched again if it comes back into view)
+              releaseAfterUpload(m.map);
+              this.tileUploadQueue.push(m.map);
+              m.map.addEventListener('dispose', this.onTileTexDispose);
+            }
+          }
+        });
       });
       tiles.addEventListener('dispose-model', (e: any) => {
         this.tileScenes.delete(e.scene);
+      });
+      // The root tileset itself failed (refused, offline): no tiles this session.
+      tiles.addEventListener('load-error', (e: any) => {
+        if (!e.tile) this.dropGoogleTiles(String(e.error?.message ?? e.error ?? 'root tileset failed'));
       });
       // Fires whenever the queue for the current view drains: the street around the camera is in.
       tiles.addEventListener('tiles-load-end', () => {
@@ -881,11 +938,38 @@ export class GameEngine {
       });
       this.scene.add(tiles.group);
       this.tiles = tiles;
+      this.applyTileCacheBudget();
       this.tilesCalibStart = performance.now();
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
       this.markLoaded('tiles');
     }
+  }
+
+  /**
+   * Google refused the tiles (the daily root-load cap shared with the live site, or a bad key): stop
+   * asking, free the renderer and let the title screen go on with the procedural city. Deferred a
+   * tick, since it can be called from inside tiles.update().
+   */
+  private tilesRefusedTimer = 0;
+  private dropGoogleTiles(why: string) {
+    const tiles = this.tiles;
+    if (!tiles) return;
+    this.tiles = null;
+    window.clearTimeout(this.tilesRefusedTimer);
+    console.warn(`Google 3D Tiles unavailable (${why}): playing with the procedural city`);
+    this.markLoaded('tiles');
+    window.setTimeout(() => {
+      this.scene.remove(tiles.group);
+      this.tileScenes.clear();
+      this.tileCullQueue.length = 0;
+      this.tileUploadQueue.length = 0;
+      try {
+        tiles.dispose();
+      } catch {
+        // a half-started renderer may throw on dispose: it is unreachable either way
+      }
+    }, 0);
   }
 
   /**
@@ -1017,6 +1101,36 @@ export class GameEngine {
    *     cleared street ground and replaced blocks around the player fail test 1 on a single kept
    *     texel at their corner but pass this one.
    */
+  /** Tile textures waiting for upload, oldest first. */
+  private tileUploadQueue: THREE.Texture[] = [];
+  /** Tile textures disposed while still queued: uploading those would leak a GPU texture. */
+  private tileTexDead = new WeakSet<THREE.Texture>();
+  private onTileTexDispose = (e: { target: THREE.Texture }) => {
+    this.tileTexDead.add(e.target);
+  };
+
+  /**
+   * A tile's textures go up to the GPU when it is first drawn, all in that frame: a burst of tiles
+   * arriving together cost one frame tens of ms of texImage2D (and image decode where the image is
+   * not an ImageBitmap). Parsing ends a frame or more before a tile is shown, so upload them here
+   * instead, a few ms a frame; anything drawn before its turn still uploads on draw as before.
+   */
+  private uploadTileTextures() {
+    const q = this.tileUploadQueue;
+    if (!q.length) return;
+    const props = this.renderer.properties;
+    const t0 = performance.now();
+    let i = 0;
+    while (i < q.length && performance.now() - t0 < 2.5) {
+      const t = q[i++];
+      // skip textures already uploaded (drawn first) or whose tile has since been disposed
+      t.removeEventListener('dispose', this.onTileTexDispose as any);
+      if (this.tileTexDead.has(t) || (props.get(t) as any).__webglInit || !t.image) continue;
+      this.renderer.initTexture(t);
+    }
+    q.splice(0, i);
+  }
+
   private cullClippedTiles() {
     const city = this.city;
     const tiles = this.tiles;
@@ -1267,8 +1381,9 @@ export class GameEngine {
   }
 
   private async loadHumanAndVehicleAssets() {
+    // The parser (and the file's whole binary it caches) is not needed once the scene is built.
     const loadGltf = (url: string) =>
-      new Promise<any>((resolve, reject) => this.gltfLoader.load(url, resolve, undefined, reject));
+      new Promise<any>((resolve, reject) => this.gltfLoader.load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
     const carPromise = loadGltf('/models/car.glb');
     // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
@@ -1292,6 +1407,7 @@ export class GameEngine {
       this.dbgLoadGltf = loadGltf;
       this.dbgRb = rb;
       this.rbHd = rb.hd;
+      this.rbHd.max = TIER_SETTINGS[this.quality.tier].hdPeople;
       this.policeRigReady = true;
 
       const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look, mo?: RbMakeOpts) => {
@@ -1820,6 +1936,122 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Static city textures (canvas atlases, decoded photos) keep a page-side copy of their pixels that
+   * three never needs again once they are on the GPU; in Safari that is over a gigabyte of the tab's
+   * memory. Drop it (gpuMemory.ts) for every texture used only by the static city: anything a
+   * person, vehicle, the player or the photo sky also uses, or that shares its canvas with another
+   * texture, keeps its copy (they swap, repaint or clone).
+   */
+  /**
+   * Sources drawn only by the static city: each with every texture that samples it. Anything a person,
+   * vehicle, the player or the photo sky also uses, or whose canvas another source shares, is left out.
+   */
+  private staticTextureSources() {
+    const dynamicRoots = new Set<THREE.Object3D>([this.playerRoot]);
+    if (this.tiles) dynamicRoots.add(this.tiles.group); // tile photos are released as they load
+    for (const p of this.people) dynamicRoots.add(p.obj);
+    for (const v of this.trafficVehicles) if ((v as any).group) dynamicRoots.add((v as any).group);
+    for (const b of this.transitBuses) dynamicRoots.add(b.group);
+    const isDynamicRoot = (o: THREE.Object3D) => {
+      if (dynamicRoots.has(o)) return true;
+      if (o.userData?.halfLen !== undefined || (o as any).vehicleState) return true;
+      if (/park|fleet|car|bus|taxi|lorry|van|police|vehicle|people|person|player|photo|sky/i.test(o.name || '')) return true;
+      let skinned = false;
+      o.traverse((c) => {
+        if ((c as any).isSkinnedMesh) skinned = true;
+      });
+      return skinned;
+    };
+    const verdict = new Map<THREE.Texture, boolean>();
+    const users = new Map<unknown, Set<THREE.Source>>();
+    const visit = (o: THREE.Object3D, ok: boolean) => {
+      const mats = (o as any).material ? [].concat((o as any).material) : [];
+      for (const m of mats as any[]) {
+        if (!m) continue;
+        for (const k in m) {
+          const t = m[k];
+          if (!t || !t.isTexture) continue;
+          verdict.set(t, (verdict.get(t) ?? true) && ok);
+          const d = t.source?.data;
+          if (d) {
+            let set = users.get(d);
+            if (!set) users.set(d, (set = new Set()));
+            set.add(t.source);
+          }
+        }
+      }
+      for (const c of o.children) visit(c, ok);
+    };
+    for (const root of this.scene.children) visit(root, !isDynamicRoot(root));
+    // Textures that share a source (clones with their own repeat or wrap) are uploaded separately
+    // when their sampling differs: release a source only once every texture drawing from it is static
+    // and already on the GPU, so none of them is left to upload from the missing pixels.
+    const bySource = new Map<THREE.Source, THREE.Texture[]>();
+    for (const t of verdict.keys()) {
+      let list = bySource.get(t.source);
+      if (!list) bySource.set(t.source, (list = []));
+      list.push(t);
+    }
+    const out = new Map<THREE.Source, THREE.Texture[]>();
+    for (const [src, list] of bySource) {
+      if (list.some((t) => !verdict.get(t) || !releasable(t)) || (users.get(src.data)?.size ?? 0) > 1) continue;
+      out.set(src, list);
+    }
+    return out;
+  }
+
+  private releaseStaticTextureCopies() {
+    let now = 0, later = 0;
+    for (const [src, list] of this.staticTextureSources()) {
+      if (list.every((t) => isUploaded(this.renderer, t))) {
+        releaseSource(src);
+        now++;
+      } else if (list.length === 1) {
+        releaseAfterUpload(list[0]);
+        later++;
+      }
+    }
+    console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far`);
+  }
+
+  /**
+   * Low tier (docs/perf/BUDGETS.md): the static city's big canvas atlases and photos go to the GPU
+   * at half width and height, a quarter of the memory. Done before their first upload.
+   */
+  private halveStaticTexturesForLowTier() {
+    if (this.quality.tier !== 'low') return;
+    let n = 0, saved = 0;
+    for (const [src, list] of this.staticTextureSources()) {
+      if (list.some((t) => isUploaded(this.renderer, t))) continue;
+      const d = src.data as { width: number; height: number };
+      if (d.width * d.height < 1024 * 1024) continue;
+      const half = halveImage(src.data as CanvasImageSource & { width: number; height: number });
+      if (!half) continue;
+      saved += d.width * d.height * 3;
+      src.data = half;
+      src.needsUpdate = true;
+      n++;
+    }
+    console.info(`[mem] low tier: ${n} textures at half size, ${(saved / 1048576).toFixed(0)} MB less`);
+  }
+
+  /**
+   * The shophouse blocks are the city's biggest geometry (~380 MB of vertex arrays) and nothing walks
+   * their vertices after the upload except photo mode, which reads them back from the GPU. Drop the
+   * page's copies as each block is uploaded (far blocks upload when first in range). Hooked as the
+   * warm-up starts and again with the later sweeps, for blocks added since.
+   */
+  private releaseShophouseArrays() {
+    const gl = this.renderer.getContext();
+    if (!(gl instanceof WebGL2RenderingContext)) return;
+    const shop = this.scene.getObjectByName('shophouses');
+    shop?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry) releaseGeometryAfterUpload(m.geometry, gl);
+    });
+  }
+
   /** Programs compiled: frames may be drawn (still under the title's curtain). */
   private gpuReady = false;
   /** One frame while the curtain is still down: the first draw's buffer uploads and shadow and
@@ -1829,6 +2061,8 @@ export class GameEngine {
 
   private async warmUpGpu() {
     try {
+      this.halveStaticTexturesForLowTier();
+      this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
       const world = await this.warmPass();
       this.drawOnce = true;
       await world.uploads;
@@ -1841,34 +2075,394 @@ export class GameEngine {
       // People and cars: their programs gate the title, their textures do not (whatever the start
       // view shows is uploaded by drawing it; the rest follows behind the title).
       (await this.warmPass()).uploads.catch(() => {});
+      // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
+      // later, for whatever is built behind the title or streams in after it).
+      this.releaseStaticTextureCopies();
+      for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
+      // From now on, whatever joins the scene (police, rigs that load late, debris) has its
+      // programs built as it is added, not in the middle of the frame that first shows it.
+      this.watchSceneAdds();
+      // The night variants (headlights change the light count, so every lit program differs) and
+      // the night-only bloom chain compile in the background, a few at a time, so the first N is
+      // a plain switch.
+      void this.warmOtherTimeOfDay();
     } catch (err) {
       console.warn('GPU warm-up skipped', err);
     }
     this.gpuReady = true;
   }
 
+  // ------------------------------------------------------------ program warm-up
   /**
-   * Compile every program in the scene (hidden variants too); resolves once compiled, with the
+   * The scene is drawn into the post-processing chain's linear buffers, never straight to the
+   * screen, so programs must be compiled with a render target bound: compiled against the screen
+   * they get tone mapping and sRGB output baked in and the frame never uses them.
+   */
+  private warmTarget: THREE.WebGLRenderTarget | null = null;
+  /** Program variants already compiled (material or depth key + object shape). */
+  private warmVariants = new Set<string>();
+  private warmDepthMats = new Map<string, THREE.MeshDepthMaterial>();
+
+  /** The car headlight spots toggleTimeOfDay switches (their count is part of every lit program). */
+  private nightLamps(): THREE.SpotLight[] {
+    const out: THREE.SpotLight[] = [];
+    for (const inst of this.spots) if (inst.vehicleState) out.push(...inst.vehicleState.headlights);
+    return out;
+  }
+
+  /**
+   * One stand-in per program variant `root` can draw with. renderer.compile() takes only the first
+   * object of each material, so the instanced, skinned or vertex-coloured users of a shared
+   * material, and every shadow caster's depth pass, used to compile on first sight mid-play.
+   * Stand-ins are prototype copies of the real objects (Object.create): nothing in the scene moves.
+   * They come in layers in which each material appears once (compile() skips repeats).
+   */
+  private collectVariants(root: THREE.Object3D): THREE.Object3D[][] {
+    const layers: THREE.Object3D[][] = [];
+    const used: Set<THREE.Material>[] = [];
+    const seen = this.warmVariants;
+    const put = (o: THREE.Object3D, m: THREE.Material) => {
+      const p = Object.create(o);
+      p.children = [];
+      p.parent = null;
+      p.material = m;
+      let k = 0;
+      while (used[k]?.has(m)) k++;
+      (layers[k] ||= []).push(p);
+      (used[k] ||= new Set()).add(m);
+    };
+    const tilesGroup = this.tiles?.group;
+    const walk = (o: THREE.Object3D, inTiles: boolean) => {
+      const tiles = inTiles || o === tilesGroup;
+      const mo = o as any;
+      if ((mo.isMesh || mo.isPoints || mo.isLine || mo.isSprite) && mo.material) {
+        const g = mo.geometry as THREE.BufferGeometry | undefined;
+        const a = (g?.attributes ?? {}) as Record<string, THREE.BufferAttribute>;
+        const shape = [
+          mo.isInstancedMesh ? 'i' + (mo.instanceColor ? 'c' : '') + (mo.morphTexture ? 'm' : '') : '',
+          mo.isSkinnedMesh ? 's' : '',
+          mo.isBatchedMesh ? 'b' : '',
+          mo.isPoints ? 'p' : mo.isLine ? 'l' : mo.isSprite ? 'S' : '',
+          a.color ? 'c' + a.color.itemSize : '',
+          a.uv1 ? 'u1' : '',
+          a.uv2 ? 'u2' : '',
+          a.uv3 ? 'u3' : '',
+          a.tangent ? 't' : '',
+          a.normal ? '' : 'N',
+          g ? Object.keys(g.morphAttributes).join('+') : '',
+        ].join('');
+        for (const m of (Array.isArray(mo.material) ? mo.material : [mo.material]) as THREE.Material[]) {
+          // Google tiles bring a material each but share a handful of programs.
+          const id = (tiles ? 't' + m.type + m.customProgramCacheKey() + (('map' in m && m.map) ? 1 : 0) : m.uuid) + '|' + shape;
+          if (!seen.has(id)) {
+            seen.add(id);
+            put(o, m);
+          }
+          if (mo.castShadow && mo.isMesh && !tiles) {
+            const d = this.shadowDepthMaterial(mo, m, shape);
+            if (d && !seen.has(d.key)) {
+              seen.add(d.key);
+              put(o, d.mat);
+            }
+          }
+        }
+      }
+      for (const c of o.children) walk(c, tiles);
+    };
+    walk(root, false);
+    return layers;
+  }
+
+  /** The depth material the sun's shadow pass will draw `o` with (WebGLShadowMap.getDepthMaterial). */
+  private shadowDepthMaterial(o: any, m: any, shape: string): { key: string; mat: THREE.Material } | null {
+    if (o.customDepthMaterial) return { key: 'D' + o.customDepthMaterial.uuid + '|' + shape, mat: o.customDepthMaterial };
+    const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide;
+    const tex = (t: THREE.Texture | null | undefined) => (t ? `${t.channel}${t.colorSpace}${t.matrixAutoUpdate ? 1 : 0}` : '-');
+    const disp = m.displacementMap && m.displacementScale !== 0;
+    const key = ['d', side, tex(m.map), tex(m.alphaMap), m.alphaTest > 0 ? 1 : 0, disp ? tex(m.displacementMap) : '-', shape].join('|');
+    let d = this.warmDepthMats.get(key);
+    if (!d) {
+      d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      d.side = side;
+      d.map = m.map ?? null;
+      d.alphaMap = m.alphaMap ?? null;
+      d.alphaTest = m.alphaTest ?? 0;
+      if (disp) {
+        d.displacementMap = m.displacementMap;
+        d.displacementScale = m.displacementScale;
+      }
+      this.warmDepthMats.set(key, d);
+    }
+    return { key, mat: d };
+  }
+
+  /** Compile stand-in layers against the post buffers; `night` = with the headlights counted. */
+  private compileLayers(layers: THREE.Object3D[][], night: boolean) {
+    const r = this.renderer;
+    const prev = r.getRenderTarget();
+    this.warmTarget ??= new THREE.WebGLRenderTarget(1, 1);
+    const lamps = this.nightLamps();
+    const was = lamps.map((l) => l.visible);
+    for (const l of lamps) l.visible = night;
+    r.setRenderTarget(this.warmTarget);
+    try {
+      for (const layer of layers) {
+        const holder = new THREE.Object3D();
+        (holder as any).children = layer;
+        r.compile(holder, this.camera, this.scene);
+      }
+    } finally {
+      r.setRenderTarget(prev);
+      lamps.forEach((l, i) => (l.visible = was[i]));
+    }
+  }
+
+  /** Resolves once every program handed to the driver has finished compiling (or after `maxMs`). */
+  private async programsReady(maxMs = 20000) {
+    const t0 = performance.now();
+    const progs = (this.renderer.info.programs ?? []) as any[];
+    while (performance.now() - t0 < maxMs && !progs.every((p) => !p.isReady || p.isReady())) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+
+  /** Compile every program variant `root` can draw with, now, for the current time of day. */
+  private warmObject(root: THREE.Object3D) {
+    if (root !== this.tiles?.group) this.splitTwoPassMaterials(root);
+    addSightFadeTree(root, (o) => o === this.tiles?.group);
+    const layers = this.collectVariants(root);
+    if (!layers.length) return;
+    this.compileLayers(layers, this.timeOfDay === 'night');
+    this.pendingAlt.push(root);
+  }
+
+  /** Roots whose other-time-of-day variants still need compiling. */
+  private pendingAlt: THREE.Object3D[] = [];
+  private altSeen = new Set<string>();
+
+  /**
+   * Background pass: the variants for the time of day not shown (night: headlights on), a slice
+   * of about 4 ms a frame, plus the night-only bloom chain. Keeps running for roots added later.
+   */
+  private async warmOtherTimeOfDay() {
+    const next = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    // The background compile is only worth it where the driver compiles off the main thread.
+    const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
+    this.pendingAlt.unshift(this.scene);
+    let bloomDone = false;
+    for (;;) {
+      await next();
+      this.primePrograms();
+      if (!bloomDone && this.loadMarks.warm) {
+        bloomDone = true;
+        this.pipeline.warmIdlePasses();
+      }
+      const root = this.pendingAlt.shift();
+      if (!root) {
+        await new Promise((r) => setTimeout(r, 500));
+        continue;
+      }
+      // Variants are tracked per time of day: swap the seen-set while collecting.
+      const daySeen = this.warmVariants;
+      this.warmVariants = this.altSeen;
+      let layers: THREE.Object3D[][];
+      try {
+        layers = this.collectVariants(root);
+      } finally {
+        this.altSeen = this.warmVariants;
+        this.warmVariants = daySeen;
+      }
+      const chunks: THREE.Object3D[][] = [];
+      for (const layer of layers) for (let i = 0; i < layer.length; i += 24) chunks.push(layer.slice(i, i + 24));
+      for (let i = 0; i < chunks.length; ) {
+        const t0 = performance.now();
+        // Compiled for whichever time of day is not showing at the moment of the slice.
+        do this.compileLayers([chunks[i++]], this.timeOfDay !== 'night');
+        while (i < chunks.length && performance.now() - t0 < 4);
+        if (!parallel) await this.programsReady(2000);
+        await next();
+        this.primePrograms();
+      }
+    }
+  }
+
+  private primed = new WeakSet<object>();
+  /**
+   * A program's first use reads back its uniform and attribute tables, a synchronous round trip
+   * to the GPU process each (the first night frame spent ~350 ms on that for the ~100 night
+   * programs). Do it ahead, for programs the driver has finished, a few ms a frame.
+   */
+  private primePrograms() {
+    // Without KHR_parallel_shader_compile there is no telling whether the driver is done, and
+    // reading the tables of an unfinished program waits for it: leave those to the first draw.
+    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    const t0 = performance.now();
+    for (const p of (this.renderer.info.programs ?? []) as any[]) {
+      if (this.primed.has(p)) continue;
+      if (p.isReady && !p.isReady()) continue;
+      this.primed.add(p);
+      try {
+        p.getUniforms();
+        p.getAttributes();
+      } catch {
+        /* reported on draw as usual */
+      }
+      if (performance.now() - t0 > 3) return;
+    }
+  }
+
+  /** After the warm-up: compile what is added to the scene as it is added. */
+  /**
+   * A material drawn by meshes that need different shader variants (instanced, batched, skinned, with
+   * or without instance colours) makes three re-derive its program parameters at every switch, many
+   * times a frame. Each variant beyond the most common gets its own clone (same maps, hooks and
+   * userData). syncMaterialMirrors() copies every later change to the original onto the clone, once
+   * a frame, so night lighting, fades and colour changes still reach every mesh.
+   */
+  private materialMirrors: { src: THREE.Material; dst: THREE.Material; ver: number; side?: boolean }[] = [];
+  private splitMaterialVariants(root: THREE.Object3D) {
+    const kind = (o: any) => (o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : o.isBatchedMesh ? 'b' : o.isSkinnedMesh ? 's' : 'p');
+    const users = new Map<THREE.Material, Map<string, THREE.Mesh[]>>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      let by = users.get(m.material);
+      if (!by) users.set(m.material, (by = new Map()));
+      const k = kind(m);
+      let list = by.get(k);
+      if (!list) by.set(k, (list = []));
+      list.push(m);
+    });
+    for (const [mat, by] of users) {
+      if (by.size < 2 || (mat as any).isShaderMaterial) continue;
+      const groups = [...by.values()].sort((a, b) => b.length - a.length);
+      for (const list of groups.slice(1)) {
+        const c = mat.clone();
+        c.onBeforeCompile = mat.onBeforeCompile;
+        c.customProgramCacheKey = mat.customProgramCacheKey;
+        c.userData = mat.userData;
+        (c as any).defines = (mat as any).defines; // same object: a define switched later reaches both
+        for (const m of list) m.material = c;
+        this.materialMirrors.push({ src: mat, dst: c, ver: mat.version });
+      }
+    }
+    if (this.materialMirrors.length) console.info(`[gpu] ${this.materialMirrors.length} material variant clones`);
+  }
+
+  /**
+   * three draws a transparent double-sided material in two passes, back faces then front, and flips
+   * the material's side with needsUpdate for each: two program re-derivations per mesh per frame
+   * (glass panes, frit, skylights, bus glass, hair fringes: ~90 a frame). For glass the back-then-front
+   * order makes no visible difference (day and night stills match), so it draws in one pass
+   * (forceSinglePass). Long-hair fringes (userData.zbKeepTwoPass) do need it: in one pass a fringe card
+   * can cover the face from the side. Those two passes become geometry groups with a back-face and a
+   * front-face clone, drawn in the same order without the flips; the clones follow the original
+   * through syncMaterialMirrors, and photo mode reads the original from userData.zbTwoPass.
+   * ?twopass=single|split forces one way for all of them (A/B stills).
+   */
+  private twoPassPairs = new Map<THREE.Material, THREE.Material[]>();
+  /** Which see-through materials went which way (debug probes). */
+  public twoPassReport = { single: [] as string[], split: [] as string[] };
+  private splitTwoPassMaterials(root: THREE.Object3D) {
+    const pairs = this.twoPassPairs;
+    const before = pairs.size;
+    // every mesh using each candidate material
+    const users = new Map<THREE.Material, THREE.Mesh[]>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      const mat = m.material;
+      if (!mat.transparent || mat.side !== THREE.DoubleSide || mat.forceSinglePass || (mat as any).isShaderMaterial) return;
+      let list = users.get(mat);
+      if (!list) users.set(mat, (list = []));
+      list.push(m);
+    });
+    const mode = new URLSearchParams(location.search).get('twopass');
+    let flat = 0;
+    for (const [mat, list] of users) {
+      if (pairs.has(mat) || mode === 'split' || (mat.userData.zbKeepTwoPass && mode !== 'single')) continue;
+      mat.forceSinglePass = true;
+      this.twoPassReport.single.push(`${mat.name || mat.type} (${list.map((m) => m.name || m.parent?.name).slice(0, 3).join(', ')})`);
+      flat++;
+    }
+    for (const [mat, list] of users)
+      if (!mat.forceSinglePass && !pairs.has(mat)) this.twoPassReport.split.push(`${mat.name || mat.type} (${list.map((m) => m.name || m.parent?.name).slice(0, 3).join(', ')})`);
+    if (flat) console.info(`[gpu] ${flat} see-through double-sided materials drawn in one pass`);
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      const mat = m.material;
+      if (!mat.transparent || mat.side !== THREE.DoubleSide || mat.forceSinglePass || (mat as any).isShaderMaterial) return;
+      const g = m.geometry;
+      if (g.groups.length && !g.userData.zbTwoPass) return;
+      let pair = pairs.get(mat);
+      if (!pair) {
+        pair = [THREE.BackSide, THREE.FrontSide].map((side) => {
+          const c = mat.clone();
+          c.side = side;
+          c.onBeforeCompile = mat.onBeforeCompile;
+          c.customProgramCacheKey = mat.customProgramCacheKey;
+          c.userData = mat.userData;
+          (c as any).defines = (mat as any).defines;
+          this.materialMirrors.push({ src: mat, dst: c, ver: mat.version, side: true });
+          return c;
+        });
+        pairs.set(mat, pair);
+      }
+      if (!g.userData.zbTwoPass) {
+        g.addGroup(0, Infinity, 0);
+        g.addGroup(0, Infinity, 1);
+        g.userData.zbTwoPass = true;
+      }
+      m.userData.zbTwoPass = mat;
+      m.material = pair;
+    });
+    if (pairs.size > before) console.info(`[gpu] ${pairs.size} two-pass materials split into back and front groups`);
+  }
+
+  /** Once a frame: whatever changed on a split material since last frame, onto its clones. */
+  private syncMaterialMirrors() {
+    for (const mm of this.materialMirrors) {
+      const s = mm.src as any, d = mm.dst as any;
+      for (const k of MIRROR_SCALARS) if (k in s && d[k] !== s[k] && (k !== 'side' || !mm.side)) d[k] = s[k];
+      for (const k of MIRROR_COLORS) if (s[k]?.isColor && !d[k].equals(s[k])) d[k].copy(s[k]);
+      if (s.version !== mm.ver) {
+        mm.ver = s.version;
+        d.needsUpdate = true;
+      }
+    }
+  }
+
+  private watchSceneAdds() {
+    const scene = this.scene as any;
+    const add = scene.add.bind(scene);
+    scene.add = (...objs: THREE.Object3D[]) => {
+      add(...objs);
+      for (const o of objs) {
+        try {
+          this.warmObject(o);
+        } catch {
+          /* never let a warm-up break an add */
+        }
+      }
+      return scene;
+    };
+  }
+
+  /**
+   * Compile every program variant in the scene (hidden ones too); resolves once compiled, with the
    * upload of the textures not yet sent (spread over frames) still running.
    */
   private async warmPass(): Promise<{ uploads: Promise<void> }> {
-    // Far-LOD and hidden variants are not drawn yet: compile them too. compileAsync() collects the
-    // programs synchronously, so visibility is restored right away; with KHR_parallel_shader_compile
-    // the driver compiles them off the main thread.
-    const hidden: THREE.Object3D[] = [];
-    this.scene.traverse((o) => {
-      if (!o.visible && (o as any).isMesh) {
-        hidden.push(o);
-        o.visible = true;
-      }
-    });
-    let pending: Promise<unknown>;
-    try {
-      pending = this.renderer.compileAsync(this.scene, this.camera);
-    } finally {
-      for (const o of hidden) o.visible = false;
-    }
-    await pending;
+    // Poles, posts and signs between the camera and the player dither out (camera/sightFade.ts):
+    // hooked before anything compiles, so the warm-up builds the programs that will be used.
+    this.splitMaterialVariants(this.scene);
+    this.splitTwoPassMaterials(this.scene);
+    addSightFadeTree(this.scene, (o) => o === this.tiles?.group);
+    // With KHR_parallel_shader_compile the driver compiles them off the main thread.
+    const layers = this.collectVariants(this.scene);
+    this.compileLayers(layers, this.timeOfDay === 'night');
+    await this.programsReady();
     const seen = this.warmSeen;
     const list: THREE.Texture[] = [];
     // Google tiles are left out: they upload as they are drawn, and stream in and out anyway.
@@ -2077,6 +2671,25 @@ export class GameEngine {
       }
     }
     this.scene.add(group);
+    // The merged-away originals were drawn during warm-up: until their geometry is disposed, the GPU
+    // keeps their buffers and three's binding-state cache keeps their arrays (~100 MB of page memory).
+    // Dispose each one nothing left in the scene still draws.
+    const inUse = new Set<THREE.BufferGeometry>();
+    this.scene.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (g) inUse.add(g);
+    });
+    let freed = 0;
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      for (const m of list) {
+        if (m.parent || inUse.has(m.geometry)) continue;
+        inUse.add(m.geometry); // once
+        m.geometry.dispose();
+        freed++;
+      }
+    }
+    if (freed) console.info(`[mem] disposed ${freed} geometries merged into static batches`);
     this.staticBatchInfo = { meshes: removed, batches: group.children.length };
     this.markLoaded('batched');
   }
@@ -3175,6 +3788,15 @@ export class GameEngine {
     this.quality.setSetting(q);
   }
 
+  /** Re-tint the fog in place: a new fog object makes every fogged material look up its program again. */
+  private setFog(color: THREE.ColorRepresentation, density: number) {
+    const f = this.scene.fog;
+    if (f && (f as THREE.FogExp2).isFogExp2) {
+      f.color.set(color);
+      (f as THREE.FogExp2).density = density;
+    } else this.scene.fog = new THREE.FogExp2(new THREE.Color(color), density);
+  }
+
   public toggleTimeOfDay() {
     this.timeOfDay = this.timeOfDay === 'day' ? 'night' : 'day';
     const isNight = this.timeOfDay === 'night';
@@ -3188,7 +3810,7 @@ export class GameEngine {
       this.scene.background = new THREE.Color('#0a0d14');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.scene.fog = new THREE.FogExp2('#14141a', 0.0018);
+      this.setFog('#14141a', 0.0018);
       this.hemiLight.color.set('#6f80a0');
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
@@ -3205,7 +3827,7 @@ export class GameEngine {
       this.scene.background = DAY_HAZE.clone();
       this.pipeline.setNight(false);
       this.scene.environmentIntensity = DAY_ENV;
-      this.scene.fog = new THREE.FogExp2(DAY_HAZE.clone(), DAY_FOG_DENSITY);
+      this.setFog(DAY_HAZE, DAY_FOG_DENSITY);
       this.hemiLight.color.set(DAY_HEMI_SKY);
       this.hemiLight.groundColor.set(DAY_HEMI_GROUND);
       this.hemiLight.intensity = DAY_HEMI;
@@ -3340,8 +3962,11 @@ export class GameEngine {
       setYaw: (y: number) => {
         this.playerYaw = y;
       },
-      setLoco: (s: 'idle' | 'walk' | 'run') => this.setLocoState(s),
-      mixerUpdate: (dt: number) => this.playerMixer?.update(dt),
+      setLoco: (s: 'idle' | 'walk' | 'run', speed?: number) => this.setLocoState(s, speed),
+      mixerUpdate: (dt: number) => {
+        this.updateLocoBlend(dt);
+        this.playerMixer?.update(dt);
+      },
       floorY: (x: number, z: number) => this.floorY(x, z),
       blocked: (x: number, z: number, pad: number) => this.city.isPointBlocked(x, z, pad),
       audio: () => this.sfxCtx(),
@@ -3449,7 +4074,7 @@ export class GameEngine {
   private applyEntryPoses(now: number) {
     this.entryDir.applyPoses(now);
     this.jack.applyPoses(now);
-    this.busSys.applyPoses(now);
+    this.busSys.applyPoses(now, this.frameDt);
     for (const x of this.exitingDrivers) {
       if (!x.angry || x.walking || !x.d.bones.armR) continue;
       const t = (now - x.t0) / 1000;
@@ -4064,18 +4689,157 @@ export class GameEngine {
     return best;
   }
 
-  private setLocoState(next: 'idle' | 'walk' | 'run') {
-    if (this.activeLocoState === next) return;
+  private setLocoState(next: 'idle' | 'walk' | 'run', speed?: number) {
     this.activeLocoState = next;
-    if (!this.idleAction || !this.walkAction || !this.runAction) return;
-
-    this.idleAction.setEffectiveWeight(next === 'idle' ? 1 : 0);
-    this.walkAction.setEffectiveWeight(next === 'walk' ? 1 : 0);
-    this.runAction.setEffectiveWeight(next === 'run' ? 1 : 0);
+    // Ground speed for the cadence: on foot the movement code's own; elsewhere (the bus aisle) as given.
+    this.locoSpeed = speed ?? (next === 'idle' ? 0 : next === 'walk' ? 1.5 : 3);
   }
 
+  /** Clip weights now (idle, walk, jog): eased toward the state's, never switched in one frame. */
+  private locoW = [1, 0, 0];
+  private locoSpeed = 0;
+  private nativeWalk = 0;
+  private nativeJog = 0;
+
+  /**
+   * Crossfade idle / walk / jog and match their cadence to the ground speed, so feet do not slide and the
+   * body never pops from one clip to the next (GTA-style blend: ~0.2 s, walk and jog kept in step).
+   */
+  private updateLocoBlend(dt: number) {
+    const idle = this.idleAction, walk = this.walkAction, run = this.runAction;
+    if (!idle || !walk || !run) return;
+    if (!this.nativeWalk && this.playerModel && this.playerMixer) {
+      // ground speed of the two cycles (planted foot), measured once on the player's own body
+      const t = [idle.time, walk.time, run.time];
+      // each cycle alone (the others weighed out), then everything back as it was
+      idle.setEffectiveWeight(0);
+      run.setEffectiveWeight(0);
+      this.nativeWalk = measureWalkSpeed(this.playerModel, this.playerMixer, walk.getClip());
+      const jog = measureWalkSpeed(this.playerModel, this.playerMixer, run.getClip(), 9);
+      this.nativeJog = jog > this.nativeWalk * 1.3 ? jog : this.nativeWalk * 2.2;
+      for (const a of [idle, walk, run]) a.play();
+      idle.time = t[0];
+      walk.time = t[1];
+      run.time = t[2];
+    }
+    const v = this.locoSpeed;
+    const vw = this.nativeWalk || 1.4, vj = this.nativeJog || 3.2;
+    // target weights by speed: walk up to a brisk walk, then blend into the jog
+    let tw = [1, 0, 0];
+    if (this.activeLocoState !== 'idle' && v > 0.05) {
+      const toWalk = Math.min(1, v / Math.max(0.3, vw * 0.45));
+      const toJog = Math.max(0, Math.min(1, (v - vw * 1.15) / Math.max(0.3, vj * 0.85 - vw * 1.15)));
+      tw = [1 - toWalk, toWalk * (1 - toJog), toWalk * toJog];
+    }
+    const k = 1 - Math.exp(-dt / 0.11);
+    const w = this.locoW;
+    for (let i = 0; i < 3; i++) w[i] += (tw[i] - w[i]) * k;
+    const sum = w[0] + w[1] + w[2] || 1;
+    idle.setEffectiveWeight(w[0] / sum);
+    walk.setEffectiveWeight(w[1] / sum);
+    run.setEffectiveWeight(w[2] / sum);
+    // cadence follows ground speed (within what still reads as a walk / a jog)
+    const sw = v > 0.05 ? Math.max(0.75, Math.min(1.6, v / vw)) : 1;
+    const sj = v > 0.05 ? Math.max(0.8, Math.min(1.55, v / vj)) : 1;
+    walk.timeScale = sw;
+    run.timeScale = sj;
+    // walk and jog in step: the lighter one follows the heavier one's phase
+    if (w[1] > 0.02 && w[2] > 0.02) {
+      const a = w[1] >= w[2] ? walk : run, b = a === walk ? run : walk;
+      const ph = a.time / a.getClip().duration;
+      b.time = ph * b.getClip().duration;
+    }
+  }
+
+  // Fixed-step player movement with render interpolation: the walk is simulated at 60 Hz whatever the
+  // frame rate, and the model and camera follow a blend of the last two steps, so uneven frames (Safari,
+  // a slow frame, a 120 Hz screen) never show as a stutter in the character or the view.
+  private static readonly STEP = 1 / 60;
+  private simAcc = 0;
+  private simPrev = new THREE.Vector3();
+  private simPrevYaw = 0;
+  private simEnd = new THREE.Vector3(Infinity, 0, 0);
+  private simEndYaw = 0;
+  private yawRate = 0;
+  /** Where the player is drawn this frame (between the last two steps); the camera follows this. */
+  private playerDraw = new THREE.Vector3();
+  private playerDrawYaw = 0;
+
   private updatePlayer(dt: number) {
-    if (this.activeVehicle || this.entry || this.busSys.riding) return;
+    if (this.activeVehicle || this.entry || this.busSys.riding) {
+      this.simEnd.set(Infinity, 0, 0);
+      return;
+    }
+    const H = GameEngine.STEP;
+    // moved by something else since the last step (teleport, getting out of a car, off the bus): no blend
+    if (this.simEnd.distanceToSquared(this.playerPos) > 1e-8 || Math.abs(this.simEndYaw - this.playerYaw) > 1e-6) {
+      this.simPrev.copy(this.playerPos);
+      this.simPrevYaw = this.playerYaw;
+      if (this.simEnd.x === Infinity || this.simEnd.distanceToSquared(this.playerPos) > 4) this.simAcc = 0;
+    }
+    this.simAcc += dt;
+    let n = 0;
+    while (this.simAcc >= H && n < 6) {
+      this.simPrev.copy(this.playerPos);
+      this.simPrevYaw = this.playerYaw;
+      this.stepPlayer(H);
+      this.simAcc -= H;
+      n++;
+    }
+    if (n === 6) this.simAcc = 0;
+    this.simEnd.copy(this.playerPos);
+    this.simEndYaw = this.playerYaw;
+    const a = Math.min(1, this.simAcc / H);
+    this.playerDraw.lerpVectors(this.simPrev, this.playerPos, a);
+    let dy = this.playerYaw - this.simPrevYaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.playerDrawYaw = this.simPrevYaw + dy * a;
+    this.playerRoot.position.copy(this.playerDraw);
+    this.playerRoot.rotation.y = this.playerDrawYaw;
+    this.locoSpeed = this.currentMoveSpeed;
+    this.updateLocoBlend(dt);
+    this.playerMixer?.update(dt);
+    this.applyFrictionPose();
+  }
+
+  /** Where the player stands as drawn this frame (on foot: between fixed steps; otherwise playerPos). */
+  private footDraw() {
+    return this.simEnd.x !== Infinity ? this.playerDraw : this.playerPos;
+  }
+
+  /** Which way the last wall slide turned (+1 / -1, 0 = none): kept so the slide does not flip-flop. */
+  private slideSide = 0;
+
+  /**
+   * Blocked: slide along the obstacle instead of stopping or stair-stepping. The move is turned away
+   * from the wall a little at a time (5 degree steps, shortened by the cosine) until it is free, trying
+   * last step's side first. The old axis-by-axis fallback moved the full step on one axis and nothing on
+   * the other, so walking along a slanted wall or a kerb island alternated between a full step and half
+   * a step every frame: a visible judder, worst at a sprint.
+   */
+  private slideAlong(px: number, pz: number, mx: number, mz: number) {
+    const sides = this.slideSide < 0 ? [-1, 1] : [1, -1];
+    for (let deg = 5; deg <= 80; deg += 5) {
+      const a = (deg * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+      for (const sd of sides) {
+        const x = px + (mx * c - mz * sn * sd) * c;
+        const z = pz + (mx * sn * sd + mz * c) * c;
+        if (this.canMoveTo(px, pz, x, z, 0.45)) {
+          this.playerPos.x = x;
+          this.playerPos.z = z;
+          this.slideSide = sd;
+          return;
+        }
+      }
+    }
+    // a corner: the axis-by-axis fallback
+    this.slideSide = 0;
+    if (this.canMoveTo(px, pz, px + mx, pz, 0.45)) this.playerPos.x = px + mx;
+    if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, pz + mz, 0.45)) this.playerPos.z = pz + mz;
+  }
+
+  /** One fixed step of walking: input, speed, turning, collision, the floor. */
+  private stepPlayer(dt: number) {
 
     const forward =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
@@ -4094,8 +4858,8 @@ export class GameEngine {
         this.callbacks.onBlockedAction('walk');
       }
       this.setLocoState('idle');
-      this.playerMixer?.update(dt);
-      this.applyFrictionPose();
+      this.currentMoveSpeed = 0;
+      this.yawRate = 0;
       return;
     }
 
@@ -4121,7 +4885,10 @@ export class GameEngine {
 
     this.currentMoveSpeed += (targetSpeed - this.currentMoveSpeed) * Math.min(1, dt * 10);
 
-    if (turn !== 0) this.playerYaw += turn * 2.4 * dt;
+    // turning eases in and out (~80 ms) instead of starting and stopping dead
+    this.yawRate += (turn * 2.4 - this.yawRate) * (1 - Math.exp(-dt / 0.08));
+    if (Math.abs(this.yawRate) < 1e-3 && turn === 0) this.yawRate = 0;
+    this.playerYaw += this.yawRate * dt;
     if (Math.abs(forward) > 0.01 && this.currentMoveSpeed > 0.1) {
       this.camYawOffset *= Math.pow(0.25, dt);
       const dir = forward >= 0 ? 1 : -0.7;
@@ -4154,17 +4921,19 @@ export class GameEngine {
       if (this.canMoveTo(px, pz, r.x, r.z, 0.45)) {
         this.playerPos.x = r.x;
         this.playerPos.z = r.z;
-      } else {
-        if (this.canMoveTo(px, pz, r.x, pz, 0.45)) this.playerPos.x = r.x;
-        if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, r.z, 0.45)) this.playerPos.z = r.z;
-      }
+        this.slideSide = 0;
+      } else this.slideAlong(px, pz, r.x - px, r.z - pz);
     }
     // Someone walked into us (strollers): ease the player out if there is room.
     {
       const r = this.resolvePeople(this.playerPos.x, this.playerPos.z);
       if ((r.x !== this.playerPos.x || r.z !== this.playerPos.z) && !this.city.isPointBlocked(r.x, r.z, 0.45)) {
-        this.playerPos.x = r.x;
-        this.playerPos.z = r.z;
+        // a sidestep at walking pace, not a jump to the clear spot in one step
+        const dx = r.x - this.playerPos.x, dz = r.z - this.playerPos.z;
+        const d = Math.hypot(dx, dz), cap = 2.6 * dt;
+        const k = d > cap ? cap / d : 1;
+        this.playerPos.x += dx * k;
+        this.playerPos.z += dz * k;
       }
     }
 
@@ -4178,10 +4947,6 @@ export class GameEngine {
 
     const fy = this.floorY(this.playerPos.x, this.playerPos.z);
     this.playerPos.y += (fy - this.playerPos.y) * Math.min(1, dt * 14);
-    this.playerRoot.position.copy(this.playerPos);
-    this.playerRoot.rotation.y = this.playerYaw;
-    this.playerMixer?.update(dt);
-    this.applyFrictionPose();
   }
 
   /**
@@ -4253,14 +5018,43 @@ export class GameEngine {
     }
   }
 
+  private _sightB = new THREE.Vector3();
+  /** The see-through capsule (camera/sightFade.ts): from the lens to the player's chest, or the car. */
+  private updateSightLine() {
+    const cam = this.camera.position;
+    if (this.dbgCam || this.photo?.active || this.cameraMode !== 'third-person') {
+      setSightLine(cam, null);
+      return;
+    }
+    const veh = this.entry ? null : this.activeVehicle?.vehicleState?.group;
+    if (veh) {
+      // the line ends at the car's own tail (its body is not to be cut), the radius a car's width
+      const b = this._sightB.set(veh.position.x, veh.position.y + 1.0, veh.position.z);
+      const dx = cam.x - b.x, dy = cam.y - b.y, dz = cam.z - b.z;
+      const l = Math.hypot(dx, dy, dz) || 1;
+      const back = Math.min(l - 0.2, (this._drive?.tel.halfLen ?? 2.3) + 0.7);
+      b.set(b.x + (dx / l) * back, b.y + (dy / l) * back, b.z + (dz / l) * back);
+      setSightLine(cam, b, this.activeVehicle?.bus ? 1.2 : 0.8, this.camRig.driveMode === 'hood' ? 0 : 0.6);
+      return;
+    }
+    const p = this.playerRoot.position;
+    const r = this.busSys.ride;
+    const seated = r && (r.state === 'seated' || r.state === 'sitting');
+    // inside a bus the capsule is thinner (a pole beside the line stays) and the lens ball smaller
+    setSightLine(cam, this._sightB.set(p.x, p.y + (seated ? 0.95 : 1.25), p.z), r ? 0.32 : 0.45, r ? 0.4 : 0.55);
+  }
+
   /** Project the player's head to CSS pixels for HUD anchoring (no React state, no allocation). */
+  private _cssSize = new THREE.Vector2();
   private writeHeadScreen() {
-    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
+    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.footDraw();
     const v = this._head.set(src.x, src.y + (this.activeVehicle ? 1.7 : 1.9), src.z).project(this.camera);
-    const el = this.renderer.domElement;
+    // The canvas's CSS size as last set (reading clientWidth here forced a layout of the HUD React
+    // had just changed, up to ~20 ms a frame).
+    const el = this.renderer.getSize(this._cssSize);
     const o = this.headOut;
-    o.x = ((v.x + 1) / 2) * el.clientWidth;
-    o.y = ((1 - v.y) / 2) * el.clientHeight;
+    o.x = ((v.x + 1) / 2) * el.x;
+    o.y = ((1 - v.y) / 2) * el.y;
     o.visible = v.z > -1 && v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
     window.__zbHead = o;
   }
@@ -5462,7 +6256,9 @@ export class GameEngine {
     } else if (veh) return false;
     else {
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-      this.camRig.onFoot({ x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
+      // the drawn (interpolated) player, not the last fixed step: the view moves as smoothly as the body
+      const fp = this.footDraw();
+      this.camRig.onFoot({ x: fp.x, y: fp.y, z: fp.z, yaw: this.simEnd.x !== Infinity ? this.playerDrawYaw : this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
     }
     this.cameraInitialized = true;
     this.camYawOffset = offsets.yaw;
@@ -5605,7 +6401,7 @@ export class GameEngine {
     const veh = this.entry ? null : this.activeVehicle;
     const target = veh?.vehicleState
       ? veh.vehicleState.group.position
-      : this.playerPos;
+      : this.footDraw();
     const yaw =
       (veh?.vehicleState ? veh.vehicleState.heading : this.playerYaw) +
       this.camYawOffset;
@@ -5843,15 +6639,33 @@ export class GameEngine {
     }
   }
 
-  private animate = () => {
+  /** Debug: page memory handed back after texture uploads (gpuMemory.ts). */
+  get textureBytesReleased() {
+    return textureBytesReleased;
+  }
+  get geometryBytesReleased() {
+    return geometryBytesReleased;
+  }
+  private lastRafTs = -1;
+  private frameDt = 1 / 60;
+  private animate = (ts?: number) => {
     this.rafId = requestAnimationFrame(this.animate);
     if (this.photo?.active) {
       // The world is frozen while the photo refines.
       this.clock.getDelta();
+      this.lastRafTs = -1;
       this.photo.frame();
       return;
     }
-    const rawDt = this.clock.getDelta();
+    // Frame time from the rAF timestamps (the display's frame clock), not from when this callback
+    // happened to start: main-thread work before it would otherwise shift every frame's step and
+    // show as a judder in everything that moves.
+    let rawDt = this.clock.getDelta();
+    if (typeof ts === 'number') {
+      const d = this.lastRafTs >= 0 ? (ts - this.lastRafTs) / 1000 : -1;
+      if (d > 0 && d < 1) rawDt = d;
+      this.lastRafTs = ts;
+    }
     const now = performance.now();
     // a huge crash: a beat of hit-stop, then slow motion easing back to real time
     const dt = Math.min(rawDt, 0.05) * (this.hitStopAt ? this.crashTimeScale(now) : 1) * ((window as { __zbTimeScale?: number }).__zbTimeScale ?? 1);
@@ -5867,6 +6681,9 @@ export class GameEngine {
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
+    // the buses moved in updateAmbient: the rider goes with them this frame, not the next
+    this.busSys.follow();
+    this.frameDt = dt;
     this.crowd.rebuild(this.people);
     this.crowd.steer(dt, now, this.playerPos.x, this.playerPos.z, !this.activeVehicle);
     this.chaos.update(dt, now);
@@ -5877,6 +6694,7 @@ export class GameEngine {
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);
     this.applyEntryPoses(now);
     this.updateCamera(dt);
+    this.updateSightLine();
     this.writeHeadScreen();
     this.frameNo++;
     const driving = Boolean(this.activeVehicle);
@@ -5895,6 +6713,7 @@ export class GameEngine {
       this.calibrateTiles(now);
       if (!this.loadMarks.tiles && this.frameNo % 6 === 0) this.checkTilesGate();
       this.cullClippedTiles();
+      this.uploadTileTextures();
     }
 
     // Shadow map: re-render every other frame on foot (alternating with the tiles traversal),
@@ -5929,6 +6748,7 @@ export class GameEngine {
     }
     this.drawOnce = false;
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
+    this.syncMaterialMirrors();
     this.quality.beginGpu();
     this.pipeline.render(elapsed);
     this.quality.endGpu();
@@ -5973,6 +6793,7 @@ export class GameEngine {
     this.renderer.domElement.removeEventListener('mousedown', this.handleMouseDown);
     this.renderer.domElement.removeEventListener('mousemove', this.handleMouseMove);
     this.renderer.domElement.removeEventListener('mouseup', this.handleMouseUp);
+    window.clearInterval(this.dracoRecycle);
     this.dracoLoader.dispose();
     this.pipeline.dispose();
     this.renderer.dispose();
@@ -6023,10 +6844,10 @@ export class GameEngine {
   /** Project a world point to CSS pixels (for world-anchored HUD bubbles). */
   public learnProject(x: number, y: number, z: number) {
     const v = this._learnV.set(x, y, z).project(this.camera);
-    const el = this.renderer.domElement;
+    const el = this.renderer.getSize(this._cssSize);
     return {
-      x: ((v.x + 1) / 2) * el.clientWidth,
-      y: ((1 - v.y) / 2) * el.clientHeight,
+      x: ((v.x + 1) / 2) * el.x,
+      y: ((1 - v.y) / 2) * el.y,
       visible: v.z > -1 && v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05,
     };
   }

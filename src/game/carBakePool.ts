@@ -4,6 +4,7 @@
 // nothing is ever seen half-baked. Without workers (or if one fails) the bake runs here as before.
 import { bakeArrays, bakedTextures, type BakeInput, type BakedArrays, type BakedTextures } from './carBody';
 import { setAsyncBaker, type ModelStyle } from './carModels';
+import { releaseDataAfterUpload } from './gpuMemory';
 
 type Pending = { inp: BakeInput; tex: BakedTextures; resolve: () => void };
 
@@ -19,6 +20,10 @@ function fill(tex: BakedTextures, a: BakedArrays) {
   (tex.orm.image.data as Uint8ClampedArray).set(a.orm);
   (tex.emissive.image.data as Uint8ClampedArray).set(a.emi);
   tex.map.needsUpdate = tex.orm.needsUpdate = tex.emissive.needsUpdate = true;
+  // written once: the arrays go after this upload (~24 MB a car model)
+  releaseDataAfterUpload(tex.map);
+  releaseDataAfterUpload(tex.orm);
+  releaseDataAfterUpload(tex.emissive);
   (globalThis as { __zbBakeMs?: number[] }).__zbBakeMs?.push(a.ms);
 }
 

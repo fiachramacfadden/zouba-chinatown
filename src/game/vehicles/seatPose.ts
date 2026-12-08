@@ -16,6 +16,8 @@ export interface SeatBones {
   armR?: THREE.Object3D;
   foreR?: THREE.Object3D;
   head?: THREE.Object3D;
+  handL?: THREE.Object3D;
+  handR?: THREE.Object3D;
 }
 
 const NAMES: [RegExp, keyof SeatBones][] = [
@@ -30,6 +32,8 @@ const NAMES: [RegExp, keyof SeatBones][] = [
   [/(^|[:_])RightArm$/, 'armR'],
   [/(^|[:_])RightForeArm$/, 'foreR'],
   [/(^|[:_])Head$/, 'head'],
+  [/(^|[:_])LeftHand$/, 'handL'],
+  [/(^|[:_])RightHand$/, 'handR'],
 ];
 
 export function seatBones(model: THREE.Object3D): SeatBones {
@@ -99,6 +103,60 @@ export function reachFor(model: THREE.Object3D, right: boolean, target: THREE.Ve
   const v = new THREE.Vector3(dx, dy, dz).normalize();
   aimBone(arm, v, k);
   aimBone(fore, v, k);
+}
+
+const _s = new THREE.Vector3();
+const _e = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _u = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _el = new THREE.Vector3();
+const _t = new THREE.Vector3();
+
+/** Upper arm + forearm length of a body (m), measured once. */
+export function armReach(model: THREE.Object3D, right: boolean): number {
+  const key = right ? 'zbReachR' : 'zbReachL';
+  const got = model.userData[key] as number | undefined;
+  if (got) return got;
+  const b = seatBones(model);
+  const arm = right ? b.armR : b.armL, fore = right ? b.foreR : b.foreL, hand = right ? b.handR : b.handL;
+  if (!arm || !fore || !hand) return 0;
+  model.updateMatrixWorld(true);
+  const r = arm.getWorldPosition(_s).distanceTo(fore.getWorldPosition(_e)) + fore.getWorldPosition(_e).distanceTo(hand.getWorldPosition(_h));
+  model.userData[key] = r;
+  return r;
+}
+
+/**
+ * Two-bone IK: put the wrist on a world point (a grab pole, a strap), the elbow bending toward `hint`
+ * (a world direction: down and out for a hand up on a rail). Blended by k over the current pose. True when
+ * the point is within reach.
+ */
+export function reachIK(model: THREE.Object3D, right: boolean, target: THREE.Vector3, k: number, hint: THREE.Vector3): boolean {
+  const b = seatBones(model);
+  const arm = right ? b.armR : b.armL, fore = right ? b.foreR : b.foreL, hand = right ? b.handR : b.handL;
+  if (!arm || !fore || !hand || k <= 0) return false;
+  model.updateMatrixWorld(true);
+  const S = arm.getWorldPosition(_s);
+  const la = S.distanceTo(fore.getWorldPosition(_e));
+  const lb = _e.distanceTo(hand.getWorldPosition(_h));
+  _u.subVectors(target, S);
+  const full = _u.length();
+  if (full < 1e-4) return false;
+  _u.divideScalar(full);
+  const d = Math.max(Math.abs(la - lb) + 1e-3, Math.min((la + lb) * 0.999, full));
+  const cosA = Math.max(-1, Math.min(1, (la * la + d * d - lb * lb) / (2 * la * d)));
+  const sinA = Math.sqrt(1 - cosA * cosA);
+  _n.copy(hint).addScaledVector(_u, -hint.dot(_u));
+  if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_u, _u.y);
+  _n.normalize();
+  _el.copy(S).addScaledVector(_u, la * cosA).addScaledVector(_n, la * sinA);
+  aimBone(arm, _d.subVectors(_el, S).normalize(), k);
+  fore.updateWorldMatrix(false, false);
+  _t.copy(S).addScaledVector(_u, d);
+  aimBone(fore, _d.subVectors(_t, fore.getWorldPosition(_e)).normalize(), k);
+  hand.updateWorldMatrix(false, false);
+  return full <= la + lb + 0.02;
 }
 
 /** A fist shaken over the head (angry drivers). */
