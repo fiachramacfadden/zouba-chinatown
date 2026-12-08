@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { initKtx, ktxEnabled, ktxGltfPlugin, ktxIdle, releaseUploadedKtx } from './ktx';
+import { initKtx, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, releaseUploadedKtx, startTextureUpgrades } from './ktx';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -1404,7 +1404,7 @@ export class GameEngine {
   private async loadHumanAndVehicleAssets() {
     // The parser (and the file's whole binary it caches) is not needed once the scene is built.
     const loadGltf = (url: string) =>
-      new Promise<any>((resolve, reject) => this.gltfLoaderFor(url).load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
+      new Promise<any>((resolve, reject) => this.gltfLoaderFor(url).load(ktxGlbUrl(url), (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
     const carPromise = loadGltf('/models/car.glb');
     // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
@@ -2197,7 +2197,9 @@ export class GameEngine {
       // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();
-      for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
+      // playable: the textures' full-size copies follow their previews now
+      startTextureUpgrades();
+      for (const ms of [15000, 60000, 180000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
       // programs built as it is added, not in the middle of the frame that first shows it.
       this.watchSceneAdds();

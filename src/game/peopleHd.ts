@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { isUploaded, releaseSource } from './gpuMemory';
-import { dropTexData, loadKtxData, setTexData, texData, type TexData } from './ktx';
+import { dropTexData, loadKtxData, recData, setTexData, texData, type TexData } from './ktx';
 
 /**
  * Close-up detail for the Rocketbox crowd.
@@ -256,7 +256,7 @@ export class RbHd {
         this.queue.push(() => {
           const hi = tx.source;
           if (hi === low.source || b.state !== 'low') return;
-          this.swap(tx, low);
+          this.swap(tx, recData(tx) ?? low);
           (hi.data as ImageBitmap)?.close?.();
         });
       }

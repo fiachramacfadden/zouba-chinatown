@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { KTX_MANIFEST } from './ktxManifest';
+import { KTX_GLB, KTX_MANIFEST } from './ktxManifest';
 
 /**
  * GPU-compressed textures (docs/perf/TEXTURES.md).
@@ -67,6 +67,35 @@ let pendingLoads = 0;
 const idleWaiters: (() => void)[] = [];
 const stats = { files: 0, fileBytes: 0, gpuBytes: 0, pageBytesHeld: 0, released: 0, reloads: 0, fallbacks: 0, failed: 0 };
 
+/** Load each texture's smallest copy first and its full size after the game is playable (medium and high). */
+let previewFirst = false;
+let upgradesOpen = false;
+let upgradesActive = 0;
+const upgradeQueue: Rec[] = [];
+function pumpUpgrades() {
+  if (!upgradesOpen || !renderer) return;
+  // on demand: only files whose texture has been drawn (so it is, or was, on screen) get their full size
+  for (let i = 0; i < upgradeQueue.length && upgradesActive < 2; i++) {
+    const rec = upgradeQueue[i];
+    let drawn = false;
+    for (const t of rec.users) if (t.zbOnGpu(renderer)) { drawn = true; break; }
+    if (!drawn) continue;
+    upgradeQueue.splice(i--, 1);
+    upgradesActive++;
+    void rec.upgrade().finally(() => {
+      upgradesActive--;
+      pumpUpgrades();
+    });
+  }
+}
+/** The game is playable: bring in the full-size copy of each texture once it has been drawn, two files at a time. */
+export function startTextureUpgrades() {
+  if (upgradesOpen) return;
+  upgradesOpen = true;
+  pumpUpgrades();
+  if (typeof window !== 'undefined') window.setInterval(pumpUpgrades, 1500);
+}
+
 function settle() {
   if (pendingLoads === 0 && inited) for (const f of idleWaiters.splice(0)) f();
 }
@@ -89,6 +118,11 @@ class Rec {
   first: ZbTexture | null = null;
   /** never drop the page copy (textures whose source is swapped in and out: the crowd's bodies) */
   keep = false;
+  /** one Source for every texture of the file, so three keeps one GL texture per sampling state */
+  source = new THREE.Source(null);
+  /** the variant on screen is the small one; the tier's own size follows once the game is playable */
+  preview = false;
+  private full: Variant | null = null;
   constructor(public url: string, public flipY: boolean) {
     this.entry = manifest[url] ?? null;
   }
@@ -103,6 +137,15 @@ class Rec {
       settle();
     };
     this.variant = enabled && this.entry ? this.entry.v[this.entry.t[TIER_INDEX[tier]]] : null;
+    // Preview first: the smallest copy is a fraction of the download, and enough to start with.
+    if (this.variant && previewFirst) {
+      const small = this.entry!.v.reduce((a, b) => (b[0] * b[1] < a[0] * a[1] ? b : a));
+      if (small[0] * small[1] < this.variant[0] * this.variant[1]) {
+        this.full = this.variant;
+        this.variant = small;
+        this.preview = true;
+      }
+    }
     if (!this.variant) {
       if (enabled && !this.entry && !/^data:|^blob:/.test(this.url)) {
         stats.fallbacks++;
@@ -119,6 +162,7 @@ class Rec {
         stats.gpuBytes += this.variant![4];
         for (const t of this.users) t.zbApply();
         done();
+        if (this.full) upgradeQueue.push(this), pumpUpgrades();
       },
       (err) => {
         console.warn(`[ktx] ${this.variant![2]} failed (${String(err).slice(0, 120)}): loading ${this.url} instead`);
@@ -147,17 +191,53 @@ class Rec {
   }
 
   private async fetchPayload() {
-    const tex = await loader!.loadAsync(this.variant![2]);
+    const v = this.variant!;
+    const tex = await loader!.loadAsync(v[2]);
+    if (v !== this.variant) return; // superseded by the full-size copy meanwhile
     const mipmaps = tex.mipmaps as THREE.CompressedTextureMipmap[];
+    if (this.payload) for (const m of this.payload.mipmaps) stats.pageBytesHeld -= (m.data as Uint8Array).byteLength;
     this.payload = { mipmaps, format: tex.format as THREE.CompressedPixelFormat, width: tex.image.width, height: tex.image.height };
     let n = 0;
     for (const m of mipmaps) n += (m.data as Uint8Array).byteLength;
     stats.pageBytesHeld += n;
   }
 
+  /** Swap the preview for the tier's own size (GL storage is immutable: each texture is re-made). */
+  async upgrade() {
+    const full = this.full;
+    if (!full || this.state !== 'ready') return;
+    this.full = null;
+    const small = this.variant!;
+    if (this.reloading) await this.reloading;
+    this.variant = full;
+    this.upgrading = true;
+    try {
+      await this.fetchPayload();
+      stats.fileBytes += full[3];
+      stats.gpuBytes += full[4] - small[4];
+      this.preview = false;
+      const d = this.source.data as Record<string, unknown>;
+      d.width = full[0];
+      d.height = full[1];
+      d.zbGpuBytes = full[4];
+      for (const t of this.users) {
+        if (t.source !== this.source) continue; // showing other pixels for now (peopleHd): it picks this up from recData
+        t.dispose();
+        t.zbKey = '';
+        t.zbHold = false;
+        t.zbApply();
+      }
+    } catch (e) {
+      this.variant = small;
+      console.warn('[ktx] full-size copy failed, keeping the preview', this.url, e);
+    }
+    this.upgrading = false;
+  }
+  upgrading = false;
+
   /** Every texture of this file is on the GPU: the compressed copy in the page can go. */
   releaseIfUploaded(r: THREE.WebGLRenderer) {
-    if (this.state !== 'ready' || !this.payload || this.keep || this.reloading || !this.users.size) return false;
+    if (this.state !== 'ready' || !this.payload || this.keep || this.reloading || this.upgrading || this.full || !this.users.size) return false;
     for (const t of this.users) if (!t.zbOnGpu(r)) return false;
     let n = 0;
     for (const m of this.payload.mipmaps) n += (m.data as Uint8Array).byteLength;
@@ -185,8 +265,7 @@ class Rec {
           t.zbHold = false;
           t.version++;
         }
-        const any = this.first ?? [...this.users][0];
-        if (any) any.source.needsUpdate = true;
+        this.source.needsUpdate = true;
       },
       (e) => {
         this.reloading = null;
@@ -214,13 +293,13 @@ export class ZbTexture extends THREE.Texture {
     this.zbRec = rec;
     rec.users.add(this);
     rec.first ??= this;
-    if (rec.first !== this) this.source = rec.first.source;
+    this.source = rec.source;
     if (!this.zbDisposeHooked) {
       this.zbDisposeHooked = true;
       // three frees the GL texture on dispose; if the texture is drawn again it uploads again
       this.addEventListener('dispose', () => {
         const r = this.zbRec;
-        if (r && r.state === 'ready' && !r.payload) {
+        if (r && r.state === 'ready' && !r.payload && !r.upgrading && this.source === r.source) {
           this.zbHold = true;
           this.version = 0;
           void r.reacquire();
@@ -244,11 +323,11 @@ export class ZbTexture extends THREE.Texture {
     this.premultiplyAlpha = false;
     this.unpackAlignment = 4;
     const v = rec.variant!;
-    if (!this.source.data) {
+    if (!rec.source.data) {
       const data: Record<string, unknown> = { width: v[0], height: v[1], zbKtx: true, zbGpuBytes: v[4] };
       const thumb = rec.entry?.p ? decodeThumb(rec.entry.p) : null;
       if (thumb) data.zbThumb = thumb;
-      this.source.data = data;
+      rec.source.data = data;
     }
     this.userData.zbGpuBytes = v[4];
     this.userData.zbKtx = v[2];
@@ -273,7 +352,8 @@ export class ZbTexture extends THREE.Texture {
 
   /** No KTX2 for this one: an ordinary image texture, exactly what TextureLoader makes. */
   zbApplyImage(image: HTMLImageElement) {
-    if (!this.source.data) this.source.data = image;
+    const rec = this.zbRec!;
+    if (!rec.source.data) rec.source.data = image;
     super.needsUpdate = true;
   }
 
@@ -359,10 +439,15 @@ export function initKtx(r: THREE.WebGLRenderer, t: TexTier) {
   enabled = !off && support.uastcTarget !== 'none' && support.etc1sTarget !== 'none';
   if (enabled) {
     loader = new KTX2Loader().setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(r);
+    // ETC1S files are ETC1 blocks already: where the GPU takes ETC2 they stay at 4 bits a pixel
+    // (three's own check misses the extension in Chrome on Metal and falls back to BC7 at 8).
+    const cfg = (loader as unknown as { workerConfig: { etc2Supported: boolean } }).workerConfig;
+    if (support.etc2 && !cfg.etc2Supported) cfg.etc2Supported = true;
+    previewFirst = tier !== 'low' && !/[?&]ktxpreview=0\b/.test(location.search);
   }
   console.info(`[ktx] ${enabled ? 'on' : off ? 'off (?ktx=0)' : 'off (no compressed texture formats)'}: tier ${tier}, UASTC -> ${support.uastcTarget}, ETC1S -> ${support.etc1sTarget}`);
   for (const rec of waiting.splice(0)) rec.start();
-  if (typeof window !== 'undefined') (window as unknown as { __zbKtx: unknown }).__zbKtx = { support, stats, records, enabled, tier };
+  if (typeof window !== 'undefined') (window as unknown as { __zbKtx: unknown }).__zbKtx = { support, stats, records, enabled, tier, config: (loader as unknown as { workerConfig?: unknown })?.workerConfig, pending: () => ({ loads: pendingLoads, upgrades: upgradeQueue.length + upgradesActive }) };
   settle();
 }
 
@@ -526,4 +611,79 @@ export function ktxGltfPlugin(glbUrl: string) {
       });
     },
   });
+}
+
+/** The current low (file) data of a texture that came from a KTX2 record, whatever it shows right now. */
+export function recData(t: THREE.Texture): TexData | null {
+  const rec = (t as ZbTexture).zbRec;
+  if (!rec || rec.state !== 'ready' || !rec.payload) return null;
+  return { source: rec.source, mipmaps: rec.payload.mipmaps, format: rec.payload.format, compressed: true, generateMipmaps: false };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Canvas atlases baked at build time (tools/textures/bake.mjs, docs/perf/TEXTURES.md)
+//
+// A static atlas the game paints on a canvas at start-up (shop signs, shopfronts...) can ship as a
+// KTX2 file instead: `npm run textures:bake` runs the game once, saves each named canvas and
+// encodes it. A bake belongs to one state of the source tree (__ZB_BAKE_KEY__, a hash of src/):
+// after any change to the code or data the game paints the canvas itself again, as before, until
+// the bake is re-run. So a stale bake can cost memory, never show the wrong picture.
+//
+//   const c = atlasCanvas('shop-signs', w, h);   // paint on it as usual
+//   const t = atlasTexture(c);                   // in place of new THREE.CanvasTexture(c)
+//
+// When a bake is used the canvas handed out is 1 x 1: the drawing code still runs (the layout it
+// computes stays in one place) but rasterises nothing. Not for canvases the code reads back
+// (getImageData), repaints later, or draws into other canvases.
+declare const __ZB_BAKE_KEY__: string | undefined;
+const BAKE_KEY = typeof __ZB_BAKE_KEY__ === 'string' ? __ZB_BAKE_KEY__ : 'dev';
+const BAKING = typeof location !== 'undefined' && /[?&]bake=1\b/.test(location.search);
+type BakeCanvas = HTMLCanvasElement & { zbAtlas?: string; zbBaked?: boolean };
+
+export function bakedUrl(name: string) {
+  return `/baked/${name}.png`;
+}
+function bakeAvailable(name: string) {
+  if (BAKING || !enabled) return false;
+  const e = manifest[bakedUrl(name)] as (Entry & { b?: string }) | undefined;
+  return !!e && e.b === BAKE_KEY;
+}
+
+export function atlasCanvas(name: string, w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas') as BakeCanvas;
+  c.zbAtlas = name;
+  if (bakeAvailable(name)) {
+    c.width = c.height = 1;
+    c.zbBaked = true;
+    return c;
+  }
+  c.width = w;
+  c.height = h;
+  if (BAKING) {
+    const w0 = window as unknown as { __zbBake?: Record<string, HTMLCanvasElement> };
+    (w0.__zbBake ??= {})[name] = c;
+  } else if (enabled && manifest[bakedUrl(name)]) {
+    console.warn(`[ktx] the bake of ${name} is for another build: painting it here (run "npm run textures:bake")`);
+  }
+  return c;
+}
+
+/** The texture of a canvas from atlasCanvas: its baked KTX2 copy, or the canvas itself. flipY as CanvasTexture. */
+export function atlasTexture(canvas: HTMLCanvasElement): THREE.Texture {
+  const c = canvas as BakeCanvas;
+  if (c.zbBaked && c.zbAtlas) return loadTexture(bakedUrl(c.zbAtlas));
+  const t = new THREE.CanvasTexture(canvas);
+  // kept for the bake script to read; otherwise as any canvas texture
+  if (BAKING) t.userData.zbBakeKeep = true;
+  return t;
+}
+
+/** True while the bake script is capturing: canvases must not be released or shrunk. */
+export function isBaking() {
+  return BAKING;
+}
+
+/** Where to fetch a GLB from: the copy without embedded images when their KTX2 copies will be used. */
+export function ktxGlbUrl(url: string) {
+  return enabled && KTX_GLB[url] ? KTX_GLB[url][0] : url;
 }

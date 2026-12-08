@@ -5,8 +5,8 @@
 //   npm run textures:check                # exit 1 if a shipped texture has no up-to-date KTX2
 //
 // Inputs   public/textures/**, public/models/rbhd/**, the images inside public/models/**/*.glb,
-//          and baked canvas atlases in tools/textures/baked/** (see bake.mjs).
-// Outputs  public/ktx/<same path>.<width>.<hash>.ktx2     committed; the hash covers the source
+//          Canvas atlases baked by bake.mjs (tools/textures/baked.json) are added to the manifest.
+// Outputs  public/ktx/<same path>.<width>.<hash>.ktx2     not in git: `npm run build` makes it, and it is its own cache. The hash covers the source
 //                                                         bytes, the size and the encoder settings,
 //                                                         so an unchanged texture is never re-encoded
 //          src/game/ktxManifest.ts                        what the game loads per tier (generated)
@@ -23,8 +23,10 @@ import { ruleFor, TIERS } from './rules.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const PUB = path.join(ROOT, 'public');
-const OUT = path.join(PUB, 'ktx');
-const BAKED = path.join(HERE, 'baked');
+// ZB_KTX_OUT=<dir>: encode into another folder and leave the manifest alone (timing a cold build)
+const TRIAL = !!process.env.ZB_KTX_OUT;
+const OUT = process.env.ZB_KTX_OUT || path.join(PUB, 'ktx');
+const BAKED = path.join(HERE, 'baked.json'); // canvas atlases baked by bake.mjs (files in public/baked)
 const MANIFEST = path.join(ROOT, 'src/game/ktxManifest.ts');
 const REPORT = path.join(ROOT, 'docs/perf/TEXTURES_REPORT.md');
 // bump to re-encode everything (encoder upgrade, or a change to how options are applied)
@@ -92,12 +94,65 @@ function glbImages(file) {
   return (json.images || []).map((im, index) => ({ index, slot: slotOf.get(index) || null, mime: im.mimeType })).filter((i) => i.slot && i.mime !== 'image/ktx2');
 }
 
+/**
+ * The GLB without its embedded images (the game loads their KTX2 copies instead, so the JPG, PNG
+ * and WebP bytes would be downloaded for nothing). Image entries stay, so indices do not move.
+ */
+function stripGlbImages(file) {
+  const { b, json, bin } = glbJson(file);
+  const binLen = b.readUInt32LE(bin - 8);
+  const data = b.subarray(bin, bin + binLen);
+  const drop = new Set((json.images || []).map((im) => im.bufferView).filter((v) => v !== undefined));
+  if (!drop.size) return null;
+  // every byte range of buffer 0 that something other than an image uses (meshopt keeps its own range)
+  const refs = [];
+  json.bufferViews.forEach((bv, i) => {
+    if (drop.has(i)) return;
+    const m = bv.extensions?.EXT_meshopt_compression;
+    if (m && (m.buffer ?? 0) === 0) refs.push(m);
+    if ((bv.buffer ?? 0) === 0 && !(m && json.buffers[0].extensions?.EXT_meshopt_compression?.fallback)) refs.push(bv);
+  });
+  const parts = [];
+  let at = 0;
+  const moved = new Map(); // old offset -> new offset
+  for (const r of [...refs].sort((x, y) => (x.byteOffset || 0) - (y.byteOffset || 0))) {
+    const o = r.byteOffset || 0;
+    if (!moved.has(o + ':' + r.byteLength)) {
+      const pad = (4 - (at % 4)) % 4;
+      if (pad) { parts.push(Buffer.alloc(pad)); at += pad; }
+      moved.set(o + ':' + r.byteLength, at);
+      parts.push(data.subarray(o, o + r.byteLength));
+      at += r.byteLength;
+    }
+  }
+  for (const r of refs) r.byteOffset = moved.get((r.byteOffset || 0) + ':' + r.byteLength);
+  // image views shrink to nothing; the image itself becomes an external reference nobody follows
+  for (const i of drop) { json.bufferViews[i].byteOffset = 0; json.bufferViews[i].byteLength = 0; }
+  for (const im of json.images) { delete im.bufferView; delete im.mimeType; im.uri = 'ktx2-only'; }
+  const pad = (4 - (at % 4)) % 4;
+  if (pad) parts.push(Buffer.alloc(pad));
+  const newBin = Buffer.concat(parts);
+  json.buffers[0].byteLength = newBin.length;
+  let j = Buffer.from(JSON.stringify(json), 'utf8');
+  if (j.length % 4) j = Buffer.concat([j, Buffer.alloc(4 - (j.length % 4), 0x20)]);
+  const head = Buffer.alloc(12);
+  head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + j.length + 8 + newBin.length, 8);
+  const jh = Buffer.alloc(8); jh.writeUInt32LE(j.length, 0); jh.writeUInt32LE(0x4e4f534a, 4);
+  const bh = Buffer.alloc(8); bh.writeUInt32LE(newBin.length, 0); bh.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([head, jh, j, bh, newBin]);
+}
+
 // ------------------------------------------------------------------------------------------ main
 if (isMainThread) await main();
 
 async function main() {
   const CHECK = process.argv.includes('--check');
   const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
+  // sharp is this folder's own dependency: fetch it on first use (a fresh clone, the deploy build)
+  if (!fs.existsSync(path.join(HERE, 'node_modules/sharp'))) {
+    console.log('textures: installing tools/textures dependencies');
+    (await import('node:child_process')).execSync('npm ci --no-audit --no-fund', { cwd: HERE, stdio: 'inherit' });
+  }
   const sharp = (await import('sharp')).default;
 
   const walk = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)])) : []);
@@ -112,14 +167,11 @@ async function main() {
     const webp = f.replace(/\.(jpg|png)$/, '.webp');
     sources.push({ url: '/' + path.relative(PUB, f).split(path.sep).join('/'), file: f, shipped: fs.statSync(webp !== f && set.has(webp) ? webp : f).size });
   }
+  const glbFiles = [];
   for (const f of walk(path.join(PUB, 'models')).filter((f) => f.endsWith('.glb'))) {
     const { json } = glbJson(f);
+    glbFiles.push(f);
     for (const im of glbImages(f)) sources.push({ url: '/' + path.relative(PUB, f).split(path.sep).join('/') + '#' + im.index, glb: f, index: im.index, slot: im.slot, shipped: json.bufferViews[json.images[im.index].bufferView].byteLength });
-  }
-  // baked canvas atlases: tools/textures/baked/<name>.png + <name>.json ({ url, kind, mode, ... })
-  for (const f of walk(BAKED).filter((f) => f.endsWith('.png'))) {
-    const meta = JSON.parse(fs.readFileSync(f.replace(/\.png$/, '.json'), 'utf8'));
-    sources.push({ url: meta.url, file: f, shipped: 0, baked: meta });
   }
   sources.sort((a, b) => (a.url < b.url ? -1 : 1));
 
@@ -130,7 +182,7 @@ async function main() {
   const rows = [];
   for (const s of sources) {
     if (ONLY && !s.url.includes(ONLY)) continue;
-    const rule = s.baked ? { scale: { high: 1, medium: 1, low: 0.5 }, floor: 512, flipY: false, ...s.baked.rule } : ruleFor(s.url, s.slot);
+    const rule = ruleFor(s.url, s.slot);
     if (!rule) continue;
     const input = s.glb ? glbImage(s.glb, s.index) : fs.readFileSync(s.file);
     const meta = await sharp(input, { limitInputPixels: false }).metadata();
@@ -203,8 +255,28 @@ async function main() {
     console.log(`textures: encoded in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
 
+  // -- GLBs without their images, for when every image has a KTX2 copy
+  const glbMap = {};
+  if (!ONLY) for (const f of glbFiles) {
+    const url = '/' + path.relative(PUB, f).split(path.sep).join('/');
+    const imgs = glbImages(f);
+    const { json } = glbJson(f);
+    if (!imgs.length || imgs.length !== (json.images || []).length || !imgs.every((im) => rows.some((r) => r.s.url === url + '#' + im.index))) continue;
+    const hash = crypto.createHash('sha1').update(fs.readFileSync(f)).update('strip/1').digest('hex').slice(0, 10);
+    const rel = url.replace(/^\//, '').replace(/\.glb$/, `.${hash}.glb`);
+    const out = path.join(OUT, rel);
+    wanted.add(out);
+    if (!fs.existsSync(out)) {
+      const stripped = stripGlbImages(f);
+      if (!stripped) continue;
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, stripped);
+    }
+    glbMap[url] = ['/ktx/' + rel, fs.statSync(out).size, fs.statSync(f).size];
+  }
+
   // -- stale outputs
-  if (!ONLY) for (const f of walk(OUT)) if (f.endsWith('.ktx2') && !wanted.has(f)) fs.unlinkSync(f);
+  if (!ONLY) for (const f of walk(OUT)) if (/\.(ktx2|glb)$/.test(f) && !wanted.has(f)) fs.unlinkSync(f);
 
   // -- manifest and report. PSNR and alpha are remembered across runs in the sidecar index.
   const INDEX = path.join(HERE, 'index.json');
@@ -229,10 +301,12 @@ async function main() {
     for (const v of vs) if (v.psnr !== undefined) acc.minPsnr = Math.min(acc.minPsnr, v.psnr);
     groups.set(g, acc);
   }
-  if (!ONLY) {
+  // baked canvas atlases are encoded by bake.mjs: listed as they are
+  if (fs.existsSync(BAKED)) Object.assign(manifest, JSON.parse(fs.readFileSync(BAKED, 'utf8')).entries);
+  if (!ONLY && !TRIAL) {
     fs.writeFileSync(INDEX, JSON.stringify(newIndex, null, 1) + '\n');
     const body = Object.entries(manifest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n');
-    fs.writeFileSync(MANIFEST, `// Generated by "npm run textures" (tools/textures/build.mjs). Do not edit.\n// url -> { k: colour|normal|data, m: uastc|etc1s, a: alpha, v: [width, height, file, file bytes, GPU bytes][], t: variant for [high, medium, low], p: 4x4 thumbnail }\nexport const KTX_MANIFEST: Record<string, unknown> = {\n${body}\n};\n`);
+    fs.writeFileSync(MANIFEST, `// Generated by "npm run textures" (tools/textures/build.mjs). Do not edit.\n// url -> { k: colour|normal|data, m: uastc|etc1s, a: alpha, v: [width, height, file, file bytes, GPU bytes][], t: variant for [high, medium, low], p: 4x4 thumbnail }\nexport const KTX_MANIFEST: Record<string, unknown> = {\n${body}\n};\n// GLB url -> [the same GLB without its images, its bytes, the original's bytes]\nexport const KTX_GLB: Record<string, [string, number, number]> = ${JSON.stringify(glbMap, null, 1)};\n`);
   }
   const MB = (n) => (n / 1048576).toFixed(1);
   const lines = [
@@ -256,5 +330,5 @@ async function main() {
   lines.push(`| **All** | ${tot.n} | ${MB(tot.shipped)} MB | ${tot.disk.map((d) => MB(d) + ' MB').join(' | ')} | ${MB(tot.gpuBefore)} MB | ${tot.gpu.map((d) => MB(d) + ' MB').join(' | ')} | |`);
   lines.push('', 'Not every texture is loaded in one session (the 2048 px people maps stream onto the three nearest', 'bodies, interiors load at the door), so the totals are an upper bound for both columns.', '');
   console.log(lines.slice(8).join('\n'));
-  if (!ONLY) fs.writeFileSync(REPORT, lines.join('\n'));
+  if (!ONLY && !TRIAL) fs.writeFileSync(REPORT, lines.join('\n'));
 }

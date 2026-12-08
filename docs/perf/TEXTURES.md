@@ -1,0 +1,126 @@
+# Textures
+
+How textures get to the GPU, and what to do when you add one. Budgets are in
+[BUDGETS.md](BUDGETS.md); the numbers for the current files are in
+[TEXTURES_REPORT.md](TEXTURES_REPORT.md) (generated).
+
+## The short version
+
+- Put the source image (JPG, PNG or WebP) in `public/textures` or inside a GLB in `public/models`,
+  as before, and load it with `loadTexture(url)` from `src/game/ktx.ts`
+  (not `new THREE.TextureLoader()`).
+- Run `npm run build`. It converts new or changed textures to KTX2 first (`npm run textures` does
+  only that step). Commit the source image and the updated `src/game/ktxManifest.ts`,
+  `tools/textures/index.json` and `docs/perf/TEXTURES_REPORT.md`. The `.ktx2` files in `public/ktx`
+  are not in git: every build regenerates what is missing.
+- If the texture needs a mode other than the default, add a rule to `tools/textures/rules.mjs`.
+- Check your system's row in the report against its allowance below.
+
+A texture with no KTX2 copy still works: the game loads the original and logs
+`[ktx] no KTX2 copy of ...`. `npm run textures:check` exits 1 if anything is missing or stale.
+
+## What happens
+
+`tools/textures/build.mjs` reads every image under `public/textures` and `public/models/rbhd`, and
+every image inside the GLBs under `public/models`, and writes Basis Universal KTX2 files to
+`public/ktx/<path>.<width>.<hash>.ktx2`. The hash covers the source bytes, the size and the encoder
+settings, so the folder is its own cache: an unchanged texture is never encoded twice. Files no rule
+asks for any more are deleted.
+
+The encoder is Basis Universal 1.60 compiled to WebAssembly, vendored in `tools/textures/vendor`
+(Apache-2.0). `sharp` decodes and resizes; it is a dependency of `tools/textures` only and is
+installed on first use.
+
+At run time `src/game/ktx.ts` loads the file for the current quality tier with three's KTX2Loader
+(transcoder served from `public/basis`, copied from three r172: copy it again when three is
+upgraded). The texture stays compressed on the GPU:
+
+| File mode | Apple GPUs, phones (ASTC and ETC2) | Desktop GPUs (BC7 only) | Neither |
+|---|---|---|---|
+| UASTC | ASTC 4x4, 8 bits a pixel | BC7, 8 | the original image, RGBA8, 32 |
+| ETC1S, no alpha | ETC2 RGB, 4 | BC7, 8 | as above |
+| ETC1S with alpha | ETC2 RGBA, 8 | BC7, 8 | as above |
+
+A full mip chain comes from the file and adds a third. `window.__zbKtx` shows what the GPU supports
+and what has been loaded. `?ktx=0` turns the whole thing off for comparisons.
+
+On medium and high each texture first loads its smallest copy (the low tier's file), so the game is
+playable after a fraction of the download; the tier's own size follows in the background, two files
+at a time, once the game is up (`?ktxpreview=0` loads the full size straight away). Once every
+texture using a file is on the GPU, the page's compressed copy is dropped; if it is needed again
+(a clone with different wrapping, a disposed texture reused) it is fetched again from the browser
+cache.
+
+## Modes (`tools/textures/rules.mjs`)
+
+The first rule whose `test` matches the texture's URL wins. For an image inside a GLB the URL is
+`/models/x.glb#<image index>` and `slot` says how the model uses it.
+
+| Kind of map | Mode | Why |
+|---|---|---|
+| Normal maps | UASTC, RDO 2, linear, mips renormalised | ETC1S turns fine normals into blocks |
+| Faces (close-up head colour), hair cards, leaf atlases, sky | UASTC, sRGB | skin gradients, alpha edges and smooth sky band in ETC1S |
+| Tiling colour maps (stone, plaster, timber, grass), clothes | ETC1S quality 255, sRGB | about the size of the JPG it replaces |
+| Roughness and other masks | ETC1S quality 200, linear | low frequency |
+| Anything no rule names | UASTC, RDO 1, sRGB | safe default: keeps text and edges |
+
+Options: `kind` (`color` = sRGB, `normal`, `data` = linear), `mode`, `rdo` (UASTC: higher is
+smaller and lossier), `quality` (ETC1S, 1 to 255), `wrap` (the texture tiles), `flipY: false` for
+images used in glTF orientation, `mips: false`, `scale` per tier and `floor`.
+
+UASTC files are three to five times the size of the JPG they replace; ETC1S files are about the
+same. Use UASTC only where a 100% crop shows ETC1S is not clean.
+
+## Sizes per tier
+
+| Tier | File textures | Canvas textures |
+|---|---|---|
+| high | full size | full size |
+| medium | full size (medium must look like high) | full size |
+| low | half width and height, not below the rule's `floor` (256 px for most, 512 for leaf atlases and people's close-up maps, 1024 for the sky) | big static atlases at half size (`halveStaticTexturesForLowTier`) |
+
+The tier is fixed when the page loads: a texture loaded at one tier's size keeps it if auto mode
+changes tier later.
+
+## Canvas textures
+
+Textures painted on a canvas at run time cannot be KTX2 files as they stand. Rules:
+
+- Size the canvas to what is seen on screen, and share one atlas rather than one canvas per object.
+- Release the canvas after upload (`releaseAfterUpload`, or leave it to the engine's sweep of static
+  city textures).
+- A large static atlas can be **baked**: create it with `atlasCanvas(name, w, h)` and turn it into a
+  texture with `atlasTexture(canvas)` (both in `ktx.ts`). `npm run textures:bake` then runs the
+  built game once in headless Chrome, saves each named canvas and encodes it to
+  `public/baked/<name>.<width>.<hash>.ktx2`, listed in `tools/textures/baked.json`. When a bake
+  exists for the running build, `atlasCanvas` hands out a 1 x 1 canvas (the drawing code runs, so
+  UV layout stays where it is, but nothing is rasterised) and `atlasTexture` returns the KTX2
+  texture.
+- A bake belongs to one exact state of `src/` (a hash of the tree, `tools/textures/bakekey.mjs`).
+  After any change to code or data the game paints its own canvases again until the bake is re-run:
+  a stale bake costs memory but can never show an old picture. Order on merge:
+  `npm run build && npm run textures:bake && npm run build`.
+- Do not bake a canvas whose layout depends on `measureText` (the bake is painted with the baking
+  machine's fonts, the layout would be computed with the player's), one that is read back with
+  `getImageData`, repainted, or drawn into another canvas.
+- Bake on a Mac: the atlases are painted with the fonts the game's look was designed with (PingFang,
+  Songti, Kaiti). The bake cannot run in the deploy build, so `public/baked` and `baked.json` are
+  committed.
+
+## Checking your numbers
+
+- `docs/perf/TEXTURES_REPORT.md`: per group, download size and GPU size before and after, per tier.
+- In the game: `window.__zbKtx.stats`, and `memprof.mjs` (see BUDGETS.md) for textures by owner. A
+  compressed texture's GPU size is on `texture.source.data.zbGpuBytes`.
+
+Per-system texture allowances (GPU memory, from BUDGETS.md; with KTX2 the same allowance holds about
+four times the texels):
+
+| System | Medium | Low | High |
+|---|---|---|---|
+| Facades and shophouses (incl. awnings, signs) | 300 MB | half | 1.5x |
+| Landmarks (temples, civic, sculpted) | 220 MB | half | 1.5x |
+| People (all bodies) | 200 MB | 100 MB | 1.5x |
+| Interiors (only while inside or at the door) | 120 MB | 60 MB | 1.5x |
+| Props, vehicles and greenery | 150 MB | half | 1.5x |
+| Paving and ground | 60 MB | 30 MB | 1.5x |
