@@ -320,8 +320,20 @@ try {
   });
   await sleep(500);
   const a1 = await audioCalls();
+  await ev(() => {
+    window.__gap = 0;
+    let last = performance.now();
+    const tick = (t) => {
+      window.__gap = Math.max(window.__gap, t - last);
+      last = t;
+      if (window.__gapOn) requestAnimationFrame(tick);
+    };
+    window.__gapOn = true;
+    requestAnimationFrame(tick);
+  });
   await page.keyboard.press('KeyZ');
   await sleep(1800);
+  console.log('  longest frame gap while the class set up (headless, info only):', Math.round(await ev(() => { window.__gapOn = false; return window.__gap; })), 'ms');
   await shot('class-arrive');
   const cs0 = await ev(() => ({ st: window.__class.state(), props: window.__class.props() }));
   ok(cs0.st.phase === 'arriving' || cs0.st.phase === 'class', `Z summons a class (${cs0.st.phase}, ${cs0.st.cls})`);

@@ -145,11 +145,12 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
     const turn = (f: THREE.Vector3, a: number) => new THREE.Vector3(f.x * Math.cos(a) + f.z * Math.sin(a), 0, -f.x * Math.sin(a) + f.z * Math.cos(a));
     const yaws = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI];
+    await e.learnPrepareSight(P0.x, P0.z);
     // the 3D checks cost a little: spread the search over frames so the game never hitches
     let slice = performance.now();
     let longest = 0;
     const done = <T,>(v: T) => {
-      (window as unknown as { __classSliceMs?: number }).__classSliceMs = Math.round(Math.max(longest, performance.now() - slice));
+      (window as unknown as { __classSliceMs?: number }).__classSliceMs = Math.round(Math.max(longest, performance.now() - slice, e.learnSliceMs));
       return v;
     };
     for (const r of [0, 2, 4, 6, 8, 11, 14, 18, 22]) {

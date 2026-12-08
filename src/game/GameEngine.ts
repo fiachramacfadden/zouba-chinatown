@@ -6132,19 +6132,27 @@ export class GameEngine {
    * no player, no sky, nothing see-through (soft shadows, glass), no skinned or animated meshes.
    */
   private learnRayCache: { at: number; x: number; z: number; list: THREE.Object3D[] } | null = null;
-  private learnRayTargets(x: number, z: number) {
-    const now = performance.now();
-    const c = this.learnRayCache;
-    // sight lines are a few metres long: meshes within 45 m of a centre serve every query within 30 m
-    if (c && now - c.at < 3000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
+  /**
+   * Collect the meshes near x,z (explicit stack). With `budgetMs`, yields a frame whenever a slice
+   * runs over budget so a big scene never stalls the game; without it, runs in one go.
+   */
+  private async learnCollectRayTargets(x: number, z: number, budgetMs = Infinity) {
     const skip = new Set<THREE.Object3D>([this.playerRoot, this.skyDome.mesh]);
     for (const p of this.people) skip.add(p.obj);
     for (const st of this.strollers) skip.add(st.group);
     const list: THREE.Object3D[] = [];
     const sph = new THREE.Sphere();
-    const walk = (o: THREE.Object3D) => {
-      if (!o.visible || skip.has(o) || o.name === 'class-set') return;
-      if ((o as THREE.SkinnedMesh).isSkinnedMesh) return;
+    const stack: THREE.Object3D[] = [this.scene];
+    let slice = performance.now();
+    while (stack.length) {
+      if (budgetMs !== Infinity && performance.now() - slice > budgetMs) {
+        this.learnSliceMs = Math.max(this.learnSliceMs, performance.now() - slice);
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+        slice = performance.now();
+      }
+      const o = stack.pop()!;
+      if (!o.visible || skip.has(o) || o.name === 'class-set') continue;
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) continue;
       const m = o as THREE.Mesh;
       if (m.isMesh && m.geometry) {
         const mats = Array.isArray(m.material) ? m.material : [m.material];
@@ -6157,11 +6165,27 @@ export class GameEngine {
           }
         }
       }
-      for (const ch of o.children) walk(ch);
-    };
-    walk(this.scene);
-    this.learnRayCache = { at: now, x, z, list };
+      for (const ch of o.children) stack.push(ch);
+    }
+    this.learnRayCache = { at: performance.now(), x, z, list };
     return list;
+  }
+  /** Longest uninterrupted slice of the last warm-up, in ms (for the class's no-hitch test). */
+  public learnSliceMs = 0;
+  /** Warm the sight-check mesh list over several frames (call before a burst of sight checks). */
+  public async learnPrepareSight(x: number, z: number) {
+    this.learnSliceMs = 0;
+    const t = performance.now();
+    await this.learnCollectRayTargets(x, z, 6);
+    if (this.learnSliceMs === 0) this.learnSliceMs = performance.now() - t;
+  }
+  private learnRayTargets(x: number, z: number) {
+    const c = this.learnRayCache;
+    // sight lines are a few metres long: meshes within 45 m of a centre serve every query within 30 m
+    if (c && performance.now() - c.at < 8000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
+    // not warmed: collect in one go (the async function runs synchronously with no budget)
+    void this.learnCollectRayTargets(x, z);
+    return this.learnRayCache!.list;
   }
   private learnRay = new THREE.Raycaster();
   /** True when nothing solid stands on the line from a to b (the last `endPad` metres are not tested). */
