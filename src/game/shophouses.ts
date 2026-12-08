@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clutterLayer } from './props/clutter';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
 import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
@@ -112,6 +113,9 @@ class Bucket {
   nor: number[] = [];
   uv: number[] = [];
   col: number[] = [];
+  /** Five-foot-way clutter id of each vertex (props/clutter.ts; -1 = fixed geometry). */
+  items: number[] = [];
+  item = -1;
   private c: [number, number, number] = [1, 1, 1];
   setColor(c: THREE.Color | string) {
     const cc = typeof c === 'string' ? new THREE.Color(c) : c;
@@ -123,6 +127,12 @@ class Bucket {
     this.nor.push(n[0], n[1], n[2]);
     this.uv.push(u, v);
     this.col.push(this.c[0], this.c[1], this.c[2]);
+    // tags are only kept once a bucket has some clutter (others stay untagged: no per-vertex cost)
+    if (this.item >= 0 || this.items.length) {
+      const nv = this.pos.length / 3;
+      while (this.items.length < nv - 1) this.items.push(-1);
+      this.items.push(this.item);
+    }
   }
   /** Quad p0..p3 (in order around the face). Winding is fixed so the face looks along n. */
   quad(p: V3[], n: V3, uv: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]]) {
@@ -215,7 +225,7 @@ class Bucket {
    * Same triangles, split into square ground cells (by triangle centroid) so each chunk has a tight
    * bounding sphere: the renderer then frustum-culls them for the camera and the sun's shadow map.
    */
-  buildChunks(withColor: boolean, cell: number): { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number }[] {
+  buildChunks(withColor: boolean, cell: number): { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number; items?: Int32Array }[] {
     const P = this.pos;
     const nTri = P.length / 9;
     if (!nTri) return [];
@@ -228,10 +238,12 @@ class Bucket {
       if (!l) cells.set(k, (l = []));
       l.push(t);
     }
-    const out: { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+    const out: { geo: THREE.BufferGeometry; minX: number; maxX: number; minZ: number; maxZ: number; items?: Int32Array }[] = [];
+    const tagged = this.items.some((i) => i >= 0);
     for (const tris of cells.values()) {
       const n = tris.length * 3;
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+      const its = tagged ? new Int32Array(n) : undefined;
       const col = withColor ? new Float32Array(n * 3) : null;
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       let v = 0;
@@ -245,6 +257,7 @@ class Bucket {
           }
           uv[v * 2] = this.uv[src * 2];
           uv[v * 2 + 1] = this.uv[src * 2 + 1];
+          if (its) its[v] = this.items[src] ?? -1;
           const x = pos[v * 3], z = pos[v * 3 + 2];
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
@@ -258,7 +271,7 @@ class Bucket {
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.computeBoundingSphere();
-      out.push({ geo: g, minX, maxX, minZ, maxZ });
+      out.push({ geo: g, minX, maxX, minZ, maxZ, items: its && its.some((i) => i >= 0) ? its : undefined });
     }
     return out;
   }
@@ -615,6 +628,12 @@ export async function buildShophouseLayer(
   const floorB = [new Bucket(), new Bucket(), new Bucket(), new Bucket()];
   const plasterB = new Bucket(); // vertex coloured: columns, beams, ceilings, side walls, ledges, parapets
   const propB = new Bucket(); // vertex coloured furniture, pots, AC units
+  /** Five-foot-way clutter the car can knock over (props/clutter.ts): tag the triangles built until the next call. */
+  const tagItem = (x?: number, z?: number, r = 0.4, keep = 0.96, color = 0x777777) => {
+    const id = x === undefined || z === undefined ? -1 : clutterLayer.register(x, z, r, keep, color);
+    propB.item = id;
+    goodsB.item = id;
+  };
   const acB = new Bucket(); // AC units on upper floors: same material as props, but never distance-hidden
   const lanternB = new Bucket(); // emissive lanterns
   const detailB = new Bucket(); // plaster friezes + vertical signboards (details atlas)
@@ -1190,7 +1209,9 @@ export async function buildShophouseLayer(
             // A-frame menu board out by the column line
             const s = s1 - COL - 0.5;
             const [mx2, mz2] = P(s, 0.6);
+            tagItem(mx2, mz2, 0.35, 0.97, 0x6b5a44);
             goodsCard(mx2, mz2, e.rx, e.rz, gw, gh, kind);
+            tagItem();
             continue;
           }
           const reps = kind === 0 || kind === 1 ? Math.min(2, Math.floor((c1 - c0 - 1.6) / gw)) : 1;
@@ -1199,9 +1220,11 @@ export async function buildShophouseLayer(
             if (s - gw / 2 < c0) break;
             const depth = D - 0.32 - (kind === 2 || kind === 3 ? 0.2 : 0);
             const [x2, z2] = P(s, depth);
+            tagItem(x2, z2, Math.min(0.75, gw / 2), kind === 2 || kind === 3 ? 0.93 : 0.95, kind === 2 || kind === 3 ? 0x8a6a3c : 0x55585c);
             if (kind === 0 || kind === 1 || kind === 4) garmentRack(x2, z2, e.rx, e.rz, e.nx, e.nz, gw, gh, kind, useed + g * 3 + r);
             else if (kind === 2 || kind === 3) produceStand(x2, z2, e.rx, e.rz, gw, kind, useed + g * 5 + r);
             else goodsCard(x2, z2, e.rx, e.rz, gw, gh, kind);
+            tagItem();
             gs = s + gw / 2 + 0.15;
           }
           // keep the door free
@@ -1213,14 +1236,18 @@ export async function buildShophouseLayer(
           for (let t = 0; t < nt; t++) {
             const s = s0 + (w * (t + 1)) / (nt + 1);
             const [tx, tz] = P(s, 0.95);
+            tagItem(tx, tz, 0.75, 0.94, 0xe8d9b5);
             table(tx, tz, useed + t, hash(useed + t * 3) < 0.5);
+            tagItem();
           }
           if (e.pedestrian) {
             // more tables out on the street
             for (let t = 0; t < nt; t++) {
               const s = s0 + (w * (t + 1)) / (nt + 1);
               const [tx, tz] = P(s, -1.6);
+              tagItem(tx, tz, 0.75, 0.94, 0xecebe6);
               table(tx, tz, useed + t + 9, true);
+              tagItem();
             }
           }
         }
@@ -1228,7 +1255,11 @@ export async function buildShophouseLayer(
         if (hash(useed * 5.3) < 0.5) {
           const s = hash(useed * 1.9) < 0.5 ? s0 + COL / 2 + 0.35 : s1 - COL / 2 - 0.35;
           const [px2, pz2] = P(s, 0.4);
+          // strap-leaved pots are all baked triangles and can be knocked over (leafy shrubs are separate clumps)
+          const strap = hash(useed * 3 * 5.9) < 0.55;
+          if (strap) tagItem(px2, pz2, 0.3, 0.97, 0xa8542f);
           potPlant(px2, FLOOR_Y, pz2, 0.8 + hash(useed * 4.4) * 0.6, useed * 3);
+          tagItem();
         }
         // letterbox and house-number plate by the door
         if (c1 - c0 > 1.6) {
@@ -1260,12 +1291,16 @@ export async function buildShophouseLayer(
         if (hash(useed * 12.3) < 0.1) {
           const bs = hash(useed * 4.9) < 0.5 ? s0 + COL / 2 + 1.0 : s1 - COL / 2 - 1.0;
           const [bx2, bz2] = P(bs, 0.62);
+          tagItem(bx2, bz2, 0.55, 0.96, 0x2b2d30);
           bicycle(bx2, bz2, e.rx, e.rz, ['#2b2d30', '#1f2a3a', '#5b6064', '#33403a', '#6e2a26', '#c9c6be'][Math.floor(hash(useed * 3.3) * 6)]);
+          tagItem();
         }
         // a stool and a crate by the door of older shops
         if (!entry.tables && hash(useed * 8.8) < 0.3) {
           const [sx2, sz2] = P(sIn(c1 - 0.6), D - 0.45);
+          tagItem(sx2, sz2, 0.22, 0.99, 0xd62828);
           stool(sx2, sz2, ['#d62828', '#1d4ed8', '#16a34a'][Math.floor(hash(useed) * 3)]);
+          tagItem();
         }
       }
 
@@ -2242,9 +2277,10 @@ export async function buildShophouseLayer(
     // Light buckets stay one mesh (one draw call); only the heavy ones are chunked.
     const chunks = cell
       ? bucket.buildChunks(withColor, cell)
-      : [bucket.build(withColor)].filter((g): g is THREE.BufferGeometry => !!g).map((geo) => ({ geo, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity }));
+      : [bucket.build(withColor)].filter((g): g is THREE.BufferGeometry => !!g).map((geo) => ({ geo, minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity, items: bucket.items.some((i) => i >= 0) ? Int32Array.from({ length: bucket.pos.length / 3 }, (_, i) => bucket.items[i] ?? -1) : undefined }));
     for (const c of chunks) {
       const m = new THREE.Mesh(c.geo, mat);
+      if (c.items) clutterLayer.attach(m, c.items);
       m.name = name;
       m.castShadow = shadow;
       m.receiveShadow = true;
