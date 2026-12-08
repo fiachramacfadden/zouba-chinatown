@@ -5,6 +5,8 @@ import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAX
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
 import { LearnUiRoot } from './ui/LearnUiRoot';
+import { learnUi } from './ui/learnUi';
+import { ClassLayer } from './components/lessons/ClassLayer';
 import { approachPoint, nearestPersonGap } from './game/approach';
 import { ViceHud } from './components/ViceHud';
 import { BadgesPanel } from './components/BadgesPanel';
@@ -892,6 +894,8 @@ export default function App() {
     }
     if (busy()) return;
     if (spot.id === TEACHER.spot) {
+      // during her class on Z, E at her is not a second lesson
+      if (learnUi.claimed('class')) return;
       // 黄老师: a lesson about what you are doing (in person), or a word if one is under way.
       const r = lessons.act ? 'busy' : lessons.startNow();
       if (r === 'busy') showSubtitle(`${TEACHER.cn}: "Finish what you are doing first. I will wait."`, lessons.act ? `${lessons.act.cn} · ${lessons.act.title}` : undefined);
@@ -2741,6 +2745,7 @@ export default function App() {
       <LearnUiRoot engine={engineRef.current} />
       <BadgesPanel />
       <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
+      <ClassLayer engine={engineRef.current} tel={() => telRef.current} blocked={quiz ? 'quiz' : activeInteraction ? 'talking' : phoneOpen ? 'phone' : lessonOpen ? 'lesson card' : missions.modal || missions.active ? 'mission' : orders.modal ? 'order' : lessons.view ? `lesson ${lessons.view.s.step}` : false} />
       <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <RadioLayer suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal || lessons.modal)} />

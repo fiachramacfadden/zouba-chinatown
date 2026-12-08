@@ -12,6 +12,7 @@ import { ERRANDS, ERRAND_BY_ID } from './errands';
 import { lessonStore } from './store';
 import { TEACHER, TEACHER_SAYS } from './teacher';
 import { TOUR, TOUR_END } from './tour';
+import { learnUi } from '../ui/learnUi';
 import { REVIEW_MOMENTS, type ReviewMoment } from './review';
 import type { Ask, Ctx, ErrandDef, LessonDef, Line, Place, Pt, Task, TourStop } from './types';
 
@@ -357,6 +358,8 @@ export class LessonRunner {
   startLesson(id: string, opts: { force?: boolean } = {}): true | string {
     const def = LESSON_BY_ID[id];
     if (!def || !this.host) return 'no such lesson';
+    // her one-minute class on Z is under way: the full lesson waits until it is over
+    if (learnUi.claimed('class') && !opts.force) return 'class';
     if (this.act && !opts.force) return 'busy';
     if (this.act) this.quit();
     if (this.host.tel().isDriving && id !== 'first-steps') {
@@ -649,7 +652,7 @@ export class LessonRunner {
    */
   tick(now: number, missionIds: string[]) {
     const h = this.host;
-    if (!h || this.act || h.busy() || h.missionRunning()) return;
+    if (!h || this.act || h.busy() || h.missionRunning() || learnUi.claimed('class')) return;
     const t = h.tel();
     if (t.isDriving) return;
     // A lesson asked for while driving starts once you are out of the car.

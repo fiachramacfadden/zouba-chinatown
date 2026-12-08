@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Volume2 } from 'lucide-react';
 import type { GameEngine, HudTelemetry } from '../../game/GameEngine';
 import { listen } from '../../services/geminiClient';
+import { learnUi, learnUiStore } from '../../ui/learnUi';
 import { CHARS } from '../../learn/chars';
 import { LEX } from '../../learn/lexicon';
 import { hanOf, syllables, TONE_COLOR } from '../../learn/pinyin';
@@ -456,7 +457,10 @@ interface Props {
   missionIds: () => string[];
 }
 
-export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zouKnown, missionIds }) => {
+export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn, ready, zouKnown, missionIds }) => {
+  // the teacher's class on Z owns the screen: her other cards and ambient moments wait
+  const classUp = useSyncExternalStore(learnUiStore.subscribe, () => learnUi.claimed('class'));
+  const blocked = blockedIn || classUp;
   useLessons();
   useStore();
   const v = lessons.view;

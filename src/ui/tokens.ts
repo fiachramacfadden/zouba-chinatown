@@ -4,7 +4,7 @@
 
 export const T = {
   acc: '#F2B33D',
-  ink: 'rgba(14,14,16,0.80)',
+  ink: 'rgba(14,14,16,0.86)',
   panel: 'rgba(14,14,16,0.90)',
   w: '#ffffff',
   g1: 'rgba(255,255,255,0.78)',
@@ -37,11 +37,11 @@ export const UI_CSS = `
 .zb-key { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: ${T.r.key}px;
   background: rgba(255,255,255,0.92); color: #111; font: 700 ${T.size.key}px ${T.ui}; line-height: 1; text-shadow: none; }
 .zb-key.zb-key-dim { background: rgba(255,255,255,0.18); color: #fff; }
-.zb-card { position: relative; background: ${T.ink}; border-radius: ${T.r.card}px; box-shadow: ${T.cardShadow}; padding: 16px 20px 14px; text-align: center; }
+.zb-card { position: relative; background: ${T.ink}; -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); border-radius: ${T.r.card}px; box-shadow: ${T.cardShadow}; padding: 16px 20px 14px; text-align: center; }
 .zb-card.zb-ptr::after { content: ''; position: absolute; left: var(--ptr-x, 50%); bottom: -7px; transform: translateX(-50%) rotate(45deg);
   width: 14px; height: 14px; background: ${T.ink}; border-radius: 2px; }
 .zb-card.zb-ptr-up::after { bottom: auto; top: -7px; }
-.zb-glyph { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid ${T.acc}; display: grid; place-items: center; background: rgba(0,0,0,0.25); }
+.zb-glyph { width: 20px; height: 20px; border-radius: 50%; border: 2px solid ${T.acc}; display: grid; place-items: center; background: rgba(0,0,0,0.45); box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
 .zb-glyph > i { width: 6px; height: 6px; border-radius: 50%; background: ${T.acc}; display: block; }
 .zb-u { border-bottom: 2px solid ${T.acc}; padding-bottom: 1px; }
 .zb-u-thin { border-bottom: 1px solid rgba(242,179,61,0.7); padding-bottom: 1px; }

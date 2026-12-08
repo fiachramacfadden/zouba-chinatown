@@ -313,6 +313,62 @@ try {
     ok(r2.hz && r2.early === r2.box0 && r2.after === r2.box0 + 1, `a used word is reviewed only when due (box ${r2.box0} -> early ${r2.early} -> due ${r2.after})`);
   } else ok(false, 'no taught word to recycle');
 
+  // ---- (c) the teacher on Z: desk and board appear, she walks over, a 2-3 item class, then she leaves
+  await ev(() => {
+    window.__learn.close?.();
+    window.__class.resetIntro();
+  });
+  await sleep(500);
+  const a1 = await audioCalls();
+  await page.keyboard.press('KeyZ');
+  await sleep(1800);
+  await shot('class-arrive');
+  const cs0 = await ev(() => ({ st: window.__class.state(), props: window.__class.props() }));
+  ok(cs0.st.phase === 'arriving' || cs0.st.phase === 'class', `Z summons a class (${cs0.st.phase}, ${cs0.st.cls})`);
+  ok(cs0.props && cs0.props.desk && cs0.props.board, 'a desk and a whiteboard appear');
+  ok(cs0.st.items.length >= 1 && cs0.st.items.length <= 3, `the class has 1-3 items (${cs0.st.items.join(', ')})`);
+  await until(() => window.__class.state().phase === 'class', 20000, 'her to arrive');
+  await sleep(600);
+  const intro = await ev(() => document.getElementById('zb-subtitle')?.innerText ?? '');
+  await shot('class-intro');
+  ok(/I'm your teacher/.test(intro), `first class opens with her one-time intro (${intro.slice(0, 50)})`);
+  const tgap = await ev(() => {
+    const z = window.__zb;
+    const i = z.learnPersonIndex('npc-teacher-ng');
+    const p = z.learnPersonPos(i);
+    const pl = z.learnWorld().player;
+    return Math.hypot(p.x - pl.x, p.z - pl.z);
+  });
+  ok(tgap > 0.9, `she stands clear of the player (${tgap.toFixed(2)} m)`);
+  let sawBoard = false;
+  let sawCheck = false;
+  let sawLeave = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 60000) {
+    const st = await ev(() => ({ ui: window.__ui.state(), cls: window.__class.state() }));
+    if (st.cls.phase === 'idle') break;
+    if (st.cls.phase === 'leaving' && !sawLeave) {
+      sawLeave = true;
+      await shot('class-leave');
+    }
+    if (st.ui.card && !sawBoard) {
+      sawBoard = true;
+      await shot('class-board');
+    }
+    if (st.ui.choice) {
+      if (!sawCheck) await shot('class-check');
+      sawCheck = true;
+      await page.keyboard.press('Digit1');
+    } else if (st.ui.card || st.ui.sub) await page.keyboard.press('Enter');
+    await sleep(400);
+  }
+  ok(sawBoard, 'each item is taught on a word card at the board');
+  ok(sawCheck, 'each item is checked once');
+  await until(() => window.__class.state().phase === 'idle', 15000, 'the class to end');
+  ok(!(await ev(() => window.__class.props())), 'the set folds away after class');
+  await shot('class-after');
+  ok((await audioCalls()) === a1, 'no audio during the class unless asked');
+
   // ---- meeting spots: the story never starts with someone standing inside the player
   for (const n of [1, 4]) {
     await ev((k) => window.__prog.story(k), n);

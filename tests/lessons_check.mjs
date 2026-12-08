@@ -8,7 +8,8 @@
 // Optional env: HEADLESS=0 to watch, OUT=dir for screenshots (default tests/out).
 // Covers: the teacher's opening (走 taught once, no head card, no "didn't hear you"), the teacher
 // lesson flow (pre-teach → task in the world → debrief with your exchange replayed), a tour stop,
-// an errand by text, a context review moment, and no word labels while driving.
+// an errand by text, a context review moment, no word labels while driving, and classes on Z
+// (desk and board, 2-3 items, rotating check formats).
 // Uses the debug hooks on window.__prog (lessons, labels, tp, tpXZ, taxi, unlock).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -204,6 +205,57 @@ ok(labelled === 0, `driving: no word labels while driving, even holding Q (${lab
 const ui = await ev(() => window.__prog.lessons.onScreen());
 ok(!ui.includes('quick-check') && !ui.includes('lesson-sheet'), `driving: no review or cheat sheet popups (${ui.join(',')})`);
 await ev(() => window.__prog.labels.look(false));
+
+// ---------------------------------------------------------------- classes on Z (on foot)
+await ev(() => window.__zb.exitVehicle(true));
+await sleep(1500);
+/** Take one class, answering right; returns the check prompts and how many items it had. */
+async function takeClass(id) {
+  // classes wait for anything else on screen (a lesson card, a quiz, a mission): clear it first
+  await ev(() => window.__prog.lessons.quit?.());
+  await sleep(500);
+  const started = ev((cid) => window.__class.start(cid), id);
+  await sleep(300);
+  const ph = await ev(() => window.__class.state().phase);
+  if (ph === 'idle') console.log(`    class ${id} did not start: ${await started}`);
+  await until(() => window.__class.state().phase === 'class', 20000, `class ${id}: teacher arrives`);
+  const items = (await ev(() => window.__class.state().items)).length;
+  const props = await ev(() => window.__class.props());
+  const prompts = new Set();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 60000) {
+    const st = await ev(() => ({ ui: window.__ui.state(), ph: window.__class.state().phase }));
+    if (st.ph === 'idle') break;
+    if (st.ui.choice) {
+      prompts.add(/means…$/.test(st.ui.prompt) ? 'meaning' : /^Which one/.test(st.ui.prompt) ? 'which' : /^Space/.test(st.ui.prompt) ? 'listen' : st.ui.prompt);
+      // pick the right one: the label whose lexicon entry matches the item being checked
+      const i = await ev(() => {
+        const s = window.__ui.state();
+        const L = window.__LEX;
+        const hz = (s.prompt.match(/^(\S+) means…/) || [])[1];
+        const en = (s.prompt.match(/“(.+)”/) || [])[1];
+        const x = Object.values(L).find((e) => (hz && e.hz === hz) || (en && e.en.split(/[;(]/)[0].trim() === en));
+        const want = x ? (hz ? x.en.split(/[;(]/)[0].trim() : x.py) : null;
+        const k = s.choice.findIndex((l) => l === want);
+        return k < 0 ? 0 : k;
+      });
+      await page.keyboard.press(`Digit${i + 1}`);
+    } else if (st.ui.card || st.ui.sub) await page.keyboard.press('Enter');
+    await sleep(350);
+  }
+  await started;
+  return { items, props, prompts: [...prompts] };
+}
+await ev(() => localStorage.setItem('zb-classes-taken', '0'));
+const c1 = await takeClass('greetings-1');
+ok(c1.props?.desk && c1.props?.board, 'class: a school desk and a whiteboard are set up where you stand');
+ok(c1.items >= 2 && c1.items <= 3, `class: 2-3 items (${c1.items})`);
+await shot('08-class');
+const c2 = await takeClass('greetings-2');
+ok(c1.prompts.length && c2.prompts.length && c1.prompts.join() !== c2.prompts.join(), `class: the check format rotates (${c1.prompts.join()} → ${c2.prompts.join()})`);
+ok(await ev(() => window.__class.state().phase === 'idle' && !window.__class.props()), 'class: she leaves and the set folds away');
+const classes = await ev(() => window.__class.classes());
+ok(classes.length >= 15 && classes.every((c) => c.n >= 2 && c.n <= 3), `class: her 15 lessons map onto ${classes.length} classes of 2-3 items`);
 
 // ---------------------------------------------------------------- done
 const real = errors.filter((e) => !/favicon|net::ERR|404|Failed to load resource/i.test(e));

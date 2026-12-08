@@ -266,6 +266,8 @@ export const learnUi = {
   /** Something the player is reading is up: a word card, a choice or a panel. Notices wait. */
   busy: () => Boolean(card || choiceState || panels.size),
   panelOpen: () => panels.size > 0,
+  /** Is this panel up (e.g. 'class': the teacher's class owns the screen)? */
+  claimed: (id: string) => panels.has(id),
 };
 
 // Debug and test hook.
@@ -282,6 +284,7 @@ if (typeof window !== 'undefined') {
       card: card ? { hz: card.item.hz, expanded: card.expanded, actions: (card.opts.actions ?? []).map((a) => a.key) } : null,
       hints: [...hints.keys()],
       choice: choiceState ? choiceState.options.map((o) => o.label) : null,
+      prompt: choiceState?.prompt ?? null,
       busy: learnUi.busy(),
     }),
   };

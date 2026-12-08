@@ -191,7 +191,11 @@ const ChoiceView: React.FC = () => {
   return (
     <div id="zb-choice" className="zb-ui fixed left-1/2 z-[46] select-none" style={{ bottom: 190, transform: 'translateX(-50%)' }}>
       <div key={c.id} className="zb-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-        {c.prompt && <div className="zb-shadow" style={{ font: `600 15px ${T.ui}`, color: T.g1 }}>{c.prompt}</div>}
+        {c.prompt && (
+          <div className="zb-shadow" style={{ font: `600 19px ${T.ui}`, color: T.w, letterSpacing: 0.1 }}>
+            {c.prompt.split(/([\u3400-\u9fff]+)/).map((part, i) => (/[\u3400-\u9fff]/.test(part) ? <span key={i} className="zb-hz" style={{ fontSize: 24, fontWeight: 700 }}>{part}</span> : <span key={i}>{part}</span>))}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 10 }}>
           {c.options.map((o, i) => (
             <button
