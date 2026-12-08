@@ -37,7 +37,7 @@ const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
-const LIGHT_GAIN = 3.6;
+const LIGHT_GAIN = 5.4;
 
 const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom];
 const kindOf = new Map<string, RoomKind>();

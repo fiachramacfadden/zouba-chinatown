@@ -183,8 +183,8 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const female = o.sign >= 0 ? o.sign % 2 === 0 : rnd() < 0.6;
   people.push({
     x: X(aisleMid), z: Math.min(1.42, Dp - 0.45), face: Math.PI, role: 'staff', female, variant: variant++, must: true, talk: true,
-    // an older auntie or uncle in an apron, as behind every drinks counter
-    attire: { apron: ['#7a1a1a', '#1f3b5c', '#2f2f2f', '#2f5d3a'][Math.floor(rnd() * 4)] }, elder: true,
+    // a uniform polo under an apron, as behind every drinks counter
+    attire: { shirt: ['#bfe0f2', '#f2f2f2', '#f6d7a8', '#d9e6c9'][Math.floor(rnd() * 4)], apron: ['#7a1a1a', '#1f3b5c', '#2f2f2f', '#2f5d3a'][Math.floor(rnd() * 4)] },
     name: female ? 'Auntie' : 'Uncle',
   });
   // a helper at the kopi station, back to the room
@@ -272,14 +272,9 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     crateStack(b, dc, X(1.2), Dp - 0.3, 0, 3 + Math.floor(rnd() * 2), ['#e0b81c', '#1f7a3d', '#e0b81c', '#b3141d']);
     if (W > 4.4) crateStack(b, dc, X(1.68), Dp - 0.3, 0.05, 2, ['#b3141d', '#e0b81c']);
   }
-  // signs taped up, plastic bags of takeaway cups hanging from the rail
+  // price cards hung under the menu
   wallPrint(b, dc.specials[1], X(stallMid - 0.5), 2.03, 0.56, 0.3, 0.2, Math.PI, null, '#ff8ad0');
   wallPrint(b, dc.specials[2], X(stallMid + 0.45), 2.03, 0.56, 0.3, 0.2, Math.PI, null, '#7dffb0');
-  for (const fx of [0.18, 0.82]) {
-    const bx = railA + (railB - railA) * fx;
-    b.add({ color: '#f1d9de', roughness: 0.35, transparent: true, opacity: 0.8, noAO: true }, new THREE.SphereGeometry(0.11, 10, 8).scale(1, 1.5, 0.7), b.at(bx, railY - 0.24, railZ + 0.05), { noFlat: true });
-    b.rod(KM.whitePlastic, [bx, railY, railZ], [bx, railY - 0.1, railZ + 0.05], 0.003, 4, { detail: true });
-  }
   // someone standing at the return counter waiting for their order
   if (rnd() < 0.45 && leftW > 1.6) people.push({ x: X(sx0 - 0.42), z: 1.75 + rnd() * 0.4, face: RY(Math.PI / 2), role: 'stand', female: rnd() < 0.5, variant: variant++ });
 
