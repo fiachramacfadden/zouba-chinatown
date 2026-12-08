@@ -117,3 +117,7 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 > 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
 
 红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar wearing `Female_Adult_03`'s face texture, both MIT, its dress repainted plain red and its sleeves and boots as bare arms, calves and flats, by `tools/hongle-dress.py`; hair is the game's own procedural piece). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.
+
+## Hawker props (public/textures/props/*)
+- Dish photo atlas: generated with Google Gemini image models from text prompts (see public/data/open/SOURCES.md).
+- Everything else at the stalls and tables (geometry, labels, posters, textures) is procedural and original to ZǒuBa; all brands shown are invented.

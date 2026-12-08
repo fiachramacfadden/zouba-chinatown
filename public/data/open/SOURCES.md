@@ -236,3 +236,12 @@ Chinese_New_Year_decorations_in_Southbridge_Road.jpg (2024-01-31, CC BY-SA 4.0),
 (2024-02-09, CC BY-SA 4.0), Temple_Street,_Singapore,_2018_(01).jpg (CC BY-SA 4.0); light-up dates from The Star,
 Mothership, Little Day Out and Seth Lui listings (2024-2026). The medallion, coin and moon faces and the tent stripes
 are drawn in code (canvas).
+
+## Hawker props and dish photos (public/textures/props/*, src/game/hawker/*)
+
+| Asset | Source | Licence | Notes |
+|---|---|---|---|
+| `dishes_2048.jpg`, `dishes_1024.jpg` (64 dish photos in an 8 x 8 atlas) | Generated with Google Gemini image models (23 on gemini-3-pro-image, 18 on gemini-3.1-flash-image, at 1K), from text prompts only; plates auto-cropped and packed by a local script | Generated output, usable commercially under the Gemini API terms | No photos, maps or Street View imagery were used as input. Used for menu boards, stall signs, laminated menu cards and table food. |
+| Drink labels (16 invented brands), posters, hygiene grade cards, calendar, clock face, cup print, unit and licence plates | Painted in code at run time (`propMats.ts`, `maxwellDressing.ts`, `tableDressing.ts`) | Original work, owned by the game | All brands, licence numbers and notices are invented. |
+| Stainless, laminate, condensation, fibreglass, meat skin textures | Painted in code at run time | Original work, owned by the game | |
+| All prop geometry (crockery, woks, pots, fridges, glass cases, hanging meats, tables, stools, cups) | Procedural (lathes and sweeps in `propGeo.ts`) | Original work, owned by the game | |
