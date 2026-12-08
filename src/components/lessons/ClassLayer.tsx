@@ -12,7 +12,7 @@ import { gameEvents } from '../../game/gameEvents';
 import { goals } from '../../learn/goals';
 import { LEX } from '../../learn/lexicon';
 import { phrasebook } from '../../learn/phrasebook';
-import { CLASSES, distractors, formatFor, nextClass, type ClassDef } from '../../lessons/classes';
+import { CLASS_MAX, CLASSES, distractors, formatFor, nextClass, type ClassDef } from '../../lessons/classes';
 import { TEACHER, teacherXZ } from '../../lessons/teacher';
 import { choice, hear, learnUi, subtitle, wordCard } from '../../ui/learnUi';
 import { learnSettings } from '../../ui/settings';
@@ -29,6 +29,22 @@ interface Props {
   tel: () => HudTelemetry;
   /** what else is on screen (a quiz, a mission, the phone…), or false */
   blocked: string | false;
+}
+
+/** The board rocks on its stand when she taps it (a few degrees, settling in half a second). */
+function wobble(g: THREE.Object3D) {
+  const t0 = performance.now();
+  const base = g.rotation.x;
+  const step = () => {
+    const k = (performance.now() - t0) / 520;
+    if (k >= 1) {
+      g.rotation.x = base;
+      return;
+    }
+    g.rotation.x = base + Math.sin(k * Math.PI * 4) * 0.035 * (1 - k);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 const shuffle = <X,>(a: X[], seed: number) => {
@@ -50,6 +66,16 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
   const abortRef = useRef(false);
+  const lastEndRef = useRef(-Infinity);
+  const [fade, setFade] = useState(false);
+  const [asideText, setAside] = useState<string | null>(null);
+  const asideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A dry one-liner under the class header: never blocks, never queues. */
+  const aside = (text: string) => {
+    setAside(text);
+    if (asideTimer.current) clearTimeout(asideTimer.current);
+    asideTimer.current = setTimeout(() => setAside(null), 2600);
+  };
   const propsRef = useRef<{ root: THREE.Group; board: Whiteboard; boardAt: THREE.Vector3 } | null>(null);
 
   const cleanup = () => {
@@ -61,76 +87,144 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     if (choice.current()) choice.pick(-1);
     learnUi.release('class');
     engine?.standUp();
+    engine?.learnShot(null);
+    engine?.learnHoldTraffic(null);
   };
+
+  /**
+   * Where the class goes: the player's spot (or the nearest one) where the player, the desk, the
+   * board, her place and the camera are all on open ground, never in a traffic lane or a wall.
+   * side() points to the screen's left when the camera looks along fwd.
+   */
+  const findSet = (e: GameEngine, P0: THREE.Vector3, f0: THREE.Vector3) => {
+    const lay = (P: THREE.Vector3, f: THREE.Vector3) => {
+      const s = new THREE.Vector3(f.z, 0, -f.x);
+      const D = P.clone().addScaledVector(f, 0.9);
+      const B = P.clone().addScaledVector(f, 3.6);
+      const stand = B.clone().addScaledVector(s, -1.2).addScaledVector(f, -0.25);
+      const cam = P.clone().addScaledVector(f, -1.6).addScaledVector(s, -1.5);
+      return { P, f, s, D, B, stand, cam };
+    };
+    const clear = (L: ReturnType<typeof lay>) => {
+      const pts = [L.P, L.D, L.B, L.stand, L.B.clone().addScaledVector(L.s, 0.75), L.B.clone().addScaledVector(L.s, -0.75), L.P.clone().lerp(L.B, 0.5)];
+      return pts.every((q) => e.learnSpotClear(q.x, q.z, 0.4)) && e.learnSpotClear(L.cam.x, L.cam.z, 0.3, true);
+    };
+    const turn = (f: THREE.Vector3, a: number) => new THREE.Vector3(f.x * Math.cos(a) + f.z * Math.sin(a), 0, -f.x * Math.sin(a) + f.z * Math.cos(a));
+    const yaws = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI];
+    for (const r of [0, 2, 4, 6, 8, 11, 14, 18, 22]) {
+      const rings = r === 0 ? [0] : Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6);
+      for (const a of rings) {
+        const P = P0.clone().add(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r));
+        for (const y of yaws) {
+          const L = lay(P, turn(f0, y));
+          if (clear(L)) return L;
+        }
+      }
+    }
+    return null;
+  };
+
+  /** A short dip to black while the class is staged somewhere else (as in a cutscene). */
+  const dip = (on: boolean) =>
+    new Promise<void>((r) => {
+      setFade(on);
+      setTimeout(r, 280);
+    });
 
   const run = async (forced?: ClassDef) => {
     const e = engine;
-    if (!e || phaseRef.current !== 'idle') return 'busy';
+    if (!e) return 'busy';
+    if (phaseRef.current !== 'idle') {
+      aside('Already here, you know. Eyes on the board.');
+      return 'busy';
+    }
     const t = tel();
     if (t.isDriving) {
-      gameEvents.emit({ type: 'notify', title: `${WHO} · park first`, body: 'Classes are on foot. Stop the car and press Z.', hanzi: '停' });
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'Park first. Safety.', hanzi: '停' });
       return 'driving';
     }
     if (blockedRef.current) {
-      gameEvents.emit({ type: 'notify', title: `${WHO} · after this`, body: 'Finish what you are doing first, then press Z.', hanzi: '等' });
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'Finish what you are doing first. I wait.', hanzi: '等' });
       return `blocked: ${blockedRef.current}`;
     }
-    const cls = forced ?? nextClass();
-    if (!cls) {
-      gameEvents.emit({ type: 'notify', title: `${WHO} · nothing new today`, body: 'You have learned everything in her course. Review comes back as words fall due.', hanzi: '好' });
+    const base = forced ?? nextClass();
+    if (!base) {
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'Nothing new today. You finished my whole course. Wah.', hanzi: '好' });
       return 'none';
     }
+    // her two classroom words come first, inside the same 3-item budget (what is left waits for next time)
+    const extra = !phrasebook.word('shangke') ? 'shangke' : !phrasebook.word('xiake') ? 'xiake' : null;
+    const cls: ClassDef = extra && LEX[extra] ? { ...base, items: [extra, ...base.items.filter((x) => x !== extra)].slice(0, CLASS_MAX) } : base;
+    const again = performance.now() - lastEndRef.current < 90_000;
     abortRef.current = false;
     learnUi.claim('class');
     setPhase('arriving');
     setInfo({ cls, step: 0, of: cls.items.length });
 
-    // ---- the set: a desk just ahead of you, the board 4.2 m ahead, facing you
+    // ---- stage the set on open ground: the pavement, a square, never a traffic lane
     const w = e.learnWorld();
-    const P = new THREE.Vector3(w.player.x, 0, w.player.z);
-    const fwd = new THREE.Vector3(w.player.x - w.camera.position.x, 0, w.player.z - w.camera.position.z);
-    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, 1);
-    fwd.normalize();
-    const yaw = Math.atan2(fwd.x, fwd.z);
-    const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const P0 = new THREE.Vector3(w.player.x, 0, w.player.z);
+    const f0 = new THREE.Vector3(w.player.x - w.camera.position.x, 0, w.player.z - w.camera.position.z);
+    if (f0.lengthSq() < 1e-4) f0.set(0, 0, 1);
+    f0.normalize();
+    const L = findSet(e, P0, f0);
+    if (!L) {
+      learnUi.release('class');
+      setPhase('idle');
+      setInfo(null);
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'No space here for a desk. Find a pavement or a square, then press Z.', hanzi: '地' });
+      return 'no space';
+    }
+    const { P, s: side, D: D0, B, stand } = L;
+    const moved = P.distanceTo(P0) > 0.6;
+    if (moved) await dip(true);
+    e.learnPlacePlayer(P.x, P.z, B.x, B.z);
     const root = new THREE.Group();
     root.name = 'class-set';
     const desk = buildSchoolDesk();
-    // the chair just ahead of you and a little to the right, so your own body never hides the set
-    // (the camera sits behind you); the board beyond it, she stands on its far side
-    const D0 = P.clone().addScaledVector(fwd, 1.0).addScaledVector(side, -0.75);
     desk.position.set(D0.x, e.learnFloorY(D0.x, D0.z), D0.z);
+    desk.rotation.y = Math.atan2(B.x - D0.x, B.z - D0.z); // the seat faces the board
     const board = buildWhiteboard();
-    const B = P.clone().addScaledVector(fwd, 4.4).addScaledVector(side, -1.5);
     board.group.position.set(B.x, e.learnFloorY(B.x, B.z), B.z);
     board.group.rotation.y = Math.atan2(P.x - B.x, P.z - B.z); // the writing turns to you
-    desk.rotation.y = Math.atan2(B.x - D0.x, B.z - D0.z); // the seat faces the board
     root.add(desk, board.group);
     e.learnScene().add(root);
-    const boardAt = new THREE.Vector3(B.x, board.group.position.y + 1.35, B.z);
-    propsRef.current = { root, board, boardAt };
-    board.write(cls.cn, []);
+    const by = board.group.position.y;
+    // the word card sits beside the board (screen left), so it never covers the writing
+    const cardAt = B.clone().addScaledVector(side, 1.45);
+    propsRef.current = { root, board, boardAt: new THREE.Vector3(cardAt.x, by + 1.55, cardAt.z) };
+    board.write('上课！', []);
+    // a staged shot: from behind your right shoulder, the board in the middle, desk and teacher in frame
+    const look = D0.clone().lerp(B, 0.6).addScaledVector(side, 0.35);
+    e.learnShot({ pos: { x: L.cam.x, y: by + 1.7, z: L.cam.z }, look: { x: look.x, y: by + 1.1, z: look.z }, fov: 40 });
+    e.learnHoldTraffic({ x: (P.x + B.x) / 2, z: (P.z + B.z) / 2, r: 16 });
     e.sitOnSpot();
+    if (moved) await dip(false);
 
     // ---- she walks over from down the street, to stand beside the board, facing you
     const homeYaw = e.learnPersonYaw(e.learnPersonIndex(TEACHER.spot));
-    const stand = B.clone().addScaledVector(side, -1.05).addScaledVector(fwd, -0.35);
-    const from = B.clone().addScaledVector(side, -6).addScaledVector(fwd, 4);
+    const fromCands = [B.clone().addScaledVector(side, -6).addScaledVector(L.f, 2), B.clone().addScaledVector(L.f, 6), B.clone().addScaledVector(side, 6).addScaledVector(L.f, 2)];
+    const from = fromCands.find((q) => e.learnSpotClear(q.x, q.z, 0.3, true)) ?? fromCands[0];
     const faceYou = Math.atan2(P.x - stand.x, P.z - stand.z);
     const arrived = e.learnWalkPerson(TEACHER.spot, { x: from.x, z: from.z }, stand.x, stand.z, faceYou);
     const firstTime = !localStorage.getItem(INTRO_KEY);
     await arrived;
-    if (abortRef.current) return finish(false, homeYaw);
+    if (abortRef.current) return finish(false, homeYaw, 0, 0);
     setPhase('class');
     const anchor = { spot: TEACHER.spot };
 
     if (firstTime) {
       localStorage.setItem(INTRO_KEY, '1');
       await subtitle.say(WHO, '', '', "Hi, I'm your teacher. I'll come to you from time to time.", { anchor, ms: 3800 });
-      if (abortRef.current) return finish(false, homeYaw);
+      if (abortRef.current) return finish(false, homeYaw, 0, 0);
       await subtitle.say(WHO, '', '', 'Press Z whenever you want a class.', { anchor, ms: 3000 });
-      if (abortRef.current) return finish(false, homeYaw);
-    }
+      if (abortRef.current) return finish(false, homeYaw, 0, 0);
+    } else if (again) aside('Again? Wah, so hardworking.');
+    // she taps the board: 上课！
+    e.learnReact(TEACHER.spot, 'wave', 1200);
+    wobble(board.group);
+    await subtitle.say(WHO, '上课！', 'shàng kè!', 'Class!', { anchor, target: ['上课'], ms: 1600 });
+    if (abortRef.current) return finish(false, homeYaw, 0, 0);
 
     // ---- teach: the board fills in one item at a time; each gets her line and a word card
     const items = cls.items.filter((id) => LEX[id]);
@@ -139,25 +233,27 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       const x = LEX[items[k]];
       setInfo({ cls, step: k + 1, of: items.length });
       written.push({ hz: x.hz, py: x.py, en: x.en.split(/[;(]/)[0].trim(), ink: k === 1 ? 'black' : 'blue' });
-      board.write(cls.cn, written);
+      board.write('上课！', written);
       await subtitle.say(WHO, x.hz, x.py, x.en, { target: [x.hz], anchor });
-      if (abortRef.current) return finish(false, homeYaw);
+      if (abortRef.current) return finish(false, homeYaw, 0, 0);
       // the card: opening it is what teaches; Enter (or Esc) moves on
       phrasebook.markSeen(x.id);
+      const at = propsRef.current!.boardAt;
       await new Promise<void>((resolve) => {
         wordCard.show(
-          { at: { x: boardAt.x, y: boardAt.y + 0.55, z: boardAt.z } },
+          { at: { x: at.x, y: at.y, z: at.z } },
           { hz: x.hz, py: x.py, en: x.en, ids: [x.id], ctx: `On the board · ${k + 1} of ${items.length}`, more: x.how ? { note: x.how } : undefined },
-          { actions: [{ code: 'Enter', key: 'Enter', label: 'Got it', run: () => undefined }], onClose: () => resolve(), maxDist: 30, closeCodes: ['Escape'] },
+          { actions: [{ code: 'Enter', key: 'Enter', label: 'Got it', run: () => undefined }], onClose: () => resolve(), maxDist: 40, closeCodes: ['Escape'] },
         );
       });
-      if (abortRef.current) return finish(false, homeYaw);
+      if (abortRef.current) return finish(false, homeYaw, 0, 0);
     }
 
     // ---- check: one question per item, the format rotating from class to class
     const n = Number(localStorage.getItem(COUNT_KEY) || 0);
     const fmt = formatFor(n, learnSettings.get().audio !== 'off');
     let right = 0;
+    let sighs = 0;
     for (let k = 0; k < items.length; k++) {
       const x = LEX[items[k]];
       const wrong = distractors(x.id, CLASSES.flatMap((c) => c.items));
@@ -179,21 +275,28 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
         i = await choice.ask(order.map((id) => ({ label: LEX[id].en.split(/[;(]/)[0].trim(), hz: LEX[id].hz })), 'Space: hear her say it, then pick');
         window.removeEventListener('keydown', onKey, true);
       }
-      if (i < 0 || abortRef.current) return finish(false, homeYaw);
+      if (i < 0 || abortRef.current) return finish(false, homeYaw, right, k);
       const ok = i === correct;
       phrasebook.review(x.id, ok);
       if (ok) right++;
-      await subtitle.say(WHO, ok ? '对！' : `是“${x.hz}”。`, ok ? 'duì!' : `shì “${x.py}”.`, ok ? 'Right!' : `It's ${x.hz}: ${x.en.split(/[;(]/)[0].trim()}.`, { anchor, ms: ok ? 1200 : 2600 });
-      if (abortRef.current) return finish(false, homeYaw);
+      else sighs++;
+      const en = x.en.split(/[;(]/)[0].trim();
+      if (ok) await subtitle.say(WHO, '对！', 'duì!', 'Right!', { anchor, ms: 1100 });
+      // a wrong answer gets a sigh first (the second one is a longer sigh), then the answer
+      else await subtitle.say(WHO, `唉……是“${x.hz}”。`, `ài… shì “${x.py}”.`, sighs > 1 ? `Aiyo… again? It's ${x.hz}: ${en}.` : `Aiyo… It's ${x.hz}: ${en}.`, { anchor, ms: 2800 });
+      if (abortRef.current) return finish(false, homeYaw, right, k + 1);
     }
     localStorage.setItem(COUNT_KEY, String(n + 1));
     progression.reward(5 + 5 * right, 'CLASS');
     goals.bump('class');
-    await subtitle.say(WHO, '好，下课！', 'hǎo, xià kè!', 'Good. Class is over!', { anchor, target: ['下课'], ms: 2200 });
-    return finish(true, homeYaw);
+    wobble(board.group);
+    await subtitle.say(WHO, '下课！', 'xià kè!', 'Class over!', { anchor, target: ['下课'], ms: 1500 });
+    const verdict = right === items.length ? 'Full marks. Don’t get proud ah.' : right * 2 >= items.length ? 'Not bad. Can go.' : 'Go home and revise, OK? Can go.';
+    await subtitle.say(WHO, '', '', verdict, { anchor, ms: 2200 });
+    return finish(true, homeYaw, right, items.length);
   };
 
-  const finish = async (done: boolean, homeYaw: number) => {
+  const finish = async (done: boolean, homeYaw: number, _right: number, answered: number) => {
     const e = engine;
     setPhase('leaving');
     wordCard.hide();
@@ -201,6 +304,9 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     if (choice.current()) choice.pick(-1);
     learnUi.release('class');
     e?.standUp();
+    lastEndRef.current = performance.now();
+    // leaving early gets a dry line on her way out (never blocking)
+    if (!done) void subtitle.say(WHO, '', '', answered ? 'Leaving already? Never mind. Next time.' : 'OK, OK. Another time.', { anchor: { spot: TEACHER.spot }, ms: 2200 });
     // she walks back out of shot, then is home at her Maxwell table; the set folds away
     if (e) {
       const w = e.learnWorld();
@@ -208,8 +314,10 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       const p = e.learnPersonPos(i);
       if (p) {
         const away = { x: p.x + (p.x - w.player.x) * 1.5, z: p.z + (p.z - w.player.z) * 1.5 };
-        await Promise.race([e.learnWalkPerson(TEACHER.spot, null, away.x, away.z, 0), new Promise((r) => setTimeout(r, 4000))]);
+        await Promise.race([e.learnWalkPerson(TEACHER.spot, null, away.x, away.z, 0), new Promise((r) => setTimeout(r, 3000))]);
       }
+      e.learnShot(null);
+      e.learnHoldTraffic(null);
       const h = teacherXZ();
       e.learnPlacePerson(TEACHER.spot, h.x, h.z, homeYaw);
     }
@@ -225,7 +333,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       const tg = ev.target as HTMLElement | null;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
       if (ev.metaKey || ev.ctrlKey || ev.repeat) return;
-      if (ev.code === 'KeyZ' && phaseRef.current === 'idle' && !learnUi.busy()) {
+      if (ev.code === 'KeyZ' && (phaseRef.current !== 'idle' || !learnUi.busy())) {
         ev.preventDefault();
         void run();
       } else if (ev.code === 'Escape' && (phaseRef.current === 'class' || phaseRef.current === 'arriving') && !wordCard.current() && !choice.current()) {
@@ -267,23 +375,43 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       classes: () => CLASSES.map((c) => ({ id: c.id, n: c.items.length })),
       props: () => {
         const pr = propsRef.current;
-        return pr ? { desk: Boolean(pr.root.getObjectByName('school-desk')), board: Boolean(pr.root.getObjectByName('whiteboard')) } : null;
+        if (!pr) return null;
+        const d = pr.root.getObjectByName('school-desk');
+        const b = pr.root.getObjectByName('whiteboard');
+        // on open ground: neither prop stands in a traffic lane or a wall
+        const clear = [d, b].every((o) => o && engine?.learnSpotClear(o.position.x, o.position.z, 0.1));
+        return { desk: Boolean(d), board: Boolean(b), clear };
       },
       resetIntro: () => localStorage.removeItem(INTRO_KEY),
     };
   });
 
+  const veil = (
+    <div
+      id="class-fade"
+      className="fixed inset-0 z-[60] pointer-events-none"
+      style={{ background: '#000', opacity: fade ? 1 : 0, transition: 'opacity 260ms cubic-bezier(.4,0,.2,1)' }}
+    />
+  );
   // once the class is over the HUD steps aside (the reward and goal notices use the same spot)
-  if (phase === 'idle' || phase === 'leaving' || !info) return null;
+  if (phase === 'idle' || phase === 'leaving' || !info) return veil;
   return (
-    <div id="class-hud" className="fixed top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none zb-ui zb-shadow text-center">
-      <div style={{ font: `700 13px ${T.ui}`, color: T.acc }}>
-        {WHO} · {info.cls.title}
+    <>
+      {veil}
+      <div id="class-hud" className="fixed top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none zb-ui zb-shadow text-center">
+        <div style={{ font: `700 13px ${T.ui}`, color: T.acc }}>
+          {WHO} · {info.cls.title}
+        </div>
+        <div style={{ font: `500 12px ${T.ui}`, color: T.g1, marginTop: 2 }}>
+          {phase === 'arriving' ? 'She is on her way…' : info.step ? `${info.step} of ${info.of}` : `${info.of} words today`}
+          <span style={{ color: T.g2 }}> · Esc leave</span>
+        </div>
+        {asideText && (
+          <div id="class-aside" className="zb-in" style={{ font: `italic 500 13px ${T.ui}`, color: T.w, marginTop: 6 }}>
+            “{asideText}”
+          </div>
+        )}
       </div>
-      <div style={{ font: `500 12px ${T.ui}`, color: T.g1, marginTop: 2 }}>
-        {phase === 'arriving' ? 'She is on her way…' : info.step ? `${info.step} of ${info.of}` : `${info.of} words today`}
-        <span style={{ color: T.g2 }}> · Esc leave</span>
-      </div>
-    </div>
+    </>
   );
 };

@@ -326,6 +326,7 @@ try {
   const cs0 = await ev(() => ({ st: window.__class.state(), props: window.__class.props() }));
   ok(cs0.st.phase === 'arriving' || cs0.st.phase === 'class', `Z summons a class (${cs0.st.phase}, ${cs0.st.cls})`);
   ok(cs0.props && cs0.props.desk && cs0.props.board, 'a desk and a whiteboard appear');
+  ok(cs0.props && cs0.props.clear, 'the desk and board stand on open ground (no traffic lane, no wall)');
   ok(cs0.st.items.length >= 1 && cs0.st.items.length <= 3, `the class has 1-3 items (${cs0.st.items.join(', ')})`);
   await until(() => window.__class.state().phase === 'class', 20000, 'her to arrive');
   await sleep(600);
@@ -340,6 +341,12 @@ try {
     return Math.hypot(p.x - pl.x, p.z - pl.z);
   });
   ok(tgap > 0.9, `she stands clear of the player (${tgap.toFixed(2)} m)`);
+  // Z again during the class: a dry aside, nothing restarts
+  await page.keyboard.press('KeyZ');
+  await sleep(300);
+  const asideTxt = await ev(() => document.getElementById('class-aside')?.innerText ?? '');
+  ok(/Already here/.test(asideTxt), `Z during a class gets her aside, not a restart (${asideTxt})`);
+  const lines = new Set();
   let sawBoard = false;
   let sawCheck = false;
   let sawLeave = false;
@@ -347,6 +354,7 @@ try {
   while (Date.now() - t0 < 60000) {
     const st = await ev(() => ({ ui: window.__ui.state(), cls: window.__class.state() }));
     if (st.cls.phase === 'idle') break;
+    if (st.ui.sub) lines.add(st.ui.sub.hz);
     if (st.cls.phase === 'leaving' && !sawLeave) {
       sawLeave = true;
       await shot('class-leave');
@@ -364,6 +372,7 @@ try {
   }
   ok(sawBoard, 'each item is taught on a word card at the board');
   ok(sawCheck, 'each item is checked once');
+  ok([...lines].some((l) => l.includes('上课')) && [...lines].some((l) => l.includes('下课')), `she opens with 上课！ and closes with 下课！ (${[...lines].filter((l) => /课/.test(l)).join(' ')})`);
   await until(() => window.__class.state().phase === 'idle', 15000, 'the class to end');
   ok(!(await ev(() => window.__class.props())), 'the set folds away after class');
   await shot('class-after');

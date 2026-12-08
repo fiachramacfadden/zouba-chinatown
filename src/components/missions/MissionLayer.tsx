@@ -13,6 +13,7 @@ import { gradeSpeech } from '../../learn/speak';
 import { canSpeakTest } from '../../learn/gate';
 import { isTaught } from '../../learn/taught';
 import { learnBus } from '../../learn/bus';
+import { T } from '../../ui/tokens';
 
 /** Another panel is open that Esc should close first (it must never also quit the mission). */
 const otherPanelOpen = () =>
@@ -35,7 +36,9 @@ const CSS = `
 .ms-card { animation: ms-in 180ms cubic-bezier(0.2,0.8,0.2,1) both }
 .ms-pop { animation: ms-pop 200ms ease-out both }
 .ms-siren { animation: ms-siren 0.5s steps(1) infinite }
-@media (prefers-reduced-motion: reduce) { .ms-card, .ms-pop { animation: none !important } .ms-siren { animation: none !important } }
+@keyframes ms-onair { 0%,100% { opacity: 1 } 50% { opacity: 0.35 } }
+.ms-onair { animation: ms-onair 1.2s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .ms-card, .ms-pop { animation: none !important } .ms-siren, .ms-onair { animation: none !important } }
 `;
 
 const say = (hz: string, py?: string) => {
@@ -209,18 +212,7 @@ const Intro: React.FC<{ v: Extract<View, { kind: 'intro' }> }> = ({ v }) => {
         <span className="text-[22px] font-bold leading-none" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{m.title}</span>
       </div>
       <div className="mt-2 text-[13.5px] text-white/80 leading-snug">{m.blurb}</div>
-      <div className="mt-3 text-[11px] font-semibold tracking-[0.14em] uppercase text-white/50">{v.replay ? 'Words you will use' : 'Learn these first · tap to listen'}</div>
-      <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
-        {v.words.map((e) => (
-          <button key={e.id} onClick={() => say(e.hz, e.py)} className="flex items-baseline gap-2 text-left cursor-pointer group min-w-0" title="Listen">
-            <ToneHanzi hz={e.hz} py={e.py} className="text-[20px] font-semibold shrink-0" />
-            <span className="min-w-0 leading-tight">
-              <TonePinyin py={e.py} className="block text-[11.5px]" />
-              <span className="block text-[11.5px] text-white/65 group-hover:text-white truncate">{e.en}</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      {/* no word list up front: the words arrive one at a time, in place, as the mission uses them */}
       <div className="mt-3 text-[12px] text-white/75">
         Reward <span style={{ color: KEY_GREEN }} className="font-bold">${v.replay ? Math.round(m.reward.cash / 2) : m.reward.cash}</span> · <span className="font-cn">面子</span> respect
         {b && !v.replay && <> · badge <span className="font-cn font-semibold" style={{ color: KEY_YELLOW }}>{b.hanzi}</span> {b.english}</>}
@@ -381,22 +373,24 @@ const Callout: React.FC = () => {
   const c = missions.hud.callout;
   if (!c) return null;
   if (c.audioOnly)
-    // heard, not shown: while you drive only a small radio light says someone is talking
+    // heard, not shown: while you drive only a small on-air light says someone is talking
     return (
-      <div key={c.key} id="mission-callout" data-hz={c.hz} data-audio="1" className="fixed z-50 flex items-center gap-2 pointer-events-none select-none ms-pop" style={{ right: 24, top: '30%', background: 'rgba(0,0,0,0.78)', border: `2px solid ${KEY_RED}`, borderRadius: 2, padding: '6px 12px' }}>
-        <Volume2 className="w-4 h-4" style={{ color: KEY_RED }} />
-        <span className="text-[12px] font-bold tracking-[0.14em] text-white/85">{c.who ?? 'RADIO'}</span>
+      <div key={c.key} id="mission-callout" data-hz={c.hz} data-audio="1" className="fixed z-50 flex items-center gap-2 pointer-events-none select-none zb-ui zb-in" style={{ right: 24, top: 64, background: T.ink, WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)', borderRadius: 999, padding: '6px 12px 6px 10px', boxShadow: T.cardShadow }}>
+        <span className="ms-onair" style={{ width: 8, height: 8, borderRadius: 4, background: T.acc, display: 'inline-block' }} />
+        <Volume2 className="w-3.5 h-3.5" style={{ color: T.g1 }} />
+        <span style={{ font: `600 12px ${T.ui}`, color: T.w }}>{c.who ?? 'Radio'}</span>
       </div>
     );
+  // a shout (police, a stallholder): urgent, but in the same card language as everything else
   return (
-    <div key={c.key} id="mission-callout" data-hz={c.hz} className="fixed z-50 flex flex-col items-end pointer-events-none select-none ms-pop" style={{ right: 24, top: '30%' }}>
-      <div className="ms-siren px-6 py-2 flex items-baseline gap-3" style={{ background: 'rgba(0,0,0,0.86)', border: '3px solid #ef4444', borderRadius: 2 }}>
-        <span className="text-[11px] font-bold tracking-[0.16em] text-white/60 self-center">{c.who ?? '警察'}</span>
-        <span className="font-cn font-bold text-white leading-none" style={{ fontSize: 60 }}>{c.hz}</span>
-        <span className="text-[22px] font-bold" style={{ color: KEY_YELLOW }}>{c.py}</span>
-        {c.showEn && <span className="text-[16px] text-white/85">{c.en}</span>}
+    <div key={c.key} id="mission-callout" data-hz={c.hz} className="fixed z-50 flex flex-col items-end pointer-events-none select-none zb-ui zb-in" style={{ right: 24, top: '30%' }}>
+      <div className="zb-card flex items-baseline gap-3" style={{ padding: '10px 18px 10px 16px', borderLeft: `4px solid ${c.who === undefined || /警|police/i.test(c.who) ? '#E5484D' : T.acc}` }}>
+        <span style={{ font: `600 12px ${T.ui}`, color: T.g2, alignSelf: 'center' }}>{c.who ?? '警察'}</span>
+        <span className="zb-hz" style={{ fontSize: 52, fontWeight: 700, lineHeight: 1 }}>{c.hz}</span>
+        <span style={{ font: `600 20px ${T.ui}`, color: T.acc }}>{c.py}</span>
+        {c.showEn && <span style={{ font: `500 15px ${T.ui}`, color: T.g1 }}>{c.en}</span>}
       </div>
-      {c.note && <div className="mt-1 text-[12px] text-white/85" style={{ textShadow: '0 1px 3px #000' }}>{c.note}</div>}
+      {c.note && <div className="mt-1.5 zb-shadow" style={{ font: `500 12px ${T.ui}`, color: T.g1 }}>{c.note}</div>}
     </div>
   );
 };

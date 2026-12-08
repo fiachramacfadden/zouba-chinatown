@@ -2657,7 +2657,7 @@ export default function App() {
             key={dirCall.key}
             id="dir-call"
             className="fixed z-50 left-1/2 flex flex-col items-center pointer-events-none select-none zb-ui zb-shadow"
-            style={{ bottom: 150, transform: 'translateX(-50%)', animation: 'zb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
+            style={{ bottom: 150, translate: '-50% 0', animation: 'zb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
           >
             <div className="flex items-baseline gap-3">
               <span className="zb-hz font-bold text-white leading-none" style={{ fontSize: 44 }}>{dirCall.d.hanzi}！</span>

@@ -5,7 +5,7 @@ import { listen } from '../../services/geminiClient';
 import { learnUi, learnUiStore } from '../../ui/learnUi';
 import { CHARS } from '../../learn/chars';
 import { LEX } from '../../learn/lexicon';
-import { hanOf, syllables, TONE_COLOR } from '../../learn/pinyin';
+import { hanOf, syllables } from '../../learn/pinyin';
 import { phrasebook, reviewQuestion, type ReviewQ } from '../../learn/phrasebook';
 import { quizAllowed } from '../../learn/taught';
 import { lessons, idsInText, type View } from '../../lessons/runner';
@@ -17,7 +17,7 @@ import { REVIEW_MOMENTS } from '../../lessons/review';
 import { TEACHER, TEACHER_SAYS } from '../../lessons/teacher';
 import type { Line } from '../../lessons/types';
 import { Keycap } from '../HeadCard';
-import { ToneHanzi, TonePinyin, ToneMark } from '../learn/ToneText';
+import { ToneHanzi, TonePinyin, ToneMark, ToneScope, toneTint } from '../learn/ToneText';
 
 /*
  * The lesson layer (src/lessons): 黄老师's lessons, the walking tour, phone errands, and the
@@ -117,8 +117,9 @@ const Btn: React.FC<{ k?: string; onClick: () => void; children: React.ReactNode
   </button>
 );
 
-/** One word: hanzi (tone colours), pinyin, English, its characters and notes. */
+/** One word: hanzi, pinyin, English, its characters and notes (tone tints only inside a tone lesson). */
 const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
+  const tones = React.useContext(ToneScope);
   const e = LEX[id];
   if (!e) return null;
   const sy = syllables(e.py);
@@ -147,7 +148,7 @@ const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
             const t = sy[k]?.tone ?? 5;
             return (
               <div key={c} className="flex gap-2.5 py-[2px]">
-                <span className="font-cn text-[20px] leading-none w-6 text-center" style={{ color: TONE_COLOR[t] }} lang="zh-Hans">{c}</span>
+                <span className="font-cn text-[20px] leading-none w-6 text-center" style={{ color: tones ? toneTint(t) : 'white' }} lang="zh-Hans">{c}</span>
                 <div className="text-[11px] leading-snug text-white/60 min-w-0">
                   <span className="text-white/85">{ci?.m}</span>
                   {ci?.parts ? ` · ${ci.parts}` : ''}
@@ -253,8 +254,9 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
       </>
     );
   } else if (s.step === 'focus') {
+    // the one place tone colours show: a focus card that is about tones, opened by the player, in muted tints
     body = (
-      <>
+      <ToneScope.Provider value={/tone/i.test(s.focus.title)}>
         <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>How it works</div>
         <div className="text-[14px] font-semibold text-white mt-0.5">{s.focus.title}</div>
         <p className="text-[12.5px] text-white/80 leading-relaxed mt-1">{s.focus.body}</p>
@@ -264,7 +266,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
           </button>
         ))}
         {s.focus.words?.length ? <div className="mt-2">{s.focus.words.map((id) => <WordRow key={id} id={id} />)}</div> : null}
-      </>
+      </ToneScope.Provider>
     );
   } else if (s.step === 'line') {
     body = <SubLine l={s.line} mode={subs === 'off' ? 'hz' : subs} size={22} />;
@@ -423,7 +425,7 @@ function playLines(lines: Line[]) {
 // ---------------------------------------------------------------- the opening (first steps)
 
 const OpeningCard: React.FC = () => (
-  <div id="opening-card" className="fixed z-30 ls-up zb-ui" style={{ left: '50%', top: '11%', transform: 'translateX(-50%)', width: 380, background: PANEL, borderRadius: 12, padding: '14px 18px 12px', color: 'white', boxShadow: '0 8px 30px rgba(0,0,0,0.35)', textAlign: 'center' }}>
+  <div id="opening-card" className="fixed z-30 ls-up zb-ui" style={{ left: '50%', top: '11%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, width: 380, background: PANEL, borderRadius: 12, padding: '14px 18px 12px', color: 'white', boxShadow: '0 8px 30px rgba(0,0,0,0.35)', textAlign: 'center' }}>
     <div className="flex items-center justify-center gap-2">
       <TeacherAvatar size={24} live />
       <span style={{ font: `700 13px ${SANS}`, color: ACCENT }}>{TEACHER.cn} · on the phone</span>
@@ -732,7 +734,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
       )}
 
       {qc && !blocked && !v && !t.isDriving && (
-        <div id="quick-check" className="fixed z-30 ls-up" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 96, background: PANEL, borderRadius: 12, padding: '9px 12px', fontFamily: SANS, color: 'white', minWidth: 320 }}>
+        <div id="quick-check" className="fixed z-30 ls-up" style={{ left: '50%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, bottom: 96, background: PANEL, borderRadius: 12, padding: '9px 12px', fontFamily: SANS, color: 'white', minWidth: 320 }}>
           <div className="flex items-center gap-2">
             <span className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>Quick check</span>
             <span className="text-[10.5px]" style={{ color: QUIET }}>you learned this here · no stakes, ignore it if you like</span>
@@ -754,7 +756,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
       )}
 
       {sub && subs !== 'off' && (
-        <div id={sub.radio ? 'radio-sub' : 'overheard-sub'} className="fixed z-20 pointer-events-none ls-up zb-ui zb-shadow text-center" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 70, maxWidth: 'min(760px, 90vw)', color: 'white' }}>
+        <div id={sub.radio ? 'radio-sub' : 'overheard-sub'} className="fixed z-20 pointer-events-none ls-up zb-ui zb-shadow text-center" style={{ left: '50%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, bottom: 70, maxWidth: 'min(760px, 90vw)', color: 'white' }}>
           <div style={{ font: `700 13px ${SANS}`, color: ACCENT, marginBottom: 4 }}>{sub.l.who}{sub.radio ? ` · ${RADIO_STATION.cn}` : ''}</div>
           <SubLine l={sub.l} mode={subs} size={24} speaker={false} />
         </div>

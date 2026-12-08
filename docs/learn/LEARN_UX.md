@@ -419,7 +419,7 @@ hear('你好', 'nǐ hǎo');   // the only audio entry point; call it from a key 
   - `playMandarinPronunciation` now plays only inside an explicit `listen()` call, which also respects Settings → audio off. `hear()` in `ui/learnUi.ts` wraps it.
   - Card openings, advancing lines, answers, runner `host.play`, quick checks, overheard and radio subtitles, direction calls and shouts are all silent now.
   - The "Hear it" buttons and the L, R and Space keys still play.
-- **Tone colours** are opt-in (`ToneHanzi`/`TonePinyin` read Settings → tones). With them off, hanzi are white and pinyin is amber.
+- **Tone colours** appear only inside an explicitly opened tone lesson (a focus card about tones, wrapped in `ToneScope`), and then as muted tints. Everywhere else: white hanzi, amber pinyin, muted English. Mastery dots use one amber ramp. Mission briefings no longer list words up front.
 - **Left side is the minimap only:**
   - The opening card, task sheet, radio and overheard subtitles, and the legacy hawker menu moved (top-centre, right under the clock, or bottom-centre).
   - `ContextBubble` and `VehiclePrompt` hide while a card, choice or panel is up.
@@ -443,19 +443,33 @@ hear('你好', 'nǐ hǎo');   // the only audio entry point; call it from a key 
   - `ui_check` asserts more than 0.9 m at the start of chapters 1 and 4.
 
 **(c) The teacher on Z** (`components/lessons/ClassLayer.tsx`, `lessons/classes.ts`, `game/props/schoolDesk.ts`):
-- **Z on foot** sets up the class:
-  - A Singapore combo school desk appears just ahead of you: beech laminate top with a dark edge band, steel tube frame, book tray, attached moulded seat and backrest.
-  - A mobile whiteboard (aluminium frame, pen tray, castors) stands 4.2 m ahead, facing you.
-  - 黄老师 walks over from down the street (`learnWalkPerson`, her own walk clip) and stands beside the board.
-- **The first class** opens with her line: "Hi, I'm your teacher. I'll come to you from time to time. Press Z whenever you want a class."
-- **A class** is 2–3 items, taken from her 15 lessons in course order (`CLASSES`: 43 classes, each 2 or 3 items, split evenly per lesson). Each item gets her subtitle line, then the board writes it, then a word card at the board.
-- **Checks:** one per item, in a format that rotates between classes: meaning (hz → English), which (English → hz) and listen (Space to hear; only when audio is on).
-- **Wrap-up:** answers feed `phrasebook.review`. Then a reward, the class goal, "好，下课！", and she walks off; she is back at her Maxwell table and the set folds away.
-- **Controls:** Enter skips her lines; Esc leaves the class.
-- **Pop-ins:** at most every 9 minutes on foot and idle, as a notice (Settings → teacher pop-ins).
+- **Z on foot** stages a class:
+  - **Where.** The set goes on open ground: the player's spot, or the nearest one (up to 22 m) where the player, desk, board, her place and the camera are all off the road and clear of walls.
+    - If the player has to move, the screen dips to black for a quarter of a second, as in a cutscene.
+    - If there is no space at all, she says so.
+  - **Traffic** holds within 16 m until the class ends.
+  - **The props.** A Singapore combo school desk with "小明 was here" carved in the laminate and a crumpled spelling test (4/10, 加油!) on it. A mobile whiteboard, facing the player, headed with a big red 上课！, the class's words below, and marker doodles (a stick-figure car, a durian, a frowning face).
+  - **The camera.** A staged shot from behind the player's right shoulder, with the board in the middle, the desk lower left and the teacher on the right. It eases in and blends back to the normal camera when the class ends.
+- **Her arrival.** 黄老师 walks over and taps the board (it rocks on its stand): "上课！"
+  - The first class adds her one-time line: "Hi, I'm your teacher. I'll come to you from time to time. Press Z whenever you want a class."
+- **A class** is 2 or 3 items from her 15 lessons in course order (`CLASSES`: 43 classes, split evenly per lesson). Each item gets her subtitle line, then the board writes it, then a word card beside the board.
+  - The first two classes also teach her classroom words 上课 and 下课, inside the same 3-item budget; anything cut waits for the next class.
+- **Checks:** one per item, rotating between meaning, which and listen (listen only when audio is on).
+  - A miss gets a sigh first: "Aiyo…", and a longer one the second time.
+- **Wrap-up:** "下课！", then a verdict: "Full marks. Don't get proud ah." / "Not bad. Can go." / "Go home and revise, OK? Can go." She walks off; the set folds away.
+- **Her personality:** a Singapore secondary-school teacher, deadpan and stern but warm. The jokes are about situations, never people. All her lines are short and none of them block:
+  - Z in a car: "Park first. Safety."
+  - Z during a class: "Already here, you know. Eyes on the board."
+  - Another class within 90 s: "Again? Wah, so hardworking."
+  - Leaving early: "Leaving already? Never mind. Next time."
+  - Course finished: "You finished my whole course. Wah."
+- **Controls:** Enter skips her lines; Esc leaves. Pop-ins come at most every 9 minutes (Settings → teacher pop-ins).
 - **Board text** is drawn on a canvas on the front-facing plane only, so it never reads mirrored. The props are procedural (CREDITS.md).
-- **Engine hooks** (all additive, people and scene only): `learnWalkPerson`, `learnPlacePerson`, `learnScene`, `learnPersonYaw`.
-  - Story jumps and `tpFront` set the player's yaw through the same fields the existing learn debug hooks use (`playerYaw`, `camYawOffset`, `cameraInitialized`). No camera or movement code was edited.
+- **Engine hooks** (additive; people, scene, traffic and a camera post-step only):
+  - **People and scene:** `learnWalkPerson` (one walk per person; a newer walk or placement cancels it), `learnPlacePerson`, `learnScene`, `learnPersonYaw`.
+  - **Placement:** `learnSpotClear` and `learnPlacePlayer` (the same player fields the learn debug hooks use).
+  - **Traffic:** `learnHoldTraffic`, one condition in the traffic speed loop.
+  - **Camera:** `learnShot`, which eases the camera toward a staged pose after the rig has run and hands back with the rig's own `beginBlend`. The rig's camera and movement code is unchanged.
 
 ---
 

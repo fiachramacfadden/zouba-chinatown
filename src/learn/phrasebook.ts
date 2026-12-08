@@ -26,7 +26,8 @@ export interface WordState {
 
 export type Mastery = 'new' | 'learning' | 'familiar' | 'mastered';
 export const masteryOf = (w?: WordState): Mastery => (!w ? 'new' : w.box >= MAX_BOX ? 'mastered' : w.box >= 3 ? 'familiar' : w.box >= 1 ? 'learning' : 'new');
-export const MASTERY_COLOR: Record<Mastery, string> = { new: '#9aa0a6', learning: '#ffb347', familiar: '#5db6e5', mastered: '#7bd88f' };
+/** One hue (the UI amber), brighter with mastery: progress reads at a glance without a rainbow. */
+export const MASTERY_COLOR: Record<Mastery, string> = { new: 'rgba(255,255,255,0.28)', learning: 'rgba(242,179,61,0.45)', familiar: 'rgba(242,179,61,0.72)', mastered: '#F2B33D' };
 
 interface Store {
   v: 1;

@@ -100,7 +100,7 @@ Per-layer sources, dataset links, feature counts and fetch dates are listed in `
 
 ## The teacher's class set (src/game/props/schoolDesk.ts)
 
-- The school desk with its attached chair and the mobile whiteboard are modelled procedurally in three.js (tubes, extrusions and a canvas wood-grain texture drawn in code). No external models, textures or fonts are bundled. Their dimensions follow common Singapore secondary-school combo desks (about 600 × 450 mm laminate top, 730 mm high) and a standard 1200 × 900 mm mobile whiteboard.
+- The school desk with its attached chair, the mobile whiteboard, the board's doodles, the desk carving and the crumpled test paper are modelled and drawn procedurally in three.js (tubes, extrusions and canvas textures drawn in code). No external models, textures or fonts are bundled. Their dimensions follow common Singapore secondary-school combo desks (about 600 × 450 mm laminate top, 730 mm high) and a standard 1200 × 900 mm mobile whiteboard.
 
 ## The 红乐 storyline (fiction notice)
 

@@ -51,6 +51,32 @@ function woodTexture(): THREE.Texture {
     c.fillStyle = `rgba(90,60,30,${0.04 + rnd() * 0.06})`;
     c.fillRect(rnd() * 1024, rnd() * 768, 1 + rnd() * 2.5, 0.8);
   }
+  // every school desk has history: a compass-point carving in the corner, and a heart scratched out
+  c.save();
+  c.translate(700, 600);
+  c.rotate(-0.06);
+  c.font = `600 46px ${HAND}`;
+  c.lineWidth = 2;
+  c.strokeStyle = 'rgba(70,40,18,0.55)';
+  c.fillStyle = 'rgba(95,58,28,0.35)';
+  c.fillText('小明 was here', 0, 0);
+  c.strokeText('小明 was here', 0, 0);
+  c.restore();
+  c.strokeStyle = 'rgba(70,40,18,0.45)';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(120, 640);
+  c.bezierCurveTo(100, 610, 140, 600, 150, 625);
+  c.bezierCurveTo(160, 600, 200, 610, 180, 640);
+  c.lineTo(150, 670);
+  c.closePath();
+  c.stroke();
+  for (let i = 0; i < 6; i++) {
+    c.beginPath();
+    c.moveTo(108 + i * 14, 600);
+    c.lineTo(122 + i * 14, 680);
+    c.stroke();
+  }
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -107,6 +133,51 @@ function bentTube(pts: THREE.Vector3[], r: number, m: THREE.Material) {
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+/** A crumpled paper ball: a sphere pushed in and out by a few random dents. */
+function crumple(r: number) {
+  const geo = new THREE.IcosahedronGeometry(r, 3);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const dents = Array.from({ length: 14 }, () => new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize());
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = v.clone().normalize();
+    let k = 1;
+    for (const d of dents) k -= Math.max(0, n.dot(d) - 0.75) * 0.9;
+    v.copy(n).multiplyScalar(r * k * (0.92 + rnd() * 0.12));
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** The test paper's print: ruled lines, handwriting and a red 4/10 with a 加油 underneath. */
+function testPaperTexture() {
+  const { cv, c } = canvas(256, 256);
+  c.fillStyle = '#f4f1e8';
+  c.fillRect(0, 0, 256, 256);
+  c.strokeStyle = 'rgba(80,110,170,0.35)';
+  for (let y = 30; y < 256; y += 18) {
+    c.beginPath();
+    c.moveTo(0, y);
+    c.lineTo(256, y);
+    c.stroke();
+  }
+  c.fillStyle = 'rgba(30,30,40,0.7)';
+  c.font = `400 15px ${CN}`;
+  ['1. 你好', '2. 谢谢', '3. 再兄', '4. 走巴'].forEach((l, i) => c.fillText(l, 12, 44 + i * 36));
+  c.fillStyle = '#c0281f';
+  c.font = `700 44px ${HAND}`;
+  c.fillText('4/10', 140, 80);
+  c.font = `500 22px ${CN}`;
+  c.fillText('加油!', 150, 118);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /**
  * The combo desk. Origin on the floor under the middle of the seat; the desk top is ahead (+z) and
  * the seat faces +z (the player sits facing the board).
@@ -131,6 +202,13 @@ export function buildSchoolDesk(): THREE.Group {
   top.position.set(0, TOPY, TOPZ);
   top.castShadow = top.receiveShadow = true;
   g.add(top);
+
+  // ---- a crumpled-up spelling test (听写) on the corner of the desk: 4/10, in red
+  const paper = new THREE.Mesh(crumple(0.045), new THREE.MeshStandardMaterial({ map: testPaperTexture(), roughness: 0.95 }));
+  paper.position.set(W / 2 - 0.1, TOPY + T + 0.035, TOPZ + D / 2 - 0.11);
+  paper.rotation.set(0.4, 0.8, 0.2);
+  paper.castShadow = true;
+  g.add(paper);
 
   // ---- desk frame: four legs, side rails, a book tray
   const lx = W / 2 - 0.04, lzF = TOPZ + D / 2 - 0.04, lzB = TOPZ - D / 2 + 0.04;
@@ -211,53 +289,135 @@ export interface BoardLine {
 
 const INK = { blue: '#1d3f9b', black: '#1b1b1d', red: '#b3261e' } as const;
 
-/** Draw the board's writing (dated, a title, two or three words). */
+/** Small marker doodles a bored student (or a teacher on a long day) leaves in the corners. */
+function doodles(c: CanvasRenderingContext2D, w: number, h: number) {
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  // a stick-figure car, bottom right, with speed lines (somebody wants to go home)
+  c.strokeStyle = INK.black;
+  c.lineWidth = 6;
+  const cx = w - 330, cy = h - 120;
+  c.beginPath();
+  c.moveTo(cx, cy);
+  c.lineTo(cx + 40, cy - 50);
+  c.lineTo(cx + 150, cy - 50);
+  c.lineTo(cx + 190, cy);
+  c.lineTo(cx + 230, cy);
+  c.lineTo(cx + 230, cy + 30);
+  c.lineTo(cx - 20, cy + 30);
+  c.lineTo(cx - 20, cy);
+  c.closePath();
+  c.stroke();
+  for (const wx of [cx + 20, cx + 180]) {
+    c.beginPath();
+    c.arc(wx, cy + 34, 20, 0, Math.PI * 2);
+    c.stroke();
+  }
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    c.moveTo(cx - 50 - i * 6, cy - 30 + i * 22);
+    c.lineTo(cx - 100 - i * 6, cy - 30 + i * 22);
+    c.stroke();
+  }
+  // a durian, bottom left: an oval with spikes, and its smell lines
+  c.strokeStyle = '#2f7a3a';
+  c.lineWidth = 5;
+  const dx = 150, dy = h - 120;
+  c.beginPath();
+  c.ellipse(dx, dy, 62, 48, 0, 0, Math.PI * 2);
+  c.stroke();
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 9) {
+    const x0 = dx + Math.cos(a) * 62, y0 = dy + Math.sin(a) * 48;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.lineTo(dx + Math.cos(a) * 80, dy + Math.sin(a) * 64);
+    c.stroke();
+  }
+  c.strokeStyle = 'rgba(47,122,58,0.7)';
+  c.lineWidth = 4;
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    const sx = dx - 30 + i * 30;
+    c.moveTo(sx, dy - 78);
+    c.bezierCurveTo(sx - 14, dy - 98, sx + 14, dy - 112, sx, dy - 132);
+    c.stroke();
+  }
+  // a frowning face next to the date: the teacher's opinion of homework
+  c.strokeStyle = INK.red;
+  c.lineWidth = 5;
+  const fx = w - 120, fy = 150;
+  c.beginPath();
+  c.arc(fx, fy, 38, 0, Math.PI * 2);
+  c.stroke();
+  c.beginPath();
+  c.arc(fx - 13, fy - 9, 3, 0, Math.PI * 2);
+  c.arc(fx + 13, fy - 9, 3, 0, Math.PI * 2);
+  c.fill();
+  c.beginPath();
+  c.arc(fx, fy + 22, 16, Math.PI * 1.15, Math.PI * 1.85);
+  c.stroke();
+  c.restore();
+}
+
+/** Draw the board: the date, a big 上课！, then the class's words (one to three), and doodles. */
 function drawBoard(c: CanvasRenderingContext2D, w: number, h: number, title: string, lines: BoardLine[]) {
   // glossy white, very faint ghosting from earlier lessons
   c.fillStyle = '#f7f8f6';
   c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(120,130,150,0.05)';
+  c.fillStyle = 'rgba(120,130,150,0.06)';
   c.font = `500 90px ${CN}`;
-  c.fillText('你好', w * 0.62, h * 0.8);
-  c.fillText('谢谢', w * 0.1, h * 0.92);
+  c.fillText('你好', w * 0.6, h * 0.62);
+  c.fillText('谢谢', w * 0.08, h * 0.7);
   const d = new Date();
-  c.fillStyle = INK.black;
   c.textBaseline = 'top';
+  c.fillStyle = INK.black;
   c.font = `400 40px ${HAND}`;
-  c.fillText(`${d.getDate()}/${d.getMonth() + 1}`, w - 170, 30);
+  c.fillText(`${d.getDate()}/${d.getMonth() + 1}`, w - 200, 30);
+  // the headline: 上课！ in big red marker, underlined twice
   c.fillStyle = INK.red;
-  c.font = `600 76px ${HAND}`;
-  c.fillText(title, 56, 30);
+  c.font = `800 250px ${CN}`;
+  c.save();
+  c.translate(60, 26);
+  c.rotate(-0.02);
+  c.fillText(title, 0, 0);
+  const tw = c.measureText(title).width;
+  c.restore();
   c.strokeStyle = INK.red;
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(56, 112);
-  c.quadraticCurveTo(w * 0.3, 118, Math.min(w - 220, 56 + c.measureText(title).width + 20), 110);
-  c.stroke();
-  let y = 170;
-  for (const l of lines.slice(0, 3)) {
-    const ink = INK[l.ink ?? 'blue'];
-    c.fillStyle = ink;
+  c.lineWidth = 7;
+  for (const yy of [292, 308]) {
+    c.beginPath();
+    c.moveTo(66, yy);
+    c.quadraticCurveTo(66 + tw * 0.5, yy + 8, 66 + tw, yy - 4);
+    c.stroke();
+  }
+  // the words: big hanzi, pinyin and English beside them
+  const shown = lines.slice(0, 3);
+  const rowH = shown.length > 2 ? 210 : 250;
+  let y = 340;
+  for (const l of shown) {
+    c.fillStyle = INK[l.ink ?? 'blue'];
     if (l.hz) {
-      c.font = `500 170px ${CN}`;
+      const size = l.hz.length > 4 ? 120 : 170;
+      c.font = `600 ${size}px ${CN}`;
       c.save();
-      c.translate(70, y);
-      c.rotate(-0.012);
+      c.translate(80, y);
+      c.rotate(-0.01);
       c.fillText(l.hz, 0, 0);
       const hw = c.measureText(l.hz).width;
       c.restore();
-      c.font = `400 66px ${HAND}`;
-      c.fillText(`${l.py ?? ''}`, 110 + hw, y + 18);
+      c.font = `500 64px ${HAND}`;
+      c.fillText(l.py ?? '', 120 + hw, y + 16);
       c.fillStyle = INK.black;
-      c.font = `400 54px ${HAND}`;
-      c.fillText(l.en ?? '', 110 + hw, y + 96);
-      y += 300;
+      c.font = `400 52px ${HAND}`;
+      c.fillText(l.en ?? '', 120 + hw, y + 92);
     } else if (l.en) {
-      c.font = `400 46px ${HAND}`;
-      c.fillText(l.en, 70, y);
-      y += 80;
+      c.font = `400 52px ${HAND}`;
+      c.fillText(l.en, 80, y);
     }
+    y += rowH;
   }
+  doodles(c, w, h);
 }
 
 export interface Whiteboard {
@@ -359,6 +519,6 @@ export function buildWhiteboard(): Whiteboard {
     drawBoard(c, cv.width, cv.height, title, lines);
     tex.needsUpdate = true;
   };
-  write('华文课', []);
+  write('上课！', []);
   return { group: g, write };
 }

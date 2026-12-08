@@ -5193,6 +5193,7 @@ export class GameEngine {
       // Brake for a player ahead in the lane, or right alongside (about to open the door).
       const alongside = !this.activeVehicle && this.vehicleBoxDist(tv.group, 0.95, 2.3) < 1.4;
       let target = (distToPlayer < 6.0 || alongside) && !((tv.ignorePlayerUntil ?? 0) > nowMs) ? 0 : tv.path.speed;
+      if (this.learnHold && Math.hypot(lookAhead.x - this.learnHold.x, lookAhead.z - this.learnHold.z) < this.learnHold.r) target = 0; // the teacher's class: traffic waits
       const overtaking = (tv.overtakeUntil ?? 0) > nowMs;
       // Follow the vehicle ahead (queues at red lights, behind buses at stops).
       const gap = overtaking ? Infinity : this.laneGap(tv.path.points, tv.path.totalLength, tv.dist, CAR_HALF, tv);
@@ -5954,6 +5955,7 @@ export class GameEngine {
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);
     this.applyEntryPoses(now);
     this.updateCamera(dt);
+    this.applyLearnShot(); // additive: eases the rig's camera toward a staged shot (teacher's class)
     this.writeHeadScreen();
     this.frameNo++;
     const driving = Boolean(this.activeVehicle);
@@ -6113,6 +6115,59 @@ export class GameEngine {
    * on the ground to (x, z) at walking pace with their walk clip, then face `endYaw`. People code only:
    * nothing here touches the player, the camera or vehicles. Resolves on arrival.
    */
+  /** Traffic holds short of this circle (the teacher's class), or null. */
+  private learnHold: { x: number; z: number; r: number } | null = null;
+  public learnHoldTraffic(h: { x: number; z: number; r: number } | null) {
+    this.learnHold = h;
+  }
+
+  /** Clear open ground for a prop or the camera: off the road, not inside a building or street furniture. */
+  public learnSpotClear(x: number, z: number, pad = 0.5, allowRoad = false) {
+    const y = this.city.getWalkableFloorY(x, z);
+    return (allowRoad || !this.isRoadAt(x, z)) && y < 1.5 && !this.city.isPointBlocked(x, z, pad);
+  }
+
+  /** Put the player at x,z facing a point (the same fields the learn debug hooks use; no camera code). */
+  public learnPlacePlayer(x: number, z: number, lookX: number, lookZ: number) {
+    if (this.activeVehicle) return false;
+    this.playerPos.set(x, this.city.getWalkableFloorY(x, z), z);
+    this.playerYaw = Math.atan2(lookX - x, lookZ - z);
+    this.camYawOffset = 0;
+    this.cameraInitialized = false;
+    return true;
+  }
+
+  /**
+   * A staged camera shot (the teacher's class): after the rig has placed the camera each frame, the
+   * camera eases from the rig's pose to this one; null blends back to the rig. The rig itself is unchanged.
+   */
+  private learnShotState: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number; t0: number } | null = null;
+  public learnShot(shot: { pos: { x: number; y: number; z: number }; look: { x: number; y: number; z: number }; fov?: number } | null) {
+    if (!shot) {
+      if (this.learnShotState) this.camRig.beginBlend(1100);
+      this.learnShotState = null;
+      return;
+    }
+    const pos = new THREE.Vector3(shot.pos.x, shot.pos.y, shot.pos.z);
+    const m = new THREE.Matrix4().lookAt(pos, new THREE.Vector3(shot.look.x, shot.look.y, shot.look.z), new THREE.Vector3(0, 1, 0));
+    const quat = new THREE.Quaternion().setFromRotationMatrix(m);
+    this.learnShotState = { pos, quat, fov: shot.fov ?? this.camera.fov, t0: this.learnShotState?.t0 ?? performance.now() };
+  }
+  private applyLearnShot() {
+    const s = this.learnShotState;
+    if (!s) return;
+    const k = Math.min(1, (performance.now() - s.t0) / 1100);
+    const e = k * k * (3 - 2 * k);
+    const cam = this.camera;
+    cam.position.lerp(s.pos, e);
+    cam.quaternion.slerp(s.quat, e);
+    const fov = cam.fov + (s.fov - cam.fov) * e;
+    if (Math.abs(fov - cam.fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
   /** One scripted walk per person at a time: a newer walk (or a placement) cancels the older one. */
   private learnWalkGen = new WeakMap<object, number>();
   /** Talk markers hidden while their person is walked away from their spot (the teacher's class). */

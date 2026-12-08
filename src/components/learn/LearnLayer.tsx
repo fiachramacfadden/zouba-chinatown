@@ -598,7 +598,8 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
           className="fixed z-30 ll-tag select-none zb-ui"
           style={{ left: -999, top: -999, transform: 'translate(-50%, -100%)', pointerEvents: 'none', opacity: 0 }}
         >
-          <div className="flex items-center gap-2 zb-shadow" style={{ whiteSpace: 'nowrap' }}>
+          {/* a small frosted plate: the label sits on busy signage and must never mix with its letters */}
+          <div className="flex items-center gap-2" style={{ whiteSpace: 'nowrap', background: T.ink, WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)', borderRadius: 999, padding: '5px 8px 5px 6px', boxShadow: T.cardShadow }}>
             <span className="zb-glyph" style={known ? { borderColor: T.g2 } : undefined}>
               <i style={known ? { background: T.g2 } : undefined} />
             </span>
