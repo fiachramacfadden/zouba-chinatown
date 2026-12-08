@@ -411,27 +411,8 @@ const NoticeCard: React.FC<{ v: Extract<View, { kind: 'notice' }> }> = ({ v }) =
   useEffect(() => {
     noticeAt = performance.now();
     const t = setTimeout(() => setReady(true), NOTICE_MIN_MS);
-    // read aloud: the English (browser voice, when there is one), then the Chinese line
-    try {
-      const sp = window.speechSynthesis;
-      if (sp) {
-        sp.cancel();
-        const u = new SpeechSynthesisUtterance([n.title, ...n.body].join(' '));
-        u.lang = 'en-GB';
-        u.rate = 1.02;
-        u.onend = () => say(n.cn, n.py);
-        sp.speak(u);
-      } else say(n.cn, n.py);
-    } catch {
-      say(n.cn, n.py);
-    }
     return () => {
       clearTimeout(t);
-      try {
-        window.speechSynthesis?.cancel();
-      } catch {
-        /* ignore */
-      }
     };
   }, [n]);
   return (

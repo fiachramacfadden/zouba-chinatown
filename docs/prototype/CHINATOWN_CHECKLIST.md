@@ -33,6 +33,7 @@ Status key:
 | M8 | Car-on-car crashes badass and realistic (GTA-style) | live | am-crash: crumple, glass, smoke, angry drivers |
 | M9 | In-car music: classic Chinese, karaoke | live | am-radio; commercial-safe only (public-domain or original arrangements); karaoke lyrics only when stopped |
 | M10 | Police look like real Singapore Police Force | live | am-police: uniform, kit, patrol cars |
+| M11 | Everything smooth: no jitter or flicker when walking, camera never blocked by poles, smooth bus boarding with hand on a pole, steady frame rate in Safari | building | 2026-12-08 owner feedback; am-smooth |
 | M6 | The app loads much faster and runs smoother | building | SMOOTH, TILES, SLOWLINK |
 
 ## Places and things to do
@@ -69,3 +70,6 @@ Status key:
 
 ## The expansion gate
 When every row above is **done** and the owner says "Chinatown is perfect, expand", we plan the next district, reusing every system built here.
+| M12 | Cars crash into more things: no invisible barriers at shopfronts, breakable props, shopfronts smash, glancing hits scrape past pillars with visible damage | building | 2026-12-08; am-stuck phase 2 |
+| P3 | All people in shops and interiors use the same realistic models as the street | building | 2026-12-08; am-shoppeople |
+| E9 | Learning overhaul: 1–3 new items at a time in context, action-first missions, sleek GTA-style subtitles, opt-in cards centred above people, summonable teacher with school desk, no robotic voice | building | 2026-12-08; am-learnux |

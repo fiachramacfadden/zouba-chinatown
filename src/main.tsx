@@ -5,13 +5,20 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 
-// Automated test browsers (navigator.webdriver) stay silent: the browser voice goes through the
-// OS speech service, which no browser mute flag reaches.
-if (typeof navigator !== 'undefined' && navigator.webdriver) {
+// Automated test browsers (navigator.webdriver) and every local build (localhost, used only by
+// development and tests) stay silent; add ?sound to a local URL to hear it. The browser voice goes
+// through the OS speech service, which no browser mute flag reaches.
+const localBuild = typeof location !== 'undefined' && /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname) && !/[?&]sound\b/.test(location.search);
+if (typeof navigator !== 'undefined' && (navigator.webdriver || localBuild)) {
   try {
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.speak = (u: SpeechSynthesisUtterance) => { setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 300); };
-    const AC = (window as any).AudioContext;
-    if (AC) { const orig = AC.prototype.resume; AC.prototype.resume = function () { void this.suspend?.(); return Promise.resolve(); }; void orig; }
+    for (const key of ['AudioContext', 'webkitAudioContext']) {
+      const AC = (window as any)[key];
+      if (!AC) continue;
+      AC.prototype.resume = function () { void this.suspend?.(); return Promise.resolve(); };
+      // a context created after a click starts running without resume(): suspend it at birth
+      (window as any)[key] = class extends AC { constructor(...a: any[]) { super(...a); void (this as any).suspend?.(); } };
+    }
     const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
   } catch { /* ignore */ }
 }
