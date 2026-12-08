@@ -517,7 +517,7 @@ function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
 
 const LIFE_DIST = 26;
 /** Horizontal radius (m) around a person inside which the camera hides them. */
-const CAM_CLEAR = 0.6; // metres from a person's root; covers arms and a held bag or tray reaching the near plane
+const CAM_CLEAR = 0.75; // metres from a person's root; covers arms, a held bag, and a seated diner leaning over the table
 
 export class PeopleLife {
   private list: LifeEntry[] = [];
