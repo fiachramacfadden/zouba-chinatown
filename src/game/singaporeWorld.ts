@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { buildStreetLanterns } from './streetLanterns';
+import { ffwLights } from './shophouses';
+import { addContactShadows } from './contactShadows';
+import { addHallShafts } from './hallShafts';
+import { SUN_OFFSET } from './renderPipeline';
 import { bootMark } from './boot';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from './maxwellHall';
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
@@ -10,6 +15,7 @@ import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, world
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
+import { loadSculptLib } from './landmarkSculpt';
 import { buildPlainBuildings } from './plainBuildings';
 import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
@@ -17,7 +23,9 @@ import { buildEdgeSites } from './edgeSites';
 import { buildPagodaStalls, buildRoadGreenery, inPavilion } from './greenery';
 import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks';
 import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
-import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
+import { buildLtaFurniture, lampLights, loadLtaFurnitureData } from './ltaFurniture';
+import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
+import { buildLampHaze } from './lampHaze';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
@@ -980,6 +988,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       hawkerStanding,
       maxwellTables,
     });
+    // soft contact shadows under the tables and their ring of stools (contactShadows.ts)
+    addContactShadows(mg, maxwellTables.map((t) => ({ x: t.lx, z: t.lz, r: 1.25 })), 0.88, 0.7, 'contactShadowsMaxwell');
+    // sun shafts through the four ridge skylight strips (hallShafts.ts); strip geometry from maxwellHall.ts
+    {
+      const sunLocal = SUN_OFFSET.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -MAXWELL_ROT_Y);
+      const strips = [-7.75, 7.75].flatMap((bx) => [-1, 1].map((s) => ({ x: bx + s * 0.8, hw: 0.6, z0: -35.6, z1: 35.6, y: 8.8 })));
+      addHallShafts(mg, strips, 0.88, sunLocal);
+    }
   }
 
   // ============================================================================
@@ -988,6 +1004,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const builtBusStops: { x: number; z: number; code: string }[] = [];
   // surveyed LTA street furniture (ltaFurniture.ts): fetched now, built in the last step
   const ltaFurnitureData = loadLtaFurnitureData();
+  const streetNamesZh = loadStreetNamesZh();
   // The build runs in steps with a short break between them, so the loading screen keeps painting
   // (one 6+ s block froze it at 0% on slower machines). A hidden tab gets no animation frames, so
   // the break also ends on a timer.
@@ -1338,6 +1355,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
       await buildStep(0.35, 'Building the landmarks');
+      await loadSculptLib('mariamman');
       polySrc = 'landmarks';
       for (const r of buildLandmarks(scene, { collide: (r, src) => registerBuildingPoly(r, src ?? 'landmarks'), leafMat: realLeafMat, barkMat: realBarkMat })) replaced.push(r);
       for (const ring of replaced) {
@@ -1889,11 +1907,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Surveyed LTA kerbside furniture: lamp posts, signals, signs, bollards, controller boxes,
       // mirrors, railings, guardrails, covered linkways (ltaFurniture.ts)
       await buildStep(0.97, 'Putting up the signs and signals');
+      const zhNames = await streetNamesZh;
       if (furnData) {
         const t0 = performance.now();
         const furn = buildLtaFurniture({
           scene,
           data: furnData,
+          zh: zhNames,
           roads: data.roads,
           outlines: [...data.buildings.map((b) => b.p), ...Object.values(data.heroes).map((hh) => hh.p), ...(LANDMARK_FOOTPRINTS as [number, number][][])],
           onCarriageway: street.onCarriageway,
@@ -1913,6 +1933,29 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           bollardY: (x, z) => ([EXIT1, EXIT2, EXIT3] as [number, number][][]).some((r) => pointInPoly(r, x, z)) ? 0.35 : null,
         });
         (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
+        // humid-air glow round each lamp head at night (lampHaze.ts)
+        buildLampHaze(scene, lampLights);
+      }
+      // Overhead street decorations by season: LED curtains, garlands, medallions, lanterns (streetLanterns.ts)
+      {
+        const sl = buildStreetLanterns({
+          scene,
+          roads: data.roads as { p: [number, number][]; n?: string }[],
+          insideSolid: (x, z) => insideBuilding(x, z, 0),
+          shopLights: ffwLights,
+          colliders,
+        });
+        (window as unknown as { __streetLanterns: unknown }).__streetLanterns = { lanterns: sl.lanterns, wires: sl.wires, season: sl.season, fair: sl.fair, zodiac: sl.zodiac };
+      }
+      // Street-level signage: blade signs, round signs, A-frames, wall name plates and NHB plaques (streetSigns.ts)
+      {
+        const ss = buildStreetSigns({
+          scene,
+          roads: data.roads as { p: [number, number][]; n?: string }[],
+          insideSolid: (x, z) => insideBuilding(x, z, 0),
+          zh: await streetNamesZh,
+        });
+        (window as unknown as { __streetSigns: unknown }).__streetSigns = ss;
       }
       // South Bridge Rd traffic lanes and walks onto the fitted carriageway, clear of everything now
       // standing (see refitSpinePaths)

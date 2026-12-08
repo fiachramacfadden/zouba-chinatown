@@ -23,6 +23,18 @@ function pbr(name: string, srgb: boolean) {
   return t;
 }
 
+/** Rain-run grime mask (generated, see SOURCES.md): white = grime, tiles across, runs down from the top edge. */
+let streakTex: THREE.Texture | null = null;
+function rainStreaks() {
+  if (!streakTex) {
+    streakTex = loader.load('/textures/gen/rain_streaks.webp');
+    streakTex.wrapS = THREE.RepeatWrapping;
+    streakTex.wrapT = THREE.ClampToEdgeWrapping;
+    streakTex.anisotropy = 8;
+  }
+  return streakTex;
+}
+
 /** 0 by day, 1 at night: drives lit rooms and interior brightness. */
 export const FACADE_NIGHT = { value: 0 };
 let nightPoll = 0;
@@ -72,12 +84,14 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const dMap = pbr('facade_plaster_diff', true);
   const nMap = pbr('facade_plaster_nor_gl', false);
   const rMap = pbr('facade_plaster_rough', false);
+  const sMap = rainStreaks();
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     sh.uniforms.fkD = { value: dMap };
     sh.uniforms.fkN = { value: nMap };
     sh.uniforms.fkR = { value: rMap };
+    sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
@@ -102,6 +116,7 @@ varying vec3 vFkN;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
+uniform sampler2D fkS;
 uniform float fkNight;
 ${NOISE_GLSL}
 vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
@@ -136,6 +151,15 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
   float streak = col * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
+  // rain-run grime hanging from each sill and cornice line: the generated streak mask, offset per storey,
+  // its strength swelling and fading along the street so neighbouring units weather differently
+  if (hh >= -0.2) {
+    float k = floor((hh + 0.2) / ${storey.toFixed(2)});
+    float dv = (${storey.toFixed(2)} - fl) / 2.7;
+    float sm = texture2D(fkS, vec2(wc.x / 3.6 + k * 0.371 + fkHash(vec2(k, 1.7)), clamp(dv, 0.0, 1.0))).r;
+    float sa = (0.12 + 0.5 * smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.11 + 4.0, k * 2.3)))) * vert * ${(1.0 * streaks).toFixed(3)};
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.51, 0.46), clamp(sm * sa, 0.0, 0.75));
+  }
   float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.07 * streaks).toFixed(3)};
   diffuseColor.rgb *= 1.0 - haze;
   // splash-darkened base and dirt line at the foot of the walls
@@ -145,11 +169,12 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
 }`
       )
       .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
 // daytime bounce from the sunlit street and the facades opposite: lifts shaded render so white and
-// cream plaster read as paint colour rather than concrete grey (small next to direct sun)
-totalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
+// cream plaster read as paint colour rather than concrete grey (small next to direct sun). Indirect
+// light, so the world AO (worldAO.ts) takes it away again deep in a five-foot way.
+reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
       )      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
@@ -171,6 +196,28 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
   mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+/**
+ * For materials that used a constant emissive as fake daylight bounce (shopfronts, signboards, goods):
+ * by day the same amount becomes indirect light, which the world AO (worldAO.ts) takes away in a
+ * five-foot way's shade; after dark the emissive glow is kept as it was.
+ */
+export function dayBounce<T extends THREE.MeshStandardMaterial>(mat: T): T {
+  const k = mat.emissiveIntensity;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.fkNight = FACADE_NIGHT;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float fkNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= fkNight;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * ${k.toFixed(3)} * (1.0 - fkNight);`);
+  };
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `${prevKey()}|db${k}`;
   mat.needsUpdate = true;
   return mat;
 }
@@ -702,13 +749,11 @@ ${NOISE_GLSL}`
         // the far layer reuses the tile mirrored: furniture only there, or every person would have a twin
         if (mc.a > 0.5 && !(L == 1 && mc.a < 0.86)) {
           if (mc.a < 0.86) {
-            // a person (a Rocketbox cut-out, peopleSprites.ts): in their own colours in the room's light, faded
-            // out up close (dithered, 4.5-6.5 m) where a flat cut-out would read as one
-            float camD = length(cameraPosition - vIW);
-            if (fkHash(gl_FragCoord.xy) < smoothstep(4.5, 6.5, camD)) {
-              col = mc.rgb * 0.8;
-              fall = mix(1.0, 0.6, zm / D);
-            }
+            // a person: a baked Rocketbox sprite (peopleSprites.ts: real faces and clothes) in its own colours,
+            // lit by the room light below. Always solid: a dither or distance fade left speckled or half-transparent
+            // ghosts at the ordering distance in front of open shops.
+            col = mc.rgb * 0.85;
+            fall = mix(1.0, 0.6, zm / D);
           } else { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
         }
       }

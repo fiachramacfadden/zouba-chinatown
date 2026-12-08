@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
-import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
+import { clayRoofMaterial, dayBounce, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { claimShopfront } from '../interiors/registry';
@@ -51,10 +51,18 @@ const FLOOR_Y = 0.14; // walkway floor (footpath is 0.12)
  * St, out to New Bridge Rd), in local metres. Club St, Ann Siang, Boon Tat St and Keong Saik keep their
  * surveyed restaurant awnings.
  */
+/** Five-foot-way ceiling tubes and open shop lights (world x, z, height, power): their night spill (worldAO.ts). */
+export const ffwLights: { x: number; z: number; h: number; power: number }[] = [];
+
 function inChinatownCore(x: number, z: number) {
   return x > -135 && x < 25 && z > -5 && z < 215;
 }
 
+/** Five-foot-way floor kind (shopfrontArt floorCanvas): terracotta quarry tiles dominate, encaustic next, the
+ * red-and-cream checker is rare (accuracy AUDIT, five-foot-way tiles). */
+function ffwFloorKind(r: number): number {
+  return r < 0.48 ? 1 : r < 0.7 ? 0 : r < 0.9 ? 2 : 3;
+}
 function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -541,6 +549,7 @@ export async function buildShophouseLayer(
    * loading screen, network callbacks and the tile traversal get the main thread in between. */
   pause?: (frac: number) => Promise<void>
 ): Promise<ShophouseLayerResult> {
+  ffwLights.length = 0;
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -822,7 +831,7 @@ export async function buildShophouseLayer(
     const D = ffwOk ? FFW : 0;
 
     // building-wide choices
-    const floorKind = Math.floor(hash(bseed * 3.3) * 4);
+    const floorKind = ffwFloorKind(hash(bseed * 3.3));
     const bci = pickColour(cx, cz, bseed);
     place(cx, cz, -1, bci);
     const surveyedWall = buildingWallLook(ring, cx, cz) ?? nearestWallLook(cx, cz); // side/end walls follow the surveyed fronts on this outline
@@ -1008,7 +1017,7 @@ export async function buildShophouseLayer(
         // --- walkway floor & ceiling (polygon between column line and shopfront line)
         if (D > 0) {
           const poly: [number, number][] = [P(s0), P(s1), P(clampIn(s1), D), P(clampIn(s0), D)];
-          const fk = nUnits > 1 ? Math.floor(hash(useed * 2.9) * 4) : floorKind;
+          const fk = nUnits > 1 ? ffwFloorKind(hash(useed * 2.9)) : floorKind;
           floorB[fk].flat(poly, FLOOR_Y, true, flUV);
           plasterB.setColor(mixc(CREAM, new THREE.Color('#d8d2c4'), 0.5));
           plasterB.flat(poly, CEIL, false);
@@ -1944,6 +1953,7 @@ export async function buildShophouseLayer(
       const [lx, lz] = P((a + b) / 2, D + 0.4);
       tubeB.setColor('#ffffff');
       tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
+      ffwLights.push({ x: lx, z: lz, h: yT, power: 0.9 });
     } else {
       // glazed shopfront: kick plate, glass, mullions, door rails
       const alu = hash(useed * 5.5) < 0.55;
@@ -1976,6 +1986,7 @@ export async function buildShophouseLayer(
     propB.box(lx, CEIL - 0.07, lz, 1.24, 0.12, 0.05, e.rx, e.rz);
     tubeB.setColor('#ffffff');
     tubeB.box(lx, CEIL - 0.1, lz, 1.18, 0.05, 0.03, e.rx, e.rz);
+    ffwLights.push({ x: lx, z: lz, h: CEIL, power: 0.55 + 0.5 * hash(useed * 3.9) });
     // surface conduit running along the ceiling edge and down beside the door
     propB.setColor('#c9c6bd');
     const [cx2, cz2] = P(s0 + w / 2, D - 0.05);
@@ -2287,12 +2298,12 @@ export async function buildShophouseLayer(
     }
   };
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
-  add(shopB, std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 }), false, false, 'shopfronts');
-  add(signB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 }), false, false, 'signs');
+  add(shopB, dayBounce(std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 })), false, false, 'shopfronts');
+  add(signB, dayBounce(std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 })), false, false, 'signs');
   add(signLitB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55, roughness: 0.4 }), false, false, 'signs-lit');
-  add(bladeB, std({ map: atl.blades, emissiveMap: atl.blades, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22, roughness: 0.5 }), false, false, 'signs-blade');
+  add(bladeB, dayBounce(std({ map: atl.blades, emissiveMap: atl.blades, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22, roughness: 0.5 })), false, false, 'signs-blade');
   add(upperB, plasterize(std({ map: atl.upper, vertexColors: true }), { detail: 0.6, base: 0 }), true, true, 'upper');
-  add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
+  add(goodsB, dayBounce(std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 })), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 240); // casts shadows
@@ -2325,7 +2336,7 @@ export async function buildShophouseLayer(
       sh.uniforms.fkNight = FACADE_NIGHT;
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float fkNight;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);');
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);');
     };
     const LCELL = 96;
     const cells = new Map<number, typeof leaves>();

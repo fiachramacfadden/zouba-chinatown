@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
+import { sgtDate, sunPosition } from './env/sunPosition';
 
 /**
  * Photographic render pipeline: hazy Poly Haven sky (IBL + visible sky), screen-space AO,
@@ -57,8 +58,15 @@ export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
   low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 45, shadowHalf: 46, shadowEvery: 3, tilesEvery: 3, smallCastersOff: true, detailScale: 0.6, tileCacheMB: [110, 160], hdPeople: 0 },
 };
 
-/** Sun offset from the shadow target (world units). Shared with the directional light. */
-export const SUN_OFFSET = new THREE.Vector3(64, 108, -48);
+/**
+ * The key light is the real Singapore sun (env/sunPosition.ts, NOAA ephemeris) on a December afternoon,
+ * 14:45 SGT: azimuth ~233 deg, 53 deg up, from the south-west, which rakes the Pagoda and Temple St
+ * facades and leaves the five-foot ways in shade. SUN_OFFSET is the sun's direction at shadow-camera
+ * distance from its target. Shared with the directional light.
+ */
+export const SUN_TIME = sgtDate(2026, 12, 8, 14, 45);
+const _sun = sunPosition(SUN_TIME).direction;
+export const SUN_OFFSET = new THREE.Vector3(_sun.x, _sun.y, _sun.z).normalize().multiplyScalar(134);
 export const SUN_DIR = SUN_OFFSET.clone().normalize();
 
 // The sun in kloppenheim_03_puresky sits at u = 0.6001, 58 deg elevation.
@@ -71,7 +79,7 @@ export const SKY_YAW = HDRI_SUN_AZ - Math.atan2(SUN_OFFSET.z, SUN_OFFSET.x);
 /** Humid Singapore horizon haze: the fog, the sky's horizon and distant tiles all share it. */
 export const DAY_HAZE = new THREE.Color('#c9d3da');
 export const DAY_FOG_DENSITY = 0.0011;
-export const DAY_EXPOSURE = 1.2;
+export const DAY_EXPOSURE = 1.38;
 /** Visible-sky look: exposure, saturation, haze veil over the dome and horizon falloff power. */
 export const SKY_TUNE = { exposure: 1.7, sat: 0.7, veil: 0.4, horizon: 7.0 };
 
@@ -94,8 +102,8 @@ const GradeShader = {
     uCA: { value: 0.0022 },
     uVignette: { value: 0.08 },
     uGrain: { value: 0.015 },
-    uSat: { value: 0.88 },
-    uContrast: { value: 0.16 },
+    uSat: { value: 1.0 },
+    uContrast: { value: 0.24 },
     uWarm: { value: 1.0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -150,8 +158,8 @@ function makeFusedOutputMaterial() {
       uSharpen: { value: 0.55 },
       uVignette: { value: 0.08 },
       uGrain: { value: 0.015 },
-      uSat: { value: 0.88 },
-      uContrast: { value: 0.16 },
+      uSat: { value: 1.0 },
+      uContrast: { value: 0.24 },
       uWarm: { value: 1.0 },
     },
     vertexShader: /* glsl */ `
@@ -222,6 +230,53 @@ function makeFusedOutputMaterial() {
   });
 }
 
+/**
+ * The day sky HDRI as the game lights with it: rotated so its sun lines up with the key light, the
+ * sun disc clamped out (the directional light carries it), the blue pulled 30% toward neutral and
+ * the lower hemisphere replaced by warm sunlit ground. Shared by the IBL and the GI bake (giBake.ts).
+ */
+export function processDayHdr(data: Float32Array, W: number, H: number): Float32Array {
+  // Rotate so the HDRI sun lines up with the directional light, and clamp the sun disc.
+  const shift = Math.round((SKY_YAW / (Math.PI * 2)) * W);
+  const out = new Float32Array(data.length);
+  const MAX = 5.0;
+  // Average sky luminance (upper hemisphere) sets the strength of the warm ground bounce.
+  let skyL = 0;
+  for (let y = 0; y < H / 2; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    skyL += Math.min(MAX, 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+  }
+  skyL /= (W * H) / 2;
+  // Singapore shade is lit by warm paving and walls, not only blue sky: the lower hemisphere
+  // becomes sunlit warm-grey ground, and the sky's blue is pulled 30% toward neutral so
+  // white walls in shade read off-white rather than lavender. (Lighting only; the visible
+  // sky is the separate LDR texture below.)
+  const GROUND = [0.43, 0.37, 0.3];
+  const gL = 0.2126 * GROUND[0] + 0.7152 * GROUND[1] + 0.0722 * GROUND[2];
+  const bounce = (skyL * 0.42) / gL;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const sx = (((x + shift) % W) + W) % W;
+      const si = (y * W + sx) * 4;
+      const di = (y * W + x) * 4;
+      let r = data[si], g = data[si + 1], b = data[si + 2];
+      const m = Math.max(r, g, b);
+      if (m > MAX) {
+        const k = MAX / m;
+        r *= k; g *= k; b *= k;
+      }
+      const el = 0.5 - (y + 0.5) / H; // +0.5 zenith .. -0.5 nadir
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      r += (l - r) * 0.3; g += (l - g) * 0.3; b += (l - b) * 0.3;
+      // Blend into the ground over the last few degrees above the horizon.
+      const k = Math.min(1, Math.max(0, (0.03 - el) / 0.06));
+      r += (GROUND[0] * bounce - r) * k; g += (GROUND[1] * bounce - g) * k; b += (GROUND[2] * bounce - b) * k;
+      out[di] = r; out[di + 1] = g; out[di + 2] = b; out[di + 3] = 1;
+    }
+  }
+  return out;
+}
+
 export class RenderPipeline {
   readonly composer: EffectComposer;
   readonly renderPass: RenderPass;
@@ -263,9 +318,12 @@ export class RenderPipeline {
     ao.halfRes = false;
     ao.gammaCorrection = false; // OutputPass handles tone mapping + sRGB
     ao.screenSpaceRadius = false;
-    ao.aoRadius = 2.5; // metres: five-foot-way arcades, eaves, kerbs, cars on the road
-    ao.distanceFalloff = 1;
-    ao.intensity = 4.5;
+    // Contact detail only: the large-scale occlusion (arcades, eaves, streets between blocks) comes
+    // from the world AO field and the baked GI. A 2.5 m radius projected to most of the screen when
+    // the camera was close to a wall or a column, and its samples showed as stipple and rings there.
+    ao.aoRadius = 0.7;
+    ao.distanceFalloff = 0.6;
+    ao.intensity = 3.2;
     ao.color = new THREE.Color(0x0b0a0c);
     this.composer.addPass(this.aoPass);
 
@@ -368,7 +426,7 @@ export class RenderPipeline {
     u.uWarm.value = night ? 0.4 : 1.0;
     u.uVignette.value = night ? 0.2 : 0.08;
     u.uGrain.value = night ? 0.025 : 0.015;
-    u.uSat.value = night ? 0.95 : 0.88;
+    u.uSat.value = night ? 0.95 : 1.0;
     const f = this.fusedPass.uniforms;
     f.uWarm.value = u.uWarm.value;
     f.uVignette.value = u.uVignette.value;
@@ -376,7 +434,7 @@ export class RenderPipeline {
     f.uSat.value = u.uSat.value;
     this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
     this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone];
-    this.aoPass.configuration.intensity = night ? 3 : 4.5;
+    this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();
   }
@@ -420,45 +478,7 @@ export class RenderPipeline {
       DAY_HDRI_URL,
       (hdr) => {
         const img = hdr.image as { data: Float32Array; width: number; height: number };
-        const { width: W, height: H, data } = img;
-        // Rotate so the HDRI sun lines up with the directional light, and clamp the sun disc.
-        const shift = Math.round((SKY_YAW / (Math.PI * 2)) * W);
-        const out = new Float32Array(data.length);
-        const MAX = 5.0;
-        // Average sky luminance (upper hemisphere) sets the strength of the warm ground bounce.
-        let skyL = 0;
-        for (let y = 0; y < H / 2; y++) for (let x = 0; x < W; x++) {
-          const i = (y * W + x) * 4;
-          skyL += Math.min(MAX, 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
-        }
-        skyL /= (W * H) / 2;
-        // Singapore shade is lit by warm paving and walls, not only blue sky: the lower hemisphere
-        // becomes sunlit warm-grey ground, and the sky's blue is pulled 30% toward neutral so
-        // white walls in shade read off-white rather than lavender. (Lighting only; the visible
-        // sky is the separate LDR texture below.)
-        const GROUND = [0.43, 0.37, 0.3];
-        const gL = 0.2126 * GROUND[0] + 0.7152 * GROUND[1] + 0.0722 * GROUND[2];
-        const bounce = (skyL * 0.42) / gL;
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const sx = (((x + shift) % W) + W) % W;
-            const si = (y * W + sx) * 4;
-            const di = (y * W + x) * 4;
-            let r = data[si], g = data[si + 1], b = data[si + 2];
-            const m = Math.max(r, g, b);
-            if (m > MAX) {
-              const k = MAX / m;
-              r *= k; g *= k; b *= k;
-            }
-            const el = 0.5 - (y + 0.5) / H; // +0.5 zenith .. -0.5 nadir
-            const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            r += (l - r) * 0.3; g += (l - g) * 0.3; b += (l - b) * 0.3;
-            // Blend into the ground over the last few degrees above the horizon.
-            const k = Math.min(1, Math.max(0, (0.03 - el) / 0.06));
-            r += (GROUND[0] * bounce - r) * k; g += (GROUND[1] * bounce - g) * k; b += (GROUND[2] * bounce - b) * k;
-            out[di] = r; out[di + 1] = g; out[di + 2] = b; out[di + 3] = 1;
-          }
-        }
+        const out = processDayHdr(img.data, img.width, img.height);
         img.data = out;
         hdr.needsUpdate = true;
         hdr.mapping = THREE.EquirectangularReflectionMapping;

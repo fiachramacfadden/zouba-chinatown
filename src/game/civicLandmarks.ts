@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildJamaeGateway, buildJamaeHallRoof, JAMAE_GATE } from './masjidJamae';
 import { weatherGrass } from './roadSurface';
 import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 import { surveyCovers } from './surveyTrees';
@@ -459,17 +460,18 @@ const chambersBayTex = () =>
     c.fillStyle = 'rgba(90,85,80,0.35)';
     c.fillRect(0, yy(15.2), W, 6);
   });
-// Jamae boundary wall (3 m x 3 m repeat): mint-green render, round pierced vents, white coping
+// Jamae boundary wall (3 m x 3 m repeat): olive-green render (the 2024 repaint; Commons, Jamae Mosque
+// gateway 01, 2026-09-18), round pierced vents, white coping
 const mintWallTex = () =>
   canvasTex(128, 128, (c) => {
-    c.fillStyle = '#a8d8bd';
+    c.fillStyle = '#6c7149';
     c.fillRect(0, 0, 128, 128);
     c.fillStyle = '#f4f6f0';
     c.fillRect(0, 0, 128, 9);
     c.fillRect(0, 118, 128, 10);
     c.fillStyle = '#f4f6f0';
     c.beginPath(); c.arc(64, 50, 20, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#5d7d6b';
+    c.fillStyle = '#4c5232';
     for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) if (i * i + k * k <= 5) { c.beginPath(); c.arc(64 + i * 6.5, 50 + k * 6.5, 2.2, 0, Math.PI * 2); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,0.4)';
     c.fillRect(0, 0, 4, 128);
@@ -1644,7 +1646,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     fesGlass: new THREE.MeshStandardMaterial({ map: fesGlassTex(), roughness: 0.2, metalness: 0.3 }),
     tiles: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), roughness: 0.75, side: THREE.DoubleSide }),
     domeGreen: new THREE.MeshStandardMaterial({ color: '#7d9a8a', roughness: 0.55, metalness: 0.25 }),
-    mint: new THREE.MeshStandardMaterial({ color: '#a8d8bd', roughness: 0.75 }),
+    mint: new THREE.MeshStandardMaterial({ color: '#6c7149', roughness: 0.75 }), // olive green since the 2024 repaint
     mintWall: new THREE.MeshStandardMaterial({ map: mintWallTex(), roughness: 0.8, side: THREE.DoubleSide }),
     redCoping: new THREE.MeshStandardMaterial({ color: '#9e2a22', roughness: 0.6 }),
     chambers: new THREE.MeshStandardMaterial({ map: chambersBayTex(), roughness: 0.8 }),
@@ -1677,8 +1679,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cGrass: pbr('grass', { color: '#d8e6c0', normal: 1.0 }),
     cConcrete: pbr('concrete', { color: '#cfcdc6', grime: 0.8 }),
     cTerrazzo: pbr('terrazzo', { color: '#e6e2da', roughness: 0.7 }),
-    cMint: pbr('render', { color: '#c6ead2', grime: 0.4, normal: 0.8 }),
-    cMintShade: pbr('render', { color: '#93b9a2', normal: 0.8 }),
+    cMint: pbr('render', { color: '#737a4e', grime: 0.4, normal: 0.8 }), // Masjid Jamae: olive green (2024 repaint)
+    cMintShade: pbr('render', { color: '#585d3a', normal: 0.8 }),
     cCream: pbr('render', { color: '#faf2dc', grime: 0.7, normal: 0.8 }),
     cCreamShade: pbr('render', { color: '#9a917c', normal: 0.8 }),
     cPink: pbr('render', { color: '#f4ead8', grime: 0.8, normal: 0.8 }),
@@ -3485,7 +3487,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     B.bay.add(geo);
   }
 
-  // Masjid Jamae (Chulia): mint-green compound. Low boundary wall with round pierced vents,
+  // Masjid Jamae (Chulia): olive-green compound with white bands (repainted 2024; Commons 2026-09-18). Low boundary wall with round pierced vents,
   // prayer hall under orange clay hipped roofs, and the South Bridge Rd gatehouse: an arched
   // gate between two slender tiered minarets, a miniature palace facade above the arch.
   {
@@ -3520,58 +3522,23 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       facade(a, c, n, 0, 6.0, L > 3 ? bays(L, 3.0, 1.1, 1.2, 4.6, 'arch', 0.8) : [], { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.25, pane: B.cShutter, frame: B.cMint, frameW: 0.14, frameOut: 0.04 });
     }
     band(B.cMint, hall, 5.5, 0.5, 0.12, 2);
-    hipRoof(B.tiles, offsetRing(hall, 0.6), 6.0, 2.6, 2.0);
-    // gate on the South Bridge Rd frontage: a LOW gate block (about 1.5 storeys) with a big open
-    // round arch at street level, a pierced parapet of miniature arches on top, and the two
-    // stepped minarets rising from its front corners to about 2.5x its height
-    const gcx = -133.16, gcz = 235.59;
-    const ux = -0.48, uz = 0.877; // along the road
-    const nx = -0.877, nz = -0.48; // toward the road
-    const rot = -Math.atan2(uz, ux);
-    const GH = 5.4, HW = 4.4, HD = 2.0;
-    const bx = gcx - nx * (HD - 0.3), bz = gcz - nz * (HD - 0.3);
-    const gq = (hw: number, hd: number, cx: number, cz: number): Ring => [
-      [cx + ux * hw + nx * hd, cz + uz * hw + nz * hd], [cx - ux * hw + nx * hd, cz - uz * hw + nz * hd],
-      [cx - ux * hw - nx * hd, cz - uz * hw - nz * hd], [cx + ux * hw - nx * hd, cz + uz * hw - nz * hd],
-    ];
-    const gate = gq(HW, HD, bx, bz);
-    for (let k = 0; k < 4; k++) {
-      const a = gate[k], c = gate[(k + 1) % 4];
-      const n = edgeNormal(gate, k);
-      const dn = n[0] * nx + n[1] * nz;
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      facade(a, c, n, 0.3, GH, Math.abs(dn) > 0.9 ? [{ u0: L / 2 - 1.6, u1: L / 2 + 1.6, v0: 0.32, v1: 4.4, shape: 'arch' }] : [],
-        { wall: B.cMint, tm: 2, reveal: B.cRender, depth: HD * 2, frame: B.cRender, frameW: 0.28, frameOut: 0.07, keystone: true });
-    }
-    prismWalls(B.cMintShade, offsetRing(gate, 0.06), GROUND - 0.02, 0.3, 2, 2);
-    band(B.cRender, gate, 4.75, 0.22, 0.1, 2);
-    band(B.cRender, gate, GH - 0.1, 0.3, 0.22, 2);
-    cap(B.cRender, gate, GH + 0.2, true, 2);
-    // pierced parapet between the minarets: miniature arches, both faces, white coping
+    // flat roofs behind the parapet, and one clay hipped roof over the main prayer hall (a single hip over the
+    // whole concave outline folded a roof plane up into the air beside the minarets)
+    cap(B.cRender, hall, 6.0, true, 2);
+    root.add(buildJamaeHallRoof(-84.6, 247.9, -0.973, -0.232, 11.2, 10.6, 6.0 + GROUND, 3.0));
+    // gate on the South Bridge Rd frontage: modelled in masjidJamae.ts (gate block, canopy, the two
+    // minarets and the miniature palace facade between them), placed on the outline's gate vertex
     {
-      const pf = bx + nx * (HD - 0.3), pz = bz + nz * (HD - 0.3);
-      const half = HW - 2.5;
-      const a: [number, number] = [pf - ux * half, pz - uz * half], c: [number, number] = [pf + ux * half, pz + uz * half];
-      const L = half * 2;
-      const holes = bays(L, 0.62, 0.36, GH + 0.45, GH + 1.45, 'arch', 0.12);
-      const o = { wall: B.cMint, tm: 2, reveal: B.cRender, depth: 0.25, frame: B.cRender, frameW: 0.05, frameOut: 0.02 };
-      facade(a, c, [nx, nz], GH + 0.2, GH + 1.75, holes, o);
-      facade(c, a, [-nx, -nz], GH + 0.2, GH + 1.75, holes.map((h) => ({ ...h, u0: L - h.u1, u1: L - h.u0 })), o);
-      beam(B.cRender, a[0] - nx * 0.12, a[1] - nz * 0.12, c[0] - nx * 0.12, c[1] - nz * 0.12, 0.45, 0.16, GH + 1.83);
-      // little domed finials along the coping
-      for (let t = 0; t <= 4; t++) {
-        const x = a[0] + (c[0] - a[0]) * (t / 4) - nx * 0.12, z = a[1] + (c[1] - a[1]) * (t / 4) - nz * 0.12;
-        cyl(B.cMint, 0.1, 0.12, 0.45, x, GH + 2.13, z, 8);
-        const d = new THREE.SphereGeometry(0.14, 8, 6);
-        d.scale(1, 1.4, 1);
-        d.translate(x, GH + 2.45, z);
-        B.cRender.add(d);
-      }
-    }
-    // minarets: broad stepped "miniature palace" towers on the gate's front corners
-    for (const sd of [-1, 1]) {
-      const mx = bx + ux * sd * (HW - 1.25) + nx * (HD - 1.15), mz = bz + uz * sd * (HW - 1.25) + nz * (HD - 1.15);
-      tierTower(mx, mz, -rot, { w: 2.5, tiers: 6, baseH: GH + 0.9, tierH: 1.6, wall: B.cMint, shade: B.cMintShade, shrink: 0.93 });
+      const gcx = -133.16, gcz = 235.59;
+      const ux = -0.48, uz = 0.877; // along the road
+      const nx = -0.877, nz = -0.48; // toward the road
+      const g = buildJamaeGateway();
+      const ax = new THREE.Vector3(ux, 0, uz), outN = new THREE.Vector3(nx, 0, nz);
+      if (new THREE.Vector3().crossVectors(ax, new THREE.Vector3(0, 1, 0)).dot(outN) < 0) ax.negate();
+      g.matrixAutoUpdate = false;
+      g.matrix.makeBasis(ax, new THREE.Vector3(0, 1, 0), outN).setPosition(gcx - nx * (JAMAE_GATE.d / 2 - 0.3), GROUND, gcz - nz * (JAMAE_GATE.d / 2 - 0.3));
+      g.updateMatrixWorld(true);
+      root.add(g);
     }
   }
 

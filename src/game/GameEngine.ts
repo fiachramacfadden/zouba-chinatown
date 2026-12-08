@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { setStreetSignsNight } from './streetSigns';
+import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -7,6 +9,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
+import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
+import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
+import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
+import { setHallShaftsDay } from './hallShafts';
+import { subscribeLiveWeather } from './env/liveWeather';
+import { lampLights } from './ltaFurniture';
+import { ffwLights } from './shophouses';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -91,6 +100,10 @@ declare global {
 const PERSON_R = 0.35;
 const PLAYER_BODY_R = 0.35;
 const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
+// The sun shadow camera's right and up axes (it looks from SUN_OFFSET down to its target, up = +y).
+const _lightX = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET.clone().normalize()).normalize();
+const _lightY = SUN_OFFSET.clone().normalize().cross(_lightX).normalize();
+const _shadowFwd = new THREE.Vector3();
 const BUMP_COOLDOWN_MS = 2500;
 const SHAKE_MS = 1800;
 const SHAKE_RANGE = 2.2;
@@ -1318,11 +1331,27 @@ export class GameEngine {
   }
 
   private updateSunShadowFollow() {
-    const snap = 2.0;
-    const cx = Math.round(this.playerPos.x / snap) * snap;
-    const cz = Math.round(this.playerPos.z / snap) * snap;
-    this.sunTarget.position.set(cx, 0, cz);
-    this.sunLight.position.set(cx + SUN_OFFSET.x, SUN_OFFSET.y, cz + SUN_OFFSET.z);
+    // The box sits ahead of the camera (little of it is wasted behind the viewer) and moves in whole
+    // steps of the shadow map's own grid, measured in the light's view, so shadow edges never crawl.
+    const sh = this.sunLight.shadow;
+    const half = sh.camera.right;
+    const fwd = this.camera.getWorldDirection(_shadowFwd);
+    fwd.y = 0;
+    const fl = fwd.length();
+    const ahead = fl > 0.2 ? (half * 0.42) / fl : 0;
+    const cx = this.playerPos.x + fwd.x * ahead;
+    const cz = this.playerPos.z + fwd.z * ahead;
+    const texel = (2 * half) / sh.mapSize.x;
+    const step = texel * Math.max(1, Math.round(1.0 / texel)); // about a metre, a whole number of texels
+    const a = cx * _lightX.x + cz * _lightX.z;
+    const b = cx * _lightY.x + cz * _lightY.z; // ground point (y = 0) in the light's x/y axes
+    const da = Math.round(a / step) * step - a;
+    const db = Math.round(b / step) * step - b;
+    const tx = cx + _lightX.x * da + _lightY.x * db;
+    const ty = _lightY.y * db;
+    const tz = cz + _lightX.z * da + _lightY.z * db;
+    this.sunTarget.position.set(tx, ty, tz);
+    this.sunLight.position.set(tx + SUN_OFFSET.x, ty + SUN_OFFSET.y, tz + SUN_OFFSET.z);
   }
 
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
@@ -1407,7 +1436,7 @@ export class GameEngine {
       this.dbgLoadGltf = loadGltf;
       this.dbgRb = rb;
       this.rbHd = rb.hd;
-      this.rbHd.max = TIER_SETTINGS[this.quality.tier].hdPeople;
+      if (this.rbHd) this.rbHd.max = TIER_SETTINGS[this.quality.tier].hdPeople;
       this.policeRigReady = true;
 
       const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look, mo?: RbMakeOpts) => {
@@ -2052,6 +2081,94 @@ export class GameEngine {
     });
   }
 
+  /**
+   * Bake the static city's sky visibility (worldAO.ts): five-foot ways, arcades and eaves in deep
+   * shade, narrow streets darker low down. Everything that moves or streams is left out.
+   */
+  /** What the baked lighting leaves out: everything that moves or streams, and the sky. */
+  private waoExclude(o: THREE.Object3D) {
+    if (o === this.playerRoot || o === this.skyDome.mesh || (this.tiles && o === this.tiles.group)) return true;
+    for (const inst of this.spots) if (inst.vehicleState && inst.vehicleState.group === o) return true;
+    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern|streetSigns|bladeSign|roundSigns|aFrames|signBrackets|lampHaze)/i.test(o.name);
+  }
+
+  private bakeWorldAO() {
+    try {
+      const low = this.quality?.tier === 'low';
+      const ms = bakeWorldAO(this.renderer, this.scene, {
+        size: low ? 1024 : 2048,
+        exclude: (o) => this.waoExclude(o),
+      });
+      waoParams.x = (window as any).__waoAmt ?? 1;
+      const warm = new THREE.Color('#ffd3a4'), led = new THREE.Color('#fff0dc');
+      const nms = bakeNightLights(
+        this.renderer,
+        [
+          ...lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 0.8 : 0.95 })),
+          ...ffwLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: led, power: l.power * 1.45, low: true })),
+          // overhead LED curtains, garlands and shop lanterns: a faint warm-white cast with coloured specks
+          ...decorLights.map((l) => ({ x: l.x, z: l.z, h: Math.min(l.h, 3), color: l.color, power: l.power })),
+        ],
+        low ? 1024 : 2048
+      );
+      (window as any).__nightMs = nms;
+      // the lanterns' glow at their hanging height, for reflections in wet streets
+      if (glowPoints.length) {
+        nightParams.w = glowPoints.reduce((a, l) => a + l.h, 0) / glowPoints.length;
+        bakeLanternGlow(this.renderer, glowPoints, low ? 1024 : 2048);
+      }
+      (window as any).__nightP = nightParams;
+      (window as any).__giP = giParams;
+      if (!this.giStarted) {
+        this.giStarted = true;
+        if (this.timeOfDay !== 'night') for (const nl of this.city.nightLights) nl.intensity = 5;
+        // Wet pavers and roads after rain (live NEA weather, ?weather=rain, or ?wet=0..1 for look-dev)
+        const wetQ = /[?&]wet=([\d.]+)/.exec(location.search);
+        if (wetQ) nightParams.z = Math.min(1, Number(wetQ[1]));
+        else subscribeLiveWeather((w) => (nightParams.z = w.rainAmount));
+        if (/[?&]bakegi/.test(location.search)) {
+          // Offline bake (dev): wait for the late landmarks, then trace each box (puppeteer collects the PNGs).
+          window.setTimeout(() => void this.bakeGiVolumes(), 14000);
+        } else if (!/[?&]nogi/.test(location.search)) {
+          void loadGiVolumes(this.renderer, low).then((n) => ((window as any).__giLoaded = n));
+        }
+      }
+      (window as any).__waoMs = ms;
+      (window as any).__waoP = waoParams; // live tuning from the console: x strength, y warm bounce, z bounce floor
+    } catch (err) {
+      console.warn('world AO bake skipped', err);
+    }
+  }
+
+  private giStarted = false;
+  /** ?bakegi: path-trace the irradiance volumes (giBake.ts); results land on window.__giBake. */
+  private async bakeGiVolumes() {
+    const { bakeGI } = await import('./giBake');
+    const out: Record<string, unknown> = {};
+    const log = (s: string) => console.log('[gibake] ' + s);
+    for (const b of GI_BOXES) {
+      if ((window as any).__giOnly && (window as any).__giOnly !== b.name) continue;
+      try {
+        out[b.name] = await bakeGI(
+          {
+            renderer: this.renderer,
+            scene: this.scene,
+            sun: this.sunLight,
+            hemi: this.hemiLight,
+            envIntensity: DAY_ENV,
+            exclude: (o) => this.waoExclude(o),
+            log,
+          },
+          b
+        );
+      } catch (err) {
+        log(`${b.name} failed: ${String(err)}`);
+        out[b.name] = { error: String(err) };
+      }
+    }
+    (window as any).__giBake = out;
+  }
+
   /** Programs compiled: frames may be drawn (still under the title's curtain). */
   private gpuReady = false;
   /** One frame while the curtain is still down: the first draw's buffer uploads and shadow and
@@ -2067,6 +2184,7 @@ export class GameEngine {
       this.drawOnce = true;
       await world.uploads;
       this.gpuReady = true;
+      this.bakeWorldAO();
       while (!(this.loadMarks.people && this.loadMarks.cars)) await new Promise((r) => setTimeout(r, 50));
       // The first police car (livery bake + programs) behind the title, not at the first chase.
       this.chaos.prewarm();
@@ -2079,6 +2197,8 @@ export class GameEngine {
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();
       for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
+      // landmarks and civic buildings that finish loading behind the title join the sky-visibility field
+      window.setTimeout(() => this.bakeWorldAO(), 12000);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
       // programs built as it is added, not in the middle of the frame that first shows it.
       this.watchSceneAdds();
@@ -3804,18 +3924,25 @@ export class GameEngine {
     if (isNight) {
       this.skyDome.mesh.visible = true;
       // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
-      this.skyDome.uniforms.uTopColor.value.set('#070b14');
-      this.skyDome.uniforms.uHorizonColor.value.set('#2e2a30');
+      // (night photos over Chinatown: the zenith never goes black through the haze and light pollution)
+      this.skyDome.uniforms.uTopColor.value.set('#1b212e');
+      this.skyDome.uniforms.uHorizonColor.value.set('#3b3a40');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
-      this.scene.background = new THREE.Color('#0a0d14');
+      this.scene.background = new THREE.Color('#121826');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.setFog('#14141a', 0.0018);
+      this.setFog('#26272d', 0.0018);
       this.hemiLight.color.set('#6f80a0');
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
       this.sunLight.intensity = 0.45;
       this.city.lanternMaterial.emissiveIntensity = 2.4;
+      nightParams.x = 1;
+      setGiDay(false);
+      setStreetLanternsNight(true);
+      setStreetSignsNight(true);
+      setLampHazeNight(this.scene, true);
+      setHallShaftsDay(false);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
@@ -3834,7 +3961,13 @@ export class GameEngine {
       this.sunLight.color.set(DAY_SUN_COLOR);
       this.sunLight.intensity = DAY_SUN;
       this.city.lanternMaterial.emissiveIntensity = 0.88;
-      for (const nl of this.city.nightLights) nl.intensity = 20;
+      nightParams.x = 0;
+      setGiDay(true);
+      setStreetLanternsNight(false);
+      setStreetSignsNight(false);
+      setLampHazeNight(this.scene, false);
+      setHallShaftsDay(true);
+      for (const nl of this.city.nightLights) nl.intensity = 5; // a hint of the pendants by day; the GI bake lights the hall
       setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;
       this.tileLum.value.setRGB(1, 1, 1);

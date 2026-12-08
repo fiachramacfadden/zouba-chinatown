@@ -276,18 +276,21 @@ export function createSkyDome(): {
         col += uSunColor * pow(sunDot, 16.0) * 0.45 * (1.0 - uNightFactor * 0.85);
         col += uSunColor * smoothstep(0.996, 0.999, sunDot) * (1.0 - uNightFactor);
 
-        // Subtle pinpoint starry night sky (zero blocky grid pixels!)
-        if (uNightFactor > 0.2 && dir.y > 0.08) {
-          vec2 uv = dir.xz / (dir.y + 0.35) * 160.0;
-          vec2 id = floor(uv);
-          vec2 gv = fract(uv) - 0.5;
-          float rnd = hash(id);
-          if (rnd > 0.985) {
-            vec2 offset = vec2(hash(id + 7.1) - 0.5, hash(id + 13.7) - 0.5) * 0.5;
-            float d = length(gv - offset);
-            float star = smoothstep(0.09, 0.01, d) * fract(rnd * 97.3);
-            col += vec3(0.9, 0.95, 1.0) * star * uNightFactor * 0.9;
+        // City-centre night: no stars through the light pollution. Instead a sodium-orange glow on the
+        // horizon fading up into a dull brown-grey, and low cloud lit from below by the city.
+        if (uNightFactor > 0.0) {
+          float glow = exp(-max(dir.y, 0.0) * 9.0);
+          col += vec3(0.15, 0.095, 0.06) * glow * uNightFactor;
+          vec2 cuv = dir.xz / (dir.y + 0.12) * 1.6;
+          float cl = 0.0, amp = 0.5;
+          for (int i = 0; i < 4; i++) {
+            vec2 ip = floor(cuv), fp = fract(cuv);
+            fp = fp * fp * (3.0 - 2.0 * fp);
+            float n = mix(mix(hash(ip), hash(ip + vec2(1.0, 0.0)), fp.x), mix(hash(ip + vec2(0.0, 1.0)), hash(ip + vec2(1.0, 1.0)), fp.x), fp.y);
+            cl += n * amp; amp *= 0.5; cuv *= 2.1;
           }
+          float cover = smoothstep(0.42, 0.78, cl) * smoothstep(0.02, 0.2, dir.y);
+          col = mix(col, vec3(0.105, 0.105, 0.115) * (0.6 + 0.5 * glow + 0.4 * (1.0 - h)) + vec3(0.05, 0.03, 0.015) * glow, cover * 0.7 * uNightFactor);
         }
 
         gl_FragColor = vec4(col, 1.0);
