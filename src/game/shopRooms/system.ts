@@ -61,9 +61,9 @@ const DEFAULT_LIGHT = { color: '#f1f5ff', power: 0.9 }; // cool-white fluorescen
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
-const LIGHT_GAIN = 1.7;
+const LIGHT_GAIN = 0.8;
 /** Night: the room light as a share of its day strength (see applyLightLevels), and the lit panels and tubes. */
-const NIGHT_ROOM = 1.0;
+const NIGHT_ROOM = 1.7;
 const NIGHT_LIT = 0.6;
 /** The spill outside an opening by day, as a share of the room's strength, and how far it reaches (m). */
 const SPILL_DAY = 0.3;
@@ -488,7 +488,8 @@ class ShopRoomSystem {
         spill: { a: [o.p0[0], o.p0[1]], b: [o.p1[0], o.p1[1]], n: [o.nx, o.nz], reach: SPILL_REACH, power: power * (o.kind === 'glass' ? 0.5 : 0.62) },
       });
     }
-    paintRoomLight(patches, ROOM_LOD[this.tier].lightPx);
+    paintRoomLight(patches, ROOM_LOD[this.tier].lightPx, this.lightBox ?? undefined);
+    this.lightBox = null;
     this.applyLightLevels();
   }
 
@@ -760,7 +761,13 @@ class ShopRoomSystem {
     p.r.buildWorst = p.worst;
     p.r.buildSlices = p.slices;
     this.worstSlice = Math.max(this.worstSlice, p.worst);
-    if (lightChanged) this.lightDirty = true;
+    if (lightChanged) {
+      // only the part of the field round this room needs painting again
+      const r = p.r, m = SPILL_REACH * 1.5 + Math.max(r.dims.width, r.dims.depth);
+      const bx: [number, number, number, number] = [r.mx - m, r.mz - m, r.mx + m, r.mz + m];
+      this.lightBox = this.lightBox ? [Math.min(this.lightBox[0], bx[0]), Math.min(this.lightBox[1], bx[1]), Math.max(this.lightBox[2], bx[2]), Math.max(this.lightBox[3], bx[3])] : bx;
+      this.lightDirty = true;
+    }
     return true;
   }
   /** the longest single slice of room building so far (ms): the hitch a player could feel */
@@ -1037,6 +1044,7 @@ class ShopRoomSystem {
     }
   }
   private lightDirty = false;
+  private lightBox: [number, number, number, number] | null = null;
   /** The light field is painted and day or night has settled (a picture taken mid-change would be wrong for both). */
   private lightSettled() {
     return !this.lightDirty && (FACADE_NIGHT.value === 0 || FACADE_NIGHT.value === 1);

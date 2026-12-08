@@ -1285,6 +1285,12 @@ export function buildKeongSaikWedge(scene: THREE.Scene, ring: Ring, collide?: (r
   const rt = roomTextures(sIn1 - sIn0);
   const roomMat = roomMaterial(sIn1 - sIn0, rt.back, rt.mid);
   let tris = 0;
+  // These two already use every texture unit the GPU guarantees (their own maps plus the city's light fields):
+  // they leave out the shop rooms' light field, which would be the seventeenth.
+  for (const m of [skinMat, whiteMat] as THREE.Material[]) {
+    m.defines = { ...(m.defines ?? {}), ZB_NO_ROOMLIGHT: '' };
+    m.needsUpdate = true;
+  }
   const meshes: [Soup, THREE.Material, string, boolean][] = [
     [skin, skinMat, 'ksw-skin', true],
     [white, whiteMat, 'ksw-white', true],
