@@ -54,6 +54,7 @@ import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnoc
 import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamage';
 import { CrashFx } from './drive/crashFx';
 import { CameraRig, showCamToast } from './camera/cameraRig';
+import { addSightFadeTree, setSightLine } from './camera/sightFade';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
@@ -2131,6 +2132,7 @@ export class GameEngine {
 
   /** Compile every program variant `root` can draw with, now, for the current time of day. */
   private warmObject(root: THREE.Object3D) {
+    addSightFadeTree(root, (o) => o === this.tiles?.group);
     const layers = this.collectVariants(root);
     if (!layers.length) return;
     this.compileLayers(layers, this.timeOfDay === 'night');
@@ -2234,6 +2236,9 @@ export class GameEngine {
    * upload of the textures not yet sent (spread over frames) still running.
    */
   private async warmPass(): Promise<{ uploads: Promise<void> }> {
+    // Poles, posts and signs between the camera and the player dither out (camera/sightFade.ts):
+    // hooked before anything compiles, so the warm-up builds the programs that will be used.
+    addSightFadeTree(this.scene, (o) => o === this.tiles?.group);
     // With KHR_parallel_shader_compile the driver compiles them off the main thread.
     const layers = this.collectVariants(this.scene);
     this.compileLayers(layers, this.timeOfDay === 'night');
@@ -3788,8 +3793,11 @@ export class GameEngine {
       setYaw: (y: number) => {
         this.playerYaw = y;
       },
-      setLoco: (s: 'idle' | 'walk' | 'run') => this.setLocoState(s),
-      mixerUpdate: (dt: number) => this.playerMixer?.update(dt),
+      setLoco: (s: 'idle' | 'walk' | 'run', speed?: number) => this.setLocoState(s, speed),
+      mixerUpdate: (dt: number) => {
+        this.updateLocoBlend(dt);
+        this.playerMixer?.update(dt);
+      },
       floorY: (x: number, z: number) => this.floorY(x, z),
       blocked: (x: number, z: number, pad: number) => this.city.isPointBlocked(x, z, pad),
       audio: () => this.sfxCtx(),
@@ -3897,7 +3905,7 @@ export class GameEngine {
   private applyEntryPoses(now: number) {
     this.entryDir.applyPoses(now);
     this.jack.applyPoses(now);
-    this.busSys.applyPoses(now);
+    this.busSys.applyPoses(now, this.frameDt);
     for (const x of this.exitingDrivers) {
       if (!x.angry || x.walking || !x.d.bones.armR) continue;
       const t = (now - x.t0) / 1000;
@@ -4512,18 +4520,157 @@ export class GameEngine {
     return best;
   }
 
-  private setLocoState(next: 'idle' | 'walk' | 'run') {
-    if (this.activeLocoState === next) return;
+  private setLocoState(next: 'idle' | 'walk' | 'run', speed?: number) {
     this.activeLocoState = next;
-    if (!this.idleAction || !this.walkAction || !this.runAction) return;
-
-    this.idleAction.setEffectiveWeight(next === 'idle' ? 1 : 0);
-    this.walkAction.setEffectiveWeight(next === 'walk' ? 1 : 0);
-    this.runAction.setEffectiveWeight(next === 'run' ? 1 : 0);
+    // Ground speed for the cadence: on foot the movement code's own; elsewhere (the bus aisle) as given.
+    this.locoSpeed = speed ?? (next === 'idle' ? 0 : next === 'walk' ? 1.5 : 3);
   }
 
+  /** Clip weights now (idle, walk, jog): eased toward the state's, never switched in one frame. */
+  private locoW = [1, 0, 0];
+  private locoSpeed = 0;
+  private nativeWalk = 0;
+  private nativeJog = 0;
+
+  /**
+   * Crossfade idle / walk / jog and match their cadence to the ground speed, so feet do not slide and the
+   * body never pops from one clip to the next (GTA-style blend: ~0.2 s, walk and jog kept in step).
+   */
+  private updateLocoBlend(dt: number) {
+    const idle = this.idleAction, walk = this.walkAction, run = this.runAction;
+    if (!idle || !walk || !run) return;
+    if (!this.nativeWalk && this.playerModel && this.playerMixer) {
+      // ground speed of the two cycles (planted foot), measured once on the player's own body
+      const t = [idle.time, walk.time, run.time];
+      // each cycle alone (the others weighed out), then everything back as it was
+      idle.setEffectiveWeight(0);
+      run.setEffectiveWeight(0);
+      this.nativeWalk = measureWalkSpeed(this.playerModel, this.playerMixer, walk.getClip());
+      const jog = measureWalkSpeed(this.playerModel, this.playerMixer, run.getClip(), 9);
+      this.nativeJog = jog > this.nativeWalk * 1.3 ? jog : this.nativeWalk * 2.2;
+      for (const a of [idle, walk, run]) a.play();
+      idle.time = t[0];
+      walk.time = t[1];
+      run.time = t[2];
+    }
+    const v = this.locoSpeed;
+    const vw = this.nativeWalk || 1.4, vj = this.nativeJog || 3.2;
+    // target weights by speed: walk up to a brisk walk, then blend into the jog
+    let tw = [1, 0, 0];
+    if (this.activeLocoState !== 'idle' && v > 0.05) {
+      const toWalk = Math.min(1, v / Math.max(0.3, vw * 0.45));
+      const toJog = Math.max(0, Math.min(1, (v - vw * 1.15) / Math.max(0.3, vj * 0.85 - vw * 1.15)));
+      tw = [1 - toWalk, toWalk * (1 - toJog), toWalk * toJog];
+    }
+    const k = 1 - Math.exp(-dt / 0.11);
+    const w = this.locoW;
+    for (let i = 0; i < 3; i++) w[i] += (tw[i] - w[i]) * k;
+    const sum = w[0] + w[1] + w[2] || 1;
+    idle.setEffectiveWeight(w[0] / sum);
+    walk.setEffectiveWeight(w[1] / sum);
+    run.setEffectiveWeight(w[2] / sum);
+    // cadence follows ground speed (within what still reads as a walk / a jog)
+    const sw = v > 0.05 ? Math.max(0.75, Math.min(1.6, v / vw)) : 1;
+    const sj = v > 0.05 ? Math.max(0.8, Math.min(1.55, v / vj)) : 1;
+    walk.timeScale = sw;
+    run.timeScale = sj;
+    // walk and jog in step: the lighter one follows the heavier one's phase
+    if (w[1] > 0.02 && w[2] > 0.02) {
+      const a = w[1] >= w[2] ? walk : run, b = a === walk ? run : walk;
+      const ph = a.time / a.getClip().duration;
+      b.time = ph * b.getClip().duration;
+    }
+  }
+
+  // Fixed-step player movement with render interpolation: the walk is simulated at 60 Hz whatever the
+  // frame rate, and the model and camera follow a blend of the last two steps, so uneven frames (Safari,
+  // a slow frame, a 120 Hz screen) never show as a stutter in the character or the view.
+  private static readonly STEP = 1 / 60;
+  private simAcc = 0;
+  private simPrev = new THREE.Vector3();
+  private simPrevYaw = 0;
+  private simEnd = new THREE.Vector3(Infinity, 0, 0);
+  private simEndYaw = 0;
+  private yawRate = 0;
+  /** Where the player is drawn this frame (between the last two steps); the camera follows this. */
+  private playerDraw = new THREE.Vector3();
+  private playerDrawYaw = 0;
+
   private updatePlayer(dt: number) {
-    if (this.activeVehicle || this.entry || this.busSys.riding) return;
+    if (this.activeVehicle || this.entry || this.busSys.riding) {
+      this.simEnd.set(Infinity, 0, 0);
+      return;
+    }
+    const H = GameEngine.STEP;
+    // moved by something else since the last step (teleport, getting out of a car, off the bus): no blend
+    if (this.simEnd.distanceToSquared(this.playerPos) > 1e-8 || Math.abs(this.simEndYaw - this.playerYaw) > 1e-6) {
+      this.simPrev.copy(this.playerPos);
+      this.simPrevYaw = this.playerYaw;
+      if (this.simEnd.x === Infinity || this.simEnd.distanceToSquared(this.playerPos) > 4) this.simAcc = 0;
+    }
+    this.simAcc += dt;
+    let n = 0;
+    while (this.simAcc >= H && n < 6) {
+      this.simPrev.copy(this.playerPos);
+      this.simPrevYaw = this.playerYaw;
+      this.stepPlayer(H);
+      this.simAcc -= H;
+      n++;
+    }
+    if (n === 6) this.simAcc = 0;
+    this.simEnd.copy(this.playerPos);
+    this.simEndYaw = this.playerYaw;
+    const a = Math.min(1, this.simAcc / H);
+    this.playerDraw.lerpVectors(this.simPrev, this.playerPos, a);
+    let dy = this.playerYaw - this.simPrevYaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.playerDrawYaw = this.simPrevYaw + dy * a;
+    this.playerRoot.position.copy(this.playerDraw);
+    this.playerRoot.rotation.y = this.playerDrawYaw;
+    this.locoSpeed = this.currentMoveSpeed;
+    this.updateLocoBlend(dt);
+    this.playerMixer?.update(dt);
+    this.applyFrictionPose();
+  }
+
+  /** Where the player stands as drawn this frame (on foot: between fixed steps; otherwise playerPos). */
+  private footDraw() {
+    return this.simEnd.x !== Infinity ? this.playerDraw : this.playerPos;
+  }
+
+  /** Which way the last wall slide turned (+1 / -1, 0 = none): kept so the slide does not flip-flop. */
+  private slideSide = 0;
+
+  /**
+   * Blocked: slide along the obstacle instead of stopping or stair-stepping. The move is turned away
+   * from the wall a little at a time (5 degree steps, shortened by the cosine) until it is free, trying
+   * last step's side first. The old axis-by-axis fallback moved the full step on one axis and nothing on
+   * the other, so walking along a slanted wall or a kerb island alternated between a full step and half
+   * a step every frame: a visible judder, worst at a sprint.
+   */
+  private slideAlong(px: number, pz: number, mx: number, mz: number) {
+    const sides = this.slideSide < 0 ? [-1, 1] : [1, -1];
+    for (let deg = 5; deg <= 80; deg += 5) {
+      const a = (deg * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+      for (const sd of sides) {
+        const x = px + (mx * c - mz * sn * sd) * c;
+        const z = pz + (mx * sn * sd + mz * c) * c;
+        if (this.canMoveTo(px, pz, x, z, 0.45)) {
+          this.playerPos.x = x;
+          this.playerPos.z = z;
+          this.slideSide = sd;
+          return;
+        }
+      }
+    }
+    // a corner: the axis-by-axis fallback
+    this.slideSide = 0;
+    if (this.canMoveTo(px, pz, px + mx, pz, 0.45)) this.playerPos.x = px + mx;
+    if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, pz + mz, 0.45)) this.playerPos.z = pz + mz;
+  }
+
+  /** One fixed step of walking: input, speed, turning, collision, the floor. */
+  private stepPlayer(dt: number) {
 
     const forward =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
@@ -4542,8 +4689,8 @@ export class GameEngine {
         this.callbacks.onBlockedAction('walk');
       }
       this.setLocoState('idle');
-      this.playerMixer?.update(dt);
-      this.applyFrictionPose();
+      this.currentMoveSpeed = 0;
+      this.yawRate = 0;
       return;
     }
 
@@ -4569,7 +4716,10 @@ export class GameEngine {
 
     this.currentMoveSpeed += (targetSpeed - this.currentMoveSpeed) * Math.min(1, dt * 10);
 
-    if (turn !== 0) this.playerYaw += turn * 2.4 * dt;
+    // turning eases in and out (~80 ms) instead of starting and stopping dead
+    this.yawRate += (turn * 2.4 - this.yawRate) * (1 - Math.exp(-dt / 0.08));
+    if (Math.abs(this.yawRate) < 1e-3 && turn === 0) this.yawRate = 0;
+    this.playerYaw += this.yawRate * dt;
     if (Math.abs(forward) > 0.01 && this.currentMoveSpeed > 0.1) {
       this.camYawOffset *= Math.pow(0.25, dt);
       const dir = forward >= 0 ? 1 : -0.7;
@@ -4602,17 +4752,19 @@ export class GameEngine {
       if (this.canMoveTo(px, pz, r.x, r.z, 0.45)) {
         this.playerPos.x = r.x;
         this.playerPos.z = r.z;
-      } else {
-        if (this.canMoveTo(px, pz, r.x, pz, 0.45)) this.playerPos.x = r.x;
-        if (this.canMoveTo(this.playerPos.x, pz, this.playerPos.x, r.z, 0.45)) this.playerPos.z = r.z;
-      }
+        this.slideSide = 0;
+      } else this.slideAlong(px, pz, r.x - px, r.z - pz);
     }
     // Someone walked into us (strollers): ease the player out if there is room.
     {
       const r = this.resolvePeople(this.playerPos.x, this.playerPos.z);
       if ((r.x !== this.playerPos.x || r.z !== this.playerPos.z) && !this.city.isPointBlocked(r.x, r.z, 0.45)) {
-        this.playerPos.x = r.x;
-        this.playerPos.z = r.z;
+        // a sidestep at walking pace, not a jump to the clear spot in one step
+        const dx = r.x - this.playerPos.x, dz = r.z - this.playerPos.z;
+        const d = Math.hypot(dx, dz), cap = 2.6 * dt;
+        const k = d > cap ? cap / d : 1;
+        this.playerPos.x += dx * k;
+        this.playerPos.z += dz * k;
       }
     }
 
@@ -4626,10 +4778,6 @@ export class GameEngine {
 
     const fy = this.floorY(this.playerPos.x, this.playerPos.z);
     this.playerPos.y += (fy - this.playerPos.y) * Math.min(1, dt * 14);
-    this.playerRoot.position.copy(this.playerPos);
-    this.playerRoot.rotation.y = this.playerYaw;
-    this.playerMixer?.update(dt);
-    this.applyFrictionPose();
   }
 
   /**
@@ -4701,10 +4849,36 @@ export class GameEngine {
     }
   }
 
+  private _sightB = new THREE.Vector3();
+  /** The see-through capsule (camera/sightFade.ts): from the lens to the player's chest, or the car. */
+  private updateSightLine() {
+    const cam = this.camera.position;
+    if (this.dbgCam || this.photo?.active || this.cameraMode !== 'third-person') {
+      setSightLine(cam, null);
+      return;
+    }
+    const veh = this.entry ? null : this.activeVehicle?.vehicleState?.group;
+    if (veh) {
+      // the line ends at the car's own tail (its body is not to be cut), the radius a car's width
+      const b = this._sightB.set(veh.position.x, veh.position.y + 1.0, veh.position.z);
+      const dx = cam.x - b.x, dy = cam.y - b.y, dz = cam.z - b.z;
+      const l = Math.hypot(dx, dy, dz) || 1;
+      const back = Math.min(l - 0.2, (this._drive?.tel.halfLen ?? 2.3) + 0.7);
+      b.set(b.x + (dx / l) * back, b.y + (dy / l) * back, b.z + (dz / l) * back);
+      setSightLine(cam, b, this.activeVehicle?.bus ? 1.2 : 0.8, this.camRig.driveMode === 'hood' ? 0 : 0.6);
+      return;
+    }
+    const p = this.playerRoot.position;
+    const r = this.busSys.ride;
+    const seated = r && (r.state === 'seated' || r.state === 'sitting');
+    // inside a bus the capsule is thinner (a pole beside the line stays) and the lens ball smaller
+    setSightLine(cam, this._sightB.set(p.x, p.y + (seated ? 0.95 : 1.25), p.z), r ? 0.32 : 0.45, r ? 0.4 : 0.55);
+  }
+
   /** Project the player's head to CSS pixels for HUD anchoring (no React state, no allocation). */
   private _cssSize = new THREE.Vector2();
   private writeHeadScreen() {
-    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
+    const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.footDraw();
     const v = this._head.set(src.x, src.y + (this.activeVehicle ? 1.7 : 1.9), src.z).project(this.camera);
     // The canvas's CSS size as last set (reading clientWidth here forced a layout of the HUD React
     // had just changed, up to ~20 ms a frame).
@@ -5882,7 +6056,9 @@ export class GameEngine {
     } else if (veh) return false;
     else {
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-      this.camRig.onFoot({ x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
+      // the drawn (interpolated) player, not the last fixed step: the view moves as smoothly as the body
+      const fp = this.footDraw();
+      this.camRig.onFoot({ x: fp.x, y: fp.y, z: fp.z, yaw: this.simEnd.x !== Infinity ? this.playerDrawYaw : this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
     }
     this.cameraInitialized = true;
     this.camYawOffset = offsets.yaw;
@@ -6004,7 +6180,7 @@ export class GameEngine {
     const veh = this.entry ? null : this.activeVehicle;
     const target = veh?.vehicleState
       ? veh.vehicleState.group.position
-      : this.playerPos;
+      : this.footDraw();
     const yaw =
       (veh?.vehicleState ? veh.vehicleState.heading : this.playerYaw) +
       this.camYawOffset;
@@ -6199,15 +6375,26 @@ export class GameEngine {
     }
   }
 
-  private animate = () => {
+  private lastRafTs = -1;
+  private frameDt = 1 / 60;
+  private animate = (ts?: number) => {
     this.rafId = requestAnimationFrame(this.animate);
     if (this.photo?.active) {
       // The world is frozen while the photo refines.
       this.clock.getDelta();
+      this.lastRafTs = -1;
       this.photo.frame();
       return;
     }
-    const rawDt = this.clock.getDelta();
+    // Frame time from the rAF timestamps (the display's frame clock), not from when this callback
+    // happened to start: main-thread work before it would otherwise shift every frame's step and
+    // show as a judder in everything that moves.
+    let rawDt = this.clock.getDelta();
+    if (typeof ts === 'number') {
+      const d = this.lastRafTs >= 0 ? (ts - this.lastRafTs) / 1000 : -1;
+      if (d > 0 && d < 1) rawDt = d;
+      this.lastRafTs = ts;
+    }
     const now = performance.now();
     // a huge crash: a beat of hit-stop, then slow motion easing back to real time
     const dt = Math.min(rawDt, 0.05) * (this.hitStopAt ? this.crashTimeScale(now) : 1) * ((window as { __zbTimeScale?: number }).__zbTimeScale ?? 1);
@@ -6223,6 +6410,9 @@ export class GameEngine {
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
+    // the buses moved in updateAmbient: the rider goes with them this frame, not the next
+    this.busSys.follow();
+    this.frameDt = dt;
     this.crowd.rebuild(this.people);
     this.crowd.steer(dt, now, this.playerPos.x, this.playerPos.z, !this.activeVehicle);
     this.chaos.update(dt, now);
@@ -6233,6 +6423,7 @@ export class GameEngine {
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);
     this.applyEntryPoses(now);
     this.updateCamera(dt);
+    this.updateSightLine();
     this.writeHeadScreen();
     this.frameNo++;
     const driving = Boolean(this.activeVehicle);

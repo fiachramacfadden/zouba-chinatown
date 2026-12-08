@@ -216,8 +216,14 @@ export class RbHd {
         }
         parts.forEach((p, i) => {
           const t = b.tex[p];
-          this.queue.push(() => this.swap(t.c, new THREE.Source(imgs[i * 2])));
-          this.queue.push(() => this.swap(t.n, new THREE.Source(imgs[i * 2 + 1])));
+          // (a high map still in place from a release that was overtaken is closed as it is replaced)
+          const put = (tx: THREE.Texture, low: THREE.Source, img: ImageBitmap | HTMLImageElement) => {
+            const old = tx.source;
+            this.swap(tx, new THREE.Source(img));
+            if (old !== low) (old.data as ImageBitmap)?.close?.();
+          };
+          this.queue.push(() => put(t.c, t.cLow, imgs[i * 2]));
+          this.queue.push(() => put(t.n, t.nLow, imgs[i * 2 + 1]));
         });
         this.queue.push(() => (b.state = 'high'));
       })
@@ -229,13 +235,16 @@ export class RbHd {
   }
 
   private downgrade(b: BodyMaps) {
+    // one map a frame through the same queue as the upgrades: four re-uploads in one frame was a hitch
     for (const p of ['body', 'head'] as Part[]) {
       const t = b.tex[p];
       for (const [tx, low] of [[t.c, t.cLow], [t.n, t.nLow]] as const) {
-        const hi = tx.source;
-        if (hi === low) continue;
-        this.swap(tx, low);
-        (hi.data as ImageBitmap)?.close?.();
+        this.queue.push(() => {
+          const hi = tx.source;
+          if (hi === low || b.state !== 'low') return;
+          this.swap(tx, low);
+          (hi.data as ImageBitmap)?.close?.();
+        });
       }
     }
     b.state = 'low';
