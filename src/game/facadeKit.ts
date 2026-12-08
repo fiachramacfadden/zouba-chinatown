@@ -99,11 +99,14 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
         `#include <begin_vertex>
 {
   vec4 fkw = vec4(transformed, 1.0);
+  vec3 fkn = objectNormal;
   #ifdef USE_INSTANCING
   fkw = instanceMatrix * fkw;
+  mat3 fkm = mat3(instanceMatrix);
+  fkn = fkm * (fkn / vec3(dot(fkm[0], fkm[0]), dot(fkm[1], fkm[1]), dot(fkm[2], fkm[2])));
   #endif
   vFkW = (modelMatrix * fkw).xyz;
-  vFkN = normalize(mat3(modelMatrix) * objectNormal);
+  vFkN = normalize(mat3(modelMatrix) * fkn);
 }`
       );
     sh.fragmentShader = sh.fragmentShader

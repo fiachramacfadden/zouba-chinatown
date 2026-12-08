@@ -9,7 +9,13 @@ import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRo
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
-import { BLADE_COLS, BLADE_TILE, bladeRows, buildAwningMesh, buildInteriorAtlas, buildInteriorMidAtlas, queueAwning, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { Pen } from './facades/geo';
+import { pier } from './facades/ffw';
+import { buildAwnings, queueAwning } from './facades/awnings';
+import { PART_FAR, partGeometry, type PartName } from './facades/parts';
+import { buildUnitUpper, type UnitSinks } from './facades/unit';
+import { specForUnit, styleFor } from './facades/specs';
+import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -655,6 +661,25 @@ export async function buildShophouseLayer(
   const tubeB = new Bucket(); // emissive tube lights and lamp lenses
   const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
   const potShrubs: { g: THREE.BufferGeometry; x: number; z: number }[] = []; // leaf-card shrubs in pots
+  // facade system (src/game/facades): fine relief is left out on the low tier
+  const lowTier = (() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const t = q.get('tier') ?? q.get('gfx') ?? (localStorage.getItem('zb.gfx') !== 'auto' ? localStorage.getItem('zb.gfx') : null);
+      if (t && t !== 'auto') return t === 'low';
+      return (localStorage.getItem('zb.gfx.auto') ?? '').startsWith('low');
+    } catch { return false; }
+  })();
+  const partInst = new Map<PartName, { m: number[]; c: number[] }[]>();
+  const unitSinks: UnitSinks = {
+    plaster: plasterB, trim: trimB, glass: glassRoomB, tile: tileB,
+    leaf: (m, c, x, z) => leaves.push({ m, c: c.clone(), x, z }),
+    part: (name, m, c) => {
+      let l = partInst.get(name);
+      if (!l) partInst.set(name, (l = []));
+      l.push({ m, c });
+    },
+  };
   const SHUTTER_COLS = ['#5a3b26', '#6b4a2e', '#7a5532', '#4e3424', '#634632', '#80603f', '#2f4a3a', '#34483c', '#3a4f42', '#5f625f', '#6f6c66', '#4c5250'];
 
   const CREAM = new THREE.Color('#f3ecdc');
@@ -843,7 +868,10 @@ export async function buildShophouseLayer(
     // front; the clay-tile roof runs down to a projecting eave over the cornice.
     let mainFront: Edge | null = null;
     for (const e of edges) if (e.kind === 'front' && (!mainFront || e.len > mainFront.len)) mainFront = e;
-    const eaves = floors === 1 && !!mainFront && /Tanjong Pagar Road/.test(mainFront.road);
+    const rowStyle = styleFor(mainFront?.road ?? '', floors, bseed);
+    const rowUniform = hash(bseed * 4.4) < 0.45; // a row repainted as one, or unit by unit
+    const rowSpec = mainFront ? specForUnit((mainFront.ax + mainFront.bx) / 2, (mainFront.az + mainFront.bz) / 2, mainFront.nx, mainFront.nz, mainFront.road, floors, bseed, null, rowStyle) : null;
+    const eaves = !!rowSpec && rowSpec.top === 'eave';
     const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
     // real party walls met on the street fronts (URA plot boundaries): carried up through the roof as fire walls
     const partyLines: [number, number][] = [];
@@ -945,7 +973,7 @@ export async function buildShophouseLayer(
         plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.5));
         plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + FRIEZE_H, e.nx, e.nz);
       }
-      if (e.kind !== 'party') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H);
+      if (e.kind === 'exposed') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H); // fronts carry their own, unit by unit
       if (eaveEdge(e)) continue; // eaves front: the roof sits on the cornice
       plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.25));
       plasterB.wall(e.ax, e.az, e.bx, e.bz, top + FRIEZE_H, top + PARAPET_TOP, e.nx, e.nz);
@@ -958,6 +986,7 @@ export async function buildShophouseLayer(
       const leftIsA = (e.bx - e.ax) * e.rx + (e.bz - e.az) * e.rz > 0;
       const Lx = leftIsA ? e.ax : e.bx, Lz = leftIsA ? e.az : e.bz;
       const L = e.len;
+      const pen = new Pen(Lx, Lz, e.rx, e.rz, e.nx, e.nz);
       const P = (s: number, t = 0): [number, number] => [Lx + e.rx * s - e.nx * t, Lz + e.rz * s - e.nz * t];
       const sOf = (p: [number, number]) => (p[0] - Lx) * e.rx + (p[1] - Lz) * e.rz;
       const sa = sOf(ia), sb = sOf(ib);
@@ -1137,35 +1166,21 @@ export async function buildShophouseLayer(
             queueAwning({ ax: b0x, az: b0z, bx: b1x, bz: b1z, ox: e.nx, oz: e.nz, y: BEAM_B - 0.02, depth: 0.04, drop, color: awningCol, blind });
           } else {
             const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
-            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined });
+            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined, kind: look?.canopy === 'metal' ? 'tin' : undefined });
           }
         }
 
         // --- upper storeys of this unit
-        for (let f = 0; f < floors; f++) {
-          upperStorey(e, P, s0, s1, f, floors, ci, useed, fcol, look);
-          if (f > 0) {
-            // string course between upper floors
-            plasterB.setColor(CREAM);
-            const [a0x, a0z] = P(s0, -0.06), [a1x, a1z] = P(s1, -0.06);
-            const y = GROUND_H + f * FLOOR_H;
-            plasterB.wall(a0x, a0z, a1x, a1z, y - 0.06, y + 0.06, e.nx, e.nz);
-            plasterB.flat([P(s0), P(s1), P(s1, -0.06), P(s0, -0.06)], y + 0.06, true);
-          }
-        }
-        // plaster frieze under the top cornice
         {
-          const fr = Math.floor(hash(useed * 2.7 + ci) * 16);
-          const [u0, v0, u1, v1] = tileUV(fr % 2, Math.floor(fr / 2), 2, 16);
-          detailB.wall(f0x, f0z, f1x, f1z, top, top + FRIEZE_H, e.nx, e.nz, [u0, v0, u1, v1]);
-        }
-        // projecting cornice over the five-foot way, then a ledge with plants
-        plasterB.setColor(CREAM);
-        {
-          const [a0x, a0z] = P(s0, -0.22), [a1x, a1z] = P(s1, -0.22);
-          plasterB.wall(a0x, a0z, a1x, a1z, GROUND_H - 0.02, GROUND_H + 0.2, e.nx, e.nz);
-          plasterB.flat([P(s0), P(s1), P(s1, -0.22), P(s0, -0.22)], GROUND_H + 0.2, true);
-          plasterB.flat([P(s0), P(s1), P(s1, -0.22), P(s0, -0.22)], GROUND_H - 0.02, false);
+          // upper storeys from the unit's facade spec (src/game/facades): hero rows first, then the row's style
+          const spec = specForUnit(mid[0], mid[1], e.nx, e.nz, e.road, floors, rowUniform ? bseed : useed, look, rowStyle);
+          spec.top = eaves ? 'eave' : spec.top === 'eave' ? 'parapet' : spec.top;
+          const endOf = (adj: Edge) => adj.kind !== 'party' && adj.nx * e.nx + adj.nz * e.nz < 0.7;
+          buildUnitUpper(unitSinks, {
+            pen, P, s0, s1, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec, seed: useed, detail: lowTier ? 0 : 1,
+            endL: k === 0 && endOf(leftAdj), endR: k === bounds.length - 2 && endOf(rightAdj),
+          });
+          void ci; void fcol;
         }
         if (!hasShop) continue;
 
@@ -1309,23 +1324,19 @@ export async function buildShophouseLayer(
           colKeys.add(kk);
           const ccol = mixc(wallCol, CREAM, 0.6);
           plasterB.setColor(ccol);
-          plasterB.box(qx, 0, qz, COL, COL, BEAM_B, e.rx, e.rz, false);
-          // moulded base: plinth + torus
-          plasterB.setColor(ccol.clone().multiplyScalar(0.8));
-          plasterB.box(qx, 0, qz, COL + 0.12, COL + 0.12, 0.3, e.rx, e.rz);
-          plasterB.setColor(ccol.clone().multiplyScalar(0.92));
-          plasterB.box(qx, 0.3, qz, COL + 0.06, COL + 0.06, 0.08, e.rx, e.rz);
+          pier(plasterB, trimB, qx, qz, e.rx, e.rz, COL / 2, BEAM_B, [ccol.r, ccol.g, ccol.b], [ccol.r, ccol.g, ccol.b], [ccol.r * 0.78, ccol.g * 0.78, ccol.b * 0.78], !lowTier);
+          // beam across the walkway ceiling from the pier to the shopfront wall
+          {
+            const [bx0, bz0] = P(sc, COL + (D - COL) / 2);
+            plasterB.setColor(mixc(CREAM, new THREE.Color('#d8d2c4'), 0.5).multiplyScalar(0.9));
+            plasterB.box(bx0, CEIL - 0.28, bz0, 0.26, D - COL, 0.28, e.rx, e.rz, false);
+            plasterB.flat([P(sc - 0.13, COL), P(sc + 0.13, COL), P(sc + 0.13, D), P(sc - 0.13, D)], CEIL - 0.28, false);
+          }
           // Peranakan glazed-tile dado on the street face of some columns
           if (tilesAt(qx, qz, e.nx, e.nz) ?? hash(qx * 0.91 + qz * 1.37) < 0.45) {
             const [t0x, t0z] = P(sc - COL / 2 + 0.05, -0.004), [t1x, t1z] = P(sc + COL / 2 - 0.05, -0.004);
             tileB.wall(t0x, t0z, t1x, t1z, 0.42, 1.32, e.nx, e.nz, [0, 0, (COL - 0.1) / 0.15, 0.9 / 0.15]);
           }
-          // moulded capital: necking band, echinus, abacus
-          plasterB.setColor(CREAM);
-          plasterB.box(qx, BEAM_B - 0.5, qz, COL + 0.03, COL + 0.03, 0.05, e.rx, e.rz);
-          plasterB.box(qx, BEAM_B - 0.22, qz, COL + 0.06, COL + 0.06, 0.1, e.rx, e.rz);
-          plasterB.setColor(mixc(CREAM, ccol, 0.3));
-          plasterB.box(qx, BEAM_B - 0.12, qz, COL + 0.14, COL + 0.14, 0.12, e.rx, e.rz);
           // vertical signboard hung on the column face
           const vshop = unitShops[Math.min(k, unitShops.length - 1)];
           const vlist = vshop >= 0 ? VSIGN_FOR[SHOPS[vshop].kind] : undefined;
@@ -1432,7 +1443,7 @@ export async function buildShophouseLayer(
       if (ok && eaves) {
         // the slope carried 0.7 m past each eaves front, with a timber fascia board under its edge
         const g = rise / dPos;
-        const OV = 0.7;
+        const OV = 0.42;
         for (const e of edges) {
           if (!eaveEdge(e)) continue;
           const ha = hAt(e.ax, e.az), hb = hAt(e.bx, e.bz);
@@ -1446,7 +1457,10 @@ export async function buildShophouseLayer(
           for (const tri of up ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]])
             for (const k of tri) roofTileB.vert(q[k], [nrm.x, nrm.y, nrm.z], uvOf(q[k])[0], uvOf(q[k])[1]);
           plasterB.setColor(new THREE.Color('#5a3a28'));
-          plasterB.wall(q[3][0], q[3][2], q[2][0], q[2][2], Math.min(ha, hb) - dy - 0.2, Math.min(ha, hb) - dy, e.nx, e.nz);
+          plasterB.wall(q[3][0], q[3][2], q[2][0], q[2][2], Math.min(ha, hb) - dy - 0.14, Math.min(ha, hb) - dy, e.nx, e.nz);
+          // eaves gutter hung on the fascia
+          plasterB.setColor(new THREE.Color('#d9d6cc'));
+          plasterB.box((q[3][0] + q[2][0]) / 2 + e.nx * 0.07, Math.min(ha, hb) - dy - 0.15, (q[3][2] + q[2][2]) / 2 + e.nz * 0.07, e.len, 0.13, 0.1, -e.rx, -e.rz, false);
         }
       }
       if (!ok) {
@@ -2338,7 +2352,7 @@ export async function buildShophouseLayer(
       rx = nz, rz = -nx, hw = 2.1, t = 0.1;
     queueAwning({ ax: mx - rx * hw + nx * t, az: mz - rz * hw + nz * t, bx: mx + rx * hw + nx * t, bz: mz + rz * hw + nz * t, ox: nx, oz: nz, y: 3.55, depth: 1.5, drop: 0.55, color: '#7a1f2e', text: 'LOU LOU', fg: '#f4efe6' });
   }
-  const awningMesh = buildAwningMesh();
+  const awningMesh = buildAwnings(lowTier);
   if (awningMesh) scene.add(awningMesh);
   scene.add(buildCornerFeatures()); // rounded art deco corner of The Working Capitol
   add(glassShopB, interiorMaterial('shop', { atlas: shopAtlas, mid: midAtlas }), true, false, 'shop-glass', 0, 240);
@@ -2383,6 +2397,47 @@ export async function buildShophouseLayer(
       group.add(im);
       farChunks.push({ m: im, minX, maxX, minZ, maxZ, far: 60 });
     }
+  }
+  // facade library parts (src/game/facades/parts.ts): one instanced mesh per part and 96 m ground cell
+  {
+    const partMat = plasterize(std({ vertexColors: true }), { streaks: 0.5, base: 0 });
+    const PCELL = 96;
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    for (const [name, list] of partInst) {
+      const src = partGeometry(name, lowTier);
+      if (!src.pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(src.pos, 3));
+      geo.setAttribute('normal', packNormals(src.nor));
+      geo.setAttribute('color', packColors(src.col));
+      const cells = new Map<number, typeof list>();
+      for (const it of list) {
+        const k = Math.floor(it.m[3] / PCELL) * 4096 + Math.floor(it.m[11] / PCELL);
+        let a = cells.get(k);
+        if (!a) cells.set(k, (a = []));
+        a.push(it);
+      }
+      for (const items of cells.values()) {
+        const im = new THREE.InstancedMesh(geo, partMat, items.length);
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        items.forEach((it, i) => {
+          m4.set(it.m[0], it.m[1], it.m[2], it.m[3], it.m[4], it.m[5], it.m[6], it.m[7], it.m[8], it.m[9], it.m[10], it.m[11], 0, 0, 0, 1);
+          im.setMatrixAt(i, m4);
+          im.setColorAt(i, col.setRGB(it.c[0], it.c[1], it.c[2]));
+          minX = Math.min(minX, it.m[3]); maxX = Math.max(maxX, it.m[3]); minZ = Math.min(minZ, it.m[11]); maxZ = Math.max(maxZ, it.m[11]);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.computeBoundingSphere();
+        im.name = 'facade-parts';
+        im.castShadow = false;
+        im.receiveShadow = true;
+        im.matrixAutoUpdate = false;
+        group.add(im);
+        farChunks.push({ m: im, minX, maxX, minZ, maxZ, far: PART_FAR[name] ?? 80 });
+      }
+    }
+    partInst.clear();
   }
   const propMat = std({ vertexColors: true, roughness: 0.7 });
   // potted shrubs: merged per 96 m cell, hidden with the other street props past 110 m
