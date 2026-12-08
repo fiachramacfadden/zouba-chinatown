@@ -7,7 +7,7 @@
 //
 // Same conversion as the first sixteen bodies: three.js FBXLoader in headless Chrome, Biped bones renamed to the
 // Mixamo names the engine uses, a HeadTop_End bone, centimetres scaled to metres under an 'rb_scale' group; then
-// gltfpack (meshopt geometry, quantised attributes) and WebP colour maps. Body 512 px, head 1024 px, hair 256 px.
+// gltfpack (meshopt geometry, quantised attributes) and WebP colour maps. Body and head 512 px, hair 256 px.
 // No normal maps in the GLB (src/game/peopleHd.ts gives every body a flat one until its close-up maps stream in).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -144,7 +144,9 @@ for (const name of people) {
       const isHead = /head/i.test(m.name), isOp = /opacity/i.test(m.name), isBody = /body/i.test(m.name);
       const kind = isOp ? 'hair' : isHead ? 'head' : isBody ? 'body' : 'extra';
       const sm = new THREE.MeshStandardMaterial({ name: 'rb_' + kind, roughness: isOp ? 0.6 : 0.8, metalness: 0 });
-      if (m.map) sm.map = shrink(m.map, kind === 'hair' ? 256 : kind === 'head' ? 1024 : 512, isOp ? 'image/png' : 'image/jpeg');
+      // heads at 512 px (not the first sixteen's 1024): within 15 m peopleHd.ts streams the 2048 px face in, and this
+      // keeps each body near 3 MB of GPU memory instead of 7
+      if (m.map) sm.map = shrink(m.map, kind === 'hair' ? 256 : 512, isOp ? 'image/png' : 'image/jpeg');
       if (isOp) { sm.alphaTest = 0.4; sm.side = THREE.DoubleSide; }
       return sm;
     });

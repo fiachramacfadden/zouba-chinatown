@@ -67,7 +67,7 @@ add("cf_denim_skirt", "Female_Adult_02", "Sports_Female_02", sex="f", age="young
 add("cf_auntie_cardigan", "Female_Adult_09", "Business_Female_03", sex="f", age="elder", top=([(0.5, 0.25)], "auntie"), bottom=([(0.1, 0.6)], "trousersDark"))
 add("cf_auntie_beige", "Female_Adult_14", "Medical_Female_01", sex="f", age="elder", top=([(0.5, 0.4)], "auntie"), bottom=([(0.1, 0.6)], "denim"))
 add("cf_office_blouse", "Female_Adult_15", "Female_Adult_03", sex="f", roles=("ped", "office"), top=([(0.5, 0.4)], "blouse"), tol=(17, 24))
-add("cf_suit", "Business_Female_04", "Chef_Female_01", sex="f", roles=("office",))
+add("cf_suit", "Business_Female_04", "Business_Female_01", sex="f", roles=("office",))
 add("cf_grey_vest", "Female_Adult_13", "Female_Adult_05", sex="f", age="young", top=([(0.5, 0.25)], "vest"), bottom=([(0.1, 0.6)], "denim"))
 add("cf_tank", "Sports_Female_02", sex="f", age="young", top=([(0.5, 0.6)], "tee"))
 add("cf_nurse", "Medical_Female_01", sex="f", roles=("ped", "uniform"))
@@ -273,7 +273,16 @@ for e in P:
         hm *= 1 - hskin
     elif e["headslot"] and e["headslot"].startswith("scarf:"):
         uv = tuple(float(x) for x in e["headslot"][6:].split(","))
-        hm = slot_mask(head, *slot_dist(head, [uv]), 26, hskin) * ~region(head.shape, 0, 0.36, 0.8, 1)  # not the eyes
+        key = np.median(lab(patch(head, uv)), axis=0)
+        if np.hypot(key[1], key[2]) < 10:
+            # a white or grey scarf: colour distance misses its shadowed folds, so take every pale, colourless texel
+            # that is not skin (the face, neck and hands are all skin-toned)
+            L = lab(head)
+            C = np.hypot(L[..., 1], L[..., 2])
+            hm = np.clip((16 - C) / 6, 0, 1) * np.clip((L[..., 0] - 22) / 8, 0, 1) * (1 - hskin) * (1 - skin_candidates(head))
+        else:
+            hm = slot_mask(head, *slot_dist(head, [uv]), 26, hskin)
+        hm = hm * ~region(head.shape, 0, 0.36, 0.8, 1)  # not the eyes
     st = {k: stats(body, v) for k, v in ms.items()}
     hst = stats(head, hm) if hm is not None else None
     R = small(ms["top"]) if "top" in ms else np.zeros((256, 256), np.float32)

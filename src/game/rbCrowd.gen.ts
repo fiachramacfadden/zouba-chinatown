@@ -333,7 +333,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
  {
   "name": "cf_suit",
   "body": "Business_Female_04",
-  "head": "Chef_Female_01",
+  "head": "Business_Female_01",
   "sex": "f",
   "eth": "chinese",
   "age": "adult",
@@ -345,12 +345,12 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0086,
+  "headLum": 0.0085,
   "hd": {
    "bc": "Business_Female_04_cf_suit",
    "bn": "Business_Female_04",
-   "hc": "Chef_Female_01",
-   "hn": "Chef_Female_01"
+   "hc": "Business_Female_01",
+   "hn": "Business_Female_01"
   }
  },
  {
@@ -975,7 +975,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "scarf",
-  "headLum": 0.5153,
+  "headLum": 0.5154,
   "hd": {
    "bc": "Female_Adult_06",
    "bn": "Female_Adult_06",
@@ -1040,7 +1040,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
    "ped"
   ],
   "top": "kidTop",
-  "topLum": 0.1198,
+  "topLum": 0.1419,
   "bottom": null,
   "bottomLum": 0,
   "headSlot": null,

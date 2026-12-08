@@ -1358,6 +1358,7 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
 #endif`);
     };
     m.customProgramCacheKey = () => 'rb-crowd';
+    if (mask) m.userData.zbMask = mask; // (memory accounting in tests)
     return withSkin(m);
   });
 }
@@ -1581,7 +1582,10 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
           top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0] },
           bottom: { colour: cw.bottom ? bottom : null, lum: cw.bottomLum, channel: [0, 1, 0] },
           head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1] } : null,
-          hair: hcol && cw.headSlot === 'hair' ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] } : null,
+          // alpha cards: hair, or on the hijab bodies the scarf's fringe (the headscarf's colour, or the jubah's
+          // when the tudung is part of the body garment)
+          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] }
+            : src.body.hijab && cw.top && top ? { colour: top, lum: src.hairLum, channel: [1, 1, 1] } : null,
         };
         picker.record(src.body, variant, mo.at);
       } else if (picked) picker.record(picked, `${tee ?? ''}|${jeans ?? ''}`, mo.at);
