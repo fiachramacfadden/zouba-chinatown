@@ -439,6 +439,57 @@
   margin-left: 6px;
   font-size: var(--zb-t-13);
 }
+/* the end of a mission: the reward, large, on the world; the phrases you used as chips */
+.ms-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  text-align: center;
+}
+.ms-done-name {
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  color: var(--zb-text);
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.ms-done-name .zb-hz {
+  font-size: var(--zb-t-22);
+  font-weight: 700;
+}
+.ms-done-cash {
+  margin-top: 2px;
+  font: 800 64px / 1 var(--zb-font);
+  letter-spacing: -0.02em;
+  color: var(--zb-acc);
+  animation: ms-cash 420ms var(--zb-ease) both;
+}
+.ms-done-bonus {
+  margin-top: 6px;
+  font: 600 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.ms-done-words {
+  margin-top: 14px;
+}
+.ms-done-words .zb-chip {
+  animation-delay: calc(120ms + var(--i, 0) * 60ms);
+}
+@keyframes ms-cash {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+/* the summary is the moment: the banner and the badge toast do not talk over it */
+body:has(#mission-card[data-view='summary']) :is(#hud-banner, #badge-toast) {
+  display: none;
+}
+@media (max-width: 520px) {
+  .ms-done-cash {
+    font-size: 52px;
+  }
+}
 .ms-keypad {
   display: flex;
   gap: 6px;

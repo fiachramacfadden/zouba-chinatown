@@ -3,7 +3,8 @@ import type { GameEngine } from '../../game/GameEngine';
 import { X } from 'lucide-react';
 import { missions, type Summary, type View } from '../../missions/runner';
 import { learnBus } from '../../learn/bus';
-import { IconButton, K, Pill, Row } from '../../ui/kit';
+import { IconButton, K, Keypad, Pill, Row } from '../../ui/kit';
+import { listen } from '../../services/geminiClient';
 
 /** Another panel is open that Esc should close first (it must never also quit the mission). */
 const otherPanelOpen = () =>
@@ -102,11 +103,7 @@ const KeypadView: React.FC = () => {
   if (!k) return null;
   return (
     <div id="mission-keypad" className="zb-dock" style={{ bottom: `calc(${SUB_BOTTOM + 96}px + var(--zb-safe-b))`, pointerEvents: 'none' }}>
-      <div className="ms-keypad zb-in" aria-label="Type the code">
-        {Array.from({ length: k.len }, (_, i) => (
-          <span key={i}>{k.typed[i] ?? ''}</span>
-        ))}
-      </div>
+      <Keypad len={k.len} typed={k.typed} />
       <K>0–9</K>
     </div>
   );
@@ -145,7 +142,7 @@ const Intro: React.FC<{ v: Extract<View, { kind: 'intro' }> }> = ({ v }) => {
         <div className="ms-brief-label">
           <span className="zb-hz" lang="zh-Hans">{m.story ? '红乐' : m.cn}</span> {m.story ? `Chapter ${m.story}` : m.title}
         </div>
-        <div className="ms-brief-main">{m.blurb}</div>
+        <div className="ms-brief-main" data-words="brief">{m.blurb}</div>
         {/* the one to three things you will pick up on the way: the hanzi only, no sentence around them */}
         {v.words.length > 0 && (
           <div className="ms-brief-words">
@@ -169,7 +166,7 @@ const FailCard: React.FC<{ v: Extract<View, { kind: 'fail' }> }> = ({ v }) => (
       <div className="ms-brief-label">
         <span className="zb-hz" lang="zh-Hans">没关系</span> no worries
       </div>
-      <div className="ms-brief-main">{v.reason}</div>
+      <div className="ms-brief-main" data-words="brief">{v.reason}</div>
     </div>
     <Row>
       <Go hz="再来" py="zài lái" label="Try again" />
@@ -178,25 +175,33 @@ const FailCard: React.FC<{ v: Extract<View, { kind: 'fail' }> }> = ({ v }) => (
   </BriefShell>
 );
 
+/**
+ * The end of a mission is a moment, not a report: the money, large, straight on the world; the two
+ * or three phrases you used (tap one to hear it); one key to go on.
+ */
 const SummaryCard: React.FC<{ v: Extract<View, { kind: 'summary' }> }> = ({ v }) => {
   const s: Summary = v.s;
+  const bonus = s.bonuses.filter((x) => x.cash !== 0).slice(0, 2);
   return (
     <BriefShell id="summary" data={{ mission: v.m.id }}>
-      <div className="ms-brief">
-        <div className="ms-brief-label">
-          <span className="zb-hz" lang="zh-Hans">{v.m.story ? '红乐' : v.m.cn}</span> {v.m.story ? `Chapter ${v.m.story} done` : 'done'}
+      <div className="ms-done" data-words="summary">
+        <div className="ms-done-name zb-halo">
+          <span className="zb-hz" lang="zh-Hans">{v.m.story ? '红乐' : v.m.cn}</span>
+          {v.m.story ? <span> Chapter {v.m.story}</span> : null}
         </div>
-        <div className="ms-brief-main zb-num">
-          +${s.cash}
-          {s.bonuses.length > 0 && <span className="ms-brief-label"> {s.bonuses.map((x) => `${x.label} ${x.cash >= 0 ? '+' : '−'}$${Math.abs(x.cash)}`).join(' · ')}</span>}
-        </div>
+        <div className="ms-done-cash zb-num zb-halo">+${s.cash}</div>
+        {bonus.length > 0 && (
+          <div className="ms-done-bonus zb-num zb-halo">
+            {bonus.map((x) => `${x.label} ${x.cash >= 0 ? '+' : '−'}$${Math.abs(x.cash)}`).join(' · ')}
+          </div>
+        )}
         {s.words.length > 0 && (
-          <div className="ms-brief-words">
-            {s.words.slice(0, 3).map((w) => (
-              <span key={w.e.id} style={{ whiteSpace: 'nowrap' }}>
+          <div className="zb-row ms-done-words">
+            {s.words.slice(0, 3).map((w, i) => (
+              <button key={w.e.id} type="button" className="zb-chip" style={{ ['--i' as string]: i + 1 }} onClick={() => listen(w.e.hz, w.e.py).catch(() => undefined)} title={`${w.e.py} · listen`}>
                 <span className="zb-hz" lang="zh-Hans">{w.e.hz}</span>
                 <span className="zb-en">{gloss(w.e.en)}</span>
-              </span>
+              </button>
             ))}
           </div>
         )}
