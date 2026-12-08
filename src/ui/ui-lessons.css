@@ -492,7 +492,7 @@
   }
 }
 /* the summary is the moment: the banner and the badge toast do not talk over it */
-body:has(#mission-card[data-view='summary']) :is(#hud-banner, #badge-toast) {
+body:has(#mission-card[data-view='summary']) :is(#hud-banner, .zb-badge-toast) {
   display: none;
 }
 @media (max-width: 520px) {

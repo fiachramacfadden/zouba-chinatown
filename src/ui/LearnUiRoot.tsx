@@ -117,7 +117,7 @@ const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> 
   return (
     <div ref={elRef} id="word-card" data-hanzi={item.hz} className="zb-anchor" style={{ pointerEvents: 'auto' }}>
       <div key={c.id} className="zb-bubble" data-tail="down" style={{ minWidth: 150, padding: '12px 20px 14px' }}>
-        {item.ctx && (c.expanded || !teaches) && <span className="zb-bubble-ctx">{item.ctx}</span>}
+        {item.ctx && (c.expanded || !teaches) && !opts.actions?.some((x) => x.label === item.ctx) && <span className="zb-bubble-ctx">{item.ctx}</span>}
         <span
           className="zb-bubble-hz"
           lang="zh-Hans"

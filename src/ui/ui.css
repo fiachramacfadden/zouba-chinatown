@@ -700,6 +700,8 @@ button.zb-bubble {
     zb-leave var(--zb-out) ease-in var(--life, 3000ms) forwards;
 }
 .zb-toast .zb-hz {
+  flex: none;
+  white-space: nowrap;
   font-size: var(--zb-t-22);
   line-height: 1.2;
 }
