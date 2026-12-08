@@ -120,6 +120,38 @@ Notes on this batch:
 - **Terrain.** About 31 m cells, heights relative to the street at the origin (EGM2008 source datum). See `docs/terrain/RESEARCH_NOTES.md` on the am-terrain branch for the other elevation sources and why FABDEM (CC BY-NC-SA) and Google elevation cannot ship.
 - **Searched, nothing in the window:** LTA DataMall School Zone and Silver Zone; NEA Designated Smoking Areas. Not worth a layer: NEA Recycling Bins (19 MB island-wide), URA rail line/station footprints (underground here), URA street-block plans (planning circulars, not geometry the game needs).
 
+## Skyline heights and the Chinatown Complex front (2026-12-08, am-world)
+
+| File / place | Source | Licence | Attribution |
+|---|---|---|---|
+| `skyline_blocks.json` (27 HDB blocks: Chinatown Complex 335/335A/335B, Kreta Ayer 333/334, Banda St 5, Sago Lane 4, Hong Lim 531-538, Tanjong Pagar Plaza 1/5/6/7/8, The Pinnacle@Duxton 1A-1G; whole footprints, not clipped to the window) | HDB Existing Building (https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view) joined on block and postal code to HDB Property Information (https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view), both fetched 2026-12-06; built by `tools/opendata/build_skyline_blocks.py` | Singapore Open Data Licence v1.0 | Contains information from HDB Existing Building and HDB Property Information accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `skyline_blocks.json` `osm` and `ppcSlab`; heights used in `src/game/skylineFixes.ts` and the People's Park Complex slab in `src/game/civicLandmarks.ts` | OpenStreetMap: Cecil Court height 56 (way 172025312), 158 Cecil Street 14 levels (way 171995560), MND Building Annexe B 5 levels (way 117058629), Hong Lim Market and Food Centre height 16 (way 125836967), People's Park Complex podium height 25 (way 44414589) and slab building:part outline, height 102, levels 4-31 (way 326926558; https://api.openstreetmap.org/api/0.6/way/326926558/full.json, 2026-12-08). Overpass snapshot 2026-12-05 for the rest. | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
+| The Pinnacle@Duxton height 156 m and sky gardens at storeys 26 and 50 | Facts from https://en.wikipedia.org/wiki/The_Pinnacle@Duxton (text not copied) | n/a (facts) | none needed |
+| Chinatown Complex front (`src/game/chinatownComplex.ts`) | Modelled by hand, not traced, from dated Wikimedia Commons photos used as reference only: File:Chinatown Complex 09-11-2023(1).jpg and (2).jpg, File:Chinatown, Singapore 24 September 2024 01.jpg (licences on each file page). No pixels used. | n/a (reference) | none needed; nothing derived is shipped |
+| Shop types by street (`src/game/shopfrontArt.ts` fillers) | Licensed food shops from `eating_establishments.json` (above) decide which unnamed units are eateries; the street mix follows the accuracy audit's dated Commons photos. No names are invented or copied. | as above | as above |
+| Maxwell Food Centre stall count (104 units) | NEA stall count 103 in `hawker_centres.json` (above) | as above | as above |
+| Chinese street names (`src/game/chinatownGps.ts`, `src/learn/lexicon.ts`) | `street_names_zh.json` (above). Kreta Ayer Rd 水车路 also per Savage and Yeoh, *Singapore Street Names* (cited on https://en.wikipedia.org/wiki/Kreta_Ayer_Road). `street_names_zh.json` now keeps simplified forms in `zh` (South Bridge Rd 桥南路, as on the LTA bus-stop names; Kreta Ayer Square 牛车水广场) with the traditional OSM tag in `zhHant`. | as above | as above |
+
+No Google Maps, Places, Street View or 3D Tiles content was used for any of the above.
+
+## Round 2 references: Chinatown Complex, People's Park Complex, skyline facades, Smith St, Blk 333 (2026-12-08, am-world)
+
+All modelled by hand on procedural canvas textures; the photos below were looked at for colours, layout
+and proportions only (no pixels copied, nothing traced). Textures reused: ambientCG `Granite005A` (steps)
+and Poly Haven `painted_plaster_wall` (painted render), both CC0 and already credited.
+
+| Place (file) | Reference, date | Licence of the reference |
+|---|---|---|
+| Chinatown Complex front (`chinatownComplex.ts`): panel colours and arrangement, canopy, frame, name board | Commons File:Chinatown_Complex_09-11-2023(1).jpg to (6).jpg (2023-11-09); File:Chinatown,_Singapore_24_September_2024_01.jpg (2024-09-24); File:Singapore_(2026)_-_192.jpg (2026-11-23) | CC BY-SA 4.0 (look-only) |
+| People's Park Complex (`peoplesParkComplex.ts`): red-and-white repaint, pearl logo, crown, end panels with 珍 珠 坊, service cores, podium, billboard | Owner's reference photos (2026-12-08, look-only, not in the repo); Commons File:People's_Park_Complex photos of 2026-02-17 by S5A-0043 (from Smith St and from Pagoda St); repaint dates from mothership.sg (2025-05-27) | CC BY 4.0 (look-only) |
+| The Pinnacle@Duxton facade (`skyline.ts`) | Commons photos of 2023-08-14 (Julle) and 2024-01-22 (Jakubhal) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
+| Hong Lim blocks colours (`skyline.ts`) | Commons photo of Hong Lim Market exterior, 2025-09-12 (Kbseah) | CC BY-SA 4.0 (look-only) |
+| Tanjong Pagar Plaza colours (`skyline.ts`) | Commons photo of 2019-02-09 (Wanderingchina); older than wanted, low confidence | CC BY-SA 4.0 (look-only) |
+| Kreta Ayer blocks behind Chinatown Complex (`skyline.ts`) | the 2024-09-24 Chinatown Complex photo above | CC BY-SA 4.0 (look-only) |
+| Blk 333 Kreta Ayer Rd stands (19 storeys, 1981) | HDB Property Information on data.gov.sg (above), data to 2025-12-31 | Singapore Open Data Licence v1.0 |
+| Smith St canopy (centre columns, soffit panels), no deck, tables or kiosks since the food street closed | Commons Smith St photos of 2026-02-17 (S5A-0043); closure on 2021-10-22 per mothership.sg; master tenancy per SLA press release (2023-11-30) | CC BY 4.0 (look-only) |
+| Smith St food-street signboards (`shopfrontArt.ts` SMITH_FNB) | Invented names; types per the photos and the 2025 tenant list (yahoo / Chinatown Business Association, 2025-02-14) | n/a |
+
 ## Searched but empty in this area
 
 - data.gov.sg LTA Bicycle Rack (d_937424cca6d1617288a82a7aeb89f76d): no racks inside the window.
@@ -250,3 +282,35 @@ Chosen to match dated photos of the real streets (reference only, nothing traced
 trim sheet for the South Bridge Rd landmarks) are original, generated by `tools/landmarks/`; no external data. The
 reference photographs (Wikimedia Commons; CC BY / CC BY-SA / CC0, per file) are listed in
 `docs/realism/LANDMARK_REFS.md` and were viewed only, never shipped or traced.
+
+## Kopitiams and the Keong Saik wedge
+
+Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `public/data/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.
+
+| What | Source | Date | Licence / use |
+|---|---|---|---|
+| The wedge at Keong Saik Rd / Teck Lim Rd is OSM building 771 (36 Keong Saik Rd), not building 477 (477 is the Keong Saik Rd / Neil Rd corner) | OSM POI n4882160421 and the building footprints in `singapore_osm.json` | OSM extract as logged above | ODbL 1.0 |
+| Wedge history: triangular three-storey building with a red-and-white facade; Tong Ah Eating House there from 1939 to 14 July 2013, then at 35 Keong Saik Rd; a burger restaurant from May 2014 with a 3rd-floor bar and a rooftop bar; Potato Head left in October 2024; successor "1939" closed 31 May 2025; a new multi-level dining concept reported from mid-November 2025 | Wikipedia, "Tong Ah Building" (https://en.wikipedia.org/wiki/Tong_Ah_Building); Mothership 2024-10 and 2025-05, Time Out Singapore 2024-10 and 2025-05 | read 2026-12-08 | facts only, nothing copied |
+| Wedge form and colours: white walls, rounded street corner with red horizontal bands at every floor, red-framed louvred windows with louvred vents over them, stepped parapet dated "1939" with a red mast, 東亞 in red over the ground floor, white arcade columns with red caps | Commons "Dong Ya building, Chinatown.jpg" by Tonyndr (taken 2020-12-17, CC BY-SA 4.0); Commons "36 Keong Saik Road Singapore (2025) - img 01/03/05.jpg" by Chainwit. (taken 2025-03-08, CC BY 4.0) | 2020-12-17, 2025-03-08 | used as reference only (colours and form), no pixels copied |
+| Wedge record name "SAM KOK LAU 三角楼 Kitchen · Rooftop Bar" | invented (Cantonese for "triangle house"); the operators changed in 2024 and 2025, so no real brand is shown | n/a | original |
+| Tong Ah Eating House at 35 Keong Saik Rd is a coffee shop (record kind "eating house") | Wikipedia (above); Straits Times 2013-07-13 report as reposted; listings giving 35 Keong Saik Rd | read 2026-12-08 | facts only |
+| Tiong Shian Porridge Centre, 265 New Bridge Rd, is a coffee shop with about 40 tables, half on the pavement | Burpple and OpenRice reviews; NEA list (above) has 5 licences at 265 New Bridge Rd, 4 of them individual stall holders | read 2026-12-08 | facts only; NEA list under Singapore Open Data Licence v1.0 |
+| Ocean Curry Fish Head, 181 Telok Ayer St, trades as a stall in a coffee shop | Makansutra feature; NEA list: 3 individual stall licences at 181 Telok Ayer St | read 2026-12-08 | facts only; Singapore Open Data Licence v1.0 |
+| Yi Xin Vegetarian, 39 Temple St, is a cai fan eating house | Seth Lui and Johor Kaki reviews; NEA list: 3 individual stall licences at 39/41 Temple St | read 2026-12-08 | facts only; Singapore Open Data Licence v1.0 |
+| Nanyang Old Coffee, 268 South Bridge Rd, is a kopi-and-toast coffee shop with a small coffee museum upstairs | chinatown.sg listing; reviews | read 2026-12-08 | facts only |
+| Not added: Foong Kee Coffee Shop, 6 Keong Saik Rd (still on OSM) | closed 15 June 2021, unit sold (ladyironchef 2021-05; Commonwealth Crescent reopening reported 2023-02) | read 2026-12-08 | n/a |
+
+The wedge's shell (`src/game/keongSaikWedge.ts`, 2026-12-09) is modelled from the two dated Commons photo sets above (look-only): rounded nose fitted to the OSM footprint's short end, ledges, windows, vents, columns, the stepped 1939 parapet with its mast and the 東亞 lettering. Textures are painted procedurally; the plaster detail is the existing CC0 set used by `facadeKit.plasterize`.
+
+How "coffee shop" was judged: the NEA list does not say which licences are coffee shops, so an address with several licences held by individuals (stall holders) under one roof was taken as a multi-stall coffee shop, and then checked against a dated review or listing before the record changed. HDB void-deck coffee shops on the NEA list (Blk 5 Banda St #01-52, Blk 34 Upper Cross St) are not shop records: those blocks are drawn by the skyline layer, which has no ground-floor shop units yet.
+
+## Yue Hwa Building, The Majestic and People's Park Centre (2026-12-09, am-world)
+
+Both buildings are drawn in `src/game/plainBuildings.ts` (styles `emporium` and `theatre`) on procedural canvas textures. The photos were used for colour, form and proportion only (no pixels copied, nothing traced). The plaster detail is the CC0 set already used by `facadeKit.plasterize`.
+
+| What | Reference, date | Licence |
+|---|---|---|
+| Yue Hwa Building, 70 Eu Tong Sen St (former Great Southern Hotel): five storeys of cream render, oxblood bands at every floor and over each window, dark three-light windows, arched five-foot way, deep eaves on red brackets, rooftop pavilion. The red 裕華國貨 / YUE HWA banners are the shop's branding and are not drawn | Commons File:(SGP-Singapore)_Yue_Hwa_Building_2026-02-17.jpg by S5A-0043 (taken 2026-02-17); File:Yue_Hwa_Building,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24) | CC BY 4.0 / CC BY-SA 4.0 (look-only) |
+| The Majestic, 80 Eu Tong Sen St (1928 Majestic Theatre, conserved): white walls, green-framed windows, polychrome tile frame, stepped tiled gable, ceramic Cantonese-opera panels, its own name in green capitals | Commons File:The_Majestic,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24); File:Chinatown-SG_-_The_Majestic_(2025)_-_img_01.jpg and img_03.jpg by Chainwit. (taken 2025-03-08) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
+| The Majestic was rebuilt as a three-storey mall and opened on 2003-01-17 | Wikipedia, "The Majestic, Singapore" (read 2026-12-09) | facts only |
+| People's Park Centre, 101 Upper Cross St, is still standing. Its third collective-sale tender (S$1.48 billion guide price) ran from 2026-07-16 to 2026-09-16; no sale result or demolition was found. It is over 45 m tall, so the game keeps its photogrammetry tiles | EdgeProp, "People's Park Centre takes third stab at collective sale with $1.48 bil guide price" (2026-07); Stacked Homes and The Independent SG reports of the same tender | facts only |
