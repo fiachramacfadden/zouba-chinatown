@@ -410,6 +410,28 @@ if (mk.b > 0.5) { pc = cPed; pk = inlay ? 3 : pedK; }
 else if (onRamp > 0.5 && dd < 0.8) pc = cDrain;
 else if (inPlaza > 0.5) pc = plazaEdge > 0.5 ? vec3(0.36, 0.35, 0.33) * (0.85 + 0.3 * cPlaza.g) : cPlaza;
 else { pc = cSide; pk = 0; }
+// Upper Cross St / New Bridge Rd junction: dark blue-grey stone tiles (about 600 x 300 mm) in a running bond laid
+// diagonally, with the odd light beige tile set in (owner's photo of the Upp Cross St corner, Mid-Autumn 2023).
+// Only the corners around the junction; the extent past the photo is not confirmed.
+bool slab = false;
+if (pk == 0 && length(pw - vec2(24.0, 424.0)) < 42.0) {
+  slab = true;
+  vec2 q = pr / vec2(0.6, 0.3);
+  float row = floor(q.y);
+  q.x += mod(row, 2.0) * 0.5;
+  vec2 id = vec2(floor(q.x), row);
+  vec2 f = fract(q);
+  float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+  float h2 = fract(sin(dot(id, vec2(269.5, 183.3))) * 43758.5453);
+  float detail = dot(cSide, vec3(0.3, 0.59, 0.11)) / 0.55;
+  vec3 tile = vec3(0.05, 0.056, 0.07) * (0.9 + 0.2 * h) * mix(1.0, detail, 0.35);
+  if (h2 < 0.03) tile = vec3(0.36, 0.33, 0.27) * (0.92 + 0.1 * h) * mix(1.0, detail, 0.25);
+  // 4 mm grout joints, slightly sunk (the colour-derived bump makes the edge)
+  vec2 jd = min(f, 1.0 - f) * vec2(0.6, 0.3);
+  float j = min(jd.x, jd.y);
+  pc = mix(vec3(0.035, 0.036, 0.038), tile, smoothstep(0.002, 0.005, j));
+  pk = 3;
+}
 // Kreta Ayer Square: one uniform field of clay pavers (the pedestrian-way strokes left wavy
 // red/grey seams across the plaza)
 if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 && pw.y > 45.0 && pw.y < 125.0) { pc = cPed; pk = inlay ? 3 : pedK; }
@@ -417,7 +439,7 @@ if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
   { pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g); pk = 3; }
 // scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
-float zbPaveR = 0.86;
+float zbPaveR = slab ? 0.72 : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
   vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;

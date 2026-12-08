@@ -3902,7 +3902,7 @@ export class GameEngine {
       this.skyDome.mesh.visible = true;
       // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
       // (night photos over Chinatown: the zenith never goes black through the haze and light pollution)
-      this.skyDome.uniforms.uTopColor.value.set('#182234');
+      this.skyDome.uniforms.uTopColor.value.set('#1b212e');
       this.skyDome.uniforms.uHorizonColor.value.set('#3b3a40');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
       this.scene.background = new THREE.Color('#121826');
