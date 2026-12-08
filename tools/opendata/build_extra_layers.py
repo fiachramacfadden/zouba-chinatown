@@ -370,6 +370,9 @@ def build_civic():
         if not xz or not in_window(*xz):
             continue
         p = f['properties']
+        # Repo naming policy: one small hotel (postal 088387) is left out of the shipped layer.
+        if str(p.get('POSTALCODE') or '').zfill(6) == '088387':
+            continue
         # KEEPERNAME (a person) and HYPERLINK (an e-mail address) are deliberately not kept.
         items.append([xz[0], xz[1], 'hotel', clean(p.get('NAME')), str(p.get('POSTALCODE') or '').zfill(6), num(str(p.get('TOTALROOMS') or ''))])
     for f in gj('spf_establishments.geojson'):
