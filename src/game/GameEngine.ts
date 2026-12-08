@@ -1337,8 +1337,9 @@ export class GameEngine {
   }
 
   private async loadHumanAndVehicleAssets() {
+    // The parser (and the file's whole binary it caches) is not needed once the scene is built.
     const loadGltf = (url: string) =>
-      new Promise<any>((resolve, reject) => this.gltfLoader.load(url, resolve, undefined, reject));
+      new Promise<any>((resolve, reject) => this.gltfLoader.load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
     const carPromise = loadGltf('/models/car.glb');
     // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
