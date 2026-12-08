@@ -196,7 +196,8 @@ export function buildSchoolDesk(): THREE.Group {
   const topGeo = new THREE.ExtrudeGeometry(roundedRect(W, D, 0.02), { depth: T, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 6 });
   // UVs of the caps follow x/y of the shape: map the 0.6 × 0.45 m top onto the whole texture
   const uv = topGeo.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + W / 2) / W, (uv.getY(i) + D / 2) / D);
+  // turned 180°, so anything written on the laminate reads the right way up from the seat
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - (uv.getX(i) + W / 2) / W, 1 - (uv.getY(i) + D / 2) / D);
   const top = new THREE.Mesh(topGeo, [laminate, edge]);
   top.rotation.x = -Math.PI / 2;
   top.position.set(0, TOPY, TOPZ);

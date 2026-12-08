@@ -107,7 +107,22 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
     const clear = (L: ReturnType<typeof lay>) => {
       const pts = [L.P, L.D, L.B, L.stand, L.B.clone().addScaledVector(L.s, 0.75), L.B.clone().addScaledVector(L.s, -0.75), L.P.clone().lerp(L.B, 0.5)];
-      return pts.every((q) => e.learnSpotClear(q.x, q.z, 0.4)) && e.learnSpotClear(L.cam.x, L.cam.z, 0.3, true);
+      return pts.every((q) => e.learnSpotClear(q.x, q.z, 0.4)) && e.learnSpotClear(L.cam.x, L.cam.z, 0.3, true) && seen(L);
+    };
+    /**
+     * The camera must see the whole board, the desk and her place: no pillar, pole or hydrant on the
+     * sight lines. The shot is near eye level, so footprints along each line are a fair test.
+     */
+    const seen = (L: ReturnType<typeof lay>) => {
+      const targets = [L.B, L.B.clone().addScaledVector(L.s, 0.8), L.B.clone().addScaledVector(L.s, -0.8), L.B.clone().addScaledVector(L.s, 1.45), L.D, L.stand];
+      return targets.every((t) => {
+        const n = Math.max(2, Math.ceil(L.cam.distanceTo(t) / 0.25));
+        for (let i = 1; i < n; i++) {
+          const q = L.cam.clone().lerp(t, i / n);
+          if (!e.learnSpotClear(q.x, q.z, 0.12, true)) return false;
+        }
+        return true;
+      });
     };
     const turn = (f: THREE.Vector3, a: number) => new THREE.Vector3(f.x * Math.cos(a) + f.z * Math.sin(a), 0, -f.x * Math.sin(a) + f.z * Math.cos(a));
     const yaws = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI];
