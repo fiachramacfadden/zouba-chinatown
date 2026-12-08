@@ -6234,10 +6234,16 @@ export class GameEngine {
   }
 
   /** Tests and the debug hook: move the car you are driving (stopped) to a point. */
+  /** Driving right now (the story's room guard moves the car, not just you). */
+  public storyIsDriving() {
+    return Boolean(this.activeVehicle);
+  }
+
   public storyWarpVehicle(x: number, z: number, heading?: number) {
     const vs = this.activeVehicle?.vehicleState;
     if (!vs) return false;
-    vs.group.position.set(x, vs.group.position.y, z);
+    // the ground at the new spot (not the old height: a car lifted into a room must come back down)
+    vs.group.position.set(x, this.city.getWalkableFloorY(x, z), z);
     if (heading !== undefined) {
       vs.heading = heading;
       vs.group.rotation.y = heading;

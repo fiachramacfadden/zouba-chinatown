@@ -22,6 +22,10 @@ import {
   DC1_DOORS_S,
   DC1_FRAME,
   DC1_HALL,
+  DC1_W,
+  DC1_D,
+  OFFICE_W,
+  OFFICE_D,
   DC1_PARTITION_T,
   FINALE_SPOT,
   LANTERN_RIGHT,
@@ -304,6 +308,8 @@ const lanternGate = (): QuizDef => ({ id: 'h2-lantern', title: '', prompt: '', o
 const turnGate = (): QuizDef => ({ id: 'h2-turns', title: '', prompt: '', options: [opt('右边', 'yòu biān', 'on the right')], correctIndex: 0, tests: ['左边', '右边'] });
 
 /** which way is `to` from where the car faces: + left (x is west, z north; forward = (sin yaw, cos yaw)) */
+/** the yaw that faces `to` from `from` (the convention the chapter jump uses) */
+const faceTo = (from: P, to: P) => Math.atan2(to.x - from.x, to.z - from.z);
 function turnTo(from: P, yaw: number, to: P): { want: 'zuo' | 'you' | 'zhi'; deg: number } {
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   const lx = Math.cos(yaw), lz = -Math.sin(yaw);
@@ -522,7 +528,9 @@ const m3: MissionDef = {
     await ctx.line(lf[2]);
     // 3. up: the office, the receptionist, the refusal
     storyWorld.placeNpc(NPC, officeAt(OFFICE_HONGLE.s, OFFICE_HONGLE.t), roomYaw(OFFICE_FRAME, true));
-    storyWorld.teleport(officeAt(OFFICE_ARRIVE.s, OFFICE_ARRIVE.t), roomYaw(OFFICE_FRAME, false));
+    // out of the lift, looking down the office: desks, the window, the cat's poster; reception to your right
+    const arrive = officeAt(OFFICE_W - 3.0, OFFICE_D - 1.6);
+    storyWorld.teleport(arrive, faceTo(arrive, officeAt(5.0, 2.0)));
     await ctx.sleep(900);
     const rc = S3.reception.lines;
     const desk: Anchor = { ...officeAt(9.9, 10.9), h: 1.95 };
@@ -1026,7 +1034,9 @@ const m6: MissionDef = {
     ctx.heard('机房', misses === 0);
     if (misses === 0) ctx.bonus('Read the door first time', 15);
     ctx.objective('', null);
-    storyWorld.teleport(dc1At(DC1_HALL.s, DC1_HALL.t), roomYaw(DC1_FRAME, true));
+    // in the hall, looking down the rack aisle at the screen (deep enough that the camera clears the partition)
+    const hall = dc1At(DC1_HALL.s, DC1_HALL.t + 1.5);
+    storyWorld.teleport(hall, faceTo(hall, dc1At(DC1_W / 2, DC1_D)));
     await ctx.sleep(700);
     await ctx.play(S6.hall.lines);
     // 4. out through the 出口 before the alarm: the sign is the only guide for the first seconds

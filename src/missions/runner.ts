@@ -381,6 +381,13 @@ export class MissionRunner {
           },
         });
         setTimeout(() => wordCard.hide(cid), 6500);
+        // nothing stays up at the wheel: getting in (or out of) a car closes the card
+        const drove = host.tel().isDriving;
+        const watch = setInterval(() => {
+          if (host.tel().isDriving !== drove) wordCard.hide(cid);
+          if (host.tel().isDriving !== drove || this.hud.card?.key !== key) clearInterval(watch);
+        }, 200);
+        setTimeout(() => clearInterval(watch), 7000);
         // the script carries on after a short beat; the card stays up a little longer
         await new Promise((r) => setTimeout(r, 1500));
         check();

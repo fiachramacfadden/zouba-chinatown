@@ -1177,10 +1177,15 @@ export default function App() {
         storyJumpRef.current(want);
       }
       // never stuck in a sealed story room
+      // the sealed story rooms belong to the chapter that takes you up there (3: the office, 6: DC1); anyone
+      // else who ends up inside the footprint (a car nosed into the tower) is put back on the street
       const room = interiors.current();
-      if ((room === 'megaswee' || room === 'swee-dc1') && !missions.active?.story) {
+      const owner = room === 'megaswee' ? 'hongle3' : room === 'swee-dc1' ? 'hongle6' : null;
+      if (owner && missions.active?.id !== owner) {
         const d = room === 'megaswee' ? SWEE_DOOR : DC1_DOOR;
-        storyWorld.teleport(d, d.yaw + Math.PI);
+        const r = nearestRoadPoint(d.x, d.z, 30);
+        if (e.storyIsDriving() && r) e.storyWarpVehicle(r.x, r.z, r.heading);
+        else storyWorld.teleport(d, d.yaw + Math.PI);
       }
     }, 1000);
     return () => clearInterval(t);
@@ -1589,6 +1594,7 @@ export default function App() {
         state: () => ({ refusals: storyState.refusals, notice: storyState.noticeSeen(), room: interiors.current(), active: missions.active?.id ?? null, chapters: STORY_MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id) })) }),
         /** test warp for the car you drive: onto the nearest street (a raw point can be inside a building) */
         warp: (x: number, z: number, yaw?: number) => {
+          nearestRoadPoint(0, 0); // loads the street data on first use
           const r = nearestRoadPoint(x, z, 10);
           return engineRef.current?.storyWarpVehicle(r?.x ?? x, r?.z ?? z, yaw ?? r?.heading) ?? false;
         },
