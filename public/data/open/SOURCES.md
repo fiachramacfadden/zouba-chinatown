@@ -172,3 +172,12 @@ Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mand
 | `jingle-*.webm` | all | Station jingles | Original (ZǒuBa) | none | Original work, owned by the game | n/a | ZǒuBa |
 
 `stations.json` holds the playlists, the credits shown in game (Phone > Settings > Music credits), and the karaoke lyric timings, all generated from the same scores so the bouncing ball matches the audio exactly. To change a song, edit `tools/radio/songs.ts` and run `npx tsx tools/radio/render.ts <track-id>` (needs ffmpeg with libopus).
+
+## Hawker props and dish photos (public/textures/props/*, src/game/hawker/*)
+
+| Asset | Source | Licence | Notes |
+|---|---|---|---|
+| `dishes_2048.jpg`, `dishes_1024.jpg` (64 dish photos in an 8 x 8 atlas) | Generated with Google Gemini image models (23 on gemini-3-pro-image, 18 on gemini-3.1-flash-image, at 1K), from text prompts only; plates auto-cropped and packed by a local script | Generated output, usable commercially under the Gemini API terms | No photos, maps or Street View imagery were used as input. Used for menu boards, stall signs, laminated menu cards and table food. |
+| Drink labels (16 invented brands), posters, hygiene grade cards, calendar, clock face, cup print, unit and licence plates | Painted in code at run time (`propMats.ts`, `maxwellDressing.ts`, `tableDressing.ts`) | Original work, owned by the game | All brands, licence numbers and notices are invented. |
+| Stainless, laminate, condensation, fibreglass, meat skin textures | Painted in code at run time | Original work, owned by the game | |
+| All prop geometry (crockery, woks, pots, fridges, glass cases, hanging meats, tables, stools, cups) | Procedural (lathes and sweeps in `propGeo.ts`) | Original work, owned by the game | |

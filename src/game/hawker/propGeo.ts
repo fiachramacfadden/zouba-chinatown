@@ -163,7 +163,7 @@ export function cupLidGeo(): THREE.BufferGeometry {
   });
 }
 /** A straw from the origin up `len` along +y. */
-export function strawGeo(len = 0.22, r = 0.003): THREE.BufferGeometry {
+export function strawGeo(len = 0.22, r = 0.0024): THREE.BufferGeometry {
   return cached(`straw${len}:${r}`, () => new THREE.CylinderGeometry(r, r, len, 6, 1, true).translate(0, len / 2, 0));
 }
 /** Small sauce dish (chilli, dark soy). */
@@ -328,25 +328,144 @@ export function roastDuckGeo(): THREE.BufferGeometry {
     return mergeGeometries([body.toNonIndexed(), neck.toNonIndexed(), head.toNonIndexed(), ...wings, ...legs, sHook()], false)!;
   });
 }
-/** Poached chicken hanging by the neck: plump breast, folded wings, drumsticks pointing down. */
+/** A smoothstep-free spline through (t, value) keys, t in 0..1. */
+function curve(keys: [number, number][], t: number) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++)
+    if (t <= keys[i][0]) {
+      const [t0, v0] = keys[i - 1], [t1, v1] = keys[i];
+      const u = (t - t0) / (t1 - t0);
+      return v0 + (v1 - v0) * (u * u * (3 - 2 * u));
+    }
+  return keys[keys.length - 1][1];
+}
+/** A tapered limb from a to b: radius keys along it, round ends, UV around and along. */
+function limb(a: THREE.Vector3, b: THREE.Vector3, radii: [number, number][], squash = 1, seg = 10, rings = 10): THREE.BufferGeometry {
+  const L = a.distanceTo(b);
+  const g = new THREE.SphereGeometry(1, seg, rings);
+  const pa = g.getAttribute('position');
+  for (let i = 0; i < pa.count; i++) {
+    const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+    const t = (1 - y) / 2; // 0 at a, 1 at b
+    const r = curve(radii, t);
+    const ring = Math.sqrt(Math.max(0, 1 - y * y));
+    const k = ring > 1e-4 ? Math.pow(ring, 0.35) : 0;
+    // round caps: pull the poles in by the cap radius so the ends are domes, not points
+    const yy = t < 0.5 ? t * L - (1 - k) * r * 0 : t * L;
+    pa.setXYZ(i, (x / (ring || 1)) * r * k, -yy, (z / (ring || 1)) * r * squash * k);
+  }
+  // round the ends: pull pole rings in (sphere poles already close the shape)
+  g.computeVertexNormals();
+  const dir = b.clone().sub(a).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+  g.applyQuaternion(q).translate(a.x, a.y, a.z);
+  return g.toNonIndexed();
+}
+/**
+ * A whole poached / roast chicken hanging by the neck from an S-hook: long body pulled down by its
+ * own weight, a keel ridge down the breast, wings folded tight, thighs and drumsticks hanging with
+ * tapering shanks and knuckles. Hook at y 0, everything below. Front (breast) faces +z.
+ */
 export function hangingChickenGeo(): THREE.BufferGeometry {
-  return cached('chicken', () => {
-    const blob = (rx: number, ry: number, rz: number, x: number, y: number, z: number, rotZ = 0, rotX = 0, seg = 14) =>
-      new THREE.SphereGeometry(1, seg, Math.round(seg * 0.75)).scale(rx, ry, rz).rotateX(rotX).rotateZ(rotZ).translate(x, y, z).toNonIndexed();
-    const parts = [
-      blob(0.085, 0.11, 0.075, 0, -0.2, 0.0),               // body
-      blob(0.07, 0.07, 0.06, 0, -0.17, 0.035),              // breast
-      blob(0.03, 0.075, 0.045, -0.078, -0.17, -0.01, 0.25),  // wings
-      blob(0.03, 0.075, 0.045, 0.078, -0.17, -0.01, -0.25),
-      blob(0.038, 0.06, 0.04, -0.05, -0.3, 0.02, -0.35),     // thighs
-      blob(0.038, 0.06, 0.04, 0.05, -0.3, 0.02, 0.35),
-      blob(0.016, 0.055, 0.016, -0.075, -0.37, 0.025, -0.25, 0, 8), // drumsticks
-      blob(0.016, 0.055, 0.016, 0.075, -0.37, 0.025, 0.25, 0, 8),
-      blob(0.02, 0.05, 0.02, 0, -0.08, 0.0, 0, 0, 8),       // neck
-    ];
-    for (const p of parts) p.translate(0, -0.04, 0);
-    return mergeGeometries([...parts, sHook()], false)!;
+  return cached('chicken2', () => {
+    // body: a sphere deformed along y (top = neck end)
+    const body = new THREE.SphereGeometry(1, 28, 22);
+    const pa = body.getAttribute('position');
+    const top = -0.1, bot = -0.37;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const t = (1 - y) / 2; // 0 neck, 1 vent
+      const w = curve([[0, 0.018], [0.07, 0.045], [0.22, 0.074], [0.55, 0.09], [0.8, 0.084], [0.95, 0.058], [1, 0.035]], t);
+      const ring0 = Math.sqrt(Math.max(1e-6, 1 - y * y));
+      const ring = Math.pow(ring0, 0.45);
+      const nx = x / ring0, nz = z / ring0;
+      // breast deeper than back; keel ridge on the breast midline
+      let d = w * (nz > 0 ? 1.0 : 0.72);
+      const keel = nz > 0 ? 0.012 * Math.exp(-(nx * nx) / 0.04) * Math.sin(Math.PI * Math.min(1, t * 1.3)) : 0;
+      // gravity: the lower half sags forward and the vent droops
+      const sag = 0.012 * t * t;
+      pa.setXYZ(i, nx * w * ring, top + (bot - top) * t, nz * (d * ring + keel * ring) + sag);
+    }
+    body.computeVertexNormals();
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const parts: THREE.BufferGeometry[] = [body.toNonIndexed()];
+    // long neck up to the hook, the head hanging just past it
+    parts.push(limb(V(0, -0.035, 0.006), V(0, -0.115, 0.0), [[0, 0.011], [0.5, 0.013], [1, 0.019]], 1, 8, 8));
+    parts.push(limb(V(0.0, -0.02, 0.006), V(0, -0.05, 0.022), [[0, 0.008], [0.4, 0.013], [1, 0.006]], 1.1, 8, 6));
+    for (const s of [-1, 1]) {
+      // wing folded tight against the shoulder: a flat upper wing, the tip tucked back
+      parts.push(limb(V(s * 0.06, -0.125, -0.005), V(s * 0.077, -0.235, -0.015), [[0, 0.016], [0.3, 0.022], [0.7, 0.02], [1, 0.011]], 0.55, 12, 10));
+      parts.push(limb(V(s * 0.074, -0.225, -0.02), V(s * 0.058, -0.28, -0.042), [[0, 0.013], [0.4, 0.014], [1, 0.004]], 0.4, 10, 8));
+      // thigh as a bulge on the lower body, drumstick hanging below, then the shank and three toes
+      const hip = V(s * 0.05, -0.27, 0.03), knee = V(s * 0.072, -0.37, 0.05), ankle = V(s * 0.07, -0.46, 0.055);
+      parts.push(limb(hip, knee, [[0, 0.034], [0.45, 0.042], [1, 0.028]], 0.95, 12, 10));
+      parts.push(limb(knee.clone().add(V(0, 0.015, -0.005)), ankle, [[0, 0.028], [0.25, 0.027], [0.75, 0.014], [1, 0.0095]], 0.95, 12, 10));
+      const foot = ankle.clone().add(V(0, -0.045, 0.01));
+      parts.push(limb(ankle.clone().add(V(0, 0.004, 0)), foot, [[0, 0.0095], [0.15, 0.011], [1, 0.0075]], 1, 8, 8));
+      for (const k of [-1, 0, 1]) parts.push(limb(foot, foot.clone().add(V(k * 0.016 + s * 0.004, -0.032, 0.012 - Math.abs(k) * 0.006)), [[0, 0.006], [1, 0.0028]], 1, 6, 6));
+    }
+    return mergeGeometries([...parts, sHook()].map((g) => (g.index ? g.toNonIndexed() : g)), false)!;
   });
+}
+/** Skin micro-relief for poultry: fine wrinkles, pores and dimples, as a normal map. */
+export function skinNormalTex(seed = 3): THREE.DataTexture {
+  const N = 256;
+  const h = new Float32Array(N * N);
+  let s = seed;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  // wrinkles: wavy lines in a loose diagonal flow
+  for (let k = 0; k < 140; k++) {
+    let x = r() * N, y = r() * N;
+    const a = (r() - 0.5) * 0.8 + 0.4;
+    const L = 20 + r() * 60;
+    for (let i = 0; i < L; i++) {
+      x += Math.cos(a + Math.sin(i * 0.2) * 0.4);
+      y += Math.sin(a + Math.sin(i * 0.2) * 0.4);
+      const xi = ((Math.round(x) % N) + N) % N, yi = ((Math.round(y) % N) + N) % N;
+      h[yi * N + xi] -= 0.8;
+    }
+  }
+  // pores / feather follicles
+  for (let k = 0; k < 2600; k++) h[Math.floor(r() * N) * N + Math.floor(r() * N)] -= 0.6 + r() * 0.6;
+  // soft dimples
+  for (let k = 0; k < 60; k++) {
+    const cx = r() * N, cy = r() * N, rr = 4 + r() * 10;
+    for (let y = -rr; y <= rr; y++)
+      for (let x = -rr; x <= rr; x++) {
+        const d = Math.hypot(x, y) / rr;
+        if (d > 1) continue;
+        const xi = ((Math.round(cx + x) % N) + N) % N, yi = ((Math.round(cy + y) % N) + N) % N;
+        h[yi * N + xi] -= 0.25 * (1 + Math.cos(Math.PI * d));
+      }
+  }
+  // blur once
+  const b = new Float32Array(N * N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let t = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t += h[((y + dy + N) % N) * N + ((x + dx + N) % N)];
+      b[y * N + x] = t / 9;
+    }
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const dx = b[y * N + ((x + 1) % N)] - b[y * N + ((x - 1 + N) % N)];
+      const dy = b[((y + 1) % N) * N + x] - b[((y - 1 + N) % N) * N + x];
+      const nx = -dx * 1.5, ny = -dy * 1.5, nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      const i = (y * N + x) * 4;
+      data[i] = ((nx / l) * 0.5 + 0.5) * 255;
+      data[i + 1] = ((ny / l) * 0.5 + 0.5) * 255;
+      data[i + 2] = ((nz / l) * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.needsUpdate = true;
+  return t;
 }
 /** A strip of char siew on a hook. */
 export function charSiewGeo(): THREE.BufferGeometry {

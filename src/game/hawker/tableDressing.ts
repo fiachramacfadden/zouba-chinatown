@@ -355,6 +355,10 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
   const cupMat = keep(new THREE.MeshPhysicalMaterial({ map: cup.map, alphaMap: cup.alpha, transparent: true, roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.1, depthWrite: false, side: THREE.DoubleSide }));
   const ice = keep(new THREE.MeshPhysicalMaterial({ color: '#f2fbff', transparent: true, opacity: 0.55, roughness: 0.05, clearcoat: 1, depthWrite: false }));
   const trayMat = keep(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.3 }));
+  const soupTop = keep(new THREE.MeshPhysicalMaterial({ color: '#b98a4e', transparent: true, opacity: 0.55, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false }));
+  const cucumber = keep(new THREE.MeshPhysicalMaterial({ map: keep(cucumberTex()), roughness: 0.3, clearcoat: 0.6 }));
+  const sliceGeo = G.cached('cslice', () => chickenSliceGeo());
+  const cucGeo = G.cached('cuc', () => new THREE.CylinderGeometry(0.014, 0.014, 0.004, 14).translate(0, 0.002, 0));
   const shadowGeo = G.cached('cshadow', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const iceGeo = G.cached('icecube', () => G.roundBoxGeo(0.022, 0.02, 0.022, 0.004, 1));
   const ppDrink = G.cached('ppliq2', () => G.lathe([[0.0005, 0.002], [0.028, 0.002], [0.041, 0.105], [0.0005, 0.105]], 16, [1, 2]));
@@ -406,15 +410,40 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
               if (BOWL.test(kind)) {
                 S.add(G.bowlGeo(BOWL_R, 0.068), mel, trs(px, y, pz, 0, spin, 0));
                 // broth: a glossy surface with the photo's toppings rising a little out of it
-                S.add(reliefGeo(kind, BOWL_R * 0.9, 1.45, 0.012), food, trs(px, y + 0.054, pz, 0, spin, 0), { cell: dishCell(kind) });
+                S.add(reliefGeo(kind, BOWL_R * 0.9, 1.45, 0.012), food, trs(px, y + 0.05, pz, 0, spin, 0), { cell: dishCell(kind) });
+                S.add(G.discGeo(BOWL_R * 0.86, 28), soupTop, trs(px, y + 0.056, pz), { renderOrder: 2, color: /laksa|mee_rebus|curry/.test(kind) ? '#e08a3a' : /porridge/.test(kind) ? '#efe6d0' : '#c9a46a' });
                 S.add(G.cached('spoon2', () => spoonGeo()), M.melamine[3], trs(px + 0.03, y + 0.06, pz, -0.35, face + 0.6, 0), { near: 13 });
                 shadow(px, pz, y, BOWL_R * 0.8);
               } else {
                 S.add(G.plateGeo(PLATE_R), mel, trs(px, y, pz, 0, spin, 0));
                 S.add(reliefGeo(kind, PLATE_R * 0.98, 1.03, HEIGHT[kind] ?? 0.025), food, trs(px, y + 0.021, pz, 0, spin, 0), { cell: dishCell(kind) });
                 shadow(px, pz, y, PLATE_R);
+                if (kind === 'chicken_rice' || kind === 'roast_meat_rice') {
+                  // a fan of sliced chicken over the rice, cucumber on the rim, chilli and ginger on the side
+                  const skin = kind === 'roast_meat_rice' || r() < 0.3 ? M.roastChicken : M.chicken;
+                  const fa = spin;
+                  for (let i = 0; i < 6; i++) {
+                    const u = (i - 2.5) * 0.024;
+                    const cx = px + Math.cos(fa) * u + Math.sin(fa) * 0.03, cz = pz - Math.sin(fa) * u + Math.cos(fa) * 0.03;
+                    S.add(sliceGeo, skin, trs(cx, y + 0.032 + Math.cos(u * 30) * 0.006, cz, -0.25, fa + Math.PI / 2, (r() - 0.5) * 0.1), { near: 24 });
+                  }
+                  for (let i = 0; i < 4; i++) {
+                    const aa = fa + 2.2 + i * 0.28;
+                    S.add(cucGeo, cucumber, trs(px + Math.cos(aa) * 0.085, y + 0.02 + i * 0.0015, pz + Math.sin(aa) * 0.085, 0.15, aa, 0), { near: 24 });
+                  }
+                  const sx2 = px + Math.cos(fa + 0.9) * 0.17, sz2 = pz + Math.sin(fa + 0.9) * 0.17;
+                  S.add(G.sauceDishGeo(), M.ceramic, trs(sx2, y, sz2), { near: 24 });
+                  S.add(G.discGeo(0.022, 16), M.liquids.chilli, trs(sx2, y + 0.013, sz2), { near: 24 });
+                  shadow(sx2, sz2, y, 0.035);
+                }
               }
               if (/mee|teow|noodle|wanton/.test(kind)) for (const o of [-0.012, 0.012]) S.add(G.cached('chop1', () => new THREE.CylinderGeometry(0.0028, 0.0038, 0.235, 5).rotateX(Math.PI / 2)), M.chopstick, trs(px, y + 0.03, pz, 0, face, 0).multiply(trs(0.14 + o, 0, 0)), { near: 13 });
+              if (r() < 0.4) {
+                const ta = a - Math.PI / 2 + 0.6;
+                const tpx = tx + sx * 0.36 + Math.cos(ta) * 0.17, tpz = tz + sz * 0.36 + Math.sin(ta) * 0.17;
+                S.add(G.tissuePackGeo(), tissueMat, trs(tpx, T, tpz, 0, r() * 6, 0), { color: tissueCols[Math.floor(r() * tissueCols.length)] });
+                shadow(tpx, tpz, T, 0.06, 0.6);
+              }
               // a drink by the right hand
               const hd = (h * 7.31) % 1;
               if (hd < 0.75) {
@@ -431,7 +460,7 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
                   S.add(G.plasticCupGeo(), cupMat, trs(dx, T, dz, 0, r() * 6, 0), { renderOrder: 2 });
                   S.add(G.cupLidGeo(), M.pp, trs(dx, T, dz), { renderOrder: 3 });
                   for (let c = 0; c < 3; c++) S.add(iceGeo, ice, trs(dx + (r() - 0.5) * 0.03, T + 0.09 + c * 0.006, dz + (r() - 0.5) * 0.03, r(), r(), r()), { near: 13, renderOrder: 2 });
-                  S.add(G.strawGeo(), M.liquids.syrup, trs(dx + 0.008, T + 0.05, dz, 0.1, 0, -0.12), { near: 24, color: ['#ffffff', '#3b8fe0', '#e04848'][Math.floor(hd * 30) % 3] });
+                  S.add(G.strawGeo(), M.pp, trs(dx + 0.008, T + 0.05, dz, 0.1, 0, -0.12), { near: 24, color: ['#f2f2ee', '#8fb1cc', '#d9a0a0', '#e8e4d0'][Math.floor(hd * 30) % 4] });
                   shadow(dx, dz, T, 0.05);
                 }
               }
@@ -471,4 +500,34 @@ function spoonGeo(): THREE.BufferGeometry {
   bowl.scale(1, 1, 1.5);
   const handle = new THREE.BoxGeometry(0.014, 0.004, 0.07).rotateX(-0.35).translate(0, 0.02, -0.06);
   return G.mergeAll([bowl, handle]);
+}
+
+/** A slice of poached chicken: skin on top, a sliver of white meat below, slightly arched. */
+function chickenSliceGeo(): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(0.022, 0.009, 0.06, 1, 1, 6);
+  const pa = g.getAttribute('position');
+  for (let i = 0; i < pa.count; i++) {
+    const z = pa.getZ(i);
+    pa.setY(i, pa.getY(i) - (z * z) * 3.5);
+    pa.setX(i, pa.getX(i) * (1 - Math.abs(z) * 4));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function cucumberTex(): THREE.CanvasTexture {
+  return canvasTexture(64, 64, (g) => {
+    g.fillStyle = '#2f5a1e';
+    g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#cfe3a2';
+    g.beginPath();
+    g.arc(32, 32, 27, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#b7d27e';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(32 + Math.cos(a) * 9, 32 + Math.sin(a) * 9, 3, 1.6, a, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
 }

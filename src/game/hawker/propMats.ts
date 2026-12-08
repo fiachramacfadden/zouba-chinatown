@@ -5,6 +5,7 @@
 // (invented brands only). Everything here is created once and disposed with the dressing.
 import * as THREE from 'three';
 import { rand } from '../hawkerArt';
+import { skinNormalTex } from './propGeo';
 
 type G = CanvasRenderingContext2D;
 const owned: (THREE.Material | THREE.Texture)[] = [];
@@ -47,9 +48,9 @@ function steelRoughTex(seed: number, wet = 0): THREE.CanvasTexture {
       g.stroke();
     }
     // water spots: rough rings with smoother centres
-    for (let i = 0; i < 70 + wet * 120; i++) {
-      const x = r() * 512, y = r() * 512, rr = 2 + r() * 9;
-      g.strokeStyle = `rgba(200,200,200,${0.25 + r() * 0.35})`;
+    for (let i = 0; i < 25 + wet * 60; i++) {
+      const x = r() * 512, y = r() * 512, rr = 1.5 + r() * 4;
+      g.strokeStyle = `rgba(160,160,160,${0.12 + r() * 0.2})`;
       g.lineWidth = 0.8 + r() * 1.2;
       g.beginPath();
       g.ellipse(x, y, rr, rr * (0.7 + r() * 0.3), r() * 3, 0, Math.PI * 2);
@@ -344,7 +345,7 @@ export function propMats(): PropMats {
   const roughWet = steelRoughTex(29, 1);
   const col = steelColorTex(5);
   const steelOpts = (r: THREE.Texture): THREE.MeshPhysicalMaterialParameters => ({
-    color: '#d3d7db',
+    color: '#cdd4dc',
     map: col,
     metalness: 1,
     roughness: 1,
@@ -359,6 +360,7 @@ export function propMats(): PropMats {
   const labels = atlasInstanced(keep(new THREE.MeshPhysicalMaterial({ map: labelAtlas, metalness: 0.55, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.12 })), LABEL_COLS, LABEL_ROWS);
   const labelsLit = atlasInstanced(keep(new THREE.MeshPhysicalMaterial({ map: labelAtlas, emissiveMap: labelAtlas, emissive: '#ffffff', emissiveIntensity: 0.32, metalness: 0.45, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.1 })), LABEL_COLS, LABEL_ROWS);
   const liquid = (c: string, o: THREE.MeshPhysicalMaterialParameters = {}) => keep(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, ...o }));
+  const skinN = keep(skinNormalTex(5));
   mats = {
     steel,
     steelWet,
@@ -381,9 +383,9 @@ export function propMats(): PropMats {
     labelsLit,
     petClear: keep(new THREE.MeshPhysicalMaterial({ color: '#e8f4ff', transparent: true, opacity: 0.3, roughness: 0.05, clearcoat: 1, depthWrite: false })),
     capColors: keep(new THREE.MeshStandardMaterial({ color: '#e8e8e8', roughness: 0.45 })),
-    duck: keep(new THREE.MeshPhysicalMaterial({ map: skinTex('#8a3414', '#4e1a08', 17), color: '#ffffff', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.4, sheenColor: new THREE.Color('#d4682a') })),
-    chicken: keep(new THREE.MeshPhysicalMaterial({ map: skinTex('#f1dc8c', '#c8a050', 13), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: new THREE.Color('#fff2c0') })),
-    roastChicken: keep(new THREE.MeshPhysicalMaterial({ map: skinTex('#a8501a', '#4a1806', 23), roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06, sheen: 0.4, sheenColor: new THREE.Color('#ffb060') })),
+    duck: keep(new THREE.MeshPhysicalMaterial({ map: skinTex('#8a3414', '#4e1a08', 17), normalMap: skinN, normalScale: new THREE.Vector2(0.7, 0.7), color: '#ffffff', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.4, sheenColor: new THREE.Color('#d4682a') })),
+    chicken: keep(new THREE.MeshPhysicalMaterial({ map: skinTex('#f1dc8c', '#c8a050', 13), normalMap: skinN, normalScale: new THREE.Vector2(0.6, 0.6), sheenRoughness: 0.4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: new THREE.Color('#fff2c0') })),
+    roastChicken: keep(new THREE.MeshPhysicalMaterial({ map: skinTex('#a8501a', '#4a1806', 23), normalMap: skinN, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06, sheen: 0.4, sheenColor: new THREE.Color('#ffb060') })),
     charSiew: keep(new THREE.MeshPhysicalMaterial({ color: '#8a1e12', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15 })),
     enamelRed: keep(new THREE.MeshPhysicalMaterial({ color: '#c2411f', roughness: 0.45, metalness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.35 })),
     enamelGrey: keep(new THREE.MeshPhysicalMaterial({ color: '#8d9497', roughness: 0.5, metalness: 0.3, clearcoat: 0.3 })),

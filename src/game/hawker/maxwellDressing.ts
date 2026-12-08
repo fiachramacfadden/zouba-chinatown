@@ -321,7 +321,16 @@ export class MaxwellDressing {
     const tapeGeo = G.cached('tape', () => new THREE.PlaneGeometry(0.05, 0.018));
     const tapeMat = this.keep(new THREE.MeshPhysicalMaterial({ color: '#f4f1e4', transparent: true, opacity: 0.55, roughness: 0.35, clearcoat: 0.5, depthWrite: false }));
     const plateCellGeo = G.cached('plate', () => new THREE.PlaneGeometry(0.16, 0.08));
-    const fridgeShell = this.keep(G.sweepX(G.roundRectProfile(-0.32, 0, 0.32, 1.86, [0.02, 0.03, 0.03, 0.02], 3), 0.66, [], 1, 1).translate(-0.33, 0, 0));
+    // an open-fronted cabinet: sides, roof, plinth and back (the door glass closes it)
+    const fridgeShell = this.keep(
+      G.mergeAll([
+        G.roundBoxGeo(0.05, 1.86, 0.64, 0.012, 2).clone().translate(-0.305, 0.93, 0),
+        G.roundBoxGeo(0.05, 1.86, 0.64, 0.012, 2).clone().translate(0.305, 0.93, 0),
+        G.roundBoxGeo(0.66, 0.3, 0.64, 0.012, 2).clone().translate(0, 1.71, 0),
+        G.roundBoxGeo(0.66, 0.2, 0.64, 0.012, 2).clone().translate(0, 0.1, 0),
+        new THREE.BoxGeometry(0.62, 1.86, 0.03).translate(0, 0.93, -0.305),
+      ])
+    );
     const doorFrame = this.keep(frameGeo(0.6, 1.5, 0.045, 0.035));
     const fridgeBack = G.cached('fridgeback', () => new THREE.PlaneGeometry(0.54, 1.42));
     const fridgeShelf = G.wireShelfGeo(0.54, 0.46, 16);
@@ -423,9 +432,9 @@ export class MaxwellDressing {
         if (roast) {
           const duck = /duck|roast|烧|鸭/i.test(def.en + (def.cn ?? ''));
           S.add(hookRail(caseW - 0.04), M.steel, at(caseX, CT + caseH - 0.06, -0.48));
-          const n = Math.floor(caseW / 0.22);
+          const n = 3; // a few good birds behind the glass beat a row of them
           for (let k = 0; k < n; k++) {
-            const x = caseX - caseW / 2 + 0.13 + k * ((caseW - 0.26) / Math.max(1, n - 1));
+            const x = caseX - caseW / 2 + 0.2 + k * ((caseW - 0.4) / Math.max(1, n - 1)) + (r() - 0.5) * 0.05;
             const sway = (r() - 0.5) * 0.25;
             const sc = 0.9 + r() * 0.22;
             const tw = sway + (r() - 0.5) * 0.6;
