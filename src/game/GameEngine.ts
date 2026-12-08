@@ -891,6 +891,11 @@ export class GameEngine {
       // Tiles whose every pixel the clip mask discards cost draw calls for nothing: test each new tile
       // (a few per frame, see cullClippedTiles) and hide its meshes if the shader would drop them all.
       tiles.addEventListener('load-model', (e: any) => {
+        // The parsed glTF result is kept on the tile as metadata, and its parser caches the tile's whole
+        // binary (compressed meshes, photo bytes) for as long as the tile is loaded. Only the asset
+        // block is ever read again (the Google attribution): keep that, let the rest go.
+        const ed = e.tile?.engineData;
+        if (ed?.metadata?.parser) ed.metadata = { asset: ed.metadata.asset };
         this.tileScenes.add(e.scene);
         this.tileCullQueue.push(e.scene);
         // Upload the new tile's textures ahead of its first draw (see uploadTileTextures).
