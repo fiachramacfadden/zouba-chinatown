@@ -755,12 +755,15 @@ ${NOISE_GLSL}`
         vec4 mc = texture2D(fkMid, vec2((mtile.x + mu.x) / 8.0, 1.0 - (mtile.y + 1.0 - mu.y) / 8.0));
         if (mc.a > 0.5) {
           if (mc.a < 0.86) {
-            // a person: only past ~8 m (dithered fade 6.5-9.5 m), and as a soft, dark, desaturated silhouette in the room's shade
+            // a person: only past ~8 m, as a soft, dark, desaturated silhouette in the room's shade. The fade
+            // in (6.5-9.5 m) is a colour blend over the room behind: a screen-space dither here left static
+            // stippled ghosts whenever the camera stood at that distance from a shopfront.
             float camD = length(cameraPosition - vIW);
-            if (fkHash(gl_FragCoord.xy) < smoothstep(6.5, 9.5, camD)) {
+            float pk = smoothstep(6.5, 9.5, camD);
+            if (pk > 0.0) {
               float pl = dot(mc.rgb, vec3(0.299, 0.587, 0.114));
-              col = mix(vec3(pl), mc.rgb, 0.25) * 0.38 * vec3(1.0, 0.95, 0.9);
-              fall = mix(1.0, 0.55, zm / D);
+              col = mix(col, mix(vec3(pl), mc.rgb, 0.25) * 0.38 * vec3(1.0, 0.95, 0.9), pk);
+              fall = mix(fall, mix(1.0, 0.55, zm / D), pk);
             }
           } else { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
         }

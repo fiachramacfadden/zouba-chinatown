@@ -48,9 +48,10 @@ if ( uZbSightR.z > 0.5 ) {
   float zbR = length( zbP - zbD * clamp( zbT, 0.0, zbL ) );
   // the capsule: full inside 55% of the radius, nothing past it; stops short of the player
   float zbF = ( 1.0 - smoothstep( uZbSightR.x * 0.55, uZbSightR.x, zbR ) ) * ( 1.0 - smoothstep( zbL - 0.55, zbL - 0.3, zbT ) ) * step( 0.0, zbT );
-  // the lens ball
-  zbF = max( zbF, 1.0 - smoothstep( uZbSightR.y * 0.5, uZbSightR.y, length( zbP ) ) );
   if ( zbF > 0.01 && zbF * 0.97 > zbSightBayer( gl_FragCoord.xy ) ) discard;
+  // the lens ball: a clean cut, not a dither (a dithered fade on a wall or column filling the view was a
+  // static stipple right in front of the camera)
+  if ( length( zbP ) < uZbSightR.y * 0.55 ) discard;
 }
 `;
 

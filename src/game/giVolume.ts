@@ -116,15 +116,16 @@ async function loadAtlas(url: string): Promise<{ data: Uint8ClampedArray; w: num
   const r = await fetch(url);
   if (!r.ok) return null;
   const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const w = bmp.width, h = bmp.height;
   const cv = document.createElement('canvas');
-  cv.width = bmp.width;
-  cv.height = bmp.height;
+  cv.width = w;
+  cv.height = h;
   const ctx = cv.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bmp, 0, 0);
   bmp.close();
   const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
   cv.width = cv.height = 1;
-  return { data: d, w: bmp.width, h: bmp.height };
+  return { data: d, w, h };
 }
 
 /** Atlas (layers side by side) -> 3D texture data with x = i, y = k (z index), depth = layer. */

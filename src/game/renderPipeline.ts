@@ -318,9 +318,12 @@ export class RenderPipeline {
     ao.halfRes = false;
     ao.gammaCorrection = false; // OutputPass handles tone mapping + sRGB
     ao.screenSpaceRadius = false;
-    ao.aoRadius = 2.5; // metres: five-foot-way arcades, eaves, kerbs, cars on the road
-    ao.distanceFalloff = 1;
-    ao.intensity = 4.5;
+    // Contact detail only: the large-scale occlusion (arcades, eaves, streets between blocks) comes
+    // from the world AO field and the baked GI. A 2.5 m radius projected to most of the screen when
+    // the camera was close to a wall or a column, and its samples showed as stipple and rings there.
+    ao.aoRadius = 0.7;
+    ao.distanceFalloff = 0.6;
+    ao.intensity = 3.2;
     ao.color = new THREE.Color(0x0b0a0c);
     this.composer.addPass(this.aoPass);
 
@@ -431,7 +434,7 @@ export class RenderPipeline {
     f.uSat.value = u.uSat.value;
     this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
     this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone];
-    this.aoPass.configuration.intensity = night ? 3 : 4.5;
+    this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
     this.applyPassToggles();
   }

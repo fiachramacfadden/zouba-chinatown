@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { buildStreetLanterns } from './streetLanterns';
+import { ffwLights } from './shophouses';
 import { addContactShadows } from './contactShadows';
+import { addHallShafts } from './hallShafts';
+import { SUN_OFFSET } from './renderPipeline';
 import { bootMark } from './boot';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from './maxwellHall';
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
@@ -983,6 +986,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     });
     // soft contact shadows under the tables and their ring of stools (contactShadows.ts)
     addContactShadows(mg, maxwellTables.map((t) => ({ x: t.lx, z: t.lz, r: 1.25 })), 0.88, 0.7, 'contactShadowsMaxwell');
+    // sun shafts through the four ridge skylight strips (hallShafts.ts); strip geometry from maxwellHall.ts
+    {
+      const sunLocal = SUN_OFFSET.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -MAXWELL_ROT_Y);
+      const strips = [-7.75, 7.75].flatMap((bx) => [-1, 1].map((s) => ({ x: bx + s * 0.8, hw: 0.6, z0: -35.6, z1: 35.6, y: 8.8 })));
+      addHallShafts(mg, strips, 0.88, sunLocal);
+    }
   }
 
   // ============================================================================
@@ -1914,10 +1923,16 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         });
         (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
       }
-      // Red lanterns strung across Pagoda St and Trengganu St (streetLanterns.ts)
+      // Overhead street decorations by season: LED curtains, garlands, medallions, lanterns (streetLanterns.ts)
       {
-        const sl = buildStreetLanterns({ scene, roads: data.roads as { p: [number, number][]; n?: string }[], insideSolid: (x, z) => insideBuilding(x, z, 0) });
-        (window as unknown as { __streetLanterns: number }).__streetLanterns = sl.count;
+        const sl = buildStreetLanterns({
+          scene,
+          roads: data.roads as { p: [number, number][]; n?: string }[],
+          insideSolid: (x, z) => insideBuilding(x, z, 0),
+          shopLights: ffwLights,
+          colliders,
+        });
+        (window as unknown as { __streetLanterns: unknown }).__streetLanterns = { lanterns: sl.lanterns, wires: sl.wires, season: sl.season, fair: sl.fair, zodiac: sl.zodiac };
       }
       // South Bridge Rd traffic lanes and walks onto the fitted carriageway, clear of everything now
       // standing (see refitSpinePaths)

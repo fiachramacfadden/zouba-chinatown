@@ -206,3 +206,14 @@ Made with Google Gemini image generation from text prompts only (no photos, maps
 | File | Model | Generated | Prompt (summary) | Processing |
 |---|---|---|---|---|
 | `rain_streaks.webp` | gemini-3-pro-image | 2026-12-08 | Seamless grayscale mask: dark vertical rain-run grime streaks below a sill/cornice on an old tropical shophouse facade, white background | Inverted to a grime mask (white = grime), made seamless across by a cross-fade with a half-shifted copy, faded out at the bottom, 512 px, WebP. Used by `plasterize` in `src/game/facadeKit.ts` under every sill and cornice line |
+
+## Chinatown overhead decorations (reference only, nothing derived)
+
+`src/game/streetLanterns.ts` follows a dated accuracy spec built from Wikimedia Commons photos (viewed as references,
+never shipped or traced) and news listings (facts only): Place_that_never_sleeps.jpg (2023-07-08, CC BY-SA 4.0),
+Souvenir_shops_in_Chinatown_20260703_-_03.jpg (CC BY 4.0), Pagoda_Street_Chinatown_Singapore.jpg (2026-01-10,
+CC BY-SA 4.0), Trengganu_Street,_Singapore,_2025_(01).jpg (CC BY-SA 4.0), 2023_Singapur_23.jpg (CC BY-SA 4.0),
+Chinese_New_Year_decorations_in_Southbridge_Road.jpg (2024-01-31, CC BY-SA 4.0), Chinese_New_Year_market_in_Singapore_Chinatown_horizontal.jpg
+(2024-02-09, CC BY-SA 4.0), Temple_Street,_Singapore,_2018_(01).jpg (CC BY-SA 4.0); light-up dates from The Star,
+Mothership, Little Day Out and Seth Lui listings (2024-2026). The medallion, coin and moon faces and the tent stripes
+are drawn in code (canvas).

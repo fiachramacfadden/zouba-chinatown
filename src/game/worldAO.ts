@@ -49,13 +49,19 @@ export const waoParams = new SharedVec4(0, 0.5, 0.18, 0);
 
 /** Night light field: street lamp pools (and other night spill) seen from above, RGB irradiance / NIGHT_SCALE. */
 export const nightTexture = new SharedFBTexture(4, 4);
+/** Top-down map of the lantern glow at their hanging height (nightParams.w): wet ground reflects it. */
+export const glowTexture = new SharedFBTexture(4, 4);
+glowTexture.name = 'lanternGlow';
+glowTexture.minFilter = THREE.LinearFilter;
+glowTexture.magFilter = THREE.LinearFilter;
+glowTexture.wrapS = glowTexture.wrapT = THREE.ClampToEdgeWrapping;
 nightTexture.name = 'nightLight';
 nightTexture.minFilter = THREE.LinearFilter;
 nightTexture.magFilter = THREE.LinearFilter;
 nightTexture.wrapS = nightTexture.wrapT = THREE.ClampToEdgeWrapping;
-/** x: night light strength (0 by day), y: how far up walls the pools reach (m), z: wetness 0..1 (rain), w: unused. */
+/** x: night light strength (0 by day), y: how far up walls the pools reach (m), z: wetness 0..1 (rain), w: lantern plane height (m). */
 export { giParams };
-export const nightParams = new SharedVec4(0, 7, 0, 0);
+export const nightParams = new SharedVec4(0, 7, 0, 5.6);
 const NIGHT_SCALE = 4;
 
 const PARS = /* glsl */ `
@@ -64,6 +70,7 @@ uniform sampler2D zbWao;
 uniform vec4 zbWaoP;
 uniform sampler2D zbNight;
 uniform vec4 zbNightP;
+uniform sampler2D zbGlow;
 float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float zbNoise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -147,7 +154,23 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
       // a soft sheen of the lamp on smoother surfaces (wet-looking asphalt, car paint, tiles)
       // (much stronger on wet ground: the pools and lanterns glint in the standing water)
       float zbGl = 1.0 - material.roughness;
-      reflectedLight.indirectSpecular += zbL * zbNightP.x * ( 0.35 + 1.8 * zbNightP.z * zbGl ) * zbGl * zbUp;
+      if ( zbNightP.z > 0.01 && zbN.y > 0.7 ) {
+        // Wet ground mirrors the lanterns: follow the reflected view ray up to the lantern plane and
+        // read the glow map there (soft, as in rain-dimpled water); glossier puddles reflect more.
+        vec3 zbVd = normalize( cameraPosition - zbP );
+        vec3 zbR = reflect( - zbVd, zbN );
+        if ( zbR.y > 0.02 ) {
+          vec2 zbRq = zbP.xz + zbR.xz * ( ( zbNightP.w - zbP.y ) / zbR.y );
+          vec3 zbRg = texture2D( zbGlow, ( zbRq - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).rgb * ${NIGHT_SCALE.toFixed(1)};
+          float zbF = 0.04 + 0.96 * pow( 1.0 - max( dot( zbVd, zbN ), 0.0 ), 5.0 );
+          reflectedLight.indirectSpecular += zbRg * zbNightP.x * zbGl * zbGl * mix( 0.25, 1.0, zbF ) * 1.6;
+        }
+      }
+      // At night the environment map is still the (dimmed) day sky: glossy wet ground would mirror it as
+      // a pale sheet. There the night reflects only what is lit: the pools and the lanterns.
+      float zbWetUp = zbNightP.z * smoothstep( 0.7, 0.92, zbN.y );
+      reflectedLight.indirectSpecular *= 1.0 - zbNightP.x * zbWetUp;
+      reflectedLight.indirectSpecular += zbL * zbNightP.x * 0.35 * ( 1.0 - 0.6 * zbWetUp ) * zbGl * zbUp;
     }
   }
 }
@@ -168,6 +191,7 @@ export function installWorldAO() {
     u.zbWaoP = { value: waoParams };
     u.zbNight = { value: nightTexture };
     u.zbNightP = { value: nightParams };
+    u.zbGlow = { value: glowTexture };
     giUniforms(u);
   }
 }
@@ -413,6 +437,77 @@ export function bakeNightLights(renderer: THREE.WebGLRenderer, lights: NightLigh
     nightTexture.needsUpdate = true;
   }
   renderer.copyFramebufferToTexture(nightTexture);
+  renderer.setRenderTarget(prevTarget);
+  renderer.setClearColor(prevClear, prevAlpha);
+  rt.dispose();
+  geo.dispose();
+  mat.dispose();
+  return performance.now() - t0;
+}
+
+/**
+ * Draw the overhead lights (LED curtains, garlands, medallions, lanterns), seen from below at their
+ * height, into glowTexture as soft coloured discs. Wet ground reads it to show their reflections.
+ */
+export function bakeLanternGlow(renderer: THREE.WebGLRenderer, pts: { x: number; z: number; color: THREE.Color; power: number }[], size: number, radius = 0.55) {
+  const t0 = performance.now();
+  const n = pts.length;
+  if (!n) return 0;
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  const inst = new Float32Array(n * 2);
+  const col = new Float32Array(n * 3);
+  pts.forEach((p, i) => {
+    inst.set([p.x, p.z], i * 2);
+    col.set([p.color.r * p.power, p.color.g * p.power, p.color.b * p.power], i * 3);
+  });
+  geo.setAttribute('aP', new THREE.InstancedBufferAttribute(inst, 2));
+  geo.setAttribute('aC', new THREE.InstancedBufferAttribute(col, 3));
+  geo.instanceCount = n;
+  const mat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    blending: THREE.CustomBlending, // One/One: AdditiveBlending would scale by the (zero) alpha
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    vertexShader: /* glsl */ `
+      precision highp float;
+      in vec3 position; in vec2 aP; in vec3 aC; out vec2 vR; out vec3 vC;
+      void main() {
+        // at least a texel and a half wide, so a lantern never falls between texels
+        float R = max(${radius.toFixed(2)}, 1.5 * ${BOX_SIZE.toFixed(1)} / ${size.toFixed(1)});
+        vR = position.xy; vC = aC;
+        vec2 uv = (aP + position.xy * R - vec2(${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)})) / ${BOX_SIZE.toFixed(1)};
+        gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      in vec2 vR; in vec3 vC; out vec4 o;
+      void main() {
+        float e = exp(-dot(vR, vR) * 3.0);
+        o = vec4(vC * e / ${NIGHT_SCALE.toFixed(1)}, 0.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
+  const prevTarget = renderer.getRenderTarget();
+  const prevClear = renderer.getClearColor(new THREE.Color());
+  const prevAlpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(mesh, cam);
+  if (glowTexture.image.width !== size) {
+    glowTexture.dispose();
+    glowTexture.image = { width: size, height: size } as unknown as typeof glowTexture.image;
+    glowTexture.needsUpdate = true;
+  }
+  renderer.copyFramebufferToTexture(glowTexture);
   renderer.setRenderTarget(prevTarget);
   renderer.setClearColor(prevClear, prevAlpha);
   rt.dispose();

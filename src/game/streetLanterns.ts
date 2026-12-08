@@ -2,182 +2,595 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
- * Red lanterns strung across Pagoda St and Trengganu St, the Chinatown night signature: rows of
- * silk lanterns on catenary wires from facade to facade, every few metres down the street. Each
- * wire is anchored where it meets the buildings (found by walking out from the street centre until
- * inside a footprint), so the rows span the real street width.
+ * Overhead street decorations in Chinatown, by season, following the accuracy spec (dated photos
+ * 2023-2026; see SOURCES.md, "Chinatown overhead decorations"):
  *
- * Three draw calls for the whole set (lantern bodies, brass caps and tassels, wires). Bodies glow
- * softly by day (sunlit silk) and strongly at night, where the bloom picks them up and each lantern
- * adds a small red-orange pool to the night light field (worldAO.ts).
+ * - baseline (all year): on Pagoda, Trengganu, Temple and Sago St a sagging wire every 10-12 m at
+ *   6-6.5 m, carrying a warm-white LED icicle curtain (about 60% of wires) or a multicolour LED garland
+ *   (40%), a round lit medallion sign on every third wire, and now and then one or two red lanterns
+ *   5-8 m apart. Some shops hang a red lantern or two at their own five-foot way. The night cast is warm
+ *   white with coloured specks, never a red wash.
+ * - Chinese New Year (CNY - 20 d to CNY + 28 d, SGT): the light-up is on the main roads (South Bridge
+ *   Rd, New Bridge Rd, Eu Tong Sen St, Upper Cross St): spans every ~18 m with the year's zodiac
+ *   medallion, gold coins and red cylinder lanterns. From CNY - 21 d to CNY eve the Festive Fair's
+ *   striped tents fill the middle of Pagoda, Trengganu, Sago, Smith and Temple St (baseline overhead).
+ * - Mid-Autumn (festival - 18 d to + 14 d): pastel lantern swags and a moon on the main roads.
+ *
+ * ?season=baseline|cny|midautumn overrides the date (screenshots; &fair=0 hides the fair). Everything
+ * is instanced or merged: a handful of draw calls per season.
  */
 
-export interface LanternLight {
+export type SeasonName = 'baseline' | 'cny' | 'midautumn';
+
+/** CNY day 1 and Mid-Autumn, SGT (standard lunar tables; check before shipping). */
+const CNY: Record<number, string> = { 2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13', 2030: '2030-02-03' };
+const MID_AUTUMN: Record<number, string> = { 2026: '2026-09-25', 2027: '2027-09-15', 2028: '2028-10-03' };
+/** Zodiac of the lunar year that starts on CNY day 1 of the given Gregorian year. */
+const ZODIAC: Record<number, string> = { 2026: '马', 2027: '羊', 2028: '猴', 2029: '鸡', 2030: '狗' };
+
+export const SEASON_CONFIG = {
+  baseline: {
+    streets: ['Pagoda Street', 'Trengganu Street', 'Temple Street', 'Sago Street'],
+    wireStep: [10, 12] as [number, number],
+    wireY: [6.0, 6.5] as [number, number],
+    sag: 0.4,
+    icicleShare: 0.6,
+    medallionEvery: 3,
+    /** red lanterns per wire: probabilities of exactly 1 and of 2 (else none); 5-8 m apart */
+    lantern1: 0.3,
+    lantern2: 0.12,
+    /** share of open shops in these streets with their own lantern(s) */
+    shopLanterns: 0.22,
+  },
+  cny: {
+    mainRoads: ['South Bridge Road', 'New Bridge Road', 'Eu Tong Sen Street', 'Upper Cross Street'],
+    spanStep: 18,
+    fairStreets: ['Pagoda Street', 'Trengganu Street', 'Sago Street', 'Smith Street', 'Temple Street'],
+  },
+  midautumn: { mainRoads: ['South Bridge Road', 'New Bridge Road', 'Eu Tong Sen Street', 'Upper Cross Street'], spanStep: 15 },
+};
+
+const DAY = 86400e3;
+const sgtDay = (d: Date) => new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+const addDays = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+
+export interface SeasonState {
+  season: SeasonName;
+  /** Festive Fair tents up on the side streets */
+  fair: boolean;
+  /** zodiac character for the CNY light-up */
+  zodiac: string;
+}
+
+/** The decorations for a date on the Singapore calendar (?season= overrides). */
+export function seasonFor(now = new Date()): SeasonState {
+  const search = typeof location !== 'undefined' ? location.search : '';
+  const force = /[?&]season=(baseline|cny|midautumn)/.exec(search)?.[1] as SeasonName | undefined;
+  const day = sgtDay(now);
+  const y = Number(day.slice(0, 4));
+  const inCny = [y, y + 1].find((yy) => CNY[yy] && day >= addDays(CNY[yy], -20) && day <= addDays(CNY[yy], 28));
+  if (force === 'cny' || (!force && inCny)) {
+    const yy = inCny ?? [y, y + 1].find((v) => CNY[v] && day <= addDays(CNY[v], 28)) ?? y + 1;
+    const c = CNY[yy] ?? `${yy}-02-01`;
+    const fair = force ? !/[?&]fair=0/.test(search) : day >= addDays(c, -21) && day < c;
+    return { season: 'cny', fair, zodiac: ZODIAC[yy] ?? '春' };
+  }
+  const m = MID_AUTUMN[y];
+  if (force === 'midautumn' || (!force && m && day >= addDays(m, -18) && day <= addDays(m, 14))) return { season: 'midautumn', fair: false, zodiac: '' };
+  return { season: 'baseline', fair: false, zodiac: '' };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Outputs for the lighting (GameEngine bakes them into the night field and the reflection glow map)
+
+export interface DecorLight {
   x: number;
   z: number;
   h: number;
+  color: THREE.Color;
+  power: number;
 }
-/** Night-field sources, one per lantern (filled by buildStreetLanterns). */
-export const lanternLights: LanternLight[] = [];
+/** Night-field sources: warm-white curtain light and faint coloured specks (filled by buildStreetLanterns). */
+export const decorLights: DecorLight[] = [];
+/** Overhead points that wet ground reflects, with their colour. */
+export const glowPoints: DecorLight[] = [];
 
-export const streetLanternMaterial = new THREE.MeshStandardMaterial({
-  color: '#c0121a',
-  emissive: '#ff1e0a',
-  emissiveIntensity: 0.22,
-  roughness: 0.55,
-});
-const trimMaterial = new THREE.MeshStandardMaterial({ color: '#b8892b', roughness: 0.4, metalness: 0.6 });
-const wireMaterial = new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.7 });
+// ---------------------------------------------------------------------------------------------------
+// Materials
 
-// Ribbed silk: the glow is strongest through the panels and dimmer at the bamboo ribs and the ends.
+const nightU = { value: 0 };
+/** Lanterns: base and glow both take the instance colour. */
+export const streetLanternMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 0.55 });
 streetLanternMaterial.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 slP;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nslP = position;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 slP;').replace(
+    '#include <emissivemap_fragment>',
+    `#include <emissivemap_fragment>
+    #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+    totalEmissiveRadiance *= vColor.rgb;
+    #endif
+    float slA = atan(slP.z, slP.x);
+    float slRib = 0.72 + 0.28 * smoothstep(0.0, 0.35, abs(sin(slA * 6.0)));
+    float slEnd = 1.0 - smoothstep(0.12, 0.2, abs(slP.y));
+    totalEmissiveRadiance *= slRib * (0.55 + 0.45 * slEnd);
+    diffuseColor.rgb *= 0.85 + 0.15 * slRib;`
+  );
+};
+streetLanternMaterial.customProgramCacheKey = () => 'streetLantern2';
+const trimMaterial = new THREE.MeshStandardMaterial({ color: '#b8892b', roughness: 0.4, metalness: 0.6 });
+const wireMaterial = new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.7 });
+
+/**
+ * LED strings (icicle drops and garlands): unlit, a row of LEDs every 7 cm along `ledS`, each string's
+ * colour in `ledC`. By day they read as thin pale cables; far away the dots blend to their average and
+ * the strings thin out, so they never crawl or shimmer.
+ */
+const ledMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide });
+ledMaterial.onBeforeCompile = (sh) => {
+  sh.uniforms.uLedNight = nightU;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 ledC;\nattribute float ledS;\nvarying vec3 vLedC;\nvarying float vLedS;\nvarying float vLedD;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLedC = ledC; vLedS = ledS;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvLedD = -mvPosition.z;');
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 slP;')
+    .replace('#include <common>', '#include <common>\nuniform float uLedNight;\nvarying vec3 vLedC;\nvarying float vLedS;\nvarying float vLedD;')
     .replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-      float slA = atan(slP.z, slP.x);
-      float slRib = 0.72 + 0.28 * smoothstep(0.0, 0.35, abs(sin(slA * 6.0)));
-      float slEnd = 1.0 - smoothstep(0.12, 0.2, abs(slP.y));
-      totalEmissiveRadiance *= slRib * (0.55 + 0.45 * slEnd);
-      diffuseColor.rgb *= 0.85 + 0.15 * slRib;`
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      float ldot = 1.0 - smoothstep(0.12, 0.32, abs(fract(vLedS / 0.07) - 0.5));
+      ldot = mix(ldot, 0.42, clamp((vLedD - 6.0) / 20.0, 0.0, 1.0));
+      diffuseColor.rgb = mix(vec3(0.62, 0.62, 0.6), vLedC * 2.6 * ldot, uLedNight);
+      diffuseColor.a = mix(clamp(16.0 / vLedD, 0.12, 1.0), clamp(30.0 / vLedD, 0.35, 1.0), uLedNight);`
     );
 };
-streetLanternMaterial.customProgramCacheKey = () => 'streetLantern1';
+ledMaterial.customProgramCacheKey = () => 'zbLed1';
+
+/** Lit sign faces (medallions, coins, the moon): emissive by night. */
+const signMats: THREE.MeshStandardMaterial[] = [];
 
 /** Day or night glow. */
 export function setStreetLanternsNight(night: boolean) {
-  streetLanternMaterial.emissiveIntensity = night ? 1.7 : 0.22;
+  nightU.value = night ? 1 : 0;
+  streetLanternMaterial.emissiveIntensity = night ? 1.7 : 0.18;
+  for (const m of signMats) m.emissiveIntensity = night ? 1.1 : 0;
 }
 
-const R = 0.24; // lantern radius
-const HH = 0.24; // half height
+// ---------------------------------------------------------------------------------------------------
+// Pieces
 
+const R = 0.24;
+const HH = 0.24;
 function lanternBody() {
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i <= 10; i++) {
     const t = i / 10;
-    const y = -HH + t * 2 * HH;
-    const r = R * (0.42 + 0.58 * Math.sin(Math.PI * t));
-    pts.push(new THREE.Vector2(r, y));
+    pts.push(new THREE.Vector2(R * (0.42 + 0.58 * Math.sin(Math.PI * t)), -HH + t * 2 * HH));
   }
   return new THREE.LatheGeometry(pts, 14);
 }
-
 function lanternTrim() {
   const capT = new THREE.CylinderGeometry(R * 0.44, R * 0.44, 0.05, 12).translate(0, HH + 0.02, 0);
   const capB = new THREE.CylinderGeometry(R * 0.44, R * 0.44, 0.05, 12).translate(0, -HH - 0.02, 0);
   const hook = new THREE.CylinderGeometry(0.006, 0.006, 0.34, 3).translate(0, HH + 0.2, 0);
   const tassel = new THREE.CylinderGeometry(0.012, 0.035, 0.26, 6).translate(0, -HH - 0.18, 0);
-  const g = mergeGeometries([capT, capB, hook, tassel].map((x) => x.toNonIndexed()));
-  return g;
+  return mergeGeometries([capT, capB, hook, tassel].map((x) => x.toNonIndexed()));
 }
+
+/** A round sign face: rim, field and one character, or a coin's square hole (canvas, generated). */
+function faceTexture(ch: string, field: string, rim: string, ink: string, coin = false) {
+  const N = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = rim;
+  g.beginPath();
+  g.arc(N / 2, N / 2, N / 2, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = field;
+  g.beginPath();
+  g.arc(N / 2, N / 2, N * 0.42, 0, Math.PI * 2);
+  g.fill();
+  if (coin) {
+    g.fillStyle = ink;
+    g.fillRect(N * 0.4, N * 0.4, N * 0.2, N * 0.2);
+    g.strokeStyle = ink;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(N / 2, N / 2, N * 0.36, 0, Math.PI * 2);
+    g.stroke();
+  } else if (ch) {
+    g.fillStyle = ink;
+    g.font = `bold ${Math.round(N * 0.5)}px "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(ch, N / 2, N / 2 + N * 0.02);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+function signMaterial(tex: THREE.Texture) {
+  const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: nightU.value ? 1.1 : 0, roughness: 0.5 });
+  signMats.push(m);
+  return m;
+}
+
+// ---------------------------------------------------------------------------------------------------
 
 export interface StreetLanternOpts {
   scene: THREE.Scene;
   roads: { p: [number, number][]; n?: string }[];
   insideSolid: (x: number, z: number) => boolean;
-  /** Ground height; 0 if omitted. */
-  groundY?: (x: number, z: number) => number;
+  /** five-foot-way shop lights (shophouses.ts ffwLights): where shops may hang their own lantern */
+  shopLights?: { x: number; z: number; h: number; power: number }[];
+  colliders?: { minX: number; maxX: number; minZ: number; maxZ: number; src?: string }[];
+  now?: Date;
 }
 
-/** Streets that carry lantern rows, and the stretch of each (metres along, from its first point). */
-const STREETS = ['Pagoda Street', 'Trengganu Street'];
-const ROW_STEP = 4.2; // metres between rows along the street
-const ANCHOR_Y = 6.6; // wire height at the facades (above the stall canopies)
-const SAG = 0.55;
-const SPACING = 1.15; // lantern pitch along a wire
+interface Span {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y: number;
+  sag: number;
+  ux: number;
+  uz: number;
+}
+const wy = (s: Span, t: number) => s.y - s.sag * 4 * t * (1 - t);
+const at = (s: Span, t: number) => new THREE.Vector3(s.x0 + (s.x1 - s.x0) * t, wy(s, t), s.z0 + (s.z1 - s.z0) * t);
 
 export function buildStreetLanterns(o: StreetLanternOpts) {
-  lanternLights.length = 0;
-  const bodyM: THREE.Matrix4[] = [];
-  const wires: THREE.BufferGeometry[] = [];
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const tint: THREE.Color[] = [];
+  decorLights.length = 0;
+  glowPoints.length = 0;
+  const st = seasonFor(o.now);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const gy = o.groundY ?? (() => 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const group = new THREE.Group();
+  group.name = 'streetLanterns';
+
+  const wires: THREE.BufferGeometry[] = [];
+  const leds: THREE.BufferGeometry[] = [];
+  const lanterns: { m: THREE.Matrix4; c: THREE.Color }[] = [];
+  const signs = new Map<string, { mat: THREE.MeshStandardMaterial; r: number; ms: THREE.Matrix4[] }>();
+  const addSign = (key: string, mk: () => THREE.MeshStandardMaterial, r: number, p: THREE.Vector3, ux: number, uz: number) => {
+    let e = signs.get(key);
+    if (!e) signs.set(key, (e = { mat: mk(), r, ms: [] }));
+    // the face looks along the street, to people walking down it
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(ux, 0, uz));
+    e.ms.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)));
+  };
+
+  /** Walk out from the street centre to the facades (or give up past `max`). */
+  const span = (cx: number, cz: number, ux: number, uz: number, max: number, y: number, sag: number): Span | null => {
+    const nx = -uz, nz = ux;
+    const reach = (sg: number) => {
+      for (let d = 2; d <= max; d += 0.25) if (o.insideSolid(cx + nx * d * sg, cz + nz * d * sg)) return d - 0.15;
+      return null;
+    };
+    const dl = reach(-1), dr = reach(1);
+    if (dl == null || dr == null || dl + dr < 6) return null;
+    return { x0: cx - nx * dl, z0: cz - nz * dl, x1: cx + nx * dr, z1: cz + nz * dr, y, sag, ux, uz };
+  };
+  const wireGeo = (s: Span) => {
+    const SEG = 10;
+    for (let k = 0; k < SEG; k++) {
+      const a = at(s, k / SEG), b = at(s, (k + 1) / SEG);
+      const g = new THREE.CylinderGeometry(0.007, 0.007, a.distanceTo(b), 3, 1, true);
+      g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
+      wires.push(g.toNonIndexed());
+    }
+  };
+  /** Calls back every step[0]..step[1] metres along the named streets, where the centre is open. */
+  const along = (names: string[], step: [number, number], cb: (cx: number, cz: number, ux: number, uz: number) => void) => {
+    for (const road of o.roads) {
+      if (!road.n || !names.includes(road.n)) continue;
+      const p = road.p;
+      let carry = step[0] / 2;
+      for (let i = 0; i + 1 < p.length; i++) {
+        const [ax, az] = p[i], [bx, bz] = p[i + 1];
+        const L = Math.hypot(bx - ax, bz - az);
+        if (L < 0.5) continue;
+        const ux = (bx - ax) / L, uz = (bz - az) / L;
+        let s = carry;
+        for (; s < L; s += step[0] + rnd() * (step[1] - step[0])) {
+          const cx = ax + ux * s, cz = az + uz * s;
+          if (!o.insideSolid(cx, cz)) cb(cx, cz, ux, uz);
+        }
+        carry = s - L;
+      }
+    }
+  };
+
+  // ---- baseline overhead (the side streets, every season) --------------------------------------
+  const B = SEASON_CONFIG.baseline;
+  const warmLed = new THREE.Color(1.0, 0.74, 0.46);
+  const garlandCols = [new THREE.Color(0.2, 1.0, 0.4), new THREE.Color(1.0, 0.3, 0.7), new THREE.Color(0.3, 0.5, 1.0), new THREE.Color(0.72, 0.32, 1.0)];
+  const medChars = ['福', '吉', '春', '喜'];
+  let wireN = 0;
+  along(B.streets, B.wireStep, (cx, cz, ux, uz) => {
+    const s = span(cx, cz, ux, uz, 12, B.wireY[0] + rnd() * (B.wireY[1] - B.wireY[0]), B.sag);
+    if (!s) return;
+    wireN++;
+    wireGeo(s);
+    const len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0);
+    if (rnd() < B.icicleShare) {
+      // warm-white icicle curtain: drops every 12 cm, 0.3-0.8 m long
+      const n = Math.floor(len / 0.12);
+      for (let k = 1; k < n; k++) {
+        const L = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(k * 2.1 + rnd() * 2));
+        leds.push(drop(at(s, k / n), L, warmLed, s.ux, s.uz));
+      }
+      for (const t of [0.25, 0.5, 0.75]) {
+        const p = at(s, t);
+        decorLights.push({ x: p.x, z: p.z, h: p.y, color: warmLed, power: 0.05 });
+        glowPoints.push({ x: p.x, z: p.z, h: p.y, color: warmLed, power: 0.5 });
+      }
+    } else {
+      // multicolour garland along the wire
+      leds.push(garland(s, garlandCols));
+      for (const [i, t] of [0.3, 0.7].entries()) {
+        const p = at(s, t);
+        const c = garlandCols[(wireN + i) % 4];
+        decorLights.push({ x: p.x, z: p.z, h: p.y, color: c, power: 0.025 });
+        glowPoints.push({ x: p.x, z: p.z, h: p.y, color: c, power: 0.4 });
+      }
+    }
+    if (wireN % B.medallionEvery === 0) {
+      const ch = medChars[(wireN / B.medallionEvery) % medChars.length];
+      const p = at(s, 0.5).add(new THREE.Vector3(0, -0.5, 0));
+      addSign('med' + ch, () => signMaterial(faceTexture(ch, '#f4efe2', '#b3121b', '#b8862a')), 0.35, p, s.ux, s.uz);
+      glowPoints.push({ x: p.x, z: p.z, h: p.y, color: new THREE.Color(1, 0.85, 0.65), power: 0.35 });
+    }
+    // now and then a red lantern or two, 5-8 m apart
+    const r = rnd();
+    const nl = r < B.lantern2 ? 2 : r < B.lantern2 + B.lantern1 ? 1 : 0;
+    const gap = 5 + rnd() * 3;
+    for (let k = 0; k < nl && len > gap + 2; k++) {
+      const t = nl === 1 ? 0.3 + rnd() * 0.4 : 0.5 + (k - 0.5) * (gap / len);
+      const p = at(s, t).add(new THREE.Vector3(0, -0.44 - HH, 0));
+      lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 3), new THREE.Vector3(0.95, 0.95, 0.95)), c: new THREE.Color(0.75, 0.05, 0.04) });
+      glowPoints.push({ x: p.x, z: p.z, h: p.y, color: new THREE.Color(1, 0.12, 0.05), power: 0.5 });
+    }
+  });
+  // shops' own lanterns at their five-foot way, in the decorated streets only
+  if (o.shopLights) {
+    const near = (x: number, z: number) => o.roads.some((rd) => rd.n && B.streets.includes(rd.n) && rd.p.some((q, i) => i > 0 && segDist(x, z, rd.p[i - 1], q) < 14));
+    for (const l of o.shopLights) {
+      if (l.power < 0.85 || rnd() > B.shopLanterns || !near(l.x, l.z)) continue;
+      const two = rnd() < 0.35;
+      for (const dx of two ? [-0.45, 0.45] : [0]) {
+        const p = new THREE.Vector3(l.x + dx, l.h - 0.35 - HH, l.z);
+        lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 3), new THREE.Vector3(0.8, 0.8, 0.8)), c: new THREE.Color(0.72, 0.04, 0.035) });
+        decorLights.push({ x: p.x, z: p.z, h: 2.4, color: new THREE.Color(1, 0.3, 0.15), power: 0.012 });
+      }
+    }
+  }
+
+  // ---- Chinese New Year: main-road light-up and the Festive Fair -------------------------------
+  if (st.season === 'cny') {
+    const C = SEASON_CONFIG.cny;
+    const zodiac = st.zodiac;
+    along(C.mainRoads, [C.spanStep, C.spanStep + 2], (cx, cz, ux, uz) => {
+      const s = span(cx, cz, ux, uz, 20, 7.2, 0.6);
+      if (!s) return;
+      wireGeo(s);
+      const mid = at(s, 0.5).add(new THREE.Vector3(0, -1.0, 0));
+      addSign('zodiac' + zodiac, () => signMaterial(faceTexture(zodiac, '#b3121b', '#d4a32c', '#f2c94c')), 0.8, mid, s.ux, s.uz);
+      glowPoints.push({ x: mid.x, z: mid.z, h: mid.y, color: new THREE.Color(1, 0.5, 0.15), power: 0.8 });
+      for (const t of [0.3, 0.7]) {
+        const p = at(s, t).add(new THREE.Vector3(0, -0.8, 0));
+        addSign('coin', () => signMaterial(faceTexture('', '#d9a93a', '#b8862a', '#5a1a10', true)), 0.55, p, s.ux, s.uz);
+      }
+      for (const t of [0.15, 0.4, 0.6, 0.85]) {
+        const p = at(s, t).add(new THREE.Vector3(0, -0.7, 0));
+        lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(1.0, 1.7, 1.0)), c: new THREE.Color(0.78, 0.06, 0.04) });
+        glowPoints.push({ x: p.x, z: p.z, h: p.y, color: new THREE.Color(1, 0.15, 0.05), power: 0.6 });
+      }
+      decorLights.push({ x: mid.x, z: mid.z, h: 6, color: new THREE.Color(1, 0.55, 0.3), power: 0.05 });
+    });
+    if (st.fair) buildFair(o, group, rnd);
+  }
+
+  // ---- Mid-Autumn: pastel lanterns and a moon on the main roads ---------------------------------
+  if (st.season === 'midautumn') {
+    const M = SEASON_CONFIG.midautumn;
+    const pastel = ['#f4a259', '#f6d55c', '#c8a2e0', '#f4a6c1', '#f2efe6', '#d1495b'].map((h) => new THREE.Color(h));
+    let k = 0;
+    along(M.mainRoads, [M.spanStep, M.spanStep + 2], (cx, cz, ux, uz) => {
+      const s = span(cx, cz, ux, uz, 20, 7.0, 0.7);
+      if (!s) return;
+      wireGeo(s);
+      const len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0);
+      const n = Math.floor((len - 1.4) / 0.62);
+      for (let i = 0; i < n; i++) {
+        const t = (0.7 + (i + 0.5) * ((len - 1.4) / n)) / len;
+        const p = at(s, t).add(new THREE.Vector3(0, -0.3 - HH * 0.8, 0));
+        const c = pastel[(i + k) % pastel.length].clone().multiplyScalar(0.8);
+        lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(0.82, 0.82, 0.82)), c });
+        if (i % 4 === 0) glowPoints.push({ x: p.x, z: p.z, h: p.y, color: c, power: 0.4 });
+      }
+      if (k++ % 4 === 1) {
+        const mid = at(s, 0.5).add(new THREE.Vector3(0, -1.2, 0));
+        addSign('moon', () => signMaterial(faceTexture('', '#f6eccb', '#efe0b0', '#efe0b0')), 0.9, mid, s.ux, s.uz);
+        glowPoints.push({ x: mid.x, z: mid.z, h: mid.y, color: new THREE.Color(1, 0.92, 0.7), power: 0.8 });
+      }
+      const mid = at(s, 0.5);
+      decorLights.push({ x: mid.x, z: mid.z, h: 6, color: new THREE.Color(1, 0.8, 0.6), power: 0.04 });
+    });
+  }
+
+  // ---- assemble ---------------------------------------------------------------------------------
+  if (wires.length) {
+    const wg = mergeGeometries(wires);
+    for (const w of wires) w.dispose();
+    const m = new THREE.Mesh(wg, wireMaterial);
+    m.name = 'streetLanternWires';
+    group.add(m);
+  }
+  if (leds.length) {
+    const lg = mergeGeometries(leds);
+    for (const l of leds) l.dispose();
+    const m = new THREE.Mesh(lg, ledMaterial);
+    m.name = 'streetLanternLeds';
+    m.renderOrder = 2;
+    group.add(m);
+  }
+  if (lanterns.length) {
+    const body = new THREE.InstancedMesh(lanternBody(), streetLanternMaterial, lanterns.length);
+    const trim = new THREE.InstancedMesh(lanternTrim(), trimMaterial, lanterns.length);
+    lanterns.forEach((l, i) => {
+      body.setMatrixAt(i, l.m);
+      trim.setMatrixAt(i, l.m);
+      body.setColorAt(i, l.c);
+    });
+    body.castShadow = trim.castShadow = true;
+    body.name = 'streetLanternBodies';
+    trim.name = 'streetLanternTrim';
+    body.computeBoundingSphere();
+    trim.computeBoundingSphere();
+    group.add(body, trim);
+  }
+  const rim = new THREE.MeshStandardMaterial({ color: '#b8862a', roughness: 0.45, metalness: 0.5 });
+  for (const [key, e] of signs) {
+    const g = new THREE.CylinderGeometry(e.r, e.r, 0.05, 28).rotateX(Math.PI / 2);
+    const im = new THREE.InstancedMesh(g, [rim, e.mat, e.mat], e.ms.length);
+    e.ms.forEach((m, i) => im.setMatrixAt(i, m));
+    im.name = 'streetLanternSign_' + key;
+    im.computeBoundingSphere();
+    group.add(im);
+  }
+  o.scene.add(group);
+  return { group, lanterns: lanterns.length, wires: wireN, season: st.season, fair: st.fair, zodiac: st.zodiac };
+}
+
+function segDist(x: number, z: number, a: [number, number], b: [number, number]) {
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const L2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+  return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+}
+
+/** One icicle drop: two crossed thin quads from `top` down L metres. */
+function drop(top: THREE.Vector3, L: number, c: THREE.Color, ux: number, uz: number) {
+  const w = 0.008;
+  const pos: number[] = [], col: number[] = [], s: number[] = [];
+  for (const [ax, az] of [[ux, uz], [-uz, ux]]) {
+    for (const [d, y] of [[-w, 0], [w, 0], [w, -L], [-w, 0], [w, -L], [-w, -L]]) {
+      pos.push(top.x + ax * d, top.y + y, top.z + az * d);
+      col.push(c.r, c.g, c.b);
+      s.push(-y);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('ledC', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('ledS', new THREE.Float32BufferAttribute(s, 1));
+  return g;
+}
+
+/** A multicolour LED rope along a span: colour changes every 35 cm. */
+function garland(s: Span, cols: THREE.Color[]) {
+  const len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0);
+  const n = Math.max(4, Math.round(len / 0.35));
+  const pos: number[] = [], col: number[] = [], sv: number[] = [];
+  const w = 0.012;
+  for (let k = 0; k < n; k++) {
+    const a = at(s, k / n), b = at(s, (k + 1) / n);
+    const c = cols[k % cols.length];
+    const s0 = (k / n) * len, s1 = ((k + 1) / n) * len;
+    // a flat ribbon, doubled (vertical and horizontal) so it never goes edge-on
+    for (const [ox, oy, oz] of [[0, w, 0], [-s.uz * w, 0, s.ux * w]]) {
+      const v: [THREE.Vector3, number, number][] = [[a, -1, s0], [b, -1, s1], [b, 1, s1], [a, -1, s0], [b, 1, s1], [a, 1, s0]];
+      for (const [p, sg, ss] of v) {
+        pos.push(p.x + ox * sg, p.y - 0.03 + oy * sg, p.z + oz * sg);
+        col.push(c.r, c.g, c.b);
+        sv.push(ss);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('ledC', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('ledS', new THREE.Float32BufferAttribute(sv, 1));
+  return g;
+}
+
+/** Festive Fair: two back-to-back rows of striped tents down the middle of each fair street. */
+function buildFair(o: StreetLanternOpts, group: THREE.Group, rnd: () => number) {
+  const C = SEASON_CONFIG.cny;
+  const stripes = (a: string, b: string) => {
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 8;
+    const g = cv.getContext('2d')!;
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = i % 2 ? b : a;
+      g.fillRect(i * 8, 0, 8, 8);
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  };
+  // pitched roof 3 x 2.6 m, ridge along local x at 2.8 m, eaves at 2.3 m, with valances
+  const roofGeo = mergeGeometries(
+    [
+      new THREE.PlaneGeometry(3, 1.42).rotateX(-Math.PI / 2 + 0.36).translate(0, 2.55, 0.62),
+      new THREE.PlaneGeometry(3, 1.42).rotateX(-Math.PI / 2 - 0.36).translate(0, 2.55, -0.62),
+      new THREE.PlaneGeometry(3, 0.22).translate(0, 2.2, 1.3),
+      new THREE.PlaneGeometry(3, 0.22).rotateY(Math.PI).translate(0, 2.2, -1.3),
+    ].map((g) => g.toNonIndexed())
+  );
+  const poleGeo = mergeGeometries(
+    [[-1.45, -1.25], [1.45, -1.25], [-1.45, 1.25], [1.45, 1.25]].map(([x, z]) => new THREE.BoxGeometry(0.05, 2.3, 0.05).translate(x, 1.15, z).toNonIndexed())
+  );
+  const sets: { m: THREE.Matrix4[]; mat: THREE.MeshStandardMaterial }[] = [
+    { m: [], mat: new THREE.MeshStandardMaterial({ map: stripes('#c8202a', '#f3efe6'), side: THREE.DoubleSide, roughness: 0.8 }) },
+    { m: [], mat: new THREE.MeshStandardMaterial({ map: stripes('#2559a8', '#f3efe6'), side: THREE.DoubleSide, roughness: 0.8 }) },
+  ];
+  const poles: THREE.Matrix4[] = [];
   for (const road of o.roads) {
-    if (!road.n || !STREETS.includes(road.n)) continue;
+    if (!road.n || !C.fairStreets.includes(road.n)) continue;
     const p = road.p;
-    let carry = ROW_STEP / 2;
     for (let i = 0; i + 1 < p.length; i++) {
       const [ax, az] = p[i], [bx, bz] = p[i + 1];
       const L = Math.hypot(bx - ax, bz - az);
-      if (L < 0.5) continue;
+      if (L < 10) continue;
       const ux = (bx - ax) / L, uz = (bz - az) / L;
-      const nx = -uz, nz = ux;
-      for (let s = carry; s < L; s += ROW_STEP) {
-        const cx = ax + ux * s, cz = az + uz * s;
-        if (o.insideSolid(cx, cz)) continue;
-        // walk out to the facades on each side
-        const reach = (sg: number) => {
-          for (let d = 2; d <= 12; d += 0.25) if (o.insideSolid(cx + nx * d * sg, cz + nz * d * sg)) return d - 0.15;
-          return null;
-        };
-        const dl = reach(-1), dr = reach(1);
-        if (dl == null || dr == null || dl + dr < 6 || dl + dr > 20) continue;
-        const x0 = cx - nx * dl, z0 = cz - nz * dl, x1 = cx + nx * dr, z1 = cz + nz * dr;
-        const span = dl + dr;
-        const y0 = gy(cx, cz) + ANCHOR_Y + (rnd() - 0.5) * 0.25;
-        const wireY = (t: number) => y0 - SAG * 4 * t * (1 - t);
-        // wire: short straight pieces along the catenary
-        const SEG = 8;
-        for (let k = 0; k < SEG; k++) {
-          const t0 = k / SEG, t1 = (k + 1) / SEG;
-          const a = new THREE.Vector3(x0 + (x1 - x0) * t0, wireY(t0), z0 + (z1 - z0) * t0);
-          const b = new THREE.Vector3(x0 + (x1 - x0) * t1, wireY(t1), z0 + (z1 - z0) * t1);
-          const len = a.distanceTo(b);
-          const g = new THREE.CylinderGeometry(0.008, 0.008, len, 3, 1, true);
-          q.setFromUnitVectors(up, b.clone().sub(a).normalize());
-          g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
-          wires.push(g.toNonIndexed());
-        }
-        // lanterns along it, clear of the walls
-        const n = Math.max(2, Math.floor((span - 1.4) / SPACING));
-        for (let k = 0; k < n; k++) {
-          const t = (0.7 + (k + 0.5) * ((span - 1.4) / n)) / span;
-          const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-          const y = wireY(t) - 0.44 - HH;
-          const m = new THREE.Matrix4().compose(
-            new THREE.Vector3(x, y, z),
-            new THREE.Quaternion().setFromAxisAngle(up, rnd() * Math.PI),
-            new THREE.Vector3(1, 1, 1).multiplyScalar(0.92 + rnd() * 0.16)
-          );
-          bodyM.push(m);
-          // silk dyed in batches: slightly different reds
-          tint.push(new THREE.Color().setHSL(0.995 + (rnd() - 0.5) * 0.02, 0.85, 0.42 + rnd() * 0.08));
-          lanternLights.push({ x, z, h: y });
+      const yaw = Math.atan2(-uz, ux);
+      for (let s = 5; s < L - 5; s += 3.1) {
+        if (rnd() < 0.12) continue; // a gap now and then
+        for (const side of [-1, 1]) {
+          const x = ax + ux * s - uz * side * 1.35, z = az + uz * s + ux * side * 1.35;
+          if (o.insideSolid(x, z)) continue;
+          const m = new THREE.Matrix4().compose(new THREE.Vector3(x, 0.02, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1));
+          sets[rnd() < 0.6 ? 0 : 1].m.push(m);
+          poles.push(m);
+          o.colliders?.push({ minX: x - 1.3, maxX: x + 1.3, minZ: z - 1.3, maxZ: z + 1.3, src: 'fairTent' });
         }
       }
-      carry = ((carry - L) % ROW_STEP + ROW_STEP) % ROW_STEP;
     }
   }
-  const group = new THREE.Group();
-  group.name = 'streetLanterns';
-  if (!bodyM.length) return { group, count: 0 };
-  const body = new THREE.InstancedMesh(lanternBody(), streetLanternMaterial, bodyM.length);
-  const trim = new THREE.InstancedMesh(lanternTrim(), trimMaterial, bodyM.length);
-  bodyM.forEach((m, i) => {
-    body.setMatrixAt(i, m);
-    trim.setMatrixAt(i, m);
-    body.setColorAt(i, tint[i].convertSRGBToLinear().multiplyScalar(2.2));
-  });
-  body.castShadow = trim.castShadow = true;
-  body.name = 'streetLanternBodies';
-  trim.name = 'streetLanternTrim';
-  body.computeBoundingSphere();
-  trim.computeBoundingSphere();
-  group.add(body, trim);
-  const wg = mergeGeometries(wires);
-  for (const w of wires) w.dispose();
-  const wire = new THREE.Mesh(wg, wireMaterial);
-  wire.name = 'streetLanternWires';
-  group.add(wire);
-  o.scene.add(group);
-  return { group, count: bodyM.length };
+  for (const s of sets) {
+    if (!s.m.length) continue;
+    const im = new THREE.InstancedMesh(roofGeo, s.mat, s.m.length);
+    s.m.forEach((m, i) => im.setMatrixAt(i, m));
+    im.castShadow = im.receiveShadow = true;
+    im.name = 'fairTents'; // (not 'streetLantern...': the tents are cover in the AO and GI bakes)
+    im.computeBoundingSphere();
+    group.add(im);
+  }
+  if (poles.length) {
+    const im = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: '#9aa0a6', roughness: 0.5, metalness: 0.6 }), poles.length);
+    poles.forEach((m, i) => im.setMatrixAt(i, m));
+    im.name = 'fairTentPoles';
+    im.computeBoundingSphere();
+    group.add(im);
+  }
 }

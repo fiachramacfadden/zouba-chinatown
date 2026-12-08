@@ -660,7 +660,7 @@ export function createSkyDome(): {
         // horizon fading up into a dull brown-grey, and low cloud lit from below by the city.
         if (uNightFactor > 0.0) {
           float glow = exp(-max(dir.y, 0.0) * 9.0);
-          col += vec3(0.30, 0.17, 0.09) * glow * uNightFactor;
+          col += vec3(0.15, 0.095, 0.06) * glow * uNightFactor;
           vec2 cuv = dir.xz / (dir.y + 0.12) * 1.6;
           float cl = 0.0, amp = 0.5;
           for (int i = 0; i < 4; i++) {
@@ -670,7 +670,7 @@ export function createSkyDome(): {
             cl += n * amp; amp *= 0.5; cuv *= 2.1;
           }
           float cover = smoothstep(0.42, 0.78, cl) * smoothstep(0.02, 0.2, dir.y);
-          col = mix(col, vec3(0.16, 0.12, 0.10) * (0.6 + 0.8 * glow + 0.4 * (1.0 - h)), cover * 0.75 * uNightFactor);
+          col = mix(col, vec3(0.105, 0.105, 0.115) * (0.6 + 0.5 * glow + 0.4 * (1.0 - h)) + vec3(0.05, 0.03, 0.015) * glow, cover * 0.7 * uNightFactor);
         }
 
         gl_FragColor = vec4(col, 1.0);
