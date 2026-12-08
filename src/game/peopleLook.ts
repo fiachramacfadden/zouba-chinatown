@@ -12,6 +12,7 @@
  * trolley), plus speed-matched walk cycles and eased turning.
  */
 import * as THREE from 'three';
+import { RbHd, withSkin } from './peopleHd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { attachLongHair } from './longHair';
@@ -1187,7 +1188,7 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 #endif`);
     };
     m.customProgramCacheKey = () => 'rb-tee-jeans';
-    return m;
+    return withSkin(m);
   });
 }
 
@@ -1254,7 +1255,7 @@ ${family === 'm11'
 #endif`);
     };
     m.customProgramCacheKey = () => `rb-spf-${family}`;
-    return m;
+    return withSkin(m);
   });
 }
 
@@ -1280,7 +1281,7 @@ function silkMaterial(src: THREE.MeshStandardMaterial) {
       );
     };
     m.customProgramCacheKey = () => 'rb-silk';
-    return m;
+    return withSkin(m);
   });
 }
 
@@ -1307,7 +1308,7 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
 #endif`);
     };
     m.customProgramCacheKey = () => 'rb-tee';
-    return m;
+    return withSkin(m);
   });
 }
 
@@ -1323,6 +1324,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
   const M = clipSet(anims[0]);
   const F = clipSet(anims[1]);
   const scenes = new Map<RbName, { scene: THREE.Object3D; height: number; hip: number }>();
+  const hd = new RbHd();
   RB_FILES.forEach((n, i) => {
     const sc = avatars[i].scene as THREE.Object3D;
     sc.traverse((o: any) => {
@@ -1336,6 +1338,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         if (RB_DARK_HAIR.has(n)) m.color.setRGB(0.16, 0.12, 0.1);
       }
     });
+    hd.registerBody(n, sc);
     sc.updateMatrixWorld(true);
     // Bind-pose height (head top bone) and hip height, in metres.
     const p = new THREE.Vector3();
@@ -1400,8 +1403,11 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         model.userData.longHair = true;
       }
       model.userData.rocketbox = name;
+      hd.track(model);
       return { model, clips: female ? F : M, hip: src.hip * f };
     },
+    /** Close-up 2048 px maps for the bodies nearest the camera (peopleHd.ts); call update() every frame. */
+    hd,
   };
 }
 
