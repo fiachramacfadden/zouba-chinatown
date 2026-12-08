@@ -70,3 +70,6 @@ Status key:
 
 ## The expansion gate
 When every row above is **done** and the owner says "Chinatown is perfect, expand", we plan the next district, reusing every system built here.
+| M12 | Cars crash into more things: no invisible barriers at shopfronts, breakable props, shopfronts smash, glancing hits scrape past pillars with visible damage | building | 2026-12-08; am-stuck phase 2 |
+| P3 | All people in shops and interiors use the same realistic models as the street | building | 2026-12-08; am-shoppeople |
+| E9 | Learning overhaul: 1–3 new items at a time in context, action-first missions, sleek GTA-style subtitles, opt-in cards centred above people, summonable teacher with school desk, no robotic voice | building | 2026-12-08; am-learnux |
