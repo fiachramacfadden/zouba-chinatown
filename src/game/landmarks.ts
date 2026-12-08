@@ -4,6 +4,7 @@ import { canvasTex } from './hawkerArt';
 import { graniteSlabTexture } from './streetscape';
 import { makeRoofTiles } from './shophouses';
 import { Kit, roof, dragon, stoneLion, doorGodTexture, templeMaterials, gopuram, gopuramExtras, nandi, signboardTexture, registerNightGlow } from './templeKit';
+import { buildSriMariamman } from './sriMariamman';
 import { buildCivicLandmarks, EXIT1, EXIT2, EXIT3, EXIT3_CANOPY, VENT, JINRIKISHA, JAMAE, MAXWELL_CHAMBERS, AL_ABRAR, NAGORE, FAR_EAST_SQ } from './civicLandmarks';
 
 /**
@@ -1191,85 +1192,8 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
   {
     const r = MARIAMMAN;
     footprints.push(r);
-    const mk = { both: new Kit() };
-    const WALL = 4.2;
-    prismWalls(B.templeWall, r, 0, WALL, 4, WALL);
-    prismWalls(B.redCoping, offsetRing(r, 0.18), WALL - 0.45, WALL, 1, 1);
     cap(B.granite, r, GROUND + 0.01, true, 2.4);
-    // Nandi bulls in pairs at the wall corners (Commons, Sri Mariamman 2013; Pagoda St 2023-11-09), not in a row
-    for (let i = 0; i < r.length; i++) {
-      const p = r[(i + r.length - 1) % r.length], a = r[i], c = r[(i + 1) % r.length];
-      const d0 = Math.atan2(a[1] - p[1], a[0] - p[0]), d1 = Math.atan2(c[1] - a[1], c[0] - a[0]);
-      let turn = Math.abs(d1 - d0);
-      if (turn > Math.PI) turn = 2 * Math.PI - turn;
-      if (turn < 0.6) continue;
-      for (const [q, sg] of [[p, -1], [c, 1]] as const) {
-        const L = Math.hypot(q[0] - a[0], q[1] - a[1]);
-        if (L < 2.5) continue;
-        const t = 1.1 / L;
-        const x = a[0] + (q[0] - a[0]) * t, z = a[1] + (q[1] - a[1]) * t;
-        const rot = -Math.atan2(q[1] - a[1], q[0] - a[0]);
-        nandi(mk.both, x, WALL, z, rot + (sg > 0 ? Math.PI / 2 : -Math.PI / 2), 0.95);
-      }
-    }
-    // Gopuram straddling the east (South Bridge Rd) wall
-    const f0: [number, number] = [-95.19, 175.28], f1: [number, number] = [-99.09, 192.64];
-    const fl = Math.hypot(f1[0] - f0[0], f1[1] - f0[1]);
-    const ux = (f1[0] - f0[0]) / fl, uz = (f1[1] - f0[1]) / fl;
-    let nx = uz, nz = -ux; // outward (toward the road, -X)
-    if (nx > 0) { nx = -nx; nz = -nz; }
-    const gx = (f0[0] + f1[0]) / 2 + nx * 0.3, gz = (f0[1] + f1[1]) / 2 + nz * 0.3; // gateway stands proud of the jagged OSM frontage
-    const rot = -Math.atan2(uz, ux);
-    {
-      // detailed gopuram in a local frame: x along the frontage, +z out to South Bridge Rd
-      const g = new THREE.Group();
-      g.name = 'sriMariammanGopuram';
-      let ax = new THREE.Vector3(ux, 0, uz);
-      const outN = new THREE.Vector3(nx, 0, nz);
-      if (new THREE.Vector3().crossVectors(ax, new THREE.Vector3(0, 1, 0)).dot(outN) < 0) ax = ax.negate();
-      g.matrixAutoUpdate = false;
-      g.matrix.makeBasis(ax, new THREE.Vector3(0, 1, 0), outN).setPosition(gx, 0, gz);
-      const gk = { hi: new Kit(), lo: new Kit(), both: new Kit() };
-      gopuram(gk.hi, gk.lo, gk.both, { w: 11, d: 7, baseH: 5.6, tiers: 6, tierH: 1.55, text: 'SRI MARIAMMAN' });
-      for (const e of gopuramExtras.splice(0)) g.add(e);
-      const tm = templeMaterials();
-      g.add(gk.both.build(tm));
-      const lod = new THREE.LOD();
-      lod.addLevel(gk.hi.build(tm), 0);
-      lod.addLevel(gk.lo.build(tm, false), 120);
-      g.add(lod);
-      g.updateMatrixWorld(true);
-      extras.push(g);
-      (window as any).__templeTris = { ...((window as any).__templeTris || {}), mariammanGopuram: { near: Math.round(gk.both.tris + gk.hi.tris), far: Math.round(gk.both.tris + gk.lo.tris) } };
-    }
-    // mandapam hall + vimanam domes over the sanctums (west, behind the gopuram)
-    const hx = -73, hz = 188.5;
-    box(B.templeWall, 24, 6.5, 13, hx, 3.25, hz, rot + Math.PI / 2, 4);
-    box(B.plaster, 24.6, 0.5, 13.6, hx, 6.6, hz, rot + Math.PI / 2);
-    const vimanam = (vx: number, vz: number, base: number) => {
-      let yy = 6.85, s = base;
-      for (let k = 0; k < 3; k++) {
-        box(B.gopuram, s, 1.2, s, vx, yy + 0.6, vz, rot);
-        box(B.gold, s + 0.3, 0.18, s + 0.3, vx, yy + 1.29, vz, rot);
-        yy += 1.38;
-        s *= 0.72;
-      }
-      const dome = new THREE.SphereGeometry(s * 0.75, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-      dome.translate(vx, yy, vz);
-      B.gold.add(dome);
-      cyl(B.gold, 0.04, 0.16, 0.8, vx, yy + s * 0.75 + 0.35, vz, 8);
-    };
-    vimanam(-66.5, 189.0, 5.2);
-    vimanam(-77.5, 194.0, 3.4);
-    vimanam(-77.5, 183.0, 3.4);
-    {
-      const tm = templeMaterials();
-      const grp = new THREE.Group();
-      grp.name = 'sriMariammanDetail';
-      grp.add(mk.both.build(tm));
-      extras.push(grp);
-      (window as any).__templeTris = { ...((window as any).__templeTris || {}), mariammanWall: { near: Math.round(mk.both.tris) } };
-    }
+    extras.push(buildSriMariamman({ ring: r, offsetRing, ground: GROUND }));
   }
 
   // ---- merge per material

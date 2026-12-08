@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   Kit, roof, bracketRing, bracketRow, stoneLion, templeMaterials, signboardTexture, buddhistFlagTexture, latticeTexture,
 } from './templeKit';
@@ -24,6 +25,9 @@ const CREAM = '#e9e0cc'; // stringcourses, balustrade bases
 const ROOF = '#3e3c3a'; // dark charcoal glazed tiles of the main roofs (accuracy AUDIT; Commons, Buddha Tooth Relic Temple 2024-02-09)
 const ROOF_GREY = '#8d8c88'; // silver-grey glazed tiles of the entrance porch
 const GOLD = '#d3a24a';
+const PANEL = '#efe7d6'; // cream infill between the red posts and rails (Commons 2024-01-22, 2025-02-18)
+const SLAT = '#2f7a4a', SLAT_DK = '#173d27'; // green vertical-bar windows
+const BRK = { red: '#8e2a1c', gold: '#efe7d6', green: '#a8321f' }; // bracket arms red, block faces cream
 
 export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number][]): THREE.Group {
   // Oriented frame: long axis u runs back from South Bridge Rd, front faces -u
@@ -78,14 +82,77 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   both.box('granite', W + 4, 0.12, 9, 0, 0, zF + 4.5, { tint: '#c9c6c0' });
   for (let s = 0; s < 3; s++) both.box('granite', 9, P - s * 0.25, 0.42, 0, 0, zF + 6.4 + s * 0.42, { tint: '#d6d2ca' });
 
+  // ---- Modelled joinery ---------------------------------------------------------------------
+  /** Window of upright green bars in a red frame, centred (cx, cy, cz) on a wall facing (nx, nz); real bars with depth near, one panel far. */
+  const slatWindow = (cx: number, cy: number, cz: number, nx: number, nz: number, bw: number, bh: number, door = false) => {
+    const yaw = Math.atan2(nx, nz);
+    const put = (kit: Kit, key: string, w: number, h: number, d: number, u: number, v: number, n: number, o: Parameters<Kit['add']>[2]) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      g.translate(u, v, n); g.rotateY(yaw); g.translate(cx, cy, cz);
+      kit.add(key, g, o);
+    };
+    put(both, 'painted', bw, bh, 0.04, 0, 0, -0.1, { tint: door ? '#3a1410' : SLAT_DK, ao: 0.7 });
+    // frame: head, sill, jambs and a mid rail
+    for (const v of [-bh / 2 - 0.05, bh / 2 + 0.05]) put(both, 'redLacquer', bw + 0.24, 0.12, 0.16, 0, v, 0, { tint: RED });
+    for (const u of [-bw / 2 - 0.06, bw / 2 + 0.06]) put(both, 'redLacquer', 0.12, bh + 0.2, 0.16, u, 0, 0, { tint: RED });
+    put(hi, 'redLacquer', bw, 0.07, 0.1, 0, bh * 0.28, 0, { tint: RED });
+    const n = Math.max(6, Math.round(bw / 0.095));
+    for (let i = 0; i < n; i++) put(hi, 'painted', 0.042, bh, 0.05, -bw / 2 + ((i + 0.5) * bw) / n, 0, -0.03, { tint: door ? RED : SLAT, ao: 0.9 });
+    put(lo, 'painted', bw, bh, 0.03, 0, 0, -0.04, { tint: door ? '#6a2016' : '#256a3e' });
+  };
+  /** Tang-style bracket cluster: cap block, two tiers of projecting arms, cross arms carrying small blocks, cream block faces. */
+  let tangProto: { red: THREE.BufferGeometry; cream: THREE.BufferGeometry } | null = null;
+  const tangSet = () => {
+    if (tangProto) return tangProto;
+    const red: THREE.BufferGeometry[] = [], cream: THREE.BufferGeometry[] = [];
+    const b = (arr: THREE.BufferGeometry[], w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); arr.push(g); };
+    const dou = (x: number, y: number, z: number, s = 1) => { // bearing block: square top, tapered foot
+      const g = new THREE.BoxGeometry(0.3 * s, 0.2 * s, 0.3 * s); const p = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) { p.setX(i, p.getX(i) * 0.68); p.setZ(i, p.getZ(i) * 0.68); }
+      g.computeVertexNormals(); g.translate(x, y + 0.1 * s, z); red.push(g);
+      b(cream, 0.305 * s, 0.07 * s, 0.305 * s, x, y + 0.11 * s, z);
+    };
+    dou(0, 0, 0, 1.25);
+    b(red, 0.17, 0.2, 1.15, 0, 0.25, 0.2); // first projecting arm
+    b(red, 1.25, 0.2, 0.17, 0, 0.25, 0); // first cross arm
+    for (const x of [-0.55, 0, 0.55]) dou(x, 0.45, 0);
+    dou(0, 0.45, 0.68);
+    b(red, 0.17, 0.2, 1.75, 0, 0.65, 0.42); // second projecting arm
+    b(red, 1.85, 0.2, 0.17, 0, 0.65, 0); // second cross arm
+    b(red, 1.25, 0.2, 0.17, 0, 0.65, 0.68);
+    for (const x of [-0.85, 0, 0.85]) dou(x, 0.85, 0);
+    for (const x of [-0.55, 0, 0.55]) dou(x, 0.85, 0.68);
+    dou(0, 0.85, 1.2);
+    b(red, 1.6, 0.18, 0.17, 0, 1.05, 1.2); // eave purlin bearer
+    b(cream, 0.172, 0.202, 0.03, 0, 0.25, 0.775); b(cream, 0.172, 0.202, 0.03, 0, 0.65, 1.295);
+    tangProto = { red: mergeGeometries(red)!, cream: mergeGeometries(cream)! };
+    return tangProto;
+  };
+  const tangRow = (x0: number, z0: number, x1: number, z1: number, y: number, spacing: number, scale: number) => {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / spacing));
+    const yaw = Math.atan2((z1 - z0) / L, -(x1 - x0) / L) - Math.PI / 2;
+    const proto = tangSet(), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), sc = new THREE.Vector3(scale, scale, scale);
+    for (let i = 0; i <= n; i++) {
+      m.compose(new THREE.Vector3(x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n), q, sc);
+      hi.add('redLacquer', proto.red.clone().applyMatrix4(m), { tint: BRK.red, ao: (p) => 0.62 + 0.3 * Math.min(1, Math.max(0, (y + 1.2 * scale - p.y) / (1.2 * scale))) });
+      hi.add('render', proto.cream.clone().applyMatrix4(m), { tint: PANEL, ao: 0.9 });
+    }
+  };
+  const tangRing = (w: number, d: number, y: number, spacing: number, scale: number, cx0 = 0, cz0 = 0) => {
+    const hw = w / 2, hd = d / 2;
+    tangRow(cx0 - hw, cz0 + hd, cx0 + hw, cz0 + hd, y, spacing, scale); tangRow(cx0 + hw, cz0 + hd, cx0 + hw, cz0 - hd, y, spacing, scale);
+    tangRow(cx0 + hw, cz0 - hd, cx0 - hw, cz0 - hd, y, spacing, scale); tangRow(cx0 - hw, cz0 - hd, cx0 - hw, cz0 + hd, y, spacing, scale);
+  };
+
   // ---- Storey builder: red columns, recessed lattice bays, cream stringcourse, frieze ----
-  const lattice = new THREE.MeshStandardMaterial({ map: latticeTexture('window'), roughness: 0.6 });
-  const latticeGeo: THREE.BufferGeometry[] = [];
   const storey = (w: number, d: number, z0: number, y0: number, h: number, bay = 3.2, colR = 0.32, frontOnly = false) => {
     const ao = storeyAo(y0, y0 + h);
     // core wall, set back from the column line so the bays read as recesses
     // (2 cm inside the plinth band and the architrave: flush bottoms/tops in two colours z-fought)
-    both.box('redLacquer', w - 0.9, h - CORE_INSET * 2, d - 0.9, 0, y0 + CORE_INSET, z0, { tint: RED_DK, ao });
+    both.box('render', w - 0.9, h - CORE_INSET * 2, d - 0.9, 0, y0 + CORE_INSET, z0, { tint: PANEL, ao });
+    // red rails tying the posts: sill rail, head rail
+    both.box('redLacquer', w - 0.8, 0.16, d - 0.8, 0, y0 + 0.78, z0, { tint: RED, ao: 0.9 });
+    both.box('redLacquer', w - 0.8, 0.16, d - 0.8, 0, y0 + Math.min(2.6, h - 2.2) + 1.28, z0, { tint: RED, ao: 0.85 });
     // cream plinth band and stringcourse
     both.box('render', w + 0.2, 0.45, d + 0.2, 0, y0, z0, { tint: CREAM, ao: 0.92 });
     // architrave + painted frieze (green-blue with gold beads) under the brackets
@@ -112,20 +179,11 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
           // lattice window in each bay, recessed between the columns
           const cxB = px + dx * (L / n) / 2, czB = pz + dz * (L / n) / 2;
           const bw = L / n - colR * 2 - 0.5, bh = Math.min(2.6, h - 2.2);
-          const g = new THREE.PlaneGeometry(bw, bh);
-          g.rotateY(Math.atan2(nx, nz));
-          g.translate(cxB - nx * 0.42, y0 + 1.0 + bh / 2, czB - nz * 0.42);
-          latticeGeo.push(g);
-          // gilt window frame + cream sill
-          const fw = new THREE.BoxGeometry(bw + 0.24, bh + 0.24, 0.08);
-          fw.rotateY(Math.atan2(nx, nz));
-          fw.translate(cxB - nx * 0.47, y0 + 1.0 + bh / 2, czB - nz * 0.47);
-          both.add('gold', fw, { tint: '#9c7634', ao: 0.7 });
-          both.box('render', Math.abs(dx) * (bw + 0.3) + Math.abs(dz) * 0.3, 0.12, Math.abs(dz) * (bw + 0.3) + Math.abs(dx) * 0.3, cxB - nx * 0.35, y0 + 0.88, czB - nz * 0.35, { tint: CREAM });
+          slatWindow(cxB - nx * 0.4, y0 + 1.0 + bh / 2, czB - nz * 0.4, nx, nz, Math.min(bw, 2.3), bh);
         }
       }
     });
-    bracketRing(hi, w + 0.3, d + 0.3, y0 + h - 0.35, 1.5, 0.85, 0, z0);
+    tangRing(w + 0.3, d + 0.3, y0 + h - 0.55, bay, 0.78, 0, z0);
   };
   /** balcony balustrade: cream base, red posts and rails, gold post caps */
   const balustrade = (x0: number, z0: number, x1: number, z1: number, y: number) => {
@@ -133,6 +191,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     const ang = Math.atan2(z1 - z0, x1 - x0);
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
     both.box('render', L, 0.35, 0.32, mx, y, mz, { tint: CREAM, ry: -ang });
+    both.box('render', L + 0.3, 0.7, 0.3, mx, y - 0.7, mz, { tint: '#f3efe4', ry: -ang, ao: 0.95 });
     both.box('redLacquer', L, 0.1, 0.14, mx, y + 1.0, mz, { tint: RED, ry: -ang });
     both.box('redLacquer', L, 0.06, 0.08, mx, y + 0.62, mz, { tint: RED, ry: -ang });
     const n = Math.max(2, Math.round(L / 1.4));
@@ -194,18 +253,17 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   for (const sx of [-1, 1]) {
     const wx = sx * (W / 2 - 2.6), wz = zF - 4.6, ww = 8.6, wd = 8.2;
     const ao = storeyAo(y, y + 4.6);
-    both.box('redLacquer', ww - 0.8, 4.6 - CORE_INSET * 2, wd - 0.8, wx, y + CORE_INSET, wz, { tint: RED_DK, ao });
+    both.box('render', ww - 0.8, 4.6 - CORE_INSET * 2, wd - 0.8, wx, y + CORE_INSET, wz, { tint: PANEL, ao });
     both.box('render', ww + 0.2, 0.4, wd + 0.2, wx, y, wz, { tint: CREAM });
     both.box('redLacquer', ww + 0.3, 0.5, wd + 0.3, wx, y + 4.1, wz, { tint: RED, ao: 0.75 });
     both.box('painted', ww + 0.36, 0.2, wd + 0.36, wx, y + 3.85, wz, { tint: '#2f6a5c', ao: 0.7 });
     for (const ax of [-1, -1 / 3, 1 / 3, 1]) for (const az of [-1, 1]) both.cyl('redLacquer', 0.26, 0.24, 4.1, wx + ax * ww / 2, y, wz + az * wd / 2, 10, { tint: RED, ao });
     for (const off of [-ww / 3, 0, ww / 3]) {
-      const g = new THREE.PlaneGeometry(2.0, 2.3);
-      g.translate(wx + off, y + 1.0 + 1.15, wz + wd / 2 - 0.38);
-      latticeGeo.push(g);
+      slatWindow(wx + off, y + 1.0 + 1.15, wz + wd / 2 - 0.36, 0, 1, 2.0, 2.3);
+      slatWindow(wx + sx * (ww / 2 - 0.36), y + 1.0 + 1.15, wz + off * 0.9, sx, 0, 2.0, 2.3);
     }
     balconyRing(ww + 1.2, wd + 1.2, wz, y, wx);
-    bracketRing(hi, ww + 0.3, wd + 0.3, y + 4.4, 1.2, 0.75, wx, wz);
+    tangRing(ww + 0.3, wd + 0.3, y + 4.2, ww / 3, 0.72, wx, wz);
     roof(hi, lo, both, { x: wx, z: wz, ow: ww + 4.0, od: wd + 4.0, run: 2.4, y: y + 5.3, rise: 1.2, gable: 2.0, upturn: 1.3, horn: 1.2, tint: ROOF, ridgeEnds: 'curl', ridgeH: 0.45, rafters: true });
   }
   // ---- L3 ---------------------------------------------------------------------------------
@@ -225,28 +283,26 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   for (const sx of [-1, 1]) for (const zz of [zF - 6.8, zF - Dm + 6.8]) towers.push([sx * (w4 / 2 - towerW / 2 + 1.2), zz]);
   for (const [tx, tz] of towers) {
     const ao = storeyAo(y, y + 4.6);
-    both.box('redLacquer', towerW - 0.8, 4.6 - CORE_INSET * 2, towerW - 0.8, tx, y + CORE_INSET, tz, { tint: RED_DK, ao });
+    both.box('render', towerW - 0.8, 4.6 - CORE_INSET * 2, towerW - 0.8, tx, y + CORE_INSET, tz, { tint: PANEL, ao });
     both.box('render', towerW + 0.2, 0.4, towerW + 0.2, tx, y, tz, { tint: CREAM });
     both.box('redLacquer', towerW + 0.3, 0.5, towerW + 0.3, tx, y + 4.1, tz, { tint: RED, ao: 0.75 });
     for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]])
       both.cyl('redLacquer', 0.26, 0.24, 4.1, tx + ax * towerW / 2, y, tz + az * towerW / 2, 10, { tint: RED, ao });
     for (const [nx2, nz2] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       for (const off of [-1.8, 1.8]) {
-        const g = new THREE.PlaneGeometry(2.6, 2.4);
-        g.rotateY(Math.atan2(nx2, nz2));
-        g.translate(tx + nx2 * (towerW / 2 - 0.38) + nz2 * off, y + 1.0 + 1.2, tz + nz2 * (towerW / 2 - 0.38) + nx2 * off);
-        latticeGeo.push(g);
+        slatWindow(tx + nx2 * (towerW / 2 - 0.36) + nz2 * off, y + 1.0 + 1.2, tz + nz2 * (towerW / 2 - 0.36) + nx2 * off, nx2, nz2, 2.2, 2.4);
       }
     }
     balconyRing(towerW + 1.2, towerW + 1.2, tz, y, tx);
     // tower x offset handled with a translated balcony
-    bracketRing(hi, towerW + 0.3, towerW + 0.3, y + 4.4, 1.2, 0.75, tx, tz);
+    tangRing(towerW + 0.3, towerW + 0.3, y + 4.2, towerW / 2, 0.72, tx, tz);
     roof(hi, lo, both, { x: tx, z: tz, ow: towerW + 4.0, od: towerW + 4.0, run: 2.4, y: y + 5.2, rise: 1.3, upturn: 1.1, tint: ROOF, figures: true, pitch: 0.55 });
     // upper tower storey + crowning hip roof
     const yu = y + 6.4;
-    both.box('redLacquer', towerW - 2.4, 2.6, towerW - 2.4, tx, yu, tz, { tint: RED_DK, ao: storeyAo(yu, yu + 2.6) });
+    both.box('render', towerW - 2.4, 2.6, towerW - 2.4, tx, yu, tz, { tint: PANEL, ao: storeyAo(yu, yu + 2.6) });
+    for (const [nx2, nz2] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) slatWindow(tx + nx2 * (towerW / 2 - 1.18), yu + 1.25, tz + nz2 * (towerW / 2 - 1.18), nx2, nz2, 2.4, 1.3);
     for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) both.cyl('redLacquer', 0.22, 0.2, 2.6, tx + ax * (towerW / 2 - 0.9), yu, tz + az * (towerW / 2 - 0.9), 10, { tint: RED });
-    bracketRing(hi, towerW - 1.6, towerW - 1.6, yu + 2.3, 1.0, 0.65, tx, tz);
+    tangRing(towerW - 1.6, towerW - 1.6, yu + 2.0, (towerW - 1.6) / 2, 0.62, tx, tz);
     roof(hi, lo, both, { x: tx, z: tz, ow: towerW + 3.2, od: towerW + 3.2, run: (towerW + 3.2) / 2 - 0.5, y: yu + 3.1, rise: 3.6, upturn: 1.2, tint: ROOF, figures: false, ridgeEnds: 'curl', pitch: 0.6 });
     hi.cyl('gold', 0.18, 0.06, 1.4, tx, yu + 3.1 + 3.6 + 0.4, tz, 8, { tint: GOLD });
   }
@@ -255,12 +311,13 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     const py = y + 5.2;
     const pw = 7.5;
     both.box('granite', pw + 2, 0.4, pw + 2, 0, py, zC, { tint: '#d8d4cc' });
-    both.box('redLacquer', pw - 0.8, 3.4, pw - 0.8, 0, py + 0.4, zC, { tint: RED_DK, ao: storeyAo(py + 0.4, py + 3.8) });
+    both.box('render', pw - 0.8, 3.4, pw - 0.8, 0, py + 0.4, zC, { tint: PANEL, ao: storeyAo(py + 0.4, py + 3.8) });
+    for (const [nx2, nz2] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (const off of [-1.8, 1.8]) slatWindow(nx2 * (pw / 2 - 0.36) + nz2 * off, py + 2.0, zC + nz2 * (pw / 2 - 0.36) + nx2 * off, nx2, nz2, 2.2, 2.0);
     for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) both.cyl('redLacquer', 0.24, 0.22, 3.4, ax * pw / 2, py + 0.4, zC + az * pw / 2, 10, { tint: RED });
-    bracketRing(hi, pw + 0.2, pw + 0.2, py + 3.5, 1.1, 0.7, 0, zC);
+    tangRing(pw + 0.2, pw + 0.2, py + 3.3, pw / 2, 0.7, 0, zC);
     roof(hi, lo, both, { z: zC, ow: pw + 4, od: pw + 4, run: 2.2, y: py + 4.3, rise: 1.2, upturn: 1.1, tint: ROOF });
     const y2 = py + 5.3;
-    both.box('redLacquer', pw - 3, 2.2, pw - 3, 0, y2, zC, { tint: RED_DK, ao: storeyAo(y2, y2 + 2.2) });
+    both.box('render', pw - 3, 2.2, pw - 3, 0, y2, zC, { tint: PANEL, ao: storeyAo(y2, y2 + 2.2) });
     roof(hi, lo, both, { z: zC, ow: pw + 1.6, od: pw + 1.6, run: (pw + 1.6) / 2 - 0.15, y: y2 + 2.5, rise: 3.6, upturn: 1.0, tint: ROOF, ridgeEnds: 'none' });
     // finial: lotus base, stacked dharma wheels, pearl
     const fy = y2 + 2.5 + 3.6;
@@ -292,14 +349,14 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     both.box('redLacquer', 0.5, 0.6, pd0, pw0 / 2 - 0.5, P + ph, pz, { tint: RED });
     // porch ceiling (coffered, dark) so the verandah reads as a deep, shaded space
     both.box('darkLacquer', pw0, 0.2, pd0, 0, P + ph + 0.5, pz, { tint: '#3a1a12', ao: 0.5 });
-    bracketRow(hi, -pw0 / 2, pz + pd0 / 2 - 0.3, pw0 / 2, pz + pd0 / 2 - 0.3, P + ph + 0.6, 1.25, 0.8);
-    bracketRow(hi, pw0 / 2, pz + pd0 / 2 - 0.3, pw0 / 2, pz - pd0 / 2, P + ph + 0.6, 1.25, 0.8);
-    bracketRow(hi, -pw0 / 2, pz - pd0 / 2, -pw0 / 2, pz + pd0 / 2 - 0.3, P + ph + 0.6, 1.25, 0.8);
+    tangRow(-pw0 / 2 + 0.5, pz + pd0 / 2 - 0.4, pw0 / 2 - 0.5, pz + pd0 / 2 - 0.4, P + ph + 0.55, 2.35, 0.8);
+    tangRow(pw0 / 2 - 0.5, pz + pd0 / 2 - 0.4, pw0 / 2 - 0.5, pz - pd0 / 2 + 0.6, P + ph + 0.55, 2.6, 0.8);
+    tangRow(-pw0 / 2 + 0.5, pz - pd0 / 2 + 0.6, -pw0 / 2 + 0.5, pz + pd0 / 2 - 0.4, P + ph + 0.55, 2.6, 0.8);
     roof(hi, lo, both, { z: pz, ow: pw0 + 4.4, od: pd0 + 4.0, run: 2.6, y: P + ph + 1.5, rise: 1.6, gable: 1.9, upturn: 1.0, tint: ROOF_GREY, ridgeTint: '#7d7c78', soffitTint: '#6a1e14', ridgeEnds: 'curl', ridgeH: 0.5, rafters: true });
     // gilt signboard on the front beam
     const sg = new THREE.PlaneGeometry(4.8, 1.25);
     sg.translate(0, P + ph + 0.25, pz + pd0 / 2 + 0.2);
-    const sign = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: signboardTexture('佛牙寺'), roughness: 0.35, metalness: 0.3, emissive: '#2a1a04', emissiveIntensity: 0.25 }));
+    const sign = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: signboardTexture('寺牙佛', 768, 256, '#2a5a9a', '#f2d070'), roughness: 0.35, metalness: 0.3, emissive: '#2a1a04', emissiveIntensity: 0.25 }));
     group.add(sign);
     hi.box('gold', 5.1, 1.5, 0.08, 0, P + ph - 0.5, pz + pd0 / 2 + 0.14, { tint: '#b88a3a' });
     // five-colour Buddhist flag bunting across the front between the columns
@@ -321,9 +378,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     both.box('darkLacquer', 2.6, 1.0, 0.4, 0, P, dz - 1.0, { tint: '#3a1a10', ao: 0.5 });
     hi.box('gold', 0.9, 1.6, 0.2, 0, P + 1.0, dz - 1.05, { tint: '#e0b050' });
     for (const sx of [-3.6, 3.6]) {
-      const g = new THREE.PlaneGeometry(2.0, 3.4);
-      g.translate(sx, P + 1.9, dz + 0.02);
-      latticeGeo.push(g);
+      slatWindow(sx, P + 1.9, dz + 0.04, 0, 1, 2.0, 3.4, true);
     }
     // no lanterns on the porch: Street View of the South Bridge Rd frontage shows none hanging
     // from the eaves or porch beam
@@ -353,14 +408,6 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     };
     planter(-W / 2 + 2.2, zF + 6.5, 3.6, 3.6);
     planter(W / 2 - 2.2, zF + 6.5, 3.6, 3.6);
-  }
-
-  // lattice windows: one mesh
-  {
-    const g = mergeSimple(latticeGeo);
-    const m = new THREE.Mesh(g, lattice);
-    m.receiveShadow = true;
-    group.add(m);
   }
 
   // ---- Assemble with LOD ----------------------------------------------------------------

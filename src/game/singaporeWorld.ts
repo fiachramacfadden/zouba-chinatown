@@ -15,6 +15,7 @@ import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, world
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
+import { loadSculptLib } from './landmarkSculpt';
 import { buildPlainBuildings } from './plainBuildings';
 import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
@@ -1352,6 +1353,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
       // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
       await buildStep(0.35, 'Building the landmarks');
+      await loadSculptLib('mariamman');
       polySrc = 'landmarks';
       for (const r of buildLandmarks(scene, { collide: (r, src) => registerBuildingPoly(r, src ?? 'landmarks'), leafMat: realLeafMat, barkMat: realBarkMat })) replaced.push(r);
       for (const ring of replaced) {
