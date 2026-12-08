@@ -120,6 +120,8 @@ streetLanternMaterial.onBeforeCompile = (sh) => {
 };
 streetLanternMaterial.customProgramCacheKey = () => 'streetLantern2';
 const trimMaterial = new THREE.MeshStandardMaterial({ color: '#b8892b', roughness: 0.4, metalness: 0.6 });
+// silk tassel: matte red, a touch darker than the lantern cloth
+const tasselMaterial = new THREE.MeshStandardMaterial({ color: '#8e1010', roughness: 0.75 });
 const wireMaterial = new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.7 });
 
 /**
@@ -163,20 +165,59 @@ export function setStreetLanternsNight(night: boolean) {
 
 const R = 0.24;
 const HH = 0.24;
+/**
+ * Red silk lantern on 12 bamboo/wire ribs: the cloth sags a little between ribs and carries faint
+ * horizontal pleats; turned gilt caps top and bottom, a hanging ring, and a silk tassel (knot, cord and a
+ * spray of strands). The shader in streetLanternMaterial darkens the ribs (12 = sin(a * 6) zeros).
+ */
 function lanternBody() {
   const pts: THREE.Vector2[] = [];
-  for (let i = 0; i <= 10; i++) {
-    const t = i / 10;
+  const NR = 18;
+  for (let i = 0; i <= NR; i++) {
+    const t = i / NR;
     pts.push(new THREE.Vector2(R * (0.42 + 0.58 * Math.sin(Math.PI * t)), -HH + t * 2 * HH));
   }
-  return new THREE.LatheGeometry(pts, 14);
+  const g = new THREE.LatheGeometry(pts, 48);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const t = (y + HH) / (2 * HH);
+    const sag = 1 - 0.045 * Math.sin(a * 6) ** 2 * Math.sin(Math.PI * t);
+    const pleat = 1 + 0.006 * Math.sin(t * Math.PI * 16);
+    p.setXYZ(i, x * sag * pleat, y, z * sag * pleat);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 function lanternTrim() {
-  const capT = new THREE.CylinderGeometry(R * 0.44, R * 0.44, 0.05, 12).translate(0, HH + 0.02, 0);
-  const capB = new THREE.CylinderGeometry(R * 0.44, R * 0.44, 0.05, 12).translate(0, -HH - 0.02, 0);
-  const hook = new THREE.CylinderGeometry(0.006, 0.006, 0.34, 3).translate(0, HH + 0.2, 0);
-  const tassel = new THREE.CylinderGeometry(0.012, 0.035, 0.26, 6).translate(0, -HH - 0.18, 0);
-  return mergeGeometries([capT, capB, hook, tassel].map((x) => x.toNonIndexed()));
+  const turn = (prof: [number, number][], seg = 16) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  const rc = R * 0.42;
+  // gilt caps: a flared collar over the cloth, a bead moulding and a flat top
+  const capT = turn([[rc + 0.008, -0.012], [rc + 0.014, 0.0], [rc + 0.012, 0.02], [rc - 0.004, 0.03], [rc * 0.6, 0.042], [0.001, 0.045]]).translate(0, HH, 0);
+  const capB = turn([[0.001, -0.045], [rc * 0.6, -0.042], [rc - 0.004, -0.03], [rc + 0.012, -0.02], [rc + 0.014, 0.0], [rc + 0.008, 0.012]]).translate(0, -HH, 0);
+  const ring = new THREE.TorusGeometry(0.022, 0.004, 6, 14).translate(0, HH + 0.07, 0);
+  const hook = new THREE.CylinderGeometry(0.005, 0.005, 0.3, 4).translate(0, HH + 0.24, 0);
+  return mergeGeometries([capT, capB, ring, hook].map((x) => x.toNonIndexed()));
+}
+function lanternTassel() {
+  const parts: THREE.BufferGeometry[] = [];
+  const y0 = -HH - 0.045;
+  parts.push(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4).translate(0, y0 - 0.025, 0));
+  parts.push(new THREE.SphereGeometry(0.016, 8, 6).translate(0, y0 - 0.06, 0)); // knot
+  parts.push(new THREE.CylinderGeometry(0.014, 0.017, 0.04, 8).translate(0, y0 - 0.09, 0)); // binding
+  // strands fanning slightly out from the binding
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    const L = 0.2 + 0.02 * Math.sin(k * 2.3);
+    const st = new THREE.CylinderGeometry(0.0035, 0.0045, L, 3);
+    st.translate(0, -L / 2, 0);
+    st.rotateZ(0.06 * Math.cos(a));
+    st.rotateX(0.06 * Math.sin(a));
+    st.translate(0.009 * Math.cos(a), y0 - 0.11, 0.009 * Math.sin(a));
+    parts.push(st);
+  }
+  return mergeGeometries(parts.map((x) => (x.index ? x.toNonIndexed() : x)));
 }
 
 /** A round sign face: rim, field and one character, or a coin's square hole (canvas, generated). */
@@ -471,17 +512,21 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
   if (lanterns.length) {
     const body = new THREE.InstancedMesh(lanternBody(), streetLanternMaterial, lanterns.length);
     const trim = new THREE.InstancedMesh(lanternTrim(), trimMaterial, lanterns.length);
+    const tas = new THREE.InstancedMesh(lanternTassel(), tasselMaterial, lanterns.length);
     lanterns.forEach((l, i) => {
       body.setMatrixAt(i, l.m);
       trim.setMatrixAt(i, l.m);
+      tas.setMatrixAt(i, l.m);
       body.setColorAt(i, l.c);
     });
     body.castShadow = trim.castShadow = true;
     body.name = 'streetLanternBodies';
     trim.name = 'streetLanternTrim';
+    tas.name = 'streetLanternTassels';
     body.computeBoundingSphere();
     trim.computeBoundingSphere();
-    group.add(body, trim);
+    tas.computeBoundingSphere();
+    group.add(body, trim, tas);
   }
   const rim = new THREE.MeshStandardMaterial({ color: '#b8862a', roughness: 0.45, metalness: 0.5 });
   for (const [key, e] of signs) {
