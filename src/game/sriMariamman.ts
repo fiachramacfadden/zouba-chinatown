@@ -13,7 +13,7 @@ import { releaseAfterUpload } from './gpuMemory';
  * (tools/landmarks) and merged here into one mesh per level of detail.
  */
 type Ring = [number, number][];
-const SLATE = '#8794a6', SLATE_DK = '#788496', CREAM = '#ece4d0', MAROON = '#7d2a27', TIMBER = '#8c4a27';
+const SLATE = '#b2bece', SLATE_DK = '#a1adbe', CREAM = '#ece4d0', MAROON = '#7d2a27', TIMBER = '#8c4a27';
 const DEEP = ['#7a1f24', '#23408e', '#0f6e58', '#6a2a7c', '#8c3a16', '#1f5f8a'];
 const TRIM_H = 1024;
 const TRIM = { lattice: [0, 128, 8], kapota: [128, 192, 16], petal: [192, 256, 16], bead: [256, 288, 32], flower: [288, 352, 16], bands: [352, 384, 1], rosette: [384, 512, 4],
@@ -38,7 +38,7 @@ function materials() {
   registerNightGlow(trim, 0, 0.85);
   // gloss enamel over stucco (tower mouldings), satin masonry paint (gateway), varnished teak (doors), polished brass
   const enamel = (tm.painted as THREE.MeshStandardMaterial).clone(); enamel.roughness = 0.5; enamel.emissive = new THREE.Color('#ffffff'); enamel.emissiveIntensity = 0;
-  const masonry = weatheredPlaster(tm.painted as THREE.MeshStandardMaterial, 0.45); masonry.roughness = 0.78; // painted render: fine joints, rain streaks
+  const masonry = weatheredPlaster(tm.painted as THREE.MeshStandardMaterial, 0.28); masonry.roughness = 0.78; masonry.emissive = new THREE.Color('#8fa6c4'); registerNightGlow(masonry, 0, 0.16); // cool spill of the porch and cornice lights at night // painted render: fine joints, rain streaks
   const teak = (tm.timber as THREE.MeshStandardMaterial).clone(); teak.roughness = 0.38; teak.envMapIntensity = 1.1;
   const brass = (tm.gold as THREE.MeshStandardMaterial).clone(); brass.roughness = 0.32; brass.normalScale = new THREE.Vector2(0.15, 0.15);
   teak.emissive = new THREE.Color('#ffd9a8'); teak.emissiveMap = teak.map; registerNightGlow(teak, 0.03, 0.12);
@@ -641,7 +641,7 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
     if (e.L > 12) {
       for (const [t, turn] of [[1.6, -1], [e.L - 1.6, 1]] as [number, number][]) for (const dz of [-0.42, 0.42]) {
         // the pair faces out over the street, heads turned toward the nearer corner (night view 2023-08-21)
-        const px = e.a[0] + e.tx * (t + dz) - e.ox * 0.3, pz = e.a[1] + e.tz * (t + dz) - e.oz * 0.3;
+        const px = e.a[0] + e.tx * (t + dz * 1.15) - e.ox * 0.5, pz = e.a[1] + e.tz * (t + dz * 1.15) - e.oz * 0.5;
         place(statues, 'nandi', px, G + WALL_TOP + 0.02, pz, yaw + turn * 0.5 * ORIENT, 0.72, dz * turn > 0);
       }
     }

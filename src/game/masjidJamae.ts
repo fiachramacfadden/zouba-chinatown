@@ -13,7 +13,7 @@ import { releaseAfterUpload } from './gpuMemory';
  * (docs/realism/LANDMARK_REFS.md): across the road 2026-03-26, gateway 2026-09-18, minaret 2026-03-26.
  * Everything here is modelled: niches, arches and lattices are real openings with depth.
  */
-const OLIVE = '#84875f', OLIVE_DK = '#6b6e4e', WHITE = '#f1eee4', DOME = '#9a9c72', VOID = '#14160f';
+const OLIVE = '#959a6c', OLIVE_DK = '#787c56', WHITE = '#f1eee4', DOME = '#9a9c72', VOID = '#14160f';
 // 6.3 m wide (OSM frontage 5.95 m; the next-door shophouse's ground storey then measures 3.9 m), 4.88 m to the top of the canopy
 export const JAMAE_GATE = { w: 6.3, d: 3.4, h: 4.88 };
 
@@ -77,7 +77,7 @@ export function buildJamaeGateway(): THREE.Group {
   for (const sx of [-1, 1]) both.box('plaster', 0.2, CAP + 0.3, 2 * zf - 0.6, sx * (AW / 2 + 0.1), 0, 0, { tint: WHITE, ao: grime(0, 2.5) });
   both.box('plaster', AW + 0.4, 0.2, 2 * zf - 0.6, 0, CROWN + 0.25, 0, { tint: '#e2dfd2', ao: 0.8 });
   for (const bz of [-0.6, 0.6]) hi.box('plaster', AW, 0.16, 0.22, 0, CROWN + 0.1, bz, { tint: '#d8d4c4' });
-  both.box('terracotta', AW + 0.3, 0.05, GD + 0.5, 0, 0, 0.1, { tint: '#8c4a38' });
+  both.box('terracotta', AW + 0.2, 0.025, GD - 0.1, 0, 0, 0, { tint: '#8c4a38' });
   // fretwork screen in the head of the arch: dark timber, the shahada across the top, the name round the lower edge
   {
     const sh = new THREE.Shape(); archPath(sh, AW - 0.04, 2.0, SPRING, CROWN - 0.03, false);
@@ -117,10 +117,10 @@ export function buildJamaeGateway(): THREE.Group {
     const quad = (pts: number[], tint: string, a: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(sz > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); g.computeVertexNormals(); both.add('plaster', g, { tint, ao: a }); };
     const x0 = -cw / 2 - 0.1, x1 = cw / 2 + 0.1;
     // rounded sheet-metal hood: a convex quarter-round in six strips, standing seams with rivet heads
-    const NS = 6; for (let i = 0; i < NS; i++) { const a0 = (i / NS) * Math.PI / 2, a1 = ((i + 1) / NS) * Math.PI / 2; const yA = CAP + 0.4 + (GH - CAP - 0.4) * Math.sin(a0), yB = CAP + 0.4 + (GH - CAP - 0.4) * Math.sin(a1), zA = zw + (ze - zw) * Math.cos(a0), zB = zw + (ze - zw) * Math.cos(a1); quad([x0, yA, zA, x1, yA, zA, x1, yB, zB, x0, yB, zB], '#8a8d66', 0.86 + 0.14 * (i / NS)); }
-    for (let s5 = 0; s5 <= 5; s5++) for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2 * 0.96; hi.add('plaster', new THREE.SphereGeometry(0.014, 5, 4).translate(x0 + (s5 * (x1 - x0)) / 5 + (s5 === 0 ? 0.03 : s5 === 5 ? -0.03 : 0), CAP + 0.4 + (GH - CAP - 0.4) * Math.sin(a) + 0.006, zw + (ze - zw) * Math.cos(a) + sz * 0.006), { tint: '#777a58' }); }
-    quad([x0, CAP + 0.12, ze - sz * 0.08, x1, CAP + 0.12, ze - sz * 0.08, x1, CAP + 0.4, ze, x0, CAP + 0.4, ze], OLIVE, 0.8); // fascia
-    quad([x0, CAP + 0.05, zw, x1, CAP + 0.05, zw, x1, CAP + 0.12, ze - sz * 0.08, x0, CAP + 0.12, ze - sz * 0.08], OLIVE_DK, 0.6); // soffit
+    const NS = 6, hy = (t: number) => CAP + 0.26 + (GH - CAP - 0.26) * (0.55 * t + 0.45 * Math.sin((t * Math.PI) / 2)), hz = (t: number) => ze + (zw - ze) * t; for (let i = 0; i < NS; i++) { const yA = hy(i / NS), yB = hy((i + 1) / NS), zA = hz(i / NS), zB = hz((i + 1) / NS); quad([x0, yA, zA, x1, yA, zA, x1, yB, zB, x0, yB, zB], '#8a8d66', 0.86 + 0.14 * (i / NS)); }
+    for (let s5 = 0; s5 <= 5; s5++) { const sx5 = x0 + (s5 * (x1 - x0)) / 5 + (s5 === 0 ? 0.03 : s5 === 5 ? -0.03 : 0); for (let i = 0; i <= 8; i++) { const t = (i / 8) * 0.96; hi.add('plaster', new THREE.SphereGeometry(0.014, 5, 4).translate(sx5, hy(t) + 0.008, hz(t)), { tint: '#777a58' }); } for (let i = 0; i < NS; i++) { const t0 = i / NS, t1 = (i + 1) / NS, len = Math.hypot(hy(t1) - hy(t0), hz(t1) - hz(t0)); hi.add('plaster', new THREE.BoxGeometry(0.03, 0.022, len).rotateX(-Math.atan2(hy(t1) - hy(t0), hz(t1) - hz(t0))).translate(sx5, (hy(t0) + hy(t1)) / 2 + 0.006, (hz(t0) + hz(t1)) / 2), { tint: '#7f8260' }); } }
+    quad([x0, CAP + 0.14, ze - sz * 0.03, x1, CAP + 0.14, ze - sz * 0.03, x1, CAP + 0.26, ze, x0, CAP + 0.26, ze], OLIVE, 0.8); // lip
+    quad([x0, CAP + 0.05, zw, x1, CAP + 0.05, zw, x1, CAP + 0.14, ze - sz * 0.03, x0, CAP + 0.14, ze - sz * 0.03], OLIVE_DK, 0.6); // soffit
   }
   both.box('plaster', GW - 0.1, GH - CAP - 0.3, GD - 0.9, 0, CAP + 0.3, 0, { tint: OLIVE, ao: 0.9 });
   both.box('plaster', GW - 0.3, 0.05, GD - 0.5, 0, GH, 0, { tint: '#8a8f78' });
@@ -230,18 +230,19 @@ function screenTexture(w: number, h: number, open: (x: number, y: number) => boo
   for (let j = 0; j < 30; j++) for (let i = 0; i < 44; i++) { const x = i * 24 + (j % 2 ? 12 : 0), y = j * 18; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 7, y); c.lineTo(x, y + 6); c.lineTo(x - 7, y); c.fill(); }
   c.globalCompositeOperation = 'source-over';
   // solid bands for the lettering
-  c.fillStyle = '#2e1c12'; c.fillRect(340, H * 0.06, 344, H * 0.2);
+  c.fillStyle = '#2e1c12'; c.fillRect(262, H * 0.11, 500, H * 0.15);
   c.fillStyle = '#f1eee4'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `${Math.round(H * 0.15)}px "Geeza Pro", "Noto Naskh Arabic", "Arial", serif`;
-  c.fillText('لا إله إلا الله محمد رسول الله', 512, H * 0.16);
+  c.font = `${Math.round(H * 0.095)}px "Geeza Pro", "Noto Naskh Arabic", "Arial", serif`;
+  c.fillText('لا إله إلا الله محمد رسول الله', 512, H * 0.185, 470);
   // name on a band following the lower arch
   const txt = 'JAMAE (CHULIA) MOSQUE';
   c.font = `bold ${Math.round(H * 0.075)}px Georgia, serif`;
+  // letters stand on a band 9 cm above the lower arch, each turned to the curve
+  const edge = (x: number) => { const t = Math.min(0.999, Math.abs(x) / (w / 2 - 0.02)); return 2.0 + 0.77 * Math.sqrt(1 - t * t) * (1 - 0.12 * t); };
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < txt.length; i++) {
-    const t = (i + 0.5) / txt.length, a = Math.PI * (0.86 - 0.72 * t);
-    const x = 512 + Math.cos(a) * 1024 * 0.4, y = H - (0.2 + Math.sin(a) * 0.38) * H * (2.77 - 2.0 + 0.5) / h * 0.92;
-    c.save(); c.translate(x, y); c.rotate(Math.PI / 2 - a);
-    if (pass === 0) { c.fillStyle = '#2e1c12'; c.fillRect(-26, -H * 0.055, 52, H * 0.11); } else { c.fillStyle = '#f1eee4'; c.fillText(txt[i], 0, 0); }
+    const x = -1.02 + (2.04 * (i + 0.5)) / txt.length, wy = edge(x) + 0.1, sl = (edge(x + 0.02) - edge(x - 0.02)) / 0.04;
+    c.save(); c.translate((x / w + 0.5) * 1024, H * (1 - (wy - 2.0) / h)); c.rotate(-Math.atan(sl));
+    if (pass === 0) { c.fillStyle = '#2e1c12'; c.fillRect(-24, -H * 0.05, 48, H * 0.1); } else { c.fillStyle = '#f1eee4'; c.fillText(txt[i], 0, 0); }
     c.restore();
   }
   // clear everything inside the lower arch
