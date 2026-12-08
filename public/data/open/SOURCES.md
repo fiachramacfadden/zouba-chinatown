@@ -217,3 +217,11 @@ Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mand
 | `jingle-*.webm` | all | Station jingles | Original (ZǒuBa) | none | Original work, owned by the game | n/a | ZǒuBa |
 
 `stations.json` holds the playlists, the credits shown in game (Phone > Settings > Music credits), and the karaoke lyric timings, all generated from the same scores so the bouncing ball matches the audio exactly. To change a song, edit `tools/radio/songs.ts` and run `npx tsx tools/radio/render.ts <track-id>` (needs ffmpeg with libopus).
+
+## Driving model and driving sound (src/game/drive, src/game/ambientAudio.ts)
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| Vehicle dynamics (suspension, tyres, engine, gearbox, assists) | Own code | Owned by the game | Published methods only (ray-cast suspension, simplified magic-formula tyre curve, combined slip, weight transfer); no third-party code or data copied |
+| Open-source engines reviewed and not used | Rapier (Apache-2.0), cannon-es (MIT), Jolt Physics (MIT), ammo.js / Bullet (zlib), three.js examples (MIT) | n/a | Surveyed 2026-12-08; none bundled |
+| Engine, tyre, wind, kerb, air-brake and impact sound | Synthesised at run time (Web Audio) | Owned by the game | No recordings or samples |

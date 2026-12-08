@@ -116,3 +116,9 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 > 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
 
 红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar wearing `Female_Adult_03`'s face texture, both MIT, its dress repainted plain red and its sleeves and boots as bare arms, calves and flats, by `tools/hongle-dress.py`; hair is the game's own procedural piece). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.
+
+## Driving model and driving sound (src/game/drive/*, src/game/ambientAudio.ts)
+
+The vehicle model, camera and effects are the game's own code. No third-party physics library or source code is used. The methods are standard, published vehicle dynamics: ray-cast suspension (spring, damper, anti-roll), the simplified "magic formula" tyre curve with combined slip, weight transfer and drivetrain equations as described in the open literature (for example Marco Monster's "Car Physics for Games" and H. B. Pacejka's tyre model). Handling figures per vehicle class are the game's own tuning against typical published road-test figures.
+
+All driving sound (engine, gear changes, tyres, wind, kerbs, air brakes, impacts) is synthesised in the browser with the Web Audio API. There are no recordings or samples.

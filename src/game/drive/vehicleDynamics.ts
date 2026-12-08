@@ -118,6 +118,7 @@ export class VehicleDynamics {
   dmgPower = 1;
   /** Seconds since the last gear change (hysteresis). */
   private sinceShift = 9;
+  private liftT = 0;
   private tcCut = 1;
   /** ABS is working this step (for a pedal-pulse sound / feel). */
   absActive = 0;
@@ -150,7 +151,7 @@ export class VehicleDynamics {
     this.ir = ((m * (4 * t * t + 4 * sp.cgHeight * sp.cgHeight)) / 12) * 1.25;
     const mw = 12 + m * 0.006;
     this.iw = 0.5 * mw * sp.wheelR * sp.wheelR;
-    this.ie = 0.05 + sp.torque * 0.0005;
+    this.ie = 0.02 + sp.torque * 0.0005;
     // slideGrip = sin(C * pi/2) on the falling side of the curve; B puts the peak at slip = 1
     this.tyreC = (2 * (Math.PI - Math.asin(clamp(sp.slideGrip, 0.3, 0.99)))) / Math.PI;
     this.tyreB = Math.tan(Math.PI / (2 * this.tyreC));
@@ -281,7 +282,10 @@ export class VehicleDynamics {
       const rRoad = (vRoad * this.ratios[s.gear - 1]) / R / this.redW;
       let spinning = false;
       for (const wh of W) if (wh.drive > 0 && wh.ratio > sp.peakRatio * 3) spinning = true;
-      const upAt = 0.55 + 0.39 * thr;
+      // on the power: change up later the harder the pedal; on a lift the box holds the gear for a moment
+      // (so a mid-corner lift does not leave the car in top), then settles into a cruising gear
+      this.liftT = thr > 0.1 ? 0 : this.liftT + dt;
+      const upAt = thr > 0.1 ? 0.55 + 0.39 * thr : this.liftT > 1.2 && brk === 0 ? 0.62 : 0.985;
       if (s.gear < sp.gears && rRoad > upAt && !spinning && this.sinceShift > 0.5 && !burnWant) {
         s.gear++;
         s.shiftT = sp.shiftTime;
@@ -290,7 +294,7 @@ export class VehicleDynamics {
       } else if (s.gear > 1 && this.sinceShift > 0.45) {
         const rLower = (vRoad * this.ratios[s.gear - 2]) / R / this.redW;
         // kick-down under power, a lazy change down when cruising or braking
-        if (rLower < (thr > 0.7 ? 0.8 : brk > 0.3 ? 0.62 : 0.42) && rRoad < upAt - 0.12) {
+        if (rLower < (thr > 0.7 ? 0.74 : brk > 0.3 ? 0.62 : 0.4 + 0.3 * thr) && rRoad < upAt - 0.12) {
           s.gear--;
           s.shiftT = sp.shiftTime * 0.7;
           this.sinceShift = 0;
@@ -305,8 +309,9 @@ export class VehicleDynamics {
     for (const wh of W) wd += wh.drive * wh.omega;
     const wWheels = Math.abs(wd) * ratio;
     const stall = this.idleW + thr * (0.36 * this.redW - this.idleW);
-    const coupled = ratio > 0 && s.shiftT <= 0;
-    let we = coupled ? Math.max(wWheels, stall) : this.idleW + thr * (0.8 * this.redW - this.idleW);
+    // (under the brakes or the handbrake the converter lets go: the wheels do not have to drag the engine down)
+    const coupled = ratio > 0 && s.shiftT <= 0 && brk === 0 && !inp.handbrake;
+    let we = coupled ? Math.max(wWheels, stall) : ratio > 0 && thr === 0 ? Math.max(this.idleW, wWheels) : this.idleW + thr * (0.8 * this.redW - this.idleW);
     if (!coupled) we = this.engineW + (we - this.engineW) * Math.min(1, dt * 5);
     const r = we / this.redW;
     let te = 0;
@@ -345,6 +350,9 @@ export class VehicleDynamics {
     }
     const hb = inp.handbrake;
     const tbHb = hb ? (sp.handbrakeG * m * G * R) / 2 : 0;
+    // Off both pedals in gear the drivetrain drags on the driven wheels (about 0.07 g): the car slows when you
+    // lift, and lifting mid-corner shifts the balance the way it does in a real car.
+    const tbCoast = thr === 0 && brk === 0 && !hold && s.gear !== 0 ? 0.07 * m * G * R : 0;
 
     // ---------------- steering: lock shrinks to what the tyres can use, the wheels turn into a slide
     const mu0 = sp.grip * this.surface;
@@ -423,9 +431,10 @@ export class VehicleDynamics {
         if (wh.ratio < -kp * 2.4 && Math.abs(vwx) > 3) wh.abs = Math.max(0.2, wh.abs - dt * 14);
         else wh.abs = Math.min(1, wh.abs + dt * 7);
         if (wh.abs < 0.95) absAny = 1;
-        tb = Math.min(tb, fmax * R * 0.985 + 30) * wh.abs;
+        tb = Math.min(tb, fmax * R * 1.0) * wh.abs;
       } else wh.abs = 1;
       if (!wh.front) tb += tbHb;
+      if (wh.drive > 0) tb += tbCoast * wh.drive;
       const inertia = this.iw + (coupled && wh.drive > 0 ? this.ie * ratio * ratio * wh.drive : 0);
       // implicit wheel spin: solve w1 = w0 + dt/I * (td - tb*sign(w1) - Fx(w1)*R) by bisection (Fx is bounded and
       // rising in w1 through the working range, so the root is bracketed)

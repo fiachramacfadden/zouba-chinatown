@@ -82,6 +82,9 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** Physics step (s). */
 export const DRIVE_STEP = 1 / 120;
 const MAX_STEPS = 8;
+/** The body's pitch and roll are drawn a little larger than the springs give, so squat, dive and lean read from the chase camera. */
+const PITCH_SHOW = 1.7;
+const ROLL_SHOW = 1.25;
 
 interface WheelVis {
   obj: THREE.Object3D;
@@ -89,6 +92,8 @@ interface WheelVis {
   i: number;
   baseY: number;
   front: boolean;
+  /** The model tags its wheels (our own car bodies): they steer and ride the suspension. Imported models only spin. */
+  rig: boolean;
   lastRot: number;
 }
 
@@ -168,7 +173,9 @@ export class DriveController {
     for (const w of v.wheels) {
       const fr = w.userData.front === true ? true : w.userData.front === false ? false : w.position.z > mid;
       const left = w.position.x >= 0;
-      this.wheelVis.push({ obj: w, i: (fr ? 0 : 2) + (left ? 0 : 1), baseY: w.position.y, front: fr, lastRot: 0 });
+      // steer about the upright, then spin about the (steered) axle: without this a turned wheel wobbles as it rolls
+      if (w.userData.front !== undefined) w.rotation.order = 'YXZ';
+      this.wheelVis.push({ obj: w, i: (fr ? 0 : 2) + (left ? 0 : 1), baseY: w.position.y, front: fr, rig: w.userData.front !== undefined, lastRot: 0 });
     }
     for (let i = 0; i < 4; i++) this.skids.break(i);
     this.acc = 0;
@@ -192,8 +199,8 @@ export class DriveController {
       g.rotation.z = 0;
       g.position.y = this.host.floorY(g.position.x, g.position.z) + this.lift;
       for (const wv of this.wheelVis) {
-        if (wv.front) wv.obj.rotation.y = 0;
-        wv.obj.position.y = wv.baseY;
+        if (wv.front && wv.rig) wv.obj.rotation.y = 0;
+        if (wv.rig) wv.obj.position.y = wv.baseY;
       }
     }
     this.lights.detach();
@@ -296,7 +303,7 @@ export class DriveController {
       // two wheels: lean into the turn (balance angle for the cornering force), no body roll
       this.bikeLean += (clamp(-Math.atan2(s.aLat, 9.81), -0.75, 0.75) - this.bikeLean) * Math.min(1, dt * 6);
       g.rotation.set(ipitch * 0.6, ih, this.bikeLean);
-    } else g.rotation.set(ipitch, ih, iroll);
+    } else g.rotation.set(ipitch * PITCH_SHOW, ih, iroll * ROLL_SHOW);
 
     // ---------- wheels: each spins at its own speed, the fronts steer, all ride their suspension
     const W = d.wheels;
@@ -306,8 +313,8 @@ export class DriveController {
       wv.lastRot = wh.rot;
       // incremental, so GLB wheel nodes keep their own base pose
       if (Math.abs(dr) < 50) wv.obj.rotation.x -= dr;
-      if (wv.front) wv.obj.rotation.y = wh.steer;
-      if (sp.cls !== 'motorbike') {
+      if (wv.front && wv.rig) wv.obj.rotation.y = wh.steer;
+      if (wv.rig && sp.cls !== 'motorbike') {
         const comp = p[6 + wv.i] + (wh.comp - p[6 + wv.i]) * a;
         wv.obj.position.y = wv.baseY + clamp(comp, -0.16, sp.travel + 0.03);
       }

@@ -4314,6 +4314,7 @@ export class GameEngine {
   private _bodyAt: { g: THREE.Object3D | null; mass: number; hl: number; hw: number; kind: 'traffic' | 'spot' | 'bus' | 'cop'; tv: AmbientTrafficVehicle | null } = { g: null, mass: 0, hl: 0, hw: 0, kind: 'traffic', tv: null };
   private _parkedAhead: ParkedEntry[] = [];
   private _crashV = new THREE.Vector3();
+  private _crashV3 = new THREE.Color();
   private scrapeSpark = 0;
   private scrapeScuffAt = 0;
   private crashSerial = 0;
@@ -4421,7 +4422,8 @@ export class GameEngine {
   private wallDamage(imp: Impact, vx: number, vz: number) {
     const surf = this.city.carSurfaceAt(imp.x - imp.nx * 0.12, imp.z - imp.nz * 0.12);
     if (surf && /prop|soft/.test(surf.src)) return;
-    this.street.wallHit(imp.x, imp.z, imp.nx, imp.nz, imp.strength, imp.slide, surf?.small ?? false, vx, vz);
+    const vc = this.activeVehicle?.spot.vehicleColor;
+    this.street.wallHit(imp.x, imp.z, imp.nx, imp.nz, imp.strength, imp.slide, surf?.small ?? false, vx, vz, vc ? this._crashV3.set(vc).getHex() : undefined);
     if (imp.strength > 6) this.panicNear(imp.x, imp.z);
   }
 
@@ -4472,11 +4474,13 @@ export class GameEngine {
       }
     if (!front) return;
     city.addCarHole(px, pz, nx, nz, 1.7, sp.halfWid + 0.45);
-    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz);
+    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 0.4);
     // the hit: the car loses a good part of its speed and takes a frontal knock
     const dv = v * 0.38;
     const h = this._crashHit;
-    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = dv; h.vx = s.vx; h.vz = s.vz; h.tall = false; h.tough = 0.5;
+    // Plate glass, its frame and whatever stood behind it mark a car more than the speed it loses suggests:
+    // the nose is pushed in, the lamps go, the windscreen crazes (the engine is spared: tough 0.3).
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = Math.max(7.5, v * 0.62); h.vx = s.vx; h.vz = s.vz; h.tall = true; h.tough = 0.3;
     const r = this.crash.hit(pg, h, false, this._crashRes);
     car.scaleVelocity(0.62);
     ambientAudio.crash(dv, v, 70 + (r ? r.glass : 0));

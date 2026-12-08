@@ -124,6 +124,24 @@ class ShardPool {
   }
 }
 
+/** A broken-off lump (plaster, brick, plastic): an irregular faceted chunk, not a cube. */
+function chunkGeometry() {
+  const g = new THREE.IcosahedronGeometry(0.62, 0).toNonIndexed();
+  const p = g.attributes.position as THREE.BufferAttribute;
+  // the same corner must move the same way in every face that shares it: jitter by position hash
+  const h = (x: number, y: number, z: number, k: number) => {
+    const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 19.3) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 0.62 + h(x, y, z, 1) * 0.6;
+    p.setXYZ(i, x * k * (0.8 + h(x, y, z, 2) * 0.4), y * k, z * k * (0.8 + h(x, y, z, 3) * 0.4));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** A part that came off (bumper cover, bonnet skin): a rigid body that tumbles, lands and stays. */
 interface Part {
   mesh: THREE.Mesh;
@@ -410,9 +428,9 @@ export class CrashFx {
   constructor(scene: THREE.Object3D, private floorY: (x: number, z: number) => number) {
     // Tempered glass breaks into little cubes; laminated windscreens and lamp lenses into flakes.
     const glassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.35, transparent: true, opacity: 0.85, envMapIntensity: 2.2 });
-    this.glass = new ShardPool(420, new THREE.BoxGeometry(1, 1, 1), glassMat, 'crashGlass');
+    this.glass = new ShardPool(760, new THREE.BoxGeometry(1, 1, 1), glassMat, 'crashGlass');
     const bitMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.3 });
-    this.bits = new ShardPool(180, new THREE.BoxGeometry(1, 1, 1), bitMat, 'crashBits');
+    this.bits = new ShardPool(260, chunkGeometry(), bitMat, 'crashBits');
     scene.add(this.glass.mesh, this.bits.mesh, this.sparks.lines, this.smoke.points, this.fire.points);
     for (let i = 0; i < PART_CAP; i++) {
       const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.4, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
@@ -455,6 +473,29 @@ export class CrashFx {
     }
   }
 
+  /**
+   * A shop pane breaking out: glass all over the broken area (centre (x, z) on the wall, outward normal
+   * (nx, nz), `halfW` either side, up to `top` metres) lets go at once. Most of it is carried in with the
+   * car, the rest drops straight down or sprays back onto the five-foot way; plate-glass daggers and
+   * sheets among the crumbs. It lies where it lands for a couple of minutes.
+   */
+  paneBurst(x: number, z: number, nx: number, nz: number, halfW: number, top: number, vx: number, vz: number, n: number) {
+    const tx = nz, tz = -nx;
+    for (let i = 0; i < n; i++) {
+      const a = rnd(-halfW, halfW), y = rnd(0.35, top);
+      const big = Math.random() < 0.3;
+      // near the middle the car throws it inward; toward the edges and the top it just falls
+      const mid = 1 - Math.min(1, Math.abs(a) / halfW);
+      const carry = rnd(0.15, 0.75) * mid * (y < 1.5 ? 1 : 0.45);
+      const out = Math.random() < 0.22 ? rnd(0.5, 3.2) : rnd(-0.4, 0.5);
+      this.glass.emit(
+        x + tx * a + nx * 0.04, y, z + tz * a + nz * 0.04,
+        vx * carry + nx * out + tx * rnd(-0.9, 0.9), rnd(-0.6, 1.6), vz * carry + nz * out + tz * rnd(-0.9, 0.9),
+        big ? rnd(0.06, 0.17) : rnd(0.014, 0.034), Math.random() < 0.5 ? 0xd4e3e8 : 0xbfd2d8, rnd(110, 160), big ? rnd(0.06, 0.14) : rnd(0.55, 0.9),
+      );
+    }
+  }
+
   /** Trim, plastic and paint bits knocked off at a crash point. */
   bitsBurst(x: number, y: number, z: number, vx: number, vz: number, n: number, color: number) {
     for (let i = 0; i < n; i++) {
@@ -478,6 +519,19 @@ export class CrashFx {
   /** One puff of engine smoke; shade 0.85 steam .. 0.08 black. */
   smokePuff(x: number, y: number, z: number, vx: number, vz: number, shade: number, heavy: number) {
     this.smoke.emit(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), vx * 0.3 + rnd(-0.3, 0.3), rnd(0.6, 1.3) + heavy, vz * 0.3 + rnd(-0.3, 0.3), 0.5 + heavy * 0.5, 2.5 + heavy * 4, rnd(2.2, 3.6) + heavy * 2, shade, 0.32 + heavy * 0.3);
+  }
+
+  /**
+   * Masonry dust: a pale cloud thrown off a struck wall that billows out and hangs in the air for several
+   * seconds before it thins (plaster dust does not vanish like exhaust).
+   */
+  dustCloud(x: number, y: number, z: number, nx: number, nz: number, amount: number, shade = 0.86) {
+    const n = Math.max(2, Math.min(9, Math.round(amount * 9)));
+    for (let i = 0; i < n; i++) {
+      const out = rnd(0.6, 2.4) * (0.5 + amount);
+      this.smoke.emit(x + rnd(-0.4, 0.4), y + rnd(-0.2, 0.7), z + rnd(-0.4, 0.4), nx * out + rnd(-0.5, 0.5), rnd(0.15, 0.7), nz * out + rnd(-0.5, 0.5),
+        0.5 + amount * 0.5, 2.2 + amount * 2.6, rnd(5, 8.5), shade * rnd(0.92, 1.05), 0.2 + amount * 0.16);
+    }
   }
 
   /** A tongue of flame. */
