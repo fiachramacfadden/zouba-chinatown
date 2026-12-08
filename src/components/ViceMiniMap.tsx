@@ -53,7 +53,7 @@ interface Baked {
 // landmarks and on where you are going. Three palettes while the look is being chosen:
 //   dark   the current one
 //   a      the same, roads a step lighter (and lanes with them), so streets read at a glance
-//   b      a light map: pale ground, darker roads; ink for you and for the labels
+//   b      a light map: pale ground, darker roads, buildings lighter than the ground; ink for you
 // Pick with ?map=a|b|dark (remembered in localStorage 'zb.map'), or window.__map.set('a') live.
 const ACC = '#f2b33d';
 const INK = '#151413';
@@ -76,7 +76,7 @@ interface Palette {
 const PALETTES: Record<MapVariant, Palette> = {
   dark: { ground: '#1f1e1c', park: '#2a2f26', block: '#34322f', road: '#6b6862', lane: '#4a4844', hero: 'rgba(242,179,61,0.45)', mark: '#ffffff', dot: 'rgba(255,255,255,0.7)', done: '#8d8a84', rim: INK, onAcc: INK },
   a: { ground: '#1c1b19', park: '#263023', block: '#2f2d2a', road: '#a8a49c', lane: '#6e6b65', hero: 'rgba(242,179,61,0.6)', mark: '#ffffff', dot: 'rgba(255,255,255,0.8)', done: '#8d8a84', rim: INK, onAcc: INK },
-  b: { ground: '#e9e5dc', park: '#cfd8c2', block: '#d3cec3', road: '#fbfaf7', lane: '#f1eee7', hero: 'rgba(226,150,20,0.7)', mark: INK, dot: 'rgba(21,20,19,0.55)', done: '#9a958b', rim: INK, onAcc: INK },
+  b: { ground: '#e6e2d8', park: '#cbd6bd', block: '#f4f1ea', road: '#8e897f', lane: '#b4afa5', hero: 'rgba(226,150,20,0.7)', mark: INK, dot: 'rgba(21,20,19,0.55)', done: '#9a958b', rim: INK, onAcc: INK },
 };
 export type MapVariant = 'dark' | 'a' | 'b';
 const isVariant = (v: unknown): v is MapVariant => v === 'dark' || v === 'a' || v === 'b';
