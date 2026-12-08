@@ -212,7 +212,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
 
       {/* Fast travel: tap a place, you are there */}
       {app === 'gps' && (
-        <div className="zb-panel-body">
+        <div className="zb-panel-body pn-places">
           {FAST_TRAVEL_DESTINATIONS.map((loc) => (
               <button
                 key={loc.name}

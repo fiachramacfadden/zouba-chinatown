@@ -388,6 +388,10 @@
     display: none;
   }
 }
+/* places to go: the names are long, so they are set smaller */
+.pn-places .zb-item-hz {
+  font-size: 17px;
+}
 /* the teacher's page: one thing to do now, then the rest */
 .pn-hero {
   display: flex;

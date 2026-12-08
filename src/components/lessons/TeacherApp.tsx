@@ -149,7 +149,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <Setting
               label="Subtitles"
               value={lessonStore.settings.subs}
-              opts={[['all', 'All'], ['hzpy', '汉字 pinyin'], ['hz', '汉字'], ['off', 'Off']] as [SubMode, string][]}
+              opts={[['all', 'All'], ['hzpy', 'Pinyin'], ['hz', '汉字'], ['off', 'Off']] as [SubMode, string][]}
               set={(v) => lessonStore.set('subs', v)}
             />
             <Setting
