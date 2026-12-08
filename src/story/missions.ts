@@ -87,7 +87,7 @@ async function getCar(ctx: MissionCtx, why = 'Get a car (F)') {
   if (ctx.host.tel().isDriving) return;
   const c = ctx.host.nearCar();
   ctx.objective(why, c ? { ...c, caption: '车' } : null, '车');
-  if (!(await ctx.until(() => ctx.host.tel().isDriving, 180000))) ctx.fail('No car, no driver. Any car will do: walk up to one and press F.');
+  if (!(await ctx.until(() => ctx.host.tel().isDriving, 180000))) ctx.fail('No car, no driver. Walk up to any car and press F.');
   ctx.objective('', null);
 }
 /** Drive up to 红乐 and pick her up. */
@@ -232,7 +232,7 @@ const m1: MissionDef = {
     // 4. the drive to Swee Tower: she talks while you drive
     ctx.objective('Drive 红乐 to Swee Tower, Cecil Street', { x: SWEE_DOOR.x, z: SWEE_DOOR.z, caption: 'Swee Tower' }, 'Swee Tower');
     const talk = ctx.chatter(S1.drive.lines, 2200);
-    if (!(await reach(ctx, SWEE_DOOR, 24, 360000))) ctx.fail('红乐 got out at a red light and took a taxi. Swee Tower is on Cecil Street.');
+    if (!(await reach(ctx, SWEE_DOOR, 24, 360000))) ctx.fail('红乐 got out at a red light and took a taxi.');
     talk.stop();
     // 5. the car-park barrier: hand the guard the right card (the one choice)
     await pullUp(ctx, 'Stop at the barrier');
@@ -366,7 +366,7 @@ const m2: MissionDef = {
       if (hit === LANTERN_RIGHT) break;
       misses++;
       void ctx.line(hit!.startsWith('R') ? s[1] : s[2]);
-      if (misses >= 2 || performance.now() - t0 > 90000) ctx.objective('左边 · the second 灯笼 (on your left as you walk down from Boon Tat St)', { ...LANTERNS[LANTERN_RIGHT], caption: '灯笼' }, '左边');
+      if (misses >= 2 || performance.now() - t0 > 90000) ctx.objective('左边 · the second 灯笼, on your left', { ...LANTERNS[LANTERN_RIGHT], caption: '灯笼' }, '左边');
       await ctx.until(() => dist(here(ctx), LANTERNS[hit!]) > 2.2, 60000);
     }
     ctx.heard('左边', misses === 0);
@@ -611,7 +611,7 @@ const m4: MissionDef = {
   cn: '成交',
   py: 'chéng jiāo',
   title: 'The Fee',
-  blurb: '红乐 has “collections” to do, and a fee to agree. Pick her up at Amoy Street.',
+  blurb: '红乐 has “collections” to do and a fee to agree. Pick her up.',
   glyph: '万',
   giver: '红乐 Hóng Lè',
   startSpot: NPC,
@@ -731,7 +731,7 @@ const m5: MissionDef = {
   cn: '劫车',
   py: 'jié chē',
   title: 'The Van',
-  blurb: 'Friday, 10 p.m. A white van idles outside Swee Tower. Take it, and don’t stop.',
+  blurb: 'Friday, 10 p.m. A white van idles outside Swee Tower. Take it.',
   glyph: '劫',
   giver: 'The white van',
   startSpot: 'car-swee-van',
@@ -916,7 +916,7 @@ const m6: MissionDef = {
   cn: '机房',
   py: 'jī fáng',
   title: 'The Server Room',
-  blurb: 'Swee DC1, an unmarked loading bay off Stanley Street. Get in, find the room, get out.',
+  blurb: 'Swee DC1, an unmarked loading bay. Get in, find the room, get out.',
   glyph: '机',
   giver: '红乐 Hóng Lè',
   startSpot: 'story-dc1-door',
