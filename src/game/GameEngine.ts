@@ -408,6 +408,16 @@ function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip 
   return cloned;
 }
 
+/** What syncMaterialMirrors copies from a split material to its clones (maps, flags and factors). */
+const MIRROR_SCALARS = [
+  'visible', 'opacity', 'transparent', 'alphaTest', 'depthWrite', 'depthTest', 'side', 'blending', 'toneMapped', 'fog',
+  'vertexColors', 'flatShading', 'wireframe', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'colorWrite',
+  'map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'bumpMap', 'envMap',
+  'emissiveIntensity', 'roughness', 'metalness', 'envMapIntensity', 'aoMapIntensity', 'lightMapIntensity', 'bumpScale',
+  'transmission', 'thickness', 'ior', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'iridescence', 'specularIntensity',
+];
+const MIRROR_COLORS = ['color', 'emissive', 'sheenColor', 'specularColor', 'attenuationColor'];
+
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -2362,6 +2372,56 @@ export class GameEngine {
   }
 
   /** After the warm-up: compile what is added to the scene as it is added. */
+  /**
+   * A material drawn by meshes that need different shader variants (instanced, batched, skinned, with
+   * or without instance colours) makes three re-derive its program parameters at every switch, many
+   * times a frame. Each variant beyond the most common gets its own clone (same maps, hooks and
+   * userData). syncMaterialMirrors() copies every later change to the original onto the clone, once
+   * a frame, so night lighting, fades and colour changes still reach every mesh.
+   */
+  private materialMirrors: { src: THREE.Material; dst: THREE.Material; ver: number }[] = [];
+  private splitMaterialVariants(root: THREE.Object3D) {
+    const kind = (o: any) => (o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : o.isBatchedMesh ? 'b' : o.isSkinnedMesh ? 's' : 'p');
+    const users = new Map<THREE.Material, Map<string, THREE.Mesh[]>>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      let by = users.get(m.material);
+      if (!by) users.set(m.material, (by = new Map()));
+      const k = kind(m);
+      let list = by.get(k);
+      if (!list) by.set(k, (list = []));
+      list.push(m);
+    });
+    for (const [mat, by] of users) {
+      if (by.size < 2 || (mat as any).isShaderMaterial) continue;
+      const groups = [...by.values()].sort((a, b) => b.length - a.length);
+      for (const list of groups.slice(1)) {
+        const c = mat.clone();
+        c.onBeforeCompile = mat.onBeforeCompile;
+        c.customProgramCacheKey = mat.customProgramCacheKey;
+        c.userData = mat.userData;
+        (c as any).defines = (mat as any).defines; // same object: a define switched later reaches both
+        for (const m of list) m.material = c;
+        this.materialMirrors.push({ src: mat, dst: c, ver: mat.version });
+      }
+    }
+    if (this.materialMirrors.length) console.info(`[gpu] ${this.materialMirrors.length} material variant clones`);
+  }
+
+  /** Once a frame: whatever changed on a split material since last frame, onto its clones. */
+  private syncMaterialMirrors() {
+    for (const mm of this.materialMirrors) {
+      const s = mm.src as any, d = mm.dst as any;
+      for (const k of MIRROR_SCALARS) if (k in s && d[k] !== s[k]) d[k] = s[k];
+      for (const k of MIRROR_COLORS) if (s[k]?.isColor && !d[k].equals(s[k])) d[k].copy(s[k]);
+      if (s.version !== mm.ver) {
+        mm.ver = s.version;
+        d.needsUpdate = true;
+      }
+    }
+  }
+
   private watchSceneAdds() {
     const scene = this.scene as any;
     const add = scene.add.bind(scene);
@@ -2385,6 +2445,7 @@ export class GameEngine {
   private async warmPass(): Promise<{ uploads: Promise<void> }> {
     // Poles, posts and signs between the camera and the player dither out (camera/sightFade.ts):
     // hooked before anything compiles, so the warm-up builds the programs that will be used.
+    this.splitMaterialVariants(this.scene);
     addSightFadeTree(this.scene, (o) => o === this.tiles?.group);
     // With KHR_parallel_shader_compile the driver compiles them off the main thread.
     const layers = this.collectVariants(this.scene);
@@ -6631,6 +6692,7 @@ export class GameEngine {
     }
     this.drawOnce = false;
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
+    this.syncMaterialMirrors();
     this.quality.beginGpu();
     this.pipeline.render(elapsed);
     this.quality.endGpu();
