@@ -107,6 +107,21 @@ export function makeRoofTiles(): THREE.Texture {
 
 type V3 = [number, number, number];
 
+// The street's merged facade geometry runs to millions of vertices: normals as 16-bit and vertex colours
+// as 8-bit normalised integers take 44 bytes a vertex down to 29, in the page and on the GPU, with no
+// visible difference (1/32767 on a unit normal, 1/255 on a colour already quantised by the display).
+function packNormals(src: ArrayLike<number>): THREE.BufferAttribute {
+  const out = new Int16Array(src.length);
+  for (let i = 0; i < src.length; i++) out[i] = Math.round(Math.max(-1, Math.min(1, src[i])) * 32767);
+  return new THREE.BufferAttribute(out, 3, true);
+}
+function packColors(src: ArrayLike<number>): THREE.BufferAttribute {
+  for (let i = 0; i < src.length; i++) if (src[i] > 1 || src[i] < 0) return new THREE.BufferAttribute(Float32Array.from(src), 3);
+  const out = new Uint8Array(src.length);
+  for (let i = 0; i < src.length; i++) out[i] = Math.round(src[i] * 255);
+  return new THREE.BufferAttribute(out, 3, true);
+}
+
 class Bucket {
   pos: number[] = [];
   nor: number[] = [];
@@ -205,9 +220,9 @@ class Bucket {
     if (!this.pos.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('normal', packNormals(this.nor));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    if (withColor) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    if (withColor) g.setAttribute('color', packColors(this.col));
     g.computeBoundingSphere();
     return g;
   }
@@ -254,9 +269,9 @@ class Bucket {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      g.setAttribute('normal', packNormals(nor));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      if (col) g.setAttribute('color', packColors(col));
       g.computeBoundingSphere();
       out.push({ geo: g, minX, maxX, minZ, maxZ });
     }

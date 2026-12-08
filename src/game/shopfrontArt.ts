@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { chalkMenu, menuLightbox } from './facadeKit';
 import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
+import { releaseAfterUpload } from './gpuMemory';
 
 // Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
 // shopfront), 64 upper-floor bay variants, five-foot-way floor tiles and cut-out goods for the
@@ -2448,9 +2449,19 @@ function paintAwning(ctx: CanvasRenderingContext2D, X: number, Y: number, q: Awn
 /** One mesh for every queued awning (sloped cloth + valance + side cheeks); clears the queue. */
 export function buildAwningMesh(): THREE.Mesh | null {
   if (!AWNINGS.length) return null;
-  const cols = 4, rows = Math.ceil(AWNINGS.length / cols);
-  const c = cv(cols * 512, rows * 256);
-  AWNINGS.forEach((q, i) => paintAwning(c.ctx, (i % cols) * 512, Math.floor(i / cols) * 256, q, i * 13 + 5));
+  // Each awning is painted at 512 x 256 and stored at 288 x 144: with ~450 awnings a 512-wide cell made
+  // a 2048 x 29000 atlas, past the GPU's 16384 limit, so three shrank it to ~290 px cells on upload
+  // anyway (while the page kept the full 230 MB canvas). Same detail on screen, a quarter of the memory.
+  const CW = 288, CH = 144, k = CW / 512;
+  const cols = 8, rows = Math.ceil(AWNINGS.length / cols);
+  const c = cv(cols * CW, rows * CH);
+  AWNINGS.forEach((q, i) => {
+    c.ctx.save();
+    c.ctx.translate((i % cols) * CW, Math.floor(i / cols) * CH);
+    c.ctx.scale(k, k);
+    paintAwning(c.ctx, 0, 0, q, i * 13 + 5);
+    c.ctx.restore();
+  });
   const pos: number[] = [], uv: number[] = [];
   const tri = (a: number[], b: number[], d: number[], ua: number[], ub: number[], ud: number[]) => {
     pos.push(...a, ...b, ...d);
@@ -2479,6 +2490,7 @@ export function buildAwningMesh(): THREE.Mesh | null {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   const t = tex(c.c);
+  releaseAfterUpload(t);
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'shop-awnings';

@@ -55,6 +55,7 @@ import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamag
 import { CrashFx } from './drive/crashFx';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
+import { geometryBytesReleased, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
@@ -447,6 +448,7 @@ export class GameEngine {
   private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } }[] = [];
 
   private dracoLoader: DRACOLoader;
+  private dracoRecycle = 0;
   private gltfLoader: GLTFLoader;
 
   private playerRoot = new THREE.Group();
@@ -749,6 +751,7 @@ export class GameEngine {
     this.gltfLoader = new GLTFLoader();
     this.gltfLoader.setDRACOLoader(this.dracoLoader);
     this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    this.dracoRecycle = window.setInterval(() => recycleIdleDracoWorkers(this.dracoLoader), 6000);
 
     const pShadow = this.makeSoftShadow(1.05, 1.05, 0.56);
     pShadow.position.y = 0.015;
@@ -883,6 +886,9 @@ export class GameEngine {
         e.scene.traverse((o: any) => {
           for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
             if (m.map && m.map.image) {
+              // the decoded photo is dead weight once on the GPU (a tile is never re-uploaded: it is
+              // disposed and fetched again if it comes back into view)
+              releaseAfterUpload(m.map);
               this.tileUploadQueue.push(m.map);
               m.map.addEventListener('dispose', this.onTileTexDispose);
             }
@@ -1962,6 +1968,89 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Static city textures (canvas atlases, decoded photos) keep a page-side copy of their pixels that
+   * three never needs again once they are on the GPU; in Safari that is over a gigabyte of the tab's
+   * memory. Drop it (gpuMemory.ts) for every texture used only by the static city: anything a
+   * person, vehicle, the player or the photo sky also uses, or that shares its canvas with another
+   * texture, keeps its copy (they swap, repaint or clone).
+   */
+  private releaseStaticTextureCopies() {
+    const dynamicRoots = new Set<THREE.Object3D>([this.playerRoot]);
+    if (this.tiles) dynamicRoots.add(this.tiles.group); // tile photos are released as they load
+    for (const p of this.people) dynamicRoots.add(p.obj);
+    for (const v of this.trafficVehicles) if ((v as any).group) dynamicRoots.add((v as any).group);
+    for (const b of this.transitBuses) dynamicRoots.add(b.group);
+    const isDynamicRoot = (o: THREE.Object3D) => {
+      if (dynamicRoots.has(o)) return true;
+      if (o.userData?.halfLen !== undefined || (o as any).vehicleState) return true;
+      if (/park|fleet|car|bus|taxi|lorry|van|police|vehicle|people|person|player|photo|sky/i.test(o.name || '')) return true;
+      let skinned = false;
+      o.traverse((c) => {
+        if ((c as any).isSkinnedMesh) skinned = true;
+      });
+      return skinned;
+    };
+    const verdict = new Map<THREE.Texture, boolean>();
+    const users = new Map<unknown, Set<THREE.Source>>();
+    const visit = (o: THREE.Object3D, ok: boolean) => {
+      const mats = (o as any).material ? [].concat((o as any).material) : [];
+      for (const m of mats as any[]) {
+        if (!m) continue;
+        for (const k in m) {
+          const t = m[k];
+          if (!t || !t.isTexture) continue;
+          verdict.set(t, (verdict.get(t) ?? true) && ok);
+          const d = t.source?.data;
+          if (d) {
+            let set = users.get(d);
+            if (!set) users.set(d, (set = new Set()));
+            set.add(t.source);
+          }
+        }
+      }
+      for (const c of o.children) visit(c, ok);
+    };
+    for (const root of this.scene.children) visit(root, !isDynamicRoot(root));
+    // Textures that share a source (clones with their own repeat or wrap) are uploaded separately
+    // when their sampling differs: release a source only once every texture drawing from it is static
+    // and already on the GPU, so none of them is left to upload from the missing pixels.
+    const bySource = new Map<THREE.Source, THREE.Texture[]>();
+    for (const t of verdict.keys()) {
+      let list = bySource.get(t.source);
+      if (!list) bySource.set(t.source, (list = []));
+      list.push(t);
+    }
+    let now = 0, later = 0;
+    for (const [src, list] of bySource) {
+      if (list.some((t) => !verdict.get(t) || !releasable(t)) || (users.get(src.data)?.size ?? 0) > 1) continue;
+      if (list.every((t) => isUploaded(this.renderer, t))) {
+        releaseSource(src);
+        now++;
+      } else if (list.length === 1) {
+        releaseAfterUpload(list[0]);
+        later++;
+      }
+    }
+    console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far`);
+  }
+
+  /**
+   * The shophouse blocks are the city's biggest geometry (~380 MB of vertex arrays) and nothing walks
+   * their vertices after the upload except photo mode, which reads them back from the GPU. Drop the
+   * page's copies as each block is uploaded (far blocks upload when first in range). Hooked before
+   * the first draw: a block uploaded earlier keeps its arrays.
+   */
+  private releaseShophouseArrays() {
+    const gl = this.renderer.getContext();
+    if (!(gl instanceof WebGL2RenderingContext)) return;
+    const shop = this.scene.getObjectByName('shophouses');
+    shop?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry) releaseGeometryAfterUpload(m.geometry, gl);
+    });
+  }
+
   /** Programs compiled: frames may be drawn (still under the title's curtain). */
   private gpuReady = false;
   /** One frame while the curtain is still down: the first draw's buffer uploads and shadow and
@@ -1971,6 +2060,7 @@ export class GameEngine {
 
   private async warmUpGpu() {
     try {
+      this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
       const world = await this.warmPass();
       this.drawOnce = true;
       await world.uploads;
@@ -1983,6 +2073,10 @@ export class GameEngine {
       // People and cars: their programs gate the title, their textures do not (whatever the start
       // view shows is uploaded by drawing it; the rest follows behind the title).
       (await this.warmPass()).uploads.catch(() => {});
+      // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
+      // later, for whatever is built behind the title or streams in after it).
+      this.releaseStaticTextureCopies();
+      for (const ms of [15000, 60000]) window.setTimeout(() => this.releaseStaticTextureCopies(), ms);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
       // programs built as it is added, not in the middle of the frame that first shows it.
       this.watchSceneAdds();
@@ -6375,6 +6469,13 @@ export class GameEngine {
     }
   }
 
+  /** Debug: page memory handed back after texture uploads (gpuMemory.ts). */
+  get textureBytesReleased() {
+    return textureBytesReleased;
+  }
+  get geometryBytesReleased() {
+    return geometryBytesReleased;
+  }
   private lastRafTs = -1;
   private frameDt = 1 / 60;
   private animate = (ts?: number) => {
@@ -6521,6 +6622,7 @@ export class GameEngine {
     this.renderer.domElement.removeEventListener('mousedown', this.handleMouseDown);
     this.renderer.domElement.removeEventListener('mousemove', this.handleMouseMove);
     this.renderer.domElement.removeEventListener('mouseup', this.handleMouseUp);
+    window.clearInterval(this.dracoRecycle);
     this.dracoLoader.dispose();
     this.pipeline.dispose();
     this.renderer.dispose();

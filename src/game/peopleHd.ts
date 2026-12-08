@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isUploaded, releaseSource } from './gpuMemory';
 
 /**
  * Close-up detail for the Rocketbox crowd.
@@ -185,6 +186,8 @@ export class RbHd {
         m.map.colorSpace = THREE.NoColorSpace; // decoded in the shader (rbLinearMap)
         m.map.needsUpdate = true;
         tex[part] = { c: m.map, n, cLow: m.map.source, nLow: flat };
+        this.lowSources.add(m.map.source);
+        this.lowSources.add(flat);
       }
       m.normalMap = tex[part].n;
       // Rocketbox normal maps are OpenGL style (green up); flipped to the glTF image orientation green points
@@ -251,12 +254,17 @@ export class RbHd {
   }
 
   private renderer: THREE.WebGLRenderer | null = null;
+  /** The low (glTF) sources the maps fall back to: their pixels must stay for the re-upload. */
+  private lowSources = new Set<THREE.Source>();
   private swap(t: THREE.Texture, src: THREE.Source) {
     t.dispose(); // immutable texture storage: a new size needs a new GL texture
     t.source = src;
     t.anisotropy = src.data && (src.data as { width: number }).width > 1024 ? 8 : 1;
     t.needsUpdate = true;
     this.renderer?.initTexture(t);
+    // a high map is never uploaded again (going back to low swaps the source): once on the GPU the page's
+    // 2048 px bitmap is dead weight (16 MB each, a dozen or more in a crowd)
+    if (this.renderer && isUploaded(this.renderer, t) && !this.lowSources.has(src)) releaseSource(src);
   }
 
   update(dt: number, camera: THREE.Camera, renderer: THREE.WebGLRenderer) {

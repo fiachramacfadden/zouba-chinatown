@@ -96,6 +96,32 @@ interface Ride {
   /** The body hidden because the lens is in the head (with hysteresis, no flicker). */
   hideBody: boolean;
   turnV?: number;
+  /** Through the door: the camera cuts in or out of the cabin behind a quick dip to black (never sweeps through the wall). */
+  cut?: 'out' | 'snap' | null;
+  cutAt?: number;
+  /** After boarding: turn to face the front (the camera then has the open gangway behind the player). */
+  faceTo?: number | null;
+}
+
+/** A short dip to black over the game (getting on and off the bus): `mid` runs at the darkest point. */
+function dipToBlack(ms: number, mid: () => void) {
+  let el = document.getElementById('zb-dip') as HTMLDivElement | null;
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'zb-dip';
+    Object.assign(el.style, { position: 'fixed', inset: '0', background: '#000', opacity: '0', pointerEvents: 'none', zIndex: '40', transition: `opacity ${ms / 2}ms ease-in-out` });
+    document.body.appendChild(el);
+  }
+  el.style.transition = `opacity ${ms / 2}ms ease-in-out`;
+  // force the start state before the transition
+  void el.offsetWidth;
+  el.style.opacity = '1';
+  window.setTimeout(() => {
+    mid();
+    window.setTimeout(() => {
+      if (el) el.style.opacity = '0';
+    }, 40);
+  }, ms / 2);
 }
 
 interface Crew {
@@ -250,7 +276,12 @@ export class BusSystem {
         const d = r.plan.doors[di];
         const outside = d.outside.clone();
         outside.z = Math.max(d.z0 + 0.25, Math.min(d.z1 - 0.25, r.p.z));
-        r.path = [d.inside.clone().setZ(outside.z), outside];
+        // step down, then a pace along the kerb toward the front: the player ends up beside the bus, facing
+        // along it, so the street camera behind them is out on the pavement and not inside the bus
+        const along = outside.clone();
+        along.x += Math.sign(outside.x) * 0.35;
+        along.z += 0.9;
+        r.path = [d.inside.clone().setZ(outside.z), outside, along];
         r.state = 'alight';
         r.t = 0;
         return true;
@@ -373,6 +404,7 @@ export class BusSystem {
         if (this.followPath(r, dt, 1.7)) {
           r.state = 'walk';
           r.t = 0;
+          r.faceTo = 0;
         }
         // tap the card at the reader
         if (!r.tapped && r.path.length === 1) {
@@ -471,6 +503,12 @@ export class BusSystem {
     // turning eases in and out like on the street
     r.turnV = (r.turnV ?? 0) + (turn * 2.2 - (r.turnV ?? 0)) * (1 - Math.exp(-dt / 0.08));
     r.yaw += r.turnV * dt;
+    if (turn || fwd) r.faceTo = null;
+    else if (r.faceTo != null) {
+      const d = wrap(r.faceTo - r.yaw);
+      r.yaw += d * (1 - Math.exp(-dt * 3.2));
+      if (Math.abs(d) < 0.02) r.faceTo = null;
+    }
     if (!fwd) {
       this.host.setLoco('idle');
       return;
@@ -1028,6 +1066,17 @@ export class BusSystem {
       r.camL = g.worldToLocal(cam.position.clone());
       this.lookSm.copy(look);
     }
+    // the player has gone through the door but the camera is still on the other side of the wall (or the
+    // other way round): dip to black and cut, rather than flying the lens through the bodywork
+    const camIn = Math.abs(r.camL.x) < W / 2 - 0.1;
+    const now = performance.now();
+    if (camIn !== inside && !r.cut && !hijackView && now - (r.cutAt ?? -1e9) > 1500) {
+      r.cut = 'out';
+      r.cutAt = now;
+      dipToBlack(260, () => {
+        if (this.ride === r) r.cut = 'snap';
+      });
+    }
     if (inside && !hijackView) {
       // the arm straight back may be blocked (a partition, the stairs, a seat): swing it round to the
       // side with the most room instead of collapsing into the player's head. The swing is chosen with
@@ -1053,15 +1102,18 @@ export class BusSystem {
       r.swing += (r.swingT - r.swing) * (1 - Math.exp(-dt * 5));
       if (Math.abs(r.swing) > 1e-3) want.set(pivot.x + Math.sin(a0 + r.swing) * len, want.y, pivot.z + Math.cos(a0 + r.swing) * len);
     }
-    const k = 1 - Math.exp(-dt * (inside ? 10 : 5));
+    const k = r.cut === 'out' ? 0 : r.cut === 'snap' ? 1 : 1 - Math.exp(-dt * (inside ? 10 : 5));
     r.camL.lerp(want, k);
-    if (inside) this.keepInCabin(r, r.camL, hijackView ? null : pivot);
+    if (inside && r.cut !== 'out') this.keepInCabin(r, r.camL, hijackView ? null : pivot);
     // a lens inside the head shows its inside: closer than a hand to it, the player model steps out of view
     // (with hysteresis: a lens hovering at the threshold must not flicker the body on and off)
     const dHead = r.camL.distanceTo(this._probe.set(r.p.x, headY, r.p.z));
     r.hideBody = inside && (r.hideBody ? dHead < 0.5 : dHead < 0.36);
     this.host.playerRoot.visible = !r.hideBody;
-    this.lookSm.lerp(look, 1 - Math.exp(-dt * 12));
+    if (r.cut === 'snap') {
+      this.lookSm.copy(look);
+      r.cut = null;
+    } else this.lookSm.lerp(look, 1 - Math.exp(-dt * 12));
     this.camSm.copy(r.camL).applyMatrix4(g.matrixWorld);
     cam.position.copy(this.camSm);
     cam.lookAt(this._v.copy(this.lookSm).applyMatrix4(g.matrixWorld));
