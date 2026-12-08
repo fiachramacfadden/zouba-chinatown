@@ -69,13 +69,15 @@ The story has two characters. Both are original; no names, faces, outfits or cat
 
 ## 3. Learning design rules (apply to every mission)
 
-- **Teach first.** Each mission's intro card (`MissionDef.teach`) shows, voices and explains every chunk before any ask. Every ask lists `tests`, and every test goes through `host.gate()` / `quizAllowed`. Distractors use only taught words.
-- **Never test untaught words.** Above-level chunks (幸会, 合作愉快, 亿) are taught whole and tested only by recognition.
-- **Speaking is optional.** Right answers are `sayable` (hold T); picking always works. Pronunciation never blocks progress.
-- **No popups while driving.** In M5, callouts are audio plus the one-line HUD strip; understanding is measured by what the player does (`ctx.heard`). Quizzes wait until the car stops; missed callouts are replayed in the debrief.
-- **Kind failure.** Wrong answers get an in-character reply, a hint, and the answer after three tries. Cover slips raise a "Suspicion" meter but never hard-fail on language alone.
-- **Subtitles** use the four levels from `listening.ts`.
-- **Register tags** on every chunk card: 🎩 formal / 👕 casual / 🇸🇬 Singlish.
+**v0.5, action first (docs/learn/LEARN_UX.md §8).** Owner feedback on v0.4: too much talking and picking, too many words, too many dialogue boxes. The rules now:
+
+- **You do things.** Each chapter is 3-5 action steps (drive, carry, sneak, stand under the lantern, type the code, take the exit). Lines are GTA-style subtitles that play while you move; Enter skips one, holding Enter fast-forwards.
+- **1-3 new items per chapter, 14 across the six,** each taught in place on a small card above the person or thing, at the moment you need it. The briefing card says only "You'll pick up X and Y on the way".
+- **At least 90% known.** Every scene's Chinese is words you already have or are learning right there; the rest is English. `tools/scene-novelty.ts` checks every scene of every mission.
+- **At most one choice per chapter,** ideally an action (show the right card at the barrier, press the right lift button). Saying a word is a one-key action (T) at the moment it matters. No quiz stops.
+- **Never test untaught words.** Every choice and gate proof goes through `host.gate()` / `quizAllowed`; `scripts/test-quiz-gate.ts` §6 and §8 prove it.
+- **Audio only when you ask** (Space on a word card). No voice reads lines by itself.
+- **Kind failure.** A wrong pick gets an in-character reply and another go; after two, a hint.
 
 ### New curriculum units (extending `am-lessons` `curriculum.ts`)
 
@@ -349,7 +351,23 @@ Photo mode burns in bilingual subtitles (汉字 + pinyin + English), so shared c
 
 ---
 
-## 10. What was built (v0.4)
+## 10. What was built (v0.5, action first)
+
+The v0.4 chapters (below, kept for the record) taught 131 items on intro cards and played as dialogue. v0.5 rebuilds them as action on the shared learning UI (`src/ui/learnUi.ts`: subtitles, in-place word cards, one choice):
+
+| Ch | What you do | New items | The one choice |
+|---|---|---|---|
+| 1 幸会 | take her card with both hands, get a car, pick 红乐 up, drive to Swee Tower; at the barrier show the right card; say 您好 to the guard (T) | 您好 名片 | 名片 or the kopi receipt |
+| 2 暗号 | read the satay uncle's note, walk to Amoy St, stand under the second lantern on the left, then drive to Ann Siang Hill as she calls left and right on the phone | 左边 灯笼 右边 | none |
+| 3 不方便 | carry a box from the van into Swee Tower, press the lift button for 八楼, refuse the receptionist (T 这个不能说), ride back down | 八 楼 这个不能说 | the lift button |
+| 4 成交 | drive her to the kopi stall (ask 多少钱), knock the bak kwa price down (T 太贵了), refuse a nosy question, close the deal | 太贵了 成交 | 成交 or 太贵了 again |
+| 5 劫车 | take the van and drive; her radio calls 快一点, 左边, 右边, 停车 and 下车, and you act on them; no card ever opens at the wheel | 快一点 停车 | none |
+| 6 机房 | type the code (8888), sneak past the guard when he looks down, find the door marked 机房, get out by 出口, then the finale at Maxwell | 机房 出口 | keep or shred the printout (both fine) |
+
+Tests: `tools/scene-novelty.ts` (every scene >= 90% known, <= 3 new, <= 1 choice), `npm run test:quiz-gate` §8, and `tests/story_check.mjs`, which plays all six as action through the debug hooks.
+
+## 10a. What was built (v0.4, superseded)
+
 
 **Code:** `src/story/` (`missions.ts` the six chapters, `words.ts` the 62 story words merged into the lexicon, `places.ts` every story point, `rooms.ts` the two fictional rooms, `world.ts` the props, `state.ts` the refusal score). The chapters are ordinary side missions on `src/missions/runner.ts`, so the intro card teaches first, every ask goes through the quiz gate, wrong answers get an in-character reply, a hint and the answer after three tries, and speaking is optional. `scripts/test-quiz-gate.ts` §8 proves the story's rules; `tests/story_check.mjs` plays all six chapters headless.
 
