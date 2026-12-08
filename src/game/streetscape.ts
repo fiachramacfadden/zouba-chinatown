@@ -64,63 +64,6 @@ function speckle(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   }
 }
 
-/** 100 x 200 mm interlocking concrete pavers laid in 90° herringbone, 12 units (1.2 m) per repeat. */
-function herringboneCanvas(tones: string[], joint: string, seed: number, accent?: string) {
-  const UNITS = 12;
-  const PX = 576;
-  const s = PX / UNITS;
-  const { c, ctx } = canvas(PX, PX);
-  ctx.fillStyle = joint;
-  ctx.fillRect(0, 0, PX, PX);
-  const g = 1.6;
-  for (let y = -3; y < UNITS + 3; y++) {
-    for (let x = -3; x < UNITS + 3; x++) {
-      const k = (((x - y) % 4) + 4) % 4;
-      let rx: number, ry: number, rw: number, rh: number;
-      if (k === 0) { rx = x; ry = y; rw = 2; rh = 1; }
-      else if (k === 2) { rx = x; ry = y - 1; rw = 1; rh = 2; }
-      else continue;
-      const mx = ((x % UNITS) + UNITS) % UNITS, my = ((y % UNITS) + UNITS) % UNITS;
-      const id = mx * 31 + my * 17 + seed;
-      const r = hash(id);
-      let tone = tones[Math.floor(r * tones.length)];
-      if (accent && hash(id * 1.9) < 0.06) tone = accent;
-      const px = rx * s + g, py = ry * s + g, pw = rw * s - 2 * g, ph = rh * s - 2 * g;
-      ctx.fillStyle = tone;
-      ctx.fillRect(px, py, pw, ph);
-      // worn arris: light top-left, dark bottom-right
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(px, py, pw, 1.5);
-      ctx.fillRect(px, py, 1.5, ph);
-      ctx.fillStyle = 'rgba(0,0,0,0.16)';
-      ctx.fillRect(px, py + ph - 1.5, pw, 1.5);
-      ctx.fillRect(px + pw - 1.5, py, 1.5, ph);
-      speckle(ctx, px, py, pw, ph, id * 7, 26, 0.18);
-      if (hash(id * 3.3) < 0.12) {
-        ctx.fillStyle = 'rgba(40,30,20,0.10)';
-        ctx.fillRect(px, py, pw, ph);
-      }
-    }
-  }
-  // tropical grime: faint dark blotches and gum spots
-  for (let i = 0; i < 40; i++) {
-    const x = hash(seed + i * 9.1) * PX, y = hash(seed + i * 4.7) * PX;
-    const rad = 6 + hash(seed + i) * 26;
-    const gr = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, 'rgba(30,25,20,0.10)');
-    gr.addColorStop(1, 'rgba(30,25,20,0)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-  }
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = 'rgba(60,60,60,0.35)';
-    ctx.beginPath();
-    ctx.arc(hash(seed + i * 13.3) * PX, hash(seed + i * 17.9) * PX, 2 + hash(i) * 2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  return c;
-}
-
 /** 600 x 300 mm flamed granite slabs in stretcher bond, 2.4 m per repeat. */
 function graniteSlabCanvas() {
   const PX = 512;
@@ -309,18 +252,18 @@ const TRENGGANU_INLAY = segs([[12.8, 264.7], [17.1, 257.4], [29.5, 236.5], [43.6
 
 /** The paved ground everywhere off the carriageway. Call before the road data loads. */
 export function createStreetGround(scene: THREE.Scene): StreetGround {
-  const side = repTex(
-    herringboneCanvas(['#968f86', '#9f978c', '#8c857c', '#a39a8e', '#92897d', '#9a938a'], '#5c5650', 11, '#8d7262')
-  );
-  const ped = repTex(
-    // terracotta clay pavers (Trengganu St, Commons 2025-02-24); Pagoda St is grey, below
-    herringboneCanvas(['#80594a', '#755043', '#8a6454', '#6d4b3e', '#8f6a5a', '#7c5a4b'], '#4a382f', 23)
-  );
-  // Pagoda St: grey concrete herringbone, light and mid grey with the odd warmer paver (Commons photos
-  // 2019-11-04, 2025-02-24 and 2026-07-03; the red brick in 2012 photos has since been relaid)
-  const pedGrey = repTex(
-    herringboneCanvas(['#8e8c88', '#93918c', '#898783', '#96938d', '#8c8a85', '#918e88'], '#5d5a56', 31)
-  );
+  // Scanned concrete and clay herringbone pavers (ambientCG PavingStones110 and PavingStones114, CC0; AO baked
+  // into the colour, moss taken out of the clay joints). Grey 100 x 200 mm units for Pagoda St and the general
+  // footpaths (Commons 2019-11-04 / 2025-02-24); weathered terracotta for Trengganu St (Commons 2025-02-24).
+  const scan = (f: string, srgb: boolean) => {
+    const t = new THREE.TextureLoader().load('/textures/pbr/' + f);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const greyC = scan('pave_grey_diff.jpg', true), greyN = scan('pave_grey_nor_gl.jpg', false), greyR = scan('pave_grey_rough.jpg', false);
+  const terC = scan('pave_terra_diff.jpg', true), terN = scan('pave_terra_nor_gl.jpg', false), terR = scan('pave_terra_rough.jpg', false);
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -329,9 +272,12 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const uniforms = {
     uMask: { value: blank as THREE.Texture },
     uMB: { value: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) },
-    uSide: { value: side },
-    uPed: { value: ped },
-    uPedGrey: { value: pedGrey },
+    uGreyC: { value: greyC },
+    uGreyN: { value: greyN },
+    uGreyR: { value: greyR },
+    uTerC: { value: terC },
+    uTerN: { value: terN },
+    uTerR: { value: terR },
     uGreySeg: { value: PAGODA_GREY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uInlaySeg: { value: TRENGGANU_INLAY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uPlaza: { value: plaza },
@@ -339,7 +285,7 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
     uPlazaRect: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     uPlazaAng: { value: [0, 0, 0, 0] },
   };
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -351,8 +297,10 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
         `#include <common>
 varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
-uniform sampler2D uSide; uniform sampler2D uPed; uniform sampler2D uPlaza;
-uniform sampler2D uPedGrey; uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
+uniform sampler2D uPlaza;
+uniform sampler2D uGreyC; uniform sampler2D uGreyN; uniform sampler2D uGreyR;
+uniform sampler2D uTerC; uniform sampler2D uTerN; uniform sampler2D uTerR;
+uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
 float paveSegD(vec2 p, vec4 s, out float t) {
   vec2 a = s.xy, d = s.zw - s.xy;
   t = clamp(dot(p - a, d) / max(dot(d, d), 1e-4), 0.0, 1.0);
@@ -377,27 +325,55 @@ vec2 muv = (pw - uMB.xy) / uMB.z;
 vec4 mk = texture2D(uMask, muv);
 if (mk.r > 0.5) discard;
 float dd = (1.0 - mk.g) * ${RAMP.toFixed(1)};
-vec3 cSide = texture2D(uSide, pw / 1.2).rgb;
+// scanned pavers: grey on the general footpaths (axis aligned) and Pagoda St; terracotta on the other pedestrian
+// streets, both laid at 45 degrees to the street grid there
+const vec2 GREY_SZ = vec2(3.5, 1.75);
+vec2 uvSide = pw / GREY_SZ;
+vec3 cSide = texture2D(uGreyC, uvSide).rgb * vec3(1.36, 1.34, 1.3);
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
-vec3 cPed = texture2D(uPed, pr / 1.2).rgb;
+vec2 uvPedG = pr / GREY_SZ + vec2(0.37, 0.21);
+vec2 uvPedT = pr / 1.6;
+vec3 cPed = texture2D(uTerC, uvPedT).rgb * 0.92;
+int pedK = 2;
+bool inlay = false;
 {
-  // per-street pavers: Pagoda St grey; Trengganu St terracotta with granite medallion inserts on its
-  // centre line (Commons, Trengganu Street 2025-02-24)
+  // Pagoda St is grey; Trengganu St terracotta with granite medallion inserts on its centre line (Commons,
+  // Trengganu Street 2025-02-24): a dark granite border ring, a ring of alternating light and red granite
+  // segments, and a grey granite centre, all with sunk joints
   float tq, dmin = 1e3;
   for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
-  if (dmin < 9.0) cPed = texture2D(uPedGrey, pr / 1.2).rgb;
+  if (dmin < 9.0) { cPed = texture2D(uGreyC, uvPedG).rgb * vec3(1.36, 1.34, 1.3); pedK = 1; }
   float acc = 0.0;
   for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
     vec4 sg = uInlaySeg[i];
     float d = paveSegD(pw, sg, tq);
-    float L = length(sg.zw - sg.xy);
+    vec2 dv = sg.zw - sg.xy;
+    float L = length(dv);
+    vec2 rel = pw - (sg.xy + dv * tq);
+    vec2 dn = dv / max(L, 1e-4);
+    float across = dn.x * rel.y - dn.y * rel.x;
     float u = tq * L + acc;
     acc += L;
-    float k = mod(u, 9.0) - 4.5;
-    float r = length(vec2(k, d));
-    if (r < 0.75) {
+    vec2 lp = vec2(mod(u, 9.0) - 4.5, across);
+    float r = length(lp);
+    if (r < 0.75 && d < 0.8) {
+      inlay = true;
       vec3 g = texture2D(uPlaza, pw / 1.1).rgb;
-      cPed = r > 0.66 ? vec3(0.32, 0.31, 0.3) : (r < 0.3 ? g * 0.82 : g);
+      float ang = atan(lp.y, lp.x);
+      float seg = floor((ang + 3.14159265) / 6.2831853 * 16.0);
+      float segF = fract((ang + 3.14159265) / 6.2831853 * 16.0);
+      vec3 c;
+      if (r > 0.66) c = g * vec3(0.55, 0.55, 0.56);
+      else if (r > 0.36) c = mod(seg, 2.0) < 1.0 ? g * vec3(1.05, 1.03, 1.0) : g * vec3(0.78, 0.5, 0.44);
+      else if (r > 0.3) c = g * vec3(0.5, 0.5, 0.52);
+      else c = g * 0.9;
+      // joints: ring borders and the segment edges
+      float jw = 0.008;
+      float jr = min(min(abs(r - 0.66), abs(r - 0.36)), min(abs(r - 0.3), abs(r - 0.745)));
+      float js = r > 0.36 && r < 0.66 ? min(segF, 1.0 - segF) * 6.2831853 / 16.0 * r : 1.0;
+      float jc = r < 0.3 ? min(abs(lp.x), abs(lp.y)) : 1.0;
+      if (min(min(jr, js), jc) < jw) c = vec3(0.16, 0.155, 0.15);
+      cPed = c;
     }
   }
 }
@@ -423,17 +399,30 @@ for (int i = 0; i < 4; i++) {
   if (ex.x > 0.0 && ex.y > 0.0) { inPlaza = 1.0; plazaEdge = max(plazaEdge, 1.0 - step(0.25, min(ex.x, ex.y))); }
 }
 vec3 pc;
+int pk = 3; // 0 grey footpath, 1 Pagoda grey, 2 terracotta, 3 not a scanned paver
 float onRamp = step(0.001, mk.g);
-if (mk.b > 0.5) pc = cPed;
+if (mk.b > 0.5) { pc = cPed; pk = inlay ? 3 : pedK; }
 else if (onRamp > 0.5 && dd < 0.8) pc = cDrain;
 else if (inPlaza > 0.5) pc = plazaEdge > 0.5 ? vec3(0.36, 0.35, 0.33) * (0.85 + 0.3 * cPlaza.g) : cPlaza;
-else pc = cSide;
+else { pc = cSide; pk = 0; }
 // Kreta Ayer Square: one uniform field of clay pavers (the pedestrian-way strokes left wavy
 // red/grey seams across the plaza)
-if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 && pw.y > 45.0 && pw.y < 125.0) pc = cPed;
+if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 && pw.y > 45.0 && pw.y < 125.0) { pc = cPed; pk = inlay ? 3 : pedK; }
 // Telok Ayer St by Thian Hock Keng: plain grey granite-concrete slabs, not brick (Street View)
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
-  pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g);
+  { pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g); pk = 3; }
+// scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
+float zbPaveR = 0.86;
+vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
+if (pk < 3) {
+  vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
+  vec3 nm = (pk == 2 ? texture2D(uTerN, puv).xyz : texture2D(uGreyN, puv).xyz) * 2.0 - 1.0;
+  float rr = pk == 2 ? texture2D(uTerR, puv).r : texture2D(uGreyR, puv).r;
+  vec3 T = pk == 0 ? vec3(1.0, 0.0, 0.0) : vec3(0.70710678, 0.0, 0.70710678);
+  vec3 Bv = pk == 0 ? vec3(0.0, 0.0, 1.0) : vec3(-0.70710678, 0.0, 0.70710678);
+  zbPaveN = normalize(T * nm.x + Bv * nm.y + vec3(0.0, 1.0, 0.0) * max(nm.z, 0.2));
+  zbPaveR = clamp(0.45 + 0.6 * rr, 0.45, 1.0);
+}
 float paveH = dot(pc, vec3(0.3, 0.55, 0.15));
 // weathering: tonal drift between laying batches, rain-dried water stains, gum and drips,
 // and road grit blown up against the kerb
@@ -452,7 +441,17 @@ diffuseColor.rgb *= pc;`
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-normal = paveBump(-vViewPosition, normal, vec2(dFdx(paveH), dFdy(paveH)) * 1.1, faceDirection);`
+if (pk < 3) normal = normalize((viewMatrix * vec4(zbPaveN, 0.0)).xyz);
+else normal = paveBump(-vViewPosition, normal, vec2(dFdx(paveH), dFdy(paveH)) * 1.1, faceDirection);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        // the scanned roughness feeds the base value; the shared chunk (and the wet-weather pass appended to it
+        // in worldAO.ts) then works from there
+        `float zbRoughV = roughness * zbPaveR;
+#define roughness zbRoughV
+#include <roughnessmap_fragment>
+#undef roughness`
       );
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(MASK_SIZE, MASK_SIZE), mat);

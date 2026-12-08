@@ -27,6 +27,8 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
   - `tpl_tile_glaze_*`: ambientCG `RoofingTiles013A` (normal map only), https://ambientcg.com/view?id=RoofingTiles013A (glazed roof tile surface)
 - `public/textures/pbr/civ_*` (civic landmarks): ambientCG 1K-JPG sets, CC0; AO baked into the colour map, roughness downsampled.
   - `civ_brick_*`: ambientCG `Bricks059`, https://ambientcg.com/view?id=Bricks059 (Jinrikisha Station brick)
+  - `pave_grey_*`: ambientCG `PavingStones110` (CC0), https://ambientcg.com/view?id=PavingStones110: grey concrete herringbone pavers (Pagoda St, footpaths). AO baked into the colour.
+  - `pave_terra_*`: ambientCG `PavingStones114` (CC0), https://ambientcg.com/view?id=PavingStones114: terracotta clay herringbone (Trengganu St). AO baked in; moss removed from the joints.
   - `civ_render_*`: ambientCG `PaintedPlaster017`, https://ambientcg.com/view?id=PaintedPlaster017 (white, cream, mint and pink render)
   - `civ_concrete_*`: ambientCG `Concrete034`, https://ambientcg.com/view?id=Concrete034 (precast concrete, plinths)
   - `civ_metal_*`: ambientCG `Metal009`, https://ambientcg.com/view?id=Metal009 (brushed aluminium cladding, MRT exits)

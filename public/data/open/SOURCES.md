@@ -236,3 +236,12 @@ Chinese_New_Year_decorations_in_Southbridge_Road.jpg (2024-01-31, CC BY-SA 4.0),
 (2024-02-09, CC BY-SA 4.0), Temple_Street,_Singapore,_2018_(01).jpg (CC BY-SA 4.0); light-up dates from The Star,
 Mothership, Little Day Out and Seth Lui listings (2024-2026). The medallion, coin and moon faces and the tent stripes
 are drawn in code (canvas).
+
+## Scanned paver textures (`public/textures/pbr/pave_*`)
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `pave_grey_diff.jpg`, `pave_grey_nor_gl.jpg`, `pave_grey_rough.jpg` | ambientCG PavingStones110, 1K JPG (https://ambientcg.com/view?id=PavingStones110), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour; re-saved as JPEG |
+| `pave_terra_diff.jpg`, `pave_terra_nor_gl.jpg`, `pave_terra_rough.jpg` | ambientCG PavingStones114, 1K JPG (https://ambientcg.com/view?id=PavingStones114), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour; green moss in the joints replaced with grout grey; re-saved as JPEG |
+
+Chosen to match dated photos of the real streets (reference only, nothing traced): Pagoda Street grey 100 x 200 mm concrete herringbone (Wikimedia Commons, 2019-11-04 and 2025-02-24) and Trengganu Street terracotta herringbone (Commons, 2025-02-24).
