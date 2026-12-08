@@ -443,7 +443,7 @@ export function drinksFridge(b: RoomBuilder, dc: RoomDecals, m: M4, rnd: () => n
     for (let i = 0; i < n; i++) {
       const x = -(n - 1) * 0.036 + i * 0.072;
       const col = cols[(c0 + Math.floor(i / 2)) % cols.length];
-      for (const z of [dpt / 2 - 0.1, dpt / 2 - 0.18]) {
+      for (const z of [dpt / 2 - 0.1]) { // the front row only: the band behind stands for the rest
         const tm = mul(m, b, x, y + 0.006, z, i * 2.1);
         if (bottles) {
           b.add({ color: col, roughness: 0.25 }, bottleGeo(), tm, D);
