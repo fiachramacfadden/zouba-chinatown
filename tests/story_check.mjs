@@ -111,6 +111,25 @@ await ev(() => {
       return h && p ? Math.hypot(h.x - p.x, h.z - p.z) : 99;
     },
     driving: () => Boolean(window.__zb.activeVehicle),
+    /** is the chase camera inside something? (a ray from the car to the camera hitting geometry first) */
+    camCheck() {
+      const z = window.__zb;
+      const cam = z.camera?.position;
+      const car = z.activeVehicle?.vehicleState?.group?.position;
+      if (!cam || !car) return null;
+      const T = cam.constructor;
+      const dir = new T().subVectors(cam, car);
+      const len = dir.length();
+      const ray = new (window.__THREE?.Raycaster ?? Object)();
+      let blocked = null;
+      if (ray.set && z.scene) {
+        ray.set(car.clone().setY(car.y + 1.2), dir.normalize());
+        ray.far = len;
+        const hit = ray.intersectObjects(z.scene.children, true).find((i) => !i.object.isSprite && i.distance > 2.5);
+        blocked = hit ? +hit.distance.toFixed(1) : false;
+      }
+      return { kmh: Math.round(z.telemetry?.speedKmh ?? 0), camDist: +len.toFixed(1), blocked };
+    },
     /** into the nearest car (not the van), as F does */
     car() {
       const z = window.__zb;
@@ -187,8 +206,15 @@ async function play(n) {
           subSince = Date.now();
           lines.push(h.sub.hz || h.sub.en);
           if ((st.drv && leg < 1) || /红乐/.test(h.sub.who) && shots < 2) {
-            if (st.drv) leg++;
-            await sleep(350);
+            if (st.drv) {
+              // a real driving frame: roll forward a moment so the camera settles behind the moving car
+              leg++;
+              await page.keyboard.down('KeyW');
+              await sleep(1500);
+              await page.keyboard.up('KeyW');
+              const cam = await ev(() => window.__st.camCheck());
+              console.log(`  drive frame: ${JSON.stringify(cam)}`);
+            } else await sleep(350);
             await snap(st.drv ? 'drive' : 'talk');
           }
         } else if (Date.now() - subSince > 700) await ev(() => window.__prog.missions.skip());
@@ -251,7 +277,9 @@ async function play(n) {
           await sleep(1800);
         }
       } else if (/Park and walk/.test(text) && o?.target) {
-        await ev((x, z) => window.__st.walkTo(x, z, 1.2), o.target.x, o.target.z);
+        // in front of the person you are visiting (their face, not a hedge), else beside the spot
+        const front = /bak kwa/i.test(o.target.caption ?? '') ? await ev(() => (window.__zb.activeVehicle && window.__zb.exitVehicle(), window.__prog.tpFront?.('npc-bakkwa'))) : null;
+        if (front !== 'ok') await ev((x, z) => window.__st.walkTo(x, z, 1.2), o.target.x, o.target.z);
         await sleep(600);
       } else if (/左边 · the second/.test(text)) {
         const p = st.pts.lanterns[st.pts.right];

@@ -829,7 +829,7 @@ export default function App() {
   const nearPersonRef = useRef<(name: string | null) => void>(() => {});
   nearPersonRef.current = (name) => {
     setNearPerson(name);
-    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz && !missions.active && unlocked.zou && !has('woshou')) {
+    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz && !missions.active && !missions.view && !engineRef.current?.storyIsDriving() && unlocked.zou && !has('woshou')) {
       shakeHintShownRef.current = true;
       gameEvents.emit({
         type: 'notify',
@@ -1204,7 +1204,7 @@ export default function App() {
       if (owner && missions.active?.id !== owner) {
         const d = room === 'megaswee' ? SWEE_DOOR : DC1_DOOR;
         const r = nearestRoadPoint(d.x, d.z, 30);
-        if (e.storyIsDriving() && r) e.storyWarpVehicle(r.x, r.z, r.heading);
+        if (e.storyIsDriving() && r) e.storyWarpVehicle(r.x, r.z);
         else storyWorld.teleport(d, d.yaw + Math.PI);
       }
     }, 1000);
@@ -1257,7 +1257,8 @@ export default function App() {
   const foodRef = useRef<FoodStall | null>(null);
   const openFoodRef = useRef<(s: FoodStall) => boolean>(() => false);
   openFoodRef.current = (s) => {
-    if (busy()) return false;
+    // A mission's own E (pay, wave) must never also open a stall menu underneath it.
+    if (busy() || missions.active) return false;
     const spotId = Object.keys(SPOT_FOOD).find((k) => SPOT_FOOD[k] === s.id);
     const left = coolLeft(spotId ? `spot:${spotId}` : `food:${s.id}`);
     if (left > 0) {
@@ -1307,7 +1308,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || orders.modal) return;
+      if (e.code !== 'KeyE' || e.repeat || e.metaKey || e.ctrlKey || orders.modal || missions.active) return;
       const s = foodRef.current;
       if (!s || offerRef.current) return;
       if (!openFoodRef.current(s)) return;
@@ -1614,6 +1615,8 @@ export default function App() {
           return d;
         },
         quit: () => (missions.quit(), 'ok'),
+        /** the gates that decide whether a side mission is offered where you stand */
+        gates: () => gateRef.current,
         copNear: (on = true) => (missionDbgRef.current.copNear = on),
         fail: (reason?: string) => (missions.debugFail(reason), 'ok'),
       },
@@ -1628,7 +1631,7 @@ export default function App() {
         warp: (x: number, z: number, yaw?: number) => {
           nearestRoadPoint(0, 0); // loads the street data on first use
           const r = nearestRoadPoint(x, z, 10);
-          return engineRef.current?.storyWarpVehicle(r?.x ?? x, r?.z ?? z, yaw ?? r?.heading) ?? false;
+          return engineRef.current?.storyWarpVehicle(r?.x ?? x, r?.z ?? z, yaw) ?? false;
         },
         bothHands: () => {
           const f = (window as unknown as { __storyBothHands?: () => void }).__storyBothHands;
@@ -2414,10 +2417,13 @@ export default function App() {
   // One prompt at a time, pinned over the person or thing it is about, only when it is relevant.
   type Ctx = { bubble: Bubble; r?: () => void; g?: () => void };
   const ctxRef = useRef<Ctx | null>(null);
+  /** why a mission is (not) offered: the gates above, for tests (__prog.gates()) */
+  const gateRef = useRef<Record<string, unknown>>({});
   let ctx: Ctx | null = null;
   const eng = engineRef.current;
   // Side missions: the one whose start marker you are standing at (on foot, nothing else open).
   const offer = eng && unlocked.zou && !telemetry.isDriving && !quiz && !activeInteraction && !phoneOpen && !lessonOpen && !missions.active ? missions.offerAt(telemetry, has) : null;
+  gateRef.current = { zou: unlocked.zou, driving: telemetry.isDriving, quiz: Boolean(quiz), interaction: activeInteraction?.entityId ?? null, phone: phoneOpen, lesson: Boolean(lessonOpen), mission: missions.active?.id ?? null, tx: Math.round(telemetry.x * 10) / 10, tz: Math.round(telemetry.z * 10) / 10, offer: offer?.m.id ?? null, at: performance.now() | 0 };
   offerRef.current = null;
   foodRef.current = null;
   // An "E Order" line for a food counter: the stall name and its signature dish.
@@ -2482,7 +2488,7 @@ export default function App() {
       // (Tian Tian, Fu Shun, the kopi stall) is wide: the counter you actually stand at wins.
       const food = nearestFood();
       const spotFood = n?.kind === 'stall' ? SPOT_FOOD[n.id] : undefined;
-      if (!ctx && food && food.s.id !== spotFood && closer(food.d)) {
+      if (!ctx && food && !missions.active && food.s.id !== spotFood && closer(food.d)) {
         const fs = food.s;
         const open = () => void openFoodRef.current(fs);
         const left = coolLeft(`food:${fs.id}`);
@@ -2632,6 +2638,7 @@ export default function App() {
   }
   // A side-mission card is open: no world prompts behind or around it.
   if (missions.modal || orders.modal) ctx = null;
+  if (gateRef.current) Object.assign(gateRef.current, { bubble: ctx?.bubble.id ?? null, keys: ctx?.bubble.lines.map((l) => l.key + ':' + (l.hanzi ?? l.verb)).join(',') ?? '', modal: Boolean(missions.modal), orderModal: orders.view ? orders.view.kind + '@' + (orders.stall?.id ?? '?') : false });
   if (!ctx?.bubble.lines.some((l) => l.key === 'E' && l.verb === 'Order')) foodRef.current = null;
   ctxRef.current = ctx;
   // E starts the mission only when its prompt is the one showing.
