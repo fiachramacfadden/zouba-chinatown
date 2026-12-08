@@ -68,6 +68,8 @@ import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
 import { playMandarinPronunciation } from '../services/geminiClient';
+import { DRESS_RANGE, FREE_RANGE, MaxwellDressing } from './hawker/maxwellDressing';
+import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ } from './chinatownGps';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -2395,6 +2397,47 @@ export class GameEngine {
 
   public isReady() {
     return this.getLoadState().ready;
+  }
+
+  /**
+   * Maxwell's close-up dressing (hawker/maxwellDressing.ts): built when the camera comes within
+   * DRESS_RANGE of the hall, freed beyond FREE_RANGE. While it is up, the hall's simple stall props
+   * and steam puffs are hidden. Its reflection probe is captured a few frames after the build.
+   */
+  private mxDressing: MaxwellDressing | null = null;
+  private mxDressingFrames = 0;
+  private updateMaxwellDressing(t: number) {
+    const lod = this.city?.maxwellStallLod;
+    if (!lod || !this.gpuReady) return;
+    const c = this.camera.position;
+    const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
+    if (!this.mxDressing && d < DRESS_RANGE) {
+      try {
+        this.mxDressing = new MaxwellDressing();
+        this.scene.add(this.mxDressing.root);
+        this.mxDressingFrames = 0;
+        lod.visible = false;
+        for (const p of this.city.steamParticles) p.mesh.visible = false;
+        (window as any).__mxDressing = this.mxDressing;
+      } catch (e) {
+        console.warn('Maxwell dressing failed', e);
+        this.mxDressing = null;
+      }
+    } else if (this.mxDressing && d > FREE_RANGE) {
+      this.mxDressing.dispose();
+      this.mxDressing = null;
+      lod.visible = true;
+      for (const p of this.city.steamParticles) p.mesh.visible = true;
+    }
+    if (!this.mxDressing) return;
+    this.mxDressing.update(c, t);
+    if (++this.mxDressingFrames === 30) {
+      try {
+        this.mxDressing.captureProbe(this.renderer, this.scene);
+      } catch (e) {
+        console.warn('Maxwell probe failed', e);
+      }
+    }
   }
 
   /**
@@ -5713,6 +5756,7 @@ export class GameEngine {
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
+    this.updateMaxwellDressing(elapsed);
     for (const p of this.city.steamParticles) {
       const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
       p.mesh.position.set(p.origin.x + Math.sin(elapsed + p.phase) * 0.08, p.origin.y + t * 2.0, p.origin.z);
