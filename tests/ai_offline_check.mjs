@@ -158,7 +158,9 @@ try {
   await sleep(1200);
   await shot('ai-phone');
   const phone = await text();
-  ok(/Teacher/.test(phone) && !/Live Call/.test(phone), 'phone: the Live Call app is hidden while the AI is down');
+  const callRow = await page.evaluate(() => Boolean(document.querySelector('#phone [data-app="call"]')));
+  const phoneRows = await page.evaluate(() => document.querySelectorAll('#phone [data-app]').length);
+  ok(/Teacher/.test(phone) && phoneRows >= 3 && !callRow && !/Live call/i.test(phone), `phone: the Live call app is hidden while the AI is down (${phoneRows} apps listed)`);
   await page.keyboard.press('Escape');
   await sleep(800);
   if (/Street View/.test(await text())) {

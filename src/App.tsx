@@ -2550,7 +2550,7 @@ export default function App() {
       )}
 
       {/* BOTTOM-LEFT: LIVE SINGAPORE GOOGLE MAPS RADAR */}
-      <div className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
+      <div id="hud-map" className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
         <ViceMiniMap telemetry={telemetry} blips={mapBlips} />
       </div>
       <ViceHud />

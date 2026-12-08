@@ -75,13 +75,23 @@ export const Anchored: React.FC<AnchoredProps> = ({ engine, to, bottom = 150, id
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       const a = toRef.current;
+      // keep clear of whatever is docked at the bottom (pills, a menu), however tall it is
+      const dock = document.querySelector('.zb-dock');
+      const keep = Math.max(bottomRef.current, dock ? H - dock.getBoundingClientRect().top + 14 : 0);
       const pb = engine ? playerBox(engine) : null;
       let left = (W - w) / 2;
       let top = Math.max(EDGE, H * 0.07);
       let tail: '' | 'down' = '';
       let px = w / 2;
       if (a === 'player') {
-        if (pb) {
+        // the engine's own head point (just above the hair) when it has one; else the box estimate
+        const hd = (window as unknown as { __zbHead?: { x: number; y: number; visible: boolean } }).__zbHead;
+        if (hd?.visible) {
+          left = hd.x - w / 2;
+          top = hd.y - h - 12;
+          tail = 'down';
+          px = hd.x;
+        } else if (pb) {
           const cx = (pb.x0 + pb.x1) / 2;
           left = cx - w / 2;
           top = pb.y0 - h - 16;
@@ -103,14 +113,27 @@ export const Anchored: React.FC<AnchoredProps> = ({ engine, to, bottom = 150, id
               own = f;
             }
           }
-          const pl = placeCard(sp.x, sp.y, w, h, W, H, EDGE, pb ? [...faces, pb] : faces, own, bottomRef.current);
+          const pl = placeCard(sp.x, sp.y, w, h, W, H, EDGE, pb ? [...faces, pb] : faces, own, keep - EDGE);
           left = pl.left;
           top = pl.top;
           tail = pl.side ? '' : 'down';
+          // still on someone's face (a crowd at the counter): lift it clear of every head it touches
+          for (let n = 0; n < 3; n++) {
+            const hit = faces.filter((f) => left < f.x1 + 6 && left + w > f.x0 - 6 && top < f.y1 + 6 && top + h > f.y0 - 6);
+            if (!hit.length) break;
+            top = Math.min(...hit.map((f) => f.y0)) - h - 12;
+            left = Math.max(EDGE, Math.min(W - EDGE - w, sp.x - w / 2));
+            tail = 'down';
+          }
+          // and never on the player: above their head instead, with nothing to point at
+          if (pb && left < pb.x1 + 6 && left + w > pb.x0 - 6 && top < pb.y1 && top + h > pb.y0 - 6) {
+            top = pb.y0 - h - 18;
+            tail = '';
+          }
           px = sp.x;
         }
       }
-      const maxTop = H - bottomRef.current - h;
+      const maxTop = H - keep - h;
       if (top > maxTop) tail = '';
       left = Math.max(EDGE, Math.min(W - EDGE - w, left));
       top = Math.max(EDGE, Math.min(maxTop, top));
@@ -258,7 +281,7 @@ export const Toast: React.FC<{ ms?: number; children: React.ReactNode; id?: stri
 
 export const Sheet: React.FC<{ width?: number; cols?: number; children: React.ReactNode; label: string; id?: string }> = ({ width, cols = 1, children, label, id }) => (
   <div id={id} className="zb-sheet" role="dialog" aria-label={label} style={{ ['--sheet-w' as string]: width ? `${width}px` : undefined }}>
-    <div className="zb-list" style={{ ['--cols' as string]: cols }}>
+    <div className="zb-list" data-cols={cols} style={{ ['--cols' as string]: cols }}>
       {children}
     </div>
   </div>
@@ -274,7 +297,7 @@ export interface ItemProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonEle
 
 export const Item: React.FC<ItemProps> = ({ k, hz, sub, fig, tone, ...rest }) => (
   <button type="button" className="zb-item" data-tone={tone} {...rest}>
-    {k && <K>{k}</K>}
+    {k !== undefined && (k ? <K>{k}</K> : <span className="zb-k" style={{ visibility: 'hidden' }} />)}
     <span className="zb-item-text">
       <span className="zb-item-hz" lang="zh-Hans">
         {hz}

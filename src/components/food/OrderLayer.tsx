@@ -103,7 +103,8 @@ const recNote = (rec: Rec) => (rec.phase === 'done' && !rec.passed ? rec.tip || 
 
 const Menu: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) => {
   const s = v.stall;
-  const two = s.menu.length > 6;
+  const n = s.menu.length;
+  const cols = n > 9 ? 3 : n > 5 ? 2 : 1;
   const u = v.usual ? LEX[v.usual.item.dish] : null;
   return (
     <Dock>
@@ -111,11 +112,11 @@ const Menu: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) => {
         <div className="zb-sheet-close">
           <Leave />
         </div>
-        <Sheet label="Menu" width={two ? 640 : 380} cols={two ? 2 : 1}>
-          {v.usual && u && <Item data-usual k="U" tone="acc" hz="老样子" sub={`${u.hz} · the usual`} fig={money(v.usual.item.cents)} onClick={() => orders.choose(-1)} style={two ? { gridColumn: '1 / -1' } : undefined} />}
+        <Sheet label="Menu" width={cols === 3 ? 860 : cols === 2 ? 600 : 360} cols={cols}>
+          {v.usual && u && <Item data-usual k="U" tone="acc" hz="老样子" sub={`${u.hz} · the usual`} fig={money(v.usual.item.cents)} onClick={() => orders.choose(-1)} style={cols > 1 ? { gridColumn: '1 / -1' } : undefined} />}
           {s.menu.map((it, i) => {
             const d = LEX[it.dish];
-            return <Item key={it.dish} data-dish={it.dish} k={MENU_KEYS[i]} hz={d.hz} sub={isTaught(d.hz) ? undefined : brief(d.en)} fig={money(it.cents)} onClick={() => orders.choose(i)} />;
+            return <Item key={it.dish} data-dish={it.dish} k={MENU_KEYS[i] ?? ''} hz={d.hz} sub={isTaught(d.hz) ? undefined : brief(d.en)} fig={money(it.cents)} onClick={() => orders.choose(i)} />;
           })}
         </Sheet>
       </div>
@@ -187,7 +188,7 @@ const Ask: React.FC<{ v: Extract<OrderView, { kind: 'ask' }>; rec: Rec; api: Say
           return lang === 'english' ? (
             <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} en={o.english} py={shown ? `${o.hanzi} ${o.pinyin}` : undefined} />
           ) : (
-            <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} hz={o.hanzi} py={lang === 'both' || shown ? o.pinyin : undefined} en={shown || (choice && isFresh(a.line?.hz ?? o.hanzi)) ? brief(o.english.replace(/^"|"$/g, '')) : undefined} />
+            <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} hz={o.hanzi} py={lang === 'both' || shown ? o.pinyin : undefined} en={shown || (choice && isFresh(a.line?.hz ?? o.hanzi)) ? brief(o.english).replace(/^"|"$/g, '') : undefined} />
           );
         })}
         {v.reveal && <Pill data-cont k="↵" hz="好" py="hǎo" tone="acc" i={n} onClick={() => orders.cont()} aria-label="Continue" />}
