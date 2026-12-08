@@ -22,8 +22,9 @@ import { buildEdgeSites } from './edgeSites';
 import { buildPagodaStalls, buildRoadGreenery, inPavilion } from './greenery';
 import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks';
 import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
-import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
+import { buildLtaFurniture, lampLights, loadLtaFurnitureData } from './ltaFurniture';
 import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
+import { buildLampHaze } from './lampHaze';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
@@ -1926,6 +1927,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           bollardY: (x, z) => ([EXIT1, EXIT2, EXIT3] as [number, number][][]).some((r) => pointInPoly(r, x, z)) ? 0.35 : null,
         });
         (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
+        // humid-air glow round each lamp head at night (lampHaze.ts)
+        buildLampHaze(scene, lampLights);
       }
       // Overhead street decorations by season: LED curtains, garlands, medallions, lanterns (streetLanterns.ts)
       {

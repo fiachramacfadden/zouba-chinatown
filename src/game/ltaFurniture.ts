@@ -167,40 +167,85 @@ function tube(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, seg = 
 const GALV = '#a7acb0';
 const GALV_DARK = '#868b90';
 
-/** LTA galvanised street lighting column: tapered pole, swept outreach arm, flat LED lantern */
+/**
+ * LTA galvanised street lighting column: a round, tapered hot-dip galvanised shaft bolted to a flange plate (nut
+ * covers on four holding-down bolts), a flush service door with a raised frame and a lock near the base, a
+ * spigot collar where the outreach arm joins, and a slim LED lantern with a flat diffuser underneath.
+ */
 function stdLampGeometry(double: boolean): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
   const H = 9.6;
   const parts: THREE.BufferGeometry[] = [];
-  const base = new THREE.CylinderGeometry(0.15, 0.17, 0.5, 8, 1, true);
-  base.translate(0, 0.25, 0);
-  parts.push(colored(base, GALV_DARK, 0.6, 0.5));
-  const door = new THREE.BoxGeometry(0.1, 0.36, 0.04);
-  door.translate(0, 0.95, -0.13);
-  parts.push(colored(door, GALV_DARK));
-  const pole = new THREE.CylinderGeometry(0.065, 0.125, H - 1.0, 8, 1, true);
-  pole.translate(0, (H - 1.0) / 2 + 0.2, 0);
-  parts.push(colored(pole, GALV));
+  const add = (g: THREE.BufferGeometry, c: string, ao = 1, aoH = 0.6) => parts.push(colored(g, c, ao, aoH));
+  const rAt = (y: number) => THREE.MathUtils.lerp(0.13, 0.065, Math.min(1, Math.max(0, y / (H - 0.8))));
+  // flange plate and nut covers
+  const plate = new THREE.BoxGeometry(0.42, 0.025, 0.42);
+  plate.translate(0, 0.0125, 0);
+  add(plate, GALV_DARK, 0.55, 0.05);
+  for (const [x, z] of [[0.16, 0.16], [-0.16, 0.16], [0.16, -0.16], [-0.16, -0.16]]) {
+    const nut = new THREE.CylinderGeometry(0.022, 0.026, 0.05, 6);
+    nut.translate(x, 0.05, z);
+    add(nut, GALV_DARK, 0.6, 0.08);
+  }
+  // shaft: one tapered, closed tube with a slightly wider weld collar at the foot
+  const shaft = new THREE.CylinderGeometry(rAt(H - 0.8), rAt(0), H - 0.8, 20, 6, false);
+  shaft.translate(0, (H - 0.8) / 2 + 0.025, 0);
+  add(shaft, GALV, 0.7, 1.2);
+  const foot = new THREE.CylinderGeometry(0.142, 0.15, 0.08, 20);
+  foot.translate(0, 0.065, 0);
+  add(foot, GALV_DARK);
+  // service door, facing away from the road: raised frame, inset panel, lock
+  const dy = 0.85, dh = 0.46, dw = 0.11, rr = rAt(dy);
+  const frame = new THREE.BoxGeometry(dw + 0.03, dh + 0.03, 0.012);
+  frame.translate(0, dy, -rr - 0.002);
+  add(frame, GALV_DARK);
+  const panel = new THREE.BoxGeometry(dw, dh, 0.01);
+  panel.translate(0, dy, -rr - 0.007);
+  add(panel, GALV);
+  const lock = new THREE.CylinderGeometry(0.012, 0.012, 0.012, 10);
+  lock.rotateX(Math.PI / 2);
+  lock.translate(0, dy + dh * 0.32, -rr - 0.016);
+  add(lock, '#3c3f42');
+  // spigot collar at the top of the shaft
+  const collar = new THREE.CylinderGeometry(0.078, 0.078, 0.22, 20);
+  collar.translate(0, H - 0.8, 0);
+  add(collar, GALV_DARK);
   const lens: THREE.BufferGeometry[] = [];
+  // lantern plan: a rounded taper, wide at the front, narrowing into the spigot entry (local z = along the arm)
+  const sh = new THREE.Shape();
+  const L = 0.78, wf = 0.17, wb = 0.075;
+  sh.moveTo(-wb, 0);
+  sh.lineTo(wb, 0);
+  sh.bezierCurveTo(wf, L * 0.35, wf + 0.01, L * 0.8, wf * 0.75, L);
+  sh.quadraticCurveTo(0, L + 0.06, -wf * 0.75, L);
+  sh.bezierCurveTo(-wf - 0.01, L * 0.8, -wf, L * 0.35, -wb, 0);
   for (const s of double ? [1, -1] : [1]) {
     const curve = new THREE.CubicBezierCurve3(
-      new THREE.Vector3(0, H - 1.25, 0),
-      new THREE.Vector3(0, H - 0.2, 0),
+      new THREE.Vector3(0, H - 0.95, 0),
+      new THREE.Vector3(0, H - 0.1, 0),
       new THREE.Vector3(0, H + 0.12, s * 0.35),
-      new THREE.Vector3(0, H + 0.2, s * 1.55)
+      new THREE.Vector3(0, H + 0.2, s * 1.45)
     );
-    const arm = new THREE.TubeGeometry(curve, 8, 0.052, 6, false);
-    parts.push(colored(arm, GALV));
-    // flat oval LED lantern, tilted 5 degrees up from the road
-    const head = new THREE.CylinderGeometry(0.17, 0.2, 0.11, 10);
-    head.scale(1, 1, 2.1);
-    head.rotateX(s * -0.09);
-    head.translate(0, H + 0.24, s * 1.95);
-    parts.push(colored(head, '#8f9499'));
-    const l = new THREE.CircleGeometry(0.15, 10);
-    l.scale(1, 1.9, 1);
-    l.rotateX(Math.PI / 2);
-    l.rotateX(s * -0.09);
-    l.translate(0, H + 0.18, s * 1.95);
+    add(new THREE.TubeGeometry(curve, 24, 0.045, 12, false), GALV);
+    // housing: extruded plan with rounded edges; flat underside, crown on top
+    const body = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 10 });
+    body.rotateX(Math.PI / 2); // plan (x, y) -> (x, z); depth goes down
+    if (s < 0) body.rotateY(Math.PI);
+    const tilt = new THREE.Matrix4().makeRotationX(s * -0.09);
+    body.applyMatrix4(tilt);
+    body.translate(0, H + 0.27, s * 1.4);
+    add(body, '#8a8f94');
+    // flat LED diffuser panel in the underside
+    const pl = new THREE.Shape();
+    pl.moveTo(-0.06, 0.2);
+    pl.lineTo(0.06, 0.2);
+    pl.bezierCurveTo(0.13, 0.35, 0.135, 0.6, 0.1, 0.72);
+    pl.quadraticCurveTo(0, 0.76, -0.1, 0.72);
+    pl.bezierCurveTo(-0.135, 0.6, -0.13, 0.35, -0.06, 0.2);
+    const l = new THREE.ShapeGeometry(pl, 8);
+    l.rotateX(Math.PI / 2); // face down
+    if (s < 0) l.rotateY(Math.PI);
+    l.applyMatrix4(tilt);
+    l.translate(0, H + 0.27 - 0.087, s * 1.4);
     lens.push(l);
   }
   return { body: merge(parts), lens: merge(lens) };
@@ -886,7 +931,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       (heritage ? (twin ? her2 : her) : twin ? dbl : std).push(mm);
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
       {
-        const reach = (heritage ? HERITAGE_LANTERN.reach : 1.95) * scale, h = (heritage ? HERITAGE_LANTERN.y : 9.7) * scale;
+        const reach = (heritage ? HERITAGE_LANTERN.reach : 1.85) * scale, h = (heritage ? HERITAGE_LANTERN.y : 9.7) * scale;
         const sx = Math.sin(yaw), sz = Math.cos(yaw);
         lampLights.push({ x: s.x + sx * reach, z: s.z + sz * reach, h, warm: heritage });
         if (twin) lampLights.push({ x: s.x - sx * reach, z: s.z - sz * reach, h, warm: heritage });
