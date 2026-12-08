@@ -120,6 +120,20 @@ Notes on this batch:
 - **Terrain.** About 31 m cells, heights relative to the street at the origin (EGM2008 source datum). See `docs/terrain/RESEARCH_NOTES.md` on the am-terrain branch for the other elevation sources and why FABDEM (CC BY-NC-SA) and Google elevation cannot ship.
 - **Searched, nothing in the window:** LTA DataMall School Zone and Silver Zone; NEA Designated Smoking Areas. Not worth a layer: NEA Recycling Bins (19 MB island-wide), URA rail line/station footprints (underground here), URA street-block plans (planning circulars, not geometry the game needs).
 
+## Skyline heights and the Chinatown Complex front (2026-12-08, am-world)
+
+| File / place | Source | Licence | Attribution |
+|---|---|---|---|
+| `skyline_blocks.json` (27 HDB blocks: Chinatown Complex 335/335A/335B, Kreta Ayer 333/334, Banda St 5, Sago Lane 4, Hong Lim 531-538, Tanjong Pagar Plaza 1/5/6/7/8, The Pinnacle@Duxton 1A-1G; whole footprints, not clipped to the window) | HDB Existing Building (https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view) joined on block and postal code to HDB Property Information (https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view), both fetched 2026-12-06; built by `tools/opendata/build_skyline_blocks.py` | Singapore Open Data Licence v1.0 | Contains information from HDB Existing Building and HDB Property Information accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `skyline_blocks.json` `osm` and `ppcSlab`; heights used in `src/game/skylineFixes.ts` and the People's Park Complex slab in `src/game/civicLandmarks.ts` | OpenStreetMap: Cecil Court height 56 (way 172025312), 158 Cecil Street 14 levels (way 171995560), MND Building Annexe B 5 levels (way 117058629), Hong Lim Market and Food Centre height 16 (way 125836967), People's Park Complex podium height 25 (way 44414589) and slab building:part outline, height 102, levels 4-31 (way 326926558; https://api.openstreetmap.org/api/0.6/way/326926558/full.json, 2026-12-08). Overpass snapshot 2026-12-05 for the rest. | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
+| The Pinnacle@Duxton height 156 m and sky gardens at storeys 26 and 50 | Facts from https://en.wikipedia.org/wiki/The_Pinnacle@Duxton (text not copied) | n/a (facts) | none needed |
+| Chinatown Complex front (`src/game/chinatownComplex.ts`) | Modelled by hand, not traced, from dated Wikimedia Commons photos used as reference only: File:Chinatown Complex 09-11-2023(1).jpg and (2).jpg, File:Chinatown, Singapore 24 September 2024 01.jpg (licences on each file page). No pixels used. | n/a (reference) | none needed; nothing derived is shipped |
+| Shop types by street (`src/game/shopfrontArt.ts` fillers) | Licensed food shops from `eating_establishments.json` (above) decide which unnamed units are eateries; the street mix follows the accuracy audit's dated Commons photos. No names are invented or copied. | as above | as above |
+| Maxwell Food Centre stall count (104 units) | NEA stall count 103 in `hawker_centres.json` (above) | as above | as above |
+| Chinese street names (`src/game/chinatownGps.ts`, `src/learn/lexicon.ts`) | `street_names_zh.json` (above). Kreta Ayer Rd 水车路 also per Savage and Yeoh, *Singapore Street Names* (cited on https://en.wikipedia.org/wiki/Kreta_Ayer_Road). `street_names_zh.json` now keeps simplified forms in `zh` (South Bridge Rd 桥南路, as on the LTA bus-stop names; Kreta Ayer Square 牛车水广场) with the traditional OSM tag in `zhHant`. | as above | as above |
+
+No Google Maps, Places, Street View or 3D Tiles content was used for any of the above.
+
 ## Searched but empty in this area
 
 - data.gov.sg LTA Bicycle Rack (d_937424cca6d1617288a82a7aeb89f76d): no racks inside the window.

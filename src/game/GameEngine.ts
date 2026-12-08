@@ -6,6 +6,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
+import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
@@ -807,6 +808,7 @@ export class GameEngine {
       const cfg = await (early ?? Promise.reject()).catch(() => fetch('/api/maps-config').then((r) => r.json()));
       if (!cfg?.mapsApiKey) {
         console.warn('No Maps key: skipping Google 3D Tiles');
+        setSkylineFallback(true); // plain massing skyline in place of the tiles
         this.markLoaded('tiles');
         return;
       }
@@ -891,6 +893,7 @@ export class GameEngine {
       this.tilesCalibStart = performance.now();
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
+      setSkylineFallback(true);
       this.markLoaded('tiles');
     }
   }

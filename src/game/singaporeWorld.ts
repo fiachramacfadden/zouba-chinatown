@@ -11,6 +11,10 @@ import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
+import { applySkylineFixes, loadSkylineBlocks, SKY_INFO } from './skylineFixes';
+import { buildChinatownComplexFront } from './chinatownComplex';
+import { setFoodLicencePoints } from './shopfrontArt';
+import { buildSkyline, type SkylineInput, type SkyKind } from './skyline';
 import { correctBuildingLines } from './buildingLines';
 import { buildPearlsHill, pearlsHillStrip, PEARLS_CLIP_T } from './pearlsHill';
 import { buildEdgeSites } from './edgeSites';
@@ -1009,6 +1013,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   loadSurveyTrees(); // NParks tree inventory, fetched alongside the city data
   const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
   const ltaRoad = loadLtaRoadData();
+  const skyBlocks = loadSkylineBlocks(); // HDB / OSM heights for the big blocks (skylineFixes.ts)
+  // NEA food-shop licences (eating_establishments.json): which shophouse units are eateries
+  const foodLicences = fetch('/data/open/eating_establishments.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { items: [number, number, ...unknown[]][] } | null) => setFoodLicencePoints((d?.items ?? []).map((r) => [r[0], r[1]] as [number, number])))
+    .catch(() => undefined);
   const readyPromise = fetch('/data/chinatown_real.json')
     .then((r) => r.json())
     .then(async (data: ChinatownOsmData) => {
@@ -1017,6 +1027,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Amoy Street Food Centre is a two-storey hawker centre (the 红乐 storyline's meeting place); the
       // OSM extract carries a neighbouring tower's 207 m height on its footprint.
       for (const b of data.buildings as { n?: string; h: number; s: string }[]) if (b.n === 'Amoy Street Food Centre' && b.h > 40) Object.assign(b, { h: 11, s: 'midrise' });
+      // Real heights for the big blocks (Chinatown Complex, Kreta Ayer, Hong Lim, Cecil St) and the
+      // towers the extract missed (The Pinnacle@Duxton, Tanjong Pagar Plaza), from HDB and OSM open data
+      {
+        const rep = applySkylineFixes(data.buildings, await skyBlocks);
+        console.info(`[skyline] heights ${rep.changed.length} changed, ${rep.added.length} blocks added, ${rep.dropped} duplicates dropped`, rep);
+      }
       // carriageways re-centred and re-widened onto the LTA kerb lines (kerbFit.ts), before the tile
       // mask, kerbs, paint, trees and bus stops are laid from them
       const kerbs = await ltaKerbs;
@@ -1273,6 +1289,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       }
 
       await buildStep(0.15, 'Raising the shophouses');
+      await foodLicences;
       // GTA-style procedural shophouses replace the soft photogrammetry for low-rise blocks.
       // Their footprints get A = mid-grey so the tile shader clips the photogrammetry underneath.
       const heroCentres = Object.values(data.heroes).map((hh) => hh.c);
@@ -1334,6 +1351,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           .map(([, hh]) => ({ p: hh.p, h: 9, tint: '#f3efe6' }));
         const rings = buildPlainBuildings(scene, [...list, ...heroList]);
         for (const r of rings) replaced.push(r);
+        // Chinatown Complex: its front on Kreta Ayer Square (patchwork squares, wavy canopy, name board)
+        const ctc = list.find((b) => b.n === 'Chinatown Complex');
+        if (ctc) buildChinatownComplexFront(scene, ctc.p, 16.5, (r) => registerBuildingPoly(r, 'chinatownComplex'));
       }
       // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
       await buildStep(0.35, 'Building the landmarks');
@@ -1430,6 +1450,27 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Tokio Marine Centre stands on raking columns over an open plaza: its base is built in
       // civicLandmarks.ts, so it gets no podium block (its tiles are still cut below 8 m)
       buildPlainBuildings(scene, podiums.filter((b) => b.n !== 'Tokio Marine Centre').map((b) => ({ p: b.p, h: bigPodium(b) ? 16.6 : 7.8, podium: true, n: b.n, s: b.s, c: b.c })));
+      // No-tiles skyline (skyline.ts): massing for the towers kept as tiles, on top of their podium,
+      // and for everything past the procedural town's edge. Shown only when the tiles are off.
+      {
+        const podiumH = new Map(podiums.filter((b) => b.n !== 'Tokio Marine Centre').map((b) => [b, bigPodium(b) ? 16.6 : 7.8] as const));
+        const shopSrc = new Set(shopLayer.replacedSrc);
+        const heroRings = Object.values(data.heroes).map((hh) => hh.p);
+        const sky: SkylineInput[] = [];
+        for (const b of data.buildings) {
+          if (b.p.length < 3 || plainSrc.has(b.p) || shopSrc.has(b.p)) continue;
+          const far = Math.hypot(b.c[0], b.c[1]) > PLAIN_RADIUS;
+          if (!far && !tallKept.includes(b)) continue;
+          const m = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
+          if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) continue;
+          if (isOpenSite(b.c) || isLandmarkSite(b.c[0], b.c[1])) continue;
+          if (heroRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) continue;
+          const info = SKY_INFO.get(b);
+          const kind: SkyKind = info?.kind === 'pinnacle' ? 'pinnacle' : info?.kind === 'hdb' ? 'hdb' : b.s === 'cbd' ? 'office' : b.h > 30 ? 'block' : 'low';
+          sky.push({ p: b.p, h: b.h, base: podiumH.get(b) ?? 0, kind, label: info?.label });
+        }
+        buildSkyline(scene, sky);
+      }
       // Mondrian Duxton: the rain tree at its foot on Duxton Hill (Street View heading 190) and the
       // old shophouse fronts reach 10-25 m into the outline's pad, and were left as torn shards
       // hanging over the rebuilt street. Outside a 1.75 m skin round its walls (1.5 mask texels)

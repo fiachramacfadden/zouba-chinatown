@@ -39,7 +39,8 @@ export const AL_ABRAR: Ring = [[-312.99, -86.83], [-290.21, -76.03], [-297.07, -
 export const NAGORE: Ring = [[-385.23, 53.06], [-382.18, 47.65], [-379.25, 42.45], [-360.41, 52.92], [-366.38, 63.54]];
 export const FAR_EAST_SQ: Ring = [[-368.61, 244.69], [-364.58, 237.8], [-375.25, 230.98], [-386.67, 222.01], [-399.06, 208.6], [-393.83, 199.33], [-403.83, 194.21], [-394.13, 178.2], [-345.77, 204.88], [-330.47, 213.78], [-333.31, 218.53], [-329.73, 220.75], [-345.55, 248.69], [-350.1, 246.1], [-354.21, 253.37]];
 // People's Park Complex (1973), Eu Tong Sen St / Park Rd: podium outline from chinatown_real.json; the
-// 31-storey slab line triangulated from Street View (V061 / V140 / V144)
+// 31-storey slab from its OpenStreetMap building:part (way 326926558, ODbL: height 102 m, levels 4-31;
+// podium height 25 m on way 44414589), as in public/data/open/skyline_blocks.json
 export const PPC: Ring = [[225.33, 273.95], [248.57, 292.94], [282.1, 320.35], [264.33, 342.72], [281.98, 357.23], [275.86, 364.57], [282.16, 370.1], [282.53, 382.11], [277.76, 388.69], [247.28, 364.24], [204.02, 416.16], [191.69, 406.06], [149.94, 372.44], [147.62, 370.49], [159.4, 355.81], [198.88, 306.63], [207.66, 296.11]];
 // Hong Lim Complex (1978-80), Upper Cross St: podium outline from chinatown_real.json. Its towers keep
 // their photogrammetry above the 16.6 m procedural podium; the podium gets its white arched skin here.
@@ -3241,7 +3242,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     const r = PPC;
     footprints.push(r);
     opts.collide(r);
-    const PH = 21; // podium roof
+    const PH = 25; // podium roof (OSM height=25)
     prismWalls(B.ppcShop, r, GROUND, 4.6, 8, 4.6);
     prismWalls(B.ppcPodium, r, 4.6, PH, 6, 4.5);
     cap(B.cConcrete, r, PH, true, 4);
@@ -3252,10 +3253,12 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cap(B.cConcrete, can, 4.95, true, 2);
     prismWalls(B.ppcGreen, can, 4.55, 4.95, 2, 2);
     // slab
-    const A: [number, number] = [206, 306], Bp: [number, number] = [270, 358];
+    // centre line between the mid-points of the OSM slab's two end walls; 13.7 m deep. The green
+    // crown (band + plant room, about 9 m) tops out at the OSM height of 102 m.
+    const A: [number, number] = [203.3, 301.35], Bp: [number, number] = [277.6, 362.5];
     const L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]);
     const u: [number, number] = [(Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L], nn: [number, number] = [-u[1], u[0]];
-    const hd = 8, S0 = PH, S1 = 92;
+    const hd = 6.85, S0 = PH, S1 = 93;
     const sl: Ring = [
       [A[0] - nn[0] * hd, A[1] - nn[1] * hd], [Bp[0] - nn[0] * hd, Bp[1] - nn[1] * hd],
       [Bp[0] + nn[0] * hd, Bp[1] + nn[1] * hd], [A[0] + nn[0] * hd, A[1] + nn[1] * hd],

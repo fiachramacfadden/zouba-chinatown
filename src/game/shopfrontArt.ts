@@ -166,17 +166,44 @@ export const UNIT_LOG: { x: number; z: number; nx: number; nz: number; road: str
 if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof UNIT_LOG }).__shopUnits = UNIT_LOG;
 
 /**
- * neutral fillers by street character for units with no surveyed business. No invented signs: a unit is only
- * "to let" (出租) or a café where Street View / Places say so (a real record), so unsurveyed units are
- * shuttered, offices, or (on the souvenir lanes) an unnamed souvenir stall.
+ * Fillers by street for units with no surveyed business. No invented signs: a filler is an unnamed
+ * front of the right type. The trading streets get the mix seen in dated photos (accuracy audit #12):
+ * the Smith St food street is all eateries; Trengganu St zi char eateries and souvenir shops; Pagoda St
+ * souvenirs with a few eateries, money changers and medical halls; Temple St dessert shops, restaurants,
+ * budget hotels and medical halls; Sago St bakeries and pastry shops, restaurants, hotels and dried
+ * goods. Vacant fronts there are rare, so no shuttered fillers.
  */
-function fillerFor(road: string): [string, number][] {
+function fillerFor(road: string, x: number): [string, number][] {
   if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
     return [['office', 4], ['closed', 2.5]];
-  if (/Smith/.test(road)) return [['closed', 1]]; // Food Street: restaurants (real records) and shuttered units
-  if (/Pagoda|Trengganu|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5]];
+  // Chinatown Food Street: the pedestrian stretch of Smith St (South Bridge Rd to Chinatown Complex)
+  if (/Smith/.test(road) && x < 106) return [['eatery', 5], ['restaurant', 3], ['eating house', 1.5], ['cafe', 0.5]];
+  if (/Smith/.test(road)) return [['eatery', 2], ['provision', 1], ['retail', 1], ['medical hall', 0.5]];
+  if (/Trengganu/.test(road)) return [['souvenir', 3], ['eatery', 2.5], ['restaurant', 1], ['money changer', 0.4]];
+  if (/Pagoda/.test(road)) return [['souvenir', 4], ['eatery', 1.2], ['money changer', 0.5], ['medical hall', 0.4]];
+  if (/Temple Street/.test(road)) return [['restaurant', 1.5], ['eatery', 1.5], ['souvenir', 1.5], ['hotel', 0.8], ['medical hall', 0.6], ['provision', 0.4]];
+  if (/Sago Street/.test(road)) return [['bakery', 2], ['eatery', 2], ['restaurant', 1.5], ['hotel', 1], ['provision', 1], ['souvenir', 1], ['medical hall', 0.5]];
   if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 2], ['office', 3.5]];
   return [['closed', 3.5], ['office', 3]];
+}
+/** The streets above where a shuttered survey record is replaced by the street's own mix. */
+const TRADING = /Smith|Trengganu|Pagoda|Temple Street|Sago Street/;
+
+/** Licensed food shops (NEA eating-establishment licences placed on OSM buildings; set before the build). */
+let FOOD_PTS: [number, number][] = [];
+export function setFoodLicencePoints(pts: [number, number][]) {
+  FOOD_PTS = pts;
+}
+/** A food-shop licence on the building behind this unit's frontage. */
+function licensedFood(x: number, z: number, nx: number, nz: number, halfW: number): boolean {
+  if (halfW <= 0) return false;
+  for (const [px, pz] of FOOD_PTS) {
+    const dx = px - x, dz = pz - z;
+    const out = dx * nx + dz * nz; // < 0 = behind the frontage
+    if (out > 1.5 || out < -24) continue;
+    if (Math.abs(dx * nz - dz * nx) <= halfW + 0.3) return true;
+  }
+  return false;
 }
 
 /**
@@ -206,12 +233,18 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
       const d = Math.hypot(r.x - x, r.z - z);
       if (d < bestD) { bestD = d; best = i; }
     }
+  // on the trading streets a shuttered survey record takes the street's mix instead
+  if (best >= 0 && REAL_SHOPFRONTS[best].kind === 'closed' && TRADING.test(road)) {
+    usedReal.add(best);
+    best = -1;
+  }
   let shop: number;
   if (best >= 0) {
     usedReal.add(best);
     shop = realStart + best;
   } else {
-    const mix = fillerFor(road);
+    // a unit whose building holds a food-shop licence is an eatery, whatever the street
+    const mix: [string, number][] = licensedFood(x, z, nx, nz, halfW) && !/Telok Ayer|Amoy|Club Street|Ann Siang/.test(road) ? [['eatery', 2], ['restaurant', 1.5], ['eating house', 1]] : fillerFor(road, x);
     const tot = mix.reduce((a, m) => a + m[1], 0);
     let u = hash(seed * 13.7 + 0.31) * tot;
     let k = mix[0][0];
