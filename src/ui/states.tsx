@@ -56,6 +56,10 @@ export const StopScreen: React.FC<{ kind: 'gpu' | 'crash' }> = ({ kind }) => {
 /** Catches a render error anywhere below it; the report goes to the server log, the player gets one line. */
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { dead: boolean }> {
   state = { dead: false };
+  componentDidMount() {
+    // tests: see the stop screen without breaking anything
+    (window as unknown as { __crashTest?: () => void }).__crashTest = () => this.setState({ dead: true });
+  }
   static getDerivedStateFromError() {
     return { dead: true };
   }
