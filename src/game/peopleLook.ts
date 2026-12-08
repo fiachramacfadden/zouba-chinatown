@@ -1527,6 +1527,15 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
     if (!got) return;
     const sc = got[0].scene as THREE.Object3D;
     let hairLum = 0.02;
+    // The men's short-hair cards come out of the conversion as flat dark slabs over the crown (patchy,
+    // camouflage-like); their head textures already paint the hair, so the cards are dropped.
+    if (b.sex === 'm') {
+      const cards: THREE.Object3D[] = [];
+      sc.traverse((o: any) => {
+        if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair') cards.push(o);
+      });
+      for (const o of cards) o.removeFromParent();
+    }
     sc.traverse((o: any) => {
       if (!o.isMesh) return;
       const m = o.material as THREE.MeshStandardMaterial;

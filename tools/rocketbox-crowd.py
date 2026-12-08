@@ -202,6 +202,11 @@ def slot_mask(a, d, chroma, L, tol, skin, rival=None):
     return m * (1 - skin) * (lum > 0.004)
 
 
+def blur(m, sigma):
+    im = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(sigma))
+    return np.asarray(im).astype(np.float32) / 255
+
+
 def small(m, px=256):
     im = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
     return np.asarray(im.resize((px, px), Image.BOX)).astype(np.float32) / 255
@@ -269,8 +274,20 @@ for e in P:
         hsk = skin_candidates(head)
         r, g = head[..., 0], head[..., 1]
         # hair and brows: dark, not skin, not the reddish lips; the scalp half of the atlas only
-        hm = ((lumh > 0.0035) & (lumh < e["hair_lum"]) & ~hsk & (r < g * 1.45 + 0.02) & region(head.shape, 0, 1, 0, 0.62)).astype(float)
+        scalp = region(head.shape, 0, 1, 0, 0.62)
+        hm = ((lumh > 0.0035) & (lumh < e["hair_lum"]) & ~hsk & (r < g * 1.45 + 0.02) & scalp).astype(float)
         hm *= 1 - hskin
+        # The dark-strand test alone leaves the lighter strands out: tinted, the hair turns blotchy (camouflage).
+        # Close it into one solid region (the strands keep their shading through the luminance ratio). Light or
+        # fine hair (blonde, grey, light brown) cannot be found that way: it keeps its own colour.
+        w = head.shape[1]
+        closed = (blur(hm, w / 160) > 0.3) * scalp
+        solid = (hm * closed).sum() / max(1.0, closed.sum())
+        if solid < 0.6 or hm.mean() < 0.06:
+            print(f"{e['name']:22s} hair left natural (solid {solid:.2f}, cover {hm.mean():.3f})")
+            hm = None
+        else:
+            hm = blur(np.maximum(hm, closed) * np.clip(1 - 1.6 * hskin, 0, 1), w / 1024)
     elif e["headslot"] and e["headslot"].startswith("scarf:"):
         uv = tuple(float(x) for x in e["headslot"][6:].split(","))
         key = np.median(lab(patch(head, uv)), axis=0)

@@ -18,7 +18,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0103,
+  "headLum": 0.0097,
   "hd": {
    "bc": "Male_Adult_08_cm_office_shirt",
    "bn": "Male_Adult_08",
@@ -41,7 +41,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.0314,
   "headSlot": "hair",
-  "headLum": 0.0082,
+  "headLum": 0.006,
   "hd": {
    "bc": "Male_Adult_06_cm_young_henley",
    "bn": "Male_Adult_06",
@@ -64,7 +64,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "chinos",
   "bottomLum": 0.2209,
   "headSlot": "hair",
-  "headLum": 0.019,
+  "headLum": 0.02,
   "hd": {
    "bc": "Male_Adult_14_cm_uncle_khakis",
    "bn": "Male_Adult_14",
@@ -89,7 +89,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.0872,
   "headSlot": "hair",
-  "headLum": 0.0082,
+  "headLum": 0.006,
   "hd": {
    "bc": "Business_Male_07_cm_white_shirt",
    "bn": "Business_Male_07",
@@ -112,7 +112,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.019,
+  "headLum": 0.02,
   "hd": {
    "bc": "Business_Male_01_cm_suit",
    "bn": "Business_Male_01",
@@ -135,7 +135,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "shorts",
   "bottomLum": 0.462,
   "headSlot": "hair",
-  "headLum": 0.0103,
+  "headLum": 0.0097,
   "hd": {
    "bc": "Sports_Male_04_cm_jogger",
    "bn": "Sports_Male_04",
@@ -158,7 +158,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.0243,
   "headSlot": "hair",
-  "headLum": 0.0082,
+  "headLum": 0.006,
   "hd": {
    "bc": "Male_Adult_20_cm_hoodie",
    "bn": "Male_Adult_20",
@@ -181,7 +181,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "shorts",
   "bottomLum": 0.2331,
   "headSlot": "hair",
-  "headLum": 0.019,
+  "headLum": 0.02,
   "hd": {
    "bc": "Male_Adult_01_cm_polo_shorts",
    "bn": "Male_Adult_01",
@@ -205,7 +205,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0114,
+  "headLum": 0.0104,
   "hd": {
    "bc": "Medical_Male_01",
    "bn": "Medical_Male_01",
@@ -228,7 +228,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.0727,
   "headSlot": "hair",
-  "headLum": 0.0095,
+  "headLum": 0.008,
   "hd": {
    "bc": "Female_Adult_01_cf_pink_shirt",
    "bn": "Female_Adult_01",
@@ -252,7 +252,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "skirt",
   "bottomLum": 0.0325,
   "headSlot": "hair",
-  "headLum": 0.0087,
+  "headLum": 0.0086,
   "hd": {
    "bc": "Female_Adult_02_cf_denim_skirt",
    "bn": "Female_Adult_02",
@@ -275,7 +275,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "trousersDark",
   "bottomLum": 0.0102,
   "headSlot": "hair",
-  "headLum": 0.0086,
+  "headLum": 0.0077,
   "hd": {
    "bc": "Female_Adult_09_cf_auntie_cardigan",
    "bn": "Female_Adult_09",
@@ -298,7 +298,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.019,
   "headSlot": "hair",
-  "headLum": 0.0084,
+  "headLum": 0.0096,
   "hd": {
    "bc": "Female_Adult_14_cf_auntie_beige",
    "bn": "Female_Adult_14",
@@ -322,7 +322,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0079,
+  "headLum": 0.0077,
   "hd": {
    "bc": "Female_Adult_15_cf_office_blouse",
    "bn": "Female_Adult_15",
@@ -345,7 +345,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0085,
+  "headLum": 0.0079,
   "hd": {
    "bc": "Business_Female_04_cf_suit",
    "bn": "Business_Female_04",
@@ -368,7 +368,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.028,
   "headSlot": "hair",
-  "headLum": 0.0095,
+  "headLum": 0.008,
   "hd": {
    "bc": "Female_Adult_13_cf_grey_vest",
    "bn": "Female_Adult_13",
@@ -391,7 +391,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0087,
+  "headLum": 0.0086,
   "hd": {
    "bc": "Sports_Female_02",
    "bn": "Sports_Female_02",
@@ -415,7 +415,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0084,
+  "headLum": 0.0096,
   "hd": {
    "bc": "Medical_Female_01",
    "bn": "Medical_Female_01",
@@ -438,7 +438,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.0261,
   "headSlot": "hair",
-  "headLum": 0.0148,
+  "headLum": 0.0128,
   "hd": {
    "bc": "Female_Adult_12",
    "bn": "Female_Adult_12",
@@ -484,7 +484,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "skirt",
   "bottomLum": 0.0325,
   "headSlot": "hair",
-  "headLum": 0.0085,
+  "headLum": 0.0079,
   "hd": {
    "bc": "Female_Adult_02_mf_denim_skirt",
    "bn": "Female_Adult_02",
@@ -507,7 +507,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.019,
   "headSlot": "hair",
-  "headLum": 0.0085,
+  "headLum": 0.0079,
   "hd": {
    "bc": "Female_Adult_14_mf_cardigan",
    "bn": "Female_Adult_14",
@@ -531,7 +531,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0116,
+  "headLum": 0.0113,
   "hd": {
    "bc": "Male_Adult_08_mm_office_shirt",
    "bn": "Male_Adult_08",
@@ -554,7 +554,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.0243,
   "headSlot": "hair",
-  "headLum": 0.0116,
+  "headLum": 0.0113,
   "hd": {
    "bc": "Male_Adult_20_mm_hoodie",
    "bn": "Male_Adult_20",
@@ -577,7 +577,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "chinos",
   "bottomLum": 0.2208,
   "headSlot": "hair",
-  "headLum": 0.0086,
+  "headLum": 0.0072,
   "hd": {
    "bc": "Male_Adult_14_mm_pakcik_khakis",
    "bn": "Male_Adult_14",
@@ -623,7 +623,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0092,
+  "headLum": 0.0085,
   "hd": {
    "bc": "Business_Male_01_im_suit",
    "bn": "Business_Male_01",
@@ -646,7 +646,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "chinos",
   "bottomLum": 0.2208,
   "headSlot": "hair",
-  "headLum": 0.0212,
+  "headLum": 0.0201,
   "hd": {
    "bc": "Male_Adult_14_im_uncle_khakis",
    "bn": "Male_Adult_14",
@@ -669,7 +669,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0123,
+  "headLum": 0.0187,
   "hd": {
    "bc": "Business_Male_05",
    "bn": "Business_Male_05",
@@ -763,7 +763,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": null,
   "bottomLum": 0,
   "headSlot": "hair",
-  "headLum": 0.0148,
+  "headLum": 0.0126,
   "hd": {
    "bc": "Female_Adult_15_if_office_blouse",
    "bn": "Female_Adult_15",
@@ -786,7 +786,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "trousersDark",
   "bottomLum": 0.0102,
   "headSlot": "hair",
-  "headLum": 0.0147,
+  "headLum": 0.0146,
   "hd": {
    "bc": "Female_Adult_09_if_auntie_cardigan",
    "bn": "Female_Adult_09",
@@ -832,8 +832,8 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "topLum": 0.215,
   "bottom": "denim",
   "bottomLum": 0.0727,
-  "headSlot": "hair",
-  "headLum": 0.007,
+  "headSlot": null,
+  "headLum": 0,
   "hd": {
    "bc": "Female_Adult_01",
    "bn": "Female_Adult_01",
@@ -856,8 +856,8 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "topLum": 0.0231,
   "bottom": null,
   "bottomLum": 0,
-  "headSlot": "hair",
-  "headLum": 0.0269,
+  "headSlot": null,
+  "headLum": 0,
   "hd": {
    "bc": "Business_Female_02",
    "bn": "Business_Female_02",
@@ -880,8 +880,8 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "topLum": 0.4894,
   "bottom": "shorts",
   "bottomLum": 0.232,
-  "headSlot": "hair",
-  "headLum": 0.0139,
+  "headSlot": null,
+  "headLum": 0,
   "hd": {
    "bc": "Male_Adult_01",
    "bn": "Male_Adult_01",
@@ -904,8 +904,8 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "topLum": 0,
   "bottom": null,
   "bottomLum": 0,
-  "headSlot": "hair",
-  "headLum": 0.0846,
+  "headSlot": null,
+  "headLum": 0,
   "hd": {
    "bc": "Male_Adult_03",
    "bn": "Male_Adult_03",
@@ -927,8 +927,8 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "topLum": 0.0236,
   "bottom": "denim",
   "bottomLum": 0.0243,
-  "headSlot": "hair",
-  "headLum": 0.022,
+  "headSlot": null,
+  "headLum": 0,
   "hd": {
    "bc": "Male_Adult_20",
    "bn": "Male_Adult_20",
@@ -997,8 +997,8 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "topLum": 0.1269,
   "bottom": "denim",
   "bottomLum": 0.4201,
-  "headSlot": "hair",
-  "headLum": 0.0142,
+  "headSlot": null,
+  "headLum": 0,
   "hd": {
    "bc": "Female_Child_01",
    "bn": "Female_Child_01",
@@ -1021,7 +1021,7 @@ export const RB_CROWD: RbCrowdEntry[] = [
   "bottom": "denim",
   "bottomLum": 0.209,
   "headSlot": "hair",
-  "headLum": 0.0105,
+  "headLum": 0.0098,
   "hd": {
    "bc": "Male_Child_01",
    "bn": "Male_Child_01",
