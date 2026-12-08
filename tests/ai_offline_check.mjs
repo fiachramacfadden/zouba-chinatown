@@ -196,6 +196,52 @@ try {
   // hearing a word with the voice down: silent, the subtitle stays, no robotic voice
   ok((await ev(() => window.__speakCalls || 0)) === 0, 'no browser speech synthesis (the robotic voice) anywhere');
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+
+  // ---- the network drops mid-game: one short line that fades, then one more when it is back (src/ui/states.tsx)
+  let dialogs = 0;
+  page.on('dialog', (d) => {
+    dialogs++;
+    d.dismiss().catch(() => undefined);
+  });
+  const note = () =>
+    ev(() => {
+      const el = document.getElementById('zs-note');
+      if (!el) return null;
+      const en = el.innerText.replace(/[\u3400-\u9fff]+/g, ' ').split(/\s+/).filter((t) => /[A-Za-z0-9]/.test(t));
+      return { kind: el.dataset.kind, words: en.length, lines: Math.round(el.getBoundingClientRect().height) };
+    });
+  await page.setOfflineMode(true);
+  const off = await until(() => document.getElementById('zs-note')?.dataset.kind === 'offline', 4000, 'the offline note');
+  const offNote = await note();
+  await shot('net-offline');
+  ok(Boolean(off) && offNote && offNote.words <= 10 && offNote.lines < 48, `network drop: one short line (${offNote?.words} words, ${offNote?.lines}px tall)`);
+  await page.setOfflineMode(false);
+  const on = await until(() => document.getElementById('zs-note')?.dataset.kind === 'online', 4000, 'the back-online note');
+  ok(Boolean(on), 'network back: says so once');
+  ok(await until(() => !document.getElementById('zs-note'), 6000, 'the note to fade'), 'the note takes itself away');
+
+  // ---- the graphics context is lost: a still screen with one line and a reload, gone again if the context returns
+  const lose = await ev(() => {
+    const cv = document.querySelector('#root canvas');
+    const gl = cv && (cv.getContext('webgl2') || cv.getContext('webgl'));
+    const ext = gl && gl.getExtension('WEBGL_lose_context');
+    if (!ext) return false;
+    window.__lose = ext;
+    ext.loseContext();
+    return true;
+  });
+  if (lose) {
+    const stop = await until(() => Boolean(document.getElementById('zs-stop')), 4000, 'the stop screen');
+    await shot('gpu-lost');
+    const st = await ev(() => {
+      const el = document.getElementById('zs-stop');
+      return el ? { words: el.innerText.replace(/[\u3400-\u9fff]+/g, ' ').split(/\s+/).filter((t) => /[A-Za-z]/.test(t)).length, reload: Boolean(el.querySelector('button')), trace: /Error|at \w+ \(|\.js:\d/.test(el.innerText) } : null;
+    });
+    ok(Boolean(stop) && st && st.reload && st.words <= 12 && !st.trace, `graphics lost: one line and a reload, no error text (${st?.words} words)`);
+    await ev(() => window.__lose.restoreContext());
+    ok(await until(() => !document.getElementById('zs-stop'), 6000, 'the stop screen to clear'), 'graphics back: the stop screen clears itself');
+  } else ok(true, 'graphics-loss check skipped: this GPU has no WEBGL_lose_context');
+  ok(dialogs === 0, 'never a browser alert');
 } catch (e) {
   ok(false, `crashed: ${e?.stack || e}`);
 } finally {
