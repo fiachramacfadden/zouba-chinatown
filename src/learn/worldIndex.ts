@@ -179,6 +179,13 @@ export function staticNear(x: number, z: number, r: number, out: Candidate[]) {
     }
 }
 
+/** Every static learnable (for per-street progress). */
+export function staticAll(): Candidate[] {
+  const out: Candidate[] = [];
+  grid.forEach((a) => out.push(...a));
+  return out;
+}
+
 // ---------------------------------------------------------------- moving things
 
 const subjectCache = new Map<string, InspectSubject | null>();

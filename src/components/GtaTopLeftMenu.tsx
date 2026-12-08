@@ -7,7 +7,7 @@ import {
   evaluateSpokenMandarin,
   pitchOf,
   fetchNpcChat,
-  playMandarinPronunciation,
+  listen, playMandarinPronunciation,
   SpeechEvalResult,
 } from '../services/geminiClient';
 import { SpotKind } from '../game/chinatownGps';
@@ -465,7 +465,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
 
   const npc = npcLine && !hasMenu && (
     <button
-      onClick={() => playMandarinPronunciation(npcLine.cn)}
+      onClick={() => listen(npcLine.cn)}
       className="w-full text-left text-[11.5px] leading-snug text-white/60 hover:text-white/85 truncate cursor-pointer mb-2"
       title={npcLine.en}
     >
@@ -513,7 +513,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   const word = (stage === 'teach' || stage === 'speak' || stage === 'passed') && (
     <HeadCard leaving={stage === 'passed'} data-target-hanzi={vocab.hanzi}>
       {npc}
-      <WordRow hanzi={vocab.hanzi} pinyin={vocab.pinyin} english={vocab.english} onListen={() => playMandarinPronunciation(vocab.hanzi, vocab.pinyin)} />
+      <WordRow hanzi={vocab.hanzi} pinyin={vocab.pinyin} english={vocab.english} onListen={() => listen(vocab.hanzi, vocab.pinyin)} />
       {(isRecording || isEvaluating) && (
         <div className="mt-2.5">
           <LevelStrip ref={levelRef} dim={isEvaluating} />
@@ -563,19 +563,20 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   return (
     <>
       <style>{CARD_CSS}</style>
-      {/* Hawker menu stays a list on the left; the word to say always sits above the player's head. */}
+      {/* Hawker menu: a short list on the right, under the clock (nothing learnable docks on the left);
+          the word to say always sits above the player's head. */}
       {hasMenu && (
-        <div className="fixed left-4 z-40" style={{ top: 'calc(12px + 104px * var(--hudq, 1))' }}>
+        <div className="fixed right-4 z-40" style={{ top: 64 }}>
           <div
             ref={cardRef}
             className="gt-card w-[312px] select-none pointer-events-auto text-white pb-1.5"
             style={{
-              zoom: 'calc(var(--hud, 1.35) * 0.9)' as unknown as number,
-              maxHeight: 'calc((100vh - 40px - 346px * var(--hud, 1.35)) / (var(--hud, 1.35) * 0.9))',
+              maxHeight: 'calc(100vh - 300px)',
               overflowY: 'auto',
-              background: 'rgba(0, 0, 0, 0.78)',
-              borderRadius: 2,
-              fontFamily: GTA_FONT,
+              background: 'rgba(14,14,16,0.80)',
+              borderRadius: 12,
+              boxShadow: '0 8px 30px rgba(0,0,0,0.35)',
+              fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
             }}
           >
             <div className="flex items-center justify-between gap-2 pl-3.5 pr-1.5 pt-2">
@@ -593,7 +594,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
               </button>
             </div>
             {npcLine && (
-              <button onClick={() => playMandarinPronunciation(npcLine.cn)} className="w-full text-left px-3.5 pt-1.5 cursor-pointer group" title="Replay">
+              <button onClick={() => listen(npcLine.cn)} className="w-full text-left px-3.5 pt-1.5 cursor-pointer group" title="Replay">
                 <div className="text-[12.5px] leading-snug">
                   <span style={{ color: KEY_PINK }} className="font-semibold">
                     {interaction.name.split(' ')[0]}:

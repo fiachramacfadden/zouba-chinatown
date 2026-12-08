@@ -1,6 +1,7 @@
 // World-anchored HUD prompts (the F prompt, context bubbles) must not slide under the learning panels
 // docked on the right (word card, review). Called once a frame from their trackers; no React state.
-const PANELS = ['inspect-card', 'review-card'];
+// None docked there any more (word cards are world-anchored; review is centred). Kept for future panels.
+const PANELS: string[] = [];
 
 /** Keep a centred element of half-width `halfW` left of any open right-hand panel. */
 export function leftOfPanels(x: number, halfW: number) {

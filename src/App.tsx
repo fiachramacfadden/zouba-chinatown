@@ -5,6 +5,9 @@ import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAX
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
 import { LearnUiRoot } from './ui/LearnUiRoot';
+import { learnUi } from './ui/learnUi';
+import { ClassLayer } from './components/lessons/ClassLayer';
+import { approachPoint, nearestPersonGap } from './game/approach';
 import { ViceHud } from './components/ViceHud';
 import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
@@ -287,6 +290,15 @@ function toNaturalTitle(raw: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .replace(/\bSt\b/g, 'St')
     .replace(/\bRd\b/g, 'Rd');
+}
+
+
+/** Turn the player to a yaw after a teleport (the same fields the learn-layer debug hooks set). */
+function faceYaw(e: GameEngine, yaw: number) {
+  const x = e as unknown as { playerYaw: number; camYawOffset: number; cameraInitialized: boolean };
+  x.playerYaw = yaw;
+  x.camYawOffset = 0;
+  x.cameraInitialized = false;
 }
 
 export default function App() {
@@ -882,6 +894,8 @@ export default function App() {
     }
     if (busy()) return;
     if (spot.id === TEACHER.spot) {
+      // during her class on Z, E at her is not a second lesson
+      if (learnUi.claimed('class')) return;
       // 黄老师: a lesson about what you are doing (in person), or a word if one is under way.
       const r = lessons.act ? 'busy' : lessons.startNow();
       if (r === 'busy') showSubtitle(`${TEACHER.cn}: "Finish what you are doing first. I will wait."`, lessons.act ? `${lessons.act.cn} · ${lessons.act.title}` : undefined);
@@ -1153,13 +1167,19 @@ export default function App() {
     for (const id of needs) if (LEX[id]) phrasebook.markSeen(id);
     for (const x of STORY_MISSIONS.slice(0, n - 1)) [...x.teach, ...(x.uses ?? [])].forEach((id) => phrasebook.markSeen(id));
     if (n > 1) storyState.markNotice();
+    // In front of the person you meet (you see their face), a little off square so your back does not
+    // hide them, never inside anyone. A car or a door: a clear point beside it, facing it.
+    const ap = approachPoint(e, m.startSpot, 2.2);
     const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
-    if (p) {
-      // the approach point: in front of the spot, and never inside a person (spawn clearance)
+    if (ap) {
+      const g = localXZToGps(ap.x, ap.z);
+      e.teleportToGps(g.lat, g.lng);
+      faceYaw(e, ap.yaw + 0.35);
+    } else if (p) {
       const q = e.storyClearPoint(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 2.2), p.z, 1.2);
       const g = localXZToGps(q.x, q.z);
-      // face just past them (about 25 degrees): the camera sits behind you, so square on hides who you meet
-      e.teleportToGps(g.lat, g.lng, Math.atan2(p.x - q.x, p.z - q.z) + 0.45);
+      e.teleportToGps(g.lat, g.lng);
+      faceYaw(e, Math.atan2(p.x - q.x, p.z - q.z) + 0.35);
     }
     setTimeout(() => startMissionRef.current(m.id), 700);
     return m.id;
@@ -1416,6 +1436,18 @@ export default function App() {
         return 'ok';
       },
       /** Teleport next to a spot (NPC, seat, car). */
+      /** Stand in front of a person (by spot id or name), facing them, with room. */
+      tpFront: (id: string) => {
+        const e = engineRef.current;
+        const ap = e ? approachPoint(e, id) : null;
+        if (!e || !ap) return 'no person ' + id;
+        const g = localXZToGps(ap.x, ap.z);
+        e.teleportToGps(g.lat, g.lng);
+        faceYaw(e, ap.yaw);
+        return 'ok';
+      },
+      /** Distance from the player to the nearest person (m). */
+      gap: () => (engineRef.current ? nearestPersonGap(engineRef.current) : null),
       tp: (id: string, d = 2.5) => {
         const e = engineRef.current;
         const p = e?.spotXZ(id);
@@ -2676,7 +2708,7 @@ export default function App() {
             key={dirCall.key}
             id="dir-call"
             className="fixed z-50 left-1/2 flex flex-col items-center pointer-events-none select-none zb-ui zb-shadow"
-            style={{ bottom: 150, transform: 'translateX(-50%)', animation: 'zb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
+            style={{ bottom: 150, translate: '-50% 0', animation: 'zb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
           >
             <div className="flex items-baseline gap-3">
               <span className="zb-hz font-bold text-white leading-none" style={{ fontSize: 44 }}>{dirCall.d.hanzi}！</span>
@@ -2764,6 +2796,7 @@ export default function App() {
       <LearnUiRoot engine={engineRef.current} />
       <BadgesPanel />
       <LearnLayer engine={engineRef.current} tel={() => telRef.current} blocked={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
+      <ClassLayer engine={engineRef.current} tel={() => telRef.current} blocked={quiz ? 'quiz' : activeInteraction ? 'talking' : phoneOpen ? 'phone' : lessonOpen ? 'lesson card' : missions.modal || missions.active ? 'mission' : orders.modal ? 'order' : lessons.view ? `lesson ${lessons.view.s.step}` : false} />
       <ControlsHelp driving={telemetry.isDriving} suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <RadioLayer suppressed={Boolean(quiz || activeInteraction || phoneOpen || lessonOpen || missions.modal || orders.modal || lessons.view)} />
       <MissionLayer engine={engineRef.current} markers={missionMarkers} player={playerXZ} hideMarkers={Boolean(phoneOpen || quiz || activeInteraction || orders.modal || lessons.modal)} />

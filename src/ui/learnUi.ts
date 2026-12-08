@@ -10,7 +10,7 @@
 // code (missions, story, lessons) can call it directly.
 import type { Anchor } from './anchor';
 import { learnSettings } from './settings';
-import { playMandarinPronunciation } from '../services/geminiClient';
+import { listen } from '../services/geminiClient';
 
 // ---------------------------------------------------------------- tiny store
 type Listener = () => void;
@@ -37,7 +37,7 @@ const nextId = (p: string) => `${p}-${++seq}`;
 /** Play a word's audio. Only ever call this from the player's own click or key press. */
 export function hear(hz: string, py?: string) {
   if (learnSettings.get().audio === 'off') return false;
-  playMandarinPronunciation(hz, py).catch(() => undefined);
+  listen(hz, py).catch(() => undefined);
   return true;
 }
 
@@ -123,6 +123,8 @@ export interface WordItem {
   ctx?: string;
   /** shown when the card is expanded (hold Q): characters and one example */
   more?: { chars?: { c: string; py: string; en: string }[]; example?: { hz: string; py: string; en: string }; note?: string };
+  /** a quiet line under the English (a result, a "said it" mark) */
+  foot?: string;
 }
 
 export interface CardAction {
@@ -173,6 +175,12 @@ export const wordCard = {
     card = null;
     emit();
     c.opts.onClose?.();
+  },
+  /** Change the open card's text in place (e.g. a "say it" result in the ctx line). */
+  update(patch: Partial<WordItem>, id?: string) {
+    if (!card || (id && card.id !== id)) return;
+    card = { ...card, item: { ...card.item, ...patch } };
+    emit();
   },
   expand(on = true) {
     if (!card) return;
@@ -258,6 +266,8 @@ export const learnUi = {
   /** Something the player is reading is up: a word card, a choice or a panel. Notices wait. */
   busy: () => Boolean(card || choiceState || panels.size),
   panelOpen: () => panels.size > 0,
+  /** Is this panel up (e.g. 'class': the teacher's class owns the screen)? */
+  claimed: (id: string) => panels.has(id),
 };
 
 // Debug and test hook.
@@ -274,6 +284,7 @@ if (typeof window !== 'undefined') {
       card: card ? { hz: card.item.hz, expanded: card.expanded, actions: (card.opts.actions ?? []).map((a) => a.key) } : null,
       hints: [...hints.keys()],
       choice: choiceState ? choiceState.options.map((o) => o.label) : null,
+      prompt: choiceState?.prompt ?? null,
       busy: learnUi.busy(),
     }),
   };

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Volume2 } from 'lucide-react';
 import type { GameEngine, HudTelemetry } from '../../game/GameEngine';
-import { playMandarinPronunciation } from '../../services/geminiClient';
+import { listen } from '../../services/geminiClient';
+import { learnUi, learnUiStore } from '../../ui/learnUi';
 import { CHARS } from '../../learn/chars';
 import { LEX } from '../../learn/lexicon';
-import { hanOf, syllables, TONE_COLOR } from '../../learn/pinyin';
+import { hanOf, syllables } from '../../learn/pinyin';
 import { phrasebook, reviewQuestion, type ReviewQ } from '../../learn/phrasebook';
 import { quizAllowed } from '../../learn/taught';
 import { lessons, idsInText, type View } from '../../lessons/runner';
@@ -16,7 +17,7 @@ import { REVIEW_MOMENTS } from '../../lessons/review';
 import { TEACHER, TEACHER_SAYS } from '../../lessons/teacher';
 import type { Line } from '../../lessons/types';
 import { Keycap } from '../HeadCard';
-import { ToneHanzi, TonePinyin, ToneMark } from '../learn/ToneText';
+import { ToneHanzi, TonePinyin, ToneMark, ToneScope, toneTint } from '../learn/ToneText';
 
 /*
  * The lesson layer (src/lessons): 黄老师's lessons, the walking tour, phone errands, and the
@@ -28,8 +29,8 @@ import { ToneHanzi, TonePinyin, ToneMark } from '../learn/ToneText';
  */
 
 const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
-const PANEL = 'rgba(8,10,12,0.86)';
-const ACCENT = '#7fd1a8';
+const PANEL = 'rgba(14,14,16,0.86)';
+const ACCENT = '#F2B33D';
 const QUIET = 'rgba(255,255,255,0.55)';
 
 const CSS = `
@@ -43,7 +44,7 @@ const CSS = `
 
 const say = (hz: string, py?: string) => {
   const t = hz.replace(/……|…/g, '').trim();
-  if (t) playMandarinPronunciation(t, py).catch(() => undefined);
+  if (t) listen(t, py).catch(() => undefined);
 };
 
 function useLessons() {
@@ -116,8 +117,9 @@ const Btn: React.FC<{ k?: string; onClick: () => void; children: React.ReactNode
   </button>
 );
 
-/** One word: hanzi (tone colours), pinyin, English, its characters and notes. */
+/** One word: hanzi, pinyin, English, its characters and notes (tone tints only inside a tone lesson). */
 const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
+  const tones = React.useContext(ToneScope);
   const e = LEX[id];
   if (!e) return null;
   const sy = syllables(e.py);
@@ -146,7 +148,7 @@ const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
             const t = sy[k]?.tone ?? 5;
             return (
               <div key={c} className="flex gap-2.5 py-[2px]">
-                <span className="font-cn text-[20px] leading-none w-6 text-center" style={{ color: TONE_COLOR[t] }} lang="zh-Hans">{c}</span>
+                <span className="font-cn text-[20px] leading-none w-6 text-center" style={{ color: tones ? toneTint(t) : 'white' }} lang="zh-Hans">{c}</span>
                 <div className="text-[11px] leading-snug text-white/60 min-w-0">
                   <span className="text-white/85">{ci?.m}</span>
                   {ci?.parts ? ` · ${ci.parts}` : ''}
@@ -252,8 +254,9 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
       </>
     );
   } else if (s.step === 'focus') {
+    // the one place tone colours show: a focus card that is about tones, opened by the player, in muted tints
     body = (
-      <>
+      <ToneScope.Provider value={/tone/i.test(s.focus.title)}>
         <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>How it works</div>
         <div className="text-[14px] font-semibold text-white mt-0.5">{s.focus.title}</div>
         <p className="text-[12.5px] text-white/80 leading-relaxed mt-1">{s.focus.body}</p>
@@ -263,7 +266,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
           </button>
         ))}
         {s.focus.words?.length ? <div className="mt-2">{s.focus.words.map((id) => <WordRow key={id} id={id} />)}</div> : null}
-      </>
+      </ToneScope.Provider>
     );
   } else if (s.step === 'line') {
     body = <SubLine l={s.line} mode={subs === 'off' ? 'hz' : subs} size={22} />;
@@ -414,46 +417,29 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
   );
 };
 
+/** L on a dialogue: one explicit request, so the lines play as one clip. */
 function playLines(lines: Line[]) {
-  let t = 0;
-  for (const l of lines) {
-    setTimeout(() => say(l.hz, l.py), t);
-    t += 900 + hanOf(l.hz).length * 280;
-  }
+  say(lines.map((l) => l.hz).join('，'));
 }
 
 // ---------------------------------------------------------------- the opening (first steps)
 
 const OpeningCard: React.FC = () => (
-  <div id="opening-card" className="fixed z-30 ls-up" style={{ left: 18, top: 'calc(12px + 120px * var(--hudq, 1))', width: 330, background: PANEL, borderRadius: 12, padding: '12px 14px', fontFamily: SANS, color: 'white', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' }}>
-    <div className="flex items-center gap-2.5">
-      <TeacherAvatar live />
-      <div className="min-w-0">
-        <div className="text-[12.5px] font-semibold leading-tight">{TEACHER.full}</div>
-        <div className="text-[10.5px] leading-tight" style={{ color: ACCENT }}>Calling · your Mandarin teacher</div>
-      </div>
+  <div id="opening-card" className="fixed z-30 ls-up zb-ui" style={{ left: '50%', top: '11%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, width: 380, background: PANEL, borderRadius: 12, padding: '14px 18px 12px', color: 'white', boxShadow: '0 8px 30px rgba(0,0,0,0.35)', textAlign: 'center' }}>
+    <div className="flex items-center justify-center gap-2">
+      <TeacherAvatar size={24} live />
+      <span style={{ font: `700 13px ${SANS}`, color: ACCENT }}>{TEACHER.cn} · on the phone</span>
     </div>
-    <p className="text-[12.5px] text-white/85 leading-relaxed mt-2">"Hello! I'm Mdm Ng, 黄老师. I'm having kopi at Maxwell Food Centre, just down the road. One word to get you there:"</p>
-    <div className="flex items-end gap-3 mt-2">
-      <button onClick={() => say('走', 'zǒu')} className="cursor-pointer" title="Listen">
-        <ToneHanzi hz="走" py="zǒu" className="font-semibold" style={{ fontSize: 54, lineHeight: 1 }} />
-      </button>
-      <div className="pb-1">
-        <div className="flex items-center gap-1.5"><TonePinyin py="zǒu" className="text-[18px]" /><ToneMark tone={3} size={15} /></div>
-        <div className="text-[13px] text-white/90">walk; go</div>
-      </div>
-      <button onClick={() => say('走', 'zǒu')} className="ml-auto mb-1 text-white/55 hover:text-white cursor-pointer" aria-label="Listen"><Volume2 className="w-4 h-4" /></button>
-    </div>
-    <div className="text-[11px] text-white/55 leading-snug mt-1.5">{CHARS['走']?.parts || 'A person swinging their arms above a foot (止): walking.'}</div>
-    <button onClick={() => say('走吧', 'zǒu ba')} className="mt-2 text-left cursor-pointer block">
-      <ToneHanzi hz="走吧" py="zǒu ba" className="text-[17px]" /> <TonePinyin py="zǒu ba" className="text-[12px] ml-1" /> <span className="text-[12px] text-white/65 ml-1">let's go: the name of this game</span>
+    <p style={{ font: `500 14px ${SANS}`, color: 'rgba(255,255,255,0.85)', lineHeight: 1.45, marginTop: 8 }}>Hi, I'm your teacher. Come and find me at Maxwell Food Centre. One word to get you there:</p>
+    <button onClick={() => say('走', 'zǒu')} className="cursor-pointer mt-2 block mx-auto" title="Hear it">
+      <span className="font-cn" style={{ fontSize: 46, fontWeight: 700, lineHeight: 1.1 }}>走</span>
     </button>
-    <div className="mt-3 flex items-center gap-1.5 text-[12px] text-white/85">
-      Just walk to go: <Keycap>W</Keycap><Keycap>A</Keycap><Keycap>S</Keycap><Keycap>D</Keycap>
-    </div>
-    <div className="mt-2 flex items-center gap-3 text-[11px]" style={{ color: QUIET }}>
+    <div style={{ font: `600 16px ${SANS}`, color: ACCENT }}>zǒu</div>
+    <div style={{ font: `500 14px ${SANS}`, color: 'rgba(255,255,255,0.78)' }}>walk; go</div>
+    <div className="mt-3 flex items-center justify-center gap-4 text-[12px]" style={{ color: QUIET }}>
+      <span className="flex items-center gap-1">Walk: <Keycap>W</Keycap><Keycap>A</Keycap><Keycap>S</Keycap><Keycap>D</Keycap></span>
       <button className="cursor-pointer hover:text-white flex items-center gap-1" onClick={() => lessons.cont()}><Keycap>Enter</Keycap> OK</button>
-      <button className="cursor-pointer hover:text-white flex items-center gap-1" onClick={() => lessons.quit()}><Keycap>Esc</Keycap> Skip lessons, just play</button>
+      <button className="cursor-pointer hover:text-white flex items-center gap-1" onClick={() => lessons.quit()}><Keycap>Esc</Keycap> Skip lessons</button>
     </div>
   </div>
 );
@@ -473,7 +459,10 @@ interface Props {
   missionIds: () => string[];
 }
 
-export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zouKnown, missionIds }) => {
+export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn, ready, zouKnown, missionIds }) => {
+  // the teacher's class on Z owns the screen: her other cards and ambient moments wait
+  const classUp = useSyncExternalStore(learnUiStore.subscribe, () => learnUi.claimed('class'));
+  const blocked = blockedIn || classUp;
   useLessons();
   useStore();
   const v = lessons.view;
@@ -651,7 +640,6 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
           if (!quizAllowed(asQuiz)) continue;
           lastQc.current = now;
           setQc({ q: rq, picked: null, at: { x: t.x, z: t.z } });
-          say(rq.entry.hz, rq.entry.py);
           break;
         }
       }
@@ -679,7 +667,6 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
     const ok = i === q.q.correct;
     phrasebook.review(q.q.id, ok);
     lessonStore.encounter([q.q.id]);
-    say(q.q.entry.hz, q.q.entry.py);
     setQc({ ...q, picked: i });
     setTimeout(() => setQc((c) => (c && c.q === q.q ? null : c)), ok ? 1600 : 3200);
   };
@@ -697,7 +684,6 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
       setTimeout(() => {
         lessonStore.encounter(idsInText(l.hz));
         setSub({ l, key: Date.now() + k, radio: isRadio });
-        say(l.hz, l.py);
       }, t);
       t += 1800 + hanOf(l.hz).length * 330;
     });
@@ -721,12 +707,12 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
       {showCard && <LessonCard v={v} subs={subs} />}
 
       {showSheet && (
-        <div id="lesson-sheet" className="fixed z-20 ls-up" style={{ left: 18, bottom: 262, width: 250, background: 'rgba(8,10,12,0.7)', borderRadius: 10, padding: '8px 10px', fontFamily: SANS, color: 'white' }}>
+        <div id="lesson-sheet" className="fixed z-20 ls-up" style={{ right: 18, top: 64, width: 250, background: 'rgba(8,10,12,0.7)', borderRadius: 10, padding: '8px 10px', fontFamily: SANS, color: 'white' }}>
           <div className="flex items-center gap-2 mb-1">
             <TeacherAvatar size={20} />
             <span className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: QUIET }}>{lessons.act?.cn} · you need</span>
           </div>
-          {hud.sheet.slice(0, 6).map((id) => <WordRow key={id} id={id} />)}
+          {hud.sheet.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}
           <button onClick={() => lessons.quit()} className="mt-1 text-[10.5px] cursor-pointer hover:text-white" style={{ color: QUIET }}>Stop this {lessons.act?.kind}</button>
         </div>
       )}
@@ -748,7 +734,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
       )}
 
       {qc && !blocked && !v && !t.isDriving && (
-        <div id="quick-check" className="fixed z-30 ls-up" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 96, background: PANEL, borderRadius: 12, padding: '9px 12px', fontFamily: SANS, color: 'white', minWidth: 320 }}>
+        <div id="quick-check" className="fixed z-30 ls-up" style={{ left: '50%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, bottom: 96, background: PANEL, borderRadius: 12, padding: '9px 12px', fontFamily: SANS, color: 'white', minWidth: 320 }}>
           <div className="flex items-center gap-2">
             <span className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>Quick check</span>
             <span className="text-[10.5px]" style={{ color: QUIET }}>you learned this here · no stakes, ignore it if you like</span>
@@ -770,9 +756,9 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked, ready, zou
       )}
 
       {sub && subs !== 'off' && (
-        <div id={sub.radio ? 'radio-sub' : 'overheard-sub'} className="fixed z-20 pointer-events-none ls-up" style={{ left: sub.radio ? 18 : '50%', transform: sub.radio ? undefined : 'translateX(-50%)', bottom: sub.radio ? 262 : 140, maxWidth: 440, background: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: '7px 11px', fontFamily: SANS, color: 'white', textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}>
-          <div className="text-[10px] uppercase tracking-[0.08em] mb-0.5" style={{ color: QUIET }}>{sub.radio ? `${RADIO_STATION.cn} · ${RADIO_STATION.en}` : 'Overheard'} · {sub.l.who}</div>
-          <SubLine l={sub.l} mode={subs} size={16} speaker={false} />
+        <div id={sub.radio ? 'radio-sub' : 'overheard-sub'} className="fixed z-20 pointer-events-none ls-up zb-ui zb-shadow text-center" style={{ left: '50%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, bottom: 70, maxWidth: 'min(760px, 90vw)', color: 'white' }}>
+          <div style={{ font: `700 13px ${SANS}`, color: ACCENT, marginBottom: 4 }}>{sub.l.who}{sub.radio ? ` · ${RADIO_STATION.cn}` : ''}</div>
+          <SubLine l={sub.l} mode={subs} size={24} speaker={false} />
         </div>
       )}
     </>

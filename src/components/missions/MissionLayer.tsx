@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { GameEngine } from '../../game/GameEngine';
 import { GTA_FONT, KEY_YELLOW } from '../GtaTopLeftMenu';
-import { playMandarinPronunciation } from '../../services/geminiClient';
 import { missions, type Summary, type View } from '../../missions/runner';
 import { learnBus } from '../../learn/bus';
 import { T } from '../../ui/tokens';
@@ -27,12 +26,10 @@ const CSS = `
 .ms-card { animation: ms-in 180ms cubic-bezier(0.2,0.8,0.2,1) both }
 .ms-pop { animation: ms-pop 200ms ease-out both }
 .ms-siren { animation: ms-siren 0.5s steps(1) infinite }
-@media (prefers-reduced-motion: reduce) { .ms-card, .ms-pop { animation: none !important } .ms-siren { animation: none !important } }
+@keyframes ms-onair { 0%,100% { opacity: 1 } 50% { opacity: 0.35 } }
+.ms-onair { animation: ms-onair 1.2s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .ms-card, .ms-pop { animation: none !important } .ms-siren, .ms-onair { animation: none !important } }
 `;
-
-const say = (hz: string, py?: string) => {
-  playMandarinPronunciation(hz, py).catch(() => undefined);
-};
 
 
 export interface MarkerInfo {

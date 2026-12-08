@@ -408,6 +408,7 @@ export class MissionRunner {
               if (o?.right) {
                 const firstTry = tries === 0;
                 for (const t of c.tests) if (!this.results.has(t)) this.results.set(t, firstTry);
+                for (const t of c.tests) phrasebook.used(t, firstTry); // recycling (LEARN_UX b): a use counts
                 this.hud = { ...this.hud, choice: null };
                 this.changed();
                 host.chime();
@@ -518,7 +519,10 @@ export class MissionRunner {
       },
       bonus: (label: string, cash: number) => this.bonus(label, cash),
       heard: (hz: string, understood: boolean) => {
-        if (!this.results.has(hz)) this.results.set(hz, understood);
+        if (!this.results.has(hz)) {
+          this.results.set(hz, understood);
+          phrasebook.used(hz, understood); // you used it (said it, acted on it): it counts as a review
+        }
       },
       busted: () => this.bustFlag,
     };

@@ -38,6 +38,24 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
+// Audio requests: TTS fetches and Web Speech calls. Nothing may play unless the player asks.
+let ttsCalls = 0;
+page.on('request', (r) => {
+  if (r.url().includes('/api/tts')) ttsCalls++;
+});
+await page.evaluateOnNewDocument(() => {
+  window.__speakCalls = 0;
+  const wrap = () => {
+    if (typeof speechSynthesis === 'undefined') return;
+    const orig = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = (u) => {
+      window.__speakCalls++;
+      return orig(u);
+    };
+  };
+  window.addEventListener('DOMContentLoaded', () => setTimeout(wrap, 0));
+});
+const audioCalls = async () => ttsCalls + (await ev(() => window.__speakCalls || 0));
 const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) }).catch(() => undefined);
 
 async function until(fn, ms, what, ...args) {
@@ -200,6 +218,176 @@ try {
   });
   ok(!held.during, 'notices wait while a word card is open');
   ok(held.after, 'the held notice shows once the card closes');
+
+  // ---- (b) opt-in word cards from the world: hold Q looks, tap Q opens, opening teaches, no auto-play
+  await until(() => window.__learn?.size?.() > 500, 90000, 'the static index');
+  const at = await ev(() => {
+    window.__learn.only('shop');
+    return window.__learn.nearest('shop', 2);
+  });
+  if (at) {
+    await ev((a) => window.__learn.place(a.x + a.nx * 4.2 + a.nz * 0.8, a.z + a.nz * 4.2 - a.nx * 0.8, a.x, a.z), at);
+    await sleep(2600);
+    const a0 = await audioCalls();
+    await page.keyboard.down('KeyQ');
+    await sleep(1500);
+    const look = await ev(() => {
+      const el = document.getElementById('learn-tag');
+      return el ? { hz: el.dataset.hanzi, text: el.innerText } : null;
+    });
+    await shot('look-label');
+    ok(look && look.hz && !look.text.includes(look.hz), `hold Q: a quiet label names the kind of thing, not the word (${look?.text})`);
+    await page.keyboard.up('KeyQ');
+    await sleep(300);
+    const before = await ev(() => window.__phrasebook?.count?.() ?? window.__learn.count());
+    await page.keyboard.press('KeyQ');
+    await sleep(800);
+    const wc = await ev(() => {
+      const el = document.getElementById('word-card');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const [ax, ay] = (el.dataset.anchorXy || '0,0').split(',').map(Number);
+      const card = window.__learn.card();
+      return { hz: el.dataset.hanzi, dx: Math.abs(r.left + r.width / 2 - ax), above: r.bottom <= ay + 4, count: window.__learn.count(), card, taught: Boolean(card && card.ids.length && card.ids.every((id) => window.__phrasebook.word(id))) };
+    });
+    await shot('world-wordcard');
+    ok(wc && wc.card && wc.hz === wc.card.hz, `tap Q opens the word card for the thing (${wc?.hz})`);
+    ok(wc && wc.above, 'the card sits above its anchor');
+    ok(wc && wc.taught, `opening the card teaches its words (${wc?.card?.ids?.join(', ')}; ${before} -> ${wc?.count})`);
+    ok((await audioCalls()) === a0, 'no audio on look or on opening the card');
+    await page.keyboard.press('Space');
+    await sleep(600);
+    ok((await audioCalls()) > a0, 'Space on the card asks for the word (opt-in audio)');
+    await page.keyboard.press('KeyQ');
+    await sleep(300);
+    ok(!(await ev(() => window.__learn.card())), 'Q closes it');
+    await ev(() => window.__learn.only(null));
+  } else ok(false, 'no shop sign near the start');
+
+  // ---- nothing learnable docks on the left: only the minimap lives there
+  const leftOnes = await ev(() => {
+    const ids = ['learn-tag', 'word-card', 'review-card', 'lesson-card', 'opening-card', 'lesson-sheet', 'radio-sub', 'overheard-sub', 'teacher-toast', 'quick-check', 'hud-notify', 'hud-objective', 'zb-subtitle', 'controls-hint', 'boot-hint'];
+    return ids.filter((id) => {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.right < 260;
+    });
+  });
+  ok(leftOnes.length === 0, `no learning surface docked on the left (${leftOnes.join(', ') || 'none'})`);
+
+  // ---- (d) journal on J: three goals, streets, words due; Esc closes
+  await page.keyboard.press('KeyJ');
+  await sleep(700);
+  const jr = await ev(() => {
+    const el = document.getElementById('journal');
+    return el ? { goals: el.querySelectorAll('[data-goal]').length, streets: document.getElementById('journal-streets')?.children.length ?? 0, busy: window.__ui.learnUi.busy() } : null;
+  });
+  await shot('journal');
+  ok(jr && jr.goals === 3, `J opens the journal with three goals (${jr?.goals})`);
+  ok(jr && jr.streets > 0, `the journal lists street progress (${jr?.streets})`);
+  ok(jr && jr.busy, 'the journal claims the screen (notices wait)');
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  ok(!(await ev(() => document.getElementById('journal'))), 'Esc closes the journal');
+
+  // ---- (d) recycling: using a due word counts as a review; using it early does not jump its box
+  const rec = await ev(() => {
+    const id = Object.keys(window.__phrasebook.all()).find((k) => window.__LEX[k] && window.__LEX[k].hz.length >= 2);
+    return id ? { id } : null;
+  });
+  if (rec) {
+    const r2 = await ev((id) => {
+      const pb = window.__phrasebook;
+      const w = pb.word(id);
+      const box0 = w.box;
+      const hz = window.__LEX[id].hz;
+      w.due = Date.now() + 3600e3;
+      const goalsBefore = window.__goals.list().find((g) => g.kind === 'use')?.have ?? null;
+      pb.used(hz ?? '', true);
+      const early = pb.word(id).box;
+      pb.word(id).due = Date.now() - 1000;
+      pb.used(hz ?? '', true);
+      return { hz, box0, early, after: pb.word(id).box, goalsBefore };
+    }, rec.id);
+    ok(r2.hz && r2.early === r2.box0 && r2.after === r2.box0 + 1, `a used word is reviewed only when due (box ${r2.box0} -> early ${r2.early} -> due ${r2.after})`);
+  } else ok(false, 'no taught word to recycle');
+
+  // ---- (c) the teacher on Z: desk and board appear, she walks over, a 2-3 item class, then she leaves
+  await ev(() => {
+    window.__learn.close?.();
+    window.__class.resetIntro();
+  });
+  await sleep(500);
+  const a1 = await audioCalls();
+  await page.keyboard.press('KeyZ');
+  await sleep(1800);
+  await shot('class-arrive');
+  const cs0 = await ev(() => ({ st: window.__class.state(), props: window.__class.props() }));
+  ok(cs0.st.phase === 'arriving' || cs0.st.phase === 'class', `Z summons a class (${cs0.st.phase}, ${cs0.st.cls})`);
+  ok(cs0.props && cs0.props.desk && cs0.props.board, 'a desk and a whiteboard appear');
+  ok(cs0.props && cs0.props.clear, 'the desk and board stand on open ground (no traffic lane, no wall)');
+  ok(cs0.st.items.length >= 1 && cs0.st.items.length <= 3, `the class has 1-3 items (${cs0.st.items.join(', ')})`);
+  await until(() => window.__class.state().phase === 'class', 20000, 'her to arrive');
+  await sleep(600);
+  const intro = await ev(() => document.getElementById('zb-subtitle')?.innerText ?? '');
+  await shot('class-intro');
+  ok(/I'm your teacher/.test(intro), `first class opens with her one-time intro (${intro.slice(0, 50)})`);
+  const tgap = await ev(() => {
+    const z = window.__zb;
+    const i = z.learnPersonIndex('npc-teacher-ng');
+    const p = z.learnPersonPos(i);
+    const pl = z.learnWorld().player;
+    return Math.hypot(p.x - pl.x, p.z - pl.z);
+  });
+  ok(tgap > 0.9, `she stands clear of the player (${tgap.toFixed(2)} m)`);
+  // Z again during the class: a dry aside, nothing restarts
+  await page.keyboard.press('KeyZ');
+  await sleep(300);
+  const asideTxt = await ev(() => document.getElementById('class-aside')?.innerText ?? '');
+  ok(/Already here/.test(asideTxt), `Z during a class gets her aside, not a restart (${asideTxt})`);
+  const lines = new Set();
+  let sawBoard = false;
+  let sawCheck = false;
+  let sawLeave = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 60000) {
+    const st = await ev(() => ({ ui: window.__ui.state(), cls: window.__class.state() }));
+    if (st.cls.phase === 'idle') break;
+    if (st.ui.sub) lines.add(st.ui.sub.hz);
+    if (st.cls.phase === 'leaving' && !sawLeave) {
+      sawLeave = true;
+      await shot('class-leave');
+    }
+    if (st.ui.card && !sawBoard) {
+      sawBoard = true;
+      await shot('class-board');
+    }
+    if (st.ui.choice) {
+      if (!sawCheck) await shot('class-check');
+      sawCheck = true;
+      await page.keyboard.press('Digit1');
+    } else if (st.ui.card || st.ui.sub) await page.keyboard.press('Enter');
+    await sleep(400);
+  }
+  ok(sawBoard, 'each item is taught on a word card at the board');
+  ok(sawCheck, 'each item is checked once');
+  ok([...lines].some((l) => l.includes('上课')) && [...lines].some((l) => l.includes('下课')), `she opens with 上课！ and closes with 下课！ (${[...lines].filter((l) => /课/.test(l)).join(' ')})`);
+  await until(() => window.__class.state().phase === 'idle', 15000, 'the class to end');
+  ok(!(await ev(() => window.__class.props())), 'the set folds away after class');
+  await shot('class-after');
+  ok((await audioCalls()) === a1, 'no audio during the class unless asked');
+
+  // ---- meeting spots: the story never starts with someone standing inside the player
+  for (const n of [1, 4]) {
+    await ev((k) => window.__prog.story(k), n);
+    await sleep(2500);
+    const gap = await ev(() => window.__prog.gap());
+    await shot(`story${n}-start`);
+    ok(gap > 0.9, `chapter ${n} starts with room around the player (nearest person ${gap?.toFixed(2)} m)`);
+    await ev(() => window.__prog.missions.quit());
+    await sleep(800);
+  }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 } catch (e) {

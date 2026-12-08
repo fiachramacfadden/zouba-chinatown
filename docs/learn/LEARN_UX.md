@@ -406,6 +406,71 @@ hear('你好', 'nǐ hǎo');   // the only audio entry point; call it from a key 
 - The controls hint and boot hint moved to bottom centre.
 - Kept ids: `hud-objective`, `hud-notify`, `hud-banner`, `hud-head-prompt`, `context-bubble`, `vehicle-prompt`, `karaoke-lyrics`.
 
+### 9.2 What landed in (b), (c) and (d)
+
+**(b) Hints and opt-in word cards** (`components/learn/LearnLayer.tsx`):
+- **Notice.** Up to three amber glyphs mark new things within 12 m (`hint.mark`, ids `lh-*`). There are none while driving, while a card is open, or while a look label is up. A glyph shows no words.
+- **Look** (hold Q). A quiet label names the kind of thing ("Shop", "Bus stop"); for a word you already know, it gives the English so you recall the Chinese yourself. The id is still `#learn-tag[data-hanzi]` for tests.
+- **Engage** (tap Q). One `wordCard` above the thing. Opening it is what teaches (`phrasebook.markSeen`); walking past or dwelling teaches nothing.
+  - Space: hear it. T: say it (optional). K: later. M: more (characters, example, notes). Esc or Q: close.
+- **Removed:** the right-docked inspect card, dwell-teaching, the left-side review nudge, and every auto-play.
+- **Review and the "learn this first" card** are centred token cards. They have no tone colours, and they claim the arbiter.
+- **Audio** (`services/geminiClient.ts`):
+  - `playMandarinPronunciation` now plays only inside an explicit `listen()` call, which also respects Settings → audio off. `hear()` in `ui/learnUi.ts` wraps it.
+  - Card openings, advancing lines, answers, runner `host.play`, quick checks, overheard and radio subtitles, direction calls and shouts are all silent now.
+  - The "Hear it" buttons and the L, R and Space keys still play.
+- **Tone colours** appear only inside an explicitly opened tone lesson (a focus card about tones, wrapped in `ToneScope`), and then as muted tints. Everywhere else: white hanzi, amber pinyin, muted English. Mastery dots use one amber ramp. Mission briefings no longer list words up front.
+- **Left side is the minimap only:**
+  - The opening card, task sheet, radio and overheard subtitles, and the legacy hawker menu moved (top-centre, right under the clock, or bottom-centre).
+  - `ContextBubble` and `VehiclePrompt` hide while a card, choice or panel is up.
+
+**(d) Pacing, recycling, journal, clearance:**
+- `scripts/pacing-audit.ts` (`npx tsx scripts/pacing-audit.ts [--strict|--json]`) counts NEW items per moment, walking lesson steps, lessons, side missions and 红乐 chapters in play order, plus the share of known words in lesson lines.
+  - Budget: at most 3 new items per moment, and lines at least 90% known.
+  - First run: 12 of 112 moments over budget. All six 红乐 chapters are over (workstream e), along with four side missions, one lesson step and one lesson.
+- **Recycling.** `phrasebook.used(text, ok)` runs on every answer in missions, orders, lessons and quizzes.
+  - A due word counts as a review, and a miss always counts.
+  - A correct use before the word is due is only an encounter, so Leitner boxes don't jump early.
+- **Streets** (`learn/areas.ts`). Every static learnable belongs to the real street it stands on (`nearestStreet` over the OSM roads). Progress is the share of that street's words taught.
+- **Goals** (`learn/goals.ts`):
+  - Three at a time, from: look closer at 3 things, review 5, take a class, use 4 words in conversation, say a word.
+  - Each has a cash reward and a quiet notice when done.
+  - Counters: `goals.bump(kind)`; the phrasebook fires `use`.
+- **Journal on J** (`components/learn/Journal.tsx`). It shows goals, the street you're on, street progress, words learned and due, and recent words; Enter reviews. It claims the arbiter.
+- **Meeting-spot clearance** (`game/approach.ts`):
+  - Story jumps place the player 1.6 m in front of the NPC they meet, facing them, and step aside if someone else stands there.
+  - `__prog.tpFront(id)` does the same for tests, and `__prog.gap()` returns the distance to the nearest person.
+  - `ui_check` asserts more than 0.9 m at the start of chapters 1 and 4.
+
+**(c) The teacher on Z** (`components/lessons/ClassLayer.tsx`, `lessons/classes.ts`, `game/props/schoolDesk.ts`):
+- **Z on foot** stages a class:
+  - **Where.** The set goes on open ground: the player's spot, or the nearest one (up to 22 m) where the player, desk, board, her place and the camera are all off the road and clear of walls.
+    - If the player has to move, the screen dips to black for a quarter of a second, as in a cutscene.
+    - If there is no space at all, she says so.
+  - **Traffic** holds within 16 m until the class ends.
+  - **The props.** A Singapore combo school desk with "小明 was here" carved in the laminate and a crumpled spelling test (4/10, 加油!) on it. A mobile whiteboard, facing the player, headed with a big red 上课！, the class's words below, and marker doodles (a stick-figure car, a durian, a frowning face).
+  - **The camera.** A staged shot from behind the player's right shoulder, with the board in the middle, the desk lower left and the teacher on the right. It eases in and blends back to the normal camera when the class ends.
+- **Her arrival.** 黄老师 walks over and taps the board (it rocks on its stand): "上课！"
+  - The first class adds her one-time line: "Hi, I'm your teacher. I'll come to you from time to time. Press Z whenever you want a class."
+- **A class** is 2 or 3 items from her 15 lessons in course order (`CLASSES`: 43 classes, split evenly per lesson). Each item gets her subtitle line, then the board writes it, then a word card beside the board.
+  - The first two classes also teach her classroom words 上课 and 下课, inside the same 3-item budget; anything cut waits for the next class.
+- **Checks:** one per item, rotating between meaning, which and listen (listen only when audio is on).
+  - A miss gets a sigh first: "Aiyo…", and a longer one the second time.
+- **Wrap-up:** "下课！", then a verdict: "Full marks. Don't get proud ah." / "Not bad. Can go." / "Go home and revise, OK? Can go." She walks off; the set folds away.
+- **Her personality:** a Singapore secondary-school teacher, deadpan and stern but warm. The jokes are about situations, never people. All her lines are short and none of them block:
+  - Z in a car: "Park first. Safety."
+  - Z during a class: "Already here, you know. Eyes on the board."
+  - Another class within 90 s: "Again? Wah, so hardworking."
+  - Leaving early: "Leaving already? Never mind. Next time."
+  - Course finished: "You finished my whole course. Wah."
+- **Controls:** Enter skips her lines; Esc leaves. Pop-ins come at most every 9 minutes (Settings → teacher pop-ins).
+- **Board text** is drawn on a canvas on the front-facing plane only, so it never reads mirrored. The props are procedural (CREDITS.md).
+- **Engine hooks** (additive; people, scene, traffic and a camera post-step only):
+  - **People and scene:** `learnWalkPerson` (one walk per person; a newer walk or placement cancels it), `learnPlacePerson`, `learnScene`, `learnPersonYaw`.
+  - **Placement:** `learnSpotClear` and `learnPlacePlayer` (the same player fields the learn debug hooks use).
+  - **Traffic:** `learnHoldTraffic`, one condition in the traffic speed loop.
+  - **Camera:** `learnShot`, which eases the camera toward a staged pose after the rig has run and hands back with the rig's own `beginBlend`. The rig's camera and movement code is unchanged.
+
 ---
 
 ## 10. Questions for the owner
