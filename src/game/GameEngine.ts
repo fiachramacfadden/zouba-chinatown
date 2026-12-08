@@ -3907,6 +3907,19 @@ export class GameEngine {
     this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.004));
   };
 
+  /**
+   * Touch look: turn the camera by a finger drag of (dx, dy) CSS pixels (same sense and limits as a mouse
+   * drag, a little quicker since a thumb travels less). Call it from pointermove with the movement since
+   * the last event; the camera recentres behind the player or the car about a second after the last call.
+   */
+  public cameraLookBy(dx: number, dy: number) {
+    if (this.cameraMode !== 'third-person') return;
+    this.camYawOffset -= dx * 0.0075;
+    this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.005));
+    this.lastCamMouseAt = performance.now();
+    this.lastInputAt = this.lastCamMouseAt;
+  }
+
   private handleMouseUp = () => {
     this.isDraggingCam = false;
   };
