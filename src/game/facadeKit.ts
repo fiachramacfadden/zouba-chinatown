@@ -199,6 +199,28 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
   return mat;
 }
 
+/**
+ * For materials that used a constant emissive as fake daylight bounce (shopfronts, signboards, goods):
+ * by day the same amount becomes indirect light, which the world AO (worldAO.ts) takes away in a
+ * five-foot way's shade; after dark the emissive glow is kept as it was.
+ */
+export function dayBounce<T extends THREE.MeshStandardMaterial>(mat: T): T {
+  const k = mat.emissiveIntensity;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.fkNight = FACADE_NIGHT;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float fkNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= fkNight;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * ${k.toFixed(3)} * (1.0 - fkNight);`);
+  };
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `${prevKey()}|db${k}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
 /** Clay roof tiles (Poly Haven clay_roof_tiles_02, CC0): uv in metres. */
 export function clayRoofMaterial(): THREE.MeshStandardMaterial {
   const map = pbr('clay_roof_diff', true);

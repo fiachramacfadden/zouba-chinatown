@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
-import { clayRoofMaterial, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
+import { clayRoofMaterial, dayBounce, FACADE_NIGHT, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { claimShopfront } from '../interiors/registry';
@@ -51,6 +51,9 @@ const FLOOR_Y = 0.14; // walkway floor (footpath is 0.12)
  * St, out to New Bridge Rd), in local metres. Club St, Ann Siang, Boon Tat St and Keong Saik keep their
  * surveyed restaurant awnings.
  */
+/** Five-foot-way ceiling tubes and open shop lights (world x, z, height, power): their night spill (worldAO.ts). */
+export const ffwLights: { x: number; z: number; h: number; power: number }[] = [];
+
 function inChinatownCore(x: number, z: number) {
   return x > -135 && x < 25 && z > -5 && z < 215;
 }
@@ -541,6 +544,7 @@ export async function buildShophouseLayer(
    * loading screen, network callbacks and the tile traversal get the main thread in between. */
   pause?: (frac: number) => Promise<void>
 ): Promise<ShophouseLayerResult> {
+  ffwLights.length = 0;
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -1944,6 +1948,7 @@ export async function buildShophouseLayer(
       const [lx, lz] = P((a + b) / 2, D + 0.4);
       tubeB.setColor('#ffffff');
       tubeB.box(lx, yT - 0.06, lz, Math.min(1.2, OW * 0.6), 0.05, 0.05, e.rx, e.rz);
+      ffwLights.push({ x: lx, z: lz, h: yT, power: 0.9 });
     } else {
       // glazed shopfront: kick plate, glass, mullions, door rails
       const alu = hash(useed * 5.5) < 0.55;
@@ -1976,6 +1981,7 @@ export async function buildShophouseLayer(
     propB.box(lx, CEIL - 0.07, lz, 1.24, 0.12, 0.05, e.rx, e.rz);
     tubeB.setColor('#ffffff');
     tubeB.box(lx, CEIL - 0.1, lz, 1.18, 0.05, 0.03, e.rx, e.rz);
+    ffwLights.push({ x: lx, z: lz, h: CEIL, power: 0.55 + 0.5 * hash(useed * 3.9) });
     // surface conduit running along the ceiling edge and down beside the door
     propB.setColor('#c9c6bd');
     const [cx2, cz2] = P(s0 + w / 2, D - 0.05);
@@ -2287,12 +2293,12 @@ export async function buildShophouseLayer(
     }
   };
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
-  add(shopB, std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 }), false, false, 'shopfronts');
-  add(signB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 }), false, false, 'signs');
+  add(shopB, dayBounce(std({ map: atl.shopfront, emissiveMap: atl.shopfront, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.6 })), false, false, 'shopfronts');
+  add(signB, dayBounce(std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.5 })), false, false, 'signs');
   add(signLitB, std({ map: atl.signs, emissiveMap: atl.signs, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55, roughness: 0.4 }), false, false, 'signs-lit');
-  add(bladeB, std({ map: atl.blades, emissiveMap: atl.blades, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22, roughness: 0.5 }), false, false, 'signs-blade');
+  add(bladeB, dayBounce(std({ map: atl.blades, emissiveMap: atl.blades, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22, roughness: 0.5 })), false, false, 'signs-blade');
   add(upperB, plasterize(std({ map: atl.upper, vertexColors: true }), { detail: 0.6, base: 0 }), true, true, 'upper');
-  add(goodsB, std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 }), false, false, 'goods');
+  add(goodsB, dayBounce(std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 })), false, false, 'goods');
   floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 240); // casts shadows

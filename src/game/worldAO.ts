@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GI_FRAG, GI_PARS, giParams, giUniforms } from './giVolume';
 
 /**
  * World ambient occlusion: sky visibility baked from a top-down height field of the static city.
@@ -44,7 +45,7 @@ waoTexture.minFilter = THREE.LinearFilter;
 waoTexture.magFilter = THREE.LinearFilter;
 waoTexture.wrapS = waoTexture.wrapT = THREE.ClampToEdgeWrapping;
 /** x: strength (0 = off, until the bake is done), y: warm bounce, z: bounce floor (light that reaches covered spots), w: unused. */
-export const waoParams = new SharedVec4(0, 0.5, 0.3, 0);
+export const waoParams = new SharedVec4(0, 0.5, 0.18, 0);
 
 /** Night light field: street lamp pools (and other night spill) seen from above, RGB irradiance / NIGHT_SCALE. */
 export const nightTexture = new SharedFBTexture(4, 4);
@@ -53,6 +54,7 @@ nightTexture.minFilter = THREE.LinearFilter;
 nightTexture.magFilter = THREE.LinearFilter;
 nightTexture.wrapS = nightTexture.wrapT = THREE.ClampToEdgeWrapping;
 /** x: night light strength (0 by day), y: how far up walls the pools reach (m), z, w: unused. */
+export { giParams };
 export const nightParams = new SharedVec4(0, 7, 0, 0);
 const NIGHT_SCALE = 4;
 
@@ -67,7 +69,7 @@ uniform vec4 zbNightP;
 
 const FRAG = /* glsl */ `
 #if defined( STANDARD )
-if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 ) {
+if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
   mat3 zbIv = transpose( mat3( viewMatrix ) );
   vec3 zbN = normalize( zbIv * nonPerturbedNormal );
   vec3 zbP = cameraPosition + zbIv * ( - vViewPosition );
@@ -80,32 +82,39 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 ) {
     // Under something: a five-foot way, an arcade, an eave. Light comes in sideways from the street:
     // brighter near the open edge (local roof well above its 3 m surroundings), darker deep inside.
     float zbCov = smoothstep( 0.35, 1.4, zbH.r - zbY );
+    float zbV = 1.0;
+    vec3 zbTint = vec3( 1.0 );
     if ( zbWaoP.x > 0.0 ) {
       float zbEdge = clamp( ( zbH.r - zbH.g ) / max( zbH.r - zbY, 0.6 ), 0.0, 1.0 );
-      float zbVc = mix( 0.12, 0.42, zbEdge );
+      float zbVc = mix( 0.08, 0.35, zbEdge );
       // Open air: the horizon raised by the buildings around at three radii (sine of its elevation).
       vec3 zbE = max( zbH.gba - vec3( zbY ), vec3( 0.0 ) );
       vec3 zbR = vec3( 3.0, 9.0, 24.0 );
       vec3 zbS = zbE / sqrt( zbE * zbE + zbR * zbR );
       float zbSm = max( zbS.x * 0.7, max( zbS.y, zbS.z * 0.9 ) );
       float zbVo = 1.0 - zbSm * zbSm;
-      float zbV = mix( zbVo, zbVc, zbCov );
+      zbV = mix( zbVo, zbVc, zbCov );
       // What the sky no longer gives, sunlit street and walls partly give back (one warm bounce).
       zbV = mix( zbV, 1.0, ( 1.0 - zbV ) * zbWaoP.z );
       zbV = mix( 1.0, zbV, zbWaoP.x );
-      vec3 zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
-      reflectedLight.indirectDiffuse *= zbV * zbTint;
-      reflectedLight.indirectSpecular *= zbV * zbV;
+      zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
     }
+    // Baked path-traced irradiance (giVolume.ts) where a volume covers this point; the estimate elsewhere.
+    ${GI_FRAG}
+    reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse * zbV * zbTint, zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z, zbGiW );
+    reflectedLight.indirectSpecular *= zbV * zbV;
     if ( zbNightP.x > 0.0 ) {
       // Lamp pools: strongest on the ground, fading up walls and people, absent under the five-foot way
       // ceilings and on anything facing down.
-      vec3 zbL = texture2D( zbNight, ( zbP.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).rgb * ${NIGHT_SCALE.toFixed(1)};
+      vec4 zbNL = texture2D( zbNight, ( zbP.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ) * ${NIGHT_SCALE.toFixed(1)};
       float zbUp = clamp( 0.5 + 0.5 * zbN.y, 0.0, 1.0 );
       float zbFade = clamp( 1.0 - zbP.y / zbNightP.y, 0.0, 1.0 ) * zbUp * ( 1.0 - 0.85 * zbCov );
-      reflectedLight.indirectDiffuse += zbL * zbFade * zbNightP.x * material.diffuseColor;
+      // five-foot-way tubes and shop lights: low and close, so they light under the arcade as well
+      vec3 zbLow = vec3( 1.0, 0.93, 0.8 ) * zbNL.a * clamp( 1.0 - zbP.y / 4.2, 0.0, 1.0 ) * zbUp;
+      vec3 zbL = zbNL.rgb * zbFade + zbLow;
+      reflectedLight.indirectDiffuse += zbL * zbNightP.x * material.diffuseColor;
       // a soft sheen of the lamp on smoother surfaces (wet-looking asphalt, car paint, tiles)
-      reflectedLight.indirectSpecular += zbL * zbFade * zbNightP.x * 0.35 * ( 1.0 - material.roughness ) * zbUp;
+      reflectedLight.indirectSpecular += zbL * zbNightP.x * 0.35 * ( 1.0 - material.roughness ) * zbUp;
     }
   }
 }
@@ -117,7 +126,7 @@ let patched = false;
 export function installWorldAO() {
   if (patched) return;
   patched = true;
-  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS;
+  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
   THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG;
   for (const id of ['standard', 'physical'] as const) {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
@@ -125,6 +134,7 @@ export function installWorldAO() {
     u.zbWaoP = { value: waoParams };
     u.zbNight = { value: nightTexture };
     u.zbNightP = { value: nightParams };
+    giUniforms(u);
   }
 }
 installWorldAO();
@@ -287,11 +297,13 @@ export interface NightLight {
   color: THREE.Color;
   /** irradiance on the ground straight below, before NIGHT_SCALE */
   power: number;
+  /** A low source (five-foot-way tube, shop light): drawn into alpha, tighter, and it lights under cover too. */
+  low?: boolean;
 }
 
 /**
- * Draw every night light's pool into the night field (additive, from above). A pool follows the
- * ground irradiance of a lamp at height h, (h^2 / (r^2 + h^2))^1.25, out to 2.6 h.
+ * Draw every night light's pool into the night field (additive, from above). A pool follows a
+ * street lamp's cut-off optic at height h, (h^2 / (r^2 + h^2))^2.2, out to 2.6 h.
  */
 export function bakeNightLights(renderer: THREE.WebGLRenderer, lights: NightLight[], size: number) {
   const t0 = performance.now();
@@ -304,36 +316,50 @@ export function bakeNightLights(renderer: THREE.WebGLRenderer, lights: NightLigh
   const col = new Float32Array(n * 3);
   lights.forEach((l, i) => {
     inst.set([l.x, l.z, l.h, l.power], i * 4);
-    col.set([l.color.r, l.color.g, l.color.b], i * 3);
+    if (l.low) col.set([-1, 0, 0], i * 3);
+    else col.set([l.color.r, l.color.g, l.color.b], i * 3);
   });
   geo.setAttribute('aL', new THREE.InstancedBufferAttribute(inst, 4));
   geo.setAttribute('aC', new THREE.InstancedBufferAttribute(col, 3));
   geo.instanceCount = n;
   const mat = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneFactor,
     depthTest: false,
     depthWrite: false,
     transparent: true,
     vertexShader: /* glsl */ `
       precision highp float;
       in vec3 position; in vec4 aL; in vec3 aC;
-      out vec2 vR; out vec3 vC; out float vH;
+      out vec2 vR; out vec3 vC; out float vH; out float vLow;
       void main() {
-        float R = aL.z * 2.6;
+        vLow = aC.r < 0.0 ? 1.0 : 0.0;
+        float R = aL.z * mix(2.6, 1.7, vLow);
         vec2 w = aL.xy + position.xy * R;
-        vR = position.xy * R; vC = aC * aL.w / ${NIGHT_SCALE.toFixed(1)}; vH = aL.z;
+        vR = position.xy * R; vC = max(aC, 0.0) * aL.w / ${NIGHT_SCALE.toFixed(1)}; vH = aL.z;
+        if (vLow > 0.5) vC = vec3(aL.w / ${NIGHT_SCALE.toFixed(1)});
         vec2 uv = (w - vec2(${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)})) / ${BOX_SIZE.toFixed(1)};
         gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       precision highp float;
-      in vec2 vR; in vec3 vC; in float vH;
+      in vec2 vR; in vec3 vC; in float vH; in float vLow;
       out vec4 o;
       void main() {
         float r2 = dot(vR, vR), h2 = vH * vH;
-        float e = pow(h2 / (r2 + h2), 1.25) * (1.0 - smoothstep(0.6, 1.0, sqrt(r2) / (vH * 2.6)));
-        o = vec4(vC * e, 1.0);
+        if (vLow > 0.5) {
+          // bare tube a few metres up: a Lambert-ish pool fading out by 1.7 h
+          float e = pow(h2 / (r2 + h2), 1.5) * (1.0 - smoothstep(0.4, 1.0, sqrt(r2) / (vH * 1.7)));
+          o = vec4(0.0, 0.0, 0.0, vC.r * e);
+        } else {
+          float e = pow(h2 / (r2 + h2), 2.2) * (1.0 - smoothstep(0.5, 1.0, sqrt(r2) / (vH * 2.6)));
+          o = vec4(vC * e, 0.0);
+        }
       }`,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -344,7 +370,7 @@ export function bakeNightLights(renderer: THREE.WebGLRenderer, lights: NightLigh
   const prevClear = renderer.getClearColor(new THREE.Color());
   const prevAlpha = renderer.getClearAlpha();
   renderer.setRenderTarget(rt);
-  renderer.setClearColor(0x000000, 1);
+  renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(mesh, cam);
   if (nightTexture.image.width !== N) {

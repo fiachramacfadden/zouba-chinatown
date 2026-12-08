@@ -8,7 +8,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
+import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { lampLights } from './ltaFurniture';
+import { ffwLights } from './shophouses';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -2129,29 +2131,76 @@ export class GameEngine {
    * Bake the static city's sky visibility (worldAO.ts): five-foot ways, arcades and eaves in deep
    * shade, narrow streets darker low down. Everything that moves or streams is left out.
    */
+  /** What the baked lighting leaves out: everything that moves or streams, and the sky. */
+  private waoExclude(o: THREE.Object3D) {
+    if (o === this.playerRoot || o === this.skyDome.mesh || (this.tiles && o === this.tiles.group)) return true;
+    for (const inst of this.spots) if (inst.vehicleState && inst.vehicleState.group === o) return true;
+    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker)/i.test(o.name);
+  }
+
   private bakeWorldAO() {
     try {
-      const dyn = new Set<THREE.Object3D>([this.playerRoot]);
-      if (this.tiles) dyn.add(this.tiles.group);
-      for (const inst of this.spots) if (inst.vehicleState) dyn.add(inst.vehicleState.group);
       const low = this.quality?.tier === 'low';
       const ms = bakeWorldAO(this.renderer, this.scene, {
         size: low ? 1024 : 2048,
-        exclude: (o) =>
-          dyn.has(o) ||
-          o === this.skyDome.mesh ||
-          /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker)/i.test(o.name),
+        exclude: (o) => this.waoExclude(o),
       });
       waoParams.x = (window as any).__waoAmt ?? 1;
       const warm = new THREE.Color('#ffc58a'), led = new THREE.Color('#ffe6c4');
-      const nms = bakeNightLights(this.renderer, lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 1.1 : 1.4 })), low ? 1024 : 2048);
+      const nms = bakeNightLights(
+        this.renderer,
+        [
+          ...lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 0.75 : 0.95 })),
+          ...ffwLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: led, power: l.power, low: true })),
+        ],
+        low ? 1024 : 2048
+      );
       (window as any).__nightMs = nms;
       (window as any).__nightP = nightParams;
+      (window as any).__giP = giParams;
+      if (!this.giStarted) {
+        this.giStarted = true;
+        if (/[?&]bakegi/.test(location.search)) {
+          // Offline bake (dev): wait for the late landmarks, then trace each box (puppeteer collects the PNGs).
+          window.setTimeout(() => void this.bakeGiVolumes(), 14000);
+        } else if (!/[?&]nogi/.test(location.search)) {
+          void loadGiVolumes(this.renderer, low).then((n) => ((window as any).__giLoaded = n));
+        }
+      }
       (window as any).__waoMs = ms;
       (window as any).__waoP = waoParams; // live tuning from the console: x strength, y warm bounce, z bounce floor
     } catch (err) {
       console.warn('world AO bake skipped', err);
     }
+  }
+
+  private giStarted = false;
+  /** ?bakegi: path-trace the irradiance volumes (giBake.ts); results land on window.__giBake. */
+  private async bakeGiVolumes() {
+    const { bakeGI } = await import('./giBake');
+    const out: Record<string, unknown> = {};
+    const log = (s: string) => console.log('[gibake] ' + s);
+    for (const b of GI_BOXES) {
+      if ((window as any).__giOnly && (window as any).__giOnly !== b.name) continue;
+      try {
+        out[b.name] = await bakeGI(
+          {
+            renderer: this.renderer,
+            scene: this.scene,
+            sun: this.sunLight,
+            hemi: this.hemiLight,
+            envIntensity: DAY_ENV,
+            exclude: (o) => this.waoExclude(o),
+            log,
+          },
+          b
+        );
+      } catch (err) {
+        log(`${b.name} failed: ${String(err)}`);
+        out[b.name] = { error: String(err) };
+      }
+    }
+    (window as any).__giBake = out;
   }
 
   /** Programs compiled: frames may be drawn (still under the title's curtain). */
@@ -3849,6 +3898,7 @@ export class GameEngine {
       this.sunLight.intensity = 0.45;
       this.city.lanternMaterial.emissiveIntensity = 2.4;
       nightParams.x = 1;
+      setGiDay(false);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
@@ -3868,6 +3918,7 @@ export class GameEngine {
       this.sunLight.intensity = DAY_SUN;
       this.city.lanternMaterial.emissiveIntensity = 0.88;
       nightParams.x = 0;
+      setGiDay(true);
       for (const nl of this.city.nightLights) nl.intensity = 20;
       setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;
