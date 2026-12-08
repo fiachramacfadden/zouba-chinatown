@@ -11,6 +11,8 @@
 export const BUDGET = {
   /** the translation under one spoken line */
   bubble: 12,
+  /** a line of dialogue spoken in English (a subtitle with no hanzi above it) */
+  sub: 16,
   /** a hint, a task, the prompt of a question */
   note: 10,
   /** a mission or lesson briefing: one short line */
@@ -27,6 +29,7 @@ export type BudgetKind = keyof typeof BUDGET;
 /** Which elements count as which surface. A `data-words="kind"` attribute does the same by hand. */
 const SELECTORS: Record<BudgetKind, string> = {
   bubble: '.zb-bubble-en, .ls-line-en, .zb-sub-en, [data-words="bubble"]',
+  sub: '.zb-sub-plain, [data-words="sub"]',
   note: '.zb-note, [data-words="note"]',
   brief: '[data-words="brief"]',
   toast: '.zb-toast, [data-words="toast"]',
