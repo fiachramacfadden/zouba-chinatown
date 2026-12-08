@@ -206,7 +206,7 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
   const skyData = processDayHdr(img.data, img.width, img.height);
   const skyTex = new THREE.DataTexture(skyData, img.width, img.height, THREE.RGBAFormat, THREE.FloatType);
   skyTex.wrapS = THREE.RepeatWrapping;
-  skyTex.minFilter = skyTex.magFilter = THREE.LinearFilter;
+  skyTex.minFilter = skyTex.magFilter = THREE.NearestFilter; // float textures need not be filterable
   skyTex.needsUpdate = true;
   const sh = skyIrradianceSH(skyData, img.width, img.height, host.hemi.color, host.hemi.groundColor, host.hemi.intensity, host.envIntensity);
 
@@ -215,8 +215,9 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
   const mrt = new THREE.WebGLRenderTarget(W, H, { count: 4, type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const sunDir = host.sun.position.clone().sub(host.sun.target.position).normalize();
   const sunE = new THREE.Vector3(host.sun.color.r, host.sun.color.g, host.sun.color.b).multiplyScalar(host.sun.intensity);
-  const RAYS_PER_DRAW = 16;
+  log(`gi: sky E0 ${sh.e0.toArray().map((v) => v.toFixed(2))} sunE ${sunE.toArray().map((v) => v.toFixed(2))} env ${host.envIntensity} hemi ${host.hemi.intensity.toFixed(2)}`);
   const TOTAL_RAYS = 256;
+  const RAYS_PER_DRAW = 16; // per draw: Metal kills command buffers that run too long
   const mat = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     blending: THREE.CustomBlending,
@@ -334,21 +335,28 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
   renderer.clear();
   const gl = renderer.getContext();
   // one layer-strip at a time (scissored), so no single draw runs long enough to trip the GPU watchdog
+  const autoClear = renderer.autoClear;
+  renderer.autoClear = false; // render() would otherwise clear each scissored strip
+  if (!renderer.extensions.has('EXT_float_blend')) throw new Error('GI bake needs EXT_float_blend');
+  // passes of 16 rays, accumulated by additive blending, in scissored strips so no draw runs long
+  const ROWS = 64;
   for (let rb = 0; rb < TOTAL_RAYS; rb += RAYS_PER_DRAW) {
     mat.uniforms.rayBase.value = rb;
     for (let l = 0; l < ny; l++) {
-      for (let zs = 0; zs < nz; zs += 128) {
-        mrt.scissor.set(l * nx, zs, nx, Math.min(128, nz - zs));
+      for (let zs = 0; zs < nz; zs += ROWS) {
+        mrt.scissor.set(l * nx, zs, nx, Math.min(ROWS, nz - zs));
         mrt.scissorTest = true;
         renderer.setRenderTarget(mrt);
         renderer.render(quad, cam);
       }
+      gl.finish();
     }
-    gl.finish();
+    if (gl.isContextLost()) throw new Error('GI bake: WebGL context lost');
     await new Promise((r) => setTimeout(r, 0));
     log(`gi: rays ${rb + RAYS_PER_DRAW}/${TOTAL_RAYS} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
   }
   mrt.scissorTest = false;
+  renderer.autoClear = autoClear;
 
   // read back and encode
   const N = W * H;

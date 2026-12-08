@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildStreetLanterns } from './streetLanterns';
+import { addContactShadows } from './contactShadows';
 import { bootMark } from './boot';
 import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from './maxwellHall';
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
@@ -979,6 +981,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       hawkerStanding,
       maxwellTables,
     });
+    // soft contact shadows under the tables and their ring of stools (contactShadows.ts)
+    addContactShadows(mg, maxwellTables.map((t) => ({ x: t.lx, z: t.lz, r: 1.25 })), 0.88, 0.7, 'contactShadowsMaxwell');
   }
 
   // ============================================================================
@@ -1909,6 +1913,11 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           bollardY: (x, z) => ([EXIT1, EXIT2, EXIT3] as [number, number][][]).some((r) => pointInPoly(r, x, z)) ? 0.35 : null,
         });
         (window as unknown as { __ltaFurn: unknown }).__ltaFurn = { ...furn, ms: Math.round(performance.now() - t0) };
+      }
+      // Red lanterns strung across Pagoda St and Trengganu St (streetLanterns.ts)
+      {
+        const sl = buildStreetLanterns({ scene, roads: data.roads as { p: [number, number][]; n?: string }[], insideSolid: (x, z) => insideBuilding(x, z, 0) });
+        (window as unknown as { __streetLanterns: number }).__streetLanterns = sl.count;
       }
       // South Bridge Rd traffic lanes and walks onto the fitted carriageway, clear of everything now
       // standing (see refitSpinePaths)

@@ -9,6 +9,8 @@ import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
+import { lanternLights, setStreetLanternsNight } from './streetLanterns';
+import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
@@ -2135,7 +2137,7 @@ export class GameEngine {
   private waoExclude(o: THREE.Object3D) {
     if (o === this.playerRoot || o === this.skyDome.mesh || (this.tiles && o === this.tiles.group)) return true;
     for (const inst of this.spots) if (inst.vehicleState && inst.vehicleState.group === o) return true;
-    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker)/i.test(o.name);
+    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern)/i.test(o.name);
   }
 
   private bakeWorldAO() {
@@ -2146,12 +2148,14 @@ export class GameEngine {
         exclude: (o) => this.waoExclude(o),
       });
       waoParams.x = (window as any).__waoAmt ?? 1;
-      const warm = new THREE.Color('#ffc58a'), led = new THREE.Color('#ffe6c4');
+      const warm = new THREE.Color('#ffc58a'), led = new THREE.Color('#ffe6c4'), lanternRed = new THREE.Color('#ff5a2a');
       const nms = bakeNightLights(
         this.renderer,
         [
-          ...lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 0.75 : 0.95 })),
+          ...lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 0.55 : 0.7 })),
           ...ffwLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: led, power: l.power, low: true })),
+          // each street lantern: a small red-orange pool on the pavers and the facades
+          ...lanternLights.map((l) => ({ x: l.x, z: l.z, h: Math.max(2.5, l.h), color: lanternRed, power: 0.028 })),
         ],
         low ? 1024 : 2048
       );
@@ -2160,6 +2164,10 @@ export class GameEngine {
       (window as any).__giP = giParams;
       if (!this.giStarted) {
         this.giStarted = true;
+        // Wet pavers and roads after rain (live NEA weather, ?weather=rain, or ?wet=0..1 for look-dev)
+        const wetQ = /[?&]wet=([\d.]+)/.exec(location.search);
+        if (wetQ) nightParams.z = Math.min(1, Number(wetQ[1]));
+        else subscribeLiveWeather((w) => (nightParams.z = w.rainAmount));
         if (/[?&]bakegi/.test(location.search)) {
           // Offline bake (dev): wait for the late landmarks, then trace each box (puppeteer collects the PNGs).
           window.setTimeout(() => void this.bakeGiVolumes(), 14000);
@@ -3885,13 +3893,13 @@ export class GameEngine {
     if (isNight) {
       this.skyDome.mesh.visible = true;
       // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
-      this.skyDome.uniforms.uTopColor.value.set('#070b14');
-      this.skyDome.uniforms.uHorizonColor.value.set('#2e2a30');
+      this.skyDome.uniforms.uTopColor.value.set('#0b0d14');
+      this.skyDome.uniforms.uHorizonColor.value.set('#3a2c26');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
       this.scene.background = new THREE.Color('#0a0d14');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.setFog('#14141a', 0.0018);
+      this.setFog('#1e1915', 0.0018);
       this.hemiLight.color.set('#6f80a0');
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
@@ -3899,6 +3907,7 @@ export class GameEngine {
       this.city.lanternMaterial.emissiveIntensity = 2.4;
       nightParams.x = 1;
       setGiDay(false);
+      setStreetLanternsNight(true);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
@@ -3919,6 +3928,7 @@ export class GameEngine {
       this.city.lanternMaterial.emissiveIntensity = 0.88;
       nightParams.x = 0;
       setGiDay(true);
+      setStreetLanternsNight(false);
       for (const nl of this.city.nightLights) nl.intensity = 20;
       setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;
