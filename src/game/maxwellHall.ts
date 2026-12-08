@@ -370,7 +370,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   })();
   const pipeMat = new THREE.MeshStandardMaterial({ color: '#8a8f93', metalness: 0.6, roughness: 0.4 });
   const stainless = new THREE.MeshStandardMaterial({ map: brushedSteelTex(), color: '#eef1f4', metalness: 0.72, roughness: 0.3 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#dff3ff', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, transmission: 0 });
+  // display-case glass: nearly clear, read through its reflections and the steel frame round it
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#f4fbff', transparent: true, opacity: 0.06, roughness: 0.02, metalness: 0, transmission: 0, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false });
   const fridgeMat = new THREE.MeshStandardMaterial({ color: '#f5f5f5', roughness: 0.35 });
   const fridgeGlass = new THREE.MeshStandardMaterial({ color: '#9fd8ff', emissive: '#bfe7ff', emissiveIntensity: 0.35, roughness: 0.1 });
   const crateCols = ['#d63031', '#0984e3', '#fdcb6e', '#00b894'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
@@ -819,8 +820,15 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         const BT = 0.9; // back counter top
         const wideDisplay = pk === 'padang' || pk === 'trays' || pk === 'rojak' || pk === 'oyster';
         const smallDisplay = !wideDisplay && pk !== 'satay' && pk !== 'prata' && pk !== 'thosai' && pk !== 'shaved_ice' && pk !== 'sugarcane';
+        // glass display case: clear panes in a thin stainless frame (corner posts and a rim)
+        const glassCase = (w: number, h: number, d: number, x: number, y0: number, z: number) => {
+          P(new THREE.BoxGeometry(w, h, d), glassMat, x, y0 + h / 2, z);
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(new THREE.BoxGeometry(0.014, h, 0.014), stainless, x + sx * (w / 2 - 0.007), y0 + h / 2, z + sz * (d / 2 - 0.007));
+          for (const sz of [-1, 1]) P(new THREE.BoxGeometry(w, 0.014, 0.014), stainless, x, y0 + h - 0.007, z + sz * (d / 2 - 0.007));
+          for (const sx of [-1, 1]) P(new THREE.BoxGeometry(0.014, 0.014, d), stainless, x + sx * (w / 2 - 0.007), y0 + h - 0.007, z);
+        };
         if (wideDisplay) {
-          P(new THREE.BoxGeometry(2.3, 0.5, 0.48), glassMat, 0, CT + 0.25, -0.45);
+          glassCase(2.3, 0.5, 0.48, 0, CT, -0.45);
           P(new THREE.BoxGeometry(2.3, 0.03, 0.48), stainless, 0, CT + 0.51, -0.45);
           for (let i = 0; i < 10; i++) {
             const tx = -0.92 + (i % 5) * 0.46;
@@ -830,7 +838,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
             P(new THREE.BoxGeometry(0.38, 0.045, 0.17), fm, tx, CT + 0.06, tz);
           }
         } else if (smallDisplay) {
-          P(new THREE.BoxGeometry(1.2, 0.45, 0.45), glassMat, -0.55, CT + 0.22, -0.45);
+          glassCase(1.2, 0.45, 0.45, -0.55, CT - 0.005, -0.45);
         }
         const stackBowls = (x: number, z: number, n = 2) => {
           for (let k = 0; k < n; k++) P(new THREE.CylinderGeometry(0.09, 0.06, 0.2, 12), M.white, x + k * 0.2, CT + 0.1, z);
@@ -1092,7 +1100,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const qDir = lz >= 0 ? 1 : -1;
           for (let q = 0; q < qLen; q++) {
             const qx = row.frontX + row.facing * 0.85;
-            const qz = lz + qDir * q * 0.72;
+            const qz = lz + qDir * q * 0.82; // a real queue's spacing: room for a phone held in front
             const qw = maxwellLocalToWorldXZ(qx, qz);
             out.hawkerStanding.push({
               x: qw.x,

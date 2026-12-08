@@ -476,6 +476,8 @@ interface LifeEntry {
   phase: number;
   /** Seated diner: is the arm currently heading to the mouth. */
   yaw: number;
+  /** Meshes hidden because the camera is inside this person (restored when it leaves). */
+  camHidden?: THREE.Object3D[];
 }
 
 const _a = new THREE.Vector3();
@@ -514,6 +516,8 @@ function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
 }
 
 const LIFE_DIST = 26;
+/** Horizontal radius (m) around a person inside which the camera hides them. */
+const CAM_CLEAR = 0.42;
 
 export class PeopleLife {
   private list: LifeEntry[] = [];
@@ -622,6 +626,24 @@ export class PeopleLife {
     const t = now / 1000;
     for (const e of this.list) {
       const o = e.p.obj;
+      // The camera inside someone (a walker passing a close camera, a tight corner): hide them rather than
+      // show the inside of a body. Only the meshes shown now are hidden, and exactly those come back.
+      {
+        const cx = o.position.x - camPos.x, cz = o.position.z - camPos.z, cy = camPos.y - o.position.y;
+        const inside = o.visible && o.parent === this.scene && cx * cx + cz * cz < CAM_CLEAR * CAM_CLEAR && cy > -0.1 && cy < 1.95;
+        if (inside && !e.camHidden) {
+          e.camHidden = [];
+          o.traverse((c) => {
+            if ((c as THREE.Mesh).isMesh && c.visible) {
+              c.visible = false;
+              e.camHidden!.push(c);
+            }
+          });
+        } else if (!inside && e.camHidden) {
+          for (const c of e.camHidden) c.visible = true;
+          e.camHidden = undefined;
+        }
+      }
       const vis = o.visible;
       if (e.prop && e.prop.parent === this.scene) e.prop.visible = vis;
       if (!vis) continue;
@@ -844,8 +866,10 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
 /** Bodies whose plain tee/shirt (the centre column of the body atlas) takes a per-person colour. */
 const RB_TEE = new Set<RbName>(['Male_Adult_16_MaleAdult10', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
-/** Bodies fitted for longHair.ts (checked for clipping in idle and walk); others keep their own hair. */
-const RB_LONG_HAIR = new Set<RbName>(['Female_Adult_11_Hongle', 'Business_Female_03', 'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01']);
+/** Bodies fitted for longHair.ts (checked for clipping in idle and walk); others keep their own hair.
+ *  Not Female_Adult_03: her broad bare shoulders sit outside the torso profile the lengths fall over, and
+ *  the front locks passed through them, so she keeps her own hair. */
+const RB_LONG_HAIR = new Set<RbName>(['Female_Adult_11_Hongle', 'Business_Female_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01']);
 /** Hair cards on swapped heads were painted for other hair colours: darken to black/brown. */
 /** Police officers: bodies whose atlas uniformMaterial can repaint (never Male_Adult_16, the player). */
 const RB_POLICE_M: Partial<Record<Archetype, RbName[]>> = {

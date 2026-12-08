@@ -1432,7 +1432,8 @@ export class GameEngine {
       this.city.hawkerStanding.forEach((st, i) => {
         const at = (st as { attire?: Attire }).attire;
         const dressed = Boolean(at && (at.apron || at.cap || at.headscarf || at.shirt));
-        const h = makeHuman(st.female, st.outfit + i, dressed ? 'cook' : 'ped', undefined, dressed ? at : undefined);
+        // stall and shop workers (an attire entry, even an empty one) keep their hands free of phones and bags
+        const h = makeHuman(st.female, st.outfit + i, dressed ? 'cook' : 'ped', undefined, at);
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
         addPerson(h, m, clip, 'standing', st.female);
