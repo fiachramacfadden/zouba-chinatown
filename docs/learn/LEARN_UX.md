@@ -334,11 +334,77 @@ Each workstream is a branch off this one (`am-learnux`). The shared contract bel
 
 **Settings** (phone → Settings, workstream a):
 - Pronunciation audio: off / on-click (default);
-- Pinyin in subtitles: hold Tab (default) / always / never;
+- Pinyin in subtitles: over the target word only (default) / whole line / never;
 - English in subtitles: on (default) / off;
 - Tone colours: off (default) / target word;
 - Teacher pop-ins: on / off;
 - Key hints: auto / always.
+
+### 9.1 Public API (landed in (a))
+
+Everything lives in `src/ui/`. Game code (story, missions, lessons, orders) calls `learnUi.ts` directly; it has no React or DOM in it. `LearnUiRoot` (mounted once in `App.tsx`) renders the state and owns the keys. Tests reach it all through `window.__ui`.
+
+| File | What it is |
+|---|---|
+| `tokens.ts` | `T` (colours, fonts, sizes, radii, motion) and the shared `zb-*` CSS classes: `zb-key`, `zb-card`, `zb-in`, `zb-u` (target underline), `zb-u-thin` (due for review), `zb-glyph`, `zb-shadow` |
+| `settings.ts` | `learnSettings.get/set/subscribe` (audio, pinyin, english, tones, popins, keyHints); `wantKeyHint(id)` / `sawKeyHint(id)` for first-two-times legends |
+| `anchor.ts` | `Anchor` = `{ person: i }` · `{ spot: 'npc-…' }` · `{ at: {x,y,z} }` · `{ get: () => Vec3 \| null }`; `resolveAnchor`, `playerBox`, `distFromPlayer` |
+| `learnUi.ts` | The API below |
+| `LearnUiRoot.tsx` | Renderer; also exports `<Key>` and `<KeyLegend>` |
+
+```ts
+import { subtitle, wordCard, hint, choice, learnUi, hear } from '../ui/learnUi';
+
+// A line of dialogue, bottom centre. Resolves 'done' after the reading time or 'skipped'.
+// target: underlined in amber with pinyin over it; due: thin underline (known, due for review).
+await subtitle.say('红乐', '把灯笼挂上去。', 'bǎ dēnglong guà shàngqu.', 'Hang the lanterns up.', { target: ['灯笼'] });
+subtitle.skip(); subtitle.clear(); subtitle.current();
+
+// One word card, above a person or thing (a new card replaces the old one). Space = hear it
+// (only on that key press; never auto-play); Esc or Q closes; action keys run and close.
+const id = wordCard.show({ spot: 'npc-satay-uncle' }, { hz: '沙爹', py: 'shādiē', en: 'satay', ctx: 'Uncle is calling out' }, {
+  actions: [{ code: 'KeyE', key: 'E', label: 'Order', run: () => order() }],
+  onClose: () => markTaught(['satay']),   // fires once, however it closes
+  maxDist: 14,                             // closes when you walk away
+  word: true,                              // false: a plain prompt card (no "Hear it")
+});
+wordCard.hide(id); wordCard.expand(); wordCard.current();
+
+// A glyph above something worth learning. Up to three show (nearest); none while a card is open or
+// while driving. The keycap appears within `near` metres.
+hint.mark({ at: signPos }, { id: 'sign-pagoda', key: 'Q', near: 4, label: '宝塔街' });
+hint.clear('sign-pagoda'); hint.clearAll('sign-');
+
+// The one choice in a mission: number keys or click; Esc = -1.
+const i = await choice.ask([{ label: 'Pay', hz: '买单' }, { label: 'Walk away' }], 'Auntie is waiting.');
+
+// Arbiter: notices (top-centre) wait while busy(); panels (journal, class) claim the screen.
+learnUi.claim('journal'); learnUi.release('journal'); learnUi.busy();
+hear('你好', 'nǐ hǎo');   // the only audio entry point; call it from a key press or click
+```
+
+**Keys** (`LearnUiRoot`, capture phase, so they reach a line or card before older layers):
+- Enter skips a line; Space skips too, but only on foot and with no card open (Space is the handbrake in a car).
+- Holding the skip key for 350 ms fast-forwards: each following line resolves in about 220 ms until it's released.
+- With a card open, Space plays the word and the card's action keys run; Esc or Q closes it.
+- With a choice open, 1–9 pick and Esc cancels.
+
+**Placement:**
+- The card is centred above its anchor and follows a critically damped spring (ω = 18).
+- It's clamped 24 px from the edges and kept above the bottom 150 px, where the subtitle and objective live.
+- If it would cover the player, it lifts above their head, or moves beside them with the pointer dropped.
+- DOM hooks for tests: `#zb-subtitle[data-who][data-hz]`, `[data-target]`, `#word-card[data-hanzi][data-anchor-xy]`, `.zb-hint[data-hint][data-shown][data-near]` and `#zb-choice`.
+
+**Engine hooks used** (read-only, additive): `learnProject`, `learnPersonPos`, `learnWorld`, and two new ones, `learnPersonIndex(spotOrName)` and `learnFloorY(x, z)`. Nothing in camera, movement or vehicle code changed.
+
+**HUD clean-up in (a):**
+- Removed the stat bars, the level and XP line, the badge strip and the Words/Hanzi counter.
+- The objective is one 15 px line, bottom centre, with an amber highlight; it fades after 8 s and returns when it changes.
+- Banners are calm centred hanzi plus an amber score; notices are one quiet card that waits while anything is being read.
+- The head prompt, action bubble and vehicle prompt use the card and keycap tokens, with no wiggle or pulse.
+- Karaoke and the radio banner use the subtitle style: no box, amber for sung syllables, no tone colours.
+- The controls hint and boot hint moved to bottom centre.
+- Kept ids: `hud-objective`, `hud-notify`, `hud-banner`, `hud-head-prompt`, `context-bubble`, `vehicle-prompt`, `karaoke-lyrics`.
 
 ---
 

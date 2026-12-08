@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { GameEvent, gameEvents } from '../game/gameEvents';
 import { BADGES } from '../game/progression';
 import { playMandarinPronunciation } from '../services/geminiClient';
-import { GtaKey } from './GtaTopLeftMenu';
 import { Medal, Tier, artFor, playBadgeChime } from './badgeArt';
 
 /**
@@ -158,44 +157,10 @@ export const BadgesPanel: React.FC = () => {
   const got = BADGE_DEFS.filter((b) => earned[b.id]);
   const mastery = readMastery();
   const newest = got.reduce<string | null>((acc, b) => (!acc || earned[b.id].at >= earned[acc].at ? b.id : acc), null);
-  // Strip keeps to the 9 most recent so it never runs into the top-centre prompts.
-  const recent = new Set([...got].sort((x, y) => earned[y.id].at - earned[x.id].at).slice(0, 9).map((b) => b.id));
-  const stripList = got.filter((b) => recent.has(b.id));
 
   return (
     <>
       <style>{CSS}</style>
-
-      {/* Strip: sits directly under the stat bars, scales with the HUD. */}
-      <div
-        className="bp-strip fixed left-4 z-30 flex items-center gap-[3px] select-none"
-        style={{ top: 'calc((12px + 72px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number }}
-      >
-        {stripList.map((b) => (
-          <button
-            key={b.id}
-            onClick={() => playMandarinPronunciation(b.hanzi, b.pinyin)}
-            className="cursor-pointer pointer-events-auto"
-            title={`${b.hanzi} ${b.pinyin} · ${b.english} → ${b.ability}`}
-          >
-            <div className="bp-anim" style={{ animation: fresh === b.id ? 'bp-in 220ms cubic-bezier(0.2,0.8,0.2,1) both' : undefined }}>
-              <Medal id={b.id} hanzi={b.hanzi} size={24} tier={tierOf(b.id, earned[b.id], mastery)} glow={2} />
-            </div>
-          </button>
-        ))}
-        <button
-          onClick={() => setOpen((o) => !o)}
-          className="pointer-events-auto cursor-pointer flex items-center gap-1.5 h-[20px] pl-1 pr-2 text-[10.5px] text-white/80 hover:text-white"
-          style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 6, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-          title="Badges (B)"
-        >
-          <GtaKey small>B</GtaKey>
-          <span>Badges</span>
-          <span className="tabular-nums text-white/55">
-            {got.length}/{BADGE_DEFS.length}
-          </span>
-        </button>
-      </div>
 
       {/* Unlock toast: right side under the cash. Never blocks input. */}
       {toast && (
@@ -204,25 +169,23 @@ export const BadgesPanel: React.FC = () => {
             key={toast.k}
             className="bp-anim flex items-center gap-3.5 pl-3 pr-6 py-3"
             style={{
-              zoom: 'calc(var(--hud, 1.35) * 0.85)' as unknown as number,
-              background: 'rgba(0,0,0,0.8)',
-              borderRadius: 2,
+              background: 'rgba(14,14,16,0.80)',
+              borderRadius: 12,
+              boxShadow: '0 8px 30px rgba(0,0,0,0.35)',
               animation: `bp-toast ${TOAST_MS}ms linear both`,
             }}
           >
             <div className="bp-anim" style={{ animation: 'bp-pop 220ms cubic-bezier(0.2,0.8,0.2,1) both' }}>
-              <Medal id={toast.def.id} hanzi={toast.def.hanzi} size={62} tier={tierOf(toast.def.id, earned[toast.def.id], mastery)} glow={4} />
+              <Medal id={toast.def.id} hanzi={toast.def.hanzi} size={48} tier={tierOf(toast.def.id, earned[toast.def.id], mastery)} glow={4} />
             </div>
-            <div className="leading-none whitespace-nowrap" style={{ textShadow: '0 2px 0 #000' }}>
+            <div className="leading-none whitespace-nowrap" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
               <div className="flex items-baseline gap-2">
-                <span className="font-cn font-black text-[34px] text-white">{toast.def.hanzi}</span>
-                <span className="text-[22px] font-semibold" style={{ color: '#ffd23f' }}>
+                <span className="font-cn font-bold text-[28px] text-white">{toast.def.hanzi}</span>
+                <span className="text-[15px] font-semibold" style={{ color: '#F2B33D' }}>
                   {toast.def.pinyin}
                 </span>
               </div>
-              <div className="text-[14px] uppercase text-white/85 mt-2" style={{ fontFamily: DISPLAY, letterSpacing: '0.12em' }}>
-                {toast.def.ability}
-              </div>
+              <div className="text-[13px] mt-2" style={{ color: 'rgba(255,255,255,0.78)' }}>{toast.def.ability}</div>
             </div>
           </div>
         </div>

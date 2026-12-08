@@ -68,7 +68,7 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
   },
 ];
 
-const HIDE_CSS = `body.zb-help-open :is(#vehicle-prompt, #context-bubble, #learn-tag, #hud-head-prompt, #hud-banner, #hud-notify, #hud-objective) { visibility: hidden !important }`;
+const HIDE_CSS = `body.zb-help-open :is(#vehicle-prompt, #context-bubble, #learn-tag, #hud-head-prompt, #hud-banner, #hud-notify, #hud-objective, #zb-subtitle, #word-card, .zb-hint, #dir-call, #boot-hint) { visibility: hidden !important }`;
 
 const HINT_KEY = 'zb.controlsHint';
 const HINT_MS = 9000;
@@ -137,12 +137,12 @@ export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> 
       {hint && !open && !suppressed && (
         <div
           id="controls-hint"
-          className="fixed left-4 z-20 pointer-events-none select-none"
-          style={{ top: 'calc((12px + 104px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number, animation: 'ch-in 200ms ease-out both' }}
+          className="fixed left-1/2 z-20 pointer-events-none select-none zb-ui zb-shadow"
+          style={{ bottom: 120, transform: 'translateX(-50%)', animation: 'ch-in 180ms ease-out both' }}
         >
           <style>{'@keyframes ch-in { from { opacity: 0; transform: translateY(-4px) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { #controls-hint { animation: none !important } }'}</style>
-          <div className="px-3.5 py-2.5 text-[13px] text-white leading-relaxed" style={{ background: 'rgba(0,0,0,0.78)', borderRadius: 2, fontFamily: GTA_FONT }}>
-            Press <GtaKey>?</GtaKey> any time for the controls.
+          <div className="text-[13px] text-white/80 leading-relaxed">
+            Press <span className="zb-key">?</span> any time for the controls.
           </div>
         </div>
       )}

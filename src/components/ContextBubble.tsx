@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import type { GameEngine } from '../game/GameEngine';
-import { GTA_DISPLAY, GTA_FONT, GtaKey, KEY_YELLOW } from './GtaTopLeftMenu';
+import { KEY_YELLOW } from './GtaTopLeftMenu';
 import { leftOfPanels } from './hudAvoid';
+import { learnUi } from '../ui/learnUi';
 
 export type BubbleAnchor = { person: number; h?: number } | { x: number; y: number; z: number };
 
@@ -46,6 +47,8 @@ export const ContextBubble: React.FC<{ engine: GameEngine | null; bubble: Bubble
       raf = requestAnimationFrame(tick);
       const el = ref.current;
       if (!el) return;
+      // one thing at a time: an open word card or choice outranks action prompts
+      el.style.visibility = learnUi.busy() ? 'hidden' : '';
       const a = anchorRef.current;
       let p: { x: number; y: number; visible: boolean } | null = null;
       if (engine && a) {
@@ -80,17 +83,18 @@ export const ContextBubble: React.FC<{ engine: GameEngine | null; bubble: Bubble
       key={bubble.id}
       data-bubble={bubble.id}
       className="cb-root fixed z-30 pointer-events-auto select-none"
-      style={{ left: '50%', top: '30%', transform: 'translate(-50%, -100%)', animation: 'cb-in 220ms cubic-bezier(0.2,0.9,0.3,1.25) both' }}
+      style={{ left: '50%', top: '30%', transform: 'translate(-50%, -100%)', animation: 'cb-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
     >
       <style>{CSS}</style>
-      <div style={{ zoom: 'calc(var(--hud, 1.35) * 0.82)' as unknown as number }}>
+      <div>
         <div
-          className="relative px-4 pt-2 pb-2.5 text-white"
+          className="relative px-4 pt-2.5 pb-2.5 text-white"
           style={{
-            background: bubble.muted ? 'rgba(20,20,20,0.86)' : 'rgba(0,0,0,0.86)',
-            borderRadius: 2,
-            fontFamily: GTA_FONT,
-            minWidth: 200,
+            background: 'rgba(14,14,16,0.80)',
+            borderRadius: 12,
+            boxShadow: '0 8px 30px rgba(0,0,0,0.35)',
+            fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+            minWidth: 180,
           }}
         >
           {bubble.muted ? (
@@ -101,26 +105,24 @@ export const ContextBubble: React.FC<{ engine: GameEngine | null; bubble: Bubble
                 <button
                   key={i}
                   onClick={l.onClick}
-                  className="flex items-center gap-1 text-left whitespace-nowrap cursor-pointer hover:opacity-80"
-                  style={{ fontSize: i === 0 ? 21 : 16 }}
+                  className="flex items-center gap-2 text-left whitespace-nowrap cursor-pointer hover:opacity-80"
+                  style={{ fontSize: i === 0 ? 15 : 13, fontWeight: 600, color: i === 0 ? '#fff' : 'rgba(255,255,255,0.78)' }}
                 >
-                  <span style={{ zoom: i === 0 ? 1.35 : 1.1 } as React.CSSProperties}>
-                    <GtaKey>{l.key}</GtaKey>
-                  </span>
+                  <span className={i === 0 ? 'zb-key' : 'zb-key zb-key-dim'}>{l.key}</span>
                   <span>{l.verb}</span>
                   {l.hanzi && (
-                    <span className="font-cn font-bold mx-1" style={{ color: KEY_YELLOW, fontSize: i === 0 ? 36 : 22, lineHeight: 1 }}>
+                    <span className="font-cn font-bold" style={{ color: '#fff', fontSize: i === 0 ? 24 : 17, lineHeight: 1 }}>
                       {l.hanzi}
                     </span>
                   )}
-                  {l.rest && <span className="text-white/80">{l.rest}</span>}
+                  {l.rest && <span style={{ color: 'rgba(255,255,255,0.55)' }}>{l.rest}</span>}
                 </button>
               ))}
             </div>
           )}
           <div
             className="absolute left-1/2 -bottom-[9px] w-0 h-0 -translate-x-1/2"
-            style={{ borderLeft: '9px solid transparent', borderRight: '9px solid transparent', borderTop: `10px solid ${bubble.muted ? 'rgba(20,20,20,0.86)' : 'rgba(0,0,0,0.86)'}` }}
+            style={{ borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: '7px solid rgba(14,14,16,0.80)' }}
           />
         </div>
       </div>
