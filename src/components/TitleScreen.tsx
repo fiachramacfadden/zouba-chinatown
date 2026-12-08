@@ -246,10 +246,12 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
         <h1 className="zbt-word">
           ZǒuBa <span lang="zh">走吧</span>
         </h1>
-        <p className="zbt-tag">Mandarin, one street at a time. Chinatown, Singapore.</p>
+        <p className="zbt-tag">
+          <span>Mandarin, one street at a time.</span> <span>Chinatown, Singapore.</span>
+        </p>
 
         {ready ? (
-          <button className="zbt-press" data-testid="title-start" aria-label="Start" onClick={(e) => { e.stopPropagation(); dismiss(true); }} autoFocus>
+          <button className="zbt-press" data-testid="title-start" aria-label="Start" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
             <span className="zb-k">↵</span>
             <span className="zb-hz" lang="zh-Hans">走吧</span>
             <span>Start</span>

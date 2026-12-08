@@ -199,6 +199,13 @@
 
 /* a phone held upright: the wordmark and the button sit a thumb's reach up, the word tip above them */
 @media (max-width: 640px) {
+  /* the clock and the money own the top right corner: a note sits under them */
+  .zs-slot {
+    top: calc(84px + var(--zb-safe-t));
+  }
+  .zbt-tag > span {
+    display: block;
+  }
   .zbt-main {
     bottom: calc(9vh + var(--zb-safe-b));
   }
