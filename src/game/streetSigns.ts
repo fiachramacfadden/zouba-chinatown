@@ -343,25 +343,51 @@ export function buildStreetSigns(o: StreetSignOpts) {
   }
   if (rounds.length) {
     const tex = roundAtlas();
-    const m = stdMat({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.5, side: THREE.DoubleSide }, 0.18);
+    const m = stdMat({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.5 }, 0.18);
     cellUv(m, ROUND_TEXT.length);
-    const g = new THREE.CircleGeometry(0.5, 24);
-    cellMesh('roundSigns', g, m, rounds, ROUND_TEXT.length);
+    // a 6 cm deep round box: rolled steel rim, art on both faces (the back turned so it reads right)
+    const rim = new THREE.CylinderGeometry(0.5, 0.5, 0.06, 32, 1, true);
+    rim.rotateX(Math.PI / 2);
+    const fr = new THREE.CircleGeometry(0.5, 32);
+    fr.translate(0, 0, 0.03);
+    const bk = new THREE.CircleGeometry(0.5, 32);
+    bk.translate(0, 0, 0.03);
+    bk.rotateY(Math.PI);
+    cellMesh('roundSigns', mergeGeometries([fr, bk])!, m, rounds, ROUND_TEXT.length);
+    cellMesh('roundSignRims', rim, new THREE.MeshStandardMaterial({ color: '#5a1010', roughness: 0.45, metalness: 0.5 }), rounds, ROUND_TEXT.length);
   }
   if (frames.length) {
     const tex = aframeAtlas();
     const m = stdMat({ map: tex, roughness: 0.8 }, 0);
     cellUv(m, 4);
-    // two boards leaning together, 0.6 m wide, 1.0 m tall
-    const a = new THREE.PlaneGeometry(0.6, 1.0);
-    a.translate(0, 0.5, 0);
-    a.rotateX(-0.2);
-    a.translate(0, 0, 0.1);
-    const b = a.clone();
-    b.rotateY(Math.PI);
-    const g = mergeGeometries([a, b])!;
-    m.side = THREE.DoubleSide;
-    cellMesh('aFrames', g, m, frames, 4);
+    // sandwich board: two 64 x 100 cm timber-framed boards hinged at the top, splayed 0.2 rad, on legs.
+    // Art panels sit 1 cm proud of each board's outer face.
+    const art: THREE.BufferGeometry[] = [];
+    const wood: THREE.BufferGeometry[] = [];
+    for (const sg of [1, -1]) {
+      const tilt = (g: THREE.BufferGeometry) => {
+        g.translate(0, 0.52, 0);
+        g.rotateX(-0.2 * sg);
+        g.translate(0, 0.0, 0.11 * sg);
+        if (sg < 0) g.rotateY(Math.PI);
+        return g;
+      };
+      const pnl = new THREE.PlaneGeometry(0.54, 0.82);
+      pnl.translate(0, 0.02, 0.016);
+      art.push(sg > 0 ? tilt(pnl) : tilt(pnl).rotateY(0));
+      // frame: stiles, rails and a backing board
+      const parts = [
+        new THREE.BoxGeometry(0.04, 1.04, 0.03).translate(-0.3, 0, 0),
+        new THREE.BoxGeometry(0.04, 1.04, 0.03).translate(0.3, 0, 0),
+        new THREE.BoxGeometry(0.56, 0.05, 0.03).translate(0, 0.46, 0),
+        new THREE.BoxGeometry(0.56, 0.06, 0.03).translate(0, -0.42, 0),
+        new THREE.BoxGeometry(0.56, 0.86, 0.012).translate(0, 0.02, -0.004),
+      ];
+      for (const q of parts) wood.push(tilt(q.index ? q.toNonIndexed() : q));
+    }
+    const sideFix = (gs: THREE.BufferGeometry[]) => mergeGeometries(gs.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+    cellMesh('aFrames', sideFix(art), m, frames, 4);
+    cellMesh('aFrameWood', sideFix(wood), new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.75 }), frames, 4);
   }
   if (brackets.length) {
     const bg = mergeGeometries(brackets.map((b) => (b.index ? b.toNonIndexed() : b)))!;
@@ -401,8 +427,13 @@ export function buildStreetSigns(o: StreetSignOpts) {
           if (d === null) continue;
           const wx = cx + nx * (d + 0.06), wz = cz + nz * (d + 0.06);
           const yaw = Math.atan2(-nx, -nz);
+          // enamelled plate, 2 cm thick on a dark backing tray standing 3 cm off the wall
+          const tray = new THREE.Mesh(new THREE.BoxGeometry(1.29, 0.53, 0.03), new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.5, metalness: 0.5 }));
+          tray.position.set(wx - nx * 0.015, 2.75, wz - nz * 0.015);
+          tray.rotation.y = yaw;
+          group.add(tray);
           const pm = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.49), plateMat);
-          pm.position.set(wx - nx * 0.02, 2.75, wz - nz * 0.02);
+          pm.position.set(wx - nx * 0.032, 2.75, wz - nz * 0.032);
           pm.rotation.y = yaw;
           pm.name = 'streetNamePlate';
           group.add(pm);
