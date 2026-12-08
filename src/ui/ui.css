@@ -210,9 +210,9 @@ button.zb-bubble {
   content: '';
   position: absolute;
   left: var(--ptr-x, 50%);
-  bottom: -5px;
-  width: 12px;
-  height: 12px;
+  bottom: -8px;
+  width: 18px;
+  height: 18px;
   border-radius: 2px;
   background: var(--zb-ink);
   transform: translateX(-50%) rotate(45deg);
@@ -224,7 +224,7 @@ button.zb-bubble {
 }
 .zb-bubble[data-tail='up']::after {
   bottom: auto;
-  top: -5px;
+  top: -8px;
   clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 .zb-bubble-hz {
@@ -805,6 +805,14 @@ button.zb-bubble {
   color: var(--zb-acc);
 }
 
+/* a dish as painted on the stall's own board */
+.zb-item-pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
 /* a sheet's close button rides just above its top right corner */
 .zb-sheet-wrap {
   position: relative;
@@ -865,4 +873,13 @@ body:has(.cc-card) .zb-hint {
   to {
     opacity: 0;
   }
+}
+
+/* the part of a phrase you tapped */
+.zb-chip[aria-pressed='true'] {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+.zb-chip[aria-pressed='true'] .zb-en {
+  color: color-mix(in srgb, var(--zb-on-acc) 72%, transparent);
 }

@@ -6,7 +6,8 @@ import { orders, type OrderView } from '../../food/order';
 import { numMw } from '../../food/asks';
 import { dishMw } from '../../food/dishes';
 import type { FoodStall } from '../../food/stalls';
-import { LEX } from '../../learn/lexicon';
+import { paintDish, type DishKind } from '../../game/hawkerArt';
+import { LEX, type LexEntry } from '../../learn/lexicon';
 import { startRecording, type Recording } from '../../learn/recorder';
 import { gradeSpeech } from '../../learn/speak';
 import { canSpeakTest } from '../../learn/gate';
@@ -101,23 +102,57 @@ const MicButton: React.FC<{ rec: Rec; api: SayApi; i?: number }> = ({ rec, api, 
 /** The spoken tip after a miss (from the grader), or nothing. */
 const recNote = (rec: Rec) => (rec.phase === 'done' && !rec.passed ? rec.tip || 'Not quite. Tap the bubble to hear it again.' : null);
 
-const Menu: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) => {
+/** The dish as it is painted on the stall's board: recognising the plate beats a third line of text. */
+const DishPic: React.FC<{ kind: string; seed: number }> = ({ kind, seed }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const g = c?.getContext('2d');
+    if (!c || !g) return;
+    g.clearRect(0, 0, c.width, c.height);
+    try {
+      paintDish(g, kind as DishKind, c.width / 2, c.height / 2, c.width * 0.46, seed);
+    } catch {
+      /* an unknown kind: leave the plate empty */
+    }
+  }, [kind, seed]);
+  return <canvas ref={ref} className="zb-item-pic" width={96} height={96} aria-hidden />;
+};
+
+/** dishes on one page of the menu: the stall's signature ones come first */
+const PAGE = 5;
+
+const Menu: React.FC<{ v: Extract<OrderView, { kind: 'menu' }>; page: number; more: () => void }> = ({ v, page, more }) => {
   const s = v.stall;
-  const n = s.menu.length;
-  const cols = n > 9 ? 3 : n > 5 ? 2 : 1;
+  const pages = Math.ceil(s.menu.length / PAGE);
+  const from = (page % pages) * PAGE;
+  const rows = s.menu.slice(from, from + PAGE);
   const u = v.usual ? LEX[v.usual.item.dish] : null;
+  const pics = rows.every((it) => it.art);
   return (
     <Dock>
       <div className="zb-sheet-wrap">
         <div className="zb-sheet-close">
           <Leave />
         </div>
-        <Sheet label="Menu" width={cols === 3 ? 860 : cols === 2 ? 600 : 360} cols={cols}>
-          {v.usual && u && <Item data-usual k="U" tone="acc" hz="老样子" sub={`${u.hz} · the usual`} fig={money(v.usual.item.cents)} onClick={() => orders.choose(-1)} style={cols > 1 ? { gridColumn: '1 / -1' } : undefined} />}
-          {s.menu.map((it, i) => {
+        <Sheet label="Menu" width={360}>
+          {v.usual && u && from === 0 && <Item data-usual k="U" tone="acc" hz="老样子" sub={u.hz} fig={money(v.usual.item.cents)} onClick={() => orders.choose(-1)} />}
+          {rows.map((it, i) => {
             const d = LEX[it.dish];
-            return <Item key={it.dish} data-dish={it.dish} k={MENU_KEYS[i] ?? ''} hz={d.hz} sub={isTaught(d.hz) ? undefined : brief(d.en)} fig={money(it.cents)} onClick={() => orders.choose(i)} />;
+            return (
+              <Item
+                key={it.dish}
+                data-dish={it.dish}
+                k={String(i + 1)}
+                pic={pics ? <DishPic kind={it.art!} seed={from + i + 1} /> : undefined}
+                hz={d.hz}
+                sub={isTaught(d.hz) ? undefined : brief(d.en)}
+                fig={money(it.cents)}
+                onClick={() => orders.choose(from + i)}
+              />
+            );
           })}
+          {pages > 1 && <Item data-more k="M" hz="更多" sub={`more · ${(page % pages) + 1}/${pages}`} onClick={more} />}
         </Sheet>
       </div>
     </Dock>
@@ -139,18 +174,54 @@ function newWords(v: Extract<OrderView, { kind: 'teach' }>) {
   return out.sort((a, b) => at(a.hz) - at(b.hz));
 }
 
-const Teach: React.FC<{ v: Extract<OrderView, { kind: 'teach' }>; rec: Rec; api: SayApi }> = ({ v, rec, api }) => {
-  const words = newWords(v);
-  const note = v.sayable ? recNote(rec) : null;
+/** Every taught part of the phrase, in the order it is said (the longest piece at each character). */
+function partsOf(v: Extract<OrderView, { kind: 'teach' }>) {
+  const hz = v.phrase.hz;
+  const pool = v.words.map((w) => w.e).filter((e) => hz.includes(e.hz)).sort((a, b) => b.hz.length - a.hz.length);
+  const out: LexEntry[] = [];
+  for (let i = 0; i < hz.length; ) {
+    const e = pool.find((x) => hz.startsWith(x.hz, i));
+    if (e) {
+      if (!out.includes(e)) out.push(e);
+      i += e.hz.length;
+    } else i++;
+  }
+  return out;
+}
+
+/**
+ * A new phrase: the one to three new words as chips. Tap the phrase for every part of it; tap a part
+ * to hear it and read what it does (the old card's breakdown, now on demand).
+ */
+const Teach: React.FC<{ v: Extract<OrderView, { kind: 'teach' }>; rec: Rec; api: SayApi; all: boolean }> = ({ v, rec, api, all }) => {
+  const fresh = newWords(v);
+  const parts = partsOf(v);
+  const words = all && parts.length ? parts : fresh;
+  const [picked, setPicked] = useState<LexEntry | null>(null);
+  useEffect(() => setPicked(null), [v.phrase.hz]);
+  const why = picked ? v.words.find((w) => w.e.id === picked.id)?.note || picked.sg || picked.how || picked.lit || '' : '';
+  const note = picked ? `${picked.py} · ${brief(picked.en)}${why ? `. ${why.split(/(?<=[.!?])\s/)[0]}` : ''}` : v.sayable ? recNote(rec) : null;
   return (
     <Dock>
-      {note && <div className="zb-note">{note}</div>}
+      {note && <div className="zb-note" data-part={picked?.hz}>{note}</div>}
       {words.length > 0 && (
         <Row>
           {words.map((e, i) => (
-            <button key={e.id} type="button" className="zb-chip" data-word={e.hz} style={{ ['--i' as string]: i }} onClick={() => say(e.hz, e.py)} aria-label={`Hear ${e.en}`}>
+            <button
+              key={e.id}
+              type="button"
+              className="zb-chip"
+              data-word={e.hz}
+              aria-pressed={picked?.id === e.id}
+              style={{ ['--i' as string]: i }}
+              onClick={() => {
+                say(e.hz, e.py);
+                setPicked(e);
+              }}
+              aria-label={`${e.hz}: ${e.en}`}
+            >
               <span className="zb-hz" lang="zh-Hans">{e.hz}</span>
-              <span className="zb-en">{brief(e.en)}</span>
+              {(!all || !parts.length) && <span className="zb-en">{brief(e.en)}</span>}
             </button>
           ))}
         </Row>
@@ -210,6 +281,7 @@ const Pay: React.FC<{ v: Extract<OrderView, { kind: 'pay' }> }> = ({ v }) => (
 
 /** How long the "here is your food" line stays before the order closes by itself (any key closes it sooner). */
 const SERVED_MS = 3200;
+const stallId = (v: OrderView | null) => v?.stall.id ?? null;
 
 /** Served: the dish and what it cost, one line that fades. Any "next time" tip follows later (servedToast). */
 const Served: React.FC<{ v: Extract<OrderView, { kind: 'served' }> }> = ({ v }) => {
@@ -237,6 +309,15 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
   const recRef = useRef<Recording | null>(null);
   const key = v?.kind === 'ask' ? v.ask : v?.kind === 'teach' ? v.phrase : null;
   useEffect(() => setRec({ phase: 'idle' }), [key]);
+  // the menu's page, and whether the taught phrase is opened into its parts (tap the phrase)
+  const [page, setPage] = useState(0);
+  const [parts, setParts] = useState(false);
+  const pageRef = useRef(0);
+  pageRef.current = page;
+  useEffect(() => {
+    setPage(0);
+    setParts(false);
+  }, [stallId(v), key]);
   const stateRef = useRef({ v });
   stateRef.current = { v };
   const stall = v?.stall ?? null;
@@ -323,7 +404,10 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
         e.stopPropagation();
         return;
       }
-      if (cur.kind === 'menu' && idx >= 0) orders.choose(idx);
+      if (cur.kind === 'menu' && idx >= 0 && idx < PAGE) {
+        const pages = Math.ceil(cur.stall.menu.length / PAGE);
+        orders.choose((pageRef.current % pages) * PAGE + idx);
+      } else if (cur.kind === 'menu' && (e.code === 'KeyM' || e.code === 'Digit0')) setPage((n) => n + 1);
       else if (cur.kind === 'menu' && e.code === 'KeyU') orders.choose(-1);
       else if (cur.kind === 'ask' && idx >= 0 && idx < 4 && !cur.reveal) orders.pick(idx);
       else if (e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && cur.kind !== 'ask' && cur.kind !== 'menu')) orders.cont();
@@ -373,16 +457,29 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
     <div id="order-card" className="zb-ui" style={{ display: 'contents' }} {...Object.fromEntries(Object.entries(data).map(([k, val]) => [`data-${k}`, val]))}>
       {theirs && (
         <Anchored engine={engine} to={hawker} id="order-says" data={{ hz: theirs.hz }}>
-          <Speech key={theirs.hz} hz={theirs.hz} py={theirs.py} en={brief(theirs.en)} showEn={v.kind === 'teach' ? true : theirs.showEn === false ? false : undefined} onHear={() => say(theirs.hz, theirs.py)} />
+          <Speech key={theirs.hz} hz={theirs.hz} py={theirs.py} en={brief(theirs.en)} showEn={v.kind === 'teach' ? true : theirs.showEn === false ? false : undefined} onHear={() => {
+              say(theirs.hz, theirs.py);
+              if (v.kind === 'teach') setParts(true);
+            }}
+          />
         </Anchored>
       )}
       {mine && (
         <Anchored engine={engine} to="player" id="order-say" data={{ hz: mine.hz }}>
-          <Speech key={mine.hz} hz={mine.hz} py={mine.py} en={mine.en} onHear={() => say(mine.hz, mine.py)} />
+          <Speech
+            key={mine.hz}
+            hz={mine.hz}
+            py={mine.py}
+            en={mine.en}
+            onHear={() => {
+              say(mine.hz, mine.py);
+              setParts(true);
+            }}
+          />
         </Anchored>
       )}
-      {v.kind === 'menu' && <Menu v={v} />}
-      {v.kind === 'teach' && <Teach v={v} rec={rec} api={sayApi} />}
+      {v.kind === 'menu' && <Menu v={v} page={page} more={() => setPage((n) => n + 1)} />}
+      {v.kind === 'teach' && <Teach v={v} rec={rec} api={sayApi} all={parts} />}
       {v.kind === 'ask' && <Ask v={v} rec={rec} api={sayApi} />}
       {v.kind === 'pay' && <Pay v={v} />}
       {v.kind === 'served' && <Served v={v} />}

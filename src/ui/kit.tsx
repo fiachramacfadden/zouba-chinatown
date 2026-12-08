@@ -289,15 +289,18 @@ export const Sheet: React.FC<{ width?: number; cols?: number; children: React.Re
 
 export interface ItemProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   k?: string;
+  /** a small picture before the text */
+  pic?: React.ReactNode;
   hz: string;
   sub?: string;
   fig?: string;
   tone?: 'acc';
 }
 
-export const Item: React.FC<ItemProps> = ({ k, hz, sub, fig, tone, ...rest }) => (
+export const Item: React.FC<ItemProps> = ({ k, pic, hz, sub, fig, tone, ...rest }) => (
   <button type="button" className="zb-item" data-tone={tone} {...rest}>
     {k !== undefined && (k ? <K>{k}</K> : <span className="zb-k" style={{ visibility: 'hidden' }} />)}
+    {pic}
     <span className="zb-item-text">
       <span className="zb-item-hz" lang="zh-Hans">
         {hz}
