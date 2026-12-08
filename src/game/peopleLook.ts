@@ -517,7 +517,7 @@ function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
 
 const LIFE_DIST = 26;
 /** Horizontal radius (m) around a person inside which the camera hides them. */
-const CAM_CLEAR = 0.5;
+const CAM_CLEAR = 0.6; // metres from a person's root; covers arms and a held bag or tray reaching the near plane
 
 export class PeopleLife {
   private list: LifeEntry[] = [];
@@ -636,12 +636,14 @@ export class PeopleLife {
         const inside = o.visible && o.parent === this.scene && cx * cx + cz * cz < CAM_CLEAR * CAM_CLEAR && cy > -0.1 && cy < 1.95;
         if (inside && !e.camHidden) {
           e.camHidden = [];
-          o.traverse((c) => {
+          const hide = (c: THREE.Object3D) => {
             if ((c as THREE.Mesh).isMesh && c.visible) {
               c.visible = false;
               e.camHidden!.push(c);
             }
-          });
+          };
+          o.traverse(hide);
+          if (e.prop && e.prop.parent === this.scene) e.prop.traverse(hide); // a carried bag lives in the scene, not the body
         } else if (!inside && e.camHidden) {
           for (const c of e.camHidden) c.visible = true;
           e.camHidden = undefined;
