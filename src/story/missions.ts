@@ -561,7 +561,7 @@ const S4 = {
       E(HL, 'Two hundred? Tell him: 太贵了!'),
       L('You', '太贵了！', 'tài guì le!', 'Too expensive!'),
       E('Bak kwa uncle', 'Aiyoh. OK, OK. Forty.'),
-      E('', 'You pay a lot. 红乐 sighs.'),
+      E('', 'You pay forty. 红乐 calls it daylight robbery and eats a slice anyway.'),
       E('Bak kwa uncle', 'So much air fryer… What does she really make?'),
       L('You', '这个不能说。', 'zhè ge bù néng shuō.', 'That, I cannot say.'),
       E('Bak kwa uncle', 'Aiyoh, so secret.'),

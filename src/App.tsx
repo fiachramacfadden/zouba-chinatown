@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Star, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
-import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps } from './game/chinatownGps';
+import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps, nearestRoadPoint } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
 import { LearnUiRoot } from './ui/LearnUiRoot';
@@ -1156,9 +1156,10 @@ export default function App() {
     const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
     if (p) {
       // the approach point: in front of the spot, and never inside a person (spawn clearance)
-      const q = e.storyClearPoint(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 1.8), p.z, 1.2);
+      const q = e.storyClearPoint(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 2.2), p.z, 1.2);
       const g = localXZToGps(q.x, q.z);
-      e.teleportToGps(g.lat, g.lng, Math.atan2(p.x - q.x, p.z - q.z));
+      // face just past them (about 25 degrees): the camera sits behind you, so square on hides who you meet
+      e.teleportToGps(g.lat, g.lng, Math.atan2(p.x - q.x, p.z - q.z) + 0.45);
     }
     setTimeout(() => startMissionRef.current(m.id), 700);
     return m.id;
@@ -1586,7 +1587,11 @@ export default function App() {
        */
       story: Object.assign((n: number) => storyJumpRef.current(n), {
         state: () => ({ refusals: storyState.refusals, notice: storyState.noticeSeen(), room: interiors.current(), active: missions.active?.id ?? null, chapters: STORY_MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id) })) }),
-        warp: (x: number, z: number, yaw?: number) => engineRef.current?.storyWarpVehicle(x, z, yaw) ?? false,
+        /** test warp for the car you drive: onto the nearest street (a raw point can be inside a building) */
+        warp: (x: number, z: number, yaw?: number) => {
+          const r = nearestRoadPoint(x, z);
+          return engineRef.current?.storyWarpVehicle(r?.x ?? x, r?.z ?? z, yaw ?? r?.heading) ?? false;
+        },
         bothHands: () => {
           const f = (window as unknown as { __storyBothHands?: () => void }).__storyBothHands;
           if (!f) return 'no card offered';
@@ -1832,6 +1837,8 @@ export default function App() {
     } else if (mo && !live) {
       text = mo.text;
       hl = mo.hl;
+    } else if (missions.active && !live) {
+      // a mission owns the strip while it runs, even between its objectives (no lesson line under it)
     } else if (lessons.hud.objective && !live) {
       const lo = lessons.hud.objective;
       // A brief line (the teacher's opening) fades after a few seconds; her marker stays on the map.
@@ -2603,7 +2610,7 @@ export default function App() {
     const mt = missions.hud.objective?.target;
     if (mt) mapBlips.push({ x: mt.x, z: mt.z, label: mt.caption.slice(0, 1), color: KEY_YELLOW, big: true, caption: mt.caption });
     // A lesson, tour stop or errand: where to go next.
-    const lt = !mt ? lessons.hud.objective?.target : null;
+    const lt = !mt && !missions.active ? lessons.hud.objective?.target : null;
     if (lt) mapBlips.push({ x: lt.x, z: lt.z, label: lt.caption.slice(0, 1), color: '#7fd1a8', big: true, caption: lt.caption });
     if (fare) mapBlips[0].caption = fare.dest.hanzi.replace(/^去/, '');
     if (!missions.active)

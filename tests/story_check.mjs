@@ -56,6 +56,9 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('error', (e) => console.log(`RENDERER CRASH: ${e}`));
+page.on('framenavigated', (f) => f === page.mainFrame() && console.log(`navigated: ${f.url()}`));
+const trail = [];
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
 const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) }).catch(() => undefined);
 
@@ -84,6 +87,11 @@ await until(() => {
   return Boolean(st && (st.ready || (st.marks?.people > 0 && st.marks?.cars > 0)));
 }, 600000, 'the city, its people and cars');
 await sleep(3000);
+// 黄老师's opening card (the first-run call) would sit on screen through the story: OK it as a player would
+if (await ev(() => Boolean(document.getElementById('opening-card')))) {
+  await page.keyboard.press('Enter');
+  await sleep(1200);
+}
 
 /** in-page helpers */
 await ev(() => {
@@ -114,7 +122,7 @@ await ev(() => {
   };
 });
 
-const SHOTS_PER = 3;
+const SHOTS_PER = 6;
 
 /** Play the open chapter to its summary. */
 async function play(n) {
@@ -130,6 +138,7 @@ async function play(n) {
   let subKey = '';
   let subSince = 0;
   let leg = 0;
+  let lastCard = '';
   const snap = async (tag) => {
     if (shots >= SHOTS_PER + 1) return;
     shots++;
@@ -173,7 +182,11 @@ async function play(n) {
           }
         } else if (Date.now() - subSince > 700) await ev(() => window.__prog.missions.skip());
       }
-      if (h.card && shots < SHOTS_PER) await snap('card');
+      if (h.card && h.card.hz !== lastCard) {
+        lastCard = h.card.hz;
+        await sleep(300);
+        await snap('card');
+      }
       if (h.choice) {
         choices.add(h.choice.id);
         if (h.choice.ok === null) {
@@ -221,7 +234,12 @@ async function play(n) {
         await sleep(600);
       } else if (/左边 · the second/.test(text)) {
         const p = st.pts.lanterns[st.pts.right];
-        if (key !== lastKey) await ev((x, z) => window.__prog.tpXZ(x, z), p.x, p.z);
+        if (key !== lastKey) {
+          await ev((x, z) => window.__prog.tpXZ(x + 2.5, z), p.x, p.z);
+          await sleep(1500);
+          await snap('lanterns');
+          await ev((x, z) => window.__prog.tpXZ(x, z), p.x, p.z);
+        }
       } else if (/Find the 机房/.test(text) && !o?.target) {
         const p = st.pts.dc1RightDoor;
         if (key !== lastKey) await ev((x, z) => window.__prog.tpXZ(x, z), p.x, p.z);
@@ -234,10 +252,21 @@ async function play(n) {
         if (key !== lastKey) await ev((x, z) => window.__prog.tpXZ(x, z), p.x, p.z);
       } else if (o?.target && key !== lastKey) {
         // driving legs: warp the car near the target; on foot: walk there (beside a person, not in them)
-        const warped = st.drv ? await ev((x, z) => window.__prog.story.warp(x + 6, z), o.target.x, o.target.z) : false;
+        // stop 6 m short, on the side you come from (a blind offset can land you inside a building)
+        const warped = st.drv
+          ? await ev((x, z) => {
+              const p = window.__prog.pos();
+              const d = Math.hypot(p.x - x, p.z - z) || 1;
+              return window.__prog.story.warp(x + ((p.x - x) / d) * 6, z + ((p.z - z) / d) * 6);
+            }, o.target.x, o.target.z)
+          : false;
         if (!warped) await ev((x, z, off) => window.__st.walkTo(x, z, off), o.target.x, o.target.z, /红乐|Maxwell/.test(text) ? 1.6 : 0.3);
       } else if (n === 5 && !o && st.drv && /停车|下车/.test(h.callout?.hz ?? '')) {
         await ev(() => window.__prog.story.exit());
+      }
+      if (key !== lastKey) {
+        trail.push(`${((Date.now() - t0) / 1000).toFixed(0)}s ${text}`);
+        if (trail.length > 8) trail.shift();
       }
       lastKey = key;
     }
@@ -249,6 +278,10 @@ async function play(n) {
 }
 
 const chapters = ONLY ? [ONLY] : [1, 2, 3, 4, 5, 6];
+process.on('unhandledRejection', (e) => {
+  console.log(`ABORT: ${e?.message ?? e}\n  last objectives: ${trail.join(' | ')}`);
+  browser.close().finally(() => process.exit(1));
+});
 for (const n of chapters) {
   if (n === 1) await ev(() => window.__prog.story.reset());
   const id = await ev((k) => window.__prog.story(k), n);
@@ -257,7 +290,15 @@ for (const n of chapters) {
   const d0 = await ev(() => window.__st.toHer());
   if (n === 1 || n === 4) ok(d0 > 0.9, `chapter ${n}: after the jump the player is clear of 红乐 (${d0.toFixed(2)} m)`);
   await until(() => Boolean(window.__prog.missions.view()), 15000, `chapter ${n}'s briefing`);
-  const r = await play(n);
+  let r;
+  try {
+    r = await play(n);
+  } catch (e) {
+    console.log(`ABORT in chapter ${n}: ${e?.message ?? e}\n  last objectives: ${trail.join(' | ')}`);
+    await shot(`ch${n}-abort`);
+    await browser.close().catch(() => undefined);
+    process.exit(1);
+  }
   if (n === 1) ok(r.sawNotice, 'chapter 1: the full-screen fiction notice comes first');
   if (n > 1) ok(!r.sawNotice, `chapter ${n}: no notice after the first time`);
   ok(r.v?.kind === 'summary', `chapter ${n}: finished (summary card)`);
@@ -273,6 +314,8 @@ for (const n of chapters) {
     const finale = r.lines.find((l) => /You passed/.test(l));
     ok(Boolean(finale), `finale: 红乐 quotes the refusals: ${finale ?? 'line not seen'}`);
   }
+  // the game walks you out of a sealed story room within a second of the chapter ending
+  await until(() => window.__prog.story.state().room === null, 6000, `chapter ${n}: leaving the story room`);
   const st = await ev(() => window.__prog.story.state());
   ok(st.room === null, `chapter ${n}: you end outside the story rooms (room: ${st.room})`);
   console.log(`  ${r.lines.length} subtitles while playing`);

@@ -554,6 +554,33 @@ export function nearestStreet(x: number, z: number, max = 22): string | null {
   return best;
 }
 
+/** The nearest point on a real street's centreline (and the street's heading there), within `max` metres. */
+export function nearestRoadPoint(x: number, z: number, max = 40): { x: number; z: number; heading: number } | null {
+  if (!streets) {
+    loadStreets();
+    return null;
+  }
+  let best: { x: number; z: number; heading: number } | null = null;
+  let bestD = max;
+  for (const s of streets) {
+    for (let i = 1; i < s.p.length; i++) {
+      const [ax, az] = s.p[i - 1];
+      const [bx, bz] = s.p[i];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const L = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L));
+      const px = ax + vx * t, pz = az + vz * t;
+      const d = Math.hypot(x - px, z - pz);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: px, z: pz, heading: Math.atan2(vx, vz) };
+      }
+    }
+  }
+  return best;
+}
+
 export function getChinatownZone(lat: number, lng: number): { en: string; cn: string } {
   const { x, z } = gpsToLocalXZ(lat, lng);
   const m = worldToMaxwellLocalXZ(x, z);
