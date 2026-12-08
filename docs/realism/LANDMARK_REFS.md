@@ -66,9 +66,9 @@ Facts: built 1826-35 by the Chulias; South Indian gateway with a Neo-Classical p
 | [Buddha Tooth Relic Temple, Singapore, 20240122 0810 2924 01.jpg](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0810_2924_01.jpg) | 2024-01-22 | CC BY 4.0 | Jakub Hałun | Second view |
 | [Buddha Tooth Relic Temple (2025, Eastern Entrance).jpg](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_(2025,_Eastern_Entrance).jpg) | 2025-02-18 | CC BY 4.0 | Icantthinkofanamexd | **Primary.** Front from below: two-tier bracket clusters with cream block faces, rafters, blue-and-gilt name board (reads right to left), five-colour bunting |
 | [Buddha Tooth Relic Temple (2025, Western Entrance).jpg](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_(2025,_Western_Entrance).jpg) | 2025-02-18 | CC BY 4.0 | Icantthinkofanamexd | West entrance |
-| [Singapore (2026) - 197.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_197.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | Latest (2026-11-23) |
-| [Singapore (2026) - 200.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_200.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | Latest (2026-11-23) |
-| [Singapore (2026) - 195.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_195.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | Latest (2026-11-23) |
+| [Singapore (2026) - 197.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_197.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | interior or detail view, not used for the exterior |
+| [Singapore (2026) - 200.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_200.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | interior or detail view, not used for the exterior |
+| [Singapore (2026) - 195.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_195.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | interior or detail view, not used for the exterior |
 | [Buddha Tooth Relic Temple 14-05-2024(1).jpg](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg) | 2024-05-14 | CC BY-SA 4.0 | LN9267 | 2024 street view |
 | [BTRTM as seen from Maxwell MRT entrance (2025) - img 03.jpg](https://commons.wikimedia.org/wiki/File:BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_03.jpg) | 2025-03-02 | CC BY 4.0 | Chainwit. | From Maxwell MRT, 2025 |
 
