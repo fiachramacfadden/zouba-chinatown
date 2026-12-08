@@ -831,6 +831,40 @@
   user-select: none;
 }
 
+.zb-badges[data-locked] {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 0;
+  padding-top: 6px;
+  opacity: 0.7;
+}
+.zb-badges[data-locked] .zb-badge {
+  padding: 5px 0;
+  justify-content: center;
+}
+.zb-badge-hint {
+  min-height: 18px;
+  padding: 2px 12px 10px;
+  font: 500 var(--zb-t-13) / 18px var(--zb-font);
+  color: var(--zb-text-3);
+  text-align: center;
+}
+
+/* engine-drawn notes (photo mode's status, the F8 graphics note): dressed from here to match; they have no classes of their own */
+[data-photo-mode],
+body > div[style*='z-index: 9999'][style*='top: 18px'][style*='translateX(-50%)'] {
+  padding: 9px 16px !important;
+  border-radius: var(--zb-r-m) !important;
+  background: var(--zb-ink) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--zb-text) !important;
+  font: 500 var(--zb-t-13) / 1.2 var(--zb-font) !important;
+  letter-spacing: 0 !important;
+}
+[data-photo-mode] {
+  bottom: calc(22px + var(--zb-safe-b)) !important;
+}
+
 /* controls: what it does, and its key; one short list at a time */
 .zb-keys {
   display: grid;
