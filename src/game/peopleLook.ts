@@ -1363,6 +1363,55 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
   });
 }
 
+/**
+ * A headscarf's crochet fringe (Female_Adult_06's alpha cards) closed into solid cloth with a fringed hem: its lace
+ * holes show the dress beneath, which in other colours reads as torn patches. Alpha is blurred and re-thresholded.
+ */
+function solidLace(t: THREE.Texture): THREE.Texture {
+  const img = t.image as CanvasImageSource & { width: number; height: number };
+  if (!img?.width) return t;
+  try {
+    const w = img.width, h = img.height;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, w, h);
+    const a = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) a[i] = d.data[i * 4 + 3] / 255;
+    const r = Math.max(1, Math.round(w / 128)); // ~2 px at 256
+    const blur = (src: Float32Array, dx: number, dy: number) => {
+      const out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, n = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = x + k * dx, yy = y + k * dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          s += src[yy * w + xx];
+          n++;
+        }
+        out[y * w + x] = s / n;
+      }
+      return out;
+    };
+    const b = blur(blur(a, 1, 0), 0, 1);
+    for (let i = 0; i < w * h; i++) {
+      const closed = b[i] > 0.42 ? 1 : 0;
+      d.data[i * 4 + 3] = Math.round(255 * Math.max(a[i], closed));
+    }
+    g.putImageData(d, 0, 0);
+    const out = new THREE.CanvasTexture(c);
+    out.flipY = t.flipY;
+    out.colorSpace = t.colorSpace;
+    out.wrapS = t.wrapS;
+    out.wrapT = t.wrapT;
+    return out;
+  } catch {
+    return t;
+  }
+}
+
 /** Mean linear luminance of a texture's opaque texels (hair cards), read once from a 32 px copy. */
 function meanLum(t: THREE.Texture | null | undefined): number {
   const img = t?.image as CanvasImageSource | undefined;
@@ -1484,6 +1533,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
       // Skin and cloth both read better slightly matte under the tropical sun.
       if (m.name === 'rb_head') m.roughness = 0.62;
       if (m.name === 'rb_body') m.roughness = 0.82;
+      if (m.name === 'rb_hair' && (b.crowd?.headSlot ?? RB_LEGACY_MASK.get(b.name)?.headSlot) === 'scarf' && m.map) m.map = solidLace(m.map);
       if (m.name === 'rb_hair') {
         m.roughness = 0.55;
         if (RB_DARK_HAIR.has(b.name as RbName)) m.color.setRGB(0.16, 0.12, 0.1);
@@ -1516,7 +1566,10 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
       if (!look) name = 'Male_Adult_16_MaleAdult10';
       else if (look.special === 'hongle') name = 'Female_Adult_11_Hongle';
       else if (role === 'police') name = policeBody(female, v, look);
-      else if (role === 'cook' && !(picked = picker.pick({ female, role: 'cook', at: mo.at }, rng(v * 5113 + (female ? 17 : 5)))))
+      else if (role === 'cook' && !(picked =
+        picker.pick({ female, role: 'cook', at: mo.at }, rng(v * 5113 + (female ? 17 : 5)))
+        // (the low and medium tiers may hold few older locals in everyday clothes: any local adult then)
+        ?? picker.pick({ female, role: 'npc', eth: ['chinese', 'malay', 'indian', 'eurasian'], age: ['adult', 'elder', 'young'], at: mo.at }, rng(v * 5113 + 3))))
         name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
       else if (role === 'cook' && picked) {
         // hawkers come from the same pool as everyone else, so no two stalls share a cook
@@ -1587,10 +1640,9 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
           top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0] },
           bottom: { colour: cw.bottom ? bottom : null, lum: cw.bottomLum, channel: [0, 1, 0] },
           head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1] } : null,
-          // alpha cards: hair, or on the hijab bodies the scarf's fringe (the headscarf's colour, or the jubah's
-          // when the tudung is part of the body garment)
-          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] }
-            : src.body.hijab && cw.top && top ? { colour: top, lum: src.hairLum, channel: [1, 1, 1] } : null,
+          // alpha cards: hair and lashes, or the headscarf's lace fringe (Female_Adult_06); Female_Adult_10's cards are
+          // only her lashes
+          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] } : null,
         };
         picker.record(src.body, variant, mo.at);
       } else if (picked) picker.record(picked, `${tee ?? ''}|${jeans ?? ''}`, mo.at);

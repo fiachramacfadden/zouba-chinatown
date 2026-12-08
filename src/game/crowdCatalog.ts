@@ -202,8 +202,11 @@ export class CrowdPicker {
 
   /** Distinct bodies spawned so far, the realised ethnicity and age shares, and the spread of uses (debug: __zb.dbgRb.picker). */
   stats() {
-    const n = [...this.byGroup.values()].reduce((a, b) => a + b, 0) || 1;
-    const share = (pre: string) => Object.fromEntries([...this.byGroup].filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), +(v / n).toFixed(3)]));
+    const share = (pre: string) => {
+      const g = [...this.byGroup].filter(([k]) => k.startsWith(pre));
+      const n = g.reduce((a, [, v]) => a + v, 0) || 1;
+      return Object.fromEntries(g.map(([k, v]) => [k.slice(pre.length), +(v / n).toFixed(3)]));
+    };
     return { bodies: this.uses.size, eth: share('e:'), age: share('a:'), uses: Object.fromEntries([...this.uses].sort((a, b) => b[1] - a[1])), placed: this.placed.length };
   }
 

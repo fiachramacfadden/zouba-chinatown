@@ -446,7 +446,7 @@ export class GameEngine {
   private tileRaycaster = new THREE.Raycaster();
   private cooks: THREE.Object3D[] = [];
   private life!: PeopleLife;
-  private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } }[] = [];
+  private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone }; thighDir?: THREE.Vector3; shinDir?: THREE.Vector3 }[] = [];
 
   private dracoLoader: DRACOLoader;
   private gltfLoader: GLTFLoader;
@@ -1554,7 +1554,7 @@ export class GameEngine {
       interiors.pushPeople(this.city);
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
-        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook');
+        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook', undefined, { at: { x: ck.x, z: ck.z } });
         if (!h.rocketbox) this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
         const clip = ck.female ? h.clips.talk : h.clips.cook;
         const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
@@ -1583,7 +1583,8 @@ export class GameEngine {
           if (o.name === 'RightUpLeg') bones.thighR = o;
           if (o.name === 'RightLeg') bones.shinR = o;
         });
-        this.seatedDiners.push({ root, heading: dn.heading, bones });
+        const fit = h.rocketbox ? this.fitSeated(root, bones, dn.x, dn.y, dn.z, dn.heading) : null;
+        this.seatedDiners.push({ root, heading: dn.heading, bones, ...fit });
         addPerson(h, root, h.clips.idle, 'diner', dn.female);
       });
 
@@ -5648,7 +5649,7 @@ export class GameEngine {
    * 'rb:hongle') or any skinned GLB built on the Rocketbox skeleton (url, scaled to h metres) at (x, z) facing
    * heading (radians), in the given clip at time t; animate keeps it playing. debugClearSpawned() removes them.
    */
-  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean } = {}) {
+  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean; seat?: number } = {}) {
     if (!this.dbgRb || !this.dbgLoadGltf) return null;
     const female = opts.female ?? true;
     let model: THREE.Object3D;
@@ -5690,6 +5691,19 @@ export class GameEngine {
     mixer.update(opts.t ?? 0.5);
     model.userData.dbgMixer = mixer;
     if (opts.animate) this.ambientMixers.push(mixer);
+    if (opts.seat !== undefined) {
+      // on a hawker stool at floor height opts.seat, fitted and posed like the diners
+      const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
+      model.traverse((o: any) => {
+        if (o.name === 'LeftUpLeg') bones.thighL = o;
+        if (o.name === 'LeftLeg') bones.shinL = o;
+        if (o.name === 'RightUpLeg') bones.thighR = o;
+        if (o.name === 'RightLeg') bones.shinR = o;
+      });
+      model.position.y = opts.seat;
+      const fit = this.fitSeated(model, bones, x, opts.seat, z, heading);
+      this.seatedDiners.push({ root: model, heading, bones, ...fit });
+    }
     (this.dbgSpawned ??= []).push(model);
     return model;
   }
@@ -5698,6 +5712,8 @@ export class GameEngine {
     const gone = new Set((this.dbgSpawned ?? []).map((m) => m.userData.dbgMixer));
     this.ambientMixers = this.ambientMixers.filter((m) => !gone.has(m));
     for (const m of this.dbgSpawned ?? []) m.removeFromParent();
+    const spawned = new Set(this.dbgSpawned ?? []);
+    this.seatedDiners = this.seatedDiners.filter((d) => !spawned.has(d.root));
     this.dbgSpawned = [];
   }
 
@@ -5931,14 +5947,51 @@ export class GameEngine {
     bone.updateMatrixWorld(true);
   }
 
+  /**
+   * Seat a diner on a hawker stool (top 0.49 m, table 0.86 m away, radius 0.47, underside 0.725 m) to fit their own
+   * legs: the hip joints a little above the seat, thighs sloped so the shins nearly reach the floor, shins angled
+   * forward when the legs are long and left hanging when short (children), and the body moved back if the knees
+   * would come up into the table. Returns the leg directions for applySeatedPoses.
+   */
+  private fitSeated(root: THREE.Object3D, b: { thighL?: THREE.Bone; shinL?: THREE.Bone }, x: number, floor: number, z: number, heading: number) {
+    const foot = b.shinL?.children.find((c) => (c as THREE.Bone).isBone);
+    if (!b.thighL || !b.shinL || !foot) return null;
+    root.updateMatrixWorld(true);
+    const pU = b.thighL.getWorldPosition(new THREE.Vector3());
+    const pK = b.shinL.getWorldPosition(new THREE.Vector3());
+    const pF = foot.getWorldPosition(new THREE.Vector3());
+    const lt = pU.distanceTo(pK), ls = pK.distanceTo(pF);
+    const ankle = THREE.MathUtils.clamp(pF.y - root.position.y, 0.04, 0.12);
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    const seat = floor + 0.49;
+    const hipY = seat + 0.09 * (lt / 0.45);
+    // thighs: slope down just enough for a near-upright shin to reach the floor
+    const kneeWant = floor + ankle + ls * 0.97;
+    const sinT = THREE.MathUtils.clamp((hipY - kneeWant) / lt, -0.15, 0.45);
+    const cosT = Math.sqrt(1 - sinT * sinT);
+    const kneeY = hipY - lt * sinT;
+    const drop = kneeY - (floor + ankle);
+    const shinDir = drop >= ls * 0.995
+      ? new THREE.Vector3(fx * 0.12, -1, fz * 0.12).normalize() // short legs: feet hang
+      : (() => { const c = Math.max(drop / ls, 0.2), hz = Math.sqrt(1 - c * c); return new THREE.Vector3(fx * hz, -c, fz * hz); })();
+    // knees under the table: if they would touch its underside, sit further back
+    const reach = lt * cosT;
+    const back = kneeY + 0.07 > floor + 0.72 && reach > 0.36 ? reach - 0.36 : 0;
+    root.position.x = x - fx * back;
+    root.position.z = z - fz * back;
+    root.position.y += hipY - pU.y;
+    root.updateMatrixWorld(true);
+    return { thighDir: new THREE.Vector3(fx * cosT, -sinT, fz * cosT), shinDir };
+  }
+
   // Bend legs of seated diners after the mixer has posed them (thighs forward, shins down)
   private applySeatedPoses() {
     for (const d of this.seatedDiners) {
       const fx = Math.sin(d.heading);
       const fz = Math.cos(d.heading);
       if (!d.root.visible) continue;
-      const thighDir = this._sv4.set(fx, -0.12, fz).normalize();
-      const shinDir = this._sv5.set(fx * 0.12, -1, fz * 0.12).normalize();
+      const thighDir = d.thighDir ?? this._sv4.set(fx, -0.12, fz).normalize();
+      const shinDir = d.shinDir ?? this._sv5.set(fx * 0.12, -1, fz * 0.12).normalize();
       this.aimBone(d.bones.thighL, thighDir);
       this.aimBone(d.bones.shinL, shinDir);
       this.aimBone(d.bones.thighR, thighDir);
