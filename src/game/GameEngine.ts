@@ -410,6 +410,16 @@ export interface GameEngineCallbacks {
   onNearPersonChange?: (name: string | null) => void;
 }
 
+/** What syncMaterialMirrors copies from a split material to its clones (maps, flags and factors). */
+const MIRROR_SCALARS = [
+  'visible', 'opacity', 'transparent', 'alphaTest', 'depthWrite', 'depthTest', 'side', 'blending', 'toneMapped', 'fog',
+  'vertexColors', 'flatShading', 'wireframe', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'colorWrite',
+  'map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'bumpMap', 'envMap',
+  'emissiveIntensity', 'roughness', 'metalness', 'envMapIntensity', 'aoMapIntensity', 'lightMapIntensity', 'bumpScale',
+  'transmission', 'thickness', 'ior', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'iridescence', 'specularIntensity',
+];
+const MIRROR_COLORS = ['color', 'emissive', 'sheenColor', 'specularColor', 'attenuationColor'];
+
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -839,6 +849,13 @@ export class GameEngine {
       const authFetch = auth.fetchData.bind(auth);
       auth.fetchData = async (url: string, options: RequestInit) => {
         const res = await authFetch(url, options);
+        // Refused (the shared daily cap on root loads, or a bad key): give the tiles ~8 s to come in
+        // anyway, then play on with the procedural city (see dropGoogleTiles).
+        if (res instanceof Response && (res.status === 403 || res.status === 429) && !this.tilesRefusedTimer) {
+          this.tilesRefusedTimer = window.setTimeout(() => {
+            if (this.tiles === tiles && !((tiles as any).stats?.loaded > 0)) this.dropGoogleTiles(`refused (${res.status})`);
+          }, 8000);
+        }
         if (!(res instanceof Response) || !res.ok) return res;
         const body = await res.arrayBuffer();
         return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
@@ -919,6 +936,10 @@ export class GameEngine {
       tiles.addEventListener('dispose-model', (e: any) => {
         this.tileScenes.delete(e.scene);
       });
+      // The root tileset itself failed (refused, offline): no tiles this session.
+      tiles.addEventListener('load-error', (e: any) => {
+        if (!e.tile) this.dropGoogleTiles(String(e.error?.message ?? e.error ?? 'root tileset failed'));
+      });
       // Fires whenever the queue for the current view drains: the street around the camera is in.
       tiles.addEventListener('tiles-load-end', () => {
         if (((tiles as any).stats?.loaded ?? 0) >= 150) this.markLoaded('tiles');
@@ -931,6 +952,32 @@ export class GameEngine {
       console.error('Google 3D Tiles failed to start:', err);
       this.markLoaded('tiles');
     }
+  }
+
+  /**
+   * Google refused the tiles (the daily root-load cap shared with the live site, or a bad key): stop
+   * asking, free the renderer and let the title screen go on with the procedural city. Deferred a
+   * tick, since it can be called from inside tiles.update().
+   */
+  private tilesRefusedTimer = 0;
+  private dropGoogleTiles(why: string) {
+    const tiles = this.tiles;
+    if (!tiles) return;
+    this.tiles = null;
+    window.clearTimeout(this.tilesRefusedTimer);
+    console.warn(`Google 3D Tiles unavailable (${why}): playing with the procedural city`);
+    this.markLoaded('tiles');
+    window.setTimeout(() => {
+      this.scene.remove(tiles.group);
+      this.tileScenes.clear();
+      this.tileCullQueue.length = 0;
+      this.tileUploadQueue.length = 0;
+      try {
+        tiles.dispose();
+      } catch {
+        // a half-started renderer may throw on dispose: it is unreachable either way
+      }
+    }, 0);
   }
 
   /**
@@ -2296,6 +2343,7 @@ export class GameEngine {
 
   /** Compile every program variant `root` can draw with, now, for the current time of day. */
   private warmObject(root: THREE.Object3D) {
+    if (root !== this.tiles?.group) this.splitTwoPassMaterials(root);
     addSightFadeTree(root, (o) => o === this.tiles?.group);
     const layers = this.collectVariants(root);
     if (!layers.length) return;
@@ -2379,6 +2427,127 @@ export class GameEngine {
   }
 
   /** After the warm-up: compile what is added to the scene as it is added. */
+  /**
+   * A material drawn by meshes that need different shader variants (instanced, batched, skinned, with
+   * or without instance colours) makes three re-derive its program parameters at every switch, many
+   * times a frame. Each variant beyond the most common gets its own clone (same maps, hooks and
+   * userData). syncMaterialMirrors() copies every later change to the original onto the clone, once
+   * a frame, so night lighting, fades and colour changes still reach every mesh.
+   */
+  private materialMirrors: { src: THREE.Material; dst: THREE.Material; ver: number; side?: boolean }[] = [];
+  private splitMaterialVariants(root: THREE.Object3D) {
+    const kind = (o: any) => (o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : o.isBatchedMesh ? 'b' : o.isSkinnedMesh ? 's' : 'p');
+    const users = new Map<THREE.Material, Map<string, THREE.Mesh[]>>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      let by = users.get(m.material);
+      if (!by) users.set(m.material, (by = new Map()));
+      const k = kind(m);
+      let list = by.get(k);
+      if (!list) by.set(k, (list = []));
+      list.push(m);
+    });
+    for (const [mat, by] of users) {
+      if (by.size < 2 || (mat as any).isShaderMaterial) continue;
+      const groups = [...by.values()].sort((a, b) => b.length - a.length);
+      for (const list of groups.slice(1)) {
+        const c = mat.clone();
+        c.onBeforeCompile = mat.onBeforeCompile;
+        c.customProgramCacheKey = mat.customProgramCacheKey;
+        c.userData = mat.userData;
+        (c as any).defines = (mat as any).defines; // same object: a define switched later reaches both
+        for (const m of list) m.material = c;
+        this.materialMirrors.push({ src: mat, dst: c, ver: mat.version });
+      }
+    }
+    if (this.materialMirrors.length) console.info(`[gpu] ${this.materialMirrors.length} material variant clones`);
+  }
+
+  /**
+   * three draws a transparent double-sided material in two passes, back faces then front, and flips
+   * the material's side with needsUpdate for each: two program re-derivations per mesh per frame
+   * (glass panes, frit, skylights, bus glass, hair fringes: ~90 a frame). For glass the back-then-front
+   * order makes no visible difference (day and night stills match), so it draws in one pass
+   * (forceSinglePass). Long-hair fringes (userData.zbKeepTwoPass) do need it: in one pass a fringe card
+   * can cover the face from the side. Those two passes become geometry groups with a back-face and a
+   * front-face clone, drawn in the same order without the flips; the clones follow the original
+   * through syncMaterialMirrors, and photo mode reads the original from userData.zbTwoPass.
+   * ?twopass=single|split forces one way for all of them (A/B stills).
+   */
+  private twoPassPairs = new Map<THREE.Material, THREE.Material[]>();
+  /** Which see-through materials went which way (debug probes). */
+  public twoPassReport = { single: [] as string[], split: [] as string[] };
+  private splitTwoPassMaterials(root: THREE.Object3D) {
+    const pairs = this.twoPassPairs;
+    const before = pairs.size;
+    // every mesh using each candidate material
+    const users = new Map<THREE.Material, THREE.Mesh[]>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      const mat = m.material;
+      if (!mat.transparent || mat.side !== THREE.DoubleSide || mat.forceSinglePass || (mat as any).isShaderMaterial) return;
+      let list = users.get(mat);
+      if (!list) users.set(mat, (list = []));
+      list.push(m);
+    });
+    const mode = new URLSearchParams(location.search).get('twopass');
+    let flat = 0;
+    for (const [mat, list] of users) {
+      if (pairs.has(mat) || mode === 'split' || (mat.userData.zbKeepTwoPass && mode !== 'single')) continue;
+      mat.forceSinglePass = true;
+      this.twoPassReport.single.push(`${mat.name || mat.type} (${list.map((m) => m.name || m.parent?.name).slice(0, 3).join(', ')})`);
+      flat++;
+    }
+    for (const [mat, list] of users)
+      if (!mat.forceSinglePass && !pairs.has(mat)) this.twoPassReport.split.push(`${mat.name || mat.type} (${list.map((m) => m.name || m.parent?.name).slice(0, 3).join(', ')})`);
+    if (flat) console.info(`[gpu] ${flat} see-through double-sided materials drawn in one pass`);
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      const mat = m.material;
+      if (!mat.transparent || mat.side !== THREE.DoubleSide || mat.forceSinglePass || (mat as any).isShaderMaterial) return;
+      const g = m.geometry;
+      if (g.groups.length && !g.userData.zbTwoPass) return;
+      let pair = pairs.get(mat);
+      if (!pair) {
+        pair = [THREE.BackSide, THREE.FrontSide].map((side) => {
+          const c = mat.clone();
+          c.side = side;
+          c.onBeforeCompile = mat.onBeforeCompile;
+          c.customProgramCacheKey = mat.customProgramCacheKey;
+          c.userData = mat.userData;
+          (c as any).defines = (mat as any).defines;
+          this.materialMirrors.push({ src: mat, dst: c, ver: mat.version, side: true });
+          return c;
+        });
+        pairs.set(mat, pair);
+      }
+      if (!g.userData.zbTwoPass) {
+        g.addGroup(0, Infinity, 0);
+        g.addGroup(0, Infinity, 1);
+        g.userData.zbTwoPass = true;
+      }
+      m.userData.zbTwoPass = mat;
+      m.material = pair;
+    });
+    if (pairs.size > before) console.info(`[gpu] ${pairs.size} two-pass materials split into back and front groups`);
+  }
+
+  /** Once a frame: whatever changed on a split material since last frame, onto its clones. */
+  private syncMaterialMirrors() {
+    for (const mm of this.materialMirrors) {
+      const s = mm.src as any, d = mm.dst as any;
+      for (const k of MIRROR_SCALARS) if (k in s && d[k] !== s[k] && (k !== 'side' || !mm.side)) d[k] = s[k];
+      for (const k of MIRROR_COLORS) if (s[k]?.isColor && !d[k].equals(s[k])) d[k].copy(s[k]);
+      if (s.version !== mm.ver) {
+        mm.ver = s.version;
+        d.needsUpdate = true;
+      }
+    }
+  }
+
   private watchSceneAdds() {
     const scene = this.scene as any;
     const add = scene.add.bind(scene);
@@ -2402,6 +2571,8 @@ export class GameEngine {
   private async warmPass(): Promise<{ uploads: Promise<void> }> {
     // Poles, posts and signs between the camera and the player dither out (camera/sightFade.ts):
     // hooked before anything compiles, so the warm-up builds the programs that will be used.
+    this.splitMaterialVariants(this.scene);
+    this.splitTwoPassMaterials(this.scene);
     addSightFadeTree(this.scene, (o) => o === this.tiles?.group);
     // With KHR_parallel_shader_compile the driver compiles them off the main thread.
     const layers = this.collectVariants(this.scene);
@@ -6683,6 +6854,7 @@ export class GameEngine {
     }
     this.drawOnce = false;
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
+    this.syncMaterialMirrors();
     this.quality.beginGpu();
     this.pipeline.render(elapsed);
     this.quality.endGpu();

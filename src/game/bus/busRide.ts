@@ -404,7 +404,8 @@ export class BusSystem {
         if (this.followPath(r, dt, 1.7)) {
           r.state = 'walk';
           r.t = 0;
-          r.faceTo = 0;
+          // card tapped: turn to face down the aisle (bus space -z, toward the rear; the door is at the front)
+          r.faceTo = Math.PI;
         }
         // tap the card at the reader
         if (!r.tapped && r.path.length === 1) {
