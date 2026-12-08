@@ -164,7 +164,7 @@ class StoryWorld {
       c.fillText('LOBBY · LIFTS 1–8', 256, 104);
     });
     const glass = new THREE.MeshStandardMaterial({ color: '#1a2730', roughness: 0.08, metalness: 0.6, emissive: '#2a3640', emissiveIntensity: 0.4 });
-    front(SWEE_FACADE, 3.2, 3.0, swee, glass, 3.4, 0.85, 3.6);
+    front(SWEE_FACADE, 2.2, 2.9, swee, glass, 2.4, 0.6, 3.35);
     const dc1 = canvasTex(256, 96, (c) => {
       c.fillStyle = '#e5e7eb';
       c.fillRect(0, 0, 256, 96);
