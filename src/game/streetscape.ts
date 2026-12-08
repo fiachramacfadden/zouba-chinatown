@@ -262,8 +262,10 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  const greyC = scan('pave_grey_diff.jpg', true), greyN = scan('pave_grey_nor_gl.jpg', false), greyR = scan('pave_grey_rough.jpg', false);
-  const terC = scan('pave_terra_diff.jpg', true), terN = scan('pave_terra_nor_gl.jpg', false), terR = scan('pave_terra_rough.jpg', false);
+  // one atlas pair for both sets (2048 x 1024: grey left, 3.5 m square; terracotta right, 1.6 m square), so the
+  // ground stays within the sampler budget next to the shadow, AO and GI textures: colour, and normal XY with
+  // roughness in blue
+  const paveC = scan('pave_atlas_diff.jpg', true), paveNR = scan('pave_atlas_nr.jpg', false);
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -272,12 +274,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const uniforms = {
     uMask: { value: blank as THREE.Texture },
     uMB: { value: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) },
-    uGreyC: { value: greyC },
-    uGreyN: { value: greyN },
-    uGreyR: { value: greyR },
-    uTerC: { value: terC },
-    uTerN: { value: terN },
-    uTerR: { value: terR },
+    uPaveC: { value: paveC },
+    uPaveNR: { value: paveNR },
     uGreySeg: { value: PAGODA_GREY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uInlaySeg: { value: TRENGGANU_INLAY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uPlaza: { value: plaza },
@@ -298,8 +296,13 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
 varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
 uniform sampler2D uPlaza;
-uniform sampler2D uGreyC; uniform sampler2D uGreyN; uniform sampler2D uGreyR;
-uniform sampler2D uTerC; uniform sampler2D uTerN; uniform sampler2D uTerR;
+uniform sampler2D uPaveC; uniform sampler2D uPaveNR;
+/** sample one half of a paver atlas with its own wrap (set 0 grey, 1 terracotta); explicit gradients keep the
+ * wrap seams out of the mip selection */
+vec4 paveAt(sampler2D t, vec2 uv, float set) {
+  vec2 g = vec2(0.5, 1.0);
+  return textureGrad(t, vec2((fract(uv.x) + set) * 0.5, fract(uv.y)), dFdx(uv) * g, dFdy(uv) * g);
+}
 uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
 float paveSegD(vec2 p, vec4 s, out float t) {
   vec2 a = s.xy, d = s.zw - s.xy;
@@ -327,13 +330,15 @@ if (mk.r > 0.5) discard;
 float dd = (1.0 - mk.g) * ${RAMP.toFixed(1)};
 // scanned pavers: grey on the general footpaths (axis aligned) and Pagoda St; terracotta on the other pedestrian
 // streets, both laid at 45 degrees to the street grid there
-const vec2 GREY_SZ = vec2(3.5, 1.75);
+const vec2 GREY_SZ = vec2(3.5, 3.5);
 vec2 uvSide = pw / GREY_SZ;
-vec3 cSide = texture2D(uGreyC, uvSide).rgb * vec3(1.36, 1.34, 1.3);
+vec3 cSide = paveAt(uPaveC, uvSide, 0.0).rgb * vec3(1.12, 1.1, 1.06);
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
 vec2 uvPedG = pr / GREY_SZ + vec2(0.37, 0.21);
 vec2 uvPedT = pr / 1.6;
-vec3 cPed = texture2D(uTerC, uvPedT).rgb * 0.92;
+vec3 cPed = paveAt(uPaveC, uvPedT, 1.0).rgb;
+// weathered terracotta in the photos is a muted brown-red, not the scan's fresh orange
+cPed = mix(vec3(dot(cPed, vec3(0.3, 0.59, 0.11))), cPed, 0.7) * vec3(0.86, 0.8, 0.8);
 int pedK = 2;
 bool inlay = false;
 {
@@ -342,7 +347,7 @@ bool inlay = false;
   // segments, and a grey granite centre, all with sunk joints
   float tq, dmin = 1e3;
   for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
-  if (dmin < 9.0) { cPed = texture2D(uGreyC, uvPedG).rgb * vec3(1.36, 1.34, 1.3); pedK = 1; }
+  if (dmin < 9.0) { cPed = paveAt(uPaveC, uvPedG, 0.0).rgb * vec3(1.12, 1.1, 1.06); pedK = 1; }
   float acc = 0.0;
   for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
     vec4 sg = uInlaySeg[i];
@@ -416,8 +421,10 @@ float zbPaveR = 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
   vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
-  vec3 nm = (pk == 2 ? texture2D(uTerN, puv).xyz : texture2D(uGreyN, puv).xyz) * 2.0 - 1.0;
-  float rr = pk == 2 ? texture2D(uTerR, puv).r : texture2D(uGreyR, puv).r;
+  vec4 nr = paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
+  vec2 nxy = nr.xy * 2.0 - 1.0;
+  vec3 nm = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
+  float rr = nr.b;
   vec3 T = pk == 0 ? vec3(1.0, 0.0, 0.0) : vec3(0.70710678, 0.0, 0.70710678);
   vec3 Bv = pk == 0 ? vec3(0.0, 0.0, 1.0) : vec3(-0.70710678, 0.0, 0.70710678);
   zbPaveN = normalize(T * nm.x + Bv * nm.y + vec3(0.0, 1.0, 0.0) * max(nm.z, 0.2));

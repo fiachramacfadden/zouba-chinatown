@@ -221,47 +221,87 @@ function heritageLampGeometry(twin: boolean): { body: THREE.BufferGeometry; lens
     g.translate(x, y, z);
     parts.push(colored(g, c, 0.7, 0.6));
   };
-  // stepped base, a slender column with a collar, a ball-and-spike top
-  add(new THREE.CylinderGeometry(0.17, 0.2, 0.5, 12), 0, 0.25, 0);
-  add(new THREE.CylinderGeometry(0.12, 0.16, 0.35, 12), 0, 0.67, 0);
-  add(new THREE.CylinderGeometry(0.055, 0.085, H - 0.85, 12, 1, true), 0, 0.85 + (H - 0.85) / 2, 0);
-  add(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), 0, 2.6, 0);
-  add(new THREE.SphereGeometry(0.075, 10, 8), 0, H + 0.05, 0);
-  add(new THREE.ConeGeometry(0.03, 0.22, 6), 0, H + 0.22, 0);
+  /** turned (lathe) part from a [radius, height] profile, bottom to top */
+  const turn = (prof: [number, number][], seg = 20) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  // cast-iron base: plinth, ogee mouldings, a fluted drum and a waist (Commons, Pagoda St 2016-02-09 / 2025-02-24)
+  add(turn([[0.001, 0], [0.2, 0], [0.2, 0.06], [0.185, 0.08], [0.185, 0.12], [0.16, 0.16], [0.15, 0.24], [0.155, 0.3], [0.14, 0.34],
+    [0.13, 0.62], [0.145, 0.66], [0.145, 0.7], [0.11, 0.76], [0.1, 0.86], [0.085, 0.92], [0.078, 1.0]]), 0, 0, 0);
+  // fluted drum over the base (12 flutes), then the shaft: 16 shallow flutes tapering up
+  const flute = (g: THREE.BufferGeometry, n: number, depth: number) => {
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const r = Math.hypot(x, z);
+      if (r < 1e-4) continue;
+      const k = 1 - depth * (0.5 + 0.5 * Math.cos(Math.atan2(z, x) * n));
+      p.setX(i, x * k);
+      p.setZ(i, z * k);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  add(flute(new THREE.CylinderGeometry(0.135, 0.14, 0.26, 48, 1, true), 12, 0.07), 0, 0.47, 0);
+  add(flute(new THREE.CylinderGeometry(0.052, 0.075, H - 1.0, 48, 6, true), 16, 0.08), 0, 1.0 + (H - 1.0) / 2, 0);
+  // collars along the shaft and the capital under the arms
+  for (const y of [1.0, 2.6]) add(turn([[0.06, -0.04], [0.09, -0.02], [0.095, 0.0], [0.09, 0.02], [0.06, 0.04]]), 0, y, 0);
+  add(turn([[0.05, 0], [0.075, 0.03], [0.09, 0.08], [0.085, 0.12], [0.06, 0.14], [0.06, 0.18], [0.075, 0.2], [0.05, 0.24]]), 0, H - 0.62, 0);
+  // finial: ball and spike
+  add(turn([[0.001, 0], [0.04, 0.0], [0.07, 0.05], [0.075, 0.09], [0.06, 0.14], [0.03, 0.17], [0.012, 0.22], [0.004, 0.4], [0.001, 0.42]], 12), 0, H - 0.04, 0);
   const lens: THREE.BufferGeometry[] = [];
   for (const sg of twin ? [1, -1] : [1]) {
     const R = HERITAGE_LANTERN.reach;
-    // the arm: up and out from the column, ending in a small downturned curl over the lantern
+    // arm: a swept main bar, a lower scroll (C-scroll ending in a volute) and a curl over the lantern hanger
     const arm = new THREE.CubicBezierCurve3(
-      new THREE.Vector3(0, H - 0.55, 0),
-      new THREE.Vector3(0, H - 0.05, sg * 0.25),
-      new THREE.Vector3(0, H + 0.05, sg * 0.75),
-      new THREE.Vector3(0, H - 0.12, sg * R)
+      new THREE.Vector3(0, H - 0.5, 0),
+      new THREE.Vector3(0, H - 0.02, sg * 0.3),
+      new THREE.Vector3(0, H + 0.06, sg * 0.75),
+      new THREE.Vector3(0, H - 0.1, sg * R)
     );
-    parts.push(colored(new THREE.TubeGeometry(arm, 12, 0.028, 6, false), col));
-    // scroll bracket under the arm
-    const scroll = new THREE.TorusGeometry(0.17, 0.016, 5, 16, Math.PI * 1.6);
-    scroll.rotateY(Math.PI / 2);
-    add(scroll, 0, H - 0.5, sg * 0.24);
-    const curl = new THREE.TorusGeometry(0.07, 0.014, 5, 12, Math.PI * 1.5);
-    curl.rotateY(Math.PI / 2);
-    add(curl, 0, H - 0.2, sg * 0.55);
-    // hexagonal carriage lantern: drop rod, crown, canopy, glass, base, finial
+    parts.push(colored(new THREE.TubeGeometry(arm, 24, 0.024, 8, false), col));
+    // volute: an Archimedean spiral in the arm's plane
+    const vol = (cx: number, cy: number, r0: number, turns: number, flip: number) => {
+      const pts: THREE.Vector3[] = [];
+      const n = 40;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, a = t * turns * Math.PI * 2, r = r0 * (1 - 0.8 * t);
+        pts.push(new THREE.Vector3(0, cy + Math.sin(a) * r, sg * (cz(cx) + Math.cos(a) * r * flip)));
+      }
+      parts.push(colored(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.013, 6, false), col));
+    };
+    const cz = (x: number) => x;
+    // the brace from the shaft up under the arm, ending in a volute
+    const brace = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(0, H - 1.05, sg * 0.05),
+      new THREE.Vector3(0, H - 0.95, sg * 0.35),
+      new THREE.Vector3(0, H - 0.62, sg * 0.5),
+      new THREE.Vector3(0, H - 0.3, sg * 0.5)
+    );
+    parts.push(colored(new THREE.TubeGeometry(brace, 16, 0.016, 6, false), col));
+    vol(0.38, H - 0.34, 0.12, 1.25, -1);
+    vol(0.12, H - 0.85, 0.08, 1.1, 1);
+    // hexagonal carriage lantern (y = centre of the glass)
     const y = HERITAGE_LANTERN.y;
-    add(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 5), 0, y + 0.42, sg * R);
-    add(new THREE.SphereGeometry(0.04, 6, 5), 0, y + 0.35, sg * R);
-    add(new THREE.ConeGeometry(0.26, 0.16, 6), 0, y + 0.26, sg * R);
-    add(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 6), 0, y + 0.17, sg * R);
-    // glass frame posts (the glass itself is the lens)
+    const L = (g: THREE.BufferGeometry, gy: number, c = col) => add(g, 0, gy, sg * R, c);
+    L(new THREE.CylinderGeometry(0.01, 0.01, 0.14, 6), y + 0.5);
+    L(new THREE.TorusGeometry(0.035, 0.008, 6, 12).rotateY(Math.PI / 2), y + 0.6);
+    // crown: a hex roof with an overhanging drip lip, a pierced band and a small finial
+    L(turn([[0.001, 0.2], [0.03, 0.19], [0.06, 0.14], [0.16, 0.04], [0.235, 0.0], [0.24, -0.02], [0.2, -0.02]], 6), y + 0.2);
+    L(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 6), y + 0.18);
+    L(turn([[0.001, 0], [0.025, 0.02], [0.02, 0.07], [0.008, 0.1], [0.001, 0.11]], 8), y + 0.4);
+    // glazing frame: six corner posts, a top and bottom rail and a mid bar; the glass tapers in towards the bottom
     for (let k = 0; k < 6; k++) {
       const a0 = (k / 6) * Math.PI * 2;
-      const post = new THREE.BoxGeometry(0.016, 0.34, 0.016);
-      post.translate(Math.sin(a0) * 0.165, 0, Math.cos(a0) * 0.165);
-      add(post, 0, y, sg * R);
+      const top = new THREE.Vector3(Math.sin(a0) * 0.18, y + 0.16, sg * R + Math.cos(a0) * 0.18);
+      const bot = new THREE.Vector3(Math.sin(a0) * 0.125, y - 0.17, sg * R + Math.cos(a0) * 0.125);
+      parts.push(colored(tube(bot, top, 0.009, 0.009, 4), col));
     }
-    add(new THREE.CylinderGeometry(0.12, 0.13, 0.05, 6), 0, y - 0.18, sg * R);
-    add(new THREE.ConeGeometry(0.06, 0.12, 6).rotateX(Math.PI), 0, y - 0.26, sg * R);
-    const glass = new THREE.CylinderGeometry(0.17, 0.12, 0.34, 6, 1, true);
+    for (const [ry, rr] of [[0.16, 0.18], [0.0, 0.153], [-0.17, 0.125]] as const) L(new THREE.TorusGeometry(rr, 0.007, 4, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 6), y + ry);
+    // bottom: a turned bowl and a drop finial
+    L(turn([[0.001, -0.12], [0.03, -0.1], [0.07, -0.06], [0.12, -0.02], [0.13, 0.0]], 6), y - 0.17);
+    L(turn([[0.001, -0.12], [0.015, -0.09], [0.03, -0.04], [0.012, 0.0]], 8), y - 0.29);
+    // the glass: six tapered panes (with the lamp behind them lighting it at night)
+    const glass = new THREE.CylinderGeometry(0.175, 0.12, 0.33, 6, 1, true);
+    glass.rotateY(Math.PI / 6);
     glass.translate(0, y, sg * R);
     lens.push(glass);
   }
@@ -857,7 +897,8 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (s.moved > 0.05) S(L).nudged++;
     }
     const lensMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#fff3d6', emissiveIntensity: 0, roughness: 0.25 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: '#e8e2d2', emissive: '#ffd89a', emissiveIntensity: 0, roughness: 0.15, metalness: 0.1 });
+    // frosted lamp glass: pale and soft by day, lit from inside at night
+    const glassMat = new THREE.MeshStandardMaterial({ color: '#d6d8d4', emissive: '#ffd89a', emissiveIntensity: 0, roughness: 0.3, metalness: 0, side: THREE.DoubleSide });
     const s1 = stdLampGeometry(false), s2 = stdLampGeometry(true), hg = heritageLampGeometry(false), hg2 = heritageLampGeometry(true);
     addInst('ltaLampStd', s1.body, paint, std);
     addInst('ltaLampTwin', s2.body, paint, dbl);

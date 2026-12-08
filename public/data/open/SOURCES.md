@@ -241,7 +241,7 @@ are drawn in code (canvas).
 
 | File | Source | Licence | Changes |
 |---|---|---|---|
-| `pave_grey_diff.jpg`, `pave_grey_nor_gl.jpg`, `pave_grey_rough.jpg` | ambientCG PavingStones110, 1K JPG (https://ambientcg.com/view?id=PavingStones110), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour; re-saved as JPEG |
-| `pave_terra_diff.jpg`, `pave_terra_nor_gl.jpg`, `pave_terra_rough.jpg` | ambientCG PavingStones114, 1K JPG (https://ambientcg.com/view?id=PavingStones114), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour; green moss in the joints replaced with grout grey; re-saved as JPEG |
+| `pave_atlas_diff.jpg` (left half), `pave_atlas_nr.jpg` (left half) | ambientCG PavingStones110, 1K JPG (https://ambientcg.com/view?id=PavingStones110), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Tiled twice vertically to make a square. Normal XY and roughness packed into one map. |
+| `pave_atlas_diff.jpg` (right half), `pave_atlas_nr.jpg` (right half) | ambientCG PavingStones114, 1K JPG (https://ambientcg.com/view?id=PavingStones114), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Green moss in the joints replaced with grout grey. Normal XY and roughness packed. |
 
 Chosen to match dated photos of the real streets (reference only, nothing traced): Pagoda Street grey 100 x 200 mm concrete herringbone (Wikimedia Commons, 2019-11-04 and 2025-02-24) and Trengganu Street terracotta herringbone (Commons, 2025-02-24).
