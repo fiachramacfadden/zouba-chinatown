@@ -2268,6 +2268,12 @@ export async function buildShophouseLayer(
       group.add(m);
       if (far) farChunks.push({ m, minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, far });
     }
+    // The build arrays are plain JS number arrays (8 bytes a value) and this closure keeps every bucket
+    // alive with the group: ~900 MB of page memory once the meshes have their typed copies.
+    bucket.pos = [];
+    bucket.nor = [];
+    bucket.uv = [];
+    bucket.col = [];
   };
   /** Called by the engine every few frames with the camera position. */
   group.userData.lodScale = 1; // set by the graphics tier (low tier draws street detail over a shorter range)
