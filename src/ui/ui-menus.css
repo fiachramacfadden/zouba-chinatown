@@ -199,16 +199,133 @@
   font: 500 16px/1.2 var(--zb-font);
 }
 
-/* ------------------------------------------------------------------ the phone: a panel in the bottom right; a bottom sheet on a narrow screen */
+/* ------------------------------------------------------------------ the phone: a handset that rises in the bottom right; a bottom sheet on a narrow screen */
 .zb-phone {
   position: fixed;
-  right: 16px;
-  bottom: calc(16px + var(--zb-safe-b));
+  right: 22px;
+  bottom: calc(22px + var(--zb-safe-b));
   z-index: 48;
-  width: 340px;
-  height: min(540px, calc(100dvh - 32px));
+  width: 316px;
+  height: min(580px, calc(100dvh - 44px));
+  border: 1px solid #2c2a28;
+  border-radius: 36px;
+  /* the bezel: a hard ring, not a glow */
+  box-shadow: 0 0 0 5px #0a0909;
+  transform-origin: 100% 100%;
+  animation: pn-up 240ms var(--zb-ease) both;
   user-select: none;
   -webkit-user-select: none;
+}
+@keyframes pn-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+}
+.zb-phone .zb-bar {
+  padding: 8px 10px 0;
+}
+.zb-phone .zb-panel-body {
+  padding: 6px 8px 14px;
+}
+/* home: the clock, the street you are standing in, the apps */
+.pn-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 0 24px;
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.pn-here {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 24px 26px;
+}
+.pn-here .zb-hz {
+  font-size: var(--zb-t-44);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pn-here .zb-en {
+  font-size: var(--zb-t-13);
+}
+.pn-apps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 0 18px 22px;
+}
+.pn-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the icon is the word itself */
+.pn-app-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 1;
+  border-radius: 24px;
+  background: var(--zb-raise);
+  font-size: var(--zb-t-22);
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 140ms ease,
+    scale 140ms ease-out;
+}
+.pn-app[data-tone='acc'] .pn-app-icon {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+.pn-app[data-live] .pn-app-icon {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: -2px;
+}
+.pn-app:active .pn-app-icon {
+  scale: 0.96;
+}
+.pn-app:focus-visible {
+  outline: none;
+}
+.pn-app:focus-visible .pn-app-icon {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-app:not([data-tone]):hover .pn-app-icon {
+    background: var(--zb-raise-2);
+  }
+  .pn-app[data-tone='acc']:hover .pn-app-icon {
+    background: color-mix(in oklch, var(--zb-acc) 90%, #fff);
+  }
+}
+.pn-app-name {
+  font: 500 var(--zb-t-12) / 1.2 var(--zb-font);
+  color: var(--zb-text-2);
+  white-space: nowrap;
+}
+.pn-app-fig {
+  margin-top: -5px;
+  font: 500 11px/1 var(--zb-font);
+  color: var(--zb-text-3);
 }
 @media (max-width: 520px) {
   .zb-phone {
@@ -216,15 +333,354 @@
     right: 0;
     bottom: 0;
     width: auto;
-    height: min(74dvh, 620px);
-    border-radius: var(--zb-r-l) var(--zb-r-l) 0 0;
+    height: min(78dvh, 640px);
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: none;
     padding-bottom: var(--zb-safe-b);
+    transform-origin: 50% 100%;
+  }
+  /* home is short: as tall as the street name and the apps */
+  .zb-phone[data-app='home'] {
+    height: auto;
+  }
+  .pn-here {
+    flex: none;
+    padding-top: 14px;
+  }
+  .pn-apps {
+    gap: 14px;
+    padding: 0 24px 22px;
+  }
+  .pn-app-icon {
+    max-width: 92px;
   }
 }
-@media (max-height: 520px) {
+/* a short, wide screen (a phone on its side): the handset fills the right edge */
+@media (max-height: 520px) and (min-width: 521px) {
   .zb-phone {
-    bottom: 8px;
-    height: calc(100dvh - 16px);
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: 10px;
+    width: 320px;
+    height: calc(100dvh - 20px);
+    border-radius: 26px;
+    box-shadow: 0 0 0 3px #0a0909;
+  }
+  .pn-here {
+    padding-bottom: 14px;
+  }
+  .pn-here .zb-hz {
+    font-size: var(--zb-t-28);
+  }
+  .pn-apps {
+    gap: 8px 10px;
+    padding: 0 22px 14px;
+  }
+  .pn-app {
+    gap: 4px;
+  }
+  .pn-app-icon {
+    max-width: 62px;
+    border-radius: 18px;
+    font-size: var(--zb-t-18);
+  }
+  .pn-app-fig {
+    display: none;
+  }
+}
+/* the teacher's page: one thing to do now, then the rest */
+.pn-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 16px 16px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--zb-raise);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-hero:hover {
+    background: var(--zb-raise-2);
+  }
+}
+.pn-hero:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+.pn-hero-hz {
+  font-size: var(--zb-t-28);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pn-hero-sub {
+  margin-top: 2px;
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-hero-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  margin-top: 14px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+}
+.pn-hero-go .zb-hz {
+  font-size: 16px;
+  font-weight: 700;
+}
+.pn-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--zb-font);
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-2);
+}
+.zb-phone .ta-app > .flex-1 {
+  padding: 6px 10px 16px !important;
+}
+.zb-phone .ta-label {
+  margin: 16px 10px 4px;
+}
+/* three figures, read at a glance */
+.pn-figs {
+  display: flex;
+  gap: 22px;
+  padding: 6px 10px 8px;
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-figs b {
+  display: block;
+  font: 700 var(--zb-t-22) / 1.15 var(--zb-font);
+  color: var(--zb-text);
+}
+.pn-figs i {
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  font-style: normal;
+  color: var(--zb-text-3);
+}
+/* the lessons of a unit: small, quiet, lit once done */
+.pn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pn-chips > button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--zb-raise);
+  color: var(--zb-text-3);
+  font: 500 14px/1 var(--zb-font-hz);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pn-chips > button[data-on] {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+}
+/* a setting: its name, then one choice lit in a quiet track */
+.pn-setting {
+  padding-bottom: 2px;
+}
+.pn-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--zb-raise);
+}
+.pn-seg > button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--zb-text-3);
+  font: 500 var(--zb-t-13) / 1.1 var(--zb-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.pn-seg > button[data-on] {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+  font-weight: 600;
+}
+.pn-seg > button:focus-visible,
+.pn-chips > button:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .pn-seg > button,
+  .pn-chips > button {
+    min-height: 44px;
+  }
+}
+/* a switch, where a checkbox was */
+.zb-row-ctl input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 26px;
+  margin: 0;
+  border-radius: 13px;
+  background: var(--zb-raise-2);
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.zb-row-ctl input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms var(--zb-ease);
+}
+.zb-row-ctl input[type='checkbox']:checked {
+  background: var(--zb-acc);
+}
+.zb-row-ctl input[type='checkbox']:checked::after {
+  transform: translateX(16px);
+}
+.zb-row-ctl input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+.pn-call-btn {
+  width: 68px;
+  height: 68px;
+  animation: none;
+  touch-action: manipulation;
+}
+.pn-call-btn:not([data-state]) {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+/* street view: the photo is the page */
+.pn-sv {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 4px 10px 12px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0c0b0b;
+}
+.pn-sv img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 200ms ease;
+}
+.pn-sv:not([data-state='ok']) img {
+  opacity: 0;
+}
+.pn-sv-turn {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+}
+.pn-sv-turn .zb-tool {
+  background: var(--zb-ink);
+  color: var(--zb-text);
+}
+.pn-sv[data-state='none'] .pn-sv-turn {
+  display: none;
+}
+.pn-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  font: 500 var(--zb-t-13) / 1.4 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-empty .zb-hz {
+  font-size: var(--zb-t-28);
+  font-weight: 700;
+  color: var(--zb-text-2);
+}
+/* the journal's one number */
+.pn-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 14px 16px;
+}
+.pn-count-n {
+  font: 800 56px/1 var(--zb-font);
+  letter-spacing: -0.03em;
+}
+.pn-count-of {
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.pn-count-of .zb-hz {
+  font-size: var(--zb-t-15);
+  color: var(--zb-text-2);
+}
+.pn-count-due {
+  color: var(--zb-acc);
+}
+.pn-count .zb-pill {
+  align-self: center;
+}
+#journal .zb-line[data-done] > span:first-child {
+  color: var(--zb-text-3);
+}
+#journal .zb-line[data-here] {
+  font-weight: 600;
+}
+.pn-lead {
+  margin-top: 10px;
+  color: var(--zb-text-2);
+}
+#journal .zb-bar .zb-tab {
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  #journal .zb-bar .zb-tab {
+    min-height: 44px;
   }
 }
 .zb-call {
@@ -375,35 +831,30 @@
   user-select: none;
 }
 
-/* controls: two columns of key and what it does */
+/* controls: what it does, and its key; one short list at a time */
 .zb-keys {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 20px;
-  padding: 0 8px 12px;
-}
-@media (max-width: 520px) {
-  .zb-keys {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  padding: 2px 8px 10px;
 }
 .zb-keys-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 28px;
-  padding: 0 6px;
-  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
-  color: var(--zb-text-2);
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 8px;
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+  color: var(--zb-text);
 }
-.zb-keys-row > span:first-child {
+.zb-keys-row > span:last-child {
   display: inline-flex;
   gap: 4px;
   flex: none;
-  width: 92px;
 }
-.zb-keys [data-dim] {
-  opacity: 0.5;
+#controls-help .zb-k {
+  min-width: 24px;
+  height: 24px;
+  font-size: var(--zb-t-13);
 }
 
 /* ------------------------------------------------------------------ radio: the station as you tune, straight on the world; karaoke lines */
@@ -609,11 +1060,18 @@ body.zb-karaoke #hud-objective {
 
 @media (prefers-reduced-motion: reduce) {
   .zb-panel,
+  .zb-phone,
   .zb-radio > div,
   .zbt-press {
     animation: none !important;
   }
   .zb-tool,
+  .pn-app-icon,
+  .pn-hero,
+  .pn-seg > button,
+  .pn-sv img,
+  .zb-row-ctl input[type='checkbox'],
+  .zb-row-ctl input[type='checkbox']::after,
   .zb-badge,
   .zb-level > i,
   .zbt-tip,
@@ -621,10 +1079,4 @@ body.zb-karaoke #hud-objective {
   .zbt-press {
     transition: none !important;
   }
-}
-
-/* the home list is short: the panel is only as tall as its rows */
-.zb-phone[data-app='home'] {
-  height: auto;
-  padding-bottom: calc(8px + var(--zb-safe-b));
 }
