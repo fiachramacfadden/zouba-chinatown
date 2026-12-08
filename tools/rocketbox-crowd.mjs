@@ -48,12 +48,27 @@ window.loadFbx = (url, dir, swap) => new Promise((res, rej) => {
   mgr.setURLModifier((u) => {
     if (!/\\.(tga|png|jpg)$/i.test(u)) return u;
     const b = u.split(/[\\\\/]/).pop();
-    for (const [re, to] of swap) if (new RegExp(re, 'i').test(b)) return to;
+    // the prepared colour maps are loaded below: FBXLoader picks its loader from the original .tga name
+    for (const [re] of swap) if (new RegExp(re, 'i').test(b)) return 'data:,';
     return /normal|specular/i.test(b) ? 'data:,' : dir + '/' + b;
   });
   let obj = null, done = false;
-  mgr.onLoad = () => { done = true; if (obj) res(obj); };
-  new FBXLoader(mgr).load(url, (o) => { obj = o; if (done) res(o); }, undefined, rej);
+  const finish = async (o) => {
+    const img = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+    const imgs = await Promise.all(swap.map(([, to]) => img(to)));
+    o.traverse((c) => {
+      if (!c.isMesh) return;
+      for (const m of [].concat(c.material)) {
+        const k = swap.findIndex(([re]) => new RegExp(re.replace('_color', ''), 'i').test(m.name) && !/opacity/i.test(m.name));
+        if (k < 0) continue;
+        const t = new THREE.Texture(imgs[k]); t.flipY = false; t.userData.prepared = true; t.needsUpdate = true;
+        m.map = t;
+      }
+    });
+    res(o);
+  };
+  mgr.onLoad = () => { done = true; if (obj) finish(obj); };
+  new FBXLoader(mgr).load(url, (o) => { obj = o; if (done) finish(o); }, undefined, rej);
 });
 window.ready = true;
 </script>`;
@@ -91,7 +106,8 @@ for (const name of people) {
       L_Clavicle: 'LeftShoulder', L_UpperArm: 'LeftArm', L_Forearm: 'LeftForeArm', L_Hand: 'LeftHand',
       R_Thigh: 'RightUpLeg', R_Calf: 'RightLeg', R_Foot: 'RightFoot', R_Toe0: 'RightToeBase',
       L_Thigh: 'LeftUpLeg', L_Calf: 'LeftLeg', L_Foot: 'LeftFoot', L_Toe0: 'LeftToeBase' };
-    const rename = (n) => MAP[n.replace(/^Bip01_/, '')] ?? n;
+    // children's skeletons are Bip02: the shared clips drive Bip01
+    const rename = (n) => { n = n.replace(/^Bip02/, 'Bip01'); return MAP[n.replace(/^Bip01_/, '')] ?? n; };
     const o = await loadFbx(`/src/${body}/${body}.fbx`, `/src/${body}`,
       [['body_color', `/prep/${name}/body.png`], ['head_color', `/prep/${name}/head.png`]]);
     for (let w = 0; w < 200; w++) {

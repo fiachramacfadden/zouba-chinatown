@@ -1526,6 +1526,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
           : picker.pick(want, r0) ?? (mo.keepArchetype ? picker.pick({ ...want, eth: undefined, age: undefined }, r0) : null);
         if (picked) {
           name = picked.name;
+          female = picked.sex === 'f'; // (forced bodies) clips and heights follow the body
           look.archetype = archetypeOf(picked);
           look.body = picked.name;
           look.child = picked.age === 'child';
