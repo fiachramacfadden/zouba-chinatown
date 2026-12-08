@@ -9,6 +9,7 @@ import { learnUi } from './ui/learnUi';
 import { ClassLayer } from './components/lessons/ClassLayer';
 import { approachPoint, nearestPersonGap } from './game/approach';
 import { ViceHud } from './components/ViceHud';
+import { setTouchDriving, setTouchWalking } from './ui/touch/touchControls';
 import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
 import { GtaPhone } from './components/GtaPhone';
@@ -114,6 +115,22 @@ const FARE_DESTS = [
 
 /** GTA-style key glyph (shared with the teaching card). */
 export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => <GtaKey>{label}</GtaKey>;
+
+/** Thumb controls on touch screens (src/ui/touch): driving or on foot, hidden while the phone is open. */
+const TouchLayer: React.FC<{ driving: boolean; on: boolean }> = ({ driving, on }) => {
+  useEffect(() => {
+    setTouchDriving(on && driving);
+    setTouchWalking(on && !driving);
+  }, [driving, on]);
+  useEffect(
+    () => () => {
+      setTouchDriving(false);
+      setTouchWalking(false);
+    },
+    []
+  );
+  return null;
+};
 
 /** The speed, as a number: no dial to read while you drive. */
 const Speedo: React.FC<{ speedKmh: number; gear?: string }> = ({ speedKmh, gear }) => (
@@ -2613,6 +2630,7 @@ export default function App() {
         </div>
       )}
 
+      <TouchLayer driving={telemetry.isDriving} on={!phoneOpen} />
       {/* BOTTOM-LEFT: LIVE SINGAPORE GOOGLE MAPS RADAR */}
       <div id="hud-map" className="fixed bottom-4 left-4 z-20 flex flex-col items-start gap-1.5">
         <ViceMiniMap telemetry={telemetry} blips={mapBlips} />

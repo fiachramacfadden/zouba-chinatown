@@ -1,0 +1,255 @@
+/*
+ * Touch controls (src/ui/touch/touchControls.ts). Outlines until touched: the street stays in view.
+ * While they are up, the minimap and the speed move to the top left, out from under the thumbs.
+ */
+.zb-touch {
+  position: fixed;
+  inset: 0;
+  /* under the HUD and every card: a button or bubble always wins the tap */
+  z-index: 19;
+  pointer-events: none;
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  --tc-l: max(16px, env(safe-area-inset-left, 0px));
+  --tc-r: max(16px, env(safe-area-inset-right, 0px));
+  --tc-b: max(16px, env(safe-area-inset-bottom, 0px));
+  --tc-line: rgba(255, 255, 255, 0.42);
+}
+.zb-touch[data-show='no'] {
+  display: none;
+}
+.zb-touch > * {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* a cue reads on any street: a hairline with a soft dark edge, never a slab */
+.zb-tc-btn,
+.zb-tc-pedal,
+.zb-tc-knob,
+.zb-tc-stick,
+.zb-tc-nub {
+  border: 1.5px solid var(--tc-line);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22);
+  text-shadow: var(--zb-halo);
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+/* ---- driving */
+.zb-tc-steer {
+  left: var(--tc-l);
+  bottom: var(--tc-b);
+  width: min(46vw, 300px);
+  min-width: 260px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+}
+.zb-tc-steer-line {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--tc-line);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.zb-tc-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba(17, 16, 15, 0.28);
+  will-change: transform;
+  transition: transform 140ms var(--zb-ease);
+}
+.zb-tc-steer[data-on] .zb-tc-knob {
+  background: var(--zb-text);
+  border-color: var(--zb-text);
+}
+.zb-tc-pedal {
+  bottom: var(--tc-b);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+  border-radius: var(--zb-r-l);
+  overflow: hidden;
+  background: rgba(17, 16, 15, 0.2);
+}
+.zb-tc-pedal > i {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  background: var(--zb-text);
+  opacity: 0.3;
+}
+.zb-tc-pedal > span {
+  position: relative;
+  font: 700 22px / 1 var(--zb-font-hz);
+}
+.zb-tc-go {
+  right: var(--tc-r);
+  width: 86px;
+  height: 132px;
+}
+.zb-tc-go > i {
+  background: var(--zb-acc);
+  opacity: 0.55;
+}
+.zb-tc-go[data-on] {
+  border-color: var(--zb-acc);
+}
+.zb-tc-stop {
+  right: calc(var(--tc-r) + 98px);
+  width: 76px;
+  height: 104px;
+}
+.zb-tc-stop[data-on] {
+  border-color: var(--zb-text);
+}
+.zb-tc-btn {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 24px;
+  background: rgba(17, 16, 15, 0.2);
+  font: 600 15px / 1 var(--zb-font);
+}
+.zb-tc-btn [lang] {
+  font: 500 17px / 1 var(--zb-font-hz);
+}
+.zb-tc-btn[data-on] {
+  background: var(--zb-text);
+  border-color: var(--zb-text);
+  color: #111;
+  text-shadow: none;
+}
+.zb-tc-hand {
+  right: calc(var(--tc-r) + 98px);
+  bottom: calc(var(--tc-b) + 116px);
+  width: 48px;
+  padding: 0;
+}
+.zb-tc-exit {
+  left: var(--tc-l);
+  bottom: calc(var(--tc-b) + 100px);
+}
+.zb-tc-view {
+  left: calc(var(--tc-l) + 76px);
+  bottom: calc(var(--tc-b) + 100px);
+  width: 48px;
+  padding: 0;
+}
+/* upright phone: the steering track runs along the bottom, the pedals sit above its right end */
+@media (orientation: portrait) and (max-width: 520px) {
+  .zb-tc-steer {
+    width: calc(100vw - var(--tc-l) - var(--tc-r));
+    min-width: 0;
+  }
+  .zb-tc-go,
+  .zb-tc-stop {
+    bottom: calc(var(--tc-b) + 100px);
+  }
+  .zb-tc-hand {
+    right: calc(var(--tc-r) + 186px);
+    bottom: calc(var(--tc-b) + 100px);
+  }
+}
+
+/* ---- on foot */
+.zb-tc-move {
+  left: 0;
+  bottom: 0;
+  width: 46vw;
+  height: min(52vh, 300px);
+}
+.zb-tc-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  background: rgba(17, 16, 15, 0.16);
+  transition: opacity 120ms ease-out;
+}
+/* at rest: a faint ring where the thumb naturally lands, so the stick can be found */
+.zb-tc-move:not([data-on]) .zb-tc-stick {
+  opacity: 0.45;
+  transform: translate(max(20px, env(safe-area-inset-left, 0px)), calc(min(52vh, 300px) - 92px - max(20px, env(safe-area-inset-bottom, 0px)))) !important;
+}
+.zb-tc-move[data-on] .zb-tc-stick {
+  opacity: 1;
+}
+.zb-tc-stick[data-run=''] {
+  border-color: var(--zb-acc);
+}
+.zb-tc-nub {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  will-change: transform;
+}
+.zb-tc-move[data-on] .zb-tc-nub {
+  background: var(--zb-text);
+  border-color: var(--zb-text);
+}
+.zb-tc-look {
+  right: 0;
+  top: 22vh;
+  width: 54vw;
+  bottom: 0;
+}
+.zb-tc-act {
+  right: var(--tc-r);
+  bottom: calc(var(--tc-b) + 64px);
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  padding: 0;
+}
+.zb-tc-car {
+  right: calc(var(--tc-r) + 72px);
+  bottom: calc(var(--tc-b) + 52px);
+}
+
+/* ---- the HUD makes room: map and speed top left, the street name and phone clear of the thumbs */
+body:is(.zb-touch-driving, .zb-touch-walking) #hud-map {
+  top: calc(12px + var(--zb-safe-t));
+  bottom: auto;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  transform: scale(0.72);
+  transform-origin: 0 0;
+}
+body.zb-touch-driving #hud-corner {
+  top: calc(18px + var(--zb-safe-t));
+  bottom: auto !important;
+  right: auto !important;
+  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 112px);
+}
+body.zb-touch-driving #hud-phone {
+  display: none;
+}
+body.zb-touch-walking #hud-corner {
+  bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 136px) !important;
+}
+/* a card or the phone is up: the controls step aside */
+body:has(.zb-dock, #phone, .zb-sheet, #journal) .zb-touch {
+  display: none;
+}
