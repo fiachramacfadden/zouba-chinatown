@@ -157,6 +157,53 @@ for (const r of REAL_SHOPFRONTS) {
   });
 }
 
+// Invented signboards for the Smith St food street's unsurveyed units (accuracy audit #12, round 2): the
+// 2026-02-17 Commons photos show lit fascia boards, red lanterns and vertical name boards on every front,
+// so a filler there is a named restaurant of the right type, never a blank fascia. The names are made
+// up (no real brand); the types follow the street (Cantonese and zi char restaurants, roast meats,
+// noodles, claypot, dim sum, bak kut teh, desserts, a tea house).
+const SMITH_FNB: { kind: string; cn: string; en: string; bg: string; fg: string; cnFont?: string; font?: string; lit?: boolean; awning?: string }[] = [
+  { kind: 'restaurant', cn: '福满楼', en: 'FOOK MOON LAU RESTAURANT', bg: '#7a1712', fg: '#f3cf6a', cnFont: 'kai', font: 'serif', lit: true },
+  { kind: 'eatery', cn: '金记砂煲', en: 'KUM KEE CLAYPOT', bg: '#f6f1e4', fg: '#b3201b', lit: true },
+  { kind: 'eatery', cn: '双喜鸡饭', en: 'SOONG HEI CHICKEN RICE', bg: '#ffffff', fg: '#c8102e', lit: true },
+  { kind: 'eatery', cn: '顺发面家', en: 'SOON FATT NOODLE HOUSE', bg: '#f2c230', fg: '#7a1712', lit: true },
+  { kind: 'restaurant', cn: '宝华点心', en: 'PO WAH DIM SUM', bg: '#1b1b1b', fg: '#e0b34c', cnFont: 'kai', font: 'serif', lit: true },
+  { kind: 'eatery', cn: '鸿运烧腊', en: 'HUNG WAN ROAST MEAT', bg: '#b3201b', fg: '#ffffff', lit: true },
+  { kind: 'eating house', cn: '老街肉骨茶', en: 'OLD STREET BAK KUT TEH', bg: '#2d2a26', fg: '#f1e3c2', cnFont: 'kai', lit: true },
+  { kind: 'eatery', cn: '新月糖水', en: 'SUN YUET DESSERTS', bg: '#fbe9ee', fg: '#9c2747', lit: true },
+  { kind: 'restaurant', cn: '海港小厨', en: 'HOI KONG ZI CHAR', bg: '#123e6b', fg: '#ffffff', lit: true },
+  { kind: 'eatery', cn: '来来火锅', en: 'LOI LOI STEAMBOAT', bg: '#d71920', fg: '#ffe680', lit: true },
+  { kind: 'restaurant', cn: '粤味轩', en: 'YUET MEI HIN CANTONESE', bg: '#241b12', fg: '#d9b25a', cnFont: 'kai', font: 'serif', lit: true },
+  { kind: 'eatery', cn: '亚坤沙爹', en: 'AH KUN SATAY', bg: '#f4efe4', fg: '#2a6e2a', lit: true },
+  { kind: 'cafe', cn: '南洋茶室', en: 'NANYANG TEA ROOM', bg: '#e9e1cf', fg: '#3b3a36', font: 'serif', lit: false },
+  { kind: 'association', cn: '新声曲艺社', en: '', bg: '#121110', fg: '#d4af37', cnFont: 'kai' },
+];
+const smithStart = SHOPS.length;
+for (const r of SMITH_FNB) {
+  const tplKind = TPL_FOR_KIND[r.kind] || 'eatery';
+  const tpl = SHOPS[TPL(tplKind)];
+  SHOPS.push({
+    kind: r.kind,
+    cn: r.cn,
+    en: r.en || undefined,
+    bg: r.bg,
+    fg: r.fg,
+    enFont: FONT_BY_STYLE[r.font || 'sans'] || EN_SANS,
+    cnFont: CN_BY_STYLE[r.cnFont || 'sans'] || CN_SANS,
+    layout: r.en ? 'split' : 'cnBig',
+    front: tpl.front,
+    goods: tpl.goods,
+    // no tables out front: they went with the food street (closed 2021-10-22); the 2026-02-17
+    // photos show the street and five-foot ways clear under the canopy
+    tables: false,
+    open: tpl.open,
+    lit: r.lit,
+    signMount: 'facade',
+    tpl: TPL(tplKind),
+  });
+}
+const smithUsed = new Set<number>();
+
 // ---------------------------------------------------------------- unit assignment
 
 /** Real frontage records keyed by unit midpoint; matched to the nearest generated unit at build time. */
@@ -168,7 +215,7 @@ if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof U
 /**
  * Fillers by street for units with no surveyed business. No invented signs: a filler is an unnamed
  * front of the right type. The trading streets get the mix seen in dated photos (accuracy audit #12):
- * the Smith St food street is all eateries; Trengganu St zi char eateries and souvenir shops; Pagoda St
+ * the Smith St food street is restaurants, eateries and cafes with a tea house or society among them (2026 photos); Trengganu St zi char eateries and souvenir shops; Pagoda St
  * souvenirs with a few eateries, money changers and medical halls; Temple St dessert shops, restaurants,
  * budget hotels and medical halls; Sago St bakeries and pastry shops, restaurants, hotels and dried
  * goods. Vacant fronts there are rare, so no shuttered fillers.
@@ -177,7 +224,7 @@ function fillerFor(road: string, x: number): [string, number][] {
   if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
     return [['office', 4], ['closed', 2.5]];
   // Chinatown Food Street: the pedestrian stretch of Smith St (South Bridge Rd to Chinatown Complex)
-  if (/Smith/.test(road) && x < 106) return [['eatery', 5], ['restaurant', 3], ['eating house', 1.5], ['cafe', 0.5]];
+  if (/Smith/.test(road) && x < 106) return [['eatery', 5], ['restaurant', 3], ['eating house', 1], ['cafe', 0.7], ['association', 0.5]];
   if (/Smith/.test(road)) return [['eatery', 2], ['provision', 1], ['retail', 1], ['medical hall', 0.5]];
   if (/Trengganu/.test(road)) return [['souvenir', 3], ['eatery', 2.5], ['restaurant', 1], ['money changer', 0.4]];
   if (/Pagoda/.test(road)) return [['souvenir', 4], ['eatery', 1.2], ['money changer', 0.5], ['medical hall', 0.4]];
@@ -250,6 +297,16 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
     let k = mix[0][0];
     for (const [kk, w] of mix) { if ((u -= w) <= 0) { k = kk; break; } }
     shop = TPL(k);
+    // the food street: a named front of that type (invented names, see SMITH_FNB)
+    if (/Smith/.test(road) && x < 106) {
+      const cands = SMITH_FNB.map((e, i) => (e.kind === k && !smithUsed.has(i) ? i : -1)).filter((i) => i >= 0);
+      const pool = cands.length ? cands : SMITH_FNB.map((e, i) => (e.kind === k ? i : -1)).filter((i) => i >= 0);
+      if (pool.length) {
+        const pick = pool[Math.floor(hash(seed * 5.1 + 0.9) * pool.length) % pool.length];
+        smithUsed.add(pick);
+        shop = smithStart + pick;
+      }
+    }
     if (k === 'closed') {
       const cl = SHOPS.map((s, i) => (s.kind === 'closed' && i < TEMPLATE_COUNT ? i : -1)).filter((i) => i >= 0);
       shop = cl[Math.floor(hash(seed * 3.3 + 0.7) * cl.length) % cl.length];
@@ -277,6 +334,7 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
 /** reset per-build state (the layer can be rebuilt) */
 export function resetShopAssignment() {
   usedReal.clear();
+  smithUsed.clear();
   AWNINGS.length = 0;
   UNIT_LOG.length = 0;
 }
