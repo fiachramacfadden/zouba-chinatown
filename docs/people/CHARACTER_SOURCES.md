@@ -55,5 +55,9 @@ same pipeline as the first sixteen, so they share the rig, scale, animations and
 
 Per person on top of the body (`src/game/crowdCatalog.ts`): clothing colours from a palette for the garment,
 hair colour by age and ethnicity, headscarf colour, height and build, glasses, backpacks and delivery boxes,
-and the existing props (phones, totes, market bags, umbrellas, trolleys). A picker weights bodies by the
-Chinatown mix and by how rarely they have been used, and never repeats a body in the same colours within 40 m.
+and the existing props (phones, totes, market bags, umbrellas, trolleys). A picker chooses ethnicity, then age group, then
+the least-used body, and never repeats a body in the same colours within 40 m. The mix (`CROWD_MIX`, `AGE_MIX`) is
+calibrated on the Singapore Census of Population 2020 for the Chinatown subzone (Department of Statistics; residents:
+Chinese 81.4%, Malay 9.0%, Indian 7.0%, others 2.6%; 26% aged 65 and over), blended with tourists (25%) and CBD
+office workers (15%): about 66% Chinese, 8% Malay, 10% Indian, 12% European, 2% Eurasian, 2% African, and a
+quarter of the adults elderly.

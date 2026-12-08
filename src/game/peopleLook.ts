@@ -1516,8 +1516,13 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
       if (!look) name = 'Male_Adult_16_MaleAdult10';
       else if (look.special === 'hongle') name = 'Female_Adult_11_Hongle';
       else if (role === 'police') name = policeBody(female, v, look);
-      else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
-      else {
+      else if (role === 'cook' && !(picked = picker.pick({ female, role: 'cook', at: mo.at }, rng(v * 5113 + (female ? 17 : 5)))))
+        name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
+      else if (role === 'cook' && picked) {
+        // hawkers come from the same pool as everyone else, so no two stalls share a cook
+        name = picked.name;
+        look.body = picked.name;
+      } else {
         // Everyone else (walkers, queues, diners, drivers, locals): the anti-repeat picker over the resident pool.
         const r0 = rng(v * 7349 + (female ? 31 : 0) + 11);
         const want: PickWant = { female, role: mo.keepArchetype ? 'npc' : role === 'diner' ? 'diner' : 'ped', child: mo.child, at: mo.at };

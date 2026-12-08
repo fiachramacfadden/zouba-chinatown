@@ -148,10 +148,12 @@ Chosen over the alternatives looked at: the other Rocketbox women (MIT) have jac
 
 | What | Source | Licence | Changes |
 |---|---|---|---|
-| Bodies, head meshes, rigs (`rb/x/<name>.glb`) | the Rocketbox avatars above | MIT, (c) Microsoft Corporation | FBX to glTF as for the first sixteen (Biped bones renamed, a HeadTop_End bone, metres); body 512 px, head 1024 px, hair 256 px, WebP; no normal maps in the GLB; meshopt (gltfpack). |
+| Bodies, head meshes, rigs (`rb/x/<name>.glb`) | the Rocketbox avatars above | MIT, (c) Microsoft Corporation | FBX to glTF as for the first sixteen (Biped bones renamed, a HeadTop_End bone, metres); body and head 512 px, hair 256 px, WebP (2048 px faces stream in within 15 m); no normal maps in the GLB; meshopt (gltfpack). |
 | Faces on other bodies | the Rocketbox head textures above | MIT | The face's skin tone carried onto the body's skin (`tools/rocketbox-crowd.py`); three faces (Female_Adult_12, Medical_Female_02, Business_Female_04) re-toned darker. |
 | Recolour masks (`rb/x/<name>.mask.webp`) | made from the textures above | MIT (derived) | 256 px, lossless: where the top, bottom and hair or headscarf are, for per-person colours at run time. |
 | Close-up maps (`rbhd/x/*.webp`) | the Rocketbox textures above | MIT | Head colour 2048 px, body colour 1024 px, head normal 1024 px, body normal 512 px; shared between people with the same body or face. |
+
+Crowd mix: calibrated on the Singapore Census of Population 2020 (Department of Statistics, Singapore Open Data Licence; residents by ethnic group and age for the Chinatown planning subzone, Outram; the extract is `public/data/open/census2020_chinatown.json`), blended with an estimate of tourists and office workers on the street (`src/game/crowdCatalog.ts`).
 
 Selection: bodies in clothes worn in Chinatown at 31 degrees (shirts, blouses, polos, shorts, cardigans for the air-con, suits for the CBD, hi-vis vests for building workers, a nurse's and a hospital orderly's whites for Outram), faces that read as Chinese, Malay, Indian, Eurasian, European and African, and the four Rocketbox children. Left out: the Gulf dress (Male_Adult_19, 21) and the burqa (Female_Adult_16), rare in Singapore; fire, military, pilot and SWAT uniforms; Sports_Female_01 and Sports_Male_01 (swimwear). Female_Adult_10's black tudung and jubah, Female_Adult_06's white tudung and Female_Child_02's headscarf are recoloured per person and weighted to a minority of Malay women.
 

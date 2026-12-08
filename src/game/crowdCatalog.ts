@@ -94,12 +94,28 @@ export const RB_LEGACY_MASK = new Map(RB_CROWD.filter((c) => c.name === 'Female_
  * 9% Indian and 3% others (Census 2020), and foreigners and visitors add many more. Chinatown is a little more
  * Chinese and much more touristy than the island as a whole.
  */
+/**
+ * Who is on Chinatown's streets. Residents from the Singapore Census of Population 2020 (Department of Statistics,
+ * planning subzone Chinatown, Outram; public/data/open/census2020_chinatown.json): Chinese 81.4%, Malay 9.0%,
+ * Indian 7.0%, others 2.6%; ages 0-14 12%, 15-24 7%, 25-44 26%, 45-64 30%, 65+ 26%; men and women 50/50.
+ * Residents are not everyone on the street, so the street is blended: 60% resident-like, 25% tourists (mostly
+ * European and other Asian visitors, some Indian, Malaysian and Indonesian, African) and 15% office workers from the
+ * CBD edge (Cecil St, Tanjong Pagar; Singapore's workforce mix with some expatriates):
+ *   chinese .6*.814 + .25*.25 + .15*.70 = .656     malay  .6*.09 + .25*.05 + .15*.07 = .077
+ *   indian  .6*.07  + .25*.15 + .15*.12 = .098     white  .25*.45 + .15*.07 = .123
+ *   eurasian/other .6*.026 + .25*.025 + .15*.02 = .025   black .25*.075 + .15*.02 = .022
+ * (Pearl's Hill, next door, is 17.5% Malay: the 'singapore' mix is the island-wide street for other areas.)
+ */
 export const CROWD_MIX: Record<'chinatown' | 'singapore', Record<Ethnicity, number>> = {
-  chinatown: { chinese: 0.6, malay: 0.1, indian: 0.09, eurasian: 0.03, white: 0.15, black: 0.03 },
+  chinatown: { chinese: 0.656, malay: 0.077, indian: 0.098, eurasian: 0.025, white: 0.123, black: 0.022 },
   singapore: { chinese: 0.66, malay: 0.13, indian: 0.1, eurasian: 0.03, white: 0.06, black: 0.02 },
 };
-/** Ages among adults on Chinatown's streets (many elders live in the HDB blocks around it). */
-export const AGE_MIX: Record<Exclude<AgeGroup, 'child'>, number> = { young: 0.34, adult: 0.38, elder: 0.28 };
+/**
+ * Ages among the adults on the street (children walk beside a parent). Residents (Census 2020, adults only):
+ * young (15-29) ~15%, adult (30-59) ~47%, elder (60+) ~38%; tourists young .4 / adult .5 / elder .1; office
+ * .35 / .6 / .05. Blended 60/25/15 and rounded: the elderly aunties and uncles are a quarter of everyone.
+ */
+export const AGE_MIX: Record<Exclude<AgeGroup, 'child'>, number> = { young: 0.25, adult: 0.48, elder: 0.27 };
 /** Malay women: most of the crowd's tudung come from elsewhere, so the bodies with one are weighted down. */
 const HIJAB_WEIGHT = 0.45;
 /** Never the same body in the same colours this close; the same body at all is avoided this close if possible. */
@@ -161,7 +177,7 @@ export function hairColour(r: () => number, eth: Ethnicity, age: AgeGroup): stri
 
 export interface PickWant {
   female: boolean;
-  role: 'ped' | 'diner' | 'standing' | 'npc';
+  role: 'ped' | 'diner' | 'standing' | 'npc' | 'cook';
   child?: boolean;
   /** keep to these ethnicities / ages (named locals, a child beside a parent) */
   eth?: Ethnicity[];
@@ -177,15 +193,18 @@ export class CrowdPicker {
   private recent: Spawn[] = [];
   private placed: Spawn[] = [];
   private serial = 0;
+  private byGroup = new Map<string, number>();
   constructor(private resident: PoolBody[], private mix: Record<Ethnicity, number> = CROWD_MIX.chinatown) {}
 
   setResident(r: PoolBody[]) {
     this.resident = r;
   }
 
-  /** Distinct bodies spawned so far, and the spread of uses (debug: __zb.crowd). */
+  /** Distinct bodies spawned so far, the realised ethnicity and age shares, and the spread of uses (debug: __zb.dbgRb.picker). */
   stats() {
-    return { bodies: this.uses.size, uses: Object.fromEntries([...this.uses].sort((a, b) => b[1] - a[1])), placed: this.placed.length };
+    const n = [...this.byGroup.values()].reduce((a, b) => a + b, 0) || 1;
+    const share = (pre: string) => Object.fromEntries([...this.byGroup].filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), +(v / n).toFixed(3)]));
+    return { bodies: this.uses.size, eth: share('e:'), age: share('a:'), uses: Object.fromEntries([...this.uses].sort((a, b) => b[1] - a[1])), placed: this.placed.length };
   }
 
   private near(name: string, at: { x: number; z: number } | undefined, variant?: string) {
@@ -208,6 +227,8 @@ export class CrowdPicker {
       if (w.age && !w.age.includes(b.age)) return false;
       // hi-vis workers walk and eat, but are not the named locals
       if (b.roles.includes('worker') && w.role === 'npc') return false;
+      // hawkers: locals in everyday clothes (no suits, uniforms, hi-vis or holiday wear)
+      if (w.role === 'cook' && (b.eth === 'white' || b.eth === 'black' || b.age === 'young' || ['office', 'uniform', 'worker', 'tourist'].some((x) => b.roles.includes(x)))) return false;
       return true;
     });
     if (!ok.length) return null;
@@ -217,11 +238,18 @@ export class CrowdPicker {
     let x = r() * ew.reduce((a, b) => a + b, 0);
     let eth = eths[eths.length - 1];
     for (let i = 0; i < eths.length; i++) if ((x -= ew[i]) <= 0) { eth = eths[i]; break; }
-    const cand = ok.filter((b) => b.eth === eth);
+    // then the age group by the mix (not by how many bodies each age has: the least-used weighting below
+    // would otherwise even out the bodies and so the ages)
+    const inEth = ok.filter((b) => b.eth === eth);
+    const ages = [...new Set(inEth.map((b) => b.age))];
+    const aw = ages.map((a) => (a === 'child' ? 1 : AGE_MIX[a as keyof typeof AGE_MIX] ?? 0.2));
+    x = r() * aw.reduce((a, b) => a + b, 0);
+    let age = ages[ages.length - 1];
+    for (let i = 0; i < ages.length; i++) if ((x -= aw[i]) <= 0) { age = ages[i]; break; }
+    const cand = inEth.filter((b) => b.age === age);
     const recent = new Set(this.recent.slice(-8).map((s) => s.name));
     const weights = cand.map((b) => {
-      let wt = b.age === 'child' ? 1 : AGE_MIX[b.age as keyof typeof AGE_MIX] ?? 0.3;
-      wt /= Math.pow(1 + (this.uses.get(b.name) ?? 0), 2);
+      let wt = 1 / Math.pow(1 + (this.uses.get(b.name) ?? 0), 2);
       if (b.hijab) wt *= HIJAB_WEIGHT;
       if (recent.has(b.name)) wt *= 0.25;
       if (this.near(b.name, w.at)) wt *= 0.03;
@@ -243,6 +271,10 @@ export class CrowdPicker {
   record(b: PoolBody | string, variant: string, at?: { x: number; z: number }) {
     const name = typeof b === 'string' ? b : b.name;
     this.uses.set(name, (this.uses.get(name) ?? 0) + 1);
+    if (typeof b !== 'string') {
+      this.byGroup.set('e:' + b.eth, (this.byGroup.get('e:' + b.eth) ?? 0) + 1);
+      this.byGroup.set('a:' + b.age, (this.byGroup.get('a:' + b.age) ?? 0) + 1);
+    }
     const s = { name, variant, x: at?.x ?? 1e9 + this.serial++ * 1e4, z: at?.z ?? 0 };
     this.recent.push(s);
     if (this.recent.length > 32) this.recent.shift();
@@ -265,7 +297,9 @@ export function chooseResident(cap: number, seed = 1): PoolBody[] {
     let best: PoolBody | null = null, bestScore = -1;
     for (const b of left) {
       const need = (CROWD_MIX.chinatown[b.eth] ?? 0.01) / (1 + have(b.eth, b.sex));
-      const sc = need * (b.age === 'child' ? 0.25 : 1) * (0.85 + r() * 0.3);
+      // and every age group represented (on the low tier too): elders are a quarter of the street
+      const ageNeed = b.age === 'child' ? 0.25 : (AGE_MIX[b.age as keyof typeof AGE_MIX] ?? 0.2) / (1 + out.filter((o) => o.age === b.age).length / 4);
+      const sc = need * ageNeed * (0.85 + r() * 0.3);
       if (sc > bestScore) { bestScore = sc; best = b; }
     }
     out.push(best!);
