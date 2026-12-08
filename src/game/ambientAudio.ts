@@ -69,10 +69,25 @@ class AmbientAudio {
   private maxBus!: GainNode;
   private templeBus!: GainNode;
   private carBus!: GainNode;
-  private engOsc!: OscillatorNode;
-  private engSub!: OscillatorNode;
+  /** Engine voice (see buildEngine): two detuned harmonic oscillators at the engine-cycle frequency, a load-driven
+   *  shaper and low-pass, fixed exhaust resonances, and combustion noise pulsed at the firing rate. */
+  private engA!: OscillatorNode;
+  private engB!: OscillatorNode;
+  private engFire!: OscillatorNode;
+  private engDrive!: GainNode;
   private engLP!: BiquadFilterNode;
   private engGain!: GainNode;
+  private engRasp!: GainNode;
+  private engRaspBp!: BiquadFilterNode;
+  private engRaspDepth!: GainNode;
+  private engVoice = '';
+  private engWaves = new Map<string, PeriodicWave>();
+  private engFrameAt = 0;
+  private windGain!: GainNode;
+  private windBp!: BiquadFilterNode;
+  private hissGain!: GainNode;
+  private lastBump = 0;
+  private lastBrake = 0;
   private roadGain!: GainNode;
   /** Tyre squeal (band-passed noise + a whine) and its level, driven by the car model's skid. */
   private squealGain!: GainNode;
@@ -345,23 +360,16 @@ class AmbientAudio {
     const ctx = this.ctx!;
     this.carBus = this.gain(0);
     this.carBus.connect(this.duckGain);
-    this.engLP = this.filter('lowpass', 500, 2);
-    this.engGain = this.gain(0.22);
-    this.engOsc = ctx.createOscillator();
-    this.engOsc.type = 'sawtooth';
-    this.engOsc.frequency.value = 34;
-    this.engSub = ctx.createOscillator();
-    this.engSub.type = 'square';
-    this.engSub.frequency.value = 17;
-    this.engOsc.connect(this.engLP);
-    this.engSub.connect(this.gain(0.35)).connect(this.engLP);
-    this.engLP.connect(this.engGain).connect(this.carBus);
-    this.lfo(this.engOsc.frequency, 9, 0.6); // idle lope
-    this.engOsc.start();
-    this.engSub.start();
+    this.buildEngine();
     // Road noise under the cabin.
     this.roadGain = this.gain(0);
     this.loop('brown').connect(this.filter('lowpass', 180)).connect(this.roadGain).connect(this.carBus);
+    // Wind round the body at speed, and the hiss of tyres on a wet road.
+    this.windGain = this.gain(0);
+    this.windBp = this.filter('bandpass', 600, 0.5);
+    this.loop('pink').connect(this.windBp).connect(this.windGain).connect(this.carBus);
+    this.hissGain = this.gain(0);
+    this.loop('white').connect(this.filter('highpass', 3200, 0.6)).connect(this.hissGain).connect(this.carBus);
     // Tyre squeal: two narrow noise bands plus a wavering whine.
     this.squealGain = this.gain(0);
     this.squealBp = this.filter('bandpass', 1050, 9);
@@ -792,41 +800,187 @@ class AmbientAudio {
     }
   };
 
-  private updateEngine(speed: number, t: number) {
+  /**
+   * The engine voice. A real engine is a pulse train at the firing rate with energy at every multiple of
+   * the engine-cycle frequency (half crank speed); which multiples are strong is what makes a four sound
+   * like a four and a diesel six like a bus. So: two slightly detuned oscillators at the cycle frequency
+   * with a per-engine harmonic recipe (fixed random phases, so it is a growl and not a buzz), pushed through
+   * a soft clipper and a low-pass that both open with load, then through fixed exhaust resonances (they stay
+   * put while the pitch moves, as a pipe does), plus combustion rasp: noise gated at the firing rate.
+   */
+  private buildEngine() {
+    const ctx = this.ctx!;
+    this.engA = ctx.createOscillator();
+    this.engB = ctx.createOscillator();
+    this.engFire = ctx.createOscillator();
+    this.engFire.type = 'sine';
+    this.engA.frequency.value = this.engB.frequency.value = 7;
+    this.engFire.frequency.value = 28;
+    this.engDrive = this.gain(0.7);
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(513);
+    for (let i = 0; i < 513; i++) {
+      const x = (i / 256 - 1) * 2.2;
+      curve[i] = Math.tanh(x) * 0.92 + Math.tanh(x * 3) * 0.08;
+    }
+    shaper.curve = curve;
+    shaper.oversample = '2x';
+    this.engA.connect(this.gain(0.55)).connect(this.engDrive);
+    this.engB.connect(this.gain(0.45)).connect(this.engDrive);
+    this.engDrive.connect(shaper);
+    this.engLP = this.filter('lowpass', 500, 0.9);
+    shaper.connect(this.engLP);
+    this.engGain = this.gain(0);
+    // dry path + exhaust / intake resonances
+    this.engLP.connect(this.gain(0.55)).connect(this.engGain);
+    for (const [f, q, g] of [[92, 3.2, 0.9], [215, 3.0, 0.6], [460, 2.6, 0.38], [1050, 2.2, 0.2]] as const) {
+      this.engLP.connect(this.filter('bandpass', f, q)).connect(this.gain(g)).connect(this.engGain);
+    }
+    // combustion rasp
+    this.engRasp = this.gain(0);
+    this.engRaspBp = this.filter('bandpass', 420, 1.1);
+    this.engRaspDepth = this.gain(0);
+    this.loop('pink').connect(this.engRaspBp).connect(this.engRasp).connect(this.engGain);
+    this.engFire.connect(this.engRaspDepth).connect(this.engRasp.gain);
+    this.engGain.connect(this.carBus);
+    // idle lope: two slow, unrelated wobbles in pitch
+    this.lfo(this.engA.frequency, 6.3, 0.12);
+    this.lfo(this.engB.frequency, 9.1, 0.1);
+    this.setEngineVoice('i4');
+    this.engA.start();
+    this.engB.start();
+    this.engFire.start();
+  }
+
+  /** Harmonic recipe per engine type; index = multiple of the engine-cycle frequency. */
+  private engineWave(voice: string) {
+    let w = this.engWaves.get(voice);
+    if (w) return w;
+    const N = 40;
+    const re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+    // firing order of the cycle frequency, level of the in-between orders, spectral tilt
+    const V: Record<string, [number, number, number]> = { i4: [4, 0.22, 0.95], i6: [6, 0.1, 1.05], v8: [8, 0.34, 0.85], diesel: [6, 0.42, 1.15], single: [1, 0, 0.8], i3: [3, 0.3, 0.95] };
+    const [fire, mid, tilt] = V[voice] ?? V.i4;
+    let seed = 7 + voice.length * 131 + voice.charCodeAt(0);
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 1; k <= N; k++) {
+      const order = k / fire;
+      let a: number;
+      if (k % fire === 0) a = 1 / Math.pow(order, tilt);
+      else if (fire % 2 === 0 && k % (fire / 2) === 0) a = (mid * 1.6) / Math.pow(Math.max(0.5, order), tilt * 0.9);
+      else a = mid / Math.pow(Math.max(0.5, order), tilt * 0.8);
+      const ph = rnd() * Math.PI * 2;
+      re[k] = a * Math.cos(ph);
+      im[k] = a * Math.sin(ph);
+    }
+    w = this.ctx!.createPeriodicWave(re, im);
+    this.engWaves.set(voice, w);
+    return w;
+  }
+
+  private setEngineVoice(voice: string) {
+    if (voice === this.engVoice) return;
+    this.engVoice = voice;
+    const w = this.engineWave(voice);
+    this.engA.setPeriodicWave(w);
+    this.engB.setPeriodicWave(w);
+  }
+
+  /**
+   * Called every frame while driving with the car model's telemetry: the engine note follows rpm and load,
+   * tyres squeal with slip, wind rises with speed, kerbs thump.
+   */
+  engineFrame(dr: { rpm: number; throttle: number; load?: number; skid: number; burnout: number; gear: number; speed: number; cls?: string; redline?: number; wet?: boolean; bump?: number; shifted?: number; brake?: number }) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.engA) return;
+    this.engFrameAt = performance.now();
+    const t = ctx.currentTime;
+    const cls = dr.cls ?? 'sedan';
+    const heavy = cls === 'bus' || cls === 'busDouble' || cls === 'lorry';
+    const voice = heavy ? 'diesel' : cls === 'motorbike' ? 'single' : cls === 'sports' ? 'v8' : cls === 'premium' || cls === 'police' ? 'i6' : cls === 'hatch' ? 'i3' : 'i4';
+    this.setEngineVoice(voice);
+    const fire = voice === 'i4' ? 4 : voice === 'v8' ? 8 : voice === 'single' ? 1 : voice === 'i3' ? 3 : 6;
+    const rpm = Math.max(0.08, dr.rpm) * (dr.redline ?? 6500);
+    const cyc = rpm / 120;
+    const load = Math.max(0, Math.min(1, dr.load ?? dr.throttle));
+    const r = Math.max(0, Math.min(1.05, dr.rpm));
+    const k = 0.03;
+    this.engA.frequency.setTargetAtTime(cyc, t, k);
+    this.engB.frequency.setTargetAtTime(cyc * 1.006, t, k);
+    this.engFire.frequency.setTargetAtTime(cyc * fire, t, k);
+    // on the power the note hardens and brightens; off it, it falls back to a muffled hum
+    this.engDrive.gain.setTargetAtTime(0.45 + 0.95 * load + 0.25 * r, t, 0.05);
+    this.engLP.frequency.setTargetAtTime((heavy ? 240 : 320) + (heavy ? 1500 : 2600) * r * (0.3 + 0.7 * load) + 500 * load, t, 0.05);
+    const level = (heavy ? 0.26 : cls === 'motorbike' ? 0.2 : 0.2) * (0.5 + 0.45 * r + 0.35 * load);
+    this.engGain.gain.setTargetAtTime(level, t, 0.06);
+    const rasp = (heavy ? 0.5 : 0.22) * (0.25 + 0.75 * load) * (0.4 + 0.6 * r);
+    this.engRasp.gain.setTargetAtTime(rasp, t, 0.06);
+    this.engRaspDepth.gain.setTargetAtTime(rasp * 0.8, t, 0.06);
+    this.engRaspBp.frequency.setTargetAtTime(Math.min(2400, (heavy ? 900 : 300) + cyc * fire * 2.2), t, 0.08);
+    const speed = dr.speed;
+    this.roadGain.gain.setTargetAtTime(Math.min(0.5, speed / 40), t, 0.3);
+    // wind: nothing in town, a rush on the expressway
+    const wv = Math.min(1, speed / 45);
+    this.windGain.gain.setTargetAtTime(wv * wv * 0.5, t, 0.25);
+    this.windBp.frequency.setTargetAtTime(420 + 900 * wv, t, 0.25);
+    this.hissGain.gain.setTargetAtTime(dr.wet ? Math.min(0.09, speed * 0.004) : 0, t, 0.3);
+    // tyres: squeal with how hard they slide; heavier tyres howl lower; a wet road mostly hisses
+    const sq = Math.max(0, Math.min(1, dr.skid * 1.15 - 0.12)) * (speed > 1.5 || dr.burnout > 0.3 ? 1 : 0) * (dr.wet ? 0.3 : 1);
+    this.squealGain.gain.setTargetAtTime(sq * 0.2, t, sq > 0 ? 0.04 : 0.1);
+    this.squealBp.frequency.setTargetAtTime((heavy ? 620 : 900) + Math.min(520, speed * 14) + sq * 120, t, 0.1);
+    // kerb or pothole
+    const bump = dr.bump ?? 0;
+    if (bump > this.lastBump + 0.2) this.thump(bump);
+    this.lastBump = bump;
+    if (dr.shifted) this.noiseBurst(this.carBus, t + 0.005, 'bandpass', heavy ? 500 : 1300, 1.4, heavy ? 0.05 : 0.025, 0.004, heavy ? 0.12 : 0.05, 0);
+    // air brakes let go with a hiss when a bus or lorry comes off the pedal at rest
+    const brake = dr.brake ?? 0;
+    if (heavy && this.lastBrake > 0.3 && brake < 0.05 && speed < 1.5) this.noiseBurst(this.carBus, t + 0.01, 'highpass', 2600, 0.7, 0.1, 0.02, 0.5, 0);
+    this.lastBrake = brake;
+  }
+
+  /** A wheel dropping off or climbing a kerb. */
+  private thump(k: number) {
+    const ctx = this.ctx!;
+    const now = performance.now();
+    if (now - this.lastImpactAt < 90) return;
+    this.lastImpactAt = now;
+    const t = ctx.currentTime + 0.005;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(78, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.14);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12 + 0.3 * Math.min(1, k), t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g).connect(this.carBus);
+    o.start(t);
+    o.stop(t + 0.22);
+    this.noiseBurst(this.carBus, t, 'lowpass', 420, 0.8, 0.06 + 0.12 * Math.min(1, k), 0.003, 0.09, 0);
+  }
+
+  private updateEngine(speed: number, _t: number) {
+    // The frame loop drives the engine while the car model is running; this 10 Hz path only covers a
+    // vehicle moved by something else (no telemetry): a steady note for its speed.
+    if (performance.now() - this.engFrameAt < 400) return;
     const dr = (window as unknown as { __zbDrive?: { rpm: number; throttle: number; skid: number; burnout: number; gear: number } | null }).__zbDrive;
     if (dr) {
-      // The car model's own gearbox: pitch follows rpm, load opens the filter, skids squeal.
-      const rpm = dr.rpm;
-      const load = 0.45 + 0.55 * dr.throttle;
-      const f = 28 + rpm * 92;
-      this.engOsc.frequency.setTargetAtTime(f, t, 0.035);
-      this.engSub.frequency.setTargetAtTime(f / 2, t, 0.035);
-      this.engLP.frequency.setTargetAtTime(220 + rpm * 1100 * load, t, 0.05);
-      this.engGain.gain.setTargetAtTime(0.13 + rpm * 0.16 * load, t, 0.06);
-      this.roadGain.gain.setTargetAtTime(Math.min(0.5, speed / 40), t, 0.3);
-      const sq = Math.max(0, Math.min(1, dr.skid * 1.15 - 0.15)) * (speed > 1.5 || dr.burnout > 0.3 ? 1 : 0);
-      this.squealGain.gain.setTargetAtTime(sq * 0.22, t, sq > 0 ? 0.04 : 0.09);
-      this.squealBp.frequency.setTargetAtTime(900 + Math.min(500, speed * 14), t, 0.1);
+      this.engineFrame({ ...dr, speed });
+      this.engFrameAt = 0;
       return;
     }
-    this.squealGain.gain.setTargetAtTime(0, t, 0.05);
-    // Fake gearbox: rpm climbs within each gear, drops on the shift.
     const gears = [0, 6, 13, 21, 30, 999];
     let g = 0;
     while (speed > gears[g + 1]) g++;
     const lo = gears[g];
     const hi = Math.min(gears[g + 1], 42);
     const ratio = Math.min(1, (speed - lo) / (hi - lo));
-    const rpm = speed < 0.3 ? 0 : (g === 0 ? 0.15 : 0.35) + ratio * 0.65;
+    const rpm = speed < 0.3 ? 0.12 : (g === 0 ? 0.15 : 0.35) + ratio * 0.5;
     const accel = speed - this.lastSpeed;
     this.lastSpeed = speed;
-    const f = 30 + rpm * 85;
-    this.engOsc.frequency.setTargetAtTime(f, t, 0.08);
-    this.engSub.frequency.setTargetAtTime(f / 2, t, 0.08);
-    const throttle = accel > 0.05 ? 1 : 0.6;
-    this.engLP.frequency.setTargetAtTime(260 + rpm * 900 * throttle, t, 0.1);
-    this.engGain.gain.setTargetAtTime(0.16 + rpm * 0.14 * throttle, t, 0.1);
-    this.roadGain.gain.setTargetAtTime(Math.min(0.5, speed / 40), t, 0.3);
+    this.engineFrame({ rpm, throttle: accel > 0.05 ? 0.8 : 0.3, skid: 0, burnout: 0, gear: g + 1, speed });
+    this.engFrameAt = 0;
   }
 
   // ---------------------------------------------------------------- ducking + input

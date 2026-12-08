@@ -1,7 +1,8 @@
-// Tyre feedback: skid marks (a ring buffer of decal quads) and tyre smoke (one Points draw call).
+// Tyre feedback: skid marks (a ring buffer of decal quads) and puffs of tyre smoke, kerb dust, rain
+// spray and exhaust (one Points draw call).
 import * as THREE from 'three';
 
-const SKID_SEGS = 900;
+const SKID_SEGS = 1600;
 
 export class SkidMarks {
   readonly mesh: THREE.Mesh;
@@ -91,8 +92,19 @@ export class SkidMarks {
   }
 }
 
-const SMOKE_N = 160;
+const SMOKE_N = 360;
 
+/** What a puff is made of: sets its colour, how it grows, rises and how long it hangs. */
+export type PuffKind = 'smoke' | 'dust' | 'spray' | 'exhaust' | 'diesel';
+const PUFF: Record<PuffKind, { tint: [number, number, number]; life: number; size0: number; grow: number; rise: number; alpha: number; drag: number; spread: number }> = {
+  smoke: { tint: [1, 1, 1], life: 1.5, size0: 0.7, grow: 4.4, rise: 0.8, alpha: 0.36, drag: 1.8, spread: 1.2 },
+  dust: { tint: [0.84, 0.76, 0.62], life: 1.1, size0: 0.5, grow: 3.0, rise: 0.5, alpha: 0.3, drag: 2.4, spread: 1.0 },
+  spray: { tint: [0.92, 0.95, 1.0], life: 0.55, size0: 0.35, grow: 2.6, rise: 1.6, alpha: 0.22, drag: 3.0, spread: 0.8 },
+  exhaust: { tint: [0.78, 0.78, 0.8], life: 0.7, size0: 0.16, grow: 1.1, rise: 0.35, alpha: 0.16, drag: 2.6, spread: 0.3 },
+  diesel: { tint: [0.2, 0.2, 0.21], life: 1.0, size0: 0.22, grow: 1.8, rise: 0.6, alpha: 0.3, drag: 2.2, spread: 0.4 },
+};
+
+/** Tyre smoke, kerb dust, rain spray and exhaust: one Points draw call of soft puffs. */
 export class TyreSmoke {
   readonly points: THREE.Points;
   private pos: Float32Array;
@@ -101,9 +113,12 @@ export class TyreSmoke {
   private life: Float32Array;
   private size: Float32Array;
   private alpha: Float32Array;
+  private tint: Float32Array;
+  private kind: Uint8Array;
   private next = 0;
   private live = 0;
   private mat: THREE.ShaderMaterial;
+  private kinds = Object.keys(PUFF) as PuffKind[];
 
   constructor() {
     this.pos = new Float32Array(SMOKE_N * 3);
@@ -112,29 +127,34 @@ export class TyreSmoke {
     this.life = new Float32Array(SMOKE_N).fill(1);
     this.size = new Float32Array(SMOKE_N);
     this.alpha = new Float32Array(SMOKE_N);
+    this.tint = new Float32Array(SMOKE_N * 3).fill(1);
+    this.kind = new Uint8Array(SMOKE_N);
     for (let i = 1; i < this.pos.length; i += 3) this.pos[i] = -1000;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aTint', new THREE.BufferAttribute(this.tint, 3).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uScale: { value: 400 }, uTint: { value: new THREE.Color(0.86, 0.86, 0.84) } },
       vertexShader: /* glsl */ `
-        attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA;
+        attribute float aSize; attribute float aAlpha; attribute vec3 aTint; uniform float uScale; varying float vA; varying vec3 vT;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = aSize * uScale / max(0.5, -mv.z);
           vA = aAlpha;
+          vT = aTint;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uTint; varying float vA;
+        uniform vec3 uTint; varying float vA; varying vec3 vT;
         void main() {
           vec2 d = gl_PointCoord - 0.5;
           float r = dot(d, d) * 4.0;
           float a = vA * smoothstep(1.0, 0.0, r) * (0.75 + 0.25 * sin(gl_PointCoord.x * 9.0 + gl_PointCoord.y * 7.0));
           if (a < 0.004) discard;
-          gl_FragColor = vec4(uTint, a);
+          // lit from above: the top of a puff is a little brighter than its underside
+          gl_FragColor = vec4(uTint * vT * (0.86 + 0.28 * (0.5 - d.y)), a);
         }`,
       transparent: true,
       depthWrite: false,
@@ -146,7 +166,7 @@ export class TyreSmoke {
     this.points.matrixAutoUpdate = false;
   }
 
-  /** Night: darker, cooler smoke so it does not glow. */
+  /** Scene light on the puffs (night: darker, cooler, so they do not glow). */
   setTint(r: number, g: number, b: number) {
     this.mat.uniforms.uTint.value.setRGB(r, g, b);
   }
@@ -155,27 +175,35 @@ export class TyreSmoke {
     this.mat.uniforms.uScale.value = heightPx / (2 * Math.tan((fovDeg * Math.PI) / 360));
   }
 
-  emit(x: number, y: number, z: number, vx: number, vz: number, strength: number) {
+  /** A puff at (x, y, z) carried along at (vx, vz); strength 0..1 makes it thicker and longer-lived. */
+  emit(x: number, y: number, z: number, vx: number, vz: number, strength: number, kind: PuffKind = 'smoke') {
     const i = this.next;
     this.next = (this.next + 1) % SMOKE_N;
     const o = i * 3;
+    const k = PUFF[kind];
     this.pos[o] = x + (Math.random() - 0.5) * 0.3;
-    this.pos[o + 1] = y + 0.15;
+    this.pos[o + 1] = y + 0.12;
     this.pos[o + 2] = z + (Math.random() - 0.5) * 0.3;
-    this.vel[o] = vx * 0.25 + (Math.random() - 0.5) * 1.2;
-    this.vel[o + 1] = 0.5 + Math.random() * 0.6;
-    this.vel[o + 2] = vz * 0.25 + (Math.random() - 0.5) * 1.2;
+    this.vel[o] = vx + (Math.random() - 0.5) * k.spread;
+    this.vel[o + 1] = k.rise * (0.6 + Math.random() * 0.8);
+    this.vel[o + 2] = vz + (Math.random() - 0.5) * k.spread;
     this.age[i] = 0;
-    this.life[i] = 1.1 + Math.random() * 0.9 + strength * 0.6;
-    this.size[i] = 0.7;
+    this.life[i] = k.life * (0.75 + Math.random() * 0.6 + strength * 0.4);
+    this.size[i] = k.size0;
     this.alpha[i] = 0;
+    const shade = 0.9 + Math.random() * 0.2;
+    this.tint[o] = k.tint[0] * shade;
+    this.tint[o + 1] = k.tint[1] * shade;
+    this.tint[o + 2] = k.tint[2] * shade;
+    this.kind[i] = this.kinds.indexOf(kind);
     this.live = SMOKE_N;
+    this.tintDirty = true;
   }
+  private tintDirty = false;
 
   update(dt: number) {
     if (this.live <= 0) return;
     let alive = 0;
-    const drag = Math.exp(-dt * 1.8);
     for (let i = 0; i < SMOKE_N; i++) {
       const a = this.age[i];
       if (a > this.life[i]) {
@@ -183,6 +211,8 @@ export class TyreSmoke {
         continue;
       }
       alive++;
+      const k = PUFF[this.kinds[this.kind[i]]];
+      const drag = Math.exp(-dt * k.drag);
       const na = a + dt;
       this.age[i] = na;
       const o = i * 3;
@@ -191,13 +221,14 @@ export class TyreSmoke {
       this.pos[o + 1] += this.vel[o + 1] * dt;
       this.pos[o + 2] += this.vel[o + 2] * dt;
       const t = na / this.life[i];
-      this.size[i] = 0.8 + t * 4.2;
-      this.alpha[i] = 0.34 * Math.min(1, t * 6) * (1 - t) * (1 - t);
+      this.size[i] = k.size0 + t * k.grow;
+      this.alpha[i] = k.alpha * Math.min(1, t * 6) * (1 - t) * (1 - t);
     }
     this.live = alive;
     const g = this.points.geometry;
     g.attributes.position.needsUpdate = true;
     g.attributes.aSize.needsUpdate = true;
     g.attributes.aAlpha.needsUpdate = true;
+    if (this.tintDirty) { g.attributes.aTint.needsUpdate = true; this.tintDirty = false; }
   }
 }

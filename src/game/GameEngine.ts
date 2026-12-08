@@ -60,6 +60,8 @@ import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
+import { getLiveWeather } from './env/liveWeather';
+import { setTouchDriving } from './drive/touchControls';
 import { interiors } from '../interiors';
 import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
@@ -247,6 +249,9 @@ interface AmbientTrafficVehicle {
   /** Left in the road (driver ran off, burnt out) since then: towed away once the player is far off. */
   abandonedAt?: number;
   crashT?: number;
+  /** Cosmetic body pitch / roll (rad), eased from its acceleration and cornering. */
+  bodyPitch?: number;
+  bodyRoll?: number;
   /** The driver gets out at this time, to react this way. */
   outAt?: number;
   outReact?: Reaction;
@@ -4889,7 +4894,11 @@ export class GameEngine {
     return 0;
   };
 
+  /** ?wet: drive as on a soaked road (tests). */
+  public wetTest = new URLSearchParams(location.search).has('wet');
+
   private updateVehicle(dt: number) {
+    setTouchDriving(Boolean(this.activeVehicle?.vehicleState) && !this.entry && !this.inputPaused);
     if (this.knock.count) this.knock.update(dt, this.knockHost);
     this.crash.update(dt);
     this.crashFx.setViewport(this.renderer.domElement.height, this.camera.fov);
@@ -4965,7 +4974,11 @@ export class GameEngine {
       drive.car.dmgPower = hd.power;
     }
     if (drive.car && !bus) this.shopfrontAhead(drive.car, dt, vs.group);
+    // rain (live Singapore weather, ?weather=rain, or the ?wet test switch): less grip, spray off the tyres
+    drive.wetness = this.wetTest ? 1 : Math.min(1, getLiveWeather().rainAmount * 1.3);
+    drive.lights.setNight(this.timeOfDay === 'night');
     drive.update(dt, this.keys, vs, this.exitWhenStopped);
+    ambientAudio.engineFrame(drive.tel);
     this.crashAfterDrive(dt, vs.group);
     if (!this.activeVehicle) return;
     // props the car went through this step: knocked over, and the speed they cost; then foliage drag
@@ -5194,10 +5207,25 @@ export class GameEngine {
       }
       const sd = tv.side ?? 0;
       tv.group.position.set(smp.x + Math.cos(smp.heading) * sd, 0.04, smp.z - Math.sin(smp.heading) * sd);
+      // Body motion without physics: the nose dips under braking and lifts pulling away, the body leans
+      // out of a bend (two cheap filters per car; the player's car has the real suspension).
+      {
+        const g = tv.group;
+        const aL = dt > 0 ? Math.max(-9, Math.min(4, (effSpeed - cur) / dt)) : 0;
+        let dh = smp.heading - g.rotation.y;
+        dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        const aT = dt > 0 && Math.abs(dh) < 0.5 ? Math.max(-6, Math.min(6, (dh / dt) * effSpeed)) : 0;
+        const k = Math.min(1, dt * 5);
+        const bp = (tv.bodyPitch = (tv.bodyPitch ?? 0) + (-aL * 0.0055 - (tv.bodyPitch ?? 0)) * k);
+        const br = (tv.bodyRoll = (tv.bodyRoll ?? 0) + (aT * 0.009 - (tv.bodyRoll ?? 0)) * k);
+        g.rotation.order = 'YXZ';
+        g.rotation.x = bp;
+        g.rotation.z = br;
+      }
       tv.group.rotation.y = smp.heading;
       this.knock.apply(tv.group);
       for (const w of tv.wheels) {
-        w.rotation.x -= effSpeed * dt * 2.2;
+        w.rotation.x -= effSpeed * dt * 3.0; // rolling without slipping on a ~0.33 m wheel
       }
     }
 
@@ -5528,6 +5556,22 @@ export class GameEngine {
   /** Camera collision for the rig: building footprints and solid street furniture. */
   private camBlocked = makeCameraOccluder((x, z, pad) => this.city.isPointBlocked(x, z, pad));
 
+  /** While driving the camera also keeps out of tall vehicles behind the car (buses, lorries, vans); cars sit below it. */
+  private camBlockedDriving = (x: number, z: number): boolean => {
+    if (this.camBlocked(x, z)) return true;
+    if (this.busAt(x, z, 0.3)) return true;
+    for (const tv of this.trafficVehicles) {
+      const g = tv.group, fs = g.userData.fleetStyle;
+      if (fs !== 'lorry' && fs !== 'van') continue;
+      const dx = x - g.position.x, dz = z - g.position.z;
+      if (dx * dx + dz * dz > 16) continue;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h), lz = dx * Math.sin(h) + dz * Math.cos(h);
+      if (Math.abs(lx) < 1.25 && Math.abs(lz) < ((g.userData.halfLen as number | undefined) ?? 2.6) + 0.3) return true;
+    }
+    return false;
+  };
+
   /** Chase / follow camera (camera/cameraRig.ts). False when the classic path below should run. */
   private updateRigCamera(dt: number): boolean {
     const veh = this.entry ? null : this.activeVehicle;
@@ -5538,7 +5582,7 @@ export class GameEngine {
       mouseIdle: this.isDraggingCam ? 0 : (performance.now() - this.lastCamMouseAt) / 1000,
       lookBehind: Boolean(veh) && this.keys.has('KeyC'),
       snap: !this.cameraInitialized,
-      blocked: this.camBlocked,
+      blocked: veh ? this.camBlockedDriving : this.camBlocked,
     };
     const drive = this._drive;
     if (veh?.vehicleState && drive?.car) {
@@ -5546,13 +5590,16 @@ export class GameEngine {
       this.camRig.driving({
         x: g.position.x, y: g.position.y, z: g.position.z, heading: veh.vehicleState.heading, speed: t.speed, vLong: t.vLong,
         slip: t.slip, yawRate: t.yawRate, aLong: t.aLong, halfLen: t.halfLen, isBus: Boolean(veh.bus), pitch: t.pitch, roll: t.roll,
-        vx: cs.vx, vz: cs.vz,
+        vx: cs.vx, vz: cs.vz, aLat: t.aLat, skid: t.skid, bump: t.bump, reversing: t.gear === -1,
       }, common);
+      // frame edges streak above ~70 km/h
+      this.pipeline.setSpeedBlur(this.camRig.driveMode === 'cinematic' ? 0 : Math.min(1, Math.max(0, (t.speed - 19) / 26)) * 0.85);
       drive.smoke.setViewport(this.renderer.domElement.height, this.camera.fov);
       if (this.timeOfDay === 'night') drive.smoke.setTint(0.2, 0.21, 0.24);
       else drive.smoke.setTint(0.86, 0.86, 0.84);
     } else if (veh) return false;
     else {
+      this.pipeline.setSpeedBlur(0);
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
       this.camRig.onFoot({ x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
     }
