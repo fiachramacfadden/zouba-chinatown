@@ -663,3 +663,5 @@ export const streetEntryId = (en: string) => {
   const hz = STREET_PY[en]?.[0];
   return hz ? L.find((e) => e.hz === hz && e.id.startsWith('st-'))?.id ?? null : null;
 };
+
+if (typeof window !== 'undefined') (window as unknown as { __LEX: typeof LEX }).__LEX = LEX;

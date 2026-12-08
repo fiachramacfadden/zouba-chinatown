@@ -182,7 +182,7 @@ const survival: LessonDef = {
     kind: 'talk',
     who: 'Tian Tian auntie',
     place: { spot: 'stall-tiantian', caption: 'Tian Tian #10', r: 6.5 },
-    text: 'Go to Tian Tian (#10) and keep up with the auntie',
+    text: 'Keep up with the auntie at Tian Tian (#10)',
     hl: '听不懂',
     beats: [
       hear('Tian Tian auntie', '要什么？在这里吃还是打包？快快快！', 'yào shén me? zài zhè lǐ chī hái shi dǎ bāo? kuài kuài kuài!', 'What do you want? Here or takeaway? Quick, quick!'),
@@ -213,7 +213,7 @@ const numbers: LessonDef = {
   cando: 'Count to 99, ask how much something is, and understand a price in dollars.',
   ctx: ['shop', 'souvenir', 'stall', 'street'],
   after: ['survival'],
-  intro: 'Chinese numbers are a gift: learn one to ten and you can build all the way to ninety-nine. Then one question gets you through every shop in Chinatown.',
+  intro: 'Chinese numbers are a gift: one to ten builds all the way to ninety-nine. Then one question gets you through every shop in Chinatown.',
   model: [
     L(YOU, '叔叔，这个多少钱？', 'shū shu, zhè ge duō shao qián?', 'Uncle, how much is this?'),
     L('Uncle', '十五块。', 'shí wǔ kuài.', 'Fifteen dollars.'),
@@ -237,7 +237,7 @@ const numbers: LessonDef = {
     kind: 'talk',
     who: 'Uncle Lim',
     place: { spot: 'npc-bakkwa', caption: 'Uncle Lim · bak kwa', r: 5 },
-    text: "Ask the price at Uncle Lim's bak kwa shop (South Bridge Rd)",
+    text: "Ask the price at Uncle Lim's bak kwa shop",
     hl: '多少钱',
     beats: [
       say('Uncle Lim', '你好！要肉干吗？', 'nǐ hǎo! yào ròu gān ma?', 'Hello! Want some bak kwa?'),
@@ -345,7 +345,7 @@ const chickenRice: LessonDef = {
     mk('c-c1', '点鸡饭 · Check', 'A plate of chicken rice:', opt('一份鸡饭', 'yí fèn jī fàn', 'a plate of chicken rice'), [opt('一杯鸡饭', 'yì bēi jī fàn', 'a CUP of chicken rice'), opt('一碗鸡饭', 'yì wǎn jī fàn', 'a BOWL of chicken rice')], { tests: ['一份鸡饭'], hint: 'Plates of food take 份.' }),
     mk('c-c2', '点鸡饭 · Check', 'Eat here:', opt('在这里吃', 'zài zhè lǐ chī', 'eat here'), [opt('打包', 'dǎ bāo', 'takeaway'), opt('好吃', 'hǎo chī', 'delicious')], { tests: ['在这里吃'], hint: '在 at + 这里 here + 吃 eat.' }),
   ],
-  task: { kind: 'mission', mission: 'chickenrice', needs: ['jifan'], text: 'Order at Tian Tian: start the side mission at the yellow ◆', hl: '鸡饭' },
+  task: { kind: 'mission', mission: 'chickenrice', needs: ['jifan'], text: 'Order at Tian Tian: start at the yellow ◆', hl: '鸡饭' },
   debrief: {
     locals: [L('Regular', '鸡饭一个，打包。', 'jī fàn yí ge, dǎ bāo.', 'One chicken rice, takeaway.')],
     note: 'Regulars often say the dish first and the number after: 鸡饭一个. Textbooks will not teach you that, but every auntie understands it. Your 我要一份 is perfectly polite. And 好吃 after the meal makes a hawker\'s day.',
@@ -382,7 +382,7 @@ const directions: LessonDef = {
     pairAsk('d-c3', '在哪里 · Listen', ['哪里', 'nǎ lǐ', 'where?'], ['那里', 'nà lǐ', 'there'], '哪 nǎ dips (a question); 那 nà falls (pointing).'),
     mk('d-c2', '在哪里 · Listen', 'He points and says this. Which way?', opt('左转', 'zuǒ zhuǎn', 'turn left'), [opt('右转', 'yòu zhuǎn', 'turn right'), opt('直走', 'zhí zǒu', 'straight on')], { tests: ['左转'], hint: '左 left, 右 right, 直 straight.', audio: '左转', optionLang: 'english' }),
   ],
-  task: { kind: 'mission', mission: 'tourist', needs: ['zainali'], text: 'Help the lost tourist near Smith Street: start the side mission at the yellow ◆', hl: '在哪里' },
+  task: { kind: 'mission', mission: 'tourist', needs: ['zainali'], text: 'Help the lost tourist on Smith Street (yellow ◆)', hl: '在哪里' },
   debrief: {
     locals: [L('Local', '在那边，走过去五分钟。', 'zài nà biān, zǒu guò qu wǔ fēn zhōng.', "Over that way, five minutes' walk.")],
     note: 'Locals say 那边 nà biān "that side" as often as 那里, and they will usually point. Watch the hand as much as you listen. "Five minutes\' walk" (走过去五分钟) is a very common answer in Chinatown.',
@@ -399,7 +399,7 @@ const taxi: LessonDef = {
   cando: 'Tell a driver where you are going, and understand "we\'re here".',
   ctx: ['taxi', 'driving', 'street'],
   after: ['directions'],
-  intro: 'Taxi uncles are the best free Mandarin teachers in Singapore: stuck in traffic, they love to chat. Start with where you are going.',
+  intro: 'Taxi uncles are the best free Mandarin teachers: in traffic, they love to chat. Start with where you are going.',
   model: [
     L('Driver', '去哪里？', 'qù nǎ lǐ?', 'Where to?'),
     L(YOU, '去麦士威，谢谢。', 'qù mài shì wēi, xiè xie.', 'Maxwell, please.'),
@@ -417,7 +417,7 @@ const taxi: LessonDef = {
     mk('x-c1', '去 · Check', 'Tell the driver: to the Buddha Tooth temple.', opt('去佛牙寺', 'qù fó yá sì', 'to the Buddha Tooth temple'), [opt('佛牙寺在哪里', 'fó yá sì zài nǎ lǐ', 'where is the temple?'), opt('到了', 'dào le', "we're here")], { tests: ['去佛牙寺'], hint: '去 + place.' }),
     mk('x-c2', '去 · Listen', 'The driver says this. It means:', opt('到了', 'dào le', "we're here"), [opt('去', 'qù', 'go'), opt('德士', 'dé shì', 'taxi')], { tests: ['到了'], hint: '到 arrive + 了 (done).', audio: '到了', optionLang: 'english' }),
   ],
-  task: { kind: 'mission', mission: 'taxi', needs: ['qu'], text: 'Drive the taxi job: start the side mission at the yellow ◆ by the blue taxi', hl: '去' },
+  task: { kind: 'mission', mission: 'taxi', needs: ['qu'], text: 'Drive the taxi job (yellow ◆ by the blue taxi)', hl: '去' },
   debrief: {
     locals: [L('Passenger', '麦士威，谢谢。', 'mài shì wēi, xiè xie.', 'Maxwell, thanks.')],
     note: 'Most passengers just say the place; even the 去 gets dropped. To stop, people often say "Uncle, here can!" in Singlish, or 这里停 zhè lǐ tíng "stop here" in Mandarin.',
@@ -451,7 +451,7 @@ const bus: LessonDef = {
   checks: () => [
     mk('b-c1', '几号 · Listen', 'Which bus did she say?', opt('八十号', 'bā shí hào', '80'), [opt('十八号', 'shí bā hào', '18'), opt('八号', 'bā hào', '8')], { tests: ['八十号'], hint: '八十 = 8 × 10.', audio: '八十号', optionLang: 'english' }),
   ],
-  task: { kind: 'mission', mission: 'bus', needs: ['nihao', 'zaijian'], text: 'Help Auntie Koh at the bus stop: start the side mission at the yellow ◆', hl: '几号' },
+  task: { kind: 'mission', mission: 'bus', needs: ['nihao', 'zaijian'], text: 'Help Auntie Koh at the bus stop (yellow ◆)', hl: '几号' },
   debrief: {
     locals: [L('Auntie', '八十号来了，快上车！', 'bā shí hào lái le, kuài shàng chē!', 'The 80 is here, get on quick!')],
     note: '坐巴士 "take the bus" and 几号 "which number" are the bits everyone uses. Older aunties may read the number to you in Hokkien or Cantonese; the digits are close enough that you will start to recognise them.',
@@ -486,7 +486,7 @@ const haggle: LessonDef = {
     mk('h-c1', '讲价 · Check', 'Too expensive!', opt('太贵了', 'tài guì le', 'too expensive!'), [opt('便宜', 'pián yi', 'cheap'), opt('多少钱', 'duō shao qián', 'how much?')], { tests: ['太贵了'], hint: '太 + 贵 + 了.' }),
     mk('h-c2', '讲价 · Check', 'Ask for a bit cheaper:', opt('便宜一点', 'pián yi yì diǎn', 'a bit cheaper'), [opt('太贵了', 'tài guì le', 'too expensive'), opt('贵', 'guì', 'expensive')], { tests: ['便宜一点'], hint: '便宜 cheap + 一点 a bit.' }),
   ],
-  task: { kind: 'mission', mission: 'haggle', needs: ['duoshaoqian'], text: 'Haggle with Auntie Siew on Pagoda Street: start the side mission at the yellow ◆', hl: '太贵了' },
+  task: { kind: 'mission', mission: 'haggle', needs: ['duoshaoqian'], text: 'Haggle with Auntie Siew on Pagoda Street (yellow ◆)', hl: '太贵了' },
   debrief: {
     locals: [L('Auntie Siew', '老朋友价，八块啦！', 'lǎo péng you jià, bā kuài la!', 'Old-friend price: eight dollars!')],
     note: '啦 la at the end is very Singaporean: friendly, a bit "come on". Bargain on souvenirs and at the market, not at a hawker stall or a shop with price tags.',
@@ -525,7 +525,7 @@ const temple: LessonDef = {
     kind: 'talk',
     who: 'Master Wu',
     place: { spot: 'npc-master-wu', caption: 'Master Wu · Buddha Tooth temple', r: 5 },
-    text: 'Ask Master Wu at the Buddha Tooth temple if you may take photos',
+    text: 'Ask Master Wu at the Buddha Tooth temple about photos',
     hl: '可以吗',
     beats: [
       say('Master Wu', '你好！欢迎来佛牙寺。', 'nǐ hǎo! huān yíng lái fó yá sì.', 'Hello! Welcome to the Buddha Tooth temple.'),
@@ -561,7 +561,8 @@ const mrt: LessonDef = {
     L(T, '出口在那里。入口在这里。', 'chū kǒu zài nà lǐ. rù kǒu zài zhè lǐ.', 'The exit is over there. The entrance is here.'),
     L(T, '下一站：牛车水。', 'xià yí zhàn: niú chē shuǐ.', 'Next station: Chinatown.'),
   ],
-  teach: ['ditiezhan', 'chukou', 'rukou', 'xiayizhan', 'niucheshui'],
+  // 麦士威 is the station's name (the lost-tourist mission no longer teaches it: it teaches only directions)
+  teach: ['ditiezhan', 'chukou', 'rukou', 'xiayizhan', 'niucheshui', 'maishiwei'],
   reuse: ['zheli', 'nali-there'],
   focus: {
     title: 'Read the parts',
@@ -625,7 +626,7 @@ const smalltalk: LessonDef = {
     kind: 'talk',
     who: 'Auntie Ling',
     place: { spot: 'npc-auntie-ling', caption: 'Auntie Ling · Pagoda St', r: 5 },
-    text: 'Chat with Auntie Ling at her tea shop on Pagoda Street',
+    text: 'Chat with Auntie Ling at her Pagoda Street tea shop',
     hl: '吃饭了吗',
     beats: [
       hear('Auntie Ling', '你好！吃饭了吗？', 'nǐ hǎo! chī fàn le ma?', 'Hello! Eaten yet?'),
@@ -671,7 +672,7 @@ const police: LessonDef = {
     mk('p-c1', '对不起 · Listen', 'The officer says this. You should:', opt('停车', 'tíng chē', 'stop the car'), [opt('下车', 'xià chē', 'get out of the car'), opt('不知道', 'bù zhī dào', "I don't know")], { tests: ['停车'], hint: '停 = stop.', audio: '停车', optionLang: 'english' }),
     mk('p-c2', '对不起 · Check', 'You hit their wing mirror. Apologise:', opt('对不起', 'duì bu qǐ', "I'm sorry"), [opt('不客气', 'bú kè qi', "you're welcome"), opt('不知道', 'bù zhī dào', "I don't know")], { tests: ['对不起'], hint: '对不起 for a real apology.' }),
   ],
-  task: { kind: 'mission', mission: 'chase', needs: ['che', 'xiache'], text: 'Take the red sports car job: start the side mission at the yellow ◆', hl: '对不起' },
+  task: { kind: 'mission', mission: 'chase', needs: ['che', 'xiache'], text: 'Take the red sports car job (yellow ◆)', hl: '对不起' },
   debrief: {
     locals: [L('Traffic police', '请给我你的驾照。', 'qǐng gěi wǒ nǐ de jià zhào.', 'Your licence, please.')],
     note: 'Singapore Traffic Police will usually speak English first. If you are spoken to in Mandarin, 对不起，我华语不好 "sorry, my Mandarin is not good" is honest and polite.',
@@ -713,7 +714,7 @@ const plans: LessonDef = {
     kind: 'talk',
     who: 'Jas',
     place: { spot: 'seat-maxwell', caption: 'Jas · Maxwell tables', r: 6 },
-    text: 'Meet your friend Jas at the Maxwell tables and fix a time for tomorrow',
+    text: 'Meet Jas at the Maxwell tables and fix a time',
     hl: '几点',
     beats: [
       hear('Jas', '我们明天去佛牙寺吧！', 'wǒ men míng tiān qù fó yá sì ba!', "Let's go to the Buddha Tooth temple tomorrow!"),

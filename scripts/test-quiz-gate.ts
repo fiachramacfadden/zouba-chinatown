@@ -107,7 +107,8 @@ for (const m of MISSIONS) {
       check(quizTargets(q).length > 0, `mission ${m.id} ${q.id}: no Chinese target`);
       check(!quizAllowed(q), `mission ${m.id} ${q.id}: allowed before the intro taught anything`);
     }
-    m.teach.forEach((id) => phrasebook.markSeen(id));
+    // taught in place (teach) plus the known tool words it recycles (uses: proven by tools/scene-novelty.ts)
+    [...m.teach, ...(m.uses ?? []), ...m.needs].forEach((id) => LEX[id] && phrasebook.markSeen(id));
     for (const q of asks) {
       missionAsks++;
       check(quizAllowed(q), `mission ${m.id} ${q.id}: the intro does not teach ${quizMissing(q).join(',')}`);
@@ -123,7 +124,7 @@ let missionOptions = 0;
 for (const m of MISSIONS) {
   for (const id of m.needs) check(Boolean(LEX[id]), `mission ${m.id}: unlock word "${id}" is not in the lexicon`);
   phrasebook.reset();
-  [...m.teach, ...m.needs].forEach((id) => LEX[id] && phrasebook.markSeen(id));
+  [...m.teach, ...(m.uses ?? []), ...m.needs].forEach((id) => LEX[id] && phrasebook.markSeen(id));
   for (let r = 0; r < 24; r++)
     for (const q of m.asks())
       for (const o of q.options) {
@@ -136,7 +137,7 @@ console.log(`mission options checked ${missionOptions} (all taught)`);
 
 // Speaking in a mission is only offered for taught words.
 phrasebook.reset();
-for (const m of MISSIONS) for (const q of m.asks()) check(!canSpeakTest(q.options[q.correctIndex].hanzi, isTaught), `mission ${m.id} ${q.id}: speaking offered before teaching`);
+for (const m of MISSIONS) for (const q of m.asks()) if (/\p{Script=Han}/u.test(q.options[q.correctIndex].hanzi)) check(!canSpeakTest(q.options[q.correctIndex].hanzi, isTaught), `mission ${m.id} ${q.id}: speaking offered before teaching`);
 
 
 // 7. Hawker ordering (src/food): every stall in the world, every dish on its board, every step.
@@ -244,7 +245,7 @@ const closure = (ids: string[], seen = new Set<string>()): Set<string> => {
   return seen;
 };
 const taughtBy = (lessonIds: Iterable<string>) => [...lessonIds].flatMap((id) => (id === 'tour' ? TOUR.stops.flatMap((s) => s.teach) : lessonTeachIds(LESSON_BY_ID[id])));
-const missionTeach = (t: Task) => (t.kind === 'mission' ? [...t.needs, ...(MISSIONS.find((m) => m.id === t.mission)?.teach ?? [])] : []);
+const missionTeach = (t: Task) => (t.kind === 'mission' ? [...t.needs, ...(MISSIONS.find((m) => m.id === t.mission)?.teach ?? []), ...(MISSIONS.find((m) => m.id === t.mission)?.uses ?? [])] : []);
 let courseAsks = 0;
 let courseOptions = 0;
 function checkAsk(where: string, q: Ask, taught: string[]) {
@@ -303,15 +304,15 @@ phrasebook.reset();
 for (const l of LESSONS) for (const q of lessonAsks(l)) check(!quizAllowed(q), `lesson ${l.id} ${q.id}: opens with nothing taught`);
 console.log(`course: lessons ${LESSONS.length} · tour stops ${TOUR.stops.length} · errands ${ERRANDS.length} · review moments ${REVIEW_MOMENTS.length} · asks ${courseAsks} · options ${courseOptions} (all taught)`);
 
-// 8. The 红乐 storyline (src/story). Its six chapters are side missions, so sections 1 and 6 above
-//    already prove each chapter's intro card teaches everything its asks test and that every option is
-//    taught. On top of that, the story's own rules:
+// 8. The 红乐 storyline (src/story), action first (LEARN_UX §8). Sections 1 and 6 above already prove each
+//    chapter's choice and gate proofs test only what it teaches in place or recycles. On top of that:
 //    - it unlocks only after the basics (你好, 再见) and the chicken-rice order (点菜), then chapter by chapter;
-//    - strict closure: a chapter may only use words from its own intro card, earlier chapters' cards and
-//      the basics it needs (so a recurring word is always re-shown before it is asked again);
-//    - every "state secret" ask accepts 这个不能说 (the refusal the finale counts);
-//    - the van chapter never opens a card while you drive: its asks are the radio lines (gate proofs for
-//      what you act on) and the parked debrief replays only;
+//    - each chapter teaches 1-3 items, 14 across the six (down from 131 on the old intro cards);
+//    - strict closure: a chapter may only use words it teaches, words earlier chapters taught or used,
+//      and the basics it needs;
+//    - every "state secret" gate proof tests 这个不能说 (the refusal the finale counts);
+//    - the van chapter never opens anything while you drive: its asks are gate proofs of the radio calls
+//      you act on, and every tested call is a word it teaches or an earlier chapter taught;
 //    - the opening fiction notice sits on chapter 1 and nowhere else;
 //    - every story word is in the lexicon, every story badge exists and none of them is an Act 1 word.
 {
@@ -330,7 +331,7 @@ console.log(`course: lessons ${LESSONS.length} · tour stops ${TOUR.stops.length
   for (let r = 0; r < 8; r++)
     STORY_MISSIONS.forEach((m, i) => {
       phrasebook.reset();
-      const taught = [...basics, ...STORY_MISSIONS.slice(0, i + 1).flatMap((x) => [...x.teach, ...x.needs.filter((id) => LEX[id])])];
+      const taught = [...basics, ...STORY_MISSIONS.slice(0, i + 1).flatMap((x) => [...x.teach, ...(x.uses ?? []), ...x.needs.filter((id) => LEX[id])])];
       taught.forEach((id) => phrasebook.markSeen(id));
       for (const q of m.asks()) {
         storyAsks++;
@@ -340,10 +341,7 @@ console.log(`course: lessons ${LESSONS.length} · tour stops ${TOUR.stops.length
           check(!han || isTaught(han), `story ${m.id} ${q.id}: option "${o.hanzi}" is not made of words taught by chapter ${i + 1}`);
         }
         // a state secret: the refusal is always a right answer
-        if (/secret|h6-d3/.test(q.id)) {
-          const rights = [q.correctIndex, ...((q as { accept?: number[] }).accept ?? [])].map((k) => q.options[k].hanzi);
-          check(rights.some((h) => h.startsWith('这个不能说')), `story ${m.id} ${q.id}: 这个不能说 is not accepted on a state secret`);
-        }
+        if (/secret/.test(q.id)) check((q.tests ?? []).includes('这个不能说'), `story ${m.id} ${q.id}: a state secret that does not test 这个不能说`);
       }
       // nothing tested in a chapter before its own card: with only earlier chapters taught, its new words are refused
       phrasebook.reset();
@@ -351,11 +349,18 @@ console.log(`course: lessons ${LESSONS.length} · tour stops ${TOUR.stops.length
       const fresh = m.teach.filter((id) => !basics.includes(id) && !STORY_MISSIONS.slice(0, i).some((x) => x.teach.includes(id)) && LEX[id] && !isTaught(LEX[id].hz));
       for (const id of fresh) check(!isTaught(LEX[id].hz), `story ${m.id}: ${LEX[id].hz} counts as taught before its card`);
     });
-  // the van: radio lines are gate proofs; the only real cards are the parked debrief replays
+  // the van: radio calls are gate proofs only; every tested call is taught here or by an earlier chapter
   const van = STORY_MISSIONS.find((m) => m.id === 'hongle5')!;
-  for (const q of van.asks()) check(/^h5-(radio|debrief)-/.test(q.id), `story van: ask ${q.id} would open while driving`);
-  for (const k of Object.keys(VAN_RADIO)) check(van.asks().some((q) => q.id === `h5-radio-${k}`), `story van: radio line ${k} has no gate proof`);
-  for (const k of Object.keys(VAN_RADIO)) check(van.teach.some((id) => LEX[id] && VAN_RADIO[k as keyof typeof VAN_RADIO].test.includes(LEX[id].hz)) || van.teach.some((id) => LEX[id]?.hz === VAN_RADIO[k as keyof typeof VAN_RADIO].test), `story van: radio line ${VAN_RADIO[k as keyof typeof VAN_RADIO].hz} is not on its intro card`);
+  for (const q of van.asks()) check(/^h5-radio-/.test(q.id), `story van: ask ${q.id} would open while driving`);
+  const vanKnown = [...van.teach, ...(van.uses ?? []), ...van.needs, ...STORY_MISSIONS.slice(0, 4).flatMap((x) => x.teach)].map((id) => LEX[id]?.hz);
+  for (const [k, r] of Object.entries(VAN_RADIO)) {
+    if (!r.test) continue;
+    check(van.asks().some((q) => q.id === `h5-radio-${k}`), `story van: radio call ${k} has no gate proof`);
+    check(vanKnown.includes(r.test), `story van: radio call ${r.hz} is neither taught nor known by then`);
+  }
+  const storyNew = STORY_MISSIONS.reduce((a, m) => a + m.teach.length, 0);
+  check(STORY_MISSIONS.every((m) => m.teach.length >= 1 && m.teach.length <= 3), 'story: a chapter teaches more than 3 (or no) new items');
+  check(storyNew <= 15, `story: ${storyNew} new items across the six chapters (about 14 planned)`);
   console.log(`story chapters ${STORY_MISSIONS.length} · story asks checked ${storyAsks} · story words ${STORY_WORDS.length}`);
 }
 console.log(`side missions ${MISSIONS.length} · mission asks checked ${missionAsks}`);

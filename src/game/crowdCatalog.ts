@@ -64,7 +64,8 @@ const LEGACY: Omit<PoolBody, 'url' | 'maskUrl'>[] = [
   { name: 'Female_Adult_08_FemaleAdult03', sex: 'f', eth: 'chinese', age: 'adult', roles: ['ped', 'student'], street: true },
   { name: 'Female_Adult_08_BusinessFemale01', sex: 'f', eth: 'indian', age: 'adult', roles: ['ped'], street: true },
   { name: 'Female_Adult_17_BusinessFemale03', sex: 'f', eth: 'chinese', age: 'elder', roles: ['ped'], street: true },
-  { name: 'Business_Female_03', sex: 'f', eth: 'chinese', age: 'adult', roles: ['office'], street: true },
+  // the teacher's body (peopleLook.ts teacherLook): hers alone, so never in the street pool
+  { name: 'Business_Female_03', sex: 'f', eth: 'chinese', age: 'adult', roles: ['story'], street: false },
   { name: 'Female_Adult_06', sex: 'f', eth: 'malay', age: 'adult', roles: ['ped'], street: true, hijab: true },
   { name: 'Chef_Female_01', sex: 'f', eth: 'chinese', age: 'adult', roles: ['cook'], street: false },
   { name: 'Female_Adult_11_Hongle', sex: 'f', eth: 'chinese', age: 'adult', roles: ['story'], street: false },
@@ -72,7 +73,7 @@ const LEGACY: Omit<PoolBody, 'url' | 'maskUrl'>[] = [
 
 /** Bodies the engine asks for by name (the player, 红乐, police, hawkers, staff): always loaded. */
 export const RB_REQUIRED = new Set([
-  'Male_Adult_16_MaleAdult10', 'Female_Adult_11_Hongle', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17',
+  'Male_Adult_16_MaleAdult10', 'Female_Adult_11_Hongle', 'Business_Female_03', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17',
   'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03',
   'Chef_Female_01', 'Female_Adult_06', 'Male_Adult_01_BusinessMale06',
 ]);

@@ -15,6 +15,8 @@ export interface MenuItem {
   cents: number;
   /** the label as printed on the board */
   label: string;
+  /** the dish as painted on the stall's board (hawkerArt.paintDish), for the menu's small picture */
+  art?: string;
 }
 
 export interface FoodStall {
@@ -57,17 +59,17 @@ const HERO_ID: Record<string, string> = {
 };
 
 function menuOf(def: StallDef): { menu: MenuItem[]; unmapped: string[] } {
-  const rows: [string, string][] = def.cuisine === 'drinks' ? DRINK_BOARDS[drinkBoardOf(def)].map(([l, p]) => [l, p]) : def.dishes.filter((d) => d[1]).map((d) => [d[1], d[2]]);
+  const rows: [string, string, string?][] = def.cuisine === 'drinks' ? DRINK_BOARDS[drinkBoardOf(def)].map(([l, p]) => [l, p]) : def.dishes.filter((d) => d[1]).map((d) => [d[1], d[2], d[0]]);
   const menu: MenuItem[] = [];
   const unmapped: string[] = [];
-  for (const [label, price] of rows) {
+  for (const [label, price, art] of rows) {
     const id = BOARD_DISH[label.trim()] ?? (def.cuisine === 'drinks' ? DRINK_BOARDS[drinkBoardOf(def)].find((r) => r[0] === label)?.[2] : undefined);
     if (!id || !LEX[id]) {
       unmapped.push(label);
       continue;
     }
     if (menu.some((m) => m.dish === id)) continue;
-    menu.push({ dish: id, cents: parseCents(price), label });
+    menu.push({ dish: id, cents: parseCents(price), label, art });
   }
   return { menu, unmapped };
 }

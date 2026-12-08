@@ -30,7 +30,8 @@
     "perf:frames": "bash tools/perf/run.sh frames",
     "perf:walk": "bash tools/perf/run.sh walk",
     "perf:load": "bash tools/perf/run.sh load",
-    "sim": "bash tools/sim/run.sh"
+    "sim": "bash tools/sim/run.sh",
+    "test:word-budget": "tsx scripts/test-word-budget.ts"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

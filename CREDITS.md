@@ -108,6 +108,10 @@ Per-layer sources, dataset links, feature counts and fetch dates are listed in `
 - **OpenStreetMap (second batch)**: street `name:zh` tags (`street_names_zh.json`) and building addresses used to place the eating establishments (`eating_establishments.json`), (c) OpenStreetMap contributors, ODbL 1.0.
 - **Skyline blocks, accessed on 2026-12-06** (`skyline_blocks.json`): contains information from HDB Existing Building and HDB Property Information accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0. Building heights for Cecil Court, 158 Cecil Street, MND Building Annexe B, Hong Lim Market and Food Centre and People's Park Complex (podium and slab outline): (c) OpenStreetMap contributors, ODbL 1.0.
 
+## The teacher's class set (src/game/props/schoolDesk.ts)
+
+- The school desk with its attached chair, the mobile whiteboard, the board's doodles, the desk carving and the crumpled test paper are modelled and drawn procedurally in three.js (tubes, extrusions and canvas textures drawn in code). No external models, textures or fonts are bundled. Their dimensions follow common Singapore secondary-school combo desks (about 600 × 450 mm laminate top, 730 mm high) and a standard 1200 × 900 mm mobile whiteboard.
+
 ## The 红乐 storyline (fiction notice)
 
 Shown full-screen and read aloud before the storyline's first chapter, and repeated here:

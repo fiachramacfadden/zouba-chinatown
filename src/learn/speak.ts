@@ -1,8 +1,8 @@
 // Optional "try saying it": record, grade, and teach from the result. Uses the server grader when it
-// is up; when it is not (quota exhausted, offline, any error) the client still checks each
-// syllable's pitch contour against the expected (sandhi-applied) tones with the same classifier
-// the server uses, so feedback never disappears.
-import { evaluateSpokenMandarin, pitchOf, type SpeechEvalResult } from '../services/geminiClient';
+// is up. When it is not (out of credit, rate-limited, offline, any error) the attempt is accepted
+// kindly with a small "voice check offline" note and still counts: a mission never waits on it.
+// gradeOffline (pitch contours on this device) stays for tests and the dev hook.
+import { evaluateSpokenMandarin, type SpeechEvalResult } from '../services/geminiClient';
 import { contourTones } from '../../server/pinyinTones';
 import { hanOf, surfaceTones, syllables, TONE_NAME, TONE_SHAPE } from './pinyin';
 
@@ -11,6 +11,16 @@ export interface SpeakResult extends SpeechEvalResult {
   offline?: boolean;
   /** one teaching line: which syllable, what to do */
   tip: string;
+  /** a small note to show beside the result (e.g. "Voice check offline") */
+  note?: string;
+}
+
+/** The note shown when the grader is unavailable and an attempt is accepted as said. */
+export const VOICE_CHECK_OFFLINE = 'Voice check offline';
+
+/** An attempt accepted without grading (the grader is unavailable): counts as said, no score shown. */
+export function acceptedOffline(pitch?: SpeechEvalResult['pitch']): SpeakResult {
+  return { passed: true, heard: '', toneScore: PASS, feedback: '', offline: true, pitch, tip: '', note: VOICE_CHECK_OFFLINE };
 }
 
 const PASS = 70;
@@ -39,7 +49,7 @@ export async function gradeSpeech(blob: Blob, hz: string, py: string, en: string
     const score = Math.max(0, Math.min(100, Math.round(Number(r.toneScore ?? 0))));
     return { ...r, toneScore: score, passed: score >= PASS, tip: score >= PASS ? '' : tipFor(hz, py, r.syllables) || r.feedback || 'Listen once more, then try again.' };
   } catch {
-    return gradeOffline(await pitchOf(blob), hz, py);
+    return acceptedOffline();
   }
 }
 
