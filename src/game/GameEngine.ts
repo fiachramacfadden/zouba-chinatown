@@ -5964,21 +5964,27 @@ export class GameEngine {
     const ankle = THREE.MathUtils.clamp(pF.y - root.position.y, 0.04, 0.12);
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const seat = floor + 0.49;
-    const hipY = seat + 0.09 * (lt / 0.45);
-    // thighs: slope down just enough for a near-upright shin to reach the floor
+    const k = lt / 0.45;
+    // thighs rest on the seat: nearly level (short legs hang a little, as on any stool), and the hip joint high
+    // enough that the thigh's underside (radius ~7 cm) clears the seat across the stool's 19 cm radius
     const kneeWant = floor + ankle + ls * 0.97;
-    const sinT = THREE.MathUtils.clamp((hipY - kneeWant) / lt, -0.15, 0.45);
+    const hip0 = seat + 0.085 * k;
+    const sinT = THREE.MathUtils.clamp((hip0 - kneeWant) / lt, -0.06, 0.12);
     const cosT = Math.sqrt(1 - sinT * sinT);
+    const hipY = Math.max(hip0, seat + 0.07 * k + (0.19 + 0.04) * (sinT / cosT));
     const kneeY = hipY - lt * sinT;
     const drop = kneeY - (floor + ankle);
     const shinDir = drop >= ls * 0.995
       ? new THREE.Vector3(fx * 0.12, -1, fz * 0.12).normalize() // short legs: feet hang
       : (() => { const c = Math.max(drop / ls, 0.2), hz = Math.sqrt(1 - c * c); return new THREE.Vector3(fx * hz, -c, fz * hz); })();
-    // knees under the table: if they would touch its underside, sit further back
-    const reach = lt * cosT;
-    const back = kneeY + 0.07 > floor + 0.72 && reach > 0.36 ? reach - 0.36 : 0;
-    root.position.x = x - fx * back;
-    root.position.z = z - fz * back;
+    // the hip joint 4 cm in front of the stool's centre puts the buttocks on the seat; move back only if the knees
+    // would really reach the table's underside
+    const reach = 0.04 + lt * cosT;
+    const back = kneeY + 0.07 * k > floor + 0.72 && reach > 0.39 ? reach - 0.39 : 0;
+    const hx = x + fx * (0.04 - back), hz = z + fz * (0.04 - back);
+    const pelvis = (b.thighL.parent ?? b.thighL).getWorldPosition(new THREE.Vector3());
+    root.position.x += hx - pelvis.x;
+    root.position.z += hz - pelvis.z;
     root.position.y += hipY - pU.y;
     root.updateMatrixWorld(true);
     return { thighDir: new THREE.Vector3(fx * cosT, -sinT, fz * cosT), shinDir };
