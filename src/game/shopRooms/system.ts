@@ -26,7 +26,7 @@ export type RoomTier = 'low' | 'medium' | 'high';
 
 /** Distances (m from the camera to the opening) and caps per graphics tier. */
 export const ROOM_LOD: Record<RoomTier, { detail: number; main: number; flat: number; people: number; maxPeople: number; perRoom: number; keep: number; lightPx: number }> = {
-  low: { detail: 9, main: 15, flat: 40, people: 20, maxPeople: 10, perRoom: 5, keep: 8, lightPx: 1024 },
+  low: { detail: 7, main: 11, flat: 40, people: 16, maxPeople: 8, perRoom: 4, keep: 8, lightPx: 1024 },
   medium: { detail: 14, main: 24, flat: 65, people: 32, maxPeople: 24, perRoom: 9, keep: 16, lightPx: 2048 },
   high: { detail: 22, main: 36, flat: 100, people: 45, maxPeople: 40, perRoom: 12, keep: 30, lightPx: 2048 },
 };
