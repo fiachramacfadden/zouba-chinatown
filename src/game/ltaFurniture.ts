@@ -309,10 +309,10 @@ function heritageLampGeometry(twin: boolean): { body: THREE.BufferGeometry; lens
 }
 
 /** unit pole: radius 1, height 1, base at the origin (scaled per instance) */
-function unitPole(): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
+function unitPole(c = GALV): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 16, 1);
   g.translate(0, 0.5, 0);
-  return colored(g, GALV);
+  return colored(g, c);
 }
 
 /** 3-aspect vehicle signal head (black housing, hooded aspects), centre at origin, facing +z */
@@ -954,6 +954,8 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   }
   const signalPolesPlaced: { x: number; z: number }[] = [];
   const poleM: THREE.Matrix4[] = [];
+  // Chinatown sign posts: dark olive-brown (owner's photo, Upp Cross St); clamps on a black heritage lamp post are black
+  const poleCt: THREE.Matrix4[] = [], poleBlk: THREE.Matrix4[] = [];
   {
     const L = 'traffic_signals';
     const vehM: THREE.Matrix4[] = [], pedM: THREE.Matrix4[] = [], beaconM: THREE.Matrix4[] = [], globeM: THREE.Matrix4[] = [];
@@ -1153,7 +1155,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
           continue;
         }
         // Chinatown pole signs all carry the Chinese plate under the English one (Commons, Smith St 2018-10-05)
-        const inCt = x > -150 && x < 300 && z > -200 && z < 330;
+        const inCt = x > -170 && x < 300 && z > -200 && z < 490; // Chinatown to Upper Cross St and New Bridge Rd
         face = streetNameFace(plateName(n), code === 6004 || inCt ? o.zh?.get(n) ?? STREET_CN[n] ?? null : null, code !== 6001);
       } else face = faceForSign(type);
       if (!face) {
@@ -1161,6 +1163,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         continue;
       }
       faces.set(face.key, face);
+      if (face.twin) faces.set(face.twin.key, face.twin);
       recs.push({ x, z, b, face, mount });
     }
     const atlas = buildSignAtlas([...faces.values()]);
@@ -1177,8 +1180,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       frontUv.push(...uv(cell, false));
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       if (f.double) {
+        // the other side of the plate, 12 mm behind; a blade shows its mirrored twin there (rounded end still free)
+        const bc = f.twin ? atlas.cells.get(f.twin.key) ?? cell : cell;
         frontM.push(mat(cx - fx * 0.012, cy, cz - fz * 0.012, yaw + Math.PI, f.w, f.h, 1));
-        frontUv.push(...uv(cell, false));
+        frontUv.push(...uv(bc, false));
       } else {
         backM.push(mat(cx - fx * 0.006, cy, cz - fz * 0.006, yaw + Math.PI, f.w, f.h, 1));
         backUv.push(...uv(cell, true));
@@ -1262,6 +1267,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         if (Math.hypot(px - gx, pz - gz) > 0.05) S(L).nudged += grp.length;
         topY = 2.75;
       }
+      const inCtPost = px > -170 && px < 300 && pz > -200 && pz < 490;
       // facing groups on this post: each stacks downward from the top, main sign over its plates
       const dirs: { b: number; list: SignRec[] }[] = [];
       for (const r of grp) {
@@ -1287,9 +1293,21 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
           // duplicate records of the same face on one post are one sign
           if (d.list.indexOf(r) !== d.list.findIndex((q2) => q2.face.key === r.face.key)) continue;
           const f = r.face;
-          const off = wall ? 0.02 : postR + 0.018;
           const cy = y - f.h / 2;
-          pushFace(f, px + fx * off, cy, pz + fz * off, yaw);
+          if (f.blade && !wall) {
+            // street-name blade: edge-on to the pole, square end at the pole, reaching out to one side, held by
+            // two clamp bands round the pole
+            const sx = Math.cos(yaw), sz = -Math.sin(yaw);
+            const reach = postR + 0.02 + f.w / 2;
+            pushFace(f, px + sx * reach + fx * 0.006, cy, pz + sz * reach + fz * 0.006, yaw);
+            const clampTo = host && host.r < 0.1 ? poleBlk : inCtPost ? poleCt : poleM;
+            for (const dy of [f.h / 2 - 0.06, -f.h / 2 + 0.06]) clampTo.push(mat(px, cy + dy - 0.02, pz, 0, postR + 0.012, 0.04, postR + 0.012));
+            const arm = mat(px + sx * (postR + 0.01), cy - f.h * 0.45, pz + sz * (postR + 0.01), yaw, 0.02, f.h * 0.9, 0.02); // the bracket bar the plate is bolted to
+            clampTo.push(arm);
+          } else {
+            const off = wall ? 0.02 : postR + 0.018;
+            pushFace(f, px + fx * off, cy, pz + fz * off, yaw);
+          }
           y -= f.h + 0.04;
           if (two && !wall) {
             const sx = Math.cos(yaw), sz = -Math.sin(yaw);
@@ -1301,7 +1319,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         lowest = Math.min(lowest, y - PAVE_Y);
       });
       if (!host && !wall && r0.mount !== '2-Pole') {
-        poleM.push(mat(px, PAVE_Y, pz, 0, postR, topY + 0.04, postR));
+        (inCtPost ? poleCt : poleM).push(mat(px, PAVE_Y, pz, 0, postR, topY + 0.04, postR));
         solidSquare(px, pz, 0.08, 'lta:sign');
         rec('post', px, pz);
         posts++;
@@ -1322,6 +1340,8 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   lap('signs');
   // all straight posts and arms (signals, signs) in one instanced mesh
   addInst('ltaPoles', unitPole(), paint, poleM);
+  addInst('ltaPolesChinatown', unitPole('#4b4636'), paint, poleCt);
+  addInst('ltaPoleClampsBlack', unitPole('#17181a'), paint, poleBlk);
 
   // ================================ BOLLARDS ==================================================
   {
