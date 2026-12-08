@@ -268,7 +268,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
   // positions are the measured ones). nf = 0 at the wall, 1 at the ledge edge.
   const FRONT: Fig[][] = [
     [ // tier 1: the crowded court scene
-      ['lakshmi', 0, 0.86, 0.5], ['elephant', -0.52, 0.86, 0.52, -Math.PI / 2], ['elephant', 0.52, 0.86, 0.52, Math.PI / 2, true],
+      ['lakshmi', 0, 0.86, 0.5], ['elephant', -0.52, 0.86, 0.52, 0], ['elephant', 0.52, 0.86, 0.52, 0, true],
       ['dvaraE', -0.92, 0.56], ['dvaraA', 0.92, 0.56, 1, 0, true], ['guardB', -1.5, 0.6, 1.03], ['guardA', 1.5, 0.6, 1.03, 0, true],
       ['archer', -1.95, 0.9, 0.95, 0.25], ['kneelA', 1.98, 0.9, 0.95, -0.2, true],
       ['deityA', -2.7, 0.55, 0.92, 0.1], ['attD', -2.15, 0.42, 0.95, 0.05], ['chatri', -3.05, 0.4, 0.95, 0.1], ['hanuman', -3.2, 0.92, 0.7, 0.3],
@@ -639,11 +639,23 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
     }
     // bulls in pairs, side by side, toward each end of the long street walls; lions over the walls by the tower
     if (e.L > 12) {
-      for (const [t, turn] of [[1.6, -1], [e.L - 1.6, 1]] as [number, number][]) for (const dz of [-0.42, 0.42]) {
-        // the pair faces out over the street, heads turned toward the nearer corner (night view 2023-08-21)
-        const px = e.a[0] + e.tx * (t + dz * 1.15) - e.ox * 0.5, pz = e.a[1] + e.tz * (t + dz * 1.15) - e.oz * 0.5;
-        place(statues, 'nandi', px, G + WALL_TOP + 0.02, pz, yaw + turn * 0.5 * ORIENT, 0.72, dz * turn > 0);
+      for (const [t, turn] of [[2.6, -1], [e.L - 2.6, 1]] as [number, number][]) for (const dz of [-0.5, 0.5]) {
+        const px = e.a[0] + e.tx * (t + dz) - e.ox * 0.12, pz = e.a[1] + e.tz * (t + dz) - e.oz * 0.12;
+        place(statues, 'nandi', px, G + WALL_TOP + 0.02, pz, yaw + turn * 0.25 * ORIENT, 0.66, dz * turn > 0);
       }
+    }
+  }
+  // the pair on the Pagoda St corner: two large white bulls lying side by side on a maroon block, looking out over the
+  // junction (night view 2023-08-21)
+  {
+    const ci = at([-95.19, 175.28]);
+    if (ci >= 0) {
+      const e0 = edgeFrame((ci - 1 + N) % N), e1 = edgeFrame(ci);
+      let bx = e0.ox + e1.ox, bz = e0.oz + e1.oz; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+      const cyaw = Math.atan2(bx, bz), cx = r[ci][0] - bx * 0.8, cz = r[ci][1] - bz * 0.8;
+      both.box('plaster', 2.1, 0.3, 1.9, cx, G + WALL_TOP, cz, { tint: MAROON, ry: cyaw, ao: 0.9 });
+      both.box('plaster', 2.3, 0.08, 2.1, cx, G + WALL_TOP + 0.3, cz, { tint: MAROON, ry: cyaw });
+      for (const sd of [-1, 1]) place(statues, 'nandi', cx + bz * sd * 0.55 + bx * 0.1, G + WALL_TOP + 0.38, cz - bx * sd * 0.55 + bz * 0.1, cyaw + sd * 0.12, 0.92, sd > 0);
     }
   }
   // ---- flanking front walls: lean-to clay-tile roofs on maroon brackets, round red lattice windows, a lion each side ----
@@ -652,7 +664,7 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
     const e = edgeFrame((i + N) % N);
     const yaw = Math.atan2(e.ox, e.oz);
     const mid = (t: number, out: number): [number, number] => [e.a[0] + e.tx * t + e.ox * out, e.a[1] + e.tz * t + e.oz * out];
-    const span = Math.min(e.L - 0.6, 5.2), t0 = i === i1 ? e.L * 0 + 0.3 : e.L - span - 0.3;
+    const span = Math.min(e.L - (i === i1 ? 1.7 : 0.6), 5.2), t0 = i === i1 ? e.L * 0 + 0.2 : e.L - span - 0.3; // the Pagoda St end of the south wall carries the bull pair
     // tiled lean-to above the cornice
     const yb = G + WALL_TOP + 0.02;
     const slab = new THREE.BoxGeometry(span, 0.07, 1.15).rotateX(0.42).rotateY(yaw);
@@ -675,7 +687,7 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
       hi.add('plaster', bar, { tint: '#8f2f2a' });
     }
     const [lx, lz] = mid(t0 + span / 2, 0.0);
-    place(statues, 'lion', lx, yb + 0.66, lz, yaw, 0.85, i === i1);
+    if (i !== i1) place(statues, 'lion', lx, yb + 0.66, lz, yaw, 0.85, false);
     // roof-top shrine behind the wall: a deity under a crested arch between two attendants
     const [hx, hz] = mid(t0 + span / 2, -2.6);
     both.box('plaster', 4.2, 4.9, 3.2, hx, G, hz, { tint: CREAM, ry: yaw, ao: (p) => 0.8 + 0.2 * Math.min(1, p.y / 3) });
