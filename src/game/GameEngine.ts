@@ -874,6 +874,13 @@ export class GameEngine {
       const authFetch = auth.fetchData.bind(auth);
       auth.fetchData = async (url: string, options: RequestInit) => {
         const res = await authFetch(url, options);
+        // Refused (the shared daily cap on root loads, or a bad key): give the tiles ~8 s to come in
+        // anyway, then play on with the procedural city (see dropGoogleTiles).
+        if (res instanceof Response && (res.status === 403 || res.status === 429) && !this.tilesRefusedTimer) {
+          this.tilesRefusedTimer = window.setTimeout(() => {
+            if (this.tiles === tiles && !((tiles as any).stats?.loaded > 0)) this.dropGoogleTiles(`refused (${res.status})`);
+          }, 8000);
+        }
         if (!(res instanceof Response) || !res.ok) return res;
         const body = await res.arrayBuffer();
         return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
@@ -954,6 +961,10 @@ export class GameEngine {
       tiles.addEventListener('dispose-model', (e: any) => {
         this.tileScenes.delete(e.scene);
       });
+      // The root tileset itself failed (refused, offline): no tiles this session.
+      tiles.addEventListener('load-error', (e: any) => {
+        if (!e.tile) this.dropGoogleTiles(String(e.error?.message ?? e.error ?? 'root tileset failed'));
+      });
       // Fires whenever the queue for the current view drains: the street around the camera is in.
       tiles.addEventListener('tiles-load-end', () => {
         if (((tiles as any).stats?.loaded ?? 0) >= 150) this.markLoaded('tiles');
@@ -966,6 +977,32 @@ export class GameEngine {
       console.error('Google 3D Tiles failed to start:', err);
       this.markLoaded('tiles');
     }
+  }
+
+  /**
+   * Google refused the tiles (the daily root-load cap shared with the live site, or a bad key): stop
+   * asking, free the renderer and let the title screen go on with the procedural city. Deferred a
+   * tick, since it can be called from inside tiles.update().
+   */
+  private tilesRefusedTimer = 0;
+  private dropGoogleTiles(why: string) {
+    const tiles = this.tiles;
+    if (!tiles) return;
+    this.tiles = null;
+    window.clearTimeout(this.tilesRefusedTimer);
+    console.warn(`Google 3D Tiles unavailable (${why}): playing with the procedural city`);
+    this.markLoaded('tiles');
+    window.setTimeout(() => {
+      this.scene.remove(tiles.group);
+      this.tileScenes.clear();
+      this.tileCullQueue.length = 0;
+      this.tileUploadQueue.length = 0;
+      try {
+        tiles.dispose();
+      } catch {
+        // a half-started renderer may throw on dispose: it is unreachable either way
+      }
+    }, 0);
   }
 
   /**
