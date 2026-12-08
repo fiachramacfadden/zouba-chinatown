@@ -6104,6 +6104,74 @@ export class GameEngine {
     return p ? { x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z } : null;
   }
 
+  /** Head bones of a model, found once and cached (Mixamo names on Rocketbox, HeadTop_End on others). */
+  private learnHeadBones(obj: THREE.Object3D) {
+    let b = obj.userData.learnHead as { head: THREE.Object3D | null; top: THREE.Object3D | null } | undefined;
+    if (!b) {
+      let head: THREE.Object3D | null = null;
+      let top: THREE.Object3D | null = null;
+      obj.traverse((o) => {
+        if (!(o as THREE.Bone).isBone) return;
+        const n = o.name.replace(/^mixamorig:?/, '');
+        if (!top && /HeadTop_End$/.test(n)) top = o;
+        if (!head && /(^|[^a-z])Head$/i.test(n) && !/HeadTop/.test(n)) head = o;
+      });
+      b = { head, top };
+      obj.userData.learnHead = b;
+    }
+    return b;
+  }
+
+  /**
+   * The live head of a model in world space: the crown (top of the head) and the face centre, with a
+   * head radius. Falls back to standing height when a model has no head bone. Read-only.
+   */
+  private learnHeadOf(obj: THREE.Object3D) {
+    const b = this.learnHeadBones(obj);
+    const feet = obj.position;
+    const face = new THREE.Vector3(feet.x, feet.y + 1.6, feet.z);
+    const crown = new THREE.Vector3(feet.x, feet.y + 1.78, feet.z);
+    if (b.head) b.head.getWorldPosition(face);
+    if (b.top) b.top.getWorldPosition(crown);
+    else if (b.head) crown.copy(face).setY(face.y + 0.2);
+    if (b.head && b.top) face.lerp(crown, 0.35); // the bone sits at the neck; the face is above it
+    const r = Math.max(0.1, Math.min(0.16, crown.distanceTo(face) * 0.9));
+    return { crown, face, r };
+  }
+
+  /** Person i's head (crown, face centre, radius) in world space, or null. */
+  public learnPersonHead(i: number) {
+    const p = this.people[i];
+    if (!p) return null;
+    const h = this.learnHeadOf(p.obj);
+    return { crown: { x: h.crown.x, y: h.crown.y, z: h.crown.z }, face: { x: h.face.x, y: h.face.y, z: h.face.z }, r: h.r };
+  }
+
+  /**
+   * On-screen boxes (CSS pixels) of the faces within `maxDist` of the camera and in front of it, nearest
+   * first, so HUD cards can keep off them. Includes debug-spawned figures. Read-only.
+   */
+  public learnFacesOnScreen(maxDist = 9, n = 6) {
+    const cam = this.camera.position;
+    const objs: THREE.Object3D[] = [];
+    for (const p of this.people) if (p.obj.visible && p.obj.position.distanceTo(cam) < maxDist + 2) objs.push(p.obj);
+    for (const m of this.dbgSpawned ?? []) if (m.parent && m.position.distanceTo(cam) < maxDist + 2) objs.push(m);
+    const out: { x0: number; y0: number; x1: number; y1: number; d: number }[] = [];
+    const camDir = this.camera.getWorldDirection(this._learnV.clone());
+    for (const o of objs) {
+      const h = this.learnHeadOf(o);
+      const d = h.face.distanceTo(cam);
+      if (d > maxDist || h.face.clone().sub(cam).dot(camDir) <= 0.05) continue;
+      // project the face centre and a point one head radius off it (sideways on screen) for the size
+      const c = this.learnProject(h.face.x, h.face.y, h.face.z);
+      const up = this.learnProject(h.crown.x, h.crown.y + 0.04, h.crown.z);
+      const chin = this.learnProject(h.face.x, h.face.y - h.r * 1.3, h.face.z);
+      const half = Math.max(8, Math.abs(chin.y - up.y) * 0.5);
+      out.push({ x0: c.x - half, x1: c.x + half, y0: Math.min(up.y, chin.y), y1: Math.max(up.y, chin.y), d });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, n);
+  }
+
   /** Index of the person standing at a spot (by spot id) or with a name, for world-anchored UI. -1 if none. */
   public learnPersonIndex(spotOrName: string) {
     return this.people.findIndex((p) => p.spot?.spot.id === spotOrName || p.name === spotOrName);

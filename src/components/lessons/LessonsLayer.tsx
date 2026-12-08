@@ -424,8 +424,55 @@ function playLines(lines: Line[]) {
 
 // ---------------------------------------------------------------- the opening (first steps)
 
-const OpeningCard: React.FC = () => (
-  <div id="opening-card" className="fixed z-30 ls-up zb-ui" style={{ left: '50%', top: '11%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, width: 380, background: PANEL, borderRadius: 12, padding: '14px 18px 12px', color: 'white', boxShadow: '0 8px 30px rgba(0,0,0,0.35)', textAlign: 'center' }}>
+/** Keep a fixed screen card off people's faces: slide it sideways (or down) while a face is under it. */
+function useOffFaces(engine: GameEngine | null, ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    if (!engine) return;
+    let raf = 0;
+    let dx = 0;
+    let dy = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const el = ref.current;
+      if (!el) return;
+      const faces = engine.learnFacesOnScreen();
+      const r = el.getBoundingClientRect();
+      const home = { x0: r.left - dx, x1: r.right - dx, y0: r.top - dy, y1: r.bottom - dy };
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const hit = (b: typeof home) => faces.some((f) => b.x0 < f.x1 + 8 && b.x1 > f.x0 - 8 && b.y0 < f.y1 + 8 && b.y1 > f.y0 - 8);
+      let nx = 0;
+      let ny = 0;
+      if (hit(home)) {
+        const w = home.x1 - home.x0;
+        const cands: [number, number][] = [];
+        for (const f of faces) {
+          cands.push([f.x1 + 16 - home.x0, 0], [f.x0 - 16 - home.x1, 0], [0, f.y1 + 16 - home.y0]);
+        }
+        const ok = cands
+          .filter(([x, y]) => home.x0 + x >= 12 && home.x0 + x + w <= W - 12 && home.y1 + y <= H - 150)
+          .filter(([x, y]) => !hit({ x0: home.x0 + x, x1: home.x1 + x, y0: home.y0 + y, y1: home.y1 + y }))
+          .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+        if (ok.length) [nx, ny] = ok[0];
+      }
+      if (nx !== dx || ny !== dy) {
+        dx = nx;
+        dy = ny;
+        el.style.marginLeft = `${dx}px`;
+        el.style.marginTop = `${dy}px`;
+        el.dataset.offFace = dx || dy ? '1' : '0';
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [engine, ref]);
+}
+
+const OpeningCard: React.FC<{ engine: GameEngine | null }> = ({ engine }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useOffFaces(engine, ref);
+  return (
+  <div ref={ref} id="opening-card" className="fixed z-30 ls-up zb-ui" style={{ left: '50%', top: '11%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, width: 380, background: PANEL, borderRadius: 12, padding: '14px 18px 12px', color: 'white', boxShadow: '0 8px 30px rgba(0,0,0,0.35)', textAlign: 'center' }}>
     <div className="flex items-center justify-center gap-2">
       <TeacherAvatar size={24} live />
       <span style={{ font: `700 13px ${SANS}`, color: ACCENT }}>{TEACHER.cn} · on the phone</span>
@@ -442,7 +489,8 @@ const OpeningCard: React.FC = () => (
       <button className="cursor-pointer hover:text-white flex items-center gap-1" onClick={() => lessons.quit()}><Keycap>Esc</Keycap> Skip lessons</button>
     </div>
   </div>
-);
+  );
+};
 
 // ---------------------------------------------------------------- the layer
 
@@ -703,7 +751,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
   return (
     <>
       <style>{CSS}</style>
-      {opening && !blocked && <OpeningCard />}
+      {opening && !blocked && <OpeningCard engine={engine} />}
       {showCard && <LessonCard v={v} subs={subs} />}
 
       {showSheet && (

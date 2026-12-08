@@ -4,7 +4,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { GameEngine } from '../game/GameEngine';
 import { zipHanPy } from '../learn/pinyin';
-import { distFromPlayer, playerBox, project, resolveAnchor } from './anchor';
+import { distFromPlayer, placeCard, playerBox, project, resolveAnchor } from './anchor';
 import { choice, hear, hint, learnUiStore, subtitle, wordCard, type HintState } from './learnUi';
 import { learnSettings, sawKeyHint, wantKeyHint } from './settings';
 import { T, UI_CSS } from './tokens';
@@ -327,21 +327,21 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
           const sp = project(engine, wp);
           const w = el.offsetWidth;
           const h = el.offsetHeight;
-          let left = sp.x - w / 2;
-          let top = sp.y - h - 14;
-          let side = false;
-          // keep off the player: lift above their head, else move beside them
-          if (pb && left < pb.x1 && left + w > pb.x0 && top < pb.y1 && top + h > pb.y0) {
-            const up = pb.y0 - h - 14;
-            if (up >= T.edge) top = up;
-            else {
-              side = true;
-              left = pb.x1 + 16 + w <= W - T.edge ? pb.x1 + 16 : pb.x0 - 16 - w;
-              top = sp.y - h / 2;
+          // centred above the head, never over a face: beside the head when above won't fit
+          const faces = engine.learnFacesOnScreen();
+          let own: { x0: number; y0: number; x1: number; y1: number } | null = null;
+          if (('person' in c.anchor || 'spot' in c.anchor) && faces.length) {
+            let best = Infinity;
+            for (const f of faces) {
+              const dd = Math.hypot((f.x0 + f.x1) / 2 - sp.x, f.y0 - sp.y);
+              if (dd < best && dd < Math.max(80, (f.y1 - f.y0) * 1.5)) { best = dd; own = f; }
             }
           }
-          left = Math.max(T.edge, Math.min(W - T.edge - w, left));
-          top = Math.max(T.edge, Math.min(H - T.edge - h - 150, top));
+          const avoid = pb ? [...faces, pb] : faces;
+          const pl = placeCard(sp.x, sp.y, w, h, W, H, T.edge, avoid, own);
+          const left = pl.left;
+          const top = pl.top;
+          const side = pl.side;
           // spring (critically damped), snapping on a new card
           const s = spring.current;
           if (!s || s.id !== c.id) spring.current = { id: c.id, x: left, y: top, vx: 0, vy: 0 };
