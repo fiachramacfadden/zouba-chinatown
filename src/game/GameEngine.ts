@@ -1278,10 +1278,9 @@ export class GameEngine {
     const loadGltf = (url: string) =>
       new Promise<any>((resolve, reject) => this.gltfLoader.load(url, resolve, undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
-    const carPromise = loadGltf('/models/car.glb');
-    // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
-    const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
-    carPromise.catch(() => {});
+    // Every car is one of the game's own bodies (carModels.ts): no imported car model is downloaded.
+    const carPromise: Promise<any> = Promise.resolve(null);
+    const carLodPromise: Promise<any> = Promise.resolve(null);
     // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
     const rbPromise = loadRocketbox(loadGltf, { tier: this.quality?.tier }).catch((e) => {
       console.warn('Rocketbox avatars unavailable', e);
@@ -1730,11 +1729,7 @@ export class GameEngine {
           ? buildFleetCar({ style: 'prius', livery: /yellow/i.test(sp.name) ? 'cdg_yellow' : 'cdg', plate: sp.plate || 'SHC 8821A', sign: 'TAXI' })
           : sp.carStyle && !sp.isSports
           ? buildFleetCar({ style: sp.carStyle, livery: 'private', color: sp.vehicleColor, plate: sp.plate || 'SHC 8821A', plateStyle: 'black' })
-          : buildCarInstance(
-            inst.spot.vehicleColor || '#0284c7',
-            Boolean(inst.spot.isTaxi),
-            inst.spot.plate || 'SHC 8821A'
-          );
+          : buildFleetCar({ style: 'premium', livery: 'private', color: inst.spot.vehicleColor || '#0284c7', plate: inst.spot.plate || 'SHC 8821A', plateStyle: 'black' });
         carGroup.position.set(inst.position.x, 0.04, inst.position.z);
         carGroup.rotation.y = inst.spot.heading ?? 2.6;
 
@@ -1767,7 +1762,7 @@ export class GameEngine {
         const fe = fleetEntry(idx);
         const built = fe.opts
           ? buildFleetCar(fe.opts)
-          : { ...buildCarInstance(fe.color ?? '#c1121f', false, `SLX ${3100 + idx * 77}A`), taxi: false };
+          : { ...buildFleetCar({ style: 'premium', livery: 'private', color: fe.color ?? '#c1121f', plate: `SLX ${3100 + idx * 77}A`, plateStyle: 'black' }), taxi: false };
         const { carGroup, wheels } = built;
         // What the inspect layer (src/learn) names it: fleet kind, paint and taxi livery.
         carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
@@ -5598,6 +5593,28 @@ export class GameEngine {
     return false;
   };
 
+  private touchRectAt = 0;
+  private touchShift = 0;
+  /**
+   * Phones: while the touch controls are up, the picture is slid so its centre sits in the middle of the band
+   * the thumbs and HUD leave free (the interface layer says where that is through window.__touch.clear()).
+   * Nothing happens on a desktop or when no such helper exists.
+   */
+  private frameForTouch() {
+    const now = performance.now();
+    if (now - this.touchRectAt > 500) {
+      this.touchRectAt = now;
+      const clear = (window as unknown as { __touch?: { clear?: () => { x: number; y: number; w: number; h: number } | null } }).__touch?.clear;
+      const r = typeof clear === 'function' ? clear() : null;
+      const H = window.innerHeight;
+      this.touchShift = r && r.h > 40 && H > 0 ? Math.max(-0.2, Math.min(0.2, (H / 2 - (r.y + r.h / 2)) / H)) : 0;
+    }
+    const cam = this.camera, el = this.renderer.domElement;
+    const w = el.width, h = el.height;
+    if (Math.abs(this.touchShift) > 0.01) cam.setViewOffset(w, h, 0, Math.round(this.touchShift * h), w, h);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+  }
+
   /** Chase / follow camera (camera/cameraRig.ts). False when the classic path below should run. */
   private updateRigCamera(dt: number): boolean {
     const veh = this.entry ? null : this.activeVehicle;
@@ -5629,6 +5646,7 @@ export class GameEngine {
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
       this.camRig.onFoot({ x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
     }
+    this.frameForTouch();
     this.cameraInitialized = true;
     this.camYawOffset = offsets.yaw;
     this.camPitchOffset = offsets.pitch;

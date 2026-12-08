@@ -84,6 +84,15 @@ export class CameraRig {
 
   constructor(private camera: THREE.PerspectiveCamera) {}
 
+  /**
+   * 0 on a desktop or sideways phone, rising to 1 on an upright phone (aspect about 0.46). A tall screen has a
+   * narrow sideways view, so the same rig puts the car across the whole width with a sliver of road above it:
+   * the camera goes further back and higher, looks down more and takes a wider vertical angle.
+   */
+  private get tall() {
+    return clamp((1.2 - this.camera.aspect) / 0.72, 0, 1);
+  }
+
   /** Add camera shake (0..1, squared falloff). */
   addTrauma(a: number) {
     this.trauma = Math.min(1, this.trauma + a);
@@ -316,9 +325,10 @@ export class CameraRig {
     this.vSm += (v.speed - this.vSm) * damp(snap ? 1e3 : 1.6, dt);
     const lag = clamp((v.speed - this.vSm) * 0.24, -1.1, 1.9);
     const base = (far ? 8.6 : 5.5) * sizeK;
-    let want = base + v.speed * (far ? 0.09 : 0.075) + lag;
+    const tall = this.tall;
+    let want = (base + v.speed * (far ? 0.09 : 0.075) + lag) * (1 + 0.6 * tall);
     want = Math.max(2.5, want);
-    const height = ((far ? 2.9 : 1.9) + clamp(c.offsets.pitch, -0.3, 0.6) * 2.6) * (v.isBus ? 1.9 : Math.max(1, sizeK * 0.9));
+    const height = ((far ? 2.9 : 1.9) + clamp(c.offsets.pitch, -0.3, 0.6) * 2.6) * (v.isBus ? 1.9 : Math.max(1, sizeK * 0.9)) + 1.5 * tall;
 
     // Camera collision: pull in at once, ease back out.
     const px = v.x, pz = v.z;
@@ -347,7 +357,7 @@ export class CameraRig {
     this.wideSafe = snap ? wide : this.wideSafe + (wide - this.wideSafe) * damp(6, dt);
     this.pos.set(px - fx * d + lx * this.wideSafe, this.camY, pz - fz * d + lz * this.wideSafe);
     // Look ahead: further along the road with speed, and well into the turn with yaw rate.
-    const ahead = 3.5 + v.speed * 0.22;
+    const ahead = 3.5 + v.speed * 0.22 + 2.5 * tall;
     const latT = clamp(v.yawRate * Math.max(4, v.speed) * 0.32, -6.5, 6.5) * (1 - this.behind) * (1 - this.rev);
     this.lookLat = snap ? latT : this.lookLat + (latT - this.lookLat) * damp(3.0, dt);
     this.look.set(v.x + fx * ahead + lx * this.lookLat, v.y + 1.05 * (v.isBus ? 2 : 1) - c.offsets.pitch * 1.2, v.z + fz * ahead + lz * this.lookLat);
@@ -361,7 +371,7 @@ export class CameraRig {
     this.leanSm = snap ? lean : this.leanSm + (lean - this.leanSm) * damp(4, dt);
     if (sh.roll || this.leanSm) cam.rotateZ(sh.roll + this.leanSm);
     // FOV opens with speed from town pace up (52 standing, about 60 at 30 km/h, 66 at 60, 74 flat out) and kicks under power
-    const fovT = (far ? 51 : 52) + 22 * Math.pow(clamp(v.speed / 30, 0, 1), 0.85) + clamp(v.aLong, 0, 8) * 0.45;
+    const fovT = (far ? 51 : 52) + 22 * Math.pow(clamp(v.speed / 30, 0, 1), 0.85) + clamp(v.aLong, 0, 8) * 0.45 + 12 * tall;
     this.applyFov(fovT, snap ? 1e3 : dt);
   }
   private lastBump = 0;
@@ -459,7 +469,7 @@ export class CameraRig {
     const yaw = this.yaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const rx = -Math.cos(yaw), rz = Math.sin(yaw); // camera-right (over the right shoulder)
-    const want = (far ? 5.6 : 3.7) + (p.sprint ? 0.5 : 0);
+    const want = ((far ? 5.6 : 3.7) + (p.sprint ? 0.5 : 0)) * (1 + 0.3 * this.tall);
     // Over the right shoulder, unless that side is a wall or a stall: then straight behind.
     let shoulderT = far ? 0.15 : 0.42;
     if (c.blocked(p.x + rx * (shoulderT + 0.35), p.z + rz * (shoulderT + 0.35))) shoulderT = 0;
@@ -487,7 +497,7 @@ export class CameraRig {
     cam.lookAt(this.lookSm);
     if (sh.roll) cam.rotateZ(sh.roll * 0.5);
     const run = clamp((p.speed - 4.4) / 4.4, 0, 1);
-    this.applyFov(50 + (p.sprint ? 8 * run : 0) + (far ? -2 : 0), snap ? 1e3 : dt);
+    this.applyFov(50 + (p.sprint ? 8 * run : 0) + (far ? -2 : 0) + 9 * this.tall, snap ? 1e3 : dt);
   }
 }
 

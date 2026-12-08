@@ -225,3 +225,4 @@ Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mand
 | Vehicle dynamics (suspension, tyres, engine, gearbox, assists) | Own code | Owned by the game | Published methods only (ray-cast suspension, simplified magic-formula tyre curve, combined slip, weight transfer); no third-party code or data copied |
 | Open-source engines reviewed and not used | Rapier (Apache-2.0), cannon-es (MIT), Jolt Physics (MIT), ammo.js / Bullet (zlib), three.js examples (MIT) | n/a | Surveyed 2026-12-08; none bundled |
 | Engine, tyre, wind, kerb, air-brake and impact sound | Synthesised at run time (Web Audio) | Owned by the game | No recordings or samples |
+| Vehicle bodies (all) | Own code (procedural) | Owned by the game | `public/models/car.glb` and `car_lod.glb` (no recorded source) removed 2026-12-09; nothing imported remains for vehicles |

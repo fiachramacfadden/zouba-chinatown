@@ -677,7 +677,9 @@ vec3 fkBroken(vec3 w, vec3 n, vec2 uv, vec2 sz) {
     float dOut = max(abs(a) - edge, v - top);
     // The opening this pane fills is known (uv runs 0..width across it): when the car came through this
     // one, the whole pane goes, out to a ragged fringe of crazed glass still gripped by the frame.
-    float u0 = uv.x - a;
+    // (which way u runs along the wall is read off the screen-space slopes of the two, so it holds for every wall)
+    float sg = dFdx(uv.x) * dFdx(a) + dFdy(uv.x) * dFdy(a) < 0.0 ? -1.0 : 1.0;
+    float u0 = uv.x - sg * a;
     // (only the opening that was struck: the pane the other side of a column is a different sheet)
     if (u0 <= 0.0 || u0 >= sz.x) continue;
     {
@@ -849,7 +851,7 @@ vec3 fkBroken(vec3 w, vec3 n, vec2 uv, vec2 sz) {
 #include <opaque_fragment>`
       );
   };
-  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s9`;
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s10`;
   return m;
 }
 
