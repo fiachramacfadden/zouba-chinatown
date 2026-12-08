@@ -199,9 +199,11 @@
 
 /* a phone held upright: the wordmark and the button sit a thumb's reach up, the word tip above them */
 @media (max-width: 640px) {
-  /* the clock and the money own the top right corner: a note sits under them */
+  /* the clock and the money own the top right corner, a text from the teacher the space under
+     them: a note takes the top left, which is otherwise empty */
   .zs-slot {
-    top: calc(84px + var(--zb-safe-t));
+    justify-content: flex-start;
+    padding-left: 12px;
   }
   .zbt-tag > span {
     display: block;
