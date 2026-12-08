@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FACADE_NIGHT } from './facadeKit';
+import { FACADE_NIGHT, plasterize } from './facadeKit';
 import { EdgeFrame, Quads, heightToNormal, makeCanvas, rng, streaks, tex, weatherCanvas } from './procTex';
 
 // People's Park Complex (珍珠坊, 1973), as it looks after its red-and-white repaint. Built to the
@@ -153,34 +153,34 @@ function drawLogo(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
   const sx = w / 50, sy = h / 52;
   const X = (u: number) => x + u * sx, Y = (v: number) => y + v * sy;
   g.save();
+  // owner photos ppc_3, ppc_4, ppc_6: a large white disc in a thin red ring, sitting in a white cup
+  // that starts at the disc's equator and narrows to a point; thin red swirl lines run round the cup
+  // under the disc
+  const cx = 25, cy = 17, R = 16;
+  const cup = (inset: number) => {
+    g.beginPath();
+    g.moveTo(X(1 + inset), Y(cy));
+    g.bezierCurveTo(X(0 + inset * 1.1), Y(33 - inset * 0.2), X(13 + inset * 0.6), Y(46 - inset * 0.9), X(cx), Y(51.5 - inset * 1.6));
+    g.bezierCurveTo(X(37 - inset * 0.6), Y(46 - inset * 0.9), X(50 - inset * 1.1), Y(33 - inset * 0.2), X(49 - inset), Y(cy));
+  };
   g.fillStyle = '#ffffff';
-  // shell: a cup that wraps the pearl from about ten and two o'clock, narrowing to the hinge point
-  // (owner photos ppc_3, ppc_4: the cup's rim rises well above the pearl's equator)
-  g.beginPath();
-  g.moveTo(X(4), Y(6));
-  g.bezierCurveTo(X(-3), Y(26), X(10), Y(44), X(24.5), Y(51.5));
-  g.bezierCurveTo(X(39), Y(44), X(52), Y(26), X(45), Y(6));
-  g.bezierCurveTo(X(40), Y(16), X(34), Y(30), X(24.5), Y(30.5));
-  g.bezierCurveTo(X(15), Y(30), X(9), Y(16), X(4), Y(6));
+  cup(0);
   g.closePath();
   g.fill();
-  // red gap round the pearl and the shell's ribs, fanning from the hinge
   g.strokeStyle = bg;
-  g.lineWidth = 3.0 * sx;
-  g.beginPath();
-  g.arc(X(24.5), Y(14), 17 * sx, 0, Math.PI * 2);
-  g.stroke();
-  g.lineWidth = 1.6 * sx;
-  g.beginPath();
-  for (const [ux, uy] of [[9, 30], [15, 36], [34, 36], [40, 30]] as [number, number][]) {
-    g.moveTo(X(24.5), Y(50));
-    g.quadraticCurveTo(X((ux + 24.5) / 2 + (ux < 24.5 ? -2 : 2)), Y(45), X(ux), Y(uy));
+  g.lineWidth = 1.5 * sx;
+  for (let k = 1; k <= 4; k++) {
+    cup(k * 2.3);
+    g.stroke();
   }
-  g.stroke();
-  // the pearl
+  // red ring, then the disc
+  g.fillStyle = bg;
+  g.beginPath();
+  g.ellipse(X(cx), Y(cy), (R + 2) * sx, (R + 2) * sy, 0, 0, Math.PI * 2);
+  g.fill();
   g.fillStyle = '#ffffff';
   g.beginPath();
-  g.ellipse(X(24.5), Y(14), 14 * sx, 14 * sy, 0, 0, Math.PI * 2);
+  g.ellipse(X(cx), Y(cy), R * sx, R * sy, 0, 0, Math.PI * 2);
   g.fill();
   g.restore();
 }
@@ -199,8 +199,8 @@ function logoDecal(wM: number, floors: number) {
   const pxf = H / floors;
   for (let y = 0; y < H; y++) {
     const fy = ((H - y) % pxf) / pxf * FH; // metres above the floor
-    // the logo's paint covers the sills and frames too, so only a narrow strip of glass shows dark
-    const inWindow = fy > 1.2 && fy < 2.05;
+    // the window bands are recessed behind the spandrels (geometry), so the paint stops at their edges
+    const inWindow = fy > 0.95 && fy < 2.25;
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
       const white = d[i] > 128 && d[i + 3] > 128;
@@ -313,31 +313,40 @@ function endTex(wM: number) {
 
 /** Podium red tile: 4 m x 4 m, 0.2 m tiles with panel joints every 2 m. */
 function podiumTile() {
-  const W = 512;
+  // 4 m square: small glazed red tiles, 50 x 100 mm stack-bonded (2026-02-17 photo shows fine vertical
+  // ribbing), pale grout, tile-to-tile shade and gloss variation, a few replaced tiles, rain stains
+  const W = 1024;
   const { c, g } = makeCanvas(W, W);
   const { c: hc, g: hg } = makeCanvas(W, W);
-  g.fillStyle = '#c4262a';
+  const { c: rc, g: rg } = makeCanvas(W, W);
+  g.fillStyle = '#b9a9a2';
   g.fillRect(0, 0, W, W);
-  hg.fillStyle = '#fff';
+  hg.fillStyle = '#3a3a3a';
   hg.fillRect(0, 0, W, W);
+  rg.fillStyle = '#d0d0d0';
+  rg.fillRect(0, 0, W, W);
   const r = rng(5);
-  const t = W / 20;
-  for (let y = 0; y < 20; y++)
-    for (let x = 0; x < 20; x++) {
-      const v = (r() - 0.5) * 16;
-      g.fillStyle = `rgb(${196 + v},${38 + v * 0.3},${42 + v * 0.3})`;
-      g.fillRect(x * t + 1, y * t + 1, t - 2, t - 2);
+  const nx = 80, ny = 40;
+  const tw = W / nx, th = W / ny;
+  for (let y = 0; y < ny; y++)
+    for (let x = 0; x < nx; x++) {
+      const v = (r() - 0.5) * 22;
+      const odd = r() < 0.012;
+      const R = odd ? 214 : 192 + v, G = odd ? 60 : 34 + v * 0.35, B = odd ? 58 : 38 + v * 0.35;
+      g.fillStyle = `rgb(${R | 0},${G | 0},${B | 0})`;
+      g.fillRect(x * tw + 1, y * th + 1, tw - 2, th - 2);
+      // glaze highlight along the top edge of each tile
+      g.fillStyle = 'rgba(255,220,220,0.10)';
+      g.fillRect(x * tw + 1, y * th + 1, tw - 2, 2);
+      hg.fillStyle = `rgb(${200 + r() * 30},${200},${200})`;
+      hg.fillRect(x * tw + 1, y * th + 1, tw - 2, th - 2);
+      const gl = 40 + r() * 50;
+      rg.fillStyle = `rgb(${gl},${gl},${gl})`;
+      rg.fillRect(x * tw + 1, y * th + 1, tw - 2, th - 2);
     }
-  g.fillStyle = 'rgba(90,20,20,0.5)';
-  hg.fillStyle = '#555';
-  for (let k = 0; k <= 20; k++) {
-    g.fillRect(k * t - 0.5, 0, 1, W);
-    g.fillRect(0, k * t - 0.5, W, 1);
-    hg.fillRect(k * t - 1, 0, 2, W);
-    hg.fillRect(0, k * t - 1, W, 2);
-  }
-  weatherCanvas(g, W, W, 0.05, 0.03, 1, 21);
-  return { map: tex(c, true), normalMap: tex(heightToNormal(hc, 2), false) };
+  streaks(g, W, [0, W * 0.5], W * 0.45, 10, 0.12, 9, '70,40,35');
+  weatherCanvas(g, W, W, 0.07, 0.04, 1, 21);
+  return { map: tex(c, true), normalMap: tex(heightToNormal(hc, 3), false), roughnessMap: tex(rc, false) };
 }
 
 /** White cloud-scroll motif (alpha), 8 m x 2.4 m. */
@@ -396,7 +405,7 @@ function billboardTex() {
 
 /** Blue travel-agency sign band (invented agency). */
 function agencyTex() {
-  const W = 1024, H = 128;
+  const W = 2048, H = 256;
   const { c, g } = makeCanvas(W, H);
   const gr = g.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, '#22356f');
@@ -404,54 +413,216 @@ function agencyTex() {
   g.fillStyle = gr;
   g.fillRect(0, 0, W, H);
   g.strokeStyle = '#c8ccd8';
-  g.lineWidth = 5;
-  g.strokeRect(3, 3, W - 6, H - 6);
-  g.fillStyle = '#ffffff';
+  g.lineWidth = 10;
+  g.strokeRect(5, 5, W - 10, H - 10);
   g.textBaseline = 'middle';
-  g.font = '700 70px "Arial Black","Helvetica Neue",Arial,sans-serif';
-  g.fillText('TIONG LAM', 26, 68);
-  g.font = '700 34px Arial,sans-serif';
-  g.fillText('TRAVEL', 418, 80);
-  g.fillStyle = '#f2d24a';
-  g.font = 'italic 700 74px Georgia,serif';
-  g.fillText('1958', 560, 70);
-  g.fillStyle = '#ffffff';
-  g.font = '700 70px "PingFang SC","Heiti SC",sans-serif';
-  g.fillText('中南旅行社', 740, 68);
+  // laid out left to right by measured width so nothing runs off the board
+  const parts: [string, string, string][] = [
+    ['TIONG LAM', '#ffffff', '700 140px "Arial Black","Helvetica Neue",Arial,sans-serif'],
+    ['TRAVEL', '#ffffff', '700 70px Arial,sans-serif'],
+    ['1958', '#f2d24a', 'italic 700 150px Georgia,serif'],
+    ['中南旅行社', '#ffffff', '700 140px "PingFang SC","Heiti SC",sans-serif'],
+  ];
+  let total = 0;
+  const gap = 40;
+  for (const [t, , f] of parts) { g.font = f; total += g.measureText(t).width + gap; }
+  const k = Math.min(1, (W - 80) / total);
+  let x = (W - total * k) / 2;
+  g.save();
+  g.translate(0, H / 2 + 6);
+  g.scale(k, 1);
+  x /= k;
+  for (const [t, col, f] of parts) {
+    g.font = f;
+    g.fillStyle = col;
+    g.fillText(t, x, 0);
+    x += g.measureText(t).width + gap;
+  }
+  g.restore();
+  weatherCanvas(g, W, H, 0.03, 0.03, 1, 61);
   return tex(c, true, false);
 }
 
-/** Ground-floor shopfronts: glazing, mullions, signboards (8 m x 5 m per tile). */
-function shopTile() {
-  const W = 512, H = 320;
+/** Glazed mall entrance: two storeys of curtain wall over a lit atrium. */
+function entranceTex() {
+  const W = 1024, H = 768; // 12 m x 9 m
+  const pxm = W / 12;
   const { c, g } = makeCanvas(W, H);
-  const r = rng(41);
-  g.fillStyle = '#3b4441';
+  const { c: ec, g: eg } = makeCanvas(W, H);
+  const r = rng(77);
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#6f8796');
+  gr.addColorStop(1, '#2f3a40');
+  g.fillStyle = gr;
   g.fillRect(0, 0, W, H);
-  const cols = ['#c8302b', '#e8c840', '#2f5f9e', '#f1efe8', '#2d7d4f', '#d96b2b', '#7b3f8c'];
-  for (let k = 0; k < 4; k++) {
-    const x = k * 128;
-    g.fillStyle = cols[Math.floor(r() * cols.length)];
-    g.fillRect(x + 3, 14, 122, 46);
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillRect(x + 14, 26, 70 + r() * 30, 9);
-    g.fillRect(x + 14, 42, 40 + r() * 40, 6);
-    const gr = g.createLinearGradient(0, 70, 0, H);
-    gr.addColorStop(0, '#5f726f');
-    gr.addColorStop(1, '#25302e');
-    g.fillStyle = gr;
-    g.fillRect(x + 6, 72, 116, H - 72);
-    // goods and people behind the glass
-    for (let j = 0; j < 6; j++) {
-      g.fillStyle = `hsl(${Math.floor(r() * 360)},14%,${30 + r() * 22}%)`;
-      g.fillRect(x + 10 + r() * 100, 150 + r() * 80, 10 + r() * 14, 30 + r() * 60);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, W, H);
+  // inside: level 2 slab edge, shop signs, escalator, people
+  const Y = (m: number) => H - m * pxm;
+  g.fillStyle = '#d8d4ca';
+  g.fillRect(0, Y(5.0), W, 0.5 * pxm);
+  for (const [y0, y1] of [[0, 4.6], [5.5, 8.6]]) {
+    g.fillStyle = 'rgba(235,228,210,0.55)';
+    g.fillRect(0, Y(y1), W, (y1 - y0) * pxm);
+    eg.fillStyle = 'rgb(110,104,92)';
+    eg.fillRect(0, Y(y1), W, (y1 - y0) * pxm);
+    for (let x = 0.4; x < 11.5; x += 2 + r() * 1.5) {
+      g.fillStyle = ['#8e1b1b', '#1d3f7a', '#3f6b3a', '#5a4a3a', '#7a5a1a'][Math.floor(r() * 5)];
+      g.fillRect(x * pxm, Y(y1 - 0.4), 1.6 * pxm, 0.5 * pxm);
     }
-    g.fillStyle = '#a9aeae';
-    g.fillRect(x, 64, 6, H - 64);
-    g.fillRect(x + 62, 72, 3, H - 72);
-    g.fillRect(x, 64, 128, 6);
+    for (let lx = 0.5; lx < 12; lx += 1.5) {
+      g.fillStyle = '#fffbe8';
+      g.fillRect(lx * pxm, Y(y1 - 0.1), 0.7 * pxm, 4);
+    }
   }
-  return tex(c, true);
+  g.strokeStyle = '#9a9ea0';
+  g.lineWidth = 10;
+  g.beginPath();
+  g.moveTo(3 * pxm, Y(0.2));
+  g.lineTo(7.5 * pxm, Y(5.0));
+  g.stroke();
+  for (let k = 0; k < 7; k++) {
+    const px = (0.6 + r() * 10.8) * pxm, h = (1.55 + r() * 0.2) * pxm;
+    g.fillStyle = ['#2a2a2a', '#5a4a3a', '#7a2a2a', '#d8d0c0', '#2f4f6f'][Math.floor(r() * 5)];
+    g.fillRect(px, Y(0) - h, 0.4 * pxm, h);
+  }
+  // reflection sheen and the curtain-wall grid
+  g.fillStyle = 'rgba(200,215,225,0.22)';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#c9cdce';
+  for (let x = 0; x <= 12; x += 1.5) g.fillRect(x * pxm - 4, 0, 8, H);
+  for (const y of [0.05, 2.6, 4.6, 5.5, 7.2, 8.95]) g.fillRect(0, Y(y) - 4, W, 8);
+  // doors
+  g.fillStyle = 'rgba(40,45,48,0.5)';
+  g.fillRect(4.5 * pxm, Y(2.6), 3 * pxm, 2.55 * pxm);
+  return { map: tex(c, true, false), emissiveMap: tex(ec, true, false) };
+}
+
+/** Ground-floor shopfronts, 40 m x 5 m per tile: shop units 4-7 m wide with lightbox signboards,
+ *  aluminium-framed glazing, lit interiors with shelves and goods, roller-shutter boxes, and one glazed
+ *  mall entrance with its name over the doors (2026-02-17 photos). */
+const PPC_SHOPS: [string, string, string, string][] = [
+  ['金店', 'GOLDSMITH', '#8e1b1b', '#f3d27a'],
+  ['找换店', 'MONEY CHANGER', '#1d3f7a', '#ffffff'],
+  ['药房', 'PHARMACY', '#ffffff', '#1f7a3a'],
+  ['鞋店', 'SHOES', '#222222', '#f0f0f0'],
+  ['手机', 'MOBILE', '#e8e8e8', '#c8102e'],
+  ['旅行社', 'TRAVEL', '#123a6b', '#f2d24a'],
+  ['布行', 'TEXTILES', '#f4efe2', '#7a1712'],
+  ['眼镜', 'OPTICAL', '#ffffff', '#123a6b'],
+];
+function shopTile() {
+  const pxm = 64;
+  const W = 40 * pxm, H = 5.2 * pxm;
+  const { c, g } = makeCanvas(W, H);
+  const { c: ec, g: eg } = makeCanvas(W, H);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, W, H);
+  const r = rng(41);
+  g.fillStyle = '#d9d6cf';
+  g.fillRect(0, 0, W, H);
+  const Y = (m: number) => H - m * pxm;
+  let x = 0, k = 0;
+  while (x < 40 - 3) {
+    const entrance = k === 3;
+    const w = entrance ? 8 : Math.min(40 - x, 4 + Math.floor(r() * 4));
+    const X0 = x * pxm, X1 = (x + w) * pxm;
+    // shutter box and signboard band
+    g.fillStyle = '#9ea2a3';
+    g.fillRect(X0, Y(5.2), X1 - X0, 0.35 * pxm);
+    if (entrance) {
+      g.fillStyle = '#f2f0ea';
+      g.fillRect(X0, Y(4.85), X1 - X0, 1.05 * pxm);
+      g.fillStyle = '#b3201b';
+      g.font = `700 ${0.55 * pxm}px "PingFang SC","Heiti SC",sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('珍珠坊', (X0 + X1) / 2 - 1.6 * pxm, Y(4.32));
+      g.font = `700 ${0.3 * pxm}px "Helvetica Neue",Arial,sans-serif`;
+      g.fillText("PEOPLE'S PARK COMPLEX", (X0 + X1) / 2 + 1.3 * pxm, Y(4.32));
+    } else {
+      const [cn, en, bg, fg] = PPC_SHOPS[Math.floor(r() * PPC_SHOPS.length)];
+      g.fillStyle = bg;
+      g.fillRect(X0 + 4, Y(4.85), X1 - X0 - 8, 0.95 * pxm);
+      g.fillStyle = fg;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.font = `700 ${0.5 * pxm}px "PingFang SC","Heiti SC",sans-serif`;
+      g.fillText(cn, X0 + 0.3 * pxm, Y(4.38));
+      g.font = `700 ${0.24 * pxm}px "Helvetica Neue",Arial,sans-serif`;
+      g.fillText(en, X0 + 0.3 * pxm + g.measureText(cn).width * 0 + cn.length * 0.52 * pxm, Y(4.38));
+      eg.fillStyle = 'rgb(120,120,120)';
+      eg.fillRect(X0 + 4, Y(4.85), X1 - X0 - 8, 0.95 * pxm);
+    }
+    // interior: back wall, ceiling lights, shelves and goods (muted)
+    const iy0 = Y(3.85), iy1 = Y(0.05);
+    const gr = g.createLinearGradient(0, iy0, 0, iy1);
+    gr.addColorStop(0, '#e9e5dc');
+    gr.addColorStop(1, '#b9b3a6');
+    g.fillStyle = gr;
+    g.fillRect(X0 + 6, iy0, X1 - X0 - 12, iy1 - iy0);
+    if (entrance) {
+      // mall corridor: floor, far shops, escalator
+      g.fillStyle = '#c9c4ba';
+      g.fillRect(X0 + 6, Y(1.2), X1 - X0 - 12, 1.15 * pxm);
+      for (let j = 0; j < 4; j++) {
+        g.fillStyle = ['#7a2a24', '#2f4f6f', '#6b6b3a', '#4a4a4a'][j];
+        g.fillRect(X0 + (0.6 + j * 1.8) * pxm, Y(2.7), 1.4 * pxm, 1.5 * pxm);
+      }
+      g.strokeStyle = '#8d9192';
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(X0 + 2 * pxm, Y(0.6));
+      g.lineTo(X0 + 5.5 * pxm, Y(3.4));
+      g.stroke();
+    } else {
+      for (const sh of [0.9, 1.7, 2.5]) {
+        g.fillStyle = '#8a8580';
+        g.fillRect(X0 + 0.4 * pxm, Y(sh), X1 - X0 - 0.8 * pxm, 4);
+        for (let gx = X0 + 0.5 * pxm; gx < X1 - 0.6 * pxm; gx += 0.18 * pxm + r() * 0.2 * pxm) {
+          const hh = (0.25 + r() * 0.4) * pxm;
+          g.fillStyle = `hsl(${Math.floor(r() * 360)},${12 + r() * 18}%,${35 + r() * 30}%)`;
+          g.fillRect(gx, Y(sh) - hh, 0.14 * pxm, hh);
+        }
+      }
+      // counter
+      g.fillStyle = '#6d6a64';
+      g.fillRect(X0 + 0.5 * pxm, Y(1.0), 1.6 * pxm, 1.0 * pxm);
+    }
+    for (let lx = X0 + 0.7 * pxm; lx < X1 - 0.5 * pxm; lx += 1.2 * pxm) {
+      g.fillStyle = '#fffdf4';
+      g.fillRect(lx, iy0 + 3, 0.6 * pxm, 4);
+    }
+    eg.fillStyle = 'rgb(70,68,62)';
+    eg.fillRect(X0 + 6, iy0, X1 - X0 - 12, iy1 - iy0);
+    // glass: sky reflection gradient and a diagonal sheen
+    const gl = g.createLinearGradient(0, iy0, 0, iy1);
+    gl.addColorStop(0, 'rgba(190,205,215,0.42)');
+    gl.addColorStop(0.5, 'rgba(160,175,185,0.18)');
+    gl.addColorStop(1, 'rgba(60,70,75,0.12)');
+    g.fillStyle = gl;
+    g.fillRect(X0 + 6, iy0, X1 - X0 - 12, iy1 - iy0);
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    g.beginPath();
+    g.moveTo(X0 + 0.3 * (X1 - X0), iy0);
+    g.lineTo(X0 + 0.5 * (X1 - X0), iy0);
+    g.lineTo(X0 + 0.25 * (X1 - X0), iy1);
+    g.lineTo(X0 + 0.05 * (X1 - X0), iy1);
+    g.fill();
+    // aluminium mullions, transom, door
+    g.fillStyle = '#a7abac';
+    g.fillRect(X0, Y(5.2), 8, 5.2 * pxm);
+    g.fillRect(X0, Y(3.9), X1 - X0, 6);
+    for (let mx = X0 + 1.5 * pxm; mx < X1 - 0.5 * pxm; mx += 1.5 * pxm) g.fillRect(mx, iy0, 4, iy1 - iy0);
+    g.fillStyle = '#5c5f60';
+    g.fillRect(X0, Y(0.08), X1 - X0, 0.08 * pxm);
+    x += w;
+    k++;
+  }
+  g.fillStyle = '#a7abac';
+  g.fillRect(W - 8, 0, 8, H);
+  weatherCanvas(g, W, H, 0.03, 0.03, 1, 43);
+  return { map: tex(c, true), emissiveMap: tex(ec, true) };
 }
 
 function stdMat(o: THREE.MeshStandardMaterialParameters) {
@@ -488,15 +659,27 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
   const faces = new Quads();
   const NEf = new EdgeFrame(corner(0, 1), corner(L, 1), ne);
   const SWf = new EdgeFrame(corner(L, -1), corner(0, -1), [-ne[0], -ne[1]]);
+  // the window bands sit 0.35 m back behind the red spandrels, which stand proud with their own soffit
+  // and sill faces (near-LOD depth; the texture is the same projection on both planes)
+  const REC = 0.35;
+  const ledges = new Quads();
   for (const [k, F] of [NEf, SWf].entries()) {
     const off = k * 0.37;
-    F.face(faces, 0, F.L, S0, S1, 0, [off, 0, off + F.L / TILE_W, FLOORS / TILE_F]);
+    F.face(faces, 0, F.L, S0, S1, -REC, [off, 0, off + F.L / TILE_W, FLOORS / TILE_F]);
+    const v = (y: number) => (y - S0) / FH / TILE_F;
+    for (let f = -1; f < FLOORS; f++) {
+      const ya = Math.max(S0, S0 + f * FH + 2.25), yb = Math.min(S1, S0 + (f + 1) * FH + 0.95);
+      if (yb - ya < 0.05) continue;
+      F.face(faces, 0, F.L, ya, yb, 0.01, [off, v(ya), off + F.L / TILE_W, v(yb)]);
+      F.box(ledges, 0, F.L, ya, yb, -REC, 0);
+    }
   }
   // NW end: plain bands
   const NWf = new EdgeFrame(corner(L, 1), corner(L, -1), u);
   NWf.face(faces, 0, NWf.L, S0, S1, 0, [0.6, 0, 0.6 + NWf.L / TILE_W, FLOORS / TILE_F]);
   const slab = faces.mesh(slabMat, 'ppc-slab');
   grp.add(slab);
+  grp.add(ledges.mesh(stdMat({ color: '#b8292a', roughness: 0.6 }), 'ppc-ledges'));
 
   // SE end: named panels
   const SEf = new EdgeFrame(corner(0, -1), corner(0, 1), [-u[0], -u[1]]);
@@ -535,7 +718,7 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
   const fins = new Quads(), caps: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 10; k++) {
     const t = 4.5 + k * ((L - 9) / 9);
-    NEf.box(fins, t - 0.16, t + 0.16, S0, S1, 0, 0.35);
+    NEf.box(fins, t - 0.16, t + 0.16, S0, S1, -REC, 0.45);
   }
   // SW face: six white service cores, 3.6 m wide and 4 m deep, rising past the crown to red drum caps
   const slots = new Quads();
@@ -659,9 +842,10 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
       return c;
     };
     const pt = podiumTile();
-    const podMat = stdMat({ map: pt.map, normalMap: pt.normalMap, roughness: 0.45 });
-    const shopMat = stdMat({ map: shopTile(), roughness: 0.35, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.12 });
-    shopMat.emissiveMap = shopMat.map;
+    const podMat = stdMat({ map: pt.map, normalMap: pt.normalMap, roughnessMap: pt.roughnessMap, roughness: 1 });
+    podMat.normalScale.set(1.2, 1.2);
+    const st = shopTile();
+    const shopMat = stdMat({ map: st.map, emissiveMap: st.emissiveMap, roughness: 0.3, metalness: 0.05, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.6 });
     const wq = new Quads(), sq = new Quads(), stripe = new Quads(), canopy = new Quads();
     const cloud = new Quads();
     let longest = -1, longestScore = -1;
@@ -674,7 +858,7 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
       if (inside((a[0] + b[0]) / 2 + out[0] * 0.3, (a[1] + b[1]) / 2 + out[1] * 0.3)) out = [-out[0], -out[1]];
       const F = new EdgeFrame(a, b, out);
       frames.push(F);
-      F.face(sq, 0, l, G0, 5.2, 0, [0, 0, l / 8, 1]);
+      F.face(sq, 0, l, G0, 5.2, 0, [0, 0, l / 40, 1]);
       F.face(wq, 0, l, 5.2, PH, 0, [0, 0, l / 4, (PH - 5.2) / 4]);
       F.box(stripe, 0, l, PH - 3.4, PH - 2.8, 0, 0.12);
       F.box(canopy, 0, l, 4.9, 5.3, 0, 2.2);
@@ -708,9 +892,34 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
       bbMat.emissiveMap = bbMat.map;
       grp.add(bq.mesh(bbMat, 'ppc-billboard'));
       // agency band above and left of the billboard
-      const a0 = Math.max(1, s0 - 14);
-      const al = F.tFromLeft(a0), ar = F.tFromLeft(a0 + 17);
-      aq.quad(F.P(al, PH - 2.6, 0.3), F.P(al, PH - 0.4, 0.3), F.P(ar, PH - 0.4, 0.3), F.P(ar, PH - 2.6, 0.3), F.N, [u0, 0, u1, 1]);
+      // the band is about 21 m long in the 2026-02-17 photo, over the glazed entrance
+      const a0 = Math.max(1, s0 - 23);
+      const al = F.tFromLeft(a0), ar = F.tFromLeft(a0 + 21);
+      aq.quad(F.P(al, PH - 3.3, 0.3), F.P(al, PH - 0.6, 0.3), F.P(ar, PH - 0.6, 0.3), F.P(ar, PH - 3.3, 0.3), F.N, [u0, 0, u1, 1]);
+      // glazed two-storey entrance under it, framed by a white canopy band
+      {
+        const e0 = a0 + 3, e1 = a0 + 15;
+        const el = F.tFromLeft(e0), er = F.tFromLeft(e1);
+        const eq = new Quads();
+        eq.quad(F.P(el, G0, 0.08), F.P(el, 9, 0.08), F.P(er, 9, 0.08), F.P(er, G0, 0.08), F.N, [0, 0, 1, 1]);
+        const et = entranceTex();
+        grp.add(eq.mesh(stdMat({ map: et.map, emissiveMap: et.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.7, roughness: 0.12, metalness: 0.1 }), 'ppc-entrance'));
+        const cq = new Quads();
+        const n = 16, y0 = 9.0, y1 = 9.8;
+        // owner photos ppc_1 / ppc_4: a flat white frame band over the glass box, 1.2 m deep
+        const off = (k: number) => 1.2 + 0 * k;
+        for (let k = 0; k < n; k++) {
+          const sa = e0 - 1 + ((e1 - e0 + 2) * k) / n, sb = e0 - 1 + ((e1 - e0 + 2) * (k + 1)) / n;
+          const ta = F.tFromLeft(sa), tb = F.tFromLeft(sb);
+          const oa = off(k), ob = off(k + 1);
+          // front fascia, soffit, top
+          const nrm = F.N;
+          cq.quad(F.P(ta, y0, oa), F.P(ta, y1, oa), F.P(tb, y1, ob), F.P(tb, y0, ob), nrm);
+          cq.quad(F.P(ta, y0, 0), F.P(ta, y0, oa), F.P(tb, y0, ob), F.P(tb, y0, 0), [0, -1, 0]);
+          cq.quad(F.P(ta, y1, 0), F.P(ta, y1, oa), F.P(tb, y1, ob), F.P(tb, y1, 0), [0, 1, 0]);
+        }
+        grp.add(cq.mesh(whiteMat, 'ppc-entrance-canopy'));
+      }
       const agMat = stdMat({ map: agencyTex(), roughness: 0.4, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0 });
       agMat.emissiveMap = agMat.map;
       grp.add(aq.mesh(agMat, 'ppc-agency'));
@@ -722,6 +931,35 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
       };
       grp.userData.updSigns = upd;
     }
+  }
+
+  // ---- podium roof: condenser banks, plant rooms and ducts (2026 photos show a busy roof, not a bare deck)
+  {
+    const ring = o.podium;
+    const inRing = (x: number, z: number) => {
+      let c = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, zi] = ring[i], [xj, zj] = ring[j];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+      }
+      return c;
+    };
+    const r = rng(303);
+    const F = new EdgeFrame(A, B, [-u[1], u[0]]);
+    const pq = new Quads(), dq = new Quads();
+    for (let t = -40; t < L + 40; t += 4.5)
+      for (let off = -45; off < 45; off += 4.5) {
+        if (r() > 0.32) continue;
+        const [px, , pz] = F.P(t, 0, off);
+        if (Math.abs(off) < hd + 2.5 && t > -2 && t < L + 2) continue; // under the slab
+        // keep 2 m clear of the podium edge
+        if (![[2, 0], [-2, 0], [0, 2], [0, -2]].every(([dx, dz]) => inRing(px + dx, pz + dz))) continue;
+        const big = r() < 0.25;
+        const w = big ? 4 + r() * 3 : 1.2 + r() * 1.6, d = big ? 3 + r() * 2 : 0.8 + r() * 0.6, h = big ? 2.6 + r() * 1.2 : 1.0 + r() * 0.5;
+        F.box(big ? pq : dq, t, t + w, PH, PH + h, off, off + d, 1);
+      }
+    grp.add(pq.mesh(plasterize(stdMat({ color: '#b9b7b0', roughness: 0.85 }), { detail: 1, streaks: 1, base: 0.5 }), 'ppc-roof-plant'));
+    grp.add(dq.mesh(stdMat({ color: '#d4d5d2', roughness: 0.5, metalness: 0.3 }), 'ppc-roof-condensers'));
   }
 
   // ---- night: lit flats
