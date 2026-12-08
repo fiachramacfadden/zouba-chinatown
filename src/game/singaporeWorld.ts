@@ -856,6 +856,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   // ============================================================================
   {
     const mg = new THREE.Group();
+    mg.name = 'maxwellHall';
     mg.position.set(MAXWELL_CENTER_X, 0, MAXWELL_CENTER_Z);
     mg.rotation.y = MAXWELL_ROT_Y;
     scene.add(mg);
@@ -1610,6 +1611,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const spawnLtaCobraLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
+        lg.name = 'streetLamp';
         lg.position.set(x, 0.12, z);
         lg.rotation.y = roadFaceYaw;
 
@@ -1653,6 +1655,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Helper 2: Authentic Chinatown Conservation S-Scroll Hanging Carriage Lantern (02_south_bridge_ne.jpg top-right!)
       const spawnChinatownCarriageLamp = (x: number, z: number, roadFaceYaw: number) => {
         const lg = new THREE.Group();
+        lg.name = 'streetLamp';
         lg.position.set(x, 0.12, z);
         lg.rotation.y = roadFaceYaw;
 
@@ -1707,6 +1710,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       const spawnPhotorealisticAngsanaTree = (tx: number, tz: number, scale = 1.0, seed = 0) => {
         if (surveyCovers(tx, tz)) return; // the NParks survey plants the real trees here
         const tg = new THREE.Group();
+        tg.name = 'angsanaTree';
         tg.position.set(tx, 0.12, tz);
         tg.rotation.y = seed * 2.1;
         tg.scale.setScalar(scale);

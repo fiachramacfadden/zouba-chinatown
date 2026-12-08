@@ -2773,6 +2773,25 @@ export class GameEngine {
       }
     }
     this.scene.add(group);
+    // The merged-away originals were drawn during warm-up: until their geometry is disposed, the GPU
+    // keeps their buffers and three's binding-state cache keeps their arrays (~100 MB of page memory).
+    // Dispose each one nothing left in the scene still draws.
+    const inUse = new Set<THREE.BufferGeometry>();
+    this.scene.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (g) inUse.add(g);
+    });
+    let freed = 0;
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      for (const m of list) {
+        if (m.parent || inUse.has(m.geometry)) continue;
+        inUse.add(m.geometry); // once
+        m.geometry.dispose();
+        freed++;
+      }
+    }
+    if (freed) console.info(`[mem] disposed ${freed} geometries merged into static batches`);
     this.staticBatchInfo = { meshes: removed, batches: group.children.length };
     this.markLoaded('batched');
   }

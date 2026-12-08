@@ -14,6 +14,7 @@
 // paint colour of a body style. A second map packs clearcoat / roughness / metalness (and doubles
 // as the bump map, so shut lines read as real recessed gaps); a third holds lamp emission.
 import * as THREE from 'three';
+import { releaseDataAfterUpload } from './gpuMemory';
 
 export type Key = [number, number][];
 
@@ -444,7 +445,12 @@ export interface BakedArrays {
 }
 
 export function bake(inp: BakeInput): BakedTextures {
-  return bakedTextures(bakeArrays(inp));
+  const t = bakedTextures(bakeArrays(inp));
+  // written once: the arrays go after the first upload
+  releaseDataAfterUpload(t.map);
+  releaseDataAfterUpload(t.orm);
+  releaseDataAfterUpload(t.emissive);
+  return t;
 }
 
 /** The bake itself: plain arrays, no DOM or WebGL, so it can run in a worker (carBakeWorker.ts). */
