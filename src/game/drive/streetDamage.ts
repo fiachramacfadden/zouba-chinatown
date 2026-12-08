@@ -206,8 +206,8 @@ export class StreetDamage {
     fx.glassBurst(x - nx * 0.3, 1.1, z - nz * 0.3, vx * 0.8, vz * 0.8, Math.round(n * 0.6), 0xc9d8de, 1.1, 0.03);
     fx.glassBurst(x + nx * 0.2, 1.2, z + nz * 0.2, nx * 4, nz * 4, Math.round(n * 0.4), 0xc9d8de, 1.0, 0.025);
     // big sheets and daggers of plate glass falling out of the frame, not just glitter
-    fx.glassBurst(x, 1.6, z, vx * 0.5 + nx * 1.5, vz * 0.5 + nz * 1.5, 22, 0xb8ccd4, 1.2, 0.085);
-    fx.glassBurst(x + nx * 0.1, 2.2, z + nz * 0.1, nx * 0.8, nz * 0.8, 10, 0xb8ccd4, 1.3, 0.13);
+    fx.glassBurst(x, 1.6, z, vx * 0.5 + nx * 1.5, vz * 0.5 + nz * 1.5, 40, 0xdbe8ee, 1.2, 0.05);
+    fx.glassBurst(x + nx * 0.1, 2.2, z + nz * 0.1, nx * 0.8, nz * 0.8, 16, 0xdbe8ee, 1.3, 0.07);
     fx.bitsBurst(x, 1.8, z, nx * 2, nz * 2, 14, 0x3a3f44); // frame and shutter-box bits
     for (let i = 0; i < 4; i++) fx.smokePuff(x, rnd(0.4, 1.4), z, vx * 0.1, vz * 0.1, 0.8, 0.3);
   }
