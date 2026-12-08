@@ -102,7 +102,7 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
     sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;\nvarying vec2 vFkS;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -116,6 +116,7 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   #endif
   vFkW = (modelMatrix * fkw).xyz;
   vFkN = normalize(mat3(modelMatrix) * fkn);
+  vFkS = uv;
 }`
       );
     sh.fragmentShader = sh.fragmentShader
@@ -124,6 +125,7 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
         `#include <common>
 varying vec3 vFkW;
 varying vec3 vFkN;
+varying vec2 vFkS;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
@@ -177,6 +179,28 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${(0.38 * base).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.52), g);
   below *= 1.0;
+  // Staining placed by the facade builder (uv = amount, -7): the wash under sills, string courses and
+  // cornices. Dark runs of mould break out of a general soiling, each run its own length.
+  if (vFkS.y < -6.0 && vFkS.x > 0.002) {
+    float am = vFkS.x;
+    float runs = smoothstep(0.35, 0.8, fkNoise(vec2(wc.x * 9.0, wc.y * 0.35 + 1.7))) * smoothstep(0.25, 0.7, fkNoise(vec2(wc.x * 31.0, wc.y * 0.9)));
+    float soil = 0.5 + 0.5 * fkNoise(vec2(wc.x * 1.7, wc.y * 0.6 + 9.0));
+    float st = clamp(am * am * (0.3 * soil + 1.1 * runs * smoothstep(0.1, 0.55, am + 0.25 * soil)), 0.0, 0.8);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.42, 0.37) + vec3(0.012, 0.014, 0.011), st * ${(1.0 * streaks).toFixed(3)});
+  }
+  // repainted patches: the odd rectangle of newer or cheaper paint that never quite matches
+  if (vert > 0.5) {
+    vec2 pc = floor(wc / vec2(2.3, 1.45));
+    float ph = fkHash(pc + 3.7);
+    if (ph > 0.9) {
+      vec2 pf = fract(wc / vec2(2.3, 1.45));
+      vec2 ps = vec2(0.25 + 0.5 * fkHash(pc + 1.1), 0.3 + 0.5 * fkHash(pc + 2.2)), po = vec2(fkHash(pc + 5.5), fkHash(pc + 6.6)) * (1.0 - ps);
+      vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.03), pf - po) * smoothstep(vec2(0.0), vec2(0.02, 0.03), po + ps - pf);
+      float pm = e.x * e.y * ${(0.9 * detail).toFixed(2)};
+      float pl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(pl), 0.22) * (ph > 0.95 ? 1.07 : 0.93), pm);
+    }
+  }
 }`
       )
       .replace(

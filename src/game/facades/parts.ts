@@ -96,6 +96,46 @@ const LIB: Record<string, Build> = {
   },
   /** scrolled bracket under a cornice: x -0.05..0.05, y 0..0.26 */
   bracket: (p, b) => p.mould(b, -0.05, 0.05, 0, [[0, 0], [0.04, 0], [0.1, 0.07], [0.16, 0.2], [0.16, 0.26], [0, 0.26]], W, false, false),
+  // ---- services
+  /** small floodlight on a knuckle bracket, standing on a ledge at the origin, aimed up the wall */
+  spot: (p, b) => {
+    p.box(b, -0.02, 0.02, 0, 0.09, 0.0, 0.04, W, ALL);
+    p.quad(b, [[-0.09, 0.07, 0.1], [0.09, 0.07, 0.1], [0.09, 0.2, 0.02], [-0.09, 0.2, 0.02]], [0, 0.5, 0.86], [0.9, 0.9, 0.9]);
+    p.quad(b, [[-0.09, 0.07, 0.1], [0.09, 0.07, 0.1], [0.09, 0.03, 0.03], [-0.09, 0.03, 0.03]], [0, -0.8, 0.5], [0.6, 0.6, 0.6]);
+    for (const x of [-0.09, 0.09]) p.quad(b, [[x, 0.07, 0.1], [x, 0.2, 0.02], [x, 0.16, -0.04], [x, 0.03, 0.03]], [Math.sign(x), 0, 0], [0.75, 0.75, 0.75]);
+    p.quad(b, [[-0.09, 0.2, 0.02], [0.09, 0.2, 0.02], [0.09, 0.16, -0.04], [-0.09, 0.16, -0.04]], [0, 0.8, -0.5], W);
+  },
+  /** one metre of bird spikes along a ledge: a base strip and fanned stainless pins */
+  spikes: (p, b, low) => {
+    p.box(b, 0, 1, 0, 0.012, -0.015, 0.015, [0.8, 0.8, 0.8], { l: false, r: false, t: true, b: false, front: true });
+    const n = low ? 8 : 20;
+    for (let q = 0; q < n; q++) {
+      const x = (q + 0.5) / n, lean = ((q % 3) - 1) * 0.045;
+      p.quad(b, [[x - 0.003, 0.012, 0], [x + 0.003, 0.012, 0], [x + 0.003, 0.11, lean], [x - 0.003, 0.11, lean]], [0, 0, 1], W);
+    }
+  },
+  /** split air-con condenser on two wall brackets: casing 0.8 x 0.55 x 0.3 with its fan grille, back at z = 0.06 */
+  ac: (p, b, low) => {
+    const z0 = 0.06, z1 = 0.36;
+    p.box(b, 0, 0.8, 0, 0.55, z0, z1, W, ALL);
+    // fan opening: dark disc with a ring and cross bars
+    const cx = 0.3, cy = 0.275, r = 0.2, n = low ? 8 : 12;
+    for (let q = 0; q < n; q++) {
+      const a0 = (q / n) * Math.PI * 2, a1 = ((q + 1) / n) * Math.PI * 2;
+      p.tri(b, [[cx, cy, z1 + 0.002], [cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, z1 + 0.002], [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, z1 + 0.002]], [0, 0, 1], [0.12, 0.13, 0.14]);
+    }
+    if (!low) {
+      p.arch(b, cx, cy, r, z1, [[0, 0], [0.012, 0], [0.012, 0.015], [0, 0.015]], W, 12, 0, Math.PI * 2);
+      for (const a of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) p.rod(b, [cx - Math.cos(a) * r, cy - Math.sin(a) * r, z1 + 0.008], [cx + Math.cos(a) * r, cy + Math.sin(a) * r, z1 + 0.008], 0.004, [0.85, 0.85, 0.85], 3);
+      for (let q = 0; q < 6; q++) p.box(b, 0.58, 0.76, 0.1 + q * 0.06, 0.125 + q * 0.06, z1, z1 + 0.004, [0.55, 0.55, 0.55], { l: false, r: false, t: false, b: true, front: true });
+    }
+    // brackets and the insulated pipe run dropping from the valve end
+    for (const x of [0.12, 0.68]) {
+      p.box(b, x - 0.015, x + 0.015, -0.03, 0, 0, z1 - 0.02, [0.5, 0.5, 0.5], ALL);
+      p.quad(b, [[x, -0.03, 0.01], [x, -0.26, 0.01], [x, -0.03, z1 - 0.04], [x, -0.03, z1 - 0.04]], [1, 0, 0], [0.45, 0.45, 0.45]);
+    }
+    p.rod(b, [0.84, 0.18, 0.12], [0.84, -0.9, 0.03], 0.022, [0.95, 0.95, 0.93], low ? 3 : 5);
+  },
   // ---- pilaster dressings, modelled on a PIL_W wide shaft whose face is z = 0
   'cap:plain': (p, b) => p.mould(b, 0, PIL_W, 0, scaleProf(CAPITAL, 0.045, 0.16), W, true, true, 0, PIL_BACK),
   'cap:tuscan': (p, b) => p.mould(b, 0, PIL_W, 0, scaleProf(CAPITAL, 0.07, 0.26), W, true, true, 0, PIL_BACK),
@@ -136,13 +176,13 @@ function plaque(pen: Pen, b: Sink, oct: boolean) {
   }
 }
 
-export type PartName = 'jambL' | 'jambR' | 'head' | 'hood' | 'sill' | 'arch' | 'fan' | 'fanflat' | 'casement' | 'steelwin' | 'balustrade' | 'plaqueR' | 'plaqueO' | 'frame' | 'dentils' | 'bracket' | 'cap:plain' | 'cap:tuscan' | 'cap:corinth' | 'base:plain' | 'base:attic';
+export type PartName = 'jambL' | 'jambR' | 'head' | 'hood' | 'sill' | 'arch' | 'fan' | 'fanflat' | 'casement' | 'steelwin' | 'balustrade' | 'plaqueR' | 'plaqueO' | 'frame' | 'spot' | 'spikes' | 'ac' | 'dentils' | 'bracket' | 'cap:plain' | 'cap:tuscan' | 'cap:corinth' | 'base:plain' | 'base:attic';
 export const PART_NAMES = Object.keys(LIB) as PartName[];
 
 /** Distance (m) past which a part is not drawn (before the tier's detail scale). */
 export const PART_FAR: Record<string, number> = {
   jambL: 80, jambR: 80, head: 80, hood: 90, sill: 90, arch: 110, fan: 60, fanflat: 55, casement: 70, steelwin: 80, balustrade: 70,
-  plaqueR: 100, plaqueO: 100, frame: 80, dentils: 70, bracket: 80, 'cap:plain': 90, 'cap:tuscan': 100, 'cap:corinth': 100, 'base:plain': 70, 'base:attic': 80,
+  spot: 55, spikes: 35, ac: 130, plaqueR: 100, plaqueO: 100, frame: 80, dentils: 70, bracket: 80, 'cap:plain': 90, 'cap:tuscan': 100, 'cap:corinth': 100, 'base:plain': 70, 'base:attic': 80,
 };
 
 /** Triangles of one part (position, normal, colour arrays). */

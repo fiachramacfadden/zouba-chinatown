@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CORNICE, Pen, type RGB, STRING, type Sink, mix, mul, rgb, scaleProf } from './geo';
+import { CORNICE, Pen, type RGB, STRING, type Sink, mix, mul, paint, rgb, scaleProf } from './geo';
 import { DENTIL_RUN, PIL_W, type PartName } from './parts';
 import type { FacadeSpec } from './specs';
 
@@ -76,10 +76,10 @@ interface Opening { a: number; b: number; y0: number; y1: number; arch: boolean;
 export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
   const { pen, spec, s0, s1 } = c;
   const W = s1 - s0;
-  const wall = rgb(spec.wall), trim = rgb(spec.trim), shut = rgb(spec.shutter);
-  const panel = rgb(spec.panel ?? spec.trim), frame = rgb(spec.frame ?? '#f1efe8');
-  const pilC = rgb(spec.pilasterCol ?? (spec.style === 'trans2' || spec.style === 'early' ? spec.wall : spec.trim));
-  const capC = rgb(spec.capCol ?? spec.trim), courseC = rgb(spec.courseCol ?? spec.trim);
+  const wall = paint(spec.wall), trim = paint(spec.trim), shut = paint(spec.shutter);
+  const panel = paint(spec.panel ?? spec.trim), frame = paint(spec.frame ?? '#f1efe8');
+  const pilC = paint(spec.pilasterCol ?? (spec.style === 'trans2' || spec.style === 'early' ? spec.wall : spec.trim));
+  const capC = paint(spec.capCol ?? spec.trim), courseC = paint(spec.courseCol ?? spec.trim);
   const fine = c.detail > 0;
   const top = c.y0 + c.floors * c.storey;
 
@@ -119,21 +119,22 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
       ops.push({ a: cx - ww / 2, b: cx + ww / 2, y0: sill, y1: headY - (arch ? 0 : fan), arch, french, fan });
     }
 
-    // wall field round the openings
+    // wall field round the openings; each piece carries the wash from whatever ledge is above it
     const cWall = wall;
-    pen.rect(k.plaster, inner0, inner1, yb, Math.min(...ops.map((o) => o.y0)), 0, cWall);
-    let prev = inner0;
+    const lowest = Math.min(...ops.map((o) => o.y0));
     const yTopAll = y1 + (f === c.floors - 1 ? c.frieze : 0) - (f === c.floors - 1 ? 0 : 0.1);
+    const wet = 0.55 + 0.45 * h(useed * 12.7); // how weathered this storey is
+    pen.rect(k.plaster, inner0, inner1, yb, lowest, 0, cWall);
+    let prev = inner0;
     for (const o of ops) {
-      const lowest = Math.min(...ops.map((q) => q.y0));
       const yT = o.arch ? o.y1 + ww / 2 : o.y1 + o.fan;
-      pen.rect(k.plaster, prev, o.a, lowest, yTopAll, 0, cWall);
-      pen.rect(k.plaster, o.a, o.b, lowest, o.y0, 0, cWall);
-      pen.rect(k.plaster, o.a, o.b, yT, yTopAll, 0, cWall);
+      wallRect(k.plaster, pen, prev, o.a, lowest, yTopAll, cWall, 0.75 * wet, 0.9);
+      if (o.y0 > lowest) wallRect(k.plaster, pen, o.a, o.b, lowest, o.y0, cWall, o.french ? 0 : 1.0 * wet, 0.75); // under the sill
+      wallRect(k.plaster, pen, o.a, o.b, yT, yTopAll, cWall, 0.75 * wet, 0.9);
       if (o.arch) archSpandrel(pen, k.plaster, o, ww, cWall);
       prev = o.b;
     }
-    pen.rect(k.plaster, prev, inner1, Math.min(...ops.map((q) => q.y0)), yTopAll, 0, cWall);
+    wallRect(k.plaster, pen, prev, inner1, lowest, yTopAll, cWall, 0.75 * wet, 0.9);
 
     for (let i = 0; i < ops.length; i++) {
       const o = ops[i];
@@ -272,6 +273,20 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
     const nb = Math.max(2, Math.round(W / 0.9));
     for (let q = 0; q <= nb; q++) k.part('bracket', pen.mat(s0 + 0.12 + ((W - 0.24) * q) / nb, yc - 0.36, 0), courseC);
   }
+  // ---- services on the front: floodlights on the first cornice, a surface conduit, bird spikes on a few ledges
+  if (fine) {
+    const grey: RGB = [0.1, 0.1, 0.11];
+    const ns = spec.spots ?? (h(c.seed * 14.1) < 0.16 ? 1 + Math.floor(h(c.seed * 3.7) * 2) : 0);
+    for (let q = 0; q < ns; q++) k.part('spot', pen.mat(s0 + (W * (q + 0.5)) / ns + (h(c.seed + q) - 0.5) * 0.3, c.y0 + 0.26, 0.13), grey);
+    if (h(c.seed * 15.3) < 0.24 && c.floors > 1) {
+      // conduit: along under the upper string course from the party wall, then down to a junction box
+      const cc = mix(wall, [0.5, 0.5, 0.48], 0.45), yy = c.y0 + c.storey - 0.2, se = inner0 + innerW * (0.25 + 0.5 * h(c.seed * 16.9));
+      pen.rod(k.trim, [s0 + pw + 0.02, yy, 0.022], [se, yy, 0.022], 0.011, cc, 4);
+      pen.rod(k.trim, [se, yy, 0.022], [se, yy - 0.55, 0.022], 0.011, cc, 4);
+      pen.box(k.trim, se - 0.05, se + 0.05, yy - 0.67, yy - 0.55, 0, 0.045, cc, { l: true, r: true, t: true, b: true, front: true });
+    }
+    if (h(c.seed * 17.7) < 0.1) for (let q = 0; q < Math.floor(W); q++) k.part('spikes', pen.mat(s0 + (W - Math.floor(W)) / 2 + q, c.y0 + 0.26, 0.17), [0.75, 0.76, 0.78]);
+  }
   // ---- Art Deco: stepped centre block over the parapet with a flagpole
   if (spec.top === 'deco') {
     const m = (s0 + s1) / 2, bw = Math.min(1.5, W * 0.3), yp = yc + 0.75;
@@ -352,6 +367,19 @@ function glassQuad(b: Sink, pen: Pen, a: number, e: number, y0: number, y1: numb
     b.uv.push(uv[q][0], uv[q][1]);
     b.col.push(code[0], code[1], code[2]);
   }
+}
+/** Wall rectangle carrying the builder's staining: `top` at y1 fading to nothing `fall` metres below it. */
+function wallRect(b: Sink, pen: Pen, s0: number, s1: number, y0: number, y1: number, c: RGB, top: number, fall: number) {
+  if (s1 - s0 < 1e-4 || y1 - y0 < 1e-4) return;
+  const ym = Math.max(y0, y1 - fall);
+  const put = (ya: number, yb: number) => {
+    if (yb - ya < 1e-4) return;
+    const n0 = b.uv.length / 2;
+    pen.rect(b, s0, s1, ya, yb, 0, c);
+    for (let i = n0; i < b.uv.length / 2; i++) { const y = b.pos[i * 3 + 1]; b.uv[i * 2] = top * Math.max(0, 1 - (y1 - y) / fall); b.uv[i * 2 + 1] = -7; }
+  };
+  put(y0, ym);
+  put(ym, y1);
 }
 function backQuad(b: Sink, pen: Pen, a: number, e: number, y0: number, y1: number, o: number, c: RGB, kind: number, sd: number) {
   const n0 = b.pos.length / 3;

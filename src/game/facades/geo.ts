@@ -25,6 +25,17 @@ export const rgb = (hex: string): RGB => {
   };
   return [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)];
 };
+/**
+ * A paint colour as it should be handed to the renderer. Specs record colours as they look in the
+ * photographs; the game's tone curve and grade deepen and saturate mid-tones, so a paint is eased
+ * toward its own grey and lifted a little to land where it was seen.
+ */
+export const paint = (hex: string): RGB => {
+  const c = rgb(hex);
+  const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  const k = 0.24, g = 1.14;
+  return [Math.min(1, (c[0] + (l - c[0]) * k) * g), Math.min(1, (c[1] + (l - c[1]) * k) * g), Math.min(1, (c[2] + (l - c[2]) * k) * g)];
+};
 export const mul = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 

@@ -49,6 +49,8 @@ export interface FacadeSpec {
   bands?: boolean;
   /** share of shutters standing open (0..1) */
   open: number;
+  /** floodlights standing on the cornice over the five-foot way (left out = by chance) */
+  spots?: number;
   /** the unit's awning over the five-foot way: null = none; left out = by the street's habit */
   awning?: { kind: 'fixed' | 'retract' | 'tin'; color: string; text?: string; fg?: string; stripe?: string } | null;
   /** dated source this unit was matched to */
@@ -123,10 +125,10 @@ const T2 = { style: 'trans2' as const, bays: 3, french: 'centre' as const, panel
 const PG = { style: 'late' as const, bays: 3, head: 'arch' as const, french: 'all' as const, fanlight: true, pilaster: 'corinth' as const, bayPilasters: true, cornice: 'dentil' as const, top: 'eave' as const, open: 0.05, src: PAGODA_2025 };
 
 export const HERO_SPECS = {
-  templeCream: { ...T2, wall: '#ece8dc', trim: '#4f8fd0', shutter: '#3f7fc8', panel: '#4f8fd0', frame: '#f1efe8', capCol: '#f1efe8', open: 0.45, awning: { kind: 'fixed' as const, color: '#2a2d30' } },
-  templePink: { ...T2, wall: '#d9566d', trim: '#f1ede4', shutter: '#e9e4d9', panel: '#f1ede4', frame: '#f1ede4', open: 0.3, awning: { kind: 'fixed' as const, color: '#1f4a3c', text: 'Incense full pot    TEL : 6221 1588', fg: '#e9e4d2' } },
-  templeBlue: { ...T2, wall: '#1d5cb6', trim: '#e0ad38', shutter: '#d6b47a', panel: '#e3b03a', frame: '#d6b47a', capCol: '#1d5cb6', courseCol: '#1d5cb6', open: 0, awning: { kind: 'retract' as const, color: '#b3262b', text: '彭城小厨', fg: '#f3e3b0' } },
-  pagodaCream: { ...PG, wall: '#efe3b8', trim: '#f8f5ea', shutter: '#f3f1ea', frame: '#f3f1ea', pilasterCol: '#efe3b8', awning: null },
+  templeCream: { ...T2, wall: '#ece8dc', trim: '#5b95d2', shutter: '#4a86cb', panel: '#5b95d2', frame: '#f1efe8', capCol: '#f1efe8', open: 0.45, awning: { kind: 'fixed' as const, color: '#2a2d30' } },
+  templePink: { ...T2, wall: '#d9627a', trim: '#f1ede4', shutter: '#e9e4d9', panel: '#f1ede4', frame: '#f1ede4', open: 0.3, spots: 3, awning: { kind: 'fixed' as const, color: '#1f4a3c', text: 'Incense full pot', fg: '#e9e4d2' } },
+  templeBlue: { ...T2, wall: '#2c66bd', trim: '#e0ad38', shutter: '#d6b47a', panel: '#e3b03a', frame: '#d6b47a', capCol: '#2c66bd', courseCol: '#2c66bd', open: 0, awning: { kind: 'retract' as const, color: '#b3262b', text: '彭城小厨', fg: '#f3e3b0' } },
+  pagodaCream: { ...PG, wall: '#f3ebcb', trim: '#f8f5ea', shutter: '#f3f1ea', frame: '#f3f1ea', pilasterCol: '#f3ebcb', awning: null },
   pagodaGreen: { ...PG, wall: '#bfe3c0', trim: '#f4f6ee', shutter: '#2f6b4f', frame: '#f3f1ea', pilasterCol: '#bfe3c0', awning: null },
 };
 

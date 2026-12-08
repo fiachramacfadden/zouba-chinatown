@@ -9,7 +9,7 @@ import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRo
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W } from './shopfrontArt';
-import { Pen } from './facades/geo';
+import { Pen, paint } from './facades/geo';
 import { pier } from './facades/ffw';
 import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
@@ -879,7 +879,7 @@ export async function buildShophouseLayer(
     const rowSpec = mainFront ? specForUnit(mainFront.road, floors, bseed, null, rowStyle, rowHero) : null;
     const eaves = !!rowSpec && rowSpec.top === 'eave';
     // side and end walls take the row's wall paint (colours come from the facade specs, never from the old street survey)
-    const wallCol = rowSpec ? new THREE.Color(rowSpec.wall) : facade(bci);
+    const wallCol = rowSpec ? new THREE.Color().setRGB(...paint(rowSpec.wall)) : facade(bci);
     const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
     // real party walls met on the street fronts (URA plot boundaries): carried up through the roof as fire walls
     const partyLines: [number, number][] = [];
@@ -1053,7 +1053,7 @@ export async function buildShophouseLayer(
         const look = null as UnitLook | null;
         const spec = specForUnit(e.road, floors, rowUniform ? bseed : useed, null, rowStyle, heroSpecs[k]);
         spec.top = eaves ? 'eave' : spec.top === 'eave' ? 'parapet' : spec.top;
-        const fcol = new THREE.Color(spec.wall);
+        const fcol = new THREE.Color().setRGB(...paint(spec.wall));
         const entry = SHOPS[signShop];
         unitShops.push(-1); // no invented vertical signboards
 
@@ -1070,8 +1070,8 @@ export async function buildShophouseLayer(
           const [b0x, b0z] = P(s0, BEAM_D), [b1x, b1z] = P(s1, BEAM_D);
           plasterB.wall(b0x, b0z, b1x, b1z, BEAM_B, CEIL, -e.nx, -e.nz);
         }
-        // fascia front face
-        plasterB.setColor(mixc(fcol, CREAM, 0.45));
+        // fascia front face, in the wall paint
+        plasterB.setColor(fcol);
         const [f0x, f0z] = P(s0), [f1x, f1z] = P(s1);
         plasterB.wall(f0x, f0z, f1x, f1z, D > 0 ? BEAM_B : CEIL, GROUND_H, e.nx, e.nz);
 
@@ -1198,19 +1198,12 @@ export async function buildShophouseLayer(
         }
         if (!hasShop) continue;
 
-        // --- AC condenser on the facade
-        if (hash(useed * 6.1) < 0.15) {
-          const f = Math.floor(hash(useed * 7.7) * floors);
-          const sx = hash(useed * 8.3) < 0.5 ? s0 + 0.75 : s1 - 0.75;
+        // --- air-con condensers belong on the rear and side walls of conserved rows (as the dated photos of these
+        // fronts show); a rare one sits on a street front, low beside the party wall
+        if (hash(useed * 6.1) < 0.04) {
+          const sx = hash(useed * 8.3) < 0.5 ? s0 + 1.0 : s1 - 1.0;
           const [ax2, az2] = P(sx, -0.2);
-          const y = GROUND_H + f * FLOOR_H + 1.0;
-          propB.setColor('#d9dcdc');
-          propB.box(ax2, y, az2, 0.82, 0.34, 0.56, e.rx, e.rz);
-          propB.setColor('#555a5e');
-          const [g0x, g0z] = P(sx - 0.18, -0.375), [g1x, g1z] = P(sx + 0.18, -0.375);
-          propB.wall(g0x, g0z, g1x, g1z, y + 0.1, y + 0.46, e.nx, e.nz);
-          propB.setColor('#8a8f92');
-          propB.box(ax2, y - 0.05, az2, 0.9, 0.42, 0.05, e.rx, e.rz);
+          acUnit(ax2, GROUND_H + Math.floor(hash(useed * 7.7) * floors) * FLOOR_H + 0.34, az2, e.rx, e.rz, e.nx, e.nz);
         }
         // --- potted plants on the cornice ledge
         if (hash(useed * 9.7) < 0.2) {
@@ -1906,13 +1899,13 @@ export async function buildShophouseLayer(
       plasterB.flat([[ax, az], [bx, bz], [bx + nx * o, bz + nz * o], [ax + nx * o, az + nz * o]], y + y1, true);
     }
   }
+  /** split air-con condenser on wall brackets with its pipe run (library part 'ac'); (x, z) is its centre on the wall face */
   function acUnit(x: number, y: number, z: number, ux: number, uz: number, nx: number, nz: number) {
-    acB.setColor('#dcdedc');
-    acB.box(x, y, z, 0.82, 0.34, 0.56, ux, uz);
-    acB.setColor('#4e5357');
-    acB.wall(x + nx * 0.175 - ux * 0.05, z + nz * 0.175 - uz * 0.05, x + nx * 0.175 + ux * 0.3, z + nz * 0.175 + uz * 0.3, y + 0.1, y + 0.46, nx, nz);
-    acB.setColor('#8a8f92');
-    acB.box(x - nx * 0.02, y - 0.05, z - nz * 0.02, 0.9, 0.42, 0.05, ux, uz);
+    // along-axis as seen from outside: viewer's right is (nz, -nx)
+    const rx = nz, rz = -nx;
+    void ux; void uz;
+    const ox = x - nx * 0.2 - rx * 0.4, oz = z - nz * 0.2 - rz * 0.4;
+    unitSinks.part('ac', [rx, 0, nx, ox, 0, 1, 0, y, rz, 0, nz, oz, 0, 0, 0, 1], [0.86, 0.87, 0.86]);
   }
   /** thin 4-sided tube from a to b (bike frames, spokes, rails) */
   function rod(a: V3, b: V3, r: number) {
@@ -2092,7 +2085,7 @@ export async function buildShophouseLayer(
   vec3 lampC = kind < 1.5 ? vec3(1.0, 0.74, 0.42) : (kind < 2.5 ? vec3(0.8, 0.93, 1.0) : vec3(0.42, 0.58, 1.0));
   float on = fkNight * (1.0 - fkLate * step(0.2, fract(vBl.y * 43.0)));
   float flick = kind > 2.5 ? 0.4 + 0.6 * fract(sin(floor(fkTime * 6.0) * 12.9898 + vBl.y * 78.233) * 43758.5453) : 1.0;
-  totalEmissiveRadiance += lampC * on * flick * (kind > 2.5 ? 0.35 : 0.8);
+  totalEmissiveRadiance += lampC * on * flick * (kind > 2.5 ? 0.16 : 0.34);
 }`);
     };
     m.customProgramCacheKey = () => 'louvre-backlit';
