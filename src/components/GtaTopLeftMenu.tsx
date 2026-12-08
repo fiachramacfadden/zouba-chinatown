@@ -278,13 +278,13 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
           const score = Math.max(0, Math.min(100, Math.round(Number(result.toneScore ?? 0))));
           const passed = offline || score >= PASS_THRESHOLD;
           gameEvents.emit({ type: 'speech', phase: 'done', score, passed, heard: result.heard });
-          gameEvents.emit(
-            offline
-              ? { type: 'banner', text: '好!', sub: `${VOICE_CHECK_OFFLINE} · ${vocab.hanzi} ${vocab.pinyin} counted`, tone: 'success' }
-              : passed
+          // offline: the card itself says "Counted · Voice check offline"; no score banner over it
+          if (!offline)
+            gameEvents.emit(
+              passed
                 ? { type: 'banner', text: score >= 90 ? '完美!' : 'PASSED', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
                 : { type: 'banner', text: 'TRY AGAIN', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
-          );
+            );
           if (!passed && test) {
             const n = fails + 1;
             setFails(n);

@@ -7,7 +7,7 @@
 //   PORT=8106 node tests/ai_offline_check.mjs
 //
 // Env: PORT or URL, CHROME (a Chrome binary for puppeteer-core), OUT (screenshots, default tests/out/ai).
-// Audio is muted (--mute-audio); the microphone is Chrome's fake device (a tone).
+// Audio is muted (--mute-audio); the microphone is a voice-like tone generated in the page (test shim).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -57,32 +57,10 @@ const chat = await post('/api/npc-chat', { npcName: 'Uncle Tan' });
 ok(Boolean(chat.j.cn && chat.j.en), `npc-chat still gives one friendly line (${chat.j.cn} / ${chat.j.en})`);
 
 // ---- client
-// Chrome's fake microphone plays this file: a voiced two-syllable tone (pitch dips, then rises), so a
-// spoken attempt has real sound and reaches the (unavailable) grader.
-function fakeVoiceWav(file) {
-  const sr = 48000, n = sr * 2;
-  const buf = Buffer.alloc(44 + n * 2);
-  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
-  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(sr, 24);
-  buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
-  let ph = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / sr;
-    ph += (2 * Math.PI * (220 - 60 * Math.sin((Math.PI * Math.min(t, 1.6)) / 1.6))) / sr;
-    // two syllables (0.1-0.75 s and 0.95-1.7 s), each with a soft attack and release
-    const syl = (a, b) => (t > a && t < b ? Math.min(1, (t - a) / 0.04) * Math.min(1, (b - t) / 0.08) : 0);
-    const env = Math.max(syl(0.1, 0.75), syl(0.95, 1.7));
-    const v = (env * 0.45 * (Math.sin(ph) + 0.5 * Math.sin(2 * ph) + 0.3 * Math.sin(3 * ph) + 0.15 * Math.sin(4 * ph))) / 1.95;
-    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2);
-  }
-  fs.writeFileSync(file, buf);
-  return file;
-}
-const FAKE_MIC = process.env.FAKE_MIC || fakeVoiceWav(path.resolve(OUT, 'fake_voice.wav'));
 const browser = await puppeteer.launch({
   ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
   headless: 'new',
-  args: ['--mute-audio', '--use-gl=angle', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900', '--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${FAKE_MIC}`],
+  args: ['--mute-audio', '--use-gl=angle', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900', '--no-sandbox', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
@@ -90,9 +68,49 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
 await page.evaluateOnNewDocument(() => {
-  // test shim: the fake microphone is a synthetic tone, which Chrome's noise suppression would remove
-  const gum = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
-  if (gum) navigator.mediaDevices.getUserMedia = (c) => gum(c?.audio ? { ...c, audio: { channelCount: 1, noiseSuppression: false, echoCancellation: false, autoGainControl: false } } : c);
+  // test shim: the microphone is a voice-like tone made in the page (two syllables, pitch dipping then
+  // rising, repeating), so a spoken attempt has real sound and reaches the (unavailable) grader
+  // the app suspends every AudioContext on local and automated builds (src/main.tsx); keep the
+  // browser's own for the mic shim and for the card's level meter (output stays muted: --mute-audio)
+  window.__RealAC = window.AudioContext;
+  window.__RealResume = window.AudioContext.prototype.resume;
+  if (navigator.mediaDevices) {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new window.__RealAC();
+      await window.__RealResume.call(ctx).catch(() => undefined);
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      const amp = ctx.createGain();
+      amp.gain.value = 0;
+      const dest = ctx.createMediaStreamDestination();
+      osc.connect(lp).connect(amp).connect(dest);
+      const t0 = ctx.currentTime;
+      for (let k = 0; k < 20; k++) {
+        const b = t0 + k * 2;
+        osc.frequency.setValueAtTime(220, b);
+        osc.frequency.linearRampToValueAtTime(170, b + 0.6);
+        osc.frequency.linearRampToValueAtTime(240, b + 1.6);
+        for (const [s0, s1] of [[0.1, 0.75], [0.95, 1.7]]) {
+          amp.gain.setValueAtTime(0, b + s0);
+          amp.gain.linearRampToValueAtTime(0.6, b + s0 + 0.04);
+          amp.gain.setValueAtTime(0.6, b + s1 - 0.08);
+          amp.gain.linearRampToValueAtTime(0, b + s1);
+        }
+      }
+      osc.start();
+      const stream = dest.stream;
+      const stop = stream.getTracks()[0].stop.bind(stream.getTracks()[0]);
+      stream.getTracks()[0].stop = () => {
+        stop();
+        osc.stop();
+        ctx.close();
+      };
+      return stream;
+    };
+  }
   window.__speakCalls = 0;
   window.addEventListener('DOMContentLoaded', () =>
     setTimeout(() => {
@@ -159,6 +177,10 @@ try {
   ok(Boolean(line), 'chat: the NPC says one friendly line, no endless spinner');
 
   // a speaking moment: hold Space, say it, let go: accepted with a small note
+  await ev(() => {
+    window.AudioContext = window.__RealAC;
+    window.AudioContext.prototype.resume = window.__RealResume;
+  });
   await page.keyboard.down('Space');
   await sleep(1600);
   await page.keyboard.up('Space');
