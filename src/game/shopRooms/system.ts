@@ -172,7 +172,7 @@ if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Positi
   float corner = 0.72 + 0.28 * smoothstep(0.0, 0.6, min(ex, min(ey, abs(h.z - D) + 0.3)));
   float depthF = 1.0 - 0.18 * clamp(h.z / max(D, 6.0), 0.0, 1.0);
   vec3 lightC = vec3(1.0, 0.953, 0.875);
-  totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52);
+  totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52 * (1.0 - 0.8 * srNight));
 }`,
       );
   };
@@ -619,6 +619,9 @@ class ShopRoomSystem {
       for (let i = 0; i < Math.min(far.length, built - lod.keep); i++) this.release(far[i]);
     }
     if (this.frame % 2 === 0) this.fillPeople(lod);
+    // The night exposure is several stops up: the same tubes would burn out. Bring the field down as night comes on
+    // so a lit shop reads bright against the dark street without clipping.
+    setRoomLightStrength(LIGHT_GAIN * (1 - 0.8 * FACADE_NIGHT.value));
     if (this.stateDirty && this.state) {
       this.state.needsUpdate = true;
       this.stateDirty = false;

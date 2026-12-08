@@ -48,7 +48,7 @@ const BY_TRADE: Record<string, Partial<CounterStyle>> = {
   'money changer': { wall: '#e9e4d6', stockColor: '#9aa6b0', customers: 0.8 },
 };
 const styleOf = (front: string, trade: string): CounterStyle => ({ ...(BY_FRONT[front] ?? BY_FRONT.glass), ...(BY_TRADE[trade] ?? {}) });
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f4f2ea', bright: 1.55, roughness: 0.95, normalScale: 0.3 };
+const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f7f5ee', bright: 2.4, roughness: 0.95, normalScale: 0.25 };
 const farOf = (st: CounterStyle) => ({ wall: st.wall, dado: st.wall, floor: st.floorMean, dadoH: 0, ...(st.walls === 'shelves' || st.walls === 'rails' ? { side: st.stockColor, sideH: 1.9 } : {}) });
 
 function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameters<RoomKind['build']>[2], rnd: () => number): RoomContent {
@@ -57,7 +57,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const W = d.width, Dp = d.depth, H = d.height;
   const people: PersonSlot[] = [];
   let variant = 1 + Math.floor(rnd() * 900);
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 1.6, roughness: 0.92, normalScale: 0.35 };
+  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 2.35, roughness: 0.92, normalScale: 0.3 };
   const g = new Goods(Math.floor(rnd() * 100000) + 9);
 
   b.floor(st.floor, 0, 0, W, Dp, 0, true, 0.4);

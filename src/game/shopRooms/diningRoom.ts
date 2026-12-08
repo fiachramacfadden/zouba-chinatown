@@ -43,17 +43,17 @@ const STYLES: Record<string, DiningStyle> = {
   cafe: {
     wall: '#ece7dc', dado: null, floor: WOOD_FLOOR, floorMean: '#9a7651', table: 'round', chair: { pbr: 'wood', scale: 0.45, roughness: 0.55 }, counter: 'back', feature: 'pastry', lamps: 'pendants',
     counterTop: { pbr: 'wood', scale: 0.6, roughness: 0.4 }, counterBody: { color: '#e9e6de', roughness: 0.5 },
-    light: { color: '#ffe6c2', power: 0.75 }, attire: [{ apron: '#2f2f2f' }, { apron: '#5a4632' }, { apron: '#1f3b2c' }], busy: 0.5,
+    light: { color: '#ffe6c2', power: 0.9 }, attire: [{ apron: '#2f2f2f' }, { apron: '#5a4632' }, { apron: '#1f3b2c' }], busy: 0.5,
   },
   bar: {
     wall: '#3a2a22', dado: '#241812', floor: DARK_FLOOR, floorMean: '#6a5a4c', table: 'round', chair: KM.wood, counter: 'side', feature: 'bottles', lamps: 'pendants',
     counterTop: { pbr: 'wood_dark', scale: 0.6, bright: 1.2, roughness: 0.3 }, counterBody: { pbr: 'wood_dark', scale: 0.6, roughness: 0.55 },
-    light: { color: '#ffcf96', power: 0.5 }, attire: [{ shirt: '#1b1b1b' }, { apron: '#1b1b1b' }], busy: 0.45,
+    light: { color: '#ffcf96', power: 0.62 }, attire: [{ shirt: '#1b1b1b' }, { apron: '#1b1b1b' }], busy: 0.45,
   },
   izakaya: {
     wall: '#d9ccb2', dado: '#4a3423', floor: DARK_FLOOR, floorMean: '#6a5a4c', table: 'square', chair: KM.wood, counter: 'side', feature: 'bottles', lamps: 'pendants',
     counterTop: { pbr: 'wood', scale: 0.6, roughness: 0.4 }, counterBody: { pbr: 'wood_dark', scale: 0.6, roughness: 0.55 },
-    light: { color: '#ffd9a6', power: 0.6 }, attire: [{ apron: '#1f2f4a' }, { shirt: '#1b1b1b' }], busy: 0.55,
+    light: { color: '#ffd9a6', power: 0.72 }, attire: [{ apron: '#1f2f4a' }, { shirt: '#1b1b1b' }], busy: 0.55,
   },
   bakery: {
     wall: '#f1e7d2', dado: null, floor: TILE_FLOOR, floorMean: '#d6d1c6', table: 'round', chair: { pbr: 'wood', scale: 0.45, roughness: 0.55 }, counter: 'back', feature: 'pastry', lamps: 'tubes',
@@ -61,7 +61,7 @@ const STYLES: Record<string, DiningStyle> = {
     light: { color: '#fff0d4', power: 1.0 }, attire: [{ apron: '#f2f2f2' }, { apron: '#b98448' }], busy: 0.3,
   },
 };
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f4f2ea', bright: 1.55, roughness: 0.95, normalScale: 0.3 };
+const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f7f5ee', bright: 2.4, roughness: 0.95, normalScale: 0.25 };
 const farOf = (st: DiningStyle) => ({ wall: st.wall, dado: st.dado ?? st.wall, floor: st.floorMean, dadoH: st.dado ? 1.05 : 0 });
 
 /** Square four-legged timber table, 0.75 m, top at TABLE_TOP. */
@@ -97,7 +97,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const people: PersonSlot[] = [];
   const fans: { x: number; y: number; z: number }[] = [];
   let variant = 1 + Math.floor(rnd() * 900);
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 1.6, roughness: 0.92, normalScale: 0.35 };
+  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 2.35, roughness: 0.92, normalScale: 0.3 };
   const g = new Goods(Math.floor(rnd() * 100000) + 5);
 
   // ------------------------------------------------------------ shell
