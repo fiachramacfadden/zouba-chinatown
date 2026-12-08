@@ -11,6 +11,7 @@
 .ls-card {
   box-sizing: border-box;
   width: 100%;
+  min-width: min(300px, calc(100vw - 24px));
   max-height: 44vh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -241,6 +242,15 @@
 .ls-toast {
   display: block;
   padding: 10px 12px 8px 14px;
+}
+.ls-toast {
+  position: relative;
+  padding-right: 40px;
+}
+.ls-toast-x {
+  position: absolute;
+  top: 2px;
+  right: 2px;
 }
 .ls-toast .ls-text {
   font-size: var(--zb-t-13);

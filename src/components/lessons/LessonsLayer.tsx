@@ -669,12 +669,14 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
                 <span className="zb-hz" lang="zh-Hans">{toast.fromCn}</span>
               </div>
               {toast.line ? <SubLine l={toast.line} mode="hz" size={16} speaker={false} forceEn={subs === 'all'} /> : <div className="ls-text" data-words="brief">{brief(toast.text ?? '').head}</div>}
-              <div className="zb-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
-                {toast.action && <Pill k="Y" en={toast.action.label} tone="acc" onClick={() => lessons.act_on(toast)} style={{ animation: 'none' }} />}
-                <IconButton label="Later (it stays in your phone)" quiet small onClick={() => lessons.dismissToast()} style={{ background: 'none', animation: 'none', alignSelf: 'center' }}>
-                  <X size={16} strokeWidth={1.75} />
-                </IconButton>
-              </div>
+              {toast.action && (
+                <div className="zb-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+                  <Pill k="Y" en={toast.action.label} tone="acc" onClick={() => lessons.act_on(toast)} style={{ animation: 'none' }} />
+                </div>
+              )}
+              <IconButton className="zb-icon ls-toast-x" label="Later (it stays in your phone)" quiet small onClick={() => lessons.dismissToast()} style={{ background: 'none', animation: 'none' }}>
+                <X size={16} strokeWidth={1.75} />
+              </IconButton>
             </div>
           )}
         </div>
