@@ -414,6 +414,7 @@ else { pc = cSide; pk = 0; }
 // diagonally, with the odd light beige tile set in (owner's photo of the Upp Cross St corner, Mid-Autumn 2023).
 // Only the corners around the junction; the extent past the photo is not confirmed.
 bool slab = false;
+float slabR = 1.0, slabH = 1.0;
 if (pk == 0 && length(pw - vec2(24.0, 424.0)) < 42.0) {
   slab = true;
   vec2 q = pr / vec2(0.6, 0.3);
@@ -424,12 +425,20 @@ if (pk == 0 && length(pw - vec2(24.0, 424.0)) < 42.0) {
   float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
   float h2 = fract(sin(dot(id, vec2(269.5, 183.3))) * 43758.5453);
   float detail = dot(cSide, vec3(0.3, 0.59, 0.11)) / 0.55;
-  vec3 tile = vec3(0.05, 0.056, 0.07) * (0.9 + 0.2 * h) * mix(1.0, detail, 0.35);
-  if (h2 < 0.03) tile = vec3(0.36, 0.33, 0.27) * (0.92 + 0.1 * h) * mix(1.0, detail, 0.25);
-  // 4 mm grout joints, slightly sunk (the colour-derived bump makes the edge)
+  // per-tile tone (cut from different blocks), a faint mottle within each tile from the scan
+  vec3 tile = vec3(0.058, 0.064, 0.078) * (0.8 + 0.4 * h) * mix(1.0, detail, 0.5);
+  // the inset tiles are a pale grey-beige only a few shades lighter, and dulled by foot traffic
+  if (h2 < 0.03) tile = vec3(0.13, 0.122, 0.105) * (0.92 + 0.1 * h) * mix(1.0, detail, 0.4);
+  // 5 mm grout joints with chamfered tile edges
   vec2 jd = min(f, 1.0 - f) * vec2(0.6, 0.3);
   float j = min(jd.x, jd.y);
-  pc = mix(vec3(0.035, 0.036, 0.038), tile, smoothstep(0.002, 0.005, j));
+  float aa = fwidth(j);
+  float edge = smoothstep(0.0025, 0.009 + aa, j);
+  pc = mix(vec3(0.028, 0.029, 0.031), tile * (0.85 + 0.15 * edge), smoothstep(0.0022 - aa * 0.5, 0.0034 + aa, j));
+  // honed stone: smoother than the concrete pavers, varying tile to tile, rougher in the joints; with
+  // the shared wet pass this gives the photo's sheen
+  slabR = mix(1.0, 0.5 + 0.25 * h, smoothstep(0.002, 0.004 + aa, j));
+  slabH = smoothstep(0.0, 0.009, j);
   pk = 3;
 }
 // Kreta Ayer Square: one uniform field of clay pavers (the pedestrian-way strokes left wavy
@@ -439,7 +448,7 @@ if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
   { pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g); pk = 3; }
 // scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
-float zbPaveR = slab ? 0.72 : 0.86;
+float zbPaveR = slab ? slabR : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
   vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
@@ -452,7 +461,7 @@ if (pk < 3) {
   zbPaveN = normalize(T * nm.x + Bv * nm.y + vec3(0.0, 1.0, 0.0) * max(nm.z, 0.2));
   zbPaveR = clamp(0.45 + 0.6 * rr, 0.45, 1.0);
 }
-float paveH = dot(pc, vec3(0.3, 0.55, 0.15));
+float paveH = slab ? slabH * 0.06 : dot(pc, vec3(0.3, 0.55, 0.15));
 // weathering: tonal drift between laying batches, rain-dried water stains, gum and drips,
 // and road grit blown up against the kerb
 {

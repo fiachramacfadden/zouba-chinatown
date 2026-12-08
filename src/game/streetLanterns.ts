@@ -154,7 +154,8 @@ const signMats: THREE.MeshStandardMaterial[] = [];
 export function setStreetLanternsNight(night: boolean) {
   nightU.value = night ? 1 : 0;
   streetLanternMaterial.emissiveIntensity = night ? 1.7 : 0.18;
-  for (const m of signMats) m.emissiveIntensity = night ? 1.1 : 0;
+  // lit from within, but well below the lamp lanterns: brighter and the bloom swells the disc
+  for (const m of signMats) m.emissiveIntensity = night ? 0.55 : 0;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -353,7 +354,7 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
     if (wireN % B.medallionEvery === 0) {
       const ch = medChars[(wireN / B.medallionEvery) % medChars.length];
       const p = at(s, 0.5).add(new THREE.Vector3(0, -0.5, 0));
-      addSign('med' + ch, () => signMaterial(faceTexture(ch, '#f4efe2', '#b3121b', '#b8862a')), 0.35, p, s.ux, s.uz, 0.5);
+      addSign('med' + ch, () => signMaterial(faceTexture(ch, '#f4efe2', '#b3121b', '#b8862a')), 0.27, p, s.ux, s.uz, 0.5);
       glowPoints.push({ x: p.x, z: p.z, h: p.y, color: new THREE.Color(1, 0.85, 0.65), power: 0.35 });
     }
     // now and then a red lantern or two, 5-8 m apart
@@ -362,8 +363,9 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
     const gap = 5 + rnd() * 3;
     for (let k = 0; k < nl && len > gap + 2; k++) {
       const t = nl === 1 ? 0.3 + rnd() * 0.4 : 0.5 + (k - 0.5) * (gap / len);
-      const p = at(s, t).add(new THREE.Vector3(0, -0.44 - HH, 0));
-      lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 3), new THREE.Vector3(0.95, 0.95, 0.95)), c: new THREE.Color(0.75, 0.05, 0.04) });
+      // about 0.36 m across, the common hanging street lantern (it read oversized beside the 0.45 m lamp lanterns)
+      const p = at(s, t).add(new THREE.Vector3(0, -0.4 - HH * 0.75, 0));
+      lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 3), new THREE.Vector3(0.75, 0.75, 0.75)), c: new THREE.Color(0.75, 0.05, 0.04) });
       glowPoints.push({ x: p.x, z: p.z, h: p.y, color: new THREE.Color(1, 0.12, 0.05), power: 0.5 });
     }
   });
