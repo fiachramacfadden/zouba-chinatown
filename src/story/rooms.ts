@@ -139,20 +139,21 @@ function catPoster(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillRect(w * 0.1, h * 0.07, w * 0.8, h * 0.86);
   centred(c);
   c.fillStyle = '#1e3a5f';
-  fitText(c, 'EMPLOYEE OF THE MONTH', w / 2, h * 0.14, w * 0.74, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.07));
+  fitText(c, 'EMPLOYEE', w / 2, h * 0.115, w * 0.74, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.075));
+  fitText(c, 'OF THE MONTH', w / 2, h * 0.185, w * 0.74, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.06));
   // the cat, as a ginger silhouette in a frame
   c.fillStyle = '#e08a3c';
   c.beginPath();
-  c.ellipse(w / 2, h * 0.5, w * 0.2, h * 0.17, 0, 0, Math.PI * 2);
+  c.ellipse(w / 2, h * 0.52, w * 0.2, h * 0.15, 0, 0, Math.PI * 2);
   c.fill();
   c.beginPath();
-  c.arc(w / 2, h * 0.32, w * 0.12, 0, Math.PI * 2);
+  c.arc(w / 2, h * 0.35, w * 0.12, 0, Math.PI * 2);
   c.fill();
   for (const sx of [-1, 1]) {
     c.beginPath();
-    c.moveTo(w / 2 + sx * w * 0.11, h * 0.3);
-    c.lineTo(w / 2 + sx * w * 0.09, h * 0.2);
-    c.lineTo(w / 2 + sx * w * 0.03, h * 0.25);
+    c.moveTo(w / 2 + sx * w * 0.11, h * 0.33);
+    c.lineTo(w / 2 + sx * w * 0.09, h * 0.24);
+    c.lineTo(w / 2 + sx * w * 0.03, h * 0.28);
     c.fill();
   }
   c.fillStyle = '#1f2937';
@@ -252,7 +253,7 @@ export const MEGASWEE: InteriorDef = {
     b.box(M.black, W - 1.6, 0, D - WT - 0.08, 0.02, 2.2, 0.02);
     b.panel(ATLAS, W - 1.6, 2.45, D - WT - 0.02, 0.72, 0.24, Math.PI, R.lift);
     // office humour: the cat is employee of the month (every month), the lift has rules, every chair is choped
-    b.panel(ATLAS, WT + 0.05, 1.55, 7.2, 0.9, 1.26, Math.PI / 2, R.poster);
+    b.panel(ATLAS, WT + 0.05, 1.6, 7.2, 1.1, 1.54, Math.PI / 2, R.poster);
     b.panel(ATLAS, W - 2.65, 1.35, D - WT - 0.02, 0.46, 0.34, Math.PI, R.liftRules);
     DESKS.forEach(([x, z], i) => {
       if (i % 4 === 3) return; // somebody is actually sitting there

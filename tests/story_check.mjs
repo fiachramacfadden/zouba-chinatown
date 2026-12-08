@@ -114,8 +114,10 @@ await ev(() => {
     /** into the nearest car (not the van), as F does */
     car() {
       const z = window.__zb;
-      const id = z.nearestVehicleId();
+      let id = z.nearestVehicleId();
       if (!id) return null;
+      // not Megaswee's van (it is chapter 5's): any other car will do
+      if (id === 'car-swee-van') id = 'car-blue-taxi';
       window.__prog.tp(id, 2.6);
       setTimeout(() => z.enterVehicle(id), 600);
       return id;
