@@ -23,7 +23,7 @@ import { lessonWords } from './learn/lessonFor';
 import { GeminiLiveSession, playMandarinPronunciation } from './services/geminiClient';
 import { ChoiceCard } from './components/ChoiceCard';
 import { gameEvents } from './game/gameEvents';
-import { CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
+import { BADGES, CORE_WORDS, progression, QUIZZES, QuizDef } from './game/progression';
 import { HANZI_COLLECTIBLES, HanziCollection } from './game/collectibles';
 import { TitleScreen } from './components/TitleScreen';
 import { STORY_MISSIONS } from './story/missions';
@@ -1121,6 +1121,13 @@ export default function App() {
         else if (progression.stars > 0) progression.clearStars();
       },
       react: (t, mood, ms) => engineRef.current?.learnReact(t, mood, ms),
+      nearCar: () => {
+        const e = engineRef.current;
+        const id = e?.nearestVehicleId();
+        return e && id && id !== 'car-swee-van' ? e.spotXZ(id) : null;
+      },
+      groundY: (x, z) => engineRef.current?.storyGroundY(x, z) ?? 0,
+      clear: (p, r = 1.2) => engineRef.current?.storyClearPoint(p.x, p.z, r) ?? p,
     });
   }, []);
   startMissionRef.current = (id) => {
@@ -1139,14 +1146,18 @@ export default function App() {
     if (missions.active) missions.quit();
     setUnlocked((u) => ({ ...u, zou: true, pao: true, che: true }));
     e.setLocks({ canWalk: true, canRun: true, canDrive: true });
-    // the basics and the earlier chapters, as if played
-    for (const b of ['zou', 'nihao', 'zaijian', 'jifan', 'diancai', ...STORY_MISSIONS.slice(0, n - 1).map((x) => x.reward.badge)]) progression.awardBadge(b);
-    for (const x of STORY_MISSIONS.slice(0, n - 1)) x.teach.forEach((id) => phrasebook.markSeen(id));
+    // the basics and the earlier chapters, as if played (every chapter's needs, and what each taught)
+    const needs = new Set(['zou', 'nihao', 'zaijian', 'jifan', 'diancai', ...STORY_MISSIONS.slice(0, n).flatMap((x) => x.needs), ...STORY_MISSIONS.slice(0, n - 1).map((x) => x.reward.badge)]);
+    for (const b of needs) if (BADGES[b]) progression.awardBadge(b);
+    for (const id of needs) if (LEX[id]) phrasebook.markSeen(id);
+    for (const x of STORY_MISSIONS.slice(0, n - 1)) [...x.teach, ...(x.uses ?? [])].forEach((id) => phrasebook.markSeen(id));
     if (n > 1) storyState.markNotice();
     const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
     if (p) {
-      const g = localXZToGps(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 1.2), p.z);
-      e.teleportToGps(g.lat, g.lng);
+      // the approach point: in front of the spot, and never inside a person (spawn clearance)
+      const q = e.storyClearPoint(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 1.8), p.z, 1.2);
+      const g = localXZToGps(q.x, q.z);
+      e.teleportToGps(g.lat, g.lng, Math.atan2(p.x - q.x, p.z - q.z));
     }
     setTimeout(() => startMissionRef.current(m.id), 700);
     return m.id;
@@ -1518,23 +1529,50 @@ export default function App() {
         view: () => {
           const v = missions.view;
           if (!v) return null;
-          if (v.kind === 'ask') return { kind: v.kind, mission: v.m.id, ask: v.ask.id, correct: v.ask.correctIndex, accept: v.ask.accept ?? [], tries: v.tries, ok: v.ok, reveal: v.reveal, tests: v.ask.tests, options: v.ask.options.map((o) => o.hanzi) };
-          if (v.kind === 'line') return { kind: v.kind, mission: v.m.id, hz: v.line.hz };
           if (v.kind === 'intro') return { kind: v.kind, mission: v.m.id, words: v.words.map((w) => w.hz) };
           if (v.kind === 'fail') return { kind: v.kind, mission: v.m.id, reason: v.reason };
           if (v.kind === 'notice') return { kind: v.kind, mission: v.m.id };
           return { kind: v.kind, mission: v.m.id, cash: v.s.cash, badge: v.s.badge, words: v.s.words.map((w) => ({ hz: w.e.hz, firstTry: w.firstTry, mastery: w.mastery, dueIn: w.dueIn })) };
         },
-        hud: () => ({ ...missions.hud, active: missions.active?.id ?? null }),
+        /** the in-play layer: subtitle, word card, choice, prompt, keypad, objective */
+        hud: () => {
+          const h = missions.hud;
+          return {
+            objective: h.objective,
+            callout: h.callout,
+            active: missions.active?.id ?? null,
+            sub: h.sub ? { who: h.sub.who, hz: h.sub.hz, en: h.sub.en } : null,
+            card: h.card ? { hz: h.card.e.hz, id: h.card.e.id, at: missions.where(h.card.at) } : null,
+            choice: h.choice ? { id: h.choice.c.id, prompt: h.choice.c.prompt, options: h.choice.c.options.map((o) => o.hz || o.en), right: h.choice.c.options.findIndex((o) => o.right), tries: h.choice.tries, ok: h.choice.ok } : null,
+            prompt: h.prompt ? { key: h.prompt.key, verb: h.prompt.verb, hz: h.prompt.hz, pressed: h.prompt.pressed } : null,
+            keypad: h.keypad ? { typed: h.keypad.typed, len: h.keypad.len } : null,
+          };
+        },
         cont: () => (missions.cont(), 'ok'),
+        skip: () => (missions.skip(), 'ok'),
+        ff: (on = true) => ((missions.ff = on), 'ok'),
         pick: (i: number) => (missions.pick(i), 'ok'),
-        /** pick the right answer (or a wrong one) on the open ask */
+        /** pick the right option (or a wrong one) on the open choice */
         answer: (right = true) => {
-          const v = missions.view;
-          if (!v || v.kind !== 'ask') return 'no ask';
-          const i = right ? v.ask.correctIndex : v.ask.options.findIndex((_, k) => k !== v.ask.correctIndex && !v.ask.accept?.includes(k));
+          const c = missions.hud.choice;
+          if (!c) return 'no choice';
+          const i = c.c.options.findIndex((o) => Boolean(o.right) === right);
           missions.pick(i);
           return 'ok';
+        },
+        press: () => (missions.hud.prompt ? (missions.press(), 'ok') : 'no prompt'),
+        keypad: (code: string) => {
+          for (const d of code) missions.digit(d);
+          return 'ok';
+        },
+        /** spawn clearance: the nearest person to the player (metres) */
+        clearance: () => {
+          const e = engineRef.current;
+          const me = e?.debugPlayer() as { x: number; z: number } | undefined;
+          if (!e || !me) return null;
+          let d = Infinity;
+          for (const q of e.storyPeopleXZ()) d = Math.min(d, Math.hypot(q.x - me.x, q.z - me.z));
+          return d;
         },
         quit: () => (missions.quit(), 'ok'),
         copNear: (on = true) => (missionDbgRef.current.copNear = on),

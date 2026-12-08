@@ -6193,6 +6193,29 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * Spawn clearance: the nearest point to (x, z) with nobody standing within r metres (people, spot NPCs,
+   * walk-ups). Story jumps, mission starts and meeting spots put the player here, never inside a person.
+   * Tries rings of 8 directions out to 4 m; falls back to the point itself.
+   */
+  public storyClearPoint(x: number, z: number, r = 1.2): { x: number; z: number } {
+    const free = (px: number, pz: number) => this.people.every((q) => Math.hypot(q.obj.position.x - px, q.obj.position.z - pz) >= r);
+    if (free(x, z)) return { x, z };
+    for (let ring = 0.6; ring <= 4.01; ring += 0.6)
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const px = x + Math.cos(a) * ring;
+        const pz = z + Math.sin(a) * ring;
+        if (free(px, pz)) return { x: px, z: pz };
+      }
+    return { x, z };
+  }
+
+  /** Tests: where everyone is standing (spawn-clearance assertions). */
+  public storyPeopleXZ() {
+    return this.people.map((q) => ({ x: q.obj.position.x, z: q.obj.position.z, id: q.spot?.spot.id ?? null }));
+  }
+
   /** A parked vehicle spot's mesh (the van gets its stencil). */
   public storySpotMesh(id: string): THREE.Object3D | null {
     return this.spots.find((s) => s.spot.id === id)?.mesh ?? null;

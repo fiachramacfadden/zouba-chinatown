@@ -1,17 +1,8 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Volume2 } from 'lucide-react';
 import type { GameEngine } from '../../game/GameEngine';
-import { GTA_DISPLAY, GTA_FONT, GtaKey, KEY_BLUE, KEY_GREEN, KEY_RED, KEY_YELLOW } from '../GtaTopLeftMenu';
-import { ToneHanzi, TonePinyin } from '../learn/ToneText';
+import { GTA_FONT, KEY_YELLOW } from '../GtaTopLeftMenu';
 import { playMandarinPronunciation } from '../../services/geminiClient';
 import { missions, type Summary, type View } from '../../missions/runner';
-import type { AskDef, Board, Line } from '../../missions/types';
-import { MASTERY_COLOR, phrasebook } from '../../learn/phrasebook';
-import { BADGES } from '../../game/progression';
-import { startRecording, type Recording } from '../../learn/recorder';
-import { gradeSpeech } from '../../learn/speak';
-import { canSpeakTest } from '../../learn/gate';
-import { isTaught } from '../../learn/taught';
 import { learnBus } from '../../learn/bus';
 
 /** Another panel is open that Esc should close first (it must never also quit the mission). */
@@ -21,11 +12,11 @@ const otherPanelOpen = () =>
   Boolean(document.getElementById('head-card') || document.getElementById('badges-panel') || document.querySelector('.cc-card'));
 
 /*
- * Side missions on screen:
- *  - a small yellow diamond over each mission start in the world (grey once done), with its name up close;
- *  - the mission card (top centre, GTA style): intro that teaches the words first, lines, asks
- *    (1-4 / click, or optionally hold T to say the answer), kind fail + retry, and the summary;
- *  - the police loudspeaker callout during the chase.
+ * Missions on screen, GTA-quiet (docs/learn/LEARN_UX.md §3-4):
+ *  - a small diamond over each mission start in the world (grey once done), with its name up close;
+ *  - in play: subtitles bottom-centre while you act, a word card above the person or thing when a new
+ *    item is needed, the one brief choice, a one-key action prompt, a keypad;
+ *  - cards that wait for you: the one-time fiction notice, a one-line briefing, fail and summary.
  */
 
 const CSS = `
@@ -42,7 +33,6 @@ const say = (hz: string, py?: string) => {
   playMandarinPronunciation(hz, py).catch(() => undefined);
 };
 
-const NOTE_COLOR: Record<string, string> = { '2': '#7e57c2', '5': '#2e9e5b', '10': '#d9443b', '50': '#2f6fd1' };
 
 export interface MarkerInfo {
   id: string;
@@ -117,77 +107,206 @@ const Markers: React.FC<{ engine: GameEngine | null; markers: () => MarkerInfo[]
   );
 };
 
-// ---------------------------------------------------------------- card pieces
-const Kicker: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
-  <div className="text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color }}>{children}</div>
+// ---------------------------------------------------------------- the look (LEARN_UX.md §4)
+// One accent, one ink, no borders, no rainbow tones, no kickers. These mirror the tokens workstream (a)
+// lands in src/ui/tokens.ts; swap them for the shared <Subtitle>/<WordCard>/<Choice> once those exist.
+const ACC = '#F2B33D';
+const INK = 'rgba(14,14,16,0.80)';
+const G1 = 'rgba(255,255,255,.78)';
+const G2 = 'rgba(255,255,255,.55)';
+const SHADOW_TEXT = '0 1px 2px rgba(0,0,0,.85), 0 0 14px rgba(0,0,0,.45)';
+const SHADOW_CARD = '0 8px 30px rgba(0,0,0,.35)';
+const UI = "'Plus Jakarta Sans', 'Noto Sans SC', system-ui, sans-serif";
+const HAN = "'Noto Sans SC', 'PingFang SC', sans-serif";
+/** subtitles sit bottom-centre, above the minimap row */
+const SUB_BOTTOM = 112;
+
+/** key legends show the first two times a control is relevant, then go (LEARN_UX §4) */
+function useSeenHint(id: string, active: boolean) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const k = `zb-hint-${id}`;
+    const n = Number(localStorage.getItem(k) || 0);
+    setShow(n < 2);
+    if (n < 2) localStorage.setItem(k, String(n + 1));
+  }, [id, active]);
+  return show;
+}
+
+const Cap: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 text-[11px] font-bold text-black" style={{ background: '#f4f4f5', borderRadius: 5, fontFamily: UI, boxShadow: '0 1px 0 rgba(0,0,0,.4)' }}>{children}</span>
 );
 
-const ListenBtn: React.FC<{ hz: string; py?: string; label?: string }> = ({ hz, py, label }) => (
-  <button onClick={() => say(hz, py)} className="inline-flex items-center gap-1.5 px-2 py-1 text-[11.5px] text-white/85 cursor-pointer hover:bg-white hover:text-black" style={{ border: '1px solid rgba(255,255,255,0.35)', borderRadius: 2 }} title="Listen (L)">
-    <Volume2 className="w-3.5 h-3.5" /> {label ?? 'Listen'}
-  </button>
-);
-
-const LineBlock: React.FC<{ line: Line; big?: boolean }> = ({ line, big }) => (
-  <div className="mt-2">
-    <div className="text-[11px] font-semibold tracking-wide" style={{ color: KEY_BLUE }}>{line.who}</div>
-    <div className="flex items-start gap-3 mt-0.5">
-      <div className="min-w-0">
-        <ToneHanzi hz={line.hz} py={line.py} className="font-semibold leading-tight" style={{ fontSize: big ? 28 : 22 }} />
-        <div className="mt-0.5"><TonePinyin py={line.py} className="text-[13px]" /></div>
-        {line.showEn !== false && <div className="text-[13px] text-white/70 mt-0.5">{line.en}</div>}
-      </div>
-      <div className="ml-auto shrink-0 pt-1"><ListenBtn hz={line.hz} py={line.py} /></div>
-    </div>
-  </div>
-);
-
-const BoardView: React.FC<{ b: Board }> = ({ b }) => {
-  if (b.kind === 'route')
-    return (
-      <div className="mt-3 px-3 py-2.5" style={{ background: '#101820', border: '2px solid #2a3440', borderRadius: 3 }}>
-        <div className="text-[10px] font-bold tracking-[0.16em] text-white/55 uppercase">Bus stop · {b.stop}</div>
-        <div className="mt-2 grid gap-1.5">
-          {b.rows.map((r) => (
-            <div key={r.no} className="flex items-center gap-3">
-              <span className="inline-flex items-center justify-center min-w-[52px] h-[26px] px-2 text-[17px] font-bold text-black" style={{ background: '#fff', borderRadius: 3, fontFamily: GTA_FONT }}>{r.no}</span>
-              <span className="text-[13px] font-semibold tracking-wide text-white/90" style={{ fontFamily: GTA_FONT }}>{r.dest}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  if (b.kind === 'led')
-    return (
-      <div className="mt-3 px-4 py-3 flex items-center gap-5" style={{ background: '#050505', border: '3px solid #1d1d1d', borderRadius: 4, boxShadow: 'inset 0 0 18px rgba(255,150,0,0.12)' }}>
-        <span className="text-[44px] leading-none font-bold tabular-nums" style={{ color: '#ffa31a', fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", textShadow: '0 0 8px rgba(255,150,0,0.7)' }}>{b.no}</span>
-        <span className="text-[17px] font-bold tracking-wider" style={{ color: '#ffa31a', fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", textShadow: '0 0 6px rgba(255,150,0,0.6)' }}>{b.dest}</span>
-      </div>
-    );
-  return null;
+/** hanzi with the taught / tool words underlined in the accent */
+const Marked: React.FC<{ text: string; mark: string[] }> = ({ text, mark }) => {
+  const ms = mark.filter((m) => m && text.includes(m)).sort((x, y) => y.length - x.length);
+  if (!ms.length) return <>{text}</>;
+  const out: React.ReactNode[] = [];
+  let i = 0;
+  let k = 0;
+  while (i < text.length) {
+    const m = ms.find((x) => text.startsWith(x, i));
+    if (m) {
+      out.push(<span key={k++} style={{ textDecoration: 'underline', textDecorationColor: ACC, textDecorationThickness: 3, textUnderlineOffset: 6 }}>{m}</span>);
+      i += m.length;
+    } else {
+      let j = i + 1;
+      while (j < text.length && !ms.some((x) => text.startsWith(x, j))) j++;
+      out.push(text.slice(i, j));
+      i = j;
+    }
+  }
+  return <>{out}</>;
 };
 
-const NoteChip: React.FC<{ en: string }> = ({ en }) => {
-  const n = /\$(\d+)/.exec(en)?.[1] ?? '';
-  const c = NOTE_COLOR[n];
-  if (!c || !/note/.test(en)) return <span className="text-[17px] font-semibold text-white">{en}</span>;
+const hasHan = (t: string) => /\p{Script=Han}/u.test(t);
+
+// ---------------------------------------------------------------- subtitle (bottom-centre, no box)
+const SubtitleView: React.FC<{ raise: number }> = ({ raise }) => {
+  const h = missions.hud;
+  const sub = h.sub ?? (h.callout ? { who: h.callout.who ?? '警察 Police', hz: h.callout.hz, py: h.callout.py, en: h.callout.en, showEn: h.callout.showEn, key: h.callout.key, mark: [] as string[] } : null);
+  const legend = useSeenHint('sub-skip', Boolean(h.sub));
+  if (!sub) return null;
+  const zhFirst = Boolean(sub.hz);
   return (
-    <span className="inline-flex items-center gap-2">
-      <span className="inline-flex items-center justify-center w-[58px] h-[30px] text-[15px] font-bold text-white" style={{ background: `linear-gradient(135deg, ${c}, ${c}cc)`, border: '1.5px solid rgba(255,255,255,0.55)', borderRadius: 3, fontFamily: GTA_FONT }}>${n}</span>
-      <span className="text-[13px] text-white/75">note</span>
-    </span>
+    <div key={sub.key} id="mission-sub" data-hz={sub.hz} className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none ms-card" style={{ bottom: SUB_BOTTOM + raise, fontFamily: UI }}>
+      <div className="max-w-[min(860px,92vw)] text-center" style={{ textShadow: SHADOW_TEXT }}>
+        <div className="text-[13px] font-semibold" style={{ color: ACC, fontFamily: hasHan(sub.who) ? HAN : UI }}>{sub.who}</div>
+        {zhFirst ? (
+          <>
+            <div className="mt-0.5 text-white leading-tight" style={{ fontFamily: HAN, fontSize: 30, fontWeight: 500 }}><Marked text={sub.hz} mark={sub.mark} /></div>
+            {sub.showEn !== false && sub.en && <div className="mt-1 text-[15px]" style={{ color: G1 }}>{sub.en}</div>}
+          </>
+        ) : (
+          <div className="mt-0.5 text-white leading-snug" style={{ fontSize: 20, fontWeight: 600 }}><Marked text={sub.en} mark={sub.mark} /></div>
+        )}
+        {legend && h.sub && <div className="mt-2 text-[11px] flex items-center justify-center gap-1.5" style={{ color: G2 }}><Cap>Enter</Cap> skip · hold to fast-forward</div>}
+      </div>
+    </div>
   );
 };
 
-// ---------------------------------------------------------------- the card
-const Shell: React.FC<{ children: React.ReactNode; id: string; data?: Record<string, string> }> = ({ children, id, data }) => (
-  <div className="fixed inset-x-0 top-0 z-40 flex justify-center pointer-events-none" style={{ paddingTop: 14 }}>
+// ---------------------------------------------------------------- word card (above the person or thing)
+const WordCardView: React.FC<{ engine: GameEngine | null }> = ({ engine }) => {
+  const box = useRef<HTMLDivElement | null>(null);
+  const c = missions.hud.card;
+  useEffect(() => {
+    if (!c) return;
+    let raf = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const el = box.current;
+      if (!el) return;
+      const w = missions.where(c.at);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const bw = el.offsetWidth;
+      const bh = el.offsetHeight;
+      let x = W / 2;
+      let y = H - SUB_BOTTOM - 150;
+      if (w && engine) {
+        const pr = engine.learnProject(w.x, w.y, w.z);
+        if (pr.visible) {
+          x = pr.x;
+          y = pr.y - 14;
+        }
+      }
+      // clamp 24 px from every edge (and clear of the subtitle band)
+      x = Math.max(24 + bw / 2, Math.min(W - 24 - bw / 2, x));
+      y = Math.max(24 + bh, Math.min(H - SUB_BOTTOM - 110, y));
+      el.style.transform = `translate(${x - bw / 2}px, ${y - bh}px)`;
+      el.dataset.anchorXy = `${Math.round(x)},${Math.round(y)}`;
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [c, engine]);
+  if (!c) return null;
+  return (
+    <div ref={box} id="mission-wordcard" data-anchor-id={c.at && 'spot' in c.at ? c.at.spot : 'point'} data-hz={c.e.hz} className="fixed left-0 top-0 z-40 pointer-events-none select-none" style={{ fontFamily: UI, willChange: 'transform' }}>
+      <div className="ms-card px-5 pt-3.5 pb-3 text-center" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD, minWidth: 150 }}>
+        <div className="text-white leading-none" style={{ fontFamily: HAN, fontSize: 46, fontWeight: 700 }}>{c.e.hz}</div>
+        <div className="mt-1.5 text-[15px] font-semibold" style={{ color: ACC }}>{c.e.py}</div>
+        <div className="mt-0.5 text-[15px]" style={{ color: G1 }}>{c.e.en}</div>
+        <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: G2 }}><Cap>L</Cap> Hear it</div>
+      </div>
+      <div className="mx-auto" style={{ width: 0, height: 0, borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: `7px solid ${INK}` }} />
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------- the one choice (above the subtitle)
+const ChoiceView: React.FC = () => {
+  const cv = missions.hud.choice;
+  if (!cv) return null;
+  return (
+    <div id="mission-choice" data-choice={cv.c.id} className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none" style={{ bottom: SUB_BOTTOM + 96, fontFamily: UI }}>
+      <div className="ms-card pointer-events-auto px-4 py-3" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD }}>
+        <div className="text-[13px] text-center" style={{ color: G1 }}>{cv.c.prompt}</div>
+        <div className="mt-2 flex items-stretch justify-center gap-2">
+          {cv.c.options.map((o, i) => {
+            const dim = cv.picked === i && cv.ok === false;
+            const good = cv.ok && cv.picked === i;
+            return (
+              <button key={i} data-opt={i} onClick={() => missions.pick(i)} className="flex items-center gap-2.5 px-3 py-2 cursor-pointer text-left" style={{ background: good ? 'rgba(242,179,61,0.22)' : 'rgba(255,255,255,0.06)', borderRadius: 10, opacity: dim ? 0.4 : 1 }}>
+                <Cap>{i + 1}</Cap>
+                <span>
+                  {o.hz && <span className="block text-white leading-tight" style={{ fontFamily: HAN, fontSize: 24, fontWeight: 600 }}>{o.hz}</span>}
+                  {(!o.hz || dim || good) && <span className="block text-[13px]" style={{ color: o.hz ? G2 : '#fff' }}>{o.en}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {cv.tries >= 2 && !cv.ok && cv.c.hint && <div className="mt-2 text-[12px] text-center" style={{ color: G1 }}>{cv.c.hint}</div>}
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------- one-key action, keypad
+const PromptView: React.FC = () => {
+  const p = missions.hud.prompt;
+  if (!p) return null;
+  const k = p.key === 'KeyT' ? 'T' : 'E';
+  const showHz = !p.recall || p.pressed;
+  return (
+    <div id="mission-prompt" data-key={k} className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none" style={{ bottom: SUB_BOTTOM + 96, fontFamily: UI }}>
+      <div className="ms-card flex items-center gap-2.5 px-3.5 py-2" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD, opacity: p.pressed ? 0.6 : 1 }}>
+        <Cap>{k}</Cap>
+        <span className="text-[15px] text-white font-semibold">{p.verb}</span>
+        {showHz && p.hz ? <span className="text-white" style={{ fontFamily: HAN, fontSize: 24, fontWeight: 600, textDecoration: 'underline', textDecorationColor: ACC, textDecorationThickness: 3, textUnderlineOffset: 6 }}>{p.hz}</span> : <span className="text-[15px]" style={{ color: G1 }}>“{p.en}”</span>}
+      </div>
+    </div>
+  );
+};
+
+const KeypadView: React.FC = () => {
+  const k = missions.hud.keypad;
+  if (!k) return null;
+  return (
+    <div id="mission-keypad" className="fixed inset-x-0 z-40 flex justify-center pointer-events-none select-none" style={{ bottom: SUB_BOTTOM + 96, fontFamily: UI }}>
+      <div className="ms-card px-4 py-3 text-center" style={{ background: INK, borderRadius: 12, boxShadow: SHADOW_CARD }}>
+        <div className="flex gap-1.5 justify-center">
+          {Array.from({ length: k.len }, (_, i) => (
+            <span key={i} className="inline-flex items-center justify-center w-9 h-11 text-[24px] font-bold text-white tabular-nums" style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 8 }}>{k.typed[i] ?? ''}</span>
+          ))}
+        </div>
+        <div className="mt-2 text-[11px] flex items-center justify-center gap-1.5" style={{ color: G2 }}><Cap>0–9</Cap> type the code</div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------- briefing, fail, summary (the only cards that wait for you)
+const BriefShell: React.FC<{ children: React.ReactNode; id: string; data?: Record<string, string> }> = ({ children, id, data }) => (
+  <div className="fixed inset-x-0 z-40 flex justify-center pointer-events-none" style={{ bottom: SUB_BOTTOM - 8 }}>
     <div
       id="mission-card"
       data-view={id}
       {...Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v]))}
-      className="ms-card pointer-events-auto w-[min(580px,94vw)] px-5 py-4 select-none text-white"
-      style={{ background: 'rgba(8,8,8,0.96)', boxShadow: '0 8px 28px rgba(0,0,0,0.55)', borderRadius: 2, fontFamily: GTA_FONT, maxHeight: 'calc(100vh - 28px)', overflowY: 'auto' }}
+      className="ms-card pointer-events-auto max-w-[min(620px,92vw)] px-5 py-4 select-none text-white text-center"
+      style={{ background: INK, boxShadow: SHADOW_CARD, borderRadius: 12, fontFamily: UI }}
       role="dialog"
       aria-label="Mission"
     >
@@ -196,208 +315,69 @@ const Shell: React.FC<{ children: React.ReactNode; id: string; data?: Record<str
   </div>
 );
 
-const Footer: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="mt-3 pt-2.5 flex items-center justify-between gap-3 text-[11.5px] text-white/60" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>{children}</div>;
+const Keys: React.FC<{ left?: React.ReactNode; right: React.ReactNode }> = ({ left, right }) => (
+  <div className="mt-3 flex items-center justify-center gap-4 text-[12px]" style={{ color: G2 }}>
+    {left}
+    {right}
+  </div>
+);
 
 const Intro: React.FC<{ v: Extract<View, { kind: 'intro' }> }> = ({ v }) => {
   const m = v.m;
-  const b = BADGES[m.reward.badge];
+  const n = v.words.length;
+  const nums = ['', 'one thing', '2 things', '3 things'];
   return (
-    <Shell id="intro" data={{ mission: m.id }}>
-      <Kicker color={m.story ? KEY_RED : KEY_YELLOW}>{m.story ? `Story · 红乐 · chapter ${m.story} of 6` : 'Side mission'}{v.replay ? ' · replay' : ''}</Kicker>
-      <div className="mt-1 flex items-baseline gap-3">
-        <ToneHanzi hz={m.cn} py={m.py} className="text-[30px] font-bold leading-none" />
-        <span className="text-[22px] font-bold leading-none" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{m.title}</span>
-      </div>
-      <div className="mt-2 text-[13.5px] text-white/80 leading-snug">{m.blurb}</div>
-      <div className="mt-3 text-[11px] font-semibold tracking-[0.14em] uppercase text-white/50">{v.replay ? 'Words you will use' : 'Learn these first · tap to listen'}</div>
-      <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
-        {v.words.map((e) => (
-          <button key={e.id} onClick={() => say(e.hz, e.py)} className="flex items-baseline gap-2 text-left cursor-pointer group min-w-0" title="Listen">
-            <ToneHanzi hz={e.hz} py={e.py} className="text-[20px] font-semibold shrink-0" />
-            <span className="min-w-0 leading-tight">
-              <TonePinyin py={e.py} className="block text-[11.5px]" />
-              <span className="block text-[11.5px] text-white/65 group-hover:text-white truncate">{e.en}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="mt-3 text-[12px] text-white/75">
-        Reward <span style={{ color: KEY_GREEN }} className="font-bold">${v.replay ? Math.round(m.reward.cash / 2) : m.reward.cash}</span> · <span className="font-cn">面子</span> respect
-        {b && !v.replay && <> · badge <span className="font-cn font-semibold" style={{ color: KEY_YELLOW }}>{b.hanzi}</span> {b.english}</>}
-      </div>
-      <Footer>
-        <span>No timer on the questions. Wrong answers just get a hint. Esc leaves any time.</span>
-        <span className="flex items-center gap-3 whitespace-nowrap">
-          <button className="cursor-pointer hover:text-white" onClick={() => missions.quit()}><GtaKey small>Esc</GtaKey> Not now</button>
-          <button className="cursor-pointer text-white font-semibold" onClick={() => missions.cont()}><GtaKey small>Enter</GtaKey> Start</button>
-        </span>
-      </Footer>
-    </Shell>
-  );
-};
-
-const LineCard: React.FC<{ v: Extract<View, { kind: 'line' }> }> = ({ v }) => (
-  <Shell id="line" data={{ mission: v.m.id }}>
-    <Kicker color={KEY_YELLOW}>{v.m.cn} · {v.m.title}</Kicker>
-    <LineBlock line={v.line} big />
-    <Footer>
-      <span><GtaKey small>L</GtaKey> listen again</span>
-      <button className="cursor-pointer text-white font-semibold" onClick={() => missions.cont()}><GtaKey small>Enter</GtaKey> Continue</button>
-    </Footer>
-  </Shell>
-);
-
-type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean };
-
-const AskCard: React.FC<{ v: Extract<View, { kind: 'ask' }>; rec: Rec }> = ({ v, rec }) => {
-  const a: AskDef = v.ask;
-  const lang = a.optionLang ?? 'hanzi';
-  const right = (i: number) => i === a.correctIndex || Boolean(a.accept?.includes(i));
-  const sayHz = a.options[a.correctIndex]?.hanzi ?? '';
-  return (
-    <Shell id="ask" data={{ mission: v.m.id, ask: a.id, correct: String(a.correctIndex), tries: String(v.tries) }}>
-      <div className="flex items-center justify-between gap-3">
-        <Kicker color={KEY_YELLOW}>{a.title}</Kicker>
-        {v.tries > 0 && !v.ok && <span className="text-[11px] text-white/55">Try {Math.min(v.tries + 1, 3)} of 3 · no penalty</span>}
-      </div>
-      {a.line && <LineBlock line={a.line} />}
-      {a.audio && !a.line && <div className="mt-2"><ListenBtn hz={a.audio} label="Listen again (R)" /></div>}
-      <div className="mt-2.5 text-[17px] font-semibold leading-snug">{a.prompt}</div>
-      {a.board && <BoardView b={a.board} />}
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        {a.options.map((o, i) => {
-          const wrongPick = v.picked === i && v.ok === false;
-          const good = (v.ok && v.picked === i) || (v.reveal && right(i));
-          const bg = good ? 'rgba(34,197,94,0.28)' : wrongPick ? 'rgba(239,68,68,0.28)' : 'rgba(255,255,255,0.06)';
-          return (
-            <button
-              key={i}
-              data-opt={i}
-              onClick={() => missions.pick(i)}
-              className="relative flex items-center gap-3 px-3 py-2.5 text-left cursor-pointer hover:bg-white/10 transition-colors min-w-0"
-              style={{ background: bg, border: '1px solid rgba(255,255,255,0.1)' }}
-            >
-              <span className="inline-flex items-center justify-center w-6 h-6 shrink-0 text-[12px] font-bold text-zinc-900 rounded-[4px]" style={{ background: 'linear-gradient(180deg, #fafafa 0%, #d4d4d8 100%)', boxShadow: '0 2px 0 #71717a' }}>{i + 1}</span>
-              {lang === 'english' ? (
-                <NoteChip en={o.english} />
-              ) : (
-                <span className="min-w-0">
-                  <ToneHanzi hz={o.hanzi} py={o.pinyin} className="block leading-tight font-semibold" style={{ fontSize: o.hanzi.length <= 3 ? 26 : o.hanzi.length <= 6 ? 20 : 16 }} />
-                  {lang === 'both' && <TonePinyin py={o.pinyin} className="block text-[11.5px] mt-0.5" />}
-                  {(wrongPick || good) && <span className="block text-[11px] text-white/70 mt-0.5">{o.english}</span>}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {v.reply && (
-        <div className="mt-3 ms-pop px-3 py-2" style={{ background: 'rgba(255,255,255,0.05)', borderLeft: `3px solid ${v.ok ? KEY_GREEN : KEY_RED}` }}>
-          <div className="text-[11px] font-semibold" style={{ color: KEY_BLUE }}>{v.reply.who}</div>
-          <ToneHanzi hz={v.reply.hz} py={v.reply.py} className="text-[17px] font-semibold" />
-          <div className="text-[12px] text-white/70">{v.reply.en}</div>
+    <BriefShell id="intro" data={{ mission: m.id }}>
+      <div className="text-[12px] font-semibold" style={{ color: ACC }}>{m.story ? <>红乐 · Chapter {m.story}</> : <>{m.cn} · {m.title}</>}</div>
+      <div className="mt-1 text-[22px] font-semibold leading-snug">{m.blurb}</div>
+      {n > 0 && (
+        <div className="mt-1.5 text-[14px]" style={{ color: G1 }}>
+          {v.replay ? 'You’ll use ' : `You’ll pick up ${nums[n] ?? `${n} things`} on the way: `}
+          {v.words.map((w, i) => (
+            <React.Fragment key={w.id}>
+              {i > 0 && (i === n - 1 ? ' and ' : ', ')}
+              <span className="text-white" style={{ fontFamily: HAN, fontWeight: 600 }}>{w.hz}</span>
+            </React.Fragment>
+          ))}
         </div>
       )}
-      {v.ok === false && !v.reveal && <div className="mt-2.5 text-[13px] leading-snug" style={{ color: KEY_YELLOW }}>Hint: {a.hint}</div>}
-      {v.reveal && (
-        <div className="mt-2.5 text-[13px] leading-snug text-white/90">
-          It's <ToneHanzi hz={a.options[a.correctIndex].hanzi} py={a.options[a.correctIndex].pinyin} className="font-semibold" /> <TonePinyin py={a.options[a.correctIndex].pinyin} /> · {a.options[a.correctIndex].english}. It goes into your review list.
-        </div>
-      )}
-      {a.sayable && !v.ok && !v.reveal && rec.phase !== 'idle' && (
-        <div className="mt-2 text-[12.5px]" style={{ color: rec.phase === 'done' && rec.passed ? KEY_GREEN : 'rgba(255,255,255,0.8)' }}>
-          {rec.phase === 'rec' ? '● Listening… let go of T when you are done' : rec.phase === 'grading' ? 'Checking…' : rec.phase === 'nomic' ? 'No microphone here: just pick an answer.' : rec.passed ? 'Said it! +$5' : rec.tip || 'Not quite. Listen and try again, or just pick.'}
-        </div>
-      )}
-      <Footer>
-        <span>
-          {v.reveal ? (
-            <button className="cursor-pointer text-white font-semibold" onClick={() => missions.cont()}><GtaKey small>Enter</GtaKey> Continue</button>
-          ) : (
-            <>Press 1–{a.options.length} or click{a.sayable && canSpeakTest(sayHz, isTaught) ? <> · hold <GtaKey small>T</GtaKey> to say it (optional)</> : null}{a.audio || a.line ? <> · <GtaKey small>R</GtaKey> listen</> : null}</>
-          )}
-        </span>
-        <button className="cursor-pointer hover:text-white" onClick={() => missions.quit()}><GtaKey small>Esc</GtaKey> Leave</button>
-      </Footer>
-    </Shell>
+      <Keys
+        left={<button className="cursor-pointer hover:text-white inline-flex items-center gap-1.5" onClick={() => missions.quit()}><Cap>Esc</Cap> Not now</button>}
+        right={<button className="cursor-pointer text-white font-semibold inline-flex items-center gap-1.5" onClick={() => missions.cont()}><Cap>Enter</Cap> Start</button>}
+      />
+    </BriefShell>
   );
 };
 
 const FailCard: React.FC<{ v: Extract<View, { kind: 'fail' }> }> = ({ v }) => (
-  <Shell id="fail" data={{ mission: v.m.id }}>
-    <Kicker color={KEY_RED}>Mission failed · 没关系 méi guān xi, no worries</Kicker>
-    <div className="mt-1.5 text-[20px] font-bold" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{v.m.cn} · {v.m.title}</div>
-    <div className="mt-1.5 text-[14px] text-white/85">{v.reason}</div>
-    <div className="mt-1 text-[12.5px] text-white/60">Nothing is lost: the words you were shown stay in your phrasebook.</div>
-    <Footer>
-      <button className="cursor-pointer hover:text-white" onClick={() => missions.quit()}><GtaKey small>Esc</GtaKey> Leave it for now</button>
-      <button className="cursor-pointer text-white font-semibold" onClick={() => missions.cont()}><GtaKey small>Enter</GtaKey> Try again</button>
-    </Footer>
-  </Shell>
+  <BriefShell id="fail" data={{ mission: v.m.id }}>
+    <div className="text-[12px] font-semibold" style={{ color: ACC }}>没关系 · no worries</div>
+    <div className="mt-1 text-[18px] font-semibold">{v.reason}</div>
+    <Keys
+      left={<button className="cursor-pointer hover:text-white inline-flex items-center gap-1.5" onClick={() => missions.quit()}><Cap>Esc</Cap> Leave it</button>}
+      right={<button className="cursor-pointer text-white font-semibold inline-flex items-center gap-1.5" onClick={() => missions.cont()}><Cap>Enter</Cap> Try again</button>}
+    />
+  </BriefShell>
 );
-
-const dueText = (ms: number) => (ms < 60 * 60_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : ms < 48 * 3600_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 86400_000)} days`);
 
 const SummaryCard: React.FC<{ v: Extract<View, { kind: 'summary' }> }> = ({ v }) => {
   const s: Summary = v.s;
-  const b = s.badge ? BADGES[s.badge] : null;
   return (
-    <Shell id="summary" data={{ mission: v.m.id }}>
-      <Kicker color={KEY_GREEN}>Mission passed</Kicker>
-      <div className="mt-1 flex items-baseline gap-3">
-        <ToneHanzi hz={v.m.cn} py={v.m.py} className="text-[26px] font-bold leading-none" />
-        <span className="text-[20px] font-bold leading-none" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{v.m.title}</span>
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] font-semibold">
-        <span style={{ color: KEY_GREEN }}>+${s.cash}</span>
-        <span>+<span className="font-cn">面子</span> respect</span>
-        <span className="text-white/80">+{s.xp} XP</span>
-        {b && <span>badge <span className="font-cn" style={{ color: KEY_YELLOW }}>{b.hanzi}</span> <span className="text-white/75 font-normal">{b.english}</span></span>}
-      </div>
-      {s.bonuses.length > 0 && <div className="mt-1 text-[12px] text-white/70">{s.bonuses.map((x) => `${x.label} ${x.cash >= 0 ? '+' : '-'}$${Math.abs(x.cash)}`).join(' · ')}</div>}
-      <div className="mt-3 text-[11px] font-semibold tracking-[0.14em] uppercase text-white/50">Words you used · phrasebook updated</div>
-      <div className="mt-1.5 grid gap-1">
-        {s.words.map((w) => (
-          <div key={w.e.id} className="flex items-baseline gap-2.5 text-[12.5px]">
-            <span className="inline-block w-2 h-2 rounded-full shrink-0 self-center" style={{ background: MASTERY_COLOR[w.mastery] }} title={w.mastery} />
-            <ToneHanzi hz={w.e.hz} py={w.e.py} className="text-[17px] font-semibold shrink-0" />
-            <TonePinyin py={w.e.py} className="shrink-0" />
-            <span className="text-white/65 truncate">{w.e.en}</span>
-            <span className="ml-auto shrink-0 text-[11.5px]" style={{ color: w.firstTry === true ? KEY_GREEN : w.firstTry === false ? KEY_YELLOW : 'rgba(255,255,255,0.5)' }}>
-              {w.firstTry === true ? 'right first time' : w.firstTry === false ? 'needed a hint' : 'heard it'} · review in {dueText(w.dueIn)}
+    <BriefShell id="summary" data={{ mission: v.m.id }}>
+      <div className="text-[12px] font-semibold" style={{ color: ACC }}>{v.m.story ? `红乐 · Chapter ${v.m.story} done` : `${v.m.cn} · done`}</div>
+      <div className="mt-1 text-[20px] font-semibold">+${s.cash}{s.bonuses.length > 0 && <span className="text-[13px] font-normal" style={{ color: G2 }}> · {s.bonuses.map((x) => `${x.label} ${x.cash >= 0 ? '+' : '−'}$${Math.abs(x.cash)}`).join(' · ')}</span>}</div>
+      {s.words.length > 0 && (
+        <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1">
+          {s.words.map((w) => (
+            <span key={w.e.id} className="inline-flex items-baseline gap-1.5">
+              <span className="text-white" style={{ fontFamily: HAN, fontSize: 22, fontWeight: 600 }}>{w.e.hz}</span>
+              <span className="text-[12px]" style={{ color: G2 }}>{w.e.en}</span>
             </span>
-          </div>
-        ))}
-      </div>
-      <Footer>
-        <span><GtaKey small>J</GtaKey> review any time · {phrasebook.dueCount()} due now</span>
-        <button className="cursor-pointer text-white font-semibold" onClick={() => missions.cont()}><GtaKey small>Enter</GtaKey> Done</button>
-      </Footer>
-    </Shell>
-  );
-};
-
-const Callout: React.FC = () => {
-  const c = missions.hud.callout;
-  if (!c) return null;
-  if (c.audioOnly)
-    // heard, not shown: while you drive only a small radio light says someone is talking
-    return (
-      <div key={c.key} id="mission-callout" data-hz={c.hz} data-audio="1" className="fixed z-50 flex items-center gap-2 pointer-events-none select-none ms-pop" style={{ right: 24, top: '30%', background: 'rgba(0,0,0,0.78)', border: `2px solid ${KEY_RED}`, borderRadius: 2, padding: '6px 12px' }}>
-        <Volume2 className="w-4 h-4" style={{ color: KEY_RED }} />
-        <span className="text-[12px] font-bold tracking-[0.14em] text-white/85">{c.who ?? 'RADIO'}</span>
-      </div>
-    );
-  return (
-    <div key={c.key} id="mission-callout" data-hz={c.hz} className="fixed z-50 flex flex-col items-end pointer-events-none select-none ms-pop" style={{ right: 24, top: '30%' }}>
-      <div className="ms-siren px-6 py-2 flex items-baseline gap-3" style={{ background: 'rgba(0,0,0,0.86)', border: '3px solid #ef4444', borderRadius: 2 }}>
-        <span className="text-[11px] font-bold tracking-[0.16em] text-white/60 self-center">{c.who ?? '警察'}</span>
-        <span className="font-cn font-bold text-white leading-none" style={{ fontSize: 60 }}>{c.hz}</span>
-        <span className="text-[22px] font-bold" style={{ color: KEY_YELLOW }}>{c.py}</span>
-        {c.showEn && <span className="text-[16px] text-white/85">{c.en}</span>}
-      </div>
-      {c.note && <div className="mt-1 text-[12px] text-white/85" style={{ textShadow: '0 1px 3px #000' }}>{c.note}</div>}
-    </div>
+          ))}
+        </div>
+      )}
+      <Keys right={<button className="cursor-pointer text-white font-semibold inline-flex items-center gap-1.5" onClick={() => missions.cont()}><Cap>Enter</Cap> Done</button>} />
+    </BriefShell>
   );
 };
 
@@ -416,10 +396,10 @@ const NoticeCard: React.FC<{ v: Extract<View, { kind: 'notice' }> }> = ({ v }) =
     };
   }, [n]);
   return (
-    <div id="story-notice" data-mission={v.m.id} className="fixed inset-0 z-[60] flex items-center justify-center select-none" style={{ background: 'rgba(4,4,4,0.97)', fontFamily: GTA_FONT }} role="dialog" aria-modal="true" aria-label="Fiction notice">
+    <div id="story-notice" data-mission={v.m.id} className="fixed inset-0 z-[60] flex items-center justify-center select-none" style={{ background: 'rgba(4,4,4,0.97)', fontFamily: UI }} role="dialog" aria-modal="true" aria-label="Fiction notice">
       <div className="ms-card w-[min(640px,92vw)] text-white">
-        <Kicker color={KEY_RED}>Before the story · 红乐</Kicker>
-        <div className="mt-3 text-[26px] font-bold leading-tight" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.01em' }}>{n.title}</div>
+        <div className="text-[12px] font-semibold" style={{ color: ACC }}>Before the story · 红乐</div>
+        <div className="mt-3 text-[26px] font-semibold leading-tight">{n.title}</div>
         {n.body.map((p, i) => (
           <p key={i} className="mt-3 text-[14.5px] leading-relaxed text-white/85">{p}</p>
         ))}
@@ -429,14 +409,14 @@ const NoticeCard: React.FC<{ v: Extract<View, { kind: 'notice' }> }> = ({ v }) =
           <div className="mt-1 text-[11px] text-white/40">Shown, not tested.</div>
         </div>
         <div className="mt-6 flex items-center justify-end gap-4 text-[12.5px]">
-          <button className="cursor-pointer text-white/60 hover:text-white" onClick={() => missions.quit()}><GtaKey small>Esc</GtaKey> Not now</button>
+          <button className="cursor-pointer text-white/60 hover:text-white inline-flex items-center gap-1.5" onClick={() => missions.quit()}><Cap>Esc</Cap> Not now</button>
           <button
             className="cursor-pointer font-semibold"
             style={{ color: ready ? '#fff' : 'rgba(255,255,255,0.35)' }}
             disabled={!ready}
             onClick={() => missions.cont()}
           >
-            <GtaKey small>Enter</GtaKey> {ready ? 'I understand · continue' : 'Please read…'}
+            <span className="inline-flex items-center gap-1.5"><Cap>Enter</Cap> {ready ? 'I understand · continue' : 'Please read…'}</span>
           </button>
         </div>
       </div>
@@ -453,82 +433,60 @@ export const MissionLayer: React.FC<{
 }> = ({ engine, markers, player, hideMarkers }) => {
   useRunner();
   const v = missions.view;
-  const [rec, setRec] = useState<Rec>({ phase: 'idle' });
-  const recRef = useRef<Recording | null>(null);
-  const askKey = v?.kind === 'ask' ? v.ask : null;
-  useEffect(() => setRec({ phase: 'idle' }), [askKey]);
 
-  // Keys while the card is open (capture phase: nothing else sees them).
-  const stateRef = useRef({ v, rec });
-  stateRef.current = { v, rec };
+  // Keys (capture phase). Cards that wait (notice, briefing, fail, summary) take Enter/Esc. In play:
+  // Enter skips a subtitle (held: fast-forward), 1-3 pick the choice, T/E the one-key action, digits
+  // the keypad, L hears the word card or line (audio only ever on the player's own key press).
+  const stateRef = useRef({ v });
+  stateRef.current = { v };
   useEffect(() => {
-    const beginSay = async () => {
-      const cur = stateRef.current.v;
-      if (!cur || cur.kind !== 'ask' || !cur.ask.sayable || cur.ok || cur.reveal || recRef.current) return;
-      const hz = cur.ask.options[cur.ask.correctIndex].hanzi;
-      if (!canSpeakTest(hz, isTaught)) return;
-      try {
-        setRec({ phase: 'rec' });
-        recRef.current = await startRecording(undefined, 6000);
-      } catch {
-        recRef.current = null;
-        setRec({ phase: 'nomic' });
-      }
-    };
-    const endSay = async () => {
-      const r = recRef.current;
-      recRef.current = null;
-      const cur = stateRef.current.v;
-      if (!r || !cur || cur.kind !== 'ask') return;
-      setRec({ phase: 'grading' });
-      const blob = await r.stop();
-      if (!blob) return setRec({ phase: 'done', passed: false, tip: "Didn't catch that. Hold T, speak, then let go." });
-      const o = cur.ask.options[cur.ask.correctIndex];
-      const res = await gradeSpeech(blob, o.hanzi, o.pinyin, o.english);
-      setRec({ phase: 'done', passed: res.passed, tip: res.tip });
-      if (res.passed) missions.saidRight();
-    };
     const down = (e: KeyboardEvent) => {
       const cur = stateRef.current.v;
       if (e.metaKey || e.ctrlKey) return;
       const t = e.target as HTMLElement | null;
-      if (!cur) {
-        // Out in the world mid-mission: Esc leaves it (kindly); the next Esc is the game's again.
-        // Not when Esc is closing something else (a word card, review, lesson, quiz, controls, badges).
-        if (e.code === 'Escape' && !e.repeat && missions.active && !otherPanelOpen() && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) {
-          missions.quit();
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        return;
-      }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-      let used = true;
-      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].indexOf(e.code);
-      if (cur.kind === 'ask' && n >= 0 && !cur.reveal) {
-        if (n % 4 < cur.ask.options.length) missions.pick(n % 4);
-      } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && cur.kind !== 'ask')) {
-        if (!e.repeat && !(cur.kind === 'notice' && performance.now() - noticeAt < NOTICE_MIN_MS)) missions.cont();
-      } else if (e.code === 'Escape') missions.quit();
-      else if ((e.code === 'KeyR' || e.code === 'KeyL') && !e.repeat) {
-        if (cur.kind === 'line') say(cur.line.hz, cur.line.py);
-        else if (cur.kind === 'ask') {
-          if (cur.ask.audio) say(cur.ask.audio);
-          else if (cur.ask.line) say(cur.ask.line.hz, cur.ask.line.py);
+      const h = missions.hud;
+      let used = false;
+      if (cur) {
+        used = true;
+        if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+          if (!e.repeat && !(cur.kind === 'notice' && performance.now() - noticeAt < NOTICE_MIN_MS)) missions.cont();
+        } else if (e.code === 'Escape') missions.quit();
+        else used = !['Tab'].includes(e.code);
+      } else if (missions.active) {
+        const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].indexOf(e.code);
+        const np = ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7', 'Numpad8', 'Numpad9', 'Numpad0'].indexOf(e.code);
+        const d = n >= 0 ? n : np;
+        if (h.keypad && d >= 0) {
+          if (!e.repeat) missions.digit(String((d + 1) % 10));
+          used = true;
+        } else if (h.choice && d >= 0 && d < h.choice.c.options.length) {
+          if (!e.repeat) missions.pick(d);
+          used = true;
+        } else if (h.prompt && e.code === h.prompt.key) {
+          if (!e.repeat) missions.press();
+          used = true;
+        } else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && (h.sub || h.card)) {
+          if (e.repeat) missions.ff = true;
+          else missions.skip();
+          used = true;
+        } else if (e.code === 'KeyL' && !e.repeat && (h.card || h.sub)) {
+          if (h.card) say(h.card.e.hz, h.card.e.py);
+          else if (h.sub?.hz) say(h.sub.hz, h.sub.py);
+          used = true;
+        } else if (e.code === 'Escape' && !e.repeat && !otherPanelOpen()) {
+          // Out in the world mid-mission: Esc leaves it (kindly); not when Esc is closing something else.
+          missions.quit();
+          used = true;
         }
-      } else if (e.code === 'KeyT') {
-        if (!e.repeat) beginSay();
-      } else used = !['Tab'].includes(e.code);
+      }
       if (used) {
         e.preventDefault();
         e.stopPropagation();
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (e.code === 'KeyT' && recRef.current) {
-        e.stopPropagation();
-        endSay();
-      }
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') missions.ff = false;
     };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
@@ -538,15 +496,19 @@ export const MissionLayer: React.FC<{
     };
   }, []);
 
+  const h = missions.hud;
+  const raise = 0;
   return (
     <>
       <style>{CSS}</style>
       <Markers engine={engine} markers={markers} player={player} hidden={hideMarkers || Boolean(v)} />
-      <Callout />
+      {!v && <SubtitleView raise={raise} />}
+      {!v && <WordCardView engine={engine} />}
+      {!v && h.choice && <ChoiceView />}
+      {!v && !h.choice && h.prompt && <PromptView />}
+      {!v && !h.choice && h.keypad && <KeypadView />}
       {v?.kind === 'notice' && <NoticeCard v={v} />}
       {v?.kind === 'intro' && <Intro v={v} />}
-      {v?.kind === 'line' && <LineCard v={v} />}
-      {v?.kind === 'ask' && <AskCard v={v} rec={rec} />}
       {v?.kind === 'fail' && <FailCard v={v} />}
       {v?.kind === 'summary' && <SummaryCard v={v} />}
     </>
