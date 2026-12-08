@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
 
 // Shared facade materials for the shophouse and plain-building layers:
 //  - world-space weathered lime plaster (Poly Haven painted_plaster_wall, CC0) with normal + roughness maps,
@@ -315,26 +316,10 @@ const BACK: Record<string, string> = {
   shutter: '#555', timber: '#3a2a1a',
 };
 
-// Hawker / kopitiam menu content: everyday dishes and drinks with typical prices (no business names)
-const DISHES: [string, string, string, string][] = [
-  // [Chinese, English, price, plate colour]
-  ['鸡饭', 'CHICKEN RICE', '4.50', '#e9d6a8'],
-  ['叉烧饭', 'CHAR SIEW RICE', '5.00', '#b5432c'],
-  ['炒粿条', 'CHAR KWAY TEOW', '5.50', '#7a4a26'],
-  ['云吞面', 'WANTON MEE', '5.00', '#c99a4a'],
-  ['鱼片汤', 'FISH SOUP', '6.00', '#e8e2cf'],
-  ['叻沙', 'LAKSA', '5.50', '#d9822b'],
-  ['炒饭', 'FRIED RICE', '5.00', '#d8b25a'],
-  ['虾面', 'PRAWN NOODLE', '6.00', '#b8532f'],
-];
-const DRINKS: [string, string, string, string][] = [
-  ['咖啡', 'KOPI', '1.60', '#6b4426'],
-  ['咖啡乌', 'KOPI O', '1.40', '#3a2414'],
-  ['茶', 'TEH', '1.60', '#b07a4a'],
-  ['美禄', 'MILO', '2.20', '#5a3a22'],
-  ['薏米水', 'BARLEY', '1.80', '#e6dcc0'],
-  ['酸柑水', 'LIME JUICE', '2.00', '#b9cf6a'],
-];
+// Hawker / kopitiam menu content: everyday dishes and drinks with typical prices (no business names).
+// Shared with ordering (src/food/boards.ts): what the lightbox shows is what you can order.
+const DISHES = KOPITIAM_DISHES;
+const DRINKS = KOPITIAM_DRINKS;
 const CN_FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif';
 
 /** Back-lit menu panel above a stall: dish photos (plate + food), Chinese and English names, prices. */

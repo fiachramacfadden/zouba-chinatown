@@ -715,56 +715,29 @@ function policeSide(ctx: Ctx, pass: Pass, at: (z: number) => number, fdF: number
   // POLICE across the front door
   ctx.fillStyle = SPF_NAVY;
   text(ctx, 'POLICE', at((fdF + fdR) / 2 - 0.02), 0.5, 0.2, "800 $ 'Verdana', 'Arial', sans-serif", { align: 'center', maxW: Math.abs(fdF - fdR) - 0.2 });
-  // Police crest on the rear door: laurel wreath, red shield with crescent and stars, ribbon
-  const cz = at((fdR + divider) / 2 - 0.02), cy = 0.7, R = 0.11;
-  ctx.strokeStyle = '#8f98a6';
-  ctx.fillStyle = '#8f98a6';
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < 7; i++) {
-      const ang = -Math.PI / 2 + sx * (0.5 + i * 0.32);
-      const lx = cz + Math.cos(ang) * R, ly = cy + Math.sin(ang) * R * 1.05;
-      ctx.beginPath();
-      ctx.ellipse(lx, ly, 0.022, 0.009, ang + sx * 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  // shield
+  // Rear door: a plain stylised badge (navy shield, silver edge and star) - deliberately not the SPF crest
+  const cz = at((fdR + divider) / 2 - 0.02), cy = 0.7;
   ctx.beginPath();
-  ctx.moveTo(cz - 0.05, cy + 0.06);
-  ctx.lineTo(cz + 0.05, cy + 0.06);
-  ctx.lineTo(cz + 0.05, cy - 0.01);
-  ctx.quadraticCurveTo(cz + 0.045, cy - 0.05, cz, cy - 0.07);
-  ctx.quadraticCurveTo(cz - 0.045, cy - 0.05, cz - 0.05, cy - 0.01);
+  ctx.moveTo(cz - 0.06, cy + 0.075);
+  ctx.lineTo(cz + 0.06, cy + 0.075);
+  ctx.lineTo(cz + 0.06, cy - 0.005);
+  ctx.quadraticCurveTo(cz + 0.055, cy - 0.06, cz, cy - 0.085);
+  ctx.quadraticCurveTo(cz - 0.055, cy - 0.06, cz - 0.06, cy - 0.005);
   ctx.closePath();
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.strokeStyle = SPF_NAVY;
-  ctx.lineWidth = 0.006;
-  ctx.stroke();
-  ctx.fillStyle = '#e0242c';
-  ctx.fillRect(cz - 0.044, cy + 0.006, 0.088, 0.048);
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cz - 0.012, cy + 0.03, 0.017, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e0242c';
-  ctx.beginPath();
-  ctx.arc(cz - 0.006, cy + 0.031, 0.015, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 5; i++) {
-    const ang = Math.PI / 2 + (i / 5) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.arc(cz + 0.017 + Math.cos(ang) * 0.011, cy + 0.03 + Math.sin(ang) * 0.011, 0.0035, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // crown-like top and ribbon
   ctx.fillStyle = SPF_NAVY;
-  ctx.beginPath();
-  ctx.ellipse(cz, cy - 0.09, 0.075, 0.018, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  text(ctx, 'POLIS', cz, cy - 0.097, 0.018, "700 $ 'Arial', sans-serif", { align: 'center' });
+  ctx.strokeStyle = '#aab2bd';
+  ctx.lineWidth = 0.008;
+  ctx.stroke();
+  ctx.fillStyle = '#e6e9ed';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const ang = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+    const r = i % 2 ? 0.014 : 0.034;
+    ctx.lineTo(cz + Math.cos(ang) * r, cy + 0.01 - Math.sin(ang) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
 }
 
 /**
@@ -2153,4 +2126,10 @@ export function lodShadowBody(geo: THREE.BufferGeometry, mat: THREE.Material) {
   });
   m.renderOrder = -1;
   return m;
+}
+
+/** Side-glass outline for the door splitter (vehicles/doorRig.ts): window front at the belt, windscreen top. */
+export function doorGlazing(style: ModelStyle) {
+  const G = GLAZING[style];
+  return { dloFront: G.dloFront, screenTop: G.screenTop, bPillar: G.bPillar, fdF: G.fdF };
 }

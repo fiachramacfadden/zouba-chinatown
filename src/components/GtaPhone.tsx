@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { PhrasebookApp } from './learn/PhrasebookApp';
+import { TeacherApp } from './lessons/TeacherApp';
 import { learnBus } from '../learn/bus';
+import { RadioSettings } from './RadioLayer';
 import {
   BookOpen,
   ChevronLeft,
   Compass,
   Eye,
+  GraduationCap,
   Lock,
   Mic,
   Moon,
@@ -43,7 +46,7 @@ interface GtaPhoneProps {
   onPracticeWord: (vocabId: string) => void;
 }
 
-type PhoneApp = 'home' | 'call' | 'streetview' | 'passport' | 'gps' | 'settings';
+type PhoneApp = 'home' | 'call' | 'streetview' | 'passport' | 'gps' | 'settings' | 'teacher';
 
 /**
  * Pure Rockstar GTA In-Game Smartphone — ZERO typing boxes!
@@ -120,6 +123,8 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                     ? 'Street View 360'
                     : app === 'passport'
                       ? '词典 Words'
+                      : app === 'teacher'
+                        ? '老师 Teacher'
                       : app === 'gps'
                         ? 'Chinatown GPS'
                         : 'Settings'}
@@ -160,6 +165,12 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
               {/* Clean 5-app grid — ZERO typing apps! */}
               <div className="grid grid-cols-3 gap-3 my-auto">
                 {[
+                  {
+                    id: 'teacher' as PhoneApp,
+                    label: '老师 Teacher',
+                    icon: GraduationCap,
+                    bg: 'from-emerald-600 to-teal-900',
+                  },
                   {
                     id: 'call' as PhoneApp,
                     label: liveStatus === 'live' ? 'LIVE ON' : 'Live Call',
@@ -234,6 +245,9 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
               </div>
             </div>
           )}
+
+          {/* 黄老师: lessons, the walking tour, errands, the course map (src/lessons) */}
+          {app === 'teacher' && <TeacherApp onClose={onClose} />}
 
           {/* LIVE VOICE CALL */}
           {app === 'call' && (
@@ -390,6 +404,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                   {cameraMode === 'third-person' ? 'Street' : 'Aerial'}
                 </span>
               </button>
+              <RadioSettings />
             </div>
           )}
 

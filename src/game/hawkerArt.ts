@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DRINK_BOARDS, drinkBoardOf, type DrinkBoard } from '../food/boards';
 
 // Procedural canvas art for the hawker centre: top-down food "photos", stall lightbox
 // signs and menu boards. Everything is painted with the 2D canvas API so the hall
@@ -1010,6 +1011,8 @@ export interface StallDef {
   dishes: [DishKind, string, string][]; // kind, label, price
   props: PropKind;
   halal?: boolean;
+  /** which printed price list a drinks stall shows (default: kopi if sub is 'kopi', else juice) */
+  board?: DrinkBoard;
 }
 
 const fontCn = (f: StallDef['font']) => (f === 'kai' ? KAI_FONT : f === 'song' ? SONG_FONT : CN_FONT);
@@ -1299,9 +1302,8 @@ export function paintMenuBoard(def: StallDef, seed: number): THREE.CanvasTexture
       g.font = `bold 18px "Avenir Next", Arial, sans-serif`;
       g.textAlign = 'center';
       g.fillText(def.cn ? `${def.cn}  ·  PRICE LIST` : 'PRICE LIST', W / 2, 22);
-      const list = def.sub === 'kopi'
-        ? [['Kopi', '1.40'], ['Kopi O', '1.20'], ['Kopi C', '1.60'], ['Kopi Peng', '1.80'], ['Teh', '1.40'], ['Teh O', '1.20'], ['Teh Tarik', '1.70'], ['Milo', '1.80'], ['Barley', '1.50'], ['Bandung', '1.80'], ['Lime Juice', '1.80'], ['Yuan Yang', '1.60']]
-        : [['Sugarcane', '2.00'], ['+ Lemon', '2.30'], ['Coconut', '3.50'], ['Lime Juice', '1.80'], ['Bandung', '1.80'], ['Chrysanthemum', '1.50'], ['Soya Bean', '1.50'], ['Can Drink', '1.60'], ['Mineral Water', '1.20'], ['Watermelon', '3.00'], ['Orange', '3.00'], ['Carrot', '3.00']];
+      // The same lists are the menus you order from (src/food/boards.ts).
+      const list = DRINK_BOARDS[drinkBoardOf(def)].map(([label, price]) => [label, price]);
       g.textAlign = 'left';
       for (let i = 0; i < list.length; i++) {
         const col = Math.floor(i / 4);

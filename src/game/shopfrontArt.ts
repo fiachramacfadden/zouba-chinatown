@@ -2359,14 +2359,57 @@ export function buildInteriorMidAtlas(): THREE.Texture {
 
 // ------------------------------------------------------------------ sloped fabric awnings (Street View colour + printed name)
 
-interface AwningQ { ax: number; az: number; bx: number; bz: number; ox: number; oz: number; y: number; depth: number; drop: number; color: string; text?: string; font?: string; fg?: string }
+interface AwningQ {
+  ax: number; az: number; bx: number; bz: number; ox: number; oz: number; y: number; depth: number; drop: number; color: string; text?: string; font?: string; fg?: string;
+  /** roll-down sun blind hung at the column line instead of a sloped fabric awning: split bamboo chick or PVC */
+  blind?: 'bamboo' | 'pvc';
+}
 const AWNINGS: AwningQ[] = [];
 /** Queue a fabric awning along the top edge a->b (outward normal o), mounted at height y, projecting `depth` metres. */
 export function queueAwning(q: AwningQ) {
   AWNINGS.push(q);
 }
 
+/** Roll-down blind: horizontal split-bamboo slats tied with cords, or a ribbed translucent PVC sheet. */
+function paintBlind(ctx: CanvasRenderingContext2D, X: number, Y: number, q: AwningQ, seed: number) {
+  const W = 512, H = 255;
+  const base = new THREE.Color(q.color);
+  ctx.fillStyle = q.color;
+  ctx.fillRect(X, Y, W, H);
+  if (q.blind === 'bamboo') {
+    for (let y = 0; y < H; y += 4) {
+      const k = 0.82 + hashN(seed + y * 1.7) * 0.3;
+      ctx.fillStyle = `#${base.clone().multiplyScalar(k).getHexString()}`;
+      ctx.fillRect(X, Y + y, W, 3);
+      ctx.fillStyle = 'rgba(30,20,10,0.35)';
+      ctx.fillRect(X, Y + y + 3, W, 1);
+    }
+    // tie cords
+    ctx.fillStyle = 'rgba(60,40,24,0.7)';
+    for (const fx of [0.12, 0.37, 0.63, 0.88]) ctx.fillRect(X + fx * W, Y, 3, H);
+  } else {
+    for (let x = 0; x < W; x += 32) {
+      const g = ctx.createLinearGradient(X + x, 0, X + x + 32, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0.12)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.10)');
+      g.addColorStop(1, 'rgba(0,0,0,0.12)');
+      ctx.fillStyle = g;
+      ctx.fillRect(X + x, Y, 32, H);
+    }
+  }
+  // weighted bottom rail
+  ctx.fillStyle = 'rgba(20,20,20,0.75)';
+  ctx.fillRect(X, Y + H - 14, W, 14);
+  grime(ctx, X, Y, W, H, seed, 0.3);
+}
+
+function hashN(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 function paintAwning(ctx: CanvasRenderingContext2D, X: number, Y: number, q: AwningQ, seed: number) {
+  if (q.blind) return paintBlind(ctx, X, Y, q, seed);
   const W = 512, SL = 168, VL = 88;
   const base = new THREE.Color(q.color);
   // slope: cloth with soft folds along its fall line and light seams
@@ -2417,7 +2460,7 @@ export function buildAwningMesh(): THREE.Mesh | null {
     const u0 = (i % cols) / cols, u1 = (i % cols + 1) / cols;
     const rowTop = 1 - Math.floor(i / cols) / rows, rowH = 1 / rows;
     const vSlopeTop = rowTop, vSlopeBot = rowTop - rowH * (168 / 256), vValBot = rowTop - rowH * (255 / 256);
-    const VAL = 0.32;
+    const VAL = q.blind ? 0.02 : 0.32;
     const A = [q.ax, q.y, q.az], B = [q.bx, q.y, q.bz];
     const A2 = [q.ax + q.ox * q.depth, q.y - q.drop, q.az + q.oz * q.depth], B2 = [q.bx + q.ox * q.depth, q.y - q.drop, q.bz + q.oz * q.depth];
     const A3 = [A2[0], A2[1] - VAL, A2[2]], B3 = [B2[0], B2[1] - VAL, B2[2]];

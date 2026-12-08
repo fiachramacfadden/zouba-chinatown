@@ -84,6 +84,16 @@ export class CameraRig {
     this.trauma = Math.min(1, this.trauma + a);
   }
 
+  /** A crash jolt: the camera is thrown along (x, y, z) (m/s) and springs back, like the body it rides on. */
+  kick(x: number, y: number, z: number) {
+    this.kv.x += x;
+    this.kv.y += y;
+    this.kv.z += z;
+  }
+  private kp = new THREE.Vector3();
+  private kv = new THREE.Vector3();
+  private sh = { ox: 0, oy: 0, oz: 0, roll: 0 };
+
   /** V: next view. Returns 'top' when the engine's top-down map view should take over. */
   cycle(driving: boolean): 'chase' | 'top' {
     this.snapNext = true;
@@ -163,11 +173,27 @@ export class CameraRig {
     const tr = this.trauma * this.trauma;
     const hi = 0.012 * speedFrac * speedFrac; // fine high-speed buzz
     const t = this.t;
-    const ox = noise(t * 24, 1) * tr * 0.32 + Math.sin(t * 57) * hi;
-    const oy = noise(t * 26, 7) * tr * 0.24 + Math.sin(t * 71 + 1) * hi;
-    const oz = noise(t * 22, 3) * tr * 0.32;
-    const roll = noise(t * 18, 5) * tr * 0.05;
-    return { ox, oy, oz, roll };
+    // jolt spring (about 4 Hz, a little under-damped)
+    const kp = this.kp, kv = this.kv;
+    if (kv.x || kv.y || kv.z || kp.x || kp.y || kp.z) {
+      const w = 26, z2 = 2 * 0.45 * w;
+      kv.x += (-w * w * kp.x - z2 * kv.x) * dt;
+      kv.y += (-w * w * kp.y - z2 * kv.y) * dt;
+      kv.z += (-w * w * kp.z - z2 * kv.z) * dt;
+      kp.x += kv.x * dt;
+      kp.y += kv.y * dt;
+      kp.z += kv.z * dt;
+      if (Math.abs(kp.x) + Math.abs(kp.y) + Math.abs(kp.z) + Math.abs(kv.x) + Math.abs(kv.y) + Math.abs(kv.z) < 1e-4) {
+        kp.set(0, 0, 0);
+        kv.set(0, 0, 0);
+      }
+    }
+    const o = this.sh;
+    o.ox = noise(t * 24, 1) * tr * 0.32 + Math.sin(t * 57) * hi + kp.x;
+    o.oy = noise(t * 26, 7) * tr * 0.24 + Math.sin(t * 71 + 1) * hi + kp.y;
+    o.oz = noise(t * 22, 3) * tr * 0.32 + kp.z;
+    o.roll = noise(t * 18, 5) * tr * 0.05;
+    return o;
   }
 
   private applyFov(target: number, dt: number) {
@@ -178,7 +204,43 @@ export class CameraRig {
     }
   }
 
+  /**
+   * Ease from wherever the camera is now into what the rig computes over the next `ms` (getting into or
+   * out of a vehicle, stepping off a bus): the rig's state snaps, the view glides.
+   */
+  beginBlend(ms = 900) {
+    const cam = this.camera;
+    this.blend = { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, t0: performance.now(), ms };
+  }
+
+  private blend: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number; t0: number; ms: number } | null = null;
+
+  private finishBlend() {
+    const b = this.blend;
+    if (!b) return;
+    const k = (performance.now() - b.t0) / b.ms;
+    if (k >= 1) {
+      this.blend = null;
+      return;
+    }
+    const e = k * k * (3 - 2 * k);
+    const cam = this.camera;
+    cam.position.lerpVectors(b.pos, cam.position, e);
+    cam.quaternion.slerpQuaternions(b.quat, cam.quaternion, e);
+    const fov = b.fov + (cam.fov - b.fov) * e;
+    if (Math.abs(fov - cam.fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
   driving(v: RigVehicle, c: RigCommon) {
+    if (!this.wasDriving && !c.snap) this.beginBlend(1100);
+    this.drivingInner(v, c);
+    this.finishBlend();
+  }
+
+  private drivingInner(v: RigVehicle, c: RigCommon) {
     const dt = c.dt;
     const cam = this.camera;
     const snap = c.snap || this.snapNext || !this.wasDriving;
@@ -315,6 +377,12 @@ export class CameraRig {
   }
 
   onFoot(p: RigFoot, c: RigCommon) {
+    if (this.wasDriving && !c.snap) this.beginBlend(900);
+    this.onFootInner(p, c);
+    this.finishBlend();
+  }
+
+  private onFootInner(p: RigFoot, c: RigCommon) {
     const dt = c.dt;
     const cam = this.camera;
     const snap = c.snap || this.snapNext || this.wasDriving;

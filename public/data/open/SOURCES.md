@@ -80,6 +80,16 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 | `osm_lines.json` | 828 | 433 | OpenStreetMap via Overpass API (https://overpass-api.de/api/interpreter), bbox S1.2755 W103.8395 N1.2875 E103.8500: trees, street furniture, crossings, signals, barriers, amenities, footways, landuse/leisure | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
 | `osm_areas.json` | 106 | 57 | OpenStreetMap via Overpass API (https://overpass-api.de/api/interpreter), bbox S1.2755 W103.8395 N1.2875 E103.8500: trees, street furniture, crossings, signals, barriers, amenities, footways, landuse/leisure | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
 
+## Walk-in interiors (src/interiors)
+
+| What | Files | Source | Licence |
+|---|---|---|---|
+| Marble, light wood, dark wood, wood floor and white tile PBR textures (diffuse 1024 px; normal and roughness 512 px) | `public/textures/interior/{marble,wood,wood_dark,woodfloor,tiles}_{diff,nor,rough}.jpg` | ambientCG https://ambientcg.com: Marble012, Wood066, Wood051, WoodFloor051, Tiles107 (downloaded 2026-12-07, resized) | CC0 1.0 |
+| Which businesses have walk-in rooms, their addresses and status | `src/interiors/places/*.ts` (`placeId` fields) | Google Places API (New), checked 2026-12-07: Ya Kun Kaya Toast (Maxwell) 297 South Bridge Rd, Tong Ah Eating House 35 Keong Saik Rd, Lim Chee Guan 203 New Bridge Rd, Thye Shan Medical Hall 201 New Bridge Rd, Giftmaster 70 Pagoda St, 7-Eleven 50 Club St | Only place ids are stored (Google Maps Platform terms). No Google photos are stored or shipped. |
+| Room layouts, colours, fittings and sign wording | `src/interiors/places/*.ts` | Studied from public photos of each outlet (Google Places photos, press and blog photos); everything is modelled and painted in code. Menu and price-card text is retyped from those photos (Ya Kun's set and drinks menu, Tong Ah's wall menu, Lim Chee Guan's 2018 price cards). Wall posters and prints are original drawings. | Facts and prices only; no images copied |
+| Shop merchandise (packaging atlas and product shapes) | `src/interiors/goods.ts` | Painted in code at run time: invented brand names, labels, barcodes and price stickers; no real trademarks, logos or photos | Original work |
+| Menu prices | `src/interiors/menus.ts` | The same menus; Lim Chee Guan current price per 500 g from Business Times / Eatbook reporting (2025-2026); medical hall and 7-Eleven prices are typical, not surveyed | Facts |
+
 ## Searched but empty in this area
 
 - data.gov.sg LTA Bicycle Rack (d_937424cca6d1617288a82a7aeb89f76d): no racks inside the window.
@@ -96,3 +106,65 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 - **data.gov.sg** downloads come from `https://api-open.data.gov.sg/v1/public/api/datasets/{id}/initiate-download` then `/poll-download`, with no key.
 - **OpenStreetMap** data was fetched with the Overpass API on 2026-12-06 and is licensed under ODbL 1.0. Any derived database must stay under ODbL.
 - **Shopfront names (`src/game/shopfrontData.ts`, `public/data/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). Only Google `placeId` values are stored, as the Places terms allow; names are the text shown on the real signboards. Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
+
+## Hawker menus and prices (src/game/maxwellStalls.ts, src/food)
+
+Not a data layer: the dishes and prices on the stall boards in Maxwell Food Centre, which are also what you can order (`src/food/stalls.ts` reads the same roster the boards are painted from). Facts only (names, dishes, typical prices); no text or images copied.
+
+| Stall | What was checked | Source | Licence / use |
+|---|---|---|---|
+| Tian Tian Hainanese Chicken Rice (#01-10) | chicken rice about $5-6 a plate | Time Out Singapore, https://www.timeout.com/singapore/restaurants/tian-tian-hainanese-chicken-rice ; Michelin Guide, https://guide.michelin.com/sg/en/singapore-region/singapore/restaurant/tian-tian-hainanese-chicken-rice | facts from editorial reviews (not copyrightable); no text reused |
+| Zhen Zhen Porridge (#01-54) | fish / century egg / chicken porridge $3-5 by bowl size; youtiao on the side | Seth Lui, https://sethlui.com/zhen-zhen-porridge-singapore/ ; Miss Tam Chiak, https://www.misstamchiak.com/zhen-zhen-porridge/ ; Burpple, https://www.burpple.com/zhen-zhen-porridge-maxwell-food-centre | as above |
+| Maxwell Fuzhou Oyster Cake (#01-05) | oyster cake $2-2.50 | Seth Lui, https://sethlui.com/maxwell-fuzhou-oyster-cake-singapore/ ; HungryGoWhere, https://www.hungrygowhere.com/critics-reviews/maxwell-fuzhou-oyster-cake ; Burpple, https://www.burpple.com/dishes/1055614/oyster-cake-01-05-maxwell-fuzhou-oyster-cake | as above |
+| Fu Shun roast meat, China Street Fritters, the kopi / juice stalls, and every unnamed stall | category staples at typical 2026 hawker prices, as painted on the in-game signboard | signboard in game (no outside source) | original |
+| Kopi / teh terms (kopi-o, kopi-c, teh peng, 咖啡乌, 茶冰...) | Hokkien 乌 o͘ "black"; "C" usually traced to Hainanese *si* (鲜, fresh evaporated milk), often linked to the Carnation brand; *peng* is Hokkien 冰 "ice"; *kosong* is Malay "empty" (no sugar) | general knowledge of Singapore coffee-shop usage | original notes |
+
+## Streetscape realism references (docs/realism/SG_STREETSCAPE.md)
+
+Reference only: no data, images or text were copied into the repo. The geometry changes made from these references are all procedural: the LTA lamp columns, the Chinatown special pole, the bamboo and PVC blinds, and the fleet cars on the drivable spots. The references are LTA's street-work submission guide (Mar 2025) and its street-lighting checklist, LTA SDRE drawings 14-3 and 14-8, URA conservation and signage guidelines, and news and travel articles on the Chinatown light-ups. The links are in that doc. No Google Maps or Street View content was used.
+
+## The 红乐 storyline (src/story, docs/story/HONGLE.md)
+
+No new data source. Every story placement (红乐's table at Amoy Street Food Centre, the three satay stalls on Boon Tat St, the four Amoy St lanterns, the Swee Tower lobby door on Cecil St, the DC1 loading bay on Stanley St, the M5 route through Cecil St, McCallum St, Telok Ayer St and Cross St) was picked from the OpenStreetMap footprints and roads already in `public/data/chinatown_real.json` (ODbL 1.0, see above), checked so that no point falls inside a building. Swee Tower, Swee DC1 and Megaswee are fictional: generic signs drawn in code, no real logos, names or tenants. No Google Maps, Street View or 3D Tiles content was used to place or draw anything.
+
+One correction to the existing OSM extract, applied in code at load (`src/game/singaporeWorld.ts`): the Amoy Street Food Centre footprint carried a 207 m height (a neighbouring tower's), so it is drawn as the two-storey hawker centre it is (11 m).
+
+### 红乐's body (public/models/rb/Female_Adult_11_Hongle.glb)
+
+| What | Source | Licence | Changes |
+|---|---|---|---|
+| Body, head mesh, rig | Microsoft Rocketbox `Female_Adult_11` (`Assets/Avatars/Adults/Female_Adult_11`, https://github.com/microsoft/Microsoft-Rocketbox), fetched 2026-12-07 | MIT, (c) Microsoft Corporation | FBX converted to glTF in the same layout as the other crowd bodies (Biped bones renamed to the Mixamo names, textures at 1024 px); the body texture repainted by `tools/hongle-dress.py` (which places the waist, shoe line and neckline in metres using `tools/hongle-mesh.json`, the meshes' bind-pose positions and UVs): the brown knit dress becomes a plain red sleeveless dress (sleeves painted as bare arms, knit normals smoothed), the knee boots bare calves and black flats, all skin re-toned to one fair tone; at conversion the belt is sunk inside the dress, the skirt flared slightly into an A-line, and the back of the head (a sculpted bun) flattened for the game's long hair. |
+| Face texture | Microsoft Rocketbox `Female_Adult_03` head textures (`Assets/Avatars/Adults/Female_Adult_03/Textures/f003_head_color.tga`, `f003_head_normal.tga`), fetched 2026-12-08 | MIT, (c) Microsoft Corporation | Used on Female_Adult_11's head mesh (the Rocketbox heads share one UV layout), skin re-toned to match the body and the chest below a scoop neckline painted as the dress. |
+
+Chosen over the alternatives looked at: the other Rocketbox women (MIT) have jackets, cardigans or long sleeves over trousers; Female_Party_01/02 and Sports_Female_02 are sleeveless but in shorts or trousers. Mixamo characters are licensed for use in games but may not be redistributed as stand-alone files, which a web game's public GLB would amount to; Quaternius and the CC0 Sketchfab women are stylised rather than photographic. Female_Adult_11's fitted knee-length knit dress was the only realistic dress body with a licence that allows shipping the file, and its tight sleeves paint over as believable bare arms. Female_Adult_03's face was picked for her after a screen of every Rocketbox woman (the softest, youngest East Asian face of the set). 红乐 stays an original character: stock avatar parts, recoloured, with procedural hair, not modelled on anyone.
+
+## Close-up crowd textures (public/models/rbhd/*.webp)
+
+2048 px colour maps, with 1024 px head and 512 px body normal maps, for every Rocketbox body the crowd, the police and 红乐 use, streamed in for the people nearest the camera (`src/game/peopleHd.ts`). Built by `tools/rocketbox-hd.py` from the original Rocketbox TGA textures (https://github.com/microsoft/Microsoft-Rocketbox, `Assets/Avatars/*/Textures`, MIT, (c) Microsoft Corporation, the same avatars and head pairings as the crowd GLBs in public/models/rb, see CREDITS.md; fetched 2026-12-05). 红乐's maps are her existing repaint (`tools/hongle-dress.py`, see above) written at 2048 px instead of 1024. The tool checks every colour map against the GLB's own texture (correlation 1.000 for all 16 bodies), so nobody's face or clothes change, they only get sharper. No new source. Research into other character sources (MakeHuman, MetaHuman and others) is in `docs/people/CHARACTER_SOURCES.md`; none of it ships.
+
+## In-car radio music (`public/radio/`)
+
+Every audio file in `public/radio/` was made for ZǒuBa: rendered from code by `tools/radio/render.ts` (instrument synthesis in `tools/radio/synth.ts`, scores in `tools/radio/songs.ts`), encoded to Opus/WebM at 48 kbps. No third-party recordings, samples or sound libraries were used, and no NC, ND or SA material. The game owns the arrangements and recordings and may sell them commercially. Melodies are either public domain (checked below) or original compositions. DJ idents are original Mandarin lines spoken at runtime by the game's own TTS path.
+
+Verification note (2026-12-07): the network policy of the build session blocked the reference pages (en.wikipedia.org), so the dates and facts in the "Source checked" column come from standard references and were not re-fetched online. Re-open each URL once before release. The facts the licence rests on are: 茉莉花 is traditional (18th century); "Dreaming of Home and Mother" was published in 1851 and its composer died in 1880; 送别 was written in 1915 and Li Shutong died in 1942; Frère Jacques is 18th century. Only the shipped recordings matter commercially, and those are the game's own.
+
+Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mandopop repertoire (in copyright); 小河淌水 (the 1947 version by 尹宜公 is an authored adaptation still in copyright); the 1957 何仿 茉莉花 text "好一朵美丽的茉莉花" (in copyright; the older folk text is used instead); 春江花月夜 (the 1925 柳尧章 / 郑觐文 arrangement is not clearly public domain).
+
+| File | Station | Title | Melody (composer / origin) | Lyrics | Licence status | Source checked | Performer / arrangement |
+|---|---|---|---|---|---|---|---|
+| `jasmine-guzheng.webm` | 古韵 Classic FM | 茉莉花 Jasmine Flower (guzheng solo) | Traditional Jiangsu folk song 鲜花调 / 茉莉花, 18th century (printed in John Barrow, *Travels in China*, 1804) | (instrumental) | Public domain (traditional, centuries old) | https://en.wikipedia.org/wiki/Mo_Li_Hua | ZǒuBa, original arrangement, synthesised |
+| `songbie-erhu.webm` | 古韵 Classic FM | 送别 Farewell (erhu, yangqin) | John Pond Ordway (1824–1880), "Dreaming of Home and Mother", 1851 | (instrumental) | Public domain (published 1851; composer died 1880) | https://en.wikipedia.org/wiki/Songbie | ZǒuBa, original arrangement, synthesised |
+| `kreta-morning-dizi.webm` | 古韵 Classic FM | 牛车水晨曲 Kreta Ayer Morning (dizi, pipa) | Original (ZǒuBa) | (instrumental) | Original work, owned by the game | n/a | ZǒuBa |
+| `pearls-moon-erhu.webm` | 古韵 Classic FM | 珍珠山月 Pearl's Hill Moon (erhu, guzheng) | Original (ZǒuBa) | (instrumental) | Original work, owned by the game | n/a | ZǒuBa |
+| `zouba-karaoke.webm` | 卡拉OK Karaoke 88 | 走吧，牛车水！ Let's Go, Chinatown! | Original (ZǒuBa) | Original (ZǒuBa) | Original work, owned by the game | n/a | ZǒuBa |
+| `tigers-karaoke.webm` | 卡拉OK Karaoke 88 | 两只老虎 Two Tigers | Traditional French round "Frère Jacques", 18th century | Traditional anonymous Chinese children's rhyme | Public domain | https://en.wikipedia.org/wiki/Fr%C3%A8re_Jacques | ZǒuBa, original arrangement, synthesised |
+| `jasmine-karaoke.webm` | 卡拉OK Karaoke 88 | 茉莉花 Jasmine Flower (sing-along) | Traditional Jiangsu folk song (see above) | Traditional folk text (older 鲜花调 wording; 奴 modernised to 我) | Public domain | https://en.wikipedia.org/wiki/Mo_Li_Hua | ZǒuBa, original arrangement, synthesised |
+| `songbie-karaoke.webm` | 卡拉OK Karaoke 88 | 送别 Farewell (sing-along) | John Pond Ordway, 1851 (see above) | Li Shutong 李叔同 (1880–1942), 1915 | Public domain: lyrics published 1915, author died 1942 (public domain in China since 1993 under life+50, and in the US as a pre-1931 publication) | https://en.wikipedia.org/wiki/Songbie | ZǒuBa, original arrangement, synthesised |
+| `getai-night-getai.webm` | 歌台 Getai Radio | 歌台之夜 Getai Night | Original (ZǒuBa) | (instrumental) | Original work, owned by the game | n/a | ZǒuBa |
+| `jasmine-chacha.webm` | 歌台 Getai Radio | 茉莉花 Jasmine Flower (cha-cha) | Traditional Jiangsu folk song (see above) | (instrumental) | Public domain | https://en.wikipedia.org/wiki/Mo_Li_Hua | ZǒuBa, original arrangement, synthesised |
+| `seventh-moon-getai.webm` | 歌台 Getai Radio | 七月月光 Seventh Moon | Original (ZǒuBa) | (instrumental) | Original work, owned by the game | n/a | ZǒuBa |
+| `five-foot-way-lofi.webm` | 夜猫 Night Cat Lo-fi | 五脚基 Five-Foot Way | Original (ZǒuBa) | (instrumental) | Original work, owned by the game | n/a | ZǒuBa |
+| `after-rain-lofi.webm` | 夜猫 Night Cat Lo-fi | 雨后 After the Rain | Original (ZǒuBa) | (instrumental) | Original work, owned by the game | n/a | ZǒuBa |
+| `jingle-*.webm` | all | Station jingles | Original (ZǒuBa) | none | Original work, owned by the game | n/a | ZǒuBa |
+
+`stations.json` holds the playlists, the credits shown in game (Phone > Settings > Music credits), and the karaoke lyric timings, all generated from the same scores so the bouncing ball matches the audio exactly. To change a song, edit `tools/radio/songs.ts` and run `npx tsx tools/radio/render.ts <track-id>` (needs ffmpeg with libopus).

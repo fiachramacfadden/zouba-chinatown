@@ -273,16 +273,26 @@ export const BADGES: Record<string, Badge> = {
   huanjia: { id: 'huanjia', hanzi: '还价', pinyin: 'huánjià', english: 'bargain down', ability: 'Haggling the price down' },
   dailu: { id: 'dailu', hanzi: '带路', pinyin: 'dài lù', english: 'show the way', ability: 'Giving directions' },
   tingdong: { id: 'tingdong', hanzi: '听懂', pinyin: 'tīng dǒng', english: 'understand (by ear)', ability: 'Understanding the police' },
+  // The 红乐 storyline (src/story): one badge per chapter, each unlocking the next.
+  xinghui: { id: 'xinghui', hanzi: '幸会', pinyin: 'xìng huì', english: 'a pleasure to meet you', ability: 'Formal introductions' },
+  anhao: { id: 'anhao', hanzi: '暗号', pinyin: 'àn hào', english: 'password', ability: 'Codes and notes' },
+  bufangbian: { id: 'bufangbian', hanzi: '不方便', pinyin: 'bù fāng biàn', english: 'not convenient (to say)', ability: 'Polite refusals' },
+  chengjiao: { id: 'chengjiao', hanzi: '成交', pinyin: 'chéng jiāo', english: 'deal!', ability: 'Big numbers and deals' },
+  jieche: { id: 'jieche', hanzi: '劫车', pinyin: 'jié chē', english: 'hijack a vehicle', ability: 'Radio directions at speed' },
+  jifang: { id: 'jifang', hanzi: '机房', pinyin: 'jī fáng', english: 'server room', ability: 'Passed 红乐’s test' },
 };
 
 /** Side-mission badges: bonus, outside Act 1. */
 export const MISSION_BADGES = ['diancai', 'zaike', 'zuobashi', 'huanjia', 'dailu', 'tingdong'];
 
+/** Story badges (the 红乐 storyline): bonus, outside Act 1. */
+export const STORY_BADGE_IDS = ['xinghui', 'anhao', 'bufangbian', 'chengjiao', 'jieche', 'jifang'];
+
 /** Street-skill badges: bonus, outside Act 1. */
 export const SKILL_BADGES = ['kan', 'ting', 'han', 'jiangjia', 'caidan', 'shengdiao', 'zuoyou'];
 
 /** Words that make up Act 1. 对不起 (police) and the street skills are bonuses, so they are not required. */
-export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id) && !MISSION_BADGES.includes(id));
+export const CORE_WORDS = Object.keys(BADGES).filter((id) => id !== 'duibuqi' && !SKILL_BADGES.includes(id) && !MISSION_BADGES.includes(id) && !STORY_BADGE_IDS.includes(id));
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -305,7 +315,7 @@ class Progression {
   private tauntIdx = 0;
   /** Consecutive passes without a wrong answer (combo). */
   streak = 0;
-  /** Consecutive failed tests: penalties stack (1 = cost, 2 = public shame, 3+ = wanted star). */
+  /** Consecutive failed tests: penalties stack (1 = cost, 2 = a bigger cost, 3 = a supportive hint). */
   failStreak = 0;
   bestStreak = 0;
   /** Called on level-up so the engine can apply perks. */
@@ -390,7 +400,7 @@ class Progression {
 
   /**
    * A failed test, with stacking consequences. Returns the fail streak so the caller can add
-   * world reactions (2 = people point and laugh, 3+ = escalation such as a wanted star).
+   * the caller (App punishRef) offers help at 3; never shame or a wanted star.
    */
   punish(o: { speaker: string; line: { text: string; english: string }; cost?: number; face?: number; banner: string; sub: string }) {
     this.breakStreak();
@@ -403,10 +413,7 @@ class Progression {
     const paid = this.fine(cost, o.banner);
     gameEvents.emit({ type: 'banner', text: o.banner, sub: `${o.sub}${paid ? `  ·  -$${paid}` : ''}  ·  -面子`, tone: 'fail' });
     gameEvents.emit({ type: 'taunt', speaker: o.speaker, ...o.line });
-    if (lvl >= 3) {
-      this.stars = Math.min(5, this.stars + 1);
-      gameEvents.emit({ type: 'wanted', stars: this.stars });
-    }
+    // No wanted stars for wrong Mandarin: the police chase is for crimes, not for mistakes.
     return lvl;
   }
 

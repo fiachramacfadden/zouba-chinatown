@@ -251,7 +251,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
         setIsRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         if (blob.size < 350 || peak < 0.04) {
-          setMicError(peak < 0.04 ? "Didn't hear you. Hold SPACE and speak up." : 'Hold SPACE a little longer while you speak.');
+          setMicError(peak < 0.04 ? 'No sound came through. Saying it is optional: you can just carry on.' : 'Hold SPACE a little longer while you speak.');
           gameEvents.emit({ type: 'speech', phase: 'error' });
           return;
         }

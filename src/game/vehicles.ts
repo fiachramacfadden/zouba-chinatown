@@ -160,6 +160,8 @@ export interface ParkedSpot {
   lorryBody?: LorryBody;
   cargo?: LorryCargo;
   topBox?: boolean;
+  /** Taken by the player (a real vehicle stands in for it): no longer drawn here. */
+  gone?: boolean;
 }
 
 const PLATE_ROWS = 32;
@@ -396,7 +398,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       let n = 0, hideDirty = false;
       b.spots.forEach((s, i) => {
         const d = Math.hypot(s.x - cx, s.z - cz);
-        const near = b.on[i] ? d < nearOut : d < nearIn;
+        const near = !s.gone && (b.on[i] ? d < nearOut : d < nearIn);
         if (near !== b.on[i]) {
           b.on[i] = near;
           b.cull.hide![i] = near ? 1 : 0;
@@ -427,7 +429,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       let n = 0;
       coaches.forEach((s, i) => {
         const d = Math.hypot(s.x - cx, s.z - cz);
-        coach!.on[i] = coach!.on[i] ? d < nearOut + 8 : d < nearIn + 8;
+        coach!.on[i] = !s.gone && (coach!.on[i] ? d < nearOut + 8 : d < nearIn + 8);
         if (!coach!.on[i]) return;
         matrixOf(s, m4);
         for (const im of coach!.near) im.setMatrixAt(n, m4);
@@ -444,6 +446,7 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
       if (n) coach.row.needsUpdate = true;
     }
     for (const lc of lorries) {
+      if (lc.spot.gone) continue;
       const d = Math.hypot(lc.spot.x - cx, lc.spot.z - cz);
       const near = lc.on ? d < nearOut : d < nearIn;
       if (near === lc.on) continue;
@@ -518,5 +521,31 @@ export function buildParkedFleet(scene: THREE.Scene, spots: ParkedSpot[], o: { n
     if (frame++ % 10 === 0) update(camera);
     cull(camera);
   };
-  return { objects: roots, update };
+  /** Take one parked vehicle out of the instanced draw (the player has taken it; a real one replaces it). */
+  const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
+  const hide = (s: ParkedSpot) => {
+    if (s.gone) return;
+    s.gone = true;
+    for (const c of cullables) {
+      const i = c.spots.indexOf(s);
+      if (i < 0) continue;
+      c.mats.fill(0, i * 16, i * 16 + 16);
+      c.dirty = true;
+    }
+    const lc = lorries.find((l) => l.spot === s);
+    if (lc) {
+      for (const [im, i] of lc.ims) {
+        im.setMatrixAt(i, zeroM);
+        im.instanceMatrix.needsUpdate = true;
+      }
+      if (lc.group) lc.group.visible = false;
+    }
+    const ci = coaches.indexOf(s);
+    if (coach && ci >= 0) {
+      coach.far.setMatrixAt(ci, zeroM);
+      coach.far.instanceMatrix.needsUpdate = true;
+    }
+    frame = 0; // refresh the near detail on the next frame
+  };
+  return { objects: roots, update, hide };
 }

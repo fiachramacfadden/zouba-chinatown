@@ -5,6 +5,8 @@
 import type { QuizDef, QuizOption } from '../game/progression';
 import type { AskDef, Line, MissionCtx, MissionDef, Pt } from './types';
 import { opt } from './types';
+import { INTERIOR_MISSIONS } from '../interiors/missions';
+import { STORY_MISSIONS } from '../story/missions';
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -203,6 +205,9 @@ const taxi: MissionDef = {
       if (!ctx.host.fare(f.dest, (ok) => (result = ok))) ctx.fail('No fare could start. Get back in the taxi and try again.');
       await ctx.until(() => result !== null, 240000);
       if (result !== true) ctx.fail('The passenger got out before the ride was done.');
+      // Stop the car before the passenger speaks: a mission line freezes input.
+      ctx.host.stopCar();
+      await ctx.sleep(400);
       await ctx.line(L(f.who, '到了！谢谢！', 'dào le! xiè xie!', "We're here! Thank you!"));
     }
   },
@@ -461,9 +466,9 @@ const chase: MissionDef = {
   cn: '听懂',
   py: 'tīng dǒng',
   title: 'Police chase',
-  blurb: 'Take the Crimson GT on Sago Street for a fast spin. The Singapore Police will shout at you in Mandarin: understand them and do what they say for a bonus.',
+  blurb: 'Take the red saloon on Sago Street for a fast spin. The Singapore Police will shout at you in Mandarin: understand them and do what they say for a bonus.',
   glyph: '警',
-  giver: 'The Crimson GT',
+  giver: 'The red saloon',
   startSpot: 'car-red-gt',
   radius: 5,
   needs: ['che', 'xiache'],
@@ -476,8 +481,8 @@ const chase: MissionDef = {
     const car = () => h.spotXZ('car-red-gt');
     if (!h.tel().isDriving) {
       const p = car();
-      ctx.objective('Get in the Crimson GT (F)', p ? { ...p, caption: '车' } : null, '车');
-      if (!(await ctx.until(() => h.tel().isDriving, 120000))) ctx.fail('You never got in. The GT is still on Sago Street.');
+      ctx.objective('Get in the red saloon (F)', p ? { ...p, caption: '车' } : null, '车');
+      if (!(await ctx.until(() => h.tel().isDriving, 120000))) ctx.fail('You never got in. The red saloon is still on Sago Street.');
     }
     ctx.objective('Floor it: get up to 60 km/h', null);
     let fastSince = 0;
@@ -539,6 +544,8 @@ const chase: MissionDef = {
   },
 };
 
-export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase];
+// + the ordering scenes at the walk-in interiors (Ya Kun, Tong Ah, Lim Chee Guan, the medical hall, Giftmaster, 7-Eleven)
+// + the six chapters of the 红乐 storyline (src/story/missions.ts), unlocked after the basics and chicken rice
+export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase, ...INTERIOR_MISSIONS, ...STORY_MISSIONS];
 export const MISSION_BY_ID: Record<string, MissionDef> = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 export type { MissionCtx };

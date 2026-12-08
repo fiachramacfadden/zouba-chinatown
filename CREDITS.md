@@ -6,6 +6,10 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
      "HDRI / sky" and "Libraries" are reconstructed from code comments; owners please re-check
      the exact asset IDs. -->
 
+## Radio music
+
+- `public/radio/*`: all in-car radio music and jingles are original to ZǒuBa, synthesised in code by `tools/radio/render.ts`. There are no third-party recordings or samples. The public-domain melodies are 茉莉花 (traditional), 送别 (J. P. Ordway 1851, lyrics Li Shutong 1915) and 两只老虎 (Frère Jacques, traditional); everything else is original. Per-track record: `public/data/open/SOURCES.md`, "In-car radio music". In game: Phone > Settings > Music credits.
+
 ## Textures
 
 - `public/textures/pbr/asphalt_*`, `brick_walk_*`, `granite_walk_*`, `plaster_*`, `roof_tile_*`: Poly Haven, CC0. https://polyhaven.com/textures
@@ -78,9 +82,10 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 
 ## Singaporean crowd and player (public/models/rb/*)
 - Avatars and animations from **Microsoft Rocketbox** (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation.
-- Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
+- Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 11, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
 - Animations: idle, walk, jog, talk and phone clips from the Rocketbox animation set, trimmed.
 - Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).
+- Close-up 2048 px colour maps and smaller normal maps (`public/models/rbhd/`) converted from the original Rocketbox textures, same licence.
 
 ## Open map data (public/data/open/*)
 
@@ -92,3 +97,15 @@ Per-layer sources, dataset links, feature counts and fetch dates are listed in `
 - **Housing & Development Board (HDB)**: contains information from HDB Existing Building and HDB Property Information, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
 - **National Parks Board (NParks)**: street, park and heritage tree inventory from NParks Trees.SG (https://treessg.nparks.gov.sg), (c) National Parks Board. Every street and park tree in the play area is planted at its surveyed position, as its species' crown type and at its surveyed height and girth (`trees.json`, `src/game/surveyTrees.ts`). Also contains information from NParks Heritage Trees and NParks Park Facilities, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
 - **National Library Board (NLB)**: contains information from Street and Places, accessed on 2026-12-06 from data.gov.sg and made available under the terms of the Singapore Open Data Licence version 1.0.
+
+## The 红乐 storyline (fiction notice)
+
+Shown full-screen and read aloud before the storyline's first chapter, and repeated here:
+
+> **This is a work of fiction and parody.**
+> 红乐, Megaswee Pte Ltd, and every person, company, deal, crate and air fryer in this story are invented. The story does not depict real events, real companies or real people, and it makes no claim about anyone's conduct. Any resemblance to real persons or businesses is coincidental, and any resemblance to the news is satire.
+> The streets are real; the spies are not. Please do not try to buy ten thousand air fryers.
+>
+> 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
+
+红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar wearing `Female_Adult_03`'s face texture, both MIT, its dress repainted plain red and its sleeves and boots as bare arms, calves and flats, by `tools/hongle-dress.py`; hair is the game's own procedural piece). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.

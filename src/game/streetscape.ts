@@ -1855,7 +1855,7 @@ float zbPH;`
           const cg = new THREE.BoxGeometry(1.0, 8.6, 1.0);
           cg.translate(cx, PAVE_Y + 4.3, cz);
           frame.push(cg);
-          queueStaticCollider(cx, cz, 0.62);
+          queueStaticCollider(cx, cz, 0.62, 'streetscape');
           // tree-like raking struts to the roof
           const top: [number, number, number] = [cx, PAVE_Y + 8.6, cz];
           const tx = (z1 - z0) / L, tz = -(x1 - x0) / L; // along-street unit (rotated normal)

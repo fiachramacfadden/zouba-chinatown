@@ -12,14 +12,18 @@
  * trolley), plus speed-matched walk cycles and eased turning.
  */
 import * as THREE from 'three';
+import { RbHd, withSkin } from './peopleHd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { attachLongHair } from './longHair';
+import { attachRectGlasses } from './rectGlasses';
 
 export type Archetype =
   | 'uncle' | 'auntie' | 'office' | 'officeF' | 'student' | 'studentF' | 'youngM' | 'youngF'
   | 'malayM' | 'malayF' | 'indianM' | 'indianF' | 'tourist' | 'touristF';
 
-type HairStyle = 'orig' | 'bob' | 'bun' | 'pony' | 'perm' | 'tudung' | 'crop';
+/** 'long': straight, past the shoulders, side part (longHair.ts; Rocketbox bodies only, others keep their own hair). */
+type HairStyle = 'orig' | 'bob' | 'bun' | 'pony' | 'perm' | 'tudung' | 'crop' | 'long';
 type Pattern = 'plain' | 'floral' | 'stripe' | 'check' | 'batik' | 'heather';
 
 export interface Look {
@@ -34,6 +38,10 @@ export interface Look {
   hairStyle: HairStyle;
   headscarf?: string;
   glasses: boolean;
+  /** frame colour (default near-black) */
+  glassesColor?: string;
+  /** a named story character with a fixed design (see hongleLook) */
+  special?: 'hongle';
   beard: boolean;
   /** Height multiplier and build (x/z) multiplier. */
   height: number;
@@ -91,6 +99,7 @@ const T = {
 export type LookRole = 'ped' | 'cook' | 'diner' | 'npc' | 'driver' | 'police';
 
 export function pickLook(female: boolean, variant: number, role: LookRole = 'ped'): Look {
+  if (role === 'police') return policeLook(female, variant);
   const r = rng(variant * 7919 + (female ? 101 : 0));
   const u = r();
   let a: Archetype;
@@ -127,7 +136,7 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
       break;
     case 'officeF':
       L.top = pick(r, T.officeFTop); L.bottom = pick(r, T.officeBottom); L.pattern = 'plain';
-      L.hairStyle = pick(r, ['bob', 'pony', 'bun', 'bob'] as const); L.hair = r() < 0.7 ? pick(r, HAIR_BLACK) : pick(r, HAIR_DYED);
+      L.hairStyle = pick(r, ['bob', 'pony', 'bun', 'bob', 'long'] as const); L.hair = r() < 0.7 ? pick(r, HAIR_BLACK) : pick(r, HAIR_DYED);
       L.shoe = pick(r, ['#1a1a1a', '#c9b7a3', '#7c5c48']); L.height = 0.94 + r() * 0.05;
       break;
     case 'student':
@@ -136,7 +145,7 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
       break;
     case 'studentF':
       L.top = '#f7f7f5'; L.bottom = pick(r, ['#2b3a55', '#1f4a6b', '#5b6b8a']); L.pattern = 'plain';
-      L.shoe = '#f3f3f3'; L.hairStyle = r() < 0.6 ? 'pony' : 'orig'; L.glasses = r() < 0.4; L.height = 0.92 + r() * 0.04; L.build = 0.94;
+      L.shoe = '#f3f3f3'; L.hairStyle = ((h: number) => (h < 0.45 ? 'pony' : h < 0.65 ? 'long' : 'orig'))(r()); L.glasses = r() < 0.4; L.height = 0.92 + r() * 0.04; L.build = 0.94;
       break;
     case 'youngM':
       L.top = pick(r, T.youngTop); L.bottom = pick(r, T.youngBottom); L.pattern = hr < 0.2 ? 'stripe' : 'heather';
@@ -144,7 +153,7 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
       break;
     case 'youngF':
       L.top = pick(r, T.youngFTop); L.bottom = pick(r, T.youngBottom); L.pattern = hr < 0.18 ? 'floral' : hr < 0.3 ? 'stripe' : 'heather';
-      L.hairStyle = pick(r, ['orig', 'bob', 'pony', 'bun'] as const); L.hair = r() < 0.6 ? pick(r, HAIR_BLACK) : pick(r, HAIR_DYED);
+      L.hairStyle = pick(r, ['orig', 'bob', 'pony', 'bun', 'long'] as const); L.hair = r() < 0.6 ? pick(r, HAIR_BLACK) : pick(r, HAIR_DYED);
       L.height = 0.93 + r() * 0.06; L.build = 0.92 + r() * 0.06;
       break;
     case 'malayM':
@@ -164,7 +173,7 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
       break;
     case 'indianF':
       L.skin = pick(r, SKIN_INDIAN); L.top = pick(r, T.indianTop); L.bottom = pick(r, T.auntieBottom);
-      L.pattern = hr < 0.4 ? 'floral' : hr < 0.6 ? 'batik' : 'plain'; L.hairStyle = r() < 0.6 ? 'bun' : 'pony';
+      L.pattern = hr < 0.4 ? 'floral' : hr < 0.6 ? 'batik' : 'plain'; L.hairStyle = ((h: number) => (h < 0.45 ? 'bun' : h < 0.75 ? 'pony' : 'long'))(r());
       L.height = 0.92 + r() * 0.05;
       break;
     case 'tourist':
@@ -173,7 +182,7 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
       break;
     case 'touristF':
       L.skin = pick(r, SKIN_TOURIST); L.top = pick(r, T.touristTop); L.bottom = pick(r, T.touristBottom); L.pattern = hr < 0.3 ? 'floral' : 'heather';
-      L.hair = pick(r, ['#6b4a2b', '#a07a4f', '#c9a36b', '#2b1d14']); L.hairStyle = pick(r, ['pony', 'bob', 'orig'] as const);
+      L.hair = pick(r, ['#6b4a2b', '#a07a4f', '#c9a36b', '#2b1d14']); L.hairStyle = pick(r, ['pony', 'bob', 'orig', 'long'] as const);
       L.height = 0.96 + r() * 0.05;
       break;
   }
@@ -181,6 +190,33 @@ export function pickLook(female: boolean, variant: number, role: LookRole = 'ped
     // Hawkers get their caps, scarves and aprons from the stall (maxwellHall attire), so keep the base hair.
     L.hairStyle = 'orig';
     L.headscarf = undefined;
+  }
+  return L;
+}
+
+/** SPF dark police blue: shirt a shade lighter than the trousers, as in daylight photos. */
+export const SPF_SHIRT = '#1d2639';
+export const SPF_TROUSERS = '#171e2d';
+
+/**
+ * A Singapore Police Force officer: Chinese, Malay and Indian Singaporeans, men and women; short
+ * regulation crops, hair up in a bun for women, and the dark blue uniform tudung some Muslim women
+ * officers wear (allowed with the uniform since 2021). Black boots.
+ */
+function policeLook(female: boolean, variant: number): Look {
+  const r = rng(variant * 4447 + (female ? 211 : 17));
+  const e = r();
+  const eth = e < 0.58 ? 'chinese' : e < 0.83 ? 'malay' : 'indian';
+  const a: Archetype = female ? (eth === 'malay' ? 'malayF' : eth === 'indian' ? 'indianF' : 'officeF') : eth === 'malay' ? 'malayM' : eth === 'indian' ? 'indianM' : 'office';
+  const L: Look = {
+    archetype: a, female, top: SPF_SHIRT, bottom: SPF_TROUSERS, shoe: '#0b0b0c', pattern: 'plain',
+    skin: pick(r, eth === 'malay' ? SKIN_MALAY : eth === 'indian' ? SKIN_INDIAN : SKIN_CHINESE),
+    hair: pick(r, HAIR_BLACK), hairStyle: female ? 'bun' : 'crop', glasses: r() < 0.15, beard: false,
+    height: female ? 0.95 + r() * 0.04 : 0.98 + r() * 0.05, build: female ? 0.98 + r() * 0.05 : 1.02 + r() * 0.07,
+  };
+  if (female && eth === 'malay' && r() < 0.55) {
+    L.hairStyle = 'tudung';
+    L.headscarf = '#1a2234';
   }
   return L;
 }
@@ -651,7 +687,7 @@ export function dressHuman(model: THREE.Object3D, L: Look) {
   if (head && !isAtlas) {
     const hm = hairMat(L.hair);
     const hy = 0, hz = 0;
-    const replaces = L.hairStyle !== 'orig' && L.hairStyle !== 'crop';
+    const replaces = L.hairStyle !== 'orig' && L.hairStyle !== 'crop' && L.hairStyle !== 'long';
     if (replaces && hairMesh) (hairMesh as THREE.Mesh).visible = false;
     switch (L.hairStyle) {
       case 'bob':
@@ -675,7 +711,8 @@ export function dressHuman(model: THREE.Object3D, L: Look) {
     }
   }
   if (head && L.glasses) {
-    const fm = cached('glasses', () => new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.35, metalness: 0.4 }));
+    const gc = L.glassesColor ?? '#141414';
+    const fm = cached(`glasses|${gc}`, () => new THREE.MeshStandardMaterial({ color: gc, roughness: 0.35, metalness: gc === '#141414' ? 0.4 : 0.1 }));
     add(head, g.glassesAll, fm, 0, 0, 0);
   }
 }
@@ -1061,6 +1098,9 @@ const RB_FILES = [
   'Male_Adult_11_MaleAdult17', 'Business_Male_02', 'Business_Male_06', 'Male_Adult_15',
   'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03',
   'Business_Female_03', 'Female_Adult_06', 'Chef_Female_01',
+  // 红乐 only: the knit-dress body with its textures repainted offline (plain red dress, Female_Adult_03's face,
+  // fair skin, bare arms and legs, black flats).
+  'Female_Adult_11_Hongle',
 ] as const;
 type RbName = (typeof RB_FILES)[number];
 
@@ -1086,7 +1126,22 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
 /** Bodies whose plain tee/shirt (the centre column of the body atlas) takes a per-person colour. */
 const RB_TEE = new Set<RbName>(['Male_Adult_16_MaleAdult10', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
+/** Bodies fitted for longHair.ts (checked for clipping in idle and walk); others keep their own hair. */
+const RB_LONG_HAIR = new Set<RbName>(['Female_Adult_11_Hongle', 'Business_Female_03', 'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01']);
 /** Hair cards on swapped heads were painted for other hair colours: darken to black/brown. */
+/** Police officers: bodies whose atlas uniformMaterial can repaint (never Male_Adult_16, the player). */
+const RB_POLICE_M: Partial<Record<Archetype, RbName[]>> = {
+  office: ['Male_Adult_11_BusinessMale02'],
+  malayM: ['Male_Adult_11_BusinessMale02'],
+  indianM: ['Male_Adult_11_MaleAdult17'],
+};
+const RB_POLICE_F: RbName[] = ['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03'];
+function policeBody(female: boolean, v: number, look: Look): RbName {
+  if (female) return RB_POLICE_F[v % RB_POLICE_F.length];
+  const o = RB_POLICE_M[look.archetype] ?? RB_POLICE_M.office!;
+  return o[v % o.length];
+}
+
 const RB_DARK_HAIR = new Set<RbName>(['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 
 export interface RbClips {
@@ -1133,7 +1188,100 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 #endif`);
     };
     m.customProgramCacheKey = () => 'rb-tee-jeans';
-    return m;
+    return withSkin(m);
+  });
+}
+
+/** Glasses for a Rocketbox head, fitted from its eye bones. Call in the rest pose, before attachLongHair. */
+function dressRocketboxHead(model: THREE.Object3D, L: Look) {
+  if (L.glasses) attachRectGlasses(model);
+}
+
+/**
+ * 红乐 Hóng Lè, founder of the fictional Megaswee (src/story): early thirties, fair, long straight black hair
+ * with a side part, a simple sleeveless knee-length red dress and black flats. The body is Rocketbox
+ * Female_Adult_11 (the one Rocketbox woman in a dress) wearing Female_Adult_03's face, both textures repainted
+ * offline (tools/hongle-dress.py). An original design, not based on any real person.
+ */
+export function hongleLook(): Look {
+  return {
+    archetype: 'officeF', female: true, top: '#8e1119', bottom: '#8e1119', shoe: '#141212', pattern: 'plain',
+    skin: [1.68, 1.48, 1.3], hair: '#17130f', hairStyle: 'long', glasses: false, beard: false,
+    height: 1, build: 0.97, special: 'hongle',
+  };
+}
+
+/**
+ * SPF uniform on a Rocketbox body atlas: shirt and trousers become police blue with the cloth's own
+ * folds kept but its print and wash flattened, and footwear goes black. Atlas blocks per body family
+ * (image rows, top = 0): Male_Adult_11 has the collared shirt down the centre column and jeans in the
+ * lower side blocks; Female_Adult_08/17 have the tee in the centre column and jeans in the upper side blocks.
+ */
+function uniformMaterial(src: THREE.MeshStandardMaterial, family: 'm11' | 'f08', shirt: string, trousers: string) {
+  return cached(`rbspf|${src.uuid}|${family}|${shirt}|${trousers}`, () => {
+    const m = src.clone();
+    m.roughness = 0.78;
+    const s = new THREE.Color(shirt);
+    const t = new THREE.Color(trousers);
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uShirt = { value: s };
+      sh.uniforms.uTrousers = { value: t };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uShirt;\nuniform vec3 uTrousers;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 uv = vMapUv;
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float skin = smoothstep(0.05, 0.12, c.r - c.b) * smoothstep(0.02, 0.06, c.r - c.g) * step(0.08, lum);
+  float centre = step(0.29, uv.x) * step(uv.x, 0.705);
+  float sides = 1.0 - centre;
+  float lit = step(0.012, lum);
+${family === 'm11'
+  ? `  float collar = step(abs(uv.x - 0.5), 0.105) * step(0.03, uv.y);
+  float shirt = lit * max(max(centre * step(0.14, uv.y), collar), sides * step(0.4, uv.y) * step(uv.y, 0.555));
+  float trousers = sides * step(0.555, uv.y) * lit;
+  float shoes = step(uv.y, 0.14) * step(0.2, uv.x) * step(uv.x, 0.8) * (1.0 - step(0.4, uv.x) * step(uv.x, 0.6)) * lit * step(lum, 0.3);`
+  : `  float shirt = centre * step(0.125, uv.y) * lit;
+  float trousers = (sides * step(uv.y, 0.42) + centre * step(uv.y, 0.125)) * lit;
+  float shoes = sides * step(0.68, uv.y) * step(0.16, abs(uv.x - 0.5)) * step(abs(uv.x - 0.5), 0.34) * lit * step(lum, 0.3);`}
+  // folds from the luminance, print and fading squashed to a narrow band
+  float fold = clamp(0.82 + (lum - 0.35) * 0.45, 0.62, 1.05);
+  diffuseColor.rgb = mix(c, uShirt * fold, shirt);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTrousers * fold, trousers);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.025) * clamp(lum / 0.12, 0.5, 2.2), shoes);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => `rb-spf-${family}`;
+    return withSkin(m);
+  });
+}
+
+/**
+ * 红乐's body and head (whose chest is part of the neckline): the red dress has a little silk sheen (lower
+ * roughness, picked out of the texture by colour), the black leather flats a little too; skin stays as it was.
+ */
+function silkMaterial(src: THREE.MeshStandardMaterial) {
+  return cached(`rbsilk|${src.uuid}`, () => {
+    const m = src.clone();
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+#ifdef USE_MAP
+{
+  vec3 c = texture2D(map, vMapUv).rgb;
+  float red = 1.0 - smoothstep(0.06, 0.16, c.g / max(c.r, 1e-3));
+  float shoe = 1.0 - smoothstep(0.004, 0.01, dot(c, vec3(0.333)));
+  roughnessFactor = mix(roughnessFactor, 0.42, max(red, shoe * 0.8));
+}
+#endif`,
+      );
+    };
+    m.customProgramCacheKey = () => 'rb-silk';
+    return withSkin(m);
   });
 }
 
@@ -1160,7 +1308,7 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
 #endif`);
     };
     m.customProgramCacheKey = () => 'rb-tee';
-    return m;
+    return withSkin(m);
   });
 }
 
@@ -1176,6 +1324,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
   const M = clipSet(anims[0]);
   const F = clipSet(anims[1]);
   const scenes = new Map<RbName, { scene: THREE.Object3D; height: number; hip: number }>();
+  const hd = new RbHd();
   RB_FILES.forEach((n, i) => {
     const sc = avatars[i].scene as THREE.Object3D;
     sc.traverse((o: any) => {
@@ -1189,6 +1338,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         if (RB_DARK_HAIR.has(n)) m.color.setRGB(0.16, 0.12, 0.1);
       }
     });
+    hd.registerBody(n, sc);
     sc.updateMatrixWorld(true);
     // Bind-pose height (head top bone) and hip height, in metres.
     const p = new THREE.Vector3();
@@ -1202,6 +1352,8 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       let name: RbName;
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
       if (!look) name = 'Male_Adult_16_MaleAdult10';
+      else if (look.special === 'hongle') name = 'Female_Adult_11_Hongle';
+      else if (role === 'police') name = policeBody(female, v, look);
       else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
       else {
         const opts = RB_BY_TYPE[look.archetype];
@@ -1211,7 +1363,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       const model = cloneSkinned(src.scene);
       // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m.
       const r = rng(v * 977 + (female ? 7 : 3));
-      const target = !look ? 1.74 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
+      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
       const f = target / src.height;
       const inner = model.getObjectByName('rb_scale');
       if (inner) inner.scale.multiplyScalar(f);
@@ -1219,9 +1371,15 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         look.height = 1;
         look.build = 0.96 + r() * 0.1;
       }
+      const cop = role === 'police' && look ? look : null;
       const tee = RB_TEE.has(name) ? (!look ? PLAYER_TEE : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
       const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
-      const recolour = (m: any) => (m?.name !== 'rb_body' || !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee));
+      const hongle = look?.special === 'hongle';
+      const recolour = (m: any) =>
+        hongle && (m?.name === 'rb_body' || m?.name === 'rb_head') ? silkMaterial(m) // the head mesh carries her collar
+        : m?.name !== 'rb_body' ? m
+        : cop ? uniformMaterial(m, female ? 'f08' : 'm11', cop.top, cop.bottom)
+        : !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee);
       model.traverse((o: any) => {
         if (!o.isMesh) return;
         o.castShadow = true;
@@ -1229,9 +1387,27 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         o.frustumCulled = false;
         o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
+      if (hongle) dressRocketboxHead(model, look!);
+      // Long hair replaces the body's own (short, bun or ponytail) hair mesh.
+      if (look?.hairStyle === 'long' && female && RB_LONG_HAIR.has(name)) {
+        model.traverse((o: any) => {
+          if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair') o.visible = false;
+        });
+        const fit = name === 'Business_Female_03' ? 'slim' : name === 'Female_Adult_03' ? 'nape' : 'baked';
+        // The other heads carry dark hair of their own at the hairline: keep the lengths dark to match.
+        const hc = new THREE.Color(look.hair);
+        const colour = fit === 'slim' || hc.r + hc.g + hc.b < 0.12 ? look.hair : '#2b1d16';
+        // 红乐's head mesh (Female_Adult_11) is about 13% narrower and a little lower than the one the hair was
+        // measured on.
+        attachLongHair(model, colour, (female ? F : M).idle, fit, name === 'Female_Adult_11_Hongle' ? [0.87, 0.95, 1] : [1, 1, 1]);
+        model.userData.longHair = true;
+      }
       model.userData.rocketbox = name;
+      hd.track(model);
       return { model, clips: female ? F : M, hip: src.hip * f };
     },
+    /** Close-up 2048 px maps for the bodies nearest the camera (peopleHd.ts); call update() every frame. */
+    hd,
   };
 }
 

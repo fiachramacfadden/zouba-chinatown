@@ -6,15 +6,18 @@ import { canvasTex } from './hawkerArt';
 // slim rear columns, perforated-metal bench, rear panel with an advertising lightbox
 // at one end, and the pole sign (bus icon, 5-digit stop code, name, service plates).
 
-interface Box { minX: number; maxX: number; minZ: number; maxZ: number }
+interface Box { minX: number; maxX: number; minZ: number; maxZ: number; src?: string }
 
 // Static props built by modules that aren't handed the world collider list (Maxwell
 // gateways/pavilions/palms, the Smith St canopy columns) queue their boxes here. The
 // world builds those modules first, and the first bus stop built moves the queue into
 // the shared collider list, which is the same array the movement check reads.
 const staticColliderQueue: Box[] = [];
-export function queueStaticCollider(x: number, z: number, half: number) {
-  staticColliderQueue.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half });
+export function queueStaticCollider(x: number, z: number, half: number, src?: string) {
+  const b = { minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, src };
+  staticColliderQueue.push(b);
+  // The same object ends up in the shared list: collapsing it later removes the collider.
+  return b;
 }
 
 const STOP_INFO: Record<string, { code: string; name: string; services: string[] }> = {

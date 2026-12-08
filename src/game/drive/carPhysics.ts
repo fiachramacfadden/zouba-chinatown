@@ -18,6 +18,8 @@ export type SolidKind = 0 | 1 | 2 | 3 | 4;
 
 export interface PhysHost {
   solidAt(x: number, z: number): SolidKind;
+  /** Mass (kg) of the vehicle at a point (for momentum exchange); undefined = the class default. */
+  massAt?(x: number, z: number, kind: SolidKind): number | undefined;
 }
 
 export interface Impact {
@@ -32,6 +34,8 @@ export interface Impact {
   nz: number;
   /** Normal impulse given to the player's car (N s). The other vehicle receives the opposite. */
   j: number;
+  /** Mass (kg) of what was hit (Infinity for the world). */
+  m2: number;
 }
 
 /** Mass (kg) the model assumes for what it hit: walls are immovable, vehicles are not. */
@@ -111,6 +115,9 @@ export class CarPhysics {
   private wheelbase: number;
   /** Progression perk: scales top speed and pull (1 = stock). */
   perf = 1;
+  /** Crash damage: steering knocked out of line (rad, + pulls left) and engine power left (0 = dead). */
+  dmgSteer = 0;
+  dmgPower = 1;
 
   constructor(readonly spec: VehicleSpec, x: number, z: number, h: number) {
     this.s = makeCarState(x, z, h);
@@ -187,7 +194,8 @@ export class CarPhysics {
 
     // ---------------- steering: rate-limited, lock shrinks with speed, light self-centring
     const lock = sp.steerLock / (1 + Math.max(0, Math.abs(vLong)) / sp.steerHalfSpeed);
-    let target = inp.steer * lock;
+    // A bent track rod pulls the car to one side once it is rolling.
+    let target = inp.steer * lock + this.dmgSteer * Math.min(1, speed / 6);
     // Counter-steer help: while the rear is sliding, the wheel may go a little further toward the slide.
     const beta = speed > 3 ? Math.atan2(vLat, Math.abs(vLong)) : 0;
     if (Math.abs(beta) > 0.12 && Math.sign(inp.steer) === Math.sign(beta)) target += inp.steer * Math.min(0.25, Math.abs(beta) * 0.5);
@@ -224,7 +232,8 @@ export class CarPhysics {
       // Coasting: engine braking.
       brakeA = Math.abs(vLong) > 0.2 ? 1.1 : 0;
     }
-    s.throttleOut = wantsBurnout ? 1 : inp.throttle > 0 ? inp.throttle : reversing ? inp.brake : 0;
+    driveA *= this.dmgPower;
+    s.throttleOut = (wantsBurnout ? 1 : inp.throttle > 0 ? inp.throttle : reversing ? inp.brake : 0) * (this.dmgPower > 0 ? 1 : 0.15);
     if (reversing) s.gear = -1;
 
     // ---------------- loads (weight transfer from the last longitudinal acceleration)
@@ -466,7 +475,7 @@ export class CarPhysics {
   }
 
   /** Impulse response at a contact: restitution along the normal, friction along the wall, spin from the offset. */
-  private collide(hit: { px: number; pz: number; nx: number; nz: number; kind: SolidKind }, _h: number, _host: PhysHost) {
+  private collide(hit: { px: number; pz: number; nx: number; nz: number; kind: SolidKind }, _h: number, host: PhysHost) {
     const s = this.s, m = this.spec.mass, I = this.inertia;
     const rx = hit.px - s.x, rz = hit.pz - s.z;
     // velocity of the contact point: v + w * perp(r), perp(x, z) = (z, -x)
@@ -474,14 +483,20 @@ export class CarPhysics {
     const vn = cvx * hit.nx + cvz * hit.nz;
     if (vn >= 0) return;
     const rn = rz * hit.nx - rx * hit.nz; // perp(r) . n
-    const e = hit.kind === 1 ? 0.22 : 0.3; // cars bounce a bit more than walls
-    // Another vehicle gives way by its mass (momentum is shared); a wall does not.
-    const invOther = 1 / OTHER_MASS[hit.kind];
+    const car = hit.kind >= 2;
+    // Crashes are mostly plastic: crumpling metal soaks up the energy, so the harder the hit the less it
+    // bounces (a parking-speed nudge springs back, a 90 km/h smash barely rebounds). Cars give a bit more.
+    const e = car ? clamp(0.34 - 0.011 * -vn, 0.1, 0.34) : clamp(0.26 - 0.008 * -vn, 0.06, 0.26);
+    // Another vehicle gives way by its own mass (momentum is shared: a bus barely moves, a hatchback is
+    // shoved); a wall does not.
+    const m2 = car ? (this.hostMass(hit, host) ?? OTHER_MASS[hit.kind]) : Infinity;
+    const invOther = 1 / m2;
     const j = (-(1 + e) * vn) / (1 / m + invOther + (rn * rn) / I);
     s.vx += (j * hit.nx) / m;
     s.vz += (j * hit.nz) / m;
-    // Spin from an off-centre hit, softened and capped so a glancing blow deflects rather than pirouettes.
-    s.w += clamp(((j * rn) / I) * 0.35, -2.2, 2.2);
+    // Spin from an off-centre hit: a clipped corner slews the car round (more against another car, which
+    // gives, than a wall); capped so a glancing blow deflects rather than pirouettes forever.
+    s.w += car ? clamp(((j * rn) / I) * 0.6, -3.4, 3.4) : clamp(((j * rn) / I) * 0.35, -2.2, 2.2);
     // Scrape: friction along the wall, capped (keeps most of the speed on glancing hits).
     const tvx = cvx - vn * hit.nx, tvz = cvz - vn * hit.nz;
     const tl = Math.hypot(tvx, tvz);
@@ -490,7 +505,12 @@ export class CarPhysics {
       s.vx -= (jt * tvx) / tl / m;
       s.vz -= (jt * tvz) / tl / m;
     }
-    s.impacts.push({ strength: -vn, slide: tl, kind: hit.kind, x: hit.px, z: hit.pz, nx: hit.nx, nz: hit.nz, j });
+    s.impacts.push({ strength: -vn, slide: tl, kind: hit.kind, x: hit.px, z: hit.pz, nx: hit.nx, nz: hit.nz, j, m2 });
+  }
+
+  /** Mass of the vehicle at the contact: probed a little way inside it, against the normal. */
+  private hostMass(hit: { px: number; pz: number; nx: number; nz: number; kind: SolidKind }, host: PhysHost) {
+    return host.massAt?.(hit.px - hit.nx * 0.25, hit.pz - hit.nz * 0.25, hit.kind);
   }
 
   private updateGearbox(dt: number, inp: DriveInput) {

@@ -1,6 +1,7 @@
 // Learnable-object registry: maps a thing in the world to what it teaches (an "inspect subject").
 // Each kind is one small resolver; adding a new learnable kind = one function + its lexicon words.
 import { LEX, type LexEntry } from './lexicon';
+import { maxwellFoodStalls } from '../food/stalls';
 import { hanOf } from './pinyin';
 
 export type LearnKind = 'vehicle' | 'bus' | 'shop' | 'stall' | 'tree' | 'sign' | 'signal' | 'crossing' | 'busstop' | 'taxistand' | 'landmark' | 'mrt' | 'person';
@@ -248,6 +249,25 @@ export function stallSubject(s: StallDef): InspectSubject {
     moreIds: [...s.dishes.slice(1), 'tanwei', 'laoban', 'dabao', 'haochi', 'shushizhongxin'],
     example: main.ex ?? [`老板，我要${main.hz}。`, `lǎo bǎn, wǒ yào ${main.py}.`, `Boss, I'd like ${main.en}.`],
     sign: { cn: s.cn, en: s.en },
+  };
+}
+
+/**
+ * Any other open stall in the hall (src/food/stalls.ts, built from the same layout as the boards):
+ * its signature dish first (the top of its board), then the rest of the menu.
+ */
+export function foodStallSubject(fs: { id: string; cn?: string; en: string; menu: { dish: string }[] }): InspectSubject {
+  const ids = fs.menu.map((m) => m.dish).filter((i) => LEX[i]);
+  const main = E(ids[0]);
+  return {
+    key: `stall-${fs.id}`,
+    kind: 'stall',
+    kicker: `Hawker stall · ${fs.en}`,
+    phrase: { hz: main.hz, py: main.py, en: main.en },
+    phraseIds: [main.id],
+    moreIds: [...ids.slice(1, 4), 'tanwei', 'laoban', 'dabao'],
+    example: [`老板，我要${main.hz}。`, `lǎo bǎn, wǒ yào ${main.py}.`, `Boss, I'd like ${main.en}.`],
+    sign: { cn: fs.cn ?? '', en: fs.en },
   };
 }
 
@@ -534,6 +554,7 @@ export function registryTargets(): string[] {
     'ayi', 'shushu', 'andi', 'ange', 'nihao', 'ninhao', 'zaoshanghao', 'xiawuhao', 'wanshanghao', 'chifanlema', 'youke', 'pengyou', 'buhaoyisi', 'zaijian', 'ren',
     ...Object.keys(COLOUR_EN), ...Object.values(BUS_NO), ...Object.values(SHOP_KIND_WORD), ...TREE_SPECIES.map((t) => t[1]),
     ...MAXWELL_STALLS.flatMap((s) => s.dishes),
+    ...maxwellFoodStalls().flatMap((s) => s.menu.map((m) => m.dish)),
   ]);
   for (const d of Object.values(SIGN_CODE)) [...d.ids, ...(d.more ?? [])].forEach((i) => s.add(i));
   for (const d of Object.values(LANDMARK_WORDS)) [...d.ids, ...d.more].forEach((i) => s.add(i));

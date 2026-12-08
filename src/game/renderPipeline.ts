@@ -14,8 +14,8 @@ import { N8AOPass } from 'n8ao';
  * warm highlights, contrast-adaptive sharpening, fine grain, faint vignette, muted saturation).
  *
  * Quality tiers:
- *   high   : AO (half res) + bloom + SMAA + full grade (lens CA), 4096 shadow map, DPR <= 1.5
- *   medium : AO (half res, 8 samples, one denoise pass) + one fused output pass
+ *   high   : AO (full res) + bloom + SMAA + full grade (lens CA), 4096 shadow map, DPR <= 1.5
+ *   medium : AO (full res, 8 samples, two 8-tap denoise passes) + one fused output pass
  *            (tone map + sRGB + FXAA + CAS + grade), night-only bloom, 2048 shadows, DPR <= 1.25 (default)
  *   low    : fused output pass without FXAA or AO, night-only bloom, 1024 shadows, DPR 1
  *
@@ -254,7 +254,9 @@ export class RenderPipeline {
     this.aoPass.autoDetectTransparency = false; // avoids a full scene traversal every frame
     const ao = this.aoPass.configuration;
     ao.transparencyAware = false;
-    ao.halfRes = true;
+    // Full resolution: at half resolution the AO noise, upsampled, left blotchy brown mottling on faces,
+    // necks and arms up close (every character near the camera). About 3% of frame time on an M-series GPU.
+    ao.halfRes = false;
     ao.gammaCorrection = false; // OutputPass handles tone mapping + sRGB
     ao.screenSpaceRadius = false;
     ao.aoRadius = 2.5; // metres: five-foot-way arcades, eaves, kerbs, cars on the road
@@ -295,8 +297,12 @@ export class RenderPipeline {
   setQuality(q: GfxQuality) {
     this.quality = q;
     this.aoPass.setQualityMode(q === 'high' ? 'Medium' : 'Performance');
-    // One half-res denoise pass is enough under the grain and FXAA, and halves the AO cost on medium.
-    if (q !== 'high') this.aoPass.configuration.denoiseIterations = 1;
+    // Performance mode takes 8 AO samples. With a single 4-tap denoise pass that noise survived as speckle
+    // on skin up close; two passes of 8 taps smooth it out.
+    if (q !== 'high') {
+      this.aoPass.configuration.denoiseIterations = 2;
+      this.aoPass.configuration.denoiseSamples = 8;
+    }
     const fm = this.fusedPass.material;
     const fxaa = q !== 'low';
     if (('USE_FXAA' in fm.defines) !== fxaa) {
