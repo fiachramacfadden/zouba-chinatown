@@ -360,6 +360,9 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
           hi.add('enamel', arch, { tint: PASTEL[(k + 2) % 6] });
         }
         put(side, f.yaw !== 0);
+        { const X = ['fseatA', 'fseatC', 'warA', 'lordB', 'fseatD', 'rishi', 'fseatB', 'warC']; const B = ['attA', 'manA', 'attC', 'potter', 'attD', 'manB'];
+          put([[B[(k * 2) % 6], -(L / 2 - 0.2 * s), 0.3, 0.9, -0.5], [B[(k * 2 + 3) % 6], L / 2 - 0.2 * s, 0.3, 0.9, 0.5, true]], f.yaw !== 0);
+          if (k > 0) put([[X[(k * 2) % 8], -(L / 2 - 0.95 * s), 0.92, 0.82, -0.25], [X[(k * 2 + 5) % 8], L / 2 - 0.95 * s, 0.92, 0.82, 0.25, true]], f.yaw !== 0); }
       } else {
         // side faces: a shallow niche behind the central deity
         fbox(both, 'enamel', f, 0, y0, out + 0.03, 0.9 * s, T.hw - 0.12 * s, 0.06, { tint: '#6fb4e0', ao: 0.85 });
@@ -429,7 +432,8 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
       both.add('enamel', end, { tint: '#35b8b0' });
       const arch = new THREE.TorusGeometry(1, 0.15, 7, 22, Math.PI * 1.08).rotateZ(-Math.PI * 0.04).scale(RR * 0.82, RH + 0.12, 0.9).rotateY((sx * Math.PI) / 2).translate(sx * (RL / 2 + 0.08), y0 - 0.05, 0);
       { const ap = arch.attributes.position as THREE.BufferAttribute; for (let i = 0; i < ap.count; i++) { const t = Math.max(0, (ap.getY(i) - y0) / (RH + 0.12)); ap.setX(i, ap.getX(i) + sx * 0.26 * t * t); } arch.computeVertexNormals(); }
-      both.add('enamel', arch, { tint: '#5c8fa6', ao: (p) => 0.75 + 0.25 * Math.min(1, (p.y - y0) / RH) });
+      { const ap = arch.attributes.position as THREE.BufferAttribute, cc = new Float32Array(ap.count * 3), c0 = new THREE.Color('#3fae7c'), c1 = new THREE.Color('#f08fb0'), c2 = new THREE.Color('#5c9fc6'); for (let i = 0; i < ap.count; i++) { const band = Math.floor((ap.getY(i) - y0) / 0.13 + Math.abs(ap.getZ(i)) / 0.2); const c = [c0, c1, c2][((band % 3) + 3) % 3]; cc.set([c.r, c.g, c.b], i * 3); } arch.setAttribute('color', new THREE.BufferAttribute(cc, 3)); }
+      both.add('enamel', arch, {});
       const inner = new THREE.TorusGeometry(1, 0.1, 6, 18, Math.PI).scale(RR - 0.2, RH - 0.1, 1.5).rotateY((sx * Math.PI) / 2).translate(sx * (RL / 2 + 0.14), y0, 0);
       hi.add('enamel', inner, { tint: '#f08fb0' });
       place(figs, 'kirtiA', sx * (RL / 2 + 0.34), y0 + RH - 0.32, 0, (sx * Math.PI) / 2, 0.85);

@@ -116,13 +116,19 @@ export function buildJamaeGateway(): THREE.Group {
     const zw = sz * (zf + 0.02), ze = sz * (zf + 0.7);
     const quad = (pts: number[], tint: string, a: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(sz > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); g.computeVertexNormals(); both.add('plaster', g, { tint, ao: a }); };
     const x0 = -cw / 2 - 0.1, x1 = cw / 2 + 0.1;
-    quad([x0, CAP + 0.4, ze, x1, CAP + 0.4, ze, x1, GH, zw, x0, GH, zw], OLIVE, 1); // slope
+    // rounded sheet-metal hood: a convex quarter-round in six strips, standing seams with rivet heads
+    const NS = 6; for (let i = 0; i < NS; i++) { const a0 = (i / NS) * Math.PI / 2, a1 = ((i + 1) / NS) * Math.PI / 2; const yA = CAP + 0.4 + (GH - CAP - 0.4) * Math.sin(a0), yB = CAP + 0.4 + (GH - CAP - 0.4) * Math.sin(a1), zA = zw + (ze - zw) * Math.cos(a0), zB = zw + (ze - zw) * Math.cos(a1); quad([x0, yA, zA, x1, yA, zA, x1, yB, zB, x0, yB, zB], '#8a8d66', 0.86 + 0.14 * (i / NS)); }
+    for (let s5 = 0; s5 <= 5; s5++) for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2 * 0.96; hi.add('plaster', new THREE.SphereGeometry(0.014, 5, 4).translate(x0 + (s5 * (x1 - x0)) / 5 + (s5 === 0 ? 0.03 : s5 === 5 ? -0.03 : 0), CAP + 0.4 + (GH - CAP - 0.4) * Math.sin(a) + 0.006, zw + (ze - zw) * Math.cos(a) + sz * 0.006), { tint: '#777a58' }); }
     quad([x0, CAP + 0.12, ze - sz * 0.08, x1, CAP + 0.12, ze - sz * 0.08, x1, CAP + 0.4, ze, x0, CAP + 0.4, ze], OLIVE, 0.8); // fascia
     quad([x0, CAP + 0.05, zw, x1, CAP + 0.05, zw, x1, CAP + 0.12, ze - sz * 0.08, x0, CAP + 0.12, ze - sz * 0.08], OLIVE_DK, 0.6); // soffit
-    for (let i = 1; i < 5; i++) { const x = x0 + (i * (x1 - x0)) / 5; const rib = new THREE.BoxGeometry(0.035, 0.03, 0.92).rotateX(sz * Math.atan2(GH - CAP - 0.4, 0.68)).translate(x, (GH + CAP + 0.4) / 2 + 0.01, (zw + ze) / 2); hi.add('plaster', rib, { tint: OLIVE_DK }); }
   }
   both.box('plaster', GW - 0.1, GH - CAP - 0.3, GD - 0.9, 0, CAP + 0.3, 0, { tint: OLIVE, ao: 0.9 });
   both.box('plaster', GW - 0.3, 0.05, GD - 0.5, 0, GH, 0, { tint: '#8a8f78' });
+  // rainwater pipe down the right-hand pier, a service cable sagging across, weeds rooted on the hood
+  both.add('plaster', new THREE.CylinderGeometry(0.05, 0.05, GH - 0.1, 8).translate(GW / 2 - 0.08, (GH - 0.1) / 2, zp - 0.05), { tint: OLIVE_DK });
+  for (const by of [0.6, 2.4, 4.2]) hi.box('plaster', 0.14, 0.04, 0.1, GW / 2 - 0.08, by, zp - 0.06, { tint: OLIVE_DK });
+  { const pts: THREE.Vector3[] = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector3(1.9 - t * 0.5, 6.6 - t * 3.4 - Math.sin(t * Math.PI) * 0.35, zp - 0.25 + t * 0.12)); } hi.add('void', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.012, 4), { tint: '#1a1a18' }); }
+  for (const [wx, n] of [[-1.25, 5], [-0.9, 3], [0.35, 2], [1.3, 3]] as [number, number][]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI + wx; const blade = new THREE.ConeGeometry(0.035, 0.26 + 0.1 * ((i * 7) % 3), 4).rotateZ(Math.cos(a) * 0.5).rotateX(Math.sin(a) * 0.5).translate(wx + Math.cos(a) * 0.08, GH + 0.14, zf + 0.25 + Math.sin(a) * 0.06); hi.add('plaster', blade, { tint: i % 2 ? '#5f7a3a' : '#7a8f48' }); }
   // bracket lamps on the pier capitals, floodlights on the roof
   for (const sx of [-1, 1]) { hi.box('void', 0.09, 0.2, 0.09, sx * (GW / 2 - PW / 2), CAP - 0.02, zp + 0.14, { tint: '#d8d8d2' }); hi.box('lamp', 0.07, 0.07, 0.07, sx * (GW / 2 - PW / 2), CAP - 0.1, zp + 0.14, {}); hi.box('void', 0.26, 0.16, 0.1, sx * (GW / 2 - PW / 2), GH + 0.12, zp - 0.3, { tint: '#cfcfc8' }); }
 
@@ -194,7 +200,10 @@ export function buildJamaeGateway(): THREE.Group {
     both.add('plaster', pierced(ww, 4.8, 0.3, [{ x: 0.25, y: 4.05, w: 0.3, h: 0.3, kind: 'diamond' }]).translate(x0, 0, wz), { tint: OLIVE, ao: grime(0, 3) });
     both.box('plaster', ww, 0.1, 0.36, x0, 4.8, wz - 0.15, { tint: OLIVE });
     both.box('void', 0.4, 0.4, 0.04, x0 + 0.25, 3.85, wz - 0.3, { tint: '#22301f' });
-    for (let i = -2; i <= 2; i++) for (const rot of [Math.PI / 4, -Math.PI / 4]) hi.add('glaze', new THREE.BoxGeometry(0.42, 0.03, 0.035).translate(0, i * 0.075, 0).rotateZ(rot).translate(x0 + 0.25, 4.05, wz - 0.12), { tint: '#1f7a5c' });
+    // square vent with a pierced rosette: ring, hub and eight petals
+    hi.add('plaster', new THREE.TorusGeometry(0.12, 0.022, 5, 16).translate(x0 + 0.25, 4.05, wz - 0.1), { tint: '#cfd2bc' });
+    hi.add('plaster', new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8).rotateX(Math.PI / 2).translate(x0 + 0.25, 4.05, wz - 0.1), { tint: '#cfd2bc' });
+    for (let i = 0; i < 8; i++) hi.add('plaster', new THREE.BoxGeometry(0.1, 0.022, 0.03).translate(0.07, 0, 0).rotateZ((i * Math.PI) / 4).translate(x0 + 0.25, 4.05, wz - 0.1), { tint: '#cfd2bc' });
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.65), new THREE.MeshStandardMaterial({ map: plaqueTexture(), roughness: 0.4, metalness: 0.6 }));
     plaque.position.set(x0 - 0.1, 1.95, wz + 0.016); grp.add(plaque);
     hi.box('gold', 0.59, 1.69, 0.02, x0 - 0.1, 1.105, wz, { tint: '#b48a2e' });

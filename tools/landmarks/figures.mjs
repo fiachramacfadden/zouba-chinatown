@@ -366,6 +366,9 @@ export function kirtimukha(c = {}) {
     sc.ball([s * 0.15, fc[1] - 0.02, 0.1], [0.045, 0.06, 0.03], { col: b3, k: 0.01 });
   }
   sc.scaleSince(faceI0, faceD0, [0, 0.56, 0.08], 0.6);
+  // feathered rim: a row of leaf tips fanned round the outer band, and a beaded inner border
+  for (let i = 0; i <= 14; i++) { const a = -0.45 + (i / 14) * (Math.PI + 0.9), cx = Math.cos(a), sy = Math.sin(a); sc.limb([cx * 0.3, cy + sy * 0.3, 0.05], [cx * 0.4, cy + sy * 0.4, 0.035], 0.034, 0.012, { col: i % 2 ? vol : b2, k: 0.008 }); }
+  for (let i = 0; i <= 10; i++) { const a = -0.3 + (i / 10) * (Math.PI + 0.6); sc.ball([Math.cos(a) * 0.15, cy + Math.sin(a) * 0.15, 0.1], 0.016, { col: PAL.gold }); }
   // ogee point and leaf finial over the face; outer scroll leaves stepping down to the volutes
   sc.limb([0, 0.7, 0.07], [0, 0.82, 0.06], 0.035, 0.008, { col: b3 });
   for (const s of [-1, 1]) {

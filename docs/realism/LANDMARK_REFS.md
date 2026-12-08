@@ -127,6 +127,26 @@ Facts: built 1826-35 by the Chulias; South Indian gateway with a Neo-Classical p
 | [Buddha Tooth Relic Temple 14-05-2024(1).jpg](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg) | 2024-05-14 | CC BY-SA 4.0 | LN9267 | 2024 street view |
 | [BTRTM as seen from Maxwell MRT entrance (2025) - img 03.jpg](https://commons.wikimedia.org/wiki/File:BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_03.jpg) | 2025-03-02 | CC BY 4.0 | Chainwit. | From Maxwell MRT, 2025 |
 
+### Measured proportions (first measurement only, 2026-12-09; not yet built)
+
+Source: [Buddha Tooth Relic Temple, Singapore, 20240122 0832 2927](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0832_2927.jpg) (2024-01-22, from across South Bridge Rd, left of the axis). Scale from a man standing at the porch steps (1.72 m = 55 px, 32 px/m at the porch; the wings behind are a little further away, so these heights are lower bounds). **A second photograph from another position is still needed before modelling.**
+
+| Level | Height above the pavement |
+|---|---|
+| Entrance porch eave (grey tiles) | 5.6 m |
+| Side pavilions: balcony floor / eave / ridge | about 6 m / 10.2 m / 11.7 m |
+| Main block: middle eave edge / ridge | 15.2 m / 17 m |
+| Main block: balcony floor (white fascia about 1.4 m deep) | 18.3 m |
+| Main block: top eave edge / ridge | 23 m / 26.7 m |
+| Roof pavilions: eave edge / top | 29 m / 30.5 m |
+| Width across the two wings | about 23-25 m |
+
+**Where the current model differs from this photograph** (offline elevation beside the photo: `$S/landmarks/soft/bt_cmp.jpg`):
+1. Massing. The real front is two projecting three-bay wings with a recessed centre bay, each wing carrying one middle eave, a balconied upper storey, the top eave and a roof pavilion. In front stand two separate two-storey side pavilions with their own balconies and hip-and-gable roofs, and the single-storey entrance porch between them. The model is one wide block of stacked full-width storeys with an eave at every floor.
+2. Roofs. Tang-style eaves run nearly straight and lift only slightly at the corners. The model's corners sweep up sharply in the southern Chinese manner.
+3. Windows. The real bays are cream panels with a modest green-barred window in each; the model's green bars fill almost the whole bay.
+4. Name board: correct as built (reads right to left, 佛牙寺, gold on blue in a gilt dragon frame, 2025-02-18).
+
 Facts: completed 2007, Tang-dynasty style ([official site](https://www.buddhatoothrelictemple.org.sg/); [Wikipedia](https://en.wikipedia.org/wiki/Buddha_Tooth_Relic_Temple_and_Museum)).
 
 **Correction to the earlier build.** The walls were drawn solid dark red. The photographs show cream infill panels
