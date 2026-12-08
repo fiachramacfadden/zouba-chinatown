@@ -1,7 +1,7 @@
-"""Builds the 2048 px texture set for the Rocketbox crowd: public/models/rbhd/<body>_{body,head}_{c,n}.webp.
+"""Builds the close-up texture set for the Rocketbox crowd: public/models/rbhd/<body>_{body,head}_{c,n}.webp.
 
 The crowd GLBs in public/models/rb carry 512 px body and 1024 px head colour maps and no normal maps. People near
-the camera swap these in at run time (src/game/peopleHd.ts): colour and normal maps at full size, taken from the
+the camera swap these in at run time (src/game/peopleHd.ts): 2048 px colour maps and smaller normal maps, from the
 original Rocketbox TGAs (https://github.com/microsoft/Microsoft-Rocketbox, MIT).
 
   python3 tools/rocketbox-hd.py <dir of Rocketbox avatar folders, each with its *_color.tga / *_normal.tga>
@@ -80,6 +80,10 @@ def corr(a, b):
     return float(np.corrcoef(x, y)[0, 1])
 
 
+# GPU budget (src/game/peopleHd.ts HD_MAX = 3 bodies, ~154 MB with mips): colour maps carry the faces and
+# prints at full size; head normals at 1024, body normals (cloth folds) at 512.
+SIZE = {"body_c": 2048, "head_c": 2048, "head_n": 1024, "body_n": 512}
+
 os.makedirs(OUT, exist_ok=True)
 total = 0
 for name, pair in BODIES.items():
@@ -96,8 +100,9 @@ for name, pair in BODIES.items():
     check = {p: corr(maps[f"{p}_c"], ref[f"rb_{p}"]) for p in ("body", "head")}
     flag = "" if min(check.values()) > 0.98 else "   <-- differs from the shipped texture"
     for k, im in maps.items():
-        if im.size[0] != 2048:
-            im = im.resize((2048, 2048), Image.LANCZOS)
+        px = SIZE[k]
+        if im.size[0] != px:
+            im = im.resize((px, px), Image.LANCZOS)
         p = f"{OUT}/{name}_{k}.webp"
         im.save(p, "WEBP", quality=84 if k.endswith("c") else 88, method=6)
         total += os.path.getsize(p)

@@ -8,14 +8,14 @@ import * as THREE from 'three';
  *    of the hard plastic terminator; a glossier eyeball, so the sun and sky leave a soft wet sheen on it.
  * 2. Texture streaming (RbHd): the crowd GLBs carry 512 px body and 1024 px head maps. The bodies worn by the
  *    people nearest the camera (within HD_NEAR metres, at most HD_MAX bodies at a time) swap in 2048 px colour
- *    and normal maps from public/models/rbhd (tools/rocketbox-hd.py); they swap back when everyone wearing that
+ *    maps and normal maps from public/models/rbhd (tools/rocketbox-hd.py); they swap back when everyone wearing that
  *    body has walked away. The swap changes the shared texture objects in place, so every material cloned from
  *    the body (tee recolours, police uniform, 红乐's silk) follows, and no shader recompiles.
  */
 
 const HD_NEAR = 15;
 const HD_FAR = 22; // hysteresis: an upgraded body is released only once nobody wearing it is this close
-const HD_MAX = 4; // 2048 px RGBA with mips is ~22 MB of GPU memory per map, four maps per body
+const HD_MAX = 3; // per body ~51 MB of GPU memory with mips: two 2048 px colour maps, 1024 head and 512 body normals
 const HD_HOLD = 4; // seconds a released body keeps its maps, in case someone turns back
 
 /**
