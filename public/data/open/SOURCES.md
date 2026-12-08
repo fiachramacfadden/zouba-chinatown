@@ -134,6 +134,24 @@ Notes on this batch:
 
 No Google Maps, Places, Street View or 3D Tiles content was used for any of the above.
 
+## Round 2 references: Chinatown Complex, People's Park Complex, skyline facades, Smith St, Blk 333 (2026-12-08, am-world)
+
+All modelled by hand on procedural canvas textures; the photos below were looked at for colours, layout
+and proportions only (no pixels copied, nothing traced). Textures reused: ambientCG `Granite005A` (steps)
+and Poly Haven `painted_plaster_wall` (painted render), both CC0 and already credited.
+
+| Place (file) | Reference, date | Licence of the reference |
+|---|---|---|
+| Chinatown Complex front (`chinatownComplex.ts`): panel colours and arrangement, canopy, frame, name board | Commons File:Chinatown_Complex_09-11-2023(1).jpg to (6).jpg (2023-11-09); File:Chinatown,_Singapore_24_September_2024_01.jpg (2024-09-24); File:Singapore_(2026)_-_192.jpg (2026-11-23) | CC BY-SA 4.0 (look-only) |
+| People's Park Complex (`peoplesParkComplex.ts`): red-and-white repaint, pearl logo, crown, end panels with 珍 珠 坊, service cores, podium, billboard | Owner's reference photos (2026-12-08, look-only, not in the repo); Commons File:People's_Park_Complex photos of 2026-02-17 by S5A-0043 (from Smith St and from Pagoda St); repaint dates from mothership.sg (2025-05-27) | CC BY 4.0 (look-only) |
+| The Pinnacle@Duxton facade (`skyline.ts`) | Commons photos of 2023-08-14 (Julle) and 2024-01-22 (Jakubhal) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
+| Hong Lim blocks colours (`skyline.ts`) | Commons photo of Hong Lim Market exterior, 2025-09-12 (Kbseah) | CC BY-SA 4.0 (look-only) |
+| Tanjong Pagar Plaza colours (`skyline.ts`) | Commons photo of 2019-02-09 (Wanderingchina); older than wanted, low confidence | CC BY-SA 4.0 (look-only) |
+| Kreta Ayer blocks behind Chinatown Complex (`skyline.ts`) | the 2024-09-24 Chinatown Complex photo above | CC BY-SA 4.0 (look-only) |
+| Blk 333 Kreta Ayer Rd stands (19 storeys, 1981) | HDB Property Information on data.gov.sg (above), data to 2025-12-31 | Singapore Open Data Licence v1.0 |
+| Smith St canopy (centre columns, soffit panels), no deck, tables or kiosks since the food street closed | Commons Smith St photos of 2026-02-17 (S5A-0043); closure on 2021-10-22 per mothership.sg; master tenancy per SLA press release (2023-11-30) | CC BY 4.0 (look-only) |
+| Smith St food-street signboards (`shopfrontArt.ts` SMITH_FNB) | Invented names; types per the photos and the 2025 tenant list (yahoo / Chinatown Business Association, 2025-02-14) | n/a |
+
 ## Searched but empty in this area
 
 - data.gov.sg LTA Bicycle Rack (d_937424cca6d1617288a82a7aeb89f76d): no racks inside the window.
