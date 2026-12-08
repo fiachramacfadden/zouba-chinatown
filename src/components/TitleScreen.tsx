@@ -246,31 +246,38 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
         <h1 className="zbt-word">
           ZǒuBa <span lang="zh">走吧</span>
         </h1>
-        <p className="zbt-tag">Speak to move. Chinatown, Singapore.</p>
+        <p className="zbt-tag">Mandarin, one street at a time. Chinatown, Singapore.</p>
 
         {ready ? (
-          <button className="zbt-press" onClick={(e) => { e.stopPropagation(); dismiss(true); }} autoFocus>
-            <span className="zb-k">↵</span> Enter to start
+          <button className="zbt-press" data-testid="title-start" aria-label="Start" onClick={(e) => { e.stopPropagation(); dismiss(true); }} autoFocus>
+            <span className="zb-k">↵</span>
+            <span className="zb-hz" lang="zh-Hans">走吧</span>
+            <span>Start</span>
           </button>
         ) : (
           <div className="zbt-load">
-            <div className="zbt-bar">
+            <div className="zbt-bar" data-busy="" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={label}>
               <div className="zbt-fill" style={{ transform: `scaleX(${progress.toFixed(3)})` }} />
             </div>
             <div className="zbt-load-row">
               <span>{label}</span>
               <span className="zbt-pct">{Math.round(progress * 100)}%</span>
             </div>
-            {loadError && (
-              <div className="zbt-error">
-                Loading hit a problem: {loadError.slice(0, 140)}
-                <button onClick={(e) => { e.stopPropagation(); location.reload(); }}>Reload</button>
+            {/* slow, or something failed to load: one quiet row (the detail is in the server log, not here) */}
+            {(loadError || showEscape) && (
+              <div className="zbt-outs" id="title-outs">
+                {loadError && <span data-words="note">Something didn’t load.</span>}
+                {loadError && (
+                  <button className="zbt-out" data-tone="acc" onClick={(e) => { e.stopPropagation(); location.reload(); }}>
+                    Reload
+                  </button>
+                )}
+                {showEscape && (
+                  <button className="zbt-out" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
+                    Start anyway
+                  </button>
+                )}
               </div>
-            )}
-            {showEscape && (
-              <button className="zbt-escape" onClick={(e) => { e.stopPropagation(); dismiss(true); }}>
-                Start anyway
-              </button>
             )}
           </div>
         )}

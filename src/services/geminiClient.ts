@@ -84,7 +84,7 @@ let voiceNoteShown = false;
 function voiceOfflineNote() {
   if (voiceNoteShown) return;
   voiceNoteShown = true;
-  gameEvents.emit({ type: 'notify', title: 'Voice offline', body: 'The voices are taking a break. Read along for now.' });
+  gameEvents.emit({ type: 'notify', title: 'Voice offline', body: 'Read along for now.' });
 }
 
 /** True only within the user's own click or key press (Safari 16.4+, Chrome). Without the API, stay quiet. */
@@ -372,7 +372,7 @@ export class GeminiLiveSession {
       const tok = await tokenRes.json();
       if (tok.unavailable) {
         aiStatus.markUnavailable(tok.retryInSec);
-        this.callbacks.onStatus('error', 'Live voice is offline right now. Try again later.');
+        this.callbacks.onStatus('error', 'The call line is resting. Try later.');
         return;
       }
       const { token, model, systemInstruction } = tok;
