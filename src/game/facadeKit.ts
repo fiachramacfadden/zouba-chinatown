@@ -658,7 +658,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     vec2 dp = w.xz - s.xy;
     if (abs(dot(dp, n.xz)) > 0.9) continue;
     float a = dot(dp, tn);
-    if (abs(a) > s.z + 2.2) continue;
+    if (abs(a) > s.z + 1.0) continue;
     float age = fkNow - fkSmashT[i];
     // the hole it ends as: long daggers plus fine teeth, different up each side and along the top
     float sd = a < 0.0 ? 3.7 : 9.1;
@@ -676,13 +676,13 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     outv.x = max(outv.x, inside);
     float dOut = max(abs(a) - edge, v - top);
     // crazed: at first everything the crack front has reached, afterwards the fringe round the hole
-    float front = step(r, age * 14.0) * step(abs(a), s.z + 1.9);
+    float front = step(r, age * 14.0) * step(abs(a), s.z + 0.75);
     float fringe = dOut > 0.0 ? 1.0 - smoothstep(0.05, 0.6, dOut) : 1.0;
     float cz = front * max(fringe, 1.0 - smoothstep(0.5, 1.4, age));
     if (cz > outv.z) {
       outv.z = cz;
       // crack pattern laid out round the impact: radial and ring cracks close in, dice further out
-      fkWeb = vec2(log(r + 0.06) * 11.0 + s.w, atan(rr.y, rr.x) * 9.5);
+      fkWeb = vec2(log(r + 0.06) * 19.0 + s.w, atan(rr.y, rr.x) * 16.0);
     }
     if (dOut > 0.0 && inside < 0.5 && open > 0.5) outv.y = max(outv.y, 1.0 - smoothstep(0.004, 0.022, dOut));
   }
@@ -826,7 +826,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     // whole sheet turns milky. Two scales: the web round the impact, and fine dice inside its cells.
     vec2 c1 = fkCraze(fkWeb);
     vec2 c2 = fkCraze(vIUv * 42.0);
-    float crack = max(1.0 - smoothstep(0.02, 0.1, c1.x), (1.0 - smoothstep(0.03, 0.16, c2.x)) * 0.75);
+    float crack = max((1.0 - smoothstep(0.02, 0.09, c1.x)) * 0.8, (1.0 - smoothstep(0.03, 0.16, c2.x)) * 0.8);
     float dice = mix(0.72, 1.3, c2.y) * mix(0.85, 1.15, c1.y);
     vec3 milk = vec3(0.66, 0.74, 0.72) * mix(0.6, 0.2, fkNight);
     vec3 crazed = mix(outgoingLight * dice, milk, 0.38) + crack * vec3(0.55, 0.62, 0.6) * mix(1.0, 0.3, fkNight);
@@ -837,7 +837,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
 #include <opaque_fragment>`
       );
   };
-  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s6`;
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s7`;
   return m;
 }
 

@@ -350,9 +350,9 @@ export class DriveController {
       this.skids.add(i, px, gy, pz, sideX, sideZ, mark, sp.cls === 'bus' || sp.cls === 'busDouble' || sp.cls === 'lorry' ? 0.32 : sp.cls === 'motorbike' ? 0.14 : 0.24);
       // smoke where a tyre is really sliding (wet: steam-thin)
       // (rubber only smokes when it is dragged fast: a slow scrub at full lock squeals and marks, no more)
-      const smokeAmt = wh.skid * clamp((wh.slideV - 3.5) / 5, 0, 1) * (this.wet ? 0.35 : 1) * (wh.load > 200 ? 1 : 0);
+      const smokeAmt = wh.skid * clamp((wh.slideV - 2.6) / 3.2, 0, 1) * (this.wet ? 0.35 : 1) * (wh.load > 200 ? 1 : 0);
       if (smokeAmt > 0.2 && stepped) {
-        this.emitAcc[i] += dt * 52 * smokeAmt;
+        this.emitAcc[i] += dt * 60 * (0.35 + 0.65 * smokeAmt);
         while (this.emitAcc[i] > 1) {
           this.emitAcc[i] -= 1;
           this.smoke.emit(px, gy, pz, s.vx * 0.1, s.vz * 0.1, smokeAmt, 'smoke');
