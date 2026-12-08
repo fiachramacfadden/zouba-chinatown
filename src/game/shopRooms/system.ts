@@ -60,9 +60,9 @@ const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
-const LIGHT_GAIN = 3.2;
+const LIGHT_GAIN = 2.4;
 /** Night: the room light as a share of its day strength (see applyLightLevels), and the lit panels and tubes. */
-const NIGHT_ROOM = 0.9;
+const NIGHT_ROOM = 0.73;
 const NIGHT_LIT = 0.6;
 /** The spill outside an opening by day, as a share of the room's strength, and how far it reaches (m). */
 const SPILL_DAY = 0.3;
