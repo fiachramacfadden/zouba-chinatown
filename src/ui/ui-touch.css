@@ -250,6 +250,6 @@ body.zb-touch-walking #hud-corner {
   bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 136px) !important;
 }
 /* a card or the phone is up: the controls step aside */
-body:has(.zb-dock, #phone, .zb-sheet, #journal) .zb-touch {
+body:has(.zb-dock, #phone, .zb-sheet, #journal, .zbt-main, .st-stop, #story-notice) .zb-touch {
   display: none;
 }
