@@ -44,6 +44,7 @@ import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
+import type { RbHd } from './peopleHd';
 import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
@@ -1323,6 +1324,9 @@ export class GameEngine {
       // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
       // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
       const rb = await rbPromise;
+      this.dbgLoadGltf = loadGltf;
+      this.dbgRb = rb;
+      this.rbHd = rb?.hd ?? null;
       if (rb) {
         this.policeRigReady = true;
         // Once the start view's tiles are in (the title is up), or 30 s on at the latest.
@@ -5615,6 +5619,62 @@ export class GameEngine {
     return true;
   }
 
+  /** 2048 px maps for the crowd bodies nearest the camera (peopleHd.ts). */
+  public rbHd: RbHd | null = null;
+  private dbgLoadGltf: ((url: string) => Promise<any>) | null = null;
+  private dbgRb: Awaited<ReturnType<typeof loadRocketbox>> | null = null;
+  /**
+   * Character comparison hook (screenshots, frame-time tests): stands a crowd body ('rb:<archetype>@<variant>',
+   * 'rb:hongle') or any skinned GLB built on the Rocketbox skeleton (url, scaled to h metres) at (x, z) facing
+   * heading (radians), in the given clip at time t; animate keeps it playing. debugClearSpawned() removes them.
+   */
+  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean } = {}) {
+    if (!this.dbgRb || !this.dbgLoadGltf) return null;
+    const female = opts.female ?? true;
+    let model: THREE.Object3D;
+    let clips: Record<string, THREE.AnimationClip>;
+    if (url.startsWith('rb:')) {
+      const [arch, v] = url.slice(3).split('@');
+      const look = arch === 'hongle' ? hongleLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
+      const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped');
+      model = h.model;
+      clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
+    } else {
+      const g = await this.dbgLoadGltf(url);
+      model = SkeletonUtils.clone(g.scene);
+      model.traverse((o: any) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+        }
+      });
+      model.updateMatrixWorld(true);
+      const top = model.getObjectByName('HeadTop_End');
+      const hh = top ? top.getWorldPosition(new THREE.Vector3()).y + 0.02 : 1.7;
+      const inner = model.getObjectByName('rb_scale');
+      if (inner && opts.h) inner.scale.multiplyScalar(opts.h / hh);
+      clips = this.dbgRb.make(female, 1, pickLook(female, 1), 'ped').clips as unknown as Record<string, THREE.AnimationClip>;
+    }
+    model.position.set(x, this.city.getWalkableFloorY(x, z), z);
+    model.rotation.y = heading;
+    this.scene.add(model);
+    const mixer = new THREE.AnimationMixer(model);
+    mixer.clipAction(clips[opts.clip ?? 'idle']).play();
+    mixer.update(opts.t ?? 0.5);
+    model.userData.dbgMixer = mixer;
+    if (opts.animate) this.ambientMixers.push(mixer);
+    (this.dbgSpawned ??= []).push(model);
+    return model;
+  }
+  private dbgSpawned: THREE.Object3D[] | undefined;
+  public debugClearSpawned() {
+    const gone = new Set((this.dbgSpawned ?? []).map((m) => m.userData.dbgMixer));
+    this.ambientMixers = this.ambientMixers.filter((m) => !gone.has(m));
+    for (const m of this.dbgSpawned ?? []) m.removeFromParent();
+    this.dbgSpawned = [];
+  }
+
   private dbgCam: { pos: THREE.Vector3; target: THREE.Vector3; fov: number | null } | null = null;
   /**
    * Screenshot/debug camera: holds the camera at pos looking at target (optional fov) until called
@@ -5945,6 +6005,7 @@ export class GameEngine {
       return;
     }
     this.drawOnce = false;
+    this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
     this.quality.beginGpu();
     this.pipeline.render(elapsed);
     this.quality.endGpu();

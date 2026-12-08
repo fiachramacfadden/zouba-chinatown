@@ -5,7 +5,10 @@ re-toned to the same skin.
 
 One-off asset step; the outputs are converted into public/models/rb/Female_Adult_11_Hongle.glb.
 
-  python3 tools/hongle-dress.py <dir with the f011 body and f003 head TGAs> <out dir>
+  python3 tools/hongle-dress.py <dir with the f011 body and f003 head TGAs> <out dir> [size]
+
+With a size (2048 for the HD set in public/models/rbhd, see tools/rocketbox-hd.py) all four maps are written at
+that size.
 
 tools/hongle-mesh.json holds the bind-pose positions and UVs of Female_Adult_11's body and head meshes (y up,
 +z forward, metres): every texel is given its 3D position, which places the waist, the shoe line and the
@@ -24,6 +27,8 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else None
+C_PX, N_PX = SIZE or 1024, SIZE or 512  # colour maps and the body normal; the head normal
 HERE = __file__.rsplit("/", 1)[0]
 
 RED = np.array([0.64, 0.055, 0.085])  # a clear, slightly cool red under even light (sRGB)
@@ -214,8 +219,8 @@ fw = np.where(sleeves | bare_foot, 1.0, np.where(calf, np.clip((yy - TOP) / 90.0
 target = np.stack([0.5 + grain, 0.5 - grain, np.ones_like(grain)], -1)
 nout = nout * (1 - fw) + target * fw
 
-Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(f"{OUT}/body_color.png")
-Image.fromarray((np.clip(nout, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(f"{OUT}/body_normal.png")
+Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((C_PX, C_PX), Image.LANCZOS).save(f"{OUT}/body_color.png")
+Image.fromarray((np.clip(nout, 0, 1) * 255).astype(np.uint8)).resize((C_PX, C_PX), Image.LANCZOS).save(f"{OUT}/body_normal.png")
 
 # ------------------------------------------------------------------------------------------------ the head
 # Female_Adult_03's face, with its skin re-toned to match. Her painted bob is left under the long hair.
@@ -240,9 +245,9 @@ _cm = cloth.astype(np.float32)
 _grow = (blur(_cm, 24) > 0.002) & np.isnan(hp[..., 0])
 _fill = np.stack([blur(hout[..., c] * _cm, 24) for c in range(3)], -1) / np.maximum(blur(_cm, 24), 1e-5)[..., None]
 hout[_grow] = np.clip(_fill[_grow], 0, 1)
-Image.fromarray((np.clip(hout, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(f"{OUT}/head_color.png")
+Image.fromarray((np.clip(hout, 0, 1) * 255).astype(np.uint8)).resize((C_PX, C_PX), Image.LANCZOS).save(f"{OUT}/head_color.png")
 hn = load("f003_head_normal.tga")
 _cf = np.clip(blur(cloth.astype(np.float32), 3) * 1.5, 0, 1)[..., None]
 hn = hn * (1 - _cf) + np.array([0.5, 0.5, 1.0]) * _cf  # smooth cloth, not skin
-Image.fromarray((np.clip(hn, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f"{OUT}/head_normal.png")
+Image.fromarray((np.clip(hn, 0, 1) * 255).astype(np.uint8)).resize((N_PX, N_PX), Image.LANCZOS).save(f"{OUT}/head_normal.png")
 print("dress px", int(dress.sum()), "sleeves", int(sleeves.sum()), "skin k body", np.round(SKIN / np.maximum(1e-3, col[is_skin].mean(0)), 2), "head k", np.round(k, 2))

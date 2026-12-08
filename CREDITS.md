@@ -85,6 +85,7 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 - Avatars used: Male_Adult_01, 09, 11, 15, 16; Business_Male_02, 06; Female_Adult_03, 06, 08, 11, 17; Business_Female_03; Chef_Female_01. Some bodies are paired with head textures from Male_Adult_10, Male_Adult_17, Business_Male_02/06, Female_Adult_03 and Business_Female_01/03 (file names show body_head).
 - Animations: idle, walk, jog, talk and phone clips from the Rocketbox animation set, trimmed.
 - Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).
+- Close-up 2048 px colour and normal maps (`public/models/rbhd/`) converted from the original Rocketbox textures, same licence.
 
 ## Open map data (public/data/open/*)
 
