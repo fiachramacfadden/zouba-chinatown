@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAiAvailable } from '../services/aiStatus';
 import { PhrasebookApp } from './learn/PhrasebookApp';
 import { TeacherApp } from './lessons/TeacherApp';
 import { learnBus } from '../learn/bus';
@@ -73,6 +74,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
   onFastTravel,
   onPracticeWord,
 }) => {
+  const aiOn = useAiAvailable();
   const [app, setApp] = useState<PhoneApp>('home');
   const [svHeadingOffset, setSvHeadingOffset] = useState(0);
 
@@ -204,7 +206,10 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                     icon: Settings,
                     bg: 'from-zinc-500 to-zinc-800',
                   },
-                ].map((item) => {
+                ]
+                  // the live voice call needs the AI service: hidden while it is down
+                  .filter((item) => item.id !== 'call' || aiOn || liveStatus === 'live')
+                  .map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
@@ -290,6 +295,9 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
                 <strong className="text-amber-300">你好</strong> — Gemini 4 Live hears your tones and moves your character live!
               </p>
 
+              {!aiOn && liveStatus !== 'live' ? (
+                <p className="text-[12px] text-zinc-300">Live voice is resting for now. Try again later.</p>
+              ) : (
               <button
                 onClick={onToggleLive}
                 className={`w-16 h-16 rounded-full flex items-center justify-center shadow-2xl transition cursor-pointer ${
@@ -300,6 +308,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
               >
                 {liveStatus === 'live' ? <PhoneOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
               </button>
+              )}
             </div>
           )}
 

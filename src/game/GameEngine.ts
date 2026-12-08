@@ -45,7 +45,7 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -1542,7 +1542,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : inst.spot.look === 'teacher' ? teacherLook() : undefined);
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
@@ -5137,6 +5137,11 @@ export class GameEngine {
         const ahead = samplePolyline(st.path.points, st.path.cumLengths, st.dist + st.dir * 0.9);
         const ax = ahead.x + Math.cos(ahead.heading) * st.side;
         const az = ahead.z - Math.sin(ahead.heading) * st.side;
+        const lw = this.learnHold?.walk; // the teacher's class: walkers turn back rather than cross the set
+        if (lw && Math.hypot(ax - lw.x, az - lw.z) < lw.r && Math.hypot(ax - lw.x, az - lw.z) < Math.hypot(st.group.position.x - lw.x, st.group.position.z - lw.z)) {
+          st.dir = st.dir > 0 ? -1 : 1;
+          continue;
+        }
         const dPlayer = Math.hypot(ax - this.playerPos.x, az - this.playerPos.z);
         if (!this.activeVehicle && dPlayer < PERSON_HIT + 0.05) {
           if (!st.blockedSince) st.blockedSince = nowMs;
@@ -5638,7 +5643,7 @@ export class GameEngine {
     let clips: Record<string, THREE.AnimationClip>;
     if (url.startsWith('rb:')) {
       const [arch, v] = url.slice(3).split('@');
-      const look = arch === 'hongle' ? hongleLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
+      const look = arch === 'hongle' ? hongleLook() : arch === 'teacher' ? teacherLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
       const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped');
       model = h.model;
       clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
@@ -6101,6 +6106,74 @@ export class GameEngine {
     return p ? { x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z } : null;
   }
 
+  /** Head bones of a model, found once and cached (Mixamo names on Rocketbox, HeadTop_End on others). */
+  private learnHeadBones(obj: THREE.Object3D) {
+    let b = obj.userData.learnHead as { head: THREE.Object3D | null; top: THREE.Object3D | null } | undefined;
+    if (!b) {
+      let head: THREE.Object3D | null = null;
+      let top: THREE.Object3D | null = null;
+      obj.traverse((o) => {
+        if (!(o as THREE.Bone).isBone) return;
+        const n = o.name.replace(/^mixamorig:?/, '');
+        if (!top && /HeadTop_End$/.test(n)) top = o;
+        if (!head && /(^|[^a-z])Head$/i.test(n) && !/HeadTop/.test(n)) head = o;
+      });
+      b = { head, top };
+      obj.userData.learnHead = b;
+    }
+    return b;
+  }
+
+  /**
+   * The live head of a model in world space: the crown (top of the head) and the face centre, with a
+   * head radius. Falls back to standing height when a model has no head bone. Read-only.
+   */
+  private learnHeadOf(obj: THREE.Object3D) {
+    const b = this.learnHeadBones(obj);
+    const feet = obj.position;
+    const face = new THREE.Vector3(feet.x, feet.y + 1.6, feet.z);
+    const crown = new THREE.Vector3(feet.x, feet.y + 1.78, feet.z);
+    if (b.head) b.head.getWorldPosition(face);
+    if (b.top) b.top.getWorldPosition(crown);
+    else if (b.head) crown.copy(face).setY(face.y + 0.2);
+    if (b.head && b.top) face.lerp(crown, 0.35); // the bone sits at the neck; the face is above it
+    const r = Math.max(0.1, Math.min(0.16, crown.distanceTo(face) * 0.9));
+    return { crown, face, r };
+  }
+
+  /** Person i's head (crown, face centre, radius) in world space, or null. */
+  public learnPersonHead(i: number) {
+    const p = this.people[i];
+    if (!p) return null;
+    const h = this.learnHeadOf(p.obj);
+    return { crown: { x: h.crown.x, y: h.crown.y, z: h.crown.z }, face: { x: h.face.x, y: h.face.y, z: h.face.z }, r: h.r };
+  }
+
+  /**
+   * On-screen boxes (CSS pixels) of the faces within `maxDist` of the camera and in front of it, nearest
+   * first, so HUD cards can keep off them. Includes debug-spawned figures. Read-only.
+   */
+  public learnFacesOnScreen(maxDist = 9, n = 6) {
+    const cam = this.camera.position;
+    const objs: THREE.Object3D[] = [];
+    for (const p of this.people) if (p.obj.visible && p.obj.position.distanceTo(cam) < maxDist + 2) objs.push(p.obj);
+    for (const m of this.dbgSpawned ?? []) if (m.parent && m.position.distanceTo(cam) < maxDist + 2) objs.push(m);
+    const out: { x0: number; y0: number; x1: number; y1: number; d: number }[] = [];
+    const camDir = this.camera.getWorldDirection(this._learnV.clone());
+    for (const o of objs) {
+      const h = this.learnHeadOf(o);
+      const d = h.face.distanceTo(cam);
+      if (d > maxDist || h.face.clone().sub(cam).dot(camDir) <= 0.05) continue;
+      // project the face centre and a point one head radius off it (sideways on screen) for the size
+      const c = this.learnProject(h.face.x, h.face.y, h.face.z);
+      const up = this.learnProject(h.crown.x, h.crown.y + 0.04, h.crown.z);
+      const chin = this.learnProject(h.face.x, h.face.y - h.r * 1.3, h.face.z);
+      const half = Math.max(8, Math.abs(chin.y - up.y) * 0.5);
+      out.push({ x0: c.x - half, x1: c.x + half, y0: Math.min(up.y, chin.y), y1: Math.max(up.y, chin.y), d });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, n);
+  }
+
   /** Index of the person standing at a spot (by spot id) or with a name, for world-anchored UI. -1 if none. */
   public learnPersonIndex(spotOrName: string) {
     return this.people.findIndex((p) => p.spot?.spot.id === spotOrName || p.name === spotOrName);
@@ -6118,9 +6191,136 @@ export class GameEngine {
    * nothing here touches the player, the camera or vehicles. Resolves on arrival.
    */
   /** Traffic holds short of this circle (the teacher's class), or null. */
-  private learnHold: { x: number; z: number; r: number } | null = null;
-  public learnHoldTraffic(h: { x: number; z: number; r: number } | null) {
+  private learnHold: { x: number; z: number; r: number; walk?: { x: number; z: number; r: number } } | null = null;
+  /** Traffic waits outside r; walkers turn back before stepping into `walk` (the class set). */
+  public learnHoldTraffic(h: { x: number; z: number; r: number; walk?: { x: number; z: number; r: number } } | null) {
     this.learnHold = h;
+  }
+
+  /**
+   * Static world meshes for the class's sight checks (read-only; cached for a moment): no people,
+   * no player, no sky, nothing see-through (soft shadows, glass), no skinned or animated meshes.
+   */
+  private learnRayCache: { at: number; x: number; z: number; list: THREE.Object3D[] } | null = null;
+  /**
+   * Collect the meshes near x,z for the class's sight checks (explicit stack, no people, player, sky
+   * or see-through materials). Big meshes (town-wide merged batches, photogrammetry tiles) would make
+   * every ray test hundreds of thousands of triangles, so with `budgetMs` (the warm-up) their triangles
+   * within 50 m are copied into small world-space proxies with a BVH. The live world is never touched.
+   * The warm-up yields a frame whenever a slice runs over budget; without a budget it runs in one go
+   * and tests big meshes directly (slow, but only a fallback).
+   */
+  private async learnCollectRayTargets(x: number, z: number, budgetMs = Infinity) {
+    const skip = new Set<THREE.Object3D>([this.playerRoot, this.skyDome.mesh]);
+    for (const p of this.people) skip.add(p.obj);
+    for (const st of this.strollers) skip.add(st.group);
+    const warm = budgetMs !== Infinity;
+    const bvh = warm ? await import('three-mesh-bvh') : null;
+    const list: THREE.Object3D[] = [];
+    const sph = new THREE.Sphere();
+    const stack: THREE.Object3D[] = [this.scene];
+    const R = 50;
+    let slice = performance.now();
+    const breathe = async () => {
+      if (warm && performance.now() - slice > budgetMs) {
+        this.learnSliceMs = Math.max(this.learnSliceMs, performance.now() - slice);
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+        slice = performance.now();
+      }
+    };
+    const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    while (stack.length) {
+      if (warm) await breathe();
+      const o = stack.pop()!;
+      if (!o.visible || skip.has(o) || o.name === 'class-set') continue;
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) continue;
+      for (const ch of o.children) stack.push(ch);
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) continue;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((q) => q && q.transparent && q.opacity < 0.95)) continue;
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingSphere) continue;
+      sph.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);
+      if (Math.hypot(sph.center.x - x, sph.center.z - z) - sph.radius > R) continue;
+      const pos = g.getAttribute('position');
+      const idx = g.index;
+      const tris = (idx ? idx.count : pos?.count ?? 0) / 3;
+      if (!warm || !pos || tris < 4000 || (m as THREE.InstancedMesh).isInstancedMesh) {
+        list.push(m);
+        continue;
+      }
+      // a big mesh: keep only its triangles near the class, in world space
+      const out: number[] = [];
+      const mw = m.matrixWorld;
+      for (let t = 0; t < tris; t++) {
+        if (warm && (t & 1023) === 0) await breathe();
+        const ia = idx ? idx.getX(t * 3) : t * 3, ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        va.fromBufferAttribute(pos, ia).applyMatrix4(mw);
+        vb.fromBufferAttribute(pos, ib).applyMatrix4(mw);
+        vc.fromBufferAttribute(pos, ic).applyMatrix4(mw);
+        const near = (v: THREE.Vector3) => Math.abs(v.x - x) < R && Math.abs(v.z - z) < R;
+        if (near(va) || near(vb) || near(vc)) out.push(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z);
+      }
+      if (!out.length) continue;
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+      const proxy = new THREE.Mesh(pg, proxyMat);
+      if (bvh && out.length / 9 > 500) {
+        (pg as unknown as { boundsTree: unknown }).boundsTree = new bvh.MeshBVH(pg);
+        proxy.raycast = bvh.acceleratedRaycast as unknown as THREE.Mesh['raycast'];
+        if (warm) await breathe();
+      }
+      list.push(proxy);
+    }
+    this.learnReleaseSight();
+    this.learnRayCache = { at: performance.now(), x, z, list };
+    return list;
+  }
+  /** Free the sight-check proxies (after the class). */
+  public learnReleaseSight() {
+    for (const o of this.learnRayCache?.list ?? []) if (!o.parent) (o as THREE.Mesh).geometry.dispose();
+    this.learnRayCache = null;
+  }
+  /** Longest uninterrupted slice of the last warm-up, in ms (for the class's no-hitch test). */
+  public learnSliceMs = 0;
+  /** Warm the sight-check mesh list over several frames (call before a burst of sight checks). */
+  public async learnPrepareSight(x: number, z: number) {
+    this.learnSliceMs = 0;
+    const t = performance.now();
+    await this.learnCollectRayTargets(x, z, 6);
+    if (this.learnSliceMs === 0) this.learnSliceMs = performance.now() - t;
+  }
+  private learnRayTargets(x: number, z: number) {
+    const c = this.learnRayCache;
+    // sight lines are a few metres long: meshes within 50 m of a centre serve every query within 30 m (one class)
+    if (c && performance.now() - c.at < 60000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
+    // not warmed: collect in one go (the async function runs synchronously with no budget)
+    void this.learnCollectRayTargets(x, z);
+    return this.learnRayCache!.list;
+  }
+  private learnRay = new THREE.Raycaster();
+  /** True when nothing solid stands on the line from a to b (the last `endPad` metres are not tested). */
+  public learnSightClear(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, endPad = 0.3) {
+    const from = new THREE.Vector3(a.x, a.y, a.z);
+    const dir = new THREE.Vector3(b.x, b.y, b.z).sub(from);
+    const len = dir.length();
+    if (len <= endPad) return true;
+    this.learnRay.set(from, dir.normalize());
+    this.learnRay.near = 0.05;
+    this.learnRay.far = len - endPad;
+    return this.learnRay.intersectObjects(this.learnRayTargets(a.x, a.z), false).length === 0;
+  }
+  /** Height above the floor of anything standing at x,z below `h` metres (a bush, bench, planter), or 0. */
+  public learnHeadroom(x: number, z: number, h = 1.9) {
+    const y0 = this.city.getWalkableFloorY(x, z);
+    this.learnRay.set(new THREE.Vector3(x, y0 + h, z), new THREE.Vector3(0, -1, 0));
+    this.learnRay.near = 0;
+    this.learnRay.far = h - 0.25;
+    const hit = this.learnRay.intersectObjects(this.learnRayTargets(x, z), false)[0];
+    return hit ? h - hit.distance : 0;
   }
 
   /** Clear open ground for a prop or the camera: off the road, not inside a building or street furniture. */

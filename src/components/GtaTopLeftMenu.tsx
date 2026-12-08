@@ -1,11 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gradeOffline } from '../learn/speak';
-import { spacedPy } from './learn/ToneText';
+import { acceptedOffline, VOICE_CHECK_OFFLINE } from '../learn/speak';
 import { Volume2, X } from 'lucide-react';
 import { MasteryState, VOCAB_MAP, VocabItem } from '../data/vocab';
 import {
   evaluateSpokenMandarin,
-  pitchOf,
   fetchNpcChat,
   listen, playMandarinPronunciation,
   SpeechEvalResult,
@@ -269,21 +267,24 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
             targetPinyin: vocab.pinyin,
             targetEnglish: vocab.english,
             context: `${interaction.name} in Chinatown, Singapore`,
-          }).catch(async () => {
-            // Grader unavailable (quota, offline): check the tones on this device instead.
-            const off = gradeOffline(await pitchOf(blob), vocab.hanzi, spacedPy(vocab.hanzi, vocab.pinyin));
-            return { ...off, feedback: off.tip ? `${off.tip} (tone check on this device)` : 'Tone check on this device' };
+          }).catch(() => {
+            // Grader unavailable (out of credit, offline): the attempt counts, kindly; never block on it.
+            const off = acceptedOffline();
+            return { ...off, toneScore: PASS_THRESHOLD, feedback: off.note ?? '' };
           });
           clearTimeout(gradeTimer);
           setEvalResult(result);
+          const offline = Boolean((result as { offline?: boolean }).offline);
           const score = Math.max(0, Math.min(100, Math.round(Number(result.toneScore ?? 0))));
-          const passed = score >= PASS_THRESHOLD;
+          const passed = offline || score >= PASS_THRESHOLD;
           gameEvents.emit({ type: 'speech', phase: 'done', score, passed, heard: result.heard });
-          gameEvents.emit(
-            passed
-              ? { type: 'banner', text: score >= 90 ? '完美!' : 'PASSED', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
-              : { type: 'banner', text: 'TRY AGAIN', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
-          );
+          // offline: the card itself says "Counted · Voice check offline"; no score banner over it
+          if (!offline)
+            gameEvents.emit(
+              passed
+                ? { type: 'banner', text: score >= 90 ? '完美!' : 'PASSED', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
+                : { type: 'banner', text: 'TRY AGAIN', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
+            );
           if (!passed && test) {
             const n = fails + 1;
             setFails(n);
@@ -476,9 +477,11 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
   // Status line under the word: hint, listening, checking, verdict.
   let status: React.ReactNode;
   if (stage === 'passed') {
+    const offline = (evalResult as { offline?: boolean } | null)?.offline;
     status = (
       <span className="flex items-center gap-1.5 font-semibold" style={{ color: HC_PASS }}>
-        <Check /> Correct
+        <Check /> {offline ? 'Counted' : 'Correct'}
+        {offline && <span className="font-normal text-white/50">· {VOICE_CHECK_OFFLINE}</span>}
       </span>
     );
   } else if (isRecording) {
@@ -519,7 +522,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
           <LevelStrip ref={levelRef} dim={isEvaluating} />
         </div>
       )}
-      {(showResult || stage === 'passed') && evalResult && (
+      {(showResult || stage === 'passed') && evalResult && !(evalResult as { offline?: boolean }).offline && (
         <div className="mt-3">
           <ScoreMeter score={scorePct} pass={PASS_THRESHOLD} passed={pass} />
           <ToneOverlay pinyin={vocab.pinyin} count={vocab.hanzi.length} pitch={evalResult.pitch} passed={pass} />

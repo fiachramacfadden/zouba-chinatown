@@ -11,6 +11,8 @@ import * as THREE from 'three';
 
 const CN = '"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
 const HAND = '"Marker Felt","Chalkboard SE","Comic Neue","Segoe Print","Bradley Hand",cursive';
+/** Whiteboard marker lettering: a hand face where there is one, else a rounded bold sans (never a thin serif). */
+const MARKER = '"Marker Felt","Chalkboard SE","Comic Neue","Segoe Print","Arial Rounded MT Bold","Helvetica Neue",Arial,sans-serif';
 
 function canvas(w: number, h: number) {
   const cv = document.createElement('canvas');
@@ -324,7 +326,7 @@ function doodles(c: CanvasRenderingContext2D, w: number, h: number) {
   // a durian, bottom left: an oval with spikes, and its smell lines
   c.strokeStyle = '#2f7a3a';
   c.lineWidth = 5;
-  const dx = 150, dy = h - 120;
+  const dx = w - 640, dy = h - 92; // beside the car, clear of the word rows
   c.beginPath();
   c.ellipse(dx, dy, 62, 48, 0, 0, Math.PI * 2);
   c.stroke();
@@ -394,12 +396,12 @@ function drawBoard(c: CanvasRenderingContext2D, w: number, h: number, title: str
   }
   // the words: big hanzi, pinyin and English beside them
   const shown = lines.slice(0, 3);
-  const rowH = shown.length > 2 ? 210 : 250;
-  let y = 340;
+  const rowH = shown.length > 2 ? 200 : 240;
+  let y = 336;
   for (const l of shown) {
     c.fillStyle = INK[l.ink ?? 'blue'];
     if (l.hz) {
-      const size = l.hz.length > 4 ? 120 : 170;
+      const size = l.hz.length > 4 ? 110 : 150;
       c.font = `600 ${size}px ${CN}`;
       c.save();
       c.translate(80, y);
@@ -407,11 +409,21 @@ function drawBoard(c: CanvasRenderingContext2D, w: number, h: number, title: str
       c.fillText(l.hz, 0, 0);
       const hw = c.measureText(l.hz).width;
       c.restore();
-      c.font = `500 64px ${HAND}`;
-      c.fillText(l.py ?? '', 120 + hw, y + 16);
-      c.fillStyle = INK.black;
-      c.font = `400 52px ${HAND}`;
-      c.fillText(l.en ?? '', 120 + hw, y + 92);
+      // readable from the desk: pinyin and English in bold marker blue, stroked so they stay thick
+      // even where the hand-lettering font is missing (MARKER falls back to a rounded bold face)
+      const ink = INK[l.ink ?? 'blue'];
+      const maxW = w - 176 - hw;
+      c.fillStyle = ink;
+      c.strokeStyle = ink;
+      c.lineJoin = 'round';
+      c.font = `800 100px ${MARKER}`;
+      c.lineWidth = 5;
+      c.strokeText(l.py ?? '', 116 + hw, y - 4, maxW);
+      c.fillText(l.py ?? '', 116 + hw, y - 4, maxW);
+      c.font = `700 80px ${MARKER}`;
+      c.lineWidth = 3.5;
+      c.strokeText(l.en ?? '', 116 + hw, y + 100, maxW);
+      c.fillText(l.en ?? '', 116 + hw, y + 100, maxW);
     } else if (l.en) {
       c.font = `400 52px ${HAND}`;
       c.fillText(l.en, 80, y);

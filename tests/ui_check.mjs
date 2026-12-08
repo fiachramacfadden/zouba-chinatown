@@ -248,16 +248,20 @@ try {
       const r = el.getBoundingClientRect();
       const [ax, ay] = (el.dataset.anchorXy || '0,0').split(',').map(Number);
       const card = window.__learn.card();
-      return { hz: el.dataset.hanzi, dx: Math.abs(r.left + r.width / 2 - ax), above: r.bottom <= ay + 4, count: window.__learn.count(), card, taught: Boolean(card && card.ids.length && card.ids.every((id) => window.__phrasebook.word(id))) };
+      return { hz: el.dataset.hanzi, dx: Math.abs(r.left + r.width / 2 - ax), above: r.bottom <= ay + 4, beside: r.left >= ax + 8 || r.right <= ax - 8, onFace: (window.__zb?.learnFacesOnScreen?.() ?? []).some((f) => r.left < f.x1 && r.right > f.x0 && r.top < f.y1 && r.bottom > f.y0), count: window.__learn.count(), card, taught: Boolean(card && card.ids.length && card.ids.every((id) => window.__phrasebook.word(id))) };
     });
     await shot('world-wordcard');
     ok(wc && wc.card && wc.hz === wc.card.hz, `tap Q opens the word card for the thing (${wc?.hz})`);
-    ok(wc && wc.above, 'the card sits above its anchor');
+    ok(wc && (wc.above || wc.beside), `the card sits above its anchor, or beside the head when above won't fit (${wc?.above ? 'above' : 'beside'})`);
+    ok(wc && !wc.onFace, 'the card never covers a face');
     ok(wc && wc.taught, `opening the card teaches its words (${wc?.card?.ids?.join(', ')}; ${before} -> ${wc?.count})`);
     ok((await audioCalls()) === a0, 'no audio on look or on opening the card');
     await page.keyboard.press('Space');
     await sleep(600);
-    ok((await audioCalls()) > a0, 'Space on the card asks for the word (opt-in audio)');
+    // with the AI down (out of credit), "hear it" stays silent and says so once instead of asking the server
+    const aiDown = await ev(() => window.__ai?.state().available === false);
+    const offlineNote = await ev(() => /Voice offline/.test(document.body.innerText));
+    ok((await audioCalls()) > a0 || (aiDown && offlineNote), `Space on the card asks for the word (opt-in audio${aiDown ? '; AI down: "Voice offline" note' : ''})`);
     await page.keyboard.press('KeyQ');
     await sleep(300);
     ok(!(await ev(() => window.__learn.card())), 'Q closes it');
@@ -320,13 +324,30 @@ try {
   });
   await sleep(500);
   const a1 = await audioCalls();
+  await ev(() => {
+    window.__gap = 0;
+    let last = performance.now();
+    const tick = (t) => {
+      window.__gap = Math.max(window.__gap, t - last);
+      last = t;
+      if (window.__gapOn) requestAnimationFrame(tick);
+    };
+    window.__gapOn = true;
+    requestAnimationFrame(tick);
+  });
   await page.keyboard.press('KeyZ');
   await sleep(1800);
+  console.log('  longest frame gap while the class set up (headless, info only):', Math.round(await ev(() => { window.__gapOn = false; return window.__gap; })), 'ms');
   await shot('class-arrive');
   const cs0 = await ev(() => ({ st: window.__class.state(), props: window.__class.props() }));
   ok(cs0.st.phase === 'arriving' || cs0.st.phase === 'class', `Z summons a class (${cs0.st.phase}, ${cs0.st.cls})`);
   ok(cs0.props && cs0.props.desk && cs0.props.board, 'a desk and a whiteboard appear');
   ok(cs0.props && cs0.props.clear, 'the desk and board stand on open ground (no traffic lane, no wall)');
+  ok(cs0.props && cs0.props.open, 'nothing waist-high under the desk or the board (no shrub bed, bench or planter)');
+  const fm = await ev(() => ({ total: window.__classFindMs, slice: window.__classSliceMs }));
+  console.log('  class set found in', fm.total, 'ms; longest frame slice', fm.slice, 'ms');
+  ok(fm.slice < 40, `finding a place for the class never stalls a frame (${fm.slice} ms)`);
+  ok(cs0.props && cs0.props.seen, 'the staged camera has a clear view of the board and the desk');
   ok(cs0.st.items.length >= 1 && cs0.st.items.length <= 3, `the class has 1-3 items (${cs0.st.items.join(', ')})`);
   await until(() => window.__class.state().phase === 'class', 20000, 'her to arrive');
   await sleep(600);

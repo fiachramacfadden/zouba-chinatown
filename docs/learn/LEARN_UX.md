@@ -468,7 +468,8 @@ hear('你好', 'nǐ hǎo');   // the only audio entry point; call it from a key 
 - **Engine hooks** (additive; people, scene, traffic and a camera post-step only):
   - **People and scene:** `learnWalkPerson` (one walk per person; a newer walk or placement cancels it), `learnPlacePerson`, `learnScene`, `learnPersonYaw`.
   - **Placement:** `learnSpotClear` and `learnPlacePlayer` (the same player fields the learn debug hooks use).
-  - **Traffic:** `learnHoldTraffic`, one condition in the traffic speed loop.
+  - **Sight:** `learnSightClear` and `learnHeadroom`, read-only raycasts against static meshes near the class (no people, no glass). The set is placed only where nothing waist-high stands under it (shrub beds, benches, planters) and the staged camera sees the board, the word card, the desk and her.
+  - **Traffic:** `learnHoldTraffic`, one condition in the traffic speed loop. Its `walk` circle makes passers-by turn back rather than cross the set (one guard in the stroller loop).
   - **Camera:** `learnShot`, which eases the camera toward a staged pose after the rig has run and hands back with the rig's own `beginBlend`. The rig's camera and movement code is unchanged.
 
 ---

@@ -78,7 +78,7 @@ export interface ChinatownSpot {
   /** Private car body (sedan.ts fleet style) for drivable non-taxi spots: what Singapore really parks. */
   carStyle?: 'sedan' | 'premium' | 'suv' | 'mpv' | 'hatch' | 'van';
   /** a story character's fixed design (peopleLook.ts hongleLook) */
-  look?: 'hongle';
+  look?: 'hongle' | 'teacher';
   isFemaleNpc?: boolean;
   outfitIndex?: number;
   plate?: string;
@@ -398,6 +398,7 @@ export const CHINATOWN_SPOTS: ChinatownSpot[] = [
     heading: -2.4,
     isFemaleNpc: true,
     outfitIndex: 1,
+    look: 'teacher',
     radius: 4,
     vocabIds: ['nihao', 'laoshi'],
     persona: 'Retired primary-school Chinese teacher, early sixties, kopi-o kosong at Maxwell most mornings; warm, unhurried, dry humour; tutors anyone who asks.',
