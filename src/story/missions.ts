@@ -32,6 +32,7 @@ import {
   OFFICE_LIFT,
   ROUTE,
   SWEE_DOOR,
+  SWEE_FACADE,
   dc1At,
   officeAt,
   roomYaw,
@@ -86,10 +87,11 @@ async function getCar(ctx: MissionCtx, why = 'Get a car (F)') {
   ctx.objective('', null);
 }
 /** Drive up to 红乐 and pick her up. */
+/** pull up near her: 18 m, because her table at Amoy Street Food Centre is 12.6 m from the road's centre */
 async function pickUp(ctx: MissionCtx) {
   const p = ctx.host.spotXZ(NPC) ?? AMOY_FC;
   ctx.objective('Pick up 红乐', { ...p, caption: '红乐' }, '红乐');
-  if (!(await ctx.until(() => ctx.host.tel().isDriving && dist(here(ctx), p) < 12, 240000))) ctx.fail('红乐 got a taxi instead. Pick her up next time.');
+  if (!(await ctx.until(() => ctx.host.tel().isDriving && dist(here(ctx), p) < 18, 240000))) ctx.fail('红乐 got a taxi instead. Pick her up next time.');
   ctx.host.stopCar();
   ctx.objective('', null);
 }
@@ -479,8 +481,8 @@ const m3: MissionDef = {
   blurb: 'Megaswee’s party in Swee Tower, Cecil Street. Bring the boxes up.',
   glyph: '便',
   giver: '红乐 Hóng Lè',
-  startSpot: 'story-swee-door',
-  radius: 4,
+  startSpot: 'car-swee-van',
+  radius: 4.5,
   needs: ['anhao'],
   unlockHint: 'Find the key (暗号)',
   teach: ['n8', 'lou', 'zhegebunengshuo'],
@@ -503,9 +505,12 @@ const m3: MissionDef = {
     ctx.objective('', null);
     // 2. the lift: 八 and 楼, then press the right button (the one choice)
     const lf = S3.lift.lines;
+    // in the lobby, facing the lift: the buttons are where the cards appear
+    storyWorld.teleport(SWEE_DOOR, SWEE_DOOR.yaw);
+    const panel: Anchor = { x: SWEE_MID_DOOR.x, z: SWEE_MID_DOOR.z, h: 2.1 };
     await ctx.line(lf[0]);
-    await ctx.teach('n8');
-    await ctx.teach('lou');
+    await ctx.teach('n8', panel);
+    await ctx.teach('lou', panel);
     await ctx.choose(c3Lift());
     await ctx.line(lf[2]);
     // 3. up: the office, the receptionist, the refusal
@@ -541,6 +546,9 @@ const m3: MissionDef = {
     homeHongle();
   },
 };
+
+/** the lobby doors of Swee Tower (where the lift panel is drawn), just inside the approach point */
+const SWEE_MID_DOOR = { x: SWEE_FACADE.mid.x, z: SWEE_FACADE.mid.z };
 
 // ================================================================ Ch4 成交 · The Fee
 // Her "collections" round: drive her to two stalls, ask what she owes, get the bak kwa price down with

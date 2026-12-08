@@ -817,7 +817,7 @@ export default function App() {
   const nearPersonRef = useRef<(name: string | null) => void>(() => {});
   nearPersonRef.current = (name) => {
     setNearPerson(name);
-    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz && unlocked.zou && !has('woshou')) {
+    if (name && !shakeHintShownRef.current && !activeInteraction && !quiz && !missions.active && unlocked.zou && !has('woshou')) {
       shakeHintShownRef.current = true;
       gameEvents.emit({
         type: 'notify',
@@ -1302,12 +1302,12 @@ export default function App() {
   useEffect(() => {
     if (!unlocked.zou) return;
     const fresh = missions.freshlyUnlocked(has);
-    fresh.forEach((m, i) =>
-      setTimeout(
-        () => gameEvents.emit({ type: 'notify', title: m.story ? `Story · 红乐 chapter ${m.story} · ${m.cn} ${m.title}` : `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph }),
-        3500 + i * 4000
-      )
-    );
+    // never over a running mission (its word cards sit where the toast would): wait until it is over
+    const announce = (m: (typeof fresh)[number]) => {
+      if (missions.active || missions.view) return void setTimeout(() => announce(m), 4000);
+      gameEvents.emit({ type: 'notify', title: m.story ? `Story · 红乐 chapter ${m.story} · ${m.cn} ${m.title}` : `New side mission · ${m.cn} ${m.title}`, body: `${m.blurb} Find the yellow ◆ ${m.glyph} on your map and press E.`, hanzi: m.glyph });
+    };
+    fresh.forEach((m, i) => setTimeout(() => announce(m), 3500 + i * 4000));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked.zou, progression.badges.length]);
   const missionMarkers = useCallback((): MarkerInfo[] => {
@@ -1589,7 +1589,7 @@ export default function App() {
         state: () => ({ refusals: storyState.refusals, notice: storyState.noticeSeen(), room: interiors.current(), active: missions.active?.id ?? null, chapters: STORY_MISSIONS.map((m) => ({ id: m.id, unlocked: missions.unlocked(m, (b) => progression.hasBadge(b)), done: missions.completed(m.id) })) }),
         /** test warp for the car you drive: onto the nearest street (a raw point can be inside a building) */
         warp: (x: number, z: number, yaw?: number) => {
-          const r = nearestRoadPoint(x, z);
+          const r = nearestRoadPoint(x, z, 10);
           return engineRef.current?.storyWarpVehicle(r?.x ?? x, r?.z ?? z, yaw ?? r?.heading) ?? false;
         },
         bothHands: () => {
