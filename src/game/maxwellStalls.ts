@@ -438,16 +438,17 @@ export function maxwellStallLayout(heroes: MaxwellStallConfig[] = MAXWELL_HERO_S
         if (!hero) unitNo++;
         const spare = !hero && closedKeys.has(`${row.frontX}:${lz.toFixed(2)}`);
         const def: StallDef = hero ? heroStallDef(hero) : spare ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
-        // Street View at lunch: nearly every unit trades; of the spare units ~1 in 6 is shuttered
-        // and some are provision shops, the rest open with their own menu
+        // at lunch nearly every unit trades: the spare units open with their own lightbox and menu
+        // (CLOSED_STALLS), about one in eight shuttered under its sign; no provision shops (round 2:
+        // their stacked boxes and blank fascias read as empty units)
         out.push({
           row,
           lz,
           unit,
           def,
           hero,
-          closed: spare && closedIdx % 6 === 3,
-          provision: spare && (closedIdx % 6 === 1 || closedIdx % 6 === 5),
+          closed: spare && closedIdx % 8 === 3,
+          provision: false,
           seed: unitNo * 13 + (row.frontX > 0 ? 7 : 0),
         });
       }
