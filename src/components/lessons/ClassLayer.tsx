@@ -273,15 +273,16 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
   });
 
-  if (phase === 'idle' || !info) return null;
+  // once the class is over the HUD steps aside (the reward and goal notices use the same spot)
+  if (phase === 'idle' || phase === 'leaving' || !info) return null;
   return (
     <div id="class-hud" className="fixed top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none zb-ui zb-shadow text-center">
       <div style={{ font: `700 13px ${T.ui}`, color: T.acc }}>
         {WHO} · {info.cls.title}
       </div>
       <div style={{ font: `500 12px ${T.ui}`, color: T.g1, marginTop: 2 }}>
-        {phase === 'arriving' ? 'She is on her way…' : phase === 'leaving' ? 'Class over' : info.step ? `${info.step} of ${info.of}` : `${info.of} words today`}
-        {phase !== 'leaving' && <span style={{ color: T.g2 }}> · Esc leave</span>}
+        {phase === 'arriving' ? 'She is on her way…' : info.step ? `${info.step} of ${info.of}` : `${info.of} words today`}
+        <span style={{ color: T.g2 }}> · Esc leave</span>
       </div>
     </div>
   );

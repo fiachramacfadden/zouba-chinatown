@@ -214,10 +214,19 @@ async function takeClass(id) {
   // classes wait for anything else on screen (a lesson card, a quiz, a mission): clear it first
   await ev(() => window.__prog.lessons.quit?.());
   await sleep(500);
-  const started = ev((cid) => window.__class.start(cid), id);
+  let started = ev((cid) => window.__class.start(cid), id);
   await sleep(300);
-  const ph = await ev(() => window.__class.state().phase);
-  if (ph === 'idle') console.log(`    class ${id} did not start: ${await started}`);
+  if ((await ev(() => window.__class.state().phase)) === 'idle') {
+    // something else was on screen first (one card at a time): note it, close it as a player would, retry
+    const why = await started;
+    const card = await ev(() => document.getElementById('lesson-card')?.innerText.replace(/\s+/g, ' ').slice(0, 90) ?? '');
+    console.log(`    class ${id} waited: ${why}${card ? ` (${card})` : ''}`);
+    await page.keyboard.press('Enter');
+    await sleep(1200);
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    started = ev((cid) => window.__class.start(cid), id);
+  }
   await until(() => window.__class.state().phase === 'class', 20000, `class ${id}: teacher arrives`);
   const items = (await ev(() => window.__class.state().items)).length;
   const props = await ev(() => window.__class.props());

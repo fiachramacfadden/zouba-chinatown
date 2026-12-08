@@ -5278,7 +5278,7 @@ export class GameEngine {
       if (inst.marker) {
         const pulse = 1 + Math.sin(elapsed * 4.0 + inst.position.x) * 0.05;
         inst.marker.scale.setScalar(pulse);
-        inst.marker.visible = inst !== this.activeVehicle && inst.spot.kind !== 'vehicle';
+        inst.marker.visible = inst !== this.activeVehicle && inst.spot.kind !== 'vehicle' && !this.learnHiddenSpots.has(inst);
       }
       if (this.activeVehicle) continue;
       const d = Math.hypot(
@@ -6113,9 +6113,16 @@ export class GameEngine {
    * on the ground to (x, z) at walking pace with their walk clip, then face `endYaw`. People code only:
    * nothing here touches the player, the camera or vehicles. Resolves on arrival.
    */
+  /** One scripted walk per person at a time: a newer walk (or a placement) cancels the older one. */
+  private learnWalkGen = new WeakMap<object, number>();
+  /** Talk markers hidden while their person is walked away from their spot (the teacher's class). */
+  private learnHiddenSpots = new Set<object>();
+
   public learnWalkPerson(spotOrName: string, from: { x: number; z: number } | null, x: number, z: number, endYaw: number): Promise<boolean> {
     const p = this.people.find((q) => q.spot?.spot.id === spotOrName || q.name === spotOrName);
     if (!p) return Promise.resolve(false);
+    const gen = (this.learnWalkGen.get(p) ?? 0) + 1;
+    this.learnWalkGen.set(p, gen);
     const place = (px: number, pz: number) => {
       const y = this.city.getWalkableFloorY(px, pz);
       p.obj.position.set(px, y, pz);
@@ -6126,6 +6133,8 @@ export class GameEngine {
     };
     if (from) place(from.x, from.z);
     p.obj.visible = true;
+    // away from her own spot, her talk marker would float around the street: hide it until placed home
+    if (p.spot) this.learnHiddenSpots.add(p.spot);
     const walk = p.clips.walk ? p.mixer.clipAction(p.clips.walk) : null;
     if (walk) {
       walk.reset().setEffectiveWeight(1).play();
@@ -6135,6 +6144,11 @@ export class GameEngine {
     let last = performance.now();
     return new Promise((resolve) => {
       const step = () => {
+        if (this.learnWalkGen.get(p) !== gen) {
+          // superseded: the newer walk or placement owns her (and her clips) now
+          resolve(false);
+          return;
+        }
         const now = performance.now();
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
@@ -6150,7 +6164,7 @@ export class GameEngine {
           if (walk) {
             p.base.reset().play();
             walk.crossFadeTo(p.base, 0.3, false);
-            setTimeout(() => walk.stop(), 400);
+            setTimeout(() => this.learnWalkGen.get(p) === gen && walk.stop(), 400);
           }
           resolve(true);
           return;
@@ -6171,6 +6185,16 @@ export class GameEngine {
   public learnPlacePerson(spotOrName: string, x: number, z: number, yaw: number) {
     const p = this.people.find((q) => q.spot?.spot.id === spotOrName || q.name === spotOrName);
     if (!p) return false;
+    this.learnWalkGen.set(p, (this.learnWalkGen.get(p) ?? 0) + 1); // stops any scripted walk
+    if (p.spot) this.learnHiddenSpots.delete(p.spot);
+    if (p.clips.walk) {
+      const walk = p.mixer.clipAction(p.clips.walk);
+      if (walk.isRunning() && walk.getEffectiveWeight() > 0) {
+        p.base.reset().play();
+        walk.crossFadeTo(p.base, 0.2, false);
+        setTimeout(() => walk.stop(), 300);
+      }
+    }
     const y = this.city.getWalkableFloorY(x, z);
     p.obj.position.set(x, y, z);
     p.obj.rotation.y = yaw;
