@@ -13,7 +13,7 @@ import { releaseAfterUpload } from './gpuMemory';
  * (tools/landmarks) and merged here into one mesh per level of detail.
  */
 type Ring = [number, number][];
-const SLATE = '#5d6978', SLATE_DK = '#4a5462', CREAM = '#ece4d0', MAROON = '#7d2a27', TIMBER = '#7b4422';
+const SLATE = '#98a5b6', SLATE_DK = '#7c8898', CREAM = '#ece4d0', MAROON = '#7d2a27', TIMBER = '#8c4a27';
 const DEEP = ['#7a1f24', '#23408e', '#0f6e58', '#6a2a7c', '#8c3a16', '#1f5f8a'];
 const TRIM = { lattice: [0, 128, 8], kapota: [128, 192, 16], petal: [192, 256, 16], bead: [256, 288, 32], flower: [288, 352, 16], bands: [352, 384, 1], rosette: [384, 512, 4] } as const;
 
@@ -39,6 +39,8 @@ function materials() {
   const masonry = (tm.painted as THREE.MeshStandardMaterial).clone(); masonry.roughness = 0.78;
   const teak = (tm.timber as THREE.MeshStandardMaterial).clone(); teak.roughness = 0.38; teak.envMapIntensity = 1.1;
   const brass = (tm.gold as THREE.MeshStandardMaterial).clone(); brass.roughness = 0.32; brass.normalScale = new THREE.Vector2(0.15, 0.15);
+  teak.emissive = new THREE.Color('#ffd9a8'); teak.emissiveMap = teak.map; registerNightGlow(teak, 0.03, 0.12);
+  brass.emissive = new THREE.Color('#8a6420'); registerNightGlow(brass, 0.04, 0.25);
   mats = { ...tm, smTrim: trim, enamel, masonry, teak, brass };
   return mats;
 }
@@ -144,7 +146,9 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
 
   // ---- gateway storey: slate-grey painted ashlar, stepped plinth, corner piers, moulded cornice ----
   const ao = (y0: number, h: number, a = 0.78): AddOpts['ao'] => (p) => a + (1 - a) * Math.min(1, Math.max(0, (p.y - y0) / h));
-  both.box('masonry', W - 0.3, BASE - 0.3, D - 0.3, 0, 0, 0, { tint: SLATE_DK, ao: 0.8 });
+  // solid core either side of the passage and over it (the passage itself stays open)
+  for (const sx of [-1, 1]) both.box('masonry', (W - 0.3 - 3.0) / 2, BASE - 0.3, D - 0.3, sx * ((W - 0.3 + 3.0) / 4), 0, 0, { tint: SLATE_DK, ao: 0.8 });
+  both.box('masonry', 3.0, BASE - 0.3 - 5.25, D - 0.3, 0, 5.25, 0, { tint: SLATE_DK, ao: 0.8 });
   mould(both, 'masonry', W, D, 0, [[0.34, 0.26], [0.26, 0.2], [0.34, 0.1], [0.2, 0.22], [0.12, 0.14]], { tint: SLATE, ao: ao(0, 0.9, 0.7) });
   const DOOR_W = 3.0, DOOR_H = 5.25, PIER = 1.05;
   const courses = Math.round((BASE - 0.92 - 0.75) / 0.44), ch = (BASE - 0.92 - 0.75) / courses;
@@ -185,7 +189,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
 
   // ---- timber doors (front): two leaves of coffered teak, a brass bell hanging from the boss of every panel ----
   {
-    const f = FACES[0], zf = D / 2 - 1.15;
+    const f = FACES[0], zf = D / 2 - 0.62;
     const LW = 1.42, LH = 5.05, COLS = 3, ROWS = 13;
     fbox(both, 'void', f, 0, 0.16, zf - 0.7, DOOR_W, DOOR_H - 0.16, 0.1, { tint: '#120d0a' });
     both.room('void', DOOR_W, DOOR_H - 0.16, D - 2.3, 0, 0.16, 0, { tint: '#2a231c', ao: (p) => 0.25 + 0.5 * Math.max(0, 1 - p.y / 4) });
@@ -199,7 +203,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
       // each leaf is built flat (hinge at x = 0, leaf toward +x, face +z), then swung on its hinge
       const hk = new Kit(), bk = new Kit(), lk = new Kit();
       bk.box('teak', LW, LH, 0.07, LW / 2, 0, 0, { tint: TIMBER, ao: (p) => 0.8 + 0.2 * Math.min(1, p.y / 2) });
-      lk.box('teak', LW, LH, 0.07, LW / 2, 0, 0.012, { tint: '#6d3c1e' });
+      lk.box('teak', LW, LH, 0.07, LW / 2, 0, 0.012, { tint: '#8a4f28' });
       const cw = (LW - 0.16) / COLS, chh = (LH - 0.16) / ROWS;
       for (const zs of [1, -1]) {
         for (let r = 0; r <= ROWS; r++) hk.box('teak', LW, 0.07, 0.035, LW / 2, 0.045 + r * chh, zs * 0.05, { tint: TIMBER });
@@ -207,9 +211,9 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
         for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
           const cx = 0.08 + (c + 0.5) * cw, cy = 0.08 + (r + 0.5) * chh;
           // raised field, turned boss and bell
-          hk.box('teak', cw - 0.13, chh - 0.13, 0.02, cx, cy - (chh - 0.13) / 2, zs * 0.042, { tint: '#84492a' });
+          hk.box('teak', cw - 0.13, chh - 0.13, 0.02, cx, cy - (chh - 0.13) / 2, zs * 0.042, { tint: '#96522a' });
           if (zs > 0) {
-            hk.add('teak', boss.clone().translate(cx, cy + 0.02, 0.05), { tint: '#6a3818' });
+            hk.add('teak', boss.clone().translate(cx, cy + 0.02, 0.05), { tint: '#8a4c22' });
             hk.add('brass', bell.clone().translate(cx, cy + 0.012, 0.115), { tint: '#e0b04a' });
             hk.add('brass', new THREE.CylinderGeometry(0.006, 0.006, 0.07, 5).rotateX(Math.PI / 2).translate(cx, cy + 0.02, 0.085), { tint: '#e0b04a' });
           }
@@ -217,18 +221,18 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
       }
       // brass studs down the meeting stile
       for (let r = 0; r < ROWS; r++) hk.add('brass', stud.clone().translate(LW - 0.035, 0.08 + (r + 0.5) * chh, 0.07), { tint: '#e0b04a' });
-      const xf = new THREE.Matrix4().makeTranslation(sx * (DOOR_W / 2 - 0.08), 0.18, zf).multiply(new THREE.Matrix4().makeRotationY(sx > 0 ? Math.PI - open : open)).multiply(new THREE.Matrix4().makeScale(1, 1, sx > 0 ? -1 : 1));
+      const xf = new THREE.Matrix4().makeTranslation(sx * (DOOR_W / 2 - 0.08), 0.18, zf).multiply(new THREE.Matrix4().makeRotationY(open)).multiply(new THREE.Matrix4().makeScale(sx > 0 ? -1 : 1, 1, 1));
       const move = (src: Kit, dst: Kit) => { for (const [k, geos] of src.parts) for (const g of geos) { g.applyMatrix4(xf); if (sx > 0) { const ix = g.index!.array as Uint32Array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); } dst.add(k, g, { uv: 'keep' }); } };
       move(hk, hi); move(bk, both); move(lk, lo);
     };
     leaf(-1, 0); // left leaf closed
-    leaf(1, -1.35); // right leaf folded back into the passage: the temple is open
+    leaf(1, -1.42); // right leaf folded back into the passage: the temple is open
     // notice plaque on the right pier, heritage panel on the left
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.86), new THREE.MeshStandardMaterial({ map: noticeTexture(), roughness: 0.6 }));
     sign.position.set(W / 2 - PIER / 2 - 0.35, 2.25, D / 2 + 0.145); grp.add(sign);
     hi.box('brass', 1.29, 0.9, 0.015, W / 2 - PIER / 2 - 0.35, 1.8, D / 2 + 0.135, { tint: '#d8d8d4' });
-    hi.box('teak', 0.5, 1.3, 0.03, -DOOR_W / 2 - 0.42, 1.0, D / 2 + 0.15, { tint: '#3a2a20' });
-    hi.box('render', 0.44, 1.2, 0.012, -DOOR_W / 2 - 0.42, 1.05, D / 2 + 0.168, { tint: '#d9c9a2' });
+    hi.box('teak', 0.46, 1.25, 0.03, -DOOR_W / 2 - 0.52, 1.0, D / 2 + 0.15, { tint: '#5a3a22' });
+    hi.box('masonry', 0.38, 1.13, 0.012, -DOOR_W / 2 - 0.52, 1.06, D / 2 + 0.168, { tint: '#b3a888' });
   }
   // back portal: closed plain timber
   fbox(both, 'teak', FACES[2], 0, 0.16, D / 2 - 0.9, DOOR_W, DOOR_H - 0.16, 0.1, { tint: TIMBER });
@@ -251,8 +255,8 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
   let dv = 0, de = 0, co = 0;
   for (let k = 0; k < TIERS; k++) {
     const h = 1.62 - k * 0.1, s = h / 1.62;
-    const wallH = h - 0.5;
-    const ww = w - 1.25 * s - 0.2, wd = d - 1.15 * s - 0.2;
+    const wallH = h - 0.4;
+    const ww = w - 0.95 * s, wd = d - 0.9 * s;
     const deep = DEEP[k % DEEP.length];
     // ledge: painted fillets on the edge, slate top
     band(both, 'smTrim', w + 0.36, d + 0.36, y, w + 0.36, d + 0.36, y + 0.1, { row: 'bands', motif: 1 });
@@ -294,7 +298,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
         }
         // door guardians either side of the bay, deities enthroned in the side bays, attendants between
         const gu = bw / 2 + 0.26 * s;
-        FP(DVARA[dv % 6], -gu, out + 0.3 * s, stand, 0, false); FP(DVARA[(dv + 1) % 6], gu, out + 0.3 * s, stand, 0, true); dv += 2;
+        FP(DVARA[dv % 6], -gu, out + 0.34 * s, stand, 0, false); FP(DVARA[(dv + 1) % 6], gu, out + 0.34 * s, stand, 0, true); dv += 2;
         const nu = bw / 2 + (half - bw / 2) * 0.56;
         FP(DEITY[de % 7], -nu, out + 0.3 * s, sit, 0.12, false); FP(DEITY[(de + 3) % 7], nu, out + 0.3 * s, sit, -0.12, true); de += 2;
         if (half - bw / 2 > 1.5 * s) { FP(pick(ATT), -(gu + nu) / 2 - 0.05, out + 0.16 * s, stand * 0.78, 0, false); FP(pick(ATT), (gu + nu) / 2 + 0.05, out + 0.16 * s, stand * 0.78, 0, true); }
@@ -324,22 +328,22 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
     // entablature: bead course, lotus cyma swelling out, lattice eave rolling back to the next ledge
     const y1 = y0 + wallH;
     band(both, 'smTrim', ww + 0.04, wd + 0.04, y1 - 0.07 * s, ww + 0.04, wd + 0.04, y1, { row: 'bead', motif: 0.055 * s });
-    band(both, 'smTrim', ww + 0.04, wd + 0.04, y1, w + 0.5, d + 0.5, y1 + 0.13, { row: 'petal', motif: 0.16 * s });
-    band(both, 'smTrim', w + 0.5, d + 0.5, y1 + 0.13, w + 0.3, d + 0.3, y1 + 0.3, { row: 'kapota', motif: 0.17 * s });
-    band(both, 'smTrim', w + 0.3, d + 0.3, y1 + 0.3, w - 0.1, d - 0.1, y1 + 0.4, { row: 'bead', motif: 0.06 * s });
+    const wn = w - 0.5, dn = d - 0.34; // the next tier's ledge sits on this eave
+    band(both, 'smTrim', ww + 0.04, wd + 0.04, y1, wn + 0.26, dn + 0.26, y1 + 0.13, { row: 'petal', motif: 0.13 * s });
+    band(both, 'smTrim', wn + 0.26, dn + 0.26, y1 + 0.13, wn + 0.36, dn + 0.36, y1 + 0.3, { row: 'kapota', motif: 0.17 * s });
     lo.box('enamel', ww, wallH, wd, 0, y0, 0, { tint: deep });
     // crests on the eave: the large one over the doorway, smaller ones over the side bays and at the corners
     const ky = y1 + 0.1;
     for (const f of FACES) {
       const front = f.yaw % Math.PI === 0;
-      const halfO = (front ? w : d) / 2, outO = (front ? d : w) / 2 + 0.2;
+      const halfO = (front ? ww : wd) / 2, outO = (front ? dn : wn) / 2 + 0.2;
       const KP = (u: number, sc: number, yawOff = 0, n = outO) => { const p = new THREE.Vector3(f.ax.x * u + f.an.x * n, ky, f.ax.z * u + f.an.z * n); place(figs, KIRTI[(k + Math.round(Math.abs(u) * 3)) % 3], p.x, p.y, p.z, f.yaw + yawOff, sc); };
       if (front) { KP(0, 1.25 * s); KP(-halfO * 0.62, 0.72 * s); KP(halfO * 0.62, 0.72 * s); }
       else KP(0, 0.95 * s);
-      KP(halfO + 0.05, 0.62 * s, Math.PI / 4, outO - 0.1);
+      KP(halfO + 0.12 * s, 0.62 * s, Math.PI / 4, outO - 0.06);
     }
-    y = y1 + 0.4;
-    w -= 0.62; d -= 0.4;
+    y = y1 + 0.3;
+    w -= 0.5; d -= 0.34;
   }
 
   // ---- barrel-vaulted crown: lattice-tiled vault, crested gables, five gilt kalasams ----
@@ -362,11 +366,12 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
       // gable: painted tympanum, a broad feathered horseshoe rising clear of the ridge, the kirtimukha at its crown
       const end = new THREE.CircleGeometry(1, 16, 0, Math.PI).scale(RR, RH, 1).rotateY((sx * Math.PI) / 2).translate(sx * RL / 2, y0, 0);
       both.add('enamel', end, { tint: '#2f7f78' });
-      const arch = new THREE.TorusGeometry(1, 0.17, 7, 18, Math.PI * 1.08).rotateZ(-Math.PI * 0.04).scale(RR + 0.12, RH + 0.3, 1.7).rotateY((sx * Math.PI) / 2).translate(sx * (RL / 2 + 0.12), y0 - 0.05, 0);
+      const arch = new THREE.TorusGeometry(1, 0.15, 7, 22, Math.PI * 1.08).rotateZ(-Math.PI * 0.04).scale(RR + 0.14, RH + 0.75, 1.5).rotateY((sx * Math.PI) / 2).translate(sx * (RL / 2 + 0.1), y0 - 0.05, 0);
+      { const ap = arch.attributes.position as THREE.BufferAttribute; for (let i = 0; i < ap.count; i++) { const t = Math.max(0, (ap.getY(i) - y0) / (RH + 0.75)); ap.setX(i, ap.getX(i) + sx * 0.55 * t * t); } arch.computeVertexNormals(); }
       both.add('enamel', arch, { tint: '#5c7f96', ao: (p) => 0.75 + 0.25 * Math.min(1, (p.y - y0) / RH) });
       const inner = new THREE.TorusGeometry(1, 0.1, 6, 18, Math.PI).scale(RR - 0.22, RH - 0.1, 1.5).rotateY((sx * Math.PI) / 2).translate(sx * (RL / 2 + 0.16), y0, 0);
       hi.add('enamel', inner, { tint: '#e8607a' });
-      place(figs, 'kirtiA', sx * (RL / 2 + 0.3), y0 + RH - 0.2, 0, (sx * Math.PI) / 2, 1.5);
+      place(figs, 'kirtiA', sx * (RL / 2 + 0.62), y0 + RH + 0.15, 0, (sx * Math.PI) / 2, 1.5);
       // scrolled tails sweeping out along the eaves
       for (const sz of [-1, 1]) both.add('enamel', new THREE.TorusGeometry(0.28, 0.1, 6, 10, Math.PI * 1.4).rotateY((sx * Math.PI) / 2).translate(sx * (RL / 2 + 0.2), y0 + 0.12, sz * (RR + 0.28)), { tint: '#5c7f96' });
     }
@@ -475,7 +480,7 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
   {
     const a = r[0], b = r[1], q = outer(1)[0];
     const cr = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
-    ORIENT = cr > 0 ? -1 : 1;
+    ORIENT = cr > 0 ? 1 : -1;
   }
   void area;
   let y = G, prev = outer(WALL_PROFILE[0][0]);

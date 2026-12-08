@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildJamaeGateway, JAMAE_GATE } from './masjidJamae';
+import { buildJamaeGateway, buildJamaeHallRoof, JAMAE_GATE } from './masjidJamae';
 import { weatherGrass } from './roadSurface';
 import { addPalms, buildStreetTree, leafCardMaterial, shrubClump } from './foliage';
 import { surveyCovers } from './surveyTrees';
@@ -3522,7 +3522,10 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
       facade(a, c, n, 0, 6.0, L > 3 ? bays(L, 3.0, 1.1, 1.2, 4.6, 'arch', 0.8) : [], { wall: B.cRender, tm: 2, reveal: B.cRenderShade, depth: 0.25, pane: B.cShutter, frame: B.cMint, frameW: 0.14, frameOut: 0.04 });
     }
     band(B.cMint, hall, 5.5, 0.5, 0.12, 2);
-    hipRoof(B.tiles, offsetRing(hall, 0.6), 6.0, 2.6, 2.0);
+    // flat roofs behind the parapet, and one clay hipped roof over the main prayer hall (a single hip over the
+    // whole concave outline folded a roof plane up into the air beside the minarets)
+    cap(B.cRender, hall, 6.0, true, 2);
+    root.add(buildJamaeHallRoof(-84.6, 247.9, -0.973, -0.232, 11.2, 10.6, 6.0 + GROUND, 3.0));
     // gate on the South Bridge Rd frontage: modelled in masjidJamae.ts (gate block, canopy, the two
     // minarets and the miniature palace facade between them), placed on the outline's gate vertex
     {

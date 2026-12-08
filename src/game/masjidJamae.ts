@@ -13,7 +13,7 @@ import { releaseAfterUpload } from './gpuMemory';
  * (docs/realism/LANDMARK_REFS.md): across the road 2026-03-26, gateway 2026-09-18, minaret 2026-03-26.
  * Everything here is modelled: niches, arches and lattices are real openings with depth.
  */
-const OLIVE = '#76824c', OLIVE_DK = '#5f6a3c', WHITE = '#f1eee4', DOME = '#8d9a5a', VOID = '#14160f';
+const OLIVE = '#84875f', OLIVE_DK = '#6b6e4e', WHITE = '#f1eee4', DOME = '#9a9c72', VOID = '#14160f';
 export const JAMAE_GATE = { w: 8.3, d: 4.0, h: 5.6 };
 
 /** wall plate (in the xy plane, facing +z, thickness t) with pointed-arch openings cut through it */
@@ -205,4 +205,31 @@ function plaqueTexture(): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   releaseAfterUpload(t);
   return t;
+}
+
+/** Clay-tiled hipped roof over the main prayer hall: centre (cx, cz), long axis (ux, uz), half-length hl, half-width hw. */
+export function buildJamaeHallRoof(cx: number, cz: number, ux: number, uz: number, hl: number, hw: number, y: number, rise: number): THREE.Group {
+  const kit = new Kit();
+  const vx = -uz, vz = ux;
+  const P = (a: number, b: number, yy: number) => new THREE.Vector3(cx + ux * a + vx * b, yy, cz + uz * a + vz * b);
+  const e = 0.7, r = hl - hw; // eaves overhang; half-length of the ridge
+  const c = [P(-hl - e, -hw - e, y), P(hl + e, -hw - e, y), P(hl + e, hw + e, y), P(-hl - e, hw + e, y)];
+  const r0 = P(-Math.max(r, 0.4), 0, y + rise), r1 = P(Math.max(r, 0.4), 0, y + rise);
+  const face = (pts: THREE.Vector3[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((p) => [p.x, p.y, p.z]), 3));
+    g.setIndex(pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]);
+    g.computeVertexNormals();
+    if ((g.attributes.normal as THREE.BufferAttribute).getY(0) < 0) { g.setIndex(pts.length === 4 ? [0, 2, 1, 0, 3, 2] : [0, 2, 1]); g.computeVertexNormals(); }
+    kit.add('terracotta', g, { tint: '#b65a3a', ao: (p) => 0.82 + 0.18 * Math.min(1, (p.y - y) / rise) });
+  };
+  face([c[0], c[1], r1, r0]); face([c[2], c[3], r0, r1]); face([c[1], c[2], r1]); face([c[3], c[0], r0]);
+  // roll ridges along the hips and the top
+  const roll = (a: THREE.Vector3, b: THREE.Vector3) => { const d = b.clone().sub(a); const g = new THREE.CylinderGeometry(0.13, 0.13, d.length(), 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.04, (a.z + b.z) / 2); kit.add('terracotta', g, { tint: '#9c4a30' }); };
+  roll(r0, r1); roll(c[0], r0); roll(c[3], r0); roll(c[1], r1); roll(c[2], r1);
+  // eaves fascia
+  for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], d = b.clone().sub(a); kit.box('render', d.length(), 0.22, 0.12, (a.x + b.x) / 2, y - 0.2, (a.z + b.z) / 2, { tint: WHITE, ry: -Math.atan2(d.z, d.x) }); }
+  const g = kit.build(templeMaterials());
+  g.name = 'masjidJamaeHallRoof';
+  return g;
 }

@@ -157,7 +157,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     both.box('render', w + 0.2, 0.45, d + 0.2, 0, y0, z0, { tint: CREAM, ao: 0.92 });
     // architrave + painted frieze (green-blue with gold beads) under the brackets
     both.box('redLacquer', w + 0.3, 0.55, d + 0.3, 0, y0 + h - 0.55, z0, { tint: RED, ao: 0.75 });
-    both.box('painted', w + 0.36, 0.22, d + 0.36, 0, y0 + h - 0.9, z0, { tint: '#2f6a5c', ao: 0.7 });
+    both.box('painted', w + 0.36, 0.22, d + 0.36, 0, y0 + h - 0.9, z0, { tint: PANEL, ao: 0.8 });
     const sides: [number, number, number, number][] = [
       [-w / 2, d / 2 + z0, w / 2, d / 2 + z0], // front
       [w / 2, z0 - d / 2, -w / 2, z0 - d / 2],
@@ -256,7 +256,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     both.box('render', ww - 0.8, 4.6 - CORE_INSET * 2, wd - 0.8, wx, y + CORE_INSET, wz, { tint: PANEL, ao });
     both.box('render', ww + 0.2, 0.4, wd + 0.2, wx, y, wz, { tint: CREAM });
     both.box('redLacquer', ww + 0.3, 0.5, wd + 0.3, wx, y + 4.1, wz, { tint: RED, ao: 0.75 });
-    both.box('painted', ww + 0.36, 0.2, wd + 0.36, wx, y + 3.85, wz, { tint: '#2f6a5c', ao: 0.7 });
+    both.box('painted', ww + 0.36, 0.2, wd + 0.36, wx, y + 3.85, wz, { tint: PANEL, ao: 0.8 });
     for (const ax of [-1, -1 / 3, 1 / 3, 1]) for (const az of [-1, 1]) both.cyl('redLacquer', 0.26, 0.24, 4.1, wx + ax * ww / 2, y, wz + az * wd / 2, 10, { tint: RED, ao });
     for (const off of [-ww / 3, 0, ww / 3]) {
       slatWindow(wx + off, y + 1.0 + 1.15, wz + wd / 2 - 0.36, 0, 1, 2.0, 2.3);
@@ -344,7 +344,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     }
     // beams + frieze
     both.box('redLacquer', pw0 + 0.4, 0.6, 0.5, 0, P + ph, pz + pd0 / 2 - 0.4, { tint: RED, ao: 0.8 });
-    both.box('painted', pw0 + 0.44, 0.24, 0.54, 0, P + ph - 0.3, pz + pd0 / 2 - 0.4, { tint: '#2f6a5c', ao: 0.75 });
+    both.box('painted', pw0 + 0.44, 0.24, 0.54, 0, P + ph - 0.3, pz + pd0 / 2 - 0.4, { tint: PANEL, ao: 0.85 });
     both.box('redLacquer', 0.5, 0.6, pd0, -pw0 / 2 + 0.5, P + ph, pz, { tint: RED });
     both.box('redLacquer', 0.5, 0.6, pd0, pw0 / 2 - 0.5, P + ph, pz, { tint: RED });
     // porch ceiling (coffered, dark) so the verandah reads as a deep, shaded space

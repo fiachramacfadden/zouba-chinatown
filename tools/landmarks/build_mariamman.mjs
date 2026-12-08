@@ -96,6 +96,8 @@ for (const [id, r] of Object.entries(R)) {
   let prev = raw, um0 = null;
   for (let L = 0; L < 3; L++) {
     let m = decimate(prev, r.tris[L]);
+    // thin attributes and handles can pin the collapse well above the far-level budget: re-mesh coarsely instead
+    if (m.idx.length / 3 > r.tris[L] * 1.35 && L > 0) m = decimate(surfaceNets(sc, r.cell * (L === 1 ? 2.2 : 4.2)), r.tris[L]);
     prev = m;
     if (r.wall) m = cullBack(m, -0.25, (box.lo[2] + box.hi[2]) / 2);
     const um = unwrap(sc, m, box);
