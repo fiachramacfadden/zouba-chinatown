@@ -83,8 +83,10 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const DRIVE_STEP = 1 / 120;
 const MAX_STEPS = 8;
 /** The body's pitch and roll are drawn a little larger than the springs give, so squat, dive and lean read from the chase camera. */
-const PITCH_SHOW = 1.45;
-const ROLL_SHOW = 1.25;
+const PITCH_SHOW = 2.0;
+const ROLL_SHOW = 1.7;
+/** Wheel travel is drawn to match, so the tyres stay in their arches as the body moves. */
+const TRAVEL_SHOW = 1.5;
 
 interface WheelVis {
   obj: THREE.Object3D;
@@ -316,7 +318,7 @@ export class DriveController {
       if (wv.front && wv.rig) wv.obj.rotation.y = wh.steer;
       if (wv.rig && sp.cls !== 'motorbike') {
         const comp = p[6 + wv.i] + (wh.comp - p[6 + wv.i]) * a;
-        wv.obj.position.y = wv.baseY + clamp(comp, -0.16, sp.travel + 0.03);
+        wv.obj.position.y = wv.baseY + clamp(comp * TRAVEL_SHOW, -0.17, sp.travel + 0.05);
       }
     }
     this.markWritten(g, ih, signed);
@@ -340,15 +342,15 @@ export class DriveController {
       const gy = wh.ground;
       // rubber: a wet road shows far less of it
       const mark = wh.load > 200 ? wh.skid * (this.wet ? 0.45 : 1) : 0;
-      this.skids.add(i, px, pz, gy, sideX, sideZ, mark, sp.cls === 'bus' || sp.cls === 'busDouble' || sp.cls === 'lorry' ? 0.32 : sp.cls === 'motorbike' ? 0.14 : 0.24);
+      this.skids.add(i, px, gy, pz, sideX, sideZ, mark, sp.cls === 'bus' || sp.cls === 'busDouble' || sp.cls === 'lorry' ? 0.32 : sp.cls === 'motorbike' ? 0.14 : 0.24);
       // smoke where a tyre is really sliding (wet: steam-thin)
       // (rubber only smokes when it is dragged fast: a slow scrub at full lock squeals and marks, no more)
       const smokeAmt = wh.skid * clamp((wh.slideV - 3.5) / 5, 0, 1) * (this.wet ? 0.35 : 1) * (wh.load > 200 ? 1 : 0);
       if (smokeAmt > 0.2 && stepped) {
-        this.emitAcc[i] += dt * 34 * smokeAmt;
+        this.emitAcc[i] += dt * 52 * smokeAmt;
         while (this.emitAcc[i] > 1) {
           this.emitAcc[i] -= 1;
-          this.smoke.emit(px, gy, pz, s.vx * 0.22, s.vz * 0.22, smokeAmt, 'smoke');
+          this.smoke.emit(px, gy, pz, s.vx * 0.1, s.vz * 0.1, smokeAmt, 'smoke');
         }
       } else this.emitAcc[i] = 0;
       // kerb strike: a step under a rolling wheel throws dust and thumps the camera
@@ -364,7 +366,7 @@ export class DriveController {
     tel.bump = bump;
     // rain spray off the rear tyres
     if (this.wet && car.speed > 6) {
-      this.sprayAcc += dt * Math.min(40, car.speed * 1.6);
+      this.sprayAcc += dt * Math.min(70, car.speed * 2.6) * clamp(this.wetness * 1.5, 0.3, 1);
       while (this.sprayAcc > 1) {
         this.sprayAcc -= 1;
         const side = Math.random() < 0.5 ? t : -t;
