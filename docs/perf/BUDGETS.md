@@ -64,6 +64,38 @@ headless only, one game browser at a time.
   owner path. This is the fastest way to find who holds page memory.
 - Low-tier test: `TIER=low VW=1280 VH=720 DSF=1`. In Chrome, add `THROTTLE=4` (CDP CPU throttling during the walk).
 
+## Texture samplers per material
+
+WebGL2 guarantees only **16 texture units per fragment shader**, and phones often have exactly 16
+(Apple GPUs in Safari and Chrome report 16 too). A material over the limit fails to compile and
+draws nothing: no exception, just a blank surface. Budget:
+
+| | Samplers per material |
+|---|---|
+| Budget for content | **12 or fewer** |
+| Kept free for the engine | 4: shadow maps, environment map, night and fade hooks |
+| Hard limit (fails to compile) | 16 |
+
+Three's own maps each take a unit: `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `aoMap`,
+`emissiveMap`, `bumpMap`, `alphaMap`, `lightMap`, `envMap`, the clearcoat, sheen, transmission and
+anisotropy maps, plus one per shadow-casting light that reaches the material. Pack where you can (ORM:
+occlusion, roughness and metalness in one texture). Custom `onBeforeCompile` samplers count too.
+
+Current worst (431 programs after warm-up, at the start street, by day and by night, Chrome on Metal):
+
+| Samplers | Programs | What |
+|---|---|---|
+| 8 | 15 | `MeshPhysicalMaterial` with map, emissive, env, directional shadow, bump, clearcoat, roughness and metalness maps |
+| 7 | 3 | |
+| 6 | 16 | |
+| 5 or fewer | 397 | |
+
+How to check:
+- `window.__zbSamplers()` in the game lists every compiled program's sampler count, worst first,
+  with the materials using it.
+- Any shader compile or link failure is reported once, with the material's name, as a console error
+  tagged `[shader]` and to `/api/clientlog` (`src/game/shaderGuard.ts`). The browser gates fail on it.
+
 ## Where it stands (Mac, WebKit, medium, 2× scale, page + GPU footprint)
 
 | | Page | GPU | Total |

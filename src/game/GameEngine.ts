@@ -63,6 +63,7 @@ import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
+import { installShaderGuard, samplerAudit } from './shaderGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
@@ -678,6 +679,9 @@ export class GameEngine {
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
     // multisampled Retina backbuffer costs fill rate and memory for nothing.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
+    installShaderGuard(this.renderer, () => this.scene ?? null);
+    (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
     this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);
     this.renderer.setPixelRatio(this.basePixelRatio);
