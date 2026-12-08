@@ -44,7 +44,7 @@ if (!isMainThread) {
       const { data } = await img.raw().toBuffer({ resolveWithObject: true });
       const rgba = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       const o = job.opts;
-      const ktx = basis.encode(rgba, job.w, job.h, { mode: o.mode, srgb: o.kind === 'color', normal: o.kind === 'normal', wrap: !!o.wrap, flipY: !!o.flipY, uastcLevel: o.uastcLevel ?? 2, rdo: o.rdo ?? 1, quality: o.quality ?? 200, effort: o.effort ?? 2 });
+      const ktx = basis.encode(rgba, job.w, job.h, { mode: o.mode, srgb: o.kind === 'color', normal: o.kind === 'normal', wrap: !!o.wrap, flipY: !!o.flipY, mips: o.mips !== false, uastcLevel: o.uastcLevel ?? 2, rdo: o.rdo ?? 1, quality: o.quality ?? 200, effort: o.effort ?? 2 });
       const back = basis.decode(ktx);
       // compare against what was asked for (the encoder stored it flipped when flipY is set)
       let ref = rgba;
@@ -135,7 +135,7 @@ async function main() {
     const input = s.glb ? glbImage(s.glb, s.index) : fs.readFileSync(s.file);
     const meta = await sharp(input, { limitInputPixels: false }).metadata();
     const W = meta.width, H = meta.height;
-    const opts = { mode: rule.mode, kind: rule.kind, wrap: !!rule.wrap, flipY: rule.flipY !== false, uastcLevel: rule.uastcLevel ?? 2, rdo: rule.rdo ?? 1, quality: rule.quality ?? 200, effort: rule.effort ?? 2 };
+    const opts = { mode: rule.mode, kind: rule.kind, wrap: !!rule.wrap, flipY: rule.flipY !== false, ...(rule.mips === false ? { mips: false } : {}), uastcLevel: rule.uastcLevel ?? 2, rdo: rule.rdo ?? 1, quality: rule.quality ?? 200, effort: rule.effort ?? 2 };
     const srcHash = crypto.createHash('sha1').update(input).digest('hex');
     const variants = [];
     const tierIndex = [];
@@ -213,19 +213,19 @@ async function main() {
   const newIndex = {};
   const groups = new Map();
   const groupOf = (url) => (url.startsWith('/models/rbhd/') ? 'People: close-up maps (rbhd)' : /^\/models\/rb\//.test(url) ? 'People: crowd bodies (GLB images)' : url.startsWith('/models/') ? 'People: rigs (GLB images)' : url.startsWith('/textures/foliage') || url.includes('tree_bark') ? 'Foliage' : url.startsWith('/textures/interior/') ? 'Interiors: PBR sets' : /\/pbr\/(tpl_|civ_)/.test(url) ? 'Landmarks: temple and civic PBR sets' : /\/pbr\/(asphalt|brick_walk|granite_walk|road_damage)/.test(url) ? 'Paving and roads' : url.startsWith('/textures/pbr/') ? 'Facades and roofs: PBR sets' : url.startsWith('/baked/') ? 'Baked canvas atlases' : 'Sky and other');
-  const mipped = (w, h) => Math.round((w * h * 4) / 3);
+  const mipped = (w, h, mips = true) => Math.round(mips ? (w * h * 4) / 3 : w * h);
   for (const r of rows) {
     const vs = r.variants.map((v) => { const e = index[v.rel] || {}; newIndex[v.rel] = e; return { ...v, bytes: fs.statSync(v.out).size, alpha: !!e.alpha, psnr: e.psnr }; });
     const alpha = vs.some((v) => v.alpha);
     // bits per pixel once transcoded: UASTC -> ASTC 4x4 or BC7 (8); ETC1S -> ETC2 RGB (4) or RGBA (8)
     const bpp = r.opts.mode === 'uastc' || alpha ? 8 : 4;
-    manifest[r.s.url] = { k: r.opts.kind === 'color' ? 'c' : r.opts.kind === 'normal' ? 'n' : 'd', m: r.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: vs.map((v) => [v.w, v.h, '/ktx/' + v.rel, v.bytes, Math.round(mipped(v.w, v.h) * bpp / 8)]), t: r.tierIndex, p: r.thumb };
+    manifest[r.s.url] = { k: r.opts.kind === 'color' ? 'c' : r.opts.kind === 'normal' ? 'n' : 'd', m: r.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: vs.map((v) => [v.w, v.h, '/ktx/' + v.rel, v.bytes, Math.round(mipped(v.w, v.h, r.opts.mips !== false) * bpp / 8)]), t: r.tierIndex, p: r.thumb };
     const g = groupOf(r.s.url);
     const acc = groups.get(g) || { n: 0, shipped: 0, gpuBefore: 0, disk: [0, 0, 0], gpu: [0, 0, 0], minPsnr: 99 };
     acc.n++;
     acc.shipped += r.s.shipped;
     acc.gpuBefore += mipped(r.W, r.H) * 4;
-    TIERS.forEach((t, i) => { const v = vs[r.tierIndex[i]]; acc.disk[i] += v.bytes; acc.gpu[i] += mipped(v.w, v.h) * bpp / 8; });
+    TIERS.forEach((t, i) => { const v = vs[r.tierIndex[i]]; acc.disk[i] += v.bytes; acc.gpu[i] += mipped(v.w, v.h, r.opts.mips !== false) * bpp / 8; });
     for (const v of vs) if (v.psnr !== undefined) acc.minPsnr = Math.min(acc.minPsnr, v.psnr);
     groups.set(g, acc);
   }

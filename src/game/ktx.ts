@@ -352,7 +352,8 @@ export function initKtx(r: THREE.WebGLRenderer, t: TexTier) {
     etc1sTarget: 'none',
   };
   support.uastcTarget = support.astc ? 'ASTC 4x4' : support.bptc ? 'BC7' : support.etc2 ? 'ETC2' : support.s3tc && support.s3tcSrgb ? 'BC3' : 'none';
-  support.etc1sTarget = support.etc2 ? 'ETC2' : support.bptc ? 'BC7' : support.s3tc && support.s3tcSrgb ? 'BC1/BC3' : 'none';
+  // (three's KTX2Loader picks among these itself; on desktop GPUs with BC7 it uses BC7 for both)
+  support.etc1sTarget = support.etc2 || support.bptc ? 'ETC2 or BC7' : support.s3tc && support.s3tcSrgb ? 'BC1/BC3' : 'none';
   // No compressed format at all (or only S3TC without its sRGB half): the originals are smaller to
   // download than KTX2 transcoded to RGBA, and no worse on the GPU.
   enabled = !off && support.uastcTarget !== 'none' && support.etc1sTarget !== 'none';

@@ -1,0 +1,2379 @@
+{
+ "models/casual_female.glb.0.128.61693e40ea.ktx2": {
+  "alpha": false,
+  "psnr": 38.4,
+  "levels": 8
+ },
+ "models/casual_female.glb.1.1024.ef0a3280d5.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 11
+ },
+ "models/casual_female.glb.1.512.6278028368.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 10
+ },
+ "models/casual_female.glb.10.512.eed7ea8894.ktx2": {
+  "alpha": false,
+  "psnr": 41.8,
+  "levels": 10
+ },
+ "models/casual_female.glb.10.256.fead6cf954.ktx2": {
+  "alpha": false,
+  "psnr": 39,
+  "levels": 9
+ },
+ "models/casual_female.glb.11.1024.07baefe21d.ktx2": {
+  "alpha": false,
+  "psnr": 41.3,
+  "levels": 11
+ },
+ "models/casual_female.glb.11.512.8a85105bbf.ktx2": {
+  "alpha": false,
+  "psnr": 40.5,
+  "levels": 10
+ },
+ "models/casual_female.glb.12.4.f03c4e71f0.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 3
+ },
+ "models/casual_female.glb.13.1024.0f9bbadb62.ktx2": {
+  "alpha": false,
+  "psnr": 38.7,
+  "levels": 11
+ },
+ "models/casual_female.glb.13.512.40c73276cf.ktx2": {
+  "alpha": false,
+  "psnr": 36.2,
+  "levels": 10
+ },
+ "models/casual_female.glb.14.4.b6dfbe7734.ktx2": {
+  "alpha": false,
+  "psnr": 40.3,
+  "levels": 3
+ },
+ "models/casual_female.glb.2.64.67ae1ea87f.ktx2": {
+  "alpha": false,
+  "psnr": 35.1,
+  "levels": 7
+ },
+ "models/casual_female.glb.3.512.5581275128.ktx2": {
+  "alpha": false,
+  "psnr": 43,
+  "levels": 10
+ },
+ "models/casual_female.glb.3.256.2636e90da5.ktx2": {
+  "alpha": false,
+  "psnr": 39.9,
+  "levels": 9
+ },
+ "models/casual_female.glb.4.512.20e60db339.ktx2": {
+  "alpha": false,
+  "psnr": 43.2,
+  "levels": 10
+ },
+ "models/casual_female.glb.4.256.922898a225.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 9
+ },
+ "models/casual_female.glb.5.1024.0e7bd59f39.ktx2": {
+  "alpha": false,
+  "psnr": 49.6,
+  "levels": 11
+ },
+ "models/casual_female.glb.5.512.54e1372cc8.ktx2": {
+  "alpha": false,
+  "psnr": 48.6,
+  "levels": 10
+ },
+ "models/casual_female.glb.6.512.9f07869633.ktx2": {
+  "alpha": false,
+  "psnr": 44,
+  "levels": 10
+ },
+ "models/casual_female.glb.6.256.9c0f41c6fc.ktx2": {
+  "alpha": false,
+  "psnr": 42.3,
+  "levels": 9
+ },
+ "models/casual_female.glb.7.512.8f51744bae.ktx2": {
+  "alpha": false,
+  "psnr": 37.2,
+  "levels": 10
+ },
+ "models/casual_female.glb.7.256.e21809a01a.ktx2": {
+  "alpha": false,
+  "psnr": 35,
+  "levels": 9
+ },
+ "models/casual_female.glb.8.512.23d82a3564.ktx2": {
+  "alpha": false,
+  "psnr": 35.2,
+  "levels": 10
+ },
+ "models/casual_female.glb.8.256.bba985fc4a.ktx2": {
+  "alpha": false,
+  "psnr": 35.1,
+  "levels": 9
+ },
+ "models/casual_female.glb.9.512.358a1d94f1.ktx2": {
+  "alpha": false,
+  "psnr": 46.8,
+  "levels": 10
+ },
+ "models/casual_female.glb.9.256.99f8f9bf4a.ktx2": {
+  "alpha": false,
+  "psnr": 45.4,
+  "levels": 9
+ },
+ "models/casual_male.glb.0.512.6d01447d15.ktx2": {
+  "alpha": false,
+  "psnr": 43.3,
+  "levels": 10
+ },
+ "models/casual_male.glb.0.256.67b46385f3.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 9
+ },
+ "models/casual_male.glb.1.1024.7db6e0154e.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 11
+ },
+ "models/casual_male.glb.1.512.32b98ec6c8.ktx2": {
+  "alpha": false,
+  "psnr": 40.7,
+  "levels": 10
+ },
+ "models/casual_male.glb.10.1024.44a9ddc8e0.ktx2": {
+  "alpha": false,
+  "psnr": 44.6,
+  "levels": 11
+ },
+ "models/casual_male.glb.10.512.4a112f6bce.ktx2": {
+  "alpha": false,
+  "psnr": 41.6,
+  "levels": 10
+ },
+ "models/casual_male.glb.11.1024.bb034ce697.ktx2": {
+  "alpha": false,
+  "psnr": 42.8,
+  "levels": 11
+ },
+ "models/casual_male.glb.11.512.4a5bc62ab8.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/casual_male.glb.12.256.8c28f28a3e.ktx2": {
+  "alpha": false,
+  "psnr": 41.8,
+  "levels": 9
+ },
+ "models/casual_male.glb.13.512.48bf35c779.ktx2": {
+  "alpha": false,
+  "psnr": 40.5,
+  "levels": 10
+ },
+ "models/casual_male.glb.13.256.6c8878bcf0.ktx2": {
+  "alpha": false,
+  "psnr": 38.4,
+  "levels": 9
+ },
+ "models/casual_male.glb.14.256.1a673a329b.ktx2": {
+  "alpha": false,
+  "psnr": 45.1,
+  "levels": 9
+ },
+ "models/casual_male.glb.2.512.8143c2dc70.ktx2": {
+  "alpha": false,
+  "psnr": 40.1,
+  "levels": 10
+ },
+ "models/casual_male.glb.2.256.cda8f0da18.ktx2": {
+  "alpha": false,
+  "psnr": 38.7,
+  "levels": 9
+ },
+ "models/casual_male.glb.3.1024.63630994a7.ktx2": {
+  "alpha": false,
+  "psnr": 47.9,
+  "levels": 11
+ },
+ "models/casual_male.glb.3.512.6e42c8a0ab.ktx2": {
+  "alpha": false,
+  "psnr": 45.3,
+  "levels": 10
+ },
+ "models/casual_male.glb.4.512.e981178adc.ktx2": {
+  "alpha": false,
+  "psnr": 38.3,
+  "levels": 10
+ },
+ "models/casual_male.glb.4.256.7cd08872a7.ktx2": {
+  "alpha": false,
+  "psnr": 36.7,
+  "levels": 9
+ },
+ "models/casual_male.glb.5.1024.6bbe85eb05.ktx2": {
+  "alpha": false,
+  "psnr": 40.2,
+  "levels": 11
+ },
+ "models/casual_male.glb.5.512.66dd15ea59.ktx2": {
+  "alpha": false,
+  "psnr": 40.1,
+  "levels": 10
+ },
+ "models/casual_male.glb.6.1024.7f653bbb45.ktx2": {
+  "alpha": false,
+  "psnr": 99,
+  "levels": 11
+ },
+ "models/casual_male.glb.6.512.cb3113a34b.ktx2": {
+  "alpha": false,
+  "psnr": 99,
+  "levels": 10
+ },
+ "models/casual_male.glb.7.1024.2b076dcd85.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 11
+ },
+ "models/casual_male.glb.7.512.d0eae54f5d.ktx2": {
+  "alpha": false,
+  "psnr": 33.7,
+  "levels": 10
+ },
+ "models/casual_male.glb.8.1024.2fa9c0cd13.ktx2": {
+  "alpha": false,
+  "psnr": 38.4,
+  "levels": 11
+ },
+ "models/casual_male.glb.8.512.5fbdccc203.ktx2": {
+  "alpha": false,
+  "psnr": 38.4,
+  "levels": 10
+ },
+ "models/casual_male.glb.9.1024.dd70dd7132.ktx2": {
+  "alpha": false,
+  "psnr": 43.8,
+  "levels": 11
+ },
+ "models/casual_male.glb.9.512.a4f8f8413f.ktx2": {
+  "alpha": false,
+  "psnr": 40.9,
+  "levels": 10
+ },
+ "models/casual_male_2.glb.0.256.9bbc1e8d54.ktx2": {
+  "alpha": true,
+  "psnr": 37.7,
+  "levels": 9
+ },
+ "models/casual_male_2.glb.1.256.9dd2df55aa.ktx2": {
+  "alpha": false,
+  "psnr": 37.3,
+  "levels": 9
+ },
+ "models/casual_male_2.glb.2.256.6d829a5dde.ktx2": {
+  "alpha": false,
+  "psnr": 37.7,
+  "levels": 9
+ },
+ "models/rb/Business_Female_03.glb.0.512.c8ad3acb7d.ktx2": {
+  "alpha": false,
+  "psnr": 39.8,
+  "levels": 10
+ },
+ "models/rb/Business_Female_03.glb.0.256.ea79301bc6.ktx2": {
+  "alpha": false,
+  "psnr": 37.5,
+  "levels": 9
+ },
+ "models/rb/Business_Female_03.glb.1.512.8a16bbdb38.ktx2": {
+  "alpha": false,
+  "psnr": 39,
+  "levels": 10
+ },
+ "models/rb/Business_Female_03.glb.1.256.fef602ddc8.ktx2": {
+  "alpha": false,
+  "psnr": 36.1,
+  "levels": 9
+ },
+ "models/rb/Business_Female_03.glb.2.1024.6d87da5dfe.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rb/Business_Female_03.glb.2.512.c0753df868.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rb/Business_Female_03.glb.3.512.fdfa86ef17.ktx2": {
+  "alpha": false,
+  "psnr": 39.5,
+  "levels": 10
+ },
+ "models/rb/Business_Female_03.glb.3.256.3a1a0aa4f2.ktx2": {
+  "alpha": false,
+  "psnr": 37.5,
+  "levels": 9
+ },
+ "models/rb/Business_Female_03.glb.4.256.25d1213669.ktx2": {
+  "alpha": true,
+  "psnr": 39.1,
+  "levels": 9
+ },
+ "models/rb/Business_Male_02.glb.0.512.f1ccb36c9f.ktx2": {
+  "alpha": false,
+  "psnr": 39.9,
+  "levels": 10
+ },
+ "models/rb/Business_Male_02.glb.0.256.7713faf1d5.ktx2": {
+  "alpha": false,
+  "psnr": 38,
+  "levels": 9
+ },
+ "models/rb/Business_Male_02.glb.1.512.302a35b2b4.ktx2": {
+  "alpha": false,
+  "psnr": 33.9,
+  "levels": 10
+ },
+ "models/rb/Business_Male_02.glb.1.256.83d75b4c50.ktx2": {
+  "alpha": false,
+  "psnr": 30.2,
+  "levels": 9
+ },
+ "models/rb/Business_Male_02.glb.2.1024.ad7c29e0de.ktx2": {
+  "alpha": false,
+  "psnr": 44.9,
+  "levels": 11
+ },
+ "models/rb/Business_Male_02.glb.2.512.14ca4ebd17.ktx2": {
+  "alpha": false,
+  "psnr": 42.5,
+  "levels": 10
+ },
+ "models/rb/Business_Male_02.glb.3.512.9f52872e9e.ktx2": {
+  "alpha": false,
+  "psnr": 39.5,
+  "levels": 10
+ },
+ "models/rb/Business_Male_02.glb.3.256.8315c4d5ae.ktx2": {
+  "alpha": false,
+  "psnr": 38.4,
+  "levels": 9
+ },
+ "models/rb/Business_Male_02.glb.4.256.0d70180dd8.ktx2": {
+  "alpha": true,
+  "psnr": 41.2,
+  "levels": 9
+ },
+ "models/rb/Business_Male_06.glb.0.512.9c866cce0c.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 10
+ },
+ "models/rb/Business_Male_06.glb.0.256.94e49cca39.ktx2": {
+  "alpha": false,
+  "psnr": 38.6,
+  "levels": 9
+ },
+ "models/rb/Business_Male_06.glb.1.512.eee0a0a160.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 10
+ },
+ "models/rb/Business_Male_06.glb.1.256.bc246fdbf1.ktx2": {
+  "alpha": false,
+  "psnr": 33.5,
+  "levels": 9
+ },
+ "models/rb/Business_Male_06.glb.2.1024.3f02185d4b.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rb/Business_Male_06.glb.2.512.6aaea5813a.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rb/Business_Male_06.glb.3.512.cfdca1a840.ktx2": {
+  "alpha": false,
+  "psnr": 37.3,
+  "levels": 10
+ },
+ "models/rb/Business_Male_06.glb.3.256.e1e00d0b33.ktx2": {
+  "alpha": false,
+  "psnr": 35,
+  "levels": 9
+ },
+ "models/rb/Chef_Female_01.glb.0.512.f12b15dcf1.ktx2": {
+  "alpha": false,
+  "psnr": 39,
+  "levels": 10
+ },
+ "models/rb/Chef_Female_01.glb.0.256.a79caefae4.ktx2": {
+  "alpha": false,
+  "psnr": 36.9,
+  "levels": 9
+ },
+ "models/rb/Chef_Female_01.glb.1.512.fceb6c0cfd.ktx2": {
+  "alpha": false,
+  "psnr": 33.5,
+  "levels": 10
+ },
+ "models/rb/Chef_Female_01.glb.1.256.7ec2a0c432.ktx2": {
+  "alpha": false,
+  "psnr": 30.6,
+  "levels": 9
+ },
+ "models/rb/Chef_Female_01.glb.2.1024.cff5237e3f.ktx2": {
+  "alpha": false,
+  "psnr": 44.3,
+  "levels": 11
+ },
+ "models/rb/Chef_Female_01.glb.2.512.286c55aed6.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "models/rb/Chef_Female_01.glb.3.512.94b0f5225c.ktx2": {
+  "alpha": false,
+  "psnr": 38.3,
+  "levels": 10
+ },
+ "models/rb/Chef_Female_01.glb.3.256.4e95943c16.ktx2": {
+  "alpha": false,
+  "psnr": 36.3,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_03.glb.0.512.625b75782d.ktx2": {
+  "alpha": false,
+  "psnr": 37.3,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_03.glb.0.256.0309045a87.ktx2": {
+  "alpha": false,
+  "psnr": 34.4,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_03.glb.1.512.67e172257c.ktx2": {
+  "alpha": false,
+  "psnr": 34.6,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_03.glb.1.256.9f200c1955.ktx2": {
+  "alpha": false,
+  "psnr": 31.6,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_03.glb.2.1024.1a5a7fa5ce.ktx2": {
+  "alpha": false,
+  "psnr": 43.2,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_03.glb.2.512.8068be3572.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_03.glb.3.512.3a09a1cf89.ktx2": {
+  "alpha": false,
+  "psnr": 38.8,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_03.glb.3.256.f9f87350a5.ktx2": {
+  "alpha": false,
+  "psnr": 36.2,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_03.glb.4.256.ed121aae42.ktx2": {
+  "alpha": true,
+  "psnr": 38,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_06.glb.0.512.5ec665bd69.ktx2": {
+  "alpha": false,
+  "psnr": 39.8,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_06.glb.0.256.ccb2ef84c4.ktx2": {
+  "alpha": false,
+  "psnr": 37.5,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_06.glb.1.512.0d6a36b744.ktx2": {
+  "alpha": false,
+  "psnr": 35.3,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_06.glb.1.256.678b980ebc.ktx2": {
+  "alpha": false,
+  "psnr": 31.6,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_06.glb.2.1024.e47943a895.ktx2": {
+  "alpha": false,
+  "psnr": 45.2,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_06.glb.2.512.ad7862fbab.ktx2": {
+  "alpha": false,
+  "psnr": 43.1,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_06.glb.3.512.f409b6d475.ktx2": {
+  "alpha": false,
+  "psnr": 34.2,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_06.glb.3.256.12a18a4393.ktx2": {
+  "alpha": false,
+  "psnr": 31.2,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_06.glb.4.256.10e4a4d6f3.ktx2": {
+  "alpha": true,
+  "psnr": 36.7,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.0.512.9952097802.ktx2": {
+  "alpha": false,
+  "psnr": 37.6,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.0.256.a21cf26d55.ktx2": {
+  "alpha": false,
+  "psnr": 36.2,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.1.512.ae42c35ec4.ktx2": {
+  "alpha": false,
+  "psnr": 35.4,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.1.256.6e5157ca01.ktx2": {
+  "alpha": false,
+  "psnr": 33.3,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.2.1024.cf8e88d23e.ktx2": {
+  "alpha": false,
+  "psnr": 43.1,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.2.512.9b8a658496.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.3.512.c2bc396a43.ktx2": {
+  "alpha": false,
+  "psnr": 38.9,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.3.256.d08cbde750.ktx2": {
+  "alpha": false,
+  "psnr": 37.7,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_BusinessFemale01.glb.4.256.a5a0d96a5b.ktx2": {
+  "alpha": true,
+  "psnr": 37.9,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.0.512.9952097802.ktx2": {
+  "alpha": false,
+  "psnr": 37.6,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.0.256.a21cf26d55.ktx2": {
+  "alpha": false,
+  "psnr": 36.2,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.1.512.ae42c35ec4.ktx2": {
+  "alpha": false,
+  "psnr": 35.4,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.1.256.6e5157ca01.ktx2": {
+  "alpha": false,
+  "psnr": 33.3,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.2.1024.1a5a7fa5ce.ktx2": {
+  "alpha": false,
+  "psnr": 43.2,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.2.512.8068be3572.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.3.512.c2bc396a43.ktx2": {
+  "alpha": false,
+  "psnr": 38.9,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.3.256.d08cbde750.ktx2": {
+  "alpha": false,
+  "psnr": 37.7,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_08_FemaleAdult03.glb.4.256.a5a0d96a5b.ktx2": {
+  "alpha": true,
+  "psnr": 37.9,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.0.1024.40567108ce.ktx2": {
+  "alpha": false,
+  "psnr": 38.9,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.0.512.ad7e8cbf14.ktx2": {
+  "alpha": false,
+  "psnr": 35.5,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.1.512.decfe5373b.ktx2": {
+  "alpha": false,
+  "psnr": 37.7,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.1.256.2df494043c.ktx2": {
+  "alpha": false,
+  "psnr": 36.4,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.2.1024.8e14adcda6.ktx2": {
+  "alpha": false,
+  "psnr": 42.3,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.2.512.45b0abb283.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.3.512.090f516ccd.ktx2": {
+  "alpha": false,
+  "psnr": 37.4,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.3.256.1f423fb491.ktx2": {
+  "alpha": false,
+  "psnr": 35.6,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_11_Hongle.glb.4.256.197eb2eb96.ktx2": {
+  "alpha": true,
+  "psnr": 38.7,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.0.512.6c8c11d370.ktx2": {
+  "alpha": false,
+  "psnr": 37.1,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.0.256.b0b3f57eee.ktx2": {
+  "alpha": false,
+  "psnr": 34.4,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.1.512.53cf5616fa.ktx2": {
+  "alpha": false,
+  "psnr": 37.7,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.1.256.30c9f3082c.ktx2": {
+  "alpha": false,
+  "psnr": 35.4,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.2.1024.6d87da5dfe.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.2.512.c0753df868.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.3.512.a5f75397c1.ktx2": {
+  "alpha": false,
+  "psnr": 38.2,
+  "levels": 10
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.3.256.5c5b7fd9fe.ktx2": {
+  "alpha": false,
+  "psnr": 35.5,
+  "levels": 9
+ },
+ "models/rb/Female_Adult_17_BusinessFemale03.glb.4.256.08625836ca.ktx2": {
+  "alpha": true,
+  "psnr": 36.2,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.0.512.b49d340ff2.ktx2": {
+  "alpha": false,
+  "psnr": 35.4,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.0.256.e679fd30a3.ktx2": {
+  "alpha": false,
+  "psnr": 33.9,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.1.512.eefe248fd9.ktx2": {
+  "alpha": false,
+  "psnr": 37.4,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.1.256.442e6e1c53.ktx2": {
+  "alpha": false,
+  "psnr": 34.2,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.2.1024.3f02185d4b.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.2.512.6aaea5813a.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.3.512.0f11b5c3b3.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.3.256.abcc0ea1a3.ktx2": {
+  "alpha": false,
+  "psnr": 38.5,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_01_BusinessMale06.glb.4.256.5b2dc8443a.ktx2": {
+  "alpha": true,
+  "psnr": 37.4,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_09.glb.0.512.caac0c5a94.ktx2": {
+  "alpha": false,
+  "psnr": 37.3,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_09.glb.0.256.9de4e952e3.ktx2": {
+  "alpha": false,
+  "psnr": 36.2,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_09.glb.1.512.6910c48dad.ktx2": {
+  "alpha": false,
+  "psnr": 35.5,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_09.glb.1.256.8fec0316e3.ktx2": {
+  "alpha": false,
+  "psnr": 32.5,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_09.glb.2.1024.2b79386168.ktx2": {
+  "alpha": false,
+  "psnr": 44.2,
+  "levels": 11
+ },
+ "models/rb/Male_Adult_09.glb.2.512.c6e71fe06e.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_09.glb.3.512.94751897f4.ktx2": {
+  "alpha": false,
+  "psnr": 40,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_09.glb.3.256.d47874b956.ktx2": {
+  "alpha": false,
+  "psnr": 38.1,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_09.glb.4.256.5bf0b27f10.ktx2": {
+  "alpha": true,
+  "psnr": 38.5,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.0.512.f414a71eb0.ktx2": {
+  "alpha": false,
+  "psnr": 38,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.0.256.7f211a1e35.ktx2": {
+  "alpha": false,
+  "psnr": 37,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.1.512.8ee1df0a00.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.1.256.b49dd8a22a.ktx2": {
+  "alpha": false,
+  "psnr": 33.6,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.2.1024.ad7c29e0de.ktx2": {
+  "alpha": false,
+  "psnr": 44.9,
+  "levels": 11
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.2.512.14ca4ebd17.ktx2": {
+  "alpha": false,
+  "psnr": 42.5,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.3.512.e322f52053.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_BusinessMale02.glb.3.256.bef585edc0.ktx2": {
+  "alpha": false,
+  "psnr": 39.6,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.0.512.f414a71eb0.ktx2": {
+  "alpha": false,
+  "psnr": 38,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.0.256.7f211a1e35.ktx2": {
+  "alpha": false,
+  "psnr": 37,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.1.512.8ee1df0a00.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.1.256.b49dd8a22a.ktx2": {
+  "alpha": false,
+  "psnr": 33.6,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.2.1024.d837146599.ktx2": {
+  "alpha": false,
+  "psnr": 43.7,
+  "levels": 11
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.2.512.de7eb5e304.ktx2": {
+  "alpha": false,
+  "psnr": 41.8,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.3.512.e322f52053.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_11_MaleAdult17.glb.3.256.bef585edc0.ktx2": {
+  "alpha": false,
+  "psnr": 39.6,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_15.glb.0.512.75887fca07.ktx2": {
+  "alpha": false,
+  "psnr": 38.8,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_15.glb.0.256.9b3845573a.ktx2": {
+  "alpha": false,
+  "psnr": 37.1,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_15.glb.1.512.97baf772ac.ktx2": {
+  "alpha": false,
+  "psnr": 36.4,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_15.glb.1.256.6976fecf24.ktx2": {
+  "alpha": false,
+  "psnr": 33.3,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_15.glb.2.1024.8a044215d0.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 11
+ },
+ "models/rb/Male_Adult_15.glb.2.512.22679d92b1.ktx2": {
+  "alpha": false,
+  "psnr": 40.1,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_15.glb.3.512.f7bbc3930f.ktx2": {
+  "alpha": false,
+  "psnr": 37.2,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_15.glb.3.256.d411f223c8.ktx2": {
+  "alpha": false,
+  "psnr": 35.5,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.0.512.1a9429f3d8.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.0.256.0db31e7455.ktx2": {
+  "alpha": false,
+  "psnr": 35.1,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.1.512.335984471c.ktx2": {
+  "alpha": false,
+  "psnr": 36.8,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.1.256.067d037aae.ktx2": {
+  "alpha": false,
+  "psnr": 33.8,
+  "levels": 9
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.2.1024.837b4fd900.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.2.512.b436db5cf0.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.3.512.7a02a1e50c.ktx2": {
+  "alpha": false,
+  "psnr": 40.5,
+  "levels": 10
+ },
+ "models/rb/Male_Adult_16_MaleAdult10.glb.3.256.433b306a18.ktx2": {
+  "alpha": false,
+  "psnr": 38.7,
+  "levels": 9
+ },
+ "models/rbhd/Business_Female_03_body_c.2048.802297b194.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 12
+ },
+ "models/rbhd/Business_Female_03_body_c.1024.6fd71e0167.ktx2": {
+  "alpha": false,
+  "psnr": 40.5,
+  "levels": 11
+ },
+ "models/rbhd/Business_Female_03_body_n.512.94f942627e.ktx2": {
+  "alpha": false,
+  "psnr": 43.7,
+  "levels": 10
+ },
+ "models/rbhd/Business_Female_03_head_c.2048.56192a47c3.ktx2": {
+  "alpha": false,
+  "psnr": 46.2,
+  "levels": 12
+ },
+ "models/rbhd/Business_Female_03_head_c.1024.59b0d6e14c.ktx2": {
+  "alpha": false,
+  "psnr": 44.9,
+  "levels": 11
+ },
+ "models/rbhd/Business_Female_03_head_n.1024.7390b73804.ktx2": {
+  "alpha": false,
+  "psnr": 43.1,
+  "levels": 11
+ },
+ "models/rbhd/Business_Female_03_head_n.512.fca45bf051.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rbhd/Business_Male_02_body_c.2048.b66386c1ab.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 12
+ },
+ "models/rbhd/Business_Male_02_body_c.1024.768848b6f8.ktx2": {
+  "alpha": false,
+  "psnr": 40.7,
+  "levels": 11
+ },
+ "models/rbhd/Business_Male_02_body_n.512.d7174e109f.ktx2": {
+  "alpha": false,
+  "psnr": 40,
+  "levels": 10
+ },
+ "models/rbhd/Business_Male_02_head_c.2048.551b710cfa.ktx2": {
+  "alpha": false,
+  "psnr": 46.7,
+  "levels": 12
+ },
+ "models/rbhd/Business_Male_02_head_c.1024.cd620edb28.ktx2": {
+  "alpha": false,
+  "psnr": 45.9,
+  "levels": 11
+ },
+ "models/rbhd/Business_Male_02_head_n.1024.f39a091ef6.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rbhd/Business_Male_02_head_n.512.4b937ebd6c.ktx2": {
+  "alpha": false,
+  "psnr": 43.3,
+  "levels": 10
+ },
+ "models/rbhd/Business_Male_06_body_c.2048.55168c027d.ktx2": {
+  "alpha": false,
+  "psnr": 43.9,
+  "levels": 12
+ },
+ "models/rbhd/Business_Male_06_body_c.1024.e6f3803aba.ktx2": {
+  "alpha": false,
+  "psnr": 41.8,
+  "levels": 11
+ },
+ "models/rbhd/Business_Male_06_body_n.512.6525dbd6c8.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/rbhd/Business_Male_06_head_c.2048.bc5d4e34e4.ktx2": {
+  "alpha": false,
+  "psnr": 46.1,
+  "levels": 12
+ },
+ "models/rbhd/Business_Male_06_head_c.1024.3ecc2bae24.ktx2": {
+  "alpha": false,
+  "psnr": 45,
+  "levels": 11
+ },
+ "models/rbhd/Business_Male_06_head_n.1024.1853fa585b.ktx2": {
+  "alpha": false,
+  "psnr": 42.1,
+  "levels": 11
+ },
+ "models/rbhd/Business_Male_06_head_n.512.8fddabfbf1.ktx2": {
+  "alpha": false,
+  "psnr": 40.3,
+  "levels": 10
+ },
+ "models/rbhd/Chef_Female_01_body_c.2048.22da908e19.ktx2": {
+  "alpha": false,
+  "psnr": 42.4,
+  "levels": 12
+ },
+ "models/rbhd/Chef_Female_01_body_c.1024.aa9c075cd3.ktx2": {
+  "alpha": false,
+  "psnr": 40.6,
+  "levels": 11
+ },
+ "models/rbhd/Chef_Female_01_body_n.512.e5065ae3e0.ktx2": {
+  "alpha": false,
+  "psnr": 38.7,
+  "levels": 10
+ },
+ "models/rbhd/Chef_Female_01_head_c.2048.cc35fe1adc.ktx2": {
+  "alpha": false,
+  "psnr": 46.9,
+  "levels": 12
+ },
+ "models/rbhd/Chef_Female_01_head_c.1024.3a681f9d04.ktx2": {
+  "alpha": false,
+  "psnr": 45.4,
+  "levels": 11
+ },
+ "models/rbhd/Chef_Female_01_head_n.1024.74d4db6cda.ktx2": {
+  "alpha": false,
+  "psnr": 42.8,
+  "levels": 11
+ },
+ "models/rbhd/Chef_Female_01_head_n.512.02f14c1502.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_03_body_c.2048.807d0055bc.ktx2": {
+  "alpha": false,
+  "psnr": 39.5,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_03_body_c.1024.65b3020e18.ktx2": {
+  "alpha": false,
+  "psnr": 37.4,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_03_body_n.512.7658a194c1.ktx2": {
+  "alpha": false,
+  "psnr": 40,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_03_head_c.2048.ba4eb20e8a.ktx2": {
+  "alpha": false,
+  "psnr": 45.2,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_03_head_c.1024.b8bccd7b1c.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_03_head_n.1024.4591b1469d.ktx2": {
+  "alpha": false,
+  "psnr": 42.9,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_03_head_n.512.3a3ac81bb2.ktx2": {
+  "alpha": false,
+  "psnr": 41.3,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_06_body_c.2048.d3a3824918.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_06_body_c.1024.18531465fa.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_06_body_n.512.557784a7a8.ktx2": {
+  "alpha": false,
+  "psnr": 40.9,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_06_head_c.2048.da712bfb8f.ktx2": {
+  "alpha": false,
+  "psnr": 46,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_06_head_c.1024.18d85b5a32.ktx2": {
+  "alpha": false,
+  "psnr": 46.2,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_06_head_n.1024.6792a2de50.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_06_head_n.512.9f17ec43c0.ktx2": {
+  "alpha": false,
+  "psnr": 39,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_body_c.2048.cf2045646a.ktx2": {
+  "alpha": false,
+  "psnr": 37.9,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_body_c.1024.8cd90e92bd.ktx2": {
+  "alpha": false,
+  "psnr": 37.9,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_body_n.512.bc502edd1e.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_head_c.2048.58ac4ef74d.ktx2": {
+  "alpha": false,
+  "psnr": 44.8,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_head_c.1024.2d9e293745.ktx2": {
+  "alpha": false,
+  "psnr": 44,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_head_n.1024.21cf2591be.ktx2": {
+  "alpha": false,
+  "psnr": 42.3,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_08_BusinessFemale01_head_n.512.b806adbf65.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_body_c.2048.cf2045646a.ktx2": {
+  "alpha": false,
+  "psnr": 37.9,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_body_c.1024.8cd90e92bd.ktx2": {
+  "alpha": false,
+  "psnr": 37.9,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_body_n.512.bc502edd1e.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_head_c.2048.ba4eb20e8a.ktx2": {
+  "alpha": false,
+  "psnr": 45.2,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_head_c.1024.b8bccd7b1c.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_head_n.1024.4591b1469d.ktx2": {
+  "alpha": false,
+  "psnr": 42.9,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_08_FemaleAdult03_head_n.512.3a3ac81bb2.ktx2": {
+  "alpha": false,
+  "psnr": 41.3,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_11_Hongle_body_c.2048.77b60b62da.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_11_Hongle_body_c.1024.8a580163da.ktx2": {
+  "alpha": false,
+  "psnr": 38.7,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_11_Hongle_body_n.512.2f2684f945.ktx2": {
+  "alpha": false,
+  "psnr": 45.2,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_11_Hongle_head_c.2048.512f9a1fb5.ktx2": {
+  "alpha": false,
+  "psnr": 44.7,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_11_Hongle_head_c.1024.8045d78230.ktx2": {
+  "alpha": false,
+  "psnr": 43.6,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_11_Hongle_head_n.1024.3aa307d202.ktx2": {
+  "alpha": false,
+  "psnr": 43,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_11_Hongle_head_n.512.4bcabd5bd0.ktx2": {
+  "alpha": false,
+  "psnr": 41.2,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_body_c.2048.764e5199b0.ktx2": {
+  "alpha": false,
+  "psnr": 39.1,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_body_c.1024.a26055b36f.ktx2": {
+  "alpha": false,
+  "psnr": 37.4,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_body_n.512.0f014b06b9.ktx2": {
+  "alpha": false,
+  "psnr": 42.5,
+  "levels": 10
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_head_c.2048.56192a47c3.ktx2": {
+  "alpha": false,
+  "psnr": 46.2,
+  "levels": 12
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_head_c.1024.59b0d6e14c.ktx2": {
+  "alpha": false,
+  "psnr": 44.9,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_head_n.1024.7390b73804.ktx2": {
+  "alpha": false,
+  "psnr": 43.1,
+  "levels": 11
+ },
+ "models/rbhd/Female_Adult_17_BusinessFemale03_head_n.512.fca45bf051.ktx2": {
+  "alpha": false,
+  "psnr": 41.9,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_body_c.2048.d250b62272.ktx2": {
+  "alpha": false,
+  "psnr": 37,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_body_c.1024.78daaeec75.ktx2": {
+  "alpha": false,
+  "psnr": 36.1,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_body_n.512.d603d76e4a.ktx2": {
+  "alpha": false,
+  "psnr": 42.4,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_head_c.2048.bc5d4e34e4.ktx2": {
+  "alpha": false,
+  "psnr": 46.1,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_head_c.1024.3ecc2bae24.ktx2": {
+  "alpha": false,
+  "psnr": 45,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_head_n.1024.1853fa585b.ktx2": {
+  "alpha": false,
+  "psnr": 42.1,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_01_BusinessMale06_head_n.512.8fddabfbf1.ktx2": {
+  "alpha": false,
+  "psnr": 40.3,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_09_body_c.2048.28aee60232.ktx2": {
+  "alpha": false,
+  "psnr": 35,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_09_body_c.1024.cf2a9dea88.ktx2": {
+  "alpha": false,
+  "psnr": 37.7,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_09_body_n.512.e41c78bc4e.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_09_head_c.2048.3a68ff8a6b.ktx2": {
+  "alpha": false,
+  "psnr": 45.9,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_09_head_c.1024.4409a052b9.ktx2": {
+  "alpha": false,
+  "psnr": 44.9,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_09_head_n.1024.6c20b68adf.ktx2": {
+  "alpha": false,
+  "psnr": 43.9,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_09_head_n.512.627c30abbb.ktx2": {
+  "alpha": false,
+  "psnr": 42.3,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_body_c.2048.9589fa663b.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_body_c.1024.3919fa4861.ktx2": {
+  "alpha": false,
+  "psnr": 38,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_body_n.512.8f16dae9d7.ktx2": {
+  "alpha": false,
+  "psnr": 41.7,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_head_c.2048.551b710cfa.ktx2": {
+  "alpha": false,
+  "psnr": 46.7,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_head_c.1024.cd620edb28.ktx2": {
+  "alpha": false,
+  "psnr": 45.9,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_head_n.1024.f39a091ef6.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_11_BusinessMale02_head_n.512.4b937ebd6c.ktx2": {
+  "alpha": false,
+  "psnr": 43.3,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_body_c.2048.9589fa663b.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_body_c.1024.3919fa4861.ktx2": {
+  "alpha": false,
+  "psnr": 38,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_body_n.512.8f16dae9d7.ktx2": {
+  "alpha": false,
+  "psnr": 41.7,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_head_c.2048.a8cde58b1e.ktx2": {
+  "alpha": false,
+  "psnr": 45.6,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_head_c.1024.d22cbae48b.ktx2": {
+  "alpha": false,
+  "psnr": 44.7,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_head_n.1024.6cbfd9f3e4.ktx2": {
+  "alpha": false,
+  "psnr": 41.5,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_11_MaleAdult17_head_n.512.6e3243a43e.ktx2": {
+  "alpha": false,
+  "psnr": 40,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_15_body_c.2048.731c179b87.ktx2": {
+  "alpha": false,
+  "psnr": 40.9,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_15_body_c.1024.a765ba5831.ktx2": {
+  "alpha": false,
+  "psnr": 39.7,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_15_body_n.512.4ce608aaa0.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_15_head_c.2048.d77a72a0d3.ktx2": {
+  "alpha": false,
+  "psnr": 44,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_15_head_c.1024.4752a34534.ktx2": {
+  "alpha": false,
+  "psnr": 42.9,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_15_head_n.1024.78a4ec3da7.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_15_head_n.512.b80a04a736.ktx2": {
+  "alpha": false,
+  "psnr": 40.6,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_body_c.2048.9bb5bdd783.ktx2": {
+  "alpha": false,
+  "psnr": 34.1,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_body_c.1024.c5588e4391.ktx2": {
+  "alpha": false,
+  "psnr": 36.8,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_body_n.512.750f95c39f.ktx2": {
+  "alpha": false,
+  "psnr": 41.6,
+  "levels": 10
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_head_c.2048.2045ca58eb.ktx2": {
+  "alpha": false,
+  "psnr": 46.1,
+  "levels": 12
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_head_c.1024.30782b2aeb.ktx2": {
+  "alpha": false,
+  "psnr": 45.1,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_head_n.1024.fb40e482e1.ktx2": {
+  "alpha": false,
+  "psnr": 43.4,
+  "levels": 11
+ },
+ "models/rbhd/Male_Adult_16_MaleAdult10_head_n.512.7e431b9dcd.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "textures/foliage/bougainvillea_atlas.1024.43bcb44e71.ktx2": {
+  "alpha": true,
+  "psnr": 40.6,
+  "levels": 11
+ },
+ "textures/foliage/bougainvillea_atlas.512.f90c73ff66.ktx2": {
+  "alpha": true,
+  "psnr": 32.2,
+  "levels": 10
+ },
+ "textures/foliage/broadleaf_atlas.1024.2e65cb90aa.ktx2": {
+  "alpha": true,
+  "psnr": 40.8,
+  "levels": 11
+ },
+ "textures/foliage/broadleaf_atlas.512.bea900aa42.ktx2": {
+  "alpha": true,
+  "psnr": 32.5,
+  "levels": 10
+ },
+ "textures/foliage/flowerbed_atlas.1024.0800404da9.ktx2": {
+  "alpha": true,
+  "psnr": 40.1,
+  "levels": 11
+ },
+ "textures/foliage/flowerbed_atlas.512.376756407c.ktx2": {
+  "alpha": true,
+  "psnr": 34.3,
+  "levels": 10
+ },
+ "textures/foliage/palm_frond.1024.aceaead7e4.ktx2": {
+  "alpha": true,
+  "psnr": 48.2,
+  "levels": 11
+ },
+ "textures/foliage/palm_frond.512.110c772ba8.ktx2": {
+  "alpha": true,
+  "psnr": 29.9,
+  "levels": 10
+ },
+ "textures/foliage/palm_trunk.512.faf1511dee.ktx2": {
+  "alpha": false,
+  "psnr": 37.5,
+  "levels": 10
+ },
+ "textures/foliage/palm_trunk.256.48c2799cf2.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 9
+ },
+ "textures/foliage/raintree_atlas.1024.895f8eaa68.ktx2": {
+  "alpha": true,
+  "psnr": 38.8,
+  "levels": 11
+ },
+ "textures/foliage/raintree_atlas.512.1b1d93efff.ktx2": {
+  "alpha": true,
+  "psnr": 31,
+  "levels": 10
+ },
+ "textures/foliage/shrub_atlas.1024.96d95b3955.ktx2": {
+  "alpha": true,
+  "psnr": 41.1,
+  "levels": 11
+ },
+ "textures/foliage/shrub_atlas.512.df4fd102ec.ktx2": {
+  "alpha": true,
+  "psnr": 34.4,
+  "levels": 10
+ },
+ "textures/foliage/shrubmix_atlas.1024.b9d9693817.ktx2": {
+  "alpha": true,
+  "psnr": 41.9,
+  "levels": 11
+ },
+ "textures/foliage/shrubmix_atlas.512.12a450f88f.ktx2": {
+  "alpha": true,
+  "psnr": 35.2,
+  "levels": 10
+ },
+ "textures/foliage/tembusu_atlas.1024.44f6d1bfab.ktx2": {
+  "alpha": true,
+  "psnr": 40.1,
+  "levels": 11
+ },
+ "textures/foliage/tembusu_atlas.512.4e127715d8.ktx2": {
+  "alpha": true,
+  "psnr": 32.2,
+  "levels": 10
+ },
+ "textures/foliage_atlas.1024.113aa168bc.ktx2": {
+  "alpha": true,
+  "psnr": 39.3,
+  "levels": 11
+ },
+ "textures/foliage_atlas.512.48f456ae86.ktx2": {
+  "alpha": true,
+  "psnr": 34.5,
+  "levels": 10
+ },
+ "textures/interior/marble_diff.1024.fd5131a153.ktx2": {
+  "alpha": false,
+  "psnr": 33.1,
+  "levels": 11
+ },
+ "textures/interior/marble_diff.512.f228f7c6ed.ktx2": {
+  "alpha": false,
+  "psnr": 37.2,
+  "levels": 10
+ },
+ "textures/interior/marble_nor.512.1235baeef4.ktx2": {
+  "alpha": false,
+  "psnr": 99,
+  "levels": 10
+ },
+ "textures/interior/marble_nor.256.7c3354cc86.ktx2": {
+  "alpha": false,
+  "psnr": 99,
+  "levels": 9
+ },
+ "textures/interior/marble_rough.512.c1db4264a8.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "textures/interior/marble_rough.256.92a7cc7375.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 9
+ },
+ "textures/interior/tiles_diff.1024.9a165980c6.ktx2": {
+  "alpha": false,
+  "psnr": 43,
+  "levels": 11
+ },
+ "textures/interior/tiles_diff.512.412eacd81a.ktx2": {
+  "alpha": false,
+  "psnr": 42.4,
+  "levels": 10
+ },
+ "textures/interior/tiles_nor.512.77f11a4c96.ktx2": {
+  "alpha": false,
+  "psnr": 42.5,
+  "levels": 10
+ },
+ "textures/interior/tiles_nor.256.210954fa31.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 9
+ },
+ "textures/interior/tiles_rough.512.0211d9fffd.ktx2": {
+  "alpha": false,
+  "psnr": 41,
+  "levels": 10
+ },
+ "textures/interior/tiles_rough.256.c3cd3a3042.ktx2": {
+  "alpha": false,
+  "psnr": 41.6,
+  "levels": 9
+ },
+ "textures/interior/wood_dark_diff.1024.eae29ef5de.ktx2": {
+  "alpha": false,
+  "psnr": 40,
+  "levels": 11
+ },
+ "textures/interior/wood_dark_diff.512.1dc57b882c.ktx2": {
+  "alpha": false,
+  "psnr": 38.9,
+  "levels": 10
+ },
+ "textures/interior/wood_dark_nor.512.4f2da3ba00.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 10
+ },
+ "textures/interior/wood_dark_nor.256.9d7c48e74b.ktx2": {
+  "alpha": false,
+  "psnr": 40.7,
+  "levels": 9
+ },
+ "textures/interior/wood_dark_rough.512.2606d64ffc.ktx2": {
+  "alpha": false,
+  "psnr": 38.9,
+  "levels": 10
+ },
+ "textures/interior/wood_dark_rough.256.c59e3b6447.ktx2": {
+  "alpha": false,
+  "psnr": 40.4,
+  "levels": 9
+ },
+ "textures/interior/wood_diff.1024.7ab3ab58e4.ktx2": {
+  "alpha": false,
+  "psnr": 32.9,
+  "levels": 11
+ },
+ "textures/interior/wood_diff.512.ba91a40cff.ktx2": {
+  "alpha": false,
+  "psnr": 35,
+  "levels": 10
+ },
+ "textures/interior/wood_nor.512.1a983a8b92.ktx2": {
+  "alpha": false,
+  "psnr": 56,
+  "levels": 10
+ },
+ "textures/interior/wood_nor.256.7945d2fb1d.ktx2": {
+  "alpha": false,
+  "psnr": 56.9,
+  "levels": 9
+ },
+ "textures/interior/wood_rough.512.fb775cc15a.ktx2": {
+  "alpha": false,
+  "psnr": 46.4,
+  "levels": 10
+ },
+ "textures/interior/wood_rough.256.d5364095d1.ktx2": {
+  "alpha": false,
+  "psnr": 46.4,
+  "levels": 9
+ },
+ "textures/interior/woodfloor_diff.1024.f92b121e0a.ktx2": {
+  "alpha": false,
+  "psnr": 39.1,
+  "levels": 11
+ },
+ "textures/interior/woodfloor_diff.512.54d4a2fb0f.ktx2": {
+  "alpha": false,
+  "psnr": 39.3,
+  "levels": 10
+ },
+ "textures/interior/woodfloor_nor.512.99dc9a4d09.ktx2": {
+  "alpha": false,
+  "psnr": 50,
+  "levels": 10
+ },
+ "textures/interior/woodfloor_nor.256.e2318db632.ktx2": {
+  "alpha": false,
+  "psnr": 49.9,
+  "levels": 9
+ },
+ "textures/interior/woodfloor_rough.512.5004d8f374.ktx2": {
+  "alpha": false,
+  "psnr": 42.7,
+  "levels": 10
+ },
+ "textures/interior/woodfloor_rough.256.bbc3910f66.ktx2": {
+  "alpha": false,
+  "psnr": 43,
+  "levels": 9
+ },
+ "textures/pbr/asphalt_fine.1024.55c150441d.ktx2": {
+  "alpha": false,
+  "psnr": 33,
+  "levels": 11
+ },
+ "textures/pbr/asphalt_fine.512.fcbb89ded7.ktx2": {
+  "alpha": false,
+  "psnr": 33.7,
+  "levels": 10
+ },
+ "textures/pbr/asphalt_fine_nor.1024.96b07fc694.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 11
+ },
+ "textures/pbr/asphalt_fine_nor.512.26d3635023.ktx2": {
+  "alpha": false,
+  "psnr": 40.6,
+  "levels": 10
+ },
+ "textures/pbr/brick_walk_diffuse.1024.cd9e49e2d9.ktx2": {
+  "alpha": false,
+  "psnr": 37.3,
+  "levels": 11
+ },
+ "textures/pbr/brick_walk_diffuse.512.757853a10d.ktx2": {
+  "alpha": false,
+  "psnr": 38.7,
+  "levels": 10
+ },
+ "textures/pbr/brick_walk_nor_gl.1024.6f458cce18.ktx2": {
+  "alpha": false,
+  "psnr": 37.2,
+  "levels": 11
+ },
+ "textures/pbr/brick_walk_nor_gl.512.86df1159f0.ktx2": {
+  "alpha": false,
+  "psnr": 35.8,
+  "levels": 10
+ },
+ "textures/pbr/brick_walk_rough.1024.8d5ae71853.ktx2": {
+  "alpha": false,
+  "psnr": 37.2,
+  "levels": 11
+ },
+ "textures/pbr/brick_walk_rough.512.4aeb1d7b64.ktx2": {
+  "alpha": false,
+  "psnr": 39.9,
+  "levels": 10
+ },
+ "textures/pbr/civ_brick_diff.1024.d46f1ade52.ktx2": {
+  "alpha": false,
+  "psnr": 35,
+  "levels": 11
+ },
+ "textures/pbr/civ_brick_diff.512.6046306204.ktx2": {
+  "alpha": false,
+  "psnr": 33.1,
+  "levels": 10
+ },
+ "textures/pbr/civ_brick_nor.1024.9b08a47a02.ktx2": {
+  "alpha": false,
+  "psnr": 36.6,
+  "levels": 11
+ },
+ "textures/pbr/civ_brick_nor.512.926617bc47.ktx2": {
+  "alpha": false,
+  "psnr": 34.9,
+  "levels": 10
+ },
+ "textures/pbr/civ_brick_rough.512.7e532eadc7.ktx2": {
+  "alpha": false,
+  "psnr": 35.9,
+  "levels": 10
+ },
+ "textures/pbr/civ_brick_rough.256.2ef2d5cff0.ktx2": {
+  "alpha": false,
+  "psnr": 32.7,
+  "levels": 9
+ },
+ "textures/pbr/civ_concrete_diff.1024.4b1bfb0ac8.ktx2": {
+  "alpha": false,
+  "psnr": 43.9,
+  "levels": 11
+ },
+ "textures/pbr/civ_concrete_diff.512.9dbb8d852a.ktx2": {
+  "alpha": false,
+  "psnr": 44.3,
+  "levels": 10
+ },
+ "textures/pbr/civ_concrete_nor.1024.659e12d3c0.ktx2": {
+  "alpha": false,
+  "psnr": 40.2,
+  "levels": 11
+ },
+ "textures/pbr/civ_concrete_nor.512.c5af048bfe.ktx2": {
+  "alpha": false,
+  "psnr": 39.6,
+  "levels": 10
+ },
+ "textures/pbr/civ_concrete_rough.512.ba877d06a3.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 10
+ },
+ "textures/pbr/civ_concrete_rough.256.ec89b7bd4c.ktx2": {
+  "alpha": false,
+  "psnr": 42.7,
+  "levels": 9
+ },
+ "textures/pbr/civ_grass_diff.1024.65005f196b.ktx2": {
+  "alpha": false,
+  "psnr": 29.9,
+  "levels": 11
+ },
+ "textures/pbr/civ_grass_diff.512.125b0768ca.ktx2": {
+  "alpha": false,
+  "psnr": 30.6,
+  "levels": 10
+ },
+ "textures/pbr/civ_grass_nor.512.d139c2bffe.ktx2": {
+  "alpha": false,
+  "psnr": 40.1,
+  "levels": 10
+ },
+ "textures/pbr/civ_grass_nor.256.97f5df8390.ktx2": {
+  "alpha": false,
+  "psnr": 38.5,
+  "levels": 9
+ },
+ "textures/pbr/civ_grass_rough.512.4db806dd19.ktx2": {
+  "alpha": false,
+  "psnr": 32,
+  "levels": 10
+ },
+ "textures/pbr/civ_grass_rough.256.9adbd31e6e.ktx2": {
+  "alpha": false,
+  "psnr": 34.3,
+  "levels": 9
+ },
+ "textures/pbr/civ_metal_diff.1024.66b694dbf9.ktx2": {
+  "alpha": false,
+  "psnr": 40.4,
+  "levels": 11
+ },
+ "textures/pbr/civ_metal_diff.512.9a166ac4c5.ktx2": {
+  "alpha": false,
+  "psnr": 40.4,
+  "levels": 10
+ },
+ "textures/pbr/civ_metal_nor.1024.37a33b1932.ktx2": {
+  "alpha": false,
+  "psnr": 46.6,
+  "levels": 11
+ },
+ "textures/pbr/civ_metal_nor.512.9b33ee9e48.ktx2": {
+  "alpha": false,
+  "psnr": 48.7,
+  "levels": 10
+ },
+ "textures/pbr/civ_metal_rough.512.290c8d6252.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 10
+ },
+ "textures/pbr/civ_metal_rough.256.5f48981198.ktx2": {
+  "alpha": false,
+  "psnr": 41.5,
+  "levels": 9
+ },
+ "textures/pbr/civ_render_diff.1024.0e7b54d094.ktx2": {
+  "alpha": false,
+  "psnr": 42.3,
+  "levels": 11
+ },
+ "textures/pbr/civ_render_diff.512.8da1aa047e.ktx2": {
+  "alpha": false,
+  "psnr": 42.2,
+  "levels": 10
+ },
+ "textures/pbr/civ_render_nor.1024.3a9396b572.ktx2": {
+  "alpha": false,
+  "psnr": 35.7,
+  "levels": 11
+ },
+ "textures/pbr/civ_render_nor.512.fc1b36814f.ktx2": {
+  "alpha": false,
+  "psnr": 36.5,
+  "levels": 10
+ },
+ "textures/pbr/civ_render_rough.512.7eee795e56.ktx2": {
+  "alpha": false,
+  "psnr": 47.2,
+  "levels": 10
+ },
+ "textures/pbr/civ_render_rough.256.c9277cd8ec.ktx2": {
+  "alpha": false,
+  "psnr": 45.8,
+  "levels": 9
+ },
+ "textures/pbr/civ_terrazzo_diff.1024.e7037df537.ktx2": {
+  "alpha": false,
+  "psnr": 32.6,
+  "levels": 11
+ },
+ "textures/pbr/civ_terrazzo_diff.512.cc9e6094de.ktx2": {
+  "alpha": false,
+  "psnr": 29.5,
+  "levels": 10
+ },
+ "textures/pbr/civ_terrazzo_nor.1024.b851a67586.ktx2": {
+  "alpha": false,
+  "psnr": 56.8,
+  "levels": 11
+ },
+ "textures/pbr/civ_terrazzo_nor.512.0c1d5c0fb2.ktx2": {
+  "alpha": false,
+  "psnr": 56.7,
+  "levels": 10
+ },
+ "textures/pbr/civ_terrazzo_rough.512.e43ad34710.ktx2": {
+  "alpha": false,
+  "psnr": 43.3,
+  "levels": 10
+ },
+ "textures/pbr/civ_terrazzo_rough.256.2abdd58a20.ktx2": {
+  "alpha": false,
+  "psnr": 41.4,
+  "levels": 9
+ },
+ "textures/pbr/clay_roof_diff.1024.7eda737bc0.ktx2": {
+  "alpha": false,
+  "psnr": 34.6,
+  "levels": 11
+ },
+ "textures/pbr/clay_roof_diff.512.3d309d8290.ktx2": {
+  "alpha": false,
+  "psnr": 32.5,
+  "levels": 10
+ },
+ "textures/pbr/clay_roof_nor_gl.1024.e0bf29aa8f.ktx2": {
+  "alpha": false,
+  "psnr": 35.7,
+  "levels": 11
+ },
+ "textures/pbr/clay_roof_nor_gl.512.030926de47.ktx2": {
+  "alpha": false,
+  "psnr": 33.5,
+  "levels": 10
+ },
+ "textures/pbr/clay_roof_rough.1024.e6a9df81e7.ktx2": {
+  "alpha": false,
+  "psnr": 46.8,
+  "levels": 11
+ },
+ "textures/pbr/clay_roof_rough.512.9d20440b6c.ktx2": {
+  "alpha": false,
+  "psnr": 45.5,
+  "levels": 10
+ },
+ "textures/pbr/facade_plaster_diff.1024.b41d4ddeb0.ktx2": {
+  "alpha": false,
+  "psnr": 36.5,
+  "levels": 11
+ },
+ "textures/pbr/facade_plaster_diff.512.31be0ad3fc.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 10
+ },
+ "textures/pbr/facade_plaster_nor_gl.1024.3118077d96.ktx2": {
+  "alpha": false,
+  "psnr": 42,
+  "levels": 11
+ },
+ "textures/pbr/facade_plaster_nor_gl.512.aa319adbd8.ktx2": {
+  "alpha": false,
+  "psnr": 40.5,
+  "levels": 10
+ },
+ "textures/pbr/facade_plaster_rough.1024.eed2e9833a.ktx2": {
+  "alpha": false,
+  "psnr": 48.8,
+  "levels": 11
+ },
+ "textures/pbr/facade_plaster_rough.512.3bc1224b18.ktx2": {
+  "alpha": false,
+  "psnr": 48.8,
+  "levels": 10
+ },
+ "textures/pbr/granite_walk_diffuse.1024.7f852a7382.ktx2": {
+  "alpha": false,
+  "psnr": 35.7,
+  "levels": 11
+ },
+ "textures/pbr/granite_walk_diffuse.512.7cd3eba583.ktx2": {
+  "alpha": false,
+  "psnr": 37.9,
+  "levels": 10
+ },
+ "textures/pbr/granite_walk_nor_gl.1024.b9eccb7fcf.ktx2": {
+  "alpha": false,
+  "psnr": 38.1,
+  "levels": 11
+ },
+ "textures/pbr/granite_walk_nor_gl.512.bab5db2fe2.ktx2": {
+  "alpha": false,
+  "psnr": 37.6,
+  "levels": 10
+ },
+ "textures/pbr/granite_walk_rough.1024.9578d7c7c3.ktx2": {},
+ "textures/pbr/granite_walk_rough.512.7838ab49e5.ktx2": {},
+ "textures/pbr/plaster_diffuse.1024.1dd3b673a8.ktx2": {
+  "alpha": false,
+  "psnr": 36,
+  "levels": 11
+ },
+ "textures/pbr/plaster_diffuse.512.e12d2b1bb2.ktx2": {
+  "alpha": false,
+  "psnr": 40.7,
+  "levels": 10
+ },
+ "textures/pbr/plaster_nor_gl.1024.a00fa95b05.ktx2": {
+  "alpha": false,
+  "psnr": 41.6,
+  "levels": 11
+ },
+ "textures/pbr/plaster_nor_gl.512.474f105fc4.ktx2": {
+  "alpha": false,
+  "psnr": 40.4,
+  "levels": 10
+ },
+ "textures/pbr/plaster_rough.1024.0361c319b0.ktx2": {
+  "alpha": false,
+  "psnr": 47.5,
+  "levels": 11
+ },
+ "textures/pbr/plaster_rough.512.f59dad1802.ktx2": {
+  "alpha": false,
+  "psnr": 49.1,
+  "levels": 10
+ },
+ "textures/pbr/road_damage.2048.2517377501.ktx2": {
+  "alpha": false,
+  "psnr": 46.5,
+  "levels": 12
+ },
+ "textures/pbr/road_damage.1024.993bf0ea97.ktx2": {
+  "alpha": false,
+  "psnr": 43.4,
+  "levels": 11
+ },
+ "textures/pbr/tpl_goldleaf_diff.1024.db91f0c528.ktx2": {
+  "alpha": false,
+  "psnr": 48.9,
+  "levels": 11
+ },
+ "textures/pbr/tpl_goldleaf_diff.512.0ce90cd667.ktx2": {
+  "alpha": false,
+  "psnr": 48.8,
+  "levels": 10
+ },
+ "textures/pbr/tpl_goldleaf_nor.1024.72eb77678b.ktx2": {
+  "alpha": false,
+  "psnr": 35.3,
+  "levels": 11
+ },
+ "textures/pbr/tpl_goldleaf_nor.512.9f178ef733.ktx2": {
+  "alpha": false,
+  "psnr": 33,
+  "levels": 10
+ },
+ "textures/pbr/tpl_goldleaf_rough.1024.cdaa270c40.ktx2": {
+  "alpha": false,
+  "psnr": 47.2,
+  "levels": 11
+ },
+ "textures/pbr/tpl_goldleaf_rough.512.7a656e9da0.ktx2": {
+  "alpha": false,
+  "psnr": 46.3,
+  "levels": 10
+ },
+ "textures/pbr/tpl_granite_diff.1024.39834e6f83.ktx2": {
+  "alpha": false,
+  "psnr": 26,
+  "levels": 11
+ },
+ "textures/pbr/tpl_granite_diff.512.6287295b68.ktx2": {
+  "alpha": false,
+  "psnr": 29.3,
+  "levels": 10
+ },
+ "textures/pbr/tpl_granite_nor.1024.7e176a6af4.ktx2": {
+  "alpha": false,
+  "psnr": 99,
+  "levels": 11
+ },
+ "textures/pbr/tpl_granite_nor.512.e0598e5055.ktx2": {
+  "alpha": false,
+  "psnr": 99,
+  "levels": 10
+ },
+ "textures/pbr/tpl_granite_rough.1024.1a9afd52c8.ktx2": {
+  "alpha": false,
+  "psnr": 41,
+  "levels": 11
+ },
+ "textures/pbr/tpl_granite_rough.512.f935b65ea6.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 10
+ },
+ "textures/pbr/tpl_lacquer_dark_diff.1024.ebe4af9fc6.ktx2": {
+  "alpha": false,
+  "psnr": 29.1,
+  "levels": 11
+ },
+ "textures/pbr/tpl_lacquer_dark_diff.512.0163d0bb15.ktx2": {
+  "alpha": false,
+  "psnr": 32.8,
+  "levels": 10
+ },
+ "textures/pbr/tpl_lacquer_dark_nor.1024.8a997c83f0.ktx2": {
+  "alpha": false,
+  "psnr": 39.5,
+  "levels": 11
+ },
+ "textures/pbr/tpl_lacquer_dark_nor.512.33547cbe95.ktx2": {
+  "alpha": false,
+  "psnr": 39.2,
+  "levels": 10
+ },
+ "textures/pbr/tpl_lacquer_dark_rough.1024.eed32b19f5.ktx2": {
+  "alpha": false,
+  "psnr": 40.8,
+  "levels": 11
+ },
+ "textures/pbr/tpl_lacquer_dark_rough.512.caccad1974.ktx2": {
+  "alpha": false,
+  "psnr": 40.4,
+  "levels": 10
+ },
+ "textures/pbr/tpl_paint_diff.1024.a3e0c34ef8.ktx2": {
+  "alpha": false,
+  "psnr": 53.8,
+  "levels": 11
+ },
+ "textures/pbr/tpl_paint_diff.512.18b4dc3926.ktx2": {
+  "alpha": false,
+  "psnr": 52.7,
+  "levels": 10
+ },
+ "textures/pbr/tpl_paint_nor.1024.3ea3821d7d.ktx2": {
+  "alpha": false,
+  "psnr": 41.1,
+  "levels": 11
+ },
+ "textures/pbr/tpl_paint_nor.512.18dfc1f91a.ktx2": {
+  "alpha": false,
+  "psnr": 39.7,
+  "levels": 10
+ },
+ "textures/pbr/tpl_paint_rough.1024.e49a451a89.ktx2": {
+  "alpha": false,
+  "psnr": 39,
+  "levels": 11
+ },
+ "textures/pbr/tpl_paint_rough.512.1afe4499ce.ktx2": {
+  "alpha": false,
+  "psnr": 38.3,
+  "levels": 10
+ },
+ "textures/pbr/tpl_render_diff.1024.127a873344.ktx2": {
+  "alpha": false,
+  "psnr": 44.3,
+  "levels": 11
+ },
+ "textures/pbr/tpl_render_diff.512.fe752b7bb9.ktx2": {
+  "alpha": false,
+  "psnr": 44.5,
+  "levels": 10
+ },
+ "textures/pbr/tpl_render_nor.1024.d9db08498a.ktx2": {
+  "alpha": false,
+  "psnr": 35.4,
+  "levels": 11
+ },
+ "textures/pbr/tpl_render_nor.512.4556977ad0.ktx2": {
+  "alpha": false,
+  "psnr": 34.7,
+  "levels": 10
+ },
+ "textures/pbr/tpl_render_rough.1024.4ee3098f54.ktx2": {
+  "alpha": false,
+  "psnr": 46.9,
+  "levels": 11
+ },
+ "textures/pbr/tpl_render_rough.512.b4cee53db6.ktx2": {
+  "alpha": false,
+  "psnr": 45.7,
+  "levels": 10
+ },
+ "textures/pbr/tpl_terracotta_diff.1024.f0916e7496.ktx2": {
+  "alpha": false,
+  "psnr": 40.9,
+  "levels": 11
+ },
+ "textures/pbr/tpl_terracotta_diff.512.82363f5350.ktx2": {
+  "alpha": false,
+  "psnr": 39.7,
+  "levels": 10
+ },
+ "textures/pbr/tpl_terracotta_nor.1024.b691922c03.ktx2": {
+  "alpha": false,
+  "psnr": 51.1,
+  "levels": 11
+ },
+ "textures/pbr/tpl_terracotta_nor.512.30321d1d08.ktx2": {
+  "alpha": false,
+  "psnr": 48.7,
+  "levels": 10
+ },
+ "textures/pbr/tpl_terracotta_rough.1024.f56924cf0a.ktx2": {
+  "alpha": false,
+  "psnr": 45.4,
+  "levels": 11
+ },
+ "textures/pbr/tpl_terracotta_rough.512.fe73000ad5.ktx2": {
+  "alpha": false,
+  "psnr": 44.1,
+  "levels": 10
+ },
+ "textures/pbr/tpl_tile_glaze_nor.1024.e7c6c072a7.ktx2": {
+  "alpha": false,
+  "psnr": 41.7,
+  "levels": 11
+ },
+ "textures/pbr/tpl_tile_glaze_nor.512.c7bb275907.ktx2": {
+  "alpha": false,
+  "psnr": 38.6,
+  "levels": 10
+ },
+ "textures/pbr/tpl_timber_diff.1024.728987d9dc.ktx2": {
+  "alpha": false,
+  "psnr": 28.9,
+  "levels": 11
+ },
+ "textures/pbr/tpl_timber_diff.512.8cef1268ac.ktx2": {
+  "alpha": false,
+  "psnr": 33.3,
+  "levels": 10
+ },
+ "textures/pbr/tpl_timber_nor.1024.68ba3c7f3b.ktx2": {
+  "alpha": false,
+  "psnr": 51.8,
+  "levels": 11
+ },
+ "textures/pbr/tpl_timber_nor.512.6e655c8c54.ktx2": {
+  "alpha": false,
+  "psnr": 52.8,
+  "levels": 10
+ },
+ "textures/pbr/tpl_timber_rough.1024.3e6ac0b8d4.ktx2": {
+  "alpha": false,
+  "psnr": 46.2,
+  "levels": 11
+ },
+ "textures/pbr/tpl_timber_rough.512.b97dccbb22.ktx2": {
+  "alpha": false,
+  "psnr": 45.8,
+  "levels": 10
+ },
+ "textures/sky_kloppenheim_03_top.4096.44c542735f.ktx2": {
+  "alpha": false,
+  "psnr": 54.8,
+  "levels": 1
+ },
+ "textures/sky_kloppenheim_03_top.2048.079bef1910.ktx2": {
+  "alpha": false,
+  "psnr": 53,
+  "levels": 1
+ },
+ "textures/tree_bark.256.c04ecdeeff.ktx2": {
+  "alpha": false,
+  "psnr": 29.5,
+  "levels": 11
+ },
+ "textures/tree_bark.128.b9d7cadf44.ktx2": {
+  "alpha": false,
+  "psnr": 30.9,
+  "levels": 10
+ }
+}

@@ -10,7 +10,9 @@
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist-server/index.js",
     "validate:lexicon": "tsx scripts/validate-lexicon.ts",
-    "test:quiz-gate": "tsx scripts/test-quiz-gate.ts"
+    "test:quiz-gate": "tsx scripts/test-quiz-gate.ts",
+    "textures": "node tools/textures/build.mjs",
+    "textures:check": "node tools/textures/build.mjs --check"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

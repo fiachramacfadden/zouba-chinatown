@@ -29,30 +29,40 @@ export const IGNORE = [
 
 export const RULES = [
   // ---- people -------------------------------------------------------------------------------
-  // 2048 px close-up maps, streamed onto the nearest bodies only (peopleHd.ts). Faces: no RDO loss.
-  { test: /^\/models\/rbhd\/.*_n\.webp$/, kind: 'normal', mode: 'uastc', uastcLevel: 2, rdo: 0.5, scale: LOW_HALF, floor: 512, flipY: false },
-  { test: /^\/models\/rbhd\/.*_head_c\.webp$/, kind: 'color', mode: 'uastc', uastcLevel: 3, rdo: 0.5, scale: LOW_HALF, floor: 512, flipY: false },
-  { test: /^\/models\/rbhd\/.*_c\.webp$/, kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 512, flipY: false },
-  // images inside the people and rig GLBs
-  { test: /^\/models\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'uastc', rdo: 0.5, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
-  { test: /^\/models\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
+  // 2048 px close-up maps, streamed onto the nearest bodies only (peopleHd.ts). Faces and skin
+  // shading are where compression shows first: UASTC. Clothes are ETC1S.
+  { test: /^\/models\/rbhd\/.*_n\.webp$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512, flipY: false },
+  { test: /^\/models\/rbhd\/.*_head_c\.webp$/, kind: 'color', mode: 'uastc', rdo: 1.5, scale: LOW_HALF, floor: 512, flipY: false },
+  { test: /^\/models\/rbhd\/.*_body_c\.webp$/, kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 512, flipY: false },
+  // images inside the crowd GLBs (tools/optimize-assets.mjs order: 0 body, 1 body normal, 2 head,
+  // 3 head normal, 4 hair with alpha): what people wear beyond the close-up range
+  { test: /^\/models\/rb\/.*\.glb#2$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
+  { test: /^\/models\/rb\/.*\.glb#4$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
+  { test: /^\/models\/rb\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
+  { test: /^\/models\/rb\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
+  // other GLBs (the player and legacy rigs)
+  { test: /^\/models\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
+  { test: /^\/models\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
   { test: /^\/models\/.*\.glb#/, kind: 'data', mode: 'etc1s', quality: 200, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
 
   // ---- sky ----------------------------------------------------------------------------------
-  // smooth gradients band in ETC1S
-  { test: /^\/textures\/sky_.*\.jpg$/, kind: 'color', mode: 'uastc', rdo: 0.5, scale: LOW_HALF, floor: 1024, wrap: true },
+  // smooth gradients band in ETC1S; sampled without mips (renderPipeline.ts)
+  { test: /^\/textures\/sky_.*\.jpg$/, kind: 'color', mode: 'uastc', rdo: 0.5, mips: false, scale: LOW_HALF, floor: 1024, wrap: true },
 
-  // ---- foliage (alpha-tested leaf cards) -----------------------------------------------------
-  { test: /^\/textures\/(foliage\/.*|foliage_atlas)\.png$/, kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 512 },
-  { test: /^\/textures\/(foliage\/palm_trunk|tree_bark)\.jpg$/, kind: 'color', mode: 'uastc', rdo: 1.5, scale: LOW_HALF, floor: 256, wrap: true },
+  // ---- foliage (alpha-tested leaf cards: the cut-out edge has to stay sharp) -------------------
+  { test: /^\/textures\/(foliage\/.*|foliage_atlas)\.png$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 512 },
+  { test: /^\/textures\/(foliage\/palm_trunk|tree_bark)\.jpg$/, kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, wrap: true },
 
   // ---- tiling PBR sets (paving, plaster, roofs, temple and civic stone, interiors) --------------
-  { test: /_(nor|nor_gl)\.jpg$/, kind: 'normal', mode: 'uastc', rdo: 0.75, scale: LOW_HALF, floor: 256, wrap: true },
+  { test: /_(nor|nor_gl)\.jpg$/, kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, wrap: true },
   { test: /_rough\.jpg$/, kind: 'data', mode: 'etc1s', quality: 200, scale: LOW_HALF, floor: 256, wrap: true },
-  { test: /^\/textures\/pbr\/road_damage\.webp$/, kind: 'data', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 512, wrap: true },
-  { test: /^\/textures\/(pbr|interior)\/.*\.(jpg|png|webp)$/, kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256, wrap: true },
+  // road micro-detail and damage masks are read as data and drive bump: no ETC1S blocks
+  { test: /^\/textures\/pbr\/(road_damage\.webp|asphalt_fine\.jpg)$/, kind: 'data', mode: 'uastc', rdo: 0.5, scale: LOW_HALF, floor: 512, wrap: true },
+  { test: /^\/textures\/(pbr|interior)\/.*\.(jpg|png|webp)$/, kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, wrap: true },
 
-  // ---- anything else: safe defaults ---------------------------------------------------------------
+  // ---- canvas atlases baked at build time (tools/textures/bake.mjs) carry their own rule ----------
+
+  // ---- anything else: safe defaults (UASTC keeps text, edges and gradients) -----------------------
   { test: /\.(jpg|jpeg|png|webp)$/, kind: 'color', mode: 'uastc', rdo: 1, scale: LOW_HALF, floor: 256 },
 ];
 

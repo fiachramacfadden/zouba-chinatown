@@ -109,3 +109,9 @@ Shown full-screen and read aloud before the storyline's first chapter, and repea
 > 本故事纯属虚构，是一部讽刺喜剧。人物、公司和事件都是编的。
 
 红乐 is an original character (body: the Rocketbox `Female_Adult_11` avatar wearing `Female_Adult_03`'s face texture, both MIT, its dress repainted plain red and its sleeves and boots as bare arms, calves and flats, by `tools/hongle-dress.py`; hair is the game's own procedural piece). Swee Tower, Swee DC1 and Megaswee Pte Ltd are fictional, with generic signs drawn in code.
+
+## Texture compression tools
+
+- **Basis Universal** encoder, v1.60 (commit 323239a), Binomial LLC, Apache-2.0. The WebAssembly build from the project's `webgl/encoder/build` is vendored in `tools/textures/vendor` and runs at build time only (`npm run textures`).
+- **Basis Universal transcoder** in `public/basis`, copied from three.js r172 (`examples/jsm/libs/basis`), Apache-2.0. Loaded by three's KTX2Loader (MIT).
+- **sharp** 0.33 (Apache-2.0; libvips, LGPL-3.0, as a prebuilt library) decodes and resizes images at build time. A dependency of `tools/textures` only; nothing of it ships.
