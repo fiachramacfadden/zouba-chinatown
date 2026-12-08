@@ -249,6 +249,7 @@ export class LessonRunner {
       const reply = q.replies?.[i] ?? null;
       const picked = q.options[i];
       if (picked && hanOf(picked.hanzi).length) this.host?.play(picked.hanzi.replace(/……/g, ''), picked.pinyin);
+      if (ok) phrasebook.used(q.options[q.correctIndex].hanzi, tries === 0);
       if (ok) {
         if (this.transcript && picked) {
           if (q.line) this.transcript.push(q.line);

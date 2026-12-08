@@ -5,6 +5,7 @@ import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAX
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
 import { MapBlip, ViceMiniMap } from './components/ViceMiniMap';
 import { LearnUiRoot } from './ui/LearnUiRoot';
+import { approachPoint, nearestPersonGap } from './game/approach';
 import { ViceHud } from './components/ViceHud';
 import { BadgesPanel } from './components/BadgesPanel';
 import { ActiveInteraction, GTA_FONT, GtaKey, GtaTopLeftMenu, KEY_BLUE, KEY_YELLOW } from './components/GtaTopLeftMenu';
@@ -287,6 +288,15 @@ function toNaturalTitle(raw: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .replace(/\bSt\b/g, 'St')
     .replace(/\bRd\b/g, 'Rd');
+}
+
+
+/** Turn the player to a yaw after a teleport (the same fields the learn-layer debug hooks set). */
+function faceYaw(e: GameEngine, yaw: number) {
+  const x = e as unknown as { playerYaw: number; camYawOffset: number; cameraInitialized: boolean };
+  x.playerYaw = yaw;
+  x.camYawOffset = 0;
+  x.cameraInitialized = false;
 }
 
 export default function App() {
@@ -1144,8 +1154,14 @@ export default function App() {
     for (const b of ['zou', 'nihao', 'zaijian', 'jifan', 'diancai', ...STORY_MISSIONS.slice(0, n - 1).map((x) => x.reward.badge)]) progression.awardBadge(b);
     for (const x of STORY_MISSIONS.slice(0, n - 1)) x.teach.forEach((id) => phrasebook.markSeen(id));
     if (n > 1) storyState.markNotice();
-    const p = storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
-    if (p) {
+    // Start in front of the person you meet, facing them, with room (never inside them).
+    const ap = approachPoint(e, m.startSpot);
+    const p = ap ?? storySpotXZ(m.startSpot) ?? e.spotXZ(m.startSpot);
+    if (ap) {
+      const g = localXZToGps(ap.x, ap.z);
+      e.teleportToGps(g.lat, g.lng);
+      faceYaw(e, ap.yaw);
+    } else if (p) {
       const g = localXZToGps(p.x + (m.startSpot.startsWith('car-') ? 2.6 : 1.2), p.z);
       e.teleportToGps(g.lat, g.lng);
     }
@@ -1399,6 +1415,18 @@ export default function App() {
         return 'ok';
       },
       /** Teleport next to a spot (NPC, seat, car). */
+      /** Stand in front of a person (by spot id or name), facing them, with room. */
+      tpFront: (id: string) => {
+        const e = engineRef.current;
+        const ap = e ? approachPoint(e, id) : null;
+        if (!e || !ap) return 'no person ' + id;
+        const g = localXZToGps(ap.x, ap.z);
+        e.teleportToGps(g.lat, g.lng);
+        faceYaw(e, ap.yaw);
+        return 'ok';
+      },
+      /** Distance from the player to the nearest person (m). */
+      gap: () => (engineRef.current ? nearestPersonGap(engineRef.current) : null),
       tp: (id: string, d = 2.5) => {
         const e = engineRef.current;
         const p = e?.spotXZ(id);

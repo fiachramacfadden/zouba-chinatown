@@ -204,6 +204,7 @@ export class MissionRunner {
     if (ok) {
       const firstTry = v.tries === 0;
       for (const t of a.tests?.length ? a.tests : [a.options[a.correctIndex].hanzi]) if (!this.results.has(t)) this.results.set(t, firstTry);
+      phrasebook.used(a.options[a.correctIndex].hanzi, firstTry);
       this.setView({ ...v, picked: i, ok: true, reply: a.replies?.[i] ?? null });
       this.host?.chime();
       const p = this.pending;

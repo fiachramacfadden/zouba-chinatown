@@ -4,6 +4,7 @@
  * - Hold-to-speak tone evaluation (blind Gemini transcription + pitch-contour tone check)
  * - Real-time bidirectional Gemini 4 Live API WebSocket with Ephemeral Token + Tool Calling!
  */
+import { learnSettings } from '../ui/settings';
 
 export interface SpeechEvalResult {
   passed: boolean;
@@ -55,6 +56,20 @@ function voiceRequested(): boolean {
   return Boolean(ua?.isActive);
 }
 
+/** Set by listen(): the one call that may play right now. */
+let explicitUntil = 0;
+
+/**
+ * The only way to play a word: call it from a "hear it" click or key (Space on a word card, L, a
+ * speaker button). Anything else (a card opening, a line advancing, an answer) stays silent. Respects
+ * the audio setting (src/ui/settings.ts).
+ */
+export function listen(hanzi: string, pinyin?: string): Promise<void> {
+  if (learnSettings.get().audio === 'off' || !hanzi) return Promise.resolve();
+  explicitUntil = performance.now() + 40;
+  return playMandarinPronunciation(hanzi, pinyin);
+}
+
 /** Best zh voice for the browser fallback (Singapore or mainland Mandarin). */
 function zhVoice(): SpeechSynthesisVoice | undefined {
   const vs = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : [];
@@ -65,7 +80,8 @@ function zhVoice(): SpeechSynthesisVoice | undefined {
 export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
   // Voice is opt-in: it plays only as the direct result of a click or key press (hear it, say it,
   // advance a line), never on its own: no auto-read cards, shouts or announcements.
-  if (!voiceRequested()) return;
+  if (!voiceRequested() || performance.now() > explicitUntil) return;
+  explicitUntil = 0;
   const cached = clipCache.get(hanzi);
   if (cached) {
     try {

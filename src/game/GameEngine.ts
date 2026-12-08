@@ -6102,6 +6102,93 @@ export class GameEngine {
     return this.people.findIndex((p) => p.spot?.spot.id === spotOrName || p.name === spotOrName);
   }
 
+  /** Which way a person faces (rotation about y; forward is (sin, cos)). Read-only. */
+  public learnPersonYaw(i: number) {
+    const p = this.people[i];
+    return p ? p.obj.rotation.y : 0;
+  }
+
+  /**
+   * Scripted walk for one person (the teacher arriving for a class): teleport to (fromX, fromZ), walk
+   * on the ground to (x, z) at walking pace with their walk clip, then face `endYaw`. People code only:
+   * nothing here touches the player, the camera or vehicles. Resolves on arrival.
+   */
+  public learnWalkPerson(spotOrName: string, from: { x: number; z: number } | null, x: number, z: number, endYaw: number): Promise<boolean> {
+    const p = this.people.find((q) => q.spot?.spot.id === spotOrName || q.name === spotOrName);
+    if (!p) return Promise.resolve(false);
+    const place = (px: number, pz: number) => {
+      const y = this.city.getWalkableFloorY(px, pz);
+      p.obj.position.set(px, y, pz);
+      if (p.spot) {
+        p.spot.position.set(px, y, pz);
+        p.spot.marker?.position.set(px, p.spot.marker.position.y, pz);
+      }
+    };
+    if (from) place(from.x, from.z);
+    p.obj.visible = true;
+    const walk = p.clips.walk ? p.mixer.clipAction(p.clips.walk) : null;
+    if (walk) {
+      walk.reset().setEffectiveWeight(1).play();
+      p.base.crossFadeTo(walk, 0.25, false);
+    }
+    const speed = 1.25;
+    let last = performance.now();
+    return new Promise((resolve) => {
+      const step = () => {
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const dx = x - p.obj.position.x;
+        const dz = z - p.obj.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) {
+          place(x, z);
+          p.homeX = x;
+          p.homeZ = z;
+          p.homeYaw = endYaw;
+          p.faceYaw = null;
+          if (walk) {
+            p.base.reset().play();
+            walk.crossFadeTo(p.base, 0.3, false);
+            setTimeout(() => walk.stop(), 400);
+          }
+          resolve(true);
+          return;
+        }
+        const k = Math.min(d, speed * dt) / d;
+        place(p.obj.position.x + dx * k, p.obj.position.z + dz * k);
+        p.homeYaw = Math.atan2(dx, dz);
+        p.faceYaw = null;
+        p.homeX = p.obj.position.x;
+        p.homeZ = p.obj.position.z;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /** Put a person back where they belong (after a scripted walk), facing `yaw`. */
+  public learnPlacePerson(spotOrName: string, x: number, z: number, yaw: number) {
+    const p = this.people.find((q) => q.spot?.spot.id === spotOrName || q.name === spotOrName);
+    if (!p) return false;
+    const y = this.city.getWalkableFloorY(x, z);
+    p.obj.position.set(x, y, z);
+    p.obj.rotation.y = yaw;
+    p.homeX = x;
+    p.homeZ = z;
+    p.homeYaw = yaw;
+    if (p.spot) {
+      p.spot.position.set(x, y, z);
+      p.spot.marker?.position.set(x, p.spot.marker.position.y, z);
+    }
+    return true;
+  }
+
+  /** The scene, for learning props (the teacher's desk and whiteboard). Add to it; never remove others. */
+  public learnScene() {
+    return this.scene;
+  }
+
   /** Ground height at a point (read-only; for world-anchored UI and props). */
   public learnFloorY(x: number, z: number) {
     return this.floorY(x, z);

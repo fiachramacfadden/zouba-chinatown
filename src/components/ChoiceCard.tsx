@@ -1,7 +1,8 @@
+import { phrasebook } from '../learn/phrasebook';
 import React, { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import type { QuizDef } from '../game/progression';
-import { playMandarinPronunciation } from '../services/geminiClient';
+import { listen, playMandarinPronunciation } from '../services/geminiClient';
 
 interface Props {
   quiz: QuizDef;
@@ -51,6 +52,7 @@ export const ChoiceCard: React.FC<Props> = ({ quiz, onAnswer, onClose }) => {
     if (picked !== null) return;
     setPicked(i);
     const ok = i === quiz.correctIndex;
+    phrasebook.used(quiz.options[quiz.correctIndex]?.hanzi ?? '', ok);
     if (!ok) cardRef.current?.animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'none' }], { duration: 320 });
     setTimeout(() => onAnswer(ok, i), ok ? 650 : 1100);
   };
@@ -78,7 +80,7 @@ export const ChoiceCard: React.FC<Props> = ({ quiz, onAnswer, onClose }) => {
       } else if (e.code === 'KeyR' && quiz.audio) {
         e.preventDefault();
         e.stopPropagation();
-        playMandarinPronunciation(quiz.audio);
+        listen(quiz.audio);
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -112,7 +114,7 @@ export const ChoiceCard: React.FC<Props> = ({ quiz, onAnswer, onClose }) => {
         {quiz.sign && <SignPlate sign={quiz.sign} />}
         {quiz.audio && (
           <button
-            onClick={() => playMandarinPronunciation(quiz.audio!)}
+            onClick={() => listen(quiz.audio!)}
             className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 text-[13px] text-white cursor-pointer hover:bg-white hover:text-black"
             style={{ border: '1.5px solid rgba(255,255,255,0.5)', borderRadius: 2 }}
           >

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Volume2 } from 'lucide-react';
 import { GTA_DISPLAY, GTA_FONT, GtaKey, KEY_BLUE, KEY_GREEN, KEY_RED, KEY_YELLOW } from '../GtaTopLeftMenu';
 import { ToneHanzi, TonePinyin } from '../learn/ToneText';
-import { playMandarinPronunciation } from '../../services/geminiClient';
+import { listen } from '../../services/geminiClient';
 import { orders, type OrderView } from '../../food/order';
 import { numMw } from '../../food/asks';
 import { dishMw, isDrink } from '../../food/dishes';
@@ -23,7 +23,7 @@ import { phrasebook } from '../../learn/phrasebook';
  */
 
 const say = (hz: string, py?: string) => {
-  playMandarinPronunciation(hz, py).catch(() => undefined);
+  listen(hz, py).catch(() => undefined);
 };
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 

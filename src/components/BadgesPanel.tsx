@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameEvent, gameEvents } from '../game/gameEvents';
 import { BADGES } from '../game/progression';
-import { playMandarinPronunciation } from '../services/geminiClient';
+import { listen } from '../services/geminiClient';
 import { Medal, Tier, artFor, playBadgeChime } from './badgeArt';
 
 /**
@@ -225,7 +225,7 @@ export const BadgesPanel: React.FC = () => {
                 return (
                   <button
                     key={b.id}
-                    onClick={() => playMandarinPronunciation(b.hanzi, b.pinyin)}
+                    onClick={() => listen(b.hanzi, b.pinyin)}
                     className="bp-cell group relative flex flex-col items-center pt-2.5 pb-1.5 px-1 cursor-pointer rounded-[2px] hover:bg-white/[0.06]"
                     title={e ? `${b.ability} · ${b.english}` : artFor(b.id).hint}
                   >

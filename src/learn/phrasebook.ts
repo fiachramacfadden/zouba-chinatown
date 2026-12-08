@@ -123,6 +123,40 @@ export const phrasebook = {
     changed();
   },
 
+  /**
+   * A word was USED (answered in a mission, an order, a lesson or a quiz): recycling for spacing.
+   * Due words count as a review; a miss always counts; a correct use before it is due is only an
+   * encounter (so boxes do not jump early). Only words already taught are touched.
+   */
+  used(text: string, ok: boolean, now = Date.now()) {
+    const t = hanOf(text).join('');
+    let any = false;
+    let i = 0;
+    while (i < t.length) {
+      let j = Math.min(t.length, i + 8);
+      while (j > i && !LEX_BY_HZ[t.slice(i, j)]) j--;
+      if (j === i) {
+        i++;
+        continue;
+      }
+      const id = LEX_BY_HZ[t.slice(i, j)].id;
+      const w = store.words[id];
+      if (w) {
+        any = true;
+        if (!ok || w.due <= now) this.review(id, ok, now);
+        else {
+          w.seen++;
+          w.last = now;
+          changed();
+        }
+      }
+      i = j;
+    }
+    if (any && ok) this.onUse?.();
+  },
+  /** Set by the goals module: a taught word was used correctly. */
+  onUse: undefined as undefined | (() => void),
+
   /** A review answer. Right moves up a box, wrong goes back to box 1 (never below). */
   review(id: string, ok: boolean, now = Date.now()) {
     const w = store.words[id] ?? (this.markSeen(id, now), store.words[id]);

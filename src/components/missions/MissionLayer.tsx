@@ -3,7 +3,7 @@ import { Volume2 } from 'lucide-react';
 import type { GameEngine } from '../../game/GameEngine';
 import { GTA_DISPLAY, GTA_FONT, GtaKey, KEY_BLUE, KEY_GREEN, KEY_RED, KEY_YELLOW } from '../GtaTopLeftMenu';
 import { ToneHanzi, TonePinyin } from '../learn/ToneText';
-import { playMandarinPronunciation } from '../../services/geminiClient';
+import { listen } from '../../services/geminiClient';
 import { missions, type Summary, type View } from '../../missions/runner';
 import type { AskDef, Board, Line } from '../../missions/types';
 import { MASTERY_COLOR, phrasebook } from '../../learn/phrasebook';
@@ -39,7 +39,7 @@ const CSS = `
 `;
 
 const say = (hz: string, py?: string) => {
-  playMandarinPronunciation(hz, py).catch(() => undefined);
+  listen(hz, py).catch(() => undefined);
 };
 
 const NOTE_COLOR: Record<string, string> = { '2': '#7e57c2', '5': '#2e9e5b', '10': '#d9443b', '50': '#2f6fd1' };

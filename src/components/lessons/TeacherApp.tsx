@@ -10,7 +10,7 @@ import { phrasebook } from '../../learn/phrasebook';
 import { TeacherAvatar, SubLine } from './LessonsLayer';
 import { STORIES, type Story } from '../../lessons/stories';
 import { idsInText } from '../../lessons/runner';
-import { playMandarinPronunciation } from '../../services/geminiClient';
+import { listen } from '../../services/geminiClient';
 
 /*
  * 黄老师 in your phone: a lesson about what you are doing now, the next lesson in the course, the
@@ -124,7 +124,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <div className="font-cn text-[16px] text-white">{story.cn}</div>
             <div className="text-[10px] text-white/55 -mt-1">{story.py} · {story.title}</div>
             {story.lines.map((l, i) => (
-              <button key={i} className="block w-full text-left rounded-lg px-2 py-1 cursor-pointer hover:bg-white/5" onClick={() => void playMandarinPronunciation(l.hz, l.py)?.catch?.(() => undefined)}>
+              <button key={i} className="block w-full text-left rounded-lg px-2 py-1 cursor-pointer hover:bg-white/5" onClick={() => void listen(l.hz, l.py)?.catch?.(() => undefined)}>
                 <SubLine l={l} mode={lessonStore.settings.subs === 'off' ? 'hz' : lessonStore.settings.subs} size={15} />
               </button>
             ))}

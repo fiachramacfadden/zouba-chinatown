@@ -87,11 +87,18 @@ const SubtitleView: React.FC = () => {
     >
       <div key={l.id} className="zb-in">
         {l.who && <div style={{ font: `700 14px ${T.ui}`, color: T.acc, letterSpacing: '0.04em', marginBottom: 6 }}>{l.who}</div>}
-        <div className="zb-hz" style={{ fontSize: T.size.sub, fontWeight: 500, lineHeight: 1.45 }}>
-          <Highlighted hz={l.hz} py={l.py} target={l.opts.target} due={l.opts.due} showPy={s.pinyin} />
-        </div>
-        {s.pinyin === 'always' && l.py && <div style={{ font: `500 14px ${T.ui}`, color: T.g1, marginTop: 2 }}>{l.py}</div>}
-        {s.english && !l.opts.noEnglish && l.en && <div style={{ font: `500 ${T.size.en}px ${T.ui}`, color: T.g1, marginTop: 6 }}>{l.en}</div>}
+        {l.hz ? (
+          <>
+            <div className="zb-hz" style={{ fontSize: T.size.sub, fontWeight: 500, lineHeight: 1.45 }}>
+              <Highlighted hz={l.hz} py={l.py} target={l.opts.target} due={l.opts.due} showPy={s.pinyin} />
+            </div>
+            {s.pinyin === 'always' && l.py && <div style={{ font: `500 14px ${T.ui}`, color: T.g1, marginTop: 2 }}>{l.py}</div>}
+            {s.english && !l.opts.noEnglish && l.en && <div style={{ font: `500 ${T.size.en}px ${T.ui}`, color: T.g1, marginTop: 6 }}>{l.en}</div>}
+          </>
+        ) : (
+          // a line in English (the teacher explaining): one white line
+          <div style={{ font: `500 20px ${T.ui}`, lineHeight: 1.4 }}>{l.en}</div>
+        )}
         <KeyLegend id="subtitle-skip">
           <div style={{ marginTop: 10, font: `500 12px ${T.ui}`, color: T.g2, display: 'flex', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
             <Key k="Enter" dim /> skip · hold to fast-forward
@@ -118,6 +125,7 @@ const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> 
         </div>
         {item.py && <div style={{ font: `500 16px ${T.ui}`, color: T.acc, marginTop: 6 }}>{item.py}</div>}
         {item.en && <div style={{ font: `500 ${T.size.en}px ${T.ui}`, color: T.g1, marginTop: 2 }}>{item.en}</div>}
+        {item.foot && <div style={{ font: `500 12px ${T.ui}`, color: T.acc, marginTop: 6 }}>{item.foot}</div>}
         {c.expanded && item.more && (
           <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${T.g3}`, textAlign: 'left' }}>
             {item.more.chars?.map((ch) => (
@@ -132,7 +140,7 @@ const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> 
                 <div style={{ font: `500 12px ${T.ui}`, color: T.g2 }}>{item.more.example.en}</div>
               </div>
             )}
-            {item.more.note && <div style={{ marginTop: 8, font: `500 12px ${T.ui}`, color: T.g1 }}>{item.more.note}</div>}
+            {item.more.note && <div style={{ marginTop: 8, font: `500 12px ${T.ui}`, color: T.g1, lineHeight: 1.45, whiteSpace: 'pre-line' }}>{item.more.note}</div>}
           </div>
         )}
         {(teaches && audioOn) || opts.actions?.length ? (

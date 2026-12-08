@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Volume2 } from 'lucide-react';
-import { playMandarinPronunciation } from '../../services/geminiClient';
+import { listen } from '../../services/geminiClient';
 import { CAT_LABEL, LEXICON, type LexCat } from '../../learn/lexicon';
 import { dishMw } from '../../food/dishes';
 import { masteryOf, MASTERY_COLOR, phrasebook, type Mastery } from '../../learn/phrasebook';
@@ -101,7 +101,7 @@ export const PhrasebookApp: React.FC<{ onReview: () => void }> = ({ onReview }) 
                 const mw = dishMw(e);
                 const n = phrasebook.missionCount(`dish:${e.id}`);
                 return (
-                  <button key={e.id} onClick={() => playMandarinPronunciation(`一${mw.hz}${e.hz}`)} className="w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded-md text-left hover:bg-white/5 cursor-pointer" title="Listen">
+                  <button key={e.id} onClick={() => listen(`一${mw.hz}${e.hz}`)} className="w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded-md text-left hover:bg-white/5 cursor-pointer" title="Listen">
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
                         <ToneHanzi hz={e.hz} py={e.py} className="text-[16px] shrink-0" />
@@ -123,7 +123,7 @@ export const PhrasebookApp: React.FC<{ onReview: () => void }> = ({ onReview }) 
               return (
                 <button
                   key={e.id}
-                  onClick={() => playMandarinPronunciation(e.hz, e.py)}
+                  onClick={() => listen(e.hz, e.py)}
                   className="w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded-md text-left hover:bg-white/5 cursor-pointer"
                   title={`${MLABEL[m]} · listen`}
                 >
