@@ -421,6 +421,23 @@ try {
     await sleep(800);
   }
 
+  // Credits: the page is the repository's own CREDITS.md and SOURCES.md, and the attribution line is always there.
+  const cr = await page.evaluate(async () => {
+    const slot = document.getElementById('attribution');
+    window.__credits.open();
+    await new Promise((r) => setTimeout(r, 300));
+    const el = document.getElementById('credits');
+    const text = el ? el.textContent : '';
+    const openNow = el ? [...el.querySelectorAll('details[open] > summary')].map((x) => x.textContent) : [];
+    window.__credits.close();
+    await new Promise((r) => setTimeout(r, 100));
+    return { slot: slot ? slot.textContent : null, text, openNow, sections: window.__credits.sections(), closed: !document.getElementById('credits') };
+  });
+  ok(/OpenStreetMap/.test(cr.slot ?? ''), `the map data credit is on screen (${cr.slot})`);
+  for (const need of ['OpenStreetMap contributors', 'Open Database Licence', 'Singapore Open Data Licence', 'Microsoft Rocketbox', 'MIT', 'three.js', 'Poly Haven', 'ambientCG'])
+    ok(cr.text.includes(need), `credits page names ${need}`);
+  ok(['Open map data', 'Libraries'].every((t) => cr.openNow.some((o) => o.includes(t))), `map data and libraries are shown without a tap (${cr.openNow.join(', ')})`);
+  ok(cr.sections.length >= 12 && cr.closed, `credits list ${cr.sections.length} sections from the two files, and close`);
   const wordsOver = (await page.evaluate(() => (window.__words ? window.__words.over() : null)).catch(() => null)) ?? null;
   ok(wordsOver !== null && wordsOver.length === 0, `every surface stayed within its word budget${wordsOver === null ? ' (not measured)' : wordsOver.length ? ': ' + wordsOver.slice(0, 6).map((o) => `${o.kind} ${o.words}/${o.max} ${o.where} "${o.text.slice(0, 70)}"`).join(' | ') : ''}`);
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
