@@ -80,3 +80,4 @@ When every row above is **done** and the owner says "Chinatown is perfect, expan
 | H1 | Humour throughout: whiteboards say 上课！, a deadpan Singapore teacher, funny beats in every mission, signs and NPC reactions; never at anyone's expense | building | 2026-12-08; am-learnux, am-story |
 | P4 | Many more distinct people: 45–60 bodies plus per-person variation, no visible repeats nearby, a Singapore mix of ethnicities, ages and outfits | building | 2026-12-08; am-variety; only 16 bodies before |
 | V3 | Photoreal streets: lighting and grade, real PBR materials, weathering, facade depth, emissive signs and night light pools, no artefacts; scaled by quality tier | building | 2026-12-08; am-realism; owner: '100 times more real looking' |
+| P5 | Hawker food and shop goods: real-looking dishes, pots, woks and steam instead of coloured blocks; plainer shop interiors get proper detail | next | 2026-12-08; follow-up from am-shoppeople |
