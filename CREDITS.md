@@ -51,16 +51,14 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - **N8AO** (screen-space ambient occlusion) by N8python, ISC. https://github.com/N8python/n8ao
 - **postprocessing** (peer dependency of N8AO) by Raoul van Rüschen, Zlib. https://github.com/pmndrs/postprocessing
 
-## People (public/models/casual_*.glb, public/models/anims/*)
+## People
 
-| Asset | Source | Licence |
-|---|---|---|
-| casual_male.glb, casual_male_2.glb, casual_female.glb | [Ready Player Me](https://readyplayer.me) avatars | Ready Player Me terms of use (avatars may be used in apps and games) |
-| anims/m_*.glb, anims/f_*.glb | Ready Player Me animation library (Mixamo-compatible rig) | Ready Player Me terms of use |
-
-No extra model files are used for crowd variety. Clothing prints (floral, batik, stripes, checks, jersey),
-hairstyles (bob, bun, ponytail, perm, tudung), glasses and props (phones, totes, plastic bags, umbrellas,
-backpacks, lanyards, market trolleys) are generated in code in `src/game/peopleLook.ts`.
+Every person in the game is a Microsoft Rocketbox avatar (see "Singaporean crowd and player" below): street
+crowds, shop staff, hawkers, diners, bus captains and passengers, police, and the people seen through shop
+windows, which are cut-outs of the same avatars rendered in the browser at load (`src/game/peopleSprites.ts`).
+The earlier Ready Player Me avatars and animations (casual_*.glb, anims/*.glb) are no longer shipped.
+Aprons, caps and uniform colours (`src/game/rbAttire.ts`) and props (phones, totes, plastic bags,
+umbrellas, backpacks, lanyards, market trolleys, `src/game/peopleLook.ts`) are generated in code.
 
 ## Street trees and shrubs (public/textures/foliage/*)
 
@@ -87,6 +85,12 @@ The atlases were later re-composited (scratchpad generator, pinnate and shrub sp
 - Animations: idle, walk, jog, talk and phone clips from the Rocketbox animation set, trimmed.
 - Converted from FBX to glTF (bones renamed to the Mixamo convention, textures resized) and compressed with gltfpack (meshoptimizer, MIT).
 - Close-up 2048 px colour maps and smaller normal maps (`public/models/rbhd/`) converted from the original Rocketbox textures, same licence.
+
+## The wider crowd (public/models/rb/x/*, public/models/rbhd/x/*)
+- 44 more people from **Microsoft Rocketbox** (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation, fetched 2026-12-08: adults from `Assets/Avatars/Adults` and `Assets/Avatars/Professions`, and the four children in `Assets/Avatars/Children`.
+- Bodies used: Female_Adult_01, 02, 09, 10, 12, 13, 14, 15; Male_Adult_01, 03, 06, 08, 12, 14, 20; Business_Female_02, 04; Business_Male_01, 05, 07; Construction_Male_07, 08; Medical_Female_01; Medical_Male_01; Sports_Female_02; Sports_Male_04; Wood_Male_01; Female_Child_01, 02; Male_Child_01, 02. Face textures worn on other bodies (the heads share one UV layout): Business_Male_02, Business_Male_06, Male_Adult_09, Male_Adult_10, Male_Adult_15, Male_Adult_17, Police_Male_01, Female_Adult_03, Female_Adult_05, Female_Adult_12, Business_Female_01, Business_Female_03, Business_Female_04, Chef_Female_01, Medical_Female_01, Medical_Female_02, Sports_Female_02.
+- Built by `tools/rocketbox-crowd.py` and `tools/rocketbox-crowd.mjs`: a borrowed face's skin tone carried onto the body's arms and legs; three faces re-toned darker (Indian Singaporeans); recolour masks for clothes, hair and headscarves (`*.mask.webp`); FBX converted to glTF as for the first sixteen, compressed with gltfpack (meshoptimizer, MIT) and WebP. Close-up maps from the original textures, same licence. One mask (`Female_Adult_06.mask.webp`) is for one of the first sixteen bodies.
+- Generic people only: no real person's likeness. Garment colours, the school uniform (white shirt, dark shorts or skirt) and the delivery riders' tees and boxes are generic, with no school crest or company mark.
 
 ## Open map data (public/data/open/*)
 

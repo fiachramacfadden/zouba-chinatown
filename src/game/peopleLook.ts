@@ -1,11 +1,11 @@
 /**
- * The look and everyday life of Chinatown's people on the shared Ready Player Me rigs.
+ * The look and everyday life of Chinatown's people, all Microsoft Rocketbox avatars (MIT): street crowds,
+ * shop staff, hawkers, diners, drivers, police, and the cut-outs seen through shop windows (peopleSprites.ts).
  *
- * dressHuman(): a Singapore crowd from three base avatars. Chinese, Malay and Indian skin tones, realistic
- * clothing palettes and prints (floral blouses, polo stripes, checked shirts, batik, school uniform, office
- * wear), new hairstyles (bob, bun, ponytail, perm, tudung, greying uncles), glasses, height and build.
- * Materials: physical skin with a soft sheen, matte cotton with sheen, satin hair. Materials are shared
- * through a cache so a crowd of 200 costs a few dozen programs and uniforms, not hundreds.
+ * pickLook(): a Singapore crowd. Mostly Chinese, with Malay and Indian Singaporeans and some tourists,
+ * by archetype (uncle, auntie, office worker, student...), with realistic clothing colours, hairstyles,
+ * glasses, height and build. loadRocketbox().make() picks the body for a look and recolours its clothes;
+ * staff and hawkers get aprons, caps and uniform tees (rbAttire.ts). Materials are shared through a cache.
  *
  * PeopleLife: props (phones, totes, plastic bags, sun umbrellas, backpacks, auntie trolleys, lanyards)
  * and pose layers over the mocap clips (texting, eating at hawker tables, holding an umbrella, pulling a
@@ -17,6 +17,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { attachLongHair } from './longHair';
 import { attachRectGlasses } from './rectGlasses';
+import { dressRbAttire, type RbAttire } from './rbAttire';
+import {
+  CrowdPicker, RB_POOL, RB_LEGACY_MASK, RESIDENT_CAP, PALETTE, SCHOOL_TOP, SCHOOL_BOTTOM, DELIVERY_TOP, chooseResident,
+  hairColour, type PoolBody, type PickWant, type Ethnicity, type RbCrowdEntry,
+} from './crowdCatalog';
 
 export type Archetype =
   | 'uncle' | 'auntie' | 'office' | 'officeF' | 'student' | 'studentF' | 'youngM' | 'youngF'
@@ -42,6 +47,10 @@ export interface Look {
   glassesColor?: string;
   /** a named story character with a fixed design (see hongleLook) */
   special?: 'hongle';
+  /** a child (the wider crowd): no props, never knocked down by cars */
+  child?: boolean;
+  /** the wider crowd's body (crowdCatalog.ts), when the picker chose one */
+  body?: string;
   beard: boolean;
   /** Height multiplier and build (x/z) multiplier. */
   height: number;
@@ -323,24 +332,6 @@ function patternTex(p: Pattern): THREE.Texture | null {
   }, p === 'floral' ? 3 : p === 'heather' ? 2 : p === 'stripe' ? 3 : 2.5);
 }
 
-function hairStrandTex() {
-  return canvasTex('hair-strands', 128, (g, s) => {
-    const r = rng(99);
-    g.fillStyle = '#c8c8c8';
-    g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 1600; i++) {
-      const v = 90 + Math.floor(r() * 165);
-      g.strokeStyle = `rgb(${v},${v},${v})`;
-      g.lineWidth = 0.6 + r();
-      const x = r() * s;
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.bezierCurveTo(x + (r() - 0.5) * 6, s * 0.33, x + (r() - 0.5) * 6, s * 0.66, x + (r() - 0.5) * 4, s);
-      g.stroke();
-    }
-  });
-}
-
 // ------------------------------------------------------------------ materials (cached and shared)
 
 const matCache = new Map<string, THREE.Material>();
@@ -353,122 +344,15 @@ function cached<M extends THREE.Material>(key: string, make: () => M): M {
   return m;
 }
 
-const skinKey = (s: [number, number, number]) => s.map((v) => v.toFixed(2)).join(',');
-
-function skinMat(src: THREE.MeshStandardMaterial, skin: [number, number, number]) {
-  return cached(`skin|${src.uuid}|${skinKey(skin)}`, () => {
-    const m = new THREE.MeshPhysicalMaterial({
-      name: src.name,
-      map: src.map,
-      normalMap: src.normalMap,
-      roughness: 0.52,
-      metalness: 0,
-      // Soft warm rim: skin scatters red light at grazing angles.
-      sheen: 0.35,
-      sheenRoughness: 0.55,
-      sheenColor: new THREE.Color(0.55, 0.22, 0.16),
-      specularIntensity: 0.45,
-    });
-    m.color.setRGB(skin[0], skin[1], skin[2], THREE.LinearSRGBColorSpace);
-    return m;
-  });
-}
-
-function fabricMat(src: THREE.MeshStandardMaterial, color: string, pattern: Pattern, rough = 0.9) {
-  return cached(`fab|${src.uuid}|${color}|${pattern}`, () => {
-    const c = new THREE.Color(color);
-    // Matte cotton: high roughness, the garment's own normal map for folds, a woven print on top.
-    const m = new THREE.MeshStandardMaterial({
-      name: src.name,
-      color: c,
-      map: patternTex(pattern),
-      normalMap: src.normalMap,
-      roughness: rough,
-      metalness: 0,
-    });
-    return m;
-  });
-}
-
-function shoeMat(src: THREE.MeshStandardMaterial, color: string) {
-  return cached(`shoe|${src.uuid}|${color}`, () => {
-    const m = (src.clone() as THREE.MeshStandardMaterial);
-    m.color.set(color);
-    m.roughness = 0.6;
-    return m;
-  });
-}
-
-function hairMat(color: string, src?: THREE.MeshStandardMaterial) {
-  return cached(`hair|${src?.uuid ?? 'proc'}|${color}`, () => {
-    const c = new THREE.Color(color);
-    return new THREE.MeshPhysicalMaterial({
-      name: 'Wolf3D_Hair',
-      color: c,
-      map: src ? src.map : hairStrandTex(),
-      normalMap: src?.normalMap ?? null,
-      bumpMap: src ? null : hairStrandTex(),
-      bumpScale: 2.5,
-      alphaTest: src?.alphaTest ?? 0,
-      transparent: src?.transparent ?? false,
-      side: src ? src.side : THREE.FrontSide,
-      roughness: 0.48,
-      sheen: 0.8,
-      sheenRoughness: 0.35,
-      sheenColor: c.clone().lerp(new THREE.Color('#ffffff'), 0.5),
-      specularIntensity: 0.5,
-    });
-  });
-}
-
 function clothMat(color: string, rough = 0.85) {
   return cached(`cloth|${color}|${rough}`, () => new THREE.MeshStandardMaterial({ color, roughness: rough, map: patternTex('heather') }));
 }
 
-// ------------------------------------------------------------------ hair and accessory geometry (shared)
+// ------------------------------------------------------------------ accessory geometry (shared)
 
 let G: Record<string, THREE.BufferGeometry> | null = null;
 function geo() {
   if (G) return G;
-  // Hair pieces are modelled around the skull centre, then tilted back (hairline above the brow, nape low)
-  // and moved into the Head bone frame. Skull from the avatar head mesh: centre (0, 0.085, 0), radius ~0.1.
-  // Lathe profiles run bottom to top so the faces point outwards.
-  const V = (pts: [number, number][]) => pts.map(([r, y]) => new THREE.Vector2(r, y));
-  const fit = (gg: THREE.BufferGeometry, tilt = -0.32) => gg.rotateX(tilt).translate(0, 0.085, -0.004);
-  const crown = fit(new THREE.LatheGeometry(V([[0.104, -0.012], [0.108, 0.02], [0.1, 0.058], [0.08, 0.088], [0.047, 0.108], [0.001, 0.114]]), 32));
-  // Bob: sides fall to the jaw and flick in, open over the face.
-  const bob = fit(new THREE.LatheGeometry(
-    V([[0.1, -0.142], [0.116, -0.13], [0.114, -0.095], [0.112, -0.05], [0.109, -0.015], [0.105, 0.0]]), 28, 2.05 / 2, Math.PI * 2 - 2.05), -0.12);
-  // Short back-and-sides: just over the tops of the ears.
-  const crop = fit(new THREE.LatheGeometry(V([[0.094, -0.045], [0.102, -0.03], [0.105, -0.01], [0.105, 0.0]]), 24, 2.3 / 2, Math.PI * 2 - 2.3));
-  const tudungSides = fit(new THREE.LatheGeometry(
-    V([[0.1, -0.15], [0.112, -0.1], [0.12, -0.05], [0.122, -0.01], [0.12, 0.02]]), 28, 1.45 / 2, Math.PI * 2 - 1.45), -0.1);
-  const tudungDrape = new THREE.LatheGeometry(
-    V([[0.168, -0.12], [0.172, -0.08], [0.158, -0.035], [0.125, 0.0], [0.095, 0.03], [0.077, 0.07], [0.072, 0.12]]), 28);
-  tudungDrape.scale(1, 1, 0.78);
-  // Perm: tight curls over the crown and back.
-  const perm = new THREE.SphereGeometry(0.112, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.6);
-  {
-    const p = perm.attributes.position as THREE.BufferAttribute;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      const n = Math.sin(v.x * 230) * Math.sin(v.y * 210) * Math.sin(v.z * 250) + 0.5 * Math.sin(v.x * 410 + v.z * 380);
-      v.multiplyScalar(1 + n * 0.04);
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    perm.scale(1, 0.95, 1.06);
-    fit(perm, -0.38);
-    perm.computeVertexNormals();
-  }
-  const bunBall = new THREE.SphereGeometry(0.055, 14, 10);
-  const pony = new THREE.CapsuleGeometry(0.03, 0.17, 4, 10);
-  const glasses = new THREE.TorusGeometry(0.026, 0.0035, 6, 18);
-  const bridge = new THREE.CylinderGeometry(0.003, 0.003, 0.022, 5);
-  bridge.rotateZ(Math.PI / 2);
-  const temple = new THREE.CylinderGeometry(0.0028, 0.0028, 0.12, 5);
-  temple.rotateX(Math.PI / 2);
-  // Props
   const phone = new THREE.BoxGeometry(0.068, 0.14, 0.008);
   // Canvas tote: slightly tapered body with rounded bottom corners and soft bevels, two long strap loops.
   const toteShape = new THREE.Shape();
@@ -556,19 +440,7 @@ function geo() {
   trolleyFrame.translate(0, 0.47, -0.12);
   const wheel = new THREE.CylinderGeometry(0.075, 0.075, 0.03, 12);
   wheel.rotateZ(Math.PI / 2);
-  // One mesh per hairstyle and per pair of glasses (draw calls matter with ~200 people).
-  const at = (gg: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, sc = 1) =>
-    gg.clone().scale(sc, sc, sc).rotateX(rx).translate(x, y, z);
-  const hairBob = mergeGeometries([crown, bob])!;
-  const hairBun = mergeGeometries([crown, crop, at(bunBall, 0, 0.16, -0.09)])!;
-  const hairPony = mergeGeometries([crown, crop, at(bunBall, 0, 0.13, -0.1, 0, 0.55), at(pony, 0, 0.03, -0.13, 0.3)])!;
-  const tudungHead = mergeGeometries([at(crown, 0, 0.004, 0.004, 0, 1.07), tudungSides])!;
-  const gy = 0.075, gz = 0.112;
-  const glassesAll = mergeGeometries([
-    at(glasses, -0.033, gy, gz), at(glasses, 0.033, gy, gz), at(bridge, 0, gy + 0.004, gz + 0.002),
-    at(temple, -0.064, gy + 0.002, gz - 0.06), at(temple, 0.064, gy + 0.002, gz - 0.06),
-  ])!;
-  G = { hairBob, hairBun, hairPony, tudungHead, glassesAll, crown, bob, crop, tudungSides, tudungDrape, perm, bunBall, pony, glasses, bridge, temple, phone, tote, toteHandle, plastic, canopy, shaft, backpack, card, lanyard, trolleyBag, trolleyFrame, wheel };
+  G = { phone, tote, toteHandle, plastic, canopy, shaft, backpack, card, lanyard, trolleyBag, trolleyFrame, wheel };
   return G;
 }
 
@@ -585,136 +457,6 @@ function tartanTex() {
     for (let y = 20; y < s; y += 32) g.fillRect(0, y, s, 2);
     g.globalAlpha = 1;
   }, 2);
-}
-
-// ------------------------------------------------------------------ dressing a model
-
-/** Recolours the single-atlas avatar (casual_male_2): outfit tiles, blonde hair, beanie, beard and skin. */
-function dressAtlas(src: THREE.MeshStandardMaterial, L: Look) {
-  const key = `atlas|${L.top}|${L.bottom}|${L.hair}|${L.beard ? 1 : 0}|${skinKey(L.skin)}`;
-  return cached(key, () => {
-    const m = src.clone() as THREE.MeshStandardMaterial;
-    const top = new THREE.Color(L.top), bot = new THREE.Color(L.bottom), hair = new THREE.Color(L.hair);
-    const skin = new THREE.Vector3(L.skin[0], L.skin[1], L.skin[2]).multiplyScalar(0.62);
-    m.roughness = 0.75;
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uZbTop = { value: top };
-      sh.uniforms.uZbBot = { value: bot };
-      sh.uniforms.uZbHair = { value: hair };
-      sh.uniforms.uZbSkin = { value: skin };
-      sh.uniforms.uZbBeard = { value: L.beard ? 1 : 0 };
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uZbTop;\nuniform vec3 uZbBot;\nuniform vec3 uZbHair;\nuniform vec3 uZbSkin;\nuniform float uZbBeard;')
-        .replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
-#ifdef USE_MAP
-{
-  vec2 uv = vMapUv;
-  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  if (uv.y < 0.25 && uv.x > 0.5) {
-    diffuseColor.rgb = (uv.x > 0.75 ? uZbTop : uZbBot) * clamp(lum / 0.17, 0.2, 1.25);
-  } else if (uv.y > 0.5 && uv.y < 0.75 && uv.x < 0.5 && diffuseColor.b > diffuseColor.r) {
-    diffuseColor.rgb = uZbHair * clamp(lum / 0.05, 0.5, 1.6);
-  } else if (uv.y > 0.8 && uv.x < 0.2) {
-    diffuseColor.rgb = uZbHair * clamp(lum / 0.45, 0.4, 1.5);
-  } else if (uv.x < 0.5 && uv.y < 0.5) {
-    vec3 skinTone = vec3(0.62, 0.38, 0.33);
-    float dark = smoothstep(0.32, 0.18, lum) * step(0.155, uv.y) * step(uv.y, 0.33) * step(0.11, uv.x) * step(uv.x, 0.39);
-    vec3 c = mix(diffuseColor.rgb, skinTone, dark * (1.0 - uZbBeard));
-    diffuseColor.rgb = c * uZbSkin;
-  }
-}
-#endif`
-        );
-    };
-    m.customProgramCacheKey = () => 'zb-atlas-v2';
-    return m;
-  });
-}
-
-/**
- * Applies a Look to a freshly cloned avatar (meshes still carry the source materials).
- * Adds procedural hair, headscarf and glasses on the Head bone, and scales height/build.
- */
-export function dressHuman(model: THREE.Object3D, L: Look) {
-  const bones: Record<string, THREE.Object3D> = {};
-  let hairMesh: THREE.Mesh | null = null;
-  model.traverse((o: any) => {
-    if (o.isBone) bones[o.name] = o;
-    if (!o.isMesh) return;
-    const mat = o.material as THREE.MeshStandardMaterial;
-    if (!mat) return;
-    switch (mat.name) {
-      case 'Wolf3D_Outfit_Top':
-        o.material = fabricMat(mat, L.top, L.pattern);
-        break;
-      case 'Wolf3D_Outfit_Bottom':
-        o.material = fabricMat(mat, L.bottom, L.bottom === '#2f3d52' || L.bottom === '#283447' || L.bottom === '#3b4a63' ? 'heather' : 'plain', 0.86);
-        break;
-      case 'Wolf3D_Outfit_Footwear':
-      case 'aleksandr@readyplayer':
-        o.material = shoeMat(mat, L.shoe);
-        break;
-      case 'Wolf3D_Skin':
-      case 'Wolf3D_Body':
-        o.material = skinMat(mat, L.skin);
-        break;
-      case 'Wolf3D_Hair':
-        hairMesh = o;
-        o.material = hairMat(L.hair, mat);
-        break;
-      case 'Wolf3D_Avatar':
-        o.material = dressAtlas(mat, L);
-        break;
-      case 'Wolf3D_Avatar_Transparent':
-        o.visible = false; // mirrored sunglasses lenses
-        break;
-    }
-  });
-  const head = bones['Head'];
-  const g = geo();
-  const add = (parent: THREE.Object3D | undefined, gg: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0) => {
-    if (!parent) return null;
-    const m = new THREE.Mesh(gg, mat);
-    m.position.set(x, y, z);
-    m.rotation.x = rx;
-    m.castShadow = false;
-    parent.add(m);
-    return m;
-  };
-  const isAtlas = !hairMesh;
-  if (head && !isAtlas) {
-    const hm = hairMat(L.hair);
-    const hy = 0, hz = 0;
-    const replaces = L.hairStyle !== 'orig' && L.hairStyle !== 'crop' && L.hairStyle !== 'long';
-    if (replaces && hairMesh) (hairMesh as THREE.Mesh).visible = false;
-    switch (L.hairStyle) {
-      case 'bob':
-        add(head, g.hairBob, hm, 0, 0, 0);
-        break;
-      case 'bun':
-        add(head, g.hairBun, hm, 0, 0, 0);
-        break;
-      case 'pony':
-        add(head, g.hairPony, hm, 0, 0, 0);
-        break;
-      case 'perm':
-        add(head, g.perm, hm, 0, 0, 0);
-        break;
-      case 'tudung': {
-        const tm = clothMat(L.headscarf ?? '#d8c3b0', 0.9);
-        add(head, g.tudungHead, tm, 0, 0, 0);
-        add(bones['Neck'], g.tudungDrape, tm, 0, -0.03, 0.004);
-        break;
-      }
-    }
-  }
-  if (head && L.glasses) {
-    const gc = L.glassesColor ?? '#141414';
-    const fm = cached(`glasses|${gc}`, () => new THREE.MeshStandardMaterial({ color: gc, roughness: 0.35, metalness: gc === '#141414' ? 0.4 : 0.1 }));
-    add(head, g.glassesAll, fm, 0, 0, 0);
-  }
 }
 
 // ------------------------------------------------------------------ life: props and pose layers
@@ -742,6 +484,8 @@ interface LifeEntry {
   phase: number;
   /** Seated diner: is the arm currently heading to the mouth. */
   yaw: number;
+  /** Meshes hidden because the camera is inside this person (restored when it leaves). */
+  camHidden?: THREE.Object3D[];
 }
 
 const _a = new THREE.Vector3();
@@ -780,9 +524,13 @@ function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
 }
 
 const LIFE_DIST = 26;
+/** Horizontal radius (m) around a person inside which the camera hides them. */
+const CAM_CLEAR = 0.75; // metres from a person's root; covers arms, a held bag, and a seated diner leaning over the table
 
 export class PeopleLife {
   private list: LifeEntry[] = [];
+  /** Everyone adopted, including those with no pose layer: the camera-inside check covers them all. */
+  private all: LifeEntry[] = [];
   private scene: THREE.Scene;
 
   constructor(scene: THREE.Scene) {
@@ -805,26 +553,11 @@ export class PeopleLife {
     const u = r();
     // Rocketbox rigs are in centimetres with Biped bone axes: props there live in world space instead.
     const rbRig = !!model.userData.rocketbox;
-    // Everyday accessories that need no pose.
-    if (!rbRig && (a === 'student' || a === 'studentF' || a === 'tourist' || a === 'touristF' || (a === 'youngM' && u < 0.4)) && p.kind !== 'diner') {
-      const bp = new THREE.Mesh(g.backpack, clothMat(pick(r, ['#1f2937', '#334155', '#3f3f46', '#14532d', '#7c2d12', '#1e3a8a']), 0.8));
-      bp.position.set(0, 0.06, 0.0);
-      bones['Spine2']?.add(bp);
-    }
-    if (!rbRig && (a === 'office' || a === 'officeF') && r() < 0.7) {
-      const lm = cached('lanyard', () => new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.7 }));
-      const cm = cached('card', () => new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 }));
-      const ly = new THREE.Mesh(g.lanyard, lm);
-      ly.position.set(0, 0.12, 0.08);
-      ly.rotation.x = -0.35;
-      bones['Spine2']?.add(ly);
-      const cd = new THREE.Mesh(g.card, cm);
-      cd.position.set(0, 0.03, 0.135);
-      bones['Spine2']?.add(cd);
-    }
     // Activities.
-    if (p.kind === 'diner') e.act = 'eat';
-    else if (p.kind === 'cook' || p.kind === 'npc' || p.kind === 'chat') e.act = 'none';
+    if (look.child) e.act = 'none';
+    else if (p.kind === 'diner') e.act = 'eat';
+    // staff behind counters (aprons, uniforms) keep their hands free
+    else if (p.kind === 'cook' || p.kind === 'npc' || p.kind === 'chat' || model.userData.zbStaff) e.act = 'none';
     else if (walking) {
       const v = r();
       if ((a === 'auntie' || a === 'malayF' || a === 'indianF') && v < 0.35) e.act = 'trolley';
@@ -896,12 +629,36 @@ export class PeopleLife {
       e.arm = bones['RightArm'];
       e.fore = bones['RightForeArm'];
     }
+    this.all.push(e);
     if (e.act !== 'none') this.list.push(e);
   }
 
   /** Pose layers over the mocap; call after mixers update and before rendering. */
   apply(now: number, camPos: THREE.Vector3) {
     const t = now / 1000;
+    for (const e of this.all) {
+      const o = e.p.obj;
+      // The camera inside someone (a walker passing a close camera, a tight corner): hide them rather than
+      // show the inside of a body. Only the meshes shown now are hidden, and exactly those come back.
+      {
+        const cx = o.position.x - camPos.x, cz = o.position.z - camPos.z, cy = camPos.y - o.position.y;
+        const inside = o.visible && o.parent === this.scene && cx * cx + cz * cz < CAM_CLEAR * CAM_CLEAR && cy > -0.1 && cy < 1.95;
+        if (inside && !e.camHidden) {
+          e.camHidden = [];
+          const hide = (c: THREE.Object3D) => {
+            if ((c as THREE.Mesh).isMesh && c.visible) {
+              c.visible = false;
+              e.camHidden!.push(c);
+            }
+          };
+          o.traverse(hide);
+          if (e.prop && e.prop.parent === this.scene) e.prop.traverse(hide); // a carried bag lives in the scene, not the body
+        } else if (!inside && e.camHidden) {
+          for (const c of e.camHidden) c.visible = true;
+          e.camHidden = undefined;
+        }
+      }
+    }
     for (const e of this.list) {
       const o = e.p.obj;
       const vis = o.visible;
@@ -1126,8 +883,10 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
 /** Bodies whose plain tee/shirt (the centre column of the body atlas) takes a per-person colour. */
 const RB_TEE = new Set<RbName>(['Male_Adult_16_MaleAdult10', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 const TEE_COLOURS = ['#1f2a44', '#e9e6df', '#6b7280', '#8b5e3c', '#2f4858', '#b8a88a', '#7a2e3a', '#d9c7b8', '#4a5d7a', '#f2f0ea', '#556b2f'];
-/** Bodies fitted for longHair.ts (checked for clipping in idle and walk); others keep their own hair. */
-const RB_LONG_HAIR = new Set<RbName>(['Female_Adult_11_Hongle', 'Business_Female_03', 'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01']);
+/** Bodies fitted for longHair.ts (checked for clipping in idle and walk); others keep their own hair.
+ *  Not Female_Adult_03: her broad bare shoulders sit outside the torso profile the lengths fall over, and
+ *  the front locks passed through them, so she keeps her own hair. */
+const RB_LONG_HAIR = new Set<RbName>(['Female_Adult_11_Hongle', 'Business_Female_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01']);
 /** Hair cards on swapped heads were painted for other hair colours: darken to black/brown. */
 /** Police officers: bodies whose atlas uniformMaterial can repaint (never Male_Adult_16, the player). */
 const RB_POLICE_M: Partial<Record<Archetype, RbName[]>> = {
@@ -1141,6 +900,12 @@ function policeBody(female: boolean, v: number, look: Look): RbName {
   const o = RB_POLICE_M[look.archetype] ?? RB_POLICE_M.office!;
   return o[v % o.length];
 }
+
+/** Staff in a chain's uniform tee: plain-tee bodies, mostly Chinese, some Indian (never the player's body). */
+const RB_UNIFORM_M: RbName[] = ['Male_Adult_11_BusinessMale02', 'Male_Adult_11_BusinessMale02', 'Male_Adult_11_MaleAdult17'];
+const RB_UNIFORM_F: RbName[] = ['Female_Adult_08_FemaleAdult03', 'Female_Adult_17_BusinessFemale03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01'];
+/** Hawker uncles: Chinese mostly, an Indian cook now and then. */
+const RB_COOK_M: RbName[] = ['Male_Adult_01_BusinessMale06', 'Male_Adult_11_BusinessMale02', 'Male_Adult_01_BusinessMale06', 'Male_Adult_11_MaleAdult17'];
 
 const RB_DARK_HAIR = new Set<RbName>(['Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03']);
 
@@ -1312,10 +1077,186 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
   });
 }
 
-export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
-  const [anims, ...avatars] = await Promise.all([
+/** Mask-driven recolour for the wider crowd (crowdCatalog.ts): up to two garments or hair / headscarf per material. */
+interface Slot { colour: THREE.Color | null; lum: number; channel: [number, number, number] }
+const WHITE_MASK = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+})();
+function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | null, a: Slot, b: Slot | null) {
+  const hex = (x: Slot | null) => (x?.colour ? x.colour.getHexString() : '-');
+  return cached(`rbx|${src.uuid}|${hex(a)}|${hex(b)}`, () => {
+    const m = src.clone();
+    const u = {
+      uZbMask: { value: mask ?? WHITE_MASK },
+      uZbA: { value: a.colour ?? new THREE.Color() }, uZbALum: { value: Math.max(a.lum, 0.004) },
+      uZbAOn: { value: new THREE.Vector3(...a.channel).multiplyScalar(a.colour ? 1 : 0) },
+      uZbB: { value: b?.colour ?? new THREE.Color() }, uZbBLum: { value: Math.max(b?.lum ?? 1, 0.004) },
+      uZbBOn: { value: new THREE.Vector3(...(b?.channel ?? [0, 0, 0])).multiplyScalar(b?.colour ? 1 : 0) },
+    };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uZbMask;\nuniform vec3 uZbA;\nuniform vec3 uZbB;\nuniform float uZbALum;\nuniform float uZbBLum;\nuniform vec3 uZbAOn;\nuniform vec3 uZbBOn;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+{
+  // the garment's own folds and print carried by its luminance relative to the garment's average
+  vec3 zm = texture2D(uZbMask, vMapUv).rgb;
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float wa = clamp(dot(zm, uZbAOn), 0.0, 1.0);
+  float wb = clamp(dot(zm, uZbBOn), 0.0, 1.0);
+  c = mix(c, uZbA * clamp(lum / uZbALum, 0.3, 1.7), wa);
+  diffuseColor.rgb = mix(c, uZbB * clamp(lum / uZbBLum, 0.3, 1.7), wb);
+}
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'rb-crowd';
+    if (mask) m.userData.zbMask = mask; // (memory accounting in tests)
+    return withSkin(m);
+  });
+}
+
+/**
+ * A headscarf's crochet fringe (Female_Adult_06's alpha cards) closed into solid cloth with a fringed hem: its lace
+ * holes show the dress beneath, which in other colours reads as torn patches. Alpha is blurred and re-thresholded.
+ */
+function solidLace(t: THREE.Texture): THREE.Texture {
+  const img = t.image as CanvasImageSource & { width: number; height: number };
+  if (!img?.width) return t;
+  try {
+    const w = img.width, h = img.height;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, w, h);
+    const a = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) a[i] = d.data[i * 4 + 3] / 255;
+    const r = Math.max(1, Math.round(w / 128)); // ~2 px at 256
+    const blur = (src: Float32Array, dx: number, dy: number) => {
+      const out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, n = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = x + k * dx, yy = y + k * dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          s += src[yy * w + xx];
+          n++;
+        }
+        out[y * w + x] = s / n;
+      }
+      return out;
+    };
+    const b = blur(blur(a, 1, 0), 0, 1);
+    for (let i = 0; i < w * h; i++) {
+      const closed = b[i] > 0.42 ? 1 : 0;
+      d.data[i * 4 + 3] = Math.round(255 * Math.max(a[i], closed));
+    }
+    g.putImageData(d, 0, 0);
+    const out = new THREE.CanvasTexture(c);
+    out.flipY = t.flipY;
+    out.colorSpace = t.colorSpace;
+    out.wrapS = t.wrapS;
+    out.wrapT = t.wrapT;
+    return out;
+  } catch {
+    return t;
+  }
+}
+
+/** Mean linear luminance of a texture's opaque texels (hair cards), read once from a 32 px copy. */
+function meanLum(t: THREE.Texture | null | undefined): number {
+  const img = t?.image as CanvasImageSource | undefined;
+  if (!img) return 0.02;
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data;
+    let sum = 0, w = 0;
+    const lin = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255;
+      if (a < 0.4) continue;
+      sum += (0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2])) * a;
+      w += a;
+    }
+    return w ? Math.max(sum / w, 0.004) : 0.02;
+  } catch {
+    return 0.02;
+  }
+}
+
+export type CrowdTier = 'low' | 'medium' | 'high';
+
+/** Where a person will be and who they are with, for the picker (crowdCatalog.ts). */
+export interface RbMakeOpts {
+  at?: { x: number; z: number };
+  /** a child (walking beside a parent) */
+  child?: boolean;
+  /** same ethnicity as this (a child beside a parent) */
+  eth?: Ethnicity;
+  /** a named local: keep to the look's archetype (an "uncle" stays an older Chinese man) */
+  keepArchetype?: boolean;
+  /** this body (debug sheets) */
+  force?: string;
+  /** work clothes (apron, cap, headscarf, uniform shirt) for hawkers and shop staff */
+  attire?: RbAttire;
+}
+
+const ARCH_FILTER: Record<Archetype, Pick<PickWant, 'eth' | 'age'>> = {
+  uncle: { eth: ['chinese'], age: ['elder'] }, auntie: { eth: ['chinese'], age: ['elder'] },
+  office: { eth: ['chinese'], age: ['adult', 'young'] }, officeF: { eth: ['chinese'], age: ['adult', 'young'] },
+  student: { eth: ['chinese'], age: ['young'] }, studentF: { eth: ['chinese'], age: ['young'] },
+  youngM: { eth: ['chinese'], age: ['young', 'adult'] }, youngF: { eth: ['chinese'], age: ['young', 'adult'] },
+  malayM: { eth: ['malay'] }, malayF: { eth: ['malay'] }, indianM: { eth: ['indian'] }, indianF: { eth: ['indian'] },
+  tourist: { eth: ['white', 'black', 'eurasian'] }, touristF: { eth: ['white', 'black', 'eurasian'] },
+};
+
+/** The archetype a picked body reads as (props, walking pace, the inspect layer). */
+function archetypeOf(b: PoolBody): Archetype {
+  const f = b.sex === 'f';
+  if (b.eth === 'malay') return f ? 'malayF' : 'malayM';
+  if (b.eth === 'indian') return f ? 'indianF' : 'indianM';
+  if (b.eth === 'white' || b.eth === 'black') return f ? 'touristF' : 'tourist';
+  if (b.age === 'elder') return f ? 'auntie' : 'uncle';
+  if (b.roles.includes('office')) return f ? 'officeF' : 'office';
+  return f ? 'youngF' : 'youngM';
+}
+
+/** The graphics tier for the crowd: ?tier= (or ?gfx=) first, else the engine's. */
+export function crowdTier(engineTier?: string): CrowdTier {
+  const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+  const t = q.get('tier') ?? q.get('gfx') ?? engineTier;
+  return t === 'low' || t === 'high' ? t : 'medium';
+}
+
+export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opts: { tier?: string } = {}) {
+  // Only this tier's share of the pool is downloaded (crowdCatalog.ts RESIDENT_CAP): the bodies the engine names
+  // (player, police, hawkers, 红乐) and a spread over the crowd mix.
+  const tier = crowdTier(opts.tier);
+  const wanted = chooseResident(RESIDENT_CAP[tier]);
+  const texLoader = new THREE.TextureLoader();
+  const loadMask = (url: string) =>
+    texLoader.loadAsync(url).then((t) => {
+      t.flipY = false;
+      t.colorSpace = THREE.NoColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    });
+  const [anims, ...loaded] = await Promise.all([
     Promise.all([loadGltf('/models/rb/rb_m_anims.glb'), loadGltf('/models/rb/rb_f_anims.glb')]),
-    ...RB_FILES.map((n) => loadGltf(`/models/rb/${n}.glb`)),
+    ...wanted.map((b) =>
+      Promise.all([loadGltf(b.url), b.maskUrl ? loadMask(b.maskUrl).catch(() => null) : Promise.resolve(null)]).catch((e) => {
+        console.warn('rocketbox body', b.name, e);
+        return null;
+      }),
+    ),
   ]);
   const clipSet = (g: any): RbClips => {
     const get = (n: string) => g.animations.find((a: THREE.AnimationClip) => a.name === n) as THREE.AnimationClip;
@@ -1323,60 +1264,156 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
   };
   const M = clipSet(anims[0]);
   const F = clipSet(anims[1]);
-  const scenes = new Map<RbName, { scene: THREE.Object3D; height: number; hip: number }>();
+  // hip height of the clips' own skeleton (centimetres): a body whose hips sit much lower (children) gets clips
+  // with the root's height scaled to match, or it would float
+  const animHip = (g: any) => (g.scene.getObjectByName('Bip01') as THREE.Object3D | undefined)?.position.y ?? 0;
+  const hipM = animHip(anims[0]), hipF = animHip(anims[1]);
+  const scaledClips = (set: RbClips, k: number): RbClips => {
+    const one = (c: THREE.AnimationClip) => {
+      const cc = c.clone();
+      for (const t of cc.tracks) if (t.name === 'Bip01.position') for (let i = 1; i < t.values.length; i += 3) t.values[i] *= k;
+      return cc;
+    };
+    const idle = one(set.idle), talk = one(set.talk);
+    return { idle, walk: one(set.walk), jog: one(set.jog), talk, cook: talk, phone: one(set.phone) };
+  };
+  interface Loaded { scene: THREE.Object3D; height: number; hip: number; body: PoolBody; mask: THREE.Texture | null; hairLum: number; clips: RbClips | null; crowd: RbCrowdEntry | null }
+  const scenes = new Map<string, Loaded>();
   const hd = new RbHd();
-  RB_FILES.forEach((n, i) => {
-    const sc = avatars[i].scene as THREE.Object3D;
+  wanted.forEach((b, i) => {
+    const got = loaded[i];
+    if (!got) return;
+    const sc = got[0].scene as THREE.Object3D;
+    let hairLum = 0.02;
     sc.traverse((o: any) => {
       if (!o.isMesh) return;
       const m = o.material as THREE.MeshStandardMaterial;
       // Skin and cloth both read better slightly matte under the tropical sun.
       if (m.name === 'rb_head') m.roughness = 0.62;
       if (m.name === 'rb_body') m.roughness = 0.82;
+      if (m.name === 'rb_hair' && (b.crowd?.headSlot ?? RB_LEGACY_MASK.get(b.name)?.headSlot) === 'scarf' && m.map) m.map = solidLace(m.map);
       if (m.name === 'rb_hair') {
         m.roughness = 0.55;
-        if (RB_DARK_HAIR.has(n)) m.color.setRGB(0.16, 0.12, 0.1);
+        if (RB_DARK_HAIR.has(b.name as RbName)) m.color.setRGB(0.16, 0.12, 0.1);
+        hairLum = meanLum(m.map) * (RB_DARK_HAIR.has(b.name as RbName) ? 0.025 : 1);
       }
     });
-    hd.registerBody(n, sc);
+    hd.registerBody(b.name, sc, b.crowd?.hd);
     sc.updateMatrixWorld(true);
     // Bind-pose height (head top bone) and hip height, in metres.
     const p = new THREE.Vector3();
     const top = sc.getObjectByName('HeadTop_End');
     const hip = sc.getObjectByName('Bip01');
     const height = top ? top.getWorldPosition(p).y + 0.02 : 1.8;
-    scenes.set(n, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9 });
+    const k = hip ? hip.position.y / (b.sex === 'f' ? hipF : hipM) : 1;
+    const clips = hip && Math.abs(k - 1) > 0.06 ? scaledClips(b.sex === 'f' ? F : M, k) : null;
+    scenes.set(b.name, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9, body: b, mask: got[1], hairLum, clips, crowd: b.crowd ?? RB_LEGACY_MASK.get(b.name) ?? null });
   });
+  const residentStreet = [...scenes.values()].map((s) => s.body).filter((b) => b.street);
+  const picker = new CrowdPicker(residentStreet);
+  const anyOf = (female: boolean) => residentStreet.find((b) => b.sex === (female ? 'f' : 'm') && b.age !== 'child')?.name ?? 'Male_Adult_16_MaleAdult10';
   return {
-    make(female: boolean, v: number, look: Look | null, role: LookRole) {
-      let name: RbName;
+    tier,
+    picker,
+    /** names of the bodies loaded this session */
+    resident: [...scenes.keys()],
+    /** `mo.attire`: work clothes for staff and hawkers (rbAttire.ts); a headscarf or uniform shirt picks the body,
+     *  otherwise hawkers and staff come from the shared crowd pool like everyone else. */
+    make(female: boolean, v: number, look: Look | null, role: LookRole, mo: RbMakeOpts = {}) {
+      let name: string;
+      let picked: PoolBody | null = null;
+      const attire = mo.attire;
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
       if (!look) name = 'Male_Adult_16_MaleAdult10';
       else if (look.special === 'hongle') name = 'Female_Adult_11_Hongle';
       else if (role === 'police') name = policeBody(female, v, look);
-      else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
-      else {
-        const opts = RB_BY_TYPE[look.archetype];
-        name = opts[v % opts.length];
+      else if (role === 'cook' && attire?.headscarf && female) name = 'Female_Adult_06';
+      else if (role === 'cook' && attire?.shirt) name = female ? RB_UNIFORM_F[v % RB_UNIFORM_F.length] : RB_UNIFORM_M[v % RB_UNIFORM_M.length];
+      else if (role === 'cook' && !(picked =
+        picker.pick({ female, role: 'cook', at: mo.at }, rng(v * 5113 + (female ? 17 : 5)))
+        // (the low and medium tiers may hold few older locals in everyday clothes: any local adult then)
+        ?? picker.pick({ female, role: 'npc', eth: ['chinese', 'malay', 'indian', 'eurasian'], age: ['adult', 'elder', 'young'], at: mo.at }, rng(v * 5113 + 3))))
+        name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
+      else if (role === 'cook' && picked) {
+        // hawkers come from the same pool as everyone else, so no two stalls share a cook
+        name = picked.name;
+        look.body = picked.name;
+      } else {
+        // Everyone else (walkers, queues, diners, drivers, locals): the anti-repeat picker over the resident pool.
+        const r0 = rng(v * 7349 + (female ? 31 : 0) + 11);
+        const want: PickWant = { female, role: mo.keepArchetype ? 'npc' : role === 'diner' ? 'diner' : 'ped', child: mo.child, at: mo.at };
+        if (mo.keepArchetype) Object.assign(want, ARCH_FILTER[look.archetype]);
+        if (mo.eth) want.eth = [mo.eth];
+        picked = mo.force ? scenes.get(mo.force)?.body ?? null
+          : picker.pick(want, r0) ?? (mo.keepArchetype ? picker.pick({ ...want, eth: undefined, age: undefined }, r0) : null);
+        if (picked) {
+          name = picked.name;
+          female = picked.sex === 'f'; // (forced bodies) clips and heights follow the body
+          look.archetype = archetypeOf(picked);
+          look.body = picked.name;
+          look.child = picked.age === 'child';
+          if (look.hairStyle === 'long' && !RB_LONG_HAIR.has(name as RbName)) look.hairStyle = 'orig';
+        } else {
+          const opts = RB_BY_TYPE[look.archetype];
+          name = opts[v % opts.length];
+        }
       }
+      if (!scenes.has(name)) name = anyOf(female);
       const src = scenes.get(name)!;
       const model = cloneSkinned(src.scene);
-      // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m.
+      // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m; children 1.08-1.38 m.
       const r = rng(v * 977 + (female ? 7 : 3));
-      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
+      const child = src.body.age === 'child';
+      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : child ? 1.08 + r() * 0.3 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
       const f = target / src.height;
       const inner = model.getObjectByName('rb_scale');
       if (inner) inner.scale.multiplyScalar(f);
       if (look) {
         look.height = 1;
-        look.build = 0.96 + r() * 0.1;
+        look.build = 0.96 + r() * 0.08; // +-4%
       }
       const cop = role === 'police' && look ? look : null;
-      const tee = RB_TEE.has(name) ? (!look ? PLAYER_TEE : TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)]) : null;
+      const tee = RB_TEE.has(name as RbName) ? (!look ? PLAYER_TEE : (attire?.shirt ?? TEE_COLOURS[Math.floor(r() * TEE_COLOURS.length)])) : null;
       const jeans = name === 'Male_Adult_16_MaleAdult10' ? (!look ? PLAYER_JEANS : JEANS_COLOURS[Math.floor(r() * JEANS_COLOURS.length)]) : null;
       const hongle = look?.special === 'hongle';
+      // The wider crowd's own colours: top, bottom, hair or headscarf (masks from tools/rocketbox-crowd.py).
+      const cw = look && (picked || role === 'diner' || role === 'ped') ? src.crowd : null;
+      let slots: { top: Slot; bottom: Slot | null; head: Slot | null; hair: Slot | null } | null = null;
+      let extra: 'delivery' | 'school' | null = null;
+      if (cw && look && src.body.street) {
+        const pk = (a: string[] | undefined, k: number, keep = 0) => {
+          if (!a) return null;
+          const i = Math.floor(r() * (a.length + keep) + k * 5) % (a.length + keep);
+          return i < a.length ? a[i] : null; // `keep` extra chances of the garment's own colour
+        };
+        const eth = src.body.eth;
+        const roll = r();
+        if (src.body.roles.includes('student') && src.body.age !== 'elder' && roll < 0.3 && (role === 'ped' || role === 'diner')) extra = 'school';
+        else if (!female && cw.top && /tee|polo|hoodie/.test(cw.top) && src.body.age !== 'child' && roll > 0.9 && role === 'ped') extra = 'delivery';
+        const hc = cw.headSlot === 'hair' ? hairColour(r, eth, src.body.age) : cw.headSlot === 'scarf' ? pk(PALETTE.scarf, 0) : null;
+        const base = Math.floor(r() * 997);
+        const variant = picker.variant(src.body, mo.at, (k) => {
+          const top = extra === 'school' ? SCHOOL_TOP : extra === 'delivery' ? DELIVERY_TOP[(base + k) % 3] : pk(cw.top ? PALETTE[cw.top] : undefined, k + base, 2);
+          const bottom = extra === 'school' ? SCHOOL_BOTTOM[(base + k) % SCHOOL_BOTTOM.length] : pk(cw.bottom ? PALETTE[cw.bottom] : undefined, k * 3 + base, 2);
+          return `${top ?? '-'}|${bottom ?? '-'}|${hc ?? '-'}`;
+        });
+        const [top, bottom] = variant.split('|').map((x) => (x === '-' ? null : new THREE.Color(x)));
+        const hcol = hc ? new THREE.Color(hc) : null;
+        slots = {
+          top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0] },
+          bottom: { colour: cw.bottom ? bottom : null, lum: cw.bottomLum, channel: [0, 1, 0] },
+          head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1] } : null,
+          // alpha cards: hair and lashes, or the headscarf's lace fringe (Female_Adult_06); Female_Adult_10's cards are
+          // only her lashes
+          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] } : null,
+        };
+        picker.record(src.body, variant, mo.at);
+      } else if (picked) picker.record(picked, `${tee ?? ''}|${jeans ?? ''}`, mo.at);
       const recolour = (m: any) =>
         hongle && (m?.name === 'rb_body' || m?.name === 'rb_head') ? silkMaterial(m) // the head mesh carries her collar
+        : slots && m?.name === 'rb_body' ? (slots.top.colour || slots.bottom?.colour ? crowdMaterial(m, src.mask, slots.top, slots.bottom) : m)
+        : slots && m?.name === 'rb_head' ? (slots.head ? crowdMaterial(m, src.mask, slots.head, null) : m)
+        : slots && m?.name === 'rb_hair' ? (slots.hair ? crowdMaterial(m, null, slots.hair, null) : m)
         : m?.name !== 'rb_body' ? m
         : cop ? uniformMaterial(m, female ? 'f08' : 'm11', cop.top, cop.bottom)
         : !tee ? m : jeans ? teeJeansMaterial(m, tee, jeans) : teeMaterial(m, tee);
@@ -1388,8 +1425,20 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
       if (hongle) dressRocketboxHead(model, look!);
+      // Glasses now and then on the street crowd (more of the elders); never children or 红乐's look-alikes.
+      else if (look && picked && !child) {
+        const gp = src.body.age === 'elder' ? 0.42 : src.body.age === 'young' ? 0.16 : 0.24;
+        if (r() < gp) attachRectGlasses(model, pick(r, ['#ffffff', '#3a3a3a', '#ffffff', '#8c8c8c', '#5a4030']));
+      }
+      // work clothes after the glasses: the cap is fitted to the head and hair as they are now
+      if (attire && (attire.apron || attire.cap)) dressRbAttire(model, name, attire, female);
+      if (attire) model.userData.zbStaff = true;
+      if (extra === 'delivery' || (picked && !child && !attire && (src.body.roles.includes('student') || src.body.roles.includes('tourist')) && r() < 0.35 && role === 'ped')) {
+        attachBackpack(model, extra === 'delivery' ? 'box' : 'pack', extra === 'delivery' ? '#202326' : pick(r, ['#1f2937', '#334155', '#3f3f46', '#14532d', '#7c2d12', '#1e3a8a', '#6b7280']));
+      }
+      if (extra === 'school' && look) look.archetype = female ? 'studentF' : 'student';
       // Long hair replaces the body's own (short, bun or ponytail) hair mesh.
-      if (look?.hairStyle === 'long' && female && RB_LONG_HAIR.has(name)) {
+      if (look?.hairStyle === 'long' && female && RB_LONG_HAIR.has(name as RbName)) {
         model.traverse((o: any) => {
           if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair') o.visible = false;
         });
@@ -1403,12 +1452,79 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         model.userData.longHair = true;
       }
       model.userData.rocketbox = name;
+      if (child) model.userData.child = true;
       hd.track(model);
-      return { model, clips: female ? F : M, hip: src.hip * f };
+      return { model, clips: src.clips ?? (female ? F : M), hip: src.hip * f, child };
     },
     /** Close-up 2048 px maps for the bodies nearest the camera (peopleHd.ts); call update() every frame. */
     hd,
   };
+}
+
+/**
+ * A backpack (students, tourists) or a food-delivery rider's insulated box, fitted in the rest pose to the
+ * upper spine: a holder bone-child aligned with the model's own axes (+z forward), so the bag sits on the back
+ * whatever the Biped bone axes are, and follows the spine as they walk.
+ */
+function attachBackpack(model: THREE.Object3D, kind: 'pack' | 'box', colour: string) {
+  model.updateMatrixWorld(true);
+  const spine = model.getObjectByName('Spine2') ?? model.getObjectByName('Spine1');
+  const neck = model.getObjectByName('Neck');
+  if (!spine || !neck) return;
+  const q = new THREE.Quaternion();
+  model.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+  const sp = spine.getWorldPosition(new THREE.Vector3());
+  const np = neck.getWorldPosition(new THREE.Vector3());
+  const want = new THREE.Matrix4().compose(sp, q, new THREE.Vector3(1, 1, 1));
+  const holder = new THREE.Object3D();
+  holder.name = kind === 'box' ? 'deliveryBox' : 'backpack';
+  holder.matrixAutoUpdate = false;
+  holder.matrix.copy(new THREE.Matrix4().copy(spine.matrixWorld).invert().multiply(want));
+  spine.add(holder);
+  // torso depth from the rest pose: the back is about 11-13 cm behind the spine bones
+  const up = Math.max(0.05, np.y - sp.y); // spine to neck, metres
+  const g = geo();
+  if (kind === 'pack') {
+    const m = new THREE.Mesh(g.backpack, clothMat(colour, 0.8));
+    m.position.set(0, up * 0.15 - 0.05, 0.1);
+    m.scale.setScalar(0.92);
+    m.castShadow = true;
+    holder.add(m);
+  } else {
+    const box = new THREE.Mesh(deliveryBoxGeo(), cached('delivery-box', () => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 })));
+    box.position.set(0, up * 0.5 - 0.1, -0.31);
+    box.castShadow = true;
+    holder.add(box);
+  }
+}
+
+let DELIVERY_BOX: THREE.BufferGeometry | null = null;
+/** An insulated food-delivery box: 40 x 40 x 30 cm, rounded edges, two shoulder straps. */
+function deliveryBoxGeo() {
+  if (DELIVERY_BOX) return DELIVERY_BOX;
+  const s = new THREE.Shape();
+  const w = 0.2, h = 0.2, r = 0.035;
+  s.moveTo(-w + r, -h);
+  s.lineTo(w - r, -h);
+  s.quadraticCurveTo(w, -h, w, -h + r);
+  s.lineTo(w, h - r);
+  s.quadraticCurveTo(w, h, w - r, h);
+  s.lineTo(-w + r, h);
+  s.quadraticCurveTo(-w, h, -w, h - r);
+  s.lineTo(-w, -h + r);
+  s.quadraticCurveTo(-w, -h, -w + r, -h);
+  const box = new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2, curveSegments: 4 });
+  box.translate(0, 0, -0.13);
+  const strap = (x: number) => {
+    const t = new THREE.TorusGeometry(0.13, 0.012, 4, 16, Math.PI * 0.95);
+    t.rotateY(Math.PI / 2);
+    t.scale(1, 1.3, 0.9);
+    t.translate(x, 0.02, 0.2);
+    return t.toNonIndexed();
+  };
+  DELIVERY_BOX = mergeGeometries([box.toNonIndexed(), strap(-0.09), strap(0.09)])!;
+  DELIVERY_BOX.computeVertexNormals();
+  return DELIVERY_BOX;
 }
 
 const cloneSkinned = (o: THREE.Object3D) => SkeletonUtils.clone(o) as THREE.Object3D;

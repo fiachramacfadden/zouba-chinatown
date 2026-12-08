@@ -53,7 +53,9 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
+import { bakePeopleSprites } from './peopleSprites';
+import { RB_POOL } from './crowdCatalog';
+import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -193,6 +195,8 @@ interface PersonEntity {
   animAcc?: number;
   /** Knocked over / staggering (owned by ChaosSystem; ragdoll in body/ragdoll.ts). */
   knock?: ChaosPerson['knock'];
+  /** A child: a car never knocks them down (it stops; they startle). */
+  child?: boolean;
 }
 
 // People LOD (metres from the camera)
@@ -406,20 +410,6 @@ export interface GameEngineCallbacks {
   onNearPersonChange?: (name: string | null) => void;
 }
 
-function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip {
-  const cloned = clip.clone();
-  for (const track of cloned.tracks) {
-    if (track.name.endsWith('Hips.position')) {
-      const vals = track.values;
-      for (let i = 0; i < vals.length; i += 3) {
-        vals[i] = 0;
-        vals[i + 2] = 0;
-      }
-    }
-  }
-  return cloned;
-}
-
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -457,7 +447,7 @@ export class GameEngine {
   private tileRaycaster = new THREE.Raycaster();
   private cooks: THREE.Object3D[] = [];
   private life!: PeopleLife;
-  private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } }[] = [];
+  private seatedDiners: { root: THREE.Object3D; heading: number; bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone }; thighDir?: THREE.Vector3; shinDir?: THREE.Vector3 }[] = [];
 
   private dracoLoader: DRACOLoader;
   private dracoRecycle = 0;
@@ -499,7 +489,7 @@ export class GameEngine {
   private transitBuses: TransitBus[] = [];
   private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
-  /** A rig police officers can wear has loaded: Rocketbox, or the Ready Player Me fallback (see loadHumanAndVehicleAssets). */
+  /** The Rocketbox avatars police officers wear have loaded (see loadHumanAndVehicleAssets). */
   private policeRigReady = false;
   private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
@@ -532,6 +522,9 @@ export class GameEngine {
   private lastBlockedNotice = 0;
   private metNpcIds = new Set<string>();
   private lastPedHit = 0;
+  /** Since when (ms) a pedestrian has been holding the car up, and the last frame they did. */
+  private pedHoldSince = 0;
+  private pedHoldLast = -1e9;
   /** Knockdowns, wanted stars and police pursuits. */
   private chaos!: ChaosSystem;
   /** People on foot: avoidance, traffic braking corridors, car hit tests (body/crowd.ts). */
@@ -1374,148 +1367,32 @@ export class GameEngine {
     const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
     carPromise.catch(() => {});
     // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
-    // ?rpm brings back the old Ready Player Me crowd for comparison.
-    const rbPromise = new URLSearchParams(location.search).has('rpm')
-      ? Promise.resolve(null)
-      : loadRocketbox(loadGltf).catch((e) => {
-          console.warn('Rocketbox avatars unavailable', e);
-          return null;
-        });
-
-    // The Ready Player Me rig and its clips (~1.6 MB) only dress police officers once the Rocketbox
-    // crowd is in, so they download after the title is up; they are on the critical path only
-    // when the Rocketbox avatars fail (or with ?rpm).
-    const RIGS = ['casual_male', 'anims/m_idle', 'anims/m_walk', 'anims/m_jog', 'anims/m_talk', 'anims/m_cook', 'anims/f_idle', 'anims/f_walk', 'anims/f_jog', 'anims/f_talk'];
-    let rigsPromise: Promise<any[]> | null = null;
-    const loadRigs = () => (rigsPromise ??= Promise.all(RIGS.map((n) => loadGltf(`/models/${n}.glb`))));
+    const rbPromise = loadRocketbox(loadGltf, { tier: this.quality?.tier }).catch((e) => {
+      console.warn('Rocketbox avatars unavailable', e);
+      return null;
+    });
     Promise.allSettled([carPromise, carLodPromise, rbPromise]).then(() => this.modelsDownloaded());
 
     try {
-      // The other Ready Player Me rigs only serve police officers and the no-Rocketbox fallback:
-      // they load after the first frames instead of on the critical path (~1 MB).
-      const rpmExtra = { maleB: null as any, female: null as any };
-      const loadRpmExtra = () =>
-        Promise.all([loadGltf('/models/casual_male_2.glb'), loadGltf('/models/casual_female.glb')]).then(([b, f]) => {
-          rpmExtra.maleB = b;
-          rpmExtra.female = f;
-        });
-      let maleA: any = null;
-      let M: any = null;
-      let F: any = null;
-      const useRigs = (all: any[]) => {
-        const [mA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] = all;
-        const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
-        M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
-        F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
-        maleA = mA;
-        this.policeRigReady = true;
-      };
       // The city builds in steps now: people and traffic spawn on its paths, so wait for all of it.
       await this.city.readyPromise.catch(() => {});
 
-      // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
-      // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
+      // Everyone in the game, shop staff and hawkers included, is a Microsoft Rocketbox avatar (MIT),
+      // converted with Mixamo-style bone names (peopleLook.ts RB_AVATARS).
       const rb = await rbPromise;
+      if (!rb) throw new Error('Rocketbox avatars did not load');
       this.dbgLoadGltf = loadGltf;
       this.dbgRb = rb;
-      this.rbHd = rb?.hd ?? null;
+      this.rbHd = rb.hd;
       if (this.rbHd) this.rbHd.max = TIER_SETTINGS[this.quality.tier].hdPeople;
-      if (rb) {
-        this.policeRigReady = true;
-        // Once the start view's tiles are in (the title is up), or 30 s on at the latest.
-        const later = () => loadRigs().then(useRigs).then(() => loadRpmExtra()).catch(() => {});
-        const t0 = performance.now();
-        const poll = setInterval(() => {
-          if (!this.loadMarks.tiles && performance.now() - t0 < 30000) return;
-          clearInterval(poll);
-          later();
-        }, 500);
-      } else {
-        useRigs(await loadRigs());
-        await loadRpmExtra().catch(() => {});
-      }
+      this.policeRigReady = true;
 
-      // Linear multipliers on the avatar skin texture (>1 lightens). Weighted to Chinatown's mostly Chinese
-      // crowd, with Malay and Indian Singaporeans too.
-      const SKIN: [number, number, number][] = [
-        [1.75, 1.55, 1.38], [1.65, 1.48, 1.3], [1.85, 1.62, 1.42], [1.55, 1.4, 1.22],
-        [1.7, 1.5, 1.32], [1.25, 1.12, 1.0], [1.0, 1.0, 1.0], [1.6, 1.45, 1.28],
-      ];
-      const HAIR = ['#1a1410', '#2a1d15', '#3b2a1e', '#120e0c'];
-      const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
-      const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
-
-      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look) => {
+      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look, mo?: RbMakeOpts) => {
         const v = Math.abs(Math.floor(variant));
-        // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
-        // only appears as a backpacker. Story characters bring their own fixed design.
+        // Everyone but the player gets a Singapore look (peopleLook.ts). Story characters bring their own design.
         const look = forced ?? (isFemale || v !== 0 ? pickLook(isFemale, v, role) : null);
-        if (rb) {
-          const r = rb.make(isFemale, v, look, role);
-          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
-        }
-        const src = (isFemale ? rpmExtra.female : look?.archetype === 'tourist' && v % 2 === 0 ? rpmExtra.maleB : maleA) ?? maleA;
-        const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
-        if (look) dressHuman(model, look);
-        model.traverse((obj: any) => {
-          if (!obj.isMesh) return;
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          obj.frustumCulled = false;
-          const mat = obj.material as THREE.MeshStandardMaterial;
-          if (!mat || look) return;
-          const n = mat.name || '';
-          if (n === 'Wolf3D_Outfit_Top') {
-            const m2 = mat.clone();
-            m2.map = null; // removes the "READY PLAYER ME" logo; normal map keeps the folds
-            m2.color.set(TOPS[(v * 5 + 1) % TOPS.length]);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Outfit_Bottom') {
-            const m2 = mat.clone();
-            m2.map = null;
-            m2.color.set(BOTTOMS[(v * 3) % BOTTOMS.length]);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Skin' || n === 'Wolf3D_Body') {
-            const m2 = mat.clone();
-            const sk = SKIN[(v * 7 + 2) % SKIN.length];
-            m2.color.setRGB(sk[0], sk[1], sk[2], THREE.LinearSRGBColorSpace);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Hair') {
-            const m2 = mat.clone();
-            m2.color.set(HAIR[v % HAIR.length]);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Avatar') {
-            // Single-atlas avatar (green tracksuit + beanie): recolour the trousers/top atlas tiles per person
-            // and turn the woolly beanie (odd in 32 degree heat) into dark hair.
-            const m2 = mat.clone();
-            const top = new THREE.Color(TOPS[(v * 5 + 3) % TOPS.length]);
-            const bot = new THREE.Color(BOTTOMS[(v * 3 + 1) % BOTTOMS.length]);
-            m2.onBeforeCompile = (sh) => {
-              sh.uniforms.uZbTop = { value: top };
-              sh.uniforms.uZbBot = { value: bot };
-              sh.fragmentShader = sh.fragmentShader
-                .replace('#include <common>', '#include <common>\nuniform vec3 uZbTop;\nuniform vec3 uZbBot;')
-                .replace(
-                  '#include <map_fragment>',
-                  `#include <map_fragment>
-#ifdef USE_MAP
-{
-  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  if (vMapUv.y < 0.25 && vMapUv.x > 0.5) {
-    diffuseColor.rgb = (vMapUv.x > 0.75 ? uZbTop : uZbBot) * clamp(lum / 0.17, 0.2, 1.25);
-  } else if (vMapUv.y > 0.5 && vMapUv.y < 0.75 && vMapUv.x < 0.5 && diffuseColor.b > diffuseColor.r) {
-    diffuseColor.rgb = vec3(0.012, 0.01, 0.009) * clamp(lum / 0.03, 0.6, 1.8);
-  }
-}
-#endif`
-                );
-            };
-            m2.customProgramCacheKey = () => 'zb-avatar-recolour';
-            obj.material = m2;
-          }
-        });
-        const mixer = new THREE.AnimationMixer(model);
-        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false, hip: 0 };
+        const r = rb.make(isFemale, v, look, role, mo);
+        return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip, child: r.child };
       };
 
       // Player Character
@@ -1566,6 +1443,7 @@ export class GameEngine {
           shakeStart: 0,
           shakeUntil: 0,
           ...findArmBones(h.model),
+          child: h.child,
           ...extra,
         };
         const lodMeshes: THREE.Mesh[] = [];
@@ -1633,7 +1511,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined, { keepArchetype: true, at: { x: inst.position.x, z: inst.position.z } });
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
@@ -1643,8 +1521,7 @@ export class GameEngine {
       interiors.pushPeople(this.city);
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
-        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook');
-        if (!h.rocketbox) this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
+        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook', undefined, { at: { x: ck.x, z: ck.z }, attire: (ck as { attire?: Attire }).attire });
         const clip = ck.female ? h.clips.talk : h.clips.cook;
         const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
         this.cooks.push(m);
@@ -1653,8 +1530,10 @@ export class GameEngine {
 
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
-        const h = makeHuman(st.female, st.outfit + i, (st as { attire?: Attire }).attire ? 'cook' : 'ped');
-        if (!h.rocketbox) this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
+        const at = (st as { attire?: Attire }).attire;
+        const dressed = Boolean(at && (at.apron || at.cap || at.headscarf || at.shirt));
+        // stall and shop workers (an attire entry, even an empty one) keep their hands free of phones and bags
+        const h = makeHuman(st.female, st.outfit + i, dressed ? 'cook' : 'ped', undefined, { at: { x: st.x, z: st.z }, attire: at });
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
         addPerson(h, m, clip, 'standing', st.female);
@@ -1662,8 +1541,8 @@ export class GameEngine {
 
       // Seated diners at the hawker tables
       this.city.hawkerDiners.forEach((dn, i) => {
-        const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner');
-        const root = place(h, h.clips.idle, dn.x, (h.rocketbox ? dn.y + 0.45 - h.hip : dn.y - 0.48), dn.z, dn.heading, false);
+        const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner', undefined, { at: { x: dn.x, z: dn.z } });
+        const root = place(h, h.clips.idle, dn.x, dn.y + 0.45 - h.hip, dn.z, dn.heading, false);
         const bones: any = {};
         root.traverse((o: any) => {
           if (!o.isBone) return;
@@ -1672,7 +1551,8 @@ export class GameEngine {
           if (o.name === 'RightUpLeg') bones.thighR = o;
           if (o.name === 'RightLeg') bones.shinR = o;
         });
-        this.seatedDiners.push({ root, heading: dn.heading, bones });
+        const fit = h.rocketbox ? this.fitSeated(root, bones, dn.x, dn.y, dn.z, dn.heading) : null;
+        this.seatedDiners.push({ root, heading: dn.heading, bones, ...fit });
         addPerson(h, root, h.clips.idle, 'diner', dn.female);
       });
 
@@ -1690,25 +1570,29 @@ export class GameEngine {
           }
         }
         const y = this.city.getWalkableFloorY(pair.x, pair.z);
-        const a = makeHuman(false, pair.outfitA + pIdx);
+        const a = makeHuman(false, pair.outfitA + pIdx, 'ped', undefined, { at: { x: pair.x, z: pair.z } });
         addPerson(a, place(a, a.clips.talk, pair.x, y, pair.z, 0.6), a.clips.talk, 'chat', false);
-        const b = makeHuman(true, pair.outfitB + pIdx + 1);
+        const b = makeHuman(true, pair.outfitB + pIdx + 1, 'ped', undefined, { at: { x: pair.x, z: pair.z } });
         addPerson(b, place(b, b.clips.idle, pair.x + 0.65, y, pair.z + 0.85, -2.4), b.clips.idle, 'chat', true);
       });
 
       // Strolling Pedestrians along real sidewalk polylines, plus walkers (some in pairs) on Chinatown's
       // pedestrian malls and five-foot ways.
       // Ground speed of each walk clip (measured once on the first body that uses it).
-      const nativeWalk = new Map<THREE.AnimationClip, number>();
+      // (per body as well as per clip: legs differ, children's most of all)
+      const nativeWalk = new Map<string, number>();
       const walkSpeed = (h: ReturnType<typeof makeHuman>) => {
-        let v = nativeWalk.get(h.clips.walk);
+        const key = `${h.clips.walk.uuid}|${h.model.userData.rocketbox ?? ''}`;
+        let v = nativeWalk.get(key);
         if (v === undefined) {
           v = measureWalkSpeed(h.model, h.mixer, h.clips.walk);
-          nativeWalk.set(h.clips.walk, v);
+          nativeWalk.set(key, v);
         }
         return v;
       };
       const walkers: PolylineStrollerPath[] = [...this.city.strollerPaths];
+      // walkers beside the one before them (a friend, partner or child)
+      const companions = new Set<PolylineStrollerPath>();
       try {
         // the kerb-fitted carriageways when the city has them (kerbFit.ts), so walkers keep to the footpath
         const roads = getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads;
@@ -1726,16 +1610,28 @@ export class GameEngine {
             walkers.push({ ...w, ...base, female, outfit: seed });
             if (n % 5 === 1 || n % 5 === 3) {
               // A friend, partner or child alongside, same pace.
-              walkers.push({ ...companionPath(w, 0.72), ...base, female: !female || n % 4 === 1, outfit: seed + 3 });
+              const c: PolylineStrollerPath = { ...companionPath(w, 0.72), ...base, female: !female || n % 4 === 1, outfit: seed + 3 };
+              companions.add(c);
+              walkers.push(c);
             }
           }
         }
       } catch {
         // Offline OSM data: South Bridge Rd strollers only.
       }
+      let prevLook: Look | null = null;
       for (const sp of walkers) {
         const g = new THREE.Group();
-        const h = makeHuman(sp.female, sp.outfit + 2);
+        const smp0 = samplePolyline(sp.points, sp.cumLengths, sp.initialDist);
+        const at = { x: smp0.x, z: smp0.z };
+        // Families: about half the companions of tourists, Malay walkers and others with children in the pool
+        // are a child of theirs (the pool has no Chinese or Indian children).
+        const lead = companions.has(sp) && prevLook?.body ? RB_POOL.find((b) => b.name === prevLook!.body) : undefined;
+        const parentEth = lead && lead.age !== 'child' ? lead.eth : undefined;
+        const kid = !!parentEth && (sp.outfit % 7) < 4 && (parentEth === 'white' || parentEth === 'malay' || parentEth === 'black');
+        let h = makeHuman(sp.female, sp.outfit + 2, 'ped', undefined, kid ? { at, child: true, eth: parentEth } : { at });
+        if (kid && !h.child) h = makeHuman(sp.female, sp.outfit + 2, 'ped', undefined, { at });
+        prevLook = h.look;
         g.add(h.model);
         const native = walkSpeed(h);
         const walk = h.mixer.clipAction(h.clips.walk);
@@ -1746,10 +1642,10 @@ export class GameEngine {
           sp.speed *= a === 'uncle' || a === 'auntie' ? 0.8 : a === 'office' || a === 'officeF' ? 1.06 : a === 'tourist' || a === 'touristF' ? 0.88 : 1;
           walk.timeScale = sp.speed / (native * h.look.height);
         }
-        const sh = this.makeSoftShadow(0.95, 0.95, 0.46);
+        const sh = this.makeSoftShadow(h.child ? 0.65 : 0.95, h.child ? 0.65 : 0.95, 0.46);
         sh.position.y = 0.015;
         g.add(sh);
-        const smp = samplePolyline(sp.points, sp.cumLengths, sp.initialDist);
+        const smp = smp0;
         g.position.set(smp.x, 0.12, smp.z);
         g.rotation.y = sp.dir > 0 ? smp.heading : smp.heading + Math.PI;
         this.scene.add(g);
@@ -1761,6 +1657,8 @@ export class GameEngine {
       }
 
       this.makeHumanFn = makeHuman;
+      // People seen through the shop windows: Rocketbox cut-outs baked once into the interior atlases.
+      setTimeout(() => void bakePeopleSprites(this.renderer, makeHuman, (m) => rb.hd.untrack(m)).catch((e) => console.warn('people sprites', e)), 0);
       for (let i = 0; i < DRIVER_POOL; i++) this.driverPool.push(this.makeDriver());
     } catch (err) {
       console.error('Human load error:', err);
@@ -3258,81 +3156,6 @@ export class GameEngine {
     return { hingeZ: 0.55, len: 1.15 };
   }
 
-  // ---------------------------------------------------------------- hawker attire
-
-  private attireMats = new Map<string, THREE.MeshStandardMaterial>();
-  private attireGeo: Record<string, THREE.BufferGeometry> | null = null;
-
-  private attireMat(color: string) {
-    let m = this.attireMats.get(color);
-    if (!m) {
-      m = new THREE.MeshStandardMaterial({ color, roughness: 0.88, side: THREE.DoubleSide });
-      this.attireMats.set(color, m);
-    }
-    return m;
-  }
-
-  /**
-   * Stall workers' clothing from the Maxwell data: tudung (head covering over the hair, open at the face,
-   * draped over the shoulders), a cap, or an apron. Simple rigid pieces on the head/neck/hip bones,
-   * sharing geometry and one material per colour.
-   */
-  private applyAttire(model: THREE.Object3D, attire: Attire | undefined, female: boolean) {
-    if (!attire || (!attire.headscarf && !attire.cap && !attire.apron)) return;
-    if (!this.attireGeo) {
-      // Smooth fitted pieces: lathe profiles (radius, height) hugging the head/shoulders, curved apron panels.
-      const V = (pts: [number, number][]) => pts.map(([r, y]) => new THREE.Vector2(r, y));
-      const face = 1.75; // face opening (radians around the head, centred on +Z)
-      const crown = new THREE.LatheGeometry(
-        V([[0.001, 0.124], [0.045, 0.118], [0.082, 0.098], [0.108, 0.066], [0.119, 0.036]]), 22);
-      const sides = new THREE.LatheGeometry(
-        V([[0.119, 0.05], [0.123, 0.012], [0.12, -0.035], [0.108, -0.085], [0.09, -0.128]]), 22, face / 2, Math.PI * 2 - face);
-      const drape = new THREE.LatheGeometry(
-        V([[0.072, 0.13], [0.078, 0.07], [0.1, 0.03], [0.148, 0.0], [0.186, -0.03], [0.2, -0.075], [0.196, -0.115]]), 24);
-      drape.scale(1, 1, 0.8);
-      const capCrown = new THREE.SphereGeometry(0.124, 22, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-      capCrown.scale(1, 0.92, 1.06);
-      const brim = new THREE.CylinderGeometry(0.095, 0.095, 0.007, 16, 1, false, -Math.PI / 2, Math.PI);
-      brim.scale(0.86, 1, 1);
-      brim.rotateX(0.2);
-      brim.translate(0, 0.0, 0.085);
-      const skirt = new THREE.CylinderGeometry(0.158, 0.195, 0.62, 14, 1, true, -1.3, 2.6);
-      skirt.scale(1, 1, 0.78);
-      const bib = new THREE.CylinderGeometry(0.15, 0.158, 0.29, 10, 1, true, -0.8, 1.6);
-      bib.scale(1, 1, 0.8);
-      this.attireGeo = { crown, sides, drape, capCrown, brim, apron: skirt, bib };
-    }
-    const g = this.attireGeo;
-    const bones: Record<string, THREE.Object3D> = {};
-    model.traverse((o: any) => {
-      if (o.isBone) bones[o.name] = o;
-    });
-    const add = (bone: string, geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, rx = 0) => {
-      const b = bones[bone];
-      if (!b) return;
-      const m = new THREE.Mesh(geo, this.attireMat(color));
-      m.position.set(x, y, z);
-      m.rotation.x = rx;
-      m.castShadow = false;
-      b.add(m);
-    };
-    if (attire.headscarf) {
-      model.traverse((o: any) => {
-        if (o.isMesh && o.material?.name === 'Wolf3D_Hair') o.visible = false;
-      });
-      add('Head', g.crown, attire.headscarf, 0, 0.088, -0.006);
-      add('Head', g.sides, attire.headscarf, 0, 0.088, -0.006);
-      add('Neck', g.drape, attire.headscarf, 0, -0.03, 0.004);
-    } else if (attire.cap) {
-      add('Head', g.capCrown, attire.cap, 0, 0.112, -0.01);
-      add('Head', g.brim, attire.cap, 0, 0.122, 0.0);
-    }
-    if (attire.apron) {
-      add('Hips', g.apron, attire.apron, 0, -0.2, 0.012);
-      add('Spine2', g.bib, attire.apron, 0, -0.08, female ? 0.03 : 0.006);
-    }
-  }
-
   // ---------------------------------------------------------------- traffic drivers & carjacking
 
   private makeDriver(): CarDriver {
@@ -3619,8 +3442,7 @@ export class GameEngine {
         return this._civCars;
       },
       playerCar: () => this.activeVehicle?.vehicleState?.group ?? null,
-      // Officers are Rocketbox bodies in SPF uniform (or the Ready Player Me rig when Rocketbox failed,
-      // which loads after the title): none until one is in (chaos.ts asks again later).
+      // Officers are Rocketbox bodies in SPF uniform: none until the avatars are in (chaos.ts asks again later).
       makeHuman: (female, variant) => (this.policeRigReady ? this.makeHumanFn?.(female, variant, 'police') ?? null : null),
       audio: () => {
         try {
@@ -3793,16 +3615,18 @@ export class GameEngine {
   /** Dev: knock over the nearest pedestrian as if hit by a car at ~45 km/h. */
   public debugKnockdown() {
     let best: PersonEntity | null = null;
-    let bd = 60;
+    // the nearest walker; after a rampage the street close by may have emptied (everyone fled), so any
+    // distance will do, and the caller goes to them
+    let bd = Infinity;
     for (const p of this.people) {
-      if (p.knock || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing') continue;
+      if (p.knock || p.child || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing' || this.chaos.isDown(p as unknown as ChaosPerson)) continue;
       const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
       if (d < bd) {
         bd = d;
         best = p;
       }
     }
-    if (!best) return { error: 'nobody within 60 m' };
+    if (!best) return { error: 'nobody about' };
     const h = Math.atan2(best.obj.position.x - this.playerPos.x, best.obj.position.z - this.playerPos.z);
     const cx = best.obj.position.x - Math.sin(h) * 2.4;
     const cz = best.obj.position.z - Math.cos(h) * 2.4;
@@ -3869,6 +3693,10 @@ export class GameEngine {
   }
 
   public setInputPaused(paused: boolean) {
+    // Held keys are dropped only when a card actually opens or closes. The UI re-asserts the current state
+    // whenever its mission / lesson / order bookkeeping ticks over; clearing then silently let go of a held
+    // W mid-drive (the car stopped dead and, until the key was pressed again, seemed stuck).
+    if (paused === this.inputPaused) return;
     this.inputPaused = paused;
     this.keys.clear();
   }
@@ -5620,7 +5448,27 @@ export class GameEngine {
     if (imp.j <= 0) return;
     // The contact point sits inside the other body; step a little further in to be sure.
     const px = imp.x - imp.nx * 0.15, pz = imp.z - imp.nz * 0.15;
-    const jx = -imp.j * imp.nx, jz = -imp.j * imp.nz;
+    let jx = -imp.j * imp.nx, jz = -imp.j * imp.nz;
+    // Leaning on a car with the engine (a slow push, not a crash): it is shoved along at a crawl, as in
+    // GTA, so a car boxed in by queuing traffic can always shunt its way out. The crash impulse alone is
+    // tiny at walking pace and the other car's brakes and lane-keeping would soak it straight up.
+    const car = this._drive?.car;
+    if (car && imp.strength < 2.5 && car.s.throttleOut > 0.2) {
+      const dir = car.s.gear === -1 ? -1 : 1;
+      const fx = Math.sin(car.s.h) * dir, fz = Math.cos(car.s.h) * dir;
+      if (-(fx * imp.nx + fz * imp.nz) > 0.35) {
+        const m2 = Number.isFinite(imp.m2) ? imp.m2 : OTHER_MASS[2];
+        const want = 1.1 * Math.min(1, 2200 / m2);
+        const g = this.crashBodyAt(px, pz, 0.35)?.g;
+        const kv = g ? this.knock.velocity(g) : null;
+        const have = kv ? -(kv.vx * imp.nx + kv.vz * imp.nz) : 0;
+        if (have < want) {
+          const jp = m2 * (want - have) * 0.5;
+          jx -= jp * imp.nx;
+          jz -= jp * imp.nz;
+        }
+      }
+    }
     const inBox = (g: THREE.Object3D, hw: number, hl: number) => {
       const dx = px - g.position.x, dz = pz - g.position.z;
       const h = g.rotation.y;
@@ -5716,7 +5564,7 @@ export class GameEngine {
       const hitP = this.crowd.carHit<PersonEntity>(m.x, m.z, m.heading, vs.speed, m.halfW, m.halfL, dt, (p) =>
         p.kind === 'diner' || p.kind === 'cook' || this.chaos.isSimulating(p as unknown as ChaosPerson));
       if (hitP) {
-        if (Math.abs(vs.speed) > 2.2) {
+        if (Math.abs(vs.speed) > 2.2 && !hitP.child) {
           this.chaos.knockdown(hitP, m.x, m.z, vs.heading, vs.speed, m.halfW, m.halfL);
           // A 70 kg body barely slows a 1.3 t car: a thump, not a wall.
           const k = bus ? 0.97 : 0.9;
@@ -5725,15 +5573,26 @@ export class GameEngine {
           this.camRig.addTrauma(0.2);
           if (this.engaged === hitP) this.engaged = null;
         } else {
-          vs.speed = 0;
-          drive.car?.scaleVelocity(0);
-          this.chaos.nudge(hitP, m.x, m.z, vs.heading);
           const now = performance.now();
+          // A slow nudge stops the car and the person staggers aside. Someone who cannot step aside (lying in
+          // the road after a knock-down, or held up against something) must not pin the car for good: the
+          // car may then creep at walking pace, pushing past, in either direction.
+          if (now - this.pedHoldLast > 400) this.pedHoldSince = now; // a new hold-up (not the same one going on)
+          this.pedHoldLast = now;
+          const held = now - this.pedHoldSince > 1200 || this.chaos.isDown(hitP as unknown as ChaosPerson);
+          if (!held) {
+            vs.speed = 0;
+            drive.car?.scaleVelocity(0);
+          } else if (drive.car && drive.car.speed > 1.2) {
+            drive.car.scaleVelocity(1.2 / drive.car.speed);
+            vs.speed = Math.sign(vs.speed) * 1.2;
+          }
+          this.chaos.nudge(hitP, m.x, m.z, vs.heading);
           if (now - this.lastPedHit > 2500) {
             this.lastPedHit = now;
             this.playHorn();
           }
-          return;
+          if (!held) return;
         }
       }
     }
@@ -6359,12 +6218,18 @@ export class GameEngine {
    * 'rb:hongle') or any skinned GLB built on the Rocketbox skeleton (url, scaled to h metres) at (x, z) facing
    * heading (radians), in the given clip at time t; animate keeps it playing. debugClearSpawned() removes them.
    */
-  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean } = {}) {
+  public async debugSpawn(url: string, x: number, z: number, heading = 0, opts: { clip?: string; t?: number; h?: number; female?: boolean; animate?: boolean; seat?: number } = {}) {
     if (!this.dbgRb || !this.dbgLoadGltf) return null;
     const female = opts.female ?? true;
     let model: THREE.Object3D;
     let clips: Record<string, THREE.AnimationClip>;
-    if (url.startsWith('rb:')) {
+    if (url.startsWith('rbx:')) {
+      // a crowd body by name: 'rbx:<body>@<variant>'
+      const [name, v] = url.slice(4).split('@');
+      const h = this.dbgRb.make(female, +(v ?? 1), pickLook(female, +(v ?? 1)), 'ped', { force: name });
+      model = h.model;
+      clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
+    } else if (url.startsWith('rb:')) {
       const [arch, v] = url.slice(3).split('@');
       const look = arch === 'hongle' ? hongleLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
       const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped');
@@ -6395,6 +6260,19 @@ export class GameEngine {
     mixer.update(opts.t ?? 0.5);
     model.userData.dbgMixer = mixer;
     if (opts.animate) this.ambientMixers.push(mixer);
+    if (opts.seat !== undefined) {
+      // on a hawker stool at floor height opts.seat, fitted and posed like the diners
+      const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
+      model.traverse((o: any) => {
+        if (o.name === 'LeftUpLeg') bones.thighL = o;
+        if (o.name === 'LeftLeg') bones.shinL = o;
+        if (o.name === 'RightUpLeg') bones.thighR = o;
+        if (o.name === 'RightLeg') bones.shinR = o;
+      });
+      model.position.y = opts.seat;
+      const fit = this.fitSeated(model, bones, x, opts.seat, z, heading);
+      this.seatedDiners.push({ root: model, heading, bones, ...fit });
+    }
     (this.dbgSpawned ??= []).push(model);
     return model;
   }
@@ -6403,6 +6281,8 @@ export class GameEngine {
     const gone = new Set((this.dbgSpawned ?? []).map((m) => m.userData.dbgMixer));
     this.ambientMixers = this.ambientMixers.filter((m) => !gone.has(m));
     for (const m of this.dbgSpawned ?? []) m.removeFromParent();
+    const spawned = new Set(this.dbgSpawned ?? []);
+    this.seatedDiners = this.seatedDiners.filter((d) => !spawned.has(d.root));
     this.dbgSpawned = [];
   }
 
@@ -6636,14 +6516,57 @@ export class GameEngine {
     bone.updateMatrixWorld(true);
   }
 
+  /**
+   * Seat a diner on a hawker stool (top 0.49 m, table 0.86 m away, radius 0.47, underside 0.725 m) to fit their own
+   * legs: the hip joints a little above the seat, thighs sloped so the shins nearly reach the floor, shins angled
+   * forward when the legs are long and left hanging when short (children), and the body moved back if the knees
+   * would come up into the table. Returns the leg directions for applySeatedPoses.
+   */
+  private fitSeated(root: THREE.Object3D, b: { thighL?: THREE.Bone; shinL?: THREE.Bone }, x: number, floor: number, z: number, heading: number) {
+    const foot = b.shinL?.children.find((c) => (c as THREE.Bone).isBone);
+    if (!b.thighL || !b.shinL || !foot) return null;
+    root.updateMatrixWorld(true);
+    const pU = b.thighL.getWorldPosition(new THREE.Vector3());
+    const pK = b.shinL.getWorldPosition(new THREE.Vector3());
+    const pF = foot.getWorldPosition(new THREE.Vector3());
+    const lt = pU.distanceTo(pK), ls = pK.distanceTo(pF);
+    const ankle = THREE.MathUtils.clamp(pF.y - root.position.y, 0.04, 0.12);
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    const seat = floor + 0.49;
+    const k = lt / 0.45;
+    // thighs rest on the seat: nearly level (short legs hang a little, as on any stool), and the hip joint high
+    // enough that the thigh's underside (radius ~7 cm) clears the seat across the stool's 19 cm radius
+    const kneeWant = floor + ankle + ls * 0.97;
+    const hip0 = seat + 0.085 * k;
+    const sinT = THREE.MathUtils.clamp((hip0 - kneeWant) / lt, -0.06, 0.12);
+    const cosT = Math.sqrt(1 - sinT * sinT);
+    const hipY = Math.max(hip0, seat + 0.07 * k + (0.19 + 0.04) * (sinT / cosT));
+    const kneeY = hipY - lt * sinT;
+    const drop = kneeY - (floor + ankle);
+    const shinDir = drop >= ls * 0.995
+      ? new THREE.Vector3(fx * 0.12, -1, fz * 0.12).normalize() // short legs: feet hang
+      : (() => { const c = Math.max(drop / ls, 0.2), hz = Math.sqrt(1 - c * c); return new THREE.Vector3(fx * hz, -c, fz * hz); })();
+    // the hip joint 4 cm in front of the stool's centre puts the buttocks on the seat; move back only if the knees
+    // would really reach the table's underside
+    const reach = 0.04 + lt * cosT;
+    const back = kneeY + 0.07 * k > floor + 0.72 && reach > 0.39 ? reach - 0.39 : 0;
+    const hx = x + fx * (0.04 - back), hz = z + fz * (0.04 - back);
+    const pelvis = (b.thighL.parent ?? b.thighL).getWorldPosition(new THREE.Vector3());
+    root.position.x += hx - pelvis.x;
+    root.position.z += hz - pelvis.z;
+    root.position.y += hipY - pU.y;
+    root.updateMatrixWorld(true);
+    return { thighDir: new THREE.Vector3(fx * cosT, -sinT, fz * cosT), shinDir };
+  }
+
   // Bend legs of seated diners after the mixer has posed them (thighs forward, shins down)
   private applySeatedPoses() {
     for (const d of this.seatedDiners) {
       const fx = Math.sin(d.heading);
       const fz = Math.cos(d.heading);
       if (!d.root.visible) continue;
-      const thighDir = this._sv4.set(fx, -0.12, fz).normalize();
-      const shinDir = this._sv5.set(fx * 0.12, -1, fz * 0.12).normalize();
+      const thighDir = d.thighDir ?? this._sv4.set(fx, -0.12, fz).normalize();
+      const shinDir = d.shinDir ?? this._sv5.set(fx * 0.12, -1, fz * 0.12).normalize();
       this.aimBone(d.bones.thighL, thighDir);
       this.aimBone(d.bones.shinL, shinDir);
       this.aimBone(d.bones.thighR, thighDir);
