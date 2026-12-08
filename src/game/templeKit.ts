@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -14,7 +15,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // Materials
 // ---------------------------------------------------------------------------------------------
 const texCache = new Map<string, THREE.Texture>();
-const loader = typeof document !== 'undefined' ? new THREE.TextureLoader() : null;
+const loader = typeof document !== 'undefined' ? textureLoader : null;
 /** Texture with UVs in metres: one repeat covers `metres`. Clones share the image Source. */
 function tex(file: string, srgb: boolean, metres: number): THREE.Texture {
   const key = file + '|' + metres;

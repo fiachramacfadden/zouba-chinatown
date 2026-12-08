@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 
 // Weathered Singapore carriageway asphalt, all in one shader on the existing road ribbons.
 //
@@ -16,7 +17,7 @@ let shared: { fine: THREE.Texture; fineNor: THREE.Texture; damage: THREE.Texture
 
 function roadTextures() {
   if (shared) return shared;
-  const loader = new THREE.TextureLoader();
+  const loader = textureLoader;
   const ld = (url: string) => {
     const t = loader.load(url);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;

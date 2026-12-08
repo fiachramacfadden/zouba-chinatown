@@ -1,0 +1,260 @@
+// Converts every shipped texture to KTX2 (Basis Universal), one file per size a quality tier needs.
+//
+//   npm --prefix tools/textures ci        # once: sharp (image decoding and resizing)
+//   npm run textures                      # convert what changed, rewrite the manifest and the report
+//   npm run textures:check                # exit 1 if a shipped texture has no up-to-date KTX2
+//
+// Inputs   public/textures/**, public/models/rbhd/**, the images inside public/models/**/*.glb,
+//          and baked canvas atlases in tools/textures/baked/** (see bake.mjs).
+// Outputs  public/ktx/<same path>.<width>.<hash>.ktx2     committed; the hash covers the source
+//                                                         bytes, the size and the encoder settings,
+//                                                         so an unchanged texture is never re-encoded
+//          src/game/ktxManifest.ts                        what the game loads per tier (generated)
+//          docs/perf/TEXTURES_REPORT.md                   sizes on disk and on the GPU, before/after
+// Rules    tools/textures/rules.mjs (mode, colour space, per-tier size).
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { fileURLToPath } from 'node:url';
+import { ruleFor, TIERS } from './rules.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
+const PUB = path.join(ROOT, 'public');
+const OUT = path.join(PUB, 'ktx');
+const BAKED = path.join(HERE, 'baked');
+const MANIFEST = path.join(ROOT, 'src/game/ktxManifest.ts');
+const REPORT = path.join(ROOT, 'docs/perf/TEXTURES_REPORT.md');
+// bump to re-encode everything (encoder upgrade, or a change to how options are applied)
+const ENCODER = 'basisu-1.60-wasm/1';
+
+// ------------------------------------------------------------------------------------------ worker
+if (!isMainThread) {
+  const sharp = (await import('sharp')).default;
+  const { loadBasis, psnr } = await import('./basis.mjs');
+  const basis = await loadBasis();
+  parentPort.on('message', async (job) => {
+    try {
+      const input = job.glb ? glbImage(job.glb, job.index) : fs.readFileSync(job.file);
+      let img = sharp(input, { limitInputPixels: false }).ensureAlpha();
+      const meta = await sharp(input, { limitInputPixels: false }).metadata();
+      if (meta.width !== job.w || meta.height !== job.h) img = img.resize(job.w, job.h, { fit: 'fill', kernel: 'lanczos3' });
+      const { data } = await img.raw().toBuffer({ resolveWithObject: true });
+      const rgba = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      const o = job.opts;
+      const ktx = basis.encode(rgba, job.w, job.h, { mode: o.mode, srgb: o.kind === 'color', normal: o.kind === 'normal', wrap: !!o.wrap, flipY: !!o.flipY, uastcLevel: o.uastcLevel ?? 2, rdo: o.rdo ?? 1, quality: o.quality ?? 200, effort: o.effort ?? 2 });
+      const back = basis.decode(ktx);
+      // compare against what was asked for (the encoder stored it flipped when flipY is set)
+      let ref = rgba;
+      if (o.flipY) {
+        ref = new Uint8Array(rgba.length);
+        const row = job.w * 4;
+        for (let y = 0; y < job.h; y++) ref.set(rgba.subarray(y * row, y * row + row), (job.h - 1 - y) * row);
+      }
+      const db = psnr(ref, back.rgba, back.hasAlpha ? [0, 1, 2, 3] : [0, 1, 2]);
+      fs.mkdirSync(path.dirname(job.out), { recursive: true });
+      fs.writeFileSync(job.out, ktx);
+      parentPort.postMessage({ id: job.id, ok: true, bytes: ktx.length, alpha: back.hasAlpha, levels: back.levels, psnr: +db.toFixed(1) });
+    } catch (e) {
+      parentPort.postMessage({ id: job.id, ok: false, error: String(e && e.stack || e) });
+    }
+  });
+}
+
+// ------------------------------------------------------------------------------------------ GLB
+function glbJson(file) {
+  const b = fs.readFileSync(file);
+  if (b.readUInt32LE(0) !== 0x46546c67) throw new Error('not a GLB: ' + file);
+  const jl = b.readUInt32LE(12);
+  const json = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'));
+  return { b, json, bin: 20 + jl + 8 };
+}
+function glbImage(file, index) {
+  const { b, json, bin } = glbJson(file);
+  const bv = json.bufferViews[json.images[index].bufferView];
+  return b.subarray(bin + (bv.byteOffset || 0), bin + (bv.byteOffset || 0) + bv.byteLength);
+}
+/** Images of a GLB with the slot each is used in (color, normal, orm, emissive). */
+function glbImages(file) {
+  const { json } = glbJson(file);
+  const slotOf = new Map();
+  const src = (t) => { const tx = json.textures[t.index]; return tx.source ?? tx.extensions?.EXT_texture_webp?.source ?? tx.extensions?.KHR_texture_basisu?.source; };
+  const note = (t, slot) => { if (t) { const s = src(t); if (s !== undefined && (!slotOf.has(s) || slot === 'color')) slotOf.set(s, slot); } };
+  for (const m of json.materials || []) {
+    note(m.pbrMetallicRoughness?.baseColorTexture, 'color');
+    note(m.emissiveTexture, 'color');
+    note(m.normalTexture, 'normal');
+    note(m.pbrMetallicRoughness?.metallicRoughnessTexture, 'orm');
+    note(m.occlusionTexture, 'orm');
+  }
+  return (json.images || []).map((im, index) => ({ index, slot: slotOf.get(index) || null, mime: im.mimeType })).filter((i) => i.slot && i.mime !== 'image/ktx2');
+}
+
+// ------------------------------------------------------------------------------------------ main
+if (isMainThread) await main();
+
+async function main() {
+  const CHECK = process.argv.includes('--check');
+  const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
+  const sharp = (await import('sharp')).default;
+
+  const walk = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)])) : []);
+  const IMG = /\.(jpg|jpeg|png|webp)$/i;
+  // -- sources: [url, file | {glb,index}, slot, shippedBytes]
+  const sources = [];
+  const files = [...walk(path.join(PUB, 'textures')), ...walk(path.join(PUB, 'models'))].filter((f) => IMG.test(f));
+  const set = new Set(files);
+  for (const f of files) {
+    // X.webp next to X.jpg/X.png is a transport copy of the same picture: the original is the source
+    if (/\.webp$/.test(f) && (set.has(f.replace(/\.webp$/, '.jpg')) || set.has(f.replace(/\.webp$/, '.png')))) continue;
+    const webp = f.replace(/\.(jpg|png)$/, '.webp');
+    sources.push({ url: '/' + path.relative(PUB, f).split(path.sep).join('/'), file: f, shipped: fs.statSync(webp !== f && set.has(webp) ? webp : f).size });
+  }
+  for (const f of walk(path.join(PUB, 'models')).filter((f) => f.endsWith('.glb'))) {
+    const { json } = glbJson(f);
+    for (const im of glbImages(f)) sources.push({ url: '/' + path.relative(PUB, f).split(path.sep).join('/') + '#' + im.index, glb: f, index: im.index, slot: im.slot, shipped: json.bufferViews[json.images[im.index].bufferView].byteLength });
+  }
+  // baked canvas atlases: tools/textures/baked/<name>.png + <name>.json ({ url, kind, mode, ... })
+  for (const f of walk(BAKED).filter((f) => f.endsWith('.png'))) {
+    const meta = JSON.parse(fs.readFileSync(f.replace(/\.png$/, '.json'), 'utf8'));
+    sources.push({ url: meta.url, file: f, shipped: 0, baked: meta });
+  }
+  sources.sort((a, b) => (a.url < b.url ? -1 : 1));
+
+  // -- jobs
+  const manifest = {};
+  const jobs = [];
+  const wanted = new Set();
+  const rows = [];
+  for (const s of sources) {
+    if (ONLY && !s.url.includes(ONLY)) continue;
+    const rule = s.baked ? { scale: { high: 1, medium: 1, low: 0.5 }, floor: 512, flipY: false, ...s.baked.rule } : ruleFor(s.url, s.slot);
+    if (!rule) continue;
+    const input = s.glb ? glbImage(s.glb, s.index) : fs.readFileSync(s.file);
+    const meta = await sharp(input, { limitInputPixels: false }).metadata();
+    const W = meta.width, H = meta.height;
+    const opts = { mode: rule.mode, kind: rule.kind, wrap: !!rule.wrap, flipY: rule.flipY !== false, uastcLevel: rule.uastcLevel ?? 2, rdo: rule.rdo ?? 1, quality: rule.quality ?? 200, effort: rule.effort ?? 2 };
+    const srcHash = crypto.createHash('sha1').update(input).digest('hex');
+    const variants = [];
+    const tierIndex = [];
+    for (const tier of TIERS) {
+      // block formats want multiples of 4; never upscale; keep the aspect
+      let k = Math.min(1, rule.scale[tier]);
+      const long = Math.max(W, H);
+      if (long * k < rule.floor) k = Math.min(1, rule.floor / long);
+      const w = Math.max(4, Math.round((W * k) / 4) * 4), h = Math.max(4, Math.round((H * k) / 4) * 4);
+      let vi = variants.findIndex((v) => v.w === w && v.h === h);
+      if (vi < 0) {
+        const hash = crypto.createHash('sha1').update(JSON.stringify([srcHash, w, h, opts, ENCODER])).digest('hex').slice(0, 10);
+        const base = s.url.replace(/^\//, '').replace(/#(\d+)$/, '.$1').replace(/\.(jpg|jpeg|png|webp)$/i, '');
+        const rel = `${base}.${w}.${hash}.ktx2`;
+        vi = variants.length;
+        variants.push({ w, h, rel, out: path.join(OUT, rel) });
+      }
+      tierIndex.push(vi);
+    }
+    for (const v of variants) {
+      wanted.add(v.out);
+      if (!fs.existsSync(v.out)) jobs.push({ id: jobs.length, url: s.url, file: s.file, glb: s.glb, index: s.index, w: v.w, h: v.h, out: v.out, opts });
+    }
+    // 4x4 thumbnail: photo mode averages a map's colour and coverage from it
+    const thumb = (await sharp(input, { limitInputPixels: false }).ensureAlpha().resize(4, 4, { fit: 'fill' }).raw().toBuffer()).toString('base64');
+    rows.push({ s, rule, opts, W, H, variants, tierIndex, thumb });
+  }
+
+  if (CHECK) {
+    const stale = walk(OUT).filter((f) => f.endsWith('.ktx2') && !wanted.has(f));
+    if (jobs.length || (!ONLY && stale.length)) {
+      console.error(`textures: ${jobs.length} to convert, ${stale.length} stale. Run: npm run textures`);
+      for (const j of jobs.slice(0, 20)) console.error('  missing', j.url, j.w + 'x' + j.h);
+      process.exit(1);
+    }
+    console.log(`textures: ${rows.length} sources, all KTX2 files up to date`);
+    return;
+  }
+
+  // -- encode
+  const t0 = Date.now();
+  const results = new Map();
+  if (jobs.length) {
+    const n = Math.max(1, Math.min(jobs.length, Number(process.env.JOBS) || Math.min(8, Math.floor(os.cpus().length / 2))));
+    console.log(`textures: encoding ${jobs.length} files on ${n} threads`);
+    let next = 0, done = 0, failed = 0;
+    await new Promise((resolve) => {
+      for (let i = 0; i < n; i++) {
+        const w = new Worker(fileURLToPath(import.meta.url));
+        const feed = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else w.terminate(); };
+        w.on('message', (r) => {
+          results.set(r.id, r);
+          done++;
+          const j = jobs[r.id];
+          if (!r.ok) { failed++; console.error('FAILED', j.url, r.error); }
+          else console.log(`  [${done}/${jobs.length}] ${j.url} ${j.w}x${j.h} ${j.opts.mode} ${(r.bytes / 1024).toFixed(0)} KB psnr ${r.psnr}`);
+          if (done === jobs.length) resolve();
+          feed();
+        });
+        w.on('error', (e) => { console.error('worker error', e); process.exit(1); });
+        feed();
+      }
+    });
+    if (failed) process.exit(1);
+    console.log(`textures: encoded in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+
+  // -- stale outputs
+  if (!ONLY) for (const f of walk(OUT)) if (f.endsWith('.ktx2') && !wanted.has(f)) fs.unlinkSync(f);
+
+  // -- manifest and report. PSNR and alpha are remembered across runs in the sidecar index.
+  const INDEX = path.join(HERE, 'index.json');
+  const index = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, 'utf8')) : {};
+  for (const j of jobs) { const r = results.get(j.id); index[path.relative(OUT, j.out)] = { alpha: r.alpha, psnr: r.psnr, levels: r.levels }; }
+  const newIndex = {};
+  const groups = new Map();
+  const groupOf = (url) => (url.startsWith('/models/rbhd/') ? 'People: close-up maps (rbhd)' : /^\/models\/rb\//.test(url) ? 'People: crowd bodies (GLB images)' : url.startsWith('/models/') ? 'People: rigs (GLB images)' : url.startsWith('/textures/foliage') || url.includes('tree_bark') ? 'Foliage' : url.startsWith('/textures/interior/') ? 'Interiors: PBR sets' : /\/pbr\/(tpl_|civ_)/.test(url) ? 'Landmarks: temple and civic PBR sets' : /\/pbr\/(asphalt|brick_walk|granite_walk|road_damage)/.test(url) ? 'Paving and roads' : url.startsWith('/textures/pbr/') ? 'Facades and roofs: PBR sets' : url.startsWith('/baked/') ? 'Baked canvas atlases' : 'Sky and other');
+  const mipped = (w, h) => Math.round((w * h * 4) / 3);
+  for (const r of rows) {
+    const vs = r.variants.map((v) => { const e = index[v.rel] || {}; newIndex[v.rel] = e; return { ...v, bytes: fs.statSync(v.out).size, alpha: !!e.alpha, psnr: e.psnr }; });
+    const alpha = vs.some((v) => v.alpha);
+    // bits per pixel once transcoded: UASTC -> ASTC 4x4 or BC7 (8); ETC1S -> ETC2 RGB (4) or RGBA (8)
+    const bpp = r.opts.mode === 'uastc' || alpha ? 8 : 4;
+    manifest[r.s.url] = { k: r.opts.kind === 'color' ? 'c' : r.opts.kind === 'normal' ? 'n' : 'd', m: r.opts.mode === 'uastc' ? 'u' : 'e', a: alpha ? 1 : 0, v: vs.map((v) => [v.w, v.h, '/ktx/' + v.rel, v.bytes, Math.round(mipped(v.w, v.h) * bpp / 8)]), t: r.tierIndex, p: r.thumb };
+    const g = groupOf(r.s.url);
+    const acc = groups.get(g) || { n: 0, shipped: 0, gpuBefore: 0, disk: [0, 0, 0], gpu: [0, 0, 0], minPsnr: 99 };
+    acc.n++;
+    acc.shipped += r.s.shipped;
+    acc.gpuBefore += mipped(r.W, r.H) * 4;
+    TIERS.forEach((t, i) => { const v = vs[r.tierIndex[i]]; acc.disk[i] += v.bytes; acc.gpu[i] += mipped(v.w, v.h) * bpp / 8; });
+    for (const v of vs) if (v.psnr !== undefined) acc.minPsnr = Math.min(acc.minPsnr, v.psnr);
+    groups.set(g, acc);
+  }
+  if (!ONLY) {
+    fs.writeFileSync(INDEX, JSON.stringify(newIndex, null, 1) + '\n');
+    const body = Object.entries(manifest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n');
+    fs.writeFileSync(MANIFEST, `// Generated by "npm run textures" (tools/textures/build.mjs). Do not edit.\n// url -> { k: colour|normal|data, m: uastc|etc1s, a: alpha, v: [width, height, file, file bytes, GPU bytes][], t: variant for [high, medium, low], p: 4x4 thumbnail }\nexport const KTX_MANIFEST: Record<string, unknown> = {\n${body}\n};\n`);
+  }
+  const MB = (n) => (n / 1048576).toFixed(1);
+  const lines = [
+    '# Texture report',
+    '',
+    'Written by `npm run textures` (tools/textures/build.mjs). Do not edit by hand.',
+    '',
+    'Disk is what the browser downloads if it needs every texture of the group. GPU is the memory the',
+    'group takes once uploaded with full mip chains: before as RGBA8 (what a JPG, PNG or WebP becomes),',
+    'after as ASTC 4x4 / BC7 (UASTC) or ETC2 (ETC1S; 8 bits per pixel instead of 4 where the GPU has only BC7).',
+    '',
+    '| Group | Textures | Disk before | Disk high | Disk medium | Disk low | GPU before | GPU high | GPU medium | GPU low | Lowest PSNR |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+  ];
+  const tot = { n: 0, shipped: 0, gpuBefore: 0, disk: [0, 0, 0], gpu: [0, 0, 0] };
+  for (const [g, a] of [...groups].sort()) {
+    lines.push(`| ${g} | ${a.n} | ${MB(a.shipped)} MB | ${a.disk.map((d) => MB(d) + ' MB').join(' | ')} | ${MB(a.gpuBefore)} MB | ${a.gpu.map((d) => MB(d) + ' MB').join(' | ')} | ${a.minPsnr === 99 ? '' : a.minPsnr + ' dB'} |`);
+    tot.n += a.n; tot.shipped += a.shipped; tot.gpuBefore += a.gpuBefore;
+    for (let i = 0; i < 3; i++) { tot.disk[i] += a.disk[i]; tot.gpu[i] += a.gpu[i]; }
+  }
+  lines.push(`| **All** | ${tot.n} | ${MB(tot.shipped)} MB | ${tot.disk.map((d) => MB(d) + ' MB').join(' | ')} | ${MB(tot.gpuBefore)} MB | ${tot.gpu.map((d) => MB(d) + ' MB').join(' | ')} | |`);
+  lines.push('', 'Not every texture is loaded in one session (the 2048 px people maps stream onto the three nearest', 'bodies, interiors load at the door), so the totals are an upper bound for both columns.', '');
+  console.log(lines.slice(8).join('\n'));
+  if (!ONLY) fs.writeFileSync(REPORT, lines.join('\n'));
+}

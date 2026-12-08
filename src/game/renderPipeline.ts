@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from './ktx';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -473,7 +474,7 @@ export class RenderPipeline {
       onError
     );
 
-    new THREE.TextureLoader().load('/textures/sky_kloppenheim_03_top.jpg', (tex) => {
+    loadTexture('/textures/sky_kloppenheim_03_top.jpg', (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       // No mips: the atan() seam would otherwise pick the smallest mip and draw a line.

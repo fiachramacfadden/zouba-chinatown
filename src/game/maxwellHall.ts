@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from './ktx';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
@@ -1625,7 +1626,7 @@ function buildMaxwellExterior(
 
   // ---- lawn planters, hedges, ixora and palms ----
   // lawn: ambientCG Grass004 (CC0) at roughly 1.5 m per repeat, slightly sun-worn
-  const grassTex = new THREE.TextureLoader().load('/textures/pbr/civ_grass_diff.jpg');
+  const grassTex = loadTexture('/textures/pbr/civ_grass_diff.jpg');
   grassTex.colorSpace = THREE.SRGBColorSpace;
   grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
   grassTex.repeat.set(4.5, 20);

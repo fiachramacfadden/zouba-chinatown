@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { initKtx, ktxEnabled, ktxGltfPlugin, ktxIdle, releaseUploadedKtx } from './ktx';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -743,6 +744,8 @@ export class GameEngine {
     // Graphics tier (auto by default): sets pixel ratio, post chain, shadow map, tile detail, LOD.
     bootMark('pipeline');
     this.quality = new AdaptiveQuality(this.renderer, this.applyQuality);
+    // compressed textures at this tier's sizes (ktx.ts): before anything asks for a texture
+    initKtx(this.renderer, this.quality.tier);
     this.quality.init();
 
     bootMark('quality');
@@ -1387,10 +1390,21 @@ export class GameEngine {
     }
   }
 
+  /** A loader for one GLB: its images come from their KTX2 copies where there are any (ktx.ts). */
+  private gltfLoaderFor(url: string) {
+    if (!ktxEnabled()) return this.gltfLoader;
+    const l = new GLTFLoader();
+    l.setDRACOLoader(this.dracoLoader);
+    l.setMeshoptDecoder(MeshoptDecoder);
+    // first, so it is asked before the loader's own WebP handling
+    (l as unknown as { pluginCallbacks: unknown[] }).pluginCallbacks.unshift(ktxGltfPlugin(url));
+    return l;
+  }
+
   private async loadHumanAndVehicleAssets() {
     // The parser (and the file's whole binary it caches) is not needed once the scene is built.
     const loadGltf = (url: string) =>
-      new Promise<any>((resolve, reject) => this.gltfLoader.load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
+      new Promise<any>((resolve, reject) => this.gltfLoaderFor(url).load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
     const carPromise = loadGltf('/models/car.glb');
     // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
@@ -2114,7 +2128,8 @@ export class GameEngine {
         later++;
       }
     }
-    console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far`);
+    const held = releaseUploadedKtx();
+    console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far; compressed copies still held ${(held / 1048576).toFixed(0)} MB`);
   }
 
   /**
@@ -2165,6 +2180,8 @@ export class GameEngine {
     try {
       this.halveStaticTexturesForLowTier();
       this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
+      // the city's texture files are in (or 8 s have passed): the first frame shows them, not blanks
+      await ktxIdle();
       const world = await this.warmPass();
       this.drawOnce = true;
       await world.uploads;
