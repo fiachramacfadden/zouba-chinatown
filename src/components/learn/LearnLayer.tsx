@@ -518,6 +518,8 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       },
       card: () => (cardRef.current && wordCard.current() ? { hz: cardRef.current.phrase.hz, kind: cardRef.current.kind, ids: subjectIds(cardRef.current) } : null),
       close: () => closeCard(),
+      /** A test card on person i (placement checks: above the head, never on a face). */
+      cardOn: (i: number) => wordCard.show({ person: i }, { hz: '老师', py: 'lǎoshī', en: 'teacher' }, { maxDist: 1000 }),
       /** Hold-to-look (as if Q were held): look(true) / look(false). */
       look: (on = true) => {
         lookRef.current = on ? { held: true, at: performance.now() - 1000 } : { held: false, at: 0 };

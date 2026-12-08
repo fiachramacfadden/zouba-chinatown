@@ -35,8 +35,48 @@ export function resolveAnchor(engine: GameEngine | null, a: Anchor): Vec3 | null
       idxCache.set(a.spot, i);
     }
   }
-  const p = i >= 0 ? engine.learnPersonPos(i) : null;
+  if (i < 0) return null;
+  if (a.h === undefined) {
+    // above the live head bone (crown plus a margin), so the card clears the face whatever the height
+    const hd = engine.learnPersonHead(i);
+    if (hd) return { x: hd.crown.x, y: hd.crown.y + HEAD_MARGIN, z: hd.crown.z };
+  }
+  const p = engine.learnPersonPos(i);
   return p ? { x: p.x, y: p.y + (a.h ?? 2.05), z: p.z } : null;
+}
+
+/** World margin between the crown and a person card's pointer. */
+export const HEAD_MARGIN = 0.16;
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+const hits = (a: Box, b: Box, pad = 6) => a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
+
+/**
+ * Where a card of size w x h goes for an anchor projected at (ax, ay): centred above it, but never
+ * over a face. If above would leave the screen (a close camera) or lands on a face, it goes beside the
+ * anchored head instead (the side with room), vertically on the head. `faces` are on-screen face boxes;
+ * `own` is the anchored person's face, if any. Returns the top-left and whether it went beside.
+ */
+export function placeCard(
+  ax: number, ay: number, w: number, h: number, W: number, H: number, edge: number,
+  faces: Box[], own: Box | null, bottomKeep = 150,
+): { left: number; top: number; side: boolean } {
+  const clampX = (l: number) => Math.max(edge, Math.min(W - edge - w, l));
+  const clampY = (t: number) => Math.max(edge, Math.min(H - edge - h - bottomKeep, t));
+  const free = (l: number, t: number) => !faces.some((f) => hits({ x0: l, y0: t, x1: l + w, y1: t + h }, f));
+  const above = { left: clampX(ax - w / 2), top: ay - h - 14 };
+  if (above.top >= edge && free(above.left, above.top)) return { ...above, side: false };
+  // beside the head: on the face's level, right first if there is room
+  const ref = own ?? { x0: ax - 20, x1: ax + 20, y0: ay, y1: ay + 40 };
+  const midY = (ref.y0 + ref.y1) / 2;
+  const tries = [
+    { left: ref.x1 + 18, top: clampY(midY - h / 2) },
+    { left: ref.x0 - 18 - w, top: clampY(midY - h / 2) },
+  ].filter((c) => c.left >= edge && c.left + w <= W - edge);
+  for (const c of tries) if (free(c.left, c.top)) return { ...c, side: true };
+  if (tries.length) return { ...tries[0], side: true };
+  // no room beside either: above, pinned to the top edge, lifted clear of the face if it can be
+  return { left: above.left, top: Math.max(edge, Math.min(above.top, (own?.y0 ?? ay) - h - 8)), side: false };
 }
 
 export type ScreenPt = { x: number; y: number; visible: boolean };

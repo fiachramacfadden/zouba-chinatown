@@ -248,11 +248,12 @@ try {
       const r = el.getBoundingClientRect();
       const [ax, ay] = (el.dataset.anchorXy || '0,0').split(',').map(Number);
       const card = window.__learn.card();
-      return { hz: el.dataset.hanzi, dx: Math.abs(r.left + r.width / 2 - ax), above: r.bottom <= ay + 4, count: window.__learn.count(), card, taught: Boolean(card && card.ids.length && card.ids.every((id) => window.__phrasebook.word(id))) };
+      return { hz: el.dataset.hanzi, dx: Math.abs(r.left + r.width / 2 - ax), above: r.bottom <= ay + 4, beside: r.left >= ax + 8 || r.right <= ax - 8, onFace: (window.__zb?.learnFacesOnScreen?.() ?? []).some((f) => r.left < f.x1 && r.right > f.x0 && r.top < f.y1 && r.bottom > f.y0), count: window.__learn.count(), card, taught: Boolean(card && card.ids.length && card.ids.every((id) => window.__phrasebook.word(id))) };
     });
     await shot('world-wordcard');
     ok(wc && wc.card && wc.hz === wc.card.hz, `tap Q opens the word card for the thing (${wc?.hz})`);
-    ok(wc && wc.above, 'the card sits above its anchor');
+    ok(wc && (wc.above || wc.beside), `the card sits above its anchor, or beside the head when above won't fit (${wc?.above ? 'above' : 'beside'})`);
+    ok(wc && !wc.onFace, 'the card never covers a face');
     ok(wc && wc.taught, `opening the card teaches its words (${wc?.card?.ids?.join(', ')}; ${before} -> ${wc?.count})`);
     ok((await audioCalls()) === a0, 'no audio on look or on opening the card');
     await page.keyboard.press('Space');
