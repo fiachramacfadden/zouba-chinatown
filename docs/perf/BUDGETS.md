@@ -96,6 +96,81 @@ How to check:
 - Any shader compile or link failure is reported once, with the material's name, as a console error
   tagged `[shader]` and to `/api/clientlog` (`src/game/shaderGuard.ts`). The browser gates fail on it.
 
+## Where it stands in Chrome (2026-12-09, am-smooth, Pagoda St hero view, no Google tiles)
+
+Headless Chrome on Metal, 1280 × 800 at device scale 2, the hero view down Pagoda St (`-60, 222`,
+heading 120, eye 2.5 m), quality frozen at the tier. Renderer process + GPU process `phys_footprint`.
+
+| Tier | Renderer | GPU process | Total | Budget | Over by |
+|---|---|---|---|---|---|
+| high (pixel ratio 1.5) | 2.63 GB | 3.99 GB | 6.6 GB | 4 GB | 2.6 GB |
+| medium (1.25) | 3.76 GB | 3.78 GB | 7.5 GB | 2.5 GB | 5.0 GB |
+| low (1.0) | 3.00 GB | 3.44 GB | 6.4 GB | 1.2 GB | 5.2 GB |
+
+The renderer figure moves by ±0.5 GB with garbage collection timing (JS heap 0.73 GB on high and
+low, 1.08 GB on medium in these runs).
+
+What is in it (medium; high and low are close, because content does not scale by tier yet):
+
+| Part | Size | Where |
+|---|---|---|
+| GPU textures | 1.48 GB (low 1.29) | GPU process (IOAccelerator 2.0–2.4 GB = textures + geometry + targets) |
+| GPU geometry | 0.39 GB | GPU process |
+| Render targets | 0.16 GB (high 0.31, low 0.09) | GPU process |
+| Shadow map | 2048² (high 4096², low 1024²) | included in render targets |
+| Chrome GPU-process overhead | ~1.3 GB (unmapped graphics 0.4, unmapped 0.4, IOSurface 0.27, tagged 0.27) | GPU process |
+| JS heap | 0.73–1.08 GB | renderer (App-Specific Tag 16, with V8 overhead) |
+| Typed arrays and buffers | ~1.15 GB | renderer (App-Specific Tag 14): texture copies not yet released (0.30 GB), geometry arrays of meshes not yet drawn, data textures, audio |
+
+GPU textures by owner (medium): unattributed `Group` 264 MB, shophouses 226, people 209,
+civic landmarks 102, shop awnings 96, interiors 88, Buddha Tooth Relic Temple 71, other
+landmarks 59, plain buildings 44, parked coaches 43, shrub belt 37, far parked cars 34.
+
+### What stands between each tier and its budget
+
+1. **Textures are uncompressed and the same size on every tier.** 1.3–1.5 GB on the GPU. KTX2
+   (Basis UASTC for photos, ETC1S for flat art) cuts that 4–6×. A per-tier size cap (low 1024, and
+   phones 512 for anything not seen up close) is the rest. This is the largest single lever and the
+   only route to low's 1.2 GB.
+2. **The renderer holds about 1.9 GB of JS heap and buffers.** WebGPU's renderer process was 2.1 GB
+   against WebGL's 4.4 GB on the same view. Its notes don't explain the gap. Candidates: three's
+   WebGL path keeps every attribute array until first draw (geometry is released only after it is
+   drawn), and data textures keep their arrays. A heap snapshot per tier (heapsnap.mjs) is the next
+   step.
+3. **Chrome's GPU process carries ~1.3 GB of its own overhead** on top of the resources we create.
+   Part of it is fixed (the floor of a blank WebGL page), the rest scales with resource count and
+   upload traffic.
+4. **Medium and high may not change the picture**, so medium gets under 2.5 GB only through 1 and 2,
+   which don't change pixels: compressed textures at the same size, and buffers released.
+
+## Per-system memory allowances (for content branches)
+
+GPU memory each system may use, measured with `memprof.mjs` (textures by owner plus geometry), at
+the start street and its own hero view. Page copies must be released after upload (see the rules
+above), so the page side of each system stays near zero. Counted uncompressed until KTX2 lands;
+with KTX2 the same allowance holds about 4× the texels.
+
+| System | Medium: textures | Medium: geometry | Low | High | Now (medium) |
+|---|---|---|---|---|---|
+| Facades and shophouses (incl. awnings, signs) | 300 MB | 120 MB | half | 1.5× | 322 + 151 MB |
+| Landmarks (temples, civic, sculpted) | 220 MB | 50 MB | half | 1.5× | 232 + 44 MB |
+| People (all bodies, incl. 60 on screen) | 200 MB | 40 MB | 100 MB, 20 MB | 1.5× | 209 MB |
+| Interiors (only while inside or at the door) | 120 MB | 30 MB | 60 MB, 15 MB | 1.5× | 88 + 16 MB |
+| Props, vehicles and greenery | 150 MB | 40 MB | half | 1.5× | ~140 + 45 MB |
+| Paving and ground | 60 MB | 10 MB | 30 MB | 1.5× | (in Group) |
+| Engine: render targets and shadows | 160 MB | | 90 MB | 310 MB | 155 MB |
+| Total GPU resources | ~1.05 GB | ~0.29 GB | ~0.55 GB | ~1.9 GB | 1.87 GB |
+
+Rules for content branches:
+- Stay inside your row. If a feature needs more, take it from another row of the same system, or
+  raise it with the performance owner before merging.
+- Report your system's row from an ordinary (non-exclusive) `memprof.mjs` run in the merge
+  request. Texture and geometry counts don't depend on machine load.
+- Interiors stream: an interior's textures and geometry load when the player is at its door and are
+  disposed after they leave.
+- People: 60 bodies share atlases and one material per outfit family. Nobody gets a private
+  2048² map except the three nearest (`hdPeople`).
+
 ## Where it stands (Mac, WebKit, medium, 2× scale, page + GPU footprint)
 
 | | Page | GPU | Total |
