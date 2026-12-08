@@ -35,6 +35,7 @@ const BLUE = '#0b4ea2';
 const WHITE = '#f6f7f4';
 const BLACK = '#161616';
 const GREEN = '#0b6a3e';
+const NAME_GREEN = '#15533f';
 const BROWN = '#6b3a1e';
 const YELLOW = '#f2c200';
 const FONT = '"Helvetica Neue", Arial, Helvetica, sans-serif';
@@ -592,7 +593,8 @@ export function streetNameFace(name: string, cn: string | null, double: boolean,
   };
   const plate = (g: CanvasRenderingContext2D, y0: number, pw: number, ph: number, W: number, ppm: number) => {
     const P = pw * ppm, H = ph * ppm;
-    g.fillStyle = GREEN;
+    // name plates are a darker blue-green than the regulatory signs (owner's Upp Cross St photo)
+    g.fillStyle = NAME_GREEN;
     outline(g, 0, y0, P, H, W, 1);
     g.fill();
     // thin white border following the outline, set in from the edge
@@ -623,12 +625,12 @@ export function streetNameFace(name: string, cn: string | null, double: boolean,
       plate(g, 0, w, EN, W, ppm);
       // text centred on the straight part of the plate (the round end is margin)
       const tx = side === 'R' ? (w - EN / 2) * ppm / 2 + ppm * 0.02 : W - (w - EN / 2) * ppm / 2 - ppm * 0.02;
-      text(g, name, tx, (EN / 2) * ppm + ppm * 0.005, ppm * 0.135, WHITE, 500, (w - EN * 0.9) * ppm);
+      text(g, name, tx, (EN / 2) * ppm + ppm * 0.005, ppm * 0.155, WHITE, 400, (w - EN * 0.9) * ppm);
       if (cn) {
         const y0 = (EN + GAP) * ppm;
         plate(g, y0, cnW, CN, W, ppm);
         g.fillStyle = WHITE;
-        g.font = `500 ${ppm * 0.13}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
+        g.font = `400 ${ppm * 0.14}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         const cx = side === 'R' ? (cnW - CN / 2) * ppm / 2 + ppm * 0.02 : W - (cnW - CN / 2) * ppm / 2 - ppm * 0.02;
