@@ -31,7 +31,7 @@ const S_CR = {
       E(AUNTIE_TT, 'One 海南鸡饭. Five dollars.'),
     ],
   },
-  tray: { lines: [E(AUNTIE_TT, 'Find a seat. Enjoy!'), E('', 'The rice is fragrant. The chilli recipe is a state secret.')] },
+  tray: { lines: [E(AUNTIE_TT, 'Find a seat. Enjoy!'), E('', 'Every free table has a tissue packet on it. You find the one without. The rice is perfect.')] },
 } satisfies Record<string, Scene>;
 const crHowMany = (): ChoiceDef => ({
   id: 'm-fen',
@@ -94,9 +94,9 @@ const FARES = [
   { dest: 'pagoda', id: 'st-pagoda-street', hz: '宝塔街', py: 'bǎo tǎ jiē', en: 'Pagoda Street', who: 'A tourist with a camera' },
 ];
 const S_TX = {
-  temple: { teach: ['foyasi'], lines: [L(FARES[0].who, '去佛牙寺！', 'qù fó yá sì!', 'To the Buddha Tooth Relic Temple!'), E(FARES[0].who, 'Here already? Thank you!')] },
-  maxwell: { teach: ['maishiwei'], lines: [L(FARES[1].who, '去麦士威！', 'qù mài shì wēi!', 'To Maxwell Food Centre!'), E(FARES[1].who, 'Lunch! Thank you!')] },
-  pagoda: { teach: ['st-pagoda-street'], lines: [L(FARES[2].who, '去宝塔街！', 'qù bǎo tǎ jiē!', 'To Pagoda Street!'), E(FARES[2].who, 'Perfect. Thank you!')] },
+  temple: { teach: ['foyasi'], lines: [L(FARES[0].who, '去佛牙寺！', 'qù fó yá sì!', 'To the Buddha Tooth Relic Temple!'), E(FARES[0].who, 'Here already? My son takes forty minutes. He stops for every bubble tea.')] },
+  maxwell: { teach: ['maishiwei'], lines: [L(FARES[1].who, '去麦士威！', 'qù mài shì wēi!', 'To Maxwell Food Centre!'), E(FARES[1].who, 'If the chicken-rice queue is short, five stars. If not, three.')] },
+  pagoda: { teach: ['st-pagoda-street'], lines: [L(FARES[2].who, '去宝塔街！', 'qù bǎo tǎ jiē!', 'To Pagoda Street!'), E(FARES[2].who, 'Perfect. Can you take a photo? … Of me. Not of your thumb.')] },
   start: { lines: [E('Uncle Tan', 'Take my 车. Two fares. They tell you where: listen for 去.')] },
 } satisfies Record<string, Scene>;
 
@@ -162,7 +162,7 @@ const S_BUS = {
     lines: [
       E(AUNTIE_BUS, '你好, young one. Is this the 巴士站 for HarbourFront?'),
       E(AUNTIE_BUS, 'My eyes are bad. 几号 goes to HarbourFront?'),
-      E(AUNTIE_BUS, 'Number 80. Good. Watch for it with me.'),
+      E(AUNTIE_BUS, 'Number 80. Good. I choped the front of the queue with my umbrella. Watch for it with me.'),
       E(AUNTIE_BUS, '61? To Bukit Batok? No, no.'),
     ],
   },
@@ -242,7 +242,7 @@ const S_HG = {
       L('You', '太贵了！', 'tài guì le!', 'Too expensive!'),
       E(SIEW, 'Too expensive? OK, eighteen.'),
       L('You', '便宜一点！', 'pián yi yì diǎn!', 'A bit cheaper!'),
-      E(SIEW, 'Aiyoh. Fifteen. Last price!'),
+      E(SIEW, 'Aiyoh. Fifteen. Last price! … Today’s last price. Tomorrow got another one.'),
       E(SIEW, 'You really know how to haggle! Come again!'),
       E(SIEW, 'Twenty is a good price, you know!'),
     ],
@@ -330,7 +330,7 @@ const S_TO = {
       E(WANG, 'And now? Face the way and tell me.'),
       L('You', '直走。', 'zhí zǒu.', 'Straight on.'),
       E(WANG, '直走? That way is a wall!'),
-      E(WANG, 'Here! The temple is beautiful! Thank you so much!'),
+      E(WANG, 'Here! The temple is beautiful! … Ah. My map was for a different city.'),
     ],
   },
 } satisfies Record<string, Scene>;
@@ -423,7 +423,7 @@ const S_CH = {
       E(POLICE, 'You were driving much too fast.'),
       E('', 'Say sorry: 对不起.'),
       L('You', '对不起。', 'duì bu qǐ.', 'Sorry.'),
-      E(POLICE, 'OK. A warning this time. Drive carefully!'),
+      E(POLICE, 'OK. A warning this time. And please signal. In Singapore we believe in signals.'),
       E(POLICE, 'No sorry? Twenty-dollar fine. Drive carefully!'),
       E('Police radio', 'He got away! Next time!'),
     ],

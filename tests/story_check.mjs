@@ -55,7 +55,14 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text());
+  recent.push(`${m.type()}: ${m.text().slice(0, 200)}`);
+  if (recent.length > 15) recent.shift();
+});
+const recent = [];
+browser.on('disconnected', () => console.log('browser disconnected'));
+page.on('close', () => console.log('page closed'));
 page.on('error', (e) => console.log(`RENDERER CRASH: ${e}`));
 page.on('framenavigated', (f) => f === page.mainFrame() && console.log(`navigated: ${f.url()}`));
 const trail = [];
@@ -122,7 +129,7 @@ await ev(() => {
   };
 });
 
-const SHOTS_PER = 6;
+const SHOTS_PER = 8;
 
 /** Play the open chapter to its summary. */
 async function play(n) {
@@ -139,6 +146,8 @@ async function play(n) {
   let subSince = 0;
   let leg = 0;
   let lastCard = '';
+  let radioShots = 0;
+  let hallShot = false;
   const snap = async (tag) => {
     if (shots >= SHOTS_PER + 1) return;
     shots++;
@@ -181,6 +190,16 @@ async function play(n) {
             await snap(st.drv ? 'drive' : 'talk');
           }
         } else if (Date.now() - subSince > 700) await ev(() => window.__prog.missions.skip());
+      }
+      // the moments worth a frame: a radio call at the wheel, the server-room reveal
+      if (h.callout && st.drv && radioShots < 2) {
+        radioShots++;
+        await snap('radio');
+      }
+      if (h.sub && /GPUs|giant screen/.test(h.sub.en) && !hallShot) {
+        hallShot = true;
+        await sleep(400);
+        await snap('hall');
       }
       if (h.card && h.card.hz !== lastCard) {
         lastCard = h.card.hz;
@@ -294,7 +313,8 @@ for (const n of chapters) {
   try {
     r = await play(n);
   } catch (e) {
-    console.log(`ABORT in chapter ${n}: ${e?.message ?? e}\n  last objectives: ${trail.join(' | ')}`);
+    console.log(`ABORT in chapter ${n}: ${e?.message ?? e}\n  last objectives: ${trail.join(' | ')}\n  last console:\n    ${recent.join('\n    ')}`);
+    console.log(`  url now: ${page.url()}`);
     await shot(`ch${n}-abort`);
     await browser.close().catch(() => undefined);
     process.exit(1);

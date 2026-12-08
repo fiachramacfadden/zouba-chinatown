@@ -173,8 +173,8 @@ class StoryWorld {
       c.textBaseline = 'middle';
       c.font = `700 44px ${EN}`;
       c.fillText('DC1', 128, 40);
-      c.font = `500 16px ${EN}`;
-      c.fillText('LOADING BAY · NO PARKING', 128, 78);
+      c.font = `600 12.5px ${EN}`;
+      c.fillText('LOADING BAY · NO PARKING · NO DURIANS', 128, 78);
     });
     const shutter = canvasTex(64, 64, (c) => {
       c.fillStyle = '#9ca3af';
@@ -200,7 +200,7 @@ class StoryWorld {
       c.font = `800 70px ${CN}`;
       c.fillText('空气炸锅', 256, 58);
       c.font = `700 30px ${EN}`;
-      c.fillText('↑ THIS SIDE UP ↑', 256, 126);
+      c.fillText('NOTHING SUSPICIOUS INSIDE', 256, 126);
     });
     const dm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const side of [-1, 1]) {

@@ -135,7 +135,9 @@ const S1 = {
       E(HL, 'Megaswee makes air fryers. Ten thousand of them.'),
       E(HL, 'Our office is small. Ten desks, one cat.'),
       E(HL, 'The cat is Head of Sales.'),
+      E(HL, 'My 名片 is also a USB stick. And a ruler. Do not put it in the toaster.'),
       E(HL, 'Air fryers… I do love air.'),
+      E(HL, 'If anyone asks, we are a normal company. Normal. Very normal.'),
       E(HL, 'You drive well. I will call you 小走. Little Walk.'),
     ],
   },
@@ -144,7 +146,7 @@ const S1 = {
     lines: [
       E('Car-park guard', '您好! Card, please.'),
       E('Car-park guard', 'A kopi receipt? Ha. The 名片, please.'),
-      E('Car-park guard', 'Megaswee. OK, go in.'),
+      E('Car-park guard', 'Megaswee. OK, go in. Your boss choped the visitor bay with a tissue packet. Since March.'),
       L('You', '您好！', 'nín hǎo!', 'Hello!'),
       E('Car-park guard', 'Wah, so polite!'),
     ],
@@ -275,7 +277,7 @@ const S2 = {
       E(HL_PHONE, 'Two 灯笼 on the 左边, two on the 右边.'),
       E(HL_PHONE, 'No! That is the 右边!'),
       E(HL_PHONE, '左边. The second one.'),
-      E('', 'A key, taped under the 灯笼.'),
+      E('', 'A key, taped under the 灯笼. The tape says TOP SECRET KEY, in marker.'),
       E(HL_PHONE, 'You found it? Good. The cat did not.'),
       E(HL_PHONE, 'Now get a 车. Bring it to Ann Siang Hill. I will call the turns.'),
     ],
@@ -285,11 +287,15 @@ const S2 = {
       L(HL_PHONE, '左边！', 'zuǒ biān!', 'Left!'),
       L(HL_PHONE, '右边！', 'yòu biān!', 'Right!'),
       E(HL_PHONE, 'Straight on.'),
-      E(HL_PHONE, 'Wrong way, 小走. Turn round.'),
+      E(HL_PHONE, 'Wrong way, 小走. Keep going and you reach Malaysia.'),
     ],
   },
   hill: {
-    lines: [E(HL, 'The key. Good.'), E(HL, 'Friday is the office party. You are my driver. 再见.')],
+    lines: [
+      E('', '红乐 is standing in a parking space she has choped with a tissue packet.'),
+      E(HL, 'The key. Good. It opens nothing. I wanted to see if you can read 左边.'),
+      E(HL, 'Friday is the office party. You are my driver. 再见.'),
+    ],
   },
 } satisfies Record<string, Scene>;
 
@@ -442,7 +448,7 @@ const S3 = {
   reception: {
     teach: ['zhegebunengshuo'],
     lines: [
-      E('', 'Ten desks, a whiteboard, one cat. The cat bed says: Head of Sales.'),
+      E('', 'Ten desks, one cat, and a tissue packet choping every chair. Nobody is sitting down.'),
       E('Receptionist', '您好! And what do you do?'),
       E(HL_PHONE, 'Say it: 这个不能说. “That, I cannot say.”'),
       L('You', '这个不能说。', 'zhè ge bù néng shuō.', 'That, I cannot say.'),
@@ -455,6 +461,7 @@ const S3 = {
     lines: [
       L(HL, '这个不能说……', 'zhè ge bù néng shuō……', '“That, I cannot say”… Very good. Very good.'),
       E(HL, 'The Wi-Fi password is a state secret. It is also on the whiteboard.'),
+      E(HL, 'The cat is employee of the month again. Twelve months in a row. I have spoken to HR.'),
       E(HL, 'Take the lift down. Next time, we talk money.'),
     ],
   },
@@ -559,16 +566,16 @@ const S4 = {
     lines: [E(HL, 'First stop: the kopi stall at Maxwell.'), E(HL, 'They have a bill for me. Twelve kopi.'), E(HL, 'Do not ask why twelve.')],
   },
   kopi: {
-    lines: [E('Kopi uncle', '红乐 again? Her bill.'), L('You', '多少钱？', 'duō shao qián?', 'How much?'), E('Kopi uncle', 'Twelve dollars. She never pays herself.')],
+    lines: [E('Kopi uncle', 'Fifty people in the queue and she sends you to the front. 红乐 again? Her bill.'), L('You', '多少钱？', 'duō shao qián?', 'How much?'), E('Kopi uncle', 'Twelve dollars. She never pays herself.')],
   },
-  drive2: { lines: [E(HL, 'Next: bak kwa, for the office. The cat likes it.')] },
+  drive2: { lines: [E(HL, 'Next: bak kwa, for the office. The cat likes it.'), E(HL, 'The cat also has a fee. It is paid in bak kwa. It is a better negotiator than you.')] },
   bakkwa: {
     teach: ['taiguile'],
     lines: [
       E('Bak kwa uncle', 'Half a kilo for 红乐? Two hundred dollars.'),
       E(HL, 'Two hundred? Tell him: 太贵了!'),
       L('You', '太贵了！', 'tài guì le!', 'Too expensive!'),
-      E('Bak kwa uncle', 'Aiyoh. OK, OK. Forty.'),
+      E('Bak kwa uncle', 'Aiyoh. Forty, can or not?'),
       E('', 'You pay forty. 红乐 calls it daylight robbery and eats a slice anyway.'),
       E('Bak kwa uncle', 'So much air fryer… What does she really make?'),
       L('You', '这个不能说。', 'zhè ge bù néng shuō.', 'That, I cannot say.'),
@@ -708,7 +715,7 @@ export const RADIO: Record<Call, { hz: string; py: string; en: string; test: str
   kuai: { hz: '快一点！', py: 'kuài yì diǎn!', en: 'Faster!', test: '快一点' },
   man: { hz: '', py: '', en: 'Slow down!', test: '' },
   xiaoxin: { hz: '', py: '', en: 'Careful!', test: '' },
-  jingcha: { hz: '', py: '', en: 'Police ahead!', test: '' },
+  jingcha: { hz: '', py: '', en: 'Police ahead! Look normal!', test: '' },
   zuo: { hz: '左边！', py: 'zuǒ biān!', en: 'Left!', test: '左边' },
   you: { hz: '右边！', py: 'yòu biān!', en: 'Right!', test: '右边' },
   zhi: { hz: '', py: '', en: 'Straight on!', test: '' },
@@ -725,9 +732,20 @@ const S5 = {
   },
   radio: { lines: Object.values(RADIO).map((r) => (r.hz ? L(HL_RADIO, r.hz, r.py, r.en) : E(HL_RADIO, r.en))) },
   bust: {
-    lines: [L('Police', '下车！', 'xià chē!', 'Get out of the van!'), E(HL_PHONE, 'Officer, that van is mine. … Yes, mine. No problem.')],
+    lines: [
+      L('Police', '下车！', 'xià chē!', 'Get out of the van!'),
+      E(HL_PHONE, 'Officer, that van is mine. … Yes, mine. No problem.'),
+      E('Police', 'Any durian inside?'),
+      E('Police', 'Only air fryers? … OK, can go.'),
+    ],
   },
-  end: { lines: [E(HL_RADIO, 'Good. Leave the van. We walk.'), E(HL, 'The crates? Never mind them. Next: DC1.')] },
+  end: {
+    lines: [
+      E(HL_RADIO, 'Good. Leave the van. We walk.'),
+      E(HL, 'The crates? If anyone asks, those are very small air fryers.'),
+      E(HL, 'Next: DC1.'),
+    ],
+  },
 } satisfies Record<string, Scene>;
 /** each radio call is a test of understanding (you act on it), so it goes through the gate too */
 const radioGate = (k: Call): QuizDef => ({ id: `h5-radio-${k}`, title: '', prompt: '', options: [opt(RADIO[k].hz, RADIO[k].py, RADIO[k].en)], correctIndex: 0, tests: [RADIO[k].test] });
@@ -863,7 +881,7 @@ const S6 = {
   },
   sneak: {
     lines: [
-      E(HL_RADIO, 'A night guard. When he looks at his phone, move. When he looks up, freeze.'),
+      E(HL_RADIO, 'A night guard. When he looks at his phone, move. When he looks up, freeze. Be a coat stand.'),
       E('Night guard', '…Hm?'),
       E('Night guard', 'Hello? Anyone there? … Must be the cat.'),
     ],
@@ -879,7 +897,7 @@ const S6 = {
   },
   hall: {
     lines: [
-      E('', 'Ten thousand GPUs. One tray of kaya toast. One giant screen.'),
+      E('', 'Ten thousand GPUs, kept warm by one tray of kaya toast. One giant screen.'),
       E('Screen', 'Chicken-rice chilli sauce recipe · 99.9%'),
       E(HL_RADIO, 'Print it. Then out.'),
       E('', 'An alarm starts to whoop.'),
@@ -887,7 +905,7 @@ const S6 = {
   },
   exit: {
     teach: ['chukou'],
-    lines: [E(HL_RADIO, 'The 出口! Fast!'), E(HL_RADIO, 'Too slow. … It is fine. It is my alarm.')],
+    lines: [E(HL_RADIO, 'The 出口! Fast!'), E(HL_RADIO, 'Too slow. … It is fine. It is my alarm. It plays my ringtone.')],
   },
   finale: {
     choice: true,

@@ -247,7 +247,12 @@ export class MissionRunner {
   /** our anchors in the shared UI's terms */
   uiAnchor(a: Anchor | null): UiAnchor | null {
     if (!a) return null;
-    if ('spot' in a) return { spot: a.spot };
+    // the shared UI finds people by spot; a car, stall or counter is tracked by its position (cars move)
+    if ('spot' in a && a.spot.startsWith('npc-')) return { spot: a.spot };
+    if ('spot' in a) {
+      const fallback = this.where(a);
+      return fallback ? { get: () => this.where(a) ?? fallback } : null;
+    }
     const w = this.where(a);
     return w ? { at: w } : null;
   }

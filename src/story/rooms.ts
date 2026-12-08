@@ -114,6 +114,54 @@ function cnSign(text: string, bg: string, fg: string): Paint {
   };
 }
 
+/** a laminated A4 notice, office style */
+function notice(title: string, lines: string[], accent = '#b91c1c'): Paint {
+  return (c, w, h) => {
+    c.fillStyle = '#fbfaf6';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = accent;
+    c.fillRect(0, 0, w, h * 0.2);
+    centred(c);
+    c.fillStyle = '#ffffff';
+    fitText(c, title, w / 2, h * 0.1, w * 0.9, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.12));
+    c.fillStyle = '#1f2937';
+    lines.forEach((l, i) => fitText(c, l, w / 2, h * (0.36 + i * 0.16), w * 0.88, (p) => `600 ${p}px ${EN_FONT}`, Math.round(h * 0.1)));
+  };
+}
+
+/** EMPLOYEE OF THE MONTH: the cat, every month */
+function catPoster(c: CanvasRenderingContext2D, w: number, h: number) {
+  c.fillStyle = '#1e3a5f';
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = '#f2b33d';
+  c.fillRect(w * 0.06, h * 0.04, w * 0.88, h * 0.92);
+  c.fillStyle = '#fffaf0';
+  c.fillRect(w * 0.1, h * 0.07, w * 0.8, h * 0.86);
+  centred(c);
+  c.fillStyle = '#1e3a5f';
+  fitText(c, 'EMPLOYEE OF THE MONTH', w / 2, h * 0.14, w * 0.74, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.07));
+  // the cat, as a ginger silhouette in a frame
+  c.fillStyle = '#e08a3c';
+  c.beginPath();
+  c.ellipse(w / 2, h * 0.5, w * 0.2, h * 0.17, 0, 0, Math.PI * 2);
+  c.fill();
+  c.beginPath();
+  c.arc(w / 2, h * 0.32, w * 0.12, 0, Math.PI * 2);
+  c.fill();
+  for (const sx of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(w / 2 + sx * w * 0.11, h * 0.3);
+    c.lineTo(w / 2 + sx * w * 0.09, h * 0.2);
+    c.lineTo(w / 2 + sx * w * 0.03, h * 0.25);
+    c.fill();
+  }
+  c.fillStyle = '#1f2937';
+  fitText(c, 'HEAD OF SALES', w / 2, h * 0.73, w * 0.7, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.065));
+  c.fillStyle = '#6b7280';
+  fitText(c, 'JAN · FEB · MAR · APR · MAY · JUN', w / 2, h * 0.81, w * 0.76, (p) => `600 ${p}px ${EN_FONT}`, Math.round(h * 0.042));
+  fitText(c, 'JUL · AUG · SEP · OCT · NOV · DEC', w / 2, h * 0.87, w * 0.76, (p) => `600 ${p}px ${EN_FONT}`, Math.round(h * 0.042));
+}
+
 function recipeScreen(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#04110a';
   c.fillRect(0, 0, w, h);
@@ -158,6 +206,8 @@ export const MEGASWEE: InteriorDef = {
       name: paint(atlas, 600, 120, plaque('MEGASWEE PTE LTD', '#08-08 · SWEE TOWER')),
       lift: paint(atlas, 240, 80, plaque('LIFT', '', '#2b2f33')),
       sales: paint(atlas, 260, 70, plaque('HEAD OF SALES', '', '#f4efe4', '#3b2a1e')),
+      poster: paint(atlas, 360, 504, catPoster),
+      liftRules: paint(atlas, 300, 220, notice('LIFT RULES', ['NO DURIANS', 'NO STATE SECRETS', 'NO CHOPING THE LIFT'])),
       cake: paint(atlas, 200, 120, (c, w, h) => {
         c.fillStyle = '#1f2937';
         c.fillRect(0, 0, w, h);
@@ -201,6 +251,14 @@ export const MEGASWEE: InteriorDef = {
     b.box(M.steel, W - 1.6, 0, D - WT - 0.04, 1.2, 2.2, 0.06);
     b.box(M.black, W - 1.6, 0, D - WT - 0.08, 0.02, 2.2, 0.02);
     b.panel(ATLAS, W - 1.6, 2.45, D - WT - 0.02, 0.72, 0.24, Math.PI, R.lift);
+    // office humour: the cat is employee of the month (every month), the lift has rules, every chair is choped
+    b.panel(ATLAS, WT + 0.05, 1.55, 7.2, 0.9, 1.26, Math.PI / 2, R.poster);
+    b.panel(ATLAS, W - 2.65, 1.35, D - WT - 0.02, 0.46, 0.34, Math.PI, R.liftRules);
+    DESKS.forEach(([x, z], i) => {
+      if (i % 4 === 3) return; // somebody is actually sitting there
+      b.box({ color: '#f5f5f0', roughness: 0.9 }, x + 0.06, 0.51, z - 0.62, 0.12, 0.035, 0.08);
+      b.box({ color: '#3b82f6', roughness: 0.7 }, x + 0.06, 0.5455, z - 0.62, 0.122, 0.004, 0.03);
+    });
     // ceiling
     for (let z = 2; z < D; z += 3) for (const x of [2.5, 6.0, 9.0]) downlight(b, x, H, z, null, 0.09);
     cassetteAC(b, W / 2, D / 2, H);
@@ -241,6 +299,15 @@ export const SWEE_DC1: InteriorDef = {
     const W = L.width, D = L.depth, H = L.height, P = DC1_PARTITION_T;
     const signs = DC1_SIGNS.map((t) => paint(atlas, 300, 120, t === '危险' ? cnSign(t, '#facc15', '#111111') : t === '出口' ? cnSign(t, '#15803d', '#ffffff') : t === '禁止进入' ? cnSign(t, '#ffffff', '#b91c1c') : cnSign(t, '#1f2937', '#e5e7eb')));
     const screen = paint(atlas, 1024, 420, recipeScreen);
+    const chope = paint(atlas, 300, 220, notice('PLEASE', ['DO NOT CHOPE', 'THE SERVERS', 'WITH TISSUE PACKETS'], '#1f2937'));
+    const airBox = paint(atlas, 200, 120, (c, w, h) => {
+      c.fillStyle = '#c9a46a';
+      c.fillRect(0, 0, w, h);
+      centred(c);
+      c.fillStyle = '#1b1b1b';
+      fitText(c, '空气炸锅', w / 2, h * 0.32, w * 0.86, (p) => `800 ${p}px ${CN_FONT}`, Math.round(h * 0.3));
+      fitText(c, 'CONTENTS: 100% AIR', w / 2, h * 0.72, w * 0.9, (p) => `700 ${p}px ${EN_FONT}`, Math.round(h * 0.14));
+    });
     const exit = paint(atlas, 300, 120, cnSign('出口', '#15803d', '#ffffff'));
     const shutter = paint(atlas, 256, 256, (c, w, h) => {
       c.fillStyle = '#9ca3af';
@@ -263,6 +330,15 @@ export const SWEE_DC1: InteriorDef = {
       b.slab({ color: '#0f1115', roughness: 0.5, metalness: 0.4 }, x - 0.4, 0, 9.0, x + 0.4, 2.2, 15.0);
       for (let z = 9.3; z < 14.9; z += 0.6)
         for (const side of [-1, 1]) b.box({ color: '#22c55e', emissive: (Math.round(z * 10) + x) % 3 ? '#22c55e' : '#38bdf8', emissiveIntensity: 1.6, noAO: true }, x + side * 0.405, 0.4 + ((z * 7) % 1.4), z, 0.01, 0.03, 0.06);
+    }
+    // a notice on the first rack, and somebody has choped it anyway (a tissue packet on top)
+    b.panel(ATLAS, 6.0, 1.25, 8.985, 0.5, 0.37, Math.PI, chope);
+    b.box({ color: '#f5f5f0', roughness: 0.9 }, 6.0, 2.2, 9.4, 0.12, 0.035, 0.08);
+    b.box({ color: '#3b82f6', roughness: 0.7 }, 6.0, 2.2355, 9.4, 0.122, 0.004, 0.03);
+    // the "air fryer" boxes in the bay
+    for (const [bx, by] of [[8.0, 0], [8.0, 0.5], [8.65, 0], [11.7, 0]] as [number, number][]) {
+      b.box({ color: '#c9a46a', roughness: 0.85 }, bx, by, 5.8, 0.6, 0.48, 0.5);
+      b.panel(ATLAS, bx, by + 0.24, 5.545, 0.5, 0.3, Math.PI, airBox);
     }
     // one tray of kaya toast, kept warm on top of a rack
     toastPlate(b, 6.0, 2.21, 12.0);

@@ -724,7 +724,9 @@ export class GameEngine {
     const named = new Map<string, number>();
     interiors.onChange((e) => {
       ambientAudio.setIndoor(e.ambience ?? null);
-      if (e.id && performance.now() - (named.get(e.id) ?? -1e9) > 90000 && named.set(e.id, performance.now())) gameEvents.emit({ type: 'notify', title: e.en ?? '', body: 'Walk up to the counter to order.', hanzi: e.cn ?? undefined });
+      // only places with a counter: the story's office and server room have nothing to order
+      const hasCounter = Boolean(e.id) && interiors.counters().some((c) => c.room === e.id);
+      if (e.id && hasCounter && performance.now() - (named.get(e.id) ?? -1e9) > 90000 && named.set(e.id, performance.now())) gameEvents.emit({ type: 'notify', title: e.en ?? '', body: 'Walk up to the counter to order.', hanzi: e.cn ?? undefined });
     });
     bootMark('city started');
     this.playerPos.y = this.city.getWalkableFloorY(this.playerPos.x, this.playerPos.z);

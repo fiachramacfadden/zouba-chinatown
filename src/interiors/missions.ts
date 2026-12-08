@@ -84,7 +84,7 @@ const S_TA = {
       E(TA, 'Drink? Black with sugar is 咖啡乌. Kopi-O.'),
       E(TA, 'One 杯?'),
       L('You', '咖啡乌。', 'kā fēi wū.', 'A kopi-O.'),
-      E(TA, 'Two dollars. Sit, sit!'),
+      E(TA, 'Two dollars. Sit anywhere. Except there. And there. Those are choped.'),
     ],
   },
 } satisfies Record<string, Scene>;
