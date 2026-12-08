@@ -12,3 +12,8 @@ dist-server/
 
 # Local notes
 HANDOVER.md
+
+# Test and tool output
+out/
+tests/out/
+__pycache__/
