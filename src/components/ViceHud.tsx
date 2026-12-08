@@ -163,6 +163,12 @@ const Objective: React.FC = () => {
 const BANNER_MS = 2600;
 
 type BannerEv = Extract<GameEvent, { type: 'banner' }>;
+/** The game's own words for its big moments, in the language it teaches (what the event is called in code stays as it was). */
+const OWN_WORDS: Record<string, [string, string]> = {
+  'MISSION PASSED': ['成了！', 'done'],
+  BUSTED: ['站住！', 'stop'],
+  'LOST THEM': ['甩掉了！', 'lost them'],
+};
 const Banner: React.FC = () => {
   const [b, setB] = useState<{ e: BannerEv; k: number } | null>(null);
   useEffect(() => {
@@ -215,7 +221,18 @@ const Banner: React.FC = () => {
   return (
     <div id="hud-banner" className="fixed inset-x-0 top-[24%] z-40 pointer-events-none select-none flex justify-center" style={{ fontFamily: T.ui, textShadow: T.textShadow }}>
       <div key={b.k} className="vh-anim flex flex-col items-center text-center" style={{ animation: `vh-banner ${BANNER_MS}ms ease-out both` }}>
-        <div className="zb-hz" style={{ fontSize: 34, fontWeight: 700, color: '#fff' }}>{/^[A-Z !?.']+$/.test(b.e.text) ? b.e.text.charAt(0) + b.e.text.slice(1).toLowerCase() : b.e.text}</div>
+        <div className="zb-hz" style={{ fontSize: 34, fontWeight: 700, color: '#fff' }}>
+          {OWN_WORDS[b.e.text] ? (
+            <>
+              <span lang="zh-Hans">{OWN_WORDS[b.e.text][0]}</span>
+              <span style={{ marginLeft: 10, font: `500 15px ${T.ui}`, color: T.g1 }}>{OWN_WORDS[b.e.text][1]}</span>
+            </>
+          ) : /^[A-Z !?.']+$/.test(b.e.text) ? (
+            b.e.text.charAt(0) + b.e.text.slice(1).toLowerCase()
+          ) : (
+            b.e.text
+          )}
+        </div>
         {score && <div style={{ font: `700 22px ${T.ui}`, color: tone === 'fail' ? T.g1 : T.acc, marginTop: 4 }}>{score}%</div>}
         {rest && <div className="font-cn" style={{ fontSize: 16, fontWeight: 500, color: T.g1, marginTop: 6, maxWidth: '60vw' }}>{rest}</div>}
       </div>
