@@ -25,6 +25,7 @@ Where photographs of different dates disagree, the newest wins.
 | [Templo Sri Mariamman, Singapur, 2023-08-17, DD 22.jpg](https://commons.wikimedia.org/wiki/File:Templo_Sri_Mariamman,_Singapur,_2023-08-17,_DD_22.jpg) | 2023-08-17 | CC BY-SA 4.0 | Diego Delso | Tower and wall, 2023 |
 | [Sri Mariamman Temple 09-11-2023(1).jpg](https://commons.wikimedia.org/wiki/File:Sri_Mariamman_Temple_09-11-2023(1).jpg) | 2023-11-09 | CC BY-SA 4.0 | LN9267 | Gateway and street |
 | [Sri Mariamman Temple 09-11-2023(2).jpg](https://commons.wikimedia.org/wiki/File:Sri_Mariamman_Temple_09-11-2023(2).jpg) | 2023-11-09 | CC BY-SA 4.0 | LN9267 | **Primary.** Gateway at arm's length: slate-grey V-jointed ashlar, stepped plinth, teak doors of 3 x 13 coffered panels with turned bosses and hanging brass bells, brass studs, white NOTICE board, red tiled paving |
+| [Wikimania 2023-Singapore-Singapore today-Sri Mariamman Temple-03003.jpg](https://commons.wikimedia.org/wiki/File:Wikimania_2023-Singapore-Singapore_today-Sri_Mariamman_Temple-03003.jpg), [-03004](https://commons.wikimedia.org/wiki/File:Wikimania_2023-Singapore-Singapore_today-Sri_Mariamman_Temple-03004.jpg), [-03014](https://commons.wikimedia.org/wiki/File:Wikimania_2023-Singapore-Singapore_today-Sri_Mariamman_Temple-03014.jpg) | 2023-08-21 | CC BY-SA 4.0 | Rainer Halama | **Primary night reference (after the 2023 repaint).** Tower floodlit bright white from the floods on the gateway cornice, brightest on the lowest tiers; cool white porch light in the doorway; unlit compound walls; the bull pair on the Pagoda St corner lying side by side, garlanded (the red and blue fairy lights are National Day decoration and are not built) |
 | [A night view of a lighted Sri Mariamman Temple.jpg](https://commons.wikimedia.org/wiki/File:A_night_view_of_a_lighted_Sri_Mariamman_Temple.jpg) | 2012-06-22 | CC BY 2.0 | Allie_Caulfield from Germany | Night: the tower is floodlit from its own ledges (pre-2023 paint scheme, used for lighting only) |
 | [Sri Mariamman Temple, Singapore, August 2023.jpg](https://commons.wikimedia.org/wiki/File:Sri_Mariamman_Temple,_Singapore,_August_2023.jpg) | 2023-08-14 | CC BY-SA 4.0 | Ralff Nestor Nacor | Tower in street context |
 | [Singapore (2026) - 182.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(2026)_-_182.jpg) | 2026-11-23 | CC BY-SA 4.0 | Another Believer | Courtyard detail |
@@ -33,6 +34,36 @@ Where photographs of different dates disagree, the newest wins.
 Also: `smt.jpg` in the accuracy audit set, [Singapore, Sri Mariamman Temple, China Town - panoramio](https://commons.wikimedia.org/wiki/File:Singapore,_Sri_Mariamman_Temple,_China_Town_-_panoramio.jpg) (CC BY 3.0, 2013): bulls side by side on the corner of the wall, garlands and saddle cloths, tail over the wall edge, depth of the maroon cornice.
 
 Facts: six-tier gopuram rebuilt 1925, restored 1960s, repainted for the consecration of 12 Feb 2023 ([Wikipedia](https://en.wikipedia.org/wiki/Sri_Mariamman_Temple,_Singapore); [Roots.sg, National Monument](https://www.roots.gov.sg/places/places-landing/Places/national-monuments/sri-mariamman-temple)).
+
+### Measured proportions (second, independent measurement, 2026-12-09)
+
+Sources: (a) the perspective-corrected elevation [Templo Sri Mariamman, Singapur, 2023-08-17, DD 22](https://commons.wikimedia.org/wiki/File:Templo_Sri_Mariamman,_Singapur,_2023-08-17,_DD_22.jpg) (taken square-on from across South Bridge Rd); (b) [Sri Mariamman Temple, October 2024](https://commons.wikimedia.org/wiki/File:Sri_Mariamman_Temple,_October_2024.jpg) (2024-10-25, taken from the left of the axis, camera tilted up); (c) the OpenStreetMap outline, where the tower steps 2.5 m forward of the wall over a 7.84 m frontage (taken as the plinth).
+Scale: plinth = 7.84 m gives 145 px/m on (a); adults at the door then come out at 1.7-1.8 m once their distance in front of the wall is allowed for.
+
+| Quantity | (a) 2023-08-17 | (b) 2024-10-25 | First measurement (handoff) | Built |
+|---|---|---|---|---|
+| Gateway storey height / body width | 0.96 | 1.04 (inflated by the upward tilt) | 0.85 (6.3 / 7.4) | 0.955 (6.3 / 6.6) |
+| Plinth width / body width | 1.17 | 1.22 | 1.09 | 1.18 |
+| Cornice width / body width | 1.20 | 1.18 | 1.12 | 1.18 |
+| Door opening | 3.45 x 5.3 m | 3.6 x 5.6 m | 3.0 x 5.25 m | 3.4 x 5.25 m |
+| Total height to the kalasam tips / storey height | 2.75 (17.3 m; about 17.7 m once the set-back of the upper tiers is allowed for) | 2.35 (compressed by the tilt) | about 17 m | 17.7 m |
+| Figure tiers with a doorway | **5**, plus the barrel roof | 5 | 6 (wrong) | 5 |
+
+**Disagreements found and fixed:** the first pass built six figure tiers of nearly equal height on a 7.4 m body. The tower has five figure tiers that shrink quickly, on a 6.6 m body.
+
+Per tier, from (a) (floor level above ground; floor-to-floor height; ledge width; wall width; height of a standing figure with crown):
+
+| Tier | Floor | Height | Ledge | Wall | Standing figure |
+|---|---|---|---|---|---|
+| 1 | 6.7 m | 2.5 m | 7.8 m | about 6.2 m (hidden) | 1.9 m (taller than life) |
+| 2 | 9.2 m | 2.0 m | 7.1 m | 5.4 m | 1.44 m |
+| 3 | 11.2 m | 1.8 m | 6.3 m | 4.75 m | 1.2 m |
+| 4 | 13.0 m | 1.6 m | 5.55 m | 4.1 m | 0.9 m |
+| 5 | 14.6 m | 1.15 m | 4.9 m | 3.65 m | 0.86 m |
+| roof | 15.75 m | vault 0.85 m | cornice 4.45 m | vault 4.0 m long | kalasam about 0.95 m |
+
+The figures stand 75-80% of their tier's full height and overlap the entablature above them; the wall behind is almost hidden.
+Composition per tier (front, left to right) is transcribed in `src/game/sriMariamman.ts` (FRONT table). Depth (4.6 m) is an estimate from the 2024-01-22 three-quarter view: no square-on side photograph was found.
 
 **Correction to the accuracy audit (item 7).** The audit asks for a cream gateway storey, from a 2013 photograph.
 Every photograph from 2023 onward (2023-11-09, 2024-10-25, 2026-11-23) shows the gateway storey painted
@@ -55,6 +86,30 @@ There is also no red "SRI MARIAMMAN" name board over the door in any of them, so
 | [Jamae Mosque gateway 02.jpg](https://commons.wikimedia.org/wiki/File:Jamae_Mosque_gateway_02.jpg) | 2026-09-18 | CC BY 4.0 | M. Adrian Jurhami | Gateway, second view |
 
 Also from the audit set: [Jamae Mosque gateway 01](https://commons.wikimedia.org/wiki/File:Jamae_Mosque_gateway_01.jpg) (CC BY 4.0, 2026-09-18): elevation used for the storey count (seven niche storeys and a latticed lantern per minaret), the five white bands on each pier, and the palace facade (row of pointed arches, central block between two domed turrets, lattice screens).
+
+### Measured proportions (2026-12-09)
+
+Sources: (a) [Masjid Jamae as seen from across South Bridge Road](https://commons.wikimedia.org/wiki/File:Masjid_Jamae_as_seen_from_across_South_Bridge_Road.jpg) (2026-03-26, square-on); (b) [Jamae Mosque gateway 02](https://commons.wikimedia.org/wiki/File:Jamae_Mosque_gateway_02.jpg) (2026-09-18, from the courtyard: storey count, plan and taper of the minarets); (c) [Closeup of Masjid Jamae minaret](https://commons.wikimedia.org/wiki/File:Closeup_of_Masjid_Jamae_minaret.jpg) (2026-03-26: cornice build-up, niche panels); (d) the OpenStreetMap outline: 5.95 m of frontage on South Bridge Rd.
+Scale: gate block (pier to pier) = 6.3 m gives 53.3 px/m on (a); the neighbouring shophouse's ground storey then measures 3.9 m and a lorry at the kerb about 3.2 m, both plausible.
+
+**Disagreement with the first pass:** it took 8.3 m for the gate block (that is the whole olive frontage, gate plus the 1.6 m wing wall with the plaque) and scaled everything from it, about 30% too large (5.6 m gate, 16 m minarets).
+
+| Quantity | Measured | First pass | Built |
+|---|---|---|---|
+| Gate block width (pier to pier) | 6.3 m | 8.3 m | 6.3 m |
+| Top of canopy / pier capitals | 4.9 m | 5.6 m | 4.88 m |
+| Pier width (half-octagon, battered) | 1.55 m | 1.95 m | 1.55 m |
+| White bands on each pier | 5, at 0.1 / 1.05 / 1.97 / 2.89 / 3.79 m | 5 | as measured |
+| Arch opening | 2.89 m wide, springing 2.46 m, crown 3.47 m (four-centred, slightly pointed) | 3.7 x 4.3 m round | as measured |
+| Minaret axes | 4.54 m apart | 6.4 m | 4.54 m |
+| Minaret base / top width | 1.34 m / 1.0 m | 1.78 / 1.3 m | 1.34 / 1.0 m |
+| Minaret storeys | 7 of paired round-headed niches (floors at 4.9, 5.71, 6.55, 7.40, 8.27, 9.11, 9.92 m), blank band to 11.0 m, lattice lantern to 11.43 m | 7 + lantern, each 1.3 m | as measured |
+| Dome top / finial tip | 12.0 m / 12.5 m | about 16 m | 12.03 / 12.5 m |
+| Palace facade between the minarets | 3.2 m wide, 4.9 to 6.4 m (turret domes 6.54 m) | 4.3 m wide, 1.95 m high | 3.2 m, 1.5 m high |
+| Wing wall left of the gate | 1.6 m wide, 4.8 m high, plaque 0.55 x 1.65 m | 3.0 m | 1.6 m |
+
+In the head of the arch hangs a dark timber fretwork screen with the shahada across the top and "JAMAE (CHULIA) MOSQUE" round its lower edge (read off (a)).
+No dated night photograph of the gateway was found on Commons (searched 2026-12-09), so its night lighting is not matched to a reference.
 
 Facts: built 1826-35 by the Chulias; South Indian gateway with a Neo-Classical prayer hall; National Monument since 1974 ([Roots.sg](https://www.roots.gov.sg/places/places-landing/Places/national-monuments/jamae-mosque); [Wikipedia](https://en.wikipedia.org/wiki/Masjid_Jamae)).
 

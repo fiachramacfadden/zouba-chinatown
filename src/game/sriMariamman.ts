@@ -459,7 +459,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
 }
 
 /** Offline preview hook (tools only): the tower alone in its own frame. */
-export function buildGopuramForPreview(): THREE.Group { return buildGopuram(sculptLib('mariamman'), {}); }
+export function buildGopuramForPreview(): THREE.Group { const t: Record<string, number> = {}; const g = buildGopuram(sculptLib('mariamman'), t); g.userData.tris = t; return g; }
 
 /** The printed notice on the right-hand pier (wording as on the board, 2023). */
 function noticeTexture(): THREE.CanvasTexture {
