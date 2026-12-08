@@ -8,7 +8,7 @@ import { Goods, ITEMS } from '../../interiors/goods';
 import { cached, mergeAll, roundBoxGeo } from '../hawker/propGeo';
 import { RoomBuilder } from './rb';
 import { roomDecals, type RoomDecals } from './roomTex';
-import { KM, CHAIR_SEAT, TABLE_TOP, condiments, drinksFridge, fanHub, kopiChair, kopiCup, marbleTable, shadowBlob, tissuePack, tubeLight, wallClock, wallPrint } from './kopiProps';
+import { KM, CHAIR_SEAT, TABLE_TOP, condiments, drinksFridge, fanHub, kopiChair, kopiCup, marbleTable, shadowBlob, tissuePack, tubeLight, wallClock, wallPrint, wallTv } from './kopiProps';
 import type { PersonSlot, RoomContent, RoomKind } from './types';
 
 interface DiningStyle {
@@ -36,9 +36,9 @@ const DARK_FLOOR: MatSpec = { pbr: 'woodfloor', scale: 1.6, color: '#8a8078', ro
 const TILE_FLOOR: MatSpec = { pbr: 'tiles', scale: 2.4, color: '#e6e1d6', roughness: 0.4 };
 const STYLES: Record<string, DiningStyle> = {
   restaurant: {
-    wall: '#eadfc8', dado: '#7a1f1a', floor: TILE_FLOOR, floorMean: '#d6d1c6', table: 'square', chair: KM.wood, counter: 'back', feature: 'cashier', lamps: 'tubes',
+    wall: '#f1e9d6', dado: null, floor: TILE_FLOOR, floorMean: '#d6d1c6', table: 'square', chair: KM.wood, counter: 'back', feature: 'cashier', lamps: 'tubes',
     counterTop: { pbr: 'marble', scale: 0.9, bright: 1.4, roughness: 0.3 }, counterBody: { color: '#7a1f1a', roughness: 0.45 },
-    light: { color: '#fff0d8', power: 0.9 }, attire: [{ shirt: '#f2f2f2' }, { apron: '#7a1a1a' }, { shirt: '#1b1b1b' }], busy: 0.6,
+    light: { color: '#fff0d8', power: 0.9 }, attire: [{ shirt: '#f2f2f2' }, { apron: '#7a1a1a' }, { shirt: '#1b1b1b' }], busy: 0.75,
   },
   cafe: {
     wall: '#ece7dc', dado: null, floor: WOOD_FLOOR, floorMean: '#9a7651', table: 'round', chair: { pbr: 'wood', scale: 0.45, roughness: 0.55 }, counter: 'back', feature: 'pastry', lamps: 'pendants',
@@ -229,6 +229,13 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   // ------------------------------------------------------------ walls and ceiling
   const wallX = st.counter === 'side' ? X(0.004) : X(W - 0.004), wf = st.counter === 'side' ? RY(Math.PI / 2) : RY(-Math.PI / 2);
   wallPrint(b, dc.dishes, wallX, 1.95, Math.min(Dp - 1.2, 2.6), 0.5, 0.78, wf, '#2a2a2a', '#f4ead2');
+  // dressed walls: calendar, licence and grade, a television, lucky red paper
+  const ow = st.counter === 'side' ? wallX : X(0.004), of = st.counter === 'side' ? wf : RY(Math.PI / 2);
+  wallPrint(b, dc.calendar, ow, 1.9, Math.min(Dp - 0.8, 1.3), 0.26, 0.39, of, null, '#c9414a');
+  wallPrint(b, dc.licence, wallX, 1.85, Math.min(Dp - 0.9, 4.1), 0.3, 0.22, wf, '#2a2a2a');
+  wallPrint(b, dc.grade, wallX, 1.85, Math.min(Dp - 0.6, 4.6), 0.2, 0.26, wf, '#2a2a2a');
+  wallPrint(b, dc.redPaper[0], W / 2, 2.55, Dp - 0.004, 0.36, 0.36, Math.PI, null, '#b3141d');
+  if (st.lamps === 'tubes' && Dp > 5) wallTv(b, dc, ow, 2.7, Math.min(Dp - 1.4, 5.2), of);
   if (st.lamps === 'tubes') wallClock(b, dc, X(0.004), 2.3, Math.min(Dp - 1, 3.4), RY(Math.PI / 2));
   if (st.lamps === 'tubes') {
     for (let z = 1.3; z < Dp - 0.5; z += 2.4) for (const x of W > 4.2 ? [W * 0.3, W * 0.7] : [W / 2]) tubeLight(b, x, H, z, 1.22, Math.PI / 2);

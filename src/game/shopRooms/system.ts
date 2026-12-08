@@ -26,9 +26,9 @@ export type RoomTier = 'low' | 'medium' | 'high';
 
 /** Distances (m from the camera to the opening) and caps per graphics tier. */
 export const ROOM_LOD: Record<RoomTier, { detail: number; main: number; flat: number; people: number; maxPeople: number; perRoom: number; keep: number; lightPx: number }> = {
-  low: { detail: 9, main: 15, flat: 40, people: 20, maxPeople: 8, perRoom: 4, keep: 8, lightPx: 1024 },
-  medium: { detail: 14, main: 24, flat: 65, people: 32, maxPeople: 18, perRoom: 7, keep: 16, lightPx: 2048 },
-  high: { detail: 22, main: 36, flat: 100, people: 45, maxPeople: 30, perRoom: 10, keep: 30, lightPx: 2048 },
+  low: { detail: 9, main: 15, flat: 40, people: 20, maxPeople: 10, perRoom: 5, keep: 8, lightPx: 1024 },
+  medium: { detail: 14, main: 24, flat: 65, people: 32, maxPeople: 24, perRoom: 9, keep: 16, lightPx: 2048 },
+  high: { detail: 22, main: 36, flat: 100, people: 45, maxPeople: 40, perRoom: 12, keep: 30, lightPx: 2048 },
 };
 const HYST = 2;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
@@ -45,7 +45,7 @@ for (const k of KINDS) for (const f of k.fronts) kindOf.set(f, k);
 // ?roomas=restaurant:kopitiam builds one front kind with another kind's generator (tests: a generator that the
 // city's current shop mix gives no deep plot can be looked at on real deep plots)
 if (typeof location !== 'undefined') {
-  const m = /[?&]roomas=([a-z]+):([a-z]+)/.exec(location.search);
+  const m = /[?&]roomas=([a-z]+)(?::|%3A|-)([a-z]+)/i.exec(location.search);
   if (m && kindOf.has(m[2])) kindOf.set(m[1], kindOf.get(m[2])!);
 }
 supportShopFronts([...kindOf.keys()]);
@@ -582,7 +582,7 @@ class ShopRoomSystem {
       const d = Math.hypot(r.mx - cam.x, r.mz - cam.z);
       r.d = d;
       // from behind the shopfront plane (inside another building, in a back lane) the room cannot be seen
-      const front = (cam.x - r.mx) * r.o.nx + (cam.z - r.mz) * r.o.nz > -0.5;
+      const front = this.insideViews || (cam.x - r.mx) * r.o.nx + (cam.z - r.mz) * r.o.nz > -0.5;
       const cur = r.state;
       const lim = (v: number, inside: boolean) => v + (inside ? HYST : 0);
       let want: State = 'far';
@@ -629,6 +629,8 @@ class ShopRoomSystem {
     }
   }
   private lightDirty = false;
+  /** tests: keep rooms drawn when the camera is inside them (the player never is) */
+  insideViews = false;
 
   /** Debug / tests: counts, states and the cost of what is built. */
   debug() {
