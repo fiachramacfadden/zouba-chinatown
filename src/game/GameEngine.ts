@@ -2289,6 +2289,7 @@ export class GameEngine {
 
   /** Compile every program variant `root` can draw with, now, for the current time of day. */
   private warmObject(root: THREE.Object3D) {
+    if (root !== this.tiles?.group) this.splitTwoPassMaterials(root);
     addSightFadeTree(root, (o) => o === this.tiles?.group);
     const layers = this.collectVariants(root);
     if (!layers.length) return;
@@ -2379,7 +2380,7 @@ export class GameEngine {
    * userData). syncMaterialMirrors() copies every later change to the original onto the clone, once
    * a frame, so night lighting, fades and colour changes still reach every mesh.
    */
-  private materialMirrors: { src: THREE.Material; dst: THREE.Material; ver: number }[] = [];
+  private materialMirrors: { src: THREE.Material; dst: THREE.Material; ver: number; side?: boolean }[] = [];
   private splitMaterialVariants(root: THREE.Object3D) {
     const kind = (o: any) => (o.isInstancedMesh ? (o.instanceColor ? 'ic' : 'i') : o.isBatchedMesh ? 'b' : o.isSkinnedMesh ? 's' : 'p');
     const users = new Map<THREE.Material, Map<string, THREE.Mesh[]>>();
@@ -2409,11 +2410,55 @@ export class GameEngine {
     if (this.materialMirrors.length) console.info(`[gpu] ${this.materialMirrors.length} material variant clones`);
   }
 
+  /**
+   * three draws a transparent double-sided material in two passes, back faces then front, and flips
+   * the material's side with needsUpdate for each: two program re-derivations per mesh per frame
+   * (glass panes, hair fringes, skylights: ~90 a frame). The same two passes as geometry groups with a
+   * back-face and a front-face clone draw identically, in the same order, without the flips. The
+   * clones follow the original through syncMaterialMirrors; photo mode reads the original from
+   * userData.zbTwoPass.
+   */
+  private twoPassPairs = new Map<THREE.Material, THREE.Material[]>();
+  private splitTwoPassMaterials(root: THREE.Object3D) {
+    const pairs = this.twoPassPairs;
+    const before = pairs.size;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      const mat = m.material;
+      if (!mat.transparent || mat.side !== THREE.DoubleSide || mat.forceSinglePass || (mat as any).isShaderMaterial) return;
+      const g = m.geometry;
+      if (g.groups.length && !g.userData.zbTwoPass) return;
+      let pair = pairs.get(mat);
+      if (!pair) {
+        pair = [THREE.BackSide, THREE.FrontSide].map((side) => {
+          const c = mat.clone();
+          c.side = side;
+          c.onBeforeCompile = mat.onBeforeCompile;
+          c.customProgramCacheKey = mat.customProgramCacheKey;
+          c.userData = mat.userData;
+          (c as any).defines = (mat as any).defines;
+          this.materialMirrors.push({ src: mat, dst: c, ver: mat.version, side: true });
+          return c;
+        });
+        pairs.set(mat, pair);
+      }
+      if (!g.userData.zbTwoPass) {
+        g.addGroup(0, Infinity, 0);
+        g.addGroup(0, Infinity, 1);
+        g.userData.zbTwoPass = true;
+      }
+      m.userData.zbTwoPass = mat;
+      m.material = pair;
+    });
+    if (pairs.size > before) console.info(`[gpu] ${pairs.size} two-pass materials split into back and front groups`);
+  }
+
   /** Once a frame: whatever changed on a split material since last frame, onto its clones. */
   private syncMaterialMirrors() {
     for (const mm of this.materialMirrors) {
       const s = mm.src as any, d = mm.dst as any;
-      for (const k of MIRROR_SCALARS) if (k in s && d[k] !== s[k]) d[k] = s[k];
+      for (const k of MIRROR_SCALARS) if (k in s && d[k] !== s[k] && (k !== 'side' || !mm.side)) d[k] = s[k];
       for (const k of MIRROR_COLORS) if (s[k]?.isColor && !d[k].equals(s[k])) d[k].copy(s[k]);
       if (s.version !== mm.ver) {
         mm.ver = s.version;
@@ -2446,6 +2491,7 @@ export class GameEngine {
     // Poles, posts and signs between the camera and the player dither out (camera/sightFade.ts):
     // hooked before anything compiles, so the warm-up builds the programs that will be used.
     this.splitMaterialVariants(this.scene);
+    this.splitTwoPassMaterials(this.scene);
     addSightFadeTree(this.scene, (o) => o === this.tiles?.group);
     // With KHR_parallel_shader_compile the driver compiles them off the main thread.
     const layers = this.collectVariants(this.scene);
