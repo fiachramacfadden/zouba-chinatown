@@ -100,7 +100,7 @@ export const ChoiceCard: React.FC<Props> = ({ quiz, onAnswer, onClose }) => {
           return lang === 'english' ? (
             <Pill key={i} i={i} k={String(i + 1)} state={state} en={opt.english} py={reveal ? `${opt.hanzi} ${opt.pinyin}` : undefined} onClick={() => choose(i)} />
           ) : (
-            <Pill key={i} i={i} k={String(i + 1)} state={state} hz={opt.hanzi} py={lang === 'both' || reveal ? opt.pinyin : undefined} en={reveal ? opt.english : undefined} onClick={() => choose(i)} />
+            <Pill key={i} i={i} k={String(i + 1)} state={state} big hz={opt.hanzi} py={lang === 'both' || reveal ? opt.pinyin : undefined} en={reveal ? opt.english : undefined} onClick={() => choose(i)} />
           );
         })}
         {quiz.audio && (

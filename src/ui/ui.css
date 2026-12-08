@@ -532,6 +532,9 @@ button.zb-bubble {
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
+.zb-pill-hz[data-size='big'] {
+  font-size: var(--zb-t-28);
+}
 .zb-pill-hz[data-size='long'] {
   font-size: 17px;
 }

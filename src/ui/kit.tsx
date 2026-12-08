@@ -239,14 +239,16 @@ export interface PillProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonEle
   state?: 'yes' | 'no' | 'off';
   /** position in the row, for the entrance stagger */
   i?: number;
+  /** a reading question: the hanzi itself is what is being read, so it is set large */
+  big?: boolean;
 }
 
-export const Pill: React.FC<PillProps> = ({ k, hz, py, en, tail, tone, state, i = 0, style, ...rest }) => (
+export const Pill: React.FC<PillProps> = ({ k, hz, py, en, tail, tone, state, i = 0, big, style, ...rest }) => (
   <button type="button" className="zb-pill" data-tone={tone} data-state={state} style={{ ['--i' as string]: i, ...style }} {...rest}>
     {k && <K>{k}</K>}
     <span className="zb-pill-text">
       {hz && (
-        <span className="zb-pill-hz" lang="zh-Hans" data-size={[...hz].length > 7 ? 'long' : undefined}>
+        <span className="zb-pill-hz" lang="zh-Hans" data-size={[...hz].length > 7 ? 'long' : big && [...hz].length <= 3 ? 'big' : undefined}>
           {hz}
         </span>
       )}
