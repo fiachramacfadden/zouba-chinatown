@@ -61,7 +61,7 @@ const STYLES: Record<string, DiningStyle> = {
     light: { color: '#fff0d4', power: 1.0 }, attire: [{ apron: '#f2f2f2' }, { apron: '#b98448' }], busy: 0.3,
   },
 };
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f7f5ee', bright: 2.4, roughness: 0.95, normalScale: 0.25 };
+const CEILING: MatSpec = { color: '#f3f1ea', roughness: 0.95 };
 const farOf = (st: DiningStyle) => ({ wall: st.wall, dado: st.dado ?? st.wall, floor: st.floorMean, dadoH: st.dado ? 1.05 : 0 });
 
 /** Square four-legged timber table, 0.75 m, top at TABLE_TOP. */
@@ -97,7 +97,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const people: PersonSlot[] = [];
   const fans: { x: number; y: number; z: number }[] = [];
   let variant = 1 + Math.floor(rnd() * 900);
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 2.35, roughness: 0.92, normalScale: 0.3 };
+  const paint: MatSpec = { color: st.wall, roughness: 0.9 };
   const g = new Goods(Math.floor(rnd() * 100000) + 5);
 
   // ------------------------------------------------------------ shell

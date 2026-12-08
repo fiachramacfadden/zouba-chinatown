@@ -15,7 +15,7 @@ import {
 } from './kopiProps';
 
 const TILE: MatSpec = { pbr: 'tiles', scale: 0.8, color: '#f7f4ea', roughness: 0.32, envMapIntensity: 0.8 };
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f7f5ee', bright: 2.4, roughness: 0.95, normalScale: 0.25 };
+const CEILING: MatSpec = { color: '#f3f1ea', roughness: 0.95 };
 
 /** Wall paint above the dado and the glazed band that caps it: the palettes old coffee shops actually use. */
 const PALETTES: { wall: string; band: string }[] = [
@@ -41,7 +41,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const { flip, pal, floorKind } = finishes(rnd); // flip: the stall on the left instead of the right
   const X = (x: number) => (flip ? W - x : x);
   const RY = (ry: number) => (flip ? -ry : ry);
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: pal.wall, bright: 2.35, roughness: 0.92, normalScale: 0.3 };
+  const paint: MatSpec = { color: pal.wall, roughness: 0.9 };
   const band: MatSpec = { color: pal.band, roughness: 0.2, envMapIntensity: 0.9 };
   const people: PersonSlot[] = [];
   const fans: { x: number; y: number; z: number }[] = [];

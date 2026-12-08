@@ -16,6 +16,8 @@ import { onShopOpening, shopfrontRecords, shopOpenings, supportShopFronts, type 
 import { RoomBuilder, disposeRoomMeshes, type RoomMeshes } from './rb';
 import { paintRoomLight, setRoomLightStrength, type RoomLightPatch } from './roomLight';
 import { roomDecals } from './roomTex';
+import { material } from '../../interiors/kit';
+import { KM } from './kopiProps';
 import { kopitiamRoom } from './kopitiam';
 import { shelfShopRoom } from './shelfShop';
 import { diningRoom } from './diningRoom';
@@ -622,6 +624,15 @@ class ShopRoomSystem {
     // The night exposure is several stops up: the same tubes would burn out. Bring the field down as night comes on
     // so a lit shop reads bright against the dark street without clipping.
     setRoomLightStrength(LIGHT_GAIN * (1 - 0.8 * FACADE_NIGHT.value));
+    // lit panels and tubes too: at the night exposure their day strength blooms into a white haze over the whole shop
+    if (this.frame % 20 === 0) {
+      const k = 1 - 0.82 * FACADE_NIGHT.value;
+      if (k !== this.litK) {
+        this.litK = k;
+        const tex = roomDecals().atlas.texture;
+        for (const spec of [KM.tube, KM.warmLamp, KM.redLamp, KM.atlasLit]) material(spec, tex).emissiveIntensity = (spec.emissiveIntensity ?? 1) * k;
+      }
+    }
     if (this.stateDirty && this.state) {
       this.state.needsUpdate = true;
       this.stateDirty = false;
@@ -632,6 +643,7 @@ class ShopRoomSystem {
     }
   }
   private lightDirty = false;
+  private litK = 1;
   /** tests: keep rooms drawn when the camera is inside them (the player never is) */
   insideViews = false;
 

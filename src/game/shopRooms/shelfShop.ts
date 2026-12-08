@@ -85,7 +85,7 @@ const STYLES: Record<string, ShopStyle> = {
 
 // hardware shops: steel racking, boxed fittings and tins of paint, cartons on the floor
 STYLES.hardware = { ...STYLES.provision, frame: 'steel', stock: '#7f8a93', floorStock: 'cartons', shelves: [mixOf([2, tin], [2, box]), mixOf([3, box], [1, tin]), box, mixOf([2, box], [1, tin]), box] };
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f7f5ee', bright: 2.4, roughness: 0.95, normalScale: 0.25 };
+const CEILING: MatSpec = { color: '#f3f1ea', roughness: 0.95 };
 const LEVELS = [0.16, 0.56, 0.96, 1.36, 1.78];
 const SHELF_TOP = 2.16;
 
@@ -101,7 +101,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const people: PersonSlot[] = [];
   let variant = 1 + Math.floor(rnd() * 900);
   const frame = st.frame === 'wood' ? WOOD_FRAME : st.frame === 'white' ? WHITE_FRAME : STEEL_FRAME;
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 2.35, roughness: 0.92, normalScale: 0.3 };
+  const paint: MatSpec = { color: st.wall, roughness: 0.9 };
   const g = new Goods(Math.floor(rnd() * 100000) + 3);
 
   // ------------------------------------------------------------ shell
