@@ -2413,10 +2413,9 @@ export class GameEngine {
     const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
     if (!this.mxDressing && d < DRESS_RANGE) {
       try {
-        this.mxDressing = new MaxwellDressing();
+        this.mxDressing = new MaxwellDressing(this.quality.tier, lod);
         this.scene.add(this.mxDressing.root);
         this.mxDressingFrames = 0;
-        lod.visible = false;
         for (const p of this.city.steamParticles) p.mesh.visible = false;
         (window as any).__mxDressing = this.mxDressing;
       } catch (e) {
@@ -2426,7 +2425,6 @@ export class GameEngine {
     } else if (this.mxDressing && d > FREE_RANGE) {
       this.mxDressing.dispose();
       this.mxDressing = null;
-      lod.visible = true;
       for (const p of this.city.steamParticles) p.mesh.visible = true;
     }
     if (!this.mxDressing) return;
@@ -2464,6 +2462,7 @@ export class GameEngine {
       this.city.ceilingFans.forEach(ex);
       this.city.riverBoats.forEach((b) => ex(b.group));
       this.city.steamParticles.forEach((p) => ex(p.mesh));
+      ex(this.city.maxwellStallLod); // its zones swap with the close-up dressing (hawker/maxwellDressing.ts)
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {

@@ -14,7 +14,8 @@
 // Everything repeated is instanced (scatter.ts); small props draw only near the camera. Reflective
 // materials use a reflection probe captured inside the hall once the dressing is built.
 import * as THREE from 'three';
-import { dressTables, reliefGeo } from './tableDressing';
+import { dressTables, foodLod, TABLE_LOD } from './tableDressing';
+import { MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_CENTER_X, MAXWELL_CENTER_Z, MAXWELL_ROT_Y } from '../chinatownGps';
 import { maxwellStallLayout, MAXWELL_HERO_STALLS, MX_FLOOR, MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
@@ -31,8 +32,14 @@ const F = MX_FLOOR;
 const SW = MX_SLOT_W;
 const CT = 0.985; // counter top
 const BT = 0.9; // back worktop top
-const SMALL = 13; // small props draw within this many metres
-const MID = 24;
+let SMALL = 6; // small props draw within this many metres (set per tier)
+let MID = 10;
+/** Per graphics tier: radius round the camera in which hall zones show the close-up dressing. */
+const TIER_LOD: Record<string, { zone: number; small: number; mid: number; relief: number }> = {
+  low: { zone: 7, small: 3.5, mid: 6, relief: 0 },
+  medium: { zone: 11, small: 5, mid: 9, relief: 4 },
+  high: { zone: 16, small: 8, mid: 14, relief: 7 },
+};
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -214,7 +221,9 @@ function tubeLightGlowTexture(): THREE.CanvasTexture {
 
 export class MaxwellDressing {
   readonly root = new THREE.Group();
-  private scatter = new Scatter();
+  private scatter = new Scatter(mxZone);
+  private zones = new Uint8Array(MX_ZONE_COUNT);
+  private lod: { zone: number; small: number; mid: number; relief: number };
   private steam: Steam | null = null;
   private owned: (THREE.Material | THREE.Texture | THREE.BufferGeometry)[] = [];
   private probe: { cube: THREE.WebGLCubeRenderTarget; pm: THREE.WebGLRenderTarget | null; at: number; done: number } | null = null;
@@ -222,7 +231,17 @@ export class MaxwellDressing {
   private _cam = new THREE.Vector3();
   private _inv = new THREE.Matrix4();
 
-  constructor() {
+  /**
+   * tier: the graphics tier (low / medium / high...); stand-in: the hall's simple stall props and
+   * table food, one child group per zone (`userData.mxZone`), shown where the dressing is not.
+   */
+  constructor(tier: string, private standIn: THREE.Object3D | null = null) {
+    this.lod = TIER_LOD[tier] ?? (tier.startsWith('ultra') || tier === 'epic' ? TIER_LOD.high : TIER_LOD.medium);
+    SMALL = this.lod.small;
+    MID = this.lod.mid;
+    TABLE_LOD.relief = this.lod.relief;
+    TABLE_LOD.small = this.lod.small;
+    TABLE_LOD.mid = this.lod.mid;
     this.root.name = 'maxwellDressing';
     this.root.position.set(MAXWELL_CENTER_X, 0, MAXWELL_CENTER_Z);
     this.root.rotation.y = MAXWELL_ROT_Y;
@@ -234,7 +253,7 @@ export class MaxwellDressing {
   }
 
   info() {
-    return { ...this.stats, probe: !!this.probe?.pm };
+    return { ...this.stats, probe: !!this.probe?.pm, top: this.scatter.top.slice(0, 18) };
   }
 
   private keep<T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T): T {
@@ -448,7 +467,7 @@ export class MaxwellDressing {
           S.add(G.cached('block', () => G.lathe([[0.0005, 0], [0.2, 0], [0.205, 0.01], [0.205, 0.07], [0.2, 0.08], [0.0005, 0.08]], 28, [1, 2, 3, 4])), wood, at(0.62, CT, -0.47), { shadow: true });
           S.add(cleaver, M.steel, at(0.62, CT + 0.083, -0.45, 0, 0.6, 0), { near: MID });
           S.add(G.plateGeo(), mel, at(0.95, CT, -0.34), { near: MID });
-          S.add(reliefGeo(duck ? 'roast_meat_rice' : 'chicken_rice', 0.11, 1.03, 0.04), food, at(0.95, CT + 0.021, -0.34, 0, r() * 6), { near: MID, cell: dishCell(duck ? 'roast_meat_rice' : 'chicken_rice') });
+          foodLod(S, food, [duck ? 'roast_meat_rice' : 'chicken_rice', 0.11, 1.03, 0.04], at(0.95, CT + 0.021, -0.34, 0, r() * 6).clone(), dishCell(duck ? 'roast_meat_rice' : 'chicken_rice'));
         } else {
           // gastronorm trays of food inside the case
           const nx = Math.max(1, Math.floor((caseW - 0.05) / 0.34));
@@ -730,7 +749,14 @@ export class MaxwellDressing {
   update(camWorld: THREE.Vector3, t: number) {
     this._inv.copy(this.root.matrixWorld).invert();
     this._cam.copy(camWorld).applyMatrix4(this._inv);
-    this.scatter.update(this._cam);
+    // zones near the camera get the close-up dressing (hysteresis: on inside R, off beyond R + 2)
+    const R = this.lod.zone;
+    for (let z = 0; z < MX_ZONE_COUNT; z++) {
+      const d = mxZoneDist(z, this._cam.x, this._cam.z);
+      this.zones[z] = d < R ? 1 : d > R + 2 ? 0 : this.zones[z];
+    }
+    if (this.standIn) for (const g of this.standIn.children) if (g.userData.mxZone >= 0) g.visible = !this.zones[g.userData.mxZone];
+    this.scatter.update(this._cam, this.zones);
     this.steam?.update(t);
   }
 
@@ -765,6 +791,7 @@ export class MaxwellDressing {
   }
 
   dispose() {
+    if (this.standIn) for (const g of this.standIn.children) g.visible = true;
     this.scatter.dispose();
     this.steam?.dispose();
     this.steam = null;

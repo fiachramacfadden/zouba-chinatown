@@ -11,6 +11,7 @@ export function cached(key: string, make: () => THREE.BufferGeometry): THREE.Buf
   if (!g) {
     g = make();
     g.computeBoundingSphere();
+    if (!g.name) g.name = key.slice(0, 24);
     cache.set(key, g);
   }
   return g;
@@ -112,7 +113,7 @@ export function bowlGeo(r = 0.085, h = 0.07): THREE.BufferGeometry {
       outer.push([r * (0.52 + 0.48 * Math.sin((t * Math.PI) / 2)), 0.006 + (h - 0.006) * (1 - Math.cos((t * Math.PI) / 2)) ** 0.85]);
     }
     const { pts } = shell(outer, 0.0035);
-    return lathe(pts, 28, [2, 3]);
+    return lathe(pts, 20, [2, 3]);
   });
 }
 /** Melamine plate (~0.25 m): foot, shallow well, rim. */
@@ -120,21 +121,21 @@ export function plateGeo(r = 0.125): THREE.BufferGeometry {
   return cached(`plate${r}`, () => {
     const outer: P[] = [[0.0005, 0.003], [r * 0.55, 0.003], [r * 0.57, 0], [r * 0.62, 0], [r * 0.66, 0.006], [r * 0.78, 0.012], [r * 0.92, 0.018], [r, 0.022]];
     const { pts } = shell(outer, 0.003);
-    return lathe(pts, 32, [2, 3]);
+    return lathe(pts, 22, [2, 3]);
   });
 }
 /** Kopi saucer. */
 export function saucerGeo(): THREE.BufferGeometry {
   return cached('saucer', () => {
     const outer: P[] = [[0.0005, 0.002], [0.03, 0.002], [0.032, 0], [0.036, 0], [0.04, 0.004], [0.055, 0.009], [0.068, 0.014]];
-    return lathe(shell(outer, 0.003).pts, 28, [2, 3]);
+    return lathe(shell(outer, 0.003).pts, 20, [2, 3]);
   });
 }
 /** Thick Nanyang kopi cup (no handle). Origin at the base. */
 export function kopiCupGeo(): THREE.BufferGeometry {
   return cached('kopicup', () => {
     const outer: P[] = [[0.0005, 0.003], [0.024, 0.003], [0.026, 0], [0.03, 0], [0.033, 0.01], [0.038, 0.04], [0.042, 0.068], [0.044, 0.074]];
-    return lathe(shell(outer, 0.005).pts, 28, [2, 3]);
+    return lathe(shell(outer, 0.005).pts, 18, [2, 3]);
   });
 }
 export function cupHandleGeo(): THREE.BufferGeometry {
@@ -185,13 +186,13 @@ export function squeezeBottleGeo(): THREE.BufferGeometry {
 // ------------------------------------------------------------------ drinks
 /** 330 ml can, label part: the straight body, u round, v 0..1 bottom to top. */
 export function canBodyGeo(): THREE.BufferGeometry {
-  return cached('canbody', () => new THREE.CylinderGeometry(0.033, 0.033, 0.09, 28, 1, true).translate(0, 0.057, 0));
+  return cached('canbody', () => new THREE.CylinderGeometry(0.033, 0.033, 0.09, 16, 1, true).translate(0, 0.057, 0));
 }
 /** 330 ml can, aluminium part: domed base, necked top with the lid and ring pull. */
 export function canEndsGeo(): THREE.BufferGeometry {
   return cached('canends', () => {
-    const base = lathe([[0.0005, 0.006], [0.02, 0.003], [0.026, 0], [0.03, 0.003], [0.033, 0.012]], 28, [2]);
-    const top = lathe([[0.033, 0.102], [0.03, 0.11], [0.027, 0.116], [0.027, 0.119], [0.025, 0.12], [0.022, 0.116], [0.0005, 0.116]], 28, [2, 4]);
+    const base = lathe([[0.0005, 0.006], [0.02, 0.003], [0.026, 0], [0.03, 0.003], [0.033, 0.012]], 14, [2]);
+    const top = lathe([[0.033, 0.102], [0.03, 0.11], [0.027, 0.116], [0.027, 0.119], [0.025, 0.12], [0.022, 0.116], [0.0005, 0.116]], 14, [2, 4]);
     const tab = new THREE.BoxGeometry(0.012, 0.0015, 0.02).translate(0, 0.117, 0.004);
     return mergeGeometries([base.toNonIndexed(), top.toNonIndexed(), tab.toNonIndexed()], false)!;
   });
@@ -201,19 +202,19 @@ export function bottleGeo(): THREE.BufferGeometry {
   return cached('pet', () => {
     const r = 0.032;
     const pts: P[] = [[0.0005, 0.004], [0.018, 0.0], [r, 0.006], [r, 0.03], [r - 0.002, 0.038], [r, 0.046], [r, 0.165], [r - 0.004, 0.18], [0.02, 0.2], [0.0135, 0.212], [0.0135, 0.216], [0.016, 0.217], [0.016, 0.219], [0.0135, 0.22], [0.0135, 0.222]];
-    return lathe(pts, 20, [10, 12]);
+    return lathe(pts, 14, [10, 12]);
   });
 }
 /** The drink inside a PET bottle (filled to the shoulder). */
 export function bottleLiquidGeo(): THREE.BufferGeometry {
-  return cached('petliq', () => lathe([[0.0005, 0.006], [0.018, 0.003], [0.0305, 0.008], [0.0305, 0.165], [0.027, 0.178], [0.0005, 0.178]], 16, [3, 4]));
+  return cached('petliq', () => lathe([[0.0005, 0.006], [0.018, 0.003], [0.0305, 0.008], [0.0305, 0.165], [0.027, 0.178], [0.0005, 0.178]], 12, [3, 4]));
 }
 /** The printed sleeve round a PET bottle. */
 export function bottleLabelGeo(): THREE.BufferGeometry {
-  return cached('petlabel', () => new THREE.CylinderGeometry(0.0326, 0.0326, 0.085, 24, 1, true).translate(0, 0.105, 0));
+  return cached('petlabel', () => new THREE.CylinderGeometry(0.0326, 0.0326, 0.085, 14, 1, true).translate(0, 0.105, 0));
 }
 export function bottleCapGeo(): THREE.BufferGeometry {
-  return cached('petcap', () => lathe([[0.0148, 0.221], [0.0152, 0.222], [0.0152, 0.238], [0.0145, 0.24], [0.0005, 0.24]], 16, [1, 3]));
+  return cached('petcap', () => lathe([[0.0148, 0.221], [0.0152, 0.222], [0.0152, 0.238], [0.0145, 0.24], [0.0005, 0.24]], 10, [1, 3]));
 }
 
 // ------------------------------------------------------------------ kitchen

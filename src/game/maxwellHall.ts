@@ -304,6 +304,65 @@ class Batch {
   }
 }
 
+/**
+ * Maxwell's close-up zones (hall-local): the two halves across by 6 bands of 12 m along (few zones
+ * keep the stand-in's draw calls down). hawker/maxwellDressing.ts swaps the simple
+ * stall props and table food of a zone for its detailed dressing while the camera is near it.
+ */
+export const MX_TABLE_COLOURS = ['#2f7a4e', '#c8612c'];
+export const MX_STOOL_COLOUR = '#e9b923';
+/** Which top colour a table has (index into MX_TABLE_COLOURS): mostly green, some orange. */
+export function mxTableColour(tx: number, tz: number): number {
+  const h = Math.abs(Math.sin(tx * 3.7 + tz * 11.3) * 9137.7) % 1;
+  return h < 0.62 ? 0 : 1;
+}
+export const MX_ZONE_COLS = [-20, 0, 20];
+export const MX_ZONE_Z0 = -36;
+export const MX_ZONE_BAND = 12;
+export const MX_ZONE_COUNT = 12;
+export function mxZone(x: number, z: number): number {
+  const c = x < 0 ? 0 : 1;
+  const b = Math.max(0, Math.min(5, Math.floor((z - MX_ZONE_Z0) / MX_ZONE_BAND)));
+  return b * 2 + c;
+}
+/** Distance (hall-local, x-z) from a point to a zone's rectangle. */
+export function mxZoneDist(zone: number, x: number, z: number): number {
+  const c = zone % 2, b = Math.floor(zone / 2);
+  const x0 = MX_ZONE_COLS[c], x1 = MX_ZONE_COLS[c + 1];
+  const z0 = MX_ZONE_Z0 + b * MX_ZONE_BAND, z1 = z0 + MX_ZONE_BAND;
+  const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
+  const dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0;
+  return Math.hypot(dx, dz);
+}
+/** A Batch per zone (by each part's origin); flushed into one group per zone, named `mxZone:<n>`. */
+class ZonedBatch {
+  private zones = new Map<number, Batch>();
+  add(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4) {
+    const z = mxZone(m.elements[12], m.elements[14]);
+    let b = this.zones.get(z);
+    if (!b) this.zones.set(z, (b = new Batch()));
+    b.add(mat, geo, m);
+  }
+  flush(parent: THREE.Object3D, shadows = true) {
+    const groups = new Map<number, THREE.Group>();
+    const group = (z: number) => {
+      let g = groups.get(z);
+      if (!g) {
+        g = new THREE.Group();
+        g.name = `mxZone:${z}`;
+        g.userData.mxZone = z;
+        groups.set(z, g);
+        parent.add(g);
+      }
+      return g;
+    };
+    // loose meshes already in the parent (fridge fronts) join the zone they stand in
+    for (const o of [...parent.children]) if (!(o.userData.mxZone >= 0)) group(mxZone(o.position.x, o.position.z)).add(o);
+    for (const [z, b] of this.zones) b.flush(group(z), shadows);
+    this.zones.clear();
+  }
+}
+
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -319,7 +378,7 @@ function mat4(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Ma
 export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs) {
   const B = new Batch();
   // stall props and table food: the far LOD of hawker/maxwellDressing.ts
-  const BL = new Batch();
+  const BL = new ZonedBatch();
   const lod = new THREE.Group();
   lod.name = 'maxwellStallLod';
   mg.add(lod);
@@ -386,12 +445,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const signFrameMat = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.4 });
   const shTex = shutterTex();
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
-  const tableMat = new THREE.MeshStandardMaterial({ map: tableTopTex(), roughness: 0.42 });
-  const tableEdge = new THREE.MeshStandardMaterial({ color: '#6b4426', roughness: 0.5, side: THREE.DoubleSide });
-  // Street View interior: the stools are blue / teal plastic throughout
-  const stoolYellow = new THREE.MeshStandardMaterial({ color: '#2b93b5', roughness: 0.4 });
-  const stoolBlue = new THREE.MeshStandardMaterial({ color: '#2a6fae', roughness: 0.4 });
-  const stoolRed = new THREE.MeshStandardMaterial({ color: '#2f9ea0', roughness: 0.4 });
+  // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
+  // same colour rim, black pedestals, and yellow stools on their own posts
+  const tableMats = MX_TABLE_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, side: THREE.DoubleSide }));
+  const stoolYellow = new THREE.MeshStandardMaterial({ color: MX_STOOL_COLOUR, roughness: 0.35 });
   const plateMat = new THREE.MeshStandardMaterial({ color: '#fbfbfb', roughness: 0.25 });
   const provTable = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.5, metalness: 0.4 });
   const provBlue = new THREE.MeshStandardMaterial({ color: '#2a4fa0', roughness: 0.5 });
@@ -1331,12 +1388,13 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const tx = ac + col;
           const tz = half * (k0 + k * 2.5);
           out.maxwellTables.push({ lx: tx, lz: tz });
+          const tableMat = tableMats[mxTableColour(tx, tz)];
           BL.add(tableMat, new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24), mat4(tx, F + 0.745, tz));
-          BL.add(tableEdge, new THREE.CylinderGeometry(0.485, 0.485, 0.035, 24, 1, true), mat4(tx, F + 0.745, tz));
+          BL.add(tableMat, new THREE.CylinderGeometry(0.485, 0.485, 0.035, 24, 1, true), mat4(tx, F + 0.745, tz));
           BL.add(blackIron, new THREE.CylinderGeometry(0.05, 0.05, 0.72, 8), mat4(tx, F + 0.37, tz));
           BL.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, Math.PI / 4, 0));
           BL.add(blackIron, new THREE.BoxGeometry(0.9, 0.04, 0.07), mat4(tx, F + 0.02, tz, 0, -Math.PI / 4, 0));
-          const stoolMat = ac > 0 && Math.abs(tz) < 12 ? stoolBlue : k === 11 && half < 0 ? stoolRed : stoolYellow;
+          const stoolMat = stoolYellow;
           let occupied = false;
           for (let s = 0; s < 4; s++) {
             const a = Math.PI / 4 + (s * Math.PI) / 2;

@@ -6,6 +6,7 @@
 // and trays, every item sitting on a soft contact shadow.
 import * as THREE from 'three';
 import { MX_FLOOR } from '../maxwellStalls';
+import { MX_STOOL_COLOUR, MX_TABLE_COLOURS, mxTableColour } from '../maxwellHall';
 import { rand } from '../hawkerArt';
 import { dishAtlasImage, dishCell, DISH_COLS } from './dishPhotos';
 import * as G from './propGeo';
@@ -46,12 +47,12 @@ function laminateTextures(): { map: THREE.CanvasTexture; rough: THREE.CanvasText
   const scratches: number[][] = [];
   for (let i = 0; i < 60; i++) scratches.push([r() * 512, r() * 512, r() * Math.PI, 10 + r() * 70]);
   const map = canvasTexture(512, 512, (g) => {
-    g.fillStyle = '#e4e2dc';
+    g.fillStyle = '#ffffff';
     g.fillRect(0, 0, 512, 512);
     const rr = rand(7);
     for (let i = 0; i < 9000; i++) {
-      const v = 200 + Math.floor(rr() * 50);
-      g.fillStyle = `rgba(${v},${v - 2},${v - 6},0.5)`;
+      const v = 225 + Math.floor(rr() * 30);
+      g.fillStyle = `rgba(${v},${v},${v},0.4)`;
       g.fillRect(rr() * 512, rr() * 512, 1 + rr() * 1.5, 1 + rr() * 1.5);
     }
     // wear: a duller, slightly greyer band where arms and trays rest
@@ -211,7 +212,7 @@ function cupTextures(): { map: THREE.CanvasTexture; alpha: THREE.CanvasTexture }
 // ------------------------------------------------------------------ geometry
 function tableEdgeGeo() {
   return G.cached('tableEdge', () =>
-    G.lathe([[TOP_R - 0.02, -0.032], [TOP_R + 0.008, -0.032], [TOP_R + 0.02, -0.026], [TOP_R + 0.026, -0.014], [TOP_R + 0.024, -0.003], [TOP_R + 0.016, 0.003], [TOP_R - 0.004, 0.0025], [TOP_R - 0.004, 0.0005]], 48, [1, 6])
+    G.lathe([[TOP_R - 0.06, -0.035], [TOP_R - 0.01, -0.036], [TOP_R + 0.012, -0.03], [TOP_R + 0.022, -0.017], [TOP_R + 0.022, -0.005], [TOP_R + 0.014, 0.003], [TOP_R - 0.004, 0.0012], [TOP_R - 0.004, 0.0005]], 32, [])
   );
 }
 function tableTopGeo() {
@@ -221,16 +222,30 @@ function tableUnderGeo() {
   return G.cached('tableUnder', () => new THREE.CircleGeometry(TOP_R + 0.01, 32).rotateX(Math.PI / 2).translate(0, -0.032, 0));
 }
 function pedestalGeo() {
-  // floor plate, column, spider bracket under the top (origin on the floor)
-  return G.cached('pedestal', () =>
-    G.lathe([[0.0005, 0.0], [0.17, 0.0], [0.17, 0.01], [0.09, 0.018], [0.05, 0.05], [0.043, 0.09], [0.043, 0.66], [0.06, 0.69], [0.14, 0.715], [0.16, 0.725], [0.0005, 0.73]], 24, [1, 2, 9])
-  );
+  // black column with a cross foot of four splayed feet, and a spider bracket under the top
+  return G.cached('pedestal2', () => {
+    const col = G.lathe([[0.0005, 0.03], [0.045, 0.03], [0.04, 0.06], [0.038, 0.66], [0.06, 0.69], [0.14, 0.715], [0.15, 0.725], [0.0005, 0.727]], 16, [1, 5]);
+    const feet = [0, 1, 2, 3].map((i) => {
+      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      const g = new THREE.BoxGeometry(0.3, 0.03, 0.05).translate(0.17, 0.035, 0);
+      const pa = g.getAttribute('position');
+      for (let k = 0; k < pa.count; k++) if (pa.getX(k) > 0.25) pa.setY(k, pa.getY(k) * 0.5 - 0.005); // taper toward the toe
+      g.computeVertexNormals();
+      const pad = new THREE.CylinderGeometry(0.035, 0.035, 0.012, 10).translate(0.3, 0.006, 0);
+      return G.mergeAll([g, pad]).rotateY(a);
+    });
+    return G.mergeAll([col, ...feet]);
+  });
 }
 function stoolSeatGeo() {
   // moulded fibreglass dish: rolled rim, dished top (origin at the underside centre)
   return G.cached('stoolSeat', () =>
-    G.lathe([[0.0005, 0.0], [0.05, 0.0], [0.13, 0.012], [0.168, 0.026], [0.178, 0.04], [0.176, 0.052], [0.166, 0.056], [0.14, 0.05], [0.08, 0.04], [0.0005, 0.037]], 32, [])
+    G.lathe([[0.0005, 0.0], [0.05, 0.0], [0.13, 0.012], [0.168, 0.026], [0.178, 0.04], [0.176, 0.052], [0.166, 0.056], [0.14, 0.05], [0.08, 0.04], [0.0005, 0.037]], 20, [])
   );
+}
+function stoolPostGeo() {
+  // a black post on a round floor plate bolted down (origin on the floor, seat cup at the top)
+  return G.cached('stoolPost', () => G.lathe([[0.0005, 0.008], [0.1, 0.008], [0.1, 0.0], [0.11, 0.0], [0.11, 0.008], [0.045, 0.016], [0.026, 0.03], [0.026, 0.41], [0.05, 0.43], [0.06, 0.44], [0.0005, 0.441]], 14, [1, 2, 3, 4, 7]));
 }
 function stoolArmGeo() {
   // a curved steel arm from the pedestal foot out and up under the seat, along +x
@@ -249,11 +264,27 @@ function mergeNI(parts: THREE.BufferGeometry[]) {
  * A relief of a dish photo: a polar grid whose height follows where the food is in the photo
  * (saturated or darker than the plate), blurred into soft mounds. UVs are planar from above.
  */
+/** Draw distances for the tables, set per graphics tier by the dressing before it builds. */
+export const TABLE_LOD = { relief: 5, small: 6, mid: 10 };
+/** Food with real volume close up, a flat photo disc further out (and on the low tier). */
+export function foodLod(S: Scatter, food: THREE.Material, a: [string, number, number, number], m: THREE.Matrix4, cell: number) {
+  const [kind, r, zoom, h] = a;
+  if (TABLE_LOD.relief > 0) S.add(reliefGeo(kind, r, zoom, h), food, m, { cell, near: TABLE_LOD.relief });
+  S.add(flatFoodGeo(r, zoom), food, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, h * 0.5, 0)), { cell, from: TABLE_LOD.relief });
+}
+function flatFoodGeo(r: number, zoom: number): THREE.BufferGeometry {
+  return G.cached(`flatfood:${r}:${zoom}`, () => {
+    const g = new THREE.CircleGeometry(r, 18).rotateX(-Math.PI / 2);
+    const uv = g.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) / zoom, 0.5 + (uv.getY(i) - 0.5) / zoom);
+    return g;
+  });
+}
 export function reliefGeo(kind: string, r: number, zoom: number, height: number): THREE.BufferGeometry {
   return G.cached(`relief:${kind}:${r}:${zoom}:${height}`, () => {
     const N = 40;
     const field = foodField(kind, N);
-    const rings = 14, segs = 40;
+    const rings = 9, segs = 24;
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     const sample = (u: number, v: number) => {
       if (!field) return 0;
@@ -345,9 +376,11 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
   keep(lam.map);
   keep(lam.rough);
   const topMat = keep(new THREE.MeshPhysicalMaterial({ map: lam.map, roughnessMap: lam.rough, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.35 }));
-  const underMat = keep(new THREE.MeshStandardMaterial({ color: '#3a3a3a', roughness: 0.8 }));
+  const underMat = keep(new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.8 }));
   const stoolMap = keep(stoolTexture());
-  const stoolMats = ['#2a78b8', '#2b93b5', '#2f9ea0'].map((c) => keep(new THREE.MeshPhysicalMaterial({ color: c, map: stoolMap, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 })));
+  const stoolMat = keep(new THREE.MeshPhysicalMaterial({ color: MX_STOOL_COLOUR, map: stoolMap, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }));
+  const rimMats = MX_TABLE_COLOURS.map((c) => keep(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15 })));
+  const blackSteel = keep(new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.45, metalness: 0.6 }));
   const shadowMat = keep(new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: keep(contactShadowTexture()), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   const cup = cupTextures();
   keep(cup.map);
@@ -379,15 +412,16 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
         for (const half of [-1, 1]) {
           const tx = ac + col, tz = half * (k0 + k * 2.5);
           // furniture: same stool colours as the hall's plan
-          const stoolMat = ac > 0 && Math.abs(tz) < 12 ? stoolMats[0] : k === 11 && half < 0 ? stoolMats[2] : stoolMats[1];
-          S.add(tableTopGeo(), topMat, trs(tx, T, tz, 0, (tx * 7 + tz * 3) % 6.28, 0), { shadow: true });
-          S.add(tableEdgeGeo(), M.steel, trs(tx, T, tz), { shadow: true });
+          const tc = mxTableColour(tx, tz);
+          S.add(tableTopGeo(), topMat, trs(tx, T, tz, 0, (tx * 7 + tz * 3) % 6.28, 0), { shadow: true, color: MX_TABLE_COLOURS[tc] });
+          S.add(tableEdgeGeo(), rimMats[tc], trs(tx, T, tz), { shadow: true });
           S.add(tableUnderGeo(), underMat, trs(tx, T, tz));
-          S.add(pedestalGeo(), M.steel, trs(tx, F, tz), { shadow: true });
+          S.add(pedestalGeo(), blackSteel, trs(tx, F, tz, 0, (tx + tz) % 1.5, 0), { shadow: true });
           for (let s = 0; s < 4; s++) {
             const a = Math.PI / 4 + (s * Math.PI) / 2;
-            S.add(stoolArmGeo(), M.steel, trs(tx, F, tz, 0, -a, 0), { shadow: true });
-            S.add(stoolSeatGeo(), stoolMat, trs(tx + Math.cos(a) * 0.86, F + 0.44, tz + Math.sin(a) * 0.86, 0, s, 0), { shadow: true });
+            const qx = tx + Math.cos(a) * 0.86, qz = tz + Math.sin(a) * 0.86;
+            S.add(stoolPostGeo(), blackSteel, trs(qx, F, qz), { shadow: true });
+            S.add(stoolSeatGeo(), stoolMat, trs(qx, F + 0.44, qz, 0, s, 0), { shadow: true });
           }
           for (let s = 0; s < 4; s++) {
             const a = Math.PI / 4 + (s * Math.PI) / 2;
@@ -400,7 +434,7 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
             if (h < 0.36) {
               const kind = MEALS[Math.floor(r() * MEALS.length)];
               let y = T;
-              if (r() < 0.45) {
+              if (r() < 0.25) {
                 S.add(trayGeo, trayMat, trs(px, T, pz, 0, face, 0), { color: trays[Math.floor(r() * 4)] });
                 shadow(px, pz, T, 0.2, 0.75);
                 y += 0.012;
@@ -410,13 +444,13 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
               if (BOWL.test(kind)) {
                 S.add(G.bowlGeo(BOWL_R, 0.068), mel, trs(px, y, pz, 0, spin, 0));
                 // broth: a glossy surface with the photo's toppings rising a little out of it
-                S.add(reliefGeo(kind, BOWL_R * 0.9, 1.45, 0.012), food, trs(px, y + 0.05, pz, 0, spin, 0), { cell: dishCell(kind) });
+                foodLod(S, food, [kind, BOWL_R * 0.9, 1.45, 0.012], trs(px, y + 0.05, pz, 0, spin, 0), dishCell(kind));
                 S.add(G.discGeo(BOWL_R * 0.86, 28), soupTop, trs(px, y + 0.056, pz), { renderOrder: 2, color: /laksa|mee_rebus|curry/.test(kind) ? '#e08a3a' : /porridge/.test(kind) ? '#efe6d0' : '#c9a46a' });
-                S.add(G.cached('spoon2', () => spoonGeo()), M.melamine[3], trs(px + 0.03, y + 0.06, pz, -0.35, face + 0.6, 0), { near: 13 });
+                S.add(G.cached('spoon2', () => spoonGeo()), M.melamine[3], trs(px + 0.03, y + 0.06, pz, -0.35, face + 0.6, 0), { near: TABLE_LOD.small });
                 shadow(px, pz, y, BOWL_R * 0.8);
               } else {
                 S.add(G.plateGeo(PLATE_R), mel, trs(px, y, pz, 0, spin, 0));
-                S.add(reliefGeo(kind, PLATE_R * 0.98, 1.03, HEIGHT[kind] ?? 0.025), food, trs(px, y + 0.021, pz, 0, spin, 0), { cell: dishCell(kind) });
+                foodLod(S, food, [kind, PLATE_R * 0.98, 1.03, HEIGHT[kind] ?? 0.025], trs(px, y + 0.021, pz, 0, spin, 0), dishCell(kind));
                 shadow(px, pz, y, PLATE_R);
                 if (kind === 'chicken_rice' || kind === 'roast_meat_rice') {
                   // a fan of sliced chicken over the rice, cucumber on the rim, chilli and ginger on the side
@@ -425,20 +459,20 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
                   for (let i = 0; i < 6; i++) {
                     const u = (i - 2.5) * 0.024;
                     const cx = px + Math.cos(fa) * u + Math.sin(fa) * 0.03, cz = pz - Math.sin(fa) * u + Math.cos(fa) * 0.03;
-                    S.add(sliceGeo, skin, trs(cx, y + 0.032 + Math.cos(u * 30) * 0.006, cz, -0.25, fa + Math.PI / 2, (r() - 0.5) * 0.1), { near: 24 });
+                    S.add(sliceGeo, skin, trs(cx, y + 0.032 + Math.cos(u * 30) * 0.006, cz, -0.25, fa + Math.PI / 2, (r() - 0.5) * 0.1), { near: TABLE_LOD.mid });
                   }
                   for (let i = 0; i < 4; i++) {
                     const aa = fa + 2.2 + i * 0.28;
-                    S.add(cucGeo, cucumber, trs(px + Math.cos(aa) * 0.085, y + 0.02 + i * 0.0015, pz + Math.sin(aa) * 0.085, 0.15, aa, 0), { near: 24 });
+                    S.add(cucGeo, cucumber, trs(px + Math.cos(aa) * 0.085, y + 0.02 + i * 0.0015, pz + Math.sin(aa) * 0.085, 0.15, aa, 0), { near: TABLE_LOD.mid });
                   }
                   const sx2 = px + Math.cos(fa + 0.9) * 0.17, sz2 = pz + Math.sin(fa + 0.9) * 0.17;
-                  S.add(G.sauceDishGeo(), M.ceramic, trs(sx2, y, sz2), { near: 24 });
-                  S.add(G.discGeo(0.022, 16), M.liquids.chilli, trs(sx2, y + 0.013, sz2), { near: 24 });
+                  S.add(G.sauceDishGeo(), M.ceramic, trs(sx2, y, sz2), { near: TABLE_LOD.mid });
+                  S.add(G.discGeo(0.022, 16), M.liquids.chilli, trs(sx2, y + 0.013, sz2), { near: TABLE_LOD.mid });
                   shadow(sx2, sz2, y, 0.035);
                 }
               }
-              if (/mee|teow|noodle|wanton/.test(kind)) for (const o of [-0.012, 0.012]) S.add(G.cached('chop1', () => new THREE.CylinderGeometry(0.0028, 0.0038, 0.235, 5).rotateX(Math.PI / 2)), M.chopstick, trs(px, y + 0.03, pz, 0, face, 0).multiply(trs(0.14 + o, 0, 0)), { near: 13 });
-              if (r() < 0.4) {
+              if (/mee|teow|noodle|wanton/.test(kind)) for (const o of [-0.012, 0.012]) S.add(G.cached('chop1', () => new THREE.CylinderGeometry(0.0028, 0.0038, 0.235, 5).rotateX(Math.PI / 2)), M.chopstick, trs(px, y + 0.03, pz, 0, face, 0).multiply(trs(0.14 + o, 0, 0)), { near: TABLE_LOD.small });
+              if (r() < 0.12) {
                 const ta = a - Math.PI / 2 + 0.6;
                 const tpx = tx + sx * 0.36 + Math.cos(ta) * 0.17, tpz = tz + sz * 0.36 + Math.sin(ta) * 0.17;
                 S.add(G.tissuePackGeo(), tissueMat, trs(tpx, T, tpz, 0, r() * 6, 0), { color: tissueCols[Math.floor(r() * tissueCols.length)] });
@@ -451,7 +485,7 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
                 if (hd < 0.4) {
                   S.add(G.saucerGeo(), M.ceramic, trs(dx, T, dz));
                   S.add(G.kopiCupGeo(), M.ceramic, trs(dx, T + 0.008, dz, 0, r() * 6, 0));
-                  S.add(G.cupHandleGeo(), M.ceramic, trs(dx, T + 0.008, dz, 0, face + 1.2, 0), { near: 24 });
+                  S.add(G.cupHandleGeo(), M.ceramic, trs(dx, T + 0.008, dz, 0, face + 1.2, 0), { near: TABLE_LOD.mid });
                   S.add(G.discGeo(0.036, 18), hd < 0.25 ? M.liquids.kopi : M.liquids.teh, trs(dx, T + 0.072, dz));
                   shadow(dx, dz, T, 0.07);
                 } else {
@@ -459,8 +493,8 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
                   S.add(ppDrink, M.liquids.kopi, trs(dx, T, dz), { color: col });
                   S.add(G.plasticCupGeo(), cupMat, trs(dx, T, dz, 0, r() * 6, 0), { renderOrder: 2 });
                   S.add(G.cupLidGeo(), M.pp, trs(dx, T, dz), { renderOrder: 3 });
-                  for (let c = 0; c < 3; c++) S.add(iceGeo, ice, trs(dx + (r() - 0.5) * 0.03, T + 0.09 + c * 0.006, dz + (r() - 0.5) * 0.03, r(), r(), r()), { near: 13, renderOrder: 2 });
-                  S.add(G.strawGeo(), M.pp, trs(dx + 0.008, T + 0.05, dz, 0.1, 0, -0.12), { near: 24, color: ['#f2f2ee', '#8fb1cc', '#d9a0a0', '#e8e4d0'][Math.floor(hd * 30) % 4] });
+                  for (let c = 0; c < 3; c++) S.add(iceGeo, ice, trs(dx + (r() - 0.5) * 0.03, T + 0.09 + c * 0.006, dz + (r() - 0.5) * 0.03, r(), r(), r()), { near: TABLE_LOD.small, renderOrder: 2 });
+                  S.add(G.strawGeo(), M.pp, trs(dx + 0.008, T + 0.05, dz, 0.1, 0, -0.12), { near: TABLE_LOD.mid, color: ['#f2f2ee', '#8fb1cc', '#d9a0a0', '#e8e4d0'][Math.floor(hd * 30) % 4] });
                   shadow(dx, dz, T, 0.05);
                 }
               }
@@ -475,10 +509,10 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
           }
           // left-over crockery on empty tables, waiting for the cleaners
           const hh = Math.abs(Math.sin(tx * 3.1 + tz * 1.7) * 9973.1) % 1;
-          if (hh < 0.2) {
+          if (hh < 0.08) {
             const kind = MEALS[Math.floor(hh * 97) % MEALS.length];
             S.add(G.plateGeo(PLATE_R), M.melamine[Math.floor(hh * 13) % 4], trs(tx + 0.15, T, tz - 0.1));
-            S.add(reliefGeo(kind, PLATE_R * 0.98, 1.03, (HEIGHT[kind] ?? 0.025) * 0.4), food, trs(tx + 0.15, T + 0.021, tz - 0.1, 0, hh * 9, 0), { cell: dishCell(kind) });
+            foodLod(S, food, [kind, PLATE_R * 0.98, 1.03, (HEIGHT[kind] ?? 0.025) * 0.4], trs(tx + 0.15, T + 0.021, tz - 0.1, 0, hh * 9, 0), dishCell(kind));
             shadow(tx + 0.15, tz - 0.1, T, PLATE_R);
           }
         }
