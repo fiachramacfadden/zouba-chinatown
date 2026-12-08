@@ -391,7 +391,7 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
         orders.cont();
         if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'Escape') {
           e.preventDefault();
-          e.stopPropagation();
+          e.stopImmediatePropagation();
         }
         return;
       }
@@ -401,7 +401,7 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
       const idx = n >= 0 ? n : np;
       if (e.repeat && e.code !== 'KeyT') {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         return;
       }
       if (cur.kind === 'menu' && idx >= 0 && idx < PAGE) {
@@ -425,12 +425,12 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
       } else used = true;
       if (used) {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
       }
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === 'KeyT' && recRef.current) {
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         endSay();
       }
     };

@@ -234,13 +234,13 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
           const i = Number(e.code.slice(5)) - 1;
           if (i < ch.options.length) {
             e.preventDefault();
-            e.stopPropagation();
+            e.stopImmediatePropagation();
             choice.pick(i);
           }
           return;
         }
         if (e.code === 'Escape') {
-          e.stopPropagation();
+          e.stopImmediatePropagation();
           choice.pick(-1);
           return;
         }
@@ -249,20 +249,20 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
       if (c) {
         if (e.code === 'Space' && c.opts.word !== false) {
           e.preventDefault();
-          e.stopPropagation();
+          e.stopImmediatePropagation();
           if (!e.repeat) hear(c.item.hz, c.item.py);
           return;
         }
         const act = c.opts.actions?.find((a) => a.code === e.code);
         if (act && !e.repeat) {
           e.preventDefault();
-          e.stopPropagation();
+          e.stopImmediatePropagation();
           act.run();
           if (!act.keep) wordCard.hide(c.id);
           return;
         }
         if ((c.opts.closeCodes ?? ['Escape', 'KeyQ']).includes(e.code) && !e.repeat) {
-          e.stopPropagation();
+          e.stopImmediatePropagation();
           wordCard.hide(c.id);
           return;
         }
@@ -271,6 +271,7 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
       const isSkip = e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && !driving() && !c);
       if (l && isSkip) {
         e.preventDefault();
+        // a card that is waiting on Enter (a lesson, a briefing) still gets it: only bubbling stops here
         e.stopPropagation();
         if (e.repeat) return;
         skipKey = e.code;

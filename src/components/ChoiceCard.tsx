@@ -64,13 +64,13 @@ export const ChoiceCard: React.FC<Props> = ({ quiz, onAnswer, onClose }) => {
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].indexOf(e.code);
       if (n >= 0) {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         if (n % 4 < quiz.options.length) choose(n % 4);
       } else if (e.code === 'Escape') {
         onClose();
       } else if (e.code === 'KeyR' && quiz.audio) {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         listen(quiz.audio);
       }
     };

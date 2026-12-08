@@ -622,3 +622,9 @@ body.zb-karaoke #hud-objective {
     transition: none !important;
   }
 }
+
+/* the home list is short: the panel is only as tall as its rows */
+.zb-phone[data-app='home'] {
+  height: auto;
+  padding-bottom: calc(8px + var(--zb-safe-b));
+}

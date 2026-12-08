@@ -7,7 +7,8 @@ export type Vec3 = { x: number; y: number; z: number };
 /**
  * What a card, hint or prompt belongs to.
  * - `person`: an index into the engine's people (e.g. from learnPeopleNear), anchored above the head;
- * - `spot`: a story or side-mission NPC by spot id (or a person's name), above the head;
+ * - `spot`: a story or side-mission NPC by spot id (or a person's name), above the head; any other spot id
+ *   (a stall, a vehicle, an interior marker) resolves to that place at head height;
  * - `at`: a fixed world point (a sign, a stall board), used as is;
  * - `get`: any live point (a prop, a car); return null to hide.
  * `h` is the height above the person's feet (default 2.05 m: just over the head).
@@ -35,7 +36,14 @@ export function resolveAnchor(engine: GameEngine | null, a: Anchor): Vec3 | null
       idxCache.set(a.spot, i);
     }
   }
-  if (i < 0) return null;
+  if (i < 0) {
+    // not a person: any other spot in the world (a stall, a car, a door, a room marker), at head height
+    if ('spot' in a) {
+      const q = engine.spotXZ(a.spot);
+      if (q) return { x: q.x, y: engine.learnWorld().player.y + (a.h ?? 2.05), z: q.z };
+    }
+    return null;
+  }
   if (a.h === undefined) {
     // above the live head bone (crown plus a margin), so the card clears the face whatever the height
     const hd = engine.learnPersonHead(i);

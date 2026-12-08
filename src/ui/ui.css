@@ -887,3 +887,26 @@ body:has(.zb-dock) :is(#hud-objective, #context-bubble, #vehicle-prompt, #boot-h
 .zb-chip[aria-pressed='true'] .zb-en {
   color: color-mix(in srgb, var(--zb-on-acc) 72%, transparent);
 }
+
+/* ------------------------------------------------------------------ keypad: a short code typed on the number keys */
+.zb-keypad {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+}
+.zb-keypad > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 44px;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-raise);
+  font: 600 var(--zb-t-22) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--zb-text);
+}
+.zb-keypad > span[data-next] {
+  background: var(--zb-raise-2);
+}

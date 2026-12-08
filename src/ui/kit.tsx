@@ -310,3 +310,15 @@ export const Item: React.FC<ItemProps> = ({ k, pic, hz, sub, fig, tone, ...rest 
     {fig && <span className="zb-item-fig">{fig}</span>}
   </button>
 );
+
+// ---------------------------------------------------------------- keypad
+/** A short code being typed on the number keys (a lift, a door): one box per digit, the next one lit. */
+export const Keypad: React.FC<{ len: number; typed: string; id?: string }> = ({ len, typed, id }) => (
+  <div id={id} className="zb-keypad" role="group" aria-label={`Code, ${typed.length} of ${len} digits`}>
+    {Array.from({ length: len }, (_, i) => (
+      <span key={i} data-next={i === typed.length ? '' : undefined}>
+        {typed[i] ?? ''}
+      </span>
+    ))}
+  </div>
+);
