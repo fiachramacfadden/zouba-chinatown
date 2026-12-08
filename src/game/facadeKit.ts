@@ -753,18 +753,16 @@ ${NOISE_GLSL}`
       if (L == 1) mu.x = 1.0 - mu.x;
       if (mu.x > 0.01 && mu.x < 0.99 && mu.y > 0.0 && mu.y < 0.99) {
         vec4 mc = texture2D(fkMid, vec2((mtile.x + mu.x) / 8.0, 1.0 - (mtile.y + 1.0 - mu.y) / 8.0));
-        if (mc.a > 0.5) {
+        // the far layer reuses the tile mirrored: furniture only there, or every person would have a twin
+        if (mc.a > 0.5 && !(L == 1 && mc.a < 0.86)) {
           if (mc.a < 0.86) {
-            // a person: only past ~8 m, as a soft, dark, desaturated silhouette in the room's shade. The fade
-            // in (6.5-9.5 m) is a colour blend over the room behind: a screen-space dither here left static
-            // stippled ghosts whenever the camera stood at that distance from a shopfront.
-            float camD = length(cameraPosition - vIW);
-            float pk = smoothstep(6.5, 9.5, camD);
-            if (pk > 0.0) {
-              float pl = dot(mc.rgb, vec3(0.299, 0.587, 0.114));
-              col = mix(col, mix(vec3(pl), mc.rgb, 0.25) * 0.38 * vec3(1.0, 0.95, 0.9), pk);
-              fall = mix(fall, mix(1.0, 0.55, zm / D), pk);
-            }
+            // a person: always solid, never faded by distance (any dither or distance fade left speckled or
+            // half-transparent ghosts at the ordering distance in front of open shops). Drawn as a dim figure
+            // in the room's light: own colours, partly desaturated, darker than the lit room behind, so it reads
+            // as someone sitting inside rather than a bright flat cut-out.
+            float pl = dot(mc.rgb, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(pl), mc.rgb, 0.55) * 0.55;
+            fall = mix(1.0, 0.6, zm / D);
           } else { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
         }
       }
