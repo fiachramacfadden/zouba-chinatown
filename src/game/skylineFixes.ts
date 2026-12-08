@@ -90,11 +90,8 @@ function samples(r: Ring): [number, number][] {
   for (let x = x0 + SAMPLE / 2; x < x1; x += SAMPLE) for (let z = z0 + SAMPLE / 2; z < z1; z += SAMPLE) if (inRing(r, x, z)) out.push([x, z]);
   return out;
 }
-/**
- * Blk 333 Kreta Ayer Rd is still in HDB's list, but its site at the Neil Rd / Kreta Ayer Rd corner is
- * handled as an open construction site (singaporeWorld.ts isOpenSite): left alone until checked.
- */
-const SKIP_BLOCKS = new Set(['333 KRETA AYER RD']);
+/** Blocks to leave alone (none: Blk 333 Kreta Ayer Rd stands, 19 storeys, per HDB data to 2025-12-31). */
+const SKIP_BLOCKS = new Set<string>();
 
 let pending: Promise<SkylineBlocks | null> | null = null;
 /** Starts the fetch (call early, alongside the building data). */

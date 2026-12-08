@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { FACADE_NIGHT } from './facadeKit';
+import { makeCanvas, rng, streaks, tex, weatherCanvas } from './procTex';
 import { PINNACLE_BRIDGE_STOREYS, PINNACLE_H } from './skylineFixes';
 
 // The skyline without Google's 3D Tiles: plain massing for every building the procedural town does not
@@ -23,19 +25,33 @@ export interface SkylineInput {
   kind: SkyKind;
   /** HDB block label, e.g. "Blk 1A Cantonment Rd" (Pinnacle sky bridges link these in order) */
   label?: string;
+  /** shown whether or not the 3D tiles are on (where the tiles are clipped, e.g. Blk 333) */
+  always?: boolean;
 }
 
-const SPEC: Record<SkyKind, { bay: number; storey: number; bays: number; tints: string[] }> = {
-  // HDB slabs: 2.8 m storeys, windows in pairs; cream, white and the pale repaint colours
-  hdb: { bay: 3.0, storey: 2.8, bays: 2, tints: ['#f2efe6', '#efe6cf', '#e9ddc8', '#e4ebe4', '#f1e2d2', '#e8e8e2'] },
-  // The Pinnacle@Duxton: light grey precast, deep window reveals, 3.12 m storeys (156 m / 50)
-  pinnacle: { bay: 2.6, storey: PINNACLE_H / 50, bays: 2, tints: ['#e2e3df'] },
-  // CBD office towers: glass curtain wall with spandrels and mullions
-  office: { bay: 1.5, storey: 3.9, bays: 1, tints: ['#ffffff', '#e4edf3', '#d9e3ea', '#eef0ee'] },
+/** facade styles: the input kind, with HDB blocks split by estate (colours from dated photos) */
+type Style = 'pinnacle' | 'hlFlat' | 'hlCorr' | 'tppFlat' | 'tppCorr' | 'kaFlat' | 'kaCorr' | 'office' | 'block' | 'low';
+
+/** tile width (m) and storeys per texture repeat, storey height (m) */
+const SPEC: Record<Style, { w: number; storeys: number; storey: number; tints: string[] }> = {
+  // The Pinnacle@Duxton (2023-08-14, 2024-01-22 Commons photos): off-white precast in an irregular
+  // checkerboard of plug-in bay windows, planter boxes and balconies; pale grey-blue glazing
+  pinnacle: { w: 20.8, storeys: 16, storey: PINNACLE_H / 50, tints: ['#ffffff'] },
+  // Hong Lim (2025-09-12 photo): putty walls, olive-green corridor fascias
+  hlFlat: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
+  hlCorr: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
+  // Tanjong Pagar Plaza (2019-02-09 photo, older than wanted): light grey and white, dark-green bands
+  tppFlat: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
+  tppCorr: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
+  // Kreta Ayer / Chinatown Complex blocks (2024-09-24 photo): white with red-pink bands and panels
+  kaFlat: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
+  kaCorr: { w: 24, storeys: 8, storey: 2.8, tints: ['#ffffff'] },
+  // CBD office towers: glass curtain wall; tint per tower
+  office: { w: 18, storeys: 8, storey: 3.9, tints: ['#ffffff', '#dfe9ef', '#d5e2e6', '#e9ecea', '#d8dfe8'] },
   // mid-rise blocks and hotels: punched windows in render
-  block: { bay: 3.4, storey: 3.4, bays: 2, tints: ['#ece8de', '#e3ddd0', '#d9d8d2', '#efe9dc', '#dcd3c2'] },
+  block: { w: 13.6, storeys: 4, storey: 3.4, tints: ['#ece8de', '#e3ddd0', '#d9d8d2', '#efe9dc', '#dcd3c2'] },
   // low streets past the edge: shophouse-scale storeys with timber windows
-  low: { bay: 2.2, storey: 3.6, bays: 2, tints: ['#efe3c4', '#e8d6c0', '#dfe7de', '#e9dfd2', '#f2ece0', '#dcd2e0'] },
+  low: { w: 8.8, storeys: 3, storey: 3.6, tints: ['#efe3c4', '#e8d6c0', '#dfe7de', '#e9dfd2', '#f2ece0', '#dcd2e0'] },
 };
 
 function rnd(s: number) {
@@ -43,74 +59,247 @@ function rnd(s: number) {
   return x - Math.floor(x);
 }
 
-function facadeTexture(kind: SkyKind): THREE.CanvasTexture {
-  const sp = SPEC[kind];
-  const W = 128 * sp.bays, H = 128;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
-  // canvas y=0 is the top of the storey
-  const bw = W / sp.bays;
-  if (kind === 'office') {
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, '#7f97a6');
-    gr.addColorStop(1, '#5d7686');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, W, H);
-    g.fillStyle = '#46535c'; // spandrel
-    g.fillRect(0, H * 0.78, W, H * 0.22);
-    g.fillStyle = '#c9cfd2'; // mullions and transom
-    g.fillRect(0, 0, 4, H);
-    g.fillRect(0, H * 0.78, W, 3);
-  } else {
-    g.fillStyle = '#ffffff'; // wall: tinted per building by the vertex colour
-    g.fillRect(0, 0, W, H);
-    for (let k = 0; k < sp.bays; k++) {
-      const x0 = k * bw;
-      if (kind === 'hdb') {
-        // window pair over a sill ledge; shadow line of the ledge above
-        g.fillStyle = '#c9c4b8';
-        g.fillRect(x0, H * 0.86, bw, H * 0.06);
-        g.fillStyle = '#3c4852';
-        g.fillRect(x0 + bw * 0.14, H * 0.3, bw * 0.72, H * 0.46);
-        g.fillStyle = '#d8dcdc';
-        g.fillRect(x0 + bw * 0.49, H * 0.3, bw * 0.03, H * 0.46);
-        g.fillRect(x0 + bw * 0.14, H * 0.44, bw * 0.72, H * 0.025);
-        g.fillStyle = 'rgba(0,0,0,0.10)';
-        g.fillRect(x0, 0, bw, H * 0.07);
-      } else if (kind === 'pinnacle') {
-        g.fillStyle = '#b9bcb8'; // floor band
-        g.fillRect(x0, H * 0.84, bw, H * 0.16);
-        g.fillStyle = '#28333b';
-        g.fillRect(x0 + bw * 0.1, H * 0.12, bw * 0.8, H * 0.66);
-        g.fillStyle = '#9aa3a8';
-        g.fillRect(x0 + bw * 0.495, H * 0.12, bw * 0.02, H * 0.66);
-        g.fillStyle = '#cfd2ce'; // precast fin
-        g.fillRect(x0, 0, bw * 0.06, H);
-      } else if (kind === 'block') {
-        g.fillStyle = '#d0c9bc';
-        g.fillRect(x0, H * 0.82, bw, H * 0.06);
-        g.fillStyle = '#44505a';
-        g.fillRect(x0 + bw * 0.12, H * 0.28, bw * 0.76, H * 0.44);
-        g.fillStyle = '#c8ccca';
-        g.fillRect(x0 + bw * 0.12, H * 0.27, bw * 0.76, H * 0.02);
-      } else {
-        // low: tall timber-shuttered window per bay, cornice line
-        g.fillStyle = '#c7bca8';
-        g.fillRect(x0, 0, bw, H * 0.06);
-        g.fillStyle = rnd(k + 3) < 0.5 ? '#4f6a58' : '#6b4a32';
-        g.fillRect(x0 + bw * 0.24, H * 0.22, bw * 0.52, H * 0.6);
-        g.fillStyle = '#2f3438';
-        g.fillRect(x0 + bw * 0.31, H * 0.28, bw * 0.38, H * 0.5);
+/** a lit window's colour: mostly warm, some cool LED, each at its own brightness (curtains, distance from the lamp) */
+function litColor(r: () => number, warm = 0.65): string {
+  const k = 0.35 + r() * 0.65;
+  const [R, G, B] = r() < warm ? [255, 206, 150] : [226, 236, 255];
+  return `rgb(${Math.round(R * k)},${Math.round(G * k)},${Math.round(B * k)})`;
+}
+
+interface FacadeSet { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture }
+
+/** HDB facade tile: 8 bays of 3 m x 8 storeys. Corridor side: continuous access corridor with a
+ * parapet fascia and doors/windows behind; flat side: window pairs, air-con units, laundry poles. */
+function hdbTexture(style: Style): FacadeSet {
+  const est = style.slice(0, -4) as 'hl' | 'tpp' | 'ka';
+  const corr = style.endsWith('Corr');
+  const W = 1024, H = 1024;
+  const { c, g } = makeCanvas(W, H);
+  const { c: ec, g: eg } = makeCanvas(256, 256);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, 256, 256);
+  const r = rng(est.length * 31 + (corr ? 7 : 3));
+  const wall = est === 'hl' ? '#cbbd9e' : est === 'tpp' ? '#dcddd8' : '#eeece6';
+  const accent = est === 'hl' ? '#6f7a45' : est === 'tpp' ? '#3f5c46' : '#c9645c';
+  const pxm = W / 24, pxs = H / 8;
+  g.fillStyle = wall;
+  g.fillRect(0, 0, W, H);
+  for (let s = 0; s < 8; s++) {
+    const yT = s * pxs; // canvas row of the storey's top (canvas y down)
+    if (corr) {
+      // corridor: dark recess with doors and windows, parapet fascia in the accent colour
+      g.fillStyle = '#4a4c4a';
+      g.fillRect(0, yT + pxs * 0.08, W, pxs * 0.56);
+      for (let b = 0; b < 8; b++) {
+        const x0 = b * 3 * pxm;
+        g.fillStyle = r() < 0.5 ? '#6b5440' : '#8a8f8f';
+        g.fillRect(x0 + pxm * 0.4, yT + pxs * 0.2, pxm * 0.9, pxs * 0.44);
+        g.fillStyle = '#323a40';
+        g.fillRect(x0 + pxm * 1.6, yT + pxs * 0.24, pxm * 1.1, pxs * 0.24);
+        if (r() < 0.3) {
+          g.fillStyle = `hsl(${Math.floor(r() * 360)},30%,45%)`;
+          g.fillRect(x0 + pxm * 1.4, yT + pxs * 0.5, pxm * 0.5, pxs * 0.14); // potted plants / shoe racks
+        }
+        // corridor lights are on at night
+        eg.fillStyle = 'rgba(255,240,215,0.9)';
+        eg.fillRect((x0 + pxm * 1.4) / 4, (yT + pxs * 0.1) / 4, 3, 2);
       }
+      g.fillStyle = est === 'ka' ? wall : accent;
+      g.fillRect(0, yT + pxs * 0.64, W, pxs * 0.36);
+      if (est === 'ka') {
+        g.fillStyle = accent;
+        g.fillRect(0, yT + pxs * 0.64, W, pxs * 0.08);
+      }
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(0, yT + pxs * 0.64, W, 3);
+    } else {
+      for (let b = 0; b < 8; b++) {
+        const x0 = b * 3 * pxm;
+        const lit = r() < 0.3;
+        // window pair with frames
+        g.fillStyle = '#39444c';
+        g.fillRect(x0 + pxm * 0.35, yT + pxs * 0.22, pxm * 2.3, pxs * 0.46);
+        if (r() < 0.4) {
+          g.fillStyle = ['#d7cfbf', '#b9c3c6', '#c9a88f', '#e6e2d8'][Math.floor(r() * 4)];
+          g.fillRect(x0 + pxm * (r() < 0.5 ? 0.35 : 1.5), yT + pxs * 0.24, pxm * 1.15, pxs * 0.42);
+        }
+        g.fillStyle = '#d4d6d4';
+        g.fillRect(x0 + pxm * 1.48, yT + pxs * 0.22, 3, pxs * 0.46);
+        g.fillRect(x0 + pxm * 0.35, yT + pxs * 0.36, pxm * 2.3, 2);
+        if (lit) {
+          eg.fillStyle = litColor(r);
+          eg.fillRect((x0 + pxm * 0.35) / 4, (yT + pxs * 0.22) / 4, (pxm * 2.3) / 4, (pxs * 0.46) / 4);
+        }
+        // sill ledge and the air-con ledge under it
+        g.fillStyle = 'rgba(0,0,0,0.16)';
+        g.fillRect(x0, yT + pxs * 0.7, 3 * pxm, 4);
+        if (r() < 0.55) {
+          g.fillStyle = '#d8d8d2';
+          g.fillRect(x0 + pxm * (0.4 + r() * 1.4), yT + pxs * 0.74, pxm * 0.85, pxs * 0.2);
+          g.fillStyle = 'rgba(0,0,0,0.25)';
+          g.fillRect(x0 + pxm * 0.4, yT + pxs * 0.94, pxm * 2.2, 2);
+        }
+        // bamboo laundry poles
+        if (r() < 0.3) {
+          g.fillStyle = '#b8b2a2';
+          for (let k = 0; k < 3; k++) g.fillRect(x0 + pxm * (0.6 + k * 0.7), yT + pxs * 0.62, 2, pxs * 0.08);
+          for (let k = 0; k < 4; k++) {
+            g.fillStyle = `hsl(${Math.floor(r() * 360)},35%,60%)`;
+            g.fillRect(x0 + pxm * (0.5 + r() * 1.8), yT + pxs * 0.66, pxm * 0.3, pxs * 0.18);
+          }
+        }
+      }
+      // accent bands
+      if (est === 'hl' && s % 2 === 0) { g.fillStyle = accent; g.fillRect(0, yT + pxs * 0.92, W, pxs * 0.08); }
+    }
+    // floor slab line
+    g.fillStyle = 'rgba(0,0,0,0.10)';
+    g.fillRect(0, yT, W, 2);
+  }
+  // KA: red-pink panels between some window bays; TPP: a red vertical strip
+  if (est === 'ka' && !corr) {
+    // red-pink window heads, and a red panel beside every fourth window pair (2024-09-24 photo)
+    g.fillStyle = 'rgba(196,92,86,0.92)';
+    for (let s2 = 0; s2 < 8; s2++) {
+      g.fillRect(0, s2 * pxs + pxs * 0.16, W, pxs * 0.05);
+      for (let k = 0; k < 2; k++) g.fillRect((k * 12 + 2.7) * pxm, s2 * pxs + pxs * 0.21, pxm * 0.55, pxs * 0.47);
     }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
+  if (est === 'tpp' && !corr) {
+    g.fillStyle = '#b8403a';
+    g.fillRect(W - pxm * 1.2, 0, pxm * 0.6, H);
+  }
+  streaks(g, W, Array.from({ length: 8 }, (_, s) => s * pxs + pxs * 0.72), pxs * 0.45, 5, 0.12, est.length + 4, '70,64,55');
+  weatherCanvas(g, W, H, 0.06, 0.04, 1.3, est.length);
+  return { map: tex(c, true), emissiveMap: tex(ec, true) };
+}
+
+/** The Pinnacle: per bay and storey a plug-in module (bay window, planter, balcony or window). */
+function pinnacleTexture(): FacadeSet {
+  const W = 1024, H = 1024;
+  const { c, g } = makeCanvas(W, H);
+  const { c: ec, g: eg } = makeCanvas(256, 256);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, 256, 256);
+  const r = rng(1209);
+  const pxm = W / 20.8, pxs = H / 16;
+  g.fillStyle = '#e8e8e4';
+  g.fillRect(0, 0, W, H);
+  for (let s = 0; s < 16; s++)
+    for (let b = 0; b < 8; b++) {
+      const x0 = b * 2.6 * pxm, y0 = s * pxs;
+      const k = r();
+      // recessed glazing behind, pale grey-blue
+      g.fillStyle = '#7f8e99';
+      g.fillRect(x0 + pxm * 0.15, y0 + pxs * 0.14, pxm * 2.3, pxs * 0.64);
+      g.fillStyle = '#5b6973';
+      g.fillRect(x0 + pxm * 0.15, y0 + pxs * 0.46, pxm * 2.3, pxs * 0.32);
+      if (k < 0.3) {
+        // projecting bay window: white frame, shadow below
+        g.fillStyle = '#eeeeea';
+        g.fillRect(x0 + pxm * 0.05, y0 + pxs * 0.08, pxm * 2.5, pxs * 0.08);
+        g.fillRect(x0 + pxm * 0.05, y0 + pxs * 0.78, pxm * 2.5, pxs * 0.1);
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.fillRect(x0 + pxm * 0.05, y0 + pxs * 0.88, pxm * 2.5, pxs * 0.06);
+      } else if (k < 0.55) {
+        // planter box with greenery
+        g.fillStyle = '#e4e4e0';
+        g.fillRect(x0, y0 + pxs * 0.62, pxm * 2.6, pxs * 0.3);
+        g.fillStyle = `rgb(${70 + r() * 30},${100 + r() * 30},${60})`;
+        g.fillRect(x0 + pxm * 0.1, y0 + pxs * 0.56, pxm * 2.4, pxs * 0.08);
+      } else if (k < 0.75) {
+        // balcony: deeper shadow, white parapet
+        g.fillStyle = '#3d474e';
+        g.fillRect(x0 + pxm * 0.15, y0 + pxs * 0.14, pxm * 2.3, pxs * 0.64);
+        g.fillStyle = '#ecece8';
+        g.fillRect(x0 + pxm * 0.1, y0 + pxs * 0.62, pxm * 2.4, pxs * 0.24);
+      } else {
+        // flush precast with a window
+        g.fillStyle = '#e6e6e2';
+        g.fillRect(x0 + pxm * 0.15, y0 + pxs * 0.14, pxm * 2.3, pxs * 0.2);
+      }
+      g.fillStyle = '#cbccc8';
+      g.fillRect(x0, y0, 3, pxs);
+      if (r() < 0.28) {
+        eg.fillStyle = litColor(r);
+        eg.fillRect((x0 + pxm * 0.2) / 4, (y0 + pxs * 0.18) / 4, (pxm * 2.2) / 4, (pxs * 0.5) / 4);
+      }
+    }
+  weatherCanvas(g, W, H, 0.04, 0.04, 1, 77);
+  return { map: tex(c, true), emissiveMap: tex(ec, true) };
+}
+
+function officeTexture(): FacadeSet {
+  const W = 512, H = 512;
+  const { c, g } = makeCanvas(W, H);
+  const { c: ec, g: eg } = makeCanvas(128, 128);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, 128, 128);
+  const r = rng(55);
+  const pxm = W / 18, pxs = H / 8;
+  // offices after hours: whole floors stay lit or dark
+  const floorLit = Array.from({ length: 8 }, () => r() < 0.4);
+  for (let s = 0; s < 8; s++)
+    for (let b = 0; b < 12; b++) {
+      const x0 = b * 1.5 * pxm, y0 = s * pxs;
+      const sky = 0.8 + r() * 0.3;
+      const gr = g.createLinearGradient(0, y0, 0, y0 + pxs);
+      gr.addColorStop(0, `rgb(${Math.round(118 * sky)},${Math.round(146 * sky)},${Math.round(160 * sky)})`);
+      gr.addColorStop(1, `rgb(${Math.round(84 * sky)},${Math.round(108 * sky)},${Math.round(122 * sky)})`);
+      g.fillStyle = gr;
+      g.fillRect(x0, y0, 1.5 * pxm, pxs);
+      if (r() < 0.25) { g.fillStyle = 'rgba(220,225,225,0.35)'; g.fillRect(x0, y0 + pxs * 0.1, 1.5 * pxm, pxs * 0.5); }
+      if (floorLit[s] && r() < 0.8) { eg.fillStyle = litColor(r, 0.15); eg.fillRect(x0 / 4, (y0 + pxs * 0.05) / 4, (1.5 * pxm) / 4, (pxs * 0.7) / 4); }
+    }
+  g.fillStyle = '#3e4a52';
+  for (let s = 0; s < 8; s++) g.fillRect(0, s * pxs + pxs * 0.78, W, pxs * 0.22);
+  g.fillStyle = '#c9cfd2';
+  for (let b = 0; b <= 12; b++) g.fillRect(b * 1.5 * pxm - 1, 0, 2.5, H);
+  return { map: tex(c, true), emissiveMap: tex(ec, true) };
+}
+
+function genericTexture(kind: 'block' | 'low'): FacadeSet {
+  const sp = SPEC[kind];
+  const bays = kind === 'block' ? 4 : 4;
+  const W = 512, H = 512;
+  const { c, g } = makeCanvas(W, H);
+  const { c: ec, g: eg } = makeCanvas(128, 128);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, 128, 128);
+  const r = rng(kind === 'block' ? 9 : 19);
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, W, H);
+  const bw = W / bays, sh = H / sp.storeys;
+  for (let s = 0; s < sp.storeys; s++)
+    for (let k = 0; k < bays; k++) {
+      const x0 = k * bw, y0 = s * sh;
+      if (kind === 'block') {
+        g.fillStyle = '#d0c9bc';
+        g.fillRect(x0, y0 + sh * 0.82, bw, sh * 0.06);
+        g.fillStyle = '#44505a';
+        g.fillRect(x0 + bw * 0.12, y0 + sh * 0.28, bw * 0.76, sh * 0.44);
+        g.fillStyle = '#c8ccca';
+        g.fillRect(x0 + bw * 0.12, y0 + sh * 0.27, bw * 0.76, sh * 0.02);
+        if (r() < 0.35) { eg.fillStyle = litColor(r); eg.fillRect((x0 + bw * 0.12) / 4, (y0 + sh * 0.28) / 4, (bw * 0.76) / 4, (sh * 0.44) / 4); }
+      } else {
+        g.fillStyle = '#c7bca8';
+        g.fillRect(x0, y0, bw, sh * 0.06);
+        g.fillStyle = r() < 0.5 ? '#4f6a58' : '#6b4a32';
+        g.fillRect(x0 + bw * 0.24, y0 + sh * 0.22, bw * 0.52, sh * 0.6);
+        g.fillStyle = '#2f3438';
+        g.fillRect(x0 + bw * 0.31, y0 + sh * 0.28, bw * 0.38, sh * 0.5);
+        if (r() < 0.3) { eg.fillStyle = litColor(r, 0.9); eg.fillRect((x0 + bw * 0.31) / 4, (y0 + sh * 0.28) / 4, (bw * 0.38) / 4, (sh * 0.5) / 4); }
+      }
+    }
+  weatherCanvas(g, W, H, 0.05, 0.03, 2, 3);
+  return { map: tex(c, true), emissiveMap: tex(ec, true) };
+}
+
+function facadeSet(style: Style): FacadeSet {
+  if (style === 'pinnacle') return pinnacleTexture();
+  if (style === 'office') return officeTexture();
+  if (style === 'block' || style === 'low') return genericTexture(style);
+  return hdbTexture(style);
 }
 
 class Mass {
@@ -151,20 +340,22 @@ function signedArea(r: Ring) {
   return a / 2;
 }
 
-/** Walls from y0 to y1 round a ring (counter-clockwise in x/z so (dz, -dx) points out), facade UVs. */
-function walls(m: Mass, ring: Ring, y0: number, y1: number, kind: SkyKind, col: THREE.Color) {
-  const sp = SPEC[kind];
-  const uw = sp.bay * sp.bays;
-  for (let i = 0; i < ring.length; i++) {
-    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
-    const L = Math.hypot(bx - ax, bz - az);
-    if (L < 0.05) continue;
-    const n = [(bz - az) / L, 0, -(bx - ax) / L];
-    // whole bays per wall, so a corner never cuts a window in half
-    const u0 = 0, u1 = Math.max(1, Math.round(L / uw));
-    const v0 = y0 / sp.storey, v1 = y1 / sp.storey;
-    m.quad([ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], [u0, v0], [u0, v1], [u1, v1], [u1, v0], n, col);
-  }
+/** One wall quad per edge from y0 to y1 (ring counter-clockwise in x/z so (dz, -dx) points out), facade UVs. */
+function wall(m: Mass, a: [number, number], b: [number, number], y0: number, y1: number, style: Style, col: THREE.Color) {
+  const sp = SPEC[style];
+  const [ax, az] = a, [bx, bz] = b;
+  const L = Math.hypot(bx - ax, bz - az);
+  if (L < 0.05) return;
+  const n = [(bz - az) / L, 0, -(bx - ax) / L];
+  // whole tiles per wall where it is long enough, so corners do not cut a window in half
+  const u1 = L > sp.w * 0.6 ? Math.max(1, Math.round(L / sp.w)) : L / sp.w;
+  const th = sp.storey * sp.storeys;
+  const v0 = y0 / th, v1 = y1 / th;
+  m.quad([ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], [0, v0], [0, v1], [u1, v1], [u1, v0], n, col);
+}
+
+function walls(m: Mass, ring: Ring, y0: number, y1: number, style: Style, col: THREE.Color) {
+  for (let i = 0; i < ring.length; i++) wall(m, ring[i], ring[(i + 1) % ring.length], y0, y1, style, col);
 }
 
 function cap(m: Mass, ring: Ring, y: number, col: THREE.Color) {
@@ -200,72 +391,207 @@ export function setSkylineFallback(on: boolean) {
   if (group) group.visible = on;
 }
 
+function estateOf(label?: string): 'hl' | 'tpp' | 'ka' {
+  if (!label) return 'ka';
+  if (/Upper Cross/i.test(label)) return 'hl';
+  if (/Tanjong Pagar Plaza/i.test(label)) return 'tpp';
+  return 'ka';
+}
+
+/** Block numbers for the gable ends: one atlas, 8 x 8 slots of 128 x 64 px. */
+function numberAtlas(labels: string[], colour: (l: string) => string) {
+  const { c, g } = makeCanvas(1024, 512);
+  g.clearRect(0, 0, 1024, 512);
+  labels.forEach((l, i) => {
+    const x = (i % 8) * 128, y = Math.floor(i / 8) * 64;
+    g.fillStyle = colour(l);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 52px "Helvetica Neue",Arial,sans-serif';
+    g.fillText(l.replace(/^Blk\s+/, '').split(' ')[0], x + 64, y + 34);
+  });
+  return tex(c, true, false);
+}
+
 export function buildSkyline(scene: THREE.Scene, list: SkylineInput[]): THREE.Group {
-  const masses: Record<SkyKind | 'roof', Mass> = { hdb: new Mass(), pinnacle: new Mass(), office: new Mass(), block: new Mass(), low: new Mass(), roof: new Mass() };
+  const styles: Style[] = ['pinnacle', 'hlFlat', 'hlCorr', 'tppFlat', 'tppCorr', 'kaFlat', 'kaCorr', 'office', 'block', 'low'];
+  const mk = () => Object.fromEntries([...styles, 'roof', 'plant', 'green', 'deck'].map((k) => [k, new Mass()])) as Record<Style | 'roof' | 'plant' | 'green' | 'deck', Mass>;
+  // the fallback skyline (tiles off) and the always-on blocks (Blk 333: tiles are clipped there)
+  const sets = { fallback: mk(), always: mk() };
   const roofCol = new THREE.Color('#8e908b');
+  const white = new THREE.Color('#ffffff');
   const pinnacleRings: { label: string; ring: Ring }[] = [];
+  const numbers: { label: string; a: [number, number]; b: [number, number]; y: number; always: boolean }[] = [];
+  // estate centres: corridors face the court
+  const est = new Map<string, [number, number, number]>();
+  for (const b of list)
+    if (b.kind === 'hdb') {
+      const e = estateOf(b.label);
+      const c = est.get(e) ?? [0, 0, 0];
+      const n = b.p.length;
+      c[0] += b.p.reduce((s, p) => s + p[0], 0) / n;
+      c[1] += b.p.reduce((s, p) => s + p[1], 0) / n;
+      c[2]++;
+      est.set(e, c);
+    }
   let k = 0;
   for (const b of list) {
     let ring = b.p.slice();
     if (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring = ring.slice(0, -1);
     if (ring.length < 3 || b.h <= b.base + 0.5) continue;
     if (signedArea(ring) < 0) ring.reverse();
-    // tower walls stand 0.4 m inside a podium's parapet
     if (b.base > 0) ring = inset(ring, 0.4);
-    const sp = SPEC[b.kind];
-    const tint = new THREE.Color(sp.tints[Math.floor(rnd(++k + b.p[0][0] * 0.13) * sp.tints.length)]);
-    walls(masses[b.kind], ring, b.base, b.h, b.kind, tint);
-    // parapet band and roof
-    cap(masses.roof, ring, b.h, b.kind === 'pinnacle' ? new THREE.Color('#7f8f78') : roofCol);
-    if (b.kind === 'pinnacle' && b.label) pinnacleRings.push({ label: b.label, ring });
+    const M = b.always ? sets.always : sets.fallback;
+    if (b.kind === 'hdb') {
+      const e = estateOf(b.label);
+      const ec = est.get(e)!;
+      const cx = ec[0] / ec[2], cz = ec[1] / ec[2];
+      const bc = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
+      // corridor on the long edges facing the estate's court, flats elsewhere
+      let maxL = 0;
+      for (let i = 0; i < ring.length; i++) maxL = Math.max(maxL, Math.hypot(ring[(i + 1) % ring.length][0] - ring[i][0], ring[(i + 1) % ring.length][1] - ring[i][1]));
+      let gable: { a: [number, number]; b: [number, number]; L: number } | null = null;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length];
+        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        const nx = (c[1] - a[1]) / (L || 1), nz = -(c[0] - a[0]) / (L || 1);
+        const toC = (cx - (a[0] + c[0]) / 2) * nx + (cz - (a[1] + c[1]) / 2) * nz;
+        const corr = L > maxL * 0.45 && toC > 0 && Math.hypot(cx - bc[0], cz - bc[1]) > 8;
+        wall(M[(e + (corr ? 'Corr' : 'Flat')) as Style], a, c, b.base, b.h, (e + (corr ? 'Corr' : 'Flat')) as Style, white);
+        if (L > 9 && L < 22 && (!gable || L < gable.L)) gable = { a, b: c, L };
+      }
+      if (gable && b.label) numbers.push({ label: b.label, a: gable.a, b: gable.b, y: b.h - 4.5, always: !!b.always });
+    } else if (b.kind === 'pinnacle') {
+      walls(M.pinnacle, ring, b.base, b.h, 'pinnacle', white);
+      if (b.label) pinnacleRings.push({ label: b.label, ring });
+    } else {
+      const sp = SPEC[b.kind];
+      const tint = new THREE.Color(sp.tints[Math.floor(rnd(++k + b.p[0][0] * 0.13) * sp.tints.length)]);
+      walls(M[b.kind], ring, b.base, b.h, b.kind, tint);
+    }
+    cap(b.kind === 'pinnacle' ? M.green : M.roof, ring, b.h, b.kind === 'pinnacle' ? new THREE.Color('#6f8a5a') : roofCol);
+    // rooftop plant: lift-motor room and water tanks on the taller roofs
+    if (b.h - b.base > 20 && b.kind !== 'low') {
+      const bc = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
+      let lx = 1, lz = 0, best = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length];
+        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (L > best) { best = L; lx = (c[0] - a[0]) / L; lz = (c[1] - a[1]) / L; }
+      }
+      const boxes: [number, number, number, number][] = b.kind === 'pinnacle' ? [[0, 6, 4, 3]] : [[0, 7, 4.5, 3.4], [best * 0.28, 3, 3, 2.4], [-best * 0.28, 3, 3, 2.4]];
+      for (const [off, hl, hw, hh] of boxes) {
+        const ox = bc[0] + lx * off, oz = bc[1] + lz * off;
+        const q: Ring = [[ox - lx * hl - lz * hw, oz - lz * hl + lx * hw], [ox + lx * hl - lz * hw, oz + lz * hl + lx * hw], [ox + lx * hl + lz * hw, oz + lz * hl - lx * hw], [ox - lx * hl + lz * hw, oz - lz * hl - lx * hw]];
+        const rq = signedArea(q) < 0 ? q.slice().reverse() : q;
+        walls(M.block, rq, b.h, b.h + hh, 'block', new THREE.Color('#d9d7d0'));
+        cap(M.plant, rq, b.h + hh, new THREE.Color('#9a9b96'));
+      }
+    }
   }
   // The Pinnacle's two sky gardens: a continuous deck through all seven blocks at storeys 26 and 50
   pinnacleRings.sort((a, b) => a.label.localeCompare(b.label));
-  const deckCol = new THREE.Color('#cfd1cc');
+  const deckCol = new THREE.Color('#b9bbb6');
   for (let i = 0; i + 1 < pinnacleRings.length; i++) {
     const A = pinnacleRings[i].ring, B = pinnacleRings[i + 1].ring;
-    // nearest pair of vertices between the two towers
     let best = Infinity, pa = A[0], pb = B[0];
     for (const a of A) for (const b of B) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < best) { best = d; pa = a; pb = b; } }
     if (best > 40) continue;
     const ca = A.reduce((s, p) => [s[0] + p[0] / A.length, s[1] + p[1] / A.length], [0, 0]);
     const cb = B.reduce((s, p) => [s[0] + p[0] / B.length, s[1] + p[1] / B.length], [0, 0]);
-    // bridge runs from 3 m inside tower A to 3 m inside tower B, along the line between the near corners
     const dx = pb[0] - pa[0], dz = pb[1] - pa[1], L = Math.hypot(dx, dz) || 1;
     const ux = dx / L, uz = dz / L, nx = -uz, nz = ux, hw = 4.5;
     const a0 = [pa[0] - ux * 3 + (ca[0] - pa[0]) * 0.15, pa[1] - uz * 3 + (ca[1] - pa[1]) * 0.15];
     const b0 = [pb[0] + ux * 3 + (cb[0] - pb[0]) * 0.15, pb[1] + uz * 3 + (cb[1] - pb[1]) * 0.15];
     const st = SPEC.pinnacle.storey;
     for (const s of PINNACLE_BRIDGE_STOREYS) {
-      const y1 = Math.min(PINNACLE_H, s * st), y0 = y1 - st * 1.2;
+      const y1 = Math.min(PINNACLE_H, s * st), y0 = y1 - st * 1.3;
       const q: Ring = [[a0[0] + nx * hw, a0[1] + nz * hw], [b0[0] + nx * hw, b0[1] + nz * hw], [b0[0] - nx * hw, b0[1] - nz * hw], [a0[0] - nx * hw, a0[1] - nz * hw]];
       const ring = signedArea(q) < 0 ? q.slice().reverse() : q;
-      walls(masses.pinnacle, ring, y0, y1, 'pinnacle', deckCol);
-      cap(masses.roof, ring, y1, new THREE.Color('#7f8f78'));
-      // soffit
-      const tris: Ring = ring.slice().reverse();
-      cap(masses.roof, tris, y0, deckCol.clone().multiplyScalar(0.6));
+      walls(sets.fallback.deck, ring, y0, y1, 'block', deckCol);
+      // planting along both edges and the jogging track down the middle
+      cap(sets.fallback.green, ring, y1, new THREE.Color('#6d8a55'));
+      const inner = inset(ring, 2.2);
+      walls(sets.fallback.green, inner, y1, y1 + 1.1, 'block', new THREE.Color('#5e7d48'));
+      cap(sets.fallback.roof, inner, y1 + 0.02, new THREE.Color('#a49a8a'));
+      cap(sets.fallback.roof, ring.slice().reverse(), y0, deckCol.clone().multiplyScalar(0.55));
     }
   }
 
-  group = new THREE.Group();
-  group.name = 'skyline-massing';
-  for (const kind of Object.keys(masses) as (SkyKind | 'roof')[]) {
-    const m = masses[kind];
-    if (!m.pos.length) continue;
-    const mat =
-      kind === 'roof'
-        ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ map: facadeTexture(kind), vertexColors: true, roughness: kind === 'office' ? 0.35 : 0.85, metalness: kind === 'office' ? 0.25 : 0 });
-    const mesh = new THREE.Mesh(m.geometry(), mat);
-    mesh.name = 'skyline-' + kind;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.matrixAutoUpdate = false;
-    mesh.updateMatrix();
-    group.add(mesh);
+  const textures = new Map<Style, FacadeSet>();
+  const facade = (s: Style) => {
+    let t = textures.get(s);
+    if (!t) textures.set(s, (t = facadeSet(s)));
+    return t;
+  };
+  const nightMats: THREE.MeshStandardMaterial[] = [];
+  const makeGroup = (M: ReturnType<typeof mk>, name: string) => {
+    const grp = new THREE.Group();
+    grp.name = name;
+    for (const key of Object.keys(M) as (keyof typeof M)[]) {
+      const m = M[key];
+      if (!m.pos.length) continue;
+      let mat: THREE.MeshStandardMaterial;
+      if (key === 'roof' || key === 'plant' || key === 'green' || key === 'deck') {
+        mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+      } else {
+        const f = facade(key);
+        const glass = key === 'office';
+        mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissiveMap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, vertexColors: true, roughness: glass ? 0.25 : 0.85, metalness: glass ? 0.3 : 0 });
+        nightMats.push(mat);
+      }
+      const mesh = new THREE.Mesh(m.geometry(), mat);
+      mesh.name = 'skyline-' + key;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      grp.add(mesh);
+    }
+    return grp;
+  };
+  group = makeGroup(sets.fallback, 'skyline-massing');
+  const always = makeGroup(sets.always, 'skyline-always');
+  // block numbers near the top of each gable end
+  if (numbers.length) {
+    const labels = [...new Set(numbers.map((n) => n.label))].slice(0, 64);
+    const atlas = numberAtlas(labels, (l) => (estateOf(l) === 'hl' ? '#4d5530' : estateOf(l) === 'tpp' ? '#2f4a38' : '#9c3b35'));
+    const qa = { fallback: new Mass(), always: new Mass() };
+    for (const n of numbers) {
+      const i = labels.indexOf(n.label);
+      if (i < 0) continue;
+      const u0 = (i % 8) / 8, v1 = 1 - Math.floor(i / 8) / 8, u1 = u0 + 1 / 8, v0 = v1 - 1 / 8;
+      const [ax, az] = n.a, [bx, bz] = n.b;
+      const L = Math.hypot(bx - ax, bz - az);
+      const nx = (bz - az) / L, nz = -(bx - ax) / L;
+      const mx = (ax + bx) / 2 + nx * 0.08, mz = (az + bz) / 2 + nz * 0.08;
+      const hw = 3.2, ux = (bx - ax) / L, uz = (bz - az) / L;
+      const A = [mx - ux * hw, n.y - 1.6, mz - uz * hw], B = [mx - ux * hw, n.y + 1.6, mz - uz * hw], Cc = [mx + ux * hw, n.y + 1.6, mz + uz * hw], D = [mx + ux * hw, n.y - 1.6, mz + uz * hw];
+      // seen from outside, a -> b runs right to left: flip u
+      (n.always ? qa.always : qa.fallback).quad(A, B, Cc, D, [u1, v0], [u1, v1], [u0, v1], [u0, v0], [nx, 0, nz], white);
+    }
+    const nm = new THREE.MeshStandardMaterial({ map: atlas, transparent: true, alphaTest: 0.4, roughness: 0.8, vertexColors: true });
+    for (const [key, grp] of [['fallback', group], ['always', always]] as const) {
+      if (!qa[key].pos.length) continue;
+      const mesh = new THREE.Mesh(qa[key].geometry(), nm);
+      mesh.name = 'skyline-numbers';
+      mesh.matrixAutoUpdate = false;
+      grp.add(mesh);
+    }
   }
+  // night: lit flats and offices
+  let last = -1;
+  const first = always.children[0] ?? group.children[0];
+  const upd = () => {
+    const n = FACADE_NIGHT.value;
+    if (n === last) return;
+    last = n;
+    for (const m of nightMats) m.emissiveIntensity = 1.15 * n;
+  };
+  for (const grp of [group, always]) for (const c of grp.children) (c as THREE.Mesh).onBeforeRender = upd;
+  void first;
   group.visible = wantVisible;
   scene.add(group);
+  if (always.children.length) scene.add(always);
   return group;
 }

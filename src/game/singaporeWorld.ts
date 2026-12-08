@@ -1459,11 +1459,18 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const sky: SkylineInput[] = [];
         for (const b of data.buildings) {
           if (b.p.length < 3 || plainSrc.has(b.p) || shopSrc.has(b.p)) continue;
+          // Blk 333 Kreta Ayer Rd (19 storeys, 1981; HDB Property Information, data to 2025-12-31) still
+          // stands: the scan shows it under works (crane, hoarding) and is clipped there, so the block
+          // is built here whether or not the tiles are on
+          if (isOpenSite(b.c)) {
+            if (SKY_INFO.get(b)?.kind === 'hdb') sky.push({ p: b.p, h: b.h, base: 0, kind: 'hdb', label: SKY_INFO.get(b)!.label, always: true });
+            continue;
+          }
           const far = Math.hypot(b.c[0], b.c[1]) > PLAIN_RADIUS;
           if (!far && !tallKept.includes(b)) continue;
           const m = worldToMaxwellLocalXZ(b.c[0], b.c[1]);
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) continue;
-          if (isOpenSite(b.c) || isLandmarkSite(b.c[0], b.c[1])) continue;
+          if (isLandmarkSite(b.c[0], b.c[1])) continue;
           if (heroRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) continue;
           const info = SKY_INFO.get(b);
           const kind: SkyKind = info?.kind === 'pinnacle' ? 'pinnacle' : info?.kind === 'hdb' ? 'hdb' : b.s === 'cbd' ? 'office' : b.h > 30 ? 'block' : 'low';
@@ -1955,9 +1962,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // standing (see refitSpinePaths)
       if (kerbs) refitSpinePaths(street.onCarriageway, isPointBlocked, kerbIslands);
       // Collision audit (props/barrierAudit.ts): outlines with nothing drawn on them stop blocking the
-      // player now that every placement pass has used them. The open construction site is bare paving
-      // in the scan; landmark sites collide on their rebuilt geometry.
-      for (const b of buildingPolys) if (b.src === 'openSite' || b.src === 'landmarkSite') b.off = true;
+      // player now that every placement pass has used them. Landmark sites collide on their rebuilt
+      // geometry; the Kreta Ayer Rd site keeps its outline, as Blk 333 is built on it (skyline.ts).
+      for (const b of buildingPolys) if (b.src === 'landmarkSite') b.off = true;
     })
     .catch((err) => {
       console.error('Failed to build real Chinatown street layer:', err);
