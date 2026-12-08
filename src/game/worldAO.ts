@@ -46,16 +46,28 @@ waoTexture.wrapS = waoTexture.wrapT = THREE.ClampToEdgeWrapping;
 /** x: strength (0 = off, until the bake is done), y: warm bounce, z: bounce floor (light that reaches covered spots), w: unused. */
 export const waoParams = new SharedVec4(0, 0.5, 0.3, 0);
 
+/** Night light field: street lamp pools (and other night spill) seen from above, RGB irradiance / NIGHT_SCALE. */
+export const nightTexture = new SharedFBTexture(4, 4);
+nightTexture.name = 'nightLight';
+nightTexture.minFilter = THREE.LinearFilter;
+nightTexture.magFilter = THREE.LinearFilter;
+nightTexture.wrapS = nightTexture.wrapT = THREE.ClampToEdgeWrapping;
+/** x: night light strength (0 by day), y: how far up walls the pools reach (m), z, w: unused. */
+export const nightParams = new SharedVec4(0, 7, 0, 0);
+const NIGHT_SCALE = 4;
+
 const PARS = /* glsl */ `
 #if defined( STANDARD )
 uniform sampler2D zbWao;
 uniform vec4 zbWaoP;
+uniform sampler2D zbNight;
+uniform vec4 zbNightP;
 #endif
 `;
 
 const FRAG = /* glsl */ `
 #if defined( STANDARD )
-if ( zbWaoP.x > 0.0 ) {
+if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 ) {
   mat3 zbIv = transpose( mat3( viewMatrix ) );
   vec3 zbN = normalize( zbIv * nonPerturbedNormal );
   vec3 zbP = cameraPosition + zbIv * ( - vViewPosition );
@@ -68,21 +80,33 @@ if ( zbWaoP.x > 0.0 ) {
     // Under something: a five-foot way, an arcade, an eave. Light comes in sideways from the street:
     // brighter near the open edge (local roof well above its 3 m surroundings), darker deep inside.
     float zbCov = smoothstep( 0.35, 1.4, zbH.r - zbY );
-    float zbEdge = clamp( ( zbH.r - zbH.g ) / max( zbH.r - zbY, 0.6 ), 0.0, 1.0 );
-    float zbVc = mix( 0.12, 0.42, zbEdge );
-    // Open air: the horizon raised by the buildings around at three radii (sine of its elevation).
-    vec3 zbE = max( zbH.gba - vec3( zbY ), vec3( 0.0 ) );
-    vec3 zbR = vec3( 3.0, 9.0, 24.0 );
-    vec3 zbS = zbE / sqrt( zbE * zbE + zbR * zbR );
-    float zbSm = max( zbS.x * 0.7, max( zbS.y, zbS.z * 0.9 ) );
-    float zbVo = 1.0 - zbSm * zbSm;
-    float zbV = mix( zbVo, zbVc, zbCov );
-    // What the sky no longer gives, sunlit street and walls partly give back (one warm bounce).
-    zbV = mix( zbV, 1.0, ( 1.0 - zbV ) * zbWaoP.z );
-    zbV = mix( 1.0, zbV, zbWaoP.x );
-    vec3 zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
-    reflectedLight.indirectDiffuse *= zbV * zbTint;
-    reflectedLight.indirectSpecular *= zbV * zbV;
+    if ( zbWaoP.x > 0.0 ) {
+      float zbEdge = clamp( ( zbH.r - zbH.g ) / max( zbH.r - zbY, 0.6 ), 0.0, 1.0 );
+      float zbVc = mix( 0.12, 0.42, zbEdge );
+      // Open air: the horizon raised by the buildings around at three radii (sine of its elevation).
+      vec3 zbE = max( zbH.gba - vec3( zbY ), vec3( 0.0 ) );
+      vec3 zbR = vec3( 3.0, 9.0, 24.0 );
+      vec3 zbS = zbE / sqrt( zbE * zbE + zbR * zbR );
+      float zbSm = max( zbS.x * 0.7, max( zbS.y, zbS.z * 0.9 ) );
+      float zbVo = 1.0 - zbSm * zbSm;
+      float zbV = mix( zbVo, zbVc, zbCov );
+      // What the sky no longer gives, sunlit street and walls partly give back (one warm bounce).
+      zbV = mix( zbV, 1.0, ( 1.0 - zbV ) * zbWaoP.z );
+      zbV = mix( 1.0, zbV, zbWaoP.x );
+      vec3 zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
+      reflectedLight.indirectDiffuse *= zbV * zbTint;
+      reflectedLight.indirectSpecular *= zbV * zbV;
+    }
+    if ( zbNightP.x > 0.0 ) {
+      // Lamp pools: strongest on the ground, fading up walls and people, absent under the five-foot way
+      // ceilings and on anything facing down.
+      vec3 zbL = texture2D( zbNight, ( zbP.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).rgb * ${NIGHT_SCALE.toFixed(1)};
+      float zbUp = clamp( 0.5 + 0.5 * zbN.y, 0.0, 1.0 );
+      float zbFade = clamp( 1.0 - zbP.y / zbNightP.y, 0.0, 1.0 ) * zbUp * ( 1.0 - 0.85 * zbCov );
+      reflectedLight.indirectDiffuse += zbL * zbFade * zbNightP.x * material.diffuseColor;
+      // a soft sheen of the lamp on smoother surfaces (wet-looking asphalt, car paint, tiles)
+      reflectedLight.indirectSpecular += zbL * zbFade * zbNightP.x * 0.35 * ( 1.0 - material.roughness ) * zbUp;
+    }
   }
 }
 #endif
@@ -99,6 +123,8 @@ export function installWorldAO() {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
     u.zbWao = { value: waoTexture };
     u.zbWaoP = { value: waoParams };
+    u.zbNight = { value: nightTexture };
+    u.zbNightP = { value: nightParams };
   }
 }
 installWorldAO();
@@ -180,7 +206,8 @@ export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, o
       #include <packing>
       uniform sampler2D tD; varying vec2 vUv;
       void main(){
-        float d = unpackRGBAToDepth(texture2D(tD, vUv));
+        // the camera has world z = z0 at the top of the image: flip so v = (z - z0) / size like everything else
+        float d = unpackRGBAToDepth(texture2D(tD, vec2(vUv.x, 1.0 - vUv.y)));
         float y = ${TOP.toFixed(1)} - (${NEAR.toFixed(1)} + d * ${(FAR - NEAR).toFixed(1)});
         gl_FragColor = vec4(max(y, 0.0), 0.0, 0.0, 1.0);
       }`,
@@ -249,5 +276,87 @@ export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, o
   renderer.setClearColor(prevClear, prevAlpha);
   renderer.autoClear = prevAutoClear;
   renderer.shadowMap.autoUpdate = prevShadow;
+  return performance.now() - t0;
+}
+
+export interface NightLight {
+  x: number;
+  z: number;
+  /** height of the source (m): sets the pool's spread */
+  h: number;
+  color: THREE.Color;
+  /** irradiance on the ground straight below, before NIGHT_SCALE */
+  power: number;
+}
+
+/**
+ * Draw every night light's pool into the night field (additive, from above). A pool follows the
+ * ground irradiance of a lamp at height h, (h^2 / (r^2 + h^2))^1.25, out to 2.6 h.
+ */
+export function bakeNightLights(renderer: THREE.WebGLRenderer, lights: NightLight[], size: number) {
+  const t0 = performance.now();
+  const N = size;
+  const n = lights.length;
+  if (!n) return 0;
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  const inst = new Float32Array(n * 4);
+  const col = new Float32Array(n * 3);
+  lights.forEach((l, i) => {
+    inst.set([l.x, l.z, l.h, l.power], i * 4);
+    col.set([l.color.r, l.color.g, l.color.b], i * 3);
+  });
+  geo.setAttribute('aL', new THREE.InstancedBufferAttribute(inst, 4));
+  geo.setAttribute('aC', new THREE.InstancedBufferAttribute(col, 3));
+  geo.instanceCount = n;
+  const mat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    vertexShader: /* glsl */ `
+      precision highp float;
+      in vec3 position; in vec4 aL; in vec3 aC;
+      out vec2 vR; out vec3 vC; out float vH;
+      void main() {
+        float R = aL.z * 2.6;
+        vec2 w = aL.xy + position.xy * R;
+        vR = position.xy * R; vC = aC * aL.w / ${NIGHT_SCALE.toFixed(1)}; vH = aL.z;
+        vec2 uv = (w - vec2(${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)})) / ${BOX_SIZE.toFixed(1)};
+        gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      in vec2 vR; in vec3 vC; in float vH;
+      out vec4 o;
+      void main() {
+        float r2 = dot(vR, vR), h2 = vH * vH;
+        float e = pow(h2 / (r2 + h2), 1.25) * (1.0 - smoothstep(0.6, 1.0, sqrt(r2) / (vH * 2.6)));
+        o = vec4(vC * e, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
+  const prevTarget = renderer.getRenderTarget();
+  const prevClear = renderer.getClearColor(new THREE.Color());
+  const prevAlpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt);
+  renderer.setClearColor(0x000000, 1);
+  renderer.clear();
+  renderer.render(mesh, cam);
+  if (nightTexture.image.width !== N) {
+    nightTexture.dispose();
+    nightTexture.image = { width: N, height: N } as unknown as typeof nightTexture.image;
+    nightTexture.needsUpdate = true;
+  }
+  renderer.copyFramebufferToTexture(nightTexture);
+  renderer.setRenderTarget(prevTarget);
+  renderer.setClearColor(prevClear, prevAlpha);
+  rt.dispose();
+  geo.dispose();
+  mat.dispose();
   return performance.now() - t0;
 }

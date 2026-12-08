@@ -35,6 +35,7 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - `public/textures/pbr/asphalt_fine.jpg`, `asphalt_fine_nor.jpg`: Poly Haven `asphalt_pit_lane` by Dimitrios Savva (1K JPG diff / nor_gl / rough / disp), CC0. https://polyhaven.com/a/asphalt_pit_lane. Repacked by `tools/gen_road_maps.py`: R = aggregate tone with the low-frequency blotches removed, G = roughness, B = height.
 - `public/textures/pbr/road_damage.webp`: crack, sealed-crack and patch-repair distance fields, generated procedurally by `tools/gen_road_maps.py` (no third-party content).
 - `public/textures/foliage/*`: leaf-cluster atlases composited from ambientCG leaf scans, CC0. https://ambientcg.com
+- `public/textures/gen/*`: generated with Google Gemini image models (text prompts only, no reference images), post-processed in-house (made tileable, converted to masks). Usable commercially under Google's Gemini API terms; prompts and processing are logged in `public/data/open/SOURCES.md` (Generated textures).
 
 ## HDRI / sky
 

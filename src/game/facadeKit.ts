@@ -22,6 +22,18 @@ function pbr(name: string, srgb: boolean) {
   return t;
 }
 
+/** Rain-run grime mask (generated, see SOURCES.md): white = grime, tiles across, runs down from the top edge. */
+let streakTex: THREE.Texture | null = null;
+function rainStreaks() {
+  if (!streakTex) {
+    streakTex = loader.load('/textures/gen/rain_streaks.webp');
+    streakTex.wrapS = THREE.RepeatWrapping;
+    streakTex.wrapT = THREE.ClampToEdgeWrapping;
+    streakTex.anisotropy = 8;
+  }
+  return streakTex;
+}
+
 /** 0 by day, 1 at night: drives lit rooms and interior brightness. */
 export const FACADE_NIGHT = { value: 0 };
 let nightPoll = 0;
@@ -71,12 +83,14 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const dMap = pbr('facade_plaster_diff', true);
   const nMap = pbr('facade_plaster_nor_gl', false);
   const rMap = pbr('facade_plaster_rough', false);
+  const sMap = rainStreaks();
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     sh.uniforms.fkD = { value: dMap };
     sh.uniforms.fkN = { value: nMap };
     sh.uniforms.fkR = { value: rMap };
+    sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
@@ -101,6 +115,7 @@ varying vec3 vFkN;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
+uniform sampler2D fkS;
 uniform float fkNight;
 ${NOISE_GLSL}
 vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
@@ -135,6 +150,15 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float col = smoothstep(0.45, 0.9, fkNoise(vec2(wc.x * 3.1, wc.y * 0.08 + 3.1))) * (0.6 + 0.4 * fkNoise(vec2(wc.x * 17.0, wc.y * 0.6)));
   float streak = col * topStreak * vert * ${(0.12 * streaks).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.56, 0.52), streak);
+  // rain-run grime hanging from each sill and cornice line: the generated streak mask, offset per storey,
+  // its strength swelling and fading along the street so neighbouring units weather differently
+  if (hh >= -0.2) {
+    float k = floor((hh + 0.2) / ${storey.toFixed(2)});
+    float dv = (${storey.toFixed(2)} - fl) / 2.7;
+    float sm = texture2D(fkS, vec2(wc.x / 3.6 + k * 0.371 + fkHash(vec2(k, 1.7)), clamp(dv, 0.0, 1.0))).r;
+    float sa = (0.12 + 0.5 * smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.11 + 4.0, k * 2.3)))) * vert * ${(1.0 * streaks).toFixed(3)};
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.51, 0.46), clamp(sm * sa, 0.0, 0.75));
+  }
   float haze = smoothstep(0.3, 0.8, fkNoise(vec2(wc.x * 0.7, wc.y * 0.15))) * topStreak * vert * ${(0.07 * streaks).toFixed(3)};
   diffuseColor.rgb *= 1.0 - haze;
   // splash-darkened base and dirt line at the foot of the walls

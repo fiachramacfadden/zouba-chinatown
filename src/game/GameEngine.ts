@@ -7,7 +7,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
-import { bakeWorldAO, waoParams } from './worldAO';
+import { bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
+import { lampLights } from './ltaFurniture';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -2142,6 +2143,10 @@ export class GameEngine {
           /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker)/i.test(o.name),
       });
       waoParams.x = (window as any).__waoAmt ?? 1;
+      const warm = new THREE.Color('#ffc58a'), led = new THREE.Color('#ffe6c4');
+      const nms = bakeNightLights(this.renderer, lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 1.1 : 1.4 })), low ? 1024 : 2048);
+      (window as any).__nightMs = nms;
+      (window as any).__nightP = nightParams;
       (window as any).__waoMs = ms;
       (window as any).__waoP = waoParams; // live tuning from the console: x strength, y warm bounce, z bounce floor
     } catch (err) {
@@ -3843,6 +3848,7 @@ export class GameEngine {
       this.sunLight.color.set('#a9bcd8');
       this.sunLight.intensity = 0.45;
       this.city.lanternMaterial.emissiveIntensity = 2.4;
+      nightParams.x = 1;
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
@@ -3861,6 +3867,7 @@ export class GameEngine {
       this.sunLight.color.set(DAY_SUN_COLOR);
       this.sunLight.intensity = DAY_SUN;
       this.city.lanternMaterial.emissiveIntensity = 0.88;
+      nightParams.x = 0;
       for (const nl of this.city.nightLights) nl.intensity = 20;
       setCarLamps(false);
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.1;

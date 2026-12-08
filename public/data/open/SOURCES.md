@@ -168,3 +168,11 @@ Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mand
 | `jingle-*.webm` | all | Station jingles | Original (ZǒuBa) | none | Original work, owned by the game | n/a | ZǒuBa |
 
 `stations.json` holds the playlists, the credits shown in game (Phone > Settings > Music credits), and the karaoke lyric timings, all generated from the same scores so the bouncing ball matches the audio exactly. To change a song, edit `tools/radio/songs.ts` and run `npx tsx tools/radio/render.ts <track-id>` (needs ffmpeg with libopus).
+
+## Generated textures (`public/textures/gen/`)
+
+Made with Google Gemini image generation from text prompts only (no photos, maps, Street View or 3D tiles were given as input), then post-processed here. Gemini API outputs may be used commercially under Google's Gemini API terms. Reference photos of the real streets (Wikimedia Commons) were only looked at while judging the look; none were traced or shipped.
+
+| File | Model | Generated | Prompt (summary) | Processing |
+|---|---|---|---|---|
+| `rain_streaks.webp` | gemini-3-pro-image | 2026-12-08 | Seamless grayscale mask: dark vertical rain-run grime streaks below a sill/cornice on an old tropical shophouse facade, white background | Inverted to a grime mask (white = grime), made seamless across by a cross-fade with a half-shifted copy, faded out at the bottom, 512 px, WebP. Used by `plasterize` in `src/game/facadeKit.ts` under every sill and cornice line |

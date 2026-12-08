@@ -551,7 +551,11 @@ class BoxBatch {
 
 // ---- the build ------------------------------------------------------------------------------
 
+/** Street lamp heads (world x, z, height, warm heritage lantern or white LED): the night light field (worldAO.ts) draws their pools. */
+export const lampLights: { x: number; z: number; h: number; warm: boolean }[] = [];
+
 export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
+  lampLights.length = 0;
   const { scene, data, onCarriageway: onC } = o;
   const R2 = o.radius * o.radius;
   const inDisc = (x: number, z: number) => x * x + z * z <= R2;
@@ -812,6 +816,12 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       const mm = mat(s.x, PAVE_Y, s.z, yaw, scale, scale, scale);
       (heritage ? her : twin ? dbl : std).push(mm);
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
+      {
+        const reach = (heritage ? 1.02 : 1.95) * scale, h = (heritage ? 7.2 : 9.7) * scale;
+        const sx = Math.sin(yaw), sz = Math.cos(yaw);
+        lampLights.push({ x: s.x + sx * reach, z: s.z + sz * reach, h, warm: heritage });
+        if (twin) lampLights.push({ x: s.x - sx * reach, z: s.z - sz * reach, h, warm: false });
+      }
       rec('lamp', s.x, s.z, yaw);
       solidSquare(s.x, s.z, 0.15, 'lta:lamp');
       S(L).placed++;
