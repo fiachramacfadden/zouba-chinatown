@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Volume2, X } from 'lucide-react';
 import type { GameEngine, HudTelemetry } from '../../game/GameEngine';
 import { listen } from '../../services/geminiClient';
 import { learnUi, learnUiStore } from '../../ui/learnUi';
-import { CHARS } from '../../learn/chars';
 import { LEX } from '../../learn/lexicon';
 import { hanOf, syllables } from '../../learn/pinyin';
 import { phrasebook, reviewQuestion, type ReviewQ } from '../../learn/phrasebook';
@@ -16,8 +15,8 @@ import { OVERHEARD, RADIO, RADIO_STATION } from '../../lessons/listening';
 import { REVIEW_MOMENTS } from '../../lessons/review';
 import { TEACHER, TEACHER_SAYS } from '../../lessons/teacher';
 import type { Line } from '../../lessons/types';
-import { Keycap } from '../HeadCard';
-import { ToneHanzi, TonePinyin, ToneMark, ToneScope, toneTint } from '../learn/ToneText';
+import { IconButton, K, Pill, Row, Speech } from '../../ui/kit';
+import { ToneHanzi, TonePinyin, ToneMark, ToneScope } from '../learn/ToneText';
 
 /*
  * The lesson layer (src/lessons): 黄老师's lessons, the walking tour, phone errands, and the
@@ -27,20 +26,6 @@ import { ToneHanzi, TonePinyin, ToneMark, ToneScope, toneTint } from '../learn/T
  *  - Keys while a lesson card is open: Enter continue, 1-4 answer, L listen again, Esc leave.
  *    Y takes the action in a text from the teacher.
  */
-
-const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
-const PANEL = 'rgba(14,14,16,0.86)';
-const ACCENT = '#F2B33D';
-const QUIET = 'rgba(255,255,255,0.55)';
-
-const CSS = `
-@keyframes ls-in { from { opacity: 0; transform: translateX(10px) } to { opacity: 1; transform: none } }
-@keyframes ls-up { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
-.ls-in { animation: ls-in 200ms cubic-bezier(0.2,0.8,0.2,1) both }
-.ls-up { animation: ls-up 200ms cubic-bezier(0.2,0.8,0.2,1) both }
-.ls-scroll::-webkit-scrollbar { width: 4px } .ls-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 2px }
-@media (prefers-reduced-motion: reduce) { .ls-in, .ls-up { animation: none !important } }
-`;
 
 const say = (hz: string, py?: string) => {
   const t = hz.replace(/……|…/g, '').trim();
@@ -66,353 +51,269 @@ const isTyping = (e: KeyboardEvent) => {
 };
 
 // ---------------------------------------------------------------- small pieces
+const QUIET = { color: 'var(--zb-text-2)' } as const;
+const gloss = (en: string) => en.split(/[;(]/)[0].trim();
 
 /** The teacher's avatar: a plain monogram, like a contact photo placeholder. */
 export const TeacherAvatar: React.FC<{ size?: number; live?: boolean }> = ({ size = 34, live }) => (
-  <span
-    className="font-cn inline-flex items-center justify-center shrink-0"
-    style={{ width: size, height: size, borderRadius: size / 2, background: 'linear-gradient(160deg,#2f5d50,#1d3a33)', color: '#e9f5ef', fontSize: size * 0.48, boxShadow: live ? `0 0 0 2px ${ACCENT}` : 'inset 0 0 0 1px rgba(255,255,255,0.18)' }}
-    lang="zh-Hans"
-    aria-hidden
-  >
+  <span className="ls-avatar zb-hz" data-live={live ? '' : undefined} style={{ width: size, height: size, fontSize: size * 0.48 }} lang="zh-Hans" aria-hidden>
     黄
   </span>
 );
 
-/** A line of Mandarin with the subtitle mode applied (hanzi + pinyin + English, … , off). */
+/** A line of Mandarin with the subtitle mode applied (hanzi + pinyin + English, … , off). Tap to hear it. */
 export const SubLine: React.FC<{ l: Line; mode?: SubMode; size?: number; forceEn?: boolean; speaker?: boolean }> = ({ l, mode = 'all', size = 18, forceEn, speaker = true }) => {
   if (mode === 'off') return null;
   const showPy = mode === 'all' || mode === 'hzpy';
   const showEn = forceEn || (mode === 'all' && l.showEn !== false);
   return (
-    <div>
-      {speaker && <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: QUIET }}>{l.who}</div>}
-      <button onClick={() => say(l.hz, l.py)} className="text-left cursor-pointer group" title="Listen">
-        <ToneHanzi hz={l.hz} py={l.py} style={{ fontSize: size, lineHeight: 1.25 }} />
+    <div className="ls-line">
+      {speaker && <div className="ls-who">{l.who}</div>}
+      <button type="button" onClick={() => say(l.hz, l.py)} className="ls-line-hz" title="Listen">
+        <ToneHanzi hz={l.hz} py={l.py} style={{ fontSize: size, lineHeight: 1.3 }} />
       </button>
-      {showPy && <TonePinyin py={l.py} className="block text-[12px] mt-0.5" />}
-      {showEn && <div className="text-[12px] text-white/70 mt-0.5">{l.en}</div>}
+      {showPy && <TonePinyin py={l.py} className="ls-line-py" style={QUIET} />}
+      {showEn && <div className="ls-line-en">{l.en}</div>}
     </div>
   );
 };
 
+/** A dialogue: the speaker's name only where it changes. */
+const Lines: React.FC<{ lines: Line[]; mode: SubMode; size?: number; max?: number }> = ({ lines, mode, size = 17, max = 6 }) => (
+  <div className="ls-lines">
+    {lines.slice(0, max).map((l, i) => (
+      <SubLine key={i} l={l} mode={mode} size={size} speaker={i === 0 ? lines.some((x) => x.who !== l.who) : lines[i - 1].who !== l.who} />
+    ))}
+  </div>
+);
+
 const Dots: React.FC<{ i: number; n: number }> = ({ i, n }) =>
   n > 1 ? (
-    <div className="flex gap-1" aria-label={`step ${i + 1} of ${n}`}>
+    <div className="ls-dots" aria-label={`step ${i + 1} of ${n}`}>
       {Array.from({ length: n }).map((_, k) => (
-        <span key={k} style={{ width: k === i ? 12 : 5, height: 5, borderRadius: 3, background: k < i ? ACCENT : k === i ? 'white' : 'rgba(255,255,255,0.2)', transition: 'width 160ms' }} />
+        <i key={k} data-on={k <= i ? '' : undefined} />
       ))}
     </div>
   ) : null;
 
-const Btn: React.FC<{ k?: string; onClick: () => void; children: React.ReactNode; primary?: boolean; id?: string }> = ({ k, onClick, children, primary, id }) => (
-  <button
-    id={id}
-    onClick={onClick}
-    className="inline-flex items-center gap-1.5 cursor-pointer text-[12px] font-semibold"
-    style={{ padding: '6px 10px', borderRadius: 7, background: primary ? ACCENT : 'rgba(255,255,255,0.08)', color: primary ? '#0b1a14' : 'rgba(255,255,255,0.85)' }}
-  >
-    {children}
-    {k && <Keycap>{k}</Keycap>}
-  </button>
+/** The continue pill: 好 (or another short word), Enter. */
+const Go: React.FC<{ hz?: string; py?: string; label: string; onClick?: () => void }> = ({ hz = '好', py = 'hǎo', label, onClick }) => (
+  <Pill id="ls-continue" k="↵" hz={hz} py={py} tone="acc" aria-label={label} onClick={onClick ?? (() => lessons.cont())} />
+);
+const Leave: React.FC<{ label: string; onClick?: () => void; i?: number }> = ({ label, onClick, i = 2 }) => (
+  <IconButton label={`${label} (Esc)`} quiet small i={i} onClick={onClick ?? (() => lessons.quit())} style={{ alignSelf: 'center' }}>
+    <X size={18} strokeWidth={1.75} />
+  </IconButton>
+);
+const Play: React.FC<{ onClick: () => void; id?: string; i?: number }> = ({ onClick, id, i = 1 }) => (
+  <IconButton id={id} label="Listen (L)" i={i} onClick={onClick}>
+    <Volume2 size={20} strokeWidth={1.75} />
+  </IconButton>
 );
 
-/** One word: hanzi, pinyin, English, its characters and notes (tone tints only inside a tone lesson). */
+/** One word: hanzi, pinyin, English; alone on the card it also gets its one usage note. Tap to hear it. */
 const WordCard: React.FC<{ id: string; big?: boolean }> = ({ id, big }) => {
-  const tones = React.useContext(ToneScope);
   const e = LEX[id];
   if (!e) return null;
   const sy = syllables(e.py);
-  const chars = [...new Set(hanOf(e.hz))].slice(0, 4);
+  const note = big ? e.sg ?? e.how : null;
   return (
-    <div className="py-1.5">
-      <div className="flex items-end gap-2">
-        <ToneHanzi hz={e.hz} py={e.py} className="font-semibold" style={{ fontSize: big ? 38 : 26, lineHeight: 1.1 }} />
-        <button onClick={() => say(e.hz, e.py)} className="mb-1 text-white/55 hover:text-white cursor-pointer" aria-label="Listen" title="Listen (L)">
-          <Volume2 className="w-4 h-4" />
-        </button>
-      </div>
-      <div className="flex items-center gap-2 mt-0.5">
-        <TonePinyin py={e.py} className="text-[15px]" />
-        <span className="flex gap-0.5">{sy.map((s, i) => <ToneMark key={i} tone={s.tone} size={13} />)}</span>
-      </div>
-      <div className="text-[13px] text-white/90 mt-0.5">{e.en}</div>
-      {e.lit && <div className="text-[11.5px] text-white/55 mt-1">Literally: {e.lit}</div>}
-      {e.how && <div className="text-[12px] text-white/75 leading-snug mt-1">{e.how}</div>}
-      {e.sg && <div className="text-[12px] leading-snug mt-1" style={{ color: '#ffd9a0' }}>Singapore: {e.sg}</div>}
-      {big && chars.length > 0 && (
-        <div className="mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          {chars.map((c) => {
-            const ci = CHARS[c];
-            const k = hanOf(e.hz).indexOf(c);
-            const t = sy[k]?.tone ?? 5;
-            return (
-              <div key={c} className="flex gap-2.5 py-[2px]">
-                <span className="font-cn text-[20px] leading-none w-6 text-center" style={{ color: tones ? toneTint(t) : 'white' }} lang="zh-Hans">{c}</span>
-                <div className="text-[11px] leading-snug text-white/60 min-w-0">
-                  <span className="text-white/85">{ci?.m}</span>
-                  {ci?.parts ? ` · ${ci.parts}` : ''}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {big && e.ex && (
-        <button onClick={() => say(e.ex![0], e.ex![1])} className="mt-2 text-left cursor-pointer w-full group">
-          <ToneHanzi hz={e.ex[0]} py={e.ex[1]} className="text-[14px]" />
-          <TonePinyin py={e.ex[1]} className="block text-[11px]" />
-          <div className="text-[11px] text-white/55 group-hover:text-white/80">{e.ex[2]}</div>
-        </button>
-      )}
-    </div>
+    <button type="button" className="ls-word" data-big={big ? '' : undefined} onClick={() => say(e.hz, e.py)} title="Listen (L)">
+      <ToneHanzi hz={e.hz} py={e.py} className="ls-word-hz" />
+      <span className="ls-word-py">
+        <TonePinyin py={e.py} style={QUIET} />
+        <span className="flex gap-0.5">{sy.map((x, i) => <ToneMark key={i} tone={x.tone} size={13} />)}</span>
+      </span>
+      <span className="ls-word-en">{big ? e.en : gloss(e.en)}</span>
+      {note && <span className="ls-clamp ls-word-note" title={note}>{note}</span>}
+    </button>
   );
 };
 
-/** A compact list row for a word (cheat sheet, debrief). */
+/** A word as a chip: hanzi and a short gloss. Tap to hear it. */
 const WordRow: React.FC<{ id: string }> = ({ id }) => {
   const e = LEX[id];
   if (!e) return null;
   return (
-    <button onClick={() => say(e.hz, e.py)} className="w-full flex items-baseline gap-2 py-[2px] text-left cursor-pointer group" title="Listen">
-      <ToneHanzi hz={e.hz} py={e.py} className="text-[14.5px] shrink-0" />
-      <TonePinyin py={e.py} className="text-[11px] shrink-0" />
-      <span className="text-[11px] text-white/60 truncate group-hover:text-white/90">{e.en}</span>
+    <button type="button" onClick={() => say(e.hz, e.py)} className="zb-chip" title={`${e.py} · listen`}>
+      <ToneHanzi hz={e.hz} py={e.py} className="zb-hz" />
+      <span className="zb-en">{gloss(e.en)}</span>
     </button>
   );
 };
 
 const SignArt: React.FC<{ sign: NonNullable<import('../../game/progression').QuizDef['sign']> }> = ({ sign }) => (
-  <div className="my-2 inline-flex flex-col items-center" style={{ background: sign.bg, color: sign.fg, borderRadius: 4, padding: '8px 18px', boxShadow: 'inset 0 0 0 2px rgba(255,255,255,0.25)' }}>
-    <span className="font-cn text-[30px] font-bold leading-none" lang="zh-Hans">{sign.text}</span>
-    {sign.en && <span className="text-[11px] font-bold tracking-wider mt-1 opacity-90">{sign.en}</span>}
+  <div className="ls-sign zb-hz" style={{ background: sign.bg, color: sign.fg }} lang="zh-Hans">
+    {sign.text}
   </div>
 );
 
 // ---------------------------------------------------------------- the lesson card
 
+/**
+ * A lesson step: a compact dock at the bottom centre (the world stays in view). Progress is a row of
+ * dots, the step itself one small card, and what you can do a row of pills (Enter, 1-4, L, Esc).
+ */
 const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
   const s = v.s;
   const a = v.act;
-  const head = (
-    <div className="flex items-center gap-2.5 mb-2">
-      <TeacherAvatar live={a.via === 'person'} />
-      <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-semibold text-white leading-tight truncate">
-          {a.kind === 'errand' ? a.title : TEACHER.full}
-        </div>
-        <div className="text-[10.5px] leading-tight truncate" style={{ color: QUIET }}>
-          {a.kind === 'lesson' ? `${a.via === 'person' ? 'At her table' : 'On the phone'} · ${a.cn} ${a.title}` : a.kind === 'tour' ? `Walking tour · ${a.cn}` : 'Text message'}
-        </div>
-      </div>
-      <Dots i={v.phase} n={v.phases} />
-    </div>
-  );
+  const mode = subs === 'off' ? 'hz' : subs;
+  const py = (l: Line) => (mode === 'hz' ? undefined : l.py);
+  const en = (l: Line, force?: boolean) => (force ? true : mode === 'all' && l.showEn !== false ? undefined : false);
   let body: React.ReactNode = null;
-  let foot: React.ReactNode = <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">Continue</Btn>;
+  let note: React.ReactNode = null;
+  let acts: React.ReactNode = <Go label="Continue" />;
   if (s.step === 'intro') {
-    body = <p className="text-[13.5px] text-white/90 leading-relaxed">{s.text}</p>;
-    foot = (
+    body = <p className="ls-text">{s.text}</p>;
+    acts = (
       <>
-        <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">Start</Btn>
-        <Btn k="Esc" onClick={() => lessons.quit()}>Not now</Btn>
+        <Go label="Start" />
+        <Leave label="Not now" />
       </>
     );
   } else if (s.step === 'model') {
-    body = (
+    body = <Lines lines={s.lines} mode={mode} />;
+    acts = (
       <>
-        <div className="text-[11px] mb-1.5" style={{ color: QUIET }}>Listen first. Tap any line to hear it again.</div>
-        <div className="space-y-2">{s.lines.map((l, i) => <SubLine key={i} l={l} mode={subs === 'off' ? 'hz' : subs} size={17} />)}</div>
-      </>
-    );
-    foot = (
-      <>
-        <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">Got it</Btn>
-        <Btn k="L" onClick={() => playLines(s.lines)}>Play all</Btn>
+        <Go label="Got it" />
+        <Play onClick={() => playLines(s.lines)} />
       </>
     );
   } else if (s.step === 'teach') {
-    body = (
-      <>
-        <div className="text-[11px] mb-0.5" style={{ color: QUIET }}>{s.why ?? `New words · ${s.i + 1} of ${s.n}`}</div>
-        {s.ids.length > 3 ? (
-          <div className="grid grid-cols-5 gap-x-2 gap-y-1 mt-1">
-            {s.ids.map((id) => {
-              const e = LEX[id];
-              return e ? (
-                <button key={id} onClick={() => say(e.hz, e.py)} className="flex flex-col items-center py-1 rounded cursor-pointer hover:bg-white/5">
-                  <ToneHanzi hz={e.hz} py={e.py} style={{ fontSize: 24 }} />
-                  <TonePinyin py={e.py} className="text-[11px]" />
-                  <span className="text-[10px] text-white/50">{e.en.split(/[;(]/)[0].trim()}</span>
-                </button>
-              ) : null;
-            })}
-          </div>
-        ) : (
-          s.ids.map((id) => <WordCard key={id} id={id} big={s.ids.length === 1} />)
-        )}
-      </>
-    );
+    body =
+      s.ids.length > 3 ? (
+        <div className="zb-row">{s.ids.map((id) => <WordRow key={id} id={id} />)}</div>
+      ) : (
+        <div className="ls-words">{s.ids.map((id) => <WordCard key={id} id={id} big={s.ids.length === 1} />)}</div>
+      );
   } else if (s.step === 'focus') {
     // the one place tone colours show: a focus card that is about tones, opened by the player, in muted tints
     body = (
       <ToneScope.Provider value={/tone/i.test(s.focus.title)}>
-        <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>How it works</div>
-        <div className="text-[14px] font-semibold text-white mt-0.5">{s.focus.title}</div>
-        <p className="text-[12.5px] text-white/80 leading-relaxed mt-1">{s.focus.body}</p>
-        {s.focus.examples?.map((x, i) => (
-          <button key={i} onClick={() => say(x[0], x[1])} className="block text-left mt-1.5 cursor-pointer">
-            <ToneHanzi hz={x[0]} py={x[1]} className="text-[16px]" /> <TonePinyin py={x[1]} className="text-[11.5px] ml-1" /> <span className="text-[11.5px] text-white/55 ml-1">{x[2]}</span>
+        <div className="ls-title">{s.focus.title}</div>
+        <p className="ls-text ls-clamp" data-lines="4" title={s.focus.body}>{s.focus.body}</p>
+        {s.focus.examples?.slice(0, 3).map((x, i) => (
+          <button key={i} type="button" onClick={() => say(x[0], x[1])} className="ls-example">
+            <ToneHanzi hz={x[0]} py={x[1]} style={{ fontSize: 17 }} /> <TonePinyin py={x[1]} style={{ ...QUIET, fontSize: 13 }} /> <span className="zb-en" style={{ fontSize: 13 }}>{x[2]}</span>
           </button>
         ))}
-        {s.focus.words?.length ? <div className="mt-2">{s.focus.words.map((id) => <WordRow key={id} id={id} />)}</div> : null}
+        {s.focus.words?.length ? <div className="zb-row" style={{ marginTop: 8, justifyContent: 'flex-start' }}>{s.focus.words.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}</div> : null}
       </ToneScope.Provider>
     );
   } else if (s.step === 'line') {
-    body = <SubLine l={s.line} mode={subs === 'off' ? 'hz' : subs} size={22} />;
-    foot = (
-      <>
-        <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">Continue</Btn>
-        <Btn k="L" onClick={() => say(s.line.hz, s.line.py)}>Again</Btn>
-      </>
+    body = (
+      <Speech key={s.line.hz} hz={s.line.hz} py={py(s.line)} en={s.line.en} showEn={en(s.line)} onHear={() => say(s.line.hz, s.line.py)}>
+        <span className="zb-bubble-ctx" style={{ marginTop: 4, marginBottom: 0 }}>{s.line.who}</span>
+      </Speech>
     );
   } else if (s.step === 'ask') {
     const q = s.ask;
     const lang = q.optionLang ?? 'both';
+    const reveal = s.result === 'right' || s.result === 'shown';
+    const said = s.reply ?? q.line;
     body = (
       <>
-        {q.line && <div className="mb-2"><SubLine l={q.line} mode={subs === 'off' ? 'hz' : subs} size={20} /></div>}
+        {said && <Speech key={said.hz} hz={said.hz} py={py(said)} en={said.en} showEn={en(said, Boolean(s.reply))} onHear={() => say(said.hz, said.py)} />}
         {q.sign && <SignArt sign={q.sign} />}
-        {q.audio && (
-          <button onClick={() => say(q.audio!)} className="mb-2 inline-flex items-center gap-1.5 text-[12px] cursor-pointer" style={{ color: ACCENT }}>
-            <Volume2 className="w-4 h-4" /> Listen again <Keycap>L</Keycap>
-          </button>
-        )}
-        <div className="text-[13px] text-white font-semibold mb-1.5">{q.prompt}</div>
-        <div className="space-y-1.5">
-          {q.options.map((o, i) => {
-            const right = i === q.correctIndex || q.accept?.includes(i);
-            const reveal = s.result === 'right' || s.result === 'shown';
-            const bg = s.picked === i ? (right ? 'rgba(127,209,168,0.22)' : 'rgba(255,107,107,0.2)') : reveal && i === q.correctIndex ? 'rgba(127,209,168,0.14)' : 'rgba(255,255,255,0.06)';
-            return (
-              <button
-                key={i}
-                data-opt={i}
-                onClick={() => lessons.pick(i)}
-                className="w-full flex items-center gap-2.5 text-left cursor-pointer"
-                style={{ background: bg, borderRadius: 7, padding: '7px 9px', boxShadow: s.picked === i ? `inset 0 0 0 1px ${right ? ACCENT : '#ff6b6b'}` : undefined }}
-              >
-                <Keycap>{i + 1}</Keycap>
-                <span className="min-w-0">
-                  {lang !== 'english' && <ToneHanzi hz={o.hanzi} py={o.pinyin} className="text-[16px] block leading-tight" />}
-                  {(lang !== 'english' || reveal) && <TonePinyin py={o.pinyin} className="text-[11px] block" />}
-                  {(lang !== 'hanzi' || reveal) && <span className="text-[11.5px] text-white/70 block">{o.english}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {s.reply && <div className="mt-2.5"><SubLine l={s.reply} mode={subs === 'off' ? 'hz' : subs} size={16} forceEn /></div>}
-        {s.result === 'wrong' && <div className="mt-2 text-[12px]" style={{ color: '#ffb4a8' }}>Not quite. {q.hint} Try again.</div>}
-        {s.result === 'shown' && <div className="mt-2 text-[12px]" style={{ color: '#ffd9a0' }}>{q.hint} It comes back in your reviews.</div>}
-        {s.result === 'right' && <div className="mt-2 text-[12px]" style={{ color: ACCENT }}>{s.tries === 0 ? '对！ Right first time.' : '对！'}</div>}
       </>
     );
-    foot = s.result ? <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">{s.result === 'wrong' ? 'Try again' : 'Continue'}</Btn> : <span className="text-[11px]" style={{ color: QUIET }}>Pick with 1-{q.options.length}, or click</span>;
+    note = s.result === 'wrong' || s.result === 'shown' ? q.hint : q.prompt;
+    acts = (
+      <>
+        {q.options.map((o, i) => {
+          const right = i === q.correctIndex || q.accept?.includes(i);
+          const state = s.picked === i ? (right ? 'yes' : 'no') : reveal && i === q.correctIndex ? 'yes' : s.result ? 'off' : undefined;
+          return lang === 'english' ? (
+            <Pill key={i} data-opt={i} i={i} k={String(i + 1)} state={state} en={o.english} py={reveal ? `${o.hanzi} ${o.pinyin}` : undefined} onClick={() => lessons.pick(i)} />
+          ) : (
+            <Pill key={i} data-opt={i} i={i} k={String(i + 1)} state={state} hz={o.hanzi} py={o.pinyin} en={lang !== 'hanzi' || reveal ? gloss(o.english) : undefined} onClick={() => lessons.pick(i)} />
+          );
+        })}
+        {q.audio && <Play i={q.options.length} onClick={() => say(q.audio!)} />}
+        {s.result && (s.result === 'wrong' ? <Go hz="再来" py="zài lái" label="Try again" /> : <Go label="Continue" />)}
+      </>
+    );
   } else if (s.step === 'stop') {
     const st = s.stop;
     body = (
       <>
-        <div className="text-[11px] mb-1" style={{ color: QUIET }}>Stop {s.i + 1} of {s.n}</div>
-        <div className="text-[15px] font-semibold text-white">{st.title} · <span className="font-cn">{st.cn}</span></div>
-        <div className="space-y-1.5 mt-2">{st.story.map((l, i) => <SubLine key={i} l={l} mode={subs === 'off' ? 'hz' : subs} size={16} speaker={false} />)}</div>
-        <p className="text-[11.5px] text-white/60 leading-snug mt-2">{st.background}</p>
-        <div className="mt-2 pt-1.5" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>{st.teach.map((id) => <WordRow key={id} id={id} />)}</div>
+        <div className="ls-title">
+          <span className="zb-hz" lang="zh-Hans">{st.cn}</span> <span style={QUIET}>{st.title}</span>
+        </div>
+        <Lines lines={st.story} mode={mode} size={16} max={3} />
+        <p className="ls-text ls-clamp" data-quiet="" title={st.background}>{st.background}</p>
+        <div className="zb-row" style={{ marginTop: 8, justifyContent: 'flex-start' }}>{st.teach.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}</div>
       </>
     );
-    foot = (
+    acts = (
       <>
-        <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">Your task</Btn>
-        <Btn k="L" onClick={() => playLines(st.story)}>Play</Btn>
+        <Go label="Your task" />
+        <Play onClick={() => playLines(st.story)} />
       </>
     );
   } else if (s.step === 'message') {
     body = (
       <>
-        <div className="text-[11px] mb-1" style={{ color: QUIET }}>Text from {s.e.fromCn} · {s.e.from}</div>
-        <div className="rounded-lg p-2.5" style={{ background: 'rgba(255,255,255,0.07)' }}>
-          <SubLine l={s.e.msg} mode={subs === 'off' ? 'hz' : subs} size={18} speaker={false} />
-        </div>
-        {s.e.teach?.length ? <div className="text-[10.5px] uppercase tracking-[0.08em] mt-2" style={{ color: ACCENT }}>New word</div> : null}
-        {(s.e.teach ?? []).map((id) => <WordRow key={id} id={id} />)}
-        <div className="text-[10.5px] uppercase tracking-[0.08em] mt-2" style={{ color: QUIET }}>You know these</div>
-        <div>{s.e.uses.filter((id) => !(s.e.teach ?? []).includes(id)).slice(0, 5).map((id) => <WordRow key={id} id={id} />)}</div>
+        <div className="ls-who">{s.e.fromCn}</div>
+        <SubLine l={s.e.msg} mode={mode} size={18} speaker={false} />
+        {s.e.teach?.length ? <div className="zb-row" style={{ marginTop: 8, justifyContent: 'flex-start' }}>{s.e.teach.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}</div> : null}
       </>
     );
-    foot = (
+    acts = (
       <>
-        <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">On it</Btn>
-        <Btn k="Esc" onClick={() => lessons.quit()}>Later</Btn>
+        <Go label="On it" />
+        <Leave label="Later" />
       </>
     );
   } else if (s.step === 'debrief') {
     body = (
       <>
-        <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>How it went</div>
         {s.asked > 0 && (
-          <div className="text-[13px] text-white mt-0.5">
-            {s.firstTry} of {s.asked} right first time{s.firstTry === s.asked ? '. 很好！' : '. The misses come back in your reviews.'}
+          <div className="ls-title zb-num">
+            {s.firstTry}/{s.asked}
+            {s.firstTry === s.asked && <span className="zb-hz" lang="zh-Hans"> 很好！</span>}
           </div>
         )}
-        {s.replay.length > 0 && (
-          <>
-            <div className="flex items-center gap-2 mt-2.5">
-              <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: QUIET }}>Your exchange, replayed</div>
-              <button id="ls-replay" onClick={() => playLines(s.replay)} className="text-white/55 hover:text-white cursor-pointer" aria-label="Play your exchange"><Volume2 className="w-3.5 h-3.5" /></button>
-            </div>
-            <div className="space-y-1 mt-1 max-h-40 overflow-y-auto pr-1">{s.replay.map((l, i) => <SubLine key={i} l={l} mode="all" size={14} />)}</div>
-          </>
-        )}
-        <div className="text-[10.5px] uppercase tracking-[0.08em] mt-2.5" style={{ color: QUIET }}>What locals actually say</div>
-        <div className="space-y-1.5 mt-1">{s.locals.map((l, i) => <SubLine key={i} l={l} mode="all" size={16} />)}</div>
-        <p className="text-[12.5px] text-white/80 leading-relaxed mt-2">{s.note}</p>
-        {s.words.length > 0 && (
-          <div className="mt-2 pt-1.5" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-            <div className="text-[10.5px] uppercase tracking-[0.08em] mb-0.5" style={{ color: QUIET }}>In your phrasebook, back for review soon</div>
-            {s.words.slice(0, 8).map((id) => <WordRow key={id} id={id} />)}
-          </div>
-        )}
+        <Lines lines={s.locals} mode="all" size={16} max={2} />
+        <p className="ls-text ls-clamp" title={s.note}>{s.note}</p>
       </>
     );
-    foot = s.next ? (
+    acts = (
       <>
-        <Btn k="Enter" primary onClick={() => { lessons.chainNext = true; lessons.cont(); }} id="ls-continue">Next: {s.next.cn}</Btn>
-        <Btn k="Esc" onClick={() => lessons.cont()}>Go explore</Btn>
+        {s.next ? (
+          <Go
+            hz={s.next.cn}
+            py=""
+            label={`Next: ${s.next.cn}`}
+            onClick={() => {
+              lessons.chainNext = true;
+              lessons.cont();
+            }}
+          />
+        ) : (
+          <Go label="Done" />
+        )}
+        {s.replay.length > 0 && <Play id="ls-replay" onClick={() => playLines(s.replay)} />}
+        {s.next && <Leave label="Go explore" onClick={() => lessons.cont()} />}
       </>
-    ) : (
-      <Btn k="Enter" primary onClick={() => lessons.cont()} id="ls-continue">Done</Btn>
     );
   } else if (s.step === 'done') {
     body = (
       <>
-        <div className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>Done · +${s.reward}</div>
-        <div className="mt-1"><SubLine l={s.line} mode="all" size={18} /></div>
-        {s.note && <p className="text-[12.5px] text-white/80 leading-relaxed mt-2">{s.note}</p>}
+        <SubLine l={s.line} mode="all" size={18} speaker={false} />
+        {s.note && <p className="ls-text ls-clamp" title={s.note}>{s.note}</p>}
       </>
     );
+    note = <span className="zb-num">+${s.reward}</span>;
   }
+  // a bare bubble or sign needs no card around it
+  const bare = s.step === 'line' || s.step === 'ask';
   return (
-    <div
-      id="lesson-card"
-      data-step={s.step}
-      className="fixed z-40 ls-in ls-scroll overflow-y-auto"
-      style={{ right: 18, top: 92, width: 360, maxHeight: 'calc(100vh - 230px)', background: PANEL, borderRadius: 12, padding: '12px 14px', fontFamily: SANS, color: 'white', boxShadow: '0 12px 32px rgba(0,0,0,0.45)' }}
-      role="dialog"
-      aria-label={`${a.cn} ${a.title}`}
-    >
-      {head}
-      {body}
-      <div className="flex flex-wrap items-center gap-2 mt-3">{foot}</div>
+    <div id="lesson-card" data-step={s.step} className="zb-dock ls-dock" role="dialog" aria-label={`${a.cn} ${a.title}`}>
+      <Dots i={v.phase} n={v.phases} />
+      {body && (bare ? body : <div key={`${s.step}-${v.phase}`} className="zb-card ls-card zb-in">{body}</div>)}
+      {note && <div className="zb-note" style={{ animation: 'none' }}>{note}</div>}
+      <Row>{acts}</Row>
     </div>
   );
 };
@@ -424,73 +325,30 @@ function playLines(lines: Line[]) {
 
 // ---------------------------------------------------------------- the opening (first steps)
 
-/** Keep a fixed screen card off people's faces: slide it sideways (or down) while a face is under it. */
-function useOffFaces(engine: GameEngine | null, ref: React.RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    if (!engine) return;
-    let raf = 0;
-    let dx = 0;
-    let dy = 0;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const el = ref.current;
-      if (!el) return;
-      const faces = engine.learnFacesOnScreen();
-      const r = el.getBoundingClientRect();
-      const home = { x0: r.left - dx, x1: r.right - dx, y0: r.top - dy, y1: r.bottom - dy };
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const hit = (b: typeof home) => faces.some((f) => b.x0 < f.x1 + 8 && b.x1 > f.x0 - 8 && b.y0 < f.y1 + 8 && b.y1 > f.y0 - 8);
-      let nx = 0;
-      let ny = 0;
-      if (hit(home)) {
-        const w = home.x1 - home.x0;
-        const cands: [number, number][] = [];
-        for (const f of faces) {
-          cands.push([f.x1 + 16 - home.x0, 0], [f.x0 - 16 - home.x1, 0], [0, f.y1 + 16 - home.y0]);
-        }
-        const ok = cands
-          .filter(([x, y]) => home.x0 + x >= 12 && home.x0 + x + w <= W - 12 && home.y1 + y <= H - 150)
-          .filter(([x, y]) => !hit({ x0: home.x0 + x, x1: home.x1 + x, y0: home.y0 + y, y1: home.y1 + y }))
-          .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-        if (ok.length) [nx, ny] = ok[0];
-      }
-      if (nx !== dx || ny !== dy) {
-        dx = nx;
-        dy = ny;
-        el.style.marginLeft = `${dx}px`;
-        el.style.marginTop = `${dy}px`;
-        el.dataset.offFace = dx || dy ? '1' : '0';
-      }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [engine, ref]);
-}
-
-const OpeningCard: React.FC<{ engine: GameEngine | null }> = ({ engine }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  useOffFaces(engine, ref);
-  return (
-  <div ref={ref} id="opening-card" className="fixed z-30 ls-up zb-ui" style={{ left: '50%', top: '11%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, width: 380, background: PANEL, borderRadius: 12, padding: '14px 18px 12px', color: 'white', boxShadow: '0 8px 30px rgba(0,0,0,0.35)', textAlign: 'center' }}>
-    <div className="flex items-center justify-center gap-2">
-      <TeacherAvatar size={24} live />
-      <span style={{ font: `700 13px ${SANS}`, color: ACCENT }}>{TEACHER.cn} · on the phone</span>
+/** The teacher's first text: one word to get you moving. A small dock at the bottom centre; walking off closes it. */
+const OpeningCard: React.FC = () => (
+  <div id="opening-card" className="zb-dock ls-dock">
+    <div className="zb-note" style={{ display: 'flex', alignItems: 'center', gap: 8, animation: 'none' }}>
+      <TeacherAvatar size={22} live />
+      <span>Find me at Maxwell.</span>
     </div>
-    <p style={{ font: `500 14px ${SANS}`, color: 'rgba(255,255,255,0.85)', lineHeight: 1.45, marginTop: 8 }}>Hi, I'm your teacher. Come and find me at Maxwell Food Centre. One word to get you there:</p>
-    <button onClick={() => say('走', 'zǒu')} className="cursor-pointer mt-2 block mx-auto" title="Hear it">
-      <span className="font-cn" style={{ fontSize: 46, fontWeight: 700, lineHeight: 1.1 }}>走</span>
+    <button type="button" className="zb-card ls-word zb-in" data-big="" onClick={() => say('走', 'zǒu')} title="Hear it">
+      <span className="ls-word-hz zb-hz" lang="zh-Hans">走</span>
+      <span className="ls-word-py" style={QUIET}>zǒu</span>
+      <span className="ls-word-en">walk; go</span>
     </button>
-    <div style={{ font: `600 16px ${SANS}`, color: ACCENT }}>zǒu</div>
-    <div style={{ font: `500 14px ${SANS}`, color: 'rgba(255,255,255,0.78)' }}>walk; go</div>
-    <div className="mt-3 flex items-center justify-center gap-4 text-[12px]" style={{ color: QUIET }}>
-      <span className="flex items-center gap-1">Walk: <Keycap>W</Keycap><Keycap>A</Keycap><Keycap>S</Keycap><Keycap>D</Keycap></span>
-      <button className="cursor-pointer hover:text-white flex items-center gap-1" onClick={() => lessons.cont()}><Keycap>Enter</Keycap> OK</button>
-      <button className="cursor-pointer hover:text-white flex items-center gap-1" onClick={() => lessons.quit()}><Keycap>Esc</Keycap> Skip lessons</button>
-    </div>
+    <Row>
+      <Pill k="↵" hz="好" py="hǎo" tone="acc" aria-label="OK" onClick={() => lessons.cont()} />
+      <span className="ls-keys" aria-label="Walk with W A S D">
+        <K>W</K>
+        <K>A</K>
+        <K>S</K>
+        <K>D</K>
+      </span>
+      <Leave label="Skip lessons" />
+    </Row>
   </div>
-  );
-};
+);
 
 // ---------------------------------------------------------------- the layer
 
@@ -750,62 +608,55 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
   const showSheet = !v && hud.objective && !blocked && !t.isDriving && hud.sheet.length > 0;
   return (
     <>
-      <style>{CSS}</style>
-      {opening && !blocked && <OpeningCard engine={engine} />}
+      {opening && !blocked && <OpeningCard />}
       {showCard && <LessonCard v={v} subs={subs} />}
 
-      {showSheet && (
-        <div id="lesson-sheet" className="fixed z-20 ls-up" style={{ right: 18, top: 64, width: 250, background: 'rgba(8,10,12,0.7)', borderRadius: 10, padding: '8px 10px', fontFamily: SANS, color: 'white' }}>
-          <div className="flex items-center gap-2 mb-1">
-            <TeacherAvatar size={20} />
-            <span className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: QUIET }}>{lessons.act?.cn} · you need</span>
-          </div>
-          {hud.sheet.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}
-          <button onClick={() => lessons.quit()} className="mt-1 text-[10.5px] cursor-pointer hover:text-white" style={{ color: QUIET }}>Stop this {lessons.act?.kind}</button>
-        </div>
-      )}
-
-      {toast && !blocked && !v && (
-        <div id="teacher-toast" className="fixed z-30 ls-in" style={{ right: 18, top: 120, width: 300, background: PANEL, borderRadius: 12, padding: '10px 12px', fontFamily: SANS, color: 'white', boxShadow: '0 10px 28px rgba(0,0,0,0.4)' }}>
-          <div className="flex items-start gap-2.5">
-            {toast.fromCn === TEACHER.cn ? <TeacherAvatar size={28} /> : <span className="font-cn inline-flex items-center justify-center shrink-0 text-[13px]" style={{ width: 28, height: 28, borderRadius: 14, background: '#3a3f4a' }}>{toast.fromCn.slice(0, 1)}</span>}
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold">{toast.fromCn} · {toast.from}</div>
-              {toast.line ? <SubLine l={toast.line} mode={subs === 'off' ? 'hz' : subs} size={15} speaker={false} /> : <div className="text-[12px] text-white/85 leading-snug">{toast.text}</div>}
-              <div className="flex items-center gap-2 mt-1.5">
-                {toast.action && <Btn k="Y" primary onClick={() => lessons.act_on(toast)}>{toast.action.label}</Btn>}
-                <button onClick={() => lessons.dismissToast()} className="text-[11px] cursor-pointer hover:text-white" style={{ color: QUIET }}>Later · in your phone</button>
+      {/* top right, under the clock: what the task needs, and a text from the teacher */}
+      {((showSheet) || (toast && !blocked && !v)) && (
+        <div className="ls-side">
+          {showSheet && (
+            <div id="lesson-sheet" className="ls-side-card zb-in">
+              {hud.sheet.slice(0, 3).map((id) => <WordRow key={id} id={id} />)}
+              <IconButton label={`Stop this ${lessons.act?.kind ?? 'lesson'}`} quiet small onClick={() => lessons.quit()} style={{ background: 'none', animation: 'none' }}>
+                <X size={16} strokeWidth={1.75} />
+              </IconButton>
+            </div>
+          )}
+          {toast && !blocked && !v && (
+            <div id="teacher-toast" className="ls-side-card ls-toast zb-in">
+              <div className="ls-who" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {toast.fromCn === TEACHER.cn ? <TeacherAvatar size={22} /> : null}
+                <span className="zb-hz" lang="zh-Hans">{toast.fromCn}</span>
+              </div>
+              {toast.line ? <SubLine l={toast.line} mode={subs === 'off' ? 'hz' : subs} size={16} speaker={false} /> : <div className="ls-text">{toast.text}</div>}
+              <div className="zb-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+                {toast.action && <Pill k="Y" en={toast.action.label} tone="acc" onClick={() => lessons.act_on(toast)} style={{ animation: 'none' }} />}
+                <IconButton label="Later (it stays in your phone)" quiet small onClick={() => lessons.dismissToast()} style={{ background: 'none', animation: 'none', alignSelf: 'center' }}>
+                  <X size={16} strokeWidth={1.75} />
+                </IconButton>
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
       {qc && !blocked && !v && !t.isDriving && (
-        <div id="quick-check" className="fixed z-30 ls-up" style={{ left: '50%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, bottom: 96, background: PANEL, borderRadius: 12, padding: '9px 12px', fontFamily: SANS, color: 'white', minWidth: 320 }}>
-          <div className="flex items-center gap-2">
-            <span className="text-[10.5px] uppercase tracking-[0.08em]" style={{ color: ACCENT }}>Quick check</span>
-            <span className="text-[10.5px]" style={{ color: QUIET }}>you learned this here · no stakes, ignore it if you like</span>
-          </div>
-          <div className="flex items-center gap-3 mt-1">
-            <button onClick={() => say(qc.q.entry.hz, qc.q.entry.py)} className="cursor-pointer"><ToneHanzi hz={qc.q.entry.hz} py={qc.q.entry.py} style={{ fontSize: 26 }} /></button>
-            <span className="text-[12px] text-white/70">means…</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5 mt-1.5">
+        <div id="quick-check" className="zb-dock ls-dock" style={{ bottom: 'calc(84px + var(--zb-safe-b))' }}>
+          <Speech hz={qc.q.entry.hz} py={qc.picked !== null ? qc.q.entry.py : undefined} onHear={() => say(qc.q.entry.hz, qc.q.entry.py)} />
+          <Row>
             {qc.q.options.map((o, i) => (
-              <button key={o.id} onClick={() => answerQc(i)} className="flex items-center gap-1.5 cursor-pointer text-[12px]" style={{ padding: '5px 8px', borderRadius: 7, background: qc.picked === null ? 'rgba(255,255,255,0.07)' : i === qc.q.correct ? 'rgba(127,209,168,0.25)' : qc.picked === i ? 'rgba(255,107,107,0.25)' : 'rgba(255,255,255,0.04)' }}>
-                <Keycap>{i + 1}</Keycap>
-                {o.en.split(/[;(]/)[0].trim()}
-              </button>
+              <Pill key={o.id} i={i} k={String(i + 1)} en={gloss(o.en)} state={qc.picked === null ? undefined : i === qc.q.correct ? 'yes' : qc.picked === i ? 'no' : 'off'} onClick={() => answerQc(i)} />
             ))}
-          </div>
-          {qc.picked !== null && <TonePinyin py={qc.q.entry.py} className="block text-[12px] mt-1" />}
+          </Row>
         </div>
       )}
 
       {sub && subs !== 'off' && (
-        <div id={sub.radio ? 'radio-sub' : 'overheard-sub'} className="fixed z-20 pointer-events-none ls-up zb-ui zb-shadow text-center" style={{ left: '50%', translate: '-50% 0' /* not transform: the ls-up entrance animates transform */, bottom: 70, maxWidth: 'min(760px, 90vw)', color: 'white' }}>
-          <div style={{ font: `700 13px ${SANS}`, color: ACCENT, marginBottom: 4 }}>{sub.l.who}{sub.radio ? ` · ${RADIO_STATION.cn}` : ''}</div>
+        <div id={sub.radio ? 'radio-sub' : 'overheard-sub'} key={sub.key} className="zb-sub zb-in" style={{ translate: '-50% 0', transform: 'none' /* the entrance animates transform */, width: 'min(760px, 90vw)' }}>
+          <div className="zb-sub-who">
+            {sub.l.who}
+            {sub.radio ? <span className="zb-hz" lang="zh-Hans"> {RADIO_STATION.cn}</span> : null}
+          </div>
           <SubLine l={sub.l} mode={subs} size={24} speaker={false} />
         </div>
       )}

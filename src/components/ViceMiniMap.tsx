@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-/** ~270 px at 1280x800, ~340 px at 1920x1080. */
+/** ~170 px at 1280x800, up to 220 px on a big screen; smaller on a phone so it leaves the bottom centre free. */
 function autoSize() {
   const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-  return Math.round(Math.max(150, Math.min(220, 172 * Math.pow(s, 0.6))));
+  const small = Math.min(window.innerWidth, window.innerHeight) < 500;
+  return Math.round(Math.max(small ? 104 : 150, Math.min(220, 172 * Math.pow(s, 0.6))));
 }
 import { HudTelemetry } from '../game/GameEngine';
 import { CHINATOWN_SPOTS, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, gpsToLocalXZ } from '../game/chinatownGps';
@@ -49,7 +50,16 @@ interface Baked {
 }
 let bakedPromise: Promise<Baked> | null = null;
 
-const PASTELS = ['#f3e6c8', '#f6d6c9', '#e8dcf0', '#d8ecdc', '#f4ecd2', '#f7d9de'];
+// A quiet map: dark ground, lighter roads, buildings one step up from the ground. The only colour is the
+// accent, on landmarks and on where you are going.
+const GROUND = '#1f1e1c';
+const PARK = '#2a2f26';
+const BLOCK = '#34322f';
+const ROAD = '#6b6862';
+const LANE = '#4a4844';
+const ACC = '#f2b33d';
+const INK = '#151413';
+const MAP_FONT = "'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', sans-serif";
 
 function bake(): Promise<Baked> {
   if (bakedPromise) return bakedPromise;
@@ -94,48 +104,34 @@ function bake(): Promise<Baked> {
       };
 
       // ground
-      ctx.fillStyle = '#b9c7a4';
+      ctx.fillStyle = GROUND;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       // parks
-      ctx.fillStyle = '#7fbf6a';
+      ctx.fillStyle = PARK;
       (d.parks || []).forEach((p) => {
         poly(p);
         ctx.fill();
       });
-      // roads: light edge then dark core
+      // buildings first, then the streets on top of them
+      d.buildings.forEach((b) => {
+        poly(b.p);
+        ctx.fillStyle = BLOCK;
+        ctx.fill();
+      });
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const roadW = (r: { w: number; k: string }) => Math.max(r.w || 6, r.k === 'pedestrian' ? 3 : 5) * S;
       d.roads.forEach((r) => {
-        ctx.strokeStyle = r.k === 'pedestrian' ? '#e9e2cf' : '#d9d6cc';
-        ctx.lineWidth = roadW(r) + 3 * S;
-        line(r.p);
-        ctx.stroke();
-      });
-      d.roads.forEach((r) => {
-        if (r.k === 'pedestrian') return;
-        ctx.strokeStyle = r.k === 'service' ? '#6b6e73' : '#4a4d52';
+        ctx.strokeStyle = r.k === 'pedestrian' || r.k === 'service' ? LANE : ROAD;
         ctx.lineWidth = roadW(r);
         line(r.p);
         ctx.stroke();
       });
-      // buildings
-      ctx.strokeStyle = 'rgba(60,50,40,0.55)';
-      ctx.lineWidth = 1;
-      d.buildings.forEach((b, i) => {
-        poly(b.p);
-        ctx.fillStyle = PASTELS[i % PASTELS.length];
-        ctx.fill();
-        ctx.stroke();
-      });
-      // hero landmarks in warm accent
+      // landmarks, in the accent
       Object.values(d.heroes || {}).forEach((h) => {
         poly(h.p);
-        ctx.fillStyle = '#f2b880';
+        ctx.fillStyle = 'rgba(242,179,61,0.45)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(80,40,20,0.8)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
       });
       return { canvas, eMin, nMax };
     });
@@ -202,7 +198,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       ctx.beginPath();
       ctx.arc(r, r, r, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = '#b9c7a4';
+      ctx.fillStyle = GROUND;
       ctx.fillRect(0, 0, size, size);
 
       // world -> rotated display frame
@@ -249,37 +245,38 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
         } else ctx.arc(bx, by, rad, 0, Math.PI * 2);
         ctx.fillStyle = fill;
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#111';
-        ctx.stroke();
         if (caption) {
-          ctx.font = `bold 12px 'PingFang SC', 'Noto Sans SC', sans-serif`;
-          const w = ctx.measureText(caption).width + 8;
-          const cy = by + rad + 10;
-          ctx.fillStyle = 'rgba(0,0,0,0.78)';
-          ctx.fillRect(bx - w / 2, cy - 8, w, 16);
+          ctx.font = `600 12px ${MAP_FONT}`;
+          const w = ctx.measureText(caption).width + 10;
+          const cy = by + rad + 11;
+          ctx.fillStyle = 'rgba(17,16,15,0.9)';
+          ctx.beginPath();
+          ctx.roundRect(bx - w / 2, cy - 9, w, 18, 6);
+          ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(caption, bx, cy + 0.5);
         }
         if (label) {
-          ctx.fillStyle = '#111';
-          ctx.font = `bold ${Math.round(rad * 1.2)}px 'Arial Black', 'PingFang SC', 'Noto Sans SC', sans-serif`;
+          ctx.fillStyle = INK;
+          ctx.font = `700 ${Math.round(rad * 1.2)}px ${MAP_FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(label, bx, by + 0.5);
         }
       };
-      STALLS.forEach((s) => blip(s.x, s.z, '#ffd166', 4));
-      blip(MAXWELL_CENTER_X, MAXWELL_CENTER_Z, '#ff8c42', 7, true, 'M');
+      // One accent: where you are going is amber, everything else you could do is white, done things grey.
+      // Police keep the red and blue they flash in the street.
+      const tone = (b: MapBlip) => (b.label === '警' ? b.color : b.big ? ACC : /^#(a3a3a3|9a9a9a)$/i.test(b.color) ? '#8d8a84' : '#ffffff');
+      STALLS.forEach((s) => blip(s.x, s.z, 'rgba(255,255,255,0.7)', 3));
       const extra = blipsRef.current;
       if (extra) {
-        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, b.color, 7, b.diamond, b.label, b.caption, b.diamond));
-        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, b.color, 10, true, b.label, b.caption, b.diamond));
+        extra.filter((b) => !b.big).forEach((b) => blip(b.x, b.z, tone(b), 7, b.diamond, b.label, b.caption, b.diamond));
+        extra.filter((b) => b.big).forEach((b) => blip(b.x, b.z, tone(b), 10, true, b.label, b.caption, b.diamond));
       } else {
         const obj = objectiveTarget();
-        if (obj) blip(obj.x, obj.z, '#ff5fa2', 7, true, '!');
+        if (obj) blip(obj.x, obj.z, ACC, 7, true);
       }
 
       // player arrow, fixed pointing up
@@ -293,32 +290,28 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
       ctx.closePath();
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#111';
-      ctx.stroke();
       ctx.restore();
       ctx.restore();
 
-      // ring
+      // a thin rim, and north as a small letter on it
       ctx.beginPath();
-      ctx.arc(r, r, r - 4, 0, Math.PI * 2);
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = '#0b0b0b';
+      ctx.arc(r, r, r - 1.5, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
       ctx.stroke();
-      // N marker on the ring (north direction in display frame)
       const [nx, ny] = toDisp(t.x, t.z + 1000);
       const na = Math.atan2(ny - r, nx - r);
-      const mx = r + Math.cos(na) * (r - 4);
-      const my = r + Math.sin(na) * (r - 4);
+      const mx = r + Math.cos(na) * (r - 11);
+      const my = r + Math.sin(na) * (r - 11);
       ctx.beginPath();
-      ctx.arc(mx, my, 10, 0, Math.PI * 2);
-      ctx.fillStyle = '#0b0b0b';
+      ctx.arc(mx, my, 8, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
       ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.font = "bold 13px 'Arial Black', Impact, sans-serif";
+      ctx.font = `600 10px ${MAP_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('N', mx, my + 1);
+      ctx.fillText('N', mx, my + 0.5);
     };
     raf = requestAnimationFrame(draw);
     return () => {
@@ -331,7 +324,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
     <canvas
       ref={canvasRef}
       className="select-none pointer-events-none block"
-      style={{ width: size, height: size, borderRadius: '50%', boxShadow: '0 6px 16px rgba(0,0,0,0.55)' }}
+      style={{ width: size, height: size, borderRadius: '50%' }}
     />
   );
 };

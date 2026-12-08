@@ -14,14 +14,14 @@
     <!-- Not render- or script-blocking: the game starts loading without waiting for the font CSS
          (display=swap; the fonts are in long before the title is up). -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Oswald:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Oswald:wght@500;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -29,14 +29,14 @@
       /* First paint, before the game script runs: the title's loading block (same layout as
          TitleScreen.tsx), its bar already creeping. React replaces it with the real one. */
       html,body{margin:0;background:#000;color:#fff}
-      .zbp{position:fixed;left:6vw;bottom:8vh;font-family:"Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;user-select:none}
-      .zbp-word{margin:0;font-weight:800;font-size:clamp(56px,6.6vw,124px);line-height:.95;letter-spacing:-.035em;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+      .zbp{position:fixed;left:6vw;right:6vw;bottom:8vh;font-family:"Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;user-select:none}
+      .zbp-word{margin:0;font-weight:800;font-size:clamp(44px,6.6vw,124px);line-height:.95;letter-spacing:-.035em;white-space:nowrap}
       .zbp-word span{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-weight:900;letter-spacing:0;margin-left:.08em}
-      .zbp-tag{margin:1.4vh 0 0;font-size:clamp(12px,.95vw,16px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.78)}
-      .zbp-load{margin-top:4.5vh;width:min(440px,40vw)}
+      .zbp-tag{margin:1.4vh 0 0;font-size:clamp(14px,1.05vw,17px);font-weight:500;color:rgba(255,255,255,.74)}
+      .zbp-load{margin-top:4.5vh;width:min(440px,100%)}
       .zbp-bar{height:2px;background:rgba(255,255,255,.18);overflow:hidden}
       .zbp-fill{height:100%;width:100%;background:#fff;transform-origin:left;transform:scaleX(0);animation:zbp-creep 3s cubic-bezier(.2,.6,.4,1) forwards}
-      .zbp-row{margin-top:10px;font-size:12px;font-weight:500;color:rgba(255,255,255,.6)}
+      .zbp-row{margin-top:10px;font-size:13px;font-weight:500;color:rgba(255,255,255,.6)}
       @keyframes zbp-creep{to{transform:scaleX(.06)}}
       @media (prefers-reduced-motion:reduce){.zbp-fill{animation:none;transform:scaleX(.03)}}
     </style>

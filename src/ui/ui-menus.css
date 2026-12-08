@@ -1,1 +1,624 @@
-/* Styles for one area of the UI, built on the tokens and primitives in ./ui.css. */
+/* Styles for one area of the UI, built on the tokens and primitives in ./ui.css.
+ * Area: the phone, the journal, 我的词典, badges, the controls list, the radio label and the title. */
+
+/* ------------------------------------------------------------------ panel: a page that waits for you (phone, journal, badges, controls) */
+.zb-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--zb-r-l);
+  background: var(--zb-ink-solid);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  font-size: var(--zb-t-15);
+  line-height: 1.4;
+  overflow: hidden;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zb-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: none;
+}
+.zb-panel-body::-webkit-scrollbar {
+  display: none;
+}
+/* the top row: back, a title, close. No rule under it: the spacing separates. */
+.zb-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 4px 6px 0;
+}
+.zb-bar-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px;
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zb-bar-title .zb-hz {
+  font-size: var(--zb-t-18);
+}
+.zb-bar-title .zb-en {
+  font-size: var(--zb-t-13);
+}
+/* a bare icon button inside a panel (back, close): 44 px, no surface of its own */
+.zb-tool {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--zb-text-2);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.zb-tool:active {
+  background: var(--zb-raise-2);
+}
+.zb-tool:focus-visible,
+.zb-tab:focus-visible,
+.zb-row-ctl:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-tool:hover {
+    background: var(--zb-raise);
+    color: var(--zb-text);
+  }
+}
+/* a quiet group label inside a panel: sentence case, no tracking */
+.zb-label {
+  padding: 14px 14px 4px;
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+/* an icon at the head of a zb-item row */
+.zb-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--zb-text-2);
+}
+/* a progress line: how far, in the accent */
+.zb-meter {
+  display: block;
+  flex: none;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--zb-raise-2);
+  overflow: hidden;
+}
+.zb-meter > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--zb-acc);
+  transform-origin: left;
+}
+/* tabs: views of the same list */
+.zb-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px 8px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.zb-tabs::-webkit-scrollbar {
+  display: none;
+}
+.zb-tab {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--zb-text-3);
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zb-tab[aria-selected='true'] {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+}
+@media (pointer: coarse) {
+  .zb-tab {
+    min-height: 44px;
+  }
+}
+/* a settings row: what it is on the left, its control or value on the right */
+.zb-row-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px 6px 14px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: transparent;
+  color: var(--zb-text);
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zb-row-ctl > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.zb-row-val {
+  flex: none;
+  font: 500 var(--zb-t-15) / 1 var(--zb-font);
+  color: var(--zb-text-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.zb-row-ctl:hover,
+  label.zb-row-ctl:hover {
+    background: var(--zb-raise);
+  }
+}
+.zb-row-ctl input[type='checkbox'],
+.zb-row-ctl input[type='range'] {
+  accent-color: var(--zb-acc);
+}
+.zb-row-ctl input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.zb-row-ctl select {
+  max-width: 60%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+  font: 500 16px/1.2 var(--zb-font);
+}
+
+/* ------------------------------------------------------------------ the phone: a panel in the bottom right; a bottom sheet on a narrow screen */
+.zb-phone {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--zb-safe-b));
+  z-index: 48;
+  width: 340px;
+  height: min(540px, calc(100dvh - 32px));
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (max-width: 520px) {
+  .zb-phone {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: min(74dvh, 620px);
+    border-radius: var(--zb-r-l) var(--zb-r-l) 0 0;
+    padding-bottom: var(--zb-safe-b);
+  }
+}
+@media (max-height: 520px) {
+  .zb-phone {
+    bottom: 8px;
+    height: calc(100dvh - 16px);
+  }
+}
+.zb-call {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 16px;
+  text-align: center;
+}
+.zb-level {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 56px;
+}
+.zb-level > i {
+  width: 5px;
+  height: 56px;
+  border-radius: 3px;
+  background: var(--zb-raise-2);
+  transform: scaleY(0.2);
+  transition: transform 80ms linear;
+}
+.zb-level[data-live] > i {
+  background: var(--zb-acc);
+}
+.zb-streetview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 12px;
+}
+.zb-streetview img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--zb-r-m);
+  background: #000;
+}
+
+/* ------------------------------------------------------------------ centred panels (journal, badges, controls) */
+.zb-scrim {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.zb-scrim > .zb-panel {
+  width: min(var(--panel-w, 560px), 100%);
+  max-height: min(84dvh, 100%);
+}
+@media (max-width: 520px) {
+  .zb-scrim {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .zb-scrim > .zb-panel {
+    width: 100%;
+    border-radius: var(--zb-r-l) var(--zb-r-l) 0 0;
+    padding-bottom: var(--zb-safe-b);
+  }
+}
+/* a line in a panel that is read, not picked: name left, progress right */
+.zb-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+  padding: 2px 14px;
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+}
+.zb-line-fig {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--zb-text-3);
+}
+.zb-streets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+@media (max-width: 520px) {
+  .zb-streets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* badges: a grid of medals; the word under each one you have */
+.zb-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 2px;
+  padding: 2px 2px 8px;
+}
+.zb-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: none;
+  color: var(--zb-text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+.zb-badge:active {
+  background: var(--zb-raise-2);
+}
+.zb-badge:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-badge:hover {
+    background: var(--zb-raise);
+  }
+}
+.zb-badge-name {
+  height: 18px;
+  font: 500 var(--zb-t-12) / 18px var(--zb-font);
+  color: var(--zb-text-2);
+  white-space: nowrap;
+}
+.zb-badge-toast {
+  position: fixed;
+  right: 16px;
+  top: calc(84px + var(--zb-safe-t));
+  z-index: 50;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* controls: two columns of key and what it does */
+.zb-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+  padding: 0 8px 12px;
+}
+@media (max-width: 520px) {
+  .zb-keys {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.zb-keys-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 6px;
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zb-keys-row > span:first-child {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+  width: 92px;
+}
+.zb-keys [data-dim] {
+  opacity: 0.5;
+}
+
+/* ------------------------------------------------------------------ radio: the station as you tune, straight on the world; karaoke lines */
+.zb-radio {
+  position: fixed;
+  left: 50%;
+  top: calc(58px + var(--zb-safe-t));
+  z-index: 40;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  text-shadow: var(--zb-halo);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.zb-radio > div {
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+/* While karaoke lyrics are up they take the objective's place at the bottom centre; it comes back when they go. */
+body.zb-karaoke #hud-objective {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+/* ------------------------------------------------------------------ title */
+.zbt-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  color: #fff;
+  background: transparent;
+  font-family: var(--zb-font);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.zbt-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Hide the gameplay HUD (rendered after this) until the player starts. */
+.zbt-root:not(.zbt-leaving) ~ * {
+  visibility: hidden !important;
+}
+.zbt-curtain {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: opacity 1.6s ease;
+}
+.zbt-curtain-off {
+  opacity: 0;
+}
+/* a scrim so the wordmark reads over the live street behind it */
+.zbt-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 22%, rgba(0, 0, 0, 0.12) 48%, rgba(0, 0, 0, 0) 62%);
+}
+.zbt-main {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  bottom: calc(8vh + var(--zb-safe-b));
+}
+.zbt-word {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(44px, 6.6vw, 124px);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.zbt-word span {
+  font-family: var(--zb-font-hz);
+  font-weight: 900;
+  letter-spacing: 0;
+  margin-left: 0.08em;
+}
+.zbt-tag {
+  margin: 1.4vh 0 0;
+  font-size: clamp(14px, 1.05vw, 17px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.74);
+}
+.zbt-load {
+  margin-top: 4.5vh;
+  width: min(440px, 100%);
+}
+.zbt-bar {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.zbt-fill {
+  height: 100%;
+  width: 100%;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 0.45s ease-out;
+}
+.zbt-load-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+}
+.zbt-pct {
+  font-variant-numeric: tabular-nums;
+}
+.zbt-error {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+  max-width: 520px;
+}
+.zbt-error button,
+.zbt-escape {
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.74);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.zbt-error button {
+  margin-left: 10px;
+}
+/* the one thing to do: start */
+.zbt-press {
+  margin-top: 4.5vh;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px 0 14px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+  font: 600 16px/1 var(--zb-font);
+  cursor: pointer;
+  outline: none;
+  transition: scale 140ms ease-out;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zbt-press:active {
+  scale: 0.97;
+}
+.zbt-press:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.zbt-press .zb-k {
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--zb-on-acc);
+}
+.zbt-tip {
+  position: absolute;
+  right: 6vw;
+  bottom: calc(8vh + var(--zb-safe-b));
+  max-width: min(340px, 32vw);
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  transition: opacity 0.35s;
+}
+.zbt-tip-out {
+  opacity: 0;
+}
+.zbt-tip-han {
+  font-family: var(--zb-font-hz);
+  font-weight: 700;
+  font-size: clamp(36px, 3.6vw, 64px);
+  line-height: 1.1;
+}
+.zbt-tip-pin {
+  margin-top: 6px;
+  font-size: clamp(14px, 1.1vw, 17px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.74);
+}
+/* a narrow screen has room for the wordmark and the start button, not the rotating word too */
+@media (max-width: 640px) {
+  .zbt-tip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zb-panel,
+  .zb-radio > div,
+  .zbt-press {
+    animation: none !important;
+  }
+  .zb-tool,
+  .zb-badge,
+  .zb-level > i,
+  .zbt-tip,
+  .zbt-curtain,
+  .zbt-press {
+    transition: none !important;
+  }
+}

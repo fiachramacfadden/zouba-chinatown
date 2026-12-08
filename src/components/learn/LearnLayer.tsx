@@ -21,6 +21,8 @@ import { Journal } from './Journal';
 import { hear, hint, learnUi, learnUiStore, wordCard, type CardAction, type WordItem } from '../../ui/learnUi';
 import { learnSettings } from '../../ui/settings';
 import { T } from '../../ui/tokens';
+import { IconButton, K, Pill, Row } from '../../ui/kit';
+import { Volume2, X } from 'lucide-react';
 
 /*
  * The learning layer: everything you can learn from the world, on your terms (docs/learn/LEARN_UX.md §5).
@@ -35,15 +37,6 @@ const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
 const SCAN_MS = 250;
 /** Action prompts the approach tag must never cover or stack under. */
 const PROMPT_IDS = ['vehicle-prompt', 'context-bubble', 'hud-head-prompt'];
-
-const CSS = `
-@keyframes ll-in { from { opacity: 0; transform: translate(-50%, calc(-100% + 6px)) } to { opacity: 1; transform: translate(-50%, -100%) } }
-@keyframes ll-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
-.ll-tag { animation: ll-in 180ms cubic-bezier(.2,.8,.2,1) both }
-.ll-card { animation: ll-fade 180ms cubic-bezier(.2,.8,.2,1) both }
-.ll-fade { animation: ll-fade 180ms cubic-bezier(.2,.8,.2,1) both }
-@media (prefers-reduced-motion: reduce) { .ll-tag, .ll-card, .ll-fade { animation: none !important } }
-`;
 
 /** Explicit listens only (a key or a click). */
 const say = (hz: string, py?: string) => {
@@ -291,7 +284,7 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       recRef.current = await startRecording();
     } catch {
       recRef.current = null;
-      wordCard.update({ foot: 'Microphone unavailable. Saying it is optional.' });
+      wordCard.update({ foot: 'No microphone' });
     }
   };
   const endSay = async () => {
@@ -302,12 +295,12 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     const blob = await r.stop();
     if (!blob) {
       // Speaking is optional: no sound just means no bonus, never a telling-off.
-      wordCard.update({ foot: 'No sound came through. Saying it is optional.' });
+      wordCard.update({ foot: "Didn't catch that" });
       return;
     }
     wordCard.update({ foot: 'Checking…' });
     const res: SpeakResult = await gradeSpeech(blob, c.phrase.hz, c.phrase.py, c.phrase.en);
-    wordCard.update({ foot: res.note ? `Nice · ${res.note}` : res.passed ? `Nice · ${res.toneScore}%` : `${res.toneScore}% · ${res.tip || 'Try once more.'}` });
+    wordCard.update({ foot: res.note ? res.note : res.passed ? `${res.toneScore}%` : `${res.toneScore}% · ${res.tip || 'Once more.'}` });
     if (res.passed) {
       const firstEver = c.phraseIds.map((id) => phrasebook.word(id)?.said === 0).some(Boolean);
       c.phraseIds.forEach((id) => phrasebook.markSaid(id));
@@ -338,7 +331,7 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
           keep: true,
           run: () => {
             s.phraseIds.forEach((id) => phrasebook.queue(id));
-            wordCard.update({ foot: 'Saved: it will come back for review (J)' });
+            wordCard.update({ foot: 'Saved for review' });
           },
         },
       ];
@@ -376,14 +369,14 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     const due = phrasebook.due();
     const pool = due.length ? due : [];
     if (!pool.length) {
-      gameEvents.emit({ type: 'notify', title: 'Nothing to review yet', body: 'Press Q on things around you to learn them. Words come back here when they are due.', hanzi: '词' });
+      gameEvents.emit({ type: 'notify', title: 'Nothing to review yet', body: 'Press Q on things around you.', hanzi: '词' });
       return;
     }
     const kinds = kindsFor();
     const e = pool[0];
     const q = reviewQuestion(e.id, kinds[(phrasebook.word(e.id)?.box ?? 0) % kinds.length]);
     if (!q) {
-      gameEvents.emit({ type: 'notify', title: 'Learn a few more words first', body: 'Reviews mix words you have seen. Explore a little, then come back.', hanzi: '词' });
+      gameEvents.emit({ type: 'notify', title: 'Learn a few more words first', body: '', hanzi: '词' });
       return;
     }
     closeCard();
@@ -414,7 +407,7 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       const next = phrasebook.due().find((e) => e.id !== r.q.id);
       if (left <= 0 || !next) {
         setReview(null);
-        gameEvents.emit({ type: 'notify', title: 'Review done', body: `${phrasebook.count()} words in your phrasebook · ${phrasebook.dueCount()} due later`, hanzi: '好' });
+        gameEvents.emit({ type: 'notify', title: 'Review done', body: `${phrasebook.dueCount()} due later`, hanzi: '好' });
         return;
       }
       const kinds = kindsFor();
@@ -587,7 +580,6 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
 
   return (
     <>
-      <style>{CSS}</style>
       {/* Look label: what kind of thing this is. The Mandarin is on the card (Q), not here. */}
       {!hideTag && s && (
         <div
@@ -597,16 +589,18 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
           data-kind={s.kind}
           data-hanzi={s.phrase.hz}
           data-known={known ? '1' : '0'}
-          className="fixed z-30 ll-tag select-none zb-ui"
+          className="fixed z-30 zb-prompt-in select-none"
           style={{ left: -999, top: -999, transform: 'translate(-50%, -100%)', pointerEvents: 'none', opacity: 0 }}
         >
-          {/* a small frosted plate: the label sits on busy signage and must never mix with its letters */}
-          <div className="flex items-center gap-2" style={{ whiteSpace: 'nowrap', background: T.ink, WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)', borderRadius: 999, padding: '5px 8px 5px 6px', boxShadow: T.cardShadow }}>
-            <span className="zb-glyph" style={known ? { borderColor: T.g2 } : undefined}>
-              <i style={known ? { background: T.g2 } : undefined} />
+          {/* a small plate: the label sits on busy signage and must never mix with its letters */}
+          <div className="zb-prompt ll-tag" data-near={near ? '1' : '0'} data-known={known ? '1' : '0'}>
+            <span className="zb-prompt-line">
+              <span className="zb-glyph">
+                <i />
+              </span>
+              <span>{known && near ? s.phrase.en : kindLabel(s)}</span>
+              {near && !driving && <span className="zb-key">Q</span>}
             </span>
-            <span style={{ font: `600 ${near ? 14 : 12}px ${T.ui}`, color: near ? T.w : T.g1 }}>{known && near ? s.phrase.en : kindLabel(s)}</span>
-            {near && !driving && <span className="zb-key">Q</span>}
           </div>
         </div>
       )}
@@ -634,104 +628,64 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
 const ReviewCard: React.FC<{ r: { q: ReviewQ; picked: number | null; left: number; done: number }; onPick: (i: number) => void; onClose: () => void }> = ({ r, onPick, onClose }) => {
   const { q, picked } = r;
   const e = q.entry;
-  const prompt =
-    q.kind === 'recognise' ? (
-      <>
-        <div className="zb-hz" style={{ fontSize: 40, fontWeight: 700 }}>{e.hz}</div>
-        <div style={{ font: `500 13px ${T.ui}`, color: T.g2, marginTop: 4 }}>What does it mean?</div>
-      </>
-    ) : q.kind === 'recall' ? (
-      <>
-        <div style={{ font: `600 20px ${T.ui}` }}>{e.en}</div>
-        <div style={{ font: `500 13px ${T.ui}`, color: T.g2, marginTop: 4 }}>Which is it in Mandarin?</div>
-      </>
-    ) : (
-      <>
-        <button onClick={() => say(e.hz, e.py)} className="flex items-center justify-center gap-2 mx-auto cursor-pointer" style={{ font: `600 15px ${T.ui}` }}>
-          <span className="zb-key">Space</span> Hear it
-        </button>
-        <div style={{ font: `500 13px ${T.ui}`, color: T.g2, marginTop: 6 }}>What did you hear?</div>
-      </>
-    );
+  const answered = picked !== null;
   return (
-    <div id="review-card" className="fixed z-40 ll-card zb-ui zb-card" style={{ left: '50%', top: '18%', marginLeft: -180, width: 360, padding: '16px 18px' }} role="dialog" aria-label="Review">
-      <div className="flex items-center justify-between" style={{ font: `500 12px ${T.ui}`, color: T.g2 }}>
-        <span>
-          Review · {r.done + 1} of {r.done + r.left}
+    <div id="review-card" className="zb-dock" data-kind={q.kind} role="dialog" aria-label="Review">
+      {/* the question: the word, its meaning, or its sound; the answer fills in under it once you pick */}
+      <div className="zb-card zb-in ll-ask">
+        {q.kind === 'recall' && !answered ? (
+          <span className="ll-ask-en">{e.en}</span>
+        ) : q.kind === 'listen' && !answered ? (
+          <button type="button" className="zb-act" onClick={() => say(e.hz, e.py)} aria-label="Hear it (Space)" style={{ color: 'var(--zb-text)', minHeight: 44 }}>
+            <K>Space</K>
+            <Volume2 size={22} strokeWidth={1.75} />
+          </button>
+        ) : (
+          <span className="zb-bubble-hz" data-size="word" lang="zh-Hans">{e.hz}</span>
+        )}
+        {answered && (
+          <>
+            <span className="zb-bubble-py">{e.py}</span>
+            <span className="zb-bubble-en">{e.en}</span>
+          </>
+        )}
+        <span className="ll-count zb-num" aria-label={`Question ${r.done + 1} of ${r.done + r.left}`}>
+          {r.done + 1}/{r.done + r.left}
         </span>
-        <button onClick={onClose} className="flex items-center gap-1.5 hover:text-white cursor-pointer">
-          <span className="zb-key zb-key-dim">J</span> stop
-        </button>
       </div>
-      <div className="mt-3">{prompt}</div>
-      <div className="grid grid-cols-1 gap-1.5 mt-4">
+      <Row>
         {q.options.map((o, i) => {
-          const right = picked !== null && i === q.correct;
-          const wrong = picked === i && i !== q.correct;
-          return (
-            <button
-              key={o.id}
-              onClick={() => onPick(i)}
-              className="flex items-center gap-3 text-left px-3 py-2 cursor-pointer"
-              style={{ borderRadius: 8, background: right ? 'rgba(242,179,61,0.22)' : wrong ? 'rgba(255,255,255,0.04)' : T.g3, opacity: wrong ? 0.55 : 1 }}
-            >
-              <span className="zb-key">{i + 1}</span>
-              {q.kind === 'recall' ? (
-                <span className="flex items-baseline gap-2">
-                  <span className="zb-hz" style={{ fontSize: 18 }}>{o.hz}</span>
-                  {picked !== null && <span style={{ font: `500 12px ${T.ui}`, color: T.acc }}>{o.py}</span>}
-                </span>
-              ) : (
-                <span style={{ font: `500 14px ${T.ui}`, color: T.g1 }}>{o.en}</span>
-              )}
-            </button>
+          const state = !answered ? undefined : i === q.correct ? 'yes' : picked === i ? 'no' : 'off';
+          return q.kind === 'recall' ? (
+            <Pill key={o.id} i={i} k={String(i + 1)} state={state} hz={o.hz} py={answered ? o.py : undefined} onClick={() => onPick(i)} />
+          ) : (
+            <Pill key={o.id} i={i} k={String(i + 1)} state={state} en={o.en} onClick={() => onPick(i)} />
           );
         })}
-      </div>
-      {picked !== null && (
-        <div className="mt-3 ll-fade" style={{ font: `500 13px ${T.ui}`, color: T.g1 }}>
-          <span className="zb-hz" style={{ color: T.w }}>{e.hz}</span> <span style={{ color: T.acc }}>{e.py}</span> · {e.en}
-        </div>
-      )}
+        <IconButton label="Stop (J)" quiet small i={q.options.length} onClick={onClose} style={{ alignSelf: 'center' }}>
+          <X size={18} strokeWidth={1.75} />
+        </IconButton>
+      </Row>
     </div>
   );
 };
 
 // ---------------------------------------------------------------- lesson (quiz gate)
 
+/** "Learn this first": the one to three words the next question needs, then on you go. Tap a word (or L) to hear it. */
 const LessonCard: React.FC<{ lesson: Lesson; onContinue: () => void }> = ({ lesson, onContinue }) => (
-  <div
-    id="lesson-card"
-    data-hanzi={lesson.words.map((w) => w.hz).join(',')}
-    className="fixed z-50 ll-fade zb-ui zb-card"
-    style={{ left: '50%', top: '16%', marginLeft: -180, width: 360, padding: '16px 18px' }}
-    role="dialog"
-    aria-label="New words"
-  >
-    <div style={{ font: `600 12px ${T.ui}`, color: T.acc }}>
-      {lesson.words.length > 1 ? 'Two words first' : 'One word first'} · {lesson.title}
-    </div>
-    <div style={{ font: `500 13px ${T.ui}`, color: T.g1, marginTop: 4 }}>{lesson.why}</div>
-    <div className="mt-3 flex flex-col gap-3">
-      {lesson.words.slice(0, 3).map((w) => (
-        <button key={w.hz} onClick={() => say(w.hz, w.py)} className="flex items-baseline justify-center gap-3 cursor-pointer" title="Hear it">
-          <span className="zb-hz" style={{ fontSize: 34, fontWeight: 700 }}>{w.hz}</span>
-          <span className="text-left">
-            <span className="block" style={{ font: `600 15px ${T.ui}`, color: T.acc }}>{w.py}</span>
-            <span className="block" style={{ font: `500 14px ${T.ui}`, color: T.g1 }}>{w.en}</span>
-          </span>
+  <div id="lesson-card" data-hanzi={lesson.words.map((w) => w.hz).join(',')} className="zb-dock" role="dialog" aria-label={`New words: ${lesson.title}`}>
+    <Row>
+      {lesson.words.slice(0, 3).map((w, i) => (
+        <button key={w.hz} type="button" className="zb-bubble ll-word" style={{ ['--i' as string]: i }} onClick={() => say(w.hz, w.py)} aria-label={`Hear ${w.en}`}>
+          <span className="zb-bubble-hz" data-size={[...w.hz].length <= 4 ? 'word' : undefined} lang="zh-Hans">{w.hz}</span>
+          <span className="zb-bubble-py">{w.py}</span>
+          <span className="zb-bubble-en" style={{ color: 'var(--zb-text-2)' }}>{w.en}</span>
         </button>
       ))}
-    </div>
-    <div className="mt-4 flex items-center justify-center gap-5" style={{ font: `500 12px ${T.ui}`, color: T.g2 }}>
-      {learnSettings.get().audio !== 'off' && (
-        <span className="flex items-center gap-1.5">
-          <span className="zb-key zb-key-dim">L</span> Hear it
-        </span>
-      )}
-      <button onClick={onContinue} className="flex items-center gap-1.5 cursor-pointer hover:text-white">
-        <span className="zb-key">Enter</span> {lesson.then ? 'Got it, continue' : 'Got it'}
-      </button>
-    </div>
+    </Row>
+    <Row>
+      <Pill k="↵" hz="好" py="hǎo" tone="acc" onClick={onContinue} aria-label={lesson.then ? 'Got it, continue' : 'Got it'} />
+    </Row>
   </div>
 );

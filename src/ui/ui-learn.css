@@ -1,1 +1,303 @@
 /* Styles for one area of the UI, built on the tokens and primitives in ./ui.css. */
+
+/* ------------------------------------------------------------------ the look label (hold Q): what kind of thing this is */
+.ll-tag {
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  font-size: var(--zb-t-12);
+  color: var(--zb-text-2);
+}
+.ll-tag[data-near='1'] {
+  font-size: var(--zb-t-13);
+  color: var(--zb-text);
+}
+/* a word you already know: the dot goes quiet */
+.ll-tag[data-known='1'] .zb-glyph > i {
+  background: var(--zb-text-3);
+}
+
+/* ------------------------------------------------------------------ review (J): the question above its answers */
+.ll-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 150px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 12px 22px 14px;
+}
+.ll-ask-en {
+  font: 600 var(--zb-t-22) / 1.25 var(--zb-font);
+  text-wrap: balance;
+}
+.ll-count {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font: 500 var(--zb-t-12) / 1 var(--zb-font);
+  color: var(--zb-text-3);
+}
+
+/* ------------------------------------------------------------------ "learn this first": a word you can tap to hear */
+.ll-word {
+  min-width: 120px;
+  padding: 12px 20px 14px;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+/* ------------------------------------------------------------------ the "say this word" card above your head (HeadCard.tsx) */
+.hc-bubble {
+  width: 232px;
+  padding: 12px 16px 10px;
+}
+.hc-out {
+  animation: hc-out 180ms ease-in 900ms both;
+}
+@keyframes hc-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.hc-word {
+  position: relative;
+}
+.hc-py {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* top right corner of the card: hear it, or a status mark */
+.hc-corner {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+}
+.hc-listen {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zb-text-3);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hc-listen:hover {
+    color: var(--zb-text);
+  }
+}
+@media (pointer: coarse) {
+  .hc-listen {
+    width: 44px;
+    height: 44px;
+    top: -12px;
+    right: -14px;
+  }
+}
+/* what the other person said, one quiet line above the word */
+.hc-npc {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zb-text-2);
+  font-size: var(--zb-t-15);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+/* under the word: the mic or the verdict on the left, skip or tries on the right */
+.hc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  margin-top: 8px;
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+  text-align: left;
+}
+.hc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hc-mic[data-state='on'] {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+.hc-tries {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+.hc-tries > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--zb-raise-2);
+}
+.hc-tries > i[data-on] {
+  background: var(--zb-text-2);
+}
+.hc-check {
+  animation: hc-check 260ms ease-out 120ms both;
+}
+@keyframes hc-check {
+  from {
+    stroke-dashoffset: 14;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* the live mic level, then the score */
+.hc-level {
+  display: block;
+  width: 100%;
+  height: 22px;
+  transition: opacity 160ms ease-out;
+}
+.hc-level[data-dim] {
+  opacity: 0.3;
+}
+.hc-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hc-track {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--zb-raise-2);
+}
+.hc-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  transform-origin: left;
+  transition: transform 280ms var(--zb-ease);
+}
+.hc-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--zb-text-2);
+}
+.hc-score {
+  width: 28px;
+  text-align: right;
+  font: 600 var(--zb-t-12) / 1 var(--zb-font);
+}
+/* recall: the meaning, four words to pick from */
+.hc-ask {
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  text-wrap: balance;
+}
+.hc-opts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.hc-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 0 7px;
+  border: 0;
+  border-radius: var(--zb-r-s);
+  background: none;
+  color: var(--zb-text);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+.hc-opt .zb-hz {
+  font-size: var(--zb-t-22);
+  line-height: 1.1;
+}
+.hc-opt:active {
+  background: var(--zb-raise-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hc-opt:hover {
+    background: var(--zb-raise);
+  }
+}
+.hc-opt[data-state='no'] {
+  opacity: 0.4;
+}
+/* the hawker's short menu: on the right, under the clock and money */
+.hc-menu {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 40;
+}
+.hc-menu-close {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+}
+.hc-menu-says {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 12px 6px;
+  border: 0;
+  background: none;
+  color: var(--zb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.hc-menu-says .zb-hz {
+  font-size: var(--zb-t-18);
+  line-height: 1.35;
+}
+.hc-menu-says .zb-en {
+  font-size: var(--zb-t-13);
+  line-height: 1.35;
+}
+@media (max-width: 520px) {
+  .hc-menu {
+    top: 64px;
+    right: 12px;
+  }
+  .hc-menu .zb-sheet {
+    width: min(300px, calc(100vw - 80px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-out {
+    animation: zb-gone 1ms linear 900ms forwards;
+  }
+  .hc-check,
+  .hc-fill,
+  .hc-level,
+  .hc-opt {
+    animation: none;
+    transition: none;
+  }
+}

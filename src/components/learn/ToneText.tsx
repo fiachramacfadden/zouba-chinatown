@@ -1,11 +1,11 @@
 import React from 'react';
 import { LEX_BY_HZ } from '../../learn/lexicon';
 import { syllables, TONE_COLOR, zipHanPy, hanOf } from '../../learn/pinyin';
-import { T } from '../../ui/tokens';
 
 /**
  * Tone colours appear only inside an explicitly opened tone lesson (wrap it in <ToneScope>), and then
- * as muted tints. Everywhere else: white hanzi, amber pinyin, muted English (src/ui palette).
+ * as muted tints. Everywhere else: white hanzi, pinyin in the first grey, English in the second
+ * (src/ui/ui.css); the accent is kept for the word being taught and the thing to press.
  */
 export const ToneScope = React.createContext(false);
 const useTones = () => React.useContext(ToneScope);
@@ -37,10 +37,10 @@ export const ToneHanzi: React.FC<{ hz: string; py: string; className?: string; s
   </span>
 );
 
-/** Pinyin, each syllable coloured by its tone when tone colours are on; the accent otherwise. */
+/** Pinyin, each syllable coloured by its tone when tone colours are on; the quiet grey otherwise. */
 export const TonePinyin: React.FC<{ py: string; className?: string; style?: React.CSSProperties }> = ({ py, className, style }) =>
   !useTones() ? (
-    <span className={className} style={{ color: T.acc, ...style }}>
+    <span className={className} style={{ color: 'var(--zb-text-2)', ...style }}>
       {py}
     </span>
   ) : (
@@ -63,7 +63,7 @@ export const ToneMark: React.FC<{ tone: number; size?: number }> = ({ tone, size
   const d: Record<number, string> = { 1: 'M2 4 L14 4', 2: 'M2 11 L14 3', 3: 'M2 7 Q6 14 9 12 T14 5', 4: 'M2 3 L14 13', 5: 'M7 8 L9 8' };
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-      <path d={d[tone] ?? d[5]} fill="none" stroke={on ? toneTint(tone) : 'rgba(255,255,255,0.78)'} strokeWidth={tone === 5 ? 3 : 1.8} strokeLinecap="round" />
+      <path d={d[tone] ?? d[5]} fill="none" stroke={on ? toneTint(tone) : 'var(--zb-text-2)'} strokeWidth={tone === 5 ? 3 : 1.8} strokeLinecap="round" />
     </svg>
   );
 };

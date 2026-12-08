@@ -1,7 +1,8 @@
 import { T } from '../ui/tokens';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { acceptedOffline, VOICE_CHECK_OFFLINE } from '../learn/speak';
-import { Volume2, X } from 'lucide-react';
+import { Mic, X } from 'lucide-react';
+import { IconButton, Item } from '../ui/kit';
 import { MasteryState, VOCAB_MAP, VocabItem } from '../data/vocab';
 import {
   evaluateSpokenMandarin,
@@ -59,15 +60,6 @@ export const KEY_GREEN = T.acc;
 export const KEY_RED = T.g1;
 export const KEY_BLUE = T.g1;
 export const KEY_PINK = T.acc;
-
-const CARD_CSS = `
-@keyframes gt-shimmer { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
-@keyframes gt-dot { 0%,100% { opacity: 1 } 50% { opacity: 0.25 } }
-@keyframes gt-pop { 0% { transform: scale(0.6); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
-.gt-card { scrollbar-width: none }
-.gt-card::-webkit-scrollbar { display: none }
-@media (prefers-reduced-motion: reduce) { .gt-card * { animation-duration: 1ms !important; transition-duration: 1ms !important } }
-`;
 
 /** A key hint (the shared look: src/ui/ui.css .zb-key). */
 export const GtaKey: React.FC<{ children: React.ReactNode; small?: boolean }> = ({ children }) => <span className="zb-key" style={{ margin: '0 3px', verticalAlign: 'middle' }}>{children}</span>;
@@ -153,7 +145,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
     () =>
       gameEvents.on((e) => {
         if (e.type !== 'blocked') return;
-        const el = document.querySelector('#head-card > div:last-of-type') as HTMLElement | null;
+        const el = document.querySelector('#head-card .zb-bubble') as HTMLElement | null;
         if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         el.animate(
           [{ transform: 'none' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }],
@@ -243,7 +235,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
         setIsRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         if (blob.size < 350 || peak < 0.04) {
-          setMicError(peak < 0.04 ? 'No sound came through. Saying it is optional: you can just carry on.' : 'Hold SPACE a little longer while you speak.');
+          setMicError(peak < 0.04 ? "Didn't catch that" : 'Hold a little longer');
           gameEvents.emit({ type: 'speech', phase: 'error' });
           return;
         }
@@ -276,8 +268,8 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
           if (!offline)
             gameEvents.emit(
               passed
-                ? { type: 'banner', text: score >= 90 ? '完美!' : 'PASSED', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
-                : { type: 'banner', text: 'TRY AGAIN', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
+                ? { type: 'banner', text: score >= 90 ? '完美!' : '对!', sub: `${score}% · ${vocab.hanzi} ${vocab.pinyin}`, tone: 'success' }
+                : { type: 'banner', text: 'Again', sub: `${score}% · ${result.feedback || `Need ${PASS_THRESHOLD}% to pass`}`, tone: 'fail' }
             );
           if (!passed && test) {
             const n = fails + 1;
@@ -296,7 +288,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
         } catch {
           clearTimeout(gradeTimer);
           gameEvents.emit({ type: 'speech', phase: 'error' });
-          setMicError('Grader busy. Try again, or click Continue.');
+          setMicError('Checker busy. Once more.');
         } finally {
           setIsEvaluating(false);
         }
@@ -310,7 +302,7 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
         if (recorder.state === 'recording') recorder.stop();
       }, MAX_REC_MS);
     } catch {
-      setMicError('Microphone unavailable. Allow the mic, or click Continue.');
+      setMicError('No microphone');
     }
   };
 
@@ -439,70 +431,65 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
 
   const triesLeft = test ? test.maxTries - fails : 0;
   const tries = test ? (
-    <span className="flex items-center gap-1 shrink-0" title={`${triesLeft} tries left`} aria-label={`${triesLeft} tries left`}>
+    <span className="hc-tries" title={`${triesLeft} tries left`} aria-label={`${triesLeft} tries left`}>
       {Array.from({ length: test.maxTries }).map((_, i) => (
-        <span key={i} className="w-[5px] h-[5px] rounded-full" style={{ background: i < triesLeft ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.18)' }} />
+        <i key={i} data-on={i < triesLeft ? '' : undefined} />
       ))}
     </span>
   ) : null;
 
-  // Saying it is optional: Continue (Enter) is always there; a speaking challenge can be skipped.
+  // Saying it is optional: Enter always moves on; a speaking challenge can be skipped.
   const skip =
     stage !== 'passed' && !isRecording && !isEvaluating ? (
-      <button
-        onClick={test ? onClose : doContinue}
-        className="flex items-center gap-1 text-[11px] text-white/45 hover:text-white cursor-pointer shrink-0"
-        title={test ? 'Skip (no penalty)' : 'Continue without speaking'}
-      >
-        {test ? 'Skip' : 'Continue'} <Keycap>Enter</Keycap>
+      <button type="button" onClick={test ? onClose : doContinue} className="zb-act" title={test ? 'Skip (no penalty)' : 'Continue without speaking'}>
+        Skip <Keycap>↵</Keycap>
       </button>
     ) : null;
 
+  // what they said to you, quietly above the word: tap to hear it
   const npc = npcLine && !hasMenu && (
-    <button
-      onClick={() => listen(npcLine.cn)}
-      className="w-full text-left text-[11.5px] leading-snug text-white/60 hover:text-white/85 truncate cursor-pointer mb-2"
-      title={npcLine.en}
-    >
-      {interaction.name.split(' ')[0]}: <span className="font-cn text-white/85">{npcLine.cn}</span>
+    <button type="button" onClick={() => listen(npcLine.cn)} className="hc-npc zb-hz" lang="zh-Hans" title={npcLine.en}>
+      {npcLine.cn}
     </button>
   );
 
-  // Status line under the word: hint, listening, checking, verdict.
+  // Status under the word: the mic (hold it, or Space), listening, checking, the verdict.
   let status: React.ReactNode;
   if (stage === 'passed') {
     const offline = (evalResult as { offline?: boolean } | null)?.offline;
     status = (
-      <span className="flex items-center gap-1.5 font-semibold" style={{ color: HC_PASS }}>
-        <Check /> {offline ? 'Counted' : 'Correct'}
-        {offline && <span className="font-normal text-white/50">· {VOICE_CHECK_OFFLINE}</span>}
+      <span className="hc-status" style={{ color: HC_PASS }}>
+        <Check />
+        {offline && <span style={{ color: 'var(--zb-text-3)' }}>{VOICE_CHECK_OFFLINE}</span>}
       </span>
     );
   } else if (isRecording) {
     status = (
-      <span className="flex items-center gap-1.5 text-white/80">
-        <span className="w-1.5 h-1.5 rounded-full" style={{ background: HC_FAIL, animation: 'hc-dot 0.9s ease-in-out infinite' }} />
-        Listening
+      <span className="hc-status hc-mic" data-state="on" aria-label="Listening">
+        <Mic size={16} strokeWidth={1.75} />
       </span>
     );
   } else if (isEvaluating) {
-    status = <span className="text-white/55">Checking…</span>;
+    status = <span className="hc-status" style={{ color: 'var(--zb-text-3)' }}>Checking…</span>;
   } else if (micError) {
-    status = <span style={{ color: HC_FAIL }}>{micError}</span>;
+    status = <span className="hc-status">{micError}</span>;
   } else if (showResult && !pass) {
-    status = <span className="text-white/85">{missLine(evalResult?.syllables, evalResult?.feedback || '')}</span>;
+    status = <span className="hc-status" style={{ color: 'var(--zb-text)' }}>{missLine(evalResult?.syllables, evalResult?.feedback || '')}</span>;
   } else {
     status = (
       <button
+        type="button"
         onMouseDown={startRecording}
         onMouseUp={stopRecording}
         onMouseLeave={stopRecording}
         onTouchStart={startRecording}
         onTouchEnd={stopRecording}
-        className="flex items-center gap-1.5 text-white/50 hover:text-white/80 cursor-pointer"
-        title="Hold SPACE (or hold here) and say it"
+        className="zb-act"
+        title="Hold Space (or hold here) and say it"
+        aria-label="Hold and say it (Space)"
       >
-        Hold <Keycap>SPACE</Keycap>
+        <Keycap>Space</Keycap>
+        <Mic size={16} strokeWidth={1.75} />
       </button>
     );
   }
@@ -512,120 +499,64 @@ export const GtaTopLeftMenu: React.FC<GtaTopLeftMenuProps> = ({
       {npc}
       <WordRow hanzi={vocab.hanzi} pinyin={vocab.pinyin} english={vocab.english} onListen={() => listen(vocab.hanzi, vocab.pinyin)} />
       {(isRecording || isEvaluating) && (
-        <div className="mt-2.5">
+        <div style={{ marginTop: 10 }}>
           <LevelStrip ref={levelRef} dim={isEvaluating} />
         </div>
       )}
       {(showResult || stage === 'passed') && evalResult && !(evalResult as { offline?: boolean }).offline && (
-        <div className="mt-3">
+        <div style={{ marginTop: 12 }}>
           <ScoreMeter score={scorePct} pass={PASS_THRESHOLD} passed={pass} />
           <ToneOverlay pinyin={vocab.pinyin} count={vocab.hanzi.length} pitch={evalResult.pitch} passed={pass} />
         </div>
       )}
-      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] leading-tight min-h-[17px]">
+      <div className="hc-foot">
         {status}
         {skip ?? tries}
       </div>
     </HeadCard>
   );
 
+  // Recall: the meaning, and four words to pick from (1-4). A wrong pick dims; pick again.
   const recall = stage === 'choice' && (
     <HeadCard data-target-hanzi={vocab.hanzi}>
       {npc}
-      <div className="text-[12px] text-white/55 leading-tight">
-        Which is <span className="text-white font-semibold">{vocab.english}</span>?
+      <div className="hc-ask">{vocab.english}</div>
+      <div className="hc-opts">
+        {choices.map((c, idx) => (
+          <button key={c.hanzi} type="button" onClick={() => handlePick(c)} className="hc-opt" data-state={wrongChoice === c.hanzi ? 'no' : undefined}>
+            <span className="zb-hz" lang="zh-Hans">
+              {c.hanzi}
+            </span>
+            <Keycap>{idx + 1}</Keycap>
+          </button>
+        ))}
       </div>
-      <div className="grid grid-cols-4 gap-1.5 mt-2.5">
-        {choices.map((c, idx) => {
-          const wrong = wrongChoice === c.hanzi;
-          return (
-            <button
-              key={c.hanzi}
-              onClick={() => handlePick(c)}
-              className="flex flex-col items-center gap-1.5 py-2 cursor-pointer hover:bg-white/10"
-              style={{ borderRadius: 6, background: wrong ? 'rgba(255,123,107,0.22)' : undefined }}
-            >
-              <span className="font-cn leading-none" style={{ fontSize: 24, fontWeight: 900 }}>
-                {c.hanzi}
-              </span>
-              <Keycap>{idx + 1}</Keycap>
-            </button>
-          );
-        })}
-      </div>
-      {wrongChoice && <div className="text-[11.5px] mt-2 text-white/85">Not that one — try again</div>}
     </HeadCard>
   );
 
   return (
     <>
-      <style>{CARD_CSS}</style>
       {/* Hawker menu: a short list on the right, under the clock (nothing learnable docks on the left);
           the word to say always sits above the player's head. */}
       {hasMenu && (
-        <div className="fixed right-4 z-40" style={{ top: 64 }}>
-          <div
-            ref={cardRef}
-            className="gt-card w-[312px] select-none pointer-events-auto text-white pb-1.5"
-            style={{
-              maxHeight: 'calc(100vh - 300px)',
-              overflowY: 'auto',
-              background: 'rgba(14,14,16,0.80)',
-              borderRadius: 12,
-              boxShadow: '0 8px 30px rgba(0,0,0,0.35)',
-              fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 pl-3.5 pr-1.5 pt-2">
-              <div className="min-w-0 text-[11px] leading-tight text-white/60 truncate">
-                <span className="text-white/85 font-semibold">{interaction.name}</span>
-                {interaction.cnName && <span className="font-cn"> · {interaction.cnName}</span>}
-              </div>
-              <button
-                onClick={closeCard}
-                className="w-6 h-6 flex items-center justify-center text-white/45 hover:text-white cursor-pointer shrink-0"
-                title="Close (Esc)"
-                aria-label="Close"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+        <div className="hc-menu">
+          <div className="hc-menu-close">
+            <IconButton label="Close (Esc)" quiet small onClick={closeCard}>
+              <X size={18} strokeWidth={1.75} />
+            </IconButton>
+          </div>
+          <div ref={cardRef} className="gt-card zb-sheet" style={{ ['--sheet-w' as string]: '300px', maxHeight: 'calc(100vh - 300px)' }} role="dialog" aria-label={interaction.name}>
             {npcLine && (
-              <button onClick={() => listen(npcLine.cn)} className="w-full text-left px-3.5 pt-1.5 cursor-pointer group" title="Replay">
-                <div className="text-[12.5px] leading-snug">
-                  <span style={{ color: KEY_PINK }} className="font-semibold">
-                    {interaction.name.split(' ')[0]}:
-                  </span>{' '}
-                  <span className="font-cn">{npcLine.cn}</span>
-                  <Volume2 className="inline w-3 h-3 ml-1 -mt-0.5 text-white/40 group-hover:text-white" />
-                </div>
-                <div className="text-[11.5px] text-white/60 leading-snug">{npcLine.en}</div>
+              <button type="button" onClick={() => listen(npcLine.cn)} className="hc-menu-says" title="Replay">
+                <span className="zb-hz" lang="zh-Hans">{npcLine.cn}</span>
+                <span className="zb-en">{npcLine.en}</span>
               </button>
             )}
-            <div className="mt-1.5">
+            <div className="zb-list">
               {interaction.menuVocabIds!.map((mId) => {
                 const item = VOCAB_MAP[mId];
                 if (!item) return null;
-                const selected = selectedVocabId === mId;
-                const learned = mastery[mId] && mastery[mId] !== 'unseen';
-                return (
-                  <button
-                    key={mId}
-                    onClick={() => switchVocab(mId)}
-                    className={`w-full h-[26px] px-3.5 flex items-center justify-between text-left text-[12.5px] cursor-pointer ${
-                      selected ? 'bg-white text-black' : 'text-white hover:bg-white/15'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="font-cn text-[14px] font-bold">{item.hanzi}</span>
-                      <span className="truncate">{item.english}</span>
-                    </span>
-                    <span className={`text-[11.5px] shrink-0 ${selected ? 'text-black/60' : 'text-white/55'}`}>
-                      {item.pinyin}
-                      {learned ? ' ✓' : ''}
-                    </span>
-                  </button>
-                );
+                return <Item key={mId} hz={item.hanzi} sub={item.english} tone={selectedVocabId === mId ? 'acc' : undefined} aria-pressed={selectedVocabId === mId} onClick={() => switchVocab(mId)} />;
               })}
             </div>
           </div>

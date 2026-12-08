@@ -16,7 +16,8 @@ import { CLASS_MAX, CLASSES, distractors, formatFor, nextClass, type ClassDef } 
 import { TEACHER, teacherXZ } from '../../lessons/teacher';
 import { choice, hear, learnUi, subtitle, wordCard } from '../../ui/learnUi';
 import { learnSettings } from '../../ui/settings';
-import { T } from '../../ui/tokens';
+import { X } from 'lucide-react';
+import { IconButton } from '../../ui/kit';
 
 const INTRO_KEY = 'zb-teacher-intro';
 const COUNT_KEY = 'zb-classes-taken';
@@ -191,12 +192,12 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       return 'driving';
     }
     if (blockedRef.current) {
-      gameEvents.emit({ type: 'notify', title: WHO, body: 'Finish what you are doing first. I wait.', hanzi: '等' });
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'Finish that first. I wait.', hanzi: '等' });
       return `blocked: ${blockedRef.current}`;
     }
     const base = forced ?? nextClass();
     if (!base) {
-      gameEvents.emit({ type: 'notify', title: WHO, body: 'Nothing new today. You finished my whole course. Wah.', hanzi: '好' });
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'Nothing new. You finished my course. Wah.', hanzi: '好' });
       return 'none';
     }
     // her two classroom words come first, inside the same 3-item budget (what is left waits for next time)
@@ -228,7 +229,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       setPhase('idle');
       setInfo(null);
       e.learnReleaseSight();
-      gameEvents.emit({ type: 'notify', title: WHO, body: 'No space here for a desk. Find a pavement or a square, then press Z.', hanzi: '地' });
+      gameEvents.emit({ type: 'notify', title: WHO, body: 'No room for a desk here. Try a pavement.', hanzi: '地' });
       return 'no space';
     }
     const { P, s: side, D: D0, B, stand } = L;
@@ -298,8 +299,8 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       await new Promise<void>((resolve) => {
         wordCard.show(
           { at: { x: at.x, y: at.y, z: at.z } },
-          { hz: x.hz, py: x.py, en: x.en, ids: [x.id], ctx: `On the board · ${k + 1} of ${items.length}`, more: x.how ? { note: x.how } : undefined },
-          { actions: [{ code: 'Enter', key: 'Enter', label: 'Got it', run: () => undefined }], onClose: () => resolve(), maxDist: 40, closeCodes: ['Escape'] },
+          { hz: x.hz, py: x.py, en: x.en, ids: [x.id], more: x.how ? { note: x.how } : undefined },
+          { actions: [{ code: 'Enter', key: '↵', label: '好', run: () => undefined }], onClose: () => resolve(), maxDist: 40, closeCodes: ['Escape'] },
         );
       });
       if (abortRef.current) return finish(false, homeYaw, 0, 0);
@@ -328,7 +329,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
           }
         };
         window.addEventListener('keydown', onKey, true);
-        i = await choice.ask(order.map((id) => ({ label: LEX[id].en.split(/[;(]/)[0].trim(), hz: LEX[id].hz })), 'Space: hear her say it, then pick');
+        i = await choice.ask(order.map((id) => ({ label: LEX[id].en.split(/[;(]/)[0].trim(), hz: LEX[id].hz })), 'Space to hear it, then pick');
         window.removeEventListener('keydown', onKey, true);
       }
       if (i < 0 || abortRef.current) return finish(false, homeYaw, right, k);
@@ -384,6 +385,13 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     return done ? 'done' : 'left';
   };
 
+  /** Leave the class (Esc, or the close button): the same as the key. */
+  const leave = () => {
+    if ((phaseRef.current !== 'class' && phaseRef.current !== 'arriving') || wordCard.current() || choice.current()) return;
+    abortRef.current = true;
+    subtitle.skip();
+  };
+
   // Z: summon. Esc: leave the class.
   useEffect(() => {
     const k = (ev: KeyboardEvent) => {
@@ -412,7 +420,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       if (now - last < 9 * 60_000 || !localStorage.getItem(INTRO_KEY)) return;
       last = now;
       const c = nextClass();
-      if (c) gameEvents.emit({ type: 'notify', title: `${WHO} · one-minute class?`, body: `${c.title}: ${c.items.length} words. Press Z when you are ready.`, hanzi: '课' });
+      if (c) gameEvents.emit({ type: 'notify', title: WHO, body: `${c.items.length} words? Press Z.`, hanzi: '课' });
     }, 30_000);
     return () => clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -458,31 +466,22 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
   return (
     <>
       {veil}
-      {/* a light frosted plate so the lines read over any shopfront */}
-      <div
-        id="class-hud"
-        className="fixed top-4 left-1/2 z-30 pointer-events-none select-none zb-ui text-center"
-        style={{
-          translate: '-50% 0',
-          background: 'rgba(14,14,16,0.52)',
-          WebkitBackdropFilter: 'blur(10px) saturate(1.1)',
-          backdropFilter: 'blur(10px) saturate(1.1)',
-          borderRadius: 12,
-          padding: '8px 18px 9px',
-          boxShadow: '0 4px 18px rgba(0,0,0,0.25)',
-          maxWidth: 'min(560px, 80vw)',
-        }}
-      >
-        <div style={{ font: `700 14px/1.35 ${T.ui}`, color: T.acc }}>
-          {WHO} · {info.cls.title}
-        </div>
-        <div style={{ font: `500 12.5px/1.35 ${T.ui}`, color: T.g1, marginTop: 3 }}>
-          {phase === 'arriving' ? 'She is on her way…' : info.step ? `${info.step} of ${info.of}` : `${info.of} words today`}
-          <span style={{ color: T.g2 }}> · Esc leave</span>
+      {/* top centre: how far through the class you are, and the way out; her asides under it */}
+      <div id="class-hud" className="cl-hud">
+        <div className="cl-bar" aria-label={`${WHO}: ${info.cls.title}`}>
+          <span className="zb-hz" lang="zh-Hans">{WHO}</span>
+          <span className="ls-dots" aria-label={info.step ? `${info.step} of ${info.of}` : `${info.of} words`}>
+            {Array.from({ length: info.of }).map((_, k) => (
+              <i key={k} data-on={k < info.step ? '' : undefined} />
+            ))}
+          </span>
+          <IconButton label="Leave the class (Esc)" quiet small onClick={leave}>
+            <X size={16} strokeWidth={1.75} />
+          </IconButton>
         </div>
         {asideText && (
-          <div id="class-aside" className="zb-in" style={{ font: `italic 500 14px/1.4 ${T.ui}`, color: T.w, marginTop: 7, paddingTop: 7, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-            “{asideText}”
+          <div id="class-aside" className="zb-note">
+            {asideText}
           </div>
         )}
       </div>

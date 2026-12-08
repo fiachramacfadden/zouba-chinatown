@@ -1,10 +1,8 @@
 import React, { useId } from 'react';
 
 /**
- * Collectible enamel-pin medals for the ability badges.
- * Pure inline SVG: a shape per badge, a metallic tier rim, an enamel face in
- * the badge's colour pair, an embossed icon motif, the hanzi on top and a
- * glossy highlight. Neon glow comes from a CSS drop-shadow.
+ * The ability badges, as flat plates. Pure inline SVG: a shape per badge, the hanzi on it, the
+ * ability's motif faint behind, and a rim for the tier (see Medal below).
  */
 
 export type Tier = 'bronze' | 'silver' | 'gold';
@@ -296,135 +294,66 @@ export const BADGE_ART: Record<string, Art> = {
 const FALLBACK: Art = { shape: 'circle', a: '#9ff2b0', b: '#1d4d2a', hint: 'Keep exploring', icon: () => null };
 export const artFor = (id: string): Art => BADGE_ART[id] || FALLBACK;
 
-export const TIERS: Record<Tier, { stops: string[]; label: string; ink: string }> = {
-  bronze: { stops: ['#ffd0a1', '#c9773a', '#6e3510', '#b8662c', '#ffcf9c'], label: 'Bronze', ink: '#f0a46a' },
-  silver: { stops: ['#ffffff', '#c3cad6', '#5c6574', '#b4bcc9', '#ffffff'], label: 'Silver', ink: '#dfe6f0' },
-  gold: { stops: ['#fff6c2', '#ffcc33', '#8a5a00', '#f5b800', '#fff2a8'], label: 'Gold', ink: '#ffd23f' },
+/** The rim says how well you know the word: bronze is quiet, silver brighter, gold is the accent. */
+export const TIERS: Record<Tier, { label: string; ink: string }> = {
+  bronze: { label: 'Bronze', ink: 'rgba(255,255,255,0.3)' },
+  silver: { label: 'Silver', ink: 'rgba(255,255,255,0.74)' },
+  gold: { label: 'Gold', ink: '#f2b33d' },
 };
-const LOCKED_RIM = ['#4a505c', '#2a2e36', '#121418', '#2a2e36', '#4a505c'];
 
 const s = (k: number) => `translate(50 50) scale(${k}) translate(-50 -50)`;
 
+/**
+ * One badge: its shape as a flat plate, the hanzi on it, the ability's motif faint behind. No enamel,
+ * no gloss, no glow: the only colour is the rim of a gold one. `glow`, `shine` and `charm` are accepted
+ * for older call sites and ignored.
+ */
 export const Medal: React.FC<{
   id: string;
   hanzi: string;
   size: number;
   tier?: Tier;
   locked?: boolean;
-  /** Neon glow strength in px (0 = none). */
   glow?: number;
-  /** Play the shine sweep once. */
   shine?: boolean;
-  /** Show the ability motif on a small charm at the lower right (for larger sizes). */
   charm?: boolean;
   className?: string;
   style?: React.CSSProperties;
-}> = ({ id, hanzi, size, tier = 'bronze', locked, glow = 0, shine, charm, className, style }) => {
+}> = ({ id, hanzi, size, tier = 'bronze', locked, className, style }) => {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const art = artFor(id);
   const d = SHAPES[art.shape];
-  const rim = locked ? LOCKED_RIM : TIERS[tier].stops;
   const n = hanzi.length;
-  const text = locked ? '?' : hanzi;
-  const fs = locked ? 46 : n === 1 ? 50 : n === 2 ? 34 : 25;
-  const inner = art.shape === 'ticket' ? 0.85 : 0.8;
-  const filter = [
-    'drop-shadow(0 1.5px 0 rgba(0,0,0,0.75))',
-    !locked && glow > 0 ? `drop-shadow(0 0 ${glow}px ${art.a}aa)` : '',
-  ].join(' ');
-
+  const fs = n === 1 ? 46 : n === 2 ? 32 : 23;
   return (
-    <svg
-      viewBox="-3 -3 106 106"
-      width={size}
-      height={size}
-      className={className}
-      style={{ display: 'block', overflow: 'visible', filter, ...style }}
-      aria-hidden
-    >
+    <svg viewBox="-3 -3 106 106" width={size} height={size} className={className} style={{ display: 'block', ...style }} aria-hidden>
       <defs>
-        <linearGradient id={`r${uid}`} x1="0" y1="0" x2="1" y2="1">
-          {rim.map((c, i) => (
-            <stop key={i} offset={i / (rim.length - 1)} stopColor={c} />
-          ))}
-        </linearGradient>
-        <radialGradient id={`f${uid}`} cx="50%" cy="32%" r="78%">
-          <stop offset="0" stopColor={locked ? '#262a32' : art.a} />
-          <stop offset="0.62" stopColor={locked ? '#16181d' : mix(art.a, art.b)} />
-          <stop offset="1" stopColor={locked ? '#0b0c0f' : art.b} />
-        </radialGradient>
-        <linearGradient id={`g${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity={locked ? 0.1 : 0.55} />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id={`t${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.55" stopColor="#fffaf0" />
-          <stop offset="1" stopColor={locked ? '#8a909c' : '#ffe2b8'} />
-        </linearGradient>
-        <linearGradient id={`s${uid}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
         <clipPath id={`c${uid}`}>
-          <path d={d} transform={s(inner)} />
+          <path d={d} />
         </clipPath>
       </defs>
-
-      {/* black outline, metallic rim, bevel line */}
-      <path d={d} fill="#000" stroke="#000" strokeWidth="5" strokeLinejoin="round" />
-      <path d={d} fill={`url(#r${uid})`} />
-      <path d={d} fill="none" stroke="#fff" strokeOpacity={locked ? 0.12 : 0.5} strokeWidth="1.2" transform={s(0.965)} />
-      <path d={d} fill="#000" fillOpacity="0.55" transform={s(inner + 0.045)} />
-
-      {/* enamel face */}
-      <path d={d} fill={`url(#f${uid})`} transform={s(inner)} />
-      <g clipPath={`url(#c${uid})`}>
-        <g opacity={locked ? 0.9 : 0.72}>{art.icon(locked ? '#2c3038' : art.b, locked ? '#16181d' : art.a)}</g>
-        <ellipse cx="50" cy="14" rx="50" ry="30" fill={`url(#g${uid})`} />
-        {shine && !locked && <rect className="bpm-shine" x="-70" y="-20" width="34" height="140" fill={`url(#s${uid})`} transform="rotate(18 50 50)" />}
+      <path d={d} fill={locked ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'} />
+      <g clipPath={`url(#c${uid})`} opacity={locked ? 0.6 : 1} transform={s(0.8)}>
+        {art.icon('rgba(255,255,255,0.09)', 'transparent')}
       </g>
-
-      {/* hanzi */}
-      <text
-        x="50"
-        y={art.shape === 'shield' ? 48 : 50}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontFamily="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif"
-        fontWeight="900"
-        fontSize={fs}
-        letterSpacing={n > 1 && !locked ? -1.5 : 0}
-        fill={`url(#t${uid})`}
-        stroke={locked ? '#000' : '#140a14'}
-        strokeWidth={fs * 0.12}
-        strokeLinejoin="round"
-        paintOrder="stroke"
-        opacity={locked ? 0.75 : 1}
-      >
-        {text}
-      </text>
-
-      {/* ability charm */}
-      {charm && !locked && (
-        <g>
-          <circle cx="83" cy="83" r="21.5" fill="#000" />
-          <circle cx="83" cy="83" r="19.5" fill={`url(#r${uid})`} />
-          <circle cx="83" cy="83" r="16" fill={art.b} />
-          <g transform="translate(83 83) scale(0.29) translate(-50 -50)">{art.icon('#fff', art.b)}</g>
-          <ellipse cx="83" cy="75" rx="13" ry="7" fill="#fff" opacity="0.18" />
-        </g>
+      {!locked && <path d={d} fill="none" stroke={TIERS[tier].ink} strokeWidth="2.5" strokeLinejoin="round" transform={s(0.975)} />}
+      {!locked && (
+        <text
+          x="50"
+          y={art.shape === 'shield' ? 48 : 50}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily="'Noto Sans SC','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif"
+          fontWeight="700"
+          fontSize={fs}
+          fill="#fff"
+        >
+          {hanzi}
+        </text>
       )}
     </svg>
   );
 };
-
-/** Midpoint of two #rrggbb colours. */
-function mix(a: string, b: string) {
-  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
-  return '#' + [0, 1, 2].map((i) => Math.round((p(a, i) + p(b, i)) / 2).toString(16).padStart(2, '0')).join('');
-}
 
 /** Short ascending arcade chime. */
 let ctx: AudioContext | null = null;

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GTA_FONT, GtaKey, KEY_YELLOW } from './GtaTopLeftMenu';
+import { X } from 'lucide-react';
 
 /*
  * Controls overlay: "?" toggles a compact key list (Esc closes it). The game keeps running underneath.
@@ -15,9 +15,9 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
     rows: [
       [['W', 'A', 'S', 'D'], 'Walk'],
       [['Shift'], 'Run'],
-      [['F'], 'Get in / take a vehicle'],
-      [['E'], 'Talk, order, interact'],
-      [['H'], 'Shake hands / ask the way'],
+      [['F'], 'Get in a vehicle'],
+      [['E'], 'Talk, order'],
+      [['H'], 'Shake hands'],
       [['C'], 'Sit down'],
       [['X'], 'Shove'],
       [['Drag'], 'Look around'],
@@ -28,14 +28,14 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
     title: 'Driving',
     cn: '开车',
     rows: [
-      [['W', 'S'], 'Accelerate / brake, reverse'],
+      [['W', 'S'], 'Go, brake'],
       [['A', 'D'], 'Steer'],
       [['Space'], 'Handbrake'],
-      [['C'], 'Hold to look behind'],
+      [['C'], 'Look behind'],
       [['H'], 'Horn'],
-      [['G'], 'Shout hello (when offered)'],
-      [[',', '.'], 'Radio station (or mouse wheel)'],
-      [['I'], 'Karaoke lyrics (when stopped)'],
+      [['G'], 'Shout hello'],
+      [[',', '.'], 'Radio station'],
+      [['I'], 'Karaoke lyrics'],
       [['F'], 'Get out'],
     ],
   },
@@ -44,11 +44,11 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
     title: 'Learning',
     cn: '学习',
     rows: [
-      [['Q'], 'Open the word card'],
-      [['T'], 'Hold on a card: say it'],
+      [['Q'], 'Word card'],
+      [['T'], 'Hold: say it'],
       [['L'], 'Listen again'],
       [['K'], 'Save for review'],
-      [['J'], 'Review your words'],
+      [['J'], 'Journal'],
       [['R', 'G'], 'Prompt actions'],
     ],
   },
@@ -57,13 +57,13 @@ const SECTIONS: { id: 'foot' | 'car' | 'learn' | 'game'; title: string; cn: stri
     title: 'Game',
     cn: '游戏',
     rows: [
-      [['V'], 'Change camera'],
-      [['Tab'], 'Phone and map'],
+      [['V'], 'Camera'],
+      [['Tab'], 'Phone'],
       [['B'], 'Badges'],
       [['P'], 'Photo mode'],
       [['N'], 'Day / night'],
-      [['M'], 'Mute street sounds'],
-      [['?'], 'Show / hide controls'],
+      [['M'], 'Mute'],
+      [['?'], 'Controls'],
     ],
   },
 ];
@@ -135,65 +135,44 @@ export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> 
     <>
       <style>{HIDE_CSS}</style>
       {hint && !open && !suppressed && (
-        <div
-          id="controls-hint"
-          className="fixed left-1/2 z-20 pointer-events-none select-none zb-ui zb-shadow"
-          style={{ bottom: 120, transform: 'translateX(-50%)', animation: 'ch-in 180ms ease-out both' }}
-        >
-          <style>{'@keyframes ch-in { from { opacity: 0; transform: translateY(-4px) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { #controls-hint { animation: none !important } }'}</style>
-          <div className="text-[13px] text-white/80 leading-relaxed">
-            Press <span className="zb-key">?</span> any time for the controls.
-          </div>
+        <div id="controls-hint" className="zb-ui zb-halo zb-in fixed left-1/2 z-20 pointer-events-none select-none" style={{ bottom: 120, translate: '-50% 0', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500 }}>
+          <span className="zb-key">?</span> controls
         </div>
       )}
       {open && (
-        <div
-          id="controls-help"
-          role="dialog"
-          aria-label="Controls"
-          className="fixed inset-0 z-[45] flex items-center justify-center pointer-events-none select-none"
-          style={{ animation: 'ch-fade 160ms ease-out both' }}
-        >
-          <style>{'@keyframes ch-fade { from { opacity: 0 } to { opacity: 1 } } @media (prefers-reduced-motion: reduce) { #controls-help { animation: none !important } }'}</style>
-          <div
-            className="pointer-events-auto text-white"
-            style={{ background: 'rgba(8,8,9,0.96)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)', borderRadius: 2, fontFamily: GTA_FONT, padding: '18px 22px 16px', zoom: 'var(--hudq, 1)' as unknown as number, maxWidth: 'calc(100vw - 32px)' }}
-          >
-            <div className="flex items-baseline justify-between gap-6 mb-3">
-              <div className="text-[13px] font-bold uppercase tracking-[0.12em] text-white/90">Controls</div>
-              <div className="text-[11.5px] text-white/55 flex items-center">
-                <GtaKey small>?</GtaKey>
-                <span className="ml-1.5">or</span>
-                <GtaKey small>Esc</GtaKey>
-                <span className="ml-1.5">to close</span>
-              </div>
+        <div id="controls-help" className="zb-scrim z-[45] pointer-events-none select-none" style={{ ['--panel-w' as string]: '600px' }}>
+          <div className="zb-panel pointer-events-auto" role="dialog" aria-label="Controls">
+            <div className="zb-bar">
+              <div className="zb-bar-title" style={{ paddingLeft: 14 }}>Controls</div>
+              <button type="button" className="zb-tool" aria-label="Close (?)" onClick={() => setOpen(false)}>
+                <X size={19} strokeWidth={1.75} />
+              </button>
             </div>
-            <div className="grid gap-x-8 gap-y-4" style={{ gridTemplateColumns: 'repeat(2, minmax(220px, auto))' }}>
-              {SECTIONS.map((s) => {
-                const now = (s.id === 'car' && driving) || (s.id === 'foot' && !driving);
-                return (
-                  <div key={s.id} style={{ opacity: s.id === 'car' || s.id === 'foot' ? (now ? 1 : 0.55) : 1 }}>
-                    <div className="flex items-baseline gap-2 mb-1.5 pb-1" style={{ borderBottom: `1px solid ${now ? KEY_YELLOW : 'rgba(255,255,255,0.18)'}` }}>
-                      <span className="text-[12px] font-bold uppercase tracking-[0.1em]" style={{ color: now ? KEY_YELLOW : 'rgba(255,255,255,0.8)' }}>
-                        {s.title}
-                      </span>
-                      <span className="font-cn text-[12px] text-white/55">{s.cn}</span>
-                    </div>
-                    {s.rows.map(([keys, what]) => (
-                      <div key={what} className="flex items-center gap-3 py-[3px] text-[12.5px] leading-tight">
-                        <span className="flex items-center gap-1 shrink-0" style={{ width: 92 }}>
-                          {keys.map((k) => (
-                            <GtaKey key={k} small>
-                              {k}
-                            </GtaKey>
-                          ))}
-                        </span>
-                        <span className="text-white/85">{what}</span>
+            <div className="zb-panel-body">
+              <div className="zb-keys">
+                {SECTIONS.map((s) => {
+                  const dim = (s.id === 'car' && !driving) || (s.id === 'foot' && driving);
+                  return (
+                    <div key={s.id} data-dim={dim ? '' : undefined}>
+                      <div className="zb-label" style={{ padding: '10px 6px 4px' }}>
+                        {s.title} <span className="zb-hz" lang="zh-Hans">{s.cn}</span>
                       </div>
-                    ))}
-                  </div>
-                );
-              })}
+                      {s.rows.map(([keys, what]) => (
+                        <div key={what} className="zb-keys-row">
+                          <span>
+                            {keys.map((k) => (
+                              <span key={k} className="zb-k zb-k-keep">
+                                {k}
+                              </span>
+                            ))}
+                          </span>
+                          <span>{what}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
