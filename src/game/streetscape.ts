@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
-import { buildFoodStreetFurniture } from './foodStreet';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
 import { buildLtaPaint, type LtaRoadData } from './ltaRoadPaint';
@@ -1860,7 +1859,10 @@ float zbPH;`
   };
 
   // ---- 9. Chinatown Food Street canopy over Smith Street (South Bridge Rd -> Trengganu St) ----
-  // Glass roof on white steel frames, held up by tall white columns with raking struts.
+  // Glass roof on white steel frames, held up by one row of tall white columns down the middle of the
+  // street, each branching into four raking struts under a beige inverted-pyramid soffit panel
+  // (Commons photos of 2026-02-17). The food street's timber deck, hazard strips, picnic tables and
+  // fans have gone since it closed in October 2021: the street is open paving under the canopy.
   {
     const smith = pedRoads.find((r) => r.n === 'Smith Street' && r.p.some(([x, z]) => Math.hypot(x + 47, z - 98) < 4));
     if (smith) {
@@ -1895,6 +1897,7 @@ float zbPH;`
       };
       let acc = 0;
       let col = 0;
+      const soffits: THREE.BufferGeometry[] = [];
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, z0] = pts[i];
         const [x1, z1] = pts[i + 1];
@@ -1920,8 +1923,8 @@ float zbPH;`
         acc += L;
         if (acc >= 15 || i === 0) {
           acc = 0;
-          const sd = col++ % 2 ? 1 : -1;
-          const cx = x0 + nx * 3.4 * sd, cz = z0 + nz * 3.4 * sd;
+          col++;
+          const cx = x0, cz = z0;
           const cg = new THREE.BoxGeometry(1.0, 8.6, 1.0);
           cg.translate(cx, PAVE_Y + 4.3, cz);
           frame.push(cg);
@@ -1935,43 +1938,27 @@ float zbPH;`
             const ey = b === 0 ? yR - 0.1 : yE + 0.1;
             bar(top[0], top[1], top[2], ex, ey, ez, 0.16);
           }
+          // inverted-pyramid soffit panel over the column head
+          {
+            const ax = -tz, az = tx; // along the street
+            const c = (a: number, b: number): number[] => [x0 + ax * a + nx * b, (b === 0 ? yR : yE) - 0.15 - (b === 0 ? 0 : 0), z0 + az * a + nz * b];
+            const corners = [c(-2.6, -hw * 0.85), c(2.6, -hw * 0.85), c(2.6, hw * 0.85), c(-2.6, hw * 0.85)];
+            for (const k of corners) k[1] = yE - 0.05;
+            const apex = [top[0], top[1] + 0.2, top[2]];
+            const v: number[] = [];
+            const uvs: number[] = [];
+            const cuv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+            for (let q = 0; q < 4; q++) {
+              v.push(...apex, ...corners[q], ...corners[(q + 1) % 4]);
+              uvs.push(0.5, 0.5, ...cuv[q], ...cuv[(q + 1) % 4]);
+            }
+            const pg = new THREE.BufferGeometry();
+            pg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+            pg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            pg.computeVertexNormals();
+            soffits.push(pg);
+          }
         }
-      }
-      // dark-grey composite decking laid over the covered stretch
-      {
-        const dc = canvas(128, 256);
-        dc.ctx.fillStyle = '#2b2c2e';
-        dc.ctx.fillRect(0, 0, 128, 256);
-        for (let i = 0; i < 8; i++) {
-          const v = 52 + Math.round(hash(i * 7.3) * 14);
-          dc.ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
-          dc.ctx.fillRect(i * 16 + 1, 0, 14, 256);
-        }
-        const dt = repTex(dc.c);
-        const vs: number[] = [];
-        const uvs: number[] = [];
-        const dw = 3.6;
-        let run = 0;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [x0, z0] = pts[i];
-          const [x1, z1] = pts[i + 1];
-          const L = Math.hypot(x1 - x0, z1 - z0);
-          const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
-          const y = PAVE_Y + 0.012;
-          const a0 = [x0 - nx * dw, y, z0 - nz * dw], b0 = [x0 + nx * dw, y, z0 + nz * dw];
-          const a1 = [x1 - nx * dw, y, z1 - nz * dw], b1 = [x1 + nx * dw, y, z1 + nz * dw];
-          vs.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1);
-          const u0 = run / 2, u1 = (run + L) / 2;
-          uvs.push(0, u0, (dw * 2) / 2, u0, (dw * 2) / 2, u1, 0, u0, (dw * 2) / 2, u1, 0, u1);
-          run += L;
-        }
-        const dg = new THREE.BufferGeometry();
-        dg.setAttribute('position', new THREE.Float32BufferAttribute(vs, 3));
-        dg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        dg.computeVertexNormals();
-        const dm = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: dt, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-        dm.receiveShadow = true;
-        scene.add(dm);
       }
       const fm = new THREE.Mesh(mergeGeometries(frame, false), new THREE.MeshStandardMaterial({ color: '#f1f2f0', roughness: 0.5, metalness: 0.2 }));
       fm.castShadow = true;
@@ -1981,7 +1968,12 @@ float zbPH;`
         new THREE.MeshStandardMaterial({ color: '#dceef2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
       );
       scene.add(gm);
-      buildFoodStreetFurniture(scene, pts, PAVE_Y + 0.012, 3.6, yR); // tables, fans, edge strips (foodStreet.ts)
+      if (soffits.length) {
+        const sm = new THREE.Mesh(mergeGeometries(soffits, false), new THREE.MeshStandardMaterial({ map: soffitTexture(), roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }));
+        sm.castShadow = true;
+        scene.add(sm);
+      }
+      void col;
     }
   }
 
@@ -2014,4 +2006,54 @@ export function worldUvBox(w: number, h: number, d: number, repeat = 2.4) {
       uv.setXY(i, (uv.getX(i) * dims[f][0]) / repeat, (uv.getY(i) * dims[f][1]) / repeat);
     }
   return g;
+}
+
+/** Smith St canopy soffit (2026-02-17 photos): taupe powder-coated metal panels in concentric square
+ *  courses round the column head, with joints, fixings and rain staining towards the edges. */
+function soffitTexture(): THREE.Texture {
+  const W = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = W;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#8f7f6d';
+  g.fillRect(0, 0, W, W);
+  let seed = 7;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 7; k++) {
+    const m = (k * W) / 14;
+    const sh = 0.94 + r() * 0.12;
+    g.fillStyle = `rgb(${Math.round(143 * sh)},${Math.round(127 * sh)},${Math.round(109 * sh)})`;
+    g.fillRect(m, m, W - 2 * m, W - 2 * m);
+    g.strokeStyle = 'rgba(40,32,26,0.55)';
+    g.lineWidth = 2;
+    g.strokeRect(m, m, W - 2 * m, W - 2 * m);
+    g.fillStyle = 'rgba(60,50,40,0.5)';
+    for (let t = m + 18; t < W - m; t += 36) {
+      g.fillRect(t, m + 4, 2, 2);
+      g.fillRect(t, W - m - 6, 2, 2);
+      g.fillRect(m + 4, t, 2, 2);
+      g.fillRect(W - m - 6, t, 2, 2);
+    }
+  }
+  // diagonal hip seams to the corners
+  g.strokeStyle = 'rgba(40,32,26,0.6)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(W, W); g.moveTo(W, 0); g.lineTo(0, W);
+  g.stroke();
+  // rain staining and dust near the outer edge
+  const gr = g.createRadialGradient(W / 2, W / 2, W * 0.2, W / 2, W / 2, W * 0.72);
+  gr.addColorStop(0, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, 'rgba(45,38,30,0.35)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, W, W);
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '40,34,28' : '200,190,175'},${0.04 + r() * 0.06})`;
+    const x = r() * W, y = r() * W;
+    g.fillRect(x, y, 2 + r() * 20, 1 + r() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }
