@@ -1876,9 +1876,15 @@ float zbPH;`
             for (const k of corners) k[1] = yE - 0.05;
             const apex = [top[0], top[1] + 0.2, top[2]];
             const v: number[] = [];
-            for (let q = 0; q < 4; q++) v.push(...apex, ...corners[q], ...corners[(q + 1) % 4]);
+            const uvs: number[] = [];
+            const cuv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+            for (let q = 0; q < 4; q++) {
+              v.push(...apex, ...corners[q], ...corners[(q + 1) % 4]);
+              uvs.push(0.5, 0.5, ...cuv[q], ...cuv[(q + 1) % 4]);
+            }
             const pg = new THREE.BufferGeometry();
             pg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+            pg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
             pg.computeVertexNormals();
             soffits.push(pg);
           }
@@ -1893,7 +1899,7 @@ float zbPH;`
       );
       scene.add(gm);
       if (soffits.length) {
-        const sm = new THREE.Mesh(mergeGeometries(soffits, false), new THREE.MeshStandardMaterial({ color: '#c9b79a', roughness: 0.7, side: THREE.DoubleSide }));
+        const sm = new THREE.Mesh(mergeGeometries(soffits, false), new THREE.MeshStandardMaterial({ map: soffitTexture(), roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }));
         sm.castShadow = true;
         scene.add(sm);
       }
@@ -1930,4 +1936,54 @@ export function worldUvBox(w: number, h: number, d: number, repeat = 2.4) {
       uv.setXY(i, (uv.getX(i) * dims[f][0]) / repeat, (uv.getY(i) * dims[f][1]) / repeat);
     }
   return g;
+}
+
+/** Smith St canopy soffit (2026-02-17 photos): taupe powder-coated metal panels in concentric square
+ *  courses round the column head, with joints, fixings and rain staining towards the edges. */
+function soffitTexture(): THREE.Texture {
+  const W = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = W;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#8f7f6d';
+  g.fillRect(0, 0, W, W);
+  let seed = 7;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 7; k++) {
+    const m = (k * W) / 14;
+    const sh = 0.94 + r() * 0.12;
+    g.fillStyle = `rgb(${Math.round(143 * sh)},${Math.round(127 * sh)},${Math.round(109 * sh)})`;
+    g.fillRect(m, m, W - 2 * m, W - 2 * m);
+    g.strokeStyle = 'rgba(40,32,26,0.55)';
+    g.lineWidth = 2;
+    g.strokeRect(m, m, W - 2 * m, W - 2 * m);
+    g.fillStyle = 'rgba(60,50,40,0.5)';
+    for (let t = m + 18; t < W - m; t += 36) {
+      g.fillRect(t, m + 4, 2, 2);
+      g.fillRect(t, W - m - 6, 2, 2);
+      g.fillRect(m + 4, t, 2, 2);
+      g.fillRect(W - m - 6, t, 2, 2);
+    }
+  }
+  // diagonal hip seams to the corners
+  g.strokeStyle = 'rgba(40,32,26,0.6)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(W, W); g.moveTo(W, 0); g.lineTo(0, W);
+  g.stroke();
+  // rain staining and dust near the outer edge
+  const gr = g.createRadialGradient(W / 2, W / 2, W * 0.2, W / 2, W / 2, W * 0.72);
+  gr.addColorStop(0, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, 'rgba(45,38,30,0.35)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, W, W);
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '40,34,28' : '200,190,175'},${0.04 + r() * 0.06})`;
+    const x = r() * W, y = r() * W;
+    g.fillRect(x, y, 2 + r() * 20, 1 + r() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }

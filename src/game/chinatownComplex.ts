@@ -669,11 +669,12 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
   }
 
   // 2. yellow band under the canopy (a fascia brought forward to the column line), side walls of the wings
-  const yellow = paint(C.band, 0.8);
+  const yellow = paint(C.band, 0.8, 1.8);
   {
     const q = new Quads();
-    F.face(q, 0, L, L2TOP, BAND1, FRONT);
-    F.box(q, 0, L, BAND1 - 0.08, BAND1, SKIN, FRONT); // its top, closing back to the panels
+    // (starts at the blue frame's edge: behind the frame's openings the photos show glazing, not yellow)
+    F.face(q, FR1, L, L2TOP, BAND1, FRONT);
+    F.box(q, FR1, L, BAND1 - 0.08, BAND1, SKIN, FRONT); // its top, closing back to the panels
     // north wing (t 0-3): yellow wall down to the ground beside the frame
     F.face(q, 0, FR0, STEP, L2TOP, FRONT - 0.6);
     F.box(q, 0, FR0, 0, STEP, SKIN, FRONT - 0.6);
@@ -708,7 +709,7 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
     g.add(bal.mesh(std({ map: lattice(), transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }), 'ccx-balustrade'));
     const cols = new Quads();
     for (const t of COLS) F.box(cols, t - 0.55, t + 0.55, STEP, L2TOP, FRONT - 1.1, FRONT + 0.02, 1);
-    const colMat = paint(C.terracotta, 0.75);
+    const colMat = paint(C.terracotta, 0.75, 1.7);
     g.add(cols.mesh(colMat, 'ccx-columns'));
     // lantern lamps on the columns (fixtures only)
     const lampG: THREE.BufferGeometry[] = [], lampTop: THREE.BufferGeometry[] = [];
@@ -756,7 +757,8 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
       }
       prev = pts;
     }
-    // south-end curl: the sheet's tip sweeps up like a roof ridge end
+    // south-end curl: the top chord's tip sweeps up like a roof ridge end
+    const curlSteel: THREE.BufferGeometry[] = [];
     {
       const m = 8;
       let pa: THREE.Vector3[] | null = null;
@@ -766,7 +768,8 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
         const lift = k * k * 1.7;
         const w = 1 - k * 0.85;
         const pts = [V3(t, 10.55 + lift * 0.4, OUT - (OUT - SKIN) * w), V3(t, yTop(CAN1) + 0.12 + lift, OUT + k * 0.3)];
-        if (pa) roof.quad([pa[0].x, pa[0].y, pa[0].z], [pa[1].x, pa[1].y, pa[1].z], [pts[1].x, pts[1].y, pts[1].z], [pts[0].x, pts[0].y, pts[0].z], [0, 1, 0]);
+        // the curl is open steel (the photos show the truss sweeping up, not a sheet)
+        if (pa) tube(curlSteel, pa[1], pts[1], 0.12);
         pa = pts;
       }
     }
@@ -811,7 +814,7 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
     }
     g.add(sheet2.mesh(std({ color: '#eeeeea', roughness: 0.5, side: THREE.DoubleSide }), 'ccx-canopy-north'));
     const steelMat = std({ color: '#efefec', roughness: 0.45, metalness: 0.2 });
-    const sm = new THREE.Mesh(merge(steel), steelMat);
+    const sm = new THREE.Mesh(merge([...steel, ...curlSteel]), steelMat);
     sm.name = 'ccx-truss';
     g.add(sm);
     // pink mast at the foot of the steps, cables to the canopy's south half
@@ -823,8 +826,24 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
     mastTip.translate(head.x, 13.75, head.z);
     const cables: THREE.BufferGeometry[] = [];
     for (const t of [21.0, 22.6, 24.2, 25.4]) tube(cables, V3(mastT, 13.1, mastO), top(t), 0.018, 4);
-    const mastMat = std({ color: C.mast, roughness: 0.45, metalness: 0.15 });
-    g.add(new THREE.Mesh(merge([mastG.toNonIndexed(), mastTip.toNonIndexed()]), mastMat));
+    // base: a square plate on a low plinth with four bolts, a welded flange, gusset plates; a collar
+    // and cable lugs at the head
+    const fix: THREE.BufferGeometry[] = [];
+    const add = (geo: THREE.BufferGeometry, y: number, x = 0, z = 0) => { geo.translate(base.x + x, y, base.z + z); fix.push(geo.toNonIndexed()); };
+    add(new THREE.BoxGeometry(0.8, 0.12, 0.8), 0.06);
+    add(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 16), 0.145);
+    for (const [bx, bz] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) add(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 6), 0.165, bx, bz);
+    for (let k = 0; k < 4; k++) {
+      const gus = new THREE.BoxGeometry(0.02, 0.4, 0.22);
+      gus.translate(0, 0, 0.27);
+      gus.rotateY((k * Math.PI) / 2);
+      add(gus, 0.37);
+    }
+    add(new THREE.CylinderGeometry(0.19, 0.19, 0.25, 14), 12.95);
+    add(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14), 9.0);
+    const mastMat = plasterize(std({ color: C.mast, roughness: 0.5, metalness: 0.15 }), { detail: 0.6, streaks: 1.2, base: 0.4, scale: 1.5 });
+    g.add(new THREE.Mesh(merge([mastG.toNonIndexed(), mastTip.toNonIndexed(), ...fix.slice(6)]), mastMat));
+    g.add(new THREE.Mesh(merge(fix.slice(0, 6)), std({ color: '#6f7173', roughness: 0.55, metalness: 0.6 })));
     g.add(new THREE.Mesh(merge(cables), std({ color: '#d9d9d6', roughness: 0.4, metalness: 0.6 })));
     collide([[base.x - 0.3, base.z - 0.3], [base.x + 0.3, base.z - 0.3], [base.x + 0.3, base.z + 0.3], [base.x - 0.3, base.z + 0.3]]);
   }
@@ -860,6 +879,11 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
     const wp = new Quads();
     F.face(wp, PIL1, FR1, 3.6, 5.2, FRONT - 1.05);
     g.add(wp.mesh(paint(C.slab), 'ccx-frame-panels'));
+    // dark glazing and the stair void behind the grid's upper openings (2023 photos), so the band
+    // behind no longer shows through as flat yellow blocks
+    const gz = new Quads();
+    F.face(gz, PIL1, FR1, 5.2, head0, FRONT - 1.08);
+    g.add(gz.mesh(std({ color: '#2a3134', roughness: 0.15, metalness: 0.3 }), 'ccx-frame-glazing'));
     // screen with the moon gate, at ground level
     const scrW = FR1 - PIL1 - m, scrH = 3.15;
     const gateR = 1.35, gateC = scrW * 0.5;

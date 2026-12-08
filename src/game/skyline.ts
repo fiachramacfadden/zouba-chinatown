@@ -62,20 +62,21 @@ function rnd(s: number) {
 /** One lit window on an emissive canvas: a dim fill, a brighter lamp pool, often a drawn curtain on one
  *  side and sometimes blinds, so lit flats differ in size, warmth and brightness. */
 function litWin(eg: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, warm = 0.65) {
-  const k = 0.3 + r() * 0.7;
+  const k = 0.75 + r() * 0.6;
   const [R, G, B] = r() < warm ? [255, 200 + r() * 25, 140 + r() * 30] : [220 + r() * 20, 232, 255];
-  const col = (m: number) => `rgb(${Math.round(R * k * m)},${Math.round(G * k * m)},${Math.round(B * k * m)})`;
-  eg.fillStyle = col(0.45);
+  const c8 = (v: number) => Math.min(255, Math.round(v));
+  const col = (m: number) => `rgb(${c8(R * k * m)},${c8(G * k * m)},${c8(B * k * m)})`;
+  eg.fillStyle = col(0.6);
   eg.fillRect(x, y, w, h);
   const cx = x + w * (0.25 + r() * 0.5), cy = y + h * (0.2 + r() * 0.3);
   const gr = eg.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.7);
   gr.addColorStop(0, col(1));
-  gr.addColorStop(1, col(0.4));
+  gr.addColorStop(1, col(0.55));
   eg.fillStyle = gr;
   eg.fillRect(x, y, w, h);
   if (r() < 0.55) {
     const cw = w * (0.25 + r() * 0.5);
-    eg.fillStyle = col(0.22);
+    eg.fillStyle = col(0.3);
     eg.fillRect(r() < 0.5 ? x : x + w - cw, y, cw, h);
   }
   if (r() < 0.2) {
@@ -209,10 +210,15 @@ function pinnacleTexture(): FacadeSet {
       const x0 = b * 2.6 * pxm, y0 = s * pxs;
       const k = r();
       // recessed glazing behind, pale grey-blue
-      g.fillStyle = '#7f8e99';
-      g.fillRect(x0 + pxm * 0.15, y0 + pxs * 0.14, pxm * 2.3, pxs * 0.64);
-      g.fillStyle = '#5b6973';
-      g.fillRect(x0 + pxm * 0.15, y0 + pxs * 0.46, pxm * 2.3, pxs * 0.32);
+      // (2024-01-22 photo: white precast dominates; glazing is about half the storey, with the
+      // modules' white frames and fins reading between)
+      g.fillStyle = '#8b99a3';
+      g.fillRect(x0 + pxm * 0.25, y0 + pxs * 0.2, pxm * 2.1, pxs * 0.5);
+      g.fillStyle = '#66747e';
+      g.fillRect(x0 + pxm * 0.25, y0 + pxs * 0.48, pxm * 2.1, pxs * 0.22);
+      // soft shadow on one side of each module (depth between plug-in units)
+      g.fillStyle = 'rgba(0,0,0,0.10)';
+      g.fillRect(x0 + pxm * 2.45, y0, pxm * 0.15, pxs);
       if (k < 0.3) {
         // projecting bay window: white frame, shadow below
         g.fillStyle = '#eeeeea';
@@ -257,7 +263,7 @@ function officeTexture(): FacadeSet {
   const r = rng(55);
   const pxm = W / 18, pxs = H / 8;
   // offices after hours: whole floors stay lit or dark
-  const floorLit = Array.from({ length: 8 }, () => r() < 0.4);
+  const floorLit = [true, false, true, true, false, false, true, false];
   for (let s = 0; s < 8; s++)
     for (let b = 0; b < 12; b++) {
       const x0 = b * 1.5 * pxm, y0 = s * pxs;
@@ -271,8 +277,8 @@ function officeTexture(): FacadeSet {
       if (floorLit[s] && r() < 0.8) {
         // office floor: ceiling strip lights over a dimmer room, desks and partitions breaking it up
         const ox = x0 / 4, oy = (y0 + pxs * 0.05) / 4, ow = (1.5 * pxm) / 4, oh = (pxs * 0.7) / 4;
-        const k = 0.35 + r() * 0.4;
-        eg.fillStyle = `rgb(${Math.round(150 * k)},${Math.round(165 * k)},${Math.round(180 * k)})`;
+        const k = 0.8 + r() * 0.4;
+        eg.fillStyle = `rgb(${Math.round(170 * k)},${Math.round(185 * k)},${Math.round(200 * k)})`;
         eg.fillRect(ox, oy, ow, oh);
         eg.fillStyle = `rgb(${Math.round(235 * k + 20)},${Math.round(240 * k + 20)},${Math.round(250 * k + 20)})`;
         eg.fillRect(ox, oy, ow, Math.max(0.8, oh * 0.14));
@@ -305,10 +311,24 @@ function genericTexture(kind: 'block' | 'low'): FacadeSet {
       if (kind === 'block') {
         g.fillStyle = '#d0c9bc';
         g.fillRect(x0, y0 + sh * 0.82, bw, sh * 0.06);
-        g.fillStyle = '#44505a';
-        g.fillRect(x0 + bw * 0.12, y0 + sh * 0.28, bw * 0.76, sh * 0.44);
-        g.fillStyle = '#c8ccca';
-        g.fillRect(x0 + bw * 0.12, y0 + sh * 0.27, bw * 0.76, sh * 0.02);
+        // framed windows: sky-tinted glass, mullions, a sill shadow; curtains or blinds in some
+        const wx = x0 + bw * 0.12, wy = y0 + sh * 0.28, ww = bw * 0.76, wh = sh * 0.44;
+        const gg = g.createLinearGradient(0, wy, 0, wy + wh);
+        gg.addColorStop(0, '#8d9ea8');
+        gg.addColorStop(1, '#4f5d66');
+        g.fillStyle = gg;
+        g.fillRect(wx, wy, ww, wh);
+        if (r() < 0.45) {
+          g.fillStyle = ['#d8d0c0', '#c2c9cc', '#b9a58e', '#e6e1d6'][Math.floor(r() * 4)];
+          g.fillRect(r() < 0.5 ? wx : wx + ww * 0.5, wy + 2, ww * 0.5, wh - 4);
+        }
+        g.fillStyle = '#e9e9e4';
+        for (const f of [0, 0.33, 0.66]) g.fillRect(wx + ww * f, wy, 3, wh);
+        g.fillRect(wx + ww - 3, wy, 3, wh);
+        g.fillRect(wx, wy, ww, 3);
+        g.fillRect(wx, wy + wh * 0.35, ww, 2);
+        g.fillStyle = 'rgba(0,0,0,0.22)';
+        g.fillRect(wx - 2, wy + wh, ww + 4, 4);
         if (r() < 0.3) litWin(eg, (x0 + bw * 0.12) / 4, (y0 + sh * 0.28) / 4, (bw * 0.76) / 4, (sh * 0.44) / 4, r);
       } else {
         g.fillStyle = '#c7bca8';
@@ -615,7 +635,7 @@ export function buildSkyline(scene: THREE.Scene, list: SkylineInput[]): THREE.Gr
     const n = FACADE_NIGHT.value;
     if (n === last) return;
     last = n;
-    for (const m of nightMats) m.emissiveIntensity = 1.15 * n;
+    for (const m of nightMats) m.emissiveIntensity = 1.3 * n;
   };
   for (const grp of [group, always]) for (const c of grp.children) (c as THREE.Mesh).onBeforeRender = upd;
   void first;

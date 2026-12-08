@@ -182,7 +182,7 @@ function updOfficeNight() {
   const n = FACADE_NIGHT.value;
   if (n === officeNightLast) return;
   officeNightLast = n;
-  for (const m of officeNightMats) m.emissiveIntensity = 1.0 * n;
+  for (const m of officeNightMats) m.emissiveIntensity = 0.65 * n;
 }
 function officeNightTex(): THREE.Texture {
   const B = 8, S = 8, bw = 32, sh = 36;
