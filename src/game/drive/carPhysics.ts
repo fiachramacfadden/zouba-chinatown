@@ -113,6 +113,8 @@ export class CarPhysics {
   readonly s: CarState;
   private tops: number[];
   private samples: [number, number][] = [];
+  /** The whole footprint on a ~0.4 m grid: finds a thin solid sitting inside the body between the outline samples. */
+  private inner: [number, number][] = [];
   private inertia: number;
   private wheelbase: number;
   /** Progression perk: scales top speed and pull (1 = stock). */
@@ -142,6 +144,8 @@ export class CarPhysics {
     }
     // Rounded nose / tail corners help the car glance off rather than snag.
     this.samples.push([hw * 0.6, hl + 0.08], [-hw * 0.6, hl + 0.08], [hw * 0.6, -hl - 0.05], [-hw * 0.6, -hl - 0.05]);
+    const gl = Math.max(2, Math.ceil((hl * 2) / 0.4)), gw = Math.max(2, Math.ceil((hw * 2) / 0.4));
+    for (let i = 0; i <= gl; i++) for (let j = 0; j <= gw; j++) this.inner.push([-hw + (2 * hw * j) / gw, -hl + (2 * hl * i) / gl]);
   }
 
   /** Put the car somewhere new (teleport, re-entry) with no motion. */
@@ -398,7 +402,17 @@ export class CarPhysics {
     const px = s.x, pz = s.z, ph = s.h;
     let nx = px + nvx * h, nz = pz + nvz * h, nh = ph + w * h;
     s.vx = nvx; s.vz = nvz; s.w = w;
-    const hit = this.firstHit(nx, nz, nh, host);
+    let hit = this.firstHit(nx, nz, nh, host);
+    if (hit) {
+      // Already straddling something thin (a column inside the body after a teleport or a shove): the
+      // move is allowed as long as it does not bury the body deeper, so the car can always drive out.
+      const bur = this.innerOverlap(px, pz, ph, host);
+      if (bur && (nx - px) * (px - this._bx) + (nz - pz) * (pz - this._bz) >= 0) {
+        s.x = nx; s.z = nz; s.h = nh;
+        s.vx = nvx; s.vz = nvz; s.w = w;
+        hit = null;
+      }
+    }
     if (hit) {
       this.collide(hit, h, host);
       // Back to the last free pose, then try to keep the part of the move along the wall (slide).
@@ -470,6 +484,20 @@ export class CarPhysics {
     return false;
   }
 
+  private _bx = 0;
+  private _bz = 0;
+  /** How many points of the whole footprint are inside something at a pose (0 = free); their centre in _bx, _bz. */
+  private innerOverlap(x: number, z: number, hd: number, host: PhysHost) {
+    const c = Math.cos(hd), sn = Math.sin(hd);
+    let n = 0, sx = 0, sz = 0;
+    for (const [lx, lz] of this.inner) {
+      const wx = x + lx * c + lz * sn, wz = z - lx * sn + lz * c;
+      if (host.solidAt(wx, wz)) { n++; sx += wx; sz += wz; }
+    }
+    if (n) { this._bx = sx / n; this._bz = sz / n; }
+    return n;
+  }
+
   /** How many body samples are inside something at a pose (0 = free). */
   private overlap(x: number, z: number, hd: number, host: PhysHost) {
     const c = Math.cos(hd), sn = Math.sin(hd);
@@ -485,6 +513,20 @@ export class CarPhysics {
    */
   private depenetrate(dt: number, host: PhysHost) {
     const s = this.s;
+    // Something thin inside the body: ease straight away from it (the nearest pose whose outline is clear
+    // can lie the other side of it, and the car then rocks on the spot for good).
+    if (this.innerOverlap(s.x, s.z, s.h, host)) {
+      let ax = s.x - this._bx, az = s.z - this._bz;
+      const al = Math.hypot(ax, az);
+      if (al > 0.05) {
+        ax /= al; az /= al;
+        s.x += ax * DEPEN_RATE * dt;
+        s.z += az * DEPEN_RATE * dt;
+        const vin = s.vx * ax + s.vz * az;
+        if (vin < 0) { s.vx -= ax * vin; s.vz -= az * vin; }
+        return;
+      }
+    }
     const rings = [0.06, 0.12, 0.2, 0.3, 0.45, 0.6, 0.8, 1.05, 1.35, 1.7, 2.1, 2.6];
     let bx = 0, bz = 0, bh = s.h, found = false;
     for (const r of rings) {
@@ -542,9 +584,16 @@ export class CarPhysics {
       if (!host.solidAt(hx + dx * 0.7, hz + dz * 0.7)) { nx += dx; nz += dz; }
     }
     let nl = Math.hypot(nx, nz);
+    // The contact is on the body outline, so the way back to the car centre always leads out of the
+    // obstacle. Against a column thinner than the probe ring, the free directions all but cancel and can
+    // point back into it (it then held a car pressed against it for good, the engine pushing the
+    // wrong way): steer such a normal toward the centre.
+    const cx = x - hx, cz = z - hz, cl = Math.hypot(cx, cz) || 1;
     if (nl < 1e-3) {
-      // Buried: push from the contact toward the car centre.
-      nx = x - hx; nz = z - hz;
+      nx = cx; nz = cz; nl = cl; // buried: push toward the car centre
+    } else if ((nx * cx + nz * cz) / (nl * cl) < 0.2) {
+      nx = nx / nl + (2 * cx) / cl;
+      nz = nz / nl + (2 * cz) / cl;
       nl = Math.hypot(nx, nz) || 1;
     }
     return { px: hx, pz: hz, nx: nx / nl, nz: nz / nl, kind };
