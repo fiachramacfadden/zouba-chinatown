@@ -829,6 +829,10 @@ body:has(#order-card) .zb-hint,
 body:has(.cc-card) .zb-hint {
   visibility: hidden;
 }
+/* a dock is up: the objective line and action prompts wait behind it */
+body:has(.zb-dock) :is(#hud-objective, #context-bubble, #vehicle-prompt, #boot-hint) {
+  visibility: hidden;
+}
 /* on a narrow screen the dock needs the whole bottom edge: the map, street name and phone button step aside */
 @media (max-width: 700px) {
   body:has(.zb-dock) :is(#hud-map, #hud-corner, #hud-objective) {

@@ -214,7 +214,7 @@ const Banner: React.FC = () => {
   return (
     <div id="hud-banner" className="fixed inset-x-0 top-[24%] z-40 pointer-events-none select-none flex justify-center" style={{ fontFamily: T.ui, textShadow: T.textShadow }}>
       <div key={b.k} className="vh-anim flex flex-col items-center text-center" style={{ animation: `vh-banner ${BANNER_MS}ms ease-out both` }}>
-        <div className="font-cn text-white" style={{ fontSize: 40, fontWeight: 700, letterSpacing: '0.02em' }}>{b.e.text}</div>
+        <div className="zb-hz" style={{ fontSize: 34, fontWeight: 700, color: '#fff' }}>{/^[A-Z !?.']+$/.test(b.e.text) ? b.e.text.charAt(0) + b.e.text.slice(1).toLowerCase() : b.e.text}</div>
         {score && <div style={{ font: `700 22px ${T.ui}`, color: tone === 'fail' ? T.g1 : T.acc, marginTop: 4 }}>{score}%</div>}
         {rest && <div className="font-cn" style={{ fontSize: 16, fontWeight: 500, color: T.g1, marginTop: 6, maxWidth: '60vw' }}>{rest}</div>}
       </div>

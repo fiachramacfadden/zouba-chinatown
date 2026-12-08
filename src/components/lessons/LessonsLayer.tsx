@@ -88,7 +88,11 @@ const Lines: React.FC<{ lines: Line[]; mode: SubMode; size?: number; max?: numbe
 );
 
 const Dots: React.FC<{ i: number; n: number }> = ({ i, n }) =>
-  n > 1 ? (
+  n > 8 ? (
+    <div className="zb-en zb-num zb-halo" style={{ fontSize: 12 }}>
+      {i + 1}/{n}
+    </div>
+  ) : n > 1 ? (
     <div className="ls-dots" aria-label={`step ${i + 1} of ${n}`}>
       {Array.from({ length: n }).map((_, k) => (
         <i key={k} data-on={k <= i ? '' : undefined} />

@@ -266,7 +266,7 @@ const SummaryCard: React.FC<{ v: Extract<View, { kind: 'summary' }> }> = ({ v })
         </div>
         {s.words.length > 0 && (
           <div className="ms-brief-words">
-            {s.words.slice(0, 6).map((w) => (
+            {s.words.slice(0, 3).map((w) => (
               <span key={w.e.id} style={{ whiteSpace: 'nowrap' }}>
                 <span className="zb-hz" lang="zh-Hans">{w.e.hz}</span>
                 <span className="zb-en">{gloss(w.e.en)}</span>
