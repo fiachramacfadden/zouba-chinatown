@@ -8,7 +8,7 @@ import { isUploaded, releaseSource } from './gpuMemory';
  *    scattering tint where the texel reads as skin, so the light falls off softly across faces and arms instead
  *    of the hard plastic terminator; a glossier eyeball, so the sun and sky leave a soft wet sheen on it.
  * 2. Texture streaming (RbHd): the crowd GLBs carry 512 px body and 1024 px head maps. The bodies worn by the
- *    people nearest the camera (within HD_NEAR metres, at most HD_MAX bodies at a time) swap in 2048 px colour
+ *    people nearest the camera (within HD_NEAR metres, at most `max` bodies at a time) swap in 2048 px colour
  *    maps and normal maps from public/models/rbhd (tools/rocketbox-hd.py); they swap back when everyone wearing that
  *    body has walked away. The swap changes the shared texture objects in place, so every material cloned from
  *    the body (tee recolours, police uniform, 红乐's silk) follows, and no shader recompiles.
@@ -16,7 +16,7 @@ import { isUploaded, releaseSource } from './gpuMemory';
 
 const HD_NEAR = 15;
 const HD_FAR = 22; // hysteresis: an upgraded body is released only once nobody wearing it is this close
-const HD_MAX = 3; // per body ~51 MB of GPU memory with mips: two 2048 px colour maps, 1024 head and 512 body normals
+const HD_MAX_DEFAULT = 3; // per body ~51 MB of GPU memory with mips: two 2048 px colour maps, 1024 head and 512 body normals
 const HD_HOLD = 4; // seconds a released body keeps its maps, in case someone turns back
 
 /**
@@ -145,6 +145,8 @@ export class RbHd {
   private t = 0;
   private scanAt = 0;
   enabled = true;
+  /** Bodies in 2048 px maps at once (the graphics tier's hdPeople). */
+  max = HD_MAX_DEFAULT;
   get polish() {
     return rbPolish.value;
   }
@@ -289,8 +291,8 @@ export class RbHd {
     }
     const all = [...this.bodies.values()];
     const wanted = new Set(
-      this.enabled
-        ? all.filter((b) => b.near < (b.state === 'low' ? HD_NEAR : HD_FAR)).sort((a, b) => a.near - b.near).slice(0, HD_MAX)
+      this.enabled && this.max > 0
+        ? all.filter((b) => b.near < (b.state === 'low' ? HD_NEAR : HD_FAR)).sort((a, b) => a.near - b.near).slice(0, this.max)
         : [],
     );
     for (const b of all) {
@@ -299,17 +301,17 @@ export class RbHd {
         if (b.state === 'low' && !b.pending) this.upgrade(b);
       } else if (b.state === 'loading') {
         b.state = 'low'; // the images are dropped when they arrive
-      } else if (b.state === 'high' && (this.t - b.lastWanted > HD_HOLD || !this.enabled || this.overBudget(b, wanted))) {
+      } else if (b.state === 'high' && (this.t - b.lastWanted > HD_HOLD || !this.enabled || this.max <= 0 || this.overBudget(b, wanted))) {
         this.downgrade(b);
       }
     }
   }
 
-  /** A body not wanted while HD_MAX others are: release at once rather than holding. */
+  /** A body not wanted while `max` others are: release at once rather than holding. */
   private overBudget(b: BodyMaps, wanted: Set<BodyMaps>) {
     let high = 0;
     for (const o of this.bodies.values()) if (o.state !== 'low' && o !== b) high++;
-    return high >= HD_MAX && !wanted.has(b);
+    return high >= this.max && !wanted.has(b);
   }
 }
 

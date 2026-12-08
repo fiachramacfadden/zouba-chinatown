@@ -45,12 +45,16 @@ export interface TierSettings {
   smallCastersOff: boolean;
   /** Multiplier on shophouse street-detail draw distances (props, trim, tiles, tubes). */
   detailScale: number;
+  /** Google tiles kept in memory (MB, the tile cache's own estimate of geometry plus textures): min, max. */
+  tileCacheMB: [number, number];
+  /** Crowd bodies nearest the camera that may wear 2048 px maps at once (peopleHd.ts); 0 = none. */
+  hdPeople: number;
 }
 
 export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
-  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadowCasterDistance: 60, tilesErrorTarget: 6, peopleDistance: 110, shadowHalf: 66, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1.2 },
-  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 65, shadowHalf: 58, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1 },
-  low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 45, shadowHalf: 46, shadowEvery: 3, tilesEvery: 3, smallCastersOff: true, detailScale: 0.6 },
+  high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadowCasterDistance: 60, tilesErrorTarget: 6, peopleDistance: 110, shadowHalf: 66, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1.2, tileCacheMB: [300, 400], hdPeople: 3 },
+  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 65, shadowHalf: 58, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1, tileCacheMB: [220, 300], hdPeople: 2 },
+  low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 45, shadowHalf: 46, shadowEvery: 3, tilesEvery: 3, smallCastersOff: true, detailScale: 0.6, tileCacheMB: [110, 160], hdPeople: 0 },
 };
 
 /** Sun offset from the shadow target (world units). Shared with the directional light. */

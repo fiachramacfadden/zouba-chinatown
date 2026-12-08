@@ -79,7 +79,8 @@ export class AdaptiveQuality {
       this.gl = gl;
       this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     }
-    const url = new URLSearchParams(location.search).get('gfx');
+    const q = new URLSearchParams(location.search);
+    const url = q.get('tier') ?? q.get('gfx'); // ?tier=low|medium|high|auto (docs/perf/BUDGETS.md)
     const stored = readStore(KEY_SETTING);
     const valid = (v: string | null): v is GfxSetting => v === 'auto' || v === 'low' || v === 'medium' || v === 'high';
     this.setting = valid(url) ? url : valid(stored) ? stored : 'auto';
@@ -97,13 +98,22 @@ export class AdaptiveQuality {
     }
   }
 
-  /** First-run guess before any frame is measured: weak integrated GPUs start on low. */
+  /**
+   * First-run guess before any frame is measured (docs/perf/BUDGETS.md): phones, tablets, software
+   * renderers, older Intel graphics and machines reporting 4 GB of memory or less start on low;
+   * everything else on medium. Auto mode then moves by measured frame time.
+   */
   private guessTier(gl: WebGLRenderingContext | WebGL2RenderingContext): GfxQuality {
     try {
+      const mem = (navigator as any).deviceMemory as number | undefined; // Chromium only, capped at 8
+      if (mem !== undefined && mem <= 4) return 'low';
+      const touch = navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches;
+      if (touch || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 'low';
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       const name = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
       if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 'low';
       if (/intel/i.test(name) && !/iris\s*xe|arc/i.test(name)) return 'low';
+      if (/mali|adreno|powervr/i.test(name)) return 'low';
     } catch {
       /* ignore */
     }

@@ -635,10 +635,21 @@ export class GameEngine {
     if (this.tiles) {
       this.tiles.errorTarget = t.tilesErrorTarget;
       this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
+      this.applyTileCacheBudget();
     }
+    if (this.rbHd) this.rbHd.max = t.hdPeople;
     this.peopleHideDist = Math.min(PEOPLE_HIDE_DIST, t.peopleDistance);
     this.peopleShadowDist = Math.min(PEOPLE_SHADOW_DIST, t.shadowCasterDistance);
   };
+
+  /** The tier's tile cache budget (docs/perf/BUDGETS.md); the cache evicts down to it as it next loads. */
+  private applyTileCacheBudget() {
+    const lru = (this.tiles as any)?.lruCache;
+    if (!lru) return;
+    const [lo, hi] = TIER_SETTINGS[this.quality.tier].tileCacheMB;
+    lru.minBytesSize = lo * 1048576;
+    lru.maxBytesSize = hi * 1048576;
+  }
 
   /** Runtime performance knobs (also handy for A/B tests via window.__zb.perf). */
   public perf = { tilesEvery: 2, shadowEvery: 2 };
@@ -904,6 +915,7 @@ export class GameEngine {
       });
       this.scene.add(tiles.group);
       this.tiles = tiles;
+      this.applyTileCacheBudget();
       this.tilesCalibStart = performance.now();
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
@@ -1373,6 +1385,7 @@ export class GameEngine {
       this.dbgLoadGltf = loadGltf;
       this.dbgRb = rb;
       this.rbHd = rb?.hd ?? null;
+      if (this.rbHd) this.rbHd.max = TIER_SETTINGS[this.quality.tier].hdPeople;
       if (rb) {
         this.policeRigReady = true;
         // Once the start view's tiles are in (the title is up), or 30 s on at the latest.
