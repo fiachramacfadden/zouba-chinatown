@@ -230,3 +230,22 @@ Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mand
 | `jingle-*.webm` | all | Station jingles | Original (ZǒuBa) | none | Original work, owned by the game | n/a | ZǒuBa |
 
 `stations.json` holds the playlists, the credits shown in game (Phone > Settings > Music credits), and the karaoke lyric timings, all generated from the same scores so the bouncing ball matches the audio exactly. To change a song, edit `tools/radio/songs.ts` and run `npx tsx tools/radio/render.ts <track-id>` (needs ffmpeg with libopus).
+
+## Kopitiams and the Keong Saik wedge
+
+Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `public/data/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.
+
+| What | Source | Date | Licence / use |
+|---|---|---|---|
+| The wedge at Keong Saik Rd / Teck Lim Rd is OSM building 771 (36 Keong Saik Rd), not building 477 (477 is the Keong Saik Rd / Neil Rd corner) | OSM POI n4882160421 and the building footprints in `singapore_osm.json` | OSM extract as logged above | ODbL 1.0 |
+| Wedge history: triangular three-storey building with a red-and-white facade; Tong Ah Eating House there from 1939 to 14 July 2013, then at 35 Keong Saik Rd; a burger restaurant from May 2014 with a 3rd-floor bar and a rooftop bar; Potato Head left in October 2024; successor "1939" closed 31 May 2025; a new multi-level dining concept reported from mid-November 2025 | Wikipedia, "Tong Ah Building" (https://en.wikipedia.org/wiki/Tong_Ah_Building); Mothership 2024-10 and 2025-05, Time Out Singapore 2024-10 and 2025-05 | read 2026-12-08 | facts only, nothing copied |
+| Wedge form and colours: white walls, rounded street corner with red horizontal bands at every floor, red-framed louvred windows with louvred vents over them, stepped parapet dated "1939" with a red mast, 東亞 in red over the ground floor, white arcade columns with red caps | Commons "Dong Ya building, Chinatown.jpg" by Tonyndr (taken 2020-12-17, CC BY-SA 4.0); Commons "36 Keong Saik Road Singapore (2025) - img 01/03/05.jpg" by Chainwit. (taken 2025-03-08, CC BY 4.0) | 2020-12-17, 2025-03-08 | used as reference only (colours and form), no pixels copied |
+| Wedge record name "SAM KOK LAU 三角楼 Kitchen · Rooftop Bar" | invented (Cantonese for "triangle house"); the operators changed in 2024 and 2025, so no real brand is shown | n/a | original |
+| Tong Ah Eating House at 35 Keong Saik Rd is a coffee shop (record kind "eating house") | Wikipedia (above); Straits Times 2013-07-13 report as reposted; listings giving 35 Keong Saik Rd | read 2026-12-08 | facts only |
+| Tiong Shian Porridge Centre, 265 New Bridge Rd, is a coffee shop with about 40 tables, half on the pavement | Burpple and OpenRice reviews; NEA list (above) has 5 licences at 265 New Bridge Rd, 4 of them individual stall holders | read 2026-12-08 | facts only; NEA list under Singapore Open Data Licence v1.0 |
+| Ocean Curry Fish Head, 181 Telok Ayer St, trades as a stall in a coffee shop | Makansutra feature; NEA list: 3 individual stall licences at 181 Telok Ayer St | read 2026-12-08 | facts only; Singapore Open Data Licence v1.0 |
+| Yi Xin Vegetarian, 39 Temple St, is a cai fan eating house | Seth Lui and Johor Kaki reviews; NEA list: 3 individual stall licences at 39/41 Temple St | read 2026-12-08 | facts only; Singapore Open Data Licence v1.0 |
+| Nanyang Old Coffee, 268 South Bridge Rd, is a kopi-and-toast coffee shop with a small coffee museum upstairs | chinatown.sg listing; reviews | read 2026-12-08 | facts only |
+| Not added: Foong Kee Coffee Shop, 6 Keong Saik Rd (still on OSM) | closed 15 June 2021, unit sold (ladyironchef 2021-05; Commonwealth Crescent reopening reported 2023-02) | read 2026-12-08 | n/a |
+
+How "coffee shop" was judged: the NEA list does not say which licences are coffee shops, so an address with several licences held by individuals (stall holders) under one roof was taken as a multi-stall coffee shop, and then checked against a dated review or listing before the record changed. HDB void-deck coffee shops on the NEA list (Blk 5 Banda St #01-52, Blk 34 Upper Cross St) are not shop records: those blocks are drawn by the skyline layer, which has no ground-floor shop units yet.
