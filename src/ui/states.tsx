@@ -16,8 +16,8 @@ export type StateKind = 'offline' | 'online' | 'update' | 'gpu' | 'crash';
 const reload = () => location.reload();
 
 /** The reload pill: 再来, "again". Enter works too while a stop screen is up. */
-const Again: React.FC<{ auto?: boolean }> = ({ auto }) => (
-  <button type="button" className="zb-pill" data-tone="acc" autoFocus={auto} onClick={reload} aria-label="Reload the game">
+const Again: React.FC = () => (
+  <button type="button" className="zb-pill" data-tone="acc" onClick={reload} aria-label="Reload the game">
     <span className="zb-k">↵</span>
     <span className="zb-pill-text">
       <span className="zb-pill-hz" lang="zh-Hans">
@@ -46,9 +46,9 @@ export const StopScreen: React.FC<{ kind: 'gpu' | 'crash' }> = ({ kind }) => {
         哎呀
       </div>
       <p className="zs-stop-line" data-words="note">
-        {kind === 'gpu' ? 'The graphics took a break.' : 'Aiya. The game tripped over something.'}
+        {kind === 'gpu' ? 'The graphics took a break.' : 'The game tripped over something.'}
       </p>
-      <Again auto />
+      <Again />
     </div>
   );
 };
