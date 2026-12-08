@@ -106,7 +106,7 @@ const base: VehicleSpec = {
   topSpeed: 52,
   reverseSpeed: 9,
   dragArea: 0.62,
-  lsd: 0.25,
+  lsd: 0.4,
   brakeG: 1.25,
   brakeBias: 0.66,
   handbrakeG: 1.6,
@@ -126,7 +126,7 @@ const base: VehicleSpec = {
   steerLock: 0.62,
   steerRate: 5.5,
   counterSteer: 0.85,
-  tc: 0.55,
+  tc: 0.45,
   stability: 0.7,
 };
 

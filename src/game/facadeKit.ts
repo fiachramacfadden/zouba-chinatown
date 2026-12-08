@@ -648,7 +648,8 @@ vec2 fkCraze(vec2 p) {
 // x: 1 where the pane has dropped out; y: bright broken edge; z: how crazed the glass still standing is;
 // w: the crack pattern's own coordinates are returned through fkWeb
 vec2 fkWeb;
-vec3 fkBroken(vec3 w, vec3 n, float v) {
+vec3 fkBroken(vec3 w, vec3 n, vec2 uv, vec2 sz) {
+  float v = uv.y;
   vec3 outv = vec3(0.0);
   vec2 tn = vec2(n.z, -n.x);
   fkWeb = vec2(0.0);
@@ -658,7 +659,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     vec2 dp = w.xz - s.xy;
     if (abs(dot(dp, n.xz)) > 0.9) continue;
     float a = dot(dp, tn);
-    if (abs(a) > s.z + 1.0) continue;
+    if (abs(a) > max(s.z + 1.0, sz.x + 0.2)) continue;
     float age = fkNow - fkSmashT[i];
     // the hole it ends as: long daggers plus fine teeth, different up each side and along the top
     float sd = a < 0.0 ? 3.7 : 9.1;
@@ -673,10 +674,19 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     float r = length(rr);
     float open = smoothstep(0.1, 0.55, age - r * 0.06 + (fkNoise(rr * 5.0 + s.w) - 0.5) * 0.12);
     float inside = step(abs(a), edge) * step(v, top) * step(0.5, open);
-    outv.x = max(outv.x, inside);
     float dOut = max(abs(a) - edge, v - top);
+    // The opening this pane fills is known (uv runs 0..width across it): when the car came through this
+    // one, the whole pane goes, out to a ragged fringe of crazed glass still gripped by the frame.
+    float u0 = uv.x - a;
+    if (u0 > 0.0 && u0 < sz.x) {
+      float dFrame = min(min(uv.x, sz.x - uv.x), sz.y - v);
+      float fringe = 0.05 + 0.2 * fkNoise(vec2(uv.x * 3.1 + s.w, v * 3.7)) + 0.07 * fkNoise(vec2(uv.x * 13.0, v * 11.0 + s.w));
+      inside = step(fringe, dFrame) * step(0.5, open);
+      dOut = fringe - dFrame;
+    }
+    outv.x = max(outv.x, inside);
     // crazed: at first everything the crack front has reached, afterwards the fringe round the hole
-    float front = step(r, age * 14.0) * step(abs(a), s.z + 0.75);
+    float front = step(r, age * 14.0) * ((u0 > 0.0 && u0 < sz.x) ? 1.0 : step(abs(a), s.z + 0.75));
     float fringe = dOut > 0.0 ? 1.0 - smoothstep(0.05, 0.6, dOut) : 1.0;
     float cz = front * max(fringe, 1.0 - smoothstep(0.5, 1.4, age));
     if (cz > outv.z) {
@@ -816,7 +826,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
       sh.fragmentShader = sh.fragmentShader.replace(
         '#include <opaque_fragment>',
         `{
-  vec3 fkB = fkBroken(vIW, normalize(vIN), vIUv.y);
+  vec3 fkB = fkBroken(vIW, normalize(vIN), vIUv, vICol.gb * 8.0);
   float fkLeft = 1.0 - fkB.x;
   // pane gone: only the shop behind, no reflection
   outgoingLight = mix(outgoingLight, totalEmissiveRadiance * 1.06, fkB.x);
@@ -837,7 +847,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
 #include <opaque_fragment>`
       );
   };
-  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s7`;
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s8`;
   return m;
 }
 

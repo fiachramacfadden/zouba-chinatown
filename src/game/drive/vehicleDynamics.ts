@@ -435,7 +435,9 @@ export class VehicleDynamics {
         tb = Math.min(tb, fmax * R * 1.0) * wh.abs;
       } else wh.abs = 1;
       if (!wh.front) tb += tbHb;
-      if (wh.drive > 0) tb += tbCoast * wh.drive;
+      // (shared 40 / 60 front / rear whatever the layout: lifting mid-corner lightens the tail's grip a touch, so
+      // any car tucks its nose in when you come off the power, the keyboard driver's way to tighten a line)
+      tb += tbCoast * (wh.front ? 0.2 : 0.3);
       const inertia = this.iw + (coupled && wh.drive > 0 ? this.ie * ratio * ratio * wh.drive : 0);
       // implicit wheel spin: solve w1 = w0 + dt/I * (td - tb*sign(w1) - Fx(w1)*R) by bisection (Fx is bounded and
       // rising in w1 through the working range, so the root is bracketed)
