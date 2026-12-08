@@ -59,11 +59,29 @@ function rnd(s: number) {
   return x - Math.floor(x);
 }
 
-/** a lit window's colour: mostly warm, some cool LED, each at its own brightness (curtains, distance from the lamp) */
-function litColor(r: () => number, warm = 0.65): string {
-  const k = 0.35 + r() * 0.65;
-  const [R, G, B] = r() < warm ? [255, 206, 150] : [226, 236, 255];
-  return `rgb(${Math.round(R * k)},${Math.round(G * k)},${Math.round(B * k)})`;
+/** One lit window on an emissive canvas: a dim fill, a brighter lamp pool, often a drawn curtain on one
+ *  side and sometimes blinds, so lit flats differ in size, warmth and brightness. */
+function litWin(eg: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, warm = 0.65) {
+  const k = 0.3 + r() * 0.7;
+  const [R, G, B] = r() < warm ? [255, 200 + r() * 25, 140 + r() * 30] : [220 + r() * 20, 232, 255];
+  const col = (m: number) => `rgb(${Math.round(R * k * m)},${Math.round(G * k * m)},${Math.round(B * k * m)})`;
+  eg.fillStyle = col(0.45);
+  eg.fillRect(x, y, w, h);
+  const cx = x + w * (0.25 + r() * 0.5), cy = y + h * (0.2 + r() * 0.3);
+  const gr = eg.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.7);
+  gr.addColorStop(0, col(1));
+  gr.addColorStop(1, col(0.4));
+  eg.fillStyle = gr;
+  eg.fillRect(x, y, w, h);
+  if (r() < 0.55) {
+    const cw = w * (0.25 + r() * 0.5);
+    eg.fillStyle = col(0.22);
+    eg.fillRect(r() < 0.5 ? x : x + w - cw, y, cw, h);
+  }
+  if (r() < 0.2) {
+    eg.fillStyle = col(0.15);
+    for (let yy = y + 1; yy < y + h; yy += 2) eg.fillRect(x, yy, w, 0.6);
+  }
 }
 
 interface FacadeSet { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture }
@@ -75,9 +93,10 @@ function hdbTexture(style: Style): FacadeSet {
   const corr = style.endsWith('Corr');
   const W = 1024, H = 1024;
   const { c, g } = makeCanvas(W, H);
-  const { c: ec, g: eg } = makeCanvas(256, 256);
+  const { c: ec, g: eg } = makeCanvas(512, 512);
   eg.fillStyle = '#000';
-  eg.fillRect(0, 0, 256, 256);
+  eg.fillRect(0, 0, 512, 512);
+  eg.scale(2, 2);
   const r = rng(est.length * 31 + (corr ? 7 : 3));
   const wall = est === 'hl' ? '#cbbd9e' : est === 'tpp' ? '#dcddd8' : '#eeece6';
   const accent = est === 'hl' ? '#6f7a45' : est === 'tpp' ? '#3f5c46' : '#c9645c';
@@ -127,8 +146,7 @@ function hdbTexture(style: Style): FacadeSet {
         g.fillRect(x0 + pxm * 1.48, yT + pxs * 0.22, 3, pxs * 0.46);
         g.fillRect(x0 + pxm * 0.35, yT + pxs * 0.36, pxm * 2.3, 2);
         if (lit) {
-          eg.fillStyle = litColor(r);
-          eg.fillRect((x0 + pxm * 0.35) / 4, (yT + pxs * 0.22) / 4, (pxm * 2.3) / 4, (pxs * 0.46) / 4);
+          litWin(eg, (x0 + pxm * 0.35) / 4, (yT + pxs * 0.22) / 4, (pxm * 2.3) / 4, (pxs * 0.46) / 4, r);
         }
         // sill ledge and the air-con ledge under it
         g.fillStyle = 'rgba(0,0,0,0.16)';
@@ -178,9 +196,10 @@ function hdbTexture(style: Style): FacadeSet {
 function pinnacleTexture(): FacadeSet {
   const W = 1024, H = 1024;
   const { c, g } = makeCanvas(W, H);
-  const { c: ec, g: eg } = makeCanvas(256, 256);
+  const { c: ec, g: eg } = makeCanvas(512, 512);
   eg.fillStyle = '#000';
-  eg.fillRect(0, 0, 256, 256);
+  eg.fillRect(0, 0, 512, 512);
+  eg.scale(2, 2);
   const r = rng(1209);
   const pxm = W / 20.8, pxs = H / 16;
   g.fillStyle = '#e8e8e4';
@@ -221,8 +240,7 @@ function pinnacleTexture(): FacadeSet {
       g.fillStyle = '#cbccc8';
       g.fillRect(x0, y0, 3, pxs);
       if (r() < 0.28) {
-        eg.fillStyle = litColor(r);
-        eg.fillRect((x0 + pxm * 0.2) / 4, (y0 + pxs * 0.18) / 4, (pxm * 2.2) / 4, (pxs * 0.5) / 4);
+        litWin(eg, (x0 + pxm * 0.2) / 4, (y0 + pxs * 0.18) / 4, (pxm * 2.2) / 4, (pxs * 0.5) / 4, r);
       }
     }
   weatherCanvas(g, W, H, 0.04, 0.04, 1, 77);
@@ -232,9 +250,10 @@ function pinnacleTexture(): FacadeSet {
 function officeTexture(): FacadeSet {
   const W = 512, H = 512;
   const { c, g } = makeCanvas(W, H);
-  const { c: ec, g: eg } = makeCanvas(128, 128);
+  const { c: ec, g: eg } = makeCanvas(256, 256);
   eg.fillStyle = '#000';
-  eg.fillRect(0, 0, 128, 128);
+  eg.fillRect(0, 0, 256, 256);
+  eg.scale(2, 2);
   const r = rng(55);
   const pxm = W / 18, pxs = H / 8;
   // offices after hours: whole floors stay lit or dark
@@ -249,7 +268,16 @@ function officeTexture(): FacadeSet {
       g.fillStyle = gr;
       g.fillRect(x0, y0, 1.5 * pxm, pxs);
       if (r() < 0.25) { g.fillStyle = 'rgba(220,225,225,0.35)'; g.fillRect(x0, y0 + pxs * 0.1, 1.5 * pxm, pxs * 0.5); }
-      if (floorLit[s] && r() < 0.8) { eg.fillStyle = litColor(r, 0.15); eg.fillRect(x0 / 4, (y0 + pxs * 0.05) / 4, (1.5 * pxm) / 4, (pxs * 0.7) / 4); }
+      if (floorLit[s] && r() < 0.8) {
+        // office floor: ceiling strip lights over a dimmer room, desks and partitions breaking it up
+        const ox = x0 / 4, oy = (y0 + pxs * 0.05) / 4, ow = (1.5 * pxm) / 4, oh = (pxs * 0.7) / 4;
+        const k = 0.35 + r() * 0.4;
+        eg.fillStyle = `rgb(${Math.round(150 * k)},${Math.round(165 * k)},${Math.round(180 * k)})`;
+        eg.fillRect(ox, oy, ow, oh);
+        eg.fillStyle = `rgb(${Math.round(235 * k + 20)},${Math.round(240 * k + 20)},${Math.round(250 * k + 20)})`;
+        eg.fillRect(ox, oy, ow, Math.max(0.8, oh * 0.14));
+        if (r() < 0.5) { eg.fillStyle = 'rgba(0,0,0,0.5)'; eg.fillRect(ox, oy + oh * 0.6, ow, oh * 0.4); }
+      }
     }
   g.fillStyle = '#3e4a52';
   for (let s = 0; s < 8; s++) g.fillRect(0, s * pxs + pxs * 0.78, W, pxs * 0.22);
@@ -263,9 +291,10 @@ function genericTexture(kind: 'block' | 'low'): FacadeSet {
   const bays = kind === 'block' ? 4 : 4;
   const W = 512, H = 512;
   const { c, g } = makeCanvas(W, H);
-  const { c: ec, g: eg } = makeCanvas(128, 128);
+  const { c: ec, g: eg } = makeCanvas(256, 256);
   eg.fillStyle = '#000';
-  eg.fillRect(0, 0, 128, 128);
+  eg.fillRect(0, 0, 256, 256);
+  eg.scale(2, 2);
   const r = rng(kind === 'block' ? 9 : 19);
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, W, H);
@@ -280,7 +309,7 @@ function genericTexture(kind: 'block' | 'low'): FacadeSet {
         g.fillRect(x0 + bw * 0.12, y0 + sh * 0.28, bw * 0.76, sh * 0.44);
         g.fillStyle = '#c8ccca';
         g.fillRect(x0 + bw * 0.12, y0 + sh * 0.27, bw * 0.76, sh * 0.02);
-        if (r() < 0.35) { eg.fillStyle = litColor(r); eg.fillRect((x0 + bw * 0.12) / 4, (y0 + sh * 0.28) / 4, (bw * 0.76) / 4, (sh * 0.44) / 4); }
+        if (r() < 0.3) litWin(eg, (x0 + bw * 0.12) / 4, (y0 + sh * 0.28) / 4, (bw * 0.76) / 4, (sh * 0.44) / 4, r);
       } else {
         g.fillStyle = '#c7bca8';
         g.fillRect(x0, y0, bw, sh * 0.06);
@@ -288,7 +317,7 @@ function genericTexture(kind: 'block' | 'low'): FacadeSet {
         g.fillRect(x0 + bw * 0.24, y0 + sh * 0.22, bw * 0.52, sh * 0.6);
         g.fillStyle = '#2f3438';
         g.fillRect(x0 + bw * 0.31, y0 + sh * 0.28, bw * 0.38, sh * 0.5);
-        if (r() < 0.3) { eg.fillStyle = litColor(r, 0.9); eg.fillRect((x0 + bw * 0.31) / 4, (y0 + sh * 0.28) / 4, (bw * 0.38) / 4, (sh * 0.5) / 4); }
+        if (r() < 0.25) litWin(eg, (x0 + bw * 0.31) / 4, (y0 + sh * 0.28) / 4, (bw * 0.38) / 4, (sh * 0.5) / 4, r, 0.9);
       }
     }
   weatherCanvas(g, W, H, 0.05, 0.03, 2, 3);
