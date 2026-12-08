@@ -104,8 +104,9 @@ function dropArray(a: THREE.BufferAttribute) {
 }
 
 /**
- * Drop `g`'s vertex and index arrays once each is on the GPU. Bounds are computed first (culling
- * reads them). Not for geometry that is updated, raycast or merged after its first draw.
+ * Drop `g`'s vertex and index arrays once each is on the GPU (at its next draw: one more upload if it
+ * is already there). Bounds are computed first (culling reads them). Not for geometry that is
+ * updated, raycast or merged after its first draw.
  */
 export function releaseGeometryAfterUpload(g: THREE.BufferGeometry, gl: WebGL2RenderingContext) {
   if ((g as any).__zbRelease || typeof (gl as any).getBufferSubData !== 'function') return;
@@ -119,6 +120,8 @@ export function releaseGeometryAfterUpload(g: THREE.BufferGeometry, gl: WebGL2Re
     (a as any).__zbRelease = true;
     const isIndex = a === g.index;
     const prev = a.onUploadCallback;
+    // an attribute already on the GPU is written once more (bufferSubData) so the hook sees its buffer
+    a.needsUpdate = true;
     a.onUpload(function (this: THREE.BufferAttribute) {
       prev.call(a);
       // three calls this straight after bindBuffer + bufferData, so the bound buffer is this one

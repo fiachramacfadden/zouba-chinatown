@@ -2051,8 +2051,8 @@ export class GameEngine {
   /**
    * The shophouse blocks are the city's biggest geometry (~380 MB of vertex arrays) and nothing walks
    * their vertices after the upload except photo mode, which reads them back from the GPU. Drop the
-   * page's copies as each block is uploaded (far blocks upload when first in range). Hooked before
-   * the first draw: a block uploaded earlier keeps its arrays.
+   * page's copies as each block is uploaded (far blocks upload when first in range). Hooked as the
+   * warm-up starts and again with the later sweeps, for blocks added since.
    */
   private releaseShophouseArrays() {
     const gl = this.renderer.getContext();
@@ -2089,7 +2089,7 @@ export class GameEngine {
       // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();
-      for (const ms of [15000, 60000]) window.setTimeout(() => this.releaseStaticTextureCopies(), ms);
+      for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
       // programs built as it is added, not in the middle of the frame that first shows it.
       this.watchSceneAdds();

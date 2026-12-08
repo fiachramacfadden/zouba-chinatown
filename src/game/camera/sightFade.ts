@@ -70,6 +70,9 @@ export function addSightFade(m: THREE.Material): boolean {
   m.onBeforeCompile = function (sh, r) {
     prev.call(this, sh, r);
     if (!sh.fragmentShader.includes('#include <clipping_planes_fragment>') || !sh.vertexShader.includes('#include <project_vertex>')) return;
+    // a copy of a hooked material that also copied its hook (Object.assign, explicit hand-over) runs
+    // this twice: patch once
+    if (sh.vertexShader.includes('vZbSightW')) return;
     sh.uniforms.uZbSightA = U.uZbSightA;
     sh.uniforms.uZbSightB = U.uZbSightB;
     sh.uniforms.uZbSightR = U.uZbSightR;
