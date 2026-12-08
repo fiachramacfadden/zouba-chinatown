@@ -181,7 +181,7 @@ export class CameraRig {
     this.t += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.3);
     const tr = this.trauma * this.trauma;
-    const hi = 0.012 * speedFrac * speedFrac; // fine high-speed buzz
+    const hi = 0.012 * speedFrac * speedFrac + 0.004 * speedFrac; // fine buzz, there from town speeds, stronger flat out
     const t = this.t;
     // jolt spring (about 4 Hz, a little under-damped)
     const kp = this.kp, kv = this.kv;
@@ -306,7 +306,7 @@ export class CameraRig {
     } else {
       // Loose in town (the car turns in frame and the camera swings wide behind it), tighter at speed
       // where lag would hide the road ahead.
-      const w = c.lookBehind ? 14 : 2.7 + speedFrac * 2.3;
+      const w = c.lookBehind ? 14 : 2.3 + speedFrac * 2.1;
       this.springYaw(target, w, dt);
     }
     const yaw = this.yaw;
@@ -339,7 +339,7 @@ export class CameraRig {
     // Swing wide: in a turn the camera drifts to the outside of it, so the car is seen from its outer
     // rear quarter and the inside of the corner opens up ahead of it.
     const lx = Math.cos(yaw), lz = -Math.sin(yaw);
-    const wideT = clamp(-v.yawRate * (1.3 + v.speed * 0.045), -2.4, 2.4) * (1 - this.behind) * (1 - this.rev) * (v.vLong > 1 ? 1 : 0);
+    const wideT = clamp(-v.yawRate * (1.9 + v.speed * 0.06), -3.2, 3.2) * (1 - this.behind) * (1 - this.rev) * (v.vLong > 1 ? 1 : 0);
     this.wide = snap ? wideT : this.wide + (wideT - this.wide) * damp(2.4, dt);
     // (not into a wall: the side step is given up where it is blocked)
     let wide = this.wide;
@@ -348,7 +348,7 @@ export class CameraRig {
     this.pos.set(px - fx * d + lx * this.wideSafe, this.camY, pz - fz * d + lz * this.wideSafe);
     // Look ahead: further along the road with speed, and well into the turn with yaw rate.
     const ahead = 3.5 + v.speed * 0.22;
-    const latT = clamp(v.yawRate * Math.max(4, v.speed) * 0.26, -5.5, 5.5) * (1 - this.behind) * (1 - this.rev);
+    const latT = clamp(v.yawRate * Math.max(4, v.speed) * 0.32, -6.5, 6.5) * (1 - this.behind) * (1 - this.rev);
     this.lookLat = snap ? latT : this.lookLat + (latT - this.lookLat) * damp(3.0, dt);
     this.look.set(v.x + fx * ahead + lx * this.lookLat, v.y + 1.05 * (v.isBus ? 2 : 1) - c.offsets.pitch * 1.2, v.z + fz * ahead + lz * this.lookLat);
     if (snap) this.lookSm.copy(this.look);
