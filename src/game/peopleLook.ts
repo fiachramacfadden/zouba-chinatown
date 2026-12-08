@@ -537,6 +537,15 @@ export class PeopleLife {
     this.scene = scene;
   }
 
+  /** Forget a person who has left the world (shop-room people come and go with distance): their prop goes too. */
+  release(p: LivingPerson) {
+    const gone = this.all.filter((e) => e.p === p);
+    if (!gone.length) return;
+    for (const e of gone) e.prop?.removeFromParent();
+    this.all = this.all.filter((e) => e.p !== p);
+    this.list = this.list.filter((e) => e.p !== p);
+  }
+
   /** Give a person an everyday activity (with its prop) suited to who they are and what they are doing. */
   adopt(p: LivingPerson, model: THREE.Object3D, look: Look, seed: number, walking: boolean) {
     const r = rng(seed * 131 + 17);

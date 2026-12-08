@@ -69,6 +69,8 @@ import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers,
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
+import type { RoomPeopleApi } from './shopRooms/types';
+import { shopRooms } from './shopRooms/system';
 import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
@@ -480,6 +482,8 @@ export class GameEngine {
   private ambientMixers: THREE.AnimationMixer[] = [];
   private strollers: AmbientStroller[] = [];
   private people: PersonEntity[] = [];
+  /** Makes and releases the people inside real shop rooms (set once the avatars have loaded). */
+  public roomPeople: RoomPeopleApi | null = null;
   private nearPerson: PersonEntity | null = null;
   private pendingShake: PersonEntity | null = null;
   /** Person the player is talking to (card / quiz open): kept ~0.9 m apart, facing each other. */
@@ -751,6 +755,7 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
+    shopRooms.attach(this.scene);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {
@@ -1604,6 +1609,51 @@ export class GameEngine {
         this.seatedDiners.push({ root, heading: dn.heading, bones, ...fit });
         addPerson(h, root, h.clips.idle, 'diner', dn.female);
       });
+
+      // People inside the real shop rooms (shopRooms/system.ts) come and go with distance: the same Rocketbox
+      // bodies, seat fit, everyday activity and LOD as everyone else, made on demand and released again.
+      this.roomPeople = {
+        spawn: (s) => {
+          const role: LookRole = s.role === 'diner' ? 'diner' : s.role === 'staff' ? 'cook' : 'ped';
+          const h = makeHuman(s.female, Math.max(1, s.variant), role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
+          if (s.role === 'diner') {
+            const root = place(h, h.clips.idle, s.x, s.y + 0.45 - h.hip, s.z, s.heading, false);
+            const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
+            root.traverse((o: any) => {
+              if (!o.isBone) return;
+              if (o.name === 'LeftUpLeg') bones.thighL = o;
+              if (o.name === 'LeftLeg') bones.shinL = o;
+              if (o.name === 'RightUpLeg') bones.thighR = o;
+              if (o.name === 'RightLeg') bones.shinR = o;
+            });
+            // fitSeated seats people on a 0.49 m stool: a chair of another height is the same fit on a shifted floor
+            const floor = s.y + ((s.seat ?? 0.49) - 0.49);
+            const fit = h.rocketbox ? this.fitSeated(root, bones, s.x, floor, s.z, s.heading) : null;
+            this.seatedDiners.push({ root, heading: s.heading, bones, ...fit });
+            const person = addPerson(h, root, h.clips.idle, 'diner', s.female);
+            return { root, mixer: h.mixer, person };
+          }
+          const clip = s.talk ? h.clips.talk : h.clips.idle;
+          const root = place(h, clip, s.x, s.y, s.z, s.heading, false);
+          const person = addPerson(h, root, clip, s.role === 'staff' ? 'cook' : 'standing', s.female, s.name);
+          return { root, mixer: h.mixer, person };
+        },
+        despawn: (r) => {
+          const person = r.person as PersonEntity;
+          this.people = this.people.filter((q) => q !== person);
+          this.seatedDiners = this.seatedDiners.filter((d) => d.root !== r.root);
+          this.ambientMixers = this.ambientMixers.filter((m) => m !== r.mixer);
+          if (this.nearPerson === person) this.nearPerson = null;
+          this.life.release(person);
+          r.mixer.stopAllAction();
+          r.mixer.uncacheRoot(r.root);
+          r.root.removeFromParent();
+          // bodies share geometry and materials; only the clone's bone texture is its own
+          r.root.traverse((o: any) => {
+            if (o.isSkinnedMesh) o.skeleton?.dispose();
+          });
+        },
+      };
 
       // Conversing Sidewalk Pairs
       this.city.chatPairs.forEach((pair, pIdx) => {
@@ -6827,6 +6877,9 @@ export class GameEngine {
 
     this.updatePlayer(dt);
     interiors.update(this.playerPos.x, this.playerPos.z);
+    shopRooms.setTier(this.quality.tier);
+    shopRooms.setPeopleApi(this.roomPeople);
+    shopRooms.update(this.camera.position, dt);
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
