@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { aimBone } from './body/crowd';
 import type { RbAttire } from './rbAttire';
-import type { LookRole } from './peopleLook';
+import type { LookRole, RbMakeOpts } from './peopleLook';
 
 export type SpriteKind = 'stand' | 'staff' | 'seat';
 
@@ -84,7 +84,7 @@ type MakeHuman = (
   variant: number,
   role?: LookRole,
   forced?: undefined,
-  attire?: RbAttire,
+  mo?: RbMakeOpts,
 ) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: { idle: THREE.AnimationClip; talk: THREE.AnimationClip }; hip: number };
 
 interface Spec {
@@ -190,7 +190,7 @@ export async function bakePeopleSprites(renderer: THREE.WebGLRenderer, makeHuman
     const s = list[i];
     let h: ReturnType<MakeHuman>;
     try {
-      h = makeHuman(s.female, s.v, s.role, undefined, s.attire);
+      h = makeHuman(s.female, s.v, s.role, undefined, { attire: s.attire });
     } catch (e) {
       console.warn('people sprite', e);
       continue;
