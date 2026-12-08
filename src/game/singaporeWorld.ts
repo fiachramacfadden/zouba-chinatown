@@ -23,6 +23,7 @@ import { buildPagodaStalls, buildRoadGreenery, inPavilion } from './greenery';
 import { buildLandmarks, isLandmarkSite, LANDMARK_FOOTPRINTS } from './landmarks';
 import { EXIT1, EXIT2, EXIT3 } from './civicLandmarks';
 import { buildLtaFurniture, loadLtaFurnitureData } from './ltaFurniture';
+import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
@@ -1000,6 +1001,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const builtBusStops: { x: number; z: number; code: string }[] = [];
   // surveyed LTA street furniture (ltaFurniture.ts): fetched now, built in the last step
   const ltaFurnitureData = loadLtaFurnitureData();
+  const streetNamesZh = loadStreetNamesZh();
   // The build runs in steps with a short break between them, so the loading screen keeps painting
   // (one 6+ s block froze it at 0% on slower machines). A hidden tab gets no animation frames, so
   // the break also ends on a timer.
@@ -1898,11 +1900,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // Surveyed LTA kerbside furniture: lamp posts, signals, signs, bollards, controller boxes,
       // mirrors, railings, guardrails, covered linkways (ltaFurniture.ts)
       await buildStep(0.97, 'Putting up the signs and signals');
+      const zhNames = await streetNamesZh;
       if (furnData) {
         const t0 = performance.now();
         const furn = buildLtaFurniture({
           scene,
           data: furnData,
+          zh: zhNames,
           roads: data.roads,
           outlines: [...data.buildings.map((b) => b.p), ...Object.values(data.heroes).map((hh) => hh.p), ...(LANDMARK_FOOTPRINTS as [number, number][][])],
           onCarriageway: street.onCarriageway,
@@ -1933,6 +1937,16 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           colliders,
         });
         (window as unknown as { __streetLanterns: unknown }).__streetLanterns = { lanterns: sl.lanterns, wires: sl.wires, season: sl.season, fair: sl.fair, zodiac: sl.zodiac };
+      }
+      // Street-level signage: blade signs, round signs, A-frames, wall name plates and NHB plaques (streetSigns.ts)
+      {
+        const ss = buildStreetSigns({
+          scene,
+          roads: data.roads as { p: [number, number][]; n?: string }[],
+          insideSolid: (x, z) => insideBuilding(x, z, 0),
+          zh: await streetNamesZh,
+        });
+        (window as unknown as { __streetSigns: unknown }).__streetSigns = ss;
       }
       // South Bridge Rd traffic lanes and walks onto the fitted carriageway, clear of everything now
       // standing (see refitSpinePaths)

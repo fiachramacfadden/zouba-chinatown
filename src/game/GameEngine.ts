@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setStreetSignsNight } from './streetSigns';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -2138,7 +2139,7 @@ export class GameEngine {
   private waoExclude(o: THREE.Object3D) {
     if (o === this.playerRoot || o === this.skyDome.mesh || (this.tiles && o === this.tiles.group)) return true;
     for (const inst of this.spots) if (inst.vehicleState && inst.vehicleState.group === o) return true;
-    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern)/i.test(o.name);
+    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern|streetSigns|bladeSign|roundSigns|aFrames|signBrackets)/i.test(o.name);
   }
 
   private bakeWorldAO() {
@@ -3915,6 +3916,7 @@ export class GameEngine {
       nightParams.x = 1;
       setGiDay(false);
       setStreetLanternsNight(true);
+      setStreetSignsNight(true);
       setHallShaftsDay(false);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
@@ -3937,6 +3939,7 @@ export class GameEngine {
       nightParams.x = 0;
       setGiDay(true);
       setStreetLanternsNight(false);
+      setStreetSignsNight(false);
       setHallShaftsDay(true);
       for (const nl of this.city.nightLights) nl.intensity = 5; // a hint of the pendants by day; the GI bake lights the hall
       setCarLamps(false);

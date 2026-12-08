@@ -14,7 +14,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  *   Rd, New Bridge Rd, Eu Tong Sen St, Upper Cross St): spans every ~18 m with the year's zodiac
  *   medallion, gold coins and red cylinder lanterns. From CNY - 21 d to CNY eve the Festive Fair's
  *   striped tents fill the middle of Pagoda, Trengganu, Sago, Smith and Temple St (baseline overhead).
- * - Mid-Autumn (festival - 18 d to + 14 d): pastel lantern swags and a moon on the main roads.
+ * - Mid-Autumn (festival - 18 d to + 14 d): large themed pieces (moon, rabbit, lotus) and pastel lanterns on the main roads.
  *
  * ?season=baseline|cny|midautumn overrides the date (screenshots; &fair=0 hides the fair). Everything
  * is instanced or merged: a handful of draw calls per season.
@@ -47,7 +47,7 @@ export const SEASON_CONFIG = {
     spanStep: 18,
     fairStreets: ['Pagoda Street', 'Trengganu Street', 'Sago Street', 'Smith Street', 'Temple Street'],
   },
-  midautumn: { mainRoads: ['South Bridge Road', 'New Bridge Road', 'Eu Tong Sen Street', 'Upper Cross Street'], spanStep: 15 },
+  midautumn: { mainRoads: ['South Bridge Road', 'New Bridge Road', 'Eu Tong Sen Street', 'Upper Cross Street'], spanStep: 18 },
 };
 
 const DAY = 86400e3;
@@ -179,7 +179,7 @@ function lanternTrim() {
 }
 
 /** A round sign face: rim, field and one character, or a coin's square hole (canvas, generated). */
-function faceTexture(ch: string, field: string, rim: string, ink: string, coin = false) {
+function faceTexture(ch: string, field: string, rim: string, ink: string, coin = false, motif?: (g: CanvasRenderingContext2D, N: number) => void) {
   const N = 256;
   const cv = document.createElement('canvas');
   cv.width = cv.height = N;
@@ -200,6 +200,10 @@ function faceTexture(ch: string, field: string, rim: string, ink: string, coin =
     g.beginPath();
     g.arc(N / 2, N / 2, N * 0.36, 0, Math.PI * 2);
     g.stroke();
+  } else if (motif) {
+    g.fillStyle = ink;
+    g.strokeStyle = ink;
+    motif(g, N);
   } else if (ch) {
     g.fillStyle = ink;
     g.font = `bold ${Math.round(N * 0.5)}px "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif`;
@@ -396,31 +400,47 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
     if (st.fair) buildFair(o, group, rnd);
   }
 
-  // ---- Mid-Autumn: pastel lanterns and a moon on the main roads ---------------------------------
+  // ---- Mid-Autumn: themed pieces on the main roads -----------------------------------------------
+  // After the 2025 light-up (Little Day Out / TTR Weekly 2025-09): a few large themed pieces per span (full moon,
+  // rabbit, lotus) with big pastel lanterns, not a dense lantern canopy. Side streets keep the baseline.
   if (st.season === 'midautumn') {
     const M = SEASON_CONFIG.midautumn;
-    const pastel = ['#f4a259', '#f6d55c', '#c8a2e0', '#f4a6c1', '#f2efe6', '#d1495b'].map((h) => new THREE.Color(h));
+    const pastel = ['#f4a259', '#f6d55c', '#c8a2e0', '#f4a6c1', '#f2efe6', '#e8875f'].map((h) => new THREE.Color(h));
+    const rabbit = (g: CanvasRenderingContext2D, N: number) => {
+      g.beginPath(); g.ellipse(N * 0.52, N * 0.62, N * 0.2, N * 0.14, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(N * 0.36, N * 0.48, N * 0.09, 0, Math.PI * 2); g.fill();
+      for (const a of [-0.35, -0.1]) { g.beginPath(); g.ellipse(N * 0.33 + a * N * 0.1, N * 0.32, N * 0.03, N * 0.11, a, 0, Math.PI * 2); g.fill(); }
+      g.beginPath(); g.arc(N * 0.71, N * 0.6, N * 0.04, 0, Math.PI * 2); g.fill();
+    };
+    const lotus = (g: CanvasRenderingContext2D, N: number) => {
+      for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) {
+        g.save(); g.translate(N * 0.5, N * 0.66); g.rotate(a);
+        g.beginPath(); g.ellipse(0, -N * 0.16, N * 0.07, N * 0.17, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
+    };
+    const pieces: [string, () => THREE.MeshStandardMaterial][] = [
+      ['maMoon', () => signMaterial(faceTexture('', '#f6eccb', '#e9d9a6', '#efe0b0'))],
+      ['maRabbit', () => signMaterial(faceTexture('', '#f3e6c4', '#d9a93a', '#fbfaf5', false, rabbit))],
+      ['maLotus', () => signMaterial(faceTexture('', '#f6eccb', '#c8a2e0', '#e98fb0', false, lotus))],
+    ];
     let k = 0;
     along(M.mainRoads, [M.spanStep, M.spanStep + 2], (cx, cz, ux, uz) => {
-      const s = span(cx, cz, ux, uz, 20, 7.0, 0.7);
+      const s = span(cx, cz, ux, uz, 20, 7.0, 0.5);
       if (!s) return;
       wireGeo(s);
-      const len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0);
-      const n = Math.floor((len - 1.4) / 0.62);
-      for (let i = 0; i < n; i++) {
-        const t = (0.7 + (i + 0.5) * ((len - 1.4) / n)) / len;
-        const p = at(s, t).add(new THREE.Vector3(0, -0.3 - HH * 0.8, 0));
-        const c = pastel[(i + k) % pastel.length].clone().multiplyScalar(0.8);
-        lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(0.82, 0.82, 0.82)), c });
-        if (i % 4 === 0) glowPoints.push({ x: p.x, z: p.z, h: p.y, color: c, power: 0.4 });
+      const [key, mk] = pieces[k % pieces.length];
+      const mid = at(s, 0.5).add(new THREE.Vector3(0, -1.1, 0));
+      addSign(key, mk, 0.85, mid, s.ux, s.uz);
+      glowPoints.push({ x: mid.x, z: mid.z, h: mid.y, color: new THREE.Color(1, 0.92, 0.72), power: 0.6 });
+      for (const [j, t] of [0.25, 0.75].entries()) {
+        const p = at(s, t).add(new THREE.Vector3(0, -0.6 - HH * 1.3, 0));
+        const c = pastel[(k * 2 + j) % pastel.length].clone().multiplyScalar(0.8);
+        lanterns.push({ m: new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(1.4, 1.4, 1.4)), c });
+        glowPoints.push({ x: p.x, z: p.z, h: p.y, color: c, power: 0.45 });
       }
-      if (k++ % 4 === 1) {
-        const mid = at(s, 0.5).add(new THREE.Vector3(0, -1.2, 0));
-        addSign('moon', () => signMaterial(faceTexture('', '#f6eccb', '#efe0b0', '#efe0b0')), 0.9, mid, s.ux, s.uz);
-        glowPoints.push({ x: mid.x, z: mid.z, h: mid.y, color: new THREE.Color(1, 0.92, 0.7), power: 0.8 });
-      }
-      const mid = at(s, 0.5);
-      decorLights.push({ x: mid.x, z: mid.z, h: 6, color: new THREE.Color(1, 0.8, 0.6), power: 0.04 });
+      decorLights.push({ x: mid.x, z: mid.z, h: 6, color: new THREE.Color(1, 0.85, 0.65), power: 0.035 });
+      k++;
     });
   }
 

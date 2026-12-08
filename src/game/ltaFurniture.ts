@@ -81,6 +81,8 @@ export const ltaRailPanels: LtaRailPanel[] = [];
 export interface LtaFurnitureOpts {
   scene: THREE.Scene;
   data: LtaFurnitureData;
+  /** English -> Chinese street names (public/data/open/street_names_zh.json); STREET_CN fills gaps */
+  zh?: Map<string, string>;
   roads: RoadLike[];
   /** building outlines as drawn (OSM, five-foot ways included) */
   outlines: XZ[][];
@@ -1111,7 +1113,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         }
         // Chinatown pole signs all carry the Chinese plate under the English one (Commons, Smith St 2018-10-05)
         const inCt = x > -150 && x < 300 && z > -200 && z < 330;
-        face = streetNameFace(plateName(n), code === 6004 || inCt ? STREET_CN[n] ?? null : null, code !== 6001);
+        face = streetNameFace(plateName(n), code === 6004 || inCt ? o.zh?.get(n) ?? STREET_CN[n] ?? null : null, code !== 6001);
       } else face = faceForSign(type);
       if (!face) {
         skip(L, 'unknown type');
