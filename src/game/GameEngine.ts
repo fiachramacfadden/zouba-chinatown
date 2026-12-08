@@ -517,6 +517,9 @@ export class GameEngine {
   private lastBlockedNotice = 0;
   private metNpcIds = new Set<string>();
   private lastPedHit = 0;
+  /** Since when (ms) a pedestrian has been holding the car up, and the last frame they did. */
+  private pedHoldSince = 0;
+  private pedHoldLast = -1e9;
   /** Knockdowns, wanted stars and police pursuits. */
   private chaos!: ChaosSystem;
   /** People on foot: avoidance, traffic braking corridors, car hit tests (body/crowd.ts). */
@@ -3255,16 +3258,18 @@ export class GameEngine {
   /** Dev: knock over the nearest pedestrian as if hit by a car at ~45 km/h. */
   public debugKnockdown() {
     let best: PersonEntity | null = null;
-    let bd = 60;
+    // the nearest walker; after a rampage the street close by may have emptied (everyone fled), so any
+    // distance will do, and the caller goes to them
+    let bd = Infinity;
     for (const p of this.people) {
-      if (p.knock || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing') continue;
+      if (p.knock || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing' || this.chaos.isDown(p as unknown as ChaosPerson)) continue;
       const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
       if (d < bd) {
         bd = d;
         best = p;
       }
     }
-    if (!best) return { error: 'nobody within 60 m' };
+    if (!best) return { error: 'nobody about' };
     const h = Math.atan2(best.obj.position.x - this.playerPos.x, best.obj.position.z - this.playerPos.z);
     const cx = best.obj.position.x - Math.sin(h) * 2.4;
     const cz = best.obj.position.z - Math.cos(h) * 2.4;
@@ -3331,6 +3336,10 @@ export class GameEngine {
   }
 
   public setInputPaused(paused: boolean) {
+    // Held keys are dropped only when a card actually opens or closes. The UI re-asserts the current state
+    // whenever its mission / lesson / order bookkeeping ticks over; clearing then silently let go of a held
+    // W mid-drive (the car stopped dead and, until the key was pressed again, seemed stuck).
+    if (paused === this.inputPaused) return;
     this.inputPaused = paused;
     this.keys.clear();
   }
@@ -4891,7 +4900,27 @@ export class GameEngine {
     if (imp.j <= 0) return;
     // The contact point sits inside the other body; step a little further in to be sure.
     const px = imp.x - imp.nx * 0.15, pz = imp.z - imp.nz * 0.15;
-    const jx = -imp.j * imp.nx, jz = -imp.j * imp.nz;
+    let jx = -imp.j * imp.nx, jz = -imp.j * imp.nz;
+    // Leaning on a car with the engine (a slow push, not a crash): it is shoved along at a crawl, as in
+    // GTA, so a car boxed in by queuing traffic can always shunt its way out. The crash impulse alone is
+    // tiny at walking pace and the other car's brakes and lane-keeping would soak it straight up.
+    const car = this._drive?.car;
+    if (car && imp.strength < 2.5 && car.s.throttleOut > 0.2) {
+      const dir = car.s.gear === -1 ? -1 : 1;
+      const fx = Math.sin(car.s.h) * dir, fz = Math.cos(car.s.h) * dir;
+      if (-(fx * imp.nx + fz * imp.nz) > 0.35) {
+        const m2 = Number.isFinite(imp.m2) ? imp.m2 : OTHER_MASS[2];
+        const want = 1.1 * Math.min(1, 2200 / m2);
+        const g = this.crashBodyAt(px, pz, 0.35)?.g;
+        const kv = g ? this.knock.velocity(g) : null;
+        const have = kv ? -(kv.vx * imp.nx + kv.vz * imp.nz) : 0;
+        if (have < want) {
+          const jp = m2 * (want - have) * 0.5;
+          jx -= jp * imp.nx;
+          jz -= jp * imp.nz;
+        }
+      }
+    }
     const inBox = (g: THREE.Object3D, hw: number, hl: number) => {
       const dx = px - g.position.x, dz = pz - g.position.z;
       const h = g.rotation.y;
@@ -4996,15 +5025,26 @@ export class GameEngine {
           this.camRig.addTrauma(0.2);
           if (this.engaged === hitP) this.engaged = null;
         } else {
-          vs.speed = 0;
-          drive.car?.scaleVelocity(0);
-          this.chaos.nudge(hitP, m.x, m.z, vs.heading);
           const now = performance.now();
+          // A slow nudge stops the car and the person staggers aside. Someone who cannot step aside (lying in
+          // the road after a knock-down, or held up against something) must not pin the car for good: the
+          // car may then creep at walking pace, pushing past, in either direction.
+          if (now - this.pedHoldLast > 400) this.pedHoldSince = now; // a new hold-up (not the same one going on)
+          this.pedHoldLast = now;
+          const held = now - this.pedHoldSince > 1200 || this.chaos.isDown(hitP as unknown as ChaosPerson);
+          if (!held) {
+            vs.speed = 0;
+            drive.car?.scaleVelocity(0);
+          } else if (drive.car && drive.car.speed > 1.2) {
+            drive.car.scaleVelocity(1.2 / drive.car.speed);
+            vs.speed = Math.sign(vs.speed) * 1.2;
+          }
+          this.chaos.nudge(hitP, m.x, m.z, vs.heading);
           if (now - this.lastPedHit > 2500) {
             this.lastPedHit = now;
             this.playHorn();
           }
-          return;
+          if (!held) return;
         }
       }
     }
