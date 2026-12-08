@@ -272,6 +272,14 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     crateStack(b, dc, X(1.2), Dp - 0.3, 0, 3 + Math.floor(rnd() * 2), ['#e0b81c', '#1f7a3d', '#e0b81c', '#b3141d']);
     if (W > 4.4) crateStack(b, dc, X(1.68), Dp - 0.3, 0.05, 2, ['#b3141d', '#e0b81c']);
   }
+  // a shallow shop's back wall carries what a deep one spreads down its side: the food menu, clock, calendar, licence
+  if (Dp <= 4.0 && leftW > 2.4) {
+    wallPrint(b, dc.dishes, X(leftW * 0.62), 2.05, Dp - 0.004, 0.5, 0.78, Math.PI, '#b3141d', '#f4ead2');
+    wallClock(b, dc, X(leftW * 0.62 + 0.62), 2.3, Dp - 0.004, Math.PI);
+    wallPrint(b, dc.calendar, X(leftW * 0.62 - 0.62), 1.95, Dp - 0.004, 0.26, 0.39, Math.PI, null, '#c9414a');
+    wallPrint(b, dc.grade, X(leftW * 0.62 + 0.62), 1.75, Dp - 0.004, 0.2, 0.26, Math.PI, '#2a2a2a');
+    tubeLight(b, X(leftW * 0.5), 2.75, Dp - 0.06, 1.22, 0); // a batten on the back wall, as shallow shops mount them
+  }
   // price cards hung under the menu
   wallPrint(b, dc.specials[1], X(stallMid - 0.5), 2.03, 0.56, 0.3, 0.2, Math.PI, null, '#ff8ad0');
   wallPrint(b, dc.specials[2], X(stallMid + 0.45), 2.03, 0.56, 0.3, 0.2, Math.PI, null, '#7dffb0');

@@ -585,9 +585,15 @@ export function gasCylinder(b: RoomBuilder, dc: RoomDecals, x: number, z: number
 /** Stacked red plastic stools (the spare seats every coffee shop keeps). */
 function stoolGeo(): THREE.BufferGeometry {
   return cached('plasticstool', () => {
-    const body = lathe([[0.17, 0], [0.175, 0.01], [0.135, 0.42], [0.14, 0.445], [0.13, 0.455], [0.02, 0.46], [0.018, 0.45], [0.0005, 0.45]], 4, [1, 2, 3, 4]).clone();
-    body.rotateY(Math.PI / 4);
-    return body;
+    // the round moulded stool: flared skirt with four leg cut-outs suggested by ribs, rolled seat rim, dished top with a finger hole
+    const body = lathe([[0.168, 0], [0.172, 0.006], [0.16, 0.02], [0.132, 0.4], [0.136, 0.43], [0.145, 0.445], [0.142, 0.456], [0.12, 0.46], [0.03, 0.452], [0.022, 0.44], [0.0005, 0.44]], 22, [1, 2, 4, 6]).clone();
+    const parts = [body];
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const rib = new THREE.BoxGeometry(0.03, 0.36, 0.012).rotateX(-0.073).translate(0, 0.21, 0.148).rotateY(a);
+      parts.push(rib);
+    }
+    return mergeAll(parts);
   });
 }
 export function stoolStack(b: RoomBuilder, dc: RoomDecals, x: number, z: number, n: number, color = '#c8141e') {
