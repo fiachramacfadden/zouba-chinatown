@@ -45,7 +45,24 @@ export interface PersonSlot {
   name?: string;
   /** who they are: an older Chinese auntie / uncle (kopitiam staff and regulars); default: anyone from the crowd */
   elder?: boolean;
+  /** what they are doing (room-local coordinates): see roomPose.ts */
+  act?: SlotAct;
 }
+
+/** A person's activity, in room-local metres. */
+export type SlotAct =
+  /** seated at a table: forearms on its top. style 0 both arms, 1 right arm (left on the lap), 2 left arm, 3 hands together */
+  | { kind: 'table'; x: number; z: number; top: number; r: number; style: number }
+  /** pulling kopi between a pot and a mug */
+  | { kind: 'pull' }
+  /** wiping the table at (x, z) */
+  | { kind: 'wipe'; x: number; z: number; top: number; r: number }
+  /** carrying cups along a path and back, pausing at each end */
+  | { kind: 'carry'; path: [number, number][] }
+  /** behind the counter: turns to face a customer who walks up */
+  | { kind: 'serve' }
+  /** working at a bench (the stirring clip) */
+  | { kind: 'work' };
 
 export interface RoomContent {
   people: PersonSlot[];
@@ -84,11 +101,16 @@ export interface RoomPersonSpawn {
   seat?: number;
   name?: string;
   elder?: boolean;
+  /** base clip: default idle (or talk); 'cook' = working at a bench; 'walk' = idle now, the walk clip handed back for the room to drive */
+  clip?: 'idle' | 'cook' | 'walk';
+  /** seated with the arms posed by the room: the crowd's own eating layer is left off */
+  tablePose?: boolean;
 }
 
 export interface RoomPersonHandle {
   root: THREE.Object3D;
   mixer: THREE.AnimationMixer;
+  clips?: { idle: THREE.AnimationClip; walk: THREE.AnimationClip; walkSpeed: number };
   /** the engine's own record of the person */
   person: unknown;
 }

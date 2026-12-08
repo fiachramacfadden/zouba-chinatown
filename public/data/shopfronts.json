@@ -2152,7 +2152,7 @@
   "nx": -0.858,
   "nz": -0.514,
   "road": "South Bridge Road",
-  "kind": "cafe",
+  "kind": "eating house",
   "en": "Nanyang Old Coffee",
   "cn": "南洋老咖啡",
   "bg": "#f4efe4",
@@ -2172,7 +2172,8 @@
   },
   "lookConfidence": "high",
   "signMount": "awning+facade",
-  "placeId": "ChIJVdnsLA0Z2jERKE-IxD9TvRI"
+  "placeId": "ChIJVdnsLA0Z2jERKE-IxD9TvRI",
+  "r19": "kopitiam pass 2026-12-08: Nanyang Old Coffee, 268 South Bridge Rd: kopi and toast coffee shop with a small coffee museum upstairs (chinatown.sg, reviews)"
  },
  "-270.9,-44.6": {
   "x": -270.9,
@@ -2916,11 +2917,11 @@
   "nx": -0.992,
   "nz": -0.127,
   "road": "Keong Saik Road",
-  "kind": "restaurant",
+  "kind": "eating house",
   "en": "Tong Ah Eating House",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "cn": "東亞餐室",
+  "bg": "#fbf3df",
+  "fg": "#b3261e",
   "font": "serif",
   "src": "osm",
   "poi": "n3759845201",
@@ -2938,7 +2939,10 @@
   },
   "lookConfidence": "high",
   "signMount": "awning",
-  "placeId": "ChIJXarXfHIZ2jERThica3FTRsY"
+  "placeId": "ChIJXarXfHIZ2jERThica3FTRsY",
+  "cnFont": "kai",
+  "tables": true,
+  "r19": "kopitiam pass 2026-12-08: Tong Ah Eating House at 35 Keong Saik Rd since July 2013 (Wikipedia Tong Ah Building); a coffee shop"
  },
  "-66.5,89.0": {
   "x": -66.5,
@@ -5553,11 +5557,11 @@
   "nx": -0.504,
   "nz": 0.864,
   "road": "Temple Street",
-  "kind": "restaurant",
+  "kind": "eating house",
   "en": "Yi Xin Vegeterian Food",
   "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#fbf3df",
+  "fg": "#b3261e",
   "font": "serif",
   "src": "osm",
   "poi": "n3756845520",
@@ -5571,7 +5575,8 @@
   },
   "lookConfidence": "low",
   "signMount": "awning",
-  "placeId": "ChIJc6_nO3MZ2jERq6-v5ATVrVY"
+  "placeId": "ChIJc6_nO3MZ2jERq6-v5ATVrVY",
+  "r19": "kopitiam pass 2026-12-08: Yi Xin Vegetarian: cai fan eating house (reviews); NEA list: 3 stall licences at 39/41 Temple St"
  },
  "205.7,-143.7": {
   "x": 205.7,
@@ -7592,11 +7597,11 @@
   "nx": 0.768,
   "nz": 0.64,
   "road": "New Bridge Road",
-  "kind": "restaurant",
+  "kind": "eating house",
   "en": "Tiong Shian Porridge House",
   "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#fbf3df",
+  "fg": "#b3261e",
   "font": "serif",
   "src": "osm",
   "poi": "n3756803577",
@@ -7613,7 +7618,9 @@
   },
   "lookConfidence": "medium",
   "signMount": "awning",
-  "placeId": "ChIJVWzmBXMZ2jERNM1Nta9wncs"
+  "placeId": "ChIJVWzmBXMZ2jERNM1Nta9wncs",
+  "tables": true,
+  "r19": "kopitiam pass 2026-12-08: Tiong Shian Porridge Centre, 265 New Bridge Rd: a coffee shop, about 40 tables, half on the pavement (Burpple/OpenRice reviews); NEA list: 5 licences at 265 New Bridge Rd, 4 of them stall holders"
  },
  "334.7,-91.3": {
   "x": 334.7,
@@ -9630,10 +9637,10 @@
   "nz": 0.187,
   "road": "Keong Saik Road",
   "kind": "restaurant",
-  "en": "Potato Head",
-  "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "en": "SAM KOK LAU",
+  "cn": "三角楼",
+  "bg": "#efeeea",
+  "fg": "#a8283a",
   "font": "serif",
   "src": "osm",
   "poi": "n4882160421",
@@ -9642,13 +9649,16 @@
   "addr": null,
   "look": {
    "wall": "#efeeea",
-   "shutter": "#8a2a35",
-   "trim": "#8a2a35",
+   "shutter": "#a8283a",
+   "trim": "#a8283a",
    "canopy": "none",
    "tiles": false
   },
   "lookConfidence": "high",
-  "signMount": "inner"
+  "signMount": "inner",
+  "sub": "Kitchen · Rooftop Bar",
+  "cnFont": "kai",
+  "r19": "kopitiam pass 2026-12-08: 36 Keong Saik Rd (Tong Ah Building): Potato Head left Oct 2024, successor 1939 closed 31 May 2025, a new multi-level restaurant and bar reported from Nov 2025 (Wikipedia); invented name in game"
  },
  "-304.2,-127.1": {
   "x": -304.2,
@@ -9656,11 +9666,11 @@
   "nx": 0.96,
   "nz": 0.281,
   "road": "Telok Ayer Street",
-  "kind": "restaurant",
+  "kind": "eating house",
   "en": "Ocean Curry Fish Head",
   "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#fbf3df",
+  "fg": "#b3261e",
   "font": "serif",
   "src": "osm",
   "poi": "n3756813985",
@@ -9676,7 +9686,8 @@
   },
   "lookConfidence": "medium",
   "signMount": "awning",
-  "placeId": "ChIJx0fufQ0Z2jER2cwMEcSPMyE"
+  "placeId": "ChIJx0fufQ0Z2jER2cwMEcSPMyE",
+  "r19": "kopitiam pass 2026-12-08: Ocean Curry Fish Head trades as a stall in a coffee shop (Makansutra); NEA list: 3 stall licences at 181 Telok Ayer St"
  },
  "110.5,195.3": {
   "x": 110.5,
@@ -13453,11 +13464,11 @@
   "nx": -0.708,
   "nz": 0.706,
   "road": "Keong Saik Road",
-  "kind": "restaurant",
+  "kind": "eating house",
   "en": "Tiong Shian Food Court",
   "cn": null,
-  "bg": "#1d1d1b",
-  "fg": "#f0e6cf",
+  "bg": "#fbf3df",
+  "fg": "#b3261e",
   "font": "serif",
   "src": "osm",
   "poi": "n5721635580",
@@ -13475,7 +13486,9 @@
   },
   "lookConfidence": "high",
   "signMount": "awning",
-  "placeId": "ChIJVWzmBXMZ2jERNM1Nta9wncs"
+  "placeId": "ChIJVWzmBXMZ2jERNM1Nta9wncs",
+  "tables": true,
+  "r19": "kopitiam pass 2026-12-08: Tiong Shian Porridge Centre, 265 New Bridge Rd: a coffee shop, about 40 tables, half on the pavement (Burpple/OpenRice reviews); NEA list: 5 licences at 265 New Bridge Rd, 4 of them stall holders"
  },
  "62.0,283.9": {
   "x": 62,
@@ -15627,7 +15640,7 @@
   "nz": 0.862,
   "road": "Smith Street",
   "src": "sv",
-  "kind": "cafe",
+  "kind": "eating house",
   "confidence": "medium",
   "bg": "#c8323a",
   "fg": "#ffffff",
@@ -15644,7 +15657,8 @@
   "en": "NANYANG OLD COFFEE",
   "cn": "南洋老咖啡",
   "signMount": "facade+inner",
-  "placeId": "ChIJVdnsLA0Z2jERKE-IxD9TvRI"
+  "placeId": "ChIJVdnsLA0Z2jERKE-IxD9TvRI",
+  "r19": "kopitiam pass 2026-12-08: Nanyang Old Coffee, 268 South Bridge Rd: kopi and toast coffee shop with a small coffee museum upstairs (chinatown.sg, reviews)"
  },
  "-26.9,103.7": {
   "x": -26.9,
@@ -23101,7 +23115,7 @@
   "nx": 0.474,
   "nz": -0.88,
   "road": "McCallum Street",
-  "kind": "restaurant",
+  "kind": "eating house",
   "src": "sv",
   "look": {
    "wall": "#ecebe6",
@@ -23120,7 +23134,8 @@
   "fg": "#c0392b",
   "font": "serif",
   "signMount": "facade",
-  "placeId": "ChIJx0fufQ0Z2jER2cwMEcSPMyE"
+  "placeId": "ChIJx0fufQ0Z2jER2cwMEcSPMyE",
+  "r19": "kopitiam pass 2026-12-08: as -304.2,-127.1 (same coffee shop, McCallum St side)"
  },
  "-309.9,-134.7": {
   "x": -309.9,
@@ -24752,7 +24767,7 @@
   "nx": -0.859,
   "nz": -0.512,
   "road": "South Bridge Road",
-  "kind": "cafe",
+  "kind": "eating house",
   "src": "sv",
   "look": {
    "wall": "#d0507a",
@@ -24768,7 +24783,8 @@
   "fg": "#ffffff",
   "font": "sans",
   "signMount": "awning",
-  "placeId": "ChIJVdnsLA0Z2jERKE-IxD9TvRI"
+  "placeId": "ChIJVdnsLA0Z2jERKE-IxD9TvRI",
+  "r19": "kopitiam pass 2026-12-08: Nanyang Old Coffee, 268 South Bridge Rd: kopi and toast coffee shop with a small coffee museum upstairs (chinatown.sg, reviews)"
  },
  "-51.9,105.3": {
   "x": -51.9,
@@ -25959,16 +25975,20 @@
   "nx": -0.868,
   "nz": 0.496,
   "road": "Teck Lim Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "photo",
   "look": {
-   "wall": "#c6c9ce",
+   "wall": "#efeeea",
    "shutter": "#a8283a",
    "trim": "#a8283a",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "bg": "#efeeea",
+  "fg": "#a8283a",
+  "layout": "none",
+  "r19": "kopitiam pass 2026-12-08: rest of the 36 Keong Saik Rd wedge ground floor, same restaurant (Commons photos 2020-12-17, 2025-03-08)"
  },
  "309.0,-58.3": {
   "x": 309,
@@ -25976,16 +25996,20 @@
   "nx": -0.868,
   "nz": 0.496,
   "road": "Teck Lim Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "photo",
   "look": {
-   "wall": "#c9cccf",
+   "wall": "#efeeea",
    "shutter": "#a8283a",
    "trim": "#a8283a",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "bg": "#efeeea",
+  "fg": "#a8283a",
+  "layout": "none",
+  "r19": "kopitiam pass 2026-12-08: rest of the 36 Keong Saik Rd wedge ground floor, same restaurant (Commons photos 2020-12-17, 2025-03-08)"
  },
  "265.2,-123.3": {
   "x": 265.2,
@@ -28198,16 +28222,21 @@
   "nx": 0.982,
   "nz": 0.187,
   "road": "Keong Saik Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "photo",
   "look": {
    "wall": "#efeeea",
-   "shutter": "#8a2a35",
-   "trim": "#8a2a35",
+   "shutter": "#a8283a",
+   "trim": "#a8283a",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "high"
+  "lookConfidence": "high",
+  "bg": "#efeeea",
+  "fg": "#a8283a",
+  "layout": "none",
+  "tables": true,
+  "r19": "kopitiam pass 2026-12-08: rest of the 36 Keong Saik Rd wedge ground floor, same restaurant (Commons photos 2020-12-17, 2025-03-08)"
  },
  "280.9,29.2": {
   "x": 280.9,
@@ -28646,16 +28675,21 @@
   "nx": -0.868,
   "nz": 0.496,
   "road": "Teck Lim Road",
-  "kind": null,
-  "src": "filler",
+  "kind": "restaurant",
+  "src": "photo",
   "look": {
-   "wall": "#c2c1c6",
-   "shutter": "#8a2a35",
-   "trim": "#8a2a35",
+   "wall": "#efeeea",
+   "shutter": "#a8283a",
+   "trim": "#a8283a",
    "canopy": "none",
    "tiles": false
   },
-  "lookConfidence": "medium"
+  "lookConfidence": "medium",
+  "bg": "#efeeea",
+  "fg": "#a8283a",
+  "layout": "none",
+  "tables": true,
+  "r19": "kopitiam pass 2026-12-08: rest of the 36 Keong Saik Rd wedge ground floor, same restaurant (Commons photos 2020-12-17, 2025-03-08)"
  },
  "247.2,-148.7": {
   "x": 247.2,

@@ -9,13 +9,13 @@ import { RoomBuilder } from './rb';
 import { floorMaterial, floorSurface, FLOOR_MEAN, FLOOR_REPEAT, roomDecals, type FloorKind } from './roomTex';
 import type { PersonSlot, RoomContent, RoomKind } from './types';
 import {
-  KM, CHAIR_SEAT, TABLE_TOP, altarShelf, condiments, crateStack, cupStack, drinksFridge, eggSaucer, eggTray, fanHub, gasCylinder, glassRiser,
+  KM, CHAIR_SEAT, TABLE_TOP, altarShelf, condiments, crateStack, cupStack, drinksFridge, eggSaucer, fanHub, gasCylinder, glassRiser, drinkRow, cashTill, tissueBox, kettle, saucerStack, cupTower,
   handBasin, juiceDispenser, kopiChair, kopiCup, kopiPot, kopiSock, labelTin, marbleTable, menuLightbox, mugRack, newspaper, openTin, shadowBlob, slicePlate, sockBunch, steelCounter,
   stoolStack, tissuePack, toastGrill, toastPlate, tubeLight, wallClock, wallFan, wallPrint, wallTv, waterRow, waterUrn,
 } from './kopiProps';
 
 const TILE: MatSpec = { pbr: 'tiles', scale: 0.8, color: '#f7f4ea', roughness: 0.32, envMapIntensity: 0.8 };
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f4f2ea', bright: 1.55, roughness: 0.95, normalScale: 0.3 };
+const CEILING: MatSpec = { color: '#f3f1ea', roughness: 0.95 };
 
 /** Wall paint above the dado and the glazed band that caps it: the palettes old coffee shops actually use. */
 const PALETTES: { wall: string; band: string }[] = [
@@ -41,7 +41,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const { flip, pal, floorKind } = finishes(rnd); // flip: the stall on the left instead of the right
   const X = (x: number) => (flip ? W - x : x);
   const RY = (ry: number) => (flip ? -ry : ry);
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: pal.wall, bright: 1.6, roughness: 0.92, normalScale: 0.35 };
+  const paint: MatSpec = { color: pal.wall, roughness: 0.9 };
   const band: MatSpec = { color: pal.band, roughness: 0.2, envMapIntensity: 0.9 };
   const people: PersonSlot[] = [];
   const fans: { x: number; y: number; z: number }[] = [];
@@ -112,8 +112,8 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   // on the front counter: glass riser, the serving gap in front of the auntie, the juice dispenser
   const counterLen = SW - 0.1;
   const cz = 0.63;
-  glassRiser(b, b.at(X(sx0 + 0.42), CH, cz - 0.05, Math.PI), 0.62, rnd); // its glass toward the customers
-  waterRow(b, b.at(X(sx0 + 0.42), CH, cz - 0.24), 6);
+  glassRiser(b, dc, b.at(X(sx0 + 0.42), CH, cz - 0.05, Math.PI), 0.62, rnd); // its glass toward the customers
+  drinkRow(b, dc, b.at(X(sx0 + 0.42), CH, cz - 0.24), 8, rnd);
   const tanks = counterLen > 2.05 ? [0, 1, 2] : [0, 2];
   const jw = (tanks.length * 0.265 + 0.03) * 1.3;
   juiceDispenser(b, dc, b.at(X(W - 0.14 - jw / 2), CH, cz + 0.04, Math.PI, 0, 0, 1.3), tanks); // 12-litre tanks, as big as the real ones
@@ -122,7 +122,11 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   wallPrint(b, dc.qr, X(gapX + 0.22), CH + 0.085, cz - 0.16, 0.11, 0.14, Math.PI, '#e9e9e9', '#d9d2e6');
   b.box(KM.whitePlastic, X(gapX + 0.22), CH, cz - 0.15, 0.12, 0.012, 0.06, 0, { detail: true });
   kopiCup(b, b.at(X(gapX - 0.05), CH, cz - 0.12, 0.6), false);
-  tissuePack(b, b.at(X(gapX - 0.25), CH, cz + 0.08, 0.3));
+  tissueBox(b, dc, b.at(X(gapX - 0.22), CH, cz - 0.02, 0.2));
+  // behind the gap, on the staff's side: saucers and cups to hand
+  saucerStack(b, b.at(X(gapX - 0.14), CH, cz + 0.22), 10 + Math.floor(rnd() * 5));
+  cupTower(b, b.at(X(gapX + 0.16), CH, cz + 0.22), 3);
+  cupTower(b, b.at(X(gapX + 0.25), CH, cz + 0.2), 2);
   b.lathe({ color: '#c8141e', roughness: 0.4 }, X(gapX + 0.02), CH, cz + 0.14, [[0.0005, 0], [0.04, 0], [0.042, 0.005], [0.042, 0.11], [0.04, 0.112]], 12, [1], { detail: true });
   for (let i = 0; i < 9; i++) b.rod({ color: ['#f4f1e6', '#e03a3a', '#2f8f4a'][i % 3], roughness: 0.5 }, [X(gapX + 0.02) + (rnd() - 0.5) * 0.05, CH + 0.02, cz + 0.14 + (rnd() - 0.5) * 0.05], [X(gapX + 0.02) + (rnd() - 0.5) * 0.09, CH + 0.22, cz + 0.14 + (rnd() - 0.5) * 0.09], 0.003, 5, { detail: true });
   cupStack(b, b.at(X(gapX + 0.36), CH, cz + 0.12), 10);
@@ -130,9 +134,11 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
 
   // on the return counter (facing the tables): trays of cups ready to go out, egg tray, specials cards
   const retMid = X(sx0 + retW / 2);
-  if (Dp > 1.8) eggTray(b, b.at(retMid, CH, 1.2));
-  if (Dp > 2.5) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) kopiCup(b, b.at(retMid - 0.08 + j * 0.16, CH, 1.62 + i * 0.16, rnd() * 6), (i + j) % 3 === 0, false);
-  if (Dp > 2.8) slicePlate(b, dc, b.at(retMid, CH, 2.25), 5);
+  // the till at the corner, keys toward the auntie; then cups ready to go out, bread for the grill, the kettle
+  if (Dp > 1.8) cashTill(b, dc, b.at(retMid, CH, 1.2, RY(Math.PI / 2)));
+  if (Dp > 2.5) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) kopiCup(b, b.at(retMid - 0.08 + j * 0.16 + (rnd() - 0.5) * 0.03, CH, 1.6 + i * 0.16 + (rnd() - 0.5) * 0.03, rnd() * 6), (i + j) % 3 === 0, rnd() < 0.7);
+  if (Dp > 2.8) slicePlate(b, dc, b.at(retMid + 0.03, CH, 1.98), 5);
+  if (Dp > 2.9) kettle(b, b.at(retMid - 0.02, CH, 2.28, RY(-0.6) + rnd() * 0.4));
 
   // the kopi station on the back bench: urn, pots with their socks, milk tins, toast grill, bread
   const benchX = X(W - 0.08 - benchW / 2);
@@ -177,7 +183,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   // hand-written specials taped to the dado behind the stall
   wallPrint(b, dc.specials[0], X(W - 0.004), 2.3, 1.1, 0.3, 0.2, RY(-Math.PI / 2), null, '#e9f26a');
   // on the counter's street face, between the two service panels
-  wallPrint(b, dc.specials[3], X(stallMid), 0.55, 0.335, 0.3, 0.2, Math.PI, null, '#f0a94a');
+  wallPrint(b, dc.specials[3], X(stallMid), 0.55, 0.328, 0.3, 0.2, Math.PI, null, '#f0a94a');
 
   // the one you order from: behind the counter, facing the five-foot way (matches the order card's auntie / uncle)
   const female = o.sign >= 0 ? o.sign % 2 === 0 : rnd() < 0.6;
@@ -185,10 +191,15 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     x: X(aisleMid), z: Math.min(1.42, Dp - 0.45), face: Math.PI, role: 'staff', female, variant: variant++, must: true, talk: true,
     // a uniform polo under an apron, as behind every drinks counter
     attire: { shirt: ['#bfe0f2', '#f2f2f2', '#f6d7a8', '#d9e6c9'][Math.floor(rnd() * 4)], apron: ['#7a1a1a', '#1f3b5c', '#2f2f2f', '#2f5d3a'][Math.floor(rnd() * 4)] },
-    name: female ? 'Auntie' : 'Uncle',
+    name: female ? 'Auntie' : 'Uncle', act: { kind: 'serve' },
   });
+  shadowBlob(b, dc, X(aisleMid), Math.min(1.42, Dp - 0.45), 0.7);
   // a helper at the kopi station, back to the room
-  if (deep && rnd() < 0.7) people.push({ x: X(aisleMid + 0.06), z: 2.3, face: RY(Math.PI / 2), role: 'staff', female: !female, variant: variant++, attire: { apron: '#2f2f2f' } });
+  // the kopi puller at the station, facing the bench
+  if (deep && rnd() < 0.8) {
+    people.push({ x: X(aisleMid + 0.04), z: 2.25, face: RY(Math.PI / 2), role: 'staff', female: !female, variant: variant++, attire: { shirt: '#f2f2f2', apron: '#2f2f2f' }, elder: rnd() < 0.5, act: { kind: 'pull' } });
+    shadowBlob(b, dc, X(aisleMid + 0.04), 2.25, 0.7);
+  }
 
   // ------------------------------------------------------------ tables, chairs, diners
   // Tables in room coordinates; `seats` are the ways the sitters look (0 = inward, PI = out to the street).
@@ -213,6 +224,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     const tx = t.x, tz = t.z;
     marbleTable(b, dc, tx, tz, 0.42);
     const used: number[] = [];
+    const reads = new Map<number, boolean>();
     for (const a of t.seats) {
       const dirX = Math.sin(a), dirZ = Math.cos(a); // the way the sitter looks: the chair is on the other side of the table
       const chx = tx - dirX * CD, chz = tz - dirZ * CD;
@@ -220,19 +232,30 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
       const taken = rnd() < (a === 0 && tz < 2 ? 0.6 : 0.78); // mid-morning: most seats taken
       // empty chairs are left as people leave them: pushed back a little, turned a little
       const pulled = !taken && rnd() < 0.3 ? 0.08 + rnd() * 0.1 : 0;
-      const turn = (rnd() - 0.5) * (taken ? 0.08 : 0.5);
-      kopiChair(b, dc, chx - dirX * pulled, chz - dirZ * pulled, a + turn);
+      // no two chairs stand quite alike: each a little off its mark and off square, the timber a shade lighter or darker
+      const turn = (rnd() - 0.5) * (taken ? 0.26 : 0.6);
+      const jx = (rnd() - 0.5) * 0.07, jz = (rnd() - 0.5) * 0.07;
+      const px = chx - dirX * pulled + jx, pz = chz - dirZ * pulled + jz;
+      const shade = 0.8 + rnd() * 0.34;
+      b.setTint(new THREE.Color(shade, shade * (0.97 + rnd() * 0.05), shade * (0.94 + rnd() * 0.08)));
+      kopiChair(b, dc, px, pz, a + turn);
+      b.setTint(null);
       if (taken) {
-        // kopitiam regulars are mostly older uncles and aunties
-        people.push({ x: chx, z: chz, face: a, role: 'diner', female: rnd() < 0.35, variant: variant++, seat: CHAIR_SEAT, elder: rnd() < 0.6 });
+        // kopitiam regulars are mostly older uncles and aunties; each sits to the table in their own way
+        const reading = rnd() < 0.22;
+        people.push({
+          x: px, z: pz, face: a + turn * 0.6, role: 'diner', female: rnd() < 0.35, variant: variant++, seat: CHAIR_SEAT, elder: rnd() < 0.6,
+          act: { kind: 'table', x: tx, z: tz, top: TABLE_TOP, r: 0.42, style: reading ? 3 : Math.floor(rnd() * 3) },
+        });
         used.push(a);
+        reads.set(a, reading);
       }
     }
     for (const a of used) {
       // each diner's kopi within reach on their side of the table, toast or eggs beside it
       const px = tx - Math.sin(a) * 0.24, pz = tz - Math.cos(a) * 0.24;
       kopiCup(b, b.at(px + Math.cos(a) * 0.09, TABLE_TOP, pz - Math.sin(a) * 0.09, rnd() * 6), rnd() < 0.3, true);
-      const r = rnd();
+      const r = reads.get(a) ? 0.9 : rnd() * 0.72;
       if (r < 0.3) toastPlate(b, dc, b.at(px - Math.cos(a) * 0.1, TABLE_TOP, pz + Math.sin(a) * 0.1, a + 0.3));
       else if (r > 0.72) newspaper(b, dc, b.at(px - Math.cos(a) * 0.14, TABLE_TOP, pz + Math.sin(a) * 0.14, a + Math.PI + (rnd() - 0.5) * 0.5)); // the morning paper
       else if (r < 0.55) eggSaucer(b, b.at(px - Math.cos(a) * 0.1, TABLE_TOP, pz + Math.sin(a) * 0.1));
@@ -245,6 +268,24 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
       b.add(KM.ceramic, new THREE.CylinderGeometry(0.09, 0.07, 0.012, 16), b.at(tx + 0.14, TABLE_TOP + 0.006, tz - 0.12), { detail: true });
     }
   }
+  // a helper out on the floor: wiping down a table nobody is at, or carrying cups out from the counter and back
+  let carrier = false;
+  const emptyT = tables.find((t) => !people.some((p) => p.act?.kind === 'table' && p.act.x === t.x && p.act.z === t.z));
+  const farT = tables[tables.length - 1];
+  if (emptyT && rnd() < 0.75) {
+    const side = emptyT.x < W / 2 ? 1 : -1; // stand on the side with more room
+    const sx = emptyT.x + side * 0.72, sz = emptyT.z + 0.1;
+    if (sx > 0.35 && sx < W - 0.35) {
+      people.push({ x: sx, z: sz, face: side > 0 ? -Math.PI / 2 : Math.PI / 2, role: 'staff', female: rnd() < 0.5, variant: variant++, attire: { shirt: '#f2f2f2', apron: '#2f5d3a' }, act: { kind: 'wipe', x: emptyT.x, z: emptyT.z, top: TABLE_TOP, r: 0.42 } });
+      shadowBlob(b, dc, sx, sz, 0.7);
+    }
+  } else if (farT && Dp > 5 && leftW > 1.9) {
+    // from the return counter down the clear side of the room to the last table
+    const ax = X(sx0 - 0.5), wx = farT.x + (farT.x < W / 2 ? 0.95 : -0.95);
+    const lane = Math.max(0.4, Math.min(W - 0.4, wx));
+    carrier = true;
+    people.push({ x: ax, z: 2.0, face: 0, role: 'staff', female: rnd() < 0.5, variant: variant++, attire: { shirt: '#f2f2f2', apron: '#2f5d3a' }, act: { kind: 'carry', path: [[ax, 2.0], [ax, Math.min(4.9, farT.z - 0.9)], [lane, farT.z - 0.2]] } });
+  }
   // tables set out in the five-foot way, with the red and blue plastic stools every coffee shop stacks at night
   if (o.walkway > 1.6) {
     const n = W > 4.2 ? 2 : 1;
@@ -256,7 +297,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
         const sx = tx - Math.sin(a) * 0.66, sz = tz - Math.cos(a) * 0.66;
         stoolStack(b, dc, sx, sz, 1, ['#c8141e', '#1f4fa3', '#1f7a3d'][Math.floor(rnd() * 3)]);
         if (rnd() < 0.7) {
-          people.push({ x: sx, z: sz, face: a, role: 'diner', female: rnd() < 0.3, variant: variant++, seat: 0.46, elder: rnd() < 0.7 });
+          people.push({ x: sx, z: sz, face: a, role: 'diner', female: rnd() < 0.3, variant: variant++, seat: 0.46, elder: rnd() < 0.7, act: { kind: 'table', x: tx, z: tz, top: TABLE_TOP, r: 0.4, style: Math.floor(rnd() * 3) } });
           used.push(a);
         }
       }
@@ -284,7 +325,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   wallPrint(b, dc.specials[1], X(stallMid - 0.5), 2.03, 0.56, 0.3, 0.2, Math.PI, null, '#ff8ad0');
   wallPrint(b, dc.specials[2], X(stallMid + 0.45), 2.03, 0.56, 0.3, 0.2, Math.PI, null, '#7dffb0');
   // someone standing at the return counter waiting for their order
-  if (rnd() < 0.45 && leftW > 1.6) people.push({ x: X(sx0 - 0.42), z: 1.75 + rnd() * 0.4, face: RY(Math.PI / 2), role: 'stand', female: rnd() < 0.5, variant: variant++ });
+  if (rnd() < 0.45 && leftW > 1.6 && !carrier) people.push({ x: X(sx0 - 0.42), z: 1.75 + rnd() * 0.4, face: RY(Math.PI / 2), role: 'stand', female: rnd() < 0.5, variant: variant++ });
 
   // ------------------------------------------------------------ walls: clock, calendar, fans, prints, altar, TV
   const lw = X(0.004); // the dining-side wall

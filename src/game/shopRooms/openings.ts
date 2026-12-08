@@ -35,8 +35,11 @@ export interface ShopOpening {
   /** room space available behind the opening: metres to the left of p0 and right of p1 up to the party walls */
   padL: number;
   padR: number;
-  /** how deep the building runs behind the shopfront line (m) */
+  /** how deep the room may run behind the shopfront line (m): the plot's depth there */
   depth: number;
+  /** the plot's measured depth behind the opening: shallowest of five samples, and their median */
+  plotMin: number;
+  plotMed: number;
 }
 
 const openings: ShopOpening[] = [];
@@ -121,7 +124,7 @@ function nearestInRing(ring: [number, number][], x: number, z: number, dx: numbe
   return best;
 }
 
-export interface OpeningReport extends Omit<ShopOpening, 'id' | 'depth' | 'padL' | 'padR'> {
+export interface OpeningReport extends Omit<ShopOpening, 'id' | 'depth' | 'padL' | 'padR' | 'plotMin' | 'plotMed'> {
   /** party-wall to party-wall span of the unit on the shopfront line (world XZ), left and right from the street */
   u0: [number, number];
   u1: [number, number];
@@ -138,7 +141,7 @@ export function reportShopOpening(r: OpeningReport): number {
   const rec: ShopfrontRecord = { front: r.front, trade: r.trade, kind: r.kind, x: (r.p0[0] + r.p1[0]) / 2, z: (r.p0[1] + r.p1[1]) / 2, nx: r.nx, nz: r.nz, w, en: r.en, room: -1 };
   fronts.push(rec);
   if (!enabled || !supported.has(r.front)) return -1;
-  if (w < 1.2) return -1;
+  if (w < 0.8) return -1;
   const ax = -r.nz, az = r.nx; // left to right as seen from the street
   const mx = (r.p0[0] + r.p1[0]) / 2, mz = (r.p0[1] + r.p1[1]) / 2;
   // depth of the plot behind the middle and both ends of the opening: the room must fit all three
@@ -151,8 +154,11 @@ export function reportShopOpening(r: OpeningReport): number {
   // The shallowest sample, unless it is an outlier (a ray that slips out at a corner of a skewed plot): then the
   // median. A shop on a plot with almost nothing behind the five-foot way still gets a room 2.4 m deep: the
   // shopfront is real, so the stall behind it must be too.
-  let depth = ds[0] > 1.35 ? ds[0] : ds[2];
-  depth = Math.max(depth, 2.6);
+  // The room fits the plot: never deeper than the shallowest sample, so it cannot come out through the back of a
+  // thin building. (A sample under 0.9 m is a ray slipping out at a skewed corner: the next one up is taken.)
+  // Shallow plots get a wall shop (shopRooms/kiosk.ts) and not a full room pushed through the wall.
+  let depth = ds.find((v) => v >= 0.9) ?? 0.9;
+  depth = Math.max(depth, 0.9);
   // side room up to the party walls, but never outside the building outline (sampled 1.5 m in)
   const sx = mx - r.nx * 1.5, sz = mz - r.nz * 1.5;
   const toL = nearestInRing(r.ring, sx, sz, -ax, -az), toR = nearestInRing(r.ring, sx, sz, ax, az);
@@ -161,7 +167,7 @@ export function reportShopOpening(r: OpeningReport): number {
   const padR = Math.max(0, Math.min(uR, toR - w / 2 - 0.12));
   const { u0: _u0, u1: _u1, ring: _ring, ...rest } = r;
   void _u0; void _u1; void _ring;
-  const o: ShopOpening = { ...rest, id: openings.length, padL, padR, depth };
+  const o: ShopOpening = { ...rest, id: openings.length, padL, padR, depth, plotMin: ds[0], plotMed: ds[2] };
   openings.push(o);
   rec.room = o.id;
   for (const f of listeners) f(o);

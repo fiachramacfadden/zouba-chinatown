@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { setStreetSignsNight } from './streetSigns';
+import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -7,6 +8,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
+import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
@@ -754,7 +756,7 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
-    shopRooms.attach(this.scene);
+    shopRooms.attach(this.scene, this.renderer);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {
@@ -843,6 +845,7 @@ export class GameEngine {
       const cfg = await (early ?? Promise.reject()).catch(() => fetch('/api/maps-config').then((r) => r.json()));
       if (!cfg?.mapsApiKey) {
         console.warn('No Maps key: skipping Google 3D Tiles');
+        setSkylineFallback(true); // plain massing skyline in place of the tiles
         this.markLoaded('tiles');
         return;
       }
@@ -956,6 +959,7 @@ export class GameEngine {
       this.tilesCalibStart = performance.now();
     } catch (err) {
       console.error('Google 3D Tiles failed to start:', err);
+      setSkylineFallback(true);
       this.markLoaded('tiles');
     }
   }
@@ -1620,6 +1624,8 @@ export class GameEngine {
             ? makeHuman(s.female, v, s.role === 'diner' ? 'diner' : 'ped', { ...pickLook(s.female, v, 'ped'), archetype: s.female ? 'auntie' : 'uncle' }, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined, keepArchetype: true })
             : makeHuman(s.female, v, role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
           if (s.role === 'staff') h.model.userData.zbStaff = true;
+          // their arms are posed onto the real table by the room (shopRooms/roomPose.ts), not by the hawker-table layer
+          if (s.tablePose) h.model.userData.zbTablePose = true;
           if (s.role === 'diner') {
             const root = place(h, h.clips.idle, s.x, s.y + 0.45 - h.hip, s.z, s.heading, false);
             const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
@@ -1637,10 +1643,10 @@ export class GameEngine {
             const person = addPerson(h, root, h.clips.idle, 'diner', s.female);
             return { root, mixer: h.mixer, person };
           }
-          const clip = s.talk ? h.clips.talk : h.clips.idle;
+          const clip = s.clip === 'cook' ? h.clips.cook : s.clip === 'idle' || s.clip === 'walk' ? h.clips.idle : s.talk ? h.clips.talk : h.clips.idle;
           const root = place(h, clip, s.x, s.y, s.z, s.heading, false);
           const person = addPerson(h, root, clip, s.role === 'staff' ? 'cook' : 'standing', s.female, s.name);
-          return { root, mixer: h.mixer, person };
+          return { root, mixer: h.mixer, person, clips: s.clip === 'walk' ? { idle: h.clips.idle, walk: h.clips.walk, walkSpeed: walkSpeed(h) } : undefined };
         },
         despawn: (r) => {
           const person = r.person as PersonEntity;
@@ -2138,7 +2144,7 @@ export class GameEngine {
   private waoExclude(o: THREE.Object3D) {
     if (o === this.playerRoot || o === this.skyDome.mesh || (this.tiles && o === this.tiles.group)) return true;
     for (const inst of this.spots) if (inst.vehicleState && inst.vehicleState.group === o) return true;
-    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern|streetSigns|bladeSign|roundSigns|aFrames|signBrackets)/i.test(o.name);
+    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern|streetSigns|bladeSign|roundSigns|aFrames|signBrackets|lampHaze)/i.test(o.name);
   }
 
   private bakeWorldAO() {
@@ -3994,13 +4000,14 @@ export class GameEngine {
     if (isNight) {
       this.skyDome.mesh.visible = true;
       // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
-      this.skyDome.uniforms.uTopColor.value.set('#0e131c');
-      this.skyDome.uniforms.uHorizonColor.value.set('#262830');
+      // (night photos over Chinatown: the zenith never goes black through the haze and light pollution)
+      this.skyDome.uniforms.uTopColor.value.set('#1b212e');
+      this.skyDome.uniforms.uHorizonColor.value.set('#3b3a40');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
-      this.scene.background = new THREE.Color('#0a0d14');
+      this.scene.background = new THREE.Color('#121826');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.setFog('#1a1a1e', 0.0018);
+      this.setFog('#26272d', 0.0018);
       this.hemiLight.color.set('#6f80a0');
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
@@ -4010,6 +4017,7 @@ export class GameEngine {
       setGiDay(false);
       setStreetLanternsNight(true);
       setStreetSignsNight(true);
+      setLampHazeNight(this.scene, true);
       setHallShaftsDay(false);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
@@ -4033,6 +4041,7 @@ export class GameEngine {
       setGiDay(true);
       setStreetLanternsNight(false);
       setStreetSignsNight(false);
+      setLampHazeNight(this.scene, false);
       setHallShaftsDay(true);
       for (const nl of this.city.nightLights) nl.intensity = 5; // a hint of the pendants by day; the GI bake lights the hall
       setCarLamps(false);
@@ -6893,6 +6902,7 @@ export class GameEngine {
     this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.life.apply(now, this.camera.position);
+    shopRooms.pose(dt, this.camera.position, this.activeVehicle ? null : this.playerPos);
     this.applyHandshakePoses();
     this.chaos.applyPoses(now);
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);

@@ -48,7 +48,7 @@ const BY_TRADE: Record<string, Partial<CounterStyle>> = {
   'money changer': { wall: '#e9e4d6', stockColor: '#9aa6b0', customers: 0.8 },
 };
 const styleOf = (front: string, trade: string): CounterStyle => ({ ...(BY_FRONT[front] ?? BY_FRONT.glass), ...(BY_TRADE[trade] ?? {}) });
-const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f4f2ea', bright: 1.55, roughness: 0.95, normalScale: 0.3 };
+const CEILING: MatSpec = { color: '#f3f1ea', roughness: 0.95 };
 const farOf = (st: CounterStyle) => ({ wall: st.wall, dado: st.wall, floor: st.floorMean, dadoH: 0, ...(st.walls === 'shelves' || st.walls === 'rails' ? { side: st.stockColor, sideH: 1.9 } : {}) });
 
 function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameters<RoomKind['build']>[2], rnd: () => number): RoomContent {
@@ -57,7 +57,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const W = d.width, Dp = d.depth, H = d.height;
   const people: PersonSlot[] = [];
   let variant = 1 + Math.floor(rnd() * 900);
-  const paint: MatSpec = { pbr: 'plaster', scale: 2.4, color: st.wall, bright: 1.6, roughness: 0.92, normalScale: 0.35 };
+  const paint: MatSpec = { color: st.wall, roughness: 0.9 };
   const g = new Goods(Math.floor(rnd() * 100000) + 9);
 
   b.floor(st.floor, 0, 0, W, Dp, 0, true, 0.4);
@@ -131,6 +131,37 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
         wallPrint(b, dc.licence, W - 0.004, 1.7, Math.min(z1, 2.6), 0.4, 0.3, -Math.PI / 2, '#2a2a2a');
       }
     }
+  }
+  if (st.walls === 'chairs') {
+    // an office or clinic at work: filing cabinets and a water dispenser on the back wall, a second desk with someone at it, notices
+    for (let i = 0; i < 3; i++) {
+      const fx = 0.45 + i * 0.48;
+      b.box({ color: '#b9bec2', roughness: 0.45, metalness: 0 }, fx, 0, Dp - 0.3, 0.46, 1.32, 0.56);
+      for (let k = 0; k < 4; k++) {
+        b.box({ color: '#8f959a', roughness: 0.5 }, fx, 0.06 + k * 0.32, Dp - 0.585, 0.42, 0.28, 0.012, 0, { detail: true });
+        b.box(KM.chrome, fx, 0.2 + k * 0.32, Dp - 0.6, 0.12, 0.015, 0.02, 0, { detail: true });
+      }
+    }
+    b.box({ color: '#b08a56', roughness: 0.9 }, 0.5, 1.32, Dp - 0.3, 0.4, 0.28, 0.3, 0.1);
+    shadowBlob(b, dc, 0.93, Dp - 0.3, 1.8, 0.9);
+    const wx = W - 0.45;
+    b.box(KM.whitePlastic, wx, 0, Dp - 0.26, 0.32, 0.98, 0.34);
+    b.lathe({ color: '#8fc4e8', roughness: 0.1, transparent: true, opacity: 0.6, noAO: true }, wx, 0.98, Dp - 0.26, [[0.0005, 0.42], [0.05, 0.4], [0.13, 0.36], [0.135, 0.06], [0.06, 0.03], [0.04, 0]], 14, [], { noFlat: true });
+    b.box({ color: '#2f6fb0', roughness: 0.5 }, wx - 0.06, 0.7, Dp - 0.435, 0.03, 0.04, 0.02, 0, { detail: true });
+    b.box({ color: '#c8141e', roughness: 0.5 }, wx + 0.06, 0.7, Dp - 0.435, 0.03, 0.04, 0.02, 0, { detail: true });
+    shadowBlob(b, dc, wx, Dp - 0.26, 0.7);
+    // second desk along the wall, a colleague working at a screen
+    const dz = Math.min(cz + 1.9, Dp - 1.1);
+    if (dz - cz > 1.5 && W > 3.6) {
+      b.slab({ pbr: 'wood', scale: 0.6, roughness: 0.5 }, W - 1.5, 0.72, dz - 0.35, W - 0.1, 0.75, dz + 0.35);
+      for (const lx of [W - 1.45, W - 0.15]) b.box(KM.blackSteel, lx, 0, dz, 0.04, 0.72, 0.6);
+      b.box({ color: '#15161a', roughness: 0.3 }, W - 0.3, 0.85, dz, 0.025, 0.32, 0.52, 0, { detail: true });
+      b.box({ color: '#2a2b2d', roughness: 0.5 }, W - 0.7, 0.75, dz, 0.16, 0.015, 0.42, 0, { detail: true });
+      kopiChair(b, dc, W - 1.75, dz, Math.PI / 2, KM.woodMid);
+      people.push({ x: W - 1.75, z: dz, face: Math.PI / 2, role: 'diner', female: rnd() < 0.5, variant: variant++, seat: CHAIR_SEAT, attire: st.attire[0] });
+    }
+    wallPrint(b, dc.noSmoking, 0.004, 1.7, Math.min(z1 + 0.5, cz), 0.2, 0.2, Math.PI / 2, null, '#f4f1ea');
+    wallPrint(b, dc.calendar, W / 2 + 0.9, 2.0, Dp - 0.004, 0.26, 0.39, Math.PI, null, '#c9414a');
   }
   wallClock(b, dc, W / 2, 2.5, Dp - 0.004, Math.PI);
   for (let z = 1.2; z < Dp - 0.5; z += 2.2) for (const x of W > 4.2 ? [W * 0.3, W * 0.7] : [W / 2]) tubeLight(b, x, H, z, 1.22, Math.PI / 2);

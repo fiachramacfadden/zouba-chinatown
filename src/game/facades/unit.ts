@@ -210,7 +210,7 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
         continue;
       }
       const st = h(useed * 7.3 + i * 1.9);
-      const open = st < spec.open, ajar = !open && st < spec.open + 0.1;
+      const open = st < spec.open, ajar = !open && spec.open > 0 && st < spec.open + 0.1;
       const lc = new THREE.Color().setRGB(shut[0], shut[1], shut[2]).offsetHSL(0, 0, (h(useed + i * 3.3) - 0.5) * 0.035);
       const hgt = o.y1 - o.y0;
       if (kind) lit(pen, o, yT, kind, open ? 1 : ajar ? 0.5 : 0.2, sd);

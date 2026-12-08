@@ -628,7 +628,7 @@ export const STREET_PY: Record<string, [string, string, string?]> = {
   'South Bridge Road': ['桥南路', 'qiáo nán lù', 'bridge + south + road'],
   'New Bridge Road': ['新桥路', 'xīn qiáo lù', 'new + bridge + road'],
   'Eu Tong Sen Street': ['余东旋街', 'yú dōng xuán jiē', 'named after the tycoon Eu Tong Sen (余东旋)'],
-  'Upper Cross Street': ['克罗士街', 'kè luó shì jiē', 'sound loan of "Cross"'],
+  'Upper Cross Street': ['克罗士街上段', 'kè luó shì jiē shàng duàn', 'Cross Street + 上段 "upper section"'],
   'Cross Street': ['克罗士街', 'kè luó shì jiē', 'sound loan of "Cross"'],
   'Maxwell Road': ['麦士威路', 'mài shì wēi lù', 'sound loan of "Maxwell"'],
   'Neil Road': ['尼路', 'ní lù', 'sound loan of "Neil"'],
@@ -651,7 +651,10 @@ export const STREET_PY: Record<string, [string, string, string?]> = {
 for (const [en, [hz, py, lit]] of Object.entries(STREET_PY)) {
   const id = 'st-' + en.toLowerCase().replace(/[^a-z]+/g, '-');
   if (LEX[id] || Object.values(LEX).some((e) => e.hz === hz && e.cat === 'street' && e.id.startsWith('st-'))) continue;
-  const e: LexEntry = { id, hz, py, en, cat: 'street', lit, how: `Street names put the type last: ${hz.slice(-1)} = ${hz.endsWith('路') ? 'Road' : hz.endsWith('街') ? 'Street' : hz.endsWith('巷') ? 'Lane' : 'Hill'}.` };
+  const how = hz.endsWith('上段')
+    ? 'An "Upper" road keeps the name of the road it continues and adds 上段 (upper section) at the end.'
+    : `Street names put the type last: ${hz.slice(-1)} = ${hz.endsWith('路') ? 'Road' : hz.endsWith('街') ? 'Street' : hz.endsWith('巷') ? 'Lane' : 'Hill'}.`;
+  const e: LexEntry = { id, hz, py, en, cat: 'street', lit, how };
   L.push(e);
   LEX[id] = e;
   LEX_BY_HZ[hz] ??= e;

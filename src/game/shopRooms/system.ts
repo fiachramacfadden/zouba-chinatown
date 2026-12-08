@@ -15,29 +15,58 @@ import { FACADE_NIGHT } from '../facadeKit';
 import { onShopOpening, shopfrontRecords, shopOpenings, supportShopFronts, type ShopOpening } from './openings';
 import { RoomBuilder, disposeRoomMeshes, type RoomMeshes } from './rb';
 import { paintRoomLight, setRoomLightStrength, type RoomLightPatch } from './roomLight';
-import { roomDecals } from './roomTex';
+import { roomDecals, brushedSteelMaterial, floorMaterial } from './roomTex';
+import { material } from '../../interiors/kit';
+import { KM, kopiPotGeo } from './kopiProps';
+import { RoomPoser, type PoseAct } from './roomPose';
+import { kopiCupGeo, cupHandleGeo, saucerGeo, mergeAll } from '../hawker/propGeo';
 import { kopitiamRoom } from './kopitiam';
 import { shelfShopRoom } from './shelfShop';
 import { diningRoom } from './diningRoom';
 import { counterShopRoom } from './counterShop';
-import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle } from './types';
+import { kioskRoom } from './kiosk';
+import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle, SlotAct } from './types';
 
 export type RoomTier = 'low' | 'medium' | 'high';
 
 /** Distances (m from the camera to the opening) and caps per graphics tier. */
 export const ROOM_LOD: Record<RoomTier, { detail: number; main: number; flat: number; people: number; maxPeople: number; perRoom: number; keep: number; lightPx: number }> = {
-  low: { detail: 9, main: 15, flat: 40, people: 20, maxPeople: 10, perRoom: 5, keep: 8, lightPx: 1024 },
-  medium: { detail: 14, main: 24, flat: 65, people: 32, maxPeople: 24, perRoom: 9, keep: 16, lightPx: 2048 },
-  high: { detail: 22, main: 36, flat: 100, people: 45, maxPeople: 40, perRoom: 12, keep: 30, lightPx: 2048 },
+  low: { detail: 7, main: 14, flat: 40, people: 14, maxPeople: 8, perRoom: 4, keep: 8, lightPx: 1024 },
+  medium: { detail: 14, main: 27, flat: 65, people: 27, maxPeople: 24, perRoom: 9, keep: 16, lightPx: 2048 },
+  high: { detail: 22, main: 38, flat: 100, people: 38, maxPeople: 40, perRoom: 12, keep: 30, lightPx: 2048 },
 };
+/**
+ * Real people are drawn while a room's main layer is (people = main). Beyond that the flat layer and the far
+ * card carry a simple figure for every person the room holds (addProxies), in the same place and posture, so a
+ * room is never seen empty from a distance and full close up.
+ */
+/** The far cards' picture of each room: tile size and atlas size per tier (bakeRoom). */
+const BAKE: Record<RoomTier, { atlas: number; tw: number; th: number }> = {
+  low: { atlas: 1024, tw: 64, th: 32 },
+  medium: { atlas: 2048, tw: 128, th: 64 },
+  high: { atlas: 2048, tw: 128, th: 64 },
+};
+/** The bake camera stands this far out from the opening, at the middle of its height. */
+const BAKE_DIST = 7;
+const BAKE_LAYER = 5;
+/** Seconds a far card takes to dissolve into the real room (and back). */
+const FADE_S = 0.45;
 const HYST = 2;
+/** Rooms shallower than this (m) are built as wall shops. */
+const KIOSK_DEPTH = 1.75;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
 const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
 /**
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
-const LIGHT_GAIN = 5.4;
+const LIGHT_GAIN = 3.2;
+/** Night: the room light as a share of its day strength (see applyLightLevels), and the lit panels and tubes. */
+const NIGHT_ROOM = 0.9;
+const NIGHT_LIT = 0.6;
+/** The spill outside an opening by day, as a share of the room's strength, and how far it reaches (m). */
+const SPILL_DAY = 0.3;
+const SPILL_REACH = 4.2;
 
 const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom];
 const kindOf = new Map<string, RoomKind>();
@@ -75,8 +104,18 @@ interface Room {
   wantPeople: boolean;
   d: number;
   buildMs: number;
+  /** the longest slice of its build and how many frames it took */
+  buildWorst?: number;
+  buildSlices?: number;
+  genMs?: number;
   /** its generator threw: left as a far card */
   failed?: boolean;
+  /** the far card's opacity (1 = card, 0 = real room), eased toward the state's */
+  fade: number;
+  /** tile of the bake atlas holding this room's picture (-1: none yet, the card draws the plain box), and how far the picture has faded in */
+  slot: number;
+  baked: number;
+  wantBake: boolean;
   peopleFailed?: boolean;
 }
 
@@ -102,15 +141,17 @@ function seeded(seed: number) {
  * aRoom2 = (floor rgb, dado height), aRoom3 = (shelf stock rgb, shelf height; 0 = bare walls). A card whose
  * state texel is set is collapsed in the vertex shader.
  */
-function farCardMaterial(state: THREE.DataTexture, glass: boolean): THREE.MeshStandardMaterial {
+function farCardMaterial(state: THREE.DataTexture, glass: boolean, bake: { tex: THREE.Texture; grid: THREE.Vector4 }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: glass ? '#050607' : '#000000', roughness: glass ? 0.04 : 1, metalness: 0, vertexColors: true });
   m.envMapIntensity = glass ? 1.4 : 0;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.srState = { value: state };
     sh.uniforms.srStateW = { value: state.image.width };
     sh.uniforms.srNight = FACADE_NIGHT;
+    sh.uniforms.srBake = { value: bake.tex };
+    sh.uniforms.srGrid = { value: bake.grid };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aRoom;\nattribute vec4 aRoom2;\nattribute vec4 aRoom3;\nuniform sampler2D srState;\nuniform float srStateW;\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nvarying vec4 vSrRoom3;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aRoom;\nattribute vec4 aRoom2;\nattribute vec4 aRoom3;\nattribute vec4 aRoom4;\nuniform sampler2D srState;\nuniform float srStateW;\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nvarying vec4 vSrRoom3;\nvarying vec4 vSrRoom4;\nvarying vec3 vSrSt;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -120,16 +161,26 @@ vSrUv = uv;
 vSrWall = color;
 vSrRoom = aRoom;
 vSrRoom2 = aRoom2;
-vSrRoom3 = aRoom3;`,
+vSrRoom3 = aRoom3;
+vSrRoom4 = aRoom4;`,
       )
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
+// state texel: r = the card's opacity, g = how far its baked picture has faded in, b + a = its tile
+vec4 srSt = texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5));
+vSrSt = vec3(srSt.r, srSt.g, floor(srSt.b * 255.0 + 0.5) + floor(srSt.a * 255.0 + 0.5) * 256.0);
+if (srSt.r < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nvarying vec4 vSrRoom3;\nuniform float srNight;')
-      .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb = vec3(${glass ? '0.02' : '0.0'});`)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSrW;\nvarying vec3 vSrN;\nvarying vec2 vSrUv;\nvarying vec3 vSrWall;\nvarying vec4 vSrRoom;\nvarying vec4 vSrRoom2;\nvarying vec4 vSrRoom3;\nvarying vec4 vSrRoom4;\nvarying vec3 vSrSt;\nuniform float srNight;\nuniform sampler2D srBake;\nuniform vec4 srGrid;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+ diffuseColor.rgb = vec3(${glass ? '0.02' : '0.0'});
+ // the card dissolves into the real room behind it (and back) through a fine screen-door pattern
+ if (vSrSt.x < 0.998 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vSrSt.x) discard;`,
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
@@ -141,7 +192,7 @@ if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Positi
   d.z = max(d.z, 0.02);
   vec3 p = vec3(vSrUv, 0.0);
   float D = vSrRoom.z;
-  float x0 = -0.12, x1 = vSrRoom.x + 0.12, y0 = 0.0, y1 = vSrRoom.y + 0.55;
+  float x0 = -vSrRoom4.x, x1 = vSrRoom.x + vSrRoom4.y, y0 = 0.0, y1 = vSrRoom4.z;
   float tx = d.x > 0.0 ? (x1 - p.x) / d.x : (x0 - p.x) / min(d.x, -1e-4);
   float ty = d.y > 0.0 ? (y1 - p.y) / d.y : (y0 - p.y) / min(d.y, -1e-4);
   float tz = D / d.z;
@@ -172,7 +223,18 @@ if (texture2D(srState, vec2((aRoom.w + 0.5) / srStateW, 0.5)).r > 0.5) gl_Positi
   float corner = 0.72 + 0.28 * smoothstep(0.0, 0.6, min(ex, min(ey, abs(h.z - D) + 0.3)));
   float depthF = 1.0 - 0.18 * clamp(h.z / max(D, 6.0), 0.0, 1.0);
   vec3 lightC = vec3(1.0, 0.953, 0.875);
-  totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52);
+  totalEmissiveRadiance = col * lightC * (corner * depthF * up * ${(LIGHT_GAIN * 0.9 * 0.3183).toFixed(3)} * 0.52 * (1.0 - ${(1 - NIGHT_ROOM).toFixed(2)} * srNight));
+  if (vSrSt.y > 0.004) {
+    // The room's own picture, taken from ${BAKE_DIST} m out in front of the opening (bakeRoom): the point the eye's ray
+    // strikes in the room box is carried back through that camera onto the opening, so walls, floor, furniture
+    // and people sit where they really are and shift in parallax as the street is walked.
+    float sc = ${BAKE_DIST.toFixed(1)} / (${BAKE_DIST.toFixed(1)} + h.z);
+    vec2 cc = vec2(vSrRoom.x * 0.5, vSrRoom.y * 0.5);
+    vec2 q = (cc + (h.xy - cc) * sc) / vSrRoom.xy;
+    vec2 tile = vec2(mod(vSrSt.z, srGrid.x), floor(vSrSt.z / srGrid.x));
+    vec2 buv = (tile + clamp(q, vec2(0.0), vec2(1.0)) * (1.0 - 2.0 * srGrid.zw) + srGrid.zw) / srGrid.xy;
+    totalEmissiveRadiance = mix(totalEmissiveRadiance, texture2D(srBake, buv).rgb, vSrSt.y);
+  }
 }`,
       );
   };
@@ -269,6 +331,52 @@ function fanBlades(): THREE.Mesh {
   return m;
 }
 
+// ------------------------------------------------------------------ stand-in figures
+
+const SKIN = ['#c99a74', '#b98660', '#d9b08c', '#a87650', '#8a5a3a'];
+const TOPS = ['#e9e6dc', '#bcd0e2', '#3d5a80', '#7a8a6a', '#c9c2b0', '#8c3b3b', '#2f3d52', '#d8b8a0', '#f1efe8', '#5d6b7a'];
+const LEGS = ['#22262c', '#3a3f48', '#4a4034', '#1b1d22', '#5a5f66'];
+let proxyParts: { head: THREE.BufferGeometry; hair: THREE.BufferGeometry; torso: THREE.BufferGeometry; limb: THREE.BufferGeometry } | null = null;
+/**
+ * A plain figure for each person a room holds, in the room's flat layer only: head, hair, torso, arms and legs
+ * in the person's own place and posture (seated at the seat height, standing otherwise). It is what the room
+ * shows of its people beyond the range where the real ones are drawn, and what the far card's picture is taken of.
+ */
+function addProxies(b: RoomBuilder, people: PersonSlot[]) {
+  proxyParts ??= {
+    head: new THREE.SphereGeometry(0.1, 8, 6).scale(0.92, 1.12, 1),
+    hair: new THREE.SphereGeometry(0.106, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.94, 1.12, 1.02),
+    torso: new THREE.CylinderGeometry(0.17, 0.15, 0.56, 8).scale(1, 1, 0.62),
+    limb: new THREE.CylinderGeometry(0.05, 0.042, 1, 6),
+  };
+  const P = proxyParts;
+  const fo = { flatOnly: true, ao: false };
+  for (const s of people) {
+    const v = Math.abs(s.variant * 7 + Math.round(s.x * 13));
+    const skin = { color: SKIN[v % SKIN.length], roughness: 0.8 }, top = { color: s.attire?.apron ?? s.attire?.shirt ?? TOPS[(v >> 1) % TOPS.length], roughness: 0.9 }, leg = { color: LEGS[(v >> 2) % LEGS.length], roughness: 0.9 };
+    const hair = { color: s.elder ? '#8d8d8a' : '#17130f', roughness: 0.9 };
+    const seated = s.seat !== undefined;
+    const hip = seated ? s.seat! + 0.1 : 0.92;
+    const m = (x: number, y: number, z: number, rx = 0, rz = 0, sy = 1) => b.at(s.x, 0, s.z, s.face).multiply(b.at(x, y, z, 0, rx, rz, 1, sy, 1));
+    b.add(top, P.torso, m(0, hip + 0.3, 0), fo);
+    b.add(skin, P.head, m(0, hip + 0.74, 0.01), fo);
+    b.add(hair, P.hair, m(0, hip + 0.76, -0.005), fo);
+    for (const sx of [-1, 1]) {
+      // arms: down by the sides when standing, forward onto the table when seated
+      if (seated) {
+        b.add(top, P.limb, m(sx * 0.2, hip + 0.4, 0.06, 0.5, 0, 0.3), fo);
+        b.add(skin, P.limb, m(sx * 0.17, hip + 0.26, 0.26, 1.45, 0, 0.3), fo);
+        b.add(leg, P.limb, m(sx * 0.1, hip - 0.02, 0.22, Math.PI / 2, 0, 0.44), fo);
+        b.add(leg, P.limb, m(sx * 0.1, (hip - 0.04) / 2, 0.43, 0, 0, hip - 0.04), fo);
+      } else {
+        b.add(top, P.limb, m(sx * 0.21, hip + 0.42, 0, 0, sx * 0.08, 0.3), fo);
+        b.add(skin, P.limb, m(sx * 0.23, hip + 0.14, 0.02, 0.12, sx * 0.05, 0.28), fo);
+        b.add(leg, P.limb, m(sx * 0.09, hip / 2, 0, 0, 0, hip), fo);
+      }
+    }
+  }
+}
+
 // ------------------------------------------------------------------ the system
 
 class ShopRoomSystem {
@@ -293,8 +401,25 @@ class ShopRoomSystem {
     });
   }
 
-  attach(scene: THREE.Scene) {
+  attach(scene: THREE.Scene, renderer?: THREE.WebGLRenderer) {
     if (!this.root.parent) scene.add(this.root);
+    this.scene = scene;
+    if (renderer) this.renderer = renderer;
+    // Paint the printed matter and the worktop and floor textures behind the title, a piece per idle slot: painted
+    // on first use they cost the first room built a 200 ms frame.
+    if (!this.warmed && typeof window !== 'undefined') {
+      this.warmed = true;
+      const jobs: (() => void)[] = [() => roomDecals(), () => brushedSteelMaterial(), ...(['mosaic', 'terrazzo', 'cement'] as const).map((k) => () => void floorMaterial(k))];
+      const ric = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+      const next = () => {
+        const j = jobs.shift();
+        if (!j) return;
+        try { j(); } catch (e) { console.error('[shopRooms] warm-up', e); }
+        if (ric) ric(next);
+        else setTimeout(next, 60);
+      };
+      setTimeout(next, 400);
+    }
   }
 
   setTier(t: RoomTier) {
@@ -312,15 +437,17 @@ class ShopRoomSystem {
     if (list.length < this.known) this.clear();
     for (let i = this.known; i < list.length; i++) {
       const o = list[i];
-      const kind = kindOf.get(o.front);
+      let kind = kindOf.get(o.front);
       if (!kind) continue;
+      // a plot too shallow or an opening too narrow for the trade's own room: a wall shop
+      if (o.depth - 0.18 < KIOSK_DEPTH || Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]) + o.padL + o.padR < 1.9) kind = kioskRoom;
       const w = Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]);
       const ax = (o.p1[0] - o.p0[0]) / w, az = (o.p1[1] - o.p0[1]) / w;
       const openH = o.topY - o.floorY;
       const dims: RoomDims = { width: w + o.padL + o.padR, depth: Math.min(kind.maxDepth, o.depth - 0.18), height: openH + 0.55, openX0: o.padL, openX1: o.padL + w, openH };
       this.rooms.push({
         o, kind, dims, ox: o.p0[0] - ax * o.padL, oz: o.p0[1] - az * o.padL, ax, az, mx: (o.p0[0] + o.p1[0]) / 2, mz: (o.p0[1] + o.p1[1]) / 2,
-        floorY: o.floorY + 0.003, state: 'far', group: null, meshes: null, content: null, fans: [], glass: null, people: [], wantPeople: false, d: Infinity, buildMs: 0,
+        floorY: o.floorY + 0.003, state: 'far', group: null, meshes: null, content: null, fans: [], glass: null, people: [], wantPeople: false, d: Infinity, buildMs: 0, fade: 1, slot: -1, baked: 0, wantBake: false,
       });
     }
     this.known = list.length;
@@ -329,6 +456,7 @@ class ShopRoomSystem {
   }
 
   private clear() {
+    this.pending = null;
     for (const r of this.rooms) this.release(r);
     this.rooms = [];
     this.known = 0;
@@ -347,11 +475,19 @@ class ShopRoomSystem {
     const patches: RoomLightPatch[] = [];
     for (const r of this.rooms) {
       const W = r.dims.width, D = r.dims.depth;
-      // the room box plus a little spill onto the five-foot way; rooms that are not built yet use their kind's usual light
-      patches.push({ pts: [this.toWorld(r, 0, -0.6), this.toWorld(r, W, -0.6), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)], color: r.content?.light.color ?? DEFAULT_LIGHT.color, power: r.content?.light.power ?? DEFAULT_LIGHT.power });
+      // the room box (a hand's width past the threshold), and the light that falls out of the opening across the
+      // five-foot way and onto the kerb; rooms that are not built yet use their kind's usual light
+      const power = r.content?.light.power ?? DEFAULT_LIGHT.power;
+      const o = r.o;
+      patches.push({
+        pts: [this.toWorld(r, 0, -0.15), this.toWorld(r, W, -0.15), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)],
+        color: r.content?.light.color ?? DEFAULT_LIGHT.color,
+        power,
+        spill: { a: [o.p0[0], o.p0[1]], b: [o.p1[0], o.p1[1]], n: [o.nx, o.nz], reach: SPILL_REACH, power: power * (o.kind === 'glass' ? 0.5 : 0.62) },
+      });
     }
     paintRoomLight(patches, ROOM_LOD[this.tier].lightPx);
-    setRoomLightStrength(patches.length ? LIGHT_GAIN : 0);
+    this.applyLightLevels();
   }
 
   private rebuildFar() {
@@ -370,10 +506,24 @@ class ShopRoomSystem {
       this.state.generateMipmaps = false;
       this.farMats = null;
     }
-    const data = this.state.image.data as Uint8Array;
-    this.rooms.forEach((r, i) => (data[i * 4] = r.state === 'far' ? 0 : 255));
+    this.rooms.forEach((r, i) => this.writeState(r, i));
     this.state.needsUpdate = true;
-    if (!this.farMats) this.farMats = { open: farCardMaterial(this.state, false), glass: farCardMaterial(this.state, true) };
+    const bk = BAKE[this.tier];
+    if (!this.bakeRT || this.bakeRT.width !== bk.atlas) {
+      this.bakeRT?.dispose();
+      this.bakeRT = new THREE.WebGLRenderTarget(bk.atlas, bk.atlas, { depthBuffer: true, stencilBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+      this.bakeRT.texture.name = 'shoproom:bake';
+      this.bakeCols = Math.floor(bk.atlas / bk.tw);
+      this.bakeSlots = new Array(this.bakeCols * Math.floor(bk.atlas / bk.th)).fill(-1);
+      for (const r of this.rooms) { r.slot = -1; r.baked = 0; r.wantBake = !!r.group; }
+      this.farMats = null;
+    }
+    // x, y: tiles across and down; z, w: half a texel of a tile, in tile units (keeps a sample inside its tile)
+    this.bakeGrid.set(this.bakeCols, bk.atlas / bk.th, 0.5 / bk.tw, 0.5 / bk.th);
+    if (!this.farMats) {
+      const bake = { tex: this.bakeRT.texture, grid: this.bakeGrid };
+      this.farMats = { open: farCardMaterial(this.state, false, bake), glass: farCardMaterial(this.state, true, bake) };
+    }
     // one mesh per 160 m cell and kind, so far cards cull with the view
     const cells = new Map<string, { glass: boolean; rooms: number[] }>();
     this.rooms.forEach((r, i) => {
@@ -385,7 +535,7 @@ class ShopRoomSystem {
     const col = new THREE.Color(), fl = new THREE.Color(), side = new THREE.Color();
     for (const c of cells.values()) {
       const k = c.rooms.length;
-      const pos = new Float32Array(k * 18), nor = new Float32Array(k * 18), uv = new Float32Array(k * 12), color = new Float32Array(k * 18), a1 = new Float32Array(k * 24), a2 = new Float32Array(k * 24), a3 = new Float32Array(k * 24);
+      const pos = new Float32Array(k * 18), nor = new Float32Array(k * 18), uv = new Float32Array(k * 12), color = new Float32Array(k * 18), a1 = new Float32Array(k * 24), a2 = new Float32Array(k * 24), a3 = new Float32Array(k * 24), a4 = new Float32Array(k * 24);
       c.rooms.forEach((ri, q) => {
         const r = this.rooms[ri], o = r.o;
         const far: RoomContent['far'] = r.content?.far ?? r.kind.far(o, seeded(o.seed + o.id * 0.37));
@@ -417,6 +567,8 @@ class ShopRoomSystem {
           a1[b4] = w0; a1[b4 + 1] = H; a1[b4 + 2] = r.dims.depth; a1[b4 + 3] = ri;
           a2[b4] = fl.r; a2[b4 + 1] = fl.g; a2[b4 + 2] = fl.b; a2[b4 + 3] = far.dadoH;
           a3[b4] = side.r; a3[b4 + 1] = side.g; a3[b4 + 2] = side.b; a3[b4 + 3] = far.sideH ?? 0;
+          // the real room's reach past each end of the opening, and its ceiling height
+          a4[b4] = p0Left ? o.padL : o.padR; a4[b4 + 1] = p0Left ? o.padR : o.padL; a4[b4 + 2] = r.dims.height; a4[b4 + 3] = 0;
         });
       });
       const g = new THREE.BufferGeometry();
@@ -427,6 +579,7 @@ class ShopRoomSystem {
       g.setAttribute('aRoom', new THREE.BufferAttribute(a1, 4));
       g.setAttribute('aRoom2', new THREE.BufferAttribute(a2, 4));
       g.setAttribute('aRoom3', new THREE.BufferAttribute(a3, 4));
+      g.setAttribute('aRoom4', new THREE.BufferAttribute(a4, 4));
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, c.glass ? this.farMats.glass : this.farMats.open);
       mesh.name = 'shoproom-far';
@@ -438,30 +591,180 @@ class ShopRoomSystem {
     }
   }
   private farMats: { open: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial } | null = null;
+  private bakeRT: THREE.WebGLRenderTarget | null = null;
+  private bakeGrid = new THREE.Vector4(1, 1, 0, 0);
+  private bakeCols = 1;
+  /** room index held by each tile of the bake atlas (-1 = free) */
+  private bakeSlots: number[] = [];
+  private bakeCam = new THREE.PerspectiveCamera();
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene: THREE.Scene | null = null;
+  private bakeNight = -1;
+  private lastBakeFrame = -100;
+  bakes = 0;
+
+  private writeState(r: Room, i: number) {
+    const data = this.state!.image.data as Uint8Array;
+    data[i * 4] = Math.round(r.fade * 255);
+    data[i * 4 + 1] = r.slot >= 0 ? Math.round(r.baked * 255) : 0;
+    data[i * 4 + 2] = Math.max(0, r.slot) & 255;
+    data[i * 4 + 3] = Math.max(0, r.slot) >> 8;
+  }
+
+  /** A tile for a room's picture: a free one, else the one whose room is farthest away (if farther than this one). */
+  private takeSlot(r: Room, ri: number): number {
+    let free = this.bakeSlots.indexOf(-1);
+    if (free < 0) {
+      let worst = -1, wd = r.d;
+      this.bakeSlots.forEach((q, s) => {
+        const o = this.rooms[q];
+        if (o && o.d > wd) { wd = o.d; worst = s; }
+      });
+      if (worst < 0) return -1;
+      const o = this.rooms[this.bakeSlots[worst]];
+      o.slot = -1;
+      o.baked = 0;
+      this.writeState(o, this.bakeSlots[worst]);
+      free = worst;
+    }
+    this.bakeSlots[free] = ri;
+    return free;
+  }
+
+  /**
+   * Photograph a built room into its tile of the bake atlas: its flat layer (walls, floor, furniture, lit panels,
+   * a figure for each person) lit exactly as it is in the world, seen from BAKE_DIST out in front of the opening
+   * and framed on the opening. The far card then shows the room itself and not a guess at it.
+   */
+  private bakeRoom(r: Room): boolean {
+    const gl = this.renderer, scene = this.scene, rt = this.bakeRT;
+    if (!gl || !scene || !rt || !r.group || !r.meshes) return false;
+    const ri = this.rooms.indexOf(r);
+    if (r.slot < 0) r.slot = this.takeSlot(r, ri);
+    if (r.slot < 0) return false;
+    const bk = BAKE[this.tier];
+    const o = r.o, cam = this.bakeCam;
+    const w = Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]), H = o.topY - o.floorY;
+    cam.fov = (2 * Math.atan(H / 2 / BAKE_DIST) * 180) / Math.PI;
+    cam.aspect = w / H;
+    cam.near = Math.max(0.5, BAKE_DIST - Math.min(Math.max(o.walkway, 0), 2.8) - 0.15);
+    cam.far = BAKE_DIST + r.dims.depth + 4;
+    cam.position.set(r.mx + o.nx * BAKE_DIST, o.floorY + H / 2, r.mz + o.nz * BAKE_DIST);
+    cam.lookAt(r.mx, o.floorY + H / 2, r.mz);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    cam.layers.set(BAKE_LAYER);
+    // lights count for a camera only when they share a layer with it
+    if (this.bakes % 40 === 0) scene.traverse((c) => { if ((c as THREE.Light).isLight) c.layers.enable(BAKE_LAYER); });
+    // show only this room's flat layer to the bake camera
+    const flat = r.meshes.flat;
+    const was = { g: r.group.visible, f: flat.visible };
+    r.group.visible = true;
+    flat.visible = true;
+    flat.traverse((c) => c.layers.enable(BAKE_LAYER));
+    const col = Math.floor(r.slot % this.bakeCols), row = Math.floor(r.slot / this.bakeCols);
+    const prev = { rt: gl.getRenderTarget(), auto: gl.autoClear, shadow: gl.shadowMap.autoUpdate, bg: scene.background, mw: scene.matrixWorldAutoUpdate, tm: gl.toneMapping };
+    const vp = gl.getViewport(new THREE.Vector4()), sc = gl.getScissor(new THREE.Vector4()), st = gl.getScissorTest();
+    const cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha();
+    try {
+      scene.background = null;
+      scene.matrixWorldAutoUpdate = false;
+      gl.shadowMap.autoUpdate = false;
+      gl.autoClear = false;
+      gl.setRenderTarget(rt);
+      // tiles count down from the top of the texture, as the shader's v does
+      const x = col * bk.tw, y = rt.height - (row + 1) * bk.th;
+      rt.viewport.set(x, y, bk.tw, bk.th);
+      rt.scissor.set(x, y, bk.tw, bk.th);
+      rt.scissorTest = true;
+      gl.setRenderTarget(rt);
+      gl.setClearColor(0x0a0a0a, 1);
+      gl.clear(true, true, false);
+      gl.render(scene, cam);
+    } finally {
+      rt.scissorTest = false;
+      rt.viewport.set(0, 0, rt.width, rt.height);
+      rt.scissor.set(0, 0, rt.width, rt.height);
+      gl.setRenderTarget(prev.rt);
+      gl.setViewport(vp);
+      gl.setScissor(sc);
+      gl.setScissorTest(st);
+      gl.setClearColor(cc, ca);
+      gl.autoClear = prev.auto;
+      gl.shadowMap.autoUpdate = prev.shadow;
+      scene.background = prev.bg;
+      scene.matrixWorldAutoUpdate = prev.mw;
+      flat.traverse((c) => c.layers.disable(BAKE_LAYER));
+      r.group.visible = was.g;
+      flat.visible = was.f;
+    }
+    r.wantBake = false;
+    this.bakes++;
+    return true;
+  }
 
   private setState(r: Room, s: State) {
     if (r.state === s) return;
     const wasFar = r.state === 'far';
     r.state = s;
     if (r.meshes && r.group) {
-      r.group.visible = s !== 'far';
+      // going far, the room stays drawn (as its flat layer) until the card has closed over it: see the fade in update
+      r.group.visible = s !== 'far' || r.fade < 1;
       r.meshes.main.visible = s === 'main' || s === 'full';
       r.meshes.detail.visible = s === 'full';
-      r.meshes.flat.visible = s === 'flat';
-      for (const f of r.fans) f.visible = s !== 'flat';
+      r.meshes.flat.visible = s === 'flat' || s === 'far';
+      for (const f of r.fans) f.visible = s === 'main' || s === 'full';
     }
-    if (wasFar !== (s === 'far') && this.state) {
-      (this.state.image.data as Uint8Array)[this.rooms.indexOf(r) * 4] = s === 'far' ? 0 : 255;
-      this.stateDirty = true;
-    }
+    void wasFar;
   }
 
-  private build(r: Room) {
+  /** The room being built: its generator has run (the pieces are recorded); the merging is spread over frames. */
+  private pending: { r: Room; content: RoomContent; it: Generator<void, RoomMeshes>; ms: number; slices: number; worst: number } | null = null;
+
+  /** Start a room: run its generator (records the pieces; quick) and leave the heavy part to buildStep. */
+  private beginBuild(r: Room) {
     const t0 = performance.now();
     const dc = roomDecals();
     const b = new RoomBuilder({ width: r.dims.width, depth: r.dims.depth, height: r.dims.height }, dc.atlas);
     const content = r.kind.build(b, r.o, r.dims, seeded(r.o.seed + r.o.id * 0.37));
-    const meshes = b.flush();
+    addProxies(b, content.people);
+    const ms = performance.now() - t0;
+    this.pending = { r, content, it: b.steps(), ms, slices: 1, worst: ms };
+    r.genMs = ms;
+  }
+
+  /** Work on the pending room for at most `budget` ms. True when it has just been finished. */
+  private buildStep(budget: number): boolean {
+    const p = this.pending;
+    if (!p) return false;
+    const t0 = performance.now();
+    let done: RoomMeshes | null = null;
+    for (;;) {
+      const n = p.it.next();
+      if (n.done) {
+        done = n.value;
+        break;
+      }
+      if (performance.now() - t0 >= budget) break;
+    }
+    const dt = performance.now() - t0;
+    p.ms += dt;
+    p.slices++;
+    p.worst = Math.max(p.worst, dt);
+    if (!done) return false;
+    this.pending = null;
+    const lightChanged = this.finishBuild(p.r, p.content, done);
+    p.r.buildMs = p.ms;
+    p.r.buildWorst = p.worst;
+    p.r.buildSlices = p.slices;
+    this.worstSlice = Math.max(this.worstSlice, p.worst);
+    if (lightChanged) this.lightDirty = true;
+    return true;
+  }
+  /** the longest single slice of room building so far (ms): the hitch a player could feel */
+  worstSlice = 0;
+
+  private finishBuild(r: Room, content: RoomContent, meshes: RoomMeshes) {
     const g = new THREE.Group();
     g.name = `shoproom-${r.o.id}-${r.o.front}`;
     g.position.set(r.ox, r.floorY, r.oz);
@@ -502,7 +805,7 @@ class ShopRoomSystem {
     r.group = g;
     r.meshes = meshes;
     r.content = content;
-    r.buildMs = performance.now() - t0;
+    r.wantBake = true;
     return lightChanged;
   }
 
@@ -523,9 +826,59 @@ class ShopRoomSystem {
 
   private dropPeople(r: Room) {
     if (!r.people.length) return;
-    for (const p of r.people) this.api?.despawn(p.h);
+    for (const p of r.people) {
+      this.poser.remove(p.h.root);
+      this.api?.despawn(p.h);
+    }
     this.peopleCount -= r.people.length;
     r.people = [];
+  }
+
+  private warmed = false;
+  private poser = new RoomPoser();
+  private propMats: Record<string, THREE.MeshStandardMaterial> = {};
+  private propGeos: Record<string, THREE.BufferGeometry> = {};
+
+  private worldAct(r: Room, a: SlotAct, s: PersonSlot): PoseAct | null {
+    if (a.kind === 'table') {
+      const [cx, cz] = this.toWorld(r, a.x, a.z);
+      return { kind: 'table', cx, cz, top: r.floorY + a.top, r: a.r, seatTop: r.floorY + (s.seat ?? 0.46), style: a.style };
+    }
+    if (a.kind === 'wipe') {
+      const [cx, cz] = this.toWorld(r, a.x, a.z);
+      return { kind: 'wipe', cx, cz, top: r.floorY + a.top, r: a.r };
+    }
+    if (a.kind === 'carry') return { kind: 'carry', path: a.path.map(([x, z]) => this.toWorld(r, x, z)), speed: 0.85, pause: 5 };
+    if (a.kind === 'pull') return { kind: 'pull' };
+    if (a.kind === 'serve') return { kind: 'serve' };
+    return null;
+  }
+
+  /** The things in a worker's hands: shared geometry and materials, one small mesh each. */
+  private actProps(a: PoseAct): THREE.Object3D[] {
+    const mat = (key: string, color: string, rough: number, metal = 0) => (this.propMats[key] ??= Object.assign(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { name: `shoproom:prop-${key}` }));
+    const mesh = (geo: THREE.BufferGeometry, m: THREE.Material) => {
+      const o = new THREE.Mesh(geo, m);
+      o.castShadow = false;
+      o.receiveShadow = false;
+      o.visible = false;
+      this.root.add(o);
+      return o;
+    };
+    const cup = () => (this.propGeos.cup ??= mergeAll([saucerGeo().clone(), kopiCupGeo().clone().translate(0, 0.012, 0), cupHandleGeo().clone().translate(0, 0.012, 0)]));
+    if (a.kind === 'pull') {
+      const mug = (this.propGeos.mug ??= mergeAll([kopiCupGeo().clone(), cupHandleGeo().clone()]));
+      const stream = (this.propGeos.stream ??= new THREE.CylinderGeometry(0.0035, 0.0028, 1, 6));
+      return [mesh(kopiPotGeo(), mat('alu', '#c9ccce', 0.3, 0.2)), mesh(mug, mat('ceramic', '#f6f4ec', 0.18)), mesh(stream, mat('kopi', '#2a160b', 0.1))];
+    }
+    if (a.kind === 'wipe') return [mesh((this.propGeos.cloth ??= new THREE.BoxGeometry(0.2, 0.012, 0.15, 3, 1, 2)), mat('cloth', '#e6d9a8', 0.95))];
+    if (a.kind === 'carry') return [mesh(cup(), mat('ceramic', '#f6f4ec', 0.18))];
+    return [];
+  }
+
+  /** After the engine has animated everyone: arms onto tables, the turn to a customer (roomPose.ts). */
+  pose(dt: number, cam: THREE.Vector3, player: THREE.Vector3 | null) {
+    this.poser.apply(dt, cam, player);
   }
 
   /** One more person for the nearest room that wants one (at most one a frame). */
@@ -555,9 +908,18 @@ class ShopRoomSystem {
     const [x, z] = this.toWorld(r, s.x, s.z);
     const dx = r.ax * Math.sin(s.face) - r.o.nx * Math.cos(s.face), dz = r.az * Math.sin(s.face) - r.o.nz * Math.cos(s.face);
     try {
-      const h = this.api.spawn({ x, y: r.floorY, z, heading: Math.atan2(dx, dz), female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name, elder: s.elder });
+      const heading = Math.atan2(dx, dz);
+      const k = s.act?.kind;
+      const h = this.api.spawn({
+        x, y: r.floorY, z, heading, female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name, elder: s.elder,
+        tablePose: k === 'table', clip: k === 'carry' ? 'walk' : k === 'pull' || k === 'wipe' ? 'idle' : undefined,
+      });
       r.people.push({ slot: s, h });
       this.peopleCount++;
+      if (s.act) {
+        const act = this.worldAct(r, s.act, s);
+        if (act) this.poser.add(h.root, act, heading, s.variant + r.o.id * 37, this.actProps(act), h.mixer, h.clips);
+      }
     } catch (e) {
       // leave this room without more people rather than retry every frame
       r.wantPeople = false;
@@ -578,9 +940,17 @@ class ShopRoomSystem {
     const lod = ROOM_LOD[this.tier];
     let toBuild: Room | null = null;
     let built = 0;
-    for (const r of this.rooms) {
+    // day and night are different pictures: take them again when the light changes
+    if (this.bakeNight !== FACADE_NIGHT.value) {
+      this.bakeNight = FACADE_NIGHT.value;
+      for (const r of this.rooms) if (r.group) r.wantBake = true;
+    }
+    let toBake: Room | null = null;
+    for (let ri = 0; ri < this.rooms.length; ri++) {
+      const r = this.rooms[ri];
       const d = Math.hypot(r.mx - cam.x, r.mz - cam.z);
       r.d = d;
+      if (r.wantBake && r.group && (!toBake || d < toBake.d)) toBake = r;
       // from behind the shopfront plane (inside another building, in a back lane) the room cannot be seen
       const front = this.insideViews || (cam.x - r.mx) * r.o.nx + (cam.z - r.mz) * r.o.nz > -0.5;
       const cur = r.state;
@@ -591,34 +961,69 @@ class ShopRoomSystem {
         else if (d < lim(lod.main, cur === 'full' || cur === 'main')) want = 'main';
         else if (d < lim(lod.flat, cur !== 'far')) want = 'flat';
       }
-      r.wantPeople = front && d < lim(lod.people, r.people.length > 0);
-      if (!r.wantPeople && r.people.length) this.dropPeople(r);
       if (want !== 'far' && !r.group) {
         if (!r.failed && (!toBuild || d < toBuild.d)) toBuild = r;
         want = 'far';
       }
       this.setState(r, want);
+      // real people while the main layer is drawn; the flat layer and the card carry their stand-ins
+      r.wantPeople = r.state === 'main' || r.state === 'full';
+      if (!r.wantPeople && r.people.length) this.dropPeople(r);
+      // the card dissolves over the room and back
+      const fadeTo = r.state === 'far' ? 1 : 0;
+      if (r.fade !== fadeTo || (r.slot >= 0 && r.baked < 1)) {
+        const step = dt / FADE_S;
+        r.fade = fadeTo > r.fade ? Math.min(1, r.fade + step) : Math.max(0, r.fade - step);
+        if (r.slot >= 0 && !r.wantBake) r.baked = Math.min(1, r.baked + dt / 0.8);
+        if (r.group) r.group.visible = r.state !== 'far' || r.fade < 1;
+        if (this.state) {
+          this.writeState(r, ri);
+          this.stateDirty = true;
+        }
+      }
       if (r.group) built++;
       if (r.state === 'full' || r.state === 'main') for (let i = 0; i < r.fans.length; i++) r.fans[i].rotation.y += dt * (5.2 + ((r.o.id + i) % 3) * 0.9);
     }
-    // one room build at a time, nearest first, never two frames running
-    if (toBuild && this.frame - this.lastBuildFrame > 3) {
+    // one room at a time, nearest first, a few milliseconds of it a frame
+    if (this.pending) {
+      const p = this.pending;
+      try {
+        if (this.buildStep(this.buildBudget)) built++;
+      } catch (e) {
+        this.pending = null;
+        p.r.failed = true;
+        console.error(`[shopRooms] room ${p.r.o.id} (${p.r.o.front}) failed to build`, e);
+      }
+    } else if (toBuild && this.frame - this.lastBuildFrame > 1) {
       this.lastBuildFrame = this.frame;
       try {
-        if (this.build(toBuild)) this.lightDirty = true;
-        built++;
+        this.beginBuild(toBuild);
       } catch (e) {
         // a room that cannot be built keeps its far card: never let one bad room stop the frame loop
+        this.pending = null;
         toBuild.failed = true;
         console.error(`[shopRooms] room ${toBuild.o.id} (${toBuild.o.front}) failed to build`, e);
       }
     }
     // release the farthest built rooms past the tier's keep count
     if (built > lod.keep && this.frame % 30 === 0) {
-      const far = this.rooms.filter((r) => r.group && r.state === 'far').sort((a, b) => b.d - a.d);
+      const far = this.rooms.filter((r) => r.group && r.state === 'far' && r.fade >= 1 && !r.wantBake).sort((a, b) => b.d - a.d);
       for (let i = 0; i < Math.min(far.length, built - lod.keep); i++) this.release(far[i]);
     }
+    // one room photographed every few frames (never in the frame a build step ran long)
+    if (toBake && this.frame - this.lastBakeFrame > 3 && this.lightSettled()) {
+      this.lastBakeFrame = this.frame;
+      try {
+        if (this.bakeRoom(toBake)) this.stateDirty = true;
+        else toBake.wantBake = false;
+      } catch (e) {
+        toBake.wantBake = false;
+        console.error(`[shopRooms] room ${toBake.o.id} could not be photographed for its far card`, e);
+      }
+    }
     if (this.frame % 2 === 0) this.fillPeople(lod);
+    this.poser.step(dt);
+    this.applyLightLevels();
     if (this.stateDirty && this.state) {
       this.state.needsUpdate = true;
       this.stateDirty = false;
@@ -629,6 +1034,35 @@ class ShopRoomSystem {
     }
   }
   private lightDirty = false;
+  /** The light field is painted and day or night has settled (a picture taken mid-change would be wrong for both). */
+  private lightSettled() {
+    return !this.lightDirty && (FACADE_NIGHT.value === 0 || FACADE_NIGHT.value === 1);
+  }
+  private litK = -1;
+  /** tests: multipliers on the room light, the spill and the lit panels (bisecting a lighting fault) */
+  dbg = { light: 1, spill: 1, lit: 1 };
+
+  /**
+   * Day and night levels. By day the room competes with the sun on the street (exposure 1.38); at night the
+   * exposure is 1.0 and the room is the brightest thing in view: its painted walls should sit just under the
+   * bloom threshold (0.7 linear), so only the tubes and the lit menu glow and the room keeps its contrast.
+   */
+  private applyLightLevels() {
+    const n = FACADE_NIGHT.value;
+    if (!this.rooms.length) {
+      setRoomLightStrength(0, 0);
+      return;
+    }
+    setRoomLightStrength(LIGHT_GAIN * (1 - (1 - NIGHT_ROOM) * n) * this.dbg.light, LIGHT_GAIN * (SPILL_DAY + (NIGHT_ROOM - SPILL_DAY) * n) * this.dbg.spill);
+    const k = (1 - (1 - NIGHT_LIT) * n) * this.dbg.lit;
+    if (k !== this.litK) {
+      this.litK = k;
+      const tex = roomDecals().atlas.texture;
+      for (const spec of [KM.tube, KM.warmLamp, KM.redLamp, KM.atlasLit]) material(spec, tex).emissiveIntensity = (spec.emissiveIntensity ?? 1) * k;
+    }
+  }
+  /** milliseconds of room building allowed per frame */
+  buildBudget = 2.5;
   /** tests: keep rooms drawn when the camera is inside them (the player never is) */
   insideViews = false;
 
@@ -647,7 +1081,7 @@ class ShopRoomSystem {
       tier: this.tier, failed: this.rooms.filter((r) => r.failed || r.peopleFailed).map((r) => r.o.id), rooms: this.rooms.length, openings: shopOpenings().length, states: by, built: this.rooms.filter((r) => r.group).length, people: this.peopleCount, tris: Math.round(tris), calls,
       nearest: [...this.rooms].sort((a, b) => a.d - b.d).slice(0, 8).map((r) => ({
         id: r.o.id, front: r.o.front, sign: r.o.sign, d: +r.d.toFixed(1), state: r.state, w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), plot: +r.o.depth.toFixed(1), people: r.people.length,
-        slots: r.content?.people.length ?? null, buildMs: +r.buildMs.toFixed(1), tris: r.meshes ? r.meshes.tris : null, calls: r.meshes ? r.meshes.calls : null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)],
+        slots: r.content?.people.length ?? null, buildMs: +r.buildMs.toFixed(1), buildWorst: +(r.buildWorst ?? 0).toFixed(1), buildSlices: r.buildSlices ?? 0, genMs: +(r.genMs ?? 0).toFixed(1), tris: r.meshes ? r.meshes.tris : null, calls: r.meshes ? r.meshes.calls : null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)],
         // where the person you deal with stands (world x, z), for tests that look at the counter
         staff: ((m) => (m ? this.toWorld(r, m.x, m.z).map((v) => +v.toFixed(2)) : null))(r.content?.people.find((q) => q.must)),
       })),
@@ -656,7 +1090,7 @@ class ShopRoomSystem {
 
   /** Every room: where it is and what it is (tests, screenshots, the perf walk). */
   list() {
-    return this.rooms.map((r) => ({ id: r.o.id, front: r.o.front, trade: r.o.trade, kind: r.o.kind, sign: r.o.sign, en: r.o.en ?? null, cn: r.o.cn ?? null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)], w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), state: r.state }));
+    return this.rooms.map((r) => ({ id: r.o.id, front: r.o.front, trade: r.o.trade, kind: r.o.kind, sign: r.o.sign, en: r.o.en ?? null, cn: r.o.cn ?? null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)], w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), plotMin: +r.o.plotMin.toFixed(2), plotMed: +r.o.plotMed.toFixed(2), walkway: +r.o.walkway.toFixed(2), state: r.state }));
   }
 
   /** Every shopfront in the city by front kind: how many there are and how many have a real room (inventory). */

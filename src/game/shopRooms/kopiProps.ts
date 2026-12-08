@@ -7,9 +7,9 @@
 // Singapore - 20131030.jpg", 2013-10-30, CC0. See public/data/open/SOURCES.md.
 import * as THREE from 'three';
 import type { AtlasRegion, MatSpec } from '../../interiors/kit';
-import { cached, kopiCupGeo, cupHandleGeo, saucerGeo, plateGeo, discGeo, lathe, mergeAll, roundBoxGeo, tissuePackGeo, plasticCupGeo, bottleGeo, bottleCapGeo, bottleLabelGeo, canBodyGeo, canEndsGeo, gasCylinderGeo, squeezeBottleGeo } from '../hawker/propGeo';
+import { jarGeo, jarLidGeo, cached, kopiCupGeo, cupHandleGeo, saucerGeo, plateGeo, discGeo, lathe, mergeAll, roundBoxGeo, tissuePackGeo, plasticCupGeo, bottleGeo, bottleCapGeo, bottleLabelGeo, canBodyGeo, canEndsGeo, gasCylinderGeo, squeezeBottleGeo } from '../hawker/propGeo';
 import type { AddOpts, RoomBuilder } from './rb';
-import type { RoomDecals } from './roomTex';
+import { brushedSteelMaterial, type RoomDecals } from './roomTex';
 
 type M4 = THREE.Matrix4;
 const D: AddOpts = { detail: true };
@@ -226,12 +226,13 @@ export function steelCounter(b: RoomBuilder, dc: RoomDecals, x0: number, z0: num
   b.box(KM.blackSteel, cx, 0, cz, w - 0.06, 0.1, d - 0.06); // recessed plinth
   b.box(KM.steel, cx, 0.1, cz, w, h - 0.14, d);
   // top: a slab proud of the body with a rounded front edge
-  b.add(KM.steel, roundBoxGeo(w + 0.03, 0.04, d + 0.03, 0.012), b.at(cx, h - 0.02, cz));
+  b.add(brushedSteelMaterial(), roundBoxGeo(w + 0.03, 0.04, d + 0.03, 0.012), b.at(cx, h - 0.02, cz), { boxMap: 0.6, ao: true, flat: '#b4b9bd' });
   shadowBlob(b, dc, cx, cz, w + 0.5, d + 0.5);
   if (vents === 'z-') {
-    // a louvred service panel on the street face
-    const n = Math.max(1, Math.floor(w / 0.75));
-    for (let i = 0; i < n; i++) b.panel(KM.atlas, x0 + (w * (i + 0.5)) / n, 0.42, z0 - 0.003, 0.5, 0.42, Math.PI, dc.vent, 0, { flat: '#70767b' });
+    // the street face is tiled, as coffee-shop stall fronts are: pale green 10 cm tiles under the steel top, one service grille
+    b.wall({ pbr: 'tiles', scale: 0.8, color: '#cfe6d6', roughness: 0.3, envMapIntensity: 0.8 }, x0, z0 - 0.006, x1, z0 - 0.006, 0.1, h - 0.045, [0, -1]);
+    b.box({ color: '#2f7a55', roughness: 0.2 }, cx, h - 0.075, z0 - 0.009, w, 0.03, 0.008);
+    b.panel(KM.atlas, x1 - 0.42, 0.36, z0 - 0.009, 0.44, 0.36, Math.PI, dc.vent, 0, { flat: '#70767b' });
   }
 }
 
@@ -256,7 +257,7 @@ export function juiceDispenser(b: RoomBuilder, dc: RoomDecals, m: M4, kinds = [0
 }
 
 /** Long-spout aluminium kopi pot. */
-function kopiPotGeo(): THREE.BufferGeometry {
+export function kopiPotGeo(): THREE.BufferGeometry {
   return cached('kopipot', () => {
     const body = lathe([[0.0005, 0], [0.066, 0], [0.072, 0.008], [0.074, 0.05], [0.07, 0.15], [0.058, 0.19], [0.05, 0.2], [0.052, 0.206]], 18, [1, 6]).clone();
     const spoutPts = [new THREE.Vector3(0.06, 0.05, 0), new THREE.Vector3(0.11, 0.09, 0), new THREE.Vector3(0.16, 0.17, 0), new THREE.Vector3(0.215, 0.215, 0)];
@@ -343,21 +344,175 @@ export function waterRow(b: RoomBuilder, m: M4, n: number, pitch = 0.072) {
   }
 }
 
-/** Two-tier glass riser on the counter: snacks and packet drinks behind glass. */
-export function glassRiser(b: RoomBuilder, m: M4, w: number, rnd: () => number) {
+/** A jar of kaya: glass, the jam showing through, screw lid, paper label. kind 0 pandan (green), 1 Hainanese (brown). */
+export function kayaJar(b: RoomBuilder, dc: RoomDecals, m: M4, kind = 0, s = 1.05) {
+  const t = mul(m, b, 0, 0, 0, 0, 0, 0, s);
+  b.add({ color: kind ? '#8a4f1e' : '#7c8a2a', roughness: 0.25 }, new THREE.CylinderGeometry(0.033, 0.033, 0.078, 14).translate(0, 0.042, 0), t, D);
+  b.add(KM.glass, jarGeo(), t, { detail: true, noFlat: true });
+  b.add(kind ? KM.gold : { color: '#d9d9d6', roughness: 0.3, metalness: 0.2 }, jarLidGeo(), t, D);
+  b.add(KM.atlas, regionUv(new THREE.CylinderGeometry(0.0367, 0.0367, 0.046, 14, 1, true).translate(0, 0.044, 0), dc.kaya[kind % dc.kaya.length]), t, { detail: true, boxMap: 0 });
+}
+
+/** A block of butter in its foil, and one unwrapped on a dish with the knife beside it. */
+export function butterBlock(b: RoomBuilder, m: M4, open = false) {
+  if (!open) {
+    b.add({ color: '#d9c48a', roughness: 0.3, metalness: 0.3 }, roundBoxGeo(0.115, 0.036, 0.062, 0.006), mul(m, b, 0, 0.018, 0), D);
+    b.add({ color: '#b3141d', roughness: 0.4 }, new THREE.BoxGeometry(0.117, 0.0365, 0.022), mul(m, b, 0, 0.018, 0), D);
+    return;
+  }
+  b.add(KM.ceramic, plateGeo(0.075), m, D);
+  b.add({ color: '#f1d87a', roughness: 0.35 }, roundBoxGeo(0.1, 0.032, 0.055, 0.005), mul(m, b, 0, 0.026, 0, 0.2), D);
+  b.add(KM.chrome, new THREE.BoxGeometry(0.014, 0.002, 0.15), mul(m, b, 0.045, 0.016, 0.02, -0.5), D);
+}
+
+/** A steel bowl of eggs. */
+export function eggBowl(b: RoomBuilder, m: M4, rnd: () => number) {
+  b.add(KM.alu, lathe([[0.0005, 0.004], [0.05, 0], [0.085, 0.02], [0.1, 0.06], [0.102, 0.064], [0.097, 0.06], [0.082, 0.024], [0.05, 0.008], [0.0005, 0.008]], 18, [4]), m, D);
+  const egg = cached('egg', () => new THREE.SphereGeometry(0.022, 10, 8).scale(1, 1.3, 1));
+  const spots: [number, number, number][] = [[0, 0.036, 0], [0.046, 0.04, 0.01], [-0.044, 0.04, -0.012], [0.01, 0.04, 0.048], [-0.012, 0.04, -0.05], [0.03, 0.068, -0.024], [-0.026, 0.068, 0.026], [0.004, 0.09, 0.002]];
+  for (const [x, y, z] of spots) b.add({ color: rnd() < 0.3 ? '#e6c9a6' : rnd() < 0.5 ? '#c98f5e' : '#b87d4c', roughness: 0.5 }, egg, mul(m, b, x, y, z, rnd() * 6, 1.2 + rnd() * 0.8, rnd() * 0.6), D);
+}
+
+/** A steel tray of soft buns, baked golden on top. */
+export function bunTray(b: RoomBuilder, m: M4, rnd: () => number, nx = 3, nz = 2) {
+  const w = nx * 0.088 + 0.02, d = nz * 0.088 + 0.02;
+  b.add(KM.alu, roundBoxGeo(w, 0.012, d, 0.004), mul(m, b, 0, 0.006, 0), D);
+  const bun = cached('softbun', () => {
+    const g = new THREE.SphereGeometry(0.043, 12, 8);
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      pos.setY(i, y > 0 ? y * 0.82 : y * 0.35); // domed top, flat-ish base
+    }
+    g.computeVertexNormals();
+    return g.translate(0, 0.016, 0);
+  });
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++) {
+      if (rnd() < 0.12) continue; // one sold
+      const k = 0.92 + rnd() * 0.16;
+      b.add({ color: ['#c98a3e', '#b9762e', '#d39a4c'][Math.floor(rnd() * 3)], roughness: 0.45 }, bun, mul(m, b, -w / 2 + 0.054 + i * 0.088 + (rnd() - 0.5) * 0.008, 0.012, -d / 2 + 0.054 + j * 0.088 + (rnd() - 0.5) * 0.008, rnd() * 6, 0, 0, k), D);
+    }
+}
+
+/** A sliced loaf in its clear bag, the end tucked under. */
+export function baggedLoaf(b: RoomBuilder, m: M4) {
+  b.add({ color: '#e8d2a2', roughness: 0.8 }, roundBoxGeo(0.25, 0.1, 0.105, 0.028), mul(m, b, 0, 0.052, 0), D);
+  b.add({ color: '#b98448', roughness: 0.8 }, roundBoxGeo(0.252, 0.03, 0.107, 0.012), mul(m, b, 0, 0.092, 0), D);
+  b.add(KM.glass, roundBoxGeo(0.275, 0.112, 0.115, 0.03), mul(m, b, 0.008, 0.057, 0), { detail: true, noFlat: true });
+  b.add({ color: '#c8141e', roughness: 0.5 }, new THREE.BoxGeometry(0.012, 0.03, 0.05), mul(m, b, 0.142, 0.06, 0), D);
+}
+
+/**
+ * Two-tier glass case on the counter, as coffee shops keep by the till: jars of kaya, butter, a bowl of eggs,
+ * a tray of buns and loaves for the toast behind glass.
+ */
+export function glassRiser(b: RoomBuilder, dc: RoomDecals, m: M4, w: number, rnd: () => number) {
   const dpt = 0.3;
   for (const s of [-1, 1]) for (const z of [-dpt / 2 + 0.01, dpt / 2 - 0.01]) b.add(KM.chrome, new THREE.CylinderGeometry(0.007, 0.007, 0.36, 6).translate(0, 0.18, 0), mul(m, b, (s * (w - 0.03)) / 2, 0, z), D);
   for (const y of [0.17, 0.36]) b.add(KM.glass, new THREE.BoxGeometry(w, 0.008, dpt), mul(m, b, 0, y, 0), { noFlat: true });
   b.add(KM.glass, new THREE.BoxGeometry(w, 0.36, 0.006), mul(m, b, 0, 0.18, dpt / 2), { noFlat: true });
-  // packets and boxes on both tiers
-  const cols = ['#c8141e', '#f2c230', '#1f7a3d', '#7a1fa0', '#e36a1c', '#1f5fae', '#f4f1e6', '#3b2415'];
-  for (const y of [0.004, 0.178]) {
-    let x = -w / 2 + 0.05;
-    while (x < w / 2 - 0.06) {
-      const pw = 0.05 + rnd() * 0.05, ph = 0.07 + rnd() * 0.07;
-      b.add({ color: cols[Math.floor(rnd() * cols.length)], roughness: 0.45 }, new THREE.BoxGeometry(pw, ph, 0.035 + rnd() * 0.05), mul(m, b, x + pw / 2, y + ph / 2, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.3), D);
-      x += pw + 0.012 + rnd() * 0.02;
+  for (const s of [-1, 1]) b.add(KM.glass, new THREE.BoxGeometry(0.006, 0.36, dpt), mul(m, b, (s * w) / 2, 0.18, 0), { noFlat: true });
+  // lower tier: kaya jars two deep, the butter, the eggs
+  const x0 = -w / 2 + 0.07;
+  const jars = Math.max(2, Math.floor((w - 0.34) / 0.085));
+  for (let i = 0; i < jars; i++) {
+    const kind = (i + (rnd() < 0.5 ? 1 : 0)) % 2;
+    kayaJar(b, dc, mul(m, b, x0 + i * 0.085, 0.004, 0.06, rnd() * 6), kind);
+    if (rnd() < 0.75) kayaJar(b, dc, mul(m, b, x0 + i * 0.085 + 0.01, 0.004, -0.04, rnd() * 6), kind);
+  }
+  const bx = x0 + jars * 0.085 + 0.04;
+  butterBlock(b, mul(m, b, bx, 0.004, 0.07, 0.1));
+  butterBlock(b, mul(m, b, bx + 0.005, 0.04, 0.068, -0.08));
+  butterBlock(b, mul(m, b, bx, 0.004, -0.04, 0.3), true);
+  if (w / 2 - bx > 0.2) eggBowl(b, mul(m, b, w / 2 - 0.12, 0.004, 0.01), rnd);
+  // upper tier: buns on a tray, loaves for the grill
+  bunTray(b, mul(m, b, -w / 2 + 0.17, 0.178, 0, 0.04), rnd, 3, 2);
+  if (w > 0.56) baggedLoaf(b, mul(m, b, w / 2 - 0.17, 0.178, 0.02, 0.15));
+  // the case's flat stand-in: what shows through the glass from across the street
+  b.add({ color: '#9a8a4a', roughness: 0.6 }, new THREE.BoxGeometry(w - 0.06, 0.1, 0.16), mul(m, b, 0, 0.06, 0), { flatOnly: true });
+  b.add({ color: '#c08a44', roughness: 0.6 }, new THREE.BoxGeometry(w - 0.1, 0.06, 0.16), mul(m, b, 0, 0.21, 0), { flatOnly: true });
+}
+
+/** What stands for sale at the front of a drinks counter: bottled water, canned and packet drinks, each its own label. */
+export function drinkRow(b: RoomBuilder, dc: RoomDecals, m: M4, n: number, rnd: () => number, pitch = 0.072) {
+  let kind = Math.floor(rnd() * 3), left = 1 + Math.floor(rnd() * 3), label = Math.floor(rnd() * dc.drinks.length);
+  for (let i = 0; i < n; i++) {
+    if (left-- <= 0) {
+      kind = (kind + 1 + Math.floor(rnd() * 2)) % 3;
+      left = 1 + Math.floor(rnd() * 3);
+      label = (label + 1 + Math.floor(rnd() * 3)) % dc.drinks.length;
     }
+    const t = mul(m, b, (i - (n - 1) / 2) * pitch + (rnd() - 0.5) * 0.008, 0, (rnd() - 0.5) * 0.014, rnd() * 6);
+    if (kind === 0) {
+      // bottled water: clear, blue label and cap
+      b.add(KM.glass, bottleGeo(), t, { detail: true, noFlat: true });
+      b.add({ color: ['#2f7fd0', '#1f9a8a', '#3a5fc0'][label % 3], roughness: 0.4 }, bottleLabelGeo(), t, D);
+      b.add({ color: ['#2f6fd0', '#f1f0ea', '#2f6fd0'][label % 3], roughness: 0.5 }, bottleCapGeo(), t, D);
+    } else if (kind === 1) {
+      // a can with a printed wrap
+      b.add(KM.atlasGloss, regionUv(new THREE.CylinderGeometry(0.0335, 0.0335, 0.1, 14, 1, true).translate(0, 0.06, 0), dc.drinks[label]), t, { detail: true, boxMap: 0 });
+      b.add(KM.alu, canEndsGeo(), t, D);
+    } else {
+      // a packet drink: printed carton with its straw glued to the back
+      const g = new THREE.BoxGeometry(0.062, 0.105, 0.04);
+      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+      const r = dc.drinks[label];
+      // every face shows half the label (one panel)
+      for (let q = 0; q < uv.count; q++) uv.setXY(q, r.u0 + (r.u1 - r.u0) * 0.5 * uv.getX(q), r.v0 + (r.v1 - r.v0) * uv.getY(q));
+      b.add(KM.atlas, g, mul(t, b, 0, 0.0525, 0), { detail: true, boxMap: 0 });
+      b.add({ color: '#f4f1e6', roughness: 0.5 }, new THREE.CylinderGeometry(0.0025, 0.0025, 0.09, 5).rotateZ(0.5), mul(t, b, 0, 0.055, -0.0215), D);
+    }
+  }
+}
+
+/** Cash register: drawer base, sloped keyboard, customer display on a stalk. Front (keys) toward local +z. */
+export function cashTill(b: RoomBuilder, dc: RoomDecals, m: M4) {
+  const body: MatSpec = { color: '#2b2d30', roughness: 0.5 };
+  b.add(body, roundBoxGeo(0.4, 0.1, 0.42, 0.008), mul(m, b, 0, 0.05, 0));
+  b.add({ color: '#1b1c1e', roughness: 0.6 }, new THREE.BoxGeometry(0.36, 0.07, 0.004), mul(m, b, 0, 0.05, 0.212), D);
+  b.add(KM.chrome, new THREE.BoxGeometry(0.03, 0.02, 0.006), mul(m, b, 0, 0.05, 0.216), D);
+  // keyboard block, sloped toward the cashier
+  const kb = mul(m, b, 0, 0.1, 0.02, 0, -0.32);
+  b.add(body, roundBoxGeo(0.38, 0.07, 0.34, 0.008), mul(kb, b, 0, 0.03, 0));
+  b.add(KM.atlas, regionPlane(0.34, 0.3, dc.till).rotateX(-Math.PI / 2), mul(kb, b, 0, 0.0655, 0), { detail: true, boxMap: 0 });
+  // receipt printer slot with a curl of paper
+  b.add({ color: '#f4f2ea', roughness: 0.8 }, new THREE.CylinderGeometry(0.02, 0.02, 0.058, 8, 1, true, 0, Math.PI * 1.2).rotateZ(Math.PI / 2), mul(m, b, -0.12, 0.215, -0.15), D);
+  // customer display
+  b.add(body, new THREE.CylinderGeometry(0.01, 0.01, 0.14, 6).translate(0, 0.07, 0), mul(m, b, 0.13, 0.17, -0.17), D);
+  b.add(body, new THREE.BoxGeometry(0.16, 0.05, 0.03), mul(m, b, 0.13, 0.33, -0.17));
+  b.add({ color: '#0c1a12', emissive: '#5dff9a', emissiveIntensity: 0.25, roughness: 0.3, noAO: true }, new THREE.PlaneGeometry(0.14, 0.035).rotateY(Math.PI), mul(m, b, 0.13, 0.33, -0.1855), { detail: true, noFlat: true });
+}
+
+/** A box of tissues with one pulled up. */
+export function tissueBox(b: RoomBuilder, dc: RoomDecals, m: M4) {
+  const g = new THREE.BoxGeometry(0.23, 0.075, 0.118);
+  regionUv(g, dc.tissueBox);
+  b.add(KM.atlas, g, mul(m, b, 0, 0.0375, 0), { detail: true, boxMap: 0 });
+  b.add({ color: '#fbfbf8', roughness: 0.9, side: THREE.DoubleSide }, new THREE.ConeGeometry(0.035, 0.07, 5, 1, true).scale(1, 1, 0.35), mul(m, b, 0.01, 0.105, 0, 0.3, 0, 0.12), D);
+}
+
+/** Aluminium kettle: squat body, curved spout, fixed arch handle, lid with a black knob. Spout along local +x. */
+export function kettle(b: RoomBuilder, m: M4) {
+  const g = cached('alukettle', () => {
+    const body = lathe([[0.0005, 0], [0.085, 0], [0.098, 0.012], [0.105, 0.06], [0.098, 0.12], [0.07, 0.158], [0.052, 0.166], [0.052, 0.172], [0.03, 0.182], [0.0005, 0.184]], 20, [1, 6, 7]).clone();
+    const spout = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.09, 0.05, 0), new THREE.Vector3(0.135, 0.075, 0), new THREE.Vector3(0.16, 0.125, 0), new THREE.Vector3(0.19, 0.155, 0)]), 8, 0.013, 6, false);
+    const handle = new THREE.TorusGeometry(0.075, 0.006, 5, 14, Math.PI).translate(0, 0.165, 0);
+    return mergeAll([body, spout, handle]);
+  });
+  b.add(KM.alu, g, m, D);
+  b.add(KM.rubber, new THREE.SphereGeometry(0.014, 8, 6).translate(0, 0.196, 0), m, D);
+}
+
+/** A stack of saucers, and beside it cups stacked mouth-down two by two. */
+export function saucerStack(b: RoomBuilder, m: M4, n = 12) {
+  for (let i = 0; i < n; i++) b.add(KM.ceramic, saucerGeo(), mul(m, b, (i % 3) * 0.002, i * 0.0085, 0), D);
+}
+export function cupTower(b: RoomBuilder, m: M4, n = 3) {
+  for (let i = 0; i < n; i++) {
+    const c = mul(m, b, 0, 0.066 + i * 0.05, 0, i * 1.3, Math.PI);
+    b.add(KM.ceramic, kopiCupGeo(), c, D);
+    b.add(KM.ceramic, cupHandleGeo(), c, D);
   }
 }
 
@@ -443,7 +598,7 @@ export function drinksFridge(b: RoomBuilder, dc: RoomDecals, m: M4, rnd: () => n
     for (let i = 0; i < n; i++) {
       const x = -(n - 1) * 0.036 + i * 0.072;
       const col = cols[(c0 + Math.floor(i / 2)) % cols.length];
-      for (const z of [dpt / 2 - 0.1, dpt / 2 - 0.18]) {
+      for (const z of [dpt / 2 - 0.1]) { // the front row only: the band behind stands for the rest
         const tm = mul(m, b, x, y + 0.006, z, i * 2.1);
         if (bottles) {
           b.add({ color: col, roughness: 0.25 }, bottleGeo(), tm, D);
