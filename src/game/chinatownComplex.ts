@@ -29,10 +29,10 @@ const SQUARE: [number, number] = [100, 86];
 
 // palette: photo medians (2023 and 2024, overcast) pulled down to albedo
 const C = {
-  blue: '#5480c4',
-  green: '#7bc8b0',
-  yellow: '#e4dc9c',
-  salmon: '#e6b19a',
+  blue: '#6489c8',
+  green: '#88ccb6',
+  yellow: '#e7dfa6',
+  salmon: '#e8b8a2',
   band: '#dcc251', // yellow band and walls (photographed in shade)
   terracotta: '#c65f4a', // coral-red columns (2023-11-09 photos)
   frameBlue: '#33619f', // painted steel-blue, chalky in the 2023 photos
@@ -788,10 +788,10 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
     const step = 0.75;
     for (let t = CAN0; t < CAN1 - 1e-3; t += step) {
       const t2 = Math.min(CAN1, t + step);
-      tube(steel, top(t), top(t2), 0.08);
-      tube(steel, bot(t), bot(t2), 0.06);
-      tube(steel, top(t), bot((t + t2) / 2), 0.035, 5);
-      tube(steel, bot((t + t2) / 2), top(t2), 0.035, 5);
+      tube(steel, top(t), top(t2), 0.14);
+      tube(steel, bot(t), bot(t2), 0.11);
+      tube(steel, top(t), bot((t + t2) / 2), 0.06, 6);
+      tube(steel, bot((t + t2) / 2), top(t2), 0.06, 6);
     }
     // cantilever ribs back to the wall every ~3.5 m
     for (let t = CAN0 + 0.5; t < CAN1; t += 3.5) {
