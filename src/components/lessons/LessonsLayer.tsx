@@ -64,13 +64,31 @@ export const TeacherAvatar: React.FC<{ size?: number; live?: boolean }> = ({ siz
 
 /** A line of Mandarin with the subtitle mode applied (hanzi + pinyin + English, … , off). Tap to hear it. */
 export const SubLine: React.FC<{ l: Line; mode?: SubMode; size?: number; forceEn?: boolean; speaker?: boolean }> = ({ l, mode = 'all', size = 18, forceEn, speaker = true }) => {
+  // a whole sentence shows hanzi and pinyin; its English comes on a tap (which also plays it). A word
+  // or a two-word phrase keeps its gloss.
+  const [asked, setAsked] = useState(false);
+  const last = useRef(l.hz);
+  if (last.current !== l.hz) {
+    last.current = l.hz;
+    if (asked) setAsked(false);
+  }
   if (mode === 'off') return null;
   const showPy = mode === 'all' || mode === 'hzpy';
-  const showEn = forceEn || (mode === 'all' && l.showEn !== false);
+  const sentence = hanOf(l.hz).length > 4;
+  const showEn = forceEn || asked || (mode === 'all' && l.showEn !== false && !sentence);
   return (
     <div className="ls-line">
       {speaker && <div className="ls-who">{l.who}</div>}
-      <button type="button" onClick={() => say(l.hz, l.py)} className="ls-line-hz" title="Listen">
+      <button
+        type="button"
+        onClick={() => {
+          say(l.hz, l.py);
+          if (l.showEn !== false || forceEn) setAsked(true);
+        }}
+        className="ls-line-hz"
+        title="Listen, and see it in English"
+        aria-label={`Listen: ${l.en}`}
+      >
         <ToneHanzi hz={l.hz} py={l.py} style={{ fontSize: size, lineHeight: 1.3 }} />
       </button>
       {showPy && <TonePinyin py={l.py} className="ls-line-py" style={QUIET} />}
@@ -226,7 +244,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
       <ToneScope.Provider value={/tone/i.test(s.focus.title)}>
         <div className="ls-title">{s.focus.title}</div>
         {!s.focus.examples?.length && <p className="ls-text" data-words="brief">{brief(s.focus.body).head}</p>}
-        {s.focus.examples?.slice(0, 3).map((x, i) => (
+        {s.focus.examples?.slice(0, 2).map((x, i) => (
           <button key={i} type="button" onClick={() => say(x[0], x[1])} className="ls-example">
             <ToneHanzi hz={x[0]} py={x[1]} style={{ fontSize: 17 }} /> <TonePinyin py={x[1]} style={{ ...QUIET, fontSize: 13 }} /> <span className="zb-en" style={{ fontSize: 13 }}>{x[2]}</span>
           </button>
@@ -668,7 +686,7 @@ export const LessonsLayer: React.FC<Props> = ({ engine, tel, blocked: blockedIn,
                 {toast.fromCn === TEACHER.cn ? <TeacherAvatar size={22} /> : null}
                 <span className="zb-hz" lang="zh-Hans">{toast.fromCn}</span>
               </div>
-              {toast.line ? <SubLine l={toast.line} mode="hz" size={16} speaker={false} forceEn={subs === 'all'} /> : <div className="ls-text" data-words="brief">{brief(toast.text ?? '').head}</div>}
+              {toast.line ? <SubLine l={toast.line} mode={subs === 'off' ? 'hz' : subs} size={16} speaker={false} /> : <div className="ls-text" data-words="brief">{brief(toast.text ?? '').head}</div>}
               {toast.action && (
                 <div className="zb-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
                   <Pill k="Y" en={toast.action.label} tone="acc" onClick={() => lessons.act_on(toast)} style={{ animation: 'none' }} />

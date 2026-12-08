@@ -953,3 +953,12 @@ body:has(.zb-dock) :is(#hud-objective, #context-bubble, #vehicle-prompt, #boot-h
     scroll-behavior: auto !important;
   }
 }
+
+/* the question above a row of choices: on ink, so it reads against any street */
+.zb-choice-prompt {
+  font: 600 var(--zb-t-15) / 1.35 var(--zb-font);
+  color: var(--zb-text);
+}
+.zb-choice-prompt .zb-hz {
+  font-size: var(--zb-t-18) !important;
+}
