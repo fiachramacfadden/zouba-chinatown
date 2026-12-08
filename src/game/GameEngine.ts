@@ -408,6 +408,36 @@ function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip 
   return cloned;
 }
 
+/**
+ * Do all of a geometry's triangles face the same way (a flat pane)? Then a double-sided transparent
+ * material draws the same in one pass as in three's back-then-front two. Large or unreadable
+ * geometry counts as no.
+ */
+function facesOneWay(g: THREE.BufferGeometry): boolean {
+  const pos = g.attributes.position as THREE.BufferAttribute | undefined;
+  if (!pos || !(pos as any).isBufferAttribute || (pos.array as ArrayLike<number>).length < pos.count * pos.itemSize) return false;
+  const idx = g.index;
+  const tris = (idx ? idx.count : pos.count) / 3;
+  if (tris > 20000 || g.morphAttributes.position) return false;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), n0 = new THREE.Vector3();
+  let have = false;
+  for (let t = 0; t < tris; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    a.fromBufferAttribute(pos, i0);
+    b.fromBufferAttribute(pos, i1);
+    c.fromBufferAttribute(pos, i2);
+    n.subVectors(c, b).cross(a.sub(b));
+    const len = n.length();
+    if (len < 1e-9) continue;
+    n.divideScalar(len);
+    if (!have) {
+      n0.copy(n);
+      have = true;
+    } else if (n.dot(n0) < 0.9995) return false;
+  }
+  return have;
+}
+
 /** What syncMaterialMirrors copies from a split material to its clones (maps, flags and factors). */
 const MIRROR_SCALARS = [
   'visible', 'opacity', 'transparent', 'alphaTest', 'depthWrite', 'depthTest', 'side', 'blending', 'toneMapped', 'fog',
@@ -2413,15 +2443,43 @@ export class GameEngine {
   /**
    * three draws a transparent double-sided material in two passes, back faces then front, and flips
    * the material's side with needsUpdate for each: two program re-derivations per mesh per frame
-   * (glass panes, hair fringes, skylights: ~90 a frame). The same two passes as geometry groups with a
-   * back-face and a front-face clone draw identically, in the same order, without the flips. The
-   * clones follow the original through syncMaterialMirrors; photo mode reads the original from
-   * userData.zbTwoPass.
+   * (glass panes, hair fringes, skylights: ~90 a frame). Where every mesh using the material faces one
+   * way (a flat pane, a frit sheet), one of the two passes never draws anything, so the single pass
+   * (forceSinglePass) is the same picture. Elsewhere (hair, curved or boxed glass) the two passes
+   * become geometry groups with a back-face and a front-face clone: drawn in the same order, without
+   * the flips. The clones follow the original through syncMaterialMirrors; photo mode reads the
+   * original from userData.zbTwoPass.
    */
   private twoPassPairs = new Map<THREE.Material, THREE.Material[]>();
+  /** Which see-through materials went which way (debug probes). */
+  public twoPassReport = { single: [] as string[], split: [] as string[] };
   private splitTwoPassMaterials(root: THREE.Object3D) {
     const pairs = this.twoPassPairs;
     const before = pairs.size;
+    // every user of the material, and whether all of them face one way
+    const users = new Map<THREE.Material, THREE.Mesh[]>();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
+      const mat = m.material;
+      if (!mat.transparent || mat.side !== THREE.DoubleSide || mat.forceSinglePass || (mat as any).isShaderMaterial) return;
+      let list = users.get(mat);
+      if (!list) users.set(mat, (list = []));
+      list.push(m);
+    });
+    // ?twopass=single|split forces one way for every case (A/B stills); default picks per material
+    const mode = new URLSearchParams(location.search).get('twopass');
+    let flat = 0;
+    for (const [mat, list] of users) {
+      if (pairs.has(mat) || mode === 'split') continue;
+      if (mode !== 'single' && !list.every((m) => !(m as any).isInstancedMesh && !(m as any).isBatchedMesh && facesOneWay(m.geometry))) continue;
+      mat.forceSinglePass = true;
+      this.twoPassReport.single.push(`${mat.name || mat.type} (${list.map((m) => m.name || m.parent?.name).slice(0, 3).join(', ')})`);
+      flat++;
+    }
+    for (const [mat, list] of users)
+      if (!mat.forceSinglePass && !pairs.has(mat)) this.twoPassReport.split.push(`${mat.name || mat.type} (${list.map((m) => m.name || m.parent?.name).slice(0, 3).join(', ')})`);
+    if (flat) console.info(`[gpu] ${flat} flat see-through materials drawn in one pass`);
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || !m.material || Array.isArray(m.material) || o === this.tiles?.group) return;
