@@ -536,8 +536,11 @@ class Gatherer {
     const e = world.elements;
     _nm.getNormalMatrix(world);
     const n = _nm.elements;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    const groups = Array.isArray(obj.material) && g.groups.length ? g.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+    // a see-through double-sided mesh drawn as back and front groups (GameEngine.splitTwoPassMaterials)
+    // is one surface with its original material here
+    const twoPass = obj.userData.zbTwoPass as THREE.Material | undefined;
+    const mats = twoPass ? [twoPass] : Array.isArray(obj.material) ? obj.material : [obj.material];
+    const groups = !twoPass && Array.isArray(obj.material) && g.groups.length ? g.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
     const total = index ? index.count : pos.count;
     const dStart = range ? range.start : g.drawRange.start;
     const dEnd = Math.min(total, range ? range.start + range.count : g.drawRange.start + g.drawRange.count);

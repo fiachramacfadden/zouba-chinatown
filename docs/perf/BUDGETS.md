@@ -78,6 +78,16 @@ Not yet inside the budgets. The remaining large items are:
 - **Geometry, about 0.5 GB:** in the page until each piece is drawn once, and on the GPU after.
 - **Allocation churn while moving:** Safari's page memory grows by about 1 GB during a walk.
 
+Per-frame CPU: three re-derived shader programs about 106 times a frame on main (materials shared
+between instanced, batched and plain meshes, and see-through double-sided materials flipping sides
+for their two passes). Now 0: split variants per mesh kind, and those see-through materials draw in
+one pass. Long-hair fringes are the exception: they keep the back-then-front order as two geometry
+groups. A/B: `?twopass=single|split`.
+
+No Google tiles: when Google refuses the tiles (the shared daily cap or a bad key), the game drops
+them after the first refused root request and plays on with the procedural city. It is ready in
+about 8 s in headless Chrome instead of waiting for "Start anyway".
+
 Next steps, roughly in order:
 
 1. Release more static geometry and data textures, and cut per-frame allocation.
