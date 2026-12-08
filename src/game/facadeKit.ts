@@ -42,7 +42,16 @@ export function pollNight() {
   if (++nightPoll % 4) return;
   const zb = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb;
   FACADE_NIGHT.value = zb?.timeOfDay === 'night' ? 1 : 0;
+  FACADE_TIME.value = performance.now() / 1000;
+  // after midnight most rooms are dark: from the game clock where one exists (clockHour, 0-24), or ?late=1
+  const hr = (zb as { clockHour?: number } | undefined)?.clockHour;
+  FACADE_LATE.value = typeof hr === 'number' ? (hr < 5.5 || hr >= 23.75 ? 1 : hr >= 22.5 ? (hr - 22.5) / 1.25 : 0) : LATE_FORCED;
 }
+/** 0 in the evening, 1 in the small hours: most lit rooms go dark. */
+export const FACADE_LATE = { value: 0 };
+/** seconds, for television flicker */
+export const FACADE_TIME = { value: 0 };
+const LATE_FORCED = typeof location !== 'undefined' && /[?&]late=1\b/.test(location.search) ? 1 : 0;
 
 const NOISE_GLSL = `
 float fkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -610,6 +619,8 @@ export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Te
   const atlas = opts.atlas;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fkNight = FACADE_NIGHT;
+    sh.uniforms.fkLate = FACADE_LATE;
+    sh.uniforms.fkTime = FACADE_TIME;
     if (atlas) sh.uniforms.fkAtlas = { value: atlas };
     if (opts.mid) sh.uniforms.fkMid = { value: opts.mid };
     sh.vertexShader = sh.vertexShader
@@ -631,6 +642,8 @@ varying vec3 vIN;
 varying vec2 vIUv;
 varying vec3 vICol;
 uniform float fkNight;
+uniform float fkLate;
+uniform float fkTime;
 ${atlas ? 'uniform sampler2D fkAtlas;' : ''}
 ${opts.mid ? 'uniform sampler2D fkMid;' : ''}
 ${NOISE_GLSL}`
@@ -699,11 +712,30 @@ ${NOISE_GLSL}`
       col = cc * (0.75 + 0.25 * sin(hc.x * 40.0));
     }
   }
-  float lit = step(0.55, fkHash(vec2(idx * 0.13, seed * 3.7)));
+  // the room's light, set by the builder in the code's low bits: 0 dark, 1 warm bulb, 2 cool-white tube, 3 television
+  float kind = mod(idx, 4.0);
+  float lit = step(0.5, kind) * (1.0 - fkLate * step(0.2, fract(seed * 43.0)));
+  // the fitting itself on the ceiling: a tube or a round shade
+  if (t == ty && d.y > 0.0 && kind > 0.5 && kind < 2.5) {
+    vec2 lc = vec2(h.x - (x0 + x1) * 0.5, h.z - D * 0.45);
+    if (kind > 1.5 ? (abs(lc.x) < 0.6 && abs(lc.y) < 0.04) : length(lc) < 0.17) col = vec3(5.0) * lit * fkNight + col * (1.0 - lit * fkNight);
+  }
+  // roller blind part-way down, behind the curtains' plane
+  float bl = fract(seed * 61.0);
+  if (bl > 0.72 && hc.y > sz.y * (0.35 + 0.5 * fract(seed * 23.0))) col = vec3(0.8, 0.77, 0.7) * (0.85 + 0.15 * step(0.5, fract(hc.y * 22.0)));
+  vec3 lampC = kind < 1.5 ? vec3(1.0, 0.78, 0.5) : (kind < 2.5 ? vec3(0.86, 0.95, 1.0) : vec3(0.5, 0.64, 1.0));
+  float flick = kind > 2.5 ? 0.4 + 0.6 * fkHash(vec2(floor(fkTime * 6.0), seed * 9.0)) : 1.0;
   float day = 0.16;
-  float night = lit * 1.1 + (1.0 - lit) * 0.02;
-  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.82, 0.58), fkNight);
-  totalEmissiveRadiance = col * lightC * mix(day, night, fkNight);`
+  float night = lit * (kind > 2.5 ? 0.42 : 1.05) * flick + (1.0 - lit) * 0.015;
+  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), lampC, fkNight);
+  vec3 em = col * lightC * mix(day, night, fkNight);
+  // steel window grille just inside the glass on some windows: bars and two flats, always in silhouette
+  if (fract(seed * 71.0) > 0.62) {
+    vec3 hg = p + d * (0.05 / d.z);
+    float bar = step(abs(fract(hg.x / 0.115) - 0.5), 0.06) + step(abs(hg.y - sz.y * 0.33), 0.012) + step(abs(hg.y - sz.y * 0.67), 0.012);
+    if (bar > 0.5 && hg.x > 0.0 && hg.x < sz.x) em = vec3(0.012);
+  }
+  totalEmissiveRadiance = em;`
       : `
   if (t == tz) {
     vec2 au = vec2((h.x - x0) / (x1 - x0), (h.y - y0) / (y1 - y0));

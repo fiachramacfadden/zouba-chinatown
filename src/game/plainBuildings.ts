@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { weatherMaterial } from './shopfrontArt';
 import { plasterize } from './facadeKit';
 import { makeRoofTiles } from './shophouses';
+import { nightRooms } from './facades/nightGlass';
 
 // Procedural stand-ins for the low-rise blocks that are not shophouse rows. Up close the Google
 // photogrammetry of these is a smeared, melted shell, so they are masked out of the tiles and
@@ -1195,15 +1196,19 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
   const matFor = (k: string): THREE.Material => {
     if (mats.has(k)) return mats.get(k)!;
     let m: THREE.Material;
+    const FH_OF: Record<string, [number, number]> = { modernUpper: [4.2, 3.2], hdbUpper: [4.2, 3.2], ledgeUpper: [4.2, 3.2], instUpper: [4.2, 3.6], screenUpper: [4.2, 3.6], panelUpper: [4.2, 3.6] };
     if (k === 'plaster') m = plasterize(std({ vertexColors: true }), { floor0: 4.2, storey: 3.4 });
     else if (k === 'roofTile') m = weatherMaterial(std({ map: makeRoofTiles(), vertexColors: true, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 });
     else if (k === 'roofFlat') m = std({ vertexColors: true });
     else if (k === 'officeUpper' || k === 'officeLobby')
-      m = std({ map: T[k], emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'officeLobby' ? 0.22 : 0.04, roughness: k === 'officeLobby' ? 0.3 : 0.25, metalness: k === 'officeLobby' ? 0.1 : 0.35 });
+      m = std({ map: T[k], emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'officeLobby' ? 0.22 : 0.04, roughness: k === 'officeLobby' ? 0.3 : 0.25, metalness: k === 'officeLobby' ? 0.1 : 0.35 }), m = k === 'officeUpper' ? nightRooms(m as THREE.MeshStandardMaterial, { ground: 5.0, storey: 3.9, share: 0.28, lateShare: 0.05, cool: 0.85 }) : m;
     else if (k === 'granite') m = std({ map: T[k], vertexColors: true, roughness: 0.6 });
     else if (k.startsWith('shop') || k === 'lobby' || k === 'mosaic' || k === 'marketBay')
       m = weatherMaterial(std({ map: T[k], vertexColors: true, emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'mosaic' ? 0.05 : 0.18 }), { grime: 0.4, streaks: 0 });
-    else m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });
+    else {
+      m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });
+      if (FH_OF[k]) m = nightRooms(m as THREE.MeshStandardMaterial, { ground: FH_OF[k][0], storey: FH_OF[k][1] });
+    }
     mats.set(k, m);
     return m;
   };

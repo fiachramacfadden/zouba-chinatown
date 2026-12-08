@@ -14,6 +14,12 @@ export interface UnitSinks {
   plaster: Sink;
   /** small unique relief: hidden past ~90 m */
   trim: Sink;
+  /** flat backing behind shut louvres whose room is lit: glows through the slats at night (uv = light kind, seed) */
+  backlit: Sink;
+  /** street props that hide past ~110 m (laundry poles) */
+  prop: Sink;
+  /** a pot plant standing at a world position (the layer owns the plant models) */
+  plant?: (x: number, y: number, z: number, size: number, seed: number) => void;
   /** one instance of a library part: row-major 4 x 4 matrix and a paint colour */
   part: (name: PartName, m: number[], c: RGB) => void;
   /** interior-mapped glass (vertex colour = room code) */
@@ -52,6 +58,17 @@ function h(n: number) {
 
 const REVEAL = 0.2;
 
+/**
+ * Upper-floor windows whose room is lit after dark, for the lighting layer (spill onto the street).
+ * Evening share: about one window in seven, clustered by room, most of them behind shut or half-shut
+ * louvres. That is what dated night photographs of Temple, Trengganu and Smith St and South Bridge Rd
+ * show (2014-2024, about 19:00-20:15): the upper floors are mostly dark. `late` marks the few still on
+ * after midnight.
+ */
+export interface LitWindow { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; /** 1 warm bulb, 2 cool-white tube, 3 television */ kind: number; /** relative light reaching the street: 1 open, ~0.5 ajar, ~0.2 through shut louvres */ power: number; late: boolean }
+export const LIT_WINDOWS: LitWindow[] = [];
+if (typeof window !== 'undefined') (window as unknown as { __litWindows: LitWindow[] }).__litWindows = LIT_WINDOWS;
+
 interface Opening { a: number; b: number; y0: number; y1: number; arch: boolean; french: boolean; fan: number }
 
 export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
@@ -84,6 +101,9 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
     pen.mould(k.plaster, s0, s1, 0, sc, courseC, c.endL, c.endR, y0 - (f === 0 ? 0.04 : 0.1));
     const yb = y0 + (f === 0 ? 0.26 : 0.1); // top of the string course
 
+    // this storey's room light after dark: 0 dark, 1 warm bulb, 2 cool-white tube, 3 television
+    const rr = h(useed * 3.9 + 0.7);
+    const roomKind = rr < 0.085 ? 1 : rr < 0.165 ? 2 : rr < 0.2 ? 3 : 0;
     // openings
     const ops: Opening[] = [];
     for (let i = 0; i < n; i++) {
@@ -162,8 +182,11 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
         }
       }
 
+      // is this window's part of the room lit, and does it stay on late
+      const kind = roomKind && h(useed * 8.9 + i * 2.3) < 0.78 ? roomKind : 0;
+      const slot = Math.floor(h(useed * 9.7 + i) * 15) * 4 + kind, sd = h(useed * 2.9 + i * 1.3) * 0.99;
       // fanlight / transom glass
-      const code: RGB = [(10 + h(useed * 5.1 + i) * 0.99) / 64, ww / 8, (o.arch ? r : Math.max(o.fan, 0.1)) / 8];
+      const code: RGB = [(slot + sd) / 64, ww / 8, (o.arch ? r : Math.max(o.fan, 0.1)) / 8];
       if (o.arch && spec.fanlight !== false) {
         for (let q = 0; q < 10; q++) {
           const ta = (q / 10) * Math.PI, tb = ((q + 1) / 10) * Math.PI;
@@ -176,26 +199,53 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
       }
 
       // shutters, casements, balustrade
-      const open = h(useed * 7.3 + i * 1.9) < spec.open;
+      if (spec.glazing === 'steel') {
+        glassQuad(k.glass, pen, o.a, o.b, o.y0, yT, -0.11, [(slot + sd) / 64, ww / 8, (yT - o.y0) / 8]);
+        k.part('steelwin', pen.mat(o.a, o.y0, 0, ww, yT - o.y0), rgb(spec.frame ?? '#3d4a48'));
+        if (kind) lit(pen, o, yT, kind, 1, sd);
+        continue;
+      }
+      const st = h(useed * 7.3 + i * 1.9);
+      const open = st < spec.open, ajar = !open && st < spec.open + 0.1;
       const lc = new THREE.Color().setRGB(shut[0], shut[1], shut[2]).offsetHSL(0, 0, (h(useed + i * 3.3) - 0.5) * 0.035);
       const hgt = o.y1 - o.y0;
-      if (open) {
-        const gc: RGB = [(Math.floor(h(useed * 9.7 + i) * 60) + h(useed * 2.9 + i * 1.3) * 0.99) / 64, ww / 8, hgt / 8];
-        glassQuad(k.glass, pen, o.a, o.b, o.y0, o.y1, -0.16, gc);
+      if (kind) lit(pen, o, yT, kind, open ? 1 : ajar ? 0.5 : 0.2, sd);
+      if (open || ajar) {
+        glassQuad(k.glass, pen, o.a, o.b, o.y0, o.y1, -0.16, [(slot + sd) / 64, ww / 8, hgt / 8]);
         k.part('casement', pen.mat(o.a, o.y0, 0, ww, hgt), frame);
         // leaves swung out on their jamb hinges
-        const ang = (88 + h(useed * 4.1 + i) * 45) * (Math.PI / 180), ang2 = (88 + h(useed * 6.3 + i) * 45) * (Math.PI / 180);
+        const swing = (u: number) => ((ajar ? 12 + u * 26 : 88 + u * 45) * Math.PI) / 180;
+        const ang = swing(h(useed * 4.1 + i)), ang2 = swing(h(useed * 6.3 + i));
         hang(k, c, o.a, o.y0, hgt, ww / 2, ang, false, lc);
         hang(k, c, o.b, o.y0, hgt, ww / 2, ang2, true, lc);
       } else {
         // closed pair inside the reveal, on a flat backing in the same paint (what is left at a distance)
-        pen.rect(k.plaster, o.a, o.b, o.y0, o.y1, -0.11, mul(shut, 0.62));
+        if (kind) backQuad(k.backlit, pen, o.a, o.b, o.y0, o.y1, -0.11, mul(shut, 0.62), kind, sd);
+        else pen.rect(k.plaster, o.a, o.b, o.y0, o.y1, -0.11, mul(shut, 0.62));
         hang(k, c, o.a, o.y0, hgt, ww / 2, 0, false, lc, -0.1);
         hang(k, c, o.b, o.y0, hgt, ww / 2, 0, true, lc, -0.1);
       }
-      if (o.french && open) k.part('balustrade', pen.mat(o.a, o.y0, 0, ww), frame);
+      if (o.french && (open || ajar)) k.part('balustrade', pen.mat(o.a, o.y0, 0, ww), frame);
+      // the odd pot plant on a sill; a bamboo pole of washing at a very few open top-floor windows
+      if (!o.french && fine && k.plant && h(useed * 4.7 + i * 2.3) < 0.07) {
+        const q = pen.w([o.a + ww * (0.3 + h(useed + i) * 0.4), o.y0, 0.05]);
+        k.plant(q[0], q[1], q[2], 0.3 + h(useed * 1.9 + i) * 0.18, useed * 2 + i);
+      }
+      if (open && fine && f === c.floors - 1 && h(useed * 11.3 + i) < 0.06) {
+        const yP = o.y0 + (o.french ? 1.25 : hgt * 0.55), cx2 = (o.a + o.b) / 2;
+        pen.rod(k.prop, [cx2, yP, -0.1], [cx2, yP + 0.05, 1.7], 0.02, [0.5, 0.42, 0.24], 5);
+        const cols: RGB[] = [[0.9, 0.9, 0.9], [0.05, 0.1, 0.5], [0.55, 0.05, 0.05], [0.8, 0.35, 0.12], [0.03, 0.3, 0.26], [0.04, 0.04, 0.04]];
+        for (let g = 0; g < 4; g++) {
+          const oo = 0.35 + g * 0.33, gw = 0.16 + h(useed + g * 3.1) * 0.08, gh = 0.4 + h(useed + g) * 0.3, gc = cols[Math.floor(h(useed + g * 3.7) * cols.length)];
+          for (const nrm of [1, -1]) pen.quad(k.prop, [[cx2 - gw, yP - gh, oo], [cx2 + gw, yP - gh, oo], [cx2 + gw, yP, oo], [cx2 - gw, yP, oo]], [0, 0, nrm], gc);
+        }
+      }
     }
 
+    // ---- flat bands at sill and head level (Art Deco)
+    if (spec.bands && fine) {
+      for (const yy of [ops[0].y0 - 0.16, ops[0].y1 + ops[0].fan + 0.12]) pen.box(k.trim, inner0, inner1, yy, yy + 0.09, 0, 0.03, trim, { l: false, r: false, t: true, b: true, front: true });
+    }
     // ---- engaged pilasters between bays
     if (bp > 0) for (let i = 1; i < n; i++) pilaster(pen, k, inner0 + bayW * i - bp / 2, inner0 + bayW * i + bp / 2, yb, f === c.floors - 1 ? y1 + c.frieze - 0.12 : y1 - 0.1, 0.06, spec.pilaster, pilC, capC, fine, true, true);
     // ---- party-wall pilasters
@@ -218,6 +268,16 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
     const nb = Math.max(2, Math.round(W / 0.9));
     for (let q = 0; q <= nb; q++) k.part('bracket', pen.mat(s0 + 0.12 + ((W - 0.24) * q) / nb, yc - 0.36, 0), courseC);
   }
+  // ---- Art Deco: stepped centre block over the parapet with a flagpole
+  if (spec.top === 'deco') {
+    const m = (s0 + s1) / 2, bw = Math.min(1.5, W * 0.3), yp = yc + 0.75;
+    pen.box(k.plaster, m - bw, m + bw, yp - 0.4, yp + 0.3, -0.3, 0.03, wall, { l: true, r: true, t: true, b: false, front: true });
+    pen.box(k.plaster, m - bw * 0.5, m + bw * 0.5, yp + 0.3, yp + 0.62, -0.3, 0.05, wall, { l: true, r: true, t: true, b: false, front: true });
+    if (fine) {
+      pen.box(k.trim, m - bw * 0.36, m + bw * 0.36, yp - 0.2, yp + 0.14, 0.03, 0.045, trim, { l: true, r: true, t: true, b: true, front: true });
+      pen.rod(k.trim, [m, yp + 0.62, -0.12], [m, yp + 2.4, -0.12], 0.022, [0.75, 0.75, 0.73], 5);
+    }
+  }
   // ---- downpipe at the left party wall, painted with the wall, with stand-off brackets and a hopper
   if (spec.top === 'eave') {
     const ps = s0 + pw + 0.09, pr = 0.045, pc = mix(wall, trim, 0.5);
@@ -226,6 +286,11 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
       for (let yy = c.y0 + 0.5; yy < yc - 0.3; yy += 1.5) pen.box(k.trim, ps - 0.06, ps + 0.06, yy, yy + 0.035, 0, po + 0.125, mul(pc, 0.8));
       pen.box(k.trim, ps - 0.09, ps + 0.09, yc - 0.02, yc + 0.14, 0.02, po + 0.2, mul(pc, 0.9)); // hopper head
     }
+  }
+
+  function lit(pen2: Pen, o: Opening, yT: number, kind: number, power: number, sd: number) {
+    const q = pen2.w([(o.a + o.b) / 2, (o.y0 + yT) / 2, 0]);
+    LIT_WINDOWS.push({ x: q[0], y: q[1], z: q[2], nx: pen2.nx, nz: pen2.nz, w: o.b - o.a, h: yT - o.y0, kind, power: power * (kind === 3 ? 0.4 : 1), late: (sd * 43) % 1 < 0.2 });
   }
 }
 
@@ -283,6 +348,11 @@ function glassQuad(b: Sink, pen: Pen, a: number, e: number, y0: number, y1: numb
     b.uv.push(uv[q][0], uv[q][1]);
     b.col.push(code[0], code[1], code[2]);
   }
+}
+function backQuad(b: Sink, pen: Pen, a: number, e: number, y0: number, y1: number, o: number, c: RGB, kind: number, sd: number) {
+  const n0 = b.pos.length / 3;
+  pen.rect(b, a, e, y0, y1, o, c);
+  for (let i = n0 * 2; i < b.uv.length; i += 2) { b.uv[i] = kind; b.uv[i + 1] = sd; }
 }
 function glassTri(b: Sink, pen: Pen, p: [number, number, number][], ua: number, vy: number, code: RGB) {
   const P = p.map((q) => pen.w(q));

@@ -58,6 +58,14 @@ const LIB: Record<string, Build> = {
     for (const y of [0, 1 - rl]) p.box(b, 0, 1, y, y + rl, -0.16, -0.12, W, { l: false, r: false, t: true, b: true, front: true });
     if (!low) for (const y of [1 / 3, 2 / 3]) p.box(b, st, 1 - st, y - 0.007, y + 0.007, -0.15, -0.13, W, { l: false, r: false, t: true, b: true, front: true });
   },
+  /** steel casement window in a 1 x 1 opening: slim frame, two mullions, three transoms, 0.1 behind z = 0 */
+  steelwin: (p, b, low) => {
+    const f = 0.035, t = 0.012, F = { l: true, r: true, t: true, b: true, front: true };
+    for (const x of [0, 1 - f]) p.box(b, x, x + f, 0, 1, -0.13, -0.09, W, { ...F, t: false, b: false });
+    for (const y of [0, 1 - f * 0.6]) p.box(b, f, 1 - f, y, y + f * 0.6, -0.13, -0.09, W, { ...F, l: false, r: false });
+    for (const x of [1 / 3, 2 / 3]) p.box(b, x - t, x + t, 0, 1, -0.125, -0.095, W, { ...F, t: false, b: false });
+    if (!low) for (const y of [0.25, 0.5, 0.75]) p.box(b, f, 1 - f, y - t * 0.6, y + t * 0.6, -0.125, -0.1, W, { ...F, l: false, r: false });
+  },
   /** baluster rail across a 1 m full-height opening, 0.86 m high, just inside the wall face */
   balustrade: (p, b, low) => {
     const o0 = -0.1, o1 = -0.03, H = 0.86, f = { l: false, r: false, t: true, b: true, front: true };
@@ -128,12 +136,12 @@ function plaque(pen: Pen, b: Sink, oct: boolean) {
   }
 }
 
-export type PartName = 'jambL' | 'jambR' | 'head' | 'hood' | 'sill' | 'arch' | 'fan' | 'fanflat' | 'casement' | 'balustrade' | 'plaqueR' | 'plaqueO' | 'frame' | 'dentils' | 'bracket' | 'cap:plain' | 'cap:tuscan' | 'cap:corinth' | 'base:plain' | 'base:attic';
+export type PartName = 'jambL' | 'jambR' | 'head' | 'hood' | 'sill' | 'arch' | 'fan' | 'fanflat' | 'casement' | 'steelwin' | 'balustrade' | 'plaqueR' | 'plaqueO' | 'frame' | 'dentils' | 'bracket' | 'cap:plain' | 'cap:tuscan' | 'cap:corinth' | 'base:plain' | 'base:attic';
 export const PART_NAMES = Object.keys(LIB) as PartName[];
 
 /** Distance (m) past which a part is not drawn (before the tier's detail scale). */
 export const PART_FAR: Record<string, number> = {
-  jambL: 80, jambR: 80, head: 80, hood: 90, sill: 90, arch: 110, fan: 60, fanflat: 55, casement: 70, balustrade: 70,
+  jambL: 80, jambR: 80, head: 80, hood: 90, sill: 90, arch: 110, fan: 60, fanflat: 55, casement: 70, steelwin: 80, balustrade: 70,
   plaqueR: 100, plaqueO: 100, frame: 80, dentils: 70, bracket: 80, 'cap:plain': 90, 'cap:tuscan': 100, 'cap:corinth': 100, 'base:plain': 70, 'base:attic': 80,
 };
 

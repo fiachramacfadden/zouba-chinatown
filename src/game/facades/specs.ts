@@ -1,6 +1,6 @@
 // What a shophouse front looks like, as data. A FacadeSpec describes one unit's upper storeys; the
 // builder in unit.ts turns it into geometry. Specs come from, in order:
-//   1. HERO_UNITS: real units matched one by one to dated photographs (docs/realism/FACADES.md);
+//   1. HERO_ROWS: real units matched one by one to dated photographs (docs/realism/FACADES.md);
 //   2. the unit's surveyed colours, where the older survey has them;
 //   3. the style typical of its street and storey count, with colours from STYLE_PALETTES.
 // Styles follow URA's shophouse typology (Early, First Transitional, Late, Second Transitional,
@@ -43,6 +43,10 @@ export interface FacadeSpec {
   cornice: 'plain' | 'dentil' | 'bracket' | 'band';
   /** roof edge: tiled eave with a gutter, or a parapet (stepped for Art Deco) */
   top: 'eave' | 'parapet' | 'deco';
+  /** louvred timber shutters, or steel casements with no shutters (Art Deco and Modern) */
+  glazing?: 'shutter' | 'steel';
+  /** flat bands running the width of the front at sill and head level */
+  bands?: boolean;
   /** share of shutters standing open (0..1) */
   open: number;
   /** dated source this unit was matched to */
@@ -54,8 +58,8 @@ const BASE: Record<Style, Omit<FacadeSpec, 'wall' | 'trim' | 'shutter'>> = {
   trans1: { style: 'trans1', bays: 3, head: 'arch', french: 'none', fanlight: true, panelBelow: 'rect', pilaster: 'tuscan', cornice: 'plain', top: 'eave', open: 0.2 },
   late: { style: 'late', bays: 3, head: 'arch', french: 'all', fanlight: true, panelBelow: 'none', pilaster: 'corinth', bayPilasters: true, cornice: 'dentil', top: 'eave', open: 0.15 },
   trans2: { style: 'trans2', bays: 3, head: 'flat', french: 'centre', panelAbove: true, panelBelow: 'oct', pilaster: 'plain', cornice: 'plain', top: 'eave', open: 0.2 },
-  deco: { style: 'deco', bays: 3, head: 'flat', french: 'none', panelBelow: 'rect', pilaster: 'fluted', cornice: 'band', top: 'deco', open: 0.3 },
-  modern: { style: 'modern', bays: 3, head: 'flat', french: 'none', panelBelow: 'vent', pilaster: 'none', cornice: 'band', top: 'parapet', open: 0.5 },
+  deco: { style: 'deco', bays: 3, head: 'flat', french: 'none', panelBelow: 'none', pilaster: 'fluted', cornice: 'band', top: 'deco', open: 0.3, glazing: 'steel', bands: true },
+  modern: { style: 'modern', bays: 3, head: 'flat', french: 'none', panelBelow: 'vent', pilaster: 'none', cornice: 'band', top: 'parapet', open: 0.5, glazing: 'steel' },
 };
 
 /** Paint schemes seen on each style in the district's dated photos (wall, trim, shutter). */
@@ -68,27 +72,48 @@ const STYLE_PALETTES: Record<Style, [string, string, string][]> = {
   modern: [['#e9e7e0', '#d8d6cf', '#5f666b'], ['#dfe3e2', '#f0f0ec', '#4f5a60'], ['#ebe4d2', '#f5f1e6', '#5a5148']],
 };
 
-/** One real unit matched to a photograph: frontage midpoint (game x, z), outward normal, and its spec. */
-export interface HeroUnit {
-  x: number; z: number; nx: number; nz: number;
-  spec: Partial<FacadeSpec> & { style: Style };
+type HeroSpec = Partial<FacadeSpec> & { style: Style };
+
+/**
+ * A hero row: real units matched one by one to a dated photograph. `anchor` is a point on the frontage of
+ * the unit numbered 0 (a shop whose position is known); the others are counted from it along the street,
+ * negative to the viewer's left. `pitch` is the usual unit width, used only when the row is split over
+ * several footprints and units cannot be counted on one front.
+ */
+export interface HeroRow {
+  name: string;
+  anchor: [number, number];
+  n: [number, number];
+  pitch: number;
+  units: Record<number, HeroSpec>;
+}
+export const HERO_ROWS: HeroRow[] = [];
+
+/**
+ * Specs for the units of one front (unit boundaries `bounds` in metres from the front's left end at
+ * (Lx, Lz), running along (rx, rz), outward normal (nx, nz)): undefined where no hero row covers a unit.
+ */
+export function heroSpecsForFront(bounds: number[], Lx: number, Lz: number, rx: number, rz: number, nx: number, nz: number): (HeroSpec | undefined)[] {
+  const out: (HeroSpec | undefined)[] = new Array(Math.max(0, bounds.length - 1)).fill(undefined);
+  for (const row of HERO_ROWS) {
+    if (row.n[0] * nx + row.n[1] * nz < 0.9) continue;
+    const dx = row.anchor[0] - Lx, dz = row.anchor[1] - Lz;
+    if (Math.abs(dx * nx + dz * nz) > 4.5) continue;
+    const sA = dx * rx + dz * rz;
+    const k0 = bounds.findIndex((b, i) => i + 1 < bounds.length && sA >= b && sA < bounds[i + 1]);
+    for (let k = 0; k + 1 < bounds.length; k++) {
+      // counted on this front when the anchor unit is on it, else placed by the row's pitch
+      const off = k0 >= 0 ? k - k0 : Math.round(((bounds[k] + bounds[k + 1]) / 2 - sA) / row.pitch);
+      if (k0 < 0 && Math.abs((bounds[k] + bounds[k + 1]) / 2 - sA) > row.pitch * 8) continue;
+      const sp = row.units[off];
+      if (sp) out[k] = sp;
+    }
+  }
+  return out;
 }
 
 const TEMPLE_2023 = 'Commons: Byggnader på Temple Street, Singapore.jpg (Johan Jönsson, 2023-08-13, CC BY-SA 4.0)';
 const PAGODA_2025 = 'Commons: Pagoda Street, Singapore, 2025 (01).jpg (Bahnfrend, 2025-02-24, CC BY-SA 4.0)';
-
-/**
- * Hero rows. Positions are the units' frontage midpoints as the layer builds them (window.__shopUnits);
- * a unit takes the nearest entry within 2.6 m that faces the same way.
- */
-export const HERO_UNITS: HeroUnit[] = [
-];
-
-/** Register a row (keeps the data readable where it is declared). */
-export function heroRow(at: [number, number], n: [number, number], units: [number, Partial<FacadeSpec> & { style: Style }][]) {
-  const rx = n[1], rz = -n[0];
-  for (const [d, spec] of units) HERO_UNITS.push({ x: at[0] + rx * d, z: at[1] + rz * d, nx: n[0], nz: n[1], spec });
-}
 
 // ---- Temple Street, north side, nos. 39-43 (three-storey Second Transitional row), 2023-08-13
 const T2 = { style: 'trans2' as const, bays: 3, french: 'centre' as const, panelAbove: true, panelBelow: 'oct' as const, pilaster: 'plain' as const, top: 'eave' as const, src: TEMPLE_2023 };
@@ -102,6 +127,20 @@ export const HERO_SPECS = {
   pagodaCream: { ...PG, wall: '#efe3b8', trim: '#f8f5ea', shutter: '#f3f1ea', frame: '#f3f1ea', pilasterCol: '#efe3b8' },
   pagodaGreen: { ...PG, wall: '#bfe3c0', trim: '#f4f6ee', shutter: '#2f6b4f', frame: '#f3f1ea', pilasterCol: '#bfe3c0' },
 };
+
+HERO_ROWS.push(
+  {
+    // anchor: Peng Cheng Xiao Chu (the blue and mustard unit); the pink unit is on its left, the cream and blue one beyond
+    name: 'Temple St 39-43', anchor: [94.5, 233.9], n: [-0.506, 0.862], pitch: 4.8,
+    units: { 0: HERO_SPECS.templeBlue, [-1]: HERO_SPECS.templePink, [-2]: HERO_SPECS.templeCream },
+  },
+  {
+    // anchor: the first cream unit, behind The Gift Shop kiosk; the row runs on to the viewer's right, the pale
+    // green front is on its left. Where the cream row ends is not visible in the photo: six units are set.
+    name: 'Pagoda St cream row', anchor: [59.7, 299.5], n: [0.501, -0.865], pitch: 4.9,
+    units: { [-1]: HERO_SPECS.pagodaGreen, 0: HERO_SPECS.pagodaCream, 1: HERO_SPECS.pagodaCream, 2: HERO_SPECS.pagodaCream, 3: HERO_SPECS.pagodaCream, 4: HERO_SPECS.pagodaCream, 5: HERO_SPECS.pagodaCream },
+  }
+);
 
 function h(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -130,24 +169,17 @@ export function styleFor(road: string, floors: number, seed: number): Style {
 
 export interface SurveyLook { wall?: string; trim?: string; shutter?: string }
 
-/** The spec of the unit whose frontage midpoint is (x, z), facing (nx, nz). */
-export function specForUnit(x: number, z: number, nx: number, nz: number, road: string, floors: number, seed: number, look: SurveyLook | null, rowStyle?: Style): FacadeSpec {
-  let best: HeroUnit | null = null, bd = 2.6;
-  for (const u of HERO_UNITS) {
-    if (u.nx * nx + u.nz * nz < 0.9) continue;
-    const d = Math.hypot(u.x - x, u.z - z);
-    if (d < bd) { bd = d; best = u; }
-  }
-  const style = best?.spec.style ?? rowStyle ?? styleFor(road, floors, seed);
+/** The spec of one unit: a hero spec if it has one, else its row's style in surveyed or palette colours. */
+export function specForUnit(road: string, floors: number, seed: number, look: SurveyLook | null, rowStyle?: Style, hero?: HeroSpec): FacadeSpec {
+  const style = hero?.style ?? rowStyle ?? styleFor(road, floors, seed);
   const pal = STYLE_PALETTES[style];
   const p = pal[Math.floor(h(seed * 5.1 + 0.7) * pal.length)];
   const spec: FacadeSpec = { ...BASE[style], wall: look?.wall ?? p[0], trim: look?.trim ?? p[1], shutter: look?.shutter ?? p[2] };
-  if (!best) {
-    // small honest variety inside a style: bay count by width is decided by the builder; a few units keep all shutters shut
-    if (h(seed * 9.3) < 0.3) spec.open = 0;
-    if (style === 'late' && h(seed * 2.9) < 0.35) spec.head = 'flat';
-    if (style === 'trans1' && h(seed * 4.3) < 0.4) spec.head = 'flat';
-    return spec;
-  }
-  return { ...spec, ...best.spec } as FacadeSpec;
+  if (hero) return { ...spec, ...hero } as FacadeSpec;
+  // small honest variety inside a style: a few units keep every shutter shut, some rows have flat heads
+  if (h(seed * 9.3) < 0.3) spec.open = 0;
+  if (style === 'late' && h(seed * 2.9) < 0.35) spec.head = 'flat';
+  if (style === 'trans1' && h(seed * 4.3) < 0.4) spec.head = 'flat';
+  if (style === 'deco' && h(seed * 6.1) < 0.35) { spec.glazing = 'shutter'; spec.panelBelow = 'rect'; }
+  return spec;
 }
