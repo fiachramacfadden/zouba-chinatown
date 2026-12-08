@@ -366,6 +366,26 @@ The v0.4 chapters (below, kept for the record) taught 131 items on intro cards a
 
 Tests: `tools/scene-novelty.ts` (every scene >= 90% known, <= 3 new, <= 1 choice), `npm run test:quiz-gate` §8, and `tests/story_check.mjs`, which plays all six as action through the debug hooks.
 
+### Humour (v0.5 pass)
+
+Short, skippable, never a stop of its own: most gags ride on lines that already play while you drive or walk.
+The joke is always the situation (spy craft applied to air fryers, Singapore habits taken seriously by spies),
+never a race, an accent or a real person, and no real company.
+
+| Ch | Dialogue | In the world |
+|---|---|---|
+| 1 | the kopi receipt you hand over as your card; the cat is Head of Sales; her 名片 is also a USB stick and a ruler ("do not put it in the toaster"); "we are a normal company. Normal. Very normal."; the guard: she choped the visitor bay with a tissue packet, since March | |
+| 2 | the key's tape says TOP SECRET KEY in marker; "keep going and you reach Malaysia"; she stands in a parking space choped with a tissue packet; the key opens nothing, it was a reading test | |
+| 3 | nosy staff ask your salary; Ding: a dentist's waiting room; the cat is employee of the month twelve months running ("I have spoken to HR") | EMPLOYEE OF THE MONTH poster (the cat, JAN–DEC); LIFT RULES: no durians, no state secrets, no choping the lift; a tissue packet on every chair and nobody sitting |
+| 4 | she skips a fifty-person kopi queue; "Forty, can or not?"; the cat negotiates better than you; ten thousand air fryers that each cost more than a car | |
+| 5 | "Police ahead! Look normal!"; the stop: "Any durian inside?" "Only air fryers?" "OK, can go."; "those are very small air fryers" | the van: 空气炸锅 · NOTHING SUSPICIOUS INSIDE; the crate that bursts shows a GPU in an air-fryer manual |
+| 6 | the code is the luckiest number, 八八八八; "be a coat stand"; "must be the cat"; GPUs kept warm by a tray of kaya toast; the alarm plays her ringtone; the recipe's secret is the auntie's mood | DC1 sign: NO PARKING · NO DURIANS; boxes CONTENTS: 100% AIR; PLEASE DO NOT CHOPE THE SERVERS (with a tissue packet on the rack) |
+
+Side missions: every free table choped with tissue packets (chicken rice); a fare whose son stops for every
+bubble tea, a five-stars-if-the-queue-is-short fare, a photo "of me, not of your thumb" (taxi); Auntie Koh
+choped the queue with her umbrella (bus); "today's last price, tomorrow got another one" (haggle); Mr Wang's
+map was for a different city (tourist); "in Singapore we believe in signals" (police chase).
+
 ## 10a. What was built (v0.4, superseded)
 
 
