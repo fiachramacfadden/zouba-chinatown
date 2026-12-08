@@ -349,7 +349,7 @@ export default function App() {
           policeTriesRef.current = 0;
           setTimeout(() => {
             progression.fine(50, 'TICKET');
-            gameEvents.emit({ type: 'banner', text: 'TICKET', sub: '罚单 fádān · -$50 · the stars stay on you', tone: 'fail' });
+            gameEvents.emit({ type: 'banner', text: 'TICKET', sub: '罚单 fádān · -$50 · the police keep looking', tone: 'fail' });
             gameEvents.emit({ type: 'taunt', speaker: '警察 Police', text: '罚单！回去学中文！', english: 'Ticket! Go and study your Chinese!' });
           }, 1800);
         }

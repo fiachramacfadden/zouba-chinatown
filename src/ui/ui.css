@@ -962,3 +962,26 @@ body:has(.zb-dock) :is(#hud-objective, #context-bubble, #vehicle-prompt, #boot-h
 .zb-choice-prompt .zb-hz {
   font-size: var(--zb-t-18) !important;
 }
+
+/* police alert: 警 and a level, on ink under the clock and the money */
+.vh-wanted {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 34px;
+  padding: 4px 10px 4px 8px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  text-shadow: none;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.vh-wanted .zb-hz {
+  font-size: var(--zb-t-18);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.vh-wanted .zb-num {
+  font: 700 var(--zb-t-15) / 1 var(--zb-font);
+  color: var(--zb-acc);
+}

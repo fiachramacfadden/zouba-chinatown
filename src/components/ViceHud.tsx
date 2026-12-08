@@ -68,12 +68,6 @@ function useGameClock() {
   return `${h}:${String(mins % 60).padStart(2, '0')}${h24 < 12 ? 'am' : 'pm'}`;
 }
 
-const StarIcon: React.FC<{ on: boolean }> = ({ on }) => (
-  <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>
-    <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={on ? '#fff' : 'rgba(255,255,255,0.28)'} />
-  </svg>
-);
-
 const TopRight: React.FC = () => {
   const clock = useGameClock();
   const w = useLatest('wanted');
@@ -81,11 +75,11 @@ const TopRight: React.FC = () => {
   return (
     <div id="hud-top-right" className="zb-halo fixed top-3 right-4 z-30 flex flex-col items-end pointer-events-none select-none" style={{ ...QUIET_ZOOM, fontFamily: SANS }}>
       <div className="zb-num" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1, color: 'var(--zb-text-2)' }}>{clock}</div>
+      {/* the police are after you: 警 and how hard they are looking (1 to 5). The game's own mark, and a character learned by seeing it. */}
       {stars > 0 && (
-        <div className="flex gap-0.5" style={{ marginTop: 30, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }} aria-label={`Wanted level ${stars}`}>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <StarIcon key={i} on={i < stars} />
-          ))}
+        <div id="hud-wanted" data-testid="hud-wanted" data-count={stars} className="vh-wanted" role="status" aria-label={`Police alert, level ${stars} of 5`}>
+          <span className="zb-hz" lang="zh-Hans">警</span>
+          <span className="zb-num">{stars}</span>
         </div>
       )}
     </div>

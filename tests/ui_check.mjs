@@ -421,6 +421,17 @@ try {
     await sleep(800);
   }
 
+  // Police alert: the game's own mark (警 and a level), readable by tests through its count.
+  const wanted = await page.evaluate(async () => {
+    window.__hud.emit({ type: 'wanted', stars: 3 });
+    await new Promise((r) => setTimeout(r, 300));
+    const el = document.querySelector('[data-testid="hud-wanted"]');
+    const on = el ? { count: el.getAttribute('data-count'), text: el.textContent, svg: el.querySelectorAll('svg').length } : null;
+    window.__hud.emit({ type: 'wanted', stars: 0 });
+    await new Promise((r) => setTimeout(r, 300));
+    return { on, off: !document.querySelector('[data-testid="hud-wanted"]') };
+  });
+  ok(wanted.on?.count === '3' && /警/.test(wanted.on.text) && wanted.on.svg === 0 && wanted.off, `police alert shows 警 with its level and clears (${JSON.stringify(wanted)})`);
   // Credits: the page is the repository's own CREDITS.md and SOURCES.md, and the attribution line is always there.
   const cr = await page.evaluate(async () => {
     const slot = document.getElementById('attribution');
