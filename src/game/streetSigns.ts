@@ -278,18 +278,34 @@ export function buildStreetSigns(o: StreetSignOpts) {
       const pos = new THREE.Vector3(s.x + s.nx * 0.55, 3.0, s.z + s.nz * 0.55);
       const qr = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(s.ux, 0, s.uz));
       rounds.push({ m: new THREE.Matrix4().compose(pos, qr, new THREE.Vector3(0.55, 0.55, 1)), cell: Math.floor(rnd() * ROUND_TEXT.length) });
-      const arm = new THREE.BoxGeometry(0.025, 0.025, 0.75);
-      arm.applyQuaternion(q);
-      arm.translate(s.x + s.nx * 0.38, 3.42, s.z + s.nz * 0.38);
-      brackets.push(arm);
-      const rod = new THREE.CylinderGeometry(0.008, 0.008, 0.16, 4);
-      rod.translate(pos.x, 3.32, pos.z);
-      brackets.push(rod);
+      // wall bracket: a 4 cm square bar out from the facade with a diagonal strut and a wall plate, and two
+      // short drop rods to the sign's rim
+      const bar = (len: number, out: number, y: number, rx = 0) => {
+        const g = new THREE.BoxGeometry(0.04, 0.04, len);
+        g.rotateX(rx);
+        g.applyQuaternion(q);
+        g.translate(s.x + s.nx * out, y, s.z + s.nz * out);
+        brackets.push(g);
+      };
+      bar(0.85, 0.42, 3.42);
+      bar(0.5, 0.2, 3.24, Math.atan2(0.36, 0.38));
+      const plate = new THREE.BoxGeometry(0.16, 0.5, 0.02);
+      plate.applyQuaternion(q);
+      plate.translate(s.x + s.nx * 0.01, 3.2, s.z + s.nz * 0.01);
+      brackets.push(plate);
+      for (const k of [-0.18, 0.18]) {
+        const rx = s.ux * k, rz = s.uz * k;
+        const top = pos.y + Math.sqrt(0.275 * 0.275 - k * k); // the rim of the 0.55 m sign under this rod
+        const rod = new THREE.CylinderGeometry(0.008, 0.008, 3.42 - top, 4);
+        rod.translate(pos.x + rx, (3.42 + top) / 2, pos.z + rz);
+        brackets.push(rod);
+      }
     }
     // A-frame menu board at the edge of the five-foot way
     if (rnd() < 0.3) {
       const pos = new THREE.Vector3(s.x + s.nx * (0.55 + rnd() * 0.3), 0, s.z + s.nz * (0.55 + rnd() * 0.3));
-      const qa = new THREE.Quaternion().setFromAxisAngle(up, yaw + (rnd() - 0.5) * 0.5);
+      // boards face along the street, to people walking past (Commons, Pagoda St 2019 4505), give or take
+      const qa = new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(s.ux, s.uz) + (rnd() - 0.5) * 0.35);
       frames.push({ m: new THREE.Matrix4().compose(pos, qa, new THREE.Vector3(1, 1, 1)), cell: Math.floor(rnd() * 4) });
     }
   }
