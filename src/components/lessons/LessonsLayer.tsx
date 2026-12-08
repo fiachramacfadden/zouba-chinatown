@@ -327,7 +327,7 @@ const LessonCard: React.FC<{ v: View; subs: SubMode }> = ({ v, subs }) => {
             {s.firstTry === s.asked && <span className="zb-hz" lang="zh-Hans"> 很好！</span>}
           </div>
         )}
-        <Lines lines={s.locals} mode="all" size={16} max={2} />
+        <Lines lines={s.locals} mode="all" size={18} max={1} />
         <More label="Why" text={s.note} />
       </>
     );
