@@ -1,0 +1,253 @@
+import * as THREE from 'three';
+
+/**
+ * World ambient occlusion: sky visibility baked from a top-down height field of the static city.
+ *
+ * Once the city is built, everything static is drawn once from above into a depth map. A short GPU
+ * pass turns it into one RGBA8 texture covering the whole map:
+ *   R  the height of the topmost surface at that spot (roofs, the first floor over a five-foot way)
+ *   G  the mean height within ~3 m, B within ~9 m, A within ~24 m
+ * Every MeshStandard/Physical material reads it in the AO chunk: a point under a roof (a five-foot
+ * way, an arcade, under an eave) only sees the sky sideways and goes into deep shade; walls and
+ * pavements low in a narrow street see less sky than roofs; open squares stay bright. It darkens
+ * only indirect light (sky, hemisphere, reflections), never the sun, which the shadow map owns,
+ * and adds a little warm bounce where the sky is hidden. People and cars get it too, so someone
+ * stepping into a five-foot way falls into the same shade as the walls around them.
+ *
+ * Cost: one RGBA8 texture (2048 px: 16 MB on the GPU, 1024 px on low: 4 MB), no page copy, two or
+ * three texture reads per lit pixel, and a one-off bake of a few milliseconds after load.
+ */
+
+/** World box covered by the bake (local metres): x0, z0, size. The OSM city spans x -543..399, z -515..648. */
+const BOX_X0 = -672;
+const BOX_Z0 = -533;
+const BOX_SIZE = 1200;
+/** Heights are stored as y / HMAX in 8 bits (0.25 m steps up to 64 m; towers clamp, which is harmless). */
+const HMAX = 64;
+
+/** A uniform value that every material shares by reference (UniformsUtils.clone would otherwise copy it). */
+class SharedFBTexture extends THREE.FramebufferTexture {
+  clone(): this {
+    return this;
+  }
+}
+class SharedVec4 extends THREE.Vector4 {
+  clone(): this {
+    return this;
+  }
+}
+
+/** The baked field (empty until bake()). */
+export const waoTexture = new SharedFBTexture(4, 4);
+waoTexture.name = 'worldAO';
+waoTexture.minFilter = THREE.LinearFilter;
+waoTexture.magFilter = THREE.LinearFilter;
+waoTexture.wrapS = waoTexture.wrapT = THREE.ClampToEdgeWrapping;
+/** x: strength (0 = off, until the bake is done), y: warm bounce, z: bounce floor (light that reaches covered spots), w: unused. */
+export const waoParams = new SharedVec4(0, 0.5, 0.3, 0);
+
+const PARS = /* glsl */ `
+#if defined( STANDARD )
+uniform sampler2D zbWao;
+uniform vec4 zbWaoP;
+#endif
+`;
+
+const FRAG = /* glsl */ `
+#if defined( STANDARD )
+if ( zbWaoP.x > 0.0 ) {
+  mat3 zbIv = transpose( mat3( viewMatrix ) );
+  vec3 zbN = normalize( zbIv * nonPerturbedNormal );
+  vec3 zbP = cameraPosition + zbIv * ( - vViewPosition );
+  // Step off the surface (out of the wall, up from the floor) so the lookup lands in the air in front of it.
+  vec3 zbQ = zbP + zbN * 0.55 + vec3( 0.0, 0.08, 0.0 );
+  vec2 zbUv = ( zbQ.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)};
+  if ( zbUv.x > 0.0 && zbUv.y > 0.0 && zbUv.x < 1.0 && zbUv.y < 1.0 ) {
+    vec4 zbH = texture2D( zbWao, zbUv ) * ${HMAX.toFixed(1)};
+    float zbY = zbQ.y;
+    // Under something: a five-foot way, an arcade, an eave. Light comes in sideways from the street:
+    // brighter near the open edge (local roof well above its 3 m surroundings), darker deep inside.
+    float zbCov = smoothstep( 0.35, 1.4, zbH.r - zbY );
+    float zbEdge = clamp( ( zbH.r - zbH.g ) / max( zbH.r - zbY, 0.6 ), 0.0, 1.0 );
+    float zbVc = mix( 0.12, 0.42, zbEdge );
+    // Open air: the horizon raised by the buildings around at three radii (sine of its elevation).
+    vec3 zbE = max( zbH.gba - vec3( zbY ), vec3( 0.0 ) );
+    vec3 zbR = vec3( 3.0, 9.0, 24.0 );
+    vec3 zbS = zbE / sqrt( zbE * zbE + zbR * zbR );
+    float zbSm = max( zbS.x * 0.7, max( zbS.y, zbS.z * 0.9 ) );
+    float zbVo = 1.0 - zbSm * zbSm;
+    float zbV = mix( zbVo, zbVc, zbCov );
+    // What the sky no longer gives, sunlit street and walls partly give back (one warm bounce).
+    zbV = mix( zbV, 1.0, ( 1.0 - zbV ) * zbWaoP.z );
+    zbV = mix( 1.0, zbV, zbWaoP.x );
+    vec3 zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
+    reflectedLight.indirectDiffuse *= zbV * zbTint;
+    reflectedLight.indirectSpecular *= zbV * zbV;
+  }
+}
+#endif
+`;
+
+let patched = false;
+/** Hooks the field into every MeshStandard/Physical material compiled from now on. Call before the city compiles. */
+export function installWorldAO() {
+  if (patched) return;
+  patched = true;
+  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS;
+  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG;
+  for (const id of ['standard', 'physical'] as const) {
+    const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
+    u.zbWao = { value: waoTexture };
+    u.zbWaoP = { value: waoParams };
+  }
+}
+installWorldAO();
+
+export interface WorldAOOptions {
+  /** Texture size: 2048 (medium/high) or 1024 (low). */
+  size: number;
+  /** Objects to leave out of the height field (people, vehicles, the Google tiles...). */
+  exclude?: (o: THREE.Object3D) => boolean;
+}
+
+/**
+ * Draw the static city from above and build the field. Runs on the GPU in a few passes; the temporary
+ * targets are freed before it returns. Call once the city is in the scene (and again if it changes).
+ */
+export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, opts: WorldAOOptions) {
+  const N = opts.size;
+  const t0 = performance.now();
+  // 1. Depth from above, packed into RGBA8 (an orthographic camera's depth is linear in height).
+  const TOP = 250, NEAR = 1, FAR = 262; // covers heights -11 .. 249 m
+  const cam = new THREE.OrthographicCamera(0, BOX_SIZE, 0, -BOX_SIZE, NEAR, FAR);
+  // Looking straight down with +x to the right and +z down the image, so uv = (x - x0, z - z0) / size.
+  cam.position.set(BOX_X0, TOP, BOX_Z0);
+  cam.up.set(0, 0, -1);
+  cam.lookAt(BOX_X0, 0, BOX_Z0);
+  cam.updateMatrixWorld();
+  const depthRT = new THREE.WebGLRenderTarget(N, N, { depthBuffer: true, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const hidden: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if (!o.visible) return;
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    const mats = Array.isArray(m) ? m : m ? [m] : [];
+    const drop =
+      (o as THREE.SkinnedMesh).isSkinnedMesh ||
+      (o as THREE.Points).isPoints ||
+      (o as THREE.Line).isLine ||
+      (o as THREE.Sprite).isSprite ||
+      // leaf cards and glass: trees already cast real shadows, and a canopy is not a roof
+      mats.some((mm) => mm.transparent || mm.alphaTest > 0 || (mm as THREE.MeshBasicMaterial).alphaMap) ||
+      (opts.exclude ? opts.exclude(o) : false);
+    if (drop) {
+      o.visible = false;
+      hidden.push(o);
+    }
+  });
+  const prevOverride = scene.overrideMaterial;
+  const prevBg = scene.background;
+  const prevFog = scene.fog;
+  const prevTarget = renderer.getRenderTarget();
+  const prevClear = renderer.getClearColor(new THREE.Color());
+  const prevAlpha = renderer.getClearAlpha();
+  const prevAutoClear = renderer.autoClear;
+  const prevShadow = renderer.shadowMap.autoUpdate;
+  scene.overrideMaterial = depthMat;
+  scene.background = null;
+  scene.fog = null;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.autoClear = true;
+  renderer.setRenderTarget(depthRT);
+  renderer.setClearColor(0xffffff, 1); // packed depth 1.0 = the far plane = ground level -11 m
+  renderer.clear();
+  renderer.render(scene, cam);
+  for (const o of hidden) o.visible = true;
+  scene.overrideMaterial = prevOverride;
+  scene.background = prevBg;
+  scene.fog = prevFog;
+  depthMat.dispose();
+
+  // 2. Unpack to height (float), with mipmaps for the wide averages.
+  const fsq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const hRT = new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false });
+  fsq.material = new THREE.ShaderMaterial({
+    uniforms: { tD: { value: depthRT.texture } },
+    vertexShader: vs,
+    fragmentShader: /* glsl */ `
+      #include <packing>
+      uniform sampler2D tD; varying vec2 vUv;
+      void main(){
+        float d = unpackRGBAToDepth(texture2D(tD, vUv));
+        float y = ${TOP.toFixed(1)} - (${NEAR.toFixed(1)} + d * ${(FAR - NEAR).toFixed(1)});
+        gl_FragColor = vec4(max(y, 0.0), 0.0, 0.0, 1.0);
+      }`,
+  });
+  renderer.setRenderTarget(hRT);
+  renderer.render(fsq, fsCam);
+  (fsq.material as THREE.Material).dispose();
+  depthRT.dispose();
+
+  // 3. Local height plus three ring averages into the shared RGBA8 field.
+  const outRT = new THREE.WebGLRenderTarget(N, N, { type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
+  const texel = BOX_SIZE / N; // metres per texel
+  fsq.material = new THREE.ShaderMaterial({
+    uniforms: { tH: { value: hRT.texture }, uTexel: { value: 1 / N } },
+    vertexShader: vs,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tH; uniform float uTexel; varying vec2 vUv;
+      float ring(float rMetres) {
+        float rt = rMetres / ${texel.toFixed(4)};          // radius in texels
+        float lod = max(0.0, log2(rt * 0.5));               // mip whose texel is about half the step
+        float s = textureLod(tH, vUv, lod).r * 0.2;
+        float w = 0.2;
+        for (int i = 0; i < 12; i++) {
+          float a = float(i) * 0.5235988;
+          vec2 o = vec2(cos(a), sin(a));
+          s += textureLod(tH, vUv + o * rt * uTexel, lod).r; w += 1.0;
+          s += textureLod(tH, vUv + o * rt * 0.5 * uTexel, lod).r * 0.6; w += 0.6;
+        }
+        return s / w;
+      }
+      void main(){
+        float h0 = texture2D(tH, vUv).r;
+        // local max over the 3x3 texels so thin roofs and eaves are not lost between samples
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) h0 = max(h0, textureLod(tH, vUv + vec2(float(i), float(j)) * uTexel * 0.5, 0.0).r);
+        gl_FragColor = clamp(vec4(h0, ring(3.0), ring(9.0), ring(24.0)) / ${HMAX.toFixed(1)}, 0.0, 1.0);
+      }`,
+  });
+  renderer.setRenderTarget(outRT);
+  renderer.render(fsq, fsCam);
+  (fsq.material as THREE.Material).dispose();
+  fsq.geometry.dispose();
+  hRT.dispose();
+
+  // Debug (?waodump): a PNG of the field for checking the bake (R roof, G/B/A ring means).
+  if (typeof window !== 'undefined' && /[?&]waodump/.test(window.location.search)) {
+    const px = new Uint8Array(N * N * 4);
+    renderer.readRenderTargetPixels(outRT, 0, 0, N, N, px);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const id = new ImageData(new Uint8ClampedArray(px.buffer), N, N);
+    for (let i = 3; i < id.data.length; i += 4) id.data[i] = 255;
+    cv.getContext('2d')!.putImageData(id, 0, 0);
+    (window as unknown as { __waoPng: string }).__waoPng = cv.toDataURL('image/png');
+  }
+
+  // 4. Copy into the texture every material already samples (same object, so no recompiles).
+  if (waoTexture.image.width !== N) {
+    waoTexture.dispose();
+    waoTexture.image = { width: N, height: N } as unknown as typeof waoTexture.image;
+    waoTexture.needsUpdate = true;
+  }
+  renderer.copyFramebufferToTexture(waoTexture);
+  outRT.dispose();
+
+  renderer.setRenderTarget(prevTarget);
+  renderer.setClearColor(prevClear, prevAlpha);
+  renderer.autoClear = prevAutoClear;
+  renderer.shadowMap.autoUpdate = prevShadow;
+  return performance.now() - t0;
+}

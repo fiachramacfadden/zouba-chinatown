@@ -144,11 +144,12 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
 }`
       )
       .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
 // daytime bounce from the sunlit street and the facades opposite: lifts shaded render so white and
-// cream plaster read as paint colour rather than concrete grey (small next to direct sun)
-totalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
+// cream plaster read as paint colour rather than concrete grey (small next to direct sun). Indirect
+// light, so the world AO (worldAO.ts) takes it away again deep in a five-foot way.
+reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);`
       )      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>

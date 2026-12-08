@@ -2325,7 +2325,7 @@ export async function buildShophouseLayer(
       sh.uniforms.fkNight = FACADE_NIGHT;
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float fkNight;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.13 * (1.0 - fkNight);');
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);');
     };
     const LCELL = 96;
     const cells = new Map<number, typeof leaves>();

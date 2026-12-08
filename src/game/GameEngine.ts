@@ -7,6 +7,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { PhotoMode } from './photoMode';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
+import { bakeWorldAO, waoParams } from './worldAO';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -88,6 +89,10 @@ declare global {
 const PERSON_R = 0.35;
 const PLAYER_BODY_R = 0.35;
 const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
+// The sun shadow camera's right and up axes (it looks from SUN_OFFSET down to its target, up = +y).
+const _lightX = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET.clone().normalize()).normalize();
+const _lightY = SUN_OFFSET.clone().normalize().cross(_lightX).normalize();
+const _shadowFwd = new THREE.Vector3();
 const BUMP_COOLDOWN_MS = 2500;
 const SHAKE_MS = 1800;
 const SHAKE_RANGE = 2.2;
@@ -1274,11 +1279,27 @@ export class GameEngine {
   }
 
   private updateSunShadowFollow() {
-    const snap = 2.0;
-    const cx = Math.round(this.playerPos.x / snap) * snap;
-    const cz = Math.round(this.playerPos.z / snap) * snap;
-    this.sunTarget.position.set(cx, 0, cz);
-    this.sunLight.position.set(cx + SUN_OFFSET.x, SUN_OFFSET.y, cz + SUN_OFFSET.z);
+    // The box sits ahead of the camera (little of it is wasted behind the viewer) and moves in whole
+    // steps of the shadow map's own grid, measured in the light's view, so shadow edges never crawl.
+    const sh = this.sunLight.shadow;
+    const half = sh.camera.right;
+    const fwd = this.camera.getWorldDirection(_shadowFwd);
+    fwd.y = 0;
+    const fl = fwd.length();
+    const ahead = fl > 0.2 ? (half * 0.42) / fl : 0;
+    const cx = this.playerPos.x + fwd.x * ahead;
+    const cz = this.playerPos.z + fwd.z * ahead;
+    const texel = (2 * half) / sh.mapSize.x;
+    const step = texel * Math.max(1, Math.round(1.0 / texel)); // about a metre, a whole number of texels
+    const a = cx * _lightX.x + cz * _lightX.z;
+    const b = cx * _lightY.x + cz * _lightY.z; // ground point (y = 0) in the light's x/y axes
+    const da = Math.round(a / step) * step - a;
+    const db = Math.round(b / step) * step - b;
+    const tx = cx + _lightX.x * da + _lightY.x * db;
+    const ty = _lightY.y * db;
+    const tz = cz + _lightX.z * da + _lightY.z * db;
+    this.sunTarget.position.set(tx, ty, tz);
+    this.sunLight.position.set(tx + SUN_OFFSET.x, ty + SUN_OFFSET.y, tz + SUN_OFFSET.z);
   }
 
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
@@ -2103,6 +2124,31 @@ export class GameEngine {
     });
   }
 
+  /**
+   * Bake the static city's sky visibility (worldAO.ts): five-foot ways, arcades and eaves in deep
+   * shade, narrow streets darker low down. Everything that moves or streams is left out.
+   */
+  private bakeWorldAO() {
+    try {
+      const dyn = new Set<THREE.Object3D>([this.playerRoot]);
+      if (this.tiles) dyn.add(this.tiles.group);
+      for (const inst of this.spots) if (inst.vehicleState) dyn.add(inst.vehicleState.group);
+      const low = this.quality?.tier === 'low';
+      const ms = bakeWorldAO(this.renderer, this.scene, {
+        size: low ? 1024 : 2048,
+        exclude: (o) =>
+          dyn.has(o) ||
+          o === this.skyDome.mesh ||
+          /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker)/i.test(o.name),
+      });
+      waoParams.x = (window as any).__waoAmt ?? 1;
+      (window as any).__waoMs = ms;
+      (window as any).__waoP = waoParams; // live tuning from the console: x strength, y warm bounce, z bounce floor
+    } catch (err) {
+      console.warn('world AO bake skipped', err);
+    }
+  }
+
   /** Programs compiled: frames may be drawn (still under the title's curtain). */
   private gpuReady = false;
   /** One frame while the curtain is still down: the first draw's buffer uploads and shadow and
@@ -2118,6 +2164,7 @@ export class GameEngine {
       this.drawOnce = true;
       await world.uploads;
       this.gpuReady = true;
+      this.bakeWorldAO();
       while (!(this.loadMarks.people && this.loadMarks.cars)) await new Promise((r) => setTimeout(r, 50));
       // The first police car (livery bake + programs) behind the title, not at the first chase.
       this.chaos.prewarm();
@@ -2130,6 +2177,8 @@ export class GameEngine {
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();
       for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
+      // landmarks and civic buildings that finish loading behind the title join the sky-visibility field
+      window.setTimeout(() => this.bakeWorldAO(), 12000);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
       // programs built as it is added, not in the middle of the frame that first shows it.
       this.watchSceneAdds();
