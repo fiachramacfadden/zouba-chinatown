@@ -371,6 +371,24 @@ export class RenderPipeline {
     this.applyPassToggles();
   }
 
+  /**
+   * Run the passes this tier leaves off (the night-only bloom, the high tier's chain) once into
+   * the composer's buffers, so their programs exist before night or a tier change first needs them.
+   * Call between frames: the next frame redraws the buffers.
+   */
+  warmIdlePasses() {
+    const c = this.composer as unknown as { writeBuffer: THREE.WebGLRenderTarget; readBuffer: THREE.WebGLRenderTarget };
+    for (const pass of [this.bloomPass, this.outputPass, this.smaaPass, this.gradePass, this.fusedPass]) {
+      if (pass.enabled) continue;
+      try {
+        pass.render(this.renderer, c.writeBuffer, c.readBuffer, 0, false);
+      } catch {
+        /* warm-up only */
+      }
+    }
+    this.renderer.setRenderTarget(null);
+  }
+
   render(time: number) {
     this.gradePass.uniforms.uTime.value = time;
     this.fusedPass.uniforms.uTime.value = time;

@@ -817,6 +817,15 @@ export class GameEngine {
       tiles.addEventListener('load-model', (e: any) => {
         this.tileScenes.add(e.scene);
         this.tileCullQueue.push(e.scene);
+        // Upload the new tile's textures ahead of its first draw (see uploadTileTextures).
+        e.scene.traverse((o: any) => {
+          for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) {
+            if (m.map && m.map.image) {
+              this.tileUploadQueue.push(m.map);
+              m.map.addEventListener('dispose', this.onTileTexDispose);
+            }
+          }
+        });
       });
       tiles.addEventListener('dispose-model', (e: any) => {
         this.tileScenes.delete(e.scene);
@@ -963,6 +972,36 @@ export class GameEngine {
    *     cleared street ground and replaced blocks around the player fail test 1 on a single kept
    *     texel at their corner but pass this one.
    */
+  /** Tile textures waiting for upload, oldest first. */
+  private tileUploadQueue: THREE.Texture[] = [];
+  /** Tile textures disposed while still queued: uploading those would leak a GPU texture. */
+  private tileTexDead = new WeakSet<THREE.Texture>();
+  private onTileTexDispose = (e: { target: THREE.Texture }) => {
+    this.tileTexDead.add(e.target);
+  };
+
+  /**
+   * A tile's textures go up to the GPU when it is first drawn, all in that frame: a burst of tiles
+   * arriving together cost one frame tens of ms of texImage2D (and image decode where the image is
+   * not an ImageBitmap). Parsing ends a frame or more before a tile is shown, so upload them here
+   * instead, a few ms a frame; anything drawn before its turn still uploads on draw as before.
+   */
+  private uploadTileTextures() {
+    const q = this.tileUploadQueue;
+    if (!q.length) return;
+    const props = this.renderer.properties;
+    const t0 = performance.now();
+    let i = 0;
+    while (i < q.length && performance.now() - t0 < 2.5) {
+      const t = q[i++];
+      // skip textures already uploaded (drawn first) or whose tile has since been disposed
+      t.removeEventListener('dispose', this.onTileTexDispose as any);
+      if (this.tileTexDead.has(t) || (props.get(t) as any).__webglInit || !t.image) continue;
+      this.renderer.initTexture(t);
+    }
+    q.splice(0, i);
+  }
+
   private cullClippedTiles() {
     const city = this.city;
     const tiles = this.tiles;
@@ -1870,34 +1909,262 @@ export class GameEngine {
       // People and cars: their programs gate the title, their textures do not (whatever the start
       // view shows is uploaded by drawing it; the rest follows behind the title).
       (await this.warmPass()).uploads.catch(() => {});
+      // From now on, whatever joins the scene (police, rigs that load late, debris) has its
+      // programs built as it is added, not in the middle of the frame that first shows it.
+      this.watchSceneAdds();
+      // The night variants (headlights change the light count, so every lit program differs) and
+      // the night-only bloom chain compile in the background, a few at a time, so the first N is
+      // a plain switch.
+      void this.warmOtherTimeOfDay();
     } catch (err) {
       console.warn('GPU warm-up skipped', err);
     }
     this.gpuReady = true;
   }
 
+  // ------------------------------------------------------------ program warm-up
   /**
-   * Compile every program in the scene (hidden variants too); resolves once compiled, with the
+   * The scene is drawn into the post-processing chain's linear buffers, never straight to the
+   * screen, so programs must be compiled with a render target bound: compiled against the screen
+   * they get tone mapping and sRGB output baked in and the frame never uses them.
+   */
+  private warmTarget: THREE.WebGLRenderTarget | null = null;
+  /** Program variants already compiled (material or depth key + object shape). */
+  private warmVariants = new Set<string>();
+  private warmDepthMats = new Map<string, THREE.MeshDepthMaterial>();
+
+  /** The car headlight spots toggleTimeOfDay switches (their count is part of every lit program). */
+  private nightLamps(): THREE.SpotLight[] {
+    const out: THREE.SpotLight[] = [];
+    for (const inst of this.spots) if (inst.vehicleState) out.push(...inst.vehicleState.headlights);
+    return out;
+  }
+
+  /**
+   * One stand-in per program variant `root` can draw with. renderer.compile() takes only the first
+   * object of each material, so the instanced, skinned or vertex-coloured users of a shared
+   * material, and every shadow caster's depth pass, used to compile on first sight mid-play.
+   * Stand-ins are prototype copies of the real objects (Object.create): nothing in the scene moves.
+   * They come in layers in which each material appears once (compile() skips repeats).
+   */
+  private collectVariants(root: THREE.Object3D): THREE.Object3D[][] {
+    const layers: THREE.Object3D[][] = [];
+    const used: Set<THREE.Material>[] = [];
+    const seen = this.warmVariants;
+    const put = (o: THREE.Object3D, m: THREE.Material) => {
+      const p = Object.create(o);
+      p.children = [];
+      p.parent = null;
+      p.material = m;
+      let k = 0;
+      while (used[k]?.has(m)) k++;
+      (layers[k] ||= []).push(p);
+      (used[k] ||= new Set()).add(m);
+    };
+    const tilesGroup = this.tiles?.group;
+    const walk = (o: THREE.Object3D, inTiles: boolean) => {
+      const tiles = inTiles || o === tilesGroup;
+      const mo = o as any;
+      if ((mo.isMesh || mo.isPoints || mo.isLine || mo.isSprite) && mo.material) {
+        const g = mo.geometry as THREE.BufferGeometry | undefined;
+        const a = (g?.attributes ?? {}) as Record<string, THREE.BufferAttribute>;
+        const shape = [
+          mo.isInstancedMesh ? 'i' + (mo.instanceColor ? 'c' : '') + (mo.morphTexture ? 'm' : '') : '',
+          mo.isSkinnedMesh ? 's' : '',
+          mo.isBatchedMesh ? 'b' : '',
+          mo.isPoints ? 'p' : mo.isLine ? 'l' : mo.isSprite ? 'S' : '',
+          a.color ? 'c' + a.color.itemSize : '',
+          a.uv1 ? 'u1' : '',
+          a.uv2 ? 'u2' : '',
+          a.uv3 ? 'u3' : '',
+          a.tangent ? 't' : '',
+          a.normal ? '' : 'N',
+          g ? Object.keys(g.morphAttributes).join('+') : '',
+        ].join('');
+        for (const m of (Array.isArray(mo.material) ? mo.material : [mo.material]) as THREE.Material[]) {
+          // Google tiles bring a material each but share a handful of programs.
+          const id = (tiles ? 't' + m.type + m.customProgramCacheKey() + (('map' in m && m.map) ? 1 : 0) : m.uuid) + '|' + shape;
+          if (!seen.has(id)) {
+            seen.add(id);
+            put(o, m);
+          }
+          if (mo.castShadow && mo.isMesh && !tiles) {
+            const d = this.shadowDepthMaterial(mo, m, shape);
+            if (d && !seen.has(d.key)) {
+              seen.add(d.key);
+              put(o, d.mat);
+            }
+          }
+        }
+      }
+      for (const c of o.children) walk(c, tiles);
+    };
+    walk(root, false);
+    return layers;
+  }
+
+  /** The depth material the sun's shadow pass will draw `o` with (WebGLShadowMap.getDepthMaterial). */
+  private shadowDepthMaterial(o: any, m: any, shape: string): { key: string; mat: THREE.Material } | null {
+    if (o.customDepthMaterial) return { key: 'D' + o.customDepthMaterial.uuid + '|' + shape, mat: o.customDepthMaterial };
+    const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide;
+    const tex = (t: THREE.Texture | null | undefined) => (t ? `${t.channel}${t.colorSpace}${t.matrixAutoUpdate ? 1 : 0}` : '-');
+    const disp = m.displacementMap && m.displacementScale !== 0;
+    const key = ['d', side, tex(m.map), tex(m.alphaMap), m.alphaTest > 0 ? 1 : 0, disp ? tex(m.displacementMap) : '-', shape].join('|');
+    let d = this.warmDepthMats.get(key);
+    if (!d) {
+      d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      d.side = side;
+      d.map = m.map ?? null;
+      d.alphaMap = m.alphaMap ?? null;
+      d.alphaTest = m.alphaTest ?? 0;
+      if (disp) {
+        d.displacementMap = m.displacementMap;
+        d.displacementScale = m.displacementScale;
+      }
+      this.warmDepthMats.set(key, d);
+    }
+    return { key, mat: d };
+  }
+
+  /** Compile stand-in layers against the post buffers; `night` = with the headlights counted. */
+  private compileLayers(layers: THREE.Object3D[][], night: boolean) {
+    const r = this.renderer;
+    const prev = r.getRenderTarget();
+    this.warmTarget ??= new THREE.WebGLRenderTarget(1, 1);
+    const lamps = this.nightLamps();
+    const was = lamps.map((l) => l.visible);
+    for (const l of lamps) l.visible = night;
+    r.setRenderTarget(this.warmTarget);
+    try {
+      for (const layer of layers) {
+        const holder = new THREE.Object3D();
+        (holder as any).children = layer;
+        r.compile(holder, this.camera, this.scene);
+      }
+    } finally {
+      r.setRenderTarget(prev);
+      lamps.forEach((l, i) => (l.visible = was[i]));
+    }
+  }
+
+  /** Resolves once every program handed to the driver has finished compiling (or after `maxMs`). */
+  private async programsReady(maxMs = 20000) {
+    const t0 = performance.now();
+    const progs = (this.renderer.info.programs ?? []) as any[];
+    while (performance.now() - t0 < maxMs && !progs.every((p) => !p.isReady || p.isReady())) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+
+  /** Compile every program variant `root` can draw with, now, for the current time of day. */
+  private warmObject(root: THREE.Object3D) {
+    const layers = this.collectVariants(root);
+    if (!layers.length) return;
+    this.compileLayers(layers, this.timeOfDay === 'night');
+    this.pendingAlt.push(root);
+  }
+
+  /** Roots whose other-time-of-day variants still need compiling. */
+  private pendingAlt: THREE.Object3D[] = [];
+  private altSeen = new Set<string>();
+
+  /**
+   * Background pass: the variants for the time of day not shown (night: headlights on), a slice
+   * of about 4 ms a frame, plus the night-only bloom chain. Keeps running for roots added later.
+   */
+  private async warmOtherTimeOfDay() {
+    const next = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    // The background compile is only worth it where the driver compiles off the main thread.
+    const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
+    this.pendingAlt.unshift(this.scene);
+    let bloomDone = false;
+    for (;;) {
+      await next();
+      this.primePrograms();
+      if (!bloomDone && this.loadMarks.warm) {
+        bloomDone = true;
+        this.pipeline.warmIdlePasses();
+      }
+      const root = this.pendingAlt.shift();
+      if (!root) {
+        await new Promise((r) => setTimeout(r, 500));
+        continue;
+      }
+      // Variants are tracked per time of day: swap the seen-set while collecting.
+      const daySeen = this.warmVariants;
+      this.warmVariants = this.altSeen;
+      let layers: THREE.Object3D[][];
+      try {
+        layers = this.collectVariants(root);
+      } finally {
+        this.altSeen = this.warmVariants;
+        this.warmVariants = daySeen;
+      }
+      const chunks: THREE.Object3D[][] = [];
+      for (const layer of layers) for (let i = 0; i < layer.length; i += 24) chunks.push(layer.slice(i, i + 24));
+      for (let i = 0; i < chunks.length; ) {
+        const t0 = performance.now();
+        // Compiled for whichever time of day is not showing at the moment of the slice.
+        do this.compileLayers([chunks[i++]], this.timeOfDay !== 'night');
+        while (i < chunks.length && performance.now() - t0 < 4);
+        if (!parallel) await this.programsReady(2000);
+        await next();
+        this.primePrograms();
+      }
+    }
+  }
+
+  private primed = new WeakSet<object>();
+  /**
+   * A program's first use reads back its uniform and attribute tables, a synchronous round trip
+   * to the GPU process each (the first night frame spent ~350 ms on that for the ~100 night
+   * programs). Do it ahead, for programs the driver has finished, a few ms a frame.
+   */
+  private primePrograms() {
+    // Without KHR_parallel_shader_compile there is no telling whether the driver is done, and
+    // reading the tables of an unfinished program waits for it: leave those to the first draw.
+    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    const t0 = performance.now();
+    for (const p of (this.renderer.info.programs ?? []) as any[]) {
+      if (this.primed.has(p)) continue;
+      if (p.isReady && !p.isReady()) continue;
+      this.primed.add(p);
+      try {
+        p.getUniforms();
+        p.getAttributes();
+      } catch {
+        /* reported on draw as usual */
+      }
+      if (performance.now() - t0 > 3) return;
+    }
+  }
+
+  /** After the warm-up: compile what is added to the scene as it is added. */
+  private watchSceneAdds() {
+    const scene = this.scene as any;
+    const add = scene.add.bind(scene);
+    scene.add = (...objs: THREE.Object3D[]) => {
+      add(...objs);
+      for (const o of objs) {
+        try {
+          this.warmObject(o);
+        } catch {
+          /* never let a warm-up break an add */
+        }
+      }
+      return scene;
+    };
+  }
+
+  /**
+   * Compile every program variant in the scene (hidden ones too); resolves once compiled, with the
    * upload of the textures not yet sent (spread over frames) still running.
    */
   private async warmPass(): Promise<{ uploads: Promise<void> }> {
-    // Far-LOD and hidden variants are not drawn yet: compile them too. compileAsync() collects the
-    // programs synchronously, so visibility is restored right away; with KHR_parallel_shader_compile
-    // the driver compiles them off the main thread.
-    const hidden: THREE.Object3D[] = [];
-    this.scene.traverse((o) => {
-      if (!o.visible && (o as any).isMesh) {
-        hidden.push(o);
-        o.visible = true;
-      }
-    });
-    let pending: Promise<unknown>;
-    try {
-      pending = this.renderer.compileAsync(this.scene, this.camera);
-    } finally {
-      for (const o of hidden) o.visible = false;
-    }
-    await pending;
+    // With KHR_parallel_shader_compile the driver compiles them off the main thread.
+    const layers = this.collectVariants(this.scene);
+    this.compileLayers(layers, this.timeOfDay === 'night');
+    await this.programsReady();
     const seen = this.warmSeen;
     const list: THREE.Texture[] = [];
     // Google tiles are left out: they upload as they are drawn, and stream in and out anyway.
@@ -3228,6 +3495,15 @@ export class GameEngine {
     this.quality.setSetting(q);
   }
 
+  /** Re-tint the fog in place: a new fog object makes every fogged material look up its program again. */
+  private setFog(color: THREE.ColorRepresentation, density: number) {
+    const f = this.scene.fog;
+    if (f && (f as THREE.FogExp2).isFogExp2) {
+      f.color.set(color);
+      (f as THREE.FogExp2).density = density;
+    } else this.scene.fog = new THREE.FogExp2(new THREE.Color(color), density);
+  }
+
   public toggleTimeOfDay() {
     this.timeOfDay = this.timeOfDay === 'day' ? 'night' : 'day';
     const isNight = this.timeOfDay === 'night';
@@ -3241,7 +3517,7 @@ export class GameEngine {
       this.scene.background = new THREE.Color('#0a0d14');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.scene.fog = new THREE.FogExp2('#14141a', 0.0018);
+      this.setFog('#14141a', 0.0018);
       this.hemiLight.color.set('#6f80a0');
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
@@ -3258,7 +3534,7 @@ export class GameEngine {
       this.scene.background = DAY_HAZE.clone();
       this.pipeline.setNight(false);
       this.scene.environmentIntensity = DAY_ENV;
-      this.scene.fog = new THREE.FogExp2(DAY_HAZE.clone(), DAY_FOG_DENSITY);
+      this.setFog(DAY_HAZE, DAY_FOG_DENSITY);
       this.hemiLight.color.set(DAY_HEMI_SKY);
       this.hemiLight.groundColor.set(DAY_HEMI_GROUND);
       this.hemiLight.intensity = DAY_HEMI;
@@ -4359,13 +4635,16 @@ export class GameEngine {
   }
 
   /** Project the player's head to CSS pixels for HUD anchoring (no React state, no allocation). */
+  private _cssSize = new THREE.Vector2();
   private writeHeadScreen() {
     const src = this.activeVehicle?.vehicleState ? this.activeVehicle.vehicleState.group.position : this.playerPos;
     const v = this._head.set(src.x, src.y + (this.activeVehicle ? 1.7 : 1.9), src.z).project(this.camera);
-    const el = this.renderer.domElement;
+    // The canvas's CSS size as last set (reading clientWidth here forced a layout of the HUD React
+    // had just changed, up to ~20 ms a frame).
+    const el = this.renderer.getSize(this._cssSize);
     const o = this.headOut;
-    o.x = ((v.x + 1) / 2) * el.clientWidth;
-    o.y = ((1 - v.y) / 2) * el.clientHeight;
+    o.x = ((v.x + 1) / 2) * el.x;
+    o.y = ((1 - v.y) / 2) * el.y;
     o.visible = v.z > -1 && v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
     window.__zbHead = o;
   }
@@ -5342,6 +5621,7 @@ export class GameEngine {
       this.calibrateTiles(now);
       if (!this.loadMarks.tiles && this.frameNo % 6 === 0) this.checkTilesGate();
       this.cullClippedTiles();
+      this.uploadTileTextures();
     }
 
     // Shadow map: re-render every other frame on foot (alternating with the tiles traversal),
@@ -5469,10 +5749,10 @@ export class GameEngine {
   /** Project a world point to CSS pixels (for world-anchored HUD bubbles). */
   public learnProject(x: number, y: number, z: number) {
     const v = this._learnV.set(x, y, z).project(this.camera);
-    const el = this.renderer.domElement;
+    const el = this.renderer.getSize(this._cssSize);
     return {
-      x: ((v.x + 1) / 2) * el.clientWidth,
-      y: ((1 - v.y) / 2) * el.clientHeight,
+      x: ((v.x + 1) / 2) * el.x,
+      y: ((1 - v.y) / 2) * el.y,
       visible: v.z > -1 && v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05,
     };
   }
