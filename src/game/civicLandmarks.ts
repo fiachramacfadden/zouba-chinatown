@@ -463,7 +463,7 @@ const chambersBayTex = () =>
 // gateway 01, 2026-09-18), round pierced vents, white coping
 const mintWallTex = () =>
   canvasTex(128, 128, (c) => {
-    c.fillStyle = '#7b8550';
+    c.fillStyle = '#6c7149';
     c.fillRect(0, 0, 128, 128);
     c.fillStyle = '#f4f6f0';
     c.fillRect(0, 0, 128, 9);
@@ -1645,7 +1645,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     fesGlass: new THREE.MeshStandardMaterial({ map: fesGlassTex(), roughness: 0.2, metalness: 0.3 }),
     tiles: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), roughness: 0.75, side: THREE.DoubleSide }),
     domeGreen: new THREE.MeshStandardMaterial({ color: '#7d9a8a', roughness: 0.55, metalness: 0.25 }),
-    mint: new THREE.MeshStandardMaterial({ color: '#7b8550', roughness: 0.75 }), // olive green since the 2024 repaint
+    mint: new THREE.MeshStandardMaterial({ color: '#6c7149', roughness: 0.75 }), // olive green since the 2024 repaint
     mintWall: new THREE.MeshStandardMaterial({ map: mintWallTex(), roughness: 0.8, side: THREE.DoubleSide }),
     redCoping: new THREE.MeshStandardMaterial({ color: '#9e2a22', roughness: 0.6 }),
     chambers: new THREE.MeshStandardMaterial({ map: chambersBayTex(), roughness: 0.8 }),
@@ -1678,8 +1678,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cGrass: pbr('grass', { color: '#d8e6c0', normal: 1.0 }),
     cConcrete: pbr('concrete', { color: '#cfcdc6', grime: 0.8 }),
     cTerrazzo: pbr('terrazzo', { color: '#e6e2da', roughness: 0.7 }),
-    cMint: pbr('render', { color: '#848e57', grime: 0.4, normal: 0.8 }), // Masjid Jamae: olive green (2024 repaint)
-    cMintShade: pbr('render', { color: '#636b3f', normal: 0.8 }),
+    cMint: pbr('render', { color: '#737a4e', grime: 0.4, normal: 0.8 }), // Masjid Jamae: olive green (2024 repaint)
+    cMintShade: pbr('render', { color: '#585d3a', normal: 0.8 }),
     cCream: pbr('render', { color: '#faf2dc', grime: 0.7, normal: 0.8 }),
     cCreamShade: pbr('render', { color: '#9a917c', normal: 0.8 }),
     cPink: pbr('render', { color: '#f4ead8', grime: 0.8, normal: 0.8 }),

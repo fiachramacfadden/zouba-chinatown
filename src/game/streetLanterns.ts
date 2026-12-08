@@ -261,7 +261,13 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
   const leds: THREE.BufferGeometry[] = [];
   const lanterns: { m: THREE.Matrix4; c: THREE.Color }[] = [];
   const signs = new Map<string, { mat: THREE.MeshStandardMaterial; r: number; ms: THREE.Matrix4[] }>();
-  const addSign = (key: string, mk: () => THREE.MeshStandardMaterial, r: number, p: THREE.Vector3, ux: number, uz: number) => {
+  const addSign = (key: string, mk: () => THREE.MeshStandardMaterial, r: number, p: THREE.Vector3, ux: number, uz: number, hang = 0) => {
+    // a drop rod from the wire to the top of the sign, so nothing floats
+    if (hang > r + 0.02) {
+      const rod = new THREE.CylinderGeometry(0.008, 0.008, hang - r, 4);
+      rod.translate(p.x, p.y + r + (hang - r) / 2, p.z);
+      wires.push(rod.index ? rod.toNonIndexed() : rod);
+    }
     let e = signs.get(key);
     if (!e) signs.set(key, (e = { mat: mk(), r, ms: [] }));
     // the face looks along the street, to people walking down it
@@ -347,7 +353,7 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
     if (wireN % B.medallionEvery === 0) {
       const ch = medChars[(wireN / B.medallionEvery) % medChars.length];
       const p = at(s, 0.5).add(new THREE.Vector3(0, -0.5, 0));
-      addSign('med' + ch, () => signMaterial(faceTexture(ch, '#f4efe2', '#b3121b', '#b8862a')), 0.35, p, s.ux, s.uz);
+      addSign('med' + ch, () => signMaterial(faceTexture(ch, '#f4efe2', '#b3121b', '#b8862a')), 0.35, p, s.ux, s.uz, 0.5);
       glowPoints.push({ x: p.x, z: p.z, h: p.y, color: new THREE.Color(1, 0.85, 0.65), power: 0.35 });
     }
     // now and then a red lantern or two, 5-8 m apart
@@ -384,11 +390,11 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
       if (!s) return;
       wireGeo(s);
       const mid = at(s, 0.5).add(new THREE.Vector3(0, -1.0, 0));
-      addSign('zodiac' + zodiac, () => signMaterial(faceTexture(zodiac, '#b3121b', '#d4a32c', '#f2c94c')), 0.8, mid, s.ux, s.uz);
+      addSign('zodiac' + zodiac, () => signMaterial(faceTexture(zodiac, '#b3121b', '#d4a32c', '#f2c94c')), 0.8, mid, s.ux, s.uz, 1.0);
       glowPoints.push({ x: mid.x, z: mid.z, h: mid.y, color: new THREE.Color(1, 0.5, 0.15), power: 0.8 });
       for (const t of [0.3, 0.7]) {
         const p = at(s, t).add(new THREE.Vector3(0, -0.8, 0));
-        addSign('coin', () => signMaterial(faceTexture('', '#d9a93a', '#b8862a', '#5a1a10', true)), 0.55, p, s.ux, s.uz);
+        addSign('coin', () => signMaterial(faceTexture('', '#d9a93a', '#b8862a', '#5a1a10', true)), 0.55, p, s.ux, s.uz, 0.8);
       }
       for (const t of [0.15, 0.4, 0.6, 0.85]) {
         const p = at(s, t).add(new THREE.Vector3(0, -0.7, 0));
@@ -420,7 +426,7 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
       }
     };
     const pieces: [string, () => THREE.MeshStandardMaterial][] = [
-      ['maMoon', () => signMaterial(faceTexture('', '#f6eccb', '#e9d9a6', '#efe0b0'))],
+      ['maMoon', () => signMaterial(faceTexture('', '#d9c99c', '#c2a96e', '#d9c99c'))],
       ['maRabbit', () => signMaterial(faceTexture('', '#f3e6c4', '#d9a93a', '#fbfaf5', false, rabbit))],
       ['maLotus', () => signMaterial(faceTexture('', '#f6eccb', '#c8a2e0', '#e98fb0', false, lotus))],
     ];
@@ -431,7 +437,7 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
       wireGeo(s);
       const [key, mk] = pieces[k % pieces.length];
       const mid = at(s, 0.5).add(new THREE.Vector3(0, -1.1, 0));
-      addSign(key, mk, 0.85, mid, s.ux, s.uz);
+      addSign(key, mk, 0.85, mid, s.ux, s.uz, 1.1);
       glowPoints.push({ x: mid.x, z: mid.z, h: mid.y, color: new THREE.Color(1, 0.92, 0.72), power: 0.6 });
       for (const [j, t] of [0.25, 0.75].entries()) {
         const p = at(s, t).add(new THREE.Vector3(0, -0.6 - HH * 1.3, 0));

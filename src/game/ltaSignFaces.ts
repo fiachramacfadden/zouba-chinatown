@@ -23,6 +23,10 @@ export interface FaceSpec {
   plate?: boolean;
   /** the same face on both sides (street names, back-to-back crossing signs) */
   double?: boolean;
+  /** street-name blade: the face seen from the other side (its rounded end mirrored), and the plate hangs
+   * beside the pole rather than in front of it */
+  twin?: FaceSpec;
+  blade?: boolean;
   draw: (g: CanvasRenderingContext2D, W: number, H: number) => void;
 }
 
@@ -31,6 +35,7 @@ const BLUE = '#0b4ea2';
 const WHITE = '#f6f7f4';
 const BLACK = '#161616';
 const GREEN = '#0b6a3e';
+const NAME_GREEN = '#15533f';
 const BROWN = '#6b3a1e';
 const YELLOW = '#f2c200';
 const FONT = '"Helvetica Neue", Arial, Helvetica, sans-serif';
@@ -561,49 +566,88 @@ const destination = (key: string, bg: string, dir: number, rows: number, w = 1.2
 
 /** street name plate: white lettering and border on dark green */
 /**
- * Street name plate. With a Chinese name it is two plates on the pole: the green English plate, and a second
- * green plate with the Chinese name directly below it (Commons, Smith Street sign 2018-10-05).
+ * Street name blade (owner's reference photo of the Upp Cross St sign; Commons, Smith Street sign 2018-10-05):
+ * a green plate with white lettering and a thin white border that follows its outline. The end at the pole is
+ * square, the free end (the way the sign points) is fully rounded. With a Chinese name, a separate, shorter green
+ * plate of the same shape hangs directly beneath, anchored at the pole end. `free` is the side of the texture
+ * the rounded end is on; a blade is drawn once per side so each face reads correctly.
  */
-export function streetNameFace(name: string, cn: string | null, double: boolean): FaceSpec {
-  const len = name.length;
-  const w = Math.min(1.5, Math.max(0.8, 0.32 + len * 0.068));
-  const EN = 0.24, GAP = 0.04, CN = 0.22;
+export function streetNameFace(name: string, cn: string | null, double: boolean, free: 'R' | 'L' = 'R'): FaceSpec {
+  const EN = 0.22, GAP = 0.05, CN = 0.2;
   const h = cn ? EN + GAP + CN : EN;
-  const plate = (g: CanvasRenderingContext2D, y0: number, ph: number, W: number, ppm: number) => {
-    const H = ph * ppm;
-    g.fillStyle = GREEN;
+  // plate lengths follow the lettering (never squeezed): text width + a margin at the square end + the round end
+  const mc = document.createElement('canvas').getContext('2d')!;
+  mc.font = `400 15.5px ${FONT}`;
+  const enW = mc.measureText(name).width / 100;
+  mc.font = `400 14px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
+  const cnTW = cn ? mc.measureText(cn).width / 100 : 0;
+  const w = Math.min(2.2, Math.max(0.7, enW + 0.1 + EN * 0.75));
+  const cnW = cn ? Math.min(w, Math.max(0.6, cnTW + 0.1 + CN * 0.75)) : 0;
+  /** blade outline: square at the pole end, a semicircle at the free end */
+  const outline = (g: CanvasRenderingContext2D, x0: number, y0: number, pw: number, ph: number, W: number, inset: number) => {
+    const r = ph / 2 - inset;
+    const top = y0 + inset, bot = y0 + ph - inset, cy = y0 + ph / 2;
     g.beginPath();
-    g.roundRect(1, y0 + 1, W - 2, H - 2, Math.min(W, H) * 0.08);
-    g.fill();
-    g.strokeStyle = WHITE;
-    const lw = Math.max(3, ppm * 0.012);
-    g.lineWidth = lw;
-    g.beginPath();
-    g.roundRect(lw * 2, y0 + lw * 2, W - lw * 4, H - lw * 4, Math.min(W, H) * 0.06);
-    g.stroke();
+    if (free === 'R') {
+      const xs = x0 + inset, xe = x0 + pw - ph / 2;
+      g.moveTo(xs, top); g.lineTo(xe, top); g.arc(xe, cy, r, -Math.PI / 2, Math.PI / 2); g.lineTo(xs, bot); g.closePath();
+    } else {
+      const xs = W - x0 - inset, xe = W - x0 - pw + ph / 2;
+      g.moveTo(xs, top); g.lineTo(xe, top); g.arc(xe, cy, r, -Math.PI / 2, Math.PI / 2, true); g.lineTo(xs, bot); g.closePath();
+    }
   };
-  return {
-    key: 'name:' + name + (cn ? '|' + cn : '') + (double ? '|2' : ''),
+  const plate = (g: CanvasRenderingContext2D, y0: number, pw: number, ph: number, W: number, ppm: number) => {
+    const P = pw * ppm, H = ph * ppm;
+    // name plates are a darker blue-green than the regulatory signs (owner's Upp Cross St photo)
+    g.fillStyle = NAME_GREEN;
+    outline(g, 0, y0, P, H, W, 1);
+    g.fill();
+    // thin white border following the outline, set in from the edge
+    g.strokeStyle = WHITE;
+    g.lineWidth = Math.max(2, ppm * 0.01);
+    outline(g, 0, y0, P, H, W, ppm * 0.018);
+    g.stroke();
+    // faint weathering: a little dust low down and a lighter sun-faded top
+    const gr = g.createLinearGradient(0, y0, 0, y0 + H);
+    gr.addColorStop(0, 'rgba(255,255,255,0.05)');
+    gr.addColorStop(1, 'rgba(60,50,30,0.08)');
+    g.fillStyle = gr;
+    outline(g, 0, y0, P, H, W, 1);
+    g.fill();
+  };
+  const face = (side: 'R' | 'L'): FaceSpec => ({
+    key: 'name:' + name + (cn ? '|' + cn : '') + (double ? '|2' : '') + '|' + side,
     w,
     h,
     shape: 'rect',
     double,
+    blade: true,
     draw: (g, W, H) => {
       const ppm = H / h;
       g.clearRect(0, 0, W, H);
-      plate(g, 0, EN, W, ppm);
-      text(g, name, W / 2, (EN / 2) * ppm + EN * ppm * 0.02, ppm * 0.14, WHITE, 600, W * 0.9);
+      const keep = free;
+      free = side;
+      plate(g, 0, w, EN, W, ppm);
+      // text centred on the straight part of the plate (the round end is margin)
+      const tx = side === 'R' ? (w - EN / 2) * ppm / 2 + ppm * 0.02 : W - (w - EN / 2) * ppm / 2 - ppm * 0.02;
+      text(g, name, tx, (EN / 2) * ppm + ppm * 0.005, ppm * 0.155, WHITE, 400, (w - EN * 0.6) * ppm);
       if (cn) {
         const y0 = (EN + GAP) * ppm;
-        plate(g, y0, CN, W, ppm);
+        plate(g, y0, cnW, CN, W, ppm);
         g.fillStyle = WHITE;
-        g.font = `600 ${ppm * 0.14}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
+        g.font = `400 ${ppm * 0.14}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText(cn, W / 2, y0 + (CN / 2) * ppm);
+        const cx = side === 'R' ? (cnW - CN / 2) * ppm / 2 + ppm * 0.02 : W - (cnW - CN / 2) * ppm / 2 - ppm * 0.02;
+        g.fillText(cn, cx, y0 + (CN / 2) * ppm);
       }
+      free = keep;
     },
-  };
+  });
+  const R = face('R'), L = face('L');
+  R.twin = L;
+  void free;
+  return R;
 }
 
 function genericPlate(key: string, lines: string[], w: number, blue: boolean, plate: boolean): FaceSpec {
@@ -891,7 +935,10 @@ export const STREET_CN: Record<string, string> = {
 
 /** Singapore plates abbreviate the road type: "Smith St", "Neil Rd" */
 export function plateName(n: string): string {
+  // LTA name-plate abbreviations (Upp: owner's photo of the Upp Cross St sign; St / Rd: Commons sign photos)
   return n
+    .replace(/^Upper /, 'Upp ')
+    .replace(/^Lorong /, 'Lor ')
     .replace(/\bRoad$/, 'Rd')
     .replace(/\bStreet$/, 'St')
     .replace(/\bCrescent$/, 'Cres')

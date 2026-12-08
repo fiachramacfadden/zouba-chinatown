@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { setStreetSignsNight } from './streetSigns';
+import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -2138,7 +2139,7 @@ export class GameEngine {
   private waoExclude(o: THREE.Object3D) {
     if (o === this.playerRoot || o === this.skyDome.mesh || (this.tiles && o === this.tiles.group)) return true;
     for (const inst of this.spots) if (inst.vehicleState && inst.vehicleState.group === o) return true;
-    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern|streetSigns|bladeSign|roundSigns|aFrames|signBrackets)/i.test(o.name);
+    return /^(photoSky|sky|parkedFleet|crash|zbCrash|skid|tyre|propDebris|car|vehicle|bus|lorry|moto|police|taxi|traffic|ped|person|people|crowd|debris|hanzi|marker|streetLantern|streetSigns|bladeSign|roundSigns|aFrames|signBrackets|lampHaze)/i.test(o.name);
   }
 
   private bakeWorldAO() {
@@ -3994,13 +3995,14 @@ export class GameEngine {
     if (isNight) {
       this.skyDome.mesh.visible = true;
       // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
-      this.skyDome.uniforms.uTopColor.value.set('#0e131c');
-      this.skyDome.uniforms.uHorizonColor.value.set('#262830');
+      // (night photos over Chinatown: the zenith never goes black through the haze and light pollution)
+      this.skyDome.uniforms.uTopColor.value.set('#1b212e');
+      this.skyDome.uniforms.uHorizonColor.value.set('#3b3a40');
       this.skyDome.uniforms.uNightFactor.value = 1.0;
-      this.scene.background = new THREE.Color('#0a0d14');
+      this.scene.background = new THREE.Color('#121826');
       this.scene.environmentIntensity = 0.2;
       this.pipeline.setNight(true);
-      this.setFog('#1a1a1e', 0.0018);
+      this.setFog('#26272d', 0.0018);
       this.hemiLight.color.set('#6f80a0');
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
@@ -4010,6 +4012,7 @@ export class GameEngine {
       setGiDay(false);
       setStreetLanternsNight(true);
       setStreetSignsNight(true);
+      setLampHazeNight(this.scene, true);
       setHallShaftsDay(false);
       for (const nl of this.city.nightLights) nl.intensity = 42;
       setCarLamps(true);
@@ -4033,6 +4036,7 @@ export class GameEngine {
       setGiDay(true);
       setStreetLanternsNight(false);
       setStreetSignsNight(false);
+      setLampHazeNight(this.scene, false);
       setHallShaftsDay(true);
       for (const nl of this.city.nightLights) nl.intensity = 5; // a hint of the pendants by day; the GI bake lights the hall
       setCarLamps(false);
