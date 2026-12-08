@@ -486,11 +486,12 @@ export class CrashFx {
       const a = rnd(-halfW, halfW), y = rnd(0.35, top);
       const clump = Math.random() < 0.16;
       const mid = 1 - Math.min(1, Math.abs(a) / halfW);
-      const carry = rnd(0.1, 0.6) * mid * (y < 1.5 ? 1 : 0.35);
-      const out = Math.random() < 0.3 ? rnd(0.3, 2.2) : rnd(-0.5, 0.5);
+      // (what goes into the shop is lost to view behind the shopfront: most of it is shown falling on the street side)
+      const carry = rnd(0.0, 0.25) * mid * (y < 1.5 ? 1 : 0.35);
+      const out = Math.random() < 0.35 ? rnd(0.6, 2.4) : rnd(0.05, 0.7);
       this.glass.emit(
-        x + tx * a + nx * 0.04, y, z + tz * a + nz * 0.04,
-        vx * carry + nx * out + tx * rnd(-0.7, 0.7), rnd(-0.8, 0.6), vz * carry + nz * out + tz * rnd(-0.7, 0.7),
+        x + tx * a + nx * 0.06, y, z + tz * a + nz * 0.06,
+        -Math.abs(vx * nx + vz * nz) * nx * carry + nx * out + tx * rnd(-0.7, 0.7), rnd(-0.8, 0.6), -Math.abs(vx * nx + vz * nz) * nz * carry + nz * out + tz * rnd(-0.7, 0.7),
         clump ? rnd(0.05, 0.085) : rnd(0.02, 0.036), Math.random() < 0.5 ? 0xcfe6e2 : 0xb8d6d2, rnd(110, 160), clump ? rnd(0.45, 0.7) : rnd(0.7, 1),
       );
     }

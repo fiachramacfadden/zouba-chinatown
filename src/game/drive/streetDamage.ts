@@ -104,10 +104,11 @@ function granuleTexture(): THREE.CanvasTexture {
   const g = cv.getContext('2d')!;
   g.clearRect(0, 0, W, H);
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 2;
-  for (let k = 0; k < 9000; k++) {
+  for (let k = 0; k < 14000; k++) {
     // most within a hand's width of the pane line, a tail flung out to both sides, fewer toward the ends
     const far = Math.random() < 0.22;
-    const y = H / 2 + gauss() * H * (far ? 0.42 : 0.14);
+    // (the pane line is the top edge of the picture: the heap is thickest against the sill and thins out into the walkway)
+    const y = Math.abs(gauss()) * H * (far ? 0.95 : 0.34) + 2;
     const x = W / 2 + gauss() * W * 0.46;
     const s = rnd(2.2, 4.6) * (Math.random() < 0.07 ? 2.2 : 1);
     const a = Math.random() * Math.PI;
@@ -200,6 +201,13 @@ export class StreetDamage {
     this.due.push({ at: FACADE_NOW.value + s, fn });
   }
 
+  /** Where broken glass lies (for the crunch under tyres and feet). */
+  private heaps: { x: number; z: number; r: number }[] = [];
+  onGlass(x: number, z: number) {
+    for (const h of this.heaps) if ((x - h.x) * (x - h.x) + (z - h.z) * (z - h.z) < h.r * h.r) return true;
+    return false;
+  }
+
   /** Once a frame. */
   update() {
     if (!this.due.length) return;
@@ -263,7 +271,8 @@ export class StreetDamage {
     this.later(0.11, () => fx.paneBurst(x, z, nx, nz, halfW + 0.3, 2.4, vx, vz, Math.round(n * 0.6)));
     this.later(0.3, () => fx.paneBurst(x, z, nx, nz, halfW + 0.45, 2.5, vx * 0.3, vz * 0.3, Math.round(n * 0.4)));
     // and ends as a heap of dice along the sill, spilling into the shop and out onto the five-foot way
-    this.later(0.52, () => this.piles.putFlat(x - nx * 0.25, floorY + 0.012, z - nz * 0.25, Math.atan2(nz, -nx) + Math.PI / 2, (halfW + 0.5) * 2.5, 2.3));
+    this.later(0.5, () => { this.heaps.push({ x: x + nx * 0.5, z: z + nz * 0.5, r: halfW + 0.9 }); if (this.heaps.length > 12) this.heaps.shift(); });
+    this.later(0.5, () => this.piles.putFlat(x + nx * 0.62, floorY + 0.012, z + nz * 0.62, Math.atan2(nz, -nx) + Math.PI * 1.5, (halfW + 0.5) * 2.4, 1.5));
     // crumbs hanging in the frame let go a moment later, top first
     fx.glassBurst(x + nx * 0.05, 2.3, z + nz * 0.05, nx * 0.6, nz * 0.6, 26, 0xdbe8ee, halfW * 0.8, 0.03);
     fx.bitsBurst(x, 1.8, z, nx * 2, nz * 2, 14, 0x3a3f44); // frame and shutter-box bits
@@ -276,5 +285,6 @@ export class StreetDamage {
     this.chips.clear();
     this.scrapes.clear();
     this.piles.clear();
+    this.heaps.length = 0;
   }
 }

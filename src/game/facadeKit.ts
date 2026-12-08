@@ -662,10 +662,12 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     float age = fkNow - fkSmashT[i];
     // the hole it ends as: long daggers plus fine teeth, different up each side and along the top
     float sd = a < 0.0 ? 3.7 : 9.1;
+    // (toughened glass leaves ragged clumps held by the frame, not neat daggers: mostly noise, a few teeth)
     float tooth = abs(fract(v * 2.6 + fkHash(vec2(floor(v * 2.6), s.w + sd))) - 0.5);
-    float teeth = fkNoise(vec2(v * 1.7 + s.w, sd)) * 0.3 + tooth * 0.5 + abs(fract(v * 9.0 + s.w) - 0.5) * 0.1;
+    float teeth = fkNoise(vec2(v * 2.9 + s.w, sd)) * 0.42 + fkNoise(vec2(v * 11.0, sd + s.w)) * 0.14 + tooth * 0.16;
     float edge = s.z * 0.8 + teeth;
-    float top = 2.25 + fkNoise(vec2(a * 1.6, s.w * 3.0)) * 0.4 - abs(fract(a * 2.4 + s.w) - 0.5) * 0.7;
+    // (a car through plate glass takes the pane out to the head of the frame)
+    float top = 3.05 + fkNoise(vec2(a * 2.3, s.w * 3.0)) * 0.5 + fkNoise(vec2(a * 9.0, s.w)) * 0.14 - abs(fract(a * 1.3 + s.w) - 0.5) * 0.3;
     // it lets go from the impact outward, a little raggedly, over about half a second
     vec2 rr = vec2(a, v - 0.8);
     float r = length(rr);
@@ -680,7 +682,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     if (cz > outv.z) {
       outv.z = cz;
       // crack pattern laid out round the impact: radial and ring cracks close in, dice further out
-      fkWeb = vec2(log(r + 0.06) * 7.0 + s.w, atan(rr.y, rr.x) * 5.4);
+      fkWeb = vec2(log(r + 0.06) * 11.0 + s.w, atan(rr.y, rr.x) * 9.5);
     }
     if (dOut > 0.0 && inside < 0.5 && open > 0.5) outv.y = max(outv.y, 1.0 - smoothstep(0.004, 0.022, dOut));
   }
@@ -823,7 +825,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
     // breaks up into lighter and darker dice), the cracks between them are bright and have width, and the
     // whole sheet turns milky. Two scales: the web round the impact, and fine dice inside its cells.
     vec2 c1 = fkCraze(fkWeb);
-    vec2 c2 = fkCraze(vIUv * 34.0);
+    vec2 c2 = fkCraze(vIUv * 42.0);
     float crack = max(1.0 - smoothstep(0.02, 0.1, c1.x), (1.0 - smoothstep(0.03, 0.16, c2.x)) * 0.75);
     float dice = mix(0.72, 1.3, c2.y) * mix(0.85, 1.15, c1.y);
     vec3 milk = vec3(0.66, 0.74, 0.72) * mix(0.6, 0.2, fkNight);
@@ -835,7 +837,7 @@ vec3 fkBroken(vec3 w, vec3 n, float v) {
 #include <opaque_fragment>`
       );
   };
-  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s4`;
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s6`;
   return m;
 }
 

@@ -158,6 +158,14 @@ export class CarPhysics {
   }
   private grounded = false;
 
+  /** Sample the ground under the wheels on every step (tests, simple callers). The game samples once a frame instead (ground()). */
+  autoGround = true;
+
+  /** Read the ground under the four wheels now (the tyres ease onto it over the following steps). */
+  ground(host: PhysHost) {
+    this.sampleGround(host);
+  }
+
   /** Sit the body on the ground where it is now (after a teleport or on getting in). */
   place(host: PhysHost) {
     this.grounded = false;
@@ -205,7 +213,7 @@ export class CarPhysics {
     d.dmgSteer = this.dmgSteer;
     d.dmgPower = this.dmgPower;
     d.surface = this.surface;
-    this.sampleGround(host);
+    if (this.autoGround || !this.grounded) this.sampleGround(host);
     // Never trapped: a body that starts the frame inside something (a parked car shoved onto it, a prop
     // that turned solid as the car slowed, a teleport) is moved out to the nearest free pose first.
     if (this.firstHit(s.x, s.z, s.h, host)) this.depenetrate(dt, host);

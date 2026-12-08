@@ -4316,6 +4316,7 @@ export class GameEngine {
   private _parkedAhead: ParkedEntry[] = [];
   private _crashV = new THREE.Vector3();
   private _crashV3 = new THREE.Color();
+  private crunchAt = 0;
   private scrapeSpark = 0;
   private scrapeScuffAt = 0;
   private crashSerial = 0;
@@ -4475,13 +4476,13 @@ export class GameEngine {
       }
     if (!front) return;
     city.addCarHole(px, pz, nx, nz, 1.7, sp.halfWid + 0.45);
-    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 0.4, this.floorY(px + nx * 0.8, pz + nz * 0.8));
+    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 1.15, this.floorY(px + nx * 0.8, pz + nz * 0.8));
     // the hit: the car loses a good part of its speed and takes a frontal knock
     const dv = v * 0.38;
     const h = this._crashHit;
     // Plate glass, its frame and whatever stood behind it mark a car more than the speed it loses suggests:
     // the nose is pushed in, the lamps go, the windscreen crazes (the engine is spared: tough 0.3).
-    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = Math.max(7.5, v * 0.62); h.vx = s.vx; h.vz = s.vz; h.tall = true; h.tough = 0.3;
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = Math.max(8.6, v * 0.66); h.vx = s.vx; h.vz = s.vz; h.tall = true; h.tough = 0.3;
     const r = this.crash.hit(pg, h, false, this._crashRes);
     car.scaleVelocity(0.62);
     ambientAudio.crash(dv, v, 70 + (r ? r.glass : 0));
@@ -4986,6 +4987,11 @@ export class GameEngine {
     drive.lights.setNight(this.timeOfDay === 'night');
     drive.update(dt, this.keys, vs, this.exitWhenStopped);
     ambientAudio.engineFrame(drive.tel);
+    // broken shop glass crunches under the tyres
+    if (drive.car && drive.car.speed > 0.8 && performance.now() - this.crunchAt > 90 + 600 / (1 + drive.car.speed) && this.street.onGlass(drive.car.s.x, drive.car.s.z)) {
+      this.crunchAt = performance.now();
+      ambientAudio.glassCrunch(drive.car.speed / 8);
+    }
     this.crashAfterDrive(dt, vs.group);
     if (!this.activeVehicle) return;
     // props the car went through this step: knocked over, and the speed they cost; then foliage drag

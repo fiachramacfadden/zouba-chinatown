@@ -939,6 +939,19 @@ class AmbientAudio {
     this.lastBrake = brake;
   }
 
+  /** Tyres (or shoes) grinding over broken glass: a few short, bright, gritty ticks. */
+  glassCrunch(amount: number) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.noise) return;
+    const t = ctx.currentTime + 0.005;
+    const n = 2 + Math.round(Math.min(1, amount) * 3);
+    for (let i = 0; i < n; i++) {
+      const at = t + i * rand(0.018, 0.05);
+      this.noiseBurst(this.carBus, at, 'bandpass', rand(3800, 7200), 2.4, 0.05 + 0.07 * Math.min(1, amount), 0.002, rand(0.03, 0.07), rand(-0.3, 0.3));
+    }
+    this.noiseBurst(this.carBus, t, 'highpass', 2200, 0.7, 0.03, 0.004, 0.12, 0);
+  }
+
   /** A wheel dropping off or climbing a kerb. */
   private thump(k: number) {
     const ctx = this.ctx!;

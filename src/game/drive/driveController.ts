@@ -267,6 +267,9 @@ export class DriveController {
     let skF = 0, skR = 0, shifted = 0, absOn = 0;
     this.acc = Math.min(this.acc + dt, DRIVE_STEP * MAX_STEPS);
     let stepped = false;
+    // the ground under the wheels is read once a frame (the tyres ease onto it), not on every physics step
+    car.autoGround = false;
+    if (this.acc >= DRIVE_STEP) car.ground(this.physHost);
     while (this.acc >= DRIVE_STEP) {
       this.acc -= DRIVE_STEP;
       this.snapPrev();
