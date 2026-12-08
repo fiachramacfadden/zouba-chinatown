@@ -93,6 +93,19 @@ export class Sculpt {
     };
     return this.add(f, [c[0], c[1], c[2], Math.hypot(R, t) + 0.01], o);
   }
+  /** shrink or enlarge everything added since (prim index i0, decal index d0) about point c by factor k */
+  scaleSince(i0, d0, c, k) {
+    const inv = (x, y, z) => [c[0] + (x - c[0]) / k, c[1] + (y - c[1]) / k, c[2] + (z - c[2]) / k];
+    for (let i = i0; i < this.prims.length; i++) { const p = this.prims[i], f = p.f, col = p.col, bump = p.bump;
+      p.f = (x, y, z) => { const q = inv(x, y, z); return f(q[0], q[1], q[2]) * k; };
+      if (typeof col === 'function') p.col = (x, y, z, n) => { const q = inv(x, y, z); return col(q[0], q[1], q[2], n); };
+      if (bump) p.bump = (x, y, z) => { const q = inv(x, y, z); return bump(q[0], q[1], q[2]) * k; };
+      p.bs = [c[0] + (p.bs[0] - c[0]) * k, c[1] + (p.bs[1] - c[1]) * k, c[2] + (p.bs[2] - c[2]) * k, p.bs[3] * k]; p.k *= k; p.bias *= k; }
+    for (let i = d0; i < this.decals.length; i++) { const d = this.decals[i], t = d.test, col = d.col;
+      d.test = (x, y, z, m) => { const q = inv(x, y, z); return t(q[0], q[1], q[2], m); };
+      if (typeof col === 'function') d.col = (x, y, z) => { const q = inv(x, y, z); return col(q[0], q[1], q[2]); };
+      if (d.bs) d.bs = [c[0] + (d.bs[0] - c[0]) * k, c[1] + (d.bs[1] - c[1]) * k, c[2] + (d.bs[2] - c[2]) * k, d.bs[3] * k]; }
+  }
   /** paint-only mark: where test(x,y,z) > 0 the colour is replaced (weight 0..1 blends) */
   decal(test, col, bs = null) { this.decals.push({ test, col, bs }); }
 

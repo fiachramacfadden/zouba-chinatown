@@ -6,8 +6,8 @@ import { Sculpt, V, hex, mix, hash, smooth } from './sdf.mjs';
 
 export const PAL = {
   flesh: hex('#f2b49a'), tan: hex('#d8935f'), brown: hex('#a9663c'), blue: hex('#4a8fdc'), green: hex('#35a866'), grey: hex('#8eaab6'), rose: hex('#ee7f8e'),
-  emerald: hex('#0a9a58'), royal: hex('#2458c2'), scarlet: hex('#d7222b'), magenta: hex('#d92f80'), yellow: hex('#f4c21f'), orange: hex('#f0821e'),
-  purple: hex('#a274c8'), teal: hex('#0ea596'), white: hex('#f3f0e6'), pink: hex('#f08fb0'), sky: hex('#63b4e8'), lime: hex('#8ccb3a'),
+  emerald: hex('#27ad72'), royal: hex('#4478d4'), scarlet: hex('#e2494e'), magenta: hex('#e0559a'), yellow: hex('#f6cf48'), orange: hex('#f29a4a'),
+  purple: hex('#b48ad6'), teal: hex('#2bb8ac'), white: hex('#f3f0e6'), pink: hex('#f08fb0'), sky: hex('#63b4e8'), lime: hex('#8ccb3a'),
   gold: hex('#eab62a'), goldDk: hex('#c48a16'), black: hex('#17120f'), hair: hex('#1b1512'), red: hex('#c9181e'), lip: hex('#c22a2c'), eye: hex('#fbfaf4'),
   slate: hex('#5e6c7c'), maroon: hex('#8a2a26'), silver: hex('#c9ced2'),
 };
@@ -79,6 +79,7 @@ export function human(o) {
   sc.limb(neck, [hc[0], hc[1] - 0.06, 0.005], 0.052, 0.048, { col: skin, k: 0.03 });
 
   // ---- head ----------------------------------------------------------------------------------
+  const headI0 = sc.prims.length, headD0 = sc.decals.length;
   const hr = [0.098, 0.115, 0.104];
   sc.ball(hc, hr, { col: skin, k: 0.02 });
   sc.ball([hc[0], hc[1] - 0.055, hc[2] + 0.035], [0.07, 0.062, 0.07], { col: skin, k: 0.035 }); // jaw / cheeks
@@ -143,6 +144,7 @@ export function human(o) {
     sc.limb([hc[0], hc[1] + 0.07, hc[2] - 0.005], [hc[0], hc[1] + 0.15, hc[2] - 0.005], 0.1, 0.092, { col: (x, y) => (y < hc[1] + 0.085 ? PAL.gold : tc) });
   }
 
+  sc.scaleSince(headI0, headD0, [hc[0], hc[1] - 0.115, hc[2]], o.headScale ?? 0.82);
   // ---- jewellery -----------------------------------------------------------------------------
   const neckRing = (y, R, r, col = PAL.gold) => sc.ring([neck[0], y, 0.012], [1, 0, 0], [0, -0.42, 0.9], R, r, { col, bump: beadBump(70, 0.0025), bias: 0.004 });
   if (o.jewels !== 0) {
@@ -169,6 +171,10 @@ export function human(o) {
     sc.ball(sh, male ? 0.062 : 0.052, { col: upCol, k: 0.03 });
     sc.limb(sh, el, male ? 0.052 : 0.044, 0.04, { col: upCol, k: 0.02 });
     sc.limb(el, wr, 0.04, 0.03, { col: sleeve >= 1 ? topCol : skin, k: 0.015 });
+    if (o.jewels !== 0) { // bangles at the wrist, an armlet above the elbow
+      const pu = perp(d2), pv = V.cross(d2, pu); for (const t of [0.012, 0.03]) sc.ring(along(wr, d2, -t), pu, pv, 0.034, 0.0075, { col: PAL.gold, bias: 0.003 });
+      if (sleeve < 1) { const qu = perp(d1), qv = V.cross(d1, qu); sc.ring(along(sh, d1, 0.13), qu, qv, 0.047, 0.009, { col: jewel, bias: 0.003, bump: beadBump(50, 0.002) }); }
+    }
     // hand: palm + finger block
     const palmN = a.palm === 'fwd' ? [0, 0, 1] : V.norm(V.cross(d2, [0, 0.3, 1]));
     sc.ball(hd, [0.034, 0.042, 0.022], { col: skin, k: 0.012, rot: basis(d2, palmN) });
@@ -330,7 +336,7 @@ export function kirtimukha(c = {}) {
   sc.box([0, 0.3, 0.015], [0.3, 0.26, 0.015], 0.01, { col: PAL.maroon });
   // horseshoe arch bands
   const cy = 0.3;
-  sc.ring([0, cy, 0.05], X, Y, 0.27, 0.05, { arc: [-0.55, Math.PI + 0.55], col: (x, y, z) => (Math.sin(Math.atan2(y - cy, x) * 22) > 0.2 ? b3 : mix(b3, PAL.red, 0.7)), bump: (x, y) => 0.008 * Math.sin(Math.atan2(y - cy, x) * 22) });
+  sc.ring([0, cy, 0.05], X, Y, 0.27, 0.05, { arc: [-0.55, Math.PI + 0.55], col: (x, y, z) => (Math.sin(Math.atan2(y - cy, x) * 22) > 0.2 ? b3 : mix(b3, PAL.white, 0.55)), bump: (x, y) => 0.008 * Math.sin(Math.atan2(y - cy, x) * 22) });
   sc.ring([0, cy, 0.075], X, Y, 0.19, 0.045, { arc: [-0.6, Math.PI + 0.6], col: b1, k: 0.01, bump: (x, y) => 0.004 * Math.sin(Math.atan2(y - cy, x) * 30) });
   sc.ring([0, cy, 0.09], X, Y, 0.115, 0.04, { arc: [-0.7, Math.PI + 0.7], col: b2, k: 0.01 });
   // lotus-bud pendant in the opening
@@ -348,6 +354,7 @@ export function kirtimukha(c = {}) {
   sc.limb([-0.2, 0.02, 0.055], [0.2, 0.02, 0.055], 0.04, 0.04, { col: b2, bump: (x) => 0.006 * Math.sin(x * 90) });
   // face: brow, bulging eyes, snout, open jaw with fangs, horns and a flame crest
   const fc = [0, 0.64, 0.1];
+  const faceI0 = sc.prims.length, faceD0 = sc.decals.length;
   sc.ball(fc, [0.13, 0.11, 0.1], { col: face });
   sc.ball([0, fc[1] + 0.055, 0.15], [0.12, 0.04, 0.05], { col: mix(face, PAL.black, 0.2), k: 0.02 });
   sc.ball([0, fc[1] - 0.03, 0.18], [0.055, 0.05, 0.05], { col: face, k: 0.02 });
@@ -358,7 +365,15 @@ export function kirtimukha(c = {}) {
     sc.limb([s * 0.1, fc[1] + 0.07, 0.1], [s * 0.2, fc[1] + 0.17, 0.08], 0.03, 0.008, { col: b1 });
     sc.ball([s * 0.15, fc[1] - 0.02, 0.1], [0.045, 0.06, 0.03], { col: b3, k: 0.01 });
   }
-  for (let i = -1; i <= 1; i++) sc.limb([i * 0.05, fc[1] + 0.09, 0.1], [i * 0.075, fc[1] + 0.2 - Math.abs(i) * 0.03, 0.08], 0.03, 0.008, { col: i === 0 ? b3 : PAL.red });
+  sc.scaleSince(faceI0, faceD0, [0, 0.56, 0.08], 0.6);
+  // ogee point and leaf finial over the face; outer scroll leaves stepping down to the volutes
+  sc.limb([0, 0.7, 0.07], [0, 0.82, 0.06], 0.035, 0.008, { col: b3 });
+  for (const s of [-1, 1]) {
+    sc.limb([s * 0.24, 0.5, 0.05], [s * 0.07, 0.66, 0.06], 0.045, 0.03, { col: b1, k: 0.02 });
+    sc.ring([s * 0.5, 0.2, 0.045], [s, 0, 0], [0, 1, 0], 0.085, 0.04, { arc: [-2.4, 1.6], r1: 0.016, col: b2, bump: (x, y) => 0.004 * Math.sin((x + y) * 120) });
+    sc.ball([s * 0.5, 0.2, 0.06], 0.04, { col: b3 });
+    sc.limb([s * 0.45, 0.33, 0.045], [s * 0.3, 0.47, 0.05], 0.04, 0.03, { col: vol, k: 0.02 });
+  }
   return sc;
 }
 

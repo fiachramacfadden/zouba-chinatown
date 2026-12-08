@@ -14,7 +14,8 @@ import { releaseAfterUpload } from './gpuMemory';
  * Everything here is modelled: niches, arches and lattices are real openings with depth.
  */
 const OLIVE = '#84875f', OLIVE_DK = '#6b6e4e', WHITE = '#f1eee4', DOME = '#9a9c72', VOID = '#14160f';
-export const JAMAE_GATE = { w: 8.3, d: 4.0, h: 5.6 };
+// 6.3 m wide (OSM frontage 5.95 m; the next-door shophouse's ground storey then measures 3.9 m), 4.88 m to the top of the canopy
+export const JAMAE_GATE = { w: 6.3, d: 3.4, h: 4.88 };
 
 /** wall plate (in the xy plane, facing +z, thickness t) with pointed-arch openings cut through it */
 function pierced(w: number, h: number, t: number, holes: { x: number; y: number; w: number; h: number; kind?: 'point' | 'round' | 'diamond' }[]) {
@@ -38,153 +39,165 @@ export function buildJamaeGateway(): THREE.Group {
   grp.name = 'masjidJamaeGateway';
   const tm = templeMaterials();
   const glaze = (tm.painted as THREE.MeshStandardMaterial).clone(); glaze.roughness = 0.25;
-  const M = { ...tm, glaze, plaster: weatheredPlaster(tm.render as THREE.MeshStandardMaterial, 1) };
+  const M = { ...tm, glaze, plaster: weatheredPlaster(tm.render as THREE.MeshStandardMaterial, 0.8) };
   const both = new Kit(), hi = new Kit(), lo = new Kit();
   const { w: GW, d: GD, h: GH } = JAMAE_GATE;
   const grime = (y0: number, h: number): AddOpts['ao'] => (p) => 0.8 + 0.2 * Math.min(1, Math.max(0, (p.y - y0) / h));
-  const PW = 1.95, CAN = 4.55; // pier width, underside of the canopy
-  const zf = GD / 2 - 0.45; // the central panel sits back between the piers
+  // measured off the 2026-03-26 view from across the road (docs/realism/LANDMARK_REFS.md)
+  const PW = 1.55, CAP = 3.9; // pier width; top of the pier shaft, where its capital starts
+  const BANDS = [0.1, 1.05, 1.97, 2.89, 3.79];
+  const AW = 2.89, SPRING = 2.46, CROWN = 3.47; // archway
+  const cw = GW - 2 * PW, zp = GD / 2, zf = GD / 2 - 0.28; // pier front; the white panel sits back between the piers
+  const archPath = (p: THREE.Path | THREE.Shape, w: number, y0: number, sp: number, cr: number, close = true) => {
+    p.moveTo(-w / 2, y0); p.lineTo(w / 2, y0); p.lineTo(w / 2, sp);
+    p.bezierCurveTo(w / 2, sp + (cr - sp) * 0.72, w * 0.2, cr - (cr - sp) * 0.06, 0, cr);
+    p.bezierCurveTo(-w * 0.2, cr - (cr - sp) * 0.06, -w / 2, sp + (cr - sp) * 0.72, -w / 2, sp);
+    if (close) p.closePath();
+  };
+  const archPlate = (w: number, h: number, t: number) => {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.closePath();
+    const hole = new THREE.Path(); archPath(hole, AW, 0, SPRING, CROWN); s.holes.push(hole);
+    return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -t);
+  };
 
   // ---- gate block ---------------------------------------------------------------------------------
-  // central white panel with the round arch (3.7 m wide, 4.3 m to the crown), moulded archivolt
-  const AW = 3.7, AH = 4.3, cw = GW - 2 * PW;
   for (const sz of [1, -1]) {
-    const g = pierced(cw + 0.3, CAN, 0.4, [{ x: 0, y: 0, w: AW, h: AH, kind: 'round' }]);
+    const g = archPlate(cw + 0.2, CAP + 0.4, 0.34);
     if (sz < 0) g.rotateY(Math.PI);
-    g.translate(0, 0, sz * zf);
-    both.add('plaster', g, { tint: WHITE, ao: grime(0, 3) });
-    const arch = new THREE.TorusGeometry(AW / 2 + 0.1, 0.085, 6, 24, Math.PI).translate(0, AH - AW / 2, sz * (zf + 0.02));
-    both.add('plaster', arch, { tint: WHITE });
-    for (const sx of [-1, 1]) both.box('plaster', 0.17, AH - AW / 2, 0.14, sx * (AW / 2 + 0.1), 0, sz * (zf + 0.02), { tint: WHITE, ao: grime(0, 2) });
-    hi.box('plaster', 0.26, 0.5, 0.2, 0, AH - 0.1, sz * (zf + 0.06), { tint: WHITE }); // keystone
+    both.add('plaster', g.translate(0, 0, sz * zf), { tint: WHITE, ao: grime(0, 3) });
+    // raised archivolt: a second, thinner plate whose face stands 3 cm proud round the opening
+    const rim = new THREE.Shape(); archPath(rim, AW + 0.3, 0, SPRING + 0.02, CROWN + 0.16);
+    const rh = new THREE.Path(); archPath(rh, AW, 0, SPRING, CROWN); rim.holes.push(rh);
+    const rg = new THREE.ExtrudeGeometry(rim, { depth: 0.03, bevelEnabled: false, curveSegments: 14 });
+    if (sz < 0) rg.rotateY(Math.PI);
+    hi.add('plaster', rg.translate(0, 0, sz * zf), { tint: WHITE });
   }
-  // imposts at the arch springing, as moulded blocks
-  for (const sz of [1, -1]) {
-    for (const sx of [-1, 1]) { both.box('plaster', 0.5, 0.16, 0.24, sx * (AW / 2 + 0.1), AH - AW / 2 - 0.08, sz * (zf + 0.05), { tint: WHITE }); both.box('plaster', 0.42, 0.07, 0.2, sx * (AW / 2 + 0.1), AH - AW / 2 - 0.16, sz * (zf + 0.04), { tint: WHITE }); }
+  // passage: side walls, flat plastered soffit with two beams, clay-tile floor running out to the pavement
+  for (const sx of [-1, 1]) both.box('plaster', 0.2, CAP + 0.3, 2 * zf - 0.6, sx * (AW / 2 + 0.1), 0, 0, { tint: WHITE, ao: grime(0, 2.5) });
+  both.box('plaster', AW + 0.4, 0.2, 2 * zf - 0.6, 0, CROWN + 0.25, 0, { tint: '#e2dfd2', ao: 0.8 });
+  for (const bz of [-0.6, 0.6]) hi.box('plaster', AW, 0.16, 0.22, 0, CROWN + 0.1, bz, { tint: '#d8d4c4' });
+  both.box('terracotta', AW + 0.3, 0.05, GD + 0.5, 0, 0, 0.1, { tint: '#8c4a38' });
+  // fretwork screen in the head of the arch: dark timber, the shahada across the top, the name round the lower edge
+  {
+    const sh = new THREE.Shape(); archPath(sh, AW - 0.04, 2.0, SPRING, CROWN - 0.03, false);
+    // lower edge: a second arch springing lower and rising to 2.77 m
+    sh.lineTo(-AW / 2 + 0.02, 2.0);
+    const g = new THREE.ShapeGeometry(sh, 14);
+    const cut = new THREE.Shape(); archPath(cut, AW - 0.04, 1.9, 2.0, 2.77);
+    const uvp = g.attributes.position as THREE.BufferAttribute, uv = new Float32Array(uvp.count * 2);
+    for (let i = 0; i < uvp.count; i++) { uv[i * 2] = (uvp.getX(i) + AW / 2) / AW; uv[i * 2 + 1] = (uvp.getY(i) - 2.0) / (CROWN - 2.0); }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const scr = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: screenTexture(AW, CROWN - 2.0, (x, y) => { // inside the lower arch = open
+      const t = Math.abs(x) / (AW / 2 - 0.02); const yy = 2.0 + (2.77 - 2.0) * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.12 * t); return y < yy; }), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }));
+    scr.position.z = zf - 0.2; grp.add(scr);
+    void cut;
   }
-  // passage: side walls, barrel soffit with ribs, tiled floor
-  for (const sx of [-1, 1]) both.box('plaster', 0.3, AH - AW / 2, 2 * zf - 0.8, sx * (AW / 2 + 0.15), 0, 0, { tint: WHITE, ao: grime(0, 2.5) });
-  const sof = new THREE.CylinderGeometry(AW / 2, AW / 2, 2 * zf - 0.8, 20, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, AH - AW / 2, 0);
-  { const ix = sof.index!.array as Uint16Array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } sof.computeVertexNormals(); }
-  both.add('plaster', sof, { tint: '#e2dfd2', ao: 0.8 });
-  for (let i = -2; i <= 2; i++) hi.add('plaster', new THREE.TorusGeometry(AW / 2 - 0.03, 0.05, 5, 20, Math.PI).translate(0, AH - AW / 2, i * 0.55), { tint: OLIVE });
-  both.box('terracotta', AW + 0.6, 0.06, GD, 0, 0, 0, { tint: '#8c4a38' });
-  // piers: chamfered (half-octagon) bastions with five white bands
+  // piers: half-octagon bastions, slightly battered, with five white roll bands
+  const r0 = PW / 2 / Math.cos(Math.PI / 8);
+  const oct = (rt: number, rb: number, h: number) => new THREE.CylinderGeometry(rt, rb, h, 8, 1, false, Math.PI / 8).scale(1, 1, 0.5);
   for (const sx of [-1, 1]) {
     const px = sx * (GW / 2 - PW / 2);
-    both.box('plaster', PW, CAN, GD - 0.9, px, 0, 0, { tint: OLIVE, ao: grime(0, 3) });
+    both.box('plaster', PW, CAP + 0.98, GD - 0.8, px, 0, 0, { tint: OLIVE, ao: grime(0, 3) });
     for (const sz of [1, -1]) {
-      const oct = new THREE.CylinderGeometry(PW / 2 / Math.cos(Math.PI / 8), PW / 2 / Math.cos(Math.PI / 8), CAN, 8, 1, false, Math.PI / 8).scale(1, 1, 0.62).translate(px, CAN / 2, sz * (GD / 2 - 0.62));
-      both.add('plaster', oct, { tint: OLIVE, ao: grime(0, 3) });
-      for (const by of [0.1, 1.2, 2.3, 3.4, 4.36]) {
-        const r0 = PW / 2 / Math.cos(Math.PI / 8);
-        for (const [dr, hh, dy] of [[0.035, 0.05, 0], [0.07, 0.07, 0.05], [0.035, 0.05, 0.12]] as [number, number, number][])
-          both.add('plaster', new THREE.CylinderGeometry(r0 + dr, r0 + dr, hh, 8, 1, false, Math.PI / 8).scale(1, 1, 0.62).translate(px, by + dy + hh / 2, sz * (GD / 2 - 0.62)), { tint: WHITE });
-      }
+      const pz = sz * (zp - 0.42);
+      both.add('plaster', oct(r0, r0 * 1.025, CAP).translate(px, CAP / 2, pz), { tint: OLIVE, ao: grime(0, 3) });
+      for (const by of BANDS) for (const [dr, hh, dy] of [[0.02, 0.03, 0], [0.045, 0.05, 0.03], [0.02, 0.03, 0.08]] as [number, number, number][])
+        both.add('plaster', oct(r0 * 1.012 + dr, r0 * 1.012 + dr, hh).translate(px, by + dy + hh / 2, pz), { tint: WHITE });
+      // capital: a cove swelling to a heavy roll under a thin white slab
+      const prof: [number, number][] = [[0, 0], [0.02, 0.14], [0.08, 0.4], [0.16, 0.56], [0.2, 0.68], [0.2, 0.82], [0.14, 0.92], [0.05, 0.97]];
+      both.add('plaster', new THREE.LatheGeometry(prof.map(([e, yy]) => new THREE.Vector2(r0 + e, yy)), 8, Math.PI / 8).scale(1, 1, 0.5).translate(px, CAP, pz), { tint: OLIVE, ao: (p) => 0.74 + 0.26 * Math.min(1, (p.y - CAP) / 0.9) });
+      hi.add('plaster', oct(r0 + 0.1, r0 + 0.1, 0.06).translate(px, CAP + 0.97 + 0.035, pz), { tint: '#d9d6c6' });
     }
-    // weathered render breaks: a raised dado rail and a skirting roll round each bastion
-    for (const sz of [1, -1]) {
-      const r0 = PW / 2 / Math.cos(Math.PI / 8);
-      for (const [by, dr, hh] of [[0.22, 0.05, 0.3], [0.52, 0.025, 0.05], [1.0, 0.018, 0.035]] as [number, number, number][])
-        both.add('plaster', new THREE.CylinderGeometry(r0 + dr, r0 + dr, hh, 8, 1, false, Math.PI / 8).scale(1, 1, 0.62).translate(px, by + hh / 2, sz * (GD / 2 - 0.62)), { tint: by < 0.3 ? OLIVE_DK : OLIVE });
-    }
-    // plinth
-    both.box('plaster', PW + 0.12, 0.1, GD + 0.1, px, 0, 0, { tint: WHITE });
+    both.box('plaster', PW + 0.06, 0.07, GD + 0.04, px, 0, 0, { tint: WHITE });
   }
-  // canopy: a heavy rounded cornice across the front, swelling round each pier
-  {
-    const prof: [number, number][] = [[0, 0], [0.18, 0.06], [0.34, 0.2], [0.42, 0.42], [0.42, 0.62], [0.3, 0.8], [0.08, 0.92], [0, 1.05]];
-    for (const sz of [1, -1]) {
-      for (let i = 0; i < prof.length - 1; i++) {
-        const [e0, y0] = prof[i], [e1, y1] = prof[i + 1];
-        const zc = GD / 2 - 0.5;
-        const pos = [-GW / 2, CAN + y0, sz * (zc + e0), GW / 2, CAN + y0, sz * (zc + e0), GW / 2, CAN + y1, sz * (zc + e1), -GW / 2, CAN + y1, sz * (zc + e1)];
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(sz > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
-        both.add('plaster', g, { tint: OLIVE, ao: 0.78 + 0.22 * (i / prof.length) });
-      }
-      for (const sx of [-1, 1]) {
-        const px = sx * (GW / 2 - PW / 2), r0 = PW / 2 / Math.cos(Math.PI / 8);
-        const cap = new THREE.LatheGeometry(prof.map(([e, yy]) => new THREE.Vector2(r0 + e, yy)), 8, Math.PI / 8).scale(1, 1, 0.62).translate(px, CAN, sz * (GD / 2 - 0.62));
-        both.add('plaster', cap, { tint: OLIVE, ao: (p) => 0.78 + 0.22 * Math.min(1, (p.y - CAN) / 1) });
-      }
-    }
-    both.box('plaster', GW + 0.1, 1.05, GD - 1.0, 0, CAN, 0, { tint: OLIVE, ao: 0.9 });
-    both.box('plaster', GW - 0.4, 0.06, GD - 0.4, 0, GH, 0, { tint: '#8a8f78' });
+  // canopy between the piers: a plastered pent roof with standing seams over a shadowed fascia
+  for (const sz of [1, -1]) {
+    const zw = sz * (zf + 0.02), ze = sz * (zf + 0.7);
+    const quad = (pts: number[], tint: string, a: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(sz > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); g.computeVertexNormals(); both.add('plaster', g, { tint, ao: a }); };
+    const x0 = -cw / 2 - 0.1, x1 = cw / 2 + 0.1;
+    quad([x0, CAP + 0.4, ze, x1, CAP + 0.4, ze, x1, GH, zw, x0, GH, zw], OLIVE, 1); // slope
+    quad([x0, CAP + 0.12, ze - sz * 0.08, x1, CAP + 0.12, ze - sz * 0.08, x1, CAP + 0.4, ze, x0, CAP + 0.4, ze], OLIVE, 0.8); // fascia
+    quad([x0, CAP + 0.05, zw, x1, CAP + 0.05, zw, x1, CAP + 0.12, ze - sz * 0.08, x0, CAP + 0.12, ze - sz * 0.08], OLIVE_DK, 0.6); // soffit
+    for (let i = 1; i < 5; i++) { const x = x0 + (i * (x1 - x0)) / 5; const rib = new THREE.BoxGeometry(0.035, 0.03, 0.92).rotateX(sz * Math.atan2(GH - CAP - 0.4, 0.68)).translate(x, (GH + CAP + 0.4) / 2 + 0.01, (zw + ze) / 2); hi.add('plaster', rib, { tint: OLIVE_DK }); }
   }
-  // floodlights on the canopy and bracket lamps on the piers
-  for (const fx of [-GW / 2 + 0.7, GW / 2 - 0.7]) { hi.box('void', 0.3, 0.2, 0.12, fx, GH + 0.08, GD / 2 - 0.2, { tint: '#d8d8d2' }); hi.box('void', 0.1, 0.22, 0.1, fx * 0.97, CAN - 0.5, GD / 2 + 0.05, { tint: '#cfcfc8' }); }
+  both.box('plaster', GW - 0.1, GH - CAP - 0.3, GD - 0.9, 0, CAP + 0.3, 0, { tint: OLIVE, ao: 0.9 });
+  both.box('plaster', GW - 0.3, 0.05, GD - 0.5, 0, GH, 0, { tint: '#8a8f78' });
+  // bracket lamps on the pier capitals, floodlights on the roof
+  for (const sx of [-1, 1]) { hi.box('void', 0.09, 0.2, 0.09, sx * (GW / 2 - PW / 2), CAP - 0.02, zp + 0.14, { tint: '#d8d8d2' }); hi.box('lamp', 0.07, 0.07, 0.07, sx * (GW / 2 - PW / 2), CAP - 0.1, zp + 0.14, {}); hi.box('void', 0.26, 0.16, 0.1, sx * (GW / 2 - PW / 2), GH + 0.12, zp - 0.3, { tint: '#cfcfc8' }); }
 
-  // ---- minarets -----------------------------------------------------------------------------------
-  const TH = 1.3, TIERS = 7;
+  // ---- minarets: square, tapering, seven storeys of paired niches, a latticed lantern, a ribbed dome ----
+  const FLOORS = [4.9, 5.71, 6.55, 7.4, 8.27, 9.11, 9.92, 10.73, 11.01, 11.43];
+  const WIDTH = (y: number) => 1.34 - ((y - 4.9) / (11.43 - 4.9)) * 0.36;
   for (const sx of [-1, 1]) {
-    const mx = sx * (GW / 2 - PW / 2 + 0.02), mz = GD / 2 - 1.2;
-    let y = GH - 0.4, s = 1.78;
-    for (let k = 0; k <= TIERS; k++) {
-      const lantern = k === TIERS, h = lantern ? 0.95 : TH;
-      const t = 0.2; // wall thickness: the niches are that deep
+    const mx = sx * 2.27, mz = zp - 0.3 - 0.67;
+    for (let k = 0; k < FLOORS.length - 1; k++) {
+      const y = FLOORS[k], h = FLOORS[k + 1] - y, s = WIDTH(y + h / 2);
+      const blank = k === 7, lantern = k === 8;
+      const t = 0.14;
       for (const yaw of YAW) {
-        const holes = lantern
-          ? (() => { const a: { x: number; y: number; w: number; h: number; kind: 'diamond' }[] = []; const n = 5, m = 3, cw2 = (s * 0.56) / n, chh = (h * 0.5) / m; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) a.push({ x: (i - (n - 1) / 2) * cw2, y: h * 0.48 + (j - (m - 1) / 2) * chh, w: cw2 * 0.8, h: chh * 0.8, kind: 'diamond' }); return a; })()
-          : [-1, 1].map((q) => ({ x: q * s * 0.17, y: h * 0.3, w: s * 0.125, h: h * 0.3, kind: 'point' as const }));
-        const g = pierced(s, h, t, holes).translate(0, 0, s / 2).rotateY(yaw).translate(mx, y, mz);
-        both.add('plaster', g, { tint: OLIVE, ao: (p) => 0.88 + 0.12 * Math.min(1, (p.y - y) / h) });
+        const holes = blank ? [] : lantern
+          ? (() => { const a: { x: number; y: number; w: number; h: number; kind: 'diamond' }[] = []; const n = 5, m = 3, cw2 = (s * 0.62) / n, chh = (h * 0.62) / m; for (let i = 0; i < n * 2 - 1; i++) for (let j = 0; j < m * 2 - 1; j++) { if ((i + j) % 2) continue; a.push({ x: (i - (n - 1)) * cw2 / 2, y: h * 0.47 + (j - (m - 1)) * chh / 2, w: cw2 * 0.78, h: chh * 0.78, kind: 'diamond' }); } return a; })()
+          : [-1, 1].map((q) => ({ x: q * s * 0.155, y: h * 0.42, w: 0.12, h: 0.17, kind: 'round' as const }));
+        const g = pierced(s, h - 0.14, t, holes).translate(0, 0, s / 2).rotateY(yaw).translate(mx, y, mz);
+        both.add('plaster', g, { tint: OLIVE, ao: (p) => 0.86 + 0.14 * Math.min(1, (p.y - y) / h) });
+        if (!blank && !lantern) for (const q of [-1, 1]) {
+          // the square sunk panel round each niche, drawn by its raised border
+          const fx = q * s * 0.155, fw = 0.24, fh = 0.3, fy = y + h * 0.42 - 0.055;
+          for (const [bx, by, bw, bh] of [[fx, fy, fw, 0.022], [fx, fy + fh, fw, 0.022], [fx - fw / 2, fy, 0.022, fh + 0.022], [fx + fw / 2, fy, 0.022, fh + 0.022]] as [number, number, number, number][])
+            hi.add('plaster', new THREE.BoxGeometry(bw, bh, 0.02).translate(bx, by + bh / 2, s / 2 + 0.008).rotateY(yaw).translate(mx, 0, mz), { tint: OLIVE });
+        }
       }
-      both.box('void', s - 2 * t + 0.02, h, s - 2 * t + 0.02, mx, y, mz, { tint: VOID });
+      both.box('void', s - 2 * t + 0.02, h - 0.14, s - 2 * t + 0.02, mx, y, mz, { tint: lantern ? '#3a3c30' : '#34372a' });
       lo.box('plaster', s, h, s, mx, y, mz, { tint: OLIVE });
-      // white cornice: three stepped fillets
-      const cy = y + h;
-      for (const [e, hh, dy] of [[0.05, 0.06, -0.06], [0.11, 0.07, 0], [0.17, 0.06, 0.07]] as [number, number, number][]) both.box('plaster', s + 2 * e, hh, s + 2 * e, mx, cy + dy, mz, { tint: WHITE });
-      y = cy + 0.13; s -= 0.06;
+      // white cornice: three fillets flaring outward
+      for (const [e, hh, dy] of [[0.025, 0.035, 0.015], [0.06, 0.04, 0.05], [0.1, 0.05, 0.09]] as [number, number, number][]) both.box('plaster', s + 2 * e, hh, s + 2 * e, mx, y + h - 0.14 + dy, mz, { tint: WHITE });
     }
-    // ribbed dome on a short drum, finial of stacked balls and a spike
-    both.box('plaster', s + 0.04, 0.12, s + 0.04, mx, y, mz, { tint: DOME });
-    const R = s * 0.52;
-    const dome = new THREE.LatheGeometry([[R * 0.96, 0], [R * 1.04, R * 0.22], [R * 1.0, R * 0.5], [R * 0.84, R * 0.82], [R * 0.56, R * 1.1], [R * 0.24, R * 1.3], [0.05, R * 1.38]].map(([r, hh]) => new THREE.Vector2(r, hh)), 32);
+    const yd = FLOORS[FLOORS.length - 1], R = 0.45;
+    const dome = new THREE.LatheGeometry([[R * 0.98, 0], [R * 1.04, R * 0.2], [R * 1.0, R * 0.48], [R * 0.84, R * 0.78], [R * 0.56, R * 1.02], [R * 0.24, R * 1.16], [0.05, R * 1.22]].map(([r, hh]) => new THREE.Vector2(r, hh)), 32);
     const dp = dome.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < dp.count; i++) { const a = Math.atan2(dp.getZ(i), dp.getX(i)); const k = 1 + 0.035 * Math.abs(Math.cos(a * 8)); dp.setX(i, dp.getX(i) * k); dp.setZ(i, dp.getZ(i) * k); }
     dome.computeVertexNormals();
-    both.add('plaster', dome.translate(mx, y + 0.12, mz), { tint: DOME, ao: (p, n) => 0.8 + 0.2 * Math.max(0, n.y) });
-    const fy = y + 0.12 + R * 1.36;
-    both.add('plaster', new THREE.LatheGeometry([[0.09, 0], [0.11, 0.05], [0.05, 0.1], [0.1, 0.17], [0.04, 0.24], [0.07, 0.3], [0.015, 0.36], [0.012, 0.75], [0, 0.78]].map(([r, hh]) => new THREE.Vector2(r, hh)), 10).translate(mx, fy, mz), { tint: OLIVE_DK });
+    both.add('plaster', dome.translate(mx, yd, mz), { tint: DOME, ao: (p, n) => 0.8 + 0.2 * Math.max(0, n.y) });
+    both.add('plaster', new THREE.LatheGeometry([[0.07, 0], [0.09, 0.04], [0.04, 0.08], [0.08, 0.14], [0.03, 0.2], [0.055, 0.25], [0.012, 0.3], [0.01, 0.44], [0, 0.46]].map(([r, hh]) => new THREE.Vector2(r, hh)), 10).translate(mx, yd + R * 1.2, mz), { tint: OLIVE_DK });
   }
 
   // ---- miniature palace facade on the roof between the minarets ------------------------------------
   {
-    const PWD = GW - 2 * PW - 0.1, z0 = GD / 2 - 0.95, y0 = GH + 0.06;
-    // lower storey: a row of little pointed arches with a taller central doorway
-    const lower: { x: number; y: number; w: number; h: number; kind?: 'point' }[] = [{ x: 0, y: 0.08, w: 0.44, h: 0.74 }];
-    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) lower.push({ x: sx * (0.52 + i * 0.28), y: 0.12, w: 0.15, h: 0.4 });
-    for (const sz of [1, -1]) { const g = pierced(PWD, 1.0, 0.14, lower); if (sz < 0) g.rotateY(Math.PI); both.add('plaster', g.translate(0, y0, sz > 0 ? z0 : z0 - 0.5), { tint: WHITE, ao: 0.95 }); }
-    both.box('plaster', PWD + 0.1, 0.07, 0.76, 0, y0 + 1.0, z0 - 0.32, { tint: WHITE });
-    both.box('plaster', PWD + 0.06, 0.05, 0.2, 0, y0 + 0.62, z0 + 0.02, { tint: WHITE });
-    // upper storey: central block with three windows between engaged round turrets under onion domes
-    const up: { x: number; y: number; w: number; h: number }[] = [{ x: -0.3, y: 0.28, w: 0.11, h: 0.24 }, { x: 0, y: 0.28, w: 0.11, h: 0.24 }, { x: 0.3, y: 0.28, w: 0.11, h: 0.24 }];
-    both.add('plaster', pierced(1.15, 0.86, 0.12, up).translate(0, y0 + 1.07, z0 - 0.06), { tint: WHITE });
-    both.box('void', 1.0, 0.8, 0.04, 0, y0 + 1.07, z0 - 0.28, { tint: '#2a2c24' });
-    both.box('plaster', 1.25, 0.07, 0.3, 0, y0 + 1.93, z0 - 0.12, { tint: WHITE });
+    const PWD = 3.2, z0 = zp - 0.55, y0 = GH + 0.02;
+    const lower: { x: number; y: number; w: number; h: number; kind?: 'point' }[] = [{ x: 0, y: 0.06, w: 0.34, h: 0.56 }];
+    for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) lower.push({ x: sx * (0.42 + i * 0.25), y: 0.1, w: 0.12, h: 0.32 });
+    for (const sz of [1, -1]) { const g = pierced(PWD, 0.8, 0.12, lower); if (sz < 0) g.rotateY(Math.PI); both.add('plaster', g.translate(0, y0, sz > 0 ? z0 : z0 - 0.45), { tint: WHITE, ao: 0.95 }); }
+    both.box('plaster', PWD + 0.08, 0.06, 0.66, 0, y0 + 0.8, z0 - 0.28, { tint: WHITE });
+    both.box('plaster', PWD + 0.05, 0.04, 0.17, 0, y0 + 0.5, z0 + 0.02, { tint: WHITE });
+    both.box('void', PWD - 0.2, 0.7, 0.04, 0, y0 + 0.04, z0 - 0.3, { tint: '#3a3c34' });
+    const up: { x: number; y: number; w: number; h: number }[] = [{ x: -0.24, y: 0.22, w: 0.1, h: 0.12 }, { x: 0, y: 0.22, w: 0.1, h: 0.12 }, { x: 0.24, y: 0.22, w: 0.1, h: 0.12 }];
+    both.add('plaster', pierced(0.95, 0.66, 0.1, up).translate(0, y0 + 0.86, z0 - 0.05), { tint: WHITE });
+    both.box('void', 0.85, 0.6, 0.04, 0, y0 + 0.86, z0 - 0.24, { tint: '#2a2c24' });
+    both.box('plaster', 1.05, 0.06, 0.26, 0, y0 + 1.52, z0 - 0.1, { tint: WHITE });
     for (const sx of [-1, 1]) {
-      const tx = sx * 0.68;
-      both.add('plaster', new THREE.CylinderGeometry(0.15, 0.16, 1.95, 12).translate(tx, y0 + 0.975, z0 - 0.02), { tint: WHITE, ao: 0.95 });
-      for (const ry of [0.62, 1.0, 1.9]) both.add('plaster', new THREE.CylinderGeometry(0.19, 0.19, 0.06, 12).translate(tx, y0 + ry, z0 - 0.02), { tint: WHITE });
-      both.add('plaster', new THREE.LatheGeometry([[0.14, 0], [0.2, 0.08], [0.2, 0.2], [0.12, 0.33], [0.03, 0.4], [0.02, 0.48], [0, 0.5]].map(([r, hh]) => new THREE.Vector2(r, hh)), 12).translate(tx, y0 + 1.96, z0 - 0.02), { tint: WHITE, ao: (p, n) => 0.85 + 0.15 * Math.max(0, n.y) });
-      // pierced lattice screens out to the minarets
-      const sw = PWD / 2 - 0.9, n = 6, m = 3, holes: { x: number; y: number; w: number; h: number; kind: 'diamond' }[] = [];
-      for (let i = 0; i < n * 2 - 1; i++) for (let j = 0; j < m * 2 - 1; j++) { if ((i + j) % 2) continue; holes.push({ x: -sw / 2 + ((i + 1) * sw) / (n * 2), y: ((j + 1) * 0.78) / (m * 2), w: (sw / n) * 0.74, h: (0.78 / m) * 0.74, kind: 'diamond' }); }
-      both.add('plaster', pierced(sw, 0.78, 0.07, holes).translate(sx * (0.86 + sw / 2), y0 + 1.07, z0 - 0.04), { tint: WHITE });
-      both.box('plaster', sw + 0.04, 0.06, 0.12, sx * (0.86 + sw / 2), y0 + 1.85, z0 - 0.075, { tint: WHITE });
+      const tx = sx * 0.56;
+      both.add('plaster', new THREE.CylinderGeometry(0.125, 0.135, 1.54, 12).translate(tx, y0 + 0.77, z0 - 0.02), { tint: WHITE, ao: 0.95 });
+      for (const ry of [0.5, 0.8, 1.5]) both.add('plaster', new THREE.CylinderGeometry(0.16, 0.16, 0.05, 12).translate(tx, y0 + ry, z0 - 0.02), { tint: WHITE });
+      both.add('plaster', new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.62).translate(tx, y0 + 1.6, z0 - 0.02), { tint: WHITE, ao: (p, n) => 0.85 + 0.15 * Math.max(0, n.y) });
+      const sw = PWD / 2 - 0.72, n = 5, m = 3, holes: { x: number; y: number; w: number; h: number; kind: 'diamond' }[] = [];
+      for (let i = 0; i < n * 2 - 1; i++) for (let j = 0; j < m * 2 - 1; j++) { if ((i + j) % 2) continue; holes.push({ x: -sw / 2 + ((i + 1) * sw) / (n * 2), y: ((j + 1) * 0.62) / (m * 2), w: (sw / n) * 0.74, h: (0.62 / m) * 0.74, kind: 'diamond' }); }
+      both.add('plaster', pierced(sw, 0.62, 0.06, holes).translate(sx * (0.7 + sw / 2), y0 + 0.86, z0 - 0.04), { tint: WHITE });
+      both.box('plaster', sw + 0.04, 0.05, 0.1, sx * (0.7 + sw / 2), y0 + 1.48, z0 - 0.07, { tint: WHITE });
     }
-    lo.box('plaster', PWD, 1.9, 0.3, 0, y0, z0 - 0.15, { tint: WHITE });
+    lo.box('plaster', PWD, 1.5, 0.3, 0, y0, z0 - 0.15, { tint: WHITE });
   }
 
-  // ---- the wall panel beside the gate: green glazed vent tile and the monument plaque ---------------
+  // ---- the wall panel left of the gate: green glazed vent tile and the brass monument plaque ---------------
   {
-    const x0 = -GW / 2 - 1.55;
-    both.add('plaster', pierced(3.0, 4.6, 0.3, [{ x: 0.2, y: 3.62, w: 0.42, h: 0.42, kind: 'diamond' }]).translate(x0, 0, GD / 2 - 1.3), { tint: OLIVE, ao: grime(0, 3) });
-    both.box('plaster', 3.0, 0.12, 0.4, x0, 4.6, GD / 2 - 1.5, { tint: OLIVE });
-    for (let i = -2; i <= 2; i++) for (const rot of [Math.PI / 4, -Math.PI / 4]) hi.add('glaze', new THREE.BoxGeometry(0.6, 0.035, 0.04).translate(0, i * 0.1, 0).rotateZ(rot).translate(x0 + 0.2, 3.62, GD / 2 - 1.42), { tint: '#1f7a5c' });
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.5), new THREE.MeshStandardMaterial({ map: plaqueTexture(), roughness: 0.4, metalness: 0.6 }));
-    plaque.position.set(x0 - 0.2, 1.9, GD / 2 - 1.285); grp.add(plaque);
-    hi.box('gold', 0.66, 1.54, 0.02, x0 - 0.2, 1.13, GD / 2 - 1.3, { tint: '#b48a2e' });
+    const ww = 1.6, x0 = -GW / 2 - ww / 2, wz = zp - 0.35;
+    both.add('plaster', pierced(ww, 4.8, 0.3, [{ x: 0.25, y: 4.05, w: 0.3, h: 0.3, kind: 'diamond' }]).translate(x0, 0, wz), { tint: OLIVE, ao: grime(0, 3) });
+    both.box('plaster', ww, 0.1, 0.36, x0, 4.8, wz - 0.15, { tint: OLIVE });
+    both.box('void', 0.4, 0.4, 0.04, x0 + 0.25, 3.85, wz - 0.3, { tint: '#22301f' });
+    for (let i = -2; i <= 2; i++) for (const rot of [Math.PI / 4, -Math.PI / 4]) hi.add('glaze', new THREE.BoxGeometry(0.42, 0.03, 0.035).translate(0, i * 0.075, 0).rotateZ(rot).translate(x0 + 0.25, 4.05, wz - 0.12), { tint: '#1f7a5c' });
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.65), new THREE.MeshStandardMaterial({ map: plaqueTexture(), roughness: 0.4, metalness: 0.6 }));
+    plaque.position.set(x0 - 0.1, 1.95, wz + 0.016); grp.add(plaque);
+    hi.box('gold', 0.59, 1.69, 0.02, x0 - 0.1, 1.105, wz, { tint: '#b48a2e' });
   }
 
   grp.add(both.build(M));
@@ -194,6 +207,41 @@ export function buildJamaeGateway(): THREE.Group {
   grp.add(lod);
   (window as any).__templeTris = { ...((window as any).__templeTris || {}), jamaeGate: { near: Math.round(both.tris + hi.tris), far: Math.round(both.tris + lo.tris) } };
   return grp;
+}
+
+/** Timber fretwork in the head of the gateway arch: pierced lattice, the shahada in the top band, the mosque's name round the lower edge. */
+function screenTexture(w: number, h: number, open: (x: number, y: number) => boolean): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = Math.round((1024 * h) / w);
+  const c = cv.getContext('2d')!;
+  const H = cv.height;
+  c.fillStyle = '#3a2418'; c.fillRect(0, 0, 1024, H);
+  // pierced lattice: clear diamonds
+  c.globalCompositeOperation = 'destination-out';
+  for (let j = 0; j < 30; j++) for (let i = 0; i < 44; i++) { const x = i * 24 + (j % 2 ? 12 : 0), y = j * 18; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 7, y); c.lineTo(x, y + 6); c.lineTo(x - 7, y); c.fill(); }
+  c.globalCompositeOperation = 'source-over';
+  // solid bands for the lettering
+  c.fillStyle = '#2e1c12'; c.fillRect(340, H * 0.06, 344, H * 0.2);
+  c.fillStyle = '#f1eee4'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `${Math.round(H * 0.15)}px "Geeza Pro", "Noto Naskh Arabic", "Arial", serif`;
+  c.fillText('لا إله إلا الله محمد رسول الله', 512, H * 0.16);
+  // name on a band following the lower arch
+  const txt = 'JAMAE (CHULIA) MOSQUE';
+  c.font = `bold ${Math.round(H * 0.075)}px Georgia, serif`;
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < txt.length; i++) {
+    const t = (i + 0.5) / txt.length, a = Math.PI * (0.86 - 0.72 * t);
+    const x = 512 + Math.cos(a) * 1024 * 0.4, y = H - (0.2 + Math.sin(a) * 0.38) * H * (2.77 - 2.0 + 0.5) / h * 0.92;
+    c.save(); c.translate(x, y); c.rotate(Math.PI / 2 - a);
+    if (pass === 0) { c.fillStyle = '#2e1c12'; c.fillRect(-26, -H * 0.055, 52, H * 0.11); } else { c.fillStyle = '#f1eee4'; c.fillText(txt[i], 0, 0); }
+    c.restore();
+  }
+  // clear everything inside the lower arch
+  const id = c.getImageData(0, 0, 1024, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < 1024; x++) { const wx = (x / 1024 - 0.5) * w, wy = 2.0 + (1 - y / H) * h; if (open(wx, wy)) id.data[(x + y * 1024) * 4 + 3] = 0; }
+  c.putImageData(id, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
 }
 
 /** The brass monument plaque on the wall left of the gate (heading only; body text set as fine lines of type). */

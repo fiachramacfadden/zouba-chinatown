@@ -8,7 +8,7 @@ const P = F.PAL;
 const out = process.argv[2];
 const only = process.argv[3] ? new RegExp(process.argv[3]) : null;
 const PX_PER_M = Number(process.env.PXM || 200);
-const AW = 2048;
+const AW = Number(process.env.AW || 4096);
 
 // ---- roster ----------------------------------------------------------------------------------------
 const R = {};
@@ -73,11 +73,31 @@ def('elephant', () => { const s = new Sculpt(); const W = hex('#f4f2ea');
   s.box([0, -0.02, 0.05], [0.2, 0.02, 0.4], 0.01, { col: P.emerald }); return s.quarterTurn(); }, { tris: [900, 220, 60], wall: false });
 function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 // crest ornaments, the bull and the lion
-def('kirtiA', () => F.kirtimukha({ face: P.emerald, b1: P.pink, b2: P.sky, b3: P.gold, vol: P.teal }), { tris: [1600, 380, 80] });
-def('kirtiB', () => F.kirtimukha({ face: P.teal, b1: P.orange, b2: P.magenta, b3: P.gold, vol: P.royal }), { tris: [1600, 380, 80] });
-def('kirtiC', () => F.kirtimukha({ face: P.emerald, b1: P.magenta, b2: P.yellow, b3: P.gold, vol: P.sky }), { tris: [1600, 380, 80] });
-def('nandi', () => F.nandi(), { tris: [5200, 1100, 220], wall: false, density: 1.5, cell: 0.014 });
+def('kirtiA', () => F.kirtimukha({ face: P.emerald, b1: P.pink, b2: P.sky, b3: P.teal, vol: P.rose }), { tris: [1600, 380, 80] });
+def('kirtiB', () => F.kirtimukha({ face: P.teal, b1: P.pink, b2: P.yellow, b3: P.sky, vol: P.magenta }), { tris: [1600, 380, 80] });
+def('kirtiC', () => F.kirtimukha({ face: P.emerald, b1: P.rose, b2: P.teal, b3: P.purple, vol: P.sky }), { tris: [1600, 380, 80] });
+def('nandi', () => F.nandi(), { tris: [5200, 1100, 220], wall: false, density: 1.1, cell: 0.014 });
 def('lion', () => F.lion(), { tris: [3000, 700, 160], wall: false, density: 1.2, cell: 0.013 });
+
+// ---- additions for the composition measured off the rectified elevation of 2023-08-17 (see docs/realism/LANDMARK_REFS.md) ----
+const JOIN = [{ side: -1, up: [35, 8], fore: [118, -38] }, { side: 1, up: [35, 8], fore: [118, -38] }];
+def('hanuman', () => F.human({ sex: 'm', skin: P.green, crown: 'karanda', legs: 'kneel', jewels: 1, garment: { type: 'dhoti', col: P.scarlet, col2: P.gold }, arms: JOIN }));
+def('archer', () => { const s = F.human({ sex: 'm', crown: 'karanda', top: 'coat', topCol: P.teal, jewels: 1, legs: 'kneel', garment: { type: 'coat', legCol: () => P.white, sockCol: P.white }, arms: JOIN });
+  s.ring([0.2, 0.62, 0.06], [0, 1, 0], [1, 0, 0], 0.46, 0.014, { arc: [Math.PI / 2 - 1.15, Math.PI / 2 + 1.15], col: P.gold }); s.limb([0.2 + 0.46 * Math.cos(1.15 - Math.PI / 2) * 0 + 0.39, 1.04, 0.06], [0.59, 0.2, 0.06], 0.004, 0.004, { col: P.white }); return s; });
+def('potter', () => { const s = F.human({ sex: 'f', skin: P.tan, crown: 'bun', top: 'blouse', topCol: P.teal, sway: 0.02, garment: { type: 'sari', col: P.scarlet, col2: P.gold, pattern: 'dots' }, arms: [{ side: -1, up: [165, 12], fore: [178, -12] }, { side: 1, up: [8, 14], fore: [20, 6] }] });
+  const h = s.hc; s.ball([h[0], h[1] + 0.3, h[2]], [0.14, 0.12, 0.14], { col: (x, y) => (Math.abs(y - h[1] - 0.3) < 0.02 ? P.red : P.gold) }); s.ring([h[0], h[1] + 0.41, h[2]], [1, 0, 0], [0, 0, 1], 0.07, 0.016, { col: P.gold }); return s; });
+def('bala', () => F.human({ sex: 'm', skin: hex('#f0a45a'), crown: 'karanda', legs: 'cross', seat: 'lotus', seatH: 0.3, belly: true, garment: { type: 'dhoti', col: P.scarlet, col2: P.gold }, arms: [{ side: -1, up: [20, 20], fore: [80, -10] }, { side: 1, up: [30, 25], fore: [140, 5], palm: 'fwd' }] }), { wall: false });
+const cs = (skin, sari, blouse) => () => F.human({ sex: 'f', skin, crown: 'karanda', legs: 'chair', seat: 'block', seatH: 0.4, seatCol: P.teal, top: 'blouse', topCol: blouse, garment: { type: 'sari', col: sari, col2: P.gold, pattern: 'dots' }, arms: [{ side: -1, up: [30, 15], fore: [120, -20] }, { side: 1, up: [25, 12], fore: [75, -25] }] });
+def('consortA', cs(P.green, P.purple, P.magenta), { wall: false });
+def('consortB', cs(P.flesh, P.orange, P.emerald), { wall: false });
+def('manA', gd(P.purple, P.tan, P.yellow, P.tan));
+def('manB', gd(P.sky, P.tan, P.scarlet, P.tan));
+const ld = (coat, turb, leg) => () => { const s = F.human({ sex: 'm', crown: 'turban', crownCol: turb, crownCol2: P.gold, moustache: true, legs: 'chair', seat: 'block', seatH: 0.42, seatCol: P.teal, top: 'coat', topCol: coat, jewels: 1, garment: { type: 'coat', legCol: () => leg, sockCol: P.gold }, arms: [{ side: -1, up: [30, 22], fore: [85, -30] }, { side: 1, up: [25, 25], fore: [80, -10] }] }); F.sword(s, s.hands[0], [1, 0.12, 0.1], 0.5); return s; };
+def('lordA', ld(P.scarlet, P.orange, P.white), { wall: false });
+def('lordB', ld(P.sky, P.orange, P.yellow), { wall: false });
+def('rishi', () => { const s = F.human({ sex: 'm', skin: hex('#ef8f8a'), crown: 'hair', moustache: true, legs: 'chair', seat: 'block', seatH: 0.42, seatCol: P.slate, thread: true, jewels: 2, garment: { type: 'dhoti', col: P.white, col2: P.emerald }, arms: [{ side: -1, up: [30, 22], fore: [85, -30] }, { side: 1, up: [25, 25], fore: [80, -10] }] }); F.sword(s, s.hands[1], [-0.6, 0.8, 0.2], 0.3); return s; }, { wall: false });
+def('chatri', () => { const s = F.human({ sex: 'm', crown: 'karanda', top: 'coat', topCol: P.teal, jewels: 1, garment: { type: 'coat', legCol: () => P.white, sockCol: P.gold }, arms: [{ side: -1, up: [40, 20], fore: [120, -10] }, { side: 1, up: [6, 12], fore: [24, 4] }] }); F.parasol(s, s.hands[0], P.scarlet, P.emerald); return s; });
+def('vishnuS', dt(hex('#bcd6ee'), P.white, { seat: 'throne', seatCol: P.teal, garland: P.pink, col2: P.orange }), { wall: false });
 
 // ---- build ---------------------------------------------------------------------------------------
 const header = { atlas: [AW, 0], figs: {} };
@@ -107,7 +127,7 @@ for (const [id, r] of Object.entries(R)) {
     lods.push({ nv: um.pos.length / 3, ni: um.idx.length, pos: pushBuf(um.pos), nor: pushBuf(nor), uv: pushBuf(uv), idx: pushBuf(new Uint16Array(um.idx)) });
   }
   const den = PX_PER_M * r.density;
-  const h = Math.round((box.hi[1] - box.lo[1]) * den), wf = Math.round((box.hi[0] - box.lo[0]) * den), wb = Math.max(8, Math.round(wf / 2));
+  const h = Math.round((box.hi[1] - box.lo[1]) * den), wf = Math.round((box.hi[0] - box.lo[0]) * den), wb = r.wall ? Math.max(8, Math.round(wf / 5)) : Math.max(8, Math.round(wf / 2));
   const front = bakeChart(sc, um0, box, wf, h, false), back = bakeChart(sc, um0, box, wb, h, true);
   charts.push({ id, wf, wb, h, front, back });
   header.figs[id] = { box: [...box.lo, ...box.hi].map((v) => +v.toFixed(4)), lods };
