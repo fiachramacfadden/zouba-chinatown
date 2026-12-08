@@ -79,7 +79,7 @@ gcloud run deploy zouba --source . --region asia-southeast1 --allow-unauthentica
 - Map data © OpenStreetMap contributors (ODbL).
 - 3D buildings: Google Photorealistic 3D Tiles.
 - PBR textures: Poly Haven (CC0).
-- Characters and animations: Ready Player Me.
+- Characters and animations: Microsoft Rocketbox (MIT).
 
 ## License
 

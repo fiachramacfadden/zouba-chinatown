@@ -7,10 +7,8 @@
 // Models
 //   rb/<avatar>.glb   colour textures to WebP q88 (normal maps untouched), sizes unchanged; geometry stays
 //                     meshopt-compressed as it was.
-//   anims/*.glb       keyframes resampled (1e-4 tolerance, drops only redundant keys), meshopt.
-//   casual_male*.glb  colour textures to WebP, at most 1024 px (one 2048 px texture was oversized).
-//   Skipped: car.glb / car_lod.glb (Draco already beats meshopt here), casual_female.glb and
-//   rb/rb_*_anims.glb (WebP / meshopt came out larger).
+//   Skipped: car.glb / car_lod.glb (Draco already beats meshopt here) and rb/rb_*_anims.glb
+//   (WebP / meshopt came out larger).
 // Textures
 //   A WebP sibling is written for each listed JPG/PNG only when it is at most 80% of the original
 //   (colour and roughness q90, alpha kept lossless; normal maps are never converted, see above). src/game/textureUrls.ts lists
@@ -55,8 +53,6 @@ async function model(rel, mode) {
 }
 
 for (const f of fs.readdirSync(path.join(PUB, 'models/rb'))) if (f.endsWith('.glb') && !f.startsWith('rb_')) await model('models/rb/' + f, 'avatar');
-for (const f of fs.readdirSync(path.join(PUB, 'models/anims'))) if (f.endsWith('.glb')) await model('models/anims/' + f, 'anim');
-for (const f of ['casual_male', 'casual_male_2']) await model(`models/${f}.glb`, 'rig');
 
 // Textures loaded on the way to the title screen (see src/game/textureUrls.ts).
 const TEXTURES = [

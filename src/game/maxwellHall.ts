@@ -51,6 +51,7 @@ export interface Attire {
   headscarf?: string;
   cap?: string;
   apron?: string;
+  shirt?: string;
 }
 
 interface Spawn {

@@ -45,7 +45,8 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
+import { bakePeopleSprites } from './peopleSprites';
+import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -392,20 +393,6 @@ export interface GameEngineCallbacks {
   onNearPersonChange?: (name: string | null) => void;
 }
 
-function sanitizeRootMotionClip(clip: THREE.AnimationClip): THREE.AnimationClip {
-  const cloned = clip.clone();
-  for (const track of cloned.tracks) {
-    if (track.name.endsWith('Hips.position')) {
-      const vals = track.values;
-      for (let i = 0; i < vals.length; i += 3) {
-        vals[i] = 0;
-        vals[i + 2] = 0;
-      }
-    }
-  }
-  return cloned;
-}
-
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -484,7 +471,7 @@ export class GameEngine {
   private transitBuses: TransitBus[] = [];
   private busStopDists: { dist: number; code: string }[] | null = null;
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
-  /** A rig police officers can wear has loaded: Rocketbox, or the Ready Player Me fallback (see loadHumanAndVehicleAssets). */
+  /** The Rocketbox avatars police officers wear have loaded (see loadHumanAndVehicleAssets). */
   private policeRigReady = false;
   private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
@@ -1282,147 +1269,31 @@ export class GameEngine {
     const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
     carPromise.catch(() => {});
     // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
-    // ?rpm brings back the old Ready Player Me crowd for comparison.
-    const rbPromise = new URLSearchParams(location.search).has('rpm')
-      ? Promise.resolve(null)
-      : loadRocketbox(loadGltf).catch((e) => {
-          console.warn('Rocketbox avatars unavailable', e);
-          return null;
-        });
-
-    // The Ready Player Me rig and its clips (~1.6 MB) only dress police officers once the Rocketbox
-    // crowd is in, so they download after the title is up; they are on the critical path only
-    // when the Rocketbox avatars fail (or with ?rpm).
-    const RIGS = ['casual_male', 'anims/m_idle', 'anims/m_walk', 'anims/m_jog', 'anims/m_talk', 'anims/m_cook', 'anims/f_idle', 'anims/f_walk', 'anims/f_jog', 'anims/f_talk'];
-    let rigsPromise: Promise<any[]> | null = null;
-    const loadRigs = () => (rigsPromise ??= Promise.all(RIGS.map((n) => loadGltf(`/models/${n}.glb`))));
+    const rbPromise = loadRocketbox(loadGltf).catch((e) => {
+      console.warn('Rocketbox avatars unavailable', e);
+      return null;
+    });
     Promise.allSettled([carPromise, carLodPromise, rbPromise]).then(() => this.modelsDownloaded());
 
     try {
-      // The other Ready Player Me rigs only serve police officers and the no-Rocketbox fallback:
-      // they load after the first frames instead of on the critical path (~1 MB).
-      const rpmExtra = { maleB: null as any, female: null as any };
-      const loadRpmExtra = () =>
-        Promise.all([loadGltf('/models/casual_male_2.glb'), loadGltf('/models/casual_female.glb')]).then(([b, f]) => {
-          rpmExtra.maleB = b;
-          rpmExtra.female = f;
-        });
-      let maleA: any = null;
-      let M: any = null;
-      let F: any = null;
-      const useRigs = (all: any[]) => {
-        const [mA, mIdle, mWalk, mJog, mTalk, mCook, fIdle, fWalk, fJog, fTalk] = all;
-        const c = (g: any) => sanitizeRootMotionClip(g.animations[0]);
-        M = { idle: c(mIdle), walk: c(mWalk), jog: c(mJog), talk: c(mTalk), cook: c(mCook) };
-        F = { idle: c(fIdle), walk: c(fWalk), jog: c(fJog), talk: c(fTalk), cook: c(fTalk) };
-        maleA = mA;
-        this.policeRigReady = true;
-      };
       // The city builds in steps now: people and traffic spawn on its paths, so wait for all of it.
       await this.city.readyPromise.catch(() => {});
 
-      // Singaporean faces: Microsoft Rocketbox avatars (MIT), converted with Mixamo-style bone names
-      // (peopleLook.ts RB_AVATARS). Falls back to the Ready Player Me rigs if they fail to load.
+      // Everyone in the game, shop staff and hawkers included, is a Microsoft Rocketbox avatar (MIT),
+      // converted with Mixamo-style bone names (peopleLook.ts RB_AVATARS).
       const rb = await rbPromise;
+      if (!rb) throw new Error('Rocketbox avatars did not load');
       this.dbgLoadGltf = loadGltf;
       this.dbgRb = rb;
-      this.rbHd = rb?.hd ?? null;
-      if (rb) {
-        this.policeRigReady = true;
-        // Once the start view's tiles are in (the title is up), or 30 s on at the latest.
-        const later = () => loadRigs().then(useRigs).then(() => loadRpmExtra()).catch(() => {});
-        const t0 = performance.now();
-        const poll = setInterval(() => {
-          if (!this.loadMarks.tiles && performance.now() - t0 < 30000) return;
-          clearInterval(poll);
-          later();
-        }, 500);
-      } else {
-        useRigs(await loadRigs());
-        await loadRpmExtra().catch(() => {});
-      }
+      this.rbHd = rb.hd;
+      this.policeRigReady = true;
 
-      // Linear multipliers on the avatar skin texture (>1 lightens). Weighted to Chinatown's mostly Chinese
-      // crowd, with Malay and Indian Singaporeans too.
-      const SKIN: [number, number, number][] = [
-        [1.75, 1.55, 1.38], [1.65, 1.48, 1.3], [1.85, 1.62, 1.42], [1.55, 1.4, 1.22],
-        [1.7, 1.5, 1.32], [1.25, 1.12, 1.0], [1.0, 1.0, 1.0], [1.6, 1.45, 1.28],
-      ];
-      const HAIR = ['#1a1410', '#2a1d15', '#3b2a1e', '#120e0c'];
-      const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
-      const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
-
-      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look) => {
+      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look, attire?: Attire) => {
         const v = Math.abs(Math.floor(variant));
-        // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
-        // only appears as a backpacker. Story characters bring their own fixed design.
+        // Everyone but the player gets a Singapore look (peopleLook.ts). Story characters bring their own design.
         const look = forced ?? (isFemale || v !== 0 ? pickLook(isFemale, v, role) : null);
-        if (rb) {
-          const r = rb.make(isFemale, v, look, role);
-          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
-        }
-        const src = (isFemale ? rpmExtra.female : look?.archetype === 'tourist' && v % 2 === 0 ? rpmExtra.maleB : maleA) ?? maleA;
-        const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
-        if (look) dressHuman(model, look);
-        model.traverse((obj: any) => {
-          if (!obj.isMesh) return;
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          obj.frustumCulled = false;
-          const mat = obj.material as THREE.MeshStandardMaterial;
-          if (!mat || look) return;
-          const n = mat.name || '';
-          if (n === 'Wolf3D_Outfit_Top') {
-            const m2 = mat.clone();
-            m2.map = null; // removes the "READY PLAYER ME" logo; normal map keeps the folds
-            m2.color.set(TOPS[(v * 5 + 1) % TOPS.length]);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Outfit_Bottom') {
-            const m2 = mat.clone();
-            m2.map = null;
-            m2.color.set(BOTTOMS[(v * 3) % BOTTOMS.length]);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Skin' || n === 'Wolf3D_Body') {
-            const m2 = mat.clone();
-            const sk = SKIN[(v * 7 + 2) % SKIN.length];
-            m2.color.setRGB(sk[0], sk[1], sk[2], THREE.LinearSRGBColorSpace);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Hair') {
-            const m2 = mat.clone();
-            m2.color.set(HAIR[v % HAIR.length]);
-            obj.material = m2;
-          } else if (n === 'Wolf3D_Avatar') {
-            // Single-atlas avatar (green tracksuit + beanie): recolour the trousers/top atlas tiles per person
-            // and turn the woolly beanie (odd in 32 degree heat) into dark hair.
-            const m2 = mat.clone();
-            const top = new THREE.Color(TOPS[(v * 5 + 3) % TOPS.length]);
-            const bot = new THREE.Color(BOTTOMS[(v * 3 + 1) % BOTTOMS.length]);
-            m2.onBeforeCompile = (sh) => {
-              sh.uniforms.uZbTop = { value: top };
-              sh.uniforms.uZbBot = { value: bot };
-              sh.fragmentShader = sh.fragmentShader
-                .replace('#include <common>', '#include <common>\nuniform vec3 uZbTop;\nuniform vec3 uZbBot;')
-                .replace(
-                  '#include <map_fragment>',
-                  `#include <map_fragment>
-#ifdef USE_MAP
-{
-  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  if (vMapUv.y < 0.25 && vMapUv.x > 0.5) {
-    diffuseColor.rgb = (vMapUv.x > 0.75 ? uZbTop : uZbBot) * clamp(lum / 0.17, 0.2, 1.25);
-  } else if (vMapUv.y > 0.5 && vMapUv.y < 0.75 && vMapUv.x < 0.5 && diffuseColor.b > diffuseColor.r) {
-    diffuseColor.rgb = vec3(0.012, 0.01, 0.009) * clamp(lum / 0.03, 0.6, 1.8);
-  }
-}
-#endif`
-                );
-            };
-            m2.customProgramCacheKey = () => 'zb-avatar-recolour';
-            obj.material = m2;
-          }
-        });
-        const mixer = new THREE.AnimationMixer(model);
-        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false, hip: 0 };
+        const r = rb.make(isFemale, v, look, role, attire);
+        return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
       };
 
       // Player Character
@@ -1550,8 +1421,7 @@ export class GameEngine {
       interiors.pushPeople(this.city);
       // Hawker cooks behind the Maxwell counters
       this.city.hawkerCooks.forEach((ck, i) => {
-        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook');
-        if (!h.rocketbox) this.applyAttire(h.model, (ck as { attire?: Attire }).attire, ck.female);
+        const h = makeHuman(ck.female, ck.outfit + 3 + i, 'cook', undefined, (ck as { attire?: Attire }).attire);
         const clip = ck.female ? h.clips.talk : h.clips.cook;
         const m = place(h, clip, ck.x, ck.y, ck.z, ck.heading, false);
         this.cooks.push(m);
@@ -1560,8 +1430,9 @@ export class GameEngine {
 
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
-        const h = makeHuman(st.female, st.outfit + i, (st as { attire?: Attire }).attire ? 'cook' : 'ped');
-        if (!h.rocketbox) this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
+        const at = (st as { attire?: Attire }).attire;
+        const dressed = Boolean(at && (at.apron || at.cap || at.headscarf || at.shirt));
+        const h = makeHuman(st.female, st.outfit + i, dressed ? 'cook' : 'ped', undefined, dressed ? at : undefined);
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
         addPerson(h, m, clip, 'standing', st.female);
@@ -1570,7 +1441,7 @@ export class GameEngine {
       // Seated diners at the hawker tables
       this.city.hawkerDiners.forEach((dn, i) => {
         const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner');
-        const root = place(h, h.clips.idle, dn.x, (h.rocketbox ? dn.y + 0.45 - h.hip : dn.y - 0.48), dn.z, dn.heading, false);
+        const root = place(h, h.clips.idle, dn.x, dn.y + 0.45 - h.hip, dn.z, dn.heading, false);
         const bones: any = {};
         root.traverse((o: any) => {
           if (!o.isBone) return;
@@ -1668,6 +1539,8 @@ export class GameEngine {
       }
 
       this.makeHumanFn = makeHuman;
+      // People seen through the shop windows: Rocketbox cut-outs baked once into the interior atlases.
+      setTimeout(() => void bakePeopleSprites(this.renderer, makeHuman, (m) => rb.hd.untrack(m)).catch((e) => console.warn('people sprites', e)), 0);
       for (let i = 0; i < DRIVER_POOL; i++) this.driverPool.push(this.makeDriver());
     } catch (err) {
       console.error('Human load error:', err);
@@ -2720,81 +2593,6 @@ export class GameEngine {
     return { hingeZ: 0.55, len: 1.15 };
   }
 
-  // ---------------------------------------------------------------- hawker attire
-
-  private attireMats = new Map<string, THREE.MeshStandardMaterial>();
-  private attireGeo: Record<string, THREE.BufferGeometry> | null = null;
-
-  private attireMat(color: string) {
-    let m = this.attireMats.get(color);
-    if (!m) {
-      m = new THREE.MeshStandardMaterial({ color, roughness: 0.88, side: THREE.DoubleSide });
-      this.attireMats.set(color, m);
-    }
-    return m;
-  }
-
-  /**
-   * Stall workers' clothing from the Maxwell data: tudung (head covering over the hair, open at the face,
-   * draped over the shoulders), a cap, or an apron. Simple rigid pieces on the head/neck/hip bones,
-   * sharing geometry and one material per colour.
-   */
-  private applyAttire(model: THREE.Object3D, attire: Attire | undefined, female: boolean) {
-    if (!attire || (!attire.headscarf && !attire.cap && !attire.apron)) return;
-    if (!this.attireGeo) {
-      // Smooth fitted pieces: lathe profiles (radius, height) hugging the head/shoulders, curved apron panels.
-      const V = (pts: [number, number][]) => pts.map(([r, y]) => new THREE.Vector2(r, y));
-      const face = 1.75; // face opening (radians around the head, centred on +Z)
-      const crown = new THREE.LatheGeometry(
-        V([[0.001, 0.124], [0.045, 0.118], [0.082, 0.098], [0.108, 0.066], [0.119, 0.036]]), 22);
-      const sides = new THREE.LatheGeometry(
-        V([[0.119, 0.05], [0.123, 0.012], [0.12, -0.035], [0.108, -0.085], [0.09, -0.128]]), 22, face / 2, Math.PI * 2 - face);
-      const drape = new THREE.LatheGeometry(
-        V([[0.072, 0.13], [0.078, 0.07], [0.1, 0.03], [0.148, 0.0], [0.186, -0.03], [0.2, -0.075], [0.196, -0.115]]), 24);
-      drape.scale(1, 1, 0.8);
-      const capCrown = new THREE.SphereGeometry(0.124, 22, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-      capCrown.scale(1, 0.92, 1.06);
-      const brim = new THREE.CylinderGeometry(0.095, 0.095, 0.007, 16, 1, false, -Math.PI / 2, Math.PI);
-      brim.scale(0.86, 1, 1);
-      brim.rotateX(0.2);
-      brim.translate(0, 0.0, 0.085);
-      const skirt = new THREE.CylinderGeometry(0.158, 0.195, 0.62, 14, 1, true, -1.3, 2.6);
-      skirt.scale(1, 1, 0.78);
-      const bib = new THREE.CylinderGeometry(0.15, 0.158, 0.29, 10, 1, true, -0.8, 1.6);
-      bib.scale(1, 1, 0.8);
-      this.attireGeo = { crown, sides, drape, capCrown, brim, apron: skirt, bib };
-    }
-    const g = this.attireGeo;
-    const bones: Record<string, THREE.Object3D> = {};
-    model.traverse((o: any) => {
-      if (o.isBone) bones[o.name] = o;
-    });
-    const add = (bone: string, geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, rx = 0) => {
-      const b = bones[bone];
-      if (!b) return;
-      const m = new THREE.Mesh(geo, this.attireMat(color));
-      m.position.set(x, y, z);
-      m.rotation.x = rx;
-      m.castShadow = false;
-      b.add(m);
-    };
-    if (attire.headscarf) {
-      model.traverse((o: any) => {
-        if (o.isMesh && o.material?.name === 'Wolf3D_Hair') o.visible = false;
-      });
-      add('Head', g.crown, attire.headscarf, 0, 0.088, -0.006);
-      add('Head', g.sides, attire.headscarf, 0, 0.088, -0.006);
-      add('Neck', g.drape, attire.headscarf, 0, -0.03, 0.004);
-    } else if (attire.cap) {
-      add('Head', g.capCrown, attire.cap, 0, 0.112, -0.01);
-      add('Head', g.brim, attire.cap, 0, 0.122, 0.0);
-    }
-    if (attire.apron) {
-      add('Hips', g.apron, attire.apron, 0, -0.2, 0.012);
-      add('Spine2', g.bib, attire.apron, 0, -0.08, female ? 0.03 : 0.006);
-    }
-  }
-
   // ---------------------------------------------------------------- traffic drivers & carjacking
 
   private makeDriver(): CarDriver {
@@ -3081,8 +2879,7 @@ export class GameEngine {
         return this._civCars;
       },
       playerCar: () => this.activeVehicle?.vehicleState?.group ?? null,
-      // Officers are Rocketbox bodies in SPF uniform (or the Ready Player Me rig when Rocketbox failed,
-      // which loads after the title): none until one is in (chaos.ts asks again later).
+      // Officers are Rocketbox bodies in SPF uniform: none until the avatars are in (chaos.ts asks again later).
       makeHuman: (female, variant) => (this.policeRigReady ? this.makeHumanFn?.(female, variant, 'police') ?? null : null),
       audio: () => {
         try {
