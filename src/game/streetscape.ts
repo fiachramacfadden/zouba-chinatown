@@ -300,14 +300,26 @@ export interface StreetGround {
   setPlaza: (i: number, cx: number, cz: number, hx: number, hz: number, rotY: number) => void;
 }
 
+type Seg = [[number, number], [number, number]];
+const segs = (p: [number, number][]): Seg[] => p.slice(1).map((q, i) => [p[i], q]);
+/** Pagoda St centre line (OSM, chinatown_real.json): grey pavers within 9 m of it. */
+const PAGODA_GREY = segs([[-116.2, 190.3], [-109.4, 194.7], [-11.4, 250.8], [12.8, 264.7], [19.2, 268.2], [47.1, 283.6], [70.8, 297.2], [106.2, 318.9]]);
+/** Trengganu St centre line: granite medallions every 9 m. */
+const TRENGGANU_INLAY = segs([[12.8, 264.7], [17.1, 257.4], [29.5, 236.5], [43.6, 211.2], [69.6, 164.6]]);
+
 /** The paved ground everywhere off the carriageway. Call before the road data loads. */
 export function createStreetGround(scene: THREE.Scene): StreetGround {
   const side = repTex(
     herringboneCanvas(['#968f86', '#9f978c', '#8c857c', '#a39a8e', '#92897d', '#9a938a'], '#5c5650', 11, '#8d7262')
   );
   const ped = repTex(
-    // muted brown-red clay pavers as on Pagoda / Trengganu St (Street View)
+    // terracotta clay pavers (Trengganu St, Commons 2025-02-24); Pagoda St is grey, below
     herringboneCanvas(['#80594a', '#755043', '#8a6454', '#6d4b3e', '#8f6a5a', '#7c5a4b'], '#4a382f', 23)
+  );
+  // Pagoda St: grey concrete herringbone, light and mid grey with the odd warmer paver (Commons photos
+  // 2019-11-04, 2025-02-24 and 2026-07-03; the red brick in 2012 photos has since been relaid)
+  const pedGrey = repTex(
+    herringboneCanvas(['#9b9993', '#8f8d88', '#a6a39d', '#85837e', '#9c978f', '#a19b91'], '#5d5a56', 31, '#8f7a68')
   );
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load
@@ -319,6 +331,9 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
     uMB: { value: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) },
     uSide: { value: side },
     uPed: { value: ped },
+    uPedGrey: { value: pedGrey },
+    uGreySeg: { value: PAGODA_GREY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
+    uInlaySeg: { value: TRENGGANU_INLAY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uPlaza: { value: plaza },
     // up to 4 oriented forecourt rectangles laid in granite slabs: (cx, cz, halfX, halfZ) + angle
     uPlazaRect: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
@@ -337,6 +352,12 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
 varying vec3 vPaveW;
 uniform sampler2D uMask; uniform vec3 uMB;
 uniform sampler2D uSide; uniform sampler2D uPed; uniform sampler2D uPlaza;
+uniform sampler2D uPedGrey; uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
+float paveSegD(vec2 p, vec4 s, out float t) {
+  vec2 a = s.xy, d = s.zw - s.xy;
+  t = clamp(dot(p - a, d) / max(dot(d, d), 1e-4), 0.0, 1.0);
+  return length(p - a - d * t);
+}
 uniform vec4 uPlazaRect[4]; uniform float uPlazaAng[4];
 ${ZB_NOISE}
 vec3 paveBump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float fd) {
@@ -359,6 +380,27 @@ float dd = (1.0 - mk.g) * ${RAMP.toFixed(1)};
 vec3 cSide = texture2D(uSide, pw / 1.2).rgb;
 vec2 pr = vec2(pw.x + pw.y, pw.y - pw.x) * 0.70710678;
 vec3 cPed = texture2D(uPed, pr / 1.2).rgb;
+{
+  // per-street pavers: Pagoda St grey; Trengganu St terracotta with granite medallion inserts on its
+  // centre line (Commons, Trengganu Street 2025-02-24)
+  float tq, dmin = 1e3;
+  for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
+  if (dmin < 9.0) cPed = texture2D(uPedGrey, pr / 1.2).rgb;
+  float acc = 0.0;
+  for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
+    vec4 sg = uInlaySeg[i];
+    float d = paveSegD(pw, sg, tq);
+    float L = length(sg.zw - sg.xy);
+    float u = tq * L + acc;
+    acc += L;
+    float k = mod(u, 9.0) - 4.5;
+    float r = length(vec2(k, d));
+    if (r < 0.75) {
+      vec3 g = texture2D(uPlaza, pw / 1.1).rgb;
+      cPed = r > 0.66 ? vec3(0.32, 0.31, 0.3) : (r < 0.3 ? g * 0.82 : g);
+    }
+  }
+}
 vec3 cPlaza = texture2D(uPlaza, pw / 2.4).rgb;
 // precast concrete drain covers just behind the kerb, 1 m joints running along the kerb line
 float e = 1.2 / uMB.z;

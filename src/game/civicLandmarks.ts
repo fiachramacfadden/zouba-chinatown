@@ -459,17 +459,18 @@ const chambersBayTex = () =>
     c.fillStyle = 'rgba(90,85,80,0.35)';
     c.fillRect(0, yy(15.2), W, 6);
   });
-// Jamae boundary wall (3 m x 3 m repeat): mint-green render, round pierced vents, white coping
+// Jamae boundary wall (3 m x 3 m repeat): olive-green render (the 2024 repaint; Commons, Jamae Mosque
+// gateway 01, 2026-09-18), round pierced vents, white coping
 const mintWallTex = () =>
   canvasTex(128, 128, (c) => {
-    c.fillStyle = '#a8d8bd';
+    c.fillStyle = '#7b8550';
     c.fillRect(0, 0, 128, 128);
     c.fillStyle = '#f4f6f0';
     c.fillRect(0, 0, 128, 9);
     c.fillRect(0, 118, 128, 10);
     c.fillStyle = '#f4f6f0';
     c.beginPath(); c.arc(64, 50, 20, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#5d7d6b';
+    c.fillStyle = '#4c5232';
     for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) if (i * i + k * k <= 5) { c.beginPath(); c.arc(64 + i * 6.5, 50 + k * 6.5, 2.2, 0, Math.PI * 2); c.fill(); }
     c.fillStyle = 'rgba(255,255,255,0.4)';
     c.fillRect(0, 0, 4, 128);
@@ -1644,7 +1645,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     fesGlass: new THREE.MeshStandardMaterial({ map: fesGlassTex(), roughness: 0.2, metalness: 0.3 }),
     tiles: new THREE.MeshStandardMaterial({ map: makeRoofTiles(), roughness: 0.75, side: THREE.DoubleSide }),
     domeGreen: new THREE.MeshStandardMaterial({ color: '#7d9a8a', roughness: 0.55, metalness: 0.25 }),
-    mint: new THREE.MeshStandardMaterial({ color: '#a8d8bd', roughness: 0.75 }),
+    mint: new THREE.MeshStandardMaterial({ color: '#7b8550', roughness: 0.75 }), // olive green since the 2024 repaint
     mintWall: new THREE.MeshStandardMaterial({ map: mintWallTex(), roughness: 0.8, side: THREE.DoubleSide }),
     redCoping: new THREE.MeshStandardMaterial({ color: '#9e2a22', roughness: 0.6 }),
     chambers: new THREE.MeshStandardMaterial({ map: chambersBayTex(), roughness: 0.8 }),
@@ -1677,8 +1678,8 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     cGrass: pbr('grass', { color: '#d8e6c0', normal: 1.0 }),
     cConcrete: pbr('concrete', { color: '#cfcdc6', grime: 0.8 }),
     cTerrazzo: pbr('terrazzo', { color: '#e6e2da', roughness: 0.7 }),
-    cMint: pbr('render', { color: '#c6ead2', grime: 0.4, normal: 0.8 }),
-    cMintShade: pbr('render', { color: '#93b9a2', normal: 0.8 }),
+    cMint: pbr('render', { color: '#848e57', grime: 0.4, normal: 0.8 }), // Masjid Jamae: olive green (2024 repaint)
+    cMintShade: pbr('render', { color: '#636b3f', normal: 0.8 }),
     cCream: pbr('render', { color: '#faf2dc', grime: 0.7, normal: 0.8 }),
     cCreamShade: pbr('render', { color: '#9a917c', normal: 0.8 }),
     cPink: pbr('render', { color: '#f4ead8', grime: 0.8, normal: 0.8 }),
@@ -3485,7 +3486,7 @@ export function buildCivicLandmarks(scene: THREE.Scene, opts: CivicOptions): Rin
     B.bay.add(geo);
   }
 
-  // Masjid Jamae (Chulia): mint-green compound. Low boundary wall with round pierced vents,
+  // Masjid Jamae (Chulia): olive-green compound with white bands (repainted 2024; Commons 2026-09-18). Low boundary wall with round pierced vents,
   // prayer hall under orange clay hipped roofs, and the South Bridge Rd gatehouse: an arched
   // gate between two slender tiered minarets, a miniature palace facade above the arch.
   {

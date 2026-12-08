@@ -116,6 +116,8 @@ export interface LtaFurnitureStats {
 // Lamp roads (LTA lamp roadCode prefix) that carry the Chinatown special poles: the Chinatown /
 // Telok Ayer conservation streets and pedestrian malls. South Bridge Rd itself is an arterial and has
 // the standard galvanised columns (LTA lists the special poles for the side streets only).
+/** Heritage posts with twin heads (Pagoda St, Trengganu St). */
+const TWIN_HERITAGE = new Set(['PAS10', 'TRS03']);
 const HERITAGE_ROADS = new Set(['ZZZ38', 'PAS10', 'TRS03', 'SMS00', 'SAS01', 'TES12', 'MOS03', 'TES07', 'CLS09', 'ANS24', 'ANH00', 'AMS00', 'GEL00', 'BOS03']);
 // Arterials get the taller 10 m columns
 const MAIN_ROADS = new Set(['SOB02', 'EUS01', 'NEB00', 'UPS01', 'CRS01', 'MAX00', 'CES00', 'TAP11', 'NEI00', 'MUT02']);
@@ -203,40 +205,65 @@ function stdLampGeometry(double: boolean): { body: THREE.BufferGeometry; lens: T
 }
 
 /**
- * LTA Chinatown "special pole" (LTA street-work submission guide, Mar 2025: 7.6 m class, used on
- * Smith, Sago, Temple, Trengganu, Pagoda St and the other conservation streets): a plain round
- * steel column painted charcoal, two short banner arms on the footpath side, and a straight
- * outreach arm at the top carrying a compact pendant LED luminaire. No scrolls, swan necks or
- * glass carriage lanterns: those read as Victorian street furniture, which these are not.
+ * Chinatown heritage lamp post on the conservation side streets: a black column on a stepped base, a
+ * scrolled arm, and a hexagonal glass carriage lantern hanging from its tip; twin-headed (arms both
+ * ways) on Pagoda and Trengganu St. Dated photos: Pagoda St 2016-02-09 and 2025-02-24 (twin heads),
+ * Temple St 2018-10-05, Trengganu St 2025 (Wikimedia Commons; see accuracy AUDIT #9).
  */
-function heritageLampGeometry(): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
-  const H = 7.6;
-  const col = '#3b3f43';
+export const HERITAGE_LANTERN = { reach: 1.0, y: 6.05 };
+function heritageLampGeometry(twin: boolean): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
+  const H = 6.6;
+  const col = '#17181a';
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, x: number, y: number, z: number, c = col) => {
     g.translate(x, y, z);
     parts.push(colored(g, c, 0.7, 0.6));
   };
-  // base sleeve over the foundation bolts, then the column
-  add(new THREE.CylinderGeometry(0.13, 0.15, 0.6, 10, 1, true), 0, 0.3, 0);
-  add(new THREE.CylinderGeometry(0.135, 0.135, 0.04, 10), 0, 0.62, 0);
-  add(new THREE.CylinderGeometry(0.06, 0.085, H - 0.6, 10, 1, true), 0, 0.6 + (H - 0.6) / 2, 0);
-  // service door
-  add(new THREE.BoxGeometry(0.08, 0.3, 0.03), 0, 1.0, -0.085);
-  // banner arms (empty outside festival periods), pointing away from the road
-  for (const y of [3.3, 5.5]) add(new THREE.BoxGeometry(0.03, 0.03, 0.62), 0, y, -0.34);
-  // straight outreach arm with a small knee brace
-  add(new THREE.BoxGeometry(0.06, 0.06, 1.1), 0, H - 0.05, 0.55);
-  const brace = new THREE.BoxGeometry(0.03, 0.03, 0.55);
-  brace.rotateX(0.62);
-  add(brace, 0, H - 0.27, 0.22);
-  // pendant LED luminaire: short drop rod, flat-topped cylindrical housing
-  add(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 6), 0, H - 0.16, 1.02);
-  add(new THREE.CylinderGeometry(0.12, 0.2, 0.2, 14), 0, H - 0.34, 1.02, '#45494d');
-  const lens = new THREE.CircleGeometry(0.17, 14);
-  lens.rotateX(Math.PI / 2);
-  lens.translate(0, H - 0.445, 1.02);
-  return { body: merge(parts), lens };
+  // stepped base, a slender column with a collar, a ball-and-spike top
+  add(new THREE.CylinderGeometry(0.17, 0.2, 0.5, 12), 0, 0.25, 0);
+  add(new THREE.CylinderGeometry(0.12, 0.16, 0.35, 12), 0, 0.67, 0);
+  add(new THREE.CylinderGeometry(0.055, 0.085, H - 0.85, 12, 1, true), 0, 0.85 + (H - 0.85) / 2, 0);
+  add(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), 0, 2.6, 0);
+  add(new THREE.SphereGeometry(0.075, 10, 8), 0, H + 0.05, 0);
+  add(new THREE.ConeGeometry(0.03, 0.22, 6), 0, H + 0.22, 0);
+  const lens: THREE.BufferGeometry[] = [];
+  for (const sg of twin ? [1, -1] : [1]) {
+    const R = HERITAGE_LANTERN.reach;
+    // the arm: up and out from the column, ending in a small downturned curl over the lantern
+    const arm = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(0, H - 0.55, 0),
+      new THREE.Vector3(0, H - 0.05, sg * 0.25),
+      new THREE.Vector3(0, H + 0.05, sg * 0.75),
+      new THREE.Vector3(0, H - 0.12, sg * R)
+    );
+    parts.push(colored(new THREE.TubeGeometry(arm, 12, 0.028, 6, false), col));
+    // scroll bracket under the arm
+    const scroll = new THREE.TorusGeometry(0.17, 0.016, 5, 16, Math.PI * 1.6);
+    scroll.rotateY(Math.PI / 2);
+    add(scroll, 0, H - 0.5, sg * 0.24);
+    const curl = new THREE.TorusGeometry(0.07, 0.014, 5, 12, Math.PI * 1.5);
+    curl.rotateY(Math.PI / 2);
+    add(curl, 0, H - 0.2, sg * 0.55);
+    // hexagonal carriage lantern: drop rod, crown, canopy, glass, base, finial
+    const y = HERITAGE_LANTERN.y;
+    add(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 5), 0, y + 0.42, sg * R);
+    add(new THREE.SphereGeometry(0.04, 6, 5), 0, y + 0.35, sg * R);
+    add(new THREE.ConeGeometry(0.26, 0.16, 6), 0, y + 0.26, sg * R);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 6), 0, y + 0.17, sg * R);
+    // glass frame posts (the glass itself is the lens)
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k / 6) * Math.PI * 2;
+      const post = new THREE.BoxGeometry(0.016, 0.34, 0.016);
+      post.translate(Math.sin(a0) * 0.165, 0, Math.cos(a0) * 0.165);
+      add(post, 0, y, sg * R);
+    }
+    add(new THREE.CylinderGeometry(0.12, 0.13, 0.05, 6), 0, y - 0.18, sg * R);
+    add(new THREE.ConeGeometry(0.06, 0.12, 6).rotateX(Math.PI), 0, y - 0.26, sg * R);
+    const glass = new THREE.CylinderGeometry(0.17, 0.12, 0.34, 6, 1, true);
+    glass.translate(0, y, sg * R);
+    lens.push(glass);
+  }
+  return { body: merge(parts), lens: merge(lens) };
 }
 
 /** unit pole: radius 1, height 1, base at the origin (scaled per instance) */
@@ -792,7 +819,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   const lamps: LampPlaced[] = [];
   {
     const L = 'lamp_posts';
-    const std: THREE.Matrix4[] = [], dbl: THREE.Matrix4[] = [], her: THREE.Matrix4[] = [];
+    const std: THREE.Matrix4[] = [], dbl: THREE.Matrix4[] = [], her: THREE.Matrix4[] = [], her2: THREE.Matrix4[] = [];
     for (const [x0, z0, , code] of data.lamps) {
       if (!inDisc(x0, z0)) continue;
       const pre = String(code).slice(0, 5);
@@ -808,19 +835,19 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (!dir) dir = [1, 0];
       const yaw = yawTo(dir[0], dir[1]);
       // median columns: carriageway on both sides -> twin arms
-      let twin = false;
+      let twin = heritage && TWIN_HERITAGE.has(pre);
       if (!heritage && s.dc < 4) {
         for (let r = 0.4; r < 5 && !twin; r += 0.3) if (onC(s.x - dir[0] * r, s.z - dir[1] * r)) twin = true;
       }
       const scale = heritage ? 1 : MAIN_ROADS.has(pre) ? 1.0 : 0.82;
       const mm = mat(s.x, PAVE_Y, s.z, yaw, scale, scale, scale);
-      (heritage ? her : twin ? dbl : std).push(mm);
+      (heritage ? (twin ? her2 : her) : twin ? dbl : std).push(mm);
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
       {
-        const reach = (heritage ? 1.02 : 1.95) * scale, h = (heritage ? 7.2 : 9.7) * scale;
+        const reach = (heritage ? HERITAGE_LANTERN.reach : 1.95) * scale, h = (heritage ? HERITAGE_LANTERN.y : 9.7) * scale;
         const sx = Math.sin(yaw), sz = Math.cos(yaw);
         lampLights.push({ x: s.x + sx * reach, z: s.z + sz * reach, h, warm: heritage });
-        if (twin) lampLights.push({ x: s.x - sx * reach, z: s.z - sz * reach, h, warm: false });
+        if (twin) lampLights.push({ x: s.x - sx * reach, z: s.z - sz * reach, h, warm: heritage });
       }
       rec('lamp', s.x, s.z, yaw);
       solidSquare(s.x, s.z, 0.15, 'lta:lamp');
@@ -829,20 +856,23 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     }
     const lensMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#fff3d6', emissiveIntensity: 0, roughness: 0.25 });
     const glassMat = new THREE.MeshStandardMaterial({ color: '#e8e2d2', emissive: '#ffd89a', emissiveIntensity: 0, roughness: 0.15, metalness: 0.1 });
-    const s1 = stdLampGeometry(false), s2 = stdLampGeometry(true), hg = heritageLampGeometry();
+    const s1 = stdLampGeometry(false), s2 = stdLampGeometry(true), hg = heritageLampGeometry(false), hg2 = heritageLampGeometry(true);
     addInst('ltaLampStd', s1.body, paint, std);
     addInst('ltaLampTwin', s2.body, paint, dbl);
     addInst('ltaLampHeritage', hg.body, paint, her);
+    addInst('ltaLampHeritageTwin', hg2.body, paint, her2);
     const lensA = addInst('ltaLampLens', s1.lens, lensMat, std, false);
     addInst('ltaLampLensTwin', s2.lens, lensMat, dbl, false);
     const glass = addInst('ltaLampGlass', hg.lens, glassMat, her, false);
+    const glass2 = addInst('ltaLampGlassTwin', hg2.lens, glassMat, her2, false);
     const nightHook = () => {
       const n = isNight();
       lensMat.emissiveIntensity = n ? 3.2 : 0;
-      glassMat.emissiveIntensity = n ? 2.6 : 0.05;
+      glassMat.emissiveIntensity = n ? 1.9 : 0.05;
     };
     if (lensA) lensA.onBeforeRender = nightHook;
     if (glass) glass.onBeforeRender = nightHook;
+    if (glass2) glass2.onBeforeRender = nightHook;
   }
 
   lap('lamps');
