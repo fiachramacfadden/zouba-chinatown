@@ -78,3 +78,4 @@ When every row above is **done** and the owner says "Chinatown is perfect, expan
 | G1 | Car repaint workshop that teaches colour words (红色, 蓝色…) by choosing paint, with saved per-car looks | idea | 2026-12-08; adapted from the same game's car garage |
 | X1 | Runs smoothly on anyone's laptop and later on phones: auto quality tiers (low, medium, high) with memory budgets ≤1.2, ≤2.5 and ≤4 GB, low tier tested with throttling | building | 2026-12-08; am-smooth; WebKit measured about 10.8 GB before the fixes |
 | H1 | Humour throughout: whiteboards say 上课！, a deadpan Singapore teacher, funny beats in every mission, signs and NPC reactions; never at anyone's expense | building | 2026-12-08; am-learnux, am-story |
+| P4 | Many more distinct people: 45–60 bodies plus per-person variation, no visible repeats nearby, a Singapore mix of ethnicities, ages and outfits | building | 2026-12-08; am-variety; only 16 bodies before |
