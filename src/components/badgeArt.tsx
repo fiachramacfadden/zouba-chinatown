@@ -332,9 +332,10 @@ export const Medal: React.FC<{
           <path d={d} />
         </clipPath>
       </defs>
-      <path d={d} fill={locked ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'} />
-      <g clipPath={`url(#c${uid})`} opacity={locked ? 0.6 : 1} transform={s(0.8)}>
-        {art.icon('rgba(255,255,255,0.09)', 'transparent')}
+      <path d={d} fill={locked ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.1)'} />
+      {/* a locked medal shows its picture: that is the clue to what earns it */}
+      <g clipPath={`url(#c${uid})`} transform={s(0.8)}>
+        {art.icon(locked ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.09)', 'transparent')}
       </g>
       {!locked && <path d={d} fill="none" stroke={TIERS[tier].ink} strokeWidth="2.5" strokeLinejoin="round" transform={s(0.975)} />}
       {!locked && (

@@ -194,7 +194,7 @@ export const BadgesPanel: React.FC = () => {
                 <div className="zb-badges" data-locked="">
                   {BADGE_DEFS.filter((b) => !earned[b.id]).map((b) => (
                     <button key={b.id} type="button" className="zb-badge" data-badge={b.id} data-earned="0" onClick={() => setHint(artFor(b.id).hint)} title={artFor(b.id).hint} aria-label={artFor(b.id).hint}>
-                      <Medal id={b.id} hanzi={b.hanzi} size={34} tier="bronze" locked />
+                      <Medal id={b.id} hanzi={b.hanzi} size={38} tier="bronze" locked />
                     </button>
                   ))}
                 </div>
