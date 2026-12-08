@@ -40,6 +40,14 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
+// The word budget (src/ui/words.ts): every surface shown during this run is measured against it.
+await page.evaluateOnNewDocument(() => {
+  try {
+    sessionStorage.setItem('zbWordsWatch', '1');
+  } catch {
+    /* no storage: the check below reports nothing measured */
+  }
+});
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -267,6 +275,8 @@ const classes = await ev(() => window.__class.classes());
 ok(classes.length >= 15 && classes.every((c) => c.n >= 2 && c.n <= 3), `class: her 15 lessons map onto ${classes.length} classes of 2-3 items`);
 
 // ---------------------------------------------------------------- done
+const wordsOver = (await page.evaluate(() => (window.__words ? window.__words.over() : null)).catch(() => null)) ?? null;
+ok(wordsOver !== null && wordsOver.length === 0, `every surface stayed within its word budget${wordsOver === null ? ' (not measured)' : wordsOver.length ? ': ' + wordsOver.slice(0, 6).map((o) => `${o.kind} ${o.words}/${o.max} ${o.where} "${o.text.slice(0, 70)}"`).join(' | ') : ''}`);
 const real = errors.filter((e) => !/favicon|net::ERR|404|Failed to load resource/i.test(e));
 ok(real.length === 0, `no page errors (${real.slice(0, 3).join(' | ')})`);
 fs.writeFileSync(path.join(OUT, 'lessons_check.txt'), results.join('\n') + '\n');

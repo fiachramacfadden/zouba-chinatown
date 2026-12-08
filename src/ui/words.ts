@@ -106,13 +106,28 @@ export function scan(): Over[] {
   return over;
 }
 
+// A test sets sessionStorage.zbWordsWatch = '1' before the page loads: watching then starts by itself
+// and what it finds survives a reload, so one run can cover many page loads.
+const KEY = 'zbWordsOver';
 const worst = new Map<string, Over>();
 let timer = 0;
+const store = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
 const tick = () => {
+  let grew = false;
   for (const o of scan()) {
     const key = `${o.kind}|${o.text}`;
-    if (!worst.has(key)) worst.set(key, o);
+    if (!worst.has(key)) {
+      worst.set(key, o);
+      grew = true;
+    }
   }
+  if (grew && store()?.getItem('zbWordsWatch')) store()?.setItem(KEY, JSON.stringify([...worst.values()]));
 };
 
 if (typeof window !== 'undefined') {
@@ -131,6 +146,17 @@ if (typeof window !== 'undefined') {
       tick();
       return [...worst.values()];
     },
-    clear: () => worst.clear(),
+    clear: () => {
+      worst.clear();
+      store()?.removeItem(KEY);
+    },
   };
+  if (store()?.getItem('zbWordsWatch')) {
+    try {
+      for (const o of JSON.parse(store()?.getItem(KEY) ?? '[]') as Over[]) worst.set(`${o.kind}|${o.text}`, o);
+    } catch {
+      /* a fresh start */
+    }
+    timer = window.setInterval(tick, 200);
+  }
 }

@@ -6,6 +6,7 @@ import { GameEvent, gameEvents } from '../game/gameEvents';
 import { learnBus } from '../learn/bus';
 import { learnUi } from '../ui/learnUi';
 import { T } from '../ui/tokens';
+import { BUDGET, brief, countWords } from '../ui/words';
 
 /** Something the player is reading is up: notices wait until it closes (one thing at a time). */
 const cardOpen = () => Boolean(missions.modal || orders.modal || learnUi.busy() || learnBus.panelOpen || document.querySelector('.cc-card'));
@@ -224,6 +225,14 @@ const Banner: React.FC = () => {
 
 /* ---------------- top-centre notifications (queued) ---------------- */
 type Note = Extract<GameEvent, { type: 'notify' }> & { id: number };
+/** A notice is one line: its title, and the opening of its body only when both fit the toast budget. */
+const noteTail = (n: { title: string; body?: string }) => {
+  if (!n.body) return '';
+  const head = brief(n.body, BUDGET.toast).head.replace(/[.。]$/, '');
+  return countWords(n.title) + countWords(head) <= BUDGET.toast ? head : '';
+};
+/** long enough to read at an easy pace, never less than 2.6 s */
+const noteLife = (n: { title: string; body?: string }) => Math.max(2600, 1400 + 300 * (countWords(n.title) + countWords(noteTail(n)) + [...n.title].filter((c) => /[\u3400-\u9fff]/.test(c)).length));
 const Notifications: React.FC = () => {
   const [current, setCurrent] = useState<Note | null>(null);
   const queue = useRef<Note[]>([]);
@@ -249,7 +258,7 @@ const Notifications: React.FC = () => {
       }
       busy.current = true;
       setCurrent(n);
-      timer = setTimeout(next, 4000);
+      timer = setTimeout(next, noteLife(n) + 200);
     };
     const off = gameEvents.on((e) => {
       if (e.type !== 'notify') return;
@@ -280,11 +289,11 @@ const Notifications: React.FC = () => {
   if (!current) return null;
   return (
     <div id="hud-notify" className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none" style={{ top: 'calc(14px + var(--zb-safe-t))' }}>
-      <div key={current.id} className="zb-toast" style={{ ['--life' as string]: '3800ms', alignItems: 'center', gap: 14 }}>
+      <div key={current.id} className="zb-toast" style={{ ['--life' as string]: `${noteLife(current)}ms`, alignItems: 'center', gap: 12 }}>
         {current.hanzi && <span className="zb-hz" lang="zh-Hans">{current.hanzi}</span>}
-        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ font: `500 13px/1.3 ${T.ui}`, color: T.g1 }}>{current.title}</span>
-          {current.body && <span style={{ font: `500 13px/1.3 ${T.ui}`, color: T.g2 }}>{current.body}</span>}
+        <span style={{ font: `500 13px/1.3 ${T.ui}`, color: T.g1, minWidth: 0 }}>
+          {current.title}
+          {noteTail(current) && <span style={{ color: T.g2 }}> · {noteTail(current)}</span>}
         </span>
       </div>
     </div>

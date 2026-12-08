@@ -35,6 +35,14 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
+// The word budget (src/ui/words.ts): every surface shown during this run is measured against it.
+await page.evaluateOnNewDocument(() => {
+  try {
+    sessionStorage.setItem('zbWordsWatch', '1');
+  } catch {
+    /* no storage: the check below reports nothing measured */
+  }
+});
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
@@ -413,6 +421,8 @@ try {
     await sleep(800);
   }
 
+  const wordsOver = (await page.evaluate(() => (window.__words ? window.__words.over() : null)).catch(() => null)) ?? null;
+  ok(wordsOver !== null && wordsOver.length === 0, `every surface stayed within its word budget${wordsOver === null ? ' (not measured)' : wordsOver.length ? ': ' + wordsOver.slice(0, 6).map((o) => `${o.kind} ${o.words}/${o.max} ${o.where} "${o.text.slice(0, 70)}"`).join(' | ') : ''}`);
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 } catch (e) {
   ok(false, `crashed: ${e}`);
