@@ -49,6 +49,8 @@ export interface FacadeSpec {
   bands?: boolean;
   /** share of shutters standing open (0..1) */
   open: number;
+  /** the unit's awning over the five-foot way: null = none; left out = by the street's habit */
+  awning?: { kind: 'fixed' | 'retract' | 'tin'; color: string; text?: string; fg?: string; stripe?: string } | null;
   /** dated source this unit was matched to */
   src?: string;
 }
@@ -121,11 +123,11 @@ const T2 = { style: 'trans2' as const, bays: 3, french: 'centre' as const, panel
 const PG = { style: 'late' as const, bays: 3, head: 'arch' as const, french: 'all' as const, fanlight: true, pilaster: 'corinth' as const, bayPilasters: true, cornice: 'dentil' as const, top: 'eave' as const, open: 0.05, src: PAGODA_2025 };
 
 export const HERO_SPECS = {
-  templeCream: { ...T2, wall: '#ece8dc', trim: '#4f8fd0', shutter: '#3f7fc8', panel: '#4f8fd0', frame: '#f1efe8', capCol: '#f1efe8', open: 0.45 },
-  templePink: { ...T2, wall: '#d9566d', trim: '#f1ede4', shutter: '#e9e4d9', panel: '#f1ede4', frame: '#f1ede4', open: 0.3 },
-  templeBlue: { ...T2, wall: '#1d5cb6', trim: '#e0ad38', shutter: '#d6b47a', panel: '#e3b03a', frame: '#d6b47a', capCol: '#1d5cb6', courseCol: '#1d5cb6', open: 0 },
-  pagodaCream: { ...PG, wall: '#efe3b8', trim: '#f8f5ea', shutter: '#f3f1ea', frame: '#f3f1ea', pilasterCol: '#efe3b8' },
-  pagodaGreen: { ...PG, wall: '#bfe3c0', trim: '#f4f6ee', shutter: '#2f6b4f', frame: '#f3f1ea', pilasterCol: '#bfe3c0' },
+  templeCream: { ...T2, wall: '#ece8dc', trim: '#4f8fd0', shutter: '#3f7fc8', panel: '#4f8fd0', frame: '#f1efe8', capCol: '#f1efe8', open: 0.45, awning: { kind: 'fixed' as const, color: '#2a2d30' } },
+  templePink: { ...T2, wall: '#d9566d', trim: '#f1ede4', shutter: '#e9e4d9', panel: '#f1ede4', frame: '#f1ede4', open: 0.3, awning: { kind: 'fixed' as const, color: '#1f4a3c', text: 'Incense full pot    TEL : 6221 1588', fg: '#e9e4d2' } },
+  templeBlue: { ...T2, wall: '#1d5cb6', trim: '#e0ad38', shutter: '#d6b47a', panel: '#e3b03a', frame: '#d6b47a', capCol: '#1d5cb6', courseCol: '#1d5cb6', open: 0, awning: { kind: 'retract' as const, color: '#b3262b', text: '彭城小厨', fg: '#f3e3b0' } },
+  pagodaCream: { ...PG, wall: '#efe3b8', trim: '#f8f5ea', shutter: '#f3f1ea', frame: '#f3f1ea', pilasterCol: '#efe3b8', awning: null },
+  pagodaGreen: { ...PG, wall: '#bfe3c0', trim: '#f4f6ee', shutter: '#2f6b4f', frame: '#f3f1ea', pilasterCol: '#bfe3c0', awning: null },
 };
 
 HERO_ROWS.push(
@@ -182,4 +184,27 @@ export function specForUnit(road: string, floors: number, seed: number, look: Su
   if (style === 'trans1' && h(seed * 4.3) < 0.4) spec.head = 'flat';
   if (style === 'deco' && h(seed * 6.1) < 0.35) { spec.glazing = 'shutter'; spec.panelBelow = 'rect'; }
   return spec;
+}
+
+/**
+ * Awning of a unit with no record of its own, by the street's habit in dated Commons photos:
+ *  - Temple St (2018-10-05, 2023-08-13, 2025-02-24, 2026-02-17): most shops, sloped canvas in dark green, maroon or
+ *    red, a few black; both fixed frames and folding-arm awnings;
+ *  - Mosque St (2025-02-24): dark navy or black awnings on a good share of fronts;
+ *  - Pagoda, Trengganu and Sago St: none (the street-market kiosks stand in front); Smith St: none (glass roof);
+ *  - elsewhere: unverified, kept sparse.
+ */
+export function streetAwning(road: string, seed: number): FacadeSpec['awning'] {
+  const r = h(seed * 6.7 + 2.1), c = h(seed * 3.3 + 5.9);
+  let p = 0.2, cols = ['#2a2d30', '#1f4a3c', '#7a1f2e', '#27364f'];
+  if (/Temple/.test(road)) { p = 0.7; cols = ['#1f4a3c', '#7a1f2e', '#b3262b', '#7a1f2e', '#1f4a3c', '#2a2d30']; }
+  else if (/Mosque/.test(road)) { p = 0.45; cols = ['#1d2433', '#22252a', '#1d2433', '#7a1f2e']; }
+  else if (/Pagoda|Trengganu|Sago|Smith/.test(road)) p = 0;
+  if (r >= p) return null;
+  return { kind: h(seed * 9.9) < 0.35 ? 'retract' : 'fixed', color: cols[Math.floor(c * cols.length)] };
+}
+
+/** Side and rear elevations of a row: plain render in the row's wall paint, two shuttered openings a bay, no dressings. */
+export function rearSpec(row: FacadeSpec, seed: number): FacadeSpec {
+  return { style: 'early', wall: row.wall, trim: row.wall, shutter: row.shutter, frame: row.frame, bays: 2, head: 'flat', french: 'none', panelBelow: 'none', pilaster: 'none', cornice: 'plain', top: row.top, open: 0.12 + h(seed) * 0.1, glazing: row.glazing, awning: null };
 }

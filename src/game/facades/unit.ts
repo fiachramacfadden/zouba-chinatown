@@ -49,6 +49,8 @@ export interface UnitCtx {
   /** this unit ends the row on that side (mouldings return into the side wall) */
   endL: boolean;
   endR: boolean;
+  /** side or rear elevation: no cornices (the layer runs its own along the whole wall), no downpipe */
+  plain?: boolean;
 }
 
 function h(n: number) {
@@ -98,7 +100,8 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
     const useed = c.seed + f * 7.7;
     // string course under this storey (the first one is the cornice over the five-foot way)
     const sc = f === 0 ? scaleProf(CORNICE, 0.26, 0.3) : scaleProf(STRING, spec.style === 'late' ? 0.16 : 0.11, 0.2);
-    pen.mould(k.plaster, s0, s1, 0, sc, courseC, c.endL, c.endR, y0 - (f === 0 ? 0.04 : 0.1));
+    if (!c.plain) pen.mould(k.plaster, s0, s1, 0, sc, courseC, c.endL, c.endR, y0 - (f === 0 ? 0.04 : 0.1));
+    else pen.rect(k.plaster, s0, s1, y0 - 0.1, y0 + (f === 0 ? 0.26 : 0.1), 0, wall);
     const yb = y0 + (f === 0 ? 0.26 : 0.1); // top of the string course
 
     // this storey's room light after dark: 0 dark, 1 warm bulb, 2 cool-white tube, 3 television
@@ -259,6 +262,7 @@ export function buildUnitUpper(k: UnitSinks, c: UnitCtx) {
   // ---- roof cornice
   const yc = top + c.frieze;
   const cp = spec.cornice === 'band' ? scaleProf(STRING, 0.14, 0.24) : scaleProf(CORNICE, spec.top === 'eave' ? 0.2 : 0.34, spec.top === 'eave' ? 0.24 : 0.34);
+  if (c.plain) return;
   pen.mould(k.plaster, s0, s1, 0, cp, courseC, c.endL, c.endR, yc - 0.1);
   if (spec.cornice === 'dentil' && fine) {
     const nd = Math.max(1, Math.round(W / DENTIL_RUN));

@@ -8,14 +8,14 @@ import { claimShopfront } from '../interiors/registry';
 import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRooms/openings';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
-import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
+import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W } from './shopfrontArt';
 import { Pen } from './facades/geo';
 import { pier } from './facades/ffw';
 import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
-import { heroSpecsForFront, specForUnit, styleFor } from './facades/specs';
-import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getUnitLook, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
+import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
 // Replaces the soft Google photogrammetry for low-rise buildings with crisp, GTA-style facades.
@@ -864,8 +864,6 @@ export async function buildShophouseLayer(
     const floorKind = ffwFloorKind(hash(bseed * 3.3));
     const bci = pickColour(cx, cz, bseed);
     place(cx, cz, -1, bci);
-    const surveyedWall = buildingWallLook(ring, cx, cz) ?? nearestWallLook(cx, cz); // side/end walls follow the surveyed fronts on this outline
-    const wallCol = surveyedWall ? new THREE.Color(surveyedWall) : facade(bci);
 
     // The two-storey Tanjong Pagar Rd row is the early type (Street View): no parapet on the street
     // front; the clay-tile roof runs down to a projecting eave over the cornice.
@@ -880,6 +878,8 @@ export async function buildShophouseLayer(
     }
     const rowSpec = mainFront ? specForUnit(mainFront.road, floors, bseed, null, rowStyle, rowHero) : null;
     const eaves = !!rowSpec && rowSpec.top === 'eave';
+    // side and end walls take the row's wall paint (colours come from the facade specs, never from the old street survey)
+    const wallCol = rowSpec ? new THREE.Color(rowSpec.wall) : facade(bci);
     const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
     // real party walls met on the street fronts (URA plot boundaries): carried up through the roof as fire walls
     const partyLines: [number, number][] = [];
@@ -900,20 +900,19 @@ export async function buildShophouseLayer(
           plasterB.wall(e.ax, e.az, e.bx, e.bz, CEIL, GROUND_H, e.nx, e.nz);
           // exposed side/back elevation: windows from the upper atlas, ~5 m per bay
           const nb = Math.max(1, Math.round(e.len / 5));
-          // tint the painted elevation from its palette colour to the surveyed wall colour
-          if (surveyedWall) {
-            const base = facade(bci);
-            upperB.setColor(new THREE.Color(Math.min(2.5, wallCol.r / Math.max(0.02, base.r)), Math.min(2.5, wallCol.g / Math.max(0.02, base.g)), Math.min(2.5, wallCol.b / Math.max(0.02, base.b))));
-          } else upperB.setColor('#ffffff');
+          // side and rear elevations: plain rendered wall with shuttered openings, built like the fronts
+          {
+            const la = (e.bx - e.ax) * e.rx + (e.bz - e.az) * e.rz > 0;
+            const sx = la ? e.ax : e.bx, sz = la ? e.az : e.bz;
+            const penS = new Pen(sx, sz, e.rx, e.rz, e.nx, e.nz);
+            const PS = (s: number, t = 0): [number, number] => [sx + e.rx * s - e.nx * t, sz + e.rz * s - e.nz * t];
+            const rear = rearSpec(rowSpec ?? specForUnit('', floors, bseed, null, rowStyle), bseed + i * 3.1);
+            for (let k = 0; k < nb; k++) buildUnitUpper(unitSinks, { pen: penS, P: PS, s0: (e.len * k) / nb, s1: (e.len * (k + 1)) / nb, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec: rear, seed: bseed * 1.7 + i * 9.1 + k * 3.3, detail: lowTier ? 0 : 1, endL: false, endR: false, plain: true });
+          }
           for (let k = 0; k < nb; k++) {
             const t0 = k / nb, t1 = (k + 1) / nb;
             const x0 = e.ax + (e.bx - e.ax) * t0, z0 = e.az + (e.bz - e.az) * t0;
             const x1 = e.ax + (e.bx - e.ax) * t1, z1 = e.az + (e.bz - e.az) * t1;
-            for (let f = 0; f < floors; f++) {
-              const idx = bci * 2 + (f % 2);
-              const [u0, v0, u1, v1] = tileUV(idx % 8, Math.floor(idx / 8), 8, 8);
-              upperB.wall(x0, z0, x1, z1, GROUND_H + f * FLOOR_H, GROUND_H + (f + 1) * FLOOR_H, e.nx, e.nz, [u0, v0, u1, v1]);
-            }
             // rear/side elevations carry most of the AC condensers
             if (hash(bseed + i * 3.7 + k * 1.3) < 0.55) {
               const f = Math.floor(hash(bseed + k * 9.1 + i) * floors);
@@ -977,8 +976,8 @@ export async function buildShophouseLayer(
         buildFront(e, ia, ib, i);
       }
       // frieze band (fronts paint theirs per unit), moulded cornice, parapet with coping
-      if (e.kind !== 'front') {
-        plasterB.setColor(e.kind === 'party' ? mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92) : mixc(wallCol, CREAM, 0.5));
+      if (e.kind === 'party') {
+        plasterB.setColor(mixc(wallCol, CREAM, 0.35).multiplyScalar(0.92));
         plasterB.wall(e.ax, e.az, e.bx, e.bz, top, top + FRIEZE_H, e.nx, e.nz);
       }
       if (e.kind === 'exposed') cornice(e.ax, e.az, e.bx, e.bz, e.nx, e.nz, top + FRIEZE_H); // fronts carry their own, unit by unit
@@ -1049,8 +1048,12 @@ export async function buildShophouseLayer(
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
         if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
-        const look = getUnitLook(mid[0], mid[1], e.nx, e.nz, w / 2); // real facade colours / canopy from Street View
-        const fcol = look?.wall ? new THREE.Color(look.wall) : facade(ci);
+        // The unit's facade spec (src/game/facades): hero rows first, then the row's style and street palette.
+        // The older street survey (UNIT_LOOKS) is no longer read here: colours come from dated Commons photos only.
+        const look = null as UnitLook | null;
+        const spec = specForUnit(e.road, floors, rowUniform ? bseed : useed, null, rowStyle, heroSpecs[k]);
+        spec.top = eaves ? 'eave' : spec.top === 'eave' ? 'parapet' : spec.top;
+        const fcol = new THREE.Color(spec.wall);
         const entry = SHOPS[signShop];
         unitShops.push(-1); // no invented vertical signboards
 
@@ -1105,14 +1108,18 @@ export async function buildShophouseLayer(
         // --- shop name, mounted where Street View shows it (entry.signMount). Real shophouses carry no name on
         // the tile canopy, pilaster faces or upper floors: by default it is a board over the doors inside the
         // five-foot way, or the awning valance where there is an awning; 'facade' boards only where surveyed.
-        let awningCol = entry.awning || ((look?.canopy === 'metal' || look?.canopy === 'fabric') ? look.canopyColor || '#5f6468' : look?.fabric);
-        const mounts = new Set((entry.signMount ?? (awningCol && entry.real ? 'awning' : 'inner')).split('+'));
-        if (mounts.has('awning') && !awningCol && hasShop && entry.real) awningCol = entry.bg;
+        // Awnings: a hero unit's own, else by the street's habit in dated photos (specs.ts streetAwning).
+        const awn = spec.awning !== undefined ? spec.awning : hasShop ? streetAwning(e.road, useed) : null;
+        let awningCol: string | undefined = awn?.color;
+        const mounts = new Set((entry.signMount ?? 'inner').split('+'));
+        if (!awn && mounts.delete('awning')) mounts.add('inner');
         // Kreta Ayer core: no sloped canvas awnings (the upper floor already shades the five-foot way).
         // Shops there hang roll-down bamboo chicks or PVC sun blinds at the column line, and the name
         // goes on the board over the doors instead of a valance.
         const [umx, umz] = P((s0 + s1) / 2, 0);
-        const blind: 'bamboo' | 'pvc' | undefined = awningCol && look?.canopy !== 'metal' && inChinatownCore(umx, umz) ? (hash(useed * 3.3) < 0.55 ? 'bamboo' : 'pvc') : undefined;
+        // (roll-down bamboo and PVC blinds stay available in awnings.ts, but no dated photo of these streets shows one yet)
+        const blind = undefined as 'bamboo' | 'pvc' | undefined;
+        void umx; void umz;
         if (blind) {
           if (mounts.delete('awning')) mounts.add('inner');
           awningCol = D > 0 ? (blind === 'bamboo' ? ['#b8975e', '#a88552', '#c2a46c'][Math.floor(hash(useed * 5.1) * 3)] : ['#3d6b55', '#3f5f86', '#6f7a74'][Math.floor(hash(useed * 7.9) * 3)]) : undefined;
@@ -1174,16 +1181,14 @@ export async function buildShophouseLayer(
             const drop = 0.7 + hash(useed * 9.7) * 0.9;
             queueAwning({ ax: b0x, az: b0z, bx: b1x, bz: b1z, ox: e.nx, oz: e.nz, y: BEAM_B - 0.02, depth: 0.04, drop, color: awningCol, blind });
           } else {
-            const aText = entry.awningText ?? look?.awningText ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
-            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: entry.real ? entry.fg : undefined, kind: look?.canopy === 'metal' ? 'tin' : undefined });
+            const aText = awn?.text ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
+            queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: awn?.fg, kind: awn?.kind, stripe: awn?.stripe });
           }
         }
 
         // --- upper storeys of this unit
         {
           // upper storeys from the unit's facade spec (src/game/facades): hero rows first, then the row's style
-          const spec = specForUnit(e.road, floors, rowUniform ? bseed : useed, look, rowStyle, heroSpecs[k]);
-          spec.top = eaves ? 'eave' : spec.top === 'eave' ? 'parapet' : spec.top;
           const endOf = (adj: Edge) => adj.kind !== 'party' && adj.nx * e.nx + adj.nz * e.nz < 0.7;
           buildUnitUpper(unitSinks, {
             pen, P, s0, s1, y0: GROUND_H, storey: FLOOR_H, floors, frieze: FRIEZE_H, spec, seed: useed, detail: lowTier ? 0 : 1,
@@ -1342,7 +1347,7 @@ export async function buildShophouseLayer(
             plasterB.flat([P(sc - 0.13, COL), P(sc + 0.13, COL), P(sc + 0.13, D), P(sc - 0.13, D)], CEIL - 0.28, false);
           }
           // Peranakan glazed-tile dado on the street face of some columns
-          if (tilesAt(qx, qz, e.nx, e.nz) ?? hash(qx * 0.91 + qz * 1.37) < 0.45) {
+          if (hash(qx * 0.91 + qz * 1.37) < 0.18) {
             const [t0x, t0z] = P(sc - COL / 2 + 0.05, -0.004), [t1x, t1z] = P(sc + COL / 2 - 0.05, -0.004);
             tileB.wall(t0x, t0z, t1x, t1z, 0.42, 1.32, e.nx, e.nz, [0, 0, (COL - 0.1) / 0.15, 0.9 / 0.15]);
           }
