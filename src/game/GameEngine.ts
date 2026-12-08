@@ -55,7 +55,7 @@ import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamag
 import { CrashFx } from './drive/crashFx';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
-import { geometryBytesReleased, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
+import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
@@ -1988,7 +1988,11 @@ export class GameEngine {
    * person, vehicle, the player or the photo sky also uses, or that shares its canvas with another
    * texture, keeps its copy (they swap, repaint or clone).
    */
-  private releaseStaticTextureCopies() {
+  /**
+   * Sources drawn only by the static city: each with every texture that samples it. Anything a person,
+   * vehicle, the player or the photo sky also uses, or whose canvas another source shares, is left out.
+   */
+  private staticTextureSources() {
     const dynamicRoots = new Set<THREE.Object3D>([this.playerRoot]);
     if (this.tiles) dynamicRoots.add(this.tiles.group); // tile photos are released as they load
     for (const p of this.people) dynamicRoots.add(p.obj);
@@ -2034,9 +2038,17 @@ export class GameEngine {
       if (!list) bySource.set(t.source, (list = []));
       list.push(t);
     }
-    let now = 0, later = 0;
+    const out = new Map<THREE.Source, THREE.Texture[]>();
     for (const [src, list] of bySource) {
       if (list.some((t) => !verdict.get(t) || !releasable(t)) || (users.get(src.data)?.size ?? 0) > 1) continue;
+      out.set(src, list);
+    }
+    return out;
+  }
+
+  private releaseStaticTextureCopies() {
+    let now = 0, later = 0;
+    for (const [src, list] of this.staticTextureSources()) {
       if (list.every((t) => isUploaded(this.renderer, t))) {
         releaseSource(src);
         now++;
@@ -2046,6 +2058,27 @@ export class GameEngine {
       }
     }
     console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far`);
+  }
+
+  /**
+   * Low tier (docs/perf/BUDGETS.md): the static city's big canvas atlases and photos go to the GPU
+   * at half width and height, a quarter of the memory. Done before their first upload.
+   */
+  private halveStaticTexturesForLowTier() {
+    if (this.quality.tier !== 'low') return;
+    let n = 0, saved = 0;
+    for (const [src, list] of this.staticTextureSources()) {
+      if (list.some((t) => isUploaded(this.renderer, t))) continue;
+      const d = src.data as { width: number; height: number };
+      if (d.width * d.height < 1024 * 1024) continue;
+      const half = halveImage(src.data as CanvasImageSource & { width: number; height: number });
+      if (!half) continue;
+      saved += d.width * d.height * 3;
+      src.data = half;
+      src.needsUpdate = true;
+      n++;
+    }
+    console.info(`[mem] low tier: ${n} textures at half size, ${(saved / 1048576).toFixed(0)} MB less`);
   }
 
   /**
@@ -2073,6 +2106,7 @@ export class GameEngine {
 
   private async warmUpGpu() {
     try {
+      this.halveStaticTexturesForLowTier();
       this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
       const world = await this.warmPass();
       this.drawOnce = true;

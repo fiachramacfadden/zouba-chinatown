@@ -179,3 +179,23 @@ export function recycleIdleDracoWorkers(loader: object): number {
   l.workerPool.length = 0;
   return n;
 }
+
+/** A half-size copy of an image or canvas (the low tier's textures), or null if it cannot be drawn. */
+export function halveImage(img: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement | null {
+  try {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, img.width >> 1);
+    c.height = Math.max(1, img.height >> 1);
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+      img.width = 0; // the full-size canvas's backing store goes now
+      img.height = 0;
+    } else if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) img.close();
+    return c;
+  } catch {
+    return null;
+  }
+}
