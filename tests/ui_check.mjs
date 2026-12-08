@@ -257,7 +257,10 @@ try {
     ok((await audioCalls()) === a0, 'no audio on look or on opening the card');
     await page.keyboard.press('Space');
     await sleep(600);
-    ok((await audioCalls()) > a0, 'Space on the card asks for the word (opt-in audio)');
+    // with the AI down (out of credit), "hear it" stays silent and says so once instead of asking the server
+    const aiDown = await ev(() => window.__ai?.state().available === false);
+    const offlineNote = await ev(() => /Voice offline/.test(document.body.innerText));
+    ok((await audioCalls()) > a0 || (aiDown && offlineNote), `Space on the card asks for the word (opt-in audio${aiDown ? '; AI down: "Voice offline" note' : ''})`);
     await page.keyboard.press('KeyQ');
     await sleep(300);
     ok(!(await ev(() => window.__learn.card())), 'Q closes it');

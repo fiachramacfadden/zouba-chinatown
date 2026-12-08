@@ -14,6 +14,7 @@ import { gradeSpeech } from '../../learn/speak';
 import { canSpeakTest } from '../../learn/gate';
 import { isTaught } from '../../learn/taught';
 import { phrasebook } from '../../learn/phrasebook';
+import { gameEvents } from '../../game/gameEvents';
 
 /*
  * Ordering at a hawker stall or kopitiam (src/food/order.ts). One opaque card, top centre, in the
@@ -298,8 +299,13 @@ const PayCard: React.FC<{ v: Extract<OrderView, { kind: 'pay' }>; cash: number }
   </Shell>
 );
 
+/**
+ * Served: the dish, the hawker's line (pinyin under it) and what you paid. The "next time" hints (a new
+ * dish for the phrasebook, ask for 老样子) follow as a small toast once the card closes (servedToast).
+ */
 const ServedCard: React.FC<{ v: Extract<OrderView, { kind: 'served' }> }> = ({ v }) => {
   const nm = numMw(v.qty, dishMw(v.dish));
+  const qi = Math.round(v.qi * 100);
   return (
     <Shell view="served" data={{ stall: v.stall.id, dish: v.dish.id, qty: String(v.qty), paid: String(v.paid), cents: String(v.cents) }}>
       <Kicker color={KEY_GREEN}>{v.takeaway ? '打包 · Takeaway' : isDrink(v.dish) ? 'Enjoy your drink' : 'Enjoy your meal'}</Kicker>
@@ -307,26 +313,24 @@ const ServedCard: React.FC<{ v: Extract<OrderView, { kind: 'served' }> }> = ({ v
         <ToneHanzi hz={nm.hz + v.dish.hz} py={`${nm.py} ${v.dish.py}`} className="text-[28px] font-bold leading-none" />
         <span className="text-[18px] font-bold leading-none" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{v.dish.en}</span>
       </div>
-      <LineBlock line={v.line} />
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
+      <div title={v.line.en}>
+        <LineBlock line={{ ...v.line, showEn: false }} />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
         <span>Paid <span style={{ color: KEY_GREEN }}>{money(v.paid)}</span>{v.paid < v.cents ? <span className="text-white/60 font-normal"> (the rest is on the house)</span> : null}</span>
-        <span style={{ color: '#8ff0c8' }}><span className="font-cn">气</span> Energy +{Math.round(v.qi * 100)}%</span>
+        {qi > 0 && <span style={{ color: '#8ff0c8' }}><span className="font-cn">气</span> Energy +{qi}%</span>}
         {v.bonus > 0 && <span style={{ color: KEY_GREEN }}>Said it aloud +${v.bonus}</span>}
+        <button data-done className="ml-auto cursor-pointer text-white font-semibold" onClick={() => orders.cont()}><GtaKey small>Enter</GtaKey> Done</button>
       </div>
-      <div className="mt-1.5 text-[12px] text-white/65">
-        {v.first ? (
-          <>New dish for your phrasebook: <ToneHanzi hz={v.dish.hz} py={v.dish.py} className="font-semibold" /> <TonePinyin py={v.dish.py} /></>
-        ) : (
-          <>You have had this here {v.times}×{v.times >= 2 ? '. Next time, ask for 老样子 (the usual).' : '.'}</>
-        )}
-      </div>
-      <Footer>
-        <span><GtaKey small>Tab</GtaKey> phone · 我的词典 lists every dish you have ordered</span>
-        <button data-done className="cursor-pointer text-white font-semibold" onClick={() => orders.cont()}><GtaKey small>Enter</GtaKey> Done</button>
-      </Footer>
     </Shell>
   );
 };
+
+/** The small "next time" note after a meal: a new dish in the phrasebook, or ask for 老样子 (the usual). */
+function servedToast(v: Extract<OrderView, { kind: 'served' }>) {
+  if (v.first) gameEvents.emit({ type: 'notify', title: 'New dish in your phrasebook', body: `${v.dish.hz} ${v.dish.py} · ${v.dish.en}. Tab: phone, 我的词典.`, hanzi: v.dish.hz });
+  else if (v.times >= 2) gameEvents.emit({ type: 'notify', title: '老样子 lǎo yàng zi · the usual', body: `You have had this here ${v.times}×. Next time, ask for 老样子.`, hanzi: '老样子' });
+}
 
 export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
   useOrders();
@@ -337,6 +341,16 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
   useEffect(() => setRec({ phase: 'idle' }), [key]);
   const stateRef = useRef({ v });
   stateRef.current = { v };
+  // once the served card closes, its "next time" note follows as a small toast
+  const servedRef = useRef<Extract<OrderView, { kind: 'served' }> | null>(null);
+  useEffect(() => {
+    if (v?.kind === 'served') servedRef.current = v;
+    else if (servedRef.current) {
+      const done = servedRef.current;
+      servedRef.current = null;
+      setTimeout(() => servedToast(done), 450);
+    }
+  }, [v]);
 
   useEffect(() => {
     const target = () => {
