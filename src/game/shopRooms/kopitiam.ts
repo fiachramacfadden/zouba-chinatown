@@ -101,10 +101,11 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   const cx0 = Math.min(X(sx0), X(W - 0.1)), cx1 = Math.max(X(sx0), X(W - 0.1));
   steelCounter(b, dc, cx0, 0.34, cx1, 0.92, CH, 'z-');
   const rx0 = Math.min(X(sx0), X(sx0 + retW)), rx1 = Math.max(X(sx0), X(sx0 + retW));
-  steelCounter(b, dc, rx0, 0.92, rx1, 2.5, CH);
+  const deep = Dp > 3.25; // room for the kopi station along the wall behind the counter
+  if (Dp > 1.7) steelCounter(b, dc, rx0, 0.92, rx1, Math.min(2.5, Dp - 0.3), CH);
   const bx0 = Math.min(X(W - 0.08 - benchW), X(W - 0.08)), bx1 = Math.max(X(W - 0.08 - benchW), X(W - 0.08));
   const BH = 0.86;
-  steelCounter(b, dc, bx0, 1.3, bx1, 3.0, BH);
+  if (deep) steelCounter(b, dc, bx0, 1.3, bx1, 3.0, BH);
   const stallMid = (sx0 + W - 0.1) / 2;
   const aisleMid = (sx0 + retW + W - 0.08 - benchW) / 2;
 
@@ -129,32 +130,32 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
 
   // on the return counter (facing the tables): trays of cups ready to go out, egg tray, specials cards
   const retMid = X(sx0 + retW / 2);
-  eggTray(b, b.at(retMid, CH, 1.2));
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) kopiCup(b, b.at(retMid - 0.08 + j * 0.16, CH, 1.62 + i * 0.16, rnd() * 6), (i + j) % 3 === 0, false);
-  slicePlate(b, dc, b.at(retMid, CH, 2.25), 5);
+  if (Dp > 1.8) eggTray(b, b.at(retMid, CH, 1.2));
+  if (Dp > 2.5) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) kopiCup(b, b.at(retMid - 0.08 + j * 0.16, CH, 1.62 + i * 0.16, rnd() * 6), (i + j) % 3 === 0, false);
+  if (Dp > 2.8) slicePlate(b, dc, b.at(retMid, CH, 2.25), 5);
 
   // the kopi station on the back bench: urn, pots with their socks, milk tins, toast grill, bread
   const benchX = X(W - 0.08 - benchW / 2);
-  waterUrn(b, b.at(benchX, BH + 0.03, 1.55, RY(-Math.PI / 2)));
-  for (const [dz, ry] of [[1.92, 0.5], [2.1, 2.3], [2.28, -0.6]] as [number, number][]) {
+  if (deep) waterUrn(b, b.at(benchX, BH + 0.03, 1.55, RY(-Math.PI / 2)));
+  if (deep) for (const [dz, ry] of [[1.92, 0.5], [2.1, 2.3], [2.28, -0.6]] as [number, number][]) {
     const px = benchX + (flip ? -1 : 1) * (dz === 2.1 ? -0.1 : 0.08);
     kopiPot(b, b.at(px, BH, dz, ry));
     if (dz !== 2.1) kopiSock(b, b.at(px, BH + 0.215, dz, ry + 2));
   }
   // condensed milk (two, with evaporated milk stacked on them), a tin of malt drink with tea dust on top
   const tin = (dx: number, z: number, y: number, k: number, big = false) => labelTin(b, dc, b.at(benchX + (flip ? -dx : dx), BH + y, z, rnd() * 6), k, big ? 0.052 : 0.037, big ? 0.12 : 0.082);
-  tin(0.13, 2.44, 0, 0);
-  tin(0.05, 2.46, 0, 0);
-  tin(0.09, 2.45, 0.086, 1);
-  tin(-0.12, 2.45, 0, 2, true);
-  tin(-0.12, 2.45, 0.124, 3);
+  if (deep) tin(0.13, 2.44, 0, 0);
+  if (deep) tin(0.05, 2.46, 0, 0);
+  if (deep) tin(0.09, 2.45, 0.086, 1);
+  if (deep) tin(-0.12, 2.45, 0, 2, true);
+  if (deep) tin(-0.12, 2.45, 0.124, 3);
   // tins in use beside the pots, lids bent up, and a rag
-  openTin(b, dc, b.at(benchX + (flip ? 0.16 : -0.16), BH, 2.02, rnd() * 6), 0);
-  openTin(b, dc, b.at(benchX + (flip ? 0.2 : -0.2), BH, 2.2, rnd() * 6), 1);
-  b.box({ color: '#d9c9a8', roughness: 0.95 }, benchX + (flip ? 0.18 : -0.18), BH, 1.8, 0.16, 0.012, 0.1, 0.4, { detail: true });
-  toastGrill(b, dc, b.at(benchX, BH, 2.78, Math.PI / 2));
+  if (deep) openTin(b, dc, b.at(benchX + (flip ? 0.16 : -0.16), BH, 2.02, rnd() * 6), 0);
+  if (deep) openTin(b, dc, b.at(benchX + (flip ? 0.2 : -0.2), BH, 2.2, rnd() * 6), 1);
+  if (deep) b.box({ color: '#d9c9a8', roughness: 0.95 }, benchX + (flip ? 0.18 : -0.18), BH, 1.8, 0.16, 0.012, 0.1, 0.4, { detail: true });
+  if (deep) toastGrill(b, dc, b.at(benchX, BH, 2.78, Math.PI / 2));
   // the cup cabinet on the wall above the bench
-  mugRack(b, b.at(X(W - 0.003), 1.36, 2.15, RY(-Math.PI / 2)), 1.6);
+  if (deep) mugRack(b, b.at(X(W - 0.003), 1.36, 2.15, RY(-Math.PI / 2)), 1.6);
   // spare pots hang from a rail over the counter, behind the menu
   const railY = 2.07, railZ = 0.84, railA = X(sx0 + 0.35), railB = X(W - 0.45);
   b.rod(KM.chrome, [railA, railY, railZ], [railB, railY, railZ], 0.008, 6);
@@ -165,10 +166,10 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     kopiPot(b, b.at(x, railY - 0.29, railZ, (rnd() - 0.5) * 0.5, 0, 0, 0.9));
   }
   // the cloth socks drying on a hook between the cabinet and the counter
-  sockBunch(b, b.at(X(W - 0.004), 1.78, 1.18, RY(-Math.PI / 2)), 5);
+  if (Dp > 1.6) sockBunch(b, b.at(X(W - 0.004), 1.78, 1.18, RY(-Math.PI / 2)), 5);
   // drinks fridge and crates along the wall past the bench
-  drinksFridge(b, dc, b.at(X(W - 0.4), 0, 3.42, RY(-Math.PI / 2)), rnd);
-  shadowBlob(b, dc, X(W - 0.4), 3.42, 1.0, 1.0);
+  if (Dp > 4.0) drinksFridge(b, dc, b.at(X(W - 0.4), 0, 3.42, RY(-Math.PI / 2)), rnd);
+  if (Dp > 4.0) shadowBlob(b, dc, X(W - 0.4), 3.42, 1.0, 1.0);
   if (Dp > 5.2) crateStack(b, dc, X(W - 0.33), 4.14, RY(Math.PI / 2), 3 + Math.floor(rnd() * 2), ['#e0b81c', '#1f7a3d', '#e0b81c', '#b3141d']);
   // the menu over the counter, facing the five-foot way
   menuLightbox(b, dc.menu[Math.floor(rnd() * dc.menu.length)], X(stallMid), 2.44, 0.62, Math.min(2.05, SW - 0.3), 0.58, Math.PI, H);
@@ -181,12 +182,12 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   // the one you order from: behind the counter, facing the five-foot way (matches the order card's auntie / uncle)
   const female = o.sign >= 0 ? o.sign % 2 === 0 : rnd() < 0.6;
   people.push({
-    x: X(aisleMid), z: 1.42, face: Math.PI, role: 'staff', female, variant: variant++, must: true, talk: true,
+    x: X(aisleMid), z: Math.min(1.42, Dp - 0.45), face: Math.PI, role: 'staff', female, variant: variant++, must: true, talk: true,
     attire: rnd() < 0.5 ? { apron: ['#7a1a1a', '#1f3b5c', '#2f2f2f'][Math.floor(rnd() * 3)] } : { shirt: ['#bfe0f2', '#f2f2f2', '#f6d7a8'][Math.floor(rnd() * 3)] },
     name: female ? 'Auntie' : 'Uncle',
   });
   // a helper at the kopi station, back to the room
-  if (rnd() < 0.7) people.push({ x: X(aisleMid + 0.06), z: 2.3, face: RY(Math.PI / 2), role: 'staff', female: !female, variant: variant++, attire: { apron: '#2f2f2f' } });
+  if (deep && rnd() < 0.7) people.push({ x: X(aisleMid + 0.06), z: 2.3, face: RY(Math.PI / 2), role: 'staff', female: !female, variant: variant++, attire: { apron: '#2f2f2f' } });
 
   // ------------------------------------------------------------ tables, chairs, diners
   // Tables in room coordinates; `seats` are the ways the sitters look (0 = inward, PI = out to the street).
@@ -265,9 +266,9 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   // back wall: the altar shelf high up, hand basin, red paper, spare stools and gas for the kitchen
   const backMid = kitchen ? X((1.25 + W) / 2) : W / 2; // clear of the kitchen doorway (canonical x 0.35..1.25)
   altarShelf(b, dc, backMid, 2.35, Dp - 0.004, Math.PI);
-  handBasin(b, dc, X(kitchen ? 1.8 : 0.6), Dp - 0.004, Math.PI);
+  if (Dp > 2.4) handBasin(b, dc, X(kitchen ? 1.8 : 0.6), Dp - 0.004, Math.PI);
   wallPrint(b, dc.redPaper[1], backMid + 0.62, 2.0, Dp - 0.004, 0.16, 0.54, Math.PI, null, '#b3141d');
-  stoolStack(b, dc, X(W - 0.42), Dp - 0.4, 4 + Math.floor(rnd() * 3));
+  if (Dp > 3.2) stoolStack(b, dc, X(W - 0.42), Dp - 0.4, 4 + Math.floor(rnd() * 3));
   if (kitchen) gasCylinder(b, dc, X(W - 0.95), Dp - 0.3, rnd() < 0.5 ? '#b0261c' : '#3a6ea5');
 
   // ------------------------------------------------------------ ceiling: tubes and fans down the room, conduit

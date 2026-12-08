@@ -140,12 +140,17 @@ export function reportShopOpening(r: OpeningReport): number {
   const ax = -r.nz, az = r.nx; // left to right as seen from the street
   const mx = (r.p0[0] + r.p1[0]) / 2, mz = (r.p0[1] + r.p1[1]) / 2;
   // depth of the plot behind the middle and both ends of the opening: the room must fit all three
-  let depth = Infinity;
-  for (const f of [0.08, 0.5, 0.92]) {
+  const ds: number[] = [];
+  for (const f of [0.08, 0.3, 0.5, 0.7, 0.92]) {
     const x = r.p0[0] + (r.p1[0] - r.p0[0]) * f, z = r.p0[1] + (r.p1[1] - r.p0[1]) * f;
-    depth = Math.min(depth, depthInRing(r.ring, x + r.nx * 0.05, z + r.nz * 0.05, -r.nx, -r.nz));
+    ds.push(depthInRing(r.ring, x + r.nx * 0.05, z + r.nz * 0.05, -r.nx, -r.nz));
   }
-  if (!(depth > 2.2)) return -1; // too shallow for a room: keep the painted fill
+  ds.sort((a, b) => a - b);
+  // The shallowest sample, unless it is an outlier (a ray that slips out at a corner of a skewed plot): then the
+  // median. A shop on a plot with almost nothing behind the five-foot way still gets a room 2.4 m deep: the
+  // shopfront is real, so the stall behind it must be too.
+  let depth = ds[0] > 1.35 ? ds[0] : ds[2];
+  depth = Math.max(depth, 2.6);
   // side room up to the party walls, but never outside the building outline (sampled 1.5 m in)
   const sx = mx - r.nx * 1.5, sz = mz - r.nz * 1.5;
   const toL = nearestInRing(r.ring, sx, sz, -ax, -az), toR = nearestInRing(r.ring, sx, sz, ax, az);

@@ -19,6 +19,7 @@ import { roomDecals } from './roomTex';
 import { kopitiamRoom } from './kopitiam';
 import { shelfShopRoom } from './shelfShop';
 import { diningRoom } from './diningRoom';
+import { counterShopRoom } from './counterShop';
 import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle } from './types';
 
 export type RoomTier = 'low' | 'medium' | 'high';
@@ -36,9 +37,9 @@ const DEFAULT_LIGHT = { color: '#fff3df', power: 0.9 };
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
  */
-const LIGHT_GAIN = 2.3;
+const LIGHT_GAIN = 3.6;
 
-const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom];
+const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom];
 const kindOf = new Map<string, RoomKind>();
 for (const k of KINDS) for (const f of k.fronts) kindOf.set(f, k);
 supportShopFronts([...kindOf.keys()]);
@@ -277,7 +278,7 @@ class ShopRoomSystem {
       const w = Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]);
       const ax = (o.p1[0] - o.p0[0]) / w, az = (o.p1[1] - o.p0[1]) / w;
       const openH = o.topY - o.floorY;
-      const dims: RoomDims = { width: w + o.padL + o.padR, depth: Math.min(kind.maxDepth, o.depth - 0.3), height: openH + 0.55, openX0: o.padL, openX1: o.padL + w, openH };
+      const dims: RoomDims = { width: w + o.padL + o.padR, depth: Math.min(kind.maxDepth, o.depth - 0.18), height: openH + 0.55, openX0: o.padL, openX1: o.padL + w, openH };
       this.rooms.push({
         o, kind, dims, ox: o.p0[0] - ax * o.padL, oz: o.p0[1] - az * o.padL, ax, az, mx: (o.p0[0] + o.p1[0]) / 2, mz: (o.p0[1] + o.p1[1]) / 2,
         floorY: o.floorY + 0.003, state: 'far', group: null, meshes: null, content: null, fans: [], glass: null, people: [], wantPeople: false, d: Infinity, buildMs: 0,
@@ -597,6 +598,8 @@ class ShopRoomSystem {
       nearest: [...this.rooms].sort((a, b) => a.d - b.d).slice(0, 8).map((r) => ({
         id: r.o.id, front: r.o.front, sign: r.o.sign, d: +r.d.toFixed(1), state: r.state, w: +r.dims.width.toFixed(2), depth: +r.dims.depth.toFixed(2), plot: +r.o.depth.toFixed(1), people: r.people.length,
         slots: r.content?.people.length ?? null, buildMs: +r.buildMs.toFixed(1), tris: r.meshes ? r.meshes.tris : null, calls: r.meshes ? r.meshes.calls : null, mid: [+r.mx.toFixed(2), +r.mz.toFixed(2)], n: [+r.o.nx.toFixed(3), +r.o.nz.toFixed(3)],
+        // where the person you deal with stands (world x, z), for tests that look at the counter
+        staff: ((m) => (m ? this.toWorld(r, m.x, m.z).map((v) => +v.toFixed(2)) : null))(r.content?.people.find((q) => q.must)),
       })),
     };
   }

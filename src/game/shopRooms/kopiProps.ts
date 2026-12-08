@@ -15,15 +15,16 @@ type M4 = THREE.Matrix4;
 const D: AddOpts = { detail: true };
 
 // ------------------------------------------------------------------ materials
+// Metals are kept mostly dielectric: under a roof there is no sky to mirror, and a true metal goes black.
 
 export const KM = {
   marble: { pbr: 'marble', scale: 0.9, color: '#ffffff', bright: 1.55, roughness: 0.3, envMapIntensity: 0.8 } as MatSpec,
   wood: { pbr: 'wood_dark', scale: 0.45, color: '#ffffff', bright: 1.15, roughness: 0.6 } as MatSpec,
   woodMid: { pbr: 'wood', scale: 0.5, roughness: 0.6 } as MatSpec,
-  steel: { pbr: 'metal', scale: 0.6, color: '#e6e9ec', bright: 1.25, roughness: 0.42, metalness: 0.9, envMapIntensity: 1.1 } as MatSpec,
-  steelDull: { pbr: 'metal', scale: 0.6, color: '#b9bec2', roughness: 0.6, metalness: 0.7, envMapIntensity: 0.8 } as MatSpec,
-  alu: { color: '#c9ccce', roughness: 0.38, metalness: 1, envMapIntensity: 1 } as MatSpec,
-  chrome: { color: '#e4e6e8', roughness: 0.2, metalness: 1, envMapIntensity: 1.2 } as MatSpec,
+  steel: { color: '#c9cdd1', roughness: 0.32, metalness: 0.15, envMapIntensity: 1.1 } as MatSpec,
+  steelDull: { color: '#a9aeb2', roughness: 0.5, metalness: 0.1, envMapIntensity: 0.8 } as MatSpec,
+  alu: { color: '#c9ccce', roughness: 0.35, metalness: 0.3, envMapIntensity: 1 } as MatSpec,
+  chrome: { color: '#e4e6e8', roughness: 0.2, metalness: 0.4, envMapIntensity: 1.2 } as MatSpec,
   blackSteel: { color: '#1c1c1d', roughness: 0.5, metalness: 0.4 } as MatSpec,
   whitePlastic: { color: '#f1f0ea', roughness: 0.45 } as MatSpec,
   cream: { color: '#e9e2cf', roughness: 0.5 } as MatSpec,
@@ -43,7 +44,7 @@ export const KM = {
   teh: { color: '#9a5a2c', roughness: 0.1 } as MatSpec,
   cloth: { color: '#3b2415', roughness: 0.95 } as MatSpec,
   red: { color: '#b3141d', roughness: 0.4 } as MatSpec,
-  gold: { color: '#c9a24a', roughness: 0.32, metalness: 0.9 } as MatSpec,
+  gold: { color: '#c9a24a', roughness: 0.32, metalness: 0.4 } as MatSpec,
 };
 
 const mul = (m: M4, b: RoomBuilder, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1) => m.clone().multiply(b.at(x, y, z, ry, rx, rz, s));
@@ -312,7 +313,7 @@ export function labelTin(b: RoomBuilder, dc: RoomDecals, m: M4, kind: number, r 
 /** Glass mug with a handle (teh / kopi peng). */
 function mugGeo(): THREE.BufferGeometry {
   return cached('glassmug', () => {
-    const body = lathe([[0.0005, 0.006], [0.03, 0.006], [0.032, 0], [0.036, 0], [0.038, 0.01], [0.04, 0.1], [0.041, 0.104], [0.037, 0.104], [0.035, 0.012], [0.0005, 0.012]], 14, [2, 3, 6, 7]).clone();
+    const body = lathe([[0.0005, 0.006], [0.032, 0], [0.038, 0.01], [0.04, 0.104], [0.037, 0.104], [0.035, 0.012], [0.0005, 0.012]], 8, [1, 3, 4]).clone();
     const h = new THREE.TorusGeometry(0.026, 0.006, 5, 10, Math.PI * 1.1).rotateZ(-Math.PI * 0.55).translate(0.046, 0.055, 0);
     return mergeAll([body, h]);
   });

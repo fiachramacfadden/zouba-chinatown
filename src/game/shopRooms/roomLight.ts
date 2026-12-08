@@ -68,7 +68,7 @@ if ( zbRoomP.x > 0.0 ) {
     vec3 zbRl = texture2D( zbRoom, ( zbRp.xz + zbRn.xz * 0.2 - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).rgb;
     if ( zbRl.r + zbRl.g + zbRl.b > 0.004 ) {
       // tubes overhead: upward faces take the most, undersides only the bounce off the floor and walls
-      float zbRs = 0.66 + 0.34 * zbRn.y;
+      float zbRs = 0.8 + 0.2 * zbRn.y;
       vec3 zbRe = zbRl * ( zbRoomP.x * zbRs );
       reflectedLight.indirectDiffuse += zbRe * material.diffuseColor * RECIPROCAL_PI;
       // a soft sheen of the tubes on glazed tiles, marble, steel and glass

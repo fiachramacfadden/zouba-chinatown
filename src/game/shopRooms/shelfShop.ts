@@ -83,6 +83,8 @@ const STYLES: Record<string, ShopStyle> = {
   },
 };
 
+// hardware shops: steel racking, boxed fittings and tins of paint, cartons on the floor
+STYLES.hardware = { ...STYLES.provision, frame: 'steel', stock: '#7f8a93', floorStock: 'cartons', shelves: [mixOf([2, tin], [2, box]), mixOf([3, box], [1, tin]), box, mixOf([2, box], [1, tin]), box] };
 const CEILING: MatSpec = { pbr: 'plaster', scale: 3, color: '#f4f2ea', bright: 1.55, roughness: 0.95, normalScale: 0.3 };
 const LEVELS = [0.16, 0.56, 0.96, 1.36, 1.78];
 const SHELF_TOP = 2.16;
