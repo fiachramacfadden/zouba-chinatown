@@ -2,7 +2,7 @@
 # Run browser gates against a running test server, one browser slot per gate.
 #
 #   tools/gates/run.sh <gate...>      gates: open openA openB openC openD jack_all learn order
-#                                            first10 bus_ride missions lessons radio story boot
+#                                            first10 bus_ride missions lessons radio story ui ai boot
 #   tools/gates/run.sh all            the standard set (everything except missions and boot)
 #
 # Each gate runs through withbrowser.sh (3 slots per machine), with a 295 s limit and up to three
@@ -80,6 +80,8 @@ for g in "$@"; do case $g in
   lessons)   tests_env "$ZB_URL/?title" lessons tests/lessons_check.mjs ;;
   radio)     tests_env "$ZB_URL/?title" radio tests/radio_check.mjs ;;
   story)     LIM=560 tests_env "$ZB_URL" story tests/story_check.mjs ;;
+  ui)        LIM=560 tests_env "$ZB_URL" ui tests/ui_check.mjs ;;
+  ai)        LIM=560 tests_env "$ZB_URL" ai tests/ai_offline_check.mjs ;;
   *) echo "unknown gate: $g" | tee -a "$SUM"; failed=$((failed + 1)) ;;
 esac; done
 echo "== done, $failed failed" | tee -a "$SUM"

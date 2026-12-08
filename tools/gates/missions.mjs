@@ -37,7 +37,7 @@ await W(800);
 const list = (await M('list()')).filter((m) => !m.id.startsWith('hongle')); // story chapters unlock in order (tests/story_check.mjs)
 ok(list.every((m) => m.unlocked), `all side missions unlock with their words: ${list.map((m) => m.id + (m.unlocked ? '+' : '-')).join(' ')}`);
 await W(4500);
-ok((await ev(`window.__ev.filter(e => e.type === 'notify' && /New side mission/.test(e.title)).length`)) >= 1, 'unlock notification');
+ok((await ev(`window.__ev.filter(e => e.type === 'notify' && (/New side mission/.test(e.title) || /yellow ◆ on your map/.test(e.body || ''))).length`)) >= 1, 'unlock notification');
 
 const START = { chickenrice: ['stall-tiantian', 2.2], taxi: ['car-blue-taxi', 2.4], bus: ['npc-bus-auntie', 2.2], haggle: ['npc-souvenir-auntie', 2.2], tourist: ['npc-lost-tourist', 2.2], chase: ['car-red-gt', 2.6] };
 
