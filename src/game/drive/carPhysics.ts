@@ -80,6 +80,8 @@ export interface CarState {
 }
 
 const G = 9.81;
+/** Fastest the car is slid out of an overlap it starts a frame in (m/s). */
+const DEPEN_RATE = 6;
 
 export function makeCarState(x: number, z: number, h: number): CarState {
   return {
@@ -125,10 +127,11 @@ export class CarPhysics {
     this.wheelbase = spec.cgToFront + spec.cgToRear;
     const L = spec.halfLen * 2, Wd = spec.halfWid * 2;
     this.inertia = (spec.mass * (L * L + Wd * Wd)) / 12;
-    // Collision samples round the body outline, at most ~1 m apart.
+    // Collision samples round the body outline, at most ~0.5 m apart (the world widens thinner solids to
+    // that gap, singaporeWorld CAR_SAMPLE_GAP, so the car meets a column about where it is drawn).
     const hw = spec.halfWid, hl = spec.halfLen;
-    const nl = Math.max(2, Math.ceil((hl * 2) / 1.0));
-    const nw = Math.max(1, Math.ceil((hw * 2) / 0.9));
+    const nl = Math.max(2, Math.ceil((hl * 2) / 0.5));
+    const nw = Math.max(1, Math.ceil((hw * 2) / 0.5));
     for (let i = 0; i <= nl; i++) {
       const lz = -hl + (2 * hl * i) / nl;
       this.samples.push([hw, lz], [-hw, lz]);
@@ -172,6 +175,9 @@ export class CarPhysics {
     const n = Math.min(12, Math.max(Math.ceil(dt * 120), Math.ceil((v * dt) / 0.25)));
     const h = dt / n;
     const prevVL = s.vLong, prevVT = s.vLat;
+    // Never trapped: a body that starts the frame inside something (a parked car shoved onto it, a prop
+    // that turned solid as the car slowed, a teleport) is moved out to the nearest free pose first.
+    if (this.firstHit(s.x, s.z, s.h, host)) this.depenetrate(dt, host);
     for (let i = 0; i < n; i++) this.substep(h, input, host);
     // Smoothed local accelerations for weight transfer and body motion (exclude collision spikes a bit).
     const aL = (s.vLong - prevVL) / dt;
@@ -292,9 +298,20 @@ export class CarPhysics {
     let FyR = -mu * 1.18 * NR * tyreCurve(alphaR, sp.peakSlip * 1.1, sp.slideGrip + (1 - sp.slideGrip) * 0.35 * s.hbGrip) * circR * s.hbGrip;
     // Never let a tyre push past zero sideways speed within one step (keeps the model stable).
     const mF = (m * b) / L, mR = (m * a) / L;
-    const vfDir = vLatF - delta * sgn * vDen; // sideways speed of the front tyre in its own frame (approx)
+    // Sideways speed of the front tyre in its own (steered) frame. The slip angle above uses a 3.5 m/s floor
+    // so it stays well-behaved near rest, but the force it may give is capped by the real sideways speed: a
+    // steered wheel on a car at rest pushes nothing. (Capping by the floored speed instead made a turned wheel
+    // act as a brake at a standstill, stronger than a limping engine: a car with a dead engine could not
+    // pull away or reverse with any lock on.)
+    const vfDir = vLatF * Math.cos(delta) - vLong * Math.sin(delta);
     FyF = clamp(FyF, -Math.abs(vfDir) * mF / h, Math.abs(vfDir) * mF / h);
     FyR = clamp(FyR, -Math.abs(vLatR) * mR / h, Math.abs(vLatR) * mR / h);
+    // Near rest the slip angles above are not meaningful (the 3.5 m/s floor) and the kinematic blend further
+    // down steers the car instead: fade the tyre side forces out below walking pace, so a turned wheel never
+    // acts as a brake on a car pulling away or reversing slowly.
+    const tyreK = clamp((speed - 0.4) / 2.2, 0, 1);
+    FyF *= tyreK;
+    FyR *= tyreK;
     const slipR = Math.abs(alphaR) / sp.peakSlip;
     const slipF = Math.abs(alphaF) / sp.peakSlip;
     if (speed > 5) {
@@ -387,18 +404,29 @@ export class CarPhysics {
       // Back to the last free pose, then try to keep the part of the move along the wall (slide).
       const prevBlocked = this.firstHit(px, pz, ph, host);
       if (prevBlocked) {
-        // Started inside something (spawned in a car, teleported): ease out along the normal.
-        s.x = px + hit.nx * 0.04;
-        s.z = pz + hit.nz * 0.04;
-        s.h = nh;
+        // Started inside something (spawned in a car, teleported): the driver's own move is kept when it
+        // gets the body less buried (reversing out works); otherwise ease out along the normal.
+        if (this.overlap(nx, nz, nh, host) < this.overlap(px, pz, ph, host)) { s.x = nx; s.z = nz; s.h = nh; }
+        else { s.x = px + hit.nx * 0.04; s.z = pz + hit.nz * 0.04; s.h = nh; }
       } else {
         const mx = nx - px, mz = nz - pz;
         const into = mx * hit.nx + mz * hit.nz;
         const tx = mx - hit.nx * Math.min(0, into), tz = mz - hit.nz * Math.min(0, into);
         if (!this.firstHit(px + tx, pz + tz, nh, host)) { s.x = px + tx; s.z = pz + tz; s.h = nh; }
         else if (!this.firstHit(px + tx, pz + tz, ph, host)) { s.x = px + tx; s.z = pz + tz; s.h = ph; s.w *= 0.3; }
+        else if (!this.firstHit(px + tx + hit.nx * 0.03, pz + tz + hit.nz * 0.03, ph, host)) {
+          // scraping along a wall or a column: stand off a hair and keep the sliding motion (never glue)
+          s.x = px + tx + hit.nx * 0.03; s.z = pz + tz + hit.nz * 0.03; s.h = ph; s.w *= 0.5;
+        }
         else if (!this.firstHit(px, pz, nh, host)) { s.x = px; s.z = pz; s.h = nh; }
         else if (!this.glance(hit, px, pz, ph, mx, mz, host)) { s.x = px; s.z = pz; s.h = ph; s.w *= 0.3; }
+      }
+      // Wedged (in a corner, or the slide is blocked too): the body did not move at all, so it must not keep
+      // a speed it cannot use. Otherwise the speedo reads 50 km/h against a wall and the wheels never
+      // grip again until the player happens to steer out.
+      if (s.x === px && s.z === pz) {
+        s.vx *= 0.5;
+        s.vz *= 0.5;
       }
       s.pinned += h;
     } else {
@@ -440,6 +468,54 @@ export class CarPhysics {
       }
     }
     return false;
+  }
+
+  /** How many body samples are inside something at a pose (0 = free). */
+  private overlap(x: number, z: number, hd: number, host: PhysHost) {
+    const c = Math.cos(hd), sn = Math.sin(hd);
+    let n = 0;
+    for (const [lx, lz] of this.samples) if (host.solidAt(x + lx * c + lz * sn, z - lx * sn + lz * c)) n++;
+    return n;
+  }
+
+  /**
+   * Inside something at the start of a frame: find the nearest free pose (rings of offsets, then small
+   * turns) and move toward it, at most DEPEN_RATE m/s so a deep overlap slides out rather than jumps.
+   * Nothing free within reach: shove the body along the contact normal so it keeps working its way out.
+   */
+  private depenetrate(dt: number, host: PhysHost) {
+    const s = this.s;
+    const rings = [0.06, 0.12, 0.2, 0.3, 0.45, 0.6, 0.8, 1.05, 1.35, 1.7, 2.1, 2.6];
+    let bx = 0, bz = 0, bh = s.h, found = false;
+    for (const r of rings) {
+      const nDir = r < 0.5 ? 12 : 20;
+      let best = Infinity;
+      for (const dh of [0, 0.12, -0.12]) {
+        for (let i = 0; i < nDir; i++) {
+          const a = (i / nDir) * Math.PI * 2;
+          const dx = Math.sin(a) * r, dz = Math.cos(a) * r;
+          if (this.firstHit(s.x + dx, s.z + dz, s.h + dh, host)) continue;
+          // among the free poses at this distance, prefer the one the car is already moving toward
+          const score = -(dx * s.vx + dz * s.vz) + Math.abs(dh) * 2;
+          if (score < best) { best = score; bx = dx; bz = dz; bh = s.h + dh; found = true; }
+        }
+        if (found) break;
+      }
+      if (found) break;
+    }
+    if (!found) {
+      const hit = this.firstHit(s.x, s.z, s.h, host);
+      if (hit) { s.x += hit.nx * DEPEN_RATE * dt; s.z += hit.nz * DEPEN_RATE * dt; }
+      return;
+    }
+    const d = Math.hypot(bx, bz), k = d > DEPEN_RATE * dt ? (DEPEN_RATE * dt) / d : 1;
+    s.x += bx * k;
+    s.z += bz * k;
+    if (k === 1) s.h = bh;
+    // kill the velocity into the overlap
+    const ux = d > 1e-6 ? bx / d : 0, uz = d > 1e-6 ? bz / d : 0;
+    const vin = s.vx * ux + s.vz * uz;
+    if (vin < 0) { s.vx -= ux * vin; s.vz -= uz * vin; }
   }
 
   /** First sample point of the body (at pose x, z, h) that is inside something, with a contact normal. */
