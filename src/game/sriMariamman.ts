@@ -117,7 +117,7 @@ const lathe = (pts: [number, number][], seg = 12) => new THREE.LatheGeometry(pts
 
 interface Placement { id: string; m: THREE.Matrix4; mirror: boolean }
 const place = (list: Placement[], id: string, x: number, y: number, z: number, yaw: number, s: number, mirror = false, stocky = 1) => {
-  list.push({ id, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s * (stocky > 1 ? 0.96 : 1), s * stocky, s * (stocky > 1 ? 0.96 : 1))), mirror });
+  list.push({ id, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s * (stocky > 1 ? 0.9 : 1), s * stocky, s * (stocky > 1 ? 0.92 : 1))), mirror });
 };
 /** one TierLOD of merged statuary; placements are in the parent's frame, the LOD sits at `centre` */
 function statuary(lib: SculptLib, list: Placement[], centre: THREE.Vector3, near = 40, far = 115, tris?: Record<string, number>): THREE.Object3D {
@@ -194,7 +194,8 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
   {
     const f = FACES[0], zf = D / 2 - 0.62;
     const LW = 1.62, LH = 5.05, COLS = 3, ROWS = 13;
-    both.room('plaster', DOOR_W, DOOR_H - 0.16, D - 2.0, 0, 0.16, -0.15, { tint: '#b9ad94', ao: (p) => 0.45 + 0.4 * Math.max(0, 1 - p.y / 5) });
+    for (const sx of [-1, 1]) both.box('plaster', 0.1, DOOR_H - 0.16, D - 1.3, sx * (DOOR_W / 2 + 0.05), 0.16, -0.5, { tint: '#cfc4aa', ao: (p) => 0.5 + 0.35 * Math.max(0, 1 - p.y / 5) });
+    both.box('plaster', DOOR_W, 0.1, D - 1.3, 0, DOOR_H, -0.5, { tint: '#b9ad94', ao: 0.6 });
     // timber frame
     fbox(both, 'teak', f, 0, DOOR_H - 0.18, zf, DOOR_W, 0.18, 0.2, { tint: TIMBER });
     for (const sx of [-1, 1]) fbox(both, 'teak', f, sx * (DOOR_W / 2 - 0.06), 0.16, zf, 0.12, DOOR_H - 0.34, 0.2, { tint: TIMBER });
@@ -235,11 +236,45 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
     hi.box('brass', 1.29, 0.9, 0.015, W / 2 - PIER / 2 - 0.35, 1.8, D / 2 + 0.135, { tint: '#d8d8d4' });
     hi.box('teak', 0.46, 1.25, 0.03, -DOOR_W / 2 - 0.52, 1.0, D / 2 + 0.15, { tint: '#5a3a22' });
     { const hp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.15), new THREE.MeshStandardMaterial({ map: heritageTexture(), roughness: 0.55 })); hp.position.set(-DOOR_W / 2 - 0.52, 1.05 + 0.575, D / 2 + 0.168); grp.add(hp); }
-    // the passage seen through the open leaf: lamp-lit hall with its columns, garlands and the shrine beyond
-    { const hall = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W, DOOR_H - 0.16), new THREE.MeshBasicMaterial({ map: hallTexture(), color: '#6e6a66', toneMapped: true })); hall.position.set(0, 0.16 + (DOOR_H - 0.16) / 2, -D / 2 + 1.05); grp.add(hall); }
   }
-  // back portal: closed plain timber
-  fbox(both, 'teak', FACES[2], 0, 0.16, D / 2 - 0.9, DOOR_W, DOOR_H - 0.16, 0.1, { tint: TIMBER });
+  // ---- the way in: the passage runs through the tower into a pillared hall (cream columns with maroon capitals, beamed
+  // ceiling, marigold garlands, hanging brass lamps) that ends at the gilt doorway of the main hall ----
+  {
+    const z0 = -D / 2, HL = 9.0, HW = 5.6, HH = 4.7;
+    both.box('granite', HW, 0.14, HL, 0, 0, z0 - HL / 2, { tint: '#9a958c', ao: 0.9 });
+    both.box('plaster', HW + 0.5, 0.3, HL, 0, HH, z0 - HL / 2, { tint: '#e6dcc4', ao: 0.72 });
+    both.box('plaster', HW + 0.8, 0.34, HL + 0.2, 0, HH + 0.3, z0 - HL / 2, { tint: MAROON });
+    for (let i = 0; i < 4; i++) {
+      const cz = z0 - 1.1 - i * 2.25;
+      for (const sx of [-1, 1]) {
+        both.add('plaster', new THREE.CylinderGeometry(0.2, 0.22, HH - 1.0, 12).translate(sx * 2.3, 0.3 + (HH - 1.0) / 2, cz), { tint: '#efe6cf', ao: (p) => 0.7 + 0.25 * Math.min(1, p.y / 2) });
+        both.box('plaster', 0.6, 0.3, 0.6, sx * 2.3, 0, cz, { tint: MAROON });
+        // turned capital: three swelling rings under a square abacus
+        for (const [rr, yy, hh] of [[0.26, HH - 0.7, 0.14], [0.36, HH - 0.56, 0.2], [0.28, HH - 0.36, 0.12]] as [number, number, number][]) both.add('plaster', new THREE.CylinderGeometry(rr, rr * 0.86, hh, 12).translate(sx * 2.3, yy + hh / 2, cz), { tint: MAROON });
+        both.box('plaster', 0.74, 0.14, 0.74, sx * 2.3, HH - 0.14, cz, { tint: MAROON });
+      }
+      // cross beam with a painted soffit band, a marigold garland swagged under it, a brass lamp on a chain
+      both.box('plaster', HW, 0.26, 0.3, 0, HH - 0.26, cz, { tint: '#d9cdb2', ao: 0.8 });
+      hi.box('enamel', HW - 1.0, 0.03, 0.24, 0, HH - 0.29, cz, { tint: '#2f7f78' });
+      const pts: THREE.Vector3[] = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push(new THREE.Vector3(-2.05 + 4.1 * t, HH - 0.4 - Math.sin(t * Math.PI) * 0.55, cz + 0.2)); }
+      const gar = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.055, 6);
+      { const gp = gar.attributes.position as THREE.BufferAttribute, cc = new Float32Array(gp.count * 3), ca = new THREE.Color('#f0a020'), cb = new THREE.Color('#d8452a'); for (let k = 0; k < gp.count; k++) { const c = Math.floor((gp.getX(k) + 3) * 9) % 3 ? ca : cb; cc.set([c.r, c.g, c.b], k * 3); } gar.setAttribute('color', new THREE.BufferAttribute(cc, 3)); }
+      hi.add('enamel', gar, {});
+      if (i % 2 === 1) { hi.add('brass', new THREE.CylinderGeometry(0.008, 0.008, 1.0, 4).translate(0, HH - 0.76, cz - 1.1), { tint: '#c9a040' }); hi.add('brass', lathe([[0, 0], [0.16, 0.02], [0.2, 0.1], [0.1, 0.16], [0.14, 0.24], [0.04, 0.3], [0, 0.32]], 10).translate(0, HH - 1.58, cz - 1.1), { tint: '#e0b04a' }); hi.add('lamp', new THREE.SphereGeometry(0.07, 8, 6).translate(0, HH - 1.26, cz - 1.1), {}); }
+    }
+    // end wall: the main hall's front, its gilt-framed timber doorway under a crest, oil lamps either side
+    const ze = z0 - HL;
+    both.box('plaster', HW + 0.5, HH, 0.3, 0, 0, ze - 0.15, { tint: '#eee4cc', ao: (p) => 0.75 + 0.2 * Math.min(1, p.y / 3) });
+    both.box('brass', 2.5, 3.3, 0.12, 0, 0.14, ze + 0.07, { tint: '#d8aa3c' });
+    both.box('teak', 2.1, 3.0, 0.1, 0, 0.14, ze + 0.14, { tint: '#7a3f20' });
+    both.box('void', 1.0, 2.6, 0.06, 0, 0.24, ze + 0.2, { tint: '#2a1a10' });
+    hi.box('lamp', 0.7, 1.0, 0.02, 0, 0.5, ze + 0.235, {});
+    place(figs, 'kirtiB', 0, 3.4, ze + 0.12, 0, 1.6);
+    place(figs, 'dvaraC', -1.75, 0.14, ze + 0.3, 0, 1.25); place(figs, 'dvaraB', 1.75, 0.14, ze + 0.3, 0, 1.25, true);
+    for (const sx of [-1, 1]) { hi.add('brass', lathe([[0.12, 0], [0.04, 0.06], [0.03, 0.9], [0.1, 0.96], [0.12, 1.02], [0, 1.04]], 8).translate(sx * 0.95, 0.14, ze + 0.6), { tint: '#d8aa3c' }); hi.add('lamp', new THREE.SphereGeometry(0.05, 6, 5).translate(sx * 0.95, 1.24, ze + 0.6), {}); }
+    // low side walls so the street beyond does not show between the columns
+    for (const sx of [-1, 1]) both.box('plaster', 0.2, HH, HL, sx * (HW / 2 + 0.25), 0, z0 - HL / 2, { tint: '#ece2ca', ao: (p) => 0.7 + 0.25 * Math.min(1, p.y / 3) });
+  }
 
   // ---- floodlights on the cornice (the tower is lit from its own ledge) ----
   for (const [fx, fz] of [[-W / 2 - 0.3, D / 2 + 0.3], [W / 2 + 0.3, D / 2 + 0.3], [-1.6, D / 2 + 0.36], [1.6, D / 2 + 0.36]] as [number, number][]) {
@@ -322,7 +357,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
       const half = (front ? ww : wd) / 2, out = (front ? wd : ww) / 2;
       const P = (u: number, yy: number, n: number) => new THREE.Vector3(f.ax.x * u + f.an.x * n, yy, f.ax.z * u + f.an.z * n);
       const stand = s / 1.0;
-      const put = (list: Fig[], flip: boolean) => { for (const [id, u00, nf0, sc0 = 1, yaw = 0, mir = false, dy = 0] of list) { const corner = front && Math.abs(yaw) >= 0.7 && Math.abs(yaw) < 1; const u0 = corner ? Math.sign(u00) * (L / 2 - 0.34 * s) : u00, nf = corner ? 0.9 : nf0, sc = corner ? sc0 * 1.18 : sc0; const u = flip ? -u0 : u0; const p = P(u, y0 + dy * s, out + nf * ld); place(figs, id, p.x, p.y, p.z, f.yaw + (flip ? -yaw : yaw), stand * sc, flip ? !mir : mir, /elephant|lakshmi/.test(id) ? 1 : 1.07); } };
+      const put = (list: Fig[], flip: boolean) => { for (const [id, u00, nf0, sc0 = 1, yaw = 0, mir = false, dy = 0] of list) { const corner = front && Math.abs(yaw) >= 0.7 && Math.abs(yaw) < 1; const u0 = corner ? Math.sign(u00) * (L / 2 - 0.34 * s) : u00, nf = corner ? 0.9 : nf0, sc = corner ? sc0 * 1.18 : sc0; const u = flip ? -u0 : u0; const p = P(u, y0 + dy * s, out + nf * ld); place(figs, id, p.x, p.y, p.z, f.yaw + (flip ? -yaw : yaw), stand * sc, flip ? !mir : mir, /elephant|lakshmi/.test(id) ? 1 : 1.1); } };
       // corner pilasters with gilt capitals and bases
       for (const sx of [-1, 1]) {
         fbox(both, 'enamel', f, sx * (half - 0.11 * s), y0, out + 0.03, 0.22 * s, T.hw, 0.1, { tint: PASTEL[(k + (sx > 0 ? 1 : 0)) % 6], ao: 0.9 });
@@ -509,38 +544,6 @@ function heritageTexture(): THREE.CanvasTexture {
   c.fillStyle = '#d9cca8'; c.font = 'bold 13px Georgia, serif'; c.textAlign = 'center'; c.fillText('NATIONAL MONUMENT', 160, 880);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  releaseAfterUpload(t);
-  return t;
-}
-
-/** What shows through the open door: the pillared hall, lamp-lit, garlands across the beams, the sanctum's gilt door beyond. */
-function hallTexture(): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 768;
-  const c = cv.getContext('2d')!;
-  const g = c.createLinearGradient(0, 0, 0, 768);
-  g.addColorStop(0, '#1a1410'); g.addColorStop(0.3, '#3a2c20'); g.addColorStop(0.62, '#5a4632'); g.addColorStop(1, '#3a3028');
-  c.fillStyle = g; c.fillRect(0, 0, 512, 768);
-  // floor
-  const fg = c.createLinearGradient(0, 560, 0, 768); fg.addColorStop(0, '#8a7458'); fg.addColorStop(1, '#4a3e32');
-  c.fillStyle = fg; c.beginPath(); c.moveTo(0, 768); c.lineTo(512, 768); c.lineTo(330, 560); c.lineTo(182, 560); c.fill();
-  // receding columns, painted bands
-  for (let i = 0; i < 4; i++) { const t = i / 4, w = 46 * (1 - t * 0.62), x0 = 22 + t * 150, yb = 768 - t * 208, yt = 40 + t * 250;
-    for (const x of [x0, 512 - x0 - w]) { c.fillStyle = ['#d9c9a8', '#cdbb98', '#bfae8c', '#b0a080'][i]; c.fillRect(x, yt, w, yb - yt); c.fillStyle = '#8a2a26'; c.fillRect(x - 3, yt, w + 6, 16 * (1 - t * 0.5)); c.fillRect(x - 3, yb - 22 * (1 - t * 0.5), w + 6, 22 * (1 - t * 0.5)); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x + w * 0.7, yt, w * 0.3, yb - yt); } }
-  // ceiling beams and painted panels
-  for (let i = 0; i < 4; i++) { const t = i / 4, y = 20 + t * 250, x0 = t * 150; c.fillStyle = '#6a2420'; c.fillRect(x0, y, 512 - 2 * x0, 14 * (1 - t * 0.5)); c.fillStyle = '#2f7f78'; c.fillRect(x0, y + 14 * (1 - t * 0.5), 512 - 2 * x0, 5); }
-  // sanctum at the far end: gilt doorway, oil lamps
-  const sg = c.createRadialGradient(256, 450, 8, 256, 450, 150); sg.addColorStop(0, 'rgba(255,214,130,0.95)'); sg.addColorStop(0.4, 'rgba(230,150,60,0.55)'); sg.addColorStop(1, 'rgba(120,60,20,0)');
-  c.fillStyle = '#7a1f24'; c.fillRect(196, 330, 120, 232); c.fillStyle = '#d8a83a'; c.fillRect(206, 344, 100, 218); c.fillStyle = '#2a1a10'; c.fillRect(222, 372, 68, 190);
-  c.fillStyle = sg; c.fillRect(100, 290, 312, 320);
-  c.fillStyle = '#ffe2a0'; for (const [x, y] of [[236, 470], [256, 452], [276, 470], [246, 500], [266, 500]]) { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); }
-  // marigold garlands across the beams
-  for (let i = 0; i < 3; i++) { const t = i / 4, y = 60 + t * 250, x0 = 30 + t * 150, span = 512 - 2 * x0;
-    for (let k = 0; k <= 40; k++) { const u = k / 40, x = x0 + u * span, yy = y + Math.sin(u * Math.PI) * 46 * (1 - t * 0.5); c.fillStyle = k % 3 ? '#f0a020' : '#d83a2a'; c.beginPath(); c.arc(x, yy, 5 * (1 - t * 0.5), 0, 7); c.fill(); } }
-  // hanging brass lamps
-  for (const [x, y, r] of [[150, 250, 9], [362, 250, 9], [256, 190, 11]] as [number, number, number][]) { c.strokeStyle = '#8a6a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - 120); c.lineTo(x, y); c.stroke(); const lg = c.createRadialGradient(x, y, 1, x, y, r * 5); lg.addColorStop(0, 'rgba(255,230,160,1)'); lg.addColorStop(0.25, 'rgba(255,190,90,0.5)'); lg.addColorStop(1, 'rgba(255,160,60,0)'); c.fillStyle = lg; c.fillRect(x - r * 5, y - r * 5, r * 10, r * 10); }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
   releaseAfterUpload(t);
   return t;
 }

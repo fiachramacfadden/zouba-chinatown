@@ -62,7 +62,8 @@ export function human(o) {
     if (legs === 'stand' && y < hemY + 0.075) return y < hemY + 0.022 || y > hemY + 0.055 ? gcol2 : mix(gcol2, PAL.red, 0.75);
     return cloth(gcol, gcol2, g.pattern ?? 'dots')(x, y, z);
   };
-  const pleat = (x, y, z) => 0.004 * Math.sin(x * 150 + Math.sin(y * 9) * 1.5) * smooth(0.02, 0.2, hipY - y + 0.25);
+  // pressed pleats, deeper toward the hem, with slow diagonal drag folds across them
+  const pleat = (x, y, z) => (0.0075 * Math.sin(x * 150 + Math.sin(y * 9) * 1.5) + 0.004 * Math.sin((x * 0.6 + y) * 38)) * smooth(0.02, 0.2, hipY - y + 0.25);
 
   // ---- torso ---------------------------------------------------------------------------------
   const topCol = o.top === 'coat' ? (o.topCol ?? PAL.purple) : o.top === 'blouse' ? (o.topCol ?? gcol2) : skin;
@@ -98,7 +99,12 @@ export function human(o) {
   for (const s of [-1, 1]) {
     const ex = s * 0.039, ey = 0.006;
     sc.decal((x, y, z) => (front(z) && ((fx(x) - ex) / 0.024) ** 2 + ((fy(y) - ey) / 0.0115) ** 2 < 1 ? 1 : 0), PAL.eye, faceBs);
-    sc.decal((x, y, z) => (front(z) && Math.hypot(fx(x) - ex * 0.94, fy(y) - ey) < 0.0092 ? 1 : 0), PAL.black, faceBs);
+    sc.decal((x, y, z) => (front(z) && Math.hypot(fx(x) - ex * 0.94, fy(y) - ey) < 0.0082 ? 1 : 0), hex('#4a2c18'), faceBs);
+    sc.decal((x, y, z) => (front(z) && Math.hypot(fx(x) - ex * 0.94, fy(y) - ey) < 0.0046 ? 1 : 0), PAL.black, faceBs);
+    sc.decal((x, y, z) => (front(z) && Math.hypot(fx(x) - ex * 0.94 - 0.003, fy(y) - ey - 0.003) < 0.0016 ? 1 : 0), PAL.eye, faceBs);
+    // soft shadow under the brow and along the nose, a blush on the cheek
+    sc.decal((x, y, z) => (front(z) && ((fx(x) - ex) / 0.03) ** 2 + ((fy(y) - ey - 0.017) / 0.008) ** 2 < 1 ? 0.22 : 0), mix(skin, PAL.black, 0.6), faceBs);
+    sc.decal((x, y, z) => (front(z) && ((fx(x) - s * 0.052) / 0.022) ** 2 + ((fy(y) + 0.03) / 0.016) ** 2 < 1 ? 0.25 : 0), mix(skin, PAL.red, 0.5), faceBs);
     // upper lid line and brow
     sc.decal((x, y, z) => { if (!front(z)) return 0; const u = (fx(x) - ex) / 0.027, v = fy(y) - ey - 0.0115 * Math.sqrt(Math.max(0, 1 - u * u)); return Math.abs(u) < 1.05 && v > -0.001 && v < 0.0045 ? 1 : 0; }, PAL.black, faceBs);
     sc.decal((x, y, z) => { if (!front(z)) return 0; const u = (fx(x) - ex) / 0.034, v = fy(y) - 0.034 - 0.009 * (1 - u * u); return Math.abs(u) < 1 && Math.abs(v) < (male ? 0.0052 : 0.0036) ? 1 : 0; }, PAL.black, faceBs);
@@ -155,6 +161,11 @@ export function human(o) {
   if (o.top === 'coat') { // sash belt and buttons
     sc.ring([hip[0] * 0.8, hipY + 0.1, 0], [1, 0, 0], [0, 0, 1], 0.124, 0.02, { col: PAL.gold, bias: 0.004 });
     sc.decal((x, y, z) => (z > 0.05 && Math.abs(x - hip[0] * 0.5) < 0.008 && y > hipY + 0.12 && y < neck[1] - 0.03 && ((y * 22) % 1) < 0.3 ? 1 : 0), PAL.goldDk);
+  }
+  // long chain of beads to the waist and a jewelled girdle clasp with two hanging tassels
+  if ((o.jewels ?? 2) >= 2 && o.top !== 'coat') {
+    sc.ring([neck[0], neck[1] - 0.17, 0.03], [1, 0, 0], [0, -0.3, 0.95], 0.115, 0.0065, { arc: [-0.2, Math.PI + 0.2], col: PAL.gold, bias: 0.004, bump: beadBump(120, 0.002) });
+    if (legs === 'stand') for (const sdx of [-1, 1]) { sc.limb([hip[0] * 0.8 + sdx * 0.028, hipY + 0.07, 0.115], [hip[0] * 0.6 + sdx * 0.05, hipY - 0.16, 0.13], 0.012, 0.016, { col: jewel, bias: 0.004 }); sc.ball([hip[0] * 0.6 + sdx * 0.05, hipY - 0.18, 0.13], [0.02, 0.03, 0.016], { col: PAL.red, bias: 0.004 }); }
   }
   if (o.thread) sc.ring([chest[0] - 0.02, chest[1] - 0.06, 0.0], [0.82, 0.57, 0], [0, 0, 1], 0.155, 0.007, { col: PAL.white, bias: 0.003 });
   if (o.garland) sc.ring([neck[0], neck[1] - 0.14, 0.02], [1, 0, 0], [0, -0.25, 0.97], 0.13, 0.024, { arc: [-0.4, Math.PI + 0.4], col: (x, y, z) => (Math.sin(ang(x, y - neck[1] + 0.14) * 14) > 0 ? o.garland : PAL.yellow), bump: beadBump(90, 0.004), bias: 0.004 });
@@ -369,6 +380,8 @@ export function kirtimukha(c = {}) {
   // feathered rim: a row of leaf tips fanned round the outer band, and a beaded inner border
   for (let i = 0; i <= 14; i++) { const a = -0.45 + (i / 14) * (Math.PI + 0.9), cx = Math.cos(a), sy = Math.sin(a); sc.limb([cx * 0.3, cy + sy * 0.3, 0.05], [cx * 0.4, cy + sy * 0.4, 0.035], 0.034, 0.012, { col: i % 2 ? vol : b2, k: 0.008 }); }
   for (let i = 0; i <= 10; i++) { const a = -0.3 + (i / 10) * (Math.PI + 0.6); sc.ball([Math.cos(a) * 0.15, cy + Math.sin(a) * 0.15, 0.1], 0.016, { col: PAL.gold }); }
+  // cusps inside the opening: three small lobes hanging from the inner band
+  for (const [lx, ly] of [[-0.075, 0.07], [0, 0.1], [0.075, 0.07]]) sc.ring([lx, cy + ly, 0.095], X, Y, 0.035, 0.014, { arc: [Math.PI, 2 * Math.PI], col: PAL.gold });
   // ogee point and leaf finial over the face; outer scroll leaves stepping down to the volutes
   sc.limb([0, 0.7, 0.07], [0, 0.82, 0.06], 0.035, 0.008, { col: b3 });
   for (const s of [-1, 1]) {
