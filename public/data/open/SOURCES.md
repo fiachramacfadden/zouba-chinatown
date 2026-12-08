@@ -251,3 +251,14 @@ Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `publ
 The wedge's shell (`src/game/keongSaikWedge.ts`, 2026-12-09) is modelled from the two dated Commons photo sets above (look-only): rounded nose fitted to the OSM footprint's short end, ledges, windows, vents, columns, the stepped 1939 parapet with its mast and the 東亞 lettering. Textures are painted procedurally; the plaster detail is the existing CC0 set used by `facadeKit.plasterize`.
 
 How "coffee shop" was judged: the NEA list does not say which licences are coffee shops, so an address with several licences held by individuals (stall holders) under one roof was taken as a multi-stall coffee shop, and then checked against a dated review or listing before the record changed. HDB void-deck coffee shops on the NEA list (Blk 5 Banda St #01-52, Blk 34 Upper Cross St) are not shop records: those blocks are drawn by the skyline layer, which has no ground-floor shop units yet.
+
+## Yue Hwa Building, The Majestic and People's Park Centre (2026-12-09, am-world)
+
+Both buildings are drawn in `src/game/plainBuildings.ts` (styles `emporium` and `theatre`) on procedural canvas textures. The photos were used for colour, form and proportion only (no pixels copied, nothing traced). The plaster detail is the CC0 set already used by `facadeKit.plasterize`.
+
+| What | Reference, date | Licence |
+|---|---|---|
+| Yue Hwa Building, 70 Eu Tong Sen St (former Great Southern Hotel): five storeys of cream render, oxblood bands at every floor and over each window, dark three-light windows, arched five-foot way, deep eaves on red brackets, rooftop pavilion. The red 裕華國貨 / YUE HWA banners are the shop's branding and are not drawn | Commons File:(SGP-Singapore)_Yue_Hwa_Building_2026-02-17.jpg by S5A-0043 (taken 2026-02-17); File:Yue_Hwa_Building,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24) | CC BY 4.0 / CC BY-SA 4.0 (look-only) |
+| The Majestic, 80 Eu Tong Sen St (1928 Majestic Theatre, conserved): white walls, green-framed windows, polychrome tile frame, stepped tiled gable, ceramic Cantonese-opera panels, its own name in green capitals | Commons File:The_Majestic,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24); File:Chinatown-SG_-_The_Majestic_(2025)_-_img_01.jpg and img_03.jpg by Chainwit. (taken 2025-03-08) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
+| The Majestic was rebuilt as a three-storey mall and opened on 2003-01-17 | Wikipedia, "The Majestic, Singapore" (read 2026-12-09) | facts only |
+| People's Park Centre, 101 Upper Cross St, is still standing. Its third collective-sale tender (S$1.48 billion guide price) ran from 2026-07-16 to 2026-09-16; no sale result or demolition was found. It is over 45 m tall, so the game keeps its photogrammetry tiles | EdgeProp, "People's Park Centre takes third stab at collective sale with $1.48 bil guide price" (2026-07); Stacked Homes and The Independent SG reports of the same tender | facts only |
