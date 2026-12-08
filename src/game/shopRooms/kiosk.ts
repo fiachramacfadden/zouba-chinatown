@@ -75,7 +75,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
     stoolStack(b, dc, sx, sz, 1, '#c8141e');
     people.push({ x: sx, z: sz, face: Math.PI, role: 'diner', female, variant: 1 + Math.floor(rnd() * 900), must: true, seat: 0.46, attire, elder: true, name: female ? 'Auntie' : 'Uncle' });
   }
-  return { people, fans: [], light: { color: '#ffecc8', power: 0.9 }, far };
+  return { people, fans: [], light: { color: '#f1f5ff', power: 0.9 }, far };
 }
 
 /** Used by the system for any front kind whose plot is too shallow for its own room. */

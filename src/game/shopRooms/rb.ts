@@ -354,7 +354,10 @@ export class RoomBuilder {
       });
       return { calls, tris };
     };
-    for (const e of this.extras) e.add(e.layer === 'main' ? main.grp : detail.grp);
+    for (const e of this.extras) {
+      yield;
+      e.add(e.layer === 'main' ? main.grp : detail.grp);
+    }
     this.extras = [];
     const cm = count(main.grp), cd = count(detail.grp);
     main.calls = cm.calls; main.tris = cm.tris; detail.calls = cd.calls; detail.tris = cd.tris;

@@ -68,10 +68,24 @@ if ( zbRoomP.x > 0.0 ) {
     vec3 zbRl = zbRt.rgb;
     if ( zbRl.r + zbRl.g + zbRl.b > 0.004 ) {
       // tubes overhead: upward faces take the most, undersides only the bounce off the floor and walls
-      float zbRs = 0.8 + 0.2 * zbRn.y;
+      // (tops full, walls about two thirds, undersides a third: with one even value a room has no shading at all)
+      float zbRs = zbRn.y > 0.0 ? mix( 0.64, 1.0, zbRn.y ) : mix( 0.64, 0.3, - zbRn.y );
+      // tubes hang at the ceiling: a little less reaches the floor and the foot of the walls than the table tops
+      zbRs *= 0.86 + 0.14 * clamp( ( zbRp.y - 0.1 ) / 2.2, 0.0, 1.0 );
       // inside the room (alpha 1) the strength follows the room; the spill outside it (alpha about 0.5) is weak by
       // day, when the sky outshines it, and its full self at night
-      float zbRk = mix( zbRoomP.w, zbRoomP.x, smoothstep( 0.62, 0.9, zbRt.a ) );
+      float zbRin = smoothstep( 0.62, 0.9, zbRt.a );
+      float zbRk = mix( zbRoomP.w, zbRoomP.x, zbRin );
+      if ( zbRin < 0.5 && abs( zbRn.y ) < 0.7 ) {
+        // Outside the room the light comes from one side, the opening: the field brightens toward it, so its slope
+        // is the way to the light. A column is lit on its shop side and left dark on its street side.
+        vec2 zbRu = ( zbRp.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)};
+        float zbRd = 0.9 / ${BOX_SIZE.toFixed(1)};
+        vec3 zbRw = vec3( 0.34, 0.33, 0.33 );
+        vec2 zbRgr = vec2( dot( texture2D( zbRoom, zbRu + vec2( zbRd, 0.0 ) ).rgb - texture2D( zbRoom, zbRu - vec2( zbRd, 0.0 ) ).rgb, zbRw ), dot( texture2D( zbRoom, zbRu + vec2( 0.0, zbRd ) ).rgb - texture2D( zbRoom, zbRu - vec2( 0.0, zbRd ) ).rgb, zbRw ) );
+        float zbRgl = length( zbRgr );
+        if ( zbRgl > 0.002 ) zbRk *= clamp( 0.08 + 1.15 * dot( normalize( zbRn.xz ), zbRgr / zbRgl ), 0.04, 1.0 );
+      }
       vec3 zbRe = zbRl * ( zbRk * zbRs );
       reflectedLight.indirectDiffuse += zbRe * material.diffuseColor * RECIPROCAL_PI;
       // a soft sheen of the tubes on glazed tiles, marble, steel and glass

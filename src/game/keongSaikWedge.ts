@@ -1135,10 +1135,8 @@ export function buildKeongSaikWedge(scene: THREE.Scene, ring: Ring, collide?: (r
   const recI = SHOPS.findIndex((e) => e.real && e.en === 'SAM KOK LAU');
   const recE = recI >= 0 ? SHOPS[recI] : null;
   const signMid = Math.min(L - 2.4, path.a1 + (L - path.a1) * 0.5);
-  // A real room (shopRooms/) behind the Keong Saik Rd bays, where the wedge is deep enough for one: the straight
-  // run from the first point with 3 m of floor behind it to the party wall. Those bays then stay open and the
-  // interior-mapped plane is left out there. The nose and the Teck Lim side are too thin for a room of their own
-  // and keep the mapped plane.
+  // The whole ground floor behind the arcade is one real room (shopRooms/wedgeRoom.ts) cut to this ring: seen from
+  // both streets, so no mapped plane is drawn anywhere and every bay on the Keong Saik side stands open.
   let realA = Infinity, realB = -Infinity;
   if (recE) {
     const rm0: Ring = [hitA];
@@ -1161,35 +1159,32 @@ export function buildKeongSaikWedge(scene: THREE.Scene, ring: Ring, collide?: (r
       }
       return best;
     };
-    let sA = -1;
-    for (let s = path.a1 + 0.4; s < sIn1 - 2.5; s += 0.25) if (depthAt(s) >= 3.0) { sA = s; break; }
-    if (sA >= 0) {
-      // snap to the bay posts so the room's ends sit behind timber
-      const bayN0 = Math.max(1, Math.round((sIn1 - sIn0) / 1.55)), bw0 = (sIn1 - sIn0) / bayN0;
-      const k0 = Math.ceil((sA - sIn0) / bw0);
-      const a = sIn0 + k0 * bw0 + 0.06, b = sIn1 - 0.06;
-      const pa = path.at(a, -FFW), pb = path.at(b, -FFW);
-      const pA: [number, number] = [pa.x, pa.z], pB: [number, number] = [pb.x, pb.z];
-      const lr = (pB[0] - pA[0]) * -pa.nz + (pB[1] - pA[1]) * pa.nx >= 0;
-      const id = reportShopOpening({
-        p0: lr ? pA : pB, p1: lr ? pB : pA, u0: lr ? pA : pB, u1: lr ? pB : pA, nx: pa.nx, nz: pa.nz, floorY: SLAB, topY: TRANS,
-        kind: 'open', walkway: FFW, front: 'restaurant', trade: recE.kind ?? 'restaurant', sign: SHOP_SIGNS.length, en: recE.en, cn: recE.cn,
-        bg: recE.bg ?? '#efeeea', fg: recE.fg ?? '#a8283a', seed: 771, ring: rm0,
-      });
-      if (id >= 0) {
-        realA = a - 0.06;
-        realB = sIn1;
-      }
+    // one room for the whole ground floor, cut to the ring: its frame is the Keong Saik straight
+    const a = path.a1 + 0.05, b = sIn1 - 0.06;
+    const pa = path.at(a, -FFW), pb = path.at(b, -FFW);
+    const pA: [number, number] = [pa.x, pa.z], pB: [number, number] = [pb.x, pb.z];
+    const lr = (pB[0] - pA[0]) * -pa.nz + (pB[1] - pA[1]) * pa.nx >= 0;
+    let deep = 0;
+    for (let s = path.a1 + 0.5; s < sIn1; s += 0.5) deep = Math.max(deep, depthAt(s));
+    // the ring pulled in a hand's width from the door line, so floor and tables stay behind the timber posts
+    const wallFrom = rm0.length - (party.length - 2);
+    const id = reportShopOpening({
+      p0: lr ? pA : pB, p1: lr ? pB : pA, u0: lr ? pA : pB, u1: lr ? pB : pA, nx: pa.nx, nz: pa.nz, floorY: SLAB, topY: TRANS,
+      kind: 'open', walkway: FFW, front: 'wedge', trade: recE.kind ?? 'restaurant', sign: SHOP_SIGNS.length, en: recE.en, cn: recE.cn,
+      bg: recE.bg ?? '#efeeea', fg: recE.fg ?? '#a8283a', seed: 771, ring: rm0, fixedDepth: Math.max(3, deep), shape: rm0, shapeWall: wallFrom, pinned: true,
+    });
+    if (id >= 0) {
+      realA = -Infinity;
+      realB = Infinity;
     }
   }
   {
     const F = -FFW;
     // interior-mapped room behind the doors: uv = metres to the viewer's right, metres above the floor
-    const ss = path.samples(sIn0, sIn1).filter((s) => s <= realA || s >= realB).concat(Number.isFinite(realA) ? [realA] : []).sort((x, y) => x - y);
+    const ss = realB === Infinity ? [] : path.samples(sIn0, sIn1);
     const ux = (s: number) => (right ? s - sIn0 : sIn1 - s);
     for (let i = 0; i < ss.length - 1; i++) {
       const a = ss[i], b = ss[i + 1];
-      if (a >= realA - 1e-6 && b <= realB + 1e-6) continue;
       room.quad(V(a, SLAB, F - 0.04, out(a), ux(a), 0), V(a, TRANS, F - 0.04, out(a), ux(a), TRANS - SLAB), V(b, TRANS, F - 0.04, out(b), ux(b), TRANS - SLAB), V(b, SLAB, F - 0.04, out(b), ux(b), 0));
     }
     // transom: beam, red louvres over a dark slot, up to the arcade ceiling
