@@ -26,13 +26,13 @@ export type RoomTier = 'low' | 'medium' | 'high';
 
 /** Distances (m from the camera to the opening) and caps per graphics tier. */
 export const ROOM_LOD: Record<RoomTier, { detail: number; main: number; flat: number; people: number; maxPeople: number; perRoom: number; keep: number; lightPx: number }> = {
-  low: { detail: 12, main: 22, flat: 40, people: 20, maxPeople: 8, perRoom: 4, keep: 8, lightPx: 1024 },
-  medium: { detail: 20, main: 34, flat: 65, people: 32, maxPeople: 18, perRoom: 7, keep: 16, lightPx: 2048 },
-  high: { detail: 28, main: 50, flat: 100, people: 45, maxPeople: 30, perRoom: 10, keep: 30, lightPx: 2048 },
+  low: { detail: 9, main: 15, flat: 40, people: 20, maxPeople: 8, perRoom: 4, keep: 8, lightPx: 1024 },
+  medium: { detail: 14, main: 24, flat: 65, people: 32, maxPeople: 18, perRoom: 7, keep: 16, lightPx: 2048 },
+  high: { detail: 22, main: 36, flat: 100, people: 45, maxPeople: 30, perRoom: 10, keep: 30, lightPx: 2048 },
 };
 const HYST = 2;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
-const DEFAULT_LIGHT = { color: '#fff3df', power: 0.9 };
+const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
 /**
  * Strength of the room light field (irradiance at power 1). The sun puts about 4.4 on open paving
  * (DAY_SUN 4.0 plus sky); a tube-lit shop seen from the street reads at roughly half of that.
@@ -186,6 +186,39 @@ function glassPaneMaterial() {
   return paneMat;
 }
 
+let shellMat: THREE.MeshBasicMaterial | null = null;
+/** Draws nothing in the colour pass; only its shadow counts. */
+function shellMaterial() {
+  if (!shellMat) {
+    shellMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+    shellMat.name = 'shoproom:shadow-shell';
+  }
+  return shellMat;
+}
+/** Ceiling slab, side walls and back wall of a room box, a little outside it (the front stays open). */
+function shellGeo(W: number, H: number, D: number): THREE.BufferGeometry {
+  const parts = [
+    new THREE.BoxGeometry(W + 0.4, 0.1, D + 0.3).translate(W / 2, H + 0.12, D / 2),
+    new THREE.BoxGeometry(0.1, H, D + 0.3).translate(-0.12, H / 2, D / 2),
+    new THREE.BoxGeometry(0.1, H, D + 0.3).translate(W + 0.12, H / 2, D / 2),
+    new THREE.BoxGeometry(W + 0.4, H, 0.1).translate(W / 2, H / 2, D + 0.2),
+  ];
+  const n = parts.reduce((a, p) => a + p.index!.count, 0);
+  const pos = new Float32Array(n * 3);
+  let o = 0;
+  for (const p of parts) {
+    const q = p.toNonIndexed();
+    pos.set(q.getAttribute('position').array as Float32Array, o);
+    o += q.getAttribute('position').count * 3;
+    q.dispose();
+    p.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+
 let bladeGeo: THREE.BufferGeometry | null = null;
 let bladeMat: THREE.MeshStandardMaterial | null = null;
 /** Three-bladed ceiling fan rotor (arms and blades), hub at the origin. */
@@ -309,7 +342,7 @@ class ShopRoomSystem {
     for (const r of this.rooms) {
       const W = r.dims.width, D = r.dims.depth;
       // the room box plus a little spill onto the five-foot way; rooms that are not built yet use their kind's usual light
-      patches.push({ pts: [this.toWorld(r, 0, -0.25), this.toWorld(r, W, -0.25), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)], color: r.content?.light.color ?? DEFAULT_LIGHT.color, power: r.content?.light.power ?? DEFAULT_LIGHT.power });
+      patches.push({ pts: [this.toWorld(r, 0, -0.6), this.toWorld(r, W, -0.6), this.toWorld(r, W, D + 0.15), this.toWorld(r, 0, D + 0.15)], color: r.content?.light.color ?? DEFAULT_LIGHT.color, power: r.content?.light.power ?? DEFAULT_LIGHT.power });
     }
     paintRoomLight(patches, ROOM_LOD[this.tier].lightPx);
     setRoomLightStrength(patches.length ? LIGHT_GAIN : 0);
@@ -444,6 +477,14 @@ class ShopRoomSystem {
       g.add(pane);
       r.glass = pane;
     }
+    // The building over the room is a facade shell that does not always reach the sun's shadow map: without a
+    // lid the sun would shine through the upper floors onto the shop's back wall. An unseen slab above the
+    // ceiling and behind the walls casts the shadow the real building would.
+    const lid = new THREE.Mesh(shellGeo(r.dims.width, r.dims.height, r.dims.depth), shellMaterial());
+    lid.castShadow = true;
+    lid.receiveShadow = false;
+    lid.name = 'shadow-shell';
+    g.add(lid);
     g.updateMatrixWorld(true);
     g.traverse((c) => {
       if (!r.fans.includes(c as THREE.Mesh)) c.matrixAutoUpdate = false;
@@ -465,6 +506,7 @@ class ShopRoomSystem {
       r.group.removeFromParent();
       if (r.meshes) disposeRoomMeshes(r.meshes);
       r.glass?.geometry.dispose();
+      (r.group.getObjectByName('shadow-shell') as THREE.Mesh | undefined)?.geometry.dispose();
     }
     r.group = null;
     r.meshes = null;
@@ -507,7 +549,7 @@ class ShopRoomSystem {
     const [x, z] = this.toWorld(r, s.x, s.z);
     const dx = r.ax * Math.sin(s.face) - r.o.nx * Math.cos(s.face), dz = r.az * Math.sin(s.face) - r.o.nz * Math.cos(s.face);
     try {
-      const h = this.api.spawn({ x, y: r.floorY, z, heading: Math.atan2(dx, dz), female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name });
+      const h = this.api.spawn({ x, y: r.floorY, z, heading: Math.atan2(dx, dz), female: s.female, variant: s.variant + r.o.id * 37, role: s.role, attire: s.attire, talk: s.talk, seat: s.seat, name: s.name, elder: s.elder });
       r.people.push({ slot: s, h });
       this.peopleCount++;
     } catch (e) {

@@ -18,6 +18,8 @@ export interface ShopOpening {
   floorY: number;
   topY: number;
   kind: OpeningKind;
+  /** depth of the five-foot way in front of the shopfront (m) */
+  walkway: number;
   /** shop template: SHOPS[tpl].front decides the room type ('kopitiam', 'herbs', 'mart', ...) */
   front: string;
   /** the trade of the business on the signboard (SHOPS[sign].kind), which can refine the room */

@@ -43,6 +43,8 @@ export interface PersonSlot {
   /** always present while the room has people (the one you order from); the rest fill up to the tier's cap */
   must?: boolean;
   name?: string;
+  /** who they are: an older Chinese auntie / uncle (kopitiam staff and regulars); default: anyone from the crowd */
+  elder?: boolean;
 }
 
 export interface RoomContent {
@@ -81,6 +83,7 @@ export interface RoomPersonSpawn {
   /** seat top above y, for diners */
   seat?: number;
   name?: string;
+  elder?: boolean;
 }
 
 export interface RoomPersonHandle {

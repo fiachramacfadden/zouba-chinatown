@@ -5,7 +5,7 @@ import { clayRoofMaterial, dayBounce, FACADE_NIGHT, interiorMaterial, louvreLeaf
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { claimShopfront } from '../interiors/registry';
-import { reportShopOpening, resetShopOpenings } from './shopRooms/openings';
+import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRooms/openings';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
 import { brickMaterial, BRICK_TILE_H, BRICK_TILE_W, nearestWallLook, tilesAt, buildingWallLook } from './shopfrontArt';
@@ -1234,7 +1234,8 @@ export async function buildShophouseLayer(
           gs = Math.max(gs, (c0 + c1) / 2 + 0.7);
         }
         // kopitiam / restaurant tables & stools
-        if (entry.tables) {
+        // (a kopitiam with a real room sets out its own marble tables and stools: shopRooms/kopitiam.ts)
+        if (entry.tables && !(shopRoomsEnabled() && entry.front === 'kopitiam')) {
           const nt = w > 4.2 ? 2 : 1;
           for (let t = 0; t < nt; t++) {
             const s = s0 + (w * (t + 1)) / (nt + 1);
@@ -1947,7 +1948,7 @@ export async function buildShophouseLayer(
       const se = unit.signEntry;
       room = reportShopOpening({
         p0: lr ? pa : pb, p1: lr ? pb : pa, u0: lr ? ua : ub, u1: lr ? ub : ua, nx, nz, floorY: FLOOR_Y, topY: yT,
-        kind: open ? 'open' : 'glass', front: entry.front, trade: se?.kind ?? entry.kind, sign: unit.sign,
+        kind: open ? 'open' : 'glass', walkway: Math.max(0, D), front: entry.front, trade: se?.kind ?? entry.kind, sign: unit.sign,
         en: se?.en, cn: se?.cn, bg: se?.bg ?? entry.bg, fg: se?.fg ?? entry.fg, seed: useed, ring: unit.ring,
       });
     }

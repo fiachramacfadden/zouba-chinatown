@@ -21,10 +21,10 @@ export const KM = {
   marble: { pbr: 'marble', scale: 0.9, color: '#ffffff', bright: 1.55, roughness: 0.3, envMapIntensity: 0.8 } as MatSpec,
   wood: { pbr: 'wood_dark', scale: 0.45, color: '#ffffff', bright: 1.15, roughness: 0.6 } as MatSpec,
   woodMid: { pbr: 'wood', scale: 0.5, roughness: 0.6 } as MatSpec,
-  steel: { color: '#c9cdd1', roughness: 0.32, metalness: 0.15, envMapIntensity: 1.1 } as MatSpec,
+  steel: { pbr: 'metal', scale: 0.5, color: '#ffffff', bright: 1.65, roughness: 0.4, metalness: 0, envMapIntensity: 1.2, normalScale: 0.5 } as MatSpec, // brushed grain from the scan
   steelDull: { color: '#a9aeb2', roughness: 0.5, metalness: 0.1, envMapIntensity: 0.8 } as MatSpec,
-  alu: { color: '#c9ccce', roughness: 0.35, metalness: 0.3, envMapIntensity: 1 } as MatSpec,
-  chrome: { color: '#e4e6e8', roughness: 0.2, metalness: 0.4, envMapIntensity: 1.2 } as MatSpec,
+  alu: { color: '#c9ccce', roughness: 0.3, metalness: 0.2, envMapIntensity: 1 } as MatSpec,
+  chrome: { color: '#e4e6e8', roughness: 0.2, metalness: 0.2, envMapIntensity: 1.2 } as MatSpec,
   blackSteel: { color: '#1c1c1d', roughness: 0.5, metalness: 0.4 } as MatSpec,
   whitePlastic: { color: '#f1f0ea', roughness: 0.45 } as MatSpec,
   cream: { color: '#e9e2cf', roughness: 0.5 } as MatSpec,
@@ -44,7 +44,7 @@ export const KM = {
   teh: { color: '#9a5a2c', roughness: 0.1 } as MatSpec,
   cloth: { color: '#3b2415', roughness: 0.95 } as MatSpec,
   red: { color: '#b3141d', roughness: 0.4 } as MatSpec,
-  gold: { color: '#c9a24a', roughness: 0.32, metalness: 0.4 } as MatSpec,
+  gold: { color: '#c9a24a', roughness: 0.32, metalness: 0.2 } as MatSpec,
 };
 
 const mul = (m: M4, b: RoomBuilder, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1) => m.clone().multiply(b.at(x, y, z, ry, rx, rz, s));

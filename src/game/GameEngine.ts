@@ -1614,7 +1614,12 @@ export class GameEngine {
       this.roomPeople = {
         spawn: (s) => {
           const role: LookRole = s.role === 'diner' ? 'diner' : s.role === 'staff' ? 'cook' : 'ped';
-          const h = makeHuman(s.female, Math.max(1, s.variant), role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
+          const v = Math.max(1, s.variant);
+          // an older auntie or uncle: the crowd picker keeps to the archetype (elder, Chinese) and the work clothes go on top
+          const h = s.elder
+            ? makeHuman(s.female, v, s.role === 'diner' ? 'diner' : 'ped', { ...pickLook(s.female, v, 'ped'), archetype: s.female ? 'auntie' : 'uncle' }, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined, keepArchetype: true })
+            : makeHuman(s.female, v, role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
+          if (s.role === 'staff') h.model.userData.zbStaff = true;
           if (s.role === 'diner') {
             const root = place(h, h.clips.idle, s.x, s.y + 0.45 - h.hip, s.z, s.heading, false);
             const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
