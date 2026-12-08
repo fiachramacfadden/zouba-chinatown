@@ -269,6 +269,15 @@ Chinese_New_Year_decorations_in_Southbridge_Road.jpg (2024-01-31, CC BY-SA 4.0),
 Mothership, Little Day Out and Seth Lui listings (2024-2026). The medallion, coin and moon faces and the tent stripes
 are drawn in code (canvas).
 
+## Scanned paver textures (`public/textures/pbr/pave_*`)
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `pave_atlas_diff.jpg` (left half), `pave_atlas_nr.jpg` (left half) | ambientCG PavingStones110, 1K JPG (https://ambientcg.com/view?id=PavingStones110), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Tiled twice vertically to make a square. Normal XY and roughness packed into one map. |
+| `pave_atlas_diff.jpg` (right half), `pave_atlas_nr.jpg` (right half) | ambientCG PavingStones114, 1K JPG (https://ambientcg.com/view?id=PavingStones114), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Green moss in the joints replaced with grout grey. Normal XY and roughness packed. |
+
+Chosen to match dated photos of the real streets (reference only, nothing traced): Pagoda Street grey 100 x 200 mm concrete herringbone (Wikimedia Commons, 2019-11-04 and 2025-02-24) and Trengganu Street terracotta herringbone (Commons, 2025-02-24).
+
 ## Hawker props and dish photos (public/textures/props/*, src/game/hawker/*)
 
 | Asset | Source | Licence | Notes |

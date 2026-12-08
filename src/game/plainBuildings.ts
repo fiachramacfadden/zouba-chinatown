@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { weatherMaterial } from './shopfrontArt';
 import { FACADE_NIGHT, plasterize } from './facadeKit';
 import { makeRoofTiles } from './shophouses';
+import { nightRooms } from './facades/nightGlass';
+import { reportShopOpening } from './shopRooms/openings';
 
 // Procedural stand-ins for the low-rise blocks that are not shophouse rows. Up close the Google
 // photogrammetry of these is a smeared, melted shell, so they are masked out of the tiles and
@@ -1256,7 +1258,25 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
         if (key === 'clanUpper' || key === 'instUpper' || key === 'templeGround' || key === 'clanGround' || key === 'arcade' || key === 'ledgeUpper' || key === 'mjUpper') col = tint;
         // the walk-up's shopfronts stand back under the upper floors (a five-foot way)
         const rec = style === 'panel' ? -1.8 : 0;
-        B(key).quad(P(t0, 0, rec), P(t0, GH, rec), P(t1, GH, rec), P(t1, 0, rec), [0, 0], [0, 1], [1, 1], [1, 0], col);
+        // A glazed shop bay offers its opening to the shop-room system (src/game/shopRooms): where a real room
+        // takes it, only the painted sign band and the piers are drawn and the room shows behind the glass line.
+        let room = -1;
+        if (key.startsWith('shop') && bw > 1.6) {
+          const PIER = 0.22, TOPY = GH * 0.72;
+          // left to right as seen from the street runs against the wall's own direction (outward normal = (dz, -dx))
+          const q = (t: number): [number, number] => { const v = P(t, 0, rec); return [v[0], v[2]]; };
+          room = reportShopOpening({
+            p0: q(t1 - PIER), p1: q(t0 + PIER), u0: q(t1), u1: q(t0), nx, nz, floorY: 0.12, topY: TOPY, kind: 'glass', walkway: rec ? -rec : 0,
+            front: 'glass', trade: 'retail', sign: -1, bg: '#e9e6dd', fg: '#2b2b2b', seed: seed * 1.3 + bayIndex * 5.7, ring,
+          });
+          if (room >= 0) {
+            const bk = B(key), v = TOPY / GH, u = PIER / bw;
+            bk.quad(P(t0, TOPY, rec), P(t0, GH, rec), P(t1, GH, rec), P(t1, TOPY, rec), [0, v], [0, 1], [1, 1], [1, v], col); // sign band
+            bk.quad(P(t0, 0, rec), P(t0, TOPY, rec), P(t0 + PIER, TOPY, rec), P(t0 + PIER, 0, rec), [0, 0], [0, v], [u, v], [u, 0], col);
+            bk.quad(P(t1 - PIER, 0, rec), P(t1 - PIER, TOPY, rec), P(t1, TOPY, rec), P(t1, 0, rec), [1 - u, 0], [1 - u, v], [1, v], [1, 0], col);
+          }
+        }
+        if (room < 0) B(key).quad(P(t0, 0, rec), P(t0, GH, rec), P(t1, GH, rec), P(t1, 0, rec), [0, 0], [0, 1], [1, 1], [1, 0], col);
         if (rec) plain.quad(P(t0, GH, rec), P(t0, GH, 0), P(t1, GH, 0), P(t1, GH, rec), [0, 0], [0, 1], [1, 1], [1, 0], tint.clone().multiplyScalar(0.8));
       }
       // upper storeys
@@ -1513,6 +1533,7 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
   const matFor = (k: string): THREE.Material => {
     if (mats.has(k)) return mats.get(k)!;
     let m: THREE.Material;
+    const FH_OF: Record<string, [number, number]> = { modernUpper: [4.2, 3.2], hdbUpper: [4.2, 3.2], ledgeUpper: [4.2, 3.2], instUpper: [4.2, 3.6], screenUpper: [4.2, 3.6], panelUpper: [4.2, 3.6] };
     if (k === 'plaster') m = plasterize(std({ vertexColors: true }), { floor0: 4.2, storey: 3.4 });
     else if (k === 'roofTile') m = weatherMaterial(std({ map: makeRoofTiles(), vertexColors: true, roughness: 0.75 }), { grime: 0, streaks: 0, blotch: 1.6 });
     else if (k === 'roofFlat') m = std({ vertexColors: true });
@@ -1526,7 +1547,10 @@ export function buildPlainBuildings(scene: THREE.Scene, list: PlainBuildingInput
     else if (k === 'granite') m = std({ map: T[k], vertexColors: true, roughness: 0.6 });
     else if (k.startsWith('shop') || k === 'lobby' || k === 'mosaic' || k === 'marketBay')
       m = weatherMaterial(std({ map: T[k], vertexColors: true, emissiveMap: T[k], emissive: new THREE.Color('#ffffff'), emissiveIntensity: k === 'mosaic' ? 0.05 : 0.18 }), { grime: 0.4, streaks: 0 });
-    else m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });
+    else {
+      m = plasterize(std({ map: T[k], vertexColors: true }), { detail: 0.7, floor0: 4.2, storey: 3.4 });
+      if (FH_OF[k]) m = nightRooms(m as THREE.MeshStandardMaterial, { ground: FH_OF[k][0], storey: FH_OF[k][1] });
+    }
     mats.set(k, m);
     return m;
   };

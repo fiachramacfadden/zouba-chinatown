@@ -42,7 +42,16 @@ export function pollNight() {
   if (++nightPoll % 4) return;
   const zb = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb;
   FACADE_NIGHT.value = zb?.timeOfDay === 'night' ? 1 : 0;
+  FACADE_TIME.value = performance.now() / 1000;
+  // after midnight most rooms are dark: from the game clock where one exists (clockHour, 0-24), or ?late=1
+  const hr = (zb as { clockHour?: number } | undefined)?.clockHour;
+  FACADE_LATE.value = typeof hr === 'number' ? (hr < 5.5 || hr >= 23.75 ? 1 : hr >= 22.5 ? (hr - 22.5) / 1.25 : 0) : LATE_FORCED;
 }
+/** 0 in the evening, 1 in the small hours: most lit rooms go dark. */
+export const FACADE_LATE = { value: 0 };
+/** seconds, for television flicker */
+export const FACADE_TIME = { value: 0 };
+const LATE_FORCED = typeof location !== 'undefined' && /[?&]late=1\b/.test(location.search) ? 1 : 0;
 
 const NOISE_GLSL = `
 float fkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -93,17 +102,21 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
     sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFkW;\nvarying vec3 vFkN;\nvarying vec2 vFkS;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
   vec4 fkw = vec4(transformed, 1.0);
+  vec3 fkn = objectNormal;
   #ifdef USE_INSTANCING
   fkw = instanceMatrix * fkw;
+  mat3 fkm = mat3(instanceMatrix);
+  fkn = fkm * (fkn / vec3(dot(fkm[0], fkm[0]), dot(fkm[1], fkm[1]), dot(fkm[2], fkm[2])));
   #endif
   vFkW = (modelMatrix * fkw).xyz;
-  vFkN = normalize(mat3(modelMatrix) * objectNormal);
+  vFkN = normalize(mat3(modelMatrix) * fkn);
+  vFkS = uv;
 }`
       );
     sh.fragmentShader = sh.fragmentShader
@@ -112,6 +125,7 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
         `#include <common>
 varying vec3 vFkW;
 varying vec3 vFkN;
+varying vec2 vFkS;
 uniform sampler2D fkD;
 uniform sampler2D fkN;
 uniform sampler2D fkR;
@@ -165,6 +179,28 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float g = (1.0 - smoothstep(0.1, 0.55 + 0.6 * b, vFkW.y)) * vert * ${(0.38 * base).toFixed(3)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.58, 0.52), g);
   below *= 1.0;
+  // Staining placed by the facade builder (uv = amount, -7): the wash under sills, string courses and
+  // cornices. Dark runs of mould break out of a general soiling, each run its own length.
+  if (vFkS.y < -6.0 && vFkS.x > 0.002) {
+    float am = vFkS.x;
+    float runs = smoothstep(0.35, 0.8, fkNoise(vec2(wc.x * 9.0, wc.y * 0.35 + 1.7))) * smoothstep(0.25, 0.7, fkNoise(vec2(wc.x * 31.0, wc.y * 0.9)));
+    float soil = 0.5 + 0.5 * fkNoise(vec2(wc.x * 1.7, wc.y * 0.6 + 9.0));
+    float st = clamp(am * am * (0.3 * soil + 1.1 * runs * smoothstep(0.1, 0.55, am + 0.25 * soil)), 0.0, 0.8);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.42, 0.37) + vec3(0.012, 0.014, 0.011), st * ${(1.0 * streaks).toFixed(3)});
+  }
+  // repainted patches: the odd rectangle of newer or cheaper paint that never quite matches
+  if (vert > 0.5) {
+    vec2 pc = floor(wc / vec2(2.3, 1.45));
+    float ph = fkHash(pc + 3.7);
+    if (ph > 0.9) {
+      vec2 pf = fract(wc / vec2(2.3, 1.45));
+      vec2 ps = vec2(0.25 + 0.5 * fkHash(pc + 1.1), 0.3 + 0.5 * fkHash(pc + 2.2)), po = vec2(fkHash(pc + 5.5), fkHash(pc + 6.6)) * (1.0 - ps);
+      vec2 e = smoothstep(vec2(0.0), vec2(0.02, 0.03), pf - po) * smoothstep(vec2(0.0), vec2(0.02, 0.03), po + ps - pf);
+      float pm = e.x * e.y * ${(0.9 * detail).toFixed(2)};
+      float pl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(pl), 0.22) * (ph > 0.95 ? 1.07 : 0.93), pm);
+    }
+  }
 }`
       )
       .replace(
@@ -607,6 +643,8 @@ export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Te
   const atlas = opts.atlas;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fkNight = FACADE_NIGHT;
+    sh.uniforms.fkLate = FACADE_LATE;
+    sh.uniforms.fkTime = FACADE_TIME;
     if (atlas) sh.uniforms.fkAtlas = { value: atlas };
     if (opts.mid) sh.uniforms.fkMid = { value: opts.mid };
     sh.vertexShader = sh.vertexShader
@@ -628,6 +666,8 @@ varying vec3 vIN;
 varying vec2 vIUv;
 varying vec3 vICol;
 uniform float fkNight;
+uniform float fkLate;
+uniform float fkTime;
 ${atlas ? 'uniform sampler2D fkAtlas;' : ''}
 ${opts.mid ? 'uniform sampler2D fkMid;' : ''}
 ${NOISE_GLSL}`
@@ -696,11 +736,30 @@ ${NOISE_GLSL}`
       col = cc * (0.75 + 0.25 * sin(hc.x * 40.0));
     }
   }
-  float lit = step(0.55, fkHash(vec2(idx * 0.13, seed * 3.7)));
+  // the room's light, set by the builder in the code's low bits: 0 dark, 1 warm bulb, 2 cool-white tube, 3 television
+  float kind = mod(idx, 4.0);
+  float lit = step(0.5, kind) * (1.0 - fkLate * step(0.2, fract(seed * 43.0)));
+  // the fitting itself on the ceiling: a tube or a round shade
+  if (t == ty && d.y > 0.0 && kind > 0.5 && kind < 2.5) {
+    vec2 lc = vec2(h.x - (x0 + x1) * 0.5, h.z - D * 0.45);
+    if (kind > 1.5 ? (abs(lc.x) < 0.6 && abs(lc.y) < 0.04) : length(lc) < 0.17) col = vec3(5.0) * lit * fkNight + col * (1.0 - lit * fkNight);
+  }
+  // roller blind part-way down, behind the curtains' plane
+  float bl = fract(seed * 61.0);
+  if (bl > 0.72 && hc.y > sz.y * (0.35 + 0.5 * fract(seed * 23.0))) col = vec3(0.8, 0.77, 0.7) * (0.85 + 0.15 * step(0.5, fract(hc.y * 22.0)));
+  vec3 lampC = kind < 1.5 ? vec3(1.0, 0.78, 0.5) : (kind < 2.5 ? vec3(0.86, 0.95, 1.0) : vec3(0.5, 0.64, 1.0));
+  float flick = kind > 2.5 ? 0.4 + 0.6 * fkHash(vec2(floor(fkTime * 6.0), seed * 9.0)) : 1.0;
   float day = 0.16;
-  float night = lit * 1.1 + (1.0 - lit) * 0.02;
-  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.82, 0.58), fkNight);
-  totalEmissiveRadiance = col * lightC * mix(day, night, fkNight);`
+  float night = lit * (kind > 2.5 ? 0.42 : 1.05) * flick + (1.0 - lit) * 0.015;
+  vec3 lightC = mix(vec3(0.95, 0.97, 1.0), lampC, fkNight);
+  vec3 em = col * lightC * mix(day, night, fkNight);
+  // steel window grille just inside the glass on some windows: bars and two flats, always in silhouette
+  if (fract(seed * 71.0) > 0.62) {
+    vec3 hg = p + d * (0.05 / d.z);
+    float bar = step(abs(fract(hg.x / 0.115) - 0.5), 0.06) + step(abs(hg.y - sz.y * 0.33), 0.012) + step(abs(hg.y - sz.y * 0.67), 0.012);
+    if (bar > 0.5 && hg.x > 0.0 && hg.x < sz.x) em = vec3(0.012);
+  }
+  totalEmissiveRadiance = em;`
       : `
   if (t == tz) {
     vec2 au = vec2((h.x - x0) / (x1 - x0), (h.y - y0) / (y1 - y0));
