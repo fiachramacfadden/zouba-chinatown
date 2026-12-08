@@ -45,7 +45,8 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
+import { RB_POOL } from './crowdCatalog';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -179,6 +180,8 @@ interface PersonEntity {
   animAcc?: number;
   /** Knocked over / staggering (owned by ChaosSystem; ragdoll in body/ragdoll.ts). */
   knock?: ChaosPerson['knock'];
+  /** A child: a car never knocks them down (it stops; they startle). */
+  child?: boolean;
 }
 
 // People LOD (metres from the camera)
@@ -1285,7 +1288,7 @@ export class GameEngine {
     // ?rpm brings back the old Ready Player Me crowd for comparison.
     const rbPromise = new URLSearchParams(location.search).has('rpm')
       ? Promise.resolve(null)
-      : loadRocketbox(loadGltf).catch((e) => {
+      : loadRocketbox(loadGltf, { tier: this.quality?.tier }).catch((e) => {
           console.warn('Rocketbox avatars unavailable', e);
           return null;
         });
@@ -1352,14 +1355,14 @@ export class GameEngine {
       const TOPS = ['#f4f4f5', '#1f2937', '#991b1b', '#1e3a8a', '#14532d', '#e5e7eb', '#78350f', '#0f766e', '#fbbf24', '#be185d', '#475569', '#fafaf9'];
       const BOTTOMS = ['#1e293b', '#27272a', '#334155', '#57534e', '#1e3a5f', '#a8a29e', '#3f3f46'];
 
-      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look) => {
+      const makeHuman = (isFemale: boolean, variant: number, role: LookRole = 'ped', forced?: Look, mo?: RbMakeOpts) => {
         const v = Math.abs(Math.floor(variant));
         // Everyone but the player gets a Singapore look (peopleLook.ts). The long-haired single-atlas avatar
         // only appears as a backpacker. Story characters bring their own fixed design.
         const look = forced ?? (isFemale || v !== 0 ? pickLook(isFemale, v, role) : null);
         if (rb) {
-          const r = rb.make(isFemale, v, look, role);
-          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip };
+          const r = rb.make(isFemale, v, look, role, mo);
+          return { model: r.model, mixer: new THREE.AnimationMixer(r.model), clips: r.clips, look, rocketbox: true, hip: r.hip, child: r.child };
         }
         const src = (isFemale ? rpmExtra.female : look?.archetype === 'tourist' && v % 2 === 0 ? rpmExtra.maleB : maleA) ?? maleA;
         const model = SkeletonUtils.clone(src.scene) as THREE.Object3D;
@@ -1422,7 +1425,7 @@ export class GameEngine {
           }
         });
         const mixer = new THREE.AnimationMixer(model);
-        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false, hip: 0 };
+        return { model, mixer, clips: isFemale ? F : M, look, rocketbox: false, hip: 0, child: false };
       };
 
       // Player Character
@@ -1473,6 +1476,7 @@ export class GameEngine {
           shakeStart: 0,
           shakeUntil: 0,
           ...findArmBones(h.model),
+          child: h.child,
           ...extra,
         };
         const lodMeshes: THREE.Mesh[] = [];
@@ -1540,7 +1544,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined, { keepArchetype: true, at: { x: inst.position.x, z: inst.position.z } });
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
@@ -1560,7 +1564,7 @@ export class GameEngine {
 
       // Stall assistants and customers queueing at the counters
       this.city.hawkerStanding.forEach((st, i) => {
-        const h = makeHuman(st.female, st.outfit + i, (st as { attire?: Attire }).attire ? 'cook' : 'ped');
+        const h = makeHuman(st.female, st.outfit + i, (st as { attire?: Attire }).attire ? 'cook' : 'ped', undefined, { at: { x: st.x, z: st.z } });
         if (!h.rocketbox) this.applyAttire(h.model, (st as { attire?: Attire }).attire, st.female);
         const clip = st.talk ? h.clips.talk : h.clips.idle;
         const m = place(h, clip, st.x, st.y, st.z, st.heading, !st.talk);
@@ -1569,7 +1573,7 @@ export class GameEngine {
 
       // Seated diners at the hawker tables
       this.city.hawkerDiners.forEach((dn, i) => {
-        const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner');
+        const h = makeHuman(dn.female, dn.outfit + 5 + i, 'diner', undefined, { at: { x: dn.x, z: dn.z } });
         const root = place(h, h.clips.idle, dn.x, (h.rocketbox ? dn.y + 0.45 - h.hip : dn.y - 0.48), dn.z, dn.heading, false);
         const bones: any = {};
         root.traverse((o: any) => {
@@ -1597,25 +1601,29 @@ export class GameEngine {
           }
         }
         const y = this.city.getWalkableFloorY(pair.x, pair.z);
-        const a = makeHuman(false, pair.outfitA + pIdx);
+        const a = makeHuman(false, pair.outfitA + pIdx, 'ped', undefined, { at: { x: pair.x, z: pair.z } });
         addPerson(a, place(a, a.clips.talk, pair.x, y, pair.z, 0.6), a.clips.talk, 'chat', false);
-        const b = makeHuman(true, pair.outfitB + pIdx + 1);
+        const b = makeHuman(true, pair.outfitB + pIdx + 1, 'ped', undefined, { at: { x: pair.x, z: pair.z } });
         addPerson(b, place(b, b.clips.idle, pair.x + 0.65, y, pair.z + 0.85, -2.4), b.clips.idle, 'chat', true);
       });
 
       // Strolling Pedestrians along real sidewalk polylines, plus walkers (some in pairs) on Chinatown's
       // pedestrian malls and five-foot ways.
       // Ground speed of each walk clip (measured once on the first body that uses it).
-      const nativeWalk = new Map<THREE.AnimationClip, number>();
+      // (per body as well as per clip: legs differ, children's most of all)
+      const nativeWalk = new Map<string, number>();
       const walkSpeed = (h: ReturnType<typeof makeHuman>) => {
-        let v = nativeWalk.get(h.clips.walk);
+        const key = `${h.clips.walk.uuid}|${h.model.userData.rocketbox ?? ''}`;
+        let v = nativeWalk.get(key);
         if (v === undefined) {
           v = measureWalkSpeed(h.model, h.mixer, h.clips.walk);
-          nativeWalk.set(h.clips.walk, v);
+          nativeWalk.set(key, v);
         }
         return v;
       };
       const walkers: PolylineStrollerPath[] = [...this.city.strollerPaths];
+      // walkers beside the one before them (a friend, partner or child)
+      const companions = new Set<PolylineStrollerPath>();
       try {
         // the kerb-fitted carriageways when the city has them (kerbFit.ts), so walkers keep to the footpath
         const roads = getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads;
@@ -1633,16 +1641,28 @@ export class GameEngine {
             walkers.push({ ...w, ...base, female, outfit: seed });
             if (n % 5 === 1 || n % 5 === 3) {
               // A friend, partner or child alongside, same pace.
-              walkers.push({ ...companionPath(w, 0.72), ...base, female: !female || n % 4 === 1, outfit: seed + 3 });
+              const c: PolylineStrollerPath = { ...companionPath(w, 0.72), ...base, female: !female || n % 4 === 1, outfit: seed + 3 };
+              companions.add(c);
+              walkers.push(c);
             }
           }
         }
       } catch {
         // Offline OSM data: South Bridge Rd strollers only.
       }
+      let prevLook: Look | null = null;
       for (const sp of walkers) {
         const g = new THREE.Group();
-        const h = makeHuman(sp.female, sp.outfit + 2);
+        const smp0 = samplePolyline(sp.points, sp.cumLengths, sp.initialDist);
+        const at = { x: smp0.x, z: smp0.z };
+        // Families: about half the companions of tourists, Malay walkers and others with children in the pool
+        // are a child of theirs (the pool has no Chinese or Indian children).
+        const lead = companions.has(sp) && prevLook?.body ? RB_POOL.find((b) => b.name === prevLook!.body) : undefined;
+        const parentEth = lead && lead.age !== 'child' ? lead.eth : undefined;
+        const kid = !!parentEth && (sp.outfit % 7) < 4 && (parentEth === 'white' || parentEth === 'malay' || parentEth === 'black');
+        let h = makeHuman(sp.female, sp.outfit + 2, 'ped', undefined, kid ? { at, child: true, eth: parentEth } : { at });
+        if (kid && !h.child) h = makeHuman(sp.female, sp.outfit + 2, 'ped', undefined, { at });
+        prevLook = h.look;
         g.add(h.model);
         const native = walkSpeed(h);
         const walk = h.mixer.clipAction(h.clips.walk);
@@ -1653,10 +1673,10 @@ export class GameEngine {
           sp.speed *= a === 'uncle' || a === 'auntie' ? 0.8 : a === 'office' || a === 'officeF' ? 1.06 : a === 'tourist' || a === 'touristF' ? 0.88 : 1;
           walk.timeScale = sp.speed / (native * h.look.height);
         }
-        const sh = this.makeSoftShadow(0.95, 0.95, 0.46);
+        const sh = this.makeSoftShadow(h.child ? 0.65 : 0.95, h.child ? 0.65 : 0.95, 0.46);
         sh.position.y = 0.015;
         g.add(sh);
-        const smp = samplePolyline(sp.points, sp.cumLengths, sp.initialDist);
+        const smp = smp0;
         g.position.set(smp.x, 0.12, smp.z);
         g.rotation.y = sp.dir > 0 ? smp.heading : smp.heading + Math.PI;
         this.scene.add(g);
@@ -3257,7 +3277,7 @@ export class GameEngine {
     let best: PersonEntity | null = null;
     let bd = 60;
     for (const p of this.people) {
-      if (p.knock || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing') continue;
+      if (p.knock || p.child || p.kind === 'diner' || p.kind === 'cook' || p.kind === 'standing') continue;
       const d = Math.hypot(p.obj.position.x - this.playerPos.x, p.obj.position.z - this.playerPos.z);
       if (d < bd) {
         bd = d;
@@ -4987,7 +5007,7 @@ export class GameEngine {
       const hitP = this.crowd.carHit<PersonEntity>(m.x, m.z, m.heading, vs.speed, m.halfW, m.halfL, dt, (p) =>
         p.kind === 'diner' || p.kind === 'cook' || this.chaos.isSimulating(p as unknown as ChaosPerson));
       if (hitP) {
-        if (Math.abs(vs.speed) > 2.2) {
+        if (Math.abs(vs.speed) > 2.2 && !hitP.child) {
           this.chaos.knockdown(hitP, m.x, m.z, vs.heading, vs.speed, m.halfW, m.halfL);
           // A 70 kg body barely slows a 1.3 t car: a thump, not a wall.
           const k = bus ? 0.97 : 0.9;
@@ -5633,7 +5653,13 @@ export class GameEngine {
     const female = opts.female ?? true;
     let model: THREE.Object3D;
     let clips: Record<string, THREE.AnimationClip>;
-    if (url.startsWith('rb:')) {
+    if (url.startsWith('rbx:')) {
+      // a crowd body by name: 'rbx:<body>@<variant>'
+      const [name, v] = url.slice(4).split('@');
+      const h = this.dbgRb.make(female, +(v ?? 1), pickLook(female, +(v ?? 1)), 'ped', { force: name });
+      model = h.model;
+      clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
+    } else if (url.startsWith('rb:')) {
       const [arch, v] = url.slice(3).split('@');
       const look = arch === 'hongle' ? hongleLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
       const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped');

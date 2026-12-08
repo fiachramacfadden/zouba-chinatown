@@ -106,6 +106,8 @@ export function withSkin<M extends THREE.MeshStandardMaterial>(m: M): M {
 type Part = 'body' | 'head';
 interface BodyMaps {
   name: string;
+  /** close-up map file stems under /models/rbhd: body and head colour, body and head normal */
+  files: { bc: string; bn: string; hc: string; hn: string };
   /** colour and normal texture per part, shared by every material of this body */
   tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: THREE.Source; nLow: THREE.Source }>;
   state: 'low' | 'loading' | 'high';
@@ -159,7 +161,7 @@ export class RbHd {
    * Called once per loaded body scene, before any material is cloned from it: gives rb_body and rb_head a
    * normal map (flat until upgraded), the skin patch, and (heads) the ZB_HEAD define.
    */
-  registerBody(name: string, scene: THREE.Object3D) {
+  registerBody(name: string, scene: THREE.Object3D, files?: BodyMaps['files']) {
     const tex = {} as BodyMaps['tex'];
     const flat = flatNormalSource();
     scene.traverse((o: any) => {
@@ -196,7 +198,11 @@ export class RbHd {
       withSkin(m);
       m.needsUpdate = true;
     });
-    if (tex.body && tex.head) this.bodies.set(name, { name, tex, state: 'low', near: Infinity, lastWanted: -1e9, pending: null });
+    if (tex.body && tex.head) {
+      // the wider crowd shares close-up maps between people with the same body or face (rbhd/x)
+      const f = files ? { bc: `x/${files.bc}`, bn: `x/${files.bn}`, hc: `x/${files.hc}`, hn: `x/${files.hn}` } : { bc: name, bn: name, hc: name, hn: name };
+      this.bodies.set(name, { name, files: f, tex, state: 'low', near: Infinity, lastWanted: -1e9, pending: null });
+    }
   }
 
   track(model: THREE.Object3D) {
@@ -207,7 +213,10 @@ export class RbHd {
     b.state = 'loading';
     const parts: Part[] = ['head', 'body'];
     b.pending = Promise.all(
-      parts.flatMap((p) => [loadImage(`/models/rbhd/${b.name}_${p}_c.webp`), loadImage(`/models/rbhd/${b.name}_${p}_n.webp`)]),
+      parts.flatMap((p) => {
+        const [c, n] = p === 'head' ? [b.files.hc, b.files.hn] : [b.files.bc, b.files.bn];
+        return [loadImage(`/models/rbhd/${c}_${p}_c.webp`), loadImage(`/models/rbhd/${n}_${p}_n.webp`)];
+      }),
     )
       .then((imgs) => {
         if (b.state !== 'loading') {
