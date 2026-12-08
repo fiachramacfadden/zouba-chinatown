@@ -180,7 +180,8 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
           // lattice window in each bay, recessed between the columns
           const cxB = px + dx * (L / n) / 2, czB = pz + dz * (L / n) / 2;
           const bw = L / n - colR * 2 - 0.5, bh = Math.min(2.6, h - 2.2);
-          slatWindow(cxB - nx * 0.4, y0 + 1.0 + bh / 2, czB - nz * 0.4, nx, nz, Math.min(bw, 2.3), bh);
+          // a modest barred window in a cream panel, as in the 2024-01-22 and 2025-02-18 photographs (not bars across the whole bay)
+          slatWindow(cxB - nx * 0.4, y0 + 1.15 + (bh * 0.8) / 2, czB - nz * 0.4, nx, nz, Math.min(bw * 0.62, 1.7), bh * 0.8);
         }
       }
     });
@@ -242,13 +243,13 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
       both.box(k % 2 ? 'darkLacquer' : 'render', 0.9, 0.22, mw / 13, xs - 0.45, 0, zm - mw / 2 + (k + 0.5) * (mw / 13), { tint: k % 2 ? '#1c1c1c' : '#f2f0ea' });
   }
   // T1 skirt roof
-  roof(hi, lo, both, { z: zC, ow: W + 4.6, od: Dm + 4.6, run: 3.0, y: y + 8.0, rise: 1.9, upturn: 0.8, tint: ROOF, figures: false, ridgeEnds: 'none', rafters: true, flatFaces: [2] });
+  roof(hi, lo, both, { z: zC, ow: W + 4.6, od: Dm + 4.6, run: 3.0, y: y + 8.0, rise: 1.9, upturn: 0.34, tint: ROOF, figures: false, ridgeEnds: 'none', rafters: true, flatFaces: [2] });
   // ---- L2 ---------------------------------------------------------------------------------
   y = P + 9.6;
   const w2 = W - 2.2, d2 = Dm - 2.2;
   storey(w2, d2, zC, y, 4.6, 3.0, 0.3);
   balconyRing(w2 + 1.6, d2 + 1.6, zC, y);
-  roof(hi, lo, both, { z: zC, ow: w2 + 4.2, od: d2 + 4.2, run: 2.8, y: y + 5.1, rise: 1.6, upturn: 0.8, tint: ROOF, figures: false, ridgeEnds: 'none', flatFaces: [2], pitch: 0.6 });
+  roof(hi, lo, both, { z: zC, ow: w2 + 4.2, od: d2 + 4.2, run: 2.8, y: y + 5.1, rise: 1.6, upturn: 0.34, tint: ROOF, figures: false, ridgeEnds: 'none', flatFaces: [2], pitch: 0.6 });
   // front corner wing pavilions: a full storey of their own (balcony, columns, lattice) standing
   // proud of the facade on both sides, crowned by hip-and-gable roofs with strongly upswept corners
   for (const sx of [-1, 1]) {
@@ -265,20 +266,20 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     }
     balconyRing(ww + 1.2, wd + 1.2, wz, y, wx);
     tangRing(ww + 0.3, wd + 0.3, y + 4.2, ww / 3, 0.72, wx, wz);
-    roof(hi, lo, both, { x: wx, z: wz, ow: ww + 4.0, od: wd + 4.0, run: 2.4, y: y + 5.3, rise: 1.2, gable: 2.0, upturn: 1.3, horn: 1.2, tint: ROOF, ridgeEnds: 'curl', ridgeH: 0.45, rafters: true });
+    roof(hi, lo, both, { x: wx, z: wz, ow: ww + 4.0, od: wd + 4.0, run: 2.4, y: y + 5.3, rise: 1.2, gable: 2.0, upturn: 0.55, horn: 0.5, tint: ROOF, ridgeEnds: 'curl', ridgeH: 0.45, rafters: true });
   }
   // ---- L3 ---------------------------------------------------------------------------------
   y = P + 9.6 + 6.6;
   const w3 = W - 6.6, d3 = Dm - 6.6;
   storey(w3, d3, zC, y, 4.2, 2.8, 0.28);
   balconyRing(w3 + 1.4, d3 + 1.4, zC, y);
-  roof(hi, lo, both, { z: zC, ow: w3 + 4.0, od: d3 + 4.0, run: 2.6, y: y + 4.7, rise: 1.5, upturn: 0.9, tint: ROOF, figures: false, ridgeEnds: 'none', flatFaces: [2], pitch: 0.6 });
+  roof(hi, lo, both, { z: zC, ow: w3 + 4.0, od: d3 + 4.0, run: 2.6, y: y + 4.7, rise: 1.5, upturn: 0.38, tint: ROOF, figures: false, ridgeEnds: 'none', flatFaces: [2], pitch: 0.6 });
   // ---- L4: twin towers front and back with double eaves; recessed centre with low xieshan --
   y = P + 9.6 + 6.6 + 6.0;
   const w4 = W - 10.4, d4 = Dm - 10.4;
   // centre body between the towers
   storey(w4, d4, zC, y, 3.8, 3.0, 0.26);
-  roof(hi, lo, both, { z: zC, ow: w4 + 3.2, od: d4 + 3.2, run: 1.6 + Math.min(w4, d4) / 2 - 1.6, y: y + 4.2, rise: 2.4, upturn: 0.6, tint: ROOF, gable: 0, ridgeEnds: 'curl', figures: false, flatFaces: [2], pitch: 0.6 });
+  roof(hi, lo, both, { z: zC, ow: w4 + 3.2, od: d4 + 3.2, run: 1.6 + Math.min(w4, d4) / 2 - 1.6, y: y + 4.2, rise: 2.4, upturn: 0.25, tint: ROOF, gable: 0, ridgeEnds: 'curl', figures: false, flatFaces: [2], pitch: 0.6 });
   const towerW = 7.2;
   const towers: [number, number][] = [];
   for (const sx of [-1, 1]) for (const zz of [zF - 6.8, zF - Dm + 6.8]) towers.push([sx * (w4 / 2 - towerW / 2 + 1.2), zz]);
@@ -297,14 +298,14 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     balconyRing(towerW + 1.2, towerW + 1.2, tz, y, tx);
     // tower x offset handled with a translated balcony
     tangRing(towerW + 0.3, towerW + 0.3, y + 4.2, towerW / 2, 0.72, tx, tz);
-    roof(hi, lo, both, { x: tx, z: tz, ow: towerW + 4.0, od: towerW + 4.0, run: 2.4, y: y + 5.2, rise: 1.3, upturn: 1.1, tint: ROOF, figures: true, pitch: 0.55 });
+    roof(hi, lo, both, { x: tx, z: tz, ow: towerW + 4.0, od: towerW + 4.0, run: 2.4, y: y + 5.2, rise: 1.3, upturn: 0.46, tint: ROOF, figures: true, pitch: 0.55 });
     // upper tower storey + crowning hip roof
     const yu = y + 6.4;
     both.box('render', towerW - 2.4, 2.6, towerW - 2.4, tx, yu, tz, { tint: PANEL, ao: storeyAo(yu, yu + 2.6) });
     for (const [nx2, nz2] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) slatWindow(tx + nx2 * (towerW / 2 - 1.18), yu + 1.25, tz + nz2 * (towerW / 2 - 1.18), nx2, nz2, 2.4, 1.3);
     for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) both.cyl('redLacquer', 0.22, 0.2, 2.6, tx + ax * (towerW / 2 - 0.9), yu, tz + az * (towerW / 2 - 0.9), 10, { tint: RED });
     tangRing(towerW - 1.6, towerW - 1.6, yu + 2.0, (towerW - 1.6) / 2, 0.62, tx, tz);
-    roof(hi, lo, both, { x: tx, z: tz, ow: towerW + 3.2, od: towerW + 3.2, run: (towerW + 3.2) / 2 - 0.5, y: yu + 3.1, rise: 3.6, upturn: 1.2, tint: ROOF, figures: false, ridgeEnds: 'curl', pitch: 0.6 });
+    roof(hi, lo, both, { x: tx, z: tz, ow: towerW + 3.2, od: towerW + 3.2, run: (towerW + 3.2) / 2 - 0.5, y: yu + 3.1, rise: 3.6, upturn: 0.50, tint: ROOF, figures: false, ridgeEnds: 'curl', pitch: 0.6 });
     hi.cyl('gold', 0.18, 0.06, 1.4, tx, yu + 3.1 + 3.6 + 0.4, tz, 8, { tint: GOLD });
   }
   // ---- Rooftop pagoda pavilion (5th storey, centre) with gilt finial ----------------------
@@ -316,10 +317,10 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     for (const [nx2, nz2] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (const off of [-1.8, 1.8]) slatWindow(nx2 * (pw / 2 - 0.36) + nz2 * off, py + 2.0, zC + nz2 * (pw / 2 - 0.36) + nx2 * off, nx2, nz2, 2.2, 2.0);
     for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) both.cyl('redLacquer', 0.24, 0.22, 3.4, ax * pw / 2, py + 0.4, zC + az * pw / 2, 10, { tint: RED });
     tangRing(pw + 0.2, pw + 0.2, py + 3.3, pw / 2, 0.7, 0, zC);
-    roof(hi, lo, both, { z: zC, ow: pw + 4, od: pw + 4, run: 2.2, y: py + 4.3, rise: 1.2, upturn: 1.1, tint: ROOF });
+    roof(hi, lo, both, { z: zC, ow: pw + 4, od: pw + 4, run: 2.2, y: py + 4.3, rise: 1.2, upturn: 0.46, tint: ROOF });
     const y2 = py + 5.3;
     both.box('render', pw - 3, 2.2, pw - 3, 0, y2, zC, { tint: PANEL, ao: storeyAo(y2, y2 + 2.2) });
-    roof(hi, lo, both, { z: zC, ow: pw + 1.6, od: pw + 1.6, run: (pw + 1.6) / 2 - 0.15, y: y2 + 2.5, rise: 3.6, upturn: 1.0, tint: ROOF, ridgeEnds: 'none' });
+    roof(hi, lo, both, { z: zC, ow: pw + 1.6, od: pw + 1.6, run: (pw + 1.6) / 2 - 0.15, y: y2 + 2.5, rise: 3.6, upturn: 0.42, tint: ROOF, ridgeEnds: 'none' });
     // finial: lotus base, stacked dharma wheels, pearl
     const fy = y2 + 2.5 + 3.6;
     both.add('gold', new THREE.LatheGeometry([[0, 0], [0.7, 0], [0.75, 0.2], [0.5, 0.45], [0.35, 0.6], [0, 0.62]].map(([r, h]) => new THREE.Vector2(r, h)), 14).translate(0, fy, zC), { tint: GOLD });
@@ -353,7 +354,7 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
     tangRow(-pw0 / 2 + 0.5, pz + pd0 / 2 - 0.4, pw0 / 2 - 0.5, pz + pd0 / 2 - 0.4, P + ph + 0.55, 2.35, 0.8);
     tangRow(pw0 / 2 - 0.5, pz + pd0 / 2 - 0.4, pw0 / 2 - 0.5, pz - pd0 / 2 + 0.6, P + ph + 0.55, 2.6, 0.8);
     tangRow(-pw0 / 2 + 0.5, pz - pd0 / 2 + 0.6, -pw0 / 2 + 0.5, pz + pd0 / 2 - 0.4, P + ph + 0.55, 2.6, 0.8);
-    roof(hi, lo, both, { z: pz, ow: pw0 + 4.4, od: pd0 + 4.0, run: 2.6, y: P + ph + 1.5, rise: 1.6, gable: 1.9, upturn: 1.0, tint: ROOF_GREY, ridgeTint: '#7d7c78', soffitTint: '#6a1e14', ridgeEnds: 'curl', ridgeH: 0.5, rafters: true });
+    roof(hi, lo, both, { z: pz, ow: pw0 + 4.4, od: pd0 + 4.0, run: 2.6, y: P + ph + 1.5, rise: 1.6, gable: 1.9, upturn: 0.42, tint: ROOF_GREY, ridgeTint: '#7d7c78', soffitTint: '#6a1e14', ridgeEnds: 'curl', ridgeH: 0.5, rafters: true });
     // gilt signboard on the front beam
     const sg = new THREE.PlaneGeometry(4.8, 1.25);
     sg.translate(0, P + ph + 0.25, pz + pd0 / 2 + 0.2);
