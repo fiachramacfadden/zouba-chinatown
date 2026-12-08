@@ -319,7 +319,7 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   // Pagoda St: grey concrete herringbone, light and mid grey with the odd warmer paver (Commons photos
   // 2019-11-04, 2025-02-24 and 2026-07-03; the red brick in 2012 photos has since been relaid)
   const pedGrey = repTex(
-    herringboneCanvas(['#9b9993', '#8f8d88', '#a6a39d', '#85837e', '#9c978f', '#a19b91'], '#5d5a56', 31, '#8f7a68')
+    herringboneCanvas(['#8e8c88', '#93918c', '#898783', '#96938d', '#8c8a85', '#918e88'], '#5d5a56', 31)
   );
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load

@@ -420,7 +420,7 @@ export function buildStreetLanterns(o: StreetLanternOpts) {
       }
     };
     const pieces: [string, () => THREE.MeshStandardMaterial][] = [
-      ['maMoon', () => signMaterial(faceTexture('', '#f6eccb', '#e9d9a6', '#efe0b0'))],
+      ['maMoon', () => signMaterial(faceTexture('', '#d9c99c', '#c2a96e', '#d9c99c'))],
       ['maRabbit', () => signMaterial(faceTexture('', '#f3e6c4', '#d9a93a', '#fbfaf5', false, rabbit))],
       ['maLotus', () => signMaterial(faceTexture('', '#f6eccb', '#c8a2e0', '#e98fb0', false, lotus))],
     ];
