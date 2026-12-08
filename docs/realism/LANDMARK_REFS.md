@@ -141,7 +141,11 @@ Source: [Buddha Tooth Relic Temple, Singapore, 20240122 0832 2927](https://commo
 | Roof pavilions: eave edge / top | 29 m / 30.5 m |
 | Width across the two wings | about 23-25 m |
 
-**Where the current model differs from this photograph** (offline elevation beside the photo: `$S/landmarks/soft/bt_cmp.jpg`):
+**Second measurement (2026-12-09)** from [Buddha Tooth Relic Temple 14-05-2024(1)](https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg) (2024-05-14, from the Maxwell side at dusk), as fractions of the height to the roof-pavilion tops: side-pavilion eave 0.36 (first photo 0.33), middle eave 0.55 (0.50), balcony floor 0.635 (0.60), top eave 0.81 (0.75), main ridge 0.84 (0.875). The two agree within about 5%; the model uses the first photo's metres. The same photograph is the dusk reference: warm uplighting on the upper walls from the balconies and eaves, the porch lit from inside.
+
+**Rebuilt 2026-12-09 to these measurements** (`src/game/buddhaTooth.ts`): ground hall, side pavilions and porch, two wings round a recessed centre, middle eave, balconied top storey on the white fascia, hip roofs, roof pavilions; palette taken as class medians from the two Commons photographs. The earlier values and comments that cited Street View are gone. The basement ramp on the Sago Lane side was removed with them: no licensed photograph of that side has been found yet.
+
+**Where the first model differed from this photograph** (kept for the record; offline elevation beside the photo: `$S/landmarks/soft/bt_cmp.jpg`):
 1. Massing. The real front is two projecting three-bay wings with a recessed centre bay, each wing carrying one middle eave, a balconied upper storey, the top eave and a roof pavilion. In front stand two separate two-storey side pavilions with their own balconies and hip-and-gable roofs, and the single-storey entrance porch between them. The model is one wide block of stacked full-width storeys with an eave at every floor.
 2. Roofs. Tang-style eaves run nearly straight and lift only slightly at the corners. The model's corners sweep up sharply in the southern Chinese manner.
 3. Windows. The real bays are cream panels with a modest green-barred window in each; the model's green bars fill almost the whole bay.
