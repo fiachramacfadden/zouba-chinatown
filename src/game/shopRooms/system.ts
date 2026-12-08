@@ -15,7 +15,7 @@ import { FACADE_NIGHT } from '../facadeKit';
 import { onShopOpening, shopfrontRecords, shopOpenings, supportShopFronts, type ShopOpening } from './openings';
 import { RoomBuilder, disposeRoomMeshes, type RoomMeshes } from './rb';
 import { paintRoomLight, setRoomLightStrength, type RoomLightPatch } from './roomLight';
-import { roomDecals } from './roomTex';
+import { roomDecals, brushedSteelMaterial, floorMaterial } from './roomTex';
 import { material } from '../../interiors/kit';
 import { KM, kopiPotGeo } from './kopiProps';
 import { RoomPoser, type PoseAct } from './roomPose';
@@ -24,6 +24,7 @@ import { kopitiamRoom } from './kopitiam';
 import { shelfShopRoom } from './shelfShop';
 import { diningRoom } from './diningRoom';
 import { counterShopRoom } from './counterShop';
+import { kioskRoom } from './kiosk';
 import type { PersonSlot, RoomContent, RoomDims, RoomKind, RoomPeopleApi, RoomPersonHandle, SlotAct } from './types';
 
 export type RoomTier = 'low' | 'medium' | 'high';
@@ -51,6 +52,8 @@ const BAKE_LAYER = 5;
 /** Seconds a far card takes to dissolve into the real room (and back). */
 const FADE_S = 0.45;
 const HYST = 2;
+/** Rooms shallower than this (m) are built as wall shops. */
+const KIOSK_DEPTH = 1.75;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
 const DEFAULT_LIGHT = { color: '#ffecc8', power: 0.9 };
 /**
@@ -402,6 +405,21 @@ class ShopRoomSystem {
     if (!this.root.parent) scene.add(this.root);
     this.scene = scene;
     if (renderer) this.renderer = renderer;
+    // Paint the printed matter and the worktop and floor textures behind the title, a piece per idle slot: painted
+    // on first use they cost the first room built a 200 ms frame.
+    if (!this.warmed && typeof window !== 'undefined') {
+      this.warmed = true;
+      const jobs: (() => void)[] = [() => roomDecals(), () => brushedSteelMaterial(), ...(['mosaic', 'terrazzo', 'cement'] as const).map((k) => () => void floorMaterial(k))];
+      const ric = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+      const next = () => {
+        const j = jobs.shift();
+        if (!j) return;
+        try { j(); } catch (e) { console.error('[shopRooms] warm-up', e); }
+        if (ric) ric(next);
+        else setTimeout(next, 60);
+      };
+      setTimeout(next, 400);
+    }
   }
 
   setTier(t: RoomTier) {
@@ -419,8 +437,10 @@ class ShopRoomSystem {
     if (list.length < this.known) this.clear();
     for (let i = this.known; i < list.length; i++) {
       const o = list[i];
-      const kind = kindOf.get(o.front);
+      let kind = kindOf.get(o.front);
       if (!kind) continue;
+      // a plot too shallow or an opening too narrow for the trade's own room: a wall shop
+      if (o.depth - 0.18 < KIOSK_DEPTH || Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]) + o.padL + o.padR < 1.9) kind = kioskRoom;
       const w = Math.hypot(o.p1[0] - o.p0[0], o.p1[1] - o.p0[1]);
       const ax = (o.p1[0] - o.p0[0]) / w, az = (o.p1[1] - o.p0[1]) / w;
       const openH = o.topY - o.floorY;
@@ -814,6 +834,7 @@ class ShopRoomSystem {
     r.people = [];
   }
 
+  private warmed = false;
   private poser = new RoomPoser();
   private propMats: Record<string, THREE.MeshStandardMaterial> = {};
   private propGeos: Record<string, THREE.BufferGeometry> = {};
