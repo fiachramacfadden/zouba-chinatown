@@ -573,11 +573,16 @@ const destination = (key: string, bg: string, dir: number, rows: number, w = 1.2
  * the rounded end is on; a blade is drawn once per side so each face reads correctly.
  */
 export function streetNameFace(name: string, cn: string | null, double: boolean, free: 'R' | 'L' = 'R'): FaceSpec {
-  const len = name.length;
-  const w = Math.min(1.6, Math.max(0.8, 0.34 + len * 0.072));
   const EN = 0.22, GAP = 0.05, CN = 0.2;
   const h = cn ? EN + GAP + CN : EN;
-  const cnW = cn ? Math.min(w, 0.32 + [...cn].length * 0.17) : 0;
+  // plate lengths follow the lettering (never squeezed): text width + a margin at the square end + the round end
+  const mc = document.createElement('canvas').getContext('2d')!;
+  mc.font = `400 15.5px ${FONT}`;
+  const enW = mc.measureText(name).width / 100;
+  mc.font = `400 14px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
+  const cnTW = cn ? mc.measureText(cn).width / 100 : 0;
+  const w = Math.min(2.2, Math.max(0.7, enW + 0.1 + EN * 0.75));
+  const cnW = cn ? Math.min(w, Math.max(0.6, cnTW + 0.1 + CN * 0.75)) : 0;
   /** blade outline: square at the pole end, a semicircle at the free end */
   const outline = (g: CanvasRenderingContext2D, x0: number, y0: number, pw: number, ph: number, W: number, inset: number) => {
     const r = ph / 2 - inset;
@@ -625,7 +630,7 @@ export function streetNameFace(name: string, cn: string | null, double: boolean,
       plate(g, 0, w, EN, W, ppm);
       // text centred on the straight part of the plate (the round end is margin)
       const tx = side === 'R' ? (w - EN / 2) * ppm / 2 + ppm * 0.02 : W - (w - EN / 2) * ppm / 2 - ppm * 0.02;
-      text(g, name, tx, (EN / 2) * ppm + ppm * 0.005, ppm * 0.155, WHITE, 400, (w - EN * 0.9) * ppm);
+      text(g, name, tx, (EN / 2) * ppm + ppm * 0.005, ppm * 0.155, WHITE, 400, (w - EN * 0.6) * ppm);
       if (cn) {
         const y0 = (EN + GAP) * ppm;
         plate(g, y0, cnW, CN, W, ppm);
