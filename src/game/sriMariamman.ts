@@ -13,7 +13,7 @@ import { releaseAfterUpload } from './gpuMemory';
  * (tools/landmarks) and merged here into one mesh per level of detail.
  */
 type Ring = [number, number][];
-const SLATE = '#98a5b6', SLATE_DK = '#7c8898', CREAM = '#ece4d0', MAROON = '#7d2a27', TIMBER = '#8c4a27';
+const SLATE = '#98a5b6', SLATE_DK = '#8792a2', CREAM = '#ece4d0', MAROON = '#7d2a27', TIMBER = '#8c4a27';
 const DEEP = ['#7a1f24', '#23408e', '#0f6e58', '#6a2a7c', '#8c3a16', '#1f5f8a'];
 const TRIM = { lattice: [0, 128, 8], kapota: [128, 192, 16], petal: [192, 256, 16], bead: [256, 288, 32], flower: [288, 352, 16], bands: [352, 384, 1], rosette: [384, 512, 4] } as const;
 
@@ -36,7 +36,7 @@ function materials() {
   registerNightGlow(trim, 0, 0.4);
   // gloss enamel over stucco (tower mouldings), satin masonry paint (gateway), varnished teak (doors), polished brass
   const enamel = (tm.painted as THREE.MeshStandardMaterial).clone(); enamel.roughness = 0.5; enamel.emissive = new THREE.Color('#ffffff'); enamel.emissiveIntensity = 0;
-  const masonry = (tm.painted as THREE.MeshStandardMaterial).clone(); masonry.roughness = 0.78;
+  const masonry = weatheredPlaster(tm.painted as THREE.MeshStandardMaterial, 0.45); masonry.roughness = 0.78; // painted render: fine joints, rain streaks
   const teak = (tm.timber as THREE.MeshStandardMaterial).clone(); teak.roughness = 0.38; teak.envMapIntensity = 1.1;
   const brass = (tm.gold as THREE.MeshStandardMaterial).clone(); brass.roughness = 0.32; brass.normalScale = new THREE.Vector2(0.15, 0.15);
   teak.emissive = new THREE.Color('#ffd9a8'); teak.emissiveMap = teak.map; registerNightGlow(teak, 0.03, 0.12);
@@ -168,7 +168,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
         for (const [a, b] of segs) {
           if (b - a < 0.05) continue;
           const pier = (a + b) / 2 < -half + PIER || (a + b) / 2 > half - PIER;
-          const g = fbox(hi, 'masonry', f, (a + b) / 2, y + 0.012, out + (pier ? 0.1 : 0.03), b - a - 0.024, ch - 0.024, 0.08, { tint: SLATE, jitter: 0.035, ao: ao(0, BASE, 0.86) });
+          const g = fbox(hi, 'masonry', f, (a + b) / 2, y + 0.006, out + (pier ? 0.115 : 0.045), b - a - 0.012, ch - 0.012, 0.05, { tint: SLATE, jitter: 0.03, ao: ao(0, BASE, 0.86) });
           void g;
         }
       }
