@@ -517,10 +517,12 @@ function aim(bone: THREE.Object3D | undefined, dir: THREE.Vector3, k = 1) {
 
 const LIFE_DIST = 26;
 /** Horizontal radius (m) around a person inside which the camera hides them. */
-const CAM_CLEAR = 0.42;
+const CAM_CLEAR = 0.5;
 
 export class PeopleLife {
   private list: LifeEntry[] = [];
+  /** Everyone adopted, including those with no pose layer: the camera-inside check covers them all. */
+  private all: LifeEntry[] = [];
   private scene: THREE.Scene;
 
   constructor(scene: THREE.Scene) {
@@ -618,13 +620,14 @@ export class PeopleLife {
       e.arm = bones['RightArm'];
       e.fore = bones['RightForeArm'];
     }
+    this.all.push(e);
     if (e.act !== 'none') this.list.push(e);
   }
 
   /** Pose layers over the mocap; call after mixers update and before rendering. */
   apply(now: number, camPos: THREE.Vector3) {
     const t = now / 1000;
-    for (const e of this.list) {
+    for (const e of this.all) {
       const o = e.p.obj;
       // The camera inside someone (a walker passing a close camera, a tight corner): hide them rather than
       // show the inside of a body. Only the meshes shown now are hidden, and exactly those come back.
@@ -644,6 +647,9 @@ export class PeopleLife {
           e.camHidden = undefined;
         }
       }
+    }
+    for (const e of this.list) {
+      const o = e.p.obj;
       const vis = o.visible;
       if (e.prop && e.prop.parent === this.scene) e.prop.visible = vis;
       if (!vis) continue;
