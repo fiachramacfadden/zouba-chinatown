@@ -57,10 +57,32 @@ const chat = await post('/api/npc-chat', { npcName: 'Uncle Tan' });
 ok(Boolean(chat.j.cn && chat.j.en), `npc-chat still gives one friendly line (${chat.j.cn} / ${chat.j.en})`);
 
 // ---- client
+// Chrome's fake microphone plays this file: a voiced two-syllable tone (pitch dips, then rises), so a
+// spoken attempt has real sound and reaches the (unavailable) grader.
+function fakeVoiceWav(file) {
+  const sr = 48000, n = sr * 2;
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(sr, 24);
+  buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (2 * Math.PI * (220 - 60 * Math.sin((Math.PI * Math.min(t, 1.6)) / 1.6))) / sr;
+    // two syllables (0.1-0.75 s and 0.95-1.7 s), each with a soft attack and release
+    const syl = (a, b) => (t > a && t < b ? Math.min(1, (t - a) / 0.04) * Math.min(1, (b - t) / 0.08) : 0);
+    const env = Math.max(syl(0.1, 0.75), syl(0.95, 1.7));
+    const v = (env * 0.45 * (Math.sin(ph) + 0.5 * Math.sin(2 * ph) + 0.3 * Math.sin(3 * ph) + 0.15 * Math.sin(4 * ph))) / 1.95;
+    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2);
+  }
+  fs.writeFileSync(file, buf);
+  return file;
+}
+const FAKE_MIC = process.env.FAKE_MIC || fakeVoiceWav(path.resolve(OUT, 'fake_voice.wav'));
 const browser = await puppeteer.launch({
   ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
   headless: 'new',
-  args: ['--mute-audio', '--use-gl=angle', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900', '--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  args: ['--mute-audio', '--use-gl=angle', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900', '--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${FAKE_MIC}`],
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
@@ -68,6 +90,9 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
 await page.evaluateOnNewDocument(() => {
+  // test shim: the fake microphone is a synthetic tone, which Chrome's noise suppression would remove
+  const gum = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+  if (gum) navigator.mediaDevices.getUserMedia = (c) => gum(c?.audio ? { ...c, audio: { channelCount: 1, noiseSuppression: false, echoCancellation: false, autoGainControl: false } } : c);
   window.__speakCalls = 0;
   window.addEventListener('DOMContentLoaded', () =>
     setTimeout(() => {

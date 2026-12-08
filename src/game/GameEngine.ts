@@ -45,7 +45,7 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole } from './peopleLook';
+import { pickLook, dressHuman, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
@@ -1540,7 +1540,7 @@ export class GameEngine {
           }
         }
         const fem = Boolean(inst.spot.isFemaleNpc);
-        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : undefined);
+        const h = makeHuman(fem, (inst.spot.outfitIndex ?? 1) + 1, 'ped', inst.spot.look === 'hongle' ? hongleLook() : inst.spot.look === 'teacher' ? teacherLook() : undefined);
         const clip = inst.spot.id === 'npc-uncle-tan' ? h.clips.talk : h.clips.idle;
         inst.mesh = place(h, clip, inst.position.x, inst.position.y, inst.position.z, inst.spot.heading ?? 0);
         addPerson(h, inst.mesh, clip, 'npc', fem, inst.spot.name.replace(/\s*\(.*\)\s*$/, ''), { spot: inst });
@@ -5641,7 +5641,7 @@ export class GameEngine {
     let clips: Record<string, THREE.AnimationClip>;
     if (url.startsWith('rb:')) {
       const [arch, v] = url.slice(3).split('@');
-      const look = arch === 'hongle' ? hongleLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
+      const look = arch === 'hongle' ? hongleLook() : arch === 'teacher' ? teacherLook() : { ...pickLook(female, +(v ?? 1)), archetype: arch as Look['archetype'] };
       const h = this.dbgRb.make(female, +(v ?? 1), look, 'ped');
       model = h.model;
       clips = h.clips as unknown as Record<string, THREE.AnimationClip>;
@@ -6186,7 +6186,7 @@ export class GameEngine {
       const out: number[] = [];
       const mw = m.matrixWorld;
       for (let t = 0; t < tris; t++) {
-        if (warm && (t & 4095) === 0) await breathe();
+        if (warm && (t & 1023) === 0) await breathe();
         const ia = idx ? idx.getX(t * 3) : t * 3, ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
         va.fromBufferAttribute(pos, ia).applyMatrix4(mw);
         vb.fromBufferAttribute(pos, ib).applyMatrix4(mw);

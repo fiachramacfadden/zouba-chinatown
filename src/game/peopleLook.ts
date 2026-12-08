@@ -41,7 +41,7 @@ export interface Look {
   /** frame colour (default near-black) */
   glassesColor?: string;
   /** a named story character with a fixed design (see hongleLook) */
-  special?: 'hongle';
+  special?: 'hongle' | 'teacher';
   beard: boolean;
   /** Height multiplier and build (x/z) multiplier. */
   height: number;
@@ -1115,7 +1115,8 @@ const RB_BY_TYPE: Record<Archetype, RbName[]> = {
   malayM: ['Male_Adult_15'],
   indianM: ['Male_Adult_11_MaleAdult17'],
   auntie: ['Female_Adult_17_BusinessFemale03', 'Female_Adult_08_FemaleAdult03'],
-  officeF: ['Business_Female_03', 'Female_Adult_08_FemaleAdult03'],
+  // Business_Female_03 is reserved for the teacher (teacherLook)
+  officeF: ['Female_Adult_08_FemaleAdult03', 'Female_Adult_17_BusinessFemale03'],
   youngF: ['Female_Adult_03', 'Female_Adult_08_FemaleAdult03'],
   studentF: ['Female_Adult_08_FemaleAdult03'],
   touristF: ['Female_Adult_03'],
@@ -1194,7 +1195,112 @@ function teeJeansMaterial(src: THREE.MeshStandardMaterial, tee: string, jeans: s
 
 /** Glasses for a Rocketbox head, fitted from its eye bones. Call in the rest pose, before attachLongHair. */
 function dressRocketboxHead(model: THREE.Object3D, L: Look) {
-  if (L.glasses) attachRectGlasses(model);
+  if (L.glasses) attachRectGlasses(model, L.glassesColor ?? '#ffffff');
+}
+
+/** A staff ID card for the lanyard: white sleeve, a navy band, a photo block and two name lines. */
+let idCardTex: THREE.CanvasTexture | null = null;
+function idCardTexture() {
+  if (idCardTex) return idCardTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 200;
+  const c = cv.getContext('2d')!;
+  c.fillStyle = '#f4f5f2';
+  c.fillRect(0, 0, 128, 200);
+  c.fillStyle = '#1f3a6b';
+  c.fillRect(0, 0, 128, 46);
+  c.fillStyle = '#c9ced6';
+  c.fillRect(34, 60, 60, 70);
+  c.fillStyle = '#3b3f46';
+  c.fillRect(22, 144, 84, 10);
+  c.fillStyle = '#8a9099';
+  c.fillRect(30, 162, 68, 7);
+  idCardTex = new THREE.CanvasTexture(cv);
+  idCardTex.colorSpace = THREE.SRGBColorSpace;
+  return idCardTex;
+}
+
+/**
+ * A school lanyard with a staff card for the teacher: a navy strap from either side of the neck down to a
+ * card at the breastbone. Built in the rest pose in model axes (+z forward) and parented to the upper-spine
+ * bone, so it moves with the chest. Returns false if the rig lacks the bones.
+ */
+function attachLanyard(model: THREE.Object3D): boolean {
+  model.updateMatrixWorld(true);
+  const chest = model.getObjectByName('Spine2') ?? model.getObjectByName('Spine1');
+  const neck = model.getObjectByName('Neck');
+  const head = model.getObjectByName('Head');
+  if (!chest || !neck || !head) return false;
+  const q = new THREE.Quaternion();
+  model.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+  const holder = new THREE.Object3D();
+  holder.name = 'lanyard';
+  holder.matrixAutoUpdate = false;
+  const want = new THREE.Matrix4().compose(chest.getWorldPosition(new THREE.Vector3()), q, new THREE.Vector3(1, 1, 1));
+  holder.matrix.copy(new THREE.Matrix4().copy(chest.matrixWorld).invert().multiply(want));
+  chest.add(holder);
+  holder.updateMatrixWorld(true);
+  const n = holder.worldToLocal(neck.getWorldPosition(new THREE.Vector3()));
+  const h = holder.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+  const s = Math.max(0.6, Math.min(1.4, (h.y - n.y) / 0.1)); // body scale from the neck length
+  // The clothes' front surface, measured: cast rays from in front of the body back towards it (rest pose).
+  const bodyMeshes: THREE.Object3D[] = [];
+  model.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.name !== 'glasses' && !o.parent?.name.includes('glasses')) bodyMeshes.push(o);
+  });
+  const ray = new THREE.Raycaster();
+  const back = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+  const front = (x: number, y: number, fallback: number) => {
+    ray.set(holder.localToWorld(new THREE.Vector3(x, y, n.z + 0.6)), back);
+    ray.far = 1.2;
+    const hit = ray.intersectObjects(bodyMeshes, false)[0];
+    return hit ? holder.worldToLocal(hit.point.clone()).z : fallback;
+  };
+  const strap = new THREE.MeshStandardMaterial({ color: '#22345e', roughness: 0.85, side: THREE.DoubleSide, name: 'zb_lanyard' });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.054, 0.086), new THREE.MeshStandardMaterial({ map: idCardTexture(), roughness: 0.35, name: 'zb_idcard' }));
+  // the card hangs at the breastbone, a finger's width off the clothes
+  const cy = n.y - 0.24 * s;
+  const cz = Math.max(front(0, cy - 0.04, n.z + 0.13), front(0, cy, n.z + 0.13)) + 0.012;
+  const cardTop = new THREE.Vector3(0, cy, cz);
+  card.position.set(0, cy - 0.043, cz + 0.002);
+  card.rotation.x = -0.05;
+  holder.add(card);
+  // two strap runs from the back of the collar, over the collarbone and down the lapel edge to the clip
+  for (const side of [-1, 1]) {
+    const pts: THREE.Vector3[] = [];
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = side * THREE.MathUtils.lerp(0.06, 0.008, t) * s;
+      const y = THREE.MathUtils.lerp(n.y + 0.02 * s, cy + 0.004, t);
+      const z = i === 0 ? front(x, y, n.z + 0.05) - 0.02 : front(x, y, THREE.MathUtils.lerp(n.z + 0.06, cz, t)) + 0.006;
+      pts.push(new THREE.Vector3(x, y, Math.max(z, i === steps ? cz : -Infinity)));
+    }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0035, 4, false), strap);
+    tube.name = 'zb_lanyard_strap';
+    holder.add(tube);
+  }
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.016, 0.006), new THREE.MeshStandardMaterial({ color: '#b9bcc2', metalness: 0.8, roughness: 0.3 }));
+  clip.position.copy(cardTop);
+  holder.add(clip);
+  holder.traverse((o) => {
+    o.castShadow = false;
+  });
+  return true;
+}
+
+/**
+ * 黄老师 Mdm Ng, the player's Mandarin teacher (src/lessons): a retired secondary-school teacher, early
+ * sixties, neat bob, glasses, a brown suit jacket over a blouse, and her old school lanyard. The body
+ * (Business_Female_03) is hers alone: the crowd never wears it, so she is recognisable every time.
+ */
+export function teacherLook(): Look {
+  return {
+    archetype: 'officeF', female: true, top: '#6b5443', bottom: '#5a4a3c', shoe: '#1b1714', pattern: 'plain',
+    skin: [1.5, 1.32, 1.18], hair: '#16120f', hairStyle: 'orig', glasses: true, glassesColor: '#3a2a22', beard: false,
+    height: 1, build: 1, special: 'teacher',
+  };
 }
 
 /**
@@ -1353,6 +1459,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       // The player: young Singaporean Chinese man, short black hair, plain tee, jeans, white sneakers.
       if (!look) name = 'Male_Adult_16_MaleAdult10';
       else if (look.special === 'hongle') name = 'Female_Adult_11_Hongle';
+      else if (look.special === 'teacher') name = 'Business_Female_03';
       else if (role === 'police') name = policeBody(female, v, look);
       else if (role === 'cook') name = female ? (v % 3 === 2 ? 'Female_Adult_06' : 'Chef_Female_01') : v % 2 ? 'Male_Adult_01_BusinessMale06' : 'Male_Adult_11_MaleAdult17';
       else {
@@ -1363,7 +1470,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
       const model = cloneSkinned(src.scene);
       // Real Singaporean heights: men about 1.64-1.78 m, women 1.53-1.66 m.
       const r = rng(v * 977 + (female ? 7 : 3));
-      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
+      const target = !look ? 1.74 : look.special === 'hongle' ? 1.63 : look.special === 'teacher' ? 1.58 : female ? 1.53 + r() * 0.13 : 1.64 + r() * 0.14;
       const f = target / src.height;
       const inner = model.getObjectByName('rb_scale');
       if (inner) inner.scale.multiplyScalar(f);
@@ -1388,6 +1495,10 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
       });
       if (hongle) dressRocketboxHead(model, look!);
+      if (look?.special === 'teacher') {
+        dressRocketboxHead(model, look);
+        attachLanyard(model);
+      }
       // Long hair replaces the body's own (short, bun or ponytail) hair mesh.
       if (look?.hairStyle === 'long' && female && RB_LONG_HAIR.has(name)) {
         model.traverse((o: any) => {

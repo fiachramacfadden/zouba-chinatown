@@ -458,16 +458,30 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
   return (
     <>
       {veil}
-      <div id="class-hud" className="fixed top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none zb-ui zb-shadow text-center">
-        <div style={{ font: `700 13px ${T.ui}`, color: T.acc }}>
+      {/* a light frosted plate so the lines read over any shopfront */}
+      <div
+        id="class-hud"
+        className="fixed top-4 left-1/2 z-30 pointer-events-none select-none zb-ui text-center"
+        style={{
+          translate: '-50% 0',
+          background: 'rgba(14,14,16,0.52)',
+          WebkitBackdropFilter: 'blur(10px) saturate(1.1)',
+          backdropFilter: 'blur(10px) saturate(1.1)',
+          borderRadius: 12,
+          padding: '8px 18px 9px',
+          boxShadow: '0 4px 18px rgba(0,0,0,0.25)',
+          maxWidth: 'min(560px, 80vw)',
+        }}
+      >
+        <div style={{ font: `700 14px/1.35 ${T.ui}`, color: T.acc }}>
           {WHO} · {info.cls.title}
         </div>
-        <div style={{ font: `500 12px ${T.ui}`, color: T.g1, marginTop: 2 }}>
+        <div style={{ font: `500 12.5px/1.35 ${T.ui}`, color: T.g1, marginTop: 3 }}>
           {phase === 'arriving' ? 'She is on her way…' : info.step ? `${info.step} of ${info.of}` : `${info.of} words today`}
           <span style={{ color: T.g2 }}> · Esc leave</span>
         </div>
         {asideText && (
-          <div id="class-aside" className="zb-in" style={{ font: `italic 500 13px ${T.ui}`, color: T.w, marginTop: 6 }}>
+          <div id="class-aside" className="zb-in" style={{ font: `italic 500 14px/1.4 ${T.ui}`, color: T.w, marginTop: 7, paddingTop: 7, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
             “{asideText}”
           </div>
         )}
