@@ -755,7 +755,7 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
-    shopRooms.attach(this.scene);
+    shopRooms.attach(this.scene, this.renderer);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {

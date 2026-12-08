@@ -31,6 +31,7 @@ class SharedVec4 extends THREE.Vector4 {
 }
 
 let canvas: HTMLCanvasElement | null = null;
+let uploadedSize = 0;
 function makeCanvas(size: number) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -193,6 +194,12 @@ export function paintRoomLight(patches: RoomLightPatch[], size: number) {
   g.globalAlpha = 1;
   g.drawImage(roomCanvas, 0, 0);
   spillCanvas.width = spillCanvas.height = roomCanvas.width = roomCanvas.height = 0;
+  // The GPU texture is allocated once at its first size (immutable storage): a field painted after the 4 px
+  // placeholder had been drawn with was silently never uploaded, and no room was lit by it at all. Dropping the
+  // GPU copy whenever the image changes size makes the next draw allocate it afresh.
+  const cur = roomLightTexture.image as HTMLCanvasElement | undefined;
+  if (!cur || cur !== canvas || uploadedSize !== size) roomLightTexture.dispose();
+  uploadedSize = size;
   roomLightTexture.image = canvas;
   roomLightTexture.needsUpdate = true;
 }
