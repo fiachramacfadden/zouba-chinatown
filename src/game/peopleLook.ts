@@ -1097,7 +1097,8 @@ const RB_FILES = [
   'Male_Adult_11_MaleAdult17', 'Business_Male_02', 'Business_Male_06', 'Male_Adult_15',
   'Female_Adult_03', 'Female_Adult_08_FemaleAdult03', 'Female_Adult_08_BusinessFemale01', 'Female_Adult_17_BusinessFemale03',
   'Business_Female_03', 'Female_Adult_06', 'Chef_Female_01',
-  // 红乐 only: the knit-dress body with its textures repainted offline (red qipao, bare arms and legs, black heels).
+  // 红乐 only: the knit-dress body with its textures repainted offline (plain red dress, Female_Adult_03's face,
+  // fair skin, bare arms and legs, black flats).
   'Female_Adult_11_Hongle',
 ] as const;
 type RbName = (typeof RB_FILES)[number];
@@ -1196,16 +1197,15 @@ function dressRocketboxHead(model: THREE.Object3D, L: Look) {
 }
 
 /**
- * 红乐 Hóng Lè, founder of the fictional Megaswee (src/story): late forties, long straight near-black hair
- * with a side part, slim rectangular tortoiseshell glasses, a sleeveless knee-length red silk qipao with gold
- * piping and frog buttons, and black low heels. The body is Rocketbox Female_Adult_11 with its textures
- * repainted offline (tools/hongle-dress.py).
- * Glamorous the way a very good lawyer is. An original design, not based on any real person.
+ * 红乐 Hóng Lè, founder of the fictional Megaswee (src/story): early thirties, fair, long straight black hair
+ * with a side part, a simple sleeveless knee-length red dress and black flats. The body is Rocketbox
+ * Female_Adult_11 (the one Rocketbox woman in a dress) wearing Female_Adult_03's face, both textures repainted
+ * offline (tools/hongle-dress.py). An original design, not based on any real person.
  */
 export function hongleLook(): Look {
   return {
     archetype: 'officeF', female: true, top: '#8e1119', bottom: '#8e1119', shoe: '#141212', pattern: 'plain',
-    skin: [1.68, 1.48, 1.3], hair: '#2a1f19', hairStyle: 'long', glasses: true, glassesColor: '#5a3418', beard: false,
+    skin: [1.68, 1.48, 1.3], hair: '#17130f', hairStyle: 'long', glasses: false, beard: false,
     height: 1, build: 0.97, special: 'hongle',
   };
 }
@@ -1259,8 +1259,8 @@ ${family === 'm11'
 }
 
 /**
- * 红乐's body and head (which carries the collar): the qipao's red silk and gold piping shine (lower roughness, picked out of the texture by
- * colour), the black leather heels a little too; skin stays as it was.
+ * 红乐's body and head (whose chest is part of the neckline): the red dress has a little silk sheen (lower
+ * roughness, picked out of the texture by colour), the black leather flats a little too; skin stays as it was.
  */
 function silkMaterial(src: THREE.MeshStandardMaterial) {
   return cached(`rbsilk|${src.uuid}`, () => {
@@ -1273,10 +1273,8 @@ function silkMaterial(src: THREE.MeshStandardMaterial) {
 {
   vec3 c = texture2D(map, vMapUv).rgb;
   float red = 1.0 - smoothstep(0.06, 0.16, c.g / max(c.r, 1e-3));
-  float gold = smoothstep(0.25, 0.4, c.r) * smoothstep(0.08, 0.18, c.g) * (1.0 - smoothstep(0.1, 0.17, c.b / max(c.r, 1e-3)));
   float shoe = 1.0 - smoothstep(0.004, 0.01, dot(c, vec3(0.333)));
   roughnessFactor = mix(roughnessFactor, 0.42, max(red, shoe * 0.8));
-  roughnessFactor = mix(roughnessFactor, 0.35, gold * 0.7);
 }
 #endif`,
       );
@@ -1396,7 +1394,7 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>) {
         // The other heads carry dark hair of their own at the hairline: keep the lengths dark to match.
         const hc = new THREE.Color(look.hair);
         const colour = fit === 'slim' || hc.r + hc.g + hc.b < 0.12 ? look.hair : '#2b1d16';
-        // 红乐's head (Female_Adult_11) is about 13% narrower and a little lower than the one the hair was
+        // 红乐's head mesh (Female_Adult_11) is about 13% narrower and a little lower than the one the hair was
         // measured on.
         attachLongHair(model, colour, (female ? F : M).idle, fit, name === 'Female_Adult_11_Hongle' ? [0.87, 0.95, 1] : [1, 1, 1]);
         model.userData.longHair = true;

@@ -557,12 +557,13 @@ export function longHairMaterial(color: string, edge = false) {
     // (uv.y), so the anisotropy direction is turned a quarter turn from the default (uv.x, across them).
     anisotropy: 0.95,
     anisotropyRotation: Math.PI / 2,
-    // Dark hair's highlight is dim and warm, never white: at 0.8 the sun glinted white off single cards.
+    // Dark hair's highlight is dim and nearly neutral (a warm tint read as red-brown hair), never white: at
+    // 0.8 the sun glinted white off single cards.
     specularIntensity: edge ? 0.2 : 0.4,
-    specularColor: new THREE.Color('#d9b99a'),
+    specularColor: new THREE.Color('#cfc6bd'),
     sheen: edge ? 0 : 0.55,
     sheenRoughness: 0.45,
-    sheenColor: c.clone().lerp(new THREE.Color('#9a7a62'), 0.65),
+    sheenColor: c.clone().lerp(new THREE.Color('#857c74'), 0.6),
   });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHairT = HAIR_TIME;

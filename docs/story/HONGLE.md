@@ -34,7 +34,7 @@ The story has two characters. Both are original; no names, faces, outfits or cat
 
 ### 红乐 Hóng Lè: "Sister Hong" (红姐 Hóng jiě), founder and CEO of Megaswee Pte Ltd
 - **Role:** the player's client and handler. She founded Megaswee, a ten-person "cloud" company in one office unit on Cecil Street that has somehow ordered billions in GPUs, which she lists as 空气炸锅 (air fryers) on every form "for privacy". Every mission is one of her requests.
-- **Look:** late forties. Long straight black hair with a side part, slim rectangular tortoiseshell glasses, a sleeveless knee-length qipao in deep red silk with a faint tone-on-tone brocade, gold piping and gold frog buttons, black low heels, and a thermos of 菊花茶 chrysanthemum tea she never puts down. The qipao is the kind a Singapore woman wears to a Chinese New Year dinner: elegant and everyday, modest side slits, nothing costume-like. No fan, no dragon motifs, no slinky silhouette. She is glamorous the way a very good lawyer is. An original design, modelled on no real person or photo.
+- **Look:** early thirties, fair-skinned, with long straight black hair and a side part, in a simple sleeveless knee-length red dress and black flats, and a thermos of 菊花茶 chrysanthemum tea she never puts down. Plain and modern: no qipao, no glasses, no fan, no dragon motifs, no slinky silhouette. She is glamorous the way a very good lawyer is. An original design, modelled on no real person or photo.
 - **Voice:** low, unhurried, crisp standard Mandarin; formal 您 with strangers, playful Singlish when teasing ("Wah, you very swee leh"). One beat of silence before every punchline.
 - **Running gag:** each mission she asks the player for a "国家机密" (state secret) that plainly isn't one: the best kaya toast, the satay uncle's peanut-sauce ratio, the office Wi-Fi password, why Singaporeans reserve seats with a tissue packet. The player learns to refuse politely, and she quietly scores every refusal.
 - **Catchphrase:** 合作愉快。 *hé zuò yú kuài*: "A pleasure doing business."
@@ -327,7 +327,7 @@ Photo mode burns in bilingual subtitles (汉字 + pinyin + English), so shared c
 ### Risks
 - **Proximity to a real case.** *Mitigation:* Megaswee is a joke name with an impossible plot (chilli-recipe AI, a cat as head of sales); no dates, figures, executives or officials from the real case. Fallback name: **Swee-Swee Cloud Pte Ltd**.
 - **Real hawker stall.** *Mitigation:* affectionate portrayal; the recipe is never revealed. Fallback: fictional stall **甜甜鸡饭 Tián tián jī fàn**.
-- **Spy-woman stereotypes.** *Mitigation:* 红乐 is competent, funny, older and tailored; never sexualised, no "dragon lady" or "exotic" coding, no qipao-as-costume.
+- **Spy-woman stereotypes.** *Mitigation:* 红乐 is competent, funny and plainly dressed; never sexualised, no "dragon lady" or "exotic" coding, no qipao-as-costume.
 - **National caricature.** *Mitigation:* there is no foreign villain; the only "client" is 红乐 herself, and the jokes are about paperwork, ambition and food.
 - **Glamorising smuggling.** *Mitigation:* nothing leaves Megaswee; every "theft" was 红乐's own test, and the plot rewards discretion and honesty.
 - **Places of worship** (Thian Hock Keng, Al-Abrar Mosque). *Mitigation:* landmarks only; no chases, drops or noise on the grounds.

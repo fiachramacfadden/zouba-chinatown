@@ -57,7 +57,7 @@ Status key:
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | S1 | 红乐 spy parody: Megaswee, CBD, state-secrets comedy tied to learning | live | v0.3 plot approved; the owner wants to play it, not read it; all 6 missions being built (am-hongle) |
-| S3 | 红乐 wears a red qipao with gold trim | live | replaces the pink dress (2026-12-08): deep red silk, faint brocade, gold piping and frog buttons, knee length, modest side slits, black low heels; keeps the long black hair, slim tortoiseshell glasses and tea thermos |
+| S3 | 红乐: a Chinese woman in a simple red dress | review | 2026-12-08: the qipao was rejected ("just a standard red dress"). Now a plain sleeveless knee-length red dress, a softer, younger face (Female_Adult_03's), fair skin, long black hair, no glasses, black flats |
 | S2 | Teck Lim Rd hotel: just call it "hotel" | live | sign reads HOTEL |
 
 ## Ways of working
