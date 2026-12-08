@@ -177,7 +177,7 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
   // hand-written specials taped to the dado behind the stall
   wallPrint(b, dc.specials[0], X(W - 0.004), 2.3, 1.1, 0.3, 0.2, RY(-Math.PI / 2), null, '#e9f26a');
   // on the counter's street face, between the two service panels
-  wallPrint(b, dc.specials[3], X(stallMid), 0.55, 0.335, 0.3, 0.2, Math.PI, null, '#f0a94a');
+  wallPrint(b, dc.specials[3], X(stallMid), 0.55, 0.328, 0.3, 0.2, Math.PI, null, '#f0a94a');
 
   // the one you order from: behind the counter, facing the five-foot way (matches the order card's auntie / uncle)
   const female = o.sign >= 0 ? o.sign % 2 === 0 : rnd() < 0.6;

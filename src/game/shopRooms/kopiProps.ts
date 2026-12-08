@@ -229,9 +229,10 @@ export function steelCounter(b: RoomBuilder, dc: RoomDecals, x0: number, z0: num
   b.add(KM.steel, roundBoxGeo(w + 0.03, 0.04, d + 0.03, 0.012), b.at(cx, h - 0.02, cz));
   shadowBlob(b, dc, cx, cz, w + 0.5, d + 0.5);
   if (vents === 'z-') {
-    // a louvred service panel on the street face
-    const n = Math.max(1, Math.floor(w / 0.75));
-    for (let i = 0; i < n; i++) b.panel(KM.atlas, x0 + (w * (i + 0.5)) / n, 0.42, z0 - 0.003, 0.5, 0.42, Math.PI, dc.vent, 0, { flat: '#70767b' });
+    // the street face is tiled, as coffee-shop stall fronts are: pale green 10 cm tiles under the steel top, one service grille
+    b.wall({ pbr: 'tiles', scale: 0.8, color: '#cfe6d6', roughness: 0.3, envMapIntensity: 0.8 }, x0, z0 - 0.006, x1, z0 - 0.006, 0.1, h - 0.045, [0, -1]);
+    b.box({ color: '#2f7a55', roughness: 0.2 }, cx, h - 0.075, z0 - 0.009, w, 0.03, 0.008);
+    b.panel(KM.atlas, x1 - 0.42, 0.36, z0 - 0.009, 0.44, 0.36, Math.PI, dc.vent, 0, { flat: '#70767b' });
   }
 }
 
