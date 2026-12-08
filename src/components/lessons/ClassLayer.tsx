@@ -227,6 +227,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
       learnUi.release('class');
       setPhase('idle');
       setInfo(null);
+      e.learnReleaseSight();
       gameEvents.emit({ type: 'notify', title: WHO, body: 'No space here for a desk. Find a pavement or a square, then press Z.', hanzi: '地' });
       return 'no space';
     }
@@ -359,6 +360,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     if (choice.current()) choice.pick(-1);
     learnUi.release('class');
     e?.standUp();
+    e?.learnReleaseSight();
     lastEndRef.current = performance.now();
     // leaving early gets a dry line on her way out (never blocking)
     if (!done) void subtitle.say(WHO, '', '', answered ? 'Leaving already? Never mind. Next time.' : 'OK, OK. Another time.', { anchor: { spot: TEACHER.spot }, ms: 2200 });

@@ -6133,42 +6133,86 @@ export class GameEngine {
    */
   private learnRayCache: { at: number; x: number; z: number; list: THREE.Object3D[] } | null = null;
   /**
-   * Collect the meshes near x,z (explicit stack). With `budgetMs`, yields a frame whenever a slice
-   * runs over budget so a big scene never stalls the game; without it, runs in one go.
+   * Collect the meshes near x,z for the class's sight checks (explicit stack, no people, player, sky
+   * or see-through materials). Big meshes (town-wide merged batches, photogrammetry tiles) would make
+   * every ray test hundreds of thousands of triangles, so with `budgetMs` (the warm-up) their triangles
+   * within 50 m are copied into small world-space proxies with a BVH. The live world is never touched.
+   * The warm-up yields a frame whenever a slice runs over budget; without a budget it runs in one go
+   * and tests big meshes directly (slow, but only a fallback).
    */
   private async learnCollectRayTargets(x: number, z: number, budgetMs = Infinity) {
     const skip = new Set<THREE.Object3D>([this.playerRoot, this.skyDome.mesh]);
     for (const p of this.people) skip.add(p.obj);
     for (const st of this.strollers) skip.add(st.group);
+    const warm = budgetMs !== Infinity;
+    const bvh = warm ? await import('three-mesh-bvh') : null;
     const list: THREE.Object3D[] = [];
     const sph = new THREE.Sphere();
     const stack: THREE.Object3D[] = [this.scene];
+    const R = 50;
     let slice = performance.now();
-    while (stack.length) {
-      if (budgetMs !== Infinity && performance.now() - slice > budgetMs) {
+    const breathe = async () => {
+      if (warm && performance.now() - slice > budgetMs) {
         this.learnSliceMs = Math.max(this.learnSliceMs, performance.now() - slice);
         await new Promise((r) => requestAnimationFrame(() => r(null)));
         slice = performance.now();
       }
+    };
+    const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    while (stack.length) {
+      if (warm) await breathe();
       const o = stack.pop()!;
       if (!o.visible || skip.has(o) || o.name === 'class-set') continue;
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) continue;
-      const m = o as THREE.Mesh;
-      if (m.isMesh && m.geometry) {
-        const mats = Array.isArray(m.material) ? m.material : [m.material];
-        if (!mats.some((q) => q && q.transparent && q.opacity < 0.95)) {
-          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-          const bs = m.geometry.boundingSphere;
-          if (bs) {
-            sph.copy(bs).applyMatrix4(m.matrixWorld);
-            if (Math.hypot(sph.center.x - x, sph.center.z - z) - sph.radius < 45) list.push(m);
-          }
-        }
-      }
       for (const ch of o.children) stack.push(ch);
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) continue;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((q) => q && q.transparent && q.opacity < 0.95)) continue;
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingSphere) continue;
+      sph.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);
+      if (Math.hypot(sph.center.x - x, sph.center.z - z) - sph.radius > R) continue;
+      const pos = g.getAttribute('position');
+      const idx = g.index;
+      const tris = (idx ? idx.count : pos?.count ?? 0) / 3;
+      if (!warm || !pos || tris < 4000 || (m as THREE.InstancedMesh).isInstancedMesh) {
+        list.push(m);
+        continue;
+      }
+      // a big mesh: keep only its triangles near the class, in world space
+      const out: number[] = [];
+      const mw = m.matrixWorld;
+      for (let t = 0; t < tris; t++) {
+        if (warm && (t & 4095) === 0) await breathe();
+        const ia = idx ? idx.getX(t * 3) : t * 3, ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+        va.fromBufferAttribute(pos, ia).applyMatrix4(mw);
+        vb.fromBufferAttribute(pos, ib).applyMatrix4(mw);
+        vc.fromBufferAttribute(pos, ic).applyMatrix4(mw);
+        const near = (v: THREE.Vector3) => Math.abs(v.x - x) < R && Math.abs(v.z - z) < R;
+        if (near(va) || near(vb) || near(vc)) out.push(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z);
+      }
+      if (!out.length) continue;
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+      const proxy = new THREE.Mesh(pg, proxyMat);
+      if (bvh && out.length / 9 > 500) {
+        (pg as unknown as { boundsTree: unknown }).boundsTree = new bvh.MeshBVH(pg);
+        proxy.raycast = bvh.acceleratedRaycast as unknown as THREE.Mesh['raycast'];
+        if (warm) await breathe();
+      }
+      list.push(proxy);
     }
+    this.learnReleaseSight();
     this.learnRayCache = { at: performance.now(), x, z, list };
     return list;
+  }
+  /** Free the sight-check proxies (after the class). */
+  public learnReleaseSight() {
+    for (const o of this.learnRayCache?.list ?? []) if (!o.parent) (o as THREE.Mesh).geometry.dispose();
+    this.learnRayCache = null;
   }
   /** Longest uninterrupted slice of the last warm-up, in ms (for the class's no-hitch test). */
   public learnSliceMs = 0;
@@ -6181,8 +6225,8 @@ export class GameEngine {
   }
   private learnRayTargets(x: number, z: number) {
     const c = this.learnRayCache;
-    // sight lines are a few metres long: meshes within 45 m of a centre serve every query within 30 m
-    if (c && performance.now() - c.at < 8000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
+    // sight lines are a few metres long: meshes within 50 m of a centre serve every query within 30 m (one class)
+    if (c && performance.now() - c.at < 60000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
     // not warmed: collect in one go (the async function runs synchronously with no budget)
     void this.learnCollectRayTargets(x, z);
     return this.learnRayCache!.list;

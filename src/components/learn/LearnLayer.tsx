@@ -307,7 +307,7 @@ export const LearnLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     }
     wordCard.update({ foot: 'Checking…' });
     const res: SpeakResult = await gradeSpeech(blob, c.phrase.hz, c.phrase.py, c.phrase.en);
-    wordCard.update({ foot: res.passed ? `Nice · ${res.toneScore}%` : `${res.toneScore}% · ${res.tip || 'Try once more.'}` });
+    wordCard.update({ foot: res.note ? `Nice · ${res.note}` : res.passed ? `Nice · ${res.toneScore}%` : `${res.toneScore}% · ${res.tip || 'Try once more.'}` });
     if (res.passed) {
       const firstEver = c.phraseIds.map((id) => phrasebook.word(id)?.said === 0).some(Boolean);
       c.phraseIds.forEach((id) => phrasebook.markSaid(id));

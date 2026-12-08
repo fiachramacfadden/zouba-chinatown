@@ -161,11 +161,11 @@ const MenuCard: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) 
   );
 };
 
-type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean };
+type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean; note?: string };
 const RecLine: React.FC<{ rec: Rec }> = ({ rec }) =>
   rec.phase === 'idle' ? null : (
     <div className="mt-2 text-[12.5px]" style={{ color: rec.phase === 'done' && rec.passed ? KEY_GREEN : 'rgba(255,255,255,0.8)' }}>
-      {rec.phase === 'rec' ? '● Listening… let go of T when you are done' : rec.phase === 'grading' ? 'Checking…' : rec.phase === 'nomic' ? 'No microphone here: just carry on.' : rec.passed ? 'Said it! +$3' : rec.tip || 'Not quite. Listen and try again, or just carry on.'}
+      {rec.phase === 'rec' ? '● Listening… let go of T when you are done' : rec.phase === 'grading' ? 'Checking…' : rec.phase === 'nomic' ? 'No microphone here: just carry on.' : rec.passed ? `Said it! +$3${rec.note ? ` · ${rec.note}` : ''}` : rec.tip || 'Not quite. Listen and try again, or just carry on.'}
     </div>
   );
 
@@ -367,7 +367,7 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
       const blob = await r.stop();
       if (!blob) return setRec({ phase: 'done', passed: false, tip: "Didn't catch that. Hold T, speak, then let go." });
       const res = await gradeSpeech(blob, o.hanzi, o.pinyin, o.english);
-      setRec({ phase: 'done', passed: res.passed, tip: res.tip });
+      setRec({ phase: 'done', passed: res.passed, tip: res.tip, note: res.note });
       if (res.passed) {
         for (const h of [o.hanzi]) {
           const id = Object.values(LEX).find((e) => e.hz === h)?.id;

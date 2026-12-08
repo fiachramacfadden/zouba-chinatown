@@ -239,7 +239,7 @@ const LineCard: React.FC<{ v: Extract<View, { kind: 'line' }> }> = ({ v }) => (
   </Shell>
 );
 
-type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean };
+type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean; note?: string };
 
 const AskCard: React.FC<{ v: Extract<View, { kind: 'ask' }>; rec: Rec }> = ({ v, rec }) => {
   const a: AskDef = v.ask;
@@ -298,7 +298,7 @@ const AskCard: React.FC<{ v: Extract<View, { kind: 'ask' }>; rec: Rec }> = ({ v,
       )}
       {a.sayable && !v.ok && !v.reveal && rec.phase !== 'idle' && (
         <div className="mt-2 text-[12.5px]" style={{ color: rec.phase === 'done' && rec.passed ? KEY_GREEN : 'rgba(255,255,255,0.8)' }}>
-          {rec.phase === 'rec' ? '● Listening… let go of T when you are done' : rec.phase === 'grading' ? 'Checking…' : rec.phase === 'nomic' ? 'No microphone here: just pick an answer.' : rec.passed ? 'Said it! +$5' : rec.tip || 'Not quite. Listen and try again, or just pick.'}
+          {rec.phase === 'rec' ? '● Listening… let go of T when you are done' : rec.phase === 'grading' ? 'Checking…' : rec.phase === 'nomic' ? 'No microphone here: just pick an answer.' : rec.passed ? `Said it! +$5${rec.note ? ` · ${rec.note}` : ''}` : rec.tip || 'Not quite. Listen and try again, or just pick.'}
         </div>
       )}
       <Footer>
@@ -479,7 +479,7 @@ export const MissionLayer: React.FC<{
       if (!blob) return setRec({ phase: 'done', passed: false, tip: "Didn't catch that. Hold T, speak, then let go." });
       const o = cur.ask.options[cur.ask.correctIndex];
       const res = await gradeSpeech(blob, o.hanzi, o.pinyin, o.english);
-      setRec({ phase: 'done', passed: res.passed, tip: res.tip });
+      setRec({ phase: 'done', passed: res.passed, tip: res.tip, note: res.note });
       if (res.passed) missions.saidRight();
     };
     const down = (e: KeyboardEvent) => {
