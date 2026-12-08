@@ -7,12 +7,32 @@
 //   <IconButton> mic, close: one small round target
 //   <Toast>      one short line that fades
 //   <Sheet>, <Item>  a short list (a menu)
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { GameEngine } from '../game/GameEngine';
-import { playerBox, project, resolveAnchor, type Anchor } from './anchor';
-import { learnSettings } from './settings';
+import { placeCard, playerBox, project, resolveAnchor, type Anchor } from './anchor';
+import { learnSettings, sawKeyHint, timesSeen } from './settings';
 
 const EDGE = 16;
+
+/**
+ * Is this phrase still new to the player? True the first two times it is shown; after that its
+ * English is left out (tap the bubble to see it again). Counts one showing per mount.
+ */
+export function useFresh(hz: string): boolean {
+  const id = `en:${hz}`;
+  const [fresh, setFresh] = useState(() => timesSeen(id) < 2);
+  const last = useRef(id);
+  if (last.current !== id) {
+    last.current = id;
+    setFresh(timesSeen(id) < 2);
+  }
+  useEffect(() => {
+    sawKeyHint(id);
+  }, [id]);
+  return fresh;
+}
+/** The same test without counting (for rows and pills that only read it). */
+export const isFresh = (hz: string) => timesSeen(`en:${hz}`) < 2;
 
 // ---------------------------------------------------------------- anchoring
 export type AnchorTo = Anchor | 'player' | null;
@@ -57,7 +77,7 @@ export const Anchored: React.FC<AnchoredProps> = ({ engine, to, bottom = 150, id
       const a = toRef.current;
       const pb = engine ? playerBox(engine) : null;
       let left = (W - w) / 2;
-      let top = Math.max(EDGE + 40, H * 0.16);
+      let top = Math.max(EDGE, H * 0.07);
       let tail: '' | 'down' = '';
       let px = w / 2;
       if (a === 'player') {
@@ -71,22 +91,25 @@ export const Anchored: React.FC<AnchoredProps> = ({ engine, to, bottom = 150, id
       } else if (a && engine) {
         const wp = resolveAnchor(engine, a);
         const sp = wp ? project(engine, wp) : null;
-        if (sp && sp.visible && sp.y > EDGE + h * 0.5) {
-          left = sp.x - w / 2;
-          top = sp.y - h - 14;
-          tail = 'down';
-          px = sp.x;
-          // never over the player: step to the side that has room, level with the speaker
-          if (pb && left < pb.x1 + 8 && left + w > pb.x0 - 8 && top < pb.y1 && top + h > pb.y0 - 8) {
-            const right = sp.x >= (pb.x0 + pb.x1) / 2;
-            const roomR = pb.x1 + 14 + w <= W - EDGE;
-            const roomL = pb.x0 - 14 - w >= EDGE;
-            left = (right && roomR) || !roomL ? pb.x1 + 14 : pb.x0 - 14 - w;
-            top = Math.min(top, pb.y0 - 8);
-            tail = '';
+        if (sp && sp.visible) {
+          // centred above the head, never over a face (theirs, the player's or a passer-by's): beside it when above won't fit
+          const faces = engine.learnFacesOnScreen();
+          let own: (typeof faces)[number] | null = null;
+          let best = Infinity;
+          for (const f of faces) {
+            const dd = Math.hypot((f.x0 + f.x1) / 2 - sp.x, f.y0 - sp.y);
+            if (dd < best && dd < Math.max(80, (f.y1 - f.y0) * 1.5)) {
+              best = dd;
+              own = f;
+            }
           }
-        } else if (pb) top = Math.max(EDGE + 40, Math.min(top, pb.y0 - h - 48));
-      } else if (pb) top = Math.max(EDGE + 40, Math.min(top, pb.y0 - h - 48));
+          const pl = placeCard(sp.x, sp.y, w, h, W, H, EDGE, pb ? [...faces, pb] : faces, own, bottomRef.current);
+          left = pl.left;
+          top = pl.top;
+          tail = pl.side ? '' : 'down';
+          px = sp.x;
+        }
+      }
       const maxTop = H - bottomRef.current - h;
       if (top > maxTop) tail = '';
       left = Math.max(EDGE, Math.min(W - EDGE - w, left));
@@ -134,9 +157,14 @@ export interface SpeechProps {
   children?: React.ReactNode;
 }
 
-/** The bubble itself. Wrap it in <Anchored> to attach it to its speaker. */
+/**
+ * The bubble itself. Wrap it in <Anchored> to attach it to its speaker. The English shows while the
+ * phrase is new (its first two showings, or `showEn`); after that, tapping the bubble brings it back.
+ */
 export const Speech: React.FC<SpeechProps> = ({ hz, py, en, showEn, size, onHear, children }) => {
-  const english = en && showEn !== false && learnSettings.get().english;
+  const fresh = useFresh(hz);
+  const [asked, setAsked] = useState(false);
+  const english = en && learnSettings.get().english && (asked || (showEn !== false && (fresh || showEn === true)));
   const body = (
     <>
       <span className="zb-bubble-hz" lang="zh-Hans" data-size={size ?? ([...hz].length > 12 ? 'long' : undefined)}>
@@ -148,7 +176,15 @@ export const Speech: React.FC<SpeechProps> = ({ hz, py, en, showEn, size, onHear
     </>
   );
   return onHear ? (
-    <button type="button" className="zb-bubble" onClick={onHear} aria-label={`Hear it again: ${en ?? hz}`}>
+    <button
+      type="button"
+      className="zb-bubble"
+      onClick={() => {
+        setAsked(true);
+        onHear();
+      }}
+      aria-label={`Hear it again: ${en ?? hz}`}
+    >
       {body}
     </button>
   ) : (

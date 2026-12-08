@@ -118,6 +118,65 @@ html {
   }
 }
 
+/* the same key hint under its older name, and a dimmer one */
+.zb-key {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--zb-r-s);
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font: 600 var(--zb-t-12) / 1 var(--zb-font);
+  text-shadow: none;
+}
+.zb-key.zb-key-dim {
+  background: var(--zb-raise-2);
+  color: var(--zb-text);
+}
+
+/* entrances */
+.zb-in {
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zb-fade {
+  animation: zb-fade var(--zb-in) var(--zb-ease) both;
+}
+@keyframes zb-fade {
+  from {
+    opacity: 0;
+  }
+}
+.zb-shadow {
+  text-shadow: var(--zb-halo);
+}
+/* a plain ink surface */
+.zb-card {
+  position: relative;
+  padding: 14px 18px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  text-align: center;
+}
+/* a dot above something you could learn about */
+.zb-glyph {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--zb-ink);
+}
+.zb-glyph > i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--zb-acc);
+}
+
 /* ------------------------------------------------------------------ bubble */
 .zb-anchor {
   position: fixed;
@@ -205,6 +264,176 @@ button.zb-bubble {
   }
 }
 
+/* a word card's extras */
+.zb-bubble-ctx {
+  display: block;
+  margin-bottom: 4px;
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.zb-bubble-foot {
+  display: block;
+  margin-top: 6px;
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-acc);
+}
+.zb-bubble-more {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  text-align: left;
+  font: 500 var(--zb-t-13) / 1.4 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zb-bubble-more .zb-hz {
+  font-size: var(--zb-t-18);
+  color: var(--zb-text);
+}
+.zb-bubble-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin-top: 10px;
+}
+.zb-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zb-text-2);
+  font: 500 var(--zb-t-13) / 1 var(--zb-font);
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .zb-act {
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
+
+/* ------------------------------------------------------------------ subtitle: a line spoken off to the side, bottom centre, straight on the world */
+.zb-sub {
+  position: fixed;
+  left: 50%;
+  bottom: calc(64px + var(--zb-safe-b));
+  z-index: 45;
+  transform: translateX(-50%);
+  width: min(880px, 92vw);
+  text-align: center;
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  text-shadow: var(--zb-halo);
+  pointer-events: none;
+  user-select: none;
+}
+.zb-sub-who {
+  margin-bottom: 4px;
+  font: 600 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zb-sub-hz {
+  font-family: var(--zb-font-hz);
+  font-weight: 500;
+  font-size: var(--zb-t-28);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.zb-sub-hz rt {
+  font: 600 var(--zb-t-13) / 1 var(--zb-font);
+  color: var(--zb-acc);
+  padding-bottom: 2px;
+}
+.zb-sub-py {
+  margin-top: 2px;
+  font: 500 var(--zb-t-15) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zb-sub-en {
+  margin-top: 4px;
+  font: 500 var(--zb-t-15) / 1.35 var(--zb-font);
+  color: var(--zb-text-2);
+  text-wrap: balance;
+}
+.zb-sub-plain {
+  font: 500 var(--zb-t-18) / 1.4 var(--zb-font);
+  text-wrap: balance;
+}
+@media (max-width: 520px) {
+  .zb-sub-hz {
+    font-size: var(--zb-t-22);
+  }
+}
+
+/* ------------------------------------------------------------------ prompt: one key, one verb, the word (above a head or a car) */
+.zb-prompt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 14px 7px 9px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  white-space: nowrap;
+}
+.zb-prompt[data-tail]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--zb-ink);
+  transform: translateX(-50%) rotate(45deg);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.zb-prompt-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.zb-prompt-line .zb-hz {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.zb-prompt-line + .zb-prompt-line {
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-2);
+}
+.zb-prompt-line + .zb-prompt-line .zb-hz {
+  font-size: 16px;
+}
+.zb-prompt-rest {
+  font-weight: 500;
+  color: var(--zb-text-3);
+}
+.zb-prompt-in {
+  animation: zb-prompt-in var(--zb-in) var(--zb-ease) both;
+}
+@keyframes zb-prompt-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -100%) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%);
+  }
+}
+
 /* ------------------------------------------------------------------ dock: what you can do, bottom centre */
 .zb-dock {
   position: fixed;
@@ -230,7 +459,7 @@ button.zb-bubble {
   flex-wrap: wrap;
   justify-content: center;
   align-items: stretch;
-  gap: 8px;
+  gap: 12px;
 }
 /* one quiet line of help: a hint after a miss, a speaking tip */
 .zb-note {
@@ -249,13 +478,13 @@ button.zb-bubble {
 .zb-pill {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   box-sizing: border-box;
-  min-height: 52px;
-  min-width: 52px;
-  padding: 7px 18px 8px 12px;
+  min-height: 46px;
+  min-width: 46px;
+  padding: 6px 16px 7px 11px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--zb-r-m);
   background: var(--zb-ink);
   color: var(--zb-text);
   font-family: var(--zb-font);
@@ -298,13 +527,13 @@ button.zb-bubble {
 .zb-pill-hz {
   font-family: var(--zb-font-hz);
   font-weight: 500;
-  font-size: var(--zb-t-22);
+  font-size: 20px;
   line-height: 1.2;
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .zb-pill-hz[data-size='long'] {
-  font-size: var(--zb-t-18);
+  font-size: 17px;
 }
 .zb-pill-py {
   font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
@@ -372,8 +601,8 @@ button.zb-bubble {
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -449,6 +678,13 @@ button.zb-bubble {
   color: var(--zb-text-2);
 }
 
+/* the amount that just moved, beside the money */
+.zb-cashpop {
+  animation:
+    zb-rise var(--zb-in) var(--zb-ease) both,
+    zb-leave var(--zb-out) ease-in 2000ms forwards;
+}
+
 /* ------------------------------------------------------------------ toast */
 .zb-toast {
   display: inline-flex;
@@ -510,8 +746,8 @@ button.zb-bubble {
   gap: 12px;
   box-sizing: border-box;
   width: 100%;
-  min-height: 52px;
-  padding: 7px 14px 8px 12px;
+  min-height: 44px;
+  padding: 5px 14px 6px 12px;
   border: 0;
   border-radius: var(--zb-r-m);
   background: transparent;
@@ -575,7 +811,10 @@ button.zb-bubble {
 
 /* ------------------------------------------------------------------ motion off */
 @media (prefers-reduced-motion: reduce) {
+  .zb-in,
+  .zb-fade,
   .zb-bubble,
+  .zb-prompt-in,
   .zb-pill,
   .zb-icon,
   .zb-chip,
@@ -584,6 +823,9 @@ button.zb-bubble {
   .zb-item {
     animation: none !important;
     transition: none !important;
+  }
+  .zb-cashpop {
+    animation: zb-gone 1ms linear 2000ms forwards !important;
   }
   .zb-toast {
     animation: zb-gone 1ms linear var(--life, 3000ms) forwards !important;

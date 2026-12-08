@@ -5,11 +5,6 @@ import { learnUi } from '../ui/learnUi';
 
 type Prompt = NonNullable<ReturnType<GameEngine['vehiclePrompt']>>;
 
-const CSS = `
-@keyframes vp-in { 0% { opacity: 0; transform: translate(-50%, -100%) translateY(6px) } 100% { opacity: 1; transform: translate(-50%, -100%) } }
-@media (prefers-reduced-motion: reduce) { #vehicle-prompt { animation: none !important } }
-`;
-
 /**
  * On foot within reach of any vehicle (parked, passing traffic, SG Bus, police): one flat pill
  * just above the player's head, e.g. "F  Pull out the taxi uncle · 抢车". Polled every frame from
@@ -50,38 +45,19 @@ export const VehiclePrompt: React.FC<{ engine: GameEngine | null; hidden?: boole
 
   if (!prompt) return null;
   return (
-    <div
-      id="vehicle-prompt"
-      ref={ref}
-      data-kind={prompt.kind}
-      className="fixed z-30 pointer-events-none select-none"
-      style={{ left: '50%', top: '40%', transform: 'translate(-50%, -100%)', animation: 'vp-in 180ms cubic-bezier(.2,.8,.2,1) both' }}
-    >
-      <style>{CSS}</style>
-      <div
-        className="flex items-center gap-2 whitespace-nowrap text-white"
-        style={{
-          background: 'rgba(14,14,16,0.80)',
-          borderRadius: 12,
-          boxShadow: '0 8px 30px rgba(0,0,0,0.35)',
-          padding: '8px 16px 8px 10px',
-          fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-          fontSize: 15,
-          fontWeight: 600,
-        }}
-      >
-        <span className="zb-key">{prompt.key ?? 'F'}</span>
-        <span>{prompt.verb}</span>
-        <span className="text-white/55">·</span>
-        <span className="font-cn">{prompt.cn}</span>
+    <div id="vehicle-prompt" ref={ref} data-kind={prompt.kind} className="zb-prompt-in fixed z-30 pointer-events-none select-none" style={{ left: '50%', top: '40%', transform: 'translate(-50%, -100%)' }}>
+      <div className="zb-prompt" style={{ flexDirection: 'row', gap: 16 }}>
+        <span className="zb-prompt-line">
+          <span className="zb-k zb-k-keep">{prompt.key ?? 'F'}</span>
+          <span>{prompt.verb}</span>
+          <span className="zb-hz zb-prompt-rest" lang="zh-Hans" style={{ fontSize: 16 }}>{prompt.cn}</span>
+        </span>
         {prompt.alt && (
-          <>
-            <span className="text-white/35" style={{ margin: '0 2px' }}>|</span>
-            <span className="zb-key">{prompt.alt.key}</span>
+          <span className="zb-prompt-line" style={{ fontSize: 'inherit', color: 'inherit' }}>
+            <span className="zb-k zb-k-keep">{prompt.alt.key}</span>
             <span>{prompt.alt.verb}</span>
-            <span className="text-white/55">·</span>
-            <span className="font-cn">{prompt.alt.cn}</span>
-          </>
+            <span className="zb-hz zb-prompt-rest" lang="zh-Hans" style={{ fontSize: 16 }}>{prompt.alt.cn}</span>
+          </span>
         )}
       </div>
     </div>

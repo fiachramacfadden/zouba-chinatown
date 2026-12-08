@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "./ui/ui.css";
+@import "./ui/ui-learn.css";
+@import "./ui/ui-lessons.css";
+@import "./ui/ui-menus.css";
 
 @layer base {
   body {

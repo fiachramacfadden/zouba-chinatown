@@ -7,7 +7,9 @@ import { zipHanPy } from '../learn/pinyin';
 import { distFromPlayer, placeCard, playerBox, project, resolveAnchor } from './anchor';
 import { choice, hear, hint, learnUiStore, subtitle, wordCard, type HintState } from './learnUi';
 import { learnSettings, sawKeyHint, wantKeyHint } from './settings';
-import { T, UI_CSS } from './tokens';
+import { T } from './tokens';
+import { K, Pill, Row } from './kit';
+import { Volume2 } from 'lucide-react';
 
 const isTyping = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;
@@ -60,7 +62,7 @@ function Highlighted({ hz, py, target = [], due = [], showPy }: { hz: string; py
           return (
             <ruby key={i} className="zb-u" data-target={text}>
               {text}
-              <rt style={{ fontFamily: T.ui, fontSize: 13, fontWeight: 600, color: T.acc, letterSpacing: 0, paddingBottom: 2 }}>{rubyPy}</rt>
+              <rt>{rubyPy}</rt>
             </ruby>
           );
         return (
@@ -78,30 +80,25 @@ const SubtitleView: React.FC = () => {
   const s = learnSettings.get();
   if (!l) return null;
   return (
-    <div
-      id="zb-subtitle"
-      data-who={l.who}
-      data-hz={l.hz}
-      className="zb-ui zb-shadow fixed left-1/2 z-[45] pointer-events-none select-none text-center"
-      style={{ bottom: 70, transform: 'translateX(-50%)', width: 'min(900px, 92vw)' }}
-    >
+    <div id="zb-subtitle" data-who={l.who} data-hz={l.hz} className="zb-sub">
       <div key={l.id} className="zb-in">
-        {l.who && <div style={{ font: `700 14px ${T.ui}`, color: T.acc, letterSpacing: '0.04em', marginBottom: 6 }}>{l.who}</div>}
+        {l.who && <div className="zb-sub-who">{l.who}</div>}
         {l.hz ? (
           <>
-            <div className="zb-hz" style={{ fontSize: T.size.sub, fontWeight: 500, lineHeight: 1.45 }}>
+            <div className="zb-sub-hz" lang="zh-Hans">
               <Highlighted hz={l.hz} py={l.py} target={l.opts.target} due={l.opts.due} showPy={s.pinyin} />
             </div>
-            {s.pinyin === 'always' && l.py && <div style={{ font: `500 14px ${T.ui}`, color: T.g1, marginTop: 2 }}>{l.py}</div>}
-            {s.english && !l.opts.noEnglish && l.en && <div style={{ font: `500 ${T.size.en}px ${T.ui}`, color: T.g1, marginTop: 6 }}>{l.en}</div>}
+            {s.pinyin === 'always' && l.py && <div className="zb-sub-py">{l.py}</div>}
+            {s.english && !l.opts.noEnglish && l.en && <div className="zb-sub-en">{l.en}</div>}
           </>
         ) : (
           // a line in English (the teacher explaining): one white line
-          <div style={{ font: `500 20px ${T.ui}`, lineHeight: 1.4 }}>{l.en}</div>
+          <div className="zb-sub-plain">{l.en}</div>
         )}
+        {/* the skip key, the first two times only */}
         <KeyLegend id="subtitle-skip">
-          <div style={{ marginTop: 10, font: `500 12px ${T.ui}`, color: T.g2, display: 'flex', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
-            <Key k="Enter" dim /> skip · hold to fast-forward
+          <div style={{ marginTop: 8 }}>
+            <K>↵</K>
           </div>
         </KeyLegend>
       </div>
@@ -116,51 +113,59 @@ const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> 
   const { item, opts } = c;
   const audioOn = learnSettings.get().audio !== 'off';
   const teaches = opts.word !== false;
+  const n = [...item.hz].length;
   return (
-    <div ref={elRef} id="word-card" data-hanzi={item.hz} className="zb-ui fixed left-0 top-0 z-[46] select-none" style={{ willChange: 'transform', opacity: 0 }}>
-      <div key={c.id} className="zb-card zb-ptr zb-in" style={{ minWidth: 220, maxWidth: 380 }}>
-        {item.ctx && <div style={{ font: `500 12px ${T.ui}`, color: T.g2, marginBottom: 8 }}>{item.ctx}</div>}
-        <div className="zb-hz" style={{ fontSize: item.hz.length > 6 ? 34 : T.size.card, fontWeight: 700, lineHeight: 1.1, letterSpacing: '0.02em' }}>
+    <div ref={elRef} id="word-card" data-hanzi={item.hz} className="zb-anchor" style={{ pointerEvents: 'auto' }}>
+      <div key={c.id} className="zb-bubble" data-tail="down" style={{ minWidth: 150, padding: '12px 20px 14px' }}>
+        {item.ctx && <span className="zb-bubble-ctx">{item.ctx}</span>}
+        <span
+          className="zb-bubble-hz"
+          lang="zh-Hans"
+          data-size={n <= 4 ? 'word' : n > 12 ? 'long' : undefined}
+          style={teaches && audioOn ? { cursor: 'pointer' } : undefined}
+          onClick={teaches && audioOn ? () => hear(item.hz, item.py) : undefined}
+        >
           {item.hz}
-        </div>
-        {item.py && <div style={{ font: `500 16px ${T.ui}`, color: T.acc, marginTop: 6 }}>{item.py}</div>}
-        {item.en && <div style={{ font: `500 ${T.size.en}px ${T.ui}`, color: T.g1, marginTop: 2 }}>{item.en}</div>}
-        {item.foot && <div style={{ font: `500 12px ${T.ui}`, color: T.acc, marginTop: 6 }}>{item.foot}</div>}
+        </span>
+        {item.py && <span className="zb-bubble-py">{item.py}</span>}
+        {item.en && <span className="zb-bubble-en" style={{ color: 'var(--zb-text-2)' }}>{item.en}</span>}
+        {item.foot && <span className="zb-bubble-foot">{item.foot}</span>}
         {c.expanded && item.more && (
-          <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${T.g3}`, textAlign: 'left' }}>
+          <div className="zb-bubble-more">
             {item.more.chars?.map((ch) => (
-              <div key={ch.c} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '2px 0' }}>
-                <span className="zb-hz" style={{ fontSize: 20, fontWeight: 700 }}>{ch.c}</span>
-                <span style={{ font: `500 13px ${T.ui}`, color: T.g1 }}>{ch.py} · {ch.en}</span>
+              <div key={ch.c} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
+                <span className="zb-hz" lang="zh-Hans">{ch.c}</span>
+                <span>{ch.py} {ch.en}</span>
               </div>
             ))}
             {item.more.example && (
-              <div style={{ marginTop: 8 }}>
-                <div className="zb-hz" style={{ fontSize: 17 }}>{item.more.example.hz}</div>
-                <div style={{ font: `500 12px ${T.ui}`, color: T.g2 }}>{item.more.example.en}</div>
+              <div style={{ marginTop: 6 }}>
+                <div className="zb-hz" lang="zh-Hans">{item.more.example.hz}</div>
+                <div>{item.more.example.en}</div>
               </div>
             )}
-            {item.more.note && <div style={{ marginTop: 8, font: `500 12px ${T.ui}`, color: T.g1, lineHeight: 1.45, whiteSpace: 'pre-line' }}>{item.more.note}</div>}
+            {item.more.note && <div style={{ marginTop: 6, whiteSpace: 'pre-line' }}>{item.more.note}</div>}
           </div>
         )}
         {(teaches && audioOn) || opts.actions?.length ? (
-          <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginTop: 14, font: `500 12px ${T.ui}`, color: T.g2, flexWrap: 'wrap' }}>
+          <div className="zb-bubble-acts">
             {teaches && audioOn && (
-              <button className="flex items-center gap-1.5 cursor-pointer hover:text-white" style={{ pointerEvents: 'auto' }} onClick={() => hear(item.hz, item.py)}>
-                <Key k="Space" /> Hear it
+              <button type="button" className="zb-act" aria-label="Hear it (Space)" title="Hear it" onClick={() => hear(item.hz, item.py)}>
+                <K>Space</K>
+                <Volume2 size={15} strokeWidth={1.75} />
               </button>
             )}
             {opts.actions?.map((a) => (
               <button
                 key={a.code}
-                className="flex items-center gap-1.5 cursor-pointer hover:text-white"
-                style={{ pointerEvents: 'auto' }}
+                type="button"
+                className="zb-act"
                 onClick={() => {
                   a.run();
                   if (!a.keep) wordCard.hide(c.id);
                 }}
               >
-                <Key k={a.key} dim /> {a.label}
+                <K>{a.key}</K> {a.label}
               </button>
             ))}
           </div>
@@ -173,7 +178,7 @@ const WordCardView: React.FC<{ elRef: React.RefObject<HTMLDivElement | null> }> 
 // ---------------------------------------------------------------- hints
 const HintGlyph: React.FC<{ h: HintState; setRef: (id: string, el: HTMLDivElement | null) => void }> = ({ h, setRef }) => (
   <div ref={(el) => setRef(h.id, el)} data-hint={h.id} data-label={h.label ?? ''} className="zb-hint fixed left-0 top-0 z-[44] pointer-events-none select-none" style={{ opacity: 0, willChange: 'transform' }}>
-    <div className="zb-fade" style={{ display: 'flex', alignItems: 'center', gap: 6, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.6))' }}>
+    <div className="zb-fade" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <div className="zb-glyph">
         <i />
       </div>
@@ -189,30 +194,17 @@ const ChoiceView: React.FC = () => {
   const c = choice.current();
   if (!c) return null;
   return (
-    <div id="zb-choice" className="zb-ui fixed left-1/2 z-[46] select-none" style={{ bottom: 190, transform: 'translateX(-50%)' }}>
-      <div key={c.id} className="zb-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-        {c.prompt && (
-          <div className="zb-shadow" style={{ font: `600 19px ${T.ui}`, color: T.w, letterSpacing: 0.1 }}>
-            {c.prompt.split(/([\u3400-\u9fff]+)/).map((part, i) => (/[\u3400-\u9fff]/.test(part) ? <span key={i} className="zb-hz" style={{ fontSize: 24, fontWeight: 700 }}>{part}</span> : <span key={i}>{part}</span>))}
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: 10 }}>
-          {c.options.map((o, i) => (
-            <button
-              key={i}
-              onClick={() => choice.pick(i)}
-              className="zb-card cursor-pointer"
-              style={{ padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
-            >
-              <Key k={String(i + 1)} />
-              <span>
-                {o.hz && <span className="zb-hz" style={{ fontSize: 20, fontWeight: 700, display: 'block' }}>{o.hz}</span>}
-                <span style={{ font: `500 13px ${T.ui}`, color: o.hz ? T.g1 : T.w }}>{o.label}</span>
-              </span>
-            </button>
-          ))}
+    <div id="zb-choice" className="zb-dock" style={{ bottom: 'calc(168px + var(--zb-safe-b))' }}>
+      {c.prompt && (
+        <div key={c.id} className="zb-in zb-halo" style={{ font: '600 17px var(--zb-font)' }}>
+          {c.prompt.split(/([\u3400-\u9fff]+)/).map((part, i) => (/[\u3400-\u9fff]/.test(part) ? <span key={i} className="zb-hz" lang="zh-Hans" style={{ fontSize: 22 }}>{part}</span> : <span key={i}>{part}</span>))}
         </div>
-      </div>
+      )}
+      <Row>
+        {c.options.map((o, i) => (
+          <Pill key={`${c.id}-${i}`} k={String(i + 1)} hz={o.hz} py={o.py} en={o.label} i={i} onClick={() => choice.pick(i)} />
+        ))}
+      </Row>
     </div>
   );
 };
@@ -359,7 +351,8 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
           el.style.opacity = sp.visible ? '1' : '0';
           const inner = el.firstElementChild as HTMLElement | null;
           if (inner) {
-            inner.classList.toggle('zb-ptr', !side);
+            if (side) delete inner.dataset.tail;
+            else inner.dataset.tail = 'down';
             inner.style.setProperty('--ptr-x', `${Math.max(18, Math.min(w - 18, sp.x - p.x)).toFixed(0)}px`);
           }
           el.dataset.anchorXy = `${sp.x.toFixed(0)},${sp.y.toFixed(0)}`;
@@ -403,7 +396,6 @@ export const LearnUiRoot: React.FC<{ engine: GameEngine | null }> = ({ engine })
 
   return (
     <>
-      <style>{UI_CSS}</style>
       {hint.list().map((h) => (
         <HintGlyph key={h.id} h={h} setRef={setHintRef} />
       ))}

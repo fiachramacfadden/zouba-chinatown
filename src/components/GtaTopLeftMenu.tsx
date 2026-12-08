@@ -1,3 +1,4 @@
+import { T } from '../ui/tokens';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { acceptedOffline, VOICE_CHECK_OFFLINE } from '../learn/speak';
 import { Volume2, X } from 'lucide-react';
@@ -49,13 +50,15 @@ interface GtaTopLeftMenuProps {
 const PASS_THRESHOLD = 70;
 
 /* GTA help-text language: black box, white text, coloured keywords, white key glyphs. */
-export const GTA_FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif";
-export const GTA_DISPLAY = "'Impact','Haettenschweiler','Arial Black',sans-serif";
-export const KEY_YELLOW = '#ffd23f';
-export const KEY_GREEN = '#72d572';
-export const KEY_RED = '#ff5a4f';
-export const KEY_BLUE = '#5db6e5';
-export const KEY_PINK = '#ff7eb6';
+// One typeface and one accent everywhere (src/ui/tokens.ts). These older names are kept so the cards
+// that still import them follow the shared system: the "colours" are the accent or a quiet white.
+export const GTA_FONT = T.ui;
+export const GTA_DISPLAY = T.ui;
+export const KEY_YELLOW = T.acc;
+export const KEY_GREEN = T.acc;
+export const KEY_RED = T.g1;
+export const KEY_BLUE = T.g1;
+export const KEY_PINK = T.acc;
 
 const CARD_CSS = `
 @keyframes gt-shimmer { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
@@ -66,17 +69,8 @@ const CARD_CSS = `
 @media (prefers-reduced-motion: reduce) { .gt-card * { animation-duration: 1ms !important; transition-duration: 1ms !important } }
 `;
 
-/** GTA keyboard glyph: small white key, black label. */
-export const GtaKey: React.FC<{ children: React.ReactNode; small?: boolean }> = ({ children, small }) => (
-  <span
-    className={`inline-flex items-center justify-center align-middle font-bold leading-none text-black bg-white shrink-0 ${
-      small ? 'min-w-[15px] h-[15px] px-1 text-[9.5px]' : 'min-w-[20px] h-[19px] px-1.5 mx-1 text-[10.5px]'
-    }`}
-    style={{ borderRadius: 2, fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif", letterSpacing: '0.02em' }}
-  >
-    {children}
-  </span>
-);
+/** A key hint (the shared look: src/ui/ui.css .zb-key). */
+export const GtaKey: React.FC<{ children: React.ReactNode; small?: boolean }> = ({ children }) => <span className="zb-key" style={{ margin: '0 3px', verticalAlign: 'middle' }}>{children}</span>;
 
 /**
  * Top-left teaching card in GTA's help-text style: a plain black box, the hanzi big and white,

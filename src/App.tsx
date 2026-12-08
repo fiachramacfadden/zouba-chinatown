@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Star, Volume2 } from 'lucide-react';
+import { Smartphone, Volume2 } from 'lucide-react';
 import { GameEngine, HudTelemetry } from './game/GameEngine';
 import { CHINATOWN_ORIGIN, CHINATOWN_SPOTS, ChinatownSpot, MAXWELL_CENTER_X, MAXWELL_CENTER_Z, localXZToGps } from './game/chinatownGps';
 import { MasteryState, VOCAB_LIST, VOCAB_MAP } from './data/vocab';
@@ -115,173 +115,13 @@ const FARE_DESTS = [
 /** GTA-style key glyph (shared with the teaching card). */
 export const PhysicalKeycap: React.FC<{ label: string }> = ({ label }) => <GtaKey>{label}</GtaKey>;
 
-/**
- * Skeuomorphic Brushed-Chrome & Recessed Carbon Automotive Chronograph Speedometer
- * (Machined metal bezel, radial dial ticks, backlit LCD odometer, glowing pointer, curved glass reflection)
- */
-const SkeuomorphicSpeedometer: React.FC<{ speedKmh: number; rpmRatio: number; gear?: string }> = ({
-  speedKmh,
-  rpmRatio,
-  gear: gearIn,
-}) => {
-  const maxSpeed = 160;
-  const clamped = Math.min(maxSpeed, Math.max(0, speedKmh));
-  const needleDeg = -126 + (clamped / maxSpeed) * 252;
-  const gear = gearIn ?? (speedKmh === 0 ? 'N' : speedKmh < 26 ? '1' : speedKmh < 56 ? '2' : speedKmh < 88 ? '3' : '4');
-
-  const ticks = [];
-  for (let i = 0; i <= 32; i++) {
-    const frac = i / 32;
-    const angle = -126 + frac * 252;
-    const isMajor = i % 4 === 0;
-    const isRedline = i >= 26;
-    const rad = ((angle - 90) * Math.PI) / 180;
-    const rOuter = 64;
-    const rInner = isMajor ? 54 : 59;
-    const x1 = 76 + Math.cos(rad) * rInner;
-    const y1 = 76 + Math.sin(rad) * rInner;
-    const x2 = 76 + Math.cos(rad) * rOuter;
-    const y2 = 76 + Math.sin(rad) * rOuter;
-
-    const labelVal = i * 5;
-    const rLabel = 43;
-    const lx = 76 + Math.cos(rad) * rLabel;
-    const ly = 76 + Math.sin(rad) * rLabel;
-
-    ticks.push(
-      <g key={i}>
-        <line
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={isRedline ? '#ef4444' : isMajor ? '#f4f4f5' : '#71717a'}
-          strokeWidth={isMajor ? 2.1 : 1.1}
-          strokeLinecap="round"
-        />
-        {isMajor && (
-          <text
-            x={lx}
-            y={ly + 3}
-            textAnchor="middle"
-            fill={isRedline ? '#f87171' : '#d4d4d8'}
-            fontSize="8.5"
-            fontWeight="700"
-            fontFamily="ui-sans-serif, -apple-system, sans-serif"
-          >
-            {labelVal}
-          </text>
-        )}
-      </g>
-    );
-  }
-
-  return (
-    <div
-      className="select-none"
-      style={{ filter: 'drop-shadow(0 14px 28px rgba(0,0,0,0.82))' }}
-    >
-      {/* Brushed stainless / gunmetal machined outer bezel */}
-      <div
-        className="w-[156px] h-[156px] rounded-full p-[6px]"
-        style={{
-          background:
-            'conic-gradient(from 210deg, #52525b, #a1a1aa, #27272a, #71717a, #18181b, #a1a1aa, #52525b)',
-          boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.55), 0 2px 6px rgba(0,0,0,0.9)',
-        }}
-      >
-        {/* Inner recessed dial housing */}
-        <div
-          className="w-full h-full rounded-full relative overflow-hidden flex items-center justify-center"
-          style={{
-            background: 'radial-gradient(circle at 50% 42%, #181a20 0%, #0b0d11 72%, #050608 100%)',
-            boxShadow: 'inset 0 6px 16px rgba(0,0,0,0.95), inset 0 0 0 1.5px rgba(255,255,255,0.08)',
-          }}
-        >
-          <svg viewBox="0 0 152 152" className="w-full h-full">
-            {/* Subtle RPM halo ring */}
-            <circle
-              cx="76"
-              cy="76"
-              r="66"
-              fill="none"
-              stroke={rpmRatio > 0.78 ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.06)'}
-              strokeWidth="2"
-            />
-            {ticks}
-
-            {/* Recessed Backlit LCD Odometer Window */}
-            <rect
-              x="47"
-              y="98"
-              width="58"
-              height="27"
-              rx="4"
-              fill="#07090c"
-              stroke="#27272a"
-              strokeWidth="1.2"
-            />
-            <text
-              x="68"
-              y="115"
-              textAnchor="middle"
-              fill="#f4f4f5"
-              fontSize="14"
-              fontWeight="700"
-              fontFamily="ui-monospace, SFMono-Regular, monospace"
-            >
-              {String(speedKmh).padStart(3, ' ')}
-            </text>
-            <text
-              x="93"
-              y="114"
-              textAnchor="middle"
-              fill="#71717a"
-              fontSize="8.5"
-              fontWeight="700"
-              fontFamily="ui-sans-serif, sans-serif"
-            >
-              {gear}
-            </text>
-            <text
-              x="76"
-              y="134"
-              textAnchor="middle"
-              fill="#52525b"
-              fontSize="6.5"
-              fontWeight="700"
-              letterSpacing="1.2"
-            >
-              KM/H
-            </text>
-
-            {/* Illuminated Tapered Automotive Pointer Needle */}
-            <g
-              transform={`translate(76,76) rotate(${needleDeg})`}
-              style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.85))' }}
-            >
-              <polygon points="-2.2,14 -0.7,-57 0.7,-57 2.2,14" fill="#ef4444" />
-              <line x1="0" y1="-55" x2="0" y2="-12" stroke="#fecaca" strokeWidth="0.7" />
-            </g>
-
-            {/* Machined Brushed-Aluminum Center Cap */}
-            <circle cx="76" cy="76" r="8.5" fill="#27272a" stroke="#52525b" strokeWidth="1.2" />
-            <circle cx="76" cy="76" r="4.5" fill="#a1a1aa" />
-          </svg>
-
-          {/* Curved Sapphire Glass Specular Reflection */}
-          <div
-            className="pointer-events-none absolute -top-10 -left-6 right-6 h-24 rounded-full opacity-20"
-            style={{
-              background: 'linear-gradient(180deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 100%)',
-              transform: 'rotate(-14deg)',
-            }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-};
+/** The speed, as a number: no dial to read while you drive. */
+const Speedo: React.FC<{ speedKmh: number; gear?: string }> = ({ speedKmh, gear }) => (
+  <div id="hud-speed" className="zb-halo select-none text-right" style={{ fontFamily: 'var(--zb-font)', color: 'var(--zb-text)' }}>
+    <span className="zb-num" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em' }}>{Math.round(speedKmh)}</span>
+    <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 500, color: 'var(--zb-text-2)' }}>km/h{gear ? ` · ${gear}` : ''}</span>
+  </div>
+);
 
 /** Converts ALL-CAPS zone strings to natural Title Case (like GTA V 'South Bridge Rd') */
 function toNaturalTitle(raw: string): string {
@@ -2661,7 +2501,7 @@ export default function App() {
           >
             <div className="flex items-baseline gap-3">
               <span className="zb-hz font-bold text-white leading-none" style={{ fontSize: 44 }}>{dirCall.d.hanzi}！</span>
-              <span className="text-[18px] font-semibold" style={{ color: dirCall.result === 'bad' ? 'rgba(255,255,255,0.55)' : '#F2B33D' }}>{dirCall.d.pinyin}</span>
+              <span className="text-[18px] font-semibold" style={{ color: dirCall.result === 'bad' ? 'var(--zb-text-3)' : 'var(--zb-text-2)' }}>{dirCall.d.pinyin}</span>
               {(dirCall.practice || dirCall.result) && <span className="text-[15px] text-white/80">{dirCall.d.english}</span>}
             </div>
             <div className="mt-1.5 text-[13px] text-white/80">
@@ -2671,12 +2511,14 @@ export default function App() {
         )}
         <div className="fixed left-1/2 z-20 pointer-events-none select-none" style={{ bottom: 120, transform: 'translateX(-50%)' }}>
           {telemetry.nearest && !telemetry.isDriving ? null : showBootHint && !lessons.view ? (
-            <div id="boot-hint" className="zb-ui zb-shadow zb-in text-[14px] text-white/85 leading-relaxed text-center">
-              Use <PhysicalKeycap label="W" />
-              <PhysicalKeycap label="A" />
-              <PhysicalKeycap label="S" />
-              <PhysicalKeycap label="D" /> to walk South Bridge Rd, or press{' '}
-              <PhysicalKeycap label="Tab" /> for your phone.
+            <div id="boot-hint" className="zb-ui zb-halo zb-in" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, fontWeight: 500 }}>
+              <span className="zb-key">W</span>
+              <span className="zb-key">A</span>
+              <span className="zb-key">S</span>
+              <span className="zb-key">D</span>
+              <span style={{ margin: '0 10px 0 4px' }}>walk</span>
+              <span className="zb-key">Tab</span>
+              <span style={{ marginLeft: 4 }}>phone</span>
             </div>
           ) : null}
 
@@ -2684,56 +2526,26 @@ export default function App() {
         </>
       )}
 
-      {/* =================================================================
-          TOP-RIGHT: PURE UNDERSTATED GTA V CASH & ACTIVE STARS ONLY
-          (Zero logo spam, zero wireframe stars, zero floating yellow buttons!)
-          ================================================================= */}
-      <div
-        className="fixed right-4 z-20 flex flex-col items-end gap-1 pointer-events-none select-none"
-        style={{
-          top: 'calc((12px + 52px * var(--hudq, 1)) / var(--hudq, 1))',
-          zoom: 'var(--hudq, 1)' as unknown as number,
-          textShadow: '0 1px 2px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.35)',
-        }}
-      >
-        {fluencyStars > 0 && (
-          <div className="flex items-center gap-1">
-            {Array.from({ length: fluencyStars }).map((_, idx) => (
-              <Star key={idx} className="w-3 h-3 fill-white text-white" />
-            ))}
-          </div>
-        )}
+      {/* TOP RIGHT: money under the clock (ViceHud draws the clock and the wanted stars) */}
+      <div id="hud-cash" className="zb-halo fixed right-4 z-20 pointer-events-none select-none" style={{ top: 'calc((12px + 30px * var(--hudq, 1)) / var(--hudq, 1))', zoom: 'var(--hudq, 1)' as unknown as number, fontFamily: 'var(--zb-font)' }}>
         <div className="relative">
           {cashPop && (
-            <div
-              key={cashPop.key}
-              className="absolute right-full top-0 mr-3 flex flex-col items-end leading-none whitespace-nowrap"
-              style={{ fontFamily: '"Oswald", sans-serif', animation: 'ow-pop 2.2s ease-out both' }}
-            >
-              <span className="text-[20px] font-bold" style={{ color: cashPop.amount < 0 ? '#ff6b6b' : '#9ff2b0' }}>
-                {(() => { const m = Math.abs(cashPop.amount); const t = Number.isInteger(Math.round(m * 100) / 100) ? String(Math.round(m)) : m.toFixed(2); return cashPop.amount < 0 ? `-$${t}` : `+$${t}`; })()}
-              </span>
-              {cashPop.amount > 0 && cashPop.streak >= 2 && <span className="text-[11px] font-bold tracking-wide text-[#ffd23f]">COMBO x{cashPop.streak}</span>}
+            <div key={cashPop.key} className="zb-cashpop zb-num absolute right-full top-0 mr-3 whitespace-nowrap" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1, color: cashPop.amount < 0 ? 'var(--zb-text-2)' : 'var(--zb-acc)' }}>
+              {(() => { const m = Math.abs(cashPop.amount); const t = Number.isInteger(Math.round(m * 100) / 100) ? String(Math.round(m)) : m.toFixed(2); return cashPop.amount < 0 ? `−$${t}` : `+$${t}`; })()}
+              {cashPop.amount > 0 && cashPop.streak >= 2 && <span style={{ marginLeft: 6, fontSize: 12 }}>×{cashPop.streak}</span>}
             </div>
           )}
-          <div
-            className="text-[17px] font-bold tracking-tight text-[#8fd39a] leading-none tabular-nums"
-            style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
-          >
+          <div className="zb-num" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1, color: 'var(--zb-text)' }}>
             ${streetCred.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(Math.round(streetCred * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })}
           </div>
         </div>
-        <style>{'@keyframes ow-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.9) } 10% { opacity: 1; transform: none } 80% { opacity: 1 } 100% { opacity: 0; transform: translateY(-6px) } } @media (prefers-reduced-motion: reduce) { [style*="ow-pop"] { animation-duration: 1ms !important } }'}</style>
       </div>
 
       {/* BOTTOM-CENTER: CLEAN CINEMATIC SUBTITLES */}
       {subtitle && (
-        <div
-          className="fixed bottom-9 left-1/2 -translate-x-1/2 z-30 max-w-xl text-center pointer-events-none px-4"
-          style={{ textShadow: '0 1px 3px #000, 0 2px 10px rgba(0,0,0,0.95)' }}
-        >
-          <div className="text-[15px] font-medium text-white leading-snug">{subtitle.main}</div>
-          {subtitle.sub && <div className="text-xs text-zinc-300 mt-0.5">{subtitle.sub}</div>}
+        <div className="zb-sub" style={{ bottom: 'calc(30px + var(--zb-safe-b))', width: 'min(640px, 92vw)' }}>
+          <div style={{ font: '500 15px/1.4 var(--zb-font)' }}>{subtitle.main}</div>
+          {subtitle.sub && <div style={{ font: '500 13px/1.4 var(--zb-font)', color: 'var(--zb-text-2)', marginTop: 2 }}>{subtitle.sub}</div>}
         </div>
       )}
 
@@ -2759,57 +2571,22 @@ export default function App() {
       />
       <OrderLayer engine={engineRef.current} />
 
-      {/* =================================================================
-          BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME
-          + HOLSTERED TITANIUM SMARTPHONE PEEKING AT BOTTOM EDGE!
-          ================================================================= */}
+      {/* BOTTOM RIGHT: the speed while driving, else the street you are on; and the phone */}
       {!phoneOpen && (
-        <div className="fixed bottom-4 right-5 z-20 flex items-end gap-4" style={{ zoom: 'var(--hud, 1.35)' as unknown as number }}>
+        <div id="hud-corner" className="fixed z-20 flex items-end gap-3" style={{ right: 16, bottom: 'calc(14px + var(--zb-safe-b))' }}>
           {telemetry.isDriving ? (
-            <div className="pointer-events-none">
-              <SkeuomorphicSpeedometer
-                speedKmh={telemetry.speedKmh}
-                rpmRatio={telemetry.rpmRatio}
-                gear={telemetry.gear}
-              />
+            <div className="pointer-events-none" style={{ paddingBottom: 6 }}>
+              <Speedo speedKmh={telemetry.speedKmh} gear={telemetry.gear} />
             </div>
           ) : (
-            <div
-              className="pointer-events-none text-right pb-1 select-none"
-              style={{ textShadow: '0 2px 8px rgba(0,0,0,0.92), 0 1px 2px rgba(0,0,0,0.95)' }}
-            >
-              <div className="text-[15px] font-semibold tracking-tight text-white/90 leading-snug" style={{ zoom: 'calc(var(--hudq, 1) / var(--hud, 1.35))' as unknown as number }}>
-                {toNaturalTitle(telemetry.zoneName)}
-              </div>
-              <div className="text-[11px] font-cn text-zinc-300/85 tracking-wide" style={{ zoom: 'calc(var(--hudq, 1) / var(--hud, 1.35))' as unknown as number }}>
-                {telemetry.zoneCn}
-              </div>
+            <div id="hud-street" className="zb-halo pointer-events-none select-none text-right" style={{ paddingBottom: 5, fontFamily: 'var(--zb-font)' }}>
+              <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: 'var(--zb-text)' }}>{toNaturalTitle(telemetry.zoneName)}</div>
+              <div className="zb-hz" lang="zh-Hans" style={{ fontSize: 13, lineHeight: 1.3, color: 'var(--zb-text-2)' }}>{telemetry.zoneCn}</div>
             </div>
           )}
-
-          {/* Skeuomorphic Holstered Titanium Smartphone Top Edge — Click or Press [Tab] to Slide Up! */}
-          <button
-            onClick={() => setPhoneOpen(true)}
-            title="Pull out Smartphone (Tab)"
-            className="pointer-events-auto group -mb-4 pt-1 cursor-pointer transition-transform duration-200 hover:-translate-y-1.5"
-          >
-            <div
-              className="w-[74px] h-[28px] rounded-t-[16px] p-[3px] transition-shadow"
-              style={{
-                background: 'linear-gradient(180deg, #71717a 0%, #27272a 100%)',
-                boxShadow:
-                  liveStatus === 'live'
-                    ? '0 -4px 16px rgba(34,197,94,0.5), inset 0 1px 1px rgba(255,255,255,0.5)'
-                    : '0 -4px 14px rgba(0,0,0,0.85), inset 0 1px 1px rgba(255,255,255,0.45)',
-              }}
-            >
-              <div className="w-full h-full rounded-t-[13px] bg-[#09090b] flex flex-col items-center justify-center gap-1 relative overflow-hidden">
-                <div className="w-6 h-[3px] rounded-full bg-zinc-700" />
-                <span className="text-[8px] font-semibold tracking-wider text-zinc-400 group-hover:text-white">
-                  {liveStatus === 'live' ? 'LIVE' : 'TAB'}
-                </span>
-              </div>
-            </div>
+          <button id="hud-phone" type="button" onClick={() => setPhoneOpen(true)} className="zb-icon" data-size="s" aria-label="Phone (Tab)" title="Phone (Tab)" style={{ animation: 'none', touchAction: 'manipulation' }}>
+            <Smartphone size={19} strokeWidth={1.75} />
+            {liveStatus === 'live' && <span aria-hidden style={{ position: 'absolute', width: 7, height: 7, borderRadius: '50%', background: 'var(--zb-acc)', transform: 'translate(11px, -12px)' }} />}
           </button>
         </div>
       )}

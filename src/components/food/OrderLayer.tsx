@@ -14,7 +14,7 @@ import { isTaught } from '../../learn/taught';
 import { phrasebook } from '../../learn/phrasebook';
 import { gameEvents } from '../../game/gameEvents';
 import type { Anchor } from '../../ui/anchor';
-import { Anchored, Dock, IconButton, Item, Pill, Row, Sheet, Speech, Toast } from '../../ui/kit';
+import { Anchored, Dock, IconButton, isFresh, Item, Pill, Row, Sheet, Speech, Toast } from '../../ui/kit';
 
 /*
  * Ordering at a hawker stall or kopitiam (src/food/order.ts). The world stays in view:
@@ -44,22 +44,22 @@ function hawkerAnchor(engine: GameEngine | null, s: FoodStall): Anchor | null {
   if (!engine) return null;
   const tx = s.x - s.nx * 1.5;
   const tz = s.z - s.nz * 1.5;
-  let best: { obj: { position: { x: number; y: number; z: number }; visible: boolean } } | null = null;
+  let best = -1;
   let bd = 3.4;
-  for (const p of engine.learnWorld().people) {
+  engine.learnWorld().people.forEach((p, i) => {
     const o = p.obj;
-    if (!o.visible) continue;
+    if (!o.visible) return;
     // behind the counter, not in the queue in front of it
-    if ((o.position.x - s.x) * -s.nx + (o.position.z - s.z) * -s.nz < 0.5) continue;
+    if ((o.position.x - s.x) * -s.nx + (o.position.z - s.z) * -s.nz < 0.5) return;
     const d = Math.hypot(o.position.x - tx, o.position.z - tz);
     if (d < bd) {
       bd = d;
-      best = p;
+      best = i;
     }
-  }
-  if (!best) return null;
-  const who = best;
-  return { get: () => (who.obj.visible ? { x: who.obj.position.x, y: who.obj.position.y + 1.98, z: who.obj.position.z } : null) };
+  });
+  if (best >= 0) return { person: best };
+  // nobody at the counter: the spot where the hawker would stand, at head height
+  return { get: () => ({ x: tx, y: engine.learnWorld().player.y + 1.9, z: tz }) };
 }
 
 /** keys for menu rows: 1-9, 0, -, = */
@@ -115,7 +115,7 @@ const Menu: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) => {
           {v.usual && u && <Item data-usual k="U" tone="acc" hz="老样子" sub={`${u.hz} · the usual`} fig={money(v.usual.item.cents)} onClick={() => orders.choose(-1)} style={two ? { gridColumn: '1 / -1' } : undefined} />}
           {s.menu.map((it, i) => {
             const d = LEX[it.dish];
-            return <Item key={it.dish} data-dish={it.dish} k={MENU_KEYS[i]} hz={d.hz} sub={brief(d.en)} fig={money(it.cents)} onClick={() => orders.choose(i)} />;
+            return <Item key={it.dish} data-dish={it.dish} k={MENU_KEYS[i]} hz={d.hz} sub={isTaught(d.hz) ? undefined : brief(d.en)} fig={money(it.cents)} onClick={() => orders.choose(i)} />;
           })}
         </Sheet>
       </div>
@@ -187,7 +187,7 @@ const Ask: React.FC<{ v: Extract<OrderView, { kind: 'ask' }>; rec: Rec; api: Say
           return lang === 'english' ? (
             <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} en={o.english} py={shown ? `${o.hanzi} ${o.pinyin}` : undefined} />
           ) : (
-            <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} hz={o.hanzi} py={lang === 'both' || shown ? o.pinyin : undefined} en={shown || choice ? brief(o.english.replace(/^"|"$/g, '')) : undefined} />
+            <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} hz={o.hanzi} py={lang === 'both' || shown ? o.pinyin : undefined} en={shown || (choice && isFresh(a.line?.hz ?? o.hanzi)) ? brief(o.english.replace(/^"|"$/g, '')) : undefined} />
           );
         })}
         {v.reveal && <Pill data-cont k="↵" hz="好" py="hǎo" tone="acc" i={n} onClick={() => orders.cont()} aria-label="Continue" />}
@@ -372,7 +372,7 @@ export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) 
     <div id="order-card" className="zb-ui" style={{ display: 'contents' }} {...Object.fromEntries(Object.entries(data).map(([k, val]) => [`data-${k}`, val]))}>
       {theirs && (
         <Anchored engine={engine} to={hawker} id="order-says" data={{ hz: theirs.hz }}>
-          <Speech key={theirs.hz} hz={theirs.hz} py={theirs.py} en={brief(theirs.en)} showEn={v.kind === 'teach' ? true : theirs.showEn} onHear={() => say(theirs.hz, theirs.py)} />
+          <Speech key={theirs.hz} hz={theirs.hz} py={theirs.py} en={brief(theirs.en)} showEn={v.kind === 'teach' ? true : theirs.showEn === false ? false : undefined} onHear={() => say(theirs.hz, theirs.py)} />
         </Anchored>
       )}
       {mine && (

@@ -59,6 +59,9 @@ export function wantKeyHint(id: string): boolean {
   return (seen[id] ?? 0) < 2;
 }
 
+/** How many times `id` (a key legend, a phrase's meaning) has been shown. */
+export const timesSeen = (id: string) => seen[id] ?? 0;
+
 /** Count one showing of the legend for `id`. */
 export function sawKeyHint(id: string) {
   seen[id] = (seen[id] ?? 0) + 1;

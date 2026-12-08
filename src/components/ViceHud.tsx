@@ -68,14 +68,8 @@ function useGameClock() {
 }
 
 const StarIcon: React.FC<{ on: boolean }> = ({ on }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24">
-    <path
-      d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"
-      fill={on ? '#ffffff' : 'rgba(30,30,34,0.55)'}
-      stroke="#000"
-      strokeWidth="2.2"
-      strokeLinejoin="round"
-    />
+  <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>
+    <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={on ? '#fff' : 'rgba(255,255,255,0.28)'} />
   </svg>
 );
 
@@ -84,14 +78,10 @@ const TopRight: React.FC = () => {
   const w = useLatest('wanted');
   const stars = w?.stars ?? 0;
   return (
-    <div
-      id="hud-top-right"
-      className="fixed top-3 right-4 z-30 flex flex-col items-end gap-1 pointer-events-none select-none text-white"
-      style={{ ...QUIET_ZOOM, fontFamily: SANS, textShadow: QUIET_SHADOW }}
-    >
-      <div className="text-[20px] font-bold leading-none tabular-nums tracking-tight">{clock}</div>
+    <div id="hud-top-right" className="zb-halo fixed top-3 right-4 z-30 flex flex-col items-end pointer-events-none select-none" style={{ ...QUIET_ZOOM, fontFamily: SANS }}>
+      <div className="zb-num" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1, color: 'var(--zb-text-2)' }}>{clock}</div>
       {stars > 0 && (
-        <div className="flex gap-0.5 mt-1" style={{ zoom: 0.7 as unknown as number }} aria-label={`Wanted level ${stars}`}>
+        <div className="flex gap-0.5" style={{ marginTop: 30, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }} aria-label={`Wanted level ${stars}`}>
           {Array.from({ length: 5 }).map((_, i) => (
             <StarIcon key={i} on={i < stars} />
           ))}
@@ -154,7 +144,7 @@ const Objective: React.FC = () => {
     <div id="hud-objective" className="fixed left-1/2 -translate-x-1/2 bottom-[26px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ maxWidth: 'min(760px, 80vw)', minWidth: 280, fontFamily: T.ui, textShadow: T.textShadow }}>
       {taunt && (
         <div key={tKey} className="vh-anim text-center" style={{ animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both', marginBottom: 54 }}>
-          <div style={{ font: `700 13px ${T.ui}`, color: T.acc, letterSpacing: '0.04em' }}>{taunt.speaker}</div>
+          <div style={{ font: `600 13px ${T.ui}`, color: T.g1 }}>{taunt.speaker}</div>
           <div className="font-cn text-white" style={{ fontSize: 24, fontWeight: 500 }}>{taunt.text}</div>
           <div style={{ font: `500 14px ${T.ui}`, color: T.g1 }}>{taunt.english}</div>
         </div>
@@ -289,13 +279,13 @@ const Notifications: React.FC = () => {
 
   if (!current) return null;
   return (
-    <div id="hud-notify" className="fixed top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none" style={{ fontFamily: T.ui }}>
-      <div key={current.id} className="vh-anim flex items-center gap-4 px-5 py-3" style={{ width: 420, background: T.ink, borderRadius: T.r.card, boxShadow: T.cardShadow, animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both' }}>
-        <div className="min-w-0 flex-1">
-          <div style={{ font: `700 12px ${T.ui}`, color: T.acc, letterSpacing: '0.04em' }}>{current.title}</div>
-          <div style={{ font: `500 13px ${T.ui}`, color: T.g1, lineHeight: 1.4, marginTop: 2 }}>{current.body}</div>
-        </div>
-        {current.hanzi && <div className="font-cn text-white leading-none shrink-0" style={{ fontSize: 30, fontWeight: 700 }}>{current.hanzi}</div>}
+    <div id="hud-notify" className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none" style={{ top: 'calc(14px + var(--zb-safe-t))' }}>
+      <div key={current.id} className="zb-toast" style={{ ['--life' as string]: '3800ms', alignItems: 'center', gap: 14 }}>
+        {current.hanzi && <span className="zb-hz" lang="zh-Hans">{current.hanzi}</span>}
+        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <span style={{ font: `500 13px/1.3 ${T.ui}`, color: T.g1 }}>{current.title}</span>
+          {current.body && <span style={{ font: `500 13px/1.3 ${T.ui}`, color: T.g2 }}>{current.body}</span>}
+        </span>
       </div>
     </div>
   );
@@ -347,18 +337,12 @@ const HeadPrompt: React.FC = () => {
   if (!ev) return null;
   const { e } = ev;
   return (
-    <div id="hud-head-prompt" ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform' }}>
-      <div key={ev.k} className="vh-anim" style={{ animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both', fontFamily: T.ui }}>
-        <div className="flex flex-col items-center px-4 py-2.5" style={{ background: T.ink, borderRadius: T.r.card, boxShadow: T.cardShadow }}>
-          <div className="flex items-baseline gap-2 leading-none">
-            <span className="font-cn text-[30px] font-bold text-white">{e.hanzi}</span>
-            <span className="text-[15px] font-semibold" style={{ color: T.acc }}>{e.pinyin}</span>
-          </div>
-          <div className="text-[12px] mt-1.5 whitespace-nowrap" style={{ color: T.g1 }}>
-            {VERB[e.action] ?? e.english}: hold <span className="zb-key">Space</span> to say it
-          </div>
-        </div>
-        <div className="mx-auto w-0 h-0" style={{ borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: `7px solid ${T.ink}` }} />
+    <div id="hud-head-prompt" ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform', paddingBottom: 8 }}>
+      <div key={ev.k} className="zb-bubble" data-tail="down" style={{ padding: '9px 16px 10px' }} title={VERB[e.action] ?? e.english}>
+        <span className="zb-bubble-hz">{e.hanzi}</span>
+        <span className="zb-bubble-py" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          {e.pinyin} <span className="zb-key">Space</span>
+        </span>
       </div>
     </div>
   );
