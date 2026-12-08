@@ -560,10 +560,28 @@ const destination = (key: string, bg: string, dir: number, rows: number, w = 1.2
 });
 
 /** street name plate: white lettering and border on dark green */
+/**
+ * Street name plate. With a Chinese name it is two plates on the pole: the green English plate, and a second
+ * green plate with the Chinese name directly below it (Commons, Smith Street sign 2018-10-05).
+ */
 export function streetNameFace(name: string, cn: string | null, double: boolean): FaceSpec {
   const len = name.length;
   const w = Math.min(1.5, Math.max(0.8, 0.32 + len * 0.068));
-  const h = cn ? 0.42 : 0.24;
+  const EN = 0.24, GAP = 0.04, CN = 0.22;
+  const h = cn ? EN + GAP + CN : EN;
+  const plate = (g: CanvasRenderingContext2D, y0: number, ph: number, W: number, ppm: number) => {
+    const H = ph * ppm;
+    g.fillStyle = GREEN;
+    g.beginPath();
+    g.roundRect(1, y0 + 1, W - 2, H - 2, Math.min(W, H) * 0.08);
+    g.fill();
+    g.strokeStyle = WHITE;
+    const lw = Math.max(3, ppm * 0.012);
+    g.lineWidth = lw;
+    g.beginPath();
+    g.roundRect(lw * 2, y0 + lw * 2, W - lw * 4, H - lw * 4, Math.min(W, H) * 0.06);
+    g.stroke();
+  };
   return {
     key: 'name:' + name + (cn ? '|' + cn : '') + (double ? '|2' : ''),
     w,
@@ -571,27 +589,19 @@ export function streetNameFace(name: string, cn: string | null, double: boolean)
     shape: 'rect',
     double,
     draw: (g, W, H) => {
-      g.fillStyle = GREEN;
-      g.beginPath();
-      g.roundRect(1, 1, W - 2, H - 2, Math.min(W, H) * 0.08);
-      g.fill();
-      g.strokeStyle = WHITE;
-      const lw = Math.max(3, (H / h) * 0.012);
-      g.lineWidth = lw;
-      g.beginPath();
-      g.roundRect(lw * 2, lw * 2, W - lw * 4, H - lw * 4, Math.min(W, H) * 0.06);
-      g.stroke();
       const ppm = H / h;
+      g.clearRect(0, 0, W, H);
+      plate(g, 0, EN, W, ppm);
+      text(g, name, W / 2, (EN / 2) * ppm + EN * ppm * 0.02, ppm * 0.14, WHITE, 600, W * 0.9);
       if (cn) {
-        text(g, name, W / 2, ppm * 0.125, ppm * 0.13, WHITE, 600, W * 0.9);
+        const y0 = (EN + GAP) * ppm;
+        plate(g, y0, CN, W, ppm);
         g.fillStyle = WHITE;
-        g.fillRect(W * 0.05, ppm * 0.235, W * 0.9, Math.max(2, ppm * 0.006));
-        g.fillStyle = WHITE;
-        g.font = `600 ${ppm * 0.13}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
+        g.font = `600 ${ppm * 0.14}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText(cn, W / 2, ppm * 0.32);
-      } else text(g, name, W / 2, H / 2 + H * 0.02, ppm * 0.14, WHITE, 600, W * 0.9);
+        g.fillText(cn, W / 2, y0 + (CN / 2) * ppm);
+      }
     },
   };
 }

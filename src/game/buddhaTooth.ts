@@ -21,7 +21,7 @@ const LOD_DIST = 140;
 const RED = '#a8321f'; // lacquered walls and columns
 const RED_DK = '#86261a';
 const CREAM = '#e9e0cc'; // stringcourses, balustrade bases
-const ROOF = '#734438'; // maroon-brown glazed tiles of the main roofs
+const ROOF = '#3e3c3a'; // dark charcoal glazed tiles of the main roofs (accuracy AUDIT; Commons, Buddha Tooth Relic Temple 2024-02-09)
 const ROOF_GREY = '#8d8c88'; // silver-grey glazed tiles of the entrance porch
 const GOLD = '#d3a24a';
 

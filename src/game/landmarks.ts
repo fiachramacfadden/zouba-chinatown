@@ -912,7 +912,7 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     domeGreen: new THREE.MeshStandardMaterial({ color: '#86b9a0', roughness: 0.45, metalness: 0.15 }),
     mint: new THREE.MeshStandardMaterial({ color: '#a8d8bd', roughness: 0.75 }),
     mintWall: new THREE.MeshStandardMaterial({ map: mintWallTex(), roughness: 0.8, side: THREE.DoubleSide }),
-    redCoping: new THREE.MeshStandardMaterial({ color: '#9e2a22', roughness: 0.6 }),
+    redCoping: new THREE.MeshStandardMaterial({ color: '#6e1f1c', roughness: 0.6 }), // maroon coping (Commons, Pagoda St name board 2023-11-09)
     chambers: new THREE.MeshStandardMaterial({ map: chambersBayTex(), roughness: 0.8 }),
     white: new THREE.MeshStandardMaterial({ color: '#eceff1', metalness: 0.2, roughness: 0.4 }),
     steel: new THREE.MeshStandardMaterial({ color: '#3b4248', metalness: 0.55, roughness: 0.4 }),
@@ -1196,21 +1196,20 @@ export function buildLandmarks(scene: THREE.Scene, opts: LandmarkOptions): Ring[
     prismWalls(B.templeWall, r, 0, WALL, 4, WALL);
     prismWalls(B.redCoping, offsetRing(r, 0.18), WALL - 0.45, WALL, 1, 1);
     cap(B.granite, r, GROUND + 0.01, true, 2.4);
-    // Nandi bulls every ~3.5 m along the wall top
-    {
-      let acc = 1.5;
-      for (let i = 0; i < r.length; i++) {
-        const a = r[i], c = r[(i + 1) % r.length];
-        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-        const rot = -Math.atan2(c[1] - a[1], c[0] - a[0]);
-        while (acc < L) {
-          const t = acc / L;
-          const x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
-          // sculpted reclining Nandi bull, lying along the wall
-          nandi(mk.both, x, WALL, z, rot + Math.PI / 2, 0.95);
-          acc += 5.0;
-        }
-        acc -= L;
+    // Nandi bulls in pairs at the wall corners (Commons, Sri Mariamman 2013; Pagoda St 2023-11-09), not in a row
+    for (let i = 0; i < r.length; i++) {
+      const p = r[(i + r.length - 1) % r.length], a = r[i], c = r[(i + 1) % r.length];
+      const d0 = Math.atan2(a[1] - p[1], a[0] - p[0]), d1 = Math.atan2(c[1] - a[1], c[0] - a[0]);
+      let turn = Math.abs(d1 - d0);
+      if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      if (turn < 0.6) continue;
+      for (const [q, sg] of [[p, -1], [c, 1]] as const) {
+        const L = Math.hypot(q[0] - a[0], q[1] - a[1]);
+        if (L < 2.5) continue;
+        const t = 1.1 / L;
+        const x = a[0] + (q[0] - a[0]) * t, z = a[1] + (q[1] - a[1]) * t;
+        const rot = -Math.atan2(q[1] - a[1], q[0] - a[0]);
+        nandi(mk.both, x, WALL, z, rot + (sg > 0 ? Math.PI / 2 : -Math.PI / 2), 0.95);
       }
     }
     // Gopuram straddling the east (South Bridge Rd) wall

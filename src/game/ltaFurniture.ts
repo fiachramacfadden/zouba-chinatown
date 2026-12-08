@@ -1109,7 +1109,9 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
           skip(L, 'no street name');
           continue;
         }
-        face = streetNameFace(plateName(n), code === 6004 ? STREET_CN[n] ?? null : null, code !== 6001);
+        // Chinatown pole signs all carry the Chinese plate under the English one (Commons, Smith St 2018-10-05)
+        const inCt = x > -150 && x < 300 && z > -200 && z < 330;
+        face = streetNameFace(plateName(n), code === 6004 || inCt ? STREET_CN[n] ?? null : null, code !== 6001);
       } else face = faceForSign(type);
       if (!face) {
         skip(L, 'unknown type');

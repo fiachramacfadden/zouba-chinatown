@@ -58,6 +58,11 @@ function inChinatownCore(x: number, z: number) {
   return x > -135 && x < 25 && z > -5 && z < 215;
 }
 
+/** Five-foot-way floor kind (shopfrontArt floorCanvas): terracotta quarry tiles dominate, encaustic next, the
+ * red-and-cream checker is rare (accuracy AUDIT, five-foot-way tiles). */
+function ffwFloorKind(r: number): number {
+  return r < 0.48 ? 1 : r < 0.7 ? 0 : r < 0.9 ? 2 : 3;
+}
 function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -826,7 +831,7 @@ export async function buildShophouseLayer(
     const D = ffwOk ? FFW : 0;
 
     // building-wide choices
-    const floorKind = Math.floor(hash(bseed * 3.3) * 4);
+    const floorKind = ffwFloorKind(hash(bseed * 3.3));
     const bci = pickColour(cx, cz, bseed);
     place(cx, cz, -1, bci);
     const surveyedWall = buildingWallLook(ring, cx, cz) ?? nearestWallLook(cx, cz); // side/end walls follow the surveyed fronts on this outline
@@ -1012,7 +1017,7 @@ export async function buildShophouseLayer(
         // --- walkway floor & ceiling (polygon between column line and shopfront line)
         if (D > 0) {
           const poly: [number, number][] = [P(s0), P(s1), P(clampIn(s1), D), P(clampIn(s0), D)];
-          const fk = nUnits > 1 ? Math.floor(hash(useed * 2.9) * 4) : floorKind;
+          const fk = nUnits > 1 ? ffwFloorKind(hash(useed * 2.9)) : floorKind;
           floorB[fk].flat(poly, FLOOR_Y, true, flUV);
           plasterB.setColor(mixc(CREAM, new THREE.Color('#d8d2c4'), 0.5));
           plasterB.flat(poly, CEIL, false);
