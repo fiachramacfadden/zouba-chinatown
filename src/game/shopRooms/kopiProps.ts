@@ -208,6 +208,12 @@ export function condiments(b: RoomBuilder, m: M4) {
   b.add(KM.whitePlastic, lathe([[0.0005, 0], [0.02, 0], [0.022, 0.005], [0.02, 0.06], [0.016, 0.072], [0.0005, 0.076]], 10, [1]), mul(m, b, 0.06, 0, 0.01), D);
 }
 
+/** A newspaper lying on a table, folded in half. */
+export function newspaper(b: RoomBuilder, dc: RoomDecals, m: M4) {
+  b.add({ color: '#dedbd0', roughness: 0.9 }, new THREE.BoxGeometry(0.3, 0.006, 0.21), mul(m, b, 0, 0.003, 0), D);
+  b.add(KM.atlas, regionPlane(0.3, 0.21, dc.news).rotateX(-Math.PI / 2), mul(m, b, 0, 0.0065, 0), { detail: true, boxMap: 0 });
+}
+
 export function tissuePack(b: RoomBuilder, m: M4, color = '#e9eef5') {
   b.add({ color, roughness: 0.5 }, tissuePackGeo(), m, D);
 }

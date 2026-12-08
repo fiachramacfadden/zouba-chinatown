@@ -237,6 +237,8 @@ export interface RoomDecals {
   /** fan guard (alpha cut-out radial wires) */
   fanGuard: AtlasRegion;
   vent: AtlasRegion;
+  /** a folded Chinese-language newspaper, front page up (invented masthead) */
+  news: AtlasRegion;
 }
 
 let decals: RoomDecals | null = null;
@@ -678,7 +680,29 @@ export function roomDecals(): RoomDecals {
       g.fillRect(w * 0.06, h * (0.105 + i * 0.075), w * 0.88, h * 0.012);
     }
   });
+  const news = P(300, 210, (g, w, h) => {
+    const R = rng(77);
+    g.fillStyle = '#e9e6dc';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b3141d';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.font = `900 ${Math.round(h * 0.17)}px ${CN_FONT}`;
+    g.fillText('南洋晨报', w * 0.04, h * 0.12);
+    g.fillStyle = '#222';
+    g.fillRect(w * 0.04, h * 0.23, w * 0.92, 2);
+    g.font = `900 ${Math.round(h * 0.1)}px ${CN_FONT}`;
+    g.fillText('今天下午有雷阵雨', w * 0.04, h * 0.33, w * 0.6);
+    g.fillStyle = '#9aa3a8';
+    g.fillRect(w * 0.66, h * 0.27, w * 0.3, h * 0.3);
+    g.fillStyle = 'rgba(40,40,40,0.55)';
+    for (let c = 0; c < 5; c++) for (let r = 0; r < 26; r++) {
+      const y = h * 0.42 + r * (h * 0.021);
+      if (c >= 3 && y < h * 0.6) continue;
+      g.fillRect(w * (0.04 + c * 0.19), y, w * 0.17 * (0.7 + R() * 0.3), 1.2);
+    }
+  });
   atlas.texture.needsUpdate = true;
-  decals = { atlas, blob, menu, dishes, clock, calendar, licence, grade, qr, juice, noSmoking, specials, fridge, tv, redPaper, toast, tins, fanGuard, vent };
+  decals = { atlas, blob, menu, dishes, clock, calendar, licence, grade, qr, juice, noSmoking, specials, fridge, tv, redPaper, toast, tins, fanGuard, vent, news };
   return decals;
 }

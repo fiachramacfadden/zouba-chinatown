@@ -10,7 +10,7 @@ import { floorMaterial, floorSurface, FLOOR_MEAN, FLOOR_REPEAT, roomDecals, type
 import type { PersonSlot, RoomContent, RoomKind } from './types';
 import {
   KM, CHAIR_SEAT, TABLE_TOP, altarShelf, condiments, crateStack, cupStack, drinksFridge, eggSaucer, eggTray, fanHub, gasCylinder, glassRiser,
-  handBasin, juiceDispenser, kopiChair, kopiCup, kopiPot, kopiSock, labelTin, marbleTable, menuLightbox, mugRack, openTin, shadowBlob, slicePlate, sockBunch, steelCounter,
+  handBasin, juiceDispenser, kopiChair, kopiCup, kopiPot, kopiSock, labelTin, marbleTable, menuLightbox, mugRack, newspaper, openTin, shadowBlob, slicePlate, sockBunch, steelCounter,
   stoolStack, tissuePack, toastGrill, toastPlate, tubeLight, wallClock, wallFan, wallPrint, wallTv, waterRow, waterUrn,
 } from './kopiProps';
 
@@ -233,8 +233,9 @@ function build(b: RoomBuilder, o: Parameters<RoomKind['build']>[1], d: Parameter
       const px = tx - Math.sin(a) * 0.24, pz = tz - Math.cos(a) * 0.24;
       kopiCup(b, b.at(px + Math.cos(a) * 0.09, TABLE_TOP, pz - Math.sin(a) * 0.09, rnd() * 6), rnd() < 0.3, true);
       const r = rnd();
-      if (r < 0.4) toastPlate(b, dc, b.at(px - Math.cos(a) * 0.1, TABLE_TOP, pz + Math.sin(a) * 0.1, a + 0.3));
-      else if (r < 0.65) eggSaucer(b, b.at(px - Math.cos(a) * 0.1, TABLE_TOP, pz + Math.sin(a) * 0.1));
+      if (r < 0.3) toastPlate(b, dc, b.at(px - Math.cos(a) * 0.1, TABLE_TOP, pz + Math.sin(a) * 0.1, a + 0.3));
+      else if (r > 0.72) newspaper(b, dc, b.at(px - Math.cos(a) * 0.14, TABLE_TOP, pz + Math.sin(a) * 0.14, a + Math.PI + (rnd() - 0.5) * 0.5)); // the morning paper
+      else if (r < 0.55) eggSaucer(b, b.at(px - Math.cos(a) * 0.1, TABLE_TOP, pz + Math.sin(a) * 0.1));
     }
     condiments(b, b.at(tx + 0.02, TABLE_TOP, tz + 0.02, rnd() * 6));
     if (rnd() < 0.7) tissuePack(b, b.at(tx - 0.1, TABLE_TOP, tz + 0.12, rnd() * 3), ['#e9eef5', '#f4d9dc', '#dff0dc'][Math.floor(rnd() * 3)]);

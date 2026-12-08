@@ -42,6 +42,12 @@ const LIGHT_GAIN = 3.6;
 const KINDS: RoomKind[] = [kopitiamRoom, shelfShopRoom, diningRoom, counterShopRoom];
 const kindOf = new Map<string, RoomKind>();
 for (const k of KINDS) for (const f of k.fronts) kindOf.set(f, k);
+// ?roomas=restaurant:kopitiam builds one front kind with another kind's generator (tests: a generator that the
+// city's current shop mix gives no deep plot can be looked at on real deep plots)
+if (typeof location !== 'undefined') {
+  const m = /[?&]roomas=([a-z]+):([a-z]+)/.exec(location.search);
+  if (m && kindOf.has(m[2])) kindOf.set(m[1], kindOf.get(m[2])!);
+}
 supportShopFronts([...kindOf.keys()]);
 
 type State = 'far' | 'flat' | 'main' | 'full';
