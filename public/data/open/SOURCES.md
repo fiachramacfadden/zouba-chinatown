@@ -248,4 +248,6 @@ Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `publ
 | Nanyang Old Coffee, 268 South Bridge Rd, is a kopi-and-toast coffee shop with a small coffee museum upstairs | chinatown.sg listing; reviews | read 2026-12-08 | facts only |
 | Not added: Foong Kee Coffee Shop, 6 Keong Saik Rd (still on OSM) | closed 15 June 2021, unit sold (ladyironchef 2021-05; Commonwealth Crescent reopening reported 2023-02) | read 2026-12-08 | n/a |
 
+The wedge's shell (`src/game/keongSaikWedge.ts`, 2026-12-09) is modelled from the two dated Commons photo sets above (look-only): rounded nose fitted to the OSM footprint's short end, ledges, windows, vents, columns, the stepped 1939 parapet with its mast and the 東亞 lettering. Textures are painted procedurally; the plaster detail is the existing CC0 set used by `facadeKit.plasterize`.
+
 How "coffee shop" was judged: the NEA list does not say which licences are coffee shops, so an address with several licences held by individuals (stall holders) under one roof was taken as a multi-stall coffee shop, and then checked against a dated review or listing before the record changed. HDB void-deck coffee shops on the NEA list (Blk 5 Banda St #01-52, Blk 34 Upper Cross St) are not shop records: those blocks are drawn by the skyline layer, which has no ground-floor shop units yet.

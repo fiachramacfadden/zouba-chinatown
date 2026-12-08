@@ -13,6 +13,7 @@ import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildPlainBuildings } from './plainBuildings';
 import { applySkylineFixes, loadSkylineBlocks, SKY_INFO } from './skylineFixes';
 import { buildChinatownComplexFront } from './chinatownComplex';
+import { buildKeongSaikWedge, isKeongSaikWedge } from './keongSaikWedge';
 import { setFoodLicencePoints } from './shopfrontArt';
 import { buildSkyline, type SkylineInput, type SkyKind } from './skyline';
 import { correctBuildingLines } from './buildingLines';
@@ -1301,6 +1302,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.abs(m.lx) < 23 && Math.abs(m.lz) < 43) return true;
           if (buddhaRing && pointInPoly(buddhaRing, cx, cz)) return true;
           if (isLandmarkSite(cx, cz)) return true;
+          if (isKeongSaikWedge(cx, cz)) return true; // its own module (keongSaikWedge.ts)
           return heroCentres.some(([hx, hz]) => Math.hypot(cx - hx, cz - hz) < 25);
         },
         data.roads,
@@ -1339,6 +1341,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
           if (Math.hypot(b.c[0] + 31.7, b.c[1] + 2.2) < 3) return false;
           if (isOpenSite(b.c)) return false;
           if (isLandmarkSite(b.c[0], b.c[1])) return false;
+          if (isKeongSaikWedge(b.c[0], b.c[1])) return false;
           if (buddhaRing && pointInPoly(buddhaRing, b.c[0], b.c[1])) return false;
           if (keepRings.some((r) => pointInPoly(r, b.c[0], b.c[1]))) return false;
           if (b.n && /mariamman temple|jamae|chulia/i.test(b.n)) return false;
@@ -1354,6 +1357,14 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         // Chinatown Complex: its front on Kreta Ayer Square (patchwork squares, wavy canopy, name board)
         const ctc = list.find((b) => b.n === 'Chinatown Complex');
         if (ctc) buildChinatownComplexFront(scene, ctc.p, 16.5, (r) => registerBuildingPoly(r, 'chinatownComplex'));
+        // the Tong Ah Building (36 Keong Saik Rd): collides on its room behind the arcade and its columns
+        const ksw = data.buildings.find((b) => b.p.length >= 3 && isKeongSaikWedge(b.c[0], b.c[1]));
+        if (ksw) {
+          for (let i = buildingPolys.length - 1; i >= 0; i--) if (buildingPolys[i].p === ksw.p) buildingPolys.splice(i, 1);
+          polyGridDirty = true;
+          buildKeongSaikWedge(scene, ksw.p, (r) => registerBuildingPoly(r, 'keongSaikWedge'));
+          replaced.push(ksw.p);
+        }
       }
       // Maxwell MRT exits, vent building, lawn, linkway (landmarks.ts): clip the tiles under them
       await buildStep(0.35, 'Building the landmarks');
