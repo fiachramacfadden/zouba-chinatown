@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, templeMaterials, type AddOpts } from './templeKit';
+import { Kit, templeMaterials, registerNightGlow, type AddOpts } from './templeKit';
 import { TierLOD, weatheredPlaster } from './landmarkSculpt';
 import { releaseAfterUpload } from './gpuMemory';
 
@@ -39,7 +39,10 @@ export function buildJamaeGateway(): THREE.Group {
   grp.name = 'masjidJamaeGateway';
   const tm = templeMaterials();
   const glaze = (tm.painted as THREE.MeshStandardMaterial).clone(); glaze.roughness = 0.25;
-  const M = { ...tm, glaze, plaster: weatheredPlaster(tm.render as THREE.MeshStandardMaterial, 0.8) };
+  const plaster = weatheredPlaster(tm.render as THREE.MeshStandardMaterial, 1.25);
+  // no dated night photograph exists: lit plausibly, as by the street lamps and its own bracket lamps (a faint warm wash)
+  plaster.emissive = new THREE.Color('#c9b98a'); registerNightGlow(plaster, 0, 0.1);
+  const M = { ...tm, glaze, plaster };
   const both = new Kit(), hi = new Kit(), lo = new Kit();
   const { w: GW, d: GD, h: GH } = JAMAE_GATE;
   const grime = (y0: number, h: number): AddOpts['ao'] => (p) => 0.8 + 0.2 * Math.min(1, Math.max(0, (p.y - y0) / h));
@@ -102,7 +105,7 @@ export function buildJamaeGateway(): THREE.Group {
     for (const sz of [1, -1]) {
       const pz = sz * (zp - 0.42);
       both.add('plaster', oct(r0, r0 * 1.025, CAP).translate(px, CAP / 2, pz), { tint: OLIVE, ao: grime(0, 3) });
-      for (const by of BANDS) for (const [dr, hh, dy] of [[0.02, 0.03, 0], [0.045, 0.05, 0.03], [0.02, 0.03, 0.08]] as [number, number, number][])
+      for (const by of BANDS) for (const [dr, hh, dy] of [[0.03, 0.04, -0.02], [0.075, 0.075, 0.02], [0.03, 0.04, 0.095]] as [number, number, number][])
         both.add('plaster', oct(r0 * 1.012 + dr, r0 * 1.012 + dr, hh).translate(px, by + dy + hh / 2, pz), { tint: WHITE });
       // capital: a cove swelling to a heavy roll under a thin white slab
       const prof: [number, number][] = [[0, 0], [0.02, 0.14], [0.08, 0.4], [0.16, 0.56], [0.2, 0.68], [0.2, 0.82], [0.14, 0.92], [0.05, 0.97]];
@@ -144,20 +147,20 @@ export function buildJamaeGateway(): THREE.Group {
       for (const yaw of YAW) {
         const holes = blank ? [] : lantern
           ? (() => { const a: { x: number; y: number; w: number; h: number; kind: 'diamond' }[] = []; const n = 5, m = 3, cw2 = (s * 0.62) / n, chh = (h * 0.62) / m; for (let i = 0; i < n * 2 - 1; i++) for (let j = 0; j < m * 2 - 1; j++) { if ((i + j) % 2) continue; a.push({ x: (i - (n - 1)) * cw2 / 2, y: h * 0.47 + (j - (m - 1)) * chh / 2, w: cw2 * 0.78, h: chh * 0.78, kind: 'diamond' }); } return a; })()
-          : [-1, 1].map((q) => ({ x: q * s * 0.155, y: h * 0.42, w: 0.12, h: 0.17, kind: 'round' as const }));
+          : [-1, 1].map((q) => ({ x: q * s * 0.155, y: h * 0.4, w: 0.15, h: 0.21, kind: 'round' as const }));
         const g = pierced(s, h - 0.14, t, holes).translate(0, 0, s / 2).rotateY(yaw).translate(mx, y, mz);
         both.add('plaster', g, { tint: OLIVE, ao: (p) => 0.86 + 0.14 * Math.min(1, (p.y - y) / h) });
         if (!blank && !lantern) for (const q of [-1, 1]) {
           // the square sunk panel round each niche, drawn by its raised border
-          const fx = q * s * 0.155, fw = 0.24, fh = 0.3, fy = y + h * 0.42 - 0.055;
+          const fx = q * s * 0.155, fw = 0.27, fh = 0.35, fy = y + h * 0.4 - 0.06;
           for (const [bx, by, bw, bh] of [[fx, fy, fw, 0.022], [fx, fy + fh, fw, 0.022], [fx - fw / 2, fy, 0.022, fh + 0.022], [fx + fw / 2, fy, 0.022, fh + 0.022]] as [number, number, number, number][])
-            hi.add('plaster', new THREE.BoxGeometry(bw, bh, 0.02).translate(bx, by + bh / 2, s / 2 + 0.008).rotateY(yaw).translate(mx, 0, mz), { tint: OLIVE });
+            hi.add('plaster', new THREE.BoxGeometry(bw + 0.012, bh + 0.012, 0.028).translate(bx, by + bh / 2, s / 2 + 0.012).rotateY(yaw).translate(mx, 0, mz), { tint: '#c3c79e' });
         }
       }
-      both.box('void', s - 2 * t + 0.02, h - 0.14, s - 2 * t + 0.02, mx, y, mz, { tint: lantern ? '#3a3c30' : '#34372a' });
+      both.box('void', s - 2 * t + 0.02, h - 0.14, s - 2 * t + 0.02, mx, y, mz, { tint: lantern ? '#3a3c30' : '#262a1c' });
       lo.box('plaster', s, h, s, mx, y, mz, { tint: OLIVE });
       // white cornice: three fillets flaring outward
-      for (const [e, hh, dy] of [[0.025, 0.035, 0.015], [0.06, 0.04, 0.05], [0.1, 0.05, 0.09]] as [number, number, number][]) both.box('plaster', s + 2 * e, hh, s + 2 * e, mx, y + h - 0.14 + dy, mz, { tint: WHITE });
+      for (const [e, hh, dy] of [[0.035, 0.04, 0.0], [0.085, 0.045, 0.04], [0.14, 0.055, 0.085]] as [number, number, number][]) both.box('plaster', s + 2 * e, hh, s + 2 * e, mx, y + h - 0.14 + dy, mz, { tint: WHITE });
     }
     const yd = FLOORS[FLOORS.length - 1], R = 0.45;
     const dome = new THREE.LatheGeometry([[R * 0.98, 0], [R * 1.04, R * 0.2], [R * 1.0, R * 0.48], [R * 0.84, R * 0.78], [R * 0.56, R * 1.02], [R * 0.24, R * 1.16], [0.05, R * 1.22]].map(([r, hh]) => new THREE.Vector2(r, hh)), 32);

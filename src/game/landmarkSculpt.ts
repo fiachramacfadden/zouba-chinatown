@@ -61,9 +61,9 @@ export function sculptMaterial(name: string): THREE.MeshStandardMaterial {
   const normalMap = L.load(`/textures/landmarks/${name}_normal${lo}.jpg`);
   normalMap.anisotropy = 4;
   releaseAfterUpload(map); releaseAfterUpload(normalMap);
-  m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, 1), roughness: 0.5, metalness: 0, envMapIntensity: 0.9, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0 });
+  m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, 1), roughness: 0.5, metalness: 0, envMapIntensity: 1.3, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0 });
   m.name = 'sculpt_' + name;
-  registerNightGlow(m, 0, 1.0); // floodlit bright white from the cornice floods (night view 2023-08-21)
+  registerNightGlow(m, 0.16, 1.0); // floodlit bright white from the cornice floods (night view 2023-08-21)
   matCache.set(name, m);
   return m;
 }

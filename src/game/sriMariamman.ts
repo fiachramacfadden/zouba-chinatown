@@ -35,7 +35,7 @@ function materials() {
   normalMap.wrapS = THREE.RepeatWrapping; normalMap.anisotropy = 4;
   releaseAfterUpload(map); releaseAfterUpload(normalMap);
   const trim = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.5, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0 });
-  registerNightGlow(trim, 0, 0.85);
+  registerNightGlow(trim, 0.14, 0.85); // the day value stands in for sky light bounced between the ledges
   // gloss enamel over stucco (tower mouldings), satin masonry paint (gateway), varnished teak (doors), polished brass
   const enamel = (tm.painted as THREE.MeshStandardMaterial).clone(); enamel.roughness = 0.5; enamel.emissive = new THREE.Color('#ffffff'); enamel.emissiveIntensity = 0;
   const masonry = weatheredPlaster(tm.painted as THREE.MeshStandardMaterial, 0.28); masonry.roughness = 0.78; masonry.emissive = new THREE.Color('#8fa6c4'); registerNightGlow(masonry, 0, 0.16); // cool spill of the porch and cornice lights at night // painted render: fine joints, rain streaks
@@ -236,7 +236,7 @@ function buildGopuram(lib: SculptLib | null, tris: Record<string, number>): THRE
     hi.box('teak', 0.46, 1.25, 0.03, -DOOR_W / 2 - 0.52, 1.0, D / 2 + 0.15, { tint: '#5a3a22' });
     { const hp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.15), new THREE.MeshStandardMaterial({ map: heritageTexture(), roughness: 0.55 })); hp.position.set(-DOOR_W / 2 - 0.52, 1.05 + 0.575, D / 2 + 0.168); grp.add(hp); }
     // the passage seen through the open leaf: lamp-lit hall with its columns, garlands and the shrine beyond
-    { const hall = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W, DOOR_H - 0.16), new THREE.MeshBasicMaterial({ map: hallTexture(), toneMapped: true })); hall.position.set(0, 0.16 + (DOOR_H - 0.16) / 2, -D / 2 + 1.05); grp.add(hall); }
+    { const hall = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W, DOOR_H - 0.16), new THREE.MeshBasicMaterial({ map: hallTexture(), color: '#6e6a66', toneMapped: true })); hall.position.set(0, 0.16 + (DOOR_H - 0.16) / 2, -D / 2 + 1.05); grp.add(hall); }
   }
   // back portal: closed plain timber
   fbox(both, 'teak', FACES[2], 0, 0.16, D / 2 - 0.9, DOOR_W, DOOR_H - 0.16, 0.1, { tint: TIMBER });
