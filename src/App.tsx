@@ -2757,7 +2757,7 @@ export default function App() {
         zouKnown={Boolean(progression.hasBadge('zou') && !lessons.act)}
         missionIds={() => missions.available((id) => progression.hasBadge(id)).map((m) => m.id)}
       />
-      <OrderLayer cash={() => cashRef.current} />
+      <OrderLayer engine={engineRef.current} />
 
       {/* =================================================================
           BOTTOM-RIGHT: SKEUOMORPHIC SPEEDOMETER OR SUBTLE GTA STREET NAME

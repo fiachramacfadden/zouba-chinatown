@@ -27,8 +27,6 @@ export const T = {
 
 /** Shared CSS for the zb-* components (injected once by LearnUiRoot). */
 export const UI_CSS = `
-.zb-ui { font-family: ${T.ui}; color: ${T.w}; }
-.zb-hz { font-family: ${T.hz}; }
 .zb-shadow { text-shadow: ${T.textShadow}; }
 .zb-in { animation: zb-in ${T.inMs}ms ${T.ease} both; }
 @keyframes zb-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
@@ -43,7 +41,5 @@ export const UI_CSS = `
 .zb-card.zb-ptr-up::after { bottom: auto; top: -7px; }
 .zb-glyph { width: 20px; height: 20px; border-radius: 50%; border: 2px solid ${T.acc}; display: grid; place-items: center; background: rgba(0,0,0,0.45); box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
 .zb-glyph > i { width: 6px; height: 6px; border-radius: 50%; background: ${T.acc}; display: block; }
-.zb-u { border-bottom: 2px solid ${T.acc}; padding-bottom: 1px; }
-.zb-u-thin { border-bottom: 1px solid rgba(242,179,61,0.7); padding-bottom: 1px; }
 @media (prefers-reduced-motion: reduce) { .zb-in { animation-name: zb-fade } }
 `;

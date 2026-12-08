@@ -1,32 +1,36 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Volume2 } from 'lucide-react';
-import { GTA_DISPLAY, GTA_FONT, GtaKey, KEY_BLUE, KEY_GREEN, KEY_RED, KEY_YELLOW } from '../GtaTopLeftMenu';
-import { ToneHanzi, TonePinyin } from '../learn/ToneText';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, Mic, MicOff, X } from 'lucide-react';
+import type { GameEngine } from '../../game/GameEngine';
 import { listen } from '../../services/geminiClient';
 import { orders, type OrderView } from '../../food/order';
 import { numMw } from '../../food/asks';
-import { dishMw, isDrink } from '../../food/dishes';
+import { dishMw } from '../../food/dishes';
+import type { FoodStall } from '../../food/stalls';
 import { LEX } from '../../learn/lexicon';
-import { CHARS } from '../../learn/chars';
-import type { Line } from '../../missions/types';
 import { startRecording, type Recording } from '../../learn/recorder';
 import { gradeSpeech } from '../../learn/speak';
 import { canSpeakTest } from '../../learn/gate';
 import { isTaught } from '../../learn/taught';
 import { phrasebook } from '../../learn/phrasebook';
 import { gameEvents } from '../../game/gameEvents';
+import type { Anchor } from '../../ui/anchor';
+import { Anchored, Dock, IconButton, Item, Pill, Row, Sheet, Speech, Toast } from '../../ui/kit';
 
 /*
- * Ordering at a hawker stall or kopitiam (src/food/order.ts). One opaque card, top centre, in the
- * same style as the mission card: the menu (tone-coloured dish names, measure words, prices), teach
- * cards, the asks (1-4 / click, or hold T to say it), paying, and the food. Other prompts hide
- * while it is open (App).
+ * Ordering at a hawker stall or kopitiam (src/food/order.ts). The world stays in view:
+ *   - what the hawker says is a speech bubble above the hawker;
+ *   - what you can answer is a row of pills at the bottom centre (1-3, click, or hold the mic / T);
+ *   - the phrase you are being taught to say is a bubble above your own head;
+ *   - the menu is a short list; the result is one line that fades.
+ * Other prompts hide while an order is open (App).
  */
 
 const say = (hz: string, py?: string) => {
   listen(hz, py).catch(() => undefined);
 };
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+/** A gloss without its aside: "Boss, what will it be? (hawkers call…)" -> "Boss, what will it be?" */
+const brief = (en: string) => en.replace(/\s*\(.*?\)\s*$/, '').split(';')[0];
 
 function useOrders() {
   return useSyncExternalStore(
@@ -35,304 +39,197 @@ function useOrders() {
   );
 }
 
-const Kicker: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
-  <div className="text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color }}>{children}</div>
-);
-
-const ListenBtn: React.FC<{ hz: string; py?: string; label?: string }> = ({ hz, py, label }) => (
-  <button onClick={() => say(hz, py)} className="inline-flex items-center gap-1.5 px-2 py-1 text-[11.5px] text-white/85 cursor-pointer hover:bg-white hover:text-black" style={{ border: '1px solid rgba(255,255,255,0.35)', borderRadius: 2 }} title="Listen (L)">
-    <Volume2 className="w-3.5 h-3.5" /> {label ?? 'Listen'}
-  </button>
-);
-
-const LineBlock: React.FC<{ line: Line; big?: boolean }> = ({ line, big }) => (
-  <div className="mt-1.5">
-    <div className="text-[11px] font-semibold tracking-wide" style={{ color: KEY_BLUE }}>{line.who}</div>
-    <div className="flex items-start gap-3 mt-0.5">
-      <div className="min-w-0">
-        <ToneHanzi hz={line.hz} py={line.py} className="font-semibold leading-tight" style={{ fontSize: big ? 26 : 21 }} />
-        <div className="mt-0.5"><TonePinyin py={line.py} className="text-[13px]" /></div>
-        {line.showEn !== false && <div className="text-[12.5px] text-white/70 mt-0.5">{line.en}</div>}
-      </div>
-      <div className="ml-auto shrink-0 pt-1"><ListenBtn hz={line.hz} py={line.py} /></div>
-    </div>
-  </div>
-);
-
-const Shell: React.FC<{ children: React.ReactNode; view: string; data?: Record<string, string> }> = ({ children, view, data }) => (
-  <div className="fixed inset-x-0 top-0 z-40 flex justify-center pointer-events-none" style={{ paddingTop: 14 }}>
-    <div
-      id="order-card"
-      data-view={view}
-      {...Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v]))}
-      className="ms-card pointer-events-auto w-[min(620px,94vw)] px-5 py-4 select-none text-white"
-      style={{ background: 'rgba(8,8,8,0.97)', boxShadow: '0 8px 28px rgba(0,0,0,0.55)', borderRadius: 2, fontFamily: GTA_FONT, maxHeight: 'calc(100vh - 28px)', overflowY: 'auto' }}
-      role="dialog"
-      aria-label="Order food"
-    >
-      {children}
-    </div>
-  </div>
-);
-
-const Footer: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="mt-3 pt-2.5 flex items-center justify-between gap-3 text-[11.5px] text-white/60" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>{children}</div>;
-
-const StallHead: React.FC<{ v: OrderView }> = ({ v }) => {
-  const s = v.stall;
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <Kicker color={KEY_YELLOW}>{s.cuisine === 'kopitiam' ? 'Kopitiam' : 'Hawker stall'}{s.unit ? ` · ${s.unit}` : ''}</Kicker>
-      <span className="text-[12px] text-white/70 truncate">
-        {s.cn && <span className="font-cn text-white/90 mr-1.5">{s.cn}</span>}
-        {s.en}
-      </span>
-    </div>
-  );
-};
+/** The person behind this counter (the nearest one on the far side of it), or the spot where one would stand. */
+function hawkerAnchor(engine: GameEngine | null, s: FoodStall): Anchor | null {
+  if (!engine) return null;
+  const tx = s.x - s.nx * 1.5;
+  const tz = s.z - s.nz * 1.5;
+  let best: { obj: { position: { x: number; y: number; z: number }; visible: boolean } } | null = null;
+  let bd = 3.4;
+  for (const p of engine.learnWorld().people) {
+    const o = p.obj;
+    if (!o.visible) continue;
+    // behind the counter, not in the queue in front of it
+    if ((o.position.x - s.x) * -s.nx + (o.position.z - s.z) * -s.nz < 0.5) continue;
+    const d = Math.hypot(o.position.x - tx, o.position.z - tz);
+    if (d < bd) {
+      bd = d;
+      best = p;
+    }
+  }
+  if (!best) return null;
+  const who = best;
+  return { get: () => (who.obj.visible ? { x: who.obj.position.x, y: who.obj.position.y + 1.98, z: who.obj.position.z } : null) };
+}
 
 /** keys for menu rows: 1-9, 0, -, = */
 const MENU_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 const MENU_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
 
-const MenuCard: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) => {
-  const s = v.stall;
-  const two = s.menu.length > 5;
+const Leave: React.FC<{ i?: number }> = ({ i }) => (
+  <IconButton label="Leave (Esc)" quiet small i={i} onClick={() => orders.quit()} style={{ alignSelf: 'center' }}>
+    <X size={18} strokeWidth={1.75} />
+  </IconButton>
+);
+
+type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean; note?: string };
+type SayApi = { begin: () => void; end: () => void };
+
+/** Hold to say it. One small icon; its state is the feedback. */
+const MicButton: React.FC<{ rec: Rec; api: SayApi; i?: number }> = ({ rec, api, i }) => {
+  const state = rec.phase === 'rec' ? 'on' : rec.phase === 'grading' ? 'busy' : rec.phase === 'nomic' ? 'off' : rec.phase === 'done' && rec.passed ? 'yes' : undefined;
   return (
-    <Shell view="menu" data={{ stall: s.id }}>
-      <StallHead v={v} />
-      <LineBlock line={v.greet} />
-      <div className="mt-2.5 flex items-baseline justify-between">
-        <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-white/50">菜单 Menu · pick a dish</span>
-        <span className="text-[11px] text-white/45">{v.stall.owner.call} <span className="text-white/35">{v.stall.owner.py}</span> · {v.stall.owner.en}</span>
-      </div>
-      {v.usual && (
-        <button
-          data-usual
-          onClick={() => orders.choose(-1)}
-          className="mt-2 w-full flex items-center gap-3 px-3 py-2 text-left cursor-pointer hover:bg-white/10"
-          style={{ background: 'rgba(255,210,63,0.12)', border: `1px solid ${KEY_YELLOW}55` }}
-        >
-          <GtaKey small>U</GtaKey>
-          <span className="font-cn font-semibold text-[18px]" style={{ color: KEY_YELLOW }}>老样子</span>
-          <span className="text-[12px] text-white/70">the usual:</span>
-          <ToneHanzi hz={numMw(1, dishMw(LEX[v.usual.item.dish])).hz + LEX[v.usual.item.dish].hz} py={`${numMw(1, dishMw(LEX[v.usual.item.dish])).py} ${LEX[v.usual.item.dish].py}`} className="text-[17px] font-semibold" />
-          <span className="ml-auto text-[13px] font-bold" style={{ color: KEY_GREEN }}>{money(v.usual.item.cents)}</span>
-        </button>
-      )}
-      <div className={`mt-2 grid gap-1.5 ${two ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {s.menu.map((it, i) => {
-          const d = LEX[it.dish];
-          const mw = dishMw(d);
-          const nm = numMw(1, mw);
-          const had = orders.timesAt(s.id, it.dish);
-          const latin = /[A-Za-z]/.test(it.label) && it.label !== d.hz;
-          return (
-            <button
-              key={it.dish}
-              data-dish={it.dish}
-              onClick={() => orders.choose(i)}
-              className="relative flex items-center gap-2.5 px-2.5 py-2 text-left cursor-pointer hover:bg-white/10 transition-colors min-w-0"
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-            >
-              {i < MENU_KEYS.length && (
-                <span className="inline-flex items-center justify-center w-5 h-5 shrink-0 text-[11px] font-bold text-zinc-900 rounded-[4px]" style={{ background: 'linear-gradient(180deg, #fafafa 0%, #d4d4d8 100%)', boxShadow: '0 2px 0 #71717a' }}>{MENU_KEYS[i]}</span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-1.5 min-w-0">
-                  <ToneHanzi hz={d.hz} py={d.py} className="font-semibold leading-tight shrink-0" style={{ fontSize: d.hz.length <= 4 ? 19 : 16 }} />
-                  {i === 0 && <span className="text-[9.5px] font-bold px-1 rounded-sm shrink-0" style={{ background: '#e02a1a' }} title="Signature dish">招牌</span>}
-                  {had > 0 && <span className="text-[10px] text-white/50 shrink-0">had ×{had}</span>}
-                </span>
-                <TonePinyin py={d.py} className="block text-[11px] leading-tight truncate" />
-                <span className="block text-[11px] text-white/60 leading-tight truncate">{latin ? `${it.label} · ` : ''}{d.en}</span>
-              </span>
-              <span className="shrink-0 text-right">
-                <span className="block text-[13.5px] font-bold" style={{ color: KEY_GREEN }}>{money(it.cents)}</span>
-                <span className="block text-[10.5px] text-white/55"><span className="font-cn">{nm.hz}</span></span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <Footer>
-        <span>Press {s.menu.length > 1 ? `1–${MENU_KEYS[Math.min(s.menu.length, MENU_KEYS.length) - 1]}` : '1'} or click{v.usual ? <> · <GtaKey small>U</GtaKey> the usual</> : null}</span>
-        <button className="cursor-pointer hover:text-white" onClick={() => orders.quit()}><GtaKey small>Esc</GtaKey> Not now</button>
-      </Footer>
-    </Shell>
+    <IconButton
+      label={rec.phase === 'nomic' ? 'No microphone' : 'Hold to say it (T)'}
+      data-mic={rec.phase}
+      state={state}
+      i={i}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        api.begin();
+      }}
+      onPointerUp={() => api.end()}
+      onPointerCancel={() => api.end()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {rec.phase === 'nomic' ? <MicOff size={20} strokeWidth={1.75} /> : rec.phase === 'done' && rec.passed ? <Check size={20} strokeWidth={2} /> : <Mic size={20} strokeWidth={1.75} />}
+    </IconButton>
   );
 };
 
-type Rec = { phase: 'idle' | 'rec' | 'grading' | 'done' | 'nomic'; tip?: string; passed?: boolean; note?: string };
-const RecLine: React.FC<{ rec: Rec }> = ({ rec }) =>
-  rec.phase === 'idle' ? null : (
-    <div className="mt-2 text-[12.5px]" style={{ color: rec.phase === 'done' && rec.passed ? KEY_GREEN : 'rgba(255,255,255,0.8)' }}>
-      {rec.phase === 'rec' ? '● Listening… let go of T when you are done' : rec.phase === 'grading' ? 'Checking…' : rec.phase === 'nomic' ? 'No microphone here: just carry on.' : rec.passed ? `Said it! +$3${rec.note ? ` · ${rec.note}` : ''}` : rec.tip || 'Not quite. Listen and try again, or just carry on.'}
-    </div>
-  );
+/** The spoken tip after a miss (from the grader), or nothing. */
+const recNote = (rec: Rec) => (rec.phase === 'done' && !rec.passed ? rec.tip || 'Not quite. Tap the bubble to hear it again.' : null);
 
-const TeachCard: React.FC<{ v: Extract<OrderView, { kind: 'teach' }>; rec: Rec }> = ({ v, rec }) => (
-  <Shell view="teach" data={{ stall: v.stall.id, step: v.step, words: v.words.map((w) => w.e.hz).join(' ') }}>
-    <div className="flex items-baseline justify-between gap-3">
-      <Kicker color={KEY_YELLOW}>New · {v.title}</Kicker>
-      <span className="text-[11px] text-white/50">Learn it first: no test this time</span>
-    </div>
-    {v.line && <LineBlock line={v.line} />}
-    <div className="mt-2 text-[12.5px] text-white/70">{v.why}</div>
-    <div className="mt-2 flex items-start gap-3">
-      <div className="min-w-0">
-        <ToneHanzi hz={v.phrase.hz} py={v.phrase.py} className="font-bold leading-tight" style={{ fontSize: 30 }} />
-        <div className="mt-0.5"><TonePinyin py={v.phrase.py} className="text-[14px]" /></div>
-        <div className="text-[13px] text-white/75">{v.phrase.en}</div>
+const Menu: React.FC<{ v: Extract<OrderView, { kind: 'menu' }> }> = ({ v }) => {
+  const s = v.stall;
+  const two = s.menu.length > 6;
+  const u = v.usual ? LEX[v.usual.item.dish] : null;
+  return (
+    <Dock>
+      <div className="zb-sheet-wrap">
+        <div className="zb-sheet-close">
+          <Leave />
+        </div>
+        <Sheet label="Menu" width={two ? 640 : 380} cols={two ? 2 : 1}>
+          {v.usual && u && <Item data-usual k="U" tone="acc" hz="老样子" sub={`${u.hz} · the usual`} fig={money(v.usual.item.cents)} onClick={() => orders.choose(-1)} style={two ? { gridColumn: '1 / -1' } : undefined} />}
+          {s.menu.map((it, i) => {
+            const d = LEX[it.dish];
+            return <Item key={it.dish} data-dish={it.dish} k={MENU_KEYS[i]} hz={d.hz} sub={brief(d.en)} fig={money(it.cents)} onClick={() => orders.choose(i)} />;
+          })}
+        </Sheet>
       </div>
-      <div className="ml-auto shrink-0 pt-1"><ListenBtn hz={v.phrase.hz} py={v.phrase.py} /></div>
-    </div>
-    <div className="mt-3 grid gap-1.5">
-      {v.words.map(({ e, note }) => {
-        const chars = [...e.hz].filter((c) => CHARS[c]);
-        return (
-          <button key={e.id} onClick={() => say(e.hz, e.py)} className="flex items-baseline gap-2.5 text-left cursor-pointer group min-w-0" title="Listen">
-            <ToneHanzi hz={e.hz} py={e.py} className="text-[19px] font-semibold shrink-0" />
-            <span className="min-w-0 leading-tight">
-              <TonePinyin py={e.py} className="text-[11.5px] mr-2" />
-              <span className="text-[12px] text-white/75 group-hover:text-white">{e.en}</span>
-              {(note || e.sg) && <span className="block text-[11px] text-white/50">{note || e.sg}</span>}
-              {chars.length > 1 && chars.length <= 6 && (
-                <span className="block text-[10.5px] text-white/40 truncate">{chars.map((c) => `${c} ${CHARS[c].m.split(';')[0]}`).join(' · ')}</span>
-              )}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-    {v.sayable && <RecLine rec={rec} />}
-    <Footer>
-      <span>Tap a word to hear it{v.sayable ? <> · hold <GtaKey small>T</GtaKey> to say it (+$3, optional)</> : null}</span>
-      <span className="flex items-center gap-3 whitespace-nowrap">
-        <button className="cursor-pointer hover:text-white" onClick={() => orders.quit()}><GtaKey small>Esc</GtaKey> Leave</button>
-        <button data-cont className="cursor-pointer text-white font-semibold" onClick={() => orders.cont()}><GtaKey small>Enter</GtaKey> Got it</button>
-      </span>
-    </Footer>
-  </Shell>
-);
+    </Dock>
+  );
+};
 
-const AskCard: React.FC<{ v: Extract<OrderView, { kind: 'ask' }>; rec: Rec }> = ({ v, rec }) => {
+/** The one to three words in this phrase that are new: the longest pieces first, in the order they are said. */
+function newWords(v: Extract<OrderView, { kind: 'teach' }>) {
+  const hz = v.phrase.hz;
+  const fresh = v.words.map((w) => w.e).filter((e) => !isTaught(e.hz));
+  const ranked = [...fresh].sort((a, b) => b.hz.length - a.hz.length || Number(b.cat === 'grammar') - Number(a.cat === 'grammar'));
+  const out: typeof fresh = [];
+  for (const e of ranked) {
+    if (out.length >= 3) break;
+    if (out.some((o) => o.hz.includes(e.hz))) continue;
+    out.push(e);
+  }
+  const at = (h: string) => (hz.indexOf(h) < 0 ? 99 : hz.indexOf(h));
+  return out.sort((a, b) => at(a.hz) - at(b.hz));
+}
+
+const Teach: React.FC<{ v: Extract<OrderView, { kind: 'teach' }>; rec: Rec; api: SayApi }> = ({ v, rec, api }) => {
+  const words = newWords(v);
+  const note = v.sayable ? recNote(rec) : null;
+  return (
+    <Dock>
+      {note && <div className="zb-note">{note}</div>}
+      {words.length > 0 && (
+        <Row>
+          {words.map((e, i) => (
+            <button key={e.id} type="button" className="zb-chip" data-word={e.hz} style={{ ['--i' as string]: i }} onClick={() => say(e.hz, e.py)} aria-label={`Hear ${e.en}`}>
+              <span className="zb-hz" lang="zh-Hans">{e.hz}</span>
+              <span className="zb-en">{brief(e.en)}</span>
+            </button>
+          ))}
+        </Row>
+      )}
+      <Row>
+        <Pill data-cont k="↵" hz="好" py="hǎo" tone="acc" i={0} onClick={() => orders.cont()} aria-label="Got it" />
+        {v.sayable && <MicButton rec={rec} api={api} i={1} />}
+        <Leave i={2} />
+      </Row>
+    </Dock>
+  );
+};
+
+const Ask: React.FC<{ v: Extract<OrderView, { kind: 'ask' }>; rec: Rec; api: SayApi }> = ({ v, rec, api }) => {
   const a = v.ask;
   const lang = a.optionLang ?? 'hanzi';
   const right = (i: number) => i === a.correctIndex || Boolean(a.accept?.includes(i));
   const choice = Boolean(a.accept?.length);
   const sayHz = a.options[a.correctIndex]?.hanzi ?? '';
+  const canSay = Boolean(a.sayable && !v.ok && !v.reveal && canSpeakTest(sayHz, isTaught));
+  // the dish you picked, as a reminder of what to ask for
+  const dish = v.step === 'order' ? LEX[a.id.replace(/^order-/, '')] : null;
+  const note = v.reveal ? null : (canSay && recNote(rec)) || (v.ok === false ? a.hint : null);
+  const n = a.options.length;
   return (
-    <Shell view="ask" data={{ stall: v.stall.id, step: v.step, ask: a.id, correct: String(a.correctIndex), tries: String(v.tries) }}>
-      <div className="flex items-center justify-between gap-3">
-        <Kicker color={KEY_YELLOW}>{a.title}</Kicker>
-        {v.tries > 0 && !v.ok && <span className="text-[11px] text-white/55">Try {Math.min(v.tries + 1, 3)} of 3 · no penalty</span>}
-      </div>
-      {a.line && <LineBlock line={a.line} />}
-      <div className="mt-2.5 text-[16px] font-semibold leading-snug">{a.prompt}</div>
-      <div className={`mt-2.5 grid gap-2.5 ${a.options.length === 3 && choice ? 'grid-cols-3' : 'grid-cols-2'}`}>
+    <Dock>
+      {note ? <div className="zb-note" data-hint>{note}</div> : dish && !v.ok && !v.reveal ? <div className="zb-note" data-task style={{ animation: 'none' }}>{brief(dish.en)}</div> : null}
+      <Row>
         {a.options.map((o, i) => {
-          const wrongPick = v.picked === i && v.ok === false;
-          const good = (v.ok && v.picked === i) || (v.reveal && right(i));
-          const bg = good ? 'rgba(34,197,94,0.28)' : wrongPick ? 'rgba(239,68,68,0.28)' : 'rgba(255,255,255,0.06)';
-          return (
-            <button key={i} data-opt={i} onClick={() => orders.pick(i)} className="relative flex items-center gap-3 px-3 py-2.5 text-left cursor-pointer hover:bg-white/10 transition-colors min-w-0" style={{ background: bg, border: '1px solid rgba(255,255,255,0.1)' }}>
-              <span className="inline-flex items-center justify-center w-6 h-6 shrink-0 text-[12px] font-bold text-zinc-900 rounded-[4px]" style={{ background: 'linear-gradient(180deg, #fafafa 0%, #d4d4d8 100%)', boxShadow: '0 2px 0 #71717a' }}>{i + 1}</span>
-              {lang === 'english' ? (
-                <span className="inline-flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center min-w-[64px] h-[30px] px-2 text-[16px] font-bold text-white" style={{ background: 'linear-gradient(135deg, #2e9e5b, #2e9e5bcc)', border: '1.5px solid rgba(255,255,255,0.55)', borderRadius: 3 }}>{o.english}</span>
-                  {(wrongPick || good) && <ToneHanzi hz={o.hanzi} py={o.pinyin} className="text-[15px] font-semibold" />}
-                </span>
-              ) : (
-                <span className="min-w-0">
-                  <ToneHanzi hz={o.hanzi} py={o.pinyin} className="block leading-tight font-semibold" style={{ fontSize: o.hanzi.length <= 4 ? 24 : o.hanzi.length <= 8 ? 19 : 16 }} />
-                  {lang === 'both' && <TonePinyin py={o.pinyin} className="block text-[11.5px] mt-0.5" />}
-                  {(wrongPick || good || choice) && <span className="block text-[11px] text-white/70 mt-0.5">{o.english}</span>}
-                </span>
-              )}
-            </button>
+          const wrongPick = v.picked === i && v.ok === false && !v.reveal;
+          const good = Boolean((v.ok && v.picked === i) || (v.reveal && right(i)));
+          const shown = wrongPick || good;
+          const state = good ? 'yes' : wrongPick ? 'no' : v.reveal || v.ok ? 'off' : undefined;
+          const common = { 'data-opt': i, k: String(i + 1), state, i, onClick: () => orders.pick(i) } as const;
+          return lang === 'english' ? (
+            <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} en={o.english} py={shown ? `${o.hanzi} ${o.pinyin}` : undefined} />
+          ) : (
+            <Pill key={`${i}${wrongPick ? v.tries : ''}`} {...common} hz={o.hanzi} py={lang === 'both' || shown ? o.pinyin : undefined} en={shown || choice ? brief(o.english.replace(/^"|"$/g, '')) : undefined} />
           );
         })}
-      </div>
-      {v.reply && (
-        <div className="mt-3 ms-pop px-3 py-2" style={{ background: 'rgba(255,255,255,0.05)', borderLeft: `3px solid ${KEY_RED}` }}>
-          <div className="text-[11px] font-semibold" style={{ color: KEY_BLUE }}>{v.reply.who}</div>
-          <ToneHanzi hz={v.reply.hz} py={v.reply.py} className="text-[17px] font-semibold" /> <TonePinyin py={v.reply.py} className="text-[12px]" />
-          <div className="text-[12px] text-white/70">{v.reply.en}</div>
-        </div>
-      )}
-      {v.ok === false && !v.reveal && <div className="mt-2.5 text-[13px] leading-snug" style={{ color: KEY_YELLOW }}>Hint: {a.hint}</div>}
-      {v.reveal && (
-        <div className="mt-2.5 text-[13px] leading-snug text-white/90">
-          It's <ToneHanzi hz={a.options[a.correctIndex].hanzi} py={a.options[a.correctIndex].pinyin} className="font-semibold" /> <TonePinyin py={a.options[a.correctIndex].pinyin} /> · {a.options[a.correctIndex].english}. It goes into your review list.
-        </div>
-      )}
-      {a.sayable && !v.ok && !v.reveal && <RecLine rec={rec} />}
-      <Footer>
-        <span>
-          {v.reveal ? (
-            <button className="cursor-pointer text-white font-semibold" onClick={() => orders.cont()}><GtaKey small>Enter</GtaKey> Continue</button>
-          ) : (
-            <>Press 1–{a.options.length} or click{a.sayable && canSpeakTest(sayHz, isTaught) ? <> · hold <GtaKey small>T</GtaKey> to say it (optional)</> : null}{a.audio || a.line ? <> · <GtaKey small>R</GtaKey> listen</> : null}</>
-          )}
-        </span>
-        <button className="cursor-pointer hover:text-white" onClick={() => orders.quit()}><GtaKey small>Esc</GtaKey> Leave</button>
-      </Footer>
-    </Shell>
+        {v.reveal && <Pill data-cont k="↵" hz="好" py="hǎo" tone="acc" i={n} onClick={() => orders.cont()} aria-label="Continue" />}
+        {canSay && <MicButton rec={rec} api={api} i={n} />}
+        <Leave i={n + 1} />
+      </Row>
+    </Dock>
   );
 };
 
-const PayCard: React.FC<{ v: Extract<OrderView, { kind: 'pay' }>; cash: number }> = ({ v, cash }) => (
-  <Shell view="pay" data={{ stall: v.stall.id, cents: String(v.cents) }}>
-    <StallHead v={v} />
-    {v.usual && <div className="mt-1.5 text-[13px]"><ToneHanzi hz="老样子！" py="lǎo yàng zi!" className="font-semibold text-[18px]" /> <span className="text-white/60">The usual, coming up.</span></div>}
-    <LineBlock line={v.line} big />
-    <div className="mt-3 flex items-center gap-3">
-      <button data-pay onClick={() => orders.cont()} className="inline-flex items-center gap-2 px-4 py-2 cursor-pointer font-bold text-[16px]" style={{ background: 'rgba(34,197,94,0.22)', border: `1px solid ${KEY_GREEN}` }}>
-        <GtaKey small>Enter</GtaKey> Pay {money(v.cents)}
-      </button>
-      <span className="text-[12px] text-white/55">You have ${cash.toFixed(0)}</span>
-    </div>
-    <Footer>
-      <span>付钱 fù qián · pay</span>
-      <button className="cursor-pointer hover:text-white" onClick={() => orders.quit()}><GtaKey small>Esc</GtaKey> Leave</button>
-    </Footer>
-  </Shell>
+const Pay: React.FC<{ v: Extract<OrderView, { kind: 'pay' }> }> = ({ v }) => (
+  <Dock>
+    <Row>
+      <Pill data-pay k="↵" hz="付钱" py="fù qián" tail={money(v.cents)} tone="acc" onClick={() => orders.cont()} aria-label={`Pay ${money(v.cents)}`} />
+      <Leave i={1} />
+    </Row>
+  </Dock>
 );
 
-/**
- * Served: the dish, the hawker's line (pinyin under it) and what you paid. The "next time" hints (a new
- * dish for the phrasebook, ask for 老样子) follow as a small toast once the card closes (servedToast).
- */
-const ServedCard: React.FC<{ v: Extract<OrderView, { kind: 'served' }> }> = ({ v }) => {
+/** How long the "here is your food" line stays before the order closes by itself (any key closes it sooner). */
+const SERVED_MS = 3200;
+
+/** Served: the dish and what it cost, one line that fades. Any "next time" tip follows later (servedToast). */
+const Served: React.FC<{ v: Extract<OrderView, { kind: 'served' }> }> = ({ v }) => {
   const nm = numMw(v.qty, dishMw(v.dish));
-  const qi = Math.round(v.qi * 100);
   return (
-    <Shell view="served" data={{ stall: v.stall.id, dish: v.dish.id, qty: String(v.qty), paid: String(v.paid), cents: String(v.cents) }}>
-      <Kicker color={KEY_GREEN}>{v.takeaway ? '打包 · Takeaway' : isDrink(v.dish) ? 'Enjoy your drink' : 'Enjoy your meal'}</Kicker>
-      <div className="mt-1 flex items-baseline gap-3 flex-wrap">
-        <ToneHanzi hz={nm.hz + v.dish.hz} py={`${nm.py} ${v.dish.py}`} className="text-[28px] font-bold leading-none" />
-        <span className="text-[18px] font-bold leading-none" style={{ fontFamily: GTA_DISPLAY, letterSpacing: '0.02em' }}>{v.dish.en}</span>
-      </div>
-      <div title={v.line.en}>
-        <LineBlock line={{ ...v.line, showEn: false }} />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
-        <span>Paid <span style={{ color: KEY_GREEN }}>{money(v.paid)}</span>{v.paid < v.cents ? <span className="text-white/60 font-normal"> (the rest is on the house)</span> : null}</span>
-        {qi > 0 && <span style={{ color: '#8ff0c8' }}><span className="font-cn">气</span> Energy +{qi}%</span>}
-        {v.bonus > 0 && <span style={{ color: KEY_GREEN }}>Said it aloud +${v.bonus}</span>}
-        <button data-done className="ml-auto cursor-pointer text-white font-semibold" onClick={() => orders.cont()}><GtaKey small>Enter</GtaKey> Done</button>
-      </div>
-    </Shell>
+    <Dock>
+      <Toast ms={SERVED_MS - 160}>
+        <span className="zb-hz" lang="zh-Hans">{nm.hz + v.dish.hz}</span>
+        <span className="zb-toast-amt">{v.paid > 0 ? `−${money(v.paid).replace(/\.00$/, '')}` : '$0'}</span>
+      </Toast>
+    </Dock>
   );
 };
 
-/** The small "next time" note after a meal: a new dish in the phrasebook, or ask for 老样子 (the usual). */
+/** The small "next time" tip after a meal, a moment later and only when it is news: the usual, once you have one. */
 function servedToast(v: Extract<OrderView, { kind: 'served' }>) {
-  if (v.first) gameEvents.emit({ type: 'notify', title: 'New dish in your phrasebook', body: `${v.dish.hz} ${v.dish.py} · ${v.dish.en}. Tab: phone, 我的词典.`, hanzi: v.dish.hz });
-  else if (v.times >= 2) gameEvents.emit({ type: 'notify', title: '老样子 lǎo yàng zi · the usual', body: `You have had this here ${v.times}×. Next time, ask for 老样子.`, hanzi: '老样子' });
+  if (v.first) gameEvents.emit({ type: 'notify', title: v.dish.py, body: 'Saved to 我的词典', hanzi: v.dish.hz });
+  else if (v.times === 2) gameEvents.emit({ type: 'notify', title: 'lǎo yàng zi', body: 'The usual. Say it next time.', hanzi: '老样子' });
 }
 
-export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
+export const OrderLayer: React.FC<{ engine: GameEngine | null }> = ({ engine }) => {
   useOrders();
   const v = orders.view;
   const [rec, setRec] = useState<Rec>({ phase: 'idle' });
@@ -341,17 +238,27 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
   useEffect(() => setRec({ phase: 'idle' }), [key]);
   const stateRef = useRef({ v });
   stateRef.current = { v };
-  // once the served card closes, its "next time" note follows as a small toast
+  const stall = v?.stall ?? null;
+  const hawker = useMemo(() => (stall ? hawkerAnchor(engine, stall) : null), [engine, stall]);
+
+  // Served: the line fades and the order closes by itself; then, a moment later, any "next time" tip.
   const servedRef = useRef<Extract<OrderView, { kind: 'served' }> | null>(null);
   useEffect(() => {
-    if (v?.kind === 'served') servedRef.current = v;
-    else if (servedRef.current) {
+    if (v?.kind === 'served') {
+      servedRef.current = v;
+      const t = setTimeout(() => {
+        if (orders.view === v) orders.cont();
+      }, SERVED_MS);
+      return () => clearTimeout(t);
+    }
+    if (servedRef.current) {
       const done = servedRef.current;
       servedRef.current = null;
-      setTimeout(() => servedToast(done), 450);
+      setTimeout(() => servedToast(done), 900);
     }
   }, [v]);
 
+  const api = useRef<SayApi>({ begin: () => undefined, end: () => undefined });
   useEffect(() => {
     const target = () => {
       const cur = stateRef.current.v;
@@ -379,7 +286,7 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
       if (!r || !o) return;
       setRec({ phase: 'grading' });
       const blob = await r.stop();
-      if (!blob) return setRec({ phase: 'done', passed: false, tip: "Didn't catch that. Hold T, speak, then let go." });
+      if (!blob) return setRec({ phase: 'done', passed: false, tip: "Didn't catch that. Hold, speak, let go." });
       const res = await gradeSpeech(blob, o.hanzi, o.pinyin, o.english);
       setRec({ phase: 'done', passed: res.passed, tip: res.tip, note: res.note });
       if (res.passed) {
@@ -390,11 +297,22 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
         orders.saidRight();
       }
     };
+    api.current = { begin: beginSay, end: endSay };
     const down = (e: KeyboardEvent) => {
       const cur = stateRef.current.v;
       if (!cur || e.metaKey || e.ctrlKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      // the food is in your hands: any key closes the line, and the key still does its own job
+      if (cur.kind === 'served') {
+        if (e.repeat) return;
+        orders.cont();
+        if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space' || e.code === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
       let used = true;
       const n = MENU_CODES.indexOf(e.code);
       const np = ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7', 'Numpad8', 'Numpad9'].indexOf(e.code);
@@ -416,15 +334,9 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
           if (l) say(l.hz, l.py);
           else if (cur.ask.audio) say(cur.ask.audio);
         } else if (cur.kind === 'menu') say(cur.greet.hz, cur.greet.py);
-        else if (cur.kind === 'pay' || cur.kind === 'served') say(cur.line.hz, cur.line.py);
+        else if (cur.kind === 'pay') say(cur.line.hz, cur.line.py);
       } else if (e.code === 'KeyT') {
         if (!e.repeat) beginSay();
-      } else if (e.code === 'Tab') {
-        // the phone: only once the food is in your hands
-        if (cur.kind === 'served') {
-          orders.cont();
-          used = false;
-        }
       } else used = true;
       if (used) {
         e.preventDefault();
@@ -446,13 +358,33 @@ export const OrderLayer: React.FC<{ cash: () => number }> = ({ cash }) => {
   }, []);
 
   if (!v) return null;
+  const sayApi: SayApi = { begin: () => api.current.begin(), end: () => api.current.end() };
+  // What the hawker is saying now; the phrase you are taught to say goes above your own head instead.
+  const mine = v.kind === 'teach' && v.sayable ? v.phrase : null;
+  const theirs =
+    v.kind === 'menu' ? v.greet : v.kind === 'teach' ? (v.sayable ? null : v.line ?? { ...v.phrase, showEn: true }) : v.kind === 'ask' ? v.reply ?? v.ask.line ?? null : v.line;
+  const data: Record<string, string> = { view: v.kind, stall: v.stall.id };
+  if (v.kind === 'teach') Object.assign(data, { step: v.step, words: v.words.map((w) => w.e.hz).join(' ') });
+  if (v.kind === 'ask') Object.assign(data, { step: v.step, ask: v.ask.id, correct: String(v.ask.correctIndex), tries: String(v.tries) });
+  if (v.kind === 'pay') Object.assign(data, { cents: String(v.cents) });
+  if (v.kind === 'served') Object.assign(data, { dish: v.dish.id, qty: String(v.qty), paid: String(v.paid), cents: String(v.cents) });
   return (
-    <>
-      {v.kind === 'menu' && <MenuCard v={v} />}
-      {v.kind === 'teach' && <TeachCard v={v} rec={rec} />}
-      {v.kind === 'ask' && <AskCard v={v} rec={rec} />}
-      {v.kind === 'pay' && <PayCard v={v} cash={cash()} />}
-      {v.kind === 'served' && <ServedCard v={v} />}
-    </>
+    <div id="order-card" className="zb-ui" style={{ display: 'contents' }} {...Object.fromEntries(Object.entries(data).map(([k, val]) => [`data-${k}`, val]))}>
+      {theirs && (
+        <Anchored engine={engine} to={hawker} id="order-says" data={{ hz: theirs.hz }}>
+          <Speech key={theirs.hz} hz={theirs.hz} py={theirs.py} en={brief(theirs.en)} showEn={v.kind === 'teach' ? true : theirs.showEn} onHear={() => say(theirs.hz, theirs.py)} />
+        </Anchored>
+      )}
+      {mine && (
+        <Anchored engine={engine} to="player" id="order-say" data={{ hz: mine.hz }}>
+          <Speech key={mine.hz} hz={mine.hz} py={mine.py} en={mine.en} onHear={() => say(mine.hz, mine.py)} />
+        </Anchored>
+      )}
+      {v.kind === 'menu' && <Menu v={v} />}
+      {v.kind === 'teach' && <Teach v={v} rec={rec} api={sayApi} />}
+      {v.kind === 'ask' && <Ask v={v} rec={rec} api={sayApi} />}
+      {v.kind === 'pay' && <Pay v={v} />}
+      {v.kind === 'served' && <Served v={v} />}
+    </div>
   );
 };

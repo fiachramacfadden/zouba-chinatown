@@ -1,0 +1,601 @@
+/*
+ * The one visual system for every 2D surface in the game (src/ui/kit.tsx renders these classes).
+ *
+ *   tokens     colour, type, radius and motion, as custom properties on :root
+ *   .zb-bubble speech and word cards: belongs to a speaker, points at them
+ *   .zb-pill   something you can pick or say: hanzi, small pinyin, a key hint
+ *   .zb-toast  one short line that fades
+ *   .zb-sheet  a list or a page (menu, phone, journal)
+ *
+ * Rules: one accent, white and two greys on one ink; two families (Latin and hanzi); no capitals
+ * with tracking, no rules between rows, no shadows or glows on surfaces. Text that sits straight on
+ * the world (clock, money, street name) carries a halo so it reads over any scene; nothing else does.
+ */
+:root {
+  --zb-font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --zb-font-hz: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+
+  --zb-acc: #f2b33d;
+  --zb-on-acc: #1c1503;
+  --zb-ink: rgba(17, 16, 15, 0.9);
+  --zb-ink-solid: #151413;
+  --zb-raise: rgba(255, 255, 255, 0.08);
+  --zb-raise-2: rgba(255, 255, 255, 0.15);
+  --zb-text: #fff;
+  --zb-text-2: rgba(255, 255, 255, 0.74);
+  --zb-text-3: rgba(255, 255, 255, 0.54);
+
+  --zb-r-s: 7px;
+  --zb-r-m: 14px;
+  --zb-r-l: 20px;
+
+  /* type scale (px): 12 key and meta, 13 English, 15 pinyin and body, 18, 22 pill hanzi, 28 speech, 44 word */
+  --zb-t-12: 12px;
+  --zb-t-13: 13px;
+  --zb-t-15: 15px;
+  --zb-t-18: 18px;
+  --zb-t-22: 22px;
+  --zb-t-28: 28px;
+  --zb-t-44: 44px;
+
+  --zb-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --zb-in: 200ms;
+  --zb-out: 140ms;
+  --zb-halo: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 12px rgba(0, 0, 0, 0.45);
+
+  --zb-safe-b: env(safe-area-inset-bottom, 0px);
+  --zb-safe-t: env(safe-area-inset-top, 0px);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ------------------------------------------------------------------ text */
+.zb-ui {
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  font-size: var(--zb-t-15);
+  line-height: 1.4;
+}
+.zb-hz {
+  font-family: var(--zb-font-hz);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  font-feature-settings: 'palt' 0;
+}
+.zb-py {
+  font-family: var(--zb-font);
+  font-weight: 500;
+  color: var(--zb-text-2);
+}
+.zb-en {
+  font-family: var(--zb-font);
+  font-weight: 500;
+  color: var(--zb-text-3);
+}
+.zb-num {
+  font-variant-numeric: tabular-nums;
+}
+.zb-halo {
+  text-shadow: var(--zb-halo);
+}
+/* the word being taught, inside a longer line */
+.zb-u {
+  text-decoration: underline;
+  text-decoration-color: var(--zb-acc);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+.zb-u-thin {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--zb-acc) 70%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+/* ------------------------------------------------------------------ key hint */
+.zb-k {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--zb-r-s);
+  background: var(--zb-raise-2);
+  color: var(--zb-text-2);
+  font: 600 var(--zb-t-12) / 1 var(--zb-font);
+  text-shadow: none;
+}
+/* touch screens have no keys to hint at */
+@media (pointer: coarse) {
+  .zb-k:not(.zb-k-keep) {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ bubble */
+.zb-anchor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 46;
+  opacity: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.zb-bubble {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 11px 16px 12px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  text-align: center;
+  pointer-events: auto;
+  animation: zb-bubble-in var(--zb-in) var(--zb-ease) both;
+  transform-origin: var(--ptr-x, 50%) 100%;
+}
+button.zb-bubble {
+  cursor: pointer;
+}
+.zb-bubble[data-tail]::after {
+  content: '';
+  position: absolute;
+  left: var(--ptr-x, 50%);
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--zb-ink);
+  transform: translateX(-50%) rotate(45deg);
+  /* only the lower half shows: no double-dark where it meets the bubble */
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.zb-bubble[data-tail='up'] {
+  transform-origin: var(--ptr-x, 50%) 0;
+}
+.zb-bubble[data-tail='up']::after {
+  bottom: auto;
+  top: -5px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.zb-bubble-hz {
+  display: block;
+  font-family: var(--zb-font-hz);
+  font-weight: 500;
+  font-size: var(--zb-t-28);
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+.zb-bubble-hz[data-size='word'] {
+  font-size: var(--zb-t-44);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.zb-bubble-hz[data-size='long'] {
+  font-size: var(--zb-t-22);
+}
+.zb-bubble-py {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--zb-t-15) / 1.35 var(--zb-font);
+  color: var(--zb-text-2);
+}
+.zb-bubble-en {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--zb-t-13) / 1.35 var(--zb-font);
+  color: var(--zb-text-3);
+  text-wrap: pretty;
+}
+@keyframes zb-bubble-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ------------------------------------------------------------------ dock: what you can do, bottom centre */
+.zb-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(26px + var(--zb-safe-b));
+  z-index: 47;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  font-family: var(--zb-font);
+  color: var(--zb-text);
+  pointer-events: none;
+}
+.zb-dock > * {
+  pointer-events: auto;
+}
+.zb-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 8px;
+}
+/* one quiet line of help: a hint after a miss, a speaking tip */
+.zb-note {
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 7px 14px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  font: 500 var(--zb-t-13) / 1.4 var(--zb-font);
+  color: var(--zb-text-2);
+  text-align: center;
+  text-wrap: pretty;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+
+/* ------------------------------------------------------------------ pill */
+.zb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  box-sizing: border-box;
+  min-height: 52px;
+  min-width: 52px;
+  padding: 7px 18px 8px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    opacity 140ms ease,
+    scale 140ms ease-out;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.zb-pill:active {
+  scale: 0.97;
+}
+.zb-pill:focus-visible,
+.zb-icon:focus-visible,
+.zb-item:focus-visible,
+.zb-bubble:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-pill:hover {
+    background: color-mix(in srgb, var(--zb-ink-solid) 82%, #fff);
+  }
+  .zb-pill[data-tone='acc']:hover,
+  .zb-pill[data-state='yes']:hover {
+    background: color-mix(in oklch, var(--zb-acc) 90%, #fff);
+  }
+}
+.zb-pill-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.zb-pill-hz {
+  font-family: var(--zb-font-hz);
+  font-weight: 500;
+  font-size: var(--zb-t-22);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.zb-pill-hz[data-size='long'] {
+  font-size: var(--zb-t-18);
+}
+.zb-pill-py {
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+  white-space: nowrap;
+}
+.zb-pill-en {
+  font: 500 var(--zb-t-12) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+}
+.zb-pill-tail {
+  margin-left: 6px;
+  font: 600 var(--zb-t-18) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+}
+.zb-pill[data-tone='acc'],
+.zb-pill[data-state='yes'] {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+.zb-pill[data-tone='acc'] :is(.zb-pill-py, .zb-pill-en),
+.zb-pill[data-state='yes'] :is(.zb-pill-py, .zb-pill-en) {
+  color: color-mix(in srgb, var(--zb-on-acc) 72%, transparent);
+}
+.zb-pill[data-tone='acc'] .zb-k,
+.zb-pill[data-state='yes'] .zb-k {
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--zb-on-acc);
+}
+.zb-pill[data-state='no'] {
+  animation: zb-no 260ms ease-out both;
+  opacity: 0.45;
+}
+.zb-pill[data-state='off'] {
+  opacity: 0.45;
+}
+.zb-pill:disabled {
+  cursor: default;
+}
+@keyframes zb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes zb-no {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  30% {
+    transform: translateX(-5px);
+  }
+  60% {
+    transform: translateX(4px);
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 0.45;
+  }
+}
+
+/* ------------------------------------------------------------------ icon button (mic, close): one small round target */
+.zb-icon {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    scale 140ms ease-out;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.zb-icon[data-size='s'] {
+  width: 44px;
+  height: 44px;
+}
+.zb-icon:active {
+  scale: 0.95;
+}
+.zb-icon[data-quiet] {
+  color: var(--zb-text-2);
+}
+.zb-icon[data-state='on'] {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+  scale: 1.08;
+}
+.zb-icon[data-state='busy'] {
+  color: var(--zb-text-3);
+}
+.zb-icon[data-state='yes'] {
+  background: var(--zb-acc);
+  color: var(--zb-on-acc);
+}
+.zb-icon[data-state='off'] {
+  color: var(--zb-text-3);
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-icon:not([data-state]):hover {
+    background: color-mix(in srgb, var(--zb-ink-solid) 82%, #fff);
+    color: var(--zb-text);
+  }
+}
+
+/* ------------------------------------------------------------------ chips: the one to three new words in a phrase */
+.zb-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.zb-chip .zb-hz {
+  font-size: var(--zb-t-18);
+  line-height: 1.5;
+}
+.zb-chip .zb-en {
+  font-size: var(--zb-t-13);
+  color: var(--zb-text-2);
+}
+
+/* ------------------------------------------------------------------ toast */
+.zb-toast {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 18px 11px;
+  border-radius: var(--zb-r-m);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font: 500 var(--zb-t-15) / 1.35 var(--zb-font);
+  animation:
+    zb-rise var(--zb-in) var(--zb-ease) both,
+    zb-leave var(--zb-out) ease-in var(--life, 3000ms) forwards;
+}
+.zb-toast .zb-hz {
+  font-size: var(--zb-t-22);
+  line-height: 1.2;
+}
+.zb-toast-amt {
+  font: 600 var(--zb-t-18) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes zb-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ------------------------------------------------------------------ sheet */
+.zb-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: min(var(--sheet-w, 400px), calc(100vw - 24px));
+  max-height: min(62vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: var(--zb-r-l);
+  background: var(--zb-ink);
+  color: var(--zb-text);
+  font-family: var(--zb-font);
+  scrollbar-width: none;
+  animation: zb-rise var(--zb-in) var(--zb-ease) both;
+}
+.zb-sheet::-webkit-scrollbar {
+  display: none;
+}
+.zb-list {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  column-gap: 6px;
+}
+/* a row you can pick: hanzi, a quiet gloss under it, a figure on the right */
+.zb-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 14px 8px 12px;
+  border: 0;
+  border-radius: var(--zb-r-m);
+  background: transparent;
+  color: inherit;
+  font-family: var(--zb-font);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+.zb-item:active {
+  background: var(--zb-raise-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .zb-item:hover {
+    background: var(--zb-raise);
+  }
+}
+.zb-item-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.zb-item-hz {
+  font-family: var(--zb-font-hz);
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zb-item-sub {
+  font: 500 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zb-item-fig {
+  flex: none;
+  font: 500 var(--zb-t-15) / 1 var(--zb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--zb-text-2);
+}
+.zb-item[data-tone='acc'] .zb-item-hz {
+  color: var(--zb-acc);
+}
+
+/* a sheet's close button rides just above its top right corner */
+.zb-sheet-wrap {
+  position: relative;
+}
+.zb-sheet-close {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+}
+
+/* ------------------------------------------------------------------ motion off */
+@media (prefers-reduced-motion: reduce) {
+  .zb-bubble,
+  .zb-pill,
+  .zb-icon,
+  .zb-chip,
+  .zb-note,
+  .zb-sheet,
+  .zb-item {
+    animation: none !important;
+    transition: none !important;
+  }
+  .zb-toast {
+    animation: zb-gone 1ms linear var(--life, 3000ms) forwards !important;
+  }
+  .zb-pill:active,
+  .zb-icon:active,
+  .zb-icon[data-state='on'] {
+    scale: 1;
+  }
+}
+@keyframes zb-gone {
+  to {
+    opacity: 0;
+  }
+}
