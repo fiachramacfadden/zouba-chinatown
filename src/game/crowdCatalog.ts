@@ -118,6 +118,8 @@ export const CROWD_MIX: Record<'chinatown' | 'singapore', Record<Ethnicity, numb
 export const AGE_MIX: Record<Exclude<AgeGroup, 'child'>, number> = { young: 0.25, adult: 0.48, elder: 0.27 };
 /** Malay women: most of the crowd's tudung come from elsewhere, so the bodies with one are weighted down. */
 const HIJAB_WEIGHT = 0.45;
+/** Bodies in floor-length dresses (Female_Adult_10's jubah): never seated. */
+const NO_SIT = new Set(['mf_abaya']);
 /** Never the same body in the same colours this close; the same body at all is avoided this close if possible. */
 export const REPEAT_RADIUS = 40;
 
@@ -230,6 +232,8 @@ export class CrowdPicker {
       if (w.age && !w.age.includes(b.age)) return false;
       // hi-vis workers walk and eat, but are not the named locals
       if (b.roles.includes('worker') && w.role === 'npc') return false;
+      // floor-length dresses are skinned to the thighs and would hang through a stool: these people walk, queue and stand
+      if (w.role === 'diner' && NO_SIT.has(b.name)) return false;
       // hawkers: locals in everyday clothes (no suits, uniforms, hi-vis or holiday wear)
       if (w.role === 'cook' && (b.eth === 'white' || b.eth === 'black' || b.age === 'young' || ['office', 'uniform', 'worker', 'tourist'].some((x) => b.roles.includes(x)))) return false;
       return true;
