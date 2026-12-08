@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAiAvailable } from '../services/aiStatus';
 import { PhrasebookApp } from './learn/PhrasebookApp';
 import { TeacherApp } from './lessons/TeacherApp';
 import { learnBus } from '../learn/bus';
 import { RadioSettings } from './RadioLayer';
-import { BookOpen, ChevronLeft, ChevronRight, Compass, Eye, GraduationCap, Mic, Phone, PhoneOff, RotateCcw, RotateCw, Settings, X } from 'lucide-react';
+import { ChevronLeft, Mic, PhoneOff, RotateCcw, RotateCw, X } from 'lucide-react';
 import { K } from '../ui/kit';
 import { MasteryState, VOCAB_LIST } from '../data/vocab';
 import { CameraMode, TimeOfDay } from '../game/GameEngine';
@@ -33,11 +33,10 @@ interface GtaPhoneProps {
 }
 
 type PhoneApp = 'home' | 'call' | 'streetview' | 'passport' | 'gps' | 'settings' | 'teacher';
+type AppId = Exclude<PhoneApp, 'home'>;
 
-const ICON = { size: 19, strokeWidth: 1.75 } as const;
-
-/** What each page is called in its top bar: the hanzi, then a quiet gloss. */
-const TITLES: Record<Exclude<PhoneApp, 'home'>, [string, string]> = {
+/** What each page is called: the hanzi (it is also the app's icon), then a quiet gloss. */
+const TITLES: Record<AppId, [string, string]> = {
   teacher: ['老师', 'Teacher'],
   passport: ['词典', 'Words'],
   gps: ['地图', 'Map'],
@@ -46,9 +45,51 @@ const TITLES: Record<Exclude<PhoneApp, 'home'>, [string, string]> = {
   settings: ['设置', 'Settings'],
 };
 
+const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** The game's own clock, as the HUD shows it (one source: the phone reads what the corner says). */
+function useHudClock(on: boolean): string {
+  const read = () => document.querySelector('#hud-top-right .zb-num')?.textContent ?? '';
+  const [t, setT] = useState('');
+  useEffect(() => {
+    if (!on) return;
+    setT(read());
+    const iv = setInterval(() => setT(read()), 1000);
+    return () => clearInterval(iv);
+  }, [on]);
+  return t;
+}
+
+/** Street View where you stand. No photo (offline, or none taken here): say so, plainly. */
+const StreetView: React.FC<{ lat: number; lng: number; heading: number; zoneName: string; turn: (d: number) => void }> = ({ lat, lng, heading, zoneName, turn }) => {
+  const src = `/api/streetview?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&heading=${Math.round(heading)}`;
+  const [state, setState] = useState<{ src: string; s: 'load' | 'ok' | 'none' }>({ src, s: 'load' });
+  const s = state.src === src ? state.s : 'load';
+  return (
+    <div className="pn-sv" data-state={s}>
+      <img key={src} src={src} alt={`Street View at ${zoneName}`} onLoad={() => setState({ src, s: 'ok' })} onError={() => setState({ src, s: 'none' })} />
+      {s === 'none' && (
+        <div className="pn-empty" id="streetview-empty">
+          <span className="zb-hz" lang="zh-Hans">没有照片</span>
+          <span>No photo here right now.</span>
+        </div>
+      )}
+      <div className="pn-sv-turn">
+        <button type="button" className="zb-tool" aria-label="Look left" onClick={() => turn(-90)}>
+          <RotateCcw size={19} strokeWidth={1.75} />
+        </button>
+        <button type="button" className="zb-tool" aria-label="Look right" onClick={() => turn(90)}>
+          <RotateCw size={19} strokeWidth={1.75} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
 /**
- * The phone (Tab): one plain panel in the bottom right (a bottom sheet on a narrow screen). Home is a
- * short list of pages; each page has a back arrow and a close button, and nothing else in its bar.
+ * The phone (Tab): a handset that rises in the bottom right (a bottom sheet on a narrow screen).
+ * Home is the place you are standing in and a grid of apps whose icons are their own names in hanzi;
+ * each app has a back arrow and a close button, and nothing else in its bar.
  */
 export const GtaPhone: React.FC<GtaPhoneProps> = ({
   isOpen,
@@ -69,67 +110,65 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
   onToggleCamera,
   onToggleProgression,
   onFastTravel,
-  onPracticeWord,
+  onPracticeWord: _onPracticeWord,
 }) => {
   const aiOn = useAiAvailable();
   const [app, setApp] = useState<PhoneApp>('home');
   const [svHeadingOffset, setSvHeadingOffset] = useState(0);
+  const clock = useHudClock(isOpen);
 
   if (!isOpen) return null;
 
   const learnedCount = VOCAB_LIST.filter((v) => mastery[v.id] && mastery[v.id] !== 'unseen').length;
   const headingDeg = (((-yaw * 180) / Math.PI + 180 + svHeadingOffset) % 360 + 360) % 360;
   const live = liveStatus === 'live';
-  const apps: { id: Exclude<PhoneApp, 'home'>; icon: React.ReactNode; fig?: string }[] = [
-    { id: 'teacher', icon: <GraduationCap {...ICON} /> },
-    { id: 'passport', icon: <BookOpen {...ICON} />, fig: `${learnedCount}/${VOCAB_LIST.length}` },
-    { id: 'gps', icon: <Compass {...ICON} /> },
-    { id: 'streetview', icon: <Eye {...ICON} /> },
+  const apps: { id: AppId; fig?: string }[] = [
+    { id: 'teacher' },
+    { id: 'passport', fig: `${learnedCount}/${VOCAB_LIST.length}` },
+    { id: 'gps' },
+    { id: 'streetview' },
     // the live voice call needs the AI service: hidden while it is down
-    ...(aiOn || live ? [{ id: 'call' as const, icon: <Phone {...ICON} />, fig: live ? 'On' : undefined }] : []),
-    { id: 'settings', icon: <Settings {...ICON} /> },
+    ...(aiOn || live ? [{ id: 'call' as const, fig: live ? 'On' : undefined }] : []),
+    { id: 'settings' },
   ];
 
   return (
     <div id="phone" data-app={app} className="zb-phone zb-panel" role="dialog" aria-label="Phone">
-      <div className="zb-bar">
-        {app !== 'home' ? (
+      {app === 'home' ? (
+        <>
+          <div className="pn-status">
+            <span className="zb-num">{clock}</span>
+            <button type="button" className="zb-tool" aria-label="Close (Tab)" onClick={onClose}>
+              <X size={19} strokeWidth={1.75} />
+            </button>
+          </div>
+          {/* where you are: the wallpaper is the street's name */}
+          <div className="pn-here">
+            <span className="zb-hz" lang="zh-Hans">{zoneCn.split(/\s*·\s*/).pop()}</span>
+            <span className="zb-en">{title(zoneName)}</span>
+          </div>
+          <div className="pn-apps">
+            {apps.map((a, i) => (
+              <button key={a.id} type="button" className="pn-app" data-app={a.id} data-tone={a.id === 'teacher' ? 'acc' : undefined} data-live={a.id === 'call' && live ? '' : undefined} style={{ ['--i' as string]: i }} onClick={() => setApp(a.id)}>
+                <span className="pn-app-icon zb-hz" lang="zh-Hans">{TITLES[a.id][0]}</span>
+                <span className="pn-app-name">{TITLES[a.id][1]}</span>
+                {a.fig && <span className="pn-app-fig zb-num">{a.fig}</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="zb-bar">
           <button type="button" className="zb-tool" aria-label="Back" onClick={() => setApp('home')}>
             <ChevronLeft size={20} strokeWidth={1.75} />
           </button>
-        ) : null}
-        <div className="zb-bar-title" style={app === 'home' ? { paddingLeft: 14 } : undefined}>
-          {app === 'home' ? (
-            <>
-              <span className="zb-hz" lang="zh-Hans">{zoneCn}</span>
-              <span className="zb-en">{zoneName.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}</span>
-            </>
-          ) : (
-            <>
-              <span className="zb-hz" lang="zh-Hans">{TITLES[app][0]}</span>
-              <span className="zb-en">{TITLES[app][1]}</span>
-            </>
-          )}
-        </div>
-        <button type="button" className="zb-tool" aria-label="Close (Tab)" onClick={onClose}>
-          <X size={19} strokeWidth={1.75} />
-        </button>
-      </div>
-
-      {/* HOME: the pages */}
-      {app === 'home' && (
-        <div className="zb-panel-body">
-          {apps.map((a) => (
-            <button key={a.id} type="button" className="zb-item" data-app={a.id} onClick={() => setApp(a.id)}>
-              <span className="zb-item-icon">{a.icon}</span>
-              <span className="zb-item-text">
-                <span className="zb-item-hz" lang="zh-Hans">{TITLES[a.id][0]}</span>
-                <span className="zb-item-sub">{TITLES[a.id][1]}</span>
-              </span>
-              {a.fig && <span className="zb-item-fig" style={a.id === 'call' ? { color: 'var(--zb-acc)' } : undefined}>{a.fig}</span>}
-              <ChevronRight size={16} strokeWidth={1.75} style={{ color: 'var(--zb-text-3)', flex: 'none' }} />
-            </button>
-          ))}
+          <div className="zb-bar-title">
+            <span className="zb-hz" lang="zh-Hans">{TITLES[app][0]}</span>
+            <span className="zb-en">{TITLES[app][1]}</span>
+          </div>
+          <button type="button" className="zb-tool" aria-label="Close (Tab)" onClick={onClose}>
+            <X size={19} strokeWidth={1.75} />
+          </button>
         </div>
       )}
 
@@ -145,13 +184,13 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
             ))}
           </div>
           <div>
-            <div className="zb-hz" lang="zh-Hans" style={{ fontSize: 22 }}>走 · 跑 · 车 · 你好</div>
-            <div className="zb-en" style={{ fontSize: 13, marginTop: 4 }}>{live ? 'Say one. You move.' : liveStatus === 'connecting' ? 'Connecting…' : 'Say a word to move'}</div>
+            <div className="zb-hz" lang="zh-Hans" style={{ fontSize: 28, fontWeight: 700 }}>走 · 跑 · 车</div>
+            <div className="zb-en" style={{ fontSize: 13, marginTop: 6 }}>{live ? 'Say one. You move.' : liveStatus === 'connecting' ? 'Connecting…' : 'Say a word to move'}</div>
           </div>
           {!aiOn && !live ? (
-            <p className="zb-py" style={{ fontSize: 13 }}>Live voice is resting for now. Try again later.</p>
+            <p className="zb-py" style={{ fontSize: 13 }}>Voice is offline. Try again later.</p>
           ) : (
-            <button type="button" className="zb-icon" data-state={live ? 'on' : undefined} style={{ width: 64, height: 64, animation: 'none', touchAction: 'manipulation', background: live ? undefined : 'var(--zb-raise-2)' }} aria-label={live ? 'End the call' : 'Start the call'} onClick={onToggleLive}>
+            <button type="button" className="zb-icon pn-call-btn" data-state={live ? 'on' : undefined} aria-label={live ? 'End the call' : 'Start the call'} onClick={onToggleLive}>
               {live ? <PhoneOff size={24} strokeWidth={1.75} /> : <Mic size={24} strokeWidth={1.75} />}
             </button>
           )}
@@ -159,19 +198,7 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
       )}
 
       {/* Street View at your position */}
-      {app === 'streetview' && (
-        <div className="zb-streetview">
-          <img src={`/api/streetview?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&heading=${Math.round(headingDeg)}`} alt={`Street View at ${zoneName}`} />
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button type="button" className="zb-tool" style={{ background: 'var(--zb-raise)' }} aria-label="Look left" onClick={() => setSvHeadingOffset((h) => h - 90)}>
-              <RotateCcw size={19} strokeWidth={1.75} />
-            </button>
-            <button type="button" className="zb-tool" style={{ background: 'var(--zb-raise)' }} aria-label="Look right" onClick={() => setSvHeadingOffset((h) => h + 90)}>
-              <RotateCw size={19} strokeWidth={1.75} />
-            </button>
-          </div>
-        </div>
-      )}
+      {app === 'streetview' && <StreetView lat={lat} lng={lng} heading={headingDeg} zoneName={zoneName} turn={(d) => setSvHeadingOffset((h) => h + d)} />}
 
       {/* 我的词典: every word met in the world, with spaced review */}
       {app === 'passport' && (
@@ -183,24 +210,24 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
         />
       )}
 
-      {/* Fast travel */}
+      {/* Fast travel: tap a place, you are there */}
       {app === 'gps' && (
-        <div className="zb-panel-body">
+        <div className="zb-panel-body pn-places">
           {FAST_TRAVEL_DESTINATIONS.map((loc) => (
-            <button
-              key={loc.name}
-              type="button"
-              className="zb-item"
-              onClick={() => {
-                onFastTravel(loc.lat, loc.lng, loc.name.toUpperCase(), loc.yaw);
-                onClose();
-              }}
-            >
-              <span className="zb-item-text">
-                <span className="zb-item-hz" lang="zh-Hans">{loc.cn}</span>
-                <span className="zb-item-sub">{loc.name}</span>
-              </span>
-            </button>
+              <button
+                key={loc.name}
+                type="button"
+                className="zb-item"
+                onClick={() => {
+                  onFastTravel(loc.lat, loc.lng, loc.name.toUpperCase(), loc.yaw);
+                  onClose();
+                }}
+              >
+                <span className="zb-item-text">
+                  <span className="zb-item-hz" lang="zh-Hans">{loc.cn}</span>
+                  <span className="zb-item-sub">{loc.name}</span>
+                </span>
+              </button>
           ))}
         </div>
       )}

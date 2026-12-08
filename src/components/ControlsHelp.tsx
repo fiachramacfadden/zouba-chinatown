@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 /*
- * Controls overlay: "?" toggles a compact key list (Esc closes it). The game keeps running underneath.
+ * Controls overlay: "?" toggles a short key list (Esc closes it). The game keeps running underneath.
+ * It opens on the keys for what you are doing (on foot or driving); the rest are a tab away.
  * The first time you start walking a small "? Controls" hint shows in the help-text corner, once.
  */
 
@@ -82,6 +83,8 @@ const isTyping = (e: KeyboardEvent) => {
 export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> = ({ driving, suppressed }) => {
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState(false);
+  const [tab, setTab] = useState<(typeof SECTIONS)[number]['id'] | null>(null);
+  const shown = tab ?? (driving ? 'car' : 'foot');
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -128,6 +131,7 @@ export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> 
   // top banners/notifications step out (CSS on a body class, so their own trackers need no changes).
   useEffect(() => {
     document.body.classList.toggle('zb-help-open', open);
+    if (!open) setTab(null);
     return () => document.body.classList.remove('zb-help-open');
   }, [open]);
 
@@ -140,39 +144,37 @@ export const ControlsHelp: React.FC<{ driving: boolean; suppressed?: boolean }> 
         </div>
       )}
       {open && (
-        <div id="controls-help" className="zb-scrim z-[45] pointer-events-none select-none" style={{ ['--panel-w' as string]: '600px' }}>
+        <div id="controls-help" className="zb-scrim z-[45] pointer-events-none select-none" style={{ ['--panel-w' as string]: '380px' }}>
           <div className="zb-panel pointer-events-auto" role="dialog" aria-label="Controls">
             <div className="zb-bar">
-              <div className="zb-bar-title" style={{ paddingLeft: 14 }}>Controls</div>
+              <div className="zb-tabs" role="tablist" style={{ flex: 1, padding: '0 0 0 6px' }}>
+                {SECTIONS.map((s) => (
+                  <button key={s.id} type="button" role="tab" className="zb-tab" aria-selected={shown === s.id} onClick={() => setTab(s.id)}>
+                    {s.title}
+                  </button>
+                ))}
+              </div>
               <button type="button" className="zb-tool" aria-label="Close (?)" onClick={() => setOpen(false)}>
                 <X size={19} strokeWidth={1.75} />
               </button>
             </div>
             <div className="zb-panel-body">
-              <div className="zb-keys">
-                {SECTIONS.map((s) => {
-                  const dim = (s.id === 'car' && !driving) || (s.id === 'foot' && driving);
-                  return (
-                    <div key={s.id} data-dim={dim ? '' : undefined}>
-                      <div className="zb-label" style={{ padding: '10px 6px 4px' }}>
-                        {s.title} <span className="zb-hz" lang="zh-Hans">{s.cn}</span>
-                      </div>
-                      {s.rows.map(([keys, what]) => (
-                        <div key={what} className="zb-keys-row">
-                          <span>
-                            {keys.map((k) => (
-                              <span key={k} className="zb-k zb-k-keep">
-                                {k}
-                              </span>
-                            ))}
+              {SECTIONS.filter((s) => s.id === shown).map((s) => (
+                <div key={s.id} className="zb-keys" data-section={s.id}>
+                  {s.rows.map(([keys, what]) => (
+                    <div key={what} className="zb-keys-row">
+                      <span>{what}</span>
+                      <span>
+                        {keys.map((k) => (
+                          <span key={k} className="zb-k zb-k-keep">
+                            {k}
                           </span>
-                          <span>{what}</span>
-                        </div>
-                      ))}
+                        ))}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
         </div>

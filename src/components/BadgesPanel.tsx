@@ -65,6 +65,7 @@ export const BadgesPanel: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<{ def: BadgeDef; k: number } | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
   const lastScore = useRef<{ hanzi: string; score: number } | null>(null);
 
   // Persist.
@@ -160,7 +161,7 @@ export const BadgesPanel: React.FC = () => {
 
       {/* Badge case (B) */}
       {open && (
-        <div id="badges-panel" className="zb-scrim z-50 pointer-events-auto" style={{ ['--panel-w' as string]: '640px' }} onClick={() => setOpen(false)}>
+        <div id="badges-panel" className="zb-scrim z-50 pointer-events-auto" style={{ ['--panel-w' as string]: '480px' }} onClick={() => setOpen(false)}>
           <div className="zb-panel select-none" role="dialog" aria-label="Badges" onClick={(e) => e.stopPropagation()}>
             <div className="zb-bar">
               <div className="zb-bar-title" style={{ paddingLeft: 14 }}>
@@ -175,18 +176,30 @@ export const BadgesPanel: React.FC = () => {
               </button>
             </div>
             <div className="zb-panel-body">
-              <div className="zb-badges">
-                {BADGE_DEFS.map((b) => {
-                  const e = earned[b.id];
-                  const t = tierOf(b.id, e, mastery);
-                  return (
-                    <button key={b.id} type="button" className="zb-badge" data-badge={b.id} data-earned={e ? '1' : '0'} data-new={b.id === newest && b.id === fresh ? '1' : undefined} onClick={() => listen(b.hanzi, b.pinyin)} title={e ? `${b.ability} · ${b.english}` : artFor(b.id).hint} aria-label={e ? `${b.english}: hear it` : artFor(b.id).hint}>
-                      <Medal id={b.id} hanzi={b.hanzi} size={60} tier={t} locked={!e} />
-                      <span className="zb-badge-name">{e ? b.pinyin : ''}</span>
+              {/* the ones you have, large; the ones to come, small and quiet (hover or tap for how) */}
+              {got.length > 0 && (
+                <div className="zb-badges">
+                  {got.map((b) => {
+                    const e = earned[b.id];
+                    return (
+                      <button key={b.id} type="button" className="zb-badge" data-badge={b.id} data-earned="1" data-new={b.id === newest && b.id === fresh ? '1' : undefined} onClick={() => listen(b.hanzi, b.pinyin)} title={`${b.ability} · ${b.english}`} aria-label={`${b.english}: hear it`}>
+                        <Medal id={b.id} hanzi={b.hanzi} size={60} tier={tierOf(b.id, e, mastery)} />
+                        <span className="zb-badge-name">{b.pinyin}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {got.length < BADGE_DEFS.length && (
+                <div className="zb-badges" data-locked="">
+                  {BADGE_DEFS.filter((b) => !earned[b.id]).map((b) => (
+                    <button key={b.id} type="button" className="zb-badge" data-badge={b.id} data-earned="0" onClick={() => setHint(artFor(b.id).hint)} title={artFor(b.id).hint} aria-label={artFor(b.id).hint}>
+                      <Medal id={b.id} hanzi={b.hanzi} size={34} tier="bronze" locked />
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
+              <div className="zb-badge-hint" role="status">{hint ?? (got.length ? '' : 'Say a word out loud to earn your first.')}</div>
             </div>
           </div>
         </div>

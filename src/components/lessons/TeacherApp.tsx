@@ -5,9 +5,8 @@ import { LESSONS, LESSON_BY_ID, lessonTeachIds } from '../../lessons/content';
 import { UNITS } from '../../lessons/curriculum';
 import { TOUR } from '../../lessons/tour';
 import { ERRANDS } from '../../lessons/errands';
-import { TEACHER } from '../../lessons/teacher';
 import { phrasebook } from '../../learn/phrasebook';
-import { TeacherAvatar, SubLine } from './LessonsLayer';
+import { SubLine } from './LessonsLayer';
 import { STORIES, type Story } from '../../lessons/stories';
 import { idsInText } from '../../lessons/runner';
 import { listen } from '../../services/geminiClient';
@@ -51,13 +50,9 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   return (
     <div className="ta-app flex-1 min-h-0 flex flex-col">
-      <div className="flex items-center gap-2.5" style={{ padding: '10px 12px 8px' }}>
-        <TeacherAvatar size={30} live={lessons.isPerson()} />
-        <span className="zb-hz" lang="zh-Hans" style={{ fontSize: 15 }}>{TEACHER.cn}</span>
-      </div>
-      <div className="ta-seg" style={{ padding: '0 10px' }} role="tablist">
+      <div className="zb-tabs" role="tablist">
         {TABS.map(([t, label]) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-on={tab === t ? '' : undefined}>
+          <button key={t} type="button" role="tab" className="zb-tab" aria-selected={tab === t} onClick={() => setTab(t)}>
             {label}
           </button>
         ))}
@@ -70,25 +65,35 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               <Row title={act.cn} sub={lessons.hud.objective?.text ?? act.title} onClick={() => { lessons.quit(); }} right={<span className="ta-row-fig">Stop</span>} tone="primary" />
             ) : (
               <>
-                {now && <Row id="teacher-now" tone="primary" title={now.lesson.cn} sub={`${now.lesson.title} · ${now.why === 'here' ? 'for where you are' : now.why === 'first' ? 'first' : now.why === 'next' ? 'next' : 'again'}`} onClick={() => go(lessons.startLesson(now.lesson.id))} />}
+                {now && (
+                  <button type="button" id="teacher-now" className="pn-hero" onClick={() => go(lessons.startLesson(now.lesson.id))}>
+                    <span className="pn-hero-hz zb-hz" lang="zh-Hans">{now.lesson.cn}</span>
+                    <span className="pn-hero-sub">
+                      {now.lesson.title}
+                      {now.why === 'here' ? ' · for where you are' : now.why === 'refresh' ? ' · again' : ''}
+                    </span>
+                    <span className="pn-hero-go">
+                      <span className="zb-hz" lang="zh-Hans">开始</span> Start
+                    </span>
+                  </button>
+                )}
                 {next && next.id !== now?.lesson.id && <Row title={next.cn} sub={`${next.title} · next`} onClick={() => go(lessons.startLesson(next.id))} />}
                 <Row id="teacher-tour" title={TOUR.cn} sub={st.tourStop ? `Walking tour · stop ${st.tourStop + 1} of ${TOUR.stops.length}` : `Walking tour · ${TOUR.stops.length} stops`} onClick={() => go(lessons.startTour())} />
                 {open.length > 0 && <div className="ta-label">Errands</div>}
-                {open.slice(0, 3).map((e) => <Row key={e.id} title={e.msg.hz} sub={`${e.fromCn} · ${e.msg.en}`} onClick={() => go(lessons.startErrand(e.id))} />)}
+                {open.slice(0, 2).map((e) => <Row key={e.id} title={e.msg.hz} sub={`${e.fromCn} · ${e.msg.en}`} onClick={() => go(lessons.startErrand(e.id))} />)}
                 {!open.length && ERRANDS.length - Object.keys(st.errandsDone).length === 0 && <div className="ta-label">All errands done. 很好！</div>}
               </>
             )}
             {lessons.inbox.length > 0 && <div className="ta-label">Messages</div>}
-            {[...lessons.inbox].reverse().slice(0, 6).map((m) => (
+            {[...lessons.inbox].reverse().slice(0, 3).map((m) => (
               <Row
                 key={m.id}
-                title={m.text}
+                title={<span className="pn-clamp">{m.text}</span>}
                 sub={m.line ? `${m.fromCn} · ${m.line.en}` : m.fromCn}
                 onClick={m.action && !m.read ? () => go(lessons.act_on(m)) : undefined}
                 right={m.action && !m.read ? <span className="ta-row-fig" data-acc="">{m.action.label}</span> : <span />}
               />
             ))}
-            {!lessons.inbox.length && <div className="ta-label">“{TEACHER.bio}”</div>}
           </>
         )}
         {tab === 'read' && !story && (
@@ -101,7 +106,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         )}
         {tab === 'read' && story && (
           <>
-            <Row title={story.cn} sub={story.title} onClick={() => setStory(null)} right={<span className="ta-row-fig">Back</span>} />
+            <Row title={story.cn} sub={story.title} onClick={() => setStory(null)} right={<span className="ta-row-fig">All stories</span>} />
             {story.lines.map((l, i) => (
               <button key={i} type="button" className="ta-row" onClick={() => void listen(l.hz, l.py)?.catch?.(() => undefined)}>
                 <SubLine l={l} mode={lessonStore.settings.subs === 'off' ? 'hz' : lessonStore.settings.subs} size={16} speaker={i === 0 || story.lines[i - 1].who !== l.who} />
@@ -111,8 +116,10 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         )}
         {tab === 'course' && (
           <>
-            <div className="ta-label zb-num" style={{ marginTop: 4 }}>
-              {doneCount}/{LESSONS.length} lessons · {phrasebook.count()} words · {st.asked ? Math.round((100 * st.firstTry) / st.asked) : 0}% first time
+            <div className="pn-figs" id="course-figs">
+              <span><b className="zb-num">{doneCount}<i>/{LESSONS.length}</i></b> lessons</span>
+              <span><b className="zb-num">{phrasebook.count()}</b> words</span>
+              <span><b className="zb-num">{st.asked ? Math.round((100 * st.firstTry) / st.asked) : 0}<i>%</i></b> first try</span>
             </div>
             {UNITS.map((u) => {
               const ls = u.lessons.map((id) => LESSON_BY_ID[id]).filter(Boolean);
@@ -125,9 +132,9 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     <span className="ta-row-sub" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.title}</span>
                     <span className="ta-row-fig">{strong}/{ids.length}</span>
                   </div>
-                  <div className="ta-seg" style={{ flexWrap: 'wrap', marginTop: 6 }}>
+                  <div className="pn-chips">
                     {ls.map((l) => (
-                      <button key={l.id} type="button" onClick={() => go(lessons.startLesson(l.id))} data-on={lessonStore.isDone(l.id) ? '' : undefined} style={{ flex: 'none', padding: '0 10px' }} lang="zh-Hans" title={l.title}>
+                      <button key={l.id} type="button" onClick={() => go(lessons.startLesson(l.id))} data-on={lessonStore.isDone(l.id) ? '' : undefined} lang="zh-Hans" title={l.title}>
                         {l.cn}
                       </button>
                     ))}
@@ -142,7 +149,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <Setting
               label="Subtitles"
               value={lessonStore.settings.subs}
-              opts={[['all', 'All'], ['hzpy', '汉字 + pinyin'], ['hz', '汉字'], ['off', 'Off']] as [SubMode, string][]}
+              opts={[['all', 'All'], ['hzpy', 'Pinyin'], ['hz', '汉字'], ['off', 'Off']] as [SubMode, string][]}
               set={(v) => lessonStore.set('subs', v)}
             />
             <Setting
@@ -152,7 +159,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               set={(v) => lessonStore.set('labels', v)}
             />
             <Setting label="Car radio" value={lessonStore.settings.radio ? 'on' : 'off'} opts={[['on', 'On'], ['off', 'Off']]} set={(v) => lessonStore.set('radio', v === 'on')} />
-            <Setting label="Texts from 黄老师" value={lessonStore.settings.nudges ? 'on' : 'off'} opts={[['on', 'On'], ['off', 'Only when I ask']]} set={(v) => lessonStore.set('nudges', v === 'on')} />
+            <Setting label="Texts from 黄老师" value={lessonStore.settings.nudges ? 'on' : 'off'} opts={[['on', 'On'], ['off', 'When I ask']]} set={(v) => lessonStore.set('nudges', v === 'on')} />
           </>
         )}
       </div>
@@ -162,11 +169,11 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 function Setting<T extends string>({ label, value, opts, set }: { label: string; value: T; opts: [T, string][]; set: (v: T) => void }) {
   return (
-    <div style={{ padding: '0 0 4px' }}>
+    <div className="pn-setting">
       <div className="ta-label">{label}</div>
-      <div className="ta-seg">
+      <div className="pn-seg" role="radiogroup" aria-label={label}>
         {opts.map(([v, l]) => (
-          <button key={v} type="button" onClick={() => set(v)} data-on={value === v ? '' : undefined}>
+          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => set(v)} data-on={value === v ? '' : undefined}>
             {l}
           </button>
         ))}
