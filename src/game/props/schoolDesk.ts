@@ -324,7 +324,7 @@ function doodles(c: CanvasRenderingContext2D, w: number, h: number) {
   // a durian, bottom left: an oval with spikes, and its smell lines
   c.strokeStyle = '#2f7a3a';
   c.lineWidth = 5;
-  const dx = 150, dy = h - 120;
+  const dx = w - 720, dy = h - 110; // beside the car, clear of the word rows
   c.beginPath();
   c.ellipse(dx, dy, 62, 48, 0, 0, Math.PI * 2);
   c.stroke();
@@ -394,12 +394,12 @@ function drawBoard(c: CanvasRenderingContext2D, w: number, h: number, title: str
   }
   // the words: big hanzi, pinyin and English beside them
   const shown = lines.slice(0, 3);
-  const rowH = shown.length > 2 ? 210 : 250;
-  let y = 340;
+  const rowH = shown.length > 2 ? 200 : 240;
+  let y = 336;
   for (const l of shown) {
     c.fillStyle = INK[l.ink ?? 'blue'];
     if (l.hz) {
-      const size = l.hz.length > 4 ? 120 : 170;
+      const size = l.hz.length > 4 ? 110 : 150;
       c.font = `600 ${size}px ${CN}`;
       c.save();
       c.translate(80, y);
@@ -407,11 +407,12 @@ function drawBoard(c: CanvasRenderingContext2D, w: number, h: number, title: str
       c.fillText(l.hz, 0, 0);
       const hw = c.measureText(l.hz).width;
       c.restore();
-      c.font = `500 64px ${HAND}`;
-      c.fillText(l.py ?? '', 120 + hw, y + 16);
+      // readable from the desk: pinyin and English at about half the hanzi's height
+      c.font = `600 84px ${HAND}`;
+      c.fillText(l.py ?? '', 116 + hw, y + 2, w - 176 - hw);
       c.fillStyle = INK.black;
-      c.font = `400 52px ${HAND}`;
-      c.fillText(l.en ?? '', 120 + hw, y + 92);
+      c.font = `400 68px ${HAND}`;
+      c.fillText(l.en ?? '', 116 + hw, y + 94, w - 176 - hw);
     } else if (l.en) {
       c.font = `400 52px ${HAND}`;
       c.fillText(l.en, 80, y);

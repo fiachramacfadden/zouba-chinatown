@@ -76,7 +76,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     if (asideTimer.current) clearTimeout(asideTimer.current);
     asideTimer.current = setTimeout(() => setAside(null), 2600);
   };
-  const propsRef = useRef<{ root: THREE.Group; board: Whiteboard; boardAt: THREE.Vector3 } | null>(null);
+  const propsRef = useRef<{ root: THREE.Group; board: Whiteboard; boardAt: THREE.Vector3; eye: THREE.Vector3 } | null>(null);
 
   const cleanup = () => {
     const pr = propsRef.current;
@@ -96,7 +96,7 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
    * board, her place and the camera are all on open ground, never in a traffic lane or a wall.
    * side() points to the screen's left when the camera looks along fwd.
    */
-  const findSet = (e: GameEngine, P0: THREE.Vector3, f0: THREE.Vector3) => {
+  const findSet = async (e: GameEngine, P0: THREE.Vector3, f0: THREE.Vector3) => {
     const lay = (P: THREE.Vector3, f: THREE.Vector3) => {
       const s = new THREE.Vector3(f.z, 0, -f.x);
       const D = P.clone().addScaledVector(f, 0.9);
@@ -107,7 +107,26 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
     const clear = (L: ReturnType<typeof lay>) => {
       const pts = [L.P, L.D, L.B, L.stand, L.B.clone().addScaledVector(L.s, 0.75), L.B.clone().addScaledVector(L.s, -0.75), L.P.clone().lerp(L.B, 0.5)];
-      return pts.every((q) => e.learnSpotClear(q.x, q.z, 0.4)) && e.learnSpotClear(L.cam.x, L.cam.z, 0.3, true) && seen(L);
+      return pts.every((q) => e.learnSpotClear(q.x, q.z, 0.4)) && e.learnSpotClear(L.cam.x, L.cam.z, 0.3, true) && seen(L) && solid(L, pts);
+    };
+    /**
+     * The real test, in 3D (only for layouts that pass the cheap ones): nothing waist-high where you,
+     * the desk, the board, she and the camera stand (no shrub bed, bench or planter), and clear sight
+     * from the camera to the board, the word card, the desk and her.
+     */
+    const solid = (L: ReturnType<typeof lay>, pts: THREE.Vector3[]) => {
+      if (![...pts, L.cam].every((q) => e.learnHeadroom(q.x, q.z) === 0)) return false;
+      const y = (q: THREE.Vector3, h: number) => ({ x: q.x, y: e.learnFloorY(q.x, q.z) + h, z: q.z });
+      const eye = y(L.cam, 1.7);
+      const aims = [
+        y(L.B, 1.35),
+        y(L.B.clone().addScaledVector(L.s, 0.55), 1.65),
+        y(L.B.clone().addScaledVector(L.s, -0.55), 1.65),
+        y(L.B.clone().addScaledVector(L.s, 1.45), 1.55),
+        y(L.D, 0.78),
+        y(L.stand, 1.5),
+      ];
+      return aims.every((a) => e.learnSightClear(eye, a));
     };
     /**
      * The camera must see the whole board, the desk and her place: no pillar, pole or hydrant on the
@@ -126,17 +145,29 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     };
     const turn = (f: THREE.Vector3, a: number) => new THREE.Vector3(f.x * Math.cos(a) + f.z * Math.sin(a), 0, -f.x * Math.sin(a) + f.z * Math.cos(a));
     const yaws = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI];
+    // the 3D checks cost a little: spread the search over frames so the game never hitches
+    let slice = performance.now();
+    let longest = 0;
+    const done = <T,>(v: T) => {
+      (window as unknown as { __classSliceMs?: number }).__classSliceMs = Math.round(Math.max(longest, performance.now() - slice));
+      return v;
+    };
     for (const r of [0, 2, 4, 6, 8, 11, 14, 18, 22]) {
       const rings = r === 0 ? [0] : Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6);
       for (const a of rings) {
         const P = P0.clone().add(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r));
         for (const y of yaws) {
+          if (performance.now() - slice > 8) {
+            longest = Math.max(longest, performance.now() - slice);
+            await new Promise((res) => requestAnimationFrame(() => res(null)));
+            slice = performance.now();
+          }
           const L = lay(P, turn(f0, y));
-          if (clear(L)) return L;
+          if (clear(L)) return done(L);
         }
       }
     }
-    return null;
+    return done(null);
   };
 
   /** A short dip to black while the class is staged somewhere else (as in a cutscene). */
@@ -182,7 +213,15 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     const f0 = new THREE.Vector3(w.player.x - w.camera.position.x, 0, w.player.z - w.camera.position.z);
     if (f0.lengthSq() < 1e-4) f0.set(0, 0, 1);
     f0.normalize();
-    const L = findSet(e, P0, f0);
+    const t0 = performance.now();
+    const L = await findSet(e, P0, f0);
+    if (abortRef.current) {
+      learnUi.release('class');
+      setPhase('idle');
+      setInfo(null);
+      return 'left';
+    }
+    (window as unknown as { __classFindMs?: number }).__classFindMs = Math.round(performance.now() - t0);
     if (!L) {
       learnUi.release('class');
       setPhase('idle');
@@ -207,12 +246,12 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
     const by = board.group.position.y;
     // the word card sits beside the board (screen left), so it never covers the writing
     const cardAt = B.clone().addScaledVector(side, 1.45);
-    propsRef.current = { root, board, boardAt: new THREE.Vector3(cardAt.x, by + 1.55, cardAt.z) };
+    propsRef.current = { root, board, boardAt: new THREE.Vector3(cardAt.x, by + 1.55, cardAt.z), eye: new THREE.Vector3(L.cam.x, e.learnFloorY(L.cam.x, L.cam.z) + 1.7, L.cam.z) };
     board.write('上课！', []);
     // a staged shot: from behind your right shoulder, the board in the middle, desk and teacher in frame
     const look = D0.clone().lerp(B, 0.6).addScaledVector(side, 0.35);
     e.learnShot({ pos: { x: L.cam.x, y: by + 1.7, z: L.cam.z }, look: { x: look.x, y: by + 1.1, z: look.z }, fov: 40 });
-    e.learnHoldTraffic({ x: (P.x + B.x) / 2, z: (P.z + B.z) / 2, r: 16 });
+    e.learnHoldTraffic({ x: (P.x + B.x) / 2, z: (P.z + B.z) / 2, r: 16, walk: { x: (P.x + B.x) / 2, z: (P.z + B.z) / 2, r: 3.6 } });
     e.sitOnSpot();
     if (moved) await dip(false);
 
@@ -395,7 +434,10 @@ export const ClassLayer: React.FC<Props> = ({ engine, tel, blocked }) => {
         const b = pr.root.getObjectByName('whiteboard');
         // on open ground: neither prop stands in a traffic lane or a wall
         const clear = [d, b].every((o) => o && engine?.learnSpotClear(o.position.x, o.position.z, 0.1));
-        return { desk: Boolean(d), board: Boolean(b), clear };
+        // nothing waist-high under the set, and the staged camera sees the board and the desk
+        const open = [d, b].every((o) => o && engine?.learnHeadroom(o.position.x, o.position.z) === 0);
+        const seen = [b && { x: b.position.x, y: b.position.y + 1.35, z: b.position.z }, d && { x: d.position.x, y: d.position.y + 0.78, z: d.position.z }].every((q) => q && engine?.learnSightClear(pr.eye, q));
+        return { desk: Boolean(d), board: Boolean(b), clear, open, seen };
       },
       resetIntro: () => localStorage.removeItem(INTRO_KEY),
     };

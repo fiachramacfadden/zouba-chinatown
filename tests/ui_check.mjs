@@ -327,6 +327,11 @@ try {
   ok(cs0.st.phase === 'arriving' || cs0.st.phase === 'class', `Z summons a class (${cs0.st.phase}, ${cs0.st.cls})`);
   ok(cs0.props && cs0.props.desk && cs0.props.board, 'a desk and a whiteboard appear');
   ok(cs0.props && cs0.props.clear, 'the desk and board stand on open ground (no traffic lane, no wall)');
+  ok(cs0.props && cs0.props.open, 'nothing waist-high under the desk or the board (no shrub bed, bench or planter)');
+  const fm = await ev(() => ({ total: window.__classFindMs, slice: window.__classSliceMs }));
+  console.log('  class set found in', fm.total, 'ms; longest frame slice', fm.slice, 'ms');
+  ok(fm.slice < 40, `finding a place for the class never stalls a frame (${fm.slice} ms)`);
+  ok(cs0.props && cs0.props.seen, 'the staged camera has a clear view of the board and the desk');
   ok(cs0.st.items.length >= 1 && cs0.st.items.length <= 3, `the class has 1-3 items (${cs0.st.items.join(', ')})`);
   await until(() => window.__class.state().phase === 'class', 20000, 'her to arrive');
   await sleep(600);

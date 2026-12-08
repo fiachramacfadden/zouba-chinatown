@@ -5135,6 +5135,11 @@ export class GameEngine {
         const ahead = samplePolyline(st.path.points, st.path.cumLengths, st.dist + st.dir * 0.9);
         const ax = ahead.x + Math.cos(ahead.heading) * st.side;
         const az = ahead.z - Math.sin(ahead.heading) * st.side;
+        const lw = this.learnHold?.walk; // the teacher's class: walkers turn back rather than cross the set
+        if (lw && Math.hypot(ax - lw.x, az - lw.z) < lw.r && Math.hypot(ax - lw.x, az - lw.z) < Math.hypot(st.group.position.x - lw.x, st.group.position.z - lw.z)) {
+          st.dir = st.dir > 0 ? -1 : 1;
+          continue;
+        }
         const dPlayer = Math.hypot(ax - this.playerPos.x, az - this.playerPos.z);
         if (!this.activeVehicle && dPlayer < PERSON_HIT + 0.05) {
           if (!st.blockedSince) st.blockedSince = nowMs;
@@ -6116,9 +6121,68 @@ export class GameEngine {
    * nothing here touches the player, the camera or vehicles. Resolves on arrival.
    */
   /** Traffic holds short of this circle (the teacher's class), or null. */
-  private learnHold: { x: number; z: number; r: number } | null = null;
-  public learnHoldTraffic(h: { x: number; z: number; r: number } | null) {
+  private learnHold: { x: number; z: number; r: number; walk?: { x: number; z: number; r: number } } | null = null;
+  /** Traffic waits outside r; walkers turn back before stepping into `walk` (the class set). */
+  public learnHoldTraffic(h: { x: number; z: number; r: number; walk?: { x: number; z: number; r: number } } | null) {
     this.learnHold = h;
+  }
+
+  /**
+   * Static world meshes for the class's sight checks (read-only; cached for a moment): no people,
+   * no player, no sky, nothing see-through (soft shadows, glass), no skinned or animated meshes.
+   */
+  private learnRayCache: { at: number; x: number; z: number; list: THREE.Object3D[] } | null = null;
+  private learnRayTargets(x: number, z: number) {
+    const now = performance.now();
+    const c = this.learnRayCache;
+    // sight lines are a few metres long: meshes within 45 m of a centre serve every query within 30 m
+    if (c && now - c.at < 3000 && Math.hypot(x - c.x, z - c.z) < 30) return c.list;
+    const skip = new Set<THREE.Object3D>([this.playerRoot, this.skyDome.mesh]);
+    for (const p of this.people) skip.add(p.obj);
+    for (const st of this.strollers) skip.add(st.group);
+    const list: THREE.Object3D[] = [];
+    const sph = new THREE.Sphere();
+    const walk = (o: THREE.Object3D) => {
+      if (!o.visible || skip.has(o) || o.name === 'class-set') return;
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry) {
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        if (!mats.some((q) => q && q.transparent && q.opacity < 0.95)) {
+          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+          const bs = m.geometry.boundingSphere;
+          if (bs) {
+            sph.copy(bs).applyMatrix4(m.matrixWorld);
+            if (Math.hypot(sph.center.x - x, sph.center.z - z) - sph.radius < 45) list.push(m);
+          }
+        }
+      }
+      for (const ch of o.children) walk(ch);
+    };
+    walk(this.scene);
+    this.learnRayCache = { at: now, x, z, list };
+    return list;
+  }
+  private learnRay = new THREE.Raycaster();
+  /** True when nothing solid stands on the line from a to b (the last `endPad` metres are not tested). */
+  public learnSightClear(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, endPad = 0.3) {
+    const from = new THREE.Vector3(a.x, a.y, a.z);
+    const dir = new THREE.Vector3(b.x, b.y, b.z).sub(from);
+    const len = dir.length();
+    if (len <= endPad) return true;
+    this.learnRay.set(from, dir.normalize());
+    this.learnRay.near = 0.05;
+    this.learnRay.far = len - endPad;
+    return this.learnRay.intersectObjects(this.learnRayTargets(a.x, a.z), false).length === 0;
+  }
+  /** Height above the floor of anything standing at x,z below `h` metres (a bush, bench, planter), or 0. */
+  public learnHeadroom(x: number, z: number, h = 1.9) {
+    const y0 = this.city.getWalkableFloorY(x, z);
+    this.learnRay.set(new THREE.Vector3(x, y0 + h, z), new THREE.Vector3(0, -1, 0));
+    this.learnRay.near = 0;
+    this.learnRay.far = h - 0.25;
+    const hit = this.learnRay.intersectObjects(this.learnRayTargets(x, z), false)[0];
+    return hit ? h - hit.distance : 0;
   }
 
   /** Clear open ground for a prop or the camera: off the road, not inside a building or street furniture. */
