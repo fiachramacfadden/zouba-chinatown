@@ -55,7 +55,6 @@ import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './tr
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
 import type { Attire } from './maxwellHall';
 import type { RbHd } from './peopleHd';
-import { bakePeopleSprites } from './peopleSprites';
 import { RB_POOL } from './crowdCatalog';
 import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
@@ -71,6 +70,8 @@ import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers,
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { interiors } from '../interiors';
+import type { RoomPeopleApi } from './shopRooms/types';
+import { shopRooms } from './shopRooms/system';
 import { EntryDirector } from './vehicles/entry';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
@@ -80,6 +81,8 @@ import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
 import { playMandarinPronunciation } from '../services/geminiClient';
+import { DRESS_RANGE, FREE_RANGE, MaxwellDressing } from './hawker/maxwellDressing';
+import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ } from './chinatownGps';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -481,6 +484,8 @@ export class GameEngine {
   private ambientMixers: THREE.AnimationMixer[] = [];
   private strollers: AmbientStroller[] = [];
   private people: PersonEntity[] = [];
+  /** Makes and releases the people inside real shop rooms (set once the avatars have loaded). */
+  public roomPeople: RoomPeopleApi | null = null;
   private nearPerson: PersonEntity | null = null;
   private pendingShake: PersonEntity | null = null;
   /** Person the player is talking to (card / quiz open): kept ~0.9 m apart, facing each other. */
@@ -755,6 +760,7 @@ export class GameEngine {
     bootMark('quality');
     this.city = buildPhotorealisticSingapore(this.scene);
     interiors.attach(this.scene);
+    shopRooms.attach(this.scene, this.renderer);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {
@@ -1611,6 +1617,58 @@ export class GameEngine {
         addPerson(h, root, h.clips.idle, 'diner', dn.female);
       });
 
+      // People inside the real shop rooms (shopRooms/system.ts) come and go with distance: the same Rocketbox
+      // bodies, seat fit, everyday activity and LOD as everyone else, made on demand and released again.
+      this.roomPeople = {
+        spawn: (s) => {
+          const role: LookRole = s.role === 'diner' ? 'diner' : s.role === 'staff' ? 'cook' : 'ped';
+          const v = Math.max(1, s.variant);
+          // an older auntie or uncle: the crowd picker keeps to the archetype (elder, Chinese) and the work clothes go on top
+          const h = s.elder
+            ? makeHuman(s.female, v, s.role === 'diner' ? 'diner' : 'ped', { ...pickLook(s.female, v, 'ped'), archetype: s.female ? 'auntie' : 'uncle' }, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined, keepArchetype: true })
+            : makeHuman(s.female, v, role, undefined, { at: { x: s.x, z: s.z }, attire: s.attire as Attire | undefined });
+          if (s.role === 'staff') h.model.userData.zbStaff = true;
+          // their arms are posed onto the real table by the room (shopRooms/roomPose.ts), not by the hawker-table layer
+          if (s.tablePose) h.model.userData.zbTablePose = true;
+          if (s.role === 'diner') {
+            const root = place(h, h.clips.idle, s.x, s.y + 0.45 - h.hip, s.z, s.heading, false);
+            const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
+            root.traverse((o: any) => {
+              if (!o.isBone) return;
+              if (o.name === 'LeftUpLeg') bones.thighL = o;
+              if (o.name === 'LeftLeg') bones.shinL = o;
+              if (o.name === 'RightUpLeg') bones.thighR = o;
+              if (o.name === 'RightLeg') bones.shinR = o;
+            });
+            // fitSeated seats people on a 0.49 m stool: a chair of another height is the same fit on a shifted floor
+            const floor = s.y + ((s.seat ?? 0.49) - 0.49);
+            const fit = h.rocketbox ? this.fitSeated(root, bones, s.x, floor, s.z, s.heading) : null;
+            this.seatedDiners.push({ root, heading: s.heading, bones, ...fit });
+            const person = addPerson(h, root, h.clips.idle, 'diner', s.female);
+            return { root, mixer: h.mixer, person };
+          }
+          const clip = s.clip === 'cook' ? h.clips.cook : s.clip === 'idle' || s.clip === 'walk' ? h.clips.idle : s.talk ? h.clips.talk : h.clips.idle;
+          const root = place(h, clip, s.x, s.y, s.z, s.heading, false);
+          const person = addPerson(h, root, clip, s.role === 'staff' ? 'cook' : 'standing', s.female, s.name);
+          return { root, mixer: h.mixer, person, clips: s.clip === 'walk' ? { idle: h.clips.idle, walk: h.clips.walk, walkSpeed: walkSpeed(h) } : undefined };
+        },
+        despawn: (r) => {
+          const person = r.person as PersonEntity;
+          this.people = this.people.filter((q) => q !== person);
+          this.seatedDiners = this.seatedDiners.filter((d) => d.root !== r.root);
+          this.ambientMixers = this.ambientMixers.filter((m) => m !== r.mixer);
+          if (this.nearPerson === person) this.nearPerson = null;
+          this.life.release(person);
+          r.mixer.stopAllAction();
+          r.mixer.uncacheRoot(r.root);
+          r.root.removeFromParent();
+          // bodies share geometry and materials; only the clone's bone texture is its own
+          r.root.traverse((o: any) => {
+            if (o.isSkinnedMesh) o.skeleton?.dispose();
+          });
+        },
+      };
+
       // Conversing Sidewalk Pairs
       this.city.chatPairs.forEach((pair, pIdx) => {
         if (!onFootpath(pair.x, pair.z) || !onFootpath(pair.x + 0.65, pair.z + 0.85)) {
@@ -1712,8 +1770,6 @@ export class GameEngine {
       }
 
       this.makeHumanFn = makeHuman;
-      // People seen through the shop windows: Rocketbox cut-outs baked once into the interior atlases.
-      setTimeout(() => void bakePeopleSprites(this.renderer, makeHuman, (m) => rb.hd.untrack(m)).catch((e) => console.warn('people sprites', e)), 0);
       for (let i = 0; i < DRIVER_POOL; i++) this.driverPool.push(this.makeDriver());
     } catch (err) {
       console.error('Human load error:', err);
@@ -2659,6 +2715,45 @@ export class GameEngine {
   }
 
   /**
+   * Maxwell's close-up dressing (hawker/maxwellDressing.ts): built when the camera comes within
+   * DRESS_RANGE of the hall, freed beyond FREE_RANGE. While it is up, the hall's simple stall props
+   * and steam puffs are hidden. Its reflection probe is captured a few frames after the build.
+   */
+  private mxDressing: MaxwellDressing | null = null;
+  private mxDressingFrames = 0;
+  private updateMaxwellDressing(t: number) {
+    const lod = this.city?.maxwellStallLod;
+    if (!lod || !this.gpuReady) return;
+    const c = this.camera.position;
+    const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
+    if (!this.mxDressing && d < DRESS_RANGE) {
+      try {
+        this.mxDressing = new MaxwellDressing(this.quality.tier, lod);
+        this.scene.add(this.mxDressing.root);
+        this.mxDressingFrames = 0;
+        for (const p of this.city.steamParticles) p.mesh.visible = false;
+        (window as any).__mxDressing = this.mxDressing;
+      } catch (e) {
+        console.warn('Maxwell dressing failed', e);
+        this.mxDressing = null;
+      }
+    } else if (this.mxDressing && d > FREE_RANGE) {
+      this.mxDressing.dispose();
+      this.mxDressing = null;
+      for (const p of this.city.steamParticles) p.mesh.visible = true;
+    }
+    if (!this.mxDressing) return;
+    this.mxDressing.update(c, t);
+    if (++this.mxDressingFrames === 30) {
+      try {
+        this.mxDressing.captureProbe(this.renderer, this.scene);
+      } catch (e) {
+        console.warn('Maxwell probe failed', e);
+      }
+    }
+  }
+
+  /**
    * The world art is built from thousands of small primitives (railings, lamp posts, bollards,
    * signs, trees), each its own draw call. Once the world is built, meshes that have stayed put
    * are merged per material and per 64 m ground cell: same pixels, a fraction of the draw calls.
@@ -2682,6 +2777,7 @@ export class GameEngine {
       this.city.ceilingFans.forEach(ex);
       this.city.riverBoats.forEach((b) => ex(b.group));
       this.city.steamParticles.forEach((p) => ex(p.mesh));
+      ex(this.city.maxwellStallLod); // its zones swap with the close-up dressing (hawker/maxwellDressing.ts)
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
@@ -6043,6 +6139,7 @@ export class GameEngine {
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
+    this.updateMaxwellDressing(elapsed);
     for (const p of this.city.steamParticles) {
       const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
       p.mesh.position.set(p.origin.x + Math.sin(elapsed + p.phase) * 0.08, p.origin.y + t * 2.0, p.origin.z);
@@ -6814,6 +6911,9 @@ export class GameEngine {
 
     this.updatePlayer(dt);
     interiors.update(this.playerPos.x, this.playerPos.z);
+    shopRooms.setTier(this.quality.tier);
+    shopRooms.setPeopleApi(this.roomPeople);
+    shopRooms.update(this.camera.position, dt);
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);
@@ -6825,6 +6925,7 @@ export class GameEngine {
     this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.life.apply(now, this.camera.position);
+    shopRooms.pose(dt, this.camera.position, this.activeVehicle ? null : this.playerPos);
     this.applyHandshakePoses();
     this.chaos.applyPoses(now);
     if (!this.activeVehicle) this.shovePose.apply(now, this.playerYaw);

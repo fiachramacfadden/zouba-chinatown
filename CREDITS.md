@@ -127,3 +127,11 @@ Original work, made for this project: `public/models/landmarks/mariamman.bin` an
 signed-distance fields, meshed, reduced to three levels of detail, with paint, relief and occlusion baked from the
 sculpt). No third-party model, scan or photograph is included. The buildings follow dated Wikimedia Commons
 photographs, listed with their licences in `docs/realism/LANDMARK_REFS.md`; those are references only.
+
+## Hawker props (public/textures/props/*)
+- Dish photo atlas: generated with Google Gemini image models from text prompts (see public/data/open/SOURCES.md).
+- Everything else at the stalls and tables (geometry, labels, posters, textures) is procedural and original to ZǒuBa; all brands shown are invented.
+
+## Shop rooms (src/game/shopRooms/*)
+- Room geometry, furniture, equipment, floor textures, menu boards and all printed matter are procedural and original to ZǒuBa; all brands shown are invented.
+- Reference photos (Wikimedia Commons, studied only, nothing shipped): see "Shop rooms behind the shophouse shopfronts" in public/data/open/SOURCES.md.

@@ -145,6 +145,8 @@ export interface SingaporeCityResult {
   lanternMaterial: THREE.MeshStandardMaterial;
   skyscraperMaterials: THREE.MeshStandardMaterial[];
   steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[];
+  /** Maxwell's simple stall props and table food: hidden while hawker/maxwellDressing.ts is built */
+  maxwellStallLod: THREE.Group | null;
   trafficPaths: PolylineTrafficPath[];
   /** Built LTA bus stops (shelter centre), filled once the OSM layer loads. */
   busStops: { x: number; z: number; code: string }[];
@@ -313,6 +315,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const nightLights: THREE.PointLight[] = [];
   const skyscraperMaterials: THREE.MeshStandardMaterial[] = [];
   const steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[] = [];
+  const maxwellOut: { stallLod?: THREE.Group } = {};
   const trafficPaths: PolylineTrafficPath[] = [];
   const strollerPaths: PolylineStrollerPath[] = [];
   const hawkerCooks: HawkerCookSpawn[] = [];
@@ -985,6 +988,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     const stallConfigs = MAXWELL_HERO_STALLS;
 
     buildMaxwellHall(mg, stallConfigs, {
+      get stallLod() {
+        return maxwellOut.stallLod;
+      },
+      set stallLod(g) {
+        maxwellOut.stallLod = g;
+      },
       ceilingFans,
       nightLights,
       steamParticles,
@@ -2046,6 +2055,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
     lanternMaterial,
     skyscraperMaterials,
     steamParticles,
+    get maxwellStallLod() {
+      return maxwellOut.stallLod ?? null;
+    },
     trafficPaths,
     busStops: builtBusStops,
     strollerPaths,

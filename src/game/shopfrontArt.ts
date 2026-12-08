@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { chalkMenu, menuLightbox } from './facadeKit';
-import { drawPersonSprite, onPeopleSprites, SEAT_BACK } from './peopleSprites';
 import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
 import { releaseAfterUpload } from './gpuMemory';
 
@@ -671,10 +670,6 @@ function shutter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   ctx.fillRect(x, y + h - 60, w, 60);
 }
 
-/** Shopkeeper behind a counter whose top is at y (Rocketbox cut-out, peopleSprites.ts). */
-function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
-  drawPersonSprite(ctx, shirt === '#ffffff' || shirt === '#f1f1f1' ? 'staff' : 'stand', x, y + 46 * s, 65 * s, x * 0.37 + y * 1.13, { clipY: y });
-}
 
 function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: ShopEntry, seed: number) {
   const W = 512, H = 512;
@@ -758,7 +753,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillRect(ix + 30, oy + oh - 120, iw - 60, 94);
         ctx.fillStyle = 'rgba(220,240,255,0.35)';
         ctx.fillRect(ix + 36, oy + oh - 116, iw - 72, 36);
-        person(ctx, ix + iw * 0.6, oy + oh - 118, 1.1, '#f1f1f1');
         break;
       case 'kopitiam': {
         // drinks stall at the back, tables, wall menu
@@ -770,7 +764,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillText('咖啡 KOPI 1.60   茶 TEH 1.70   美禄 MILO 2.20', ix + iw / 2, oy + 52);
         ctx.fillStyle = '#9aa4ad';
         ctx.fillRect(ix + iw * 0.55, oy + oh - 150, iw * 0.42, 110);
-        person(ctx, ix + iw * 0.75, oy + oh - 150, 1.1, '#ffffff');
         for (let t = 0; t < 3; t++) {
           const tx = ix + 50 + t * 110;
           ctx.fillStyle = '#e8e8e8';
@@ -812,7 +805,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillRect(ix + 10, oy + oh - 130, iw - 20, 100);
         ctx.fillStyle = '#5b4636';
         ctx.fillRect(ix + 10, oy + oh - 40, iw - 20, 14);
-        person(ctx, ix + iw * 0.3, oy + oh - 130, 1, '#1e3a8a');
         break;
       case 'souvenir':
         items(ctx, ix, oy + 20, iw, oh * 0.75, 'souvenir', seed);
@@ -837,8 +829,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
           ctx.ellipse(tx, oy + oh - 100, 70, 16, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillRect(tx - 66, oy + oh - 100, 132, 50);
-          person(ctx, tx - 40, oy + oh - 92, 0.9, '#2563eb');
-          person(ctx, tx + 44, oy + oh - 92, 0.9, '#db2777');
         }
         ctx.fillStyle = '#ffe8b0';
         for (let i = 0; i < 4; i++) ctx.fillRect(ix + 20 + i * 110, oy + 30, 90, 60);
@@ -882,7 +872,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
           ctx.fillStyle = hash(i + seed) < 0.5 ? '#8b1e10' : '#a3271a';
           ctx.fillRect(ix + iw * 0.5 + (i % 6) * 36, oy + 60 + Math.floor(i / 6) * 50, 32, 40);
         }
-        person(ctx, ix + iw * 0.25, oy + oh - 116, 1, '#ffffff');
         break;
       case 'bar':
         ctx.fillStyle = '#ffb347';
@@ -894,8 +883,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         items(ctx, ix + 20, oy + 70, iw - 40, oh * 0.35, 'bottles', seed);
         ctx.fillStyle = '#5c3a1e';
         ctx.fillRect(ix, oy + oh - 120, iw, 90);
-        person(ctx, ix + 120, oy + oh - 118, 1, '#111827');
-        person(ctx, ix + 300, oy + oh - 118, 1, '#7c3aed');
         break;
       case 'cafe':
         ctx.fillStyle = '#2f4f3e';
@@ -906,7 +893,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ['flat white  5.5', 'long black  4.5', 'iced latte  6', 'kaya toast  4'].forEach((t, i) => ctx.fillText(t, ix + 32, oy + 54 + i * 18));
         ctx.fillStyle = '#c8b59a';
         ctx.fillRect(ix + 200, oy + oh - 120, iw - 210, 90);
-        person(ctx, ix + 300, oy + oh - 118, 1, '#d4d4d4');
         glassOver(ctx, ox, oy, ow, oh, '#1f2a24');
         break;
       case 'tea':
@@ -1657,12 +1643,6 @@ export function buildShopAtlases(): ShopAtlases {
   const paintFronts = () => SHOPS.slice(0, Math.min(32, TEMPLATE_COUNT)).forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
   paintFronts();
   const shopfront = tex(A.c);
-  // the shopkeepers arrive with the Rocketbox avatars: paint again with them in
-  onPeopleSprites(() => {
-    A.ctx.clearRect(0, 0, A.c.width, A.c.height);
-    paintFronts();
-    shopfront.needsUpdate = true;
-  });
   // signboards: one 512 x 64 tile per entry (painted at 1024 x 128 design size, scaled down)
   const S = cv(SIGN_COLS * 512, signRows() * 64);
   SHOPS.forEach((e, i) => {
@@ -1807,10 +1787,6 @@ function iwall(ctx: CanvasRenderingContext2D, X: number, Y: number, col: string)
   ctx.fillStyle = g;
   ctx.fillRect(X, Y, S512, S512);
 }
-/** Someone seen from the waist up over a counter / table line at y (Rocketbox cut-out). */
-function ifig(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
-  drawPersonSprite(ctx, shirt === '#ffffff' ? 'staff' : 'stand', x, y + 44 * s, 65 * s, x * 0.71 + y * 0.53, { clipY: y });
-}
 function pendants(ctx: CanvasRenderingContext2D, X: number, Y: number, n: number, col: string, warm = '#ffcf87') {
   for (let i = 0; i < n; i++) {
     const x = X + (S512 * (i + 0.5)) / n;
@@ -1911,8 +1887,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillRect(X + 60, Y + 130, 392, 120);
       ctx.fillStyle = '#b9bec2';
       ctx.fillRect(X + 60, Y + 250, 392, 10);
-      ifig(ctx, X + 180, Y + 250, 1.4, '#ffffff');
-      ifig(ctx, X + 330, Y + 250, 1.4, '#ffffff');
     } else if (v === 2) {
       // banquette, framed prints, pendant lamps
       frames(ctx, X, Y, seed, 4, 120, '#c9b68a');
@@ -1938,13 +1912,11 @@ const IPAINT: Record<string, IPaint> = {
       pendants(ctx, X, Y, 3, '#2a2a2a');
     }
     tableRow(ctx, X, Y, 3, v === 1 ? '#d9d4c8' : '#4a2f1c', '#222', 400);
-    ifig(ctx, X + 140, Y + 470, 1.2, ['#3d5a80', '#c1121f', '#f2f2f2', '#6b6b6b'][v]);
   },
   eatery: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#f4f1ea', '#f3e3c2', '#e7eef0'][v % 3]);
     menuLightbox(ctx, X + 30, Y + 60, 452, 130, false, seed + v);
     counterTop(ctx, X, Y, 320, '#b9bec2', '#d6d2c8');
-    ifig(ctx, X + 260, Y + 320, 1.5, '#ffffff');
   },
   cafe: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#efe9de', '#2f4a3a', '#d9d0c0'][v % 3]);
@@ -1971,7 +1943,6 @@ const IPAINT: Record<string, IPaint> = {
     ctx.fillRect(X + 90, Y + 280, 110, 56);
     ctx.fillStyle = '#333';
     ctx.fillRect(X + 100, Y + 292, 90, 12);
-    ifig(ctx, X + 330, Y + 340, 1.5, ['#2f2f2f', '#c9b68a', '#ffffff'][v % 3]);
     plant(ctx, X + 470, Y + 340, 0.9);
     pendants(ctx, X, Y, 3, '#111');
   },
@@ -1989,7 +1960,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillRect(X + 60 + i * 95, Y + 420, 6, 92);
       ctx.fillRect(X + 44 + i * 95, Y + 416, 38, 8);
     }
-    ifig(ctx, X + 256, Y + 330, 1.5, '#111111');
   },
   japanese: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, v ? '#2a201a' : '#e8dcc4');
@@ -2002,7 +1972,6 @@ const IPAINT: Record<string, IPaint> = {
     for (let i = 0; i < 4; i++) ctx.fillRect(X + 140 + i * 60, Y + 90, 54, 120);
     bottles(ctx, X, Y, 230, 300, 1, seed, false);
     counterTop(ctx, X, Y, 340, '#d8c09a', '#5a3a22');
-    ifig(ctx, X + 256, Y + 340, 1.5, '#ffffff');
   },
   office: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#d9d6cf', '#3a3d40', '#e8e2d6'][v % 3]);
@@ -2016,7 +1985,6 @@ const IPAINT: Record<string, IPaint> = {
     ctx.fillRect(X + 112, Y + 322, 288, 12);
     plant(ctx, X + 60, Y + 470, 1.4);
     plant(ctx, X + 450, Y + 470, 1.2);
-    if (hash(seed) < 0.6) ifig(ctx, X + 300, Y + 330, 1.3, '#2f3d4f');
     ctx.fillStyle = 'rgba(255,255,240,0.25)';
     ctx.fillRect(X, Y, S512, 14);
   },
@@ -2049,7 +2017,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillRect(X + 350 + i * 52, Y + 430, 40, 12);
       ctx.fillRect(X + 350 + i * 52, Y + 400, 40, 30);
     }
-    ifig(ctx, X + 190, Y + 300, 1.4, '#ffffff');
   },
   beauty: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, v ? '#f3e6e2' : '#2a2422');
@@ -2086,13 +2053,11 @@ const IPAINT: Record<string, IPaint> = {
     ctx.fillRect(X + 150, Y + 400, 212, 14);
     ctx.fillRect(X + 160, Y + 414, 10, 98);
     ctx.fillRect(X + 342, Y + 414, 10, 98);
-    ifig(ctx, X + 420, Y + 470, 1.3, '#2b2b2b');
   },
   hotel: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, v ? '#ece6da' : '#2f2620');
     frames(ctx, X, Y, seed, 3, 100, '#c9a227');
     counterTop(ctx, X, Y, 340, '#d8c09a', v ? '#7a5a3a' : '#1a120c');
-    ifig(ctx, X + 256, Y + 340, 1.5, '#1b1b1b');
     plant(ctx, X + 470, Y + 470, 1.3);
     pendants(ctx, X, Y, 2, '#c9a227');
   },
@@ -2113,7 +2078,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillStyle = '#b9bec2';
       ctx.fillRect(X + 30 + s * 240, Y + 220, 210, 130);
     }
-    ifig(ctx, X + 140, Y + 350, 1.4, '#ffffff');
   },
 };
 
@@ -2141,11 +2105,6 @@ export function buildInteriorAtlas(legacy: (ctx: CanvasRenderingContext2D, X: nu
   paint();
   const t = tex(c.c);
   t.generateMipmaps = true;
-  onPeopleSprites(() => {
-    c.ctx.clearRect(0, 0, c.c.width, c.c.height);
-    paint();
-    t.needsUpdate = true;
-  });
   return t;
 }
 
@@ -2322,17 +2281,7 @@ export function getUnitLook(x: number, z: number, nx: number, nz: number, halfW 
 // ------------------------------------------------------------------ interior mid-ground (tables, chairs, diners) as alpha cut-outs
 
 const FOOD = new Set(['restaurant', 'eatery', 'cafe', 'bar', 'japanese', 'eating house', 'bakery', 'bak kwa']);
-const SHIRTS = ['#f2f2f2', '#2b2b2b', '#3d5a80', '#c1121f', '#6b8f71', '#e9c46a', '#8d6e63', '#b0bec5', '#ef8fa0', '#1f3f7a'];
-
-/** While set, figures paint here (a per-tile layer composited at FIG_ALPHA so the shader can tell people from furniture). */
-let FIG: CanvasRenderingContext2D | null = null;
-const FIG_ALPHA = 0.7;
-function seatedDiner(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number, facing: number) {
-  // seated on the chair at x, facing the table (the sprites face +x)
-  void shirt;
-  drawPersonSprite(FIG ?? ctx, 'seat', x + facing * (SEAT_BACK * 100 - 4) * s, yFloor, 100 * s, seed, { flip: facing < 0 });
-}
-function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: number, top: string, leg: string, seed: number, busy: number) {
+function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: number, top: string, leg: string) {
   // chairs behind
   ctx.fillStyle = leg;
   for (const sx of [-1, 1]) {
@@ -2340,11 +2289,6 @@ function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: 
     ctx.fillRect(x - 2 * s, yFloor - 90 * s, 4 * s, 90 * s);
     ctx.fillRect(x - 16 * s, yFloor - 46 * s, 32 * s, 5 * s);
     ctx.fillRect(x + sx * 14 * s, yFloor - 46 * s, 3 * s, 46 * s);
-  }
-  // diners
-  let k = 0;
-  for (const sx of [-1, 1]) {
-    if (hash(seed + sx * 3.7) < busy) seatedDiner(ctx, cx + sx * 46 * s, yFloor, s, SHIRTS[Math.floor(hash(seed * 7 + k++) * SHIRTS.length)], seed + sx, -sx);
   }
   // table
   ctx.fillStyle = leg;
@@ -2356,9 +2300,6 @@ function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: 
   ctx.fillStyle = '#f4f1ea';
   ctx.fillRect(cx - 22 * s, yFloor - 78 * s, 12 * s, 4 * s);
   ctx.fillRect(cx + 8 * s, yFloor - 80 * s, 9 * s, 6 * s);
-}
-function standing(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number) {
-  drawPersonSprite(FIG ?? ctx, shirt === '#ffffff' ? 'staff' : 'stand', x, yFloor, 100 * s, seed);
 }
 
 /** Alpha atlas (8 x 8 slots, same layout as the interior atlas) of furniture and people seen in the shop's depth. */
@@ -2378,28 +2319,12 @@ export function buildInteriorMidAtlas(): THREE.Texture {
       // tile spans the opening: ~4 m wide x ~3 m high -> ~64 px per metre horizontally, ~85 vertically
       const yF = T - 1, sc = 0.85;
       const seed = slot * 3.1 + 0.7;
-      const fig = cv(T, T);
-      FIG = fig.ctx;
-      if (FOOD.has(kind)) {
+      // furniture only: the people in a shop are real (shopRooms/), never painted
+      if (FOOD.has(kind) && kind !== 'bar') {
         const tops = ['#5a3a22', '#e9e4d8', '#2a2a2a', '#c9b68a'];
-        const top = tops[(v + slot) % tops.length], leg = kind === 'bar' ? '#111' : '#3a2a1c';
-        if (kind === 'bar') {
-          for (let i = 0; i < 3; i++) standing(ctx, 50 + i * 75 + hash(seed + i) * 20, yF, sc, SHIRTS[Math.floor(hash(seed * 5 + i) * SHIRTS.length)], seed + i);
-        } else {
-          const n = 2;
-          for (let i = 0; i < n; i++) tableSet(ctx, 70 + i * 120, yF, sc, top, leg, seed + i * 11, 0.65);
-          if (hash(seed * 9) < 0.5) standing(ctx, 128, yF, sc, '#ffffff', seed);
-        }
-      } else if (kind === 'office' || kind === 'coworking') {
-        if (hash(seed) < 0.6) standing(ctx, 70 + hash(seed * 2) * 120, yF, sc, '#2f3d4f', seed);
-      } else if (kind === 'retail' || kind === 'souvenir' || kind === 'beauty' || kind === 'clinic' || kind === 'tailor') {
-        if (hash(seed * 1.3) < 0.7) standing(ctx, 60 + hash(seed * 4) * 140, yF, sc, SHIRTS[Math.floor(hash(seed * 6) * SHIRTS.length)], seed);
+        const top = tops[(v + slot) % tops.length], leg = '#3a2a1c';
+        for (let i = 0; i < 2; i++) tableSet(ctx, 70 + i * 120, yF, sc, top, leg);
       }
-      FIG = null;
-      // people go behind the furniture at a marker alpha: the interior shader fades them out up close and shades them as silhouettes
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.globalAlpha = FIG_ALPHA;
-      ctx.drawImage(fig.c, 0, 0);
       ctx.restore();
     });
   }
@@ -2407,11 +2332,6 @@ export function buildInteriorMidAtlas(): THREE.Texture {
   paint();
   const t = tex(c.c);
   t.premultiplyAlpha = false;
-  onPeopleSprites(() => {
-    c.ctx.clearRect(0, 0, c.c.width, c.c.height);
-    paint();
-    t.needsUpdate = true;
-  });
   return t;
 }
 
