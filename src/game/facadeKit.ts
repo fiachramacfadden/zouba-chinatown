@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
+import { drawPersonSprite } from './peopleSprites';
 
 // Shared facade materials for the shophouse and plain-building layers:
 //  - world-space weathered lime plaster (Poly Haven painted_plaster_wall, CC0) with normal + roughness maps,
@@ -296,17 +297,9 @@ function counter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   }
 }
 
+/** Shopkeeper behind a counter whose top is at y (Rocketbox cut-out, peopleSprites.ts). */
 function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
-  ctx.fillStyle = shirt;
-  ctx.fillRect(x - 9 * s, y - 48 * s, 18 * s, 34 * s);
-  ctx.fillStyle = '#c99a78';
-  ctx.beginPath();
-  ctx.arc(x, y - 56 * s, 7 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#1a1a1a';
-  ctx.beginPath();
-  ctx.arc(x, y - 59 * s, 7 * s, Math.PI, 0);
-  ctx.fill();
+  drawPersonSprite(ctx, shirt === '#ffffff' || shirt === '#f2f2f2' ? 'staff' : 'stand', x, y + 33 * s, 56 * s, x * 0.29 + y * 0.91, { clipY: y });
 }
 
 const BACK: Record<string, string> = {
@@ -706,14 +699,15 @@ ${NOISE_GLSL}`
       if (L == 1) mu.x = 1.0 - mu.x;
       if (mu.x > 0.01 && mu.x < 0.99 && mu.y > 0.0 && mu.y < 0.99) {
         vec4 mc = texture2D(fkMid, vec2((mtile.x + mu.x) / 8.0, 1.0 - (mtile.y + 1.0 - mu.y) / 8.0));
-        if (mc.a > 0.5) {
+        // the far layer reuses the tile mirrored: furniture only there, or every person would have a twin
+        if (mc.a > 0.5 && !(L == 1 && mc.a < 0.86)) {
           if (mc.a < 0.86) {
-            // a person: only past ~8 m (dithered fade 6.5-9.5 m), and as a soft, dark, desaturated silhouette in the room's shade
+            // a person (a Rocketbox cut-out, peopleSprites.ts): in their own colours in the room's light, faded
+            // out up close (dithered, 4.5-6.5 m) where a flat cut-out would read as one
             float camD = length(cameraPosition - vIW);
-            if (fkHash(gl_FragCoord.xy) < smoothstep(6.5, 9.5, camD)) {
-              float pl = dot(mc.rgb, vec3(0.299, 0.587, 0.114));
-              col = mix(vec3(pl), mc.rgb, 0.25) * 0.38 * vec3(1.0, 0.95, 0.9);
-              fall = mix(1.0, 0.55, zm / D);
+            if (fkHash(gl_FragCoord.xy) < smoothstep(4.5, 6.5, camD)) {
+              col = mc.rgb * 0.8;
+              fall = mix(1.0, 0.6, zm / D);
             }
           } else { col = mc.rgb; fall = mix(1.0, 0.55, zm / D); }
         }

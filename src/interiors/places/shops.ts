@@ -324,8 +324,8 @@ export const TONGAH: InteriorDef = {
   people(L) {
     const W = L.width, D = L.depth;
     const P: InteriorPerson[] = [
-      { x: W / 2 - 0.3, z: D - 1.25, face: Math.PI, role: 'staff', female: false, talk: true, attire: { apron: '#1c1c1c' } },
-      { x: W - 1.4, z: D - 1.2, face: Math.PI * 0.9, role: 'cook', female: true, attire: { apron: '#1c1c1c' } },
+      { x: W / 2 - 0.3, z: D - 1.25, face: Math.PI, role: 'staff', female: false, talk: true, attire: { apron: '#1c1c1c', shirt: '#eeece6' } },
+      { x: W - 1.4, z: D - 1.2, face: Math.PI * 0.9, role: 'cook', female: true, attire: { apron: '#1c1c1c', shirt: '#eeece6' } },
     ];
     const T = tongahTables(W, D);
     [0, 1, 3, 4].forEach((i, k) => {
@@ -537,8 +537,8 @@ export const LIMCHEEGUAN: InteriorDef = {
   people(L) {
     const W = L.width;
     return [
-      { x: W - 0.8, z: 2.6, face: -Math.PI / 2, role: 'staff', female: false, talk: true },
-      { x: W - 0.8, z: 5.0, face: -Math.PI / 2, role: 'staff', female: true },
+      { x: W - 0.8, z: 2.6, face: -Math.PI / 2, role: 'staff', female: false, talk: true, attire: { shirt: '#b3202a', apron: '#f2efe8' } },
+      { x: W - 0.8, z: 5.0, face: -Math.PI / 2, role: 'staff', female: true, attire: { shirt: '#b3202a' } },
       { x: W - 2.5, z: 3.4, face: Math.PI / 2, role: 'standing', female: true, talk: true },
       { x: W - 2.6, z: 2.4, face: Math.PI * 0.7, role: 'standing', female: false },
     ];
@@ -996,7 +996,7 @@ export const SEVEN: InteriorDef = {
   people(L) {
     const W = L.width, D = L.depth;
     return [
-      { x: 3.85, z: 1.5, face: -Math.PI / 2, role: 'staff', female: false, talk: true },
+      { x: 3.85, z: 1.5, face: -Math.PI / 2, role: 'staff', female: false, talk: true, attire: { shirt: '#1f5c3a' } },
       { x: 1.35, z: D * 0.55, face: -Math.PI / 2, role: 'standing', female: true },
       { x: W / 2 - 0.5, z: D - 3.5, face: 0, role: 'standing', female: false },
     ];

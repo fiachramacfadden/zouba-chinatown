@@ -7,6 +7,8 @@ export interface PersonAttire {
   headscarf?: string;
   cap?: string;
   apron?: string;
+  /** uniform tee / polo colour */
+  shirt?: string;
 }
 
 /** Someone in the room. Local metres; `face` is a local yaw: 0 looks inward (+z), PI looks out at the street. */

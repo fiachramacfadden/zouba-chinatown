@@ -29,7 +29,6 @@ export const CHINATOWN_ROUTES: BusRoute[] = [
 ];
 
 let paintMat: THREE.Material | null = null;
-let cabinMat: THREE.Material | null = null;
 let wheelMat: THREE.Material | null = null;
 let glassMat: THREE.Material | null = null;
 let wheelGeo: THREE.BufferGeometry | null = null;
@@ -40,7 +39,6 @@ const glassGeos = new Map<BusType, THREE.BufferGeometry>();
 const sideGeos = new Map<BusType, THREE.BufferGeometry>();
 const endGeos = new Map<BusType, THREE.BufferGeometry>();
 const endMats = new Map<string, THREE.Material>();
-let captainGeo: THREE.BufferGeometry | null = null;
 
 function canvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -687,39 +685,6 @@ function bodyGeo(type: BusType) {
   return g;
 }
 
-/** Seated figure (torso, head, thighs, shins) facing +z, hips at (x, y, z). */
-function sitter(parts: THREE.BufferGeometry[], x: number, y: number, z: number, shirt: string, skin: string, hair: string, legs = '#2b3036') {
-  parts.push(prep(new RoundedBoxGeometry(0.38, 0.52, 0.24, 2, 0.08).translate(x, y + 0.28, z - 0.04), shirt));
-  parts.push(prep(new THREE.SphereGeometry(0.105, 10, 8).scale(0.9, 1.1, 1).translate(x, y + 0.67, z - 0.02), skin));
-  parts.push(prep(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.92, 1.05, 1.02).translate(x, y + 0.69, z - 0.035), hair));
-  parts.push(box(0.34, 0.13, 0.42, x, y + 0.04, z + 0.18, legs));
-  parts.push(box(0.3, 0.42, 0.12, x, y - 0.2, z + 0.36, legs));
-}
-
-/** Standing figure holding a ceiling rail. */
-function stander(parts: THREE.BufferGeometry[], x: number, y: number, z: number, shirt: string, skin: string, hair: string, legs = '#3a3f47') {
-  parts.push(box(0.32, 0.82, 0.2, x, y + 0.41, z, legs));
-  parts.push(prep(new RoundedBoxGeometry(0.4, 0.6, 0.24, 2, 0.08).translate(x, y + 1.12, z), shirt));
-  parts.push(prep(new THREE.SphereGeometry(0.105, 10, 8).scale(0.9, 1.1, 1).translate(x, y + 1.55, z), skin));
-  parts.push(prep(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(x, y + 1.57, z - 0.01), hair));
-  parts.push(box(0.08, 0.5, 0.08, x + 0.17, y + 1.6, z, shirt));
-}
-
-const SHIRTS = ['#e9e6df', '#2f4f7a', '#b8423c', '#556b4a', '#d9c7a3', '#1d1f22', '#7a8ea6', '#c96f9a', '#f0d36a', '#4a4f57'];
-const SKINS = ['#c99b7a', '#b98563', '#8d5a3e', '#d8ad8c', '#a8724f'];
-const HAIR = ['#141110', '#1d1816', '#2a221e', '#8b8b8b', '#0f0d0c'];
-
-/** The bus captain, seated; hidden while a jacking driver model sits in the seat. */
-function getCaptain() {
-  if (captainGeo) return captainGeo;
-  const parts: THREE.BufferGeometry[] = [];
-  sitter(parts, 0, 0, 0, '#dfe6ee', '#b98563', '#141110', '#2a3446');
-  // arms reaching to the wheel
-  for (const sx of [-1, 1]) parts.push(prep(new THREE.BoxGeometry(0.08, 0.08, 0.5).rotateX(0.5).translate(sx * 0.2, 0.42, 0.22), '#dfe6ee'));
-  captainGeo = mergeGeometries(parts)!;
-  return captainGeo;
-}
-
 /** Bus wheel: tyre with a rounded sidewall, steel rim with vent holes, hub and ten nuts (+x face). */
 function getWheel() {
   if (wheelGeo) return wheelGeo;
@@ -759,7 +724,6 @@ export interface BusParts {
 export function buildSgBus(type: BusType, route: BusRoute, plate: string): BusParts {
   const { L, W, axles } = BUS_DIMS[type];
   paintMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.1 });
-  cabinMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 });
   wheelMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
   glassMat ??= new THREE.MeshPhysicalMaterial({ color: '#2a3842', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1, envMapIntensity: 1.2 });
   const group = new THREE.Group();
@@ -775,30 +739,10 @@ export function buildSgBus(type: BusType, route: BusRoute, plate: string): BusPa
   add(endGeometry(type), endMaterial(type, route, plate));
   const screens = addBusInterior(group, type, route);
   const doors = addBusDoors(group, type);
-  const captain = add(getCaptain(), cabinMat);
-  captain.position.set(-W / 2 + 0.75, CAB_FLOOR + 0.48, L / 2 - 1.28);
+  // The captain is a Rocketbox avatar seated by bus/busRide.ts (crews in the nearer buses).
   const glass = add(glassGeometry(type), glassMat);
   glass.renderOrder = 1;
   glass.receiveShadow = false;
-  // When the game seats its own driver model in the bus, the built-in captain steps aside.
-  const humans = new Set<THREE.Object3D>();
-  const isHuman = (o: THREE.Object3D) => {
-    let skinned = false;
-    o.traverse((c) => {
-      if ((c as THREE.SkinnedMesh).isSkinnedMesh) skinned = true;
-    });
-    return skinned;
-  };
-  group.addEventListener('childadded', (e: { child: THREE.Object3D }) => {
-    if (e.child !== captain && !e.child.userData.zbNotDriver && isHuman(e.child)) humans.add(e.child);
-    captain.visible = humans.size === 0 && !group.userData.zbNoCaptain;
-  });
-  group.addEventListener('childremoved', (e: { child: THREE.Object3D }) => {
-    humans.delete(e.child);
-    // a hijacked bus (zbNoCaptain): the player is at the wheel, the captain is on the pavement
-    captain.visible = humans.size === 0 && !group.userData.zbNoCaptain;
-  });
-  group.userData.zbCaptain = captain;
 
   const wheels: THREE.Object3D[] = [];
   const wg = getWheel();

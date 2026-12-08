@@ -50,16 +50,14 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - **N8AO** (screen-space ambient occlusion) by N8python, ISC. https://github.com/N8python/n8ao
 - **postprocessing** (peer dependency of N8AO) by Raoul van Rüschen, Zlib. https://github.com/pmndrs/postprocessing
 
-## People (public/models/casual_*.glb, public/models/anims/*)
+## People
 
-| Asset | Source | Licence |
-|---|---|---|
-| casual_male.glb, casual_male_2.glb, casual_female.glb | [Ready Player Me](https://readyplayer.me) avatars | Ready Player Me terms of use (avatars may be used in apps and games) |
-| anims/m_*.glb, anims/f_*.glb | Ready Player Me animation library (Mixamo-compatible rig) | Ready Player Me terms of use |
-
-No extra model files are used for crowd variety. Clothing prints (floral, batik, stripes, checks, jersey),
-hairstyles (bob, bun, ponytail, perm, tudung), glasses and props (phones, totes, plastic bags, umbrellas,
-backpacks, lanyards, market trolleys) are generated in code in `src/game/peopleLook.ts`.
+Every person in the game is a Microsoft Rocketbox avatar (see "Singaporean crowd and player" below): street
+crowds, shop staff, hawkers, diners, bus captains and passengers, police, and the people seen through shop
+windows, which are cut-outs of the same avatars rendered in the browser at load (`src/game/peopleSprites.ts`).
+The earlier Ready Player Me avatars and animations (casual_*.glb, anims/*.glb) are no longer shipped.
+Aprons, caps and uniform colours (`src/game/rbAttire.ts`) and props (phones, totes, plastic bags,
+umbrellas, backpacks, lanyards, market trolleys, `src/game/peopleLook.ts`) are generated in code.
 
 ## Street trees and shrubs (public/textures/foliage/*)
 

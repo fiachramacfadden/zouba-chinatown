@@ -203,6 +203,10 @@ export class RbHd {
     this.models.add(model);
   }
 
+  untrack(model: THREE.Object3D) {
+    this.models.delete(model);
+  }
+
   private upgrade(b: BodyMaps) {
     b.state = 'loading';
     const parts: Part[] = ['head', 'body'];
