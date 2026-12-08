@@ -49,6 +49,12 @@ function playPcm24k(base64: string, audioCtx?: AudioContext): Promise<void> {
 let ttsUnavailable = false;
 const clipCache = new Map<string, { audioBase64: string; mimeType?: string }>();
 
+/** True only within the user's own click or key press (Safari 16.4+, Chrome). Without the API, stay quiet. */
+function voiceRequested(): boolean {
+  const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+  return Boolean(ua?.isActive);
+}
+
 /** Best zh voice for the browser fallback (Singapore or mainland Mandarin). */
 function zhVoice(): SpeechSynthesisVoice | undefined {
   const vs = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : [];
@@ -57,6 +63,9 @@ function zhVoice(): SpeechSynthesisVoice | undefined {
 
 /** Speak a Mandarin word using Gemini TTS (cached on backend), falling back cleanly to zh-CN Web Speech */
 export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
+  // Voice is opt-in: it plays only as the direct result of a click or key press (hear it, say it,
+  // advance a line), never on its own: no auto-read cards, shouts or announcements.
+  if (!voiceRequested()) return;
   const cached = clipCache.get(hanzi);
   if (cached) {
     try {
@@ -92,16 +101,7 @@ export async function playMandarinPronunciation(hanzi: string, pinyin?: string):
     // Fallback below
   }
 
-  // Fallback to browser zh-CN speech synthesis
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(hanzi);
-    const v = zhVoice();
-    if (v) utter.voice = v;
-    utter.lang = v?.lang ?? 'zh-CN';
-    utter.rate = 0.82;
-    window.speechSynthesis.speak(utter);
-  }
+  // No browser speech-synthesis fallback: its robotic voice was worse than silence.
 }
 
 /**
