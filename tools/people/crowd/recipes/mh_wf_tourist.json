@@ -1,0 +1,63 @@
+{
+ "name": "mh_wf_tourist",
+ "sex": "f",
+ "eth": "white",
+ "age": "adult",
+ "roles": [
+  "tourist"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.64,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.42,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.02,
+   "caucasian": 0.96,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "middleage_caucasian_female/middleage_caucasian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "ponytail01/ponytail01.mhclo",
+ "hair_colour": [
+  0.2,
+  0.13,
+  0.08
+ ],
+ "top": "shirt",
+ "bottom": "denim",
+ "clothes": [
+  {
+   "asset": "elvs_male_shirt_untucked_bd1/elvs_male_shirt_untucked_bd1.mhclo",
+   "slot": "top",
+   "tint": [
+    0.8,
+    0.85,
+    0.95
+   ],
+   "pattern": {
+    "type": "stripes",
+    "per_m": 40,
+    "colour": [
+     0.75,
+     0.8,
+     0.92
+    ],
+    "duty": 0.45
+   }
+  },
+  {
+   "asset": "elvs_jeans_straight_leg/elvs_jeans_straight_leg.mhclo",
+   "slot": "bottom"
+  },
+  {
+   "asset": "punkduck_tennis_shoes/punkduck_tennis_shoes.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

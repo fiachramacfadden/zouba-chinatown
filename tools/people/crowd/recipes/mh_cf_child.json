@@ -1,0 +1,49 @@
+{
+ "name": "mh_cf_child",
+ "sex": "f",
+ "eth": "chinese",
+ "age": "child",
+ "roles": [
+  "child"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.17,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.5,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "young_asian_female/young_asian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "ponytail01/ponytail01.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "kidTop",
+ "bottom": null,
+ "clothes": [
+  {
+   "asset": "toigo_dress_with_tiered_skirt/toigo_dress_with_tiered_skirt.mhclo",
+   "slot": "top",
+   "tint": [
+    0.95,
+    0.75,
+    0.8
+   ]
+  },
+  {
+   "asset": "toigo_ballet_flats/toigo_ballet_flats.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

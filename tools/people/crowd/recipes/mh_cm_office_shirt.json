@@ -1,0 +1,58 @@
+{
+ "name": "mh_cm_office_shirt",
+ "sex": "m",
+ "eth": "chinese",
+ "age": "adult",
+ "roles": [
+  "office",
+  "ped"
+ ],
+ "phenotype": {
+  "gender": 1.0,
+  "age": 0.64,
+  "muscle": 0.45,
+  "weight": 0.55,
+  "height": 0.5,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  }
+ },
+ "skin": "middleage_asian_male/middleage_asian_male.mhmat",
+ "eyebrows": "eyebrow002/eyebrow002.mhclo",
+ "eyelashes": "eyelashes01/eyelashes01.mhclo",
+ "hair": "short04/short04.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "shirt",
+ "bottom": "trousersDark",
+ "clothes": [
+  {
+   "asset": "elvs_male_shirt_untucked_bd1/elvs_male_shirt_untucked_bd1.mhclo",
+   "slot": "top",
+   "tint": [
+    0.85,
+    0.9,
+    0.98
+   ]
+  },
+  {
+   "asset": "mindfront_male_trousers_1/mindfront_male_trousers_1.mhclo",
+   "slot": "bottom",
+   "tint": [
+    0.25,
+    0.26,
+    0.3
+   ]
+  },
+  {
+   "asset": "mindfront_shoes_oxford_male/mindfront_shoes_oxford_male.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

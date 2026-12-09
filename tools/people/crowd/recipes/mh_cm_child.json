@@ -1,0 +1,67 @@
+{
+ "name": "mh_cm_child",
+ "sex": "m",
+ "eth": "chinese",
+ "age": "child",
+ "roles": [
+  "child"
+ ],
+ "phenotype": {
+  "gender": 1.0,
+  "age": 0.17,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.5,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  }
+ },
+ "skin": "young_asian_male/young_asian_male.mhmat",
+ "eyebrows": "eyebrow002/eyebrow002.mhclo",
+ "eyelashes": "eyelashes01/eyelashes01.mhclo",
+ "hair": "short02/short02.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "kidTop",
+ "bottom": "shorts",
+ "clothes": [
+  {
+   "asset": "elvs_crude_t-shirt_male/elvs_crude_t-shirt_male.mhclo",
+   "slot": "top",
+   "tint": [
+    0.95,
+    0.95,
+    0.95
+   ],
+   "pattern": {
+    "type": "stripes",
+    "per_m": 30,
+    "colour": [
+     0.3,
+     0.45,
+     0.8
+    ],
+    "duty": 0.5
+   }
+  },
+  {
+   "asset": "mindfront_male_swimming_trunks_01/mindfront_male_swimming_trunks_01.mhclo",
+   "slot": "bottom",
+   "tint": [
+    0.3,
+    0.33,
+    0.4
+   ]
+  },
+  {
+   "asset": "punkduck_running_shoes_01/punkduck_running_shoes_01.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

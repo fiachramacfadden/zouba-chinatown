@@ -1,0 +1,68 @@
+{
+ "name": "mh_wm_tourist_check",
+ "sex": "m",
+ "eth": "white",
+ "age": "elder",
+ "roles": [
+  "tourist",
+  "ped"
+ ],
+ "phenotype": {
+  "gender": 1.0,
+  "age": 0.82,
+  "muscle": 0.45,
+  "weight": 0.68,
+  "height": 0.42,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.02,
+   "caucasian": 0.96,
+   "african": 0.02
+  }
+ },
+ "skin": "old_caucasian_male/old_caucasian_male.mhmat",
+ "eyebrows": "eyebrow002/eyebrow002.mhclo",
+ "eyelashes": "eyelashes01/eyelashes01.mhclo",
+ "hair": "short01/short01.mhclo",
+ "hair_colour": [
+  0.36,
+  0.35,
+  0.34
+ ],
+ "top": "shirt",
+ "bottom": "shorts",
+ "clothes": [
+  {
+   "asset": "elvs_male_shirt_untucked_bd1/elvs_male_shirt_untucked_bd1.mhclo",
+   "slot": "top",
+   "tint": [
+    0.92,
+    0.94,
+    0.98
+   ],
+   "pattern": {
+    "type": "checks",
+    "per_m": 16,
+    "colour": [
+     0.55,
+     0.62,
+     0.8
+    ],
+    "duty": 0.55
+   }
+  },
+  {
+   "asset": "mindfront_male_swimming_trunks_01/mindfront_male_swimming_trunks_01.mhclo",
+   "slot": "bottom",
+   "tint": [
+    0.35,
+    0.36,
+    0.42
+   ]
+  },
+  {
+   "asset": "punkduck_comfortable_sneakers/punkduck_comfortable_sneakers.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

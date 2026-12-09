@@ -1,0 +1,69 @@
+{
+ "name": "mh_cf_auntie_check",
+ "sex": "f",
+ "eth": "chinese",
+ "age": "elder",
+ "roles": [
+  "ped",
+  "auntie"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.9,
+  "muscle": 0.45,
+  "weight": 0.58,
+  "height": 0.28,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "old_asian_female/old_asian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "toigo_inverted_bob/toigo_inverted_bob.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "auntie",
+ "bottom": "trousersDark",
+ "clothes": [
+  {
+   "asset": "joepal_crude_t-shirt_female/joepal_crude_t-shirt_female.mhclo",
+   "slot": "top",
+   "tint": [
+    0.9,
+    0.88,
+    0.85
+   ],
+   "pattern": {
+    "type": "checks",
+    "per_m": 20,
+    "colour": [
+     0.55,
+     0.6,
+     0.75
+    ],
+    "duty": 0.55
+   }
+  },
+  {
+   "asset": "mindfront_female_trousers_1/mindfront_female_trousers_1.mhclo",
+   "slot": "bottom",
+   "tint": [
+    0.25,
+    0.25,
+    0.27
+   ]
+  },
+  {
+   "asset": "elvs_flatshoe_plain1/elvs_flatshoe_plain1.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

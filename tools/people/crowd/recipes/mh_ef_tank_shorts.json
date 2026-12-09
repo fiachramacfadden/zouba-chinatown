@@ -1,0 +1,54 @@
+{
+ "name": "mh_ef_tank_shorts",
+ "sex": "f",
+ "eth": "eurasian",
+ "age": "young",
+ "roles": [
+  "ped",
+  "tourist"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.46,
+  "muscle": 0.45,
+  "weight": 0.42,
+  "height": 0.55,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.5,
+   "caucasian": 0.48,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "young_caucasian_female/young_caucasian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "o4saken_chinesebob01/o4saken_chinesebob01.mhclo",
+ "hair_colour": [
+  0.09,
+  0.06,
+  0.04
+ ],
+ "top": "topLight",
+ "bottom": "shorts",
+ "clothes": [
+  {
+   "asset": "punkduck_spaghetti_strap_tank_top/punkduck_spaghetti_strap_tank_top.mhclo",
+   "slot": "top",
+   "tint": [
+    0.75,
+    0.85,
+    0.9
+   ]
+  },
+  {
+   "asset": "punkduck_female_short_jeans/punkduck_female_short_jeans.mhclo",
+   "slot": "bottom"
+  },
+  {
+   "asset": "elvs_flatshoe_plain1/elvs_flatshoe_plain1.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

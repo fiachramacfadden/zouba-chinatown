@@ -1,0 +1,59 @@
+{
+ "name": "mh_cf_office",
+ "sex": "f",
+ "eth": "chinese",
+ "age": "adult",
+ "roles": [
+  "office",
+  "ped"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.58,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.48,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "middleage_asian_female/middleage_asian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "toigo_curled_under_bob_with_bangs/toigo_curled_under_bob_with_bangs.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "blouse",
+ "bottom": "trousersDark",
+ "clothes": [
+  {
+   "asset": "punkduck_v_neck_top/punkduck_v_neck_top.mhclo",
+   "slot": "top",
+   "tint": [
+    0.85,
+    0.82,
+    0.9
+   ]
+  },
+  {
+   "asset": "mindfront_female_trousers_1/mindfront_female_trousers_1.mhclo",
+   "slot": "bottom",
+   "tint": [
+    0.35,
+    0.35,
+    0.38
+   ]
+  },
+  {
+   "asset": "toigo_flats/toigo_flats.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

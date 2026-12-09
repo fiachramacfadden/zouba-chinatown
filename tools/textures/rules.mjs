@@ -45,6 +45,12 @@ export const RULES = [
   { test: /^\/models\/rb\/[^/]*\.glb#4$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false },
   { test: /^\/models\/rb\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
   { test: /^\/models\/rb\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
+  // the street crowd built from MakeHuman bodies (tools/people/crowd/assemble.py order: 0 colour atlas, 1 normal,
+  // 2 occlusion / roughness, 3 hair with alpha). Hair cards need clean alpha: UASTC.
+  { test: /^\/models\/mh\/[^/]*\.glb#3$/, kind: 'color', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 128, flipY: false },
+  { test: /^\/models\/mh\/[^/]*\.glb#2$/, kind: 'data', mode: 'etc1s', quality: 200, scale: LOW_HALF, floor: 128, flipY: false },
+  { test: /^\/models\/mh\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
+  { test: /^\/models\/mh\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false },
   // other GLBs (the player and legacy rigs)
   { test: /^\/models\/.*\.glb#/, slot: 'normal', kind: 'normal', mode: 'uastc', rdo: 2, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },
   { test: /^\/models\/.*\.glb#/, slot: 'color', kind: 'color', mode: 'etc1s', quality: 255, scale: LOW_HALF, floor: 256, flipY: false, wrap: true },

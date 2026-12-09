@@ -12,6 +12,7 @@
  * trolley), plus speed-matched walk cycles and eased turning.
  */
 import * as THREE from 'three';
+import { hairCoverage, prepareMhBody } from './people/crowd/mhLook';
 import { RbHd, withSkin } from './peopleHd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -765,6 +766,9 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
   });
   if (bones.length < 2) return 1.4;
   const act = mixer.clipAction(clip);
+  // the crowd measures a body that is already walking (its walk action playing): leave that action as it was,
+  // or the body freezes in its bind pose (arms out) once the measure stops it
+  const was = { running: act.isRunning(), time: act.time, weight: act.getEffectiveWeight() };
   act.reset().play();
   act.setEffectiveWeight(1);
   const N = 48, dur = clip.duration;
@@ -779,7 +783,11 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
       pos[k].push({ y: p.y, z: p.z });
     });
   }
-  act.stop();
+  if (was.running) {
+    act.time = was.time;
+    act.setEffectiveWeight(was.weight);
+    mixer.update(0);
+  } else act.stop();
   // Planted foot = the lower one; its backward speed is the walking speed.
   let sum = 0, n = 0;
   for (let i = 0; i < N; i++) {
@@ -1260,8 +1268,9 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
   diffuseColor.rgb = mix(c, uZbB * clamp(lum / uZbBLum, uZbBSpan.x, uZbBSpan.y), wb);
 }
 #endif`);
+      if (m.userData.zbHairCov) hairCoverage(sh);
     };
-    m.customProgramCacheKey = () => 'rb-crowd';
+    m.customProgramCacheKey = () => (m.userData.zbHairCov ? 'rb-crowd-hair' : 'rb-crowd');
     if (mask) m.userData.zbMask = mask; // (memory accounting in tests)
     return withSkin(m);
   });
@@ -1444,6 +1453,19 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
     // camouflage-like); the head textures already paint the hair, so the cards are dropped. Kept: a headscarf's
     // fringe (its cards are the scarf) and the bodies whose cards are only eyelashes.
     const slot = b.crowd?.headSlot ?? RB_LEGACY_MASK.get(b.name)?.headSlot;
+    if (b.mh) {
+      // the new crowd (tools/people/crowd): its own normal and roughness maps and real hair cards stay
+      hairLum = prepareMhBody(sc);
+      sc.updateMatrixWorld(true);
+      const p = new THREE.Vector3();
+      const top = sc.getObjectByName('HeadTop_End');
+      const hip = sc.getObjectByName('Bip01');
+      const height = top ? top.getWorldPosition(p).y + 0.02 : 1.7;
+      const k = hip ? hip.position.y / (b.sex === 'f' ? hipF : hipM) : 1;
+      const clips = hip && Math.abs(k - 1) > 0.06 ? scaledClips(b.sex === 'f' ? F : M, k) : null;
+      scenes.set(b.name, { scene: sc, height, hip: hip ? hip.getWorldPosition(p).y : 0.9, body: b, mask: got[1], hairLum, clips, crowd: b.crowd ?? null });
+      return;
+    }
     if (slot !== 'scarf' && !RB_LASH_CARDS.has(b.name)) {
       const cards: THREE.Object3D[] = [];
       sc.traverse((o: any) => {

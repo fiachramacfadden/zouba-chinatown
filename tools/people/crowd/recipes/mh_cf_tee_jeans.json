@@ -1,0 +1,65 @@
+{
+ "name": "mh_cf_tee_jeans",
+ "sex": "f",
+ "eth": "chinese",
+ "age": "young",
+ "roles": [
+  "ped",
+  "student",
+  "tourist"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.46,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.45,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "young_asian_female/young_asian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "o4saken_long01/o4saken_long01.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "tee",
+ "bottom": "denim",
+ "clothes": [
+  {
+   "asset": "joepal_crude_t-shirt_female/joepal_crude_t-shirt_female.mhclo",
+   "slot": "top",
+   "tint": [
+    0.93,
+    0.9,
+    0.86
+   ],
+   "print": {
+    "kind": "ring",
+    "colour": [
+     0.2,
+     0.35,
+     0.6
+    ],
+    "size": 0.16,
+    "drop": 0.1
+   }
+  },
+  {
+   "asset": "punkduck_female_tight_jeans/punkduck_female_tight_jeans.mhclo",
+   "slot": "bottom"
+  },
+  {
+   "asset": "punkduck_tennis_shoes/punkduck_tennis_shoes.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

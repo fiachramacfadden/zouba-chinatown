@@ -10,6 +10,22 @@
  * and never puts the same body in the same colours within REPEAT_RADIUS metres of another.
  */
 import { RB_CROWD } from './rbCrowd.gen';
+import { MH_CROWD } from './people/crowd/mhCrowd.gen';
+
+/**
+ * Which street crowd: 'mh' (default) the people built from MakeHuman bodies by tools/people/crowd (photographed
+ * clothes, real proportions, one shared rig); 'rb' the older Rocketbox crowd. `?people=rb` switches back. The
+ * named Rocketbox bodies (player, 红乐, the teacher, police, uniformed staff) load in both.
+ */
+export const PEOPLE_MODE: 'mh' | 'rb' = (() => {
+  try {
+    const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+    const v = q.get('people') ?? (typeof localStorage !== 'undefined' ? localStorage.getItem('zb.people') : null);
+    return v === 'rb' || !MH_CROWD.length ? 'rb' : 'mh';
+  } catch {
+    return 'rb';
+  }
+})();
 
 export type Ethnicity = 'chinese' | 'malay' | 'indian' | 'eurasian' | 'white' | 'black';
 export type AgeGroup = 'child' | 'young' | 'adult' | 'elder';
@@ -32,7 +48,7 @@ export interface RbCrowdEntry {
   headSlot: 'hair' | 'scarf' | null;
   headLum: number;
   /** close-up map keys (public/models/rbhd/x/<key>_{body,head}_{c,n}.webp) */
-  hd: { bc: string; bn: string; hc: string; hn: string };
+  hd?: { bc: string; bn: string; hc: string; hn: string };
 }
 
 /** A body in the pool: one of the original sixteen, or a crowd entry. */
@@ -48,6 +64,8 @@ export interface PoolBody {
   street: boolean;
   hijab?: boolean;
   crowd?: RbCrowdEntry;
+  /** built by tools/people/crowd (MakeHuman body, own normal and roughness maps, hair cards) */
+  mh?: boolean;
 }
 
 // The original sixteen (src/game/peopleLook.ts RB_FILES): who they read as, for the picker.
@@ -78,11 +96,16 @@ export const RB_REQUIRED = new Set([
   'Chef_Female_01', 'Female_Adult_06', 'Male_Adult_01_BusinessMale06',
 ]);
 
+const RB_STREET = PEOPLE_MODE === 'rb';
 export const RB_POOL: PoolBody[] = [
-  ...LEGACY.map((b) => ({ ...b, url: `/models/rb/${b.name}.glb`, maskUrl: b.name === 'Female_Adult_06' ? '/models/rb/x/Female_Adult_06.mask.webp' : null })),
-  ...RB_CROWD.filter((c) => c.name !== 'Female_Adult_06').map((c) => ({
+  ...LEGACY.map((b) => ({ ...b, street: b.street && RB_STREET, url: `/models/rb/${b.name}.glb`, maskUrl: b.name === 'Female_Adult_06' ? '/models/rb/x/Female_Adult_06.mask.webp' : null })),
+  ...RB_CROWD.filter((c) => c.name !== 'Female_Adult_06' && RB_STREET).map((c) => ({
     name: c.name, url: `/models/rb/x/${c.name}.glb`, maskUrl: `/models/rb/x/${c.name}.mask.webp`, sex: c.sex, eth: c.eth,
     age: c.age, roles: c.roles, street: true, hijab: c.name === 'mf_abaya' || c.name === 'mf_girl_tudung', crowd: c,
+  })),
+  ...MH_CROWD.filter(() => !RB_STREET).map((c) => ({
+    name: c.name, url: `/models/mh/${c.name}.glb`, maskUrl: `/models/mh/${c.name}.mask.webp`, sex: c.sex, eth: c.eth,
+    age: c.age, roles: c.roles, street: true, hijab: c.headSlot === 'scarf', crowd: c, mh: true,
   })),
 ];
 /** Mask statistics for an original body that has a recolour mask (generated alongside the crowd). */
@@ -325,7 +348,8 @@ export class CrowdPicker {
 /** Which bodies to load for this tier: the required ones, then a spread over the mix up to the cap. */
 export function chooseResident(cap: number, seed = 1): PoolBody[] {
   const req = RB_POOL.filter((b) => RB_REQUIRED.has(b.name));
-  const rest = RB_POOL.filter((b) => !RB_REQUIRED.has(b.name));
+  // (with the new crowd, Rocketbox bodies nobody names are not downloaded at all)
+  const rest = RB_POOL.filter((b) => !RB_REQUIRED.has(b.name) && (b.street || PEOPLE_MODE === 'rb'));
   if (req.length + rest.length <= cap) return [...req, ...rest];
   let s = seed >>> 0;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);

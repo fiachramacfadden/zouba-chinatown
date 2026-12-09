@@ -207,6 +207,25 @@ No third-party assets. Geometry, textures and shaders are written in code. The f
 - The close-up kaya toast set (toast, kaya, butter, soft-boiled eggs, soy, cup, saucer, glass mug, coffee, spoon, marble top, receipt, tissue pack) is procedural and original to ZǒuBa: geometry and every texture are made in code. The shop name and the prints are invented; no real brand appears.
 - Reference photos (Wikimedia Commons, studied only; crops appear in the review sheets under docs/food/shots/hero/ with file name, date and licence): see "Hero food" in public/data/open/SOURCES.md and `set6/kaya/SOURCES.txt` on the look-only reference branch.
 
+## Street crowd (public/models/mh/*, tools/people/crowd/*)
+
+The people on the streets are built by `tools/people/crowd` (see its README) from MakeHuman assets, through the MPFB2 Blender extension (https://github.com/makehumancommunity/mpfb2, v2.0.18; its GPL program code runs only in the build and is not shipped).
+- Base mesh, shape targets, skins, eyes, brows, lashes and the MakeHuman system hair and clothes: CC0 1.0, by the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier).
+- Community clothes and hair from the MakeHuman asset repository (http://www.makehumancommunity.org/), used under the licence stated in each asset's own file. CC-BY assets are credited here with thanks:
+  - clothes by Elvaerwyn (CC BY);
+  - punkduck (CC BY 3.0 / 4.0);
+  - Mindfront, Sweden (CC BY 4.0);
+  - culturalibre (CC BY).
+- Hair by 04saken (CC BY 4.0).
+- CC0 assets by Namuhekam, janexx, Joel Palmius and MRT (toigo).
+- The complete per-asset list (asset, licence, author) is written by the build to `tools/people/crowd/CREDITS.tsv`. Only CC0 and CC-BY assets are accepted; the build refuses any other licence.
+- Changes:
+  - the assets are fitted to generated bodies;
+  - the clothes are re-dyed and some patterned (stripes, checks) in the build;
+  - everything is baked into one texture atlas per person;
+  - the meshes are decimated, and the bodies are re-rigged to the crowd's Rocketbox skeleton (MIT, see above).
+- People are generic and not modelled on anyone.
+
 ## Hero person (src/game/people/hero/*, public/models/hero/*, tools/people/*)
 
 - Body, head, teeth, tongue and eyelash strips: built by tools/people/hero from the MakeHuman / MPFB2 base mesh "hm08", its shape targets, expression units, default rig joints and skin weights (https://github.com/makehumancommunity/mpfb2, commit 3dd4b20, fetched 2026-12-09). The assets are released under CC0 1.0 by the MakeHuman team (LICENSE.md of that repository, section C); no attribution is required, and it is given here with thanks. The program code of MPFB2 (GPL) is not used.

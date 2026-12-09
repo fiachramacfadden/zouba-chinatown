@@ -1,0 +1,68 @@
+{
+ "name": "mh_mm_tee_jeans",
+ "sex": "m",
+ "eth": "malay",
+ "age": "young",
+ "roles": [
+  "ped",
+  "student"
+ ],
+ "phenotype": {
+  "gender": 1.0,
+  "age": 0.46,
+  "muscle": 0.45,
+  "weight": 0.48,
+  "height": 0.5,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.72,
+   "caucasian": 0.1,
+   "african": 0.18
+  }
+ },
+ "skin": "young_asian_male/young_asian_male.mhmat",
+ "eyebrows": "eyebrow002/eyebrow002.mhclo",
+ "eyelashes": "eyelashes01/eyelashes01.mhclo",
+ "hair": "short02/short02.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "tee",
+ "bottom": "denim",
+ "clothes": [
+  {
+   "asset": "elvs_crude_t-shirt_male/elvs_crude_t-shirt_male.mhclo",
+   "slot": "top",
+   "tint": [
+    0.15,
+    0.15,
+    0.17
+   ],
+   "print": {
+    "kind": "wave",
+    "colour": [
+     0.8,
+     0.8,
+     0.75
+    ],
+    "size": 0.22,
+    "drop": 0.1
+   }
+  },
+  {
+   "asset": "punkduck_male_classic_jeans/punkduck_male_classic_jeans.mhclo",
+   "slot": "bottom"
+  },
+  {
+   "asset": "culturalibre_sneakers/culturalibre_sneakers.mhclo",
+   "slot": "shoes"
+  }
+ ],
+ "skin_tint": [
+  0.86,
+  0.74,
+  0.63
+ ]
+}

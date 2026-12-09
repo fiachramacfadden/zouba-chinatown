@@ -1,0 +1,50 @@
+{
+ "name": "mh_cf_sundress",
+ "sex": "f",
+ "eth": "chinese",
+ "age": "young",
+ "roles": [
+  "ped",
+  "tourist"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.46,
+  "muscle": 0.45,
+  "weight": 0.42,
+  "height": 0.45,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.95,
+   "caucasian": 0.03,
+   "african": 0.02
+  },
+  "cupsize": 0.45
+ },
+ "skin": "young_asian_female/young_asian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "toigo_blunt_bob/toigo_blunt_bob.mhclo",
+ "hair_colour": [
+  0.09,
+  0.06,
+  0.04
+ ],
+ "top": "blouse",
+ "bottom": null,
+ "clothes": [
+  {
+   "asset": "toigo_camisole_dress_with_full_skirt/toigo_camisole_dress_with_full_skirt.mhclo",
+   "slot": "top",
+   "tint": [
+    0.95,
+    0.92,
+    0.85
+   ]
+  },
+  {
+   "asset": "elvs_flatshoe_plain1/elvs_flatshoe_plain1.mhclo",
+   "slot": "shoes"
+  }
+ ]
+}

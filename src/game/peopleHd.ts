@@ -52,6 +52,12 @@ export function rbSkinShader(sh: { fragmentShader: string; uniforms: Record<stri
   zbHairCol = diffuseColor.rgb;
   zbSkin *= 1.0 - zbHair;
 #endif
+#ifdef ZB_MH_HAIR
+  // the MakeHuman crowd's hair cards (people/crowd/mhLook.ts): all strands, a strand highlight, no skin
+  zbHair = zbPolish;
+  zbHairCol = diffuseColor.rgb;
+  zbSkin = 0.0;
+#endif
   zbSkin *= zbPolish;
   zbEye *= zbPolish;
 }

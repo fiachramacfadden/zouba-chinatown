@@ -1,0 +1,54 @@
+{
+ "name": "mh_if_dress",
+ "sex": "f",
+ "eth": "indian",
+ "age": "young",
+ "roles": [
+  "ped"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.46,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.42,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.12,
+   "caucasian": 0.5,
+   "african": 0.38
+  },
+  "cupsize": 0.45
+ },
+ "skin": "young_caucasian_female/young_caucasian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "braid01/braid01.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "blouse",
+ "bottom": null,
+ "clothes": [
+  {
+   "asset": "toigo_shift_dress/toigo_shift_dress.mhclo",
+   "slot": "top",
+   "tint": [
+    0.8,
+    0.5,
+    0.4
+   ]
+  },
+  {
+   "asset": "toigo_flats/toigo_flats.mhclo",
+   "slot": "shoes"
+  }
+ ],
+ "skin_tint": [
+  0.6,
+  0.46,
+  0.36
+ ]
+}

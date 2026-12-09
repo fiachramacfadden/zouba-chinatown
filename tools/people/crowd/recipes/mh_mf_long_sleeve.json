@@ -1,0 +1,64 @@
+{
+ "name": "mh_mf_long_sleeve",
+ "sex": "f",
+ "eth": "malay",
+ "age": "adult",
+ "roles": [
+  "ped",
+  "office"
+ ],
+ "phenotype": {
+  "gender": 0.0,
+  "age": 0.64,
+  "muscle": 0.45,
+  "weight": 0.55,
+  "height": 0.4,
+  "proportions": 0.5,
+  "race": {
+   "asian": 0.72,
+   "caucasian": 0.1,
+   "african": 0.18
+  },
+  "cupsize": 0.45
+ },
+ "skin": "middleage_asian_female/middleage_asian_female.mhmat",
+ "eyebrows": "eyebrow009/eyebrow009.mhclo",
+ "eyelashes": "eyelashes02/eyelashes02.mhclo",
+ "hair": "bob02/bob02.mhclo",
+ "hair_colour": [
+  0.045,
+  0.038,
+  0.032
+ ],
+ "top": "kurung",
+ "bottom": "skirt",
+ "clothes": [
+  {
+   "asset": "janexx_old_female_sweater/janexx_old_female_sweater.mhclo",
+   "slot": "top",
+   "tint": [
+    0.7,
+    0.85,
+    0.82
+   ]
+  },
+  {
+   "asset": "toigo_long_full_skirt/toigo_long_full_skirt.mhclo",
+   "slot": "bottom",
+   "tint": [
+    0.35,
+    0.38,
+    0.5
+   ]
+  },
+  {
+   "asset": "toigo_ballet_flats/toigo_ballet_flats.mhclo",
+   "slot": "shoes"
+  }
+ ],
+ "skin_tint": [
+  0.86,
+  0.74,
+  0.63
+ ]
+}
