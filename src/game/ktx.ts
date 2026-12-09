@@ -289,6 +289,22 @@ export class ZbTexture extends THREE.Texture {
   zbHold = false;
   zbDisposeHooked = false;
 
+  constructor() {
+    super();
+    // Callers often write `t = loadTexture(url); t.generateMipmaps = true`. When the file is already in,
+    // the texture is compressed by then and carries its own mip chain: asking GL to generate mipmaps for a
+    // compressed format is an INVALID_OPERATION. The flag only counts while the texture is uncompressed.
+    let gm = this.generateMipmaps;
+    Object.defineProperty(this, 'generateMipmaps', {
+      configurable: true,
+      enumerable: true,
+      get: () => gm && !(this as unknown as { isCompressedTexture?: boolean }).isCompressedTexture,
+      set: (v: boolean) => {
+        gm = v;
+      },
+    });
+  }
+
   zbAdopt(rec: Rec) {
     this.zbRec = rec;
     rec.users.add(this);

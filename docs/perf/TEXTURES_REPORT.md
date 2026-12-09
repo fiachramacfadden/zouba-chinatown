@@ -13,10 +13,10 @@ after as ASTC 4x4 / BC7 (UASTC) or ETC2 (ETC1S; 8 bits per pixel instead of 4 wh
 | Interiors: PBR sets | 15 | 1.2 MB | 1.5 MB | 1.5 MB | 0.5 MB | 40.0 MB | 5.8 MB | 5.8 MB | 1.5 MB | 32.9 dB |
 | Landmarks: temple and civic PBR sets | 40 | 4.4 MB | 11.2 MB | 11.2 MB | 3.3 MB | 174.7 MB | 30.0 MB | 30.0 MB | 7.5 MB | 26 dB |
 | Paving and roads | 9 | 2.9 MB | 5.9 MB | 5.9 MB | 1.6 MB | 64.0 MB | 13.3 MB | 13.3 MB | 3.3 MB | 33 dB |
-| People: close-up maps (rbhd) | 246 | 34.8 MB | 246.0 MB | 246.0 MB | 77.6 MB | 2852.0 MB | 641.0 MB | 641.0 MB | 172.0 MB | 34.1 dB |
-| People: crowd bodies (GLB images) | 192 | 9.4 MB | 18.7 MB | 18.7 MB | 6.6 MB | 287.0 MB | 47.0 MB | 47.0 MB | 13.2 MB | 30.2 dB |
-| Sky and other | 11 | 4.4 MB | 4.2 MB | 4.2 MB | 3.5 MB | 86.7 MB | 14.8 MB | 14.8 MB | 11.6 MB | 53 dB |
-| **All** | 535 | 61.6 MB | 298.8 MB | 298.8 MB | 96.0 MB | 3620.7 MB | 776.8 MB | 776.8 MB | 215.3 MB | |
+| People: close-up maps (rbhd) | 246 | 34.8 MB | 246.0 MB | 246.0 MB | 77.6 MB | 2852.0 MB | 641.0 MB | 641.0 MB | 172.0 MB | 31 dB |
+| People: crowd bodies (GLB images) | 192 | 9.4 MB | 18.7 MB | 18.7 MB | 6.6 MB | 287.0 MB | 55.4 MB | 55.4 MB | 16.2 MB | 28.7 dB |
+| Sky and other | 11 | 4.6 MB | 5.4 MB | 5.4 MB | 3.8 MB | 86.7 MB | 14.8 MB | 14.8 MB | 11.6 MB | 20.6 dB |
+| **All** | 535 | 61.9 MB | 300.0 MB | 300.0 MB | 96.3 MB | 3620.7 MB | 785.3 MB | 785.3 MB | 218.3 MB | |
 
 Not every texture is loaded in one session (the 2048 px people maps stream onto the three nearest
 bodies, interiors load at the door), so the totals are an upper bound for both columns.
