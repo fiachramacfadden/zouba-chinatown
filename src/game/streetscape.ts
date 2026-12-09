@@ -313,6 +313,16 @@ vec4 paveAt(sampler2D t, vec2 uv, float set) {
   vec2 g = vec2(0.5, 1.0);
   return textureGrad(t, vec2((fract(uv.x) + set) * 0.5, fract(uv.y)), dFdx(uv) * g, dFdy(uv) * g);
 }
+/** the same, a few mip levels softer (k times the footprint): Pagoda St's units have worn soft in the v04 photo,
+ * whose near paving measured 0.50 in Laplacian energy against our 1.21 with the scan at full sharpness */
+vec4 paveAtSoft(sampler2D t, vec2 uv, float set, float k) {
+  vec2 g = vec2(0.5, 1.0) * k;
+  // kept off the edges of its half of the atlas by the footprint, or the coarser mips bleed the other set's
+  // colour along the seams as thin lines
+  vec2 dx = dFdx(uv) * g, dy = dFdy(uv) * g;
+  float e = clamp(2.0 * max(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))), 0.0, 0.2);
+  return textureGrad(t, vec2((clamp(fract(uv.x), e, 1.0 - e) + set) * 0.5, fract(uv.y)), dx, dy);
+}
 uniform vec4 uGreySeg[${PAGODA_GREY.length}]; uniform vec4 uInlaySeg[${TRENGGANU_INLAY.length}];
 float paveSegD(vec2 p, vec4 s, out float t) {
   vec2 a = s.xy, d = s.zw - s.xy;
@@ -358,7 +368,7 @@ bool inlay = false;
   // segments, and a grey granite centre, all with sunk joints
   float tq, dmin = 1e3;
   for (int i = 0; i < ${PAGODA_GREY.length}; i++) dmin = min(dmin, paveSegD(pw, uGreySeg[i], tq));
-  if (dmin < 9.0) { cPed = paveGrey(paveAt(uPaveC, uvPedG, 0.0).rgb); pedK = 1; }
+  if (dmin < 9.0) { cPed = paveGrey(paveAtSoft(uPaveC, uvPedG, 0.0, 3.0).rgb); pedK = 1; }
   float acc = 0.0;
   for (int i = 0; i < ${TRENGGANU_INLAY.length}; i++) {
     vec4 sg = uInlaySeg[i];
@@ -463,7 +473,7 @@ float zbPaveR = slab ? slabR : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
   vec2 puv = pk == 0 ? uvSide : pk == 1 ? uvPedG : uvPedT;
-  vec4 nr = paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
+  vec4 nr = pk == 1 ? paveAtSoft(uPaveNR, puv, 0.0, 3.0) : paveAt(uPaveNR, puv, pk == 2 ? 1.0 : 0.0);
   vec2 nxy = nr.xy * 2.0 - 1.0;
   vec3 nm = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
   float rr = nr.b;
