@@ -14,7 +14,7 @@
 
 import { pointAt, type LaneGraph, type Track, type Turn } from './laneGraph';
 
-export type VKind = 'car' | 'taxi' | 'van' | 'lorry' | 'moto';
+export type VKind = 'car' | 'taxi' | 'van' | 'lorry' | 'moto' | 'bus';
 export type Mode = 'drive' | 'unpark' | 'park' | 'parked';
 export type Aspect = 'green' | 'amber' | 'red';
 
@@ -81,7 +81,7 @@ export interface Vehicle {
   mode: Mode;
   stopS: number;
   stopUntil: number;
-  stopKind: '' | 'taxi' | 'deliver' | 'drop' | 'park';
+  stopKind: '' | 'taxi' | 'deliver' | 'drop' | 'park' | 'bus';
   departAt: number;
   /** stopped at the kerb (taxi, delivery, drop-off) until departAt */
   held: boolean;
@@ -121,7 +121,64 @@ export interface Vehicle {
   skipDt: number;
   lcAt: number;
   spawnedAt: number;
+  /** next time this driver may sound the horn / squeal again (s) */
+  soundAt?: number;
+  /** destination: index into the sim's exits (sinks), -1 for none (random walk) */
+  dest: number;
+  /** buses: the route run (index into the sim's busRuns) and the next of its stops to serve */
+  busRun: number;
+  busNext: number;
+  /** bus kneeling at a stop (body lowered on the kerb side) */
+  kneel: boolean;
 }
+
+/**
+ * Sound hooks for the audio system (the simulation makes no sound itself). One-shot events are queued
+ * as they happen and drained each frame (HeroTraffic.onSound); continuous engine and tyre noise come
+ * from engineSources(). intensity is 0..1.
+ *   horn       a driver stuck behind a double-parked vehicle, or cut up and braking hard
+ *   tyre       hard braking (more than 5.5 m/s^2 from over 18 km/h): tyre scrub / squeal
+ *   brake      a bus or lorry air-brake squeal as it comes to a stand
+ *   kneel      a bus kneeling at a stop (air suspension hiss); unkneel as it rises
+ *   doors      bus doors open (k 1) / close (k 0) with the chime
+ *   pullout    indicator on and pulling away from the kerb (tick, engine rising)
+ */
+export type SoundKind = 'horn' | 'tyre' | 'brake' | 'kneel' | 'unkneel' | 'doors' | 'pullout';
+export interface SoundEvent {
+  kind: SoundKind;
+  t: number;
+  id: number;
+  vkind: VKind;
+  x: number;
+  z: number;
+  intensity: number;
+}
+/** An engine to hear: speed, throttle (acceleration over the vehicle's maximum) and idling. */
+export interface EngineSource {
+  id: number;
+  vkind: VKind;
+  x: number;
+  z: number;
+  v: number;
+  throttle: number;
+  idle: boolean;
+  dist: number;
+}
+
+/** A bus service's run through the district: its stops (kerb lane, position) in order, entry and exit. */
+export interface BusRun {
+  no: string;
+  dest: string;
+  stops: { lane: number; s: number; code: string }[];
+  entries: number[];
+  exit: number;
+  /** seconds between buses at midday */
+  headway: number;
+  debt: number;
+}
+
+/** Bus frequency through the day relative to midday (no service ~00:30-05:30). */
+export const BUS_HOURLY = [0.3, 0, 0, 0, 0, 0.3, 0.9, 1.4, 1.4, 1.2, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.4, 1.2, 0.9, 0.8, 0.7, 0.5];
 
 export interface SimContext {
   /** sim time (s) */
@@ -214,6 +271,18 @@ export class Rng {
 }
 
 const CLASS_W = [1, 0.8, 0.2, 0.03];
+/** Route cost per metre by road class: drivers keep to the arterials and use the shophouse streets only to reach them. */
+const ROUTE_COST = [1, 1.15, 3, 8];
+/**
+ * Entry flow at the edge of the map at midday, vehicles per lane per hour, by road class (primary,
+ * secondary, tertiary / residential, service). Turning traffic from the side streets and the routes
+ * converging inside the district add to it, so the arterial lanes end up carrying 300-380 veh/h at
+ * midday in the headless run (tools/traffic/sim.ts), about 40-50% of a signalised lane's capacity
+ * (saturation ~1,800-1,900 veh/h of green x green share 0.3-0.5). Higher entry flows lock the
+ * Maxwell / Neil / Tanjong Pagar junction cluster (a lane-geometry defect, see TRAFFIC_NUMBERS.md).
+ * Confidence L: no counts for these roads could be fetched.
+ */
+export const ENTRY_Q = [230, 186, 36, 5];
 /** Share of the moving fleet by road class, as density (vehicles per lane-km at midday). */
 const DENSITY = [17, 14, 3.2, 0.6];
 
@@ -224,6 +293,10 @@ export interface SimOptions {
   taxiStands?: { x: number; z: number; lots: number }[];
   /** kerbside parked vehicles that may leave (the street dressing) */
   parked?: ParkSpot[];
+  /** LTA bus services through the district: stops in order (positions), where they come from and go */
+  busRoutes?: { no: string; dest: string; stops: { x: number; z: number; code: string }[]; from?: [number, number]; to?: [number, number] }[];
+  /** seconds between buses of one service at midday */
+  busHeadway?: number;
 }
 
 export class TrafficSim {
@@ -242,15 +315,36 @@ export class TrafficSim {
   stats: Record<string, number> = { cleared: 0, spawned: 0, left: 0, parkedOut: 0, parkedIn: 0, taxiStops: 0, deliveries: 0, laneChanges: 0, stepMs: 0, steps: 0, simulated: 0 };
   private nextId = 1;
   private sources: number[];
-  private srcW: number[];
+  /** entries at the map edge: the source lanes of one way, how many of them feed on, and the flow owed */
+  entries: { lanes: number[]; q: number; debt: number; name: string }[] = [];
+  /** experiments: scale every entry flow */
+  entryScale = typeof process !== 'undefined' && process.env?.ZB_ENTRY ? +process.env.ZB_ENTRY : 1;
   private laneIdx: number[];
+  private grid = new Map<number, number[]>();
+  /** exits of the map (sink lanes) and, per exit, the route length from every track to it (m) */
+  exits: number[] = [];
+  private exitW: number[] = [];
+  private toExit: Float32Array[] = [];
 
   constructor(public g: LaneGraph, o: SimOptions) {
     this.rng = new Rng(o.seed ?? 12345);
     this.base = o.base;
     this.occ = g.tracks.map(() => []);
     this.sources = g.sources.filter((i) => g.tracks[i].len > 8);
-    this.srcW = this.sources.map((i) => CLASS_W[g.tracks[i].cls] * (g.tracks[i].idx === 0 ? 1 : 0.8));
+    // one entry per source way; its flow counts only as many lanes as the road beyond it has (a wide
+    // painted stub at the edge of the map does not add traffic)
+    const bySib = new Map<string, number[]>();
+    for (const i of this.sources) {
+      const k = g.tracks[i].sib.join(',');
+      (bySib.get(k) ?? bySib.set(k, []).get(k)!).push(i);
+    }
+    for (const lanes of bySib.values()) {
+      const t0 = g.tracks[lanes[0]];
+      let down = 0;
+      for (const sid of t0.sib) for (const c of g.tracks[sid].out) down = Math.max(down, g.tracks[g.tracks[c].out[0]].sib.length);
+      const n = Math.max(1, Math.min(t0.sib.length, down || t0.sib.length));
+      this.entries.push({ lanes, q: ENTRY_Q[t0.cls] * n * this.entryScale, debt: this.rng.next(), name: t0.name });
+    }
     this.laneIdx = g.tracks.filter((t) => t.kind === 'lane').map((t) => t.id);
     for (const st of o.taxiStands ?? []) {
       const p = this.nearestKerb(st.x, st.z, 9);
@@ -260,10 +354,245 @@ export class TrafficSim {
       this.stands.set(p.track, l);
     }
     for (const sp of o.parked ?? []) this.addSpot(sp);
+    this.buildRoutes();
+    if (o.busRoutes) this.buildBusRuns(o.busRoutes, o.busHeadway ?? 600);
+  }
+
+  busRuns: BusRun[] = [];
+  /** one-shot sound events since the last drain (capped) */
+  sounds: SoundEvent[] = [];
+  private emit(kind: SoundKind, v: Vehicle, intensity: number) {
+    if (this.sounds.length > 200) this.sounds.shift();
+    this.sounds.push({ kind, t: this.t, id: v.id, vkind: v.kind, x: v.x, z: v.z, intensity: Math.max(0, Math.min(1, intensity)) });
+  }
+  drainSounds() {
+    const out = this.sounds;
+    this.sounds = [];
+    return out;
+  }
+  /** The n nearest running engines within r m of (x, z), nearest first. */
+  engineSources(x: number, z: number, r: number, n: number, out: EngineSource[] = []) {
+    out.length = 0;
+    for (const v of this.vehicles) {
+      if (!v.alive || v.mode === 'parked') continue;
+      const d = Math.hypot(v.x - x, v.z - z);
+      if (d > r) continue;
+      out.push({ id: v.id, vkind: v.kind, x: v.x, z: v.z, v: v.v, throttle: Math.max(0, v.acc / v.aMax), idle: v.v < 0.3, dist: d });
+    }
+    out.sort((a, b) => a.dist - b.dist);
+    if (out.length > n) out.length = n;
+    return out;
+  }
+  private toLane = new Map<number, Float32Array>();
+  /** Route length from every track to the start of lane `lane` (cached reverse Dijkstra). */
+  distTo(lane: number) {
+    let d = this.toLane.get(lane);
+    if (d) return d;
+    d = this.dijkstra([lane], true);
+    this.toLane.set(lane, d);
+    return d;
+  }
+
+  private buildBusRuns(routes: NonNullable<SimOptions['busRoutes']>, headway: number) {
+    const g = this.g;
+    const stopAt = new Map<string, { lane: number; s: number } | null>();
+    for (const r of routes) {
+      const stops: BusRun['stops'] = [];
+      for (const st of r.stops) {
+        if (!stopAt.has(st.code)) {
+          // the kerb lane the shelter stands beside (on the lane's left), the bus's front door at it
+          const k = this.nearestKerb(st.x, st.z, 14, undefined, true) ?? this.nearestKerb(st.x, st.z, 9);
+          stopAt.set(st.code, k && g.tracks[k.track].len > 6 ? { lane: k.track, s: Math.max(3, Math.min(g.tracks[k.track].len - 1.5, k.s + 3.5)) } : null);
+        }
+        const q = stopAt.get(st.code);
+        if (!q) continue;
+        // each stop must be reachable from the previous one
+        const prev = stops[stops.length - 1];
+        if (prev && !(prev.lane === q.lane && q.s > prev.s + 15) && !isFinite(this.distTo(q.lane)[g.tracks[prev.lane].out[0] ?? prev.lane])) continue;
+        stops.push({ lane: q.lane, s: q.s, code: st.code });
+      }
+      if (!stops.length) continue;
+      // entry: an edge entry that reaches the first stop, nearest to where the bus comes from
+      const d0 = this.distTo(stops[0].lane);
+      const from = r.from;
+      let entries: number[] = [];
+      let bestE = Infinity;
+      for (const e of this.entries) {
+        const dd = d0[e.lanes[0]];
+        if (!isFinite(dd)) continue;
+        const p = g.tracks[e.lanes[0]].pts[0];
+        const score = (from ? Math.hypot(p[0] - from[0], p[1] - from[1]) : 0) + dd * 0.5;
+        if (score < bestE) [bestE, entries] = [score, e.lanes];
+      }
+      // exit: reachable from the last stop, nearest to where it goes next
+      const last = stops[stops.length - 1];
+      let exit = -1, bestX = Infinity;
+      this.exits.forEach((x, k) => {
+        const dd = this.toExit[k][last.lane];
+        if (!isFinite(dd)) return;
+        const p = g.tracks[x].pts[g.tracks[x].pts.length - 1];
+        const score = (r.to ? Math.hypot(p[0] - r.to[0], p[1] - r.to[1]) : 0) + dd * 0.5;
+        if (score < bestX) [bestX, exit] = [score, k];
+      });
+      if (!entries.length || exit < 0) continue;
+      this.busRuns.push({ no: r.no, dest: r.dest, stops, entries, exit, headway, debt: this.rng.next() });
+    }
+  }
+
+  /** Buses arriving at the edge of the map at their services' frequency. */
+  private busArrivals(dt: number, ctx: SimContext) {
+    const h = BUS_HOURLY[Math.floor(this.hour) % 24];
+    if (!h) return;
+    this.busRuns.forEach((r, k) => {
+      r.debt = Math.min(2, r.debt + (dt * h) / r.headway);
+      if (r.debt < 1) return;
+      const lane = r.entries[Math.floor(this.rng.next() * r.entries.length)];
+      if (this.spawnBus(k, lane, 2.5 + 6, ctx, true)) r.debt -= 1;
+    });
+  }
+
+  private spawnBus(run: number, lane: number, s: number, ctx: SimContext | null, edge: boolean) {
+    const t = this.g.tracks[lane];
+    for (const oi of this.occ[lane]) if (this.vehicles[oi] && Math.abs(this.vehicles[oi].s - s) < 16) return false;
+    for (const v of this.vehicles) if (v.track === lane && Math.abs(v.s - s) < 16) return false;
+    if (edge && ctx) {
+      const p = t.pts[0];
+      if (Math.hypot(p[0] - ctx.camX, p[1] - ctx.camZ) < 90) return false;
+    }
+    const v = this.newVehicle('bus');
+    v.busRun = run;
+    v.busNext = 0;
+    v.livery = this.busRuns[run].no;
+    v.track = lane;
+    v.s = s;
+    v.v = edge ? t.vmax * 0.5 : 0;
+    v.dest = this.busRuns[run].exit;
+    this.chooseRoute(v);
+    this.vehicles.push(v);
+    this.planStop(v);
+    this.pose(v);
+    this.stats.spawned++;
+    this.stats.buses = (this.stats.buses ?? 0) + 1;
+    return true;
+  }
+
+  /** The lane a bus heads for now: its next stop's lane, or -1 (then its exit). */
+  private busTarget(v: Vehicle) {
+    const r = this.busRuns[v.busRun];
+    return r && v.busNext < r.stops.length ? r.stops[v.busNext].lane : -1;
+  }
+
+  /**
+   * Route tables: for each exit of the map (one per sink lane group), the shortest route length from
+   * every track, by reverse Dijkstra over the lane graph. A lane reaches the connectors of its sibling
+   * lanes at a small lane-change cost; turns cost a little more than going straight, U-turns a lot.
+   * Vehicles then drive to a destination instead of turning at random, so traffic passes through the
+   * district along the arterials the way real through traffic does, and nothing circles the blocks.
+   */
+  private buildRoutes() {
+    const g = this.g, n = g.tracks.length;
+    // one exit per sink way (the kerb lane stands for its siblings)
+    const seen = new Set<string>();
+    for (const t of g.tracks) {
+      if (t.kind !== 'lane' || !t.sink) continue;
+      const k = t.sib.join(',');
+      if (seen.has(k)) continue;
+      seen.add(k);
+      this.exits.push(t.id);
+      this.exitW.push(CLASS_W[t.cls] * t.sib.length);
+    }
+    // reverse edges: lane L <- connectors ending in L; connector c <- its source lane and the siblings
+    const preds: [number, number][][] = g.tracks.map(() => []);
+    for (const c of g.tracks) {
+      if (c.kind !== 'conn' || c.src < 0) continue;
+      const turnCost = c.turn === 'S' ? 0 : c.turn === 'U' ? 250 : 12;
+      preds[c.out[0]].push([c.id, 0]);
+      for (const sib of g.tracks[c.src].sib) preds[c.id].push([sib, turnCost + (sib === c.src ? 0 : 8 * Math.abs(g.tracks[sib].idx - g.tracks[c.src].idx))]);
+    }
+    this.preds = preds;
+    for (const e of this.exits) this.toExit.push(this.dijkstra(g.tracks[e].sib, false));
+  }
+
+  private preds: [number, number][][] = [];
+  /** Reverse Dijkstra: route length from every track to the targets (whole lanes, or their start). */
+  private dijkstra(targets: number[], toStart: boolean) {
+    const g = this.g, n = g.tracks.length, preds = this.preds;
+    const d = new Float32Array(n).fill(Infinity);
+    const heap: [number, number][] = [];
+    const push = (x: [number, number]) => {
+      heap.push(x);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === i) break;
+          [heap[m], heap[i]] = [heap[i], heap[m]];
+          i = m;
+        }
+      }
+      return top;
+    };
+    for (const tg of targets) {
+      d[tg] = toStart ? 0 : g.tracks[tg].len;
+      push([d[tg], tg]);
+    }
+    while (heap.length) {
+      const [du, u] = pop();
+      if (du > d[u]) continue;
+      for (const [p, w] of preds[u]) {
+        const nd = du + w + g.tracks[p].len * ROUTE_COST[g.tracks[p].cls];
+        if (nd < d[p]) {
+          d[p] = nd;
+          // (the heap holds the stored float32 value, or the pop test above would skip it)
+          push([d[p], p]);
+        }
+      }
+    }
+    return d;
+  }
+
+  /** Pick a destination exit for a vehicle on track `from`: by road class and lanes, at least 150 m away. */
+  private pickDest(v: Vehicle, from: number) {
+    let tot = 0;
+    const w = this.exits.map((e, k) => {
+      const d = this.toExit[k][from];
+      if (!isFinite(d) || d < 150) return 0;
+      // lorries keep to the arterials
+      const x = this.exitW[k] * (v.kind === 'lorry' && this.g.tracks[e].cls >= 2 ? 0.2 : 1);
+      tot += x;
+      return x;
+    });
+    if (tot <= 0) {
+      v.dest = -1;
+      return;
+    }
+    let r = this.rng.next() * tot;
+    for (let k = 0; k < w.length; k++) {
+      if (r < w[k]) {
+        v.dest = k;
+        return;
+      }
+      r -= w[k];
+    }
+    v.dest = w.length - 1;
   }
 
   /** Nearest kerb lane point within r m: lane, s, lateral (+ left). */
-  nearestKerb(x: number, z: number, r: number, yaw?: number) {
+  nearestKerb(x: number, z: number, r: number, yaw?: number, leftOnly = false) {
     let best: { track: number; s: number; lat: number; d: number } | null = null;
     for (const id of this.laneIdx) {
       const t = this.g.tracks[id];
@@ -285,6 +614,7 @@ export class TrafficSim {
           if (c < 0.85) continue;
         }
         const lat = ((x - px) * dz - (z - pz) * dx) / l;
+        if (leftOnly && lat < 0.5) continue;
         best = { track: id, s: t.cum[i] + l * u, lat, d };
       }
     }
@@ -335,13 +665,21 @@ export class TrafficSim {
       livery = `${body}|${cargo}`;
       len = 6.0;
       wid = 2.0;
+    } else if (kind === 'bus') {
+      // SBS Transit / SMRT / Tower Transit / Go-Ahead all run the same LTA lime-green livery; LTA's
+      // fleet is roughly half double-deckers
+      style = r.next() < 0.5 ? 'double' : 'single';
+      colour = '#8fcf2f';
+      livery = '';
+      len = style === 'double' ? 11.4 : 12.0;
+      wid = 2.52;
     } else {
       style = 'moto';
       colour = pick(MOTO_COLOURS, r.next());
       len = 1.9;
       wid = 0.75;
     }
-    const heavy = kind === 'lorry';
+    const heavy = kind === 'lorry' || kind === 'bus';
     return {
       id: this.nextId++,
       kind,
@@ -376,11 +714,13 @@ export class TrafficSim {
       indL: false,
       indR: false,
       hazard: false,
-      v0f: 0.85 + r.next() * 0.3,
-      aMax: kind === 'moto' ? 2.6 : heavy ? 1.0 : 1.5 + r.next() * 0.5,
-      bComf: heavy ? 1.6 : 2.2,
-      T: kind === 'moto' ? 0.9 : 1.1 + r.next() * 0.5,
-      s0: kind === 'moto' ? 1.0 : 1.8 + r.next() * 0.6,
+      v0f: kind === 'bus' ? 0.78 + r.next() * 0.12 : 0.85 + r.next() * 0.3,
+      // IDM parameters (docs/traffic/TRAFFIC_NUMBERS.md): taxis and motorcycles brisker, vans and
+      // lorries slower off the line; city headways of 1.0-1.5 s
+      aMax: kind === 'moto' ? 2.8 + r.next() * 0.6 : kind === 'bus' ? 1.1 + r.next() * 0.2 : heavy ? 1.0 + r.next() * 0.3 : kind === 'van' ? 1.5 + r.next() * 0.4 : kind === 'taxi' ? 2.0 + r.next() * 0.5 : 1.7 + r.next() * 0.7,
+      bComf: heavy ? 1.7 : kind === 'moto' ? 3.0 : 2.4,
+      T: kind === 'moto' ? 0.8 : heavy ? 1.5 + r.next() * 0.3 : 1.0 + r.next() * 0.5,
+      s0: kind === 'moto' ? 1.0 : 1.6 + r.next() * 0.6,
       x: 0,
       z: 0,
       yaw: 0,
@@ -393,6 +733,10 @@ export class TrafficSim {
       skipDt: 0,
       lcAt: 0,
       spawnedAt: this.t,
+      dest: -1,
+      busRun: -1,
+      busNext: 0,
+      kneel: false,
     };
   }
 
@@ -401,6 +745,7 @@ export class TrafficSim {
     v.track = track;
     v.s = s;
     v.v = speed;
+    this.pickDest(v, track);
     this.chooseRoute(v);
     this.vehicles.push(v);
     this.planStop(v);
@@ -433,19 +778,31 @@ export class TrafficSim {
     }
   }
 
-  private spawnAtSource(ctx: SimContext) {
-    if (!this.sources.length) return;
-    const tot = this.srcW.reduce((a, b) => a + b, 0);
-    let r = this.rng.next() * tot, k = 0;
-    while (k < this.sources.length - 1 && r > this.srcW[k]) r -= this.srcW[k++];
-    const id = this.sources[k];
+  /** Arrivals at every entry for dt seconds at the hour's flow (a queue owed off-map is kept, up to a few). */
+  private arrive(dt: number, ctx: SimContext, cap: number) {
+    const hf = hourFactor(this.hour);
+    let moving = 0;
+    for (const v of this.vehicles) if (v.mode !== 'parked') moving++;
+    for (const e of this.entries) {
+      e.debt = Math.min(6, e.debt + (e.q * hf * dt) / 3600);
+      while (e.debt >= 1 && moving < cap) {
+        const id = e.lanes[Math.floor(this.rng.next() * e.lanes.length)];
+        if (!this.spawnAt(id, ctx)) break;
+        e.debt -= 1;
+        moving++;
+      }
+    }
+  }
+
+  private spawnAt(id: number, ctx: SimContext) {
     const t = this.g.tracks[id];
     const occ = this.occ[id];
-    if (occ.length && this.vehicles[occ[0]] && this.vehicles[occ[0]].s < 14) return;
+    for (const oi of occ) if (this.vehicles[oi] && this.vehicles[oi].s < 14) return false;
     const p = t.pts[0];
     // never pop in where the camera can see it close up
-    if (Math.hypot(p[0] - ctx.camX, p[1] - ctx.camZ) < 90) return;
+    if (Math.hypot(p[0] - ctx.camX, p[1] - ctx.camZ) < 90) return false;
     this.place(this.newVehicle(pick(MIX, this.rng.next())), id, 2.5, t.vmax * 0.7);
+    return true;
   }
 
   // ---------------------------------------------------------------------------------- routing
@@ -476,6 +833,81 @@ export class TrafficSim {
       v.next = -1;
       v.want = t.id;
       return;
+    }
+    // a bus: to its next stop (on the stop's own way it routes on to the stop after, from the kerb lane)
+    let D = v.dest >= 0 ? this.toExit[v.dest] : null;
+    let fromLane = -1;
+    if (v.kind === 'bus' && v.busRun >= 0) {
+      let tl = this.busTarget(v);
+      if (tl >= 0 && t.sib.includes(tl)) {
+        fromLane = tl;
+        const r = this.busRuns[v.busRun];
+        tl = v.busNext + 1 < r.stops.length ? r.stops[v.busNext + 1].lane : -1;
+        if (tl >= 0 && t.sib.includes(tl)) tl = -1;
+      }
+      if (tl >= 0 && isFinite(this.distTo(tl)[t.id] ?? Infinity)) D = this.distTo(tl);
+    }
+    if (fromLane >= 0) {
+      // out of the stop's kerb lane: its connector nearest the target
+      const kl = this.g.tracks[fromLane];
+      let best = -1;
+      for (const c of kl.out) if (best < 0 || (D ? D[c] : 0) < (D ? D[best] : 0)) best = c;
+      if (best >= 0 && (!D || isFinite(D[best]))) {
+        v.next = best;
+        v.want = fromLane;
+        return;
+      }
+      if (kl.sink) {
+        v.next = -1;
+        v.want = fromLane;
+        return;
+      }
+    }
+    // at its exit (or an exit, when it has lost its way): leave the map
+    if (t.sink && (!D || (v.kind === 'bus' && this.busTarget(v) < 0) || this.exits[v.dest] === t.id || t.sib.includes(this.exits[v.dest]) || !isFinite(D[t.id]))) {
+      v.next = -1;
+      v.want = t.id;
+      return;
+    }
+    if (D && isFinite(D[t.id])) {
+      // to the destination: the shortest way out of this way, with a little spread between near-equal
+      // ways (drivers differ), never a way that cannot reach it
+      let bestW = Infinity;
+      const cost = new Map<{ w: number; cs: number[] }, number>();
+      for (const gr of groups.values()) {
+        let c = Infinity;
+        for (const ci of gr.cs) c = Math.min(c, D[ci]);
+        cost.set(gr, c);
+        bestW = Math.min(bestW, c);
+      }
+      if (isFinite(bestW)) {
+        let tot = 0;
+        const ws: [{ w: number; cs: number[] }, number][] = [];
+        for (const [gr, c] of cost) {
+          if (!isFinite(c) || c > bestW + 120) continue;
+          const w = Math.exp(-(c - bestW) / 25);
+          ws.push([gr, w]);
+          tot += w;
+        }
+        let r = this.rng.next() * tot;
+        let pickG = ws[ws.length - 1][0];
+        for (const [gr, w] of ws) {
+          if (r < w) {
+            pickG = gr;
+            break;
+          }
+          r -= w;
+        }
+        // the connector of that way from the lane nearest this one (cheapest in lane changes)
+        let best = pickG.cs[0], bd = Infinity;
+        for (const c of pickG.cs) {
+          const dd = Math.abs(this.g.tracks[this.g.tracks[c].src].idx - t.idx) * 6 + D[c] * 0.05 + this.rng.next() * 2;
+          if (dd < bd) [bd, best] = [dd, c];
+        }
+        v.next = best;
+        v.want = this.g.tracks[best].src;
+        return;
+      }
     }
     // an arterial cut off by the edge of the map: most of its traffic carries on out of it
     if (t.sink && this.rng.next() < 0.85) {
@@ -536,13 +968,22 @@ export class TrafficSim {
       // never inside one another: a follower that ended up overlapping (a merge, a squeeze) drops back
       for (let k = l.length - 2; k >= 0; k--) {
         const f = this.vehicles[l[k]], ld = this.vehicles[l[k + 1]];
-        if (f.kind === 'moto' || ld.kind === 'moto' || Math.abs(f.lat - ld.lat) > 1.0 || f.mode !== 'drive') continue;
+        if (Math.abs(f.lat - ld.lat) > (f.wid + ld.wid) / 2 - 0.1 || f.mode !== 'drive') continue;
         const min = (f.len + ld.len) / 2 + 0.3;
         if (ld.s - f.s < min) {
           f.s = ld.s - min;
           f.v = Math.min(f.v, ld.v);
         }
       }
+    }
+
+    // spatial grid of every body (for the forward sensor)
+    this.grid.clear();
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (!v.alive) continue;
+      const k = (Math.floor(v.x / 12) + 2048) * 4096 + Math.floor(v.z / 12) + 2048;
+      (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(i);
     }
 
     this.kerbTick(ctx);
@@ -571,7 +1012,7 @@ export class TrafficSim {
         this.pose(v);
         continue;
       }
-      this.drive(v, sdt, ctx, i, d < 80);
+      this.drive(v, sdt, ctx, i, d < 80, d < 300);
       // a jam nobody can see clears itself: a vehicle stood still for 90 s well away from the camera
       // leaves (gridlock across closely spaced junctions is the model's weakness, not Singapore's)
       if (v.v < 0.1 && !v.held) {
@@ -593,9 +1034,13 @@ export class TrafficSim {
       this.vehicles.forEach((v, k) => map.set(v, k));
       for (const sp of this.spots) if (sp.by >= 0) sp.by = old[sp.by] && old[sp.by].alive ? map.get(old[sp.by])! : -1;
     }
-    const tgt = this.target();
+    // arrivals at the edges at the hour's flow; the count in the district is what the flow and the
+    // journey times make it, capped by the tier (base = the tier's cap at midday)
+    const cap = Math.round(this.target() * 1.5);
+    this.arrive(dt, ctx, cap);
+    this.busArrivals(dt, ctx);
     const moving = this.vehicles.filter((v) => v.mode !== 'parked').length;
-    if (moving < tgt) for (let k = 0; k < (warm ? 3 : 1); k++) this.spawnAtSource(ctx);
+    const tgt = cap / 1.15;
     // a parked car near the camera pulls out every half a minute or so (the free lot is then taken again)
     if (!warm && this.rng.next() < dt / 30) this.leaveSpot(ctx);
     if (moving > tgt * 1.15) {
@@ -614,7 +1059,9 @@ export class TrafficSim {
   /** IDM acceleration toward a stationary or moving obstacle `gap` m ahead moving at `lv`. */
   private idm(v: Vehicle, v0: number, gap: number, lv: number) {
     const sStar = v.s0 + Math.max(0, v.v * v.T + (v.v * (v.v - lv)) / (2 * Math.sqrt(v.aMax * v.bComf)));
-    const free = 1 - Math.pow(v.v / Math.max(0.1, v0), 4);
+    // (above the desired speed, e.g. on turning into a slower street, ease off at comfortable braking,
+    // not the plain IDM's emergency stop)
+    const free = Math.max(-v.bComf / v.aMax, 1 - Math.pow(v.v / Math.max(0.1, v0), 4));
     const inter = gap < 200 ? Math.pow(sStar / Math.max(0.1, gap), 2) : 0;
     return v.aMax * (free - inter);
   }
@@ -668,7 +1115,7 @@ export class TrafficSim {
         for (const oi of this.occ[lane]) {
           const o = this.vehicles[oi];
           if (!o || !o.alive || o.kind === 'moto' || o.lat > 1.4) continue;
-          return o.s - o.len / 2 - (o.v > 2.5 ? o.v * 2 : 0);
+          return o.s - o.len / 2 + (o.v > 2.5 && o.why !== 'signal' ? Math.min(12, o.v * 1.5) : 0);
         }
         if (lt.len >= 18 || depth > 2 || !lt.out.length) return Infinity;
         let best = -Infinity;
@@ -688,6 +1135,7 @@ export class TrafficSim {
         return false;
       }
     }
+    const mySig = ctx.stopsOf(g.tracks[c.src]).length > 0;
     for (const k of c.conflicts) {
       // anyone already in a crossing connector has the junction
       for (const oi of this.occ[k]) {
@@ -699,13 +1147,22 @@ export class TrafficSim {
         return false;
       }
       const ck = g.tracks[k];
-      if (waited > 14) continue; // nobody waits for ever: only the occupied box stops it now
+      if (waited > 8) continue; // nobody waits for ever: only the occupied box stops it now
+      // at a signal the phases keep the crossing streams apart: only a right turn (or U) gives way,
+      // to the oncoming traffic running on the same green
+      if (mySig) {
+        if (c.turn !== 'R' && c.turn !== 'U') continue;
+        const os = ctx.stopsOf(g.tracks[ck.src]);
+        if (!os.length || ctx.aspect(os[os.length - 1]) !== 'green') continue;
+      }
       // someone with priority about to take it
       const higher = ck.rank < c.rank || (ck.rank === c.rank && ck.turn === 'S' && c.turn !== 'S');
       if (!higher) continue;
       for (const oi of this.occ[ck.src]) {
         const o = this.vehicles[oi];
         if (!o || !o.alive || o.next !== k || o.stopping || o.mode !== 'drive') continue;
+        // one who is itself held up (waiting at its own gate, in a queue) is not about to take it
+        if (o.v < 0.5 && (o.why === 'gate' || o.why === 'lead' || o.why === 'signal')) continue;
         const dist = g.tracks[ck.src].len - (o.s + o.len / 2);
         if (dist < Math.max(10, o.v * 4) && (o.v > 1 || dist < 6)) {
           v.gate = 'prio:' + (o.v < 0.2 ? 'still:' + o.why : 'moving');
@@ -716,7 +1173,7 @@ export class TrafficSim {
     return true;
   }
 
-  private drive(v: Vehicle, dt: number, ctx: SimContext, vi: number, near: boolean) {
+  private drive(v: Vehicle, dt: number, ctx: SimContext, vi: number, near: boolean, near250 = true) {
     const g = this.g;
     const t = g.tracks[v.track];
     const v0 = t.vmax * v.v0f * (v.kind === 'moto' ? 1.1 : v.kind === 'lorry' ? 0.85 : 1);
@@ -735,6 +1192,11 @@ export class TrafficSim {
     const ld = this.leader(v, vi);
     if (ld.gap < Infinity) lim(this.idm(v, v0, ld.gap, ld.lv), 'lead');
     const lead = ld.who >= 0 ? this.vehicles[ld.who] : null;
+    // anything else in the way, on any track (merges, motorcycles, cars pulling out)
+    if (near250) {
+      const sn = this.sensor(v, vi);
+      if (sn.gap < Infinity && sn.who !== ld.who) lim(this.idm(v, v0, sn.gap, sn.lv), 'sensor');
+    }
 
     if (t.kind === 'lane') {
       // signal stop line
@@ -762,8 +1224,12 @@ export class TrafficSim {
       if (v.next >= 0 && g.tracks[v.next].src === t.id) {
         const c = g.tracks[v.next];
         const d = t.len - front - 0.3;
-        if (d < 25 && d > -1 && !v.stopping) {
-          if (!this.mayEnter(v, c, ctx)) {
+        // decide while there is still room to stop comfortably (the gate is asked from that far out)
+        if (d < Math.max(25, (v.v * v.v) / (2 * v.bComf) + 8) && d > -1 && !v.stopping) {
+          // already committed (it could only stop with an emergency stop): it goes on, like at an amber;
+          // the forward sensor still keeps it off anyone in the way
+          const committed = v.v > 4 && (v.v * v.v) / (2 * Math.max(0.1, d)) > 4.5;
+          if (!committed && !this.mayEnter(v, c, ctx)) {
             lim(this.idm(v, v0, Math.max(0.05, d), 0), 'gate');
             stopAhead = true;
             if (v.v < 0.3 && v.waitSince < 0) v.waitSince = ctx.t;
@@ -779,9 +1245,26 @@ export class TrafficSim {
         // to the end, take a way out of this lane instead
         const d = t.len - front - 0.3;
         if (d < 18 && t.out.length) {
-          v.next = t.out[Math.floor(this.rng.next() * t.out.length)];
+          // the best way on to its destination from the lane it is in (a missed turn re-routes)
+          const D = v.dest >= 0 ? this.toExit[v.dest] : null;
+          let pickC = t.out[Math.floor(this.rng.next() * t.out.length)];
+          if (D) for (const c of t.out) if (D[c] < D[pickC]) pickC = c;
+          v.next = pickC;
           v.want = t.id;
         } else lim(this.idm(v, v0, Math.max(0.05, d), 0), v.next < 0 ? 'noroute' : 'lanechg');
+      }
+      // a bus: its stop just beyond this lane (stops are often a few metres into a short lane)
+      if (v.kind === 'bus' && v.stopS < 0 && v.next >= 0) {
+        const tl = this.busTarget(v);
+        const c = g.tracks[v.next];
+        if (tl >= 0 && c.src === t.id && c.out[0] === tl) {
+          const r = this.busRuns[v.busRun];
+          const d = t.len - v.s + c.len + r.stops[v.busNext].s;
+          if (d < 60) {
+            v.indL = true;
+            lim(this.idm(v, v0, Math.max(0.05, d + v.s0 - v.len / 2), 0), 'kerb');
+          }
+        }
       }
       // kerb stop (taxi, delivery, drop-off, parking)
       if (v.stopS >= 0) {
@@ -817,6 +1300,22 @@ export class TrafficSim {
     this.laneChange(v, ctx, lead, ld.gap);
 
     a = Math.max(-7.5, Math.min(v.aMax, a));
+    // sounds: hard braking, the horn, an air brake coming to a stand
+    if (near && ctx.t >= (v.soundAt ?? 0)) {
+      if (a < -5.5 && v.v > 5) {
+        this.emit('tyre', v, (-a - 5.5) / 2 + v.v / 20);
+        this.stats['hard:' + why] = (this.stats['hard:' + why] ?? 0) + 1;
+        // cut up by someone pulling across: a short blast (Singapore drivers horn sparingly)
+        if (why === 'sensor' && this.rng.next() < 0.4) this.emit('horn', v, 0.8);
+        v.soundAt = ctx.t + 4;
+      } else if (v.v < 0.3 && lead && (lead.held || lead.hazard) && v.waitSince >= 0 && ctx.t - v.waitSince > 6 && this.rng.next() < 0.05) {
+        this.emit('horn', v, 0.5);
+        v.soundAt = ctx.t + 15 + this.rng.next() * 20;
+      } else if ((v.kind === 'bus' || v.kind === 'lorry') && v.v > 0.2 && v.v < 1.2 && a < -1) {
+        this.emit('brake', v, 0.6);
+        v.soundAt = ctx.t + 6;
+      }
+    }
     v.acc = a;
     v.why = why;
     const nv = Math.max(0, v.v + a * dt);
@@ -888,6 +1387,72 @@ export class TrafficSim {
     return Math.max(0, Math.min(room + (t.w - v.wid) / 2 - 0.25, 1.6));
   }
 
+  /**
+   * Forward sensor: the nearest body of any other vehicle (on any lane or connector, parked or moving)
+   * on the path this vehicle is about to drive, sampled along its own lane and route (so a car in the
+   * next lane round a bend is not "ahead"). The lane leader sees only its own lane and route; this
+   * catches merges from a neighbouring connector, a motorcycle easing back into the lane, a car
+   * pulling out of a lot, so that no two bodies pass through each other. Nose to nose (each ahead of
+   * the other) the one with the lower id goes first.
+   */
+  private sensor(v: Vehicle, vi: number): { gap: number; lv: number; who: number } {
+    const best = { gap: Infinity, lv: 0, who: -1 };
+    const t = this.g.tracks[v.track];
+    const range = Math.min(24, Math.max(6, v.v * 2 + 4));
+    const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+    // candidates: near and roughly ahead
+    const cand: number[] = [];
+    const cx = Math.floor(v.x / 12), cz = Math.floor(v.z / 12);
+    const r = Math.ceil((range + 8) / 12);
+    for (let dx = -r; dx <= r; dx++)
+      for (let dz = -r; dz <= r; dz++) {
+        const list = this.grid.get((cx + dx + 2048) * 4096 + cz + dz + 2048);
+        if (!list) continue;
+        for (const oi of list) {
+          if (oi === vi) continue;
+          const o = this.vehicles[oi];
+          if (!o || !o.alive) continue;
+          const ox = o.x - v.x, oz = o.z - v.z;
+          const a = ox * fx + oz * fz;
+          if (a < -o.len / 2 || a > range + v.len / 2 + o.len) continue;
+          if (Math.abs(ox * fz - oz * fx) > range * 0.6 + 4) continue;
+          // nose to nose: both moving and each ahead of the other: the lower id has the way
+          if (o.mode === 'drive' && o.v > 0.3 && v.id < o.id) {
+            const back = -(ox * Math.sin(o.yaw) + oz * Math.cos(o.yaw));
+            if (back > 0 && a > 0 && Math.cos(o.yaw - v.yaw) < 0.5) continue;
+          }
+          cand.push(oi);
+        }
+      }
+    if (!cand.length) return best;
+    const lx = Math.cos(v.yaw), lz = -Math.sin(v.yaw); // left normal (as pose)
+    const front = v.len / 2;
+    for (let d = 0.3; d <= range; d += 1.2) {
+      let px: number, pz: number;
+      if (v.path) {
+        const q = pointOnPath(v.path, v.pathCum, v.pathS + front + d);
+        [px, pz] = q;
+      } else {
+        const q = this.along(t, v.s + front + d, v);
+        px = q[0] + lx * v.lat;
+        pz = q[1] + lz * v.lat;
+      }
+      for (const oi of cand) {
+        const o = this.vehicles[oi];
+        const ofx = Math.sin(o.yaw), ofz = Math.cos(o.yaw);
+        const qx = px - o.x, qz = pz - o.z;
+        const a = qx * ofx + qz * ofz, l = qx * ofz - qz * ofx;
+        if (Math.abs(a) < o.len / 2 + 0.25 && Math.abs(l) < o.wid / 2 + v.wid / 2 + 0.05) {
+          best.gap = Math.max(0.02, d - 0.4);
+          best.lv = o.mode === 'drive' ? Math.max(0, o.v * Math.cos(o.yaw - v.yaw)) : 0;
+          best.who = oi;
+          return best;
+        }
+      }
+    }
+    return best;
+  }
+
   private laneChange(v: Vehicle, ctx: SimContext, lead: Vehicle | null, gap: number) {
     const g = this.g;
     const t = g.tracks[v.track];
@@ -898,17 +1463,27 @@ export class TrafficSim {
     // mandatory: the lane the next turn leaves from
     if (v.want >= 0 && v.want !== t.id && t.sib.includes(v.want)) dir = g.tracks[v.want].idx > t.idx ? 1 : -1;
     // round a stopped vehicle (hazards, a taxi at the kerb, a queue in this lane only)
-    const blocked = lead && gap < 25 && lead.v < 0.5 && (lead.hazard || lead.mode !== 'drive');
+    let blocked = !!(lead && gap < 25 && lead.v < 0.5 && (lead.hazard || lead.mode !== 'drive'));
+    // further back in the queue behind it: the drivers ahead are going nowhere, so pull out too
+    if (!blocked && lead && lead.v < 0.5 && remain > 25) {
+      for (const oi of this.occ[t.id]) {
+        const o = this.vehicles[oi];
+        if (o && o.s > v.s && o.s - v.s < 40 && o.v < 0.5 && (o.held || o.hazard || o.mode !== 'drive') && Math.abs(o.lat) < 1.4) {
+          blocked = true;
+          break;
+        }
+      }
+    }
     if (!dir && blocked && remain > 25) {
       const opts = [t.idx + 1, t.idx - 1].filter((k) => k >= 0 && k < t.sib.length);
       if (opts.length) dir = opts[0] - t.idx;
-      else {
+      else if (lead) {
         // one lane: squeeze past on the right where the street is wide enough (or wait)
         const need = (lead.wid + v.wid) / 2 + 0.35;
         const room = lead.lat + t.w / 2 + (t.parkLeft ? 0 : 0) - v.wid / 2 + 0.6;
         if (room >= need && v.kind !== 'lorry') v.latTo = Math.max(-1.4, lead.lat - need);
         return;
-      }
+      } else return;
     } else if (!blocked && v.latTo < 0 && v.mode === 'drive' && v.kind !== 'moto') v.latTo = 0;
     if (!dir) {
       // discretionary: a much faster lane next door, away from the junction
@@ -925,6 +1500,7 @@ export class TrafficSim {
     }
     const k = t.idx + dir;
     if (k < 0 || k >= t.sib.length) return;
+    const lcWhy = v.want >= 0 && v.want !== t.id && t.sib.includes(v.want) ? 'lcMandatory' : blocked ? 'lcBlocked' : 'lcDiscretionary';
     if (dir > 0) v.indR = true;
     else v.indL = true;
     const nb = g.tracks[t.sib[k]];
@@ -934,16 +1510,30 @@ export class TrafficSim {
     const behind = this.gapIn(nb.id, s2, v, false);
     // in a slow queue drivers let one in (Singapore: a wave and a nose in)
     const slow = v.v < 2 && behind.lv < 2;
-    const okAhead = ahead.gap > (slow ? 1.2 : Math.max(2.5, v.v * 0.6));
-    const okBehind = behind.gap > (slow ? 1.0 : Math.max(3, behind.lv * 1.1 - v.v * 0.5));
+    // safety (as in MOBIL): neither this driver nor the new follower would have to brake harder than
+    // ~3 m/s^2 for the change (IDM interaction term with a typical 1.3 s headway, 2 m stand-still gap)
+    const need = (gapM: number, vf: number, vl: number) => {
+      const sStar = 2 + Math.max(0, vf * 1.3 + (vf * (vf - vl)) / (2 * Math.sqrt(1.8 * 2.4)));
+      return 1.8 * Math.pow(sStar / Math.max(0.1, gapM), 2);
+    };
+    const okAhead = ahead.gap > (slow ? 1.2 : 2.5) && (slow || need(ahead.gap, v.v, ahead.lv) < 3);
+    const okBehind = behind.gap > (slow ? 1.0 : 3) && (slow || need(behind.gap, behind.lv, v.v) < 3);
     if (!okAhead || !okBehind) return;
-    // move across: same place along the neighbour lane, easing over sideways
-    const off = (nb.idx - t.idx) * -((nb.w + t.w) / 2); // + left: a higher index is to the right
+    // move across: same place along the neighbour lane, easing over sideways from where it really is
+    // (the lateral offset measured from the new lane's centre line, + left)
+    const q = pointAt(nb.pts, nb.cum, s2);
+    const latNow = (v.x - q.x) * q.tz - (v.z - q.z) * q.tx;
+    // a sibling drawn far away (a split way) is not a lane change
+    if (Math.abs(latNow) > (nb.w + t.w) / 2 + 1.2) return;
     v.track = nb.id;
     v.s = s2;
-    v.lat = v.lat - off;
+    v.lat = latNow;
     v.latTo = 0;
     this.stats.laneChanges++;
+    this.stats[lcWhy] = (this.stats[lcWhy] ?? 0) + 1;
+    // settle in the new lane before thinking of another change (no weaving)
+    v.lcAt = ctx.t + 3 + this.rng.next() * 3;
+    if (v.kind === 'bus') this.planStop(v);
     if (v.want === nb.id || v.want < 0) return;
   }
 
@@ -967,8 +1557,19 @@ export class TrafficSim {
     const queued = lead && lead.kind !== 'moto' && lead.v < 2 && gap < 12;
     if (queued && t.kind === 'lane' && (t.idx < t.sib.length - 1 || t.w > 3.2)) v.latTo = -(t.w / 2 - 0.1);
     else if (!queued && Math.abs(v.latTo) > 0 && v.stopS < 0) {
-      // back into the lane once clear
-      if (!lead || gap > 25) v.latTo = 0;
+      // back into the lane once clear, and only into a gap: never sideways into a car beside it
+      if (!lead || gap > 25) {
+        let beside = false;
+        for (const oi of this.occ[t.id]) {
+          const o = this.vehicles[oi];
+          if (!o || o === v || o.kind === 'moto') continue;
+          if (Math.abs(o.s - v.s) < (o.len + v.len) / 2 + 1.5) {
+            beside = true;
+            break;
+          }
+        }
+        if (!beside) v.latTo = 0;
+      }
     }
   }
 
@@ -977,6 +1578,16 @@ export class TrafficSim {
   /** On entering a lane: decide on a stop along it (taxi stand, drop-off, delivery, parking). */
   private planStop(v: Vehicle) {
     const t = this.g.tracks[v.track];
+    if (v.kind === 'bus') {
+      // its next stop on this lane: pull in there (a stop already passed is skipped)
+      const r = this.busRuns[v.busRun];
+      while (r && v.busNext < r.stops.length && r.stops[v.busNext].lane === t.id && r.stops[v.busNext].s < v.s + 4) v.busNext++;
+      if (r && v.busNext < r.stops.length && r.stops[v.busNext].lane === t.id) {
+        v.stopS = r.stops[v.busNext].s;
+        v.stopKind = 'bus';
+      }
+      return;
+    }
     if (t.kind !== 'lane' || t.idx !== 0 || t.len < 30) return;
     const r = this.rng.next();
     v.stopS = -1;
@@ -1019,6 +1630,19 @@ export class TrafficSim {
       return;
     }
     if (v.mode !== 'drive' || v.stopUntil > ctx.t) return;
+    if (v.stopKind === 'bus') {
+      // doors open, the bus kneels; boarding and alighting by card take 15-45 s at a busy stop
+      v.indL = false;
+      v.kneel = true;
+      v.stopUntil = ctx.t + 12 + this.rng.next() * 33;
+      v.departAt = v.stopUntil;
+      v.stopS = v.s + 0.2;
+      v.held = true;
+      this.stats.busStops = (this.stats.busStops ?? 0) + 1;
+      this.emit('kneel', v, 0.7);
+      this.emit('doors', v, 1);
+      return;
+    }
     v.hazard = true;
     v.indL = false;
     const r = this.rng.next();
@@ -1120,6 +1744,7 @@ export class TrafficSim {
         v.indR = false;
         v.spot = -1;
         v.lat = v.latTo = 0;
+        this.pickDest(v, v.track);
         this.chooseRoute(v);
       } else {
         v.mode = 'parked';
@@ -1226,9 +1851,21 @@ export class TrafficSim {
       // a moving car close behind: wait; one stopped behind lets it out
       if (behind.lv > 1 && behind.gap < Math.max(8, behind.lv * 2.5)) continue;
       h.held = false;
+      const wasBus = v.stopKind === 'bus';
       v.stopS = -1;
       v.stopKind = '';
       v.latTo = 0;
+      this.emit('pullout', v, v.kind === 'bus' || v.kind === 'lorry' ? 0.8 : 0.5);
+      if (wasBus) {
+        // doors shut, up off the kerb, right indicator on while it pulls out; on to the next stop
+        v.kneel = false;
+        this.emit('doors', v, 0);
+        this.emit('unkneel', v, 0.6);
+        v.busNext++;
+        v.lcAt = ctx.t + 3;
+        this.chooseRoute(v);
+        this.planStop(v);
+      }
     }
   }
 }

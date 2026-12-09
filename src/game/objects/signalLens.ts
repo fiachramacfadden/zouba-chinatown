@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PED_FLASH_END, PED_WALK_END, SIGNAL_AMBER_END, SIGNAL_CYCLE, SIGNAL_GREEN_END, SIGNAL_GROUP_SHIFT, signalClock } from '../trafficSignals';
+import { AMBER_END, FLASH_END, glslByGroup, GREEN_END, PED_FLASH_END, PED_WALK_END, SIGNAL_CYCLE, SIGNAL_GROUP_SHIFT, signalClock, WALK_END } from '../trafficSignals';
 import { cowlPoint, SIGNAL_COWL, SIGNAL_LENS } from './signalKit';
 
 /**
@@ -318,15 +318,17 @@ void signalState() {
   float grp = mod(aLens.y, 16.0);
   float inst = floor(aLens.y / 16.0) - 1.0;
   float tg = mod(uT + aLens.z - grp * ${f1(SIGNAL_GROUP_SHIFT)}, ${f1(SIGNAL_CYCLE)});
-  float green = step(tg, ${f1(SIGNAL_GREEN_END)});
-  float amber = step(${f1(SIGNAL_GREEN_END)}, tg) * step(tg, ${f1(SIGNAL_AMBER_END)}) * (1.0 - green);
+  float gEnd = ${glslByGroup(GREEN_END, 'grp')}, aEnd = ${glslByGroup(AMBER_END, 'grp')};
+  float wEnd = ${glslByGroup(WALK_END, 'grp')}, fEnd = ${glslByGroup(FLASH_END, 'grp')};
+  float green = step(tg, gEnd);
+  float amber = step(gEnd, tg) * step(tg, aEnd) * (1.0 - green);
   float red = 1.0 - green - amber;
   float fv = inst >= 0.0 ? inst : uForce.x;
   if (fv >= 0.0) { red = mod(fv, 2.0); amber = mod(floor(fv / 2.0), 2.0); green = mod(floor(fv / 4.0), 2.0); }
   float blink = step(0.5, fract(uT * 1.1));
-  float walk = step(tg, ${f1(PED_WALK_END)});
-  float flash = step(${f1(PED_WALK_END)}, tg) * step(tg, ${f1(PED_FLASH_END)}) * (1.0 - walk);
-  float count = ceil(${f1(PED_FLASH_END)} - tg);
+  float walk = step(tg, wEnd);
+  float flash = step(wEnd, tg) * step(tg, fEnd) * (1.0 - walk);
+  float count = ceil(fEnd - tg);
   float pedRed = 1.0 - walk - flash;
   float fp = inst >= 0.0 ? inst : uForce.y;
   if (fp >= 0.0) {

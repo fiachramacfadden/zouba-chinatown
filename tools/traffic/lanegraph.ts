@@ -4,6 +4,7 @@
 //   npx tsx tools/traffic/lanegraph.ts [--json out.json]
 import { writeFileSync } from 'fs';
 import { loadGraph } from './load';
+import { laneOverlaps, siblingCrossings, unregisteredOverlaps } from './overlaps';
 
 const t0 = performance.now();
 const g = loadGraph();
@@ -27,10 +28,17 @@ if (ji > 0)
   writeFileSync(
     process.argv[ji + 1],
     JSON.stringify({
-      tracks: g.tracks.map((t) => ({ k: t.kind, p: t.pts.map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]), i: t.idx, n: t.sib.length, c: t.cls, turn: t.turn, src: t.source, sink: t.sink, a: t.arrows.join(''), nm: t.name, park: t.parkLeft })),
+      tracks: g.tracks.filter((t) => t.kind === 'lane' || t.src >= 0).map((t) => ({ k: t.kind, p: t.pts.map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]), i: t.idx, n: t.sib.length, c: t.cls, turn: t.turn, src: t.source, sink: t.sink, a: t.arrows.join(''), nm: t.name, park: t.parkLeft })),
       nodes: g.nodes.map((n) => [n.x, n.z, n.deg, n.boundary ? 1 : 0]),
       stats: g.stats,
     })
   );
-const fatal = problems.filter((p) => /ends nowhere|leads nowhere/.test(p));
+// connectors that overlap without being registered as conflicts would let two vehicles through each
+// other: none allowed. Sibling crossings (a lane cutting across a neighbour inside a junction) and lane
+// centre lines of different ways closer than a car's width are reported (geometry still to fix).
+const unreg = unregisteredOverlaps(g), sib = siblingCrossings(g), lo = laneOverlaps(g, 2.0);
+console.log(`connector overlaps not registered as conflicts: ${unreg.length}; sibling lane crossings (registered): ${sib.length}; lanes of different ways under 2.0 m apart: ${lo.length}`);
+for (const o of lo.slice(0, 12)) console.log(`  ${o.d.toFixed(2)} m at ${o.at.map(Math.round)}: ${g.tracks[o.a].name || '-'} / ${g.tracks[o.b].name || '-'}`);
+if (unreg.length) problems.push(`${unreg.length} connector pairs overlap without a conflict (leads nowhere-class error)`);
+const fatal = problems.filter((p) => /ends nowhere|leads nowhere|without a conflict/.test(p));
 process.exit(fatal.length ? 1 : 0);

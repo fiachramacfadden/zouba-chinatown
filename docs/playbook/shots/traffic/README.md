@@ -1,73 +1,67 @@
 # Traffic life sheets (branch `am-traffic`, 2026-12-09)
 
 Ledger row: **Traffic life (density, flow, behaviour)**, score **1/10** in the default build (unchanged:
-hero traffic is opt-in, `?heroTraffic=1`). Self-assessed with the switch on: **2/10, gap 8**, awaiting a
-re-score by someone who did not build it. Method and sources: `docs/traffic/TRAFFIC_NUMBERS.md`.
+hero traffic is opt-in, `?heroTraffic=1`). Self-assessed with the switch on: **3/10, gap 7** (was 2/10),
+awaiting a re-score by someone who did not build it. Method and sources: `docs/traffic/TRAFFIC_NUMBERS.md`.
 
 | Sheet | What it shows |
 |---|---|
-| `lane_graph.jpg` | Stage 1: the lane graph, whole extract and the SBR / Maxwell / Neil core; every lane coloured by index, connectors by turn, sources and sinks |
-| `temple_day.jpg` | Temple St at 12:30: before, after, and the dated Temple St photo (2025-02-24 11:49) at the same framing, with counts |
-| `sbr_nbr_day.jpg` | South Bridge Rd at Maxwell (brief view) before / after, and New Bridge Rd (empty before). No dated photo at these framings exists in the sets |
-| `night_ets.jpg` | 21:00: Eu Tong Sen St from the People's Park linkway before / after, SBR at Maxwell, and the dated light-trails photo (2015-02-13 20:12) |
+| `sbr_by_hour.jpg` | South Bridge Rd at Maxwell (brief view) at 08:30, 12:30 and 18:30 on the latest build, beside the only dated SBR photos in the sets (north end, 2012-01-03 18:27), with counts per frame and the headless speeds |
+| `buses_nbr.jpg` | A district bus on its LTA service, SBR looking north at 12:30, New Bridge Rd at 12:30, and a dated SBS Transit double-decker (2024) |
+| `temple_day.jpg` | Temple St at 12:30 beside the dated Temple St photo (2025-02-24 11:49), with counts |
+| `night_ets.jpg` | 23:30: SBR at Maxwell and Eu Tong Sen St from the People's Park linkway, beside the dated light-trails photo (2015-02-13 20:12) |
+| `lane_graph.jpg` | Stage 1 (previous run): the lane graph; not re-drawn after this run's lane changes (pruned crossings, separated carriageways) |
 
-Frames: `tools/traffic/shots.mjs` with `tools/traffic/views.traffic.json`, headless Chromium on SwiftShader
-(no GPU here), tier high, 1280x800, no Google 3D tiles, frames taken ~1 frame per second so the simulation
-moves slowly while shooting. Sheets: `tools/traffic/sheet.py`. Photos are look-only and appear only inside
-the sheets.
+Frames: `tools/traffic/shots.mjs` with `tools/traffic/views.traffic2.json` (day) and `views.traffic.json`
+(night), headless Chromium on SwiftShader (no GPU here), tier high, 1280x800, no Google 3D tiles; the clock
+pinned with `?clock=`. The SBR frames are from the final build of this run; the bus, New Bridge Rd, Temple
+St and night frames are from the build one change earlier (the fork-separation pass before it was
+narrowed; it does not touch those roads) and are labelled so on the sheets. Sheets: `tools/traffic/sheet.py`.
+Photos are look-only and appear only inside the sheets. `sbr_nbr_day.jpg` of the previous run is removed
+(superseded by `sbr_by_hour.jpg` and `buses_nbr.jpg`).
 
-## Headless numbers (`npm run sim:traffic -- <hour> 400 5`, node, after a 90 s warm-up)
+## Headless numbers
 
-Camera at the spawn (-9.5, 4.5). Density in vehicles per lane-km by road class (primary, secondary,
-conservation / residential, service); speeds of vehicles in traffic, including those standing at lights.
+The table per hour (08:30, 12:30, 18:30, 23:30, 03:00) with densities, mean and moving speeds, buses, kerb
+stops, lane changes and body overlaps is in `docs/traffic/TRAFFIC_NUMBERS.md` ("Measured"). The previous
+run's table for comparison (12:30): primary / secondary mean speed 9.6 / 9.2 km/h, 907 lane changes in 5 min.
 
-| Hour | In district | Within 250 m | Density P / S / R / svc | Mean speed P / S / R km/h | Stood > 120 s | Taxi stops | Deliveries | Parked out / in | Lane changes | Step (node) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 03:00 | 33 | 11 | 0.9 / 2.3 / 0.8 / 0.2 | 21 / 19 / 18 | 0 | 11 | 3 | 6 / 1 | 129 | 0.09 ms |
-| 08:00 | 469 | 118 | 22.6 / 25.4 / 7.9 / 4.2 | 9.7 / 8.6 / 8.5 | 13 | 43 | 34 | 7 / 6 | 1131 | 0.66 ms |
-| 12:30 | 404 | 108 | 20.5 / 23.0 / 6.2 / 2.4 | 9.6 / 9.2 / 12.1 | 9 | 33 | 20 | 12 / 4 | 907 | 0.61 ms |
-| 18:00 | 484 | 154 | 26.9 / 26.8 / 5.3 / 4.2 | 8.8 / 8.1 / 10.8 | 8 | 28 | 26 | 9 / 4 | 1229 | 0.73 ms |
-| 22:00 | 202 | 75 | 8.9 / 14.4 / 1.7 / 1.3 | 16.3 / 12.3 / 17.1 | 0 | 29 | 22 | 12 / 2 | 901 | 0.38 ms |
+## In the game (`tools/traffic/shots.mjs`: counts at the moment of each frame, tier high)
 
-Counts are over 5 simulated minutes (events) or at the end (vehicles). Mix at 12:30: cars 228, taxis 61,
-motorcycles 40, vans 41, lorries 30, plus cars parked by the simulation. Overlapping vehicles in one lane
-(bumpers more than 0.6 m inside each other, sampled every second): 6-17 samples per run. Vehicles cleared
-by the far-jam janitor (stood still 90 s, more than 150 m from the camera): 0-15 per run.
+Rows marked * come from the build one change earlier (see above).
 
-**Against reality: no counts exist yet to compare with** (see "still missing" in
-`docs/traffic/TRAFFIC_NUMBERS.md`). Arterial densities of 20-27 vehicles per lane-km at midday and peak are
-plausible for a signalised CBD fringe; mean speeds of 8-10 km/h on the arterials are probably too low
-(signal plan, junction gates).
+| View | In frame within 150 m | Within 30 m | Moving / stopped | Brake / indicating / hazards | Full models + far bodies drawn | In district | Sim / draw ms (SwiftShader) |
+|---|---|---|---|---|---|---|---|
+| SBR at Maxwell 08:30 | 31 (car 19, moto 5, taxi 4, van 2, lorry 1) | 0 | 20 / 11 | 18 / 8 / 1 | 5 + 50 | 352 | 1.76 / 16.9 |
+| SBR at Maxwell 12:30 | 28 (car 21, taxi 5, moto 1, lorry 1) | 1 | 18 / 10 | 12 / 12 / 1 | 3 + 58 | 303 | 2.77 / 13.62 |
+| SBR at Maxwell 18:30 | 38 (car 23, taxi 8, moto 5, van 1, lorry 1) | 1 | 19 / 19 | 25 / 15 / 1 | 5 + 55 | 354 | 2.06 / 11.91 |
+| SBR looking north 08:30 | 14 (car 9, moto 2, taxi 1, lorry 1, van 1) | 2 | 5 / 9 | 9 / 2 / 1 | 5 + 42 | 353 | 1.8 / 8.26 |
+| SBR looking north 12:30 | 14 (car 9, taxi 3, moto 2) | 5 | 7 / 7 | 6 / 7 / 0 | 13 + 39 | 305 | 1.8 / 6.56 |
+| SBR looking north 18:30 | 17 (car 9, taxi 6, lorry 1, moto 1) | 4 | 13 / 4 | 12 / 8 / 0 | 13 + 46 | 355 | 1.93 / 7.12 |
+| New Bridge Rd 12:30 * | 21 (car 11, taxi 5, lorry 2, bus 2, van 1) | 2 | 10 / 11 | 8 / 1 / 1 | 10 + 72 | 342 | 2.31 / 5.36 |
+| Temple St 12:30 * | 2 (car 1, taxi 1) | 0 | 2 / 0 | 0 / 0 / 0 | 2 + 28 | 344 | 3.2 / 2.06 |
+| District bus 12:30 * | 55 (car 30, taxi 13, van 5, moto 4, lorry 3) | 1 | 30 / 25 | 38 / 8 / 0 | 5 + 78 | 348 | 2.98 / 1.25 |
+| SBR at Maxwell 23:30 * | 3 (van 2, moto 1) | 0 | 3 / 0 | 1 / 1 / 0 | 1 + 5 | 87 | 1.14 / 0.66 |
+| Eu Tong Sen St 23:30 * | 1 (taxi 1) | 0 | 1 / 0 | 0 / 0 / 0 | 1 + 21 | 87 | 0.86 / 0.47 |
 
-## In the game (`tools/traffic/shots.mjs` counts at the moment of each frame)
+Page timings are on SwiftShader with every core busy (upper bounds, not a laptop GPU frame). Draw calls
+for the whole frame (memprof's sample): low 773, high 1,192 with hero traffic on; medium 884 with it off.
+Hero traffic adds one draw call per far-body style in view (up to ~8), one for the lamps and the level-0
+and bus models' own meshes. The simulation costs 1.5-1.7 ms per step in node for 430-520 vehicles
+(was 0.6-0.7 ms: the forward sensor and routing); in the page 1.7-2.8 ms on SwiftShader.
 
-| View | In frame (150 m) | Moving / stopped | Brake / indicating / hazards | Full models + far bodies drawn | Sim / draw ms (SwiftShader) |
-|---|---|---|---|---|---|
-| SBR at Maxwell 12:30 | 27 (car 15, van 4, taxi 4, moto 3, lorry 1) | 21 / 6 | 8 / 10 / 0 | 3 + 61 | 0.88 / 9.44 |
-| Temple St 12:30 | 3 (car 2, lorry 1) | 3 / 0 | 1 / 1 / 0 | 1 + 36 | 1.27 / 3.28 |
-| New Bridge Rd 12:30 | 45 (car 26, taxi 9, lorry 5, van 3, moto 2) | 18 / 27 | 30 / 5 / 0 | 8 + 86 | 1.21 / 1.93 |
-| SBR at Maxwell 21:00 | 13 | 3 / 10 | 11 / 0 / 1 | 2 + 56 | 0.94 / 0.46 |
-| Eu Tong Sen St 21:00 | 13 | 13 / 0 | 3 / 0 / 0 | 11 + 83 | 0.77 / 1.75 |
+## Memory (`tools/perf/memprof.mjs`, Chrome, SwiftShader, idle sample after load, 2026-12-09, final build)
 
-The page timings are taken on SwiftShader with every core busy rendering, so they are upper bounds, not
-the frame cost on a laptop GPU. The first frames after a level-0 model is built are the 9 ms outliers.
-The simulation itself costs 0.6-0.7 ms per step for 400-480 vehicles in node (the brief's budget is
-1.5 ms for 60). No GPU frame-time numbers could be taken in this environment.
+GPU is the profiler's estimate (textures + geometry + instance buffers + render targets); page is the JS
+heap in use; the OS footprint is not readable here.
 
-## Memory
+| Tier | Hero traffic | GPU est. MB | JS heap MB | Sum MB | Tier budget | Previous run |
+|---|---|---|---|---|---|---|
+| low | on | 1,955 | 718 | 2,672 | 1,200 | 2,747 |
+| medium | on | not measured: the profiler timed out twice (Runtime.evaluate over 280 s on SwiftShader) | | | 2,500 | 3,221 |
+| medium | off | 2,388 | 798 | 3,186 | 2,500 | 3,220 |
+| high | on | 2,496 | 759 | 3,255 | 4,000 | 3,379 |
 
-See `docs/traffic/TRAFFIC_NUMBERS.md` (Budgets) for what is added. Measured with `tools/perf/memprof.mjs`
-(Chrome, SwiftShader, idle sample after load; GPU is the profiler's estimate of textures + geometry +
-instance buffers + render targets, page is the JS heap; the OS footprint is not readable here):
-
-| Tier | Switch | GPU est. MB | JS heap MB | Sum MB | Tier budget |
-|---|---|---|---|---|---|
-| low | on | 1927 | 820 | 2747 | 1200 |
-| medium | on | 2428 | 793 | 3221 | 2500 |
-| medium | off | 2436 | 784 | 3220 | 2500 |
-| high | on | 2589 | 790 | 3379 | 4000 |
-
-Hero traffic's own share on medium: **+9 MB JS heap, no measurable GPU change** (the textures differ by
--8 MB between the two loads: load-order noise). Inside its brief share (90 MB medium). The game as a whole
-is over the low and medium budgets with or without it; that is the `am-smooth` row, not this one, and was
-already so before this branch.
+The bus pool is the largest new item (full SG buses with interiors; up to 4 / 10 / 16 by tier). Without a
+medium "on" sample this run, hero traffic's own share is not measured; the previous run's was +9 MB heap.
+The whole game remains over the low and medium budgets with or without hero traffic (the `am-smooth` row).

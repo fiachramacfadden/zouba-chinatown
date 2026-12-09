@@ -2,6 +2,7 @@
 import { readFileSync } from 'fs';
 import { fitRoadsToKerbs } from '../../src/game/kerbFit';
 import { buildLaneGraph, type RawRoad } from '../../src/game/traffic/laneGraph';
+import { junctionOffset } from '../../src/game/trafficSignals';
 
 const root = new URL('../../public/data/', import.meta.url).pathname;
 export const read = (f: string) => JSON.parse(readFileSync(root + f, 'utf8'));
@@ -50,12 +51,24 @@ export function loadSignalHeads(cycle: number) {
   };
   // compass bearing to this frame: x west, z north
   const yawOf = (b: number) => Math.atan2(-Math.sin((b * Math.PI) / 180), Math.cos((b * Math.PI) / 180));
+  const centre = new Map<number, { x: number; z: number; n: number }>();
+  heads.forEach((h, i) => {
+    const c = centre.get(find(i)) ?? { x: 0, z: 0, n: 0 };
+    c.x += h.x;
+    c.z += h.z;
+    c.n++;
+    centre.set(find(i), c);
+  });
+  void hash;
+  void cycle;
   return heads.map((h, i) => {
     const r = find(i);
     const a = axis.get(r);
     const ax = a ? Math.atan2(a.s, a.c) / 2 : 0;
     const grp = Math.abs(Math.cos((h.b * Math.PI) / 180 - ax)) >= Math.SQRT1_2 ? 0 : 1;
     const yaw = yawOf(h.b);
-    return { x: h.x, z: h.z, fx: Math.sin(yaw), fz: Math.cos(yaw), ped: h.ped, grp, off: hash(r * 3.17 + 1) * cycle, junction: r };
+    const c = centre.get(r)!;
+    // the same coordinated offset the game gives the lenses (trafficSignals.ts junctionOffset)
+    return { x: h.x, z: h.z, fx: Math.sin(yaw), fz: Math.cos(yaw), ped: h.ped, grp, off: junctionOffset(c.x / c.n, c.z / c.n, ax), junction: r };
   });
 }

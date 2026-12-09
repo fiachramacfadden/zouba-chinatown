@@ -108,13 +108,18 @@ export interface LaneGraph {
     deadEnds: number;
     /** short links folded into junction clusters */
     clustered: number;
+    /** connectors dropped so that no lane crosses a sibling lane inside a junction */
+    pruned: number;
+    /** one-way ways of a dual carriageway moved apart (fitted on top of each other) */
+    separated: number;
     problems: string[];
   };
 }
 
 const CLASS: Record<string, RoadClass> = { primary: 0, secondary: 1, tertiary: 2, residential: 2, unclassified: 2, service: 3 };
 /** Free speeds (m/s) by class: 50 km/h roads run ~40-45 km/h between lights; conservation streets ~25 km/h. */
-export const VMAX: Record<RoadClass, number> = { 0: 12.5, 1: 11.5, 2: 7.5, 3: 4.5 };
+/** Desired speed by road class (m/s): the 50 km/h urban limit on the arterials (drivers spread 0.85-1.15 x), ~32 km/h on the conservation streets. */
+export const VMAX: Record<RoadClass, number> = { 0: 14, 1: 13.2, 2: 8.8, 3: 5 };
 
 const WINDOW = { x0: -560, z0: -540, x1: 420, z1: 670 };
 
@@ -641,6 +646,125 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
     }
   }
 
+  // ------------------------------------------- ways fitted on top of each other (carriageways, forks)
+  // A dual carriageway is two one-way OSM ways, and a fork is two ways leaving one node; where the kerb
+  // fit put both on the same kerbs their lanes lie on top of each other and vehicles would pass
+  // through each other. Where two lane sets truly overlap (centre lines under 1.6 m apart), each is
+  // moved away from the other, point by point, until they just touch: a dual carriageway apart along
+  // its length, a fork's branches apart from the split onwards (tapering where they diverge anyway).
+  let separated = 0;
+  {
+    const groupsAll = new Map<string, Track[]>();
+    for (const t of tracks) if (t.kind === 'lane') (groupsAll.get(t.sib.join(',')) ?? groupsAll.set(t.sib.join(','), []).get(t.sib.join(','))!).push(t);
+    const gl = [...groupsAll.values()].map((ls) => ls.sort((a, b) => a.idx - b.idx));
+    // the way's centre line (middle of its outer lanes), every 2 m along the kerb lane
+    const mid = (ls: Track[]) => {
+      const a = ls[0], b = ls[ls.length - 1];
+      const out: P2[] = [];
+      for (let s0 = 0; s0 <= a.len; s0 += 2) {
+        const pa = pointAt(a.pts, a.cum, s0), pb = pointAt(b.pts, b.cum, s0 * (b.len / a.len));
+        out.push([(pa.x + pb.x) / 2, (pa.z + pb.z) / 2]);
+      }
+      return out;
+    };
+    const span = (ls: Track[]) => ls.reduce((x, t) => x + Math.max(3.0, Math.min(3.4, t.w)), 0);
+    const mids = gl.map(mid);
+    // per lane set: wanted shift (m, + = away along the computed direction) at each of its own points
+    const moves = new Map<Track[], { dx: number; dz: number }[]>();
+    const bb = mids.map((m) => {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const [x, z] of m) {
+        x0 = Math.min(x0, x);
+        z0 = Math.min(z0, z);
+        x1 = Math.max(x1, x);
+        z1 = Math.max(z1, z);
+      }
+      return [x0 - 8, z0 - 8, x1 + 8, z1 + 8];
+    });
+    for (let i = 0; i < gl.length; i++)
+      for (let j = 0; j < gl.length; j++) {
+        if (i === j) continue;
+        const A = gl[i], B = gl[j];
+        if (A[0].road === B[0].road && A[0].dir === -B[0].dir) continue; // the two directions of one way are laid out together
+        const ba = bb[i], bbj = bb[j];
+        if (ba[2] < bbj[0] || bbj[2] < ba[0] || ba[3] < bbj[1] || bbj[3] < ba[1]) continue;
+        // opposing carriageways lie side by side in full; a fork's branches share the road where they
+        // split, so they are only kept a car's width plus a margin apart (pushing them a full lane set
+        // apart would put the outer lanes over the painted edge)
+        const opposing = (() => {
+          const a0 = mids[i][0], a1 = mids[i][mids[i].length - 1], b0 = mids[j][0], b1 = mids[j][mids[j].length - 1];
+          return (a1[0] - a0[0]) * (b1[0] - b0[0]) + (a1[1] - a0[1]) * (b1[1] - b0[1]) < 0;
+        })();
+        const need = opposing ? (span(A) + span(B)) / 2 : 2.5;
+        // nearest B centre point to each A centre point
+        const near = mids[i].map((p) => {
+          let bd = Infinity, bq: P2 = p;
+          for (const q of mids[j]) {
+            const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            if (d < bd) [bd, bq] = [d, q];
+          }
+          return { d: bd, q: bq };
+        });
+        const dmin = Math.min(...near.map((n) => n.d));
+        if (dmin > 1.6) continue;
+        // which side of A the other set lies (where they are apart enough to tell)
+        let side = 0;
+        const pts = mids[i];
+        near.forEach((n, k) => {
+          if (n.d < 0.3) return;
+          const a0 = pts[Math.max(0, k - 1)], a1 = pts[Math.min(pts.length - 1, k + 1)];
+          const tx = a1[0] - a0[0], tz = a1[1] - a0[1];
+          side += Math.sign((n.q[0] - pts[k][0]) * tz - (n.q[1] - pts[k][1]) * tx) * (1 / (0.5 + n.d));
+        });
+        // + side: B lies on A's left (left normal (tz, -tx)); move A to its right, and vice versa
+        const sgn = side > 0 ? -1 : 1;
+        const mv = moves.get(A) ?? pts.map(() => ({ dx: 0, dz: 0 }));
+        near.forEach((n, k) => {
+          const short = need - n.d;
+          if (short <= 0.3 || n.d > need) return;
+          const a0 = pts[Math.max(0, k - 1)], a1 = pts[Math.min(pts.length - 1, k + 1)];
+          const l = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1;
+          const nx = (a1[1] - a0[1]) / l, nz = -(a1[0] - a0[0]) / l;
+          const d = (sgn * short) / 2;
+          // keep the larger move where several sets push
+          if (Math.abs(d) > Math.hypot(mv[k].dx, mv[k].dz)) mv[k] = { dx: nx * d, dz: nz * d };
+        });
+        moves.set(A, mv);
+      }
+    for (const [ls, mv] of moves) {
+      if (!mv.some((m) => m.dx || m.dz)) continue;
+      // smooth the move along the way (no kinks)
+      const sm = mv.map((_, k) => {
+        let dx = 0, dz = 0, w = 0;
+        for (let q = Math.max(0, k - 4); q <= Math.min(mv.length - 1, k + 4); q++) {
+          const ww = 5 - Math.abs(q - k);
+          dx += mv[q].dx * ww;
+          dz += mv[q].dz * ww;
+          w += ww;
+        }
+        return { dx: dx / w, dz: dz / w };
+      });
+      for (const t of ls) {
+        const kerb = ls[0];
+        const moved = t.pts.map((q) => {
+          // the move at the nearest centre sample (by distance along the kerb lane)
+          let bi = 0, bd = Infinity;
+          for (let k = 0; k < kerb.pts.length; k++) {
+            const d = Math.hypot(kerb.pts[k][0] - q[0], kerb.pts[k][1] - q[1]);
+            if (d < bd) [bd, bi] = [d, k];
+          }
+          const sk = Math.min(sm.length - 1, Math.round(kerb.cum[bi] / 2));
+          return [q[0] + sm[sk].dx, q[1] + sm[sk].dz] as P2;
+        });
+        t.pts = moved;
+        t.cum = [0];
+        for (let k = 1; k < moved.length; k++) t.cum.push(t.cum[k - 1] + Math.hypot(moved[k][0] - moved[k - 1][0], moved[k][1] - moved[k - 1][1]));
+        t.len = t.cum[t.cum.length - 1];
+      }
+      separated++;
+    }
+  }
+
   // ------------------------------------------------------------------------- arrows per lane end
   let arrowLanes = 0;
   if (marks)
@@ -719,6 +843,14 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
       const cross = Math.abs((x1 - x0) * (z2 - z0) - (z1 - z0) * (x2 - x0));
       if (cross > 1e-6) rmin = Math.min(rmin, (A * B * C) / (2 * cross));
     }
+    // A straight-on connector is mostly a join where one OSM way ends and the next begins (often under
+    // a metre long): its few points give a meaninglessly tight radius. Drivers take the kink over the
+    // approach, so a straight join's radius is its total heading change spread over at least 15 m.
+    if (turn === 'S') {
+      let ang = Math.acos(Math.max(-1, Math.min(1, endTan(a, 1)[0] * endTan(b, 0)[0] + endTan(a, 1)[1] * endTan(b, 0)[1])));
+      ang = Math.max(ang, 1e-3);
+      rmin = Math.max(rmin, Math.max(15, c.len) / ang);
+    }
     c.vmax = Math.min(Math.max(a.vmax, b.vmax), Math.max(3, Math.sqrt(2.2 * rmin)));
     c.w = b.w;
     c.rank = a.cls * 3 + (turn === 'S' ? 0 : turn === 'L' ? 1 : 2);
@@ -727,6 +859,8 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
     return c;
   };
   let deadEnds = 0;
+  /** connectors dropped because they crossed a sibling lane's */
+  let pruned = 0;
   nodes.forEach((n, ni) => {
     const ins = n.ins.map((i) => tracks[i]);
     const outs = n.outs.map((i) => tracks[i]);
@@ -792,7 +926,53 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
       for (const t of gi) {
         if (t.out.length || t.sink) continue;
         const s = exits.find((e) => e.turn === 'S') ?? exits[0];
-        addConn(t, s.go[Math.min(t.idx, s.go.length - 1)], s.turn, ni);
+        // between the targets its neighbours already use on that exit, so it does not cut across them
+        let lo = 0, hi = s.go.length - 1;
+        for (const o of gi)
+          for (const id of o.out) {
+            const to = tracks[tracks[id].out[0]];
+            if (!s.go.includes(to)) continue;
+            if (o.idx < t.idx) lo = Math.max(lo, to.idx);
+            if (o.idx > t.idx) hi = Math.min(hi, to.idx);
+          }
+        const j = Math.max(lo, Math.min(hi, Math.min(t.idx, s.go.length - 1)));
+        addConn(t, s.go[Math.max(0, Math.min(s.go.length - 1, j))], s.turn, ni);
+      }
+      // no lane crosses a neighbour inside the junction: order every target lane left to right (the
+      // exit's bearing, then its lane index) and drop connectors that would cut across a sibling's,
+      // never a lane's last one (lanes are numbered from the kerb, which is on the left)
+      const keyOf = (c: Track) => {
+        const to = tracks[c.out[0]], tt = endTan(to, 0);
+        const ang = c.turn === 'U' ? -Math.PI : Math.atan2(tt[0] * ti[1] - tt[1] * ti[0], ti[0] * tt[0] + ti[1] * tt[1]);
+        return -ang * 1000 + to.idx;
+      };
+      for (let guard = 0; guard < 40; guard++) {
+        const cs: { c: Track; i: number; key: number }[] = [];
+        for (const t of gi) for (const id of t.out) cs.push({ c: tracks[id], i: t.idx, key: keyOf(tracks[id]) });
+        const crossings = new Map<Track, number>();
+        for (const a of cs)
+          for (const b of cs)
+            if (a.i < b.i && a.key > b.key + 0.5) {
+              crossings.set(a.c, (crossings.get(a.c) ?? 0) + 1);
+              crossings.set(b.c, (crossings.get(b.c) ?? 0) + 1);
+            }
+        let worst: Track | null = null, wn = 0;
+        for (const [c, n] of crossings) {
+          const src = tracks[c.src];
+          if (src.out.length < 2) continue;
+          // nor a target lane's last way in (or whole branches go dead)
+          const to = c.out[0];
+          let ins = 0;
+          for (const o of gi) for (const id of o.out) if (tracks[id].out[0] === to) ins++;
+          if (ins < 2) continue;
+          if (n > wn || (n === wn && worst && c.len > worst.len)) [worst, wn] = [c, n];
+        }
+        if (!worst) break;
+        const src = tracks[worst.src];
+        src.out = src.out.filter((id) => id !== worst!.id);
+        worst.out = [];
+        worst.src = -1;
+        pruned++;
       }
     }
     if (n.boundary) for (const t of outs) t.source = true;
@@ -818,7 +998,7 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
   // ------------------------------------------------------------------- conflicts between connectors
   const byNode = new Map<number, Track[]>();
   for (const t of tracks) {
-    if (t.kind !== 'conn') continue;
+    if (t.kind !== 'conn' || t.src < 0) continue;
     const l = byNode.get(t.node) ?? [];
     l.push(t);
     byNode.set(t.node, l);
@@ -851,10 +1031,49 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
       }
   }
 
+  // connectors of neighbouring junction nodes that cross or pass closer than a car's width (narrow
+  // streets with nodes a few metres apart) conflict too, or two vehicles could pass through each other
+  {
+    const live = tracks.filter((t) => t.kind === 'conn' && t.src >= 0);
+    const bb = live.map((t) => {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const [x, z] of t.pts) {
+        x0 = Math.min(x0, x);
+        z0 = Math.min(z0, z);
+        x1 = Math.max(x1, x);
+        z1 = Math.max(z1, z);
+      }
+      return [x0 - 1, z0 - 1, x1 + 1, z1 + 1];
+    });
+    for (let i = 0; i < live.length; i++)
+      for (let j = i + 1; j < live.length; j++) {
+        const a = live[i], b = live[j], A = bb[i], B = bb[j];
+        if (a.node === b.node || A[2] < B[0] || B[2] < A[0] || A[3] < B[1] || B[3] < A[1]) continue;
+        if (a.src === b.src || a.out[0] === b.src || b.out[0] === a.src) continue;
+        let hit = a.out[0] === b.out[0];
+        for (let p = 0; p < a.pts.length - 1 && !hit; p++)
+          for (let q = 0; q < b.pts.length - 1 && !hit; q++)
+            if (segX(a.pts[p][0], a.pts[p][1], a.pts[p + 1][0], a.pts[p + 1][1], b.pts[q][0], b.pts[q][1], b.pts[q + 1][0], b.pts[q + 1][1]) !== null) hit = true;
+        if (!hit)
+          for (const pa of a.pts.slice(1, -1)) {
+            for (const pb of b.pts.slice(1, -1))
+              if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 1.9) {
+                hit = true;
+                break;
+              }
+            if (hit) break;
+          }
+        if (hit) {
+          a.conflicts.push(b.id);
+          b.conflicts.push(a.id);
+        }
+      }
+  }
+
   // --------------------------------------------------------------------------------- checks
   for (const t of tracks) {
     if (t.kind === 'lane' && !t.out.length && !t.sink) problems.push(`lane ${t.id} (${t.name}) ends nowhere`);
-    if (t.kind === 'conn' && (!t.out.length || tracks[t.out[0]].kind !== 'lane')) problems.push(`connector ${t.id} leads nowhere`);
+    if (t.kind === 'conn' && t.src >= 0 && (!t.out.length || tracks[t.out[0]].kind !== 'lane')) problems.push(`connector ${t.id} leads nowhere`);
   }
   const lanes = tracks.filter((t) => t.kind === 'lane');
   return {
@@ -870,6 +1089,8 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
       arrowLanes,
       deadEnds,
       clustered,
+      pruned,
+      separated,
       problems,
     },
   };
