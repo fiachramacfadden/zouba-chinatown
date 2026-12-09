@@ -375,7 +375,7 @@ function frame(q: Q): { frame: THREE.BufferGeometry; glass: THREE.BufferGeometry
 // ---- fittings --------------------------------------------------------------------------------------
 
 /** a flat board: its face takes the whole rect, the four edges a patch of it */
-function board(m: Mesher, M: THREE.Matrix4, w: number, h: number, t: number, rect: Rect) {
+export function board(m: Mesher, M: THREE.Matrix4, w: number, h: number, t: number, rect: Rect) {
   const P = (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(M), e = patch(rect);
   m.quad(P(-w / 2, 0, t), P(w / 2, 0, t), P(w / 2, h, t), P(-w / 2, h, t), rect);
   m.quad(P(-w / 2, h, t), P(w / 2, h, t), P(w / 2, h, 0), P(-w / 2, h, 0), e);
@@ -395,7 +395,7 @@ function boxF(m: Mesher, M: THREE.Matrix4, w: number, h: number, d: number, fron
 const line = (m: Mesher, pts: THREE.Vector3[], r: number, rect: Rect, seg = 4, M?: THREE.Matrix4) => tube(m, M ? pts.map((p) => p.clone().applyMatrix4(M)) : pts, r, seg, [rect[0] + 3, rect[1] + 3, rect[2] - 6, rect[3] - 6], { cap: true });
 
 /** White tiered display rack: four raked shelves and three steps (the stock is in the layout). */
-function rackFrame(m: Mesher, q: Q, M: THREE.Matrix4) {
+export function rackFrame(m: Mesher, q: Q, M: THREE.Matrix4) {
   const R = KFIT_RECTS, W = 1.02, D = 0.5;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) qbox(q, m, 0.025, sz > 0 ? 1.02 : 1.52, 0.025, 0.003, R.rack, M.clone().multiply(T(sx * (W / 2 - 0.0125), (sz > 0 ? 1.02 : 1.52) / 2, sz * (D / 2 - 0.0125))));
   [0.2, 0.46, 0.72, 0.98].forEach((y) => {
@@ -407,7 +407,7 @@ function rackFrame(m: Mesher, q: Q, M: THREE.Matrix4) {
 }
 
 /** Open tray with flared sides (the plush baskets): outside, inside and floor. */
-function tray(m: Mesher, M: THREE.Matrix4, w: number, d: number, h: number, flare: number, rect: Rect) {
+export function tray(m: Mesher, M: THREE.Matrix4, w: number, d: number, h: number, flare: number, rect: Rect) {
   const P = (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(M);
   const half: Rect = [rect[0], rect[1], rect[2], rect[3] / 2], in2: Rect = [rect[0], rect[1] + rect[3] / 2, rect[2], rect[3] / 2];
   const c = (sx: number, sz: number, top: boolean, inner: number) => P(sx * (w / 2 + (top ? flare : 0) - inner), top ? h : inner ? 0.006 : 0, sz * (d / 2 + (top ? flare : 0) - inner));
@@ -419,6 +419,31 @@ function tray(m: Mesher, M: THREE.Matrix4, w: number, d: number, h: number, flar
     m.quad(c(ax, az, true, 0), c(bx, bz, true, 0), c(bx, bz, true, 0.006), c(ax, az, true, 0.006), patch(half));
   }
   m.quad(c(-1, 1, false, 0.006), c(1, 1, false, 0.006), c(1, -1, false, 0.006), c(-1, -1, false, 0.006), in2);
+}
+
+/** The spinner of keyring cards: weighted base, pole, four card panels, a topper board (M at its foot). */
+export function spinnerStand(m: Mesher, M: THREE.Matrix4, q: Q) {
+  const R = KFIT_RECTS;
+  const from = m.vertexCount;
+  lathe(m, [[0.0005, 0], [0.27, 0, 's'], [0.27, 0.02, 's'], [0.25, 0.035], [0.05, 0.05], [0.022, 0.08, 's'], [0.022, 1.98, 's'], [0.0005, 1.985]], R.spin, { seg: q === 0 ? 16 : 8, sub: 1 });
+  m.transform(from, M);
+  for (let f = 0; f < 4; f++) {
+    const F = M.clone().multiply(RT(0, 0, 0, 0, (f * Math.PI) / 2, 0));
+    board(m, F.clone().multiply(T(0, 0.5, 0.115)), 0.23, 1.32, 0.008, [R.spin[0] + 4, R.spin[1] + 100, 120, 96]);
+    if (q === 0) for (const y of [0.55, 1.78]) line(m, [V(0, y, 0), V(0, y, 0.115)], 0.004, R.grid, 3, F);
+  }
+  board(m, M.clone().multiply(T(0, 1.85, -0.004)), 0.26, 0.2, 0.008, R.topper);
+}
+
+/** The grid stand for tote bags: a welded wire panel on two feet (M at the middle of its foot, the bags at +z). */
+export function toteStand(m: Mesher, G: THREE.Matrix4, q: Q) {
+  const R = KFIT_RECTS, st = q === 0 ? 1 : 4;
+  for (let i = 0; i <= 16; i += st) line(m, [V(-0.62 + i * 0.0775, 0.4, 0), V(-0.62 + i * 0.0775, 1.9, 0)], i % 16 === 0 ? 0.006 : 0.002, R.grid, 3, G);
+  for (let j = 0; j <= 20; j += st) line(m, [V(-0.62, 0.4 + j * 0.075, 0.003), V(0.62, 0.4 + j * 0.075, 0.003)], j % 20 === 0 ? 0.006 : 0.002, R.grid, 3, G);
+  for (const sx of [-1, 1]) {
+    line(m, [V(sx * 0.62, 0.02, 0), V(sx * 0.62, 0.4, 0)], 0.008, R.grid, 5, G);
+    rbox(m, 0.03, 0.02, 0.5, 0.004, R.grid, G.clone().multiply(T(sx * 0.62, 0.01, 0)), { seg: 1 });
+  }
 }
 
 function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry } {
@@ -481,30 +506,10 @@ function fittings(q: Q): { fit: THREE.BufferGeometry; tube: THREE.BufferGeometry
     const P = (px: number, y: number, z: number) => V(px, y, z).applyMatrix4(RIGHTM);
     m.quad(P(x - 0.016, 0.9, 0.035), P(x + 0.016, 0.9, 0.035), P(x + 0.016, 2.3, 0.032), P(x - 0.016, 2.3, 0.032), R.strap);
   }
-  // the grid stand for the tote bags: a welded wire panel on two feet
-  {
-    const G = TOTEM;
-    for (let i = 0; i <= 16; i++) line(m, [V(-0.62 + i * 0.0775, 0.4, 0), V(-0.62 + i * 0.0775, 1.9, 0)], i % 16 === 0 ? 0.006 : 0.002, R.grid, 3, G);
-    for (let j = 0; j <= 20; j++) line(m, [V(-0.62, 0.4 + j * 0.075, 0.003), V(0.62, 0.4 + j * 0.075, 0.003)], j % 20 === 0 ? 0.006 : 0.002, R.grid, 3, G);
-    for (const sx of [-1, 1]) {
-      line(m, [V(sx * 0.62, 0.02, 0), V(sx * 0.62, 0.4, 0)], 0.008, R.grid, 5, G);
-      rbox(m, 0.03, 0.02, 0.5, 0.004, R.grid, G.clone().multiply(T(sx * 0.62, 0.01, 0)), { seg: 1 });
-    }
-  }
+  toteStand(m, TOTEM, 0);
   // table baskets
   for (const sx of [-1, 1]) tray(m, TABLEM.clone().multiply(T(sx * 0.23, 0.75, -0.08)), 0.36, 0.3, 0.13, 0.025, R.basket);
-  // the spinner: weighted base, pole, four card panels, a topper board
-  {
-    const from = m.vertexCount;
-    lathe(m, [[0.0005, 0], [0.27, 0, 's'], [0.27, 0.02, 's'], [0.25, 0.035], [0.05, 0.05], [0.022, 0.08, 's'], [0.022, 1.98, 's'], [0.0005, 1.985]], R.spin, { seg: 16, sub: 1 });
-    m.transform(from, SPINM);
-    for (let f = 0; f < 4; f++) {
-      const F = SPINM.clone().multiply(RT(0, 0, 0, 0, (f * Math.PI) / 2, 0));
-      board(m, F.clone().multiply(T(0, 0.5, 0.115)), 0.23, 1.32, 0.008, [R.spin[0] + 4, R.spin[1] + 100, 120, 96]);
-      for (const y of [0.55, 1.78]) line(m, [V(0, y, 0), V(0, y, 0.115)], 0.004, R.grid, 3, F);
-    }
-    board(m, SPINM.clone().multiply(T(0, 1.85, -0.004)), 0.26, 0.2, 0.008, R.topper);
-  }
+  spinnerStand(m, SPINM, 0);
   // the charm rack: three bars in a wire frame on two chains from the soffit
   {
     const G = CHARMM;
@@ -688,7 +693,7 @@ export function kioskItemsGeometry(items: Item[]): { goods: THREE.BufferGeometry
 // The stock is lit by the battens through one shared uniform: emitted = albedo x uKLit x klit.
 const KLIT = { value: new THREE.Vector3(0.1, 0.1, 0.1) };
 const LIT_DAY = 0.16, LIT_NIGHT = 0.46;
-function lit<M extends THREE.MeshStandardMaterial>(m: M): M {
+export function lit<M extends THREE.MeshStandardMaterial>(m: M): M {
   if (m.userData.klit) return m;
   m.userData.klit = true;
   const prev = m.onBeforeCompile.bind(m), prevKey = m.customProgramCacheKey.bind(m);

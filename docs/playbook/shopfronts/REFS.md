@@ -1,0 +1,32 @@
+# Shop fronts: references
+
+Look-only photographs from the `refs-lookonly` branch (Wikimedia Commons; licence, author and page per file in
+that branch's `REFS.md` and each folder's `SOURCES.txt`). Nothing from them is in this branch: the sheets carry
+crops only, and only when built with `ZB_REFS` pointing at a checkout of that branch.
+
+| File (refs-lookonly) | Date | Licence | Used for |
+|---|---|---|---|
+| `set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg` | 2025-02-24 11:23 | CC BY-SA 4.0 (Bahnfrend) | **Primary.** A souvenir shop front at midday: tiered white racks each side of the way in, boards of bagged keyring cards behind, price boards, the room lit by its own tubes; tones of the room against the sunlit paving; how many units are open |
+| `set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg` | 2025-02-24 11:46 | CC BY-SA 4.0 (Bahnfrend) | Racks standing out past the posts, hanging goods at the head of the opening, two units shut behind grey sheets; tones |
+| `set7/street/Pagoda_Street,_Singapore,_2025_(03).jpg` | 2025-02-24 11:47 | CC BY-SA 4.0 (Bahnfrend) | Eating places at the east end: tables and plastic chairs out in front, A-frame boards |
+| `set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg` | 2019-11-04 | CC BY-SA 4.0 | Spinners and gondolas of cards at the front line, price boards over them, one stall wrapped shut; open count |
+| `set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4515.jpg` | 2019-11-04 | CC BY-SA 4.0 | Glazed ground floors with awnings on South Bridge Rd (not built in this run) |
+| `set3/kiosk_goods/kiosk_goods_03.jpg`, `_04.jpg` | 2026-07-05 | CC BY 4.0 (Wiki Asmah) | Stock at arm's length: cards on pegboard, magnets, price toppers (the measurements are in `docs/objects/notes/kiosk.md`) |
+| `set7/street/Victoria_Gift_Centre,_Pagoda_Street,_Singapore_-_20100504.jpg` | 2010-05-04 | CC BY 2.0 | A fascia and a striped awning. The brief lists it as a night view; it is a daytime photograph and too old to be evidence of today |
+
+Looked at and **not used as evidence** (the playbook's rule: check where a reference was taken):
+`set3/kiosk_goods/kiosk_goods_01.jpg` is a shop in Kaohsiung; `set3/five_foot_way/five_foot_way_03.jpg` is in
+Penang; `five_foot_way_01`, `_02` and `_04` are Singapore but from 2006 to 2014.
+
+## Still missing (asked of the owner; nothing below is in the sets)
+
+1. A roller shutter on these streets, straight on and close: lath section, housing or open coil, guides, bottom
+   rail, bolts and padlocks, the sill. **The whole shutter in this run is built to the common 75 mm curved-lath
+   type and is unverified.**
+2. A shophouse ground floor on Pagoda, Temple or Trengganu St straight on, open and shut. On Pagoda St the
+   photographs show the street-market structures that stand in front of the shophouses; the opening between the
+   piers itself (its height, the step, the reveal) is in none of them.
+3. A provision shop or medical hall and an eating house, straight on, by day and after dark. Both of those
+   shops here are built from general knowledge of such shops in Singapore and are unverified.
+4. Any shop front after dark at the framing of a day photograph (for the light on the paving in front).
+5. A five-foot way on these streets in 2025 with the goods standing in it.

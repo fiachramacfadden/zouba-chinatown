@@ -1,0 +1,297 @@
+{
+ "hero_souvenir": {
+  "title": "Shop fronts 1: the hero unit (souvenir shop, Pagoda St north side) beside the 2025 photograph",
+  "score": "Builder's own reading, not an independent score: about 4/10 at these framings with the switch on (the ledger row stays 2/10: the switch is off by default and nobody but the builder has judged it). Gap to 10: 6.",
+  "rows": [
+   [
+    "In the game at the shop line, 4.5 m, midday (high tier, SwiftShader): before (switch off), after (?heroShopfront=1), photograph",
+    [
+     {
+      "img": "b2/A.png",
+      "cap": "before: same build, switch off"
+     },
+     {
+      "img": "h/A.png",
+      "cap": "after: hero level, 23 units claimed on the street"
+     },
+     {
+      "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+      "crop": [
+       0,
+       330,
+       640,
+       830
+      ],
+      "cap": "Pagoda St 2025-02-24 11:23 (Bahnfrend, CC BY-SA 4.0), crop; look-only"
+     }
+    ]
+   ],
+   [
+    "From inside the five-foot way, 1.5 m off the shop line: before, after, photograph (racks standing past the posts)",
+    [
+     {
+      "img": "b2/C.png",
+      "cap": "before"
+     },
+     {
+      "img": "h/C.png",
+      "cap": "after"
+     },
+     {
+      "ref": "set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg",
+      "crop": [
+       0,
+       330,
+       520,
+       960
+      ],
+      "cap": "Pagoda St 2025-02-24 11:46 (Bahnfrend, CC BY-SA 4.0), crop; look-only"
+     }
+    ]
+   ]
+  ],
+  "numbers": [
+   "Opening 4.84 m wide, 2.99 m to the head, 2.63 m clear under the housing; room built 3.2 m deep; five-foot way 2.0 m.",
+   "Tones (mean luma, same boxes): room back wall 98 against sunlit paving 168 in the game (ratio 0.58); 55 against 129 and 80 against 162 in the photographs (0.43 to 0.49). Before: 42 against 169.",
+   "Stock in a 4.4 m souvenir unit (workshop): 1,335 items as geometry (880 bagged keyring cards on their hooks, 149 snack bags, 140 boxes, 63 magnets, 29 totes, 27 plush, 8 shirts, 14 boxed stock, lanterns, charms, price boards); 3 floor rectangles refused, none overlapping.",
+   "Hero level 144,628 triangles in 8 draw calls; near level about 2,500 in 6; far level about 500, merged with every other unit. Built in 0.11 to 0.24 s (one a frame).",
+   "Racks 1.02 x 1.52 m against about 0.9 to 1.0 x 1.45 m measured beside an adult in the photograph."
+  ],
+  "differs": [
+   "No people: nobody behind the counter, nobody browsing; the photograph has eight people in this crop alone. The old rooms place figures at the counter; these rooms have nobody yet.",
+   "Stock is still thinner and tidier than the real shop: the photograph has goods on every surface to head height, boxes stacked on the racks, bags hanging from the canopy; ours leaves clean wall and floor.",
+   "Artwork is flat-colour illustration: real packs and cards are photographic prints with foil and cellophane glare; labels here read as drawn at under a metre.",
+   "Everything is new: no taped notices, no torn price cards, no dust on the high shelf, no scuffed floor where people stand, no cables or extension leads, no stock cartons left open.",
+   "Light: every tube is the same white and casts no shadow; nothing the shop holds shades anything else (only soft floor patches); no spill of the room's light onto the five-foot way; the room is a little too bright against the paving (0.58 against 0.43 to 0.49).",
+   "The shutter housing reads as a heavy dark box; no photograph of a real one on this street was available, so its size, colour and fixing are unverified.",
+   "The signboard band above the opening is the old painted lattice; the hero signs (am-shopsigns) are not joined to this unit.",
+   "Racks, spinners and stacks have no collision: the player can walk through them.",
+   "Levels pop when they change (no fade), and a hero level takes 0.1 to 0.24 s to build on this machine.",
+   "Camera look (lens, grain, exposure) is the game's, untouched."
+  ],
+  "untouched": [
+   "Paving, columns, plaster piers, five-foot-way ceiling and lamps, the A-frame \"MENU\" board and letterbox of the neighbouring unit, the facade above: all as before.",
+   "The neighbouring kopitiam and restaurant units keep the old rooms."
+  ],
+  "missing": [
+   "A real shophouse ground floor on Pagoda St straight on (the photographs show the market structures in front of it); a roller shutter close up; the same framing after dark."
+  ]
+ },
+ "hero_closeups": {
+  "title": "Shop fronts 2: the hero unit alone (workshop), close range and raking light",
+  "score": "Builder's own reading, not an independent score: about 4/10 at these framings with the switch on (the ledger row stays 2/10: the switch is off by default and nobody but the builder has judged it). Gap to 10: 6.",
+  "rows": [
+   [
+    "Souvenir unit, level 0: front at 4.6 m, three-quarter, from the five-foot way at 1 m",
+    [
+     {
+      "img": "workshop/shopfront/after-lod0-front.png",
+      "cap": "front"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-threeq.png",
+      "cap": "three-quarter"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-ffw.png",
+      "cap": "0.9 m from the rack"
+     }
+    ]
+   ],
+   [
+    "Close-ups against the 2026 photograph of this stock: cards on the pegboard at 0.9 m, the tiered rack at 1.1 m",
+    [
+     {
+      "img": "workshop/shopfront/after-lod0-close.png",
+      "cap": "pegboard, 0.9 m"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-rack.png",
+      "cap": "rack, 1.1 m"
+     },
+     {
+      "ref": "set3/kiosk_goods/kiosk_goods_03.jpg",
+      "crop": [
+       150,
+       180,
+       1250,
+       1100
+      ],
+      "cap": "Souvenir shops in Chinatown, 2026-07 (Wiki Asmah, CC BY 4.0), crop; look-only"
+     }
+    ]
+   ],
+   [
+    "The shutter under raking light (provision unit, shut), and half open",
+    [
+     {
+      "img": "workshop/shopfront/after-lod0-provClosedRake.png",
+      "cap": "real 75 mm laths, dents, rust at the rail, sticker ghosts"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-provClosed.png",
+      "cap": "shut: bolts and padlocks at the rail"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-provHalf.png",
+      "cap": "half open at 1 m"
+     }
+    ]
+   ]
+  ],
+  "numbers": [
+   "Laths: 75 mm pitch, 10.5 mm deep section, about 6 x 21 quads a lath at level 0; about 35 laths on a shut opening.",
+   "Textures: sfront 2048 albedo with 1024 normal and ORM (33 MB decoded with mips); sgoods the same (33 MB); a souvenir unit also uses the kiosk sets kfit, kgoods, ksoft (about 33 MB). At most 4 samplers of its own per material.",
+   "72 invented package labels, 20 can and bottle wraps, 4 carton prints, 2 rice sacks, 4 menus, 3 posters, 6 door stickers; no real brand, logo or payment mark."
+  ],
+  "differs": [
+   "At 0.9 m the cards and labels are soft (about 1.6 mm a texel) and plainly drawn; the photograph is sharp to the print dots and the cellophane catches the light.",
+   "The pegboard is too regular: real hooks are overloaded, crooked, with cards slipping; ours vary only a little.",
+   "The shutter has no reference: a real one on these streets may be perforated, grille-type, timber-boarded or painted with a number; ours is one generic type in eight paints.",
+   "Rust and dirt on the shutter are plausible but invented; no hand-painted notices, no graffiti, no real stickers.",
+   "The plaster stub, floor slab and sky around the unit are workshop scenery, not the game."
+  ],
+  "missing": [
+   "Roller shutter close-up (guides, housing, padlock); shop threshold close-up."
+  ]
+ },
+ "types_levels": {
+  "title": "Shop fronts 3: three shops, three states, three levels of detail",
+  "score": "Builder's own reading, not an independent score: about 4/10 at these framings with the switch on (the ledger row stays 2/10: the switch is off by default and nobody but the builder has judged it). Gap to 10: 6.",
+  "rows": [
+   [
+    "In the game on Pagoda St at 1.75 m (82 degree lens): provision shop, eating house, a shut unit",
+    [
+     {
+      "img": "h/P.png",
+      "cap": "provision (with medicine counter and chiller)"
+     },
+     {
+      "img": "h/Q.png",
+      "cap": "eating house"
+     },
+     {
+      "img": "h/S.png",
+      "cap": "shut: 2 of 23 units"
+     }
+    ]
+   ],
+   [
+    "Workshop: provision and eating house at level 0",
+    [
+     {
+      "img": "workshop/shopfront/after-lod0-provFront.png",
+      "cap": "provision: 854 items"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-provThreeq.png",
+      "cap": "provision, three-quarter"
+     },
+     {
+      "img": "workshop/shopfront/after-lod0-eatFront.png",
+      "cap": "eating house: 5 tables, 18 stools"
+     }
+    ]
+   ],
+   [
+    "Levels of the souvenir unit at 4.6 m: hero, near, far",
+    [
+     {
+      "img": "workshop/shopfront/after-lod0-front.png",
+      "cap": "level 0: 144,628 triangles"
+     },
+     {
+      "img": "workshop/shopfront/after-lod1-front.png",
+      "cap": "level 1: about 2,500 triangles, stock as pictures"
+     },
+     {
+      "img": "workshop/shopfront/after-lod2-front.png",
+      "cap": "level 2: about 500 triangles"
+     }
+    ]
+   ]
+  ],
+  "numbers": [
+   "Provision unit: level 0 181,052 triangles, 854 items (664 on shelves, 93 in the chiller, 35 hanging bags, 15 crates, 10 cartons, 8 sacks), built in 0.21 s; level 1 2,222; level 2 824.",
+   "Eating house: level 0 43,982 triangles.",
+   "Switch distances (camera to the opening): hero under 9 m high / 7 m medium / never on low; near under 32 / 26 / 16 m; far beyond. Kept built: 3 hero and 12 near on high, 2 and 9 on medium, 0 and 5 on low.",
+   "On Pagoda St: 23 units claimed (17 souvenir, 2 provision, 4 eating; 20 open, 1 half, 2 shut); 15 kopitiam and restaurant fronts left with their ordering rooms."
+  ],
+  "differs": [
+   "The provision shop and the eating house are built without any photograph of such a shop on these streets: layouts, fittings and stock are from general knowledge and unverified.",
+   "The eating house is the weakest: bare walls, no tiled dado, no cooking or drinks equipment on the counter, no food, no diners, identical tables.",
+   "All three shops share one floor tile, one wall paint and one ceiling: real neighbours differ in every finish.",
+   "Level 1 shows its stock as flat pictures: seen at 8 to 12 m obliquely the shelves look printed; the change to level 0 is visible.",
+   "Level 2 has no stock on the floor at all (racks, crates and tables vanish beyond 26 to 32 m).",
+   "Only four menu boards, three posters and one calendar exist: repeats show as soon as two eating houses are in one frame."
+  ],
+  "missing": [
+   "One medical hall and one eating-house front, straight on, by day and by night."
+  ]
+ },
+ "pagoda_street": {
+  "title": "Shop fronts 4: along Pagoda St, day and night, with the numbers",
+  "score": "Whole-frame reading from the street: unchanged, about 2/10. The street view is filled by the old market stalls that stand in front of these shop fronts (ledger row 1, am-objects); the hero fronts are seen from the five-foot way and between the stalls. Gap to 10: 8.",
+  "rows": [
+   [
+    "The brief's street view (36, 277, heading -20): before, after, photograph of the same street",
+    [
+     {
+      "img": "b2/D.png",
+      "cap": "before"
+     },
+     {
+      "img": "h/D.png",
+      "cap": "after: no visible change from here"
+     },
+     {
+      "ref": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg",
+      "crop": [
+       0,
+       150,
+       900,
+       853
+      ],
+      "cap": "Pagoda St 2019-11-04 (CC BY-SA 4.0), crop; look-only"
+     }
+    ]
+   ],
+   [
+    "After dark at the shop line: before, after; from the five-foot way after",
+    [
+     {
+      "img": "b2/A_night.png",
+      "cap": "before, night"
+     },
+     {
+      "img": "h/A_night.png",
+      "cap": "after, night: back wall luma 131 (before 79)"
+     },
+     {
+      "img": "h/C_night.png",
+      "cap": "after, night, five-foot way"
+     }
+    ]
+   ]
+  ],
+  "numbers": [
+   "Element cost with the switch on, high tier, standing at the hero unit (1 to 3 hero, 7 to 8 near, 23 far units): 78 meshes of which up to 63 visible before frustum culling, 19 MB of geometry, 20 textures (15 of them maps of about 100 MB decoded in all).",
+   "Draw calls: the far level of the whole street is 5; each near unit 5 to 7; a hero unit 8. A view with one hero and six near units in the frustum adds about 50: OVER the brief's +40 on medium by estimate; not measured on medium.",
+   "Texture share by estimate: high and medium about 100 MB (budget 250 / 150), low about 33 MB with the half-size copies (budget 60). Whole-game memory per tier (npm run perf:mem) was NOT run: no GPU here and each load takes five minutes.",
+   "Gates: npx tsc --noEmit clean; npm run build clean; npm run gate:boot PASS (switch off). With the switch on the page loaded on the high and low tiers with no page error and no shader error; the play-through gates were not run with the switch on."
+  ],
+  "differs": [
+   "From the street nothing reads differently: the market stalls in front are the old white shelves of coloured cubes, and they hide the ground floor. The whole-frame test fails here until the stalls are replaced.",
+   "At night the shops glow but throw no light on the paving or the columns; the photographs show a warm wall of light with the ground lit in front of every unit. A first attempt through the five-foot way's night pools washed the frame out and was removed.",
+   "Fifteen of the street's 38 shop fronts (kopitiam, restaurant) keep the old front and room, so hero and old units alternate along the five-foot way.",
+   "Every other street (Temple, Trengganu, Smith, Sago and the rest) is untouched: still shut grey shutters and box rooms.",
+   "Open and shut follow one fixed share (87% open); nothing opens in the morning or shuts at night."
+  ],
+  "untouched": [
+   "Market stalls and kiosks, paving, lamps, sky, facades, signs, people: all as before in these frames."
+  ],
+  "missing": [
+   "Night photographs of Pagoda St shop fronts at these framings; five-foot ways of these streets in 2025."
+  ]
+ }
+}
