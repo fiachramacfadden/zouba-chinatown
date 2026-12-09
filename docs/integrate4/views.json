@@ -1,0 +1,11 @@
+[
+ {"n": "01_pagoda_midday_east", "x": -60, "z": 223.0, "hdg": -60, "pitch": 4, "h": 1.7, "fov": 65, "wait": 15000},
+ {"n": "02_pagoda_midday_west", "x": 0, "z": 257.3, "hdg": 120, "pitch": 4, "h": 1.7, "fov": 65, "wait": 15000},
+ {"n": "03_pagoda_lamps_lanterns", "x": 33, "z": 275.7, "hdg": 146.3, "pitch": 18, "h": 1.7, "fov": 65, "wait": 15000},
+ {"n": "04_southbridge_busstop_signals", "x": -87.8, "z": 132.9, "hdg": -150.1, "pitch": 5, "h": 1.7, "fov": 65, "wait": 15000},
+ {"n": "05_pagoda_trengganu_corner", "x": 20.9, "z": 251, "hdg": 70, "pitch": 5, "h": 1.7, "fov": 50, "wait": 15000},
+ {"n": "05b_smith_street_name_sign", "x": 71.5, "z": 164.5, "hdg": -125.4, "pitch": 6, "h": 1.7, "fov": 50, "wait": 15000},
+ {"n": "06_maxwell_tables", "x": -48.5, "z": -84.0, "hdg": -41.3, "pitch": -16, "h": 2.9, "fov": 65, "wait": 15000},
+ {"n": "07_pagoda_kiosk", "x": -77.85, "z": 207.8, "hdg": -150.2, "pitch": 0, "h": 1.7, "fov": 65, "wait": 15000},
+ {"n": "08_pagoda_dusk", "x": -60, "z": 223.0, "hdg": -60, "pitch": 6, "h": 1.7, "fov": 65, "light": "dusk", "wait": 15000}
+]

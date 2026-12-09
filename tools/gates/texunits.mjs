@@ -95,6 +95,7 @@ console.log(`materials ${res.n}, programs ${res.programs}, GPU units ${res.maxUn
 if (res.compileErr) console.log('compile error', res.compileErr);
 const show = (x) => `  ${x.own} own, ${x.samplers ?? '?'} samplers: ${x.mat} on ${x.owner} [${x.keys.join(', ')}]`;
 if (process.env.V) res.rows.filter((x) => x.own >= 4).sort((a, b) => b.own - a.own).forEach((x) => console.log(show(x)));
+for (const x of res.rows.filter((x) => x.samplers === UNITS)) console.log('WARN at the ' + UNITS + '-sampler limit:' + show(x));
 for (const x of over) console.log('FAIL over ' + OWN_MAX + ' own textures:' + show(x));
 for (const x of tooMany) console.log('FAIL over ' + UNITS + ' samplers:' + show(x));
 for (const x of unlinked) console.log('FAIL program did not link:' + show(x));

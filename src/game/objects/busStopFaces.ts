@@ -444,13 +444,15 @@ let shared: { poster: THREE.MeshStandardMaterial; notices: THREE.MeshStandardMat
  * canvas textures belong to the stop (sign 512 x 1272, route panel 666 x 1024), two are shared by
  * every stop (poster, notices). setNight lights the poster and the cased sheets from behind.
  */
-export function buildBusStopFaces(info: BusStopInfo): { group: THREE.Group; setNight(night: boolean): void; dispose(): void } {
+export function buildBusStopFaces(info: BusStopInfo, k0 = 2): { group: THREE.Group; setNight(night: boolean): void; setScale(k: number): void; dispose(): void } {
   const B = BUSSTOP, P = B.pole, K = TOTEM, R = BUS_SIGN_ROWS;
   const group = new THREE.Group();
   const signH = R.plateY + R.plateH + 2;
-  const signTex = faceTexture(512, signH * 2, (g) => drawBusSignFace(g, info, 2), 0.6);
+  // k: drawing scale of the stop's own two sheets (2 = full size; 1 = half, a quarter of the memory)
+  let k = k0;
+  let signTex = faceTexture(256 * k, signH * k, (g) => drawBusSignFace(g, info, k), 0.6);
   const sign = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.42 });
-  const panelTex = faceTexture(666, 1024, (g) => drawBusInfoPanel(g, info, 2), 0.25);
+  let panelTex = faceTexture(333 * k, 512 * k, (g) => drawBusInfoPanel(g, info, k), 0.25);
   const panel = new THREE.MeshStandardMaterial({ map: panelTex, emissiveMap: panelTex, emissive: '#fff4e2', emissiveIntensity: 0, roughness: 0.55 });
   if (!shared) {
     const posterTex = faceTexture(768, 1152, (g) => drawBusPoster(g, 3));
@@ -507,6 +509,18 @@ export function buildBusStopFaces(info: BusStopInfo): { group: THREE.Group; setN
       poster.emissiveIntensity = night ? 0.5 : 0.06;
       panel.emissiveIntensity = night ? 0.2 : 0;
       notices.emissiveIntensity = night ? 0.2 : 0;
+    },
+    setScale: (k1) => {
+      if (k1 === k) return;
+      k = k1;
+      const oldSign = signTex, oldPanel = panelTex;
+      signTex = faceTexture(256 * k, signH * k, (g) => drawBusSignFace(g, info, k), 0.6);
+      panelTex = faceTexture(333 * k, 512 * k, (g) => drawBusInfoPanel(g, info, k), 0.25);
+      sign.map = signTex;
+      panel.map = panelTex;
+      panel.emissiveMap = panelTex;
+      oldSign.dispose();
+      oldPanel.dispose();
     },
     dispose: () => { signTex.dispose(); panelTex.dispose(); sign.dispose(); panel.dispose(); },
   };

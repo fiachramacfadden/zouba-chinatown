@@ -49,22 +49,24 @@ export const PROP_KINDS: Record<string, PropKind> = {
   hydrant: K({ id: 'hydrant', mode: 'tumble', minSpeed: 4, keep: 0.9, r: 0.22, hx: 0.16, hy: 0.4, hz: 0.16, fling: 0.8, trauma: 0.08, heat: 1, debris: 6, debrisColor: 0xc8302a }),
   rail: K({ id: 'rail', mode: 'tumble', minSpeed: 3.5, keep: 0.9, r: 0.08, hx: 1.2, hy: 0.52, hz: 0.04, fling: 0.75, trauma: 0.08, heat: 1, debris: 8, debrisColor: 0x1d5a3a }),
   tableSet: K({ id: 'tableSet', mode: 'tumble', minSpeed: 2.5, keep: 0.93, r: 0.95, hx: 0.9, hy: 0.38, hz: 0.95, fling: 0.8, trauma: 0.07, heat: 0.5, debris: 6, debrisColor: 0xa51f1b }),
+  aframe: K({ id: 'aframe', mode: 'tumble', minSpeed: 2, keep: 0.97, r: 0.4, hx: 0.33, hy: 0.59, hz: 0.37, fling: 1.1, trauma: 0.04, heat: 0.5, debris: 4, debrisColor: 0xb8bcc0 }),
   sapling: K({ id: 'sapling', mode: 'pole', minSpeed: 4, keep: 0.85, r: 0.15, hx: 0.1, hy: 5, hz: 0.1, fling: 0.6, trauma: 0.12, heat: 0.5, debris: 14, debrisColor: 0x4f7a32 }),
 };
 
 /** Instanced meshes (by name) that make up each prop kind; the first list holds its bodies. */
 export const INSTANCED_KINDS: { kind: string; bodies: string[]; companions?: string[]; colliderSrc: string[] }[] = [
-  { kind: 'lamp', bodies: ['ltaLampStd', 'ltaLampTwin', 'ltaLampHeritage'], companions: ['ltaLampStdL0', 'ltaLampStdL2', 'ltaLampTwinL0', 'ltaLampTwinL2', 'ltaLampLens', 'ltaLampLensTwin', 'ltaLampGlass', 'ltaLampHeritageBase', 'ltaLampHeritageL0', 'ltaLampHeritageBaseL0', 'ltaLampGlassL0', 'ltaLampHeritageL2', 'ltaLampHeritageBaseL2', 'ltaLampGlassL2', 'ltaLampBulb', 'ltaLampBulbL0', 'ltaLampBulbL2', ...Array.from({ length: 10 }, (_, d) => ['ltaLampNo' + d, 'ltaLampNo' + d + 'L0']).flat()], colliderSrc: ['lta:lamp'] },
+  { kind: 'lamp', bodies: ['ltaLampStd', 'ltaLampTwin', 'ltaLampHeritage'], companions: ['ltaLampStdL0', 'ltaLampStdL2', 'ltaLampTwinL0', 'ltaLampTwinL2', 'ltaLampLens', 'ltaLampLensTwin', 'ltaLampGlass', 'ltaLampHeritageBase', 'ltaLampHeritageL0', 'ltaLampHeritageBaseL0', 'ltaLampGlassL0', 'ltaLampHeritageL2', 'ltaLampHeritageBaseL2', 'ltaLampGlassL2', 'ltaLampBulb', 'ltaLampBulbL0', 'ltaLampBulbL2', ...Array.from({ length: 10 }, (_, d) => ['ltaLampNo' + d, 'ltaLampNo' + d + 'L0', 'ltaLampStdNo' + d, 'ltaLampStdNo' + d + 'L0']).flat(), ...['ltaLampLens', 'ltaLampLensTwin', 'ltaLampStdGlass', 'ltaLampStdGlassTwin', 'ltaLampFestive', 'ltaLampFestiveLeds'].flatMap((n) => [n + 'L0', n + 'L2']), 'ltaLampFestive', 'ltaLampFestiveLeds'], colliderSrc: ['lta:lamp'] },
   { kind: 'bollard', bodies: ['ltaBollards'], colliderSrc: ['lta:bollard'] },
   { kind: 'islandPost', bodies: ['ltaIslandPosts'], colliderSrc: ['lta:islandSign'] },
   { kind: 'mirror', bodies: ['ltaMirrors'], companions: ['ltaMirrorGlass'], colliderSrc: ['lta:mirror'] },
   { kind: 'beacon', bodies: ['ltaBeaconPoles'], companions: ['ltaBeaconGlobes'], colliderSrc: ['lta:signal'] },
   { kind: 'bin', bodies: ['litterBins'], companions: ['litterBinsL0', 'litterBinsL2'], colliderSrc: ['bin'] },
   { kind: 'hydrant', bodies: ['fireHydrants'], colliderSrc: ['hydrant'] },
+  { kind: 'aframe', bodies: ['aframe'], companions: ['aframeCover', 'aframeL0', 'aframeCoverL0', 'aframeL2', 'aframeCoverL2'], colliderSrc: ['aframe'] },
 ];
 
 /** Parts hung on a pole that fall with it: sign plates, pedestrian signal heads and their lenses. */
-export const POLE_ATTACHMENTS = ['ltaSignFaces', 'ltaSignBacks', 'ltaNameBlade', 'ltaNameBladeL0', 'ltaNameBladeL2', 'ltaNameBladeCap', 'ltaNameBladeCapL0', 'ltaNameBladeCapL2', 'ltaNameBladeCn', 'ltaNameBladeCnL0', 'ltaNameBladeCnL2', 'ltaNameBladeCnCap', 'ltaNameBladeCnCapL0', 'ltaNameBladeCnCapL2', 'ltaNameCleat', 'ltaNameCleatL0', 'ltaNameCleatL2', 'ltaPedHeads', 'ltaPedHeadsL0', 'ltaPedHeadsL2', 'ltaPushButtons', 'ltaPushButtonsL0', 'ltaPushButtonsL2', 'ltaSignalLenses', 'ltaBeaconGlobes'];
+export const POLE_ATTACHMENTS = ['ltaSignFaces', 'ltaSignBacks', 'ltaNameBlade', 'ltaNameBladeL0', 'ltaNameBladeL2', 'ltaNameBladeCap', 'ltaNameBladeCapL0', 'ltaNameBladeCapL2', 'ltaNameBladeCn', 'ltaNameBladeCnL0', 'ltaNameBladeCnL2', 'ltaNameBladeCnCap', 'ltaNameBladeCnCapL0', 'ltaNameBladeCnCapL2', 'ltaNameCleat', 'ltaNameCleatL0', 'ltaNameCleatL2', 'ltaPedHeads', 'ltaPedHeadsL0', 'ltaPedHeadsL2', 'ltaPushButtons', 'ltaPushButtonsL0', 'ltaPushButtonsL2', 'ltaSignalLenses', 'ltaPedLenses', 'ltaSignalGlow', 'ltaSignalPost', 'ltaSignalPostL0', 'ltaSignalPostL2', 'ltaBeaconGlobes'];
 /** Contact shadows under small furniture: hidden with the prop. */
 export const BASE_SHADOWS = ['furnitureContactShadows'];
 

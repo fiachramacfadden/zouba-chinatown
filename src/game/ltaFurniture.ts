@@ -3,10 +3,11 @@ import { addSignalHead, PED_FLASH_END, PED_WALK_END, resetSignalHeads, signalClo
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
 import { islandSpot, type KerbIsland } from './kerbIslands';
-import { buildStdLamp } from './objects/stdLamp';
+import { buildStdLamp, buildStdLampDigit, SLAMP_NUMBER } from './objects/stdLamp';
 import { buildStreetSignPart, SSIGN } from './objects/streetSign';
-import { buildPedHead, buildPushButton, buildVehicleHead } from './objects/signalKit';
-import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
+import { buildPedHead, buildPushButton, buildSignalPost, buildVehicleHead, SIGNAL_REAL } from './objects/signalKit';
+import { buildSignalLenses } from './objects/signalLens';
+import { buildHeritageLamp, buildLampDigit, buildLampFestive, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods } from './objects/lod';
 import { buildSignAtlas, faceForSign, loadSignFonts, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
 
@@ -127,6 +128,8 @@ export interface LtaFurnitureStats {
 // the standard galvanised columns (LTA lists the special poles for the side streets only).
 /** Heritage posts with twin heads (Pagoda St, Trengganu St). */
 const TWIN_HERITAGE = new Set(['PAS10', 'TRS03']);
+/** heritage posts with the festive-light fixings (objects/heritageLamp.ts buildLampFestive): Pagoda St */
+const FESTIVE_ROADS = new Set(['PAS10']);
 const HERITAGE_ROADS = new Set(['ZZZ38', 'PAS10', 'TRS03', 'SMS00', 'SAS01', 'TES12', 'MOS03', 'TES07', 'CLS09', 'ANS24', 'ANH00', 'AMS00', 'GEL00', 'BOS03']);
 // Arterials get the taller 10 m columns
 const MAIN_ROADS = new Set(['SOB02', 'EUS01', 'NEB00', 'UPS01', 'CRS01', 'MAX00', 'CES00', 'TAP11', 'NEI00', 'MUT02']);
@@ -173,90 +176,6 @@ function tube(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, seg = 
 
 const GALV = '#a7acb0';
 const GALV_DARK = '#868b90';
-
-/**
- * LTA galvanised street lighting column: a round, tapered hot-dip galvanised shaft bolted to a flange plate (nut
- * covers on four holding-down bolts), a flush service door with a raised frame and a lock near the base, a
- * spigot collar where the outreach arm joins, and a slim LED lantern with a flat diffuser underneath.
- */
-function stdLampGeometry(double: boolean): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
-  const H = 9.6;
-  const parts: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry, c: string, ao = 1, aoH = 0.6) => parts.push(colored(g, c, ao, aoH));
-  const rAt = (y: number) => THREE.MathUtils.lerp(0.13, 0.065, Math.min(1, Math.max(0, y / (H - 0.8))));
-  // flange plate and nut covers
-  const plate = new THREE.BoxGeometry(0.42, 0.025, 0.42);
-  plate.translate(0, 0.0125, 0);
-  add(plate, GALV_DARK, 0.55, 0.05);
-  for (const [x, z] of [[0.16, 0.16], [-0.16, 0.16], [0.16, -0.16], [-0.16, -0.16]]) {
-    const nut = new THREE.CylinderGeometry(0.022, 0.026, 0.05, 6);
-    nut.translate(x, 0.05, z);
-    add(nut, GALV_DARK, 0.6, 0.08);
-  }
-  // shaft: one tapered, closed tube with a slightly wider weld collar at the foot
-  const shaft = new THREE.CylinderGeometry(rAt(H - 0.8), rAt(0), H - 0.8, 20, 6, false);
-  shaft.translate(0, (H - 0.8) / 2 + 0.025, 0);
-  add(shaft, GALV, 0.7, 1.2);
-  const foot = new THREE.CylinderGeometry(0.142, 0.15, 0.08, 20);
-  foot.translate(0, 0.065, 0);
-  add(foot, GALV_DARK);
-  // service door, facing away from the road: raised frame, inset panel, lock
-  const dy = 0.85, dh = 0.46, dw = 0.11, rr = rAt(dy);
-  const frame = new THREE.BoxGeometry(dw + 0.03, dh + 0.03, 0.012);
-  frame.translate(0, dy, -rr - 0.002);
-  add(frame, GALV_DARK);
-  const panel = new THREE.BoxGeometry(dw, dh, 0.01);
-  panel.translate(0, dy, -rr - 0.007);
-  add(panel, GALV);
-  const lock = new THREE.CylinderGeometry(0.012, 0.012, 0.012, 10);
-  lock.rotateX(Math.PI / 2);
-  lock.translate(0, dy + dh * 0.32, -rr - 0.016);
-  add(lock, '#3c3f42');
-  // spigot collar at the top of the shaft
-  const collar = new THREE.CylinderGeometry(0.078, 0.078, 0.22, 20);
-  collar.translate(0, H - 0.8, 0);
-  add(collar, GALV_DARK);
-  const lens: THREE.BufferGeometry[] = [];
-  // lantern plan: a rounded taper, wide at the front, narrowing into the spigot entry (local z = along the arm)
-  const sh = new THREE.Shape();
-  const L = 0.78, wf = 0.17, wb = 0.075;
-  sh.moveTo(-wb, 0);
-  sh.lineTo(wb, 0);
-  sh.bezierCurveTo(wf, L * 0.35, wf + 0.01, L * 0.8, wf * 0.75, L);
-  sh.quadraticCurveTo(0, L + 0.06, -wf * 0.75, L);
-  sh.bezierCurveTo(-wf - 0.01, L * 0.8, -wf, L * 0.35, -wb, 0);
-  for (const s of double ? [1, -1] : [1]) {
-    const curve = new THREE.CubicBezierCurve3(
-      new THREE.Vector3(0, H - 0.95, 0),
-      new THREE.Vector3(0, H - 0.1, 0),
-      new THREE.Vector3(0, H + 0.12, s * 0.35),
-      new THREE.Vector3(0, H + 0.2, s * 1.45)
-    );
-    add(new THREE.TubeGeometry(curve, 24, 0.045, 12, false), GALV);
-    // housing: extruded plan with rounded edges; flat underside, crown on top
-    const body = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 10 });
-    body.rotateX(Math.PI / 2); // plan (x, y) -> (x, z); depth goes down
-    if (s < 0) body.rotateY(Math.PI);
-    const tilt = new THREE.Matrix4().makeRotationX(s * -0.09);
-    body.applyMatrix4(tilt);
-    body.translate(0, H + 0.27, s * 1.4);
-    add(body, '#8a8f94');
-    // flat LED diffuser panel in the underside
-    const pl = new THREE.Shape();
-    pl.moveTo(-0.06, 0.2);
-    pl.lineTo(0.06, 0.2);
-    pl.bezierCurveTo(0.13, 0.35, 0.135, 0.6, 0.1, 0.72);
-    pl.quadraticCurveTo(0, 0.76, -0.1, 0.72);
-    pl.bezierCurveTo(-0.135, 0.6, -0.13, 0.35, -0.06, 0.2);
-    const l = new THREE.ShapeGeometry(pl, 8);
-    l.rotateX(Math.PI / 2); // face down
-    if (s < 0) l.rotateY(Math.PI);
-    l.applyMatrix4(tilt);
-    l.translate(0, H + 0.27 - 0.087, s * 1.4);
-    lens.push(l);
-  }
-  return { body: merge(parts), lens: merge(lens) };
-}
 
 /** Heritage lantern head position on its post (the model itself is objects/heritageLamp.ts). */
 export const HERITAGE_LANTERN = { reach: HERITAGE_LAMP.reach, y: HERITAGE_LAMP.lanternY };
@@ -817,6 +736,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     const std: THREE.Matrix4[] = [], dbl: THREE.Matrix4[] = [], her: THREE.Matrix4[] = [], her2: THREE.Matrix4[] = [];
     // the post number stencilled on each heritage column (LTA lamp number): one decal per figure
     const digits: THREE.Matrix4[][] = Array.from({ length: 10 }, () => []);
+    // the standard column's number label (white figures on maroon), top figure first, down the label
+    const stdDigits: THREE.Matrix4[][] = Array.from({ length: 10 }, () => []);
+    // heritage posts that carry the festive-light fixings (Pagoda St, where the CNY lights are strung)
+    const festive: THREE.Matrix4[] = [];
     for (const [x0, z0, lampNo, code] of data.lamps) {
       if (!inDisc(x0, z0)) continue;
       const pre = String(code).slice(0, 5);
@@ -843,6 +766,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         const figs = String(lampNo ?? '').replace(/\D/g, '').slice(0, 3);
         const step = (HLAMP_NUMBER.w * 0.92) / lampNumberRadius();
         for (let i = 0; i < figs.length; i++) digits[+figs[i]].push(mat(s.x, PAVE_Y, s.z, yaw + (i - (figs.length - 1) / 2) * step, 1, 1, 1));
+        if (FESTIVE_ROADS.has(pre)) festive.push(mm);
+      } else {
+        const figs = String(lampNo ?? '').replace(/\D/g, '').slice(-3);
+        for (let i = 0; i < figs.length; i++) stdDigits[+figs[i]].push(mm.clone().multiply(new THREE.Matrix4().makeTranslation(0, -i * SLAMP_NUMBER.pitch, 0)));
       }
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
       {
@@ -856,30 +783,35 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       S(L).placed++;
       if (s.moved > 0.05) S(L).nudged++;
     }
-    const lensMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#fff3d6', emissiveIntensity: 0, roughness: 0.25 });
-    const s1 = stdLampGeometry(false), s2 = stdLampGeometry(true);
-    // columns at three levels of detail (objects/stdLamp.ts); the street level keeps the old mesh names
-    s1.body.dispose();
-    s2.body.dispose();
-    const stdName = (base: string) => (_p: string, lod: number) => base + (lod === 1 ? '' : 'L' + lod);
-    meshes.push(...addInstancedLods({ scene, obj: buildStdLamp({ twin: false }), matrices: std, name: stdName('ltaLampStd') }));
-    meshes.push(...addInstancedLods({ scene, obj: buildStdLamp({ twin: true }), matrices: dbl, name: stdName('ltaLampTwin') }));
-    const lensA = addInst('ltaLampLens', s1.lens, lensMat, std, false);
-    addInst('ltaLampLensTwin', s2.lens, lensMat, dbl, false);
+    // Standard columns at three levels of detail with their own LED lantern behind flat glass
+    // (objects/stdLamp.ts, led: true; this replaces the old separate lens mesh). The street level keeps
+    // the old mesh names (ltaLampStd / ltaLampTwin, ltaLampLens / ltaLampLensTwin) that the prop
+    // system looks up; the others add L0 / L2.
+    const stdObj = buildStdLamp({ twin: false, led: true }), dblObj = buildStdLamp({ twin: true, led: true });
+    const STD_PART: Record<string, string> = { slamp: '', slampLed: 'Lens', slampGlass: 'StdGlass' };
+    const stdName = (twin: boolean) => (part: string, lod: number) =>
+      (part === 'slamp' ? (twin ? 'ltaLampTwin' : 'ltaLampStd') : 'ltaLamp' + STD_PART[part] + (twin ? 'Twin' : '')) + (lod === 1 ? '' : 'L' + lod);
     // Heritage posts: three levels of detail (objects/heritageLamp.ts). The mid level keeps the old mesh
     // names (ltaLampHeritage, ltaLampGlass) that the prop system looks up; the others add L0 / L2.
     const hl = buildHeritageLamp({ twin: false }), hl2 = buildHeritageLamp({ twin: true });
+    let wasNight: boolean | null = null;
     const nightHook = () => {
       const n = isNight();
-      lensMat.emissiveIntensity = n ? 3.2 : 0;
+      if (n === wasNight) return;
+      wasNight = n;
+      stdObj.setNight(n);
       hl.setNight(n);
     };
+    meshes.push(...addInstancedLods({ scene, obj: stdObj, matrices: std, name: stdName(false), onBeforeRender: nightHook }));
+    meshes.push(...addInstancedLods({ scene, obj: dblObj, matrices: dbl, name: stdName(true), onBeforeRender: nightHook }));
+    stdDigits.forEach((list, d) => meshes.push(...addInstancedLods({ scene, obj: buildStdLampDigit(d), matrices: list, name: (_p, lod) => 'ltaLampStdNo' + d + (lod === 1 ? '' : 'L' + lod) })));
     const LEGACY: Record<string, string> = { hlampTop: 'ltaLampHeritage', hlampBase: 'ltaLampHeritageBase', hlampGlass: 'ltaLampGlass', hlampBulb: 'ltaLampBulb' };
     const lodName = (twin: boolean) => (part: string, lod: number) => LEGACY[part] + (twin ? 'Twin' : '') + (lod === 1 ? '' : 'L' + lod);
     meshes.push(...addInstancedLods({ scene, obj: hl, matrices: her, name: lodName(false), onBeforeRender: nightHook }));
     meshes.push(...addInstancedLods({ scene, obj: hl2, matrices: her2, name: lodName(true), onBeforeRender: nightHook }));
     digits.forEach((list, d) => meshes.push(...addInstancedLods({ scene, obj: buildLampDigit(d), matrices: list, name: (_p, lod) => 'ltaLampNo' + d + (lod === 1 ? '' : 'L' + lod) })));
-    if (lensA) lensA.onBeforeRender = nightHook;
+    // festive-light fixings (rod, clamp, eyes, drops, supply box) on the posts that carry them
+    meshes.push(...addInstancedLods({ scene, obj: buildLampFestive(), matrices: festive, name: (p, lod) => (p === 'hlampFestive' ? 'ltaLampFestive' : 'ltaLampFestiveLeds') + (lod === 1 ? '' : 'L' + lod), onBeforeRender: nightHook }));
   }
 
   lap('lamps');
@@ -928,7 +860,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     const lensM: THREE.Matrix4[] = [];
     const lensA: number[] = [];
     const headWorld: { x: number; z: number; b: number; lensStart: number; lensCount: number; ped: boolean }[] = [];
-    const R_POLE = 0.057;
+    // the measured fit (objects/signalKit.ts SIGNAL_REAL): 130 mm post, heads close in on short brackets
+    const R_POLE = SIGNAL_REAL.rPole;
+    // signal posts by height (m above the paving), for the post object at three levels of detail
+    const postsByH = new Map<number, THREE.Matrix4[]>();
     resetSignalHeads();
     for (const p of sigPoles) {
       const hasOver = p.heads.some((h) => h.kind === 'over');
@@ -962,7 +897,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
             const placeHead = (h: { b: number; type: string }, kind: 'veh' | 'ped', hx: number, hy: number, hz: number, side = 0) => {
         const yaw = yawOfBearing(h.b);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
-        const off = R_POLE + (kind === 'veh' ? 0.21 : 0.19);
+        const off = kind === 'veh' ? SIGNAL_REAL.vehOff : SIGNAL_REAL.pedOff;
         const cx = hx + fx * off + fz * side, cz = hz + fz * off - fx * side;
         const hm = mat(cx, hy, cz, yaw);
         (kind === 'veh' ? vehM : pedM).push(hm);
@@ -988,7 +923,8 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       veh.forEach((h, i) => {
         // heads looking the same way sit side by side (main + filter arrow)
         const sameDir = veh.slice(0, i).filter((g) => Math.abs(((g.b - h.b + 540) % 360) - 180) < 25).length;
-        const y = PAVE_Y + (both ? 3.05 : 2.85);
+        // a vehicle head 0.9 m above the pedestrian one so the two housings clear each other
+        const y = PAVE_Y + (both ? 3.2 : 2.85);
         placeHead(h, 'veh', s.x, y, s.z, sameDir * 0.36);
         top = Math.max(top, y + 0.5);
       });
@@ -1022,7 +958,13 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         over.forEach((h, i) => placeHead(h, 'veh', s.x + px * (arm - 0.4 - i * 0.9), ay - 0.62, s.z + pz * (arm - 0.4 - i * 0.9)));
         top = Math.max(top, ay + 0.15);
       }
-      poleM.push(mat(s.x, PAVE_Y, s.z, 0, R_POLE, top, R_POLE));
+      // the plain unit pole stays as the prop system's body (inside the post, so never seen standing);
+      // the drawn post is the signal-post object, grouped by height
+      poleM.push(mat(s.x, PAVE_Y, s.z, 0, R_POLE * 0.85, top - 0.02, R_POLE * 0.85));
+      const ph = Math.round((top - PAVE_Y) * 20) / 20;
+      let pl = postsByH.get(ph);
+      if (!pl) postsByH.set(ph, (pl = []));
+      pl.push(mat(s.x, PAVE_Y, s.z, 0));
     }
     // ---- phase groups: one cycle per junction; heads along the junction's main axis run together,
     // the cross axis runs half a cycle later. Pedestrian heads face the waiting pedestrian, so
@@ -1061,9 +1003,12 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     }
     // housings at three levels of detail (objects/signalKit.ts); the street level keeps the old mesh names
     const sigName = (base: string) => (_p: string, lod: number) => base + (lod === 1 ? '' : 'L' + lod);
-    meshes.push(...addInstancedLods({ scene, obj: buildVehicleHead(), matrices: vehM, name: sigName('ltaSignalHeads') }));
-    meshes.push(...addInstancedLods({ scene, obj: buildPedHead(), matrices: pedM, name: sigName('ltaPedHeads') }));
-    meshes.push(...addInstancedLods({ scene, obj: buildPushButton(), matrices: btnM, name: sigName('ltaPushButtons') }));
+    const fit = (off: number) => ({ rPole: R_POLE, off });
+    meshes.push(...addInstancedLods({ scene, obj: buildVehicleHead(fit(SIGNAL_REAL.vehOff)), matrices: vehM, name: sigName('ltaSignalHeads') }));
+    meshes.push(...addInstancedLods({ scene, obj: buildPedHead(fit(SIGNAL_REAL.pedOff)), matrices: pedM, name: sigName('ltaPedHeads') }));
+    meshes.push(...addInstancedLods({ scene, obj: buildPushButton({ rPole: R_POLE }), matrices: btnM, name: sigName('ltaPushButtons') }));
+    // galvanised posts with cap and tag, one set per height (falls with a pedestrian-only post: POLE_ATTACHMENTS)
+    for (const [h, list] of postsByH) meshes.push(...addInstancedLods({ scene, obj: buildSignalPost({ height: h, rPole: R_POLE }), matrices: list, name: sigName('ltaSignalPost') }));
     addInst('ltaBeaconPoles', beaconPoleGeometry(), paintMatte, beaconM);
     if (globeM.length) {
       const globeMat = new THREE.MeshStandardMaterial({ color: '#f5a524', emissive: '#ff9a1a', emissiveIntensity: 1.6, roughness: 0.3 });
@@ -1075,9 +1020,16 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       };
     }
     if (lensM.length) {
-      const lens = signalLensMesh(lensM, lensA);
-      scene.add(lens);
-      meshes.push(lens);
+      // LED lenses with counted rings, cowl glow, standing / walking man and countdown (objects/signalLens.ts)
+      const lit = buildSignalLenses(lensM, lensA);
+      let litNight: boolean | null = null;
+      const first = lit.meshes[0], clockHook = first.onBeforeRender;
+      first.onBeforeRender = (...a: Parameters<typeof clockHook>) => {
+        clockHook.apply(first, a);
+        const n = isNight();
+        if (n !== litNight) lit.setNight((litNight = n));
+      };
+      lit.meshes.forEach((m) => { scene.add(m); meshes.push(m); });
     }
   }
 
@@ -1773,116 +1725,5 @@ function signFaceMesh(name: string, g: THREE.BufferGeometry, tex: THREE.Texture,
   im.receiveShadow = true;
   im.computeBoundingSphere();
   im.name = name;
-  return im;
-}
-
-/**
- * All signal aspects in one instanced mesh. Each lens knows its aspect, its junction's phase group
- * and cycle offset; the vertex shader works out which are lit from the clock:
- * 60 s cycle per junction, group 0 green 0-24 s, amber 24-27 s, red after; group 1 the same 30 s
- * later. Green man with its traffic group for 16 s, flashing for 6 s, red otherwise. Timing and
- * clock come from trafficSignals.ts, where the traffic reads the same state.
- */
-function signalLensMesh(list: THREE.Matrix4[], attrs: number[]): THREE.InstancedMesh {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const g = c.getContext('2d')!;
-  g.clearRect(0, 0, 256, 64);
-  // cell 0: round lens; 1: standing man; 2: walking man; 3: green arrow (A = lens, R = lit mask)
-  g.fillStyle = 'rgba(255,255,255,1)';
-  g.beginPath();
-  g.arc(32, 32, 31, 0, Math.PI * 2);
-  g.fill();
-  for (const cx of [96, 160]) {
-    g.fillStyle = 'rgba(0,0,0,1)';
-    g.beginPath();
-    g.roundRect(cx - 31, 1, 62, 62, 6);
-    g.fill();
-  }
-  const man = (cx: number, walking: boolean) => {
-    g.fillStyle = 'rgba(255,255,255,1)';
-    g.strokeStyle = 'rgba(255,255,255,1)';
-    g.lineCap = 'round';
-    g.beginPath();
-    g.arc(cx, 12, 6, 0, Math.PI * 2);
-    g.fill();
-    g.lineWidth = 9;
-    g.beginPath();
-    g.moveTo(cx, 22);
-    g.lineTo(cx, 38);
-    g.stroke();
-    g.lineWidth = 5;
-    g.beginPath();
-    if (walking) {
-      g.moveTo(cx, 38); g.lineTo(cx + 9, 58);
-      g.moveTo(cx, 38); g.lineTo(cx - 10, 57);
-      g.moveTo(cx, 24); g.lineTo(cx + 11, 36);
-      g.moveTo(cx, 24); g.lineTo(cx - 10, 35);
-    } else {
-      g.moveTo(cx - 3, 38); g.lineTo(cx - 4, 58);
-      g.moveTo(cx + 3, 38); g.lineTo(cx + 4, 58);
-      g.moveTo(cx - 3, 24); g.lineTo(cx - 6, 40);
-      g.moveTo(cx + 3, 24); g.lineTo(cx + 6, 40);
-    }
-    g.stroke();
-  };
-  // the R channel carries the lit mask: draw the pictograms in red on the black lens squares
-  g.globalCompositeOperation = 'source-atop';
-  man(96, false);
-  man(160, true);
-  // arrow lens: alpha disc, lit arrow
-  g.globalCompositeOperation = 'source-over';
-  g.fillStyle = 'rgba(0,0,0,1)';
-  g.beginPath();
-  g.arc(224, 32, 31, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = 'rgba(255,255,255,1)';
-  g.beginPath();
-  g.moveTo(200, 32); g.lineTo(220, 14); g.lineTo(220, 25); g.lineTo(246, 25);
-  g.lineTo(246, 39); g.lineTo(220, 39); g.lineTo(220, 50); g.closePath();
-  g.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.NoColorSpace;
-  const geo = new THREE.PlaneGeometry(1, 1);
-  geo.setAttribute('aLens', new THREE.InstancedBufferAttribute(new Float32Array(attrs), 4));
-  const uT = { value: 0 };
-  const m = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5 });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uT = uT;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aLens;\nuniform float uT;\nvarying vec3 vLens;\nvarying float vOn;')
-      .replace(
-        '#include <uv_vertex>',
-        `#include <uv_vertex>
-  vMapUv = vec2(aLens.w * 0.25, 0.0) + uv * vec2(0.25, 1.0);
-  float tg = mod(uT + aLens.z - aLens.y * ${SIGNAL_GROUP_SHIFT.toFixed(1)}, ${SIGNAL_CYCLE.toFixed(1)});
-  float green = step(tg, ${SIGNAL_GREEN_END.toFixed(1)});
-  float amber = step(${SIGNAL_GREEN_END.toFixed(1)}, tg) * step(tg, ${SIGNAL_AMBER_END.toFixed(1)});
-  float red = 1.0 - green - amber;
-  float blink = step(0.5, fract(uT * 1.1));
-  float pedGreen = step(tg, ${PED_WALK_END.toFixed(1)}) + step(${PED_WALK_END.toFixed(1)}, tg) * step(tg, ${PED_FLASH_END.toFixed(1)}) * blink;
-  float a = aLens.x;
-  vOn = a < 0.5 ? red : a < 1.5 ? amber : a < 2.5 ? green : a < 3.5 ? 1.0 - min(1.0, step(tg, ${PED_FLASH_END.toFixed(1)})) : a < 4.5 ? pedGreen : a < 5.5 ? blink : 0.0;
-  vLens = a < 0.5 ? vec3(1.0, 0.09, 0.04) : a < 1.5 ? vec3(1.0, 0.5, 0.03) : a < 2.5 ? vec3(0.1, 1.0, 0.62) : a < 3.5 ? vec3(1.0, 0.12, 0.05) : a < 4.5 ? vec3(0.15, 1.0, 0.6) : vec3(1.0, 0.5, 0.03);`
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLens;\nvarying float vOn;')
-      .replace(
-        '#include <map_fragment>',
-        `vec4 lensTex = texture2D( map, vMapUv );
-  diffuseColor.a = lensTex.a;
-  float lit = lensTex.r;
-  diffuseColor.rgb = mix(vec3(0.012), vLens * 0.025 + 0.012, lit) + vLens * lit * vOn * 1.35;`
-      );
-  };
-  m.customProgramCacheKey = () => 'ltaSignalLens';
-  const im = new THREE.InstancedMesh(geo, m, list.length);
-  list.forEach((mm, i) => im.setMatrixAt(i, mm));
-  im.computeBoundingSphere();
-  im.name = 'ltaSignalLenses';
-  im.onBeforeRender = () => {
-    uT.value = signalClock(); // the clock the traffic reads too
-  };
   return im;
 }

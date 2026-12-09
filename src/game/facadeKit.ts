@@ -101,6 +101,11 @@ export interface PlasterOpts {
   storey?: number;
   /** metres per texture repeat */
   scale?: number;
+  /**
+   * the material has its own normal and roughness maps: leave out the plaster's (fkN, fkR), so the
+   * material samples five textures of its own, not seven (the engine binds about ten more)
+   */
+  ownSurface?: boolean;
 }
 
 /**
@@ -117,16 +122,19 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const floor0 = opts.floor0 ?? 4.2;
   const storey = opts.storey ?? 3.6;
   const scale = opts.scale ?? 2.4;
+  const own = !!opts.ownSurface;
   const dMap = pbr('facade_plaster_diff', true);
-  const nMap = pbr('facade_plaster_nor_gl', false);
-  const rMap = pbr('facade_plaster_rough', false);
+  const nMap = own ? null : pbr('facade_plaster_nor_gl', false);
+  const rMap = own ? null : pbr('facade_plaster_rough', false);
   const sMap = rainStreaks();
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     sh.uniforms.fkD = { value: dMap };
-    sh.uniforms.fkN = { value: nMap };
-    sh.uniforms.fkR = { value: rMap };
+    if (!own) {
+      sh.uniforms.fkN = { value: nMap };
+      sh.uniforms.fkR = { value: rMap };
+    }
     sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
     sh.vertexShader = sh.vertexShader
@@ -155,8 +163,7 @@ varying vec3 vFkW;
 varying vec3 vFkN;
 varying vec2 vFkS;
 uniform sampler2D fkD;
-uniform sampler2D fkN;
-uniform sampler2D fkR;
+${own ? '' : 'uniform sampler2D fkN;\nuniform sampler2D fkR;'}
 uniform sampler2D fkS;
 uniform float fkNight;
 ${NOISE_GLSL}
@@ -180,7 +187,7 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   lum = mix(lum, lum * lum2, 0.35);
   diffuseColor.rgb *= mix(1.0, clamp(lum, 0.9, 1.08), ${(0.85 * detail).toFixed(3)});
-  fkRough = texture2D(fkR, fkUv).r;
+  fkRough = ${own ? '0.556' : 'texture2D(fkR, fkUv).r'};
   float b = fkNoise(wc * 0.35) * 0.6 + fkNoise(wc * 1.3 + 7.3) * 0.4;
   diffuseColor.rgb *= 1.0 - 0.05 * (b - 0.4);
   float vert = flr ? 0.0 : 1.0;
@@ -245,7 +252,7 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
       )
       .replace(
         '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
+        own ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
 {
   vec3 tn = texture2D(fkN, fkUv).xyz * 2.0 - 1.0;
   vec3 wn = normalize(vFkN);
@@ -258,7 +265,7 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
       );
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}${own ? '_own' : ''}`;
   mat.needsUpdate = true;
   return mat;
 }

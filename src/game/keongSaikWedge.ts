@@ -1269,7 +1269,9 @@ export function buildKeongSaikWedge(scene: THREE.Scene, ring: Ring, collide?: (r
   const g = new THREE.Group();
   g.name = 'keong-saik-wedge';
   const skinT = skinTextures(L, wins.map((w) => ({ s0: w.s - w.ww / 2, s1: w.s + w.ww / 2, y0: w.w[0], y1: w.v[1] })));
-  const plasterOpts = { detail: 0.7, streaks: 0, base: 0.9, floor0: L1[1], storey: L2[1] - L1[1], scale: 2.2 };
+  // the skin and the white paint carry their own normal and roughness maps: the plaster adds only its
+  // colour and grime (five textures of their own, under the limit the engine's own samplers leave)
+  const plasterOpts = { detail: 0.7, streaks: 0, base: 0.9, floor0: L1[1], storey: L2[1] - L1[1], scale: 2.2, ownSurface: true };
   const skinMat = plasterize(new THREE.MeshStandardMaterial({ map: skinT.map, normalMap: skinT.normalMap, roughnessMap: skinT.roughnessMap, roughness: 1, metalness: 0 }), plasterOpts);
   skinMat.normalScale.set(1.1, 1.1);
   const wp = paintTextures(false);

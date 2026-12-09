@@ -1,0 +1,7 @@
+{
+  "_note": "Texts the sign system adds itself (no shop names): date lines for carved boards, notices, stickers. Read by tools/signs/subset.py so their glyphs are in the bundled fonts.",
+  "dateLines": ["甲子年孟春吉旦", "丙寅年仲秋穀旦", "戊辰年孟夏吉立", "庚午年季冬吉旦", "壬申年仲春穀旦", "乙亥年孟秋吉立", "己卯年季春吉旦", "癸未年仲冬穀旦"],
+  "sealWords": ["吉祥", "如意", "平安", "大吉"],
+  "notices": ["OPEN", "CLOSED", "营业中", "休息", "營業中", "OPENING HOURS", "营业时间", "DAILY", "MON - SAT", "SUN & PH", "10AM - 10PM", "11AM - 9PM", "9AM - 6PM", "8AM - 5PM", "CLOSED ON MONDAYS", "星期一休息", "每日营业", "PUSH", "PULL", "推", "拉", "CASH ONLY", "只收现金", "NO SMOKING", "WE ACCEPT", "TAPGO", "LIONCARD", "QuikQR", "SCAN TO PAY", "扫码付款", "特价", "今日特价", "SPECIAL", "买二送一", "新货到", "欢迎光临", "WELCOME", "$2.50", "$3.80", "$5", "$8.80", "$10", "$12.90", "3 FOR $10", "每包", "每斤", "PTE LTD", "EST.", "TEL", "No.", "0123456789", "·•-—&()',.!@|:/+%$"],
+  "trades": {}
+}

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { clutterLayer } from './props/clutter';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
+import { SignLayer } from './signs/layer';
+import { loadShopSignFonts } from './signs/fonts';
+import { mainSign, secondarySigns, type SignSpec } from './signs/spec';
 import { clayRoofMaterial, dayBounce, FACADE_LATE, FACADE_NIGHT, FACADE_TIME, interiorMaterial, louvreLeafGeometry, paintBackWall, peranakanTiles, plasterize, pollNight } from './facadeKit';
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
@@ -16,6 +19,11 @@ import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
 import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { queueStaticCollider } from './busStop';
+import { addInstancedLods } from './objects/lod';
+import { buildAFrame } from './objects/shopSigns';
+import { buildPottedKumquat } from './objects/kumquat';
+import { buildLanternTassel, buildRedLantern, RLANTERN, setRedLanternsNight } from './objects/redLantern';
 import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -52,6 +60,8 @@ const PARAPET_TOP = 1.3; // parapet height above the top storey
 const BEAM_B = 3.2; // underside of the fascia beam over the column line
 const BEAM_D = 0.32; // beam depth
 const COL = 0.5; // square column
+/** streets whose restaurant fronts may hang strings of red barrel lanterns (objects/redLantern.ts) */
+const LANTERN_STREETS = /^(Pagoda|Temple|Smith|Mosque) Street$/;
 const FLOOR_Y = 0.14; // walkway floor (footpath is 0.12)
 
 /**
@@ -682,6 +692,10 @@ export async function buildShophouseLayer(
   const tubeB = new Bucket(); // emissive tube lights and lamp lenses
   const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
   const potShrubs: { g: THREE.BufferGeometry; x: number; z: number }[] = []; // leaf-card shrubs in pots
+  // street objects at three levels of detail (src/game/objects), instanced once the walk is done
+  const aframeMats: THREE.Matrix4[] = []; // A-frame menu boards by the column line (restaurants, bars, eateries)
+  const kumquatMats: THREE.Matrix4[] = []; // potted kumquats at cafe and hotel doors
+  const lanternMats: THREE.Matrix4[] = [], tasselMats: THREE.Matrix4[] = []; // red barrel lantern strings on restaurant fronts
   // facade system (src/game/facades): fine relief is left out on the low tier
   const lowTier = (() => {
     try {
@@ -691,6 +705,10 @@ export async function buildShophouseLayer(
       return (localStorage.getItem('zb.gfx.auto') ?? '').startsWith('low');
     } catch { return false; }
   })();
+  // Shop signs (src/game/signs): real sign types with their own lettering. They need the bundled sign
+  // typefaces; if those fail to load the old flat boards are drawn instead (a canvas would silently
+  // letter the new signs in a fallback face).
+  const signLayer = (await loadShopSignFonts()) ? new SignLayer({ low: lowTier }) : null;
   const partInst = new Map<PartName, { m: number[]; c: number[] }[]>();
   const unitSinks: UnitSinks = {
     plaster: plasterB, trim: trimB, glass: glassRoomB, tile: tileB, backlit: backlitB, prop: propB,
@@ -1146,7 +1164,8 @@ export async function buildShophouseLayer(
         const named = hasShop && w > 2 && entry.layout !== 'none';
         const [su0, sv0, su1, sv1] = tileUV(signShop % SIGN_COLS, Math.floor(signShop / SIGN_COLS), SIGN_COLS, signRows(), 0.0005);
         const sB = entry.lit ? signLitB : signB;
-        if (named && (mounts.has('facade') || D === 0 || (mounts.has('inner') && c1 - c0 < 1.2))) {
+        const oldSigns = !signLayer;
+        if (oldSigns && named && (mounts.has('facade') || D === 0 || (mounts.has('inner') && c1 - c0 < 1.2))) {
           // board on the street face (surveyed facade signs; units without a five-foot way)
           const inset0 = D > 0 ? COL / 2 + 0.12 : 0.25;
           const sw = w - inset0 * 2;
@@ -1157,7 +1176,7 @@ export async function buildShophouseLayer(
           plasterB.setColor(new THREE.Color(entry.bg).multiplyScalar(0.6));
           plasterB.flat([P(s0 + inset0, 0), P(s1 - inset0, 0), P(s1 - inset0, -0.05), P(s0 + inset0, -0.05)], yc + sh / 2, true);
           plasterB.flat([P(s0 + inset0, 0), P(s1 - inset0, 0), P(s1 - inset0, -0.05), P(s0 + inset0, -0.05)], yc - sh / 2, false);
-        } else if (named && mounts.has('inner')) {
+        } else if (oldSigns && named && mounts.has('inner')) {
           // inner fascia: on the recessed shopfront wall above the doors and transom, under the walkway soffit
           const iw = Math.min(c1 - c0 - 0.4, 4.4);
           const ih = Math.min(0.5, (iw / 8) * 1.45);
@@ -1171,7 +1190,7 @@ export async function buildShophouseLayer(
           plasterB.wall(...P(sc + iw / 2, t), ...P(sc + iw / 2, D), yB, yT, e.rx, e.rz);
         }
         const bt = BLADE_TILE.get(signShop);
-        if (named && D > 0 && mounts.has('blade') && bt !== undefined) {
+        if (oldSigns && named && D > 0 && mounts.has('blade') && bt !== undefined) {
           // projecting blade sign on the unit's left pilaster, double-sided, perpendicular to the street
           const [bu0, bv0, bu1, bv1] = tileUV(bt % BLADE_COLS, Math.floor(bt / BLADE_COLS), BLADE_COLS, bladeRows(), 0.002);
           // hangs clear of an awning's valance when the unit has one
@@ -1184,6 +1203,7 @@ export async function buildShophouseLayer(
           const [mx, mz] = P(sb, (tA + tB) / 2);
           propB.box(mx, yT, mz, Math.abs(tB - tA) + 0.08, 0.04, 0.035, e.nx, e.nz);
         }
+        let valanceAt: { s: number; t: number; y: number; w: number; color: string; fg?: string } | null = null;
         // --- awning / canopy where the real shop has one (colour from Street View); name on the valance if mounted there
         if (hasShop && awningCol && w > 2) {
           // sloped fabric awning (built as one mesh in shopfrontArt), hung from the canopy edge
@@ -1200,8 +1220,62 @@ export async function buildShophouseLayer(
             const drop = 0.7 + hash(useed * 9.7) * 0.9;
             queueAwning({ ax: b0x, az: b0z, bx: b1x, bz: b1z, ox: e.nx, oz: e.nz, y: BEAM_B - 0.02, depth: 0.04, drop, color: awningCol, blind });
           } else {
-            const aText = awn?.text ?? (named && mounts.has('awning') ? entry.en || entry.cn : undefined);
+            const aText = awn?.text ?? (oldSigns && named && mounts.has('awning') ? entry.en || entry.cn : undefined);
             queueAwning({ ax: a0x, az: a0z, bx: a1x, bz: a1z, ox: e.nx, oz: e.nz, y: yA, depth: 1.5, drop: 0.55, color: awningCol, text: aText ?? undefined, fg: awn?.fg, kind: awn?.kind, stripe: awn?.stripe });
+            valanceAt = { s: (s0 + ia + s1 - ib) / 2, t: -0.08 - 1.5 - 0.012, y: yA - 0.55 - 0.16, w: w - ia - ib, color: awningCol, fg: awn?.fg };
+          }
+        }
+
+        // --- the shop's signs (src/game/signs): the name board where the survey puts it, a vertical sign on
+        // the pier, the awning valance, the name down the column, and the small notices at the door
+        if (signLayer && hasShop && w > 2) {
+          const sseed = signShop * 5 + 1;
+          const hasAwn = !!awningCol && !blind;
+          const mainS = entry.layout === 'none' ? null : mainSign(entry, sseed);
+          const more = secondarySigns(entry, mainS, sseed, { hasAwning: hasAwn, hasWalkway: D > 0, open: !!entry.open && SHOPS[shop].front !== 'shutter' });
+          const at = (s: number, t: number, y: number, flip = false) => {
+            const [px, pz] = P(s, t), q = flip ? -1 : 1;
+            return new THREE.Matrix4().makeBasis(new THREE.Vector3(e.rx * q, 0, e.rz * q), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx * q, 0, e.nz * q)).setPosition(px, y, pz);
+          };
+          const nCn = Array.from(entry.cn ?? '').length;
+          if (mainS) {
+            const onFacade = mounts.has('facade') || D === 0 || (mounts.has('inner') && c1 - c0 < 1.2) || !mounts.has('inner');
+            // the space the old board had: across the beam on the street face, or over the doors inside the five-foot way
+            const inset0 = D > 0 ? COL / 2 + 0.12 : 0.25;
+            const availW = onFacade ? w - inset0 * 2 : Math.min(c1 - c0 - 0.4, 4.4);
+            const availH = onFacade ? Math.min(0.8, (availW / 8) * 1.45) : Math.min(0.5, (availW / 8) * 1.45);
+            const sc = onFacade ? (s0 + s1) / 2 : (c0 + c1) / 2;
+            const yc = onFacade ? (D > 0 ? (BEAM_B + GROUND_H) / 2 : CEIL + 0.22) : BEAM_B - 0.05 - availH / 2;
+            const tw = onFacade ? 0 : D;
+            let sw2 = availW, sh2 = availH;
+            if (mainS.type === 'carved') { sh2 = Math.min(0.82, availH * 1.12); sw2 = Math.min(availW * 0.8, sh2 * (1.5 + 0.42 * Math.max(2, nCn))); }
+            else if (mainS.type === 'banner') { sw2 = Math.min(availW, 2.6); sh2 = 0.75; }
+            else if (mainS.type === 'fascia' || mainS.type === 'lightbox') sh2 = availH * 0.94;
+            if (sw2 > 0.6 && sh2 > 0.15) {
+              if (mainS.type === 'banner') signLayer.add({ spec: mainS, w: sw2, h: sh2, m: at((c0 + c1) / 2, D > 0 ? D - 0.03 : -0.02, 1.7) });
+              else signLayer.add({ spec: mainS, w: sw2, h: sh2, m: at(sc, tw, yc) });
+            }
+          }
+          for (const s2 of more) {
+            if (s2.type === 'vertical') {
+              // on the pier at second-storey height, or beside the door where there is no upper pier to carry it
+              const tall = top > GROUND_H + 2.6;
+              const vh = tall ? Math.min(2.3, 1.2 + 0.28 * Math.max(nCn, Array.from(entry.en ?? '').length * 0.3)) : 1.25;
+              signLayer.add({ spec: s2, w: 0.5, h: vh, m: at(s0 + 0.32, 0, tall ? GROUND_H + 0.5 + vh / 2 : 2.55 + vh / 2 - (awningCol ? 0 : 0)) });
+            } else if (s2.type === 'valance' && valanceAt) {
+              const sp: SignSpec = { ...s2, bg: valanceAt.color, fg: valanceAt.fg ?? (new THREE.Color(valanceAt.color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? '#1a1a1a' : '#f4efe2') };
+              signLayer.add({ spec: sp, w: valanceAt.w, h: 0.3, m: at(valanceAt.s, valanceAt.t, valanceAt.y) });
+            } else if (s2.type === 'pillar' && D > 0) {
+              const pc = k === 0 ? s0 + COL / 2 : s0;
+              if (s2.variant === 'plaque') signLayer.add({ spec: s2, w: 0.3, h: 0.2, m: at(pc, COL + 0.002, 1.55, true) });
+              else signLayer.add({ spec: s2, w: s2.variant === 'tile' ? 0.304 : 0.3, h: s2.variant === 'tile' ? 0.152 * Math.max(4, nCn + 2) : Math.min(1.5, 0.34 + 0.27 * nCn), m: at(pc, -0.002, 1.95) });
+            } else if (s2.type === 'small' && D > 0) {
+              const pr = k === bounds.length - 2 ? s1 - COL / 2 : s1;
+              if (s2.variant === 'hours') signLayer.add({ spec: s2, w: 0.21, h: 0.297, m: at(pr - 0.08, COL + 0.002, 1.52, true) });
+              else if (s2.variant === 'stickers') signLayer.add({ spec: s2, w: 0.2, h: 0.2, m: at(pr - 0.08, COL + 0.002, 1.16, true) });
+              else if (s2.variant === 'price') signLayer.add({ spec: s2, w: 0.21, h: 0.15, m: at(pr + 0.1, COL + 0.002, 1.22, true) });
+              else if (s2.variant === 'closed') signLayer.add({ spec: s2, w: 0.3, h: 0.21, m: at((c0 + c1) / 2, D - 0.03, 1.5) });
+            }
           }
         }
 
@@ -1247,6 +1321,21 @@ export async function buildShophouseLayer(
             lantern(lx, lz, '#c8141c', 0.4);
           }
         }
+        // strings of red barrel lanterns under the first upper storey of some restaurant fronts (two
+        // strings, one by each pilaster, as in the Pagoda St photographs): about every third such front
+        // on Pagoda, Temple, Smith and Mosque Streets
+        if (/^(restaurant|eatery|eating house|japanese)$/.test(entry.kind) && LANTERN_STREETS.test(e.road) && hash(useed * 4.7) < 0.34 && w > 2.4) {
+          const yTop = GROUND_H + FLOOR_H - 0.25;
+          for (const s of [s0 + 0.45, s1 - 0.45]) {
+            const [lx, lz] = P(s, -0.25);
+            const gapAfter = 2; // the tassel hangs between the third and fourth lantern
+            for (let i = 0; i < 5; i++) {
+              const y = yTop - RLANTERN.h - 0.07 - i * RLANTERN.pitch - (i > gapAfter ? RLANTERN.tasselGap : 0);
+              lanternMats.push(new THREE.Matrix4().makeRotationY(i * 1.3 + hash(useed + s) * 6.28).setPosition(lx, y, lz));
+              if (i === gapAfter) tasselMats.push(new THREE.Matrix4().setPosition(lx, y - 0.128, lz));
+            }
+          }
+        }
         // goods racks in front of the shop
         const goods = entry.goods || [];
         let gs = sIn(c0 + 0.25);
@@ -1257,9 +1346,9 @@ export async function buildShophouseLayer(
             // A-frame menu board out by the column line
             const s = s1 - COL - 0.5;
             const [mx2, mz2] = P(s, 0.6);
-            tagItem(mx2, mz2, 0.35, 0.97, 0x6b5a44);
-            goodsCard(mx2, mz2, e.rx, e.rz, gw, gh, kind);
-            tagItem();
+            // the aluminium A-frame (objects/shopSigns.ts): a face looks along the walkway; knocked over as a prop
+            aframeMats.push(new THREE.Matrix4().makeRotationY(Math.atan2(e.rx, e.rz) + (hash(useed * 3.1) - 0.5) * 0.5).setPosition(mx2, FLOOR_Y, mz2));
+            queueStaticCollider(mx2, mz2, 0.33, 'aframe');
             continue;
           }
           const reps = kind === 0 || kind === 1 ? Math.min(2, Math.floor((c1 - c0 - 1.6) / gw)) : 1;
@@ -1268,6 +1357,13 @@ export async function buildShophouseLayer(
             if (s - gw / 2 < c0) break;
             const depth = D - 0.32 - (kind === 2 || kind === 3 ? 0.2 : 0);
             const [x2, z2] = P(s, depth);
+            if (kind === 6) {
+              // a potted kumquat by the door (objects/kumquat.ts), solid on foot
+              kumquatMats.push(new THREE.Matrix4().makeRotationY(hash(useed + r * 7) * 6.28).setPosition(x2, FLOOR_Y, z2));
+              queueStaticCollider(x2, z2, 0.2);
+              gs = s + gw / 2 + 0.15;
+              continue;
+            }
             tagItem(x2, z2, Math.min(0.75, gw / 2), kind === 2 || kind === 3 ? 0.93 : 0.95, kind === 2 || kind === 3 ? 0x8a6a3c : 0x55585c);
             if (kind === 0 || kind === 1 || kind === 4) garmentRack(x2, z2, e.rx, e.rz, e.nx, e.nz, gw, gh, kind, useed + g * 3 + r);
             else if (kind === 2 || kind === 3) produceStand(x2, z2, e.rx, e.rz, gw, kind, useed + g * 5 + r);
@@ -2059,6 +2155,20 @@ export async function buildShophouseLayer(
   // ------------------------------------------------------------ meshes
   const group = new THREE.Group();
   group.name = 'shophouses';
+  {
+    // the five-foot way's street objects at three levels of detail (LOD 1 keeps the bare part names)
+    const nm = (part: string, lod: number) => (lod === 1 ? part : part + 'L' + lod);
+    addInstancedLods({ scene: group, obj: buildAFrame(), matrices: aframeMats, name: nm });
+    addInstancedLods({ scene: group, obj: buildPottedKumquat(), matrices: kumquatMats, name: nm });
+    let night: boolean | null = null;
+    const hook = () => {
+      const n = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb?.timeOfDay === 'night';
+      if (n !== night) setRedLanternsNight((night = n));
+    };
+    addInstancedLods({ scene: group, obj: buildRedLantern(), matrices: lanternMats, name: (part, lod) => part + 'L' + lod, onBeforeRender: hook });
+    addInstancedLods({ scene: group, obj: buildLanternTassel(), matrices: tasselMats, name: (part, lod) => part + 'L' + lod });
+    (window as unknown as { __ffwObjects?: unknown }).__ffwObjects = { aframes: aframeMats.length, kumquats: kumquatMats.length, lanterns: lanternMats.length };
+  }
   // Perf: the two heavy buckets are split into ground chunks so off-screen blocks are frustum-culled
   // (main view and shadow map). Street props also hide past `far` metres, where a stool or bicycle
   // is only a few pixels tall; AC units on the upper floors are kept in their own always-on bucket.
@@ -2093,9 +2203,18 @@ export async function buildShophouseLayer(
   };
   /** Called by the engine every few frames with the camera position. */
   group.userData.lodScale = 1; // set by the graphics tier (low tier draws street detail over a shorter range)
+  if (signLayer) {
+    signLayer.finish();
+    group.add(signLayer.group);
+  }
   group.userData.updateLod = (x: number, z: number) => {
     pollNight();
     const k = group.userData.lodScale as number;
+    if (signLayer) {
+      signLayer.setLodScale(k);
+      signLayer.setNight(FACADE_NIGHT.value);
+      signLayer.update(x, z);
+    }
     for (const c of farChunks) {
       const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ);
       const far = c.far * k;

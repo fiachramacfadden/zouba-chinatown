@@ -11,7 +11,7 @@ import { MAXWELL_HERO_STALLS } from './maxwellStalls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
 import { interiorBlocked, interiorFloorY } from '../interiors';
-import { buildLtaBusStop } from './busStop';
+import { buildLtaBusStop, finishBusStops, resetBusStops } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
@@ -2031,7 +2031,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
 
       // Real OSM LTA bus stops (shelter, pole sign, BUS box, colliders)
       await buildStep(0.95, 'Putting up the bus stops');
+      resetBusStops();
       for (const [bx, bz, bName] of data.busStops) builtBusStops.push(buildLtaBusStop(scene, colliders, data.roads, bx, bz, bName));
+      const busStopSet = finishBusStops(scene);
       tagBoxes('busShelter');
 
       // Surveyed LTA kerbside furniture: lamp posts, signals, signs, bollards, controller boxes,
@@ -2066,6 +2068,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         // humid-air glow round each lamp head at night (lampHaze.ts)
         buildLampHaze(scene, lampLights);
       }
+      // the bus shelters' light fittings join the night-light pool (after the furniture, which
+      // starts the pool afresh, and after the haze, which is for lamp heads only)
+      for (const l of busStopSet.lamps) lampLights.push({ x: l.x, z: l.z, h: 2.6, warm: true });
       // Overhead street decorations by season: LED curtains, garlands, medallions, lanterns (streetLanterns.ts)
       {
         const sl = buildStreetLanterns({
