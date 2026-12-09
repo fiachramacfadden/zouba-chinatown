@@ -63,6 +63,9 @@ into it, capture there with `ZB_OUT=<dir> ... --variant after --lods 0`, and cop
 for the street-name sign and `fontProof.mjs` photographs its font-load guard (both write into
 `out/workshop/streetSign/`).
 
+An object's json may also name `baseRef` (the git ref its "before" is built from, extracted to
+`out/workshop/base-<ref>/`) and `sheetRows` (its own sheet layout: `[[label, [[capture, caption], ...]], ...]`).
+
 Reference photos are looked at only. Nothing from them goes into the repo: `objects.json` holds
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`
 pastes the crops beside the render in `out/workshop/<object>/sheet-with-refs.jpg`, which is not

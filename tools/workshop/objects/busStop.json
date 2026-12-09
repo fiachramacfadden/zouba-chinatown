@@ -1,0 +1,202 @@
+{
+ "title": "8. Bus stop: shelter, bench, pole sign, route panel",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    6.5,
+    1.7,
+    7.2
+   ],
+   "target": [
+    0.6,
+    1.5,
+    -0.4
+   ],
+   "fov": 58
+  },
+  "threeq": {
+   "pos": [
+    -2.9,
+    1.5,
+    1.3
+   ],
+   "target": [
+    -1.6,
+    0.75,
+    -1.1
+   ],
+   "fov": 50
+  },
+  "close": {
+   "pos": [
+    -2.55,
+    0.62,
+    -0.42
+   ],
+   "target": [
+    -2.9,
+    0.36,
+    -0.95
+   ],
+   "fov": 46
+  },
+  "rake": {
+   "pos": [
+    -0.3,
+    0.95,
+    -0.1
+   ],
+   "target": [
+    -1.3,
+    0.5,
+    -1.0
+   ],
+   "fov": 46,
+   "sun": {
+    "az": 2.2,
+    "el": 0.2
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "sign": {
+   "pos": [
+    5.4,
+    2.3,
+    3.0
+   ],
+   "target": [
+    4.95,
+    2.55,
+    1.1
+   ],
+   "fov": 36
+  },
+  "foot": {
+   "pos": [
+    5.45,
+    0.4,
+    1.75
+   ],
+   "target": [
+    4.95,
+    0.1,
+    1.1
+   ],
+   "fov": 44
+  },
+  "panel": {
+   "pos": [
+    -2.7,
+    1.6,
+    0.2
+   ],
+   "target": [
+    -3.2,
+    1.5,
+    -1.2
+   ],
+   "fov": 44
+  },
+  "roof": {
+   "pos": [
+    3.0,
+    5.2,
+    5.6
+   ],
+   "target": [
+    0.5,
+    2.8,
+    -0.2
+   ],
+   "fov": 44
+  },
+  "end": {
+   "pos": [
+    6.3,
+    1.5,
+    -0.3
+   ],
+   "target": [
+    3.6,
+    1.3,
+    -1.1
+   ],
+   "fov": 44
+  },
+  "under": {
+   "pos": [
+    -0.3,
+    1.2,
+    0.9
+   ],
+   "target": [
+    -1.4,
+    2.75,
+    -0.9
+   ],
+   "fov": 50
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6351K_974_2024-08-03.jpg",
+   "date": "2024-08-02",
+   "licence": "Attribution (as stated on the file page)",
+   "note": "right edge, from above: a shelter roof of grey sheets with raised seams along its length and a plain fascia, round columns, a grey plank bench on round posts"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6352H_23_2024-01-25.jpg",
+   "date": "2024-01-25",
+   "licence": "Attribution (as stated on the file page), S5A-0",
+   "note": "right edge: the end of a shelter: round grey posts with a foot shroud, a framed end screen with a solid lower panel and glass above, a white roof fascia"
+  }
+ ],
+ "sheetExtra": [
+  "sign",
+  "panel",
+  "roof",
+  "end"
+ ],
+ "numbers": [
+  "the stats lines above count the scene as shown: shelter, pole sign, five printed faces (10 triangles) and the scenery (pad and road, 4 triangles, 1 canvas texture)",
+  "measured per piece (LOD 0 / 1 / 2): shelter 18,086 / 2,392 / 304 plus 12 for its glass; pole sign with six service plates 2,822 / 182 / 24",
+  "textures: one 1024 set, busstop (albedo, normal, ORM), the shared 256 powder-coat detail tile; three canvas textures per stop for the printed faces (sign 512 x 1184, route panel 1024 x 768, poster 768 x 1152), 1 sampler each; at most 4 samplers per material"
+ ],
+ "fallsShort": [
+  "No photograph in the look-only set shows a Singapore bus-stop pole sign or a route panel, and the build machine cannot reach any image site. The sign box, its clamps, the panel case and its brackets are generic construction; the printed faces repeat the layout and wording the game already drew (navy header with a bus pictogram, stop code, name, one dark plate per service; the route panel repeats one line of districts for every service), not the real LTA artwork.",
+  "The shelter itself is known only from two bus photographs taken elsewhere on the island (a roof from above, one end from the side): sheet roof with seams, plain fascia, round columns with foot shrouds, framed screen with a solid lower panel and glass above, plank bench on round posts. Its plan (9 m, four rear columns, cantilever) is the game's earlier model, not a measured Chinatown shelter; the cantilever arms, their end plates, the downpipe and the poster case are assumed construction.",
+  "The photographed bench has no dividers; the hoops are kept from the game's earlier bench. Seat height (0.47 m) and plank size are the game's.",
+  "The poster case swallows the end column, as in the game's earlier layout; a real case would stand clear of it. Its poster is the game's public-service notice; no lit diffuser, cable or lamp is modelled, and the shelter has no light fitting.",
+  "The roof atlas holds one 750 mm length of roof repeated twelve times: a faint cross line shows where each repeat meets the next, which the photographed roof does not have; the real roof is also a darker, bluer grey (it is wet in the photograph).",
+  "Roof sheets, fascia lengths, columns and frame members each share one strip of the atlas, so every sheet weathers alike; large panels are at about 5 mm a texel and rely on the detail tile close up.",
+  "Glass is a plain transparent sheet: no reflection of the street, no stickers, no manifestation dots.",
+  "Not wired into the game (see docs/objects/notes/busStop.md). Not seen in the running game on a GPU."
+ ],
+ "refCrops": [
+  {
+   "file": "bus_double/bus_double_4.jpg",
+   "box": [
+    1500,
+    150,
+    1920,
+    900
+   ],
+   "credit": "SBS Transit SG6351K 974 2024-08-03 (Attribution): roof, column, bench"
+  },
+  {
+   "file": "bus_double/bus_double_5.jpg",
+   "box": [
+    1650,
+    380,
+    1920,
+    1000
+   ],
+   "credit": "SBS Transit SG6352H 23 2024-01-25, S5A-0 (Attribution): shelter end"
+  }
+ ],
+ "refBeside": [
+  "roof"
+ ]
+}

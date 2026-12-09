@@ -66,14 +66,20 @@ def main():
         return img(it.get('img', it.get('file', '?')), w)
     for r in cfg.get('sheetTop', []):
         rows.append((quote(r['label']), [(panel(it), quote(it.get('cap', ''))) for it in r['items']]))
-    if not cfg.get('noBefore'):
-        rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
-    rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
-    rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
-    extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:4]
-    if extra:
-        rows.append(('AFTER, LOD 0: details', extra))
-    rows.append(('AFTER: LOD 1 and LOD 2 at 2 m and at 5 m', [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2'), (img('after-lod1-context', small), 'LOD 1'), (img('after-lod2-context', small), 'LOD 2')]))
+    if cfg.get('sheetRows'):
+        # the object lays out its own sheet: [[label, [[capture name, caption], ...]], ...]
+        for label, shots in cfg['sheetRows']:
+            wdt = (W - pad * (len(shots) + 1)) // len(shots)
+            rows.append((label, [(img(n, wdt), c) for n, c in shots]))
+    else:
+        if not cfg.get('noBefore'):
+            rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
+        rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
+        rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
+        extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:4]
+        if extra:
+            rows.append(('AFTER, LOD 0: details', extra))
+        rows.append(('AFTER: LOD 1 and LOD 2 at 2 m and at 5 m', [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2'), (img('after-lod1-context', small), 'LOD 1'), (img('after-lod2-context', small), 'LOD 2')]))
     # Reference crops beside the render. The photographs are look-only: with ZB_REFS=<dir of the
     # refs-lookonly checkout> the crops are pasted in and the sheet goes to out/ (never commit
     # that one); without it the row lists what to look at.
