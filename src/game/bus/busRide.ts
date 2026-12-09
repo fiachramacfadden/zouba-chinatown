@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { BUS_DIMS, busPlan, floorAt, lowerFloorAt, type BusPlan, type BusSeat, type BusType } from './busSpec';
 import { busGrips, type BusDoors, type BusScreens } from './busInterior';
-import { applySeatPose, armReach, armsUp, reachFor, reachIK, seatBones } from '../vehicles/seatPose';
+import { applySeatPose, armReach, armsUp, handsOnLap, poseAtWheel, reachFor, reachIK, seatBones } from '../vehicles/seatPose';
 import { ensureStandPose, type JackedDrivers } from '../vehicles/jackedDriver';
 
 export interface RideBus {
@@ -854,7 +854,7 @@ export class BusSystem {
       if (tick) c.acc = 0;
       if (c.captain && tick) {
         c.captain.mixer.update(sdt);
-        applySeatPose(c.captain.model, q, 'bus-wheel', 1);
+        poseAtWheel(c.captain.model, c.bus.group, 1, 'bus-wheel');
       }
       for (const p of c.passengers) {
         if (p.state === 'out') continue;
@@ -862,6 +862,7 @@ export class BusSystem {
         p.h.mixer.update(p.state === 'seated' ? sdt : dt);
         if (p.state === 'seated') {
           applySeatPose(p.h.model, q, 'bench', 1);
+          handsOnLap(p.h.model, q, 1);
           if (p.scare > 0) {
             p.scare -= dt;
             armsUp(p.h.model, c.bus.group.rotation.y, now, Math.min(1, p.scare));
@@ -932,7 +933,10 @@ export class BusSystem {
     if (!r || !m) return;
     const q = r.bus.group.getWorldQuaternion(this._q);
     this.holdOn(r, m, dt);
-    if (r.state === 'seated') applySeatPose(m, q, 'bench', 1);
+    if (r.state === 'seated') {
+      applySeatPose(m, q, 'bench', 1);
+      if (!r.hold) handsOnLap(m, q, 1);
+    }
     else if (r.state === 'sitting') applySeatPose(m, q, 'bench', smooth(r.t / 0.6));
     else if (r.state === 'standing') applySeatPose(m, q, 'bench', 1 - smooth(r.t / 0.5));
     else if (r.state === 'hijack' && r.captain) {
@@ -942,7 +946,7 @@ export class BusSystem {
         reachFor(m, true, at, 1);
         reachFor(m, false, at, 1);
       }
-    } else if (r.state === 'hijack' && !r.path.length && r.pullT > 1.35) applySeatPose(m, q, 'bus-wheel', smooth((r.pullT - 1.35) / 0.7));
+    } else if (r.state === 'hijack' && !r.path.length && r.pullT > 1.35) poseAtWheel(m, r.bus.group, smooth((r.pullT - 1.35) / 0.7), 'bus-wheel');
     void now;
   }
 

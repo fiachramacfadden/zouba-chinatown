@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { addCockpit, cockpitStaticGeometry } from '../vehicles/cockpit';
+import { paletteMaterial } from '../carModels';
 import { BUS_DIMS, CAB_FLOOR, CORNER, FLOOR, LAYOUT, busPlan, domeDeform, lowerFloorAt, windowPanes, type BusType } from './busSpec';
 
 type G = THREE.BufferGeometry;
@@ -1016,11 +1018,65 @@ function cabinGeometry(type: BusType): CabinGeos {
     lin.push(rbox(W - 0.24, dashTop - f, 0.46, 0.05, 0, (dashTop + f) / 2, zf - 0.28, DASH));
     lin.push(rbox(0.74, 0.18, 0.4, 0.05, -0.55, dashTop + 0.04, zf - 0.46, '#24282c'));
     glo.push(box(0.42, 0.11, 0.01, -0.55, dashTop + 0.1, zf - 0.666, '#123247'));
-    lin.push(prep(new THREE.TorusGeometry(0.25, 0.02, 10, 32).rotateX(-1.05).translate(-0.5, CAB_FLOOR + 0.92, zf - 0.74), '#121315'));
-    lin.push(prep(new THREE.CylinderGeometry(0.035, 0.05, 0.52, 10).rotateX(-1.05 + Math.PI / 2).translate(-0.5, CAB_FLOOR + 0.78, zf - 0.57), '#121315'));
-    lin.push(rbox(0.5, 0.12, 0.5, 0.04, -0.5, CAB_FLOOR + 0.48, zf - 1.3, '#25292e', 3));
-    lin.push(prep(new RoundedBoxGeometry(0.48, 0.8, 0.12, 3, 0.05).rotateX(-0.15).translate(-0.5, CAB_FLOOR + 0.94, zf - 1.57), '#25292e'));
-    lin.push(box(0.16, 0.4, 0.16, -0.5, CAB_FLOOR + 0.22, zf - 1.3, '#3a3d40'));
+    // The wheel, column, stalks and pedals are the shared cockpit (vehicles/cockpit.ts, added in addBusInterior):
+    // a bus wheel sits low and nearly flat over the captain's lap, on a column raked back from the floor.
+    {
+      // the captain's air-suspension seat: pedestal with a rubber gaiter, cushion with raised bolsters, a tall
+      // back with side wings and a headrest, the fold-up armrest on the gangway side
+      const sx = plan.driverSeat.x, sy = plan.driverSeat.y, sz = plan.driverSeat.z;
+      const cloth = '#23272c', frame = '#15171a';
+      lin.push(box(0.34, 0.06, 0.4, sx, CAB_FLOOR + 0.03, sz - 0.02, frame));
+      for (let k = 0; k < 4; k++) lin.push(rbox(0.3 - (k % 2) * 0.03, 0.055, 0.36 - (k % 2) * 0.03, 0.02, sx, CAB_FLOOR + 0.09 + k * 0.055, sz - 0.02, '#0e0f10'));
+      lin.push(rbox(0.46, 0.05, 0.46, 0.02, sx, sy - 0.1, sz - 0.01, frame));
+      lin.push(rbox(0.47, 0.1, 0.47, 0.045, sx, sy - 0.03, sz, cloth, 3));
+      for (const k of [-1, 1]) lin.push(rbox(0.07, 0.07, 0.4, 0.03, sx + k * 0.215, sy + 0.01, sz + 0.01, cloth, 2));
+      lin.push(prep(new RoundedBoxGeometry(0.46, 0.62, 0.1, 3, 0.045).rotateX(-0.12).translate(sx, sy + 0.36, sz - 0.275), cloth));
+      for (const k of [-1, 1]) lin.push(prep(new RoundedBoxGeometry(0.07, 0.5, 0.12, 2, 0.03).rotateX(-0.12).translate(sx + k * 0.215, sy + 0.34, sz - 0.25), cloth));
+      lin.push(prep(new RoundedBoxGeometry(0.26, 0.2, 0.09, 3, 0.04).rotateX(-0.08).translate(sx, sy + 0.79, sz - 0.335), cloth));
+      for (const k of [-1, 1]) lin.push(cyl(0.008, 0.1, sx + k * 0.07, sy + 0.68, sz - 0.325, '#9aa0a6', 6));
+      lin.push(rbox(0.055, 0.045, 0.3, 0.02, sx + 0.27, sy + 0.2, sz - 0.08, frame, 2));
+      lin.push(box(0.46, 0.03, 0.03, sx, sy - 0.11, sz + 0.23, '#2f3338'));
+      // seat-belt reel on the offside pillar and the buckle stalk
+      lin.push(box(0.05, 0.09, 0.07, sx - 0.3, sy + 0.02, sz - 0.2, '#101112'));
+      lin.push(box(0.03, 0.12, 0.02, sx + 0.25, sy + 0.0, sz - 0.14, '#b0201f'));
+    }
+    {
+      // instrument binnacle behind the wheel: hooded cluster with two round dials and a centre display, switch
+      // banks either side angled at the captain, the ticket machine / driver's display unit on an arm, a
+      // handbrake valve and door buttons on the offside console
+      const bx = plan.driverSeat.x, by = dashTop + 0.02, bz = zf - 0.62;
+      lin.push(prep(new RoundedBoxGeometry(0.56, 0.2, 0.24, 2, 0.04).rotateX(0.5).translate(bx, by + 0.1, bz), '#191b1e'));
+      lin.push(prep(new RoundedBoxGeometry(0.6, 0.03, 0.2, 2, 0.012).rotateX(0.12).translate(bx, by + 0.215, bz - 0.03), '#101113'));
+      for (const k of [-1, 1]) {
+        lin.push(prep(new THREE.CylinderGeometry(0.062, 0.062, 0.012, 24).rotateX(Math.PI / 2 + 0.5).translate(bx + k * 0.15, by + 0.115, bz - 0.125), '#07080a'));
+        lin.push(prep(new THREE.TorusGeometry(0.063, 0.005, 6, 24).rotateX(0.5).translate(bx + k * 0.15, by + 0.118, bz - 0.131), '#8b9198'));
+        glo.push(prep(new THREE.BoxGeometry(0.004, 0.05, 0.002).translate(0, 0.02, 0).rotateZ(k * 0.9).rotateX(0.5).translate(bx + k * 0.15, by + 0.118, bz - 0.134), '#ff5a2a'));
+        lin.push(prep(new RoundedBoxGeometry(0.2, 0.16, 0.2, 2, 0.03).rotateX(0.45).rotateY(-k * 0.5).translate(bx + k * 0.4, by + 0.07, bz + 0.02), '#1d2023'));
+        for (let r = 0; r < 2; r++) for (let q = 0; q < 4; q++) {
+          const sw = prep(new THREE.BoxGeometry(0.03, 0.022, 0.012).translate(-0.06 + q * 0.04, 0.03 - r * 0.045, -0.106).rotateX(0.45).rotateY(-k * 0.5).translate(bx + k * 0.4, by + 0.07, bz + 0.02), (r + q + (k > 0 ? 1 : 0)) % 5 === 0 ? '#c9302c' : (r + q) % 3 === 0 ? '#d9a521' : '#3b4046');
+          lin.push(sw);
+        }
+      }
+      glo.push(prep(new THREE.PlaneGeometry(0.1, 0.07).rotateY(Math.PI).rotateX(0.5).translate(bx, by + 0.118, bz - 0.133), '#16425c'));
+      // driver's display unit (ticketing): screen on a stalk to the left of the binnacle, facing the captain
+      const tx = bx + 0.47, ty = by + 0.3, tz = zf - 0.5;
+      pol.push(cyl(0.014, 0.26, tx, by + 0.15, tz + 0.03, POLE_FOOT, 8));
+      lin.push(prep(new RoundedBoxGeometry(0.24, 0.17, 0.045, 2, 0.015).rotateX(0.2).rotateY(-0.45).translate(tx, ty, tz), '#16181b'));
+      glo.push(prep(new THREE.PlaneGeometry(0.2, 0.13).rotateY(Math.PI).translate(0, 0, -0.024).rotateX(0.2).rotateY(-0.45).translate(tx, ty, tz), '#1d5f86'));
+      // offside console under the driver's window: park-brake valve, door buttons, the microphone
+      const ox = -W / 2 + 0.2;
+      lin.push(rbox(0.22, 0.5, 0.95, 0.03, ox, CAB_FLOOR + 0.25, zf - 1.15, '#2a2d31', 2));
+      lin.push(rbox(0.2, 0.03, 0.9, 0.012, ox, CAB_FLOOR + 0.51, zf - 1.15, '#17191b', 2));
+      lin.push(cyl(0.012, 0.09, ox, CAB_FLOOR + 0.57, zf - 0.95, '#1a1a1a', 8));
+      lin.push(prep(new THREE.SphereGeometry(0.026, 12, 8).translate(ox, CAB_FLOOR + 0.63, zf - 0.95), '#d2a41c'));
+      for (let q = 0; q < 3; q++) {
+        lin.push(cyl(0.019, 0.02, ox, CAB_FLOOR + 0.535, zf - 1.12 - q * 0.07, '#111213', 12));
+        glo.push(prep(new THREE.CylinderGeometry(0.014, 0.014, 0.008, 12).translate(ox, CAB_FLOOR + 0.548, zf - 1.12 - q * 0.07), q === 2 ? '#d63a2f' : '#33b35a'));
+      }
+      // sun visor blind rolled at the head of the screen, and the interior mirror for the saloon
+      lin.push(railX(0.03, 1.0, bx + 0.05, lay.screens[0][1] - 0.06, zf - 0.2, '#1a1b1d'));
+      lin.push(prep(new RoundedBoxGeometry(0.34, 0.14, 0.025, 2, 0.01).rotateX(-0.25).translate(bx + 0.42, lay.screens[0][1] - 0.2, zf - 0.34), '#111214'));
+    }
     // partition along the gangway: solid lower panel, clear screen above, framed in tube to the ceiling
     const px = c.x1 - 0.02, pz0 = c.z0 + 0.04, pz1 = zf - 0.55;
     const yGlass = f + 0.95, yTop = lay.decks[0].ceil - 0.03;
@@ -1245,6 +1301,13 @@ export function addBusInterior(group: THREE.Group, type: BusType, route: { no: s
   add(geo.decals, m.decals, 'busSigns');
   add(geo.glow, m.glow, 'busLights');
   add(geo.glass, m.glass, 'busCabGlass').renderOrder = 1;
+  // the driving position: static column, stalks and pedals; the wheel is its own node and turns
+  {
+    const plan = busPlan(type);
+    const spec = { kind: 'bus' as const, hip: new THREE.Vector3(plan.driverSeat.x, plan.driverSeat.y + 0.06, plan.driverSeat.z), floorY: CAB_FLOOR };
+    add(cockpitStaticGeometry(spec, 'bus-' + type), paletteMaterial(), 'busCockpit');
+    addCockpit(group, spec, inner);
+  }
   // the destination box's back carries a small amber repeater of the route, facing the passengers
   const lay = LAYOUT[type];
   const { L } = BUS_DIMS[type];
