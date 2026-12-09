@@ -2,10 +2,11 @@
 
 *A satirical spy storyline for ZǒuBa 走吧. Playable since v0.4: see §10 for what was built and what moved.*
 
-Status: v0.4 · playable · Owner: story · Branch: `am-hongle` (design from `am-story`)
+Status: v0.5 · playable · Owner: story · Branch: `am-hongle` (design from `am-story`)
 Depends on: `src/missions/*` (mission card format), `src/learn/gate.ts` (teach-first gate), `src/lessons/*` on `am-lessons` (units U0–U9, listening, review).
 
 **Changelog**
+- v0.5.1 · 红乐 is also Alice Hong: her English name is on the back of her 名片, her phone contact and the office plaque; chapter 1 teaches both names (§1, §10).
 - v0.4 · Built and playable end to end (`src/story`). Beats moved where the world stops short of Lau Pa Sat and Robinson Road (§10). The chicken-rice auntie in the finale is a generic 鸡饭阿姨 at Maxwell and the screen reads 鸡饭辣椒酱配方, so no real stall is named in the joke. M5 starts the van outside Swee Tower on Cecil St.
 - v0.3 · Simpler cast: 红乐 now founds and runs Megaswee; the cast is just 红乐 and 小走 (Boss Ong, Chet / LumenCore and Agent Barb are cut); 8 missions became 6, all driven by 红乐's requests; the CBD build list is trimmed; the doc is shortened.
 
@@ -16,7 +17,7 @@ Depends on: `src/missions/*` (mission card format), `src/learn/gate.ts` (teach-f
 Shown full-screen and read aloud. The player must press a key to continue. It cannot be skipped the first time.
 
 > **This is a work of fiction and parody.**
-> 红乐, Megaswee Pte Ltd, and every person, company, deal, crate and air fryer in this story are invented. The story does not depict real events, real companies or real people, and it makes no claim about anyone's conduct. Any resemblance to real persons or businesses is coincidental, and any resemblance to the news is satire.
+> 红乐 (Alice Hong), Megaswee Pte Ltd, and every person, company, deal, crate and air fryer in this story are invented. The story does not depict real events, real companies or real people, and it makes no claim about anyone's conduct. Any resemblance to real persons or businesses is coincidental, and any resemblance to the news is satire.
 > The streets are real; the spies are not. Please do not try to buy ten thousand air fryers.
 >
 > **本故事纯属虚构，是一部讽刺喜剧。** 人物、公司和事件都是编的。
@@ -32,7 +33,8 @@ Shown full-screen and read aloud. The player must press a key to continue. It ca
 
 The story has two characters. Both are original; no names, faces, outfits or catchphrases are taken from real people.
 
-### 红乐 Hóng Lè: "Sister Hong" (红姐 Hóng jiě), founder and CEO of Megaswee Pte Ltd
+### 红乐 Hóng Lè · Alice Hong: "Sister Hong" (红姐 Hóng jiě), founder and CEO of Megaswee Pte Ltd
+- **Two names, one person:** 红乐 is her Chinese name (surname first: 红 Hóng, 乐 Lè); Alice Hong is her English name (given name first), the way many Singaporeans carry an English given name with their Chinese surname. Speaker labels stay 红乐. Anything written in English uses Alice Hong: the back of her 名片, her phone contact (`红乐 · Alice Hong (phone)`), the plaque in the Megaswee office, the map label. Other people call her either ("Ms Hong", "Alice"). The surname stays 红 everywhere (owner's decision; no 洪 variant).
 - **Role:** the player's client and handler. She founded Megaswee, a ten-person "cloud" company in one office unit on Cecil Street that has somehow ordered billions in GPUs, which she lists as 空气炸锅 (air fryers) on every form "for privacy". Every mission is one of her requests.
 - **Look:** early thirties, fair-skinned, with long straight black hair and a side part, in a simple sleeveless knee-length red dress and black flats, and a thermos of 菊花茶 chrysanthemum tea she never puts down. Plain and modern: no qipao, no glasses, no fan, no dragon motifs, no slinky silhouette. She is glamorous the way a very good lawyer is. An original design, modelled on no real person or photo.
 - **Voice:** low, unhurried, crisp standard Mandarin; formal 您 with strangers, playful Singlish when teasing ("Wah, you very swee leh"). One beat of silence before every punchline.
@@ -338,7 +340,7 @@ Photo mode burns in bilingual subtitles (汉字 + pinyin + English), so shared c
 
 ### Safeguards checklist (sign-off before production)
 - [ ] The opening notice shows before M1 (it cannot be skipped the first time) and appears in Credits.
-- [ ] No real person's name, likeness or voice. No real tech CEO by name, look or catchphrase; 红乐's design as Megaswee's CEO is checked against well-known executives.
+- [ ] No real person's name, likeness or voice. Her English name "Alice Hong" is invented: check it against real executives in the news before release, as with Megaswee. No real tech CEO by name, look or catchphrase; 红乐's design as Megaswee's CEO is checked against well-known executives.
 - [ ] 红乐's look and voice are original and approved by the design lead; nothing is sexualised and nothing is coded as an "exotic Asian spy".
 - [ ] The humour targets absurdity (company size vs order size, air-fryer labels, chilli "state secrets"), with no factual claims about real people or companies.
 - [ ] No ethnic jokes. China, Singapore and the US are each treated good-naturedly. Singlish is presented with pride and origin notes, never as a punchline about the speaker.
@@ -357,7 +359,7 @@ The v0.4 chapters (below, kept for the record) taught 131 items on intro cards a
 
 | Ch | What you do | New items | The one choice |
 |---|---|---|---|
-| 1 幸会 | take her card with both hands, get a car, pick 红乐 up, drive to Swee Tower; at the barrier show the right card; say 您好 to the guard (T) | 您好 名片 | 名片 or the kopi receipt |
+| 1 幸会 | take her card with both hands (红乐 on the front; it turns over to Alice Hong, Founder & CEO), get a car, pick her up, drive to Swee Tower; at the barrier show the right card; say 您好 to the guard (T) | 您好 名片 红乐 (her two names; hold Q for why) | 名片 or the kopi receipt |
 | 2 暗号 | read the satay uncle's note, walk to Amoy St, stand under the second lantern on the left, then drive to Ann Siang Hill as she calls left and right on the phone | 左边 灯笼 右边 | none |
 | 3 不方便 | carry a box from the van into Swee Tower, press the lift button for 八楼, refuse the receptionist (T 这个不能说), ride back down | 八 楼 这个不能说 | the lift button |
 | 4 成交 | drive her to the kopi stall (ask 多少钱), knock the bak kwa price down (T 太贵了), refuse a nosy question, close the deal | 太贵了 成交 | 成交 or 太贵了 again |

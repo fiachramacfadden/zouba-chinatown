@@ -371,7 +371,9 @@ export class MissionRunner {
         this.hud = { ...this.hud, card: { e, at: at ?? null, key } };
         this.changed();
         const anchor = this.uiAnchor(at ?? null) ?? { get: () => { const t = host.tel(); return { x: t.x, y: host.groundY(t.x, t.z) + 2.3, z: t.z }; } };
-        const cid = wordCard.show(anchor, { hz: e.hz, py: e.py, en: e.en, ids: [id] }, {
+        // hold Q for more (opt-in): how it works and the Singapore note, when the lexicon has them
+        const note = [e.how, e.sg].filter(Boolean).join('\n');
+        const cid = wordCard.show(anchor, { hz: e.hz, py: e.py, en: e.en, ids: [id], ...(note ? { more: { note } } : {}) }, {
           maxDist: 40,
           onClose: () => {
             if (this.hud.card?.key === key) {
