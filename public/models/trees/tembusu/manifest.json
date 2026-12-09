@@ -1,0 +1,83 @@
+{
+ "id": "tembusu",
+ "name": "Tembusu",
+ "sci": "Cyrtophyllum fragrans",
+ "genera": [
+  "Cyrtophyllum",
+  "Fagraea",
+  "Dyera",
+  "Alstonia"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "simple",
+  "lower": [
+   112,
+   132,
+   86
+  ],
+  "gloss": 0.55
+ },
+ "litter": {
+  "leaf": [
+   140,
+   110,
+   60
+  ],
+  "pod": [
+   190,
+   70,
+   40
+  ],
+  "podSize": 0.012,
+  "podShape": "berry",
+  "flower": [
+   240,
+   236,
+   210
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 15.17,
+   "crownR": 4.79,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 53906,
+    "mid": 16608,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 7.82794223818928,
+    "centerY": 7.648178661242127,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 13.96,
+   "crownR": 4.96,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 70416,
+    "mid": 17804,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 7.223969008605927,
+    "centerY": 7.062861959449947,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "banyan",
+ "name": "Malayan Banyan",
+ "sci": "Ficus microcarpa",
+ "genera": [
+  "Ficus",
+  "Artocarpus"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "simple",
+  "lower": [
+   112,
+   134,
+   86
+  ],
+  "gloss": 0.65
+ },
+ "litter": {
+  "leaf": [
+   150,
+   120,
+   62
+  ],
+  "pod": [
+   120,
+   60,
+   80
+  ],
+  "podSize": 0.01,
+  "podShape": "berry",
+  "flower": [
+   0,
+   0,
+   0
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 15.16,
+   "crownR": 11.02,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 267154,
+    "mid": 61056,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 11.70009889365192,
+    "centerY": 7.516613302053884,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 14.32,
+   "crownR": 10.64,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 256570,
+    "mid": 60574,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 11.154205060275444,
+    "centerY": 7.095365995075554,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

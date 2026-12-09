@@ -1,0 +1,105 @@
+{
+ "id": "trumpet",
+ "name": "Trumpet Tree",
+ "sci": "Tabebuia rosea",
+ "genera": [
+  "Tabebuia",
+  "Handroanthus",
+  "Tecoma",
+  "Spathodea",
+  "Lagerstroemia",
+  "Cratoxylum"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "palmate",
+  "lower": [
+   120,
+   136,
+   86
+  ],
+  "gloss": 0.4
+ },
+ "litter": {
+  "leaf": [
+   146,
+   122,
+   60
+  ],
+  "pod": [
+   80,
+   64,
+   44
+  ],
+  "podSize": 0.25,
+  "podShape": "rod",
+  "flower": [
+   236,
+   160,
+   196
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 14.5,
+   "crownR": 6.16,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 87040,
+    "mid": 17834,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 7.339047694578767,
+    "centerY": 7.179880950599909,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 13.72,
+   "crownR": 6.37,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 85420,
+    "mid": 18076,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 7.167127437364379,
+    "centerY": 6.929095197934657,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 175,
+   "height": 14.48,
+   "crownR": 6.34,
+   "hero": "v2_hero.glb",
+   "mid": "v2_mid.glb",
+   "tris": {
+    "hero": 80266,
+    "mid": 17266,
+    "far": 2
+   },
+   "imp": {
+    "a": "v2_imp_a.ktx2",
+    "n": "v2_imp_n.ktx2",
+    "radius": 7.395070519465953,
+    "centerY": 7.229597573168576,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

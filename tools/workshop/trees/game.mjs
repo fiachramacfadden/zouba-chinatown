@@ -44,6 +44,7 @@ console.log(`ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`, JSON.strin
 for (const v of views) {
   await setView(v);
   if (v.night != null) await page.evaluate((n) => { const z = window.__zb; if (n && z.setTimeOfDay) z.setTimeOfDay(n); }, v.night);
+  if (!PROC && !OFF) await page.evaluate((lv) => { window.__bakedTrees.forceLevel = lv; }, v.level ?? -1);
   await page.waitForTimeout(v.wait ?? 8000);
   if (v.heroWait && !OFF) await page.waitForFunction(PROC ? '[...window.__heroTrees.group.children].some((g) => g.name === "heroTree:hero")' : 'window.__bakedTrees.stats.heroes > 0', undefined, { polling: 2000, timeout: 900000 }).catch(() => console.log('  no hero tree built'));
   await page.waitForTimeout(3000);
@@ -68,6 +69,11 @@ for (const v of views) {
   info.heroTreesMB = mem;
   await page.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
   await page.screenshot({ path: `${prefix}_${v.n}.png` });
+  // pair: a second frame a moment later, for the wind sheet (difference of the two)
+  if (v.pair) {
+    await page.waitForTimeout(v.pair);
+    await page.screenshot({ path: `${prefix}_${v.n}_b.png` });
+  }
   await page.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);
   console.log(v.n, JSON.stringify(info), JSON.stringify(await hstats()));
 }
