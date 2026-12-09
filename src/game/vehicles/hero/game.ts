@@ -74,7 +74,7 @@ const canvasTex = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
   return t;
 };
 /** The car's own registration on the hero plate (trim.ts lays the plate out the same way, at twice the size). */
-function plateMaterial(base: THREE.Material, text: string) {
+export function plateMaterial(base: THREE.Material, text: string) {
   let m = plateMats.get(text);
   if (m) return m;
   const W = 520, H = 110;

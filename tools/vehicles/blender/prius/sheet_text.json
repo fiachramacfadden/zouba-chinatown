@@ -1,0 +1,80 @@
+{
+ "herocar_photo_pairs": {
+  "title": "Hero taxi, built in Blender - beside the dated photographs",
+  "sub": "Left: photograph. Right: Cycles render through that photograph's solved camera, composited on the same photograph (shadow catcher; the photograph projected from its camera onto its street for reflections; Poly Haven HDRI behind the camera).",
+  "numbers": [
+   "SCORE 3.5 / 10 - gap to 10: 6.5",
+   "High-poly model: 3.53 M triangles in 84 objects (skin 1.57 M faces with 1.2 mm panel thickness). Cage 65 x 23 per half, least-squares fit to the measured skin: 3.8 mm rms, 23.7 mm worst.",
+   "Shut lines: 1.0 mm between panels with sheet thickness behind; glass in a 2.8 mm channel; lenses 1.6 mm.",
+   "Cameras: front f = 3,027 px at 1440 high, 9.6 m; rear f = 5,100 px at 1080 high, 10.6 m (panning shot). Renders 96 samples, AgX off (Standard view) so the render sits in the photograph's tone.",
+   "Game levels (public/models/hero, meshopt + KTX2): lod0 135,509 triangles, 38 draw calls, 10.3 MB file, 16.6 MB GPU textures; lod1 35,264 / 38 / 4.9 MB / 6.9 MB; lod2 10,001 / 38 / 1.6 MB / 2.0 MB."
+  ],
+  "differs": [
+   "Lamps are wrong in character. The headlamp reads as a dark smoked band; the real one is a clear lens over chrome with a visible projector and a sharp lower blade. The fog pod 'fang' is a black triangle; the real one is clear over chrome. The tail lamp is a dark red slab with a visible inner box; the real one is a bright red light-guide boomerang.",
+   "Rough panel borders where three outlines meet: the bonnet's front edge, the headlamp's junction with the wing and bumper, and round the tail lamp show small crumples and steps (the border snapping fights the sharp creases there). Shut lines elsewhere (doors, tailgate, fuel flap) are clean.",
+   "The bonnet's two V creases and the strong side-crease highlights of the photograph are not there: the fitted cage is smooth where the measured network has its creases only partly marked, so the bonnet and nose are softer and rounder than the pressing.",
+   "Glass reads grey: it mostly reflects the overcast HDRI (512 px, not a Singapore street). The photograph's windscreen shows the dash and wipers through it and sharp reflections of the street. No wipers, no cowl panel, no scuttle detail.",
+   "Paint has no sharp reflections of the surroundings beyond what the camera saw; behind the camera the HDRI is flat and blurred, so the bonnet and roof look matte-blue rather than lacquered.",
+   "Front: the lower intake is too tall and the plate sits on it; the real plate sits on the bumper above a narrower grille with a chrome lip. The roof sign is too big and its LED face too bright; the real fleet sign is a low blue pod.",
+   "Rear pair: the livery wordmark and tile are in roughly the right places but the letterforms are a stand-in font; no hybrid badge, no rear wiper, no licence disc or fare stickers; the lower valance is plain black.",
+   "Wheels: the five-double-spoke face is close, but the tyre sidewall has no lettering and the rim is a little too bright; the ride height looks right on both cameras."
+  ]
+ },
+ "herocar_studio": {
+  "title": "Hero taxi, built in Blender - six angles in a street HDRI",
+  "sub": "Cycles, CPU, 64 samples, Poly Haven Potsdamer Platz (CC0, 512 px mirror: not Singapore).",
+  "numbers": [
+   "SCORE 4 / 10 - gap to 10: 6",
+   "Same high-poly model as the photo pairs; HDRI rotation 0; sun 5 W/m2 from azimuth 60, elevation 55."
+  ],
+  "differs": [
+   "From the front and rear the lamps give it away (see the photo-pair sheet).",
+   "Paint reflections are soft everywhere because the HDRI is 512 px wide: no crisp horizon line along the shoulder crease as a real car shows.",
+   "The ground is a plain grey plane, not a road; no contact dirt or puddles.",
+   "The cabin seen through the side glass is a few dark blocks (seats, dash): enough at this range, wrong close up."
+  ]
+ },
+ "herocar_closeups": {
+  "title": "Hero taxi, built in Blender - close-ups",
+  "sub": "Cycles, 64 samples.",
+  "numbers": [
+   "SCORE 3 / 10 - gap to 10: 7",
+   "Door shut lines: 1.0 mm gap, 1.2 mm sheet; mirror on a black arm from the door's sail; 195/65R15 tyre with four grooves; 15-inch five-double-spoke face with real windows."
+  ],
+  "differs": [
+   "Headlamp and tail lamp junctions are crumpled (border snapping against creases) and their insides are boxes, not reflectors, light guides and LEDs.",
+   "The door's front shut line wanders by a millimetre or two near the belt.",
+   "Mirror housing is a smooth pod; the real one has a parting line, a repeater and a moulded foot.",
+   "Grille slats are a corrugation of the intake surface with a seam on the centreline; the real grille is a separate moulding with a chrome upper lip.",
+   "No sidewall lettering, no valve, no wheel weights; no brake dust on the wheel face."
+  ]
+ },
+ "herocar_reference": {
+  "title": "Hero taxi, built in Blender - Cycles reference (the ceiling of this model)",
+  "sub": "1800 x 1012, 256 samples, denoised, Poly Haven Potsdamer Platz (512 px mirror) plus a sun. What the game can at best approach with these assets.",
+  "spp": "256",
+  "numbers": [
+   "SCORE 4 / 10 - gap to 10: 6",
+   "3.53 M triangles, Cycles CPU, 4 threads."
+  ],
+  "differs": [
+   "The ceiling itself is not photographic yet: lamps, crease sharpness and environment as listed on the photo-pair sheet.",
+   "A sharper, Singapore HDRI (not reachable from the build machine) would lift every glossy surface."
+  ]
+ },
+ "herocar_game": {
+  "title": "Hero taxi, built in Blender - in the game street (?heroTaxi=1)",
+  "sub": "The parked blue taxi in the running game (?heroTaxi=1), WebGL with software rendering (SwiftShader) on the build machine: no GPU, so this is a functional view, not the look.",
+  "numbers": [
+   "SCORE 2.5 / 10 - gap to 10: 7.5",
+   "In the game (window.__heroTaxi.stats()): lod0 135,509 triangles / 38 draw calls / 2.98 MB geometry / 20.5 MB textures; lod1 35,264 / 38 / 0.84 / 7.8; lod2 10,001 / 38 / 0.25 / 2.0. The parked taxi showed level 0 at all three standpoints; loaded 208 s after the page under software rendering."
+  ],
+  "differs": [
+   "The paint is mottled all over (a frosty, marbled pattern) in the game, unlike the Cycles renders. Ruled out: the orange-peel map (now off in the game) and the base coat metal (lowered); the remaining suspects are the baked normal map on the chart UVs (it has a few stray long triangles) and the game sky map at software-rendering resolution. Not fixed in this run.",
+   "The front plate reads mirrored on the hero car (the game draws its own plate texture onto the glTF plate face with the other UV convention).",
+   "The doors are part of the one body mesh: the entry sequence still runs, but no door opens on screen; the steering wheel does not turn (it is part of the body mesh).",
+   "Every level draws 38 primitives; the far level should be merged to a handful.",
+   "Everything on the photo-pair sheet applies (lamps, crumpled borders round the lamps, soft bonnet creases)."
+  ]
+ }
+}

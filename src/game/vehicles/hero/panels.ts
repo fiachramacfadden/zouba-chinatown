@@ -23,14 +23,14 @@ type Proj = (p: V3, u: number, v: number) => P2;
 const SIDE: Proj = (p) => [p[2], p[1]];
 type Pt = P2 | [number, number, number];
 /** Open line in a projection: negative on the side of `ref`. */
-function line(proj: Proj, pts: Pt[], ref: P2, smooth = true): Field {
+export function line(proj: Proj, pts: Pt[], ref: P2, smooth = true): Field {
   const poly = smooth ? outline(pts, false, 0.003) : (pts.map((q) => [q[0], q[1]]) as P2[]);
   const sd = fastSD(poly, false, 0.08);
   const s = sd(ref[0], ref[1]) < 0 ? 1 : -1;
   return (p, u, v) => { const q = proj(p, u, v); return s * sd(q[0], q[1]); };
 }
 /** Closed outline in a projection: negative inside. */
-function loop(proj: Proj, pts: Pt[], smooth = true): Field {
+export function loop(proj: Proj, pts: Pt[], smooth = true): Field {
   const poly = smooth ? outline(pts, true, 0.003) : (pts.map((q) => [q[0], q[1]]) as P2[]);
   const sd = fastSD(poly, true, 0.08);
   return (p, u, v) => { const q = proj(p, u, v); return sd(q[0], q[1]); };
@@ -38,7 +38,7 @@ function loop(proj: Proj, pts: Pt[], smooth = true): Field {
 
 /** Outlines on the skin's chart. The sign comes from the chart (inside the outline, or the side of `ref`);
  *  the magnitude is the true distance in metres to the outline as it lies on the skin, so gaps are metric. */
-function chartField(pts: Pt[], closed: boolean, ref?: P2, smooth = true): Field {
+export function chartField(pts: Pt[], closed: boolean, ref?: P2, smooth = true): Field {
   const net = priusSkin();
   const poly = smooth ? outline(pts, closed, 0.012) : (pts.map((q) => [q[0], q[1]]) as P2[]);
   const sd = polySD(poly, closed);

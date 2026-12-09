@@ -184,15 +184,22 @@ export function plateTexture(text: string, style: 'black' | 'wy') {
 let heroSedan: ((o: { plate: string; sign?: TaxiSign }) => SedanParts) | null = null;
 let heroPending: Promise<void> | null = null;
 export function heroTaxiReady(): Promise<void> {
-  if (typeof location === 'undefined' || !/[?&]heroTaxi=1\b/.test(location.search)) return Promise.resolve();
-  return (heroPending ??= import('./vehicles/hero/game')
+  if (typeof location === 'undefined' || !/[?&]heroTaxi=(1|ts)\b/.test(location.search)) return Promise.resolve();
+  // heroTaxi=1: the car built in Blender (glTF, vehicles/hero/gltfTaxi.ts); heroTaxi=ts: the earlier code-built car
+  const mod = /[?&]heroTaxi=ts\b/.test(location.search) ? import('./vehicles/hero/game') : import('./vehicles/hero/gltfTaxi');
+  return (heroPending ??= mod
     .then((m) => m.prepareHeroTaxi())
     .then((build) => { heroSedan = build; })
     .catch((err) => console.warn('hero taxi unavailable, keeping the standard taxi', err)));
 }
 
 export function buildSedan(opts: SedanOptions): SedanParts {
-  if (heroSedan && opts.style === 'prius' && opts.livery === 'cdg') return heroSedan({ plate: opts.plate, sign: opts.sign });
+  if (heroSedan && opts.style === 'prius' && opts.livery === 'cdg') {
+    try { return heroSedan({ plate: opts.plate, sign: opts.sign }); } catch (err) {
+      console.warn('hero taxi failed, keeping the standard taxi', err);
+      heroSedan = null;
+    }
+  }
   if (opts.style === 'lorry') {
     const l = buildLorry({ color: opts.color, body: opts.lorryBody, cargo: opts.cargo, plate: opts.plate });
     l.group.userData.vehicleKind = 'lorry';

@@ -146,7 +146,7 @@ export const ROW = Object.fromEntries(ROWS.map((r, i) => [r.name.split(' ')[0], 
 
 const ramp = (x: number, a: number, b: number) => clamp((x - a) / (b - a));
 /** Sharpness of the crease along feature column J at key row I. */
-function colSharp(J: number, I: number): number {
+export function colSharp(J: number, I: number): number {
   const r = ROW;
   if (J === COL.CE) return 1; // arch lips and the sill edge
   if (J === COL.CS) return Math.min(ramp(I, r.FK, r.M0), 1 - ramp(I, r.R3, r.R4)); // shoulder crease: front door to the tail lamp's tip
@@ -157,7 +157,7 @@ function colSharp(J: number, I: number): number {
   return 0;
 }
 /** Sharpness of the crease along key row I at (fractional) feature column J. */
-function rowSharp(I: number, J: number): number {
+export function rowSharp(I: number, J: number): number {
   const r = ROW;
   if (I === r.F1 || I === r.R12) return 1; // lower edges of the bumpers
   if (I === r.F5) return 0.85 * Math.min(0.4 + ramp(J, COL.C0, COL.CC), 1 - ramp(J, COL.CB, COL.CS)); // foot of the shelf under the headlamps

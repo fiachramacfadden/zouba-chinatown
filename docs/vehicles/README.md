@@ -257,6 +257,10 @@ Not merged with the driving branch in this pass: it was read for the hooks above
 
 ## Hero taxi (opt-in)
 
+**2026-12-09: `?heroTaxi=1` now loads the car built in Blender** (`docs/pipeline/BLENDER_VEHICLES.md`,
+`src/game/vehicles/hero/gltfTaxi.ts`, three GLB levels in `public/models/hero/`, sheets in
+`docs/playbook/shots/herocar/`). The code-built car described below stays available as `?heroTaxi=ts`.
+
 The code-built Prius of `src/game/vehicles/hero/` (see `HERO_METHOD.md`) can stand in for the game's blue
 taxi. It is **off by default**. Sheet: `shots/hero/hero_lods.jpg`.
 

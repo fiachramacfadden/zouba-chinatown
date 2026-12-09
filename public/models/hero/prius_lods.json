@@ -1,0 +1,44 @@
+{
+ "prius_lod0": {
+  "triangles": 135509,
+  "drawCalls": 38,
+  "fileKB": 10595,
+  "textureMB_gpu": 16.6,
+  "textures": [
+   "paint_peel_n 512x512",
+   "prius_lod0_normal 3072x3072",
+   "prius_lod0_ao 2048x2048",
+   "plate 1040x220",
+   "sign 1024x192",
+   "livery 2048x1024"
+  ]
+ },
+ "prius_lod1": {
+  "triangles": 35264,
+  "drawCalls": 38,
+  "fileKB": 5018,
+  "textureMB_gpu": 6.93,
+  "textures": [
+   "paint_peel_n 512x512",
+   "prius_lod1_normal 2048x2048",
+   "prius_lod0_ao 1024x1024",
+   "plate 1024x216",
+   "sign 1024x192",
+   "livery 1024x512"
+  ]
+ },
+ "prius_lod2": {
+  "triangles": 10001,
+  "drawCalls": 38,
+  "fileKB": 1674,
+  "textureMB_gpu": 1.98,
+  "textures": [
+   "paint_peel_n 512x512",
+   "prius_lod2_normal 1024x1024",
+   "prius_lod0_ao 512x512",
+   "plate 512x108",
+   "sign 512x96",
+   "livery 512x256"
+  ]
+ }
+}
