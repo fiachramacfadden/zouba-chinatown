@@ -34,7 +34,7 @@ if (ENGINE === 'webkit') {
   p.on('console', (m) => { if (m.type() === 'error' || /\[mem\]/.test(m.text())) console.log('CONSOLE', m.type(), m.text().slice(0, 300)); });
 } else {
   const puppeteer = (await import('puppeteer-core')).default;
-  b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 280000, args: ['--mute-audio', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800', '--enable-precise-memory-info'] });
+  b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: Number(process.env.ZB_PROTOCOL_TIMEOUT || 280000), args: ['--mute-audio', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800', '--enable-precise-memory-info'] });
   p = await b.newPage();
   await p.setViewport({ width: VW, height: VH, deviceScaleFactor: Number(process.env.DSF || 1) });
   if (THROTTLE > 1) cdp = await p.createCDPSession();
