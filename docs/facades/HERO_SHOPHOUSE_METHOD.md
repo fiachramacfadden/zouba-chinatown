@@ -2,8 +2,11 @@
 
 State as of 2026-12-09, branch `am-heroshophouse`. Current-state document: change the text, don't append history.
 
-One real unit, **71 Pagoda Street**, is built this way. This document is how to build the next ones in few
-passes. Sheets: `docs/facades/shots/hero/`. Measurements: `HERO_MEASUREMENTS.md`. References: `REFS.md`.
+**Pagoda Street is built this way from end to end** (63 plots, switch `?hero=street`): nos. 69 to 75
+from measurement, every other plot from a row record read off the dated street photographs. This
+document is how to build the next street in few passes. Sheets: `docs/facades/shots/hero/`
+(`hero_street` for the street, the rest for no. 71 alone). Measurements: `HERO_MEASUREMENTS.md`.
+References and the plot-by-plot table: `REFS.md`.
 
 ## What the method is
 
@@ -16,6 +19,7 @@ surfaces. Nothing is textured per unit, so a street of units costs geometry only
 | `types.ts` | The record: measurements, paints, storeys, leaf layouts, shopfront, fixtures, age, seed |
 | `units/pagoda71.ts` | The measured record |
 | `units/pagodaRow.ts` | Its neighbours 69, 73 and 75 as the same photograph shows them: the 71 record with other paint, leaves, shop, fixtures, age and seed (about 25 lines each) |
+| `units/pagodaStreet.ts` | The street: thirteen rows (side, extent, levels, opening heads, leaf type, paint schemes, age, source photograph, confidence) and `pagodaUnitAt()`, which turns a plot (position, width, depth, shop) into its record |
 | `geo.ts` | `Buf`: triangles with position, normal, uv in metres, paint colour, four weathering weights and baked occlusion. Primitives: eased timber bars, mouldings swept from a profile with mitred returns, arch mouldings, lathe, tubes, prisms, `wallFace()` (a wall with openings and reveals, tessellated so stains ride on its vertices) |
 | `upper.ts` | Plaster: walls, party and bay pilasters (plain, panelled, fluted), composite capitals leaf by leaf, entablature from its measured bands with separate dentils and modillions, archivolts, hoods, top cornice |
 | `joinery.ts` | Timber: shutter leaves from a `LeafSpec` (panels, louvres blade by blade, tilt rod), frames, fanlights, glazed inner doors, turned balusters, hinges |
@@ -25,24 +29,38 @@ surfaces. Nothing is textured per unit, so a street of units costs geometry only
 | `far.ts` | The far level: a few hundred triangles from the same record |
 | `weather.ts` | Rays from every vertex against the unit: ambient occlusion, and the weathering weights (stain under ledges, dust in recesses, algae on wet tops and at the pavement, age) |
 | `materials.ts` | Textures made in code and the shaders: painted (plaster, timber, clay, metal), glass, floor tiles, decals, interior, glow |
-| `build.ts` | `buildHeroUnit(record, lod)` |
+| `build.ts` | Two stages: `buildHeroData(record, lod)` is arithmetic only and returns packed arrays; `assembleHeroUnit(data)` hangs materials on them. `buildHeroUnit` does both |
+| `heroWorker.ts`, `pool.ts` | The data stage in up to three workers, nearest job first; falls back to the main thread, one job a frame |
 | `dress.ts` | Signs from the sign system (`src/game/signs`), lanterns and plants from the street objects |
-| `place.ts` | The switch that swaps hero units into the street |
+| `place.ts` | The switch and the street manager: claims plots from `shophouses.ts`, gives each party line to one unit, keeps far, mid and near levels in one batched mesh per material, builds and frees levels as the camera moves |
 
 ## The switch
 
-Off by default. `?hero=1` in the address, or `localStorage['zb.hero'] = '1'`. With it on, `shophouses.ts`
-leaves out its own front for each plot listed in `HERO_SITES` (`place.ts`) and the hero unit is built
-there at all four levels (about 17 s more loading for one unit: see "Costs"). `updateHeroUnits()` picks
-the level each frame: hero to 15 m, near to 40 m, mid to 110 m, far beyond.
+Off by default. In the address, or as `localStorage['zb.hero']`:
 
-Seen working in the running game; what is still wrong there is under "Open".
+| Value | What stands |
+|---|---|
+| `?hero=street` | Every plot on Pagoda Street (both sides, 63 units). `shophouses.ts` draws no front, pier or roof there: `heroClaims()` takes each unit whose front lies on the street's two building lines, and a building all of whose street fronts are claimed also loses its kit roof and has its side and rear walls ended at the hero eave |
+| `?hero=row` | Nos. 69, 71, 73, 75 among kit neighbours (the earlier state: cornices step at each end) |
+| `?hero=1` | No. 71 alone |
 
-`?hero=row` (or `'row'` in `zb.hero`) also swaps the neighbours nos. 69, 73 and 75 from
-`units/pagodaRow.ts`, each one plot along the street from no. 71 (`HERO_SITES` entries marked `row`).
-That mode builds sixteen models at load. Seen in the running game on `shots/hero/hero_row_in_street.jpg`
-(`tools/facades/views.hero.json`, `tools/facades/street_sheet.py`): the four units stand as a row; what is
-wrong at its ends is on that sheet.
+What happens at load: every claimed plot gets its record (`pagodaUnitAt`), party lines are shared out
+(where two units of one height meet, the left one keeps the pilaster, pier and wall head; where heights
+differ, the taller), and the far level of the whole street is built at once (a few milliseconds). The
+game starts. Mid levels follow in the workers, nearest first; near and hero levels are built when the
+camera comes within range and freed when it has left.
+
+Distances by graphics tier (m): hero / near / mid, far beyond.
+
+| Tier | hero to | near to | mid to |
+|---|---|---|---|
+| low | never | 12 | 60 |
+| medium | 8 | 18 | 90 |
+| high | 12 | 30 | 130 |
+
+Each unit keeps the shop the game's data gives its plot (name, colours, trade, shutter or doors), so
+signs, lessons and missions are unchanged. Shop rooms and goods are not this module's: the opening and
+a plain lit room are left for the shopfront work.
 
 ## Building a unit in few passes
 
@@ -125,7 +143,12 @@ weights into marks:
 | Rust | decals under every iron fixing: downpipe brackets, floodlight plates, shutter pintles, the junction box | thin brown runs |
 | Repairs, salts, flaked patches | decals placed by `placeStains` from the seed | squared render patches, white bloom at pier feet |
 
-All of it follows `age` and `seed`: no. 73 (`age` 0.6) and no. 75 (0.35) differ on the sheets.
+All of it follows `age` and `seed`. Age is read from the photograph of each row, not rolled: the 2019
+and 2025 coats on this street are clean, so the measured row sits at 0.25 to 0.38 and the street's rows
+between 0.15 and 0.4. Marks grow from almost nothing: a coat a year old shows only the start of its runs.
+Mouldings shade with rounded arrises (`Buf.soft`: plaster 0.4, joinery 0.22), as under many coats of
+paint; fielded panels carry gloss with the paint rolling round each edge; the wall face has the broad
+shallow hollows of hand floating (in the shading only).
 
 ## Materials and budgets
 
@@ -139,42 +162,67 @@ All of it follows `age` and `seed`: no. 73 (`age` 0.6) and no. 75 (0.35) differ 
 
 Never more than 3 of our own per material (limit 5; the engine keeps about 10 of 16 units).
 
-| Level | Use | Triangles (this unit) | Build | Geometry memory |
-|---|---|---|---|---|
-| hero | within 15 m | 119,000 | 11.7 s, of which occlusion rays 8.2 s | 16.5 MB (measured) |
-| near | to 40 m | 58,000 | 6.3 s, rays 3.0 s | 9.0 MB |
-| mid | to 110 m | 14,000 | 3.2 s, rays 0.7 s | 2.6 MB |
-| far | beyond | 156 | no rays | 30 kB |
+| Level | Triangles (no. 71) | Build in a worker (one core, no GPU) | Buffers |
+|---|---|---|---|
+| hero | 90,000 + roof tiles | 8.2 s, of which occlusion rays 8.0 s | 9.6 MB |
+| near | 49,000 + roof tiles | 3.2 s, rays 3.1 s | 4.8 MB |
+| mid | 14,200 | 0.8 s, rays 0.7 s | 1.4 MB |
+| far | 156 | 3 ms, no rays | 0.02 MB |
 
-Times are from the software renderer that makes the sheets, with three neighbours building beside the
-unit. The neighbours add the same again per unit at their level.
+Buffers are packed: positions 32-bit, normals and weathering weights 8-bit, colour 16-bit, about 34
+bytes a vertex (64 before). Hero-level units drop the page's copy once the arrays are on the graphics
+card; batches keep theirs (they are re-packed when units are freed).
+
+The whole street, measured in the running game (`shots/hero/hero_street.jpg` carries the figures per
+camera and tier): far and mid levels of all 63 units in nine batched meshes, nine draw calls, and nine
+more for the near level; about 127 MB of batch buffers allocated at the medium tier from the station
+end. On top of that come the hero-level units round the camera (three there) with their tiles and signs:
+about 71 MB with the near level.
 
 Textures: 45 MB with mips at full size, once for the whole district (colour sheet of the floor 2048 px,
 masks 1024 px, relief tiles 512 px); `setHeroLowTextures(true)` before the first material halves every
 side (11 MB). Sign faces are the sign system's own.
 
-A district of 200 hero-method units at once: 3 hero + 12 near + 60 mid + 125 far is about 320 MB of
-geometry (50 + 109 + 155 + 4, from the measured buffer sizes above) and 45 MB of textures, inside the
-1.2 GB low budget without any sharing. Sharing brings it down further (next section).
+A district of 200 units: far and mid for all of them is about 290 MB of buffers (twice that with the
+page's copy of the batches) in nine draw calls, plus the same few near and hero units as one street.
+That is inside the low tier's 1.2 GB on paper; **memory on a real GPU has not been measured** (this work
+was done without one).
 
 ## Scaling to hundreds of units
 
 Done:
 - No per-unit textures. All weathering is vertex data plus shared tiles.
-- Roof tiles are one geometry instanced per tile pair.
-- The far level is 156 triangles with no textures.
+- Geometry, occlusion and weathering are built in workers; nothing but the far level holds the load.
+- Far, mid and near levels of every unit share one batched mesh per material: a level change is a
+  visibility flag, and the street's draw calls do not grow with its length.
+- Buffers at half their earlier size.
+- Roof tiles are one geometry instanced per tile pair, shared by every unit with that tile size.
+- Each party line is built by one unit.
 - Every level reads the same record, so silhouettes and paints agree across the swap.
 
-To do before more than a handful of units use it (in this order):
-1. **Occlusion off the main thread or baked.** Rays are 80 % of the build time. Run `weatherBufs` in a
-   worker, or bake `aw` and `ao` per variant at build time into a binary next to the record.
-2. **Instance the repeated parts.** Leaves, balusters, capitals, modillions, dentils and fixtures are
-   identical within a unit and across units of a variant. Build each once per (variant, lod), place by
-   matrix with a paint colour per instance, as `facades/parts.ts` does today. That cuts hero and near
-   geometry by about two thirds and makes a row of one type cost one set of parts.
-3. **Merge mid and far across a row** into one mesh per building footprint, as the current layer does.
+To do before this is the default anywhere (in this order):
+1. **Thin the mid level** to about 5,000 triangles (coarser wall cells, shutters as one slab a bay, no
+   shop shell, no downpipe tube): it is what most of the street is drawn with, and every pass of the
+   renderer draws it.
+2. **Instance the repeated parts** at the near and hero levels (leaves, balusters, capitals, modillions,
+   dentils): two thirds of their triangles are copies.
+3. **Bake the rays** per record at build time into a small binary, so a unit appears at its fine level
+   at once instead of seconds later.
 4. **Cross-fade** levels over a metre or two of camera travel.
-5. **Thin the mid level** to about 5,000 triangles (coarser wall cells, no shop shell).
+5. Give the units' lamp list to the engine's lamp pool.
+
+## A street in few passes
+
+1. Walk the photographs of the street in date order, newest first, and split each side into rows: a row
+   is a stretch put up as one design. For each row note the opening heads per storey, the leaf type,
+   whether there is a balustrade, the paints by scheme, how clean it is, the photograph and how sure
+   the reading is. That is one entry in `units/<street>.ts` (see `pagodaStreet.ts`: about three lines a row).
+2. Measure one unit of each row that a close photograph shows (steps 1 to 5 above). Where none exists,
+   the row's levels are an estimate and are marked so; do not use the kit's storey heights.
+3. Give the street's two building lines to `pagodaSide()`'s equivalent (a point test on the street's
+   axis), so `shophouses.ts` hands every plot over.
+4. Capture the frames in `tools/facades/views.<street>.json` from the standpoints of the dated
+   photographs, build the sheet, and write down what still differs.
 
 ## Which units need which variants
 
@@ -201,7 +249,7 @@ Per street, a first allocation for conversion (hero-method units replace the kit
 
 | Street | Rows to convert first | Variants needed |
 |---|---|---|
-| Pagoda St | odd side 61 to 79 (this unit's row); the cream row at the station end | Late three-storey (both), stalls |
+| Pagoda St | **done: the whole street** (`?hero=street`), all as Late three-storey from row records | still to build: First Transitional and two-storey fronts at Trengganu St, the Art Deco fronts with parapets, corner returns |
 | Trengganu St | the corner blocks at Pagoda, Temple and Smith | Late two- and three-storey, corner, stalls |
 | Temple St | north side 39 to 43 (matched to a 2023 photograph already) | Late with tile dado, Second Transitional |
 | Smith St | the Trengganu corner (2025 photograph) | Late, corner, glazed shopfront |
@@ -210,21 +258,29 @@ Per street, a first allocation for conversion (hero-method units replace the kit
 ## Checks
 
 `npx tsc --noEmit -p .`, `npm run validate:lexicon`, `npm run test:quiz-gate`, `npm run build`.
-Captures: `node tools/workshop/capture.mjs heroShophouse --shots <list> [--lods 0,1,2,3] [--dusk|--night --tag x]`.
-Sheets: `python3 tools/facades/herosheets.py` (and with `ZB_REFS=<refs checkout>` for the look-only
-versions beside the photograph, written to `out/facades/`).
+One unit: `node tools/workshop/capture.mjs heroShophouse --shots <list> [--lods 0,1,2,3] [--dusk|--night --tag x]`,
+then `python3 tools/facades/herosheets.py` (with `ZB_REFS=<refs checkout>` for the look-only versions
+beside the photograph, written to `out/facades/`).
+The street: `ZB_QUERY=hero=street node tools/facades/street_shots.mjs out/shots/street tools/facades/views.street.json`
+(waits for the builders before each frame; writes draw calls, triangles, units per level and buffer
+sizes to `street_stats.json`), the same without `ZB_QUERY` as `out/shots/kit` for the old system's
+figures, then `python3 tools/facades/street_sheet.py`. `window.__heroStats()` gives the same numbers live.
 
 ## Open
 
-- **The switch works in the running game** (`shots/hero/hero_in_street.jpg`): the kit unit is left out and
-  the hero unit stands in its plot at the right level of detail. It does not yet sit well in its row: the
-  kit's storeys are 4.2 m and 3.6 m and this unit's measured levels are 3.26 m and 6.80 m, so cornices
-  and eaves do not line up with kit neighbours until they are converted too; the kit's piers overlap
-  the hero's; the two plaster shaders differ in tone; and building four levels on the main thread holds
-  the loading screen.
-- The hero level falls well short of a photograph at 40 cm (see `hero_materials` and `hero_beside_photo`):
-  surfaces are procedural noise, carved ornament is schematic, light in the walkway has no bounce.
-- Only the upper two storeys of this unit are measured. A photograph of its ground floor, walkway and
+- **Not a photograph yet** (`hero_street`: 4 / 10 on the ledger scale, gap 6). Worst first: only one row
+  is measured and every row is that one elevation re-proportioned; ground storeys are bare; the game has
+  no overcast state and one fixed exposure; corner returns are still the old system; surfaces are
+  procedural at arm's length.
+- **Cost**: with the world fully loaded, a street frame is about the old system's in draw calls and about a
+  tenth more in triangles (figures on the sheet). The mid level (14,000 triangles a unit) should still be
+  thinned before the switch is on by default: it is what most of the street is drawn with.
+- **Not measured on a GPU**: memory per tier, frame times, and the night over-exposure reported from a
+  GPU check (it does not show under the software renderer).
+- **Levels of the unmeasured rows** are estimates (about 0.4 m either way), and which plot is which house
+  number is unknown outside nos. 69 to 75. A square-on photograph of each row closes both.
+- Only the upper two storeys of no. 71 are measured. A photograph of its ground floor, walkway and
   roof would replace the typical values.
-- The unit's lamps are a list (`HeroBuilt.lights`); in the game they are not yet given to the engine's
-  lamp pool.
+- The units' lamps are a list (`HeroBuilt.lights`); in the game they are not yet given to the engine's
+  lamp pool, so at night a unit glows but does not light the paving.
+- A unit shows a coarser level until its finer one is built: seconds on a fast machine.
