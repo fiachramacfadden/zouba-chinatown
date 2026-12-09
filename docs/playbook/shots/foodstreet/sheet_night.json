@@ -1,0 +1,58 @@
+{
+ "title": "Chinatown Food Street, Smith St: evening and night trade (opt-in dated state)",
+ "score": "Score (whole frame, night): 2/10, gap 8.",
+ "rows": [
+  [
+   "Night along the stall row. No night photo of the glass-canopy years is in the set (missing); nearest: 2014-07-25 18:05, still daylight, evening diners",
+   [
+    [
+     "render:final_off/a_fs_ref03_night.png",
+     "before (switch off)"
+    ],
+    [
+     "render:final2/a_fs_ref03_night.png",
+     "after"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Singapore,_2014.JPG",
+     "photo 2014-07-25 18:05, daylight (look-only)"
+    ]
+   ]
+  ],
+  [
+   "Cart at night; night trade density (2009 photo is under the older tent roof: density only)",
+   [
+    [
+     "render:final2/a_fs_cart_night.png",
+     "after: cart, night"
+    ],
+    [
+     "render:final_low/a_fs_ref03_night.png",
+     "after, LOW tier"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Chinatown_–_Singapore_(3180946019).jpg",
+     "photo 2009-01-03 20:17 (before the glass canopy)"
+    ]
+   ]
+  ]
+ ],
+ "numbers": [
+  "Switch: ?heroFoodStreet=1 (default off; default street untouched). Dated state 2014-2021: the Food Street closed 2021-10-22.",
+  "Street under the canopy 137.8 m: 24 carts (24 hawker stalls per press, 2014), 9 shut by day (teal tarp), 64 long + 49 round tables, 396 chairs = 396 seat slots for the crowd, 8 fans, 32 down-lights.",
+  "Triangles per object, LOD 0/1/2: chair 1836/204/120, long table 1944/216/84, cart 17200/4952/404, fan 1520/1220/680.",
+  "Draw calls added by the street (main + shadow passes, measured on/off in the same frame): high +21 to +35, medium +32 to +35, low +26 to +28. Brief allowed +25 on medium: OVER.",
+  "Whole frame at these cameras (all city, incl. shadows): high 615 to 1300 calls. Over the 400 target, mostly not this element.",
+  "Triangles added (incl. shadow passes): high/medium 0.36 to 0.39 M, low 0.26 M.",
+  "Memory of the element: textures 41.8 high/medium, 24.1 low MB (fstreet atlas 3 x 1024 + detail tiles + 2048 sign atlas; low: 1024 sign atlas), geometry 3.7 MB, instances 0.11 MB. Whole game: not measured: tools/perf/memprof.mjs stops here at its opening-card step (page navigates) with the switch on AND off, so it is a tool problem in this cloud, not this element; element's own share ~46 MB medium/high (budget share 100/160 MB), ~28 MB low (40 MB); page copies of the canvas textures released after upload.",
+  "Captures: headless Chromium on SwiftShader (no GPU), tier high unless named, 1280x800, no 3D tiles. Score is the builder's own; the ledger asks for an independent judge."
+ ],
+ "differs": [
+  "Empty at night: the photos show every seat taken, cooks at every cart, waiters, steam and smoke. This is the biggest difference (crowd system to fill the seats).",
+  "Night light is a flat warm wash added in the furniture shaders plus an additive pool on the ground: no true light from each fitting, no specular highlights, no bloom from the menu lightboxes worth the name, no light on the canopy glass or soffits.",
+  "The shophouse fronts behind are shut and dark at night; in the photos the restaurants are open, lit and spill onto the street (default shop layer).",
+  "No steam, no smoke from grills, no haze in the light.",
+  "Sky and canopy at night are grey-blue; the 2009 night photo shows a dark roof over a bright, saturated street.",
+  "No reference at the same framing and light: a night photo of 2014-2021 under the glass canopy is still missing (ask the owner)."
+ ]
+}

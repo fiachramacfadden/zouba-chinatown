@@ -4,6 +4,7 @@ import { releaseAfterUpload } from './gpuMemory';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
+import { buildFoodStreetHero, heroFoodStreetEnabled } from './foodStreetHero';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
 import { buildLtaPaint, type LtaRoadData } from './ltaRoadPaint';
@@ -1932,6 +1933,7 @@ float zbPH;`
       let acc = 0;
       let col = 0;
       const soffits: THREE.BufferGeometry[] = [];
+      const colsAt: { x: number; z: number }[] = [];
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, z0] = pts[i];
         const [x1, z1] = pts[i + 1];
@@ -1961,6 +1963,7 @@ float zbPH;`
           acc = 0;
           col++;
           const cx = x0, cz = z0;
+          colsAt.push({ x: cx, z: cz });
           const cg = new THREE.BoxGeometry(1.0, 8.6, 1.0);
           cg.translate(cx, PAVE_Y + 4.3, cz);
           frame.push(cg);
@@ -2010,6 +2013,8 @@ float zbPH;`
         scene.add(sm);
       }
       void col;
+      // the Food Street as it traded in 2014-2021 (dated state, opt-in: foodStreetHero.ts)
+      if (heroFoodStreetEnabled()) buildFoodStreetHero(scene, pts, PAVE_Y, hw, yE, colsAt);
     }
   }
 

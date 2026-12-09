@@ -701,18 +701,17 @@
    "group": "food_interiors",
    "cls": "Chinatown Food Street (Smith St dining)",
    "score": 1,
-   "owner": "",
+   "owner": "am-foodstreet",
    "st": 3,
    "cl": 4,
    "render": "a/a_smith.png",
    "ref": "set7/street/Smith_Street,_Singapore,_2018_(03).jpg",
    "gaps": [
-    "Almost empty: a few coloured stools at the far end; photo shows rows of tables, stall carts, menus and diners",
-    "Stall carts missing",
-    "No overhead fans and lights under the canopy",
-    "No night trade"
+    "Dated state: the Food Street closed on 2021-10-22; the 2018 photos are not today's street. The default game (open paving under the canopy, 2026 photos) is unchanged; the trading street is built on am-foodstreet behind ?heroFoodStreet=1 for the owner to decide (docs/playbook/shots/foodstreet/NOTES.md)",
+    "With the switch on (builder's own estimate 3/10 day, 2/10 night, not yet judged independently): no diners or cooks (seat slots are ready for the crowd system), no steam, no drinks kiosk or service blocks, shopfronts behind still shuttered",
+    "Carts, tables and chairs are real geometry with baked surfaces but read clean and new; menus and signs are crisp; night light is a flat warm wash, not pools from fittings"
    ],
-   "missing": ""
+   "missing": "Smith St 2019-2021 at night under the canopy (last trading years), a stall cart close-up, the canopy fittings (fans, lights), and any 2025-26 photo if trade has returned"
   },
   {
    "id": "yakun",

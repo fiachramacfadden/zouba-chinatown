@@ -1,0 +1,98 @@
+{
+ "title": "Food Street, Smith St: the 2014-2021 trading street (opt-in, dated) vs 2018-10-05 photos",
+ "score": "Score (whole frame, day): 3/10, gap 7. Before: 1/10 against these photos (the default 2026 street is open paving, which is right for 2026).",
+ "rows": [
+  [
+   "Along the stall row, 10:00-12:30 (game: hdg -60, 1.6 m; photo 2018 (03) at 10:24)",
+   [
+    [
+     "render:final_off/a_fs_ref03.png",
+     "before (switch off, today's street)"
+    ],
+    [
+     "render:final2/a_fs_ref03.png",
+     "after (?heroFoodStreet=1)"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Singapore,_2018_(03).jpg",
+     "photo 2018-10-05 10:24 (look-only)"
+    ]
+   ]
+  ],
+  [
+   "Tables and carts across the column line (photo 2018 (02))",
+   [
+    [
+     "render:final_off/a_fs_ref02.png",
+     "before"
+    ],
+    [
+     "render:final2/a_fs_ref02.png",
+     "after"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Singapore,_2018_(02).jpg",
+     "photo 2018-10-05 10:23"
+    ]
+   ]
+  ],
+  [
+   "Other direction (photo 2018 (01); the photo has the long tables on the right: the layout varied along the street)",
+   [
+    [
+     "render:final_off/a_fs_ref01.png",
+     "before"
+    ],
+    [
+     "render:final2/a_fs_ref01.png",
+     "after"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Singapore,_2018_(01).jpg",
+     "photo 2018-10-05 10:22"
+    ]
+   ]
+  ],
+  [
+   "Close: a cart and a table set",
+   [
+    [
+     "render:final2/a_fs_cart.png",
+     "after: cart at 2.5 m"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Singapore,_2018_(02).jpg@0,0.2,0.55,1",
+     "photo (02) crop: cart"
+    ],
+    [
+     "render:final2/a_fs_table.png",
+     "after: tables at 3 m"
+    ],
+    [
+     "ref:set7/street/Smith_Street,_Singapore,_2018_(05).jpg@0.55,0.45,1,1",
+     "photo (05) crop: tables"
+    ]
+   ]
+  ]
+ ],
+ "numbers": [
+  "Switch: ?heroFoodStreet=1 (default off; default street untouched). Dated state 2014-2021: the Food Street closed 2021-10-22.",
+  "Street under the canopy 137.8 m: 24 carts (24 hawker stalls per press, 2014), 9 shut by day (teal tarp), 64 long + 49 round tables, 396 chairs = 396 seat slots for the crowd, 8 fans, 32 down-lights.",
+  "Triangles per object, LOD 0/1/2: chair 1836/204/120, long table 1944/216/84, cart 17200/4952/404, fan 1520/1220/680.",
+  "Draw calls added by the street (main + shadow passes, measured on/off in the same frame): high +21 to +35, medium +32 to +35, low +26 to +28. Brief allowed +25 on medium: OVER.",
+  "Whole frame at these cameras (all city, incl. shadows): high 615 to 1300 calls. Over the 400 target, mostly not this element.",
+  "Triangles added (incl. shadow passes): high/medium 0.36 to 0.39 M, low 0.26 M.",
+  "Memory of the element: textures 41.8 high/medium, 24.1 low MB (fstreet atlas 3 x 1024 + detail tiles + 2048 sign atlas; low: 1024 sign atlas), geometry 3.7 MB, instances 0.11 MB. Whole game: not measured: tools/perf/memprof.mjs stops here at its opening-card step (page navigates) with the switch on AND off, so it is a tool problem in this cloud, not this element; element's own share ~46 MB medium/high (budget share 100/160 MB), ~28 MB low (40 MB); page copies of the canvas textures released after upload.",
+  "Captures: headless Chromium on SwiftShader (no GPU), tier high unless named, 1280x800, no 3D tiles. Score is the builder's own; the ledger asks for an independent judge."
+ ],
+ "differs": [
+  "No people: no diners, cooks or queues. In the photos even at 10:24 there are passers-by; in the evening every table is full. Seats are ready for the crowd system (am-crowds), not filled here.",
+  "Whole frame still reads as a game: crisp, clean, evenly lit; no grain, haze or lens character; sky too blue; shopfronts behind are shut grey shutters (default shop layer, not this element).",
+  "Surfaces are too new: carts lack grease, faded menus, tape, stickers, clutter of bottles, tubs and cloths; tables lack stains and condiment caddies; chairs lack stacks and odd chairs.",
+  "Missing fixtures of the street: the drinks kiosk with its tiled hood and stanchions, the cream service blocks with spot coolers and speakers, painted box markings, drain gratings, fire-engine signs, menu standees.",
+  "Cart run position and mix are inferred (L): only the 24-stall count is from sources; the photos show the layout changing along the street (01 has long tables on the right).",
+  "Canopy: the white columns are plain boxes (no cladding joints, signs, speakers or spot coolers); fans are a plain 5-blade shape; down-light positions are a guess (L).",
+  "Signboards and menus are clean invented artwork, too sharp and uniform; real ones were faded, mixed sizes and scripts.",
+  "The dark surface is a flat texture (no worn wheel paths, patching or wet patches) and its yellow line is continuous."
+ ]
+}
