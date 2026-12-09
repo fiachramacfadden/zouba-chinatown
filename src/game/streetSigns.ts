@@ -319,7 +319,8 @@ export function buildStreetSigns(o: StreetSignOpts) {
     const im = new THREE.InstancedMesh(g, mat, list.length);
     list.forEach((l, i) => im.setMatrixAt(i, l.m));
     im.name = name;
-    im.castShadow = false;
+    // solid boards and boxes: they throw the short, hard midday shadows the photographs show under every sign
+    im.castShadow = true;
     im.receiveShadow = true;
     group.add(im);
   };
