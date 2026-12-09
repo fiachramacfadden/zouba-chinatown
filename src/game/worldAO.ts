@@ -452,7 +452,7 @@ if ( zbPplP.x > 0.5 ) {
   vec3 zbPn = normalize( zbPi * nonPerturbedNormal );
   if ( zbPn.y > 0.5 ) {
     vec3 zbPp = cameraPosition + zbPi * ( - vViewPosition );
-    float zbPk = 1.0;
+    float zbPk = 1.0, zbPkc = 1.0;
     for ( int i = 0; i < ${PPL_MAX}; i++ ) {
       if ( float( i ) >= zbPplP.x ) break;
       vec4 zbQ = zbPpl[ i ];
@@ -462,10 +462,13 @@ if ( zbPplP.x > 0.5 ) {
       if ( zbQr < zbQ.w && zbQh > -0.8 && zbQh < 1.0 ) {
         // a body occludes most of the sky and bounce right at its feet (the dark line where shoes meet the
         // ground, about a foot across) and a little in a wider ring: tight core + soft skirt, as in the photos
-        float zbQc = 1.0 - smoothstep( 0.0, 0.3 * zbQ.w, zbQr );
+        float zbQc = 1.0 - smoothstep( 0.0, 0.45 * zbQ.w, zbQr );
         float zbQs = 1.0 - zbQr / zbQ.w;
-        float zbQo = clamp( 0.8 * zbQc * zbQc + 0.42 * zbQs * sqrt( zbQs ), 0.0, 0.92 );
-        zbPk *= 1.0 - zbQo * ( 1.0 - smoothstep( 0.5, 1.0, zbQh ) );
+        float zbQo = clamp( 0.85 * zbQc * zbQc + 0.6 * zbQs * sqrt( zbQs ), 0.0, 0.94 );
+        float zbQv = 1.0 - smoothstep( 0.5, 1.0, zbQh );
+        zbPk *= 1.0 - zbQo * zbQv;
+        // the core (right under the shoes) is dark under any light, the sun included: the feet hide it
+        zbPkc *= 1.0 - 0.8 * zbQc * zbQc * zbQv;
       }
     }
     float zbPs = zbPplP.y * ( 1.0 - zbPk );
@@ -474,7 +477,7 @@ if ( zbPplP.x > 0.5 ) {
       float zbPc = smoothstep( 0.4, 1.0, texture2D( zbWao, zbPu ).r * ${HMAX.toFixed(1)} - zbPp.y );
       reflectedLight.indirectDiffuse *= 1.0 - zbPs;
       reflectedLight.indirectSpecular *= 1.0 - zbPs;
-      reflectedLight.directDiffuse *= 1.0 - zbPs * zbPc * 0.85;
+      reflectedLight.directDiffuse *= 1.0 - max( zbPs * zbPc * 0.85, zbPplP.y * ( 1.0 - zbPkc ) );
     }
   }
 }

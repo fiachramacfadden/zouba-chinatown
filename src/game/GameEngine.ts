@@ -1398,6 +1398,7 @@ export class GameEngine {
     }
     if (!this.activeVehicle && this.playerRoot.visible) put(this.playerRoot.position.x, this.playerRoot.position.y, this.playerRoot.position.z, 0.75);
     pplParams.x = n;
+    (window as any).__pplP = pplParams; // console: __pplP.y = 0 turns the contact shade off
   }
 
   private updateSunShadowFollow() {
