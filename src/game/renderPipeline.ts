@@ -117,8 +117,12 @@ export const DAY_EXPOSURE = 1.2;
  * With gain 0.46 an open, level surface gets about 0.6 from the sky against 3.3 from the sun.
  */
 export const SKY_LIGHT = { gain: 0.46, desat: 0.3, ground: 1.4 };
-/** Visible-sky look: exposure, saturation, haze veil over the dome and horizon falloff power. */
-export const SKY_TUNE = { exposure: 1.45, sat: 1.0, veil: 0.08, horizon: 9.0 };
+/** Visible-sky look: exposure, saturation, haze veil over the dome and horizon falloff power.
+ *  Measured at v04 (Pagoda St 2026-01-10 13:34, the photo camera on): the photo's open sky averages sRGB
+ *  185 209 222 (blue over red 37, median luma 218); at exposure 1.45, sat 1.0, veil 0.08 the game's was
+ *  216 234 239 (blue over red 23, luma 238), a pale hazy dome that also made 11% of the frame clip to white
+ *  (photo 4.6%). At 1.15 / 1.25 / 0.03: 194 221 231, blue over red 37, luma 222, 3.8% white. */
+export const SKY_TUNE = { exposure: 1.15, sat: 1.25, veil: 0.03, horizon: 9.0 };
 
 /** Tone curve. ACES crushes and greys high-albedo plaster; Khronos PBR Neutral keeps albedo close to true. */
 export type ToneCurve = 'aces' | 'neutral' | 'agx';
