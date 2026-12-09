@@ -40,6 +40,10 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - `public/textures/foliage/*`: leaf-cluster atlases composited from ambientCG leaf scans, CC0. https://ambientcg.com
 - `public/textures/gen/*`: generated with Google Gemini image models (text prompts only, no reference images), post-processed in-house (made tileable, converted to masks). Usable commercially under Google's Gemini API terms; prompts and processing are logged in `public/data/open/SOURCES.md` (Generated textures).
 
+## Fonts
+
+- `public/fonts/Rosario-Medium-latin.woff2`: **Rosario** by Omnibus-Type (Copyright 2019 The Rosario Project Authors, https://github.com/Omnibus-Type/Rosario), SIL Open Font Licence 1.1 (`public/fonts/Rosario-OFL.txt`). The Medium (wght 500) instance of the variable font from https://github.com/google/fonts/tree/main/ofl/rosario, subset to Basic Latin. Used for the lettering of the street-name signs (`src/game/ltaSignFaces.ts`).
+
 ## HDRI / sky
 
 - **Kloppenheim 03 (Pure Sky)** by Greg Zaal (original) and Jarod Guest (sky edits), Poly Haven, CC0.

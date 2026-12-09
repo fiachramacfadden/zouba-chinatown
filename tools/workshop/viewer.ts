@@ -173,7 +173,7 @@ async function main() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...shot.target);
   }
-  const st = { object: objId, variant, lod, shot: shotName, buildMs, ...stats(obj) };
+  const st = { object: objId, variant, lod, shot: shotName, buildMs, ...stats(obj), ...((obj.userData.stats as Record<string, unknown> | undefined) ?? {}) };
   (window as any).__stats = st;
   hud.textContent = `${objId} · ${variant} · LOD${lod} · ${shotName}\n${st.tris} tris · ${st.meshes} draws · ${st.textures} textures (${st.textureMB} MB, max ${st.maxSamplersPerMaterial}/material)\nbuild ${buildMs} ms`;
   let frames = 0;

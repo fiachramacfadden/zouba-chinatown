@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SSIGN } from './objects/streetSign';
 
 // Singapore LTA traffic sign faces, drawn once into a canvas texture atlas.
 // Colours, shapes and layouts follow the LTA Code of Practice sign families:
@@ -27,6 +28,8 @@ export interface FaceSpec {
    * beside the pole rather than in front of it */
   twin?: FaceSpec;
   blade?: boolean;
+  /** drawn with the bundled street-name typeface: redrawn by buildSignAtlas if that had not loaded */
+  needsFont?: boolean;
   /** street-name blade: lengths (m) of the English plate and of the Chinese plate under it (0 if none) */
   bladeLens?: [number, number];
   draw: (g: CanvasRenderingContext2D, W: number, H: number) => void;
@@ -566,57 +569,160 @@ const destination = (key: string, bg: string, dir: number, rows: number, w = 1.2
   },
 });
 
-/** street name plate: white lettering and border on dark green */
 /**
- * Street name blade (owner's reference photo of the Upp Cross St sign; Commons, Smith Street sign 2018-10-05):
- * a green plate with white lettering and a thin white border that follows its outline. The end at the pole is
- * square, the free end (the way the sign points) is fully rounded. With a Chinese name, a separate, shorter green
- * plate of the same shape hangs directly beneath, anchored at the pole end. `free` is the side of the texture
- * the rounded end is on; a blade is drawn once per side so each face reads correctly.
+ * The street-name typeface. The real plates are set in a proprietary humanist sans (reported as
+ * Rotis Semi Sans); the closest openly licensed face found is Rosario Medium (SIL Open Font
+ * Licence 1.1, public/fonts/Rosario-OFL.txt): the comparison is in docs/objects/REFS.md, object 3.
+ * The file is the wght 500 instance subset to Basic Latin (7.5 kB). `adv` holds its advance
+ * widths (1/1000 em) for U+0020..U+007E, so a plate's length never depends on whether the file
+ * has loaded, and each letter is placed from the table (the plates are letter-spaced, not kerned).
+ */
+export const NAME_FONT = {
+  family: 'ZB Street Name',
+  url: '/fonts/Rosario-Medium-latin.woff2',
+  weight: 500,
+  /** cap height / em */
+  cap: 0.728,
+  adv: [230, 329, 367, 640, 536, 922, 661, 226, 306, 306, 510, 642, 235, 313, 228, 326, 577, 387, 467, 404, 465, 372, 532, 429, 491, 530, 331, 334, 630, 630, 630, 438, 1027, 631, 614, 624, 699, 549, 510, 707, 714, 268, 268, 583, 514, 838, 714, 737, 575, 737, 591, 516, 578, 707, 603, 894, 585, 584, 571, 351, 326, 350, 618, 499, 281, 494, 558, 450, 558, 494, 288, 477, 547, 251, 251, 464, 251, 829, 547, 537, 556, 556, 349, 430, 327, 553, 455, 658, 446, 456, 445, 349, 235, 349, 663],
+};
+const CN_FONT = '"PingFang SC", "Noto Sans SC", "Heiti SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif';
+const nameAdv = (ch: string) => (NAME_FONT.adv[ch.charCodeAt(0) - 32] ?? 560) / 1000;
+
+let nameFontOk = false;
+let nameFontLoading: Promise<boolean> | null = null;
+/**
+ * True only when the street-name typeface is really the one a canvas will draw with: the browser
+ * reports it loaded AND three glyphs measure to the widths in the font's own table (a missing or
+ * failed font silently falls back to another face, whose widths differ).
+ */
+export function nameFontReady(): boolean {
+  if (nameFontOk) return true;
+  if (typeof document === 'undefined' || !document.fonts) return false;
+  try {
+    if (!document.fonts.check(`${NAME_FONT.weight} 64px "${NAME_FONT.family}"`)) return false;
+    const g = document.createElement('canvas').getContext('2d')!;
+    g.font = `${NAME_FONT.weight} 1000px "${NAME_FONT.family}", monospace`;
+    nameFontOk = ['W', 'g', 'S'].every((ch) => Math.abs(g.measureText(ch).width - nameAdv(ch) * 1000) < 8);
+  } catch {
+    nameFontOk = false;
+  }
+  return nameFontOk;
+}
+/** Loads the street-name typeface (once). Resolves true when it is ready to draw with. Await it before drawing sign faces. */
+export function loadSignFonts(): Promise<boolean> {
+  if (nameFontLoading) return nameFontLoading;
+  if (typeof FontFace === 'undefined' || typeof document === 'undefined') return Promise.resolve(false);
+  nameFontLoading = new FontFace(NAME_FONT.family, `url(${NAME_FONT.url}) format("woff2")`, { weight: String(NAME_FONT.weight), style: 'normal' })
+    .load()
+    .then((f) => {
+      document.fonts.add(f);
+      const ok = nameFontReady();
+      if (!ok) console.warn('[signs] street-name typeface loaded but does not measure as expected');
+      return ok;
+    })
+    .catch((e) => {
+      console.warn('[signs] street-name typeface failed to load: ' + NAME_FONT.url, e);
+      return false;
+    });
+  return nameFontLoading;
+}
+
+/** Street-name plate proportions, as fractions of the plate height (docs/objects/REFS.md, object 3). */
+export const NAME_PLATE = {
+  /** plate colour: mid, slightly bluish traffic green */
+  green: '#0a735a',
+  /** lettering and border: retro-reflective white, very slightly off-white */
+  white: '#f1f3ec',
+  /** border line: its outer edge this far in from the plate edge, and its thickness */
+  borderIn: 0.04,
+  borderW: 0.03,
+  /** cap height of the English lettering; size of a Chinese character */
+  capH: 0.5,
+  cnH: 0.5,
+  /** letter-spacing of the English, em */
+  track: 0.12,
+  /** clear margin from the free end's tip to the lettering, and from the holder to the lettering */
+  freeMargin: 0.42,
+  postMargin: 0.27,
+  /** shortest plate */
+  minLen: 4.0,
+};
+
+/**
+ * Street-name sign (owner's measurements of three reference photographs; docs/objects/REFS.md, object 3): two
+ * green plates of the same height and length, English above Chinese, with white lettering and a thin white
+ * border line that follows the outline. The end at the post is square and sits in a holder; each corner of the
+ * free end is rounded with radius SSIGN.corner x height, with a short straight edge between the two. `free` is
+ * the side of the texture the free end is on; a sign is drawn once per side so each face reads correctly.
  */
 export function streetNameFace(name: string, cn: string | null, double: boolean, free: 'R' | 'L' = 'R'): FaceSpec {
-  const EN = 0.22, GAP = 0.05, CN = 0.2;
+  const P = NAME_PLATE, EN = SSIGN.en, GAP = SSIGN.gap, CN = SSIGN.cn;
   const h = cn ? EN + GAP + CN : EN;
-  // plate lengths follow the lettering (never squeezed): text width + a margin at the square end + the round end
-  const mc = document.createElement('canvas').getContext('2d')!;
-  mc.font = `400 15.5px ${FONT}`;
-  const enW = mc.measureText(name).width / 100;
-  mc.font = `400 14px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
-  const cnTW = cn ? mc.measureText(cn).width / 100 : 0;
-  const w = Math.min(2.2, Math.max(0.7, enW + 0.1 + EN * 0.75));
-  const cnW = cn ? Math.min(w, Math.max(0.6, cnTW + 0.1 + CN * 0.75)) : 0;
-  /** blade outline: square at the pole end, a semicircle at the free end */
-  const outline = (g: CanvasRenderingContext2D, x0: number, y0: number, pw: number, ph: number, W: number, inset: number) => {
-    const r = ph / 2 - inset;
-    const top = y0 + inset, bot = y0 + ph - inset, cy = y0 + ph / 2;
+  // plate length follows the lettering (the advance table, so it is the same before the font file arrives)
+  const em = (P.capH * EN) / NAME_FONT.cap;
+  const chars = [...name];
+  const sum = chars.reduce((a, ch) => a + nameAdv(ch), 0);
+  const enW = em * (sum + P.track * (chars.length - 1));
+  const cnChars = cn ? [...cn] : [];
+  const cs = P.cnH * CN;
+  const cnMin = cnChars.length ? cs * (cnChars.length + 0.12 * (cnChars.length - 1)) : 0;
+  const margins = SSIGN.holder + (P.postMargin + P.freeMargin) * EN;
+  const w = Math.min(2.4, Math.max(P.minLen * EN, enW + margins, cnMin + margins));
+  /** plate outline in the free-end-right frame: square at x0, two rounded corners at x1; `i` sets it in */
+  const outline = (g: CanvasRenderingContext2D, x0: number, x1: number, y0: number, H: number, i: number) => {
+    const R = SSIGN.corner * H;
     g.beginPath();
-    if (free === 'R') {
-      const xs = x0 + inset, xe = x0 + pw - ph / 2;
-      g.moveTo(xs, top); g.lineTo(xe, top); g.arc(xe, cy, r, -Math.PI / 2, Math.PI / 2); g.lineTo(xs, bot); g.closePath();
-    } else {
-      const xs = W - x0 - inset, xe = W - x0 - pw + ph / 2;
-      g.moveTo(xs, top); g.lineTo(xe, top); g.arc(xe, cy, r, -Math.PI / 2, Math.PI / 2, true); g.lineTo(xs, bot); g.closePath();
-    }
+    g.moveTo(x0 + i, y0 + i);
+    g.lineTo(x1 - R, y0 + i);
+    g.arc(x1 - R, y0 + R, R - i, -Math.PI / 2, 0);
+    g.lineTo(x1 - i, y0 + H - R);
+    g.arc(x1 - R, y0 + H - R, R - i, 0, Math.PI / 2);
+    g.lineTo(x0 + i, y0 + H - i);
+    g.closePath();
   };
-  const plate = (g: CanvasRenderingContext2D, y0: number, pw: number, ph: number, W: number, ppm: number) => {
-    const P = pw * ppm, H = ph * ppm;
-    // name plates are a darker blue-green than the regulatory signs (owner's Upp Cross St photo)
-    g.fillStyle = NAME_GREEN;
-    outline(g, 0, y0, P, H, W, 1);
+  const plate = (g: CanvasRenderingContext2D, side: 'R' | 'L', y0: number, W: number, ppm: number, seed: number) => {
+    const H = EN * ppm, L = w * ppm;
+    g.save();
+    if (side === 'L') { g.translate(W, 0); g.scale(-1, 1); }
+    g.fillStyle = P.green;
+    outline(g, 0, L, y0, H, 0.5);
     g.fill();
-    // thin white border following the outline, set in from the edge
-    g.strokeStyle = WHITE;
-    g.lineWidth = Math.max(2, ppm * 0.01);
-    outline(g, 0, y0, P, H, W, ppm * 0.018);
-    g.stroke();
-    // faint weathering: a little dust low down and a lighter sun-faded top
+    g.save();
+    outline(g, 0, L, y0, H, 0.5);
+    g.clip();
+    // light weathering only: a little dust settled under the top edge, a few faint runs below it
     const gr = g.createLinearGradient(0, y0, 0, y0 + H);
-    gr.addColorStop(0, 'rgba(255,255,255,0.05)');
-    gr.addColorStop(1, 'rgba(60,50,30,0.08)');
+    gr.addColorStop(0, 'rgba(196,190,170,0.16)');
+    gr.addColorStop(0.1, 'rgba(196,190,170,0.04)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0)');
+    gr.addColorStop(1, 'rgba(20,30,20,0.07)');
     g.fillStyle = gr;
-    outline(g, 0, y0, P, H, W, 1);
-    g.fill();
+    g.fillRect(0, y0, L, H);
+    let r = seed;
+    const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let k = 0, n = Math.round(w * 9); k < n; k++) {
+      const x = rnd() * L, len = (0.25 + rnd() * 0.6) * H, sw = Math.max(1, (0.006 + rnd() * 0.012) * ppm);
+      const sg = g.createLinearGradient(0, y0, 0, y0 + len);
+      sg.addColorStop(0, 'rgba(205,200,182,0.10)');
+      sg.addColorStop(1, 'rgba(205,200,182,0)');
+      g.fillStyle = sg;
+      g.fillRect(x, y0, sw, len);
+    }
+    g.restore();
+    // the border line: round the free end, square at the post end, where it starts clear of the holder
+    g.strokeStyle = P.white;
+    g.lineWidth = Math.max(1.5, P.borderW * H);
+    g.lineJoin = 'miter';
+    outline(g, SSIGN.holder * ppm, L, y0, H, (P.borderIn + P.borderW / 2) * H);
+    g.stroke();
+    g.restore();
   };
+  /** the clear span for lettering on this side of the sign, px */
+  const span = (side: 'R' | 'L', W: number, ppm: number): [number, number] => {
+    const a = SSIGN.holder * ppm + P.postMargin * EN * ppm, b = w * ppm - P.freeMargin * EN * ppm;
+    return side === 'R' ? [a, b] : [W - b, W - a];
+  };
+  const hash = [...(name + (cn ?? ''))].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const face = (side: 'R' | 'L'): FaceSpec => ({
     key: 'name:' + name + (cn ? '|' + cn : '') + (double ? '|2' : '') + '|' + side,
     w,
@@ -624,27 +730,49 @@ export function streetNameFace(name: string, cn: string | null, double: boolean,
     shape: 'rect',
     double,
     blade: true,
-    bladeLens: [w, cn ? cnW : 0],
+    needsFont: true,
+    bladeLens: [w, cn ? w : 0],
     draw: (g, W, H) => {
       const ppm = H / h;
       g.clearRect(0, 0, W, H);
-      const keep = free;
-      free = side;
-      plate(g, 0, w, EN, W, ppm);
-      // text centred on the straight part of the plate (the round end is margin)
-      const tx = side === 'R' ? (w - EN / 2) * ppm / 2 + ppm * 0.02 : W - (w - EN / 2) * ppm / 2 - ppm * 0.02;
-      text(g, name, tx, (EN / 2) * ppm + ppm * 0.005, ppm * 0.155, WHITE, 400, (w - EN * 0.6) * ppm);
+      const [xa, xb] = span(side, W, ppm);
+      plate(g, side, 0, W, ppm, hash + (side === 'L' ? 101 : 0));
+      // English: each letter set from the advance table, letter-spaced, centred in the clear span
+      {
+        const e = em * ppm, avail = xb - xa;
+        let track = P.track, tw = e * (sum + track * (chars.length - 1)), sx = 1;
+        if (tw > avail && chars.length > 1) {
+          track = Math.max(0.03, (avail / e - sum) / (chars.length - 1));
+          tw = e * (sum + track * (chars.length - 1));
+        }
+        if (tw > avail) sx = avail / tw;
+        g.save();
+        g.translate(xa + (avail - tw * sx) / 2, (EN / 2 + (P.capH * EN) / 2) * ppm);
+        g.scale(sx, 1);
+        g.fillStyle = P.white;
+        g.font = `${NAME_FONT.weight} ${e}px "${NAME_FONT.family}", ${FONT}`;
+        g.textAlign = 'left';
+        g.textBaseline = 'alphabetic';
+        let x = 0;
+        for (const ch of chars) {
+          if (ch !== ' ') g.fillText(ch, x, 0);
+          x += e * (nameAdv(ch) + track);
+        }
+        g.restore();
+      }
       if (cn) {
         const y0 = (EN + GAP) * ppm;
-        plate(g, y0, cnW, CN, W, ppm);
-        g.fillStyle = WHITE;
-        g.font = `400 ${ppm * 0.14}px "PingFang SC", "Noto Sans SC", "Heiti SC", sans-serif`;
+        plate(g, side, y0, W, ppm, hash + (side === 'L' ? 303 : 202));
+        // Chinese: a medium Hei face, spread along the same span, up to one character-width apart
+        const c = cs * ppm, n = cnChars.length, avail = xb - xa;
+        const gap = n > 1 ? Math.min(c, Math.max(0.12 * c, (avail - n * c) / (n - 1))) : 0;
+        const tw = n * c + (n - 1) * gap;
+        g.fillStyle = P.white;
+        g.font = `500 ${c}px ${CN_FONT}`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        const cx = side === 'R' ? (cnW - CN / 2) * ppm / 2 + ppm * 0.02 : W - (cnW - CN / 2) * ppm / 2 - ppm * 0.02;
-        g.fillText(cn, cx, y0 + (CN / 2) * ppm);
+        cnChars.forEach((ch, k) => g.fillText(ch, xa + (avail - tw) / 2 + c / 2 + k * (c + gap), y0 + (CN / 2) * ppm + c * 0.03));
       }
-      free = keep;
     },
   });
   const R = face('R'), L = face('L');
@@ -903,6 +1031,26 @@ export function buildSignAtlas(faces: FaceSpec[]): { tex: THREE.CanvasTexture; c
     });
   }
   const tex = new THREE.CanvasTexture(c);
+  // Guard: a face drawn before the street-name typeface has loaded was silently drawn in a fallback
+  // face. Callers await loadSignFonts() first; if one did not, those cells are drawn again once it is in.
+  if (packed && !nameFontReady() && packed.sorted.some((f) => f.needsFont)) {
+    console.warn('[signs] sign atlas drawn before the street-name typeface loaded; it will be redrawn');
+    void loadSignFonts().then((ok) => {
+      if (!ok) return;
+      packed!.sorted.forEach((f, i) => {
+        if (!f.needsFont) return;
+        const [x, y, w, h] = packed!.pos[i];
+        g.save();
+        g.translate(x, y);
+        g.beginPath();
+        g.rect(0, 0, w, h);
+        g.clip();
+        f.draw(g, w, h);
+        g.restore();
+      });
+      tex.needsUpdate = true;
+    });
+  }
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   tex.generateMipmaps = true;

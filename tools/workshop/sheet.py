@@ -45,6 +45,27 @@ def main():
     rows = []  # (label, [images])
     small = (W - pad * 5) // 4
     big = (W - pad * 3) // 2
+    # sheetTop: rows placed first. Each item is a capture name ("img") or any file in the object's
+    # output folder ("file"), at width "big", "small" or "full"; captions may quote stats.json with
+    # {after-lod0.plate.corner} and the like.
+    def quote(t):
+        import re
+        def look(m):
+            v = stats
+            for k in m.group(1).split('.'):
+                v = v.get(k, '?') if isinstance(v, dict) else '?'
+            return str(v)
+        return re.sub(r'\{([\w.\-]+)\}', look, t)
+    def panel(it):
+        w = {'big': big, 'small': small, 'full': W - pad * 2}[it.get('w', 'big')]
+        if 'file' in it:
+            pth = os.path.join(d, it['file'])
+            if os.path.exists(pth):
+                im = Image.open(pth).convert('RGB')
+                return im.resize((w, int(w * im.height / im.width)), Image.LANCZOS)
+        return img(it.get('img', it.get('file', '?')), w)
+    for r in cfg.get('sheetTop', []):
+        rows.append((quote(r['label']), [(panel(it), quote(it.get('cap', ''))) for it in r['items']]))
     if not cfg.get('noBefore'):
         rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
     rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
@@ -93,7 +114,7 @@ def main():
         return '%s triangles, %s textures (%s MB decoded, at most %s samplers per material)' % (format(s['tris'], ','), s['textures'], s['textureMB'], s['maxSamplersPerMaterial']) if s else 'n/a'
     text = ['Numbers', '  before: ' + tri('before-lod0'), '  LOD 0: ' + tri('after-lod0'), '  LOD 1: ' + tri('after-lod1'), '  LOD 2: ' + tri('after-lod2')]
     for n in cfg.get('numbers', []):
-        text.append('  ' + n)
+        text.append('  ' + quote(n))
     text += ['', 'References (links only; see docs/objects/REFS.md)']
     for r in cfg.get('refs', []):
         text.append('  %s  [%s, %s]  %s' % (r['page'], r.get('date', 'date n/a'), r.get('licence', 'licence on the file page'), r.get('note', '')))

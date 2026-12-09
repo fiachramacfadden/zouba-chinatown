@@ -8,7 +8,7 @@ import { buildStreetSignPart, SSIGN } from './objects/streetSign';
 import { buildPedHead, buildPushButton, buildVehicleHead } from './objects/signalKit';
 import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods } from './objects/lod';
-import { buildSignAtlas, faceForSign, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
+import { buildSignAtlas, faceForSign, loadSignFonts, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
 
 // Kerbside furniture at its surveyed LTA positions (LTA DataMall / data.gov.sg layers in
 // public/data/open, see SOURCES.md): lamp posts, traffic signal poles and heads (with their
@@ -64,6 +64,8 @@ export function loadLtaFurnitureData(): Promise<LtaFurnitureData | null> {
     get<LineItem>('railings'),
     get<LineItem>('guardrails'),
     get<PolyItem>('covered_linkways'),
+    // the street-name typeface must be in before the sign atlas is drawn (ltaSignFaces.ts)
+    loadSignFonts(),
   ])
     .then(([lamps, signals, signs, bollards, boxes, mirrors, railings, guardrails, linkways]) => ({ lamps, signals, signs, bollards, boxes, mirrors, railings, guardrails, linkways }))
     .catch(() => null);
@@ -1278,7 +1280,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
             const x0 = postR + 0.02;
             [[f.bladeLens?.[0] ?? f.w, SSIGN.en, cy + f.h / 2 - SSIGN.en / 2], [f.bladeLens?.[1] ?? 0, SSIGN.cn, cy - f.h / 2 + SSIGN.cn / 2]].forEach(([len, hh, yc], bi) => {
               if (!len) return;
-              const straight = len - hh / 2;
+              const straight = len - SSIGN.corner * hh;
               bladeM[bi * 2].push(mat(px + sx * x0, yc, pz + sz * x0, yaw, straight, 1, 1));
               bladeM[bi * 2 + 1].push(mat(px + sx * (x0 + straight), yc, pz + sz * (x0 + straight), yaw));
               cleatM.push(mat(px + sx * x0, yc, pz + sz * x0, yaw));
@@ -1315,7 +1317,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     [SSIGN.en, SSIGN.cn].forEach((hh, bi) => (['body', 'cap'] as const).forEach((part, pi) => {
       meshes.push(...addInstancedLods({ scene, obj: buildStreetSignPart(part, hh), matrices: bladeM[bi * 2 + pi], name: (_p, lod) => 'ltaNameBlade' + (bi ? 'Cn' : '') + (pi ? 'Cap' : '') + (lod === 1 ? '' : 'L' + lod) }));
     }));
-    meshes.push(...addInstancedLods({ scene, obj: buildStreetSignPart('cleat'), matrices: cleatM, name: (_p, lod) => 'ltaNameCleat' + (lod === 1 ? '' : 'L' + lod) }));
+    meshes.push(...addInstancedLods({ scene, obj: buildStreetSignPart('cleat', SSIGN.en), matrices: cleatM, name: (_p, lod) => 'ltaNameCleat' + (lod === 1 ? '' : 'L' + lod) }));
     const fg = new THREE.PlaneGeometry(1, 1);
     const front = signFaceMesh('ltaSignFaces', fg, atlas.tex, frontM, frontUv, false);
     const back = signFaceMesh('ltaSignBacks', fg, atlas.tex, backM, backUv, true);
