@@ -112,22 +112,34 @@ Options: `--zones=a,b` (a zone can be clipped to a stretch of probes along it: `
 build before baking), `--batch` (zones per browser session). It writes `public/gi/*.bin`,
 `index.json` (what the runtime may fetch) and `bake-log.json` (timings).
 
-Expected time. The work is 748,133 probes x 64 direction cells x 64 samples x 2 states = 6.1
-billion paths (4 bounces), plus per zone a scene gather and BVH (here 18–30 s each on the CPU) and a
-distance pass (cheap). Measured here on SwiftShader (4 CPU cores, no GPU): 12,800–22,500 paths/s, so
-the full default bake would take months here; that is why only a test zone was baked. Not measured on a
-GPU here: assuming the Mac's GPU traces on the order of 1–2 million of these paths a second (a few
-hundred times SwiftShader on 4 cores, an estimate), the full bake is **about 1–2 hours** at the
-defaults and about half that at `--spp=32`. Every zone logs its `raysPerSec` (paths/s) when it finishes: after the first zone,
-time left is about 6.1e9 / that rate. Night zones trace a little slower (more lights).
+Measured time (2026-12-09, Apple Silicon Mac, Chrome on ANGLE Metal, 64 spp, 4 bounces, one zone at a
+time, the machine shared with other work): Ya Kun 30–34 s a state (12,720 probes), Buddha Tooth 25–26 s
+(17,000), Pagoda St zones 36–59 s each (23,085–23,940), the Maxwell hall 3.0 min by day and 4.2 min at
+night (43,848 probes, 298–368 lights). Paths/s ranged 0.6–7.4 million. The twelve bakes in the repo
+took 13.7 min of bake time (about 25 min wall clock with page loads). A full 18-zone bake is therefore
+on the order of an hour on this machine.
 
 ## Test bake in this environment (SwiftShader, no GPU)
 
-TEST_RESULTS
+The SwiftShader test bake (earlier) is superseded by the GPU bakes in `public/gi` (bake-log.json has
+every zone's numbers). Valid probes (outside walls and furniture after relocation): Ya Kun 7,707 of
+12,720 (60.6%; was 47.8%; every probe at head height in the room is valid), Buddha Tooth 16,370 of
+17,000, Maxwell 42,710 of 43,848, Pagoda 1–3 18,622 / 17,043 / 15,686. Data: 13.8 MB raw, 5.1 MB
+brotli (served precompressed).
+
+Problems found and fixed while baking on the GPU: the night bake came out black when it ran after the
+day bake in the same page (clear alpha, three's state cache, game frames stealing the render target,
+and the meter's async read leaving PIXEL_PACK_BUFFER bound, which made readPixels return zeros), so
+each state now bakes in its own page session and the read-back is checked; the tracer occasionally did
+not run (84 M paths/s reported), which is now detected and retried after a recompile; the hall's
+daylight shafts and steam counted as walls (excluded).
 
 ## Comparison sheets
 
-SHEETS
+Round-13 sheets (not in the repo): sheet13a_kaya_room, sheet13b_maxwell, sheet13c_pagoda,
+sheet13d_buddha_tooth, sheet13e_contact_shade: before (round 12, no probes) / after / dated photo.
+Frame means after vs before: kaya day 100/103, night 92/75; Maxwell aisle 93/97 (photo 87); five-foot
+ways +0–3; Buddha Tooth night 48/65 (photos 58, 48).
 
 ## Still short
 
