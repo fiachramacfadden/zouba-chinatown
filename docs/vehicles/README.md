@@ -9,7 +9,8 @@ measured dimensions: `REFS.md`.
 | --- | --- | --- |
 | Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs | `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg` |
 | Single-decker | Rebuilt as the Mercedes-Benz Citaro (two-door rigid) from photographs | `shots/bus-single_before-after.jpg` |
-| Others | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
+| Taxi | Small pass only: headlamps redrawn from photographs; body not rebuilt | `shots/taxi_before-after.jpg` |
+| Police car, cars, van, lorry | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
 
 ### Double-decker (Enviro500 MMC)
 
@@ -66,6 +67,28 @@ Still short on the single-decker:
 - The cabin is the first pass's (steel poles, blue and violet seats); only its glazing and doors moved.
   Not compared with the interior photographs (those in the set are other models).
 - Same texture-skin limits as the double-decker.
+
+### Taxi (Prius shape)
+
+Only the headlamps changed (a slim smoked blade starting well out from the badge, instead of a chrome band
+across the nose). Livery, markings and badge untouched. Numbers as the first pass (near 48k, mid 8k, far 430).
+
+What the photographs show that the taxi still gets wrong:
+
+- Tail: the real car has a second, upright glass panel in the tailgate under the spoiler, a black garnish
+  between slimmer lamps and a black lower bumper; the model's tail is a plain painted block under one glass.
+- Wheels: plain silver aero covers on the real car; five bold spokes here.
+- Front: no modelled depth in the lamps, intake or fog pockets (they are drawn on the shell).
+- Glass has no thickness; shut lines, handles' recesses and the fuel flap are drawn, not modelled.
+- Sills and lower bumpers have no black trim; no dirt or chips on car paint.
+
+### Driver pose, every vehicle type
+
+Checked in the viewer with the driver the game seats (an everyday local in cars, the uniformed captain in
+buses): both hands closed on the rim in the double-decker, single-decker, taxi, saloon, executive saloon,
+SUV, hatch, lorry and police car. In the MPV and van the fixed interior camera sits inside the dashboard, so
+the hands are only partly in view there; not confirmed. In the cars the driver sits low: from the front
+only the top of the head clears the scuttle. Not corrected in this pass.
 
 ## First pass (before photographs were available)
 

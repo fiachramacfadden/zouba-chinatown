@@ -126,9 +126,25 @@ front dome, different lamp and mirror arrangement) and are not what the model fo
 The overall figures above should be re-read from a specification sheet for the O530 before they are
 relied on; they were not confirmed against a document here.
 
+## Taxi: Toyota Prius (XW50) shape
+
+The game's taxi is the `prius` body style: a 4.54 m liftback on a 2.70 m wheelbase with the upright
+boomerang tail lamps of the 2016-18 car. That is the model it most resembles and the one it stays.
+
+| Commons title | Date | Licence | Used for |
+| --- | --- | --- | --- |
+| File:(SGP-Singapore) ComfortDelgro Toyota Prius SH9179S rear 2024-05-03.jpg | 2024-05-03 | CC BY 4.0 | the operator's Prius from the rear three-quarter: tail, glass, lamp shape, where the markings sit |
+| File:(SGP-Singapore) Strides Taxi SHB5500K 2024-04-18.jpg | 2024-04-18 | CC BY 4.0 | front three-quarter (facelift front): headlamp outline, intake, wheels |
+| File:Strides Taxi SHB5597G (Singapore Premier Taxi) 12-08-2025.jpg; File:Strides Taxi SHB5570H(Singapore Taxi) 14-05-2024.jpg | 2025-08-12; 2024-05-14 | CC BY-SA 4.0 | general proportions |
+
+The Hyundai Ioniq and Kona photographs were looked through; the game's taxi is not that shape.
+The body's length, width, height and wheelbase (4.54, 1.76, 1.47-1.49, 2.70 m) were already the Prius's
+and were left. Not measured further from photographs in this pass.
+
 ## Other vehicles
 
-Not yet rebuilt against the photographs in this pass; see `README.md` for where each stands.
+Police car, private cars, van and lorry: not rebuilt against the photographs in this pass; see `README.md`.
+Their folders (`police`, `police_car`, `cars_sg`, `van_lorry_sg`) were not worked through.
 
 ## Third-party assets
 

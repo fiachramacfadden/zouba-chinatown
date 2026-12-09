@@ -819,21 +819,24 @@ function priusFascia(c: LayerCtx): Layer {
     // Headlamp: boomerang from beside the badge, round the corner, back along the wing.
     const cA = A(1.98); // front corner
     const hl: [number, number][] = [
-      [0.17, 0.655], [0.32, 0.68], [cA - 0.18, 0.705], [cA - 0.02, 0.725], [cA + 0.12, 0.75], [A(1.5), 0.815], [A(1.4), 0.835],
-      [A(1.52), 0.79], [cA + 0.1, 0.665], [cA - 0.02, 0.6], [cA - 0.07, 0.615], [cA - 0.16, 0.635], [0.3, 0.64],
+      // as photographed: a slim blade that starts at a point well out from the badge (body colour between),
+      // widens round the corner and tapers back along the wing
+      [0.41, 0.662], [0.5, 0.684], [cA - 0.18, 0.705], [cA - 0.02, 0.725], [cA + 0.12, 0.75], [A(1.5), 0.815], [A(1.4), 0.835],
+      [A(1.52), 0.79], [cA + 0.1, 0.665], [cA - 0.02, 0.6], [cA - 0.07, 0.615], [cA - 0.16, 0.635], [0.5, 0.648],
     ];
     smoothPath(ctx, hl);
     if (pass === 'color') {
       const g = ctx.createLinearGradient(0, 0.6, 0, 0.8);
-      g.addColorStop(0, '#5f6870');
-      g.addColorStop(0.5, '#c9d1d9');
-      g.addColorStop(1, '#3c434a');
+      // smoked housing: dark behind the cover, the bright parts are the projector and the light guide
+      g.addColorStop(0, '#2a3037');
+      g.addColorStop(0.5, '#59626b');
+      g.addColorStop(1, '#1c2126');
       ctx.fillStyle = g;
       ctx.fill();
       ctx.save();
       ctx.clip();
-      // inner chrome reflector bowls
-      for (const [a, b, r] of [[cA - 0.08, 0.66, 0.05], [cA + 0.05, 0.69, 0.042], [cA - 0.22, 0.665, 0.03]] as const) {
+      // projector and main-beam reflector bowls
+      for (const [a, b, r] of [[cA - 0.08, 0.66, 0.044], [cA + 0.05, 0.69, 0.034]] as const) {
         const rg = ctx.createRadialGradient(a - r * 0.3, b + r * 0.3, r * 0.1, a, b, r);
         rg.addColorStop(0, '#ffffff');
         rg.addColorStop(0.45, '#aab4be');
@@ -866,9 +869,9 @@ function priusFascia(c: LayerCtx): Layer {
       ctx.restore();
       // LED light guide: the L under the lamp
       ctx.strokeStyle = '#f4f8ff';
-      ctx.lineWidth = 0.011;
+      ctx.lineWidth = 0.008;
       ctx.lineCap = 'round';
-      smoothPath(ctx, [[0.28, 0.646], [cA - 0.16, 0.64], [cA - 0.04, 0.612], [cA + 0.08, 0.668], [A(1.53), 0.79]], false);
+      smoothPath(ctx, [[0.47, 0.652], [cA - 0.16, 0.64], [cA - 0.04, 0.612], [cA + 0.08, 0.668], [A(1.53), 0.79]], false);
       ctx.stroke();
       ctx.lineWidth = 0.004;
       ctx.strokeStyle = '#1b1f23';
@@ -882,7 +885,7 @@ function priusFascia(c: LayerCtx): Layer {
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 0.018;
-      smoothPath(ctx, [[0.28, 0.646], [cA - 0.16, 0.64], [cA - 0.04, 0.612], [cA + 0.08, 0.668], [A(1.53), 0.79]], false);
+      smoothPath(ctx, [[0.47, 0.652], [cA - 0.16, 0.64], [cA - 0.04, 0.612], [cA + 0.08, 0.668], [A(1.53), 0.79]], false);
       ctx.stroke();
       ctx.fillStyle = '#fff6dc';
       ctx.beginPath();
