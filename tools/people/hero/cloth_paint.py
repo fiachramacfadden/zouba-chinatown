@@ -50,7 +50,9 @@ def floral_print(px_per_mm=12.8, size_mm=160.0, palette=None, seed=4):
     """Returns linear RGB (n, n, 3). A ground colour with scattered five-petal flowers, buds, leaves and specks."""
     rng = np.random.default_rng(seed)
     n = int(round(px_per_mm * size_mm))
-    pal = palette or dict(ground=(72, 88, 128), petals=[(236, 226, 208), (226, 150, 138), (232, 196, 120), (246, 240, 232)], heart=(196, 142, 52), leaf=[(126, 156, 124), (98, 134, 116)], speck=(236, 232, 224), stem=(112, 140, 132))
+    # colours of a blouse that has been through the wash a few hundred times: the ground has lost depth, the pinks
+    # and yellows have gone chalky, nothing is brighter than the cloth's own white
+    pal = palette or dict(ground=(88, 98, 124), petals=[(222, 214, 200), (200, 152, 144), (210, 188, 140), (228, 224, 216)], heart=(178, 142, 86), leaf=[(128, 146, 128), (110, 130, 120)], speck=(220, 216, 208), stem=(118, 136, 130))
     P = {k: (lin(v) if not isinstance(v, list) else [lin(c) for c in v]) for k, v in pal.items()}
     img = np.empty((n, n, 3))
     img[:] = P["ground"]

@@ -79,10 +79,19 @@ def build(body, S, s, sx):
             p[:, 1] = top[:, 0 if side_i == 0 else -1, 1] if y is None else y
             cols.append(p)
         surf.append(np.stack(cols, 1))  # (n_a, rows, 3)
-    bot_c = np.linspace(-1, 1, 7)
-    Ab, Cb = np.meshgrid(aa, bot_c, indexing="ij")
-    bot = o + Ab[..., None] * f + (mid[:, None] + (half[:, None] + 0.0015) * Cb)[..., None] * r
-    bot[..., 1] = -SOLE
+    # the outsole: chevron grooves 2.5 mm deep across the ball and heel, a smooth waist between them, worn
+    # shallower under the heel's outer edge and the ball (where a sole wears first)
+    aa2 = np.linspace(a0, a1, n_a * 4)
+    bot_c = np.linspace(-1, 1, 25)
+    Ab, Cb = np.meshgrid(aa2, bot_c, indexing="ij")
+    mid2, half2 = np.interp(aa2, aa, mid), np.interp(aa2, aa, half)
+    bot = o + Ab[..., None] * f + (mid2[:, None] + (half2[:, None] + 0.0015) * Cb)[..., None] * r
+    tt = (Ab - a0) / (a1 - a0)
+    zone = np.clip(1 - np.abs(tt - 0.25) / 0.2, 0, 1) + np.clip(1 - np.abs(tt - 0.74) / 0.22, 0, 1)
+    wave = np.sin((Ab + 0.006 * np.abs(Cb)) * 2 * np.pi / 0.011)
+    groove = np.clip((wave - 0.25) / 0.25, 0, 1) * np.clip(zone * 3, 0, 1) * (np.abs(Cb) < 0.9)
+    worn = 1 - 0.6 * np.exp(-(((tt - 0.06) / 0.08) ** 2 + ((Cb * sx - 0.6) / 0.5) ** 2)) - 0.4 * np.exp(-(((tt - 0.72) / 0.1) ** 2 + (Cb / 0.7) ** 2))
+    bot[..., 1] = -SOLE + 0.0025 * groove * np.clip(worn, 0.15, 1)
     P, T, col, uv = [], [], [], []
     k = 0
 
@@ -105,7 +114,9 @@ def build(body, S, s, sx):
         P.append(g.reshape(-1, 3)); T.append(ct.grid_mesh(g) + k); col.append(cg.reshape(-1, 3))
         uu = np.stack([np.broadcast_to(aa[:, None], g.shape[:2]), g[..., 1]], -1) / 0.04
         uv.append(uu.reshape(-1, 2)); k += g.shape[0] * g.shape[1]
-    add(bot, rubber, np.stack([Ab, mid[:, None] + half[:, None] * Cb], -1) / 0.04)
+    k_bot = k
+    add(bot, rubber, np.stack([Ab, mid2[:, None] + half2[:, None] * Cb], -1) / 0.04)
+    col[-1][:] = rubber[None, :] * (1 - 0.55 * groove.reshape(-1, 1)) + np.array([0.035, 0.03, 0.024])[None, :] * (0.25 + 0.75 * (1 - np.clip(worn, 0, 1)).reshape(-1, 1))  # dust in the grooves, scuffed where worn
     # the blunt ends at toe and heel: the same wall, run across
     for e in (0, -1):
         cols = []
@@ -123,6 +134,7 @@ def build(body, S, s, sx):
     sole = dict(pos=P, tris=T, color=np.concatenate([np.concatenate(col), np.ones((len(P), 1))], 1), uv0=np.concatenate(uv))
     # ---- straps
     trim = ct.Trim()
+    buckle_at = None
     L = a.max() - a.min()
     heel = a.min()
     axis_y = 0.022
@@ -140,7 +152,7 @@ def build(body, S, s, sx):
             d = native.raycast(body.P[vid], ftris, org, -dirs, 0.14)
             rad = np.where(d < 0.14, 0.12 - d, 0.02)
             rad = ndimage.gaussian_filter1d(np.maximum(rad, 0.015), 1.2)
-            p = cen + dirs * (rad + 0.0022)[:, None]
+            p = cen + dirs * (rad + 0.0012)[:, None]
             # the ends come down to the edge of the sole
             for end, sgn in ((0, -1), (-1, 1)):
                 anchor = o + av * f + (cm + sgn * (hw + 0.0005)) * r + np.array([0, -0.004, 0])
@@ -168,6 +180,12 @@ def build(body, S, s, sx):
         for e in (0, -1):
             g = np.stack([outer[e], inner[e]])
             trim.add(g, np.zeros((2 * n_s, body.W.shape[1])), np.stack([uv0[e], uv0[e]]), np.stack([uv1[e], uv1[e]]) * [1, 0] + [0, ct.band_v("placket", 0.014)], ct.grid_mesh(g))
+        if f0 < 0.4:  # the rear strap closes with a small frame buckle on the outer side of the foot
+            jb = n_s - 6 if sx > 0 else 5
+            c0 = outer[n_w // 2, jb] + nrm[n_w // 2, jb] * 0.0034
+            along = outer[n_w // 2, jb + 1] - outer[n_w // 2, jb - 1]
+            across = outer[-1, jb] - outer[0, jb]
+            buckle_at = (c0, along / np.linalg.norm(along), across / np.linalg.norm(across), np.linalg.norm(across))
         if tab:  # the closing tab: a second layer over the outer side, ending in a rounded pull
             j0, j1 = (n_s - 13, n_s - 3) if sx > 0 else (3, 13)
             seg = outer[1:-1, j0:j1] + nrm[1:-1, j0:j1] * 0.0022
@@ -182,11 +200,12 @@ def build(body, S, s, sx):
                 g = np.stack([seg[e], seg[e] - nrm[1:-1, j0:j1][e] * 0.002])
                 trim.add(g, np.zeros((g.shape[0] * g.shape[1], body.W.shape[1])), np.zeros(g.shape[:2] + (2,)), np.zeros(g.shape[:2] + (2,)) + [0, ct.band_v("placket", 0.014)], ct.grid_mesh(g))
     straps = trim.result()
+    buckle = _buckle(buckle_at) if buckle_at is not None else None
     # skin both to the foot: every vertex takes the weights of the nearest point of the foot
     from scipy.spatial import cKDTree
     kd = cKDTree(FP)
     Wf = body.W[vid]
-    for part in (sole, straps):
+    for part in (sole, straps) + ((buckle,) if buckle is not None else ()):
         _, i = kd.query(part["pos"])
         w = Wf[i].copy()
         # only foot and toe bones (a strap must not follow the shin)
@@ -196,4 +215,37 @@ def build(body, S, s, sx):
         w[z, body.col[f"{S}Foot"]] = 1
         part["W"] = w / w.sum(1, keepdims=True)
         part["nrm"] = mhlib.tri_normals(part["pos"], part["tris"])
-    return sole, straps
+    return sole, straps, buckle
+
+
+def _buckle(at):
+    """A plain rectangular frame buckle with its prong: square-section wire, sized to the strap."""
+    c, e_a, e_w, width = at
+    n = np.cross(e_a, e_w)
+    n /= np.linalg.norm(n)
+    hw, hl, t = width * 0.5 + 0.0025, 0.0085, 0.0011
+    P, T = [], []
+
+    def bar(p0, p1):
+        d = p1 - p0
+        d = d / np.linalg.norm(d)
+        s1 = np.cross(d, n)
+        k = len(P) * 8
+        for q in (p0, p1):
+            for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                pts.append(q + s1 * a * t + n * b * t)
+        base = len(pts) - 8
+        for i in range(4):
+            j = (i + 1) % 4
+            tri.extend([[base + i, base + j, base + 4 + i], [base + j, base + 4 + j, base + 4 + i]])
+        tri.extend([[base, base + 2, base + 1], [base, base + 3, base + 2], [base + 4, base + 5, base + 6], [base + 4, base + 6, base + 7]])
+
+    pts, tri = [], []
+    cs = [c + e_a * a * hl + e_w * b * hw for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for i in range(4):
+        bar(cs[i], cs[(i + 1) % 4])
+    bar(c - e_a * hl, c + e_a * hl * 0.95 + n * 0.0012)       # the prong, resting on the far bar
+    bar(c - e_a * hl - e_w * hw * 0.5, c - e_a * hl + e_w * hw * 0.5)
+    pos = np.array(pts)
+    tris = np.array(tri)
+    return dict(pos=pos, tris=tris, uv0=np.zeros((len(pos), 2)), color=np.tile([0.62, 0.58, 0.50, 1.0], (len(pos), 1)))

@@ -53,6 +53,7 @@ varying vec3 vSkRestN;
 vec3 skNr, skNg, skNb, skNgeo;
 float skThin = 0.0;
 float skToksvig = 0.0;
+float skCurve = 1.0;
 vec3 skLightRaw = vec3( 0.0 );
 vec3 skShadowTint( float s ) {
 	// the edge of a shadow on skin is red: red light bleeds furthest sideways under the surface
@@ -62,6 +63,13 @@ vec3 skShadowTint( float s ) {
 
 const NORMAL = /* glsl */ `
 skNgeo = normal;
+{
+	// how tightly the surface turns here: light that enters skin comes out a few millimetres away, so on a nose or
+	// an ear (radius under a centimetre) it reaches well round the form, and on a cheek or forehead hardly at all.
+	// 1 = a 2 cm radius, the reference the scatter widths are given for.
+	float dn = length( fwidth( normal ) ), dp = length( fwidth( vViewPosition ) );
+	skCurve = clamp( 0.02 * dn / max( dp, 1e-7 ), 0.4, 1.9 );
+}
 #ifdef USE_NORMALMAP_TANGENTSPACE
 	vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
 	vec3 mapSoft = texture2D( normalMap, vNormalMapUv, 3.0 ).xyz * 2.0 - 1.0;
@@ -117,13 +125,19 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
 	m2.roughness = max( material.roughness * 0.52, 0.09 );
 	reflectedLight.directSpecular += irradiance * ( 0.82 * BRDF_GGX( L, geometryViewDir, geometryNormal, material ) + 0.18 * BRDF_GGX( L, geometryViewDir, geometryNormal, m2 ) );
 	// diffuse with per-channel softened normals and wrap (energy kept)
-	vec3 w = skScatter * ( 0.75 + 0.9 * skThin );
+	vec3 w = skScatter * ( 0.75 + 0.9 * skThin ) * skCurve;
 	vec3 ndl = vec3( dot( skNr, L ), dot( skNg, L ), dot( skNb, L ) );
 	vec3 dif = max( ndl + w, vec3( 0.0 ) ) / ( ( 1.0 + w ) * ( 1.0 + w ) );
 	// what the wrap adds past the true terminator is light that travelled under the skin: tint it
 	vec3 direct = max( ndl, vec3( 0.0 ) );
 	vec3 bleed = max( dif - direct * ( 1.0 / ( ( 1.0 + w ) * ( 1.0 + w ) ) ), vec3( 0.0 ) );
-	vec3 difCol = directLight.color * ( dif - bleed ) + directLight.color * bleed * vec3( 1.0, 0.55, 0.42 );
+	// light only creeps a little way round a form: where the surface as a whole faces well away from the light
+	// there is a head in the way, whatever a wrinkle's own slope says (without this, a backlit face in the game,
+	// whose shadow map is too coarse to shade the face from its own head, lit every crease orange)
+	float skFacing = smoothstep( -0.30, 0.05, dot( skNgeo, L ) );
+	bleed *= skFacing;
+	dif = min( dif, direct * ( 1.0 / ( ( 1.0 + w ) * ( 1.0 + w ) ) ) + bleed );
+	vec3 difCol = directLight.color * ( dif - bleed ) + directLight.color * bleed * vec3( 1.0, 0.68, 0.56 );
 	reflectedLight.directDiffuse += difCol * BRDF_Lambert( material.diffuseColor );
 	// light through thin parts, lit from behind (taken before the shadow test: the part shadows itself)
 	float back = saturate( dot( - skNgeo, L ) * 0.75 + 0.25 );
@@ -169,8 +183,10 @@ export function makeSkinMaterial(maps: SkinMaps, o: SkinOptions = {}): THREE.Mes
       .replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? get\w*Shadow\([^;]*\) : 1\.0);/g, 'skLightRaw = directLight.color; directLight.color *= skShadowTint( $1 );')
       .replace(/(RE_Direct\( directLight)/g, '$1')
       .replace('vec3 geometryNormal = normal;', 'vec3 geometryNormal = normal;\nmaterial.roughness = min( 1.0, sqrt( material.roughness * material.roughness + skToksvig ) );\nskThin = texture2D( roughnessMap, vRoughnessMapUv ).b;');
+    // sky and bounce light take the softened normal (a per-channel split was tried here: under the game's light,
+    // bright above and dark below, it drew red lines along every crease)
     const maps2 = C.lights_fragment_maps.replace('getIBLIrradiance( geometryNormal )', 'getIBLIrradiance( skNg )');
-    const ao = C.aomap_fragment.replace('reflectedLight.indirectDiffuse *= ambientOcclusion;', 'reflectedLight.indirectDiffuse *= pow( vec3( ambientOcclusion ), vec3( 0.90, 1.0, 1.04 ) );');
+    const ao = C.aomap_fragment.replace('reflectedLight.indirectDiffuse *= ambientOcclusion;', 'reflectedLight.indirectDiffuse *= pow( vec3( ambientOcclusion ), vec3( 0.95, 1.0, 1.02 ) ) * vec3( 1.10, 0.97, 0.93 );' /* sky and bounce light come back out of skin a little redder, as the sun's does */);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PARS)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
@@ -179,7 +195,7 @@ export function makeSkinMaterial(maps: SkinMaps, o: SkinOptions = {}): THREE.Mes
       .replace('#include <lights_fragment_maps>', maps2)
       .replace('#include <aomap_fragment>', ao);
   };
-  m.customProgramCacheKey = () => 'heroSkin1';
+  m.customProgramCacheKey = () => 'heroSkin4';
   return m;
 }
 

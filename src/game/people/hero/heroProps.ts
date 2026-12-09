@@ -1,7 +1,7 @@
 // What the hero wears and carries that is not cloth: reading glasses on a neck cord, the woven striped market
 // bag with her shopping, and a coin purse. Geometry and textures come from tools/people/hero/build_props.py.
 //
-//   glasses  'hanging' (default: on her chest from the cord), 'worn' (low on the nose), 'none'
+//   glasses  'none' (default), 'worn' (low on the nose); 'hanging' is kept as a name but draws nothing (no cord)
 //   bag      in her left hand: fingers hooked through the handles, the bag a damped pendulum hung from them
 //            that answers the hand's motion and is kept off the leg
 //   purse    in her right hand, or 'none'
@@ -271,7 +271,7 @@ export async function addProps(hero: HeroPerson): Promise<void> {
   const mW = new THREE.Matrix4(), inv = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), fwd = new THREE.Vector3();
   let started = false;
-  let state = { glasses: 'hanging' as GlassesState, bag: true, purse: true };
+  let state = { glasses: 'none' as GlassesState, bag: true, purse: true };
   const legBones = ['LeftUpLeg', 'LeftLeg', 'LeftFoot'].map((n) => hero.bones.get(n)!);
   const grip = () => {
     // the handles lie across the palm side of the first finger joints
@@ -376,8 +376,10 @@ export async function addProps(hero: HeroPerson): Promise<void> {
     pose('R', state.purse ? CURL_PURSE : null);
   };
   const show = () => {
-    for (const m of worn) m.visible = state.glasses === 'worn';
-    for (const m of hang) m.visible = state.glasses === 'hanging';
+    // No neck cord: it floated clear of the neck and read as a stray black line. Without it there is nothing to
+    // hang the pair from, so 'hanging' draws nothing (the pair is in her bag) until a cord that drapes exists.
+    for (const m of worn) m.visible = state.glasses === 'worn' && !m.name.includes('cord');
+    for (const m of hang) m.visible = false;
     for (const m of purse) m.visible = state.purse;
     if (bag) bag.visible = state.bag;
   };
@@ -420,7 +422,7 @@ export async function addProps(hero: HeroPerson): Promise<void> {
   hero.shotHooks.push((spec) => {
     const s = spec as { flags?: Record<string, unknown>; clip?: string | null; t?: number };
     const f = s.flags ?? {};
-    state = { glasses: (f.glasses as GlassesState) ?? 'hanging', bag: f.bag !== false, purse: f.purse !== false };
+    state = { glasses: (f.glasses as GlassesState) ?? 'none', bag: f.bag !== false, purse: f.purse !== false };
     if (f.lens === 'refract') props.setLens('refract');
     show();
     applyHands();

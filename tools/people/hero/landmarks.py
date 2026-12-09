@@ -56,11 +56,19 @@ def find(b, v):
     L["labiomental"] = lower
     # nose wings: widest points of the nose at the height of its base
     for side, sx in (("l", 1), ("r", -1)):
-        m = (hp[:, 1] > L["subnasale"][1] - 0.002) & (hp[:, 1] < L["nose_tip"][1] + 0.006) & (hp[:, 2] > L["subnasale"][2] - 0.012) & (np.abs(hp[:, 0]) < 0.03)
+        # the wing: walking outward at the height of the nose's base, the surface stands proud of the cheek and then
+        # falls away steeply; the wing's outer face is where it falls fastest
+        sn, nt = L["subnasale"], L["nose_tip"]
+        m = (hp[:, 1] > sn[1] - 0.001) & (hp[:, 1] < nt[1] + 0.004) & (hp[:, 2] > sn[2] - 0.02) & (hp[:, 0] * sx > 0.004) & (hp[:, 0] * sx < 0.032)
         q = hp[m]
-        # the wing is the outermost point that still stands proud of the cheek
-        zc = q[:, 2] - (L["subnasale"][2] - 0.012)
-        L[f"ala_{side}"] = q[(q[:, 0] * sx + zc * 0.3).argmax()]
+        edges = np.arange(0.006, 0.0321, 0.001)
+        zmax = np.array([q[(q[:, 0] * sx >= a) & (q[:, 0] * sx < a + 0.002), 2].max(initial=-1) for a in edges])
+        ok = zmax > 0
+        zf = np.interp(edges, edges[ok], zmax[ok])
+        drop = zf[:-2] - zf[2:]
+        x_w = edges[1:-1][drop.argmax()] + 0.001
+        near = q[np.abs(q[:, 0] * sx - x_w) < 0.0025]
+        L[f"ala_{side}"] = near[np.abs(near[:, 1] - np.median(near[:, 1])).argmin()] if len(near) else q[(q[:, 0] * sx).argmax()]
         # ear: centroid of far lateral vertices
         e = hp[(hp[:, 0] * sx > np.abs(hp[:, 0]).max() - 0.012)]
         L[f"ear_{side}"] = e.mean(axis=0)
