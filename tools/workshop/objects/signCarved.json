@@ -1,0 +1,188 @@
+{
+ "title": "Sign type 1: traditional carved timber signboard (record: Tong Heng 東興, South Bridge Rd)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    0,
+    1.6,
+    4.4
+   ],
+   "target": [
+    0,
+    3.15,
+    0
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "threeq": {
+   "pos": [
+    2.2,
+    1.7,
+    2.6
+   ],
+   "target": [
+    0.1,
+    3.25,
+    0
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "close": {
+   "pos": [
+    0.55,
+    3.3,
+    0.95
+   ],
+   "target": [
+    0.3,
+    3.36,
+    0.05
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "rake": {
+   "pos": [
+    -0.75,
+    3.3,
+    0.8
+   ],
+   "target": [
+    -0.3,
+    3.37,
+    0.05
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 1.45,
+    "el": 0.28
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "hook": {
+   "pos": [
+    1.15,
+    3.95,
+    0.5
+   ],
+   "target": [
+    0.64,
+    3.76,
+    0.08
+   ],
+   "fov": 34,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  },
+  "foot": {
+   "pos": [
+    0.9,
+    2.8,
+    0.55
+   ],
+   "target": [
+    0.64,
+    2.98,
+    0.06
+   ],
+   "fov": 34,
+   "sun": {
+    "az": 0.75,
+    "el": 0.95
+   }
+  }
+ },
+ "sheetTop": [
+  {
+   "label": "BEFORE (the flat board the game drew) and AFTER, straight on from the street, same camera",
+   "items": [
+    {
+     "img": "before-lod0-context",
+     "cap": "before: {before-lod0.record}"
+    },
+    {
+     "img": "after-lod0-context",
+     "cap": "after: {after-lod0.sign}"
+    }
+   ]
+  },
+  {
+   "label": "BEFORE and AFTER, three-quarter",
+   "items": [
+    {
+     "img": "before-lod0-threeq",
+     "cap": "before"
+    },
+    {
+     "img": "after-lod0-threeq",
+     "cap": "after"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (lamp batten over the board) and the typeface comparison",
+   "items": [
+    {
+     "file": "after-lod0-context-night.png",
+     "cap": "night"
+    },
+    {
+     "file": "strip.png",
+     "cap": "typeface strips drawn with the bundled faces"
+    }
+   ]
+  }
+ ],
+ "sheetExtra": [
+  "hook",
+  "foot"
+ ],
+ "numbers": [
+  "sign alone, triangles LOD 0 / 1 / 2: {after-lod0.signTris}",
+  "face texture LOD 0: {after-lod0.faceTexture}; LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+  "hardware: shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; face: albedo + normal + ORM + one shared detail tile = 4 samplers"
+ ],
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Lim_Chee_Guan_sign.jpg",
+   "date": "2013-03-29",
+   "licence": "CC0",
+   "note": "gilt characters on a dark red ground under the canopy (lower edge of the photo)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Shops_along_South_Bridge_Road,_Singapore_-_20120103-02.jpg",
+   "date": "2012-01-03",
+   "licence": "CC BY-SA 3.0",
+   "note": "brush characters read right to left on old South Bridge Rd fronts"
+  },
+  {
+   "page": "https://www.roots.gov.sg/ich-landing/ich/making-of-wooden-signboards",
+   "date": "read 2026-12-09 (search extract)",
+   "licence": "text source",
+   "note": "how carved boards are made: teak, incised characters, gold leaf, lacquer"
+  }
+ ],
+ "fallsShort": [
+  "No close photograph of a Chinatown carved board is in the reference set (the street views show them small), so the frame moulding, cut depth (9 mm here) and the iron fixings are a plausible standard, not copied from one board.",
+  "The characters are a brush typeface (Yuji Syuku, or Zen Antique / LXGW WenKai where it lacks a character), not a calligrapher's own hand: every board of a face shares its letterforms. No true clerical (lishu) face under an open licence covered the traditional characters, so lishu boards are absent.",
+  "The date column uses a stock formula and the seal two auspicious characters in the antique face; real boards name the donor and calligrapher and their seals are cut in seal script.",
+  "The carving is a normal map over a flat face (V-cut from a distance transform): right in raking light, but there is no true recess at a grazing view, and the chisel facets are a by-product of the transform.",
+  "English under the characters is shown on every carved board that has an English name in the data; many real boards carry Chinese only.",
+  "The lamp batten lights the board at night through an emission wash painted into the face, not a real light: it does not light the wall around it."
+ ]
+}
