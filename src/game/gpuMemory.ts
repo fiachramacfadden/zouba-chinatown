@@ -33,6 +33,8 @@ export let textureBytesReleased = 0;
 export function releaseSource(src: THREE.Source) {
   const d: any = src.data;
   if (!d || d.zbReleased) return;
+  // the bake script (tools/textures/bake.mjs) reads these canvases after the game is up
+  if (d.zbAtlas && typeof location !== 'undefined' && /[?&]bake=1\b/.test(location.search)) return;
   const w = d.width ?? 0, h = d.height ?? 0;
   const thumb = thumbnail(d);
   if (typeof ImageBitmap !== 'undefined' && d instanceof ImageBitmap) d.close();

@@ -257,4 +257,107 @@ export const KTX_MANIFEST: Record<string, unknown> = {
   "/textures/pbr/tpl_timber_rough.jpg": {"k":"d","m":"e","a":0,"v":[[1024,1024,"/ktx/textures/pbr/tpl_timber_rough.1024.3e6ac0b8d4.ktx2",117812,699051],[512,512,"/ktx/textures/pbr/tpl_timber_rough.512.b97dccbb22.ktx2",37429,174763]],"t":[0,0,1],"p":"VFRU/1VVVf9VVVX/VVVV/1VVVf9VVVX/VVVV/1VVVf9TU1P/U1NT/1NTU/9TU1P/VFRU/1RUVP9TU1P/U1NT/w=="},
   "/textures/sky_kloppenheim_03_top.jpg": {"k":"c","m":"u","a":0,"v":[[4096,1024,"/ktx/textures/sky_kloppenheim_03_top.4096.44c542735f.ktx2",939182,4194304],[2048,512,"/ktx/textures/sky_kloppenheim_03_top.2048.079bef1910.ktx2",367124,1048576]],"t":[0,0,1],"p":"oqOp/6aorv+ur7T/mp2l/3N5h/+ys7f/xsbJ/3B2hf9YYnX/pqes/66xuf9PXHT/gYWM/42Rl/+boar/j5Oa/w=="},
   "/textures/tree_bark.jpg": {"k":"c","m":"e","a":0,"v":[[256,1024,"/ktx/textures/tree_bark.256.c04ecdeeff.ktx2",106511,174763],[128,512,"/ktx/textures/tree_bark.128.b9d7cadf44.ktx2",30580,43691]],"t":[0,0,1],"p":"f3dy/4J7c/+AeXP/enRv/3t0b/99dGz/fnl2/3lzb/+Be3b/gXt1/4R+ef+BeXL/hHt1/4J7dv98cWz/gXdw/w=="},
+  "/baked/shopfronts.png": {"k":"c","m":"u","a":0,"v":[[4096,2048,"/baked/shopfronts.4096.c96df03fd5.ktx2",1661918,11184811],[2048,1024,"/baked/shopfronts.2048.a581ba70b5.ktx2",839456,2796203]],"t":[0,0,1],"p":"mIh4/6yRg/+foZ7/raWX/4F9e/+knZb/tqqY/6qhlf+UhXT/hm1k/7KViv+bhnP/qJuW/6WIf/+up6T/oqea/w==","b":"4a2bd860adcf"},
+  "/baked/shop-signs.png": {"k":"c","m":"u","a":1,"v":[[2048,12288,"/baked/shop-signs.2048.a72fa77eb7.ktx2",5526312,33554432],[1024,6144,"/baked/shop-signs.1024.5198e13434.ktx2",2290434,8388608]],"t":[0,0,1],"p":"jYuF/4yFgf+MiIT/h356/5SNiPyVjYj8lY+N/INzcPyTg3//koR//5SEfv+TfHj/a2hosImDf7CJdW6wlJGKqg==","b":"4a2bd860adcf"},
+  "/baked/shop-upper.png": {"k":"c","m":"u","a":0,"v":[[2048,2048,"/baked/shop-upper.2048.cd4f31cf76.ktx2",1046486,5592405],[1024,1024,"/baked/shop-upper.1024.2136093356.ktx2",517817,1398101]],"t":[0,0,1],"p":"vLak/7qxnv+0sqP/vK+Y/7WniP+4pIX/vKeP/8Gvk/+rpZT/s66i/66ilf+pqpr/r6OY/6uupP+pq6D/r6GS/w==","b":"4a2bd860adcf"},
+  "/baked/shop-details.png": {"k":"c","m":"u","a":0,"v":[[1024,1024,"/baked/shop-details.1024.6893098517.ktx2",319682,1398101]],"t":[0,0,0],"p":"7ejb/+zn2f/n4tX/5uLU/+Lbzv/l3tL/3djL/93VyP9ZOCz/i3Rq/1lhTv9sLyX/hGlZ/6iZlv98g3f/pDo6/w==","b":"4a2bd860adcf"},
+  "/baked/shop-blades.png": {"k":"c","m":"u","a":1,"v":[[1024,2944,"/baked/shop-blades.1024.41b78516af.ktx2",757358,4019541],[512,1472,"/baked/shop-blades.512.1505bacece.ktx2",329427,1004885]],"t":[0,0,1],"p":"a2Ja/5KCgv+BgX3/gYCB/0A7Nf+DcnH/ZWFg/8u6tv1+f37/Ym1e/1pZQP+Jh4T/jo2J/1hbUv9wYV/9jG9Z1Q==","b":"4a2bd860adcf"},
+};
+// GLB url -> [the same GLB without its images, its bytes, the original's bytes]
+export const KTX_GLB: Record<string, [string, number, number]> = {
+ "/models/casual_female.glb": [
+  "/ktx/models/casual_female.0c6fe80326.glb",
+  658512,
+  943704
+ ],
+ "/models/casual_male.glb": [
+  "/ktx/models/casual_male.ac512858d2.glb",
+  658588,
+  1553520
+ ],
+ "/models/casual_male_2.glb": [
+  "/ktx/models/casual_male_2.eab2cf7456.glb",
+  347596,
+  436976
+ ],
+ "/models/rb/Business_Female_03.glb": [
+  "/ktx/models/rb/Business_Female_03.1cb89f04ed.glb",
+  106612,
+  331648
+ ],
+ "/models/rb/Business_Male_02.glb": [
+  "/ktx/models/rb/Business_Male_02.1e851a41df.glb",
+  93688,
+  330708
+ ],
+ "/models/rb/Business_Male_06.glb": [
+  "/ktx/models/rb/Business_Male_06.0eda970188.glb",
+  83904,
+  308364
+ ],
+ "/models/rb/Chef_Female_01.glb": [
+  "/ktx/models/rb/Chef_Female_01.11e23e241b.glb",
+  92372,
+  313256
+ ],
+ "/models/rb/Female_Adult_03.glb": [
+  "/ktx/models/rb/Female_Adult_03.12c6aa66ee.glb",
+  115532,
+  408448
+ ],
+ "/models/rb/Female_Adult_06.glb": [
+  "/ktx/models/rb/Female_Adult_06.14d59a9124.glb",
+  91828,
+  327032
+ ],
+ "/models/rb/Female_Adult_08_BusinessFemale01.glb": [
+  "/ktx/models/rb/Female_Adult_08_BusinessFemale01.9c1e981762.glb",
+  103492,
+  423324
+ ],
+ "/models/rb/Female_Adult_08_FemaleAdult03.glb": [
+  "/ktx/models/rb/Female_Adult_08_FemaleAdult03.e1a0983c09.glb",
+  103492,
+  405956
+ ],
+ "/models/rb/Female_Adult_11_Hongle.glb": [
+  "/ktx/models/rb/Female_Adult_11_Hongle.2213c3a014.glb",
+  144176,
+  1034712
+ ],
+ "/models/rb/Female_Adult_17_BusinessFemale03.glb": [
+  "/ktx/models/rb/Female_Adult_17_BusinessFemale03.f24a199cac.glb",
+  101024,
+  369548
+ ],
+ "/models/rb/Male_Adult_01_BusinessMale06.glb": [
+  "/ktx/models/rb/Male_Adult_01_BusinessMale06.dc414053f1.glb",
+  93664,
+  353588
+ ],
+ "/models/rb/Male_Adult_09.glb": [
+  "/ktx/models/rb/Male_Adult_09.792e4fdb00.glb",
+  91460,
+  371516
+ ],
+ "/models/rb/Male_Adult_11_BusinessMale02.glb": [
+  "/ktx/models/rb/Male_Adult_11_BusinessMale02.306ad5238d.glb",
+  82640,
+  309780
+ ],
+ "/models/rb/Male_Adult_11_MaleAdult17.glb": [
+  "/ktx/models/rb/Male_Adult_11_MaleAdult17.c4a3a7b0e9.glb",
+  82640,
+  327056
+ ],
+ "/models/rb/Male_Adult_15.glb": [
+  "/ktx/models/rb/Male_Adult_15.f26fb30a70.glb",
+  88780,
+  377768
+ ],
+ "/models/rb/Male_Adult_16_MaleAdult10.glb": [
+  "/ktx/models/rb/Male_Adult_16_MaleAdult10.e3d279d8dc.glb",
+  85784,
+  310052
+ ]
 };

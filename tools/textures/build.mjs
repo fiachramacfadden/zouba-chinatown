@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { ruleFor, TIERS } from './rules.mjs';
+import { fetchPack, packKey } from './pack.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -216,6 +217,16 @@ async function main() {
     rows.push({ s, rule, opts, W, H, variants, tierIndex, thumb });
   }
 
+  // -- baked canvas atlases (bake.mjs): files in public/baked, listed in baked.json
+  const baked = fs.existsSync(BAKED) ? JSON.parse(fs.readFileSync(BAKED, 'utf8')).entries : {};
+  const bakedRels = Object.values(baked).flatMap((e) => e.v.map((v) => v[2].replace(/^\//, '')));
+  const rels = [...[...wanted].map((f) => 'ktx/' + path.relative(OUT, f).split(path.sep).join('/')), ...bakedRels];
+  // -- the prebuilt pack (pack.mjs): fetched when something is missing, before encoding the rest
+  if (!CHECK && !ONLY && !TRIAL && (jobs.length || bakedRels.some((r) => !fs.existsSync(path.join(PUB, r))))) {
+    if (await fetchPack(packKey(rels.filter((r) => r.endsWith('.ktx2'))))) for (let i = jobs.length - 1; i >= 0; i--) if (fs.existsSync(jobs[i].out)) jobs.splice(i, 1);
+    jobs.forEach((j, i) => (j.id = i));
+  }
+
   if (CHECK) {
     const stale = walk(OUT).filter((f) => f.endsWith('.ktx2') && !wanted.has(f));
     if (jobs.length || (!ONLY && stale.length)) {
@@ -275,6 +286,9 @@ async function main() {
     glbMap[url] = ['/ktx/' + rel, fs.statSync(out).size, fs.statSync(f).size];
   }
 
+  // what a pack of this tree holds (pack.mjs)
+  if (!ONLY && !TRIAL) fs.writeFileSync(path.join(HERE, '.texpack.list'), [...[...wanted].map((f) => 'ktx/' + path.relative(OUT, f).split(path.sep).join('/')), ...bakedRels].sort().join('\n') + '\n');
+
   // -- stale outputs
   if (!ONLY) for (const f of walk(OUT)) if (/\.(ktx2|glb)$/.test(f) && !wanted.has(f)) fs.unlinkSync(f);
 
@@ -301,8 +315,12 @@ async function main() {
     for (const v of vs) if (v.psnr !== undefined) acc.minPsnr = Math.min(acc.minPsnr, v.psnr);
     groups.set(g, acc);
   }
-  // baked canvas atlases are encoded by bake.mjs: listed as they are
-  if (fs.existsSync(BAKED)) Object.assign(manifest, JSON.parse(fs.readFileSync(BAKED, 'utf8')).entries);
+  // baked canvas atlases: listed as they are, but only if their files are here (they cannot be
+  // encoded in this build; without them the game paints its own canvases)
+  for (const [url, e] of Object.entries(baked)) {
+    if (e.v.every((v) => fs.existsSync(path.join(PUB, v[2])))) manifest[url] = e;
+    else console.warn(`textures: baked atlas ${url} is missing its files (no pack?): the game will paint it`);
+  }
   if (!ONLY && !TRIAL) {
     fs.writeFileSync(INDEX, JSON.stringify(newIndex, null, 1) + '\n');
     const body = Object.entries(manifest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n');

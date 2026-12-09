@@ -19,6 +19,24 @@ How textures get to the GPU, and what to do when you add one. Budgets are in
 A texture with no KTX2 copy still works: the game loads the original and logs
 `[ktx] no KTX2 copy of ...`. `npm run textures:check` exits 1 if anything is missing or stale.
 
+## The prebuilt pack
+
+Encoding everything from nothing takes about 33 CPU-minutes (6 to 7 minutes on six cores), too long
+for a deploy build. So the generated files (`public/ktx` and `public/baked`) also live as one tar in
+a private Cloud Storage bucket:
+
+- `ZB_TEXPACK_BUCKET=<bucket name>` turns it on. Without it nothing is fetched or sent and the build
+  encodes whatever is missing.
+- A build that is missing files downloads `texpack-<key>.tar` (the key is a hash of the file names
+  the build wants), or failing that `texpack-latest.tar`, unpacks it and encodes only what is still
+  missing. With the pack a cold build's texture step takes about 15 seconds.
+- `npm run textures:pack` uploads the pack for the current tree (after `npm run build`, and after
+  the bake if canvases changed). Do this before deploying a change to textures or baked atlases.
+- Access: locally your logged-in `gcloud` account; in Cloud Build the build's service account
+  (it needs `roles/storage.objectViewer` on the bucket), passed to the Dockerfile as the build
+  argument `ZB_TEXPACK_BUCKET`. Baked atlases cannot be made in the deploy build at all: if the pack
+  is not there, the game paints those canvases itself, as it did before.
+
 ## What happens
 
 `tools/textures/build.mjs` reads every image under `public/textures` and `public/models/rbhd`, and
@@ -99,13 +117,13 @@ Textures painted on a canvas at run time cannot be KTX2 files as they stand. Rul
 - A bake belongs to one exact state of `src/` (a hash of the tree, `tools/textures/bakekey.mjs`).
   After any change to code or data the game paints its own canvases again until the bake is re-run:
   a stale bake costs memory but can never show an old picture. Order on merge:
-  `npm run build && npm run textures:bake && npm run build`.
+  `npm run build && npm run textures:bake && npm run build && npm run textures:pack`.
 - Do not bake a canvas whose layout depends on `measureText` (the bake is painted with the baking
   machine's fonts, the layout would be computed with the player's), one that is read back with
   `getImageData`, repainted, or drawn into another canvas.
 - Bake on a Mac: the atlases are painted with the fonts the game's look was designed with (PingFang,
-  Songti, Kaiti). The bake cannot run in the deploy build, so `public/baked` and `baked.json` are
-  committed.
+  Songti, Kaiti). The bake cannot run in the deploy build: its files travel in the prebuilt pack (above),
+  and `tools/textures/baked.json` is committed.
 
 ## Checking your numbers
 

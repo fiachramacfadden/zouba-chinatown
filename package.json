@@ -13,7 +13,8 @@
     "test:quiz-gate": "tsx scripts/test-quiz-gate.ts",
     "textures": "node tools/textures/build.mjs",
     "textures:check": "node tools/textures/build.mjs --check",
-    "textures:bake": "node tools/textures/bake.mjs"
+    "textures:bake": "node tools/textures/bake.mjs",
+    "textures:pack": "node tools/textures/pack.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

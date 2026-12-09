@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { chalkMenu, menuLightbox } from './facadeKit';
 import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
 import { releaseAfterUpload } from './gpuMemory';
+import { atlasCanvas, atlasTexture } from './ktx';
 
 // Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
 // shopfront), 64 upper-floor bay variants, five-foot-way floor tiles and cut-out goods for the
@@ -253,10 +254,13 @@ export function resetShopAssignment() {
 export const SIGN_COLS = 4;
 export const signRows = () => Math.max(16, Math.ceil(SHOPS.length / SIGN_COLS / 16) * 16);
 
-function cv(w: number, h: number) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+/** `bake`: a static atlas that can ship as a baked KTX2 file (ktx.ts atlasCanvas). */
+function cv(w: number, h: number, bake?: string) {
+  const c = bake ? atlasCanvas(bake, w, h) : document.createElement('canvas');
+  if (!bake) {
+    c.width = w;
+    c.height = h;
+  }
   return { c, ctx: c.getContext('2d')! };
 }
 
@@ -1545,7 +1549,7 @@ function paintVSign(ctx: CanvasRenderingContext2D, X: number, Y: number, i: numb
 // ------------------------------------------------------------------ atlas builders
 
 function tex(c: HTMLCanvasElement, repeat = false) {
-  const t = new THREE.CanvasTexture(c);
+  const t = atlasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -1569,10 +1573,10 @@ export const bladeRows = () => Math.max(1, Math.ceil(BLADE_TILE.size / BLADE_COL
 SHOPS.forEach((e, i) => { if (e.signMount?.includes('blade')) BLADE_TILE.set(i, BLADE_TILE.size); });
 
 export function buildShopAtlases(): ShopAtlases {
-  const A = cv(4096, 2048);
+  const A = cv(4096, 2048, 'shopfronts');
   SHOPS.slice(0, Math.min(32, TEMPLATE_COUNT)).forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
   // signboards: one 512 x 64 tile per entry (painted at 1024 x 128 design size, scaled down)
-  const S = cv(SIGN_COLS * 512, signRows() * 64);
+  const S = cv(SIGN_COLS * 512, signRows() * 64, 'shop-signs');
   SHOPS.forEach((e, i) => {
     S.ctx.save();
     S.ctx.translate((i % SIGN_COLS) * 512, Math.floor(i / SIGN_COLS) * 64);
@@ -1580,7 +1584,7 @@ export function buildShopAtlases(): ShopAtlases {
     paintSign(S.ctx, 0, 0, 1024, 128, e, i * 5 + 1);
     S.ctx.restore();
   });
-  const U = cv(2048, 2048);
+  const U = cv(2048, 2048, 'shop-upper');
   for (let ci = 0; ci < 32; ci++) for (let v = 0; v < 2; v++) {
     const idx = ci * 2 + v;
     paintUpper(U.ctx, (idx % 8) * 256, Math.floor(idx / 8) * 256, ci, v);
@@ -1588,12 +1592,12 @@ export function buildShopAtlases(): ShopAtlases {
   const G = cv(2048, 512);
   for (let k = 0; k < 10; k++) paintGoods(G.ctx, (k % 8) * 256, Math.floor(k / 8) * 256, k);
   for (let k = 0; k < GARMENT_COUNT; k++) paintGarment(G.ctx, ((10 + k) % 8) * 256, Math.floor((10 + k) / 8) * 256, k);
-  const Dt = cv(1024, 1024);
+  const Dt = cv(1024, 1024, 'shop-details');
   for (let f = 0; f < 16; f++) paintFrieze(Dt.ctx, (f % 2) * 512, Math.floor(f / 2) * 64, f >> 1, f % 2);
   for (let v = 0; v < VSIGNS.length; v++) paintVSign(Dt.ctx, (v % 16) * 64, 512 + Math.floor(v / 16) * 256, v);
   const goods = tex(G.c);
   goods.premultiplyAlpha = false;
-  const Bl = cv(BLADE_COLS * 256, bladeRows() * 128);
+  const Bl = cv(BLADE_COLS * 256, bladeRows() * 128, 'shop-blades');
   for (const [i, t] of BLADE_TILE) {
     Bl.ctx.save();
     Bl.ctx.translate((t % BLADE_COLS) * 256, Math.floor(t / BLADE_COLS) * 128);

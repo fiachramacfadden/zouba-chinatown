@@ -1,0 +1,138 @@
+{
+ "key": "4a2bd860adcf",
+ "entries": {
+  "/baked/shopfronts.png": {
+   "k": "c",
+   "m": "u",
+   "a": 0,
+   "v": [
+    [
+     4096,
+     2048,
+     "/baked/shopfronts.4096.c96df03fd5.ktx2",
+     1661918,
+     11184811
+    ],
+    [
+     2048,
+     1024,
+     "/baked/shopfronts.2048.a581ba70b5.ktx2",
+     839456,
+     2796203
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    1
+   ],
+   "p": "mIh4/6yRg/+foZ7/raWX/4F9e/+knZb/tqqY/6qhlf+UhXT/hm1k/7KViv+bhnP/qJuW/6WIf/+up6T/oqea/w==",
+   "b": "4a2bd860adcf"
+  },
+  "/baked/shop-signs.png": {
+   "k": "c",
+   "m": "u",
+   "a": 1,
+   "v": [
+    [
+     2048,
+     12288,
+     "/baked/shop-signs.2048.a72fa77eb7.ktx2",
+     5526312,
+     33554432
+    ],
+    [
+     1024,
+     6144,
+     "/baked/shop-signs.1024.5198e13434.ktx2",
+     2290434,
+     8388608
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    1
+   ],
+   "p": "jYuF/4yFgf+MiIT/h356/5SNiPyVjYj8lY+N/INzcPyTg3//koR//5SEfv+TfHj/a2hosImDf7CJdW6wlJGKqg==",
+   "b": "4a2bd860adcf"
+  },
+  "/baked/shop-upper.png": {
+   "k": "c",
+   "m": "u",
+   "a": 0,
+   "v": [
+    [
+     2048,
+     2048,
+     "/baked/shop-upper.2048.cd4f31cf76.ktx2",
+     1046486,
+     5592405
+    ],
+    [
+     1024,
+     1024,
+     "/baked/shop-upper.1024.2136093356.ktx2",
+     517817,
+     1398101
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    1
+   ],
+   "p": "vLak/7qxnv+0sqP/vK+Y/7WniP+4pIX/vKeP/8Gvk/+rpZT/s66i/66ilf+pqpr/r6OY/6uupP+pq6D/r6GS/w==",
+   "b": "4a2bd860adcf"
+  },
+  "/baked/shop-details.png": {
+   "k": "c",
+   "m": "u",
+   "a": 0,
+   "v": [
+    [
+     1024,
+     1024,
+     "/baked/shop-details.1024.6893098517.ktx2",
+     319682,
+     1398101
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ],
+   "p": "7ejb/+zn2f/n4tX/5uLU/+Lbzv/l3tL/3djL/93VyP9ZOCz/i3Rq/1lhTv9sLyX/hGlZ/6iZlv98g3f/pDo6/w==",
+   "b": "4a2bd860adcf"
+  },
+  "/baked/shop-blades.png": {
+   "k": "c",
+   "m": "u",
+   "a": 1,
+   "v": [
+    [
+     1024,
+     2944,
+     "/baked/shop-blades.1024.41b78516af.ktx2",
+     757358,
+     4019541
+    ],
+    [
+     512,
+     1472,
+     "/baked/shop-blades.512.1505bacece.ktx2",
+     329427,
+     1004885
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    1
+   ],
+   "p": "a2Ja/5KCgv+BgX3/gYCB/0A7Nf+DcnH/ZWFg/8u6tv1+f37/Ym1e/1pZQP+Jh4T/jo2J/1hbUv9wYV/9jG9Z1Q==",
+   "b": "4a2bd860adcf"
+  }
+ }
+}
