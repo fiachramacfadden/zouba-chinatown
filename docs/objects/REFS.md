@@ -172,6 +172,24 @@ English down the side, the unit number in red), two arms on bolted plates and a 
 Numbers (measured): A-frame LOD 0 7,096 triangles, LOD 1 2,600, LOD 2 220; hanging sign 3,140 /
 868 / 112. One shared 1024 set `ssigns`. Not wired into the game. Falls short: the sheet's list.
 
-## 4, 5, 8 to 10
+## 4, 5, 8, 9, 10
 
-See `docs/objects/notes/` and the sections below as they are added.
+Each has its own note with photographs used, measurements, measured triangle counts and what
+falls short:
+
+| Object | Note | Sheet | Photograph? | In the game? |
+| --- | --- | --- | --- | --- |
+| 4 litter bin | `notes/litterBin.md` | `shots/litterBin.jpg` | none shows one | yes (`litterBins`, three levels) |
+| 5 bollards, tactile paving, kerbs, gully, access cover | `notes/ground.md` | `shots/ground.jpg` | cover, kerb, gully, two bollards; none for tactile paving or the dropped kerb | no |
+| 8 bus stop | `notes/busStop.md` | `shots/busStop.jpg` | two partial shelter views from elsewhere on the island; none of a pole sign or route panel | no |
+| 9 potted kumquat | `notes/pottedKumquat.md` | `shots/pottedKumquat.jpg` | one small, half-hidden view | no |
+| 10 red hanging lantern | `notes/redLantern.md` | `shots/redLantern.jpg` | two distant views | no |
+
+Where those notes say `resetObjectLods()` in `ltaFurniture.ts` stands in the way of wiring: it has
+since moved to the start of `buildPhotorealisticSingapore()`, so any builder may add a set.
+
+## Objects with no photograph at all
+
+Standard lamp column (2b), push-button unit (2a), litter bin (4), tactile paving and dropped kerb
+(5), bus-stop pole sign and route panel (8), and the bottom metre of the heritage lamp post (1).
+These were built from what such objects certainly have and are marked unverified on their sheets.
