@@ -51,6 +51,8 @@ port="${ZB_URL##*:}"
 failed=0
 run() { # run <name> <node args...>
   local n=$1 rc t; shift
+  # keep the last run's log: a rerun must not erase what a failure said
+  [ -f "$LOGS/$n.log" ] && mv -f "$LOGS/$n.log" "$LOGS/$n.prev.log"
   for t in 1 2 3; do
     ${SLOT[@]+"${SLOT[@]}"} "${TO[@]}" "${ZB_GATE_LIMIT:-$LIM}" node "$@" > "$LOGS/$n.log" 2>&1; rc=$?
     grep -qE "detached Frame|Session closed|Target closed|Execution context was destroyed|browser disconnected" "$LOGS/$n.log" || break
