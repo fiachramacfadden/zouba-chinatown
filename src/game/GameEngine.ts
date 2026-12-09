@@ -3002,9 +3002,11 @@ export class GameEngine {
   private mxProbeTod = '';
   private updateMaxwellDressing(t: number, early = false) {
     const lod = this.city?.maxwellStallLod;
-    // early: called from the warm-up, so a start near the hall shows the dressing from its first frame
-    // (its programs compile in the same warm pass) instead of the far stand-ins for the length of the warm-up
-    if (!lod || (!this.gpuReady && !early)) return;
+    // Not held back by the GPU warm-up: on a slow machine the warm-up takes minutes, and a player in the hall
+    // meanwhile saw the far stand-ins (and a dressing built early kept its first zones). Called from the
+    // warm-up too (early), so a start near the hall compiles the dressing's programs in the same warm pass.
+    void early;
+    if (!lod) return;
     const c = this.camera.position;
     const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
     if (!this.mxDressing && d < DRESS_RANGE) {
