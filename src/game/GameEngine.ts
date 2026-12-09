@@ -21,6 +21,8 @@ import { ffwLights } from './shophouses';
 import { ccSpillLights } from './chinatownComplex';
 import { updateObjectLods } from './objects/lod';
 import { heroGroundFrame } from './ground/hero/frame';
+import { atmosphere } from './atmosphere';
+import { gatherLightSources, gatherSteamSources } from './atmosphere/sources';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -2256,6 +2258,9 @@ export class GameEngine {
       waoParams.x = (window as any).__waoAmt ?? 1;
       waoParams.w = 0.55;
       const warm = new THREE.Color('#ffd3a4'), led = new THREE.Color('#fff0dc');
+      // the atmosphere's extra sources (stall bulbs, lit signs; empty unless ?atmo=1)
+      const ls = atmosphere.on ? gatherLightSources() : null;
+      const atmoSrc = ls ? atmosphere.sources(ls.stalls, ls.signs, ls.lamps) : { bake: [], glow: [] };
       const nms = bakeNightLights(
         this.renderer,
         [
@@ -2265,15 +2270,18 @@ export class GameEngine {
           ...ccSpillLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: new THREE.Color(0.95, 0.97, 1.0), power: l.power })),
           // overhead LED curtains, garlands and shop lanterns: a faint warm-white cast with coloured specks
           ...decorLights.map((l) => ({ x: l.x, z: l.z, h: Math.min(l.h, 3), color: l.color, power: l.power })),
+          ...atmoSrc.bake,
         ],
         low ? 1024 : 2048
       );
       (window as any).__nightMs = nms;
       // the lanterns' glow at their hanging height, for reflections in wet streets
-      if (glowPoints.length) {
-        nightParams.w = glowPoints.reduce((a, l) => a + l.h, 0) / glowPoints.length;
-        bakeLanternGlow(this.renderer, glowPoints, low ? 1024 : 2048);
+      const glowAll = [...glowPoints, ...atmoSrc.glow];
+      if (glowAll.length) {
+        nightParams.w = glowAll.reduce((a, l) => a + l.h, 0) / glowAll.length;
+        bakeLanternGlow(this.renderer, glowAll, low ? 1024 : 2048);
       }
+      if (atmosphere.on) this.startAtmosphere();
       (window as any).__nightP = nightParams;
       (window as any).__giP = giParams;
       if (!this.giStarted) {
@@ -2295,6 +2303,50 @@ export class GameEngine {
     } catch (err) {
       console.warn('world AO bake skipped', err);
     }
+  }
+
+  private atmoStarted = false;
+  /** ?atmo=1: rain, wet surfaces, air and the night's small lights (src/game/atmosphere) */
+  private startAtmosphere() {
+    if (this.atmoStarted) return;
+    this.atmoStarted = true;
+    const fwd = new THREE.Vector3();
+    const lamps: { p: THREE.Vector3; d: THREE.Vector3 }[] = [];
+    const pool = Array.from({ length: 24 }, () => ({ p: new THREE.Vector3(), d: new THREE.Vector3() }));
+    atmosphere.start(
+      {
+        scene: this.scene,
+        renderer: this.renderer,
+        camera: () => this.camera,
+        tier: () => this.quality.tier,
+        night: () => this.timeOfDay === 'night' && !this.dusk,
+        dusk: () => this.timeOfDay === 'night' && this.dusk,
+        sun: this.sunLight,
+        hemi: this.hemiLight,
+        pipeline: this.pipeline,
+        headlamps: () => {
+          // the two lamps of each moving car and bus within 60 m, nearest first (cars face their local +z)
+          lamps.length = 0;
+          const c = this.camera.position;
+          const groups = [...this.trafficVehicles.map((t) => t.group), ...this.transitBuses.map((b) => b.group)]
+            .filter((g) => g.visible && (g.position.x - c.x) ** 2 + (g.position.z - c.z) ** 2 < 3600)
+            .sort((a, b) => a.position.distanceToSquared(c) - b.position.distanceToSquared(c));
+          for (const g of groups) {
+            if (lamps.length + 2 > pool.length) break;
+            fwd.set(0, 0, 1).applyQuaternion(g.quaternion).setY(-0.04).normalize();
+            for (const side of [-0.65, 0.65]) {
+              const o = pool[lamps.length];
+              o.p.set(side, 0.72, 2.2);
+              g.localToWorld(o.p);
+              o.d.copy(fwd);
+              lamps.push(o);
+            }
+          }
+          return lamps;
+        },
+      },
+      gatherSteamSources()
+    );
   }
 
   private giStarted = false;
@@ -7343,6 +7395,7 @@ export class GameEngine {
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
+    atmosphere.frame(rawDt);
     heroGroundFrame(this.renderer, this.scene, this.camera);
     this.pipeline.render(elapsed);
     this.quality.endGpu();

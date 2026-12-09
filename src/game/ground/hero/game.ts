@@ -10,6 +10,13 @@ import { setHeroFrame } from './frame';
 import { hideOldFloor, hideUnderHero, setHeroMask } from './mask';
 import { nightParams } from '../../worldAO';
 import type { HeroTier } from './textures';
+import { atmoEnabled } from '../../atmosphere/switch';
+
+// With the atmosphere on (?atmo=1) the planar mirror is not drawn: it rendered the whole scene a second time
+// (every draw call twice) while the street was wet. The screen-space reflection pass (high, and medium while
+// wet) mirrors what is on screen for one full-screen draw instead; low keeps the baked glow reflections.
+// ?atmoPlanar=1 brings the mirror back for A/B sheets.
+const noPlanar = atmoEnabled() && !/[?&]atmoPlanar=1/.test(typeof location === 'undefined' ? '' : location.search);
 
 let state: { list: HeroStretch[]; refl: HeroReflection | null; groups: THREE.Object3D[]; centres: THREE.Vector3[]; summary: Record<string, unknown> } | null = null;
 let forcedWet: number | null = null;
@@ -45,7 +52,7 @@ export function heroGroundFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   heroWet.wet.value = forcedWet ?? nightParams.z;
   const cam = camera as THREE.PerspectiveCamera;
   const near = state.centres.some((c) => Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 90);
-  if (!near || heroWet.wet.value < 0.02) {
+  if (!near || heroWet.wet.value < 0.02 || noPlanar) {
     heroWet.on.value = 0;
     return;
   }

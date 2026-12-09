@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { GI_FRAG, GI_PARS, giParams, giUniforms } from './giVolume';
 import { SUN_DIR } from './renderPipeline';
+import { atmoEnabled } from './atmosphere/switch';
+import { atmoChunks } from './atmosphere/shading';
+import { atmoP, atmoQ, atmoR } from './atmosphere/state';
 
 /**
  * World ambient occlusion: sky visibility baked from a top-down height field of the static city.
@@ -277,6 +280,21 @@ if ( zbNightP.z > 0.01 ) {
 #endif
 `;
 
+/** the glow lookup of FRAG, single tap; the atmosphere swaps it for a streak (GLOW_STREAK) */
+const GLOW_TAP = `          vec3 zbRg = texture2D( zbGlow, ( zbRq - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).rgb * ${NIGHT_SCALE.toFixed(1)};`;
+/**
+ * Atmosphere (?atmo=1): a light reflected in rough wet ground is not a disc but a streak drawn out towards the
+ * viewer (the film's facets tilt mostly along the view), longer the rougher the surface and the farther the
+ * light: seven taps along the view direction in the glow plane.
+ */
+const GLOW_STREAK = `          vec2 zbSd = normalize( zbVd.xz + vec2( 1e-4, 0.0 ) );
+          float zbSl = ( 0.3 + 9.0 * material.roughness ) * clamp( ( zbNightP.w - zbP.y ) / max( zbR.y, 0.05 ) * 0.06, 0.25, 3.0 );
+          vec3 zbRg = vec3( 0.0 );
+          for ( int i = -3; i <= 3; i++ ) {
+            float zbSo = float( i ) / 3.0;
+            zbRg += texture2D( zbGlow, ( zbRq + zbSd * zbSo * zbSl - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).rgb * ( 1.0 - 0.6 * abs( zbSo ) );
+          }
+          zbRg *= ${(NIGHT_SCALE / 4.6).toFixed(4)};`;
 const FRAG = /* glsl */ `
 #if defined( STANDARD )
 if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
@@ -453,9 +471,17 @@ let patched = false;
 export function installWorldAO() {
   if (patched) return;
   patched = true;
-  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
-  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM + HALL + PPL;
-  THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
+  // The atmosphere (src/game/atmosphere, opt-in ?atmo=1) replaces the generic rain with its per-material
+  // wet model, adds ripples and turns the fog into extinction; with the switch off the programs are unchanged.
+  const atmo = atmoEnabled() ? atmoChunks({ x0: BOX_X0, z0: BOX_Z0, size: BOX_SIZE, hmax: HMAX }) : null;
+  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS + (atmo ? atmo.pars : '');
+  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + (atmo ? FRAG.replace(GLOW_TAP, GLOW_STREAK) : FRAG) + FAR_SUN + ROOM + HALL + PPL;
+  if (atmo && !FRAG.includes(GLOW_TAP)) console.error('[atmo] the glow lookup in FRAG changed shape: wet reflections stay single-tap');
+  if (atmo) {
+    THREE.ShaderChunk.metalnessmap_fragment = THREE.ShaderChunk.metalnessmap_fragment + atmo.wet;
+    THREE.ShaderChunk.lights_fragment_begin = atmo.ripple + THREE.ShaderChunk.lights_fragment_begin;
+    THREE.ShaderChunk.fog_fragment = atmo.fog;
+  } else THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
   THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment + SSR_ALPHA;
   for (const id of ['standard', 'physical'] as const) {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
@@ -477,6 +503,11 @@ export function installWorldAO() {
     u.zbHallT = { value: hallTubes };
     u.zbPpl = { value: pplSpots };
     u.zbPplP = { value: pplParams };
+    if (atmo) {
+      u.zbAtmoP = { value: atmoP };
+      u.zbAtmoQ = { value: atmoQ };
+      u.zbAtmoR = { value: atmoR };
+    }
     giUniforms(u);
   }
 }

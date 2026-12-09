@@ -1,0 +1,11 @@
+[
+ {"n": "dryPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 2, "wet": 0, "rain": 0, "ref": "Pagoda_Street,_Singapore,_2025_(01).jpg"},
+ {"n": "rainPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 2, "wet": 1, "rain": 0.8, "ref": "Singapore_Street.jpg"},
+ {"n": "rainRoad", "x": -9.5, "z": 4.5, "hdg": 223, "pitch": -5, "wet": 1, "rain": 0.6, "ref": "Bury_Road,_Singapore_(2025)_wet.jpg"},
+ {"n": "dryingRoad", "x": -9.5, "z": 4.5, "hdg": 223, "pitch": -5, "rain": 0, "js": "window.__atmo&&window.__atmo.setState(0.2,0.55,0.45)", "ref": "Bury_Road,_Singapore_(2025)_wet.jpg"},
+ {"n": "nightPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 8, "night": true, "wait": 12000, "ref": "Chinatown,_Singapore,_at_night_-_20140214.jpg"},
+ {"n": "nightRainPagoda", "x": 36, "z": 277, "hdg": -61, "pitch": 2, "night": true, "wet": 1, "rain": 0.8, "ref": "Chinatown,_Singapore,_at_night_-_20140214.jpg"},
+ {"n": "nightSmith", "x": 120, "z": 193, "hdg": -60, "pitch": 4, "night": true, "ref": "Chinatown_at_night,_Singapore.jpg"},
+ {"n": "ffwNight", "pre": "(()=>{const C=window.__zb.city;const a=-61*Math.PI/180;const dx=-Math.sin(a),dz=Math.cos(a);let best=null;for(const side of [1,-1])for(let k=-6;k<=6;k++){const bx=36+dx*k*2,bz=277+dz*k*2;const px=dz*side,pz=-dx*side;let d=0;for(;d<14;d+=0.2)if(C.isPointBlocked(bx+px*d,bz+pz*d,0.2))break;if(d<14&&(!best||d>best.d))best={d,x:bx+px*(d-0.9),z:bz+pz*(d-0.9)}}return best?{x:best.x,z:best.z}:null})()", "hdg": -61, "pitch": 2, "night": true, "ref": "Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg"},
+ {"n": "nightRoadRain", "x": 110, "z": 362, "hdg": 40.5, "pitch": -12, "h": 7, "night": true, "wet": 1, "rain": 0.5, "ref": "Light_trails_at_night_-_Chinatown_-_Singapore.jpg"}
+]

@@ -662,6 +662,11 @@ export class RenderPipeline {
 
   /** screen-space reflections on the high tier (switchable for A/B tests) */
   ssrOn = true;
+  /**
+   * The atmosphere (opt-in, src/game/atmosphere) sets this while the street is wet: medium then runs the same
+   * reflection pass (one full-screen draw, no extra scene render), which replaces the hero ground's planar mirror.
+   */
+  ssrWet = false;
 
   /** Tiers that run screen-space AO (tunable at runtime for A/B tests). */
   aoTiers: GfxQuality[] = ['high', 'medium'];
@@ -671,7 +676,7 @@ export class RenderPipeline {
     const ao = this.aoTiers.includes(this.quality) && !this.aoSuspended;
     this.aoPass.enabled = ao;
     this.renderPass.enabled = !ao;
-    this.ssrPass.enabled = high && ao && this.ssrOn;
+    this.ssrPass.enabled = (high || (this.ssrWet && this.quality === 'medium')) && ao && this.ssrOn;
     // Daytime bloom (strength 0.16, threshold 0.9) only catches chrome glints: high tier only.
     this.bloomPass.enabled = high || this.night;
     this.outputPass.enabled = high;

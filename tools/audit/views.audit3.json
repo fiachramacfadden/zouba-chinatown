@@ -1,0 +1,11 @@
+[
+ {"n":"wetRoad","x":-9.5,"z":4.5,"hdg":223,"pitch":-5,"wet":1},
+ {"n":"wetKerb","x":-5.3,"z":22.5,"hdg":-145,"pitch":-20,"wet":1},
+ {"n":"wetPagoda","x":36,"z":277,"hdg":-61,"pitch":2,"wet":1},
+ {"n":"wetNightPagoda","x":36,"z":277,"hdg":-61,"pitch":2,"wet":1,"night":true,"wait":12000},
+ {"n":"wetNightRoad","x":-9.5,"z":4.5,"hdg":223,"pitch":-3,"wet":1,"night":true},
+ {"n":"cnyNightSBR","x":-9.5,"z":4.5,"hdg":0,"pitch":12,"wet":0,"night":true},
+ {"n":"cnyNightNBR","x":-60,"z":300,"hdg":0,"pitch":15,"wet":0,"night":true},
+ {"n":"cnyDaySBR","x":-9.5,"z":4.5,"hdg":0,"pitch":12,"wet":0},
+ {"n":"cnyPagoda","x":36,"z":277,"hdg":-61,"pitch":15,"wet":0}
+]
