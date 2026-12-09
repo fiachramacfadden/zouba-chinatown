@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DRINK_BOARDS, drinkBoardOf, type DrinkBoard } from '../food/boards';
+import { drawDishPhoto, dishPhotosReady, onDishPhotos } from './hawker/dishPhotos';
 
 // Procedural canvas art for the hawker centre: top-down food "photos", stall lightbox
 // signs and menu boards. Everything is painted with the 2D canvas API so the hall
@@ -32,6 +33,26 @@ export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
+  return t;
+}
+
+/** Canvases that show dish photos and were painted before the photos arrived: repainted once they do. */
+const photoRepaints: { tex: THREE.CanvasTexture; w: number; h: number; draw: (g: CanvasRenderingContext2D) => void }[] = [];
+onDishPhotos(() => {
+  for (const r of photoRepaints.splice(0)) {
+    const c = document.createElement('canvas');
+    c.width = r.w;
+    c.height = r.h;
+    r.draw(c.getContext('2d')!);
+    r.tex.image = c;
+    (r.tex.source as any).dataReady = true;
+    r.tex.needsUpdate = true;
+  }
+});
+/** canvasTex for art that draws dish photos (menus, signs, the table food atlas). */
+export function photoCanvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const t = canvasTex(w, h, draw);
+  if (!dishPhotosReady()) photoRepaints.push({ tex: t, w, h, draw });
   return t;
 }
 
@@ -349,6 +370,13 @@ function crepeTexture(g: G, x: number, y: number, rx: number, ry: number, a: num
 
 /** Paints one dish, seen from above, centred on (x, y) inside radius r. */
 export function paintDish(g: G, kind: DishKind, x: number, y: number, r: number, seed = 1) {
+  {
+    g.save();
+    clipCircle(g, x, y, r);
+    const ok = drawDishPhoto(g, kind, x - r, y - r, r * 2, r * 2, 1.06);
+    g.restore();
+    if (ok) return;
+  }
   const rnd = rand(seed * 7919 + kind.length * 131 + 17);
   g.save();
   switch (kind) {
@@ -889,7 +917,7 @@ export function drawPhoto(g: G, kind: DishKind, x: number, y: number, w: number,
   g.fillStyle = gr;
   g.fillRect(x, y, w, h);
   const r = Math.min(w, h) * 0.5 * 1.08;
-  paintDish(g, kind, x + w / 2, y + h / 2 + h * 0.02, r, seed);
+  if (!drawDishPhoto(g, kind, x, y, w, h, 1.12)) paintDish(g, kind, x + w / 2, y + h / 2 + h * 0.02, r, seed);
   const vg = g.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.3, x + w / 2, y + h / 2, Math.max(w, h) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(0,0,0,0.35)');
@@ -1021,7 +1049,7 @@ export const SIGN_W = 640;
 export const SIGN_H = 214;
 
 export function paintStallSign(def: StallDef, unit: string, seed: number): THREE.CanvasTexture {
-  return canvasTex(SIGN_W, SIGN_H, (g) => {
+  return photoCanvasTex(SIGN_W, SIGN_H, (g) => {
     const W = SIGN_W;
     const H = SIGN_H;
     const latin = def.latin ?? '"Arial Black","Helvetica Neue",Arial,sans-serif';
@@ -1265,7 +1293,7 @@ export const MENU_W = 640;
 export const MENU_H = 162;
 
 export function paintMenuBoard(def: StallDef, seed: number): THREE.CanvasTexture {
-  return canvasTex(MENU_W, MENU_H, (g) => {
+  return photoCanvasTex(MENU_W, MENU_H, (g) => {
     const W = MENU_W;
     const H = MENU_H;
     const items = def.dishes;
@@ -1358,7 +1386,7 @@ export function paintMenuBoard(def: StallDef, seed: number): THREE.CanvasTexture
 export function paintFoodAtlas(kinds: DishKind[], cell = 128): { tex: THREE.CanvasTexture; cols: number } {
   const cols = Math.ceil(Math.sqrt(kinds.length));
   const size = cols * cell;
-  const tex = canvasTex(size, size, (g) => {
+  const tex = photoCanvasTex(size, size, (g) => {
     g.clearRect(0, 0, size, size);
     kinds.forEach((k, i) => {
       const cx = (i % cols) * cell + cell / 2;

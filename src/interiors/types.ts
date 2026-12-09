@@ -7,6 +7,8 @@ export interface PersonAttire {
   headscarf?: string;
   cap?: string;
   apron?: string;
+  /** uniform tee / polo colour */
+  shirt?: string;
 }
 
 /** Someone in the room. Local metres; `face` is a local yaw: 0 looks inward (+z), PI looks out at the street. */
@@ -51,9 +53,7 @@ export interface InteriorDef {
   id: string;
   en: string;
   cn: string;
-  /** Google place id of the real business (checked Dec 2026) */
-  placeId?: string;
-  /** a custom building with a known frame (Ya Kun) ... */
+  /** a custom building with a known frame (Ya Kuan) ... */
   fixed?: () => { frame: InteriorFrame };
   /** ... or a shophouse unit claimed from shophouses.ts */
   unit?: UnitClaim;
@@ -61,6 +61,8 @@ export interface InteriorDef {
   build(ctx: BuildCtx): void;
   people(L: InteriorLayout): InteriorPerson[];
   lights(L: InteriorLayout): InteriorLight[];
+  /** Light the built room from its own sources (walkinLight.ts); rooms with this need no pool lights. */
+  lit?(root: THREE.Group, frame: InteriorFrame): void;
   counters(L: InteriorLayout): CounterSpot[];
   /** ambient sound bed while inside (hook for the audio system) */
   ambience?: 'kopitiam' | 'shop' | 'cafe';

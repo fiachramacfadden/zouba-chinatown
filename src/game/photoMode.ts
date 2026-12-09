@@ -23,7 +23,8 @@ import { WebGLPathTracer } from 'three-gpu-pathtracer';
 // @ts-ignore: deep import without type declarations (the worker build of three-mesh-bvh)
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/src/workers/GenerateMeshBVHWorker.js';
 import { CENTER } from 'three-mesh-bvh';
-import { DAY_HDRI_URL, SKY_YAW } from './renderPipeline';
+import { DAY_HDRI_URL, processDayHdr } from './renderPipeline';
+import { dropRestored, restoreGeometry } from './gpuMemory';
 // @ts-ignore -- internal module, no type declarations
 import { RenderTarget2DArray } from 'three-gpu-pathtracer/src/uniforms/RenderTarget2DArray.js';
 
@@ -143,7 +144,8 @@ function texAverage(t: THREE.Texture | null | undefined): THREE.Vector4 | null {
   if (avgCache.has(t)) return avgCache.get(t)!;
   let out: THREE.Vector4 | null = null;
   try {
-    const img = t.image as any;
+    // a map whose page copy was dropped after upload (gpuMemory.ts) keeps a 16 px thumbnail
+    const img = (t.image as any)?.zbThumb ?? (t.image as any);
     const N = 16;
     let px: ArrayLike<number> | null = null;
     let scale = 255;
@@ -534,8 +536,11 @@ class Gatherer {
     const e = world.elements;
     _nm.getNormalMatrix(world);
     const n = _nm.elements;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    const groups = Array.isArray(obj.material) && g.groups.length ? g.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+    // a see-through double-sided mesh drawn as back and front groups (GameEngine.splitTwoPassMaterials)
+    // is one surface with its original material here
+    const twoPass = obj.userData.zbTwoPass as THREE.Material | undefined;
+    const mats = twoPass ? [twoPass] : Array.isArray(obj.material) ? obj.material : [obj.material];
+    const groups = !twoPass && Array.isArray(obj.material) && g.groups.length ? g.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
     const total = index ? index.count : pos.count;
     const dStart = range ? range.start : g.drawRange.start;
     const dEnd = Math.min(total, range ? range.start + range.count : g.drawRange.start + g.drawRange.count);
@@ -789,6 +794,7 @@ class Gatherer {
   addMesh(o: THREE.Mesh, isTile: boolean) {
     const g = o.geometry;
     if (!g?.attributes?.position) return;
+    restoreGeometry(g); // static blocks drop their vertex arrays after upload (gpuMemory.ts)
     if (!g.boundingSphere) g.computeBoundingSphere();
     const inst = o as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {
@@ -1145,9 +1151,9 @@ async function loadSkyHdr(): Promise<{ data: Float32Array; width: number; height
 }
 
 /**
- * Equirect environment (rows top = zenith, flipY) matching RenderPipeline.loadDaySky's lighting
- * map: HDRI yawed so its sun sits behind the game's sun, sun clamped, sky neutralised 30%, warm
- * sunlit ground below the horizon. Upsampled 2x and given a physically sized sun disc whose
+ * Equirect environment (rows top = zenith, flipY) from RenderPipeline's own lighting map
+ * (processDayHdr): HDRI turned so its sun sits behind the game's sun, sun clamped, warm sunlit
+ * ground below the horizon. Upsampled 2x and given a physically sized sun disc whose
  * irradiance equals the game's directional light, so sun shadows come out soft and correct.
  */
 function buildEnvironment(
@@ -1159,34 +1165,15 @@ function buildEnvironment(
   hemi: { sky: THREE.Color; ground: THREE.Color } | null = null
 ): THREE.DataTexture {
   const { width: W0, height: H0, data } = src;
-  const shift = Math.round((SKY_YAW / (Math.PI * 2)) * W0);
-  const MAX = 5.0;
-  let skyL = 0;
-  for (let y = 0; y < H0 / 2; y++) for (let x = 0; x < W0; x++) {
-    const i = (y * W0 + x) * 4;
-    skyL += Math.min(MAX, 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
-  }
-  skyL /= (W0 * H0) / 2;
-  const GROUND = [0.43, 0.37, 0.3];
-  const gL = 0.2126 * GROUND[0] + 0.7152 * GROUND[1] + 0.0722 * GROUND[2];
-  const bounce = (skyL * 0.42) / gL;
+  // the same processed sky the game lights with (rotation, elevation remap, tint, sunlit ground)
+  const proc = processDayHdr(data, W0, H0);
   const base = new Float32Array(W0 * H0 * 3);
   for (let y = 0; y < H0; y++) {
+    const el = 0.5 - (y + 0.5) / H0;
     for (let x = 0; x < W0; x++) {
-      const sx = (((x + shift) % W0) + W0) % W0;
-      const si = (y * W0 + sx) * 4;
+      const si = (y * W0 + x) * 4;
       const di = (y * W0 + x) * 3;
-      let r = data[si], g = data[si + 1], b = data[si + 2];
-      const m = Math.max(r, g, b);
-      if (m > MAX) {
-        const k = MAX / m;
-        r *= k; g *= k; b *= k;
-      }
-      const el = 0.5 - (y + 0.5) / H0;
-      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      r += (l - r) * 0.3; g += (l - g) * 0.3; b += (l - b) * 0.3;
-      const k = Math.min(1, Math.max(0, (0.03 - el) / 0.06));
-      r += (GROUND[0] * bounce - r) * k; g += (GROUND[1] * bounce - g) * k; b += (GROUND[2] * bounce - b) * k;
+      let r = proc[si], g = proc[si + 1], b = proc[si + 2];
       if (hemi) {
         // the game's hemisphere fill light, as sky radiance (already divided by the env intensity)
         const t = Math.min(1, Math.max(0, (el + 0.03) / 0.06));
@@ -1572,6 +1559,7 @@ export class PhotoMode {
       if (g.tris > MAX_TRIS) g = this.gather(Math.max(this.rNear + 10, rFar * Math.sqrt(MAX_TRIS / g.tris)));
       g.bakeGround(renderer);
       const res = g.build(this.opts.maxTex ?? MAX_TEX);
+      dropRestored(); // the traced scene has its own copies now
       if (token !== this.token) return disposeScene(res.scene);
       this.ptScene = res.scene;
       Object.assign(this.stats, { tris: res.tris, meshes: res.meshes, textures: res.textures, droppedTex: res.dropped, gatherMs: Math.round(performance.now() - t0) });
@@ -1991,6 +1979,7 @@ export class PhotoMode {
     this.worker = null;
     if (this.ptScene) disposeScene(this.ptScene);
     this.ptScene = null;
+    dropRestored();
     this.ptCamera = null;
     this.envTex?.dispose();
     this.envTex = null;

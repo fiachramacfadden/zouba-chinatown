@@ -85,10 +85,72 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 | What | Files | Source | Licence |
 |---|---|---|---|
 | Marble, light wood, dark wood, wood floor and white tile PBR textures (diffuse 1024 px; normal and roughness 512 px) | `public/textures/interior/{marble,wood,wood_dark,woodfloor,tiles}_{diff,nor,rough}.jpg` | ambientCG https://ambientcg.com: Marble012, Wood066, Wood051, WoodFloor051, Tiles107 (downloaded 2026-12-07, resized) | CC0 1.0 |
-| Which businesses have walk-in rooms, their addresses and status | `src/interiors/places/*.ts` (`placeId` fields) | Google Places API (New), checked 2026-12-07: Ya Kun Kaya Toast (Maxwell) 297 South Bridge Rd, Tong Ah Eating House 35 Keong Saik Rd, Lim Chee Guan 203 New Bridge Rd, Thye Shan Medical Hall 201 New Bridge Rd, Giftmaster 70 Pagoda St, 7-Eleven 50 Club St | Only place ids are stored (Google Maps Platform terms). No Google photos are stored or shipped. |
+| Which businesses have walk-in rooms, their addresses and status | `src/interiors/places/*.ts` (the `placeId` fields were removed on 2026-12-09) | Google Places API (New), checked 2026-12-07: Ya Kun Kaya Toast (Maxwell) 297 South Bridge Rd, Tong Ah Eating House 35 Keong Saik Rd, Lim Chee Guan 203 New Bridge Rd, Thye Shan Medical Hall 201 New Bridge Rd, Giftmaster 70 Pagoda St, 7-Eleven 50 Club St | Place ids are no longer kept in the game code. No Google photos are stored or shipped. In the game these outlets carry invented names (`docs/licensing/NAMES.md`); the real names in this table record what was studied. |
 | Room layouts, colours, fittings and sign wording | `src/interiors/places/*.ts` | Studied from public photos of each outlet (Google Places photos, press and blog photos); everything is modelled and painted in code. Menu and price-card text is retyped from those photos (Ya Kun's set and drinks menu, Tong Ah's wall menu, Lim Chee Guan's 2018 price cards). Wall posters and prints are original drawings. | Facts and prices only; no images copied |
 | Shop merchandise (packaging atlas and product shapes) | `src/interiors/goods.ts` | Painted in code at run time: invented brand names, labels, barcodes and price stickers; no real trademarks, logos or photos | Original work |
 | Menu prices | `src/interiors/menus.ts` | The same menus; Lim Chee Guan current price per 500 g from Business Times / Eatbook reporting (2025-2026); medical hall and 7-Eleven prices are typical, not surveyed | Facts |
+
+## Second batch (2026-12-08): people, food, heritage, terrain, names
+
+Built by `tools/opendata/build_extra_layers.py` (raw-file layout in `tools/opendata/README.md`), same frame, window and file format as above. Counts are features in the window.
+
+| File | Count | Source | Licence | Attribution |
+|---|---:|---|---|---|
+| `census2020_chinatown.json` | 13 subzones | SingStat Census of Population 2020, Resident Population by Planning Area/Subzone of Residence, Ethnic Group and Sex (https://data.gov.sg/datasets/d_e7ae90176a68945837ad67892b898466/view) and ... Age Group and Sex (https://data.gov.sg/datasets/d_d95ae740c0f8961a0b10435836660ce0/view); polygons from URA Master Plan 2019 Subzone Boundary (No Sea) (https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view) | Singapore Open Data Licence v1.0 | Contains information from Singapore Department of Statistics Census of Population 2020 and URA Master Plan 2019 Subzone Boundary accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `hawker_centres.json` | 6 | NEA Hawker Centres (https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view), NEA Market and Food Centre (https://data.gov.sg/datasets/d_a57a245b3cf3ec76ad36d55393a16e97/view), List of Government Markets Hawker Centres (https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view) | Singapore Open Data Licence v1.0 | Contains information from NEA Hawker Centres, NEA Market and Food Centre and List of Government Markets Hawker Centres accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `eating_establishments.json` | 604 | NEA List of Licensed Eating Establishments (https://data.gov.sg/datasets/d_227473e811b09731e64725f140b77697/view), placed on OpenStreetMap building addresses | Singapore Open Data Licence v1.0 (list); ODbL 1.0 (positions) | Contains information from NEA List of Licensed Eating Establishments accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0; positions (c) OpenStreetMap contributors, ODbL 1.0 |
+| `heritage_sites.json` | 35 | NHB Monuments (https://data.gov.sg/datasets/d_b29c230ec6b609e29ed42f71ca9a8767/view), NHB Historic Sites (https://data.gov.sg/datasets/d_31e16b12809e66673e90d8b04fdee1b2/view), STB Tourist Attractions (https://data.gov.sg/datasets/d_0f2f47515425404e6c9d2a040dd87354/view) | Singapore Open Data Licence v1.0 | Contains information from National Heritage Board Monuments and Historic Sites, and Singapore Tourism Board Tourist Attractions accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `civic_points.json` | 80 | Hotels (https://data.gov.sg/datasets/d_654e22f14e5bb817423f0e0c9ac4f632/view), SPF Establishments (https://data.gov.sg/datasets/d_c69e6d27d72f765fabfbeea362299378/view), PA Community Clubs (https://data.gov.sg/datasets/d_f706de1427279e61fe41e89e24d440fa/view), IMDA Wireless Hotspots (https://data.gov.sg/datasets/d_d8644084f8b54f851a1acbb2f04d5089/view) | Singapore Open Data Licence v1.0 | Contains information from Hotels Licensing Board Hotels, Singapore Police Force Establishments, People's Association Community Clubs and IMDA Wireless Hotspots accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `historic_district_core.json` | 1 | URA Master Plan 2025 SDCP Historic District Core Area layer (https://data.gov.sg/datasets/d_cdd6d4f2f84d2e082e5db14b415ad830/view) | Singapore Open Data Licence v1.0 | Contains information from URA Master Plan 2025 SDCP Historic District Core Area layer accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `cycling_paths.json` | 56 | LTA DataMall static geospatial CyclingPath (https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/CyclingPath_Oct2026.zip) | Singapore Open Data Licence v1.0 | Contains information from LTA DataMall (Cycling Path) accessed on 2026-12-08, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `erp_gantries.json` | 1 | LTA DataMall static geospatial ERPGantry (https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip) | Singapore Open Data Licence v1.0 | Contains information from LTA DataMall (ERP Gantry) accessed on 2026-12-08, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `detector_loops.json` | 163 | LTA DataMall static geospatial DetectorLoop (https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/DetectorLoop_Sep2026.zip) | Singapore Open Data Licence v1.0 | Contains information from LTA DataMall (Detector Loop) accessed on 2026-12-08, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `street_names_zh.json` | 107 | OpenStreetMap `name:zh` on named highways (Overpass, 2026-12-08); LTA Train Station Chinese Names (https://data.gov.sg/datasets/d_d312a5b127e1ae74299b8ae664cedd4e/view), LTA Bus Stop Chinese Names (https://data.gov.sg/datasets/d_54592963dbd23464b875379a21c2cfe9/view) | ODbL 1.0 (OSM rows); Singapore Open Data Licence v1.0 (LTA rows) | (c) OpenStreetMap contributors, ODbL 1.0; Contains information from LTA Train Station Chinese Names and Bus Stop Chinese Names accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `climate_normals.json` | 12 months | SingStat Air Temperature And Sunshine, Relative Humidity And Rainfall, Monthly (https://data.gov.sg/datasets/d_1744ca68dc7ed37221b17c441042405e/view): MSS Changi climate station, 1991-2020 means computed here | Singapore Open Data Licence v1.0 | Contains information from Singapore Department of Statistics Air Temperature And Sunshine, Relative Humidity And Rainfall, Monthly accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `terrain_gedtm30.json` | 41 x 40 grid | GEDTM30 v1.2 bare-earth DTM (OpenGeoHub; https://zenodo.org/records/18887460; window read by HTTP range requests from https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif); SLA National Map Line 20 m contour (https://data.gov.sg/datasets/d_10480c0b59e65663dfae1028ff4aa8bb/view) | CC BY 4.0 (GEDTM30); Singapore Open Data Licence v1.0 (contour) | Elevation: GEDTM30 v1.2 (c) OpenGeoHub Foundation, CC BY 4.0 (Ho et al. 2025, https://doi.org/10.7717/peerj.19673); Contains information from SLA National Map Line accessed on 2026-12-08 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `/api/weather/live` (server, not a file) | live | NEA real-time Rainfall, Air Temperature, Relative Humidity, Wind Speed, Wind Direction, UV Index and 2-hour Weather Forecast, https://api-open.data.gov.sg/v2/real-time/api/* (`server/weather.ts`) | Singapore Open Data Licence v1.0 | Contains information from NEA real-time weather readings and 2-hour weather forecast accessed from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+
+Notes on this batch:
+
+- **Personal data removed.** The hotels file names each hotel's licensed keeper and gives a contact e-mail: neither is kept. The eating-establishment list names the licensee, often a private individual: only company licensees (PTE LTD, LLP and similar) are kept. Hygiene grades, demerit points and suspensions are not kept either; they are dated and say things about named businesses.
+- **Dated list.** The NEA eating-establishment list predates the move of food licensing to SFA (2019) although data.gov.sg dates it 2024-06. Use it for density and mix (where restaurants, coffee shops and food courts cluster), not for today's tenants. SFA does not publish a current open list.
+- **Agency text.** NHB and STB descriptions are shipped as published, under the Open Data Licence with the attribution above. Photos, photo credits and image links in those files are not covered and were dropped.
+- **STB positions.** STB truncates latitude to 3 decimals (about 110 m steps); attractions are snapped to the NHB point or OSM POI of the same place where one is within 130 m (`pos` column), else flagged `coarse`.
+- **Census** counts residents where they live (June 2020), not the daytime crowd of visitors and workers.
+- **Terrain.** About 31 m cells, heights relative to the street at the origin (EGM2008 source datum). See `docs/terrain/RESEARCH_NOTES.md` on the am-terrain branch for the other elevation sources and why FABDEM (CC BY-NC-SA) and Google elevation cannot ship.
+- **Searched, nothing in the window:** LTA DataMall School Zone and Silver Zone; NEA Designated Smoking Areas. Not worth a layer: NEA Recycling Bins (19 MB island-wide), URA rail line/station footprints (underground here), URA street-block plans (planning circulars, not geometry the game needs).
+
+## Skyline heights and the Chinatown Complex front (2026-12-08, am-world)
+
+| File / place | Source | Licence | Attribution |
+|---|---|---|---|
+| `skyline_blocks.json` (27 HDB blocks: Chinatown Complex 335/335A/335B, Kreta Ayer 333/334, Banda St 5, Sago Lane 4, Hong Lim 531-538, Tanjong Pagar Plaza 1/5/6/7/8, The Pinnacle@Duxton 1A-1G; whole footprints, not clipped to the window) | HDB Existing Building (https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view) joined on block and postal code to HDB Property Information (https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view), both fetched 2026-12-06; built by `tools/opendata/build_skyline_blocks.py` | Singapore Open Data Licence v1.0 | Contains information from HDB Existing Building and HDB Property Information accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
+| `skyline_blocks.json` `osm` and `ppcSlab`; heights used in `src/game/skylineFixes.ts` and the People's Park Complex slab in `src/game/civicLandmarks.ts` | OpenStreetMap: Cecil Court height 56 (way 172025312), 158 Cecil Street 14 levels (way 171995560), MND Building Annexe B 5 levels (way 117058629), Hong Lim Market and Food Centre height 16 (way 125836967), People's Park Complex podium height 25 (way 44414589) and slab building:part outline, height 102, levels 4-31 (way 326926558; https://api.openstreetmap.org/api/0.6/way/326926558/full.json, 2026-12-08). Overpass snapshot 2026-12-05 for the rest. | ODbL 1.0 | (c) OpenStreetMap contributors, ODbL 1.0 |
+| The Pinnacle@Duxton height 156 m and sky gardens at storeys 26 and 50 | Facts from https://en.wikipedia.org/wiki/The_Pinnacle@Duxton (text not copied) | n/a (facts) | none needed |
+| Chinatown Complex front (`src/game/chinatownComplex.ts`) | Modelled by hand, not traced, from dated Wikimedia Commons photos used as reference only: File:Chinatown Complex 09-11-2023(1).jpg and (2).jpg, File:Chinatown, Singapore 24 September 2024 01.jpg (licences on each file page). No pixels used. | n/a (reference) | none needed; nothing derived is shipped |
+| Shop types by street (`src/game/shopfrontArt.ts` fillers) | Licensed food shops from `eating_establishments.json` (above) decide which unnamed units are eateries; the street mix follows the accuracy audit's dated Commons photos. No names are invented or copied. | as above | as above |
+| Maxwell Food Centre stall count (104 units) | NEA stall count 103 in `hawker_centres.json` (above) | as above | as above |
+| Chinese street names (`src/game/chinatownGps.ts`, `src/learn/lexicon.ts`) | `street_names_zh.json` (above). Kreta Ayer Rd 水车路 also per Savage and Yeoh, *Singapore Street Names* (cited on https://en.wikipedia.org/wiki/Kreta_Ayer_Road). `street_names_zh.json` now keeps simplified forms in `zh` (South Bridge Rd 桥南路, as on the LTA bus-stop names; Kreta Ayer Square 牛车水广场) with the traditional OSM tag in `zhHant`. | as above | as above |
+
+No Google Maps, Places, Street View or 3D Tiles content was used for any of the above.
+
+## Round 2 references: Chinatown Complex, People's Park Complex, skyline facades, Smith St, Blk 333 (2026-12-08, am-world)
+
+All modelled by hand on procedural canvas textures; the photos below were looked at for colours, layout
+and proportions only (no pixels copied, nothing traced). Textures reused: ambientCG `Granite005A` (steps)
+and Poly Haven `painted_plaster_wall` (painted render), both CC0 and already credited.
+
+| Place (file) | Reference, date | Licence of the reference |
+|---|---|---|
+| Chinatown Complex front (`chinatownComplex.ts`): panel colours and arrangement, canopy, frame, name board | Commons File:Chinatown_Complex_09-11-2023(1).jpg to (6).jpg (2023-11-09); File:Chinatown,_Singapore_24_September_2024_01.jpg (2024-09-24); File:Singapore_(2026)_-_192.jpg (2026-11-23) | CC BY-SA 4.0 (look-only) |
+| People's Park Complex (`peoplesParkComplex.ts`): red-and-white repaint, pearl logo, crown, end panels with 珍 珠 坊, service cores, podium, billboard | Owner's reference photos (2026-12-08, look-only, not in the repo); Commons File:People's_Park_Complex photos of 2026-02-17 by S5A-0043 (from Smith St and from Pagoda St); repaint dates from mothership.sg (2025-05-27) | CC BY 4.0 (look-only) |
+| The Pinnacle@Duxton facade (`skyline.ts`) | Commons photos of 2023-08-14 (Julle) and 2024-01-22 (Jakubhal) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
+| Hong Lim blocks colours (`skyline.ts`) | Commons photo of Hong Lim Market exterior, 2025-09-12 (Kbseah) | CC BY-SA 4.0 (look-only) |
+| Tanjong Pagar Plaza colours (`skyline.ts`) | Commons photo of 2019-02-09 (Wanderingchina); older than wanted, low confidence | CC BY-SA 4.0 (look-only) |
+| Kreta Ayer blocks behind Chinatown Complex (`skyline.ts`) | the 2024-09-24 Chinatown Complex photo above | CC BY-SA 4.0 (look-only) |
+| Blk 333 Kreta Ayer Rd stands (19 storeys, 1981) | HDB Property Information on data.gov.sg (above), data to 2025-12-31 | Singapore Open Data Licence v1.0 |
+| Smith St canopy (centre columns, soffit panels), no deck, tables or kiosks since the food street closed | Commons Smith St photos of 2026-02-17 (S5A-0043); closure on 2021-10-22 per mothership.sg; master tenancy per SLA press release (2023-11-30) | CC BY 4.0 (look-only) |
+| Smith St food-street signboards (`shopfrontArt.ts` SMITH_FNB) | Invented names; types per the photos and the 2025 tenant list (yahoo / Chinatown Business Association, 2025-02-14) | n/a |
 
 ## Searched but empty in this area
 
@@ -105,11 +167,13 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 - **LTA DataMall static geospatial files** (https://datamall.lta.gov.sg/content/datamall/en/static-data.html) download without an account key. Only the dynamic APIs (bus arrivals, bus-stop names and so on) need a key. DataMall data is provided under the Singapore Open Data Licence.
 - **data.gov.sg** downloads come from `https://api-open.data.gov.sg/v1/public/api/datasets/{id}/initiate-download` then `/poll-download`, with no key.
 - **OpenStreetMap** data was fetched with the Overpass API on 2026-12-06 and is licensed under ODbL 1.0. Any derived database must stay under ODbL.
-- **Shopfront names (`src/game/shopfrontData.ts`, `public/data/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). Only Google `placeId` values are stored, as the Places terms allow; names are the text shown on the real signboards. Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
+- **Shopfront names (`src/game/shopfrontData.ts`, `tools/shopfronts/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). The `placeId` values and the `src` provenance markers were removed from `shopfrontData.ts` on 2026-12-09 (no code read them); they remain only in `tools/shopfronts/shopfronts.json`, which is no longer under `public/` and is not served. Names are the text shown on the real signboards, except global and national chains and the walk-in outlets, which carry invented names (`docs/licensing/NAMES.md`). Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
 
 ## Hawker menus and prices (src/game/maxwellStalls.ts, src/food)
 
 Not a data layer: the dishes and prices on the stall boards in Maxwell Food Centre, which are also what you can order (`src/food/stalls.ts` reads the same roster the boards are painted from). Facts only (names, dishes, typical prices); no text or images copied.
+
+The named stalls carry invented names in the game (`docs/licensing/NAMES.md`); the real names below record which published menus the dishes and prices were checked against.
 
 | Stall | What was checked | Source | Licence / use |
 |---|---|---|---|
@@ -142,6 +206,25 @@ Chosen over the alternatives looked at: the other Rocketbox women (MIT) have jac
 
 2048 px colour maps, with 1024 px head and 512 px body normal maps, for every Rocketbox body the crowd, the police and 红乐 use, streamed in for the people nearest the camera (`src/game/peopleHd.ts`). Built by `tools/rocketbox-hd.py` from the original Rocketbox TGA textures (https://github.com/microsoft/Microsoft-Rocketbox, `Assets/Avatars/*/Textures`, MIT, (c) Microsoft Corporation, the same avatars and head pairings as the crowd GLBs in public/models/rb, see CREDITS.md; fetched 2026-12-05). 红乐's maps are her existing repaint (`tools/hongle-dress.py`, see above) written at 2048 px instead of 1024. The tool checks every colour map against the GLB's own texture (correlation 1.000 for all 16 bodies), so nobody's face or clothes change, they only get sharper. No new source. Research into other character sources (MakeHuman, MetaHuman and others) is in `docs/people/CHARACTER_SOURCES.md`; none of it ships.
 
+## Shop staff, hawkers and the people in shop windows
+
+No new source. Everyone inside shops is a Microsoft Rocketbox avatar from `public/models/rb` (MIT, (c) Microsoft Corporation, see CREDITS.md). Walk-in shops and food centres place the avatars themselves; aprons, caps and uniform tee colours are generated in code (`src/game/rbAttire.ts`). The people seen through the interior-mapped shop windows are cut-outs of the same avatars, posed and rendered in the browser when the game loads (`src/game/peopleSprites.ts`) and painted into the window atlases, replacing the hand-drawn figures used before. The Ready Player Me avatars and animation clips (`public/models/casual_*.glb`, `public/models/anims/*.glb`) are removed; nothing in the game used them once the Rocketbox crowd was in.
+
+## The wider crowd (public/models/rb/x/*, public/models/rbhd/x/*)
+
+44 more Rocketbox people for the street crowd, diners and queues (`src/game/crowdCatalog.ts`), fetched 2026-12-08 from https://github.com/microsoft/Microsoft-Rocketbox (MIT, (c) Microsoft Corporation): `Assets/Avatars/Adults`, `Assets/Avatars/Professions` and `Assets/Avatars/Children`, each avatar's `Export/<name>.fbx` and `Textures/*_color.tga`, `*_normal.tga`, `*_opacity_color.tga`. Bodies: Female_Adult_01, 02, 09, 10, 12, 13, 14, 15; Male_Adult_01, 03, 06, 08, 12, 14, 20; Business_Female_02, 04; Business_Male_01, 05, 07; Construction_Male_07, 08; Medical_Female_01; Medical_Male_01; Sports_Female_02; Sports_Male_04; Wood_Male_01; Female_Child_01, 02; Male_Child_01, 02. Faces worn on other bodies: Business_Male_02, Business_Male_06, Male_Adult_09, Male_Adult_10, Male_Adult_15, Male_Adult_17, Police_Male_01, Female_Adult_03, Female_Adult_05, Female_Adult_12, Business_Female_01, Business_Female_03, Business_Female_04, Chef_Female_01, Medical_Female_01, Medical_Female_02, Sports_Female_02.
+
+| What | Source | Licence | Changes |
+|---|---|---|---|
+| Bodies, head meshes, rigs (`rb/x/<name>.glb`) | the Rocketbox avatars above | MIT, (c) Microsoft Corporation | FBX to glTF as for the first sixteen (Biped bones renamed, a HeadTop_End bone, metres); body and head 512 px, hair 256 px, WebP (2048 px faces stream in within 15 m); no normal maps in the GLB; meshopt (gltfpack). |
+| Faces on other bodies | the Rocketbox head textures above | MIT | The face's skin tone carried onto the body's skin (`tools/rocketbox-crowd.py`); three faces (Female_Adult_12, Medical_Female_02, Business_Female_04) re-toned darker. |
+| Recolour masks (`rb/x/<name>.mask.webp`) | made from the textures above | MIT (derived) | 256 px, lossless: where the top, bottom and hair or headscarf are, for per-person colours at run time. |
+| Close-up maps (`rbhd/x/*.webp`) | the Rocketbox textures above | MIT | Head colour 2048 px, body colour 1024 px, head normal 1024 px, body normal 512 px; shared between people with the same body or face. |
+
+Crowd mix: calibrated on the Singapore Census of Population 2020 (Department of Statistics, Singapore Open Data Licence; residents by ethnic group and age for the Chinatown planning subzone, Outram; the extract is `public/data/open/census2020_chinatown.json`), blended with an estimate of tourists and office workers on the street (`src/game/crowdCatalog.ts`).
+
+Selection: bodies in clothes worn in Chinatown at 31 degrees (shirts, blouses, polos, shorts, cardigans for the air-con, suits for the CBD, hi-vis vests for building workers, a nurse's and a hospital orderly's whites for Outram), faces that read as Chinese, Malay, Indian, Eurasian, European and African, and the four Rocketbox children. Left out: the Gulf dress (Male_Adult_19, 21) and the burqa (Female_Adult_16), rare in Singapore; fire, military, pilot and SWAT uniforms; Sports_Female_01 and Sports_Male_01 (swimwear). Female_Adult_10's black tudung and jubah, Female_Adult_06's white tudung and Female_Child_02's headscarf are recoloured per person and weighted to a minority of Malay women.
+
 ## In-car radio music (`public/radio/`)
 
 Every audio file in `public/radio/` was made for ZǒuBa: rendered from code by `tools/radio/render.ts` (instrument synthesis in `tools/radio/synth.ts`, scores in `tools/radio/songs.ts`), encoded to Opus/WebM at 48 kbps. No third-party recordings, samples or sound libraries were used, and no NC, ND or SA material. The game owns the arrangements and recordings and may sell them commercially. Melodies are either public domain (checked below) or original compositions. DJ idents are original Mandarin lines spoken at runtime by the game's own TTS path.
@@ -168,3 +251,121 @@ Excluded after a licence check: 月亮代表我的心 and all Teresa Teng / Mand
 | `jingle-*.webm` | all | Station jingles | Original (ZǒuBa) | none | Original work, owned by the game | n/a | ZǒuBa |
 
 `stations.json` holds the playlists, the credits shown in game (Phone > Settings > Music credits), and the karaoke lyric timings, all generated from the same scores so the bouncing ball matches the audio exactly. To change a song, edit `tools/radio/songs.ts` and run `npx tsx tools/radio/render.ts <track-id>` (needs ffmpeg with libopus).
+
+## Generated textures (`public/textures/gen/`)
+
+Made with Google Gemini image generation from text prompts only (no photos, maps, Street View or 3D tiles were given as input), then post-processed here. Gemini API outputs may be used commercially under Google's Gemini API terms. Reference photos of the real streets (Wikimedia Commons) were only looked at while judging the look; none were traced or shipped.
+
+| File | Model | Generated | Prompt (summary) | Processing |
+|---|---|---|---|---|
+| `rain_streaks.webp` | gemini-3-pro-image | 2026-12-08 | Seamless grayscale mask: dark vertical rain-run grime streaks below a sill/cornice on an old tropical shophouse facade, white background | Inverted to a grime mask (white = grime), made seamless across by a cross-fade with a half-shifted copy, faded out at the bottom, 512 px, WebP. Used by `plasterize` in `src/game/facadeKit.ts` under every sill and cornice line |
+
+## Chinatown overhead decorations (reference only, nothing derived)
+
+`src/game/streetLanterns.ts` follows a dated accuracy spec built from Wikimedia Commons photos (viewed as references,
+never shipped or traced) and news listings (facts only): Place_that_never_sleeps.jpg (2023-07-08, CC BY-SA 4.0),
+Souvenir_shops_in_Chinatown_20260703_-_03.jpg (CC BY 4.0), Pagoda_Street_Chinatown_Singapore.jpg (2026-01-10,
+CC BY-SA 4.0), Trengganu_Street,_Singapore,_2025_(01).jpg (CC BY-SA 4.0), 2023_Singapur_23.jpg (CC BY-SA 4.0),
+Chinese_New_Year_decorations_in_Southbridge_Road.jpg (2024-01-31, CC BY-SA 4.0), Chinese_New_Year_market_in_Singapore_Chinatown_horizontal.jpg
+(2024-02-09, CC BY-SA 4.0), Temple_Street,_Singapore,_2018_(01).jpg (CC BY-SA 4.0); light-up dates from The Star,
+Mothership, Little Day Out and Seth Lui listings (2024-2026). The medallion, coin and moon faces and the tent stripes
+are drawn in code (canvas).
+
+## Scanned paver textures (`public/textures/pbr/pave_*`)
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `pave_atlas_diff.jpg` (left half), `pave_atlas_nr.jpg` (left half) | ambientCG PavingStones110, 1K JPG (https://ambientcg.com/view?id=PavingStones110), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Tiled twice vertically to make a square. Normal XY and roughness packed into one map. |
+| `pave_atlas_diff.jpg` (right half), `pave_atlas_nr.jpg` (right half) | ambientCG PavingStones114, 1K JPG (https://ambientcg.com/view?id=PavingStones114), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Green moss in the joints replaced with grout grey. Normal XY and roughness packed. |
+
+Chosen to match dated photos of the real streets (reference only, nothing traced): Pagoda Street grey 100 x 200 mm concrete herringbone (Wikimedia Commons, 2019-11-04 and 2025-02-24) and Trengganu Street terracotta herringbone (Commons, 2025-02-24).
+
+## Hawker props and dish photos (public/textures/props/*, src/game/hawker/*)
+
+| Asset | Source | Licence | Notes |
+|---|---|---|---|
+| `dishes_2048.jpg`, `dishes_1024.jpg` (64 dish photos in an 8 x 8 atlas) | Generated with Google Gemini image models (23 on gemini-3-pro-image, 18 on gemini-3.1-flash-image, at 1K), from text prompts only; plates auto-cropped and packed by a local script | Generated output, usable commercially under the Gemini API terms | No photos, maps or Street View imagery were used as input. Used for menu boards, stall signs, laminated menu cards and table food. |
+| Drink labels (16 invented brands), posters, hygiene grade cards, calendar, clock face, cup print, unit and licence plates | Painted in code at run time (`propMats.ts`, `maxwellDressing.ts`, `tableDressing.ts`) | Original work, owned by the game | All brands, licence numbers and notices are invented. |
+| Stainless, laminate, condensation, fibreglass, meat skin textures | Painted in code at run time | Original work, owned by the game | |
+| All prop geometry (crockery, woks, pots, fridges, glass cases, hanging meats, tables, stools, cups) | Procedural (lathes and sweeps in `propGeo.ts`) | Original work, owned by the game | |
+
+## Shop rooms behind the shophouse shopfronts (src/game/shopRooms/*)
+
+Real rooms replace the painted shop interiors. Everything in them is modelled and painted in code (geometry,
+floor mosaic / terrazzo / cement-tile textures, menu boards, clock, calendar, labels; all brands invented).
+Surfaces reuse the CC0 scans already listed above (marble, wood, tiles, plaster, metal). The photos below were
+studied as references only: nothing is shipped, traced or sampled from them.
+
+| Reference (Wikimedia Commons) | Date | Licence | Author | Studied for |
+|---|---|---|---|---|
+| [Drinks stall in a coffee shop in Singapore - 20131030.jpg](https://commons.wikimedia.org/wiki/File:Drinks_stall_in_a_coffee_shop_in_Singapore_-_20131030.jpg) | 2013-10-30 | CC0 | ProjectManhattan | Kopitiam drinks counter: stainless counter, glass riser, cold-drink dispensers, hanging kopi pots, glass-door fridge, crates, lit menu, wall fan |
+| [Coffeemakers; Storytellers.jpg](https://commons.wikimedia.org/wiki/File:Coffeemakers;_Storytellers.jpg) | 2023-07-01 | CC BY-SA 4.0 | Limgengabraham | Kopi station of a coffee shop open since 1974: steel cup cabinet with sliding glass, cloth socks on a wall hook, opened condensed-milk tins, white dado tiles with paint above, small floor tiles |
+| [Economical rice stall in a coffee shop in Singapore - 20131031.jpg](https://commons.wikimedia.org/wiki/File:Economical_rice_stall_in_a_coffee_shop_in_Singapore_-_20131031.jpg) | 2013-10-31 | CC0 | ProjectManhattan | Cooked-food stall inside a coffee shop |
+| [Chin Mee Chin Confectionery (2025) - img 04.jpg](https://commons.wikimedia.org/wiki/File:Chin_Mee_Chin_Confectionery_(2025)_-_img_04.jpg) | 2025-03-15 | CC BY 4.0 | Chainwit. | Coffee-shop entry: tiled dado, shelf on brackets, folding gate |
+| [Kaya toast dip into soft boiled egg.jpg](https://commons.wikimedia.org/wiki/File:Kaya_toast_dip_into_soft_boiled_egg.jpg) | 2020-10-18 | CC BY-SA 4.0 | Pinklily08 | Table setting: kaya toast, soft-boiled eggs in a saucer |
+
+The menu boards in a kopitiam list exactly what its order card sells (`src/food/boards.ts`). No Google Maps,
+Street View or Places imagery was used for the rooms.
+
+## Scanned paver textures (`public/textures/pbr/pave_*`)
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `pave_atlas_diff.jpg` (left half), `pave_atlas_nr.jpg` (left half) | ambientCG PavingStones110, 1K JPG (https://ambientcg.com/view?id=PavingStones110), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Tiled twice vertically to make a square. Normal XY and roughness packed into one map. |
+| `pave_atlas_diff.jpg` (right half), `pave_atlas_nr.jpg` (right half) | ambientCG PavingStones114, 1K JPG (https://ambientcg.com/view?id=PavingStones114), downloaded 2026-12-08 | CC0 1.0 | AO multiplied into the colour. Green moss in the joints replaced with grout grey. Normal XY and roughness packed. |
+
+Chosen to match dated photos of the real streets (reference only, nothing traced): Pagoda Street grey 100 x 200 mm concrete herringbone (Wikimedia Commons, 2019-11-04 and 2025-02-24) and Trengganu Street terracotta herringbone (Commons, 2025-02-24).
+
+`public/models/landmarks/` and `public/textures/landmarks/` (statuary meshes, colour and normal atlases, moulding
+trim sheet for the South Bridge Rd landmarks) are original, generated by `tools/landmarks/`; no external data. The
+reference photographs (Wikimedia Commons; CC BY / CC BY-SA / CC0, per file) are listed in
+`docs/realism/LANDMARK_REFS.md` and were viewed only, never shipped or traced.
+
+
+## Kopitiams and the Keong Saik wedge
+
+Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `tools/shopfronts/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.
+
+| What | Source | Date | Licence / use |
+|---|---|---|---|
+| The wedge at Keong Saik Rd / Teck Lim Rd is OSM building 771 (36 Keong Saik Rd), not building 477 (477 is the Keong Saik Rd / Neil Rd corner) | OSM POI n4882160421 and the building footprints in `singapore_osm.json` | OSM extract as logged above | ODbL 1.0 |
+| Wedge history: triangular three-storey building with a red-and-white facade; Tong Ah Eating House there from 1939 to 14 July 2013, then at 35 Keong Saik Rd; a burger restaurant from May 2014 with a 3rd-floor bar and a rooftop bar; Potato Head left in October 2024; successor "1939" closed 31 May 2025; a new multi-level dining concept reported from mid-November 2025 | Wikipedia, "Tong Ah Building" (https://en.wikipedia.org/wiki/Tong_Ah_Building); Mothership 2024-10 and 2025-05, Time Out Singapore 2024-10 and 2025-05 | read 2026-12-08 | facts only, nothing copied |
+| Wedge form and colours: white walls, rounded street corner with red horizontal bands at every floor, red-framed louvred windows with louvred vents over them, stepped parapet dated "1939" with a red mast, 東亞 in red over the ground floor, white arcade columns with red caps | Commons "Dong Ya building, Chinatown.jpg" by Tonyndr (taken 2020-12-17, CC BY-SA 4.0); Commons "36 Keong Saik Road Singapore (2025) - img 01/03/05.jpg" by Chainwit. (taken 2025-03-08, CC BY 4.0) | 2020-12-17, 2025-03-08 | used as reference only (colours and form), no pixels copied |
+| Wedge record name "SAM KOK LAU 三角楼 Kitchen · Rooftop Bar" | invented (Cantonese for "triangle house"); the operators changed in 2024 and 2025, so no real brand is shown | n/a | original |
+| Tong Ah Eating House at 35 Keong Saik Rd is a coffee shop (record kind "eating house") | Wikipedia (above); Straits Times 2013-07-13 report as reposted; listings giving 35 Keong Saik Rd | read 2026-12-08 | facts only |
+| Tiong Shian Porridge Centre, 265 New Bridge Rd, is a coffee shop with about 40 tables, half on the pavement | Burpple and OpenRice reviews; NEA list (above) has 5 licences at 265 New Bridge Rd, 4 of them individual stall holders | read 2026-12-08 | facts only; NEA list under Singapore Open Data Licence v1.0 |
+| Ocean Curry Fish Head, 181 Telok Ayer St, trades as a stall in a coffee shop | Makansutra feature; NEA list: 3 individual stall licences at 181 Telok Ayer St | read 2026-12-08 | facts only; Singapore Open Data Licence v1.0 |
+| Yi Xin Vegetarian, 39 Temple St, is a cai fan eating house | Seth Lui and Johor Kaki reviews; NEA list: 3 individual stall licences at 39/41 Temple St | read 2026-12-08 | facts only; Singapore Open Data Licence v1.0 |
+| Nanyang Old Coffee, 268 South Bridge Rd, is a kopi-and-toast coffee shop with a small coffee museum upstairs | chinatown.sg listing; reviews | read 2026-12-08 | facts only |
+| Not added: Foong Kee Coffee Shop, 6 Keong Saik Rd (still on OSM) | closed 15 June 2021, unit sold (ladyironchef 2021-05; Commonwealth Crescent reopening reported 2023-02) | read 2026-12-08 | n/a |
+
+The wedge's shell (`src/game/keongSaikWedge.ts`, 2026-12-09) is modelled from the two dated Commons photo sets above (look-only): rounded nose fitted to the OSM footprint's short end, ledges, windows, vents, columns, the stepped 1939 parapet with its mast and the 東亞 lettering. Textures are painted procedurally; the plaster detail is the existing CC0 set used by `facadeKit.plasterize`.
+
+How "coffee shop" was judged: the NEA list does not say which licences are coffee shops, so an address with several licences held by individuals (stall holders) under one roof was taken as a multi-stall coffee shop, and then checked against a dated review or listing before the record changed. HDB void-deck coffee shops on the NEA list (Blk 5 Banda St #01-52, Blk 34 Upper Cross St) are not shop records: those blocks are drawn by the skyline layer, which has no ground-floor shop units yet.
+
+## Yue Hwa Building, The Majestic and People's Park Centre (2026-12-09, am-world)
+
+Both buildings are drawn in `src/game/plainBuildings.ts` (styles `emporium` and `theatre`) on procedural canvas textures. The photos were used for colour, form and proportion only (no pixels copied, nothing traced). The plaster detail is the CC0 set already used by `facadeKit.plasterize`.
+
+| What | Reference, date | Licence |
+|---|---|---|
+| Yue Hwa Building, 70 Eu Tong Sen St (former Great Southern Hotel): five storeys of cream render, oxblood bands at every floor and over each window, dark three-light windows, arched five-foot way, deep eaves on red brackets, rooftop pavilion. The red 裕華國貨 / YUE HWA banners are the shop's branding and are not drawn | Commons File:(SGP-Singapore)_Yue_Hwa_Building_2026-02-17.jpg by S5A-0043 (taken 2026-02-17); File:Yue_Hwa_Building,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24) | CC BY 4.0 / CC BY-SA 4.0 (look-only) |
+| The Majestic, 80 Eu Tong Sen St (1928 Majestic Theatre, conserved): white walls, green-framed windows, polychrome tile frame, stepped tiled gable, ceramic Cantonese-opera panels, its own name in green capitals | Commons File:The_Majestic,_Singapore,_2025_(01).jpg by Bahnfrend (taken 2025-02-24); File:Chinatown-SG_-_The_Majestic_(2025)_-_img_01.jpg and img_03.jpg by Chainwit. (taken 2025-03-08) | CC BY-SA 4.0 / CC BY 4.0 (look-only) |
+| The Majestic was rebuilt as a three-storey mall and opened on 2003-01-17 | Wikipedia, "The Majestic, Singapore" (read 2026-12-09) | facts only |
+| People's Park Centre, 101 Upper Cross St, is still standing. Its third collective-sale tender (S$1.48 billion guide price) ran from 2026-07-16 to 2026-09-16; no sale result or demolition was found. It is over 45 m tall, so the game keeps its photogrammetry tiles | EdgeProp, "People's Park Centre takes third stab at collective sale with $1.48 bil guide price" (2026-07); Stacked Homes and The Independent SG reports of the same tender | facts only |
+
+## Driving model and driving sound (src/game/drive, src/game/ambientAudio.ts)
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| Vehicle dynamics (suspension, tyres, engine, gearbox, assists) | Own code | Owned by the game | Published methods only (ray-cast suspension, simplified magic-formula tyre curve, combined slip, weight transfer); no third-party code or data copied |
+| Open-source engines reviewed and not used | Rapier (Apache-2.0), cannon-es (MIT), Jolt Physics (MIT), ammo.js / Bullet (zlib), three.js examples (MIT) | n/a | Surveyed 2026-12-08; none bundled |
+| Engine, tyre, wind, kerb, air-brake and impact sound | Synthesised at run time (Web Audio) | Owned by the game | No recordings or samples |
+| Vehicle bodies (all) | Own code (procedural) | Owned by the game | `public/models/car.glb` and `car_lod.glb` (no recorded source) removed 2026-12-09; nothing imported remains for vehicles |
+
+## Day sky (2026-12-09)
+
+| What | Source | Licence | Attribution |
+| --- | --- | --- | --- |
+| `public/textures/env_kloofendal_48d_1k.hdr`, `public/textures/sky_kloofendal_48d_top.jpg` (day sky: lighting and the visible sky) | Poly Haven, Kloofendal 48d Partly Cloudy (Pure Sky), https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky, fetched 2026-12-09 (1K HDR, md5 c69498687e876bf68d2a8b8a62234eb9; tonemapped JPG, md5 3f2b19fa9c14943b34e5d4f480ba13ba, upper half resized to 4096x1024). Replaces Kloppenheim 03 (Pure Sky). | CC0 | none needed (Greg Zaal, Jarod Guest) |
+| Day light levels (sun to sky ratio, shadow tone and colour) in `src/game/renderPipeline.ts` and `GameEngine.ts` | Tones measured in Commons photographs "Pagoda Street, Singapore, 2025 (01)" to "(03)" by Bah, taken 2025-02-24 11:23 to 11:47 | CC BY-SA 4.0 (look-only: measured, not copied) | none needed |

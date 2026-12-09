@@ -1,11 +1,12 @@
-// Ya Kun Kaya Toast (Maxwell), 297 South Bridge Rd, the corner shophouse at Erskine Rd.
-// Google place ChIJXwLbnv0Z2jERsUDm0FMFSlg (operational, Dec 2026). Built from the outlet's own photos
-// (REFERENCE.md, Ya Kun section): an arcaded five-foot way on South Bridge Rd with arches at both ends,
+// Ya Kuan Kaya Toast (Maxwell), 297 South Bridge Rd, the corner shophouse at Erskine Rd.
+// The name is invented (docs/licensing/NAMES.md). Built from photos of a kaya-toast outlet on this corner
+// (REFERENCE.md, Ya Kuan section): an arcaded five-foot way on South Bridge Rd with arches at both ends,
 // a white 10 cm tiled shopfront with maroon trim, a picture window onto the kitchen and a glass door by the
 // Erskine Rd corner; inside, a long room on wood-look plank tiles, the kitchen and counter at the front
 // right with red LED collection-number boards, a tray return, a skylight bay framed in maroon, white tables
 // on chrome bases with backless dark timber stools, and exposed white services under maroon beams.
 // The Erskine Rd side door is where the game's gable building already had its door.
+import { applyWalkinLight, type WalkinLightSpec } from '../walkinLight';
 import * as THREE from 'three';
 import { YAKUN_RING } from '../../game/cornerFeatures';
 import { YK_PORCH, YK_SIDE_DOOR, YK_SIDE_DOOR_H } from './yakunShell';
@@ -117,7 +118,7 @@ const kitchenWhite: MatSpec = { color: '#f4f4f1', roughness: 0.35 };
 const ROUND = (px: number, w = 700) => `${w} ${px}px "Chalkboard SE","Arial Rounded MT Bold","Trebuchet MS",${EN_FONT}`;
 
 function cloudPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, bumps: number) {
-  // A flat board with scalloped top and bottom edges (Ya Kun's shopfront sign backing).
+  // A flat board with scalloped top and bottom edges (Ya Kuan's shopfront sign backing).
   const r = h * 0.18;
   c.beginPath();
   c.moveTo(x + r, y + r);
@@ -145,7 +146,7 @@ function yakunSign(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#fbf8f2';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, 'Ya Kun Kaya Toast', w / 2 - 6, h / 2 - 2, w - 150, (p) => ROUND(p), Math.round(h * 0.5));
+  fitText(c, 'Ya Kuan Kaya Toast', w / 2 - 6, h / 2 - 2, w - 150, (p) => ROUND(p), Math.round(h * 0.5));
 }
 
 function sealBox(c: CanvasRenderingContext2D, w: number, h: number) {
@@ -159,9 +160,9 @@ function sealBox(c: CanvasRenderingContext2D, w: number, h: number) {
   c.textBaseline = 'middle';
   c.font = `700 ${Math.round(s * 0.4)}px "Kaiti SC","STKaiti","BiauKai",${CN_FONT}`;
   c.fillText('亞', w / 2, h * 0.1 + s * 0.3);
-  c.fillText('坤', w / 2, h * 0.1 + s * 0.72);
+  c.fillText('寬', w / 2, h * 0.1 + s * 0.72);
   c.fillStyle = MAROON;
-  fitText(c, 'Ya Kun Kaya Toast', w / 2, h * 0.1 + s + h * 0.1, w * 0.9, (p) => `600 ${p}px ${EN_FONT}`, Math.round(w * 0.1));
+  fitText(c, 'Ya Kuan Kaya Toast', w / 2, h * 0.1 + s + h * 0.1, w * 0.9, (p) => `600 ${p}px ${EN_FONT}`, Math.round(w * 0.1));
   fitText(c, 'Established Since 1944', w / 2, h * 0.1 + s + h * 0.19, w * 0.9, (p) => `italic 400 ${p}px Georgia,serif`, Math.round(w * 0.07));
 }
 
@@ -178,7 +179,7 @@ function menuBoard(c: CanvasRenderingContext2D, w: number, h: number) {
   c.font = `700 ${Math.round(h * 0.075)}px ${EN_FONT}`;
   c.fillText('Value Set Meals  超值套餐', w * 0.02, h * 0.066);
   c.textAlign = 'right';
-  c.fillText('Ya Kun Beverages  亚坤饮料', w - w * 0.02, h * 0.066);
+  c.fillText('Ya Kuan Beverages  亚宽饮料', w - w * 0.02, h * 0.066);
   c.textAlign = 'left';
   c.fillStyle = '#5a3a2a';
   c.font = `400 ${Math.round(h * 0.038)}px ${EN_FONT}`;
@@ -402,10 +403,10 @@ function poster(c: CanvasRenderingContext2D, w: number, h: number, k: number) {
     c.fillStyle = '#fff';
     c.font = `700 ${Math.round(w * 0.15)}px "Kaiti SC","STKaiti",${CN_FONT}`;
     c.fillText('亞', w / 2, h * 0.12 + w * 0.12);
-    c.fillText('坤', w / 2, h * 0.12 + w * 0.29);
+    c.fillText('寬', w / 2, h * 0.12 + w * 0.29);
     c.fillStyle = '#5a2a1a';
     c.font = `700 ${Math.round(w * 0.08)}px ${EN_FONT}`;
-    c.fillText('Ya Kun Coffeestall', w / 2, h * 0.62);
+    c.fillText('Ya Kuan Coffeestall', w / 2, h * 0.62);
     c.font = `400 ${Math.round(w * 0.065)}px ${EN_FONT}`;
     c.fillText('Telok Ayer Basin, 1944', w / 2, h * 0.72);
     c.fillText('Far East Square, 1998', w / 2, h * 0.8);
@@ -521,7 +522,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(whiteTile, 2.0, 2.62, PORCH, 4.35, 3.57, IN0);
   // shop sign: scalloped maroon board with white letters, over the transom
   b.panel({ ...ATLAS, alphaTest: 0.5, emissive: '#ffffff', emissiveIntensity: 0.18 }, 2.65, 3.08, z - 0.09, 3.2, 0.76, Math.PI, R.sign);
-  // 亞坤 seal lightbox on the corner pier
+  // 亞寬 seal lightbox on the corner pier
   b.box(M.whitePaint, 0.42, 2.75, z - 0.08, 0.36, 0.56, 0.12, 0);
   b.panel(ATLAS_LIT, 0.42, 3.03, z - 0.141, 0.33, 0.51, Math.PI, R.seal);
   // red letterbox "297"
@@ -676,7 +677,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab({ color: '#ffd9a0', emissive: '#ffc070', emissiveIntensity: 1.4, noAO: true }, 1.95, 0.1, 8.2, W - WT, 0.115, 8.24);
   // on the counter: till, cup stacks, tray stack, a ready tray at the pick-up end
   b.box(M.black, 2.25, 1.05, 7.85, 0.32, 0.12, 0.28);
-  b.box({ color: '#111', roughness: 0.2 }, 2.25, 1.17, 7.95, 0.3, 0.2, 0.02);
+  b.box({ color: '#3a3b40', roughness: 0.42 }, 2.25, 1.17, 7.95, 0.3, 0.2, 0.02); // the customer sees the screen's grey plastic back
   for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) cupSaucer(b, 2.7 + k * 0.16, 1.05 + j * 0.085, 7.75, k % 2 ? '#2f7a52' : null);
   for (let k = 0; k < 6; k++) tray(b, 2.2, 1.06 + k * 0.03, 6.6, Math.PI / 2);
   tray(b, 4.1, 1.06, 7.9);
@@ -760,19 +761,64 @@ function people(): InteriorPerson[] {
   return P;
 }
 
+/**
+ * The room's real sources, where build() puts their fittings: recessed downlights along the corridor and
+ * over the back seating, three dome pendants in the skylight bay, the glazed light well itself, the front
+ * door and the Erskine Rd side door. Strengths are judged by eye (no dated photograph of this room's
+ * lighting was found): warm 3000 K lamps, daylight from the well carrying the seating by day.
+ */
+function lightSpec(): WalkinLightSpec {
+  const warm: [number, number, number] = [1.0, 0.78, 0.55];
+  const lamps: WalkinLightSpec['lamps'] = [];
+  for (const zz of [3.4, 5.0, 6.6, 9.5, 11.2, 17.0, 19.0, 20.4]) {
+    lamps.push({ x: 1.0, y: H - 0.32, z: zz, power: 9, beam: 3, color: warm });
+    if (zz > 8.6) lamps.push({ x: 3.7, y: H - 0.02, z: zz, power: 9, beam: 3, color: warm });
+  }
+  for (const x of [1.2, 2.4, 3.6]) lamps.push({ x, y: 3.55, z: 1.0, power: 6, beam: 3, color: warm });
+  for (const [x, z, drop] of [[1.6, 13.2, 3.9], [3.3, 14.2, 3.6], [2.2, 15.3, 4.0]]) lamps.push({ x, y: WELL_H - drop - 0.02, z, power: 5, beam: 0.6, color: [1.0, 0.8, 0.58] });
+  const rects: WalkinLightSpec['tables']['rects'] = [{ x: 2.4, z: 9.7, hx: 0.6, hz: 0.3, y: 1.02 }];
+  for (const t of TABLE_T) for (const x of [LEFT_TABLE_X, RIGHT_TABLE_X]) rects.push({ x, z: t, hx: 0.3, hz: 0.6, y: 0.72 });
+  // what stands on the floor: stools, table feet, and the people (as placed by people())
+  const blobs: WalkinLightSpec['blobs'] = [[2.4, 9.7, 0.5, 0.7]];
+  for (const [x, zz] of [[2.1, 9.0], [2.7, 9.0], [2.1, 10.4], [2.7, 10.4]]) blobs.push([x, zz, 0.5, 0.85]);
+  for (const t of TABLE_T) {
+    for (const x of [LEFT_TABLE_X, RIGHT_TABLE_X]) blobs.push([x, t, 0.6, 0.7]);
+    for (const dz of [-0.3, 0.3]) for (const x of [LEFT_STOOL_X, RIGHT_STOOL_X]) blobs.push([x, t + dz, 0.5, 0.92]);
+  }
+  for (const q of people()) if (q.role !== 'diner') blobs.push([q.x, q.z, 0.6, 0.78]);
+  return {
+    width: W,
+    depth: DEPTH,
+    height: H,
+    front: IN0,
+    lamps,
+    openings: [
+      { x: W / 2, y: WELL_H - 0.4, z: (WELL[0] + WELL[1]) / 2, dir: [0, -1, 0], gap: { z0: WELL[0], z1: WELL[1], y: H }, day: 60, night: 0.5, dayColor: [0.9, 0.96, 1.05], nightColor: [0.5, 0.6, 0.9] },
+      { x: (FRONT_DOOR[0] + FRONT_DOOR[1]) / 2, y: 1.3, z: IN0, dir: [0, 0, 1], day: 14, night: 2, dayColor: [1.0, 0.97, 0.9], nightColor: [1.0, 0.8, 0.6] },
+      { x: WT, y: 1.2, z: (SIDE_DOOR[0] + SIDE_DOOR[1]) / 2, dir: [1, 0, 0], day: 10, night: 1.5, dayColor: [1.0, 0.97, 0.9], nightColor: [1.0, 0.8, 0.6] },
+    ],
+    tables: { rects },
+    blobs,
+    ambientPeak: [(WELL[0] + WELL[1]) / 2, 3.2, 0.9],
+    skyAbove: WELL_H - 0.2,
+    ambientDay: [0.75, 0.76, 0.78],
+    ambientNight: [0.3, 0.25, 0.2],
+    leak: 0.08,
+    lampsDay: 0.55,
+  };
+}
+
 export const YAKUN: InteriorDef = {
   id: 'yakun',
-  en: 'Ya Kun Kaya Toast',
-  cn: '亚坤咖椰吐司',
-  placeId: 'ChIJXwLbnv0Z2jERsUDm0FMFSlg',
+  en: 'Ya Kuan Kaya Toast',
+  cn: '亚宽咖椰吐司',
   fixed: () => ({ frame: yakunFrame() }),
   layout,
   build: ({ b, atlas }) => build(b, atlas),
   people,
-  lights: () => [
-    { x: 2.6, y: 3.5, z: 9.6, color: '#fff0dc', intensity: 16, distance: 12 },
-    { x: 2.4, y: 3.6, z: 16.5, color: '#fff5e8', intensity: 16, distance: 13 },
-  ],
+  // lit from its own fixtures and openings (walkinLight.ts), not from the shared pool lights
+  lights: () => [],
+  lit: (root, frame) => applyWalkinLight(root, frame, lightSpec()),
   counters: () => [{ spot: 'interior-yakun', menu: 'yakun', x: 3.1, z: 8.75 }],
   ambience: 'cafe',
 };

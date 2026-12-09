@@ -1,6 +1,7 @@
 // Runs the walk-in interiors: registers each room's collision as soon as its place is known, builds its
 // geometry lazily (one room per few frames, nearest first, once the player is within range), lends the
 // nearest room two warm point lights, and hands its staff and customers to the engine's people system.
+import { useWalkinAmbient } from './walkinLight';
 import * as THREE from 'three';
 import { prewarmGoods } from './goods';
 import { Builder, RoomAtlas } from './kit';
@@ -156,6 +157,7 @@ class InteriorSystem {
     r.calls = b.flush(g);
     g.updateMatrixWorld(true);
     this.root.add(g);
+    def.lit?.(g, f);
     r.group = g;
     r.buildMs = performance.now() - t0;
   }
@@ -187,6 +189,7 @@ class InteriorSystem {
     const lit = nearest && nearest.group && nearestD < LIGHT_RANGE ? nearest : null;
     const defs = lit ? lit.def.lights(lit.entry.layout) : [];
     const fade = lit ? Math.min(1, Math.max(0, (LIGHT_RANGE - nearestD) / 10)) : 0;
+    useWalkinAmbient(lit && lit.def.lit ? lit.entry.frame : null);
     this.lights.forEach((l, i) => {
       const d = defs[i];
       if (!d || !lit) {

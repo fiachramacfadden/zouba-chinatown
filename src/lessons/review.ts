@@ -53,9 +53,9 @@ export const REVIEW_MOMENTS: ReviewMoment[] = [
     r: 7,
     after: ['chickenrice'],
     reviews: ['fen', 'jifan', 'chi-here'],
-    lines: [L('Tian Tian auntie', '下一位！', 'xià yí wèi!', 'Next!', false)],
+    lines: [L('Tian Xian auntie', '下一位！', 'xià yí wèi!', 'Next!', false)],
     asks: () => [
-      mk('rv-cr-1', '复习 · Tian Tian', "It's your turn in the queue. Order a plate to eat here:", opt('一份鸡饭，在这里吃', 'yí fèn jī fàn, zài zhè lǐ chī', 'one chicken rice, eat here'), [opt('一杯鸡饭，在这里吃', 'yì bēi jī fàn, zài zhè lǐ chī', 'one CUP of chicken rice, eat here'), opt('一份鸡饭，打包', 'yí fèn jī fàn, dǎ bāo', 'one chicken rice, takeaway')], { tests: ['一份鸡饭', '在这里吃'], hint: 'Plates take 份; eat here is 在这里吃.' }),
+      mk('rv-cr-1', '复习 · Tian Xian', "It's your turn in the queue. Order a plate to eat here:", opt('一份鸡饭，在这里吃', 'yí fèn jī fàn, zài zhè lǐ chī', 'one chicken rice, eat here'), [opt('一杯鸡饭，在这里吃', 'yì bēi jī fàn, zài zhè lǐ chī', 'one CUP of chicken rice, eat here'), opt('一份鸡饭，打包', 'yí fèn jī fàn, dǎ bāo', 'one chicken rice, takeaway')], { tests: ['一份鸡饭', '在这里吃'], hint: 'Plates take 份; eat here is 在这里吃.' }),
     ],
   },
   {

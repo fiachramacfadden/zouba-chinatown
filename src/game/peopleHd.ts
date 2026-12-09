@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isUploaded, releaseSource } from './gpuMemory';
 
 /**
  * Close-up detail for the Rocketbox crowd.
@@ -7,7 +8,7 @@ import * as THREE from 'three';
  *    scattering tint where the texel reads as skin, so the light falls off softly across faces and arms instead
  *    of the hard plastic terminator; a glossier eyeball, so the sun and sky leave a soft wet sheen on it.
  * 2. Texture streaming (RbHd): the crowd GLBs carry 512 px body and 1024 px head maps. The bodies worn by the
- *    people nearest the camera (within HD_NEAR metres, at most HD_MAX bodies at a time) swap in 2048 px colour
+ *    people nearest the camera (within HD_NEAR metres, at most `max` bodies at a time) swap in 2048 px colour
  *    maps and normal maps from public/models/rbhd (tools/rocketbox-hd.py); they swap back when everyone wearing that
  *    body has walked away. The swap changes the shared texture objects in place, so every material cloned from
  *    the body (tee recolours, police uniform, 红乐's silk) follows, and no shader recompiles.
@@ -15,7 +16,7 @@ import * as THREE from 'three';
 
 const HD_NEAR = 15;
 const HD_FAR = 22; // hysteresis: an upgraded body is released only once nobody wearing it is this close
-const HD_MAX = 3; // per body ~51 MB of GPU memory with mips: two 2048 px colour maps, 1024 head and 512 body normals
+const HD_MAX_DEFAULT = 3; // per body ~51 MB of GPU memory with mips: two 2048 px colour maps, 1024 head and 512 body normals
 const HD_HOLD = 4; // seconds a released body keeps its maps, in case someone turns back
 
 /**
@@ -106,6 +107,8 @@ export function withSkin<M extends THREE.MeshStandardMaterial>(m: M): M {
 type Part = 'body' | 'head';
 interface BodyMaps {
   name: string;
+  /** close-up map file stems under /models/rbhd: body and head colour, body and head normal */
+  files: { bc: string; bn: string; hc: string; hn: string };
   /** colour and normal texture per part, shared by every material of this body */
   tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: THREE.Source; nLow: THREE.Source }>;
   state: 'low' | 'loading' | 'high';
@@ -144,6 +147,8 @@ export class RbHd {
   private t = 0;
   private scanAt = 0;
   enabled = true;
+  /** Bodies in 2048 px maps at once (the graphics tier's hdPeople). */
+  max = HD_MAX_DEFAULT;
   get polish() {
     return rbPolish.value;
   }
@@ -159,7 +164,7 @@ export class RbHd {
    * Called once per loaded body scene, before any material is cloned from it: gives rb_body and rb_head a
    * normal map (flat until upgraded), the skin patch, and (heads) the ZB_HEAD define.
    */
-  registerBody(name: string, scene: THREE.Object3D) {
+  registerBody(name: string, scene: THREE.Object3D, files?: BodyMaps['files']) {
     const tex = {} as BodyMaps['tex'];
     const flat = flatNormalSource();
     scene.traverse((o: any) => {
@@ -185,6 +190,8 @@ export class RbHd {
         m.map.colorSpace = THREE.NoColorSpace; // decoded in the shader (rbLinearMap)
         m.map.needsUpdate = true;
         tex[part] = { c: m.map, n, cLow: m.map.source, nLow: flat };
+        this.lowSources.add(m.map.source);
+        this.lowSources.add(flat);
       }
       m.normalMap = tex[part].n;
       // Rocketbox normal maps are OpenGL style (green up); flipped to the glTF image orientation green points
@@ -196,18 +203,29 @@ export class RbHd {
       withSkin(m);
       m.needsUpdate = true;
     });
-    if (tex.body && tex.head) this.bodies.set(name, { name, tex, state: 'low', near: Infinity, lastWanted: -1e9, pending: null });
+    if (tex.body && tex.head) {
+      // the wider crowd shares close-up maps between people with the same body or face (rbhd/x)
+      const f = files ? { bc: `x/${files.bc}`, bn: `x/${files.bn}`, hc: `x/${files.hc}`, hn: `x/${files.hn}` } : { bc: name, bn: name, hc: name, hn: name };
+      this.bodies.set(name, { name, files: f, tex, state: 'low', near: Infinity, lastWanted: -1e9, pending: null });
+    }
   }
 
   track(model: THREE.Object3D) {
     this.models.add(model);
   }
 
+  untrack(model: THREE.Object3D) {
+    this.models.delete(model);
+  }
+
   private upgrade(b: BodyMaps) {
     b.state = 'loading';
     const parts: Part[] = ['head', 'body'];
     b.pending = Promise.all(
-      parts.flatMap((p) => [loadImage(`/models/rbhd/${b.name}_${p}_c.webp`), loadImage(`/models/rbhd/${b.name}_${p}_n.webp`)]),
+      parts.flatMap((p) => {
+        const [c, n] = p === 'head' ? [b.files.hc, b.files.hn] : [b.files.bc, b.files.bn];
+        return [loadImage(`/models/rbhd/${c}_${p}_c.webp`), loadImage(`/models/rbhd/${n}_${p}_n.webp`)];
+      }),
     )
       .then((imgs) => {
         if (b.state !== 'loading') {
@@ -216,8 +234,14 @@ export class RbHd {
         }
         parts.forEach((p, i) => {
           const t = b.tex[p];
-          this.queue.push(() => this.swap(t.c, new THREE.Source(imgs[i * 2])));
-          this.queue.push(() => this.swap(t.n, new THREE.Source(imgs[i * 2 + 1])));
+          // (a high map still in place from a release that was overtaken is closed as it is replaced)
+          const put = (tx: THREE.Texture, low: THREE.Source, img: ImageBitmap | HTMLImageElement) => {
+            const old = tx.source;
+            this.swap(tx, new THREE.Source(img));
+            if (old !== low) (old.data as ImageBitmap)?.close?.();
+          };
+          this.queue.push(() => put(t.c, t.cLow, imgs[i * 2]));
+          this.queue.push(() => put(t.n, t.nLow, imgs[i * 2 + 1]));
         });
         this.queue.push(() => (b.state = 'high'));
       })
@@ -229,25 +253,33 @@ export class RbHd {
   }
 
   private downgrade(b: BodyMaps) {
+    // one map a frame through the same queue as the upgrades: four re-uploads in one frame was a hitch
     for (const p of ['body', 'head'] as Part[]) {
       const t = b.tex[p];
       for (const [tx, low] of [[t.c, t.cLow], [t.n, t.nLow]] as const) {
-        const hi = tx.source;
-        if (hi === low) continue;
-        this.swap(tx, low);
-        (hi.data as ImageBitmap)?.close?.();
+        this.queue.push(() => {
+          const hi = tx.source;
+          if (hi === low || b.state !== 'low') return;
+          this.swap(tx, low);
+          (hi.data as ImageBitmap)?.close?.();
+        });
       }
     }
     b.state = 'low';
   }
 
   private renderer: THREE.WebGLRenderer | null = null;
+  /** The low (glTF) sources the maps fall back to: their pixels must stay for the re-upload. */
+  private lowSources = new Set<THREE.Source>();
   private swap(t: THREE.Texture, src: THREE.Source) {
     t.dispose(); // immutable texture storage: a new size needs a new GL texture
     t.source = src;
     t.anisotropy = src.data && (src.data as { width: number }).width > 1024 ? 8 : 1;
     t.needsUpdate = true;
     this.renderer?.initTexture(t);
+    // a high map is never uploaded again (going back to low swaps the source): once on the GPU the page's
+    // 2048 px bitmap is dead weight (16 MB each, a dozen or more in a crowd)
+    if (this.renderer && isUploaded(this.renderer, t) && !this.lowSources.has(src)) releaseSource(src);
   }
 
   update(dt: number, camera: THREE.Camera, renderer: THREE.WebGLRenderer) {
@@ -272,8 +304,8 @@ export class RbHd {
     }
     const all = [...this.bodies.values()];
     const wanted = new Set(
-      this.enabled
-        ? all.filter((b) => b.near < (b.state === 'low' ? HD_NEAR : HD_FAR)).sort((a, b) => a.near - b.near).slice(0, HD_MAX)
+      this.enabled && this.max > 0
+        ? all.filter((b) => b.near < (b.state === 'low' ? HD_NEAR : HD_FAR)).sort((a, b) => a.near - b.near).slice(0, this.max)
         : [],
     );
     for (const b of all) {
@@ -282,17 +314,17 @@ export class RbHd {
         if (b.state === 'low' && !b.pending) this.upgrade(b);
       } else if (b.state === 'loading') {
         b.state = 'low'; // the images are dropped when they arrive
-      } else if (b.state === 'high' && (this.t - b.lastWanted > HD_HOLD || !this.enabled || this.overBudget(b, wanted))) {
+      } else if (b.state === 'high' && (this.t - b.lastWanted > HD_HOLD || !this.enabled || this.max <= 0 || this.overBudget(b, wanted))) {
         this.downgrade(b);
       }
     }
   }
 
-  /** A body not wanted while HD_MAX others are: release at once rather than holding. */
+  /** A body not wanted while `max` others are: release at once rather than holding. */
   private overBudget(b: BodyMaps, wanted: Set<BodyMaps>) {
     let high = 0;
     for (const o of this.bodies.values()) if (o.state !== 'low' && o !== b) high++;
-    return high >= HD_MAX && !wanted.has(b);
+    return high >= this.max && !wanted.has(b);
   }
 }
 

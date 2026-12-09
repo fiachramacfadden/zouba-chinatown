@@ -45,6 +45,7 @@ export const STORY_WORDS: W[] = [
     { id: 'laodifang', hz: '老地方', py: 'lǎo dì fang', en: 'the usual place', lit: 'old + place', how: '老 "old" also means "usual, familiar": 老朋友 an old friend, 老地方 our usual spot.' },
     { id: 'zuobian', hz: '左边', py: 'zuǒ biān', en: 'left side; on the left', lit: 'left + side' },
     { id: 'youbian', hz: '右边', py: 'yòu biān', en: 'right side; on the right', lit: 'right + side' },
+    { id: 'lou', hz: '楼', py: 'lóu', en: 'floor (of a building); storey', how: 'Number + 楼: 八楼 bā lóu, the 8th floor. In a lift, 楼 is the floor you press.' },
     { id: 'dierge', hz: '第二个', py: 'dì èr ge', en: 'the second one', how: '第 + number makes an ordinal: 第一 first, 第二 second. Add 个 for "one": 第二个.' },
     { id: 'diyige', hz: '第一个', py: 'dì yī ge', en: 'the first one', how: 'In ordinals 一 keeps its first tone: dì yī.' },
     { id: 'xiamian', hz: '下面', py: 'xià miàn', en: 'under; below', lit: 'down + side', how: 'Goes after the thing: 灯笼下面 "under the lantern".' },

@@ -4,6 +4,9 @@
  * - Hold-to-speak tone evaluation (blind Gemini transcription + pitch-contour tone check)
  * - Real-time bidirectional Gemini 4 Live API WebSocket with Ephemeral Token + Tool Calling!
  */
+import { learnSettings } from '../ui/settings';
+import { aiStatus } from './aiStatus';
+import { gameEvents } from '../game/gameEvents';
 
 export interface SpeechEvalResult {
   passed: boolean;
@@ -45,14 +48,63 @@ function playPcm24k(base64: string, audioCtx?: AudioContext): Promise<void> {
   });
 }
 
-/** Set once the TTS endpoint says it is unavailable (quota, disabled): the session then goes straight to the browser voice. */
+/** Set once the TTS endpoint says it is unavailable (out of credit, disabled): lines then play only from the cache. */
 let ttsUnavailable = false;
-const clipCache = new Map<string, { audioBase64: string; mimeType?: string }>();
+aiStatus.subscribe(() => {
+  if (aiStatus.available) ttsUnavailable = false;
+});
+type Clip = { audioBase64: string; mimeType?: string };
+const clipCache = new Map<string, Clip>();
+
+/** Voiced lines are kept on this device (Cache Storage), so a word heard once still plays when the voice service is down. */
+const CLIP_STORE = 'zb-voice-v1';
+const clipUrl = (hz: string) => `/voice-cache/${encodeURIComponent(hz)}`;
+async function storedClip(hz: string): Promise<Clip | null> {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const r = await (await caches.open(CLIP_STORE)).match(clipUrl(hz));
+    return r ? ((await r.json()) as Clip) : null;
+  } catch {
+    return null;
+  }
+}
+function storeClip(hz: string, clip: Clip) {
+  if (typeof caches === 'undefined') return;
+  caches
+    .open(CLIP_STORE)
+    .then((c) => c.put(clipUrl(hz), new Response(JSON.stringify(clip), { headers: { 'Content-Type': 'application/json' } })))
+    .catch(() => undefined);
+}
+async function playClip(c: Clip) {
+  if (c.mimeType && !c.mimeType.includes('L16') && !c.mimeType.includes('pcm')) await new Audio(`data:${c.mimeType};base64,${c.audioBase64}`).play();
+  else await playPcm24k(c.audioBase64);
+}
+/** Said once per session when a "hear it" finds no voice to play: the subtitle carries the line. */
+let voiceNoteShown = false;
+function voiceOfflineNote() {
+  if (voiceNoteShown) return;
+  voiceNoteShown = true;
+  gameEvents.emit({ type: 'notify', title: 'Voice offline', body: 'Read along for now.' });
+}
 
 /** True only within the user's own click or key press (Safari 16.4+, Chrome). Without the API, stay quiet. */
 function voiceRequested(): boolean {
   const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
   return Boolean(ua?.isActive);
+}
+
+/** Set by listen(): the one call that may play right now. */
+let explicitUntil = 0;
+
+/**
+ * The only way to play a word: call it from a "hear it" click or key (Space on a word card, L, a
+ * speaker button). Anything else (a card opening, a line advancing, an answer) stays silent. Respects
+ * the audio setting (src/ui/settings.ts).
+ */
+export function listen(hanzi: string, pinyin?: string): Promise<void> {
+  if (learnSettings.get().audio === 'off' || !hanzi) return Promise.resolve();
+  explicitUntil = performance.now() + 40;
+  return playMandarinPronunciation(hanzi, pinyin);
 }
 
 /** Best zh voice for the browser fallback (Singapore or mainland Mandarin). */
@@ -65,43 +117,48 @@ function zhVoice(): SpeechSynthesisVoice | undefined {
 export async function playMandarinPronunciation(hanzi: string, pinyin?: string): Promise<void> {
   // Voice is opt-in: it plays only as the direct result of a click or key press (hear it, say it,
   // advance a line), never on its own: no auto-read cards, shouts or announcements.
-  if (!voiceRequested()) return;
-  const cached = clipCache.get(hanzi);
+  if (!voiceRequested() || performance.now() > explicitUntil) return;
+  explicitUntil = 0;
+  const cached = clipCache.get(hanzi) ?? (await storedClip(hanzi));
   if (cached) {
     try {
-      if (cached.mimeType && !cached.mimeType.includes('L16') && !cached.mimeType.includes('pcm')) await new Audio(`data:${cached.mimeType};base64,${cached.audioBase64}`).play();
-      else await playPcm24k(cached.audioBase64);
+      clipCache.set(hanzi, cached);
+      await playClip(cached);
       return;
     } catch {
       /* fall through */
     }
   }
-  if (!ttsUnavailable) try {
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: hanzi, pinyin }),
-    });
-    if (!res.ok && (res.status === 503 || res.status === 429 || res.status === 502 || res.status === 400)) ttsUnavailable = true;
-    if (res.ok) {
-      const data = await res.json();
-      if (data.audioBase64) {
-        if (clipCache.size > 200) clipCache.clear();
-        clipCache.set(hanzi, { audioBase64: data.audioBase64, mimeType: data.mimeType });
-        if (data.mimeType && !data.mimeType.includes('L16') && !data.mimeType.includes('pcm')) {
-          const audio = new Audio(`data:${data.mimeType};base64,${data.audioBase64}`);
-          await audio.play();
-          return;
+  let aiOff = !aiStatus.available;
+  if (!ttsUnavailable && !aiOff) {
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: hanzi, pinyin }),
+      });
+      const data = res.ok ? await res.json() : null;
+      if (data?.unavailable) {
+        ttsUnavailable = true;
+        // a test server with TTS switched off is not "the AI is down"
+        if (!data.ttsOnly) {
+          aiOff = true;
+          aiStatus.markUnavailable(data.retryInSec);
         }
-        await playPcm24k(data.audioBase64);
+      } else if (data?.audioBase64) {
+        const clip = { audioBase64: data.audioBase64, mimeType: data.mimeType };
+        if (clipCache.size > 200) clipCache.clear();
+        clipCache.set(hanzi, clip);
+        storeClip(hanzi, clip);
+        await playClip(clip);
         return;
       }
+    } catch {
+      // silent below
     }
-  } catch {
-    // Fallback below
   }
-
-  // No browser speech-synthesis fallback: its robotic voice was worse than silence.
+  // Nothing to play: stay silent (the subtitle shows the line). Never the browser's robotic voice.
+  if (aiOff) voiceOfflineNote();
 }
 
 /**
@@ -192,6 +249,13 @@ export async function pitchOf(blob: Blob): Promise<{ f0: number[]; rms: number[]
   }
 }
 
+/** The AI service is out of credit, rate-limited or not configured. */
+export class AiUnavailableError extends Error {
+  constructor() {
+    super('AI unavailable');
+  }
+}
+
 /** Send recorded learner audio to the server grader (blind transcription + tone check). */
 export async function evaluateSpokenMandarin(params: {
   audioBlob: Blob;
@@ -200,6 +264,8 @@ export async function evaluateSpokenMandarin(params: {
   targetEnglish: string;
   context: string;
 }): Promise<SpeechEvalResult> {
+  // the grader is known to be down: say so at once rather than make the learner wait
+  if (!aiStatus.available) throw new AiUnavailableError();
   const [base64, pitch] = await Promise.all([
     new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -230,7 +296,11 @@ export async function evaluateSpokenMandarin(params: {
   if (!res.ok) {
     throw new Error('Speech evaluation request failed');
   }
-  const out = (await res.json()) as SpeechEvalResult;
+  const out = (await res.json()) as SpeechEvalResult & { unavailable?: boolean; retryInSec?: number };
+  if (out.unavailable) {
+    aiStatus.markUnavailable(out.retryInSec);
+    throw new AiUnavailableError();
+  }
   return pitch ? { ...out, pitch } : out;
 }
 
@@ -241,12 +311,21 @@ export async function fetchNpcChat(params: {
   knownWords: string[];
   userMessage: string;
 }): Promise<{ cn: string; pinyin: string; en: string; modelUsed?: string }> {
-  const res = await fetch('/api/npc-chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  return res.json();
+  // AI down: one friendly line, no waiting
+  const offline = { cn: '你好！欢迎来到牛车水！', pinyin: 'Nǐ hǎo! Huānyíng lái dào Niúchēshuǐ!', en: 'Hello! Welcome to Chinatown!', modelUsed: 'offline-fallback' };
+  if (!aiStatus.available) return offline;
+  try {
+    const res = await fetch('/api/npc-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const j = await res.json();
+    if (j.unavailable) aiStatus.markUnavailable(j.retryInSec);
+    return j.cn ? j : offline;
+  } catch {
+    return offline;
+  }
 }
 
 /**
@@ -290,7 +369,13 @@ export class GeminiLiveSession {
         throw new Error(err.error || 'Could not obtain Gemini Live token');
       }
 
-      const { token, model, systemInstruction } = await tokenRes.json();
+      const tok = await tokenRes.json();
+      if (tok.unavailable) {
+        aiStatus.markUnavailable(tok.retryInSec);
+        this.callbacks.onStatus('error', 'The call line is resting. Try later.');
+        return;
+      }
+      const { token, model, systemInstruction } = tok;
       this.modelName = model;
 
       // Request microphone access

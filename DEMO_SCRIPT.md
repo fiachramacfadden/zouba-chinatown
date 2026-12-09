@@ -14,10 +14,10 @@ Record at 1280×800 or larger. Open the live URL and wait about 10 seconds for t
 
 **0:12–0:35 · It's the real place**
 *On screen:* walk past the shophouses and turn toward the Buddha Tooth Relic Temple. Press **Tab** → Fast travel → **Maxwell Food Centre Front Steps**, then walk up the steps into the hall.
-> "These are the real streets, from Google Photorealistic 3D Tiles. Maxwell Food Centre is hand-built so you can walk inside: the queue at Tian Tian, uncles at the tables, the fans."
+> "These are the real streets, from Google Photorealistic 3D Tiles. Maxwell Food Centre is hand-built so you can walk inside: the queue at Tian Xian, uncles at the tables, the fans."
 
 **0:35–1:35 · The core loop (where Gemini does the work)**
-*On screen:* walk up to **Tian Tian Hainanese Chicken Rice** and press **E**. The top-left card teaches 鸡饭 *jī fàn*. Click the speaker to hear it (Gemini TTS).
+*On screen:* walk up to **Tian Xian Hainanese Chicken Rice** and press **E**. The top-left card teaches 鸡饭 *jī fàn*. Click the speaker to hear it (Gemini TTS).
 > "First it teaches me the word, with tones. Gemini text-to-speech says it."
 
 *Hold **Space** and say "鸡饭". The LED meter fills.*

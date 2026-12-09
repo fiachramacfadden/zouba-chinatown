@@ -4,11 +4,13 @@ import type { GfxQuality } from './renderPipeline';
 /**
  * Adaptive graphics quality.
  *
- * The setting is 'auto' (default) or a fixed tier picked with F8. In auto mode the controller
- * watches frame times once the world has settled: sustained frames slower than ~50 fps first lower
- * the render resolution (in steps down to MIN_SCALE), then drop a tier. When a GPU timer is
- * available and the GPU is clearly idle, resolution and then tier climb back up. A tier that had
- * to be abandoned is not retried this session. The auto result and the manual setting persist.
+ * The setting is 'auto' (default) or a fixed tier (F8, or ?tier=low|medium|high for tests). In auto
+ * mode the controller watches frame times once the world has settled: three seconds in a row slower
+ * than ~50 fps (two if below ~33 fps) first lower the render resolution, then drop a tier. Climbing back:
+ * with a GPU timer, once the GPU is clearly idle (up to high); without one (Safari), as a trial after
+ * ten seconds at the display rate (up to medium), and a trial undone within 20 s doubles the wait
+ * before the next. The auto result and the manual setting persist. Tiers and budgets:
+ * docs/perf/BUDGETS.md.
  */
 export type GfxSetting = GfxQuality | 'auto';
 
@@ -58,7 +60,9 @@ export class AdaptiveQuality {
   private slowWindows = 0;
   private fastWindows = 0;
   private lastChange = 0;
-  private bannedAbove: GfxQuality | null = null;
+  /** Earliest time of the next trial step up without a GPU timer, and the wait after a failed one. */
+  private retryAt = 0;
+  private retryDelay = 30000;
   private lastUpAt = -1e9;
   private lastUpWasTier = false;
 
@@ -79,7 +83,8 @@ export class AdaptiveQuality {
       this.gl = gl;
       this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     }
-    const url = new URLSearchParams(location.search).get('gfx');
+    const q = new URLSearchParams(location.search);
+    const url = q.get('tier') ?? q.get('gfx'); // ?tier=low|medium|high|auto (docs/perf/BUDGETS.md)
     const stored = readStore(KEY_SETTING);
     const valid = (v: string | null): v is GfxSetting => v === 'auto' || v === 'low' || v === 'medium' || v === 'high';
     this.setting = valid(url) ? url : valid(stored) ? stored : 'auto';
@@ -88,7 +93,6 @@ export class AdaptiveQuality {
       if (auto && (ORDER as string[]).includes(auto[0])) {
         this.tier = auto[0] as GfxQuality;
         this.scaleIdx = Math.max(0, Math.min(SCALES.length - 1, Number(auto[1]) || 0));
-        if (auto[2]) this.bannedAbove = auto[2] as GfxQuality;
       } else {
         this.tier = this.guessTier(gl);
       }
@@ -97,17 +101,31 @@ export class AdaptiveQuality {
     }
   }
 
-  /** First-run guess before any frame is measured: weak integrated GPUs start on low. */
+  /**
+   * First-run guess before any frame is measured (docs/perf/BUDGETS.md): phones, tablets, software
+   * renderers, older Intel graphics and machines reporting 4 GB of memory or less start on low;
+   * everything else on medium. Auto mode then moves by measured frame time.
+   */
   private guessTier(gl: WebGLRenderingContext | WebGL2RenderingContext): GfxQuality {
     try {
+      const mem = (navigator as any).deviceMemory as number | undefined; // Chromium only, capped at 8
+      if (mem !== undefined && mem <= 4) return 'low';
+      const touch = navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches;
+      if (touch || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 'low';
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       const name = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
       if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 'low';
       if (/intel/i.test(name) && !/iris\s*xe|arc/i.test(name)) return 'low';
+      if (/mali|adreno|powervr/i.test(name)) return 'low';
     } catch {
       /* ignore */
     }
     return 'medium';
+  }
+
+  /** Auto mode climbs to high only on a GPU timer's evidence; without one, to medium. */
+  private get ceiling(): GfxQuality {
+    return this.ext ? 'high' : 'medium';
   }
 
   get scale() {
@@ -134,7 +152,6 @@ export class AdaptiveQuality {
     this.setting = s;
     writeStore(KEY_SETTING, s);
     if (s === 'auto') {
-      this.bannedAbove = null;
       const auto = readStore(KEY_AUTO)?.split(':');
       this.tier = auto && (ORDER as string[]).includes(auto[0]) ? (auto[0] as GfxQuality) : 'medium';
       this.scaleIdx = 0;
@@ -147,7 +164,7 @@ export class AdaptiveQuality {
   }
 
   private persistAuto() {
-    writeStore(KEY_AUTO, `${this.tier}:${this.scaleIdx}:${this.bannedAbove ?? ''}`);
+    writeStore(KEY_AUTO, `${this.tier}:${this.scaleIdx}`);
   }
 
   private resetWindow(now: number) {
@@ -223,42 +240,48 @@ export class AdaptiveQuality {
 
     if (avg > SLOW_MS) {
       this.fastWindows = 0;
-      // Two slow windows in a row (or one very slow) before reacting.
-      if (++this.slowWindows < (avg > 30 ? 1 : 2)) return;
+      // Sustained slowness only: three slow seconds in a row (two if very slow). A hitch is not a trend.
+      if (++this.slowWindows < (avg > 30 ? 2 : 3)) return;
       this.stepDown(now);
       return;
     }
     this.slowWindows = 0;
-    // Climbing back up needs proof of headroom: a GPU timer, or frames well above 60 Hz.
-    const idleTier = gpu >= 0 ? gpu < GPU_FAST_MS.tier : avg < 9;
-    const idleScale = gpu >= 0 ? gpu < GPU_FAST_MS.scale : avg < 12;
+    // Climbing back up: with a GPU timer, when the GPU is clearly idle. Without one (Safari), frames
+    // holding the display rate is the only signal, so the step up is a trial: after a while at full
+    // rate it is tried, and if it has to be undone within 20 s the next trial waits twice as long.
+    const idleTier = gpu >= 0 ? gpu < GPU_FAST_MS.tier : avg < 9 || (avg < 17.5 && now >= this.retryAt);
+    const idleScale = gpu >= 0 ? gpu < GPU_FAST_MS.scale : avg < 12 || (avg < 17.5 && now >= this.retryAt);
     if (avg < 17.5 && (this.scaleIdx > 0 ? idleScale : idleTier)) {
-      if (++this.fastWindows >= (this.scaleIdx > 0 ? 3 : 6)) this.stepUp(now);
+      if (++this.fastWindows >= (this.scaleIdx > 0 ? 5 : 10)) this.stepUp(now);
     } else {
       this.fastWindows = 0;
     }
   }
 
   private stepDown(now: number) {
-    // A step up that failed quickly: ban that tier for the session.
-    if (this.lastUpWasTier && now - this.lastUpAt < 20000) {
-      this.bannedAbove = ORDER[ORDER.indexOf(this.tier) - 1] ?? 'low';
-      this.tier = this.bannedAbove;
-      this.scaleIdx = 0;
+    // A step up that failed quickly: undo it, and wait longer before the next trial.
+    if (this.lastUpAt > 0 && now - this.lastUpAt < 20000) {
+      this.retryDelay = Math.min(this.retryDelay * 2, 600000);
+      if (this.lastUpWasTier) {
+        this.tier = ORDER[ORDER.indexOf(this.tier) - 1] ?? 'low';
+        this.scaleIdx = 0;
+      } else {
+        this.scaleIdx = Math.min(SCALES.length - 1, this.scaleIdx + 1);
+      }
       this.lastUpWasTier = false;
     } else if (this.tier === 'high') {
       // AO and the 4096 shadow map go before resolution does.
       this.tier = 'medium';
-      this.bannedAbove = 'medium';
     } else if (this.scaleIdx < SCALES.length - 1) {
       this.scaleIdx++;
     } else if (this.tier === 'medium') {
       this.tier = 'low';
       this.scaleIdx = 1;
-      this.bannedAbove = 'low';
     } else {
       return;
     }
+    this.lastUpAt = -1e9;
+    this.retryAt = now + this.retryDelay;
     this.resetWindow(now);
     this.persistAuto();
     this.apply(this.state());
@@ -270,7 +293,7 @@ export class AdaptiveQuality {
       this.lastUpWasTier = false;
     } else {
       const next = ORDER[ORDER.indexOf(this.tier) + 1];
-      if (!next || (this.bannedAbove && ORDER.indexOf(next) > ORDER.indexOf(this.bannedAbove))) return;
+      if (!next || ORDER.indexOf(next) > ORDER.indexOf(this.ceiling)) return;
       this.tier = next;
       this.lastUpWasTier = true;
     }

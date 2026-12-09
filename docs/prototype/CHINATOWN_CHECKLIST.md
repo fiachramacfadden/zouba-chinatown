@@ -18,7 +18,7 @@ Status key:
 | L2 | Streets look European or American, not Singapore (South Bridge Rd screenshot, 7 Dec) | live | lamps, awnings and cars fixed; five-foot way on the row opposite the temple still to do; street furniture, lamps, awnings, road markings, five-foot ways, signage; checked against real photos |
 | L3 | Real hills and dips (Ann Siang Hill etc.), "super super accurate" | merged | open elevation data (am-terrain); needs Ann Siang screenshots |
 | L4 | Buildings like Pinnacle@Duxton load slowly or look grey and melted | building | tile streaming (TILES), loading speed (SLOWLINK) |
-| L5 | Shop interiors look real (merchandise, packaging, layout) | live | Lim Chee Guan still has too much bare wall |
+| L5 | Shop interiors look real (merchandise, packaging, layout) | live | Lim Chye Guan still has too much bare wall |
 | L6 | Lego-block or gimmicky props anywhere | todo | full sweep after L2 |
 
 ## Moving around
@@ -33,14 +33,14 @@ Status key:
 | M8 | Car-on-car crashes badass and realistic (GTA-style) | live | am-crash: crumple, glass, smoke, angry drivers |
 | M9 | In-car music: classic Chinese, karaoke | live | am-radio; commercial-safe only (public-domain or original arrangements); karaoke lyrics only when stopped |
 | M10 | Police look like real Singapore Police Force | live | am-police: uniform, kit, patrol cars |
-| M11 | Everything smooth: no jitter or flicker when walking, camera never blocked by poles, smooth bus boarding with hand on a pole, steady frame rate in Safari | building | 2026-12-08 owner feedback; am-smooth |
+| M11 | Everything smooth: no jitter or flicker when walking, camera never blocked by poles, smooth bus boarding with hand on a pole, steady frame rate in Safari | building: quality tiers with memory budgets (docs/perf/BUDGETS.md), Safari memory 10.8 GB to about 7 GB, shader re-derivations 106 a frame to 0, graceful play when Google refuses the tiles; under budget on medium still to do | 2026-12-08 owner feedback; am-smooth |
 | M6 | The app loads much faster and runs smoother | building | SMOOTH, TILES, SLOWLINK |
 
 ## Places and things to do
 | # | Feedback | Status | Notes |
 |---|---|---|---|
 | P1 | Order from ANY stall, not just chicken rice | live | 70 stalls, 291 dishes |
-| P2 | Go inside places like Ya Kun Kaya Toast, and lots of buildings | live | 6 interiors; more to come |
+| P2 | Go inside places like Ya Kuan Kaya Toast, and lots of buildings | live | 6 interiors; more to come |
 
 ## Learning
 | # | Feedback | Status | Notes |
@@ -73,3 +73,12 @@ When every row above is **done** and the owner says "Chinatown is perfect, expan
 | M12 | Cars crash into more things: no invisible barriers at shopfronts, breakable props, shopfronts smash, glancing hits scrape past pillars with visible damage | building | 2026-12-08; am-stuck phase 2 |
 | P3 | All people in shops and interiors use the same realistic models as the street | building | 2026-12-08; am-shoppeople |
 | E9 | Learning overhaul: 1–3 new items at a time in context, action-first missions, sleek GTA-style subtitles, opt-in cards centred above people, summonable teacher with school desk, no robotic voice | building | 2026-12-08; am-learnux |
+| V1 | Night and wet-road look: lit shop signs that glow and pool light on the pavement, lanterns, varied lit windows, broken wet-road reflections, haze. Checked on a wet-night lap | next | 2026-12-08; ideas from a driving-town game the owner liked |
+| V2 | Street readability from the car: landmarks and signs visible about 3 s before the turn they mark, facades with depth (recessed entrances, sills, eave undersides), no shimmering distant textures, no poles in the camera path. Checked on a lap in both directions | next | 2026-12-08; same source |
+| G1 | Car repaint workshop that teaches colour words (红色, 蓝色…) by choosing paint, with saved per-car looks | idea | 2026-12-08; adapted from the same game's car garage |
+| X1 | Runs smoothly on anyone's laptop and later on phones: auto quality tiers (low, medium, high) with memory budgets ≤1.2, ≤2.5 and ≤4 GB, low tier tested with throttling | building | 2026-12-08; am-smooth; WebKit measured about 10.8 GB before the fixes |
+| H1 | Humour throughout: whiteboards say 上课！, a deadpan Singapore teacher, funny beats in every mission, signs and NPC reactions; never at anyone's expense | building | 2026-12-08; am-learnux, am-story |
+| P4 | Many more distinct people: 45–60 bodies plus per-person variation, no visible repeats nearby, a Singapore mix of ethnicities, ages and outfits | building | 2026-12-08; am-variety; only 16 bodies before |
+| V3 | Photoreal streets: lighting and grade, real PBR materials, weathering, facade depth, emissive signs and night light pools, no artefacts; scaled by quality tier | building | 2026-12-08; am-realism; owner: '100 times more real looking' |
+| P5 | Hawker food and shop goods: real-looking dishes, pots, woks and steam instead of coloured blocks; plainer shop interiors get proper detail | next | 2026-12-08; follow-up from am-shoppeople |
+| D1 | Data-driven accuracy: wrong building heights (Chinatown Complex, Hong Lim, Blk 334, People's Park, Cecil), missing Pinnacle@Duxton and Tanjong Pagar Plaza blocks, 16 Chinese street names to check against the physical signs | next | 2026-12-08; am-data audit |

@@ -1,5 +1,5 @@
 /**
- * Singapore Police Force frontline officer kit for the Ready Player Me rigs (chaos.ts officers).
+ * Singapore Police Force frontline officer kit for the Rocketbox officers (chaos.ts).
  *
  * Reference (public SPF material, studied not copied): the dark police-blue operational uniform
  * introduced in 2018 (short-sleeved shirt with two flapped chest pockets, POLICE embroidered over
@@ -269,7 +269,7 @@ class Probe {
 const cache = new Map<string, Map<string, THREE.BufferGeometry>>();
 
 /**
- * Dresses a freshly cloned, dressed (peopleLook.dressHuman) RPM officer in SPF kit. Call before the
+ * Dresses a freshly made Rocketbox officer in SPF kit. Call before the
  * model is posed or moved (bind pose at the origin).
  */
 export function kitOfficer(model: THREE.Object3D, o: KitOpts) {
@@ -281,10 +281,10 @@ export function kitOfficer(model: THREE.Object3D, o: KitOpts) {
   model.traverse((x: any) => {
     if (x.isBone) bones[x.name] = x;
     if (!x.isSkinnedMesh) return;
-    // Ready Player Me (Wolf3D_*) or Rocketbox (rb_body / rb_head / rb_hair) parts
+    // Rocketbox parts (rb_body / rb_head / rb_hair)
     const id = `${x.name}|${x.material?.name ?? ''}`;
     if (/hair/i.test(id)) hair = x;
-    else if (/Wolf3D_Head|rb_head/.test(id)) head = x;
+    else if (/rb_head/.test(id)) head = x;
     else if (!/eye|teeth|lash|transparent/i.test(id)) torso.push(x);
   });
   // Rocketbox rigs: Biped pelvis and eye bones under their own names
@@ -305,8 +305,6 @@ export function kitOfficer(model: THREE.Object3D, o: KitOpts) {
     mesh.frustumCulled = false;
     bones[name].add(mesh);
   }
-  // a peak cap sits over a short male crop: hide the hair cap mesh that would poke through
-  if (o.cap && hair && !o.female && /Wolf3D/.test((hair as THREE.Mesh).name)) (hair as THREE.Mesh).visible = false;
 }
 
 function buildKit(bones: Record<string, THREE.Bone>, body: Probe, headProbe: Probe | null, o: KitOpts) {

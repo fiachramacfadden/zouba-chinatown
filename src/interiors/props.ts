@@ -1,6 +1,6 @@
 // Furniture and fittings for interiors, built into a Builder in room-local metres (x along the front,
 // z inward, y up from the room floor). Proportions are taken from the reference photos (REFERENCE.md):
-// Ya Kun's backless timber stools and white chrome-based tables, kopitiam round tables and plastic
+// Ya Kuan's backless timber stools and white chrome-based tables, kopitiam round tables and plastic
 // chairs, medical-hall drawer walls, convenience-store fridges and gondolas.
 import * as THREE from 'three';
 import type { AtlasRegion, Builder, MatSpec } from './kit';
@@ -19,7 +19,7 @@ export const M = {
   ceramicWhite: { color: '#fbfbf8', roughness: 0.18 } as MatSpec,
   lamp: { color: '#ffffff', emissive: '#fff3dc', emissiveIntensity: 2.2, noAO: true } as MatSpec,
   lampCool: { color: '#ffffff', emissive: '#f2f7ff', emissiveIntensity: 2.4, noAO: true } as MatSpec,
-  black: { color: '#151515', roughness: 0.6 } as MatSpec,
+  black: { color: '#2b2b2e', roughness: 0.45 } as MatSpec,
   rubber: { color: '#2a2a2a', roughness: 0.9 } as MatSpec,
   paper: { color: '#f4efe4', roughness: 0.9 } as MatSpec,
 };
@@ -28,7 +28,7 @@ export const ATLAS: MatSpec = { atlas: true, color: '#ffffff', roughness: 0.6, n
 export const ATLAS_GLOSS: MatSpec = { atlas: true, color: '#ffffff', roughness: 0.25, noAO: true };
 export const ATLAS_LIT: MatSpec = { atlas: true, color: '#ffffff', roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 1.05, noAO: true };
 
-/** Backless square timber stool with splayed legs and two rings of stretchers (Ya Kun). */
+/** Backless square timber stool with splayed legs and two rings of stretchers (Ya Kuan). */
 export function timberStool(b: Builder, x: number, z: number, seatH = 0.46, ry = 0, mat: MatSpec = M.stoolWood) {
   const top = 0.32, leg = 0.035;
   b.box(mat, x, seatH - 0.035, z, top, 0.035, top, ry);
@@ -52,7 +52,7 @@ export function timberStool(b: Builder, x: number, z: number, seatH = 0.46, ry =
   }
 }
 
-/** Rectangular table: white top, chrome cross-pedestal base (Ya Kun Maxwell). */
+/** Rectangular table: white top, chrome cross-pedestal base (Ya Kuan Maxwell). */
 export function pedestalTable(b: Builder, x: number, z: number, w: number, d: number, h: number, ry = 0, top: MatSpec = M.whiteTop) {
   b.box(top, x, h - 0.03, z, w, 0.03, d, ry);
   b.box(M.chrome, x, h - 0.06, z, w - 0.1, 0.03, d - 0.1, ry);

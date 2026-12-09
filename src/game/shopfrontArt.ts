@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { chalkMenu, menuLightbox } from './facadeKit';
 import { REAL_SHOPFRONTS, UNIT_LOOKS, type UnitLook } from './shopfrontData';
+import { releaseAfterUpload } from './gpuMemory';
 
 // Canvas art for the Chinatown shophouse layer: a catalogue of 32 distinct shop units (signboard +
 // shopfront), 64 upper-floor bay variants, five-foot-way floor tiles and cut-out goods for the
@@ -157,6 +158,53 @@ for (const r of REAL_SHOPFRONTS) {
   });
 }
 
+// Invented signboards for the Smith St food street's unsurveyed units (accuracy audit #12, round 2): the
+// 2026-02-17 Commons photos show lit fascia boards, red lanterns and vertical name boards on every front,
+// so a filler there is a named restaurant of the right type, never a blank fascia. The names are made
+// up (no real brand); the types follow the street (Cantonese and zi char restaurants, roast meats,
+// noodles, claypot, dim sum, bak kut teh, desserts, a tea house).
+const SMITH_FNB: { kind: string; cn: string; en: string; bg: string; fg: string; cnFont?: string; font?: string; lit?: boolean; awning?: string }[] = [
+  { kind: 'restaurant', cn: '福满楼', en: 'FOOK MOON LAU RESTAURANT', bg: '#7a1712', fg: '#f3cf6a', cnFont: 'kai', font: 'serif', lit: true },
+  { kind: 'eatery', cn: '金记砂煲', en: 'KUM KEE CLAYPOT', bg: '#f6f1e4', fg: '#b3201b', lit: true },
+  { kind: 'eatery', cn: '双喜鸡饭', en: 'SOONG HEI CHICKEN RICE', bg: '#ffffff', fg: '#c8102e', lit: true },
+  { kind: 'eatery', cn: '顺发面家', en: 'SOON FATT NOODLE HOUSE', bg: '#f2c230', fg: '#7a1712', lit: true },
+  { kind: 'restaurant', cn: '宝华点心', en: 'PO WAH DIM SUM', bg: '#1b1b1b', fg: '#e0b34c', cnFont: 'kai', font: 'serif', lit: true },
+  { kind: 'eatery', cn: '鸿运烧腊', en: 'HUNG WAN ROAST MEAT', bg: '#b3201b', fg: '#ffffff', lit: true },
+  { kind: 'eating house', cn: '老巷肉骨茶', en: 'OLD LANE BAK KUT TEH', bg: '#2d2a26', fg: '#f1e3c2', cnFont: 'kai', lit: true },
+  { kind: 'eatery', cn: '新月糖水', en: 'SUN YUET DESSERTS', bg: '#fbe9ee', fg: '#9c2747', lit: true },
+  { kind: 'restaurant', cn: '海港小厨', en: 'HOI KONG ZI CHAR', bg: '#123e6b', fg: '#ffffff', lit: true },
+  { kind: 'eatery', cn: '来来火锅', en: 'LOI LOI STEAMBOAT', bg: '#d71920', fg: '#ffe680', lit: true },
+  { kind: 'restaurant', cn: '粤味轩', en: 'YUET MEI HIN CANTONESE', bg: '#241b12', fg: '#d9b25a', cnFont: 'kai', font: 'serif', lit: true },
+  { kind: 'eatery', cn: '亚成沙爹', en: 'AH SENG SATAY', bg: '#f4efe4', fg: '#2a6e2a', lit: true },
+  { kind: 'cafe', cn: '南洋茶室', en: 'NANYANG TEA ROOM', bg: '#e9e1cf', fg: '#3b3a36', font: 'serif', lit: false },
+  { kind: 'association', cn: '新声曲艺社', en: '', bg: '#121110', fg: '#d4af37', cnFont: 'kai' },
+];
+const smithStart = SHOPS.length;
+for (const r of SMITH_FNB) {
+  const tplKind = TPL_FOR_KIND[r.kind] || 'eatery';
+  const tpl = SHOPS[TPL(tplKind)];
+  SHOPS.push({
+    kind: r.kind,
+    cn: r.cn,
+    en: r.en || undefined,
+    bg: r.bg,
+    fg: r.fg,
+    enFont: FONT_BY_STYLE[r.font || 'sans'] || EN_SANS,
+    cnFont: CN_BY_STYLE[r.cnFont || 'sans'] || CN_SANS,
+    layout: r.en ? 'split' : 'cnBig',
+    front: tpl.front,
+    goods: tpl.goods,
+    // no tables out front: they went with the food street (closed 2021-10-22); the 2026-02-17
+    // photos show the street and five-foot ways clear under the canopy
+    tables: false,
+    open: tpl.open,
+    lit: r.lit,
+    signMount: 'facade',
+    tpl: TPL(tplKind),
+  });
+}
+const smithUsed = new Set<number>();
+
 // ---------------------------------------------------------------- unit assignment
 
 /** Real frontage records keyed by unit midpoint; matched to the nearest generated unit at build time. */
@@ -166,17 +214,44 @@ export const UNIT_LOG: { x: number; z: number; nx: number; nz: number; road: str
 if (typeof window !== 'undefined') (window as unknown as { __shopUnits: typeof UNIT_LOG }).__shopUnits = UNIT_LOG;
 
 /**
- * neutral fillers by street character for units with no surveyed business. No invented signs: a unit is only
- * "to let" (出租) or a café where Street View / Places say so (a real record), so unsurveyed units are
- * shuttered, offices, or (on the souvenir lanes) an unnamed souvenir stall.
+ * Fillers by street for units with no surveyed business. No invented signs: a filler is an unnamed
+ * front of the right type. The trading streets get the mix seen in dated photos (accuracy audit #12):
+ * the Smith St food street is restaurants, eateries and cafes with a tea house or society among them (2026 photos); Trengganu St zi char eateries and souvenir shops; Pagoda St
+ * souvenirs with a few eateries, money changers and medical halls; Temple St dessert shops, restaurants,
+ * budget hotels and medical halls; Sago St bakeries and pastry shops, restaurants, hotels and dried
+ * goods. Vacant fronts there are rare, so no shuttered fillers.
  */
-function fillerFor(road: string): [string, number][] {
+function fillerFor(road: string, x: number): [string, number][] {
   if (/Telok Ayer|Amoy|Club Street|Ann Siang|Boon Tat|Cross Street|McCallum|Gemmill|Stanley|China Street|Pekin/.test(road))
     return [['office', 4], ['closed', 2.5]];
-  if (/Smith/.test(road)) return [['closed', 1]]; // Food Street: restaurants (real records) and shuttered units
-  if (/Pagoda|Trengganu|Temple Street|Sago/.test(road)) return [['souvenir', 3.5], ['closed', 2.5]];
+  // Chinatown Food Street: the pedestrian stretch of Smith St (South Bridge Rd to Chinatown Complex)
+  if (/Smith/.test(road) && x < 106) return [['eatery', 5], ['restaurant', 3], ['eating house', 1], ['cafe', 0.7], ['association', 0.5]];
+  if (/Smith/.test(road)) return [['eatery', 2], ['provision', 1], ['retail', 1], ['medical hall', 0.5]];
+  if (/Trengganu/.test(road)) return [['souvenir', 3], ['eatery', 2.5], ['restaurant', 1], ['money changer', 0.4]];
+  if (/Pagoda/.test(road)) return [['souvenir', 4], ['eatery', 1.2], ['money changer', 0.5], ['medical hall', 0.4]];
+  if (/Temple Street/.test(road)) return [['restaurant', 1.5], ['eatery', 1.5], ['souvenir', 1.5], ['hotel', 0.8], ['medical hall', 0.6], ['provision', 0.4]];
+  if (/Sago Street/.test(road)) return [['bakery', 2], ['eatery', 2], ['restaurant', 1.5], ['hotel', 1], ['provision', 1], ['souvenir', 1], ['medical hall', 0.5]];
   if (/Keong Saik|Neil|Tanjong Pagar|Duxton|Craig|Jiak Chuan|Teck Lim|Kreta Ayer/.test(road)) return [['closed', 2], ['office', 3.5]];
   return [['closed', 3.5], ['office', 3]];
+}
+/** The streets above where a shuttered survey record is replaced by the street's own mix. */
+const TRADING = /Smith|Trengganu|Pagoda|Temple Street|Sago Street/;
+
+/** Licensed food shops (NEA eating-establishment licences placed on OSM buildings; set before the build). */
+let FOOD_PTS: [number, number][] = [];
+export function setFoodLicencePoints(pts: [number, number][]) {
+  FOOD_PTS = pts;
+}
+/** A food-shop licence on the building behind this unit's frontage. */
+function licensedFood(x: number, z: number, nx: number, nz: number, halfW: number): boolean {
+  if (halfW <= 0) return false;
+  for (const [px, pz] of FOOD_PTS) {
+    const dx = px - x, dz = pz - z;
+    const out = dx * nx + dz * nz; // < 0 = behind the frontage
+    if (out > 1.5 || out < -24) continue;
+    if (Math.abs(dx * nz - dz * nx) <= halfW + 0.3) return true;
+  }
+  return false;
 }
 
 /**
@@ -206,17 +281,33 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
       const d = Math.hypot(r.x - x, r.z - z);
       if (d < bestD) { bestD = d; best = i; }
     }
+  // on the trading streets a shuttered survey record takes the street's mix instead
+  if (best >= 0 && REAL_SHOPFRONTS[best].kind === 'closed' && TRADING.test(road)) {
+    usedReal.add(best);
+    best = -1;
+  }
   let shop: number;
   if (best >= 0) {
     usedReal.add(best);
     shop = realStart + best;
   } else {
-    const mix = fillerFor(road);
+    // a unit whose building holds a food-shop licence is an eatery, whatever the street
+    const mix: [string, number][] = licensedFood(x, z, nx, nz, halfW) && !/Telok Ayer|Amoy|Club Street|Ann Siang/.test(road) ? [['eatery', 2], ['restaurant', 1.5], ['eating house', 1]] : fillerFor(road, x);
     const tot = mix.reduce((a, m) => a + m[1], 0);
     let u = hash(seed * 13.7 + 0.31) * tot;
     let k = mix[0][0];
     for (const [kk, w] of mix) { if ((u -= w) <= 0) { k = kk; break; } }
     shop = TPL(k);
+    // the food street: a named front of that type (invented names, see SMITH_FNB)
+    if (/Smith/.test(road) && x < 106) {
+      const cands = SMITH_FNB.map((e, i) => (e.kind === k && !smithUsed.has(i) ? i : -1)).filter((i) => i >= 0);
+      const pool = cands.length ? cands : SMITH_FNB.map((e, i) => (e.kind === k ? i : -1)).filter((i) => i >= 0);
+      if (pool.length) {
+        const pick = pool[Math.floor(hash(seed * 5.1 + 0.9) * pool.length) % pool.length];
+        smithUsed.add(pick);
+        shop = smithStart + pick;
+      }
+    }
     if (k === 'closed') {
       const cl = SHOPS.map((s, i) => (s.kind === 'closed' && i < TEMPLATE_COUNT ? i : -1)).filter((i) => i >= 0);
       shop = cl[Math.floor(hash(seed * 3.3 + 0.7) * cl.length) % cl.length];
@@ -244,6 +335,7 @@ export function getShopForUnit(x: number, z: number, nx: number, nz: number, roa
 /** reset per-build state (the layer can be rebuilt) */
 export function resetShopAssignment() {
   usedReal.clear();
+  smithUsed.clear();
   AWNINGS.length = 0;
   UNIT_LOG.length = 0;
 }
@@ -322,18 +414,18 @@ function paintSign(ctx: CanvasRenderingContext2D, x: number, y: number, W: numbe
     ctx.fillText(text, tx, ty);
   };
   if (e.layout === 'mart') {
-    // generic convenience store: white lightbox, green/orange/red stripes, no real logo
+    // generic convenience store: white lightbox with two plain blue rules, no chain's stripes or logo
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, W, H);
-    const stripes = ['#f28c28', '#14823c', '#d9262c'];
+    const stripes = ['#1b5e9e', '#1b5e9e'];
     stripes.forEach((c, i) => {
       ctx.fillStyle = c;
-      ctx.fillRect(x, y + H - 34 + i * 11, W, 9);
+      ctx.fillRect(x, y + H - 28 + i * 14, W, 8);
     });
-    ctx.fillStyle = '#14823c';
+    ctx.fillStyle = '#1b5e9e';
     fit(ctx, '24hr', 200, 74, EN_ROUND, '900');
     ctx.fillText('24hr', x + 170, cy - 14);
-    ctx.fillStyle = '#f28c28';
+    ctx.fillStyle = '#2b2b2b';
     fit(ctx, 'MART', 300, 70, EN_ROUND, '900');
     ctx.fillText('MART', x + 420, cy - 14);
     ctx.fillStyle = '#333';
@@ -578,18 +670,6 @@ function shutter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   ctx.fillRect(x, y + h - 60, w, 60);
 }
 
-function person(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string) {
-  ctx.fillStyle = '#2a2a2a';
-  ctx.beginPath();
-  ctx.arc(x, y - 52 * s, 9 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#d8a47f';
-  ctx.beginPath();
-  ctx.arc(x, y - 48 * s, 8 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = shirt;
-  ctx.fillRect(x - 12 * s, y - 40 * s, 24 * s, 34 * s);
-}
 
 function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: ShopEntry, seed: number) {
   const W = 512, H = 512;
@@ -673,7 +753,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillRect(ix + 30, oy + oh - 120, iw - 60, 94);
         ctx.fillStyle = 'rgba(220,240,255,0.35)';
         ctx.fillRect(ix + 36, oy + oh - 116, iw - 72, 36);
-        person(ctx, ix + iw * 0.6, oy + oh - 118, 1.1, '#f1f1f1');
         break;
       case 'kopitiam': {
         // drinks stall at the back, tables, wall menu
@@ -685,7 +764,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillText('咖啡 KOPI 1.60   茶 TEH 1.70   美禄 MILO 2.20', ix + iw / 2, oy + 52);
         ctx.fillStyle = '#9aa4ad';
         ctx.fillRect(ix + iw * 0.55, oy + oh - 150, iw * 0.42, 110);
-        person(ctx, ix + iw * 0.75, oy + oh - 150, 1.1, '#ffffff');
         for (let t = 0; t < 3; t++) {
           const tx = ix + 50 + t * 110;
           ctx.fillStyle = '#e8e8e8';
@@ -727,7 +805,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ctx.fillRect(ix + 10, oy + oh - 130, iw - 20, 100);
         ctx.fillStyle = '#5b4636';
         ctx.fillRect(ix + 10, oy + oh - 40, iw - 20, 14);
-        person(ctx, ix + iw * 0.3, oy + oh - 130, 1, '#1e3a8a');
         break;
       case 'souvenir':
         items(ctx, ix, oy + 20, iw, oh * 0.75, 'souvenir', seed);
@@ -752,8 +829,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
           ctx.ellipse(tx, oy + oh - 100, 70, 16, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillRect(tx - 66, oy + oh - 100, 132, 50);
-          person(ctx, tx - 40, oy + oh - 92, 0.9, '#2563eb');
-          person(ctx, tx + 44, oy + oh - 92, 0.9, '#db2777');
         }
         ctx.fillStyle = '#ffe8b0';
         for (let i = 0; i < 4; i++) ctx.fillRect(ix + 20 + i * 110, oy + 30, 90, 60);
@@ -797,7 +872,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
           ctx.fillStyle = hash(i + seed) < 0.5 ? '#8b1e10' : '#a3271a';
           ctx.fillRect(ix + iw * 0.5 + (i % 6) * 36, oy + 60 + Math.floor(i / 6) * 50, 32, 40);
         }
-        person(ctx, ix + iw * 0.25, oy + oh - 116, 1, '#ffffff');
         break;
       case 'bar':
         ctx.fillStyle = '#ffb347';
@@ -809,8 +883,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         items(ctx, ix + 20, oy + 70, iw - 40, oh * 0.35, 'bottles', seed);
         ctx.fillStyle = '#5c3a1e';
         ctx.fillRect(ix, oy + oh - 120, iw, 90);
-        person(ctx, ix + 120, oy + oh - 118, 1, '#111827');
-        person(ctx, ix + 300, oy + oh - 118, 1, '#7c3aed');
         break;
       case 'cafe':
         ctx.fillStyle = '#2f4f3e';
@@ -821,7 +893,6 @@ function paintShopfront(ctx: CanvasRenderingContext2D, X: number, Y: number, e: 
         ['flat white  5.5', 'long black  4.5', 'iced latte  6', 'kaya toast  4'].forEach((t, i) => ctx.fillText(t, ix + 32, oy + 54 + i * 18));
         ctx.fillStyle = '#c8b59a';
         ctx.fillRect(ix + 200, oy + oh - 120, iw - 210, 90);
-        person(ctx, ix + 300, oy + oh - 118, 1, '#d4d4d4');
         glassOver(ctx, ox, oy, ow, oh, '#1f2a24');
         break;
       case 'tea':
@@ -1569,7 +1640,9 @@ SHOPS.forEach((e, i) => { if (e.signMount?.includes('blade')) BLADE_TILE.set(i, 
 
 export function buildShopAtlases(): ShopAtlases {
   const A = cv(4096, 2048);
-  SHOPS.slice(0, Math.min(32, TEMPLATE_COUNT)).forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
+  const paintFronts = () => SHOPS.slice(0, Math.min(32, TEMPLATE_COUNT)).forEach((e, i) => paintShopfront(A.ctx, (i % 8) * 512, Math.floor(i / 8) * 512, e, i * 7 + 3));
+  paintFronts();
+  const shopfront = tex(A.c);
   // signboards: one 512 x 64 tile per entry (painted at 1024 x 128 design size, scaled down)
   const S = cv(SIGN_COLS * 512, signRows() * 64);
   SHOPS.forEach((e, i) => {
@@ -1601,7 +1674,7 @@ export function buildShopAtlases(): ShopAtlases {
     Bl.ctx.restore();
   }
   return {
-    shopfront: tex(A.c),
+    shopfront,
     signs: tex(S.c),
     upper: tex(U.c),
     goods,
@@ -1714,23 +1787,6 @@ function iwall(ctx: CanvasRenderingContext2D, X: number, Y: number, col: string)
   ctx.fillStyle = g;
   ctx.fillRect(X, Y, S512, S512);
 }
-function ifig(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, shirt: string, hair = '#1a1a1a') {
-  ctx.fillStyle = shirt;
-  ctx.beginPath();
-  ctx.moveTo(x - 12 * s, y);
-  ctx.lineTo(x - 10 * s, y - 40 * s);
-  ctx.quadraticCurveTo(x, y - 48 * s, x + 10 * s, y - 40 * s);
-  ctx.lineTo(x + 12 * s, y);
-  ctx.fill();
-  ctx.fillStyle = '#c99a78';
-  ctx.beginPath();
-  ctx.arc(x, y - 55 * s, 8 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = hair;
-  ctx.beginPath();
-  ctx.arc(x, y - 58 * s, 8 * s, Math.PI, 0);
-  ctx.fill();
-}
 function pendants(ctx: CanvasRenderingContext2D, X: number, Y: number, n: number, col: string, warm = '#ffcf87') {
   for (let i = 0; i < n; i++) {
     const x = X + (S512 * (i + 0.5)) / n;
@@ -1831,8 +1887,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillRect(X + 60, Y + 130, 392, 120);
       ctx.fillStyle = '#b9bec2';
       ctx.fillRect(X + 60, Y + 250, 392, 10);
-      ifig(ctx, X + 180, Y + 250, 1.4, '#ffffff');
-      ifig(ctx, X + 330, Y + 250, 1.4, '#ffffff');
     } else if (v === 2) {
       // banquette, framed prints, pendant lamps
       frames(ctx, X, Y, seed, 4, 120, '#c9b68a');
@@ -1858,13 +1912,11 @@ const IPAINT: Record<string, IPaint> = {
       pendants(ctx, X, Y, 3, '#2a2a2a');
     }
     tableRow(ctx, X, Y, 3, v === 1 ? '#d9d4c8' : '#4a2f1c', '#222', 400);
-    ifig(ctx, X + 140, Y + 470, 1.2, ['#3d5a80', '#c1121f', '#f2f2f2', '#6b6b6b'][v]);
   },
   eatery: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#f4f1ea', '#f3e3c2', '#e7eef0'][v % 3]);
     menuLightbox(ctx, X + 30, Y + 60, 452, 130, false, seed + v);
     counterTop(ctx, X, Y, 320, '#b9bec2', '#d6d2c8');
-    ifig(ctx, X + 260, Y + 320, 1.5, '#ffffff');
   },
   cafe: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#efe9de', '#2f4a3a', '#d9d0c0'][v % 3]);
@@ -1891,7 +1943,6 @@ const IPAINT: Record<string, IPaint> = {
     ctx.fillRect(X + 90, Y + 280, 110, 56);
     ctx.fillStyle = '#333';
     ctx.fillRect(X + 100, Y + 292, 90, 12);
-    ifig(ctx, X + 330, Y + 340, 1.5, ['#2f2f2f', '#c9b68a', '#ffffff'][v % 3]);
     plant(ctx, X + 470, Y + 340, 0.9);
     pendants(ctx, X, Y, 3, '#111');
   },
@@ -1909,7 +1960,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillRect(X + 60 + i * 95, Y + 420, 6, 92);
       ctx.fillRect(X + 44 + i * 95, Y + 416, 38, 8);
     }
-    ifig(ctx, X + 256, Y + 330, 1.5, '#111111');
   },
   japanese: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, v ? '#2a201a' : '#e8dcc4');
@@ -1922,7 +1972,6 @@ const IPAINT: Record<string, IPaint> = {
     for (let i = 0; i < 4; i++) ctx.fillRect(X + 140 + i * 60, Y + 90, 54, 120);
     bottles(ctx, X, Y, 230, 300, 1, seed, false);
     counterTop(ctx, X, Y, 340, '#d8c09a', '#5a3a22');
-    ifig(ctx, X + 256, Y + 340, 1.5, '#ffffff');
   },
   office: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, ['#d9d6cf', '#3a3d40', '#e8e2d6'][v % 3]);
@@ -1936,7 +1985,6 @@ const IPAINT: Record<string, IPaint> = {
     ctx.fillRect(X + 112, Y + 322, 288, 12);
     plant(ctx, X + 60, Y + 470, 1.4);
     plant(ctx, X + 450, Y + 470, 1.2);
-    if (hash(seed) < 0.6) ifig(ctx, X + 300, Y + 330, 1.3, '#2f3d4f');
     ctx.fillStyle = 'rgba(255,255,240,0.25)';
     ctx.fillRect(X, Y, S512, 14);
   },
@@ -1969,7 +2017,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillRect(X + 350 + i * 52, Y + 430, 40, 12);
       ctx.fillRect(X + 350 + i * 52, Y + 400, 40, 30);
     }
-    ifig(ctx, X + 190, Y + 300, 1.4, '#ffffff');
   },
   beauty: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, v ? '#f3e6e2' : '#2a2422');
@@ -2006,13 +2053,11 @@ const IPAINT: Record<string, IPaint> = {
     ctx.fillRect(X + 150, Y + 400, 212, 14);
     ctx.fillRect(X + 160, Y + 414, 10, 98);
     ctx.fillRect(X + 342, Y + 414, 10, 98);
-    ifig(ctx, X + 420, Y + 470, 1.3, '#2b2b2b');
   },
   hotel: (ctx, X, Y, v, seed) => {
     iwall(ctx, X, Y, v ? '#ece6da' : '#2f2620');
     frames(ctx, X, Y, seed, 3, 100, '#c9a227');
     counterTop(ctx, X, Y, 340, '#d8c09a', v ? '#7a5a3a' : '#1a120c');
-    ifig(ctx, X + 256, Y + 340, 1.5, '#1b1b1b');
     plant(ctx, X + 470, Y + 470, 1.3);
     pendants(ctx, X, Y, 2, '#c9a227');
   },
@@ -2033,7 +2078,6 @@ const IPAINT: Record<string, IPaint> = {
       ctx.fillStyle = '#b9bec2';
       ctx.fillRect(X + 30 + s * 240, Y + 220, 210, 130);
     }
-    ifig(ctx, X + 140, Y + 350, 1.4, '#ffffff');
   },
 };
 
@@ -2041,21 +2085,24 @@ const IPAINT: Record<string, IPaint> = {
 export function buildInteriorAtlas(legacy: (ctx: CanvasRenderingContext2D, X: number, Y: number, front: string, seed: number, gold: boolean) => void): THREE.Texture {
   const T = 384;
   const c = cv(8 * T, 8 * T);
-  for (let t = 0; t < interiorSlots.length; t++) {
-    const e = SHOPS[t];
-    interiorSlots[t].forEach((slot, v) => {
-      c.ctx.save();
-      c.ctx.translate((slot % 8) * T, Math.floor(slot / 8) * T);
-      c.ctx.scale(T / 512, T / 512);
-      c.ctx.beginPath();
-      c.ctx.rect(0, 0, 512, 512);
-      c.ctx.clip();
-      const p = IPAINT[e.kind];
-      if (p) p(c.ctx, 0, 0, v, slot * 7.3 + 1);
-      else legacy(c.ctx, 0, 0, e.front, slot * 7.3 + 1, e.kind === 'jeweller');
-      c.ctx.restore();
-    });
-  }
+  const paint = () => {
+    for (let t = 0; t < interiorSlots.length; t++) {
+      const e = SHOPS[t];
+      interiorSlots[t].forEach((slot, v) => {
+        c.ctx.save();
+        c.ctx.translate((slot % 8) * T, Math.floor(slot / 8) * T);
+        c.ctx.scale(T / 512, T / 512);
+        c.ctx.beginPath();
+        c.ctx.rect(0, 0, 512, 512);
+        c.ctx.clip();
+        const p = IPAINT[e.kind];
+        if (p) p(c.ctx, 0, 0, v, slot * 7.3 + 1);
+        else legacy(c.ctx, 0, 0, e.front, slot * 7.3 + 1, e.kind === 'jeweller');
+        c.ctx.restore();
+      });
+    }
+  };
+  paint();
   const t = tex(c.c);
   t.generateMipmaps = true;
   return t;
@@ -2234,36 +2281,7 @@ export function getUnitLook(x: number, z: number, nx: number, nz: number, halfW 
 // ------------------------------------------------------------------ interior mid-ground (tables, chairs, diners) as alpha cut-outs
 
 const FOOD = new Set(['restaurant', 'eatery', 'cafe', 'bar', 'japanese', 'eating house', 'bakery', 'bak kwa']);
-const SHIRTS = ['#f2f2f2', '#2b2b2b', '#3d5a80', '#c1121f', '#6b8f71', '#e9c46a', '#8d6e63', '#b0bec5', '#ef8fa0', '#1f3f7a'];
-
-/** While set, figures paint here (a per-tile layer composited at FIG_ALPHA so the shader can tell people from furniture). */
-let FIG: CanvasRenderingContext2D | null = null;
-const FIG_ALPHA = 0.7;
-function seatedDiner(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number, facing: number) {
-  ctx = FIG ?? ctx;
-  // seated figure ~1.25 m: legs under the table, torso, head with hair
-  ctx.fillStyle = '#2d2a28';
-  ctx.fillRect(x - 9 * s, yFloor - 46 * s, 18 * s, 46 * s);
-  ctx.fillStyle = shirt;
-  ctx.beginPath();
-  ctx.moveTo(x - 15 * s, yFloor - 44 * s);
-  ctx.lineTo(x - 13 * s, yFloor - 92 * s);
-  ctx.quadraticCurveTo(x, yFloor - 102 * s, x + 13 * s, yFloor - 92 * s);
-  ctx.lineTo(x + 15 * s, yFloor - 44 * s);
-  ctx.fill();
-  ctx.fillStyle = ['#c99a78', '#a8785a', '#e0b896', '#8a5a3c'][Math.floor(hash(seed) * 4)];
-  ctx.beginPath();
-  ctx.arc(x + facing * 2 * s, yFloor - 112 * s, 10 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = hash(seed * 3) < 0.2 ? '#8a8a8a' : '#151210';
-  ctx.beginPath();
-  ctx.arc(x, yFloor - 116 * s, 10.5 * s, Math.PI * (facing > 0 ? 0.9 : 1.1), Math.PI * (facing > 0 ? 2.0 : 2.2));
-  ctx.fill();
-  // arm reaching to the table
-  ctx.fillStyle = shirt;
-  ctx.fillRect(x + facing * 8 * s, yFloor - 80 * s, facing * 22 * s, 7 * s);
-}
-function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: number, top: string, leg: string, seed: number, busy: number) {
+function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: number, top: string, leg: string) {
   // chairs behind
   ctx.fillStyle = leg;
   for (const sx of [-1, 1]) {
@@ -2271,11 +2289,6 @@ function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: 
     ctx.fillRect(x - 2 * s, yFloor - 90 * s, 4 * s, 90 * s);
     ctx.fillRect(x - 16 * s, yFloor - 46 * s, 32 * s, 5 * s);
     ctx.fillRect(x + sx * 14 * s, yFloor - 46 * s, 3 * s, 46 * s);
-  }
-  // diners
-  let k = 0;
-  for (const sx of [-1, 1]) {
-    if (hash(seed + sx * 3.7) < busy) seatedDiner(ctx, cx + sx * 46 * s, yFloor, s, SHIRTS[Math.floor(hash(seed * 7 + k++) * SHIRTS.length)], seed + sx, -sx);
   }
   // table
   ctx.fillStyle = leg;
@@ -2288,33 +2301,12 @@ function tableSet(ctx: CanvasRenderingContext2D, cx: number, yFloor: number, s: 
   ctx.fillRect(cx - 22 * s, yFloor - 78 * s, 12 * s, 4 * s);
   ctx.fillRect(cx + 8 * s, yFloor - 80 * s, 9 * s, 6 * s);
 }
-function standing(ctx: CanvasRenderingContext2D, x: number, yFloor: number, s: number, shirt: string, seed: number) {
-  ctx = FIG ?? ctx;
-  ctx.fillStyle = '#2d2a28';
-  ctx.fillRect(x - 8 * s, yFloor - 80 * s, 7 * s, 80 * s);
-  ctx.fillRect(x + 1 * s, yFloor - 80 * s, 7 * s, 80 * s);
-  ctx.fillStyle = shirt;
-  ctx.beginPath();
-  ctx.moveTo(x - 14 * s, yFloor - 78 * s);
-  ctx.lineTo(x - 13 * s, yFloor - 138 * s);
-  ctx.quadraticCurveTo(x, yFloor - 148 * s, x + 13 * s, yFloor - 138 * s);
-  ctx.lineTo(x + 14 * s, yFloor - 78 * s);
-  ctx.fill();
-  ctx.fillStyle = '#c99a78';
-  ctx.beginPath();
-  ctx.arc(x, yFloor - 158 * s, 10 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#151210';
-  ctx.beginPath();
-  ctx.arc(x, yFloor - 162 * s, 10.5 * s, Math.PI, Math.PI * 2);
-  ctx.fill();
-  void seed;
-}
 
 /** Alpha atlas (8 x 8 slots, same layout as the interior atlas) of furniture and people seen in the shop's depth. */
 export function buildInteriorMidAtlas(): THREE.Texture {
   const T = 256;
   const c = cv(8 * T, 8 * T);
+  const paint = () => {
   for (let t = 0; t < interiorSlots.length; t++) {
     const kind = SHOPS[t].kind;
     interiorSlots[t].forEach((slot, v) => {
@@ -2327,31 +2319,17 @@ export function buildInteriorMidAtlas(): THREE.Texture {
       // tile spans the opening: ~4 m wide x ~3 m high -> ~64 px per metre horizontally, ~85 vertically
       const yF = T - 1, sc = 0.85;
       const seed = slot * 3.1 + 0.7;
-      const fig = cv(T, T);
-      FIG = fig.ctx;
-      if (FOOD.has(kind)) {
+      // furniture only: the people in a shop are real (shopRooms/), never painted
+      if (FOOD.has(kind) && kind !== 'bar') {
         const tops = ['#5a3a22', '#e9e4d8', '#2a2a2a', '#c9b68a'];
-        const top = tops[(v + slot) % tops.length], leg = kind === 'bar' ? '#111' : '#3a2a1c';
-        if (kind === 'bar') {
-          for (let i = 0; i < 3; i++) standing(ctx, 50 + i * 75 + hash(seed + i) * 20, yF, sc, SHIRTS[Math.floor(hash(seed * 5 + i) * SHIRTS.length)], seed + i);
-        } else {
-          const n = 2;
-          for (let i = 0; i < n; i++) tableSet(ctx, 70 + i * 120, yF, sc, top, leg, seed + i * 11, 0.65);
-          if (hash(seed * 9) < 0.5) standing(ctx, 128, yF, sc, '#ffffff', seed);
-        }
-      } else if (kind === 'office' || kind === 'coworking') {
-        if (hash(seed) < 0.6) standing(ctx, 70 + hash(seed * 2) * 120, yF, sc, '#2f3d4f', seed);
-      } else if (kind === 'retail' || kind === 'souvenir' || kind === 'beauty' || kind === 'clinic' || kind === 'tailor') {
-        if (hash(seed * 1.3) < 0.7) standing(ctx, 60 + hash(seed * 4) * 140, yF, sc, SHIRTS[Math.floor(hash(seed * 6) * SHIRTS.length)], seed);
+        const top = tops[(v + slot) % tops.length], leg = '#3a2a1c';
+        for (let i = 0; i < 2; i++) tableSet(ctx, 70 + i * 120, yF, sc, top, leg);
       }
-      FIG = null;
-      // people go behind the furniture at a marker alpha: the interior shader fades them out up close and shades them as silhouettes
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.globalAlpha = FIG_ALPHA;
-      ctx.drawImage(fig.c, 0, 0);
       ctx.restore();
     });
   }
+  };
+  paint();
   const t = tex(c.c);
   t.premultiplyAlpha = false;
   return t;
@@ -2448,9 +2426,19 @@ function paintAwning(ctx: CanvasRenderingContext2D, X: number, Y: number, q: Awn
 /** One mesh for every queued awning (sloped cloth + valance + side cheeks); clears the queue. */
 export function buildAwningMesh(): THREE.Mesh | null {
   if (!AWNINGS.length) return null;
-  const cols = 4, rows = Math.ceil(AWNINGS.length / cols);
-  const c = cv(cols * 512, rows * 256);
-  AWNINGS.forEach((q, i) => paintAwning(c.ctx, (i % cols) * 512, Math.floor(i / cols) * 256, q, i * 13 + 5));
+  // Each awning is painted at 512 x 256 and stored at 288 x 144: with ~450 awnings a 512-wide cell made
+  // a 2048 x 29000 atlas, past the GPU's 16384 limit, so three shrank it to ~290 px cells on upload
+  // anyway (while the page kept the full 230 MB canvas). Same detail on screen, a quarter of the memory.
+  const CW = 288, CH = 144, k = CW / 512;
+  const cols = 8, rows = Math.ceil(AWNINGS.length / cols);
+  const c = cv(cols * CW, rows * CH);
+  AWNINGS.forEach((q, i) => {
+    c.ctx.save();
+    c.ctx.translate((i % cols) * CW, Math.floor(i / cols) * CH);
+    c.ctx.scale(k, k);
+    paintAwning(c.ctx, 0, 0, q, i * 13 + 5);
+    c.ctx.restore();
+  });
   const pos: number[] = [], uv: number[] = [];
   const tri = (a: number[], b: number[], d: number[], ua: number[], ub: number[], ud: number[]) => {
     pos.push(...a, ...b, ...d);
@@ -2479,6 +2467,7 @@ export function buildAwningMesh(): THREE.Mesh | null {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   const t = tex(c.c);
+  releaseAfterUpload(t);
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'shop-awnings';

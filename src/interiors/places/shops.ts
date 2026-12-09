@@ -1,10 +1,10 @@
-// Shophouse interiors behind real shopfronts (claimed from shophouses.ts by their frontage record in
+// Shophouse interiors behind named shopfronts (invented names, see docs/licensing/NAMES.md) (claimed from shophouses.ts by their frontage record in
 // shopfrontData.ts). Each is built from its own reference photos (REFERENCE.md sections 2-6):
-//   Tong Ah Eating House  35 Keong Saik Rd    ChIJXarXfHIZ2jERThica3FTRsY
-//   Lim Chee Guan         203 New Bridge Rd   ChIJS0Q4XHMZ2jERX6MIEAeJy7Q
-//   Thye Shan Medical Hall 201 New Bridge Rd  ChIJ4cK3XXMZ2jERx0mdDAUVeU4
-//   Giftmaster            70 Pagoda St        ChIJl7bnRHMZ2jERAqEkHksYLTM
-//   7-Eleven              50 Club St          ChIJf6XI2AwZ2jER4bH8F1Fov6E
+//   Tong Ann Eating House  35 Keong Saik Rd
+//   Lim Chye Guan         203 New Bridge Rd
+//   Thye Shen Medical Hall 201 New Bridge Rd
+//   Giftmaker            70 Pagoda St
+//   8-Twelve              50 Club St
 // Room space: x along the shopfront (0..width), z inward from the shopfront line, y up from the floor.
 import * as THREE from 'three';
 import type { InteriorLayout, Rect } from '../registry';
@@ -117,7 +117,7 @@ function layoutOf(W: number, D: number, H: number, door: [number, number], doorH
 const depthFor = (o: { plotDepth: number }, lo: number, hi: number) => Math.max(lo, Math.min(hi, (o.plotDepth || hi) - 0.4));
 const heightFor = (o: { ceil: number }) => Math.max(3.2, Math.min(3.8, (o.ceil || 3.75) - 0.15));
 
-// ================================================================== Tong Ah Eating House
+// ================================================================== Tong Ann Eating House
 
 function tongahMenu(c: CanvasRenderingContext2D, w: number, h: number) {
   // the wall menu, exact text (refs/tongah/06.jpg)
@@ -128,7 +128,7 @@ function tongahMenu(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#fff';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, '东亚餐室  Tong Ah Restaurant', w / 2, h * 0.06, w * 0.9, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.07));
+  fitText(c, '东安餐室  Tong Ann Restaurant', w / 2, h * 0.06, w * 0.9, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.07));
   const col = (x: number, title: string, rows: [string, string, string][]) => {
     c.textAlign = 'left';
     c.fillStyle = '#7d1a14';
@@ -184,8 +184,8 @@ function tongahPlaque(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#d4b46a';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, '東亞餐室', w / 2, h * 0.42, w * 0.86, (p) => `700 ${p}px ${CN_SERIF}`, Math.round(h * 0.5));
-  fitText(c, 'TONG AH EATING HOUSE  ·  SINCE 1939', w / 2, h * 0.8, w * 0.86, (p) => `600 ${p}px ${EN_FONT}`, Math.round(h * 0.13));
+  fitText(c, '東安餐室', w / 2, h * 0.42, w * 0.86, (p) => `700 ${p}px ${CN_SERIF}`, Math.round(h * 0.5));
+  fitText(c, 'TONG ANN EATING HOUSE  ·  SINCE 1939', w / 2, h * 0.8, w * 0.86, (p) => `600 ${p}px ${EN_FONT}`, Math.round(h * 0.13));
 }
 
 /** Old-photo style framed prints (original drawings: a shophouse row, a coffee stall). */
@@ -230,9 +230,8 @@ function tongahTables(W: number, D: number): [number, number][] {
 
 export const TONGAH: InteriorDef = {
   id: 'tongah',
-  en: 'Tong Ah Eating House',
-  cn: '东亚餐室',
-  placeId: 'ChIJXarXfHIZ2jERThica3FTRsY',
+  en: 'Tong Ann Eating House',
+  cn: '东安餐室',
   unit: { id: 'tongah', x: 335.2, z: -96.9, nx: -0.992, nz: -0.127 },
   ambience: 'kopitiam',
   layout(o) {
@@ -324,8 +323,8 @@ export const TONGAH: InteriorDef = {
   people(L) {
     const W = L.width, D = L.depth;
     const P: InteriorPerson[] = [
-      { x: W / 2 - 0.3, z: D - 1.25, face: Math.PI, role: 'staff', female: false, talk: true, attire: { apron: '#1c1c1c' } },
-      { x: W - 1.4, z: D - 1.2, face: Math.PI * 0.9, role: 'cook', female: true, attire: { apron: '#1c1c1c' } },
+      { x: W / 2 - 0.3, z: D - 1.25, face: Math.PI, role: 'staff', female: false, talk: true, attire: { apron: '#1c1c1c', shirt: '#eeece6' } },
+      { x: W - 1.4, z: D - 1.2, face: Math.PI * 0.9, role: 'cook', female: true, attire: { apron: '#1c1c1c', shirt: '#eeece6' } },
     ];
     const T = tongahTables(W, D);
     [0, 1, 3, 4].forEach((i, k) => {
@@ -342,7 +341,7 @@ export const TONGAH: InteriorDef = {
   counters: (L) => [{ spot: 'interior-tongah', menu: 'tongah', x: L.width / 2, z: L.depth - 3.1 }],
 };
 
-// ================================================================== Lim Chee Guan
+// ================================================================== Lim Chye Guan
 
 const LCG_RED: MatSpec = { color: '#b20f26', roughness: 0.45 };
 const GOLD: MatSpec = { color: '#c9a14a', roughness: 0.3, metalness: 0.85 };
@@ -373,7 +372,7 @@ function lcgCard(c: CanvasRenderingContext2D, w: number, h: number, cn: string, 
 }
 
 function lcgBulkhead(c: CanvasRenderingContext2D, w: number, h: number) {
-  // gold lattice screen with the 林志源 name (refs/limcheeguan/05.jpg)
+  // gold lattice screen with the 林才源 name (refs/limcheeguan/05.jpg)
   c.fillStyle = '#8f0b1d';
   c.fillRect(0, 0, w, h);
   c.strokeStyle = '#c9a14a';
@@ -393,8 +392,8 @@ function lcgBulkhead(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#e2bf6a';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, '林志源', w / 2, h * 0.42, w * 0.36, (p) => `700 ${p}px "Kaiti SC","STKaiti",${CN_SERIF}`, Math.round(h * 0.5));
-  fitText(c, 'LIM CHEE GUAN', w / 2, h * 0.8, w * 0.36, (p) => `700 ${p}px ${EN_FONT}`, Math.round(h * 0.14));
+  fitText(c, '林才源', w / 2, h * 0.42, w * 0.36, (p) => `700 ${p}px "Kaiti SC","STKaiti",${CN_SERIF}`, Math.round(h * 0.5));
+  fitText(c, 'LIM CHYE GUAN', w / 2, h * 0.8, w * 0.36, (p) => `700 ${p}px ${EN_FONT}`, Math.round(h * 0.14));
 }
 
 function lcgBanner(c: CanvasRenderingContext2D, w: number, h: number) {
@@ -403,7 +402,7 @@ function lcgBanner(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#ffd86b';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  fitText(c, '林志源  肉乾  Since 1938', w / 2, h * 0.38, w * 0.92, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.36));
+  fitText(c, '林才源  肉乾  Since 1938', w / 2, h * 0.38, w * 0.92, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.36));
   c.fillStyle = '#fff3d0';
   fitText(c, 'Celebrating our 80th anniversary in 2018', w / 2, h * 0.78, w * 0.9, (p) => `italic 500 ${p}px Georgia,serif`, Math.round(h * 0.2));
 }
@@ -431,9 +430,8 @@ function bakkwaTray(b: Builder, g: Goods, x0: number, x1: number, y: number, z0:
 
 export const LIMCHEEGUAN: InteriorDef = {
   id: 'limcheeguan',
-  en: 'Lim Chee Guan',
-  cn: '林志源',
-  placeId: 'ChIJS0Q4XHMZ2jERX6MIEAeJy7Q',
+  en: 'Lim Chye Guan',
+  cn: '林才源',
   unit: { id: 'limcheeguan', x: 109.5, z: 343.7, nx: 0.723, nz: 0.691 },
   ambience: 'shop',
   layout(o) {
@@ -537,8 +535,8 @@ export const LIMCHEEGUAN: InteriorDef = {
   people(L) {
     const W = L.width;
     return [
-      { x: W - 0.8, z: 2.6, face: -Math.PI / 2, role: 'staff', female: false, talk: true },
-      { x: W - 0.8, z: 5.0, face: -Math.PI / 2, role: 'staff', female: true },
+      { x: W - 0.8, z: 2.6, face: -Math.PI / 2, role: 'staff', female: false, talk: true, attire: { shirt: '#b3202a', apron: '#f2efe8' } },
+      { x: W - 0.8, z: 5.0, face: -Math.PI / 2, role: 'staff', female: true, attire: { shirt: '#b3202a' } },
       { x: W - 2.5, z: 3.4, face: Math.PI / 2, role: 'standing', female: true, talk: true },
       { x: W - 2.6, z: 2.4, face: Math.PI * 0.7, role: 'standing', female: false },
     ];
@@ -550,9 +548,9 @@ export const LIMCHEEGUAN: InteriorDef = {
   counters: (L) => [{ spot: 'interior-limcheeguan', menu: 'limcheeguan', x: L.width - 2.45, z: 2.9 }],
 };
 
-// ================================================================== Thye Shan Medical Hall
+// ================================================================== Thye Shen Medical Hall
 
-function thyeShanPanel(c: CanvasRenderingContext2D, w: number, h: number) {
+function medHallPanel(c: CanvasRenderingContext2D, w: number, h: number) {
   // black vertical panel with gold lettering beside the drawer wall (refs/medhall/t04.jpg)
   c.fillStyle = '#111';
   c.fillRect(0, 0, w, h);
@@ -562,36 +560,35 @@ function thyeShanPanel(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#d6b25e';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const big = ['泰', '山', '藥', '行'];
+  const big = ['泰', '生', '藥', '行'];
   big.forEach((ch, i) => {
     c.font = `700 ${Math.round(w * 0.5)}px ${CN_SERIF}`;
     c.fillText(ch, w / 2, h * (0.1 + i * 0.13));
   });
   c.font = `500 ${Math.round(w * 0.12)}px ${CN_SERIF}`;
   '創于一九五五年'.split('').forEach((ch, i) => c.fillText(ch, w / 2, h * (0.63 + i * 0.035)));
-  fitText(c, 'Thye Shan Medical Hall', w / 2, h * 0.9, w * 0.86, (p) => `600 ${p}px ${EN_FONT}`, Math.round(w * 0.09));
+  fitText(c, 'Thye Shen Medical Hall', w / 2, h * 0.9, w * 0.86, (p) => `600 ${p}px ${EN_FONT}`, Math.round(w * 0.09));
   fitText(c, 'Est. 1955', w / 2, h * 0.94, w * 0.6, (p) => `400 ${p}px ${EN_FONT}`, Math.round(w * 0.08));
 }
 
-function thyeShanFascia(c: CanvasRenderingContext2D, w: number, h: number) {
+function medHallFascia(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#121110';
   c.fillRect(0, 0, w, h);
   c.fillStyle = '#c8102e';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.font = `700 ${Math.round(h * 0.6)}px "Kaiti SC","STKaiti",${CN_SERIF}`;
-  c.fillText('泰山', w * 0.14, h * 0.5);
+  c.fillText('泰生', w * 0.14, h * 0.5);
   c.fillStyle = '#d6b25e';
-  fitText(c, '泰山藥行  Thye Shan Medical Hall', w * 0.6, h * 0.42, w * 0.7, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.34));
+  fitText(c, '泰生藥行  Thye Shen Medical Hall', w * 0.6, h * 0.42, w * 0.7, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.34));
   c.fillStyle = '#e8dcc0';
   fitText(c, "Nature's Tonics. Trusted since 1955.", w * 0.6, h * 0.8, w * 0.7, (p) => `italic 400 ${p}px Georgia,serif`, Math.round(h * 0.17));
 }
 
 export const MEDHALL: InteriorDef = {
   id: 'medhall',
-  en: 'Thye Shan Medical Hall',
-  cn: '泰山药行',
-  placeId: 'ChIJ4cK3XXMZ2jERx0mdDAUVeU4',
+  en: 'Thye Shen Medical Hall',
+  cn: '泰生药行',
   unit: { id: 'medhall', x: 106.3, z: 347.4, nx: 0.787, nz: 0.617 },
   ambience: 'shop',
   layout(o) {
@@ -605,8 +602,8 @@ export const MEDHALL: InteriorDef = {
   },
   build({ b, atlas, L, root }) {
     const W = L.width, D = L.depth, H = L.height;
-    const panel = paint(atlas, 220, 900, thyeShanPanel);
-    const fascia = paint(atlas, 1300, 200, thyeShanFascia);
+    const panel = paint(atlas, 220, 900, medHallPanel);
+    const fascia = paint(atlas, 1300, 200, medHallFascia);
     const g = new Goods(11);
     shell(b, L, {
       floor: { pbr: 'tiles', color: '#f7f6f2', roughness: 0.15, scale: 1.2, envMapIntensity: 0.9 },
@@ -702,7 +699,7 @@ export const MEDHALL: InteriorDef = {
   counters: (L) => [{ spot: 'interior-medhall', menu: 'medhall', x: L.width / 2 - 0.3, z: L.depth - 4.4 }],
 };
 
-// ================================================================== Giftmaster, Pagoda St
+// ================================================================== Giftmaker, Pagoda St
 
 function priceStrip(c: CanvasRenderingContext2D, w: number, h: number, text: string, bg = '#1f4fa3', fg = '#ffffff') {
   c.fillStyle = bg;
@@ -737,9 +734,8 @@ function postcardSpinner(b: Builder, g: Goods, x: number, z: number) {
 
 export const SOUVENIR: InteriorDef = {
   id: 'souvenir',
-  en: 'Giftmaster',
+  en: 'Giftmaker',
   cn: '纪念品店',
-  placeId: 'ChIJl7bnRHMZ2jERAqEkHksYLTM',
   unit: { id: 'souvenir', x: 68.2, z: 304.9, nx: 0.501, nz: -0.865 },
   ambience: 'shop',
   layout(o) {
@@ -859,20 +855,21 @@ export const SOUVENIR: InteriorDef = {
   counters: (L) => [{ spot: 'interior-souvenir', menu: 'souvenir', x: L.width / 2 - 0.6, z: L.depth - 3.1 }],
 };
 
-// ================================================================== 7-Eleven, 50 Club St
+// ================================================================== 8-Twelve, 50 Club St
 
 function welcomeSign(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#ffffff';
   c.fillRect(0, 0, w, h);
-  c.fillStyle = '#e36414';
+  // plain two-band board in the shop's own blue (no chain's stripe palette)
+  c.fillStyle = '#1b5e9e';
   c.fillRect(0, 0, w, h * 0.12);
-  c.fillStyle = '#0e8a4a';
+  c.fillStyle = '#1b5e9e';
   c.fillRect(0, h * 0.88, w, h * 0.12);
-  c.fillStyle = '#c8102e';
+  c.fillStyle = '#1b5e9e';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   fitText(c, 'WELCOME', w / 2, h * 0.36, w * 0.9, (p) => `800 ${p}px ${EN_FONT}`, Math.round(h * 0.3));
-  c.fillStyle = '#0e6a3a';
+  c.fillStyle = '#2b2b2b';
   fitText(c, '欢迎光临', w / 2, h * 0.66, w * 0.9, (p) => `700 ${p}px ${CN_FONT}`, Math.round(h * 0.28));
 }
 
@@ -897,9 +894,8 @@ function hoursSticker(c: CanvasRenderingContext2D, w: number, h: number) {
 
 export const SEVEN: InteriorDef = {
   id: 'seven',
-  en: '7-Eleven Club Street',
+  en: '8-Twelve Club Street',
   cn: '便利店',
-  placeId: 'ChIJf6XI2AwZ2jER4bH8F1Fov6E',
   unit: { id: 'seven', x: -152.7, z: 132.1, nx: -0.828, nz: -0.561 },
   ambience: 'shop',
   layout(o) {
@@ -996,7 +992,7 @@ export const SEVEN: InteriorDef = {
   people(L) {
     const W = L.width, D = L.depth;
     return [
-      { x: 3.85, z: 1.5, face: -Math.PI / 2, role: 'staff', female: false, talk: true },
+      { x: 3.85, z: 1.5, face: -Math.PI / 2, role: 'staff', female: false, talk: true, attire: { shirt: '#1f5c3a' } },
       { x: 1.35, z: D * 0.55, face: -Math.PI / 2, role: 'standing', female: true },
       { x: W / 2 - 0.5, z: D - 3.5, face: 0, role: 'standing', female: false },
     ];

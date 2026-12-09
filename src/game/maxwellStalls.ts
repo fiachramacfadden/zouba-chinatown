@@ -11,7 +11,9 @@ export const MX_OUTER_BACK = 14.5;
 export const MX_INNER_FRONT = 3.5; // central back-to-back block: |lx| < 3.5
 export const MX_ROW_START = 1.6; // cross aisle |lz| < 1.6
 export const MX_ROW_END = 33.0;
-export const MX_SLOT_W = 2.9;
+// 13 units per half-row x 2 halves x 4 rows = 104 units (NEA lists 103 stalls at Maxwell,
+// public/data/open/hawker_centres.json); each unit about 2.4 m wide, the same rows as before
+export const MX_SLOT_W = (MX_ROW_END - MX_ROW_START) / 13;
 
 export function maxwellStallSlotCenters(): number[] {
   const out: number[] = [];
@@ -36,7 +38,7 @@ function rand(seed: number): () => number {
   };
 }
 
-/** A named ("hero") stall: real name, unit and menu. */
+/** A named ("hero") stall: invented name, unit and menu. */
 export interface MaxwellStallConfig {
   side: -1 | 1;
   lz: number;
@@ -99,7 +101,7 @@ const CHINESE_STALLS: StallDef[] = [
     [['laksa', '叻沙', '$4.50'], ['curry_noodle', '咖喱鸡面', '$5.00'], ['fritters', '鱼饼', '$1.50']], { font: 'hei' }),
   S('chinese', 'side_photo', '大大虾面', 'Big Prawn Noodle', '#b32222', '#ffffff', '#ffe066', 'noodle',
     [['prawn_mee', '虾面汤', '$5.00'], ['prawn_mee', '大虾面', '$8.00'], ['prawn_mee', '排骨虾面', '$7.00']]),
-  S('chinese', 'photo_band', '大华肉脞面', 'Tai Hwa Style Bak Chor Mee', '#f3e2b8', '#3a1a0a', '#b0281c', 'noodle',
+  S('chinese', 'photo_band', '大发肉脞面', 'Dai Fatt Bak Chor Mee', '#f3e2b8', '#3a1a0a', '#b0281c', 'noodle',
     [['bak_chor_mee', '肉脞面', '$5.00'], ['fishball_mee', '鱼圆汤', '$4.00'], ['bak_chor_mee', '鲍鱼面', '$10']], { latin: GEO }),
   S('chinese', 'white_box', '鲜鱼片汤', 'Fresh Sliced Fish Soup', '#1d5f8a', '#fff', '#f2c12e', 'soup_pot',
     [['fish_soup', '鱼片汤', '$5.00'], ['fish_soup', '鱼头米粉', '$6.00'], ['fish_soup', '双鱼汤', '$6.50'], ['fish_soup', '鱼片米粉', '$5.50']]),
@@ -254,7 +256,7 @@ export function heroStallDef(h: MaxwellStallConfig): StallDef {
 
 
 // ------------------------------------------------------------------
-// The eight named stalls, with their real names and signature dishes. Menus and prices follow
+// The eight named stalls, with invented names (docs/licensing/NAMES.md) and signature dishes. Menus and prices follow
 // published reviews where they exist (see src/food/SOURCES in the order report); the menu board
 // over each counter is painted from these strings.
 // ------------------------------------------------------------------
@@ -264,10 +266,10 @@ export const MAXWELL_HERO_STALLS: MaxwellStallConfig[] = [
     side: -1,
     lz: 22.0,
     unit: '#01-10',
-    cnTitle: '天天海南鸡饭',
-    enTitle: 'Tian Tian Hainanese Chicken Rice',
+    cnTitle: '天鲜海南鸡饭',
+    enTitle: 'Tian Xian Hainanese Chicken Rice',
     dishes: ['海南鸡饭 $5.00', '烧鸡饭 $5.00', '蚝油青菜 $4.00'],
-    bgHex: '#0284c7', // Tian Tian's bright blue signboard
+    bgHex: '#0284c7', // bright blue signboard
     accentHex: '#e0f2fe',
     textHex: '#ffffff',
     showcaseKind: 'poached_chicken',
@@ -290,8 +292,8 @@ export const MAXWELL_HERO_STALLS: MaxwellStallConfig[] = [
     side: -1,
     lz: -8.5,
     unit: '#01-54',
-    cnTitle: '真真广东粥品',
-    enTitle: 'Zhen Zhen Cantonese Porridge',
+    cnTitle: '真正广东粥品',
+    enTitle: 'Zhen Zheng Cantonese Porridge',
     dishes: ['鱼片粥 $4.00', '皮蛋瘦肉粥 $4.00', '鸡丝粥 $4.00', '油条 $1.50'],
     bgHex: '#065f46',
     accentHex: '#ecfdf5',
@@ -303,8 +305,8 @@ export const MAXWELL_HERO_STALLS: MaxwellStallConfig[] = [
     side: -1,
     lz: -22.5,
     unit: '#01-05',
-    cnTitle: '麦士威福州蛎饼',
-    enTitle: 'Maxwell Fuzhou Oyster Cake',
+    cnTitle: '阿威福州蛎饼',
+    enTitle: 'Ah Wei Fuzhou Oyster Cake',
     dishes: ['蛎饼 $2.50'],
     bgHex: '#9a3412',
     accentHex: '#ffedd5',
@@ -317,8 +319,8 @@ export const MAXWELL_HERO_STALLS: MaxwellStallConfig[] = [
     side: 1,
     lz: 22.0,
     unit: '#01-12',
-    cnTitle: '福顺广式烧腊面',
-    enTitle: 'Fu Shun Shao La Roast Duck & Noodle',
+    cnTitle: '福盛广式烧腊面',
+    enTitle: 'Fu Sheng Shao La Roast Duck & Noodle',
     dishes: ['烧鸭饭 $5.50', '叉烧云吞面 $5.00', '双拼饭 $6.50', '例汤 $2.00'],
     bgHex: '#991b1b',
     accentHex: '#fef2f2',
@@ -330,8 +332,8 @@ export const MAXWELL_HERO_STALLS: MaxwellStallConfig[] = [
     side: 1,
     lz: 7.5,
     unit: '#01-22',
-    cnTitle: '滨海炒福建虾面·叻沙',
-    enTitle: 'Marina South Hokkien Mee & Laksa',
+    cnTitle: '海滨炒福建虾面·叻沙',
+    enTitle: 'Marina Shore Hokkien Mee & Laksa',
     dishes: ['福建虾面 $5.50', '叻沙 $5.00', '黑菜头粿 $4.50'],
     bgHex: '#c2410c',
     accentHex: '#fff7ed',
@@ -356,8 +358,8 @@ export const MAXWELL_HERO_STALLS: MaxwellStallConfig[] = [
     side: 1,
     lz: -22.5,
     unit: '#01-31',
-    cnTitle: '中国街传统五香虾饼',
-    enTitle: 'China Street Fritters',
+    cnTitle: '珍珠街传统五香虾饼',
+    enTitle: 'Chin Chew Street Fritters',
     dishes: ['五香 $1.50', '虾饼 $1.50', '五香拼盘 $6.00'],
     bgHex: '#7f1d1d',
     accentHex: '#fef3c7',
@@ -423,26 +425,30 @@ export function maxwellStallLayout(heroes: MaxwellStallConfig[] = MAXWELL_HERO_S
   let openIdx = 0;
   let closedIdx = 0;
   let unitNo = 1;
+  const heroUnits = new Set(heroes.map((h) => h.unit));
   const out: MaxwellUnit[] = [];
   for (const row of MAXWELL_ROWS)
     for (const half of [-1, 1])
       for (const c of slots) {
         const lz = half * c;
         const hero = row.heroSide !== undefined ? heroAt.get(`${row.heroSide}:${lz.toFixed(2)}`) : undefined;
+        // generic units are numbered in build order, skipping the numbers the named stalls hold
+        while (!hero && heroUnits.has(`#01-${String(unitNo).padStart(2, '0')}`)) unitNo++;
         const unit = hero ? hero.unit : `#01-${String(unitNo).padStart(2, '0')}`;
-        unitNo++;
+        if (!hero) unitNo++;
         const spare = !hero && closedKeys.has(`${row.frontX}:${lz.toFixed(2)}`);
         const def: StallDef = hero ? heroStallDef(hero) : spare ? CLOSED_STALLS[closedIdx++ % CLOSED_STALLS.length] : OPEN_STALLS[openIdx++ % OPEN_STALLS.length];
-        // Street View at lunch: nearly every unit trades; of the spare units ~1 in 6 is shuttered
-        // and some are provision shops, the rest open with their own menu
+        // at lunch nearly every unit trades: the spare units open with their own lightbox and menu
+        // (CLOSED_STALLS), about one in eight shuttered under its sign; no provision shops (round 2:
+        // their stacked boxes and blank fascias read as empty units)
         out.push({
           row,
           lz,
           unit,
           def,
           hero,
-          closed: spare && closedIdx % 6 === 3,
-          provision: spare && (closedIdx % 6 === 1 || closedIdx % 6 === 5),
+          closed: spare && closedIdx % 8 === 3,
+          provision: false,
           seed: unitNo * 13 + (row.frontX > 0 ? 7 : 0),
         });
       }

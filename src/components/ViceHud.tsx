@@ -2,22 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { missions } from '../missions/runner';
 import { orders } from '../food/order';
 
-const cardOpen = () => missions.modal || orders.modal;
 import { GameEvent, gameEvents } from '../game/gameEvents';
 import { learnBus } from '../learn/bus';
+import { learnUi } from '../ui/learnUi';
+import { T } from '../ui/tokens';
+import { BUDGET, brief, countWords } from '../ui/words';
 
-const DISPLAY = "'Impact','Haettenschweiler','Arial Black',sans-serif";
-const OUTLINE: React.CSSProperties = {
-  fontFamily: DISPLAY,
-  color: '#fff',
-  WebkitTextStroke: '1.5px #000',
-  paintOrder: 'stroke fill',
-  textShadow: '2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 3px 8px rgba(0,0,0,0.6)',
-  letterSpacing: '0.02em',
-};
+/** Something the player is reading is up: notices wait until it closes (one thing at a time). */
+const cardOpen = () => Boolean(missions.modal || orders.modal || learnUi.busy() || learnBus.panelOpen || document.querySelector('.cc-card'));
 
 /** Responsive HUD scale: ~1.35 at 1280x800, ~1.7 at 1920x1080. Set once per resize as a CSS var. */
-const HUD_ZOOM: React.CSSProperties = { zoom: 'var(--hud, 1.35)' as unknown as number };
 if (typeof window !== 'undefined') {
   const setHud = () => {
     const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
@@ -35,11 +29,8 @@ if (typeof window !== 'undefined') {
 }
 
 const CSS = `
-@keyframes vh-banner { 0% { transform: scale(1.9); opacity: 0 } 10% { transform: scale(0.96); opacity: 1 } 16% { transform: scale(1) } 84% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.03) } }\n@keyframes vh-band { 0% { opacity: 0; transform: scaleY(0.2) } 8% { opacity: 1; transform: scaleY(1) } 86% { opacity: 1 } 100% { opacity: 0 } }
-@keyframes vh-notify { 0% { transform: translateY(-140%); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }
-@keyframes vh-pop { 0% { transform: translateY(8px) scale(0.92); opacity: 0 } 100% { transform: none; opacity: 1 } }
-@keyframes vh-wiggle { 0% { transform: translateX(0) scale(1.15) } 15% { transform: translateX(-10px) rotate(-4deg) } 30% { transform: translateX(9px) rotate(3deg) } 45% { transform: translateX(-6px) rotate(-2deg) } 60% { transform: translateX(4px) } 100% { transform: none } }
-@keyframes vh-pulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.06) } }
+@keyframes vh-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes vh-banner { 0% { opacity: 0; transform: translateY(6px) } 8% { opacity: 1; transform: none } 88% { opacity: 1 } 100% { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .vh-anim { animation-duration: 1ms !important } }
 `;
 
@@ -64,36 +55,6 @@ const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
 const QUIET_ZOOM: React.CSSProperties = { zoom: 'var(--hudq, 1)' as unknown as number };
 const QUIET_SHADOW = '0 1px 2px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.35)';
 
-const StatBar: React.FC<{ color: string; label: string; cn: string; value: number }> = ({ color, label, cn, value }) => (
-  <div className="flex items-center gap-2" title={`${cn} ${label}`}>
-    <div className="w-[64px] text-[10.5px] leading-none text-white/80 whitespace-nowrap">
-      <span className="font-cn font-bold text-white">{cn}</span> <span className="opacity-75">{label}</span>
-    </div>
-    <div className="relative w-[84px] h-[4px] overflow-hidden" style={{ background: 'rgba(255,255,255,0.18)', borderRadius: 2 }}>
-      <div
-        className="h-full transition-[width] duration-500 ease-out"
-        style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color, borderRadius: 2 }}
-      />
-    </div>
-  </div>
-);
-
-const StatsPanel: React.FC = () => {
-  const s = useLatest('stats');
-  const face = s?.face ?? 1;
-  const qi = s?.qi ?? 0.8;
-  const ear = s?.ear ?? 0.3;
-  return (
-    <div className="vh-stats fixed top-3 left-4 z-30 pointer-events-none select-none" style={QUIET_ZOOM}>
-      <div className="flex flex-col gap-[7px] px-2.5 py-2" style={{ background: 'rgba(0,0,0,0.42)', borderRadius: 8, fontFamily: SANS, textShadow: QUIET_SHADOW }}>
-        <StatBar color="#ff8fc0" cn="面子" label="Face" value={face} />
-        <StatBar color="#8ff0c8" cn="气" label="Energy" value={qi} />
-        <StatBar color="#c9b3ff" cn="耳" label="Listening" value={ear} />
-      </div>
-    </div>
-  );
-};
-
 /* ---------------- top-right clock + proficiency + wanted ---------------- */
 function useGameClock() {
   // 1 real second = 1 game minute, starting 10:45am
@@ -108,39 +69,20 @@ function useGameClock() {
 }
 
 const StarIcon: React.FC<{ on: boolean }> = ({ on }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24">
-    <path
-      d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"
-      fill={on ? '#ffffff' : 'rgba(30,30,34,0.55)'}
-      stroke="#000"
-      strokeWidth="2.2"
-      strokeLinejoin="round"
-    />
+  <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>
+    <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={on ? '#fff' : 'rgba(255,255,255,0.28)'} />
   </svg>
 );
 
 const TopRight: React.FC = () => {
   const clock = useGameClock();
-  const p = useLatest('proficiency');
   const w = useLatest('wanted');
-  const level = p?.level ?? 1;
-  const title = p?.title ?? 'Ang Moh Tourist';
-  const xp = p ? p.xp / Math.max(1, p.xpToNext) : 0;
   const stars = w?.stars ?? 0;
   return (
-    <div
-      className="fixed top-3 right-4 z-30 flex flex-col items-end gap-1 pointer-events-none select-none text-white"
-      style={{ ...QUIET_ZOOM, fontFamily: SANS, textShadow: QUIET_SHADOW }}
-    >
-      <div className="text-[20px] font-bold leading-none tabular-nums tracking-tight">{clock}</div>
-      <div className="text-[11px] leading-none mt-1 text-white/85 whitespace-nowrap" title="Language proficiency">
-        Lv {level} · <span className="font-cn">华语</span> <span className="text-white/65">{title}</span>
-      </div>
-      <div className="w-[120px] h-[3px] overflow-hidden" style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 2 }}>
-        <div className="h-full transition-[width] duration-500 ease-out" style={{ width: `${Math.min(1, xp) * 100}%`, background: '#7fd49a', borderRadius: 2 }} />
-      </div>
+    <div id="hud-top-right" className="zb-halo fixed top-3 right-4 z-30 flex flex-col items-end pointer-events-none select-none" style={{ ...QUIET_ZOOM, fontFamily: SANS }}>
+      <div className="zb-num" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1, color: 'var(--zb-text-2)' }}>{clock}</div>
       {stars > 0 && (
-        <div className="flex gap-0.5 mt-1" style={{ zoom: 0.7 as unknown as number }} aria-label={`Wanted level ${stars}`}>
+        <div className="flex gap-0.5" style={{ marginTop: 30, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }} aria-label={`Wanted level ${stars}`}>
           {Array.from({ length: 5 }).map((_, i) => (
             <StarIcon key={i} on={i < stars} />
           ))}
@@ -170,47 +112,46 @@ const Objective: React.FC = () => {
     };
   }, []);
 
+  const [faded, setFaded] = useState(false);
+  useEffect(() => {
+    setFaded(false);
+    if (!o?.text) return;
+    const t = setTimeout(() => setFaded(true), 8000);
+    return () => clearTimeout(t);
+  }, [o?.text.replace(/\(\d+.m\)/, '')]);
   let line: React.ReactNode = null;
   if (o && o.text) {
     // Keep "(120 m)" together on one line (same length, so highlight indices still line up).
     const text = o.text.replace(/ (?=\(\d+ m\))/g, '\u00a0').replace(/(\d) m\)/g, '$1\u00a0m)');
     const hl = o.highlight;
     const idx = hl ? text.indexOf(hl) : -1;
-    const pink = { color: '#ff6fb5' };
+    const acc = { color: T.acc };
     line =
       hl && idx >= 0 ? (
         <>
           {text.slice(0, idx)}
-          <span style={pink}>{hl}</span>
+          <span style={acc}>{hl}</span>
           {text.slice(idx + hl.length)}
         </>
       ) : hl ? (
         <>
-          {text} <span style={pink}>{hl}</span>
+          {text} <span style={acc}>{hl}</span>
         </>
       ) : (
         text
       );
   }
   return (
-    <div id="hud-objective" className="fixed left-1/2 -translate-x-1/2 bottom-[84px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ ...HUD_ZOOM, maxWidth: 'calc((100vw - 2 * 290px * var(--hud, 1.35)) / var(--hud, 1.35))', minWidth: 280 }}>
+    <div id="hud-objective" className="fixed left-1/2 -translate-x-1/2 bottom-[26px] z-30 flex flex-col items-center gap-2 pointer-events-none select-none text-center" style={{ maxWidth: 'min(760px, 80vw)', minWidth: 280, fontFamily: T.ui, textShadow: T.textShadow }}>
       {taunt && (
-        <div
-          key={tKey}
-          className="vh-anim px-4 py-2 rounded-[14px] relative"
-          style={{ background: 'rgba(255,255,255,0.95)', border: '3px solid #000', animation: 'vh-pop 220ms cubic-bezier(0.2,0.9,0.3,1.2) both' }}
-        >
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[#d63384]">{taunt.speaker}</div>
-          <div className="text-[19px] font-cn font-bold text-black leading-tight">{taunt.text}</div>
-          <div className="text-[12px] text-zinc-700 italic leading-tight">{taunt.english}</div>
-          <div
-            className="absolute left-1/2 -bottom-[9px] w-3.5 h-3.5 rotate-45 -translate-x-1/2"
-            style={{ background: '#fff', borderRight: '3px solid #000', borderBottom: '3px solid #000' }}
-          />
+        <div key={tKey} className="vh-anim text-center" style={{ animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both', marginBottom: 54 }}>
+          <div style={{ font: `600 13px ${T.ui}`, color: T.g1 }}>{taunt.speaker}</div>
+          <div className="font-cn text-white" style={{ fontSize: 24, fontWeight: 500 }}>{taunt.text}</div>
+          <div style={{ font: `500 14px ${T.ui}`, color: T.g1 }}>{taunt.english}</div>
         </div>
       )}
       {line && (
-        <div key={o?.text.replace(/\(\d+.m\)/, '')} className="vh-anim text-[22px] leading-tight" style={{ ...OUTLINE, fontFamily: "'Arial Black', Impact, sans-serif", fontWeight: 900, WebkitTextStroke: '1px #000', animation: 'vh-pop 260ms ease-out both' }}>
+        <div key={o?.text.replace(/\(\d+.m\)/, '')} className="vh-anim text-white" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.35, opacity: faded ? 0 : 1, transition: 'opacity 400ms ease', animation: 'vh-in 180ms cubic-bezier(.2,.8,.2,1) both' }}>
           {line}
         </div>
       )}
@@ -219,11 +160,6 @@ const Objective: React.FC = () => {
 };
 
 /* ---------------- centre banner (GTA "MISSION PASSED") ---------------- */
-const TONES = {
-  success: { fill: 'linear-gradient(180deg,#fff3b0 0%,#ffd23f 45%,#e0a400 100%)', sub: '#ffe27a' },
-  fail: { fill: 'linear-gradient(180deg,#ffb3a8 0%,#ff3b2f 50%,#b3120a 100%)', sub: '#ff8a80' },
-  info: { fill: 'linear-gradient(180deg,#ffffff 0%,#dfe9ff 60%,#9fb8e8 100%)', sub: '#ffffff' },
-};
 const BANNER_MS = 2600;
 
 type BannerEv = Extract<GameEvent, { type: 'banner' }>;
@@ -271,50 +207,17 @@ const Banner: React.FC = () => {
     };
   }, []);
   if (!b) return null;
-  const tone = TONES[b.e.tone] ?? TONES.info;
-  // "86% · tip" -> big score + smaller tip
+  const tone = b.e.tone;
+  // "86% · tip" -> score + tip
   const m = b.e.sub?.match(/^(\d{1,3})%\s*·?\s*(.*)$/);
   const score = m ? m[1] : null;
   const rest = m ? m[2] : b.e.sub;
   return (
-    <div id="hud-banner" className="fixed inset-x-0 top-[30%] z-40 pointer-events-none select-none">
-      <div
-        key={`band${b.k}`}
-        className="vh-anim absolute inset-x-0 -top-[3vh] -bottom-[3vh]"
-        style={{
-          background: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.62) 18%, rgba(0,0,0,0.62) 82%, transparent 100%)',
-          animation: `vh-band ${BANNER_MS}ms ease-out both`,
-        }}
-      />
-      <div
-        key={b.k}
-        className="vh-anim relative flex flex-col items-center"
-        style={{ animation: `vh-banner ${BANNER_MS}ms ease-out both`, willChange: 'transform, opacity' }}
-      >
-        <div
-          className="relative leading-none uppercase font-cn"
-          style={{ fontFamily: DISPLAY, letterSpacing: '0.03em', fontSize: 'clamp(72px, 9vw, 150px)' }}
-        >
-          <span aria-hidden className="absolute inset-0" style={{ WebkitTextStroke: '0.16em #000', color: '#000', textShadow: '0 0.08em 0 #000' }}>
-            {b.e.text}
-          </span>
-          <span className="relative" style={{ background: tone.fill, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-            {b.e.text}
-          </span>
-        </div>
-        {score && (
-          <div
-            className="mt-1 leading-none"
-            style={{ ...OUTLINE, color: tone.sub, fontSize: 'clamp(44px, 4.6vw, 80px)', WebkitTextStroke: '3px #000' }}
-          >
-            {score}%
-          </div>
-        )}
-        {rest && (
-          <div className="mt-2 max-w-[70vw] text-center font-cn" style={{ ...OUTLINE, fontSize: 'clamp(20px, 1.8vw, 32px)', WebkitTextStroke: '1.5px #000' }}>
-            {rest}
-          </div>
-        )}
+    <div id="hud-banner" className="fixed inset-x-0 top-[24%] z-40 pointer-events-none select-none flex justify-center" style={{ fontFamily: T.ui, textShadow: T.textShadow }}>
+      <div key={b.k} className="vh-anim flex flex-col items-center text-center" style={{ animation: `vh-banner ${BANNER_MS}ms ease-out both` }}>
+        <div className="zb-hz" style={{ fontSize: 34, fontWeight: 700, color: '#fff' }}>{/^[A-Z !?.']+$/.test(b.e.text) ? b.e.text.charAt(0) + b.e.text.slice(1).toLowerCase() : b.e.text}</div>
+        {score && <div style={{ font: `700 22px ${T.ui}`, color: tone === 'fail' ? T.g1 : T.acc, marginTop: 4 }}>{score}%</div>}
+        {rest && <div className="font-cn" style={{ fontSize: 16, fontWeight: 500, color: T.g1, marginTop: 6, maxWidth: '60vw' }}>{rest}</div>}
       </div>
     </div>
   );
@@ -322,6 +225,14 @@ const Banner: React.FC = () => {
 
 /* ---------------- top-centre notifications (queued) ---------------- */
 type Note = Extract<GameEvent, { type: 'notify' }> & { id: number };
+/** A notice is one line: its title, and the opening of its body only when both fit the toast budget. */
+const noteTail = (n: { title: string; body?: string }) => {
+  if (!n.body) return '';
+  const head = brief(n.body, BUDGET.toast).head.replace(/[.。]$/, '');
+  return countWords(n.title) + countWords(head) <= BUDGET.toast ? head : '';
+};
+/** long enough to read at an easy pace, never less than 2.6 s */
+const noteLife = (n: { title: string; body?: string }) => Math.max(2600, 1400 + 300 * (countWords(n.title) + countWords(noteTail(n)) + [...n.title].filter((c) => /[\u3400-\u9fff]/.test(c)).length));
 const Notifications: React.FC = () => {
   const [current, setCurrent] = useState<Note | null>(null);
   const queue = useRef<Note[]>([]);
@@ -347,7 +258,7 @@ const Notifications: React.FC = () => {
       }
       busy.current = true;
       setCurrent(n);
-      timer = setTimeout(next, 4000);
+      timer = setTimeout(next, noteLife(n) + 200);
     };
     const off = gameEvents.on((e) => {
       if (e.type !== 'notify') return;
@@ -356,46 +267,36 @@ const Notifications: React.FC = () => {
     });
     const onCard = () => {
       if (cardOpen() && busy.current) {
-        // A card opened over a toast: put it back to show (whole) after the card.
+        // A card opened over a toast: put it back to show (whole) after the card, unless it was a
+        // tip about that moment (transient), which would be stale by then.
         clearTimeout(timer);
-        if (shown) queue.current.unshift(shown);
+        if (shown && !shown.transient) queue.current.unshift(shown);
+        queue.current = queue.current.filter((n) => !n.transient);
         shown = null;
         next();
       } else if (!cardOpen() && !busy.current && queue.current.length) next();
     };
     const offM = missions.subscribe(onCard);
     const offO = orders.subscribe(onCard);
+    const poll = setInterval(onCard, 500);
     return () => {
       off();
       offM();
       offO();
+      clearInterval(poll);
       clearTimeout(timer);
     };
   }, []);
 
   if (!current) return null;
   return (
-    <div id="hud-notify" className="fixed top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none">
-      <div
-        key={current.id}
-        className="vh-anim flex items-center gap-3 w-[400px] px-4 py-3"
-        style={{
-          background: 'rgba(0,0,0,0.8)',
-          borderRadius: 2,
-          animation: 'vh-notify 260ms cubic-bezier(0.2,0.8,0.2,1) both',
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="text-[15px] uppercase leading-tight" style={{ fontFamily: DISPLAY, color: '#ff7eb6', letterSpacing: '0.05em' }}>
-            {current.title}
-          </div>
-          <div className="text-[13px] text-zinc-100 leading-snug mt-0.5">{current.body}</div>
-        </div>
-        {current.hanzi && (
-          <div className="font-cn text-[40px] font-bold text-white leading-none shrink-0" style={{ textShadow: '0 2px 0 #000' }}>
-            {current.hanzi}
-          </div>
-        )}
+    <div id="hud-notify" className="fixed left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none" style={{ top: 'calc(14px + var(--zb-safe-t))' }}>
+      <div key={current.id} className="zb-toast" style={{ ['--life' as string]: `${noteLife(current)}ms`, alignItems: 'center', gap: 12 }}>
+        {current.hanzi && <span className="zb-hz" lang="zh-Hans">{current.hanzi}</span>}
+        <span style={{ font: `500 13px/1.3 ${T.ui}`, color: T.g1, minWidth: 0 }}>
+          {current.title}
+          {noteTail(current) && <span style={{ color: T.g2 }}> · {noteTail(current)}</span>}
+        </span>
       </div>
     </div>
   );
@@ -447,19 +348,12 @@ const HeadPrompt: React.FC = () => {
   if (!ev) return null;
   const { e } = ev;
   return (
-    <div id="hud-head-prompt" ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform' }}>
-      <div key={ev.k} className="vh-anim" style={{ ...HUD_ZOOM, animation: 'vh-wiggle 520ms ease-out both' }}>
-        <div className="vh-anim flex flex-col items-center px-3 py-2" style={{ background: 'rgba(0,0,0,0.75)', borderRadius: 2, animation: 'vh-pulse 1.4s ease-in-out 520ms infinite' }}>
-          <div className="flex items-baseline gap-2 leading-none">
-            <span className="font-cn text-[34px] font-bold text-white">{e.hanzi}</span>
-            <span className="text-[18px] font-bold" style={{ color: '#ffd23f' }}>{e.pinyin}</span>
-          </div>
-          <div className="text-[12px] text-white mt-1 whitespace-nowrap">
-            say it to {VERB[e.action] ?? e.english} ·{' '}
-            <span className="inline-block px-1.5 py-[1px] mx-0.5 text-[10px] font-bold text-black bg-white rounded-[2px] align-middle">SPACE</span> hold
-          </div>
-        </div>
-        <div className="mx-auto w-0 h-0" style={{ borderLeft: '8px solid transparent', borderRight: '8px solid transparent', borderTop: '8px solid rgba(0,0,0,0.75)' }} />
+    <div id="hud-head-prompt" ref={boxRef} className="fixed left-0 top-0 z-30 pointer-events-none select-none" style={{ willChange: 'transform', paddingBottom: 8 }}>
+      <div key={ev.k} className="zb-bubble" data-tail="down" style={{ padding: '9px 16px 10px' }} title={VERB[e.action] ?? e.english}>
+        <span className="zb-bubble-hz">{e.hanzi}</span>
+        <span className="zb-bubble-py" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          {e.pinyin} <span className="zb-key">Space</span>
+        </span>
       </div>
     </div>
   );
@@ -469,7 +363,6 @@ const HeadPrompt: React.FC = () => {
 export const ViceHud: React.FC = () => (
   <>
     <style>{CSS}</style>
-    <StatsPanel />
     <TopRight />
     <Notifications />
     <Objective />

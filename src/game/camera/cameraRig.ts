@@ -22,6 +22,11 @@ export interface RigVehicle {
   roll: number;
   vx: number;
   vz: number;
+  /** Lateral acceleration (m/s², + = left), tyre slide 0..1, a kerb or bump just struck 0..1, reverse selected. */
+  aLat?: number;
+  skid?: number;
+  bump?: number;
+  reversing?: boolean;
 }
 
 export interface RigFoot {
@@ -78,6 +83,15 @@ export class CameraRig {
   private behind = 0;
 
   constructor(private camera: THREE.PerspectiveCamera) {}
+
+  /**
+   * 0 on a desktop or sideways phone, rising to 1 on an upright phone (aspect about 0.46). A tall screen has a
+   * narrow sideways view, so the same rig puts the car across the whole width with a sliver of road above it:
+   * the camera goes further back and higher, looks down more and takes a wider vertical angle.
+   */
+  private get tall() {
+    return clamp((1.2 - this.camera.aspect) / 0.72, 0, 1);
+  }
 
   /** Add camera shake (0..1, squared falloff). */
   addTrauma(a: number) {
@@ -160,9 +174,14 @@ export class CameraRig {
     return best;
   }
 
-  /** Pull in at once when something gets in the way; ease back out when it clears. */
+  /**
+   * Spring arm: push in quickly but smoothly when something gets in the way (a hard cut in reads as a
+   * glitch; ~60 ms to close most of the gap, and anything left near the lens is dithered out by
+   * camera/sightFade.ts), ease back out slowly when it clears.
+   */
   private follow(target: number, dt: number, snap: boolean) {
-    if (snap || target < this.dist) this.dist = target;
+    if (snap) this.dist = target;
+    else if (target < this.dist) this.dist += (target - this.dist) * damp(18, dt);
     else this.dist += (target - this.dist) * damp(2.6, dt);
     return this.dist;
   }
@@ -171,7 +190,7 @@ export class CameraRig {
     this.t += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.3);
     const tr = this.trauma * this.trauma;
-    const hi = 0.012 * speedFrac * speedFrac; // fine high-speed buzz
+    const hi = 0.012 * speedFrac * speedFrac + 0.004 * speedFrac; // fine buzz, there from town speeds, stronger flat out
     const t = this.t;
     // jolt spring (about 4 Hz, a little under-damped)
     const kp = this.kp, kv = this.kv;
@@ -273,17 +292,30 @@ export class CameraRig {
 
     const far = this.driveMode === 'far';
     const sizeK = v.isBus ? 2.3 : Math.max(1, Math.pow(v.halfLen / 2.3, 0.8));
-    // Yaw: follow the nose, swing toward the direction of travel in a slide, don't flip when reversing.
+    // Kerbs and bumps thump the camera; a sliding car rumbles it a little.
+    const bump = v.bump ?? 0;
+    if (bump > this.lastBump + 0.15) this.kv.y -= bump * 1.1;
+    this.lastBump = bump;
+    this.rumble += ((v.skid ?? 0) * clamp(v.speed / 12, 0, 1) - this.rumble) * damp(8, dt);
+    // Reversing for more than a moment: the camera comes round to look where the car is going.
+    const revWant = Boolean(v.reversing) && v.vLong < -1.2;
+    this.revT = revWant ? this.revT + dt : Math.max(0, this.revT - dt * 3);
+    if (!revWant && v.vLong > 0.5) this.revT = 0;
+    const revView = this.revT > 0.7 ? 1 : 0;
+    this.rev += (revView - this.rev) * damp(snap ? 1e3 : 5, dt);
+    // Yaw: follow the nose, swing toward the direction of travel in a slide (so the car is seen
+    // three-quarter on while it drifts), and look back along the road in reverse.
     let target = v.heading;
-    if (v.speed > 3 && v.vLong > 0) target += clamp(v.slip, -0.7, 0.7) * 0.6;
+    if (v.speed > 3 && v.vLong > 0) target += clamp(v.slip, -0.9, 0.9) * 0.6;
     this.behind += ((c.lookBehind ? 1 : 0) - this.behind) * damp(14, dt);
-    target += c.offsets.yaw + this.behind * Math.PI;
+    target += c.offsets.yaw + (c.lookBehind ? Math.PI : revView * Math.PI);
     if (snap) {
       this.yaw = target;
       this.yawV = 0;
     } else {
-      // Looser at low speed (lets you see the car turn), tighter at speed.
-      const w = c.lookBehind ? 14 : 3.6 + speedFrac * 2.2;
+      // Loose in town (the car turns in frame and the camera swings wide behind it), tighter at speed
+      // where lag would hide the road ahead.
+      const w = c.lookBehind ? 14 : 2.3 + speedFrac * 2.1;
       this.springYaw(target, w, dt);
     }
     const yaw = this.yaw;
@@ -291,11 +323,12 @@ export class CameraRig {
 
     // Distance: grows with speed, stretches while accelerating, closes in under braking.
     this.vSm += (v.speed - this.vSm) * damp(snap ? 1e3 : 1.6, dt);
-    const lag = clamp((v.speed - this.vSm) * 0.22, -1.0, 1.8);
-    const base = (far ? 8.6 : 5.7) * sizeK;
-    let want = base + v.speed * (far ? 0.075 : 0.055) + lag;
+    const lag = clamp((v.speed - this.vSm) * 0.24, -1.1, 1.9);
+    const base = (far ? 8.6 : 5.5) * sizeK;
+    const tall = this.tall;
+    let want = (base + v.speed * (far ? 0.09 : 0.075) + lag) * (1 + 0.6 * tall);
     want = Math.max(2.5, want);
-    const height = ((far ? 2.9 : 2.0) + clamp(c.offsets.pitch, -0.3, 0.6) * 2.6) * (v.isBus ? 1.9 : Math.max(1, sizeK * 0.9));
+    const height = ((far ? 2.9 : 1.9) + clamp(c.offsets.pitch, -0.3, 0.6) * 2.6) * (v.isBus ? 1.9 : Math.max(1, sizeK * 0.9)) + 1.5 * tall;
 
     // Camera collision: pull in at once, ease back out.
     const px = v.x, pz = v.z;
@@ -313,21 +346,41 @@ export class CameraRig {
     const y = v.y + height + pulled * 1.3;
     this.camY = snap ? y : this.camY + (y - this.camY) * damp(7, dt);
 
-    this.pos.set(px - fx * d, this.camY, pz - fz * d);
-    // Look ahead: further along the road with speed, into the turn with yaw rate.
-    const ahead = 3.5 + v.speed * 0.22;
-    const latT = clamp(v.yawRate * Math.max(4, v.speed) * 0.14, -3.2, 3.2) * (1 - this.behind);
-    this.lookLat = snap ? latT : this.lookLat + (latT - this.lookLat) * damp(3.5, dt);
+    // Swing wide: in a turn the camera drifts to the outside of it, so the car is seen from its outer
+    // rear quarter and the inside of the corner opens up ahead of it.
     const lx = Math.cos(yaw), lz = -Math.sin(yaw);
+    const wideT = clamp(-v.yawRate * (1.9 + v.speed * 0.06), -3.2, 3.2) * (1 - this.behind) * (1 - this.rev) * (v.vLong > 1 ? 1 : 0);
+    this.wide = snap ? wideT : this.wide + (wideT - this.wide) * damp(2.4, dt);
+    // (not into a wall: the side step is given up where it is blocked)
+    let wide = this.wide;
+    if (Math.abs(wide) > 0.2 && c.blocked(px - fx * d + lx * wide * 1.25, pz - fz * d + lz * wide * 1.25)) wide = 0;
+    this.wideSafe = snap ? wide : this.wideSafe + (wide - this.wideSafe) * damp(6, dt);
+    this.pos.set(px - fx * d + lx * this.wideSafe, this.camY, pz - fz * d + lz * this.wideSafe);
+    // Look ahead: further along the road with speed, and well into the turn with yaw rate.
+    const ahead = 3.5 + v.speed * 0.22 + 2.5 * tall;
+    const latT = clamp(v.yawRate * Math.max(4, v.speed) * 0.32, -6.5, 6.5) * (1 - this.behind) * (1 - this.rev);
+    this.lookLat = snap ? latT : this.lookLat + (latT - this.lookLat) * damp(3.0, dt);
     this.look.set(v.x + fx * ahead + lx * this.lookLat, v.y + 1.05 * (v.isBus ? 2 : 1) - c.offsets.pitch * 1.2, v.z + fz * ahead + lz * this.lookLat);
     if (snap) this.lookSm.copy(this.look);
     else this.lookSm.lerp(this.look, damp(12, dt));
-    cam.position.set(this.pos.x + sh.ox, this.pos.y + sh.oy, this.pos.z + sh.oz);
+    const rb = this.rumble * 0.035;
+    cam.position.set(this.pos.x + sh.ox + Math.sin(this.t * 43) * rb, this.pos.y + sh.oy + Math.sin(this.t * 61 + 2) * rb, this.pos.z + sh.oz);
     cam.lookAt(this.lookSm);
-    if (sh.roll) cam.rotateZ(sh.roll);
-    const fovT = (far ? 54 : 56) + 17 * Math.pow(speedFrac, 1.25) + clamp(v.aLong, 0, 8) * 0.35;
+    // The horizon leans a degree or two with the cornering load, like a head in the seat.
+    const lean = clamp(-(v.aLat ?? 0) * 0.0028, -0.04, 0.04) * (1 - this.behind) * (1 - this.rev);
+    this.leanSm = snap ? lean : this.leanSm + (lean - this.leanSm) * damp(4, dt);
+    if (sh.roll || this.leanSm) cam.rotateZ(sh.roll + this.leanSm);
+    // FOV opens with speed from town pace up (52 standing, about 60 at 30 km/h, 66 at 60, 74 flat out) and kicks under power
+    const fovT = (far ? 51 : 52) + 22 * Math.pow(clamp(v.speed / 30, 0, 1), 0.85) + clamp(v.aLong, 0, 8) * 0.45 + 12 * tall;
     this.applyFov(fovT, snap ? 1e3 : dt);
   }
+  private lastBump = 0;
+  private rumble = 0;
+  private revT = 0;
+  private rev = 0;
+  private leanSm = 0;
+  private wide = 0;
+  private wideSafe = 0;
 
   /** Roadside shots: a spot ahead of the car, held until the car is past it. False = fall back to chase. */
   private cinematic(v: RigVehicle, c: RigCommon, sh: { ox: number; oy: number; oz: number; roll: number }) {
@@ -416,7 +469,7 @@ export class CameraRig {
     const yaw = this.yaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     const rx = -Math.cos(yaw), rz = Math.sin(yaw); // camera-right (over the right shoulder)
-    const want = (far ? 5.6 : 3.7) + (p.sprint ? 0.5 : 0);
+    const want = ((far ? 5.6 : 3.7) + (p.sprint ? 0.5 : 0)) * (1 + 0.3 * this.tall);
     // Over the right shoulder, unless that side is a wall or a stall: then straight behind.
     let shoulderT = far ? 0.15 : 0.42;
     if (c.blocked(p.x + rx * (shoulderT + 0.35), p.z + rz * (shoulderT + 0.35))) shoulderT = 0;
@@ -444,7 +497,7 @@ export class CameraRig {
     cam.lookAt(this.lookSm);
     if (sh.roll) cam.rotateZ(sh.roll * 0.5);
     const run = clamp((p.speed - 4.4) / 4.4, 0, 1);
-    this.applyFov(50 + (p.sprint ? 8 * run : 0) + (far ? -2 : 0), snap ? 1e3 : dt);
+    this.applyFov(50 + (p.sprint ? 8 * run : 0) + (far ? -2 : 0) + 9 * this.tall, snap ? 1e3 : dt);
   }
 }
 

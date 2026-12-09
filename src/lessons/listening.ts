@@ -30,7 +30,7 @@ export const OVERHEARD: Overheard[] = [
     r: 7,
     after: 'chickenrice',
     uses: ['fen', 'jifan', 'dabao', 'kuai', 'n5', 'haode'],
-    lines: [A('Customer', '一份鸡饭，打包。', 'yí fèn jī fàn, dǎ bāo.', 'One chicken rice, takeaway.'), A('Tian Tian auntie', '五块。', 'wǔ kuài.', 'Five dollars.'), A('Customer', '好的。', 'hǎo de.', 'OK.')],
+    lines: [A('Customer', '一份鸡饭，打包。', 'yí fèn jī fàn, dǎ bāo.', 'One chicken rice, takeaway.'), A('Tian Xian auntie', '五块。', 'wǔ kuài.', 'Five dollars.'), A('Customer', '好的。', 'hǎo de.', 'OK.')],
   },
   {
     id: 'oh-busstop',
@@ -78,7 +78,7 @@ export const OVERHEARD: Overheard[] = [
     r: 7,
     after: 'chickenrice',
     uses: ['zheshishenme', 'hainanjifan', 'haochi', 'liang2', 'fen', 'chi-here', 'kuai'],
-    lines: [A('Tourist', '这是什么？', 'zhè shì shén me?', 'What is this?'), A('Tian Tian auntie', '海南鸡饭，很好吃！', 'hǎi nán jī fàn, hěn hǎo chī!', 'Hainanese chicken rice, delicious!'), A('Tourist', '我要两份，在这里吃。', 'wǒ yào liǎng fèn, zài zhè lǐ chī.', "I'll have two, to eat here."), A('Tian Tian auntie', '好，十块。', 'hǎo, shí kuài.', 'OK, ten dollars.')],
+    lines: [A('Tourist', '这是什么？', 'zhè shì shén me?', 'What is this?'), A('Tian Xian auntie', '海南鸡饭，很好吃！', 'hǎi nán jī fàn, hěn hǎo chī!', 'Hainanese chicken rice, delicious!'), A('Tourist', '我要两份，在这里吃。', 'wǒ yào liǎng fèn, zài zhè lǐ chī.', "I'll have two, to eat here."), A('Tian Xian auntie', '好，十块。', 'hǎo, shí kuài.', 'OK, ten dollars.')],
   },
   {
     id: 'oh-names',

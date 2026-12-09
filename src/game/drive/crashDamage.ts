@@ -210,16 +210,19 @@ float zbWeb(vec3 p, vec3 n, vec4 c) {
   vec3 t2 = cross(n, t1);
   float ang = atan(dot(d, t2), dot(d, t1));
   float seed = zbHashG(c.xyz);
-  float N = 9.0 + floor(seed * 6.0);
+  float N = 15.0 + floor(seed * 8.0);
   float u = ang / 6.2832 * N + 0.35 * sin(r * 21.0 + seed * 40.0) + 0.15 * sin(r * 57.0);
   float fu = fract(u);
   float arc = min(fu, 1.0 - fu) / N * 6.2832 * r;
   float wpx = max(0.0018, fwidth(r) * 0.9);
   float radial = smoothstep(wpx, 0.0, arc) * smoothstep(R, R * 0.55, r);
-  float rr = r * 11.0 + 0.4 * sin(ang * 4.0 + seed * 9.0);
-  float ring = smoothstep(wpx, 0.0, abs(fract(rr) - 0.5) / 11.0) * smoothstep(R * 0.65, R * 0.1, r) * step(0.5, zbHashG(vec3(floor(rr), floor(u), seed)));
-  float frost = smoothstep(0.05 + 0.03 * c.w, 0.0, r);
-  return clamp(max(max(radial, ring * 0.85), frost), 0.0, 1.0) * clamp(c.w * 2.0, 0.0, 1.0);
+  float rr = r * 19.0 + 0.4 * sin(ang * 4.0 + seed * 9.0);
+  float ring = smoothstep(wpx, 0.0, abs(fract(rr) - 0.5) / 19.0) * smoothstep(R * 0.65, R * 0.1, r) * step(0.5, zbHashG(vec3(floor(rr), floor(u), seed)));
+  float frost = smoothstep(0.07 + 0.05 * c.w, 0.0, r);
+  // laminated glass goes milky where it is crazed: a white bloom over the web, thickest at the hit
+  float haze = smoothstep(R, 0.0, r);
+  haze = haze * haze * 0.42;
+  return clamp(max(max(max(radial, ring * 0.9), frost), haze), 0.0, 1.0) * clamp(c.w * 2.0, 0.0, 1.0);
 }
 `;
 
@@ -232,7 +235,7 @@ const GLASS_FRAG_MAIN = /* glsl */ `
   float zbGoneHere = max(max(zbZf * zbGone.x, zbZr * zbGone.y), max(zbZl * zbGone.z, zbZt * zbGone.w));
   if (zbGoneHere > 0.5) discard;
   float zbCr = max(max(zbZf * zbWeb(vZbObj, zbn, zbCrack[0]), zbZr * zbWeb(vZbObj, zbn, zbCrack[1])), max(zbZl * zbWeb(vZbObj, zbn, zbCrack[2]), zbZt * zbWeb(vZbObj, zbn, zbCrack[3])));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.83, 0.85), zbCr);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.94), zbCr);
   diffuseColor.a = max(diffuseColor.a, zbCr * 0.92);
 `;
 
@@ -409,7 +412,7 @@ export class CrashDamage {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\n' + GLASS_FRAG_HEAD)
         .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n' + GLASS_FRAG_MAIN)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(0.22) * zbCr;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(0.46, 0.48, 0.49) * zbCr;');
     };
     m.customProgramCacheKey = () => key + '|zbDmgGlass';
     return m;

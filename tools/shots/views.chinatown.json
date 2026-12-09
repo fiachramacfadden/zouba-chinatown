@@ -1,0 +1,21 @@
+[
+ {"n": "pagodaW", "x": -40, "z": 232, "hdg": -60, "pitch": 10},
+ {"n": "pagodaE", "x": 80, "z": 305, "hdg": 120, "pitch": 10},
+ {"n": "maxwellSW", "x": 0, "z": -112, "hdg": -137, "pitch": 10},
+ {"n": "maxwellN", "x": -10, "z": -36, "hdg": -41.6, "pitch": 10},
+ {"n": "high", "x": 20, "z": 60, "hdg": -150, "pitch": 5, "h": 90, "fov": 70},
+ {"n": "pinnacle", "x": 150, "z": -200, "hdg": -140, "pitch": 16, "fov": 60},
+ {"n": "smith", "x": 7.5, "z": 124, "hdg": -60.5, "pitch": 3, "h": 1.7},
+ {"n": "sago", "x": 13, "z": 71, "hdg": -61.5, "pitch": 3, "h": 1.7},
+ {"n": "maxwell", "x": -35.4, "z": -93.1, "hdg": -41.3, "pitch": -2, "h": 2.6, "fov": 70},
+ {"n": "ccnear", "x": 96.4, "z": 82.9, "hdg": -49.5, "pitch": 18, "fov": 70},
+ {"n": "ccclose", "x": 79, "z": 76, "hdg": -60.5, "pitch": 14, "fov": 70},
+ {"n": "highNight", "x": 20, "z": 60, "hdg": -150, "pitch": 5, "h": 90, "fov": 70, "night": true, "wait": 8000},
+ {"n": "ppcCross", "x": 62, "z": 425, "hdg": -117.6, "pitch": 14, "fov": 55},
+ {"n": "ppcEts", "x": 160, "z": 305, "hdg": -51.3, "pitch": 38, "fov": 80},
+ {"n": "ppcNight", "x": 145, "z": 448, "hdg": -140.5, "pitch": 6, "fov": 55, "night": true, "wait": 8000, "h": 40},
+ {"n": "blk333", "x": 205, "z": -115, "hdg": -6, "pitch": 12, "fov": 60, "h": 22},
+ {"n": "wedge", "x": 317.4, "z": -34.6, "h": 1.6, "hdg": 171, "pitch": 12, "fov": 65},
+ {"n": "ppcEts2", "x": 140, "z": 340, "hdg": -114.8, "pitch": 35, "fov": 75},
+ {"n": "ppcNE", "x": 145, "z": 448, "h": 40, "hdg": -140.5, "pitch": 6, "fov": 55}
+]

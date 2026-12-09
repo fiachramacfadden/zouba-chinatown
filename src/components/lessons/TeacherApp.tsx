@@ -5,12 +5,11 @@ import { LESSONS, LESSON_BY_ID, lessonTeachIds } from '../../lessons/content';
 import { UNITS } from '../../lessons/curriculum';
 import { TOUR } from '../../lessons/tour';
 import { ERRANDS } from '../../lessons/errands';
-import { TEACHER } from '../../lessons/teacher';
 import { phrasebook } from '../../learn/phrasebook';
-import { TeacherAvatar, SubLine } from './LessonsLayer';
+import { SubLine } from './LessonsLayer';
 import { STORIES, type Story } from '../../lessons/stories';
 import { idsInText } from '../../lessons/runner';
-import { playMandarinPronunciation } from '../../services/geminiClient';
+import { listen } from '../../services/geminiClient';
 
 /*
  * 黄老师 in your phone: a lesson about what you are doing now, the next lesson in the course, the
@@ -18,22 +17,15 @@ import { playMandarinPronunciation } from '../../services/geminiClient';
  * and settings (subtitles, radio, world labels, teacher texts).
  */
 
-const SANS = "'Plus Jakarta Sans', system-ui, sans-serif";
-const ACCENT = '#7fd1a8';
-
 type Tab = 'chat' | 'read' | 'course' | 'settings';
+const TABS: [Tab, string][] = [['chat', 'Lessons'], ['read', 'Read'], ['course', 'Course'], ['settings', 'Settings']];
 
+/** A row you can tap: a title (hanzi first when there is one), a quiet line under it, a figure on the right. */
 const Row: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; onClick?: () => void; right?: React.ReactNode; id?: string; tone?: 'primary' | 'plain' }> = ({ title, sub, onClick, right, id, tone = 'plain' }) => (
-  <button
-    id={id}
-    onClick={onClick}
-    disabled={!onClick}
-    className="w-full flex items-center gap-2 text-left rounded-xl px-2.5 py-2 cursor-pointer disabled:cursor-default"
-    style={{ background: tone === 'primary' ? 'rgba(127,209,168,0.16)' : 'rgba(255,255,255,0.06)', boxShadow: tone === 'primary' ? `inset 0 0 0 1px ${ACCENT}55` : undefined }}
-  >
-    <span className="min-w-0 flex-1">
-      <span className="block text-[11.5px] font-semibold text-white leading-tight">{title}</span>
-      {sub && <span className="block text-[10px] text-white/55 leading-snug mt-0.5">{sub}</span>}
+  <button type="button" id={id} onClick={onClick} disabled={!onClick} className="ta-row" data-on={tone === 'primary' ? '' : undefined} data-dim={!onClick && !right ? '' : undefined}>
+    <span style={{ minWidth: 0, flex: 1 }}>
+      <span className="ta-row-hz" style={{ display: 'block' }}>{title}</span>
+      {sub && <span className="ta-row-sub" style={{ display: 'block' }}>{sub}</span>}
     </span>
     {right}
   </button>
@@ -47,7 +39,7 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [story, setStory] = useState<Story | null>(null);
   const go = (r: true | string) => {
     if (r === true) onClose();
-    else setNote(r === 'busy' ? 'Finish what you are doing first (or stop it below).' : r === 'driving' ? "You're driving: she'll text you when you've parked." : r);
+    else setNote(r === 'busy' ? 'Finish what you are doing first.' : r === 'driving' ? 'Park first.' : r);
   };
   const now = lessons.lessonForNow();
   const next = lessons.nextLesson();
@@ -57,105 +49,96 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const doneCount = LESSONS.filter((l) => lessonStore.isDone(l.id)).length;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col" style={{ fontFamily: SANS, background: '#0d1110' }}>
-      <div className="px-3 pt-2.5 pb-2 flex items-center gap-2.5" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-        <TeacherAvatar size={32} live={lessons.isPerson()} />
-        <div className="min-w-0">
-          <div className="text-[12px] font-bold text-white leading-tight">{TEACHER.full}</div>
-          <div className="text-[9.5px] text-white/50 leading-tight truncate">{lessons.isPerson() ? 'Right here at her table' : 'Your Mandarin teacher · Maxwell'}</div>
-        </div>
-      </div>
-      <div className="flex px-2 pt-1.5 gap-1">
-        {(['chat', 'read', 'course', 'settings'] as Tab[]).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className="flex-1 text-[10.5px] font-bold py-1 rounded-lg cursor-pointer" style={{ background: tab === t ? 'rgba(255,255,255,0.12)' : 'transparent', color: tab === t ? 'white' : 'rgba(255,255,255,0.5)' }}>
-            {t === 'chat' ? '老师 Lessons' : t === 'read' ? '读 Read' : t === 'course' ? '课程 Course' : '设置 Settings'}
+    <div className="ta-app flex-1 min-h-0 flex flex-col">
+      <div className="zb-tabs" role="tablist">
+        {TABS.map(([t, label]) => (
+          <button key={t} type="button" role="tab" className="zb-tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+            {label}
           </button>
         ))}
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 space-y-1.5" id="teacher-app">
-        {note && <div className="text-[10.5px] rounded-lg px-2 py-1.5" style={{ background: 'rgba(255,200,120,0.12)', color: '#ffd9a0' }}>{note}</div>}
+      <div className="flex-1 min-h-0 overflow-y-auto" style={{ padding: '8px 10px 12px' }} id="teacher-app">
+        {note && <div className="ta-row-sub" style={{ padding: '6px 10px', color: 'var(--zb-acc)' }}>{note}</div>}
         {tab === 'chat' && (
           <>
             {act ? (
-              <Row title={`Now: ${act.cn} · ${act.title}`} sub={lessons.hud.objective?.text ?? 'In progress'} onClick={() => { lessons.quit(); }} right={<span className="text-[10px] text-white/60">Stop</span>} tone="primary" />
+              <Row title={act.cn} sub={lessons.hud.objective?.text ?? act.title} onClick={() => { lessons.quit(); }} right={<span className="ta-row-fig">Stop</span>} tone="primary" />
             ) : (
               <>
                 {now && (
-                  <Row id="teacher-now" tone="primary" title={`Lesson about what I'm doing now`} sub={`${now.lesson.cn} ${now.lesson.title} · ${now.why === 'here' ? 'right where you are' : now.why === 'first' ? `first, so "${now.for?.title ?? ''}" makes sense` : now.why === 'next' ? 'next in the course' : 'a refresher'}`} onClick={() => go(lessons.startLesson(now.lesson.id))} />
-                )}
-                {next && next.id !== now?.lesson.id && <Row title={`Next in the course: ${next.cn}`} sub={next.title} onClick={() => go(lessons.startLesson(next.id))} />}
-                <Row id="teacher-tour" title={`Walking tour · ${TOUR.cn}`} sub={st.tourStop ? `Carry on from stop ${st.tourStop + 1} of ${TOUR.stops.length}` : `${TOUR.stops.length} stops, Pagoda Street to Maxwell · ${TOUR.title}`} onClick={() => go(lessons.startTour())} />
-                <div className="pt-1 text-[9.5px] uppercase tracking-wider text-white/40">Errands</div>
-                {open.length ? (
-                  open.slice(0, 3).map((e) => <Row key={e.id} title={`${e.fromCn} ${e.from}: ${e.msg.hz}`} sub={e.msg.en} onClick={() => go(lessons.startErrand(e.id))} />)
-                ) : (
-                  <div className="text-[10px] text-white/45 px-1">{ERRANDS.length - Object.keys(st.errandsDone).length > 0 ? 'People will text you jobs once you have learned what they need.' : 'All errands done. 很好！'}</div>
-                )}
-              </>
-            )}
-            <div className="pt-1 text-[9.5px] uppercase tracking-wider text-white/40">Messages</div>
-            {[...lessons.inbox].reverse().slice(0, 10).map((m) => (
-              <div key={m.id} className="rounded-xl px-2.5 py-2" style={{ background: 'rgba(255,255,255,0.05)' }}>
-                <div className="text-[9.5px] text-white/45">{m.fromCn} · {m.from}</div>
-                <div className="text-[11px] text-white/90 leading-snug font-cn">{m.text}</div>
-                {m.line && <div className="text-[10px] text-white/55">{m.line.py} · {m.line.en}</div>}
-                {m.action && !m.read && (
-                  <button onClick={() => go(lessons.act_on(m))} className="mt-1 text-[10.5px] font-bold cursor-pointer" style={{ color: ACCENT }}>
-                    {m.action.label} →
+                  <button type="button" id="teacher-now" className="pn-hero" onClick={() => go(lessons.startLesson(now.lesson.id))}>
+                    <span className="pn-hero-hz zb-hz" lang="zh-Hans">{now.lesson.cn}</span>
+                    <span className="pn-hero-sub">
+                      {now.lesson.title}
+                      {now.why === 'here' ? ' · for where you are' : now.why === 'refresh' ? ' · again' : ''}
+                    </span>
+                    <span className="pn-hero-go">
+                      <span className="zb-hz" lang="zh-Hans">开始</span> Start
+                    </span>
                   </button>
                 )}
-              </div>
+                {next && next.id !== now?.lesson.id && <Row title={next.cn} sub={`${next.title} · next`} onClick={() => go(lessons.startLesson(next.id))} />}
+                <Row id="teacher-tour" title={TOUR.cn} sub={st.tourStop ? `Walking tour · stop ${st.tourStop + 1} of ${TOUR.stops.length}` : `Walking tour · ${TOUR.stops.length} stops`} onClick={() => go(lessons.startTour())} />
+                {open.length > 0 && <div className="ta-label">Errands</div>}
+                {open.slice(0, 2).map((e) => <Row key={e.id} title={e.msg.hz} sub={`${e.fromCn} · ${e.msg.en}`} onClick={() => go(lessons.startErrand(e.id))} />)}
+                {!open.length && ERRANDS.length - Object.keys(st.errandsDone).length === 0 && <div className="ta-label">All errands done. 很好！</div>}
+              </>
+            )}
+            {lessons.inbox.length > 0 && <div className="ta-label">Messages</div>}
+            {[...lessons.inbox].reverse().slice(0, 3).map((m) => (
+              <Row
+                key={m.id}
+                title={<span className="pn-clamp">{m.text}</span>}
+                sub={m.line ? `${m.fromCn} · ${m.line.en}` : m.fromCn}
+                onClick={m.action && !m.read ? () => go(lessons.act_on(m)) : undefined}
+                right={m.action && !m.read ? <span className="ta-row-fig" data-acc="">{m.action.label}</span> : <span />}
+              />
             ))}
-            {!lessons.inbox.length && <div className="text-[10px] text-white/45 px-1">"{TEACHER.bio}"</div>}
           </>
         )}
         {tab === 'read' && !story && (
           <>
-            <div className="text-[10px] text-white/60 px-0.5 leading-snug">Short stories made of words you have learned. Read along, tap a line to hear it. Re-reading the easy ones is how reading gets fast.</div>
             {STORIES.map((s) => {
               const open = s.after === 'tour' ? st.tourDone > 0 : lessonStore.isDone(s.after);
-              return <Row key={s.id} id={`story-${s.id}`} title={<span className="font-cn">{s.cn} <span className="font-sans text-white/60 font-normal">· {s.title}</span></span>} sub={open ? `${s.lines.length} lines · ${s.py}` : s.after === 'tour' ? 'After the walking tour' : `After the lesson ${LESSON_BY_ID[s.after]?.cn ?? ''} ${LESSON_BY_ID[s.after]?.title ?? ''}`} onClick={open ? () => { setStory(s); lessonStore.encounter(s.uses); s.lines.forEach((l) => lessonStore.encounter(idsInText(l.hz))); } : undefined} />;
+              return <Row key={s.id} id={`story-${s.id}`} title={s.cn} sub={open ? s.title : s.after === 'tour' ? 'After the walking tour' : `After ${LESSON_BY_ID[s.after]?.cn ?? 'a lesson'}`} right={open ? <span className="ta-row-fig">{s.lines.length}</span> : undefined} onClick={open ? () => { setStory(s); lessonStore.encounter(s.uses); s.lines.forEach((l) => lessonStore.encounter(idsInText(l.hz))); } : undefined} />;
             })}
           </>
         )}
         {tab === 'read' && story && (
           <>
-            <button onClick={() => setStory(null)} className="text-[10.5px] cursor-pointer" style={{ color: ACCENT }}>← All stories</button>
-            <div className="font-cn text-[16px] text-white">{story.cn}</div>
-            <div className="text-[10px] text-white/55 -mt-1">{story.py} · {story.title}</div>
+            <Row title={story.cn} sub={story.title} onClick={() => setStory(null)} right={<span className="ta-row-fig">All stories</span>} />
             {story.lines.map((l, i) => (
-              <button key={i} className="block w-full text-left rounded-lg px-2 py-1 cursor-pointer hover:bg-white/5" onClick={() => void playMandarinPronunciation(l.hz, l.py)?.catch?.(() => undefined)}>
-                <SubLine l={l} mode={lessonStore.settings.subs === 'off' ? 'hz' : lessonStore.settings.subs} size={15} />
+              <button key={i} type="button" className="ta-row" onClick={() => void listen(l.hz, l.py)?.catch?.(() => undefined)}>
+                <SubLine l={l} mode={lessonStore.settings.subs === 'off' ? 'hz' : lessonStore.settings.subs} size={16} speaker={i === 0 || story.lines[i - 1].who !== l.who} />
               </button>
             ))}
           </>
         )}
         {tab === 'course' && (
           <>
-            <div className="text-[10px] text-white/60 px-0.5 leading-snug">
-              {doneCount}/{LESSONS.length} lessons · {phrasebook.count()} words met · {st.asked ? Math.round((100 * st.firstTry) / st.asked) : 0}% right first time
+            <div className="pn-figs" id="course-figs">
+              <span><b className="zb-num">{doneCount}<i>/{LESSONS.length}</i></b> lessons</span>
+              <span><b className="zb-num">{phrasebook.count()}</b> words</span>
+              <span><b className="zb-num">{st.asked ? Math.round((100 * st.firstTry) / st.asked) : 0}<i>%</i></b> first try</span>
             </div>
             {UNITS.map((u) => {
               const ls = u.lessons.map((id) => LESSON_BY_ID[id]).filter(Boolean);
               const ids = [...new Set(ls.flatMap((l) => lessonTeachIds(l)))];
               const strong = ids.filter((id) => lessonStore.spaced(id) >= 8).length;
-              const allDone = ls.every((l) => lessonStore.isDone(l.id));
               return (
-                <div key={u.id} className="rounded-xl px-2.5 py-2" style={{ background: 'rgba(255,255,255,0.05)', boxShadow: allDone ? `inset 3px 0 0 ${ACCENT}` : undefined }}>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-cn text-[13px] text-white">{u.cn}</span>
-                    <span className="text-[10.5px] font-semibold text-white/85 truncate">{u.title}</span>
+                <div key={u.id} style={{ padding: '8px 10px' }} title={`${u.cando}\nGrammar: ${u.grammar}\nTones: ${u.tones}`}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                    <span className="ta-row-hz" lang="zh-Hans">{u.cn}</span>
+                    <span className="ta-row-sub" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.title}</span>
+                    <span className="ta-row-fig">{strong}/{ids.length}</span>
                   </div>
-                  <div className="text-[9.5px] text-white/55 leading-snug">{u.cando}</div>
-                  <div className="flex flex-wrap gap-1 mt-1">
+                  <div className="pn-chips">
                     {ls.map((l) => (
-                      <button key={l.id} onClick={() => go(lessons.startLesson(l.id))} className="text-[9.5px] rounded-md px-1.5 py-0.5 cursor-pointer" style={{ background: lessonStore.isDone(l.id) ? 'rgba(127,209,168,0.2)' : 'rgba(255,255,255,0.08)', color: lessonStore.isDone(l.id) ? ACCENT : 'white' }}>
-                        {lessonStore.isDone(l.id) ? '✓ ' : ''}
+                      <button key={l.id} type="button" onClick={() => go(lessons.startLesson(l.id))} data-on={lessonStore.isDone(l.id) ? '' : undefined} lang="zh-Hans" title={l.title}>
                         {l.cn}
                       </button>
                     ))}
                   </div>
-                  <div className="text-[9px] text-white/40 mt-1">Grammar: {u.grammar} · Tones: {u.tones} · {strong}/{ids.length} words met 8+ times, spaced</div>
                 </div>
               );
             })}
@@ -164,20 +147,19 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         {tab === 'settings' && (
           <>
             <Setting
-              label="Subtitles (lessons, overheard, radio)"
+              label="Subtitles"
               value={lessonStore.settings.subs}
-              opts={[['all', '汉字 + pinyin + English'], ['hzpy', '汉字 + pinyin'], ['hz', '汉字 only'], ['off', 'Off (listen only)']] as [SubMode, string][]}
+              opts={[['all', 'All'], ['hzpy', 'Pinyin'], ['hz', '汉字'], ['off', 'Off']] as [SubMode, string][]}
               set={(v) => lessonStore.set('subs', v)}
             />
             <Setting
-              label="Word labels in the world"
+              label="Word labels"
               value={lessonStore.settings.labels}
-              opts={[['stop', 'When I stop and look'], ['look', 'Only when I hold Q'], ['always', 'Always (on foot)']] as [LabelMode, string][]}
+              opts={[['stop', 'When I stop'], ['look', 'Hold Q'], ['always', 'Always']] as [LabelMode, string][]}
               set={(v) => lessonStore.set('labels', v)}
             />
-            <Setting label="Car radio (狮城电台)" value={lessonStore.settings.radio ? 'on' : 'off'} opts={[['on', 'On'], ['off', 'Off']]} set={(v) => lessonStore.set('radio', v === 'on')} />
-            <Setting label="Texts from 黄老师 (suggestions)" value={lessonStore.settings.nudges ? 'on' : 'off'} opts={[['on', 'At natural moments'], ['off', 'Only when I ask']]} set={(v) => lessonStore.set('nudges', v === 'on')} />
-            <div className="text-[9.5px] text-white/40 px-0.5 leading-snug pt-1">Words never pop up while you drive. Hold Q on foot to look at anything and learn its name.</div>
+            <Setting label="Car radio" value={lessonStore.settings.radio ? 'on' : 'off'} opts={[['on', 'On'], ['off', 'Off']]} set={(v) => lessonStore.set('radio', v === 'on')} />
+            <Setting label="Texts from 黄老师" value={lessonStore.settings.nudges ? 'on' : 'off'} opts={[['on', 'On'], ['off', 'When I ask']]} set={(v) => lessonStore.set('nudges', v === 'on')} />
           </>
         )}
       </div>
@@ -187,11 +169,11 @@ export const TeacherApp: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 function Setting<T extends string>({ label, value, opts, set }: { label: string; value: T; opts: [T, string][]; set: (v: T) => void }) {
   return (
-    <div className="rounded-xl px-2.5 py-2" style={{ background: 'rgba(255,255,255,0.05)' }}>
-      <div className="text-[10.5px] font-semibold text-white/85 mb-1">{label}</div>
-      <div className="flex flex-wrap gap-1">
+    <div className="pn-setting">
+      <div className="ta-label">{label}</div>
+      <div className="pn-seg" role="radiogroup" aria-label={label}>
         {opts.map(([v, l]) => (
-          <button key={v} onClick={() => set(v)} className="text-[9.5px] rounded-md px-1.5 py-0.5 cursor-pointer" style={{ background: value === v ? ACCENT : 'rgba(255,255,255,0.08)', color: value === v ? '#0b1a14' : 'white' }}>
+          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => set(v)} data-on={value === v ? '' : undefined}>
             {l}
           </button>
         ))}

@@ -314,7 +314,7 @@ A satirical spy storyline can be the spine the game lacks. To keep it on the rig
 2. **Keep it local and specific.** Use Singapore detail: HDB politics, kopitiam regulars, getai, the 1979 Speak Mandarin Campaign handled with nuance. Avoid generic "inscrutable East" spy tropes: dragon ladies, triad mystique, fortune-cookie wisdom, gongs.
 3. **Make language load-bearing in the plot.** 红乐's double-crosses should be catchable by understanding Mandarin (§5 idea 6), and dialect (Hokkien, Cantonese) should appear as plot texture that the course later teaches.
 4. **Gate story dialogue like lessons.** Every story ask goes through `gate.ts`, and every story line gets `uses` so the audit can count it as recycling.
-5. **Avoid real-person resemblance and real-business defamation.** The am-lessons notes already flag that Tian Tian is a real stall. Fictionalise any business the plot puts in a bad light.
+5. **Avoid real-person resemblance and real-business defamation.** The am-lessons notes already flag that Tian Xian is a real stall. Fictionalise any business the plot puts in a bad light.
 
 ---
 
