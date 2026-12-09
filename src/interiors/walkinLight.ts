@@ -91,7 +91,7 @@ function setState(l: Live, night: boolean) {
   (l.U.uWlOpenC.value as THREE.Vector3[]).forEach((v, i) => {
     const o = s.openings[i];
     if (!o) return void v.set(0, 0, 0);
-    const c = night ? o.nightColor : o.dayColor, p = night ? o.night : o.day;
+    const c = night ? o.nightColor : o.dayColor, p = (night ? o.night : o.day) * (openScale.get(l) ?? 1);
     v.set(c[0] * p, c[1] * p, c[2] * p);
   });
 }
@@ -297,4 +297,37 @@ uniform vec4 uWlBlob[${MAX_BLOB}]; uniform vec4 uWlDay; uniform float uWlSkyY; u
       m.needsUpdate = true;
     }
   });
+}
+
+/**
+ * The built rooms' lamps in world space, for the baked-GI tracer (gi/giProbeBake.ts): position, the
+ * strength the room shader gives them (irradiance straight below at 1 m, so a light of that many
+ * candela) and the beam exponent.
+ */
+export function walkinLampsWorld(night: boolean) {
+  const out: { pos: THREE.Vector3; color: THREE.Color; power: number; beam: number }[] = [];
+  for (const l of live) {
+    const m = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4).invert();
+    const k = night ? 1 : l.spec.lampsDay;
+    for (const lamp of l.spec.lamps) {
+      out.push({ pos: new THREE.Vector3(lamp.x, lamp.y, lamp.z).applyMatrix4(m), color: new THREE.Color(...lamp.color), power: lamp.power * k, beam: lamp.beam });
+    }
+  }
+  return out;
+}
+
+/**
+ * Daylight-opening strength per room (1 = as designed). Where a baked GI zone covers a room the
+ * probes already carry the sky that comes through its well and door, so the opening term steps aside.
+ */
+const openScale = new WeakMap<Live, number>();
+export function setWalkinOpeningScale(inside: (x: number, z: number) => boolean, k: number) {
+  for (const l of live) {
+    const m = new THREE.Matrix4().copy(l.U.uWlInv.value as THREE.Matrix4).invert();
+    const c = new THREE.Vector3(l.spec.width / 2, 1, l.spec.depth / 2).applyMatrix4(m);
+    const s = inside(c.x, c.z) ? k : 1;
+    if (openScale.get(l) === s) continue;
+    openScale.set(l, s);
+    setState(l, lastTod === 'night');
+  }
 }

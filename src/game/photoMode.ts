@@ -2071,3 +2071,93 @@ function disposeScene(scene: THREE.Scene, materials = true) {
     if (materials) (m.material as THREE.Material).dispose();
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Reuse by the baked-GI probe tracer (gi/giProbeBake.ts): the same scene conversion, environment
+// and lights, gathered round a point instead of a camera view.
+// ---------------------------------------------------------------------------------------------
+
+export { buildEnvironment, nightEnvironment, loadSkyHdr };
+
+/**
+ * Flatten everything within `radius` of `center` into the tracer's scene (materials converted, ground
+ * albedo baked top-down, textures capped at `maxTex` layers), exactly as photo mode does for a view.
+ * Call releaseBakeTextures() once the tracer has copied the textures.
+ */
+export function gatherForBake(opts: {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  center: THREE.Vector3;
+  radius: number;
+  exclude: (o: THREE.Object3D) => boolean;
+  maxTex?: number;
+}) {
+  const cam = new THREE.PerspectiveCamera(90, 1, 0.1, opts.radius + 50);
+  cam.position.copy(opts.center);
+  cam.updateMatrixWorld();
+  cam.updateProjectionMatrix();
+  bakeRenderer = opts.renderer;
+  const g = new Gatherer(cam, opts.radius + 1, opts.radius);
+  opts.scene.updateMatrixWorld();
+  const walk = (o: THREE.Object3D) => {
+    if (!o.visible || opts.exclude(o)) return;
+    const m = o as THREE.Mesh;
+    if ((o as THREE.BatchedMesh).isBatchedMesh) g.addBatched(o as THREE.BatchedMesh, opts.renderer, opts.scene, cam.position);
+    else if (m.isMesh && !(m as any).isSprite && !(m as any).isSkinnedMesh) g.addMesh(m, false);
+    const lod = o as THREE.LOD;
+    if (lod.isLOD && lod.levels.length) {
+      const d = cam.position.distanceTo(_c.setFromMatrixPosition(lod.matrixWorld));
+      const level = lod.getObjectForDistance(d);
+      const levelSet = new Set(lod.levels.map((l) => l.object));
+      for (const c of o.children) if (!levelSet.has(c) || c === level) walk(c);
+      return;
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(opts.scene);
+  g.bakeGround(opts.renderer);
+  const res = g.build(opts.maxTex ?? MAX_TEX);
+  bakeRenderer = null;
+  dropRestored();
+  return res;
+}
+
+export function releaseBakeTextures() {
+  owned.forEach((t) => t.dispose());
+  owned.clear();
+}
+
+/** The scene's hemisphere light as sky / ground radiance relative to the environment intensity. */
+export function sceneHemisphere(scene: THREE.Scene, envIntensity: number) {
+  let out: { sky: THREE.Color; ground: THREE.Color } | null = null;
+  const k = 1 / Math.max(0.05, envIntensity) / Math.PI;
+  scene.traverseVisible((o) => {
+    const h = o as THREE.HemisphereLight;
+    if (!h.isHemisphereLight || out) return;
+    out = { sky: h.color.clone().multiplyScalar(h.intensity * k), ground: h.groundColor.clone().multiplyScalar(h.intensity * k) };
+  });
+  return out as { sky: THREE.Color; ground: THREE.Color } | null;
+}
+
+/** Copy the scene's point, spot and directional lights within `radius` of `center` into `target`. */
+export function copySceneLights(scene: THREE.Scene, target: THREE.Scene, center: THREE.Vector3, radius: number, skipDirectional = false) {
+  let n = 0;
+  scene.traverseVisible((o) => {
+    const l = o as THREE.PointLight;
+    const dir = (l as any).isDirectionalLight;
+    if (!(l.isPointLight || (l as any).isSpotLight || dir) || l.intensity <= 0 || (dir && skipDirectional)) return;
+    const p = l.getWorldPosition(new THREE.Vector3());
+    if (!dir && p.distanceTo(center) > radius) return;
+    const c = l.clone() as THREE.PointLight;
+    c.position.copy(p);
+    if ((l as any).isSpotLight || dir) {
+      const sl = c as unknown as THREE.SpotLight;
+      sl.target = new THREE.Object3D();
+      sl.target.position.copy((l as any).target.getWorldPosition(new THREE.Vector3()));
+      target.add(sl.target);
+    }
+    target.add(c);
+    n++;
+  });
+  return n;
+}

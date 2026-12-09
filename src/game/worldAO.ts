@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GI_FRAG, GI_PARS, giParams, giUniforms } from './giVolume';
+import { BAKED_GI_ON, PG_APPLY, PG_PARS, pgUniforms } from './gi/giProbes';
 import { SUN_DIR } from './renderPipeline';
 
 /**
@@ -132,7 +133,8 @@ if ( zbHallS.x > 0.0 ) {
   float zbHin = smoothstep( 0.0, 1.5, min( min( zbHx, zbHallS.x - zbHx ), min( zbHz, zbHallS.y - zbHz ) ) ) * step( -0.3, zbHy ) * step( zbHy, zbHallS.w );
   if ( zbHin > 0.0 ) {
     vec3 zbHn = normalize( zbHi * nonPerturbedNormal );
-    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix( 1.0, zbHallA.w, zbHin ) + zbHin * zbHallA.rgb * ( 0.6 + 0.4 * zbHn.y ) * material.diffuseColor * RECIPROCAL_PI;
+    float zbHg = zbHin * ( 1.0 - zbPgW );
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix( 1.0, zbHallA.w, zbHg ) + zbHg * zbHallA.rgb * ( 0.6 + 0.4 * zbHn.y ) * material.diffuseColor * RECIPROCAL_PI;
     #ifndef ZB_HALL_OWN
     // The stalls, for what the hall's own shader does not reach (people, the close-up dressing): inside a unit its
     // ceiling tube (1.2 m in from the front, 2.88 m over the floor), in front of it the lightbox (0.29 m out,
@@ -173,13 +175,14 @@ if ( zbRoomS.x > 0.0 ) {
   float zbRin = step( 0.0, zbRx ) * step( zbRx, zbRoomS.x ) * smoothstep( zbRoomZ.x - 0.35, zbRoomZ.x + 0.25, zbRz ) * step( zbRz, zbRoomS.y ) * step( -0.3, zbRy ) * step( zbRy, zbRoomS.w + 3.5 );
   if ( zbRin > 0.0 ) {
     vec3 zbRn = normalize( zbRi * nonPerturbedNormal );
-    float zbRk = mix( 1.0, zbRoomA.w, zbRin );
+    float zbRg = zbRin * ( 1.0 - zbPgW ); // the probes carry the room's bounce where they cover it
+    float zbRk = mix( 1.0, zbRoomA.w, zbRg );
     // people and loose things inside: the sun does not reach them (the room's own surfaces see to that themselves)
     float zbRs = mix( 1.0 - zbRin, 1.0, zbRoomOwn );
     reflectedLight.directDiffuse *= zbRs;
     reflectedLight.directSpecular *= zbRs;
-    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRin * zbRoomA.rgb * zbRoomTint * mix( zbRoomZ.y * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
-    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRin * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRg * zbRoomA.rgb * zbRoomTint * mix( zbRoomZ.y * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
+    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRg * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
   }
 }
 #endif
@@ -196,6 +199,7 @@ uniform vec4 zbSunBox;
 uniform vec4 zbRoomF; uniform vec4 zbRoomS; uniform vec4 zbRoomZ; uniform vec4 zbRoomA;
 uniform vec4 zbHallF; uniform vec4 zbHallS; uniform vec4 zbHallA; uniform vec4 zbHallK;
 float zbRoomOcc = 1.0;
+float zbPgW = 0.0; // weight of the baked probe light at this pixel (gi/giProbes.ts)
 float zbRoomOwn = 0.0;
 vec3 zbRoomTint = vec3( 1.0 );
 float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
@@ -229,7 +233,7 @@ if ( zbNightP.z > 0.01 ) {
 
 const FRAG = /* glsl */ `
 #if defined( STANDARD )
-if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
+if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0${BAKED_GI_ON ? ' || zbPgP.x > 0.0' : ''} ) {
   mat3 zbIv = transpose( mat3( viewMatrix ) );
   vec3 zbN = normalize( zbIv * nonPerturbedNormal );
   vec3 zbP = cameraPosition + zbIv * ( - vViewPosition );
@@ -260,8 +264,10 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
       zbTint = mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.9 ), ( 1.0 - zbV ) * zbWaoP.y );
     }
     // Baked path-traced irradiance (giVolume.ts) where a volume covers this point; the estimate elsewhere.
-    ${GI_FRAG}
+    ${BAKED_GI_ON ? 'vec3 zbGiE = vec3( 0.0 ); float zbGiW = 0.0;' : GI_FRAG}
     reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse * zbV * zbTint, zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z, zbGiW );
+    // Path-traced probe zones (gi/giProbes.ts) replace both where they cover the point.
+    ${BAKED_GI_ON ? PG_APPLY : ''}
     reflectedLight.indirectSpecular *= zbV * zbV;
     // Contact shade on the ground: where the height field rises within about 0.75 m (the foot of a wall,
     // a column, a kiosk, a planter, the edge of a canopy) that side of the sky is gone. The sky estimate
@@ -329,7 +335,8 @@ let patched = false;
 export function installWorldAO() {
   if (patched) return;
   patched = true;
-  THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
+  THREE.ShaderChunk.aomap_pars_fragment =
+    THREE.ShaderChunk.aomap_pars_fragment + PARS + (BAKED_GI_ON ? '#if defined( STANDARD )\nuniform vec4 zbGiP;\n#endif\n' + PG_PARS : GI_PARS);
   THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM + HALL;
   THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
   for (const id of ['standard', 'physical'] as const) {
@@ -349,6 +356,7 @@ export function installWorldAO() {
     u.zbHallA = { value: hallAmbient };
     u.zbHallK = { value: hallStall };
     giUniforms(u);
+    if (BAKED_GI_ON) pgUniforms(u);
   }
 }
 installWorldAO();
