@@ -212,3 +212,54 @@ Listed on each sheet. The main ones: the look under the hall's real lighting is 
 interiors need lights at their tubes); no people; the trusses' columns and the clerestory are not
 the real structure; no tall side menu panels; stall fronts are too uniform and too tidy; four
 stools a table; the far-to-near switch pops.
+
+## Second pass, after the owner's review of the aisle sheet
+
+The review, beside the 2024 photographs: closer in layout but still clearly a game. Stall fronts
+identical; pendants and fans evenly spaced; the roof steel too bright; the central block's ends still
+the old cladding; everything too clean. Worked through in that order. The lighting agent's
+am-realism (each stall lit from its own fittings, the hall lit by one analytic field) is merged, and
+the workshop now applies that field (`maxwellLight.applyHallLight`) and the game's eye adaptation
+under a roof (exposure x1.9 by day, `GameEngine`), so the sheets show what the game shows.
+
+| Asked for | Built | Where |
+| --- | --- | --- |
+| Fascia heights and tilts vary | Per bay (`bayPlan().fascia`): height 0.62 to 1.12 m, bottom 2.26 to 2.46 m, 0.2 to 0.4 m out, tilt 1 to 25 degrees, box depth 0.14 to 0.28 m, a slight roll; 16% run over the pilasters, 14% are narrower and off centre, 14% are tall boxes hiding the shutter box; nine frame colours; 7% have a border of bulbs | `stallBay.ts` `frontPlan()`, `emitBayShell()` |
+| Fronts otherwise alike | Shutter boxes in seven creams; 12% have no menu strip, the rest hang it at different drops, 40% tilted; 32% have a tall lit menu panel beside the counter (2024 (04)); 40% of menus have faded photographs (`mxMenuPhotosFaded`: desaturated, yellowed, lifted blacks, a shader tweak on the shared dish atlas, no new texture) | `stallBay.ts` |
+| Crates, bottles, coconuts, tubs, carts spill into the aisle | Eleven kinds, chosen by trade: stacked bottle crates (top one full of bottles), shrink-wrapped water packs, young and trimmed coconuts heaped on crates, sugarcane bundles, styrofoam fish boxes, cartons, wheeled shopping trolleys, a flat hand truck with cartons, black refuse sacks, stacked stools, cool boxes. 1 to 2 at every open stall, 2 to 3 at drinks stalls, 0 to 2 at shut stalls, none at the named stalls (their queues). Drums now at 22% of stalls, tubs at 30% | `stallSpill.ts` (`spillPlan`, `emitSpillFar`, `makeSpillKit`, `dressSpill`), `stallBay.baySpill()` |
+| Named stall like the set 8 chicken-rice photographs | Every named stall has a press board (invented cuttings, magazine covers, a certificate, a "recommended" poster) on the right of the opening and on the counter front; the payment stand moves in | `stallBay.ts` `paintPressAtlas()` (512) |
+| Pendants and fans evenly spaced | 85 pendants (was 92): jittered 0.5 m across and 0.9 m along, drops varied, 35 the newer flat LED discs; 44 fans (was 46): off line, 17 an older cream model on shorter rods | `hallRoof.ts` `roofPlan()`, `ledDiscGeo`, `oldFanGeo` |
+| Wall fans, ducts, speakers, cameras, cable trays | 12 oscillating wall fans on brackets at the stall-front edges (grey or cream, blades as a soft disc); a 30 m galvanised supply duct with diffusers along the -x aisle (2024 (10)); 10 horn and box speakers; 10 dome and bullet cameras; perforated cable trays with cable bundles over all four stall-front lines; each stall's cables looping down to its fascia; an older painted conduit run | `hallRoof.ts`, drawn in `maxwellHall.ts` |
+| Roof steel too bright | Sampled: photographs median (106, 55, 20) under the roof, the previous pass (106, 28, 0). Paint `#bc7040` over a weathered paint texture (touch-ups, chalking, dust, rust weeps; 256 px, tiled per metre), purlins a fresher `#c67a48`, not metallic. Members are now rolled angles (chords two back to back) instead of solid square bars; purlins are lipped channels | `maxwellHall.ts` `steelPaintTex()`, `seg()` |
+| Block ends still old cladding | The corner unit of each row opens on its side as well: corner pilasters, shutter box, a second lightbox with the unit's own name wrapped round the corner, a side counter with a sneeze guard, a lit menu strip and tube; a roller shutter if the unit is shut, and an evening shutter drawn only at night if it shuts in the evening. All twelve ends (hall ends and cross aisle) | `stallBay.ts` `emitBaySide()`; the cladding and its posters are gone |
+| Grease on hoods | A film thickening to drips at the hood's lip (overlay shell with its own uv) and spatter with soot on the tiles behind the burner; the far hood is a greasier grey | `stallBay.ts` `greaseTex()` |
+| Scuffed tiles at queues | The decal atlas grew to 512 x 1024 (16 more cells): heel scuffs, cracked and chipped tiles, rubbed glaze, shoe prints, three kinds of litter. Laid along every queue line, in front of every open counter, and under the tables | `hallFloor.ts` `DECAL`, `hallFloorMarks(..., queues)` |
+| Stained table tops | The am-table furniture atlas: more and darker stains (chilli, soy, kopi), more cup rings, faint wipe arcs. A texture tweak only; the builder is untouched | `tableTex.ts` |
+
+Signatures: `hallFloorMarks()` takes an optional fourth argument (queue lines); `emitBayShell()` is
+unchanged in its arguments; new exports `baySpill`, `emitBaySide`, `stallSpill.*`, `ledDiscGeo`,
+`oldFanGeo`, `wallFanGeo`; `RoofPlan` gained `wallFans`, `ducts`, `diffusers`, `speakers`,
+`cameras`, `trays`, `drops`; `Hang.kind` now also marks the pendant and fan generation.
+
+### For the lighting agent (second pass)
+
+- Exposure: with your field and the eye adaptation, the workshop's aisle frame has a median luma
+  of about 143 and the floor near (245, 210, 137); the 2024 photographs have 74 to 95 and a floor
+  near (90, 88, 62). The hall reads overexposed and the colours wash toward yellow and pink. The
+  adaptation target under the hall (1.9) or the hall's ambient look too high for the photographs.
+- The trusses get too little light against the floor: in the photographs the steel is lit by the
+  floor's bounce and the open sides; here the lamps throw down, so the steel sits at about 0.9 of
+  its photographed brightness while the floor is about 2.5 times too bright.
+- `uHlOpen` is set once from `maxwellStallLayout().closed`; the 32 stalls that shut in the evening
+  (`shutsInEvening`) keep their stall light at night in front of a lowered shutter.
+- New emissive: `mxMenuPhotosFaded` (0.42 day, 0.55 night, in `out.emissive`). The bulbs round 7% of
+  the fascias and the wall-fan discs use existing materials (`mxTubes`, a plain translucent grey).
+- The row-end side counters have a tube at 2.25 m, 0.5 m out from the side wall; the field's stall
+  terms do not cover them (they sit past the rows' ends).
+
+### For whoever wires people
+
+- Nothing stands outside the eight named stalls any more, so their queues are clear. Elsewhere the
+  spill stands 0.25 to 0.9 m out from the fronts on the side away from the queue pole; it does not
+  block walking (`isBlockedInMaxwellHall` ignores it), so a walker may clip a crate stack.
+- The row-end side counters are new places a hawker could stand behind (0.3 m in from the side wall).

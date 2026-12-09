@@ -980,7 +980,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
       const a0 = r() * 6.28, d = (0.15 + r() * 0.75) * R, x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d;
       const rad = (w / 1000) * (30 + r() * 12), ghost = r() < 0.4;
       const from = r() * 6.28, sweep = 2.5 + r() * 3.8;
-      ink([[c, ghost ? 'rgba(255,248,236,0.12)' : `rgba(70,40,16,${0.28 + r() * 0.26})`], [ro, grey(ghost ? 190 : 40, 0.8)]], (g) => {
+      ink([[c, ghost ? 'rgba(255,248,236,0.12)' : `rgba(70,40,16,${0.14 + r() * 0.16})`], [ro, grey(ghost ? 190 : 40, 0.8)]], (g) => {
         g.lineWidth = 1.5 + r() * 1.6;
         g.beginPath();
         g.arc(x, y, rad, from, from + sweep);
@@ -992,7 +992,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
     for (let i = 0; i < 40; i++) {
       const a0 = r() * 6.28, d = Math.sqrt(r()) * R * 0.92, x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d;
       const rad = 3 + r() * r() * 26;
-      const col = ['rgba(120,70,30,0.2)', 'rgba(160,45,18,0.17)', 'rgba(40,30,20,0.16)', 'rgba(95,60,25,0.24)'][Math.floor(r() * 4)];
+      const col = ['rgba(120,70,30,0.15)', 'rgba(160,45,18,0.12)', 'rgba(40,30,20,0.12)', 'rgba(95,60,25,0.17)'][Math.floor(r() * 4)];
       for (const g of [c, ro]) blob(g, x, y, rad, lcg(i * 13 + 5), 7, 0.4);
       c.fillStyle = col;
       c.fill();
@@ -1002,7 +1002,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
     // dried wipe marks: arcs where a damp cloth swept the top, a faint grey film with a sharper edge
     for (let i = 0; i < 7; i++) {
       const x = cx + (r() - 0.5) * R, y = cy + (r() - 0.5) * R, rad = R * (0.35 + r() * 0.4), from = r() * 6.28;
-      ink([[c, `rgba(80,70,60,${0.06 + r() * 0.06})`], [ro, grey(150, 0.5)]], (g) => {
+      ink([[c, `rgba(80,70,60,${0.025 + r() * 0.03})`], [ro, grey(150, 0.3)]], (g) => {
         g.lineWidth = 10 + r() * 16;
         g.beginPath();
         g.arc(x, y, rad, from, from + 0.8 + r() * 1.2);

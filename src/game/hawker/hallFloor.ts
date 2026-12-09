@@ -655,7 +655,7 @@ export function bakeHallDecals(): THREE.CanvasTexture {
   for (const i of DECAL.scuff)
     cell(i, (cx, cy) => {
       const haze = g.createRadialGradient(cx, cy, 6, cx, cy, 60);
-      haze.addColorStop(0, 'rgba(70,66,60,0.10)');
+      haze.addColorStop(0, 'rgba(70,66,60,0.06)');
       haze.addColorStop(1, 'rgba(70,66,60,0)');
       g.fillStyle = haze;
       g.fillRect(cx - 64, cy - 64, 128, 128);
@@ -704,7 +704,7 @@ export function bakeHallDecals(): THREE.CanvasTexture {
     for (let k = 0; k < 10; k++) {
       const x = cx + (r() - 0.5) * 50, y = cy + (r() - 0.5) * 50, rr = 24 + r() * 36;
       const gr = g.createRadialGradient(x, y, 0, x, y, rr);
-      gr.addColorStop(0, 'rgba(226,222,210,0.16)');
+      gr.addColorStop(0, 'rgba(226,222,210,0.07)');
       gr.addColorStop(1, 'rgba(226,222,210,0)');
       g.fillStyle = gr;
       g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
