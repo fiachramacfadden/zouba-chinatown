@@ -314,7 +314,8 @@ export function buildLayout(sec: Section, seed: number, TEXEL = TEXEL_HIGH): Lay
       for (const lc of laneCentres) {
         for (const o of [-0.85, 0.85]) {
           const t = (c - lc - o) / 0.32;
-          h -= 0.0045 * Math.exp(-t * t) * (0.7 + 0.6 * noise1(s * 0.15, lc + o));
+          // rut depth wanders along the lane (0 to 6 mm), so after rain it holds pools, not one long mirror
+          h -= 0.006 * Math.exp(-t * t) * Math.max(0, noise1(s * 0.22, lc + o) * 1.4 - 0.35 + 0.3 * noise1(s * 0.9, lc - o));
         }
       }
       // long waves in the surface (+-3 mm over 4 to 9 m)

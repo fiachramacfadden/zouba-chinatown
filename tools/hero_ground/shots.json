@@ -145,7 +145,8 @@
   "h": 2.3,
   "yaw": 48,
   "pitch": -40,
-  "fov": 55
+  "fov": 55,
+  "ctx": 0
  },
  "pag_drain": {
   "st": "pagoda",

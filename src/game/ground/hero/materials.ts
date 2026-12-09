@@ -181,6 +181,12 @@ uniform sampler2D hgA, hgNm;
   // ---- tone of this bit of road: age (oxidised grey binder vs fresh black), patches newer
   vec2 wp = vHgW.xz;
   float age = 0.55 + 0.25 * (hgF(wp * 0.06) - 0.5) + 0.12 * (hgN(wp * 0.7) - 0.5);
+  // resurfacing comes in lane-wide strips laid at different times: each 3.4 m band across the road and
+  // each 20 to 40 m run along it has its own age, with a soft edge at the joint
+  float bandC = (p.y + 20.0) / 3.42, bandS = p.x / 31.0 + 0.4 * hgN(vec2(bandC * 0.7, 3.0));
+  float bAge = hgH1(vec2(floor(bandC), floor(bandS)) + 7.0);
+  float bEdge = smoothstep(0.0, 0.04, min(fract(bandC), 1.0 - fract(bandC)));
+  age = mix(age, age * mix(0.55, 1.15, bAge), 0.7 * bEdge + 0.3);
   age = mix(age, 0.1 + 0.15 * hgH1(floor(p * 0.5) + 3.0), inP);
   float wear = L2.g;
   // the binder coats the stones; traffic strips the tops in the wheel paths, sun and age grey it
@@ -188,7 +194,7 @@ uniform sampler2D hgA, hgNm;
   vec3 granite = vec3(0.24, 0.24, 0.236) * (0.8 + 0.4 * alb);
   granite *= mix(vec3(1.0), vec3(1.06, 0.99, 0.95), step(0.8, srand)); // warm feldspar-rich stones
   granite *= mix(vec3(1.0), vec3(0.62), step(0.93, srand));             // dark ones
-  vec3 binder = mix(vec3(0.075, 0.076, 0.078), vec3(0.16, 0.16, 0.158), age);
+  vec3 binder = mix(vec3(0.065, 0.066, 0.068), vec3(0.145, 0.145, 0.143), age);
   vec3 mortar = binder * (0.75 + 0.6 * grain) + vec3(0.012) * age;
   vec3 col = mix(mortar, mix(granite, binder * 1.2, coat), smoothstep(0.25, 0.7, stone) * 0.85);
   col *= vec3(0.95, 0.98, 1.03); // the scene's light is warm; measured asphalt in the photographs is neutral
@@ -358,8 +364,8 @@ float pvHeight(vec2 p, out vec2 id, out vec2 q, out float dEdge) {
 ${clay ? `
   // fired clay: red-brown, unit to unit from orange-red to purple-brown, a few dark over-fired ones
   // weathered clay reads sRGB 134 122 115 in sun (Trengganu St, Commons 2025-02-24): muted, greyed
-  vec3 c0 = vec3(0.26, 0.17, 0.135), c1 = vec3(0.23, 0.165, 0.14), c2 = vec3(0.16, 0.12, 0.105);
-  col = mix(c0, c1, rnd);
+  vec3 c0 = vec3(0.24, 0.17, 0.145), c1 = vec3(0.21, 0.165, 0.15), c2 = vec3(0.14, 0.115, 0.105);
+  col = mix(c0, c1, rnd) * (0.75 + 0.5 * rnd3);
   col = mix(col, c2, step(0.88, rnd2));
   col = mix(col, vec3(0.20, 0.15, 0.12), step(0.95, rnd3) * 0.7);     // the odd grey-buff unit
   col *= 0.85 + 0.3 * face;

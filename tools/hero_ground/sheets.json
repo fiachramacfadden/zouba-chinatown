@@ -378,17 +378,17 @@
    {
     "label": "South Bridge Rd asphalt: game",
     "rgb": [
-     118,
-     116,
-     115
+     110,
+     109,
+     108
     ]
    },
    {
     "label": "South Bridge Rd asphalt: bench",
     "rgb": [
-     134,
      126,
-     117
+     119,
+     110
     ]
    },
    {
@@ -402,16 +402,16 @@
    {
     "label": "Weathered clay pavers in sun: bench",
     "rgb": [
-     160,
-     127,
-     103
+     154,
+     126,
+     105
     ]
    }
   ],
   "numbers": [
    "Pagoda St paving in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (01)\", 2025-02-24 11:23) sRGB 186 186 178, median luminance 186, p90-p10 spread 52; game (game, hero ground on, 12:30) sRGB 142 142 144, median luminance 165, p90-p10 spread 133; bench (bench, 12:30) sRGB 187 177 164, median luminance 182, p90-p10 spread 33",
-   "South Bridge Rd asphalt: photo (Commons \"South Bridge Road, Singapore, 2014 (05)\") sRGB 103 106 102, median luminance 95, p90-p10 spread 87; game (game, hero ground on, 12:30) sRGB 118 116 115, median luminance 116, p90-p10 spread 11; bench (bench, 12:30) sRGB 134 126 117, median luminance 127, p90-p10 spread 11",
-   "Weathered clay pavers in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (03)\" (Trengganu St corner)) sRGB 134 122 115, median luminance 139, p90-p10 spread 113; bench (bench, sunlit footway by the Pagoda St mouth) sRGB 160 127 103, median luminance 138, p90-p10 spread 28"
+   "South Bridge Rd asphalt: photo (Commons \"South Bridge Road, Singapore, 2014 (05)\") sRGB 103 106 102, median luminance 95, p90-p10 spread 87; game (game, hero ground on, 12:30) sRGB 110 109 108, median luminance 108, p90-p10 spread 11; bench (bench, 12:30) sRGB 126 119 110, median luminance 119, p90-p10 spread 12",
+   "Weathered clay pavers in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (03)\" (Trengganu St corner)) sRGB 134 122 115, median luminance 139, p90-p10 spread 113; bench (bench, sunlit footway by the Pagoda St mouth) sRGB 154 126 105, median luminance 135, p90-p10 spread 30"
   ],
   "differs": [
    "Pagoda paving in the game reads a little darker than in the photograph (median luminance 165 against 186 in sun) and with more contrast, partly from the box catching stall shade",
