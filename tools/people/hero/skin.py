@@ -636,7 +636,7 @@ class HeadSkin(SkinBase):
         spec = spec * (1 - 0.7 * self.brow_cov)
         spec = np.where(R["inner"] > 0.5, 1.0, spec)
         thin = np.exp(-thick_m / 0.0045)
-        thin = np.clip(thin * (0.25 + 0.55 * np.maximum(R["ear"], R["nose_tip"])) + 0.04 * R["lidmask"], 0, 1) * np.clip(ao, 0, 1) ** 2
+        thin = np.clip(thin * (0.25 * R["ear"] + 0.55 * np.maximum(R["ear"], R["nose_tip"] * R["nose"])) + 0.04 * R["lidmask"], 0, 1) * np.clip(ao, 0, 1) ** 2  # only ears, nose wings and lids let light through
         return np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.05, 1), thin, np.clip(spec, 0, 1)], 1)
 
 

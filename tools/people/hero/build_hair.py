@@ -168,7 +168,7 @@ def cards(h, rng):
     side = np.cross(tan, outv)
     side /= np.maximum(np.linalg.norm(side, axis=2, keepdims=True), 1e-12)
     ts = np.linspace(0, 1, k)
-    wv = h["width"][:, None] * (0.5 + 0.5 * np.sin(np.pi * np.clip(ts * 0.9 + 0.1, 0, 1)) ** 0.8 * (1 - ts ** 3 * 0.85))[None, :] * 0.5
+    wv = h["width"][:, None] * ((0.5 + 0.5 * np.sin(np.pi * np.clip(ts * 0.9 + 0.1, 0, 1)) ** 0.8) * np.clip((1 - ts) / 0.22, 0.04, 1) ** 0.7)[None, :] * 0.5  # to a point at the tip: no square ends
     a = pts - side * wv[..., None]
     b_ = pts + side * wv[..., None]
     pos = np.concatenate([a, b_], axis=1).reshape(-1, 3)

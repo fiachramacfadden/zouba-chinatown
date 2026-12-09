@@ -29,7 +29,8 @@ const MAP = /* glsl */ `
 	diffuseColor.a = clamp( ( st.a - 0.25 ) * ( 2.2 + lod * 1.5 ), 0.0, 1.0 );
 	// the cap thins out to nothing at the hairline
 	diffuseColor.a *= 1.0 - cap * clamp( - vHairInfo.x - 1.0, 0.0, 1.0 ) * 0.92;
-	float grey = step( st.b, vHairInfo.y * ( 1.0 + 0.6 * smoothstep( 0.25, 0.0, hairV ) * ( 1.0 - cap ) ) );
+	// dyed hair growing out: the first centimetre from the scalp shows far more grey than the lengths
+	float grey = step( st.b, vHairInfo.y * ( 1.0 + 2.4 * smoothstep( 0.16, 0.02, hairV ) * ( 1.0 - cap ) ) + cap * 0.12 );
 	// dyed hair: dark, a little warmer and lighter toward the ends where the colour has washed out
 	vec3 base = hairDark * ( 0.55 + 0.75 * st.r ) * mix( vec3( 1.0 ), vec3( 1.55, 1.25, 0.95 ), smoothstep( 0.2, 1.0, hairV ) * ( 1.0 - cap ) * 0.7 );
 	hairTint = mix( base, hairGrey * ( 0.7 + 0.5 * st.r ), grey );

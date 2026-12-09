@@ -170,7 +170,7 @@ export function makeSkinMaterial(maps: SkinMaps, o: SkinOptions = {}): THREE.Mes
       .replace(/(RE_Direct\( directLight)/g, '$1')
       .replace('vec3 geometryNormal = normal;', 'vec3 geometryNormal = normal;\nmaterial.roughness = min( 1.0, sqrt( material.roughness * material.roughness + skToksvig ) );\nskThin = texture2D( roughnessMap, vRoughnessMapUv ).b;');
     const maps2 = C.lights_fragment_maps.replace('getIBLIrradiance( geometryNormal )', 'getIBLIrradiance( skNg )');
-    const ao = C.aomap_fragment.replace('reflectedLight.indirectDiffuse *= ambientOcclusion;', 'reflectedLight.indirectDiffuse *= pow( vec3( ambientOcclusion ), vec3( 0.82, 1.0, 1.08 ) );');
+    const ao = C.aomap_fragment.replace('reflectedLight.indirectDiffuse *= ambientOcclusion;', 'reflectedLight.indirectDiffuse *= pow( vec3( ambientOcclusion ), vec3( 0.90, 1.0, 1.04 ) );');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PARS)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
