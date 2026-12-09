@@ -45,15 +45,20 @@ function yawOf(ds: number, dt: number) {
   return Math.atan2(x, z);
 }
 
-// Planter trees in the street (photo: two broad crowns down the street, one in the north stall line and one
-// at the terrace's far end), which the NParks inventory does not list: Angsana, about 6 m.
-const TREES: [number, number][] = [[24, 4.8], [37, -1.5]];
-/** The planter trees as NParks survey rows (x, z, species index 45 = Pterocarpus indicus, girth, band, height). */
+// Street trees (photo: a broad angsana crown over the north stall line about 22 m down, rising over the roofs,
+// and smaller crowns further down the north side), which the NParks inventory does not list. Placed by the frame
+// solve: the photo's crown spans about px 300-580, rows 300-425 of the 1280 frame. (s, t, height m, girth m)
+const TREES: [number, number, number, number][] = [
+  [22, 5.3, 8.5, 1.0],
+  [44, 3.2, 8, 0.8],
+  [57, 2.2, 7.5, 0.7],
+];
+/** The street trees as NParks survey rows (x, z, species index 45 = Pterocarpus indicus, girth, band, height). */
 export function pagoda2026Trees(): [number, number, number, number | null, string, number | null, number | null, string, number | null, string, string][] {
   if (!pagoda2026On()) return [];
-  return TREES.map(([s, t], i) => {
+  return TREES.map(([s, t, h, g], i) => {
     const [x, z] = W(s, t);
-    return [x, z, 45, 0.6, '0.5 - 1.0', 4, 5, 'S', 12, 'S', 'pagoda2026-' + i];
+    return [x, z, 45, g, g > 1 ? '1.0 - 1.5' : '0.5 - 1.0', h - 1, h, g > 1 ? 'L' : 'M', g > 1 ? 40 : 20, 'S', 'pagoda2026-' + i];
   });
 }
 
