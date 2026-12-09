@@ -1,0 +1,6 @@
+[
+ {"n": "pagoda_midday_east", "x": -60, "z": 223.0, "hdg": -60, "pitch": 4, "h": 1.6, "wait": 20000},
+ {"n": "pagoda_dusk", "x": -60, "z": 223.0, "hdg": -60, "pitch": 6, "h": 1.6, "light": "dusk", "wait": 20000},
+ {"n": "maxwell_tables", "x": -48.5, "z": -84.0, "hdg": -41.3, "pitch": -16, "h": 2.9, "wait": 20000},
+ {"n": "south_bridge_rd", "x": -87.8, "z": 132.9, "hdg": -150.1, "pitch": 5, "h": 1.6, "wait": 20000}
+]

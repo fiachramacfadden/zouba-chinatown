@@ -72,7 +72,7 @@ import { StreetDamage } from './drive/streetDamage';
 import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
-import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
+import { disableRelease, geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { getLiveWeather } from './env/liveWeather';
@@ -726,6 +726,7 @@ export class GameEngine {
     this.gpu = !!gpuMod;
     this.renderer = gpuMod ? (webgpuRenderer() as unknown as THREE.WebGLRenderer) : new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     (window as any).__zbRenderer = { kind: rendererKind(), reason: rendererReason() };
+    if (this.gpu) disableRelease();
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
     if (!this.gpu) installShaderGuard(this.renderer, () => this.scene ?? null);
     installAttributeGuard(() => this.scene ?? null);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerPort } from './webgpu/ports';
 
 // Weathered Singapore carriageway asphalt, all in one shader on the existing road ribbons.
 //
@@ -76,6 +77,8 @@ export function makeAsphaltMaterial(opts: AsphaltOptions = {}) {
     uRMask: { value: opts.mask ?? null },
     uRMB: { value: opts.maskBox ?? new THREE.Vector3(0, 0, 1) },
   };
+  // the WebGPU path builds its own version of this shader from the same uniforms (webgpu/ports.ts)
+  registerPort(m, 'asphalt', uniforms);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader

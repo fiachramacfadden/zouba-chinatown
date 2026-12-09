@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerPort } from './webgpu/ports';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
@@ -285,6 +286,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
   // the paving's colour is made in the shader: this is what the GI bake should take as its mean albedo
   mat.userData.giAlbedo = new THREE.Color().setRGB(0.29, 0.28, 0.265);
+  // the WebGPU path builds its own version of this shader from the same uniforms (webgpu/ports.ts)
+  registerPort(mat, 'pave', uniforms);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader

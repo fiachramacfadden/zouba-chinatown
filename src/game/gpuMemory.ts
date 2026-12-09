@@ -14,8 +14,14 @@ import * as THREE from 'three';
  * with different sampling (wrap / filter / colour space) after the first draw, and not sharing their
  * canvas or image with another texture's source.
  */
+/** Off on the WebGPU path: its texture uploads do not follow WebGL's onUpdate contract (webgpu/choose.ts). */
+let releaseOff = false;
+export function disableRelease() {
+  releaseOff = true;
+}
+
 export function releaseAfterUpload(t: THREE.Texture | null | undefined) {
-  if (!t || (t as any).__zbRelease) return;
+  if (releaseOff || !t || (t as any).__zbRelease) return;
   (t as any).__zbRelease = true;
   // three calls onUpdate(texture) after each upload (its typings say no argument)
   const prev = t.onUpdate as ((tex?: THREE.Texture) => void) | null;
@@ -31,6 +37,7 @@ export function releaseAfterUpload(t: THREE.Texture | null | undefined) {
  * the current version, keep only the size and a 16 px thumbnail (photo mode averages it).
  */
 export function releaseDataAfterUpload(t: THREE.Texture) {
+  if (releaseOff) return;
   const prev = t.onUpdate as ((tex?: THREE.Texture) => void) | null;
   t.onUpdate = () => {
     prev?.(t);
@@ -56,7 +63,7 @@ export let textureBytesReleased = 0;
 /** Drop a source's pixels now (its texture must already be on the GPU). */
 export function releaseSource(src: THREE.TextureSource<unknown>) {
   const d: any = src.data;
-  if (!d || d.zbReleased) return;
+  if (releaseOff || !d || d.zbReleased) return;
   const w = d.width ?? 0, h = d.height ?? 0;
   const thumb = thumbnail(d);
   if (typeof ImageBitmap !== 'undefined' && d instanceof ImageBitmap) d.close();

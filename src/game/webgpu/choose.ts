@@ -29,14 +29,19 @@ export function webgpuRenderer() {
 export async function chooseRenderer(): Promise<RendererKind> {
   const want = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('renderer') : null;
   if (want !== 'webgpu') {
-    reason = want ? `?renderer=${want}` : 'default';
+    reason = new URLSearchParams(location.search).has('gpuLost') ? 'fallback: WebGPU device lost' : want ? `?renderer=${want}` : 'default';
     return (kind = 'webgl');
   }
   try {
-    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(o?: object): Promise<unknown> } }).gpu;
-    if (!gpu) throw new Error('no navigator.gpu');
-    const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) throw new Error('no WebGPU adapter');
+    let lost: string | null = null;
+    try {
+      lost = sessionStorage.getItem('zbWebgpuLost');
+    } catch {
+      /* private mode */
+    }
+    if (lost) throw new Error('the WebGPU device was lost earlier in this session');
+    // (no adapter of our own: three requests the one it uses; a second, dropped adapter cost the device on Chrome)
+    if (!(navigator as Navigator & { gpu?: unknown }).gpu) throw new Error('no navigator.gpu');
     mod = await import('./webgpuPipeline');
     // the device must be up before the engine exists: several systems read the context as they are built
     const r = mod.createWebGPURenderer();
@@ -51,6 +56,20 @@ export async function chooseRenderer(): Promise<RendererKind> {
       r.dispose();
       throw new Error('WebGPU backend did not start');
     }
+    // a lost device (driver reset, GPU process crash, out of memory) would leave a black page: go to the WebGL path
+    // instead, once per tab session (a second loss on reload stays on WebGL)
+    (r as unknown as { onDeviceLost: (info: { message: string }) => void }).onDeviceLost = (info) => {
+      console.error(`[renderer] WebGPU device lost (${info?.message}); reloading on WebGL`);
+      try {
+        sessionStorage.setItem('zbWebgpuLost', String(Date.now()));
+      } catch {
+        /* private mode */
+      }
+      const u = new URL(location.href);
+      u.searchParams.set('renderer', 'webgl');
+      u.searchParams.set('gpuLost', '1');
+      location.replace(u.toString());
+    };
     gpuRenderer = r;
     reason = 'requested';
     kind = 'webgpu';

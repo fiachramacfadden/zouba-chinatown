@@ -3,8 +3,8 @@
 //
 //   RENDERER=webgl|webgpu GFX=low|medium|high AA=traa|spatial node tools/shots/renderer.mjs <outprefix> <views.json> [only]
 //
-// RENDERER=webgpu adds ?renderer=webgpu and Chrome's --enable-unsafe-webgpu (needed for headless and for
-// SwiftShader's Vulkan adapter). The page reports the path it actually took (window.__zbRenderer): a fallback
+// RENDERER=webgpu adds ?renderer=webgpu and Chrome's --enable-unsafe-webgpu. On a machine without a GPU
+// (ZB_SOFTWARE_GL=1) run it under xvfb-run: headless Chrome loses the WebGPU device on SwiftShader. The page reports the path it actually took (window.__zbRenderer): a fallback
 // to WebGL is printed, never hidden. Each view: fixed camera, `wait` ms to settle (the temporal AA history
 // and eye adaptation converge), then MEASURE_MS of frames: mean fps, median and p95 frame time, draw calls and
 // triangles per frame, JS heap, and the browser's GPU and renderer process RSS (on SwiftShader the "GPU"
@@ -23,8 +23,13 @@ const TONE = process.env.TONE || '';
 const MEASURE_MS = Number(process.env.MEASURE_MS || 8000);
 const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8')).filter((v) => !only || only.split(',').includes(v.n));
 const args = ['--mute-audio', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800', '--enable-precise-memory-info'];
+// WebGPU: headless Chrome loses the device on SwiftShader ("A valid external Instance reference no longer exists");
+// a headed Chrome on a virtual display with SwiftShader's Vulkan keeps it. Run under xvfb-run there (DISPLAY set).
 if (RENDERER === 'webgpu') args.push('--enable-unsafe-webgpu');
-const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 1200000, args });
+// (and without the GPU watchdog: SwiftShader's pipeline compiles outlast it, and the device is lost mid-load)
+if (RENDERER === 'webgpu' && process.env.ZB_SOFTWARE_GL) args.push('--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader', '--disable-gpu-watchdog');
+const headed = RENDERER === 'webgpu' && !!process.env.DISPLAY && process.platform === 'linux';
+const b = await puppeteer.launch({ executablePath: CHROME, headless: headed ? false : 'new', protocolTimeout: 1200000, args });
 const p = await b.newPage();
 await p.setViewport({ width: 1280, height: 800 });
 const logs = new Map();

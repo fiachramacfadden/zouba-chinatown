@@ -13,14 +13,16 @@
  * It mirrors the parts of RenderPipeline (renderPipeline.ts) that the engine calls; the WebGL-only internals
  * (EffectComposer passes) are stubs here. What the WebGPU path does not draw yet is listed in
  * docs/tech/RENDERER.md: every onBeforeCompile hook (the baked GI volume, world AO, road and facade detail
- * shaders) and every ShaderMaterial (they are hidden, see hideIncompatible()).
+ * shaders) and every ShaderMaterial (skipped, see installFilter()).
  */
 import * as THREE from 'three/webgpu';
 import {
-  pass, mrt, output, normalView, velocity, diffuseColor, metalness, roughness, directionToColor, colorToDirection, sample,
+  pass, mrt, output, normalView, velocity, diffuseColor, metalness, roughness, packNormalToRGB, unpackRGBToNormal, sample,
   vec2, vec3, vec4, float, uniform, uv, screenUV, length, dot, smoothstep, mix, clamp, sqrt, fract, renderOutput, Fn,
-  atan, asin, max, min, pow, normalize, positionWorld, cameraPosition, texture, select, time, screenCoordinate,
+  atan, asin, max, pow, normalize, positionWorld, cameraPosition, texture, select, time, screenCoordinate,
+  Discard, dFdx, dFdy, mx_noise_float, abs, min as tslMin,
 } from 'three/tsl';
+import { ports, type Port } from './ports';
 import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
 import { ssgi } from 'three/examples/jsm/tsl/display/SSGINode.js';
@@ -42,21 +44,72 @@ export function createWebGPURenderer(): THREE.WebGPURenderer {
   return r;
 }
 
-/** Hide what this path cannot draw yet (ShaderMaterial / RawShaderMaterial); returns how many meshes were hidden. */
-export function hideIncompatible(scene: THREE.Object3D, seen: Set<string>): number {
-  let n = 0;
-  scene.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if (!m || !o.visible) return;
-    const list = Array.isArray(m) ? m : [m];
-    const bad = list.find((x) => (x as THREE.ShaderMaterial).isShaderMaterial && !(x as unknown as { isNodeMaterial?: boolean }).isNodeMaterial);
-    if (!bad) return;
-    o.visible = false;
-    o.userData.zbHiddenWebGPU = true;
-    seen.add(bad.name || o.name || bad.type);
-    n++;
-  });
-  return n;
+/** Linear-in-sRGB helper for TSL: an sRGB colour texture read as linear (the GLSL shaders read them raw). */
+type N = any;
+
+/**
+ * TSL versions of the GLSL ground shaders (ports.ts). Reduced: the colour, roughness and the road mask of each; the
+ * wear tracks, oil, cracks, patches, drains, inlays and bump are not ported yet (docs/tech/RENDERER.md).
+ * The texture nodes follow the uniform's current value every frame (the road mask arrives after the material).
+ */
+function portMaterial(m: THREE.Material, port: Port, live: { node: N; u: { value: unknown } }[]) {
+  const u = port.uniforms;
+  const tex = (k: string, uvn: N) => {
+    const n: N = texture(u[k].value as THREE.Texture, uvn);
+    live.push({ node: n, u: u[k] });
+    return n;
+  };
+  const mm = m as unknown as { colorNode: N; roughnessNode: N; metalnessNode: N };
+  const pw: N = positionWorld.xz;
+  if (port.kind === 'asphalt') {
+    const uvA = pw.mul(0.5);
+    const fA: N = tex('uFine', uvA);
+    const agg = fA.r.sub(0.5);
+    const rgh = fA.g.sub(0.5);
+    const mac = mx_noise_float(pw.mul(0.045)).mul(0.5).add(0.5).mul(0.6).add(mx_noise_float(pw.mul(0.13).add(7)).mul(0.5).add(0.5).mul(0.4));
+    const mac2 = mx_noise_float(pw.mul(0.6).add(1.7)).mul(0.5).add(0.5);
+    let col: N = vec3(0.088, 0.088, 0.086).mul(mac.mul(0.32).add(0.84)).mul(mac2.mul(0.1).add(0.95));
+    col = col.mul(agg.mul(2.7).add(1).add(max(agg.sub(0.1), 0).mul(3.5)));
+    mm.colorNode = col;
+    mm.roughnessNode = rgh.mul(0.12).add(0.88);
+    return;
+  }
+  if (port.kind === 'pave') {
+    const mb = u.uMB.value as THREE.Vector3;
+    const muv = pw.sub(vec2(mb.x, mb.y)).div(mb.z);
+    const mk: N = tex('uMask', muv);
+    const paveGrey = (c: N) => max(c.sub(0.185).mul(1.7).add(0.185), vec3(0.02, 0.02, 0.02)).mul(vec3(1.66, 1.6, 1.5));
+    // one half of the paver atlas (set 0 grey, 1 terracotta), explicit gradients so the wrap seam keeps its mip
+    const paveAt = (uvn: N, set: number) => {
+      const g = vec2(0.5, 1.0);
+      const t: N = tex('uPaveC', vec2(fract(uvn.x).add(set).mul(0.5), fract(uvn.y)));
+      return t.grad(dFdx(uvn).mul(g), dFdy(uvn).mul(g)).rgb;
+    };
+    const cSide = paveGrey(paveAt(pw.div(3.5), 0));
+    const pr = vec2(pw.x.add(pw.y), pw.y.sub(pw.x)).mul(0.70710678);
+    let cPed: N = paveAt(pr.div(1.6), 1);
+    cPed = mix(vec3(dot(cPed, vec3(0.3, 0.59, 0.11))), cPed, 0.7).mul(vec3(1.12, 1.04, 1.04));
+    // Pagoda St's grey pavers: within 9 m of its centre line
+    const segs = u.uGreySeg.value as THREE.Vector4[];
+    let dmin: N = float(1e3);
+    for (const sg of segs) {
+      const a = vec2(sg.x, sg.y);
+      const d = vec2(sg.z - sg.x, sg.w - sg.y);
+      const dd = Math.max(1e-4, (sg.z - sg.x) ** 2 + (sg.w - sg.y) ** 2);
+      const t = clamp(dot(pw.sub(a), d).div(dd), 0, 1);
+      dmin = tslMin(dmin, length(pw.sub(a).sub(d.mul(t))));
+    }
+    const cPedG = paveGrey(paveAt(pr.div(3.5).add(vec2(0.37, 0.21)), 0));
+    cPed = select(dmin.lessThan(9), cPedG, cPed);
+    mm.colorNode = Fn(() => {
+      // the road mask: R = carriageway (drawn by the road mesh, not the paving)
+      Discard(mk.r.greaterThan(0.5));
+      return select(mk.b.greaterThan(0.5), cPed, cSide);
+    })();
+    mm.roughnessNode = float(0.86);
+    return;
+  }
+  void abs;
 }
 
 export class WebGPUPipeline {
@@ -75,6 +128,8 @@ export class WebGPUPipeline {
   readonly composer = { render: () => this.render(0), setSize: () => {}, setPixelRatio: () => {} };
   /** names of the materials hidden because this path cannot draw them yet */
   readonly hidden = new Set<string>();
+  /** texture nodes of ported materials, kept on their uniform's current texture */
+  private live: { node: any; u: { value: unknown } }[] = [];
 
   private post: THREE.RenderPipeline;
   private baseExposure = DAY_EXPOSURE;
@@ -96,6 +151,10 @@ export class WebGPUPipeline {
   private uBloomThreshold = uniform(0.9);
   private uBloomStrength = uniform(0.16);
   private frames = 0;
+  // light meter (as renderPipeline.ts MeterPass): log luminance of the HDR frame at 64 x 36, read back without stalling
+  private meterRT = new THREE.RenderTarget(64, 36, { depthBuffer: false });
+  private meterQuad = new THREE.QuadMesh(new THREE.MeshBasicNodeMaterial());
+  private meterBusy = false;
 
   constructor(
     private renderer: THREE.WebGPURenderer,
@@ -106,6 +165,7 @@ export class WebGPUPipeline {
   ) {
     renderer.toneMapping = TONE[this.tone];
     renderer.toneMappingExposure = DAY_EXPOSURE * TONE_GAIN[this.tone];
+    this.installFilter();
     this.post = new THREE.RenderPipeline(renderer);
     this.post.outputColorTransform = false;
     this.uAspect.value = w / Math.max(1, h);
@@ -127,7 +187,7 @@ export class WebGPUPipeline {
     const high = q === 'high';
     const medium = q === 'medium';
     const outputs: Record<string, unknown> = { output, velocity };
-    if (high || medium) outputs.normal = directionToColor(normalView);
+    if (high || medium) outputs.normal = packNormalToRGB(normalView);
     if (high) {
       outputs.diffuseColor = diffuseColor;
       outputs.metalrough = vec2(metalness, roughness);
@@ -137,12 +197,25 @@ export class WebGPUPipeline {
     if (outputs.diffuseColor) scenePass.getTexture('diffuseColor').type = THREE.UnsignedByteType;
     if (outputs.metalrough) scenePass.getTexture('metalrough').type = THREE.UnsignedByteType;
     const color = scenePass.getTextureNode('output');
+    // the meter reads the same HDR frame before exposure (encoded (log2 L + 14) / 20, centre-weighted on the CPU)
+    {
+      const mm = new THREE.MeshBasicNodeMaterial();
+      let acc: any = float(0);
+      for (let i = 0; i < 4; i++) {
+        const o = vec2((i & 1) - 0.5, (i >> 1) - 0.5).mul(8 / 64);
+        const c: any = color.sample(uv().add(o.mul(vec2(1, 64 / 36)).div(8)));
+        acc = acc.add(max(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4).log2());
+      }
+      mm.colorNode = vec4(clamp(acc.mul(0.25).add(14).div(20), 0, 1), 0, 0, 1);
+      (this.meterQuad.material as THREE.Material).dispose();
+      this.meterQuad.material = mm;
+    }
     const depth = scenePass.getTextureNode('depth');
     const vel = scenePass.getTextureNode('velocity');
     let lit: any = color;
     if ((high || medium) && !this.underPressure) {
       const nTex = scenePass.getTextureNode('normal');
-      const sceneNormal = sample((c: any) => colorToDirection(nTex.sample(c)));
+      const sceneNormal = sample((c: any) => unpackRGBToNormal(nTex.sample(c)));
       if (high) {
         // indirect light from what is on screen (the sunlit paving into the five-foot way, a red wall onto the
         // pavement) and its occlusion; the baked GI volume carries the rest on the WebGL path
@@ -210,6 +283,48 @@ export class WebGPUPipeline {
     if (this.aaMode === 'traa') out = sharpen(out, 0.25);
     this.post.outputNode = out;
     this.post.needsUpdate = true;
+  }
+
+  /**
+   * Every draw goes through this, the scene's and the shadow maps' (three's shadow pass installs its own render-object
+   * function, which still ends in renderer.renderObject): a ShaderMaterial (GLSL, which this renderer cannot build)
+   * or a material holding a texture marked for upload with no image (it throws inside the binding update and the
+   * frame is lost; the WebGL renderer only warns) is skipped and named in `hidden`.
+   */
+  private installFilter() {
+    const r = this.renderer as unknown as { renderObject: (...a: any[]) => void };
+    const draw = r.renderObject.bind(r);
+    const SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap', 'lightMap', 'clearcoatNormalMap', 'displacementMap', 'specularMap'];
+    const glsl = new WeakSet<THREE.Material>();
+    const seen = new WeakSet<THREE.Material>();
+    r.renderObject = (object: unknown, scene: unknown, camera: unknown, geometry: unknown, material: THREE.Material, ...rest: unknown[]) => {
+      if (glsl.has(material)) return;
+      if ((material as THREE.ShaderMaterial).isShaderMaterial && !(material as unknown as { isNodeMaterial?: boolean }).isNodeMaterial) {
+        glsl.add(material);
+        this.hidden.add(`ShaderMaterial ${material.name || (object as THREE.Object3D).name || '(unnamed)'}`);
+        return;
+      }
+      if (!seen.has(material)) {
+        seen.add(material);
+        const port = ports.get(material);
+        if (port) {
+          try {
+            portMaterial(material, port, this.live);
+          } catch (e) {
+            console.warn('[renderer] port failed', port.kind, e);
+          }
+        }
+      }
+      const m = material as unknown as Record<string, THREE.Texture | null | undefined>;
+      for (let i = 0; i < SLOTS.length; i++) {
+        const t = m[SLOTS[i]];
+        if (t && t.version > 0 && t.image == null && !(t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) {
+          this.hidden.add(`no image yet: ${material.name || (object as THREE.Object3D).name || material.type}.${SLOTS[i]}`);
+          return;
+        }
+      }
+      draw(object, scene, camera, geometry, material, ...rest);
+    };
   }
 
   setToneCurve(t: ToneCurve, gain?: number) {
@@ -281,9 +396,37 @@ export class WebGPUPipeline {
   render(_time: number) {
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this.uBloomThreshold.value = this.bloomClip / Math.max(0.05, this.renderer.toneMappingExposure);
-    // newly added ShaderMaterial meshes are hidden every second (this path cannot draw them yet)
-    if (this.frames++ % 60 === 0) hideIncompatible(this.scene, this.hidden);
+    this.frames++;
+    for (const l of this.live) if (l.node.value !== l.u.value && l.u.value) l.node.value = l.u.value;
     this.post.render();
+    if (!this.meterBusy && this.frames % this.meterPass.every === 0) this.meter();
+  }
+
+  private meter() {
+    const r = this.renderer;
+    const prev = r.getRenderTarget();
+    r.setRenderTarget(this.meterRT);
+    this.meterQuad.render(r);
+    r.setRenderTarget(prev);
+    this.meterBusy = true;
+    (r.readRenderTargetPixelsAsync(this.meterRT, 0, 0, 64, 36) as Promise<ArrayLike<number>>)
+      .then((buf) => {
+        let sum = 0, ws = 0;
+        for (let y = 0; y < 36; y++)
+          for (let x = 0; x < 64; x++) {
+            const dx = (x + 0.5) / 64 - 0.5, dy = (y + 0.5) / 36 - 0.5;
+            const w = 1 - 1.3 * (dx * dx + dy * dy);
+            sum += w * buf[(y * 64 + x) * 4];
+            ws += w;
+          }
+        this.meterPass.lum = Math.pow(2, (sum / ws / 255) * 20 - 14);
+      })
+      .catch(() => {
+        this.meterPass.every = 1e9;
+      })
+      .finally(() => {
+        this.meterBusy = false;
+      });
   }
 
   /** Day sky: the same HDRI and the same processing as the WebGL path, the visible dome as a TSL node material. */
@@ -341,9 +484,8 @@ export class WebGPUPipeline {
   }
 
   dispose() {
+    this.meterRT.dispose();
     this.post.dispose();
   }
 }
 
-// keep min referenced for tree-shaking lint
-void min;
