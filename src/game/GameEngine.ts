@@ -10,13 +10,15 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { PhotoMode } from './photoMode';
 import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
-import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
+import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
+import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
 import { setHallShaftsDay } from './hallShafts';
 import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
+import { ccSpillLights } from './chinatownComplex';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -119,18 +121,24 @@ const SHAKE_MS = 1800;
 const SHAKE_RANGE = 2.2;
 
 
-// Tropical midday: strong, slightly warm sun; IBL from the sky carries most of the fill. With the sun
-// high and pale walls and paving all around, shade in Singapore is bright: shaded whites sit at roughly
-// 60-65% of sunlit ones on screen (Street View), hence the strong warm-neutral fill.
-const DAY_SUN = 4.0;
-const DAY_SUN_COLOR = '#fff2df';
+// Tropical midday under a clear sky with fair-weather cumulus: the sun carries the scene and the sky is
+// a blue fill a fifth as strong on open ground (levels and their source: renderPipeline.ts DAY_EXPOSURE,
+// SKY_LIGHT). Shade is therefore deep and cool, and gets its warmth from light bounced off sunlit
+// paving and painted walls (the GI volumes; the estimate in worldAO.ts elsewhere).
+const DAY_SUN = 3.6;
+const DAY_SUN_COLOR = '#fffaf2';
 const DAY_ENV = 1.0;
-const DAY_HEMI = 0.3;
-const DAY_HEMI_SKY = '#e6e9ea';
+const DAY_HEMI = 0.1;
+const DAY_HEMI_SKY = '#dfe6f0';
 const DAY_HEMI_GROUND = '#b49a7a';
+/** The sun just after it has set (8 Dec, 19:12 SGT, 3 deg below the horizon): where the dusk sky glows. */
+const _dusk = sunPosition(sgtDate(2026, 12, 8, 19, 12)).direction;
+const DUSK_SUN_DIR = new THREE.Vector3(_dusk.x, _dusk.y, _dusk.z).normalize();
 
 export type CameraMode = 'third-person' | 'gta-top';
 export type TimeOfDay = 'day' | 'night';
+/** The lighting state: dusk is the blue hour, with every night light already on (timeOfDay reads 'night'). */
+export type LightState = 'day' | 'dusk' | 'night';
 
 export interface MovementLocks {
   canWalk: boolean;
@@ -663,6 +671,7 @@ export class GameEngine {
     this.smallCastersTier = t.smallCastersOff;
     const shop = this.scene.getObjectByName('shophouses');
     if (shop) shop.userData.lodScale = t.detailScale;
+    this.applyPropShadows();
     this.renderer.shadowMap.needsUpdate = true;
     if (this.tiles) {
       this.tiles.errorTarget = t.tilesErrorTarget;
@@ -1373,6 +1382,8 @@ export class GameEngine {
     const tz = cz + _lightX.z * da + _lightY.z * db;
     this.sunTarget.position.set(tx, ty, tz);
     this.sunLight.position.set(tx + SUN_OFFSET.x, ty + SUN_OFFSET.y, tz + SUN_OFFSET.z);
+    // past the box the height field carries the building shadows (worldAO.ts FAR_SUN), once it is baked
+    sunBox.set(tx, ty, tz, waoParams.x > 0 ? half : 0);
   }
 
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
@@ -2138,6 +2149,18 @@ export class GameEngine {
    * page's copies as each block is uploaded (far blocks upload when first in range). Hooked as the
    * warm-up starts and again with the later sweeps, for blocks added since.
    */
+  /**
+   * Street furniture (tables, stools, crates, bicycles) throws real shadows above the low tier: in sun, a
+   * stool with no shadow floats. Its chunks are only drawn within 110 m. Called when the tier changes and
+   * once the street is built.
+   */
+  private applyPropShadows() {
+    const shop = this.scene?.getObjectByName('shophouses');
+    if (!shop || !this.quality) return;
+    const on = !TIER_SETTINGS[this.quality.tier].smallCastersOff;
+    for (const c of shop.children) if (c.name === 'props') c.castShadow = on;
+  }
+
   private releaseShophouseArrays() {
     const gl = this.renderer.getContext();
     if (!(gl instanceof WebGL2RenderingContext)) return;
@@ -2167,12 +2190,15 @@ export class GameEngine {
         exclude: (o) => this.waoExclude(o),
       });
       waoParams.x = (window as any).__waoAmt ?? 1;
+      waoParams.w = 0.55;
       const warm = new THREE.Color('#ffd3a4'), led = new THREE.Color('#fff0dc');
       const nms = bakeNightLights(
         this.renderer,
         [
           ...lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 0.8 : 0.95 })),
           ...ffwLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: led, power: l.power * 1.45, low: true })),
+          // light thrown out of Chinatown Complex's open market floors onto its forecourt and front
+          ...ccSpillLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: new THREE.Color(0.95, 0.97, 1.0), power: l.power })),
           // overhead LED curtains, garlands and shop lanterns: a faint warm-white cast with coloured specks
           ...decorLights.map((l) => ({ x: l.x, z: l.z, h: Math.min(l.h, 3), color: l.color, power: l.power })),
         ],
@@ -2246,6 +2272,7 @@ export class GameEngine {
   private async warmUpGpu() {
     try {
       this.halveStaticTexturesForLowTier();
+      this.applyPropShadows();
       this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
       const world = await this.warmPass();
       this.drawOnce = true;
@@ -4024,25 +4051,81 @@ export class GameEngine {
     } else this.scene.fog = new THREE.FogExp2(new THREE.Color(color), density);
   }
 
-  public toggleTimeOfDay() {
-    this.timeOfDay = this.timeOfDay === 'day' ? 'night' : 'day';
-    const isNight = this.timeOfDay === 'night';
-
-    if (isNight) {
-      this.skyDome.mesh.visible = true;
+  /** Sky, ambient light, fog and exposure of the night, or of dusk (the blue hour) when `this.dusk` is set. */
+  private applyNightAmbient() {
+    const d = this.dusk;
+    const u = this.skyDome.uniforms;
+    this.skyDome.mesh.visible = true;
+    if (d) {
+      // Blue hour, a quarter of an hour after sunset: the sky is still the main light, a deep saturated blue
+      // overhead paling to peach where the sun went down; lamps, signs and rooms are on and already
+      // outshine it on the ground beneath them.
+      u.uTopColor.value.set('#2a4f96');
+      u.uHorizonColor.value.set('#8496bd');
+      u.uHorizonSun.value.set('#ffab6e');
+      u.uSunDir.value.copy(DUSK_SUN_DIR);
+      u.uSunColor.value.set('#ff9c52');
+      u.uNightFactor.value = 0.0;
+      u.uDusk.value = 1.0;
+      this.scene.background = new THREE.Color('#5a6f9c');
+      this.scene.environmentIntensity = 0.9;
+      this.setFog('#6c7ea6', 0.0013);
+      this.hemiLight.color.set('#8fa6d8');
+      this.hemiLight.groundColor.set('#5b5048');
+      this.hemiLight.intensity = 0.35;
+      this.sunLight.intensity = 0;
+      this.tileLum.value.setRGB(0.42, 0.47, 0.6);
+    } else {
       // City night: a deep blue-grey zenith over a warm, light-polluted horizon (never saturated navy).
       // (night photos over Chinatown: the zenith never goes black through the haze and light pollution)
-      this.skyDome.uniforms.uTopColor.value.set('#1b212e');
-      this.skyDome.uniforms.uHorizonColor.value.set('#3b3a40');
-      this.skyDome.uniforms.uNightFactor.value = 1.0;
+      u.uTopColor.value.set('#1b212e');
+      u.uHorizonColor.value.set('#3b3a40');
+      u.uNightFactor.value = 1.0;
+      u.uDusk.value = 0.0;
       this.scene.background = new THREE.Color('#121826');
       this.scene.environmentIntensity = 0.2;
-      this.pipeline.setNight(true);
       this.setFog('#26272d', 0.0018);
       this.hemiLight.color.set('#6f80a0');
+      this.hemiLight.groundColor.set(DAY_HEMI_GROUND);
       this.hemiLight.intensity = 0.5;
       this.sunLight.color.set('#a9bcd8');
       this.sunLight.intensity = 0.45;
+      // the scanned towers keep their sunlit daytime photo: at night they stood out like floodlit
+      // white walls over the dark streets
+      this.tileLum.value.setRGB(0.2, 0.21, 0.26);
+    }
+    this.pipeline.setNight(true, d);
+  }
+
+  private dusk = false;
+  /** 'day', 'dusk' (blue hour: night lights on under a still-bright sky) or 'night'. */
+  get lightState(): LightState {
+    return this.timeOfDay === 'day' ? 'day' : this.dusk ? 'dusk' : 'night';
+  }
+  public setTimeOfDay(to: LightState) {
+    if (to === this.lightState) return;
+    const wasNight = this.timeOfDay === 'night';
+    this.dusk = to === 'dusk';
+    if ((to !== 'day') !== wasNight) {
+      const d = this.dusk;
+      this.toggleTimeOfDay();
+      this.dusk = d;
+      if (d) this.applyNightAmbient();
+    } else if (wasNight) this.applyNightAmbient();
+  }
+  /** N: day -> dusk -> night -> day. */
+  public cycleTimeOfDay() {
+    this.setTimeOfDay(this.lightState === 'day' ? 'dusk' : this.lightState === 'dusk' ? 'night' : 'day');
+  }
+
+  /** Day <-> night (scripts and the phone's switch); dusk is reached through setTimeOfDay or the N key. */
+  public toggleTimeOfDay() {
+    this.timeOfDay = this.timeOfDay === 'day' ? 'night' : 'day';
+    this.dusk = false;
+    const isNight = this.timeOfDay === 'night';
+
+    if (isNight) {
+      this.applyNightAmbient();
       this.city.lanternMaterial.emissiveIntensity = 2.4;
       nightParams.x = 1;
       setGiDay(false);
@@ -4055,7 +4138,6 @@ export class GameEngine {
       for (const m of this.city.skyscraperMaterials) m.emissiveIntensity = 0.65;
       // the scanned towers keep their sunlit daytime photo: at night they stood out like floodlit
       // white walls over the dark streets
-      this.tileLum.value.setRGB(0.2, 0.21, 0.26);
     } else {
       this.skyDome.mesh.visible = !this.dayHdrTexture;
       this.scene.background = DAY_HAZE.clone();
@@ -4833,7 +4915,7 @@ export class GameEngine {
       return;
     }
     if (code === 'KeyN') {
-      this.toggleTimeOfDay();
+      this.cycleTimeOfDay();
       return;
     }
     if (code === 'F8') {

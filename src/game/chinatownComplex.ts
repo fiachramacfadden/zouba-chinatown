@@ -612,6 +612,13 @@ function pbrTex(file: string, srgb: boolean, rep = 1) {
  * Builds the front onto the Chinatown Complex footprint `ring` (podium roof at `top`).
  * `collide` receives the steps' outline. Returns the group, or null if no front edge was found.
  */
+/**
+ * Light spilling out of the open, tube-lit market floors onto the forecourt and up the front at night (the
+ * night light field bakes these as pools; GameEngine.bakeWorldAO). No floodlights are assumed: only what the
+ * lit floors themselves throw out.
+ */
+export const ccSpillLights: { x: number; z: number; h: number; power: number }[] = [];
+
 export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top: number, collide: (r: Ring) => void): THREE.Group | null {
   const ring = ringIn.slice();
   // the long edge nearest Kreta Ayer Square, facing it
@@ -637,6 +644,11 @@ export function buildChinatownComplexFront(scene: THREE.Scene, ringIn: Ring, top
   const right = new THREE.Vector3(F.tRight ? F.dx : -F.dx, 0, F.tRight ? F.dz : -F.dz);
   const outV = new THREE.Vector3(nx, 0, nz);
 
+  ccSpillLights.length = 0;
+  for (let t = 3; t < L - 2; t += 6) {
+    const q = F.P(t, 0, 3.2) as [number, number, number];
+    ccSpillLights.push({ x: q[0], z: q[2], h: 8, power: 0.62 });
+  }
   const g = new THREE.Group();
   g.name = 'chinatown-complex-front';
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, ...o });
