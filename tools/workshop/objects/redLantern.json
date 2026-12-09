@@ -62,13 +62,13 @@
     },
     "collar": {
       "pos": [
-        0.3,
-        1.94,
-        0.34
+        0.42,
+        1.8,
+        0.5
       ],
       "target": [
         0,
-        1.93,
+        1.96,
         0
       ],
       "fov": 40
@@ -76,12 +76,12 @@
     "tassel": {
       "pos": [
         0.22,
-        3.0,
+        2.93,
         0.4
       ],
       "target": [
         0,
-        2.93,
+        2.88,
         0
       ],
       "fov": 36
@@ -111,6 +111,53 @@
         0
       ],
       "fov": 24
+    },
+    "backlit": {
+      "pos": [
+        1.25,
+        1.75,
+        1.45
+      ],
+      "target": [
+        0,
+        1.75,
+        0
+      ],
+      "fov": 44,
+      "sun": {
+        "az": 3.85,
+        "el": 0.5
+      }
+    },
+    "frontlit": {
+      "pos": [
+        1.25,
+        1.75,
+        1.45
+      ],
+      "target": [
+        0,
+        1.75,
+        0
+      ],
+      "fov": 44,
+      "sun": {
+        "az": 0.9,
+        "el": 0.5
+      }
+    },
+    "nightClose": {
+      "pos": [
+        0.95,
+        1.7,
+        1.1
+      ],
+      "target": [
+        0,
+        1.75,
+        0
+      ],
+      "fov": 44
     }
   },
   "refs": [
@@ -125,6 +172,18 @@
       "date": "2025-02-24",
       "licence": "CC BY-SA 4.0 (Bahnfrend)",
       "note": "the same string a little nearer, and a second string further left"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Lanterns_near_the_Chinatown_Visitor_Centre,_Singapore_-_20120926.jpg",
+      "date": "2012-09-26",
+      "licence": "CC BY-SA 2.0 (Nicolas Lannuzel)",
+      "note": "lit barrel lanterns at night: hot streak, fall-off to the ends (set2/lantern_signs/lantern_signs_06.jpg)"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:2016_Singapur,_Chinatown,_Chinatown_Food_Street,_Dekoracje_z_okazji_Chi%C5%84skiego_Nowego_Roku_(01).jpg",
+      "date": "2016-02-08",
+      "licence": "CC BY-SA 4.0 (Marcin Konsek)",
+      "note": "lit red lanterns: colour of the lit skin and of the hot spot (set2/lantern_signs/lantern_signs_01.jpg)"
     }
   ],
   "sheetExtra": [
@@ -134,19 +193,26 @@
     "asPhoto"
   ],
   "numbers": [
-    "counts are for the string shown: five lanterns and one tassel. One lantern (measured from the geometry): LOD 0 6,300 / LOD 1 720 / LOD 2 128 triangles; tassel 1,158 / 144 / not drawn",
-    "textures: one 1024 set rlantern (albedo, normal, ORM), detail_plastic 256 shared; 4 samplers at close-up, 3 mid, 1 far; lodDistances 10 m and 34 m"
+    "counts above are for the string shown: five lanterns and one tassel. One lantern (measured): LOD 0 6,612 triangles (skin 3,072, trim 3,540; was 6,300) / LOD 1 496 (256 + 240; was 720) / LOD 2 144 (64 + 80; was 128); tassel 1,158 / 144 / not drawn",
+    "textures: one 1024 set rlantern (albedo, normal, ORM), detail_plastic 256 shared; samplers per material 4 close-up, 3 mid, 1 far (the light-through and night terms use no texture); lodDistances 10 m and 34 m; 2 draw calls per level when instanced",
+    "CHECKED against lamp_post/lamp_post_4.jpg (Pagoda Street entrance 2025 (01)), second lantern from the top, original pixels: skin rows y 493-564 (71 px), widest x 179-222 (43 px): height / width 1.65; model 0.74 / 0.444 = 1.67.",
+    "CHECKED same photo, foot of that lantern (x 182-224, y 565-582): the collar is a stepped stack tapering downwards, three steps on its left edge; top step 30 px wide = 0.71 of the body, lowest 17 px = 0.40, height 11-13 px = 0.15-0.18 of the body. Model: tiers 0.312 / 0.244 / 0.178 m across (0.70 / 0.55 / 0.40 of 0.444), 0.100 m tall (0.135). Before: one ring 0.50 of the body with a second, equal ring on top.",
+    "CHECKED collar colour, same pixels: #4a2f24, #503a2c, #5c4638, #3d2d1d in the lantern's shade, lightest #746457: dull brown-bronze, no bright highlight. Model albedo #7a6040 to #54402a with #3f2e1c tarnish, roughness about 0.6-0.9, metalness at most 0.55 (was gold foil, metalness 0.92, roughness 0.34).",
+    "CHECKED top of each lantern, same photo (e.g. x 170-235, y 480-510): no collar shows, only a pale rim and a thin wire up to the collar above: the top ring now carries a low cap 16 mm high instead of a 50 mm collar.",
+    "CHECKED skin colour, same photo rows 556-563: #7b0619 to #910e1e with a soft upright sheen #b04a57 (overcast light): crimson satin rather than orange-red film; albedo moved to #b00d1c / #7a0714, roughness 0.4-0.5.",
+    "CHECKED dark mark on the right side of lanterns 2, 3 and 4 (lamp_post_4.jpg about x 219-224, y 520-560; also lamp_post_5.jpg): a character about 0.1-0.15 m tall, not readable: the model carries one black brush character, about 0.14 m, as a stand-in.",
+    "CHECKED knot and tassel in the longer gap (lamp_post_4.jpg x 190-215, y 640-720): red, about 22 px = 0.2 m with its cord; model 0.17 m, red; kept.",
+    "CHECKED the lit look against set2/lantern_signs/lantern_signs_06.jpg (barrel paper lanterns at night) and lantern_signs_01.jpg (lit red and yellow lanterns): a near-white-yellow upright streak where the lamp is seen through the skin, orange-red body, darker towards both ends, the frame as dark lines. Those lanterns are a different make (paper on a spiral), so only the light distribution is taken from them."
   ],
   "fallsShort": [
-    "Two photographs show the string, both from about 25 m: each lantern is about 47 x 82 px. Size (0.44 m across, 0.74 m tall) is scaled from the first-storey shutters beside it, taken as 1.9 m tall; it could be 20% out.",
-    "Side by side at the photo's distance: proportions, pitch and the tassel gap match; the render's collars are a little larger and brighter than the small dull gold collars in the photo, the sides bulge slightly more, and the skin is a shade darker than the sunlit red in the photo.",
-    "At that size the photos show the barrel shape, upright ribs (the count of 16 is a guess from the facets seen), a gold collar at the foot of each lantern, the pitch, and one knot and tassel in a longer gap. They do not show the collar's mouldings, the wire bar, hook and eye, or how the string is fixed under the eave: those are generic and the top hook hangs from nothing in the workshop.",
-    "Skin material is taken as glossy red film (the photo shows upright highlights); it could be flocked or satin cloth. The dark characters visible on one lantern cannot be read, so the skins carry no lettering.",
-    "The lower end of the real string is hidden behind a signboard, so whether it ends in a tassel is unknown; none is put there.",
-    "Knot is a plain woven square with ears, not a true pan chang knot; the tassel in the photo is only a few pixels.",
-    "By day the skin is opaque: no light through the film, no shadow of the ribs or lamp inside. At night it glows evenly (one emissive value), with no hot spot at the lamp.",
-    "The entry shows one string as five instances of the one lantern; they are identical except for their turn about the axis.",
-    "Not wired into the game: streetLanterns.ts keeps its own round silk lantern (a different lantern type, shared material with night glow); this barrel lantern is a new type for shophouse fronts. Not yet seen on a GPU."
+    "Still only two photographs of this lantern, both from about 25 m (a lantern is about 43 x 71 px). Size (0.44 m across, 0.74 m tall) is scaled from the first-storey shutters beside it, taken as 1.9 m: it could be 20% out. The count of 16 ribs is read from the facets and is not certain.",
+    "The collar's three steps, widths, height and colour are measured; its fluting, the closed underside, the low top cap, the hook and eye are not visible at that size and are generic. How the string is fixed under the eave is not visible: the top hook hangs from nothing.",
+    "No photograph shows this barrel lantern lit, or back-lit by the sun: the light through the skin and the night glow follow the two lit-lantern photographs of other makes and the physics of a lamp in a cloth cylinder, not a measurement of this lantern.",
+    "The light that passes through by day ignores other objects' shadows: a lantern hanging in the shade of an eave still shows the sun through its far side. The far wall's ribs and the lamp holder show only as faint soft bands.",
+    "At night the collars and the top cap stay unlit silhouettes, and nothing of the lamp is seen through the top. The light a lantern throws on the wall and the ground is not part of the object (the workshop adds one point light per lantern; the game needs its own hook, see the note).",
+    "The character is a stand-in in a plain typeface, the same on every lantern; the five lanterns of a string differ only in their turn about the axis.",
+    "The knot is a plain woven square with ears, not a true pan chang knot. Whether the string ends in a tassel is hidden behind a signboard in both photographs.",
+    "Not wired into the game and not yet seen on a GPU (SwiftShader only)."
   ],
   "refCrops": [
     {
@@ -173,5 +239,47 @@
   "refBeside": [
     "asPhoto",
     "threeq"
+  ],
+  "sheetTop": [
+    {
+      "label": "DAY, light through the skin: looking toward the sun (back-lit, left) and with the sun behind the camera (front-lit, right); same camera, same exposure",
+      "items": [
+        {
+          "img": "after-lod0-backlit",
+          "cap": "back-lit: sun behind the lantern",
+          "w": "big"
+        },
+        {
+          "img": "after-lod0-frontlit",
+          "cap": "front-lit",
+          "w": "big"
+        }
+      ]
+    },
+    {
+      "label": "NIGHT (the game's night; setNight(true)): string, close with the hot spot, LOD 1 and LOD 2",
+      "items": [
+        {
+          "img": "after-lod0-context-night",
+          "cap": "night, LOD 0",
+          "w": "small"
+        },
+        {
+          "img": "after-lod0-nightClose-night",
+          "cap": "night close: hot spot at the lamp",
+          "w": "small"
+        },
+        {
+          "img": "after-lod1-nightClose-night",
+          "cap": "night LOD 1",
+          "w": "small"
+        },
+        {
+          "img": "after-lod2-nightClose-night",
+          "cap": "night LOD 2",
+          "w": "small"
+        }
+      ]
+    }
   ]
 }

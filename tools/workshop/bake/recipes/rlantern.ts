@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp01, fbm3, lin, mix3, scatter, sstep, surfaceData, vnoise3, type BakedImage } from '../core';
-import { compose, inRect, newLayers } from '../finishes';
+import { compose, inRect, newLayers, stamp } from '../finishes';
 import { paintCell, type Px, type RGB } from '../cells';
 import { RLANTERN as K, RLANTERN_RECTS as R, redLanternGeometry } from '../../../../src/game/objects/redLantern';
 
@@ -17,7 +17,8 @@ export function bake(): BakedImage[] {
   const S = gb.S;
   const isSkin = inRect(gb, R.skin), isCap = inRect(gb, R.cap);
   const N = K.ribs, seg = (Math.PI * 2) / N;
-  const red = lin('#b3120f'), deep = lin('#7c0a0b'), chalk = lin('#cf6a62');
+  // photo (lamp_post_4.jpg, overcast): skin #7b0619 to #910e1e, sheen #b04a57: a crimson satin
+  const red = lin('#b00d1c'), deep = lin('#7a0714'), chalk = lin('#c4525a');
   const specks = scatter(gb, 60, 211, (k) => (isSkin(k) ? 1 : 0), (i) => 0.0015 + 0.004 * Math.pow((i * 0.754) % 1, 3), 0.7);
   for (let k = 0; k < S * S; k++) {
     if (!gb.mask[k]) continue;
@@ -31,10 +32,10 @@ export function bake(): BakedImage[] {
       const end = Math.max(sstep(0.16, 0.0, t), sstep(0.84, 1.0, t));
       const n = fbm3(x * 9, y * 9, z * 9, 4, 213);
       let c: RGB = mix3(red, deep, 0.25 + 0.5 * n);
-      let rough = 0.3 + 0.12 * fbm3(x * 40, y * 40, z * 40, 2, 215), h = 0;
+      let rough = 0.4 + 0.12 * fbm3(x * 40, y * 40, z * 40, 2, 215), h = 0;
       // wires under the film; the film dips a hair between them and is paler where it is stretched over one
       h += 0.0011 * wire;
-      c = mix3(c, lin('#d23a30'), wire * 0.35);
+      c = mix3(c, lin('#c8283a'), wire * 0.3);
       // gathers: fine pleats running into each ring, a few soft creases across the panels
       const pleat = Math.sin(a * 150 + 3 * fbm3(a * 9, y * 6, 1, 2, 217));
       h += 0.0007 * pleat * end * end;
@@ -48,7 +49,7 @@ export function bake(): BakedImage[] {
       c = mix3(c, deep, lap * 0.4);
       // sun: the upper half and one side chalk to pink and lose their gloss
       const sunny = clamp01(sstep(0.35, 0.95, t) * 0.7 + 0.45 * sstep(-0.2, 0.9, Math.cos(a - 0.9))) * (0.45 + 0.9 * fbm3(a * 2.2, y * 3, 5, 4, 221));
-      c = mix3(c, chalk, clamp01(sunny) * 0.42);
+      c = mix3(c, chalk, clamp01(sunny) * 0.26);
       rough += clamp01(sunny) * 0.3;
       // dust on the shoulder; dark runs from it down the panels; a dirty hem at the bottom gathers
       const shoulder = sstep(0.15, 0.75, up) * (0.5 + 0.5 * fbm3(x * 30, y * 30, z * 30, 3, 223));
@@ -64,26 +65,48 @@ export function bake(): BakedImage[] {
       L.col[k * 3] = c[0]; L.col[k * 3 + 1] = c[1]; L.col[k * 3 + 2] = c[2];
       L.rough[k] = clamp01(rough); L.metal[k] = 0; L.height[k] = h;
     } else if (isCap(k)) {
-      // gold foil on moulded plastic: bright on the band, worn through on the beads, dull with dust above
+      // pressed tin washed with gold lacquer, gone dull bronze outdoors (photo: #4a3527 in the
+      // lantern's shade, #746457 where the sky reaches it); brighter only on the rubbed step edges
       const n = fbm3(x * 60, y * 60, z * 60, 3, 231);
-      const worn = (gb.edge[k] < 0.003 ? 1 - gb.edge[k] / 0.003 : 0) * sstep(0.35, 0.6, fbm3(x * 45, y * 45, z * 45, 3, 233));
-      const dusty = clamp01(sstep(0.2, 0.8, up) * 0.8 + (1 - gb.ao[k]) * 0.6) * (0.5 + 0.5 * n);
-      let c: RGB = mix3([0.78, 0.56, 0.2], [0.6, 0.4, 0.13], n);
-      // fine reeding pressed into the band
-      const reed = Math.sin(a * 96);
-      const onBand = Math.abs(up) < 0.3 ? 1 : 0;
-      c = mix3(c, [0.4, 0.26, 0.08], clamp01(-reed) * 0.25 * onBand);
-      let metal = 0.92, rough = 0.34 + 0.15 * n;
-      c = mix3(c, lin('#d9cfae'), worn * 0.85);
-      metal *= 1 - worn * 0.9;
-      rough += worn * 0.3;
-      c = mix3(c, lin('#7d766a'), dusty * 0.6);
-      metal *= 1 - dusty * 0.7;
-      rough += dusty * 0.4;
+      const worn = (gb.edge[k] < 0.0025 ? 1 - gb.edge[k] / 0.0025 : 0) * sstep(0.3, 0.6, fbm3(x * 45, y * 45, z * 45, 3, 233));
+      const dusty = clamp01(sstep(0.2, 0.8, up) * 0.9 + (1 - gb.ao[k]) * 0.7) * (0.5 + 0.5 * n);
+      let c: RGB = mix3(lin('#7a6040'), lin('#54402a'), n);
+      // tarnish in blotches, darker runs down each tier
+      const tarnish = sstep(0.4, 0.7, fbm3(x * 22, y * 22, z * 22, 4, 251));
+      c = mix3(c, lin('#3f2e1c'), tarnish * 0.6);
+      const runs = sstep(0.55, 0.8, fbm3(a * 40, y * 4, 3, 3, 253)) * (Math.abs(up) < 0.4 ? 1 : 0);
+      c = mix3(c, lin('#2c2118'), runs * 0.45);
+      // pressed flutes round each tier
+      const reed = Math.sin(a * 72);
+      const onBand = Math.abs(up) < 0.4 ? 1 : 0;
+      c = mix3(c, lin('#3a2a18'), clamp01(-reed) * 0.3 * onBand);
+      let metal = 0.55 * (1 - tarnish * 0.6), rough = 0.58 + 0.2 * n + 0.15 * tarnish;
+      c = mix3(c, lin('#a08a5c'), worn * 0.6);
+      metal = metal * (1 - worn) + 0.85 * worn;
+      rough -= worn * 0.2;
+      c = mix3(c, lin('#6f695e'), dusty * 0.65);
+      metal *= 1 - dusty * 0.8;
+      rough += dusty * 0.3;
       L.col[k * 3] = c[0]; L.col[k * 3 + 1] = c[1]; L.col[k * 3 + 2] = c[2];
-      L.rough[k] = clamp01(rough); L.metal[k] = metal; L.height[k] = 0.00012 * reed * onBand;
+      L.rough[k] = clamp01(rough); L.metal[k] = metal; L.height[k] = 0.0003 * reed * onBand;
     }
   }
+  // one black brush-written character on the front (the photographs show a dark character on the
+  // side of three of the five lanterns, too small to read: this one is a stand-in), rubbed thin
+  stamp(gb, L, [R.skin[0] + R.skin[2] * 0.5 - 52, R.skin[1] + R.skin[3] * 0.5 - 26, 104, 52], (g, W, H) => {
+    g.fillStyle = 'rgba(14,10,10,0.9)';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.translate(W / 2, H / 2); g.scale(1.9, 1);
+    g.font = '700 46px "AR PL UKai CN", "KaiTi", "Noto Serif CJK SC", "WenQuanYi Zen Hei", serif';
+    g.fillText('\u798f', 0, 3);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 260; i++) {
+      const px = ((i * 97) % 104), py = ((i * 61) % 52);
+      g.fillStyle = `rgba(0,0,0,${0.15 + ((i * 13) % 10) / 22})`;
+      g.fillRect(px, py, 1 + (i % 3), 1 + ((i * 7) % 4));
+    }
+  }, { rough: 0.6 });
   // inside seen through the mouths: unlit red film, nearly black
   paintCell(gb, L, R.inside, 0.001, 0.001, (u, v) => ({ c: mix3([0.03, 0.004, 0.004], [0.06, 0.008, 0.007], fbm3(u * 9, v * 9, 1, 3, 235)), rough: 0.7, ao: 0.4 }));
   // galvanised wire, dulled, rusting where the zinc has gone
