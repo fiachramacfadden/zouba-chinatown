@@ -107,7 +107,9 @@ export const PHOTO_CAMERA_DEFAULTS: PhotoCameraSettings = {
   wb: { day: [0.99, 1.0, 0.97], dusk: [0.97, 1.0, 1.06], night: [0.98, 1.0, 1.02] },
   knee: 0.75, // calibrated: highlight shoulder (clipped share and highlight saturation)
   contrast: 0.42,
-  saturation: 1.4,
+  // measured: HSV saturation at v04 (Pagoda St 2026-01-10) photo 0.283 whole frame, 0.299 in the middle band;
+  // 1.4 gave 0.306 / 0.370 (and 25-55% over the 2025 Pagoda photos), 1.15 0.270 / 0.324, 1.0 0.240 / 0.292
+  saturation: 1.1,
   sharpen: 0.55,
   sharpenRadius: 1.25,
   haloLimit: 0.09,
