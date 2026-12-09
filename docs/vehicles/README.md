@@ -182,6 +182,104 @@ Still short on the taxi:
 - Not run in the full game or at night in this pass: type check, the two scripts, the build and viewer stills.
 - Near level 75.7k against the 50-70k asked.
 
+### Police car (Toyota Corolla Altis E210)
+
+Sheet: `shots/police-car_pass2.jpg` (before / after / photograph: front and rear three-quarter, side, headlamp
+and grille, light bar, tail, wheel, markings from above, two interior views). The markings, plate, badge and
+the light bar's layout, colours and flashing are the game's, unchanged (compare the side and from-above rows);
+where the photographs differ they are listed in `REFS.md`.
+
+The game's police car was the plain `sedan` body. Of the photographed cars that body is closest to the 2019-on
+Corolla Altis (E210): a low nose with slim lamps joined across by a thin bar with the badge on it, a large
+lower grille carrying the plate, pods at the bumper corners, a fast rear screen onto a short boot, and slim
+tail lamps that reach into the boot lid. It is now that car, as its own body style `altis` (used only by the
+police car, so the private saloons are untouched).
+
+What was built:
+
+- `vehicles/altisBody.ts`: the car's surfacing (bonnet crown between two creases, shoulder crease from the
+  headlamp tip through the handles into the tail lamp, the crease low on the doors, arch flares, the bumper's
+  step) as `BodySpec.relief`, and every outline once, used for the cut, the baked artwork of the lighter
+  levels and to place the parts. Cut into the skin with the taxi's panel cutter (`carPanels.ts`): windscreen,
+  rear screen and three panes a side sunk in rubber with printed borders, pillar appliques and the sail panel;
+  slim headlamps behind clear covers (two projector lenses in bright bezels, a main-beam bowl, light guide
+  along the lower edge, amber strip toward the wing); the gloss bar across the nose with its bright lower
+  strip and the game's plain badge; the lower grille as a real opening with nine slats and the plate on a
+  backing; the corner brackets with a fog lamp (lens in a bright ring) at each foot; tail lamps with two
+  light-guide lines and a clear reversing section; the garnish across the lid with its bright strip; rear
+  reflectors; plate recess; handle scoops with grip bars; door, sill, bonnet, boot lid, bumper and fuel-flap
+  shut lines as real gaps.
+- The body spec (`ALTIS` in `carModels.ts`): blunter nose in plan, the bonnet edge low and nearly level over
+  the lamps, the nose leading at the top of the grille, fast rear screen, short high boot with a lip. Length,
+  width, wheelbase, wheel size and the seat position are the saloon's, unchanged.
+- Wheels: a sixteen-inch alloy with five split spokes on a dished face, open hub with the five nuts round a
+  centre cap, rim lip, disc and caliper behind, a dusty barrel, on the lettered tyre (205/55R16 91V; the
+  right-side wheels get the mirrored copy so it reads).
+- Light bar, same layout and colours as before (blue on the driver's side, white centre, red on the left,
+  smoked cover): now a tray with an aluminium edge and end caps on two rubber-footed brackets strapped to the
+  roof edge, and inside the cover three LED modules to the front and three to the rear on each side plus one
+  at each end, each a bright reflector tray in a frame with a row of optics; two white takedown modules each
+  way in the middle. The optics, their lens strips and the coloured filter over them are the two flashing
+  materials, so the chase code lights them exactly as it did the old blocks. Aerial on a sprung base; the
+  camera dome on a ring.
+- Cabin (through glass with thickness and from inside): lining with open window apertures, the saloon's
+  dashboard, a data terminal on an arm beside the console (map, job list, status bar), the radio's control
+  head with a lit display and a fist microphone on a coiled lead, a lights-and-siren switch box ahead of the
+  selector, a forward camera by the mirror, door cards with armrests, pulls, speaker grilles and pockets on
+  all four doors, front seat belts.
+- Paint: the taxi's dirt layer (film low on the body, spray behind the wheels, speckle, stone chips, rain
+  streaks) under the markings; orange peel in the lacquer as on every car body.
+- Three levels, where there was one: near as above; mid is the coarse body with the baked face and tail,
+  light wheels and the bar as plain blocks; far is a low hull, drum wheels, no plates or cover. The car picks
+  its own level from the camera distance (mid past 45 m, far past 95 m, with a little slack so it does not
+  flicker); `setLod` forces one.
+
+Numbers (one car, no driver): near 80.0k triangles (skin, inlays and painted parts 36k; glass 6.6k; cabin and
+trim 12.9k; four wheels 17.5k; steering wheel 2.4k; light bar and plates 1.7k; the hidden shadow body 2.2k), mid 7.0k,
+far 642. Draw calls near 16, mid 12, far 10 (it was 17 at every distance). Textures 6, 24.1 MB, as before; no
+texture was added and no material has more of its own than it had. The near level is over the 50-70k asked.
+
+Hooks: `buildPoliceCar(plate)` still returns `group`, `wheels`, `red`, `blue`, `barY`, `bar`; the bar group
+is where it was (roof centre at z = -0.35, turned by pi) so the chase code's glow sprites hang as before; the
+two lens materials are still one `MeshBasicMaterial` per colour per car. Wheel nodes, `userData.front`,
+rotation order and positions are unchanged, as are the cockpit nodes and the seat position (the engine's
+`driverSeatOrigin('sedan')` for a stolen police car still lands on the seat). Changed or added:
+
+- `PoliceCarParts.setLod(0 | 1 | 2)`; the car now changes level by itself (it was always drawn in full).
+- Body style `altis` added to `ModelStyle` (`SPECS`, `STYLE_CFG`, glazing); wheel design `'alloy'`.
+- The glass mesh uses `paneMaterial()` with an rgba `color` attribute, as the taxi's does.
+- Right-side wheels use their own geometry object (mirrored lettering).
+- The static bar parts are one mesh on the shared palette material (they were two meshes on two materials of
+  their own); the white centre no longer has its own material.
+- Wheel-arch radius 0.40 -> 0.385 m; plate heights follow the new body (front 0.44 m in the grille, rear
+  0.795 m in the lid).
+- The viewer seats a body in the force's blue for `v=police` (it seated an everyday local). In the game a
+  pursuing car has no one modelled at the wheel; the officer appears when he gets out. That is unchanged.
+
+Still short on the police car:
+
+- It is recognisably the E210 in its lamps, bar, grille, brackets and tail, but the body under them is
+  still the loft: the real nose is sharper and longer with hard creases down the bumper corners, the wings
+  stand prouder over the wheels, the sill has a moulded skirt, and the rear bumper has a deep horizontal step
+  and upright corner creases. The real glasshouse kicks up at the rear door; this one's belt is straight.
+- Tail lamps are flush lenses with two light lines; the real ones are sculpted, with a dark upper lens and a
+  C-shaped guide. Headlamp internals are simplified (two round projectors, where the real lamp has a row of
+  small square ones).
+- Door mirrors are the taxi's pod on a foot; no black base, no fold line. Wipers are flat bars. No door
+  seals beyond the window rubber; shut lines have no rolled edge.
+- The wheel is read from the force's older Altis (a five split-spoke alloy); spoke section and the cap are
+  approximate. Brake dust is a tint in the barrel only. Dirt is the same on both sides.
+- Near level 80k against the 50-70k asked.
+- The bar's modules are a plausible generic LED bar, not a named product; no cable into the roof. The bar
+  does not cast its own shadow on the roof (it did not before).
+- Cabin: seats, console and dashboard are the saloon's soft-edged boxes; the terminal's screen is a few flat
+  colour blocks; no stitching, no cage or rear-seat fit-out. No photograph of a patrol car's cabin was in the
+  set, so the fit-out is from general knowledge, not checked against one.
+- The red slash on the front wing now runs a few centimetres up over the wing's edge (the edge is lower on
+  this body than on the old one), with a ragged top as before.
+- Not run in the full game or at night in this pass: type check, the two scripts, the build and viewer
+  stills only. The level switching by distance was exercised only through `setLod` in the viewer.
+
 ### Driver pose, every vehicle type
 
 Checked in the viewer with the driver the game seats (an everyday local in cars, the uniformed captain in
@@ -203,7 +301,7 @@ software WebGL), then `python3 tools/vehicles/sheet.py`. The viewer is `tools/ve
 | Single-decker | 105k (55k without the cabin) | 23k | 250 | As above, one deck. |
 | Cars, taxi, van | 47-50k | 7-9k | 430 | Near is one or two cars round the player; mid is the coarse body with lighter wheels; far (past 90 m) is a low hull and drum wheels. |
 | Lorry | 66k | 38k | 38k | Not yet given lighter levels (see below). |
-| Police car | 49k | 49k | 49k | Always drawn in full, as before (there is one). |
+| Police car | 80k | 7k | 640 | Rebuilt as a cut body with a fitted cabin and bar (second pass); it now has the same three levels as the taxi, chosen by distance. |
 
 The double-decker near level is above the 60-90k suggested in the brief. The cabin was already 130k before
 this pass; seat shells, poles and seat backs were thinned to make room for the exterior. Getting under 90k
@@ -220,7 +318,7 @@ Near-level triangles before this pass: double-decker 136k, single-decker 75k, ca
 | Taxi | 11 | 12 | 7 | 7 | 24.9 MB | 24.9 MB |
 | Saloon and the other cars | 10 | 11 | 5 | 5 | 9.1 MB | 9.1 MB |
 | Lorry | 12 | 13 | 6 | 6 | 9.1 MB | 9.1 MB |
-| Police car | 16 | 17 | 6 | 6 | 24.1 MB | 24.1 MB |
+| Police car | 16 | 16 (second pass; mid 12, far 10) | 6 | 6 | 24.1 MB | 24.1 MB |
 
 No material gained a texture of its own beyond one: the destination boards are one small texture each on an
 unlit material; everything else added is vertex-coloured geometry on the existing palette material (two

@@ -211,10 +211,62 @@ Photograph against game, left as the game had it (for the owner to decide):
 - The Strides cars in the set run without the wheel covers (bare alloys); the taxi here has the operator's
   silver covers as on SH9179S.
 
+## Police car: Toyota Corolla Altis (E210) shape
+
+Sheet `shots/police-car_pass2.jpg`. The game's police car was the plain saloon body in the force's markings.
+Rendered beside the photographs, its shape (slim lamps joined by a thin bar with a badge, a big lower grille
+with the plate in it, triangular pods at the bumper corners, fast rear screen, slim wrap-round tail lamps)
+is closest to the 2019-on Corolla Altis (E210), so that is the car it was rebuilt as. The force's own Altis
+in the photographs is the older E140 (upright nose, tall lamps, three-bar grille); the Chevrolet Cruze, the
+Mazda 3, the Hyundai Tucson and the old Subaru were looked through and are further from the game's shape.
+
+| Commons title | Date | Licence | Used for |
+| --- | --- | --- | --- |
+| File:2020 Toyota Corolla Altis petrol version front.jpg | 2023-12-28 | CC BY-SA 4.0 | the body: nose, headlamp, bar, lower grille, corner brackets and fog lamps, bonnet, glasshouse, mirror, door lines |
+| File:2020 Toyota Corolla Altis petrol version rear.jpg | 2023-12-28 | CC BY-SA 4.0 | tail lamps, garnish, boot lid and plate recess, bumper, reflectors, rear door and quarter glass, bumper seam |
+| File:(SGP-Singapore) Singapore Police Force Toyota Corolla Altis QX297H 2024-07-25.jpg | 2024-07-25 | CC BY 4.0 | the markings as photographed (bonnet bands, corner slashes), light bar, plate |
+| File:(SGP-Singapore) Singapore Police Force Toyota Corolla Altis QX314S 2024-05-14.jpg | 2024-05-14 | CC BY 4.0 | markings, the alloy wheel |
+| File:SG Police Force Toyota Corolla Altis E140.jpg | 2017-11-26 | CC BY-SA 4.0 | side markings, rear-quarter chevrons, roof dome behind the bar |
+| File:(SGP-Singapore) Singapore Police Force QX1201C 2024-03-19.jpg; File:Chevrolet Cruze NB 1.6 SPF.jpg; File:SPF Fast Response Car QX-1211Z participating NDP.jpg | 2024-03-19; 2020-03-15; 2019-08-10 | CC BY 4.0; CC BY-SA 4.0; CC BY-SA 2.0 | looked at for the markings and the bar on the Cruze; not the body used |
+| File:(SGP-Singapore) Singapore Police Force QX1824E 2024-02-14.jpg | 2024-02-14 | Attribution | Mazda 3 in the current markings; looked at, not the body used |
+| File:(SGP-Singapore) Singapore Police Force Hyundai Tucson QX1842C 2024-09-08.jpg; File:SPF Subaru Fast Response Car.jpg | 2024-09-08; 2013-11-23 | CC BY 4.0; CC BY 2.0 | looked at only (an SUV; an older car in older markings) |
+
+Read off the photographs by eye against the wheelbase and wheel diameter, not surveyed: bonnet edge 0.69 m
+at the nose rising to 0.78 m at the headlamp's tip; headlamp about 9 cm deep at the corner, 3 cm at its
+inner point; lower grille 0.23-0.58 m high, about 0.55 m wide at the top and 1.2 m at the foot; fog lamp
+centre 0.31 m; tail lamp 0.91-1.02 m, its tip about 0.45 m forward of the corner; boot lid lower edge
+0.66 m; rear plate centre 0.80 m; tyre lettering is the published 205/55 R16 91V. Kept from the game rather
+than the published car, so the engine's sizes still hold: length 4.70 m (car 4.63), width 1.81 m (1.78),
+wheelbase 2.80 m (2.70), tyre radius 0.33 m (0.316), roof 1.44 m.
+
+Photograph against game, left as the game had it (for the owner to decide):
+
+- Stripe colour: the photographed cars' slashes and chevrons are a crimson red; the game's are red-orange
+  (`#ee4a2c`). Navy is close. Kept.
+- Rear door: the photographs carry the force's crest; the game has a plain navy shield with a star
+  (deliberately not the crest). Kept.
+- Lettering: the photographed POLICE is a heavy condensed face on the doors and outlined italic letters on
+  the bonnet; the game's is its own bold face in solid navy on both. Kept, with its size and position.
+- Bonnet bands: on the photographed cars the two bands sweep from the nose to the screen pillars much as in
+  the game. Kept as the game draws them.
+- Light bar: the force fits a tall bar with full-height blue, clear and red domes on an aluminium frame.
+  The game has a slim low bar under a smoked cover (blue, white, red in the same order). Kept, and given
+  internals.
+- Plate: the photographed plates carry a small "SINGAPORE POLICE FORCE" line under the number. Not in the
+  game, not added.
+- Badge: the game's nose and boot carry a plain ellipse, not a maker's badge. Kept as drawn; it sits where
+  this body carries its badge (on the bar; on the lid above the garnish).
+- The game's old lower grille had a bright line round it; the E210's has none, and it went with the old
+  grille. Say if it is wanted back.
+- The game's code asks for POLICE across the boot lid, but it never showed on the old body (drawn outside
+  the layer) and is not on the new one either.
+- The photographed E140s have a body-side moulding along the doors and a mesh screen in the rear door
+  glass on the newer cars; neither is on the game's car.
+
 ## Other vehicles
 
-Police car, private cars, van and lorry: not rebuilt against the photographs in this pass; see `README.md`.
-Their folders (`police`, `police_car`, `cars_sg`, `van_lorry_sg`) were not worked through.
+Private cars, van and lorry: not rebuilt against the photographs in this pass; see `README.md`.
+Their folders (`cars_sg`, `van_lorry_sg`) were not worked through, apart from the Altis photographs above.
 
 ## Third-party assets
 

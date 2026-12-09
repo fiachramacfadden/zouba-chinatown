@@ -168,7 +168,7 @@ async function addDriver() {
   else {
     const rb = await loadRocketbox((url: string) => loader.loadAsync(url), { tier: 'low' });
     const v = Number(q.get('dv') ?? 41);
-    model = isBus ? rb.make(false, 70, pickLook(false, 70, 'cook'), 'cook', { attire: { shirt: '#7c6aa6' } }).model : rb.make(false, v, pickLook(false, v, 'ped'), 'ped').model;
+    model = isBus ? rb.make(false, 70, pickLook(false, 70, 'cook'), 'cook', { attire: { shirt: '#7c6aa6' } }).model : V === 'police' ? rb.make(false, v, pickLook(false, v, 'police'), 'police').model : rb.make(false, v, pickLook(false, v, 'ped'), 'ped').model;
   }
   model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; } });
   group.add(model);

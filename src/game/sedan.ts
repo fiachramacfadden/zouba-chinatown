@@ -320,8 +320,8 @@ function signGeometry(style: CarStyle) {
   return s;
 }
 
-const plateGeos = new Map<CarStyle, THREE.BufferGeometry>();
-export function plateGeometry(style: CarStyle) {
+const plateGeos = new Map<CarStyle | 'altis', THREE.BufferGeometry>();
+export function plateGeometry(style: CarStyle | 'altis') {
   let g = plateGeos.get(style);
   if (g) return g;
   const spec = SPECS[style];

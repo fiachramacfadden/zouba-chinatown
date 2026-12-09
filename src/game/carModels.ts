@@ -12,8 +12,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { cockpitStaticGeometry, steeringWheelStatic, type CockpitSpec } from './vehicles/cockpit';
 import { panelMesh, panelStations, skinPoint, type SurfPt } from './carPanels';
 import { GUIDE, PRIUS_ARCH_R, priusFeatures, priusGlazing, priusInlays, priusOutlines, priusRelief } from './vehicles/priusBody';
+import { ALTIS_ARCH_R, ALTIS_GL, ALTIS_GUIDE, ALTIS_PLATE_F, ALTIS_PLATE_R, ALTIS_SLATS, ALTIS_TAIL_GUIDES, altisFeatures, altisGlazing, altisInlays, altisOutlines, altisRelief } from './vehicles/altisBody';
 
-export type ModelStyle = 'prius' | 'sedan' | 'suv' | 'premium' | 'hatch' | 'mpv' | 'van' | 'cab';
+export type ModelStyle = 'prius' | 'altis' | 'sedan' | 'suv' | 'premium' | 'hatch' | 'mpv' | 'van' | 'cab';
 export type ModelLivery = 'cdg' | 'cdg_yellow' | 'private' | 'police';
 
 // ---------------------------------------------------------------- shared helpers
@@ -176,6 +177,44 @@ const SEDAN: BodySpec = {
   },
 };
 
+// Toyota Corolla Altis (E210) saloon, the police car's body: on the saloon's length, width, wheelbase and wheels,
+// with a blunter nose in plan, a low bonnet edge over slim lamps, a fast rear screen and a short high boot.
+const ALTIS: BodySpec = {
+  zMin: -2.35,
+  zMax: 2.35,
+  top: [[2.35, 0.705], [2.28, 0.745], [2.1, 0.79], [1.8, 0.84], [1.4, 0.905], [0.95, 0.975], [0.6, 1.165], [0.25, 1.37], [0.0, 1.42], [-0.3, 1.438], [-0.6, 1.432], [-0.95, 1.39], [-1.3, 1.265], [-1.6, 1.13], [-1.74, 1.085], [-2.0, 1.085], [-2.25, 1.095], [-2.35, 1.08]],
+  belt: [[2.35, 0.685], [2.2, 0.705], [2.0, 0.73], [1.7, 0.775], [1.4, 0.835], [1.15, 0.89], [0.95, 0.935], [0.0, 0.97], [-1.0, 1.0], [-1.5, 1.03], [-1.8, 1.045], [-2.1, 1.04], [-2.35, 1.03]],
+  bot: [[2.35, 0.215], [2.15, 0.19], [1.8, 0.185], [0, 0.19], [-2.0, 0.21], [-2.35, 0.29]],
+  hwBelt: [[2.35, 0.74], [1.8, 0.81], [0, 0.82], [-1.4, 0.815], [-2.0, 0.8], [-2.35, 0.76]],
+  hwMax: [[2.35, 0.86], [1.2, 0.9], [0, 0.905], [-1.5, 0.9], [-2.35, 0.87]],
+  yMax: [[2.35, 0.5], [1.5, 0.6], [0, 0.62], [-2.35, 0.7]],
+  hwBot: [[2.35, 0.83], [0, 0.865], [-2.35, 0.83]],
+  nTop: [[2.35, 5], [1.0, 6], [0.7, 3.4], [-1.2, 3.2], [-1.6, 5.5], [-2.35, 6]],
+  planF: { zc: 1.4, n: 3.0 },
+  planR: { zc: -1.9, n: 3.6 },
+  axles: [1.4, -1.4],
+  wheelR: 0.33,
+  archR: ALTIS_ARCH_R,
+  relief: altisRelief,
+  fineBelt: true,
+  deform: (z, y) => {
+    const sm = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    if (z > 1.6) {
+      // the nose leads at the top of the lower grille: the bonnet rakes back above it, the chin tucks under
+      const w = Math.min(1, (z - 1.6) / 0.75) ** 1.6;
+      const d = y - 0.52;
+      return -w * ((d > 0 ? 2.0 : 1.1) * d * d + 0.012 * sm((0.6 - y) / 0.04) * (1 - sm((0.3 - y) / 0.08)));
+    }
+    if (z < -1.95) {
+      // the bumper stands furthest back; the lid leans in above it and the valance tucks under
+      const w = Math.min(1, (-1.95 - z) / 0.4) ** 1.4;
+      const d = y - 0.6;
+      return w * ((d > 0 ? 0.16 : 0.55) * d * d + 0.014 * sm((y - 0.66) / 0.05));
+    }
+    return 0;
+  },
+};
+
 // Honda Vezel / Toyota RAV4 class compact SUV: taller, upright tail, chunky arches.
 const SUV: BodySpec = {
   zMin: -2.25,
@@ -325,12 +364,13 @@ const CAB: BodySpec = {
   archR: 0.46,
 };
 
-export const SPECS: Record<ModelStyle, BodySpec> = { prius: PRIUS, sedan: SEDAN, suv: SUV, premium: PREMIUM, hatch: HATCH, mpv: MPV, van: VAN, cab: CAB };
+export const SPECS: Record<ModelStyle, BodySpec> = { prius: PRIUS, altis: ALTIS, sedan: SEDAN, suv: SUV, premium: PREMIUM, hatch: HATCH, mpv: MPV, van: VAN, cab: CAB };
 
 /** Per-style trim and fascia settings. */
-export type WheelDesign = 'twin' | 'five' | 'steel' | 'aero';
+export type WheelDesign = 'twin' | 'five' | 'steel' | 'aero' | 'alloy';
 export const STYLE_CFG: Record<ModelStyle, { lift: number; ty: number; tip: number; sill: number; cl: number; rearSeats: boolean; fin: boolean; rails: boolean; wheel: WheelDesign; plateF: number; plateR: number; rim?: number }> = {
   prius: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.46, rearSeats: true, fin: true, rails: false, wheel: 'aero', plateF: 0.472, plateR: 0.605, rim: 0.62 },
+  altis: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'alloy', plateF: ALTIS_PLATE_F, plateR: ALTIS_PLATE_R, rim: 0.63 },
   sedan: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'twin', plateF: 0.37, plateR: 0.63, rim: 0.64 },
   premium: { lift: 0, ty: 0.88, tip: 1.02, sill: 0.27, cl: 0.5, rearSeats: true, fin: true, rails: false, wheel: 'five', plateF: 0.37, plateR: 0.63, rim: 0.68 },
   suv: { lift: 0.14, ty: 1.0, tip: 1.02, sill: 0.36, cl: 0.58, rearSeats: true, fin: true, rails: true, wheel: 'five', plateF: 0.53, plateR: 0.86, rim: 0.66 },
@@ -364,6 +404,7 @@ interface Glazing {
 
 const GLAZING: Record<ModelStyle, Glazing> = {
   prius: { tRail: 0.225, cowl: 0.93, screenTop: 0.08, roofRear: -1.02, rearGlassEnd: -2.0, dloFront: 0.86, bPillar: -0.44, bW: 0.11, divider: -1.3, divW: 0.07, dloRear: (y) => -1.9 + (y - 1.06) * 2.4 },
+  altis: { tRail: ALTIS_GL.tRail, cowl: ALTIS_GL.cowl, screenTop: ALTIS_GL.screenTop, roofRear: ALTIS_GL.roofRear, rearGlassEnd: ALTIS_GL.rearGlassEnd, dloFront: ALTIS_GL.dloFront, bPillar: ALTIS_GL.bPillar, bW: ALTIS_GL.bW, divider: ALTIS_GL.split, divW: ALTIS_GL.splitW, dloRear: ALTIS_GL.dloRear, fdF: 0.94 },
   sedan: { tRail: 0.25, cowl: 0.95, screenTop: 0.02, roofRear: -0.98, rearGlassEnd: -1.62, dloFront: 0.88, bPillar: -0.38, bW: 0.1, divider: -1.12, divW: 0.04, dloRear: (y) => -1.36 + (y - 1.0) * 0.9 },
   suv: { tRail: 0.27, cowl: 0.9, screenTop: 0.18, roofRear: -1.95, rearGlassEnd: -2.22, dloFront: 0.82, bPillar: -0.36, bW: 0.11, divider: -1.18, dloRear: (y) => -1.88 + (y - 1.14) * 0.6 },
   premium: { tRail: 0.25, cowl: 0.95, screenTop: 0.02, roofRear: -0.98, rearGlassEnd: -1.62, dloFront: 0.88, bPillar: -0.38, bW: 0.1, divider: -1.12, divW: 0.04, dloRear: (y) => -1.36 + (y - 1.0) * 0.9 },
@@ -396,9 +437,24 @@ const SWATCHES: Region[] = [
   sw('#0b0c0d', [0, 0.7, 0]), // grille mesh
 ];
 
-/** Prius: the glazing as distance fields (the same ones the near mesh is cut along). */
-function priusRegionFn(shape: BodyShape) {
-  const G = priusGlazing(shape);
+/** Body styles whose near level is the skin cut into panels (carPanels.ts): where each one's definition lives. */
+const CUT: Partial<Record<ModelStyle, {
+  glazing: typeof altisGlazing;
+  features: typeof altisFeatures;
+  inlays: (shape: BodyShape) => { inlays: { g: THREE.BufferGeometry; sw: number }[] };
+  /** The side-view shut lines, for the baked artwork of the lighter levels. */
+  lines: (shape: BodyShape) => [number, number][][];
+  /** Base grid of the near mesh: station spacing along the sides and round the ends, rows over the top and down the side. */
+  grid?: { step: number; endStep: number; rows: [number, number] };
+}>> = {
+  prius: { glazing: priusGlazing, features: priusFeatures, inlays: priusInlays, lines: (sh) => { const O = priusOutlines(sh); return [O.doorFront, O.doorB, O.doorRear, O.sill, O.frontSeam, O.rearSeam]; } },
+  altis: { glazing: altisGlazing, features: altisFeatures, inlays: altisInlays, lines: (sh) => { const O = altisOutlines(sh); return [O.doorFront, O.doorB, O.doorRear, O.sill]; }, grid: { step: 0.074, endStep: 0.044, rows: [13, 12] } },
+};
+
+/** Cut bodies: the glazing as distance fields (the same ones the near mesh is cut along). */
+function cutRegionFn(style: ModelStyle, shape: BodyShape) {
+  const G = CUT[style]!.glazing(shape);
+  const GZ = GLAZING[style];
   const spec = shape.spec;
   const sp: SurfPt = { z: 0, t: 0, x: 0, y: 0, zd: 0, a: 0 };
   return (z: number, t: number, x: number, y: number): Region & { glass?: boolean } => {
@@ -411,12 +467,12 @@ function priusRegionFn(shape: BodyShape) {
       return PAINT;
     }
     sp.z = z; sp.t = t; sp.x = x; sp.y = y; sp.zd = z;
-    if (z < 0.97 && z > 0.04) {
+    if (z < GZ.cowl + 0.04 && z > GZ.screenTop - 0.04) {
       const s = G.screen(sp);
       if (s < 0) return GLASS_IN;
       if (s < 0.034) return BLACK;
     }
-    if (z < -0.98 && z > -2.04) {
+    if (z < GZ.roofRear + 0.04 && z > GZ.rearGlassEnd - 0.04) {
       const r = G.rear(sp);
       if (r < 0) return GLASS_IN;
       if (r < 0.044) return BLACK;
@@ -430,7 +486,7 @@ function priusRegionFn(shape: BodyShape) {
 }
 
 export function regionFn(style: ModelStyle, shape: BodyShape) {
-  if (style === 'prius') return priusRegionFn(shape);
+  if (CUT[style]) return cutRegionFn(style, shape);
   const G = GLAZING[style];
   const spec = shape.spec;
   const archGap = (z: number, y: number) => {
@@ -701,10 +757,10 @@ function sideLayer(c: LayerCtx, side: 1 | -1): Layer {
       return [[z0, y0] as [number, number], ...pts.filter((p) => p[0] < z0 && p[1] > sill), [z1, sill] as [number, number]];
     };
     void arch;
-    const PO = style === 'prius' ? priusOutlines(shape) : null;
+    const PO = CUT[style]?.lines(shape) ?? null;
     if (PO) {
       // the same lines the near mesh is cut along
-      for (const l of [PO.doorFront, PO.doorB, PO.doorRear, PO.sill, PO.frontSeam, PO.rearSeam]) gap(ctx, pass, l as [number, number][], false, 0.0045);
+      for (const l of PO) gap(ctx, pass, l, false, 0.0045);
     } else {
     // front door front edge (fender seam), slightly curved
     gap(ctx, pass, [[fdF + 0.02, belt(fdF) - 0.01], [fdF - 0.005, 0.62], [fdF + 0.01, sill + 0.02]]);
@@ -827,7 +883,7 @@ export function driverDoorSpan(style: ModelStyle) {
 
 /** Where the door mirror sits along the body. */
 function mirrorZ(style: ModelStyle) {
-  return style === 'prius' ? 0.76 : GLAZING[style].dloFront - 0.06;
+  return style === 'prius' ? 0.76 : style === 'altis' ? 0.79 : GLAZING[style].dloFront - 0.06;
 }
 
 export function handleZ(style: ModelStyle) {
@@ -1089,6 +1145,161 @@ function priusFascia(c: LayerCtx): Layer {
     poly(ctx, [[R(rc - 0.05), 0.42], [R(rc - 0.02), 0.42], [R(rc + 0.04), 0.34], [R(rc + 0.01), 0.34]]);
     fillPass(ctx, pass, '#8e0b12', LENS_ORM, '#300000');
     void livery;
+  }, { defOrm: PAINT_ORM, passes: ['orm', 'emissive'] });
+}
+
+/**
+ * Corolla Altis (E210) face and tail in the belt chart, for the lighter levels and the uncut skin: the near mesh
+ * has the same outlines as real openings with the units built in (vehicles/altisBody.ts).
+ */
+function altisFascia(c: LayerCtx): Layer {
+  const { shape } = c;
+  const O = altisOutlines(shape);
+  const len = O.len;
+  return makeLayer('belt', [0, len, 0, 1.4], 420, (ctx, pass) => {
+    // ---------- front
+    // lower grille: a wide black opening with slats
+    poly(ctx, O.grille);
+    if (pass === 'color') {
+      ctx.fillStyle = '#0b0c0d';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#23262a';
+      for (const y of ALTIS_SLATS) ctx.fillRect(-0.7, y - 0.006, 1.4, 0.012);
+      ctx.restore();
+    } else fillPass(ctx, pass, '', [0.2, 0.6, 0]);
+    // corner brackets with the fog lamps
+    poly(ctx, O.fogBracket);
+    fillPass(ctx, pass, '#101112', [0, 0.55, 0]);
+    ctx.beginPath();
+    ctx.arc(O.fog[0], O.fog[1], O.fog[2] * 0.8, 0, Math.PI * 2);
+    fillPass(ctx, pass, '#c9d1d8', [0.08, 0.2, 0.6]);
+    // gloss bar between the lamps, bright strip under it, and the badge (the game's plain ellipse)
+    poly(ctx, O.bar);
+    fillPass(ctx, pass, '#060708', [1, 0.08, 0]);
+    if (pass === 'color') {
+      ctx.strokeStyle = '#c9d0d6';
+      ctx.lineWidth = 0.007;
+      poly(ctx, [[0.37, O.yb(0.37) - 0.04], [0.22, O.yb(0.22) - 0.05], [0.1, O.yb(0.1) - 0.062], [0, O.yb(0) - 0.086], [-0.1, O.yb(0.1) - 0.062], [-0.22, O.yb(0.22) - 0.05], [-0.37, O.yb(0.37) - 0.04]], false);
+      ctx.stroke();
+      const by = O.yb(0) - 0.046;
+      ctx.beginPath();
+      ctx.ellipse(0, by, 0.06, 0.03, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#d5dbe0';
+      ctx.fill();
+      ctx.strokeStyle = '#4a5058';
+      ctx.lineWidth = 0.006;
+      ctx.beginPath();
+      ctx.ellipse(0, by, 0.045, 0.02, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // headlamps
+    const guide = ALTIS_GUIDE(O) as [number, number][];
+    poly(ctx, O.headlamp);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 0.56, 0, 0.86);
+      g.addColorStop(0, '#30363d');
+      g.addColorStop(0.5, '#8e979f');
+      g.addColorStop(1, '#2a3037');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      for (const [da, r] of [[0.14, 0.03], [0.055, 0.027]]) {
+        const px = O.cA + da, py = O.yb(px) - 0.05;
+        const rg = ctx.createRadialGradient(px - 0.008, py + 0.008, 0.003, px, py, r);
+        rg.addColorStop(0, '#ffffff');
+        rg.addColorStop(0.5, '#2a333c');
+        rg.addColorStop(0.8, '#c9d0d6');
+        rg.addColorStop(1, '#3b434b');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#f4f8ff';
+      ctx.lineWidth = 0.007;
+      ctx.lineCap = 'round';
+      smoothPath(ctx, guide, false);
+      ctx.stroke();
+      ctx.lineWidth = 0.004;
+      ctx.strokeStyle = '#1b1f23';
+      poly(ctx, O.headlamp);
+      ctx.stroke();
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.014;
+      smoothPath(ctx, guide, false);
+      ctx.stroke();
+      ctx.fillStyle = '#fff6dc';
+      ctx.beginPath();
+      ctx.arc(O.cA + 0.14, O.yb(O.cA + 0.14) - 0.05, 0.028, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    gap(ctx, pass, O.bonnetEdge as [number, number][], false);
+
+    // ---------- rear (a measured back from the tail centre)
+    const R = (d: number) => len - d;
+    const rc = O.rc;
+    const lines = ALTIS_TAIL_GUIDES(O) as [number, number][][];
+    poly(ctx, O.garnish);
+    fillPass(ctx, pass, '#060708', [1, 0.08, 0]);
+    poly(ctx, O.tail);
+    if (pass === 'color') {
+      const g = ctx.createLinearGradient(0, 0.88, 0, 1.04);
+      g.addColorStop(0, '#5a050b');
+      g.addColorStop(0.5, '#b3121c');
+      g.addColorStop(1, '#6e070d');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.fillStyle = '#d8dde2';
+      poly(ctx, O.tailClear);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,120,120,0.85)';
+      ctx.lineWidth = 0.008;
+      for (const l of lines) {
+        smoothPath(ctx, l, false);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#2a0306';
+      ctx.lineWidth = 0.004;
+      poly(ctx, O.tail);
+      ctx.stroke();
+      ctx.fillStyle = '#c9d0d6';
+      ctx.fillRect(R(0.46), 0.897, 0.5, 0.008);
+    } else if (pass === 'orm') {
+      ctx.fillStyle = ormStyle(LENS_ORM);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#5a0000';
+      ctx.fill();
+      ctx.strokeStyle = '#ff2020';
+      ctx.lineWidth = 0.018;
+      for (const l of lines) {
+        smoothPath(ctx, l, false);
+        ctx.stroke();
+      }
+    }
+    gap(ctx, pass, O.bootLid as [number, number][], false);
+    if (pass === 'color') {
+      // the game's plain badge on the lid, and the plate's recess
+      ctx.beginPath();
+      ctx.ellipse(R(0), 0.985, 0.05, 0.032, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#c7ced5';
+      ctx.fill();
+    }
+    poly(ctx, O.reflector);
+    fillPass(ctx, pass, '#8e0b12', LENS_ORM, '#300000');
+    // black valance under the bumper
+    poly(ctx, [[R(0), 0.262], [R(rc + 0.1), 0.262], [R(rc + 0.24), 0.24], [R(rc + 0.32), 0.2], [R(0), 0.2]]);
+    fillPass(ctx, pass, '#0e0f10', [0.2, 0.7, 0]);
   }, { defOrm: PAINT_ORM, passes: ['orm', 'emissive'] });
 }
 
@@ -1581,7 +1792,8 @@ function policeBands(c: LayerCtx): Layer {
       fillPass(ctx, pass, SPF_RED, VINYL_ORM);
     }
   }, { defOrm: VINYL_ORM, passes: ['orm'] });
-  L.maxNy = 0.6;
+  // (the Altis's shoulder is a ledge: let the bands run over it, still short of the bonnet and the boot lid)
+  L.maxNy = c.style === 'altis' ? 0.85 : 0.6;
   return L;
 }
 
@@ -1593,7 +1805,7 @@ function topLayer(c: LayerCtx): Layer {
   return makeLayer('top', [-1, 1, spec.zMin, spec.zMax], 300, (ctx, pass) => {
     // bonnet shut lines along the wings and across behind the lamps
     const bz0 = G.cowl - 0.02, bz1 = spec.zMax - (style === 'prius' ? 0.3 : 0.2);
-    if (bz1 - bz0 > 0.25 && style !== 'prius') {
+    if (bz1 - bz0 > 0.25 && !CUT[style]) {
       for (const sx of [-1, 1]) {
         gap(ctx, pass, [[sx * 0.66, bz0], [sx * 0.69, (bz0 + bz1) / 2], [sx * 0.62, bz1 - 0.05], [sx * 0.45, bz1]]);
       }
@@ -1665,7 +1877,7 @@ export function getStyle(style: ModelStyle): StyleAssets {
     const r = -Math.hypot(p.x - pb.x, p.y - pb.y);
     return Boolean((region(z, t, p.x, p.y, r) as { glass?: boolean }).glass);
   };
-  const cut = style === 'prius' ? priusNear(shape) : null;
+  const cut = CUT[style] ? cutNear(style, shape) : null;
   const nearG = cut ?? loftGeometry(shape, 100, [24, 15, 2], isGlass);
   const farG = loftGeometry(shape, 36, [9, 6, 1]);
   const shell = farG.body.clone();
@@ -1677,7 +1889,7 @@ export function getStyle(style: ModelStyle): StyleAssets {
   // Fewer draw calls: painted parts ride in the body mesh, the cabin shell in the trim mesh.
   const near = mergeGeometries([cut ? sequentialIndex(nearG.body) : nearG.body, sequentialIndex(paintParts)])!;
   const extra = style === 'mpv' ? [mpvGrille(nearG.body)] : [];
-  const trimAll = mergeGeometries([trim, cut ? priusLining(shape) : part(flipWinding(shell), '#1a1b1d', PAL.fabric), ...extra])!;
+  const trimAll = mergeGeometries([trim, cut ? cutLining(style, shape) : part(flipWinding(shell), '#1a1b1d', PAL.fabric), ...extra])!;
   s = { style, shape, near, glass: nearG.glass!, far: farG.body, shell, trim: trimAll, paintParts, far2: loftGeometry(shape, 12, [3, 2, 1]).body, steer: steeringWheelStatic(cockpitSpec(style)), glassMat: cut ? paneMaterial() : undefined };
   styleAssets.set(style, s);
   return s;
@@ -1701,8 +1913,9 @@ function inlay(g: THREE.BufferGeometry, k: number, paintU: number) {
  * set 2 cm in. Pale headlining and pillars above the waist, dark trim below, so the cabin reads through the glass
  * and you can see out from a seat.
  */
-function priusLining(shape: BodyShape) {
-  const feats = priusFeatures(shape).filter((F) => F.inside.glass?.inner !== undefined || F.name === 'screen' || F.name === 'rearScreen').map((F) => ({ ...F, res: 0.05, tol: 0.006, inside: {} }));
+function cutLining(style: ModelStyle, shape: BodyShape) {
+  const GZ = GLAZING[style];
+  const feats = CUT[style]!.features(shape).filter((F) => F.inside.glass?.inner !== undefined || F.name === 'screen' || F.name === 'rearScreen').map((F) => ({ ...F, res: 0.05, tol: 0.006, inside: {} }));
   const g = panelMesh(shape, panelStations(shape, 0.12, 0.1), [8, 5], feats).body;
   const pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute;
   const n = pos.count;
@@ -1721,7 +1934,7 @@ function priusLining(shape: BodyShape) {
     pos.setXYZ(i, pos.getX(i) - nx * 0.02, pos.getY(i) - ny * 0.02, pos.getZ(i) - nz * 0.02);
     nor.setXYZ(i, -nx, -ny, -nz);
     const z = pos.getZ(i), y = pos.getY(i);
-    const c = y > shape.section(z).yB - 0.03 && z < 1.0 && z > -2.05 ? head : low;
+    const c = y > shape.section(z).yB - 0.03 && z < GZ.cowl + 0.07 && z > GZ.rearGlassEnd - 0.05 ? head : low;
     col.set([c.r, c.g, c.b], i * 3);
     uv.set([(PAL.fabric + 0.5) / 8, 0.5], i * 2);
   }
@@ -1730,12 +1943,13 @@ function priusLining(shape: BodyShape) {
   return g;
 }
 
-/** Prius near level: the skin cut into panels, panes and lamp openings, with the lamp units built in. */
-function priusNear(shape: BodyShape) {
+/** Near level of a cut body: the skin cut into panels, panes and lamp openings, with the lamp units built in. */
+function cutNear(style: ModelStyle, shape: BodyShape) {
   const spec = shape.spec;
-  const pm = panelMesh(shape, panelStations(shape, 0.064, 0.042), [14, 13], priusFeatures(shape));
+  const grid = CUT[style]!.grid ?? { step: 0.064, endStep: 0.042, rows: [14, 13] as [number, number] };
+  const pm = panelMesh(shape, panelStations(shape, grid.step, grid.endStep), grid.rows, CUT[style]!.features(shape));
   const paintU = uOfZ(spec, -0.5);
-  const { inlays } = priusInlays(shape);
+  const { inlays } = CUT[style]!.inlays(shape);
   const parts = [pm.body, ...inlays.map((p) => inlay(p.g, p.sw, paintU))];
   // wheel-arch lips: the skin's edge turned in round each arch
   for (const ax of spec.axles) {
@@ -1920,7 +2134,7 @@ export function getTextures(style: ModelStyle, livery: ModelLivery): BakedTextur
   const st = getStyle(style);
   const shape = st.shape;
   const c: LayerCtx = { style, livery, shape, A: shape.beltS };
-  const layers = [aoLayer(c), ...(style === 'prius' ? [dirtLayer(c)] : []), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : style === 'van' || style === 'cab' ? boxFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
+  const layers = [aoLayer(c), ...(CUT[style] ? [dirtLayer(c)] : []), ...(livery === 'police' ? [policeBands(c)] : []), style === 'prius' ? priusFascia(c) : style === 'altis' ? altisFascia(c) : style === 'van' || style === 'cab' ? boxFascia(c) : genericFascia(c), topLayer(c), sideLayer(c, 1), sideLayer(c, -1)];
   const big = livery === 'cdg' || livery === 'cdg_yellow' || livery === 'police';
   const inp = { shape, width: big ? 2048 : 1536, height: big ? 1024 : 512, region: regionFn(style, shape), layers, paintOrm: PAINT_ORM };
   t = asyncBaker?.(style, inp) ?? bake(inp);
@@ -2029,7 +2243,7 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
   const fz = G.bPillar + 0.32, rz = G.divider + 0.2;
   const hip = belt(0) - 0.55;
   const leather = '#1d1f22';
-  const rb = (w: number, h: number, d: number, r: number, seg = style === 'prius' ? 1 : 2) => new RoundedBoxGeometry(w, h, d, seg, r);
+  const rb = (w: number, h: number, d: number, r: number, seg = CUT[style] ? 1 : 2) => new RoundedBoxGeometry(w, h, d, seg, r);
   /** A front seat: cushion with side bolsters, a shaped back with wings, a headrest on two stalks, runners. */
   const frontSeat = (x: number, z: number) => {
     parts.push(part(at(rb(0.5, 0.13, 0.5, 0.05), x, hip + 0.01, z, 0.06), fabric, PAL.fabric));
@@ -2098,7 +2312,8 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
     parts.push(part(at(new THREE.BoxGeometry(0.012, 0.02, 0.09), sx * (dx - 0.012), hip + 0.31, fz + 0.2), '#9aa1a8', PAL.chrome));
   }
   // taxi meter / phone holder on the dash
-  if (!prius) parts.push(part(at(new THREE.BoxGeometry(0.16, 0.06, 0.08), 0.3, dy + 0.085, dz - 0.04), '#0b0b0c', PAL.gloss));
+  if (!prius && style !== 'altis') parts.push(part(at(new THREE.BoxGeometry(0.16, 0.06, 0.08), 0.3, dy + 0.085, dz - 0.04), '#0b0b0c', PAL.gloss));
+  if (style === 'altis') policeFitOut(parts, { hip, fz, rz, dy, dz, shape, screenTop: G.screenTop, roofY: top(G.screenTop + 0.05) });
   // rear-view mirror on its stalk
   parts.push(part(at(rb(0.24, 0.065, 0.025, 0.012, 1), 0, top(G.screenTop + 0.05) - 0.1, G.screenTop - 0.06), '#111214', PAL.satin));
   parts.push(part(at(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 5), 0, top(G.screenTop + 0.05) - 0.06, G.screenTop - 0.045, 0.5), '#111214', PAL.satin));
@@ -2123,7 +2338,7 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
   for (const sx of [-1, 1]) {
     const mz = mirrorZ(style);
     const mx = surfaceX(shape, mz, belt(mz));
-    if (style === 'prius') {
+    if (style === 'prius' || style === 'altis') {
       // mirror glass set into the back of the shell, the repeater along its outer edge
       parts.push(part(at(new RoundedBoxGeometry(0.178, 0.092, 0.004, 2, 0.03), sx * (mx + 0.13), belt(mz) + 0.073, mz - 0.037, 0, sx * -0.1), '#56606b', PAL.chrome));
       parts.push(part(at(new THREE.BoxGeometry(0.06, 0.008, 0.012), sx * (mx + 0.2), belt(mz) + 0.07, mz + 0.01, 0, sx * -0.7), '#e9a23b', PAL.lens));
@@ -2197,6 +2412,76 @@ function buildTrim(style: ModelStyle, shape: BodyShape) {
   return mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q)))!;
 }
 
+/**
+ * Patrol-car fit-out (vertex-coloured, in the trim mesh): a mobile data terminal on a pedestal between the front
+ * seats, the radio's control head with its fist microphone, the lights-and-siren switch box on the console, a
+ * forward camera by the mirror, door cards with armrests, pulls and speaker grilles, front seat belts.
+ */
+function policeFitOut(parts: THREE.BufferGeometry[], k: { hip: number; fz: number; rz: number; dy: number; dz: number; shape: BodyShape; screenTop: number; roofY: number }) {
+  const { hip, fz, rz, dy, dz, shape } = k;
+  const rb = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 1, r);
+  const belt = (z: number) => shape.section(z).yB;
+  // ---- data terminal: a rugged tablet on an arm from the console, tilted back and turned to the driver
+  const tx = 0.13, ty = dy - 0.17, tz = dz - 0.3, tilt = 0.36, yaw = -0.5;
+  parts.push(part(at(new THREE.CylinderGeometry(0.014, 0.018, 0.3, 8), tx + 0.01, ty - 0.15, tz + 0.06, -0.3), '#101113', PAL.satin));
+  parts.push(part(at(new THREE.SphereGeometry(0.022, 8, 6), tx + 0.012, ty - 0.03, tz + 0.02), '#0c0d0e', PAL.satin));
+  parts.push(part(at(rb(0.285, 0.2, 0.026, 0.012).scale(0.9, 0.9, 1), tx, ty + 0.07, tz, tilt, yaw), '#141618', PAL.satin));
+  // (rubber corner bumpers)
+  for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push(part(at(new THREE.BoxGeometry(0.036, 0.036, 0.03).translate(cx * 0.117, cy * 0.079, 0), tx, ty + 0.07, tz, tilt, yaw), '#08090a', PAL.rubber));
+  const scr = (g: THREE.BufferGeometry, ox: number, oy: number, col: string, pal: number = PAL.lens, lift = 0.0142) => parts.push(part(at(g.rotateY(Math.PI).translate(ox, oy, -lift).scale(0.9, 0.9, 1), tx, ty + 0.07, tz, tilt, yaw), col, pal));
+  scr(new THREE.PlaneGeometry(0.245, 0.158), 0, 0.004, '#0e2238');
+  // (what is on it: a map with a route, a list of jobs down one side, a status bar)
+  scr(new THREE.PlaneGeometry(0.15, 0.118), 0.042, -0.01, '#284a3c', PAL.lens, 0.0146);
+  scr(new THREE.PlaneGeometry(0.11, 0.006).rotateZ(0.5), 0.05, -0.005, '#f4d35e', PAL.lens, 0.015);
+  scr(new THREE.PlaneGeometry(0.07, 0.006).rotateZ(-0.7), 0.02, -0.03, '#f4d35e', PAL.lens, 0.015);
+  scr(new THREE.CircleGeometry(0.007, 10), 0.075, 0.012, '#ff4a3a', PAL.lens, 0.0153);
+  scr(new THREE.PlaneGeometry(0.245, 0.016), 0, 0.075, '#1c4f8a', PAL.lens, 0.0146);
+  for (let i = 0; i < 5; i++) scr(new THREE.PlaneGeometry(0.074, 0.016), -0.081, 0.048 - i * 0.024, i === 1 ? '#d9e6f2' : '#5f86ad', PAL.lens, 0.0146);
+  // ---- radio control head under the centre screen: display, volume and channel knobs, keypad; microphone on a clip
+  const ry = dy - 0.105, rzz = dz - 0.215;
+  parts.push(part(at(rb(0.2, 0.062, 0.05, 0.008), 0.02, ry, rzz, -0.1), '#0d0e0f', PAL.satin));
+  parts.push(part(at(new THREE.PlaneGeometry(0.085, 0.03).rotateY(Math.PI), 0.01, ry + 0.004, rzz - 0.0262, 0.1), '#7fd87a', PAL.lens));
+  for (const kx of [-0.065, 0.1]) parts.push(part(at(new THREE.CylinderGeometry(0.011, 0.012, 0.016, 10).rotateX(Math.PI / 2), kx, ry + 0.006, rzz - 0.03, -0.1), '#1d1f21', PAL.satin));
+  for (let i = 0; i < 4; i++) parts.push(part(at(new THREE.BoxGeometry(0.012, 0.008, 0.004), 0.062 + (i % 2) * 0.016, ry - 0.008 + Math.floor(i / 2) * 0.016, rzz - 0.0268, -0.1), '#3a3d40', PAL.rubber));
+  parts.push(part(at(rb(0.046, 0.072, 0.03, 0.012), 0.165, ry - 0.02, rzz - 0.02, -0.2, 0.3), '#0b0c0d', PAL.satin));
+  {
+    // coiled lead from the microphone down to the control head
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 44; i++) {
+      const t = i / 44, a = t * Math.PI * 14;
+      pts.push(new THREE.Vector3(0.165 - t * 0.07 + Math.cos(a) * 0.006, ry - 0.056 - Math.sin(t * Math.PI) * 0.06 + Math.sin(a) * 0.006, rzz - 0.024 - t * 0.012));
+    }
+    parts.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.0022, 3, false), '#0a0a0b', PAL.rubber));
+  }
+  // ---- switch box on the console ahead of the selector: rocker switches for the bar, the siren tones, the takedowns
+  const sy = hip + 0.145, sz = fz + 0.46;
+  parts.push(part(at(rb(0.17, 0.04, 0.11, 0.008), 0, sy, sz, 0.18), '#111214', PAL.satin));
+  const sw = ['#e23a2e', '#2e62e2', '#e9a23b', '#e8ecef', '#e23a2e', '#3ecf6a'];
+  sw.forEach((col, i) => parts.push(part(at(new THREE.BoxGeometry(0.018, 0.008, 0.026), -0.062 + i * 0.025, sy + 0.022, sz - 0.012, 0.18), col, PAL.lens)));
+  for (let i = 0; i < 3; i++) parts.push(part(at(new THREE.CylinderGeometry(0.008, 0.009, 0.012, 8), -0.05 + i * 0.05, sy + 0.03, sz + 0.03, 0.18), '#26282b', PAL.satin));
+  // ---- forward camera beside the mirror
+  parts.push(part(at(rb(0.07, 0.04, 0.05, 0.01), 0.17, k.roofY - 0.11, k.screenTop - 0.05), '#0c0d0e', PAL.satin));
+  parts.push(part(at(new THREE.CylinderGeometry(0.012, 0.014, 0.02, 10).rotateX(Math.PI / 2), 0.17, k.roofY - 0.115, k.screenTop - 0.018), '#1a2530', PAL.lens));
+  // ---- door cards: an upper roll under the glass, the armrest with its pull, a speaker grille, a map pocket
+  for (const sx of [-1, 1]) {
+    for (const [z0, len] of [[fz + 0.1, 0.92], [rz + 0.12, 0.66]] as const) {
+      const dx = surfaceX(shape, z0, belt(z0) - 0.2) - 0.045;
+      const ux = Math.min(surfaceX(shape, z0 + len / 2, belt(z0) - 0.04), surfaceX(shape, z0 - len / 2, belt(z0) - 0.04)) - 0.05;
+      parts.push(part(at(new THREE.BoxGeometry(0.03, 0.09, len), sx * Math.min(ux, dx - 0.012), belt(z0) - 0.09, z0), '#1c1e21', PAL.fabric));
+      parts.push(part(at(new THREE.BoxGeometry(0.02, 0.3, len - 0.04), sx * (dx - 0.002), belt(z0) - 0.27, z0), '#222427', PAL.fabric));
+      parts.push(part(at(rb(0.06, 0.05, len * 0.52, 0.016), sx * (dx - 0.04), hip + 0.2, z0 - len * 0.1), '#17181a', PAL.fabric));
+      parts.push(part(at(new THREE.BoxGeometry(0.012, 0.016, 0.1), sx * (dx - 0.02), belt(z0) - 0.13, z0 + len * 0.22), '#9aa1a8', PAL.chrome));
+      parts.push(part(at(new THREE.CylinderGeometry(0.06, 0.06, 0.006, 14).rotateZ(Math.PI / 2), sx * (dx - 0.014), hip + 0.02, z0 + len * 0.3), '#0c0d0e', PAL.rubber));
+      parts.push(part(at(new THREE.BoxGeometry(0.022, 0.09, len * 0.5), sx * (dx - 0.016), hip - 0.02, z0 - len * 0.14), '#141516', PAL.satin));
+    }
+    // front belts: from the pillar loop down across to the buckle side
+    const bx = surfaceX(shape, -0.38, belt(-0.38) + 0.2) - 0.06;
+    const strap = new THREE.BoxGeometry(0.004, 0.62, 0.046);
+    parts.push(part(at(strap, sx * (bx - 0.02), belt(-0.38) - 0.08, -0.36, 0.1, 0, sx * 0.1), '#2a2c2f', PAL.fabric));
+    parts.push(part(at(rb(0.02, 0.05, 0.06, 0.006), sx * (bx - 0.004), belt(-0.38) + 0.24, -0.36), '#101112', PAL.satin));
+  }
+}
+
 /** Painted parts: door mirrors, door handles, Prius spoiler, all uv'd onto a plain-paint texel. */
 function buildPaintParts(style: ModelStyle, shape: BodyShape) {
   const spec = shape.spec;
@@ -2219,7 +2504,7 @@ function buildPaintParts(style: ModelStyle, shape: BodyShape) {
     // front, flat glass at the back) angled a touch rearward.
     const mz = mirrorZ(style), my = belt(mz) + 0.085;
     const mx = surfaceX(shape, mz, belt(mz));
-    if (style === 'prius') {
+    if (style === 'prius' || style === 'altis') {
       // door mirror on a short arm from the door skin under the sail: a rounded shell, flat at the back for the glass
       const shell = new THREE.SphereGeometry(1, 18, 12);
       const sp = shell.getAttribute('position') as THREE.BufferAttribute;
@@ -2290,11 +2575,11 @@ export function farWheelGeometry(R: number) {
 /** Tyre (lathe profile with tread grooves), 5 twin-spoke alloy, brake disc and caliper. */
 export function wheelGeometry(R: number, design: WheelDesign = 'twin', detail = true, rimFrac = 0.6, mirrored = false) {
   // `mirrored`: for a wheel drawn with scale.x = -1 (the car's right side), so its sidewall lettering still reads
-  const key = `${R}-${design}-${detail}-${rimFrac}-${mirrored && design === 'aero' && detail}`;
+  const key = `${R}-${design}-${detail}-${rimFrac}-${mirrored && (design === 'aero' || design === 'alloy') && detail}`;
   let g = wheelGeos.get(key);
   if (g) return g;
-  if (design === 'aero') {
-    g = aeroWheel(R, detail, rimFrac, mirrored);
+  if (design === 'aero' || design === 'alloy') {
+    g = design === 'aero' ? aeroWheel(R, detail, rimFrac, mirrored) : alloyWheel(R, detail, rimFrac, mirrored);
     wheelGeos.set(key, g);
     return g;
   }
@@ -2398,7 +2683,7 @@ const STROKES: Record<string, number[][]> = {
   A: [[0, 0, 0, 4, 2, 6, 4, 4, 4, 0], [0, 3, 4, 3]], B: [[0, 0, 0, 6, 3, 6, 4, 5, 3, 3, 4, 1, 3, 0, 0, 0], [0, 3, 3, 3]], D: [[0, 0, 0, 6, 3, 6, 4, 4, 4, 2, 3, 0, 0, 0]],
   E: [[4, 6, 0, 6, 0, 0, 4, 0], [0, 3, 3, 3]], H: [[0, 0, 0, 6], [4, 0, 4, 6], [0, 3, 4, 3]], I: [[2, 0, 2, 6]], L: [[0, 6, 0, 0, 4, 0]],
   R: [[0, 0, 0, 6, 4, 6, 4, 3, 0, 3], [2, 3, 4, 0]], S: [[4, 6, 0, 6, 0, 3, 4, 3, 4, 0, 0, 0]], T: [[0, 6, 4, 6], [2, 6, 2, 0]], U: [[0, 6, 0, 0, 4, 0, 4, 6]],
-  P: [[0, 0, 0, 6, 4, 6, 4, 3, 0, 3]], Y: [[0, 6, 2, 3, 4, 6], [2, 3, 2, 0]],
+  P: [[0, 0, 0, 6, 4, 6, 4, 3, 0, 3]], Y: [[0, 6, 2, 3, 4, 6], [2, 3, 2, 0]], V: [[0, 6, 2, 0, 4, 6]],
 };
 
 /**
@@ -2544,6 +2829,91 @@ function aeroWheel(R: number, detail: boolean, rimFrac: number, mirrored: boolea
       const a = (i / 5) * Math.PI * 2 + Math.PI / 5;
       parts.push(part(new THREE.CylinderGeometry(0.0095, 0.0095, 0.016, 6).rotateZ(Math.PI / 2).translate(w / 2 - 0.04, Math.cos(a) * rim * 0.27, Math.sin(a) * rim * 0.27), '#8d949b', PAL.chrome));
     }
+    parts.push(part(new THREE.CylinderGeometry(0.004, 0.004, 0.028, 5).rotateZ(Math.PI / 2 + 0.5).translate(w / 2 - 0.022, rim * 0.95, 0), '#0c0c0c', PAL.rubber));
+  }
+  const back = new THREE.CircleGeometry(rim, 14);
+  back.rotateY(-Math.PI / 2);
+  parts.push(part(back.translate(-w / 2 + 0.02, 0, 0), '#0d0d0d', PAL.rubber));
+  return mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q)))!;
+}
+
+/**
+ * Sixteen-inch alloy with five split spokes (the police saloon's): a dished face with real windows, the nuts in
+ * the open round the centre cap, the rim's lip, the vented disc and its caliper behind, a film of brake dust in
+ * the barrel, on a lettered tyre.
+ */
+function alloyWheel(R: number, detail: boolean, rimFrac: number, mirrored: boolean) {
+  const parts: THREE.BufferGeometry[] = [];
+  const w = 0.205, rim = R * rimFrac;
+  const seg = detail ? 32 : 14;
+  parts.push(tyreGeometry(R, w, rim, detail, '205/55R16 91V', mirrored));
+  // barrel (dusty), outer flange and lip
+  parts.push(part(new THREE.CylinderGeometry(rim, rim, w - 0.03, seg, 1, true).rotateZ(Math.PI / 2), '#2a2622', PAL.alloy));
+  parts.push(part(new THREE.TorusGeometry(rim - 0.002, 0.007, detail ? 4 : 3, detail ? 28 : seg).rotateY(Math.PI / 2).translate(w / 2 - 0.012, 0, 0), '#b4b8bc', PAL.alloy));
+  // the face: five pairs of spokes left between a slot and a big window
+  const rf = rim - 0.008;
+  const face = new THREE.Shape();
+  face.absarc(0, 0, rf, 0, Math.PI * 2, false);
+  const wins: [number, number, number, number, number][] = [];
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + Math.PI / 2;
+    wins.push([a, 0.085, 0.3, rf * 0.52, rf * 0.9]); // slot between the two halves of a spoke
+    wins.push([a + Math.PI / 5, 0.7, 0.5, rf * 0.5, rf * 0.9]); // window between spokes
+  }
+  {
+    // the hub's opening: the nuts sit on a plate set back inside it
+    const bore = new THREE.Path();
+    bore.absarc(0, 0, rf * 0.36, 0, Math.PI * 2, true);
+    face.holes.push(bore);
+  }
+  for (const [a, span, inner, r0, r1] of wins) {
+    const h = new THREE.Path();
+    const n = detail ? (span > 0.3 ? 6 : 2) : span > 0.3 ? 3 : 1;
+    for (let k = 0; k <= n; k++) {
+      const t = a - span / 2 + (span * k) / n;
+      if (k) h.lineTo(Math.cos(t) * r1, Math.sin(t) * r1);
+      else h.moveTo(Math.cos(t) * r1, Math.sin(t) * r1);
+    }
+    for (let k = n; k >= 0; k--) {
+      const t = a - (span * inner) / 2 + (span * inner * k) / n;
+      h.lineTo(Math.cos(t) * r0, Math.sin(t) * r0);
+    }
+    h.closePath();
+    face.holes.push(h);
+  }
+  const fg = new THREE.ExtrudeGeometry(face, { depth: detail ? 0.022 : 0.012, bevelEnabled: detail, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 1, curveSegments: detail ? 8 : 5 });
+  {
+    // dish it: the spokes fall away toward the hub
+    const fp = fg.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < fp.count; i++) {
+      const r = Math.hypot(fp.getX(i), fp.getY(i)) / rf;
+      fp.setZ(i, fp.getZ(i) - 0.03 * (1 - Math.min(1, r)) ** 1.2);
+      // lean the face's normals with the dish (the window walls keep theirs)
+      const fn = fg.getAttribute('normal') as THREE.BufferAttribute;
+      if (Math.abs(fn.getZ(i)) > 0.7 && r > 1e-3) {
+        const sl = ((0.03 * 1.2 * (1 - Math.min(1, r)) ** 0.2) / rf) * Math.sign(fn.getZ(i));
+        const nx = (-sl * fp.getX(i)) / (r * rf), ny = (-sl * fp.getY(i)) / (r * rf), nz = fn.getZ(i);
+        const l = Math.hypot(nx, ny, nz);
+        fn.setXYZ(i, nx / l, ny / l, nz / l);
+      }
+    }
+  }
+  fg.rotateY(Math.PI / 2);
+  parts.push(part(fg.translate(w / 2 - 0.05, 0, 0), '#a9adb1', PAL.alloy));
+  // centre cap and the five nuts round it
+  parts.push(part(new THREE.CylinderGeometry(rf * 0.37, rf * 0.37, 0.01, detail ? 20 : 8).rotateZ(Math.PI / 2).translate(w / 2 - 0.072, 0, 0), '#8f9499', PAL.alloy));
+  parts.push(part(new THREE.CylinderGeometry(rim * 0.12, rim * 0.15, 0.03, detail ? 20 : 8).rotateZ(Math.PI / 2).translate(w / 2 - 0.054, 0, 0), '#9fa4a9', PAL.alloy));
+  if (detail) {
+    parts.push(part(new THREE.CircleGeometry(rim * 0.085, 16).rotateY(Math.PI / 2).translate(w / 2 - 0.0385, 0, 0), '#30343a', PAL.gloss));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
+      const y = Math.cos(a) * rim * 0.25, z = Math.sin(a) * rim * 0.25;
+      parts.push(part(new THREE.CylinderGeometry(0.0105, 0.0105, 0.02, 6).rotateZ(Math.PI / 2).translate(w / 2 - 0.058, y, z), '#8d949b', PAL.chrome));
+    }
+    // vented disc with its hat, the caliper over the top of it, a ring of dust on the disc's edge
+    parts.push(part(new THREE.CylinderGeometry(rim * 0.8, rim * 0.8, 0.024, 22).rotateZ(Math.PI / 2).translate(-0.006, 0, 0), '#74787c', PAL.disc));
+    parts.push(part(new THREE.CylinderGeometry(rim * 0.36, rim * 0.4, 0.05, 12, 1, true).rotateZ(Math.PI / 2).translate(0.026, 0, 0), '#3b3e42', PAL.disc));
+    parts.push(part(new RoundedBoxGeometry(0.07, rim * 0.3, rim * 0.6, 1, 0.012).translate(-0.002, rim * 0.64, 0), '#4b4f54', PAL.satin));
     parts.push(part(new THREE.CylinderGeometry(0.004, 0.004, 0.028, 5).rotateZ(Math.PI / 2 + 0.5).translate(w / 2 - 0.022, rim * 0.95, 0), '#0c0c0c', PAL.rubber));
   }
   const back = new THREE.CircleGeometry(rim, 14);
