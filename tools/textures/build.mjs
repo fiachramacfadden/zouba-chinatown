@@ -197,6 +197,9 @@ async function main() {
       let k = Math.min(1, rule.scale[tier]);
       const long = Math.max(W, H);
       if (long * k < rule.floor) k = Math.min(1, rule.floor / long);
+      // the encoder (basis_universal in wasm) fails above about 4 Mpx: halve until under (a 2048 x 4096 map
+      // ships as 1024 x 2048; the source stays as it is for a later encoder)
+      while (W * k * H * k > 4.2e6) k /= 2;
       const w = Math.max(4, Math.round((W * k) / 4) * 4), h = Math.max(4, Math.round((H * k) / 4) * 4);
       let vi = variants.findIndex((v) => v.w === w && v.h === h);
       if (vi < 0) {
