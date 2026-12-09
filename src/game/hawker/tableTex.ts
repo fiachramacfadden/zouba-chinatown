@@ -72,6 +72,13 @@ export const DECAL: Record<string, Reg> = {
 };
 
 type G2 = CanvasRenderingContext2D;
+/** Run a step generator to the end. */
+export function runSteps<T>(it: Generator<string, T, unknown>): T {
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
 function lcg(seed: number) {
   let s = seed >>> 0 || 1;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -219,12 +226,18 @@ function blob(g: G2, x: number, y: number, r: number, rnd: () => number, lobes =
 
 // ------------------------------------------------------------------ the setting
 export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; orm: THREE.CanvasTexture } {
+  return runSteps(bakeSetAtlasSteps());
+}
+/** bakeSetAtlas as steps (a yield between the painted regions), for building over several frames. */
+export function* bakeSetAtlasSteps(): Generator<string, { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; orm: THREE.CanvasTexture }, unknown> {
   const B = new Bake(SET_SIZE);
   B.fill({ x: 0, y: 0, w: SET_SIZE, h: SET_SIZE }, '#ffffff', 0.5);
   const r = lcg(2024);
 
+  yield 'bakeSetAtlas';
   // ---- tray: pebbled anti-slip floor, tinted per tray. Sauce drips, dried rings, crumbs.
   B.fill(SET.tray, '#f4f4f2', 0.52);
+  yield 'bakeSetAtlas';
   B.region(SET.tray, (c, h, ro, _m, w, hh) => {
     // pebble texture: tiny raised bumps on a grid with jitter (albedo untouched, height + roughness)
     for (let y = 2; y < hh; y += 4)
@@ -301,8 +314,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
   });
   B.grain(SET.tray, 5, 5, 0, 10);
 
+  yield 'bakeSetAtlas';
   // ---- melamine: smooth, glossy, with fine cutlery scratches and faint tea staining
   B.fill(SET.melamine, '#fbfaf6', 0.2);
+  yield 'bakeSetAtlas';
   B.region(SET.melamine, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 160; i++) {
       const x = r() * w, y = r() * hh, a = r() * 6.28, L = 5 + r() * 28;
@@ -324,8 +339,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
   });
   B.grain(SET.melamine, 9, 2, 1.5, 6);
 
+  yield 'bakeSetAtlas';
   // ---- broth: droplets of oil, a darker rim, flecks. Tinted per dish.
   B.fill(SET.broth, '#f2ead8', 0.06);
+  yield 'bakeSetAtlas';
   B.region(SET.broth, (c, h, ro, _m, w, hh) => {
     const gr = c.createRadialGradient(w / 2, hh / 2, w * 0.2, w / 2, hh / 2, w * 0.5);
     gr.addColorStop(0, 'rgba(120,90,50,0)');
@@ -358,8 +375,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- rice: packed grains
   B.fill(SET.rice, '#f3efe2', 0.55, 90);
+  yield 'bakeSetAtlas';
   B.region(SET.rice, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 2600; i++) {
       const x = r() * w, y = r() * hh, a = r() * 3.14, L = 5.5 + r() * 2.5, t = 1.8 + r() * 0.6;
@@ -382,8 +401,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- bamboo / melamine chopsticks: long grain
   B.fill(SET.wood, '#d9b77c', 0.55);
+  yield 'bakeSetAtlas';
   B.region(SET.wood, (c, h, _ro, _m, w, hh) => {
     for (let i = 0; i < 90; i++) {
       const y = r() * hh;
@@ -403,8 +424,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     c.fillRect(0, 0, w, hh);
   });
 
+  yield 'bakeSetAtlas';
   // ---- one noodle strand (u along it): faint streaks, a sheen of sauce
   B.fill(SET.noodle, '#ffffff', 0.3);
+  yield 'bakeSetAtlas';
   B.region(SET.noodle, (c, _h, ro, _m, w, hh) => {
     for (let i = 0; i < 60; i++) {
       c.fillStyle = `rgba(150,110,40,${r() * 0.12})`;
@@ -414,8 +437,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- stainless: brushed along u
   B.fill(SET.steel, '#d8dadc', 0.26, 128, 1);
+  yield 'bakeSetAtlas';
   B.region(SET.steel, (c, _h, ro, _m, w, hh) => {
     for (let i = 0; i < 260; i++) {
       const y = r() * hh;
@@ -426,8 +451,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- prawn shell: orange bands
   B.fill(SET.prawn, '#f3a274', 0.28);
+  yield 'bakeSetAtlas';
   B.region(SET.prawn, (c, h, _ro, _m, w, hh) => {
     for (let x = 0; x < w; x += 16) {
       c.fillStyle = 'rgba(226,84,40,0.75)';
@@ -439,8 +466,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- straw: white with thin stripes along its length
   B.fill(SET.straw, '#fbfbf8', 0.35);
+  yield 'bakeSetAtlas';
   B.region(SET.straw, (c, _h, _ro, _m, w, hh) => {
     for (let y = 0; y < hh; y += 24) {
       c.fillStyle = '#d9342b';
@@ -450,8 +479,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- noodle bed (top view of a tangle): tinted per dish
   B.fill(SET.noodlebed, '#b9b3a2', 0.45, 60);
+  yield 'bakeSetAtlas';
   B.region(SET.noodlebed, (c, h, ro, _m, w, hh) => {
     for (let pass = 0; pass < 3; pass++)
       for (let i = 0; i < 70; i++) {
@@ -481,8 +512,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
       }
   });
 
+  yield 'bakeSetAtlas';
   // ---- hard-boiled egg, cut face: white with a yolk
   B.fill(SET.egg, '#fbf8ee', 0.42);
+  yield 'bakeSetAtlas';
   B.region(SET.egg, (c, h, ro, _m, w, hh) => {
     const gr = c.createRadialGradient(w / 2, hh * 0.52, 2, w / 2, hh * 0.52, w * 0.27);
     gr.addColorStop(0, '#f2a51c');
@@ -504,8 +537,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- fish cake slice: white paste, a browned fried skin round the edge
   B.fill(SET.fishcake, '#f4efe2', 0.4);
+  yield 'bakeSetAtlas';
   B.region(SET.fishcake, (c, h, _ro, _m, w, hh) => {
     c.strokeStyle = '#b9763a';
     c.lineWidth = 9;
@@ -521,8 +556,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- char siew / roast meat slice: red-lacquered edge, grained lean meat
   B.fill(SET.meat, '#b9826a', 0.45);
+  yield 'bakeSetAtlas';
   B.region(SET.meat, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 80; i++) {
       const y = r() * hh;
@@ -544,8 +581,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     c.fillRect(0, hh - 10, w, 10);
   });
 
+  yield 'bakeSetAtlas';
   // ---- poached chicken: pale yellow skin with pores (top band), white grained meat below
   B.fill(SET.chicken, '#efe6d2', 0.5);
+  yield 'bakeSetAtlas';
   B.region(SET.chicken, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 70; i++) {
       const y = hh * 0.4 + r() * hh * 0.6;
@@ -570,8 +609,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- fried things (shallots, ikan bilis, fried chicken, fritters): blistered golden crust
   B.fill(SET.fried, '#c98a3a', 0.6, 100);
+  yield 'bakeSetAtlas';
   B.region(SET.fried, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 900; i++) {
       const x = r() * w, y = r() * hh, rad = 1 + r() * 4;
@@ -583,8 +624,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- a used tissue: creased white paper, a little grease
   B.fill(SET.tissueUsed, '#f7f5ef', 0.85);
+  yield 'bakeSetAtlas';
   B.region(SET.tissueUsed, (c, h, _ro, _m, w, hh) => {
     for (let i = 0; i < 120; i++) {
       const x = r() * w, y = r() * hh, a = r() * 6.28, L = 10 + r() * 50;
@@ -608,8 +651,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- leaf (bok choy, lettuce, coriander): veins. u across, v stem to tip
   B.fill(SET.leaf, '#3f7d2c', 0.45);
+  yield 'bakeSetAtlas';
   B.region(SET.leaf, (c, h, _ro, _m, w, hh) => {
     const gr = c.createLinearGradient(0, hh, 0, 0);
     gr.addColorStop(0, '#d2dcae');
@@ -635,8 +680,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
   });
   B.grain(SET.leaf, 12, 6, 10, 8);
 
+  yield 'bakeSetAtlas';
   // ---- cucumber slice: dark skin ring, pale flesh, seed chambers
   B.fill(SET.cucumber, '#27501c', 0.4);
+  yield 'bakeSetAtlas';
   B.region(SET.cucumber, (c, h, _ro, _m, w, hh) => {
     c.fillStyle = '#d7e8ae';
     c.beginPath();
@@ -656,6 +703,7 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- plain swatches for vertex-coloured bits: semi-matte, glossy (sauces), matte, ice
   B.fill(SET.plain, '#ffffff', 0.45);
   B.fill(SET.gloss, '#ffffff', 0.08);
@@ -663,8 +711,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
   B.fill(SET.ice, '#ffffff', 0.04);
   B.grain(SET.plain, 21, 3, 5, 8);
 
+  yield 'bakeSetAtlas';
   // ---- cleaning cloth: woven
   B.fill(SET.cloth, '#f2e9b8', 0.95);
+  yield 'bakeSetAtlas';
   B.region(SET.cloth, (c, h, _ro, _m, w, hh) => {
     for (let y = 0; y < hh; y += 3) for (let x = 0; x < w; x += 3) {
       const up = ((x / 3) + (y / 3)) % 2 === 0;
@@ -683,8 +733,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     c.fillRect(0, hh * 0.84, w, 4);
   });
 
+  yield 'bakeSetAtlas';
   // ---- chunky sauce (sambal, minced meat, gravy): glossy, lumpy; tinted per use
   B.fill(SET.sauce, '#e8e0d4', 0.14, 100);
+  yield 'bakeSetAtlas';
   B.region(SET.sauce, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 420; i++) {
       const x = r() * w, y = r() * hh, rad = 1.5 + r() * 5, v = r();
@@ -695,8 +747,10 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   // ---- tofu / tau pok: porous golden skin
   B.fill(SET.tofu, '#e9c88a', 0.6, 120);
+  yield 'bakeSetAtlas';
   B.region(SET.tofu, (c, h, _ro, _m, w, hh) => {
     for (let i = 0; i < 700; i++) {
       const x = r() * w, y = r() * hh, rad = 0.6 + r() * 2.2;
@@ -708,12 +762,17 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     }
   });
 
+  yield 'bakeSetAtlas';
   return B.textures(2.2);
 }
 
 // ------------------------------------------------------------------ printed things
 /** Can labels and ends, the tissue wrap, the buzzer face, the kopi cup's transfer band. */
 export function bakePrintAtlas(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; orm: THREE.CanvasTexture } {
+  return runSteps(bakePrintAtlasSteps());
+}
+/** bakePrintAtlas as steps (a yield between the painted regions), for building over several frames. */
+export function* bakePrintAtlasSteps(): Generator<string, { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; orm: THREE.CanvasTexture }, unknown> {
   const B = new Bake(PRINT_SIZE);
   B.fill({ x: 0, y: 0, w: PRINT_SIZE, h: PRINT_SIZE }, '#ffffff', 0.4);
   const r = lcg(4242);
@@ -775,8 +834,10 @@ export function bakePrintAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canv
     });
   });
 
+  yield 'bakePrintAtlas';
   // ---- can end: brushed aluminium, the scored opening, stamped rings (tab is geometry)
   B.fill(PRINT.cantop, '#cfd2d6', 0.32, 128, 1);
+  yield 'bakePrintAtlas';
   B.region(PRINT.cantop, (c, h, ro, _m, w, hh) => {
     for (let i = 0; i < 260; i++) {
       c.strokeStyle = `rgba(${r() < 0.5 ? 255 : 120},${r() < 0.5 ? 255 : 125},${130 + r() * 125},0.1)`;
@@ -799,8 +860,10 @@ export function bakePrintAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canv
     });
   });
 
+  yield 'bakePrintAtlas';
   // ---- tissue packet: printed flow-wrap (invented brand), glossy film
   B.fill(PRINT.tissue, '#ffffff', 0.22);
+  yield 'bakePrintAtlas';
   B.region(PRINT.tissue, (c, h, ro, _m, w, hh) => {
     c.fillStyle = '#f7fbff';
     c.fillRect(0, 0, w, hh);
@@ -859,8 +922,10 @@ export function bakePrintAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canv
       }
   });
 
+  yield 'bakePrintAtlas';
   // ---- buzzer: black puck, a numbered sticker, a ring of LEDs
   B.fill(PRINT.buzzer, '#141516', 0.38);
+  yield 'bakePrintAtlas';
   B.region(PRINT.buzzer, (c, h, ro, _m, w, hh) => {
     c.fillStyle = '#f4f0e6';
     c.fillRect(w * 0.2, hh * 0.3, w * 0.6, hh * 0.4);
@@ -885,8 +950,10 @@ export function bakePrintAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canv
   });
   B.grain(PRINT.buzzer, 3, 3, 6, 10);
 
+  yield 'bakePrintAtlas';
   // ---- kopi cup band: the thick white kopitiam cup with a green floral transfer
   B.fill(PRINT.kopiband, '#f6f3ea', 0.18);
+  yield 'bakePrintAtlas';
   B.region(PRINT.kopiband, (c, _h, _ro, _m, w, hh) => {
     c.strokeStyle = '#2f7d4f';
     c.lineWidth = 2;
@@ -919,18 +986,25 @@ export function bakePrintAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canv
     }
   });
 
+  yield 'bakePrintAtlas';
   return B.textures(1.6);
 }
 
 // ------------------------------------------------------------------ table and stools
 export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; orm: THREE.CanvasTexture } {
+  return runSteps(bakeFurnAtlasSteps());
+}
+/** bakeFurnAtlas as steps (a yield between the painted regions), for building over several frames. */
+export function* bakeFurnAtlasSteps(): Generator<string, { map: THREE.CanvasTexture; normal: THREE.CanvasTexture; orm: THREE.CanvasTexture }, unknown> {
   const B = new Bake(FURN_SIZE);
   B.fill({ x: 0, y: 0, w: FURN_SIZE, h: FURN_SIZE }, '#ffffff', 0.5);
   const r = lcg(77);
 
+  yield 'bakeFurnAtlas';
   // ---- table top (the instance colour is the laminate's colour; this is what years of use add):
   //      a duller, paler band where arms and trays rub, scratches, cup rings, stains
   B.fill(FURN.top, '#ffffff', 0.16);
+  yield 'bakeFurnAtlas';
   B.region(FURN.top, (c, h, ro, _m, w, hh) => {
     const cx = w / 2, cy = hh / 2, R = w / 2;
     // worn band: paler (scuffed white into the colour) and rougher toward the edge where diners sit
@@ -947,9 +1021,9 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
     wr.addColorStop(1, 'rgba(150,150,150,0.75)');
     ro.fillStyle = wr;
     ro.fillRect(0, 0, w, hh);
-    // four dull patches in front of the seats (on the diagonals)
-    for (let s = 0; s < 4; s++) {
-      const a = Math.PI / 4 + (s * Math.PI) / 2, px = cx + Math.cos(a) * R * 0.62, py = cy + Math.sin(a) * R * 0.62;
+    // dull patches in front of the seats
+    for (let s = 0; s < 6; s++) {
+      const a = Math.PI / 6 + (s * Math.PI) / 3, px = cx + Math.cos(a) * R * 0.62, py = cy + Math.sin(a) * R * 0.62;
       const g1 = ro.createRadialGradient(px, py, 0, px, py, R * 0.42);
       g1.addColorStop(0, 'rgba(165,165,165,0.55)');
       g1.addColorStop(1, 'rgba(165,165,165,0)');
@@ -1020,8 +1094,10 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
   });
   B.grain(FURN.top, 3, 1.5, 0, 5);
 
+  yield 'bakeFurnAtlas';
   // ---- edge band: rubbed pale along the top arris, scuffs
   B.fill(FURN.edge, '#ffffff', 0.3);
+  yield 'bakeFurnAtlas';
   B.region(FURN.edge, (c, h, ro, _m, w, hh) => {
     c.fillStyle = 'rgba(235,228,214,0.28)';
     c.fillRect(0, 0, w, hh * 0.3);
@@ -1039,12 +1115,15 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
     }
   });
 
+  yield 'bakeFurnAtlas';
   // ---- underside of the top: raw dark board
   B.fill(FURN.under, '#3a3632', 0.85);
   B.grain(FURN.under, 8, 8, 12, 14, 2);
 
+  yield 'bakeFurnAtlas';
   // ---- stool seat (planar, from above): glossy gelcoat, worn matt and pale at the rim, scratched
   B.fill(FURN.seat, '#ffffff', 0.2);
+  yield 'bakeFurnAtlas';
   B.region(FURN.seat, (c, h, ro, _m, w, hh) => {
     const cx = w / 2, cy = hh / 2, R = w / 2;
     const wr = ro.createRadialGradient(cx, cy, R * 0.1, cx, cy, R);
@@ -1086,8 +1165,10 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
     c.fillRect(0, 0, w, hh);
   });
 
+  yield 'bakeFurnAtlas';
   // ---- black painted steel: satin, chipped to bare metal and rust low down (v = 0 is the floor)
   B.fill(FURN.paint, '#1c1c1e', 0.42, 128, 0.2);
+  yield 'bakeFurnAtlas';
   B.region(FURN.paint, (c, h, ro, m, w, hh) => {
     for (let i = 0; i < 46; i++) {
       const x = r() * w, y = hh - r() * r() * r() * hh, rad = 0.8 + r() * 2.6, rust = r() < 0.5;
@@ -1120,8 +1201,10 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
   });
   B.grain(FURN.paint, 4, 3, 5, 10);
 
+  yield 'bakeFurnAtlas';
   // ---- concrete footing: trowelled grey haunch, darker and dirtier at the floor
   B.fill(FURN.concrete, '#7d7a73', 0.9);
+  yield 'bakeFurnAtlas';
   B.region(FURN.concrete, (c, h, _ro, _m, w, hh) => {
     for (let i = 0; i < 500; i++) {
       const x = r() * w, y = r() * hh, rad = 0.6 + r() * 2.4, v = r();
@@ -1149,6 +1232,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
   });
   B.grain(FURN.concrete, 6, 9, 22, 12);
 
+  yield 'bakeFurnAtlas';
   return B.textures(2.0);
 }
 

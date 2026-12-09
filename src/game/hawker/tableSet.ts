@@ -8,10 +8,10 @@
 // pair and a 256 decal sheet.
 import * as THREE from 'three';
 import type { ScatterOpts } from './scatter';
-import { bakeCondensation, bakeDecals, bakeFurnAtlas, bakePrintAtlas, bakeSetAtlas, DECAL } from './tableTex';
+import { bakeCondensation, bakeDecals, bakeFurnAtlasSteps, bakePrintAtlasSteps, bakeSetAtlasSteps, DECAL } from './tableTex';
 import * as TG from './tableGeo';
 import { brothGeo, dishGeo, leftoverGeo } from './tableFood';
-import { MEALS, MX_STOOL_COLOURS, MX_STOOL_TOP, MX_TABLE_COLOURS, mxSeatPos, type Placed, type TableSpec } from './tableLayout';
+import { MEALS, MX_SEAT_COUNT, MX_STOOL_COLOURS, MX_STOOL_TOP, MX_TABLE_COLOURS, mxSeatPos, type Placed, type TableSpec } from './tableLayout';
 import { TABLE_TOP_H } from './tableFar';
 import * as G from './propGeo';
 
@@ -39,7 +39,22 @@ export interface TableKit {
 type Keep = <T extends THREE.Material | THREE.Texture>(x: T) => T;
 let live: TableKit | null = null;
 export function makeTableKit(keep: Keep): TableKit {
-  const furn = bakeFurnAtlas(), set = bakeSetAtlas(), print = bakePrintAtlas(), cond = bakeCondensation(), decals = keep(bakeDecals());
+  const it = makeTableKitSteps(keep);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+/** makeTableKit as steps: one atlas bake per step (each is tens of milliseconds). */
+export function* makeTableKitSteps(keep: Keep): Generator<string, TableKit, unknown> {
+  const furn = yield* bakeFurnAtlasSteps();
+  yield 'furnAtlas';
+  const set = yield* bakeSetAtlasSteps();
+  yield 'setAtlas';
+  const print = yield* bakePrintAtlasSteps();
+  yield 'printAtlas';
+  const cond = bakeCondensation(), decals = keep(bakeDecals());
+  yield 'decals';
   for (const t of [furn, set, print]) {
     keep(t.map);
     keep(t.normal);
@@ -114,7 +129,7 @@ export function emitFurniture(S: Sink, K: TableKit, lod: TG.Lod, base: THREE.Mat
   S.add(TG.tableUnderGeo(lod), K.steel, at(base, 0, T, 0), o);
   S.add(TG.pedestalGeo(lod, T - TG.TOP_THICK), K.steel, at(base, 0, 0, 0), { ...o, shadow: true });
   S.add(TG.tableFootingGeo(lod), K.steel, at(base, 0, 0, 0), { ...o, shadow: true });
-  for (let s = 0; s < 4; s++) {
+  for (let s = 0; s < MX_SEAT_COUNT; s++) {
     const p = mxSeatPos(s);
     S.add(TG.stoolSeatGeo(lod), K.top, at(base, p.x, MX_STOOL_TOP, p.z, s * 1.7 + (e.spin ?? 0)), { ...o, shadow: true, color: MX_STOOL_COLOURS[e.stoolColour] });
     S.add(TG.stoolPostGeo(lod, MX_STOOL_TOP - 0.04), K.steel, at(base, p.x, 0, p.z, s), { ...o, shadow: true });

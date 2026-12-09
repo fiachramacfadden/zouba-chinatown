@@ -2,6 +2,9 @@
 // stacked drink crates and bottled-water packs, young coconuts heaped on a crate, sugarcane bundles
 // against the pilaster, styrofoam fish boxes, cartons, a wheeled shopping trolley, a flat hand
 // truck with cartons, black bin bags, stacked stools and a cool box. Shut stalls collect it too.
+// Third pass, the one-off things at the fronts (2024 (05), (07), (08), (09)): handwritten cardboard
+// signs propped against the counter or taped to a shutter, woven rice sacks, red mesh and clear
+// plastic produce bags, a mop standing in its wringer bucket.
 //
 // `spillPlan(U)` decides (pure data, from the unit's seed and trade); `emitSpillFar()` draws plain
 // coloured blocks in the hall's zone meshes; `makeSpillKit()` / `dressSpill()` draw the close-up
@@ -13,7 +16,7 @@
 // carton 12 / 12; trolley bag 620 / 24; hand truck 520 / 36; bin bag 140 / 12; cool box 260 / 12.
 // No textures of its own.
 import * as THREE from 'three';
-import { rand } from '../hawkerArt';
+import { canvasTex, rand } from '../hawkerArt';
 import { MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
 import * as G from './propGeo';
 import type { PropMats } from './propMats';
@@ -21,7 +24,7 @@ import type { ScatterOpts } from './scatter';
 
 const SW = MX_SLOT_W;
 
-export type SpillKind = 'crates' | 'water' | 'coconuts' | 'cane' | 'styro' | 'cartons' | 'trolleyBag' | 'handTruck' | 'binBags' | 'stools' | 'coolBox';
+export type SpillKind = 'crates' | 'water' | 'coconuts' | 'cane' | 'styro' | 'cartons' | 'trolleyBag' | 'handTruck' | 'binBags' | 'stools' | 'coolBox' | 'cardSign' | 'riceSack' | 'produce' | 'mop';
 export interface SpillItem {
   kind: SpillKind;
   x: number;
@@ -35,11 +38,14 @@ export interface SpillItem {
 
 const DRINKS = new Set(['kopi', 'toast', 'sugarcane', 'coconut', 'fridge_drinks', 'shaved_ice']);
 const WET = new Set(['oyster', 'soup_pot', 'porridge', 'noodle', 'trays', 'steamer']);
+const RICE = new Set(['chicken', 'padang', 'biryani', 'trays', 'porridge', 'wok']);
 
 /** weights per kind for a trade (open stalls); shut stalls get the storage things */
 function weights(pk: string, closed: boolean): [SpillKind, number][] {
-  if (closed) return [['cartons', 3], ['crates', 2], ['stools', 2], ['binBags', 1.5], ['handTruck', 1], ['styro', 1], ['trolleyBag', 1]];
-  const w: [SpillKind, number][] = [['cartons', 2], ['binBags', 1.6], ['trolleyBag', 1.2], ['stools', 1], ['handTruck', 0.6], ['crates', 1], ['water', 0.6]];
+  if (closed) return [['cartons', 3], ['crates', 2], ['stools', 2], ['binBags', 1.5], ['handTruck', 1], ['styro', 1], ['trolleyBag', 1], ['cardSign', 2.4], ['mop', 1.2], ['riceSack', 0.8]];
+  const w: [SpillKind, number][] = [['cartons', 2], ['binBags', 1.6], ['trolleyBag', 1.2], ['stools', 1], ['handTruck', 0.6], ['crates', 1], ['water', 0.6], ['cardSign', 1.4], ['produce', 1.3], ['mop', 0.9]];
+  if (RICE.has(pk)) w.push(['riceSack', 3]);
+  if (!DRINKS.has(pk)) w.push(['produce', 1.2]);
   if (DRINKS.has(pk)) w.push(['crates', 4], ['water', 3], ['coolBox', 1.5]);
   if (pk === 'coconut') w.push(['coconuts', 12]);
   if (pk === 'sugarcane') w.push(['cane', 12], ['coolBox', 1]);
@@ -84,7 +90,7 @@ export function spillPlan(U: MaxwellUnit, queueSide: number, drum: boolean, tubs
     if (i === 1 && (kind === 'handTruck' || kind === 'coconuts')) kind = 'cartons';
     if (i === 2 && kind === 'handTruck') kind = 'binBags';
     const [x, z] = slots[i];
-    const n = kind === 'crates' ? 2 + Math.floor(r() * 4) : kind === 'water' ? 2 + Math.floor(r() * 3) : kind === 'coconuts' ? 14 + Math.floor(r() * 16) : kind === 'styro' ? 1 + Math.floor(r() * 3) : kind === 'cartons' ? 1 + Math.floor(r() * 3) : kind === 'binBags' ? 1 + Math.floor(r() * 2) : kind === 'stools' ? 3 + Math.floor(r() * 5) : 1;
+    const n = kind === 'cardSign' ? (U.closed ? 1 : 0) : kind === 'riceSack' ? 1 + Math.floor(r() * 3) : kind === 'produce' ? 2 + Math.floor(r() * 3) : kind === 'crates' ? 2 + Math.floor(r() * 4) : kind === 'water' ? 2 + Math.floor(r() * 3) : kind === 'coconuts' ? 14 + Math.floor(r() * 16) : kind === 'styro' ? 1 + Math.floor(r() * 3) : kind === 'cartons' ? 1 + Math.floor(r() * 3) : kind === 'binBags' ? 1 + Math.floor(r() * 2) : kind === 'stools' ? 3 + Math.floor(r() * 5) : 1;
     out.push({ kind, x: x + (r() - 0.5) * 0.08, z: z + (r() - 0.5) * 0.08, ry: (r() - 0.5) * 0.35 + (kind === 'trolleyBag' ? (r() - 0.5) * 2 : 0), n, c: Math.floor(r() * 16) });
   }
   return out;
@@ -94,6 +100,20 @@ const CRATE = ['#f2b705', '#2e7d32', '#c62828', '#1e5cb0', '#2a2a2a'];
 const BAG = ['#d0467e', '#9a2238', '#27436e', '#5a4a8a', '#3e6b3a'];
 const COOL = ['#c62828', '#1e5cb0', '#2e8a5a'];
 const STOOL = ['#c8261f', '#1f5fb0', '#e0a400'];
+/** woven sack print bands (plain colours: no brand marks) */
+const SACK = ['#2e7d32', '#c62828', '#1e5cb0', '#b8860b'];
+/** the handwritten notes on the cardboard signs: invented, the kind of thing written at hawker stalls */
+const NOTES: [string, string][] = [
+  ['今日休息', 'CLOSED TODAY'],
+  ['卖完', 'SOLD OUT'],
+  ['暂停营业', 'CLOSED 2 WEEKS'],
+  ['请排队', 'PLS Q HERE'],
+  ['5分钟回来', 'BACK 5 MIN'],
+  ['星期一休息', 'CLOSED MON'],
+  ['只收现金', 'CASH ONLY'],
+  ['招聘', 'HELPER WANTED'],
+];
+export const CARD_NOTES = NOTES.length;
 
 // ------------------------------------------------------------------ far
 /** Plain coloured blocks for the far level (one vertex-coloured material per zone). */
@@ -117,6 +137,10 @@ export function emitSpillFar(add: (geo: THREE.BufferGeometry, colour: string, lo
       case 'binBags': box(0.5, 0.42 + 0.1 * it.n, 0.42, '#161616', (0.42 + 0.1 * it.n) / 2); break;
       case 'stools': box(0.32, 0.44 + 0.13 * (it.n - 1), 0.32, STOOL[it.c % STOOL.length], (0.44 + 0.13 * (it.n - 1)) / 2); break;
       case 'coolBox': box(0.6, 0.42, 0.4, COOL[it.c % COOL.length]); break;
+      case 'cardSign': if (it.n === 1 && it.c % 3 === 0) box(0.38, 0.6, 0.01, '#b08a58', 1.35, 0, -it.z - 0.03); else box(0.38, 0.55, 0.02, '#b08a58', 0.3, 0, -0.1); break;
+      case 'riceSack': box(0.5, 0.26 * it.n, 0.36, '#e8e4d8'); break;
+      case 'produce': box(0.45, 0.3, 0.32, it.c % 2 ? '#a8322a' : '#7aa24a'); break;
+      case 'mop': box(0.36, 0.3, 0.28, '#e3b51c'); box(0.03, 1.3, 0.03, '#9a9c9e', 0.65); break;
     }
   }
 }
@@ -135,8 +159,16 @@ export interface SpillKit {
   bottleBrown: THREE.Material;
   bottleClear: THREE.Material;
   frame: THREE.Material;
+  /** cardboard with a handwritten note (geometry per note: the uvs pick the note) */
+  cardNote: THREE.Material;
+  sack: THREE.Material;
+  mesh: THREE.Material;
+  bagClear: THREE.Material;
+  veg: THREE.Material;
+  mopHead: THREE.Material;
+  cardGeos: THREE.BufferGeometry[];
   M: PropMats;
-  geo: Record<'crate' | 'crateTops' | 'packBottles' | 'packCaps' | 'packWrap' | 'coconut' | 'trimmed' | 'cane' | 'tie' | 'styroBox' | 'styroLid' | 'carton' | 'tapeStrip' | 'bagBody' | 'bagFrame' | 'wheel' | 'truckDeck' | 'truckHandle' | 'castor' | 'binBag' | 'coolBody' | 'coolLid' | 'stool', THREE.BufferGeometry>;
+  geo: Record<'sack' | 'sackBand' | 'lump' | 'bucket' | 'wringer' | 'mopHandle' | 'mopHead' | 'crate' | 'crateTops' | 'packBottles' | 'packCaps' | 'packWrap' | 'coconut' | 'trimmed' | 'cane' | 'tie' | 'styroBox' | 'styroLid' | 'carton' | 'tapeStrip' | 'bagBody' | 'bagFrame' | 'wheel' | 'truckDeck' | 'truckHandle' | 'castor' | 'binBag' | 'coolBody' | 'coolLid' | 'stool', THREE.BufferGeometry>;
 }
 
 type Keep = <T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T) => T;
@@ -241,7 +273,106 @@ export function makeSpillKit(keep: Keep, M: PropMats, stool: THREE.BufferGeometr
     const ear = (s: number) => new THREE.ConeGeometry(0.03, 0.12, 5).rotateZ(s * 0.9).translate(s * 0.05, 0.6, 0);
     return G.mergeAll([g, knot, ear(1), ear(-1)]);
   })();
+  // cardboard notes: a 4 x 2 atlas of torn card pieces with marker writing (Chinese over English)
+  const noteTex = keep(
+    canvasTex(512, 512, (g) => {
+      const rr = rand(4711);
+      for (let i = 0; i < NOTES.length; i++) {
+        const x0 = (i % 4) * 128, y0 = Math.floor(i / 4) * 256;
+        // corrugated card, a darker torn edge, tape marks at the corners
+        g.fillStyle = ['#b48c5a', '#a8804e', '#bf9a66', '#9e7a4a'][i % 4];
+        g.fillRect(x0, y0, 128, 256);
+        for (let k = 0; k < 40; k++) {
+          g.fillStyle = `rgba(80,55,25,${0.04 + rr() * 0.06})`;
+          g.fillRect(x0, y0 + rr() * 256, 128, 1 + rr() * 2);
+        }
+        g.strokeStyle = 'rgba(70,45,20,0.55)';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(x0 + 2, y0 + 2);
+        for (let t = 0; t <= 8; t++) g.lineTo(x0 + 2 + (t / 8) * 124, y0 + 2 + rr() * 5);
+        g.stroke();
+        for (const [cx, cy] of [[x0 + 14, y0 + 10], [x0 + 114, y0 + 12]]) {
+          g.fillStyle = 'rgba(235,230,210,0.55)';
+          g.fillRect(cx - 12, cy - 5, 24, 10);
+        }
+        // marker: Chinese large, English small, each a little crooked
+        const [zh, en] = NOTES[i];
+        g.save();
+        g.translate(x0 + 64, y0 + 112);
+        g.rotate((rr() - 0.5) * 0.12);
+        g.fillStyle = i % 3 === 1 ? '#a8141a' : '#15161a';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const fs = Math.min(46, Math.floor(118 / Math.max(2, zh.length)) + 6);
+        g.font = `bold ${fs}px "PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif`;
+        g.fillText(zh, 0, -18);
+        g.font = `bold ${en.length > 10 ? 15 : 19}px "Marker Felt","Comic Sans MS","Segoe Print",cursive`;
+        g.fillText(en, 0, 44);
+        g.restore();
+      }
+    })
+  );
+  noteTex.anisotropy = 4;
+  const cardGeos = NOTES.map((_, i) => {
+    // a sheet of card 0.38 x 0.6, bowed a little; uvs onto its atlas cell
+    const pg = new THREE.PlaneGeometry(0.38, 0.6, 2, 3);
+    const pa = pg.getAttribute('position'), uv = pg.getAttribute('uv');
+    for (let k = 0; k < pa.count; k++) {
+      pa.setZ(k, 0.012 * Math.cos(pa.getX(k) * 6) - 0.006);
+      uv.setXY(k, ((i % 4) + uv.getX(k)) / 4, 1 - (Math.floor(i / 4) + 1 - uv.getY(k)) / 2);
+    }
+    pg.computeVertexNormals();
+    pg.translate(0, 0.3, 0);
+    return named(`spillCard${i}`, pg);
+  });
+  // a woven sack of rice: a slumped pillow with a printed band
+  const sack = (() => {
+    const g = G.roundBoxGeo(0.5, 0.26, 0.36, 0.1, 3).clone();
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // flatter and wider at the foot, ears at the sewn ends
+      const f = 1 + (y < 0 ? 0.06 : -0.04);
+      p.setXYZ(i, x * f * (1 + 0.08 * Math.abs(z) * 4 * (Math.abs(x) > 0.2 ? 1 : 0)), y + 0.13 + 0.02 * Math.sin(x * 9) * Math.sin(z * 11), z * f);
+    }
+    g.computeVertexNormals();
+    return g;
+  })();
+  const sackBand = G.roundBoxGeo(0.12, 0.262, 0.362, 0.1, 3).clone().translate(0.1, 0.131, 0);
+  // a filled bag (onions in red mesh, greens in clear plastic): a lumpy egg
+  const lump = (() => {
+    const g = new THREE.IcosahedronGeometry(0.16, 2);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 1 + 0.09 * Math.sin(x * 40) * Math.sin(y * 35) * Math.sin(z * 30);
+      p.setXYZ(i, x * n * 1.15, (y * n * 0.85 + 0.15) * (y > 0.1 ? 1.15 : 1), z * n);
+    }
+    g.computeVertexNormals();
+    return g;
+  })();
+  const bucket = G.mergeAll([
+    G.lathe([[0.0005, 0], [0.17, 0], [0.19, 0.05], [0.2, 0.3], [0.21, 0.31], [0.0005, 0.31]], 16, [1, 3]),
+    new THREE.TorusGeometry(0.2, 0.008, 4, 16).rotateX(Math.PI / 2).translate(0, 0.31, 0).toNonIndexed(),
+  ].map((x) => (x.index ? x.toNonIndexed() : x)));
+  const wringer = G.mergeAll([new THREE.BoxGeometry(0.2, 0.14, 0.16).translate(0.08, 0.38, 0), new THREE.BoxGeometry(0.03, 0.03, 0.4).translate(0.18, 0.5, 0)].map((x) => x.toNonIndexed()));
+  const mopHandle = new THREE.CylinderGeometry(0.012, 0.012, 1.35, 6).translate(0, 0.68, 0);
+  const mopHead = (() => {
+    const g = new THREE.ConeGeometry(0.12, 0.3, 12, 3, true);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + 0.15 * Math.sin(i * 1.7)));
+    g.computeVertexNormals();
+    return g.rotateX(Math.PI).translate(0, 0.15, 0);
+  })();
   return {
+    cardNote: keep(new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.92, side: THREE.DoubleSide })),
+    sack: std('#e6e2d6', { roughness: 0.85 }),
+    mesh: std('#a02a22', { roughness: 0.75 }),
+    bagClear: keep(new THREE.MeshPhysicalMaterial({ color: '#7f9e52', roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2 })),
+    veg: std('#6f8f3a', { roughness: 0.7 }),
+    mopHead: std('#c9c4b6', { roughness: 0.95 }),
+    cardGeos,
     plastic: std('#ffffff', { roughness: 0.48 }),
     card: std('#a8814f', { roughness: 0.92 }),
     tape: std('#c9a46a', { roughness: 0.35 }),
@@ -256,6 +387,13 @@ export function makeSpillKit(keep: Keep, M: PropMats, stool: THREE.BufferGeometr
     frame: std('#8d9195', { metalness: 0.7, roughness: 0.4 }),
     M,
     geo: {
+      sack: named('spillSack', sack),
+      sackBand: named('spillSackBand', sackBand),
+      lump: named('spillLump', lump),
+      bucket: named('spillBucket', bucket),
+      wringer: named('spillWringer', wringer),
+      mopHandle: named('spillMopHandle', mopHandle),
+      mopHead: named('spillMopHead', mopHead),
       crate: named('spillCrate', crate),
       crateTops: named('spillCrateTops', crateTops),
       packBottles: named('spillPackBottles', pack.bottles),
@@ -371,6 +509,34 @@ export function dressSpill(S: NearSink, K: SpillKit, items: SpillItem[], at: At,
       case 'coolBox':
         S.add(g.coolBody, K.plastic, P(0, 0, 0), { shadow: true, color: COOL[it.c % COOL.length] });
         S.add(g.coolLid, K.plastic, P(0, 0, 0), { color: '#f2f2ee' });
+        break;
+      case 'cardSign': {
+        // propped against the counter front, leaning back; at a shut stall taped to the shutter instead
+        const note = it.c % K.cardGeos.length;
+        if (it.n === 1 && it.c % 3 === 0) S.add(K.cardGeos[note], K.cardNote, P(0, 1.05, -it.z - 0.03, 0, 0, (r() - 0.5) * 0.08)); // on the shutter or the counter front
+        else S.add(K.cardGeos[note], K.cardNote, P(0, 0.0, -0.06, -0.2 - r() * 0.1, 0, (r() - 0.5) * 0.06));
+        break;
+      }
+      case 'riceSack':
+        for (let k = 0; k < it.n; k++) {
+          const m = P((r() - 0.5) * 0.06, k * 0.24, (r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.4 + (k % 2) * 0.3, (r() - 0.5) * 0.05);
+          S.add(g.sack, K.sack, m, { color: ['#ffffff', '#f2ecdc', '#e8e8e0'][k % 3] });
+          S.add(g.sackBand, K.sack, m, { color: SACK[(it.c + k) % SACK.length] });
+        }
+        break;
+      case 'produce':
+        for (let k = 0; k < it.n; k++) {
+          const onion = (it.c + k) % 3 !== 2;
+          S.add(g.lump, onion ? K.mesh : K.bagClear, P((k - (it.n - 1) / 2) * 0.26 + (r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.12, (r() - 0.5) * 0.3, r() * 6, (r() - 0.5) * 0.3, 0.85 + r() * 0.3, 0.8 + r() * 0.4, 0.85 + r() * 0.3), {
+            color: onion ? ['#ffffff', '#d88a5a', '#c8b060'][Math.floor(r() * 3)] : '#ffffff',
+          });
+        }
+        break;
+      case 'mop':
+        S.add(g.bucket, K.plastic, P(0, 0, 0), { color: ['#e3b51c', '#2a6fc0', '#c62828'][it.c % 3] });
+        S.add(g.wringer, K.plastic, P(0, 0, 0), { near: MID, color: '#3a3a3a' });
+        S.add(g.mopHead, K.mopHead, P(-0.02, 0.08, 0, 0, 0, 0.18), {});
+        S.add(g.mopHandle, K.M.steel, P(-0.02, 0.08, 0, 0, 0, 0.18), {});
         break;
     }
   }

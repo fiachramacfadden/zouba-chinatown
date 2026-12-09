@@ -99,12 +99,15 @@ const CELL_AT: [number, number][] = [[0, 0], [CELL, 0], [0, CELL], [CELL, CELL]]
 
 interface TileLook { base: [number, number, number]; vary: number; grout: string; rough: number; mottle: [number, number, number][] }
 const LOOK: TileLook[] = [
-  // ochre glazed tile: tan with a yellow cast, mottled glaze, glossy where it is not walked on
-  { base: [178, 153, 108], vary: 13, grout: '#5a5044', rough: 0.3, mottle: [[150, 124, 80], [204, 182, 134], [168, 142, 96]] },
-  // red-brown quarry tile: unglazed, flatter, flashed darker at the edges
-  { base: [142, 68, 48], vary: 11, grout: '#4a3229', rough: 0.52, mottle: [[110, 48, 34], [164, 86, 60], [128, 60, 44]] },
-  // pale grey-cream tile of the bands and borders
-  { base: [196, 190, 174], vary: 8, grout: '#5b554a', rough: 0.4, mottle: [[170, 164, 148], [214, 209, 196], [184, 176, 158]] },
+  // the seating field's glazed tile: an olive beige (2024-05-14 (02), (05): the open floor reads (93-99, 90-92,
+  // 59-66) in the photographs, R and G nearly equal, blue at 0.62 of red; earlier passes painted it a warm
+  // tan that rendered cream-yellow), mottled glaze, glossy where it is not walked on
+  { base: [106, 103, 72], vary: 8, grout: '#3a372d', rough: 0.3, mottle: [[92, 89, 60], [121, 117, 84], [100, 96, 66]] },
+  // red-brown quarry tile: unglazed, flatter, flashed darker at the edges; browner and duller than before
+  // (2024 (01): (96, 50, 37) in the end bay)
+  { base: [118, 66, 48], vary: 9, grout: '#3e2c24', rough: 0.52, mottle: [[96, 52, 38], [134, 80, 58], [108, 60, 44]] },
+  // the paler tile of the bands and borders: a grey beige, only a little lighter than the field
+  { base: [146, 140, 112], vary: 7, grout: '#47433a', rough: 0.4, mottle: [[128, 122, 98], [160, 154, 126], [138, 130, 104]] },
 ];
 
 function paintTiles(c: G2, h: G2, ro: G2, ox: number, oy: number, L: TileLook, seed: number) {

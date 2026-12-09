@@ -6,7 +6,7 @@
 // Triangles: table and four stools 248; a served seat 30 to 70.
 import * as THREE from 'three';
 import {
-  MX_STOOL_COLOURS, MX_STOOL_SEAT_R, MX_STOOL_TOP, MX_TABLE_COLOURS, MX_TABLE_R, mxSeatPos, type Placed, type TableSpec,
+  MX_SEAT_COUNT, MX_STOOL_COLOURS, MX_STOOL_SEAT_R, MX_STOOL_TOP, MX_TABLE_COLOURS, MX_TABLE_R, mxSeatPos, type Placed, type TableSpec,
 } from './tableLayout';
 
 export const TABLE_TOP_H = 0.7625;
@@ -61,13 +61,13 @@ function tin(rTop: number, rBot: number, h: number, seg: number): THREE.BufferGe
 }
 const DRINK_MAT: Record<string, FarMat> = { kopi: 'kopi', teh_tarik: 'teh', sugarcane: 'sugarcane', bandung: 'bandung', lime_juice: 'lime', barley: 'barley' };
 
-/** Table top, pedestal, footing and the four stools. `base` puts the table's floor centre in place. */
+/** Table top, pedestal, footing and the stools. `base` puts the table's floor centre in place. */
 export function farFurniture(add: FarAdd, base: THREE.Matrix4, colour: number, stoolColour = 0) {
   const top: FarMat = colour ? 'top1' : 'top0';
   add(top, tin(MX_TABLE_R, MX_TABLE_R - 0.012, TABLE_THICK, 28), at(base, 0, TABLE_TOP_H - TABLE_THICK / 2, 0));
   add('black', new THREE.CylinderGeometry(0.036, 0.036, TABLE_TOP_H - TABLE_THICK - 0.05, 4, 1, true), at(base, 0, (TABLE_TOP_H - TABLE_THICK + 0.05) / 2, 0, Math.PI / 4));
   add('footing', tin(0.05, 0.27, 0.07, 4), at(base, 0, 0.035, 0, Math.PI / 4));
-  for (let s = 0; s < 4; s++) {
+  for (let s = 0; s < MX_SEAT_COUNT; s++) {
     const p = mxSeatPos(s);
     add((['stool0', 'stool1', 'stool2'] as FarMat[])[stoolColour], tin(MX_STOOL_SEAT_R, MX_STOOL_SEAT_R - 0.012, 0.04, 10), at(base, p.x, MX_STOOL_TOP - 0.02, p.z));
     add('black', new THREE.CylinderGeometry(0.03, 0.03, MX_STOOL_TOP - 0.1, 5, 1, true), at(base, p.x, (MX_STOOL_TOP - 0.04 + 0.06) / 2, p.z));

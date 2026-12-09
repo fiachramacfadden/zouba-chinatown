@@ -199,6 +199,9 @@ export function applyHallLight(hall: THREE.Object3D) {
           `#include <project_vertex>
 {
   vec4 hw = vec4(transformed, 1.0);
+  #ifdef USE_BATCHING
+  hw = batchingMatrix * hw;
+  #endif
   #ifdef USE_INSTANCING
   hw = instanceMatrix * hw;
   #endif

@@ -91,8 +91,8 @@ import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
 import { playMandarinPronunciation } from '../services/geminiClient';
-import { DRESS_RANGE, FREE_RANGE, MaxwellDressing } from './hawker/maxwellDressing';
-import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ } from './chinatownGps';
+import { FREE_RANGE, MX_PREBUILD_RANGE, MaxwellDressing } from './hawker/maxwellDressing';
+import { MAXWELL_CENTER_X as MX_CX, MAXWELL_CENTER_Z as MX_CZ, MAXWELL_ROT_Y } from './chinatownGps';
 
 const BLOCKED_WORDS = {
   walk: { hanzi: '走', pinyin: 'zǒu', english: 'walk' },
@@ -2777,49 +2777,128 @@ export class GameEngine {
   }
 
   /**
-   * Maxwell's close-up dressing (hawker/maxwellDressing.ts): built when the camera comes within
-   * DRESS_RANGE of the hall, freed beyond FREE_RANGE. While it is up, the hall's simple stall props
-   * and steam puffs are hidden. Its reflection probe is captured a few frames after the build.
+   * Maxwell's close-up dressing (hawker/maxwellDressing.ts). Nothing of it is made in one frame:
+   * from MX_PREBUILD_RANGE (well before the doors) it is built a few milliseconds a frame, its
+   * programs are compiled a few at a time (the driver compiles them in the background), its
+   * textures are uploaded one or two a frame, and its reflection probe is rendered one cube face a
+   * frame with only the hall in the scene. Only then does it join the scene; its zones swap in as
+   * the camera comes within reach of them. Freed beyond FREE_RANGE.
+   * `window.__mxPerf` records the longest single step of each stage (ms).
    */
   private mxDressing: MaxwellDressing | null = null;
-  private mxDressingFrames = 0;
+  private mxStage: Generator<string, void, unknown> | null = null;
   private mxProbeTod = '';
   private updateMaxwellDressing(t: number) {
     const lod = this.city?.maxwellStallLod;
     if (!lod || !this.gpuReady) return;
     const c = this.camera.position;
     const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
-    if (!this.mxDressing && d < DRESS_RANGE) {
+    const perf = ((window as any).__mxPerf ??= { stages: {} as Record<string, number> });
+    if (!this.mxDressing && d < MX_PREBUILD_RANGE) {
       try {
-        this.mxDressing = new MaxwellDressing(this.quality.tier, lod);
-        this.scene.add(this.mxDressing.root);
-        this.mxDressingFrames = 0;
-        for (const p of this.city.steamParticles) p.mesh.visible = false;
+        this.mxDressing = new MaxwellDressing(this.quality.tier, lod, true);
+        this.mxStage = this.mxPrepare(this.mxDressing);
         (window as any).__mxDressing = this.mxDressing;
       } catch (e) {
         console.warn('Maxwell dressing failed', e);
         this.mxDressing = null;
       }
     } else if (this.mxDressing && d > FREE_RANGE) {
+      this.mxStage = null;
       this.mxDressing.dispose();
       this.mxDressing = null;
       for (const p of this.city.steamParticles) p.mesh.visible = true;
     }
     if (!this.mxDressing) return;
-    this.mxDressing.update(c, t);
-    // capture 30 frames after the build, and again 30 frames after the time of day changes (the night hall must
-    // not reflect the daylight)
-    if (this.timeOfDay !== this.mxProbeTod) {
+    // the night hall must not reflect the daylight: a new probe when the time of day changes
+    if (!this.mxStage && this.timeOfDay !== this.mxProbeTod) {
       this.mxProbeTod = this.timeOfDay;
-      if (this.mxDressingFrames > 30) this.mxDressingFrames = 0;
+      this.mxStage = this.mxProbeSteps(this.mxDressing);
     }
-    if (++this.mxDressingFrames === 30) {
+    if (this.mxStage) {
+      const t0 = performance.now();
+      let r: IteratorResult<string, void>;
       try {
-        this.mxDressing.captureProbe(this.renderer, this.scene, this.timeOfDay);
+        r = this.mxStage.next();
       } catch (e) {
-        console.warn('Maxwell probe failed', e);
+        console.warn('Maxwell dressing step failed', e);
+        r = { done: true, value: undefined };
       }
+      const k = r.done ? 'end' : r.value;
+      perf.stages[k] = Math.max(perf.stages[k] ?? 0, Math.round(performance.now() - t0));
+      if (r.done) this.mxStage = null;
     }
+    if (this.mxDressing.root.parent) this.mxDressing.update(c, t);
+  }
+
+  /** Is (x, z) under the Maxwell hall's roof (hall-local |x| < 15.5, |z| < 36)? */
+  private mxInside(x: number, z: number): boolean {
+    const dx = x - MX_CX, dz = z - MX_CZ;
+    const c = Math.cos(MAXWELL_ROT_Y), s = Math.sin(MAXWELL_ROT_Y);
+    // world = centre + R(ry) local, so local = R(-ry) world
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    return Math.abs(lx) < 15.5 && Math.abs(lz) < 36;
+  }
+
+  /** Build, compile, upload, probe, then join the scene: one short step per frame. */
+  private *mxPrepare(dr: MaxwellDressing): Generator<string, void, unknown> {
+    const t0 = performance.now();
+    while (!dr.step(4)) yield 'build';
+    (window as any).__mxPerf.buildMs = dr.info().buildMs;
+    // programs: the same variants warmObject would compile on scene.add, a few per frame
+    const root = dr.root;
+    this.splitTwoPassMaterials(root);
+    addSightFadeTree(root);
+    const layers = this.collectVariants(root);
+    const night = this.timeOfDay === 'night';
+    for (const layer of layers) for (let i = 0; i < layer.length; i += 6) {
+      this.compileLayers([layer.slice(i, i + 6)], night);
+      yield 'compile';
+    }
+    this.pendingAlt.push(root);
+    // textures: one upload per frame
+    const texs = new Set<THREE.Texture>();
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      for (const mm of (Array.isArray(m) ? m : m ? [m] : []) as any[]) for (const v of Object.values(mm)) if ((v as THREE.Texture)?.isTexture) texs.add(v as THREE.Texture);
+    });
+    for (const tx of texs) {
+      this.renderer.initTexture(tx);
+      yield 'upload';
+    }
+    // wait for the driver to finish the programs (KHR_parallel_shader_compile), without blocking a frame
+    const progs = (this.renderer.info.programs ?? []) as any[];
+    for (let i = 0; i < 240 && !progs.every((p) => !p.isReady || p.isReady()); i++) yield 'programs';
+    this.mxProbeTod = this.timeOfDay;
+    yield* this.mxProbeSteps(dr);
+    // in: the stand-in's zones swap for the dressing as the camera reaches them
+    this.scene.add(root); // nothing left to compile (the variants are marked seen)
+    for (const p of this.city.steamParticles) p.mesh.visible = false;
+    (window as any).__mxPerf.readyMs = Math.round(performance.now() - t0);
+    yield 'added';
+  }
+
+  /** The hall's reflection probe, one face a frame, with only the hall and its dressing drawn. */
+  private *mxProbeSteps(dr: MaxwellDressing): Generator<string, void, unknown> {
+    const hidden: THREE.Object3D[] = [];
+    const hall = this.city.maxwellStallLod;
+    const keep = new Set<THREE.Object3D>([dr.root]);
+    for (let o: THREE.Object3D | null = hall ?? null; o && o !== this.scene; o = o.parent) keep.add(o);
+    if (this.skyDome) keep.add(this.skyDome.mesh);
+    let lent = false;
+    const isolate = (on: boolean) => {
+      if (on) {
+        // the dressing draws for the probe even before it joins the scene (the plain add: no warm-up)
+        if (!dr.root.parent) (THREE.Object3D.prototype.add.call(this.scene, dr.root), (lent = true));
+        for (const o of this.scene.children) if (o.visible && !keep.has(o) && !(o as THREE.Light).isLight) (o.visible = false), hidden.push(o);
+      } else {
+        for (const o of hidden.splice(0)) o.visible = true;
+        if (lent) (THREE.Object3D.prototype.remove.call(this.scene, dr.root), (lent = false));
+      }
+    };
+    const t0 = performance.now();
+    for (const s of dr.probeSteps(this.renderer, this.scene, this.timeOfDay, isolate)) yield 'probe-' + s;
+    (window as any).__mxPerf.probeMs = Math.round(performance.now() - t0);
   }
 
   /**
@@ -7277,7 +7356,11 @@ export class GameEngine {
     // the previous map together with its own matrix, so shadows stay put and only lag one frame.
     const highShadows = this.quality.tier === 'high';
     const moved = st.x !== this.lastShadowX || st.z !== this.lastShadowZ;
-    if (this.perf.shadowEvery <= 1 || this.frameNo % this.perf.shadowEvery === 1 || (highShadows && (driving || moved))) {
+    // Inside the Maxwell hall the roof shades everything the camera can see: the sun map is redrawn only when its
+    // box steps (about every metre walked) or every 30 frames, not every other frame (its casters were 150-300 draw
+    // calls per update in the hall, people included).
+    const inHall = !driving && this.mxInside(this.camera.position.x, this.camera.position.z);
+    if (inHall ? moved || this.frameNo % 30 === 1 : this.perf.shadowEvery <= 1 || this.frameNo % this.perf.shadowEvery === 1 || (highShadows && (driving || moved))) {
       sm.needsUpdate = true;
       this.lastShadowX = st.x;
       this.lastShadowZ = st.z;

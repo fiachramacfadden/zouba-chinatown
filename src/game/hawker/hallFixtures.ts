@@ -89,8 +89,8 @@ export function fixturePlan(P: FixtureIn): FixturePlan {
     const n = r() < 0.3 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const kind = Math.floor(r() * 4.4);
-      // between two stools (the stools stand on the diagonals)
-      const a = Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.3;
+      // between two stools (six stools, at every 60 degrees from the table's x axis: here, sin/cos, at k * 60)
+      const a = Math.PI / 6 + Math.floor(r() * 6) * (Math.PI / 3) + (r() - 0.5) * 0.2;
       const rad = kind === 0 ? 0.5 : 0.62 + r() * 0.12;
       out.loose.push({ x: t.x + Math.sin(a) * rad, z: t.z + Math.cos(a) * rad, ry: a + (kind === 0 ? 0 : r() * 6.28), kind, tx: t.x, tz: t.z });
     }

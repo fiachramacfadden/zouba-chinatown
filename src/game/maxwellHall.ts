@@ -12,6 +12,7 @@ import { emitSpillFar } from './hawker/stallSpill';
 import { emitBayFarKit, FAR_GLASS, type FarPL } from './hawker/stallFar';
 import { fanGeo, hallSignTex, lanternGeo, ledDiscGeo, oldFanGeo, pendantGeo, roofPlan, signGeo, SIGN_SIZE, wallFanGeo, type RoofPlan } from './hawker/hallRoof';
 import { emitFixturesFar, fixturePlan, type FixturePlan } from './hawker/hallFixtures';
+import { collapseGroups, interiorCastersOff, mergedFans, mergeSameMaterial, type FanSpec } from './hawker/hallMerge';
 import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
@@ -645,6 +646,29 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       B.add(orangeSteel, new THREE.BoxGeometry(halfSpan * 2 + 0.6, 0.12, 0.2), mat4(bx, yb - 0.62, ez + Math.sign(ez) * 0.08));
     }
   }
+  // Columns at the stall lines (2024-05-14 (02), (05), (06)): orange square steel columns stand on the pilaster
+  // line between two stalls, one every second stall, up to an orange beam that runs along each stall line at
+  // the trusses' bottom chord; the aisle trusses bear on it. (Earlier passes had columns only behind the stalls.)
+  {
+    const lines = [-MX_OUTER_FRONT, -MX_INNER_FRONT, MX_INNER_FRONT, MX_OUTER_FRONT];
+    for (const fx of lines) {
+      const inward = Math.sign(fx) * (Math.abs(fx) === MX_OUTER_FRONT ? 1 : -1); // toward the stall's inside
+      const cx = fx + inward * 0.13;
+      for (const half of [-1, 1]) {
+        for (let k = 0; k <= 13; k += 2) {
+          const z = half * (MX_ROW_START + k * SLOT_W);
+          B.add(orangeSteel, tiledSteel(EAVE - 0.05, 0.22, 0.22).rotateZ(Math.PI / 2), mat4(cx, F + (EAVE - 0.05) / 2, z));
+          // base plate and a cap plate under the beam
+          B.add(orangeSteel, new THREE.BoxGeometry(0.34, 0.02, 0.34), mat4(cx, F + 0.01, z));
+          B.add(orangeSteel, new THREE.BoxGeometry(0.3, 0.02, 0.3), mat4(cx, F + EAVE - 0.4, z));
+        }
+      }
+      // the beam along the line, an I section read as web and two flanges
+      const len = (MX_ROW_END + 0.6) * 2;
+      B.add(orangeSteel, tiledSteel(len, 0.36, 0.012).rotateY(Math.PI / 2), mat4(cx, F + EAVE - 0.2, 0));
+      for (const fy of [-0.17, 0.17]) B.add(orangeSteel, tiledSteel(len, 0.014, 0.18).rotateY(Math.PI / 2), mat4(cx, F + EAVE - 0.2 + fy, 0));
+    }
+  }
   // lean-to perimeter walkway roofs
   for (const s of [-1, 1]) {
     const x0 = s * 15.7;
@@ -1026,17 +1050,20 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
     // two generations of fan, each at its own drop (one mesh each: the engine turns them)
     const fanCream = new THREE.MeshStandardMaterial({ color: '#e6dfcc', roughness: 0.55 });
+    // all fans of a material in one mesh, each turned about its own hub in the shader (hawker/hallMerge.ts)
     const fanGeos = new Map<string, THREE.BufferGeometry>();
+    const fanSpecs: FanSpec[] = [];
     for (const h of RP.fans) {
       const key = `${h.kind ?? 0}:${h.drop.toFixed(2)}`;
       let fan = fanGeos.get(key);
       if (!fan) fanGeos.set(key, (fan = h.kind === 1 ? oldFanGeo(h.drop) : fanGeo(h.drop)));
-      const hub = new THREE.Mesh(fan, h.kind === 1 ? fanCream : fanWhite);
-      hub.position.set(h.x, h.y, h.z);
-      hub.rotation.y = h.ry ?? 0;
-      hub.name = 'mxFan';
-      mg.add(hub);
-      out.ceilingFans.push(hub);
+      fanSpecs.push({ geo: fan, mat: h.kind === 1 ? fanCream : fanWhite, x: h.x, y: h.y, z: h.z, ry: h.ry ?? 0 });
+    }
+    {
+      const fans = mergedFans(fanSpecs);
+      for (const m of fans.meshes) mg.add(m);
+      out.ceilingFans.push(fans.driver);
+      fanGeos.forEach((g) => g.dispose());
     }
     for (const h of RP.battens) {
       flatAt(new THREE.BoxGeometry(0.12, 0.05, 1.26), '#e6e6e0', mat4(h.x, h.y, h.z));
@@ -1176,6 +1203,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   B.flush(mg);
   BL.flush(lod, false);
+  // fewer draw calls for the same picture (hawker/hallMerge.ts)
+  mg.traverse((o) => (o as THREE.Mesh).isMesh && Array.isArray((o as THREE.Mesh).material) && collapseGroups(o as THREE.Mesh));
+  mergeSameMaterial(mg);
+  interiorCastersOff(mg, 15.6, HALL_HALF_LEN - 0.5, F + EAVE - 0.3);
 }
 
 // Stainless stair railings and platform-edge guard rails at the Maxwell entrance.

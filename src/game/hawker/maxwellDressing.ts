@@ -33,6 +33,8 @@ import { dressSpill, makeSpillKit } from './stallSpill';
 import { setHallEnv } from '../maxwellLight';
 
 export const DRESS_RANGE = 75;
+/** the engine starts building the dressing (a few ms a frame) this far from the hall's centre */
+export const MX_PREBUILD_RANGE = 125;
 export const FREE_RANGE = 140;
 const F = MX_FLOOR;
 const SW = MX_SLOT_W;
@@ -693,13 +695,13 @@ export function makeBayDresser(keep: Keep, units: MaxwellUnit[]) {
 
 export class MaxwellDressing {
   readonly root = new THREE.Group();
-  private scatter = new Scatter(mxZone);
+  private scatter = new Scatter(mxZone, true);
   private zones = new Uint8Array(MX_ZONE_COUNT);
   private lod: { zone: number; small: number; mid: number; relief: number };
   private steam: Steam | null = null;
   private owned: (THREE.Material | THREE.Texture | THREE.BufferGeometry)[] = [];
   private probe: { cube: THREE.WebGLCubeRenderTarget; pm: THREE.WebGLRenderTarget | null; at: number; done: number; tag?: string } | null = null;
-  private stats = { meshes: 0, instances: 0, triangles: 0, buildMs: 0 };
+  private stats = { meshes: 0, instances: 0, triangles: 0, buildMs: 0, longestStep: ['', 0] as [string, number] };
   private _cam = new THREE.Vector3();
   private _inv = new THREE.Matrix4();
 
@@ -707,7 +709,7 @@ export class MaxwellDressing {
    * tier: the graphics tier (low / medium / high...); stand-in: the hall's simple stall props and
    * table food, one child group per zone (`userData.mxZone`), shown where the dressing is not.
    */
-  constructor(tier: string, private standIn: THREE.Object3D | null = null) {
+  constructor(tier: string, private standIn: THREE.Object3D | null = null, deferred = false) {
     this.lod = TIER_LOD[tier] ?? (tier.startsWith('ultra') || tier === 'epic' ? TIER_LOD.high : TIER_LOD.medium);
     SMALL = this.lod.small;
     MID = this.lod.mid;
@@ -719,9 +721,32 @@ export class MaxwellDressing {
     this.root.rotation.y = MAXWELL_ROT_Y;
     this.root.updateMatrixWorld(true);
     this.root.matrixAutoUpdate = false;
+    this.pending = this.steps();
+    if (!deferred) while (!this.step(Infinity));
+  }
+
+  /** The build as a sequence of short steps (deferred: the engine runs them a few ms a frame). */
+  private pending: Generator<string, void, unknown> | null = null;
+  /** Run build steps for up to `budgetMs`; true once the dressing is complete. */
+  step(budgetMs: number): boolean {
+    if (!this.pending) return true;
     const t0 = performance.now();
-    this.build();
-    this.stats.buildMs = Math.round(performance.now() - t0);
+    for (;;) {
+      const s0 = performance.now();
+      const r = this.pending.next();
+      const dt = performance.now() - s0;
+      this.stats.buildMs += dt;
+      if (dt > this.stats.longestStep[1]) this.stats.longestStep = [r.done ? 'end' : r.value, Math.round(dt)];
+      if (r.done) {
+        this.pending = null;
+        this.stats.buildMs = Math.round(this.stats.buildMs);
+        return true;
+      }
+      if (performance.now() - t0 >= budgetMs) return false;
+    }
+  }
+  get ready() {
+    return !this.pending;
   }
 
   info() {
@@ -733,15 +758,19 @@ export class MaxwellDressing {
     return x;
   }
 
-  private build() {
+  private *steps(): Generator<string, void, unknown> {
     const S = this.scatter;
     const units = maxwellStallLayout(MAXWELL_HERO_STALLS);
     const steam: SteamSource[] = [];
     const D = makeBayDresser((x) => this.keep(x), units);
+    yield 'materials';
     const { M, food, tissueMat, tissueCols, whiteCable, cable } = D;
     const whiteCables: THREE.BufferGeometry[] = [];
     const blackCables: THREE.BufferGeometry[] = [];
-    for (const U of units) D.dress(S, U, steam, whiteCables, blackCables);
+    for (const U of units) {
+      D.dress(S, U, steam, whiteCables, blackCables);
+      yield 'stall';
+    }
 
     // cables: one merged mesh per colour
     for (const [list, mat] of [[whiteCables, whiteCable], [blackCables, cable]] as const) {
@@ -753,6 +782,7 @@ export class MaxwellDressing {
       this.root.add(mesh);
     }
 
+    yield 'cables';
     // ---------------- lanterns under the roof and at the stall fronts (hallRoof.ts), close-up level
     {
       const RP = maxwellRoofPlan();
@@ -776,16 +806,22 @@ export class MaxwellDressing {
       }
     }
 
+    yield 'lanterns';
     // ---------------- fixtures and the things people leave about (hallFixtures.ts), close-up level
     {
       const signMat = this.keep(new THREE.MeshStandardMaterial({ map: this.keep(hallSignTex()), alphaTest: 0.5, roughness: 0.55 }));
       dressFixtures(S, (x) => this.keep(x), D.extras, M, maxwellFixturePlan(), F, signMat, MID, SMALL);
     }
 
+    yield 'fixtures';
     // ---------------- tables: plated food, drinks, tissue packets, trays
-    dressTables(S, M, food, (x) => this.keep(x), tissueMat, tissueCols);
+    yield* dressTables(S, M, food, (x) => this.keep(x), tissueMat, tissueCols);
+    yield 'tables';
 
     const st = S.build(this.root);
+    // Under the roof the sun never reaches these: no sun-shadow casters (they were 67 draw calls in each
+    // shadow pass from the aisle). The hall's light field (maxwellLight.ts) shades the interior.
+    this.root.traverse((o) => (o.castShadow = false));
     this.stats.meshes = st.meshes;
     this.stats.instances = st.instances;
     this.stats.triangles = st.triangles;
@@ -814,6 +850,21 @@ export class MaxwellDressing {
    * dressing in place), so stainless, glass and wet floors reflect the hall instead of the sky.
    */
   captureProbe(renderer: THREE.WebGLRenderer, scene: THREE.Scene, tag = '') {
+    const it = this.probeSteps(renderer, scene, tag);
+    while (!it.next().done);
+  }
+
+  /** True when the probe for `tag` (the time of day) is in place. */
+  hasProbe(tag = '') {
+    return !!this.probe?.pm && this.probe.tag === tag;
+  }
+
+  /**
+   * The probe capture as steps, one cube face per step, then the prefilter: the engine runs one a
+   * frame. `isolate(true)` hides what the probe need not see (the city, people); `isolate(false)`
+   * restores it. Sun shadows are not redrawn for the probe's faces (they would be, six times).
+   */
+  *probeSteps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, tag = '', isolate: (on: boolean) => void = () => {}): Generator<string, void, unknown> {
     if (this.probe?.pm && this.probe.tag === tag) return;
     // a new capture (time of day changed): the old probe goes once the new one is in place
     const old = this.probe?.pm ?? null;
@@ -824,18 +875,39 @@ export class MaxwellDressing {
     const cam = new THREE.CubeCamera(0.2, 120, cube);
     const p = new THREE.Vector3(-7.5, F + 1.7, 0).applyMatrix4(this.root.matrixWorld);
     cam.position.copy(p);
-    const steamVis = this.steam?.mesh.visible;
-    if (this.steam) this.steam.mesh.visible = false;
-    const prevTarget = renderer.getRenderTarget();
-    const prevXr = renderer.xr.enabled;
-    renderer.xr.enabled = false;
-    try {
-      cam.update(renderer, scene);
-    } finally {
-      renderer.setRenderTarget(prevTarget);
-      renderer.xr.enabled = prevXr;
-      if (this.steam && steamVis !== undefined) this.steam.mesh.visible = steamVis;
+    cam.updateMatrixWorld();
+    if (cam.coordinateSystem !== renderer.coordinateSystem) {
+      cam.coordinateSystem = renderer.coordinateSystem;
+      cam.updateCoordinateSystem();
     }
+    for (let face = 0; face < 6; face++) {
+      const steamVis = this.steam?.mesh.visible;
+      if (this.steam) this.steam.mesh.visible = false;
+      const prevTarget = renderer.getRenderTarget();
+      const prevFace = renderer.getActiveCubeFace();
+      const prevLevel = renderer.getActiveMipmapLevel();
+      const prevXr = renderer.xr.enabled;
+      const prevShadow = renderer.shadowMap.autoUpdate;
+      renderer.xr.enabled = false;
+      renderer.shadowMap.autoUpdate = false;
+      isolate(true);
+      try {
+        renderer.setRenderTarget(cube, face);
+        renderer.render(scene, cam.children[face] as THREE.Camera);
+      } finally {
+        isolate(false);
+        renderer.setRenderTarget(prevTarget, prevFace, prevLevel);
+        renderer.xr.enabled = prevXr;
+        renderer.shadowMap.autoUpdate = prevShadow;
+        if (this.steam && steamVis !== undefined) this.steam.mesh.visible = steamVis;
+      }
+      yield 'face';
+      if (this.disposed) {
+        cube.dispose();
+        return; // disposed meanwhile
+      }
+    }
+    cube.texture.needsPMREMUpdate = true;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const pm = pmrem.fromCubemap(cube.texture);
     pmrem.dispose();
@@ -847,7 +919,9 @@ export class MaxwellDressing {
     old?.dispose();
   }
 
+  private disposed = false;
   dispose() {
+    this.disposed = true;
     if (this.standIn) for (const g of this.standIn.children) g.visible = true;
     this.scatter.dispose();
     this.steam?.dispose();
