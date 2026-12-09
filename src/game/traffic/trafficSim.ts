@@ -14,7 +14,7 @@
 
 import { pointAt, type LaneGraph, type Track, type Turn } from './laneGraph';
 
-export type VKind = 'car' | 'taxi' | 'van' | 'lorry' | 'moto';
+export type VKind = 'car' | 'taxi' | 'van' | 'lorry' | 'moto' | 'bus';
 export type Mode = 'drive' | 'unpark' | 'park' | 'parked';
 export type Aspect = 'green' | 'amber' | 'red';
 
@@ -81,7 +81,7 @@ export interface Vehicle {
   mode: Mode;
   stopS: number;
   stopUntil: number;
-  stopKind: '' | 'taxi' | 'deliver' | 'drop' | 'park';
+  stopKind: '' | 'taxi' | 'deliver' | 'drop' | 'park' | 'bus';
   departAt: number;
   /** stopped at the kerb (taxi, delivery, drop-off) until departAt */
   held: boolean;
@@ -224,6 +224,16 @@ export interface SimOptions {
   taxiStands?: { x: number; z: number; lots: number }[];
   /** kerbside parked vehicles that may leave (the street dressing) */
   parked?: ParkSpot[];
+  /** LTA bus stops */
+  busStops?: { x: number; z: number; code: string }[];
+  /** bus corridors: the road the buses run along, the services on it (number, destination shown) and buses per hour at midday */
+  busLines?: BusLine[];
+}
+
+export interface BusLine {
+  road: string;
+  services: { no: string; dest: string }[];
+  perHour: number;
 }
 
 export class TrafficSim {
@@ -236,6 +246,9 @@ export class TrafficSim {
   occ: number[][];
   /** per lane: taxi stand positions along it */
   stands: Map<number, number[]> = new Map();
+  /** per kerb lane: bus stop positions along it */
+  busStopsAt: Map<number, number[]> = new Map();
+  private busLines: { line: BusLine; starts: number[]; next: number }[] = [];
   spots: ParkSpot[] = [];
   /** spots indexed by lane */
   spotsByLane: Map<number, number[]> = new Map();
@@ -260,6 +273,21 @@ export class TrafficSim {
       this.stands.set(p.track, l);
     }
     for (const sp of o.parked ?? []) this.addSpot(sp);
+    for (const bs of o.busStops ?? []) {
+      const p = this.nearestKerb(bs.x, bs.z, 13);
+      if (!p || p.lat < 0) continue;
+      const l = this.busStopsAt.get(p.track) ?? [];
+      l.push(p.s);
+      this.busStopsAt.set(p.track, l);
+    }
+    for (const line of o.busLines ?? []) {
+      // the upstream ends of the corridor: its kerb lanes no lane of the same road feeds
+      const kerb = this.laneIdx.map((i) => g.tracks[i]).filter((t) => t.name === line.road && t.idx === 0);
+      const fed = new Set<number>();
+      for (const t of kerb) for (const c of t.out) fed.add(g.tracks[c].out[0]);
+      const starts = kerb.filter((t) => !fed.has(t.id)).map((t) => t.id);
+      if (starts.length) this.busLines.push({ line, starts, next: 0 });
+    }
   }
 
   /** Nearest kerb lane point within r m: lane, s, lateral (+ left). */
@@ -323,6 +351,12 @@ export class TrafficSim {
       livery = pick(TAXI_LIVERIES, r.next());
       colour = livery === 'cdg' ? '#1f6ee8' : '#f7d000';
       len = 4.55;
+    } else if (kind === 'bus') {
+      // LTA's fleet is roughly half double-deckers
+      style = r.next() < 0.5 ? 'double' : 'single';
+      len = style === 'double' ? 11.4 : 12.0;
+      wid = 2.5;
+      colour = '#8fcf2f';
     } else if (kind === 'van') {
       style = 'van';
       colour = pick(VAN_COLOURS, r.next());
@@ -341,7 +375,7 @@ export class TrafficSim {
       len = 1.9;
       wid = 0.75;
     }
-    const heavy = kind === 'lorry';
+    const heavy = kind === 'lorry' || kind === 'bus';
     return {
       id: this.nextId++,
       kind,
@@ -379,8 +413,8 @@ export class TrafficSim {
       v0f: 0.85 + r.next() * 0.3,
       aMax: kind === 'moto' ? 2.6 : heavy ? 1.0 : 1.5 + r.next() * 0.5,
       bComf: heavy ? 1.6 : 2.2,
-      T: kind === 'moto' ? 0.9 : 1.1 + r.next() * 0.5,
-      s0: kind === 'moto' ? 1.0 : 1.8 + r.next() * 0.6,
+      T: kind === 'moto' ? 0.8 : 0.9 + r.next() * 0.4,
+      s0: kind === 'moto' ? 1.0 : 1.5 + r.next() * 0.5,
       x: 0,
       z: 0,
       yaw: 0,
@@ -427,10 +461,51 @@ export class TrafficSim {
       if (!clear) continue;
       this.place(this.newVehicle(pick(MIX, this.rng.next())), t.id, s, t.vmax * 0.5);
     }
+    // buses already on their corridors (about one per 250 m of corridor at midday)
+    for (const b of this.busLines) {
+      const kerb = this.laneIdx.map((i) => g.tracks[i]).filter((t) => t.name === b.line.road && t.idx === 0 && t.len > 30);
+      const corridor = kerb.reduce((a, t) => a + t.len, 0);
+      const n = Math.round(((corridor / 250) * b.line.perHour * hourFactor(this.hour)) / 24);
+      for (let k = 0; k < n && kerb.length; k++) {
+        const t = kerb[Math.floor(this.rng.next() * kerb.length)];
+        const s = 8 + this.rng.next() * (t.len - 16);
+        if (this.vehicles.some((o) => o.track === t.id && Math.abs(o.s - s) < 16)) continue;
+        this.placeBus(b.line, t.id, s);
+      }
+    }
     for (let i = 0; i < warmS / 0.25; i++) {
       ctx.t += 0.25;
       this.step(0.25, ctx, true);
     }
+  }
+
+  /** Buses of the real services on their corridors, at the hour's frequency. */
+  private spawnBuses(ctx: SimContext, warm: boolean) {
+    for (const b of this.busLines) {
+      if (ctx.t < b.next) continue;
+      const f = Math.max(0.25, hourFactor(this.hour));
+      b.next = ctx.t + (3600 / (b.line.perHour * f)) * (0.6 + this.rng.next() * 0.8);
+      const id = b.starts[Math.floor(this.rng.next() * b.starts.length)];
+      const t = this.g.tracks[id];
+      const occ = this.occ[id];
+      if (occ.some((i) => this.vehicles[i] && this.vehicles[i].s < 16)) continue;
+      if (!warm && Math.hypot(t.pts[0][0] - ctx.camX, t.pts[0][1] - ctx.camZ) < 90) continue;
+      this.placeBus(b.line, id, 6);
+    }
+  }
+
+  private placeBus(line: BusLine, track: number, s: number) {
+    const v = this.newVehicle('bus');
+    const sv = line.services[Math.floor(this.rng.next() * line.services.length)];
+    v.livery = `${sv.no}|${sv.dest}`;
+    v.aMax = 0.9;
+    v.bComf = 1.5;
+    v.T = 1.5;
+    v.s0 = 2.5;
+    v.v0f = 0.85;
+    (v as Vehicle & { busRoad?: string }).busRoad = line.road;
+    this.place(v, track, s, 6);
+    this.stats.buses = (this.stats.buses ?? 0) + 1;
   }
 
   private spawnAtSource(ctx: SimContext) {
@@ -467,6 +542,11 @@ export class TrafficSim {
           let w = CLASS_W[to.cls] * (ct.turn === 'S' ? 1.8 : ct.turn === 'U' ? 0.04 : 1);
           // lorries keep off the narrow streets
           if (v.kind === 'lorry' && to.cls >= 2) w *= 0.3;
+          // buses keep to their corridor
+          if (v.kind === 'bus') {
+            const road = (v as Vehicle & { busRoad?: string }).busRoad;
+            w = to.cls > 1 || ct.turn === 'U' ? 0 : to.name === road ? 50 : ct.turn === 'S' ? 1 : 0.05;
+          }
           groups.set(key, (gr = { w, cs: [] }));
         }
         gr.cs.push(c);
@@ -496,7 +576,9 @@ export class TrafficSim {
     }
     let best = gr.cs[0], bd = Infinity;
     for (const c of gr.cs) {
-      const d = Math.abs(this.g.tracks[this.g.tracks[c].src].idx - t.idx) + this.rng.next() * 0.5;
+      // buses keep to the kerb lane (the stops)
+      const want = v.kind === 'bus' ? 0 : t.idx;
+      const d = Math.abs(this.g.tracks[this.g.tracks[c].src].idx - want) + Math.abs(this.g.tracks[this.g.tracks[c].out[0]].idx - (v.kind === 'bus' ? 0 : this.g.tracks[this.g.tracks[c].out[0]].idx)) + this.rng.next() * 0.5;
       if (d < bd) [bd, best] = [d, c];
     }
     v.next = best;
@@ -596,6 +678,7 @@ export class TrafficSim {
     const tgt = this.target();
     const moving = this.vehicles.filter((v) => v.mode !== 'parked').length;
     if (moving < tgt) for (let k = 0; k < (warm ? 3 : 1); k++) this.spawnAtSource(ctx);
+    this.spawnBuses(ctx, warm);
     // a parked car near the camera pulls out every half a minute or so (the free lot is then taken again)
     if (!warm && this.rng.next() < dt / 30) this.leaveSpot(ctx);
     if (moving > tgt * 1.15) {
@@ -688,18 +771,28 @@ export class TrafficSim {
         return false;
       }
     }
+    // at a signalised junction the lights keep the crossing flows apart: only traffic released in the
+    // same phase (turns across oncoming traffic, merges) has to be given way to
+    const sigOf = (lane: number) => {
+      const sl = ctx.stopsOf(g.tracks[lane]);
+      return sl.length ? sl[sl.length - 1].grp + sl[sl.length - 1].off * 10 : null;
+    };
+    const mine = sigOf(c.src);
     for (const k of c.conflicts) {
-      // anyone already in a crossing connector has the junction
+      const theirs = sigOf(g.tracks[k].src);
+      const otherPhase = mine !== null && theirs !== null && mine !== theirs;
+      // anyone already in a crossing connector (and not nearly through it) has the junction
       for (const oi of this.occ[k]) {
         const o = this.vehicles[oi];
         if (!o || !o.alive) continue;
+        if (otherPhase && o.s > g.tracks[k].len * 0.6) continue;
         // a merge: wait until the one ahead is well into it
         if (g.tracks[k].out[0] === c.out[0] && o.s > 8) continue;
         v.gate = 'box:' + g.tracks[k].turn + (o.v < 0.2 ? ':still:' + o.why : '');
         return false;
       }
       const ck = g.tracks[k];
-      if (waited > 14) continue; // nobody waits for ever: only the occupied box stops it now
+      if (waited > 14 || otherPhase) continue; // nobody waits for ever: only the occupied box stops it now
       // someone with priority about to take it
       const higher = ck.rank < c.rank || (ck.rank === c.rank && ck.turn === 'S' && c.turn !== 'S');
       if (!higher) continue;
@@ -912,7 +1005,7 @@ export class TrafficSim {
     } else if (!blocked && v.latTo < 0 && v.mode === 'drive' && v.kind !== 'moto') v.latTo = 0;
     if (!dir) {
       // discretionary: a much faster lane next door, away from the junction
-      if (lead && gap < 30 && lead.v < v.v + 0.5 && remain > 120 && this.rng.next() < 0.1) {
+      if (v.kind !== 'bus' && lead && gap < 30 && lead.v < v.v + 0.5 && remain > 120 && this.rng.next() < 0.1) {
         const k = t.idx + (this.rng.next() < 0.5 ? 1 : -1);
         if (k >= 0 && k < t.sib.length) {
           const nb = g.tracks[t.sib[k]];
@@ -982,7 +1075,14 @@ export class TrafficSim {
     v.stopS = -1;
     v.stopKind = '';
     const stands = this.stands.get(t.id);
-    if (v.kind === 'taxi' && stands?.length && r < 0.5) {
+    if (v.kind === 'bus') {
+      // the next bus stop along this kerb lane: front door at the pole
+      const st = (this.busStopsAt.get(t.id) ?? []).map((q) => q + v.len / 2 - 3.2).filter((q) => q > v.s + 12 && q < t.len - 1);
+      if (st.length) {
+        v.stopS = Math.min(...st);
+        v.stopKind = 'bus';
+      }
+    } else if (v.kind === 'taxi' && stands?.length && r < 0.5) {
       v.stopS = stands[Math.floor(this.rng.next() * stands.length)];
       v.stopKind = 'taxi';
     } else if ((v.kind === 'taxi' && r < 0.12) || (v.kind === 'car' && r < 0.035)) {
@@ -1019,14 +1119,16 @@ export class TrafficSim {
       return;
     }
     if (v.mode !== 'drive' || v.stopUntil > ctx.t) return;
-    v.hazard = true;
+    // (a bus at its stop shows no hazards)
+    v.hazard = v.stopKind !== 'bus';
     v.indL = false;
     const r = this.rng.next();
-    const dwell = v.stopKind === 'deliver' ? 60 + r * 180 : v.stopKind === 'taxi' ? 12 + r * 40 : 10 + r * 25;
+    const dwell = v.stopKind === 'bus' ? 12 + r * 25 : v.stopKind === 'deliver' ? 60 + r * 180 : v.stopKind === 'taxi' ? 12 + r * 40 : 10 + r * 25;
+    if (v.stopKind === 'bus') this.stats.busStops = (this.stats.busStops ?? 0) + 1;
     v.stopUntil = ctx.t + dwell;
     v.mode = 'drive';
     if (v.stopKind === 'deliver') this.stats.deliveries++;
-    else this.stats.taxiStops++;
+    else if (v.stopKind !== 'bus') this.stats.taxiStops++;
     // held by stopS until stopUntil (see kerbTick)
     v.departAt = v.stopUntil;
     v.stopS = v.s + 0.2;

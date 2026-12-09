@@ -34,20 +34,20 @@ motorcycles 40, vans 41, lorries 30, plus cars parked by the simulation. Overlap
 (bumpers more than 0.6 m inside each other, sampled every second): 6-17 samples per run. Vehicles cleared
 by the far-jam janitor (stood still 90 s, more than 150 m from the camera): 0-15 per run.
 
-**Against reality: no counts exist yet to compare with** (see "still missing" in
+**Against reality:** LTA publishes ~29 km/h as the peak-hour average on arterial roads; the simulation gives 10-11 km/h at midday (still about 3x too slow; see "Speeds to match" in `docs/traffic/TRAFFIC_NUMBERS.md`). No per-road counts were found online (see "still missing" in
 `docs/traffic/TRAFFIC_NUMBERS.md`). Arterial densities of 20-27 vehicles per lane-km at midday and peak are
 plausible for a signalised CBD fringe; mean speeds of 8-10 km/h on the arterials are probably too low
 (signal plan, junction gates).
 
-## In the game (`tools/traffic/shots.mjs` counts at the moment of each frame)
+## In the game (`tools/traffic/shots.mjs` counts at the moment of each frame, second round with buses)
 
 | View | In frame (150 m) | Moving / stopped | Brake / indicating / hazards | Full models + far bodies drawn | Sim / draw ms (SwiftShader) |
 |---|---|---|---|---|---|
-| SBR at Maxwell 12:30 | 27 (car 15, van 4, taxi 4, moto 3, lorry 1) | 21 / 6 | 8 / 10 / 0 | 3 + 61 | 0.88 / 9.44 |
-| Temple St 12:30 | 3 (car 2, lorry 1) | 3 / 0 | 1 / 1 / 0 | 1 + 36 | 1.27 / 3.28 |
-| New Bridge Rd 12:30 | 45 (car 26, taxi 9, lorry 5, van 3, moto 2) | 18 / 27 | 30 / 5 / 0 | 8 + 86 | 1.21 / 1.93 |
-| SBR at Maxwell 21:00 | 13 | 3 / 10 | 11 / 0 / 1 | 2 + 56 | 0.94 / 0.46 |
-| Eu Tong Sen St 21:00 | 13 | 13 / 0 | 3 / 0 / 0 | 11 + 83 | 0.77 / 1.75 |
+| SBR at Maxwell 12:30 | 23 (lorry 5, car 9, moto 4, van 3, taxi 2) | 16 / 7 | 10 / 9 / 0 | 2 + 57 | 1.35 / 11.43 |
+| Temple St 12:30 | 5 (car 5) | 5 / 0 | 1 / 0 / 0 | 2 + 38 | 1.25 / 4.27 |
+| New Bridge Rd 12:30 | 40 (taxi 12, car 19, lorry 4, van 3, moto 2) | 25 / 15 | 14 / 6 / 0 | 8 + 90 | 1.44 / 2.31 |
+| SBR at Maxwell 21:00 | 17 (taxi 5, moto 4, van 3, car 5) | 10 / 7 | 8 / 6 / 1 | 2 + 60 | 1.19 / 0.57 |
+| Eu Tong Sen St 21:00 | 14 (car 9, lorry 1, van 2, moto 2) | 14 / 0 | 3 / 1 / 0 | 10 + 81 | 1.35 / 1.62 |
 
 The page timings are taken on SwiftShader with every core busy rendering, so they are upper bounds, not
 the frame cost on a laptop GPU. The first frames after a level-0 model is built are the 9 ms outliers.

@@ -16,6 +16,8 @@ import { getFittedRoads, getRawRoads } from '../kerbFit';
 import { lorryFarGeometry, LORRY_HALF_LEN, type LorryBody, type LorryCargo } from '../lorry';
 import { loadLtaRoadData } from '../ltaRoadPaint';
 import { buildMotorcycle } from '../motorcycle';
+import { buildSgBus } from '../transit';
+import { BUS_LINES } from './busLines';
 import { buildSedan, sgPlate, type CarLivery, type CarStyle, type TaxiSign } from '../sedan';
 import { signalClock, stopPointsFor, vehicleAspect } from '../trafficSignals';
 import { parkedRegistry } from '../vehicles/parkedRegistry';
@@ -75,6 +77,7 @@ const col = new THREE.Color();
 /** Lamp corners for a body style: rear x, rear y, rear z, front x, front y, front z. */
 function lampGeom(v: Vehicle): [number, number, number, number, number, number] {
   if (v.kind === 'moto') return [0.06, 0.82, -0.98, 0.12, 0.95, 0.95];
+  if (v.kind === 'bus') return [1.08, 0.95, -v.len / 2 - 0.03, 1.12, 0.85, v.len / 2 + 0.03];
   if (v.kind === 'lorry') return [0.85, 0.85, -LORRY_HALF_LEN - 0.03, 0.82, 0.78, LORRY_HALF_LEN + 0.03];
   const sp = SPECS[v.style as ModelStyle] ?? SPECS.sedan;
   const cfg = STYLE_CFG[v.style as ModelStyle] ?? STYLE_CFG.sedan;
@@ -102,7 +105,8 @@ export class HeroTraffic {
     this.graph = graph;
     this.cfg = TRAFFIC_TIERS[tier];
     const stands = (window as unknown as { __zbTaxiStands?: { x: number; z: number; lots: number }[] }).__zbTaxiStands ?? [];
-    this.sim = new TrafficSim(graph, { base: this.cfg.base, seed: 20261209, taxiStands: stands });
+    const busStops = (window as unknown as { __zbBusStops?: { x: number; z: number; code: string }[] }).__zbBusStops ?? [];
+    this.sim = new TrafficSim(graph, { base: this.cfg.base, seed: 20261209, taxiStands: stands, busStops, busLines: BUS_LINES });
     this.sim.hour = clockHour(night);
     this.night = night;
     // the street dressing's parallel-parked cars can pull out (and others take the free lots)
@@ -140,10 +144,12 @@ export class HeroTraffic {
     const lta = await loadLtaRoadData();
     const marks = lta ? { lanes: lta.lanes as { t: string; p: [number, number][] }[], arrows: [] as [number, number, string, number][], lots: lta.lots as { p: [number, number][][]; type: string }[] } : null;
     // arrows and taxi stands come in their own files
-    const [arrows, stands] = await Promise.all([
+    const [arrows, stands, busStops] = await Promise.all([
       fetch('/data/open/arrow_markings.json').then((r) => r.json()).then((d) => d.items).catch(() => []),
       fetch('/data/open/taxi_stands.json').then((r) => r.json()).then((d) => d.items).catch(() => []),
+      fetch('/data/open/bus_stops.json').then((r) => r.json()).then((d) => d.items).catch(() => []),
     ]);
+    (window as unknown as { __zbBusStops?: unknown }).__zbBusStops = (busStops as [number, number, string][]).map(([x, z, code]) => ({ x, z, code }));
     if (marks) marks.arrows = arrows;
     (window as unknown as { __zbTaxiStands?: unknown }).__zbTaxiStands = (stands as [number, number, string, number][]).map(([x, z, , lots]) => ({ x, z, lots }));
     const graph = buildLaneGraph(raw as RawRoad[], fitted as RawRoad[] | null, marks);
@@ -221,12 +227,22 @@ export class HeroTraffic {
     let motos = 0;
     for (const k of cand) {
       const v = vs[k];
+      if (v.kind === 'bus') continue; // buses have their own pool (below)
       if (v.kind === 'moto') {
         if (motos >= this.cfg.motoRiders) continue;
         motos++;
       }
       if (nearIds.size >= this.cfg.pool) break;
       nearIds.add(v.id);
+    }
+    // buses: full model wherever drawn (few, large, and their destination signs must read)
+    const busIds = new Set<number>();
+    for (let k = 0; k < vs.length; k++) if (vs[k].kind === 'bus' && d2[k] < draw2 && busIds.size < 12) busIds.add(vs[k].id);
+    for (const s of this.busSlots) {
+      if (s.by && !busIds.has(s.by)) {
+        s.by = 0;
+        s.group.visible = false;
+      }
     }
     // free the slots of vehicles no longer near (or gone)
     for (const s of this.slots) {
@@ -251,7 +267,11 @@ export class HeroTraffic {
         if (!this.frustum.intersectsSphere(this.sph)) continue;
       }
       let slot: Slot | null = null;
-      if (nearIds.has(v.id)) slot = this.slotFor(v);
+      if (v.kind === 'bus') {
+        if (!busIds.has(v.id)) continue;
+        slot = this.busSlotFor(v);
+        if (!slot) continue;
+      } else if (nearIds.has(v.id)) slot = this.slotFor(v);
       if (slot) {
         drawnNear++;
         const g = slot.group;
@@ -262,7 +282,7 @@ export class HeroTraffic {
         // pitch under braking and acceleration
         g.rotation.x = Math.max(-0.02, Math.min(0.02, -v.acc * 0.004));
         for (const w of slot.wheels) {
-          w.rotation.x = v.roll / 0.33;
+          w.rotation.x = v.roll / (v.kind === 'bus' ? 0.5 : 0.33);
           if (w.userData.front) w.rotation.y = v.steer * 0.6;
         }
         g.userData.heroVehicle = v.id;
@@ -371,6 +391,31 @@ export class HeroTraffic {
     return s;
   }
 
+  private busSlots: Slot[] = [];
+  private busSlotFor(v: Vehicle): Slot | null {
+    const key = `${v.style}|${v.livery}`;
+    let s = this.busSlots.find((q) => q.by === v.id) ?? this.busSlots.find((q) => !q.by && q.key === key);
+    if (!s) {
+      if (this.busSlots.length >= 16) {
+        const free = this.busSlots.find((q) => !q.by);
+        if (!free) return null;
+        this.scene.remove(free.group);
+        this.busSlots.splice(this.busSlots.indexOf(free), 1);
+      }
+      const [no, dest] = v.livery.split('|');
+      const b = buildSgBus(v.style as 'single' | 'double', { no, dest, via: '' }, sgPlate(v.seed, v.style === 'double' ? 'SG' : 'SBS'));
+      b.group.name = 'heroTrafficBus';
+      b.group.userData.learn = { bus: no, dest, double: v.style === 'double' };
+      // the captain's seat: front right (right-hand drive), raised cab floor
+      b.group.userData.zbDoorInfo = { seat: new THREE.Vector3(-(b.halfWid - 0.75), 0.25, b.halfLen - 1.15) };
+      this.scene.add(b.group);
+      s = { key, group: b.group, wheels: b.wheels, near: [], far: [], by: 0 };
+      this.busSlots.push(s);
+    }
+    s.by = v.id;
+    return s;
+  }
+
   private makeSlot(v: Vehicle, key: string): Slot | null {
     let group: THREE.Group, wheels: THREE.Object3D[] = [], near: THREE.Object3D[] = [], far: THREE.Object3D[] = [];
     if (v.kind === 'moto') {
@@ -439,7 +484,7 @@ export class HeroTraffic {
 
   /** Level-0 groups in use (the engine seats its pooled drivers and riders in them). */
   nearGroups(): THREE.Group[] {
-    return this.slots.filter((s) => s.by && s.group.visible).map((s) => s.group);
+    return [...this.slots, ...this.busSlots].filter((s) => s.by && s.group.visible).map((s) => s.group);
   }
 
   /**
@@ -477,7 +522,7 @@ export class HeroTraffic {
   }
 
   dispose() {
-    for (const s of this.slots) this.scene.remove(s.group);
+    for (const s of [...this.slots, ...this.busSlots]) this.scene.remove(s.group);
     for (const b of this.buckets.values()) for (const m of [b.im, ...b.parts]) this.scene.remove(m);
     this.scene.remove(this.lamps);
   }

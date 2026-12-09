@@ -7,6 +7,7 @@ import { addSignalHead, stopPointsFor, vehicleAspect, SIGNAL_CYCLE } from '../..
 import { TrafficSim, type SimContext, type StopLine } from '../../src/game/traffic/trafficSim';
 import type { Track } from '../../src/game/traffic/laneGraph';
 import { loadGraph, loadSignalHeads, read } from './load';
+import { BUS_LINES } from '../../src/game/traffic/busLines';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const hour = +(args[0] ?? 12.5), base = +(args[1] ?? 300), minutes = +(args[2] ?? 10);
@@ -21,7 +22,8 @@ const stopsOf = (t: Track) => {
 const stands = (read('open/taxi_stands.json').items as [number, number, string, number][]).map(([x, z, , lots]) => ({ x, z, lots }));
 // parallel car lots of the street dressing (80% taken)
 const lots = (read('open/parking_lots.json').items as { p: [number, number][][]; type: string }[]).filter((l) => l.type === 'Car Lots');
-const sim = new TrafficSim(g, { base, seed: 7, taxiStands: stands });
+const busStops = (read('open/bus_stops.json').items as [number, number, string][]).map(([x, z, code]) => ({ x, z, code }));
+const sim = new TrafficSim(g, { base, seed: 7, taxiStands: stands, busStops, busLines: BUS_LINES });
 let parked = 0;
 lots.forEach((l, i) => {
   const r = l.p[0];
