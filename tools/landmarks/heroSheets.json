@@ -133,5 +133,215 @@
   "refs": [
    "Five-step set and cai-fen grades: docs/landmarks/REFS.md 4.1-4.2 (Foguang Temple East Hall; Yingzao Fashi)"
   ]
+ },
+ "temple_facade": {
+  "title": "Buddha Tooth Relic Temple: facade",
+  "subtitle": "Columns with entasis on lotus bases, cream wall panels in red frames, Tang barred windows (triangular bars at 9 cm), the Mountain Gate's three red double doors with 5 x 9 gilt studs per leaf and lion-mask knockers, the gilt name board 佛牙寺 (read right to left) and 龍華院 above, granite steps and balustrades, guardian lions, bronze incense urn, lanterns. src/game/landmarks/hero/parts.ts, nameBoard.ts, lion.ts.",
+  "images": [
+   [
+    "heroTemple/after-lod0-facade_front.png",
+    "Front elevation from the forecourt edge"
+   ],
+   [
+    "heroTemple/after-lod0-porch.png",
+    "Mountain Gate from the forecourt"
+   ],
+   [
+    "heroTemple/after-lod0-door.png",
+    "The centre doors: gilt studs, knockers, threshold, frame"
+   ],
+   [
+    "heroTemple/after-lod0-window_upper.png",
+    "Upper storey: barred windows, frames, bracket row, the 龍華院 board"
+   ],
+   [
+    "heroTemple/after-lod0-balustrade.png",
+    "Tower balcony: white fascia, red balustrade with lotus-bud finials"
+   ],
+   [
+    "heroTemple/after-lod0-lion.png",
+    "Granite guardian lion (signed-distance sculpt, marching cubes), plinth"
+   ],
+   [
+    "heroTemple/after-lod0-urn.png",
+    "Bronze incense urn (three legs, upright handles) with sand and joss sticks"
+   ],
+   [
+    "heroTemple/after-lod0-lantern.png",
+    "Porch lantern: silk drum on 16 ribs, gilt caps, tassel"
+   ]
+  ],
+  "numbers": [
+   "Porch: 4 x 2 columns, 0.62 m, 4.1 m high, bays 3.3 / 4.6 / 3.3 m; eave 5.61 m (P1 5.6). Doors 2.6 m (centre) and 2.0 m wide, 3.2 m high, 45 studs per leaf, 270 studs in all.",
+   "Columns: straight for two thirds, tapering to 0.86 at the top; base: square plinth 1.9 D, 16-petal inverted lotus.",
+   "Windows: 5,121 bars (instanced), 9 cm pitch, triangular section, green over a glass that glows by night.",
+   "Lions 1.45 m on 1.05 m plinths, 10.8 m apart; urn 1.47 m across on a 0.52 m plinth; lanterns 0.95 m.",
+   "Name boards lettered at run time in the device's Kai face where it has one (Hei in this capture), carved by a blurred stroke mask into a normal map, gilt on mineral blue, cloud-bead frame."
+  ],
+  "differs": [
+   "No photograph checked this pass: window count per bay, the panels' real colour (cream vs beige) and the door design are from text sources and Tang practice.",
+   "The lions are soft and generic (no carved mane detail, no crisp eyes); the sources do not confirm lions at all, while two Nio guardian figures at the entrance (confirmed in text) are not built.",
+   "The name boards use the device font (Hei here), not the real carved calligraphy; the board's frame is a bead row, not the real carved dragons.",
+   "The urn is a generic round ding; the sources mention a lotus-shaped urn and possibly several cauldrons.",
+   "The forecourt layout (planters, urn and lion positions, paving pattern) is from the earlier pass, not measured.",
+   "Lanterns: only the porch pair is built; the CNY strings under the eaves are not."
+  ]
+ },
+ "temple_materials": {
+  "title": "Buddha Tooth Relic Temple: materials at 40 cm",
+  "subtitle": "Raking light (sun 9-17 degrees above the surface) unless noted. Four shared texture sets baked in code (tools/workshop/bake/recipes/heroTemple.ts) plus one shared weather field; weathering in the shader in world space (heroMaterials.ts).",
+  "images": [
+   [
+    "heroTemple/after-lod0-lacquer40.png",
+    "Red lacquer on a porch column, 40 cm: brush drag, hairline crazing, grime at the foot, sun-faded top faces elsewhere"
+   ],
+   [
+    "heroTemple/after-lod0-door40.png",
+    "Door leaf and rail, 50 cm: crazing in two networks, cupped crack edges, gilt studs"
+   ],
+   [
+    "heroTemple/after-lod0-gold40.png",
+    "Gilt on the name board frame and characters, 45 cm"
+   ],
+   [
+    "heroRoof/after-lod0-tile40rake.png",
+    "Roof tiles at the eave, 40 cm, raking: smoked satin glaze, crazing, OM end discs, drip tiles"
+   ],
+   [
+    "heroTemple/after-lod0-stone40.png",
+    "Granite plinth foot, 40 cm, raking: grains, bush-hammered surface, algae and grime at the foot"
+   ],
+   [
+    "heroTemple/after-lod0-dust40.png",
+    "Bracket arm under the eave, 40 cm: dust on the top faces, none on the sides"
+   ],
+   [
+    "heroTemple/after-lod0-bird40.png",
+    "Plinth top by the lion: bird marks on the ledge"
+   ],
+   [
+    "heroTemple/textures.png",
+    "The baked sets: glaze atlas (albedo, normal, ORM), paint albedo and normal, gold leaf, granite, weather field"
+   ]
+  ],
+  "numbers": [
+   "Samplers per material: 4 (albedo, normal, ORM, weather); the name boards 5 (albedo, normal, ORM twice, emissive = 3 textures). Engine limit kept: 10 of 16 units for the engine.",
+   "Texture memory: 65.2 MB at the hero level (medium and high), 47.9 MB near, 18.6 MB mid, 12 MB far; all levels share the same textures. Low tier loads the half-size .lo sets (about a quarter).",
+   "Glaze atlas 1024 px over 0.42 m (0.4 mm/px); paint 1 m tile (1 mm/px); gold 0.24 m (0.5 mm/px); granite 2 m (2 mm/px).",
+   "Weathering amounts per material (MATS in batch.ts): lacquer fade 0.28, dust 0.3, grime 0.3; under-eave lacquer dust 1.0; stone algae 0.55, bird 0.8; tiles dust 0.12, bird 0.15."
+  ],
+  "differs": [
+   "Granite reads as uniform salt-and-pepper at 40 cm; real Singapore granite has larger feldspar crystals, quartz glints and saw or flame marks, and the steps would show wear on the nosings.",
+   "Lacquer is too clean and even: no runs, no dust in the crazing, no darkening where hands touch, no repaint patches; crazing pixelates at 30 cm (1 mm/px).",
+   "Gold leaf squares are not visible on the beads (the leaf tile is lost on small spheres); real gilt bronze would show casting texture, not leaf.",
+   "Bird marks are round and regular; real ones streak and run down vertical faces below ledges.",
+   "No water staining under the eaves or streaks below the balcony fascias; no rust or green bronze runs from the gilt fittings.",
+   "Tiles: no lichen, no soot in the channels, no broken or replaced tile shapes, only colour variation."
+  ]
+ },
+ "temple_night": {
+  "title": "Buddha Tooth Relic Temple: night",
+  "subtitle": "The game's night (sky, moonlight levels, bloom, grade: workshop and game). Hero materials add 21 spot lights (column uplights, eave and wall washes, lantern light, a beam on the spire) and an analytic warm wash rising 2.4 m from each of 8 eave and balcony lines; windows glow from inside; lanterns are lit silk; the boards catch the porch light.",
+  "images": [
+   [
+    "heroTemple/after-lod0-street-night.png",
+    "From across South Bridge Rd, night (workshop)"
+   ],
+   [
+    "heroTemple/after-lod0-night_porch-night.png",
+    "Mountain Gate at night: grazed columns, lanterns, lit board, glowing lattice above"
+   ],
+   [
+    "heroTemple/after-lod0-corner-night.png",
+    "Sago St corner, night"
+   ],
+   [
+    "heroTemple/ingame-night.png",
+    "In the game with ?heroTemple=1 (night, medium tier, software renderer)"
+   ]
+  ],
+  "numbers": [
+   "Lights: 4 column uplights (14, beam 12 degrees), 9 eave and wall washes (6-10, 55-70 degrees), 2 lantern downlights, 1 spire beam, plus the 8-line wash; about 3000 K. All evaluated only in the temple's materials, like src/game/floodLights.ts.",
+   "In the game at night (street view, medium): 110 draw calls and 6.0 M triangles for the whole frame including shadow passes.",
+   "Lanterns: emissive 2.6 by night; windows 0.55; boards 0.55."
+  ],
+  "differs": [
+   "The real scheme (Aurecon 2016 LED relight) was not seen: fixture positions, colour temperature and the balance between the eaves and the walls are assumed. The dusk photograph P2 shows warm uplighting from the balconies and eaves and a porch lit from inside; that is what was built.",
+   "The wash lights every face above a line, including faces a real fitting could not reach; there is no light falloff behind columns (no shadows from these lights).",
+   "Gilt ornaments and the spire are not picked out strongly enough; the roof tiles get no light at all, which is right for uplighting but the ridge fins should glint.",
+   "No light from the lanterns onto the ground beyond their small cones; no haze or bloom around the uplights' sources.",
+   "Interior light through the open doors is not modelled (doors are shut in this model)."
+  ]
+ },
+ "temple_lods": {
+  "title": "Buddha Tooth Relic Temple: levels of detail",
+  "subtitle": "THREE.LOD on the middle of the front. Hero 0-55 m (about 40 m out from the forecourt edge), near to 130 m, mid to 320 m, far beyond. The hero level is built only on approach (from 160 m, about 6 ms per frame) and dropped beyond 260 m; the low tier never builds it.",
+  "images": [
+   [
+    "heroTemple/after-lod0-street.png",
+    "Hero: {after-lod0.tris} triangles, {after-lod0.meshes} draw calls, geometry {after-lod0.geometryMB} MB, textures {after-lod0.textureMB} MB"
+   ],
+   [
+    "heroTemple/after-lod1-street.png",
+    "Near: {after-lod1.tris} triangles, {after-lod1.meshes} draws, geometry {after-lod1.geometryMB} MB, textures {after-lod1.textureMB} MB (shown here at hero range to compare)"
+   ],
+   [
+    "heroTemple/after-lod2-mid.png",
+    "Mid at 120 m: {after-lod2.tris} triangles, {after-lod2.meshes} draws, geometry {after-lod2.geometryMB} MB, textures {after-lod2.textureMB} MB"
+   ],
+   [
+    "heroTemple/after-lod3-far.png",
+    "Far at 180 m: {after-lod3.tris} triangles, {after-lod3.meshes} draws, geometry {after-lod3.geometryMB} MB, textures {after-lod3.textureMB} MB"
+   ],
+   [
+    "heroTemple/ingame-street.png",
+    "In the game, day (medium): street view at the near level before the switch fix (pale roof decks then)"
+   ]
+  ],
+  "numbers": [
+   "Hero: tiles 1.44 M triangles (12 instanced meshes), bracket sets 0.67 M, everything else 0.47 M merged in about 15 materials. Build 2.4 s of script, spread over frames as the player approaches.",
+   "Resident while away: near 19 MB + mid 8.4 MB + far 0.6 MB = 28 MB geometry; +38.8 MB while the hero level exists. Landmarks' allowance (docs/perf/BUDGETS.md): 50 MB geometry and 220 MB textures on medium, half on low, 1.5x on high.",
+   "Textures shared by all levels: 65 MB on medium and high; the low tier loads the .lo sets (about 16 MB) and skips the hero level.",
+   "In the game (medium, software GL): from the street 116 draw calls and 2.29 M triangles for the whole frame; at the porch 100 calls and 3.30 M.",
+   "Tiers: high and medium build the hero level on approach; low keeps near/mid/far only."
+  ],
+  "differs": [
+   "With the hero level built, landmark geometry is over the medium allowance (39 + 28 MB for this temple alone against 50 MB for all landmarks); geometry still uses 32-bit floats and unshared vertices for merged parts.",
+   "The near level's roofs are smooth tiled-colour decks: from 55-130 m the tile courses and their shadow lines are missing.",
+   "The far level has no texture variation and its roofs read darker than the near level's.",
+   "The 2.4 s hero build is cut at section boundaries; a single wing's roof can take a long frame on a slow machine.",
+   "Memory was measured in the workshop (geometry and textures counted from buffers), not with tools/perf memprof.mjs in a browser."
+  ]
+ },
+ "temple_beside_photo": {
+  "title": "Buddha Tooth Relic Temple: beside the photographs",
+  "subtitle": "Renders from the cameras of the two dated reference photographs, beside what those photographs show (from the earlier pass's notes and measurements). The photographs themselves could not be opened from this session and are never committed; open the links to compare.",
+  "images": [
+   [
+    "heroTemple/after-lod0-street_overlay.png",
+    "P1 camera (across South Bridge Rd, left of the axis), with P1's measured heights as bars"
+   ],
+   [
+    "heroTemple/after-lod0-corner-night.png",
+    "P2 camera (dusk, from the Maxwell side): the dusk scheme"
+   ]
+  ],
+  "numbers": [
+   "P1 (2024-01-22, CC BY 4.0, Jakub Halun) shows: grey-tiled porch with the gilt board on blue in a gilt frame, two side pavilions with balconies, upper block as two wings round a recessed centre, cream panels in red post-and-rail frames, green barred windows, deep white balcony fascias, dark roofs on bracket sets, roof pavilions with gilt finials, granite forecourt with red-railed planters and two lions. Built: all of these.",
+   "P1 heights (porch eave, tower balcony/eave/ridge, skirt eave, balcony, top eave, ridge, pavilions) all within 0.35 m in the model; across the wings 24.5 m vs 23-25 m.",
+   "P2 (2024-05-14, dusk) shows warm uplighting on the upper walls from the balconies and eaves and the porch lit from inside. Built: the eave and balcony wash, porch uplights and lanterns."
+  ],
+  "differs": [
+   "No pixel-by-pixel comparison was possible this pass (images blocked). Everything below is from text and the earlier notes and must be checked on the next pass with the photographs open.",
+   "Roof colour: the earlier photo palette read the main roofs as blue-charcoal (#343946 in shade) and the porch as silver-grey (#9a9b9d); the model uses #5f6268 and #8f9195 under satin glaze.",
+   "The ground storey's look behind the towers (panels or windows), the tower ground floors and the side elevations are not in P1 and are guessed.",
+   "The rooftop pagoda is hidden from P1's camera in the model; the sources say its top tier shows.",
+   "Lions and the urn: P1 shows two lions; whether the urn stands on the axis as built is unknown."
+  ],
+  "refs": [
+   "P1 https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0832_2927.jpg",
+   "P2 https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg",
+   "Night (2024-01-21 20:00): https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_at_night,_Singapore,_20240121_2000_2848.jpg"
+  ]
  }
 }

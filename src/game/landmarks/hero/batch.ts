@@ -13,17 +13,19 @@ import { heroMaterial, type HeroMatOpts } from './heroMaterials';
 
 export type MatKey = string; // a key into MATS
 export const MATS: Record<string, HeroMatOpts> = {
-  lacquer: { set: 'paint', rough: 1.0, dust: 0.25, fade: 0.28, bird: 0.0 },
-  lacquerShade: { set: 'paint', rough: 1.0, dust: 0.55, fade: 0.0 }, // under eaves: no sun, dust on top faces
+  lacquer: { set: 'paint', rough: 1.0, dust: 0.3, fade: 0.28, bird: 0.0, algae: 0.3 }, // algae here = the grime splashed up the foot of the columns
+  lacquerShade: { set: 'paint', rough: 1.0, dust: 1.0, fade: 0.0 }, // under eaves: no sun, dust on top faces
   matte: { set: 'paint', rough: 2.2, dust: 0.2, algae: 0.25, bird: 0.35, fade: 0.1 }, // rendered walls, plaster
+  roofDeck: { set: 'paint', rough: 3.0, dust: 0.08, bird: 0.04, side: THREE.DoubleSide }, // near-level roof surface (and the dark bed under the tile pieces)
   glaze: { set: 'glaze', rough: 5.0, dust: 0.12, bird: 0.15 }, // smoked (ibushi) tiles: satin, not glassy
   gold: { set: 'gold', rough: 1.0, dust: 0.15 },
   bronze: { set: 'gold', rough: 2.6, dust: 0.45, bird: 0.2 }, // cast bronze, darkened and dulled by incense smoke and handling
-  stone: { set: 'stone', rough: 1.0, dust: 0.1, algae: 0.55, bird: 0.5 },
+  stone: { set: 'stone', rough: 1.0, dust: 0.1, algae: 0.55, bird: 0.8 },
   stoneClean: { set: 'stone', rough: 1.0, dust: 0.05, algae: 0.0, bird: 0.0 },
   lantern: { set: 'paint', rough: 1.6, glow: ['#ff6a2a', 2.6], dayGlow: 0.0, side: THREE.DoubleSide },
   lanternGold: { set: 'gold', rough: 1.0, glow: ['#ffb040', 0.6] },
   interior: { set: 'paint', rough: 1.4, glow: ['#ffc47a', 1.1], dayGlow: 0.12 },
+  windowGlow: { set: 'paint', rough: 1.2, glow: ['#ffb866', 0.55], dayGlow: 0.0 },
 };
 
 export interface Part {

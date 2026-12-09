@@ -175,11 +175,11 @@ function glazeAtlas(u: number, v: number): Texel {
 }
 
 // ---------------------------------------------------------------- paint and lacquer
-const PUTTY = L('#b9b1a5');
+const PUTTY = L('#9e968a');
 function paint(u: number, v: number): Texel {
   const drag = tnoise(u, v, 6, 3, 90) - 0.5; // brush drag along u
   const body = tfbm(u, v, 5, 4, 7);
-  let lum = 0.9 + 0.04 * (body - 0.5) + 0.02 * drag;
+  let lum = 0.9 + 0.08 * (body - 0.5) + 0.03 * drag;
   let h = 0.00004 * drag + 0.00006 * (tfbm(u, v, 40, 3, 9) - 0.5);
   // hairline crazing: two networks (3 cm and 1.2 cm), stronger in patches
   const amt = smooth(0.38, 0.66, tfbm(u, v, 3, 3, 15));
@@ -194,7 +194,7 @@ function paint(u: number, v: number): Texel {
   // small flakes where the film has let go: putty ground shows
   const [f1, , fid] = tcell(u, v, 18, 23);
   const flakeR = 0.05 + 0.25 * smooth(0.6, 0.95, tfbm(u, v, 4, 2, 25));
-  if (fid > 0.93 && f1 < flakeR * (0.75 + 0.5 * tfbm(u, v, 120, 2, 27))) {
+  if (fid > 0.975 && f1 < (flakeR + 0.1) * (0.6 + 0.8 * tfbm(u, v, 120, 2, 27))) {
     return { col: mul(PUTTY, 0.9 + 0.15 * tfbm(u, v, 90, 2, 29)), h: h - 0.0003, rough: 0.8, b: 0, ao: 0.9 };
   }
   return { col: [lum, lum, lum * 0.995], h, rough: sat(rough), b: 1 };

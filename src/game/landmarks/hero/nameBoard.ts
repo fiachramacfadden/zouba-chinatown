@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Batch, box } from './batch';
+import { registerHeroGlow } from './heroMaterials';
 
 /**
  * The gilded name board: carved gilt characters on a blue ground inside a gilt frame of carved
@@ -91,6 +92,10 @@ export function nameBoard(B: Batch, group: THREE.Group, text: string, x: number,
   const t = boardTextures(text, vertical ? 384 : 1024, vertical ? 1024 : 384, vertical);
   const mat = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1 });
   mat.name = 'hero:nameBoard';
+  // by night the board is lit from the porch fittings: the gilt catches it (emissive through the albedo)
+  mat.emissive = new THREE.Color('#ffd9a0');
+  mat.emissiveMap = t.map;
+  registerHeroGlow(mat, 0.55, 0);
   // three reads AO from red of aoMap only with uv2; occlusion stays in the ORM for the hero shader's convention
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   face.position.set(x, y, z + 0.06);
@@ -105,7 +110,7 @@ export function nameBoard(B: Batch, group: THREE.Group, text: string, x: number,
     for (let i = 0; i < n; i++) {
       const t0 = (i + 0.5) / n;
       const cx = rw > rh ? rx - rw / 2 + rw * t0 : rx, cy = rw > rh ? ry : ry - rh / 2 + rh * t0;
-      const s = new THREE.SphereGeometry(fw * 0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      const s = new THREE.SphereGeometry(fw * 0.62, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2);
       s.rotateX(Math.PI / 2);
       s.scale(1, 1, 0.55);
       s.translate(cx, cy, z + 0.08);

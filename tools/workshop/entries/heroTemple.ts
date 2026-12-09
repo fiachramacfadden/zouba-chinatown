@@ -26,7 +26,7 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   const lv = (m ? Number(m[1]) : o.lod) as 0 | 1 | 2 | 3;
   const t0 = performance.now();
   const b = buildHeroTempleLocal(30, 40, lv);
-  setHeroLights(b.lights);
+  setHeroLights(b.lights, 0, { center: [0, 0], ...b.wash });
   setHeroNight(o.night);
   b.group.userData.stats = { ...b.stats, buildModelMs: Math.round(performance.now() - t0) };
   if (shot.includes('overlay')) {

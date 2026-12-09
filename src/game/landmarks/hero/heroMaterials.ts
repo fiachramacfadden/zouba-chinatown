@@ -84,10 +84,20 @@ const lightU = {
   uHLK: { value: Array.from({ length: MAXL }, () => new THREE.Vector3(0, 1, 1)) },
   uHLN: { value: 0 },
   uHGround: { value: 0 },
+  // eave and balcony wash: warm light rising from each line (y), within a radius of the building
+  uHWy: { value: new Array(8).fill(-1e4) as number[] },
+  uHWc: { value: new THREE.Vector3() },
+  uHWa: { value: new THREE.Vector4(0, 0, 0, 2) },
 };
 let nLights = 0;
 /** Sets the building's night lights (world space). Call once after placing the building. */
-export function setHeroLights(lights: HeroLight[], groundY = 0) {
+export interface HeroWash { center: [number, number]; radius: number; heights: number[]; color: THREE.Color; rise: number }
+export function setHeroLights(lights: HeroLight[], groundY = 0, wash?: HeroWash) {
+  if (wash) {
+    for (let i = 0; i < 8; i++) lightU.uHWy.value[i] = wash.heights[i] ?? -1e4;
+    lightU.uHWc.value.set(wash.color.r, wash.color.g, wash.color.b);
+    lightU.uHWa.value.set(wash.center[0], wash.center[1], wash.radius, wash.rise);
+  }
   nLights = Math.min(MAXL, lights.length);
   for (let i = 0; i < MAXL; i++) {
     const l = lights[i];
@@ -100,6 +110,8 @@ export function setHeroLights(lights: HeroLight[], groundY = 0) {
 }
 let poll = 0;
 const glowMats: { m: THREE.MeshStandardMaterial; night: number; day: number }[] = [];
+/** a material outside the hero set that switches its emissive with the hero night (e.g. the name boards) */
+export function registerHeroGlow(m: THREE.MeshStandardMaterial, night: number, day = 0) { glowMats.push({ m, night, day }); m.emissiveIntensity = lightU.uHLN.value > 0.5 ? night : day; startPoll(); }
 /** night on/off (the game's time of day is polled; the workshop calls this directly) */
 export function setHeroNight(on: boolean) {
   lightU.uHLN.value = on ? 1 : 0;
@@ -167,6 +179,7 @@ export function heroMaterial(o: HeroMatOpts): THREE.MeshStandardMaterial {
 varying vec3 vHW; varying vec3 vHN;
 uniform sampler2D uWeather; uniform vec4 uWk; uniform float uHGround;
 uniform vec3 uHLP[${nL}]; uniform vec3 uHLD[${nL}]; uniform vec3 uHLC[${nL}]; uniform vec3 uHLK[${nL}]; uniform float uHLN;
+uniform float uHWy[8]; uniform vec3 uHWc; uniform vec4 uHWa;
 vec4 heroW(float s) {
   // weather fields projected along the dominant world axis, at scale s (repeats per metre)
   vec3 an = abs(vHN);
@@ -200,19 +213,25 @@ vec4 heroW(float s) {
   vec3 faded = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(1.25, 1.05, 1.0) + 0.04, 0.55);
   diffuseColor.rgb = mix(diffuseColor.rgb, faded, clamp(fade, 0.0, 1.0));
   roughnessFactor = mix(roughnessFactor, min(1.0, roughnessFactor + 0.25), clamp(fade, 0.0, 1.0));
-  // dust on faces turned up
-  float dust = uWk.x * smoothstep(0.45, 0.9, up) * smoothstep(0.25, 0.75, wF.g * 0.7 + wL.r * 0.6);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.29, 0.24), clamp(dust, 0.0, 0.85));
-  roughnessFactor = mix(roughnessFactor, 0.95, clamp(dust * 1.3, 0.0, 1.0));
+  // dust on faces turned up: a grey-beige film, patchy, thickest in sheltered pockets (fine grain from wF)
+  float dust = uWk.x * smoothstep(0.35, 0.85, up) * smoothstep(0.2, 0.7, wF.g * 0.8 + wL.r * 0.5);
+  dust *= 0.75 + 0.5 * texture2D(uWeather, vHW.xz * 17.0).g;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.33, 0.28), clamp(dust, 0.0, 0.9));
+  roughnessFactor = mix(roughnessFactor, 0.97, clamp(dust * 1.5, 0.0, 1.0));
+  // large, soft tone drift of the paint film (touch-ups, uneven weathering)
+  diffuseColor.rgb *= 0.94 + 0.12 * wL.r;
   // algae at the foot, ragged top edge, darkest in the lowest few centimetres
   float hgt = vHW.y - uHGround;
   float alg = uWk.y * (1.0 - smoothstep(0.02, 0.18 + 0.55 * wL.r, hgt)) * (0.55 + 0.6 * wF.g) * (1.0 - 0.6 * up);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.36, 0.27), clamp(alg, 0.0, 0.9));
   roughnessFactor = mix(roughnessFactor, 1.0, clamp(alg, 0.0, 1.0));
-  // bird marks on ledges facing up
-  float bird = uWk.z * smoothstep(0.82, 0.97, up) * smoothstep(0.35, 0.65, heroW(1.4).b) ;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.61, 0.57) * (0.85 + 0.3 * wF.g), clamp(bird, 0.0, 0.92));
-  roughnessFactor = mix(roughnessFactor, 0.85, clamp(bird, 0.0, 1.0));
+  // bird marks on ledges facing up: chalky white splats, broken up by the fine field
+  vec4 wB = heroW(0.9);
+  float bmask = uWk.z * smoothstep(0.82, 0.97, up);
+  float splat = smoothstep(0.35, 0.55, wB.b) * smoothstep(0.3, 0.6, texture2D(uWeather, vHW.xz * 11.0).g);
+  vec3 birdCol = mix(vec3(0.6, 0.59, 0.55), vec3(0.85, 0.84, 0.8), smoothstep(0.5, 0.8, wB.b));
+  diffuseColor.rgb = mix(diffuseColor.rgb, birdCol, clamp(bmask * splat, 0.0, 0.95));
+  roughnessFactor = mix(roughnessFactor, 0.9, clamp(bmask * splat, 0.0, 1.0));
 }`
     );
     if (set === 'gold') f = f.replace('#include <metalnessmap_fragment>', `float metalnessFactor = metalness;
@@ -248,6 +267,16 @@ metalnessFactor *= texelRoughness.b;
     hli.direction = L;
     hli.visible = true;
     RE_Direct( hli, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }
+  // eave wash: each line lights the wall, the brackets and the soffit above it, fading over uHWa.w metres
+  if (length(vHW.xz - uHWa.xy) < uHWa.z) {
+    float wsum = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float d = vHW.y - uHWy[i];
+      if (d > 0.0 && d < uHWa.w) { float k = 1.0 - d / uHWa.w; wsum += k * k; }
+    }
+    float facing = 0.45 + 0.55 * max(-vHN.y, 0.0) + 0.25 * (1.0 - abs(vHN.y));
+    reflectedLight.directDiffuse += BRDF_Lambert( material.diffuseColor ) * uHWc * (wsum * facing);
   }
 }
 #include <lights_fragment_end>`

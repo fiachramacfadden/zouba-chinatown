@@ -26,7 +26,7 @@ import { lion } from './lion';
  *   3 far   : storey blocks and roof decks
  */
 
-export interface HeroBuild { group: THREE.Group; stats: Record<string, unknown>; lights: HeroLight[]; dims: Dim[] }
+export interface HeroBuild { group: THREE.Group; stats: Record<string, unknown>; lights: HeroLight[]; dims: Dim[]; wash: { heights: number[]; radius: number; rise: number; color: THREE.Color } }
 /** a dimension of the model as built, for docs/landmarks/MEASUREMENTS.md */
 export interface Dim { item: string; value: number; unit: string }
 
@@ -34,7 +34,17 @@ const TILE_GREY = '#5f6268'; // smoked grey temple tiles (Nara), the main roofs 
 const TILE_GATE = '#8f9195'; // the Mountain Gate's lighter grey tiles (#96979a, 2025-02-18)
 
 /** the temple in its own frame (front +z, ground y = 0); W facade width, D depth of the plot */
+/** the temple in its own frame, built in one go */
 export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: { noBuild?: boolean } = {}): HeroBuild {
+  const g = heroTempleSteps(W, D, lv, o);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+
+/**
+ * The same build as a generator that yields between sections (a storey, a roof, a wing), so the game
+ * can spread the hero level over several frames as the player approaches (buildHeroTemple).
+ */
+export function* heroTempleSteps(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: { noBuild?: boolean } = {}): Generator<void, HeroBuild> {
   const B = new Batch();
   const dims: Dim[] = [];
   const dim = (item: string, value: number, unit = 'm') => dims.push({ item, value: Math.round(value * 1000) / 1000, unit });
@@ -49,23 +59,11 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
   const dgM = dougongSize(caiMain), dgS = dougongSize(caiSmall);
 
   const roof = (spec: RoofSpec) => {
-    if (lv === 3) {
-      // far: one low hip of the outline, no detail
-      const g = new THREE.BufferGeometry();
-      const { x, z, ex, ez, yE, yR } = spec;
-      const rx = Math.max(0, ex - ez);
-      const v = [x - ex, yE, z + ez, x + ex, yE, z + ez, x + ex, yE, z - ez, x - ex, yE, z - ez, x - rx, yR, z, x + rx, yR, z];
-      g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-      g.setIndex([0, 1, 5, 0, 5, 4, 1, 2, 5, 2, 3, 4, 2, 4, 5, 3, 0, 4]);
-      g.computeVertexNormals();
-      B.add('glaze', g, spec.tile, 0.9, 'keep');
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12).fill(0.6), 2));
-      return;
-    }
+    if (lv === 3) { buildRoof(B, spec, 2); return; } // far: the roof surface on a coarse grid
     buildRoof(B, { ...spec, rafters: lv === 0 ? spec.rafters ?? 2 : 0 }, rl as 0 | 1);
   };
   const ring = (cx: number, cz: number, hx: number, hz: number, y: number, cai: number, bay: number, between = 1, sides?: ('front' | 'right' | 'back' | 'left')[]) => {
-    if (lv <= 1) dougongRing(B, cx, cz, hx, hz, y, cai, bay, between, sides);
+    if (lv <= 1) dougongRing(B, cx, cz, hx, hz, y, cai, bay, between, sides, lv === 1);
     else {
       // mid / far: the bracket band as a red block with a cream frieze
       const h = dougongSize(cai).height;
@@ -88,7 +86,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
         if (i === n && sides.includes(names[(s + 1) % 4])) continue; // the next side's first column
         const t = i / n;
         const x = cx + ax + (bx - ax) * t, z = cz + az + (bz - az) * t;
-        if (lv <= 2) column(B, x, y0, z, h, colD, { base: lv <= 1 });
+        if (lv <= 2) column(B, x, y0, z, h, colD, { base: lv <= 1, seg: lv === 0 ? 20 : lv === 1 ? 12 : 8 });
         else B.add('lacquer', box(colD, h, colD, x, y0, z), C.red, 0.8);
         if (i < n && lv <= 2) {
           const a = new THREE.Vector2(x, z), b = new THREE.Vector2(cx + ax + (bx - ax) * (i + 1) / n, cz + az + (bz - az) * (i + 1) / n);
@@ -124,6 +122,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     return spec;
   };
 
+  yield;
   // ------------------------------------------------------------------ podium, ground hall
   B.add('stone', box(W + 2, P, Dm + 2, 0, 0, zC), C.granite, (p) => (p.y < 0.25 ? 0.78 : 1));
   const H1 = 5.6; // ground hall columns
@@ -136,6 +135,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
   // the deck over the ground hall in front of the upper block (a roof terrace)
   B.add('matte', box(W - 0.6, 0.35, 6.2, 0, Y2 - 0.35, zF - 3.0), '#d8d2c2', 0.9);
 
+  yield;
   // ------------------------------------------------------------------ bell and drum towers
   const pvW = 8.6, pvD = 4.8, pvH = 3.7;
   for (const sx of [-1, 1]) {
@@ -148,12 +148,14 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     if (lv <= 2) {
       const hx = pvW / 2 + 0.75, hz = pvD / 2 + 0.75;
       for (const [a, b] of [[[-hx, hz], [hx, hz]], [[hx, hz], [hx, -hz]], [[-hx, -hz], [-hx, hz]]] as [number, number][][])
-        balustrade(B, new THREE.Vector2(wx + a[0], wz + a[1]), new THREE.Vector2(wx + b[0], wz + b[1]), balY, { mat: 'lacquer', h: 1.0, post: 1.45 });
+        balustrade(B, new THREE.Vector2(wx + a[0], wz + a[1]), new THREE.Vector2(wx + b[0], wz + b[1]), balY, { mat: 'lacquer', h: 1.0, post: 1.45, lite: lv === 2 });
     }
     ring(wx, wz, pvW / 2, pvD / 2, top, caiSmall, pvW / 3, 1);
+    yield;
     roofOver(wx, wz, pvW / 2, pvD / 2, top, caiSmall, { name: sx < 0 ? 'Drum tower (north)' : 'Bell tower (south)', rise: 1.6, overhang: 1.9, type: 'xieshan', tile: TILE_GREY, ends: 'chiwei', ridgeH: 0.55, lift: 0.3, sweep: 0.3, sideRun: 1.9, tileScale: 0.85 });
   }
 
+  yield;
   // ------------------------------------------------------------------ upper block: wings and recessed centre
   const SETBACK = 5.0, WW = 9.0, CWD = 6.0, WX = (CWD + WW) / 2 + 0.25; // across the wings 24.5 m (photo: 23-25 m)
   const dU = Dm - SETBACK - 1.5, zU = zF - SETBACK - dU / 2, RECESS = 2.6;
@@ -182,16 +184,19 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     if (lv <= 2) {
       const bx = fx / 2 - 0.25, bz = fz / 2 - 0.25;
       const edges: [number, number, number, number][] = [[-bx, bz, bx, bz], [bx, bz, bx, -bz], [bx, -bz, -bx, -bz], [-bx, -bz, -bx, bz]];
-      for (const [ax, az, bx2, bz2] of edges) balustrade(B, new THREE.Vector2(px + ax, pz2 + az), new THREE.Vector2(px + bx2, pz2 + bz2), YB, { mat: 'lacquer', h: 1.05, post: 1.5 });
+      for (const [ax, az, bx2, bz2] of edges) balustrade(B, new THREE.Vector2(px + ax, pz2 + az), new THREE.Vector2(px + bx2, pz2 + bz2), YB, { mat: 'lacquer', h: 1.05, post: 1.5, lite: lv === 2 });
     }
     ring(px, pz2, hx, hz, t3, caiMain, wing ? pw / 3 : pw / 2, 1);
+    yield;
     if (wing) roofOver(px, pz2, hx, hz, t3, caiMain, { name: px < 0 ? 'North wing top roof' : 'South wing top roof', rise: 3.6, overhang: 2.7, type: 'hip', tile: TILE_GREY, ends: 'chiwei', ridgeH: 0.8, lift: 0.4, sweep: 0.4 });
-    else roofOver(px, pz2, hx, hz, t3, caiMain, { name: 'Centre bay top roof', rise: 1.9, overhang: 1.2, type: 'hip', tile: TILE_GREY, ridgeH: 0.55, lift: 0.2, sweep: 0.2, omit: ['back'] });
+    yield;
+    if (!wing) roofOver(px, pz2, hx, hz, t3, caiMain, { name: 'Centre bay top roof', rise: 1.9, overhang: 1.2, type: 'hip', tile: TILE_GREY, ridgeH: 0.55, lift: 0.2, sweep: 0.2, omit: ['back'] });
   }
   // name boards on the recessed centre bay (gold on blue, as on the porch)
   const zRc = zU - RECESS / 2 + (dU - RECESS) / 2 + 0.35;
   if (lv <= 1 && !o.noBuild) nameBoard(B, group, '院華龍', 0, YA + HA1 + HA2 - 0.9, zRc, 2.6, 0.9);
 
+  yield;
   // ------------------------------------------------------------------ roof pavilions and the pagoda
   const yWingRidge = 26.7;
   const pavs: [number, number][] = [];
@@ -200,6 +205,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     const pw = 4.6, y0 = yWingRidge - 0.9, hh = 2.6;
     const top = storey(tx, tz, pw / 2, pw / 2, y0, hh, 0.36, pw / 2, () => 'window');
     ring(tx, tz, pw / 2, pw / 2, top, caiSmall * 0.8, pw / 2, 1);
+    yield;
     roofOver(tx, tz, pw / 2, pw / 2, top, caiSmall * 0.8, { name: tx < 0 && tz > zU ? 'Roof pavilion (north front)' : undefined, rise: 1.5, overhang: 1.9, type: 'pyramid', tile: TILE_GREY, lift: 0.3, sweep: 0.3, tileScale: 0.8 });
   }
   // Ten Thousand Buddhas Pagoda: two tiers on the roof garden behind the wings, gilt spire to 37.97 m
@@ -219,6 +225,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     if (lv <= 2) spire(B, 0, apex - 0.2, pz, h + 0.2);
   }
 
+  yield;
   // ------------------------------------------------------------------ Mountain Gate (entrance porch)
   const pw0 = 12.4, pd0 = 6.2, pz = zF + pd0 / 2 - 0.3, ph = 4.1;
   {
@@ -238,8 +245,8 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     // steps up to the porch and the balustrades either side
     steps(B, 0, pz + pd0 / 2 + 0.5 + 3 * 0.34, 7.6, 0, P, 3);
     if (lv <= 2) for (const sx of [-1, 1]) {
-      balustrade(B, new THREE.Vector2(sx * 6.9, pz + pd0 / 2 + 0.5), new THREE.Vector2(sx * 6.9, pz - pd0 / 2 + 0.2), P, { mat: 'stone', h: 0.9, post: 1.5 });
-      balustrade(B, new THREE.Vector2(sx * 3.95, pz + pd0 / 2 + 0.5 + 3 * 0.34), new THREE.Vector2(sx * 6.9, pz + pd0 / 2 + 0.5), 0, { mat: 'stone', h: 0.9, post: 1.2 });
+      balustrade(B, new THREE.Vector2(sx * 6.9, pz + pd0 / 2 + 0.5), new THREE.Vector2(sx * 6.9, pz - pd0 / 2 + 0.2), P, { mat: 'stone', h: 0.9, post: 1.5, lite: lv === 2 });
+      balustrade(B, new THREE.Vector2(sx * 3.95, pz + pd0 / 2 + 0.5 + 3 * 0.34), new THREE.Vector2(sx * 6.9, pz + pd0 / 2 + 0.5), 0, { mat: 'stone', h: 0.9, post: 1.2, lite: lv === 2 });
     }
     // lanterns: a pair of big red lanterns under the porch eave, either side of the board
     if (lv <= 2) for (const x of [-4.0, 4.0]) {
@@ -247,6 +254,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     }
   }
 
+  yield;
   // ------------------------------------------------------------------ forecourt
   const zFc = pz + pd0 / 2 + 0.5;
   {
@@ -284,7 +292,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
       if (lv <= 2) {
         const h = 1.8;
         for (const [a, b] of [[[-h, h], [h, h]], [[h, h], [h, -h]], [[h, -h], [-h, -h]], [[-h, -h], [-h, h]]] as [number, number][][])
-          balustrade(B, new THREE.Vector2(x + a[0], z + a[1]), new THREE.Vector2(x + b[0], z + b[1]), 0.5, { mat: 'lacquer', h: 0.6, post: 1.2 });
+          balustrade(B, new THREE.Vector2(x + a[0], z + a[1]), new THREE.Vector2(x + b[0], z + b[1]), 0.5, { mat: 'lacquer', h: 0.6, post: 1.2, lite: lv === 2 });
       }
     }
   }
@@ -317,28 +325,32 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
     dim('Column base plinth width', 0.6 * 1.9); dim('Column base lotus petals', 16, 'count'); dim('Column entasis: top diameter / foot', 0.86, 'ratio');
     dim('Window bar pitch', 0.09); dim('Window bar section (triangular)', 0.044);
   }
+  yield;
   // ------------------------------------------------------------------ night lights (building frame)
   const K = new THREE.Color(1.0, 0.62, 0.32); // about 3000 K
   const up = (x: number, y: number, z: number, ax: number, ay: number, az: number, I: number, outer: number, inner: number, reach: number) =>
     lights.push({ p: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(ax - x, ay - y, az - z), color: K.clone().multiplyScalar(I), cone: new THREE.Vector3(Math.cos((outer * Math.PI) / 180), Math.cos((inner * Math.PI) / 180), reach) });
   // column uplights: grazing the porch's front columns from fittings in the floor
   const zFront = pz + pd0 / 2 - 0.4;
-  for (const x of [-5.6, -2.3, 2.3, 5.6]) up(x, P + 0.05, zFront + 0.5, x, P + 4, zFront + 0.25, 3.2, 14, 6, 3.5);
+  for (const x of [-5.6, -2.3, 2.3, 5.6]) up(x, P + 0.05, zFront + 0.55, x, P + 4, zFront + 0.25, 14, 12, 5, 4.5);
   // lit eaves: wide washes from the balcony lines up into the brackets and soffits
   for (const sx of [-1, 1]) {
-    up(sx * 2.8, P + ph + 0.2, zFront + 1.4, sx * 2.8, P + ph + 1.4, zFront + 0.6, 2.2, 70, 30, 3.0); // porch eave
-    up(sx * (W / 2 - 4.5), Y2 + 0.1, zF + 0.6, sx * (W / 2 - 4.5), Y2 + 4.5, zF - 0.4, 2.6, 55, 25, 4.5); // tower walls and eave
-    up(sx * WX, YB + 0.2, zU + dU / 2 + 1.4, sx * WX, YB + 4.6, zU + dU / 2, 3.0, 60, 25, 5.5); // wing top storeys
-    up(sx * WX, YE - 2.0, zU + dU / 2 + 1.4, sx * WX, YE + 1.5, zU + dU / 2, 2.4, 60, 25, 4.5); // wing skirt-eave brackets
-    up(sx * 3.2, YA + 0.2, zRc + 1.2, sx * 3.2, YA + 6, zRc, 1.6, 55, 20, 4.0); // recessed centre
+    up(sx * 2.8, P + ph + 0.2, zFront + 1.4, sx * 2.8, P + ph + 1.4, zFront + 0.6, 8, 70, 30, 3.5); // porch eave
+    up(sx * (W / 2 - 4.5), Y2 + 0.1, zF + 0.6, sx * (W / 2 - 4.5), Y2 + 4.5, zF - 0.4, 9, 55, 25, 5.5); // tower walls and eave
+    up(sx * WX, YB + 0.2, zU + dU / 2 + 1.4, sx * WX, YB + 4.6, zU + dU / 2, 10, 60, 25, 6.5); // wing top storeys
+    up(sx * WX, YE - 2.0, zU + dU / 2 + 1.4, sx * WX, YE + 1.5, zU + dU / 2, 8, 60, 25, 5.5); // wing skirt-eave brackets
+    up(sx * 3.2, YA + 0.2, zRc + 1.2, sx * 3.2, YA + 6, zRc, 6, 55, 20, 5.0); // recessed centre
   }
   // the lanterns' own light down onto the steps and columns
-  for (const x of [-4.0, 4.0]) up(x, P + ph - 0.6, zFront + 0.3, x, 0, zFront + 1.0, 1.6, 75, 30, 2.5);
+  for (const x of [-4.0, 4.0]) up(x, P + ph - 0.6, zFront + 0.3, x, 0, zFront + 1.0, 4, 75, 30, 3.0);
   // the spire and pagoda caught by a narrow beam from the roof garden
-  up(0, YB + HB + 0.6, zU - 2.5 + 6.5, 0, 33, zU - 2.5, 4.0, 12, 5, 12);
+  up(0, YB + HB + 0.6, zU - 2.5 + 6.5, 0, 33, zU - 2.5, 14, 12, 5, 14);
 
+  yield;
   if (!o.noBuild) group.add(B.build(lv === 3 ? 2 : (Math.min(lv, 2) as 0 | 1 | 2), { shadows: lv <= 2 }));
-  return { group, stats: { level: lv, ...B.stats(), boards: lv <= 1 ? 2 : 0 }, lights, dims };
+  // eave wash lines (building frame heights): porch and hall eave, tower balconies and eaves, skirt eaves, balconies, top eaves, pavilions
+  const wash = { heights: [P + ph - 0.2, Y2 + 0.1, Y2 + pvH - 0.6, YE - 1.4, YB - 0.2, YB + HB - 0.3, yWingRidge - 0.9 + 2.2, 31.0], radius: Math.max(W, D) * 0.75 + 12, rise: 2.4, color: K.clone().multiplyScalar(1.1) };
+  return { group, stats: { level: lv, ...B.stats(), boards: lv <= 1 ? 2 : 0 }, lights, dims, wash };
 }
 
 /** gilt bronze spire (sorin): dew basin, nine rings, water flame, jewel */
@@ -371,7 +383,7 @@ export function heroTempleEnabled(): boolean {
   }
 }
 
-/** LOD switch distances from the building's centre (m) */
+/** LOD switch distances from the middle of the front (m): the hero level ends about 40 m out from the forecourt */
 export const HERO_LOD = [0, 55, 130, 320];
 
 /**
@@ -407,13 +419,59 @@ export function buildHeroTemple(scene: THREE.Scene, ring: [number, number][]): T
   const tier = ((window as any).__zb?.quality?.tier ?? 'medium') as string;
   const lod = new THREE.LOD();
   lod.name = 'buddhaToothHero:lod';
-  const builds = ([0, 1, 2, 3] as const).map((lv) => buildHeroTempleLocal(W, D, lv));
-  // the low tier skips the hero level (its near level starts at the door)
-  builds.forEach((b, i) => { if (!(tier === 'low' && i === 0)) lod.addLevel(b.group, tier === 'low' && i === 1 ? 0 : HERO_LOD[i]); });
+  // near, mid and far are built now (about 36 MB of geometry); the near level starts at the door until
+  // the hero level exists
+  const builds = ([1, 2, 3] as const).map((lv) => buildHeroTempleLocal(W, D, lv));
+  // the LOD measures from the middle of the front (the hall's front wall), not the plot's centre: the plot
+  // is deep, and the hero level must show to someone across South Bridge Rd
+  const zFront = D / 2 + 0.5;
+  lod.position.z = zFront;
+  for (const b of builds) b.group.position.z = -zFront;
+  builds.forEach((b, i) => lod.addLevel(b.group, i === 0 ? 0 : HERO_LOD[i + 1]));
   group.add(lod);
   group.updateMatrixWorld(true);
   // night lights to world space
-  setHeroLights(builds[0].lights.map((l) => ({ ...l, p: group.localToWorld(l.p.clone()), dir: l.dir.clone().transformDirection(group.matrixWorld) })));
+  setHeroLights(builds[0].lights.map((l) => ({ ...l, p: group.localToWorld(l.p.clone()), dir: l.dir.clone().transformDirection(group.matrixWorld) })), 0, { center: [cx, cz], ...builds[0].wash });
+  // The hero level (about 39 MB of geometry, 3.3 M triangles, mostly instanced) is built only while the
+  // player is near: started 160 m out, spread over frames (about 6 ms of each), shown from 55 m, and
+  // dropped again beyond 260 m. The low tier never builds it.
+  if (tier !== 'low') {
+    const near = builds[0].group;
+    let hero: THREE.Group | null = null;
+    let steps: Generator<void, HeroBuild> | null = null;
+    const centre = group.localToWorld(new THREE.Vector3(0, 1.6, zFront));
+    const sentinel = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    sentinel.frustumCulled = false;
+    sentinel.name = 'buddhaToothHero:sentinel';
+    sentinel.onBeforeRender = (_r, _s, cam) => {
+      const d = cam.position.distanceTo(centre);
+      if (!hero && !steps && d < 160) steps = heroTempleSteps(W, D, 0);
+      if (steps) {
+        const t0 = performance.now();
+        while (performance.now() - t0 < 6) {
+          const r = steps.next();
+          if (r.done) {
+            hero = r.value.group;
+            hero.position.z = -zFront;
+            steps = null;
+            const nl = lod.levels.find((l) => l.object === near);
+            if (nl) nl.distance = HERO_LOD[1];
+            lod.addLevel(hero, 0);
+            (window as any).__heroTemple.heroStats = r.value.stats;
+            break;
+          }
+        }
+      } else if (hero && d > 260) {
+        lod.levels = lod.levels.filter((l) => l.object !== hero);
+        lod.remove(hero);
+        hero.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !g.userData.keep) g.dispose(); });
+        hero = null;
+        const nl = lod.levels.find((l) => l.object === near);
+        if (nl) nl.distance = 0;
+      }
+    };
+    group.add(sentinel);
+  }
   const th = group.rotation.y, c = Math.cos(th), sn = Math.sin(th);
   const rect = (x0: number, x1: number, z0: number, z1: number): [number, number][] => ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][]).map(([lx, lz]) => [cx + lx * c + lz * sn, cz - lx * sn + lz * c]);
   const rc = (x: number, z: number, w: number, d: number) => rect(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
@@ -426,7 +484,7 @@ export function buildHeroTemple(scene: THREE.Scene, ring: [number, number][]): T
     rc(-(W / 2 - 2.2), zFc + 4.5, 3.6, 3.6), rc(W / 2 - 2.2, zFc + 4.5, 3.6, 3.6),
   ];
   group.userData.stats = builds.map((b) => b.stats);
-  (window as any).__heroTemple = { stats: group.userData.stats };
+  (window as any).__heroTemple = { stats: group.userData.stats, x: cx, z: cz, yaw: group.rotation.y, W, D };
   scene.add(group);
   return group;
 }

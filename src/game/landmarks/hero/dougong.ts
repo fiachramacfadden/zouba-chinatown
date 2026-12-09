@@ -81,9 +81,20 @@ export interface DougongProto { red: THREE.BufferGeometry; cream: THREE.BufferGe
  * Builds a set in metres for a cai of `cai` m. Local frame: x along the wall, z outward from the
  * wall plane, y up; origin at the foot of the cap block on the column's (or the beam's) centre line.
  */
-export function dougongSet(cai: number, corner = false): DougongProto {
+export function dougongSet(cai: number, corner = false, lite = false): DougongProto {
   const f = cai / 15;
   const red: THREE.BufferGeometry[] = [], cream: THREE.BufferGeometry[] = [];
+  if (lite) {
+    // near level: the silhouette only (cap block, one wall arm, the long projecting arm, the end arm, three blocks)
+    cream.push(dou(32, 32, 20, 0, 0, 0, f, 0.72));
+    red.push(arm(92, 30, 10, 0, 12, 0, 'both', f));
+    { const g = arm(120, 42, 10, 0, 12, 0, 'both', f); g.rotateY(-Math.PI / 2); red.push(g); }
+    red.push(arm(72, 15, 10, 0, 66, 60, 'both', f));
+    for (const sx of [-1, 0, 1]) cream.push(dou(16, 14, 10, sx * 28, 81, 60, f));
+    red.push(arm(110, 15, 10, 0, 91, 60, 'none', f));
+    const nn = (list: THREE.BufferGeometry[]) => list.map((g) => { const r = g.index ? g.toNonIndexed() : g; r.computeVertexNormals(); return r; });
+    return { red: mergeIndexed(nn(red)), cream: mergeIndexed(nn(cream)), height: 106 * f, out: 60 * f };
+  }
   let y = 0;
   cream.push(dou(32, 32, 20, 0, 0, 0, f, 0.72));
   y = 12; // arms sit in the cap block's slot (ear depth 8 below its top)
@@ -138,10 +149,13 @@ export function dougongSet(cai: number, corner = false): DougongProto {
 }
 
 const protoCache = new Map<string, DougongProto>();
-function proto(cai: number, corner: boolean) {
-  const k = cai.toFixed(3) + corner;
+function proto(cai: number, corner: boolean, lite = false) {
+  const k = cai.toFixed(3) + corner + lite;
   let p = protoCache.get(k);
-  if (!p) protoCache.set(k, (p = dougongSet(cai, corner)));
+  if (!p) {
+    protoCache.set(k, (p = dougongSet(cai, corner && !lite, lite)));
+    p.red.userData.keep = p.cream.userData.keep = true; // shared by every build: never disposed with a level
+  }
   return p;
 }
 
@@ -156,7 +170,7 @@ export function dougongSize(cai: number) {
  * `out` (unit plan vector). Column sets at the ends and every `bay`; `between` intermediate sets in
  * each bay. Corner sets where `cornerA` / `cornerB`. Adds the architrave and the wall-plane beams.
  */
-export function dougongRow(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: number, cai: number, o: { bays: number; between?: number; cornerA?: boolean; cornerB?: boolean; skipB?: boolean; beams?: boolean }) {
+export function dougongRow(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: number, cai: number, o: { bays: number; between?: number; cornerA?: boolean; cornerB?: boolean; skipB?: boolean; beams?: boolean; lite?: boolean }) {
   const L = a.distanceTo(b);
   const dir = b.clone().sub(a).divideScalar(L);
   // outward: left of the direction of travel when walking clockwise seen from above (front edge left to right)
@@ -165,8 +179,8 @@ export function dougongRow(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: numb
   const n = o.bays, between = o.between ?? 1;
   const f = cai / 15;
   const putSet = (p: THREE.Vector2, corner: boolean, yawC: number) => {
-    const pr = proto(cai, corner);
-    const k = `dg${cai.toFixed(3)}${corner ? 'c' : ''}`;
+    const pr = proto(cai, corner, o.lite);
+    const k = `dg${cai.toFixed(3)}${corner && !o.lite ? 'c' : ''}${o.lite ? 'l' : ''}`;
     const m = new THREE.Matrix4().makeRotationY(yawC).setPosition(p.x, y, p.y);
     // occlusion baked into the set: darker low in the set, under the arms and on faces turned down or inward
     const H = pr.height;
@@ -208,7 +222,7 @@ export function dougongRow(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: numb
 }
 
 /** bracket sets all round a rectangle (centre cx, cz, half-sizes hx, hz) with corner sets */
-export function dougongRing(B: Batch, cx: number, cz: number, hx: number, hz: number, y: number, cai: number, bay: number, between = 1, sides: ('front' | 'right' | 'back' | 'left')[] = ['front', 'right', 'back', 'left']) {
+export function dougongRing(B: Batch, cx: number, cz: number, hx: number, hz: number, y: number, cai: number, bay: number, between = 1, sides: ('front' | 'right' | 'back' | 'left')[] = ['front', 'right', 'back', 'left'], lite = false) {
   const P = (x: number, z: number) => new THREE.Vector2(cx + x, cz + z);
   const walls: [THREE.Vector2, THREE.Vector2, 'front' | 'right' | 'back' | 'left'][] = [
     [P(-hx, hz), P(hx, hz), 'front'], [P(hx, hz), P(hx, -hz), 'right'], [P(hx, -hz), P(-hx, -hz), 'back'], [P(-hx, -hz), P(-hx, hz), 'left'],
@@ -216,6 +230,6 @@ export function dougongRing(B: Batch, cx: number, cz: number, hx: number, hz: nu
   for (const [a, b, side] of walls) {
     if (!sides.includes(side)) continue;
     const L = a.distanceTo(b);
-    dougongRow(B, a, b, y, cai, { bays: Math.max(1, Math.round(L / bay)), between, cornerA: true, skipB: true });
+    dougongRow(B, a, b, y, cai, { bays: Math.max(1, Math.round(L / bay)), between, cornerA: true, skipB: true, lite });
   }
 }

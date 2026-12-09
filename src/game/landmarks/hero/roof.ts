@@ -200,7 +200,7 @@ export class Roof {
 }
 
 /** Builds a roof into the batch (tiles instanced, ridges, eave timbers, soffit, deck). */
-export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 = 0): Roof {
+export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof {
   // a roof deeper than wide has its ridge front to back: build it turned and turn it back
   if (spec.ez > spec.ex && spec.type !== 'pyramid') {
     const T = new Batch();
@@ -235,7 +235,8 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 = 0): Roof {
 
   // ---- the deck under the tiles (also the far roof), on a grid that follows the curved outline
   {
-    const N = level === 0 ? Math.ceil((s.ex * 2) / 0.35) : Math.ceil((s.ex * 2) / 0.8), M = level === 0 ? Math.ceil((s.ez * 2) / 0.35) : Math.ceil((s.ez * 2) / 0.8);
+    const step = level === 0 ? 0.35 : level === 1 ? 0.8 : 2.2;
+    const N = Math.max(4, Math.ceil((s.ex * 2) / step)), M = Math.max(4, Math.ceil((s.ez * 2) / step));
     const pos: number[] = [], idx: number[] = [];
     const sw = (t: number) => { const u = THREE.MathUtils.clamp((Math.abs(t) - (1 - s.span)) / s.span, 0, 1.4); return s.sweep * u * u * (1.2 - 0.2 * u); };
     for (let j = 0; j <= M; j++)
@@ -253,13 +254,10 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 = 0): Roof {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    // deck: dark tile-coloured (the gaps between tiles), uses the glaze set's ridge course region
-    B.add(level === 0 ? 'matte' : 'glaze', g, level === 0 ? tileCol.clone().multiplyScalar(0.35) : tileCol, 1, level === 0 ? 'metric' : 'keep');
-    if (level === 1) {
-      const uv = new Float32Array((pos.length / 3) * 2).fill(0.6);
-      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    }
+    // deck: dark tile-coloured under the tile pieces (the gaps between tiles); at the near level it is the roof
+    B.add('roofDeck', g, level === 0 ? tileCol.clone().multiplyScalar(0.35) : tileCol.clone().multiplyScalar(0.8), 1, 'metric');
   }
+  if (level === 2) return R; // far: the roof surface only
 
   // ---- tile rows down each slope
   const pitch = T.pitch, step = T.step;
@@ -570,7 +568,6 @@ export function finial(sz: number): THREE.BufferGeometry {
 /** fascia, rafters, soffit along all four eaves */
 function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
   const s = R.s;
-  if (s.rafters <= 0) return;
   const putFly = B.proto('flyRafter', 'lacquerShade', flyRafter());
   const putRound = B.proto('roundRafter', 'lacquerShade', roundRafter());
   const putCap = B.proto('rafterCap', 'gold', rafterCap(), false);
@@ -589,9 +586,8 @@ function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
       path.push(new THREE.Vector3(ox + back.x, R.y(sl, e.x, e.y) - 0.07, oz + back.y));
     }
     B.add('lacquerShade', sweep([[-0.0, 0], [0.06, 0], [0.06, -0.16], [0.0, -0.16]], path.map((p) => p), { closed: true }), '#7f2a1c', 0.85, 'metric');
-    if (level > 0) continue;
-    // rafters perpendicular to the eave, fanning near the corners
-    const n = Math.floor((2 * along) / spacing);
+    // rafters perpendicular to the eave, fanning near the corners (hero level only)
+    const n = level > 0 || s.rafters <= 0 ? -1 : Math.floor((2 * along) / spacing);
     for (let i = 0; i <= n; i++) {
       const t = -1 + (2 * i) / n;
       if (Math.abs(t) > 0.94) continue;

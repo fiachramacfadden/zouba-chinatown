@@ -16,14 +16,14 @@ export const C = {
   greenDk: '#1d3f2c',
   granite: '#d6d3cc',
   graniteDk: '#bdb9b0',
-  bronze: '#6b5a44',
+  bronze: '#463f33',
   blue: '#24467e', // name-board ground
 };
 
 // ------------------------------------------------------------------ columns
 
 /** Tang column: entasis in the top third (suozhu), rounded top; base with an inverted-lotus moulding on a square plinth. */
-export function column(B: Batch, x: number, y0: number, z: number, h: number, d: number, o: { base?: boolean; mat?: string; tint?: string } = {}) {
+export function column(B: Batch, x: number, y0: number, z: number, h: number, d: number, o: { base?: boolean; mat?: string; tint?: string; seg?: number } = {}) {
   const r = d / 2;
   const prof: [number, number][] = [];
   for (let i = 0; i <= 10; i++) {
@@ -33,7 +33,7 @@ export function column(B: Batch, x: number, y0: number, z: number, h: number, d:
     prof.push([r * taper, t * h]);
   }
   prof.push([r * 0.8, h + 0.01], [0.001, h + 0.012]);
-  B.add(o.mat ?? 'lacquer', lathe(prof, 20, x, y0, z), o.tint ?? C.red, (p) => 0.72 + 0.28 * THREE.MathUtils.smoothstep(p.y - y0, 0, 0.8) * (1 - 0.35 * THREE.MathUtils.smoothstep(p.y - y0, h - 1.2, h)), 'keep');
+  B.add(o.mat ?? 'lacquer', lathe(o.seg && o.seg < 12 ? [prof[0], prof[6], prof[10]] : prof, o.seg ?? 20, x, y0, z), o.tint ?? C.red, (p) => 0.72 + 0.28 * THREE.MathUtils.smoothstep(p.y - y0, 0, 0.8) * (1 - 0.35 * THREE.MathUtils.smoothstep(p.y - y0, h - 1.2, h)), 'keep');
   if (o.base !== false) columnBase(B, x, y0, z, d);
 }
 
@@ -60,6 +60,7 @@ export function columnBase(B: Batch, x: number, y0: number, z: number, d: number
     }
     lg.computeVertexNormals();
     g = metricUV(mergeIndexed([plinth, lg]));
+    g.userData.keep = true;
     baseCache.set(k, g);
   }
   B.proto('cbase' + k, 'stone', g)(place(x, y0, z), new THREE.Color(C.granite));
@@ -89,7 +90,7 @@ export function bayWall(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y0: number
   for (const s of [-1, 1]) B.add('lacquer', T(box(0.16, h, 0.16, s * (inner / 2 - 0.08), y0, -0.02)), C.red, aoWall);
   if (fill === 'window') {
     const ww = Math.min(o.winW ?? inner * 0.62, inner - 0.5), wh = o.winH ?? Math.min(2.0, h - sill - 1.0);
-    window_(B, yaw, mid.x + out.x * -0.04, y0 + sill + 0.16 + 0.15, mid.y + out.y * -0.04, ww, wh);
+    window_(B, yaw, mid.x + out.x * 0.07, y0 + sill + 0.16 + 0.15, mid.y + out.y * 0.07, ww, wh);
   } else if (fill === 'door') {
     door(B, yaw, mid.x + out.x * -0.1, y0, mid.y + out.y * -0.1, Math.min(inner - 0.3, 2.6), Math.min(h - 0.9, 4.0));
   }
@@ -103,7 +104,7 @@ export function window_(B: Batch, yaw: number, x: number, y: number, z: number, 
   B.add('lacquer', T(box(w + 0.28, 0.14, 0.14, 0, y + h, 0.02)), C.red, 0.7);
   for (const s of [-1, 1]) B.add('lacquer', T(box(0.14, h, 0.14, s * (w / 2 + 0.07), y, 0.02)), C.red, 0.8);
   // dark glazing behind, then the bars (instanced): 9 cm pitch, as in Tang barred windows
-  B.add('lacquerShade', T(box(w, h, 0.02, 0, y, -0.08)), '#1a1512', 0.5);
+  B.add('windowGlow', T(box(w, h, 0.02, 0, y, -0.08)), '#2a2420', 0.6); // paper / glass behind the bars, lit from inside at night
   const putBar = B.proto('winBar', 'lacquer', winBar());
   const n = Math.max(5, Math.round(w / 0.09));
   const m0 = new THREE.Matrix4().makeRotationY(yaw);
@@ -174,7 +175,7 @@ function stud() {
  * Tang balustrade (goulan) along a to b: posts with jewel finials at `post` spacing, a handrail on
  * small bottle-necked struts, a carved panel band and a base rail. `mat` 'stone' or 'lacquer'.
  */
-export function balustrade(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: number, o: { mat?: 'stone' | 'lacquer'; h?: number; post?: number; tint?: string } = {}) {
+export function balustrade(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: number, o: { mat?: 'stone' | 'lacquer'; h?: number; post?: number; tint?: string; lite?: boolean } = {}) {
   const mat = o.mat ?? 'stone', h = o.h ?? 1.05, L = a.distanceTo(b);
   const dir = b.clone().sub(a).divideScalar(L);
   const yaw = Math.atan2(-dir.y, dir.x); // local x along the rail
@@ -193,6 +194,7 @@ export function balustrade(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: numb
     g.applyMatrix4(toW(0, 0, 0));
     B.add(mat, g, tint, (p) => 0.75 + 0.25 * THREE.MathUtils.clamp((p.y - y) / 0.4, 0, 1));
   }
+  if (o.lite) return; // mid level: rails and panel band only
   const putPost = B.proto('balPost' + mat + sx, mat, balPost(h * 1.18, 0.2 * sx));
   const putStrut = B.proto('balStrut' + mat + sx, mat, balStrut(h * 0.58 - 0.1 * sx, 0.06 * sx));
   const col = new THREE.Color(tint);

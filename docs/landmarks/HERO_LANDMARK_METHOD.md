@@ -71,18 +71,23 @@ materials only, switched by the game's time of day (`window.__zb.timeOfDay`), li
 
 ## 5. Levels of detail and budgets
 
-`buildHeroTempleLocal(W, D, level)` builds the whole building at four levels, chosen by a `THREE.LOD` on its
-centre (`HERO_LOD` = 0, 55, 130, 320 m; the hero level ends about 40 m from the front):
+`heroTempleSteps(W, D, level)` builds the whole building at one level as a generator that yields between
+sections; `buildHeroTempleLocal` runs it in one go. A `THREE.LOD` placed on the middle of the front (not the
+plot's centre: the Buddha Tooth plot is 76 m deep) picks the level, `HERO_LOD` = 0, 55, 130, 320 m:
 
-| Level | Content | Materials |
-|---|---|---|
-| 0 hero | every tile, rafter, bracket, bar, stud; high roofs use lighter tiles | all maps |
-| 1 near | tiled decks without tile pieces; brackets, bars | no normal map |
-| 2 mid | no brackets, no bars | albedo only |
-| 3 far | storey blocks and plain roof decks | albedo only |
+| Level | Content | Materials | Temple: triangles / geometry |
+|---|---|---|---|
+| 0 hero | every tile, rafter, bracket, bar, stud; high roofs use lighter tiles | all maps | 3.29 M / 38.8 MB |
+| 1 near | tiled-colour roof decks, light bracket sets, bars, boards | no normal map | 1.02 M / 19 MB |
+| 2 mid | no brackets or bars, plain balustrades, 8-sided columns | albedo only | 0.31 M / 8.4 MB |
+| 3 far | storey blocks and coarse roof surfaces | albedo only | 7 k / 0.6 MB |
 
-Measured numbers per level are on `docs/landmarks/shots/hero/temple_lods.jpg`. The low tier never builds
-the hero level. Textures are shared by every level and every hero building.
+Levels 1-3 are built at load. The hero level is built only on approach: a sentinel mesh's
+`onBeforeRender` starts the generator 160 m out and runs about 6 ms of it per frame; when done it is added
+at distance 0 and the near level moves to 55 m; beyond 260 m it is removed and its geometry disposed
+(geometry shared by every build is marked `userData.keep`). The low tier never builds it. Texture sets are
+shared by all levels and all hero buildings (65 MB, or about 16 MB as the low tier's `.lo` sets).
+Sheet: `docs/landmarks/shots/hero/temple_lods.jpg`.
 
 ## 6. Workshop and sheets
 
