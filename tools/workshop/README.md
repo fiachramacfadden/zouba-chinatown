@@ -54,6 +54,9 @@ Browser: `playwright` or `playwright-core` if installed, else `puppeteer-core` w
    `bake/recipes/` (the first three objects are still in `objects.json` and `registry.ts`). Capture, build the sheet, compare with the
    references in `docs/objects/REFS.md`, list what differs, repeat.
 
+An object's json may also name `baseRef` (the git ref its "before" is built from, extracted to
+`out/workshop/base-<ref>/`) and `sheetRows` (its own sheet layout: `[[label, [[capture, caption], ...]], ...]`).
+
 Reference photos are looked at only. Nothing from them goes into the repo: `objects.json` holds
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`
 pastes the crops beside the render in `out/workshop/<object>/sheet-with-refs.jpg`, which is not

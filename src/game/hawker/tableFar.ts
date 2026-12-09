@@ -1,12 +1,12 @@
 // The far level of a hawker table and its setting: a few dozen triangles per item, plain colours,
 // the dish as its photo on a disc. The hall merges these into one mesh per material per zone, so a
-// whole hall of tables costs a handful of draw calls. Same layout as the close-up levels
+// whole hall of tables costs two draw calls per zone. Same layout as the close-up levels
 // (tableLayout.ts): what is seen across the hall is what is on the table close up.
 //
 // Triangles: table and four stools 248; a served seat 30 to 70.
 import * as THREE from 'three';
 import {
-  MX_STOOL_SEAT_R, MX_STOOL_TOP, MX_TABLE_R, mxSeatPos, type Placed, type TableSpec,
+  MX_STOOL_COLOURS, MX_STOOL_SEAT_R, MX_STOOL_TOP, MX_TABLE_COLOURS, MX_TABLE_R, mxSeatPos, type Placed, type TableSpec,
 } from './tableLayout';
 
 export const TABLE_TOP_H = 0.7625;
@@ -19,6 +19,33 @@ export type FarMat =
   | 'kopi' | 'teh' | 'sugarcane' | 'bandung' | 'lime' | 'barley' | 'can0' | 'can1' | 'can2' | 'can3'
   | 'tissue0' | 'tissue1' | 'tissue2' | 'cloth' | 'wood';
 export type FarAdd = (mat: FarMat, geo: THREE.BufferGeometry, m: THREE.Matrix4) => void;
+/**
+ * Colours of the far level. Everything but the dish photos is plain colour, so the owner can give
+ * each part its colour per vertex (farTint) and draw the lot with ONE material: a zone of tables is
+ * then two draw calls (plain colours, dish photos).
+ */
+export const FAR_COLOUR: Record<Exclude<FarMat, 'food'>, string> = {
+  top0: MX_TABLE_COLOURS[0], top1: MX_TABLE_COLOURS[1], black: '#1c1c1e', footing: '#8d8a84',
+  stool0: MX_STOOL_COLOURS[0], stool1: MX_STOOL_COLOURS[1], stool2: MX_STOOL_COLOURS[2], white: '#fbfbfb', cream: '#f2ead6',
+  tray0: '#4b3324', tray1: '#2c2c2e', tray2: '#5b4232', tray3: '#33383c', tray4: '#1f7a4c',
+  kopi: '#4a2510', teh: '#b98a5a', sugarcane: '#c3cf6e', bandung: '#f29ab6', lime: '#b8dc5a', barley: '#e2d6b2',
+  can0: '#e9b923', can1: '#0f8a8a', can2: '#e9b923', can3: '#0f8a8a',
+  tissue0: '#ffffff', tissue1: '#f8d7e3', tissue2: '#d7ecf8', cloth: '#e8d44a', wood: '#c9a66b',
+};
+const _col = new THREE.Color();
+/** Paint a far part its slot's colour per vertex. */
+export function farTint(mat: Exclude<FarMat, 'food'>, geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  _col.set(FAR_COLOUR[mat]);
+  const n = geo.getAttribute('position').count;
+  const c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    c[i * 3] = _col.r;
+    c[i * 3 + 1] = _col.g;
+    c[i * 3 + 2] = _col.b;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return geo;
+}
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 function at(base: THREE.Matrix4, x: number, y: number, z: number, ry = 0, rx = 0): THREE.Matrix4 {

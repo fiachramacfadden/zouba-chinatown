@@ -6,7 +6,7 @@ import { addPalms, leafCardMaterial, shrubClump } from './foliage';
 import { graniteSlabTexture } from './streetscape';
 import { queueStaticCollider } from './busStop';
 import { MEALS, MX_STOOL_COLOURS, MX_TABLE_COLOURS, layoutTable, mxStoolColour, mxTableSpec } from './hawker/tableLayout';
-import { farFurniture, farSetting, type FarAdd, type FarMat } from './hawker/tableFar';
+import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
   CN_FONT,
@@ -1259,16 +1259,9 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     for (let j = 0; j < pos.count; j++) uv.setXY(j, (c + 0.5 + (pos.getX(j) / r) * 0.49) / atlasCols, 1 - (rw + 0.5 + (pos.getZ(j) / r) * 0.49) / atlasCols);
     return geo;
   };
-  const flat = (color: string, roughness = 0.5, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const farMats: Record<FarMat, THREE.Material> = {
-    top0: tableMats[0], top1: tableMats[1], black: blackIron, footing: flat('#8d8a84', 0.9), stool0: stoolYellow, stool1: flat(MX_STOOL_COLOURS[1], 0.35), stool2: flat(MX_STOOL_COLOURS[2], 0.35),
-    white: plateMat, cream: flat('#f2ead6', 0.35), food: atlasMat,
-    tray0: flat('#4a3526'), tray1: flat('#7a5a3a'), tray2: flat('#8a8f96'), tray3: flat('#1f5fa8'), tray4: flat('#2e8b57'),
-    kopi: flat('#4a2510', 0.2), teh: flat('#b98a5a', 0.4), sugarcane: flat('#c3cf6e', 0.2), bandung: flat('#f29ab6', 0.2), lime: flat('#b8dc5a', 0.2), barley: flat('#e2d6b2', 0.2),
-    can0: flat('#c9202a', 0.3, 0.5), can1: flat('#e9b923', 0.3, 0.5), can2: flat('#1a8a4a', 0.3, 0.5), can3: flat('#2458b8', 0.3, 0.5),
-    tissue0: flat('#ffffff', 0.8), tissue1: flat('#f8d7e3', 0.8), tissue2: flat('#d7ecf8', 0.8), cloth: flat('#e8d44a', 0.9), wood: flat('#c9a66b', 0.6),
-  };
-  const farAdd: FarAdd = (mat, geo, m) => BL.add(farMats[mat], geo, m);
+  // one plain material carries every colour per vertex: a zone of tables is two draw calls
+  const farFlat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const farAdd: FarAdd = (mat, geo, m) => (mat === 'food' ? BL.add(atlasMat, geo, m) : BL.add(farFlat, farTint(mat, geo), m));
 
   let dinerCount = 0;
   // main aisles (two columns each) plus one row along each perimeter corridor under the eave,

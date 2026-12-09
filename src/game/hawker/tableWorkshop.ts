@@ -2,8 +2,8 @@
 // (tools/workshop/entries/hawkerTable.ts): the same builders the hall uses, at each level of detail.
 import * as THREE from 'three';
 import { paintFoodAtlas, type DishKind } from '../hawkerArt';
-import { MEALS, MX_STOOL_COLOURS, MX_TABLE_COLOURS, checkLayout, layoutTable, mxSeatPos, MX_TABLE_R, type Placed, type TableSpec } from './tableLayout';
-import { farFurniture, farSetting, type FarMat } from './tableFar';
+import { MEALS, checkLayout, layoutTable, mxSeatPos, MX_TABLE_R, type Placed, type TableSpec } from './tableLayout';
+import { farFurniture, farSetting, farTint, type FarMat } from './tableFar';
 import { Scatter } from './scatter';
 import { emitFurniture, emitSetting, makeTableKit } from './tableSet';
 import { bakeFloorTiles } from './tableTex';
@@ -49,20 +49,11 @@ function farTable(spec: TableSpec, items: Placed[]): THREE.Group {
     for (let j = 0; j < pos.count; j++) uv.setXY(j, (c + 0.5 + (pos.getX(j) / r) * 0.49) / cols, 1 - (rw + 0.5 + (pos.getZ(j) / r) * 0.49) / cols);
     return geo;
   };
-  const flat = (color: string, roughness = 0.5, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  // the hall's own far materials (maxwellHall.ts, "Tables & stools")
-  const mats: Record<FarMat, THREE.Material> = {
-    top0: new THREE.MeshStandardMaterial({ color: MX_TABLE_COLOURS[0], roughness: 0.3, side: THREE.DoubleSide }),
-    top1: new THREE.MeshStandardMaterial({ color: MX_TABLE_COLOURS[1], roughness: 0.3, side: THREE.DoubleSide }),
-    black: flat('#1c1c1e', 0.5, 0.5), footing: flat('#8d8a84', 0.9), stool0: flat(MX_STOOL_COLOURS[0], 0.35), stool1: flat('#1f6fb5', 0.35), stool2: flat('#c8261e', 0.35),
-    white: flat('#fbfbfb', 0.25), cream: flat('#f2ead6', 0.35), food: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }),
-    tray0: flat('#4a3526'), tray1: flat('#7a5a3a'), tray2: flat('#8a8f96'), tray3: flat('#1f5fa8'), tray4: flat('#2e8b57'),
-    kopi: flat('#4a2510', 0.2), teh: flat('#b98a5a', 0.4), sugarcane: flat('#c3cf6e', 0.2), bandung: flat('#f29ab6', 0.2), lime: flat('#b8dc5a', 0.2), barley: flat('#e2d6b2', 0.2),
-    can0: flat('#c9202a', 0.3, 0.5), can1: flat('#e9b923', 0.3, 0.5), can2: flat('#1a8a4a', 0.3, 0.5), can3: flat('#2458b8', 0.3, 0.5),
-    tissue0: flat('#ffffff', 0.8), tissue1: flat('#f8d7e3', 0.8), tissue2: flat('#d7ecf8', 0.8), cloth: flat('#e8d44a', 0.9), wood: flat('#c9a66b', 0.6),
-  };
+  // as the hall draws it: one plain material with the colours per vertex, and the dish photos
+  const flat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const food = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
   const add = (mat: FarMat, geo: THREE.BufferGeometry, m: THREE.Matrix4) => {
-    const mesh = new THREE.Mesh(geo, mats[mat]);
+    const mesh = mat === 'food' ? new THREE.Mesh(geo, food) : new THREE.Mesh(farTint(mat, geo), flat);
     mesh.applyMatrix4(m);
     g.add(mesh);
   };

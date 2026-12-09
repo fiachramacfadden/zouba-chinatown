@@ -32,7 +32,8 @@
     "perf:load": "bash tools/perf/run.sh load",
     "sim": "bash tools/sim/run.sh",
     "test:word-budget": "tsx scripts/test-word-budget.ts",
-    "test:table-layout": "tsx scripts/test-table-layout.ts"
+    "test:table-layout": "tsx scripts/test-table-layout.ts",
+    "table:budget": "tsx scripts/table-budget.ts"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

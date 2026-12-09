@@ -3,7 +3,7 @@
 // every part (one draw call per geometry and material for the whole hall), the workshop does the
 // same with one table.
 //
-// Materials (samplers of their own): top 4, steel 4, set 4, food 4, broth 4, print 4, glass 2,
+// Materials (samplers of their own): top 4, steel 4, set 4, food 4, broth 4, liquid 4, print 4, glass 2,
 // decals 1 each; drink, ice and lid take none. All share three 1024 atlases, a 256 condensation
 // pair and a 256 decal sheet.
 import * as THREE from 'three';
@@ -24,6 +24,8 @@ export interface TableKit {
   set: THREE.Material;
   food: THREE.Material;
   broth: THREE.Material;
+  /** opaque liquids: kopi, sauces, the drink in a glass */
+  liquid: THREE.Material;
   print: THREE.Material;
   glass: THREE.Material;
   ice: THREE.Material;
@@ -53,16 +55,18 @@ export function makeTableKit(keep: Keep): TableKit {
     steel: pbr(furn),
     set: pbr(set, { clearcoat: 0.35, clearcoatRoughness: 0.18, normalScale: new THREE.Vector2(0.8, 0.8) }),
     food: pbr(set, { vertexColors: true, clearcoat: 0.2, clearcoatRoughness: 0.3 }),
-    broth: pbr(set, { clearcoat: 1, clearcoatRoughness: 0.04, normalScale: new THREE.Vector2(0.5, 0.5) }),
+    // broth lets the noodles under its surface show through
+    broth: pbr(set, { clearcoat: 1, clearcoatRoughness: 0.04, normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, opacity: 0.8 }),
+    liquid: pbr(set, { clearcoat: 1, clearcoatRoughness: 0.04 }),
     print: pbr(print, { clearcoat: 0.3, clearcoatRoughness: 0.15 }),
     glass: keep(new THREE.MeshPhysicalMaterial({ color: '#f4fbff', alphaMap: cond.alpha, normalMap: cond.normal, normalScale: new THREE.Vector2(0.9, 0.9), transparent: true, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2, depthWrite: false, side: THREE.DoubleSide })),
     ice: keep(new THREE.MeshPhysicalMaterial({ color: '#eef8ff', transparent: true, opacity: 0.62, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false })),
     lid: keep(new THREE.MeshPhysicalMaterial({ color: '#f6f8f8', transparent: true, opacity: 0.55, roughness: 0.2, clearcoat: 0.8, depthWrite: false })),
     shadow: keep(new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: decals, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })),
-    wet: keep(new THREE.MeshPhysicalMaterial({ color: '#1a120c', alphaMap: decals, transparent: true, opacity: 0.34, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })),
+    wet: keep(new THREE.MeshPhysicalMaterial({ color: '#1a120c', alphaMap: decals, transparent: true, opacity: 0.5, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })),
     reflective: [],
   };
-  kit.reflective = [kit.top, kit.steel, kit.set, kit.food, kit.broth, kit.print, kit.glass, kit.ice, kit.lid, kit.wet];
+  kit.reflective = [kit.top, kit.steel, kit.set, kit.food, kit.broth, kit.liquid, kit.print, kit.glass, kit.ice, kit.lid, kit.wet];
   live = kit;
   return kit;
 }
@@ -170,7 +174,7 @@ export function emitSetting(S: Sink, K: TableKit, lod: TG.Lod, base: THREE.Matri
       }
       case 'saucer': {
         S.add(TG.sauceDishGeo(lod), K.set, at(base, it.x, y, it.z, it.yaw), { ...o, color: '#f4f1e8' });
-        S.add(TG.sauceGeo(lod), K.broth, at(base, it.x, y, it.z, it.yaw), { ...o, color: it.v ? '#2a140a' : '#c2301a' });
+        S.add(TG.sauceGeo(lod), K.liquid, at(base, it.x, y, it.z, it.yaw), { ...o, color: it.v ? '#2a140a' : '#c2301a' });
         break;
       }
       case 'glass':
@@ -179,7 +183,7 @@ export function emitSetting(S: Sink, K: TableKit, lod: TG.Lod, base: THREE.Matri
         const sx = pp ? 1.2 : 1, sy = pp ? 0.96 : 1;
         const f = bucket(it.fill);
         dregs.set(DRINK[it.dish ?? ''] ?? '#dccfa2');
-        S.add(TG.glassLiquidGeo(lod, f), K.broth, at(base, it.x, y, it.z, it.yaw, 0, 0, sx, sy, sx), { ...o, color: dregs });
+        S.add(TG.glassLiquidGeo(lod, f), K.liquid, at(base, it.x, y, it.z, it.yaw, 0, 0, sx, sy, sx), { ...o, color: dregs });
         if (f > 0.3 && it.dish !== 'kopi') S.add(TG.iceGeo(lod, f), K.ice, at(base, it.x, y, it.z, it.yaw, 0, 0, sx, sy, sx), { ...o, renderOrder: 2 });
         const g = TG.glassGeo(lod);
         if (!lod) S.add(g.inner, K.glass, at(base, it.x, y, it.z, it.yaw, 0, 0, sx, sy, sx), { ...o, renderOrder: 3 });
@@ -200,7 +204,7 @@ export function emitSetting(S: Sink, K: TableKit, lod: TG.Lod, base: THREE.Matri
         const m = at(base, it.x, y + TG.KOPI_CUP_Y, it.z, it.yaw - 0.9);
         S.add(cup.cup, K.set, m, { ...sh, color: '#f6f3ea' });
         S.add(cup.band, K.print, m, o);
-        if (it.fill > 0.1) S.add(TG.kopiLiquidGeo(lod), K.broth, at(base, it.x, y + TG.KOPI_CUP_Y - (1 - it.fill) * 0.03, it.z, 0, 0, 0, 1 - (1 - it.fill) * 0.16, 1, 1 - (1 - it.fill) * 0.16), { ...o, color: it.dish === 'teh_tarik' ? DRINK.teh_tarik : DRINK.kopi });
+        if (it.fill > 0.1) S.add(TG.kopiLiquidGeo(lod), K.liquid, at(base, it.x, y + TG.KOPI_CUP_Y - (1 - it.fill) * 0.03, it.z, 0, 0, 0, 1 - (1 - it.fill) * 0.16, 1, 1 - (1 - it.fill) * 0.16), { ...o, color: it.dish === 'teh_tarik' ? DRINK.teh_tarik : DRINK.kopi });
         if (!lod) S.add(TG.teaspoonGeo(lod), K.set, at(base, it.x + Math.cos(it.yaw) * 0.012, y + 0.0085, it.z - Math.sin(it.yaw) * 0.012 + 0.048, it.yaw + 0.25, 0, 0.1), o);
         break;
       }
@@ -213,7 +217,7 @@ export function emitSetting(S: Sink, K: TableKit, lod: TG.Lod, base: THREE.Matri
       case 'spoon': {
         // bowl of the spoon in the soup, the handle's curve resting on the rim
         const d = it.rests >= 0 ? items[it.rests] : null;
-        S.add(TG.soupSpoonGeo(lod), K.set, at(base, it.x, y + (d ? (d.fill < 0.3 ? 0.012 : 0.04) : 0), it.z, it.yaw, 0, d ? (d.fill < 0.3 ? 0.42 : 0.1) : 0), { ...sh, color: it.v ? HALAL_GREEN : '#f4f1e8' });
+        S.add(TG.soupSpoonGeo(lod), K.set, at(base, it.x, y + (d ? (d.fill < 0.3 ? 0.014 : 0.05) : 0), it.z, it.yaw, 0, d ? (d.fill < 0.3 ? 0.42 : 0.07) : 0), { ...sh, color: it.v ? HALAL_GREEN : '#f4f1e8' });
         break;
       }
       case 'forkspoon':

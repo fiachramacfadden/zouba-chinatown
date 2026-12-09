@@ -21,7 +21,7 @@ export const MX_TABLE_R = 0.5;
 export const MX_STOOL_RING = 0.72;
 export const MX_STOOL_SEAT_R = 0.155;
 /** Table top colours (green, orange) and stool seat colours (yellow, blue, red) seen at Maxwell. */
-export const MX_TABLE_COLOURS = ['#2f7a4e', '#c8612c'];
+export const MX_TABLE_COLOURS = ['#22704a', '#cc5a18'];
 export const MX_STOOL_COLOURS = ['#e9b923', '#1f6fb5', '#c8261e'];
 /** Which stool colour a table has: red with the green tables, yellow or blue (end bays) with the orange. */
 export function mxStoolColour(tableColour: number, tz: number): number {
@@ -675,10 +675,11 @@ function cutlery(B: Board, i: number, f: SeatFrame, w: { meal: Meal; fill: numbe
   } else if (!w.meal.chop) {
     // rice plates: spoon and fork together on the plate, handles toward the right hand
     put('forkspoon', 0.09, 0.02, [
-      [R * 0.45, -R * 0.2, -0.9 + j, true],
-      [R * 0.3, -R * 0.3, -1.2 + j, true],
-      [R * 0.2, 0, -Math.PI / 2, true],
-      [0, 0, -Math.PI / 2, true],
+      [R * 0.74, -R * 0.12, -Math.PI / 2 + 0.2 + j, true],
+      [R * 0.7, 0, -Math.PI / 2 + j, true],
+      [-R * 0.74, -R * 0.12, -Math.PI / 2 - 0.2 + j, true],
+      [R * 0.45, -R * 0.45, -0.9 + j, true],
+      [0, -R * 0.7, 0, true],
     ]);
   }
 }

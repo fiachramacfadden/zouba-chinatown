@@ -5,8 +5,8 @@
 // atlases of tableTex.ts.
 //
 // Triangles (lod 0 / lod 1):
-//   table top and edge 1344 / 224, pedestal with braces and footing 344 / 60
-//   stool (seat, post, flange, footing) 1056 / 180
+//   table top, edge and underside 1440 / 332, pedestal with braces and footing 384 / 132
+//   stool (seat, post, flange, footing) 1264 / 248
 //   tray 648 / 112, noodle bowl 1440 / 196, plate 1040 / 168, sauce dish 320 / 60
 //   glass 448 / 84, straw 60 / 12, can with tab 628 / 84, kopi cup, saucer, teaspoon 1650 / 250
 //   chopsticks 144 / 24, soup spoon 792 / 40, fork and spoon 232 / 24
@@ -102,7 +102,7 @@ export const TOP_THICK = 0.042;
 /** Table top with its rounded edge; origin at the centre of the top surface. Tinted per table. */
 export function tableTopGeo(lod: Lod) {
   return named('top' + lod, () => {
-    const R = MX_TABLE_R, seg = lod ? 40 : 96;
+    const R = MX_TABLE_R, seg = lod ? 32 : 96;
     // the moulded top: a flat face, a tight radius, a 4 cm edge that tucks under
     const edge: P[] = lod
       ? [[R - 0.03, -TOP_THICK], [R - 0.006, -TOP_THICK + 0.003], [R, -0.022], [R - 0.004, -0.003], [R - 0.014, 0]]
@@ -115,7 +115,7 @@ export function tableTopGeo(lod: Lod) {
 /** Dark underside of the top and the steel plate that carries it. */
 export function tableUnderGeo(lod: Lod) {
   return named('under' + lod, () => {
-    const R = MX_TABLE_R, seg = lod ? 20 : 48;
+    const R = MX_TABLE_R, seg = lod ? 12 : 48;
     return planar(lathe([[0.0005, -TOP_THICK], [R - 0.03, -TOP_THICK]], seg), FURN.under, FURN_SIZE, -R, R, -R, R);
   });
 }
@@ -151,9 +151,9 @@ export function tableFootingGeo(lod: Lod) {
 /** Moulded seat: a thick disc with a rounded edge, slightly dished. Origin at the centre of the top. */
 export function stoolSeatGeo(lod: Lod) {
   return named('seat' + lod, () => {
-    const R = MX_STOOL_SEAT_R, seg = lod ? 18 : 48;
+    const R = MX_STOOL_SEAT_R, seg = lod ? 14 : 48;
     const pr: P[] = lod
-      ? [[0.0005, -0.04], [R - 0.03, -0.04], [R - 0.004, -0.032], [R, -0.018], [R - 0.004, -0.004], [R - 0.02, 0.0005], [0.0005, -0.003]]
+      ? [[R - 0.03, -0.04], [R - 0.003, -0.03], [R, -0.016], [R - 0.005, -0.003], [R - 0.022, 0.0005], [0.0005, -0.003]]
       : [[0.0005, -0.04], [R - 0.035, -0.04], [R - 0.012, -0.0375], [R - 0.003, -0.03], [R, -0.02], [R, -0.012], [R - 0.003, -0.005], [R - 0.009, -0.001], [R - 0.02, 0.0006], [R - 0.06, -0.0012], [0.0005, -0.0032]];
     return planar(lathe(pr, seg), FURN.seat, FURN_SIZE, -R, R, -R, R);
   });
@@ -161,14 +161,14 @@ export function stoolSeatGeo(lod: Lod) {
 /** Post with the flange under the seat. Origin on the floor; top of the flange at `h`. */
 export function stoolPostGeo(lod: Lod, h: number) {
   return named(`spost${lod}:${h}`, () => {
-    const seg = lod ? 6 : 16;
+    const seg = lod ? 5 : 16;
     const pr: P[] = [[0.036, 0.06], [0.036, h - 0.012], [0.075, h - 0.012], [0.075, h], [0.0005, h]];
     return toReg(lathe(pr, seg, [1, 2, 3]), FURN.paint, FURN_SIZE, 2);
   });
 }
 /** Concrete cone the post stands in. */
 export function stoolFootingGeo(lod: Lod) {
-  return named('sfoot' + lod, () => toReg(lathe([[0.105, 0], [0.1, 0.018], [0.062, 0.07], [0.044, 0.08], [0.0005, 0.082]], lod ? 8 : 20, [1]), FURN.concrete, FURN_SIZE, 2));
+  return named('sfoot' + lod, () => toReg(lathe([[0.105, 0], [0.1, 0.018], [0.062, 0.07], [0.044, 0.08], [0.0005, 0.082]], lod ? 6 : 20, [1]), FURN.concrete, FURN_SIZE, 2));
 }
 
 // ------------------------------------------------------------------ tray
@@ -252,12 +252,12 @@ export function sauceDishGeo(lod: Lod) {
     const pr: P[] = lod
       ? [[0.0005, 0.001], [0.022, 0], [0.036, 0.014], [0.035, 0.0152], [0.02, 0.0045], [0.0005, 0.004]]
       : [[0.0005, 0.002], [0.018, 0.002], [0.02, 0], [0.023, 0], [0.03, 0.006], [0.0355, 0.013], [0.036, 0.0145], [0.035, 0.0152], [0.029, 0.008], [0.02, 0.0045], [0.0005, 0.004]];
-    return toReg(lathe(pr, lod ? 6 : 16), SET.melamine, SET_SIZE, 1);
+    return toReg(lathe(pr, lod ? 8 : 28), SET.melamine, SET_SIZE, 1);
   });
 }
 /** What is in the sauce dish (chilli, dark soy): a glossy disc with a meniscus. Tinted per sauce. */
 export function sauceGeo(lod: Lod) {
-  return named('sauce' + lod, () => planar(lathe([[0.0305, 0.0098], [0.028, 0.0088], [0.0005, 0.0085]], lod ? 6 : 14), SET.sauce, SET_SIZE, -0.03, 0.03, -0.03, 0.03));
+  return named('sauce' + lod, () => planar(lathe([[0.0305, 0.0098], [0.028, 0.0088], [0.0005, 0.0085]], lod ? 8 : 28), SET.sauce, SET_SIZE, -0.03, 0.03, -0.03, 0.03));
 }
 
 // ------------------------------------------------------------------ kopi

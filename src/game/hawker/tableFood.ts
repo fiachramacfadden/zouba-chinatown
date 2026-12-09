@@ -89,7 +89,7 @@ class Dish {
   /** Noodles: each strand a tube (or ribbon) wandering over the heap, its ends tucked in. Lod 0 only. */
   strands(o: StrandOpts) {
     if (this.lod) return;
-    const K = o.stiff ? 5 : 16;
+    const K = o.stiff ? 5 : 22;
     const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
     const c0 = hex(o.colour);
     const T = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -97,7 +97,7 @@ class Dish {
     for (let n = 0; n < o.n; n++) {
       const rho0 = Math.sqrt(this.r()) * o.R * 0.82, th = this.r() * 6.283;
       let x = Math.cos(th) * rho0, z = Math.sin(th) * rho0;
-      let phi = this.r() * 6.283, curv = (this.r() - 0.5) * 60;
+      let phi = this.r() * 6.283, curv = (this.r() - 0.5) * 70;
       const layer = 0.5 + this.r() * 0.55;
       const ds = (o.len * (0.7 + this.r() * 0.6)) / K;
       const pts: THREE.Vector3[] = [];
@@ -105,17 +105,18 @@ class Dish {
       for (let k = 0; k <= K; k++) {
         const rho = Math.hypot(x, z), q = Math.min(1, rho / o.R);
         const tuck = Math.min(k, K - k) < 2 ? (2 - Math.min(k, K - k)) * 0.003 : 0;
-        const y = o.base + o.h * Math.pow(1 - q * q, 0.75) * layer + Math.sin(k * 1.3 + wob) * 0.0016 + o.r - tuck;
+        const y = o.base + o.h * Math.pow(1 - q * q, 0.75) * layer + Math.sin(k * 0.8 + wob) * 0.0018 + o.r - tuck;
         pts.push(new THREE.Vector3(x, y, z));
         if (!o.stiff) {
-          curv += (this.r() - 0.5) * 70;
-          curv = Math.max(-90, Math.min(90, curv));
+          // curvature drifts slowly: long lazy loops, never a kink
+          curv += (this.r() - 0.5) * 22;
+          curv = Math.max(-75, Math.min(75, curv));
           // steer back toward the middle near the edge of the heap
           if (rho > o.R * 0.78) {
             const want = Math.atan2(-z, -x);
             let d = want - phi;
             d = Math.atan2(Math.sin(d), Math.cos(d));
-            phi += d * 0.55;
+            phi += d * 0.3;
           }
           phi += curv * ds;
         } else phi += (this.r() - 0.5) * 0.25;
@@ -290,7 +291,7 @@ export interface Served {
   broth?: { colour: string; level: number };
 }
 const BROTH = 0.053;
-const GREEN = '#ffffff'; // leaves take their colour from the leaf texture
+const GREEN = '#a9b690'; // leaves take their colour from the leaf texture
 const SPRING = ['#3f8f2a', '#6fb24a', '#2f7a22'];
 const SHALLOT = ['#8a4a18', '#a8621e', '#6a3410'];
 
@@ -310,6 +311,13 @@ function soup(d: Dish, o: { noodle?: Partial<StrandOpts> & { colour: string }; s
   }
   return { R, top };
 }
+/**
+ * Sliced meat as it is plated: slices side by side, each leaning on the one before, the row
+ * running to the diner's right from (x0, z0). A slice's long edge lies across the row.
+ */
+function shingle(d: Dish, n: number, make: () => THREE.BufferGeometry, x0: number, y: number, z0: number, step: number) {
+  for (let i = 0; i < n; i++) d.add(put(make(), x0 + i * step, y + 0.002 + (i === 0 ? -0.002 : 0), z0 + Math.sin(i * 1.7) * 0.003, 0, Math.PI / 2 + Math.sin(i * 2.3) * 0.07, i === 0 ? 0.12 : 0.5));
+}
 /** Round the bowl at radius rho, angle a. */
 const polar = (rho: number, a: number): [number, number] => [Math.cos(a) * rho, Math.sin(a) * rho];
 
@@ -318,7 +326,7 @@ const RECIPES: Record<string, Recipe> = {
     const { top } = soup(d, { noodle: { colour: '#e7c456' } });
     for (let i = 0; i < 4; i++) {
       const [x, z] = polar(0.047 + d.r() * 0.008, 0.3 + i * 0.62);
-      d.add(put(d.ball(0.0135, '#f1ebdd'), x, BROTH + 0.003, z, 0, 0, 0, 1, 0.92, 1));
+      d.add(put(d.ball(0.0135, '#e6dfcc', SET.gloss), x, BROTH + 0.003, z, 0, 0, 0, 1, 0.92, 1));
     }
     for (let i = 0; i < 3; i++) {
       const [x, z] = polar(0.04, 3.1 + i * 0.42);
@@ -419,7 +427,7 @@ const RECIPES: Record<string, Recipe> = {
     }
     for (let i = 0; i < 2; i++) {
       const [x, z] = polar(0.045, 5 + i * 0.55);
-      d.add(put(d.ball(0.013, '#f1ebdd'), x, BROTH + 0.003, z));
+      d.add(put(d.ball(0.013, '#e6dfcc', SET.gloss), x, BROTH + 0.003, z));
     }
     d.add(put(d.leaf(0.06, 0.02, GREEN), 0, top(0, 0) + 0.003, 0.01, 0, 0.5, 0.1));
     d.bits(14, 0.0022, SHALLOT, 0.04, top);
@@ -472,7 +480,7 @@ const RECIPES: Record<string, Recipe> = {
     d.add(put(d.mound(0.022, 0.011, SET.sauce, '#7a5236', 0.4), 0.012, top(0.012, -0.01) - 0.002, -0.01));
     for (let i = 0; i < 3; i++) d.add(put(d.slab(0.03, 0.018, 0.004, SET.chicken, '#c9a890'), -0.03 + i * 0.01, top(-0.025, 0.02) + 0.002 + i * 0.002, 0.02, 0.2, 0.5 + i * 0.3, 0));
     for (let i = 0; i < 3; i++) d.add(put(d.slab(0.022, 0.014, 0.004, SET.matte, '#33221a'), 0.03, top(0.03, 0.02) + 0.002 + i * 0.002, 0.016 + i * 0.008, 0.25, i, 0.1));
-    d.add(put(d.ball(0.0135, '#f1ebdd'), -0.012, top(-0.012, -0.036) + 0.006, -0.036));
+    d.add(put(d.ball(0.0135, '#e6dfcc', SET.gloss), -0.012, top(-0.012, -0.036) + 0.006, -0.036));
     d.add(put(d.leaf(0.05, 0.03, '#dff0b8', 0.5), -0.04, top(-0.04, -0.01) + 0.002, -0.01, 0, 1, 0.2));
     d.bits(16, 0.004, ['#d9b46a', '#c99a4a'], 0.03, top, 0, 0, SET.fried, 0.5);
     for (let i = 0; i < d.seg(7, 2); i++) {
@@ -543,7 +551,7 @@ const RECIPES: Record<string, Recipe> = {
     const base = PLATE_WELL_Y;
     d.add(put(d.mound(0.058, 0.036, SET.rice, '#f4ecd2', 0.06, 1), -0.022, base, 0.02));
     // sliced poached chicken, overlapping, skin side up, with a spoon of its dressing
-    for (let i = 0; i < 6; i++) d.add(put(d.slab(0.062, 0.024, 0.011, SET.chicken, '#ffffff', 0.4), 0.048 + Math.sin(i) * 0.002, base + 0.012 + i * 0.0012, 0.048 - i * 0.017, -0.42, 1.57 + 0.08 * (i - 2.5), 0.03));
+    shingle(d, 6, () => d.slab(0.062, 0.026, 0.011, SET.chicken, '#ffffff', 0.25), 0.018, base + 0.011, 0.012, 0.0135);
     d.add(put(d.mound(0.045, 0.002, SET.gloss, '#6a4420', 0.4), 0.046, base + 0.0006, 0));
     for (let i = 0; i < 4; i++) d.add(put(d.disc(0.017, 0.0035, SET.cucumber, '#ffffff'), -0.07 + i * 0.016, base + 0.006 + i * 0.002, -0.058 + i * 0.004, 0.3, 0, 0.12));
     d.add(put(d.leaf(0.035, 0.022, '#9fd070', 0.6), 0.046, base + 0.03, 0.012, 0.2, 0.6, 0.2));
@@ -551,7 +559,7 @@ const RECIPES: Record<string, Recipe> = {
   roast_meat_rice(d) {
     const base = PLATE_WELL_Y;
     d.add(put(d.mound(0.058, 0.036, SET.rice, '#f6f1e2', 0.06), -0.022, base, 0.02));
-    for (let i = 0; i < 5; i++) d.add(put(d.slab(0.05, 0.022, 0.007, SET.meat, '#ffffff', 0.3), 0.05, base + 0.01 + i * 0.001, 0.05 - i * 0.014, -0.4, 1.57, 0.03));
+    shingle(d, 5, () => d.slab(0.05, 0.024, 0.007, SET.meat, '#ffffff', 0.2), 0.03, base + 0.009, 0.03, 0.012);
     for (let i = 0; i < 4; i++) {
       d.add(put(d.cube(0.02, 0.014, 0.014, SET.chicken, '#e9c8a8'), 0.03 + (i % 2) * 0.022, base + 0.002, -0.04 - Math.floor(i / 2) * 0.016, 0, 0.2 * i, 0));
       d.add(put(d.cube(0.02, 0.005, 0.014, SET.fried, '#ffffff'), 0.03 + (i % 2) * 0.022, base + 0.016, -0.04 - Math.floor(i / 2) * 0.016, 0, 0.2 * i, 0));
@@ -606,7 +614,7 @@ const RECIPES: Record<string, Recipe> = {
   braised_duck(d) {
     const base = PLATE_WELL_Y;
     d.add(put(d.mound(0.058, 0.034, SET.rice, '#cfa66a', 0.06), -0.022, base, 0.02));
-    for (let i = 0; i < 6; i++) d.add(put(d.slab(0.058, 0.022, 0.008, SET.meat, '#9a6a48', 0.3), 0.05, base + 0.01 + i * 0.001, 0.05 - i * 0.015, -0.42, 1.57, 0.03));
+    shingle(d, 6, () => d.slab(0.058, 0.024, 0.008, SET.meat, '#9a6a48', 0.2), 0.02, base + 0.009, 0.014, 0.0125);
     d.add(put(d.eggHalf('#7a4a22'), -0.01, base + 0.002, -0.06, 0.1, 0.9, 0.1));
     d.add(put(d.cube(0.03, 0.012, 0.022, SET.tofu, '#b98a52'), 0.05, base + 0.002, -0.055, 0, 0.3, 0));
     d.add(put(d.mound(0.07, 0.002, SET.gloss, '#3a1c0c', 0.4), 0.02, base + 0.0006, 0));

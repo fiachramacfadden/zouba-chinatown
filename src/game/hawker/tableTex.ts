@@ -336,12 +336,12 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
     for (let i = 0; i < 230; i++) {
       const x = r() * w, y = r() * hh, rad = 1 + r() * r() * 9;
       // an oil eye: paler disc with a thin bright edge
-      c.fillStyle = `rgba(255,214,120,${0.1 + r() * 0.14})`;
+      c.fillStyle = `rgba(255,196,84,${0.22 + r() * 0.2})`;
       c.beginPath();
       c.arc(x, y, rad, 0, 6.3);
       c.fill();
-      c.strokeStyle = 'rgba(255,240,200,0.3)';
-      c.lineWidth = 0.6;
+      c.strokeStyle = 'rgba(150,96,30,0.35)';
+      c.lineWidth = 0.7;
       c.stroke();
       h.fillStyle = grey(140, 0.6);
       h.beginPath();
@@ -612,9 +612,9 @@ export function bakeSetAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canvas
   B.fill(SET.leaf, '#3f7d2c', 0.45);
   B.region(SET.leaf, (c, h, _ro, _m, w, hh) => {
     const gr = c.createLinearGradient(0, hh, 0, 0);
-    gr.addColorStop(0, '#dfe9c2');
-    gr.addColorStop(0.3, '#7fb24e');
-    gr.addColorStop(1, '#2f6a22');
+    gr.addColorStop(0, '#d2dcae');
+    gr.addColorStop(0.28, '#6f9a44');
+    gr.addColorStop(1, '#3a6426');
     c.fillStyle = gr;
     c.fillRect(0, 0, w, hh);
     ink([[c, 'rgba(225,238,200,0.75)'], [h, grey(175)]], (g) => {
@@ -967,7 +967,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
       const a0 = r() * 6.28, d = Math.sqrt(r()) * R, x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d;
       const a = r() < 0.6 ? a0 + (r() - 0.5) * 0.9 : r() * 6.28;
       const L = 8 + r() * r() * 110, deep = r() < 0.06;
-      ink([[c, `rgba(255,250,240,${deep ? 0.5 : 0.1 + r() * 0.18})`], [ro, grey(215, deep ? 0.9 : 0.5)], [h, grey(deep ? 70 : 108, deep ? 0.9 : 0.5)]], (g) => {
+      ink([[c, `rgba(255,246,232,${deep ? 0.6 : 0.16 + r() * 0.26})`], [ro, grey(225, deep ? 0.95 : 0.7)], [h, grey(deep ? 60 : 100, deep ? 0.9 : 0.6)]], (g) => {
         g.lineWidth = deep ? 1.3 : 0.6;
         g.beginPath();
         g.moveTo(x, y);
@@ -980,7 +980,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
       const a0 = r() * 6.28, d = (0.15 + r() * 0.75) * R, x = cx + Math.cos(a0) * d, y = cy + Math.sin(a0) * d;
       const rad = (w / 1000) * (30 + r() * 12), ghost = r() < 0.5;
       const from = r() * 6.28, sweep = 2.5 + r() * 3.8;
-      ink([[c, ghost ? null : `rgba(92,58,28,${0.1 + r() * 0.16})`], [ro, grey(ghost ? 150 : 60, 0.6)]], (g) => {
+      ink([[c, ghost ? 'rgba(255,248,236,0.12)' : `rgba(70,40,16,${0.2 + r() * 0.22})`], [ro, grey(ghost ? 190 : 40, 0.8)]], (g) => {
         g.lineWidth = 1.5 + r() * 1.6;
         g.beginPath();
         g.arc(x, y, rad, from, from + sweep);
@@ -1078,8 +1078,8 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
   // ---- black painted steel: satin, chipped to bare metal and rust low down (v = 0 is the floor)
   B.fill(FURN.paint, '#1c1c1e', 0.42, 128, 0.2);
   B.region(FURN.paint, (c, h, ro, m, w, hh) => {
-    for (let i = 0; i < 150; i++) {
-      const x = r() * w, y = hh - r() * r() * hh, rad = 1 + r() * 4, rust = r() < 0.6;
+    for (let i = 0; i < 46; i++) {
+      const x = r() * w, y = hh - r() * r() * r() * hh, rad = 0.8 + r() * 2.6, rust = r() < 0.5;
       for (const g of [c, h, ro, m]) blob(g, x, y, rad, lcg(i * 7 + 3), 5, 0.5);
       c.fillStyle = rust ? `rgb(${110 + r() * 40},${58 + r() * 20},30)` : '#8d9094';
       c.fill();
@@ -1110,7 +1110,7 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
   B.grain(FURN.paint, 4, 3, 5, 10);
 
   // ---- concrete footing: trowelled grey haunch, darker and dirtier at the floor
-  B.fill(FURN.concrete, '#9a968e', 0.9);
+  B.fill(FURN.concrete, '#7d7a73', 0.9);
   B.region(FURN.concrete, (c, h, _ro, _m, w, hh) => {
     for (let i = 0; i < 500; i++) {
       const x = r() * w, y = r() * hh, rad = 0.6 + r() * 2.4, v = r();
@@ -1125,9 +1125,9 @@ export function bakeFurnAtlas(): { map: THREE.CanvasTexture; normal: THREE.Canva
     dirt.addColorStop(1, 'rgba(50,40,30,0)');
     c.fillStyle = dirt;
     c.fillRect(0, 0, w, hh);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 12; i++) {
       const x = r() * w;
-      ink([[c, 'rgba(40,34,28,0.25)'], [h, grey(90, 0.6)]], (g) => {
+      ink([[c, 'rgba(40,34,28,0.12)'], [h, grey(110, 0.4)]], (g) => {
         g.lineWidth = 0.8;
         g.beginPath();
         g.moveTo(x, r() * hh);
@@ -1222,13 +1222,13 @@ export function bakeFloorTiles(): { map: THREE.CanvasTexture; normal: THREE.Canv
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const v = r();
-        const col = `rgb(${186 + v * 22},${150 + v * 20},${78 + v * 22})`;
+        const col = `rgb(${150 + v * 16},${124 + v * 14},${78 + v * 14})`;
         const x = i * s + gp, y = j * s + gp, ww = s - gp * 2;
         c.fillStyle = col;
         c.fillRect(x, y, ww, ww);
         // mottled glaze
         for (let k = 0; k < 26; k++) {
-          c.fillStyle = `rgba(${r() < 0.5 ? 120 : 235},${r() < 0.5 ? 86 : 200},${r() < 0.5 ? 40 : 130},0.07)`;
+          c.fillStyle = `rgba(${r() < 0.5 ? 110 : 190},${r() < 0.5 ? 86 : 160},${r() < 0.5 ? 50 : 110},0.035)`;
           blob(c, x + r() * ww, y + r() * ww, 6 + r() * 22, r, 6, 0.4);
           c.fill();
         }
@@ -1270,14 +1270,14 @@ export function bakeCondensation(): { alpha: THREE.CanvasTexture; normal: THREE.
   h.fillStyle = grey(128);
   h.fillRect(0, 0, S, S);
   // v runs base (canvas bottom) to rim (top): clear glass above the liquid line, fogged below
-  g.fillStyle = grey(26);
+  g.fillStyle = grey(20);
   g.fillRect(0, 0, S, S);
-  g.fillStyle = grey(60);
+  g.fillStyle = grey(38);
   g.fillRect(0, S * 0.22, S, S * 0.78);
   const r = lcg(909);
-  for (let i = 0; i < 1500; i++) {
-    const x = r() * S, y = S * 0.2 + r() * S * 0.8, rad = 0.5 + r() * r() * 3.4;
-    g.fillStyle = grey(150 + r() * 80);
+  for (let i = 0; i < 1300; i++) {
+    const x = r() * S, y = S * 0.2 + r() * S * 0.8, rad = 0.4 + r() * r() * 2.4;
+    g.fillStyle = grey(90 + r() * 90);
     g.beginPath();
     g.arc(x, y, rad, 0, 6.3);
     g.fill();
