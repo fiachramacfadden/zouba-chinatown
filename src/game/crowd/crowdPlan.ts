@@ -22,20 +22,20 @@ export interface StreetDef {
   tourist: number;
 }
 
-// Peak densities. Pagoda St: 25 people in about 720 m2 of street seen in Pagoda_Street,_Singapore,_2025_(01)
-// (Monday 11:23; street 9 m between stall fronts, visible to about 80 m) = 3.5 per 100 m2 at curve 0.78, so
-// peak 4.5 (H for the count, M for the area). Saturday 13:34 (Pagoda_Street_Chinatown_Singapore, 2026-01-10):
-// about 35 in about 700 m2 = 5.0, matching 4.5 x 0.85 x the Saturday factor 1.3 (M).
+// Peak densities. Pagoda St: 25 people counted in Pagoda_Street,_Singapore,_2025_(01) (Monday 11:23). People beyond
+// about 50 m are mostly hidden behind nearer ones at that framing and were not counted, so the counted area is the
+// street 9 m between stall fronts by 50 m deep = 450 m2: 5.6 per 100 m2 at curve 0.78, peak 7.2 (H count, M area).
+// (A first pass took 80 m of depth, 3.5 per 100 m2, and its game frame at the same framing showed about half the
+// photo's people.) Saturday 13:34 (Pagoda_Street_Chinatown_Singapore, 2026-01-10): 33 in 9 x 45 m = 8.1, matching
+// 7.2 x 0.85 x the Saturday factor 1.3 = 8.0 (M).
 // Smith St: 8 people in about 600 m2 at Friday 10:22 (Smith_Street,_Singapore,_2018_(01)) = 1.3 at curve 0.22;
-// about 50 in about 800 m2 at Friday 18:05 (Smith_Street,_Singapore,_2014) = 6.2 at curve 0.9 (H counts, M areas).
+// about 50 in about 800 m2 at Friday 18:05 (Smith_Street,_Singapore,_2014) = 6.2 at curve 0.9 (H counts, M areas;
+// the food street's 50 m is under a canopy with the crowd on open ground, so all of it was countable).
 export const STREETS: StreetDef[] = [
-  // Stage 2 (matched camera at the 2025 (01) framing): the game's open paving there is about 11 m between kiosk
-  // decks, not the 9 m the photo's area assumed, so 19 people within 80 m of the camera against the photo's 25;
-  // the peak is raised by 11/9 to put the photo's head count in the same frame (H count, M width)
-  { name: 'Pagoda Street', cls: 'market', peak: 5.6, tourist: 0.55 },
-  { name: 'Trengganu Street', cls: 'market', peak: 3.6, tourist: 0.5 }, // M: same market, a little less dense in Pagoda (03)
-  { name: 'Sago Street', cls: 'market', peak: 2.4, tourist: 0.45 }, // L: no dated photo in the sets
-  { name: 'Temple Street', cls: 'market', peak: 2.8, tourist: 0.5 }, // L
+  { name: 'Pagoda Street', cls: 'market', peak: 7.2, tourist: 0.55 },
+  { name: 'Trengganu Street', cls: 'market', peak: 5.8, tourist: 0.5 }, // M: same market, a little less dense in Pagoda (03)
+  { name: 'Sago Street', cls: 'market', peak: 3.8, tourist: 0.45 }, // L: no dated photo in the sets
+  { name: 'Temple Street', cls: 'market', peak: 4.5, tourist: 0.5 }, // L
   // Smith: 2025-02-24 11:50 (Shophouse,_Smith_Street,_Singapore,_2025_(01)), the newest photo: 18 in about 400 m2
   // at the Trengganu St corner = 4.5 at curve 0.64, so a peak of 7.0 (H count, M area; the food street's tables
   // went in 2021, so the 2014 evening count is of a street that no longer exists)

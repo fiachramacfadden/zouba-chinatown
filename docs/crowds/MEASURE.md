@@ -10,22 +10,25 @@ by-eye share); **L** inference, waiting for the owner's videos. L numbers are th
 
 - **People** counted by eye on the full-size photo: anyone with a head visible, including the distant crowd
   (heads of 5 px and up). Error about +-10% (two counts of Pagoda 2025 (01) gave 25 and 27).
-- **Area** seen: street width times the visible depth. Width from known sizes in the same plane: Pagoda St stall
-  fronts to stall fronts 9 m (stall bay 2.9 m wide in `greenery.ts`, three bays across a shophouse front of
-  about 5.5-6 m), five-foot way 1.5-2 m, paver 0.2 x 0.1 m, adult 1.6-1.75 m. Depth: to where a standing adult is
-  about 12 px tall at 1280 px (about 80 m at 60 degrees horizontal field of view). Error about +-25%, mostly the
-  depth: this is the weakest number here.
+- **Area** counted: street width times the counted depth. Width from known sizes in the same plane: Pagoda St
+  stall fronts to stall fronts 9 m (stall bay 2.9 m wide in `greenery.ts`), five-foot way 1.5-2 m, paver
+  0.2 x 0.1 m, adult 1.6-1.75 m. Depth: on a busy pedestrian street people beyond about 50 m are mostly hidden
+  behind nearer ones and are not counted, so the counted depth is about 50 m (45 m in the 2026 photo, which is
+  taken further along). Error about +-25%, mostly the depth: this is the weakest number here.
+- **First pass, corrected:** the first pass took the depth to where an adult is 12 px tall (about 80 m). The game
+  frame at the same framing then showed about half the photo's people (sheet `stage2_pagoda.jpg`, first row), so
+  the depth was re-measured as above and the market streets' peaks went up by 1.6.
 - **Hour and day** from the photo's EXIF time (logged in `set7/street/SOURCES.txt`).
 
 ## Counts (the calibration points)
 
 | Photo (set7/street) | Taken | Day | People | Area m2 | Per 100 m2 | Conf. |
 |---|---|---|---|---|---|---|
-| Pagoda_Street,_Singapore,_2025_(01) | 2025-02-24 11:23 | Mon | 25 | ~720 (9 x 80) | 3.5 | H count, M area |
-| Pagoda_Street,_Singapore,_2025_(02) | 2025-02-24 11:46 | Mon | 12 | ~380 (8 x 48, view cut by a stall) | 3.2 | H, M |
-| Pagoda_Street,_Singapore,_2025_(03) | 2025-02-24 11:47 | Mon | 22 | ~650 (east end, wider) | 3.4 | H, M |
-| Pagoda_Street_Chinatown_Singapore | 2026-01-10 (EXIF 05:34 UTC = 13:34 SGT) | Sat | 33 | ~680 | 4.9 | H, M |
-| Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504 | 2019-11-04, daytime | Mon | 22 | ~650 | 3.4 | H, M (hour unknown) |
+| Pagoda_Street,_Singapore,_2025_(01) | 2025-02-24 11:23 | Mon | 25 | ~450 (9 x 50) | 5.6 | H count, M area |
+| Pagoda_Street,_Singapore,_2025_(02) | 2025-02-24 11:46 | Mon | 12 | ~240 (8 x 30, view cut by a stall) | 5.0 | H, M |
+| Pagoda_Street,_Singapore,_2025_(03) | 2025-02-24 11:47 | Mon | 22 | ~550 (east end, 11 x 50) | 4.0 | H, M |
+| Pagoda_Street_Chinatown_Singapore | 2026-01-10 (EXIF 05:34 UTC = 13:34 SGT) | Sat | 33 | ~405 (9 x 45) | 8.1 | H, M |
+| Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504 | 2019-11-04, daytime | Mon | 22 | ~450 | 4.9 | H, M (hour unknown) |
 | Pagoda_Street,_Chinatown,_Singapore_-_20090907 | 2009-09-07 17:44, overcast and wet | Mon | 1 | ~300 | 0.3 | H; old, wet: rain factor only |
 | Smith_Street,_Singapore,_2018_(01) | 2018-10-05 10:22 | Fri | 8 | ~600 | 1.3 | H, M |
 | Smith_Street,_Singapore,_2014 | 2014-07-25 18:05 | Fri | ~50 | ~800 | 6.2 | M (distant crowd hard to count) |
@@ -39,8 +42,9 @@ by-eye share); **L** inference, waiting for the owner's videos. L numbers are th
 
 | Number in crowdPlan.ts | Value | From | Conf. |
 |---|---|---|---|
-| Pagoda St weekday peak | 5.6 / 100 m2 (was 4.5) | 3.5 at 11:23 on a curve of 0.78, x 11/9: at the matched camera the game's open paving is 11 m wide, not the 9 m the photo area assumed, and the game showed 19 people within 80 m against the photo's 25 | H count, M width |
-| Saturday factor, market streets | 1.3 | Sat 13:34 (4.9) against the weekday curve | M |
+| Pagoda St weekday peak | 7.2 / 100 m2 | 5.6 at 11:23 on a curve of 0.78 | M |
+| Trengganu, Sago, Temple St peaks | 5.8, 3.8, 4.5 | Pagoda's scaled by the 2025 (03) east-end count (Trengganu) and judgement (Sago, Temple: no photo) | M / L |
+| Saturday factor, market streets | 1.3 | Sat 13:34 (8.1) against the weekday curve | M |
 | Smith St peak | 7.0 / 100 m2 (was 6.5) | 4.5 at 11:50 Mon 2025 at curve 0.64 (newest); 2014 and 2018 points kept for the curve's shape only | M |
 | Market curve shape | 0.5 at 10:00, 0.75 at 11:00, 0.85 midday, 1.0 at 19:00-20:00, 0.2 at 23:00 | photo hours above; stall trading hours about 10:00-22:00 | M by day, L at night and before 10:00 |
 | Food curve shape | 0.15 at 10:00, 0.7 at 12:00, 0.3 mid-afternoon, 1.0 at 19:00-20:00 | Smith 10:22 and 18:05; hawker hours | M |
