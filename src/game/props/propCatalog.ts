@@ -59,7 +59,7 @@ export const INSTANCED_KINDS: { kind: string; bodies: string[]; companions?: str
   { kind: 'islandPost', bodies: ['ltaIslandPosts'], colliderSrc: ['lta:islandSign'] },
   { kind: 'mirror', bodies: ['ltaMirrors'], companions: ['ltaMirrorGlass'], colliderSrc: ['lta:mirror'] },
   { kind: 'beacon', bodies: ['ltaBeaconPoles'], companions: ['ltaBeaconGlobes'], colliderSrc: ['lta:signal'] },
-  { kind: 'bin', bodies: ['litterBins'], colliderSrc: ['bin'] },
+  { kind: 'bin', bodies: ['litterBins'], companions: ['litterBinsL0', 'litterBinsL2'], colliderSrc: ['bin'] },
   { kind: 'hydrant', bodies: ['fireHydrants'], colliderSrc: ['hydrant'] },
 ];
 

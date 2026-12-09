@@ -131,7 +131,7 @@
     "Stub-out dish on the crown is from memory of such bins; its size, perforation and fixing are unverified, and bins in no-smoking zones have none.",
     "Label: wording (KEEP SINGAPORE CLEAN, a Chinese do-not-litter line, 'Littering is an offence'), pictogram and layout are generic. No agency logo, fine amount or bin number is shown because none could be checked.",
     "Colour is a guess at the usual dark green; wear (rub marks, runs under the openings, stub burns, damp growth at the foot, the ghost of a removed notice) is plausible, not observed.",
-    "Not wired into the game: street furniture is built before buildLtaFurniture(), which calls resetObjectLods(), so an instanced-LOD set added in streetFurniture.ts would be dropped. The swap needs that reset moved; see the notes.",
+    "Wired into the game after the first sheet: street furniture now places this bin with three levels of detail (mesh name litterBins kept at the street level, L0 and L2 forms added); level-of-detail sets are reset once at the start of the world build instead of inside buildLtaFurniture().",
     "Not yet seen in the running game on a GPU."
   ]
 }

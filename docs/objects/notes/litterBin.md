@@ -50,3 +50,7 @@ Not wired in. `streetFurniture.ts` still draws the old merged mesh `litterBins`.
 - Colour is a guess at the usual dark green; wear (rub marks, runs under the openings, stub burns, damp growth at the foot, the ghost of a removed notice) is plausible, not observed.
 - Not wired into the game: street furniture is built before buildLtaFurniture(), which calls resetObjectLods(), so an instanced-LOD set added in streetFurniture.ts would be dropped. The swap needs that reset moved; see the notes.
 - Not yet seen in the running game on a GPU.
+
+## Later: wired into the game
+
+`streetFurniture.ts` now places the bins with `addInstancedLods()` (`litterBins` at the street level, `litterBinsL0` and `litterBinsL2` new, listed as companions of the bin prop). `resetObjectLods()` moved from `buildLtaFurniture()` to the start of `buildPhotorealisticSingapore()`, so sets added by any builder survive. The private `litterBin()` in `streetFurniture.ts` is no longer called.

@@ -7,7 +7,7 @@ import { buildStdLamp } from './objects/stdLamp';
 import { buildStreetSignPart, SSIGN } from './objects/streetSign';
 import { buildPedHead, buildPushButton, buildVehicleHead } from './objects/signalKit';
 import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
-import { addInstancedLods, resetObjectLods } from './objects/lod';
+import { addInstancedLods } from './objects/lod';
 import { buildSignAtlas, faceForSign, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
 
 // Kerbside furniture at its surveyed LTA positions (LTA DataMall / data.gov.sg layers in
@@ -855,7 +855,6 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (s.moved > 0.05) S(L).nudged++;
     }
     const lensMat = new THREE.MeshStandardMaterial({ color: '#dfe3e6', emissive: '#fff3d6', emissiveIntensity: 0, roughness: 0.25 });
-    resetObjectLods();
     const s1 = stdLampGeometry(false), s2 = stdLampGeometry(true);
     // columns at three levels of detail (objects/stdLamp.ts); the street level keeps the old mesh names
     s1.body.dispose();
