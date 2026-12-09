@@ -16,6 +16,11 @@ import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
 import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { queueStaticCollider } from './busStop';
+import { addInstancedLods } from './objects/lod';
+import { buildAFrame } from './objects/shopSigns';
+import { buildPottedKumquat } from './objects/kumquat';
+import { buildLanternTassel, buildRedLantern, RLANTERN, setRedLanternsNight } from './objects/redLantern';
 import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -52,6 +57,8 @@ const PARAPET_TOP = 1.3; // parapet height above the top storey
 const BEAM_B = 3.2; // underside of the fascia beam over the column line
 const BEAM_D = 0.32; // beam depth
 const COL = 0.5; // square column
+/** streets whose restaurant fronts may hang strings of red barrel lanterns (objects/redLantern.ts) */
+const LANTERN_STREETS = /^(Pagoda|Temple|Smith|Mosque) Street$/;
 const FLOOR_Y = 0.14; // walkway floor (footpath is 0.12)
 
 /**
@@ -682,6 +689,10 @@ export async function buildShophouseLayer(
   const tubeB = new Bucket(); // emissive tube lights and lamp lenses
   const leaves: { m: THREE.Matrix4; c: THREE.Color; x: number; z: number }[] = [];
   const potShrubs: { g: THREE.BufferGeometry; x: number; z: number }[] = []; // leaf-card shrubs in pots
+  // street objects at three levels of detail (src/game/objects), instanced once the walk is done
+  const aframeMats: THREE.Matrix4[] = []; // A-frame menu boards by the column line (restaurants, bars, eateries)
+  const kumquatMats: THREE.Matrix4[] = []; // potted kumquats at cafe and hotel doors
+  const lanternMats: THREE.Matrix4[] = [], tasselMats: THREE.Matrix4[] = []; // red barrel lantern strings on restaurant fronts
   // facade system (src/game/facades): fine relief is left out on the low tier
   const lowTier = (() => {
     try {
@@ -1247,6 +1258,21 @@ export async function buildShophouseLayer(
             lantern(lx, lz, '#c8141c', 0.4);
           }
         }
+        // strings of red barrel lanterns under the first upper storey of some restaurant fronts (two
+        // strings, one by each pilaster, as in the Pagoda St photographs): about every third such front
+        // on Pagoda, Temple, Smith and Mosque Streets
+        if (/^(restaurant|eatery|eating house|japanese)$/.test(entry.kind) && LANTERN_STREETS.test(e.road) && hash(useed * 4.7) < 0.34 && w > 2.4) {
+          const yTop = GROUND_H + FLOOR_H - 0.25;
+          for (const s of [s0 + 0.45, s1 - 0.45]) {
+            const [lx, lz] = P(s, -0.25);
+            const gapAfter = 2; // the tassel hangs between the third and fourth lantern
+            for (let i = 0; i < 5; i++) {
+              const y = yTop - RLANTERN.h - 0.07 - i * RLANTERN.pitch - (i > gapAfter ? RLANTERN.tasselGap : 0);
+              lanternMats.push(new THREE.Matrix4().makeRotationY(i * 1.3 + hash(useed + s) * 6.28).setPosition(lx, y, lz));
+              if (i === gapAfter) tasselMats.push(new THREE.Matrix4().setPosition(lx, y - 0.128, lz));
+            }
+          }
+        }
         // goods racks in front of the shop
         const goods = entry.goods || [];
         let gs = sIn(c0 + 0.25);
@@ -1257,9 +1283,9 @@ export async function buildShophouseLayer(
             // A-frame menu board out by the column line
             const s = s1 - COL - 0.5;
             const [mx2, mz2] = P(s, 0.6);
-            tagItem(mx2, mz2, 0.35, 0.97, 0x6b5a44);
-            goodsCard(mx2, mz2, e.rx, e.rz, gw, gh, kind);
-            tagItem();
+            // the aluminium A-frame (objects/shopSigns.ts): a face looks along the walkway; knocked over as a prop
+            aframeMats.push(new THREE.Matrix4().makeRotationY(Math.atan2(e.rx, e.rz) + (hash(useed * 3.1) - 0.5) * 0.5).setPosition(mx2, FLOOR_Y, mz2));
+            queueStaticCollider(mx2, mz2, 0.33, 'aframe');
             continue;
           }
           const reps = kind === 0 || kind === 1 ? Math.min(2, Math.floor((c1 - c0 - 1.6) / gw)) : 1;
@@ -1268,6 +1294,13 @@ export async function buildShophouseLayer(
             if (s - gw / 2 < c0) break;
             const depth = D - 0.32 - (kind === 2 || kind === 3 ? 0.2 : 0);
             const [x2, z2] = P(s, depth);
+            if (kind === 6) {
+              // a potted kumquat by the door (objects/kumquat.ts), solid on foot
+              kumquatMats.push(new THREE.Matrix4().makeRotationY(hash(useed + r * 7) * 6.28).setPosition(x2, FLOOR_Y, z2));
+              queueStaticCollider(x2, z2, 0.2);
+              gs = s + gw / 2 + 0.15;
+              continue;
+            }
             tagItem(x2, z2, Math.min(0.75, gw / 2), kind === 2 || kind === 3 ? 0.93 : 0.95, kind === 2 || kind === 3 ? 0x8a6a3c : 0x55585c);
             if (kind === 0 || kind === 1 || kind === 4) garmentRack(x2, z2, e.rx, e.rz, e.nx, e.nz, gw, gh, kind, useed + g * 3 + r);
             else if (kind === 2 || kind === 3) produceStand(x2, z2, e.rx, e.rz, gw, kind, useed + g * 5 + r);
@@ -2059,6 +2092,20 @@ export async function buildShophouseLayer(
   // ------------------------------------------------------------ meshes
   const group = new THREE.Group();
   group.name = 'shophouses';
+  {
+    // the five-foot way's street objects at three levels of detail (LOD 1 keeps the bare part names)
+    const nm = (part: string, lod: number) => (lod === 1 ? part : part + 'L' + lod);
+    addInstancedLods({ scene: group, obj: buildAFrame(), matrices: aframeMats, name: nm });
+    addInstancedLods({ scene: group, obj: buildPottedKumquat(), matrices: kumquatMats, name: nm });
+    let night: boolean | null = null;
+    const hook = () => {
+      const n = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb?.timeOfDay === 'night';
+      if (n !== night) setRedLanternsNight((night = n));
+    };
+    addInstancedLods({ scene: group, obj: buildRedLantern(), matrices: lanternMats, name: (part, lod) => part + 'L' + lod, onBeforeRender: hook });
+    addInstancedLods({ scene: group, obj: buildLanternTassel(), matrices: tasselMats, name: (part, lod) => part + 'L' + lod });
+    (window as unknown as { __ffwObjects?: unknown }).__ffwObjects = { aframes: aframeMats.length, kumquats: kumquatMats.length, lanterns: lanternMats.length };
+  }
   // Perf: the two heavy buckets are split into ground chunks so off-screen blocks are frustum-culled
   // (main view and shadow map). Street props also hide past `far` metres, where a stool or bicycle
   // is only a few pixels tall; AC units on the upper floors are kept in their own always-on bucket.
