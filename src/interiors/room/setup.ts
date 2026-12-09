@@ -17,8 +17,17 @@ import { paintKit, SET_SIZE } from './kitAtlas';
 import { roomMaterial } from './mat';
 import { planks, plaster, quarry, releaseSurf, wallTile } from './surfaces';
 import { WearMap } from './wear';
+import { FOOD_SIZE, paintLarder } from './larder';
+import { bakeSpills } from './spills';
+import { releaseSteel, roomEnv, steelTile } from './stainless';
 
 export const PRINT_SIZE = 1024;
+/**
+ * Strength of a room's own reflection (roomEnv) against its lamps. Set by eye in the workshop against the
+ * photographs: at 1 a steel pot under the lamps came out the grey of wet slate, where the pot in the
+ * photograph is as light as the wall behind it (the room's lamps are brighter than the panorama's tubes).
+ */
+export const ENV_K = 3.4;
 export interface RoomPaint {
   /** paint the room's wear map (regions and marks) */
   wear(w: WearMap): void;
@@ -26,6 +35,10 @@ export interface RoomPaint {
   set(bk: AtlasBake): void;
   /** paint the two print atlases: `lit` (lightboxes, displays, signs) and `paper` (posters, notices, labels; transparent where unpainted) */
   print(lit: PrintAtlas, paper: PrintAtlas): void;
+  /** a room with a working counter: the stainless surface, the larder atlas (larder.ts), wet marks (spills.ts) and the room's own reflection (stainless.ts) */
+  counter?: boolean;
+  /** extra regions of the larder atlas (below FOOD's, none yet) */
+  larder?(bk: AtlasBake): void;
 }
 export interface RoomRes {
   kit: RoomKit;
@@ -74,8 +87,33 @@ export function openRoom(lod: number, ao: AOField | null, paint: RoomPaint): Roo
   reg('lamp', roomMaterial({ name: 'lamp', color: '#ffffff', emissive: '#fff3dc', emissiveIntensity: 2.2 }));
   if (decals) reg('decal', roomMaterial({ name: 'decal', map: decals, roughness: 0.9, decal: true }));
   else reg('decal', roomMaterial({ name: 'decal', roughness: 0.9, decal: true }));
+  // a working counter: brushed stainless that mirrors a room, food and packaging, wet marks
+  let counterTex: THREE.Texture[] = [], steelSurf: Surf | null = null, counterBytes = 0;
+  if (paint.counter && L < 2) {
+    const env = roomEnv();
+    steelSurf = steelTile(near ? 512 : 128);
+    const foodSize = near ? FOOD_SIZE : 256;
+    const fb = new AtlasBake(foodSize, 'roomLarder', FOOD_SIZE);
+    paintLarder(fb);
+    paint.larder?.(fb);
+    const food = fb.finish(2);
+    const spills = near ? bakeSpills() : null;
+    reg('steel', roomMaterial({ name: 'steel', surf: steelSurf, metal: true, metalK: 1, envMap: env, envMapIntensity: ENV_K, anisotropy: near ? 0.55 : undefined, normalScale: 1, detail: near ? 0.15 : 0, detailRep: 3.7 }));
+    reg('food', roomMaterial({ name: 'food', surf: food, metal: true, metalK: 1, envMap: env, envMapIntensity: ENV_K * 0.85, normalScale: 1 }));
+    reg('foodLit', roomMaterial({ name: 'foodLit', surf: food, metal: true, emissive: '#ffffff', emissiveIntensity: 2.4, emissiveMap: true }));
+    reg('wet', roomMaterial({ name: 'wet', map: spills ?? undefined, roughness: 0.07, envMap: env, envMapIntensity: ENV_K * 0.7, decal: true }));
+    counterTex = [env, food.map, food.normal, ...(spills ? [spills] : [])];
+    // env: 256 x 128 float, prefiltered by the renderer into a 256 cube-uv target (about 1.5 MB at half float)
+    counterBytes = 256 * 128 * 16 + 1.5e6 + 2 * bytes(foodSize) + (spills ? bytes(512) : 0) + 2 * bytes(steelSurf.size);
+  } else if (paint.counter) {
+    // from the street: plain stand-ins with no textures of their own
+    reg('steel', roomMaterial({ name: 'steel', color: '#a9acad', roughness: 0.45, metalness: 0.6 }));
+    reg('food', roomMaterial({ name: 'food', color: '#9a8a74', roughness: 0.7 }));
+    reg('foodLit', roomMaterial({ name: 'foodLit', color: '#ff7a30', emissive: '#ff5a10', emissiveIntensity: 1 }));
+    reg('wet', roomMaterial({ name: 'wet', roughness: 0.1, decal: true }));
+  }
   const bakeMs = performance.now() - t0;
-  const textureBytes = Math.round(3 * 2 * bytes(surfSize) + 2 * bytes(surfSize / 2) + bytes(wearSize) + 2 * bytes(setSize) + 2 * bytes(printSize) + (decals ? bytes(512) : 0));
+  const textureBytes = counterBytes + Math.round(3 * 2 * bytes(surfSize) + 2 * bytes(surfSize / 2) + bytes(wearSize) + 2 * bytes(setSize) + 2 * bytes(printSize) + (decals ? bytes(512) : 0));
   return {
     kit,
     wear,
@@ -90,7 +128,8 @@ export function openRoom(lod: number, ao: AOField | null, paint: RoomPaint): Roo
         for (const g of geos) g.dispose();
         for (const m of own) m.dispose();
         for (const s of Object.values(surfs)) releaseSurf(s);
-        for (const t of [wearTex, set.map, set.normal, print, printLit, decals]) t?.dispose();
+        for (const t of [wearTex, set.map, set.normal, print, printLit, decals, ...counterTex]) t?.dispose();
+        if (steelSurf) releaseSteel(steelSurf);
       };
       return { ...counts, textureBytes, bakeMs };
     },

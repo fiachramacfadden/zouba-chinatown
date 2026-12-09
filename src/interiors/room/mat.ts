@@ -20,49 +20,67 @@ export interface RoomMatFlags {
   /** strength of the finer second reading of the normal map (0 = off) and its repeat */
   detail: number;
   detailRep: number;
+  /** metalness read from the normal alpha is scaled by this (0.6 by default: without a room of its own to mirror a pure metal goes black; 1 with a room env) */
+  metalK: number;
 }
+const ZB0: RoomMatFlags = { packed: false, metalA: false, wear: false, detail: 0, detailRep: 6.37, metalK: 0.6 };
 
-export class RoomMaterial extends THREE.MeshStandardMaterial {
-  zb: RoomMatFlags = { packed: false, metalA: false, wear: false, detail: 0, detailRep: 6.37 };
-  constructor(p?: THREE.MeshStandardMaterialParameters) {
-    super(p);
-    this.hook();
-  }
-  copy(src: this): this {
-    super.copy(src);
-    if (src.zb) this.zb = { ...src.zb };
-    this.hook();
-    return this;
-  }
-  private hook() {
-    this.onBeforeCompile = (sh) => {
-      const z = this.zb;
-      let f = sh.fragmentShader;
-      if (z.wear)
-        f = f.replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
+function hookRoom(mat: THREE.MeshStandardMaterial & { zb: RoomMatFlags }) {
+  mat.onBeforeCompile = (sh) => {
+    const z = mat.zb;
+    let f = sh.fragmentShader;
+    if (z.wear)
+      f = f.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
 #ifdef USE_AOMAP
   vec3 zbWear = texture2D( aoMap, vAoMapUv ).rgb;
   diffuseColor.rgb *= mix( vec3( 0.36, 0.31, 0.26 ), vec3( 1.0 ), zbWear.r ) * ( 0.76 + 0.48 * zbWear.b );
 #endif`
-        );
-      let r = '#include <roughnessmap_fragment>';
-      if (z.packed) r += '\n#ifdef USE_MAP\n  roughnessFactor *= sampledDiffuseColor.a;\n#endif';
-      if (z.wear) r += '\n#ifdef USE_AOMAP\n  roughnessFactor = clamp( roughnessFactor + ( zbWear.g - 0.502 ) * 1.2, 0.03, 1.0 );\n#endif';
-      f = f.replace('#include <roughnessmap_fragment>', r);
-      if (z.metalA) f = f.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n#ifdef USE_NORMALMAP\n  metalnessFactor *= texture2D( normalMap, vNormalMapUv ).a * 0.6;\n#endif');
-      if (z.detail > 0)
-        f = f.replace(
-          '#include <normal_fragment_maps>',
-          THREE.ShaderChunk.normal_fragment_maps.replace(
-            'mapN.xy *= normalScale;',
-            `mapN.xy += ( texture2D( normalMap, vNormalMapUv * ${z.detailRep.toFixed(3)} ).xy * 2.0 - 1.0 ) * ${z.detail.toFixed(3)};\n\tmapN.xy *= normalScale;`
-          )
-        );
-      sh.fragmentShader = f;
-    };
-    this.customProgramCacheKey = () => 'zbroom' + JSON.stringify(this.zb);
+      );
+    let r = '#include <roughnessmap_fragment>';
+    if (z.packed) r += '\n#ifdef USE_MAP\n  roughnessFactor *= sampledDiffuseColor.a;\n#endif';
+    if (z.wear) r += '\n#ifdef USE_AOMAP\n  roughnessFactor = clamp( roughnessFactor + ( zbWear.g - 0.502 ) * 1.2, 0.03, 1.0 );\n#endif';
+    f = f.replace('#include <roughnessmap_fragment>', r);
+    if (z.metalA) f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n#ifdef USE_NORMALMAP\n  metalnessFactor *= texture2D( normalMap, vNormalMapUv ).a * ${z.metalK.toFixed(3)};\n#endif`);
+    if (z.detail > 0)
+      f = f.replace(
+        '#include <normal_fragment_maps>',
+        THREE.ShaderChunk.normal_fragment_maps.replace(
+          'mapN.xy *= normalScale;',
+          `mapN.xy += ( texture2D( normalMap, vNormalMapUv * ${z.detailRep.toFixed(3)} ).xy * 2.0 - 1.0 ) * ${z.detail.toFixed(3)};\n\tmapN.xy *= normalScale;`
+        )
+      );
+    sh.fragmentShader = f;
+  };
+  mat.customProgramCacheKey = () => 'zbroom' + (mat as THREE.Material).type + JSON.stringify(mat.zb);
+}
+
+export class RoomMaterial extends THREE.MeshStandardMaterial {
+  zb: RoomMatFlags = { ...ZB0 };
+  constructor(p?: THREE.MeshStandardMaterialParameters) {
+    super(p);
+    hookRoom(this);
+  }
+  copy(src: this): this {
+    super.copy(src);
+    if (src.zb) this.zb = { ...src.zb };
+    hookRoom(this);
+    return this;
+  }
+}
+/** The same, physical: for brushed metal (anisotropic highlights) and coated surfaces. */
+export class RoomPhysical extends THREE.MeshPhysicalMaterial {
+  zb: RoomMatFlags = { ...ZB0 };
+  constructor(p?: THREE.MeshPhysicalMaterialParameters) {
+    super(p);
+    hookRoom(this);
+  }
+  copy(src: this): this {
+    super.copy(src);
+    if (src.zb) this.zb = { ...src.zb };
+    hookRoom(this);
+    return this;
   }
 }
 
@@ -91,10 +109,19 @@ export interface RoomMatOpts {
   depthWrite?: boolean;
   decal?: boolean;
   name?: string;
+  /** a room of its own to reflect (room/stainless.ts roomEnv): overrides the scene's sky */
+  envMap?: THREE.Texture;
+  /** scale on metalness read from the normal alpha (default 0.6) */
+  metalK?: number;
+  /** physical material with this much anisotropy along the uv's u (brushed metal) */
+  anisotropy?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
 }
 
 export function roomMaterial(o: RoomMatOpts): RoomMaterial {
-  const m = new RoomMaterial({
+  const phys = o.anisotropy !== undefined || o.clearcoat !== undefined;
+  const m = new (phys ? RoomPhysical : RoomMaterial)({
     color: o.color ?? '#ffffff',
     roughness: o.roughness ?? (o.surf ? 1 : 0.7),
     metalness: o.metal ? 1 : (o.metalness ?? 0),
@@ -102,7 +129,20 @@ export function roomMaterial(o: RoomMatOpts): RoomMaterial {
     transparent: o.transparent ?? false,
     opacity: o.opacity ?? 1,
     side: o.side ?? THREE.FrontSide,
-  });
+  }) as RoomMaterial;
+  if (phys) {
+    const p = m as unknown as RoomPhysical;
+    if (o.anisotropy) p.anisotropy = o.anisotropy;
+    if (o.clearcoat) {
+      p.clearcoat = o.clearcoat;
+      p.clearcoatRoughness = o.clearcoatRoughness ?? 0.1;
+    }
+  }
+  if (o.metalK !== undefined) m.zb.metalK = o.metalK;
+  if (o.envMap) {
+    m.envMap = o.envMap;
+    m.defines = { ...(m.defines ?? {}), ZB_OWN_ENV: '' };
+  }
   if (o.surf) {
     m.map = o.surf.map;
     m.normalMap = o.surf.normal;

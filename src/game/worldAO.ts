@@ -153,7 +153,12 @@ if ( zbRoomS.x > 0.0 ) {
     reflectedLight.directDiffuse *= zbRs;
     reflectedLight.directSpecular *= zbRs;
     reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRin * zbRoomA.rgb * zbRoomTint * mix( zbRoomZ.y * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
+#ifdef ZB_OWN_ENV
+    // a material that carries a reflection of the room itself (interiors/room/stainless.ts roomEnv) keeps it: only the sky is shut out
+    reflectedLight.indirectSpecular *= mix( 1.0, zbRoomOcc, zbRin );
+#else
     reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRin * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
+#endif
   }
 }
 #endif

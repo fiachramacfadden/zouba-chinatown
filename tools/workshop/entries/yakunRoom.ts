@@ -16,6 +16,7 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
   const [{ YAKUN }, { Builder, RoomAtlas }, { useWalkinAmbient }] = before
     ? await Promise.all([base('src/interiors/places/yakun.ts'), base('src/interiors/kit.ts'), base('src/interiors/walkinLight.ts')])
     : await Promise.all([import('../../../src/interiors/places/yakun'), import('../../../src/interiors/kit'), import('../../../src/interiors/walkinLight')]);
+  if (!before) await (await import('../../../src/interiors/room/fonts')).loadRoomFonts();
   const frame = { ox: 0, oz: 0, ax: 1, az: 0, nx: 0, nz: -1, floorY: 0 };
   const L = YAKUN.layout({ width: 0, plotDepth: 0, ceil: 0 });
   const g = new THREE.Group();

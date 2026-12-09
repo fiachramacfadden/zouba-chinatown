@@ -7,7 +7,11 @@ import { DECAL, decal, decalFlat } from '../room/decals';
 import { fl, onWall, sw } from '../room/fixtures';
 import { box, boxUp, M, merge, rbox, uvFront, type Geo, type RoomKit } from '../room/geo';
 import { KIT, SET_SIZE } from '../room/kitAtlas';
-import { bench, breadLoaf, breadSlice, burner, butterTray, chillerFront, cloth, cup, cupRack, displayCase, eggBoiler, eggTray, kayaJar, kayaTub, kettle, kopiPot, milkTin, paintKopi, pedalBin, saucer, shelf, sink, sugarTub, toastGrill, type KopiRegs } from '../room/kopiKit';
+import { bench, breadLoaf, cloth, cup, cupRack, displayCase, eggTray, kayaJar, paintKopi, pedalBin, saucer, type KopiRegs } from '../room/kopiKit';
+import { antMoat, bagBundle, chillerDoors, eggPot, gasRing, sugarTub, hangRail, hungCloth, steelShelf, spoonTub, cupStack, powderTin, maltTin, kettle, kopiPot, kopiSock, milkTin, rag, sinkBowl, steelBench } from '../room/backBar';
+import { bagLoaf, board, butterPlate, charcoalGrill, crumbs, kayaTub, knife, slice, toastClamp } from '../room/toastKit';
+import { FOOD } from '../room/larder';
+import { GREASE, MILK, spill, WATER, type SpillKind } from '../room/spills';
 import { lcg } from '../room/noise';
 import { IN0, W, WT } from './yakunDims';
 import { COUNTER_TOP } from './yakunFurniture';
@@ -47,64 +51,103 @@ export function buildStation(kit: RoomKit) {
   const bm = M(4.37, FY, BC, -Math.PI / 2);
   const B = (lx: number, y: number, lz: number, ry = 0) => bm.clone().multiply(M(lx, y, lz, ry));
   const zx = (z: number) => z - BC; // room z -> local x
-  bench(kit, bm, BW, 0.64, BT - FY, YK.steelTop, { doors: 6 });
-  chillerFront(kit, B(zx(4.1), 0.1, 0.322), 1.25, 0.72);
+  steelBench(kit, bm, BW, 0.64, BT - FY, { doors: 7, top: 'z', seed: 4, ajar: [5], skip: [1, 2] });
+  chillerDoors(kit, B(-BW / 2 + 0.003 + 2 * ((BW - 0.006) / 7), 0.0, 0.3), 2 * ((BW - 0.006) / 7) - 0.006, BT - FY - 0.05);
   const T = BT - FY; // local height of the top
-  const sh = (lx: number, lz: number, w: number, d: number) => near && decal(kit, DECAL.box, B(lx, T + 0.0008, lz, 0).multiply(M(0, 0, 0, 0, -Math.PI / 2)), w, d, '#0a0a0a', 0.45);
-  // sink end, by the window
-  sink(kit, B(zx(2.95), T, 0.02));
-  cloth(kit, B(zx(3.42), T, 0.32), KOPI, 'draped');
-  // bread: loaves waiting, one opened with its slices fanned
-  breadLoaf(kit, B(zx(3.5), T, -0.14, 0.1), KOPI);
-  breadLoaf(kit, B(zx(3.52), T + 0.118, -0.13, -0.08), KOPI);
-  for (let k = 0; k < 7; k++) breadSlice(kit, B(zx(3.52) + (rnd() - 0.5) * 0.008, T + 0.001 + k * 0.012, 0.13 + k * 0.004, 0.2 + (rnd() - 0.5) * 0.12), KOPI, false);
-  sh(zx(3.5), -0.14, 0.3, 0.14);
-  sh(zx(3.52), 0.13, 0.13, 0.13);
-  // the grill, kaya and butter to hand
-  toastGrill(kit, B(zx(4.2), T, -0.02), KOPI);
-  sh(zx(4.2), -0.02, 0.68, 0.46);
-  kayaTub(kit, B(zx(4.78), T, 0.14), KOPI);
-  butterTray(kit, B(zx(4.8), T, -0.14, 0.05), KOPI);
-  sh(zx(4.78), 0.14, 0.2, 0.2);
-  sh(zx(4.8), -0.14, 0.33, 0.23);
-  // toast done, stacked on a board for the next order
-  for (let k = 0; k < 4; k++) breadSlice(kit, B(zx(5.02), T + 0.002 + k * 0.012, 0.2, 1.2 + (rnd() - 0.5) * 0.3), KOPI, true, ['#ffffff', '#e8d2b0', '#f4e4cc', '#dcc09a'][k]);
-  // water on the boil
-  burner(kit, B(zx(5.55), T, -0.03), KOPI, [true, true]);
-  kettle(kit, B(zx(5.55) - 0.17, T + 0.137, -0.03, 0.5));
-  kettle(kit, B(zx(5.55) + 0.17, T + 0.137, -0.03, -0.9), 0.9);
-  sh(zx(5.55), -0.03, 0.76, 0.44);
-  // kopi: three pots, socks in two, one drying; milk and sugar beside them
-  kopiPot(kit, B(zx(6.2), T, 0.08, 0.3), KOPI, 'in');
-  kopiPot(kit, B(zx(6.44), T, 0.1, -0.2), KOPI, 'in');
-  kopiPot(kit, B(zx(6.3), T, -0.16, 1.1), KOPI, 'out');
-  for (const [dx, dz] of [[0, 0.08], [0.24, 0.1], [0.1, -0.16]]) sh(zx(6.2) + dx, dz, 0.2, 0.2);
-  const tins: [number, number, 'condensed' | 'evap'][] = [[6.66, 0.2, 'condensed'], [6.75, 0.12, 'condensed'], [6.67, 0.04, 'evap'], [6.76, -0.04, 'evap'], [6.68, -0.2, 'condensed']];
-  for (const [z, lz, k] of tins) {
-    milkTin(kit, B(zx(z), T, lz, rnd() * 6), KOPI, k);
-    sh(zx(z), lz, 0.1, 0.1);
-  }
-  sugarTub(kit, B(zx(6.62), T, -0.12, 2.2));
+  const sh = (lx: number, lz: number, w: number, d: number, a = 0.45) => near && decal(kit, DECAL.box, B(lx, T + 0.0008, lz, 0).multiply(M(0, 0, 0, 0, -Math.PI / 2)), w, d, '#0a0a0a', a);
+  const wet = (k: SpillKind, lx: number, lz: number, w: number, d: number, c: string, a = 0.8, r = 0) => spill(kit, k, B(lx, T + 0.0012, lz, r).multiply(M(0, 0, 0, 0, -Math.PI / 2)), w, d, c, a);
+  // sink end, by the window: the bowl, a rag wrung out beside it, the drainer wet
+  sinkBowl(kit, B(zx(2.95), T, 0.02));
+  rag(kit, B(zx(3.32), T, 0.18, 0.4), FOOD.terry, 3);
+  hungCloth(kit, B(zx(3.3), T - 0.002, 0.322, 0), FOOD.rag, 0.22, 4);
+  wet('drops', zx(3.3), -0.05, 0.25, 0.25, WATER, 0.3);
+  wet('streak', zx(3.6), 0.2, 0.4, 0.08, WATER, 0.5, 0.1);
+  // bread: two loaves in their bags, a third on the board half used; slices waiting, one being spread
+  bagLoaf(kit, B(zx(3.6), T, -0.17, 0.08));
+  bagLoaf(kit, B(zx(3.62), T + 0.128, -0.16, -0.06));
+  board(kit, B(zx(3.82), T, 0.08, Math.PI / 2 + 0.06), 0.36, 0.25);
+  const BY = T + 0.02;
+  slice(kit, B(zx(3.74), BY, 0.12, 0.2), 'raw', 0);
+  slice(kit, B(zx(3.74), BY + 0.012, 0.115, 0.32), 'raw', 1);
+  slice(kit, B(zx(3.88), BY, 0.03, -0.15 + Math.PI), 'kaya', 2);
+  slice(kit, B(zx(3.9), BY, 0.15, 1.3), 'done', 1);
+  knife(kit, B(zx(3.86), BY + 0.012, -0.02, 0.6), FOOD.kaya);
+  crumbs(kit, B(zx(3.85), BY, 0.08), 0.3, 0.2, 90, 5);
+  crumbs(kit, B(zx(4.0), T, 0.2), 0.5, 0.15, 60, 6);
+  // the charcoal grill: two clamps on the rack, grips out to the counter; a tin of spare coals, a fan
+  const GZ = zx(4.42);
+  const RH = charcoalGrill(kit, B(GZ, T, -0.02), 0.62, 0.3, 0.15);
+  toastClamp(kit, B(GZ - 0.14, T + RH, -0.04, -Math.PI / 2 + 0.04), ['done', 'light'], 0);
+  toastClamp(kit, B(GZ + 0.15, T + RH + 0.002, -0.03, -Math.PI / 2 - 0.05), ['light', 'raw'], 0);
+  crumbs(kit, B(GZ, T, 0.2), 0.6, 0.12, 70, 7);
+  wet('smear', GZ + 0.25, 0.22, 0.2, 0.14, GREASE, 0.35, 0.3);
+  // kaya and butter to hand, toast done and stacked on a plate
+  kayaTub(kit, B(zx(4.92), T, 0.12));
+  butterPlate(kit, B(zx(5.02), T, -0.14, 0.15), 6);
+  slice(kit, B(zx(5.2), T, 0.17, 1.2), 'done', 0);
+  slice(kit, B(zx(5.2), T + 0.011, 0.175, 1.0), 'done', 2);
+  slice(kit, B(zx(5.21), T + 0.022, 0.165, 1.35), 'kaya', 1);
+  crumbs(kit, B(zx(5.15), T, 0.1), 0.3, 0.2, 50, 8);
+  // water on the boil: two rings, two kettles, a puddle where one boiled over
+  gasRing(kit, B(zx(5.55), T, -0.05), true);
+  gasRing(kit, B(zx(5.92), T, -0.06), true);
+  kettle(kit, B(zx(5.55), T + 0.118, -0.05, 0.5), 1, 3);
+  kettle(kit, B(zx(5.92), T + 0.118, -0.06, -0.9), 0.9, 5);
+  wet('pool', zx(5.75), 0.15, 0.3, 0.2, WATER, 0.55, 0.4);
+  // kopi: pots with their socks, one stainless as in the photographs, two old aluminium; socks drying on the rail
+  kopiPot(kit, B(zx(6.3), T, 0.05, 0.3), { seed: 1 });
+  kopiSock(kit, B(zx(6.3), T + 0.19, 0.05, 2.2), 'pot', 1);
+  kopiPot(kit, B(zx(6.55), T, 0.1, -0.4), { alu: true, seed: 2, stain: 0.9 });
+  kopiSock(kit, B(zx(6.55), T + 0.19, 0.1, 1.1), 'pot', 2);
+  kopiPot(kit, B(zx(6.42), T, -0.17, 1.4), { alu: true, seed: 3 });
+  // the milk: open tins stood in water against ants, spare tins, a sugar tub
+  antMoat(kit, B(zx(6.85), T, -0.08), [['condensed', 'open', -0.05, 0.03], ['creamer', 'open', 0.05, -0.04], ['evap', 'punched', 0.03, 0.065]]);
+  milkTin(kit, B(zx(6.75), T, 0.22, 2), 'evap', 'punched', 4);
+  milkTin(kit, B(zx(7.05), T, 0.2, 0.7), 'condensed', 'sealed', 5);
+  wet('run', zx(6.85), 0.15, 0.03, 0.1, MILK, 0.55, 0.2);
+  wet('ring2', zx(6.95), 0.2, 0.085, 0.085, MILK, 0.45);
+  sugarTub(kit, B(zx(7.12), T, -0.12, 2.2));
   // a row of cups ready on saucers at the pass, handles every which way
   for (let k = 0; k < 5; k++) {
-    const lx = zx(5.95) + (k % 3) * 0.14, lz = 0.22 - Math.floor(k / 3) * 0.14;
+    const lx = zx(5.55) + (k % 3) * 0.14 - 0.1, lz = 0.24 - Math.floor(k / 3) * 0.14 + 0.04;
     saucer(kit, B(lx, T, lz));
     cup(kit, B(lx, T + 0.0065, lz, rnd() * 6), KOPI);
   }
+  spoonTub(kit, B(zx(5.28), T, 0.27), 16);
   // eggs
-  eggBoiler(kit, B(zx(7.02), T, -0.08), KOPI);
-  sh(zx(7.02), -0.08, 0.34, 0.34);
+  eggPot(kit, B(zx(7.1), T, 0.08, 0.4));
+  sh(zx(7.12), 0.12, 0.34, 0.34);
+  // the rail over the counter: socks drying, a ladle, tongs, a strainer, a cloth
+  hangRail(kit, M(XR - 0.002, 1.45, 6.4, -Math.PI / 2), 1.6, [
+    { x: -0.62, what: 'ladle' },
+    { x: -0.45, what: 'strainer' },
+    { x: -0.25, what: 'tongs' },
+    { x: 0.02, what: 'sock' },
+    { x: 0.16, what: 'sock' },
+    { x: 0.4, what: 'cloth' },
+    { x: 0.66, what: 'mug' },
+  ]);
+  bagBundle(kit, M(XR - 0.03, 1.42, 5.15, -Math.PI / 2), 6);
+  // soot and grease over the grill: the tiles above it are never clean
+  if (near) {
+    decal(kit, DECAL.stain, M(XR - 0.003, T + 0.75, 4.42, -Math.PI / 2), 1.0, 0.95, '#2a2018', 0.55);
+    decal(kit, DECAL.blob, M(XR - 0.0035, T + 0.45, 4.42, -Math.PI / 2), 0.9, 0.6, '#3a2a18', 0.45);
+  }
+
   // ---- shelf and cupboards over the back counter
-  shelf(kit, onWall(XR, 1.55, BC, [-1, 0]), BW - 0.1, 0.3);
+  steelShelf(kit, onWall(XR, 1.55, BC, [-1, 0]), BW - 0.1, 0.3);
   const SHY = 1.568;
   const S = (z: number, lz: number, ry = 0) => M(XR - 0.15 - lz, SHY, z, -Math.PI / 2 + ry);
   cupRack(kit, S(6.35, 0), KOPI, 0.9, 2);
   for (let k = 0; k < 14; k++) kayaJar(kit, S(3.0 + k * 0.085 + (rnd() - 0.5) * 0.01, 0.06 + (k % 2) * 0.01, 1.57 + (rnd() - 0.5) * 0.5), KOPI);
   for (let k = 0; k < 9; k++) kayaJar(kit, S(3.05 + k * 0.085, -0.04, 1.57 + (rnd() - 0.5) * 0.5), KOPI);
   // spare tins, stacked two high
-  for (let k = 0; k < 6; k++) for (let j = 0; j < (k % 3 === 2 ? 1 : 2); j++) milkTin(kit, M(XR - 0.13 - (k % 2) * 0.085, SHY + j * (k < 3 ? 0.08 : 0.105), 4.55 + Math.floor(k / 2) * 0.09 + (k < 3 ? 0 : 0.3), rnd() * 6), KOPI, k < 3 ? 'condensed' : 'evap');
-  cloth(kit, S(5.45, 0.02, 0.1), KOPI, 'folded');
-  cloth(kit, S(5.45, 0.02, -0.06).multiply(M(0, 0.027, 0)), KOPI, 'folded', '#f0e8d8');
+  for (let k = 0; k < 6; k++) for (let j = 0; j < (k % 3 === 2 ? 1 : 2); j++) milkTin(kit, M(XR - 0.13 - (k % 2) * 0.085, SHY + j * (k < 3 ? 0.08 : 0.105), 4.55 + Math.floor(k / 2) * 0.09 + (k < 3 ? 0 : 0.3), rnd() * 6), k < 3 ? (k === 1 ? 'creamer' : 'condensed') : 'evap', 'sealed', k);
+  powderTin(kit, S(5.12, 0.01, 0.05));
+  maltTin(kit, S(5.4, 0.05, 0.4));
+  maltTin(kit, S(5.55, -0.04, 2.1));
+  cupStack(kit, S(7.05, 0.04), 22);
+  cupStack(kit, S(7.17, -0.05), 16);
   if (kit.lod < 2) {
     // wall cupboards: a laminate carcass with five doors and finger pulls, a strip light under it
     const cz0 = BZ0 + 0.05, cz1 = BZ1 - 0.05, n = 5, dw = (cz1 - cz0) / n;

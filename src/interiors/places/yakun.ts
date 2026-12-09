@@ -11,6 +11,10 @@ import * as THREE from 'three';
 import { YAKUN_RING } from '../../game/cornerFeatures';
 import { YK_SIDE_DOOR_H } from './yakunShell';
 import { openRoom } from '../room/setup';
+import { loadRoomFonts } from '../room/fonts';
+
+// start loading the room's typefaces now, so they are in long before the player is near enough to build the room
+void loadRoomFonts();
 import { buildWallPrint, buildWalls, paintWear } from './yakunWalls';
 import { paintPrint } from './yakunPrint';
 import { paintSet } from './yakunSet';
@@ -367,7 +371,7 @@ function archWall(b: Builder, mat: MatSpec, x: number, z0: number, z1: number, t
 
 function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
   // the room's fabric and everything rebuilt to the room standard (docs/interiors/ROOM_STANDARD.md)
-  const res = openRoom(lod, b.ao, { wear: paintWear, set: (bk) => { paintSet(bk); paintKopi(bk, KOPI); }, print: paintPrint });
+  const res = openRoom(lod, b.ao, { wear: paintWear, set: (bk) => { paintSet(bk); paintKopi(bk, KOPI); }, print: paintPrint, counter: true });
   buildWalls(res.kit, res.wear);
   buildFurniture(res.kit);
   buildStation(res.kit);
