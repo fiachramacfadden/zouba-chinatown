@@ -1,7 +1,7 @@
 // Hero shop fronts in the street (docs/playbook/shopfronts/METHOD.md).
 //
-// Opt-in: ?heroShopfront=1 or localStorage['zb.heroShopfront'] = '1' (default off: nothing here runs and the
-// old shop fronts are built as before). With the switch on, shophouses.ts offers every ground-floor shop front
+// On by default above the low tier; ?heroShopfront=0 or localStorage['zb.heroShopfront'] = '0' turns it off (then
+// nothing here runs and the old shop fronts are built as before). With the switch on, shophouses.ts offers every ground-floor shop front
 // on the streets in HERO_STREETS to claimHeroShopfront(); a claimed unit's opening is left empty there and is
 // built here from src/game/objects/shopfront*.ts at three levels:
 //   far    every unit, merged into one mesh per material for the whole district (a few draw calls in all);

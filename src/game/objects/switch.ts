@@ -1,9 +1,8 @@
 // Hero street objects switch (src/game/objects: the souvenir kiosks with their dressing, barrel
 // lanterns, A-frames, kumquats at New Year, steel bollards, the bus-stop kit). Kept tiny so the world
-// builder can ask it without loading anything: off by default, on with ?heroObjects=1 or
-// localStorage zb.heroObjects = '1' (?heroObjects=0 turns it off again). Same form as the other hero
-// switches (heroGround, herotrees, hero). The old builders stay untouched behind it until the owner
-// accepts the sheets; then the default flips in a separate commit.
+// builder can ask it without loading anything: on by default; ?heroObjects=0 or
+// localStorage zb.heroObjects = '0' turns it off. Same form as the other hero
+// switches (heroGround, herotrees, hero). The old builders stay untouched behind it.
 export function heroObjectsEnabled(): boolean {
   try {
     if (/[?&]heroObjects=1/.test(location.search)) return true;

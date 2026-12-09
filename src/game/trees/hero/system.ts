@@ -11,7 +11,7 @@ import { fadeIn, fadeOut } from './fade';
 import { treeLitter, litterGeometry, litterMaterial, type LitterGround, type TreeLitter } from './litter';
 import type { HeroSpecies } from './types';
 
-// Hero trees in the game, opt-in (?herotrees=1, or localStorage zb.heroTrees = '1'; off by default).
+// Hero trees in the game: on by default (?herotrees=0, or localStorage zb.heroTrees = '0', turns them off).
 //
 // Levels, by distance from the camera (metres; per graphics tier, low / medium / high):
 //   0 hero  < -/24/30   the tree's own variant at full detail: every limb, modelled leaves low in

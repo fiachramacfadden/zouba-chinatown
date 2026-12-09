@@ -1,4 +1,4 @@
-// Hero ground in the game: opt-in (?heroGround=1 or localStorage zb.heroGround = '1'), off by default.
+// Hero ground in the game: on by default (?heroGround=0 or localStorage zb.heroGround = '0' turns it off).
 //
 // singaporeWorld.ts calls startHeroGround() once the streets are built (with the objects the street
 // builder added, whose flat street-level meshes are hidden inside the stretches); GameEngine.ts calls

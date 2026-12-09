@@ -1394,7 +1394,15 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
   const tier = crowdTier(opts.tier);
   // with the crowd director (heroCrowd) medium keeps every body resident: 32 bodies (about 28 faces) repeat faces
   // within a single street view of 40 people; all 61 cost about 80 MB more (5 MB a body with mipmaps)
-  const crowdOn = typeof location !== 'undefined' && (/[?&]heroCrowd=1/.test(location.search) || (() => { try { return localStorage.getItem('zb.heroCrowd') === '1'; } catch { return false; } })());
+  // same default as heroCrowdOn(): on unless switched off (this only matters on medium, which is above the low tier)
+  const crowdOn = typeof location !== 'undefined' && (() => {
+    try {
+      const q = new URLSearchParams(location.search).get('heroCrowd');
+      if (q === '1' || q === '0') return q === '1';
+      const ls = localStorage.getItem('zb.heroCrowd');
+      return ls === null || ls === '1';
+    } catch { return false; }
+  })();
   const wanted = chooseResident(crowdOn && tier === 'medium' ? RESIDENT_CAP.high : RESIDENT_CAP[tier]);
   const texLoader = new THREE.TextureLoader();
   const loadMask = (url: string) =>
