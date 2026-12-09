@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { MatKey } from './types';
 import { DRIVE } from './types';
-import { G, Kit, ax, bezel, box, bump, cabinX, clamp, cmat, cyl, decal, ellipse, grid, inset, lathe, lerp, normalTex, path, prism, rbox, ribbon, rng, rpoly, rrect, screenFoot, sstep, tex, tnoise, tube } from './seats';
+import { G, Kit, ax, bezel, box, bump, cabinX, clamp, cmat, cyl, decal, ellipse, grid, inset, lathe, lerp, normalTex, path, prism, rbox, ribbon, rng, rpoly, rrect, screenFoot, sstep, tex, tnoise, tube, worn } from './seats';
 import type { P2, V3 } from './seats';
 
 type Mat = MatKey | THREE.Material;
@@ -11,9 +11,13 @@ type Mat = MatKey | THREE.Material;
 // ---------------------------------------------------------------- materials and atlases
 const grainN = () => { const a = tnoise(96, 5), b = tnoise(200, 6), c = tnoise(31, 7); return normalTex('grainN', 512, (x, y) => a(x, y) * 0.5 + b(x, y) * 0.35 + c(x, y) * 0.3, 2.4, 1 / 0.045); };
 /** Soft-touch dash skin with a fine leather-like grain. */
-export const mDash = () => cmat('dashSkin', () => new THREE.MeshPhysicalMaterial({ color: '#18191b', roughness: 0.74, normalMap: grainN(), normalScale: new THREE.Vector2(0.55, 0.55) }));
+export const mDash = () => cmat('dashSkin', () => new THREE.MeshPhysicalMaterial({ color: '#18191b', roughness: 0.74, normalMap: grainN(), normalScale: new THREE.Vector2(0.55, 0.55) }), 'dust');
+/** The scooped face under the brow: the same skin, a shade smoother. */
+export const mFace = () => cmat('dashFace', () => new THREE.MeshPhysicalMaterial({ color: '#17181a', roughness: 0.68, normalMap: grainN(), normalScale: new THREE.Vector2(0.4, 0.4) }));
 /** Harder lower plastics, slightly greyer. */
 export const mDashLow = () => cmat('dashLow', () => new THREE.MeshPhysicalMaterial({ color: '#3b3d41', roughness: 0.7, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }));
+/** The same hard plastic where shoes reach it: kick panels, sills, the foot of the centre pillar. */
+export const mDashLowScuffed = () => cmat('dashLowScuffed', () => new THREE.MeshPhysicalMaterial({ color: '#3b3d41', roughness: 0.7, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }), 'scuff');
 export const mTrim = () => cmat('dashTrim', () => new THREE.MeshPhysicalMaterial({ color: '#34363a', roughness: 0.5, normalMap: grainN(), normalScale: new THREE.Vector2(0.15, 0.15) }));
 const leatherN = () => {
   const r = rng(21), pts: number[] = [];
@@ -30,7 +34,7 @@ const mCross = () => cmat('stitchCross', () => new THREE.MeshStandardMaterial({
   color: '#7d8085', roughness: 0.85, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   map: tex('stitchX', 64, 64, (c, w) => { c.clearRect(0, 0, w, w); c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(8, 10); c.lineTo(56, 54); c.moveTo(56, 10); c.lineTo(8, 54); c.stroke(); }, {}),
 }));
-const mGrille = () => cmat('grille', () => new THREE.MeshPhysicalMaterial({
+export const mGrille = () => cmat('grille', () => new THREE.MeshPhysicalMaterial({
   color: '#ffffff', roughness: 0.6,
   map: tex('grilleC', 64, 64, (c, w) => { c.fillStyle = '#1b1c1e'; c.fillRect(0, 0, w, w); c.fillStyle = '#020202'; for (const [x, y] of [[16, 16], [48, 48]]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } for (const [x, y] of [[48, 16], [16, 48]]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } }, { repeat: 1 / 0.0052 }),
   normalMap: normalTex('grilleN', 64, (x, y) => { let h = 1; for (const [cx, cy] of [[0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75]]) h = Math.min(h, sstep(0.1, 0.17, Math.hypot(x - cx, y - cy))); return h; }, 3, 1 / 0.0052),
@@ -175,7 +179,7 @@ let screenTex: THREE.CanvasTexture | null = null;
 export const mScreen = () => cmat('screens', () => {
   screenTex = tex('screens', AT, AT, drawScreens, { clampEdge: true });
   return new THREE.MeshPhysicalMaterial({ color: '#000000', roughness: 0.08, emissive: '#ffffff', emissiveMap: screenTex, emissiveIntensity: 0.9, clearcoat: 0.5, clearcoatRoughness: 0.04 });
-});
+}, 'prints');
 /** Redraw the speed read-out of the instrument strip (km/h). Cheap; call when the shown value changes. */
 export function setSpeedDisplay(kmh: number) {
   const v = Math.max(0, Math.round(kmh));
@@ -230,6 +234,9 @@ const labelTex = () => tex('labels', AT, AT, (c) => { c.clearRect(0, 0, AT, AT);
 /** Printed legends: white, lightly back-lit. */
 export const mLabel = () => cmat('labels', () => new THREE.MeshStandardMaterial({ color: '#e9ecef', map: labelTex(), emissive: '#ffffff', emissiveMap: labelTex(), emissiveIntensity: 0.22, roughness: 0.6, transparent: true, alphaTest: 0.08, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 
+/** Dark legends for pale keys. */
+export const mLabelDark = () => cmat('labelsDark', () => new THREE.MeshStandardMaterial({ color: '#15171a', alphaMap: labelTex(), roughness: 0.6, transparent: true, alphaTest: 0.08, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+
 const T4 = (...m: THREE.Matrix4[]) => m.reduce((a, b) => a.clone().multiply(b));
 const tr = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
 const rotX = (a: number) => new THREE.Matrix4().makeRotationX(a);
@@ -273,8 +280,8 @@ export function vent(k: Kit, M: THREE.Matrix4, o: P2[], slats: number, tilt = 0.
   if (!vertical) {
     for (let i = 0; i < slats; i++) {
       const y = lerp(y0, y1, (i + 0.5) / slats), [a, b] = spanAt(o, y);
-      k.put('blackGrain', rbox(b - a - 0.005, 0.0022, 0.017, 0.0009, 1, 1).rx(tilt).at((a + b) / 2, y, -0.009).xf(M));
-      if (i === Math.floor(slats / 2)) { k.put('blackSatin', rbox(0.02, 0.0056, 0.009, 0.002, 1, 2).rx(tilt).at((a + b) / 2, y, 0.0005).xf(M)); k.put('satinMetal', rbox(0.012, 0.006, 0.002, 0.0008, 1, 1).rx(tilt).at((a + b) / 2, y + 0.0003, 0.0045).xf(M)); }
+      k.put('blackSatin', rbox(b - a - 0.005, 0.0036, 0.016, 0.0016, 1, 1).rx(tilt + 0.12).at((a + b) / 2, y, -0.0075).xf(M));
+      if (i === Math.floor(slats / 2)) { k.put('blackSatin', rbox(0.02, 0.0056, 0.009, 0.002, 1, 2).rx(tilt).at((a + b) / 2, y, 0.0005).xf(M)); k.put('chrome', rbox(0.018, 0.0062, 0.002, 0.0008, 1, 1).rx(tilt).at((a + b) / 2, y + 0.0003, 0.0045).xf(M)); }
     }
     for (let i = 0; i < 5; i++) { const x = lerp(x0, x1, (i + 0.5) / 5); k.put('blackGrain', rbox(0.002, y1 - y0 - 0.006, 0.012, 0, 1, 1).ry(0.15).at(x, (y0 + y1) / 2, -0.023).xf(M)); }
   } else {
@@ -288,37 +295,54 @@ export function vent(k: Kit, M: THREE.Matrix4, o: P2[], slats: number, tilt = 0.
 }
 
 // ---------------------------------------------------------------- dashboard body
-// The dash top runs forward under the foot of the windscreen (read off the shell) and out past the glass corners
-// to the pillar bases; its ends are trimmed to the door cards and hinge pillars (cabinX).
+// Proportions read off the dated photographs of the XW50 cabin (look-only set, see docs/vehicles/REFS.md): a deep
+// top pad from the foot of the screen back to a brow; under the brow a scooped face that slides out toward the
+// cabin to a bright-edged blade at steering-hub height; under the blade a gloss ledge that draws back to the
+// lower panels. A long low instrument hood sits on the pad on the car's centreline. The centre stack is a
+// separate upright tablet standing off the face.
 const DW = 0.8, GC = 0.72;
 /** Foot of the screen glass over the dash: z, and the height of the dash top where it tucks under it. */
 const screenBaseZ = (x: number) => { const a = Math.abs(x); return screenFoot(Math.min(a, GC))[0] - 0.004 + 0.5 * Math.max(0, a - GC); };
 const screenBaseY = (x: number) => { const a = Math.abs(x); return screenFoot(Math.min(a, GC))[1] - 0.012 - 1.6 * Math.max(0, a - GC); };
-const cowlZ = (x: number) => 0.605 - 0.055 * Math.min(1.1, (x / 0.74) * (x / 0.74)) - 0.012 * bump(x, DRIVE.hub[0], 0.2);
+/** Rear edge of the top pad. */
+const browZ = (x: number) => 0.672 - 0.058 * Math.min(1.1, (x / 0.74) * (x / 0.74)) - 0.012 * bump(x, DRIVE.hub[0], 0.2);
+/** Nose of the blade under the face: it stands out toward the cabin past the brow. */
+const bladeZ = (x: number) => browZ(x) - 0.058 + 0.02 * sstep(0.2, 0.1, Math.abs(x));
+const padY = (x: number) => 0.951 + 0.004 * bump(x, DRIVE.hub[0], 0.21) - 0.052 * sstep(0.48, 0.8, Math.abs(x));
+const bladeY = (x: number) => 0.798 - 0.014 * sstep(0.3, 0.78, Math.abs(x));
+/** Instrument hood: half-width, and how far under it the pad is sunk into a tray (0..1). */
+const HOOD_HW = 0.288;
+const hoodIn = (x: number) => sstep(HOOD_HW - 0.03, HOOD_HW - 0.12, Math.abs(x));
 /** Trim a dash vertex to the cabin's side wall. */
 const fitX = (x: number, y: number, z: number) => { const lim = cabinX(z, y) - 0.004; return x > lim ? lim : x < -lim ? -lim : x; };
+export const SEG = 20;
 /** Dash section at x: [z, y] key points from the screen base, over the brow, down the face to the underside. */
 function section(x: number): P2[] {
-  const a = Math.abs(x), sb = screenBaseZ(x), zc = cowlZ(x), yb = screenBaseY(x);
-  const drv = bump(x, DRIVE.hub[0], 0.21), pas = sstep(0.16, 0.24, x) * sstep(0.7, 0.62, x), ctr = 1 - sstep(0.13, 0.2, a);
-  const deck = 0.953 + 0.004 * drv - 0.006 * ctr, tray = 0.05 * pas, knee = 0.09 * sstep(0.26, 0.12, Math.abs(x - DRIVE.hub[0])) + 0.0 * ctr;
-  const end = sstep(0.6, 0.74, a);
+  const sb = screenBaseZ(x), bz = browZ(x), lz = bladeZ(x), yb = screenBaseY(x), deck = padY(x), by = bladeY(x);
+  const knee = 0.09 * sstep(0.26, 0.12, Math.abs(x - DRIVE.hub[0])), bot = 0.468 + knee;
+  // the tray under the hood: the pad falls away toward the displays
+  const tray = hoodIn(x), t1 = 0.042 * tray, t2 = 0.02 * tray;
   return [
-    [sb + 0.03, yb - 0.012], [sb - 0.07, yb + 0.006], [lerp(sb, zc, 0.5), deck - 0.006], [zc + 0.09, deck], [zc + 0.035, deck],
-    [zc + 0.006, deck - 0.012], [zc + 0.004, deck - 0.034], [zc + 0.026 + tray, deck - 0.05], [zc + 0.03 + tray, deck - 0.066],
-    [zc + 0.012, deck - 0.079], [zc - 0.03 + 0.02 * end, deck - 0.09], [zc - 0.045 + 0.03 * end, deck - 0.115], [zc - 0.032 + 0.02 * end, deck - 0.15], [zc + 0.012, deck - 0.172],
-    [zc + 0.03, deck - 0.24 + knee * 0.2], [zc + 0.062, deck - 0.39 + knee], [zc + 0.11, deck - 0.475 + knee], [zc + 0.2, deck - 0.5 + knee], [zc + 0.36, deck - 0.5 + knee],
+    [sb + 0.03, yb - 0.012], [sb - 0.07, yb + 0.006], [lerp(sb, bz, 0.5), lerp(yb, deck, 0.62) + 0.003 - t1], [bz + 0.11, deck + 0.001 - t2], [bz + 0.04, deck],
+    [bz + 0.009, deck - 0.011], [bz + 0.002, deck - 0.03], [bz + 0.013, deck - 0.054], [lerp(bz, lz, 0.2) + 0.022, lerp(deck - 0.054, by, 0.5)],
+    [lz + 0.03, by + 0.036], [lz + 0.008, by + 0.013], [lz, by + 0.002], [lz + 0.003, by - 0.009], [lz + 0.03, by - 0.019], [lz + 0.062, by - 0.031],
+    [lz + 0.071, by - 0.052], [lz + 0.066, by - 0.14], [lz + 0.075, bot + 0.085], [lz + 0.1, bot + 0.02], [lz + 0.17, bot], [lz + 0.36, bot],
   ];
 }
-const SEG = 18;
 function cr(p: P2[], t: number): P2 {
   const n = p.length - 1, s = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(s)), f = s - i;
   const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(n, i + 2)];
   const h = (k: 0 | 1) => 0.5 * (2 * b[k] + (-a[k] + c[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * f * f * f);
   return [h(0), h(1)];
 }
-/** Point on the dash skin: u across (0 = driver's end at -x), v down the section. */
+/** Point on the dash skin: x across the car, v down the section (key point number / SEG). */
 export function dashPoint(x: number, v: number): V3 { const q = cr(section(x), v); return [x, q[1], q[0]]; }
+/** Point and outward normal of the dash skin at (x, key point number). */
+export function dashFrame(x: number, kp: number): { p: V3; n: V3 } {
+  const p = dashPoint(x, kp / SEG), a = dashPoint(x, (kp - 0.05) / SEG), b = dashPoint(x, (kp + 0.05) / SEG);
+  const ny = -(b[2] - a[2]), nz = b[1] - a[1], l = Math.hypot(ny, nz) || 1;
+  return { p, n: [0, ny / l, nz / l] };
+}
 /** Height of the dash top at (x, z). */
 export function deckY(x: number, z: number) {
   const s = section(x);
@@ -328,7 +352,7 @@ export function deckY(x: number, z: number) {
 }
 
 function dashBody(k: Kit) {
-  const nu = k.n(76, 14), per = k.hero ? 4 : 2, nv = SEG * per;
+  const nu = k.n(76, 14), per = k.hero ? 3 : 2, nv = SEG * per;
   const g = new G();
   for (let i = 0; i <= nu; i++) {
     const x = lerp(-DW, DW, i / nu), s = section(x);
@@ -340,13 +364,14 @@ function dashBody(k: Kit) {
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const a = i * w + j;
     g.quad(a, a + w, a + w + 1, a + 1);
-    const kk = j / per, id = kk < 9 ? 0 : kk < 13 ? 1 : 2;
+    const kk = j / per, id = kk < 6 ? 0 : kk < 11 ? 1 : kk < 15 ? 2 : 3;
     g.grp.push(id, id);
   }
   g.crease = 60;
   k.put(mDash(), g.part(0));
-  k.put(mTrim(), g.part(1));
-  k.put(mDashLow(), g.part(2));
+  k.put(mFace(), g.part(1));
+  k.put(worn('blackGloss', 'prints'), g.part(2));
+  k.put(mDashLow(), g.part(3));
   // square-cut ends
   for (const s of [-1, 1]) {
     const sec = section(s * DW), ring: P2[] = [];
@@ -364,182 +389,222 @@ function dashBody(k: Kit) {
   }
 }
 
-/** A thin dark line laid on the dash skin (panel gaps): points given as [x, v]. */
+/** A thin dark line laid on the dash skin (panel gaps): points given as [x, key point number]. */
 function gapLine(k: Kit, pts: P2[], closed: boolean, r = 0.0011, mat: Mat = 'primerBlack') {
   if (!k.hero) return;
   const P: V3[] = [];
   const all = closed ? [...pts, pts[0]] : pts;
-  for (let i = 0; i < all.length - 1; i++) { const n = 10; for (let j = 0; j < n + (i === all.length - 2 ? 1 : 0); j++) { const x = lerp(all[i][0], all[i + 1][0], j / n), v = lerp(all[i][1], all[i + 1][1], j / n), p = dashPoint(x, v), e = 0.002, a = dashPoint(x, v - e), b = dashPoint(x, v + e); const ny = -(b[2] - a[2]), nz = b[1] - a[1], l = Math.hypot(ny, nz) || 1; P.push([p[0], p[1] - (ny / l) * 0.0004, p[2] - (nz / l) * 0.0004]); } }
+  for (let i = 0; i < all.length - 1; i++) { const n = 10; for (let j = 0; j < n + (i === all.length - 2 ? 1 : 0); j++) { const f = dashFrame(lerp(all[i][0], all[i + 1][0], j / n), lerp(all[i][1], all[i + 1][1], j / n)); P.push([fitX(f.p[0], f.p[1], f.p[2]), f.p[1] - f.n[1] * 0.0004, f.p[2] - f.n[2] * 0.0004]); } }
   k.put(mat, tube(P, r, 5, false));
 }
 
+/** The instrument hood: a long low visor over a slot, the two colour displays deep inside behind one dark lens. */
 function binnacle(k: Kit) {
-  const y0 = 0.94, zl = 0.795, zf = 1.07, HW = 0.285;
-  const hgt = (x: number) => 0.09 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / HW, 7)), 0.5);
-  // outer skin: from the front foot, over the top, round the lip, back along the ceiling
+  const HW = HOOD_HW, zd = 0.985;
+  // seen from the cabin the visor is a flat-topped arch; its top falls away forward to the pad under the screen
+  const hgt = (x: number) => 0.074 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / HW, 3)), 0.62);
+  const lipZ = (x: number) => 0.765 + 0.075 * Math.pow(Math.abs(x) / HW, 2.6);
+  // outer skin: from its foot near the screen, up the top to the lip, round the lip, back along the ceiling of the slot and down behind the displays
   const prof = (x: number): P2[] => {
-    const h = hgt(x), lip = zl + 0.03 * (x / HW) * (x / HW);
-    return [[zf, y0 - 0.006], [zf - 0.05, y0 + h * 0.34], [lerp(zf, lip, 0.55), y0 + h * 0.78], [lip + 0.03, y0 + h * 0.985], [lip + 0.004, y0 + h], [lip - 0.003, y0 + h - 0.005], [lip + 0.001, y0 + h - 0.011], [lip + 0.02, y0 + h - 0.0125], [lip + 0.07, y0 + h * 0.9 - 0.011], [lip + 0.13, y0 + h * 0.76 - 0.011]];
+    const h = hgt(x), lip = lipZ(x), y0 = padY(x) - 0.002, zf = screenBaseZ(x) - 0.055, yf = deckY(x, zf);
+    const th = 0.013 * Math.min(1, h / 0.02);
+    const top = (z: number) => { const t = clamp((z - lip) / (zf - lip)); return lerp(y0, yf, t) + h * (1 - Math.pow(t, 1.6)); };
+    const zb = zd + 0.05;
+    return [[zf, yf - 0.004], [lerp(zf, lip, 0.3), top(lerp(zf, lip, 0.3))], [lerp(zf, lip, 0.62), top(lerp(zf, lip, 0.62))], [lip + 0.03, top(lip + 0.03)], [lip + 0.006, y0 + h - 0.002], [lip - 0.001, y0 + h - th * 0.5], [lip + 0.005, y0 + h - th],
+      [lip + 0.03, top(lip + 0.03) - th - 0.001], [lerp(lip, zb, 0.5), top(lerp(lip, zb, 0.5)) - th - 0.002], [zb - 0.02, top(zb - 0.02) - th - 0.002], [zb, top(zb) - th - 0.012], [zb, Math.min(top(zb) - th - 0.012, deckY(x, zb) - 0.004)]];
   };
-  const nu = k.n(56, 10), nv = k.hero ? 36 : 12;
-  const g = grid((u, v) => { const x = lerp(-HW, HW, u), q = cr(prof(x), v); return [x, Math.max(q[1], y0 - 0.008), q[0]]; }, nu, nv, false, (u, v) => [u * 0.55, v * 0.4]);
+  const nu = k.n(48, 10), nv = k.hero ? 33 : 12;
+  const g = grid((u, v) => { const x = lerp(-HW, HW, u), q = cr(prof(x), v); return [x, q[1], q[0]]; }, nu, nv, false, (u, v) => [u * 0.55, v * 0.4]);
   k.put(mDash(), g);
-  // display wall: gloss surround with the two colour screens behind one smoked lens
-  const dz = zl + 0.088, tilt = 0.3;
-  const M = T4(tr(0, y0 + 0.0295, dz), rotY(Math.PI), rotX(-tilt));
-  k.put('blackGloss', rbox(0.47, 0.056, 0.008, 0.003, 1, 2).xf(M));
-  k.put(mScreen(), decal(0.45, 0.05, px(SCR.inst[0], SCR.inst[1], SCR.inst[2], SCR.inst[3])).at(0, 0.001, 0.0043).xf(M));
-  // floor of the hood
-  k.put('blackGrain', rbox(0.5, 0.004, 0.1, 0.002, 1, 1).at(0, y0 + 0.002, zl + 0.06));
+  // display wall: a gloss lens the width of the slot, the lit strip behind it nearer the driver
+  const yF = deckY(0, zd), tilt = 0.42;
+  const M = T4(tr(0, yF + 0.016, zd), rotY(Math.PI), rotX(-tilt));
+  k.put(worn('blackGloss', 'prints'), rbox(0.5, 0.048, 0.006, 0.003, 1, 2).xf(M));
+  k.put(mScreen(), decal(0.32, 0.04, px(SCR.inst[0], SCR.inst[1], SCR.inst[2], SCR.inst[3])).at(0.04, 0.0, 0.0033).xf(M));
 }
 
 function dashDetails(k: Kit) {
   const hero = k.hero;
-  // outer vents (trapezoid, at the ends of the mid band) and slim centre vents either side of the screen
+  // oval side vents with a bright ring, set in the face at each end
   for (const s of [-1, 1]) {
-    const c = dashPoint(s * 0.615, 11.1 / SEG);
-    const o = rpoly(s > 0 ? [[-0.056, -0.027], [0.05, -0.034], [0.062, 0.034], [-0.056, 0.03]] : [[-0.05, -0.034], [0.056, -0.027], [0.056, 0.03], [-0.062, 0.034]], 0.012, 4);
+    const f = dashFrame(s * 0.612, 8.1);
+    const o = rpoly(s > 0 ? [[-0.064, -0.026], [0.06, -0.031], [0.064, 0.031], [-0.064, 0.027]] : [[-0.06, -0.031], [0.064, -0.026], [0.064, 0.027], [-0.064, 0.031]], 0.024, 6);
     // viewer's right is -x, so the outline is drawn mirrored for the left-hand end
-    vent(k, frame([c[0], c[1] - 0.004, c[2] + 0.012], [-s * 0.16, 0.16, -1]), o, 4, 0.2, 'satinMetal');
-    if (hero) { const w = dashPoint(s * 0.535, 11.2 / SEG); k.put('blackGrain', lathe([[0, 0], [0.011, 0], [0.012, 0.001], [0.012, 0.007], [0.011, 0.008], [0, 0.008]], 20).rz(Math.PI / 2).at(w[0] + 0.004, w[1] - 0.002, w[2] - 0.001)); }
+    vent(k, frame([f.p[0], f.p[1], f.p[2] - 0.006], [-s * 0.3, 0.12, -1]), o, 4, 0.2, 'satinMetal');
   }
-  // defroster outlets along the screen base and side demist outlets
+  // defroster outlets along the screen base
   if (k.lod <= 1) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const x = s * (0.14 + i * 0.2), z = screenBaseZ(x) - 0.075, y = deckY(x, z), x2 = x + s * 0.01, a = Math.atan2(screenBaseZ(x2) - screenBaseZ(x), x2 - x), sl = Math.atan2(deckY(x, z + 0.01) - y, 0.01);
+    const x = s * (0.14 + i * 0.2), z = screenBaseZ(x) - 0.06, y = deckY(x, z), x2 = x + s * 0.01, a = Math.atan2(screenBaseZ(x2) - screenBaseZ(x), x2 - x), sl = Math.atan2(deckY(x, z + 0.01) - y, 0.01);
+    if (Math.abs(x) < HOOD_HW + 0.02) continue;
     const M = T4(tr(x, y + 0.0005, z), rotY(-a), rotX(-Math.PI / 2 - sl));
     k.put('blackGrain', bezel(rrect(0.17, 0.016, 0.006, 3), [[-0.003, -0.003], [-0.003, 0.0006], [-0.0015, 0.0016], [0.0005, 0.0016], [0.0015, 0.0006], [0.002, -0.012]]).xf(M));
     k.put('primerBlack', decal(0.165, 0.012).at(0, 0, -0.011).xf(M));
     if (hero) for (let j = 0; j < 9; j++) k.put('blackGrain', rbox(0.0016, 0.012, 0.006, 0, 1, 1).at(-0.072 + j * 0.018, 0, -0.004).xf(M));
   }
-  // speaker grilles at the dash-top corners and tweeter pods
+  // side demist grilles at the corners of the pad
   if (k.lod <= 1) for (const s of [-1, 1]) {
-    const x = s * 0.56, z = screenBaseZ(x) - 0.2, y = deckY(x, z), sl = Math.atan2(deckY(x, z + 0.02) - deckY(x, z - 0.02), 0.04);
-    const M = T4(tr(x, y, z), rotY(s * 0.32), rotX(-Math.PI / 2 - sl));
-    const o = rrect(0.17, 0.09, 0.03, 5);
-    k.put(mGrille(), prism(o, -0.002, 0.0014, 0.0012).xf(M));
+    const x = s * 0.6, z = screenBaseZ(x) - 0.16, y = deckY(x, z), sl = Math.atan2(deckY(x, z + 0.02) - deckY(x, z - 0.02), 0.04);
+    const M = T4(tr(x, y, z), rotY(s * 0.42), rotX(-Math.PI / 2 - sl));
+    const o = rrect(0.11, 0.03, 0.01, 4);
+    k.put(mGrille(), prism(o, -0.002, 0.0012, 0.001).xf(M));
     k.put('blackGrain', bezel(o, [[-0.003, -0.002], [-0.003, 0.0008], [-0.002, 0.0016], [-0.0005, 0.0016], [0.0004, 0.001]]).xf(M));
-    const t = dashPoint(s * 0.64, 3.5 / SEG);
-    k.put(mGrille(), lathe([[0.024, 0], [0.023, 0.004], [0.018, 0.0085], [0.009, 0.011], [0, 0.0115]], hero ? 24 : 10).cr(60).at(t[0], t[1] - 0.001, t[2]));
-    k.put('blackGrain', lathe([[0.027, -0.002], [0.027, 0.002], [0.0245, 0.0032], [0.0235, 0.002]], hero ? 24 : 10).at(t[0], t[1] - 0.001, t[2]));
   }
-  // glovebox door, its latch, the passenger airbag seam, the driver's lower panel and fuse door
-  gapLine(k, [[0.2, 14.15 / SEG], [0.67, 14.15 / SEG], [0.67, 16.05 / SEG], [0.2, 16.05 / SEG]], true, 0.0013);
-  gapLine(k, [[0.22, 5.2 / SEG], [0.24, 2.3 / SEG], [0.62, 2.3 / SEG], [0.64, 5.2 / SEG]], false, 0.0006, 'blackSatin');
-  gapLine(k, [[-0.68, 14.4 / SEG], [-0.2, 14.4 / SEG]], false, 0.001);
-  gapLine(k, [[-0.68, 14.8 / SEG], [-0.6, 14.8 / SEG], [-0.6, 15.6 / SEG], [-0.68, 15.6 / SEG]], true, 0.0009);
+  // the bright edge of the blade: from the stack out to the passenger's door; on the driver's side it dies away behind the wheel
+  if (k.lod <= 1) for (const s of [-1, 1]) {
+    const x1 = s > 0 ? 0.735 : -0.33, P: V3[] = [];
+    const n = k.n(44, 10);
+    for (let i = 0; i <= n; i++) { const x = lerp(s * 0.14, x1, i / n), f = dashFrame(x, 11.2); P.push([fitX(x, f.p[1], f.p[2]), f.p[1] + f.n[1] * 0.0012, f.p[2] + f.n[2] * 0.0012]); }
+    k.put('chrome', tube(P, (t) => 0.0026 * (s < 0 ? 1 - 0.7 * sstep(0.75, 1, t) : 1), hero ? 8 : 5, true, 0.5));
+  }
+  // glovebox door and its pull, the passenger airbag seam, the driver's lower panel and fuse door
+  gapLine(k, [[0.2, 15.25], [0.68, 15.25], [0.68, 17.9], [0.2, 17.9]], true, 0.0013);
+  gapLine(k, [[0.24, 4.6], [0.26, 2.4], [0.6, 2.4], [0.62, 4.6]], false, 0.0006, 'blackSatin');
+  gapLine(k, [[-0.7, 15.3], [-0.2, 15.3]], false, 0.001);
+  gapLine(k, [[-0.7, 16.2], [-0.62, 16.2], [-0.62, 17.2], [-0.7, 17.2]], true, 0.0009);
+  // seam between the pad and the face, all the way across
+  gapLine(k, [[-0.74, 6.6], [-0.4, 6.6], [0, 6.6], [0.4, 6.6], [0.74, 6.6]], false, 0.0008);
   if (k.lod <= 1) {
-    const c = dashPoint(0.435, 14.42 / SEG), a = dashPoint(0.435, 14.3 / SEG), b = dashPoint(0.435, 14.55 / SEG);
-    const n: V3 = [0, -(b[2] - a[2]), b[1] - a[1]];
-    const M = frame(c, [0, -n[1], -n[2]]);
+    const f = dashFrame(0.44, 15.6);
+    const M = frame(f.p, [0, f.n[1], f.n[2]]);
     k.put('blackSatin', bezel(rrect(0.09, 0.026, 0.008, 3), [[-0.002, -0.002], [-0.002, 0.0008], [-0.001, 0.0016], [0.001, 0.0016], [0.002, 0.0006], [0.003, -0.008]]).xf(M));
     k.put('blackGrain', rbox(0.082, 0.02, 0.006, 0.003, 1, 2).rx(0.25).at(0, 0.001, -0.005).xf(M));
-    label(k, M, 0.0, -0.024, 0.016, 'SRS\nAIRBAG');
-    // passenger airbag status strip above the glovebox
-    const d = dashPoint(0.02, 11.05 / SEG);
-    void d;
+    const a = dashFrame(0.43, 3.4);
+    label(k, frame(a.p, [0, a.n[1], a.n[2]]), 0, 0, 0.016, 'SRS\nAIRBAG', 0.0004);
   }
-  // light switch cluster on the driver's side lower dash (mirror adjust, boot release blank keys)
+  // switch bank low on the driver's side (mirror fold, lamp level, boot release, blank)
   if (k.lod <= 1) {
-    const c = dashPoint(-0.64, 13.9 / SEG);
-    const M = frame([c[0], c[1], c[2] - 0.001], [0, 0.25, -1]);
-    k.put('blackSatin', prism(rrect(0.07, 0.05, 0.006, 3), -0.004, 0.0015, 0.001).xf(M));
+    const f = dashFrame(-0.655, 15.9);
+    const M = frame([f.p[0], f.p[1], f.p[2] - 0.001], [0, f.n[1], f.n[2]]);
+    k.put('blackSatin', prism(rrect(0.072, 0.052, 0.006, 3), -0.004, 0.0015, 0.001).xf(M));
     const icons: Icon[] = ['mirror', 'lock', 'OFF', 'win'];
     for (let i = 0; i < 4; i++) key(k, T4(M, tr(-0.016 + (i % 2) * 0.032, 0.011 - Math.floor(i / 2) * 0.022, 0.0015)), 0.027, 0.018, icons[i], 'blackGrain', 0.0018, 0.002, 0.7);
   }
+  // power button: a round blue-lit key on the face beside the stack, on the wheel's side
+  if (k.lod <= 1) {
+    const f = dashFrame(-0.2, 9.9);
+    const M = frame([f.p[0], f.p[1], f.p[2]], [0.12, f.n[1], f.n[2]]);
+    k.put('chrome', lathe([[0.0205, -0.006], [0.0205, 0.002], [0.019, 0.0036], [0.0172, 0.002]], hero ? 28 : 12).rx(Math.PI / 2).xf(M));
+    k.put(cmat('powerBlue', () => new THREE.MeshPhysicalMaterial({ color: '#0b2a63', roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#1d5fd6', emissiveIntensity: 0.3 })), lathe([[0.0172, -0.004], [0.0172, 0.0026], [0.016, 0.0038], [0, 0.0044]], hero ? 28 : 12).cr(50).rx(Math.PI / 2).xf(M));
+    label(k, M, 0, 0, 0.025, 'POWER', 0.0046);
+  }
 }
 
-// ---------------------------------------------------------------- centre stack and console
+// ---------------------------------------------------------------- centre stack, shift panel and console
+/** Frame and outline of the stack's face (x to the viewer's right, y up the face, z out toward the cabin). */
+const STACK_N: V3 = [0, 0.37, -0.93], STACK_C: V3 = [0, 0.817, 0.612], STACK_H = 0.125;
+const stackHalf = (y: number) => lerp(0.104, 0.126, (y + STACK_H) / (2 * STACK_H));
+const stackOutline = (n = 6) => rpoly([[-0.104, -STACK_H], [0.104, -STACK_H], [0.126, STACK_H], [-0.126, STACK_H]], [0.03, 0.03, 0.016, 0.016], n);
+/** White gloss of the shift panel and the wheel's lower spoke (the S grade's trim colour). */
+export const mWhite = () => cmat('trimWhite', () => new THREE.MeshPhysicalMaterial({ color: '#d4d6d1', roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.08 }), 'prints');
+
 function centreStack(k: Kit) {
   const hero = k.hero;
-  const N: V3 = [0, 0.42, -0.91];
-  const S = frame([0, 0.752, 0.512], N);
+  const S = frame(STACK_C, STACK_N);
   const put = (m: Mat, g: G) => k.put(m, g.xf(S));
-  // the slab: gloss-black face on a grained body that flows into the dash
-  put(mDashLow(), box(ax(-0.158, 0.158, 2, 0.02, 2), ax(-0.2, 0.19, 4, 0.02, 2), ax(-0.1, -0.004, 1, 0.012, 2), 0.02));
-  put('blackGloss', prism(rrect(0.296, 0.2, 0.012, 5), -0.006, 0.0025, 0.0015).at(0, 0.078, 0));
-  // 7-inch screen
-  put(mScreen(), decal(0.156, 0.0878, px(SCR.touch[0], SCR.touch[1], SCR.touch[2], SCR.touch[3])).at(0, 0.106, 0.0027));
+  const gloss = worn('blackGloss', 'prints');
+  const o = stackOutline(hero ? 6 : 3);
+  // the tablet: gloss face and sides on a grained back that reaches forward into the dash
+  put(gloss, prism(o, -0.034, 0, 0.004));
+  put('blackGrain', prism(inset(o, 0.012), -0.11, -0.03, 0, false));
+  // bright edge: across the top and down both sides, where it turns out along the blade (dashDetails carries it on)
+  if (k.lod <= 1) {
+    const P: V3[] = [], n = o.length;
+    // the outline starts at the top right corner's foot and runs anticlockwise: collect it from the lower right, over the top, to the lower left
+    const pts: P2[] = [];
+    for (let i = 0; i < n; i++) if (o[i][1] > -0.035) pts.push(o[i]);
+    pts.sort((a, b) => Math.atan2(a[1] + 0.2, a[0]) - Math.atan2(b[1] + 0.2, b[0]));
+    for (const q of pts) P.push([q[0], q[1], 0.0008]);
+    const v = new THREE.Vector3();
+    const W = P.map((q) => { v.set(q[0], q[1], q[2]).applyMatrix4(S); return [v.x, v.y, v.z] as V3; });
+    // turn out to the blade at each end
+    for (const [end, s] of [[0, -1], [W.length - 1, 1]] as const) {
+      const f = dashFrame(s * 0.14, 11.2), b: V3 = [s * 0.14, f.p[1] + f.n[1] * 0.0012, f.p[2] + f.n[2] * 0.0012], e = W[end];
+      const mid: V3 = [lerp(e[0], b[0], 0.35), lerp(e[1], b[1], 0.75), lerp(e[2], b[2], 0.6)];
+      if (end === 0) W.unshift(b, mid); else W.push(mid, b);
+    }
+    k.put('chrome', tube(path(W, k.n(90, 24)), 0.0024, hero ? 8 : 5, true, 0.6));
+  }
+  // ---- two vents with the hazard switch between them
+  if (k.lod <= 1) {
+    for (const s of [-1, 1]) vent(k, T4(S, tr(s * 0.061, 0.09, 0.0005)), rrect(0.09, 0.04, 0.009, 4), 3, 0.2, 'blackSatin');
+    put('blackSatin', prism(rrect(0.022, 0.05, 0.003, 3), -0.004, 0.0075, 0.0015).at(0, 0.09, 0));
+    label(k, S, 0, 0.094, 0.017, 'hazard', 0.0078);
+  }
+  // ---- the head unit: one sheet of dark glass with the 7-inch screen and a column of touch keys each side
+  put(gloss, prism(rrect(0.222, 0.118, 0.006, 4), 0, 0.0016, 0.0008).at(0, -0.002, 0));
+  put(mScreen(), decal(0.154, 0.0868, px(SCR.touch[0], SCR.touch[1], SCR.touch[2], SCR.touch[3])).at(0, -0.008, 0.0018));
   if (k.lod <= 1) {
     const L: Icon[] = ['HOME', 'MENU', 'AUDIO', 'MAP'], R: Icon[] = ['PHONE', 'APPS', 'SETUP', 'INFO'];
-    for (let i = 0; i < 4; i++) { label(k, S, -0.106, 0.139 - i * 0.022, 0.017, L[i], 0.0028); label(k, S, 0.106, 0.139 - i * 0.022, 0.017, R[i], 0.0028); }
-    knob(k, T4(S, tr(-0.122, 0.032, 0.0025)), 0.0105, 0.011); knob(k, T4(S, tr(0.122, 0.032, 0.0025)), 0.0105, 0.011);
-    // hazard switch and two blanks under the screen
-    key(k, T4(S, tr(0, 0.028, 0.0025)), 0.04, 0.018, 'hazard', 'blackSatin', 0.0022, 0.003, 0.72);
-    label(k, S, -0.05, 0.028, 0.012, 'vol-', 0.0028); label(k, S, 0.05, 0.028, 0.012, 'SYNC', 0.0028);
-    // slim vents either side of the screen
-    for (const s of [-1, 1]) vent(k, T4(S, tr(s * 0.171, 0.1, -0.012), rotY(s * 0.5)), rrect(0.03, 0.15, 0.008, 3), 3, s * 0.2, 'satinMetal', true);
+    for (let i = 0; i < 4; i++) { label(k, S, -0.095, 0.03 - i * 0.022, 0.017, L[i], 0.0019); label(k, S, 0.095, 0.03 - i * 0.022, 0.017, R[i], 0.0019); }
+    // disc slot above the screen
+    put('primerBlack', rbox(0.12, 0.0035, 0.001, 0.001, 1, 1).at(0, 0.047, 0.0016));
+    if (hero) put('blackSatin', bezel(rrect(0.222, 0.118, 0.006, 4), [[-0.0012, 0], [-0.0012, 0.0018], [0, 0.0022], [0.0008, 0.0016]]).at(0, -0.002, 0));
   }
-  // climate panel
-  put('blackSatin', prism(rrect(0.296, 0.074, 0.01, 4), -0.006, 0.0015, 0.0012).at(0, -0.062, 0));
-  put(mScreen(), decal(0.13, 0.0205, px(SCR.clim[0], SCR.clim[1], SCR.clim[2], SCR.clim[3])).at(0, -0.044, 0.0017));
+  // ---- climate strip: four keys each side of a small display, a row of bright toggles under it
+  put(mScreen(), decal(0.074, 0.02, px(SCR.clim[0] + 60, SCR.clim[1], SCR.clim[2] - 120, SCR.clim[3])).at(0, -0.079, 0.0006));
   if (k.lod <= 1) {
-    put('blackGloss', prism(rrect(0.136, 0.025, 0.003, 3), 0, 0.0016, 0.0005).at(0, -0.044, 0));
-    for (const s of [-1, 1]) {
-      // temperature rocker toggles
-      const g = box(ax(-0.011, 0.011, 1, 0.003, 2), ax(-0.02, 0.02, 4, 0.003, 2), ax(0, 0.007, 1, 0.003, 2), 0.003).warp((p) => [p[0], p[1], p[2] > 0.004 ? p[2] + 0.0035 * Math.abs(p[1]) / 0.02 - 0.002 : p[2]]);
-      put('satinMetal', g.at(s * 0.108, -0.046, 0.0005));
-      label(k, S, s * 0.108, -0.034, 0.008, 'up', 0.0095); label(k, S, s * 0.108, -0.058, 0.008, 'down', 0.0095);
+    const LK: Icon[] = ['AUTO', 'OFF', 'fdef', 'rdef'], RK: Icon[] = ['recirc', 'A/C', 'fan', 'SYNC'];
+    for (let i = 0; i < 4; i++) {
+      const cx = 0.058 + (i % 2) * 0.03, cy = -0.079 - Math.floor(i / 2) * 0.021;
+      key(k, T4(S, tr(-cx - 0.002, cy, 0)), 0.028, 0.019, LK[i ^ 1], 'blackSatin', 0.0018, 0.0025, 0.72);
+      key(k, T4(S, tr(cx + 0.002, cy, 0)), 0.028, 0.019, RK[i], 'blackSatin', 0.0018, 0.0025, 0.72);
     }
-    const row: Icon[] = ['AUTO', 'OFF', 'fdef', 'rdef', 'recirc', 'A/C', 'fan'];
-    row.forEach((ic, i) => key(k, T4(S, tr(-0.09 + i * 0.03, -0.079, 0.0015)), 0.026, 0.016, ic, 'blackGrain', 0.002, 0.0025, 0.72));
-    if (hero) row.forEach((_, i) => put(i === 0 || i === 5 ? 'emitGreen' : 'primerBlack', rbox(0.006, 0.0012, 0.0006, 0.0003, 1, 1).at(-0.09 + i * 0.03, -0.0735, 0.0036)));
+    for (let i = 0; i < 4; i++) {
+      const g = box(ax(-0.0085, 0.0085, 1, 0.002, 2), ax(-0.0045, 0.0045, 1, 0.002, 2), ax(0, 0.006, 1, 0.002, 2), 0.002).warp((p) => [p[0], p[1], p[2] > 0.003 ? p[2] + 0.002 * (p[1] / 0.0045) : p[2]]);
+      put('satinMetal', g.at(-0.027 + i * 0.018, -0.1, 0));
+    }
+    if (hero) put('emitGreen', rbox(0.004, 0.0012, 0.0006, 0.0003, 1, 1).at(-0.092, -0.0715, 0.002));
   }
-  // shift pod (driver's side = viewer's right), gloss gate, joystick with a blue-topped knob, P button, power button
-  const pod = box(ax(-0.158, 0.158, 6, 0.018, 2), ax(-0.2, -0.1, 3, 0.018, 2), ax(-0.03, 0.03, 1, 0.014, 2), 0.018).warp((p) => [p[0], p[1], p[2] + 0.012 * sstep(-0.1, -0.16, p[1])]);
-  put(mDashLow(), pod);
-  const GX = 0.07, GY = -0.146, PZ = 0.036;
-  put('blackGloss', prism(rrect(0.084, 0.084, 0.012, 5), 0.02, PZ + 0.0015, 0.0015).at(GX, GY, 0));
+
+  // ---- shift panel: a separate wing of white gloss under the stack, tipped further back
+  const WN: V3 = [0, 0.64, -0.77], WC: V3 = [0, 0.652, 0.538];
+  const Wf = frame(WC, WN);
+  const wput = (m: Mat, g: G) => k.put(m, g.xf(Wf));
+  const wo = rpoly([[-0.073, -0.044], [0.073, -0.044], [0.112, 0.04], [-0.112, 0.04]], [0.032, 0.032, 0.014, 0.014], hero ? 6 : 3);
+  const wing = prism(wo, -0.022, 0, 0.007).warp((p) => [p[0], p[1], p[2] > -0.008 ? p[2] + 0.005 * (1 - (p[0] / 0.115) ** 2) * (1 - (p[1] / 0.05) ** 2) : p[2]]);
+  wput(mWhite(), wing);
+  wput('blackGrain', prism(inset(wo, 0.006), -0.075, -0.02, 0, false));
+  const GX = -0.004, GY = -0.004, GZ = 0.0045;
   if (k.lod <= 1) {
-    put('satinMetal', bezel(rrect(0.084, 0.084, 0.012, 5), [[-0.0018, PZ - 0.002], [-0.0018, PZ + 0.0012], [-0.0008, PZ + 0.0022], [0.0006, PZ + 0.0022], [0.0014, PZ + 0.0012]]).at(GX, GY, 0));
-    // gate slot: an inverted-h track
-    put('primerBlack', prism(rrect(0.012, 0.05, 0.006, 4), PZ, PZ + 0.0018, 0).at(GX - 0.008, GY, 0));
-    put('primerBlack', prism(rrect(0.022, 0.012, 0.006, 4), PZ, PZ + 0.0018, 0).at(GX + 0.002, GY, 0));
-    // rubber boot, stalk and knob
-    put('rubber', lathe([[0.012, 0], [0.011, 0.003], [0.0075, 0.006], [0.006, 0.01]], 16).rx(Math.PI / 2).at(GX - 0.008, GY, PZ + 0.0015));
-    put('satinMetal', cyl(0.0042, 0.03, 12).rx(Math.PI / 2).at(GX - 0.008, GY, PZ + 0.006));
-    const kn = lathe([[0.0, 0.0], [0.006, 0.0], [0.0085, 0.003], [0.0135, 0.012], [0.0155, 0.022], [0.0152, 0.031], [0.0135, 0.0375]], hero ? 24 : 10).cr(50).warp((p) => [p[0] * 0.9, p[1], p[2] * 1.12]);
-    put('blackSatin', kn.rx(Math.PI / 2).at(GX - 0.008, GY, PZ + 0.03));
-    const cap = lathe([[0.0135, 0.0375], [0.0128, 0.0395], [0.0105, 0.0412], [0.006, 0.042], [0, 0.0422]], hero ? 24 : 10).cr(50).warp((p) => [p[0] * 0.9, p[1], p[2] * 1.12]);
-    put(cmat('shiftBlue', () => new THREE.MeshPhysicalMaterial({ color: '#1657c8', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#0a2f8a', emissiveIntensity: 0.35 })), cap.rx(Math.PI / 2).at(GX - 0.008, GY, PZ + 0.03));
-    if (hero) put('satinMetal', lathe([[0.0139, 0.0362], [0.0141, 0.0372], [0.0139, 0.0382]], 24).warp((p) => [p[0] * 0.9, p[1], p[2] * 1.12]).rx(Math.PI / 2).at(GX - 0.008, GY, PZ + 0.03));
-    label(k, S, GX + 0.022, GY, 0.044, 'gate', PZ + 0.0018);
-    // P button
-    key(k, T4(S, tr(-0.012, GY + 0.02, PZ - 0.004)), 0.034, 0.034, 'P', 'blackGloss', 0.004, 0.006, 0.6);
-    if (hero) put('satinMetal', bezel(rrect(0.034, 0.034, 0.006, 4), [[-0.002, PZ - 0.006], [-0.002, PZ - 0.001], [-0.001, PZ], [0, PZ - 0.001]]).at(-0.012, GY + 0.02, 0));
-    // drive-mode keys
-    (['EV\nMODE', 'ECO\nMODE', 'PWR\nMODE'] as Icon[]).forEach((ic, i) => key(k, T4(S, tr(-0.062 - i * 0.031, GY + 0.026, PZ - 0.006)), 0.028, 0.02, ic, 'blackGrain', 0.003, 0.003, 0.78));
-    // 12 V socket and USB below
-    const so = T4(S, tr(-0.09, GY - 0.022, PZ - 0.004));
+    // the gate: a white collar round a dark dish with the lever's slot
+    wput(mWhite(), lathe([[0.036, -0.002], [0.036, 0.003], [0.034, 0.0048], [0.0315, 0.0042], [0.0305, 0.001]], hero ? 36 : 14).cr(50).rx(Math.PI / 2).at(GX, GY, GZ));
+    wput('blackSatin', prism(ellipse(0.0308, 0.0308, hero ? 36 : 14), -0.003, 0.0016, 0.0004).at(GX, GY, GZ));
+    wput('primerBlack', prism(rrect(0.011, 0.036, 0.005, 4), 0, 0.002, 0).at(GX - 0.006, GY, GZ));
+    wput('primerBlack', prism(rrect(0.02, 0.011, 0.005, 4), 0, 0.002, 0).at(GX + 0.004, GY + 0.004, GZ));
+    // short lever, leaning out of the gate, with the blue translucent knob
+    const stalk = path([[GX - 0.006, GY, GZ - 0.008], [GX - 0.008, GY - 0.002, GZ + 0.012], [GX - 0.013, GY - 0.004, GZ + 0.026]], 8);
+    wput('blackSatin', tube(stalk, 0.0052, hero ? 10 : 6));
+    const KM = T4(tr(GX - 0.014, GY - 0.005, GZ + 0.028), rotX(Math.PI / 2 - 0.3), rotZ(0.3));
+    const sq = (p: V3): V3 => [p[0] * 0.8, p[1], p[2] * 1.22];
+    const kn = lathe([[0.0, 0.0], [0.006, 0.0], [0.008, 0.003], [0.0118, 0.009], [0.0132, 0.015], [0.0134, 0.02]], hero ? 24 : 10).cr(50).warp(sq);
+    wput('blackSatin', kn.xf(KM));
+    const cap = lathe([[0.0134, 0.02], [0.0133, 0.027], [0.012, 0.0315], [0.008, 0.0338], [0, 0.0345]], hero ? 24 : 10).cr(50).warp(sq);
+    wput(cmat('shiftBlue', () => new THREE.MeshPhysicalMaterial({ color: '#0c2f7c', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#0a2f8a', emissiveIntensity: 0.12 })), cap.xf(KM));
+    if (hero) label(k, T4(Wf, KM, tr(0, 0.0348, 0), rotX(-Math.PI / 2)), 0, 0, 0.02, 'gate', 0.0002);
+    // P on the driver's side of the gate; drive mode and EV keys on the other
+    key(k, T4(Wf, tr(0.066, GY + 0.004, 0.0035)), 0.036, 0.03, 'P', 'blackSatin', 0.003, 0.005, 0.6);
+    (['EV\nMODE', 'ECO\nMODE'] as Icon[]).forEach((ic, i) => key(k, T4(Wf, tr(-0.053 - i * 0.03, GY + 0.004, 0.0035)), 0.028, 0.026, ic, 'blackSatin', 0.003, 0.004, 0.74));
+  }
+  // ---- what carries it: a dark pedestal drawing back under the panel to the tunnel, with the socket panel on its face
+  const ped = box(ax(-0.082, 0.082, 2, 0.02, 2), ax(0.3, 0.63, 4, 0.02, 2), ax(0.555, 0.72, 2, 0.02, 2), 0.02).warp((p) => [p[0] * (1 - 0.12 * sstep(0.5, 0.3, p[1])), p[1], p[2] + 0.05 * sstep(0.6, 0.34, p[1]) * (p[2] < 0.6 ? 1 : 0.3)]);
+  k.put(mDashLow(), ped);
+  if (k.lod <= 1) {
+    const so = T4(tr(0.03, 0.5, 0.578), rotY(Math.PI), rotX(0.2));
     k.put('blackSatin', lathe([[0.0125, 0], [0.0125, 0.003], [0.0115, 0.004], [0.0105, 0.003], [0.0105, -0.012], [0, -0.012]], 20).cr(40).rx(Math.PI / 2).xf(so));
-    label(k, S, -0.062, GY - 0.022, 0.014, '12V\n120W', PZ + 0.002);
-    k.put('blackSatin', prism(rrect(0.016, 0.009, 0.0015, 2), 0, 0.003, 0.0006).xf(T4(S, tr(-0.03, GY - 0.024, PZ - 0.001))));
-    k.put('primerBlack', decal(0.012, 0.005).xf(T4(S, tr(-0.03, GY - 0.024, PZ + 0.0022))));
-    label(k, S, -0.03, GY - 0.012, 0.01, 'USB', PZ + 0.004);
-  }
-  // power button on the dash face between the wheel and the stack
-  if (k.lod <= 1) {
-    const c = dashPoint(-0.2, 11.6 / SEG);
-    const M = frame([c[0], c[1], c[2] - 0.004], [0.1, 0.2, -1]);
-    k.put('satinMetal', lathe([[0.0185, -0.006], [0.0185, 0.002], [0.017, 0.0035], [0.0155, 0.002]], hero ? 28 : 12).rx(Math.PI / 2).xf(M));
-    k.put('blackGloss', lathe([[0.0155, -0.004], [0.0155, 0.0028], [0.0145, 0.0038], [0, 0.0042]], hero ? 28 : 12).cr(50).rx(Math.PI / 2).xf(M));
-    label(k, M, 0, 0, 0.024, 'POWER', 0.0044);
-    if (hero) k.put('emitGreen', rbox(0.008, 0.0016, 0.0005, 0.0003, 1, 1).at(0, 0.0125, 0.0041).xf(M));
+    label(k, so, 0.03, 0, 0.014, '12V\n120W', 0.002);
+    k.put('blackSatin', prism(rrect(0.016, 0.009, 0.0015, 2), 0, 0.003, 0.0006).xf(T4(so, tr(-0.035, 0, 0))));
+    label(k, so, -0.035, 0.012, 0.01, 'USB', 0.002);
   }
 }
 
 function console_(k: Kit) {
   const hero = k.hero, HW = 0.088;
-  // bridge tray under the stack with a rubber-lined phone tray
-  const bridge = box(ax(-HW - 0.012, HW + 0.012, 3, 0.02, 2), ax(0.3, 0.535, 3, 0.02, 2), ax(0.1, 0.5, k.n(10, 2), 0.02, 2), 0.02).warp((p) => [p[0] * (1 + 0.5 * sstep(0.3, 0.5, p[2]) * sstep(0.42, 0.535, p[1])), p[1] + (p[1] > 0.45 ? 0.05 * sstep(0.3, 0.5, p[2]) : 0), p[2]]);
-  k.put(mDashLow(), bridge);
-  if (k.lod <= 1) {
-    const M = T4(tr(0, 0.538, 0.265), rotX(-Math.PI / 2 + 0.12));
-    const o = rrect(0.15, 0.19, 0.018, 5);
-    k.put('blackSatin', bezel(o, [[-0.006, -0.004], [-0.006, 0.004], [-0.004, 0.0065], [-0.001, 0.0065], [0.0008, 0.005], [0.002, -0.006]]).xf(M));
-    k.put(mRibbed(), prism(inset(o, 0.0018), -0.008, -0.006, 0).xf(M));
-  }
-  // main console between the seats
-  const body = box(ax(-HW, HW, 3, 0.016, 2), ax(0.29, 0.5, 3, 0.016, 2), ax(-0.5, 0.14, k.n(14, 3), 0.016, 2), 0.016).warp((p) => [p[0], p[1] + (p[1] > 0.4 ? 0.055 * sstep(-0.1, -0.16, p[2]) : 0), p[2]]);
+  // low console between the seats: an open tray forward under the shift panel, two cup holders in line, the armrest box behind
+  const body = box(ax(-HW, HW, 3, 0.016, 2), ax(0.29, 0.5, 3, 0.016, 2), ax(-0.5, 0.52, k.n(20, 4), 0.016, 2), 0.016).warp((p) => {
+    const top = p[1] > 0.4 ? 1 : 0;
+    // the top steps up to the armrest behind and falls away to a low tray in front
+    return [p[0] * (1 - 0.1 * sstep(0.2, 0.5, p[2])), p[1] + top * (0.055 * sstep(-0.1, -0.16, p[2]) - 0.075 * sstep(0.13, 0.24, p[2]) - 0.03 * sstep(0.38, 0.52, p[2])), p[2]];
+  });
   k.put(mDashLow(), body);
   // padded sliding armrest lid
   const lid = box(ax(-HW + 0.004, HW - 0.004, 4, 0.018, hero ? 3 : 2), ax(0.553, 0.592, 2, 0.016, hero ? 3 : 2), ax(-0.49, -0.17, k.n(10, 2), 0.018, hero ? 3 : 2), 0.018).warp((p) => [p[0], p[1] + (p[1] > 0.57 ? 0.006 * (1 - (p[0] / HW) ** 2) : 0), p[2]]);
@@ -559,17 +624,18 @@ function console_(k: Kit) {
     k.put(mRibbed(), lathe([[0, 0.438], [R - 0.004, 0.438]], hero ? 24 : 10).flip().at(0, 0, z));
     if (hero) for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; k.put('blackGrain', rbox(0.012, 0.03, 0.007, 0.003, 1, 2).ry(-a + Math.PI / 2).at(Math.cos(a) * (R - 0.003), 0.476, z + Math.sin(a) * (R - 0.003))); }
   }
-  // seat-heater blanks and a small tray behind the cup holders
+  // seat-heater blanks behind the cup holders
   const M = T4(tr(0, 0.5005, -0.115), rotX(-Math.PI / 2));
   for (const s of [-1, 1]) key(k, T4(M, tr(s * 0.03, 0, 0)), 0.03, 0.02, null, 'blackGrain', 0.002, 0.003);
   k.put('blackSatin', bezel(rrect(0.15, 0.03, 0.006, 3), [[-0.002, -0.002], [-0.002, 0.0008], [-0.001, 0.0016], [0.0005, 0.0016], [0.0012, 0.0008]]).xf(M));
-  // coin tray with coins and a folded cloth in front of the cup holders
-  const ct = T4(tr(0, 0.5005, 0.118), rotX(-Math.PI / 2));
-  k.put('blackSatin', bezel(rrect(0.13, 0.03, 0.006, 3), [[-0.002, -0.002], [-0.002, 0.001], [-0.001, 0.002], [0.0005, 0.002], [0.0015, 0.001], [0.002, -0.008]]).xf(ct));
-  k.put(mRibbed(), decal(0.126, 0.026).at(0, 0, -0.0075).xf(ct));
+  // the low tray forward of the cup holders: rubber liner, coins, a folded cloth (taxiKit)
+  const ct = T4(tr(0, 0.4275, 0.33), rotX(-Math.PI / 2));
+  const to = rrect(0.136, 0.17, 0.016, 4);
+  k.put('blackSatin', bezel(to, [[-0.004, -0.004], [-0.004, 0.003], [-0.002, 0.005], [0.0005, 0.005], [0.002, 0.003], [0.003, -0.001]]).xf(ct));
+  k.put(mRibbed(), prism(inset(to, 0.003), -0.002, 0.0008, 0).xf(ct));
   if (hero) {
     const r = rng(8);
-    for (let i = 0; i < 7; i++) { const big = r() > 0.5; k.put(big ? 'satinMetal' : cmat('coinBrass', () => new THREE.MeshStandardMaterial({ color: '#b08d3c', metalness: 1, roughness: 0.38 })), cyl(big ? 0.0115 : 0.0095, 0.0018, 16, 0.0003).rx(Math.PI / 2).rx((r() - 0.5) * 0.3).at(-0.045 + i * 0.014 + r() * 0.004, (r() - 0.5) * 0.008, -0.0072 + (i % 2) * 0.0018).xf(ct)); }
+    for (let i = 0; i < 6; i++) { const big = r() > 0.5; k.put(big ? 'satinMetal' : cmat('coinBrass', () => new THREE.MeshStandardMaterial({ color: '#b08d3c', metalness: 1, roughness: 0.38 })), cyl(big ? 0.0115 : 0.0095, 0.0018, 16, 0.0003).rx(Math.PI / 2).rx((r() - 0.5) * 0.2).at(-0.04 + (i % 3) * 0.022 + r() * 0.006, -0.062 + Math.floor(i / 3) * 0.02 + r() * 0.006, 0.001 + (i % 2) * 0.0018).xf(ct)); }
   }
 }
 
@@ -579,22 +645,23 @@ export function wheelMatrix() {
   const r = DRIVE.rake;
   return new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, Math.cos(r), Math.sin(r)), new THREE.Vector3(0, Math.sin(r), -Math.cos(r))).setPosition(DRIVE.hub[0], DRIVE.hub[1], DRIVE.hub[2]);
 }
+/** Three spokes: a rounded-trapezoid pad, a switch pod on each side spoke, a white wishbone below. */
 export function steeringWheel(k: Kit) {
   const hero = k.hero, R = DRIVE.rimR, r0 = DRIVE.tubeR, NODE = 'steeringWheel' as const;
   const put = (m: Mat, g: G, transparent = false) => k.put(m, g, NODE, transparent);
-  const na = k.n(128, 20), nb = hero ? 18 : 8;
+  const na = k.n(128, 20), nb = hero ? 16 : 8;
+  // a slim round rim, swelling a little where the side spokes run into it
   const rimP = (a: number, b: number, lift = 0): V3 => {
     const aa = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-    const thumb = bump(aa, 1.08, 0.2) * Math.max(0, -Math.cos(b - 0.5)) * 0.0065;
-    const spoke = (bump(aa, Math.PI / 2, 0.16) + bump(aa, Math.PI, 0.2)) * Math.max(0, -Math.cos(b)) * 0.003;
-    const flat = 1 - 0.1 * bump(aa, 0, 0.5);
-    const rr = r0 * flat + thumb + spoke + lift, rz = (r0 + 0.0012) + lift + thumb * 0.4;
+    const spoke = (bump(aa, Math.PI / 2 + 0.06, 0.2) + bump(aa, Math.PI, 0.18)) * Math.max(0, -Math.cos(b)) * 0.0035;
+    const rr = r0 + spoke + lift, rz = r0 + 0.0008 + lift;
     const rad = R + rr * Math.cos(b);
     return [rad * Math.sin(a), rad * Math.cos(a), rz * Math.sin(b)];
   };
   const rim = grid((u, v) => rimP(u * Math.PI * 2, v * Math.PI * 2), na, nb, true, (u, v) => [u * Math.PI * 2 * R, v * Math.PI * 2 * r0]);
+  // worn smooth where the hands rest, at ten and two
   rim.grp = [];
-  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const a = (i + 0.5) / na * 360, id = a > 18 && a < 78 ? 1 : 0; rim.grp.push(id, id); }
+  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const a = (i + 0.5) / na * 360, id = (a > 38 && a < 78) || (a > 282 && a < 322) ? 1 : 0; rim.grp.push(id, id); }
   rim.crease = 80;
   put(mLeather(), rim.part(0));
   put(mLeatherWorn(), rim.part(1));
@@ -603,63 +670,64 @@ export function steeringWheel(k: Kit) {
     const P: V3[] = [], S: V3[] = [];
     for (let i = 0; i <= 240; i++) { const a = (i / 240) * Math.PI * 2, b = Math.PI * 0.92; const p = rimP(a, b, 0.0005), q = rimP(a, b + 0.1, 0.0005), o = rimP(a, b - 0.1, 0.0005); P.push(p); S.push([q[0] - o[0], q[1] - o[1], q[2] - o[2]]); }
     put(mCross(), ribbon(P, S, 0.0052, 1 / 0.0048));
-    for (const a of [0.62, -0.62, 2.35, -2.35]) { const ring: V3[] = []; for (let j = 0; j <= 18; j++) ring.push(rimP(a, (j / 18) * Math.PI * 2, 0.0002)); put('primerBlack', tube(ring, 0.0005, 4, false)); }
+    for (const a of [1.1, -1.1, 2.2, -2.2]) { const ring: V3[] = []; for (let j = 0; j <= 18; j++) ring.push(rimP(a, (j / 18) * Math.PI * 2, 0.0002)); put('primerBlack', tube(ring, 0.0005, 4, false)); }
   }
-  // side spokes with satin bezels and switch pads
-  for (const s of [-1, 1]) {
-    const sp = box(ax(0.05, 0.176, k.n(8, 2), 0.012, 2), ax(-0.034, 0.03, k.n(4, 1), 0.012, 2), ax(-0.034, -0.004, 1, 0.01, 2), 0.012).warp((p) => {
-      const t = sstep(0.06, 0.17, p[0]);
-      return [p[0], p[1] * (1 - 0.22 * bump(t, 0.75, 0.3)) + 0.004 * t, p[2] + 0.004 * t * t + (p[2] < -0.02 ? 0.012 * t : 0)];
-    });
-    put(mDash(), s > 0 ? sp : sp.mirror());
-    if (k.lod > 1) continue;
-    const M = tr(s * 0.114, 0.0, -0.0032);
-    const o = rpoly(s > 0 ? [[-0.036, -0.026], [0.036, -0.02], [0.036, 0.021], [-0.036, 0.026]] : [[-0.036, -0.02], [0.036, -0.026], [0.036, 0.026], [-0.036, 0.021]], 0.009, 4);
-    put('satinMetal', bezel(o, [[-0.0026, -0.002], [-0.0026, 0.0012], [-0.0014, 0.0024], [0.0, 0.0024], [0.0012, 0.0012], [0.0016, -0.001]]).xf(M));
-    put('blackSatin', prism(inset(o, 0.0012), -0.002, 0.0006, 0.0004).xf(M));
-    // four-way pad
-    const dp = T4(M, tr(-s * 0.012, 0, 0.0006));
-    put('blackGrain', lathe([[0.0062, 0], [0.0062, 0.0022], [0.0072, 0.0026], [0.0165, 0.0018], [0.0175, 0.0008], [0.0175, 0]], hero ? 28 : 12).cr(40).rx(Math.PI / 2).xf(dp));
-    put('blackGloss', lathe([[0.0058, 0], [0.0058, 0.0028], [0.005, 0.0034], [0, 0.0036]], hero ? 20 : 8).cr(50).rx(Math.PI / 2).xf(dp));
-    put(mLabel(), decal(0.034, 0.034, icon('dpad')).at(0, 0, 0.0028).xf(dp), true);
-    const ics: Icon[] = s < 0 ? ['vol+', 'vol-', 'MODE'] : ['cruise', 'lane', 'TRIP'];
-    for (let i = 0; i < 2; i++) {
-      const kb = T4(M, tr(s * 0.021, 0.0105 - i * 0.021, 0.0006));
-      put('blackGrain', prism(rrect(0.018, 0.017, 0.004, 3), -0.001, 0.0022, 0.0008).xf(kb));
-      put(mLabel(), decal(0.012, 0.012, icon(ics[i])).at(0, 0, 0.0024).xf(kb), true);
-    }
-    if (hero) { const tb = T4(tr(s * 0.105, -0.0335, -0.012), rotX(Math.PI / 2)); put('blackGrain', prism(rrect(0.03, 0.012, 0.004, 3), -0.001, 0.003, 0.001).xf(tb)); put(mLabel(), decal(0.011, 0.011, icon(s < 0 ? 'talk' : 'back')).at(0, 0, 0.0032).xf(tb), true); }
-  }
-  // lower spoke: two prongs round a slot, with a satin U trim
-  for (const s of [-1, 1]) {
-    const pr = box(ax(0.017, 0.05, 2, 0.008, 2), ax(-0.172, -0.045, k.n(8, 2), 0.008, 2), ax(-0.032, -0.006, 1, 0.008, 2), 0.008).warp((p) => { const t = sstep(-0.06, -0.17, p[1]); return [p[0] + 0.004 * t - 0.006 * bump(t, 0.5, 0.35) * (p[0] > 0.03 ? 1 : 0), p[1], p[2] + 0.006 * t]; });
-    put(mDash(), s > 0 ? pr : pr.mirror());
-  }
-  if (k.lod <= 1) {
-    const u = path([[-0.0165, -0.066, -0.0052], [-0.019, -0.12, -0.003], [-0.02, -0.15, -0.001], [-0.012, -0.1625, 0], [0.012, -0.1625, 0], [0.02, -0.15, -0.001], [0.019, -0.12, -0.003], [0.0165, -0.066, -0.0052]], 40);
-    put('satinMetal', tube(u, 0.0026, 8, true, 0.6));
-    put('primerBlack', rbox(0.03, 0.09, 0.004, 0.002, 1, 1).at(0, -0.11, -0.028));
-  }
-  // airbag boss with a blank oval emblem
-  const boss = box(ax(-0.08, 0.08, k.n(8, 2), 0.028, hero ? 3 : 2), ax(-0.066, 0.056, k.n(6, 2), 0.028, hero ? 3 : 2), ax(-0.065, -0.002, 1, 0.02, 2), 0.028).warp((p) => {
-    const t = (p[1] + 0.066) / 0.122, f = sstep(-0.03, -0.004, p[2]);
-    const x = p[0] * (0.78 + 0.3 * t - 0.1 * t * t);
-    return [x, p[1], p[2] + f * 0.01 * (1 - (x / 0.085) ** 2) * (1 - ((p[1] + 0.005) / 0.065) ** 2)];
+  // ---- hub pad: wider at the top, domed, grained like the dash
+  const PT = 0.076, PB = -0.112, wAt = (y: number) => lerp(0.068, 0.096, sstep(PB, PT, y));
+  const pad = box(ax(-1, 1, k.n(8, 2), 0.36, hero ? 4 : 2), ax(PB, PT, k.n(7, 2), 0.03, hero ? 4 : 2), ax(-0.062, 0.004, 1, 0.02, 2), 0.03).warp((p) => {
+    const w = wAt(p[1]), fy = (p[1] - (PT + PB) / 2) / ((PT - PB) / 2), f = sstep(-0.03, 0.0, p[2]);
+    return [p[0] * w, p[1], p[2] + f * 0.011 * (1 - p[0] * p[0]) * (1 - fy * fy)];
   });
-  put(mDash(), boss);
-  if (k.lod <= 1) {
-    const e = tr(0, 0.004, 0.0074);
-    put('satinMetal', bezel(ellipse(0.0215, 0.014, hero ? 32 : 14), [[-0.0012, -0.002], [-0.0012, 0.0006], [-0.0004, 0.0014], [0.0006, 0.0014], [0.0016, 0.0005]]).xf(e));
-    put('satinMetal', prism(ellipse(0.0202, 0.0128, hero ? 32 : 14), -0.001, 0.0006, 0.0005).xf(e));
-    put(mLabel(), decal(0.02, 0.02, icon('SRS\nAIRBAG')).at(0, -0.038, 0.0052), true);
-    if (hero) {
-      // airbag cover seam
-      const seam = path([[-0.05, 0.03, 0.0052], [-0.058, -0.02, 0.0052], [-0.04, -0.052, 0.0035], [0.04, -0.052, 0.0035], [0.058, -0.02, 0.0052], [0.05, 0.03, 0.0052]], 40);
-      put('primerBlack', tube(seam.map((p) => [p[0], p[1], p[2] - 0.0006] as V3), 0.0007, 4, false));
+  put(mDash(), pad);
+  if (hero) {
+    const e = tr(0, 0.014, 0.0142);
+    put('satinMetal', bezel(ellipse(0.0235, 0.0155, hero ? 32 : 14), [[-0.0012, -0.003], [-0.0012, 0.0006], [-0.0004, 0.0014], [0.0006, 0.0014], [0.0016, 0.0005]]).xf(e));
+    put('satinMetal', prism(ellipse(0.0222, 0.0143, hero ? 32 : 14), -0.002, 0.0006, 0.0005).xf(e));
+    put(mLabel(), decal(0.02, 0.02, icon('SRS\nAIRBAG')).at(0, -0.062, 0.0112), true);
+  }
+  // ---- side spokes: a dark arm behind, a pale-framed gloss pod on its face with the round four-way pad
+  for (const s of [-1, 1]) {
+    const arm = box(ax(0.05, 0.176, k.n(8, 2), 0.012, 2), ax(-0.04, 0.03, k.n(4, 1), 0.012, 2), ax(-0.04, -0.006, 1, 0.01, 2), 0.012).warp((p) => {
+      const t = sstep(0.06, 0.17, p[0]);
+      return [p[0], p[1] * (1 - 0.3 * t) - 0.004 * t, p[2] + 0.005 * t * t + (p[2] < -0.02 ? 0.014 * t : 0)];
+    });
+    put(mDash(), s > 0 ? arm : arm.mirror());
+    const mir = (o: P2[]): P2[] => (s > 0 ? o : o.map((q) => [-q[0], q[1]] as P2).reverse());
+    // the pale frame stands proud of the arm; the gloss field with the controls sits in its upper part
+    const frameO = rpoly(mir([[0.07, -0.05], [0.152, -0.04], [0.169, -0.014], [0.16, 0.018], [0.07, 0.036]]), 0.009, hero ? 4 : 2);
+    put(mWhite(), prism(frameO, -0.016, 0.003, 0.0025));
+    if (k.lod > 1) continue;
+    const fieldO = rpoly(mir([[0.076, -0.02], [0.155, -0.017], [0.155, 0.013], [0.076, 0.03]]), 0.007, hero ? 4 : 2);
+    put(worn('blackGloss', 'prints'), prism(fieldO, 0, 0.0042, 0.0008));
+    // four-way pad with its centre key, and a small round key outboard
+    const dp = tr(s * 0.107, 0.005, 0.0042);
+    put('blackSatin', lathe([[0.0075, 0], [0.0075, 0.0024], [0.0085, 0.0028], [0.0178, 0.002], [0.0188, 0.0008], [0.0188, 0]], hero ? 28 : 12).cr(40).rx(Math.PI / 2).xf(dp));
+    if (hero) put('blackGloss', lathe([[0.007, 0], [0.007, 0.003], [0.006, 0.0036], [0, 0.0038]], 20).cr(50).rx(Math.PI / 2).xf(dp));
+    put(mLabel(), decal(0.036, 0.036, icon('dpad')).at(0, 0, 0.003).xf(dp), true);
+    const rb = tr(s * 0.142, -0.004, 0.0042);
+    put('blackSatin', lathe([[0.0074, 0], [0.0074, 0.002], [0.0064, 0.0028], [0, 0.003]], hero ? 16 : 8).cr(50).rx(Math.PI / 2).xf(rb));
+    put(mLabel(), decal(0.0095, 0.0095, icon(s < 0 ? 'MODE' : 'back')).at(0, 0, 0.0031).xf(rb), true);
+    // a row of three pale keys along the lower edge
+    const ics: Icon[] = s < 0 ? ['vol+', 'vol-', 'talk'] : ['cruise', 'lane', 'TRIP'];
+    for (let i = 0; i < 3; i++) {
+      const kb = tr(s * (0.088 + i * 0.026), -0.0345 + i * 0.0028, 0.003);
+      put(mWhite(), prism(rrect(0.023, 0.012, 0.003, 2), -0.001, 0.0014, 0.0006).xf(kb));
+      put('primerBlack', bezel(rrect(0.023, 0.012, 0.003, 2), [[-0.0006, -0.0002], [-0.0006, 0.0004], [0, 0.0004], [0, -0.0002]]).xf(kb));
+      put(mLabelDark(), decal(0.0095, 0.0095, icon(ics[i])).at(0, 0, 0.0016).xf(kb), true);
     }
   }
-  // hub shroud behind the boss (turns with the wheel)
-  put('blackGrain', lathe([[0.05, -0.1], [0.058, -0.095], [0.072, -0.06], [0.07, -0.04]], hero ? 32 : 12).rx(Math.PI / 2));
+  // ---- lower spoke: one wide white wishbone, cupping the pad's lower half and running down to the rim
+  {
+    const wHalf = (y: number) => 0.1 - 0.056 * sstep(-0.045, -0.14, y) + 0.008 * sstep(-0.145, -0.172, y);
+    const wish = box(ax(-1, 1, k.n(8, 2), 0.3, 2), ax(-0.172, -0.03, k.n(12, 3), 0.01, 2), ax(-0.03, -0.002, 1, 0.006, 2), 0.01).warp((p) => {
+      const t = sstep(-0.09, -0.172, p[1]);
+      return [p[0] * wHalf(p[1]), p[1], p[2] + 0.004 * t + (p[2] > -0.01 ? -0.005 * (1 - p[0] * p[0]) * (1 - t) : 0)];
+    });
+    put(mWhite(), wish);
+    put(mDash(), box(ax(-0.05, 0.05, 2, 0.01, 2), ax(-0.165, -0.05, 3, 0.01, 2), ax(-0.05, -0.026, 1, 0.008, 2), 0.01));
+  }
+  // hub shroud behind the pad (turns with the wheel)
+  put('blackGrain', lathe([[0.05, -0.1], [0.058, -0.095], [0.074, -0.06], [0.072, -0.04]], hero ? 32 : 12).rx(Math.PI / 2));
 }
 
 function column(k: Kit) {

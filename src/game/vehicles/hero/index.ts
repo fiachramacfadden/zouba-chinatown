@@ -151,7 +151,7 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
  *  names the step just finished). Returns the level's parts: dropped by `maxLod`, thinned and merged. */
 export function* heroLevelSteps(o: HeroOpts = {}): Generator<string, HeroPart[]> {
   const lod = o.lod ?? 0, studio = o.lod === undefined;
-  const shell = buildShell({ tol: o.tol ?? (studio ? undefined : LOD_SKIN[lod].tol), maxLen: o.maxLen ?? (studio ? undefined : LOD_SKIN[lod].maxLen), lod });
+  const shell = buildShell({ tol: o.tol ?? (studio ? undefined : LOD_SKIN[lod].tol), maxLen: o.maxLen ?? (studio ? undefined : LOD_SKIN[lod].maxLen), lod, shadowHull: studio });
   yield 'shell';
   const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse)];
   yield 'lamps';
@@ -169,7 +169,8 @@ export function* heroLevelSteps(o: HeroOpts = {}): Generator<string, HeroPart[]>
     parts.push(...wheel);
     yield 'wheel';
   }
-  parts.push(...buildInterior(lod));
+  // the cabin is lit through the body built so far: its opaque parts shade the cabin's vertices
+  parts.push(...buildInterior(lod, parts));
   yield 'cabin';
   return planLevel(parts, { lod, merge: o.merge, keep: o.keep, shadows: o.shadows }, wheelMatrix(), shell.skin);
 }

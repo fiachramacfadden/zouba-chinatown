@@ -5,8 +5,10 @@ import type { HeroPart, MatKey } from './types';
 import { DRIVE } from './types';
 import { G, Kit, ax, bezel, box, bump, cardDepth, clamp, cmat, cyl, decal, doorBZ, doorFrontZ, doorRearZ, grid, lathe, lerp, liningSlope, liningY, normalTex, path, prism, rbox, rng, rpoly, rrect, screenIn, shelfTop, sidePt, skinX, sstep, tex, tnoise, topF, trimDepth, tube, buildSeats } from './seats';
 import type { P2, V3 } from './seats';
-import { M4, buildDash, key, label, mDashLow, wheelMatrix } from './dash';
+import { M4, buildDash, key, label, mDashLow, mDashLowScuffed, wheelMatrix } from './dash';
 import { buildTaxiKit, mPrint, prn } from './taxiKit';
+import { buildDoorCards } from './doorCards';
+import { bakeCabinLight } from './cabinLight';
 import { behind, cast, skinFrame } from './place';
 import { ROW } from './skin';
 import { AXLE_R, WHEEL_Y } from './spec';
@@ -34,7 +36,7 @@ const mMat = () => cmat('floorMat', () => new THREE.MeshPhysicalMaterial({
     for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(150,140,120,${r() * 0.12})`; c.fillRect(r() * w, r() * w, 1 + r() * 2, 1 + r() * 2); }
   }, { repeat: 1 / 0.42 }),
   normalMap: normalTex('matN', 128, (x, y) => { const u = (x + y) * 4, v = (x - y) * 4, fu = Math.abs((u % 1) - 0.5), fv = Math.abs((v % 1) - 0.5); return Math.min(1, Math.min(fu, fv) * 9); }, 3.5, 1 / 0.055),
-}));
+}), 'tread');
 const mMirror = () => cmat('mirrorGlass', () => new THREE.MeshPhysicalMaterial({ color: '#dfe6ea', metalness: 1, roughness: 0.015 }));
 const mLampLens = () => cmat('lampLens', () => new THREE.MeshPhysicalMaterial({ color: '#f4f2ea', roughness: 0.25, transmission: 0, emissive: '#fff6e0', emissiveIntensity: 0.08, clearcoat: 1, clearcoatRoughness: 0.1, normalMap: normalTex('lensN', 64, (x, y) => Math.sin(x * Math.PI * 16) * 0.5 + Math.sin(y * Math.PI * 16) * 0.5, 1.4, 1 / 0.012) }));
 const mVisor = () => cmat('visorCloth', () => new THREE.MeshPhysicalMaterial({ color: '#b3b1aa', roughness: 0.96, normalMap: normalTex('visorN', 128, (() => { const a = tnoise(128, 61); return (x: number, y: number) => a(x, y); })(), 1.6, 1 / 0.03) }));
@@ -42,7 +44,7 @@ const mVisor = () => cmat('visorCloth', () => new THREE.MeshPhysicalMaterial({ c
 /** Hard trim of the pillars and roof rails: pale grey with a fine grain, like the lining it meets. */
 const mPillar = () => cmat('pillarTrim', () => { const a = tnoise(180, 71), b = tnoise(47, 72); return new THREE.MeshPhysicalMaterial({ color: '#b3b1aa', roughness: 0.8, normalMap: normalTex('pillarN', 256, (x, y) => a(x, y) * 0.6 + b(x, y) * 0.4, 1.6, 1 / 0.04), normalScale: new THREE.Vector2(0.3, 0.3) }); });
 /** Lower hard trim (kick panels, B-pillar foot, sill plates): dark grained plastic. */
-const mLower = () => mDashLow();
+const mLower = () => mDashLowScuffed();
 /** Felt lining of the luggage space. */
 const mFelt = () => cmat('bootFelt', () => { const a = tnoise(200, 81); return new THREE.MeshPhysicalMaterial({ color: '#1d1e20', roughness: 1, sheen: 0.25, sheenRoughness: 0.9, sheenColor: new THREE.Color('#45474b'), normalMap: normalTex('feltN', 256, (x, y) => a(x, y), 2.2, 1 / 0.05) }); });
 
@@ -339,7 +341,8 @@ function parcelShelf(k: Kit) {
   if (k.hero) for (const s of [-1, 1]) k.put('blackGrain', rbox(0.02, 0.03, 0.03, 0.006, 1, 1).at(s * 0.54, top(-1.985) - 0.008, -1.985));
 }
 
-export function buildInterior(lod: 0 | 1 | 2 | 3): HeroPart[] {
+/** `shell`: the rest of the car as built so far; its opaque parts shut the daylight out of the cabin (cabinLight.ts). */
+export function buildInterior(lod: 0 | 1 | 2 | 3, shell?: HeroPart[]): HeroPart[] {
   if (lod === 3) return [];
   const k = new Kit(lod);
   buildSeats(k);
@@ -353,9 +356,12 @@ export function buildInterior(lod: 0 | 1 | 2 | 3): HeroPart[] {
     roofTrim(k);
     mirror(k);
     parcelShelf(k);
+    buildDoorCards(k);
     buildTaxiKit(k);
   }
-  return k.parts();
+  const parts = k.parts();
+  bakeCabinLight(parts, shell, wheelMatrix(), lod);
+  return parts;
 }
 /** The whole cabin with the steering wheel baked into vehicle space (for viewing without the assembler). */
 export function preview(lod: 0 | 1 | 2 | 3 = 0): HeroPart[] {

@@ -81,6 +81,8 @@ const MAXLOD_OVERRIDE: [RegExp, Lod][] = [
   [/_hub[FR][LR]$/, 0],
   [/^decal/, 2],
   [/^int_(labels|prints)/, 0],
+  // small lit keys, lenses and clear covers of the cabin: a draw call each for a few pixels through the glass
+  [/^int_(powerBlue|shiftBlue|doorReflex|acrylic|lampLens|buckleRed|coinBrass|key)/, 0],
 ];
 export function maxLodOf(p: HeroPart): Lod {
   for (const [re, l] of MAXLOD_OVERRIDE) if (re.test(p.name)) return l;

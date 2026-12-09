@@ -238,10 +238,13 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('aPillar_garnish', [dlo, not(fDoorFront), not(paneA)], 'blackGloss', body);
   add('aPillar_light', [paneA], 'glass', body, { noHem: true });
   // ---- regions used for inner parts (not panels of their own)
-  raw('windscreen_frit', [inset(screen, CUT), not(inset(screen, 0.05))]);
-  raw('backlight_frit', [inset(backlight, CUT), not(inset(backlight, 0.04))]);
+  // (a chart outline's distance is only known to 30 mm, the size of its hash cells: a band wider than that would cover the whole pane)
+  raw('windscreen_frit', [inset(screen, CUT), not(inset(screen, 0.028))]);
+  raw('backlight_frit', [inset(backlight, CUT), not(inset(backlight, 0.026))]);
   const cardTop = colAfter(c.CB + 0.35);
   raw('doorF_card', [inset(fDoorFront, 0.035), inset(fB, 0.035), inset(fAboveBottom, 0.04), onSide, cardTop]);
   raw('doorR_card', [inset(not(fB), 0.035), inset(fRear, 0.035), inset(fAboveBottom, 0.04), onSide, cardTop]);
+  // the whole skin less its glazing: an unseen sheet behind the panels that closes every shut line to the sun
+  raw('shadowHull', [not(screen), not(dlo), not(backlight), not(lowerGlass)]);
   return { panels, regions, surfaces: { skin: S } };
 }

@@ -14,6 +14,7 @@ import { heroMaterial } from '../../../src/game/vehicles/hero/materials';
 import type { HeroPart } from '../../../src/game/vehicles/hero/types';
 import { MEASURED } from '../../../src/game/vehicles/hero/measured';
 import { studioEnvironment, contactShadow } from './studio';
+import { streetSet } from './street';
 
 const q = new URLSearchParams(location.search);
 const W = Number(q.get('w') ?? innerWidth), H = Number(q.get('h') ?? innerHeight);
@@ -136,6 +137,7 @@ if (q.get('pts')) {
 
 (async () => {
   const errs: string[] = [];
+  let street: THREE.Object3D | undefined;
   try {
     if (MAT === 'zebra' || MAT === 'normals') scene.background = new THREE.Color('#3a3d42');
     else if (ENV === 'day') {
@@ -144,13 +146,30 @@ if (q.get('pts')) {
       scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(hdr).texture;
       scene.background = hdr;
       scene.backgroundBlurriness = 0.06;
+    } else if (ENV === 'street') {
+      // a roadside built in code (street.ts): sun, asphalt, kerb, railing, trees; reflections photographed from the car's place.
+      // sun=az,el,power (degrees from the car's nose toward its left, elevation)
+      const hdr = await new RGBELoader().loadAsync('/textures/env_kloppenheim_03_1k.hdr');
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const s = (q.get('sun') ?? '').split(',').filter(Boolean).map(Number);
+      const st = streetSet(renderer, scene, hdr, { sunAz: s[0], sunEl: s[1], sunPower: s[2] });
+      scene.environmentIntensity = Number(q.get('envi') ?? 0.45);
+      if (q.get('reflect') !== '0') st.reflect([car]);
+      else scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(hdr).texture;
+      street = st.set;
     } else studioEnvironment(renderer, scene);
-    if (MAT !== 'zebra' && MAT !== 'normals' && q.get('ground') !== '0') scene.add(contactShadow(renderer, scene, car));
+    if (MAT !== 'zebra' && MAT !== 'normals' && q.get('ground') !== '0') scene.add(contactShadow(renderer, scene, car, { road: ENV !== 'street', skip: street }));
   } catch (e) { errs.push(String(e)); }
   renderer.render(scene, camera);
   let tris = 0;
   car.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry) tris += (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3; });
   (window as unknown as Record<string, unknown>).__stats = { tris, buildMs: Math.round(buildMs), calls: renderer.info.render.calls, errs, lod: lodStats };
   (window as unknown as Record<string, unknown>).__redraw = () => renderer.render(scene, camera);
+  // for probing from a capture script: what lies along a ray from the camera through pixel (px, py)
+  (window as unknown as Record<string, unknown>).__probe = (px: number, py: number) => {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((px / W) * 2 - 1, 1 - (py / H) * 2), camera);
+    return rc.intersectObject(car, true).slice(0, 14).map((h) => `${h.distance.toFixed(3)} ${h.object.name} [${((h.object as THREE.Mesh).material as THREE.Material).name}]`);
+  };
   (window as unknown as Record<string, unknown>).__ready = true;
 })();
