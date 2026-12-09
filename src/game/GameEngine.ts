@@ -18,6 +18,7 @@ import { setHallShaftsDay } from './hallShafts';
 import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
+import { ccSpillLights } from './chinatownComplex';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -2193,6 +2194,8 @@ export class GameEngine {
         [
           ...lampLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: l.warm ? warm : led, power: l.warm ? 0.8 : 0.95 })),
           ...ffwLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: led, power: l.power * 1.45, low: true })),
+          // light thrown out of Chinatown Complex's open market floors onto its forecourt and front
+          ...ccSpillLights.map((l) => ({ x: l.x, z: l.z, h: l.h, color: new THREE.Color(0.95, 0.97, 1.0), power: l.power })),
           // overhead LED curtains, garlands and shop lanterns: a faint warm-white cast with coloured specks
           ...decorLights.map((l) => ({ x: l.x, z: l.z, h: Math.min(l.h, 3), color: l.color, power: l.power })),
         ],

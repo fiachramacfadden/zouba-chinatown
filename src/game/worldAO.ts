@@ -113,6 +113,28 @@ export const roomFrame = new SharedVec4(0, 0, 1, 0);
 export const roomSize = new SharedVec4(0, 0, 0, 0);
 export const roomFront = new SharedVec4(0, 0, 0, 0);
 export const roomAmbient = new SharedVec4(0, 0, 0, 0.1);
+/** A second, plainer slot for a big open hall (Maxwell): frame as roomFrame, size as roomSize, rgb ambient + leak. No "own surfaces" distinction. */
+export const hallFrame = new SharedVec4(0, 0, 1, 0);
+export const hallSize = new SharedVec4(0, 0, 0, 0);
+export const hallAmbient = new SharedVec4(0, 0, 0, 1);
+const HALL = /* glsl */ `
+#if defined( STANDARD )
+if ( zbHallS.x > 0.0 ) {
+  mat3 zbHi = transpose( mat3( viewMatrix ) );
+  vec3 zbHp = cameraPosition + zbHi * ( - vViewPosition );
+  vec2 zbHq = zbHp.xz - zbHallF.xy;
+  float zbHx = dot( zbHq, zbHallF.zw );
+  float zbHz = - ( zbHq.x * zbHallF.w - zbHq.y * zbHallF.z );
+  float zbHy = zbHp.y - zbHallS.z;
+  // fades out over the last metre and a half at the open sides and ends
+  float zbHin = smoothstep( 0.0, 1.5, min( min( zbHx, zbHallS.x - zbHx ), min( zbHz, zbHallS.y - zbHz ) ) ) * step( -0.3, zbHy ) * step( zbHy, zbHallS.w );
+  if ( zbHin > 0.0 ) {
+    vec3 zbHn = normalize( zbHi * nonPerturbedNormal );
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * mix( 1.0, zbHallA.w, zbHin ) + zbHin * zbHallA.rgb * ( 0.6 + 0.4 * zbHn.y ) * material.diffuseColor * RECIPROCAL_PI;
+  }
+}
+#endif
+`;
 const ROOM = /* glsl */ `
 #if defined( STANDARD )
 if ( zbRoomS.x > 0.0 ) {
@@ -146,6 +168,7 @@ uniform vec4 zbNightP;
 uniform sampler2D zbGlow;
 uniform vec4 zbSunBox;
 uniform vec4 zbRoomF; uniform vec4 zbRoomS; uniform vec4 zbRoomZ; uniform vec4 zbRoomA;
+uniform vec4 zbHallF; uniform vec4 zbHallS; uniform vec4 zbHallA;
 float zbRoomOcc = 1.0;
 float zbRoomOwn = 0.0;
 vec3 zbRoomTint = vec3( 1.0 );
@@ -281,7 +304,7 @@ export function installWorldAO() {
   if (patched) return;
   patched = true;
   THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
-  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM;
+  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM + HALL;
   THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
   for (const id of ['standard', 'physical'] as const) {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
@@ -295,6 +318,9 @@ export function installWorldAO() {
     u.zbRoomS = { value: roomSize };
     u.zbRoomZ = { value: roomFront };
     u.zbRoomA = { value: roomAmbient };
+    u.zbHallF = { value: hallFrame };
+    u.zbHallS = { value: hallSize };
+    u.zbHallA = { value: hallAmbient };
     giUniforms(u);
   }
 }

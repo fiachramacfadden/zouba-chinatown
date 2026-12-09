@@ -160,7 +160,7 @@ export const SRI_MARIAMMAN_FLOODS: Flood[] = [
   { p: [-99.16, 6.75, 185.34], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 3.3, inner: 28, outer: 55, reach: 9 },
   { p: [-98.34, 6.75, 180.2], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 2.1, inner: 24, outer: 50, reach: 9 },
   { p: [-98.88, 6.75, 183.36], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 2.1, inner: 24, outer: 50, reach: 9 },
-  { p: [-95.4, 6.75, 178.3], aim: [-95.0, 14.5, 179.3], color: K5200, intensity: 1.7, inner: 20, outer: 45, reach: 8 },
-  { p: [-96.6, 6.75, 186.2], aim: [-96.2, 14.5, 185.2], color: K5200, intensity: 1.7, inner: 20, outer: 45, reach: 8 },
+  { p: [-95.4, 6.75, 178.3], aim: [-95.0, 13.6, 179.3], color: K5200, intensity: 1.2, inner: 20, outer: 45, reach: 8 },
+  { p: [-96.6, 6.75, 186.2], aim: [-96.2, 13.6, 185.2], color: K5200, intensity: 1.2, inner: 20, outer: 45, reach: 8 },
   { p: [-97.86, 5.2, 181.91], aim: [-97.6, 0.2, 181.95], color: K6000, intensity: 1.2, inner: 35, outer: 70, reach: 3 },
 ];
