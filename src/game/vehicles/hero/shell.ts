@@ -36,7 +36,7 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
 
   // ---- outer skins (with their hems), glass outers
   const glassNames = new Set(['windscreen', 'backlight', 'lowerGlass', 'doorF_glass', 'doorR_glass', 'quarter_glass']);
-  const lensNames = new Set(['headlampLens', 'fogLens', 'tailLampLens', 'intakeFace', 'slotFace']);
+  const lensNames = new Set(['headlampLens', 'fogLens', 'tailLampLens', 'tailLampClear', 'intakeFace', 'slotFace']);
   for (const p of fine.panels) {
     if (lensNames.has(p.name)) continue; // lamps.ts and trim.ts fill these openings
     const side = p.leftOnly ? 'L' : p.rightOnly ? 'R' : 'LR';
@@ -44,6 +44,13 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
     push(p.name, isGlass ? p.mesh.offset(-0.0012) : p.mesh, p.mat, p.node, side, isGlass ? { transparent: true, castShadow: false } : {});
   }
 
+  // ---- a dark floor under every gap between fixed panels (the eye must not see through a shut line)
+  const gapFloor: P2[] = [[-0.003, -0.0118], [2 * (GAP + HEM_R) + 0.004, -0.0118]];
+  for (const name of ['bumperF', 'wingF', 'quarterL', 'quarterR', 'bumperR', 'bumperR_lower', 'roof', 'tailLampAll', 'headlampLens', 'fogLens', 'intakeFace', 'slotFace']) {
+    const r = coarse.regions[name];
+    if (!r || r.nt === 0) continue;
+    push(name + '_gapfloor', sweepProfile(r, boundaryLoops(r, notCentre), gapFloor, 0.1), 'primerBlack', 'body', name === 'quarterL' ? 'L' : name === 'quarterR' ? 'R' : 'LR', { castShadow: false, maxLod: 1 });
+  }
   // ---- glass: inner face, edge, seal
   for (const name of glassNames) {
     const src = fine.panels.find((p) => p.name === name)!;

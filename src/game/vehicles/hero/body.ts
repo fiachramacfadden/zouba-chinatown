@@ -148,6 +148,9 @@ export interface Body {
   /** Canopy / bonnet parameter mapping: v of the centre column is 0 in these surfaces. */
   railAt(z: number): V3;
   stations: { a: number; p: V3; n: V3; t: V3 }[];
+  /** Point of the tub at arc a (m from the nose centre along the plan outline) and height y, with its frame:
+   *  n outward normal, t along the body toward the tail, b up the section. */
+  tubAt(a: number, y: number): { p: V3; n: V3; t: V3; b: V3 };
 }
 
 /** Displacement laid over the tub (wheel-arch lips and the like): position in, offset out. */
@@ -359,6 +362,16 @@ export function priusBody(): Body {
   const bonnet = new Surface((u, v) => bonPatch.at(u, bV0 + v * (1 - bV0)), true);
   void cowlPt; void cross;
 
-  cached = { plan, tub, bonnet, canopy, tubPatch, uA, W, wAtZ, centreY, railAt, stations };
+  const tubAt = (a: number, y: number) => {
+    const u = clamp(a / plan.A);
+    let lo = 0.12, hi = 1;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (tub.fn(u, m)[1] < y) lo = m; else hi = m; }
+    const v = (lo + hi) / 2, h = 1e-4;
+    const p = tub.fn(u, v);
+    const t = norm(sub(tub.fn(Math.min(1, u + h), v), tub.fn(Math.max(0, u - h), v)));
+    const n = tub.normal(u, v);
+    return { p, n, t, b: cross(n, t) };
+  };
+  cached = { plan, tub, bonnet, canopy, tubPatch, uA, W, wAtZ, centreY, railAt, stations, tubAt };
   return cached;
 }

@@ -41,6 +41,9 @@ const clipAll = (m: SMesh, s: Surface, ...f: Field[]) => { let r = m; for (const
 
 // ---------------------------------------------------------------- outlines (metres; see docs/vehicles/REFS.md)
 
+/** Door handle centres in side view [z, y], and how much the handles climb toward the tail. */
+export const HANDLES = { front: [-0.035, 0.832] as P2, rear: [-1.04, 0.902] as P2, slope: -0.07 };
+
 /** Side view [z, y]. Third element 1 = a sharp corner. */
 export const LINES = {
   doorFront: [[0.905, 1.02], [0.905, 0.7], [0.895, 0.5], [0.862, 0.3], [0.835, 0.22], [0.8, 0.1]] as Pt[],
@@ -49,7 +52,7 @@ export const LINES = {
   doorBottom: 0.246,
   frontSeam: [[1.5, 0.95], [1.64, 0.8, 1], [1.815, 0.7, 1], [1.668, 0.545], [1.5, 0.36]] as Pt[],
   rearSeam: [[-2.4, 0.7], [-2.12, 0.655, 1], [-1.9, 0.56], [-1.69, 0.5], [-1.5, 0.45]] as Pt[],
-  fuelFlap: { z0: -1.685, z1: -1.415, y0: 0.872, y1: 1.02, r: 0.035 },
+  fuelFlap: { z0: -1.67, z1: -1.42, y0: 0.885, y1: 1.015, r: 0.03 },
   /** Upper edge of the side glazing graphic (door frames' top), from the A-pillar foot to the tail. */
   dloTop: [[1.2, 0.9], [0.97, 0.955, 1], [0.6, 1.118], [0.3, 1.262], [0.05, 1.342], [-0.3, 1.388], [-0.7, 1.381], [-1.1, 1.336], [-1.5, 1.24], [-1.79, 1.168, 1], [-2.1, 1.1]] as Pt[],
 };
@@ -81,13 +84,17 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   const arch = (az: number): Field => (p) => (p[0] > 0.5 ? ARCH_R - Math.hypot(p[2] - az, p[1] - WHEEL_Y) : -1);
   const fArches = and(arch(AXLE_F), arch(AXLE_R)); // negative outside both arches
   const ff = L.fuelFlap;
-  const fFlap = loop(SIDE, [[ff.z0 + ff.r, ff.y0], [ff.z1 - ff.r, ff.y0], [ff.z1, ff.y0 + ff.r], [ff.z1, ff.y1 - ff.r], [ff.z1 - ff.r, ff.y1], [ff.z0 + ff.r, ff.y1], [ff.z0, ff.y1 - ff.r], [ff.z0, ff.y0 + ff.r]]);
+  const fFlap = loop(SIDE, (() => {
+    const cz = (ff.z0 + ff.z1) / 2, cy = (ff.y0 + ff.y1) / 2, w = ff.z1 - ff.z0, h = ff.y1 - ff.y0, out: P2[] = [];
+    for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 8; i++) { const a = (a0 + i / 8) * (Math.PI / 2); out.push([cz + sx * (w / 2 - ff.r) + Math.cos(a) * ff.r, cy + sy * (h / 2 - ff.r) + Math.sin(a) * ff.r + (cz + sx * (w / 2 - ff.r) - cz) * -0.12]); }
+    return out;
+  })(), false);
   const onSide: Field = (p) => 0.5 - p[0];
 
   // ---- lamps and openings on the tub's chart [arc, y]
   const headlamp = loop(CHART, [[F(0.365), 0.722, 1], [F(0.47), 0.742], [F(0.555), 0.768], [S(1.75), 0.784], [S(1.645), 0.799, 1], [S(1.73), 0.748], [S(1.8), 0.708], [F(0.79), 0.66], [F(0.775), 0.6, 1], [F(0.735), 0.655], [F(0.6), 0.684], [F(0.48), 0.702]]);
   const fogPod = loop(CHART, [[F(0.805), 0.572, 1], [F(0.8), 0.49], [F(0.79), 0.408, 1], [F(0.74), 0.435], [F(0.685), 0.478, 1], [F(0.745), 0.525]]);
-  const intake = loop(ENDV, [[-0.5, 0.44], [0.5, 0.44], [0.58, 0.41], [0.62, 0.34], [0.56, 0.305], [-0.56, 0.305], [-0.62, 0.34], [-0.58, 0.41]]);
+  const intake = loop(ENDV, [[-0.5, 0.44], [-0.25, 0.442], [0, 0.443], [0.25, 0.442], [0.5, 0.44], [0.565, 0.42], [0.6, 0.375], [0.605, 0.33], [0.57, 0.306], [0.3, 0.3], [0, 0.298], [-0.3, 0.3], [-0.57, 0.306], [-0.605, 0.33], [-0.6, 0.375], [-0.565, 0.42]]);
   const slot = loop(ENDV, [[-0.47, 0.607, 1], [-0.2, 0.618], [0.2, 0.618], [0.47, 0.607, 1], [0.2, 0.596], [-0.2, 0.596]]);
   const frontOnly: Field = (p) => 1.6 - p[2];
   const tailLamp = loop(CHART, [[S(-1.8), 1.09, 1], [S(-1.95), 1.137], [S(-2.06), 1.166], [R(0.775), 1.181], [R(0.712), 1.184, 1], [R(0.706), 1.1], [R(0.702), 1.02], [R(0.74), 0.9], [R(0.8), 0.76], [R(0.842), 0.655, 1], [S(-2.125), 0.8], [S(-2.1), 0.95], [S(-2.06), 1.035], [S(-1.95), 1.066]]);
@@ -95,7 +102,7 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   // tailgate on the tail face: a U between the lamps, down to the bumper
   const tgU = loop(ENDV, [[-0.7, 1.4], [-0.698, 1.1], [-0.69, 1.0], [-0.655, 0.9], [-0.6, 0.81], [-0.5, 0.74], [-0.3, 0.735], [0.3, 0.735], [0.5, 0.74], [0.6, 0.81], [0.655, 0.9], [0.69, 1.0], [0.698, 1.1], [0.7, 1.4]]);
   const fTailgateTub = and(tgU, rearOnly);
-  const lowerGlass = and(loop(ENDV, [[-0.57, 1.17], [-0.57, 1.09], [-0.52, 1.045], [0.52, 1.045], [0.57, 1.09], [0.57, 1.17], [0.3, 1.178], [-0.3, 1.178]]), rearOnly);
+  const lowerGlass = and(loop(ENDV, [[-0.575, 1.172, 1], [-0.57, 1.1], [-0.545, 1.06], [-0.5, 1.045], [-0.25, 1.043], [0, 1.042], [0.25, 1.043], [0.5, 1.045], [0.545, 1.06], [0.57, 1.1], [0.575, 1.172, 1], [0.3, 1.18], [0, 1.182], [-0.3, 1.18]]), rearOnly);
   const blackLower = and(line(CHART, [[S(-1.5), 0.3], [S(-1.74), 0.36], [S(-2.0), 0.43], [R(0.8), 0.5], [R(0.6), 0.515], [R(0.3), 0.5], [R(0), 0.495], [R(0) + 0.3, 0.495]], [R(0.2), 0.3]), (p) => p[2] + 1.45);
 
   // ---- canopy: side graphic and plan outlines
@@ -113,26 +120,33 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   const panels: Panel[] = [];
   const regions: Record<string, SMesh> = {};
   /** Cut a region out of a master mesh (CUT short of every outline), hem it, register it. */
-  const add = (name: string, src: SMesh, surf: Surface, fields: Field[], mat: MatKey, node: NodeKey, opt: { hem?: number; noHem?: boolean; extra?: Partial<Panel>; hemSkip?: (a: V3, b: V3) => boolean } = {}) => {
-    const m = clipAll(src, surf, ...fields.map((f) => grow(f, -CUT))).compact();
+  const add = (name: string, src: SMesh, surf: Surface, fields: Field[], mat: MatKey, node: NodeKey, opt: { hem?: number; noHem?: boolean; extra?: Partial<Panel>; hemSkip?: (a: V3, b: V3) => boolean; /** Cut without a gap and left unhemmed (the neighbour continues the surface). */ flush?: Field[] } = {}) => {
+    const m = clipAll(src, surf, ...fields.map((f) => grow(f, -CUT)), ...(opt.flush ?? [])).compact();
+    const onFlush = (q: V3) => (opt.flush ?? []).some((f) => Math.abs(f(q, 0, 0)) < 3e-4);
     regions[name] = m;
     if (m.nt === 0) return m;
     const out = m.clone();
     if (!opt.noHem) {
-      const loops = boundaryLoops(m, (a, b) => !(Math.abs(a[0]) < 1e-5 && Math.abs(b[0]) < 1e-5) && !(opt.hemSkip?.(a, b)));
+      const loops = boundaryLoops(m, (a, b) => !(Math.abs(a[0]) < 1e-5 && Math.abs(b[0]) < 1e-5) && !(opt.hemSkip?.(a, b)) && !(onFlush(a) && onFlush(b)));
       out.append(hem(m, loops, { r: HEM_R, depth: opt.hem ?? 0.012 }));
     }
     panels.push({ name, mesh: out, mat, node, ...opt.extra });
     return m;
   };
 
+  const inset = (f: Field, d: number) => grow(f, -d);
+  const raw = (name: string, src: SMesh, surf: Surface, fields: Field[]) => { regions[name] = clipAll(src, surf, ...fields).compact(); };
   // ---- tub panels
   const body = 'body' as NodeKey;
   const nSide = and(not(headlamp), not(fogPod)), notLamp = not(tailLamp);
   add('bumperF', tub, B.tub, [not(fFrontSeam), not(headlamp), not(fogPod), or(not(intake), not(frontOnly)), or(not(slot), not(frontOnly)), fArches, fW], 'paint', body);
   add('wingF', tub, B.tub, [fFrontSeam, not(fDoorFront), nSide, fArches, fW], 'paint', body);
-  add('doorF_skin', tub, B.tub, [fDoorFront, fB, fAboveBottom, onSide], 'paint', 'doorFL', { hem: 0.03 });
-  add('doorR_skin', tub, B.tub, [not(fB), fRear, fAboveBottom, fArches, onSide], 'paint', 'doorRL', { hem: 0.03 });
+  const scoop = (zc: number, yc: number, slope: number) => loop(SIDE, Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); const sx = Math.sign(c) * Math.abs(c) ** 0.55 * 0.108, sy = Math.sign(sn) * Math.abs(sn) ** 0.7 * 0.036; return [zc + sx, yc + sy - sx * slope] as P2; }), false);
+  const hF = scoop(HANDLES.front[0], HANDLES.front[1], HANDLES.slope), hR = scoop(HANDLES.rear[0], HANDLES.rear[1], HANDLES.slope);
+  add('doorF_skin', tub, B.tub, [fDoorFront, fB, fAboveBottom, onSide], 'paint', 'doorFL', { hem: 0.03, flush: [not(hF)] });
+  add('doorR_skin', tub, B.tub, [not(fB), fRear, fAboveBottom, fArches, onSide], 'paint', 'doorRL', { hem: 0.03, flush: [not(hR)] });
+  raw('handleF_scoop', tub, B.tub, [hF, onSide]);
+  raw('handleR_scoop', tub, B.tub, [hR, onSide]);
   const aft: Field = (p) => p[2] + 1.62; // negative behind the rear arch's rear edge
   const sideBody = [or(and(not(fAboveBottom), fDoorFront), not(fRear)), or(fRearSeam, not(aft)), fArches, notLamp, or(not(fTailgateTub), onSide), (p: V3) => p[2] - 0.95] as Field[];
   add('quarterR', tub, B.tub, sideBody, 'paint', body, { extra: { rightOnly: true } });
@@ -145,7 +159,11 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('lowerGlass', tub, B.tub, [lowerGlass], 'glassTint', 'tailgate', { noHem: true });
   add('headlampLens', tub, B.tub, [headlamp], 'lensClear', body, { noHem: true });
   add('fogLens', tub, B.tub, [fogPod], 'blackGloss', body, { noHem: true });
-  add('tailLampLens', tub, B.tub, [tailLamp], 'lensRed', body, { noHem: true });
+  // the clear section in the blade of the tail lamp (turn and reverse)
+  const clearBand: Field = (p, u) => Math.max(0.868 - p[1], p[1] - 0.985, S(-2.085) - u * A);
+  add('tailLampLens', tub, B.tub, [tailLamp, not(clearBand)], 'lensRed', body, { noHem: true });
+  add('tailLampClear', tub, B.tub, [tailLamp, clearBand], 'lensClear', body, { noHem: true });
+  raw('tailLampAll', tub, B.tub, [inset(tailLamp, CUT)]);
   add('intakeFace', tub, B.tub, [intake, frontOnly], 'blackGrain', body, { noHem: true });
   add('slotFace', tub, B.tub, [slot, frontOnly], 'blackGrain', body, { noHem: true });
 
@@ -158,7 +176,6 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('windscreen', canopy, B.canopy, [screen], 'glass', body, { noHem: true });
   add('tailgate_upper', canopy, B.canopy, [fTailgateTop, not(backlight)], 'paint', 'tailgate', { hem: 0.025 });
   add('backlight', canopy, B.canopy, [backlight, fTailgateTop], 'glassTint', 'tailgate', { noHem: true });
-  const inset = (f: Field, d: number) => grow(f, -d);
   const paneF = and(fDlo, inset(fDoorFront, 0.05), inset(fB, 0.052), (_p: V3, _u: number, v: number) => (v - 0.985) * 1), paneFtop = inset(line(SIDE, L.dloTop, [0, 1.0], false), 0.026);
   const paneR = and(fDlo, inset(not(fB), 0.052), inset(fRear, 0.04));
   const paneQ = and(fDlo, inset(not(fRear), 0.03), (p: V3) => -1.62 - p[2]);
@@ -170,7 +187,6 @@ export function buildPanels(o: { tol?: number; maxLen?: number } = {}): PanelSet
   add('quarter_glass', canopy, B.canopy, [paneQ, paneFtop], 'glassTint', body, { noHem: true });
   add('aPillar_light', canopy, B.canopy, [fDlo, not(fDoorFront)], 'blackGloss', body);
   // ---- regions used for inner parts (not panels of their own)
-  const raw = (name: string, src: SMesh, surf: Surface, fields: Field[]) => { regions[name] = clipAll(src, surf, ...fields).compact(); };
   raw('windscreen_frit', canopy, B.canopy, [inset(screen, CUT), not(inset(screen, 0.052))]);
   raw('backlight_frit', canopy, B.canopy, [inset(backlight, CUT), fTailgateTop, not(inset(backlight, 0.04))]);
   const belowBelt: Field = (p) => p[1] - (B.wAtZ(p[2])[1] - 0.035);

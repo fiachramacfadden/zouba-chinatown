@@ -42,9 +42,12 @@ export class G {
   /** Tag every triangle with a group number from its centroid (do this before warping). */
   paint(f: (c: V3) => number) {
     this.grp = [];
-    for (let t = 0; t < this.idx.length; t += 3) {
-      const a = this.idx[t] * 3, b = this.idx[t + 1] * 3, c = this.idx[t + 2] * 3, p = this.pos;
-      this.grp.push(f([(p[a] + p[b] + p[c]) / 3, (p[a + 1] + p[b + 1] + p[c + 1]) / 3, (p[a + 2] + p[b + 2] + p[c + 2]) / 3]));
+    // quads are stored as two triangles sharing their first corner and a diagonal: tag both from the quad's centre
+    for (let t = 0; t + 5 < this.idx.length + 3; t += 6) {
+      const a = this.idx[t] * 3, c = this.idx[t + 2] * 3, p = this.pos;
+      const id = f([(p[a] + p[c]) / 2, (p[a + 1] + p[c + 1]) / 2, (p[a + 2] + p[c + 2]) / 2]);
+      this.grp.push(id);
+      if (t + 3 < this.idx.length) this.grp.push(id);
     }
     return this;
   }
@@ -487,7 +490,7 @@ function weaveColour(key: string, base: [number, number, number], fleck: number,
 }
 const weaveNormal = () => normalTex('weaveN', 512, weaveH, 2.2, 1 / 0.05);
 /** Centre panels of the seats: a pale-flecked plain weave. */
-export const mFabricInsert = () => cmat('fabricInsert', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveInsert', [70, 74, 82], 0.5, 11), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.96, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#7d838d') }));
+export const mFabricInsert = () => cmat('fabricInsert', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveInsert', [58, 60, 65], 0.45, 11), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.96, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#7d838d') }));
 /** Bolsters and outer panels: the same cloth, near black. */
 export const mFabricBolster = () => cmat('fabricBolster', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveBolster', [36, 37, 41], 0.22, 12), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95, sheen: 0.4, sheenRoughness: 0.65, sheenColor: new THREE.Color('#5a5e66') }));
 /** Thread: a row of stitches on a strip (alpha-tested). u counts stitches. */
@@ -532,7 +535,7 @@ const line = (a: V3, b: V3, n: number): V3[] => { const o: V3[] = []; for (let i
 
 /** Headrest on two chrome posts with guide collars, in a frame whose origin is the top of the backrest. */
 function headrest(k: Kit, M: THREE.Matrix4, w: number, h: number, post = 0.085, withPosts = true) {
-  const pad = box(ax(-w / 2, w / 2, k.n(10, 2), 0.05, k.hero ? 4 : 2), ax(0, h, k.n(8, 2), 0.05, k.hero ? 4 : 2), ax(-0.062, 0.058, k.n(5, 1), 0.05, k.hero ? 4 : 2), 0.05);
+  const pad = box(ax(-w / 2, w / 2, k.n(6, 2), 0.05, k.hero ? 3 : 2), ax(0, h, k.n(4, 2), 0.05, k.hero ? 3 : 2), ax(-0.062, 0.058, k.n(2, 1), 0.05, k.hero ? 3 : 2), 0.05);
   const W = (p: V3): V3 => {
     const fy = (p[1] - h / 2) / (h / 2), fx = p[0] / (w / 2);
     let z = p[2] + (p[2] > 0 ? 0.012 * (1 - fx * fx) * (1 - 0.5 * fy * fy) : 0) + 0.02 * (p[1] / h);
@@ -555,20 +558,20 @@ function headrest(k: Kit, M: THREE.Matrix4, w: number, h: number, post = 0.085, 
 
 /** One front seat. Local frame: origin at the hip point, +z forward. `outer` = -1 when the door is on -x. */
 function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
-  const hero = k.hero, rs = hero ? 4 : 2;
+  const hero = k.hero, rs = hero ? 3 : 2;
   const place = new THREE.Matrix4().makeTranslation(hip[0], hip[1], hip[2]);
   const put = (m: MatKey | THREE.Material, g: G) => k.put(m, g.xf(place));
   // ---- cushion
   const SX = 0.158, cw = 0.255;
   const cush = box(
-    ax(-cw, cw, k.n(14, 3), 0.05, rs, hero ? [[-SX, 0.014, 8], [SX, 0.014, 8]] : []),
+    ax(-cw, cw, k.n(10, 3), 0.05, rs, hero ? [[-SX, 0.012, 5], [SX, 0.012, 5]] : []),
     ax(-0.225, -0.088, k.n(4, 1), 0.05, rs),
-    ax(-0.13, 0.4, k.n(22, 4), 0.05, rs, hero ? [[0.0, 0.01, 6], [0.165, 0.01, 6]] : []), 0.05);
+    ax(-0.13, 0.4, k.n(15, 4), 0.05, rs, hero ? [[0.0, 0.008, 4], [0.165, 0.008, 4]] : []), 0.05, 'xXYzZ');
   const WC = (p: V3): V3 => {
     const axx = Math.abs(p[0]), t = sstep(-0.2, -0.1, p[1]);
     const b = sstep(SX - 0.01, 0.235, axx), ins = 1 - sstep(SX - 0.004, SX + 0.004, axx);
     let y = p[1];
-    y += 0.036 * b * t * (1 - 0.55 * sstep(0.2, 0.4, p[2])) * (1 - 0.4 * sstep(-0.02, -0.13, p[2]));
+    y += 0.046 * b * t * (1 - 0.55 * sstep(0.2, 0.4, p[2])) * (1 - 0.4 * sstep(-0.02, -0.13, p[2]));
     y += 0.022 * sstep(0.08, 0.36, p[2]) * t * (1 - 0.3 * b);
     y -= 0.010 * ins * bump(p[2], 0.02, 0.16) * t;
     y -= 0.0075 * bump(axx, SX, 0.0058) * t * sstep(0.395, 0.36, p[2]);
@@ -589,13 +592,13 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
   put(mFabricInsert(), cush.part(1));
   const stitchC: Kit = { ...k, put: (m: MatKey | THREE.Material, g: G) => { k.put(m, g.xf(place)); return k; } } as unknown as Kit;
   Object.setPrototypeOf(stitchC, Kit.prototype);
-  for (const s of [-1, 1]) seamStitch(stitchC, WC, line([s * SX, -0.088, -0.07], [s * SX, -0.088, 0.345], 70), [0, 1, 0]);
-  seamStitch(stitchC, WC, line([-SX + 0.01, -0.088, 0.345], [SX - 0.01, -0.088, 0.345], 50), [0, 1, 0], 0.004);
+  for (const s of [-1, 1]) seamStitch(stitchC, WC, line([s * SX, -0.088, -0.07], [s * SX, -0.088, 0.345], 30), [0, 1, 0]);
+  seamStitch(stitchC, WC, line([-SX + 0.01, -0.088, 0.345], [SX - 0.01, -0.088, 0.345], 20), [0, 1, 0], 0.004);
   // ---- backrest (modelled upright with its front face at z = 0, then reclined about the hinge)
   const BX = 0.15, bw = 0.25, BH = 0.6, rec = 0.4;
   const back = box(
-    ax(-bw, bw, k.n(14, 3), 0.045, rs, hero ? [[-BX, 0.014, 8], [BX, 0.014, 8]] : []),
-    ax(-0.07, BH, k.n(24, 4), 0.045, rs, hero ? [[0.13, 0.01, 6], [0.29, 0.01, 6], [0.45, 0.01, 6]] : []),
+    ax(-bw, bw, k.n(10, 3), 0.045, rs, hero ? [[-BX, 0.012, 5], [BX, 0.012, 5]] : []),
+    ax(-0.07, BH, k.n(17, 4), 0.045, rs, hero ? [[0.13, 0.008, 4], [0.29, 0.008, 4], [0.45, 0.008, 4]] : []),
     ax(-0.125, 0, k.n(4, 1), 0.045, rs), 0.045);
   const RB = new THREE.Matrix4().makeTranslation(0, -0.055, -0.118).multiply(new THREE.Matrix4().makeRotationX(-rec));
   const tv = new THREE.Vector3();
@@ -604,7 +607,7 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
     const sh = sstep(0.55, 1.0, hy);
     const b = sstep(BX - 0.01, 0.23, axx), ins = 1 - sstep(BX - 0.004, BX + 0.004, axx);
     let z = p[2];
-    z += 0.05 * b * f * (0.35 + 0.65 * bump(hy, 0.3, 0.42)) * (1 - 0.5 * sh);
+    z += 0.072 * b * f * (0.3 + 0.7 * bump(hy, 0.3, 0.4)) * (1 - 0.6 * sh);
     z += 0.012 * ins * f * bump(hy, 0.22, 0.2) - 0.008 * ins * f * bump(hy, 0.62, 0.25);
     z -= 0.0075 * bump(axx, BX, 0.0058) * f * sstep(BH - 0.045, BH - 0.075, p[1]) * sstep(-0.06, -0.03, p[1]);
     z -= 0.0045 * ins * f * (bump(p[1], 0.13, 0.005) + bump(p[1], 0.29, 0.005) + bump(p[1], 0.45, 0.005));
@@ -612,16 +615,16 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
     if (worn) z -= 0.0022 * sstep(BX + 0.01, BX + 0.05, p[0] * outer) * f * bump(hy, 0.25, 0.14) * (Math.sin(p[1] * 170 + 0.7) + 0.5 * Math.sin(p[1] * 290));
     // back shell bulge and shoulder taper
     z -= 0.018 * (1 - f) * (1 - (p[0] / bw) * (p[0] / bw)) * sstep(BH, BH - 0.2, p[1]);
-    const x = p[0] * (1 - 0.14 * sh * sh - 0.06 * sstep(0.05, -0.07, p[1]));
-    return [x, p[1] - 0.02 * sh * (p[0] / bw) * (p[0] / bw), z - 0.02 * sh * sh];
+    const x = p[0] * (1 - 0.2 * sh * sh - 0.06 * sstep(0.05, -0.07, p[1]) + 0.03 * bump(hy, 0.7, 0.12));
+    return [x, p[1] - 0.035 * sh * (p[0] / bw) * (p[0] / bw), z * (1 - 0.3 * sh) - 0.02 * sh * sh];
   };
   const WB = (p: V3): V3 => { const q = WB0(p); tv.set(q[0], q[1], q[2]).applyMatrix4(RB); return [tv.x, tv.y, tv.z]; };
   back.paint((c) => (c[2] > -0.0005 && Math.abs(c[0]) < BX && c[1] < BH - 0.06 && c[1] > -0.04 ? 1 : c[2] < -0.1245 && c[1] < 0.3 ? 2 : 0)).warp(WB);
   put(mFabricBolster(), back.part(0));
   put(mFabricInsert(), back.part(1));
   put('blackGrain', back.part(2));
-  for (const s of [-1, 1]) seamStitch(stitchC, WB, line([s * BX, -0.035, 0], [s * BX, BH - 0.062, 0], 80), [0, 0, 1]);
-  seamStitch(stitchC, WB, line([-BX + 0.01, BH - 0.06, 0], [BX - 0.01, BH - 0.06, 0], 40), [0, 0, 1], 0.004);
+  for (const s of [-1, 1]) seamStitch(stitchC, WB, line([s * BX, -0.035, 0], [s * BX, BH - 0.062, 0], 36), [0, 0, 1]);
+  seamStitch(stitchC, WB, line([-BX + 0.01, BH - 0.06, 0], [BX - 0.01, BH - 0.06, 0], 16), [0, 0, 1], 0.004);
   // map pocket on the back
   if (k.lod <= 1) {
     const pocket = box(ax(-0.19, 0.19, k.n(8, 2), 0.012, 2), ax(0.02, 0.27, k.n(6, 2), 0.012, 2), ax(-0.139, -0.122, 1, 0.006, 1), 0.008, 'xXyYz');
@@ -640,7 +643,7 @@ function frontSeat(k: Kit, hip: V3, outer: number, worn: boolean) {
     const isOuter = s === outer;
     const sh = box(ax(-0.016, 0.016, 1, 0.012, 2), ax(-0.245, -0.14, k.n(3, 1), 0.012, 2), ax(-0.2, isOuter ? 0.36 : 0.2, k.n(14, 3), 0.012, 2), 0.012);
     sh.warp((p) => {
-      const rise = sstep(0.0, -0.17, p[2]) * sstep(-0.24, -0.14, p[1]);
+      const rise = (isOuter ? 1 : 0.35) * sstep(0.0, -0.17, p[2]) * sstep(-0.24, -0.14, p[1]);
       return [p[0] + s * (0.272 + 0.006 * sstep(-0.245, -0.15, p[1])), p[1] + 0.12 * rise - 0.03 * sstep(0.2, 0.36, p[2]) * sstep(-0.24, -0.14, p[1]), p[2]];
     });
     put('blackGrain', sh);
@@ -703,7 +706,7 @@ function belts(k: Kit) {
     }
     tongue(k, new THREE.Matrix4().makeTranslation(x - s * 0.006, 0.83, -0.266).multiply(new THREE.Matrix4().makeRotationY(-s * Math.PI / 2)));
     // front buckles beside the console
-    const bx = s * 0.38 - s * 0.262;
+    const bx = s * 0.107;
     buckle(k, new THREE.Matrix4().makeTranslation(bx, 0.478, -0.235).multiply(new THREE.Matrix4().makeRotationX(0.45)).multiply(new THREE.Matrix4().makeRotationY(s * 0.3)), 0.12);
     // rear outer belts: from the shelf corner over the seatback shoulder down to the cushion gap
     const rp = path([[s * 0.6, 1.0, -1.53], [s * 0.585, 0.975, -1.462], [s * 0.58, 0.8, -1.365], [s * 0.585, 0.56, -1.245], [s * 0.6, 0.44, -1.195]], k.n(30, 6));
@@ -719,13 +722,13 @@ function belts(k: Kit) {
 
 /** Rear bench: one cushion, 60/40 split backrest, three head restraints, armrest outline, anchor slots. */
 function rearBench(k: Kit) {
-  const hero = k.hero, rs = hero ? 4 : 2;
+  const hero = k.hero, rs = hero ? 3 : 2;
   const HW = 0.655, S1 = 0.175, S2 = 0.545;
-  const dz = (c: number): number[] => [c, 0.012, 6];
+  const dz = (c: number): number[] => [c, 0.011, 4];
   const cush = box(
-    ax(-HW, HW, k.n(26, 6), 0.05, rs, hero ? [dz(-S2), dz(-S1), dz(S1), dz(S2)] : []),
+    ax(-HW, HW, k.n(18, 6), 0.05, rs, hero ? [dz(-S2), dz(-S1), dz(S1), dz(S2)] : []),
     ax(0.255, 0.415, k.n(4, 1), 0.05, rs),
-    ax(-1.22, -0.66, k.n(20, 4), 0.05, rs, hero ? [[-0.96, 0.01, 6]] : []), 0.05);
+    ax(-1.22, -0.66, k.n(14, 4), 0.05, rs, hero ? [[-0.96, 0.008, 4]] : []), 0.05, 'xXYzZ');
   const WC = (p: V3): V3 => {
     const axx = Math.abs(p[0]), t = sstep(0.3, 0.4, p[1]);
     const seat = bump(axx, 0.36, 0.17), ins = sstep(S1 - 0.004, S1 + 0.004, axx) * (1 - sstep(S2 - 0.004, S2 + 0.004, axx));
@@ -741,12 +744,12 @@ function rearBench(k: Kit) {
   cush.paint((c) => (c[1] > 0.4145 && Math.abs(c[0]) > S1 && Math.abs(c[0]) < S2 && c[2] < -0.705 ? 1 : 0)).warp(WC);
   k.put(mFabricBolster(), cush.part(0));
   k.put(mFabricInsert(), cush.part(1));
-  for (const s of [-1, 1]) for (const sx of [S1, S2]) seamStitch(k, WC, line([s * sx, 0.415, -1.16], [s * sx, 0.415, -0.705], 70), [0, 1, 0]);
+  for (const s of [-1, 1]) for (const sx of [S1, S2]) seamStitch(k, WC, line([s * sx, 0.415, -1.16], [s * sx, 0.415, -0.705], 30), [0, 1, 0]);
   // backrest, modelled upright (front face z = 0), then reclined
   const BH = 0.62, rec = 0.47, SPLIT = -0.215, AW = 0.125;
   const back = box(
-    ax(-HW, HW, k.n(30, 6), 0.045, rs, hero ? [dz(-S2), dz(S2), dz(SPLIT), [-AW, 0.01, 5], [AW, 0.01, 5]] : []),
-    ax(0, BH, k.n(20, 4), 0.045, rs, hero ? [[0.15, 0.01, 5], [0.36, 0.01, 6], [0.48, 0.01, 5]] : []),
+    ax(-HW, HW, k.n(20, 6), 0.045, rs, hero ? [dz(-S2), dz(S2), dz(SPLIT), [-AW, 0.01, 5], [AW, 0.01, 5]] : []),
+    ax(0, BH, k.n(14, 4), 0.045, rs, hero ? [[0.15, 0.008, 4], [0.36, 0.008, 4], [0.48, 0.008, 4]] : []),
     ax(-0.12, 0, k.n(3, 1), 0.045, rs), 0.045);
   const RB = new THREE.Matrix4().makeTranslation(0, 0.4, -1.175).multiply(new THREE.Matrix4().makeRotationX(-rec));
   const tv = new THREE.Vector3();
@@ -772,10 +775,10 @@ function rearBench(k: Kit) {
   k.put(mFabricBolster(), back.part(0));
   k.put(mFabricInsert(), back.part(1));
   for (const s of [-1, 1]) {
-    seamStitch(k, WB, line([s * S2, 0.04, 0], [s * S2, BH - 0.065, 0], 70), [0, 0, 1]);
-    seamStitch(k, WB, line([s * AW, 0.155, 0], [s * AW, 0.475, 0], 50), [0, 0, 1], 0.0045);
+    seamStitch(k, WB, line([s * S2, 0.04, 0], [s * S2, BH - 0.065, 0], 30), [0, 0, 1]);
+    seamStitch(k, WB, line([s * AW, 0.155, 0], [s * AW, 0.475, 0], 20), [0, 0, 1], 0.0045);
   }
-  for (const y of [0.15, 0.48]) seamStitch(k, WB, line([-AW + 0.006, y, 0], [AW - 0.006, y, 0], 36), [0, 0, 1], 0.0045);
+  for (const y of [0.15, 0.48]) seamStitch(k, WB, line([-AW + 0.006, y, 0], [AW - 0.006, y, 0], 12), [0, 0, 1], 0.0045);
   if (hero) {
     // armrest pull strap, split release buttons on the shoulders, child-seat anchor slots
     const strap = path([WB([0, 0.492, 0.001]), WB([0, 0.52, 0.012]), WB([0, 0.548, 0.001])].map((p) => p), 10);

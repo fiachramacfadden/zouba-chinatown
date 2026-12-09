@@ -29,7 +29,7 @@ const DEFS: Record<MatKey, Def> = {
   heatShield: { color: '#c9ccd0', roughness: 0.45, metalness: 1 },
   underbody: { color: '#101112', roughness: 0.9 },
   lensClear: { color: '#ffffff', roughness: 0.03, transparent: true, opacity: 0.16, envMapIntensity: 1.3, depthWrite: false },
-  lensRed: { color: '#b00812', roughness: 0.05, transparent: true, opacity: 0.72, envMapIntensity: 1.2, depthWrite: false },
+  lensRed: { color: '#c00a14', roughness: 0.05, transparent: true, opacity: 0.55, envMapIntensity: 1.2, depthWrite: false },
   lensAmber: { color: '#e88a10', roughness: 0.05, transparent: true, opacity: 0.7, depthWrite: false },
   lensSmoke: { color: '#1a1c1e', roughness: 0.05, transparent: true, opacity: 0.5, depthWrite: false },
   reflector: { color: '#f4f6f8', roughness: 0.06, metalness: 1 },
@@ -58,7 +58,8 @@ export function heroMaterial(key: MatKey): THREE.Material {
   let m = cache.get(key);
   if (!m) {
     const d = DEFS[key];
-    m = new THREE.MeshPhysicalMaterial({ vertexColors: false, ...d });
+    // every part carries an occlusion value per vertex in its colour attribute (assemble() adds white where a part has none)
+    m = new THREE.MeshPhysicalMaterial({ vertexColors: !d.transparent, ...d });
     m.name = 'hero_' + key;
     cache.set(key, m);
   }

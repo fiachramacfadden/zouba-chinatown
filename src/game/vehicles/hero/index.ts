@@ -5,6 +5,8 @@ import { SMesh, tessellate } from './surf';
 import { buildPanels } from './panels';
 import { heroMaterial, isTransparent } from './materials';
 import { buildShell } from './shell';
+import { buildLamps } from './lamps';
+import { buildTrim } from './trim';
 import type { HeroPart, NodeKey } from './types';
 
 export interface HeroOpts {
@@ -13,6 +15,8 @@ export interface HeroOpts {
   /** Chord tolerance of the tessellation in metres (hero 0.00015). */
   tol?: number;
   maxLen?: number;
+  plate?: string;
+  sign?: 'TAXI' | 'HIRED' | 'BUSY';
 }
 
 export function bareSurfaces(o: HeroOpts = {}): { name: string; mesh: SMesh }[] {
@@ -96,6 +100,10 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
     const k = p.node ?? 'body';
     const n = nodeOf(k);
     const transparent = p.transparent ?? (typeof p.mat === 'string' ? isTransparent(p.mat) : p.mat.transparent);
+    if (!p.geometry.getAttribute('color')) {
+      const n = p.geometry.getAttribute('position').count;
+      p.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    }
     const m = new THREE.Mesh(p.geometry, override ?? (typeof p.mat === 'string' ? heroMaterial(p.mat) : p.mat));
     m.name = p.name;
     m.castShadow = p.castShadow ?? !transparent;
@@ -115,5 +123,6 @@ export function assemble(parts: HeroPart[], override?: THREE.Material): HeroCar 
 
 export function buildHeroTaxi(o: HeroOpts & { override?: THREE.Material } = {}): HeroCar {
   const shell = buildShell({ tol: o.tol, maxLen: o.maxLen });
-  return assemble(shell.parts, o.override);
+  const parts = [...shell.parts, ...buildLamps(shell.fine, shell.coarse), ...buildTrim(shell.fine, shell.coarse, { plate: o.plate ?? 'SHD 3187M', sign: o.sign ?? 'TAXI' })];
+  return assemble(parts, o.override);
 }

@@ -698,7 +698,7 @@ export function hem(m: SMesh, loops: number[][], o: HemOpts): SMesh {
       for (let k = 0; k <= seg; k++) {
         const th = (k / seg) * (Math.PI / 2), s = Math.sin(th), c = Math.cos(th);
         const q: V3 = [p[0] + o.r * (s * b[0] - (1 - c) * n[0]), p[1] + o.r * (s * b[1] - (1 - c) * n[1]), p[2] + o.r * (s * b[2] - (1 - c) * n[2])];
-        ring.push(out.addV(q, norm([c * n[0] + s * b[0], c * n[1] + s * b[1], c * n[2] + s * b[2]]), i / cnt, k / (seg + 1), lerp(m.ao[run[i]], 0.75, k / seg)));
+        ring.push(out.addV(q, norm([c * n[0] + s * b[0], c * n[1] + s * b[1], c * n[2] + s * b[2]]), i / cnt, k / (seg + 1), lerp(m.ao[run[i]], 0.82, (k / seg) ** 2)));
       }
       const foot: V3 = [p[0] + o.r * b[0] - (o.r + o.depth) * n[0], p[1] + o.r * b[1] - (o.r + o.depth) * n[1], p[2] + o.r * b[2] - (o.r + o.depth) * n[2]];
       ring.push(out.addV(foot, b, i / cnt, 1, o.aoDeep ?? 0.12));
