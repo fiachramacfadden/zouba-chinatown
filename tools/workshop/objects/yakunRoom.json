@@ -155,5 +155,55 @@
   }
  },
  "refs": [],
- "fallsShort": []
+ "fallsShort": [
+  "Items 2 to 6 of the brief are not rebuilt yet: the furniture, counter, kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
+ ],
+ "sheetPrefix": "yakun",
+ "roomShots": [
+  [
+   "door",
+   "From the front door, looking in"
+  ],
+  [
+   "counter",
+   "The counter, from where a customer waits"
+  ],
+  [
+   "diner",
+   "A seated diner's eye, at a table by the Erskine Rd wall"
+  ],
+  [
+   "back",
+   "From the back of the room, looking to the street"
+  ]
+ ],
+ "detailShots": [
+  [
+   "tabletop",
+   "a table top with a set on it"
+  ],
+  [
+   "stool",
+   "a stool"
+  ],
+  [
+   "skirting",
+   "the wall at the skirting"
+  ],
+  [
+   "counterfront",
+   "the counter front"
+  ],
+  [
+   "menu",
+   "the menu board"
+  ]
+ ],
+ "lodShot": "door",
+ "done": [
+  "1. Walls and floor: baked plaster, wall tiles, floor planks and quarry tiles (albedo, normal, roughness) under a wear map of this room; tiled dado with skirting and capping; doors, hatch, beams, duct, cable tray, sprinkler main; plates, conduit, trunking, distribution board, air-conditioner with pipe run, extinguisher, exit signs, clock, fans, cameras, frames, mat, thresholds; cracks, scuffs, stool arcs."
+ ],
+ "detailsFallShort": [
+  "Items 2 to 6 of the brief are not rebuilt yet: the furniture, counter, kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
+ ]
 }

@@ -9,7 +9,10 @@
 import { applyWalkinLight, type WalkinLightSpec } from '../walkinLight';
 import * as THREE from 'three';
 import { YAKUN_RING } from '../../game/cornerFeatures';
-import { YK_PORCH, YK_SIDE_DOOR, YK_SIDE_DOOR_H } from './yakunShell';
+import { YK_SIDE_DOOR_H } from './yakunShell';
+import { openRoom } from '../room/setup';
+import { buildWallPrint, buildWalls, paintWear } from './yakunWalls';
+import { paintPrint } from './yakunPrint';
 import type { InteriorFrame, InteriorLayout, Rect } from '../registry';
 import type { InteriorDef, InteriorPerson } from '../types';
 import { ageSurface, CN_FONT, EN_FONT, fitText, type AtlasRegion, type Builder, type MatSpec, type RoomAtlas } from '../kit';
@@ -31,18 +34,7 @@ import {
   tray,
 } from '../props';
 
-const MAROON = '#7a1f2b';
-const W = 4.81; // C-D frontage (OSM outline)
-const PORCH = YK_PORCH; // five-foot way
-const FT = 0.2; // front wall
-const IN0 = PORCH + FT; // inner face of the front wall
-const DEPTH = 21;
-const H = 4.0;
-const WT = 0.12;
-const SIDE_DOOR = YK_SIDE_DOOR; // Erskine Rd door (game unit -44.9, 37.2)
-const FRONT_DOOR: [number, number] = [0.62, 1.62];
-const WELL: [number, number] = [12, 16]; // skylight bay
-const WELL_H = 7.0;
+import { DEPTH, FRONT_DOOR, FT, H, IN0, LEFT_STOOL_X, LEFT_TABLE_X, MAROON, PORCH, RIGHT_STOOL_X, RIGHT_TABLE_X, SIDE_DOOR, TABLE_T, W, WELL, WELL_H, WT } from './yakunDims';
 
 /** The frame: origin at the Erskine Rd corner (C), x along the South Bridge Rd front toward D, z inward along Erskine Rd. */
 export function yakunFrame(): InteriorFrame {
@@ -51,10 +43,6 @@ export function yakunFrame(): InteriorFrame {
   const nx = dx / l, nz = dz / l; // outward normal of the SBR front = along B->C
   return { ox: C[0], oz: C[1], ax: -nz, az: nx, nx, nz, floorY: 0.135 };
 }
-
-const TABLE_T = [12.7, 14.5, 16.3, 18.1, 19.9];
-const LEFT_TABLE_X = 0.45, LEFT_STOOL_X = 1.06;
-const RIGHT_TABLE_X = W - 0.44, RIGHT_STOOL_X = W - 1.05;
 
 function layout(): InteriorLayout {
   const solids: Rect[] = [
@@ -303,16 +291,6 @@ function hangingSign(c: CanvasRenderingContext2D, w: number, h: number, en: stri
   c.strokeRect(3, 3, w - 6, h - 6);
 }
 
-function exitArt(c: CanvasRenderingContext2D, w: number, h: number) {
-  c.fillStyle = '#0c8a4a';
-  c.fillRect(0, 0, w, h);
-  c.fillStyle = '#ffffff';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.font = `700 ${Math.round(h * 0.6)}px ${EN_FONT}`;
-  c.fillText('◀EXIT', w / 2, h / 2 + 2);
-}
-
 function promoPanel(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = '#f6efe1';
   c.fillRect(0, 0, w, h);
@@ -342,76 +320,6 @@ function promoPanel(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = MAROON;
   c.fillRect(w * 0.88, h * 0.1, w * 0.08, w * 0.08);
   ageSurface(c, w, h, 0.05, 7);
-}
-
-/** Retro illustrated wall posters (original artwork in the spirit of the shop's vintage posters). */
-function poster(c: CanvasRenderingContext2D, w: number, h: number, k: number) {
-  const bgs = ['#f3e3c3', '#e9573f', '#2f6b5e', '#f2c14e'];
-  const fg = ['#7a1f2b', '#fff4dc', '#fbeed3', '#5a2a1a'];
-  c.fillStyle = bgs[k];
-  c.fillRect(0, 0, w, h);
-  c.fillStyle = fg[k];
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  if (k === 0) {
-    c.font = `700 ${Math.round(w * 0.13)}px Georgia,serif`;
-    c.fillText('KAYA', w / 2, h * 0.14);
-    c.fillText('TOAST', w / 2, h * 0.27);
-    c.fillStyle = '#e2b26c';
-    c.beginPath();
-    c.moveTo(w * 0.2, h * 0.7);
-    c.lineTo(w * 0.8, h * 0.7);
-    c.lineTo(w * 0.5, h * 0.4);
-    c.closePath();
-    c.fill();
-    c.fillStyle = '#5c8f39';
-    c.fillRect(w * 0.27, h * 0.6, w * 0.46, h * 0.03);
-    c.fillStyle = '#7a1f2b';
-    c.font = `italic 400 ${Math.round(w * 0.07)}px Georgia,serif`;
-    c.fillText('since 1944', w / 2, h * 0.86);
-  } else if (k === 1) {
-    c.font = `700 ${Math.round(w * 0.1)}px ${EN_FONT}`;
-    c.fillText('HOW DO YOU', w / 2, h * 0.12);
-    c.fillText('LIKE YOUR EGGS?', w / 2, h * 0.22);
-    c.fillStyle = '#fff';
-    c.beginPath();
-    c.ellipse(w * 0.5, h * 0.55, w * 0.3, h * 0.18, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#f6b81c';
-    c.beginPath();
-    c.arc(w * 0.5, h * 0.55, w * 0.12, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#fff4dc';
-    c.font = `500 ${Math.round(w * 0.07)}px ${EN_FONT}`;
-    c.fillText('soy sauce · white pepper', w / 2, h * 0.86);
-  } else if (k === 2) {
-    c.font = `700 ${Math.round(w * 0.16)}px Georgia,serif`;
-    c.fillText('KOPI', w / 2, h * 0.16);
-    c.fillStyle = '#fbeed3';
-    c.beginPath();
-    c.ellipse(w * 0.5, h * 0.68, w * 0.32, h * 0.05, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillRect(w * 0.33, h * 0.42, w * 0.34, h * 0.24);
-    c.fillStyle = '#6b3d1f';
-    c.fillRect(w * 0.35, h * 0.43, w * 0.3, h * 0.03);
-    c.fillStyle = '#fbeed3';
-    c.font = `500 ${Math.round(w * 0.075)}px ${EN_FONT}`;
-    c.fillText('the way you like it', w / 2, h * 0.86);
-  } else {
-    c.fillStyle = '#7a1f2b';
-    c.fillRect(w * 0.3, h * 0.12, w * 0.4, w * 0.4);
-    c.fillStyle = '#fff';
-    c.font = `700 ${Math.round(w * 0.15)}px "Kaiti SC","STKaiti",${CN_FONT}`;
-    c.fillText('亞', w / 2, h * 0.12 + w * 0.12);
-    c.fillText('寬', w / 2, h * 0.12 + w * 0.29);
-    c.fillStyle = '#5a2a1a';
-    c.font = `700 ${Math.round(w * 0.08)}px ${EN_FONT}`;
-    c.fillText('Ya Kuan Coffeestall', w / 2, h * 0.62);
-    c.font = `400 ${Math.round(w * 0.065)}px ${EN_FONT}`;
-    c.fillText('Telok Ayer Basin, 1944', w / 2, h * 0.72);
-    c.fillText('Far East Square, 1998', w / 2, h * 0.8);
-  }
-  ageSurface(c, w, h, 0.12, k + 11);
 }
 
 function smallCard(c: CanvasRenderingContext2D, w: number, h: number, l1: string, l2: string, bg: string, fg: string) {
@@ -452,7 +360,13 @@ function archWall(b: Builder, mat: MatSpec, x: number, z0: number, z1: number, t
   b.extrude(mat, shape, 0.22, x, 0, z0, -Math.PI / 2);
 }
 
-function build(b: Builder, atlas: RoomAtlas) {
+function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
+  // the room's fabric and everything rebuilt to the room standard (docs/interiors/ROOM_STANDARD.md)
+  const res = openRoom(lod, b.ao, { wear: paintWear, set: () => {}, print: paintPrint });
+  buildWalls(res.kit, res.wear);
+  buildWallPrint(res.kit);
+  root.userData.roomStats = res.finish(root);
+
   const A = (w: number, h: number, f: (c: CanvasRenderingContext2D, w: number, h: number) => void): AtlasRegion => atlas.paint(w, h, f);
   const R = {
     sign: A(1100, 260, yakunSign),
@@ -462,11 +376,8 @@ function build(b: Builder, atlas: RoomAtlas) {
     ledFood: A(360, 150, (c, w, h) => ledBoard(c, w, h, 'FOOD COLLECTION 食物', '524', '525', '522', MAROON, '#ffffff')),
     pickup: A(360, 140, (c, w, h) => hangingSign(c, w, h, 'PICK UP HERE', '取餐处')),
     trayRet: A(360, 140, (c, w, h) => hangingSign(c, w, h, 'TRAY RETURN POINT', '回收处')),
-    exit: A(200, 72, exitArt),
     promo: A(640, 300, promoPanel),
-    posters: [0, 1, 2, 3].map((k) => A(300, 420, (c, w, h) => poster(c, w, h, k))),
     trayCard: A(120, 170, (c, w, h) => smallCard(c, w, h, 'Tray Return', 'Point 回收处', '#f6e7a1', '#7a1f2b')),
-    staff: A(260, 80, (c, w, h) => smallCard(c, w, h, 'STAFF ONLY', '员工专用', '#f4f4f1', '#7a1f2b')),
     num: A(140, 60, (c, w, h) => smallCard(c, w, h, '297/297A', '', 'rgba(0,0,0,0)', '#222222')),
   };
 
@@ -562,89 +473,7 @@ function build(b: Builder, atlas: RoomAtlas) {
     b.box(pillarWhite, wx, 7.5, facT(wx, 0.08), 1.5, 0.12, 0.16, FAC_RY);
   }
 
-  // ---- room shell
-  b.floor(plankFloor, WT, IN0, 1.95, 7.6, 0.015);
-  b.floor(plankFloor, WT, 7.6, W - WT, DEPTH - WT, 0.015);
-  b.floor(kitchenFloor, 1.95, IN0, W - WT, 7.6, 0.015);
-  // ceiling with the skylight well open
-  b.floor(ceilingPaint, 0, IN0, W, WELL[0], H, false);
-  b.floor(ceilingPaint, 0, WELL[1], W, DEPTH, H, false);
-  // left (Erskine Rd) wall: white plaster, door gap
-  const leftWall = (z0: number, z1: number, y0: number, y1: number) => b.wall(plasterWhite, WT, z0, WT, z1, y0, y1, [1, 0]);
-  leftWall(IN0, SIDE_DOOR[0], 0, H);
-  leftWall(SIDE_DOOR[1], DEPTH, 0, H);
-  leftWall(SIDE_DOOR[0], SIDE_DOOR[1], 2.45, H);
-  b.slab(plasterWhite, 0, 0, SIDE_DOOR[0] - 0.05, WT, 2.5, SIDE_DOOR[0]);
-  b.slab(plasterWhite, 0, 0, SIDE_DOOR[1], WT, 2.5, SIDE_DOOR[1] + 0.05);
-  b.slab(plasterWhite, 0, 2.45, SIDE_DOOR[0], WT, 2.55, SIDE_DOOR[1]);
-  // side door: glass leaf open against the wall, maroon frame
-  b.slab(maroonGloss, WT, 0, SIDE_DOOR[0] - 0.05, WT + 0.03, 2.5, SIDE_DOOR[0]);
-  b.slab(maroonGloss, WT, 0, SIDE_DOOR[1], WT + 0.03, 2.5, SIDE_DOOR[1] + 0.05);
-  b.slab(maroonGloss, WT, 2.45, SIDE_DOOR[0] - 0.05, WT + 0.03, 2.52, SIDE_DOOR[1] + 0.05);
-  b.panel({ ...M.glass, side: THREE.DoubleSide }, WT + 0.6, 1.2, SIDE_DOOR[1] + 0.02, 1.2, 2.3, 0);
-  b.slab(M.steel, 0, 0, SIDE_DOOR[0], WT + 0.05, 0.012, SIDE_DOOR[1]);
-  // right (party) wall: white tiles by the kitchen, marble-look panels in the dining room, maroon pinstripe
-  b.wall(whiteTile, W - WT, IN0, W - WT, 8.2, 0, H, [-1, 0]);
-  b.wall(marbleWall, W - WT, 8.2, W - WT, DEPTH, 0, H, [-1, 0]);
-  b.slab(maroonGloss, W - WT - 0.02, 1.14, 11.9, W - WT, 1.18, DEPTH - WT);
-  // back wall with the door to the back of house
-  b.wall(plasterWhite, 0, DEPTH - WT, W, DEPTH - WT, 0, H, [0, -1]);
-  b.slab({ color: '#ebe9e3', roughness: 0.5 }, 3.3, 0, DEPTH - WT - 0.04, 4.2, 2.15, DEPTH - WT);
-  b.box(M.chrome, 3.4, 1.0, DEPTH - WT - 0.07, 0.03, 0.03, 0.25);
-  b.panel(ATLAS, 3.75, 1.75, DEPTH - WT - 0.045, 0.5, 0.15, Math.PI, R.staff);
-  // inner face of the front wall (seen from the corridor)
-  b.wall(whiteTile, 0, IN0, FRONT_DOOR[0], IN0, 0, H, [0, 1]);
-  b.wall(whiteTile, FRONT_DOOR[0], IN0, FRONT_DOOR[1], IN0, 2.35, H, [0, 1]);
-  b.wall(whiteTile, FRONT_DOOR[1], IN0, 2.0, IN0, 0, H, [0, 1]);
-  b.wall(whiteTile, 2.0, IN0, 4.35, IN0, 0, 1.02, [0, 1]);
-  b.wall(whiteTile, 2.0, IN0, 4.35, IN0, 2.62, H, [0, 1]);
-  b.wall(whiteTile, 4.35, IN0, W, IN0, 0, H, [0, 1]);
-  exitSign(b, 1.12, 2.62, IN0 + 0.05, 0, R.exit);
-  exitSign(b, WT + 0.05, 2.75, (SIDE_DOOR[0] + SIDE_DOOR[1]) / 2, Math.PI / 2, R.exit);
-
-  // ---- skylight well: white light-well walls, glazed roof behind white louvre fins, maroon portal frame
-  for (const x of [WT, W - WT]) b.wall(plasterWhite, x, WELL[0], x, WELL[1], H, WELL_H, [x < 1 ? 1 : -1, 0]);
-  b.wall(plasterWhite, 0, WELL[0], W, WELL[0], H, WELL_H, [0, 1]);
-  b.wall(plasterWhite, 0, WELL[1], W, WELL[1], H, WELL_H, [0, -1]);
-  b.floor(skyGlow, 0, WELL[0], W, WELL[1], WELL_H, false, 1);
-  for (let z0 = WELL[0] + 0.25; z0 < WELL[1] - 0.1; z0 += 0.42) b.box(M.whitePaint, W / 2, WELL_H - 0.42, z0, W - 0.3, 0.32, 0.05);
-  for (const zf of WELL) {
-    for (const x of [0.27, W - 0.27]) b.box(maroon, x, 0, zf, 0.3, WELL_H, 0.45);
-    b.box(maroon, W / 2, H - 0.42, zf, W, 0.42, 0.45);
-  }
-  b.box(maroon, 0.27, WELL_H - 0.4, (WELL[0] + WELL[1]) / 2, 0.3, 0.4, WELL[1] - WELL[0]);
-  b.box(maroon, W - 0.27, WELL_H - 0.4, (WELL[0] + WELL[1]) / 2, 0.3, 0.4, WELL[1] - WELL[0]);
-  domePendant(b, 1.6, 13.2, WELL_H, 3.9);
-  domePendant(b, 3.3, 14.2, WELL_H, 3.6);
-  domePendant(b, 2.2, 15.3, WELL_H, 4.0);
-
-  // ---- ceiling services: maroon beams, white duct, cable tray, red sprinkler main, air-con, downlights
-  for (const zb of [5.3, 8.4, 19.4]) b.box(maroon, W / 2, H - 0.38, zb, W, 0.38, 0.35);
-  b.box(maroon, 1.0, H - 0.3, (IN0 + DEPTH) / 2, 0.25, 0.3, DEPTH - IN0);
-  {
-    const g = new THREE.CylinderGeometry(0.16, 0.16, DEPTH - IN0 - 0.4, 16, 1, true);
-    g.rotateX(Math.PI / 2);
-    g.translate(1.75, H - 0.55, (IN0 + DEPTH) / 2);
-    b.geo({ color: '#eeeeea', roughness: 0.45, metalness: 0.3 }, g);
-  }
-  b.box({ color: '#f4f4f1', roughness: 0.5 }, 2.95, H - 0.62, (IN0 + DEPTH) / 2, 0.3, 0.05, DEPTH - IN0 - 0.4);
-  for (const x of [2.8, 3.1]) b.box({ color: '#f4f4f1', roughness: 0.5 }, x, H - 0.62, (IN0 + DEPTH) / 2, 0.015, 0.08, DEPTH - IN0 - 0.4);
-  for (let zz = IN0 + 0.8; zz < DEPTH - 0.6; zz += 1.6) b.cyl(M.whitePaint, 2.95, H - 0.57, zz, 0.008, 0.008, 0.57, 4);
-  {
-    const g = new THREE.CylinderGeometry(0.035, 0.035, DEPTH - IN0 - 0.4, 8, 1, true);
-    g.rotateX(Math.PI / 2);
-    g.translate(0.38, H - 0.15, (IN0 + DEPTH) / 2);
-    b.geo({ color: '#b3242a', roughness: 0.5 }, g);
-  }
-  cassetteAC(b, 2.6, 10.6, H);
-  cassetteAC(b, 2.6, 18.0, H);
-  for (const zz of [3.4, 5.0, 6.6, 9.5, 11.2, 17.0, 19.0, 20.4]) {
-    downlight(b, 1.0, H - 0.3, zz, MAROON);
-    if (zz > 8.6) downlight(b, 3.7, H, zz, MAROON);
-  }
-
   // ---- kitchen: back counter with toasters, kopi urns, cups; partition; the order counter and its signs
-  b.slab(kitchenWhite, 1.9, 0, IN0, 2.0, H, 5.4); // partition along the corridor
   b.slab(kitchenWhite, 4.05, 0, IN0 + 0.15, W - WT, 0.88, 7.3);
   b.slab(steelTop, 4.02, 0.88, IN0 + 0.12, W - WT, 0.92, 7.33);
   for (const zz of [3.0, 4.1]) {
@@ -736,8 +565,6 @@ function build(b: Builder, atlas: RoomAtlas) {
     cupSaucer(b, x + 0.08, 0.768, t + 0.09, null);
   }
 
-  // ---- retro posters on the Erskine Rd wall
-  [[9.6, 0], [12.9, 1], [16.4, 2], [19.2, 3]].forEach(([zz, k]) => framedPrint(b, WT + 0.02, 2.3, zz, 0.62, 0.86, [1, 0], R.posters[k], '#3b2a20'));
 }
 
 // ---------------------------------------------------------------- people, lights, counter
@@ -814,11 +641,13 @@ export const YAKUN: InteriorDef = {
   cn: '亚宽咖椰吐司',
   fixed: () => ({ frame: yakunFrame() }),
   layout,
-  build: ({ b, atlas }) => build(b, atlas),
+  build: ({ b, atlas, root, lod }) => build(b, atlas, root, lod ?? 0),
   people,
   // lit from its own fixtures and openings (walkinLight.ts), not from the shared pool lights
   lights: () => [],
   lit: (root, frame) => applyWalkinLight(root, frame, lightSpec()),
   counters: () => [{ spot: 'interior-yakun', menu: 'yakun', x: 3.1, z: 8.75 }],
   ambience: 'cafe',
+  // full detail inside and at the doors, the shell and furniture from the street, a sketch from across the junction
+  levels: [10, 40],
 };
