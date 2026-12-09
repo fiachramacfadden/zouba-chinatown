@@ -284,6 +284,7 @@ export class MaxwellDressing {
     const fridgeBody = this.keep(new THREE.MeshPhysicalMaterial({ color: '#f2f2f0', roughness: 0.35, clearcoat: 0.4 }));
     const fridgeRed = this.keep(new THREE.MeshPhysicalMaterial({ color: '#b5161b', roughness: 0.35, clearcoat: 0.6 }));
     const ledStrip = this.keep(new THREE.MeshBasicMaterial({ color: '#d8ecff' }));
+    ledStrip.userData.probeBoost = 24;
     const wood = this.keep(new THREE.MeshStandardMaterial({ color: '#b98a55', roughness: 0.75 }));
     const kick = this.keep(new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 0.6, metalness: 0.4 }));
     const bamboo = this.keep(new THREE.MeshStandardMaterial({ color: '#c9a46a', roughness: 0.8 }));
@@ -776,14 +777,30 @@ export class MaxwellDressing {
     const cam = new THREE.CubeCamera(0.2, 120, cube);
     const p = new THREE.Vector3(-7.5, F + 1.7, 0).applyMatrix4(this.root.matrixWorld);
     cam.position.copy(p);
+    // emitters at their real brightness relative to the lit surfaces, for the capture only (maxwellHall.ts probeBoost)
+    const boosted: [THREE.Material, number][] = [];
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (!m || Array.isArray(m) || !m.userData.probeBoost || boosted.some((b) => b[0] === m)) return;
+      boosted.push([m, m.userData.probeBoost as number]);
+    });
+    const boost = (on: boolean) => {
+      for (const [m, k] of boosted) {
+        const f = on ? k : 1 / k;
+        if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) (m as THREE.MeshStandardMaterial).emissiveIntensity *= f;
+        else (m as THREE.MeshBasicMaterial).color.multiplyScalar(f);
+      }
+    };
     const steamVis = this.steam?.mesh.visible;
     if (this.steam) this.steam.mesh.visible = false;
     const prevTarget = renderer.getRenderTarget();
     const prevXr = renderer.xr.enabled;
     renderer.xr.enabled = false;
     try {
+      boost(true);
       cam.update(renderer, scene);
     } finally {
+      boost(false);
       renderer.setRenderTarget(prevTarget);
       renderer.xr.enabled = prevXr;
       if (this.steam && steamVis !== undefined) this.steam.mesh.visible = steamVis;

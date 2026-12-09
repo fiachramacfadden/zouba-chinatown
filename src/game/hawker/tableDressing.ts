@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { MX_FLOOR } from '../maxwellStalls';
 import { MX_STOOL_COLOUR, MX_TABLE_COLOURS, mxTableColour } from '../maxwellHall';
+import { useHallProbe } from '../maxwellLight';
 import { rand } from '../hawkerArt';
 import { dishAtlasImage, dishCell, DISH_COLS } from './dishPhotos';
 import * as G from './propGeo';
@@ -380,6 +381,9 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
   const stoolMap = keep(stoolTexture());
   const stoolMat = keep(new THREE.MeshPhysicalMaterial({ color: MX_STOOL_COLOUR, map: stoolMap, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }));
   const rimMats = MX_TABLE_COLOURS.map((c) => keep(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15 })));
+  // the hall probe, box-projected (maxwellLight.ts): the tops carry the roof, the skylights and the lit stalls as
+  // the broad pale sheen of the 2024-05-14 photographs
+  for (const m of [topMat, stoolMat, ...rimMats]) useHallProbe(m);
   const blackSteel = keep(new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.45, metalness: 0.6 }));
   const shadowMat = keep(new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: keep(contactShadowTexture()), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   const cup = cupTextures();

@@ -10,7 +10,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { PhotoMode } from './photoMode';
 import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
-import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, roofOverhead, sunBox, waoParams } from './worldAO';
+import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, PPL_MAX, pplParams, pplSpots, roofOverhead, ssrParams, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
@@ -744,6 +744,7 @@ export class GameEngine {
     // Photographic pipeline: HDRI IBL + photo sky, N8AO, bloom, ACES, SMAA, camera grade.
     bootMark('renderer');
     this.pipeline = new RenderPipeline(this.renderer, this.scene, this.camera, container.clientWidth, container.clientHeight);
+    this.pipeline.ssrPass.flag = ssrParams;
     this.composer = this.pipeline.composer;
     this.bloomPass = this.pipeline.bloomPass;
     this.loadDaytimeHdriSky();
@@ -1360,6 +1361,42 @@ export class GameEngine {
 
   private adaptAt = 0;
   private adaptNow = 1;
+  private _pplD = new Float32Array(PPL_MAX);
+  /**
+   * People's contact shade (worldAO.ts PPL): the people nearest the camera, within 30 m (8 on the low tier), and the
+   * player on foot. Seated diners get a wider disc (chair and legs).
+   */
+  private updatePeopleShade() {
+    const c = this.camera.position;
+    const cap = this.quality.tier === 'low' ? 8 : PPL_MAX;
+    const D = this._pplD;
+    let n = 0;
+    const put = (x: number, y: number, z: number, r: number) => {
+      const d = (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z);
+      if (d > 900) return;
+      let i = n;
+      if (n === cap) {
+        if (d >= D[cap - 1]) return;
+        i = cap - 1;
+      } else n++;
+      // insertion into the sorted list
+      while (i > 0 && D[i - 1] > d) {
+        D[i] = D[i - 1];
+        pplSpots[i].copy(pplSpots[i - 1]);
+        i--;
+      }
+      D[i] = d;
+      pplSpots[i].set(x, y, z, r);
+    };
+    for (const p of this.people) {
+      const o = p.obj;
+      if (!o.visible || o.parent === null) continue;
+      put(o.position.x, o.position.y, o.position.z, p.kind === 'diner' ? 0.62 : 0.5);
+    }
+    if (!this.activeVehicle && this.playerRoot.visible) put(this.playerRoot.position.x, this.playerRoot.position.y, this.playerRoot.position.z, 0.5);
+    pplParams.x = n;
+  }
+
   private updateSunShadowFollow() {
     // The box sits ahead of the camera (little of it is wasted behind the viewer) and moves in whole
     // steps of the shadow map's own grid, measured in the light's view, so shadow edges never crawl.
@@ -4112,13 +4149,17 @@ export class GameEngine {
       u.uNightFactor.value = 1.0;
       u.uDusk.value = 0.0;
       this.scene.background = new THREE.Color('#121826');
-      this.scene.environmentIntensity = 0.2;
+      // the environment is still the daytime sky: at night it only tinted everything blue
+      this.scene.environmentIntensity = 0.1;
       this.setFog('#26272d', 0.0018);
-      this.hemiLight.color.set('#6f80a0');
+      // No moonlit blue: every dated night photograph of these streets (set7: 2014-02-14 22:37, 2009-01-03 20:17,
+      // 2012-10-17 20:19, 2014-02-15 23:17) shows the ground and walls in warm lamp and shop light with a near-black
+      // sky, and no cool cast in the shadows. The sky's share is a dim, neutral-warm glow of the light-polluted haze.
+      this.hemiLight.color.set('#7f7a74');
       this.hemiLight.groundColor.set(DAY_HEMI_GROUND);
       this.hemiLight.intensity = 0.5;
-      this.sunLight.color.set('#a9bcd8');
-      this.sunLight.intensity = 0.45;
+      this.sunLight.color.set('#b4b8c2');
+      this.sunLight.intensity = 0.22;
       // the scanned towers keep their sunlit daytime photo: at night they stood out like floodlit
       // white walls over the dark streets
       this.tileLum.value.setRGB(0.2, 0.21, 0.26);
@@ -7229,6 +7270,7 @@ export class GameEngine {
     this.frameDt = dt;
     this.crowd.rebuild(this.people);
     this.crowd.steer(dt, now, this.playerPos.x, this.playerPos.z, !this.activeVehicle);
+    this.updatePeopleShade();
     this.chaos.update(dt, now);
     this.applySeatedPoses();
     this.life.apply(now, this.camera.position);

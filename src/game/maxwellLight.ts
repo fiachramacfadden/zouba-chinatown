@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hallAmbient, hallFrame, hallSize, hallStall } from './worldAO';
+import { hallAmbient, hallFrame, hallSize, hallStall, hallTubes } from './worldAO';
 import { MX_FLOOR, MX_INNER_FRONT, MX_OUTER_FRONT, MX_ROW_END, MX_ROW_START, MX_SLOT_W, maxwellStallLayout } from './maxwellStalls';
 
 /**
@@ -35,6 +35,7 @@ const U = {
   uHlOpen: { value: Array.from({ length: 26 }, () => new THREE.Vector4(1, 1, 1, 1)) },
   /** the hall's reflection probe: its position in hall-local metres (see setHallEnv) */
   uHlProbe: { value: new THREE.Vector3(-7.5, MX_FLOOR + 1.7, 0) },
+  uHlProbeOn: { value: 0 },
 };
 
 /** hall surfaces that reflect the hall probe (tagged userData.hallEnv in maxwellHall.ts) */
@@ -48,17 +49,65 @@ const envMats: THREE.MeshStandardMaterial[] = [];
  */
 export function setHallEnv(tex: THREE.Texture | null, probeWorld?: THREE.Vector3) {
   if (probeWorld) U.uHlProbe.value.copy(probeWorld).applyMatrix4(U.uHlInv.value);
-  for (const m of envMats) {
+  probeOn.value = tex ? 1 : 0;
+  for (const m of [...envMats, ...probeMats]) {
     if (m.envMap === tex) continue;
     m.envMap = tex;
     m.needsUpdate = true;
   }
+  // the close-up dressing is disposed with its probe: drop its materials
+  if (!tex) probeMats.clear();
+}
+
+/** 1 while the hall probe is in place (until the first capture the dressing still has the sky) */
+const probeOn = U.uHlProbeOn;
+/** materials outside the hall's own mesh that reflect the hall probe (useHallProbe) */
+const probeMats = new Set<THREE.MeshStandardMaterial>();
+
+/**
+ * The hall probe, box-projected, on a material that is not part of the hall's own mesh: the close-up dressing's
+ * table tops, rims and stools, the steel, glass and melamine of the stalls (hawker/propMats.ts, shared with the
+ * shop rooms). Only points inside the hall's box take the probe as a local reflection, and only once it has been
+ * captured; everywhere else the material keeps the sky environment and its sky-visibility term (worldAO.ts).
+ * Without this the gloss under the roof reflected the sky darkened by the roof's shade: no sheen at all.
+ */
+export function useHallProbe(m: THREE.MeshStandardMaterial) {
+  probeMats.add(m);
+  if (m.userData.hallProbe) return;
+  m.userData.hallProbe = true;
+  const prev = m.onBeforeCompile;
+  const prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    Object.assign(sh.uniforms, { uHlInv: U.uHlInv, uHlRot: U.uHlRot, uHlProbe: U.uHlProbe, uHlProbeOn: U.uHlProbeOn });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHlW;').replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+{
+  vec4 hw = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  hw = instanceMatrix * hw;
+  #endif
+  vHlW = (modelMatrix * hw).xyz;
+}`
+    );
+    sh.fragmentShader = '#define ZB_HALL_PROBE\n' + sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHlW;\nuniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlProbe;')
+      .replace('#include <envmap_physical_pars_fragment>', ENV_PARS);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : '') + '|hallProbe';
+  m.needsUpdate = true;
 }
 
 /** world y of the hall's roof plane used for the box projection: the truss chords, about 7.4 m over the floor */
 const PROBE_BOX_TOP = MX_FLOOR + 7.4;
 
-const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
+const ENV_PARS = `
+uniform float uHlProbeOn;
+// set where the hall probe is the reflection (inside the hall's box, probe captured): worldAO.ts then leaves the
+// reflection at full strength instead of scaling it by the sky visibility
+float zbHlHit = 0.0;
+` + THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
   'reflectVec = inverseTransformDirection( reflectVec, viewMatrix );',
   `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
 			{
@@ -70,7 +119,10 @@ const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
 				const vec3 bmin = vec3( -17.0, ${(MX_FLOOR - 0.05).toFixed(2)}, ${(-(HALF_LEN + 1)).toFixed(1)} );
 				vec3 tf = max( ( bmax - bp ) / br, ( bmin - bp ) / br );
 				float bt = min( min( tf.x, tf.y ), tf.z );
-				if ( bt > 0.0 && abs( bp.x ) < 17.0 && abs( bp.z ) < ${(HALF_LEN + 1).toFixed(1)} ) reflectVec = normalize( uHlRot * ( bp + br * bt - uHlProbe ) );
+				if ( bt > 0.0 && abs( bp.x ) < 17.0 && abs( bp.z ) < ${(HALF_LEN + 1).toFixed(1)} && bp.y < ${PROBE_BOX_TOP.toFixed(2)} && uHlProbeOn > 0.5 ) {
+					reflectVec = normalize( uHlRot * ( bp + br * bt - uHlProbe ) );
+					zbHlHit = 1.0;
+				}
 			}`
 );
 if (!ENV_PARS.includes('uHlProbe')) console.warn('maxwellLight: env chunk changed, no box projection');
@@ -108,6 +160,8 @@ function setNight(night: boolean) {
   v(SIGN, night ? stallLight.signNight : stallLight.signDay, U.uHlSign.value);
   v(FOOD, night ? stallLight.foodNight : stallLight.foodDay, U.uHlFood.value);
   hallStall.set(night ? stallLight.peopleNight : stallLight.peopleDay, night ? stallLight.signNight : stallLight.signDay, 0, 0);
+  // the same rows and skylights as key light for the people in the hall (worldAO.ts HALL)
+  hallTubes.set(U.uHlTube.value.x, U.uHlTube.value.y, U.uHlTube.value.z, s);
   const a = night ? hallLight.ambNight : hallLight.ambDay;
   hallAmbient.set(a[0], a[1], a[2], night ? hallLight.leakNight : hallLight.leakDay);
 }

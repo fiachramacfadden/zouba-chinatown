@@ -416,12 +416,139 @@ void main() {
   }
 }
 
+/**
+ * Screen-space reflections, high tier only. Sharp reflections of what is on screen in the near-mirror surfaces
+ * (puddles and wet paving, car clearcoat, glazing, polished stone): the environment map and the hall probe only
+ * hold the sky or one room, so a wet street could not mirror the shophouses across it, nor a car door the street.
+ * Input: the colour after AO, whose alpha carries each pixel's mirror reflectance (worldAO.ts SSR_ALPHA, 1 - k),
+ * and N8AO's depth. Normals come from the depth (the nearer neighbour on each axis, so silhouettes keep theirs).
+ * The ray marches in view space with growing steps (jittered per pixel; SMAA smooths the rest) and a binary
+ * refinement; hits fade at the screen edge and with distance, and the result replaces k of the pixel (Fresnel
+ * blend), so the environment's reflection is not simply doubled. No extra render target: it reads one composer
+ * buffer and writes the other.
+ */
+class SsrPass extends Pass {
+  private mat: THREE.ShaderMaterial;
+  private quad: FullScreenQuad;
+  /** set by the engine: the shared flag the materials read (worldAO.ts ssrParams) */
+  flag: THREE.Vector4 | null = null;
+  constructor(
+    private camera: THREE.PerspectiveCamera,
+    private depth: () => THREE.Texture | null
+  ) {
+    super();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        tColor: { value: null },
+        tDepth: { value: null },
+        uProj: { value: new THREE.Matrix4() },
+        uInvProj: { value: new THREE.Matrix4() },
+        uRes: { value: new THREE.Vector2(1, 1) },
+        uNF: { value: new THREE.Vector2(0.1, 1000) },
+        uMaxDist: { value: 45 },
+        uStr: { value: 1 },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: /* glsl */ `
+uniform sampler2D tColor; uniform sampler2D tDepth; uniform mat4 uProj; uniform mat4 uInvProj;
+uniform vec2 uRes; uniform vec2 uNF; uniform float uMaxDist; uniform float uStr;
+varying vec2 vUv;
+float dep(vec2 uv) { return texture2D(tDepth, uv).r; }
+vec3 vpos(vec2 uv, float d) { vec4 p = uInvProj * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+// view-space z (negative) of a depth-buffer value
+float vz(float d) { float z = d * 2.0 - 1.0; return -2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
+void main() {
+  vec4 c = texture2D(tColor, vUv);
+  gl_FragColor = vec4(c.rgb, 1.0);
+  float k = (1.0 - c.a) * uStr;
+  if (k < 0.004) return;
+  float d = dep(vUv);
+  if (d >= 1.0) return;
+  vec3 P = vpos(vUv, d);
+  vec2 px = 1.0 / uRes;
+  vec3 Pr = vpos(vUv + vec2(px.x, 0.0), dep(vUv + vec2(px.x, 0.0)));
+  vec3 Pl = vpos(vUv - vec2(px.x, 0.0), dep(vUv - vec2(px.x, 0.0)));
+  vec3 Pu = vpos(vUv + vec2(0.0, px.y), dep(vUv + vec2(0.0, px.y)));
+  vec3 Pd = vpos(vUv - vec2(0.0, px.y), dep(vUv - vec2(0.0, px.y)));
+  vec3 dx = abs(Pr.z - P.z) < abs(P.z - Pl.z) ? Pr - P : P - Pl;
+  vec3 dy = abs(Pu.z - P.z) < abs(P.z - Pd.z) ? Pu - P : P - Pd;
+  vec3 N = normalize(cross(dx, dy));
+  vec3 V = normalize(P);
+  if (dot(N, V) > 0.0) N = -N;
+  vec3 R = normalize(reflect(V, N));
+  float dist = -P.z;
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // geometric steps: fine near the surface (contact reflections), coarse far away
+  float t0 = 0.04 + 0.006 * dist;
+  float prevT = 0.0, t = 0.0;
+  vec2 hit = vec2(-1.0);
+  for (int i = 0; i < 36; i++) {
+    t = t0 * (pow(1.16, float(i) + jit) - 1.0) / 0.16 + t0 * 0.5;
+    if (t > uMaxDist) break;
+    vec3 Q = P + R * t;
+    if (Q.z > -uNF.x * 2.0) break;
+    vec4 cq = uProj * vec4(Q, 1.0);
+    vec2 uv = cq.xy / cq.w * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+    float sd = dep(uv);
+    float diff = vz(sd) - Q.z;
+    if (diff > 0.0 && sd < 1.0) {
+      if (diff < max(0.12, (t - prevT) * 1.6 + 0.02 * dist)) {
+        // refine between the last miss and this step
+        float a = prevT, b = t;
+        for (int j = 0; j < 6; j++) {
+          float m = 0.5 * (a + b);
+          vec3 M = P + R * m;
+          vec4 cm = uProj * vec4(M, 1.0);
+          vec2 um = cm.xy / cm.w * 0.5 + 0.5;
+          if (vz(dep(um)) - M.z > 0.0) { b = m; uv = um; } else a = m;
+        }
+        hit = uv;
+        t = b;
+      }
+      break;
+    }
+    prevT = t;
+  }
+  if (hit.x < 0.0) return;
+  // a little softness that grows with the reflected distance (rain-dimpled water, clearcoat orange peel)
+  vec2 so = px * (1.0 + 0.08 * t);
+  vec3 h = (texture2D(tColor, hit).rgb * 2.0 + texture2D(tColor, hit + vec2(so.x, 0.0)).rgb + texture2D(tColor, hit - vec2(so.x, 0.0)).rgb
+    + texture2D(tColor, hit + vec2(0.0, so.y)).rgb + texture2D(tColor, hit - vec2(0.0, so.y)).rgb) / 6.0;
+  vec2 e = smoothstep(0.0, 0.07, hit) * smoothstep(0.0, 0.07, 1.0 - hit);
+  float conf = e.x * e.y * (1.0 - smoothstep(0.6 * uMaxDist, uMaxDist, t));
+  gl_FragColor.rgb = mix(c.rgb, h, k * conf);
+}`,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) {
+    const u = this.mat.uniforms;
+    u.tColor.value = readBuffer.texture;
+    u.tDepth.value = this.depth();
+    u.uProj.value.copy(this.camera.projectionMatrix);
+    u.uInvProj.value.copy(this.camera.projectionMatrixInverse);
+    u.uRes.value.set(readBuffer.width, readBuffer.height);
+    u.uNF.value.set(this.camera.near, this.camera.far);
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+  dispose() {
+    this.mat.dispose();
+    this.quad.dispose();
+  }
+}
+
 export class RenderPipeline {
   readonly composer: EffectComposer;
   readonly renderPass: RenderPass;
   readonly aoPass: N8AOPass;
   /** eye-adaptation light meter (see MeterPass) */
   readonly meterPass = new MeterPass();
+  /** screen-space reflections (high tier, with AO on: it reads the AO pass's depth) */
+  readonly ssrPass: SsrPass;
   readonly bloomPass: UnrealBloomPass;
   readonly smaaPass: SMAAPass;
   readonly gradePass: ShaderPass;
@@ -474,6 +601,8 @@ export class RenderPipeline {
     ao.intensity = 3.2;
     ao.color = new THREE.Color(0x0b0a0c);
     this.composer.addPass(this.aoPass);
+    this.ssrPass = new SsrPass(camera, () => (this.aoPass as unknown as { beautyRenderTarget?: THREE.WebGLRenderTarget }).beautyRenderTarget?.depthTexture ?? null);
+    this.composer.addPass(this.ssrPass);
     this.composer.addPass(this.meterPass);
 
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.45, 0.9);
@@ -531,6 +660,9 @@ export class RenderPipeline {
     this.applyPassToggles();
   }
 
+  /** screen-space reflections on the high tier (switchable for A/B tests) */
+  ssrOn = true;
+
   /** Tiers that run screen-space AO (tunable at runtime for A/B tests). */
   aoTiers: GfxQuality[] = ['high', 'medium'];
 
@@ -539,6 +671,7 @@ export class RenderPipeline {
     const ao = this.aoTiers.includes(this.quality) && !this.aoSuspended;
     this.aoPass.enabled = ao;
     this.renderPass.enabled = !ao;
+    this.ssrPass.enabled = high && ao && this.ssrOn;
     // Daytime bloom (strength 0.16, threshold 0.9) only catches chrome glints: high tier only.
     this.bloomPass.enabled = high || this.night;
     this.outputPass.enabled = high;
@@ -573,20 +706,25 @@ export class RenderPipeline {
     this.bloomPass.strength = night ? (dusk ? 0.3 : 0.42) : 0.16;
     this.bloomPass.radius = night ? 0.6 : 0.45;
     this.bloomPass.threshold = night ? (dusk ? 0.86 : 0.7) : 0.9;
-    u.uWarm.value = night ? 0.4 : 1.0;
+    // night: the warm highlights of tungsten and warm-white LED (set7 night photographs); the temples' own
+    // floodlight colours (Buddha Tooth's red-orange) only gain from it
+    u.uWarm.value = night ? (dusk ? 0.6 : 1.5) : 1.0;
     u.uVignette.value = night ? (dusk ? 0.12 : 0.2) : 0.08;
     u.uGrain.value = night ? 0.025 : 0.015;
     // Day: a little more contrast and colour than the neutral curve gives, as a camera's own picture
     // profile does (painted fronts in sun are strongly coloured in every dated photograph).
-    u.uSat.value = night ? 0.95 : 1.12;
-    u.uContrast.value = night ? 0.24 : 0.36;
+    // night photographs are strongly coloured (signs, lanterns, shopfronts) with deep shadows
+    u.uSat.value = night ? (dusk ? 0.95 : 1.12) : 1.12;
+    u.uContrast.value = night ? (dusk ? 0.24 : 0.3) : 0.36;
     const f = this.fusedPass.uniforms;
     f.uWarm.value = u.uWarm.value;
     f.uVignette.value = u.uVignette.value;
     f.uGrain.value = u.uGrain.value;
     f.uSat.value = u.uSat.value;
     f.uContrast.value = u.uContrast.value;
-    this.baseExposure = night ? 1.0 : DAY_EXPOSURE;
+    // night 1.2: the set7 night photographs (frame means 78-92) are exposed for the lit street; at 1.0 the street
+    // read as underexposed (means 45-60) at the same framing
+    this.baseExposure = night ? (dusk ? 1.0 : 1.2) : DAY_EXPOSURE;
     this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
     this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
@@ -622,7 +760,11 @@ export class RenderPipeline {
     this.fusedPass.uniforms.uTime.value = time;
     this.fusedPass.uniforms.toneMappingExposure.value = this.renderer.toneMappingExposure;
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+    // the materials write their mirror reflectance into alpha only for the frame the SSR pass reads
+    const flag = this.ssrPass.flag;
+    if (flag) flag.x = this.ssrPass.enabled ? 1 : 0;
     this.composer.render();
+    if (flag) flag.x = 0;
   }
 
   /**
@@ -727,6 +869,7 @@ export class RenderPipeline {
 
   dispose() {
     this.meterPass.dispose();
+    this.ssrPass.dispose();
     this.composer.dispose();
   }
 }
