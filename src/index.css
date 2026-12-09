@@ -5,6 +5,7 @@
 @import "./ui/ui-menus.css";
 @import "./ui/ui-states.css";
 @import './ui/ui-touch.css';
+@import './ui/ui-credits.css';
 
 @layer base {
   body {

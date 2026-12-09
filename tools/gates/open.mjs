@@ -78,7 +78,7 @@ async function session(name, fn) {
   const p0 = await pos();
   await key('KeyW', 1200);
   const p1 = await pos();
-  ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1.5, 'can walk while her card is up');
+  ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1.5, `can walk while her card is up (${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(1)} m in 1.2 s)`);
   await W(600);
   ok(!(await ev(`!!document.getElementById('opening-card')`)) && (await has('zou')), '走 learned by walking off her card (card closed)');
   const s = await st();

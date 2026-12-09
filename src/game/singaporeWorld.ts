@@ -1,3 +1,4 @@
+import { resetObjectLods } from './objects/lod';
 import * as THREE from 'three';
 import { buildStreetLanterns } from './streetLanterns';
 import { ffwLights } from './shophouses';
@@ -11,6 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildShophouseLayer } from './shophouses';
 import { interiorBlocked, interiorFloorY } from '../interiors';
 import { buildLtaBusStop } from './busStop';
+import { heroGroundEnabled } from './ground/hero/switch';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
 import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
@@ -318,6 +320,8 @@ export function samplePolyline(
  * (All surrounding Singapore buildings/temples/shophouses/skyscrapers stream from Google Maps Photorealistic 3D Tiles!)
  */
 export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityResult {
+  // the world is being built afresh: forget every instanced level-of-detail set (objects/lod.ts)
+  resetObjectLods();
   const loader = new THREE.TextureLoader();
   const colliders: ColliderBox[] = [];
   /** NParks survey tree trunks (surveyTrees.ts), a grid lookup */
@@ -1703,6 +1707,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         const spec = KERB_ISLANDS.find(({ at }) => inRing(k, at[0], at[1]));
         if (spec) kerbIslands.push(kerbIsland(k, spec.bed, spec.maxBed));
       }
+      const beforeStreet = new Set(scene.children);
       const street = buildStreetscape(
         scene,
         data.roads,
@@ -1714,6 +1719,13 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         kerbIslands
       );
       streetOnCarriageway = street.onCarriageway;
+      // Hero ground (opt-in, ?heroGround=1): photographic street floor on the stretches in
+      // public/data/hero_ground/stretches.json; the floor built above is hidden inside them
+      if (heroGroundEnabled()) {
+        const added = scene.children.filter((c) => !beforeStreet.has(c));
+        const tier = (/[?&]gfx=(low|medium|high)/.exec(location.search)?.[1] ?? 'medium') as 'low' | 'medium' | 'high';
+        void import('./ground/hero/game').then((m) => m.startHeroGround(scene, added, streetGround.mesh, tier)).catch((e) => console.warn('[hero] ground failed', e));
+      }
       // Maxwell Food Centre forecourt: one clean field of flamed granite slabs from the steps to the kerb
       {
         const f = maxwellLocalToWorldXZ(0, 52);

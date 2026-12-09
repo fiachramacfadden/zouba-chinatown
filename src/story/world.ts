@@ -279,6 +279,73 @@ class StoryWorld {
     return this.crates.length;
   }
 
+  /** Her 名片, held out to you: 红乐 on the front, "Alice Hong" on the back. flip() turns it over. */
+  private card: { g: THREE.Group; raf: number } | null = null;
+  showCard(p: { x: number; y: number; z: number } | null, yaw = 0) {
+    if (this.card) {
+      cancelAnimationFrame(this.card.raf);
+      this.root.remove(this.card.g);
+    }
+    this.card = null;
+    if (!p) return;
+    const face = (f: (c: CanvasRenderingContext2D) => void) =>
+      new THREE.MeshStandardMaterial({ map: canvasTex(540, 300, f), roughness: 0.55, emissive: '#ffffff', emissiveIntensity: 0.25, side: THREE.FrontSide });
+    const paper = (c: CanvasRenderingContext2D) => {
+      c.fillStyle = '#f7f5f0';
+      c.fillRect(0, 0, 540, 300);
+      c.fillStyle = '#c8102e';
+      c.fillRect(0, 282, 540, 18);
+    };
+    const front = face((c) => {
+      paper(c);
+      c.textAlign = 'center';
+      c.fillStyle = '#1b1b1b';
+      c.font = `600 104px ${CN}`;
+      c.fillText('红乐', 270, 140);
+      c.fillStyle = '#c8102e';
+      c.font = `500 34px ${EN}`;
+      c.fillText('hóng lè', 270, 196);
+      c.fillStyle = '#555';
+      c.font = `500 24px ${EN}`;
+      c.fillText('Megaswee Pte Ltd', 270, 250);
+    });
+    const back = face((c) => {
+      paper(c);
+      c.textAlign = 'left';
+      c.fillStyle = '#1b1b1b';
+      c.font = `600 52px ${EN}`;
+      c.fillText('Alice Hong', 44, 104);
+      c.fillStyle = '#555';
+      c.font = `500 26px ${EN}`;
+      c.fillText('Founder & CEO', 44, 148);
+      c.fillText('Megaswee Pte Ltd', 44, 214);
+      c.fillText('#08-08 Swee Tower, Cecil Street', 44, 250);
+    });
+    const geo = new THREE.PlaneGeometry(0.5, 0.28);
+    const g = new THREE.Group();
+    const a = new THREE.Mesh(geo, front);
+    const b = new THREE.Mesh(geo, back);
+    b.rotation.y = Math.PI;
+    g.add(a, b);
+    g.position.set(p.x, p.y, p.z);
+    g.rotation.y = yaw;
+    this.root.add(g);
+    this.card = { g, raf: 0 };
+  }
+  /** Turn her card over (front to back) in a short spin. */
+  flipCard() {
+    const c = this.card;
+    if (!c) return;
+    const y0 = c.g.rotation.y;
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / 450);
+      c.g.rotation.y = y0 + Math.PI * (1 - Math.pow(1 - k, 3));
+      if (k < 1) c.raf = requestAnimationFrame(step);
+    };
+    c.raf = requestAnimationFrame(step);
+  }
+
   /** A parking space choped Singapore-style: a traffic cone with a tissue packet balanced on top (null removes it). */
   private chope: THREE.Group | null = null;
   placeChope(p: P | null, yaw = 0) {

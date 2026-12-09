@@ -1,0 +1,219 @@
+{
+ "title": "5. Ground furniture: bollards, tactile paving, kerbs, gully grating, access cover",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    3.0,
+    1.7,
+    4.4
+   ],
+   "target": [
+    -0.6,
+    0.2,
+    -0.7
+   ],
+   "fov": 52
+  },
+  "threeq": {
+   "pos": [
+    -1.5,
+    1.05,
+    1.7
+   ],
+   "target": [
+    -2.9,
+    0.18,
+    -0.25
+   ],
+   "fov": 46
+  },
+  "close": {
+   "pos": [
+    -2.42,
+    0.36,
+    0.66
+   ],
+   "target": [
+    -2.72,
+    0.04,
+    0.16
+   ],
+   "fov": 46
+  },
+  "rake": {
+   "pos": [
+    0.95,
+    0.42,
+    0.45
+   ],
+   "target": [
+    1.5,
+    0.03,
+    -0.5
+   ],
+   "fov": 46,
+   "sun": {
+    "az": 1.2,
+    "el": 0.22
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "cover": {
+   "pos": [
+    -1.45,
+    1.0,
+    -0.75
+   ],
+   "target": [
+    -1.55,
+    0.15,
+    -1.75
+   ],
+   "fov": 46
+  },
+  "bollard": {
+   "pos": [
+    -0.75,
+    0.75,
+    0.75
+   ],
+   "target": [
+    -0.3,
+    0.6,
+    -0.42
+   ],
+   "fov": 40
+  },
+  "island": {
+   "pos": [
+    -3.3,
+    0.8,
+    1.0
+   ],
+   "target": [
+    -3.95,
+    0.5,
+    -0.6
+   ],
+   "fov": 40
+  },
+  "kerb": {
+   "pos": [
+    -0.9,
+    0.45,
+    0.75
+   ],
+   "target": [
+    -1.2,
+    0.08,
+    0.0
+   ],
+   "fov": 46
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "cast access cover of ribbed square panels in a concrete surround, set in herringbone clay pavers"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street_entrance,_Chinatown_MRT_Station,_2025_(02).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "paver-filled recessed covers, a slot grating and paving bands (looked at; not built)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6338A_974_2024-08-09.jpg",
+   "date": "2024-08-09",
+   "licence": "CC BY 4.0 (S5A-0)",
+   "note": "black and white kerb units, bar gratings in the concrete channel, the kerb opening behind one, double yellow lines"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6351K_974_2024-08-03.jpg",
+   "date": "2024-08-02",
+   "licence": "Attribution (as stated on the file page)",
+   "note": "galvanised bollard with a yellow chevron sheet at a bus bay"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:SBS_Transit_Mercedes-Benz_Citaro_(SBS6033S)_on_Service_120.jpg",
+   "date": "2018-03-09",
+   "licence": "CC BY 2.0 (Jeriel Lim)",
+   "note": "three white bollards with grey domed caps and yellow and black diagonal bands"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_ComfortDelgro_Hyundai_Ioniq_SHC7628H_2026-03-19.jpg",
+   "date": "2026-03-19",
+   "licence": "CC BY 4.0 (S5A-0)",
+   "note": "painted kerb from above: speckled worn paint on the top, joints, leaf litter at the foot"
+  }
+ ],
+ "sheetExtra": [
+  "cover",
+  "bollard",
+  "island",
+  "kerb"
+ ],
+ "numbers": [
+  "the three stats lines above count the whole scene as shown, scenery included (road, channel strip, pavers, lines: 48 triangles, 4 canvas textures)",
+  "per piece, measured (LOD 0 / 1 / 2): steel bollard 1,824 / 156 / 36; island bollard 2,240 / 280 / 128; warning tile 2,170 / 10 / 2; guidance tile 442 / 10 / 2; kerb unit 52 / 24 / 4; dropping unit 132 / 34 / 8; inlet unit 94 / 54 / 4; gully 1,404 / 402 / 4; access cover 506 / 112 / 2",
+  "textures: one shared 1024 set, ground (albedo, normal, ORM), plus the shared 256 detail tiles (concrete, galvanised, cast paint); at most 4 samplers per material"
+ ],
+ "fallsShort": [
+  "Tactile paving: no photograph in the look-only set shows any. Tile size, stud and bar sizes and spacings follow the usual 300 mm tile (35 mm studs at 50 mm centres, 5 mm high) from memory of the standard, not from a measured tile; colour and wear are unverified.",
+  "Kerb: unit length (600 mm), top width (125 mm), upstand (150 mm) and batter are judged by eye against the bus wheel and the grating beside them in the 2024 photograph, not measured. The real painted faces are cleaner and more even than mine; my paint flakes are blocky at 0.5 m (2.4 mm texels).",
+  "Dropped kerb and its ramp: no photograph of a Singapore crossing ramp in the set; the 25 mm upstand and the single dropping unit each side are generic.",
+  "Gully: the photograph shows the grating a little longer and its bars closer to the kerb than mine, and the channel as one continuous cast strip; bar count (11) is read from the photo, bar section and the two cross rods are assumed. No hinge, chain or maker mark is modelled because none can be seen.",
+  "Access cover: built from one oblique view. Overall size (0.90 x 0.75 m) is estimated from the 200 mm pavers around it; the photograph shows raised marks in the border band that I cannot read, so the border is plain pebbled relief with two key slots; the real panels look rougher and more irregular.",
+  "Steel bollard: the photographed one is wet and seen from above at a bus bay in Jurong; the cap shape, the height (the game's 0.85 m is kept) and the foot (hidden by the bus) are unverified. Whether Chinatown's kerb bollards carry the chevron sheet at all is not known.",
+  "Island bollard: proportions are from the 2018 interchange photograph (height about 2.6 diameters); the absolute size (0.30 m body, 0.78 m tall) is assumed. The real cap looks a paler blue-grey and the foot stands in asphalt.",
+  "Paver-filled recessed covers, slot drains and the small hydrant marker plate seen at the Pagoda St entrance are not built.",
+  "Road, concrete channel strip, pavers and yellow lines in the renders are workshop scenery, not game assets. Nothing here is wired into the game yet (see docs/objects/notes/ground.md). Not seen in the running game on a GPU."
+ ],
+ "refCrops": [
+  {
+   "file": "lamp_post/lamp_post_3.jpg",
+   "box": [
+    1300,
+    1100,
+    1540,
+    1260
+   ],
+   "credit": "Pagoda Street, Singapore, 2025 (03), Bahnfrend, CC BY-SA 4.0: access cover"
+  },
+  {
+   "file": "bus_double/bus_double_1.jpg",
+   "box": [
+    1640,
+    1280,
+    1800,
+    1480
+   ],
+   "credit": "SBS Transit SG6338A 974 2024-08-09, S5A-0, CC BY 4.0: kerb, gully"
+  },
+  {
+   "file": "bus_single/bus_single_4.jpg",
+   "box": [
+    1640,
+    790,
+    1870,
+    1079
+   ],
+   "credit": "SBS Transit Citaro SBS6033S on Service 120, Jeriel Lim, CC BY 2.0: bollards"
+  },
+  {
+   "file": "bus_double/bus_double_4.jpg",
+   "box": [
+    1700,
+    880,
+    1800,
+    1100
+   ],
+   "credit": "SBS Transit SG6351K 974 2024-08-03 (Attribution): chevron bollard"
+  }
+ ],
+ "refBeside": []
+}

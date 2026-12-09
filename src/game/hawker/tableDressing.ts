@@ -166,24 +166,22 @@ function cupTextures(): { map: THREE.CanvasTexture; alpha: THREE.CanvasTexture }
     for (const cx of [64, 192]) {
       g.fillStyle = color ? '#7a1f14' : '#ffffff';
       g.beginPath();
-      g.arc(cx, 62, 20, 0, Math.PI * 2);
+      g.arc(cx, 56, 28, 0, Math.PI * 2);
       g.fill();
       if (color) {
         g.fillStyle = '#f2d37a';
-        g.font = 'bold 15px "PingFang SC","Heiti SC",sans-serif';
+        g.font = 'bold 24px "PingFang SC","Heiti SC",sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText('咖啡', cx, 63);
+        g.fillText('咖啡', cx, 57);
         g.fillStyle = '#7a1f14';
-        g.font = 'bold 11px "Arial Black",Arial';
-        g.fillText('KOPI KAKI', cx, 92);
-        g.font = '7px Arial';
-        g.fillText('Since 1988 · Chinatown', cx, 103);
+        g.font = 'bold 17px "Arial Black",Arial';
+        g.fillText('KOPI KAKI', cx, 100);
       } else {
-        g.font = 'bold 11px "Arial Black",Arial';
+        g.font = 'bold 17px "Arial Black",Arial';
         g.textAlign = 'center';
-        g.fillText('KOPI KAKI', cx, 92);
-        g.fillRect(cx - 40, 100, 80, 6);
+        g.textBaseline = 'middle';
+        g.fillText('KOPI KAKI', cx, 100);
       }
     }
   };
@@ -241,12 +239,12 @@ function pedestalGeo() {
 function stoolSeatGeo() {
   // moulded fibreglass dish: rolled rim, dished top (origin at the underside centre)
   return G.cached('stoolSeat', () =>
-    G.lathe([[0.0005, 0.0], [0.05, 0.0], [0.13, 0.012], [0.168, 0.026], [0.178, 0.04], [0.176, 0.052], [0.166, 0.056], [0.14, 0.05], [0.08, 0.04], [0.0005, 0.037]], 20, [])
+    G.lathe([[0.0005, 0.0], [0.05, 0.0], [0.13, 0.012], [0.168, 0.026], [0.178, 0.04], [0.176, 0.052], [0.166, 0.056], [0.14, 0.05], [0.08, 0.04], [0.0005, 0.037]], 24, [])
   );
 }
 function stoolPostGeo() {
   // a black post on a round floor plate bolted down (origin on the floor, seat cup at the top)
-  return G.cached('stoolPost', () => G.lathe([[0.0005, 0.008], [0.1, 0.008], [0.1, 0.0], [0.11, 0.0], [0.11, 0.008], [0.045, 0.016], [0.026, 0.03], [0.026, 0.41], [0.05, 0.43], [0.06, 0.44], [0.0005, 0.441]], 14, [1, 2, 3, 4, 7]));
+  return G.cached('stoolPost', () => G.lathe([[0.0005, 0.008], [0.1, 0.008], [0.1, 0.0], [0.11, 0.0], [0.11, 0.008], [0.045, 0.016], [0.026, 0.03], [0.026, 0.41], [0.05, 0.43], [0.06, 0.44], [0.0005, 0.441]], 10, [1, 2, 3, 4, 7]));
 }
 function stoolArmGeo() {
   // a curved steel arm from the pedestal foot out and up under the seat, along +x
@@ -376,7 +374,7 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
   const lam = laminateTextures();
   keep(lam.map);
   keep(lam.rough);
-  const topMat = keep(new THREE.MeshPhysicalMaterial({ map: lam.map, roughnessMap: lam.rough, roughness: 1, clearcoat: 0.25, clearcoatRoughness: 0.35 }));
+  const topMat = keep(new THREE.MeshPhysicalMaterial({ map: lam.map, roughnessMap: lam.rough, roughness: 0.55, clearcoat: 1, clearcoatRoughness: 0.06 }));
   const underMat = keep(new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.8 }));
   const stoolMap = keep(stoolTexture());
   const stoolMat = keep(new THREE.MeshPhysicalMaterial({ color: MX_STOOL_COLOUR, map: stoolMap, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }));
@@ -391,7 +389,7 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
   keep(cup.alpha);
   const cupMat = keep(new THREE.MeshPhysicalMaterial({ map: cup.map, alphaMap: cup.alpha, transparent: true, roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.1, depthWrite: false, side: THREE.DoubleSide }));
   const ice = keep(new THREE.MeshPhysicalMaterial({ color: '#f2fbff', transparent: true, opacity: 0.55, roughness: 0.05, clearcoat: 1, depthWrite: false }));
-  const trayMat = keep(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.3 }));
+  const trayMat = keep(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.2 }));
   const soupTop = keep(new THREE.MeshPhysicalMaterial({ color: '#b98a4e', transparent: true, opacity: 0.55, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false }));
   const cucumber = keep(new THREE.MeshPhysicalMaterial({ map: keep(cucumberTex()), roughness: 0.3, clearcoat: 0.6 }));
   const sliceGeo = G.cached('cslice', () => chickenSliceGeo());
@@ -523,15 +521,28 @@ export function dressTables(S: Scatter, M: PropMats, food: THREE.Material, keep:
 }
 
 function trayShellGeo(): THREE.BufferGeometry {
-  // food-court tray: flat floor and a raised lip
-  const W = 0.4, D = 0.3, L = 0.012, t = 0.006;
-  return G.mergeAll([
-    G.roundBoxGeo(W, 0.004, D, 0.0019, 1).clone().translate(0, 0.002, 0),
-    new THREE.BoxGeometry(W, L, t).translate(0, L / 2, D / 2 - t / 2),
-    new THREE.BoxGeometry(W, L, t).translate(0, L / 2, -D / 2 + t / 2),
-    new THREE.BoxGeometry(t, L, D).translate(W / 2 - t / 2, L / 2, 0),
-    new THREE.BoxGeometry(t, L, D).translate(-W / 2 + t / 2, L / 2, 0),
-  ]);
+  // moulded food-court tray: a shallow dished floor and a rounded rim, all one piece
+  const W = 0.4, D = 0.3, R = 0.03;
+  const outline = (inset: number) => {
+    const sh = new THREE.Shape();
+    const w = W / 2 - inset, d = D / 2 - inset, r = Math.max(0.004, R - inset);
+    sh.moveTo(-w + r, -d);
+    sh.lineTo(w - r, -d);
+    sh.quadraticCurveTo(w, -d, w, -d + r);
+    sh.lineTo(w, d - r);
+    sh.quadraticCurveTo(w, d, w - r, d);
+    sh.lineTo(-w + r, d);
+    sh.quadraticCurveTo(-w, d, -w, d - r);
+    sh.lineTo(-w, -d + r);
+    sh.quadraticCurveTo(-w, -d, -w + r, -d);
+    return sh;
+  };
+  const rim = outline(0);
+  rim.holes.push(new THREE.Path(outline(0.018).getPoints(6).reverse()));
+  const rimG = new THREE.ExtrudeGeometry(rim, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 6 }).rotateX(-Math.PI / 2).translate(0, 0.004, 0);
+  const floor = new THREE.ShapeGeometry(outline(0.016), 6).rotateX(-Math.PI / 2).translate(0, 0.004, 0);
+  const under = new THREE.ShapeGeometry(outline(0.01), 6).rotateX(Math.PI / 2).translate(0, 0.0005, 0);
+  return G.mergeAll([rimG, floor, under]);
 }
 function spoonGeo(): THREE.BufferGeometry {
   const bowl = G.lathe([[0.0005, 0], [0.018, 0.002], [0.024, 0.012], [0.022, 0.014], [0.016, 0.005], [0.0005, 0.004]], 12);

@@ -1,0 +1,253 @@
+{
+ "sbr_walk": {
+  "st": "sbr",
+  "s": 22,
+  "c": 5.6,
+  "h": 1.65,
+  "yaw": -4,
+  "pitch": -9,
+  "fov": 60
+ },
+ "sbr_road": {
+  "st": "sbr",
+  "s": 23,
+  "c": -5.2,
+  "h": 1.65,
+  "yaw": 0,
+  "pitch": -11,
+  "fov": 60
+ },
+ "sbr_lane": {
+  "st": "sbr",
+  "s": 26,
+  "c": -1.5,
+  "h": 1.65,
+  "yaw": -12,
+  "pitch": -24,
+  "fov": 55
+ },
+ "sbr_asph30": {
+  "st": "sbr",
+  "s": 33.2,
+  "c": -5.3,
+  "h": 0.3,
+  "yaw": 30,
+  "pitch": -50,
+  "fov": 50
+ },
+ "sbr_asph30rake": {
+  "st": "sbr",
+  "s": 33.2,
+  "c": -5.3,
+  "h": 0.3,
+  "yaw": 30,
+  "pitch": -50,
+  "fov": 50,
+  "sunEl": 0.35,
+  "sunAz": 2.2,
+  "ctx": 0
+ },
+ "sbr_mark30": {
+  "st": "sbr",
+  "s": 30.5,
+  "c": -2.9,
+  "h": 0.3,
+  "yaw": 0,
+  "pitch": -40,
+  "fov": 50
+ },
+ "sbr_kerb": {
+  "st": "sbr",
+  "s": 27,
+  "c": 2.0,
+  "h": 0.75,
+  "yaw": 50,
+  "pitch": -22,
+  "fov": 55
+ },
+ "sbr_kerb30": {
+  "st": "sbr",
+  "s": 31,
+  "c": 3.0,
+  "h": 0.3,
+  "yaw": 70,
+  "pitch": -15,
+  "fov": 50
+ },
+ "sbr_drain": {
+  "st": "sbr",
+  "s": 30,
+  "c": 4.0,
+  "h": 1.0,
+  "yaw": 25,
+  "pitch": -40,
+  "fov": 55
+ },
+ "sbr_foot": {
+  "st": "sbr",
+  "s": 24,
+  "c": 6.4,
+  "h": 1.65,
+  "yaw": -15,
+  "pitch": -28,
+  "fov": 55
+ },
+ "sbr_tactile": {
+  "st": "sbr",
+  "s": 55.3,
+  "c": -12.3,
+  "h": 1.5,
+  "yaw": 15,
+  "pitch": -42,
+  "fov": 55
+ },
+ "sbr_wide": {
+  "st": "sbr",
+  "s": 14,
+  "c": -3,
+  "h": 9,
+  "yaw": 0,
+  "pitch": -24,
+  "fov": 60
+ },
+ "pag_walk": {
+  "st": "pagoda",
+  "s": 16,
+  "c": 4.0,
+  "h": 1.65,
+  "yaw": 0,
+  "pitch": -9,
+  "fov": 60
+ },
+ "pag_down": {
+  "st": "pagoda",
+  "s": 22,
+  "c": 2.4,
+  "h": 1.65,
+  "yaw": 15,
+  "pitch": -32,
+  "fov": 55
+ },
+ "pag_pave30": {
+  "st": "pagoda",
+  "s": 30,
+  "c": 4.0,
+  "h": 0.3,
+  "yaw": 20,
+  "pitch": -50,
+  "fov": 50
+ },
+ "pag_tree": {
+  "st": "pagoda",
+  "at": "tree",
+  "s": -1.4,
+  "c": -1.6,
+  "h": 1.3,
+  "yaw": 40,
+  "pitch": -42,
+  "fov": 55
+ },
+ "pag_drain": {
+  "st": "pagoda",
+  "s": 24,
+  "c": 1.4,
+  "h": 1.0,
+  "yaw": -40,
+  "pitch": -40,
+  "fov": 55
+ },
+ "pag_wide": {
+  "st": "pagoda",
+  "s": 8,
+  "c": 4,
+  "h": 9,
+  "yaw": 0,
+  "pitch": -24,
+  "fov": 60
+ },
+ "sbr_cover": {
+  "st": "sbr",
+  "at": "sewer",
+  "s": -1.6,
+  "c": 0.9,
+  "h": 1.4,
+  "yaw": -30,
+  "pitch": -45,
+  "fov": 55
+ },
+ "sbr_bay": {
+  "st": "sbr",
+  "s": 24,
+  "c": -6.0,
+  "h": 1.65,
+  "yaw": -30,
+  "pitch": -35,
+  "fov": 55
+ },
+ "sbr_dy30": {
+  "st": "sbr",
+  "s": 36,
+  "c": 2.6,
+  "h": 0.3,
+  "yaw": 20,
+  "pitch": -40,
+  "fov": 50
+ },
+ "sbr_grate30": {
+  "st": "sbr",
+  "at": "grating",
+  "s": -0.35,
+  "c": -0.25,
+  "h": 0.45,
+  "yaw": 30,
+  "pitch": -62,
+  "fov": 50
+ },
+ "sbr_gully": {
+  "st": "sbr",
+  "at": "gully",
+  "s": -0.9,
+  "c": -0.6,
+  "h": 0.9,
+  "yaw": 40,
+  "pitch": -50,
+  "fov": 55
+ },
+ "sbr_clay30": {
+  "st": "sbr",
+  "s": 34,
+  "c": 5.8,
+  "h": 0.3,
+  "yaw": 20,
+  "pitch": -50,
+  "fov": 50
+ },
+ "sbr_top": {
+  "st": "sbr",
+  "s": 40,
+  "c": -3,
+  "h": 25,
+  "yaw": 0,
+  "pitch": -89,
+  "fov": 60
+ },
+ "pag_top": {
+  "st": "pagoda",
+  "s": 34,
+  "c": 4,
+  "h": 25,
+  "yaw": 0,
+  "pitch": -89,
+  "fov": 60
+ },
+ "pag_cover": {
+  "st": "pagoda",
+  "at": "sewer",
+  "s": -1.2,
+  "c": -0.6,
+  "h": 1.2,
+  "yaw": 25,
+  "pitch": -48,
+  "fov": 55
+ }
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { openCredits } from '../ui/credits';
 import { radio, LyricLine, StationId, STATION_ORDER } from '../game/radio/radio';
 import { LEX_BY_HZ } from '../learn/lexicon';
 import { phrasebook } from '../learn/phrasebook';
@@ -221,6 +222,10 @@ export const RadioSettings: React.FC = () => {
         <input type="checkbox" checked={radio.english} onChange={(e) => radio.setEnglish(e.target.checked)} />
       </label>
       <MusicCredits />
+      <button type="button" id="open-credits" className="zb-row-ctl" onClick={openCredits}>
+        <span>Credits and licences</span>
+        <span className="zb-row-val">›</span>
+      </button>
     </div>
   );
 };

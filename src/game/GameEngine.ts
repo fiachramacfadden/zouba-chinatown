@@ -19,6 +19,8 @@ import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { ccSpillLights } from './chinatownComplex';
+import { updateObjectLods } from './objects/lod';
+import { heroGroundFrame } from './ground/hero/frame';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -84,6 +86,7 @@ import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
 import { installShaderGuard, samplerAudit } from './shaderGuard';
+import { installAttributeGuard } from './attrGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
@@ -710,6 +713,7 @@ export class GameEngine {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
     installShaderGuard(this.renderer, () => this.scene ?? null);
+    installAttributeGuard(() => this.scene ?? null);
     (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
     this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);
@@ -1589,6 +1593,7 @@ export class GameEngine {
           child: h.child,
           ...extra,
         };
+        if (h.model.userData.zbAge) obj.userData.zbAge = h.model.userData.zbAge;
         const lodMeshes: THREE.Mesh[] = [];
         h.model.traverse((o: any) => {
           if (o.isSkinnedMesh) lodMeshes.push(o);
@@ -2226,7 +2231,7 @@ export class GameEngine {
     const shop = this.scene.getObjectByName('shophouses');
     shop?.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry) releaseGeometryAfterUpload(m.geometry, gl);
+      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry && !m.userData.keepArrays) releaseGeometryAfterUpload(m.geometry, gl);
     });
   }
 
@@ -7337,6 +7342,8 @@ export class GameEngine {
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
     this.syncMaterialMirrors();
     this.quality.beginGpu();
+    updateObjectLods(this.camera.position);
+    heroGroundFrame(this.renderer, this.scene, this.camera);
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);
