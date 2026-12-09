@@ -216,6 +216,8 @@ export interface CrowdStats {
   cached: number;
   byState: Record<string, number>;
   spawnMs: number;
+  /** agents due a body that have none yet (bodies are made a few per frame) */
+  pending: number;
   updateMs: number;
   hour: number;
   day: DayKind;
@@ -235,7 +237,7 @@ export class CrowdDirector {
   far: FarCrowd | null = null;
   /** how many bodies exist (bound + cached) */
   private made = 0;
-  stats: CrowdStats = { agents: 0, bound: 0, far: 0, cached: 0, byState: {}, spawnMs: 0, updateMs: 0, hour: 12.5, day: 'weekday' };
+  stats: CrowdStats = { agents: 0, bound: 0, far: 0, cached: 0, byState: {}, spawnMs: 0, pending: 0, updateMs: 0, hour: 12.5, day: 'weekday' };
   /** centre and radius of the populated area (the play area) */
   private centre = { x: 0, z: 150 };
   private radius = 330;
@@ -753,6 +755,9 @@ export class CrowdDirector {
       if (spawned >= B.spawnsPerFrame) break;
     }
     if (spawned) this.stats.spawnMs = performance.now() - t0;
+    let pending = 0;
+    for (const a of keep) if (!a.body) pending++;
+    this.stats.pending = pending;
     this.stats.agents = this.agents.length;
     this.stats.bound = this.agents.reduce((n, a) => n + (a.body ? 1 : 0), 0);
     this.stats.cached = this.free.length;

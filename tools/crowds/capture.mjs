@@ -49,6 +49,8 @@ for (const v of views) {
   }, v);
   // let bodies bind and people walk, then measure 60 frames
   await new Promise((r) => setTimeout(r, (v.settle ?? 12) * 1000));
+  // every agent due a body has one (bodies are made a few per frame; software GL runs a frame every few seconds)
+  await p.waitForFunction(`!window.__crowd || window.__crowd.stats().pending === 0`, { timeout: 900000, polling: 2000 }).catch(() => logs.push(v.n + ': bodies still pending'));
   const frame = await p.evaluate((N) => new Promise((res) => {
     const ts = []; let last = performance.now();
     const tick = () => { const n = performance.now(); ts.push(n - last); last = n; if (ts.length < N) requestAnimationFrame(tick); else res(ts); };
