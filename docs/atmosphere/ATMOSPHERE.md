@@ -87,11 +87,23 @@ what it costs on high already; the loss is what is off screen (a facade above th
 
 Instance counts scale with the rain rate; nothing is drawn when it is dry except the bulb cards at night.
 
-## Budgets
+## Budgets and measurements (2026-12-09, SwiftShader, 1280 x 800, `heroGround=1`)
 
-Memory: no textures. Instance buffers 0.3 MB (allocated at the high size on every tier). Draw calls: + 1 dry
-(steam, by day only near cooking) or 1 at night (bulb cards), + 3 in rain (streaks, splashes, drips), + 2 at night
-in rain (cones, beams). See the sheet for measured numbers.
+| | measured |
+| --- | --- |
+| Hero ground wet mode, before (planar mirror), tier high | Pagoda St mouth dry 759 -> wet 1 398 draw calls (739 of them the mirror), 5.5 M -> 9.4 M triangles; South Bridge Rd wet 1 394 (732 mirror) |
+| Same, `?atmo=1` | Pagoda St mouth dry 760 -> wet 763; South Bridge Rd wet 778 calls, 5.5 M triangles; mirror 0 |
+| Night rain on Pagoda St, `?atmo=1` | low 511, medium 611, high 639 calls (12-frame means; the engine's own shadow cadence moves these by about +-40) |
+| Atmosphere's own draw calls | +1 dry (bulb cards at night or steam near cooking), +3 in rain (streaks, splashes, drips), +2 at night in rain (cones, beams) |
+| GPU memory | 0.28 MB of instance buffers; no textures, no render targets (the mirror's 4 MB target is no longer allocated) |
+| CPU | 0.2-0.3 ms a frame in `atmosphere.frame` on this machine (cones re-picked every 0.5 s, steam every 1 s) |
+| JS heap | 800-940 MB on these pages with or without the atmosphere |
+
+**Not measured here:** frame times on a GPU (SwiftShader takes 3-7 s a frame, so its times only rank costs) and
+the whole game's memory per tier against the 1.2 / 2.5 / 4 GB budgets: run `npm run perf:mem` and
+`npm run perf:frames` with `?atmo=1` on a machine with a GPU, and on a phone for low. Expected GPU cost: the rain
+streaks are thin quads (high: up to 14 000, almost all sub-pixel), the SSR pass on medium is the same pass high
+already pays.
 
 ## Measuring
 
@@ -106,3 +118,30 @@ On SwiftShader the engine's GPU warm-up never finishes (texture uploads are spre
 takes 3-4 s), so the world AO and night-light bake that follows it never runs: no night field, no wet
 parameters. `capture.mjs` calls the bake once after load. **This is also why the audit's wet captures showed
 nothing**: `window.__nightP` did not exist in those runs, so `?wet=1` and `__nightP.z = 1` changed nothing.
+
+## Coordination
+
+- `am-realism` owns the lighting: this branch adds two small hooks to `renderPipeline.ts` (`ssrWet`, so medium runs
+  the existing SSR pass while wet; `setExposureK`, a weather exposure factor, 1 unless it is raining by day) and
+  one to `worldAO.ts` (the shader install and the glow-streak lookup). With `?atmo=1` off they do nothing.
+- `am-framematch` (camera and photo post stage) did not exist on the remote on 2026-12-09, so nothing could be
+  reused from it; nothing here touches the lens, grain, grade or motion blur. When it lands, the rain streak's
+  1/50 s exposure should read its shutter instead of a constant (`rain.ts`, `L = V * 0.02`).
+- `am-heroground`: merged; its wet model is kept and fed by the film value; its planar mirror is skipped under the
+  atmosphere (the fix above).
+- Crowd (umbrellas, people sheltering in the five-foot ways when it rains) and traffic (headlamps on the roads,
+  spray) are other classes: the hooks are there (`atmoP.x` is the rain rate; `__atmo.state()`), the behaviour is not.
+
+## Still differs (worst first, across the sheets)
+
+1. Streets are empty: no umbrellas, no one sheltering, no traffic with lights; in every rain and night photograph
+   the people and their lights are half the picture.
+2. Night colour: frame saturation 94 against 201 in the Pagoda St night photograph; lit goods are blown white.
+3. Falling rain hardly reads in a still frame; a real downpour shows dense streaks against every dark background.
+4. Wet-night reflections cannot be checked: no wet-night Chinatown photograph in the set.
+5. Puddles and drying follow noise, not the real low spots, camber and wheel paths (except the hero ground's two
+   stretches, which have authored basins).
+6. The rain sky is the clear-day photograph under a veil, not a cloud deck.
+7. No run-off in kerb channels, no downpipe outflow, no debris in water, no wet foliage.
+8. Steam is unproven: the wisps are live (128 at Maxwell) but none shows in the Maxwell captures by day or night;
+   no incense, exhaust or drain steam.

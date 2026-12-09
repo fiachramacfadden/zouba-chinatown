@@ -86,7 +86,7 @@ void main() {
   vA = smoothstep(0.0, 0.12, age) * (1.0 - age) * (1.0 - age) * smoothstep(0.6, 2.0, d) * (1.0 - smoothstep(35.0, 55.0, d));
   vA *= aA.w > 0.5 ? uRoad * 0.5 : 1.0;
   vec4 nl = texture2D(zbNight, (p.xz - vec2(${bx.x0.toFixed(1)}, ${bx.z0.toFixed(1)})) / ${bx.size.toFixed(1)}) * ${bx.nightScale.toFixed(1)};
-  vCol = uSky + (nl.rgb + vec3(1.0, 0.93, 0.82) * nl.a) * zbNightP.x * uNightK * 0.9;
+  vCol = uSky * 1.35 + (nl.rgb + vec3(1.0, 0.93, 0.82) * nl.a) * zbNightP.x * uNightK * 0.9;
 }`,
       fragmentShader: /* glsl */ `
 varying vec2 vUv;
@@ -94,7 +94,7 @@ varying float vA;
 varying vec3 vCol;
 void main() {
   float r2 = dot(vUv, vUv);
-  float a = exp(-r2 * 3.2) * (1.0 - smoothstep(0.6, 1.0, r2)) * vA * 0.16;
+  float a = exp(-r2 * 3.2) * (1.0 - smoothstep(0.6, 1.0, r2)) * vA * 0.34;
   if (a < 0.002) discard;
   gl_FragColor = vec4(vCol * a, a);
 }`,
