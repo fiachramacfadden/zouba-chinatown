@@ -1,10 +1,30 @@
 [
 {
+"n": "ref01",
+"x": 82,
+"z": 306,
+"hdg": 119,
+"pitch": 3,
+"clock": "11:23",
+"day": "weekday"
+},
+{
+"n": "ref2026",
+"x": 72,
+"z": 300,
+"hdg": 119,
+"pitch": 5,
+"clock": "13:34",
+"day": "saturday"
+},
+{
 "n": "pagoda",
 "x": 36,
 "z": 277,
 "hdg": -61,
-"pitch": 6
+"pitch": 6,
+"clock": "12:30",
+"day": "weekday"
 },
 {
 "n": "pagoda_close",
@@ -12,63 +32,65 @@
 "z": 291,
 "hdg": -61,
 "pitch": 0,
-"h": 1.65
+"h": 1.65,
+"clock": "12:30",
+"day": "weekday"
 },
 {
-"n": "pagoda_sat",
-"x": 36,
-"z": 277,
-"hdg": -61,
-"pitch": 6,
-"clock": "13:30",
-"day": "saturday"
-},
-{
-"n": "pagoda_0800",
-"x": 36,
-"z": 277,
-"hdg": -61,
-"pitch": 6,
+"n": "ref01_0800",
+"x": 82,
+"z": 306,
+"hdg": 119,
+"pitch": 3,
 "clock": "08:00",
 "day": "weekday"
 },
 {
-"n": "pagoda_1900",
-"x": 36,
-"z": 277,
-"hdg": -61,
-"pitch": 6,
+"n": "ref01_1900",
+"x": 82,
+"z": 306,
+"hdg": 119,
+"pitch": 3,
 "clock": "19:00",
 "day": "weekday",
 "night": true
 },
 {
-"n": "pagoda_2300",
-"x": 36,
-"z": 277,
-"hdg": -61,
-"pitch": 6,
+"n": "ref01_2300",
+"x": 82,
+"z": 306,
+"hdg": 119,
+"pitch": 3,
 "clock": "23:00",
 "day": "weekday",
 "night": true
 },
 {
-"n": "smith_night",
-"x": 7.5,
-"z": 124,
-"hdg": -60.5,
-"pitch": 3,
-"night": true,
-"clock": "19:00",
-"day": "weekday"
+"n": "close_sit",
+"x": 22.6,
+"z": 272.4,
+"h": 1.6,
+"look": [
+20.85,
+0.75,
+276.47
+],
+"clock": "12:30",
+"day": "weekday",
+"fov": 55
 },
 {
-"n": "maxwell",
-"x": -24,
-"z": -68.8,
-"hdg": 90,
-"pitch": 0,
+"n": "close_keeper",
+"x": 54.5,
+"z": 287.5,
+"h": 1.6,
+"look": [
+51.0,
+1.1,
+293.0
+],
 "clock": "12:30",
-"day": "weekday"
+"day": "weekday",
+"fov": 55
 }
 ]
