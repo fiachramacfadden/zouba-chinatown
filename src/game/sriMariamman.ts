@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, templeMaterials, registerNightGlow, type AddOpts } from './templeKit';
+import { applyFloodlights, SRI_MARIAMMAN_FLOODS } from './floodLights';
 import { SculptBatch, TierLOD, sculptLib, sculptMaterial, gfxTier, weatheredPlaster, type SculptLib } from './landmarkSculpt';
 import { releaseAfterUpload } from './gpuMemory';
 
@@ -35,10 +36,10 @@ function materials() {
   normalMap.wrapS = THREE.RepeatWrapping; normalMap.anisotropy = 4;
   releaseAfterUpload(map); releaseAfterUpload(normalMap);
   const trim = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.5, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0 });
-  registerNightGlow(trim, 0.14, 0.85); // the day value stands in for sky light bounced between the ledges
+  registerNightGlow(trim, 0.14, 0.2); // the day value stands in for sky light bounced between the ledges
   // gloss enamel over stucco (tower mouldings), satin masonry paint (gateway), varnished teak (doors), polished brass
   const enamel = (tm.painted as THREE.MeshStandardMaterial).clone(); enamel.roughness = 0.5; enamel.emissive = new THREE.Color('#ffffff'); enamel.emissiveIntensity = 0;
-  const masonry = weatheredPlaster(tm.painted as THREE.MeshStandardMaterial, 0.28); masonry.roughness = 0.78; masonry.emissive = new THREE.Color('#8fa6c4'); registerNightGlow(masonry, 0, 0.16); // cool spill of the porch and cornice lights at night // painted render: fine joints, rain streaks
+  const masonry = weatheredPlaster(tm.painted as THREE.MeshStandardMaterial, 0.28); masonry.roughness = 0.78; masonry.emissive = new THREE.Color('#8fa6c4'); registerNightGlow(masonry, 0, 0); // cool spill of the porch and cornice lights at night // painted render: fine joints, rain streaks
   const teak = (tm.timber as THREE.MeshStandardMaterial).clone(); teak.roughness = 0.38; teak.envMapIntensity = 1.1;
   const brass = (tm.gold as THREE.MeshStandardMaterial).clone(); brass.roughness = 0.32; brass.normalScale = new THREE.Vector2(0.15, 0.15);
   teak.emissive = new THREE.Color('#ffd9a8'); teak.emissiveMap = teak.map; registerNightGlow(teak, 0.03, 0.12);
@@ -761,6 +762,8 @@ export function buildSriMariamman(o: MariammanOpts): THREE.Group {
   }
   tris.compound = Math.round(both.tris + hi.tris);
   (window as any).__templeTris = { ...((window as any).__templeTris || {}), sriMariamman: tris };
+  // real gateway floodlights at night (floodLights.ts); the emissive night glows above are reduced to match
+  applyFloodlights(root, SRI_MARIAMMAN_FLOODS, 'mariamman');
   return root;
 }
 const KIRTI_ALL = ['kirtiA', 'kirtiB', 'kirtiC'];

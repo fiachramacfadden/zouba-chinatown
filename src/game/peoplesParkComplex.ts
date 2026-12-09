@@ -82,11 +82,19 @@ function slabTile() {
           g.fillRect(px0 + 2, y0 + 2, (px1 - px0) * 0.5, y1 - y0 - 4);
         }
         // night: a lit room shows through some panes (one flat lit together)
-        const lit = kind < 0.42;
+        // About a third of the flats show a light, and no two alike: warm bulbs, cool tubes, a few amber,
+        // some behind drawn curtains (dim, even), some with only the lower or upper half showing past a
+        // blind, the odd blue of a television (pattern after a 2015 night photograph of the block, Commons;
+        // the livery in it is the old one and is not used).
+        const lit = kind < 0.36;
         if (lit) {
-          eg.fillStyle = kind < 0.2 ? 'rgb(255,214,160)' : kind < 0.32 ? 'rgb(236,242,255)' : 'rgb(255,190,120)';
-          eg.globalAlpha = q < 0.28 ? 0.55 : 1;
-          eg.fillRect(px0 / 2 + 1, y0 / 2, (px1 - px0) / 2 - 2, (y1 - y0) / 2);
+          const k2 = (kind * 97.3 + q * 13.7) % 1;
+          eg.fillStyle = kind < 0.13 ? 'rgb(255,208,150)' : kind < 0.22 ? 'rgb(226,238,255)' : kind < 0.28 ? 'rgb(255,178,104)' : kind < 0.33 ? 'rgb(214,170,120)' : 'rgb(120,160,255)';
+          const curtain = kind >= 0.28 && kind < 0.33;
+          eg.globalAlpha = (kind >= 0.33 ? 0.3 : curtain ? 0.32 : q < 0.28 ? 0.5 : 1) * (0.55 + 0.45 * k2);
+          const hh = (y1 - y0) / 2;
+          const part = !curtain && k2 < 0.3 ? 0.55 : 1; // a blind half down, or furniture against the glass
+          eg.fillRect(px0 / 2 + 1, y0 / 2 + (k2 < 0.15 ? hh * (1 - part) : 0), (px1 - px0) / 2 - 2, hh * part);
           eg.globalAlpha = 1;
         }
         // aluminium frame and mullion
@@ -968,8 +976,8 @@ export function buildPeoplesParkComplex(scene: THREE.Scene, o: PpcOptions): THRE
     const n = FACADE_NIGHT.value;
     if (n === last) return;
     last = n;
-    slabMat.emissiveIntensity = 1.6 * n;
-    endMat.emissiveIntensity = 1.6 * n;
+    slabMat.emissiveIntensity = 1.25 * n;
+    endMat.emissiveIntensity = 1.25 * n;
     (grp.userData.updSigns as (() => void) | undefined)?.();
   };
 
