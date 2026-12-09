@@ -181,7 +181,21 @@ await session('B', async ({ ev, ok, has, key, tp, shot, teachAndQuiz }) => {
 await session('C', async ({ p, ev, ok, st, has, say, answer, key, tp, evs, shot, teachAndQuiz }) => {
   // 跑 by holding Shift.
   // LEARN: running is never locked; running for the first time teaches 跑 passively (no card).
-  await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW'); await W(1500); await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft'); await W(800);
+  const runFrom = await ev(`[window.__zb.playerPos.x, window.__zb.playerPos.z]`);
+  // (people on the five-foot way walk into your path: a run that is stopped by someone steps round them and
+  // goes on, up to 4 s)
+  await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW');
+  let last = runFrom;
+  for (let k = 0; k < 8; k++) {
+    await W(500);
+    if (k >= 2 && (await has('pao'))) break;
+    const q = await ev(`[window.__zb.playerPos.x, window.__zb.playerPos.z]`);
+    if (Math.hypot(q[0] - last[0], q[1] - last[1]) < 1.5) { await p.keyboard.down('KeyD'); await W(350); await p.keyboard.up('KeyD'); }
+    last = q;
+  }
+  const runTo = await ev(`[window.__zb.playerPos.x, window.__zb.playerPos.z, window.__zb.currentMoveSpeed]`);
+  await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft'); await W(800);
+  console.log(`    ran ${Math.hypot(runTo[0] - runFrom[0], runTo[1] - runFrom[1]).toFixed(1)} m at ${runTo[2].toFixed(1)} m/s`);
   ok(!(await ev(`window.__hc`)) && !(await ev(`window.__prog.quiz()`)), 'holding Shift just runs (no card, no quiz)');
   await W(600);
   ok(await has('pao'), '跑 learned by running');
@@ -218,13 +232,14 @@ await session('C', async ({ p, ev, ok, st, has, say, answer, key, tp, evs, shot,
   await ev(`(() => { const P = window.__prog; const o = P.objective(); const d = ${JSON.stringify(null)}; })()`);
   // Drive (teleport the car) to the fare destination.
   await ev(`(() => { const id = window.__prog.step().fare; const z = window.__zb; const map = { maxwell: [-24.5, -69.4] }; let t = map[id]; if (!t) { const sid = { temple: 'landmark-temple', bakkwa: 'npc-bakkwa', pagoda: 'landmark-pagoda', smith: 'npc-river-guide' }[id]; const q = z.spotXZ(sid); t = [q.x, q.z]; } const g = z.activeVehicle.vehicleState.group.position; g.x = t[0] + 8; g.z = t[1] + 8; })()`);
-  await W(1500);
+  // (paid as the next telemetry sees the car there: give a slow frame rate up to 5 s)
+  await p.waitForFunction(`window.__ev.some((e) => e.type === 'banner' && e.text === 'FARE PAID')`, { timeout: 5000, polling: 250 }).catch(() => {});
   ok((await evs('banner')).includes('FARE PAID'), 'FARE PAID on arrival');
   await ev(`window.__zb.exitVehicle()`); await W(400);
   // The fare ends at Maxwell, by 黄老师's table: on foot there, her opening task completes with a
   // short debrief (never while you are still driving). Esc closes it without starting the next lesson.
   const deb = await p.waitForFunction(`window.__lessons.state().step === 'debrief'`, { timeout: 8000, polling: 250 }).then(() => true, () => false);
-  if (!deb) { await tp('npc-teacher-ng', 2.5); await W(1500); }
+  if (!deb) { await tp('npc-teacher-ng', 2.5); await p.waitForFunction(`window.__lessons.state().step === 'debrief'`, { timeout: 8000, polling: 250 }).catch(() => {}); }
   ok(await ev(`window.__lessons.state().step === 'debrief' && window.__lessons.state().act?.id === 'first-steps'`), `the opening completes at her table (debrief): ${JSON.stringify(await ev(`window.__lessons.state().step`))}`);
   await shot('1b-debrief');
   await key('Escape'); await W(600);
@@ -262,6 +277,8 @@ await session('D', async ({ p, ev, ok, st, has, say, answer, key, tp, evs, shot 
   // Sign reading: first R teaches, later Rs test; three wrong in a row stacks up to a wanted star.
   console.log('    sign:', await ev(`window.__prog.sign('medical hall')`)); await W(900);
   let b = await ev(`window.__prog.bubble()`);
+  // someone stopped within reach in front of the shop has the bubble first (people before signs): they walk on
+  for (let k = 0; k < 8 && !b?.id?.startsWith('sign-'); k++) { await W(1500); await ev(`window.__prog.sign('medical hall')`); await W(900); b = await ev(`window.__prog.bubble()`); }
   // The medical-hall signs come from Places data: the word taught is whatever the bubble shows (药, 堂, ...).
   const signWord = /Read the sign (\S+)/.exec(b?.lines?.[0] ?? '')?.[1] ?? '';
   ok(b && b.id.startsWith('sign-') && /\p{Script=Han}/u.test(signWord), `sign bubble: ${JSON.stringify(b)}`);
@@ -295,7 +312,9 @@ await session('D', async ({ p, ev, ok, st, has, say, answer, key, tp, evs, shot 
   ok(await has('jiangjia'), '讲价 badge');
   // Menu reading at Tian Xian.
   await tp('stall-tiantian', 2.5); await W(300);
-  b = await ev(`window.__prog.bubble()`);
+  // (the bubble follows the player's telemetry: at a low frame rate it can take a moment after a teleport)
+  const bubbleWith = async (re) => { let x = null; for (let k = 0; k < 20; k++) { x = await ev(`window.__prog.bubble()`); if (x && x.lines.some((l) => re.test(l))) break; await W(250); } return x; };
+  b = await bubbleWith(/菜单/);
   ok(b && b.lines.some((l) => l.includes('菜单')), `stall bubble offers the menu: ${JSON.stringify(b)}`);
   await ev(`window.__prog.r()`); await W(500);
   await ev(`window.__prog.r()`); await W(500);
@@ -303,7 +322,7 @@ await session('D', async ({ p, ev, ok, st, has, say, answer, key, tp, evs, shot 
   ok(await has('caidan'), '菜单 badge');
   // Overhearing a conversation, then a listening test.
   console.log('    chat:', JSON.stringify(await ev(`window.__prog.near(0, 1.6, 'chat')`))); await W(500);
-  b = await ev(`window.__prog.bubble()`);
+  b = await bubbleWith(/听/);
   ok(b && b.lines.some((l) => l.includes('听')), `eavesdrop offered: ${JSON.stringify(b)}`);
   await ev(`window.__prog.r()`); await W(600);
   await ev(`window.__prog.clearCools()`); await W(300);

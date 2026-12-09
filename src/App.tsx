@@ -862,7 +862,10 @@ export default function App() {
     const dt = (now - f.t) / 1000;
     if (dt > 0.05) {
       const d = Math.hypot(t.x - f.x, t.z - f.z);
-      const v = dt < 1 && d < 10 ? d / dt : 0;
+      // in game time when the engine gives it (a slow frame rate steps the game slower than the clock), as long
+      // as the player is really getting somewhere (not running on the spot against a wall)
+      const vc = dt < 1 && d < 10 ? d / dt : 0;
+      const v = t.footMps != null && vc > 0.25 * t.footMps ? t.footMps : vc;
       f.v = f.v * 0.6 + v * 0.4;
       f.x = t.x;
       f.z = t.z;

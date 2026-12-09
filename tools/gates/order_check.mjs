@@ -117,6 +117,8 @@ const SHOW = ['porridge', 'kopi', 'oyster', 'sugarcane', mx.find((s) => !['tiant
 for (const [k, id] of SHOW.entries()) {
   await O(`tp('${id}')`);
   await W(2200);
+  // (a queue at the counter can shoulder the player along to the next stall: step up again, up to 3 times)
+  for (let k = 0; k < 3 && (await O('near()')) !== id; k++) { await O(`tp('${id}')`); await W(1500); }
   const near = await O('near()');
   const bub = await ev(`window.__prog.bubble()`);
   ok(near === id, `${id}: you are at its counter (${near})`);

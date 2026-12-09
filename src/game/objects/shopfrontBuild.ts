@@ -200,7 +200,11 @@ function shopLit<M extends THREE.MeshStandardMaterial>(m: M): M {
  */
 export type Fade = 'in' | 'out';
 export const FADE = { value: 1 };
-function fading<M extends THREE.Material>(m: M, mode: Fade): M {
+function fading<M extends THREE.Material>(m0: M, mode: Fade): M {
+  // a cached base material is never faded in place twice (its fragment shader would declare uSFade twice):
+  // a base already faded gets a copy of its own
+  const m = (m0.userData.sfFade ? m0.clone() : m0) as M;
+  m.userData.sfFade = mode;
   const prev = m.onBeforeCompile.bind(m), prevKey = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     prev(sh, r);
@@ -250,7 +254,8 @@ function shadowMaterial() {
 }
 export function shopfrontMaterial(k: MatKey, q: Q, lo = false, fade?: Fade): THREE.Material {
   if (fade && canFade(k)) {
-    const key = `${k}|${q}|${lo}|${fade}`;
+    // (only the front and goods have a low-tier texture set: the others share one material whatever `lo` is)
+    const key = `${k}|${q}|${(k === 'front' || k === 'goods') && lo}|${fade}`;
     let m = fadeMats.get(key);
     if (!m) fadeMats.set(key, (m = fading(shopfrontMaterialBase(k, q, lo, 'shopfront:' + fade), fade)));
     return m;

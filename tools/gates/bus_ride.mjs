@@ -57,6 +57,8 @@ for (const type of ['double', 'single']) {
   check(`${type}: prompt offers ride`, /Ride the bus/.test(prompt || ''), { prompt });
   await p.keyboard.press('KeyG');
   await film(3200, `${type}-board`);
+  // the boarding walk up the steps can run past the film: give it up to 4 s more to finish
+  for (let i = 0; i < 20 && (await dbg())?.state === 'board'; i++) await W(200);
   let d = await dbg();
   check(`${type}: boarded`, d.riding && d.state === 'walk', d);
   // the bus may go now
@@ -73,6 +75,8 @@ for (const type of ['double', 'single']) {
   const p2 = await ev(`window.__zb.vehiclePrompt()`);
   await p.keyboard.press('KeyE');
   await film(1200, `${type}-sit`);
+  // the sit-down animation can run past the film: up to 3 s more
+  for (let i = 0; i < 15 && (await dbg())?.state === 'sitting'; i++) await W(200);
   d = await dbg();
   check(`${type}: seated`, d.state === 'seated', { d, seat, p2 });
   await film(5000, `${type}-ride`);

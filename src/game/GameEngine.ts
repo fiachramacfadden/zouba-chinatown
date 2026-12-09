@@ -409,6 +409,8 @@ export interface HudTelemetry {
   lng: number;
   yaw: number;
   speedKmh: number;
+  /** on foot: the player's walk or run speed in game time (m/s); 0 in a vehicle */
+  footMps?: number;
   rpmRatio: number;
   /** Gearbox display: 'R', 'N' or '1'..'6'. */
   gear?: string;
@@ -7852,6 +7854,7 @@ export class GameEngine {
       lng: gps.lng,
       yaw: this.playerYaw,
       speedKmh: Math.round(rawSpd * 3.6),
+      footMps: this.activeVehicle ? 0 : this.currentMoveSpeed,
       rpmRatio: this.drive.active ? this.drive.tel.rpm : 0,
       gear: this.drive.active ? (this.drive.tel.gear < 0 ? 'R' : this.drive.tel.gear === 0 ? 'N' : String(this.drive.tel.gear)) : 'N',
       isDriving: Boolean(this.activeVehicle),
