@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Builds the review sheet of one workshop object: before, after at three distances, raking light,
+levels of detail, numbers and reference links, as one JPEG under 600 kB.
+
+  python3 tools/workshop/sheet.py <object> [out.jpg]
+
+Reads the captures in $ZB_OUT/workshop/<object>/ (tools/workshop/capture.mjs) and objects.json.
+Needs Pillow."""
+import io, json, os, sys, textwrap
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+OUT = os.path.join(os.environ.get('ZB_OUT', os.path.join(REPO, 'out')), 'workshop')
+
+def font(size, bold=False):
+    for p in ([os.environ.get('ZB_SHEET_FONT')] if os.environ.get('ZB_SHEET_FONT') else []) + [
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf' % ('-Bold' if bold else ''),
+        '/System/Library/Fonts/Helvetica.ttc', 'C:/Windows/Fonts/arial.ttf']:
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+def main():
+    obj = sys.argv[1]
+    cfg = json.load(open(os.path.join(HERE, 'objects.json')))['objects'][obj]
+    d = os.path.join(OUT, obj)
+    stats = json.load(open(os.path.join(d, 'stats.json')))
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, 'docs', 'objects', 'shots', obj + '.jpg')
+    W, pad, bg, fg, dim = 2400, 12, (24, 25, 27), (236, 236, 232), (160, 162, 160)
+    F, FB, FS = font(22), font(30, True), font(19)
+
+    def img(name, w):
+        p = os.path.join(d, name + '.png')
+        if not os.path.exists(p):
+            im = Image.new('RGB', (w, int(w * 0.625)), (50, 50, 52))
+            ImageDraw.Draw(im).text((20, 20), 'missing: ' + name, font=F, fill=fg)
+            return im
+        im = Image.open(p).convert('RGB')
+        return im.resize((w, int(w * im.height / im.width)), Image.LANCZOS)
+
+    rows = []  # (label, [images])
+    small = (W - pad * 5) // 4
+    big = (W - pad * 3) // 2
+    rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
+    rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
+    rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
+    extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:2]
+    rows.append(('AFTER: details, LOD 1 and LOD 2 at 2 m', extra + [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2')]))
+
+    def tri(k):
+        s = stats.get(k)
+        return '%s triangles, %s textures (%s MB decoded, at most %s samplers per material)' % (format(s['tris'], ','), s['textures'], s['textureMB'], s['maxSamplersPerMaterial']) if s else 'n/a'
+    text = ['Numbers', '  before: ' + tri('before-lod0'), '  LOD 0: ' + tri('after-lod0'), '  LOD 1: ' + tri('after-lod1'), '  LOD 2: ' + tri('after-lod2')]
+    for n in cfg.get('numbers', []):
+        text.append('  ' + n)
+    text += ['', 'References (links only; see docs/objects/REFS.md)']
+    for r in cfg.get('refs', []):
+        text.append('  %s  [%s, %s]  %s' % (r['page'], r.get('date', 'date n/a'), r.get('licence', 'licence on the file page'), r.get('note', '')))
+    text += ['', 'Still differs / not verified']
+    for n in cfg.get('fallsShort', []):
+        text.append('  - ' + n)
+    wrapped = []
+    for t in text:
+        wrapped += textwrap.wrap(t, 200, subsequent_indent='      ') or ['']
+
+    H = 70 + sum(40 + max(i.height for i, _ in r) + pad for _, r in rows) + len(wrapped) * 26 + 30
+    sheet = Image.new('RGB', (W, H), bg)
+    g = ImageDraw.Draw(sheet)
+    g.text((pad, 16), cfg['title'], font=FB, fill=fg)
+    y = 70
+    for label, ims in rows:
+        g.text((pad, y + 6), label, font=F, fill=dim)
+        y += 40
+        x = pad
+        for im, cap in ims:
+            sheet.paste(im, (x, y))
+            g.text((x + 8, y + 6), cap, font=FS, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+            x += im.width + pad
+        y += max(i.height for i, _ in ims) + pad
+    for t in wrapped:
+        g.text((pad, y), t, font=FS, fill=fg if not t.startswith('  ') else dim)
+        y += 26
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    scale = 1.0
+    while True:
+        im = sheet if scale == 1 else sheet.resize((int(W * scale), int(H * scale)), Image.LANCZOS)
+        for q in (84, 78, 72, 66, 60):
+            buf = io.BytesIO()
+            im.save(buf, 'JPEG', quality=q, optimize=True, progressive=True)
+            if buf.tell() < 600 * 1024:
+                open(out, 'wb').write(buf.getvalue())
+                print('%s: %dx%d, quality %d, %d kB' % (os.path.relpath(out, REPO), im.width, im.height, q, buf.tell() // 1024))
+                return
+        scale *= 0.9
+
+main()

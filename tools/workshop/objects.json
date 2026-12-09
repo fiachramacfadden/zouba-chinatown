@@ -1,0 +1,150 @@
+{
+  "base": {
+    "ref": "origin/am-integrate2",
+    "exports": {
+      "src/game/ltaFurniture.ts": [
+        "heritageLampGeometry",
+        "stdLampGeometry",
+        "vehicleHeadGeometry",
+        "pedHeadGeometry",
+        "lowBollardGeometry",
+        "unitPole"
+      ]
+    }
+  },
+  "objects": {
+    "heritageLamp": {
+      "title": "1. Heritage lamp post, twin lantern heads (Pagoda St, Trengganu St)",
+      "shots": {
+        "context": {
+          "pos": [
+            3.6,
+            1.65,
+            4.6
+          ],
+          "target": [
+            0,
+            3.3,
+            0
+          ],
+          "fov": 62
+        },
+        "threeq": {
+          "pos": [
+            1.45,
+            1.25,
+            1.55
+          ],
+          "target": [
+            0,
+            0.78,
+            0
+          ],
+          "fov": 46
+        },
+        "close": {
+          "pos": [
+            0.34,
+            0.62,
+            0.42
+          ],
+          "target": [
+            0,
+            0.47,
+            0
+          ],
+          "fov": 46
+        },
+        "rake": {
+          "pos": [
+            0.5,
+            0.95,
+            0.62
+          ],
+          "target": [
+            0,
+            0.55,
+            0
+          ],
+          "fov": 46,
+          "sun": {
+            "az": 1.9,
+            "el": 0.2
+          },
+          "envScale": 0.45,
+          "sunScale": 1.3
+        },
+        "head": {
+          "pos": [
+            1.3,
+            5.2,
+            2.2
+          ],
+          "target": [
+            0,
+            6.15,
+            0.55
+          ],
+          "fov": 40
+        },
+        "plate": {
+          "pos": [
+            0.62,
+            2.0,
+            0.3
+          ],
+          "target": [
+            0.08,
+            2.2,
+            0
+          ],
+          "fov": 40
+        }
+      },
+      "refs": [
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:2016_Singapur,_Chinatown,_Ulica_Pagody_(01).jpg",
+          "date": "2016-02-09",
+          "licence": "on the file page (not read this run)",
+          "note": "Pagoda St, twin heads"
+        },
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
+          "date": "2025-02-24",
+          "licence": "CC BY-SA 4.0 (Bahnfrend)",
+          "note": "Pagoda St, twin heads"
+        },
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Temple_Street,_Singapore,_2018_(01).jpg",
+          "date": "2018-10-05",
+          "licence": "on the file page (not read this run)",
+          "note": "Temple St"
+        },
+        {
+          "page": "https://commons.wikimedia.org/wiki/File:Trengganu_Street,_Singapore,_2025_(01).jpg",
+          "date": "2025",
+          "licence": "on the file page (not read this run)",
+          "note": "Trengganu St"
+        }
+      ],
+      "fallsShort": [
+        "NOT compared with the photographs this run: Wikimedia Commons was unreachable from the build machine. Overall proportions are those of the earlier model, which was measured from the photos above.",
+        "Unverified against photos: the service door and its two locks, the neck grub screws, the clamp boss under the arms, the scroll clips, and the number plate (design, height 2.2 m, banding straps).",
+        "The number plate shows 11 on every post (LTA numbers exist per post in lamp_posts.json; per-post digits are not wired).",
+        "Known defect: a thin pale line runs round each end of the fluted drum in the close-up (a baking artefact at the flute run-out, cause not found yet).",
+        "Chips are sparse and small; no stickers, cable ties or festive-banner fixings. Flute arrises soften below 1 mm.",
+        "Lantern panes are opaque opal (no see-through lamp, gear tray or reflector inside).",
+        "Not yet seen in the running game on a GPU (LOD switching and knock-over were only type-checked)."
+      ],
+      "baseNote": "origin/am-integrate2",
+      "sheetExtra": [
+        "head",
+        "plate"
+      ],
+      "numbers": [
+        "twin-head post; a single-head post is about two thirds of these",
+        "textures: hlamp_base and hlamp_top (albedo, normal, ORM at 1024 each), hlamp_glass_e 256, detail_castpaint 256 shared; 0.3 MB on disk as WebP"
+      ]
+    }
+  }
+}
