@@ -8,7 +8,9 @@
 // Sets window.__ready and window.__stats.
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
-import { buildHeroSurfaces } from '../../../src/game/vehicles/hero/index';
+import { buildHeroSurfaces, buildHeroPanels, buildHeroTaxi } from '../../../src/game/vehicles/hero/index';
+import { heroMaterial } from '../../../src/game/vehicles/hero/materials';
+import type { HeroPart } from '../../../src/game/vehicles/hero/types';
 import { MEASURED } from '../../../src/game/vehicles/hero/measured';
 import { studioEnvironment, contactShadow } from './studio';
 
@@ -48,7 +50,29 @@ const paint = new THREE.MeshPhysicalMaterial({ color: '#1f6ee8', roughness: 0.45
 const mat = MAT === 'zebra' ? zebraMaterial() : MAT === 'normals' ? normalsMaterial() : MAT === 'clay' ? clay : paint;
 
 const t0 = performance.now();
-const car = STAGE === 'surfaces' ? buildHeroSurfaces(mat, { tol: Number(q.get('tol') ?? 0.00015) }) : buildHeroSurfaces(mat);
+// stage=parts&mod=<file under src/game/vehicles/hero>&fn=<export>&args=<json array>: show the HeroPart[] one builder returns
+async function partsPreview() {
+  const mods = import.meta.glob('../../../src/game/vehicles/hero/*.ts');
+  const mod = (await mods[`../../../src/game/vehicles/hero/${q.get('mod')}.ts`]()) as Record<string, (...a: unknown[]) => HeroPart[]>;
+  const parts = mod[q.get('fn') ?? 'preview'](...JSON.parse(q.get('args') ?? '[]'));
+  const g = new THREE.Group();
+  for (const p of parts) {
+    const m = new THREE.Mesh(p.geometry, MAT === 'final' ? (typeof p.mat === 'string' ? heroMaterial(p.mat) : p.mat) : mat);
+    m.name = p.name;
+    m.castShadow = p.castShadow ?? true;
+    m.receiveShadow = true;
+    if (p.transparent) m.renderOrder = 3;
+    g.add(m);
+  }
+  return g;
+}
+const car = STAGE === 'parts' ? await partsPreview() : STAGE === 'surfaces' ? buildHeroSurfaces(mat, { tol: Number(q.get('tol') ?? 0.00015) })         : STAGE === 'full' ? (() => {
+            const c = buildHeroTaxi({ override: MAT === 'final' ? undefined : mat, tol: Number(q.get('tol') ?? 0.00015) });
+            // open=doorFL:0.8,bonnet:1 swings opening panels (0 shut, 1 fully open)
+            for (const kv of (q.get('open') ?? '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); c.open(k as never, Number(v ?? 1)); }
+            return c.group;
+          })()
+        : STAGE === 'panels' ? buildHeroPanels({ mat: MAT === 'final' ? undefined : mat, tol: Number(q.get('tol') ?? 0.00015) }) : buildHeroSurfaces(mat);
 const buildMs = performance.now() - t0;
 scene.add(car);
 

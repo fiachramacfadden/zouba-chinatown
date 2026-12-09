@@ -428,14 +428,15 @@ export function gridMesh(s: Surface, us: number[], vs: number[]): SMesh {
 
 // ---------------------------------------------------------------- trimming
 
-export type Field = (p: V3) => number;
+/** Scalar field over a surface: position and the surface parameters of the point. Negative = keep. */
+export type Field = (p: V3, u: number, v: number) => number;
 
 /** Keep the part of the mesh where f < 0. New vertices are found on the true surface (root of f along the
  *  parameter edge) when `s` is given, else on the straight edge. */
 export function clip(m: SMesh, f: Field, s?: Surface): SMesh {
   const out = new SMesh();
   const fv = new Float64Array(m.nv);
-  for (let i = 0; i < m.nv; i++) fv[i] = f(m.P(i));
+  for (let i = 0; i < m.nv; i++) fv[i] = f(m.P(i), m.uv[i * 2], m.uv[i * 2 + 1]);
   const map = new Int32Array(m.nv).fill(-1);
   const keep = (i: number) => {
     if (map[i] < 0) map[i] = out.addV(m.P(i), m.Nn(i), m.uv[i * 2], m.uv[i * 2 + 1], m.ao[i]);
@@ -456,7 +457,7 @@ export function clip(m: SMesh, f: Field, s?: Surface): SMesh {
       for (let it = 0; it < 7; it++) {
         t = clamp(lo + ((hi - lo) * -flo) / (fhi - flo), lo + (hi - lo) * 0.05, hi - (hi - lo) * 0.05);
         p = s.fn(lerp(ua, ub, t), lerp(va, vb, t));
-        const ft = f(p);
+        const ft = f(p, lerp(ua, ub, t), lerp(va, vb, t));
         if (Math.abs(ft) < 2e-6) break;
         if (ft < 0) { lo = t; flo = ft; } else { hi = t; fhi = ft; }
       }
@@ -493,18 +494,17 @@ export function polySD(pts: P2[], closed: boolean): (x: number, y: number) => nu
   let area = 0;
   if (closed) for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
   return (x: number, y: number) => {
-    let best = Infinity, side = 1, wn = 0;
+    let best = Infinity, side = 1, wn = 0, sq = 0;
     for (let i = 0; i < segs; i++) {
       const a = pts[i], b = pts[(i + 1) % n];
       const ex = b[0] - a[0], ey = b[1] - a[1], wx = x - a[0], wy = y - a[1];
       const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey || 1));
       const dx = wx - ex * t, dy = wy - ey * t, d2 = dx * dx + dy * dy;
       const cr = ex * wy - ey * wx;
-      if (d2 < best - 1e-14) { best = d2; side = cr; }
-      else if (Math.abs(d2 - best) <= 1e-14 && !closed) {
-        // at a shared vertex take the segment the point is more squarely beside
-        if (Math.abs(cr) / Math.hypot(ex, ey) > Math.abs(side) * 0) side = Math.abs(cr) > Math.abs(side) ? cr : side;
-      }
+      const q = (cr * cr) / (ex * ex + ey * ey || 1);
+      // at a shared vertex take the segment the point is more squarely beside
+      if (d2 < best - 1e-12 - 1e-6 * best) { best = d2; side = cr; sq = q; }
+      else if (d2 <= best + 1e-12 + 1e-6 * best && q > sq) { best = Math.min(best, d2); side = cr; sq = q; }
       if (closed) {
         if (a[1] <= y) { if (b[1] > y && cr > 0) wn++; }
         else if (b[1] <= y && cr < 0) wn--;
@@ -551,60 +551,71 @@ export function outline(pts: (P2 | [number, number, number])[], closed: boolean,
   return out;
 }
 
-/** Accelerated signed distance to an outline (bins the segments on a grid; exact within `reach`, clamped beyond). */
+/** Accelerated signed distance to an outline (segments binned on a grid; exact within `reach`, clamped beyond).
+ *  Closed outlines take their sign from a crossing count, open ones from the nearest segment, with ties at a
+ *  shared vertex going to the segment the point stands more squarely beside. */
 export function fastSD(pts: P2[], closed: boolean, reach = 0.06): (x: number, y: number) => number {
   const exact = polySD(pts, closed);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   x0 -= reach; y0 -= reach; x1 += reach; y1 += reach;
   const cell = reach, nx = Math.max(1, Math.ceil((x1 - x0) / cell)), ny = Math.max(1, Math.ceil((y1 - y0) / cell));
-  const bins: (P2[] | undefined)[] = new Array(nx * ny);
-  const sds: (((x: number, y: number) => number) | null | undefined)[] = new Array(nx * ny);
   const n = pts.length, segs = closed ? n : n - 1;
   const segBins: number[][] = new Array(nx * ny);
+  const rows: number[][] = Array.from({ length: ny }, () => []);
   for (let i = 0; i < segs; i++) {
     const a = pts[i], b = pts[(i + 1) % n];
     const ax = Math.floor((Math.min(a[0], b[0]) - reach - x0) / cell), bx = Math.floor((Math.max(a[0], b[0]) + reach - x0) / cell);
     const ay = Math.floor((Math.min(a[1], b[1]) - reach - y0) / cell), by = Math.floor((Math.max(a[1], b[1]) + reach - y0) / cell);
     for (let ix = Math.max(0, ax); ix <= Math.min(nx - 1, bx); ix++) for (let iy = Math.max(0, ay); iy <= Math.min(ny - 1, by); iy++) (segBins[iy * nx + ix] ??= []).push(i);
+    const ry0 = Math.floor((Math.min(a[1], b[1]) - y0) / cell), ry1 = Math.floor((Math.max(a[1], b[1]) - y0) / cell);
+    for (let iy = Math.max(0, ry0); iy <= Math.min(ny - 1, ry1); iy++) rows[iy].push(i);
   }
-  void bins; void sds;
-  // sign far from the line: sample the exact function at each empty cell's centre once
+  const inside = (x: number, y: number, iy: number) => {
+    let c = false;
+    for (const i of rows[iy]) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) c = !c;
+    }
+    return c;
+  };
   const farSign = new Int8Array(nx * ny);
   return (x: number, y: number) => {
     const ix = Math.floor((x - x0) / cell), iy = Math.floor((y - y0) / cell);
     if (ix < 0 || iy < 0 || ix >= nx || iy >= ny) return closed ? reach : exact(x, y) < 0 ? -reach : reach;
     const k = iy * nx + ix, list = segBins[k];
+    if (closed) {
+      const neg = inside(x, y, iy);
+      if (!list) return neg ? -reach : reach;
+      let best = Infinity;
+      for (const i of list) {
+        const a = pts[i], b = pts[(i + 1) % n];
+        const ex = b[0] - a[0], ey = b[1] - a[1], wx = x - a[0], wy = y - a[1];
+        const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey || 1));
+        const dx = wx - ex * t, dy = wy - ey * t, d2 = dx * dx + dy * dy;
+        if (d2 < best) best = d2;
+      }
+      const d = Math.min(reach, Math.sqrt(best));
+      return neg ? -d : d;
+    }
     if (!list) {
       if (!farSign[k]) farSign[k] = exact(x0 + (ix + 0.5) * cell, y0 + (iy + 0.5) * cell) < 0 ? -1 : 1;
       return farSign[k] * reach;
     }
-    let best = Infinity, side = 1;
+    let best = Infinity, side = 1, sq = 0;
     for (const i of list) {
       const a = pts[i], b = pts[(i + 1) % n];
       const ex = b[0] - a[0], ey = b[1] - a[1], wx = x - a[0], wy = y - a[1];
-      const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey || 1));
+      const l2 = ex * ex + ey * ey || 1;
+      const t = clamp((wx * ex + wy * ey) / l2);
       const dx = wx - ex * t, dy = wy - ey * t, d2 = dx * dx + dy * dy;
-      if (d2 < best) { best = d2; side = ex * wy - ey * wx; }
+      const cr = ex * wy - ey * wx, q = (cr * cr) / l2;
+      if (d2 < best - 1e-12 - 1e-6 * best) { best = d2; side = cr; sq = q; }
+      else if (d2 <= best + 1e-12 + 1e-6 * best && q > sq) { best = Math.min(best, d2); side = cr; sq = q; }
     }
     const d = Math.min(reach, Math.sqrt(best));
-    if (closed) {
-      // sign by the nearest segment's side, orientation from the outline's winding
-      return (side > 0 ? -d : d) * windSign(pts);
-    }
     return side > 0 ? -d : d;
   };
-}
-const windCache = new WeakMap<P2[], number>();
-function windSign(pts: P2[]) {
-  let s = windCache.get(pts);
-  if (s === undefined) {
-    let area = 0;
-    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
-    s = area > 0 ? 1 : -1;
-    windCache.set(pts, s);
-  }
-  return s;
 }
 
 // ---------------------------------------------------------------- edges, hems, shells
