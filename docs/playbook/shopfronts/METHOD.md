@@ -55,9 +55,12 @@ The opening between two piers and everything seen through and in front of it, as
 7. **Light is measured by day and proportional by night.** By day a room lit by its tubes reads at 0.4 to 0.5
    of the sunlit paving in the 2025 photographs (`LIT_DAY`). At night the room carries itself (`LIT_NIGHT`) and
    throws light out: the spill surfaces multiply the frame behind them by `1 + gain x light`, so paving keeps
-   its joints and only gets brighter. An earlier version that also *added* light washed the frame out (the
-   night buffer is far darker in linear terms than it looks): the additive pass is still in the code at zero.
-   The gains (`GAIN`) are set by eye on the night frames; there is no dated night photograph at these framings.
+   its joints and only gets brighter. The five-foot way's own lamps already light the floor, the columns and
+   the first metres of paving at night, so the shop's share is a small warm or cool lift in front of open
+   units only (`GAIN`: paving x 1.5 at most). Three stronger versions (an added term, then gains of 3.2 and
+   1.6) each washed the frame out and were taken back; the additive pass is still in the code at zero.
+   The gains are set from tones measured in the game's own night frames; there is no dated night photograph
+   at these framings.
 8. **One texture set for every unit; variety from the seed.** `sfront` (structure, 2048) is baked from a
    reference unit with the fittings set apart; `sgoods` (2048) holds the printed matter of every trade. New
    printed matter goes in free cells of `sgoods` (`SG` in `shopfrontStock.ts`, drawn in
@@ -108,9 +111,26 @@ Do not edit source files while a bake or a workshop capture is running: the dev 
 On a machine with no GPU a frame takes about a second, so the capture waits 30 s a view for the levels to
 arrive; on a real GPU they arrive within a second.
 
+## Sheets (`docs/playbook/shots/shopfronts/`, all from the build of the second pass)
+
+| Sheet | Shows |
+|---|---|
+| `pagoda_street.jpg` | The whole frame from the street on Pagoda, Temple and Smith St, before and after with both switches, the numbers (units, draw calls, memory per tier, frame cost) |
+| `hero_souvenir.jpg` | The hero unit at the shop line and from the five-foot way beside the 2025 photographs |
+| `trades.jpg` | The seven trades in the street and alone |
+| `night_hours.jpg` | After dark (the light on the paving) and at 7:30 (hours by trade) |
+| `types_levels.jpg` | Shutter states and the three levels |
+| `hero_closeups.jpg` | The units alone at close range and their lamps at night |
+
+Each carries the builder's own score, the gap to 10, a "still differs" list worst first and the old objects
+left in frame. The ledger row is unchanged at 2/10: the switch is off by default and nobody but the builder has
+judged the frames.
+
 ## What is not done (see the sheets for the full list)
 
 No people in the rooms (the places are offered, the crowd job fills them). The four new trades and the hours
-have no dated photograph behind them. Packaging is still drawn artwork. Trengganu St has two units and Sago St
+have no dated photograph behind them. Packaging is still drawn artwork. Dust, scuffed floors and torn price cards
+are not there. Pedestrians' routes along the five-foot way have not been watched against the new collision
+footprints, and the cross-fade has not been watched on a real GPU. Trengganu St has two units and Sago St
 none that reach this path (the rest of those frontages are the market complex and plain buildings). Ordering at
 a claimed coffee shop or restaurant is not joined to the old order points. People are not lit by the spill.

@@ -6,7 +6,7 @@
   "hdg": -20,
   "pitch": -4,
   "wait": 30000,
-  "dump": "(()=>{const z=window.__zb,i=z.renderer.info,d=window.__heroShopfronts.debug();delete d.list;delete d.refused;return {calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d}})()"
+  "dump": "new Promise((res)=>requestAnimationFrame(()=>{const z=window.__zb,i=z.renderer.info,was=i.autoReset;i.autoReset=false;i.reset();requestAnimationFrame(()=>{const d=window.__heroShopfronts.debug();delete d.list;delete d.refused;const r={calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d};i.autoReset=was;res(r);});}))"
  },
  {
   "n": "pagoda_line",
@@ -18,7 +18,7 @@
    281.83
   ],
   "wait": 30000,
-  "dump": "(()=>{const z=window.__zb,i=z.renderer.info,d=window.__heroShopfronts.debug();delete d.list;delete d.refused;return {calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d}})()"
+  "dump": "new Promise((res)=>requestAnimationFrame(()=>{const z=window.__zb,i=z.renderer.info,was=i.autoReset;i.autoReset=false;i.reset();requestAnimationFrame(()=>{const d=window.__heroShopfronts.debug();delete d.list;delete d.refused;const r={calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d};i.autoReset=was;res(r);});}))"
  },
  {
   "n": "pagoda_ffw",
@@ -41,7 +41,7 @@
    219.6
   ],
   "wait": 30000,
-  "dump": "(()=>{const z=window.__zb,i=z.renderer.info,d=window.__heroShopfronts.debug();delete d.list;delete d.refused;return {calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d}})()"
+  "dump": "new Promise((res)=>requestAnimationFrame(()=>{const z=window.__zb,i=z.renderer.info,was=i.autoReset;i.autoReset=false;i.reset();requestAnimationFrame(()=>{const d=window.__heroShopfronts.debug();delete d.list;delete d.refused;const r={calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d};i.autoReset=was;res(r);});}))"
  },
  {
   "n": "smith_street",
@@ -53,16 +53,16 @@
    149.0
   ],
   "wait": 30000,
-  "dump": "(()=>{const z=window.__zb,i=z.renderer.info,d=window.__heroShopfronts.debug();delete d.list;delete d.refused;return {calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d}})()"
+  "dump": "new Promise((res)=>requestAnimationFrame(()=>{const z=window.__zb,i=z.renderer.info,was=i.autoReset;i.autoReset=false;i.reset();requestAnimationFrame(()=>{const d=window.__heroShopfronts.debug();delete d.list;delete d.refused;const r={calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d};i.autoReset=was;res(r);});}))"
  },
  {
   "n": "trade_changer",
-  "pre": "(()=>{const L=window.__heroShopfronts.debug().list.filter(u=>u.type==='changer'&&u.state==='open');if(!L.length)return null;L.sort((a,b)=>Math.hypot(a.x-39.500000,a.z-290.000000)-Math.hypot(b.x-39.500000,b.z-290.000000));const u=L[0];return {x:u.x+u.n[0]*3.100000,z:u.z+u.n[1]*3.100000,look:[u.x,1.45,u.z],fov:80}})()",
+  "pre": "(()=>{const L=window.__heroShopfronts.debug().list.filter(u=>u.type==='changer'&&u.state==='open');if(!L.length)return null;L.sort((a,b)=>Math.hypot(a.x-39.500000,a.z-290.000000)-Math.hypot(b.x-39.500000,b.z-290.000000));const u=L[0],tx=u.n[1],tz=-u.n[0];return {x:u.x+u.n[0]*1.5+tx*2.5,z:u.z+u.n[1]*1.5+tz*2.5,look:[u.x-tx*0.5,1.35,u.z-tz*0.5],fov:80}})()",
   "wait": 30000
  },
  {
   "n": "trade_eating",
-  "pre": "(()=>{const L=window.__heroShopfronts.debug().list.filter(u=>u.type==='eating'&&u.state==='open');if(!L.length)return null;L.sort((a,b)=>Math.hypot(a.x-31.700000,a.z-264.900000)-Math.hypot(b.x-31.700000,b.z-264.900000));const u=L[0];return {x:u.x+u.n[0]*3.100000,z:u.z+u.n[1]*3.100000,look:[u.x,1.45,u.z],fov:80}})()",
+  "pre": "(()=>{const L=window.__heroShopfronts.debug().list.filter(u=>u.type==='eating'&&u.state==='open');if(!L.length)return null;L.sort((a,b)=>Math.hypot(a.x-31.700000,a.z-264.900000)-Math.hypot(b.x-31.700000,b.z-264.900000));const u=L[0],tx=u.n[1],tz=-u.n[0];return {x:u.x+u.n[0]*1.5+tx*2.5,z:u.z+u.n[1]*1.5+tz*2.5,look:[u.x-tx*0.5,1.35,u.z-tz*0.5],fov:80}})()",
   "wait": 30000
  },
  {
@@ -98,7 +98,7 @@
   "pitch": -4,
   "wait": 30000,
   "night": true,
-  "dump": "(()=>{const z=window.__zb,i=z.renderer.info,d=window.__heroShopfronts.debug();delete d.list;delete d.refused;return {calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d}})()"
+  "dump": "new Promise((res)=>requestAnimationFrame(()=>{const z=window.__zb,i=z.renderer.info,was=i.autoReset;i.autoReset=false;i.reset();requestAnimationFrame(()=>{const d=window.__heroShopfronts.debug();delete d.list;delete d.refused;const r={calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d};i.autoReset=was;res(r);});}))"
  },
  {
   "n": "pagoda_line_night",
@@ -135,7 +135,7 @@
   ],
   "wait": 30000,
   "night": true,
-  "dump": "(()=>{const z=window.__zb,i=z.renderer.info,d=window.__heroShopfronts.debug();delete d.list;delete d.refused;return {calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d}})()"
+  "dump": "new Promise((res)=>requestAnimationFrame(()=>{const z=window.__zb,i=z.renderer.info,was=i.autoReset;i.autoReset=false;i.reset();requestAnimationFrame(()=>{const d=window.__heroShopfronts.debug();delete d.list;delete d.refused;const r={calls:i.render.calls,tris:i.render.triangles,geometries:i.memory.geometries,textures:i.memory.textures,hero:d};i.autoReset=was;res(r);});}))"
  },
  {
   "n": "smith_street_night",
@@ -151,7 +151,7 @@
  },
  {
   "n": "trade_eating_night",
-  "pre": "(()=>{const L=window.__heroShopfronts.debug().list.filter(u=>u.type==='eating'&&u.state==='open');if(!L.length)return null;L.sort((a,b)=>Math.hypot(a.x-31.700000,a.z-264.900000)-Math.hypot(b.x-31.700000,b.z-264.900000));const u=L[0];return {x:u.x+u.n[0]*3.100000,z:u.z+u.n[1]*3.100000,look:[u.x,1.45,u.z],fov:80}})()",
+  "pre": "(()=>{const L=window.__heroShopfronts.debug().list.filter(u=>u.type==='eating'&&u.state==='open');if(!L.length)return null;L.sort((a,b)=>Math.hypot(a.x-31.700000,a.z-264.900000)-Math.hypot(b.x-31.700000,b.z-264.900000));const u=L[0],tx=u.n[1],tz=-u.n[0];return {x:u.x+u.n[0]*1.5+tx*2.5,z:u.z+u.n[1]*1.5+tz*2.5,look:[u.x-tx*0.5,1.35,u.z-tz*0.5],fov:80}})()",
   "wait": 30000,
   "night": true
  },

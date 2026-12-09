@@ -3,7 +3,7 @@ import { Mesher, rbox, RT, T, type Rect } from './kit';
 import { sheet, type Item } from './kioskGoods';
 import { KFIT_RECTS } from './kiosk';
 import { box, face, flat, FRIDGE, fridge, glassCounter, line, mid, SFR, shelving, sub, type Meshers, type Q, type RoomFrame, type ShelfSlot, type ShopfrontSpec } from './shopfront';
-import { SG, SW, aframe, bag, bin, caddy, carton, fillShelf, pbox, shelfPanel, stool, tin, turned, wallCard, type Plan, type SlotKind } from './shopfrontStock';
+import { SG, SW, aframe, bag, bin, caddy, carton, fillShelf, pbox, shelfPanel, stool, table, tin, turned, wallCard, type Plan, type SlotKind } from './shopfrontStock';
 
 /**
  * The trades beyond the first three shops (souvenir, provision, kopitiam): a Chinese medicine hall, a
@@ -389,6 +389,15 @@ function chair(g: Mesher, M: THREE.Matrix4, q: Q) {
     box(g, M.clone().multiply(RT(sx * 0.18, 0, -0.18, -0.06, 0, 0)), 0.03, 0.9, 0.03, w, { noBottom: true });
   }
 }
+/** A moulded plastic stacking chair (the kind set out in the street in the 2016 and 2025 photographs). */
+function plasticChair(g: Mesher, M: THREE.Matrix4, col: number, q: Q) {
+  const r = sw(col);
+  rbox(g, 0.42, 0.025, 0.4, 0.01, r, M.clone().multiply(T(0, 0.44, 0)), { seg: 1 });
+  rbox(g, 0.4, 0.34, 0.02, 0.01, r, M.clone().multiply(RT(0, 0.68, -0.21, -0.16, 0, 0)), { seg: 1 });
+  if (q === 2) return;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) line(g, [V(sx * 0.17, 0.43, sz * 0.16), V(sx * 0.21, 0, sz * 0.2)], 0.014, SG.sw(col), q === 0 ? 5 : 3, M);
+  for (const sx of [-1, 1]) line(g, [V(sx * 0.19, 0.44, -0.19), V(sx * 0.19, 0.6, -0.22)], 0.012, SG.sw(col), 4, M);
+}
 export function restaurant(c: Ctx) {
   const { ms, K, g, sp, q, rf, rnd, plan, bump, spill, zOut } = c, f = rf.floor, W = rf.x1 - rf.x0;
   // the cashier's counter at the back, the lit menu boards over it, the chiller in the corner
@@ -427,16 +436,21 @@ export function restaurant(c: Ctx) {
     }
     break;
   }
-  if (spill > 0.9 && !c.closed) for (const x of [-sp.w / 2 + 0.85, sp.w / 2 - 0.85]) if (plan.take(x, zOut + 0.5, 1.5, 0.75, 'table out', 0)) tables.push([x, zOut + 0.5, true]);
+  if (spill > 0.97 && !c.closed) for (const x of [-sp.w / 2 + 0.95, sp.w / 2 - 0.95]) if (plan.take(x, zOut + 0.5, 1.8, 0.92, 'table out', 0)) tables.push([x, zOut + 0.5, true]);
   tables.forEach(([x, z, out], i) => {
     const y = out ? 0 : f, M = T(x, y, z), tw = 0.7, tl = out ? 0.7 : 1.1;
-    box(g, M.clone().multiply(T(0, 0.72, 0)), tw, 0.035, tl, SG.marble, { top: SG.marble });
-    if (q < 2) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, M.clone().multiply(T(sx * (tw / 2 - 0.05), 0, sz * (tl / 2 - 0.05))), 0.035, 0.72, 0.035, sw(SW.black), { noBottom: true });
+    // in the street: a round table and plastic chairs; inside: tables for four with timber chairs
+    if (out) table(g, M, q);
+    else box(g, M.clone().multiply(T(0, 0.72, 0)), tw, 0.035, tl, SG.marble, { top: SG.marble });
+    if (out) { /* the round table stands on its own pedestal */ }
+    else if (q < 2) for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, M.clone().multiply(T(sx * (tw / 2 - 0.05), 0, sz * (tl / 2 - 0.05))), 0.035, 0.72, 0.035, sw(SW.black), { noBottom: true });
     else box(g, M, 0.08, 0.72, 0.08, sw(SW.black), { noBottom: true });
     bump('table');
     for (const sx of [-1, 1]) for (const sz of out ? [0] : [-1, 1]) {
       const px = x + sx * (tw / 2 + 0.24 + rnd() * 0.06), pz = z + sz * 0.28 + (rnd() - 0.5) * 0.06;
-      chair(g, RT(px, y, pz, 0, -sx * Math.PI / 2 + (rnd() - 0.5) * 0.25, 0), q); bump('chair');
+      if (out) plasticChair(g, RT(px, y, pz, 0, -sx * Math.PI / 2 + (rnd() - 0.5) * 0.4, 0), i % 2 ? SW.red : SW.yellow, q);
+      else chair(g, RT(px, y, pz, 0, -sx * Math.PI / 2 + (rnd() - 0.5) * 0.25, 0), q);
+      bump('chair');
       c.slot('seat', px, pz, -sx * Math.PI / 2);
     }
     if (q === 0) {

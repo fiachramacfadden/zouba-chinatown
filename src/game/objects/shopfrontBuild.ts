@@ -96,10 +96,11 @@ const LAMP: Record<ShopfrontSpec['type'], [number, number, number]> = {
 /**
  * How much each surface is multiplied up at full strength (1 + gain). The way's floor and its columns are already
  * lit to near the top of the tone curve by the way's own lamps at night (gains of 0.55 and 0.8 clipped them to white
- * and the bloom hazed the whole frame), so they get almost nothing; the paving beyond is dark and takes the light.
- * Set by eye against the night frames.
+ * and the bloom hazed the whole frame), so they get almost nothing. The paving just beyond the columns is lit by those
+ * lamps too (mean tone 165 of 255 in the night frame before this pass; a gain of 1.6 took it to 226, near white): it
+ * gets a lift of half, warm or cool by the trade's lamps, and only in front of a unit that is open.
  */
-const GAIN = { way: 0.1, paving: 1.6, column: 0.15 };
+const GAIN = { way: 0.05, paving: 0.5, column: 0.1 };
 /** five-foot-way floor above the paving in front of it (shophouses.ts: 0.14 against 0.12), and the column's side */
 const PAVE_DROP = 0.02, COLUMN = 0.5;
 /**
