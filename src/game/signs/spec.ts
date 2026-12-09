@@ -55,6 +55,11 @@ export interface SignSpec {
   seed: number;
 }
 
+/** a light box lit by LED modules (newer boxes) rather than fluorescent tubes */
+export const ledBox = (s: Pick<SignSpec, 'age' | 'seed'>) => s.age < 0.45 && hash01(s.seed * 5.3 + 0.7) < 0.75;
+/** depth of a light box, front of the face to the wall (m): LED boxes are slimmer */
+export const boxDepth = (s: Pick<SignSpec, 'age' | 'seed' | 'type'>) => (s.type === 'vertical' ? (ledBox(s) ? 0.12 : 0.16) : ledBox(s) ? 0.12 : 0.18);
+
 // ---- traditional / simplified -------------------------------------------------------------------
 // Only the characters that occur in the game's sign texts and differ between the two sets (checked
 // by tools/signs/check.mjs against every string). 郷 and 焼 are the Japanese forms two real signs use.

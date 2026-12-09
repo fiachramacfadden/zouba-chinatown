@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hexBolt, Mesher, rbox, roundSection, RT, sweepYZ, T, barSection, type Rect } from '../objects/kit';
 import { letterOutlines } from './outline';
 import { SWATCH } from './paint';
-import type { SignSpec } from './spec';
+import { boxDepth, type SignSpec } from './spec';
 
 /**
  * Geometry of the shop signs, one parametric builder per sign type (docs/signs/REFS.md).
@@ -32,6 +32,7 @@ export const KIT = {
   plaster: [680, 600, 340, 120],
   brass: [0, 724, 512, 100],
   black: [516, 724, 508, 100],
+  cable: [0, 828, 512, 40],
 } satisfies Record<string, Rect>;
 
 export type Q = 0 | 1 | 2;
@@ -40,6 +41,8 @@ export interface SignGeo {
   hw: THREE.BufferGeometry | null;
   /** lamp tubes and bulbs: a plain emissive material (materials.ts lampMaterial) */
   lamp: THREE.BufferGeometry | null;
+  /** light thrown on the wall by a lit sign at night: an additive card (materials.ts glowMaterial), vertex colour = strength */
+  glow?: THREE.BufferGeometry | null;
 }
 export interface BuiltSign {
   spec: SignSpec;
@@ -48,10 +51,19 @@ export interface BuiltSign {
   faceH: number;
   /** how far the sign stands out from the wall */
   depth: number;
+  /** colour of the light the sign throws on the wall at night ('' for none) */
+  glowColor: string;
   /** geometry of a level of detail (0 close-up, 1 street distance, 2 far), built on first use and kept */
   lod(q: Q): SignGeo;
 }
 
+const h2s = (seed: number) => { const x = Math.sin(seed * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
+/** the colour a lit face throws: mostly its ground, a little of its lettering, toward white */
+function litColour(s: SignSpec): string {
+  const c = new THREE.Color(s.bg).lerp(new THREE.Color(s.fg), 0.12).lerp(new THREE.Color('#ffffff'), 0.05);
+  return '#' + c.getHexString();
+}
+const BATTEN = '#fff0d8';
 const lazy = (build: (q: Q) => SignGeo) => { const c: (SignGeo | undefined)[] = []; return (q: Q) => (c[q] ??= build(q)); };
 const FACE: Rect = [0, 0, 1, 1 - SWATCH];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -120,6 +132,89 @@ function ring(m: Mesher, R: number, r: number, mat: THREE.Matrix4, rect: Rect, s
   const from = m.vertexCount;
   m.geo(new THREE.TorusGeometry(R, r, tube, seg), rect, Math.PI * 2 * R);
   m.transform(from, mat);
+}
+
+/**
+ * Light a lit sign throws on the wall round it: a grid in the plane z facing +z, strength
+ * k * exp(-d / reach) where d is the distance outside the rectangle (cx, cy, w, h), fading to nothing
+ * at the grid's edge. Several rectangles go into one geometry; vertex colour carries the strength.
+ */
+interface GlowRect { cx: number; cy: number; w: number; h: number; z: number; reach: number; k: number }
+function glowGeo(rects: GlowRect[]): THREE.BufferGeometry | null {
+  if (!rects.length) return null;
+  const P: number[] = [], C: number[] = [], I: number[] = [];
+  for (const r of rects) {
+    const ex = r.reach * 3, x0 = r.cx - r.w / 2 - ex, x1 = r.cx + r.w / 2 + ex, y0 = r.cy - r.h / 2 - ex, y1 = r.cy + r.h / 2 + ex;
+    // vertices placed densely near the rectangle where the falloff is steep
+    const axis = (a0: number, a1: number, c: number, half: number) => {
+      const out = new Set<number>();
+      for (const t of [0, 0.15, 0.32, 0.5, 0.7, 1]) { out.add(+(c - half - t * ex).toFixed(4)); out.add(+(c + half + t * ex).toFixed(4)); }
+      const n = Math.max(1, Math.round((half * 2) / 0.3));
+      for (let i = 0; i <= n; i++) out.add(+(c - half + (half * 2 * i) / n).toFixed(4));
+      return [...out].filter((v) => v >= a0 - 1e-6 && v <= a1 + 1e-6).sort((a, b) => a - b);
+    };
+    const xs = axis(x0, x1, r.cx, r.w / 2), ys = axis(y0, y1, r.cy, r.h / 2);
+    const base = P.length / 3;
+    for (const y of ys) for (const x of xs) {
+      const dx = Math.max(0, Math.abs(x - r.cx) - r.w / 2), dy = Math.max(0, Math.abs(y - r.cy) - r.h / 2), d = Math.hypot(dx, dy);
+      const v = d >= ex * 0.999 ? 0 : r.k * Math.exp(-d / r.reach) * (1 - Math.pow(d / ex, 3));
+      P.push(x, y, r.z); C.push(v, v, v);
+    }
+    const nx = xs.length;
+    for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = base + j * nx + i;
+      I.push(a, a + 1, a + nx + 1, a, a + nx + 1, a + nx);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  return g;
+}
+
+/**
+ * A flexible cable hanging between two points with a little sag (or pulled straight when sag is 0),
+ * clipped at its ends. Black PVC sheath, about 8 mm.
+ */
+function flex(m: Mesher, pts: THREE.Vector3[], sag: number, q: Q, r = 0.0042) {
+  const out: THREE.Vector3[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], n = sag > 0 ? 6 : 1;
+    for (let k = 0; k < n; k++) {
+      const t = k / n, p = a.clone().lerp(b, t);
+      p.y -= sag * 4 * t * (1 - t);
+      out.push(p);
+    }
+  }
+  out.push(pts[pts.length - 1].clone());
+  bentRod(m, out, r, KIT.cable, q === 0 ? 6 : 4, Math.max(4, out.length * (q === 0 ? 3 : 1)));
+}
+/** a saddle clip holding a cable to the wall at (x, y), cable running along `dir` ('v' | 'h') */
+function clip(m: Mesher, x: number, y: number, dir: 'v' | 'h') {
+  rbox(m, dir === 'v' ? 0.02 : 0.012, dir === 'v' ? 0.012 : 0.02, 0.011, 0.003, KIT.conduit, T(x, y, 0.0055), { seg: 1 });
+}
+/** a cable run fixed flat to the wall through clips every 250 mm, from a to b (both on the wall) */
+function wallRun(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, q: Q) {
+  const z = 0.0048;
+  const A = V(a.x, a.y, z), B = V(b.x, b.y, z);
+  // a cable on clips is never quite straight: it bows a little between them
+  const L = A.distanceTo(B), n = Math.max(1, Math.round(L / 0.25));
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= n; i++) pts.push(A.clone().lerp(B, i / n));
+  const vertical = Math.abs(b.y - a.y) > Math.abs(b.x - a.x);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], pn = pts[i + 1];
+    const mid = p.clone().lerp(pn, 0.5).add(vertical ? V(0.003 * Math.sin(i * 2.3), 0, 0.002) : V(0, -0.004, 0.002));
+    flex(m, [p, mid, pn], 0, q);
+    if (q === 0) clip(m, p.x, p.y, vertical ? 'v' : 'h');
+  }
+  if (q === 0) clip(m, B.x, B.y, vertical ? 'v' : 'h');
+}
+/** a moulded plastic junction box on the wall (x, y), its gland at the bottom */
+function junction(m: Mesher, x: number, y: number, q: Q) {
+  rbox(m, 0.085, 0.085, 0.045, 0.006, KIT.conduit, T(x, y, 0.0225), { seg: q === 0 ? 2 : 1 });
+  if (q === 0) rbox(m, 0.07, 0.07, 0.004, 0.004, KIT.conduit, T(x, y, 0.047), { seg: 1 });
 }
 
 /**
@@ -193,9 +288,11 @@ function carved(s: SignSpec, w: number, h: number): BuiltSign {
       }
     }
     if (s.lamp && q < 2) batten(m, lm, w * 0.8, topY + 0.16, topZ + thick + 0.16, q);
-    return { face: f.finish(), hw: done(m), lamp: done(lm) };
+    // the batten lights the wall round it (the board itself is washed in its painted face)
+    const glow = s.lamp && q < 2 ? glowGeo([{ cx: 0, cy: topY + 0.16, w: Math.min(1.2, w * 0.8), h: 0.02, z: 0.003, reach: 0.3, k: 0.45 }]) : null;
+    return { face: f.finish(), hw: done(m), lamp: done(lm), glow };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: foot + thick + Math.sin(tilt) * h + 0.03, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: foot + thick + Math.sin(tilt) * h + 0.03, glowColor: s.lamp ? BATTEN : '', lod: lazy(build) };
 }
 
 // ---- 2. painted fascia board ---------------------------------------------------------------------
@@ -220,9 +317,10 @@ function fascia(s: SignSpec, w: number, h: number): BuiltSign {
       }
     }
     if (s.lamp && q < 2) batten(m, lm, w * 0.5, h / 2 + 0.2, d + 0.2, q);
-    return { face: f.finish(), hw: done(m), lamp: done(lm) };
+    const glow = s.lamp && q < 2 ? glowGeo([{ cx: 0, cy: h / 2 + 0.2, w: Math.min(1.2, w * 0.5), h: 0.02, z: 0.003, reach: 0.3, k: 0.45 }]) : null;
+    return { face: f.finish(), hw: done(m), lamp: done(lm), glow };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.01, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.01, glowColor: s.lamp ? BATTEN : '', lod: lazy(build) };
 }
 
 // ---- 3. internally lit light box -------------------------------------------------------------------
@@ -231,7 +329,7 @@ function fascia(s: SignSpec, w: number, h: number): BuiltSign {
  * two angle brackets under it and its supply conduit coming out of the wall at one end.
  */
 function lightbox(s: SignSpec, w: number, h: number): BuiltSign {
-  const d = 0.18, fr = Math.min(0.042, h * 0.09);
+  const d = boxDepth(s), fr = Math.min(0.042, h * 0.09);
   const fw = w - fr * 2, fh = h - fr * 2;
   const build = (q: Q): SignGeo => {
     const f = new FaceMesher(), m = new Mesher(1024);
@@ -246,16 +344,25 @@ function lightbox(s: SignSpec, w: number, h: number): BuiltSign {
         sweepYZ(m, [V(x, -h / 2 - 0.004, d * 0.85), V(x, -h / 2 - 0.004, 0.006), V(x, -h / 2 - 0.02, 0.003), V(x, -h / 2 - 0.1, 0.003)], barSection(0.04, 0.004), KIT.galv);
         if (q === 0) hexBolt(m, 0.013, 0.006, KIT.bolt, RT(x, -h / 2 - 0.07, 0.005, Math.PI / 2, 0, 0), { washer: 0.011 });
       }
+      // supply: a conduit out of the wall into the end of the box; its flex loops down to a junction
+      // box and the feed runs up the wall on clips to the beam
+      const x = w / 2, side = h2s(s.seed) < 0.5 ? 1 : -1, xe = side * x;
+      const yc = h * 0.2;
       if (q === 0) {
-        const x = w / 2;
-        bentRod(m, [V(x + 0.09, h * 0.2 + 0.1, 0.0), V(x + 0.09, h * 0.2 + 0.1, 0.03), V(x + 0.085, h * 0.2 + 0.06, 0.06), V(x + 0.04, h * 0.2, 0.075), V(x - 0.002, h * 0.2, 0.08)], 0.009, KIT.conduit, 8, 20);
-        rbox(m, 0.008, 0.03, 0.03, 0.002, KIT.conduit, T(x + 0.002, h * 0.2, 0.08), { seg: 1 });
-        rbox(m, 0.03, 0.03, 0.008, 0.002, KIT.conduit, T(x + 0.09, h * 0.2 + 0.1, 0.004), { seg: 1 });
+        bentRod(m, [V(xe + side * 0.09, yc + 0.1, 0.0), V(xe + side * 0.09, yc + 0.1, 0.03), V(xe + side * 0.085, yc + 0.06, 0.06), V(xe + side * 0.04, yc, 0.075), V(xe - side * 0.002, yc, 0.08)], 0.009, KIT.conduit, 8, 20);
+        rbox(m, 0.008, 0.03, 0.03, 0.002, KIT.conduit, T(xe + side * 0.002, yc, 0.08), { seg: 1 });
+        rbox(m, 0.03, 0.03, 0.008, 0.002, KIT.conduit, T(xe + side * 0.09, yc + 0.1, 0.004), { seg: 1 });
       }
+      const jx = xe + side * 0.26, jy = -h / 2 - 0.12;
+      junction(m, jx, jy, q);
+      // the lamp feed leaves the box at its bottom corner and hangs in a loop to the junction box
+      flex(m, [V(xe - side * 0.06, -h / 2 + 0.004, d * 0.5), V(xe + side * 0.04, -h / 2 - 0.1, d * 0.42), V(jx - side * 0.0, jy - 0.042, 0.025)], q === 0 ? 0.05 : 0.03, q);
+      wallRun(m, V(jx, jy + 0.042, 0), V(jx, h / 2 + 0.55, 0), q);
     }
-    return { face: f.finish(), hw: done(m), lamp: null };
+    const glow = q < 2 ? glowGeo([{ cx: 0, cy: 0, w, h, z: 0.004, reach: 0.2 + h * 0.12, k: 0.4 }]) : null;
+    return { face: f.finish(), hw: done(m), lamp: null, glow };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.02, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: d + 0.02, glowColor: litColour(s), lod: lazy(build) };
 }
 
 // ---- 4. individual raised letters ------------------------------------------------------------------
@@ -322,7 +429,7 @@ function letters(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: panel + off + depth, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: panel + off + depth, glowColor: '', lod: lazy(build) };
 }
 function areaSign(p: [number, number][]): number {
   let a = 0;
@@ -340,7 +447,7 @@ function areaSign(p: [number, number][]): number {
  */
 function vertical(s: SignSpec, w: number, h: number): BuiltSign {
   const box = s.variant === 'box';
-  const th = box ? 0.16 : 0.03, off = box ? 0.2 : 0.14, fr = box ? 0.035 : 0.012;
+  const th = box ? boxDepth(s) : 0.03, off = box ? 0.2 : 0.14, fr = box ? 0.035 : 0.012;
   const fw = w - fr * 2, fh = h - fr * 2, zc = off + w / 2;
   const build = (q: Q): SignGeo => {
     const f = new FaceMesher(), m = new Mesher(1024);
@@ -362,6 +469,12 @@ function vertical(s: SignSpec, w: number, h: number): BuiltSign {
           if (q === 0) for (const a of [-1, 1]) for (const b of [-1, 1]) hexBolt(m, 0.017, 0.008, KIT.bolt, RT(a * 0.05, y + b * 0.05, 0.008, Math.PI / 2, 0, 0), { washer: 0.014, stud: 0.006 });
         }
         if (q === 0) bentRod(m, [V(0.05, h / 2 + 0.1, 0), V(0.05, h / 2 + 0.11, 0.05), V(0.04, h / 2 + 0.08, off), V(0.03, h / 2 + 0.004, off + 0.05)], 0.009, KIT.conduit, 8, 18);
+        // the feed: out of the foot of the box near the wall, a loop down to a junction box on the pier,
+        // then down the pier on clips
+        const side = h2s(s.seed + 3) < 0.5 ? 1 : -1, jx = side * 0.13, jy = -h / 2 - 0.16;
+        junction(m, jx, jy, q);
+        flex(m, [V(0, -h / 2 + 0.004, off + 0.05), V(side * 0.03, -h / 2 - 0.12, off * 0.6), V(jx, jy + 0.042, 0.025)], q === 0 ? 0.04 : 0.02, q);
+        wallRun(m, V(jx, jy - 0.042, 0), V(jx, jy - 0.9, 0), q);
       } else {
         // bar out of the wall above the board, a raking stay above it, two eyes and S-hooks, a tie at the foot
         const yb = h / 2 + 0.09, zEnd = off + w + 0.04;
@@ -376,9 +489,10 @@ function vertical(s: SignSpec, w: number, h: number): BuiltSign {
         rod(m, V(0, -h / 2 + 0.06, 0), V(0, -h / 2 + 0.06, off), 0.004, KIT.iron, 6);
       }
     }
-    return { face: f.finish(), hw: done(m), lamp: null };
+    const glow = box && q < 2 ? glowGeo([{ cx: 0, cy: 0, w: th, h, z: 0.004, reach: 0.28, k: 0.5 }]) : null;
+    return { face: f.finish(), hw: done(m), lamp: null, glow };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: off + w + 0.05, lod: lazy(build) };
+  return { spec: s, faceW: fw, faceH: fh, depth: off + w + 0.05, glowColor: box ? litColour(s) : '', lod: lazy(build) };
 }
 
 // ---- 6. pillar signs -------------------------------------------------------------------------------
@@ -410,7 +524,7 @@ function pillar(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: w, faceH: h, depth: 0.025, lod: lazy(build) };
+  return { spec: s, faceW: w, faceH: h, depth: 0.025, glowColor: '', lod: lazy(build) };
 }
 
 // ---- 7. awning valance and banners -----------------------------------------------------------------
@@ -461,7 +575,7 @@ function cloth(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: w, faceH: h, depth: banner ? 0.09 : 0.03, lod: lazy(build) };
+  return { spec: s, faceW: w, faceH: h, depth: banner ? 0.09 : 0.03, glowColor: '', lod: lazy(build) };
 }
 
 // ---- 8. temporary and small signs ------------------------------------------------------------------
@@ -493,7 +607,7 @@ function small(s: SignSpec, w: number, h: number): BuiltSign {
     }
     return { face: f.finish(), hw: done(m), lamp: null };
   };
-  return { spec: s, faceW: w, faceH: h, depth: 0.02, lod: lazy(build) };
+  return { spec: s, faceW: w, faceH: h, depth: 0.02, glowColor: '', lod: lazy(build) };
 }
 
 /** Builds a sign of the spec's type at overall size w x h metres. */
@@ -540,5 +654,6 @@ export function kitSheet(): THREE.BufferGeometry {
   rbox(m, 0.34, 0.12, 0.05, 0.003, KIT.plaster, slot(), { seg: 1 });
   bar(KIT.brass, 0.5, 0.1, 0.03);
   bar(KIT.black, 0.5, 0.1, 0.03);
+  from = m.vertexCount; rod(m, V(0, 0, 0), V(0, 0.3, 0), 0.0042, KIT.cable); m.transform(from, slot());
   return m.build();
 }

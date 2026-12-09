@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildSign, type BuiltSign, type Q } from './build';
-import { faceMaterial, faceTextures, hardwareMaterial, lampMaterial, SIGN_NIGHT, type FaceTextures } from './materials';
+import { faceMaterial, faceTextures, glowMaterial, hardwareMaterial, lampMaterial, SIGN_NIGHT, type FaceTextures } from './materials';
 import { paintFace, paintFaceSteps, type FaceTex } from './paint';
 import type { SignSpec } from './spec';
 
@@ -312,6 +312,7 @@ export class SignLayer {
     add(g.face, mat, it.spec.type !== 'small');
     add(g.hw, hardwareMaterial(level as 0 | 1), true);
     add(g.lamp, lampMaterial(), false);
+    if (g.glow && it.built!.glowColor) { add(g.glow, glowMaterial(it.built!.glowColor), false); meshes[meshes.length - 1].renderOrder = 2; meshes[meshes.length - 1].receiveShadow = false; }
     if (!old) this.collapse(it, true);
     else this.release(old);
     it.near = { level, meshes, tex, mat };

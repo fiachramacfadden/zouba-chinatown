@@ -20,7 +20,7 @@ export function bake(): BakedImage[] {
   bareMetal(gb, L, { where: any(R.alu), col: [0.68, 0.69, 0.7], rough: 0.36, seed: 6, tarnish: 0.5, brushed: 'x' });
   bareMetal(gb, L, { where: any(R.galv, R.plate, R.bolt, R.eyelet), col: [0.5, 0.52, 0.53], rough: 0.52, seed: 8, tarnish: 0.7 });
   bareMetal(gb, L, { where: any(R.brass), col: [0.72, 0.56, 0.24], rough: 0.34, seed: 9, tarnish: 0.6, brushed: 'x' });
-  const isLacq = inRect(gb, R.lacq), isTimber = inRect(gb, R.timber), isConduit = inRect(gb, R.conduit), isTube = inRect(gb, R.tube), isRope = inRect(gb, R.rope), isPlaster = inRect(gb, R.plaster);
+  const isLacq = inRect(gb, R.lacq), isTimber = inRect(gb, R.timber), isConduit = inRect(gb, R.conduit), isTube = inRect(gb, R.tube), isRope = inRect(gb, R.rope), isPlaster = inRect(gb, R.plaster), isCable = inRect(gb, R.cable), isAlu = inRect(gb, R.alu);
   for (let k = 0; k < gb.S * gb.S; k++) {
     if (!gb.mask[k]) continue;
     const x = gb.pos[k * 3], y = gb.pos[k * 3 + 1], z = gb.pos[k * 3 + 2];
@@ -49,6 +49,22 @@ export function bake(): BakedImage[] {
     } else if (isRope(k)) {
       const tw = Math.sin((y * 900 + x * 2600)) * 0.5 + 0.5;
       setCol(L, k, mix3(lin('#cfc7b2'), lin('#8a826f'), tw * 0.5)); L.rough[k] = 0.9; L.height[k] = tw * 0.0006;
+    } else if (isCable(k)) {
+      // black PVC sheath: matte, greyed by dust on top, a faint mould line along it
+      const n = fbm3(x * 60, y * 60, z * 60, 3, 71), up = clamp01(gb.nor[k * 3 + 1]);
+      setCol(L, k, mix3([0.018, 0.018, 0.02], [0.2, 0.19, 0.17], up * 0.5 * (0.4 + 0.6 * n) + n * 0.05));
+      L.rough[k] = 0.55 + up * 0.25; L.metal[k] = 0; L.height[k] = (n - 0.5) * 0.0001;
+    } else if (isAlu(k)) {
+      // mill aluminium outdoors: dust on the upper faces, black grime washed into the lower edges and creases
+      const n = fbm3(x * 30, y * 30, z * 30, 3, 81), up = clamp01(gb.nor[k * 3 + 1]), down = clamp01(-gb.nor[k * 3 + 1]);
+      const grime = clamp01((1 - gb.ao[k]) * 1.6 + down * 0.35) * (0.5 + 0.5 * n);
+      const k3 = k * 3;
+      const c: [number, number, number] = [L.col[k3], L.col[k3 + 1], L.col[k3 + 2]];
+      let o = mix3(c, [0.06, 0.055, 0.05], grime * 0.55);
+      o = mix3(o, dust, up * (0.35 + 0.4 * n));
+      setCol(L, k, o);
+      L.rough[k] = clamp01(L.rough[k] + grime * 0.3 + up * 0.35);
+      L.metal[k] = L.metal[k] * (1 - up * 0.6 - grime * 0.4);
     } else if (isPlaster(k)) {
       const n = fbm3(x * 30, y * 30, z * 30, 4, 61);
       setCol(L, k, mix3(lin('#e6ddd0'), lin('#c9c0b2'), n)); L.rough[k] = 0.88; L.height[k] = (n - 0.5) * 0.0008;

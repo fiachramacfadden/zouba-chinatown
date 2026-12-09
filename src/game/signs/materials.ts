@@ -139,3 +139,25 @@ export function lampMaterial(): THREE.MeshStandardMaterial {
   m.customProgramCacheKey = () => 'sign-lamp';
   return (lampMat = m);
 }
+
+const glowMats = new Map<string, THREE.MeshBasicMaterial>();
+/**
+ * Light a lit sign throws on the wall at night: added on top of whatever is drawn there, strength
+ * in the vertex colour (build.ts glowGeo), nothing by day. One material per colour.
+ */
+export function glowMaterial(color: string): THREE.MeshBasicMaterial {
+  let m = glowMats.get(color);
+  if (m) return m;
+  m = new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true, fog: true });
+  m.name = 'sign:glow';
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -2;
+  m.polygonOffsetUnits = -2;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSignNight = SIGN_NIGHT;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSignNight;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uSignNight * uSignNight;');
+  };
+  m.customProgramCacheKey = () => 'sign-glow';
+  glowMats.set(color, m);
+  return m;
+}

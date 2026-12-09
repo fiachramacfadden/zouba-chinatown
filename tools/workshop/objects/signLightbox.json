@@ -1,198 +1,200 @@
 {
- "title": "Sign type 3: internally lit acrylic light box (record: Nanyang Kopitan 丰益厨房)",
- "noBefore": true,
- "shots": {
-  "context": {
-   "pos": [
-    0,
-    1.6,
-    4.484999999999999
-   ],
-   "target": [
-    0,
-    3.202,
-    0
-   ],
-   "fov": 40,
-   "sun": {
-    "az": 0.75,
-    "el": 0.95
-   }
+  "title": "Sign type 3: internally lit acrylic light box (record: Nanyang Kopitan 丰益厨房)",
+  "noBefore": true,
+  "shots": {
+    "context": {
+      "pos": [
+        0,
+        1.6,
+        4.484999999999999
+      ],
+      "target": [
+        0,
+        3.202,
+        0
+      ],
+      "fov": 40,
+      "sun": {
+        "az": 0.75,
+        "el": 0.95
+      }
+    },
+    "threeq": {
+      "pos": [
+        2.4667499999999998,
+        1.7,
+        2.7806999999999995
+      ],
+      "target": [
+        0,
+        3.3,
+        0.18
+      ],
+      "fov": 40,
+      "sun": {
+        "az": 0.75,
+        "el": 0.95
+      }
+    },
+    "close": {
+      "pos": [
+        0.718,
+        3.26,
+        1.03
+      ],
+      "target": [
+        0.46799999999999997,
+        3.32,
+        0.18
+      ],
+      "fov": 40,
+      "sun": {
+        "az": 0.75,
+        "el": 0.95
+      }
+    },
+    "rake": {
+      "pos": [
+        -1.23,
+        3.2399999999999998,
+        0.8799999999999999
+      ],
+      "target": [
+        -0.78,
+        3.32,
+        0.18
+      ],
+      "fov": 36,
+      "sun": {
+        "az": 1.45,
+        "el": 0.28
+      },
+      "envScale": 0.45,
+      "sunScale": 1.3
+    },
+    "end": {
+      "pos": [
+        2.75,
+        3.6,
+        0.75
+      ],
+      "target": [
+        1.98,
+        3.42,
+        0.1
+      ],
+      "fov": 34,
+      "sun": {
+        "az": 0.75,
+        "el": 0.95
+      }
+    },
+    "under": {
+      "pos": [
+        1.9,
+        2.55,
+        0.6
+      ],
+      "target": [
+        1.5,
+        2.94,
+        0.1
+      ],
+      "fov": 34,
+      "sun": {
+        "az": 0.75,
+        "el": 0.95
+      }
+    }
   },
-  "threeq": {
-   "pos": [
-    2.4667499999999998,
-    1.7,
-    2.7806999999999995
-   ],
-   "target": [
-    0,
-    3.3,
-    0.18
-   ],
-   "fov": 40,
-   "sun": {
-    "az": 0.75,
-    "el": 0.95
-   }
-  },
-  "close": {
-   "pos": [
-    0.718,
-    3.26,
-    1.03
-   ],
-   "target": [
-    0.46799999999999997,
-    3.32,
-    0.18
-   ],
-   "fov": 40,
-   "sun": {
-    "az": 0.75,
-    "el": 0.95
-   }
-  },
-  "rake": {
-   "pos": [
-    -1.23,
-    3.2399999999999998,
-    0.8799999999999999
-   ],
-   "target": [
-    -0.78,
-    3.32,
-    0.18
-   ],
-   "fov": 36,
-   "sun": {
-    "az": 1.45,
-    "el": 0.28
-   },
-   "envScale": 0.45,
-   "sunScale": 1.3
-  },
-  "end": {
-   "pos": [
-    2.75,
-    3.6,
-    0.75
-   ],
-   "target": [
-    1.98,
-    3.42,
-    0.1
-   ],
-   "fov": 34,
-   "sun": {
-    "az": 0.75,
-    "el": 0.95
-   }
-  },
-  "under": {
-   "pos": [
-    1.9,
-    2.55,
-    0.6
-   ],
-   "target": [
-    1.5,
-    2.94,
-    0.1
-   ],
-   "fov": 34,
-   "sun": {
-    "az": 0.75,
-    "el": 0.95
-   }
-  }
- },
- "sheetTop": [
-  {
-   "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
-   "items": [
+  "sheetTop": [
     {
-     "img": "before-lod0-context",
-     "cap": "before: {before-lod0.record}"
+      "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
+      "items": [
+        {
+          "img": "before-lod0-context",
+          "cap": "before: {before-lod0.record}"
+        },
+        {
+          "img": "after-lod0-context",
+          "cap": "after: {after-lod0.sign}"
+        }
+      ]
     },
     {
-     "img": "after-lod0-context",
-     "cap": "after: {after-lod0.sign}"
-    }
-   ]
-  },
-  {
-   "label": "BEFORE and AFTER, three-quarter",
-   "items": [
-    {
-     "img": "before-lod0-threeq",
-     "cap": "before"
+      "label": "BEFORE and AFTER, three-quarter",
+      "items": [
+        {
+          "img": "before-lod0-threeq",
+          "cap": "before"
+        },
+        {
+          "img": "after-lod0-threeq",
+          "cap": "after"
+        }
+      ]
     },
     {
-     "img": "after-lod0-threeq",
-     "cap": "after"
-    }
-   ]
-  },
-  {
-   "label": "NIGHT (lamps on, bands along the tubes) and the typeface comparison",
-   "items": [
-    {
-     "file": "after-lod0-context-night.png",
-     "cap": "night, straight on"
+      "label": "NIGHT (lamps on, bands along the tubes) and the typeface comparison",
+      "items": [
+        {
+          "file": "after-lod0-context-night.png",
+          "cap": "night, straight on"
+        },
+        {
+          "file": "after-lod0-threeq-night.png",
+          "cap": "night, three-quarter"
+        }
+      ]
     },
     {
-     "file": "after-lod0-threeq-night.png",
-     "cap": "night, three-quarter"
+      "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
+      "items": [
+        {
+          "file": "strip.png",
+          "w": "full",
+          "cap": ""
+        }
+      ]
     }
-   ]
-  },
-  {
-   "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
-   "items": [
+  ],
+  "sheetExtra": [
+    "end",
+    "under"
+  ],
+  "numbers": [
+    "signs shown: {after-lod0.signs}",
+    "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
+    "face textures LOD 0: {after-lod0.faceTexture}",
+    "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+    "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
+  ],
+  "refs": [
     {
-     "file": "strip.png",
-     "w": "full",
-     "cap": ""
+      "page": "https://commons.wikimedia.org/wiki/File:Mosque_Street,_Singapore,_2025_(04).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0",
+      "note": "printed boxes and boards on Mosque St: heavy sans characters, red and white"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Sign_Fragrance.JPG",
+      "date": "2005",
+      "licence": "CC BY-SA 4.0",
+      "note": "frame and face of a red light box close up"
+    },
+    {
+      "page": "https://signsofthetimes.com/hot-spots-and-shadows/",
+      "date": "read 2026-12-09 (search extract)",
+      "licence": "text source",
+      "note": "lamp spacing, hot spots and bands"
     }
-   ]
-  }
- ],
- "sheetExtra": [
-  "end",
-  "under"
- ],
- "numbers": [
-  "signs shown: {after-lod0.signs}",
-  "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
-  "face textures LOD 0: {after-lod0.faceTexture}",
-  "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
-  "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
- ],
- "refs": [
-  {
-   "page": "https://commons.wikimedia.org/wiki/File:Mosque_Street,_Singapore,_2025_(04).jpg",
-   "date": "2025-02-24",
-   "licence": "CC BY-SA 4.0",
-   "note": "printed boxes and boards on Mosque St: heavy sans characters, red and white"
-  },
-  {
-   "page": "https://commons.wikimedia.org/wiki/File:Sign_Fragrance.JPG",
-   "date": "2005",
-   "licence": "CC BY-SA 4.0",
-   "note": "frame and face of a red light box close up"
-  },
-  {
-   "page": "https://signsofthetimes.com/hot-spots-and-shadows/",
-   "date": "read 2026-12-09 (search extract)",
-   "licence": "text source",
-   "note": "lamp spacing, hot spots and bands"
-  }
- ],
- "fallsShort": [
-  "Frame width (42 mm), depth (180 mm), flashing and brackets are standard practice; the one close photograph (a vertical box) shows only the face and frame.",
-  "The lamp pattern is painted into the face (bright along each tube, dim ends, a failing tube on old boxes); the box does not light the pavement or the wall.",
-  "Yellowing, dirt under the flashing and insects along the bottom are a painted layer; the acrylic has no real thickness, reflection of the tubes or sag between joints.",
-  "Lettering is printed in Noto Sans SC Black or Noto Serif SC Black; real boxes often use commercial sign faces that cannot be bundled."
- ]
+  ],
+  "fallsShort": [
+    "Worst first. No photograph in the set shows a Chinatown light box close and square: the tube pitch (about 260 mm), tube-to-face distance (75 mm in a 180 mm box; LED modules 45 mm behind a 120 mm face), sheet width (1.22 m) and frame (42 mm) are trade practice, not measured from one box.",
+    "The light on the wall at night is an additive card with an exponential falloff round the box, not a light: it ignores what it falls on (it would brighten a dark doorway as much as plaster) and casts no shadows of the brackets.",
+    "Banding, hot spots, frame shading, joint stiffeners, a failing tube and insects are all painted into the face as a fixed pattern; nothing flickers, and the acrylic has no thickness, no refraction of the tubes at a grazing view and no sag between joints.",
+    "Sun fade, yellowing, chipped vinyl, streaks, film, droppings and scratches are noise patterns placed by rule; at the texture's 2.4 mm a pixel the finest of them (vinyl crazing, scratches) show only in the specular highlight.",
+    "The cable run goes up the wall 0.55 m and stops; in the street the feeds join the bundles along the beam, which belong to the shophouse, not the sign.",
+    "Lettering is printed in Noto Sans SC Black or Noto Serif SC Black; real boxes often use commercial sign faces that cannot be bundled."
+  ]
 }

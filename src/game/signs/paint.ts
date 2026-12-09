@@ -1,7 +1,8 @@
 import { FACES, fontCss, type FaceId } from './fonts';
 import { clamp01, crack, fbm, h2, rnd, sstep, vnoise } from './noise';
 import extra from './extraTexts.json';
-import type { SignSpec } from './spec';
+import { boxDepth, ledBox, type SignSpec } from './spec';
+import { bugAt, droppings, film, insects, lampField, scratches, splatAt, splatColour, streaks, sunFade } from './weather';
 
 // Paints one sign face: the lettering set out as a signwriter would (optical centring, Chinese
 // dominant, English secondary, margins, right-to-left on old boards), then the surface it is made
@@ -403,10 +404,10 @@ export function* paintFaceSteps(s: SignSpec, wM: number, hM: number, o: PaintOpt
   const fine = !o.albedoOnly;
   const on = new Uint8Array(W * Hf);
   for (let k = 0; k < W * Hf; k++) on[k] = m1[k] > 127 ? 1 : 0;
-  const needDist = fine && (s.type === 'carved' || (s.type === 'pillar' && s.variant === 'paint') || raised);
+  const needDist = fine && (s.type === 'carved' || (s.type === 'pillar' && s.variant === 'paint') || raised || ((s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) && !ledBox(s)));
   const din = needDist ? distInside(on, W, Hf) : null;
   let dout: Float32Array | null = null;
-  if (raised || (s.type === 'lightbox' && fine)) {
+  if (raised || ((s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) && fine)) {
     const off = new Uint8Array(W * Hf);
     for (let k = 0; k < W * Hf; k++) off[k] = on[k] ? 0 : 1;
     dout = distInside(off, W, Hf);
@@ -532,47 +533,78 @@ function surface(s: SignSpec, I: SurfIn): Surf {
     };
   }
   if (s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) {
-    // printed acrylic over lamps: glossy, slightly yellowed, dirt under the top frame, joints
+    // Acrylic sheet over lamps (weather.ts lampField). Older boxes: fluorescent tubes, cut vinyl
+    // lettering that has shrunk and lifts, sun-faded print; newer ones: LED modules close behind a
+    // digitally printed face. Dirt runs from under the flashing, insects lie inside along the
+    // bottom, birds have been on the flashing, cleaning has left hairline scratches.
     const vert = hM > wM;
     const long = vert ? hM : wM, short = vert ? wM : hM;
-    const joint = long > 1.6 ? long / Math.round(long / 1.22) : 0; // sheet joints about every 1.22 m
-    const rows = Math.max(1, Math.round(short / 0.26)); // lamps run the long way
-    const dead = h2(sd, 3, 9) < age * 0.5 ? Math.floor(h2(sd, 4, 9) * rows) : -1;
+    const nSheet = long > 1.6 ? Math.round(long / 1.22) : 1, joint = long / nSheet;
+    const joints = Array.from({ length: nSheet - 1 }, (_, i) => (i + 1) * joint);
+    const leds = ledBox(s);
+    const field = lampField(wM, hM, { leds, depth: boxDepth(s) - (leds ? 0.045 : 0.075), age, seed: sd, joints, vert });
     const band = s.accent ? acc : null;
+    // each sheet weathered on its own; on an old box one may be a newer replacement
+    const fresh = nSheet > 2 && h2(sd, 12, 3) < age * 0.4 ? Math.floor(h2(sd, 13, 3) * nSheet) : -1;
+    const sheetFade = (i: number) => (i === fresh ? 0.45 : 0.8 + 0.4 * h2(i, 14, sd));
+    const bugs = insects(wM, hM, age, sd, vert);
+    const birds = droppings(wM, hM, age * 0.8, sd + 3, { topBias: 0.85 });
+    const vinyl = !leds;
     return {
       overlay: 1,
-      pixel(p, x, y, a1, a2, _din, dout) {
+      pixel(p, x, y, a1, a2, din, dout) {
         const al = vert ? y : x, ac = vert ? x : y;
+        const sheet = Math.min(nSheet - 1, Math.floor(al / joint));
         let c = bg;
-        let ink = a1, inkCol = fg;
+        let ink = Math.max(a1, a2), inkCol = fg;
         if (band && ac > short * 0.7) { c = band; inkCol = lumOf(band) > 0.55 ? [0.08, 0.08, 0.08] : [0.97, 0.97, 0.95]; }
-        if (a2 > ink) ink = a2;
+        // cut vinyl shrinks with age: letters pull back from their edges, leaving a hairline of
+        // adhesive that holds dirt; old vinyl crazes and chips
+        let crk = 0, lift = 0;
+        if (vinyl && ink > 0.02 && age > 0.4) {
+          // pieces of old vinyl lost at the edges of strokes, a pale ghost of adhesive left behind
+          crk = sstep(0.0035, 0.0005, din) * sstep(0.62, 0.78, fbm(x * 70, y * 70, 3, sd + 32) + (age - 0.6) * 0.3) * sstep(0.4, 0.9, age);
+          ink *= 1 - crk;
+        }
+        if (vinyl) lift = sstep(0.0011, 0.0, dout) * (1 - a1) * age * sstep(0.45, 0.8, fbm(x * 25, y * 25, 2, sd + 8));
+        // sun fade: strongest high up, by sheet
+        const exp = clamp01(0.55 + 0.45 * (1 - y / hM)) * (0.75 + 0.5 * fbm(x * 1.2, y * 1.2, 3, sd));
+        const fd = age * age * exp * sheetFade(sheet) * 0.75;
+        c = sunFade(c, fd);
+        inkCol = sunFade(inkCol, fd * 0.8);
         c = mix(c, inkCol, ink);
-        // yellowing of the sheet, strongest where the sun reaches; fading of the print
-        const yel = age * (0.35 + 0.65 * fbm(x * 1.5, y * 1.5, 3, sd));
-        c = [c[0] * (1 - yel * 0.05), c[1] * (1 - yel * 0.1), c[2] * (1 - yel * 0.3)];
-        c = desat(c, age * 0.18);
-        const dirt = runs(x, y, hM, sd) * (0.25 + age * 0.6);
-        // insects and dust lying inside the box along the bottom edge
-        const bugs = sstep(hM - 0.07, hM - 0.005, y) * sstep(0.55, 0.8, fbm(x * 26, y * 26, 3, sd + 21)) * age;
-        c = mix(c, GRIME, clamp01(dirt * 0.55));
+        // the acrylic itself yellows
+        const yel = age * (0.35 + 0.65 * fbm(x * 1.5, y * 1.5, 3, sd)) * (sheet === fresh ? 0.3 : 1);
+        c = [c[0] * (1 - yel * 0.03), c[1] * (1 - yel * 0.07), c[2] * (1 - yel * 0.24)];
+        // dirt: a film over everything, streaks from under the flashing, dark lines at the joints
+        const flm = film(x, y, wM, hM, sd) * age;
+        const st = streaks(x, y, wM, hM, sd) * (0.25 + age * 0.75);
+        c = mix(c, [0.4, 0.38, 0.35], flm * 0.26);
+        c = mix(c, GRIME, clamp01(st * 0.55));
+        // fade is never even: a cloudy mottle of paler and stronger patches
+        c = mix(c, sunFade(c, 0.5), age * 0.35 * sstep(0.45, 0.8, fbm(x * 4, y * 6, 3, sd + 61)));
         let jn = 0;
-        if (joint) { const d = Math.abs(((al + joint / 2) % joint) - joint / 2); jn = al > joint * 0.5 && al < long - joint * 0.5 ? sstep(0.004, 0.0015, d) : 0; }
-        c = mix(c, scale(c, 0.45), jn);
-        // vinyl lettering stands a hair proud; its edge lifts and collects dirt on old signs
-        const edge = sstep(0.0035, 0.0, dout) * (1 - ink) * age * sstep(0.5, 0.8, fbm(x * 30, y * 30, 2, sd + 8));
-        c = mix(c, GRIME, edge * 0.5);
+        if (joints.length) { const d = Math.abs(((al + joint / 2) % joint) - joint / 2); jn = al > joint * 0.5 && al < long - joint * 0.5 ? sstep(0.004, 0.0012, d) : 0; }
+        c = mix(c, scale(c, 0.42), jn);
+        c = mix(c, GRIME, lift * 0.75);
+        c = mix(c, mix(c, [0.75, 0.72, 0.66], 0.35), crk);
+        const bug = bugAt(bugs, x, y);
+        c = mix(c, scale(c, 0.55), bug * 0.45);
+        const [sa, score, sh] = splatAt(birds, x, y);
+        if (sa > 0) c = splatColour(c, sa, score, age);
+        const scr = scratches(x, y, sd + 50, 0.25 + age * 0.5) * (0.3 + age * 0.7);
+        c = mix(c, [0.8, 0.8, 0.8], scr * 0.05);
         p.c = c;
-        p.h = ink * 0.00012 - jn * 0.0008 + (fbm(x * 2.5, y * 2.5, 2, sd + 2) - 0.5) * 0.0006;
-        p.rough = 0.1 + dirt * 0.55 + age * 0.1 + ink * 0.08 + jn * 0.3;
-        p.metal = 0; p.ao = 1 - jn * 0.5;
-        // lamp pattern: bright along each tube, falling off between tubes and at the ends
-        const t = (ac / short) * rows, row = Math.min(rows - 1, Math.floor(t)), dt = Math.abs(t - row - 0.5);
-        let lamp = 0.62 + 0.38 * Math.exp(-dt * dt * 14);
-        lamp *= 0.72 + 0.28 * sstep(0, 0.12, al) * sstep(long, long - 0.12, al);
-        if (row === dead) lamp *= 0.35 + 0.1 * Math.sin(al * 40);
-        lamp *= 1 - bugs * 0.7 - dirt * 0.35 - jn * 0.6;
-        p.emit = lamp * (0.9 - age * 0.15);
+        p.h = (vinyl ? ink * 0.00009 + lift * 0.0004 : 0) - jn * 0.0008 + (fbm(x * 2.5, y * 2.5, 2, sd + 2) - 0.5) * 0.0007 + sh;
+        p.rough = 0.07 + st * 0.45 + flm * 0.22 + (vinyl ? ink * 0.1 : 0) + jn * 0.3 + scr * 0.3 + sa * 0.75;
+        p.metal = 0; p.ao = 1 - jn * 0.5 - lift * 0.3;
+        // light through the sheet: the lamp field, blocked by insects and droppings and dirt
+        let lamp = field.at(x, y);
+        // by day the tubes are faint shadows against the white inside of the box
+        c = scale(c, 1 - 0.05 * clamp01(lamp - 1));
+        p.c = c;
+        lamp *= (1 - bug * 0.9) * (1 - sa * 0.85) * (1 - st * 0.3) * (1 - flm * 0.1) * (1 - jn * 0.7);
+        p.emit = lamp * 0.6 * (1 - age * 0.12);
       },
       swatch(p, u, x, y) { swatchPlain(p, [0.62, 0.63, 0.64], 0.4, 1, x, y); },
     };

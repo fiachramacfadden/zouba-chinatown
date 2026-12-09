@@ -114,6 +114,7 @@ export async function signScene(o: BuildOpts, c: SignSceneOpts): Promise<THREE.O
     if (lod.face) s.add(new THREE.Mesh(lod.face, M.faceMaterial({ tex, level: o.lod as 0 | 1 | 2, finish, side: cloth ? THREE.DoubleSide : THREE.FrontSide })));
     if (lod.hw) s.add(new THREE.Mesh(lod.hw, M.hardwareMaterial(o.lod as 0 | 1 | 2)));
     if (lod.lamp) { const lm = new THREE.Mesh(lod.lamp, M.lampMaterial()); lm.userData.noShadow = true; s.add(lm); }
+    if (lod.glow && built.glowColor) { const gm = new THREE.Mesh(lod.glow, M.glowMaterial(built.glowColor)); gm.castShadow = false; gm.userData.noShadow = true; gm.renderOrder = 2; s.add(gm); }
     s.position.set(it.x ?? 0, it.y, it.z ?? 0);
     s.rotation.y = it.yaw ?? 0;
     g.add(s);
