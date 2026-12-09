@@ -152,6 +152,8 @@ interface Agent {
   nextPause: number;
   /** how solid the near body is (0..1); the far crowd draws the rest (crowd/fade.ts) */
   fade: number;
+  /** performance.now() when the body was bound (the fade-in clock) */
+  boundAt: number;
 }
 
 /** metres within which no two bound people wear the same face (faces read to about 25 m) */
@@ -504,7 +506,7 @@ export class CrowdDirector {
       id: this.nextId++, who, female, child: who === 'child', seed: Math.floor(r() * 1e9), state, mode,
       s: 0, side: 0, sideHome: 0, dir: 1, speed: v0 + (v1 - v0) * r(), until: 0, tS: 0, tSide: 0, faceYaw: 0,
       followers: [], offSide: 0, offBack: 0, x: 0, z: 0, yaw: 0, moving: false, pose: 'idle', phase: r(), heldUntil: 0,
-      dist: Infinity, lastBound: -1e9, nextPause: 8 + r() * 40, fade: 0,
+      dist: Infinity, lastBound: -1e9, nextPause: 8 + r() * 40, fade: 0, boundAt: 0,
       // caps on about a third of the tourists and a few young locals (M: Pagoda 2025 and 2026 photos)
       cap: (who === 'tourist' && r() < 0.32) || (who === 'local' && r() < 0.08) ? (['#f2f0ea', '#1f2937', '#2f4858', '#b91c1c', '#e8dcc0', '#1e3a8a'] as const)[Math.floor(r() * 6)] : undefined,
     };
@@ -904,6 +906,7 @@ export class CrowdDirector {
     if (cached) this.host.unpark(b!);
     a.body = b!;
     a.lastBound = this.time;
+    a.boundAt = performance.now();
     b.root.visible = true;
     if (b.mode !== 'sit') {
       const y = this.host.floorY(a.x, a.z);
@@ -912,6 +915,8 @@ export class CrowdDirector {
     b.root.rotation.y = a.yaw;
     b.person.homeYaw = a.yaw;
     this.setPose(b, a, true);
+    // pose it now: never a frame in the rest pose (arms out) before the engine next runs its mixer
+    b.mixer.update(0);
     return true;
   }
 
@@ -958,7 +963,8 @@ export class CrowdDirector {
       }
       // dissolve over the last FADE_BAND metres of the people distance, and in over FADE_IN s when a body arrives
       const fd = Math.max(0, Math.min(1, (near - a.dist) / FADE_BAND));
-      const fb = Math.max(0, Math.min(1, (this.time - a.lastBound) / FADE_IN));
+      // (in real time: on a slow machine game time crawls and people would sit half-dissolved)
+      const fb = Math.max(0, Math.min(1, (performance.now() - a.boundAt) / (FADE_IN * 1000)));
       a.fade = fd * fb;
       if (b.fade) for (const u of b.fade) u.value = a.fade;
       b.root.visible = a.fade > 0.001;
