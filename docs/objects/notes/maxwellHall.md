@@ -285,3 +285,69 @@ Still short of the photographs, worst first: the exposure inside the hall (see t
 no people; the real column and clerestory structure; four stools a table; clutter from a fixed list;
 the row-end sides show a tiled wall rather than the unit's interior; grime as decals only; lanterns
 and banners clean; the far-to-near switch pops.
+
+## Third pass: performance, floor and table colour, columns, one-off clutter, wear
+
+Sheet: `docs/objects/shots/maxwellThird.jpg` (12d). It shows game frames from the running game (medium tier,
+SwiftShader) with the photo cells as placeholders. To put the photographs beside the frames, run
+`ZB_REFS=<refs-lookonly checkout> python3 tools/shots/pair_sheet.py <spec> out.jpg`. That version is never
+committed. Score **4/10** (was 3). Gap to 10: 6.
+
+### Performance (measured with `tools/perf/maxwell.mjs`, SwiftShader, medium; no GPU here)
+
+| Aisle camera, one frame | Before | After |
+| --- | --- | --- |
+| Main pass | 1,247 | 1,013 |
+| Sun-shadow pass (every second frame before) | 442 | 0 inside the hall (redrawn when its box steps or every 30 frames) |
+| Close-up dressing | 274 | 126 (59 BatchedMesh, 67 atlas or single sets) |
+| Hall group | 128 | 74 |
+| Stand-in zones | 55 | 55 |
+| People (am-crowds) | 382 | 381 |
+| City through the open ends | about 250 | about 250 |
+
+Without people the frame is still about 630, so **the target of 400 is not met**. What is left is the city seen
+through the open ends, the stand-in zones, the atlas-cell sets (BatchedMesh has no per-instance attributes) and
+about 70 distinct hall materials (sign atlases and the like).
+
+- `hawker/scatter.ts` `batch` mode: sets that share a material and vertex layout become one `BatchedMesh`. Plain
+  colour, non-metal, non-clear-coat materials fold into one white material per look, and their colour moves to
+  the instance. Visibility (zones, near, from) is per instance.
+- `hawker/hallMerge.ts`: fans in one mesh per material, turned in the vertex shader. The engine's
+  `ceilingFans` holds one driver object. Multi-material boxes draw one group per material. Loose meshes that
+  share a material are merged. Interior meshes cast no sun shadow.
+- `maxwellLight.ts` and `camera/sightFade.ts` handle `USE_BATCHING`.
+
+Entering (`GameEngine.mxPrepare`): from `MX_PREBUILD_RANGE` (125 m) the dressing is built about 4 ms a frame
+(`MaxwellDressing.step`; the table atlases bake region by region, `tableTex.ts *Steps`). Its programs then
+compile six a frame, its textures upload one a frame, and its reflection probe renders one cube face a frame
+with only the hall drawn and the sun map not redrawn (`probeSteps`). Only then does it join the scene.
+`window.__mxPerf.stages` holds the longest single step of each stage. On SwiftShader:
+
+| Step | Before | After |
+| --- | --- | --- |
+| Build | 764 ms in one frame | 931 ms over about 230 frames, longest step 138 ms (one atlas region) |
+| Compile | 68 ms on scene add | longest chunk 110 ms (SwiftShader compiles synchronously) |
+| Texture upload | on first draw | 17 ms per frame |
+| Probe | 308 ms in one frame | 8.6 s per face (SwiftShader JIT-compiles programs at first draw; not representative) |
+
+**Not verified on Metal.** Run `node tools/perf/maxwell.mjs` on the Mac and check that every stage stays
+under 50 ms.
+
+### Look
+
+- Floor: the field tile is olive beige (albedo 106, 103, 72), against photo pixels of (93-99, 90-92, 59-66) at a
+  frame mean of 87. It renders at (114-117, 107-108, 62-70) at a frame mean of 86-92; it rendered at
+  (188, 159, 106) before. The red-brown and band tiles are duller.
+- Tables: orange top `#d8801c`, which renders at (142, 73, 17); before it rendered brick red at (123, 46, 29).
+- Six stools a table (`MX_SEAT_COUNT`), at most four places in use. Bags sit between the stools.
+- Orange columns on all four stall lines, one every second stall, carrying an I-beam along each line at the
+  bottom chord. The raised aisle roof with its open clerestory is not built.
+- At the stall fronts (`stallSpill.ts`): handwritten cardboard notes (invented wording, propped against the
+  counter or taped to a shutter), woven rice sacks with plain print bands, red mesh and clear produce bags,
+  and mop buckets with wringers.
+- Wear: lightbox faces yellowed and faded unevenly, with dust and grease along the top, runs, insects in the
+  bottom of the box and tape scars. Pilaster tiles have dark grout, chipped corners and hairline cracks.
+
+Still differs, worst first: see the sheet. In short: crowd density; the roof and clerestory; draw calls; light
+(skylight patches too strong and blue, trusses too dark); blue stools at this framing; sparse, tidy clutter;
+wear that repeats.
