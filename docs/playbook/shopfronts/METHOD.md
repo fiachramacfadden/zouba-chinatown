@@ -126,6 +126,21 @@ Each carries the builder's own score, the gap to 10, a "still differs" list wors
 left in frame. The ledger row is unchanged at 2/10: the switch is off by default and nobody but the builder has
 judged the frames.
 
+## Numbers of the second pass (2026-12-09, no GPU: SwiftShader; details on `pagoda_street.jpg`)
+
+- 167 units (Pagoda St 37 of 38, Smith St 64, Temple St 64, Trengganu St 2, Sago St 0); 10 hotels and a
+  beauty salon keep the old front.
+- Draw calls over a whole frame, medium tier, at the Pagoda St hero unit: 440 with both switches on, 2,720
+  with both off. Not separated between the two switches. The shop fronts' own share there is about 110.
+- Memory, page plus GPU process, both switches on: low 2.5 + 3.0 GB, medium 2.8 + 4.0 GB, high 2.9 + 3.1 GB.
+  **Every tier is over its budget (1.2 / 2.5 / 4 GB), as it is with the switches off** (medium 2.7 + 3.2 GB).
+  The shop fronts' own textures are 67 MB (17 MB on low), their built geometry about 30 MB on medium.
+- Main thread: at most 2.8 ms a frame in `update()`, 0.15 ms on average; a hero level takes up to 152 ms in
+  the worker, the far level of all units 183 ms. The GPU upload of a new level is not in these figures.
+- `npm run test:shopfront-plan` PASS; `npm run gate:boot` PASS (switches off); the texture-unit gate with the
+  switches on finds no shop-front material over 4 own textures and fails only on two materials of another
+  building, as it does with the switches off. Play-through gates not run.
+
 ## What is not done (see the sheets for the full list)
 
 No people in the rooms (the places are offered, the crowd job fills them). The four new trades and the hours
