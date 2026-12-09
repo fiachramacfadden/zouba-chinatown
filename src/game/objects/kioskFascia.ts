@@ -3,9 +3,10 @@ import { ObjectLod, type DetailObject } from './kit';
 import { addLit, KIOSK, KIOSK_SIGN, lit, signLit } from './kiosk';
 
 /**
- * Fascia prints, one per kiosk (the baked "Nanyang Gift House" print in the `kiosk` atlas is the
- * eleventh, shown where no overlay is placed). Drawn once at run time into one 2048 x 1024 canvas,
- * two columns of five rows; each is a quad 3 mm in front of the kiosk's own sign.
+ * Fascia prints, one per kiosk: every kiosk on the street gets its own name, colours and trade (the
+ * baked print in the `kiosk` atlas is always covered; repeated it was the first thing that read as a
+ * game). Drawn once at run time into one 2048-wide canvas, two columns of rows; each is a quad 3 mm
+ * in front of the kiosk's own sign.
  *
  * From the Pagoda St photographs of 2025-02-24 (01, 02): each kiosk's fascia is a printed panel in
  * one strong ground colour (red, maroon, orange-red, green, black) with a large white or yellow
@@ -25,10 +26,42 @@ export const FASCIAS = [
   { name: 'Ah Seng Trading', zh: '亚成贸易', line: 'Souvenirs · Snacks · Magnets', bg: '#e0a91d', bg2: '#b9860f', ink: '#6b0d0d', accent: '#6b0d0d', italic: false },
   { name: 'Double Happiness Gifts', zh: '双喜礼品', line: 'Lucky Charms · Lanterns · Fans', bg: '#a10f24', bg2: '#730a19', ink: '#ffe9a8', accent: '#ffe9a8', italic: true },
   { name: 'Lion City Keepsakes', zh: '狮城纪念品', line: 'T-shirts · Bags · Keychains', bg: '#1e5aa8', bg2: '#123f7a', ink: '#ffffff', accent: '#ffd84a', italic: false },
+  { name: 'Kreta Ayer Tees', zh: '潮流服饰', line: 'T-shirts · Caps · Batik Shirts', bg: '#2b2f6b', bg2: '#1c1f4a', ink: '#ffffff', accent: '#f7c948', italic: true },
+  { name: 'Ah Huat Dried Fruits', zh: '发记果干', line: 'Dried Mango · Plum · Ginger Candy', bg: '#f0b323', bg2: '#c98f12', ink: '#5a1a0a', accent: '#5a1a0a', italic: false },
+  { name: 'Kong Hee Tea House', zh: '恭喜茶庄', line: 'Oolong · Pu-erh · Chrysanthemum', bg: '#3b5a2a', bg2: '#28401c', ink: '#f3ead2', accent: '#d9b86a', italic: false },
+  { name: 'Peranakan Corner', zh: '娘惹小铺', line: 'Batik · Beaded Slippers · Tiffins', bg: '#2a8c8c', bg2: '#1c6666', ink: '#ffffff', accent: '#f4a7b9', italic: true },
+  { name: 'Lucky Cat Charms', zh: '招财猫铺', line: 'Lucky Cats · Red Strings · Coins', bg: '#e8e2d0', bg2: '#cfc6ae', ink: '#a3121d', accent: '#a3121d', italic: false },
+  { name: 'Uncle Lim Umbrellas', zh: '林叔雨伞', line: 'Umbrellas · Ponchos · Hand Fans', bg: '#14365e', bg2: '#0c2442', ink: '#ffffff', accent: '#9fd3f0', italic: true },
+  { name: 'Ho Chiak Snacks', zh: '好吃零食', line: 'Love Letters · Peanut Candy · Kueh Bangkit', bg: '#d94f14', bg2: '#ac3a0b', ink: '#ffffff', accent: '#ffe08a', italic: true },
+  { name: 'Jade Moon Accessories', zh: '玉月饰品', line: 'Jade · Bracelets · Hairpins', bg: '#3d7a5c', bg2: '#2a5841', ink: '#f6f1e1', accent: '#e6c77a', italic: false },
+  { name: 'Five Foot Phone Mart', zh: '手机配件', line: 'Cases · Cables · Power Banks', bg: '#161616', bg2: '#0a0a0a', ink: '#7fd3e6', accent: '#ffffff', italic: false },
+  { name: 'Sago Lane Fans', zh: '硕莪扇庄', line: 'Silk Fans · Sandalwood Fans', bg: '#7b2d52', bg2: '#57203a', ink: '#ffffff', accent: '#f0c987', italic: true },
+  { name: 'Golden Dragon Bags', zh: '金龙包包', line: 'Bags · Wallets · Pouches', bg: '#8a5a14', bg2: '#64400c', ink: '#ffffff', accent: '#ffd98a', italic: false },
+  { name: 'Kopi Ah Boy Souvenirs', zh: '咖啡纪念品', line: 'Kopi Mugs · Coasters · Tea Towels', bg: '#4a2c1d', bg2: '#331e13', ink: '#f3e2c7', accent: '#e0a96d', italic: true },
+  { name: 'Little Red Dot Gifts', zh: '红点礼品', line: 'Postcards · Magnets · Pins', bg: '#e03a3e', bg2: '#b5262a', ink: '#ffffff', accent: '#ffffff', italic: false },
+  { name: 'Ming Hua Calligraphy', zh: '明华书画', line: 'Calligraphy · Name Scrolls · Brushes', bg: '#f1e9d6', bg2: '#ddd2b8', ink: '#1f1a14', accent: '#b3261e', italic: false },
+  { name: 'Shiok Ice Cream', zh: '爽快冰淇淋', line: 'Potong · Sandwich · Durian', bg: '#f6d3dc', bg2: '#e7b6c3', ink: '#9c1f3d', accent: '#3b7d4a', italic: true },
+  { name: 'Tan Brothers Trading', zh: '陈氏贸易', line: 'Souvenirs · Toys · Batteries', bg: '#305f9e', bg2: '#20446f', ink: '#ffffff', accent: '#ffd84a', italic: false },
+  { name: 'Hup Seng Hats & Caps', zh: '合成帽子', line: 'Hats · Caps · Sunglasses', bg: '#5e6b2d', bg2: '#434c1e', ink: '#ffffff', accent: '#f2d36b', italic: true },
+  { name: 'Prosperity Lanterns', zh: '兴旺灯笼', line: 'Lanterns · Paper Cuts · Couplets', bg: '#9e0f18', bg2: '#720a11', ink: '#ffd34a', accent: '#ffd34a', italic: false },
+  { name: 'Orchid Silk House', zh: '兰花丝绸', line: 'Cheongsam · Silk Scarves · Purses', bg: '#5b2a6e', bg2: '#401c4e', ink: '#ffffff', accent: '#e7c3f0', italic: true },
+  { name: 'Huat Ah! Charms', zh: '发啊吉祥物', line: 'Fortune Cats · Lucky Coins · Red Packets', bg: '#e8b923', bg2: '#c39412', ink: '#8c0b0b', accent: '#8c0b0b', italic: true },
+  { name: 'Chop Chop Name Chops', zh: '刻章小铺', line: 'Name Chops · Seals · Ink Pads', bg: '#26201c', bg2: '#16120f', ink: '#e9d8b5', accent: '#c0392b', italic: false },
+  { name: 'Nonya Kueh Corner', zh: '娘惹糕点', line: 'Kueh Lapis · Pineapple Tarts', bg: '#7cbf4a', bg2: '#5e9a33', ink: '#173d10', accent: '#ffffff', italic: false },
+  { name: 'Dragon Boat Toys', zh: '龙舟玩具', line: 'Spinning Tops · Kites · Tin Toys', bg: '#1d7fb8', bg2: '#145d88', ink: '#ffffff', accent: '#ffe066', italic: true },
+  { name: 'Hundred Herbs Hall', zh: '百草药材', line: 'Herbs · Ginseng · Dried Mushrooms', bg: '#6b4a2b', bg2: '#4c331d', ink: '#f5e6c8', accent: '#d9a55b', italic: false },
+  { name: 'Pagoda Postcards', zh: '宝塔明信片', line: 'Postcards · Prints · Stamps', bg: '#f2efe6', bg2: '#dcd7c9', ink: '#2d3a4a', accent: '#c2410c', italic: false },
+  { name: 'Lim Kee Batik', zh: '林记蜡染', line: 'Batik · Sarongs · Shirts', bg: '#9a3412', bg2: '#73260c', ink: '#ffffff', accent: '#fcd34d', italic: true },
+  { name: 'Spice Route Gifts', zh: '香料礼品', line: 'Pepper · Spice Tins · Kaya Jars', bg: '#a16207', bg2: '#7a4a05', ink: '#ffffff', accent: '#fde68a', italic: false },
+  { name: 'Wah Lau Tees', zh: '哇佬T恤', line: 'Singlish Tees · Caps · Stickers', bg: '#0f172a', bg2: '#070b16', ink: '#facc15', accent: '#ffffff', italic: true },
+  { name: 'Ah Ma\'s Keepsakes', zh: '阿嬷纪念品', line: 'Tiffins · Enamel Mugs · Kopi Cups', bg: '#2f6f4f', bg2: '#1f4f37', ink: '#ffffff', accent: '#f6d37a', italic: false },
+  { name: 'Eng Hin Watches', zh: '永兴钟表', line: 'Watches · Straps · Batteries', bg: '#334155', bg2: '#1e293b', ink: '#ffffff', accent: '#93c5fd', italic: false },
 ] as const;
 
 const ROW = 204, H = 196;
-/** cell of fascia i in the 2048 x 1024 canvas: [x, y, w, h] in pixels */
+/** canvas height: two columns of ROW-pixel rows, rounded up to a power of two */
+const CH = 1 << Math.ceil(Math.log2(Math.ceil(FASCIAS.length / 2) * ROW + 8));
+/** cell of fascia i in the 2048 x CH canvas: [x, y, w, h] in pixels */
 const cell = (i: number) => [(i % 2) * 1024, Math.floor(i / 2) * ROW + 4, 1024, H] as const;
 
 let tex: THREE.CanvasTexture | null = null;
@@ -36,10 +69,10 @@ export function kioskFasciaTexture(): THREE.Texture {
   if (tex) return tex;
   const c = document.createElement('canvas');
   c.width = 2048;
-  c.height = 1024;
+  c.height = CH;
   const g = c.getContext('2d')!;
   g.fillStyle = '#333';
-  g.fillRect(0, 0, 2048, 1024);
+  g.fillRect(0, 0, 2048, CH);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   FASCIAS.forEach((f, i) => {
@@ -145,7 +178,7 @@ export function buildKioskFascia(i: number): DetailObject {
     mat.name = 'obj:kioskFascia';
   }
   const [cx, cy, cw, ch] = cell(i % FASCIAS.length);
-  const u0 = cx / 2048, u1 = (cx + cw) / 2048, v1 = 1 - cy / 1024, v0 = 1 - (cy + ch) / 1024;
+  const u0 = cx / 2048, u1 = (cx + cw) / 2048, v1 = 1 - cy / CH, v0 = 1 - (cy + ch) / CH;
   const w = (KIOSK.W + 0.1) / 2, h = 0.355, z = 0.003;
   const g = new THREE.BufferGeometry();
   const P = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(KIOSK_SIGN));

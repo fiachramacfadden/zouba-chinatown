@@ -172,6 +172,9 @@ export function stoolFootingGeo(lod: Lod) {
 }
 
 // ------------------------------------------------------------------ tray
+/** Melamine tray colours, every tray in the game (tables, stall stacks, return racks): brown, charcoal, walnut, slate, and the halal green. */
+export const TRAY_COLOURS = ['#4b3324', '#2c2c2e', '#5b4232', '#33383c', '#1f7a4c'] as const;
+export const TRAY_HALAL = TRAY_COLOURS[4];
 function roundRectLoop(hw: number, hd: number, cr: number, cs: number): [number, number][] {
   const out: [number, number][] = [];
   const c = Math.max(0.0015, cr);

@@ -528,7 +528,6 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   // these reflect the hall probe (maxwellLight.ts setHallEnv)
   for (const m of [...tableMats, glassMat, pilasterMat]) m.userData.hallEnv = true;
   const stoolYellow = new THREE.MeshStandardMaterial({ color: MX_STOOL_COLOUR, roughness: 0.35 });
-  const plateMat = new THREE.MeshStandardMaterial({ color: '#fbfbfb', roughness: 0.25 });
   const provTable = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.5, metalness: 0.4 });
   const provBlue = new THREE.MeshStandardMaterial({ color: '#2a4fa0', roughness: 0.5 });
   const provBag = new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: 0.3, transparent: true, opacity: 0.85 });
@@ -538,7 +537,6 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const provLidR = new THREE.MeshStandardMaterial({ color: '#c62a22', roughness: 0.4 });
   const provLidG = new THREE.MeshStandardMaterial({ color: '#2e8a3e', roughness: 0.4 });
   const provBack = new THREE.MeshStandardMaterial({ color: '#8a7a62', roughness: 0.8 });
-  const trayMat = new THREE.MeshStandardMaterial({ color: '#1f5fa8', roughness: 0.5 });
   const riceMat = new THREE.MeshStandardMaterial({ color: '#f6f0dc', roughness: 0.8 });
   const chickenMat = new THREE.MeshStandardMaterial({ color: '#f1d08a', roughness: 0.5 });
   const duckMat = new THREE.MeshStandardMaterial({ color: '#7e2a12', roughness: 0.35 });

@@ -85,7 +85,7 @@ export function setTableEnv(env: THREE.Texture | null) {
 
 // ------------------------------------------------------------------ colours
 /** Tray colours in the photographs: dark brown and charcoal; green is the halal tray. */
-const TRAYS = ['#4b3324', '#2c2c2e', '#5b4232', '#33383c', '#1f7a4c'];
+const TRAYS = TG.TRAY_COLOURS;
 /** Melamine crockery: cream, and the solid red, orange and green of the cleaners' trolley. */
 const CROCKERY = ['#f1ede2', '#c23a2c', '#dd7a2c', '#f1ede2'];
 const HALAL_GREEN = '#2f8a5a';

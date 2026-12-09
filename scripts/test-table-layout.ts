@@ -5,9 +5,14 @@
 // that the guarantee is not met by simply leaving things out.
 //   npm run test:table-layout
 import {
-  checkLayout, layoutTable, mxSeatPos, mxTableSpec, onTable, tooClose, MX_TABLE_R, MX_STOOL_RING, RIM_MARGIN, TRAY_SIZES,
+  checkLayout, layoutTable, TRAY_FLOOR, mxSeatPos, mxTableSpec, onTable, tooClose, MX_TABLE_R, MX_STOOL_RING, RIM_MARGIN, TRAY_SIZES,
   type Placed, type SeatSpec, type SeatState, type TableShape, type Footprint,
 } from '../src/game/hawker/tableLayout';
+import { farSetting } from '../src/game/hawker/tableFar';
+import * as THREE from 'three';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 let failures = 0;
 const fail = (msg: string) => {
@@ -144,6 +149,44 @@ const mx = fullHouse['Maxwell round 1.0 m, 4 stools'];
 if (dishes < wanted * 0.995) fail(`only ${dishes} of ${wanted} served seats got their dish`);
 if (mx[0] < 1) fail('four trays never fit on the Maxwell table: check tray sizes against the table');
 if (TRAY_SIZES.some(([w, d]) => w < 0.35 || w > 0.45 || d < 0.27 || d > 0.33 || w <= d)) fail('tray sizes outside 35-45 x 27-33 cm, or not landscape');
+
+// ---- one tray model everywhere: the far level draws the close-up tray (rim and all), not a slab, and
+// no source builds a food tray any other way (the owner saw a flat slab with a plate floating on it)
+{
+  const spec = mxTableSpec(0, 0, () => true);
+  const items = layoutTable(spec);
+  const farTrays: THREE.BufferGeometry[] = [];
+  const farPlates: { y: number }[] = [];
+  farSetting((mat, geo, m) => {
+    if (/^tray\d$/.test(mat)) farTrays.push(geo.clone().applyMatrix4(m));
+    void m;
+  }, new THREE.Matrix4(), spec, items, () => new THREE.CircleGeometry(0.1, 8));
+  const nearTrays = items.filter((it) => it.kind === 'tray').length;
+  if (farTrays.length !== nearTrays) fail(`far level drew ${farTrays.length} trays for ${nearTrays} in the layout`);
+  for (const g of farTrays) {
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    const h = bb.max.y - bb.min.y;
+    const tris = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    // a slab is 10-12 triangles with a flat top; the tray has a raised rim round a lower floor
+    if (tris < 60) fail(`far tray has ${tris} triangles: a slab, not the tray model`);
+    if (h < 0.015 || h > 0.03) fail(`far tray is ${(h * 100).toFixed(1)} cm deep (a food-court tray is about 2 cm with its rim)`);
+  }
+  // things on a tray stand on its floor, below the rim
+  for (const it of items) if (it.on === 'tray' && Math.abs(it.y - TRAY_FLOOR) > 1e-6) fail(`${it.kind} on a tray at ${it.y} m, not on the tray floor (${TRAY_FLOOR} m)`);
+  void farPlates;
+  // source scan: a food tray built from a box, or the old flat tray colours
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
+  for (const f of walk(root)) {
+    const lines = fs.readFileSync(f, 'utf8').split('\n');
+    lines.forEach((l, i) => {
+      if (/\btrayMat\b|#1f5fa8/.test(l)) fail(`${path.relative(root, f)}:${i + 1}: the old flat tray material`);
+      // a food tray (not a cable tray, gastronorm or display tray) made from a box
+      if (/BoxGeometry/.test(l) && /\b(food|meal|carry|diner)\w*tray|tray\w*(slab|meal)/i.test(l)) fail(`${path.relative(root, f)}:${i + 1}: a food tray built from a box`);
+    });
+  }
+}
 
 console.log(`${tables} tables laid, ${items} items, ${trays} trays, ${dishes}/${wanted} dishes, ${drinks} drinks`);
 for (const [name, [a, b]] of Object.entries(fullHouse)) console.log(`  ${name}: every seat eating -> a tray for every seat in ${a}/${b} layouts`);

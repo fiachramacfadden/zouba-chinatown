@@ -90,6 +90,7 @@ for g in "$@"; do case $g in
   bus_ride)  run bus_ride tools/gates/bus_ride.mjs ;;
   missions)  LIM=1200 run missions tools/gates/missions.mjs ;;
   boot)      run boot tools/gates/boot.mjs ;;
+  kiosk_names) run kiosk_names tools/gates/kiosk_names.mjs ;;
   maxwell_standins) run maxwell_standins tools/gates/maxwell_standins.mjs ;;
   maxwell_standins_sw) ZB_SOFTWARE_GL=1 run maxwell_standins_sw tools/gates/maxwell_standins.mjs ;;
   lessons)   tests_env "$ZB_URL/?title" lessons tests/lessons_check.mjs ;;

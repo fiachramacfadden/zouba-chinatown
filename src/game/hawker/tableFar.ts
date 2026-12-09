@@ -3,8 +3,9 @@
 // whole hall of tables costs two draw calls per zone. Same layout as the close-up levels
 // (tableLayout.ts): what is seen across the hall is what is on the table close up.
 //
-// Triangles: table and four stools 248; a served seat 30 to 70.
+// Triangles: table and four stools 248; a served seat 140 to 180 (its tray is the close-up tray's low level).
 import * as THREE from 'three';
+import { TRAY_COLOURS, trayGeo } from './tableGeo';
 import {
   MX_STOOL_COLOURS, MX_STOOL_SEAT_R, MX_STOOL_TOP, MX_TABLE_COLOURS, MX_TABLE_R, mxSeatPos, type Placed, type TableSpec,
 } from './tableLayout';
@@ -27,7 +28,7 @@ export type FarAdd = (mat: FarMat, geo: THREE.BufferGeometry, m: THREE.Matrix4) 
 export const FAR_COLOUR: Record<Exclude<FarMat, 'food'>, string> = {
   top0: MX_TABLE_COLOURS[0], top1: MX_TABLE_COLOURS[1], black: '#1c1c1e', footing: '#8d8a84',
   stool0: MX_STOOL_COLOURS[0], stool1: MX_STOOL_COLOURS[1], stool2: MX_STOOL_COLOURS[2], white: '#fbfbfb', cream: '#f2ead6',
-  tray0: '#4b3324', tray1: '#2c2c2e', tray2: '#5b4232', tray3: '#33383c', tray4: '#1f7a4c',
+  tray0: TRAY_COLOURS[0], tray1: TRAY_COLOURS[1], tray2: TRAY_COLOURS[2], tray3: TRAY_COLOURS[3], tray4: TRAY_COLOURS[4],
   kopi: '#4a2510', teh: '#b98a5a', sugarcane: '#c3cf6e', bandung: '#f29ab6', lime: '#b8dc5a', barley: '#e2d6b2',
   can0: '#e9b923', can1: '#0f8a8a', can2: '#e9b923', can3: '#0f8a8a',
   tissue0: '#ffffff', tissue1: '#f8d7e3', tissue2: '#d7ecf8', cloth: '#e8d44a', wood: '#c9a66b',
@@ -87,9 +88,10 @@ export function farSetting(add: FarAdd, base: THREE.Matrix4, spec: TableSpec, it
     switch (it.kind) {
       case 'tray': {
         if (fp.kind !== 'rect') break;
-        const g = new THREE.BoxGeometry(fp.hw * 2, 0.016, fp.hd * 2);
-        g.setIndex(Array.from(g.index!.array).filter((_, i) => Math.floor(i / 6) !== 3)); // no underside
-        add((['tray0', 'tray1', 'tray2', 'tray3', 'tray4'] as FarMat[])[it.v % 8 % 5], g, at(base, it.x, y + 0.008, it.z, it.yaw));
+        // the close-up tray's own low level (tableGeo.ts: sloped wall, rolled rim, 112 triangles), not a slab:
+        // one tray model everywhere, so a tray never changes shape as the camera comes closer
+        const g = trayGeo(1, +(fp.hw * 2).toFixed(3), +(fp.hd * 2).toFixed(3), fp.cr).clone();
+        add((['tray0', 'tray1', 'tray2', 'tray3', 'tray4'] as FarMat[])[it.v % 8 % 5], g, at(base, it.x, y, it.z, it.yaw));
         break;
       }
       case 'bowl':

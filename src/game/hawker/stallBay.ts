@@ -26,6 +26,7 @@ import { CN_FONT, drawStallSign, photoCanvasTex, rand, SIGN_H, SIGN_W, type Sign
 import { MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
 import { DISH_ATLAS_URL, DISH_COLS, dishCell } from './dishPhotos';
 import * as G from './propGeo';
+import { TRAY_COLOURS, trayGeo } from './tableGeo';
 import { atlasInstanced, type PropMats } from './propMats';
 import type { ScatterOpts } from './scatter';
 import { spillPlan, type SpillItem } from './stallSpill';
@@ -1122,7 +1123,7 @@ export function makeBayExtras(keep: Keep, M: PropMats, _units: MaxwellUnit[]): B
     grease: keep(new THREE.MeshStandardMaterial({ map: keep(greaseTex(false)), transparent: true, depthWrite: false, roughness: 0.3, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     splash: keep(new THREE.MeshStandardMaterial({ map: keep(greaseTex(true)), transparent: true, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
     print: atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: keep(paintPrintAtlas()), roughness: 0.5, side: THREE.DoubleSide })), 4, 4),
-    trayBrown: std('#4a3223', { roughness: 0.45 }),
+    trayBrown: std('#ffffff', { roughness: 0.45 }), // white: each tray carries its colour (TRAY_COLOURS)
     binYellow: std('#f0bd14', { roughness: 0.42 }),
     plasticRed: std('#c7261e', { roughness: 0.38 }),
     plasticBlue: std('#1e5cb0', { roughness: 0.38 }),
@@ -1152,7 +1153,8 @@ export function makeBayExtras(keep: Keep, M: PropMats, _units: MaxwellUnit[]): B
       tap: named('tap', G.tubeAlong([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.22, 0), new THREE.Vector3(0, 0.27, 0.04), new THREE.Vector3(0, 0.27, 0.14), new THREE.Vector3(0, 0.22, 0.17)], 0.011, 14)),
       shelf: named('wallShelf', G.mergeAll([new THREE.BoxGeometry(0.24, 0.015, 1.0), new THREE.BoxGeometry(0.012, 0.03, 1.0).translate(0.114, 0.02, 0)])),
       bracket: named('bracket', G.mergeAll([new THREE.BoxGeometry(0.22, 0.02, 0.02).translate(0, -0.015, 0), new THREE.BoxGeometry(0.02, 0.18, 0.02).translate(-0.1, -0.1, 0)])),
-      tray: named('trayStack', G.roundBoxGeo(0.4, 0.011, 0.3, 0.004, 1).clone()),
+      // the table tray's own model (tableGeo.ts: rim, sloped wall), its low level: in a stack only rims show
+      tray: named('trayStack', trayGeo(1, 0.4, 0.3, 0.02).clone()),
       bin: named('tiltBin', bin),
       cashbox: named('cashbox', G.mergeAll([G.roundBoxGeo(0.26, 0.085, 0.19, 0.008, 2).clone().translate(0, 0.0425, 0), new THREE.BoxGeometry(0.07, 0.012, 0.02).translate(0, 0.09, 0)])),
       stand: named('acrylicStand', G.mergeAll([new THREE.BoxGeometry(0.115, 0.004, 0.07), new THREE.BoxGeometry(0.115, 0.16, 0.004).translate(0, 0.078, -0.012).rotateX(-0.2)])),
@@ -1230,10 +1232,10 @@ export function dressBayExtras(S: NearSink, X: BayExtras, U: MaxwellUnit, at: At
       }
     }
   }
-  // a stack of brown trays at the back of the counter's right end
+  // a stack of trays at the back of the counter's right end, mostly brown with the odd charcoal one
   {
     const n = 7 + Math.floor(r() * 7);
-    for (let k = 0; k < n; k++) S.add(g.tray, X.trayBrown, at(0.86 + (r() - 0.5) * 0.008, CT + 0.006 + k * 0.0085, -0.64 + (r() - 0.5) * 0.008, 0, Math.PI / 2 + (r() - 0.5) * 0.03, 0), { near: MID, color: k % 5 === 4 ? '#8a8f94' : '#ffffff' });
+    for (let k = 0; k < n; k++) S.add(g.tray, X.trayBrown, at(0.86 + (r() - 0.5) * 0.008, CT + k * 0.0085, -0.64 + (r() - 0.5) * 0.008, 0, Math.PI / 2 + (r() - 0.5) * 0.03, 0), { near: MID, color: k % 5 === 4 ? TRAY_COLOURS[1] : TRAY_COLOURS[0] });
   }
   // yellow tilt bins (chilli packets, spoons, straws), two wide and two high, at the back of the counter
   if (!drinks) {

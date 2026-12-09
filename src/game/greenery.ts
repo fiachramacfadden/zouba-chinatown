@@ -1557,12 +1557,13 @@ function kioskSignAtlas(): THREE.CanvasTexture {
 /**
  * Hero kiosks (?heroObjects=1): every kiosk is one of KIOSK_VARIANTS (stands, stock and how full
  * it is), one of DRESS_KITS (cartons, trolley, tarps, stool, crate, the stall-holder's things; kit
- * DRESS_CLOSED is shut with its tarp drawn), and one of FASCIAS + 1 shop names (the last keeps the
- * kiosk's baked print). Neighbours along a side never share a variant, a kit or a name. Every set is
+ * DRESS_CLOSED is shut with its tarp drawn), and its own one of FASCIAS (names are dealt out in a
+ * shuffled order, so no name comes round again until every other has been used; the baked print is
+ * never left showing). Neighbours along a side never share a variant or a kit. Every set is
  * instanced through objects/lod.ts with 6 m cells so only the kiosks next to the camera reach LOD 0.
  * Low tier: three variants, LOD 0 only within 7 m.
  */
-export const heroKioskStats: { kiosks: number; variants: number[]; kits: number[]; names: number[] } = { kiosks: 0, variants: [], kits: [], names: [] };
+export const heroKioskStats: { kiosks: number; variants: number[]; kits: number[]; names: number[]; nNames?: number; near?: string[] } = { kiosks: 0, variants: [], kits: [], names: [] };
 export const heroKioskObjects: DetailObject[] = [];
 function addHeroKiosks(scene: THREE.Scene, list: { m: THREE.Matrix4; side: number }[]) {
   if (!list.length) return;
@@ -1570,27 +1571,40 @@ function addHeroKiosks(scene: THREE.Scene, list: { m: THREE.Matrix4; side: numbe
   const nVar = low ? 3 : KIOSK_SHUT;
   const byVar = new Map<number, THREE.Matrix4[]>(), byKit = new Map<number, THREE.Matrix4[]>(), byName = new Map<number, THREE.Matrix4[]>();
   const push = (map: Map<number, THREE.Matrix4[]>, k: number, m: THREE.Matrix4) => { let l = map.get(k); if (!l) map.set(k, (l = [])); l.push(m); };
-  const nNames = FASCIAS.length + 1;
-  let pv = -1, pk = -1, pn = -1, prevSide = 0;
+  const nNames = FASCIAS.length;
+  // a fixed shuffle of the names, dealt in order along the street
+  const deal = [...Array(nNames).keys()];
+  for (let i = nNames - 1, sd = 11; i > 0; i--) {
+    sd = (sd * 16807) % 2147483647;
+    const j = sd % (i + 1);
+    [deal[i], deal[j]] = [deal[j], deal[i]];
+  }
+  let pv = -1, pk = -1, prevSide = 0;
   list.forEach((e, i) => {
-    if (e.side !== prevSide) { pv = pk = pn = -1; prevSide = e.side; }
+    if (e.side !== prevSide) { pv = pk = -1; prevSide = e.side; }
     const h = (s: number) => hash(e.m.elements[12] * 0.731 + e.m.elements[14] * 1.913 + s);
     let v = Math.floor(h(1) * nVar) % nVar;
     if (v === pv) v = (v + 1) % nVar;
     // about one in twelve kiosks is shut at midday (photo 02); the rest pick a kit, never the neighbour's
     let k = h(2) < 0.08 ? DRESS_CLOSED : Math.floor(h(3) * (DRESS_KITS - 1)) % (DRESS_KITS - 1);
     if (k === pk) k = k === DRESS_CLOSED ? 0 : (k + 1) % (DRESS_KITS - 1);
-    let n = (i * 7 + Math.floor(h(4) * nNames)) % nNames;
-    if (n === pn) n = (n + 1) % nNames;
+    const n = deal[i % nNames];
     if (k === DRESS_CLOSED) v = KIOSK_SHUT;
-    pv = v; pk = k; pn = n;
+    pv = v; pk = k;
     push(byVar, v, e.m); push(byKit, k, e.m);
-    if (n < FASCIAS.length) push(byName, n, e.m);
+    push(byName, n, e.m);
     heroKioskStats.variants[v] = (heroKioskStats.variants[v] ?? 0) + 1;
     heroKioskStats.kits[k] = (heroKioskStats.kits[k] ?? 0) + 1;
     heroKioskStats.names[n] = (heroKioskStats.names[n] ?? 0) + 1;
   });
   heroKioskStats.kiosks = list.length;
+  heroKioskStats.nNames = nNames;
+  // pairs of kiosks closer than 60 m with the same fascia (the gate tools/gates/kiosk_names.mjs reads this)
+  heroKioskStats.near = [];
+  for (const [n, ms] of byName)
+    for (let i = 0; i < ms.length; i++)
+      for (let j = i + 1; j < ms.length; j++)
+        if (Math.hypot(ms[i].elements[12] - ms[j].elements[12], ms[i].elements[14] - ms[j].elements[14]) < 60) heroKioskStats.near.push(FASCIAS[n].name);
   const add = (obj: DetailObject, matrices: THREE.Matrix4[], tag: string) => {
     if (low) obj.lodDistances = [7, obj.lodDistances[1]];
     heroKioskObjects.push(obj);

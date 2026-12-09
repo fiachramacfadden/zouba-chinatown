@@ -11,6 +11,7 @@
 //
 // Triangles, near / far: tray station 3,300 / 96; trolley 1,900 / 72; wheelie bin 116 / 24;
 // basin unit 420 / 36; chair 156 / 24; extinguisher 150 / 16; hose reel 96 / 12.
+import { TRAY_COLOURS, TRAY_HALAL } from './tableGeo';
 import * as THREE from 'three';
 import { rand } from '../hawkerArt';
 import { MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
@@ -307,7 +308,7 @@ export function dressFixtures(S: NearSink, keep: Keep, X: BayExtras, M: PropMats
       for (const [sy, n0] of [[0.46, 9], [0.91, 5]] as const)
         for (const tx of [-0.36, 0.22]) {
           const n = n0 + Math.floor(r() * 8);
-          for (let k = 0; k < n; k++) S.add(X.geo.tray, X.trayBrown, at(s, dx + tx + (r() - 0.5) * 0.02, sy + 0.012 + k * 0.0085, (r() - 0.5) * 0.02, (r() - 0.5) * 0.12), { near: MID, color: halal ? '#2f8a55' : k % 6 === 5 ? '#8a8f94' : '#ffffff' });
+          for (let k = 0; k < n; k++) S.add(X.geo.tray, X.trayBrown, at(s, dx + tx + (r() - 0.5) * 0.02, sy + 0.0065 + k * 0.0085, (r() - 0.5) * 0.02, (r() - 0.5) * 0.12), { near: MID, color: halal ? TRAY_HALAL : TRAY_COLOURS[k % 6 === 5 ? 1 : (k >> 2) % 2 ? 2 : 0] });
         }
       // stacked bowls and plates on top, a tub for cutlery
       for (let k = 0; k < 4; k++) S.add(X.geo.bowlStack, M.melamine[halal ? 1 : (k * 3) % 4], at(s, dx - 0.42 + k * 0.2, 1.36, 0.05 + (r() - 0.5) * 0.1), { near: MID });
@@ -320,7 +321,7 @@ export function dressFixtures(S: NearSink, keep: Keep, X: BayExtras, M: PropMats
     S.add(trolley.wheels, M.rubber, at(s));
     for (let k = 0; k < 5; k++) S.add(X.geo.bowlStack, M.melamine[Math.floor(r() * 4)], at(s, -0.36 + k * 0.19 + (r() - 0.5) * 0.03, 0.92, (r() - 0.5) * 0.2, r() * 6), { near: MID });
     for (let k = 0; k < 6; k++) S.add(G.plateGeo(), M.melamine[(k >> 1) % 4], at(s, 0.3, 0.57 + k * 0.012, 0.02), { near: MID });
-    for (let k = 0; k < 9; k++) S.add(X.geo.tray, X.trayBrown, at(s, -0.2, 0.225 + k * 0.0085, 0, (r() - 0.5) * 0.1), { near: MID });
+    for (let k = 0; k < 9; k++) S.add(X.geo.tray, X.trayBrown, at(s, -0.2, 0.2195 + k * 0.0085, 0, (r() - 0.5) * 0.1), { near: MID, color: TRAY_COLOURS[k % 4] });
     S.add(X.geo.clothFold, X.cloth, at(s, -0.25, 0.58, 0.05, 0.4), { near: MID, color: '#3f9a5a' });
     S.add(spray, X.plasticBlue, at(s, 0.42, 0.93, 0.17), { near: SMALL });
     S.add(X.geo.bucket, X.plasticRed, at(s, 0.3, 0.215, 0.02), { near: MID, color: '#8a8f94' });
