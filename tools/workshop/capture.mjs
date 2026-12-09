@@ -47,7 +47,7 @@ async function launch() {
   return { browser, page, shot: (p) => page.screenshot({ path: p }) };
 }
 
-if (variants.includes('before')) prepareBase();
+if (variants.includes('before')) prepareBase(objId);
 const server = await createServer({ configFile: path.join(here, 'vite.config.ts'), logLevel: 'warn' });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');

@@ -479,6 +479,9 @@ interface LifeEntry {
   arm?: THREE.Object3D;
   fore?: THREE.Object3D;
   hand?: THREE.Object3D;
+  /** left arm: a seated diner rests it on the table beside the dish */
+  armL?: THREE.Object3D;
+  foreL?: THREE.Object3D;
   head?: THREE.Object3D;
   prop?: THREE.Object3D;
   phase: number;
@@ -556,6 +559,7 @@ export class PeopleLife {
     const g = geo();
     const e: LifeEntry = {
       p, act: 'none', arm: bones['RightArm'], fore: bones['RightForeArm'], hand: bones['RightHand'], head: bones['Head'],
+      armL: bones['LeftArm'], foreL: bones['LeftForeArm'],
       phase: r() * 10, yaw: 0,
     };
     const a = look.archetype;
@@ -711,6 +715,14 @@ export class PeopleLife {
         const s = up * up * (3 - 2 * up);
         aim(e.arm, _d1.set(fx * (0.45 + 0.15 * s) - rx * 0.1, -0.85 + 0.2 * s, fz * (0.45 + 0.15 * s) - rz * 0.1).normalize());
         aim(e.fore, _d2.set(fx * (0.95 - 0.5 * s) - rx * (0.25 + 0.3 * s), -0.05 + 0.95 * s, fz * (0.95 - 0.5 * s) - rz * (0.25 + 0.3 * s)).normalize());
+        // The other hand stays on the table at the near-left of the setting (hawker/tableLayout.ts puts the
+        // dish within reach: the stool stands 22 cm outside the rim), steadying the bowl; it lifts a little
+        // as the spoon comes up.
+        if (e.armL && e.foreL) {
+          (e.armL.parent ?? o).updateWorldMatrix(true, false);
+          aim(e.armL, _d1.set(fx * 0.42 + rx * 0.08, -0.88 + 0.04 * s, fz * 0.42 + rz * 0.08).normalize());
+          aim(e.foreL, _d2.set(fx * 0.93 + rx * 0.32, -0.06 + 0.05 * s, fz * 0.93 + rz * 0.32).normalize());
+        }
         e.head?.parent?.updateWorldMatrix(false, false);
         aim(e.head, _d1.set(fx * 0.3 * (1 - s), 0.95, fz * 0.3 * (1 - s)).normalize(), 0.8);
       } else if (e.act === 'umbrella' && e.prop) {
