@@ -196,7 +196,7 @@ const ChoiceView: React.FC = () => {
   return (
     <div id="zb-choice" className="zb-dock" style={{ bottom: 'calc(168px + var(--zb-safe-b))' }}>
       {c.prompt && (
-        <div key={c.id} className="zb-in zb-halo" style={{ font: '600 17px var(--zb-font)' }}>
+        <div key={c.id} className="zb-note zb-choice-prompt">
           {c.prompt.split(/([\u3400-\u9fff]+)/).map((part, i) => (/[\u3400-\u9fff]/.test(part) ? <span key={i} className="zb-hz" lang="zh-Hans" style={{ fontSize: 22 }}>{part}</span> : <span key={i}>{part}</span>))}
         </div>
       )}

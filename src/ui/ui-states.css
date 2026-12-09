@@ -258,3 +258,15 @@
     transition: none !important;
   }
 }
+
+/* the title's way to the credits: bottom right corner, out of the way of the one action */
+.zbt-credits {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right, 0px));
+  bottom: calc(12px + var(--zb-safe-b));
+  z-index: 2;
+  padding: 0 4px;
+  color: var(--zb-text-3);
+  text-shadow: var(--zb-halo);
+  pointer-events: auto;
+}

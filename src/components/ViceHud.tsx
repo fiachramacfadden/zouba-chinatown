@@ -68,12 +68,6 @@ function useGameClock() {
   return `${h}:${String(mins % 60).padStart(2, '0')}${h24 < 12 ? 'am' : 'pm'}`;
 }
 
-const StarIcon: React.FC<{ on: boolean }> = ({ on }) => (
-  <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>
-    <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill={on ? '#fff' : 'rgba(255,255,255,0.28)'} />
-  </svg>
-);
-
 const TopRight: React.FC = () => {
   const clock = useGameClock();
   const w = useLatest('wanted');
@@ -81,11 +75,11 @@ const TopRight: React.FC = () => {
   return (
     <div id="hud-top-right" className="zb-halo fixed top-3 right-4 z-30 flex flex-col items-end pointer-events-none select-none" style={{ ...QUIET_ZOOM, fontFamily: SANS }}>
       <div className="zb-num" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1, color: 'var(--zb-text-2)' }}>{clock}</div>
+      {/* the police are after you: 警 and how hard they are looking (1 to 5). The game's own mark, and a character learned by seeing it. */}
       {stars > 0 && (
-        <div className="flex gap-0.5" style={{ marginTop: 30, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }} aria-label={`Wanted level ${stars}`}>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <StarIcon key={i} on={i < stars} />
-          ))}
+        <div id="hud-wanted" data-testid="hud-wanted" data-count={stars} className="vh-wanted" role="status" aria-label={`Police alert, level ${stars} of 5`}>
+          <span className="zb-hz" lang="zh-Hans">警</span>
+          <span className="zb-num">{stars}</span>
         </div>
       )}
     </div>
@@ -163,6 +157,12 @@ const Objective: React.FC = () => {
 const BANNER_MS = 2600;
 
 type BannerEv = Extract<GameEvent, { type: 'banner' }>;
+/** The game's own words for its big moments, in the language it teaches (what the event is called in code stays as it was). */
+const OWN_WORDS: Record<string, [string, string]> = {
+  'MISSION PASSED': ['成了！', 'done'],
+  BUSTED: ['站住！', 'stop'],
+  'LOST THEM': ['甩掉了！', 'lost them'],
+};
 const Banner: React.FC = () => {
   const [b, setB] = useState<{ e: BannerEv; k: number } | null>(null);
   useEffect(() => {
@@ -215,7 +215,18 @@ const Banner: React.FC = () => {
   return (
     <div id="hud-banner" className="fixed inset-x-0 top-[24%] z-40 pointer-events-none select-none flex justify-center" style={{ fontFamily: T.ui, textShadow: T.textShadow }}>
       <div key={b.k} className="vh-anim flex flex-col items-center text-center" style={{ animation: `vh-banner ${BANNER_MS}ms ease-out both` }}>
-        <div className="zb-hz" style={{ fontSize: 34, fontWeight: 700, color: '#fff' }}>{/^[A-Z !?.']+$/.test(b.e.text) ? b.e.text.charAt(0) + b.e.text.slice(1).toLowerCase() : b.e.text}</div>
+        <div className="zb-hz" style={{ fontSize: 34, fontWeight: 700, color: '#fff' }}>
+          {OWN_WORDS[b.e.text] ? (
+            <>
+              <span lang="zh-Hans">{OWN_WORDS[b.e.text][0]}</span>
+              <span style={{ marginLeft: 10, font: `500 15px ${T.ui}`, color: T.g1 }}>{OWN_WORDS[b.e.text][1]}</span>
+            </>
+          ) : /^[A-Z !?.']+$/.test(b.e.text) ? (
+            b.e.text.charAt(0) + b.e.text.slice(1).toLowerCase()
+          ) : (
+            b.e.text
+          )}
+        </div>
         {score && <div style={{ font: `700 22px ${T.ui}`, color: tone === 'fail' ? T.g1 : T.acc, marginTop: 4 }}>{score}%</div>}
         {rest && <div className="font-cn" style={{ fontSize: 16, fontWeight: 500, color: T.g1, marginTop: 6, maxWidth: '60vw' }}>{rest}</div>}
       </div>

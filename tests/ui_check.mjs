@@ -421,6 +421,34 @@ try {
     await sleep(800);
   }
 
+  // Police alert: the game's own mark (警 and a level), readable by tests through its count.
+  const wanted = await page.evaluate(async () => {
+    window.__hud.emit({ type: 'wanted', stars: 3 });
+    await new Promise((r) => setTimeout(r, 300));
+    const el = document.querySelector('[data-testid="hud-wanted"]');
+    const on = el ? { count: el.getAttribute('data-count'), text: el.textContent, svg: el.querySelectorAll('svg').length } : null;
+    window.__hud.emit({ type: 'wanted', stars: 0 });
+    await new Promise((r) => setTimeout(r, 300));
+    return { on, off: !document.querySelector('[data-testid="hud-wanted"]') };
+  });
+  ok(wanted.on?.count === '3' && /警/.test(wanted.on.text) && wanted.on.svg === 0 && wanted.off, `police alert shows 警 with its level and clears (${JSON.stringify(wanted)})`);
+  // Credits: the page is the repository's own CREDITS.md and SOURCES.md, and the attribution line is always there.
+  const cr = await page.evaluate(async () => {
+    const slot = document.getElementById('attribution');
+    window.__credits.open();
+    await new Promise((r) => setTimeout(r, 300));
+    const el = document.getElementById('credits');
+    const text = el ? el.textContent : '';
+    const openNow = el ? [...el.querySelectorAll('details[open] > summary')].map((x) => x.textContent) : [];
+    window.__credits.close();
+    await new Promise((r) => setTimeout(r, 100));
+    return { slot: slot ? slot.textContent : null, text, openNow, sections: window.__credits.sections(), closed: !document.getElementById('credits') };
+  });
+  ok(/OpenStreetMap/.test(cr.slot ?? ''), `the map data credit is on screen (${cr.slot})`);
+  for (const need of ['OpenStreetMap contributors', 'Open Database Licence', 'Singapore Open Data Licence', 'Microsoft Rocketbox', 'MIT', 'three.js', 'Poly Haven', 'ambientCG'])
+    ok(cr.text.includes(need), `credits page names ${need}`);
+  ok(['Open map data', 'Libraries'].every((t) => cr.openNow.some((o) => o.includes(t))), `map data and libraries are shown without a tap (${cr.openNow.join(', ')})`);
+  ok(cr.sections.length >= 12 && cr.closed, `credits list ${cr.sections.length} sections from the two files, and close`);
   const wordsOver = (await page.evaluate(() => (window.__words ? window.__words.over() : null)).catch(() => null)) ?? null;
   ok(wordsOver !== null && wordsOver.length === 0, `every surface stayed within its word budget${wordsOver === null ? ' (not measured)' : wordsOver.length ? ': ' + wordsOver.slice(0, 6).map((o) => `${o.kind} ${o.words}/${o.max} ${o.where} "${o.text.slice(0, 70)}"`).join(' | ') : ''}`);
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);

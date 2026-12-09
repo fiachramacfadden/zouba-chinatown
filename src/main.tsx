@@ -5,6 +5,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { ErrorBoundary, SystemStates } from './ui/states';
+import { AttributionSlot, CreditsPage } from './ui/credits';
 
 // Automated test browsers (navigator.webdriver) and every local build (localhost, used only by
 // development and tests) stay silent; add ?sound to a local URL to hear it. The browser voice goes
@@ -71,5 +72,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <App />
     </ErrorBoundary>
     <SystemStates />
+    <AttributionSlot />
+    <CreditsPage />
   </React.StrictMode>
 );

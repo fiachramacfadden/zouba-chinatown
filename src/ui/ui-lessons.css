@@ -491,8 +491,9 @@
     transform: translateY(8px) scale(0.92);
   }
 }
-/* the summary is the moment: the banner and the badge toast do not talk over it */
-body:has(#mission-card[data-view='summary']) :is(#hud-banner, .zb-badge-toast) {
+/* a mission card is the moment: no banner over a briefing, no badge toast over the summary */
+body:has(#mission-card[data-view='summary']) .zb-badge-toast,
+body:has(#mission-card) #hud-banner {
   display: none;
 }
 @media (max-width: 520px) {

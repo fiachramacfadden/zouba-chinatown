@@ -7,6 +7,7 @@
 // keep seeing gameplay.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { openCredits } from '../ui/credits';
 import { ambientAudio } from '../game/ambientAudio';
 
 type Tip = { hanzi: string; pinyin: string; english: string };
@@ -241,6 +242,9 @@ export function TitleScreen({ onStart }: { onStart?: () => void }) {
     >
       <div className={`zbt-curtain ${reveal ? 'zbt-curtain-off' : ''}`} />
       <div className="zbt-shade" />
+      <button type="button" className="zbt-out zbt-credits" onClick={(e) => { e.stopPropagation(); openCredits(); }}>
+        Credits
+      </button>
 
       <div className="zbt-main">
         <h1 className="zbt-word">

@@ -13,10 +13,22 @@
   --tc-l: max(16px, env(safe-area-inset-left, 0px));
   --tc-r: max(16px, env(safe-area-inset-right, 0px));
   --tc-b: max(16px, env(safe-area-inset-bottom, 0px));
-  --tc-line: rgba(255, 255, 255, 0.42);
+  --tc-line: rgba(255, 255, 255, 0.62);
+  --tc-back: rgba(17, 16, 15, 0.42);
 }
 .zb-touch[data-show='no'] {
   display: none;
+}
+/* easy to find the first time: full strength for a few seconds, then they settle back */
+.zb-touch:not([data-show='no']) > :not(.zb-tc-look, .zb-tc-move),
+.zb-touch:not([data-show='no']) .zb-tc-stick {
+  animation: tc-find 5s ease-out both;
+}
+@keyframes tc-find {
+  0%,
+  70% {
+    filter: brightness(1.5);
+  }
 }
 .zb-touch > * {
   position: absolute;
@@ -35,7 +47,7 @@
 .zb-tc-stick,
 .zb-tc-nub {
   border: 1.5px solid var(--tc-line);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
   text-shadow: var(--zb-halo);
   transition:
     border-color 120ms ease-out,
@@ -57,17 +69,17 @@
   left: 32px;
   right: 32px;
   top: 50%;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 1px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
   background: var(--tc-line);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.34);
 }
 .zb-tc-knob {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: rgba(17, 16, 15, 0.28);
+  background: var(--tc-back);
   will-change: transform;
   transition: transform 140ms var(--zb-ease);
 }
@@ -83,7 +95,7 @@
   padding-bottom: 12px;
   border-radius: var(--zb-r-l);
   overflow: hidden;
-  background: rgba(17, 16, 15, 0.2);
+  background: var(--tc-back);
 }
 .zb-tc-pedal > i {
   position: absolute;
@@ -124,7 +136,7 @@
   height: 48px;
   padding: 0 12px;
   border-radius: 24px;
-  background: rgba(17, 16, 15, 0.2);
+  background: var(--tc-back);
   font: 600 15px / 1 var(--zb-font);
 }
 .zb-tc-btn [lang] {
@@ -185,12 +197,12 @@
   display: grid;
   place-items: center;
   opacity: 0;
-  background: rgba(17, 16, 15, 0.16);
+  background: var(--tc-back);
   transition: opacity 120ms ease-out;
 }
 /* at rest: a faint ring where the thumb naturally lands, so the stick can be found */
 .zb-tc-move:not([data-on]) .zb-tc-stick {
-  opacity: 0.45;
+  opacity: 0.8;
   transform: translate(max(20px, env(safe-area-inset-left, 0px)), calc(min(52vh, 300px) - 92px - max(20px, env(safe-area-inset-bottom, 0px)))) !important;
 }
 .zb-tc-move[data-on] .zb-tc-stick {
@@ -250,6 +262,18 @@ body.zb-touch-walking #hud-corner {
   bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 136px) !important;
 }
 /* a card or the phone is up: the controls step aside */
-body:has(.zb-dock, #phone, .zb-sheet, #journal) .zb-touch {
+body:has(.zb-dock, #phone, .zb-sheet, #journal, .zbt-main, .st-stop, #story-notice) .zb-touch {
   display: none;
+}
+
+/* a notice on a phone: under the map and clock row while the thumbs are in play, and never more than a line */
+body:is(.zb-touch-driving, .zb-touch-walking) #hud-notify {
+  top: calc(96px + var(--zb-safe-t)) !important;
+}
+@media (max-width: 520px) {
+  #hud-notify .zb-toast > span:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
