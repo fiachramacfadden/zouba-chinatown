@@ -1,0 +1,114 @@
+{
+ "title": "Ledger row 1, Pagoda St market stalls: game frame beside the dated photograph at the same framing, before (switch off) and after (?heroObjects=1)",
+ "subtitle": [
+  "Built server, headless Chromium on SwiftShader (no GPU here), high tier, no 3D tiles, 1280 x 956 (the photo's aspect), vertical FOV 58 degrees, eye 1.6 m, ?season=cny&fair=0 because the photographs are dated 2025-02-24 (26 days after New Year). Before and after from the same build and camera, the switch flipped.",
+  "Photographs: look-only crops from refs-lookonly (Wikimedia Commons, Bahnfrend, CC BY-SA 4.0); no photo file is in the repo."
+ ],
+ "rows": [
+  {
+   "label": "Pagoda St 2025 (01): kiosks on the left, looking east",
+   "cells": [
+    {
+     "img": "out/cap/before2/b_match01.png",
+     "cap": "before: white shelves of coloured cubes"
+    },
+    {
+     "img": "out/cap/cny2/c_match01.png",
+     "cap": "after: kiosk variants, dressing, fascias"
+    },
+    {
+     "img": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+     "ref": true,
+     "cap": "photo 2025-02-24 11:23"
+    }
+   ]
+  },
+  {
+   "label": "Pagoda St 2025 (02): close to the corner of a left kiosk",
+   "cells": [
+    {
+     "img": "out/cap/before2/b_match02.png",
+     "cap": "before"
+    },
+    {
+     "img": "out/cap/cny2/c_match02.png",
+     "cap": "after"
+    },
+    {
+     "img": "set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg",
+     "ref": true,
+     "cap": "photo 2025-02-24 11:46"
+    }
+   ]
+  },
+  {
+   "label": "The ledger's own stalls frame (x 36, z 277, heading -20), ordinary day",
+   "cells": [
+    {
+     "img": "out/cap/before/b_stalls.png",
+     "cap": "before (ledger: 1/10)"
+    },
+    {
+     "img": "out/cap/after2/a_stalls.png",
+     "cap": "after"
+    },
+    {
+     "img": "out/cap/after2/a_k5.png",
+     "cap": "after, one kiosk at 5.5 m"
+    }
+   ]
+  },
+  {
+   "label": "At arm's length, and the photographed kiosk",
+   "cells": [
+    {
+     "img": "out/cap/after2/a_k2.png",
+     "cap": "after, 2.6 m: stock as 3D items"
+    },
+    {
+     "img": "lamp_post/lamp_post_1.jpg",
+     "ref": true,
+     "crop": [
+      0,
+      380,
+      900,
+      1230
+     ],
+     "cap": "a gift kiosk, photo 01 (1920 px copy), below the fascia"
+    },
+    {
+     "img": "out/cap/after2/a_knight.png",
+     "cap": "after, night (battens lit; no dated night photo)"
+    }
+   ]
+  }
+ ],
+ "text": [
+  {
+   "head": "Score (self-assessed; the ledger is re-scored by someone who did not build it)",
+   "lines": [
+    "Before 1/10. After about 3/10 at the street framing (obvious at a glance, but the stalls are now recognisably the Pagoda St kiosks: dense real stock, different stalls, tarps, cartons), about 4/10 for a single kiosk at 3-5 m. Gap to 10: 7. Not done."
+   ]
+  },
+  {
+   "head": "Numbers: whole game at the ledger's stalls frame, switch off -> on (memprof, SwiftShader, 1280 x 800)",
+   "lines": [
+    "low: 3,364 -> 3,549 MB (+185; budget 1,200); calls 327 -> 429; triangles 2.16M -> 2.32M; SwiftShader frame p50 2617 -> 2750 ms (+5%)",
+    "medium: 4,023 -> 4,246 MB (+223; budget 2,500); calls 587 -> 705; triangles 4.08M -> 4.61M; SwiftShader frame p50 3283 -> 3650 ms (+11%)",
+    "high: 4,284 -> 4,517 MB (+233; budget 4,000); calls 425 -> 548; triangles 2.62M -> 3.10M; SwiftShader frame p50 4116 -> 4466 ms (+9%)",
+    "The game is over every tier budget with the switch off; the street adds 6-15% of the budget. Frame times are CPU rasterising and only compare builds. Kiosks: 66; per kiosk 137k-158k triangles inside 12 m (7 m low), 1.5k-2.7k to 45 m, 0.6k-1.0k beyond; 6 m cells; kiosk textures 65 MB shared by all."
+   ]
+  },
+  {
+   "head": "Still differs (worst first)",
+   "lines": [
+    "1. Nobody: no stall-holders, no shoppers (the photos show 15-25 people in these framings). Crowd density is ledger row 9, unowned.",
+    "2. Kiosk frames white with white slat walls on every kiosk; most kiosks in photos 01 and 02 have dark grey steel frames, some glass fronts, and each a different fit-out. Only stands, stock, names and dressing vary.",
+    "3. The aisle reads wider and emptier than the photographs: kiosks stand 3.5 m or more from the centre line and nothing spills onto the paving; in photo 01 racks reach the walking line.",
+    "4. Light: the kiosks' interiors are evenly lit; the photos show deep shade under the canopies and bright stock only near the opening.",
+    "5. Stock art drawn by code; dressing simple at arm's length; no tinsel garlands (New Year) on the fronts; unit plate PSSF-64 everywhere.",
+    "6. Untouched neighbours in frame: facades, paving, sky, signs and the old A-frame boards of the souvenir shops are scored on their own ledger rows."
+   ]
+  }
+ ]
+}

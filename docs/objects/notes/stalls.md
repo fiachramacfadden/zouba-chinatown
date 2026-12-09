@@ -66,7 +66,19 @@ textures: kiosk sets 53 MB (unchanged), fascia canvas 2048 x 1024 = 11.2 MB, dre
 Total for the stalls about 110 MB on medium and high, about 75 MB on low (three variants). Measured
 whole-game memory and frame times per tier, switch on and off: see the sheet and the table below.
 
-MEASURED_TABLE
+Measured 2026-12-09 with `tools/perf/memprof.mjs` (`WAIT_WORLD=1`, `VIEW=[36,277,-20,1.7]` = the ledger's stalls frame, `FRAMES=30`, `ZB_QUERY=heroObjects=0|1`), Chromium on SwiftShader, 1280 x 800, tier pinned, nothing else rendering. In-page estimate = textures on the GPU + textures' page copies + geometry twice (page arrays and GPU) + render targets, as the profiler reports them. "On" is the final build (object textures release their page copy after upload).
+
+| Tier (budget) | Switch | Textures GPU MB | Texture page copies MB | Geometry MB | Estimate MB | Change | Draw calls | Triangles | Frame p50 / p95 ms (SwiftShader) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| low (1.2 GB) | off | 1,492 | 1,052 | 368 | 3,364 |  | 327 | 2,163,862 | 2617 / 3583 |
+| low (1.2 GB) | on | 1,649 | 1,030 | 393 | 3,549 | +185 (15% of budget) | 429 | 2,318,817 | 2750 / 2966 |
+| medium (2.5 GB) | off | 1,894 | 1,216 | 402 | 4,023 |  | 587 | 4,077,328 | 3283 / 3900 |
+| medium (2.5 GB) | on | 2,074 | 1,181 | 440 | 4,246 | +223 (9% of budget) | 705 | 4,610,252 | 3650 / 3750 |
+| high (4.0 GB) | off | 1,972 | 1,295 | 406 | 4,284 |  | 425 | 2,616,302 | 4116 / 5533 |
+| high (4.0 GB) | on | 2,163 | 1,259 | 445 | 4,517 | +233 (6% of budget) | 548 | 3,103,720 | 4466 / 4733 |
+
+What this says, plainly: the switch adds 0.19 GB (low) to 0.23 GB (high) to the in-page estimate, of which the kiosk street is about 0.11 GB (65 MB of textures shared by every kiosk, about 45 MB of LOD 0 geometry held twice) and the rest is the A-frames, bollards and bus-stop faces. Releasing the object textures' page copies after upload saved about 0.1 GB on every tier, including the lamps and bins wired earlier. **The game is over every budget with the switch off** (3.4 / 4.0 / 4.3 GB against 1.2 / 2.5 / 4.0 by this estimate, which counts page copies and geometry twice), so the street cannot be said to be inside the budgets; it costs 15%, 9% and 6% of them. Frame times are SwiftShader (CPU rasterising, 7-12 frames in 30 s) and only compare the two builds on this machine: +5% low, +11% medium, +9% high at this view. Draw calls and triangles move with the people and cars in view as well as with the switch. Not measured on a GPU, on WebKit or on a phone; the profiler's process RSS reading returned nothing on this machine.
+Raw results: `out/perf/mem_<tier>_hero<0|1|1r>.json` (not committed). Sheet specs: `tools/workshop/sheets/*.json` (`SHEET_ROOT=. ZB_REFS=<refs checkout> python3 tools/workshop/gamesheet.py tools/workshop/sheets/stalls_street.json docs/objects/sheets/stalls_street.jpg`).
 
 ## Still differs (worst first)
 

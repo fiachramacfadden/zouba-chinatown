@@ -1,0 +1,23 @@
+{
+ "title": "Pagoda St kiosks, third pass: six stall variants + a shut one, eight dressing kits, eleven fascias (workshop, game builders and materials, SwiftShader, 2026-12-09)",
+ "subtitle": ["The street places one variant, one dressing kit and one name per kiosk; along a side no neighbour shares any of the three. 66 kiosks in the game: variants 8/12/13/10/9/9 + 5 shut, kits 8/8/6/7/15/6/11/5, names 3-9 each.",
+  "Not a photograph beside these: they show the variety at arm's length. The game frames beside the dated photographs are on stalls_street.jpg."],
+ "rows": [
+  {"label": "The row at the street's 4.5 m pitch (LOD 0, day)", "cells": [{"img": "out/workshop/kioskRow/after-lod0-rowL.png", "cap": "from the left"}, {"img": "out/workshop/kioskRow/after-lod0-rowR.png", "cap": "from the right"}]},
+  {"label": "Variants at 4.5 m: different stands out front, every design re-dealt, different hooks thin or empty", "cells": [{"img": "out/workshop/kioskRow/after-lod0-v1.png", "cap": "v1: no charm rack, totes centre, rack left"}, {"img": "out/workshop/kioskRow/after-lod0-v3.png", "cap": "v3: no tote grid, spinner left, charms over the table"}, {"img": "out/workshop/kioskRow/after-lod0-v5.png", "cap": "v5: totes right, no spinner"}]},
+  {"label": "Dressing at close range, and the shut kiosk (photo 02: two shut at 11:46 on a Monday)", "cells": [{"img": "out/workshop/kioskRow/after-lod0-dress.png", "cap": "cartons, crate, stool, spinner"}, {"img": "out/workshop/kioskRow/after-lod0-counter.png", "cap": "counter: flask, phone, cash box"}, {"img": "out/workshop/kioskRow/after-lod0-shut.png", "cap": "shut: tarp drawn, stands taken in"}]},
+  {"label": "Levels of detail (12 m and 45 m; 7 m on low) and night", "cells": [{"img": "out/workshop/kioskRow/after-lod1-v3.png", "cap": "LOD 1 at 4.5 m: frame + painted panels (used 12-45 m)"}, {"img": "out/workshop/kioskRow/after-lod2-v3.png", "cap": "LOD 2 at 4.5 m: boxes + panels (used beyond 45 m)"}, {"img": "out/workshop/kioskRow/after-lod0-v3-night.png", "cap": "night"}]}
+ ],
+ "text": [
+  {"head": "Numbers (workshop stats.json)", "lines": [
+   "Triangles per kiosk incl. dressing, LOD 0: 137,470 - 158,097 (shut 84,890); LOD 1: 1,538 - 2,672; LOD 2: 576 - 1,012. Seven kiosks at LOD 0 together: 974,396.",
+   "Textures for every kiosk in the world together: 65.2 MB decoded at LOD 0 (kiosk sets 53 MB, fascia canvas 2048 x 1024 11.2 MB, dressing canvas 1024 5.6 MB, detail tiles), 18 textures, at most 4 samplers per material.",
+   "Geometry: six open variants at LOD 0 6.0 - 6.9 MB of vertex data each (39 MB), shut 3.6 MB; kits and far levels under 2 MB. Build time of all variants about 1.2 s on this machine."]},
+  {"head": "Still differs (worst first)", "lines": [
+   "1. Same box seven times: frame, white slat walls, deck, back-wall boards and counter are identical; the 2025 photographs show dark grey steel frames on most kiosks, glass fronts on some, different shelving.",
+   "2. Stock artwork drawn by code, flatter than real souvenir print; cellophane is gloss on the card.",
+   "3. Dressing is simple geometry (box cartons, a folded tarp sheet, a tube trolley): fine from 3 m, plain at arm's length.",
+   "4. No tinsel garlands on the fronts (photos 01 and 02, New Year); unit plate PSSF-64 on every kiosk.",
+   "5. LOD 1 panels are painted from the v0 layout for every variant: stock changes design at 12 m."]}
+ ]
+}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { releaseAfterUpload } from '../gpuMemory';
 
 // Materials for the close-up street objects. One object = one baked texture set
 // (public/textures/objects/<name>_a.webp albedo, _n.webp normal, _o.webp occlusion / roughness /
@@ -24,6 +25,8 @@ function load(file: string, srgb: boolean, repeat = false): THREE.Texture {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.anisotropy = 8;
+  // the baked sets are drawn once and never updated: keep only the GPU copy (gpuMemory.ts)
+  releaseAfterUpload(t);
   cache.set(key, t);
   return t;
 }

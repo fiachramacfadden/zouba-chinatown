@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { releaseAfterUpload } from '../gpuMemory';
 import { NAME_FONT } from '../ltaSignFaces';
 import { BUSSTOP, TOTEM } from './busStopDims';
 
@@ -432,6 +433,8 @@ function faceTexture(w: number, h: number, draw: (g: G2) => void, weather = 1): 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
+  // printed once: keep only the GPU copy (gpuMemory.ts)
+  releaseAfterUpload(t);
   return t;
 }
 

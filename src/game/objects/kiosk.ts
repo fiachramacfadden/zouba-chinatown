@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hexBolt, lathe, Mesher, ObjectLod, rbox, roundSection, RT, sweepYZ, T, triCount, type DetailObject, type Part, type ProfPt, type Rect } from './kit';
 import { capRR, loftRR, tube } from './kitExtra';
+import { releaseAfterUpload } from '../gpuMemory';
 import { objectMaterial } from './materials';
 import { addItem, boxCell, GOODS_COUNTS, hash as hash0, sheet, type Bins, type Item } from './kioskGoods';
 
@@ -795,6 +796,7 @@ export const kioskMaterials = {
       const t = new THREE.TextureLoader().load('/textures/objects/klod_a.webp');
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
+      releaseAfterUpload(t);
       panelMat = lit(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }));
       panelMat.name = 'obj:klod';
     }
