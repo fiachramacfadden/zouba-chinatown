@@ -16,8 +16,9 @@
 import * as THREE from 'three';
 import { dressTables, foodLod, TABLE_LOD } from './tableDressing';
 import { setTableEnv } from './tableSet';
-import { maxwellRoofPlan, MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
-import { lanternGeo, lanternPaperTex } from './hallRoof';
+import { maxwellFixturePlan, maxwellRoofPlan, MX_ZONE_COUNT, mxZone, mxZoneDist } from '../maxwellHall';
+import { hallSignTex, lanternGeo, lanternPaperTex } from './hallRoof';
+import { dressFixtures } from './hallFixtures';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_CENTER_X, MAXWELL_CENTER_Z, MAXWELL_ROT_Y } from '../chinatownGps';
 import { maxwellStallLayout, MAXWELL_HERO_STALLS, MX_FLOOR, MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
@@ -768,6 +769,12 @@ export class MaxwellDressing {
           S.add(g.tassel, tassel, m);
         }
       }
+    }
+
+    // ---------------- fixtures and the things people leave about (hallFixtures.ts), close-up level
+    {
+      const signMat = this.keep(new THREE.MeshStandardMaterial({ map: this.keep(hallSignTex()), alphaTest: 0.5, roughness: 0.55 }));
+      dressFixtures(S, (x) => this.keep(x), D.extras, M, maxwellFixturePlan(), F, signMat, MID, SMALL);
     }
 
     // ---------------- tables: plated food, drinks, tissue packets, trays

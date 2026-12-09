@@ -10,6 +10,7 @@ import { bakeHallDecals, bakeHallFloor, floorMarkGeometry, floorMarkMaterial, fl
 import { emitBayFarExtras, emitBayShell, emitBayShutter, makeBayShell, tint, type EmissiveHook, type ShellAdd } from './hawker/stallBay';
 import { emitBayFarKit, FAR_GLASS, type FarPL } from './hawker/stallFar';
 import { fanGeo, hallSignTex, lanternGeo, pendantGeo, roofPlan, signGeo, SIGN_SIZE, type RoofPlan } from './hawker/hallRoof';
+import { emitFixturesFar, fixturePlan, type FixturePlan } from './hawker/hallFixtures';
 import { farFurniture, farSetting, farTint, type FarAdd } from './hawker/tableFar';
 import {
   canvasTex,
@@ -102,6 +103,7 @@ export function isBlockedInMaxwellHall(lx: number, lz: number, pad: number, tabl
   const inRow = alz > MX_ROW_START - pad && alz < MX_ROW_END + pad;
   if (inRow && alx > MX_OUTER_FRONT - pad && alx < MX_OUTER_BACK + pad) return true;
   if (inRow && alx < MX_INNER_FRONT + pad) return true;
+  for (const [bx, bz, br] of maxwellFixturePlan().blocks) if ((lx - bx) ** 2 + (lz - bz) ** 2 < (br + pad) * (br + pad)) return true;
   for (const t of tables) {
     const dx = lx - t.lx;
     const dz = lz - t.lz;
@@ -350,6 +352,24 @@ export function maxwellRoofPlan(heroes: MaxwellStallConfig[] = MAXWELL_HERO_STAL
     rowEnd: MX_ROW_END,
     stalls: maxwellStallLayout(heroes).map((L) => ({ x: L.row.frontX, z: L.lz, facing: L.row.facing, slotW: SLOT_W })),
   });
+}
+
+/** Centres of the hall's tables (hall-local): two columns down each aisle, one down each side corridor. */
+const TABLE_RUNS: [number, number[], number, number][] = [
+  [-AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
+  [AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
+  [-17.45, [0], 10, 7.4],
+  [17.45, [0], 10, 7.4],
+];
+export function maxwellTableSpots(): { x: number; z: number }[] {
+  const out: { x: number; z: number }[] = [];
+  for (const [ac, cols, kN, k0] of TABLE_RUNS) for (const col of cols) for (let k = 0; k < kN; k++) for (const half of [-1, 1]) out.push({ x: ac + col, z: half * (k0 + k * 2.5) });
+  return out;
+}
+let fixtureCache: FixturePlan | null = null;
+/** Where the loose fixtures and left-about things stand (hawker/hallFixtures.ts). */
+export function maxwellFixturePlan(): FixturePlan {
+  return (fixtureCache ??= fixturePlan({ floor: MX_FLOOR, aisle: AISLE_CENTER, rowEnd: MX_ROW_END, units: maxwellStallLayout(MAXWELL_HERO_STALLS), tables: maxwellTableSpots() }));
 }
 
 let nightHook: ((on: boolean) => void) | null = null;
@@ -839,12 +859,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   let dinerCount = 0;
   // main aisles (two columns each) plus one row along each perimeter corridor under the eave,
   // where Street View shows green tables and diners right behind the orange columns
-  const tableRuns: [number, number[], number, number][] = [
-    [-AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
-    [AISLE_CENTER, [-1.6, 1.6], 13, 2.6],
-    [-17.45, [0], 10, 7.4],
-    [17.45, [0], 10, 7.4],
-  ];
+  const tableRuns = TABLE_RUNS;
   for (const [ac, cols, kN, k0] of tableRuns) {
     for (const col of cols) {
       for (let k = 0; k < kN; k++) {
@@ -955,6 +970,23 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       const along = (h.ry ?? 0) !== 0;
       for (const d of [-w * 0.38, w * 0.38]) flatAt(new THREE.BoxGeometry(0.012, h.drop, 0.012), '#8b8d8a', mat4(h.x + (along ? 0 : d), h.y + h.drop / 2, h.z + (along ? d : 0)));
       if (k >= 4) for (const yy of [0, -hh]) flatAt(new THREE.BoxGeometry(along ? 0.02 : w + 0.04, 0.02, along ? w + 0.04 : 0.02), '#6f706c', mat4(h.x, h.y + yy, h.z));
+    }
+  }
+
+  // ---------------- Fixtures ----------------
+  // tray-return stations, trolleys, bins, basins, chairs, extinguishers, hose reels: far shapes
+  // (hawker/hallFixtures.ts; the close-up dressing draws the detailed ones), and the queue lines
+  // taped on the floor at the named stalls
+  {
+    const FP = maxwellFixturePlan();
+    emitFixturesFar((geo, colour, m) => BL.add(stallFlat, tint(geo.index ? geo.toNonIndexed() : geo, colour), m), FP, F);
+    const tape = new THREE.MeshStandardMaterial({ color: '#d9b51c', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
+    tape.name = 'mxQueueTape';
+    for (const q of FP.queues) {
+      const strip = (w: number, d: number, x: number, z: number) => B.add(tape, new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat4(x, F + 0.0075, z));
+      // two worn tape lines 60 cm apart running along the stall fronts, a tick every metre
+      for (const dx of [-0.3, 0.3]) for (let t = 0; t < q.len; t += 0.8) strip(0.045, 0.62, q.x + dx, q.z + q.dir * (t + 0.31));
+      for (let t = 0; t <= q.len; t += 1.2) strip(0.3, 0.045, q.x - 0.15, q.z + q.dir * t);
     }
   }
 
