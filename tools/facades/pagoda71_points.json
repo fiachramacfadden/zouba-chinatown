@@ -1,0 +1,2624 @@
+[
+ {
+  "id": "A1c",
+  "what": "bay 1: centre line of the fanlight",
+  "read": [
+   0.84,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   -1.239,
+   5.592
+  ],
+  "built": [
+   -1.22,
+   5.545
+  ],
+  "err": 0.03,
+  "note": "bay 1 from the visible right half of its fanlight"
+ },
+ {
+  "id": "A1l",
+  "what": "bay 1: left edge of the fanlight glass",
+  "read": [
+   0.475,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   -1.621,
+   5.592
+  ],
+  "built": [
+   -1.6,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A1r",
+  "what": "bay 1: right edge of the fanlight glass",
+  "read": [
+   1.205,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   -0.858,
+   5.592
+  ],
+  "built": [
+   -0.84,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A1t",
+  "what": "bay 1: crown of the fanlight glass",
+  "read": [
+   0.84,
+   5.77
+  ],
+  "out": -0.1,
+  "measured": [
+   -1.239,
+   5.958
+  ],
+  "built": [
+   -1.22,
+   5.87
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A1o",
+  "what": "bay 1: crown of the archivolt (outer)",
+  "read": [
+   0.84,
+   6.08
+  ],
+  "out": 0.07,
+  "measured": [
+   -1.386,
+   6.148
+  ],
+  "built": [
+   -1.22,
+   6.065
+  ],
+  "err": 0.05,
+  "note": "reads 0.1 above a concentric moulding: stilted, or misread against the soffit"
+ },
+ {
+  "id": "A1s",
+  "what": "bay 1: threshold of the French window",
+  "read": [
+   0.84,
+   3.2
+  ],
+  "out": -0.05,
+  "measured": [
+   -1.282,
+   3.258
+  ],
+  "built": [
+   -1.22,
+   3.26
+  ],
+  "err": 0.06,
+  "note": "at the bottom edge of the photo"
+ },
+ {
+  "id": "A1h",
+  "what": "bay 1: top of the baluster rail",
+  "read": [
+   0.84,
+   4.0
+  ],
+  "out": -0.07,
+  "measured": [
+   -1.265,
+   4.096
+  ],
+  "built": [
+   -1.22,
+   4.1
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "A2c",
+  "what": "bay 2: centre line of the fanlight",
+  "read": [
+   2.03,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   0.005,
+   5.592
+  ],
+  "built": [
+   0.0,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A2l",
+  "what": "bay 2: left edge of the fanlight glass",
+  "read": [
+   1.6649999999999998,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   -0.377,
+   5.592
+  ],
+  "built": [
+   -0.38,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A2r",
+  "what": "bay 2: right edge of the fanlight glass",
+  "read": [
+   2.3949999999999996,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   0.386,
+   5.592
+  ],
+  "built": [
+   0.38,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A2t",
+  "what": "bay 2: crown of the fanlight glass",
+  "read": [
+   2.03,
+   5.77
+  ],
+  "out": -0.1,
+  "measured": [
+   0.005,
+   5.958
+  ],
+  "built": [
+   0.0,
+   5.87
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A2o",
+  "what": "bay 2: crown of the archivolt (outer)",
+  "read": [
+   2.03,
+   6.08
+  ],
+  "out": 0.07,
+  "measured": [
+   -0.178,
+   6.148
+  ],
+  "built": [
+   0.0,
+   6.065
+  ],
+  "err": 0.05,
+  "note": "reads 0.1 above a concentric moulding: stilted, or misread against the soffit"
+ },
+ {
+  "id": "A2s",
+  "what": "bay 2: threshold of the French window",
+  "read": [
+   2.03,
+   3.2
+  ],
+  "out": -0.05,
+  "measured": [
+   -0.049,
+   3.258
+  ],
+  "built": [
+   0.0,
+   3.26
+  ],
+  "err": 0.06,
+  "note": "at the bottom edge of the photo"
+ },
+ {
+  "id": "A2h",
+  "what": "bay 2: top of the baluster rail",
+  "read": [
+   2.03,
+   4.0
+  ],
+  "out": -0.07,
+  "measured": [
+   -0.028,
+   4.096
+  ],
+  "built": [
+   0.0,
+   4.1
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "A3c",
+  "what": "bay 3: centre line of the fanlight",
+  "read": [
+   3.22,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   1.248,
+   5.592
+  ],
+  "built": [
+   1.22,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A3l",
+  "what": "bay 3: left edge of the fanlight glass",
+  "read": [
+   2.8550000000000004,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   0.867,
+   5.592
+  ],
+  "built": [
+   0.84,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A3r",
+  "what": "bay 3: right edge of the fanlight glass",
+  "read": [
+   3.585,
+   5.42
+  ],
+  "out": -0.1,
+  "measured": [
+   1.63,
+   5.592
+  ],
+  "built": [
+   1.6,
+   5.545
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A3t",
+  "what": "bay 3: crown of the fanlight glass",
+  "read": [
+   3.22,
+   5.77
+  ],
+  "out": -0.1,
+  "measured": [
+   1.248,
+   5.958
+  ],
+  "built": [
+   1.22,
+   5.87
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "A3o",
+  "what": "bay 3: crown of the archivolt (outer)",
+  "read": [
+   3.22,
+   6.08
+  ],
+  "out": 0.07,
+  "measured": [
+   1.03,
+   6.148
+  ],
+  "built": [
+   1.22,
+   6.065
+  ],
+  "err": 0.05,
+  "note": "reads 0.1 above a concentric moulding: stilted, or misread against the soffit"
+ },
+ {
+  "id": "A3s",
+  "what": "bay 3: threshold of the French window",
+  "read": [
+   3.22,
+   3.2
+  ],
+  "out": -0.05,
+  "measured": [
+   1.184,
+   3.258
+  ],
+  "built": [
+   1.22,
+   3.26
+  ],
+  "err": 0.06,
+  "note": "at the bottom edge of the photo"
+ },
+ {
+  "id": "A3h",
+  "what": "bay 3: top of the baluster rail",
+  "read": [
+   3.22,
+   4.0
+  ],
+  "out": -0.07,
+  "measured": [
+   1.21,
+   4.096
+  ],
+  "built": [
+   1.22,
+   4.1
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "L1",
+  "what": "bay 3 leaf: foot of the leaf",
+  "read": [
+   3.05,
+   3.27
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   3.325
+  ],
+  "built": [
+   1.03,
+   3.3
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L2",
+  "what": "bay 3 leaf: top of bottom rail",
+  "read": [
+   3.05,
+   3.33
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   3.387
+  ],
+  "built": [
+   1.03,
+   3.385
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L3",
+  "what": "bay 3 leaf: top of tall panel",
+  "read": [
+   3.05,
+   3.95
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   4.027
+  ],
+  "built": [
+   1.03,
+   4.036
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L4",
+  "what": "bay 3 leaf: foot of small panel",
+  "read": [
+   3.05,
+   4.03
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   4.11
+  ],
+  "built": [
+   1.03,
+   4.121
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L5",
+  "what": "bay 3 leaf: top of small panel",
+  "read": [
+   3.05,
+   4.2
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   4.285
+  ],
+  "built": [
+   1.03,
+   4.299
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L6",
+  "what": "bay 3 leaf: foot of louvres",
+  "read": [
+   3.05,
+   4.3
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   4.389
+  ],
+  "built": [
+   1.03,
+   4.384
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L7",
+  "what": "bay 3 leaf: top of louvres",
+  "read": [
+   3.05,
+   4.98
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   5.091
+  ],
+  "built": [
+   1.03,
+   5.096
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L8",
+  "what": "bay 3 leaf: foot of top panel",
+  "read": [
+   3.05,
+   5.05
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   5.163
+  ],
+  "built": [
+   1.03,
+   5.181
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L9",
+  "what": "bay 3 leaf: top of top panel",
+  "read": [
+   3.05,
+   5.25
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   5.37
+  ],
+  "built": [
+   1.03,
+   5.39
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L10",
+  "what": "bay 3 leaf: head of the leaf",
+  "read": [
+   3.05,
+   5.37
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   5.494
+  ],
+  "built": [
+   1.03,
+   5.475
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "L11",
+  "what": "bay 3: meeting stiles",
+  "read": [
+   3.22,
+   4.5
+  ],
+  "out": -0.03,
+  "measured": [
+   1.158,
+   4.595
+  ],
+  "built": [
+   1.22,
+   4.57
+  ],
+  "err": 0.02,
+  "note": ""
+ },
+ {
+  "id": "L12",
+  "what": "bay 3 leaf: hinge stile, outer edge",
+  "read": [
+   2.875,
+   4.6
+  ],
+  "out": -0.03,
+  "measured": [
+   0.802,
+   4.698
+  ],
+  "built": [
+   0.895,
+   4.67
+  ],
+  "err": 0.015,
+  "note": ""
+ },
+ {
+  "id": "L13",
+  "what": "bay 3 leaf: hinge stile, inner edge",
+  "read": [
+   2.935,
+   4.6
+  ],
+  "out": -0.03,
+  "measured": [
+   0.864,
+   4.698
+  ],
+  "built": [
+   0.959,
+   4.67
+  ],
+  "err": 0.015,
+  "note": ""
+ },
+ {
+  "id": "L14",
+  "what": "louvres: first blade",
+  "read": [
+   3.05,
+   4.33
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   4.42
+  ],
+  "built": [
+   1.03,
+   4.407
+  ],
+  "err": 0.01,
+  "note": "15 blades counted"
+ },
+ {
+  "id": "L15",
+  "what": "louvres: fifteenth blade",
+  "read": [
+   3.05,
+   4.96
+  ],
+  "out": -0.03,
+  "measured": [
+   0.983,
+   5.07
+  ],
+  "built": [
+   1.03,
+   5.073
+  ],
+  "err": 0.01,
+  "note": ""
+ },
+ {
+  "id": "F1",
+  "what": "fanlight: top of the hub",
+  "read": [
+   3.22,
+   5.52
+  ],
+  "out": -0.1,
+  "measured": [
+   1.248,
+   5.697
+  ],
+  "built": [
+   1.22,
+   5.643
+  ],
+  "err": 0.02,
+  "note": ""
+ },
+ {
+  "id": "F2",
+  "what": "fanlight: middle ring (top)",
+  "read": [
+   3.22,
+   5.63
+  ],
+  "out": -0.1,
+  "measured": [
+   1.248,
+   5.812
+  ],
+  "built": [
+   1.22,
+   5.753
+  ],
+  "err": 0.02,
+  "note": ""
+ },
+ {
+  "id": "F3",
+  "what": "fanlight: frame inner edge (top)",
+  "read": [
+   3.22,
+   5.73
+  ],
+  "out": -0.1,
+  "measured": [
+   1.248,
+   5.916
+  ],
+  "built": [
+   1.22,
+   5.87
+  ],
+  "err": 0.02,
+  "note": ""
+ },
+ {
+  "id": "F4",
+  "what": "fanlight: outer spoke at 30 deg",
+  "read": [
+   3.4451666049839544,
+   5.55
+  ],
+  "out": -0.1,
+  "measured": [
+   1.484,
+   5.728
+  ],
+  "built": [
+   1.455,
+   5.681
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "F5",
+  "what": "fanlight: outer spoke at 60 deg",
+  "read": [
+   3.35,
+   5.645166604983954
+  ],
+  "out": -0.1,
+  "measured": [
+   1.384,
+   5.828
+  ],
+  "built": [
+   1.356,
+   5.78
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "F6",
+  "what": "fanlight: outer spoke at 90 deg",
+  "read": [
+   3.22,
+   5.68
+  ],
+  "out": -0.1,
+  "measured": [
+   1.248,
+   5.864
+  ],
+  "built": [
+   1.22,
+   5.817
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "F7",
+  "what": "fanlight: outer spoke at 120 deg",
+  "read": [
+   3.0900000000000003,
+   5.645166604983954
+  ],
+  "out": -0.1,
+  "measured": [
+   1.112,
+   5.828
+  ],
+  "built": [
+   1.084,
+   5.78
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "F8",
+  "what": "fanlight: outer spoke at 150 deg",
+  "read": [
+   2.994833395016046,
+   5.55
+  ],
+  "out": -0.1,
+  "measured": [
+   1.013,
+   5.728
+  ],
+  "built": [
+   0.985,
+   5.681
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B1c",
+  "what": "bay pilaster 2: centre of capital",
+  "read": [
+   1.59,
+   5.3
+  ],
+  "out": 0.09,
+  "measured": [
+   -0.644,
+   5.343
+  ],
+  "built": [
+   -0.61,
+   5.345
+  ],
+  "err": 0.05,
+  "note": "small composite capital"
+ },
+ {
+  "id": "B1t",
+  "what": "bay pilaster 2: top of capital (springing)",
+  "read": [
+   1.59,
+   5.5
+  ],
+  "out": 0.09,
+  "measured": [
+   -0.644,
+   5.545
+  ],
+  "built": [
+   -0.61,
+   5.545
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B1b",
+  "what": "bay pilaster 2: foot of capital",
+  "read": [
+   1.59,
+   5.2
+  ],
+  "out": 0.09,
+  "measured": [
+   -0.644,
+   5.242
+  ],
+  "built": [
+   -0.61,
+   5.235
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B1l",
+  "what": "bay pilaster 2: shaft left edge",
+  "read": [
+   1.49,
+   4.5
+  ],
+  "out": 0.07,
+  "measured": [
+   -0.726,
+   4.544
+  ],
+  "built": [
+   -0.71,
+   4.55
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B1r",
+  "what": "bay pilaster 2: shaft right edge",
+  "read": [
+   1.6900000000000002,
+   4.5
+  ],
+  "out": 0.07,
+  "measured": [
+   -0.523,
+   4.544
+  ],
+  "built": [
+   -0.51,
+   4.55
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B1p",
+  "what": "bay pilaster 2: top of pedestal",
+  "read": [
+   1.59,
+   3.47
+  ],
+  "out": 0.07,
+  "measured": [
+   -0.625,
+   3.498
+  ],
+  "built": [
+   -0.61,
+   3.48
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B2c",
+  "what": "bay pilaster 3: centre of capital",
+  "read": [
+   2.86,
+   5.3
+  ],
+  "out": 0.09,
+  "measured": [
+   0.64,
+   5.343
+  ],
+  "built": [
+   0.61,
+   5.345
+  ],
+  "err": 0.05,
+  "note": "small composite capital"
+ },
+ {
+  "id": "B2t",
+  "what": "bay pilaster 3: top of capital (springing)",
+  "read": [
+   2.86,
+   5.5
+  ],
+  "out": 0.09,
+  "measured": [
+   0.64,
+   5.545
+  ],
+  "built": [
+   0.61,
+   5.545
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B2b",
+  "what": "bay pilaster 3: foot of capital",
+  "read": [
+   2.86,
+   5.2
+  ],
+  "out": 0.09,
+  "measured": [
+   0.64,
+   5.242
+  ],
+  "built": [
+   0.61,
+   5.235
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B2l",
+  "what": "bay pilaster 3: shaft left edge",
+  "read": [
+   2.76,
+   4.5
+  ],
+  "out": 0.07,
+  "measured": [
+   0.563,
+   4.544
+  ],
+  "built": [
+   0.51,
+   4.55
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B2r",
+  "what": "bay pilaster 3: shaft right edge",
+  "read": [
+   2.96,
+   4.5
+  ],
+  "out": 0.07,
+  "measured": [
+   0.766,
+   4.544
+  ],
+  "built": [
+   0.71,
+   4.55
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B2p",
+  "what": "bay pilaster 3: top of pedestal",
+  "read": [
+   2.86,
+   3.47
+  ],
+  "out": 0.07,
+  "measured": [
+   0.665,
+   3.498
+  ],
+  "built": [
+   0.61,
+   3.48
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B3c",
+  "what": "bay pilaster 4: centre of capital",
+  "read": [
+   4.0,
+   5.3
+  ],
+  "out": 0.09,
+  "measured": [
+   1.794,
+   5.343
+  ],
+  "built": [
+   1.83,
+   5.345
+  ],
+  "err": 0.05,
+  "note": "small composite capital"
+ },
+ {
+  "id": "B3t",
+  "what": "bay pilaster 4: top of capital (springing)",
+  "read": [
+   4.0,
+   5.5
+  ],
+  "out": 0.09,
+  "measured": [
+   1.794,
+   5.545
+  ],
+  "built": [
+   1.83,
+   5.545
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B3b",
+  "what": "bay pilaster 4: foot of capital",
+  "read": [
+   4.0,
+   5.2
+  ],
+  "out": 0.09,
+  "measured": [
+   1.794,
+   5.242
+  ],
+  "built": [
+   1.83,
+   5.235
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "B3l",
+  "what": "bay pilaster 4: shaft left edge",
+  "read": [
+   3.9,
+   4.5
+  ],
+  "out": 0.07,
+  "measured": [
+   1.72,
+   4.544
+  ],
+  "built": [
+   1.73,
+   4.55
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B3r",
+  "what": "bay pilaster 4: shaft right edge",
+  "read": [
+   4.1,
+   4.5
+  ],
+  "out": 0.07,
+  "measured": [
+   1.924,
+   4.544
+  ],
+  "built": [
+   1.93,
+   4.55
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "B3p",
+  "what": "bay pilaster 4: top of pedestal",
+  "read": [
+   4.0,
+   3.47
+  ],
+  "out": 0.07,
+  "measured": [
+   1.822,
+   3.498
+  ],
+  "built": [
+   1.83,
+   3.48
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "Q1",
+  "what": "right party pilaster: shaft left edge",
+  "read": [
+   4.32,
+   5.0
+  ],
+  "out": 0.13,
+  "measured": [
+   2.058,
+   5.016
+  ],
+  "built": [
+   2.1,
+   5.02
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "Q2",
+  "what": "right party pilaster: shaft right edge",
+  "read": [
+   4.6,
+   5.0
+  ],
+  "out": 0.13,
+  "measured": [
+   2.34,
+   5.016
+  ],
+  "built": [
+   2.38,
+   5.02
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "Q3",
+  "what": "right party pilaster: foot of capital",
+  "read": [
+   4.46,
+   5.7
+  ],
+  "out": 0.15,
+  "measured": [
+   2.169,
+   5.704
+  ],
+  "built": [
+   2.24,
+   5.7
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "Q4",
+  "what": "right party pilaster: top of abacus",
+  "read": [
+   4.46,
+   6.17
+  ],
+  "out": 0.2,
+  "measured": [
+   2.094,
+   6.135
+  ],
+  "built": [
+   2.24,
+   6.13
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "Q5",
+  "what": "right party pilaster: abacus left corner",
+  "read": [
+   4.13,
+   6.12
+  ],
+  "out": 0.2,
+  "measured": [
+   1.766,
+   6.085
+  ],
+  "built": [
+   1.94,
+   6.09
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "Q6",
+  "what": "right party pilaster: abacus right corner",
+  "read": [
+   4.87,
+   6.12
+  ],
+  "out": 0.2,
+  "measured": [
+   2.501,
+   6.085
+  ],
+  "built": [
+   2.54,
+   6.09
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "Q7",
+  "what": "left party pilaster: shaft left edge",
+  "read": [
+   -0.2,
+   5.0
+  ],
+  "out": 0.13,
+  "measured": [
+   -2.483,
+   5.016
+  ],
+  "built": [
+   -2.38,
+   5.02
+  ],
+  "err": 0.05,
+  "note": "carries the lower neighbour's capital in the photo; built at this unit's level"
+ },
+ {
+  "id": "Q8",
+  "what": "left party pilaster: shaft right edge",
+  "read": [
+   0.17,
+   5.0
+  ],
+  "out": 0.13,
+  "measured": [
+   -2.111,
+   5.016
+  ],
+  "built": [
+   -2.1,
+   5.02
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "E1",
+  "what": "entablature: foot of the architrave",
+  "read": [
+   2.6,
+   6.2
+  ],
+  "out": 0.0,
+  "measured": [
+   0.483,
+   6.326
+  ],
+  "built": [
+   0.483,
+   6.33
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "E2",
+  "what": "entablature: foot of the dentils",
+  "read": [
+   2.6,
+   6.31
+  ],
+  "out": 0.1,
+  "measured": [
+   0.366,
+   6.357
+  ],
+  "built": [
+   0.366,
+   6.366
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "E3",
+  "what": "entablature: top of the dentils",
+  "read": [
+   2.6,
+   6.41
+  ],
+  "out": 0.1,
+  "measured": [
+   0.366,
+   6.458
+  ],
+  "built": [
+   0.366,
+   6.454
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "E4",
+  "what": "entablature: soffit of the corona",
+  "read": [
+   2.6,
+   6.65
+  ],
+  "out": 0.28,
+  "measured": [
+   0.154,
+   6.54
+  ],
+  "built": [
+   0.154,
+   6.552
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "E5",
+  "what": "entablature: top of the corona fascia",
+  "read": [
+   2.6,
+   6.72
+  ],
+  "out": 0.3,
+  "measured": [
+   0.131,
+   6.59
+  ],
+  "built": [
+   0.131,
+   6.603
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "E6",
+  "what": "entablature: top of the cymatium",
+  "read": [
+   2.6,
+   6.84
+  ],
+  "out": 0.36,
+  "measured": [
+   0.06,
+   6.652
+  ],
+  "built": [
+   0.06,
+   6.662
+  ],
+  "err": 0.03,
+  "note": ""
+ },
+ {
+  "id": "E7",
+  "what": "entablature: lowest wall seen over the cornice",
+  "read": [
+   2.6,
+   6.84
+  ],
+  "out": 0.0,
+  "measured": [
+   0.483,
+   6.984
+  ],
+  "built": [
+   0.483,
+   6.98
+  ],
+  "err": 0.03,
+  "note": "a sight line, not a feature"
+ },
+ {
+  "id": "M1",
+  "what": "modillion 1: centre",
+  "read": [
+   0.465,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -1.87,
+   6.522
+  ],
+  "built": [
+   -1.922,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M2",
+  "what": "modillion 2: centre",
+  "read": [
+   0.6816666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -1.655,
+   6.522
+  ],
+  "built": [
+   -1.666,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M3",
+  "what": "modillion 3: centre",
+  "read": [
+   0.8983333333333334,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -1.44,
+   6.522
+  ],
+  "built": [
+   -1.409,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M4",
+  "what": "modillion 4: centre",
+  "read": [
+   1.1483333333333332,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -1.192,
+   6.522
+  ],
+  "built": [
+   -1.153,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M5",
+  "what": "modillion 5: centre",
+  "read": [
+   1.3816666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -0.961,
+   6.522
+  ],
+  "built": [
+   -0.897,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M6",
+  "what": "modillion 6: centre",
+  "read": [
+   1.6316666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -0.713,
+   6.522
+  ],
+  "built": [
+   -0.641,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M7",
+  "what": "modillion 7: centre",
+  "read": [
+   1.8816666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -0.465,
+   6.522
+  ],
+  "built": [
+   -0.384,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M8",
+  "what": "modillion 8: centre",
+  "read": [
+   2.1149999999999998,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   -0.233,
+   6.522
+  ],
+  "built": [
+   -0.128,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M9",
+  "what": "modillion 9: centre",
+  "read": [
+   2.3649999999999998,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   0.015,
+   6.522
+  ],
+  "built": [
+   0.128,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M10",
+  "what": "modillion 10: centre",
+  "read": [
+   2.598333333333333,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   0.247,
+   6.522
+  ],
+  "built": [
+   0.384,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M11",
+  "what": "modillion 11: centre",
+  "read": [
+   2.8316666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   0.478,
+   6.522
+  ],
+  "built": [
+   0.641,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M12",
+  "what": "modillion 12: centre",
+  "read": [
+   3.0816666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   0.726,
+   6.522
+  ],
+  "built": [
+   0.897,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M13",
+  "what": "modillion 13: centre",
+  "read": [
+   3.3316666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   0.974,
+   6.522
+  ],
+  "built": [
+   1.153,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M14",
+  "what": "modillion 14: centre",
+  "read": [
+   3.5816666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   1.222,
+   6.522
+  ],
+  "built": [
+   1.409,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M15",
+  "what": "modillion 15: centre",
+  "read": [
+   3.8316666666666666,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   1.47,
+   6.522
+  ],
+  "built": [
+   1.666,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M16",
+  "what": "modillion 16: centre",
+  "read": [
+   4.081666666666667,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   1.718,
+   6.522
+  ],
+  "built": [
+   1.922,
+   6.52
+  ],
+  "err": 0.04,
+  "note": "x of projecting parts reads 0.1-0.2 left of the model: see Error"
+ },
+ {
+  "id": "M17",
+  "what": "modillion: right edge of the one read at 2.30",
+  "read": [
+   2.43,
+   6.56
+  ],
+  "out": 0.2,
+  "measured": [
+   0.079,
+   6.522
+  ],
+  "built": [
+   -0.063,
+   6.52
+  ],
+  "err": 0.02,
+  "note": "0.13 m wide"
+ },
+ {
+  "id": "D1",
+  "what": "dentil: left edge (1 of 8 read from x = 2.3)",
+  "read": [
+   2.3,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.063,
+   6.407
+  ],
+  "built": [
+   0.02,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D2",
+  "what": "dentil: left edge (2 of 8 read from x = 2.3)",
+  "read": [
+   2.4,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.164,
+   6.407
+  ],
+  "built": [
+   0.123,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D3",
+  "what": "dentil: left edge (3 of 8 read from x = 2.3)",
+  "read": [
+   2.5,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.265,
+   6.407
+  ],
+  "built": [
+   0.225,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D4",
+  "what": "dentil: left edge (4 of 8 read from x = 2.3)",
+  "read": [
+   2.5999999999999996,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.366,
+   6.407
+  ],
+  "built": [
+   0.328,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D5",
+  "what": "dentil: left edge (5 of 8 read from x = 2.3)",
+  "read": [
+   2.6999999999999997,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.467,
+   6.407
+  ],
+  "built": [
+   0.43,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D6",
+  "what": "dentil: left edge (6 of 8 read from x = 2.3)",
+  "read": [
+   2.8,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.568,
+   6.407
+  ],
+  "built": [
+   0.533,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D7",
+  "what": "dentil: left edge (7 of 8 read from x = 2.3)",
+  "read": [
+   2.9,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.669,
+   6.407
+  ],
+  "built": [
+   0.635,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "D8",
+  "what": "dentil: left edge (8 of 8 read from x = 2.3)",
+  "read": [
+   3.0,
+   6.36
+  ],
+  "out": 0.1,
+  "measured": [
+   0.769,
+   6.407
+  ],
+  "built": [
+   0.738,
+   6.41
+  ],
+  "err": 0.02,
+  "note": "pitch 0.10 m read"
+ },
+ {
+  "id": "E8",
+  "what": "cornice: left end (meets the downpipe)",
+  "read": [
+   0.3,
+   6.75
+  ],
+  "out": 0.3,
+  "measured": [
+   -2.111,
+   6.619
+  ],
+  "built": [
+   -2.1,
+   6.63
+  ],
+  "err": 0.08,
+  "note": "hidden behind the pipe"
+ },
+ {
+  "id": "E9",
+  "what": "cornice: right end with its return",
+  "read": [
+   4.8,
+   6.75
+  ],
+  "out": 0.36,
+  "measured": [
+   2.181,
+   6.565
+  ],
+  "built": [
+   2.83,
+   6.63
+  ],
+  "err": 0.08,
+  "note": ""
+ },
+ {
+  "id": "E10",
+  "what": "end console over the right pilaster: centre",
+  "read": [
+   4.46,
+   6.55
+  ],
+  "out": 0.3,
+  "measured": [
+   1.944,
+   6.424
+  ],
+  "built": [
+   2.24,
+   6.52
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "U1c",
+  "what": "upper bay 1: centre line",
+  "read": [
+   0.9,
+   7.2
+  ],
+  "out": -0.05,
+  "measured": [
+   -1.22,
+   7.403
+  ],
+  "built": [
+   -1.22,
+   7.42
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U1l",
+  "what": "upper bay 1: left edge of the opening",
+  "read": [
+   0.525,
+   7.2
+  ],
+  "out": 0,
+  "measured": [
+   -1.649,
+   7.354
+  ],
+  "built": [
+   -1.61,
+   7.35
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U1r",
+  "what": "upper bay 1: right edge of the opening",
+  "read": [
+   1.275,
+   7.2
+  ],
+  "out": 0,
+  "measured": [
+   -0.879,
+   7.354
+  ],
+  "built": [
+   -0.83,
+   7.35
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U2c",
+  "what": "upper bay 2: centre line",
+  "read": [
+   2.12,
+   7.2
+  ],
+  "out": -0.05,
+  "measured": [
+   0.044,
+   7.403
+  ],
+  "built": [
+   0.0,
+   7.42
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U2l",
+  "what": "upper bay 2: left edge of the opening",
+  "read": [
+   1.745,
+   7.2
+  ],
+  "out": 0,
+  "measured": [
+   -0.396,
+   7.354
+  ],
+  "built": [
+   -0.39,
+   7.35
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U2r",
+  "what": "upper bay 2: right edge of the opening",
+  "read": [
+   2.495,
+   7.2
+  ],
+  "out": 0,
+  "measured": [
+   0.375,
+   7.354
+  ],
+  "built": [
+   0.39,
+   7.35
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U3c",
+  "what": "upper bay 3: centre line",
+  "read": [
+   3.32,
+   7.2
+  ],
+  "out": -0.05,
+  "measured": [
+   1.288,
+   7.403
+  ],
+  "built": [
+   1.22,
+   7.42
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U3l",
+  "what": "upper bay 3: left edge of the opening",
+  "read": [
+   2.945,
+   7.2
+  ],
+  "out": 0,
+  "measured": [
+   0.837,
+   7.354
+  ],
+  "built": [
+   0.83,
+   7.35
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "U3r",
+  "what": "upper bay 3: right edge of the opening",
+  "read": [
+   3.695,
+   7.2
+  ],
+  "out": 0,
+  "measured": [
+   1.608,
+   7.354
+  ],
+  "built": [
+   1.61,
+   7.35
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "V1c",
+  "what": "upper pilaster 1: centre",
+  "read": [
+   0.4,
+   7.3
+  ],
+  "out": 0.06,
+  "measured": [
+   -1.825,
+   7.396
+  ],
+  "built": [
+   -1.83,
+   7.4
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V1p",
+  "what": "upper pilaster 1: top of pedestal",
+  "read": [
+   0.4,
+   7.2
+  ],
+  "out": 0.08,
+  "measured": [
+   -1.84,
+   7.275
+  ],
+  "built": [
+   -1.83,
+   7.12
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V1w",
+  "what": "upper pilaster 1: shaft right edge",
+  "read": [
+   0.5,
+   7.35
+  ],
+  "out": 0.06,
+  "measured": [
+   -1.723,
+   7.447
+  ],
+  "built": [
+   -1.73,
+   7.45
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "V2c",
+  "what": "upper pilaster 2: centre",
+  "read": [
+   1.6,
+   7.3
+  ],
+  "out": 0.06,
+  "measured": [
+   -0.604,
+   7.396
+  ],
+  "built": [
+   -0.61,
+   7.4
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V2p",
+  "what": "upper pilaster 2: top of pedestal",
+  "read": [
+   1.6,
+   7.2
+  ],
+  "out": 0.08,
+  "measured": [
+   -0.624,
+   7.275
+  ],
+  "built": [
+   -0.61,
+   7.12
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V2w",
+  "what": "upper pilaster 2: shaft right edge",
+  "read": [
+   1.7000000000000002,
+   7.35
+  ],
+  "out": 0.06,
+  "measured": [
+   -0.503,
+   7.447
+  ],
+  "built": [
+   -0.51,
+   7.45
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "V3c",
+  "what": "upper pilaster 3: centre",
+  "read": [
+   2.8,
+   7.3
+  ],
+  "out": 0.06,
+  "measured": [
+   0.616,
+   7.396
+  ],
+  "built": [
+   0.61,
+   7.4
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V3p",
+  "what": "upper pilaster 3: top of pedestal",
+  "read": [
+   2.8,
+   7.2
+  ],
+  "out": 0.08,
+  "measured": [
+   0.592,
+   7.275
+  ],
+  "built": [
+   0.61,
+   7.12
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V3w",
+  "what": "upper pilaster 3: shaft right edge",
+  "read": [
+   2.9,
+   7.35
+  ],
+  "out": 0.06,
+  "measured": [
+   0.718,
+   7.447
+  ],
+  "built": [
+   0.71,
+   7.45
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "V4c",
+  "what": "upper pilaster 4: centre",
+  "read": [
+   4.1,
+   7.3
+  ],
+  "out": 0.06,
+  "measured": [
+   1.938,
+   7.396
+  ],
+  "built": [
+   1.83,
+   7.4
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V4p",
+  "what": "upper pilaster 4: top of pedestal",
+  "read": [
+   4.1,
+   7.2
+  ],
+  "out": 0.08,
+  "measured": [
+   1.909,
+   7.275
+  ],
+  "built": [
+   1.83,
+   7.12
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "V4w",
+  "what": "upper pilaster 4: shaft right edge",
+  "read": [
+   4.199999999999999,
+   7.35
+  ],
+  "out": 0.06,
+  "measured": [
+   2.04,
+   7.447
+  ],
+  "built": [
+   1.93,
+   7.45
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "V13",
+  "what": "upper pedestal 3: left foot of its skirt",
+  "read": [
+   2.55,
+   6.9
+  ],
+  "out": 0.1,
+  "measured": [
+   0.315,
+   6.952
+  ],
+  "built": [
+   0.32,
+   6.72
+  ],
+  "err": 0.05,
+  "note": ""
+ },
+ {
+  "id": "V14",
+  "what": "upper pedestal 3: left edge of the die",
+  "read": [
+   2.67,
+   7.1
+  ],
+  "out": 0.08,
+  "measured": [
+   0.46,
+   7.174
+  ],
+  "built": [
+   0.485,
+   7.1
+  ],
+  "err": 0.04,
+  "note": ""
+ },
+ {
+  "id": "S1",
+  "what": "blade sign: top",
+  "read": [
+   0.6,
+   6.05
+  ],
+  "out": 0.5,
+  "measured": [
+   -1.983,
+   5.78
+  ],
+  "built": [
+   -1.91,
+   5.78
+  ],
+  "err": 0.08,
+  "note": ""
+ },
+ {
+  "id": "S2",
+  "what": "blade sign: bottom",
+  "read": [
+   0.6,
+   3.72
+  ],
+  "out": 0.5,
+  "measured": [
+   -1.983,
+   3.591
+  ],
+  "built": [
+   -1.91,
+   3.59
+  ],
+  "err": 0.08,
+  "note": ""
+ },
+ {
+  "id": "S4",
+  "what": "junction box: top left",
+  "read": [
+   -0.22,
+   3.53
+  ],
+  "out": 0.2,
+  "measured": [
+   -2.55,
+   3.515
+  ],
+  "built": [
+   -2.415,
+   3.58
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "S5",
+  "what": "junction box: bottom right",
+  "read": [
+   0.13,
+   3.2
+  ],
+  "out": 0.2,
+  "measured": [
+   -2.203,
+   3.188
+  ],
+  "built": [
+   -2.065,
+   3.25
+  ],
+  "err": 0.06,
+  "note": ""
+ },
+ {
+  "id": "S6",
+  "what": "floodlight 1: head centre",
+  "read": [
+   1.5,
+   3.72
+  ],
+  "out": 1.0,
+  "measured": [
+   -1.627,
+   3.405
+  ],
+  "built": [
+   -1.63,
+   3.4
+  ],
+  "err": 0.15,
+  "note": "a metre in front of the wall: large correction"
+ },
+ {
+  "id": "S7",
+  "what": "floodlight 2: head centre",
+  "read": [
+   4.25,
+   3.72
+  ],
+  "out": 1.0,
+  "measured": [
+   0.714,
+   3.405
+  ],
+  "built": [
+   0.71,
+   3.4
+  ],
+  "err": 0.15,
+  "note": ""
+ },
+ {
+  "id": "S9",
+  "what": "left downpipe: centre",
+  "read": [
+   0.25,
+   5.0
+  ],
+  "out": 0.11,
+  "measured": [
+   -2.015,
+   5.028
+  ],
+  "built": [
+   -2.04,
+   5.0
+  ],
+  "err": 0.05,
+  "note": "diameter reads 0.10 m"
+ },
+ {
+  "id": "S10",
+  "what": "antenna unit: centre",
+  "read": [
+   0.38,
+   6.15
+  ],
+  "out": 0.3,
+  "measured": [
+   -2.033,
+   6.035
+  ],
+  "built": [
+   -1.93,
+   6.1
+  ],
+  "err": 0.08,
+  "note": ""
+ },
+ {
+  "id": "S11",
+  "what": "right downpipes (no. 73): centre of the pair",
+  "read": [
+   5.0,
+   5.0
+  ],
+  "out": 0.15,
+  "measured": [
+   2.709,
+   5.004
+  ],
+  "built": [
+   2.69,
+   5.0
+  ],
+  "err": 0.08,
+  "note": "not built"
+ },
+ {
+  "id": "S12",
+  "what": "strap bracket on the right pipes",
+  "read": [
+   4.95,
+   5.55
+  ],
+  "out": 0.15,
+  "measured": [
+   2.659,
+   5.554
+  ],
+  "built": [
+   2.69,
+   5.55
+  ],
+  "err": 0.08,
+  "note": "not built"
+ }
+]

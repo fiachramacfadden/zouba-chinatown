@@ -96,6 +96,7 @@ scene.add(ground);
 function applyShot(s: Shot, box: THREE.Box3) {
   camera.fov = s.fov ?? 40;
   camera.position.set(...s.pos);
+  camera.up.set(...(s.up ?? [0, 1, 0]));
   camera.lookAt(new THREE.Vector3(...s.target));
   camera.near = 0.02;
   camera.updateProjectionMatrix();

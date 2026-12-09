@@ -9,6 +9,8 @@ export interface Shot {
   pos: [number, number, number];
   target: [number, number, number];
   fov?: number;
+  /** camera up vector (a rolled camera, to match a photograph) */
+  up?: [number, number, number];
   /** raking light: sun azimuth and elevation (radians) instead of the game's sun */
   sun?: { az: number; el: number };
   sunScale?: number;
