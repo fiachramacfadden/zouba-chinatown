@@ -272,9 +272,10 @@ figures, then `python3 tools/facades/street_sheet.py`. `window.__heroStats()` gi
   is measured and every row is that one elevation re-proportioned; ground storeys are bare; the game has
   no overcast state and one fixed exposure; corner returns are still the old system; surfaces are
   procedural at arm's length.
-- **Cost**: with the world fully loaded, a street frame is about the old system's in draw calls and about a
-  tenth more in triangles (figures on the sheet). The mid level (14,000 triangles a unit) should still be
-  thinned before the switch is on by default: it is what most of the street is drawn with.
+- **Cost**: against the old system at the same camera (medium tier, world fully loaded): 2,255 draw calls
+  and 7.4 M triangles a frame from the station end (old: 1,734 and 6.5 M); 1,850 and 7.4 M from mid street
+  (old: 1,907 and 6.8 M); page heap about 250 MB larger. The mid level (14,000 triangles a unit) should be
+  thinned to about 5,000 before the switch is on by default: it is what most of the street is drawn with.
 - **Not measured on a GPU**: memory per tier, frame times, and the night over-exposure reported from a
   GPU check (it does not show under the software renderer).
 - **Levels of the unmeasured rows** are estimates (about 0.4 m either way), and which plot is which house
