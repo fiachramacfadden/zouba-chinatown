@@ -17,6 +17,7 @@ float hgF2(vec2 p) { return (hgN(p) * 0.65 + hgN(p * 2.03 + 3.1) * 0.35); }
 
 // ---- hex tiling: cells of a triangular grid, weights from barycentrics
 struct HexCells { vec2 uv1, uv2, uv3; mat2 r1, r2, r3; vec3 w; };
+// each cell also gets its own scale (0.82 to 1.22): the grain size wanders from place to place
 mat2 hgRot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 HexCells hexCells(vec2 uv) {
   const mat2 SK = mat2(1.0, 0.0, -0.57735027, 1.15470054); // to the skewed (triangle) lattice
@@ -26,7 +27,9 @@ HexCells hexCells(vec2 uv) {
   if (t.z > 0.0) { v1 = b; v2 = b + vec2(0, 1); v3 = b + vec2(1, 0); w = vec3(t.z, t.y, t.x); }
   else { v1 = b + vec2(1, 1); v2 = b + vec2(1, 0); v3 = b + vec2(0, 1); w = vec3(-t.z, 1.0 - t.y, 1.0 - t.x); }
   HexCells h;
-  h.r1 = hgRot(hgH1(v1) * 6.2831853); h.r2 = hgRot(hgH1(v2) * 6.2831853); h.r3 = hgRot(hgH1(v3) * 6.2831853);
+  h.r1 = hgRot(hgH1(v1) * 6.2831853) * (0.82 + 0.4 * hgH1(v1 * 3.3 + 1.7));
+  h.r2 = hgRot(hgH1(v2) * 6.2831853) * (0.82 + 0.4 * hgH1(v2 * 3.3 + 1.7));
+  h.r3 = hgRot(hgH1(v3) * 6.2831853) * (0.82 + 0.4 * hgH1(v3 * 3.3 + 1.7));
   h.uv1 = h.r1 * uv + hgH2(v1 * 1.7); h.uv2 = h.r2 * uv + hgH2(v2 * 1.7); h.uv3 = h.r3 * uv + hgH2(v3 * 1.7);
   h.w = w;
   return h;
@@ -45,7 +48,8 @@ vec4 hexSample(sampler2D t, HexCells h, vec3 w, vec2 duvx, vec2 duvy) {
 vec2 hexNormalXY(sampler2D t, HexCells h, vec3 w, vec2 duvx, vec2 duvy, out vec4 rest) {
   vec4 a = textureGrad(t, h.uv1, h.r1 * duvx, h.r1 * duvy), b = textureGrad(t, h.uv2, h.r2 * duvx, h.r2 * duvy), c = textureGrad(t, h.uv3, h.r3 * duvx, h.r3 * duvy);
   rest = a * w.x + b * w.y + c * w.z;
-  vec2 na = (a.xy * 2.0 - 1.0) * h.r1, nb = (b.xy * 2.0 - 1.0) * h.r2, nc = (c.xy * 2.0 - 1.0) * h.r3;
+  // back to the base axes (rotation only: the scale is divided out again)
+  vec2 na = (a.xy * 2.0 - 1.0) * h.r1 / length(h.r1[0]), nb = (b.xy * 2.0 - 1.0) * h.r2 / length(h.r2[0]), nc = (c.xy * 2.0 - 1.0) * h.r3 / length(h.r3[0]);
   return na * w.x + nb * w.y + nc * w.z;
 }
 

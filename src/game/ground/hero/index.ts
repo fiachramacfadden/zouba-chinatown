@@ -9,7 +9,7 @@
 // docs/ground/HERO_GROUND_METHOD.md.
 import * as THREE from 'three';
 import { buildSection, stretchMatrix, lineAt, type StretchData, type P2, KERB_TOP, PAVE_Y, type Section } from './stretch';
-import { buildLayout, type Layout, type Cover } from './layout';
+import { buildLayout, TEXEL_HIGH, TEXEL_LOW, type Layout, type Cover } from './layout';
 import { Builder, surfaceGrid, sweepKerb, drainSlabs, grating, coverPlate, ribbon, dashed, tactile, type Hole } from './geometry';
 import { makeAsphaltMaterial, makePavingMaterial } from './materials';
 import { makeObjectsMaterial } from './objects';
@@ -74,7 +74,7 @@ function offsetLine(p: P2[], off: number): P2[] {
 export function buildStretch(d: StretchData, tier: HeroTier, seed = 1): HeroStretch {
   const t0 = performance.now();
   const sec = buildSection(d);
-  const layout = buildLayout(sec, seed * 7919 + d.id.length * 131);
+  const layout = buildLayout(sec, seed * 7919 + d.id.length * 131, tier === 'low' ? TEXEL_LOW : TEXEL_HIGH);
   const tLayout = performance.now() - t0;
   const group = new THREE.Group();
   group.name = 'heroGround_' + d.id;
@@ -117,12 +117,13 @@ export function buildStretch(d: StretchData, tier: HeroTier, seed = 1): HeroStre
   };
 
   // ------------------------------------------------------------------ surfaces
-  const asphB = new Builder(), paveB = new Builder(), objB = new Builder();
+  const asphB = new Builder(), paveB = new Builder(), objB = new Builder(), mouthB = new Builder();
   const roadHoles: Hole[] = [], paveHoles: Hole[] = [];
   for (const cv of covers) {
     const onR = road && sec.onRoad(cv.s, cv.c);
     if (cv.kind === 'grating') continue; // gratings sit in the slab band, which is not paved
-    (onR ? roadHoles : paveHoles).push(holeOf(cv, cv.kind === 'tree' ? 0.03 : 0.06));
+    // the hole stops inside the cover's frame (frame 50 mm + 4 mm gap), so nothing below shows through
+    (onR ? roadHoles : paveHoles).push(holeOf(cv, cv.kind === 'tree' ? 0.025 : 0.045));
   }
   let pavingKind = d.surface?.paving ?? 'grey_herringbone45';
   if (road) {
@@ -140,8 +141,13 @@ export function buildStretch(d: StretchData, tier: HeroTier, seed = 1): HeroStre
       };
       const lo = (s: number) => (side > 0 ? back(s) - 0.005 : e(s));
       const hi = (s: number) => (side > 0 ? e(s) : back(s) + 0.005);
-      surfaceGrid(paveB, s0, s1, lo, hi, (s, c) => foot(s, c, side), paveHoles, 0.2, 0.2);
-      // in a mouth: the strip between the dropped kerb and the drain line is paved too (no drain there)
+      // a side street's mouth is paved as that street is (Pagoda St's grey concrete), from where the
+      // surveyed kerb turns away
+      const kt = side > 0 ? d.kerbL : d.kerbR;
+      const mouthS = kt.length && kt[kt.length - 1][0] < s1 ? kt[kt.length - 1][0] + 0.3 : s1;
+      // (split by range, not by holes: the seam between the two pavings is a straight laying edge)
+      surfaceGrid(paveB, s0, mouthS, lo, hi, (s, c) => foot(s, c, side), paveHoles, 0.2, 0.2);
+      if (mouthS < s1) surfaceGrid(mouthB, mouthS, s1, lo, hi, (s, c) => foot(s, c, side), paveHoles, 0.2, 0.2);
     }
   } else {
     // pedestrian street: paved wall to wall, the drain bands are slabs
@@ -251,10 +257,11 @@ export function buildStretch(d: StretchData, tier: HeroTier, seed = 1): HeroStre
   };
   add(asphB, makeAsphaltMaterial(opts), 'heroAsphalt', true);
   add(paveB, makePavingMaterial(opts, pavingKind), 'heroPaving', true);
+  add(mouthB, makePavingMaterial(opts, 'grey_herringbone45'), 'heroPavingMouth', true);
   add(objB, makeObjectsMaterial(opts), 'heroObjects', true);
-  const scatter = buildScatter(sec, layout, group, tier, seed);
+  const scatter = buildScatter(sec, layout, group, tier, seed, (s, c) => (road && !sec.onRoad(s, c) ? foot(s, c, c > (kerbRAt(s) + kerbLAt(s)) / 2 ? 1 : -1) : H(s, c)));
 
-  const tris = asphB.tris + paveB.tris + objB.tris + scatter.tris;
+  const tris = asphB.tris + paveB.tris + mouthB.tris + objB.tris + scatter.tris;
   const stats: Record<string, number | string> = {
     id: d.id,
     lengthM: s1 - s0,

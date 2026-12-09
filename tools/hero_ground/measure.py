@@ -26,7 +26,7 @@ PAIRS = [
      ('bench', 'sbr_road-day-w0.png', (400, 650, 800, 780), 'bench, 12:30')),
     ('Weathered clay pavers in sun',
      ('photo', 'lamp_post/lamp_post_3.jpg', (300, 1350, 700, 1430), 'Commons "Pagoda Street, Singapore, 2025 (03)" (Trengganu St corner)'),
-     ('bench', 'sbr_foot-day-w0.png', (300, 600, 700, 780), 'bench, footway (partly shaded)')),
+     ('bench', 'sbr_tactile-day-w0.png', (500, 550, 1000, 780), 'bench, sunlit footway by the Pagoda St mouth')),
 ]
 
 

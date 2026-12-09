@@ -13,13 +13,16 @@
 import * as THREE from 'three';
 import { type Section, type P2, rng, ROAD_Y, PAVE_Y } from './stretch';
 
-export const TEXEL = 0.025;
+/** layout texel (m): 2.5 cm, 4 cm on the low tier */
+export const TEXEL_HIGH = 0.025, TEXEL_LOW = 0.04;
 
 export interface Rect { s0: number; s1: number; c0: number; c1: number; kind: string; age: number }
 export interface Cover { s: number; c: number; w: number; l: number; round: boolean; kind: 'sewer' | 'water' | 'telecom' | 'power' | 'gully' | 'grating' | 'tree'; rot: number }
 
 export interface Layout {
   sec: Section;
+  /** metres per layout texel */
+  texel: number;
   W: number;
   H: number;
   s0: number;
@@ -145,7 +148,7 @@ function noise2(x: number, y: number, seed: number) {
   return (hash2(i, j, seed) * (1 - ux) + hash2(i + 1, j, seed) * ux) * (1 - uy) + (hash2(i, j + 1, seed) * (1 - ux) + hash2(i + 1, j + 1, seed) * ux) * uy;
 }
 
-export function buildLayout(sec: Section, seed: number): Layout {
+export function buildLayout(sec: Section, seed: number, TEXEL = TEXEL_HIGH): Layout {
   const d = sec.d;
   const road = d.kind === 'road';
   const r = rng(seed);
@@ -493,6 +496,7 @@ export function buildLayout(sec: Section, seed: number): Layout {
   };
   return {
     sec,
+    texel: TEXEL,
     W,
     H,
     s0,

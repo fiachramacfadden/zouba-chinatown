@@ -113,6 +113,12 @@ export class HeroReflection {
     hide.forEach((o) => (o.visible = false));
     heroWet.on.value = 0; // the floors in the reflection pass do not read the target they write
     const prevT = renderer.getRenderTarget();
+    const prevVp = renderer.getViewport(new THREE.Vector4()), prevSc = renderer.getScissor(new THREE.Vector4());
+    const prevScT = renderer.getScissorTest(), prevAuto = renderer.autoClear;
+    const prevInfo = renderer.info.autoReset;
+    renderer.info.autoReset = false;
+    renderer.autoClear = true;
+    renderer.setScissorTest(false);
     const prevX = renderer.xr.enabled;
     const prevShadow = renderer.shadowMap.autoUpdate;
     renderer.xr.enabled = false;
@@ -121,6 +127,11 @@ export class HeroReflection {
     renderer.clear();
     renderer.render(scene, c);
     renderer.setRenderTarget(prevT);
+    renderer.setViewport(prevVp);
+    renderer.setScissor(prevSc);
+    renderer.setScissorTest(prevScT);
+    renderer.autoClear = prevAuto;
+    renderer.info.autoReset = prevInfo;
     renderer.xr.enabled = prevX;
     renderer.shadowMap.autoUpdate = prevShadow;
     hide.forEach((o, i) => (o.visible = vis[i]));

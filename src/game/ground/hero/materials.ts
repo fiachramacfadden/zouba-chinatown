@@ -13,7 +13,6 @@ import * as THREE from 'three';
 import { HG_BUMP, HG_COMMON } from './glsl';
 import { heroTextures, type HeroTier } from './textures';
 import type { Layout } from './layout';
-import { TEXEL } from './layout';
 import { heroWet, REFL_GLSL_PARS, REFL_GLSL_APPLY } from './wet';
 
 export interface HeroMatOpts {
@@ -37,7 +36,7 @@ function baseUniforms(o: HeroMatOpts) {
   return {
     hgL1: { value: L.l1 },
     hgL2: { value: L.l2 },
-    hgBox: { value: new THREE.Vector4(L.s0, L.c0, 1 / (L.W * TEXEL), 1 / (L.H * TEXEL)) },
+    hgBox: { value: new THREE.Vector4(L.s0, L.c0, 1 / (L.W * L.texel), 1 / (L.H * L.texel)) },
     hgU: { value: new THREE.Vector2(ux, uz) },
     hgWet: heroWet.wet,
     hgRefl: heroWet.tex,
@@ -69,7 +68,7 @@ vec3 hgCamL() { vec3 d = cameraPosition - vHgW; return vec3(hgU.x * d.x + hgU.y 
 /** wet surface model: shared by every hero floor. In: base colour, roughness, porosity (0 sealed..1 open),
  * water depth the spot can hold (0..1 of 12 mm), micro height (0..1), damp. */
 const WET_FN = /* glsl */ `
-void hgWetten(inout vec3 col, inout float rough, float poro, float depth, float micro, float damp, vec2 p) {
+void hgWetten(inout vec3 col, inout float rough, float poro, float depth, float micro, float damp, vec2 p, float filmR) {
   float w = clamp(hgWet, 0.0, 1.0);
   // a porous surface soaks and darkens before it shines; tops of the texture dry first
   float film = clamp(max(w * 1.15 - micro * 0.35 * (1.0 - w), damp * 0.85), 0.0, 1.0);
@@ -78,9 +77,13 @@ void hgWetten(inout vec3 col, inout float rough, float poro, float depth, float 
   float pud = w > 0.02 ? smoothstep(lvl, lvl + 0.05, depth + (micro - 0.5) * 0.06 + (hgN(p * 3.1) - 0.5) * 0.05) : 0.0;
   col *= mix(1.0, mix(0.82, 0.5, poro), film);
   col *= mix(1.0, 0.82, pud);
+  // a drying puddle leaves a darker, saturated rim just outside the water
+  float x = depth + (micro - 0.5) * 0.06;
+  float rim = w > 0.02 ? smoothstep(lvl - 0.1, lvl, x) * (1.0 - pud) : 0.0;
+  col *= 1.0 - 0.18 * rim * poro;
   // the film follows the texture: an open asphalt or paver face stays a rough mirror (smeared streaks),
   // only standing water is smooth
-  rough = mix(rough, mix(0.5, 0.2, w) + micro * 0.25 * (1.0 - pud) + poro * 0.08, film);
+  rough = mix(rough, mix(0.5, filmR, w) + micro * 0.25 * (1.0 - pud) + poro * 0.08, film);
   rough = mix(rough, 0.03, pud);
   hgWetF = film;
   hgPud = pud;
@@ -199,6 +202,9 @@ uniform sampler2D hgA, hgNm;
   col *= 0.9 + 0.2 * hgF(wp * 0.11 + 4.0);
   float rough = mix(0.9, 0.78, stone) - 0.34 * wear * stone * (1.0 - coat);
 
+  // ---- tyre rubber: faint dark streaks along the wheel paths, laid down by braking and turning
+  float rub = wear * smoothstep(0.55, 0.9, hgN(vec2(p.x * 0.6, p.y * 38.0)) * 0.7 + hgN(p * vec2(0.15, 3.0)) * 0.3);
+  col *= 1.0 - 0.14 * rub;
   // ---- oil: drips spread into the mortar, dark and a little glossy
   float oil = L2.r * (0.75 + 0.5 * hgN(p * 23.0));
   col *= 1.0 - 0.55 * smoothstep(0.1, 0.9, oil);
@@ -238,7 +244,7 @@ uniform sampler2D hgA, hgNm;
 
   // ---- damp (aircon drips, round gratings) and rain
   float depth = L1.a;
-  hgWetten(col, rough, 0.75, depth, ht, L2.a * 0.9, p);
+  hgWetten(col, rough, 0.75, depth, ht, L2.a * 0.9, p, 0.2);
 
   diffuseColor.rgb = col;
 #if defined(HG_DEBUG) && HG_DEBUG == 1
@@ -352,17 +358,17 @@ float pvHeight(vec2 p, out vec2 id, out vec2 q, out float dEdge) {
 ${clay ? `
   // fired clay: red-brown, unit to unit from orange-red to purple-brown, a few dark over-fired ones
   // weathered clay reads sRGB 134 122 115 in sun (Trengganu St, Commons 2025-02-24): muted, greyed
-  vec3 c0 = vec3(0.30, 0.17, 0.12), c1 = vec3(0.25, 0.16, 0.13), c2 = vec3(0.17, 0.12, 0.10);
+  vec3 c0 = vec3(0.26, 0.17, 0.135), c1 = vec3(0.23, 0.165, 0.14), c2 = vec3(0.16, 0.12, 0.105);
   col = mix(c0, c1, rnd);
   col = mix(col, c2, step(0.88, rnd2));
   col = mix(col, vec3(0.20, 0.15, 0.12), step(0.95, rnd3) * 0.7);     // the odd grey-buff unit
   col *= 0.85 + 0.3 * face;
   // weathered: traffic dulls and greys the faces, dirt in the texture
-  col = mix(col, vec3(0.23, 0.2, 0.18), 0.3 + 0.2 * L2.g);
+  col = mix(col, vec3(0.22, 0.2, 0.185), 0.38 + 0.2 * L2.g);
 ` : `
   // grey concrete pavers: unit to unit tone (batches, wear), a faint warm cast, exposed aggregate
   // sunlit Pagoda St paving reads sRGB 186 186 178 at midday (Commons 2025-02-24): albedo about 0.36
-  float tone = 0.9 + 0.16 * rnd + 0.08 * (hgF(p * 0.4) - 0.5);
+  float tone = 0.86 + 0.22 * rnd + 0.12 * (hgF(p * 0.4) - 0.5);
   // (0.34: the game adds its baked bounce light on top of what the bench shows; 0.39 read too bright there)
   col = vec3(0.335, 0.34, 0.34) * tone;
   col = mix(col, col * vec3(0.8, 0.81, 0.83), step(0.9, rnd2));       // a darker batch
@@ -377,9 +383,10 @@ ${clay ? `
   float bev = 1.0 - smoothstep(0.0, 0.003 + bite, dE);
   // mottling of the face at 2 to 5 cm (cement paste and sand not evenly mixed), and pores
   col *= 0.95 + 0.1 * hgN(p * 35.0 + id * 1.7);
-  col *= 1.0 - 0.22 * bev - 0.12 * step(0.001, bite) * bev;
+  col *= 1.0 - 0.12 * bev - 0.1 * step(0.001, bite) * bev;
   // joint sand: grey-buff, darker and greener where it stays damp
-  vec3 sandC = vec3(0.13, 0.125, 0.115) * (0.6 + 0.8 * sandA);
+  // joint fill: sand with fines and street dirt, only a little darker than the units round it
+  vec3 sandC = mix(vec3(0.17, 0.165, 0.15), col * 0.62, 0.5) * (0.7 + 0.6 * sandA);
   sandC = mix(sandC, vec3(0.08, 0.085, 0.07), smoothstep(0.4, 0.9, hgN(p * 3.0)) * 0.5);
   col = mix(col, sandC, inJoint);
   // cracked units: a hairline across the unit where it broke over a void
@@ -401,7 +408,7 @@ ${clay ? `
   col = mix(col, dirt, clamp(L2.b * (0.4 + 0.6 * inJoint + 0.3 * bev), 0.0, 0.9));
   float rough = mix(${clay ? '0.8' : '0.74'} - 0.12 * L2.g, 0.95, inJoint) + 0.1 * (1.0 - face) - 0.1 * gum;
   // a paver's face is smoother than asphalt: its film is a better mirror (micro term scaled down)
-  hgWetten(col, rough, ${clay ? '0.9' : '0.65'}, L1.a, clamp(0.5 + hP * 60.0, 0.0, 1.0) * 0.4, L2.a, p);
+  hgWetten(col, rough, ${clay ? '0.9' : '0.65'}, L1.a, clamp(0.5 + hP * 60.0, 0.0, 1.0) * 0.4, L2.a, p, 0.06);
   diffuseColor.rgb = col;
   hgRough = clamp(rough, 0.03, 1.0);
   // shading normal: the unit's tilt and bevel from the analytic field by central differences (smooth even
