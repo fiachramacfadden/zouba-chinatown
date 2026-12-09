@@ -6,7 +6,9 @@ import { learnBus } from '../learn/bus';
 import { RadioSettings } from './RadioLayer';
 import { ChevronLeft, Mic, PhoneOff, RotateCcw, RotateCw, X } from 'lucide-react';
 import { K } from '../ui/kit';
-import { MasteryState, VOCAB_LIST } from '../data/vocab';
+import { MasteryState } from '../data/vocab';
+import { LEXICON } from '../learn/lexicon';
+import { phrasebook } from '../learn/phrasebook';
 import { CameraMode, TimeOfDay } from '../game/GameEngine';
 import { FAST_TRAVEL_DESTINATIONS } from '../game/chinatownGps';
 
@@ -119,12 +121,14 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
 
   if (!isOpen) return null;
 
-  const learnedCount = VOCAB_LIST.filter((v) => mastery[v.id] && mastery[v.id] !== 'unseen').length;
+  // the same count the Words app opens on: words met in the world (phrasebook), not the old 40-word list
+  const words = phrasebook.all();
+  const metCount = LEXICON.reduce((n, e) => n + (words[e.id] ? 1 : 0), 0);
   const headingDeg = (((-yaw * 180) / Math.PI + 180 + svHeadingOffset) % 360 + 360) % 360;
   const live = liveStatus === 'live';
   const apps: { id: AppId; fig?: string }[] = [
     { id: 'teacher' },
-    { id: 'passport', fig: `${learnedCount}/${VOCAB_LIST.length}` },
+    { id: 'passport', fig: metCount ? String(metCount) : undefined },
     { id: 'gps' },
     { id: 'streetview' },
     // the live voice call needs the AI service: hidden while it is down
@@ -244,7 +248,8 @@ export const GtaPhone: React.FC<GtaPhoneProps> = ({
             <span className="zb-row-val">{cameraMode === 'third-person' ? 'Street' : 'Aerial'}</span>
           </button>
           <button type="button" className="zb-row-ctl" onClick={onToggleProgression}>
-            <span>Speak to unlock</span>
+            {/* actions open once their word is taught (speaking is never required): off is free roam */}
+            <span>Learn to unlock</span>
             <span className="zb-row-val">{progressionMode === 'free-roam' ? 'Off' : 'On'}</span>
           </button>
           <RadioSettings />
