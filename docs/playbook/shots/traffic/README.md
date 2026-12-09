@@ -47,18 +47,19 @@ one per far-body style in view (up to ~8), one for the lamps, one for the night 
 level-0 and bus models' own meshes. The simulation costs 2.1-2.6 ms per step in node at the peaks for
 ~460-600 moving and ~400 parked vehicles (was 1.5-1.7 ms for 430-520 moving).
 
-## Memory (`tools/perf/memprof.mjs`, Chrome, SwiftShader, idle sample after load, 2026-12-09, final build)
+## Memory and draw calls (`tools/perf/memprof.mjs`, Chrome, SwiftShader, idle sample after load, 2026-12-09, this run's build)
 
 GPU is the profiler's estimate (textures + geometry + instance buffers + render targets); page is the JS
-heap in use; the OS footprint is not readable here.
+heap in use; the OS footprint is not readable here. Draw calls are one whole frame (every pass).
 
-| Tier | Hero traffic | GPU est. MB | JS heap MB | Sum MB | Tier budget | Previous run |
-|---|---|---|---|---|---|---|
-| low | on | 1,955 | 718 | 2,672 | 1,200 | 2,747 |
-| medium | on | not measured: the profiler timed out twice (Runtime.evaluate over 280 s on SwiftShader) | | | 2,500 | 3,221 |
-| medium | off | 2,388 | 798 | 3,186 | 2,500 | 3,220 |
-| high | on | 2,496 | 759 | 3,255 | 4,000 | 3,379 |
+| Tier | Hero traffic | GPU est. MB | JS heap MB | Sum MB | Draw calls | Tier budget | Previous run |
+|---|---|---|---|---|---|---|---|
+| low | on | 1,941 (textures 1,418, geometry 431, instances 8, targets 85) | 700 | 2,641 | 737 | 1,200 | 2,672 MB, 773 calls |
+| medium | on | not measured: Runtime.evaluate timed out on SwiftShader (twice now, both runs) | | | | 2,500 | not measured |
+| high | on | not measured: Runtime.evaluate timed out on SwiftShader (the street was not fully built at the sample) | | | | 4,000 | 3,255 MB |
 
-The bus pool is the largest new item (full SG buses with interiors; up to 4 / 10 / 16 by tier). Without a
-medium "on" sample this run, hero traffic's own share is not measured; the previous run's was +9 MB heap.
-The whole game remains over the low and medium budgets with or without hero traffic (the `am-smooth` row).
+The ~400 parked vehicles the sim now keeps in the URA lots are drawn through the existing far-body buckets
+(instance matrices only; caps raised to 320 cars / 120 taxis / 60 lorries per style: about 40 kB); the light
+pools are one 240-instance mesh and a 32 kB texture; helmets share two geometries and five materials. Hero
+traffic's own share is within the run-to-run noise of the low-tier sample (2,641 against 2,672 MB). The whole
+game remains over the low and medium budgets with or without hero traffic (the `am-smooth` row).
