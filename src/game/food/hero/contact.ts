@@ -115,7 +115,7 @@ export function attachContact(group: THREE.Group, o: { extent: number; res: numb
           vec2 s = uHfOn * uHfP.y > 0.5 ? hfShade(vec3(p.x, 0.0, p.z), vec3(0.0, 1.0, 0.0)) : vec2(1.0);
           // the map ends at the decal's edge: fade the shade out before it
           float edge = 1.0 - smoothstep(0.8, 1.0, max(abs(p.x), abs(p.z)) / uHfP.x);
-          float k = mix(1.0, (0.3 + 0.7 * s.x) * (0.55 + 0.45 * s.y), edge * uHfP.z);
+          float k = mix(1.0, (0.3 + 0.7 * s.x) * (0.68 + 0.32 * s.y), edge * uHfP.z);
           gl_FragColor = vec4(vec3(k), 1.0);
         }`,
       transparent: true, blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,

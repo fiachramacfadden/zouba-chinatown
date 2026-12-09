@@ -32,8 +32,8 @@ export interface KayaSetOpts {
   /** include the marble top itself (a round top `tableR` mm in radius); off when the host has its own table */
   table?: boolean;
   tableR?: number;
-  /** receipt, tissue pack, sugar, shells */
-  extras?: boolean;
+  /** receipt, tissue pack, sugar, shells: all (default), none, or each by name */
+  extras?: boolean | { shells?: boolean; receipt?: boolean; tissue?: boolean; sugar?: boolean };
   steam?: boolean;
   seed?: number;
   /**
@@ -41,6 +41,8 @@ export interface KayaSetOpts {
    * crumbs on the table, a used tissue, soy on the bowl's rim, the spoon in the eggs.
    */
   midMeal?: boolean;
+  /** build only some of it (a table with just a kopi, or just a packet of tissues holding the seat); default all */
+  parts?: { toast?: boolean; eggs?: boolean; drink?: boolean };
 }
 
 /**
@@ -116,42 +118,50 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
   const steams: HeroSteam[] = [];
   const put = (obj: THREE.Object3D, at: readonly [number, number, number], y = 0) => { obj.position.set(at[0] * MM, y * MM, at[1] * MM); obj.rotation.y = at[2]; group.add(obj); };
 
+  const P = { toast: true, eggs: true, drink: true, ...(o.parts ?? {}) };
   // ---- toast on its plate
   const plate = new THREE.Group();
   const mid = o.midMeal !== false;
-  const pg = plateGeometry(lod === 0 ? 160 : 48).scale(PS, 1.05, PS);
-  const plateM = new THREE.Mesh(pg, glazeMaterial({ key: 'plate', body: [244, 242, 236], foot: PLATE.footArc, wearR: 60, wear: 0.5, craze: 0.3 }));
-  plateM.userData.ground = true;
-  const toast = buildKayaToast({ lod, grill: o.grill ?? 0.18, seed, eaten: mid });
-  toast.group.position.y = PLATE.well * 1.05 * MM;
-  plate.add(plateM, toast.group);
-  put(plate, L.toast);
-  tris += triCount(pg) + toast.tris;
+  if (P.toast) {
+    const pg = plateGeometry(lod === 0 ? 160 : 48).scale(PS, 1.05, PS);
+    const plateM = new THREE.Mesh(pg, glazeMaterial({ key: 'plate', body: [244, 242, 236], foot: PLATE.footArc, wearR: 60, wear: 0.5, craze: 0.3 }));
+    plateM.userData.ground = true;
+    const toast = buildKayaToast({ lod, grill: o.grill ?? 0.18, seed, eaten: mid });
+    toast.group.position.y = PLATE.well * 1.05 * MM;
+    plate.add(plateM, toast.group);
+    put(plate, L.toast);
+    tris += triCount(pg) + toast.tris;
+  }
 
   // ---- eggs
-  const eggs = buildEggs({ lod, seed: seed + 6 });
-  put(eggs.group, L.eggs);
-  tris += eggs.tris;
+  if (P.eggs) {
+    const eggs = buildEggs({ lod, seed: seed + 6 });
+    put(eggs.group, L.eggs);
+    tris += eggs.tris;
+  }
 
   // ---- kopi
   const drink = o.drink ?? 'cup';
-  const kopi = drink === 'cup' ? buildKopiCup({ lod, kind: o.kind ?? 'kopi', seed: seed + 2 }) : buildKopiGlass({ lod, kind: o.kind ?? 'kopi', iced: drink === 'iced', seed: seed + 2 });
-  put(kopi.group, L.drink);
-  tris += kopi.tris;
-  if (lod === 0 && o.steam !== false && drink !== 'iced') {
+  const kopi = !P.drink ? null : drink === 'cup' ? buildKopiCup({ lod, kind: o.kind ?? 'kopi', seed: seed + 2 }) : buildKopiGlass({ lod, kind: o.kind ?? 'kopi', iced: drink === 'iced', seed: seed + 2 });
+  if (kopi) { put(kopi.group, L.drink); tris += kopi.tris; }
+  if (kopi && lod === 0 && o.steam !== false && drink !== 'iced') {
     const st = new HeroSteam({ radius: kopi.steamR, height: 0.16, strength: 0.5, seed });
     st.mesh.position.copy(kopi.steamAt).applyAxisAngle(new THREE.Vector3(0, 1, 0), L.drink[2]).add(kopi.group.position);
     group.add(st.mesh);
     steams.push(st);
-    const warm = new HeroSteam({ radius: 0.07, height: 0.09, strength: 0.14, seed: seed + 1 });
-    warm.mesh.position.set(L.toast[0] * MM, 0.065, L.toast[1] * MM);
-    group.add(warm.mesh);
-    steams.push(warm);
+    if (P.toast) {
+      const warm = new HeroSteam({ radius: 0.07, height: 0.09, strength: 0.14, seed: seed + 1 });
+      warm.mesh.position.set(L.toast[0] * MM, 0.065, L.toast[1] * MM);
+      group.add(warm.mesh);
+      steams.push(warm);
+    }
   }
 
   // ---- what lies around
-  if (o.extras !== false) {
+  const X = o.extras === false ? { shells: false, receipt: false, tissue: false, sugar: false } : { shells: P.eggs, receipt: true, tissue: true, sugar: P.drink, ...(typeof o.extras === 'object' ? o.extras : {}) };
+  {
     const sh = new THREE.Group();
+    if (X.shells)
     for (const [x, z, ry, rx, which] of [[0, 0, 0.4, 0.1, 0], [26, 22, 2.1, -0.45, 1], [-12, 34, 4.0, 0.25, 0], [30, -16, 1.0, -0.6, 1]] as const) {
       const g = halfShellGeometry(3 + which + x, which);
       const m = new THREE.Mesh(g, shellMaterial());
@@ -163,13 +173,11 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
       tris += triCount(g);
     }
     put(sh, L.shells);
-    const rc = receiptMesh(o.order ?? 'A27');
-    put(rc, L.receipt);
-    const tp = tissuePackMesh(seed);
-    put(tp, L.tissue, 12);
-    tris += triCount(rc.geometry) + triCount(tp.geometry);
-    for (const e of [sh, rc, tp]) e.traverse((c) => { c.userData.scatter = true; });
-    if (lod === 0) {
+    const around: THREE.Object3D[] = [sh];
+    if (X.receipt) { const rc = receiptMesh(o.order ?? 'A27'); put(rc, L.receipt); tris += triCount(rc.geometry); around.push(rc); }
+    if (X.tissue) { const tp = tissuePackMesh(seed); put(tp, L.tissue, 12); tris += triCount(tp.geometry); around.push(tp); }
+    for (const e of around) e.traverse((c) => { c.userData.scatter = true; });
+    if (X.sugar && lod === 0) {
       const sg = sugarMesh([[-96, 44], [-94, 47], [-99, 49], [-88, 52], [-103, 41], [-70, 30], [-92, 58]], seed);
       group.add(sg);
       tris += 12 * 7;
@@ -177,7 +185,7 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
   }
 
   // ---- mid-meal: a used tissue by the plate, crumbs that fell beside it
-  if (mid) {
+  if (mid && P.toast) {
     const ct = crumpledTissueMesh(seed + 3, lod === 0 ? 5 : 2);
     put(ct, L.crumple);
     ct.userData.scatter = true;

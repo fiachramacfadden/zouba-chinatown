@@ -430,7 +430,7 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       float contact = smoothstep(0.18, 0.75, touch);
       float heat = vBake.x * (0.62 + 0.42 * lo.a + 0.34 * mi.a) * mix(0.6, 1.0, contact);
       // a darker frame along every edge, where the thin squashed rim dries first
-      heat += vBake.x * 1.15 * smoothstep(8.0, 0.3, min(vInfo.y, vInfo.w) + (mi.a - 0.5) * 7.0) * (0.25 + 1.0 * lo.a) * mix(0.5, 1.0, contact);
+      heat += vBake.x * 0.7 * smoothstep(7.0, 0.3, min(vInfo.y, vInfo.w) + (mi.a - 0.5) * 7.0) * (0.25 + 1.0 * lo.a) * mix(0.5, 1.0, contact);
       float bar = abs(fract(vBake.z / 24.0) - 0.5) * 24.0;                         // mm from the bar's centre line
       float barN = (mi.a - 0.5) * 3.6 + (hi.a - 0.5) * 2.6 + (lo.a - 0.5) * 3.4;
       // a grill bar chars only what stands up to it: ridges go black, the valleys between stay pale
@@ -444,7 +444,7 @@ export function breadMaterial(): THREE.MeshPhysicalMaterial {
       vec3 col = mix(c0, c1, smoothstep(0.0, 0.28, toast));
       col = mix(col, c2, smoothstep(0.24, 0.6, toast));
       col = mix(col, c3, smoothstep(0.6, 0.95, toast));
-      col = mix(col, c4, smoothstep(0.95, 1.4, toast));
+      col = mix(col, c4, smoothstep(1.1, 1.6, toast));
       // crust: a thin baked skin, darker and more even
       vec3 crustCol = mix(${lin(186, 124, 60)}, ${lin(138, 84, 38)}, mi.a);
       crustCol = mix(crustCol, c4, smoothstep(0.8, 1.5, heat) * (0.55 + 0.45 * hi.a));

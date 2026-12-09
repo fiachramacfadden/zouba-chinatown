@@ -197,7 +197,7 @@ function buildPiece(seed: number, grill: number, res: number, o: PieceOpts = {})
   const fill = (x: number, z: number) => KAYA_T * 0.6 + BUTTER_T * 0.82 * patLift(pats, x, z) * (0.9 + 0.1 * fbm2(x * 0.03, z * 0.03, 2, seed));
   const upperLift = (x: number, z: number) => followUnder(x, z) * 0.7 + fill(x, z) + lower.topAt(x, z) - SL.t / 2;
   const upper = buildSlab({
-    ...base, outline, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: (grill > 0.5 ? 0.1 : 0.66) + r() * (grill > 0.5 ? 0.08 : 0.22), toastBottom: 0.16, grillTop: grill, grillAngle: -0.06 + r() * 0.1,
+    ...base, outline, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: (grill > 0.5 ? 0.1 : 0.6) + r() * (grill > 0.5 ? 0.08 : 0.18), toastBottom: 0.16, grillTop: grill, grillAngle: -0.06 + r() * 0.1,
     bow: 0.7, lift: upperLift, squashSides: [0.13, 0.04, 0.05, 0.05], twist: (r() - 0.5) * 1.0, relief: 0.7,
     inner: -1, soak: (x, z) => [0.55 * smear(x + 2, z - 1), nearPat(x, z, 7)],
   });
