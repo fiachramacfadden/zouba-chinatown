@@ -54,7 +54,8 @@ Sheets: `docs/playbook/shots/renderer/`. Measurements: `docs/playbook/shots/rend
    backend; the reason is in `window.__zbRenderer` and the console. The WebGPU code and TSL nodes are a separate
    chunk (`three-webgpu`, 0.7 MB) loaded only on that path. Post chain (TSL nodes):
    scene pass with MRT (colour, velocity, normals; on high also diffuse colour and metalness/roughness)
-   -> high: SSGI (2 slices x 8 steps, temporal) + SSR; medium: GTAO (half resolution); low: none
+   -> high: SSGI (2 slices x 8 steps, temporal); SSR built but off by default (see below); medium: GTAO (half
+   resolution); low: none
    -> TRAA (per-pixel velocity, so moving people and cars reproject) -> lens distortion + edge CA -> bloom over
    the clip point -> tone curve and sRGB -> picture profile (same S-curve, warm highlights, saturation and
    vignette as the WebGL fused pass) -> sensor grain -> sharpen.
@@ -96,6 +97,18 @@ Sheets: `docs/playbook/shots/renderer/`. Measurements: `docs/playbook/shots/rend
   (`?renderer=webgl&gpuLost=1`, once per tab session).
 
 ## Not done, or not drawn yet on WebGPU (worst first)
+
+- WebGPU high: the frames are brighter than WebGL high (SSGI `giIntensity` 3 is too strong next to the IBL) and come
+  out framed wider than the other runs at the same view; cause not found yet.
+- **SSR on WebGPU is off** (`?ssr=1` to test): with three 0.187's `SSRNode` in this graph the whole frame went black
+  on SwiftShader with no error (probably NaN carried through the TRAA history). Not verified on a GPU. The WebGL
+  path keeps its own SSR on high.
+- WebGPU allows 32 bytes of colour attachments per sample: the high tier's scene pass packs metalness into the normal
+  target's alpha and roughness into the diffuse target's alpha (24 bytes). With separate targets (40 bytes) every lit
+  material's pipeline failed to build and only about a third of the draws ran.
+- **WebGL TRAA ghosts on fast-moving vehicles**: reprojection follows the camera only. Visible on the bus lettering
+  at SwiftShader's 0.2 fps (about a metre of travel a frame); at 60 fps it is about 2 cm a frame and the variance
+  clip mostly hides it, but it is not verified on a GPU. Fix: a velocity target for moving and skinned meshes.
 
 - **Every GLSL hook is ignored by the WebGPU renderer.** The world-AO / GI chunk (`worldAO.ts` patches
   `THREE.ShaderChunk`: sky visibility field, baked GI volume, far-sun shadows, room and hall light, people's

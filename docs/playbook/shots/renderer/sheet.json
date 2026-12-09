@@ -1,0 +1,56 @@
+{
+ "columns": [
+  {"key": "before", "label": "BEFORE: WebGL, am-integrate4 (three 0.172, FXAA)", "png": "docs/playbook/shots/renderer/frames/before_{n}.jpg", "stats": "docs/playbook/shots/renderer/frames/before_stats.json"},
+  {"key": "webgl", "label": "AFTER: WebGL (three 0.187, TRAA, 26 mm lens)", "png": "docs/playbook/shots/renderer/frames/gl_medium_{n}.jpg", "stats": "docs/playbook/shots/renderer/frames/gl_medium_stats.json"},
+  {"key": "webgpu", "label": "AFTER: WebGPU (TSL: GTAO, TRAA, lens)", "png": "docs/playbook/shots/renderer/frames/gpu_medium_{n}.jpg", "stats": "docs/playbook/shots/renderer/frames/gpu_medium_stats.json"}
+ ],
+ "views": [
+  {"n": "pagoda_midday_east", "title": "Pagoda St, midday, looking east (medium tier, 1280 x 800, SwiftShader)",
+   "photo": "set7/street/Pagoda_Street,_Singapore,_2025_(02).jpg", "photo_label": "Pagoda Street, Singapore, 2025 (02), 2025-02-24 11:46, Bahnfrend, CC BY-SA 4.0",
+   "crop": [330, 40, 320, 200],
+   "score": {"before": 2.5, "webgl": 3, "webgpu": 2.5},
+   "differs": [
+    "No people density: the photo has a dozen pedestrians in frame, the render two or three; an empty mall reads as a render at once.",
+    "Shopfronts and kiosks are clean, square and evenly lit; the photo is full of clutter, hand-made signs, awnings at odd angles, goods spilling out, grime.",
+    "Highlights: no clipped whites (photos clip 4-7% of the frame: sky, sunlit white walls); the render tops out 30-50 levels lower, so it reads flat (tone table, docs/tech/RENDERER.md).",
+    "Saturation about a third higher than the photos (0.43 against 0.21-0.30): the picture profile after the tone curve (frame-match stage).",
+    "Paving texture repeats visibly; no wear, stains, patching or puddle marks.",
+    "WebGPU: no world-AO / GI field (GTAO only), so the five-foot ways and the undersides of the canopies are brighter than on WebGL and in the photo.",
+    "Trees are uniform clumps; the photo's trees are sparse with sky through the canopy.",
+    "Image pipeline: edges are now stable (TRAA), but there is no motion blur and the grain is faint; the photo has a phone's sharpening halos and noise reduction smear that the render does not imitate."
+   ]},
+  {"n": "pagoda_dusk", "title": "Pagoda St, dusk, looking east (medium tier)",
+   "photo": "set7/street/Lanterns,_Pagoda_Street_-_panoramio.jpg", "photo_label": "Lanterns, Pagoda Street (panoramio, undated; see refs SOURCES.txt) - closest dusk/night reference in the set",
+   "crop": [330, 40, 320, 200],
+   "score": {"before": 2, "webgl": 2.5, "webgpu": 2},
+   "differs": [
+    "The dusk references show lit shopfronts and lanterns dominating the frame with strong colour; the render's shop interiors and lanterns are dim, with little light spilling onto the paving.",
+    "The sky is a smooth gradient; the photos show a bright, noisy twilight sky with clipped lights against it.",
+    "No sensor noise at dusk exposures: a phone at dusk shows visible chroma-free noise and noise-reduction smear in the shadows; the grain is set for daylight.",
+    "WebGPU: lamp haze and other ShaderMaterial effects are skipped; no baked lantern glow; night exposure falls back to the same meter as day.",
+    "Empty street (no evening crowd)."
+   ]},
+  {"n": "maxwell_tables", "title": "Maxwell Food Centre, the tables, from standing height (medium tier)",
+   "photo": "set3/hawker_maxwell/hawker_maxwell_01.jpg", "photo_label": "set3/hawker_maxwell 01 (Commons; date and licence in refs SOURCES)",
+   "crop": [0, 470, 320, 200],
+   "score": {"before": 2.5, "webgl": 3, "webgpu": 2.5},
+   "differs": [
+    "People: repeated bodies and poses, stiff seated postures, no eating motion; at this distance faces and hands read as game characters.",
+    "Floor and walls too clean and too evenly lit: the hall in the photo is dimmer, with mixed fluorescent colour casts and grime.",
+    "Saturation is high (0.50 against the photo's 0.36): orange tables and red floor are too strong.",
+    "Stall signage is crisp and uniform; real signs are faded, overlapping and cluttered.",
+    "WebGPU: the hall's light shafts and steam are skipped (ShaderMaterial), the hall probe and room light chunk are not ported."
+   ]},
+  {"n": "south_bridge_rd", "title": "South Bridge Rd bus stop and signals (medium tier)",
+   "photo": "set5/temple/BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01.jpg", "photo_label": "Buddha Tooth Relic Temple as seen from Maxwell MRT entrance (2025) img 01 (Commons; see refs REFS.md)",
+   "crop": [880, 380, 320, 200],
+   "score": {"before": 2.5, "webgl": 2.5, "webgpu": 2.5},
+   "differs": [
+    "WebGL TRAA ghosts on moving vehicles: the crop shows the bus lettering doubled. The WebGL path reprojects for camera motion only, and at SwiftShader's 0.2 fps the bus travels about a metre between frames (about 2 cm at 60 fps); a per-object velocity buffer on WebGL is the fix. The WebGPU path has per-pixel velocity.",
+    "Traffic differs between the frames (the bus in both WebGL frames, a car in the WebGPU one): live traffic, not the renderer; the crops show different things for that reason.",
+    "Road surface is uniform and new-looking; the photo shows patched asphalt, worn markings and stains (the WebGPU asphalt port also lacks wear tracks, oil and cracks).",
+    "Shophouse row and temple in the distance are simplified; no wires, no street clutter, no shadows from trees across the road.",
+    "Signals and bus stop are geometric and clean; real fittings have scuffs, stickers, dirt lines."
+   ]}
+ ]
+}
