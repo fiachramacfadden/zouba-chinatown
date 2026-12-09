@@ -16,7 +16,7 @@ cannot tell the game from the photo), set harshly, judged on the whole frame.
 | Ledger row | Before (audit) | Now, with `?atmo=1` | Gap to 10 | Worst remaining |
 | --- | --- | --- | --- | --- |
 | 18 Rain, wet surfaces and standing water | 1 | 4 (day rain), 3 (night rain) | 6-7 | empty streets with no umbrellas; falling rain hardly reads in a still; no run-off, debris or downpipe outflow; no wet-night reference photo to check reflections against |
-| 25 Night and street lighting (atmosphere share) | 2 | 3 | 7 | saturation 94 against the photo's 201; stall goods blown white; streets empty; no traffic lights on the roads |
+| 25 Night and street lighting (atmosphere share) | 2 | 3 | 7 | saturation 94 against the photo's 201; stall goods blown white; streets empty; no car lights on the roads |
 | 21 Sky and clouds (rain only) | 3 | 4 in rain | 6 | the rain sky is the photographed cumulus under a grey veil, not a cloud deck |
 | 33 Steam, smoke and small particles | 1 | 1 (unproven) | 9 | the steam code runs (128 wisps live at Maxwell) but no wisp is visible in the Maxwell captures by day or night: too faint against the lit stalls, or hidden inside the stall volumes; not fixed in this run. No incense, exhaust or drain steam |
 
