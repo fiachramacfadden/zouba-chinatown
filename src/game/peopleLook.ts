@@ -765,6 +765,9 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
   });
   if (bones.length < 2) return 1.4;
   const act = mixer.clipAction(clip);
+  // the crowd measures a body that is already walking (its walk action playing): leave that action as it was,
+  // or the body freezes in its bind pose (arms out) once the measure stops it
+  const was = { running: act.isRunning(), time: act.time, weight: act.getEffectiveWeight() };
   act.reset().play();
   act.setEffectiveWeight(1);
   const N = 48, dur = clip.duration;
@@ -779,7 +782,11 @@ export function measureWalkSpeed(model: THREE.Object3D, mixer: THREE.AnimationMi
       pos[k].push({ y: p.y, z: p.z });
     });
   }
-  act.stop();
+  if (was.running) {
+    act.time = was.time;
+    act.setEffectiveWeight(was.weight);
+    mixer.update(0);
+  } else act.stop();
   // Planted foot = the lower one; its backward speed is the walking speed.
   let sum = 0, n = 0;
   for (let i = 0; i < N; i++) {

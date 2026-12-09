@@ -1,3 +1,5 @@
+import { buildPagoda2026 } from './pagoda2026';
+import { lowTierNow } from './objects/switch';
 import { resetObjectLods } from './objects/lod';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
@@ -2028,6 +2030,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
         for (const ring of green.rings) registerBuildingPoly(ring, 'greeneryBed');
         for (const ring of buildPagodaStalls(scene, data.roads, insideBuilding)) registerBuildingPoly(ring, 'pagodaStalls');
+        buildPagoda2026(scene, { low: lowTierNow() }); // Pagoda St's 2026 dressing: terrace, cup, netting, medallions
         for (const [tx, tz] of green.trunks) colliders.push({ minX: tx - 0.35, maxX: tx + 0.35, minZ: tz - 0.35, maxZ: tz + 0.35, src: 'greeneryTrunk' });
       }
 

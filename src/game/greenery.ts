@@ -1,3 +1,4 @@
+import { pagoda2026SkipKiosk } from './pagoda2026';
 import * as THREE from 'three';
 import { textureLoader } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -1757,6 +1758,7 @@ export function buildPagodaStalls(
         // deck runs 0.9 m further out in front (racks and stands stand on it), so it needs 0.4 m more
         if (!edge || off < (hero ? 3.5 : 3.1)) continue;
         const x = s.x + nx * off, z = s.z + nz * off;
+        if (pagoda2026SkipKiosk(x, z)) continue; // the 2026 terrace and the giant cup stand here (pagoda2026.ts)
         // keep junction mouths and side streets open, and the whole stall against a frontage
         // (the South Bridge Rd mouth stays open for ~10 m, V117)
         if (others.some((o) => o.k !== 'pedestrian' && nearestOnLine(o.p, x, z).d < o.w / 2 + (o.n === 'South Bridge Road' ? 10 : 2))) continue;

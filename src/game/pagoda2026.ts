@@ -1,0 +1,396 @@
+// Pagoda St as it stood in January 2026, west end (between New Bridge Rd and Trengganu St), dressed from the
+// dated photo Pagoda_Street_Chinatown_Singapore.jpg (2026-01-10 13:34, CC BY-SA 4.0, look-only on refs-lookonly;
+// the frame-match viewpoint v04_pagoda_2026). What the street had that the kiosk rows did not:
+//   - a restaurant terrace on the south side: a dark timber balustrade along the stall line, a deck with tables,
+//     and a steel awning whose street edge is one long lightbox of dish photos under a row of spotlights
+//   - a giant takeaway-cup promotion prop (about 2.4 m) in front of the north five-foot way (no brand on it)
+//   - a shophouse on the north side under renovation, its front wrapped in green scaffold netting
+//   - festive medallions (round red, oval gold) hanging from the cross-street wires
+// Positions are in a street frame along Pagoda St's axis (bearing 119.5 deg), measured against the photo with
+// the solved camera (tools/framematch). On by default; ?pagoda2026=0 turns it off.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { makeCanvas, tex } from './procTex';
+import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
+import { addHangingMedallion, addLanternString, addScaffoldNet } from './chinatownKit';
+
+export function pagoda2026On(): boolean {
+  try {
+    const q = new URLSearchParams(location.search).get('pagoda2026');
+    if (q === '0') return false;
+    if (q === '1') return true;
+    return localStorage.getItem('zb.pagoda2026') !== '0';
+  } catch {
+    return true;
+  }
+}
+
+// street frame: origin on the street axis near No. 48, s along the street towards South Bridge Rd (ESE),
+// t to the north side (left when looking ESE). x is metres west, z north.
+const O = { x: 56.8, z: 290.0 };
+const B = (119.5 * Math.PI) / 180;
+const F = { x: -Math.sin(B), z: Math.cos(B) };
+const L = { x: -Math.sin(B - Math.PI / 2), z: Math.cos(B - Math.PI / 2) };
+const Y0 = 0.1; // paving level here
+function W(s: number, t: number): [number, number] {
+  return [O.x + F.x * s + L.x * t, O.z + F.z * s + L.z * t];
+}
+function ST(x: number, z: number): [number, number] {
+  const dx = x - O.x, dz = z - O.z;
+  return [dx * F.x + dz * F.z, dx * L.x + dz * L.z];
+}
+/** yaw (three.js, about +y) that turns local +z to face along the street frame direction (ds, dt) */
+function yawOf(ds: number, dt: number) {
+  const x = F.x * ds + L.x * dt, z = F.z * ds + L.z * dt;
+  return Math.atan2(x, z);
+}
+
+/** Kiosk bays that this dressing replaces (the cup's spot and the terrace). */
+export function pagoda2026SkipKiosk(x: number, z: number): boolean {
+  if (!pagoda2026On()) return false;
+  const [s, t] = ST(x, z);
+  if (t > 0 && s > -4 && s < 12) return true; // the cup and its deck
+  if (t < 0 && s > -3 && s < 23.5) return true; // the terrace
+  return false;
+}
+
+// ------------------------------------------------------------------ helpers
+
+class Parts {
+  list: THREE.BufferGeometry[] = [];
+  add(g: THREE.BufferGeometry) {
+    const n = g.index ? g.toNonIndexed() : g;
+    for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') n.deleteAttribute(k);
+    if (!n.getAttribute('uv')) n.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2));
+    this.list.push(n);
+  }
+  /** box of size (w along s, h, d along t) centred at street (s, y, t) */
+  box(w: number, h: number, d: number, s: number, y: number, t: number, extraYaw = 0) {
+    const g = new THREE.BoxGeometry(d, h, w); // local z along the street
+    g.rotateY(yawOf(1, 0) + extraYaw);
+    const [x, z] = W(s, t);
+    g.translate(x, y, z);
+    this.add(g);
+  }
+  mesh(mat: THREE.Material, name: string, shadow = true): THREE.Mesh | null {
+    if (!this.list.length) return null;
+    const g = mergeGeometries(this.list, false);
+    this.list.forEach((p) => p.dispose());
+    this.list = [];
+    if (!g) return null;
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat);
+    m.name = name;
+    m.castShadow = shadow;
+    m.receiveShadow = true;
+    return m;
+  }
+}
+
+function hash(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// ------------------------------------------------------------------ textures
+
+
+/** The giant cup's wrap: red with a white lattice-and-flower band, white foot band with a meander. */
+function cupTexture(): THREE.Texture {
+  const { c, g } = makeCanvas(1024, 512);
+  g.fillStyle = '#c4161c';
+  g.fillRect(0, 0, 1024, 512);
+  // white meander band near the top
+  g.fillStyle = '#f4efe6';
+  g.fillRect(0, 40, 1024, 34);
+  g.strokeStyle = '#c4161c';
+  g.lineWidth = 5;
+  for (let x = 0; x < 1024; x += 32) {
+    g.beginPath();
+    g.moveTo(x + 4, 70);
+    g.lineTo(x + 4, 46);
+    g.lineTo(x + 26, 46);
+    g.lineTo(x + 26, 64);
+    g.lineTo(x + 14, 64);
+    g.lineTo(x + 14, 56);
+    g.stroke();
+  }
+  // white floral medallions and lattice over the body
+  g.strokeStyle = 'rgba(250,244,236,0.95)';
+  g.fillStyle = 'rgba(250,244,236,0.95)';
+  for (let i = 0; i < 4; i++) {
+    const cx = 128 + i * 256, cy = 230;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(cx, cy, 92, 0, Math.PI * 2);
+    g.stroke();
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46, 30, 13, a, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.beginPath();
+    g.arc(cx, cy, 18, 0, Math.PI * 2);
+    g.fillStyle = '#c4161c';
+    g.fill();
+    g.fillStyle = 'rgba(250,244,236,0.95)';
+    g.beginPath();
+    g.arc(cx, cy, 9, 0, Math.PI * 2);
+    g.fill();
+    // small sprigs between medallions
+    for (const dy of [-120, 120]) {
+      g.beginPath();
+      g.arc(cx + 128, cy + dy * 0.6, 16, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // foot band: white with a red meander
+  g.fillStyle = '#f4efe6';
+  g.fillRect(0, 392, 1024, 120);
+  g.fillStyle = '#c4161c';
+  for (let x = 0; x < 1024; x += 64) {
+    g.fillRect(x + 8, 420, 44, 10);
+    g.fillRect(x + 8, 420, 10, 50);
+    g.fillRect(x + 8, 460, 34, 10);
+    g.fillRect(x + 32, 440, 10, 30);
+  }
+  g.fillRect(0, 488, 1024, 8);
+  // sun-bleached and scuffed: faint mottling
+  for (let i = 0; i < 1600; i++) {
+    g.fillStyle = `rgba(255,255,255,${hash(i) * 0.05})`;
+    g.fillRect(hash(i * 3.1) * 1024, hash(i * 7.3) * 512, 3 + hash(i) * 8, 2 + hash(i * 1.7) * 6);
+  }
+  const t = tex(c, true);
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+const LIGHTBOX_DISHES = ['char_kway_teow', 'hokkien_mee', 'chicken_rice', 'laksa', 'fried_rice', 'satay', 'roast_meat_rice', 'prawn_mee', 'wanton_mee', 'mee_goreng', 'chicken_chop', 'braised_duck', 'curry_noodle', 'nasi_lemak'];
+
+/** The terrace's lightbox: dish photos on round plates over a dark printed ground, prices in white. */
+function lightboxTexture(): THREE.Texture {
+  const { c, g } = makeCanvas(2048, 128);
+  const t = tex(c, true);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  const paint = () => {
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, '#2b2320');
+    gr.addColorStop(1, '#14100e');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 2048, 128);
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const cx = (i + 0.5) * (2048 / n), cy = 64;
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, 50, 0, Math.PI * 2);
+      g.fillStyle = '#f1ede4';
+      g.fill();
+      g.beginPath();
+      g.arc(cx, cy, 44, 0, Math.PI * 2);
+      g.clip();
+      if (!drawDishPhoto(g, LIGHTBOX_DISHES[i % LIGHTBOX_DISHES.length], cx - 44, cy - 44, 88, 88, 1.25)) {
+        g.fillStyle = ['#c8792f', '#d9a441', '#9b4b2a'][i % 3];
+        g.fillRect(cx - 44, cy - 44, 88, 88);
+      }
+      g.restore();
+      // price tag
+      g.fillStyle = '#f4f1ea';
+      g.font = 'bold 15px sans-serif';
+      g.fillText(`$${(6 + (i * 7) % 12).toFixed(0)}.90`, cx + 34, cy + 52);
+    }
+    t.needsUpdate = true;
+  };
+  paint();
+  onDishPhotos(paint);
+  return t;
+}
+
+
+// ------------------------------------------------------------------ build
+
+export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}): THREE.Group | null {
+  if (!pagoda2026On()) return null;
+  const root = new THREE.Group();
+  root.name = 'pagoda2026';
+  const low = !!opts.low;
+
+  // ---- 1. the giant takeaway cup, on a low timber plinth, in front of the north five-foot way
+  {
+    const [cx, cz] = W(9.6, 3.0);
+    const H = 1.78, rb = 0.44, rt = 0.5;
+    const body = new THREE.CylinderGeometry(rt, rb, H, low ? 20 : 40, 1, true);
+    body.translate(0, Y0 + 0.14 + H / 2, 0);
+    const cupMat = new THREE.MeshStandardMaterial({ map: cupTexture(), roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
+    const cup = new THREE.Mesh(body, cupMat);
+    cup.position.set(cx, 0, cz);
+    cup.rotation.y = yawOf(-1, 0.4);
+    cup.castShadow = cup.receiveShadow = true;
+    cup.name = 'pagoda2026:cup';
+    root.add(cup);
+    // white lid: a rim, a raised dome and a sip slot
+    const white = new THREE.MeshStandardMaterial({ color: '#f2f1ec', roughness: 0.35 });
+    const lidPts: THREE.Vector2[] = [
+      [0.0, 0.22], [0.2, 0.22], [0.34, 0.2], [0.44, 0.16], [0.48, 0.1], [0.52, 0.08], [0.54, 0.04], [0.54, 0.0], [0.5, -0.02], [0.49, 0.0],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    const lid = new THREE.Mesh(new THREE.LatheGeometry(lidPts, low ? 20 : 40), white);
+    lid.position.set(cx, Y0 + 0.14 + H, cz);
+    lid.castShadow = true;
+    root.add(lid);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(rb + 0.02, rb + 0.03, 0.06, 32), white);
+    foot.position.set(cx, Y0 + 0.17, cz);
+    root.add(foot);
+    // plinth: dark stained timber deck
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 1.3), new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: 0.75 }));
+    plinth.position.set(cx, Y0 + 0.07, cz);
+    plinth.rotation.y = yawOf(1, 0);
+    plinth.receiveShadow = plinth.castShadow = true;
+    root.add(plinth);
+  }
+
+  // ---- 2. the restaurant terrace on the south side
+  {
+    const timber = new Parts(), steel = new Parts(), deck = new Parts(), dark = new Parts(), spots = new Parts(), top = new Parts();
+    const FENCE_T = -3.05, BACK_T = -6.6;
+    const S0 = -2, S1 = 23;
+    const GAPS: [number, number][] = [[10.3, 11.9], [19.0, 20.4]];
+    const inGap = (s: number) => GAPS.some(([a, b]) => s > a && s < b);
+    // timber deck laid on the paving (thin, so the crowd's diners stand and sit on the street's own level)
+    const DECK = 0.03;
+    const seats: { x: number; z: number; yaw: number }[] = [];
+    deck.box(S1 - S0, DECK, FENCE_T - BACK_T, (S0 + S1) / 2, Y0 + DECK / 2, (FENCE_T + BACK_T) / 2);
+    // balustrade: posts, top and bottom rails, turned balusters
+    const runs: [number, number][] = [];
+    let a = S0;
+    for (const [g0, g1] of GAPS) {
+      runs.push([a, g0]);
+      a = g1;
+    }
+    runs.push([a, S1]);
+    for (const [r0, r1] of runs) {
+      const len = r1 - r0, mid = (r0 + r1) / 2;
+      timber.box(len, 0.07, 0.13, mid, Y0 + DECK + 0.92, FENCE_T); // top rail
+      timber.box(len, 0.06, 0.1, mid, Y0 + DECK + 0.1, FENCE_T); // bottom rail
+      for (let s = r0; s <= r1 + 1e-3; s += 1.8) timber.box(0.1, 1.0, 0.1, Math.min(s, r1), Y0 + DECK + 0.5, FENCE_T); // posts
+      const n = Math.floor(len / 0.13);
+      const bal = new THREE.LatheGeometry(
+        [[0.0, 0], [0.028, 0], [0.028, 0.08], [0.018, 0.12], [0.03, 0.3], [0.036, 0.42], [0.02, 0.5], [0.032, 0.6], [0.02, 0.7], [0.024, 0.74], [0.024, 0.78], [0.0, 0.78]].map(([x, y]) => new THREE.Vector2(x, y)),
+        low ? 5 : 8
+      );
+      for (let i = 1; i < n; i++) {
+        const s = r0 + (i * len) / n;
+        const g = bal.clone();
+        const [x, z] = W(s, FENCE_T);
+        g.translate(x, Y0 + DECK + 0.13, z);
+        timber.add(g);
+      }
+    }
+    // tables (dark steel base, timber top) and stools on the deck, two rows
+    for (let s = S0 + 1; s < S1 - 0.6; s += 1.7) {
+      for (const t of [-3.9, -5.4]) {
+        if (inGap(s) && t > -4.5) continue;
+        const j = hash(s * 3.1 + t);
+        steel.box(0.06, 0.72, 0.06, s, Y0 + DECK + 0.36, t);
+        steel.box(0.45, 0.03, 0.45, s, Y0 + DECK + 0.01, t);
+        timber.box(0.72, 0.035, 0.72, s, Y0 + DECK + 0.74, t);
+        // two seats a table, facing it: the crowd's diners take them (crowd/crowdSpots.ts reads __terraceSeats)
+        for (const ds of [0.62, -0.62]) {
+          const ss = s + ds + (j - 0.5) * 0.08;
+          const [x, z] = W(ss, t);
+          seats.push({ x, z, yaw: yawOf(-Math.sign(ds), 0) });
+        }
+      }
+    }
+    (window as unknown as { __terraceSeats?: typeof seats }).__terraceSeats = seats;
+    // awning: steel posts at the balustrade line, a beam, a sloping roof back to the five-foot way
+    const ROOF_Y = 3.35;
+    for (let s = S0; s <= S1 + 1e-3; s += 4.2) if (!inGap(s)) steel.box(0.09, ROOF_Y - Y0, 0.09, s, (Y0 + ROOF_Y) / 2, FENCE_T - 0.25);
+    dark.box(S1 - S0 + 0.4, 0.84, 0.16, (S0 + S1) / 2, 2.86, FENCE_T - 0.32); // lightbox carcass
+    top.box(S1 - S0 + 0.4, 0.05, BACK_T - FENCE_T - 0.6, (S0 + S1) / 2, ROOF_Y + 0.12, (FENCE_T + BACK_T) / 2 - 0.3);
+    // spotlights on short arms over the lightbox, every 1.5 m
+    for (let s = S0 + 0.5; s < S1; s += 1.5) {
+      steel.box(0.03, 0.03, 0.42, s, 3.24, FENCE_T - 0.1);
+      const g = new THREE.CylinderGeometry(0.06, 0.075, 0.2, 10);
+      g.rotateX(0.9);
+      g.rotateY(yawOf(0, 1));
+      const [x, z] = W(s, FENCE_T + 0.12);
+      g.translate(x, 3.2, z);
+      spots.add(g);
+    }
+    const timberMat = new THREE.MeshStandardMaterial({ color: '#4a2c19', roughness: 0.55 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#2a2b2d', roughness: 0.45, metalness: 0.6 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: '#6e5643', roughness: 0.8 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: '#1b1a19', roughness: 0.6 });
+    const topMat = new THREE.MeshStandardMaterial({ color: '#3b3936', roughness: 0.8, side: THREE.DoubleSide });
+    for (const [p, m, n] of [[timber, timberMat, 'timber'], [steel, steelMat, 'steel'], [deck, deckMat, 'deck'], [dark, darkMat, 'lightboxCarcass'], [spots, steelMat, 'spots'], [top, topMat, 'roof']] as const) {
+      const mesh = p.mesh(m, 'pagoda2026:terrace:' + n);
+      if (mesh) root.add(mesh);
+    }
+    // the lightbox face: one long quad, tilted a little down to the street
+    const len = S1 - S0 + 0.4;
+    const face = new THREE.PlaneGeometry(len, 0.8);
+    face.rotateX(-0.08);
+    face.rotateY(yawOf(0, 1));
+    const [fx, fz] = W((S0 + S1) / 2, FENCE_T - 0.23);
+    face.translate(fx, 2.86, fz);
+    const lt = lightboxTexture();
+    lt.repeat.set(len / 12, 1);
+    const fm = new THREE.MeshStandardMaterial({ map: lt, emissiveMap: lt, emissive: '#ffffff', emissiveIntensity: 0.32, roughness: 0.3 });
+    const fmesh = new THREE.Mesh(face, fm);
+    fmesh.name = 'pagoda2026:lightbox';
+    root.add(fmesh);
+  }
+
+  // ---- 3. scaffold netting over the renovation on the north side (facade line t = 6.35 here)
+  addScaffoldNet(root, { a: W(10.4, 6.35), b: W(17.2, 6.35), yBottom: 3.8, yTop: 12.6, out: 0.35 });
+
+  // ---- 4. medallions on the cross-street wires: red discs and gold ovals, alternating down the street
+  const MED: [number, number, number, 'red' | 'gold'][] = [
+    [16.3, 0.4, 7.0, 'red'],
+    [18.6, 4.7, 7.1, 'gold'],
+    [31, -1.5, 7.3, 'gold'],
+    [44, 2.5, 7.3, 'red'],
+    [58, -0.5, 7.4, 'gold'],
+    [72, 1.5, 7.4, 'red'],
+  ];
+  for (const [s, t, y, kind] of MED) {
+    const [x, z] = W(s, t);
+    addHangingMedallion(root, { x, y, z, yaw: yawOf(-1, 0) + (hash(s) - 0.5) * 0.4, kind, size: kind === 'red' ? 1.15 : 1.0 });
+  }
+
+  // ---- 5. the lamp post in front of the north five-foot way (photo: the tall pole at the left edge), with a
+  // lantern head on a short arm
+  {
+    const [px, pz] = W(7.7, 4.0);
+    const pm = new THREE.MeshStandardMaterial({ color: '#4a514c', roughness: 0.5, metalness: 0.5 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 6.3, 12), pm);
+    pole.position.set(px, Y0 + 3.15, pz);
+    pole.castShadow = true;
+    pole.name = 'pagoda2026:lampPost';
+    root.add(pole);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.5, 12), pm);
+    base.position.set(px, Y0 + 0.25, pz);
+    root.add(base);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.7), pm);
+    arm.rotation.y = yawOf(0, -1);
+    const [ax, az] = W(7.7, 3.7);
+    arm.position.set(ax, Y0 + 6.1, az);
+    root.add(arm);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.13, 0.45, 6), new THREE.MeshStandardMaterial({ color: '#1f2321', roughness: 0.4, metalness: 0.6 }));
+    const [hx, hz] = W(7.7, 3.4);
+    head.position.set(hx, Y0 + 5.85, hz);
+    head.castShadow = true;
+    root.add(head);
+  }
+
+  // ---- 6. LED curtain strings across the street, above the medallion wires
+  for (const [s0, y, sag] of [[11.5, 9.2, 0.7], [23, 8.8, 0.6], [36, 8.6, 0.5]] as const) {
+    const [ax, az] = W(s0, 6.2), [bx, bz] = W(s0 + 1.5, -7.9);
+    addLanternString(root, { a: [ax, y, az], b: [bx, y - 0.3, bz], sag, kind: 'icicle', seed: s0 });
+  }
+
+  scene.add(root);
+  return root;
+}

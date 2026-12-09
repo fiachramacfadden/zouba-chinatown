@@ -11,7 +11,7 @@
 // How many people stand where at what hour comes from crowdPlan.ts (measured from dated photos).
 import * as THREE from 'three';
 import {
-  ACTIVITY_MIX, BROWSE_CHANCE, BROWSE_DWELL, BUDGETS, WALK_SPEED, densityAt, groupSize, rng, streetDef, weighted, whoMix,
+  ACTIVITY_MIX, BROWSE_CHANCE, BROWSE_DWELL, BUDGETS, WALK_SPEED, densityAt, groupSize, hawkerOccupancy, rng, streetDef, weighted, whoMix,
   type CrowdBudget, type DayKind, type StreetDef, type Who,
 } from './crowdPlan';
 import type { FarCrowd } from './farCrowd';
@@ -24,6 +24,8 @@ export interface CrowdSpot {
   /** the way a person there faces */
   yaw: number;
   kind: 'browse' | 'queue' | 'keeper' | 'sit';
+  /** a restaurant seat (terrace tables): filled by the meal-time occupancy, by diners of the street's own mix */
+  diner?: boolean;
 }
 
 export type BodyMode = 'walk' | 'stand' | 'chat' | 'sit' | 'keeper';
@@ -480,7 +482,15 @@ export class CrowdDirector {
         const j = Math.floor(r() * (i + 1));
         [fixed[i], fixed[j]] = [fixed[j], fixed[i]];
       }
+      const occ = hawkerOccupancy(hour, day);
       for (const f of fixed) {
+        if (f.spot.diner) {
+          if (r() < occ) {
+            this.addFixed(f.spot, 'sit', st, hour, day, r, true);
+            f.used = true;
+          }
+          continue;
+        }
         if (f.spot.kind === 'sit' && nSit > 0 && (nSit >= 1 || r() < nSit)) {
           this.addFixed(f.spot, 'sit', st, hour, day, r);
           f.used = true;
@@ -568,10 +578,11 @@ export class CrowdDirector {
     }
   }
 
-  private addFixed(sp: CrowdSpot, kind: 'sit' | 'keeper', st: StreetDef, hour: number, day: DayKind, r: () => number) {
+  private addFixed(sp: CrowdSpot, kind: 'sit' | 'keeper', st: StreetDef, hour: number, day: DayKind, r: () => number, diner = false) {
     const mix = whoMix(st, hour, day);
-    // stools in the five-foot ways: mostly older locals and staff on a break (M: five-foot-way photos 2012, 2016)
-    const who: Who = kind === 'sit' ? (r() < 0.5 ? 'elder' : r() < 0.6 ? 'local' : 'worker') : weighted(r(), { local: mix.local + mix.elder * 0.5, elder: mix.elder * 0.5, worker: 0.1 } as Record<Who, number>);
+    // stools in the five-foot ways: mostly older locals and staff on a break (M: five-foot-way photos 2012, 2016);
+    // restaurant diners are the street's own mix (tourists and locals at lunch, as on the 2026 Pagoda St terrace)
+    const who: Who = diner ? weighted(r(), { tourist: mix.tourist, local: mix.local, elder: mix.elder * 0.5 } as Record<Who, number>) : kind === 'sit' ? (r() < 0.5 ? 'elder' : r() < 0.6 ? 'local' : 'worker') : weighted(r(), { local: mix.local + mix.elder * 0.5, elder: mix.elder * 0.5, worker: 0.1 } as Record<Who, number>);
     const a = this.newAgent(who, r() < 0.5, r, kind, kind === 'sit' ? 'sit' : 'keeper');
     a.cap = undefined;
     a.x = sp.x;

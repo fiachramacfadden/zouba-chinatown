@@ -57,6 +57,12 @@ export function crowdSpots(stalls: StallFront[], blocked: (x: number, z: number,
       }
     }
   });
+  // restaurant terrace seats laid out by a street's own dressing (pagoda2026.ts): every seat a sit spot with a stool
+  const terrace = (globalThis as unknown as { __terraceSeats?: { x: number; z: number; yaw: number }[] }).__terraceSeats ?? [];
+  terrace.forEach((t, i) => {
+    spots.push({ x: t.x, z: t.z, yaw: t.yaw, kind: 'sit', diner: true });
+    stools.push({ x: t.x, z: t.z, yaw: t.yaw, colour: i % 3 === 0 ? '#e9e5dc' : '#b3262d' });
+  });
   return { spots, stools };
 }
 
