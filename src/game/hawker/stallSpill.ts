@@ -75,7 +75,8 @@ export function spillPlan(U: MaxwellUnit, queueSide: number, drum: boolean, tubs
       ];
   // how much: trades that sell drinks and coconuts pile the most; a third of shut stalls have nothing
   // (2024 (02), (05), (07), (08): something stands outside nearly every stall, most outside the drinks stalls)
-  const want = U.closed ? (r() < 0.25 ? 0 : 1 + (r() < 0.45 ? 1 : 0)) : DRINKS.has(pk) ? 2 + Math.floor(r() * 1.8) : 1 + Math.floor(r() * 1.9);
+  // a named stall keeps its front clear for its queue
+  const want = U.hero ? 0 : U.closed ? (r() < 0.25 ? 0 : 1 + (r() < 0.45 ? 1 : 0)) : DRINKS.has(pk) ? 2 + Math.floor(r() * 1.8) : 1 + Math.floor(r() * 1.9);
   const specialFirst = pk === 'coconut' || pk === 'sugarcane';
   for (let i = 0; i < Math.min(want, slots.length); i++) {
     let kind = i === 0 && specialFirst && !U.closed ? (pk === 'coconut' ? 'coconuts' : 'cane') : pick();

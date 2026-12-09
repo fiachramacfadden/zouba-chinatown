@@ -884,7 +884,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
           const m = mat4(cxh, F, zFace, 0, ry, 0);
           // which end of the face is the stall front: hall +x maps to local +x when ry = 0
           const away = Math.sign(facing) * (out > 0 ? 1 : -1);
-          emitBaySide((mat, geo, l) => B.add(mat, geo, m.clone().multiply(l)), bayKit, U, depth, away, { evening: shutsInEvening(U) });
+          const evening = shutsInEvening(U);
+          emitBaySide((mat, geo, l) => B.add(mat, geo, m.clone().multiply(l)), bayKit, U, depth, away, { evening });
+          // in front of the side counter, down only at night (setMaxwellNight)
+          if (evening && !U.closed) emitBaySide((mat, geo, l) => NS.add(mat, geo, m.clone().multiply(l)), bayKit, U, depth, away, { shutterOnly: true });
         }
       }
     }

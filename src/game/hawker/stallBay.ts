@@ -442,6 +442,8 @@ export interface BayShellKit {
   photoLit: THREE.MeshStandardMaterial;
   /** the same photographs bleached by years of tube light: paler, yellowed, less saturated */
   photoFaded: THREE.MeshStandardMaterial;
+  /** press clippings, magazine covers and certificates pinned up at the named stalls */
+  press: THREE.MeshStandardMaterial;
   labelLit: THREE.MeshStandardMaterial;
   tube: THREE.MeshStandardMaterial;
   labelCell: Map<string, number>;
@@ -479,12 +481,136 @@ export function makeBayShell(units: MaxwellUnit[]): BayShellKit {
     signEve,
     photoLit,
     photoFaded,
+    press: new THREE.MeshStandardMaterial({ map: paintPressAtlas(), roughness: 0.4 }),
     labelLit,
     tube,
     labelCell: labels.cell,
     indexOf: new Map(units.map((u, i) => [u, i] as const)),
     emissive,
   };
+}
+
+/**
+ * Press boards, 512 x 512: the left half is a tall board (0.6 m wide, any height from the top down),
+ * the right half two counter-front boards. Everything invented: the papers, magazines, awards and
+ * wording are made up; photographs are drawn as blurred colour, not copied.
+ */
+function paintPressAtlas(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const r = rand(1957);
+  g.fillStyle = '#d9d4c8';
+  g.fillRect(0, 0, 512, 512);
+  const photo = (x: number, y: number, w: number, h: number) => {
+    const hue = Math.floor(r() * 360);
+    const gr = g.createLinearGradient(x, y, x + w, y + h);
+    gr.addColorStop(0, `hsl(${hue},35%,${30 + r() * 30}%)`);
+    gr.addColorStop(1, `hsl(${(hue + 60) % 360},30%,${40 + r() * 30}%)`);
+    g.fillStyle = gr;
+    g.fillRect(x, y, w, h);
+    for (let k = 0; k < 4; k++) {
+      g.fillStyle = `hsla(${(hue + r() * 120) % 360},40%,${50 + r() * 40}%,0.7)`;
+      g.beginPath();
+      g.ellipse(x + r() * w, y + r() * h, w * (0.08 + r() * 0.18), h * (0.1 + r() * 0.2), r() * 3, 0, 6.3);
+      g.fill();
+    }
+  };
+  const lines = (x: number, y: number, w: number, h: number, cols: number, col = 'rgba(40,40,40,0.55)') => {
+    const cw = w / cols;
+    g.fillStyle = col;
+    for (let k = 0; k < cols; k++) for (let yy = y; yy < y + h - 3; yy += 4.2) g.fillRect(x + k * cw + 2, yy, cw - 4 - (r() < 0.1 ? r() * cw * 0.5 : 0), 1.6);
+  };
+  const clipping = (x: number, y: number, w: number, h: number, zh: boolean) => {
+    g.save();
+    g.translate(x + w / 2, y + h / 2);
+    g.rotate((r() - 0.5) * 0.05);
+    g.translate(-w / 2, -h / 2);
+    g.fillStyle = r() < 0.5 ? '#f1ecdd' : '#e9e2cc';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1b1b1b';
+    g.font = `bold ${Math.round(w / 9)}px ${zh ? CN_FONT : 'Georgia,serif'}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillText(zh ? ['人气鸡饭排长龙', '老字号的坚持', '一碗饭的故事'][Math.floor(r() * 3)] : ['Queue worth it', 'Rice of the town', 'Old hands, same pot'][Math.floor(r() * 3)], 5, 4, w - 10);
+    photo(5, h * 0.2, w * 0.55, h * 0.36);
+    lines(w * 0.6 + 2, h * 0.2, w * 0.4 - 6, h * 0.36, 1);
+    lines(4, h * 0.6, w - 8, h * 0.38, 3);
+    // tape at the corners
+    g.fillStyle = 'rgba(240,236,200,0.6)';
+    g.fillRect(-4, -3, 18, 8);
+    g.fillRect(w - 14, -3, 18, 8);
+    g.restore();
+  };
+  const cover = (x: number, y: number, w: number, h: number) => {
+    photo(x, y, w, h);
+    g.fillStyle = ['#c62828', '#f9a825', '#1565c0', '#ffffff'][Math.floor(r() * 4)];
+    g.font = `900 ${Math.round(w / 5)}px "Arial Black",Arial`;
+    g.textAlign = 'center';
+    g.textBaseline = 'top';
+    g.fillText(['MAKAN', 'EATS', 'FOOD WK'][Math.floor(r() * 3)], x + w / 2, y + 4, w - 8);
+    g.fillStyle = '#fff';
+    g.font = `bold ${Math.round(w / 12)}px ${CN_FONT}`;
+    g.fillText('美食特辑', x + w / 2, y + h - w / 8, w - 8);
+    g.strokeStyle = '#111';
+    g.lineWidth = 2;
+    g.strokeRect(x, y, w, h);
+  };
+  const cert = (x: number, y: number, w: number, h: number) => {
+    g.fillStyle = '#f7f1df';
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = '#a07a2a';
+    g.lineWidth = 3;
+    g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+    g.fillStyle = '#7a5a1a';
+    g.font = `bold ${Math.round(w / 11)}px Georgia,serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'top';
+    g.fillText('Certificate', x + w / 2, y + 10, w - 16);
+    lines(x + 12, y + h * 0.35, w - 24, h * 0.35, 1, 'rgba(90,70,30,0.5)');
+    g.fillStyle = '#b71c1c';
+    g.beginPath();
+    g.arc(x + w * 0.75, y + h * 0.82, w * 0.08, 0, 6.3);
+    g.fill();
+  };
+  const recommend = (x: number, y: number, w: number, h: number) => {
+    g.fillStyle = '#ffe14d';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#c62828';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `900 ${Math.round(Math.min(w / 6, h * 0.34))}px ${CN_FONT}`;
+    g.fillText('强力推荐', x + w / 2, y + h * 0.28, w - 8);
+    g.font = `bold ${Math.round(Math.min(w / 11, h * 0.17))}px Arial`;
+    g.fillText('HIGHLY', x + w / 2, y + h * 0.62, w - 8);
+    g.fillText('RECOMMENDED', x + w / 2, y + h * 0.83, w - 8);
+  };
+  // tall board (x 0..256): a collage from the top down
+  let y = 4;
+  const order = [cover, clipping, recommend, clipping, cert, clipping, cover, clipping];
+  for (const f of order) {
+    if (y > 500) break;
+    const h = f === recommend ? 70 : f === cert ? 90 : f === cover ? 120 : 100;
+    if (f === clipping) {
+      clipping(4, y, 122, h, r() < 0.5);
+      clipping(130, y + 6, 122, h - 6, r() < 0.5);
+    } else if (f === cover) {
+      cover(6, y, 118, h);
+      clipping(130, y, 122, h, true);
+    } else (f as (x: number, y: number, w: number, h: number) => void)(8, y, 240, h);
+    y += h + 6;
+  }
+  // counter-front boards (x 256..512)
+  cover(262, 4, 120, 160);
+  clipping(386, 8, 122, 150, true);
+  recommend(262, 170, 246, 80);
+  clipping(262, 258, 122, 120, false);
+  cert(388, 258, 120, 120);
+  clipping(262, 384, 246, 124, true);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }
 
 /** A print that has hung under tubes for years: colours washed toward a warm grey, blacks lifted. */
@@ -674,6 +800,16 @@ export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts
     menuBoard(add, K, def, lines.slice(0, n), -(SW / 2 - 0.2 - pw / 2), CT + 0.03 + ph / 2, -0.07, pw, ph, Math.ceil(n / 2), photo);
   }
 
+  if (U.hero) {
+    // the named stalls are papered with their press: framed newspaper reviews, magazine covers, award
+    // certificates, a 'recommended' poster (the chicken-rice stall in set8: the whole right side of the
+    // opening and the counter front below it). Invented papers and awards; no real titles.
+    const pw = 0.6, top = BP.strip ? BAY_OPEN_H - 0.48 - BP.stripDrop : BAY_OPEN_H - 0.1, ph = top - (CT + 0.03);
+    add(K.flat, tint(new THREE.BoxGeometry(pw + 0.03, ph + 0.03, 0.02), '#2a2a2c'), T(SW / 2 - 0.2 - pw / 2, CT + 0.03 + ph / 2, -0.085));
+    add(K.press, quadUV(pw, ph, 0, 1 - Math.min(1, (ph / pw) * 0.5), 0.5, 1), T(SW / 2 - 0.2 - pw / 2, CT + 0.03 + ph / 2, -0.074));
+    add(K.press, quadUV(0.7, 0.62, 0.5, 0.5, 1, 1), T(SW / 2 - 0.62, 0.48, -0.15));
+  }
+
   // tube lights: one under the fascia washing the counter, two battens on the stall ceiling
   const tubeAt = (x: number, y: number, z: number, len: number) => {
     add(K.flat, tint(new THREE.BoxGeometry(len + 0.04, 0.03, 0.06), '#e9e9e4'), T(x, y + 0.03, z));
@@ -694,8 +830,17 @@ export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts
  * face of the unit's side wall at z = 0. `away` is the end of the face nearer the stall front (+1
  * or -1): the corner pilaster stands there and the counter leaves a gap at the back end.
  */
-export function emitBaySide(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, w: number, away: number, opts: { evening?: boolean } = {}) {
+export function emitBaySide(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, w: number, away: number, opts: { evening?: boolean; shutterOnly?: boolean } = {}) {
   const def = U.def;
+  const H0 = BAY_OPEN_H;
+  if (opts.shutterOnly) {
+    // the evening shutter of a unit that trades by day (drawn by the hall only at night)
+    const g = new THREE.PlaneGeometry(w - 0.6, H0);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ((w - 0.6) / 0.6), uv.getY(i) * (H0 / 1.2));
+    add(K.shutter, g, T(0, H0 / 2, 0.58));
+    return;
+  }
   const idx = K.indexOf.get(U) ?? 0;
   const BP = bayPlan(U);
   const H = BAY_OPEN_H;
@@ -766,9 +911,9 @@ export function bayPlan(U: MaxwellUnit) {
     hood: COOKS.has(pk) && pk !== 'popiah' && pk !== 'rojak',
     queue: !!U.hero || r() < 0.3,
     queueX: queueSide * 0.98,
-    drum: r() < 0.14,
+    drum: r() < 0.22,
     drumX: -queueSide * 0.86,
-    tubs: r() < 0.16,
+    tubs: r() < 0.3,
     stoolRed: r() < 0.5,
     stools: 1 + Math.floor(r() * 2),
     cashOnly: r() < 0.35,
@@ -1082,8 +1227,10 @@ export function dressBayExtras(S: NearSink, X: BayExtras, U: MaxwellUnit, at: At
     for (let k = 0; k < 4; k++) S.add(g.bin, X.binYellow, at(0.2 + (k % 2) * 0.205, CT + Math.floor(k / 2) * 0.132, -0.69, 0, Math.PI, 0), { near: MID });
   }
   // payment: an acrylic stand with a QR card at the front edge, a steel cash box behind, stickers
-  S.add(g.stand, X.acrylic, at(0.47, CT + 0.002, -0.21, 0, (r() - 0.5) * 0.3, 0), { near: MID, renderOrder: 3 });
-  S.add(g.card, X.print, at(0.47, CT + 0.002, -0.21, 0, 0, 0), { near: MID, cell: P.cashOnly ? PRINT.cash : PRINT.qr });
+  // (at a named stall the press board stands on the right, so the stand moves in)
+  const standX = U.hero ? 0.12 : 0.47;
+  S.add(g.stand, X.acrylic, at(standX, CT + 0.002, -0.21, 0, (r() - 0.5) * 0.3, 0), { near: MID, renderOrder: 3 });
+  S.add(g.card, X.print, at(standX, CT + 0.002, -0.21, 0, 0, 0), { near: MID, cell: P.cashOnly ? PRINT.cash : PRINT.qr });
   S.add(g.cashbox, X.steelPaint, at(-0.12, CT, -0.7, 0, (r() - 0.5) * 0.2, 0), { near: MID, color: ['#b9bdc0', '#2e6b45', '#7a1f1f'][Math.floor(r() * 3)] });
   S.add(g.a4, X.print, at(SW / 2 - 0.145, 1.45, 0.062, 0, 0, (r() - 0.5) * 0.03, 0.8), { near: MID, cell: PRINT.clear });
   S.add(g.a4, X.print, at(L + 0.145, 1.5, 0.062, 0, 0, (r() - 0.5) * 0.03, 0.62), { near: MID, cell: PRINT.pay });

@@ -339,6 +339,25 @@ recorded as leads for whoever can open them, not as sources of anything built:
 - https://www.nea.gov.sg/media/news/news/index/tray-return-initiative-to-roll-out-to-all-hawker-centres (tray-return racks; separate halal and non-halal stations)
 - https://mustsharenews.com/halal-tray-return/ (paired racks with header signs)
 
+Second pass (the owner's review of the aisle sheet beside these photographs), and set 8 in the refs
+checkout, `set8/chickenrice/` (look-only; licences as listed in its SOURCES.txt). Used:
+- https://commons.wikimedia.org/wiki/File:Tiantian_chixrice.JPG (2008-03-22, CC BY-SA 3.0) and
+  https://commons.wikimedia.org/wiki/File:Tian_Tian_Hainanese_Chicken_Rice,_Singapore.JPG (2008-08, CC BY-SA 1.0):
+  the famous chicken-rice stall at Maxwell: a blue arched fascia, a full-width strip of lit dish
+  photographs, the right side of the opening and the counter front papered with framed press cuttings,
+  magazine covers, certificates and a yellow "recommended" poster; poached chickens hanging behind glass.
+  Built for every named stall of the game as an invented press board (no real paper or award named).
+- https://commons.wikimedia.org/wiki/File:Singapore_food_-_Tian_Tian_chicken_rice_Nov_2016.jpg (2016-11-16, CC BY-SA 4.0),
+  https://commons.wikimedia.org/wiki/File:Hainanese_chicken_rice_in_Singapore.jpg (2015-05-06, CC BY-SA 4.0),
+  https://commons.wikimedia.org/wiki/File:Food_天天海南雞飯,_麥士威熟食中心,_隨拍,_新加坡,_Tian_Tian_Hainanese_Chicken_Rice,_Maxwell_Food_Centre,_Snapshot,_Singapore_(23591563750).jpg (2015-12-16, CC BY-SA 2.0):
+  the plate (green or yellow melamine, sliced chicken shingled on a mound of rice, cucumber, chilli in a
+  saucer, a bowl of soup). The plate is the am-table builder's and was left as it is.
+- https://commons.wikimedia.org/wiki/File:Newton_Food_Centre_food_stalls.jpg (2025, CC BY-SA 4.0): another
+  centre's stall fronts, for how much is stacked outside them (crates, cartons, coolers) and the fans.
+- Roof steel colour sampled in 2024 (02), (05), (06), (08) under the roof: median about (106, 55, 20),
+  10th to 90th percentile (65, 40, 31) to (209, 53, 10). Floor in the same photographs: median about
+  (90, 88, 62); whole-frame median luma 74 to 95.
+
 What the hall is made of, with measurements, and what was built from it: `notes/maxwellHall.md`.
 
 ## Objects with no photograph at all
