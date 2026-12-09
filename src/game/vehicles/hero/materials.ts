@@ -59,7 +59,7 @@ const DEFS: Record<MatKey, Def> = {
 
 const NOISE = /* glsl */ `
 float heroH(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-float heroN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float heroN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
   return mix(mix(mix(heroH(i), heroH(i + vec3(1,0,0)), f.x), mix(heroH(i + vec3(0,1,0)), heroH(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(heroH(i + vec3(0,0,1)), heroH(i + vec3(1,0,1)), f.x), mix(heroH(i + vec3(0,1,1)), heroH(i + vec3(1,1,1)), f.x), f.y), f.z); }
 vec3 heroG(vec3 p){ float e = 0.3; float n = heroN(p); return vec3(heroN(p + vec3(e,0,0)) - n, heroN(p + vec3(0,e,0)) - n, heroN(p + vec3(0,0,e)) - n) / e; }
@@ -109,15 +109,18 @@ function paintHooks(m: THREE.MeshPhysicalMaterial, jamb: boolean) {
           // orange peel: the lacquer's own gentle waviness, a few millimetres across
           vec3 q = vHeroPos * 520.0;
           float fade = clamp(1.0 - length(fwidth(q)) * 0.55, 0.0, 1.0);
-          vec3 g = heroG(q) * ${jamb ? '0.05' : '0.022'} + heroG(vHeroPos * 150.0) * 0.012;
+          // (each band fades out before its waves get as small as a pixel, so nothing sparkles at a distance)
+          vec3 q2 = vHeroPos * 170.0, q3 = vHeroPos * 45.0;
+          float fade2 = clamp(1.0 - length(fwidth(q2)) * 0.55, 0.0, 1.0), fade3 = clamp(1.0 - length(fwidth(q3)) * 0.55, 0.0, 1.0);
+          vec3 g = heroG(q2) * ${jamb ? '0.02' : '0.0075'} * fade2 + heroG(q) * ${jamb ? '0.015' : '0.006'} * fade + heroG(q3) * 0.003 * fade3;
           // swirl marks: hairline rings from years of washing, seen only round a highlight
           vec3 cell = floor(vHeroPos * 5.0) + 0.5;
           vec3 cc = (cell + (vec3(heroH(cell), heroH(cell + 7.1), heroH(cell + 13.7)) - 0.5) * 0.8) / 5.0;
           vec3 d = vHeroPos - cc;
           float rr = length(d) * 4200.0;
           float fr = clamp(1.0 - fwidth(rr) * 0.6, 0.0, 1.0);
-          g += normalize(d + 1e-5) * sin(rr) * 0.02 * fr * heroWear;
-          clearcoatNormal = normalize(clearcoatNormal + normalMatrix * g * fade);
+          g += normalize(d + 1e-5) * sin(rr) * 0.006 * fr * heroWear;
+          clearcoatNormal = normalize(clearcoatNormal + normalMatrix * g);
         }
         #endif`)
       .replace('#include <lights_physical_fragment>', /* glsl */ `#include <lights_physical_fragment>
@@ -149,7 +152,7 @@ function glassHooks(m: THREE.MeshPhysicalMaterial, screen: boolean) {
           float sb = smoothstep(0.6, 0.585, rb) * smoothstep(0.08, 0.11, rb) * step(0.0, b.y) * smoothstep(-0.02, 0.03, -b.x + b.y * 0.12);
           float swept = clamp(sa + sb, 0.0, 1.0);
           float lip = (smoothstep(0.672, 0.688, ra) * smoothstep(0.704, 0.69, ra) * step(0.0, a.y) * step(a.x, 0.0) + smoothstep(0.572, 0.588, rb) * smoothstep(0.604, 0.59, rb) * step(0.0, b.y) * step(b.x, 0.0)) * 0.5;
-          dust = (0.05 * (1.0 - swept * 0.85) + lip * 0.035) * (0.7 + 0.3 * heroN(vHeroPos * 60.0)) * heroWear;` : 'dust = 0.02 * heroWear * heroN(vHeroPos * 50.0);'}
+          dust = (0.085 * (1.0 - swept * 0.85) + lip * 0.05) * (0.7 + 0.3 * heroN(vHeroPos * 60.0)) * heroWear;` : 'dust = 0.02 * heroWear * heroN(vHeroPos * 50.0);'}
           vec3 spec = totalSpecular;
           // what the pane hides of the scene behind it is its Fresnel reflectance, not how bright the reflection happens to be
           float s = 0.04 + 0.96 * pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 5.0);

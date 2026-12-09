@@ -11,7 +11,7 @@ export interface Panel { name: string; mesh: SMesh; mat: MatKey; node: NodeKey; 
 
 /** Half the visible gap between panels, and the radius of the rolled panel edge. */
 export const GAP = 0.0018, HEM_R = 0.0014;
-const CUT = GAP + HEM_R;
+const CUT = GAP;
 
 // ---------------------------------------------------------------- field helpers
 

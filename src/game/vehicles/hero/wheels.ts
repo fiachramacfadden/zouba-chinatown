@@ -6,7 +6,7 @@
 // lathe at angle a is (x, r cos a, r sin a): a = 0 is the top of the wheel, a = +90 deg the front.
 import * as THREE from 'three';
 import type { HeroPart, MatKey, NodeKey } from './types';
-import { SPEC, TYRE_R, WHEEL_Y, AXLE_F } from './spec';
+import { SPEC, TYRE_R, WHEEL_Y, AXLE_F, ARCH_R } from './spec';
 import { pchip } from './surf';
 
 export type V3 = [number, number, number];
@@ -604,8 +604,8 @@ function ownMat(key: string, make: () => THREE.Material): THREE.Material {
   return m;
 }
 /** Champagne-silver painted alloy; vertex colours carry the shading of recesses and brake dust. */
-const alloyMat = () => ownMat('wheelAlloy', () => new THREE.MeshPhysicalMaterial({ color: '#c2bdad', roughness: 0.36, metalness: 0.85, clearcoat: 0.45, clearcoatRoughness: 0.16, vertexColors: true }));
-const coverMat = () => ownMat('wheelCover', () => new THREE.MeshPhysicalMaterial({ color: '#d2d4d6', roughness: 0.38, metalness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.14, vertexColors: true }));
+const alloyMat = () => ownMat('wheelAlloy', () => new THREE.MeshPhysicalMaterial({ color: '#a9a495', roughness: 0.38, metalness: 0.85, clearcoat: 0.45, clearcoatRoughness: 0.16, vertexColors: true }));
+const coverMat = () => ownMat('wheelCover', () => new THREE.MeshPhysicalMaterial({ color: '#cdd0d3', roughness: 0.36, metalness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.14, vertexColors: true }));
 const coverDarkMat = () => ownMat('wheelCoverDark', () => new THREE.MeshPhysicalMaterial({ color: '#34373b', roughness: 0.5, metalness: 0.45, clearcoat: 0.2, clearcoatRoughness: 0.3, vertexColors: true }));
 const rashMat = () => ownMat('wheelRash', () => new THREE.MeshStandardMaterial({ color: '#a9aaab', roughness: 0.68, metalness: 0.85 }));
 const discMat = () => ownMat('brakeFace', () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.36, metalness: 1, vertexColors: true }));
@@ -954,7 +954,7 @@ function alloyOpenings(fine: boolean): Opening[] {
   const per = TAU / 5;
   // the photograph's bare alloy: ten slim spokes paired at the hub and splayed to nearly even spacing at the rim
   const gapHalf = (r: number) => lerp(0.0034, 0.0225, sstep(0.085, 0.171, r));
-  const spokeW = (r: number) => lerp(0.0175, 0.0112, clamp((r - 0.075) / 0.1));
+  const spokeW = (r: number) => lerp(0.016, 0.0098, clamp((r - 0.075) / 0.1));
   return [
     slot(0, 0.0755, 0.1735, (r) => r * (per / 2) - gapHalf(r) - spokeW(r), 0.017, 0.009, fine ? 4 : 2),
     slot(per / 2, 0.089, 0.171, gapHalf, 0.004, 0.0055, fine ? 3 : 1),
@@ -1225,6 +1225,84 @@ function buildBrake(parts: Parts, o: { lod: Lod; front: boolean; wheel: NodeKey;
   }
 }
 
+// ---------------------------------------------------------------- wheel house and suspension
+
+/** What stands still behind a wheel, in vehicle space on the body: the moulded arch liner (so the arch is a
+ *  dark felt-grey cave, not a view through the car) and, at the hero level, the suspension glimpsed past the
+ *  tyre from low down: a strut with its coil spring, the lower arm, the drive shaft with its two boots and
+ *  the track rod at the front; a coil-over damper, lower arm and trailing arm at the rear. Built in the
+ *  wheel's frame and moved to `centre` (mirrored for a right-hand wheel). */
+function buildWheelHouse(o: { lod: Lod; front: boolean; left: boolean }, centre: V3): HeroPart[] {
+  const parts = new Parts(`arch${o.front ? 'F' : 'R'}${o.left ? 'L' : 'R'}`, 'body', false);
+  const M = new THREE.Matrix4().makeScale(o.left ? 1 : -1, 1, 1).setPosition(centre[0], centre[1], centre[2]);
+  const put = (mat: MatKey | THREE.Material, g: GB, m?: THREE.Matrix4) => parts.on(mat, { shadow: false }).add(g, m ? new THREE.Matrix4().multiplyMatrices(M, m) : M);
+  const fine = o.lod === 0;
+  // liner: from just inside the arch lip's return, over the tyre and down the inboard wall
+  const xo = 0.846 - Math.abs(centre[0]), xi = o.front ? -0.17 : -0.135;
+  const prof: P2[] = [[xo, ARCH_R - 0.003], [xo - 0.012, ARCH_R + 0.004], [xo - 0.035, ARCH_R + 0.012], [0, ARCH_R + 0.014], [xi + 0.04, ARCH_R + 0.014], [xi + 0.012, ARCH_R + 0.004], [xi, ARCH_R - 0.02], [xi, 0.2], [xi - 0.02, 0.09]];
+  const span = { a0: -104 * DEG, a1: 104 * DEG };
+  const seg = fine ? 40 : 14;
+  put('blackGrain', lathe(fine ? prof : [prof[0], prof[2], prof[4], prof[6], prof[8]], seg, { ...span, flip: true }));
+  if (!fine) return parts.done(1);
+  put('underbody', lathe(prof, 20, span));
+  // moulded ribs and the push-in clips that hold the liner to the lip
+  for (const a of [-80, -40, 0, 40, 80]) put('blackGrain', lathe([[xo - 0.04, ARCH_R + 0.0125], [xo - 0.045, ARCH_R + 0.0085], [xi + 0.05, ARCH_R + 0.0085], [xi + 0.045, ARCH_R + 0.0125]], 2, { a0: (a - 1.2) * DEG, a1: (a + 1.2) * DEG, flip: true }));
+  for (const a of [-88, -52, -18, 18, 52, 88]) {
+    const r = ARCH_R + 0.0015, ar = a * DEG;
+    put('blackSatin', lathe([[0, 0.0085], [0.0012, 0.0085], [0.002, 0.007], [0.0022, 0]], 10), new THREE.Matrix4().multiplyMatrices(at(xo - 0.008, r * Math.cos(ar), r * Math.sin(ar)), along([0, 0, 0], [0, -Math.cos(ar), -Math.sin(ar)])));
+  }
+  const rod = (mat: MatKey, a: V3, b: V3, r: number, seg2 = 12) => put(mat, cyl(0, dist(a, b), r, seg2, Math.min(0.003, r * 0.3)), along(a, b));
+  const coilOn = (a: V3, b: V3, rc: number, turns: number, wire: number) => put('steelDark', coil(rc, dist(a, b), turns, wire, 20, 6), new THREE.Matrix4().multiplyMatrices(along(a, b), new THREE.Matrix4().makeRotationZ(-Math.PI / 2)));
+  if (o.front) {
+    // MacPherson strut leaning inboard and back
+    const foot: V3 = [-0.095, 0.03, 0.005], top: V3 = [-0.165, 0.43, -0.03];
+    const on = (t: number): V3 => [lerp(foot[0], top[0], t), lerp(foot[1], top[1], t), lerp(foot[2], top[2], t)];
+    rod('steelDark', on(0), on(0.52), 0.0255, 16);
+    rod('chrome', on(0.52), on(0.8), 0.0105);
+    put('steelDark', lathe([[0, 0.027], [0.004, 0.07], [0.007, 0.074], [0.01, 0.07], [0.008, 0.027]], 20), along(on(0.44), on(0.5)));
+    coilOn(on(0.46), on(0.93), 0.062, 4.6, 0.0066);
+    put('rubber', bellows(0, dist(on(0.62), on(0.9)), 0.03, 0.026, 6, 0.004, 14), along(on(0.62), on(0.9)));
+    put('steelDark', lathe([[0, 0.075], [0.004, 0.078], [0.012, 0.06], [0.02, 0.03]], 20), along(on(0.93), on(1)));
+    // steering-knuckle clamp bolts at the strut's foot
+    for (const t of [0.05, 0.14]) { const q = on(t); put('zinc', hex(0, 0.008, 0.019), at(q[0] + 0.02, q[1], q[2] + 0.03)); }
+    // lower arm (an L: ball joint out at the wheel, two bushes on the subframe)
+    const bj: V3 = [-0.075, -0.125, 0.0];
+    rod('steelDark', bj, [-0.4, -0.105, 0.03], 0.019);
+    rod('steelDark', [-0.2, -0.115, 0.015], [-0.4, -0.1, -0.27], 0.017);
+    put('rubber', bellows(0, 0.022, 0.017, 0.012, 2, 0.003, 12), along(bj, [bj[0], bj[1] + 0.03, bj[2]]));
+    // drive shaft with its outer and inner boots
+    const s0: V3 = [-0.075, 0, 0], s1: V3 = [-0.45, 0.025, 0.01];
+    const sh = (t: number): V3 => [lerp(s0[0], s1[0], t), lerp(s0[1], s1[1], t), lerp(s0[2], s1[2], t)];
+    rod('steelDark', s0, s1, 0.0125);
+    put('castIron', cyl(0, dist(sh(0), sh(0.1)), 0.041, 20, 0.004), along(sh(0), sh(0.1)));
+    put('rubber', bellows(0, dist(sh(0.1), sh(0.34)), 0.04, 0.016, 5, 0.006, 16), along(sh(0.1), sh(0.34)));
+    put('rubber', bellows(0, dist(sh(0.72), sh(0.94)), 0.016, 0.034, 4, 0.005, 16), along(sh(0.72), sh(0.94)));
+    for (const t of [0.105, 0.335, 0.725, 0.935]) put('zinc', cyl(0, 0.006, t < 0.2 || t > 0.9 ? 0.0415 : 0.0175, 16, 0.0006), along(sh(t), sh(t + 0.02)));
+    // track rod behind the axle, with its end boot, and the anti-roll bar's drop link
+    rod('zinc', [-0.085, -0.035, -0.125], [-0.45, -0.02, -0.14], 0.0075);
+    put('rubber', bellows(0, 0.02, 0.014, 0.01, 2, 0.0025, 10), along([-0.085, -0.035, -0.125], [-0.085, -0.01, -0.125]));
+    rod('steelDark', [-0.13, 0.14, 0.03], [-0.15, -0.09, 0.05], 0.006, 8);
+    // brake hose bracket on the strut and the wheel-speed sensor lead
+    put('rubber', tube(spline([[-0.125, 0.19, 0.03], [-0.16, 0.2, 0.06], [-0.2, 0.26, 0.07], [-0.21, 0.33, 0.04]], 6), 0.0035, 6, { caps: true }));
+  } else {
+    // coil-over damper, lower arm, toe link and the trailing arm running forward to its bush
+    const foot: V3 = [-0.115, -0.07, -0.02], top: V3 = [-0.15, 0.37, -0.045];
+    const on = (t: number): V3 => [lerp(foot[0], top[0], t), lerp(foot[1], top[1], t), lerp(foot[2], top[2], t)];
+    rod('steelDark', on(0), on(0.5), 0.0215, 16);
+    rod('chrome', on(0.5), on(0.85), 0.009);
+    put('rubber', bellows(0, dist(on(0.6), on(0.95)), 0.024, 0.021, 7, 0.0035, 12), along(on(0.6), on(0.95)));
+    coilOn([-0.25, -0.09, 0.01], [-0.25, 0.14, 0.01], 0.052, 5.2, 0.0062);
+    rod('steelDark', [-0.085, -0.1, 0.01], [-0.45, -0.095, 0.02], 0.024);
+    rod('steelDark', [-0.085, -0.02, -0.11], [-0.45, -0.01, -0.12], 0.011);
+    rod('steelDark', [-0.085, 0.075, 0.0], [-0.45, 0.1, -0.01], 0.012);
+    put('steelDark', tube(spline([[-0.085, -0.03, 0.02], [-0.1, -0.035, 0.15], [-0.125, -0.02, 0.3], [-0.13, 0.0, 0.43]], 6), (k, n) => lerp(0.026, 0.02, k / n), 10, { caps: true }));
+    put('rubber', cyl(-0.03, 0.03, 0.033, 16, 0.004), at(-0.13, 0.0, 0.445));
+    // parking-brake cable and the sensor lead
+    put('rubber', tube(spline([[-0.09, 0.03, -0.06], [-0.14, 0.05, 0.02], [-0.2, 0.08, 0.2], [-0.24, 0.1, 0.4]], 6), 0.0042, 6, { caps: true }));
+  }
+  return parts.done(0);
+}
+
 // ---------------------------------------------------------------- assembly
 
 const NODES: Record<string, [NodeKey, NodeKey]> = { FL: ['wheelFL', 'hubFL'], FR: ['wheelFR', 'hubFR'], RL: ['wheelRL', 'hubRL'], RR: ['wheelRR', 'hubRR'] };
@@ -1256,12 +1334,16 @@ export function buildWheel(o: { front: boolean; left: boolean; lod: 0 | 1 | 2 | 
   if (cover) buildCover(parts, { lod: o.lod, rash: Boolean(o.rash) });
   if (o.lod <= 1) buildBrake(parts, { lod: o.lod, front: o.front, wheel, hub });
   else parts.on('brakeDisc').add(lathe([[0.018, 0], [0.018, (o.front ? SPEC.discFront.d : SPEC.discRear.d) / 2]], 10, { flip: true }));
-  return parts.done();
+  if (o.lod > 1) return parts.done();
+  // the wheel house is fixed to the body, where this wheel stands on the car
+  const at0: V3 = tyreCentre ?? [(o.left ? 1 : -1) * ((o.front ? SPEC.trackFront : SPEC.trackRear) / 2), WHEEL_Y, o.front ? AXLE_F : -AXLE_F];
+  return [...parts.done(), ...buildWheelHouse({ lod: o.lod, front: o.front, left: o.left }, at0)];
 }
 
 /** Move wheel-frame parts into vehicle space (for previews): mirrors right-hand wheels. */
 export function placeWheel(parts: HeroPart[], centre: V3, left: boolean): HeroPart[] {
   for (const p of parts) {
+    if (p.node === 'body') continue; // the wheel house is already in vehicle space
     if (!left) {
       p.geometry.scale(-1, 1, 1);
       const idx = p.geometry.getIndex();
