@@ -107,6 +107,9 @@ await ev(`window.__skipTitle && window.__skipTitle()`);
 await waitFor(`!!document.getElementById('opening-card')`, 90000);
 await p.keyboard.press('Enter');
 await waitFor(`!!window.__zb.gpuReady`, 60000);
+// the whole street built (slow machines and software GL take minutes): a sample before that measures half a city
+const built = await waitFor(`(() => { const m = window.__zb.getLoadState?.().marks || {}; return !!(m.world && m.people && m.cars && m.batched && m.warm); })()`, 300000);
+if (!built) console.log('WARN street not fully built before the sample', await ev(`JSON.stringify(window.__zb.getLoadState?.().marks)`));
 await W(8000);
 if (process.env.VIEW) {
   // pinned hero view, as the WebGPU comparison: [x, z, heading deg, eye m], quality frozen at the tier

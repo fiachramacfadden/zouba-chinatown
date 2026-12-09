@@ -64,6 +64,9 @@ into it, capture there with `ZB_OUT=<dir> ... --variant after --lods 0`, and cop
 for the street-name sign and `fontProof.mjs` photographs its font-load guard (both write into
 `out/workshop/streetSign/`).
 
+An object's json may also name `baseRef` (the git ref its "before" is built from, extracted to
+`out/workshop/base-<ref>/`) and `sheetRows` (its own sheet layout: `[[label, [[capture, caption], ...]], ...]`).
+
 Further keys of an object's JSON: `checked` (a list printed on the sheet as "Checked against the
 photographs": which file, what was measured, what was built) and `sheetMore` (rows after the
 standard ones, same form as `sheetTop`), `sheetWidth`, `topOnly`, and `parts` with

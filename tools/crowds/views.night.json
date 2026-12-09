@@ -1,0 +1,4 @@
+[
+ {"n":"smith_night","x":7.5,"z":124,"hdg":-60.5,"pitch":3,"night":true,"clock":"19:00","day":"weekday"},
+ {"n":"maxwell","x":-24,"z":-68.8,"hdg":90,"pitch":0,"clock":"12:30","day":"weekday"}
+]

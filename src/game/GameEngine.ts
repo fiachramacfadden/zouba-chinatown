@@ -67,6 +67,7 @@ import type { RbHd } from './peopleHd';
 import { RB_POOL } from './crowdCatalog';
 import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, companionPath, loadRocketbox, hongleLook, teacherLook, type Look, type LookRole, type RbMakeOpts } from './peopleLook';
 import { getFittedRoads } from './kerbFit';
+import { startHeroCrowd, heroCrowdOn, type HeroCrowd } from './crowd/heroCrowd';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
 import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
@@ -513,6 +514,8 @@ export class GameEngine {
   private ambientMixers: THREE.AnimationMixer[] = [];
   private strollers: AmbientStroller[] = [];
   private people: PersonEntity[] = [];
+  /** the crowd director (switch heroCrowd) */
+  private heroCrowd: HeroCrowd | null = null;
   /** Makes and releases the people inside real shop rooms (set once the avatars have loaded). */
   public roomPeople: RoomPeopleApi | null = null;
   private nearPerson: PersonEntity | null = null;
@@ -1837,7 +1840,7 @@ export class GameEngine {
         const lines = buildStreetWalks(roads, blocked, { x: 0, z: 150 }, 270);
         lines.sort((a, b) => Number(!!b.mall) - Number(!!a.mall) || b.totalLength - a.totalLength);
         let n = 0;
-        for (let i = 0; i < lines.length && n < 34; i++) {
+        for (let i = 0; i < lines.length && n < (heroCrowdOn() ? 0 : 34); i++) {
           const w = lines[i];
           const reps = w.mall ? Math.min(3, 1 + Math.floor(w.totalLength / 45)) : w.totalLength > 110 ? 2 : 1;
           for (let k = 0; k < reps && n < 34; k++, n++) {
@@ -1891,6 +1894,60 @@ export class GameEngine {
         const st: AmbientStroller = { group: g, mixer: h.mixer, path: sp, dist: sp.initialDist, dir: sp.dir, pauseUntil: 0, side: 0, sideTarget: 0, blockedSince: 0 };
         st.person = addPerson(h, g, h.clips.walk, 'stroller', sp.female, undefined, { stroller: st });
         this.strollers.push(st);
+      }
+
+      // The crowd director (switch heroCrowd, crowd/heroCrowd.ts): density by street and hour, stops, queues,
+      // groups, sitters; full bodies near, the instanced far crowd beyond.
+      if (heroCrowdOn()) {
+        try {
+          this.heroCrowd = await startHeroCrowd({
+            scene: this.scene,
+            tier: this.quality.tier,
+            night: () => this.timeOfDay === 'night',
+            roads: getFittedRoads() ?? (await (await fetch('/data/chinatown_real.json')).json()).roads,
+            blocked: (x, z, r) => this.city.isPointBlocked(x, z, r),
+            floorY: (x, z) => this.city.getWalkableFloorY(x, z),
+            player: () => (this.activeVehicle ? null : { x: this.playerPos.x, z: this.playerPos.z }),
+            make: (female, v, role, look, mo) => makeHuman(female, v, role, look, mo),
+            pickLook,
+            softShadow: (w) => this.makeSoftShadow(w, w, 0.46),
+            walkSpeed: (h) => walkSpeed(h as ReturnType<typeof makeHuman>),
+            add: (h, root, clip, kind, female, extra) => addPerson(h as ReturnType<typeof makeHuman>, root, clip, kind, female, undefined, extra as Partial<PersonEntity>),
+            seat: (root, x, y, z, heading) => {
+              const bones: { thighL?: THREE.Bone; shinL?: THREE.Bone; thighR?: THREE.Bone; shinR?: THREE.Bone } = {};
+              root.traverse((o: any) => {
+                if (!o.isBone) return;
+                if (o.name === 'LeftUpLeg') bones.thighL = o;
+                if (o.name === 'LeftLeg') bones.shinL = o;
+                if (o.name === 'RightUpLeg') bones.thighR = o;
+                if (o.name === 'RightLeg') bones.shinR = o;
+              });
+              const fit = this.fitSeated(root, bones, x, y, z, heading);
+              this.seatedDiners.push({ root, heading, bones, ...fit });
+            },
+            park: (person, root, mixer, readd) => {
+              const p = person as PersonEntity;
+              this.people = this.people.filter((q) => q !== p);
+              if (this.nearPerson === p) this.nearPerson = null;
+              if (this.engaged === p) this.engaged = null;
+              this.life.release(p);
+              if (!readd) {
+                this.seatedDiners = this.seatedDiners.filter((d) => d.root !== root);
+                this.ambientMixers = this.ambientMixers.filter((m) => m !== mixer);
+              }
+              root.removeFromParent();
+            },
+            unpark: (person, root, model, look, walking) => {
+              const p = person as PersonEntity;
+              this.scene.add(root);
+              this.people.push(p);
+              if (look) this.life.adopt(p, model, look as Look, this.people.length * 13 + 5, walking);
+            },
+          });
+          (window as unknown as { __crowd?: HeroCrowd }).__crowd = this.heroCrowd;
+        } catch (e) {
+          console.error('heroCrowd', e);
+        }
       }
 
       this.makeHumanFn = makeHuman;
@@ -6437,6 +6494,7 @@ export class GameEngine {
   private updateAmbient(dt: number, elapsed: number) {
     this.city.waterUniforms.uTime.value = elapsed;
 
+    this.heroCrowd?.update(dt, this.camera, { nearDist: this.peopleHideDist, driving: !!this.activeVehicle });
     this.updatePeopleLod(dt);
 
     const nowMs = performance.now();
