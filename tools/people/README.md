@@ -30,7 +30,7 @@ npx vite --config tools/workshop/vite.config.ts
 
 Shot specs (`viewer.ts`, `ShotSpec`): `cam`, `light` (studio, studioSide, studioTop, midday, dusk, ffw), `lod` 0 to 3,
 `yaw`, `clip` and `t`, `expr`, `look`, `life` (seconds to run), `scene: "street"` with `at`, `hide`, and `flags`:
-`clothes`, `props`, `hair` (false leaves them out), `glasses` (worn, hanging, none), `bag`, `purse`, `xray` (draw
+`clothes`, `props`, `hair` (false leaves them out), `glasses` (worn, none; there is no neck cord any more), `skinScatter`, `skinThrough` (skin shader knobs), `bag`, `purse`, `xray` (draw
 parts whose name contains the string in red over everything), `bg` (flat backdrop, no floor), `quality` (the game's
 tier), and the life code's own (`sim`, `say`, `gaze`, `mood`: see docs/people/notes_motion.md).
 
@@ -51,4 +51,5 @@ tier), and the life code's own (`sim`, `say`, `gaze`, `mood`: see docs/people/no
 | `hero/build_clothes.py`, `hero/cloth*.py`, `hero/native/cloth.c` | Garments: cut, drape, sewn details, fabric maps |
 | `hero/build_props.py`, `hero/props_geo.py` | Glasses and cord, market bag and shopping, coin purse |
 | `hero/build_lods.py`, `impostor.py` | Texture tiers; the far card's eight views |
+| `ingame.mjs` | Photographs her in the live game (`window.__zbHero`, `src/game/people/hero/heroDev.ts`): needs `npm run build` and the test server; `shots/ingame.json` |
 | `motion_*.mjs`, `motion_*.py` | Gait measurement and the motion sheet's strips |

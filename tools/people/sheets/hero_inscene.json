@@ -1,70 +1,52 @@
 {
- "title": "Hero person: in the street (stage 7)",
- "sub": "On the object workshop's 30 m street set (kerbs, pavers, kiosk, bus stop, lamp posts), under the game's own sun, sky, tone curve and post chain; under a five-foot-way ceiling; in the studio. Hero level, everything on.",
+ "title": "Hero person: in the real game street (third pass, 2026-12-09)",
+ "sub": "Stood in the live game by window.__zbHero.place and photographed by tools/people/ingame.mjs: the game's own sun, shadow box, sky-visibility field, light volumes, occlusion, tone curve and grade, high tier, no 3D tiles. Software rendering (no GPU), 1600 x 1000.",
  "rows": [
   {
-   "h": 760,
+   "h": 600,
    "items": [
     {
-     "img": "inscene/day15",
-     "cap": "midday, 1.5 m"
+     "img": "ref/street",
+     "cap": "PHOTO. Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
     },
     {
-     "img": "inscene/dayWalk",
-     "cap": "midday, walking"
-    },
-    {
-     "img": "inscene/daySun",
-     "cap": "midday, facing the sun"
-    },
-    {
-     "img": "inscene/dayFace",
-     "cap": "midday, face"
+     "img": "ingame/pagoda_full",
+     "cap": "GAME: Pagoda St, she walks at 4.6 m (near level). Her shadow is the game's sun shadow"
     }
    ]
   },
   {
-   "h": 760,
+   "h": 600,
    "items": [
     {
-     "img": "inscene/dusk15",
-     "cap": "dusk, 1.5 m"
+     "img": "ingame/pagoda_sun",
+     "cap": "GAME: Pagoda St, 1.6 m, hero level, sun on her face"
     },
     {
-     "img": "inscene/duskFace",
-     "cap": "dusk, face"
-    },
-    {
-     "img": "inscene/ffw15",
-     "cap": "five-foot way, 1.5 m"
-    },
-    {
-     "img": "inscene/ffwFace",
-     "cap": "five-foot way, face"
-    },
-    {
-     "img": "inscene/studio15",
-     "cap": "studio"
+     "img": "ingame/maxwell_talk",
+     "cap": "GAME: Maxwell Food Centre, 1.6 m, near level, hall light"
     }
    ]
   }
  ],
  "numbers": [
-  "Hero level with everything on: {inscene/studio15.tris} triangles, {inscene/studio15.draws} draws, {inscene/studio15.textures} textures of her own ({inscene/studio15.textureMB} MB on the GPU), at most {inscene/studio15.maxTexturesPerMaterial} per material.",
-  "Sun: the game's 12:30 direction, elevation 65 degrees, 4096 shadow map; ambient occlusion, bloom and grade as on the high tier."
+  "In the game: hero level 723,152 triangles in 40 meshes (near level 171,936 in 39), loaded only when placed. A hero frame takes about 5 minutes here under software rendering, so frame rate was NOT measured.",
+  "Tones (sRGB means): sunlit paving, game (168, 163, 165), photograph (168, 167, 162); her sunlit cheek (153, 92, 65) and forehead (75, 53, 41); the photographed faces' lit tops read about (200, 150, 120) and their shade (97, 63, 60).",
+  "Contact: her sandals stand on the paving at the game's ground height with the sole lift; the shadow under her is the game's shadow map only (no contact-shadow blob was added: the game's contactShadows module takes fixed spots, not moving people)."
+ ],
+ "score": [
+  4,
+  "Whole-frame test: nobody would take these frames for a photograph, mostly because of the street. She herself is about 4.5 here and stands well above the crowd bodies behind her."
  ],
  "differs": [
-  "Untouched and crude in frame: the plain rendered wall, the dark doorway and the empty sky line beyond the road are workshop scenery, not Pagoda Street; the five-foot way is a slab and a wall. She has not been rendered inside the game's real street.",
-  "Skin in the open: the shaded side of the face goes dark red-brown, where a photograph shows sky-blue fill and bounce from the pavers; the sunlit side lacks the bright, slightly bleached highlight of real skin in tropical sun.",
-  "Contact: her sandals meet the pavers without a soft contact shadow of their own; the screen-space occlusion is tuned for buildings and is too wide for a person.",
-  "The blouse stands off her like card: it does not hang from the shoulders or move in the walk, and its print is brighter than washed cloth.",
-  "Hair in sun reads grey-white from highlights on every card at once.",
-  "Dusk: lit by one shop lamp and the sky; no light from the lanterns or the kiosk falls on her.",
-  "Her gaze and expression do not react to the camera in these stills: she looks straight ahead."
+  "Untouched and crude in frame: the street (flat white stall shelves, floating lanterns, plain tower blocks, tiling pavers, no litter, no clutter), the crowd bodies behind her, the hawker hall's stools and tables. Beside the photograph the street fails long before she does.",
+  "Under the midday sun the photographed people are lit hard from above, with bright hair tops, foreheads and shoulders and deep shade under brow, nose and chin; she is lit more evenly and her shade is flatter.",
+  "No soft contact shadow where sandals meet the ground, and the shadow map is too coarse to shade her face from her own hair and brow.",
+  "Hair between 1 and 6 m is a soft mass with hashed edges; the game has no temporal smoothing to settle them.",
+  "She stands or walks on the spot: she is not driven by the crowd's paths, does not react to the player, and was not tried at dusk or at night in the game.",
+  "Not measured: frame time and memory with her in the scene on a real GPU, on any tier."
  ],
  "refs": [
-  "Pagoda St 2025-02-24 (Commons, Bah)",
-  "Maxwell Food Centre interiors 2024 (Commons, Bahnfrend)",
-  "a kopi stall worker at 1 m, 2023 (Commons: skin of hands and forearm, hair strands, shirt cloth)"
+  "Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
  ]
 }

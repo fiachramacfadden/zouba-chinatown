@@ -28,6 +28,7 @@ import { heroUnitCount, updateHeroUnits } from './facades/hero/place';
 import { bakedTreesTick } from './trees/baked/system';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
+import { installHeroHook } from './people/hero/heroDev';
 import { PropSystem } from './props/propSystem';
 import { AdaptiveQuality, showQualityToast, type GfxSetting, type QualityState } from './adaptiveQuality';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -472,6 +473,8 @@ export class GameEngine {
   public pipeline: RenderPipeline;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  /** Per-frame callbacks added by opt-in hooks (empty in normal play). */
+  private frameHooks: ((dt: number) => void)[] = [];
   private hemiLight: THREE.HemisphereLight;
   private sunLight: THREE.DirectionalLight;
   private sunTarget = new THREE.Object3D();
@@ -884,6 +887,8 @@ export class GameEngine {
     this.chaos = this.createChaos();
     this.createVehicleSystems();
     (window as any).__zb = this;
+    // Hero person hook (people/hero/heroDev.ts): loads nothing until it is called
+    installHeroHook(this.scene, (fn) => this.frameHooks.push(fn));
     // Collision audit hook (props/devHooks.ts): loads nothing until a test calls it
     installAuditHook({
       renderer: this.renderer,
@@ -7971,6 +7976,7 @@ export class GameEngine {
     }
     this.drawOnce = false;
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
+    for (const f of this.frameHooks) f(dt);
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);

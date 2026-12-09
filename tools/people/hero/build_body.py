@@ -793,7 +793,7 @@ def eye_parts(head, L, rest, hero=True, seed=5):
                 add("tear", ring.reshape(-1, 3), nrm.reshape(-1, 3), tris, np.zeros((len(cen) * nr, 2)), np.repeat(rid, nr))
         # caruncle: the small pink mound in the inner corner
         ci = (V[s]["up"][0] + V[s]["lo"][0]) / 2
-        cc = ci + X * 0.0014 - fw * 0.0012
+        cc = ci + X * 0.0009 - fw * 0.0019
         nu, nv = (10, 8) if hero else (6, 4)
         th, ph = np.meshgrid(np.linspace(0.05, np.pi - 0.05, nv), np.linspace(0, 2 * np.pi, nu, endpoint=False), indexing="ij")
         sph = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], -1).reshape(-1, 3)
@@ -809,6 +809,109 @@ def eye_parts(head, L, rest, hero=True, seed=5):
         mm = {n: np.concatenate(d) for n, d in m["morphs"].items()}
         m["morphs"] = {n: (d, None) for n, d in mm.items() if np.abs(d).max() > 1e-5}
     return out, lids
+
+
+def face_hair(head, L, hero=True, seed=9, char=None):
+    """Eyebrow hairs and the fine pale fuzz of the face, as single-hair ribbons (build_hair.ribbons) riding the
+    head's expression shapes. Returns {'brows': mesh, 'fuzz': mesh}: dict(pos, nrm, tris, uv, uv2, morphs)."""
+    from scipy.spatial import cKDTree
+    import build_hair as bh
+    import bake
+
+    rng = np.random.default_rng(seed)
+    P, N = head["pos"], head["nrm"]
+    kd = cKDTree(P)
+    expr = {k: dp for k, (dp, dn) in head["expr"].items()}
+    u = L["face_h"] / 0.105
+    up = np.array([0, 1, 0.0])
+    centre = np.array([0.0, L["eye_l"][1] + 0.03, 0.04])
+    age = float(getattr(char, "SKIN", {}).get("age", 50))
+
+    def lay(roots, dirs, length, nseg, lift, curl=0.05):
+        """Hairs that leave the skin at a low angle and follow it: (n, nseg+1, 3)."""
+        n = len(roots)
+        out = np.zeros((n, nseg + 1, 3))
+        _, i0 = kd.query(roots)
+        out[:, 0] = P[i0] - N[i0] * 0.0002
+        d = dirs / np.maximum(np.linalg.norm(dirs, axis=1, keepdims=True), 1e-9)
+        st = (length / nseg)[:, None]
+        for j in range(1, nseg + 1):
+            d = d + rng.normal(0, curl, (n, 3))
+            q = out[:, j - 1] + d / np.linalg.norm(d, axis=1, keepdims=True) * st
+            _, ii = kd.query(q)
+            h = ((q - P[ii]) * N[ii]).sum(1)
+            want = lift * np.sin(np.pi * min(1.0, j / nseg * 0.85)) + 0.00012
+            q = q + N[ii] * (want - h)[:, None]
+            d = q - out[:, j - 1]
+            d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+            out[:, j] = q
+        return out, i0
+
+    res = {}
+    # ---- brows: denser at the inner two thirds, hairs rising at the head and lying outward along the arch; an
+    # older brow is thinner at the tail, has a few long strays and some grey
+    allp, allw, allg, allv = [], [], [], []
+    for sx, s in ((1, "l"), (-1, "r")):
+        X = np.array([sx, 0, 0.0])
+        b0 = L[f"brow_{s}"]
+        ctrl = np.array([b0 - X * 0.019 * u - up * 0.0035, b0 - X * 0.008 * u, b0 + X * 0.006 * u + up * 0.0012, b0 + X * 0.017 * u - up * 0.0018, b0 + X * 0.024 * u - up * 0.0065])
+        tt = np.linspace(0, 1, 200)
+        arch = np.stack([np.interp(tt, np.linspace(0, 1, len(ctrl)), ctrl[:, c]) for c in range(3)], 1)
+        arch = P[kd.query(arch + [0, 0, 0.02])[1]]
+        n = int((300 if hero else 110) * u * rng.uniform(0.9, 1.1))
+        f = rng.beta(1.25, 1.7, n)
+        i = np.clip((f * 199).astype(int), 0, 199)
+        half = (0.0034 * (1 - f) ** 1.3 + 0.0008) * u
+        roots = arch[i] + up[None, :] * (rng.normal(0, 0.45, n).clip(-1.3, 1.3) * half)[:, None] + X[None, :] * rng.normal(0, 0.0006, (n, 1))
+        fv = f[:, None]
+        dv = X[None, :] * (0.30 + 1.0 * fv) + up[None, :] * (1.25 * (1 - fv) ** 1.3 - 0.50 * fv)
+        # hairs above the arch lean down to it, those below lean up
+        dv += up[None, :] * (-(roots[:, 1] - arch[i, 1]) / 0.004)[:, None] * 0.35 * fv + rng.normal(0, 0.16, (n, 3))
+        ln = rng.uniform(0.0045, 0.0095, n) * (1 - 0.35 * f) * u
+        stray = rng.random(n) < 0.05
+        ln = np.where(stray, ln * 1.7, ln)
+        pts, _ = lay(roots, dv, ln, 5, np.where(stray, 0.0014, rng.uniform(0.0003, 0.0009, n)), 0.06)
+        allp.append(pts)
+        allw.append(np.full(n, 0.00015 if hero else 0.0004))
+        allg.append((rng.random(n) < np.clip((age - 40) / 120, 0, 0.3)).astype(float))
+    pts = np.concatenate(allp)
+    w, g = np.concatenate(allw), np.concatenate(allg)
+    res["brows"] = (pts, w, np.full(len(pts), 5), 1 + g * 0.99)
+    # ---- fuzz: fine pale hairs over cheeks, upper lip, jaw and in front of the ears; longest on the jaw and lip,
+    # growing down and back. Hero level only (it is invisible beyond about a metre)
+    if hero:
+        T = head["tris"]
+        tc = P[T].mean(1)
+        tn = N[T].mean(1)
+        eye_y = L["eye_l"][1]
+        area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1)
+        ax = np.abs(tc[:, 0])
+        face = (tc[:, 1] < eye_y - 0.012) & (tc[:, 1] > L["menton"][1] - 0.005) & (tc[:, 2] > L["ear_l"][2] + 0.012) & (tn[:, 2] > -0.3)
+        lip = np.exp(-0.5 * (((tc[:, 1] - (L["mouth"][1] + 0.011)) / 0.006) ** 2 + (tc[:, 0] / 0.02) ** 2))
+        side = np.clip((ax - 0.03) / 0.03, 0, 1)
+        mouth_d = np.linalg.norm((tc - L["mouth"]) * [1, 1.6, 0], axis=1)
+        nose_d = np.linalg.norm(tc - L["nose_tip"], axis=1)
+        wgt = area * face * (0.25 + 1.2 * side + 1.4 * lip) * (mouth_d > 0.011) * (nose_d > 0.02) * (bh.scalp_mask(tc, L) < -0.004)
+        n = 9000
+        ti = rng.choice(len(T), n, p=wgt / wgt.sum())
+        r1, r2 = rng.random(n), rng.random(n)
+        s1 = np.sqrt(r1)
+        bc = np.stack([1 - s1, s1 * (1 - r2), s1 * r2], 1)
+        roots = (P[T[ti]] * bc[:, :, None]).sum(1)
+        dv = np.stack([np.sign(roots[:, 0]) * 0.25, -np.ones(n), -0.6 * np.ones(n)], 1) + rng.normal(0, 0.3, (n, 3))
+        sd = np.clip((np.abs(roots[:, 0]) - 0.03) / 0.03, 0, 1)
+        ln = rng.uniform(0.0012, 0.0032, n) * (1 + 1.0 * sd)
+        pts, _ = lay(roots, dv, ln, 3, rng.uniform(0.0003, 0.0011, n), 0.12)
+        res["fuzz"] = (pts, np.full(n, 0.00013), np.full(n, 5), np.full(n, 2.0))
+    out = {}
+    for key, (pts, w, var, info_y) in res.items():
+        pos, nrm, uv, uv2, tris = bh.ribbons(pts, None, w, var, np.ones(len(pts)), info_y, centre, rng, twist=True, taper=0.6)
+        k = pts.shape[1]
+        _, rid = kd.query(pts[:, 0])
+        vid = np.repeat(rid, 2 * k)
+        morphs = {nm: (d[vid], None) for nm, d in expr.items() if np.abs(d[vid]).max() > 1e-5}
+        out[key] = dict(pos=pos, nrm=nrm, tris=tris, uv=uv, uv2=uv2, morphs=morphs)
+    return out
 
 
 def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
@@ -844,6 +947,15 @@ def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
             jw = np.zeros((n, 4))
             jw[:, 0] = 1
             m = g.mesh(f"{name}_{part}", m_["pos"], m_["nrm"], m_["tris"], uv=m_["uv"], joints=ji, weights=jw, morphs=m_["morphs"], material=f"hero_{part}")
+            g.node(f"{name}_{part}", root, mesh=m, skin=skin)
+            print(f"  lod{li} {part}: {n} vertices, {len(m_['tris'])} triangles, {len(m_['morphs'])} shapes")
+        for part, m_ in face_hair(parts["head"], Lm, hero=li == 0, char=importlib.import_module(f"characters.{name}")).items():
+            n = len(m_["pos"])
+            ji = np.zeros((n, 4), np.int64)
+            ji[:, 0] = head_bone
+            jw = np.zeros((n, 4))
+            jw[:, 0] = 1
+            m = g.mesh(f"{name}_{part}", m_["pos"], m_["nrm"], m_["tris"], uv=m_["uv"], uv2=m_["uv2"], joints=ji, weights=jw, morphs=m_["morphs"], material="hero_hair")
             g.node(f"{name}_{part}", root, mesh=m, skin=skin)
             print(f"  lod{li} {part}: {n} vertices, {len(m_['tris'])} triangles, {len(m_['morphs'])} shapes")
         eye = b.vgroups["helper-l-eye"]

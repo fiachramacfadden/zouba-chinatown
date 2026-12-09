@@ -137,8 +137,9 @@ function setLight(mode: NonNullable<ShotSpec['light']>, target: THREE.Vector3, h
     scene.environmentIntensity = 1.0;
     scene.background = DAY_HAZE.clone();
     floorMat.color.set('#9a958c');
-    hemi.color.set('#e6e9ea'); hemi.groundColor.set('#b49a7a'); hemi.intensity = 0.3;
-    key.color.set('#fff2df'); key.intensity = 4.0;
+    // the game's own day constants (GameEngine.ts: DAY_SUN, DAY_SUN_COLOR, DAY_HEMI*, DAY_ENV)
+    hemi.color.set('#dfe6f0'); hemi.groundColor.set('#b49a7a'); hemi.intensity = 0.1;
+    key.color.set('#fffaf2'); key.intensity = 3.6;
     aim(key, SUN_DIR, target, half);
   } else if (mode === 'dusk') {
     scene.environment = envDay;
@@ -279,6 +280,16 @@ async function shot(s: ShotSpec) {
     const hit = typeof s.flags?.xray === 'string' && m.name.includes(s.flags.xray as string);
     if (hit && !m.userData.xray) { m.userData.xray = m.material; m.material = new THREE.MeshBasicMaterial({ color: '#ff2020', depthTest: false }); m.renderOrder = 99; }
     else if (!hit && m.userData.xray) { m.material = m.userData.xray; m.userData.xray = null; }
+  });
+  // flags.skinScatter 'r,g,b', flags.skinThrough n: the skin shader's knobs, for tuning shots
+  h.group.traverse((o) => {
+    const u = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.skin;
+    if (!u) return;
+    u.base ??= { s: u.skScatter.value.clone(), t: u.skTranslucency.value };
+    u.skScatter.value.copy(u.base.s);
+    u.skTranslucency.value = u.base.t;
+    if (typeof s.flags?.skinScatter === 'string') u.skScatter.value.fromArray((s.flags.skinScatter as string).split(',').map(Number));
+    if (typeof s.flags?.skinThrough === 'number') u.skTranslucency.value = s.flags.skinThrough as number;
   });
   h.group.updateMatrixWorld(true);
   camera.fov = s.cam.fov ?? 40;

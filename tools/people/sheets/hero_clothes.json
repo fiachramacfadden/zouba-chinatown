@@ -1,49 +1,95 @@
 {
- "title": "Hero person: clothes (stage 5)",
- "sub": "Blouse, slacks and sandals as separate cloth meshes on the crowd's skeleton. Cut from the base mesh's body-suit helper, given a loose rest shape, draped by a position-based cloth solve over the body with her arms lowered (slacks first, blouse over them), brought back to the bind pose through its own skin weights. Print, weave, stitching, seams and wear are all painted or baked by code. Body under the cloth is removed. Hero level {clothes/front.tris} triangles in all (clothes 187,378), near level {clothes/lod1.tris} (clothes 65,310).",
+ "title": "Hero person: clothes (third pass, 2026-12-09)",
+ "sub": "Print repainted as washed cloth; hems and sleeve ends hang from five damped springs; the slacks crease behind the knee and across the hip by pose; hands are kept out of the trouser cloth; sandals have a grooved, worn outsole, a frame buckle and straps that press into the foot; the trouser hem strip no longer tears at the ankle. No neck cord.",
  "rows": [
-  {"h": 760, "items": [
-   {"img": "clothes/front", "cap": "front, studio, idle clip"},
-   {"img": "clothes/q3", "cap": "three-quarter"},
-   {"img": "clothes/side", "cap": "side"},
-   {"img": "clothes/back", "cap": "back"},
-   {"img": "clothes/sun", "cap": "Pagoda St midday light"},
-   {"img": "clothes/ffw", "cap": "five-foot way"},
-   {"img": "clothes_walk/walk", "cap": "walk clip, t 0.30"},
-   {"img": "clothes_walk/walk2", "cap": "walk clip, t 0.75"},
-   {"img": "clothes/lod1", "cap": "near level"}
-  ]},
-  {"h": 560, "items": [
-   {"img": "clothes/collar", "cap": "collar: stand, roll, leaf with edge stitching; top button open"},
-   {"img": "clothes/collarB", "cap": "collar from behind"},
-   {"img": "clothes/buttons", "cap": "placket, lockstitch, four-hole button"},
-   {"img": "clothes/print20", "cap": "print and plain weave at 20 cm"}
-  ]},
-  {"h": 560, "items": [
-   {"img": "clothes/sleeve", "cap": "sleeve hem"},
-   {"img": "clothes/backfold", "cap": "drape folds at the back and under the arm"},
-   {"img": "clothes/hem", "cap": "blouse hem over the slacks"},
-   {"img": "clothes/slackhem", "cap": "slacks hem"},
-   {"img": "clothes/sandal", "cap": "sandal: moulded footbed, webbing straps, closing tab"}
-  ]}
+  {
+   "h": 640,
+   "items": [
+    {
+     "img": "clothes/front",
+     "cap": "front, idle"
+    },
+    {
+     "img": "clothes/back",
+     "cap": "back"
+    },
+    {
+     "img": "clothes_walk/walk",
+     "cap": "walk, t 0.30"
+    },
+    {
+     "img": "clothes_walk/walk2",
+     "cap": "walk, t 0.75"
+    },
+    {
+     "img": "ingame/pagoda_full",
+     "crop": [
+      0.37,
+      0.4,
+      0.57,
+      0.9
+     ],
+     "cap": "RENDER in the game, Pagoda St, 4.6 m, near level"
+    },
+    {
+     "img": "ref/fig_w",
+     "cap": "PHOTO at 5 m. Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
+    },
+    {
+     "img": "ref/fig_m",
+     "cap": "PHOTO at 7 m: how thin cloth folds and shades in this sun"
+    }
+   ]
+  },
+  {
+   "h": 420,
+   "items": [
+    {
+     "img": "clothes/print20",
+     "cap": "washed print and weave, 20 cm"
+    },
+    {
+     "img": "clothes/sleeve",
+     "cap": "sleeve end"
+    },
+    {
+     "img": "clothes/hem",
+     "cap": "blouse hem"
+    },
+    {
+     "img": "clothes/slackhem",
+     "cap": "trouser hem and buckle"
+    },
+    {
+     "img": "clothes/sandal",
+     "cap": "sandal"
+    },
+    {
+     "img": "ref/feet",
+     "cap": "PHOTO: feet and sandals at 5 m, contact shadows"
+    }
+   ]
+  }
  ],
  "numbers": [
-  "Hero level: blouse 130,064 triangles, slacks 32,592, hems / placket / collar / V binding 11,230, five buttons 1,700, sandals 11,792 (soles 7,712, straps 4,080): 187,378. Near level: blouse 32,516, slacks 8,072, same trim and sandals: 65,310. Files 8.1 MB and 2.9 MB.",
-  "Cloth solve: 16,451 (slacks) and 16,462 (blouse) points at 5 mm, about 99,000 constraints each (stretch, shear, bend, stiffened hems and neckline), collision against a 4 mm signed-distance grid of the body plus an under-bust cup; 20 to 70 s each on four cores. Edge strain after the drape: slacks mean 1.002, blouse mean 1.030.",
-  "Textures (hero level, own, per material): blouse 4 (print 2048 tiling at 16 cm = 12.8 px/mm, weave 512 tiling at 8 mm, seams and creases 2048, occlusion and wear 2048), slacks 3, trims 4 (print, weave, stitching normal 1024 x 512, stitching mask), sandal straps 3, soles and buttons none. About 120 MB on the GPU at the hero level, 31 MB at the near level (half-size maps). On disk 2.6 MB.",
-  "Body faces under the cloth: 2,700 of the base mesh's 13,378 are covered and dropped (rule in the clothes file; same rule as covered_faces() in build_clothes.py). Sandal soles are 20 mm: she stands that much higher."
+  "Hero level 188,000 triangles of clothes, near 66,000; cloth motion costs 5 springs and 4 joint angles per frame, no draws, no textures.",
+  "Springs: hem 150 /s2 stiffness, 9 /s damping, trails at most 35 mm; sleeves 260, 13, 20 mm; trouser hems 220, 12, 22 mm. Folds: 4.2 mm at a fully bent knee, 4.0 mm at a lifted hip, 24 to 30 mm apart.",
+  "Print ground sRGB (88, 98, 124), was (72, 88, 128); nothing in the print brighter than (228, 224, 216). Outsole grooves 2.5 mm deep, 11 mm apart, worn shallower under the heel edge and the ball."
+ ],
+ "score": [
+  5.5,
+  "Was about 5. At 4 to 5 m in the game the blouse, slacks and bag pass beside photographed clothes at the same size. Close up and in motion they do not."
  ],
  "differs": [
-  "The drape is one solve in one pose, then skinned: when she walks the folds ride along instead of re-forming. The blouse hem does not swing, the sleeves do not flap, the knees do not crease afresh. Needs either runtime cloth for the hem and sleeves or a few pose-driven fold shapes.",
-  "Cloth does not collide with her own hands or with what she carries: in the idle clip the fingers pass through the side of the slacks, and a bag strap would not dent the blouse.",
-  "Fold detail stops at the 5 mm solve grid (2.7 mm after subdivision): no sharp pressed creases at the elbow of the sleeve, no fine tension wrinkles radiating from buttons or the underarm seam; the small wrinkles are a baked noise, not cloth mechanics.",
-  "Collar: the leaf's front points kink where they are laid on the shoulder folds, the stand has no button or overlap at the front, there is no under-collar seam; a photograph shows a crisper roll line.",
-  "Seams are drawn (normal and shadow), not sewn: no seam allowance bulk, no puckering along the side and armhole seams, shoulder seams are missing, and the print does not break across a shoulder yoke.",
-  "Print: flat screen colours with light shading; real rotary prints show ink sitting on thread tops, slight show-through of the ground, and registration drift over metres. The repeat (16 cm) can be found if looked for.",
-  "Weave fades out beyond about 1 m by design (to avoid shimmer); close up it is a normal map on a flat sheet: no fibre fuzz on the silhouette, no pilling, no translucency of thin cloth against the light.",
-  "Slacks: read as a clean dark tube at 1.5 m; no pocket openings, no elastic gathers at the waist (hidden by the blouse), the softened front crease is only a normal-map ridge, lint and dust on dark cloth are missing.",
-  "Sandals: sole edge is a simple stepped wall with a blunt toe, no tread pattern underneath, no buckle hardware, footbed has no moulded toe ridge or logo stamp, straps do not bite into the foot (and the foot does not deform under them).",
-  "Buttons: thread is two bars, holes are not modelled; no buttonholes cut in the placket."
+  "The body of the blouse still does not re-drape: only its free ends swing, and the knee and hip folds are a fixed pattern scaled by the joint angle, not cloth mechanics. No creasing at the shoulder or elbow of the sleeve, no pull lines from the buttons, cloth does not collide with the bag.",
+  "In the photograph thin cloth shows sharp sunlit ridges and deep shadowed folds across the whole shirt; hers is smoother and flatter in the sun.",
+  "A small notch remains at the inner trouser hem at some walk frames.",
+  "Hands are kept out of the cloth by turning the whole arm outward: it is a rule, not contact, and the cloth is not pressed by the hand.",
+  "Sandals: the tread is only seen when the foot lifts; the buckle has no strap end or holes; the foot does not flatten under her weight and the footbed has no toe ridge.",
+  "Print: flat colour with light shading; no ink sitting on thread tops, no fading along the folds and seams where a washed blouse fades first.",
+  "Seams are drawn, not sewn; no pockets or elastic waist on the slacks; no lint."
  ],
- "refs": ["Maxwell Food Centre 2024 (05), (10), (11) (Commons, Bahnfrend): older women's printed blouses, dark trousers, sandals at street distance", "Kopi uncle 2023 (Commons): shirt cloth, placket and sleeve hem close up"]
+ "refs": [
+  "Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
+ ]
 }

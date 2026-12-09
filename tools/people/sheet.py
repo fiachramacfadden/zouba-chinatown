@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Builds one review sheet of the hero person as a JPEG under 600 kB.
+"""Builds one review sheet of the hero person as a JPEG under 600 kB and under 2000 px on its longer side.
 
   python3 tools/people/sheet.py <sheet>          # tools/people/sheets/<sheet>.json -> docs/people/shots/hero/<sheet>.jpg
 
 The sheet file: {"title", "sub", "rows": [{"h": px, "items": [{"img": "<set>/<shot>", "cap": "...", "crop": [x0,y0,x1,y1] (0..1)}]}],
-"numbers": [...], "differs": [...] (worst first), "refs": [...]}. Captions and numbers may quote the capture
+"numbers": [...], "score": [n, "what the score rests on"], "differs": [...] (worst first), "refs": [...]}. A
+reference photograph crop is an image like any other (put it under $ZB_OUT/hero/ref/; it is never committed) and
+its caption carries its credit. Captions and numbers may quote the capture
 statistics as {set/shot.key}. Images are the captures in $ZB_OUT/hero/ (tools/people/capture.mjs). Needs Pillow."""
 import io, json, os, re, sys, textwrap
 from PIL import Image, ImageDraw, ImageFont
@@ -94,6 +96,10 @@ def main():
     if cfg.get('numbers'):
         blocks.append(text_block(['Numbers'], font(23, True), fg))
         blocks.append(text_block([quote(n) for n in cfg['numbers']], F, fg, 215))
+    if cfg.get('score'):
+        sc, why = cfg['score']
+        blocks.append(text_block([f'Score: {sc:g} / 10. Gap to 10: {10 - sc:g}. (10 = a stranger cannot tell the render from a photograph.)'], font(23, True), (255, 214, 130)))
+        blocks.append(text_block([quote(why)], F, fg, 215))
     if cfg.get('differs'):
         blocks.append(text_block(['Still differs from a photograph (worst first)'], font(23, True), fg))
         blocks.append(text_block([f'{i + 1}. {quote(t)}' for i, t in enumerate(cfg['differs'])], F, fg, 215))
@@ -107,7 +113,7 @@ def main():
         y += b.height + pad
     out = os.path.join(REPO, 'docs', 'people', 'shots', 'hero', name + '.jpg')
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    scale = 1.0
+    scale = min(1.0, 1990 / max(W, Ht))
     while True:
         im = sheet if scale == 1 else sheet.resize((int(W * scale), int(Ht * scale)), Image.LANCZOS)
         for qv in (88, 84, 80, 76, 72, 68):

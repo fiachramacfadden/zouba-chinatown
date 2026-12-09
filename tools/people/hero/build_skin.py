@@ -42,6 +42,21 @@ def main(name, res=2048, debug=False, only=None):
     def occl(s_all, keep_mask):
         """Occlusion and thickness at the vertices of a part, cast against the whole figure."""
         ao_v, _, th_v = native.occlusion(s_all["pos"], s_all["tris"], s_all["pos"], s_all["nrm"], rays=96, maxd=0.05, thick_max=0.03)
+        # single vertices come back dark where a ray start sits on a neighbouring face (seen as a rash of dark
+        # dots on the neck and arms): a vertex is never much darker than the brightest of its neighbours, smoothed
+        from scipy import sparse
+        t = s_all["tris"]
+        n = len(ao_v)
+        ij = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]], t[:, [1, 0]], t[:, [2, 1]], t[:, [0, 2]]])
+        A = sparse.csr_matrix((np.ones(len(ij)), (ij[:, 0], ij[:, 1])), shape=(n, n))
+        A.data[:] = 1
+        opened = ao_v
+        for _ in range(3):  # three rings: the dark patches are clusters of a few vertices, real occlusion is broad
+            opened = np.maximum(opened, np.asarray((A @ sparse.diags(opened)).max(axis=1).todense()).ravel())
+        deg = np.maximum(np.asarray(A.sum(axis=1)).ravel(), 1)
+        for _ in range(3):
+            opened = 0.5 * opened + 0.5 * (A @ opened) / deg
+        ao_v = np.maximum(ao_v, 0.95 * opened)
         used = np.unique(s_all["tris"][keep_mask])
         return ao_v[used], th_v[used]
 

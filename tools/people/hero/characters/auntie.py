@@ -12,7 +12,7 @@ DETAILS = [
     ("head/head-oval", 0.35),
     ("head/head-age-incr", 0.30),
     ("head/head-scale-horiz-decr", 0.35),
-    ("chin/chin-height-incr", 0.40),
+    ("chin/chin-height-incr", 0.18),
     ("chin/chin-prominent-incr", 0.15),
     ("forehead/forehead-scale-vert-decr", 0.45),
     ("head/head-back-scale-depth-decr", 0.25),
@@ -21,14 +21,15 @@ DETAILS = [
     ("cheek/lr-cheek-bones-incr", 0.20),
     ("chin/chin-jaw-drop-incr", 0.15),
     ("neck/neck-double-incr", 0.20),
-    ("mouth/mouth-laugh-lines-in", 0.40),
-    ("mouth/mouth-angles-up", 0.20),
-    ("mouth/mouth-upperlip-volume-decr", 0.50),
-    ("mouth/mouth-lowerlip-volume-decr", 0.40),
+    ("mouth/mouth-laugh-lines-in", 0.25),
+    ("mouth/mouth-upperlip-volume-decr", 0.22),
+    ("mouth/mouth-lowerlip-volume-decr", 0.05),
     ("mouth/mouth-scale-horiz-incr", 0.15),
     ("mouth/mouth-upperlip-height-incr", 0.08),
-    ("mouth/mouth-angles-down", 0.12),
     ("mouth/mouth-scale-depth-decr", 0.30),
+    ("mouth/mouth-lowerlip-ext-up", 0.25),
+    ("mouth/mouth-philtrum-volume-incr", 0.3),
+    ("mouth/mouth-cupidsbow-incr", 0.3),
     # eyes: open and gentle, slight bags
     ("eyes/lr-eye-bag-incr", 0.30),
     ("eyes/lr-eye-scale-incr", 0.55),
@@ -42,7 +43,9 @@ DETAILS = [
     ("nose/nose-hump-decr", 0.20),
     ("nose/nose-scale-vert-incr", 0.12),
     ("nose/nose-volume-incr", 0.10),
-    ("nose/nose-scale-horiz-decr", 0.25),
+    ("nose/nose-flaring-incr", 0.35),
+    ("nose/nose-nostrils-width-incr", 0.30),
+    ("nose/nose-width3-incr", 0.25),
     ("ears/lr-ear-lobe-incr", 0.30),
     # body: soft middle, sloping shoulders, slim wrists and ankles
     ("stomach/stomach-tone-decr", 0.22),
@@ -57,14 +60,14 @@ DETAILS = [
 ]
 
 # The age sculpt (tools/people/hero/sculpt.py): 0 none, 1 a face of about seventy.
-SCULPT = dict(nasolabial=0.75, marionette=0.6, jowl=0.6, eye_bag=0.65, tear_trough=0.4, hood=0.5, temple=0.5, buccal=0.4,
-              brow_drop=0.45, lip_thin=0.15, corner_drop=0.4, neck=0.55, asymmetry=1.0, nose_droop=0.25, seed=3)
+SCULPT = dict(nasolabial=0.8, marionette=0.7, jowl=0.8, eye_bag=0.65, tear_trough=0.4, hood=0.5, temple=0.5, buccal=0.4,
+              brow_drop=0.45, lip_thin=0.15, corner_drop=0.22, neck=0.55, asymmetry=1.0, nose_droop=0.25, seed=3)
 
 # Skin (tools/people/hero/skin.py)
-SKIN = dict(tone=(190, 152, 128), age=58, sun=0.6, oil=0.62, flush=0.45, seed=7)
+SKIN = dict(tone=(186, 154, 137), age=58, sun=0.6, oil=0.62, flush=0.45, seed=7)
 
 # Eyes (tools/people/hero/build_eyes.py): dark brown
 EYES = dict(iris=(52, 30, 18), age=58, seed=11)
 
 # The face at rest (expression shapes held all the time): relaxed upper lids, lips together.
-REST = {"blinkL": 0.09, "blinkR": 0.07, "jawOpen": -0.15, "smile": 0.16, "cheekUp": 0.10}
+REST = {"blinkL": 0.09, "blinkR": 0.07, "jawOpen": -0.06, "smile": 0.05}

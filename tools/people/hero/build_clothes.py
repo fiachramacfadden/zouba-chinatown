@@ -601,11 +601,13 @@ def main(name, fast=False):
     np.savez_compressed(f"{OUT}/{name}_clothes_sim.npz", slacks_P=slacks.P, slacks_q=slacks.quads, slacks_W=slacks.W, blouse_P=blouse.P, blouse_q=blouse.quads, blouse_W=W4, blouse_posed=xb_posed)
     os.makedirs(f"{ROOT}/public/models/hero", exist_ok=True)
     trim_textures()
-    soles, straps = [], []
+    soles, straps, buckles = [], [], []
     for S, s_, sx in cloth.SIDES:
-        so, st = cloth_sandal.build(body, S, s_, sx)
+        so, st, bk = cloth_sandal.build(body, S, s_, sx)
         soles.append(so)
         straps.append(st)
+        if bk is not None:
+            buckles.append(bk)
 
     def join(ps, keys):
         out, k = {}, 0
@@ -651,6 +653,20 @@ def main(name, fast=False):
                 else:
                     details[nm] = (slacks_details(g, sinfo, r),)
             tr = details[nm][0]
+            if nm == "slacks" and lod == 0:
+                # a hem strip moves exactly as the cloth it is sewn to: weights from the nearest point of the
+                # garment (the strip's own lookup went wrong at the inseam and the hem tore into teeth at the ankle)
+                from scipy.spatial import cKDTree
+                tr["W"] = parts[nm]["W"][cKDTree(parts[nm]["pos"]).query(tr["pos"])[1]]
+                # and it lies on that cloth: a strip vertex that the pattern lookup put somewhere else (it happens
+                # where the strip crosses the inseam) is brought back, and any triangle still stretched is dropped
+                dd, ii = cKDTree(parts[nm]["pos"]).query(tr["pos"])
+                far = dd > 0.004
+                tr["pos"][far] = parts[nm]["pos"][ii[far]] + parts[nm]["nrm"][ii[far]] * 0.0005
+                e = tr["pos"][tr["tris"]]
+                longest = np.max([np.linalg.norm(e[:, i] - e[:, (i + 1) % 3], axis=1) for i in range(3)], axis=0)
+                print(f"  slacks hem strip: {int(far.sum())} stray vertices brought back, {int((longest > 0.02).sum())} stretched triangles dropped")
+                tr["tris"] = tr["tris"][longest <= 0.02]
             if nm == "blouse":
                 buttons = details[nm][1]
                 write_part(gw, root, skin, f"{name}_buttons", buttons["pos"], buttons["nrm"], buttons["tris"], buttons["W"], material="hero_button", color=buttons["color"])
@@ -661,6 +677,9 @@ def main(name, fast=False):
                 print(f"  {nm} trim: {len(tr['tris']):,} triangles" + (f", {details[nm][2]} buttons {len(details[nm][1]['tris']):,} triangles" if nm == "blouse" else ""))
         write_part(gw, root, skin, f"{name}_sandal_sole", so["pos"], so["nrm"], so["tris"], so["W"], uv=so["uv0"], material="hero_sandal_sole", color=so["color"])
         write_part(gw, root, skin, f"{name}_sandal_strap", st["pos"], st["nrm"], st["tris"], st["W"], uv=st["uv0"], uv2=st["uv1"], material="hero_sandal_strap")
+        if buckles:
+            bk = join(buckles, ("pos", "nrm", "W", "uv0", "color"))
+            write_part(gw, root, skin, f"{name}_sandal_buckle", bk["pos"], bk["nrm"], bk["tris"], bk["W"], uv=bk["uv0"], material="hero_sandal_buckle", color=bk["color"])
         total += len(so["tris"]) + len(st["tris"])
         gw.j["nodes"][root]["extras"] = {"cover": rule, "lift": cloth_sandal.SOLE}
         path = f"{ROOT}/public/models/hero/{name}_clothes_lod{lod}.glb"

@@ -11,7 +11,8 @@ import bake
 from skin import polyline, MM
 
 DEFAULT = dict(nasolabial=0.7, marionette=0.6, jowl=0.6, eye_bag=0.6, tear_trough=0.6, hood=0.6, temple=0.5, buccal=0.4,
-               brow_drop=0.4, lip_thin=0.5, corner_drop=0.5, neck=0.5, asymmetry=1.0, nose_droop=0.4, seed=3)
+               brow_drop=0.4, lip_thin=0.5, corner_drop=0.5, neck=0.5, asymmetry=1.0, nose_droop=0.4, seed=3,
+               alar=0.8, philtrum=0.5, lip_form=0.7, chin_pad=0.5, skew=1.0)
 
 
 class Sculpt:
@@ -20,9 +21,14 @@ class Sculpt:
         self.L = L
         self.u = L["face_h"] / 0.105
 
-    def _curve(self, P, pts):
-        """Distance (mm), parameter 0..1 and tangent of the nearest point of a curve."""
+    def _curve(self, P, pts, snap=False):
+        """Distance (mm), parameter 0..1 and tangent of the nearest point of a curve. snap: lay the curve on the
+        surface first (narrow forms: a curve floating a millimetre off the skin would miss it)."""
         c = polyline(pts, 0.5)
+        if snap:
+            c = P[cKDTree(P).query(c)[1]]
+            for _ in range(3):
+                c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
         d, i = cKDTree(c).query(P, workers=-1)
         t = i / max(len(c) - 1, 1)
         tan = np.gradient(c, axis=0)
@@ -48,7 +54,7 @@ class Sculpt:
         for sx, s in ((1, "l"), (-1, "r")):
             X = np.array([sx, 0, 0.0])
             side = self._g(np.minimum(p[:, 0] * sx, 0) / MM, 6)  # fade across the midline
-            a_side = 1 + asym * rng.uniform(-0.18, 0.18)  # the two halves of a face never age alike
+            a_side = 1 + asym * rng.uniform(-0.3, 0.3)  # the two halves of a face never age alike
             ala, M = L[f"ala_{s}"], L[f"mouth_{s}"]
             ci, co, lo, upl, ey = L[f"canthus_in_{s}"], L[f"canthus_out_{s}"], L[f"lid_lo_{s}"], L[f"lid_up_{s}"], L[f"eye_{s}"]
             # --- nasolabial fold: the cheek hangs over a groove that runs from the nose wing past the mouth corner
@@ -63,6 +69,12 @@ class Sculpt:
             d += (n * 1.15 + (-up) * 0.8)[:, :] * (bulge * w)[:, None] * MM
             flat = self._g(sgn + 4.0 * u, 3.0 * u) * bake.smooth(sgn, 1.5, -1.0) * env * self._g(dd, 10 * u)
             d += n * (-0.35 * flat * w)[:, None] * MM
+            # --- alar crease: the groove where the nose wing meets the cheek, and the wing swelling inside it
+            pts = [ala - X * 0.0045 + up * 0.0115 * u, ala + X * 0.001 + up * 0.0085 * u, ala + X * 0.0032 + up * 0.003 * u, ala + X * 0.0022 - up * 0.0028 * u, ala - X * 0.003 - up * 0.0048 * u]
+            dd, t, tan, cp = self._curve(p, pts, snap=True)
+            d += n * (-1.05 * self._g(dd, 1.25 * u) * np.sin(np.pi * np.clip(t * 0.9 + 0.05, 0, 1)) ** 0.5 * k["alar"] * side)[:, None] * MM
+            wc = ala - X * 0.0035 + up * 0.0035 * u
+            d += n * (0.55 * self._g(np.linalg.norm(p - wc, axis=1) / MM, 3.2 * u) * k["alar"] * side)[:, None] * MM
             # --- marionette line and jowl
             pts = [M + X * 0.0045 - up * 0.002, M + X * 0.008 - up * 0.011, M + X * 0.0085 - up * 0.022]
             dd, t, tan, cp = self._curve(p, pts)
@@ -100,6 +112,51 @@ class Sculpt:
         rel = (p - lm) / MM
         lipz = np.exp(-0.5 * ((rel[:, 0] / (20 * u)) ** 2 + (rel[:, 1] / (7.5 * u)) ** 2)) * bake.smooth(p[:, 2], lm[2] - 0.024, lm[2] - 0.014)
         d += ((-fw) * 0.9 + up * (-np.tanh(rel[:, 1] / 2.0) * 0.55)[:, None]) * (lipz * k["lip_thin"])[:, None] * MM
+        # --- philtrum: two soft columns from the base of the nose to the peaks of the upper lip, a shallow gutter between
+        sn = L["subnasale"]
+        vt = lm + up * 0.0068 * u  # top of the upper lip's red at the midline
+        for sx in (1, -1):
+            X = np.array([sx, 0, 0.0])
+            dd, t, tan, cp = self._curve(p, [sn + X * 0.003 * u, (sn + vt) / 2 + X * 0.0042 * u, vt + X * 0.0052 * u + up * 0.001], snap=True)
+            d += n * (0.42 * self._g(dd, 1.4 * u) * k["philtrum"])[:, None] * MM
+        dd, t, tan, cp = self._curve(p, [sn - up * 0.001, (sn + vt) / 2, vt], snap=True)
+        d += n * (-0.55 * self._g(dd, 2.1 * u) * np.sin(np.pi * np.clip(0.15 + 0.85 * t, 0, 1)) * k["philtrum"])[:, None] * MM
+        # --- lips: the rolled edge of the upper lip with its bow, a tubercle at the middle, the lower lip in two
+        # soft lobes, and the hollow between the lower lip and the chin
+        lf = k["lip_form"]
+        ml, mr = L["mouth_l"], L["mouth_r"]
+        bow = [mr + up * 0.0008, mr * 0.55 + vt * 0.45 + up * 0.0022 * u, vt - np.array([0.0052 * u, -0.0011, 0]), vt - up * 0.0006,
+               vt + np.array([0.0052 * u, 0.0011, 0]), ml * 0.55 + vt * 0.45 + up * 0.0022 * u, ml + up * 0.0008]
+        dd, t, tan, cp = self._curve(p, bow, snap=True)
+        d += n * (0.30 * self._g(dd, 1.0 * u) * np.sin(np.pi * t) ** 0.4 * lf)[:, None] * MM
+        d += n * (0.30 * self._g(np.linalg.norm(p - (lm + up * 0.0028 * u), axis=1) / MM, 2.8 * u) * lf)[:, None] * MM
+        for sx in (1, -1):
+            lc = lm + np.array([sx * 0.0075 * u, -0.0042 * u, -0.002])
+            d += n * (0.30 * self._g(np.linalg.norm((p - lc) * [0.7, 1, 1], axis=1) / MM, 3.6 * u) * lf)[:, None] * MM
+        lbm = L["labiomental"]
+        dd, t, tan, cp = self._curve(p, [lbm + [-0.015 * u, 0.0035, 0], lbm + [-0.007 * u, 0.0005, 0], lbm, lbm + [0.007 * u, 0.0005, 0], lbm + [0.015 * u, 0.0035, 0]], snap=True)
+        d += n * (-0.75 * self._g(dd, 2.6 * u) * np.sin(np.pi * t) ** 0.6 * lf)[:, None] * MM
+        # --- the chin's soft pad
+        d += n * (0.9 * self._g(np.linalg.norm(p - L["chin"], axis=1) / MM, 8 * u) * k["chin_pad"])[:, None] * MM
+        # --- a real face is skewed in a few definite ways, not only noisy: the nose leans, one mouth corner and one
+        # brow sit lower, the jaw is fuller on one side, one cheek has dropped further
+        sk = k["skew"]
+        if sk:
+            r2 = np.random.default_rng(self.k["seed"] + 101)
+            sg = lambda: 1.0 if r2.random() < 0.5 else -1.0
+            lat = np.array([1.0, 0, 0])
+            a = sg()
+            w_n = self._g(np.linalg.norm((p - L["nose_tip"]) * [1, 0.6, 1], axis=1) / MM, 11 * u)
+            d += lat * (a * 1.15 * r2.uniform(0.7, 1.1) * w_n * sk)[:, None] * MM
+            a = "l" if sg() > 0 else "r"
+            d += (-up) * (1.25 * r2.uniform(0.7, 1.1) * self._g(np.linalg.norm(p - L[f"mouth_{a}"], axis=1) / MM, 8 * u) * sk)[:, None] * MM
+            a = "l" if sg() > 0 else "r"
+            d += up * (1.4 * r2.uniform(0.7, 1.1) * self._g(np.linalg.norm(p - (L[f"brow_{a}"] + up * 0.004), axis=1) / MM, 13 * u) * sk)[:, None] * MM
+            a = sg()
+            d += lat * (a * 1.5 * r2.uniform(0.6, 1.0) * self._g(np.linalg.norm(p - (L["chin"] - up * 0.004), axis=1) / MM, 24 * u) * sk)[:, None] * MM
+            a = sg()
+            ck = np.array([a * 0.045 * u, L["mouth"][1] + 0.012 * u, L["mouth"][2] - 0.03])
+            d += (n * 0.9 + (-up) * 0.9) * (r2.uniform(0.7, 1.1) * self._g(np.linalg.norm(p - ck, axis=1) / MM, 13 * u) * sk)[:, None] * MM
         # --- the nose tip drops a little
         dn = np.linalg.norm(p - L["nose_tip"], axis=1) / MM
         d += ((-up) * 1.1 + fw * 0.3) * (self._g(dn, 8 * u) * k["nose_droop"])[:, None] * MM

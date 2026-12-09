@@ -197,7 +197,7 @@ class SkinBase:
         t = a - (a * n).sum(1, keepdims=True) * n
         return t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
 
-    def grow(self, sets, weight, spacing, dir_fn, length, depth, width, wobble=0.25):
+    def grow(self, sets, weight, spacing, dir_fn, length, depth, width, wobble=0.25, branch=True):
         """Fine lines over a region: appends (points, id, t, depth, width) to sets."""
         rng = self.rng
         sd = self.seeds(weight, spacing)
@@ -214,9 +214,39 @@ class SkinBase:
             return d + side * (k * 1.6 * bake.noise3(p, 2.2, sn, 2))[:, None]
 
         P, sid, t = bake.strokes(self.surf, sd, wob, ln, 0.15, rng, 0.0)
-        dp = rng.uniform(depth[0], depth[1], len(sd))[sid] * np.sin(np.pi * t) ** 0.7 * 1.3
+        # depth is uneven along a real line (deep where the skin folds most, fading in and out), and lines differ
+        # a great deal from one to the next: a few deep ones among many faint
+        per = rng.uniform(depth[0], depth[1], len(sd)) * rng.lognormal(0, 0.45, len(sd)).clip(0.3, 2.6)
+        along = 0.55 + 0.9 * np.clip(0.5 + bake.noise3(P, 2.6, seed_n + 3, 2), 0, 1)
+        dp = per[sid] * np.sin(np.pi * t) ** 0.7 * 1.3 * along
         wd = rng.uniform(width[0], width[1], len(sd))[sid]
         sets.append((P, sid, t, dp, wd))
+        # branches: about a third of the lines fork, the branch leaving at 30 to 60 degrees and running shorter
+        # and shallower; where two lines meet the skin is cut into the lozenges older skin shows
+        nb = int(len(sd) * 0.38)
+        if nb > 4 and branch:
+            pick = rng.choice(len(sd), nb, replace=False)
+            at = rng.uniform(0.2, 0.8, len(sd))
+            best = np.full(len(sd), -1)
+            err = np.full(len(sd), 9.0)
+            e = np.abs(t - at[sid])
+            o = np.argsort(e)[::-1]
+            best[sid[o]] = o  # the last write per stroke is its smallest error
+            bp = P[best[pick]]
+            ang = np.radians(rng.uniform(30, 60, 1)[0])
+
+            def fork(p, n, sn=seed_n):
+                d = wob(p, n)
+                d = d - (d * n).sum(1, keepdims=True) * n
+                d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+                side = np.cross(n, d)
+                sg = np.where(bake.noise3(p, 3.1, sn + 7, 1) > 0, 1.0, -1.0)[:, None]
+                return d * np.cos(ang) + side * np.sin(ang) * sg
+
+            P2, sid2, t2 = bake.strokes(self.surf, bp, fork, ln[pick] * rng.uniform(0.25, 0.55, nb), 0.15, rng, 0.0, both=False)
+            dp2 = per[pick][sid2] * 0.75 * (1 - t2) ** 0.8
+            wd2 = rng.uniform(width[0], width[1], nb)[sid2] * 0.85
+            sets.append((P2, sid2, t2, dp2, wd2))
 
     def carve(self, h, cav, sets, reach=0.7):
         """Cut fine-line sets into a height field (mm) and its cavity map."""
@@ -333,6 +363,8 @@ class HeadSkin(SkinBase):
             # nasolabial fold: from beside the wing, bowing out, past the mouth corner
             C.add([ala + X * 0.002 + up * 0.007, ala + X * (0.004 + j[0]) - up * 0.003, (ala * 0.45 + M * 0.55) + X * (0.012 + j[1]) + fw * 0.01,
                    M + X * (0.012 + j[2]) + up * 0.004, M + X * 0.013 - up * 0.006], 0.16 * a + 0.04, 1.7, (0.25, 0.45))
+            # the alar crease, sharp at the bottom of the groove the geometry carries
+            C.add([ala - X * 0.0045 + up * 0.0115 * u, ala + X * 0.001 + up * 0.0085 * u, ala + X * 0.0032 + up * 0.003 * u, ala + X * 0.0022 - up * 0.0028 * u, ala - X * 0.003 - up * 0.0048 * u], 0.30, 0.6, (0.3, 0.3))
             # marionette line and the small crease at the corner of the mouth
             C.add([M + X * 0.0045 - up * 0.002, M + X * (0.008 + j[3]) - up * 0.011, M + X * 0.0085 - up * 0.022], 0.14 * a, 1.4, (0.25, 0.5))
             C.add([M + X * 0.0005, M + X * 0.0035 - up * 0.0012, M + X * 0.0065 - up * 0.004], 0.25 * a + 0.08, 0.5, (0.05, 0.6))
@@ -369,9 +401,11 @@ class HeadSkin(SkinBase):
                 ln = rng.uniform(0.022, 0.048)
                 xs = np.linspace(x, min(x + ln, 0.054 * u), 6)
                 arch = 0.0035 * np.cos(np.clip(xs / (0.05 * u), -1, 1) * 1.2) - 0.002
-                pts = np.stack([xs, y + arch + rng.uniform(-0.0007, 0.0007, 6), np.full(6, 0.2)], 1)
-                C.add(pts, (0.30 if r in (1, 2) else 0.2) * a * rng.uniform(0.7, 1.1), 0.7, (0.3, 0.3))
-                x += ln + rng.uniform(-0.004, 0.006)
+                # rows are not ruled: each piece tilts, sags, and starts a little above or below its neighbour
+                tilt = rng.uniform(-0.06, 0.06) * (xs - xs.mean())
+                pts = np.stack([xs, y + arch + tilt + rng.uniform(-0.0022, 0.0022) + rng.uniform(-0.0009, 0.0009, 6), np.full(6, 0.2)], 1)
+                C.add(pts, (0.30 if r in (1, 2) else 0.2) * a * rng.uniform(0.35, 1.25), rng.uniform(0.5, 0.9), (0.3, 0.3))
+                x += ln + rng.uniform(-0.007, 0.010)
         # across the root of the nose, the crease above the chin, and under the lower lip
         n_ = L["nasion"]
         C.add([n_ + [-0.008, 0.001, 0], n_ + [0, -0.001, 0], n_ + [0.008, 0.001, 0]], 0.18 * a, 0.7, (0.4, 0.4))
@@ -441,8 +475,16 @@ class HeadSkin(SkinBase):
         keep = thin_out(p, pitch * 0.72)
         p, i = p[keep], i[keep]
         b = big[i]
-        r = (0.06 + 0.085 * b * (0.6 + 0.5 * a)) * rng.lognormal(0, 0.3, len(p))
-        d = (0.028 + 0.095 * b * (0.5 + 0.6 * a)) * rng.lognormal(0, 0.4, len(p))
+        r = (0.06 + 0.085 * b * (0.6 + 0.5 * a)) * rng.lognormal(0, 0.45, len(p))
+        d = (0.028 + 0.095 * b * (0.5 + 0.6 * a)) * rng.lognormal(0, 0.6, len(p))
+        # on an older cheek the pores are pulled into teardrops down and outward as the skin slackens; elsewhere round
+        ch = (R["cheek"] * (1 - R["nose"]))[i]
+        self.pore_long = 1 + (0.6 + 2.2 * a) * ch * rng.uniform(0.3, 1.0, len(p))
+        dv = np.stack([np.sign(p[:, 0]) * 0.45, -np.ones(len(p)), np.zeros(len(p))], 1)
+        dv += rng.normal(0, 0.25, dv.shape)
+        nn = self.N[i]
+        dv -= (dv * nn).sum(1, keepdims=True) * nn
+        self.pore_dir = dv / np.maximum(np.linalg.norm(dv, axis=1, keepdims=True), 1e-9)
         return p, r, d
 
     def height(self):
@@ -461,9 +503,12 @@ class HeadSkin(SkinBase):
         # 3. pores
         pp, pr, pd = self.pores()
         self.pore_n = len(pp)
-        d, i = cKDTree(pp).query(P, distance_upper_bound=0.5 * MM, workers=-1)
+        d, i = cKDTree(pp).query(P, distance_upper_bound=0.7 * MM, workers=-1)
         hit = np.isfinite(d)
-        x = d[hit] / MM / pr[i[hit]]
+        off = (P[hit] - pp[i[hit]]) / MM
+        al = (off * self.pore_dir[i[hit]]).sum(1)
+        ac = np.sqrt(np.maximum((off * off).sum(1) - al * al, 0))
+        x = np.hypot(al / self.pore_long[i[hit]], ac) / pr[i[hit]]
         pit = pd[i[hit]] * np.exp(-x * x)
         h[hit] -= pit
         self.pore_pit = np.zeros(len(P), np.float32)
@@ -472,6 +517,11 @@ class HeadSkin(SkinBase):
         # 4. unevenness: soft lumps a few millimetres across, more with age
         lump = (bake.noise3(P, 5.0, 11, 3) * 0.035 + bake.noise3(P, 1.6, 12, 2) * 0.016) * (0.5 + 0.7 * self.age_k)
         h += lump * skin * (1 - self.R["lips"])
+        # the chin's pebbled surface (the muscle under it pulls the skin into dimples)
+        h += -0.05 * smooth(bake.noise3(P, 1.9, 13, 2), 0.05, 0.5) * self.R["chin"] * (0.4 + 0.8 * self.age_k) * skin
+        # raised moles
+        mc, mi = self.mole_setup()
+        h += mc * self.mole_raise[mi] * skin
         # 5. the scalp and the inside surfaces stay smooth here
         self.cav = cav * skin
         return h
@@ -510,14 +560,8 @@ class HeadSkin(SkinBase):
         is_ = bake.scatter(self.tex, n_s, np.clip(wsp + 0.25 * R["face"] * R["skin"], 0, 1), rng)
         cov2, wh2 = blobs(P, P[is_], rng.lognormal(np.log(0.38), 0.4, n_s), 43, rough=0.3, soft=0.5)
         mel += cov2 * rng.uniform(0.05, 0.20, n_s)[wh2]
-        # a few moles (one slightly raised: see height())
-        n_m = 5
-        im = bake.scatter(self.tex, n_m, np.clip(R["face"] * R["skin"] - R["lips"] - R["eye_area"], 0, 1), rng)
-        self.moles = P[im]
-        self.mole_r = rng.uniform(0.5, 1.0, n_m)
-        cov3, _ = blobs(P, self.moles, self.mole_r, 44, rough=0.15, soft=0.2)
-        mel += cov3 * 1.3
-        self.mole_cov = cov3
+        # moles are laid on in albedo() (mole_setup): a mole is a clump of pigment cells, not more of the skin's
+        # own melanin, and painting it as melanin turned it orange
         # blood: cheeks, nose, ears, chin, lid margins
         fl = k["flush"]
         hem += fl * (0.14 * R["cheek"] + 0.10 * R["nose_tip"] * R["nose"] + 0.26 * R["ear"] + 0.08 * R["chin"] + 0.05 * R["forehead"])
@@ -536,6 +580,31 @@ class HeadSkin(SkinBase):
         self.venous = 0.16 * R["under_eye"] + 0.25 * smooth(self.d_lid, 9, 2) * R["skin"] + 0.3 * R["temple"] * 0.3
         sallow = 0.10 + 0.05 * bake.noise3(P, 12, 61, 2) + 0.05 * a
         return mel, hem, sallow
+
+    def mole_setup(self):
+        """Moles and the flat warty marks of older skin, where a face has them: never mirrored, never on the fold
+        lines, more on the side and lower half, one or two that everyone who knows her would name. The character
+        file may list them (SKIN['moles']: x mm from the midline (+ her left), y mm above the eye line, radius mm,
+        darkness 0..1, raised mm); otherwise four are drawn from where they are common."""
+        if hasattr(self, "mole_cov"):
+            return self.mole_cov, self.mole_i
+        L, rng = self.L, np.random.default_rng(self.k["seed"] + 500)
+        spec = self.k.get("moles")
+        if spec is None:
+            side = 1 if rng.random() < 0.5 else -1
+            spec = [(side * rng.uniform(34, 44), rng.uniform(-30, -22), rng.uniform(0.8, 1.2), 0.9, 0.10),    # outer cheek
+                    (-side * rng.uniform(26, 32), rng.uniform(-62, -56), rng.uniform(0.6, 0.9), 0.8, 0.0),   # beside the chin
+                    (side * rng.uniform(50, 56), rng.uniform(-48, -40), rng.uniform(1.0, 1.5), 0.75, 0.16),  # jaw, in front of the ear
+                    (-side * rng.uniform(46, 52), rng.uniform(14, 22), rng.uniform(1.6, 2.4), 0.38, 0.05)]   # temple: flat, pale brown
+        spec = np.array(spec, float)
+        eye_y = L["eye_l"][1]
+        pts = np.stack([spec[:, 0] * MM, eye_y + spec[:, 1] * MM, np.full(len(spec), 0.25)], 1)
+        # drop each onto the face from in front (nearest surface point to a ray is close enough at this scale)
+        xy = cKDTree(self.P[:, :2] * [1, 1]).query(pts[:, :2], k=64)[1]
+        self.moles = np.array([self.P[row][self.P[row][:, 2].argmax()] for row in xy])
+        self.mole_r, self.mole_dark, self.mole_raise = spec[:, 2], spec[:, 3], spec[:, 4]
+        self.mole_cov, self.mole_i = blobs(self.P, self.moles, self.mole_r, 44, rough=0.22, soft=0.35)
+        return self.mole_cov, self.mole_i
 
     def brows(self):
         """Eyebrow hairs as lines: returns coverage 0..1 at the texels and a height bump. Sparser and with some
@@ -589,8 +658,8 @@ class HeadSkin(SkinBase):
         # lips: little melanin, much blood, drier and paler with age; the edge is soft
         lipn = bake.noise3(P, 1.3, 71, 3)
         lips = smooth(ndimage_blur(self, lips, 0.6), 0.12, 0.8)
-        mel_l = self.m0 * 0.98 + 0.07 * lipn
-        hem_l = self.h0 + 0.24 + 0.06 * lipn
+        mel_l = self.m0 * 1.12 + 0.07 * lipn
+        hem_l = self.h0 + 0.15 + 0.06 * lipn
         mel = mel * (1 - lips) + mel_l * lips
         hem = hem * (1 - lips) + hem_l * lips
         col = skin_colour(mel, hem, sallow * (1 - lips))
@@ -599,10 +668,20 @@ class HeadSkin(SkinBase):
         mean = (col * wf[:, None]).sum(0) / wf.sum()
         self.gain = srgb2lin(np.array(self.k["tone"]) / 255.0) / mean
         col = col * self.gain[None, :]
+        # The pigment model overstates how far colour swings from place to place: cheeks and patches came out a
+        # saturated orange that no photograph of sunlit or shaded skin on Pagoda St shows (measured there, 2025-02-24:
+        # shaded skin keeps about 0.4 of its red in blue; ours kept 0.1). Variation about the tone is compressed.
+        tone_lin = srgb2lin(np.array(self.k["tone"]) / 255.0)[None, :]
+        keep_v = np.where(lips[:, None] > 0.5, 0.8, 0.55)
+        col = tone_lin * np.power(np.clip(col / tone_lin, 1e-4, None), keep_v)
         v = self.venous[:, None]
         col = col * (1 - v * np.array([0.14, 0.10, 0.02])[None, :])
         # pores and creases take a little colour (dirt, oxidised sebum, and less light getting out)
-        col *= (1 - 0.10 * np.clip(self.pore_pit, 0, 1.5))[:, None]
+        col *= (1 - (0.07 + 0.05 * R["nose"]) * np.clip(self.pore_pit, 0, 1.5))[:, None]
+        mc, mi = self.mole_setup()
+        mcol = np.array([0.060, 0.034, 0.024])[None, :] * (0.8 + 0.4 * bake.noise3(P, 0.35, 45, 2))[:, None]
+        mw = (mc * self.mole_dark[mi] * R["skin"])[:, None]
+        col = col * (1 - mw) + mcol * mw
         # scalp under the hair: paler skin peppered with follicles
         sc = R["scalp"][:, None]
         fol = smooth(bake.noise3(P, 0.55, 81, 1), 0.15, 0.6)[:, None]
@@ -615,7 +694,7 @@ class HeadSkin(SkinBase):
         under = np.clip(self.tex.blur_mm(bc, 1.6) * 2.2, 0, 1)[:, None]
         col = col * (1 - 0.32 * under) + np.array([0.05, 0.04, 0.035]) * 0.32 * under
         hair = np.where(bg[:, None] > 0.5, np.array([0.42, 0.40, 0.38])[None, :], np.array([0.028, 0.022, 0.018])[None, :])
-        col = col * (1 - bc[:, None] * 0.92) + hair * bc[:, None] * 0.92
+        col = col * (1 - bc[:, None] * 0.45) + hair * bc[:, None] * 0.45
         # the inside of the mouth and the sockets: wet mucosa
         inn = R["inner"][:, None]
         muc = np.array([0.42, 0.10, 0.09])[None, :] * (0.8 + 0.2 * bake.noise3(P, 3, 85, 2)[:, None])
@@ -633,7 +712,7 @@ class HeadSkin(SkinBase):
         rough += 0.08 * R["scalp"]
         spec = 0.78 + 0.22 * oil * R["tzone"] - 0.10 * R["neck"]
         spec = spec * (1 - 0.55 * np.clip(self.cav, 0, 1))
-        spec = spec * (1 - 0.7 * self.brow_cov)
+        spec = spec * (1 - 0.35 * self.brow_cov)
         spec = np.where(R["inner"] > 0.5, 1.0, spec)
         thin = np.exp(-thick_m / 0.0045)
         thin = np.clip(thin * (0.25 * R["ear"] + 0.55 * np.maximum(R["ear"], R["nose_tip"] * R["nose"])) + 0.04 * R["lidmask"], 0, 1) * np.clip(ao, 0, 1) ** 2  # only ears, nose wings and lids let light through
@@ -888,6 +967,9 @@ class BodySkin(SkinBase):
         col = skin_colour(mel, hem, sallow)
         # the same gain the head needed to land on the character's tone (so head and neck meet in colour)
         col = col * self.k.get("_gain", np.ones(3))[None, :]
+        # same compression of the pigment swings as on the head (see HeadSkin.albedo)
+        tone_lin = srgb2lin(np.array(self.k["tone"]) / 255.0)[None, :]
+        col = tone_lin * np.power(np.clip(col / tone_lin, 1e-4, None), 0.55)
         # veins: blue-green under thin skin
         v = self.vein[:, None]
         col = col * (1 - v * np.array([0.20, 0.10, 0.03])[None, :])

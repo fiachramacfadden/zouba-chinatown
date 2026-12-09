@@ -11,7 +11,7 @@ import { loadSkinMaps, loadSkinTexture, makeSkinMaterial } from './heroSkin';
 import { addClothes } from './heroClothes';
 import { addProps } from './heroProps';
 import { HeroLife } from './heroLife';
-import { addHair } from './heroHair';
+import { addHair, addFaceHair } from './heroHair';
 import { clusterDecimate, crowdSkin } from './heroLod';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
@@ -193,7 +193,7 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
   hero.loader = loader;
   hero._adopt(body.scene, anim.clips, anim.hip);
   const clay = opts.clay ? new THREE.MeshStandardMaterial({ color: '#a8a49c', roughness: 0.66, metalness: 0 }) : null;
-  if (clay) for (const m of hero.meshes) m.material = clay;
+  if (clay) for (const m of hero.meshes) { m.material = clay; if (m.name.endsWith('_brows') || m.name.endsWith('_fuzz')) m.visible = false; }
   else {
     const headMaps = await loadSkinMaps(name, 'head', lod);
     const headSkin = makeSkinMaterial(headMaps);
@@ -231,18 +231,19 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
       m.material = new THREE.MeshPhysicalMaterial({ color: '#a2504c', roughness: 0.3, sheen: 0.5, sheenColor: new THREE.Color('#ffb0a8') });
       m.castShadow = false;
     } else if (m.name.endsWith('_caruncle')) {
-      m.material = new THREE.MeshPhysicalMaterial({ color: '#a85f58', roughness: 0.2, sheen: 0.4, sheenColor: new THREE.Color('#ffb0a0') });
+      m.material = new THREE.MeshPhysicalMaterial({ color: '#8f6058', roughness: 0.3, sheen: 0.3, sheenColor: new THREE.Color('#e0b0a0') });
       m.castShadow = false;
     }
   }
   if (!clay) {
+    await addFaceHair(hero);
     if (opts.hair !== false) await addHair(hero);
     if (opts.clothes !== false) await addClothes(hero);
     if (opts.props !== false) await addProps(hero);
   }
   if (lod >= 2 && !clay) {
     // crowd level: weld every part on a grid, bake the resting face in, drop what cannot be seen from afar
-    const drop = ['_lashes', '_tear', '_caruncle', '_teeth', '_tongue'];
+    const drop = ['_lashes', '_tear', '_caruncle', '_teeth', '_tongue', '_fuzz'];
     for (const m of [...hero.meshes]) {
       if (drop.some((d) => m.name.endsWith(d))) { m.removeFromParent(); hero.meshes.splice(hero.meshes.indexOf(m), 1); continue; }
       if (m.name.endsWith('_hair')) continue; // the near level's locks stay: they are her outline

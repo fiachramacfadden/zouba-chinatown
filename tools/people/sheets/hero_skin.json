@@ -1,9 +1,9 @@
 {
- "title": "Hero person: skin (stage 2)",
- "sub": "Baked by code per texel in millimetres on the surface (tools/people/hero/skin.py): two-pigment colour, about 60,000 pores, fine lines grown along each region's direction, named creases, age spots; shader in heroSkin.ts. Head atlas 2048 x 4096 (8.8 texels per mm at the median), body 2048 x 2048. Face at 40 cm in three lights.",
+ "title": "Hero person: face and skin (third pass, 2026-12-09)",
+ "sub": "Face re-shaped from corrected landmarks (the nose wing sat 12 mm out on the cheek), with alar creases, philtrum, lip form, chin pad and five definite skews; neutral resting face. Skin: pigment swings compressed to measured tones, moles by rule, branching lines, stretched cheek pores, real brow hairs and fine fuzz; scatter width follows curvature. Hero level, 40 cm unless said.",
  "rows": [
   {
-   "h": 700,
+   "h": 620,
    "items": [
     {
      "img": "sheet_skin/studio",
@@ -24,7 +24,7 @@
    ]
   },
   {
-   "h": 520,
+   "h": 400,
    "items": [
     {
      "img": "sheet_skin/cheek",
@@ -32,55 +32,72 @@
     },
     {
      "img": "sheet_skin/forehead",
-     "cap": "forehead"
+     "cap": "forehead and brow hairs"
     },
     {
      "img": "sheet_skin/mouth",
-     "cap": "mouth"
+     "cap": "nose wing, philtrum, lips"
     },
     {
-     "img": "sheet_skin/ear",
-     "cap": "ear against the sun"
+     "img": "sheet_skin/neck",
+     "cap": "neck"
     }
    ]
   },
   {
-   "h": 460,
+   "h": 400,
    "items": [
     {
-     "img": "sheet_skin/hand",
-     "cap": "back of the hand"
+     "img": "ref/face_m",
+     "cap": "PHOTO, not a portrait: a man at about 7 m, face 60 px high, enlarged. Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
     },
     {
-     "img": "sheet_skin/neck",
-     "cap": "neck and the seam to the head (under the jaw)"
+     "img": "ref/face_w",
+     "cap": "PHOTO: a woman at about 5 m, enlarged. Same photograph"
     },
     {
-     "img": "skinprobe/aoHigh",
-     "cap": "1.1 m"
+     "img": "ingame/pagoda_full",
+     "crop": [
+      0.405,
+      0.42,
+      0.475,
+      0.52
+     ],
+     "cap": "RENDER at the same size: in the game, Pagoda St, 4.6 m, near level"
+    },
+    {
+     "img": "ingame/pagoda_sun",
+     "crop": [
+      0.4,
+      0.28,
+      0.62,
+      0.68
+     ],
+     "cap": "RENDER: in the game, Pagoda St, 1.6 m, hero level"
     }
    ]
   }
  ],
  "numbers": [
-  "Head: albedo, normal 2048 x 4096, packed 1024 x 2048; body: 2048 x 2048, packed 1024; detail tile 512 (12.8 mm). 4 textures of its own per skin material. Skin textures on the GPU: 245 MB hero, 61 MB near, 15 MB crowd.",
-  "Head 131,200 triangles (hero), 32,800 (near). Bake 8 minutes on four cores, no GPU.",
-  "Recipe: age 58, sun 0.6, oil 0.62, tone sRGB (190, 152, 128); every number in tools/people/hero/characters/auntie.py."
+  "Head 131,200 triangles (hero), 32,800 (near); brows 6,840 triangles of real hairs; fuzz 54,000 (hero level only). Head albedo and normal 2048 x 4096, packed 1024 x 2048; 4 textures per skin material; skin textures 245 MB hero, 61 MB near, 15 MB crowd on the GPU.",
+  "Tone asked for: sRGB (186, 154, 137). Blue kept relative to red in SHADED skin (linear): photograph 0.35 and 0.28; her face in the game with her back to the sun (an earlier frame of this pass) read (70, 64, 54), ratio 0.57: no longer orange (it was 0.1), now greyer than the photograph. Her sunlit cheek in the game (153, 92, 65); sunlit paving beside her (168, 163, 165), in the photograph (168, 167, 162).",
+  "Recipe: age 58, sun 0.6, oil 0.62; every number in tools/people/hero/characters/auntie.py. Bake 9 minutes on four cores, no GPU."
+ ],
+ "score": [
+  4.5,
+  "Was about 3. At 4 to 5 m in the game she now passes beside the photographed faces at the same size. At 40 cm a stranger would still call it a render at once."
  ],
  "differs": [
-  "No close portrait of a woman of her age could be opened on the build machine: nothing here is a side-by-side with one, which the acceptance test asks for. Judged against street photographs and one close photograph of a man's hands and hair.",
-  "Light does not really travel under the skin: the shader softens and tints, it does not scatter. Shadow edges and the nose and ear in back light are approximations; in shade the face goes flat and brown.",
-  "Face shape is still too smooth and regular for 58: cheeks and jaw are one soft surface, the nose is simplified (nostrils shallow, no alar crease), lips have little form and the resting smile sits unevenly.",
-  "Brows are hairs drawn into the texture: no height, no shadow, too short and tidy; no fine facial hair anywhere (upper lip, jaw line, hairline).",
-  "Fine lines are evenly sized strokes: real ones branch, vary far more in depth and join the pores; forehead rows look ruled.",
-  "Pores are round pits of similar size; real ones on an older cheek are stretched and uneven. No blackheads, no scars, no dry flaking.",
-  "Colour: spots and moles are placed by chance, not by the logic of a real face.",
-  "Hands: fingers are smooth cylinders between the knuckles, veins wander too much, nails are flat colour with no free edge or cuticle.",
-  "Neck: rings are faint; the seam to the head is matched in colour but the relief changes character across it."
+  "No close portrait of an older Singaporean or Southeast Asian Chinese woman could be fetched: the build machine refuses Wikimedia Commons and every other image host. The face is therefore still NOT judged side by side with a portrait at 40 cm; the only real faces that could be opened are about 60 px high in a dated street photograph, shown here enlarged beside her at the same size.",
+  "Skin is too even and too clean: one tone with soft variation, where real skin of 58 has blotches with edges, broken capillaries, sallow and grey patches, shine that breaks up on dry areas, and makeup or none. The compression that removed the orange also removed some life.",
+  "Light does not travel under the skin: the wrap is wider on curved parts and shut off behind the form, but there is no true scattering. Shadow edges, the nose and the ears in back light are approximations, and in open shade the face is still flatter than a photograph.",
+  "Eyes: lids are thick and simple, the lower lid has no wet edge reading at 40 cm, lashes are sparse and even, the whites are too clean and the gaze is glassy.",
+  "Lips: better formed, still a smooth band; no dry skin, no fine vertical breaks in the border, colour too uniform. The corners sit a little glum.",
+  "Lines are relief only: no pigment or shine change along them, crow's feet too orderly, neck rings faint.",
+  "Fuzz is 9,000 hairs where a face has hundreds of thousands; it only shows against a light. Brow hairs thin out to dots beyond 1.5 m in the game.",
+  "Ears, hands and nails were not touched in this pass (fingers still smooth cylinders, nails flat)."
  ],
  "refs": [
-  "Pagoda St 2025-02-24 (Commons, Bah)",
-  "Maxwell Food Centre interiors 2024 (Commons, Bahnfrend)",
-  "a kopi stall worker at 1 m, 2023 (Commons: skin of hands and forearm, hair strands, shirt cloth)"
+  "Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
  ]
 }
