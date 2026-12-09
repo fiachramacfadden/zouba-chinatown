@@ -169,7 +169,7 @@ export function cockpitStaticGeometry(spec: CockpitSpec, key: string) {
  * Add the turning steering wheel to a vehicle and register its driving position. The static parts
  * (cockpitStaticGeometry) are merged into the vehicle's own trim by the caller.
  */
-export function addCockpit(group: THREE.Object3D, spec: CockpitSpec, parent: THREE.Object3D = group): Cockpit {
+export function addCockpit(group: THREE.Object3D, spec: CockpitSpec, parent: THREE.Object3D = group, offset?: THREE.Vector3): Cockpit {
   const d = DEF[spec.kind];
   const L = cockpitLayout(spec);
   const wheel = new THREE.Mesh(steeringWheelGeometry(spec.kind, L.rimR, L.tube), paletteMaterial());
@@ -188,7 +188,12 @@ export function addCockpit(group: THREE.Object3D, spec: CockpitSpec, parent: THR
   wheel.userData.zbDoorPart = true;
   wheel.userData.zbNoDent = true;
   parent.add(holder);
-  const c: Cockpit = { wheel, rimR: L.rimR, tubeR: L.tube, hip: spec.hip.clone(), footR: L.footR, footL: L.footL, ratio: d.ratio, recline: d.recline, grip: spec.kind === 'bus' ? 0.12 : 0.1 };
+  // `offset`: where the parent's origin is in the vehicle (a lorry's cab sits forward on its chassis)
+  if (offset) {
+    L.footR.add(offset);
+    L.footL.add(offset);
+  }
+  const c: Cockpit = { wheel, rimR: L.rimR, tubeR: L.tube, hip: offset ? spec.hip.clone().add(offset) : spec.hip.clone(), footR: L.footR, footL: L.footL, ratio: d.ratio, recline: d.recline, grip: spec.kind === 'bus' ? 0.12 : 0.1 };
   group.userData.zbCockpit = c;
   return c;
 }

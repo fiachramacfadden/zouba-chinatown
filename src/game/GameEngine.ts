@@ -49,7 +49,7 @@ import { releaseFollower, startFollower, updateFollower, type FollowState } from
 import { Crowd, ShovePose } from './body/crowd';
 import type { CarBox, RagdollWorld } from './body/ragdoll';
 import { buildSedan, fleetEntry, setCarLamps, sgPlate } from './sedan';
-import { driverDoorSpan as modelDoorSpan, getBodyMaterial, glassMaterial } from './carModels';
+import { driverDoorSpan as modelDoorSpan, driverSeatOrigin, getBodyMaterial, glassMaterial } from './carModels';
 import { LORRY_CAB_Z } from './lorry';
 import { buildSgBus, stopsAlongLane, CHINATOWN_ROUTES, type BusType } from './transit';
 import { pedAspect, pedCrossingsFor, projectOnLane, stopPointsFor, vehicleAspect } from './trafficSignals';
@@ -3418,7 +3418,7 @@ export class GameEngine {
       // Police body: door proxy in its white paint, sized from the wheel track.
       let wx = 0.83;
       for (const w of got.wheels) wx = Math.max(wx, Math.abs(w.position.x));
-      g.userData.zbDoorInfo = { halfW: wx + 0.12, mat: new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.3, metalness: 0.1 }), y0: 0.3, y1: 0.92, roof: 1.38 };
+      g.userData.zbDoorInfo = { halfW: wx + 0.12, mat: new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.3, metalness: 0.1 }), y0: 0.3, y1: 0.92, roof: 1.38, seat: driverSeatOrigin('sedan') };
     }
     this.chaos.addStars(1, 'You stole a police car!');
     const inst: LiveSpotInstance = {

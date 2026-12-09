@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { buildLorry, type LorryBody, type LorryCargo } from './lorry';
 import { uOfZ } from './carBody';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SPECS, STYLE_CFG, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, sequentialIndex, setBodyLamps, wheelGeometry } from './carModels';
+import { addCockpit } from './vehicles/cockpit';
+import { SPECS, STYLE_CFG, farWheelGeometry, cockpitSpec, driverSeatOrigin, getBodyMaterial, getStyle, glassMaterial, lodShadowBody, paletteMaterial, sequentialIndex, setBodyLamps, wheelGeometry } from './carModels';
 
 export type CarStyle = 'sedan' | 'suv' | 'prius' | 'premium' | 'hatch' | 'mpv' | 'van';
 /** Every traffic / parked body type: the lofted cars plus the lorry. */
@@ -40,6 +41,8 @@ export interface SedanParts {
   /** Full-detail meshes (shown near) and the merged far body (shown beyond the LOD distance). */
   near: THREE.Object3D[];
   far: THREE.Mesh[];
+  /** Force a level (0 near, 1 mid, 2 far) instead of the car choosing mid / far by distance itself. */
+  setLod?: (level: 0 | 1 | 2) => void;
 }
 
 
@@ -228,11 +231,37 @@ export function buildSedan(opts: SedanOptions): SedanParts {
       wheels.push(w);
     }
   }
+  // Three levels: near (the engine shows `near`), then with the coarse body shown, mid (lighter wheels) and,
+  // past 90 m, far (a few hundred triangles: the body as a low hull, wheels as drums). The far body is drawn
+  // every frame (as the body or as the shadow caster), so its render callback keeps the level.
+  const wMid = wheelGeometry(spec.wheelR, STYLE_CFG[o.style].wheel, false, STYLE_CFG[o.style].rim), wFar = farWheelGeometry(spec.wheelR);
+  let level = 0, forced = -1;
+  const apply = (l: number) => {
+    if (l === level) return;
+    level = l;
+    for (const w of wheels) (w as THREE.Mesh).geometry = l === 0 ? wg : l === 1 ? wMid : wFar;
+    farBody.geometry = l === 2 ? st.far2 : st.far;
+  };
+  const wp = new THREE.Vector3();
+  farBody.onBeforeRender = (_r, _s, camera) => {
+    if (forced >= 0 || !(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+    if (farBody.material !== bodyMat) return apply(0);
+    apply(group.getWorldPosition(wp).distanceToSquared(camera.position) > 90 * 90 ? 2 : 1);
+  };
+  const setLod = (l: 0 | 1 | 2) => {
+    forced = l;
+    for (const m of near) m.visible = l === 0;
+    for (const m of far) m.visible = l !== 0;
+    apply(l);
+  };
   // Driver's door info for the engine's GTA-style entry (hinged door proxy in the paint colour).
   const belt = st.shape.section(0).yB;
-  group.userData.zbDoorInfo = { halfW: spec.hwMax[1][1], mat: getPaint(color), y0: 0.3, y1: belt, roof: st.shape.section(-0.4).yT - 0.06 };
+  group.userData.zbDoorInfo = { halfW: spec.hwMax[1][1], mat: getPaint(color), y0: 0.3, y1: belt, roof: st.shape.section(-0.4).yT - 0.06, seat: driverSeatOrigin(o.style) };
+  // the driving position: the steering wheel is its own node (it turns with the front wheels)
+  addCockpit(group, cockpitSpec(o.style));
+  near.push(group.getObjectByName('zbSteeringColumn')!);
   group.userData.vehicleKind = o.style;
-  return { group, wheels, detail, small, taxi, near, far };
+  return { group, wheels, detail, small, taxi, near, far, setLod };
 }
 
 /** Night: headlamps, tail lamps and the LED strips glow on every car body. */

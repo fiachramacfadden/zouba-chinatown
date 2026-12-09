@@ -121,9 +121,9 @@ const hl = Math.max(box.max.z, -box.min.z), hw = Math.min(1.4, Math.max(box.max.
 
 // seat and wheel positions for the close-ups
 const isBus = Boolean(built.bus);
-const seat = isBus ? busPlan(built.bus!).driverSeat.clone() : new THREE.Vector3(-0.36, 0.45, -0.1);
-const cockpit = group.userData.zbCockpit as { seat?: THREE.Vector3 } | undefined;
-if (cockpit?.seat) seat.copy(cockpit.seat);
+// hip point of the driving seat per vehicle (fixed here, so before and after are framed alike)
+const SEATS: Record<string, [number, number, number]> = { van: [-0.38, 0.72, 0.9], lorry: [-0.38, 0.98, 1.72], mpv: [-0.38, 0.75, 0.75], suv: [-0.38, 0.62, -0.05], hatch: [-0.38, 0.58, -0.07] };
+const seat = isBus ? busPlan(built.bus!).driverSeat.clone() : new THREE.Vector3(...(SEATS[V] ?? [-0.36, 0.45, -0.1]));
 const head = seat.clone().add(new THREE.Vector3(0, 0.62, 0));
 const fw = built.wheels.find((w) => w.userData.front && w.position.x < 0) ?? built.wheels[0];
 
@@ -141,7 +141,7 @@ const CAMS: Record<string, () => void> = {
   interior: () => {
     camera.fov = 62;
     if (isBus) { camera.position.set(0.62, seat.y + 0.8, seat.z - 0.25); tgt.set(seat.x, seat.y + 0.28, seat.z + 0.42); }
-    else { camera.position.set(0.3, head.y + 0.02, head.z - 0.55); tgt.set(seat.x * 0.7, head.y - 0.32, head.z + 0.9); }
+    else { camera.position.set(0.42, head.y - 0.02, head.z + 0.12); tgt.set(seat.x, head.y - 0.33, head.z + 0.3); }
   },
 };
 if (CAMS[CAM]) CAMS[CAM]();

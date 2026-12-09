@@ -1,0 +1,255 @@
+{
+ "busDouble": {
+  "near": {
+   "tris": 156750,
+   "draws": 37,
+   "calls": 44,
+   "textures": 12,
+   "texMB": 33.7
+  },
+  "mid": {
+   "tris": 27004,
+   "draws": 23,
+   "calls": 29,
+   "textures": 6,
+   "texMB": 25.4
+  },
+  "far": {
+   "tris": 344,
+   "draws": 3,
+   "calls": 4,
+   "textures": 4,
+   "texMB": 24.6
+  }
+ },
+ "busSingle": {
+  "near": {
+   "tris": 105480,
+   "draws": 34,
+   "calls": 41,
+   "textures": 11,
+   "texMB": 26.8
+  },
+  "mid": {
+   "tris": 23244,
+   "draws": 21,
+   "calls": 27,
+   "textures": 6,
+   "texMB": 18.8
+  },
+  "far": {
+   "tris": 244,
+   "draws": 3,
+   "calls": 4,
+   "textures": 4,
+   "texMB": 18
+  }
+ },
+ "taxi": {
+  "near": {
+   "tris": 48170,
+   "draws": 10,
+   "calls": 12,
+   "textures": 7,
+   "texMB": 24.9
+  },
+  "mid": {
+   "tris": 7924,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 24.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 24.1
+  }
+ },
+ "sedan": {
+  "near": {
+   "tris": 47898,
+   "draws": 9,
+   "calls": 11,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 7924,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  }
+ },
+ "premium": {
+  "near": {
+   "tris": 46858,
+   "draws": 9,
+   "calls": 11,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 7204,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  }
+ },
+ "suv": {
+  "near": {
+   "tris": 46882,
+   "draws": 9,
+   "calls": 11,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 7204,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  }
+ },
+ "hatch": {
+  "near": {
+   "tris": 46858,
+   "draws": 9,
+   "calls": 11,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 7204,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  }
+ },
+ "mpv": {
+  "near": {
+   "tris": 49558,
+   "draws": 9,
+   "calls": 11,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 7924,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  }
+ },
+ "van": {
+  "near": {
+   "tris": 47082,
+   "draws": 9,
+   "calls": 11,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 8596,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 428,
+   "draws": 6,
+   "calls": 7,
+   "textures": 5,
+   "texMB": 9.1
+  }
+ },
+ "lorry": {
+  "near": {
+   "tris": 65560,
+   "draws": 11,
+   "calls": 13,
+   "textures": 6,
+   "texMB": 9.1
+  },
+  "mid": {
+   "tris": 38254,
+   "draws": 8,
+   "calls": 9,
+   "textures": 6,
+   "texMB": 9.1
+  },
+  "far": {
+   "tris": 38254,
+   "draws": 8,
+   "calls": 9,
+   "textures": 6,
+   "texMB": 9.1
+  }
+ },
+ "police": {
+  "near": {
+   "tris": 48862,
+   "draws": 15,
+   "calls": 17,
+   "textures": 6,
+   "texMB": 24.1
+  },
+  "mid": {
+   "tris": 48862,
+   "draws": 15,
+   "calls": 17,
+   "textures": 6,
+   "texMB": 24.1
+  },
+  "far": {
+   "tris": 48862,
+   "draws": 15,
+   "calls": 17,
+   "textures": 6,
+   "texMB": 24.1
+  }
+ }
+}
