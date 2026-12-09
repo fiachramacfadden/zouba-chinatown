@@ -3,7 +3,7 @@ import { setStreetSignsNight } from './streetSigns';
 import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { initKtx, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, releaseUploadedKtx, startTextureUpgrades } from './ktx';
+import { initKtx, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, recycleIdleKtxWorkers, releaseUploadedKtx, startTextureUpgrades } from './ktx';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -1993,6 +1993,7 @@ export class GameEngine {
         const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
         carGroup.position.set(smp.x, 0.04, smp.z);
         carGroup.rotation.y = smp.heading;
+        carGroup.name ||= 'roadVehicle'; // memory reports list it by name (it was one of many unnamed Groups)
         this.scene.add(carGroup);
 
         this.trafficVehicles.push({
@@ -2058,7 +2059,7 @@ export class GameEngine {
    * Sources drawn only by the static city: each with every texture that samples it. Anything a person,
    * vehicle, the player or the photo sky also uses, or whose canvas another source shares, is left out.
    */
-  private staticTextureSources() {
+  private staticTextureSources(forHalving = false) {
     const dynamicRoots = new Set<THREE.Object3D>([this.playerRoot]);
     if (this.tiles) dynamicRoots.add(this.tiles.group); // tile photos are released as they load
     for (const p of this.people) dynamicRoots.add(p.obj);
@@ -2067,7 +2068,10 @@ export class GameEngine {
     const isDynamicRoot = (o: THREE.Object3D) => {
       if (dynamicRoots.has(o)) return true;
       if (o.userData?.halfLen !== undefined || (o as any).vehicleState) return true;
-      if (/park|fleet|car|bus|taxi|lorry|van|police|vehicle|people|person|player|photo|sky/i.test(o.name || '')) return true;
+      // two static buildings whose names happen to contain "park", "people" and "sky": their canvases are
+      // painted once like the rest of the city's (the low tier's half-size pass leaves them as they were)
+      const building = !forHalving && /^(peoples-park-complex|skyline-massing)$/.test(o.name || '');
+      if (!building && /park|fleet|car|bus|taxi|lorry|van|police|vehicle|people|person|player|photo|sky/i.test(o.name || '')) return true;
       let skinned = false;
       o.traverse((c) => {
         if ((c as any).isSkinnedMesh) skinned = true;
@@ -2134,7 +2138,7 @@ export class GameEngine {
   private halveStaticTexturesForLowTier() {
     if (this.quality.tier !== 'low') return;
     let n = 0, saved = 0;
-    for (const [src, list] of this.staticTextureSources()) {
+    for (const [src, list] of this.staticTextureSources(true)) {
       if (list.some((t) => isUploaded(this.renderer, t))) continue;
       const d = src.data as { width: number; height: number };
       if (d.width * d.height < 1024 * 1024) continue;
@@ -2317,7 +2321,11 @@ export class GameEngine {
       for (const ms of [15000, 60000, 180000]) window.setTimeout(() => this.releaseStaticTextureCopies(), ms);
       // vertex arrays: two sweeps to see what is static, then every half minute for what arrives later
       for (const ms of [4000, 10000, 20000]) window.setTimeout(() => this.releaseStaticGeometry(), ms);
-      window.setInterval(() => this.releaseStaticGeometry(), 30000);
+      window.setInterval(() => {
+        this.releaseStaticGeometry();
+        // the texture transcoders' WebAssembly heaps go once loading has been quiet for an interval
+        recycleIdleKtxWorkers();
+      }, 30000);
       // landmarks and civic buildings that finish loading behind the title join the sky-visibility field
       window.setTimeout(() => this.bakeWorldAO(), 12000);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
@@ -3053,6 +3061,7 @@ export class GameEngine {
       const smp = samplePolyline(path.points, path.cumLengths, dist);
       b.group.position.set(smp.x, 0.04, smp.z);
       b.group.rotation.y = smp.heading;
+      b.group.name ||= 'transitBus';
       this.scene.add(b.group);
       this.transitBuses.push({ group: b.group, wheels: b.wheels, path, dist, v: path.speed, halfLen: b.halfLen, halfWid: b.halfWid, type, served: -1, dwellUntil: 0, side: 0 });
     });

@@ -537,6 +537,26 @@ export function ktxIdle(ms = 8000): Promise<void> {
 }
 
 /**
+ * The transcoder workers each keep a WebAssembly heap grown to the largest texture they have handled,
+ * for as long as they live. Once no file has been loaded for a whole interval between two calls, and
+ * nothing is queued, end them; three's pool starts fresh ones at the next load.
+ */
+let loadsAtLastCheck = -1;
+export function recycleIdleKtxWorkers(): number {
+  const pool = (loader as unknown as { workerPool?: { pool: Worker[]; queue: unknown[]; workerStatus: number; dispose(): void } } | null)?.workerPool;
+  if (!pool) return 0;
+  const loads = stats.files + stats.reloads + stats.fallbacks + stats.failed;
+  const quiet = loads === loadsAtLastCheck;
+  loadsAtLastCheck = loads;
+  let busy = false;
+  for (const rec of records.values()) if (rec.state === 'loading' || rec.reloading || rec.upgrading) busy = true;
+  if (!quiet || busy || pool.queue.length || pool.workerStatus !== 0 || !pool.pool.length) return 0;
+  const n = pool.pool.filter(Boolean).length;
+  pool.dispose();
+  return n;
+}
+
+/**
  * Drop the page's compressed copy of every file whose textures are all on the GPU. Called with the
  * engine's other release sweeps. Returns bytes still held.
  */

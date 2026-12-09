@@ -9,6 +9,7 @@
 // ceiling coves, CCTV domes, the wheelchair bay opposite the exit door, teal SimplyGo readers, the
 // glazed cab partition and a next-stop screen (Chinese and English) behind the cab. Shared geometry per
 // bus type (a handful of draw calls); the screens are per bus.
+import { releaseAfterUpload } from '../gpuMemory';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -184,6 +185,7 @@ function vinyl(type: BusType) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  releaseAfterUpload(t);
   floorTexs.set(type, t);
   return t;
 }
@@ -569,6 +571,7 @@ function atlas() {
   atlasTex = new THREE.CanvasTexture(c);
   atlasTex.colorSpace = THREE.SRGBColorSpace;
   atlasTex.anisotropy = 4;
+  releaseAfterUpload(atlasTex);
   return atlasTex;
 }
 
