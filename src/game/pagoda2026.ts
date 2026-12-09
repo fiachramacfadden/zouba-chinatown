@@ -238,8 +238,12 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
 
   // ---- 1. the giant takeaway cup, on a low timber plinth, in front of the north five-foot way
   {
-    const [cx, cz] = W(9.6, 3.0);
-    const H = 1.78, rb = 0.44, rt = 0.5;
+    // (placed against the fitted v04 camera: the photo has it a metre further north than first guessed)
+    const [cx, cz] = W(9.9, 4.0);
+    // (scaled to 0.72 against the fitted v04 camera: at the same ground distance the photo's cup is 240 px tall and
+    // 115 px wide where ours read 315 and 170)
+    const K = 0.72;
+    const H = 1.78 * K, rb = 0.44 * K, rt = 0.5 * K;
     const body = new THREE.CylinderGeometry(rt, rb, H, low ? 20 : 40, 1, true);
     body.translate(0, Y0 + 0.14 + H / 2, 0);
     const cupMat = new THREE.MeshStandardMaterial({ map: cupTexture(), roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
@@ -255,14 +259,15 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       [0.0, 0.22], [0.2, 0.22], [0.34, 0.2], [0.44, 0.16], [0.48, 0.1], [0.52, 0.08], [0.54, 0.04], [0.54, 0.0], [0.5, -0.02], [0.49, 0.0],
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const lid = new THREE.Mesh(new THREE.LatheGeometry(lidPts, low ? 20 : 40), white);
+    lid.scale.setScalar(K);
     lid.position.set(cx, Y0 + 0.14 + H, cz);
     lid.castShadow = true;
     root.add(lid);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(rb + 0.02, rb + 0.03, 0.06, 32), white);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(rb + 0.015, rb + 0.022, 0.05, 32), white);
     foot.position.set(cx, Y0 + 0.17, cz);
     root.add(foot);
     // plinth: dark stained timber deck
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 1.3), new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: 0.75 }));
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 1.0), new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: 0.75 }));
     plinth.position.set(cx, Y0 + 0.07, cz);
     plinth.rotation.y = yawOf(1, 0);
     plinth.receiveShadow = plinth.castShadow = true;
@@ -444,8 +449,8 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     addPavilionBooth(root, { x: bx, z: bz, yaw: face });
     const [cx, cz] = W(11.2, 5.2);
     addABoard(root, { x: cx, z: cz, yaw: yawOf(-1, -0.25), colour: '#f2c230', title: 'Traditional massage' });
-    const [dx, dz] = W(12.3, 6.4);
-    addLedSign(root, { x: dx, y: 3.05, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.62 });
+    const [dx, dz] = W(13.4, 4.9);
+    addLedSign(root, { x: dx, y: 2.65, z: dz, yaw: yawOf(-1, 0), glyph: '$', colour: '#3b7bff', size: 0.62 });
     addFiveFootClutter(root, { a: W(13.5, 7.6), b: W(22, 7.6), depth: 1.2, seed: 11, y: Y0 + 0.03 });
     // where people stop on this side in the 2026-01-10 photo, 10 to 20 m from the camera: the heritage booth, the
     // A-board, and the shop racks along the kerb (browseSpots: the crowd's stall stops)

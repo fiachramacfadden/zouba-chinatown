@@ -499,7 +499,8 @@ float paveH = slab ? slabH * 0.06 : dot(pc, vec3(0.3, 0.55, 0.15));
   // food oil, drink and footfall have warmed and darkened the grey units, cleaned unevenly in broad clouds
   if (pk == 1) {
     // (a crop judge found 0.77/0.68/0.63 too dark and pink: a light warm grey, darker in discrete stains)
-    pc *= vec3(0.86, 0.81, 0.78);
+    // (0.86/0.81/0.78 left the sunlit paving at 178 against the photo's 162 and still cool: midway)
+    pc *= vec3(0.8, 0.735, 0.69);
     float cl = zbN(pw * 0.45 + 9.1) - 0.5, cl2 = zbN(pw * 1.6 + 2.3) - 0.5;
     pc *= 1.0 + 0.36 * cl + 0.2 * cl2;
     float blot = smoothstep(0.6, 0.74, zbN(pw * 1.1 + 21.7)) * (0.55 + 0.45 * zbN(pw * 7.0));
