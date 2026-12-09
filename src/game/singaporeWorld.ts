@@ -18,7 +18,7 @@ import { buildLtaBusStop } from './busStop';
 import { heroGroundEnabled } from './ground/hero/switch';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
 import { loadLtaKerbs, loadLtaRoadData } from './ltaRoadPaint';
-import { fitRoadsToKerbs, setFittedRoads } from './kerbFit';
+import { fitRoadsToKerbs, setFittedRoads, setRawRoads } from './kerbFit';
 import { buildBuddhaToothTemple } from './buddhaTooth';
 import { buildHeroTemple, heroTempleEnabled } from './landmarks/hero/buddhaToothHero';
 import { loadSculptLib } from './landmarkSculpt';
@@ -1143,6 +1143,10 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       // carriageways re-centred and re-widened onto the LTA kerb lines (kerbFit.ts), before the tile
       // mask, kerbs, paint, trees and bus stops are laid from them
       const kerbs = await ltaKerbs;
+      // each road keeps its OSM index through the fit (the traffic lane graph joins the fitted pieces
+      // back onto the OSM junctions: traffic/laneGraph.ts)
+      data.roads.forEach((r, i) => ((r as { src?: number }).src = i));
+      setRawRoads(data.roads.slice());
       if (kerbs) {
         const tFit = performance.now();
         const fit = fitRoadsToKerbs(data.roads, kerbs, data.buildings);

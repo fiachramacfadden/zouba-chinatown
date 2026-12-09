@@ -558,18 +558,17 @@
    "group": "vehicles",
    "cls": "Traffic life (density, flow, behaviour)",
    "score": 1,
-   "owner": "",
+   "owner": "am-traffic",
    "st": 5,
    "cl": 3,
    "render": "a/a_crowd.png",
    "ref": "set7/street/Light_trails_at_night_-_Chinatown_-_Singapore.jpg",
    "gaps": [
-    "10 cars and 4 buses, all on South Bridge Rd; every other road is empty",
-    "No queues at lights, no turning, no taxis stopping, no deliveries double-parked",
-    "Parked cars never leave or arrive",
-    "No horn, brake light or indicator behaviour visible"
+    "Default build unchanged (opt-in ?heroTraffic=1, self-assessed 2/10 awaiting an independent re-score): with it, every road carries traffic, but frames near the camera are still too thin and queues hold too long (sheets in shots/traffic/)",
+    "Density, mix, signal timing and dwell times are not measured (no counts or video); no buses off the South Bridge Rd spine",
+    "Headlamps do not light the road; lamps are flat quads; models, sound and camera look owned elsewhere"
    ],
-   "missing": "traffic video stills of SBR / New Bridge Rd at peak"
+   "missing": "vehicle counts per lane per minute and 2-min videos of SBR, New Bridge Rd, Eu Tong Sen St at 08/12/18/22h; signal cycle at SBR/Maxwell/Neil"
   },
   {
    "id": "crowd",

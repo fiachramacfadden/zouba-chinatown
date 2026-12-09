@@ -379,3 +379,12 @@ export function setFittedRoads(r: FitRoad[]) {
 export function getFittedRoads(): FitRoad[] | null {
   return fitted;
 }
+
+let rawRoads: FitRoad[] | null = null;
+/** The OSM roads before the fit (each fitted piece keeps its road's index in `src`), for the lane graph. */
+export function setRawRoads(r: FitRoad[]) {
+  rawRoads = r;
+}
+export function getRawRoads(): FitRoad[] | null {
+  return rawRoads;
+}
