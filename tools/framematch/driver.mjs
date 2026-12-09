@@ -134,6 +134,27 @@ async function shot(c) {
     c
   );
   await waitFrames(c.frames ?? 8);
+  // c.clear (m): wait (up to ~10 s) until nobody of the crowd stands inside that distance in front of the lens,
+  // as a photographer waits for a passer-by to step out of the frame
+  for (let i = 0; c.clear && i < 40; i++) {
+    const near = await p.evaluate((d) => {
+      const z = window.__zb;
+      const ag = window.__crowd && window.__crowd.director && window.__crowd.director.agents;
+      if (!ag) return 99;
+      const cam = z.camera;
+      const fx = -Math.sin(cam.rotation.y), fz = -Math.cos(cam.rotation.y);
+      let m = 99;
+      for (const a of ag) {
+        const dx = a.x - cam.position.x, dz = a.z - cam.position.z;
+        const fwd = dx * fx + dz * fz;
+        if (fwd < -0.5) continue;
+        m = Math.min(m, Math.hypot(dx, dz));
+      }
+      return m;
+    }, c.clear);
+    if (near >= c.clear) break;
+    await waitFrames(10);
+  }
   if (c.settle) await p.evaluate(() => window.__zb.pipeline.photoCam && window.__zb.pipeline.photoCam.settle());
   if (c.settle) await waitFrames(3);
   // overlays that appeared while the frames ran (interaction prompts, toasts): hidden again before the shot
