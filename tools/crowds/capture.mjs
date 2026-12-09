@@ -73,6 +73,7 @@ for (const v of views) {
   await p.screenshot({ path: `${prefix}_${v.n}.png` });
   await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);
   console.log('shot', v.n, JSON.stringify({ inFrame: st.inFrame, frameMs: st.frameMs, bound: st.crowd?.bound, agents: st.crowd?.agents, far: st.crowd?.far }));
+  if (process.env.ZB_DUMP) st.dump = await p.evaluate((v) => { const c = window.__crowd; if (!c) return null; const near = (o) => Math.hypot(o.x - v.x, o.z - v.z) < 120; const L = c.director.layout(); return { agents: c.director.dump().filter(near), lanes: L.lanes.filter((l) => l.pts.some((q) => Math.hypot(q[0] - v.x, q[1] - v.z) < 120)), fixed: L.fixed.filter(near) }; }, v);
   out.push({ view: v, ...st });
 }
 fs.writeFileSync(`${prefix}.json`, JSON.stringify({ views: out, logs }, null, 1));
