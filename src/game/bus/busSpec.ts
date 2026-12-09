@@ -6,9 +6,10 @@ import * as THREE from 'three';
 export type BusType = 'single' | 'double';
 
 export const BUS_DIMS: Record<BusType, { L: number; W: number; H: number; axles: number[] }> = {
-  // Mercedes-Benz Citaro (O530 facelift, rigid two-door): 11.95 x 2.55 m, 3.08 m to the roof skin (the
-  // air-conditioning pods stand above it), front overhang 2.705 m, wheelbase 5.845 m (docs/vehicles/REFS.md)
-  single: { L: 11.95, W: 2.55, H: 3.08, axles: [3.27, -2.575] },
+  // Mercedes-Benz Citaro (O530 facelift, rigid two-door): 11.95 x 2.55 m, front overhang 2.705 m, wheelbase
+  // 5.845 m. The roof skin is 2.92 m up (measured by ratio to the tyres in two photographs); the type's
+  // 3.08 m overall height is to the top of the air-conditioning pod (docs/vehicles/REFS.md)
+  single: { L: 11.95, W: 2.55, H: 2.92, axles: [3.27, -2.575] },
   // Alexander Dennis Enviro500 MMC (facelift) as run in Singapore: 12.5 x 2.55 x 4.3 m (maker's sheet);
   // axle positions measured from photographs (docs/vehicles/REFS.md): steer 2.65 m, tag 7.85 m, drive 9.35 m from the nose
   double: { L: 12.5, W: 2.55, H: 4.3, axles: [3.6, -1.6, -3.1] },
@@ -32,9 +33,9 @@ export const REAR_RISE: Record<BusType, number> = { single: 0.34, double: 0 };
 export const WELL_TOP = WHEEL_R * 2 + 0.16;
 /** Plan-view corner radius of the body, roof-edge radius, windscreen bulge (m). */
 export const CORNER = 0.25;
-export const ROOF_R: Record<BusType, number> = { single: 0.2, double: 0.16 };
+export const ROOF_R: Record<BusType, number> = { single: 0.07, double: 0.16 };
 /** Radius of the rounded front dome where the front meets the roof. */
-export const DOME: Record<BusType, number> = { single: 0.3, double: 0.34 };
+export const DOME: Record<BusType, number> = { single: 0.17, double: 0.34 };
 /**
  * Plan outline of each end: corner radius R and nose depth d (how far the centre line stands ahead of the
  * point where the side wall ends). The face is one large arc running tangent into the corner arcs.
@@ -106,7 +107,7 @@ export function sideSpan(type: BusType): [number, number] {
  */
 const RAKE: Record<BusType, [number, number][]> = {
   // the Citaro's screen leans back a few degrees from its foot; the bumper tucks under a little
-  single: [[0.25, 0.06], [0.5, 0.015], [0.7, 0], [1.1, 0], [1.6, 0.035], [2.2, 0.085], [2.7, 0.13], [3.08, 0.165], [5, 0.165]],
+  single: [[0.25, 0.06], [0.45, 0.02], [0.6, 0], [1.0, 0], [1.5, 0.03], [2.05, 0.075], [2.5, 0.115], [2.92, 0.155], [5, 0.155]],
   double: [[0.25, 0.1], [0.45, 0.035], [0.62, 0.008], [0.8, 0], [1.05, 0], [1.3, 0.02], [1.8, 0.07], [2.2, 0.11], [2.55, 0.155], [2.9, 0.21], [3.25, 0.275], [3.7, 0.36], [4.0, 0.42], [4.3, 0.48], [5, 0.48]],
 };
 export function rakeAt(type: BusType, y: number) {
@@ -132,8 +133,10 @@ function rakeZone(type: BusType, y: number) {
 
 /** Window bands (y0, y1) per deck, doors (metres from the front) on the kerb side. */
 export const LAYOUT: Record<BusType, { bands: [number, number][]; pitch: number; doors: [number, number][]; doorTop: number; screens: [number, number][]; led: [number, number]; decks: { floor: number; ceil: number }[] }> = {
-  // Citaro: one glazing band (clear from the sill at 1.3 m to the ceiling line; the black carries on above it), doors behind the front corner and ahead of the rear axle
-  single: { bands: [[1.3, 2.62]], pitch: 1.3, doors: [[0.74, 1.98], [5.75, 7.0]], doorTop: 2.6, screens: [[1.2, 2.5]], led: [2.58, 2.86], decks: [{ floor: FLOOR, ceil: 2.64 }] },
+  // Citaro, measured from photographs: one glazing band, clear from the sill at 1.35 m to 2.45 m with an
+  // opaque black strip above it to the roof edge; the front door behind the corner, the exit door between
+  // the body pillars just ahead of the rear wheel arch; windscreen 1.08-2.42 m, destination display above it
+  single: { bands: [[1.35, 2.45]], pitch: 1.3, doors: [[0.74, 1.98], [6.25, 7.6]], doorTop: 2.42, screens: [[1.08, 2.42]], led: [2.485, 2.785], decks: [{ floor: FLOOR, ceil: 2.64 }] },
   double: {
     // Enviro500: sills and heads measured from photographs (lower glazing 1.32-2.2 m, upper 3.25-4.05 m)
     bands: [[1.32, 2.2], [3.25, 4.05]],
@@ -456,11 +459,18 @@ export function floorAt(plan: BusPlan, deck: number, x: number, z: number, pad =
   return deck === 0 ? lowerFloorAt(plan, z) : plan.decks[deck].floor;
 }
 
-/** Citaro glazing (metres from the nose): the cab window and seven saloon panes offside; three panes between the doors and three behind the exit on the kerb side. */
-const CITARO_OFF: [number, number][] = [[0.6, 2.0], [2.1, 3.4], [3.5, 4.8], [4.9, 6.2], [6.3, 7.6], [7.7, 9.0], [9.1, 10.3], [10.4, 11.4]];
-const CITARO_KERB: [number, number][] = [[2.12, 3.3], [3.4, 4.5], [4.6, 5.66], [7.1, 8.45], [8.55, 9.9], [10.0, 11.4]];
-/** The Citaro's side vents behind the rear axle: [z0, z1 from the nose, y0, y1]. */
-export const CITARO_VENTS: [number, number, number, number][] = [[10.95, 11.4, 0.55, 1.1]];
+/**
+ * Citaro glazing (metres from the nose), on the body pillars measured from photographs (1.95, 3.55, 5.0,
+ * 6.1, 7.6, 9.3, 10.45 m): the cab window and seven saloon panes offside; three panes between the doors
+ * and three behind the exit on the kerb side.
+ */
+export const CITARO_PILLARS = [1.95, 3.55, 5.0, 6.1, 7.6, 9.3, 10.45, 11.62];
+const CITARO_OFF: [number, number][] = [[0.46, 1.9], [2.0, 3.5], [3.6, 4.95], [5.05, 6.05], [6.15, 7.55], [7.65, 9.25], [9.35, 10.4], [10.5, 11.6]];
+const CITARO_KERB: [number, number][] = [[2.08, 3.5], [3.6, 4.95], [5.05, 6.18], [7.72, 9.25], [9.35, 10.4], [10.5, 11.6]];
+/** The Citaro's side grilles behind the rear axle: [z0, z1 from the nose, y0, y1]; a small one on the kerb side, the engine bay's tall one on the offside. */
+export const CITARO_VENTS_KERB: [number, number, number, number][] = [[9.62, 10.14, 0.7, 1.0]];
+export const CITARO_VENTS_OFF: [number, number, number, number][] = [[10.6, 11.58, 0.5, 1.22]];
+export const citaroVents = (kerb: boolean) => (kerb ? CITARO_VENTS_KERB : CITARO_VENTS_OFF);
 
 /** Engine-bay grilles on each side at the rear of the Enviro500: [z0, z1 from the nose, y0, y1]. */
 export const E500_GRILLES: [number, number, number, number][] = [[11.72, 12.26, 0.56, 1.62], [10.42, 11.36, 0.46, 1.1], [11.98, 12.2, 1.95, 2.9]];

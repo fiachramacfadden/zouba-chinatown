@@ -164,3 +164,31 @@ export function stroke(pts: P2[], w: number, step = Infinity, taper = 0): number
   }
   return out;
 }
+
+/** A polyline moved `d` to its right-hand side (looking along it), corners mitred. */
+export function offsetLine(pts: P2[], d: number): P2[] {
+  const n = pts.length;
+  return pts.map((a, i) => {
+    const p = pts[Math.max(0, i - 1)], q = pts[Math.min(n - 1, i + 1)];
+    let d0x = a[0] - p[0], d0y = a[1] - p[1], d1x = q[0] - a[0], d1y = q[1] - a[1];
+    const l0 = Math.hypot(d0x, d0y) || 1, l1 = Math.hypot(d1x, d1y) || 1;
+    d0x /= l0; d0y /= l0; d1x /= l1; d1y /= l1;
+    if (i === 0) { d0x = d1x; d0y = d1y; }
+    if (i === n - 1) { d1x = d0x; d1y = d0y; }
+    let nx = d0y + d1y, ny = -(d0x + d1x);
+    const ln = Math.hypot(nx, ny) || 1;
+    nx /= ln; ny /= ln;
+    const k = 1 / Math.max(0.35, nx * d0y - ny * d0x);
+    return [a[0] + nx * d * k, a[1] + ny * d * k] as P2;
+  });
+}
+
+/** Is the point inside the outline (even-odd)? */
+export function inPoly(x: number, y: number, o: P2[]) {
+  let in_ = false;
+  for (let i = 0, j = o.length - 1; i < o.length; j = i++) {
+    const [xi, yi] = o[i], [xj, yj] = o[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) in_ = !in_;
+  }
+  return in_;
+}

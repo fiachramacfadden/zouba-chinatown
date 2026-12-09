@@ -8,7 +8,7 @@ measured dimensions: `REFS.md`.
 | Vehicle | State | Sheet |
 | --- | --- | --- |
 | Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs; second pass on glazing, livery, rear, detail, dirt and seats | `shots/bus-double_pass2.jpg`, `shots/bus-double_pass2-details.jpg`, `shots/bus-double_pass2-cabin.jpg` (first pass: `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg`) |
-| Single-decker | Rebuilt as the Mercedes-Benz Citaro (two-door rigid) from photographs | `shots/bus-single_before-after.jpg` |
+| Single-decker | Rebuilt as the Mercedes-Benz Citaro (two-door rigid) from photographs; second pass on proportions, glazing, front, lamps, livery, rear, detail, dirt and seats | `shots/bus-single_pass2.jpg`, `shots/bus-single_pass2-details.jpg`, `shots/bus-single_pass2-cabin.jpg` (first pass: `shots/bus-single_before-after.jpg`) |
 | Taxi | Rebuilt as the Toyota Prius (XW50) on a cut-panel body, from photographs | `shots/taxi_pass2.jpg` |
 | Police car, cars, van, lorry | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
 
@@ -96,21 +96,99 @@ Still short on the double-decker:
 
 ### Single-decker (Citaro)
 
-Triangles: near 106k (about 50k without the cabin), mid 29k, far 264. Draw calls near 41, mid 27, far 4.
-Textures near 10.
+Triangles: near 122k (79k without the walk-in cabin: detail 37k, four wheels 21k, glass 8k, skins and body
+13k; cabin 43k, down from 47k), mid 31k, far 276. Draw calls near 41, mid 27, far 4. Textures near 12 (the
+liveried sides, the ends, two destination boards, the cabin atlases, the shared orange-peel normal map); no
+material has more than two of its own (a skin: its artwork and the orange-peel map). Before this pass: near
+106k (58k without the cabin), mid 29k, far 264.
 
-Changed: `BUS_DIMS.single` is 11.95 x 2.55 x 3.08 m with axles at z = 3.27 and -2.575 (was 12.0 x 2.5 x
-3.2, axles 3.45, -2.6); doors at 0.74-1.98 m and 5.75-7.0 m; the glazing band is 1.3-2.62 m. Hooks and
-names as for the double-decker. The artwork no longer says "Yutong E12" (the body is not one).
+Second pass (sheets `shots/bus-single_pass2.jpg`, `-details.jpg`, `-cabin.jpg`), built with the
+double-decker's methods (`bus/busPanels.ts`; the Citaro's own layout in `bus/citaroLivery.ts`, its glazing
+and flat artwork in `bus/citaroExterior.ts`):
+
+- Proportions re-measured (see `REFS.md`). The roof skin is 2.92 m up, not 3.08 m: 3.08 m is the type's
+  height over the air-conditioning pod. The body was 0.16 m too tall. Roof edge radius 0.07 m (was 0.2),
+  front dome 0.17 m (was 0.3). The exit door moved back to stand between the body pillars just ahead of the
+  rear wheel arch (6.25-7.6 m from the nose; it was 5.75-7.0 m); the cabin plan follows it (same 37 seats).
+- Glazing. The side band, the windscreen with the destination box, the glazing round both front corners and
+  the rear upper panel are cut out of the skins; one tinted glass sheet sits 9 mm inside, and behind it a
+  black backing with the clear openings in it. The band is clear from the sill (1.35 m) to 2.45 m with an
+  opaque black strip above it to the roof edge, as photographed; panes sit on the measured pillars (1.95,
+  3.55, 5.0, 6.1, 7.6, 9.3, 10.45 m). Tint: saloon 0.93, cab 0.84, windscreen 0.64, door leaves 0.8; clear
+  from a seat.
+- The front. The screen pillars are slim body-colour strips on the corners; the glass carries on round each
+  corner (the cab window offside, a quarter light ahead of the front door on the kerb side). On the offside
+  the foot of the glazing drops 0.33 m down a steep diagonal into the cab window, which has a sliding pane
+  in a frame under a fixed light. The foot of the mask is a shallow curve with the two-part stripe (white
+  line over a silver-grey band) under it, corner to corner. The centre of the nose is a pressed-in panel
+  (real geometry: set back 17 mm with a chamfer all round), the bumper line and corner sections under it.
+- Lamps: swept glass clusters low on the corners, pointed toward the centre: a bright tray behind a clear
+  cover with a side lamp, a projector with a lit ring, a main-beam reflector and the amber indicator.
+- Mirrors as photographed: kerb side a thick arm sweeping forward and down from the roof corner to a tall
+  head; offside a shorter head on a stub off the pillar. Two pantograph wipers parked level across the foot
+  of the screen from spindles near the corners.
+- Livery layout: stripe under the glazing (broken by the doors on the kerb side, stepping up 0.13 m over the
+  engine bay and running round the rear), the mark under the stripe ahead of the exit door with the
+  wheelchair sign after it. Colours, mark, tagline, sign, display and route are the game's.
+- Stripes, shut lines, the bead where paint meets glass, pane joints, door seals and door jambs are thin
+  geometry. Side repeater ahead of the front arch, low markers, grilles behind the rear axle (a small one
+  kerb side, the tall engine-bay one offside), filler flap, towing-eye cover.
+- Roof: the front pod nearly the full width with steep sides from 0.95 to 4.7 m, the aft one 8.1-9.5 m.
+- Rear, as the fleet treats its rears (photographs of other models): glazed upper panel with the window and
+  the route number behind the glass, the stripe carried round, the mark with its tagline on the engine
+  door, lamp stacks on the corners under clear covers, the yellow plate low in the bumper in a dark recess.
+- Wheels: dull grey steel on the steer axle with red loose-nut pointers, a brighter dished wheel on the
+  drive axle, sidewall lettering blocks between moulded bands.
+- Dirt painted into the skins: road film, the plume behind each wheel, brake dust round the arches, rain
+  runs under the stripe, soot under the grilles, a few stone chips. Orange peel in the clear coat.
+- Cabin (colours, weave, floor and steel poles untouched, owner's decision): the moulded seat of
+  `bus/busSeatsDouble.ts` in place of the rounded blocks (instanced, 380 triangles a seat against 530),
+  bell pushes with a raised lip, cable gland and a small stop lamp, light strips broadened in a slim
+  aluminium frame, two framed inspection covers in the gangway floor. Door glass tinted as the saloon's.
+- Far level: the dark core reaches forward behind the cut-out front, so the hull does not look hollow.
+
+Changed for the driving branch to know about: nothing in names, pivots or hooks (mesh names, wheel nodes,
+`userData.front` / `axle`, `zbBus`, `busInterior`, `driverDoor`, door leaves, `busLampGlow` with
+`zbLamp`). Values that moved: `BUS_DIMS.single.H` 3.08 to 2.92; `LAYOUT.single` (bands 1.35-2.45,
+`doorTop` 2.42, exit door 6.25-7.6 m, so its leaves and `busPlan('single').doors[1]`, the wheelchair bay
+and the rear steps sit 0.5-0.6 m further back); `ROOF_R.single`, `DOME.single`. Length, width, axles, wheel
+positions and the front door are as they were. `CITARO_VENTS` became `citaroVents(kerb)`;
+`CITARO_PILLARS` is new; the old block seat geometry is gone from `busInterior.ts` (both types use
+`busSeatsDouble.ts`); the skins' dirt function takes an optional `chips` count (the double-decker's
+result is unchanged: its front and rear three-quarter renders match the earlier ones to within 4 pixels).
 
 Still short on the single-decker:
 
-- Overall length, overhang and wheelbase are recalled figures for the O530, not confirmed from a document.
-- Headlamps are three round units in a rectangular opening; the real clusters are swept glass units.
-- The rear is not checked against a photograph.
-- The cabin is the first pass's (steel poles, blue and violet seats); only its glazing and doors moved.
-  Not compared with the interior photographs (those in the set are other models).
-- Same texture-skin limits as the double-decker.
+- Length, width, overhangs and wheelbase are still the O530's figures as recalled. The photographs agree
+  with them to about 0.2 m by ratio, which is the limit of that method; not read from a document.
+- No photograph shows a Citaro's rear. The treatment is the fleet's, from other models; the window's size,
+  the lamp arrangement (four round lamps in a stack on each corner), the engine door and its vent are the
+  type's as recalled and are not checked.
+- No photograph shows the offside in lush green (the offside photographs are in older colours). That the
+  stripe follows the cab window's dip, where the mark sits on the offside and that the sill steps up at the
+  rear on that side too are carried over from the kerb side.
+- Glass has no visible edge thickness. Shut lines, seals and joints are strips on the surface, not gaps.
+  Only the nose's centre panel is pressed into the skin; the bumper's corner sections, the dome and the
+  skirt flaps are flat skins with lines on them.
+- Lamp units are generic round ones in a plain tray; the real cluster's reflector shapes and the fluted
+  indicator lens are not matched. The lamp cover is flat glass on the skin's curve.
+- Doors are the game's sliding framed leaves; the real ones are inward-gliding with their own shape.
+- Through the windscreen the cabin reads brighter than in the photographs (the cabin's fill light).
+- In the viewer's plain surroundings the glass and lacquer have little to reflect. Not judged in the street.
+- Wheel radius (0.5 m against 0.48 m), skirt height (0.32 m against about 0.28 m) and the black arch lips
+  are the shared values. The front hub is a plain dome.
+- Not added because the game never had them (listed in `REFS.md`): operator name, the maker's star and
+  model script, the side destination display in the first kerb-side pane, hazard triangles on the mirror
+  heads, the stickers by the doors, the speed disc on the rear.
+- Cabin: there is no photograph of a Citaro saloon or cab in the set, so nothing inside is checked against
+  one. The seat is the double-decker's shape. The floor's colour and flecks were left alone, so "floor
+  texture" amounts to the two framed covers. No notices were added beyond those already there. Poles,
+  linings, straps and the cab are the first pass's.
+- Near level 122k with the cabin in view (it was 106k): the exterior grew by 21k, the cabin shrank by 4k.
+- Mid and far were rendered and looked at once each (front and rear three-quarter); the far level's lamp
+  openings are see-through holes.
+- Not run in the full game: type check, the two scripts, the build and viewer stills only. The moved exit
+  door changes where passengers board and stand; that was checked in stills, not by riding.
 
 ### Taxi (Toyota Prius XW50)
 

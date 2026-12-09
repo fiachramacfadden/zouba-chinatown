@@ -1,5 +1,5 @@
-// SG Bus "lush green" public buses, built procedurally: the Yutong E12 / BYD single-deck electrics
-// and a three-axle double-decker (MAN A95 / Volvo B9TL style). Lime body, black front mask with an
+// SG Bus "lush green" public buses, built procedurally: the Mercedes-Benz Citaro single-decker and the
+// three-axle Alexander Dennis Enviro500 double-decker. Lime body, black front mask with an
 // orange LED destination board, silver waist stripe, dark glazing, SG♥BUS sides, "SG____" plates.
 // Tinted see-through glass shows the walk-in cabin (bus/busInterior.ts); the kerb doors open (busDoors).
 // The exterior detail (lamp units, bumpers, gaskets, roof gear, running gear) is geometry from bus/busExterior.ts.
@@ -9,11 +9,13 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { BUS_DIMS, LAYOUT, LIME, WHEEL_R, BOT, FLOOR, ROOF_R, TWIN_AXLE, PLAN, domeDeform, archSpans, busPlan, endCurve, endPoint, sideSpan, windowPanes, rakeAt, skinRows, sideStations, E500_GRILLES, CITARO_VENTS, type BusType } from './bus/busSpec';
+import { BUS_DIMS, LAYOUT, LIME, WHEEL_R, BOT, FLOOR, ROOF_R, TWIN_AXLE, PLAN, domeDeform, archSpans, busPlan, endCurve, endPoint, sideSpan, rakeAt, skinRows, sideStations, E500_GRILLES, citaroVents, type BusType } from './bus/busSpec';
 import { addBusDoors, addBusInterior, type BusDoors, type BusScreens } from './bus/busInterior';
 import { bladeInset, busEndLayout, busExteriorGeometry, busWheelGeometry, e500LineY } from './bus/busExterior';
 import { e500Dark, e500Stripes } from './bus/e500Livery';
 import { e500FrontGlazed, e500GlassSheets } from './bus/e500Exterior';
+import { CT, CT_NOSE, CT_REAR, CT_SIDE_STRIPE, citaroDark, citaroFoot, citaroFrontMask, citaroLamp, citaroQuarter, citaroRearDark, citaroSeams, citaroSillRuns, citaroStripeLines, citaroStripeW } from './bus/citaroLivery';
+import { citaroFrontSkin, citaroGlassSheets } from './bus/citaroExterior';
 import { PAL, paletteMaterial, part } from './carModels';
 export { BUS_DIMS, type BusType };
 
@@ -222,17 +224,10 @@ function endMaterial(type: BusType, r: BusRoute, plate: string) {
 }
 
 // ---------------------------------------------------------------- Citaro artwork
-/** Sill of the Citaro's glazing on the offside: level along the saloon, dipping to the cab window's lower edge toward the front. */
-function citaroSill(zFromFront: number) {
-  const s0 = LAYOUT.single.bands[0][0] - 0.03;
-  const k = Math.min(1, Math.max(0, (2.25 - zFromFront) / 1.75));
-  return s0 - 0.2 * k * k * (3 - 2 * k);
-}
-
 /**
- * Citaro sides, laid out from photographs: one black glazing band from the screen pillar to the rear
- * corner with a light stripe under it (on the offside the band's lower edge dips to the cab window), the
- * doors, the mark low on the side between the axles, the vent behind the rear wheel.
+ * Citaro sides, laid out from photographs (bus/citaroLivery.ts): the dark glazed band is cut out (the glass
+ * sheet and its backing show through), the two-part stripe runs under it, the doors, the mark under the
+ * stripe ahead of the exit door, the grilles behind the rear wheel, and the service dirt.
  */
 function citaroSideMaterial() {
   const type: BusType = 'single';
@@ -241,8 +236,6 @@ function citaroSideMaterial() {
   const PX = 210;
   const w = Math.round(L * PX), hh = Math.round((H - BOT) * PX);
   const { c, ctx } = canvas(w, hh * 2);
-  const [b0, b1] = lay.bands[0];
-  const top = H - ROOF_R[type] - 0.03;
   for (const kerb of [true, false]) {
     ctx.save();
     if (!kerb) ctx.translate(0, hh);
@@ -251,82 +244,62 @@ function citaroSideMaterial() {
     ctx.clip();
     const X = (zFromFront: number) => (kerb ? zFromFront : L - zFromFront) * PX;
     const Y = (y: number) => (H - y) * PX;
-    const sill = (z: number) => (kerb ? b0 - 0.03 : citaroSill(z));
     ctx.fillStyle = LIME;
     ctx.fillRect(0, 0, w, hh);
-    // the band
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.moveTo(X(-0.2), Y(top));
-    ctx.lineTo(X(L - 0.32), Y(top));
-    ctx.quadraticCurveTo(X(L - 0.2), Y(top), X(L - 0.2), Y(top - 0.12));
-    ctx.lineTo(X(L - 0.2), Y(b0 + 0.09));
-    ctx.quadraticCurveTo(X(L - 0.2), Y(b0 - 0.03), X(L - 0.32), Y(b0 - 0.03));
-    for (let z = L - 0.4; z >= -0.2; z -= 0.05) ctx.lineTo(X(z), Y(sill(z)));
-    ctx.closePath();
-    ctx.fill();
-    // light stripe under it
-    {
-      const pts: [number, number][] = [];
-      for (let z = L - 0.3; z >= -0.2; z -= 0.05) pts.push([z, sill(z) - 0.024]);
-      if (kerb) {
-        let seg: [number, number][] = [];
-        for (const pt of pts) {
-          const inDoor = lay.doors.some(([d0, d1]) => pt[0] > d0 - 0.07 && pt[0] < d1 + 0.07);
-          if (inDoor) {
-            if (seg.length > 1) line(ctx, seg, X, Y, 0.045 * PX, STRIPE);
-            seg = [];
-          } else seg.push(pt);
-        }
-        if (seg.length > 1) line(ctx, seg, X, Y, 0.045 * PX, STRIPE);
-      } else line(ctx, pts, X, Y, 0.045 * PX, STRIPE);
+    // the stripe under the glazing (the same lines stand on the skin as geometry at the near level)
+    for (const run of citaroSillRuns(kerb)) {
+      const { white, grey } = citaroStripeLines(run);
+      line(ctx, grey, X, Y, CT_SIDE_STRIPE[1] * PX, CT_STRIPE);
+      line(ctx, white, X, Y, CT_SIDE_STRIPE[0] * PX, '#f3f5f5');
     }
-    // panes
-    for (const p of windowPanes(type, kerb)) {
-      const cab = !kerb && p.f0 < 1;
-      cut(ctx, () => {
-        ctx.beginPath();
-        if (cab) {
-          // the cab window follows the dip
-          ctx.moveTo(X(p.f0 + 0.04), Y(b1 - 0.03));
-          ctx.lineTo(X(p.f1 - 0.04), Y(b1 - 0.03));
-          for (let z = p.f1 - 0.04; z >= p.f0 + 0.04; z -= 0.05) ctx.lineTo(X(z), Y(citaroSill(z) + 0.07));
-          ctx.closePath();
-        } else ctx.roundRect(Math.min(X(p.f0), X(p.f1)), Y(b1 - 0.03), Math.abs(X(p.f1) - X(p.f0)), Y(b0 + 0.04) - Y(b1 - 0.03), 0.045 * PX);
-      });
-    }
+    // the dark glazed surface is not painted: it is cut out, and the glass sheet behind the skin shows
+    cut(ctx, () => {
+      ctx.beginPath();
+      citaroDark(kerb).forEach(([z, y], i) => (i ? ctx.lineTo(X(z), Y(y)) : ctx.moveTo(X(z), Y(y))));
+      ctx.closePath();
+    });
     if (kerb) {
+      // doors: black surround; the doorway itself is open (the glazed leaves are their own meshes)
       for (const [d0, d1] of lay.doors) {
         ctx.fillStyle = '#0c0d0f';
-        ctx.fillRect(X(d0 - 0.05), Y(top), (d1 - d0 + 0.1) * PX, Y(BOT + 0.02) - Y(top));
+        ctx.fillRect(X(d0 - 0.05), Y(lay.doorTop + 0.09), (d1 - d0 + 0.1) * PX, Y(BOT + 0.02) - Y(lay.doorTop + 0.09));
         hole(ctx, X(d0), Y(lay.doorTop), (d1 - d0) * PX, Y(BOT + 0.06) - Y(lay.doorTop), 0.02 * PX);
       }
-      drawWheelchair(ctx, X(lay.doors[1][0] - 0.34), Y(1.12), 0.18 * PX);
     }
-    // the mark, low on the side between the axles
+    // the mark under the stripe ahead of the exit door, the wheelchair sign after it (kerb side)
     {
-      const hL = 0.27 * PX;
+      const hL = 0.24 * PX;
       ctx.font = `900 ${hL}px 'Arial Black', 'Arial', sans-serif`;
       const wL = ctx.measureText('SG').width + hL * 0.84 + ctx.measureText('BUS').width;
-      drawLogo(ctx, X(kerb ? 4.6 : 5.6) - wL / 2, Y(0.86), hL, true, true);
+      const zc = kerb ? 5.08 : 5.75;
+      drawLogo(ctx, X(zc) - wL / 2, Y(1.03), hL, true, true);
+      if (kerb) drawWheelchair(ctx, X(zc) + wL / 2 + 0.07 * PX, Y(1.2), 0.17 * PX);
     }
-    // vent behind the rear axle
+    // grilles behind the rear axle (the louvres themselves are geometry)
     ctx.fillStyle = '#060607';
-    for (const [z0, z1, y0, y1] of CITARO_VENTS) {
+    for (const [z0, z1, y0, y1] of citaroVents(kerb)) {
       ctx.beginPath();
       ctx.roundRect(Math.min(X(z0), X(z1)), Y(y1), Math.abs(X(z1) - X(z0)), Y(y0) - Y(y1), 0.03 * PX);
       ctx.fill();
     }
-    // panel joints of the skirt flaps
+    // panel joints (hairlines; the near level carries them as geometry)
     ctx.strokeStyle = 'rgba(20,34,6,0.55)';
     ctx.lineWidth = 1.6;
-    for (const z of [2.06, 3.4, 4.8, 5.7, 7.05, 7.9, 9.3, 10.5]) {
+    for (const [z, y0, y1] of citaroSeams(kerb).v) {
       ctx.beginPath();
-      ctx.moveTo(X(z), Y(b0 - 0.08));
-      ctx.lineTo(X(z), Y(BOT));
+      ctx.moveTo(X(z), Y(y1));
+      ctx.lineTo(X(z), Y(y0));
       ctx.stroke();
     }
-    weather(ctx, w, hh, Y(1.1), Y(BOT), kerb ? 5 : 9);
+    // service dirt: road film, the spray thrown up behind each wheel, brake dust round the arches, rain
+    // streaks under the stripe, soot below the grilles, stone chips
+    e500Dirt(ctx, X, Y, PX, kerb ? 17 : 29, {
+      film: [1.15, BOT, 0.2],
+      wheels: axles.map((a) => L / 2 - a),
+      streaks: [[0.5, L - 0.3, CT.sill - 0.08, 0.55, 95], [0.5, 1.2, CT.low - 0.14, 0.35, 14]],
+      soot: citaroVents(kerb).map(([z0, z1, y0]) => [z0, z1, y0] as [number, number, number]),
+      chips: 0.4,
+    });
     for (const a of axles) {
       const cx = X(L / 2 - a), r = (WHEEL_R + 0.1) * PX;
       ctx.save();
@@ -340,18 +313,20 @@ function citaroSideMaterial() {
     }
     ctx.restore();
   }
-  return new THREE.MeshPhysicalMaterial({ map: tex(c), roughness: 0.34, metalness: 0.04, alphaTest: 0.5, clearcoat: 1, clearcoatRoughness: 0.06 });
+  return new THREE.MeshPhysicalMaterial({ map: tex(c), roughness: 0.36, metalness: 0.04, alphaTest: 0.5, clearcoat: 1, clearcoatRoughness: 0.05, clearcoatNormalMap: orangePeel(L / 0.16, (2 * (H - BOT)) / 0.16), clearcoatNormalScale: new THREE.Vector2(0.07, 0.07) });
 }
 
 /**
- * Citaro front and rear. Front: the screen and the destination box above it are one black piece from
- * pillar to pillar, its foot a shallow curve with a light line under it; lamp clusters low at the corners;
- * a plain green bumper with the plate. Rear: window, number box, lamp stacks, the engine door.
+ * Citaro front and rear. Front: the windscreen and the destination box are one glazed mask between slim
+ * body-colour pillars, the glazing carries on round both corners, the stripe runs under it, the centre of
+ * the nose is a recessed panel with the mark, swept lamp clusters sit low on the corners over a plain
+ * bumper with the plate. Rear, as the fleet treats its rears (bus_rear photographs of other models): glazed
+ * upper panel with the window and the route number, the mark and tagline under it, lamp stacks on the
+ * corners, the yellow plate low in the bumper.
  */
 function citaroEndMaterial(r: BusRoute, plate: string) {
   const type: BusType = 'single';
   const { H } = BUS_DIMS[type];
-  const lay = LAYOUT[type];
   const PX = 270;
   const Sf = endArc(type, true), Sr = endArc(type, false);
   const Wc = Math.round(Sf * PX), h = Math.round((H - BOT) * PX);
@@ -362,70 +337,39 @@ function citaroEndMaterial(r: BusRoute, plate: string) {
   ctx.fillRect(0, 0, Wc * 2, h);
   const E = busEndLayout(type);
   const hs = Sf / 2;
+  const path = (pts: [number, number][]) => {
+    ctx.beginPath();
+    pts.forEach(([cc, y], i) => (i ? ctx.lineTo(X(cc), Y(y)) : ctx.moveTo(X(cc), Y(y))));
+    ctx.closePath();
+  };
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, Wc, h);
   ctx.clip();
   ctx.translate(Wc / 2, 0);
-  // foot of the black: lowest at the centre, meeting the side band's sill (kerb) / the cab dip (offside) at the pillars
-  const foot = (cc: number) => 1.1 + 0.07 * Math.min(1, Math.abs(cc) / hs) ** 2 + (cc > 0 ? 0.1 * Math.max(0, (cc - (hs - 0.3)) / 0.3) ** 2 : 0);
-  const top = H - ROOF_R[type] - 0.03;
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(X(-hs - 0.1), Y(top));
-  ctx.lineTo(X(hs + 0.1), Y(top));
-  for (let cc = hs + 0.1; cc >= -hs - 0.1; cc -= 0.03) ctx.lineTo(X(cc), Y(foot(Math.max(-hs, Math.min(hs, cc)))));
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = STRIPE;
-  ctx.lineWidth = 0.045 * PX;
-  ctx.beginPath();
-  for (let cc = -hs - 0.1; cc <= hs + 0.1; cc += 0.03) {
-    const y = foot(Math.max(-hs, Math.min(hs, cc))) - 0.024;
-    if (cc === -hs - 0.1) ctx.moveTo(X(cc), Y(y));
-    else ctx.lineTo(X(cc), Y(y));
+  // the stripe under the mask, corner to corner
+  for (let cc = -hs - 0.05; cc < hs + 0.05; cc += 0.01) {
+    const cl = Math.max(-hs, Math.min(hs, cc)), [sw, sg] = citaroStripeW(cl), f = citaroFoot(cl);
+    ctx.fillStyle = CT_STRIPE;
+    ctx.fillRect(X(cc), Y(f - sw), 0.011 * PX, (sg + 0.001) * PX);
+    ctx.fillStyle = '#f3f5f5';
+    ctx.fillRect(X(cc), Y(f), 0.011 * PX, sw * PX);
   }
-  ctx.stroke();
-  // the screen
-  cut(ctx, () => {
-    const a = hs - 0.13, t = lay.screens[0][1], rr = 0.12;
-    ctx.beginPath();
-    ctx.moveTo(X(-a), Y(t - rr));
-    ctx.quadraticCurveTo(X(-a), Y(t), X(-a + rr), Y(t));
-    ctx.lineTo(X(a - rr), Y(t));
-    ctx.quadraticCurveTo(X(a), Y(t), X(a), Y(t - rr));
-    ctx.lineTo(X(a), Y(foot(a) + 0.2));
-    ctx.quadraticCurveTo(X(a), Y(foot(a) + 0.08), X(a - 0.14), Y(foot(a - 0.14) + 0.08));
-    for (let cc = a - 0.16; cc >= -a + 0.14; cc -= 0.04) ctx.lineTo(X(cc), Y(foot(cc) + 0.08));
-    ctx.quadraticCurveTo(X(-a), Y(foot(a) + 0.08), X(-a), Y(foot(a) + 0.2));
-    ctx.closePath();
-  });
-  hole(ctx, X(E.led.c0), Y(E.led.y1), (E.led.c1 - E.led.c0) * PX, (E.led.y1 - E.led.y0) * PX, 0.02 * PX);
-  // lamp clusters: black surrounds with the units set back in an opening
-  for (const sx of [-1, 1]) {
-    const x0 = Math.min(sx * E.pod.c0, sx * E.pod.c1), ww = E.pod.c1 - E.pod.c0;
-    ctx.fillStyle = '#0d0e10';
-    ctx.beginPath();
-    ctx.roundRect(X(x0), Y(E.pod.y1), ww * PX, (E.pod.y1 - E.pod.y0) * PX, 0.07 * PX);
-    ctx.fill();
-    hole(ctx, X(x0) + 0.012 * PX, Y(E.pod.y1) + 0.012 * PX, ww * PX - 0.024 * PX, (E.pod.y1 - E.pod.y0) * PX - 0.024 * PX, 0.06 * PX);
-  }
+  // the mark in the recessed centre panel, the plate in the bumper
   {
     const hL = 0.1 * PX;
     ctx.font = `900 ${hL}px 'Arial Black', 'Arial', sans-serif`;
     const wL = ctx.measureText('SG').width + hL * 0.84 + ctx.measureText('BUS').width;
-    drawLogo(ctx, -wL / 2, Y(0.92), hL, true);
-    drawPlateSg(ctx, 0, Y(0.47), PX, plate, false);
-    // bumper joint and the corner sections
-    ctx.strokeStyle = 'rgba(20,34,6,0.6)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(X(-hs), Y(0.62));
-    ctx.quadraticCurveTo(0, Y(0.57), X(hs), Y(0.62));
-    ctx.stroke();
+    drawLogo(ctx, -wL / 2, Y(0.775), hL, true);
+    drawPlateSg(ctx, 0, Y(CT_NOSE.plate), PX, plate, false);
   }
-  drawWheelchair(ctx, X(0.92), Y(1.06), 0.15 * PX);
-  weather(ctx, Wc, h, Y(1.0), Y(BOT), 41);
+  drawWheelchair(ctx, X(0.78), Y(0.93), 0.13 * PX);
+  e500Dirt(ctx, X, Y, PX, 41, { film: [0.9, BOT, 0.14], wheels: [], streaks: [[-hs, hs, 0.86, 0.3, 36]], soot: [], chips: 0.4 });
+  // glazing: the mask between the pillars and the corner lights are cut out (bus/citaroExterior.ts)
+  cut(ctx, () => path(citaroFrontMask()));
+  for (const sx of [-1, 1]) cut(ctx, () => path(citaroQuarter(sx)));
+  // the lamp clusters are openings with the units behind (bus/busExterior.ts)
+  for (const sx of [-1, 1]) cut(ctx, () => path(citaroLamp().map(([cc, y]) => [sx * cc, y])));
   ctx.restore();
   // ---- rear
   ctx.save();
@@ -435,39 +379,45 @@ function citaroEndMaterial(r: BusRoute, plate: string) {
   ctx.translate(Wc * 1.5, 0);
   ctx.scale(Sf / Sr, 1);
   const hr = Sr / 2;
-  ctx.fillStyle = INK;
-  // the side band wraps the corners into the rear window panel
-  ctx.beginPath();
-  ctx.roundRect(X(-hr - 0.2), Y(top), X(2 * hr + 0.4), Y(1.75) - Y(top), 0.1 * PX);
-  ctx.fill();
-  hole(ctx, X(-0.95), Y(2.5), X(1.9), Y(1.9) - Y(2.5), 0.1 * PX);
-  hole(ctx, X(E.rearNo.c0), Y(E.rearNo.y1), (E.rearNo.c1 - E.rearNo.c0) * PX, (E.rearNo.y1 - E.rearNo.y0) * PX, 0.015 * PX);
+  // the stripe carried round under the glazed panel
+  ctx.fillStyle = CT_STRIPE;
+  ctx.fillRect(X(-hr - 0.1), Y(CT.rearSill - CT_SIDE_STRIPE[0]), X(2 * hr + 0.2), CT_SIDE_STRIPE[1] * PX);
+  ctx.fillStyle = '#f3f5f5';
+  ctx.fillRect(X(-hr - 0.1), Y(CT.rearSill), X(2 * hr + 0.2), CT_SIDE_STRIPE[0] * PX);
+  // lamp stacks low on the corners (the units are geometry set back in these openings)
   for (const sx of [-1, 1]) {
     const x0 = Math.min(sx * E.tail.c0, sx * E.tail.c1), ww = Math.abs(E.tail.c1 - E.tail.c0);
     ctx.fillStyle = '#0b0c0d';
     ctx.beginPath();
-    ctx.roundRect(X(x0) - 0.012 * PX, Y(E.tail.y1) - 0.012 * PX, ww * PX + 0.024 * PX, (E.tail.y1 - E.tail.y0) * PX + 0.024 * PX, 0.05 * PX);
+    ctx.roundRect(X(x0) - 0.014 * PX, Y(E.tail.y1) - 0.014 * PX, ww * PX + 0.028 * PX, (E.tail.y1 - E.tail.y0) * PX + 0.028 * PX, 0.05 * PX);
     ctx.fill();
     hole(ctx, X(x0), Y(E.tail.y1), ww * PX, (E.tail.y1 - E.tail.y0) * PX, 0.04 * PX);
   }
+  // the mark with its tagline on the engine door, as on the fleet's rears
   {
     const hL = 0.2 * PX;
     ctx.font = `900 ${hL}px 'Arial Black', 'Arial', sans-serif`;
     const wL = ctx.measureText('SG').width + hL * 0.84 + ctx.measureText('BUS').width;
-    drawLogo(ctx, -wL / 2, Y(1.42), hL, true);
+    drawLogo(ctx, -wL / 2, Y(1.1), hL, true, true);
   }
-  drawPlateSg(ctx, 0, Y(0.62), PX, plate, true);
-  ctx.strokeStyle = 'rgba(20,34,6,0.6)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(X(-1.0), Y(1.3), X(2.0), Y(0.5) - Y(1.3));
-  weather(ctx, Wc, h, Y(1.1), Y(BOT), 43);
+  // the yellow plate low in the bumper, in a dark recess
+  ctx.fillStyle = '#0b0c0d';
+  ctx.beginPath();
+  ctx.roundRect(X(-0.62), Y(CT_REAR.plate + 0.1), X(1.24), Y(CT_REAR.plate - 0.095) - Y(CT_REAR.plate + 0.1), 0.03 * PX);
+  ctx.fill();
+  drawPlateSg(ctx, 0, Y(CT_REAR.plate), PX, plate, true);
+  e500Dirt(ctx, X, Y, PX, 43, { film: [1.3, BOT, 0.24], wheels: [], streaks: [[-hr, hr, CT.rearSill - 0.08, 0.6, 130]], soot: [[0.42, 0.92, 0.74]], chips: 0.4 });
+  // the glazed upper panel is cut out, corner to corner
+  cut(ctx, () => path(citaroRearDark()));
   ctx.restore();
-  return new THREE.MeshPhysicalMaterial({ map: tex(c), roughness: 0.34, metalness: 0.04, alphaTest: 0.5, clearcoat: 1, clearcoatRoughness: 0.06 });
+  return new THREE.MeshPhysicalMaterial({ map: tex(c), roughness: 0.36, metalness: 0.04, alphaTest: 0.5, clearcoat: 1, clearcoatRoughness: 0.05, clearcoatNormalMap: orangePeel((2 * Sf) / 0.16, (H - BOT) / 0.16), clearcoatNormalScale: new THREE.Vector2(0.07, 0.07) });
 }
 
 // ---------------------------------------------------------------- Enviro500 artwork
 const INK = '#08090a';
 const STRIPE = '#d3d7da';
+/** The Citaro's waist stripe: a silver-grey band (with a white line over it), as photographed. */
+const CT_STRIPE = '#b9bec2';
 
 /** Fill a polygon given in metres through the mapping functions. */
 function poly(ctx: CanvasRenderingContext2D, pts: [number, number][], X: (z: number) => number, Y: (y: number) => number) {
@@ -492,37 +442,6 @@ function cut(ctx: CanvasRenderingContext2D, draw: () => void) {
   ctx.globalCompositeOperation = 'destination-out';
   draw();
   ctx.fill();
-  ctx.restore();
-}
-
-/** Subtle weathering shared by the liveried skins: road film low down, streaks under ledges, stone chips. */
-function weather(ctx: CanvasRenderingContext2D, w: number, h: number, yFilmTop: number, yBot: number, seed: number) {
-  let sd = seed;
-  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-  const film = ctx.createLinearGradient(0, yFilmTop, 0, yBot);
-  film.addColorStop(0, 'rgba(74,66,52,0)');
-  film.addColorStop(0.6, 'rgba(74,66,52,0.05)');
-  film.addColorStop(1, 'rgba(74,66,52,0.17)');
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-atop';
-  ctx.fillStyle = film;
-  ctx.fillRect(0, yFilmTop, w, yBot - yFilmTop);
-  // rain streaks: faint vertical runs, a few px wide
-  for (let i = 0; i < 260; i++) {
-    const x = rnd() * w, y = rnd() * h * 0.8, len = 30 + rnd() * 160;
-    const g = ctx.createLinearGradient(0, y, 0, y + len);
-    const a = 0.015 + rnd() * 0.03;
-    g.addColorStop(0, `rgba(40,40,36,${a})`);
-    g.addColorStop(1, 'rgba(40,40,36,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, 1 + rnd() * 2.5, len);
-  }
-  // stone chips low on the body
-  for (let i = 0; i < 500; i++) {
-    const x = rnd() * w, y = yBot - rnd() * rnd() * (yBot - yFilmTop) * 0.8;
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(30,34,24,0.35)' : 'rgba(205,215,190,0.3)';
-    ctx.fillRect(x, y, 1 + rnd() * 1.4, 1 + rnd() * 1.4);
-  }
   ctx.restore();
 }
 
@@ -566,7 +485,7 @@ function orangePeel(repU: number, repV: number) {
  * the road film; `wheels`: wheel centres along the panel (spray behind and brake dust round each); `streaks`:
  * [from, to, y, longest run, count] rain runs starting under a ledge; `soot`: [from, to, y] under a grille.
  */
-function e500Dirt(ctx: CanvasRenderingContext2D, X: (z: number) => number, Y: (y: number) => number, PX: number, seed: number, o: { film: [number, number, number]; wheels: number[]; streaks: [number, number, number, number, number][]; soot: [number, number, number][] }) {
+function e500Dirt(ctx: CanvasRenderingContext2D, X: (z: number) => number, Y: (y: number) => number, PX: number, seed: number, o: { film: [number, number, number]; wheels: number[]; streaks: [number, number, number, number, number][]; soot: [number, number, number][]; chips?: number }) {
   let sd = seed * 7919 + 13;
   const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const span = (a: number, b: number) => [Math.min(X(a), X(b)), Math.abs(X(b) - X(a))] as const;
@@ -648,7 +567,7 @@ function e500Dirt(ctx: CanvasRenderingContext2D, X: (z: number) => number, Y: (y
   // stone chips low down: dark nicks and pale primer specks
   {
     const [top, bot] = o.film;
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 900 * (o.chips ?? 1); i++) {
       const t = rnd() * rnd() * 0.7;
       ctx.fillStyle = rnd() > 0.45 ? 'rgba(28,32,22,0.45)' : 'rgba(208,216,194,0.38)';
       ctx.fillRect(-PX * 14 + rnd() * PX * 28, Y(bot) - t * (Y(bot) - Y(top)), 1 + rnd() * 1.5, 1 + rnd() * 1.5);
@@ -1054,26 +973,16 @@ function endGeometry(type: BusType) {
   if (g) return g;
   const { H } = BUS_DIMS[type];
   const rows = skinRows(type);
-  g = mergeGeometries([endSkin(type, true, BOT, H - ROOF_R[type], rows), endSkin(type, false, BOT, H - ROOF_R[type], rows, 0, 0, Infinity, 8, 10)])!;
+  // the Citaro's front skin carries the recessed centre panel of the nose (bus/citaroExterior.ts)
+  const skins = [type === 'single' ? citaroFrontSkin() : endSkin(type, true, BOT, H - ROOF_R[type], rows), endSkin(type, false, BOT, H - ROOF_R[type], rows, 0, 0, Infinity, 8, 10)];
+  g = mergeGeometries(skins)!;
   domeDeform(g, type);
   g.computeVertexNormals();
   endGeos.set(type, g);
   return g;
 }
 
-/** Glass tints (linear r, g, b, opacity). */
-const GLASS_TINT = { saloon: [0.03, 0.042, 0.05, 0.74], screen: [0.07, 0.095, 0.11, 0.4], upperScreen: [0.05, 0.068, 0.08, 0.6] } as const;
-function tintGlass(g: THREE.BufferGeometry, t: readonly number[]) {
-  const n = g.getAttribute('position').count, a = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) a.set(t, i * 4);
-  g.setAttribute('color', new THREE.BufferAttribute(a, 4));
-  return g;
-}
-
-/** Inset of the glass behind the skin (bonded flush glazing on the Enviro500, gasket glazing otherwise). */
-const GLASS_IN: Record<BusType, number> = { single: 0.009, double: 0.009 };
-
-/** Glass just inside every hole in the side and end textures (curved round the windscreen). */
+/** The glass sheets behind the cut-out dark surfaces of the skins (sides, front mask, rear panel). */
 function glassGeometry(type: BusType, lod: 0 | 1 = 0) {
   if (type === 'double') {
     // Enviro500: full sheets behind the whole dark surface of each side, the front mask and the rear band
@@ -1086,27 +995,16 @@ function glassGeometry(type: BusType, lod: 0 | 1 = 0) {
     glassGeos.set(key, gd);
     return gd;
   }
-  let g = glassGeos.get(type);
+  // Citaro: the same construction (bus/citaroExterior.ts)
+  const key = lod ? 'single-mid' : type;
+  let g = glassGeos.get(key);
   if (g) return g;
-  const { W, H } = BUS_DIMS[type];
-  const lay = LAYOUT[type];
-  const parts: THREE.BufferGeometry[] = [];
-  const x = W / 2 - GLASS_IN[type];
-  const zs = sideStations(type), all = skinRows(type);
-  for (const kerb of [true, false]) {
-    for (const [y0, y1] of lay.bands) parts.push(tintGlass(sideGrid(type, kerb, x, zs, [y0 - 0.02, ...all.filter((y) => y > y0 && y < y1), y1 + 0.02], false), GLASS_TINT.saloon));
-  }
-  const S = endArc(type, true);
-  const half = S / 2 - 0.05;
-  lay.screens.forEach(([y0, y1], i) => parts.push(tintGlass(endSkin(type, true, y0 - 0.03, y1 + 0.03, all, GLASS_IN[type] + 0.004, S / 2 - half, S / 2 + half), i ? GLASS_TINT.upperScreen : GLASS_TINT.screen)));
-  if (type === 'single') parts.push(tintGlass(endSkin(type, false, 1.88, 2.52, null, GLASS_IN[type] + 0.004, endArc(type, false) / 2 - 0.98, endArc(type, false) / 2 + 0.98, 6, 6), GLASS_TINT.saloon));
-  g = mergeGeometries(parts.map((p) => (p.deleteAttribute('uv'), p.deleteAttribute('normal'), p.index ? p.toNonIndexed() : p)))!;
+  g = mergeGeometries(citaroGlassSheets(lod === 1))!;
   domeDeform(g, type);
   g.computeVertexNormals();
-  glassGeos.set(type, g);
+  glassGeos.set(key, g);
   return g;
 }
-
 
 /**
  * Roof: rings stepping in from the plan outline, first round the radiused edge, then across the flat top
@@ -1332,7 +1230,12 @@ function farGeometry(type: BusType) {
   end.computeVertexNormals();
   const rest: THREE.BufferGeometry[] = [part(new THREE.PlaneGeometry(W - 0.06, L - 0.9).rotateX(-Math.PI / 2).translate(0, top, -0.25), LIME, PAL.gloss), part(new THREE.PlaneGeometry(W - 0.06, L - 0.06).rotateX(Math.PI / 2).translate(0, BOT, 0), '#0c0c0c', PAL.rubber)];
   // a dark core inside the hull, so the glazing reads as dark glass and not as holes through the bus
-  rest.push(part(new THREE.BoxGeometry(W - 0.12, H - BOT - 0.3, L - 1.7).translate(0, (H + BOT) / 2 - 0.05, -0.35), '#0f1316', PAL.gloss));
+  if (type === 'single') {
+    // (the Citaro's glazing runs round the front corners and across the whole face: the core reaches forward to
+    // the corners, and a narrower block stands behind the windscreen)
+    rest.push(part(new THREE.BoxGeometry(W - 0.12, H - BOT - 0.12, L - 1.16).translate(0, (H + BOT) / 2, -0.02), '#0f1316', PAL.gloss));
+    rest.push(part(new THREE.BoxGeometry(W - 0.95, H - BOT - 0.12, 0.3).translate(0, (H + BOT) / 2, L / 2 - 0.47), '#0f1316', PAL.gloss));
+  } else rest.push(part(new THREE.BoxGeometry(W - 0.12, H - BOT - 0.3, L - 1.7).translate(0, (H + BOT) / 2 - 0.05, -0.35), '#0f1316', PAL.gloss));
   for (const z of axles) for (const sx of [-1, 1]) rest.push(busWheelGeometry(false, 2, type).clone().scale(sx, 1, 1).translate(sx * (W / 2 - 0.2), WHEEL_R, z));
   f = { side, end, rest: mergeGeometries(rest.map((q) => (q.index ? q.toNonIndexed() : q)))! };
   farGeos.set(type, f);

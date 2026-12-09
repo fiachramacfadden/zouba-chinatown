@@ -145,36 +145,89 @@ Differences left for the owner (second pass):
 
 ## Single-decker: Mercedes-Benz Citaro (O530 facelift, rigid, two doors)
 
-Chosen over the MAN A22 because the set shows it in the lush-green livery from both sides and close to.
+Chosen over the MAN A22 because the set shows it in the lush-green livery from the kerb side and close to.
 
 | Commons title | Date | Licence | Used for |
 | --- | --- | --- | --- |
-| File:(SGP-Singapore) SBS Transit SBS6379U 116 2025-05-01.jpg | 2025-05-01 | CC BY 2.0 | lush green, kerb front three-quarter: screen and destination box as one black piece, light line, lamp clusters, bumper, plate, doors, stripe, mark, rear vent, mirrors |
-| File:SBS Transit Mercedes-Benz Citaro (SBS6889P) on Service 130A.jpg | 2019-04-07 | CC BY 2.0 | lush green, kerb side: door positions, glazing band, roof pods, where the mark sits |
-| File:(SGP-Singapore) SBS Transit SBS6055D 682 2026-10-20.jpg | 2026-10-20 | CC BY 4.0 | offside: the glazing's dip to the cab window, pane count, heights, wheels |
+| File:(SGP-Singapore) SBS Transit SBS6379U 116 2025-05-01.jpg | 2025-05-01 | CC BY 2.0 | lush green, kerb front three-quarter: front heights, mask, stripe, nose panel, lamp clusters, bumper, plate, wipers, mirrors, pillars, corner glazing, front door, stripe's step at the rear |
+| File:SBS Transit Mercedes-Benz Citaro (SBS6889P) on Service 130A.jpg | 2019-04-07 | CC BY 2.0 | lush green, kerb side: door positions, pane joints, door top, stripe depth, mark and sign, grille, roof pods |
+| File:(SGP-Singapore) SBS Transit SBS6055D 682 2026-10-20.jpg | 2026-10-20 | CC BY 4.0 | offside (older colours): heights by ratio to the tyres, pillar positions, the cab window's dip, screen pillar, mirror, repeater, engine grille, skirt joints |
+| File:SG1044E on 860 (29122723551).jpg | 2016-08-24 | CC BY-SA 2.0 | offside (another operator's colours): second measurement of heights, overhangs, lamp and plate heights |
 | File:(SGP-Singapore) SBS Transit SBS6667M 131 2024-04-19.jpg | 2024-04-19 | CC BY 4.0 | kerb front: door leaves, mirror arms |
-| File:SBS Transit Mercedes-Benz Citaro (SBS6033S) on Service 120.jpg | 2018-03-09 | CC BY 2.0 | offside front three-quarter, roof pod outline |
-| File:SBS Transit Mercedes-Benz Citaro (SG1095H) on Service 269.jpg | 2019-04-07 | CC BY 2.0 | kerb side at a distance |
-| File:Mercedes-Benz Citaro in new SBS livery.jpg; File:SG1044E on 860 (29122723551).jpg; File:SG1049S on 860 (29093973522).jpg; File:SG1050L on 803 (28912453190).jpg | 2016-08-24 | CC BY-SA 2.0 | offside elevations: proportions, roof pods, rear corner |
+| File:SBS Transit Mercedes-Benz Citaro (SBS6033S) on Service 120.jpg | 2018-03-09 | CC BY 2.0 | offside from above: roof pods |
+| File:SBS Transit Mercedes-Benz Citaro (SG1095H) on Service 269.jpg; File:Mercedes-Benz Citaro in new SBS livery.jpg; File:SG1049S on 860 (29093973522).jpg; File:SG1050L on 803 (28912453190).jpg | 2019-04-07; 2016-08-24 | CC BY 2.0; CC BY-SA 2.0 | general proportions |
+| File:Mercedes Benz O530 Citaro Wheelchair Ramp Deployed.jpg | 2010-11-28 | CC BY-SA 3.0 | the exit door standing just ahead of the rear wheel arch, the black strip over the windows |
+| File:(SGP-Singapore) SBS Transit SG3109P TRG rear 2024-11-03.jpg; ... SG3127L NIS rear 2024-12-19 - 1.jpg, - 2.jpg; ... SG4013A 265 rear 2024-05-19.jpg | 2024 | CC BY 4.0 | rears of other single-deck models in this livery: how the fleet treats a rear |
+| File:SG6381Z Tower Transit Singapore 969 upper deck 02-12-2024(3).jpg | 2024-12-02 | CC BY-SA 4.0 | seat shell shape only (a double-decker's saloon) |
 
-No photograph shows the rear; it is not checked. The MAN A22 photographs were looked through (taller
-front dome, different lamp and mirror arrangement) and are not what the model follows.
+What is not Citaro-specific: the rear. The four rear photographs are electric single-deckers of other
+makes. From them come the glazed upper rear with the route number in it, the mark with its tagline below
+the window, the stripe carried round, and the yellow plate low in the bumper. The Citaro's own rear window,
+lamp stacks and engine door are as recalled and **not checked against a photograph**. The MAN A22
+photographs were looked through for comparison only. No photograph shows a Citaro's saloon or cab, and none
+shows the offside in lush green.
 
-| Quantity | Source | In the model |
+### Measured (second pass)
+
+Method as for the double-decker: along the side the apparent size falls linearly across the picture, so
+true position is linear in its reciprocal; here the two wheel rims give the fall. Heights by ratio to the
+rim (0.62 m over the flanges) and tyre (0.957 m, 275/70 R22.5) at the same station. Two offside photographs
+were measured independently.
+
+| Quantity | Measured | In the model |
 | --- | --- | --- |
-| Length, width | 11.95 m x 2.55 m: the O530 facelift's figures as recalled, not read from a document in this pass (the maker's current sheet, for the later body, gives 12.135 m) | 11.95 x 2.55 m |
-| Front overhang, wheelbase | 2.705 m and 5.845 m, recalled likewise (current sheet: 2.805 m, 5.90 m); the photographs agree to within about 0.15 m | front axle 2.705 m, rear axle 8.55 m from the nose |
-| Roof skin height | 3.08 m (ratio in the offside photograph, pods excluded) | 3.08 m, pods to 3.28 m |
-| Glazing sill | 1.30-1.38 m | 1.30 m |
-| Black band head | at the roof edge, about 2.9 m | 2.85 m (clear glass to 2.62 m, the cabin's ceiling) |
-| Cab window | sill dips about 0.2 m toward the screen | 0.2 m over 1.75 m |
-| Doors (kerb) | front door behind the corner, exit door ahead of the rear axle | 0.74-1.98 m and 5.75-7.0 m |
-| Foot of the screen / light line | about 1.1 m at the centre | 1.1 m |
-| Lamp clusters | low on the corners, about 0.7-0.85 m up | 0.68-0.86 m |
-| Front plate | centre about 0.45 m | 0.47 m |
+| Wheelbase | taken as 5.845 m (recalled figure for the type), the scale for the rest | 5.845 m |
+| Rear axle to the rear corner | 3.2 m and 3.55 m in the two photographs (recalled: 3.40 m) | 3.40 m |
+| Front axle to the screen pillar | 2.4 m and 2.55 m, the bowed nose a further 0.2-0.3 m (recalled overhang: 2.705 m) | 2.705 m |
+| Roof skin | 2.83-2.92 m (was modelled at 3.08 m) | 2.92 m |
+| Top of the front pod | 3.02-3.08 m (the type's overall height, recalled: 3.076 m) | 3.08 m |
+| Top of the black band | 2.85 m | 2.835 m |
+| Head of the clear glass / foot of the black strip | 2.42-2.48 m | 2.45 m |
+| Glazing sill, top of the stripe | 1.35 m (both sides) | 1.35 m |
+| Side stripe | 0.075 m deep: a white line over a grey band | 0.02 + 0.055 m |
+| Cab window (offside) | foot 0.33 m below the sill, at 1.02 m; the diagonal about 0.85-1.35 m from the nose | 1.02 m; 1.1-1.34 m |
+| Body pillars from the nose | 1.83, 3.52, 4.98, 6.08, 7.58, 9.29, 10.43 m (offside); 3.67 m (kerb) | 1.95, 3.55, 5.0, 6.1, 7.6, 9.3, 10.45 m |
+| Front door | about 0.55-1.99 m | 0.74-1.98 m (left as it was) |
+| Exit door | 6.3-7.8 m, its rear edge at the wheel arch; between the pillars at 6.08 and 7.58 m | 6.25-7.6 m (was 5.75-7.0 m) |
+| Door top | 2.42 m | 2.42 m |
+| Stripe's step up at the rear | 0.13-0.16 m, about 10.9 m from the nose | 0.13 m at 10.9-11.02 m |
+| Foot of the windscreen mask | 1.0 m at the centre, about 1.06 m at the corners | 0.995 m, 1.02 m at the corners |
+| Front stripe | 0.87-0.99 m at the centre (0.12 m: white over grey) | 0.116 m |
+| Destination box | 2.44-2.84 m; display about 1.86 m wide | display 2.485-2.785 m, 1.86 m wide |
+| Windscreen head | 2.41 m | 2.40 m |
+| Nose centre panel | 1.9-2.0 m wide at the stripe, about 1.45 m at its foot, foot at 0.505 m | 1.94 m, 1.44 m, 0.505 m |
+| Lamp clusters | 0.51-0.69 m up (0.52-0.76 m across the photographs), about 0.62 m long, tip about 0.76 m from the centre line | 0.515-0.692 m, 0.6 m, 0.775 m |
+| Front plate centre | 0.37-0.40 m | 0.40 m |
+| Mark (kerb side) | 4.7-5.6 m from the nose, capitals 0.18 m, baseline 1.02 m | centred 5.08 m, capitals 0.17 m, baseline 1.03 m |
+| Kerb-side grille | 9.6-10.15 m, 0.70-0.99 m up | 9.62-10.14 m, 0.7-1.0 m |
+| Offside engine grille | 10.55-11.75 m, 0.48-1.22 m up | 10.6-11.58 m, 0.5-1.22 m |
+| Side repeater | 1.1 m up, just ahead of the front arch | 1.08 m, 2.03 m from the nose |
+| Roof pods | front 0.9-4.7 m, aft 8.1-9.5 m | 0.95-4.7 m, 8.1-9.5 m |
+| Kerb mirror head | 1.89-2.70 m up, about 0.24 m wide | 1.92-2.72 m, 0.25 m |
+| Offside mirror head | 1.63-2.40 m up | 1.66-2.40 m |
+| Skirt bottom | 0.28 m | 0.32 m (shared value, left) |
+| Wheel-arch top | 1.10 m | 1.10 m |
 
-The overall figures above should be re-read from a specification sheet for the O530 before they are
-relied on; they were not confirmed against a document here.
+**Unconfirmed:** overall length (11.95 m), width (2.55 m), wheelbase and overhangs are the O530 facelift's
+figures as recalled; the photographs agree to about 0.2 m, which is as close as the ratio method gets.
+They should be read from a specification sheet before they are relied on.
+
+### Kept from the game, not from the photographs
+
+The lush-green colour, the SG-heart-BUS mark and tagline, the wheelchair sign, the amber destination
+display and the route. Differences left for the owner:
+
+| The game has | The photographs show |
+| --- | --- |
+| no operator name, no maker's star or model script | the operator's name beside the mark, on the nose and the rear; the star and the model script on the nose |
+| the wheelchair sign as a blue square after the mark and on the nose | a small blue roundel after the mark; a blue sign inside the windscreen |
+| no side destination display | an amber route display in the top of the first kerb-side pane |
+| plain mirror heads | a yellow hazard triangle on each mirror head |
+| no stickers by the doors or on the glass | entrance / payment stickers beside the front door, red "stand clear" labels on the leaves |
+| no speed disc on the rear | a "60 km/h" disc on the fleet's rears |
+| stripe in the game's silver, drawn a little darker (`#b9bec2`) so it reads as silver beside its white line | a mid-grey band under a white line |
+| mark on the offside under the stripe at 5.75 m | the offside in this livery is not photographed |
+| blue and mauve weave, red priority seats, steel poles (owner's scheme) | no Citaro saloon is photographed |
 
 ## Taxi: Toyota Prius (XW50) shape
 

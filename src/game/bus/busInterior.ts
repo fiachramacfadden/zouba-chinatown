@@ -637,50 +637,6 @@ function riser(out: G[], x0: number, x1: number, z: number, y0: number, y1: numb
   out.push(prep(g, col, true));
 }
 
-/** Rake a seat back (built upright about its centre) and bow it for the lumbar. */
-function bendBack(g: G, h: number) {
-  const p = g.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    const t = y / h + 0.5; // 0 bottom .. 1 top
-    p.setZ(i, p.getZ(i) - y * 0.22 + 0.025 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 1.25 - 0.1))));
-  }
-  g.computeVertexNormals();
-}
-
-/**
- * One seat (LTA low-back), 0.43 m wide at the origin (cushion centre z = 0, the floor under it y = 0):
- * the moquette cushion and back pad (white: the instance colour is the fabric) ...
- */
-let padGeo: G | null = null;
-function seatPadGeometry() {
-  if (padGeo) return padGeo;
-  const sw = 0.4;
-  const back = new RoundedBoxGeometry(sw - 0.02, 0.5, 0.07, 1, 0.03);
-  bendBack(back, 0.5);
-  padGeo = mergeGeometries([
-    prepI(new RoundedBoxGeometry(sw, 0.1, 0.42, 1, 0.04).rotateX(0.07).translate(0, 0.425, 0.03), '#ffffff', true),
-    prepI(back.translate(0, 0.76, -0.2), '#ffffff', true),
-  ])!;
-  return padGeo;
-}
-/** ... and the charcoal shell behind the pad and under the cushion, with the black rubber hoop across the top. */
-let shellGeo: G | null = null;
-function seatShellGeometry() {
-  if (shellGeo) return shellGeo;
-  const sw = 0.4;
-  const shell = new RoundedBoxGeometry(sw + 0.01, 0.62, 0.05, 1, 0.022);
-  bendBack(shell, 0.62);
-  const yT = 1.04, zT = -0.31, hw = sw / 2 - 0.025;
-  const hoop = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(([[-hw, yT - 0.02, zT + 0.01], [-hw + 0.01, yT + 0.08, zT], [-hw + 0.06, yT + 0.11, zT - 0.005], [hw - 0.06, yT + 0.11, zT - 0.005], [hw - 0.01, yT + 0.08, zT], [hw, yT - 0.02, zT + 0.01]] as [number, number, number][]).map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), 10, 0.0125, 5);
-  shellGeo = mergeGeometries([
-    prepI(shell.translate(0, 0.73, -0.245), SHELL),
-    prepI(new RoundedBoxGeometry(sw, 0.06, 0.4, 1, 0.02).translate(0, 0.355, 0.02), SHELL),
-    prepI(hoop, HANDLE),
-  ])!;
-  return shellGeo;
-}
-
 /** Place a seat: an instance of the pad and shell, and (on the aisle side) its pedestal into `hard`. */
 function seatUnit(inst: SeatInst[], hard: G[], x: number, fy: number, floorY: number, z: number, col: string, aisleSide: number, leg: boolean, w = 0.43) {
   inst.push({ x, y: fy, z, sx: w / 0.43, col });
@@ -859,7 +815,12 @@ function cabinGeometry(type: BusType): CabinGeos {
       const top = di === 0 && st ? ceil + 0.02 : Math.min(ceil + 0.35, BUS_DIMS[type].H - ROOF_R[type] - 0.035);
       cei.push(box(dx0 - dx1, top - yb, zl, sx * (dx0 + dx1) / 2, (top + yb) / 2, zc, COVE));
       // (the double-decker's is a broad continuous diffuser, as photographed)
-      glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, type === 'double' ? 0.125 : 0.075).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + (type === 'double' ? 0.075 : 0.08), zc), '#f6f7f4'));
+      // (the single-decker's likewise, in a slim aluminium frame with a joint every bay)
+      glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, type === 'double' ? 0.125 : 0.115).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + (type === 'double' ? 0.075 : 0.078), zc), '#f6f7f4'));
+      if (type === 'single') {
+        for (const e of [-1, 1]) lin.push(prep(new THREE.BoxGeometry(0.006, 0.012, zl - 0.28).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.006) + sx * e * 0.0215, yb + 0.078 + e * 0.059, zc), ALU));
+        for (let z = z0 + 1.3; z < z1 - 0.6; z += 1.3) lin.push(prep(new THREE.BoxGeometry(0.006, 0.125, 0.012).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.006), yb + 0.078, z), ALU));
+      }
       glo.push(box(0.03, 0.008, zl - 0.3, sx * (dx1 + 0.02), yb - 0.003, zc, '#eef0ee'));
       // a slot vent per seat pitch and paired eyeball vents every other, on the cove underside
       let k = 0;
@@ -934,6 +895,17 @@ function cabinGeometry(type: BusType): CabinGeos {
       edgeX(fx0 + 0.01, fx1 - 0.01, FLOOR + RISE, rz - run);
       dec.push(decal('nostand', 0.34, 0.057, 0, FLOOR + RISE * 0.75, rz - run + 0.004, 0, 1));
     } else lowFloor(fx0, fx1, zA2, zB2, FLOOR + 0.004);
+    if (type === 'single') {
+      // inspection covers let into the gangway floor: a slim aluminium frame, two lift rings
+      for (const hz of [zf - 3.4, zf - 5.4]) {
+        const y = lowerFloorAt(plan, hz) + 0.0055;
+        for (const e of [-1, 1]) {
+          lin.push(box(0.5, 0.003, 0.012, 0, y, hz + e * 0.3, ALU));
+          lin.push(box(0.012, 0.003, 0.612, e * 0.25, y, hz, ALU));
+          lin.push(cyl(0.014, 0.003, e * 0.17, y, hz - 0.22, '#8c8f90', 8));
+        }
+      }
+    }
     if (st) {
       const y = lay.decks[1].floor + 0.004;
       const hx0 = st.x0 - 0.04, hx1 = st.x1 + 0.04, hz0 = st.zTop - 0.05, hz1 = st.zBottom + 0.05;
@@ -965,8 +937,19 @@ function cabinGeometry(type: BusType): CabinGeos {
     // box clamped round the pole / on the wall, red push on its aisle face
     const w = faceX !== 0 ? 0.045 : 0.06, d = faceX !== 0 ? 0.06 : 0.045;
     // (an eight-sided prism reads as the rounded moulding at a tenth of the triangles)
-    if (type === 'double') pol.push(prep(new THREE.CylinderGeometry(0.5412, 0.5412, 0.13, 8).rotateY(Math.PI / 8).scale(w, 1, d).translate(x, y, z), wc ? '#0b5cad' : STOP_BOX));
-    else pol.push(rbox(w, 0.13, d, 0.012, x, y, z, wc ? '#0b5cad' : STOP_BOX));
+    pol.push(prep(new THREE.CylinderGeometry(0.5412, 0.5412, 0.13, 8).rotateY(Math.PI / 8).scale(w, 1, d).translate(x, y, z), wc ? '#0b5cad' : STOP_BOX));
+    if (type !== 'double') {
+      // the single-decker's: a raised lip round the push's face, a cable gland under it and a small
+      // "bus stopping" lamp on top
+      const fw = faceX !== 0 ? 0.008 : 0.052, fd = faceX !== 0 ? 0.052 : 0.008;
+      const lip = wc ? '#084a8c' : '#d9b82c';
+      for (const e of [-1, 1]) {
+        pol.push(box(fw, 0.008, fd, x + faceX * (w / 2 + 0.001), y + e * 0.057, z + faceZ * (d / 2 + 0.001), lip));
+        pol.push(box(faceX !== 0 ? 0.008 : 0.006, 0.116, faceX !== 0 ? 0.006 : 0.008, x + faceX * (w / 2 + 0.001) + (faceX !== 0 ? 0 : e * 0.027), y, z + faceZ * (d / 2 + 0.001) + (faceX !== 0 ? e * 0.027 : 0), lip));
+      }
+      pol.push(cyl(0.008, 0.02, x, y - 0.074, z, POLE_FOOT, 6));
+      pol.push(prep(new THREE.SphereGeometry(0.009, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y + 0.065, z), '#b01e2a'));
+    }
     dec.push(decal(wc ? 'stopwc' : 'stop', 0.06, 0.12, x + faceX * (w / 2 + 0.002), y, z + faceZ * (d / 2 + 0.002), faceX, faceZ));
   };
   for (const p of plan.poles) {
@@ -1336,9 +1319,11 @@ export function addBusInterior(group: THREE.Group, type: BusType, route: { no: s
   add(geo.seats, m.seats, 'busSeatsFolded');
   // the seats: one instanced pad (the moquette colour per instance) and one instanced shell
   const si = seatInstances(type, geo.seatInst);
-  // the double-decker's seat is the moulded one shaped from photographs (bus/busSeatsDouble.ts)
-  const pads = new THREE.InstancedMesh(type === 'double' ? ddSeatPadGeometry() : seatPadGeometry(), m.seats, si.n);
-  const shells = new THREE.InstancedMesh(type === 'double' ? ddSeatShellGeometry(SHELL, HANDLE) : seatShellGeometry(), m.lining, si.n);
+  // both types carry the moulded seat shaped from photographs (bus/busSeatsDouble.ts): one-piece shell with
+  // a recessed back panel, waisted back pad, dished cushion, the broad handle across the head; each type
+  // keeps its own moquette and colours (per instance)
+  const pads = new THREE.InstancedMesh(ddSeatPadGeometry(), m.seats, si.n);
+  const shells = new THREE.InstancedMesh(ddSeatShellGeometry(SHELL, HANDLE), m.lining, si.n);
   pads.instanceMatrix = si.matrix;
   pads.instanceColor = si.color;
   shells.instanceMatrix = si.matrix;
@@ -1523,9 +1508,9 @@ export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
   const lay = LAYOUT[type];
   leafFrameMat ??= new THREE.MeshStandardMaterial({ color: '#141618', roughness: 0.5, metalness: 0.3 });
   leafGlassMat ??= new THREE.MeshPhysicalMaterial({ color: '#10161a', roughness: 0.03, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
-  // the double-decker's door glass carries the same dark tint as its saloon glazing (as photographed)
+  // the door glass carries the same dark tint as the saloon glazing (as photographed on both types)
   leafGlassDark ??= new THREE.MeshPhysicalMaterial({ color: '#0a0e11', roughness: 0.03, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
-  const leafGlass = type === 'double' ? leafGlassDark : leafGlassMat;
+  const leafGlass = leafGlassDark;
   const y0 = 0.3, y1 = lay.doorTop - 0.02;
   const leaves: { g: THREE.Group; dir: number; w: number }[][] = [];
   lay.doors.forEach(([d0, d1]) => {
