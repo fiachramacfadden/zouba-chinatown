@@ -152,8 +152,13 @@ await ev(() => {
     /** on foot at a point, never inside a person */
     walkTo(x, z, off = 0.3) {
       if (window.__zb.activeVehicle) window.__zb.exitVehicle();
-      const q = window.__zb.storyClearPoint(x + off, z, 1.0);
+      // clear of people, but still at the target: in a crowd the first free point can be metres away
+      // (a stall with a queue), which no objective radius accepts
+      let q = window.__zb.storyClearPoint(x + off, z, 1.0);
+      if (Math.hypot(q.x - x, q.z - z) > 2.8) q = window.__zb.storyClearPoint(x + off, z, 0.6);
+      if (Math.hypot(q.x - x, q.z - z) > 2.8) q = { x: x + off, z };
       window.__prog.tpXZ(q.x, q.z);
+      return +Math.hypot(q.x - x, q.z - z).toFixed(2);
     },
   };
 });
@@ -292,7 +297,10 @@ async function play(n) {
       } else if (/Park and walk/.test(text) && o?.target) {
         // in front of the person you are visiting (their face, not a hedge), else beside the spot
         const front = /bak kwa/i.test(o.target.caption ?? '') ? await ev(() => (window.__zb.activeVehicle && window.__zb.exitVehicle(), window.__prog.tpFront?.('npc-bakkwa'))) : null;
-        if (front !== 'ok') await ev((x, z) => window.__st.walkTo(x, z, 1.2), o.target.x, o.target.z);
+        if (front !== 'ok') {
+          const d = await ev((x, z) => window.__st.walkTo(x, z, 1.2), o.target.x, o.target.z);
+          if (key !== lastKey) console.log(`  park and walk: placed ${d} m from ${o.target.caption ?? 'the stall'}`);
+        }
         await sleep(600);
       } else if (/左边 · the second/.test(text)) {
         const p = st.pts.lanterns[st.pts.right];

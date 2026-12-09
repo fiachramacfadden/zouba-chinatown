@@ -7229,7 +7229,9 @@ export class GameEngine {
       const pos = g.getAttribute('position');
       const idx = g.index;
       const tris = (idx ? idx.count : pos?.count ?? 0) / 3;
-      if (!warm || !pos || tris < 4000 || (m as THREE.InstancedMesh).isInstancedMesh) {
+      // 300, not thousands: the combined town has about a thousand meshes near a class, many just under
+      // 4,000 triangles and spread wide, and testing those triangle by triangle cost 12 ms a ray
+      if (!warm || !pos || tris < 300 || (m as THREE.InstancedMesh).isInstancedMesh) {
         list.push(m);
         continue;
       }
