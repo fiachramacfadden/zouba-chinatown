@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hexBolt, Mesher, rbox, roundSection, RT, sweepYZ, T, barSection, type Rect } from '../objects/kit';
-import { letterOutlines } from './outline';
+import { letterOutlines, letterSkeleton } from './outline';
 import { SWATCH } from './paint';
 import { boxDepth, type SignSpec } from './spec';
 
@@ -43,6 +43,8 @@ export interface SignGeo {
   lamp: THREE.BufferGeometry | null;
   /** light thrown on the wall by a lit sign at night: an additive card (materials.ts glowMaterial), vertex colour = strength */
   glow?: THREE.BufferGeometry | null;
+  /** exposed neon tube (materials.ts neonMaterial in BuiltSign.neonColor) */
+  neon?: THREE.BufferGeometry | null;
 }
 export interface BuiltSign {
   spec: SignSpec;
@@ -53,6 +55,8 @@ export interface BuiltSign {
   depth: number;
   /** colour of the light the sign throws on the wall at night ('' for none) */
   glowColor: string;
+  /** colour of exposed neon on the sign ('' for none) */
+  neonColor?: string;
   /** geometry of a level of detail (0 close-up, 1 street distance, 2 far), built on first use and kept */
   lod(q: Q): SignGeo;
   /** drops the near levels' geometry (it is rebuilt if the sign comes near again) */
@@ -66,11 +70,13 @@ function litColour(s: SignSpec): string {
   return '#' + c.getHexString();
 }
 const BATTEN = '#fff0d8';
+const lumOf = (hex: string) => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+const isRed = (hex: string) => { const c = new THREE.Color(hex); return c.r > 0.4 && c.r > c.g * 2 && c.r > c.b * 2; };
 const lazy = (build: (q: Q) => SignGeo) => {
   const c: (SignGeo | undefined)[] = [];
   return {
     lod: (q: Q) => (c[q] ??= build(q)),
-    free: () => { for (const q of [0, 1]) { const g = c[q]; g?.face?.dispose(); g?.hw?.dispose(); g?.lamp?.dispose(); g?.glow?.dispose(); c[q] = undefined; } },
+    free: () => { for (const q of [0, 1]) { const g = c[q]; g?.face?.dispose(); g?.hw?.dispose(); g?.lamp?.dispose(); g?.glow?.dispose(); g?.neon?.dispose(); c[q] = undefined; } },
   };
 };
 const FACE: Rect = [0, 0, 1, 1 - SWATCH];
@@ -446,9 +452,45 @@ function letters(s: SignSpec, w: number, h: number): BuiltSign {
         }
       }
     }
-    return { face: f.finish(), hw: done(m), lamp: null };
+    // exposed neon on brass channel letters (the bak kwa shop's fascia): one tube bent along the
+    // centre of each stroke 22 mm off the letter face on glass supports, its ends turned down
+    // through the face to the electrode housings inside
+    let neon: THREE.BufferGeometry | null = null;
+    if (neonOn && q < 2) {
+      const nm = new Mesher(1024), zt = panel + off + depth + 0.022, R = 0.006;
+      const P = (x: number, y: number, z: number) => V(x - fw / 2, fh / 2 - y, z);
+      for (const run of skel()) {
+        const pts = run.map(([x, y]) => P(x, y, zt));
+        const closed = run.length > 3 && Math.hypot(run[0][0] - run[run.length - 1][0], run[0][1] - run[run.length - 1][1]) < 0.004;
+        if (!closed) {
+          // ends: the tube turns down into the letter
+          const a = run[0], b = run[run.length - 1];
+          pts.unshift(P(a[0], a[1], zt - 0.022));
+          pts.push(P(b[0], b[1], zt - 0.022));
+          if (q === 0) for (const e of [a, b]) rod(m, P(e[0], e[1], zt - 0.022), P(e[0], e[1], zt - 0.014), 0.011, KIT.black, 6);
+        }
+        let len = 0;
+        for (let i = 1; i < pts.length; i++) len += pts[i].distanceTo(pts[i - 1]);
+        bentRod(nm, pts, R, KIT.tube, q === 0 ? 6 : 4, Math.max(3, Math.round(len / (q === 0 ? 0.025 : 0.06))));
+        // glass supports about every 200 mm
+        if (q === 0) {
+          let acc = 0.1;
+          for (let i = 1; i < run.length; i++) {
+            const l = Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
+            acc += l;
+            if (acc > 0.2) { acc = 0; rod(m, P(run[i][0], run[i][1], zt - 0.022), P(run[i][0], run[i][1], zt - R), 0.0025, KIT.tube, 5); }
+          }
+        }
+      }
+      neon = done(nm);
+    }
+    return { face: f.finish(), hw: done(m), lamp: null, neon };
   };
-  return { spec: s, faceW: fw, faceH: fh, depth: panel + off + depth, glowColor: '', ...lazy(build) };
+  const neonOn = s.variant === 'brass' && !!s.neon;
+  let sk: [number, number][][] | null = null;
+  const skel = () => (sk ??= letterSkeleton(s, fw, fh));
+  const neonColor = neonOn ? (lumOf(s.fg) < 0.35 || isRed(s.fg) ? '#ff3b1f' : '#ffc46b') : '';
+  return { spec: s, faceW: fw, faceH: fh, depth: panel + off + depth, glowColor: '', neonColor, ...lazy(build) };
 }
 function areaSign(p: [number, number][]): number {
   let a = 0;

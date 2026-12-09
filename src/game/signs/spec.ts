@@ -52,6 +52,8 @@ export interface SignSpec {
   lit: boolean;
   /** a lamp batten over the board washes it at night */
   lamp?: boolean;
+  /** exposed neon tube along the strokes of brass channel letters (old shops) */
+  neon?: boolean;
   seed: number;
 }
 
@@ -142,6 +144,9 @@ export function mainSign(src: SignSource, seed: number): SignSpec | null {
   if (k === 'to let' || k === 'closed') { type = 'banner'; }
   else if (src.layout === 'mart') { type = 'lightbox'; }
   else if (src.lit) { type = 'lightbox'; }
+  // the bak kwa fascia of the 2013 photograph (docs/signs/REFS.md): brass channel letters carrying
+  // exposed neon on a dark red board under the awning
+  else if (k === 'bak kwa' && src.cn && mount.includes('awning') && isRedish(src.bg) && isGoldish(src.fg)) { type = 'letters'; variant = 'brass'; }
   else if (src.cn && oldName && bgL > 0.6 && mount.includes('facade') && k !== 'japanese') { type = 'letters'; variant = 'plaster'; }
   else if (src.cn && oldName && (bgL < 0.3 || isRedish(src.bg)) && (isGoldish(src.fg) || (script === 'trad' && lum(src.fg) > 0.75)) && OLD_TRADE.has(k)) { type = 'carved'; }
   else if (src.cn && script === 'trad' && bgL < 0.3) { type = 'carved'; }
@@ -168,13 +173,16 @@ export function mainSign(src: SignSource, seed: number): SignSpec | null {
   let [a0, a1] = ageBase[type];
   if (type === 'fascia' && variant === 'vinyl') [a0, a1] = [0.1, 0.55];
   if (type === 'letters' && variant === 'plaster') [a0, a1] = [0.5, 0.9];
+  const neon = type === 'letters' && variant === 'brass' && (OLD_TRADE.has(k) || k === 'bak kwa');
+  if (neon) [a0, a1] = [0.5, 0.85];
   const age = a0 + (a1 - a0) * hash01(seed * 2.17 + 5.5);
   const f = faces(type, variant, src, script, seed);
   const spec: SignSpec = {
     type, variant, kind: k, cn: src.cn, en: src.en, sub: src.sub, script,
     rtl: (type === 'carved' || (type === 'letters' && variant === 'plaster')) && !!src.cn && (script === 'trad' || (script === 'neutral' && RTL_TRADE.has(k))),
-    ...f, bg: src.bg, fg: src.fg, accent: src.band ?? '', age, lit: !!src.lit || type === 'lightbox', seed,
+    ...f, bg: src.bg, fg: src.fg, accent: src.band ?? '', age, lit: !!src.lit || type === 'lightbox' || neon, seed,
   };
+  if (neon) spec.neon = true;
   if ((type === 'carved' || (type === 'fascia' && variant === 'paint')) && hash01(seed * 8.9 + 3.3) < 0.6) spec.lamp = true;
   if (type === 'carved') {
     spec.inscription = pick(extra.dateLines, hash01(seed * 4.9 + 0.3));
