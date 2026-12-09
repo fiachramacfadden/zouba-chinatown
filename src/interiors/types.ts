@@ -47,6 +47,8 @@ export interface BuildCtx {
   L: InteriorLayout;
   root: THREE.Group;
   opening?: UnitOpening;
+  /** level of detail to build: 0 inside the room, 1 seen from its door, 2 from across the street (default 0) */
+  lod?: number;
 }
 
 export interface InteriorDef {

@@ -1,0 +1,159 @@
+{
+ "title": "Ya Kuan Kaya Toast: the walk-in room, alone, lit by its own lamps",
+ "baseRef": "bd6c4bda3a3ac8b94ecee06b7d1755ff4276f28f",
+ "baseNote": "am-integrate3 + lighting, before the rebuild",
+ "shots": {
+  "door": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "counter": {
+   "pos": [
+    1.15,
+    1.6,
+    10.6
+   ],
+   "target": [
+    3.45,
+    1.45,
+    7.6
+   ],
+   "fov": 58,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "diner": {
+   "pos": [
+    1.06,
+    1.14,
+    18.4
+   ],
+   "target": [
+    0.7,
+    0.86,
+    15.4
+   ],
+   "fov": 60,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "back": {
+   "pos": [
+    2.4,
+    1.6,
+    20.3
+   ],
+   "target": [
+    2.3,
+    1.3,
+    10
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "tabletop": {
+   "pos": [
+    1.02,
+    1.12,
+    12.78
+   ],
+   "target": [
+    0.5,
+    0.76,
+    12.4
+   ],
+   "fov": 42,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "stool": {
+   "pos": [
+    1.75,
+    0.72,
+    15.0
+   ],
+   "target": [
+    1.06,
+    0.28,
+    14.25
+   ],
+   "fov": 40,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "skirting": {
+   "pos": [
+    0.95,
+    0.5,
+    17.2
+   ],
+   "target": [
+    0.12,
+    0.22,
+    17.25
+   ],
+   "fov": 46,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "counterfront": {
+   "pos": [
+    3.7,
+    0.95,
+    9.45
+   ],
+   "target": [
+    3.2,
+    0.72,
+    8.2
+   ],
+   "fov": 48,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "menu": {
+   "pos": [
+    3.2,
+    1.65,
+    11.0
+   ],
+   "target": [
+    3.3,
+    3.45,
+    8.2
+   ],
+   "fov": 40,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "threeq": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  }
+ },
+ "refs": [],
+ "fallsShort": []
+}
