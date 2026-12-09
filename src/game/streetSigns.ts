@@ -216,9 +216,13 @@ export function buildStreetSigns(o: StreetSignOpts) {
   group.name = 'streetSigns';
   const up = new THREE.Vector3(0, 1, 0);
 
-  /** distance from the centre line to the facade on one side, or null */
-  const reach = (cx: number, cz: number, nx: number, nz: number, max = 16) => {
-    for (let d = 1.5; d <= max; d += 0.2) if (o.insideSolid(cx + nx * d, cz + nz * d)) return d - 0.1;
+  /** distance from the centre line to the facade on one side, or null. Only a building counts: solid for 6 m
+   *  and more behind the face. insideSolid also holds the street's own furniture (the Pagoda St kiosks, planter
+   *  beds), and a sign "fixed" to the face of a 2.4 m kiosk hung in mid-air over the street once the kiosk was
+   *  gone or shorter than the sign (owner, v04 camera). */
+  const reach = (cx: number, cz: number, nx: number, nz: number, max = 18) => {
+    const solid = (d: number) => o.insideSolid(cx + nx * d, cz + nz * d);
+    for (let d = 1.5; d <= max; d += 0.2) if (solid(d) && solid(d + 3.5) && solid(d + 6)) return d - 0.1;
     return null;
   };
 
