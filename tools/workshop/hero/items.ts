@@ -139,29 +139,22 @@ export const ITEMS: Record<string, HeroItem> = {
   },
   eggs: {
     build: async (o) => {
-      const { buildEggs, halfShellGeometry, shellMaterial } = await import('../../../src/game/food/hero/eggs');
+      const { buildEggs, buildShells } = await import('../../../src/game/food/hero/eggs');
       const { marbleMaterial, tableTopGeometry } = await import('../../../src/game/food/hero/tableTop');
       const root = new THREE.Group();
-      const plain = o.variant === 'plain';
-      const eggs = buildEggs({ lod: o.lod, soy: plain ? 0 : 1, pepper: plain ? 0 : 1 });
+      const plain = o.variant === 'plain' || o.variant === 'shells';
+      const eggs = buildEggs({ lod: o.lod, soy: plain ? 0 : 1, pepper: plain ? 0 : 1, rimDrip: !plain });
       root.add(eggs.group);
       // the shells, set aside
-      const sh = new THREE.Group();
-      for (const [x, z, ry, rx, which] of [[0.112, -0.03, 0.4, 0.5, 0], [0.125, 0.03, 2.1, -1.9, 1], [0.165, -0.01, 4.0, 0.9, 0], [0.17, 0.045, 1.0, -2.3, 1]] as const) {
-        const m = new THREE.Mesh(halfShellGeometry(3 + which + Math.round(x * 100), which), shellMaterial());
-        m.rotation.set(rx * 0.25, ry, 0.2);
-        m.position.set(x, 0.002, z);
-        m.receiveShadow = false;
-        m.userData.noReceive = true;
-        sh.add(m);
-      }
-      root.add(sh);
+      const sh = buildShells({ lod: o.lod, seed: 3 });
+      sh.group.position.set(0.128, 0, 0.012);
+      root.add(sh.group);
       const table = new THREE.Mesh(tableTopGeometry(), marbleMaterial());
       table.userData.ground = true;
       root.add(table);
       root.updateMatrixWorld(true);
-      const frame = new THREE.Box3().setFromObject(eggs.group.children[0], true);
-      root.userData.stats = { eggTris: eggs.tris };
+      const frame = new THREE.Box3().setFromObject(o.variant === 'shells' ? sh.group : eggs.group.children[0], true);
+      root.userData.stats = { eggTris: eggs.tris, shellTris: sh.tris };
       return { root, shots: S.eggs, frame, bounce: [0.7, 0.69, 0.66] };
     },
   },

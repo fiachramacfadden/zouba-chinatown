@@ -102,7 +102,19 @@ const windowDeep: Rig = {
   white: k2rgb(6300),
 };
 
-export const RIGS: Record<string, Rig> = { photo, kopitiam, window: windowSide, windowDeep };
+ * The kopitiam with a compact camera's flash fired from just beside the lens, as in the 2008
+ * photograph of the eggs: flat frontal light, a small hard highlight on every wet bulge. The flash
+ * sits where the camera of the eggs' `bowl` shot is (17 cm from the bowl, 47 degrees up).
+ */
+const kopitiamFlash: Rig = {
+  title: 'kopitiam room light with the camera\'s flash',
+  emitters: [...kopitiam.emitters, { name: 'flash', c: [0.02, 0.165, 0.135], u: [0.006, 0, 0], v: [0, 0.004, -0.004], L: mul(k2rgb(5800), 9000) }],
+  dome: kopitiam.dome,
+  exposure: 0.115,
+  white: [0.97, 1.0, 0.97],
+};
+
+export const RIGS: Record<string, Rig> = { photo, kopitiam, window: windowSide, windowDeep, kopitiamFlash };
 
 /** Equirectangular radiance map of a rig (for reflections): the dome, with or without the emitters drawn in. */
 export function rigEquirect(rig: Rig, withEmitters: boolean, W = 768): THREE.DataTexture {

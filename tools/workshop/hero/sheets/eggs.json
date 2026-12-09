@@ -1,12 +1,12 @@
 {
-  "title": "Hero food 2: soft-boiled eggs with dark soy and white pepper (pass 2)",
+  "title": "Hero food 2: soft-boiled eggs with dark soy and white pepper (pass 3). Score 4/10, gap to 10: 6",
   "rows": [
     {
-      "label": "Two eggs in a red melamine bowl, soy poured over, a teaspoon left in. Kopitiam room light. The photograph was taken with a flash from the camera; framing and focal length matched.",
+      "label": "Two eggs in a red melamine bowl, soy poured over, pepper shaken on, a teaspoon in use, a splash of soy on the rim. Same framing and focal length as the photograph, and its light: a kopitiam with the camera's flash fired (a small hard highlight on every wet bulge).",
       "cells": [
         {
           "img": "eggs/bowl.png",
-          "cap": "RENDER, review renderer: {eggs/bowl/spp} frames averaged, {eggs/bowl/tris} triangles (eggs, bowl and spoon {eggs/bowl/eggTris})"
+          "cap": "RENDER, review renderer: {eggs/bowl/spp} frames averaged, {eggs/bowl/tris} triangles in the frame (eggs, bowl, spoon {eggs/bowl/eggTris}; shells {eggs/bowl/shellTris})"
         },
         {
           "ref": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg",
@@ -16,16 +16,16 @@
             740,
             542
           ],
-          "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons); 800 px original, enlarged"
+          "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons); 800 px original, enlarged. Its bowl is larger (about 150 mm) and its eggs set harder"
         }
       ]
     },
     {
-      "label": "Without soy or pepper, by a window: the yolks seen through the film of white.",
+      "label": "Without soy or pepper, by a window: the yolks seen through the film of white, curds at the foot of the domes, the spoon holding white.",
       "cells": [
         {
           "img": "eggs/close-plain.png",
-          "cap": "RENDER: opacity of the white follows its thickness per vertex, so the yolk reads peach where the film is thin and the bowl's red shows at thin edges"
+          "cap": "RENDER: the yolk fills most of its dome, so the film of white over it is thin at the middle (peach) and thickens to the edge (pale ring)"
         },
         {
           "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
@@ -40,40 +40,57 @@
       ]
     },
     {
-      "label": "On the table with the shells set aside (no photograph in the set shows the shells; shell colour and size are those of an ordinary brown hen's egg, 43 x 56 mm).",
+      "label": "Closer and lower, kopitiam room light: the domes, the soy collected in the crease between them and at their feet, the thin white as a liquid.",
       "cells": [
         {
-          "img": "eggs/table.png",
-          "cap": "RENDER, kopitiam room light"
+          "img": "eggs/low.png",
+          "cap": "RENDER"
         },
         {
           "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
           "crop": [
-            640,
-            120,
+            780,
+            560,
             1280,
-            547
+            935
           ],
-          "cap": "PHOTOGRAPH (same as above, wider): bowls of eggs with their spoons on a marble top"
+          "cap": "PHOTOGRAPH, the second bowl of the same picture: flaky curds, clear liquid, the highlights of a wet dome"
+        }
+      ]
+    },
+    {
+      "label": "The shells set aside: four halves (one stacked in another) with the membrane hanging from the break, wet white left inside, chips. NO photograph in the set shows the shells; colour and size are those of an ordinary brown hen's egg, 43 x 56 mm.",
+      "cells": [
+        {
+          "img": "eggs/shells.png",
+          "cap": "RENDER, kopitiam room light ({eggs/shells/shellTris} triangles for the shells)"
+        },
+        {
+          "img": "eggs/table.png",
+          "cap": "RENDER: bowl and shells on the table"
         }
       ]
     }
   ],
   "numbers": [
-    "Hero level: {eggs/bowl/eggTris} triangles for bowl, egg surface (a 300 x 300 lattice, 0.36 mm) and spoon; {eggs/bowl/meshes} draw calls with the table and four half shells.",
-    "Textures: the shared 64x64x64 crumb volume only ({eggs/bowl/textureMB} MB); at most {eggs/bowl/maxSamplersPerMaterial} sampler per material.",
-    "One surface carries the thin white, the thick white, the yolks under their film, the soy and the pepper as per-vertex thicknesses; colour and opacity come from those (Beer-Lambert absorption for the soy: red passes longest, so thin soy is amber and thick soy black).",
+    "Hero level: {eggs/bowl/eggTris} triangles for bowl, egg surface (a 300 x 300 lattice, 0.36 mm), spoon, bubbles and rim splash in 6 draw calls; shells {eggs/bowl/shellTris} triangles in 9 (4 halves, 4 membranes, chips). Vertex data {eggs/bowl/geometryMB} MB with the table.",
+    "Near level (2 m): {eggs/bowl-lod1/eggTris} triangles (a 96 x 96 lattice, bowl with 48 segments, no bubbles), shells {eggs/bowl-lod1/shellTris}; {eggs/bowl-lod1/geometryMB} MB with the table. Far level: unchanged, part of the set's one far mesh (a cylinder and two half-spheres, about 120 triangles, no textures).",
+    "Textures: the shared 64x64x64 crumb volume only ({eggs/bowl/textureMB} MB with mips); at most {eggs/bowl/maxSamplersPerMaterial} sampler per material. No image files.",
+    "One surface carries the thin white, the thick white, the yolks, the soy and the pepper as per-vertex thicknesses. The soy is placed by the shape: thin on a rise, thick wherever the surface lies lower than its surroundings (the crease between the eggs, the foot of a dome).",
+    "The spoon is dropped until it rests on the bowl and the rim; the white is pressed down round it and its bowl holds the liquid at the pool's level. Bowl 123 mm across the rim, 27 mm deep, with a rolled rim.",
     "Build {eggs/bowl/buildMs} ms; review render {eggs/bowl/renderS} s for {eggs/bowl/spp} frames at 1200 x 900 without a GPU."
   ],
   "differs": [
-    "Refraction: the photographed soy and thin white are clear liquids with depth; you see the bowl bent through them and bright caustic rims. The render blends a tinted film over the bowl: no bending, no caustics, no dark meniscus line where liquid meets egg.",
-    "The whites: real ones are softer and lumpier, with torn curds, strings and small bubbles along their edges and a milky bloom fading into the thin white. The render's mounds are smooth with a clean outline; the curd zone is only a faint texture.",
-    "Soy pattern: the photograph has thick black ropes of sauce with sharp edges lying on the white, then amber where it has bled. The render's runs are thinner, browner and more uniform in width; the film over the right-hand egg lacks the wrinkled skin and the strong highlights of the photographed one.",
-    "Highlights: the photograph's flash gives small hard highlights on every wet bulge; the room light of the render gives broad soft ones, so the eggs look less wet.",
-    "Yolk colour through the white is right in the plain version (peach, deeper at the middle) but the photographed yolks show a brighter orange core and a visible paler ring where the white thickens.",
-    "The spoon is a plain stamped teaspoon; the photographed one has a long handle with a pressed pattern. Its bowl holds no liquid and it does not dent the white it rests on.",
-    "White pepper is barely visible: specks are present but too few and too small to read at this distance.",
-    "Shells: plain halves with a jagged break; no membrane hanging from the edge, no wet white left inside, no speckle on the brown.",
-    "The bowl is a plain turned form: the photographed melamine bowl has a thicker rolled rim and scuffed, dulled patches; the render's is cleaner and more evenly glossy."
+    "Still not a photograph. The whites give it away first: the photographed whites are soft, with a milky glow from light passing through them, torn edges and curds that melt into the dome. The render's domes are smooth porcelain-like forms with an even skin, the skirt at their feet has a crisp edge, and the curds are a grainy apron that reads closer to cottage cheese than to set albumen.",
+    "No refraction. The thin white and the soy are tinted, reflecting films over the bowl: the bowl is not bent through them, there are no real caustics (the bright line inside the liquid's edge is drawn, not computed), and things under the surface (the skirt, the spoon's bowl) are not displaced or softened by depth.",
+    "Soy: the photograph has thick black ropes and a broad, wrinkled, amber-to-black sheet with many small highlights. The render has the right kinds (film, drizzle, pooling in the creases, clouds in the liquid) but the drizzle reads as a drawn line of even darkness, the film's wrinkles are a faint texture, and the pooled sauce has soft edges where the photograph's are sharp.",
+    "The eggs are smaller in their bowl and more alike than in the first photograph (which has harder-set eggs broken into four lobes in a larger bowl); the render follows the second photograph's bowl and softer eggs, with one loose lobe.",
+    "Highlights: with the flash the bowl now shows the photograph's hard highlights, but on the eggs they are fewer and broader than the photograph's because the surfaces are too smooth at the millimetre scale.",
+    "Spoon: it now rests in the liquid, dents the white and holds liquid and a lump, but it is still the plain stamped teaspoon; the photographed one has a long handle with a pressed pattern. No white clings to its outside.",
+    "Yolk: reads peach through the film with a paler ring, as in the photograph, but there is no brighter, deeper orange where the film is thinnest and no visible edge of the yolk under the skin.",
+    "Pepper: visible now as specks in shaken drifts, but they are flat marks in the surface; real ground pepper sits on the film, clumps where it is wet and floats in the liquid.",
+    "Bubbles at the edge of the curds are few and hard to find; the photographs show small clusters of them.",
+    "Shells: jagged facetted break, membrane flaps, wet inside, freckles and chips are there, but no photograph in the set shows shells, so none of it is checked against one; the shell has no thickness at the break and the halves can touch each other.",
+    "Bowl: rolled rim and dulled patches are in, but the photographed melamine has visible scratches and a slightly orange, translucent body; the render's is cleaner."
   ]
 }
