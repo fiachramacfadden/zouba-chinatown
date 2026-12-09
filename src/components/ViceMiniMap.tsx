@@ -295,7 +295,7 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
           const inRing = (x: number, y: number) =>
             [[x - w / 2, y - 9], [x + w / 2, y - 9], [x - w / 2, y + 9], [x + w / 2, y + 9]].every(([px, py]) => Math.hypot(px - r, py - r) <= inner);
           // under, over, right of, left of the blip: the first that fits the ring whole wins
-          const offs: [number, number][] = [[0, rad + 11], [0, -rad - 11], [rad + 5 + w / 2, 0], [-rad - 5 - w / 2, 0]];
+          const offs: [number, number][] = [[0, rad + 14], [0, -rad - 14], [rad + 7 + w / 2, 0], [-rad - 7 - w / 2, 0]];
           const hit = offs.find(([dx, dy]) => inRing(bx + dx, by + dy));
           let cx = bx + (hit ?? offs[0])[0];
           let cy = by + (hit ?? offs[0])[1];
