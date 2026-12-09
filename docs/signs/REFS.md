@@ -132,8 +132,8 @@ tile close up: 4 samplers; hardware is the one shared `signkit` set: 4 samplers.
 | # | Type | Sheet | Geometry | Surface |
 |---|---|---|---|---|
 | 1 | Carved board | `shots/signCarved.jpg` | board 50 mm thick in a mitred ogee frame, tilted 6 degrees forward on two iron foot brackets, held by two hooked stays through eye bolts; optional tube batten on conduit arms | lacquer with grain and age crackle, 9 mm V-cut characters, gold leaf over red bole, thinning on the arrises and dulling with age, dirt in the cuts, dust on the top |
-| 2 | Painted fascia | `shots/signFascia.jpg` | sheet on battens 34 mm deep with a folded edge trim, two strap brackets with bolts to the wall, optional tube batten | signwriter's enamel: one-coat lettering running thin, drop shade, border line; chalking from the top down, sheet joints, screw heads with rust blooms and streaks, flaking at the edges of old boards, dirt runs |
-| 3 | Light box | `shots/signLightbox.jpg` | aluminium box 180 mm deep, 42 mm face frame with a retaining lip, flashing over the top, two angle brackets and bolts, conduit from the wall into one end | glossy acrylic with printed lettering, sheet joints about every 1.22 m, yellowing, dirt under the flashing, insects along the bottom inside, lifting vinyl edges; night: bands along each tube, dim ends, a failing tube on old boxes |
+| 2 | Painted fascia | `shots/signFascia.jpg` | sheet on battens 34 mm deep with a folded edge trim, two strap brackets with bolts to the wall, optional tube batten | signwriter's enamel: one-coat lettering running thin, drop shade, border line; chalking from the top down, sheet joints, paint lost where water gets behind it (edges, joints, round the screws) with rust runs below, droppings on the top edge; old cut vinyl peels in pieces leaving the unfaded ghost of the letter and a rim of adhesive |
+| 3 | Light box | `shots/signLightbox.jpg` | aluminium box 180 mm deep (120 mm for newer LED boxes), 42 mm face frame with a retaining lip, flashing over the top, two angle brackets and bolts, supply cable and junction box | glossy acrylic with printed lettering, sheet joints about every 1.22 m, sun fade by sheet, yellowing, chipped and shrunk vinyl, streaks, droppings, scratches, insects inside; night: a lamp model behind the face (`weather.ts`: fluorescent tubes at about 260 mm pitch or LED modules, bands, hot spots, frame shading, a failing tube) and an additive card of light on the wall round the box |
 | 4 | Raised letters | `shots/signLetters.jpg` | every letter a solid (face and returns) built from the traced outline of the painted lettering: brass channel letters 60 mm deep, flat-cut letters 12 to 20 mm on 15 mm studs, cast characters 25 mm proud on the plaster; panel with an edge trim | brass tarnishing with age, painted panel or plaster with rain stain under each letter and a contact shadow behind it; night: spot-lamp wash and halo (metal), lit faces (acrylic) |
 | 5 | Vertical projecting sign | `shots/signVertical.jpg` | double-sided. Box: 160 mm thick, framed both faces, cap, two square-tube arms on bolted wall plates, conduit. Board: 30 mm board in a trim, hung by two eyes from an iron bar with a raking stay, tied back at the foot | as the light box, or as the painted fascia; characters stacked and spaced to the height, English a word per line beneath, or its letters stacked where there is no Chinese name |
 | 6 | Pillar signs | `shots/signPillar.jpg` | paint: a face on the pier; tile: glazed tiles 9 mm proud with a rounded edge; plaque: 5 mm plate on four stand-off caps | thin paint on rough plaster worn away low down; tiles with grout, crazing, tone differences; acrylic plate |
@@ -193,8 +193,8 @@ small 1,719 (hours 767, payment card 427, closed 356, price 169).
 | Near signs (around the player) | none | hardware normal and ORM 10.6 MB once any sign is near; face textures of the signs within 22 m: 6 to 14 MB at the Mosque St cameras (peak 14.2 MB) | 10.6 MB; face textures of the signs within 14 m: 3.5 MB at the same camera (no close-up level) |
 | Total sign texture memory | 143.0 MB | about 43 to 52 MB | about 30 MB |
 | Triangles, far level, whole district | 1,776 | 8,750 (faces 1,720, boxes and edges 7,030); beyond 91 m of a cell only the faces are drawn: 1,720 | the same (range scaled by the tier's detail scale) |
-| Triangles if every sign were at its level 1 / level 0 | n/a | 420,465 / 1,787,791 (never the case: only signs within 22 m and 7 m are) | level 1 only |
-| Triangles of the near signs at the Mosque St cameras | n/a | 4,268 for 27 signs | 3,662 for 23 signs |
+| Triangles if every sign were at its level 1 / level 0 | n/a | 501,745 / 2,232,727 (never the case: only signs within 22 m and 7 m are) | level 1 only |
+| Triangles of the near signs at the Mosque St cameras | n/a | 7,906 for 27 signs | 3,662 for 23 signs (measured before the cable and wall-light geometry was added) |
 | Draw calls | 3 | 2 per occupied 64 m cell (90 cells) + 2 to 3 per near sign | the same |
 | Font files | 0 (system fonts) | 954,948 bytes, 19 WOFF2 files | the same |
 
@@ -210,8 +210,9 @@ A close-up face (300 px/m in the game, 420 in the workshop) is 0.2 to 4 MB for i
   signs were written by a calligrapher or a signwriter for that board. No clerical-script boards.
 - Depth on carved boards, sheet joints, screws and paint is a normal map; only frames, boxes,
   brackets, hooks, raised letters, cloth and cards are geometry.
-- Lit signs glow but do not light the wall, the five-foot way or the street; lamp battens wash
-  their boards through a painted emission.
+- Lit signs glow and throw an additive card of light on the wall behind them, but they are not
+  lights: nothing they shine on is shaded or shadowed, and the five-foot way and street stay as
+  they were. Lamp battens wash their boards through a painted emission.
 - A face comes in over a few frames when the player approaches (it shows the far atlas until then),
   and every sign of a type shares its construction: no bent brackets, missing letters or
   replaced panels.
