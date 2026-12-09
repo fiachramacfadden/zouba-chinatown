@@ -47,6 +47,8 @@ export interface BuildCtx {
   L: InteriorLayout;
   root: THREE.Group;
   opening?: UnitOpening;
+  /** level of detail to build: 0 inside the room, 1 seen from its door, 2 from across the street (default 0) */
+  lod?: number;
 }
 
 export interface InteriorDef {
@@ -64,6 +66,13 @@ export interface InteriorDef {
   /** Light the built room from its own sources (walkinLight.ts); rooms with this need no pool lights. */
   lit?(root: THREE.Group, frame: InteriorFrame): void;
   counters(L: InteriorLayout): CounterSpot[];
+  /**
+   * Levels of detail: the room is rebuilt at level 0 within levels[0] metres of its walls, level 1 to
+   * levels[1], level 2 beyond (build() reads ctx.lod). Without this the room is built once at level 0.
+   */
+  levels?: [number, number];
+  /** size of the room's canvas atlas (kit.ts RoomAtlas), default 2048; rooms that bake their own ask for a small one */
+  atlasSize?: number;
   /** ambient sound bed while inside (hook for the audio system) */
   ambience?: 'kopitiam' | 'shop' | 'cafe';
 }
