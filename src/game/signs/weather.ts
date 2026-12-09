@@ -278,3 +278,17 @@ export function film(x: number, y: number, wM: number, hM: number, seed: number)
   const e = Math.min(x, wM - x) / Math.max(0.2, wM);
   return clamp01(0.35 + 0.35 * fbm(x * 3, y * 3, 3, seed) + 0.2 * (y / Math.max(0.1, hM)) + 0.2 * sstep(0.15, 0, e));
 }
+
+// ---- mildew ----------------------------------------------------------------------------------------------
+/**
+ * Black mould on fabric and paint in the tropics: colonies of fine dark specks gathering in patches,
+ * heaviest low down and along hems where water lingers. 0..1
+ */
+export function mildew(x: number, y: number, wM: number, hM: number, age: number, seed: number): number {
+  if (age < 0.25) return 0;
+  const low = sstep(hM * 0.35, hM, y);
+  const patch = sstep(0.68, 0.9, fbm(x * 4, y * 6, 3, seed) + low * 0.2 + (age - 0.7) * 0.25) * (0.3 + 0.7 * low);
+  if (patch <= 0) return 0;
+  const speck = sstep(0.68, 0.82, vnoise(x * 700, y * 700, seed + 1)) * 0.8 + sstep(0.6, 0.75, vnoise(x * 260, y * 260, seed + 2)) * 0.35;
+  return clamp01(patch * speck * (0.25 + age * 0.5));
+}

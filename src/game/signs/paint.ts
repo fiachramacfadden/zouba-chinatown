@@ -2,7 +2,7 @@ import { FACES, fontCss, type FaceId } from './fonts';
 import { clamp01, crack, fbm, h2, rnd, sstep, vnoise } from './noise';
 import extra from './extraTexts.json';
 import { boxDepth, ledBox, type SignSpec } from './spec';
-import { bugAt, droppings, film, insects, lampField, scratches, splatAt, splatColour, streaks, sunFade } from './weather';
+import { bugAt, droppings, film, insects, lampField, mildew, scratches, splatAt, splatColour, streaks, sunFade } from './weather';
 
 // Paints one sign face: the lettering set out as a signwriter would (optical centring, Chinese
 // dominant, English secondary, margins, right-to-left on old boards), then the surface it is made
@@ -678,24 +678,36 @@ function surface(s: SignSpec, I: SurfIn): Surf {
     };
   }
   if (s.type === 'valance' || s.type === 'banner') {
-    // woven awning canvas / coated PVC banner sheet
+    // woven awning canvas / coated PVC banner sheet. Canvas: dyed through, fades in the sun toward
+    // the top where it faces the sky, holds dirt and black mildew along the scalloped hem; PVC:
+    // print fading, grime in the creases
     const banner = s.type === 'banner';
     const base: RGB = banner ? (s.variant === 'tolet' ? [0.96, 0.96, 0.94] : bg) : bg;
     const ink: RGB = banner && s.variant === 'tolet' ? [0.78, 0.06, 0.1] : fg;
+    const birds = droppings(wM, hM, age * 0.7, sd + 17, { topBias: 0.5 });
     return {
       overlay: 1,
       pixel(p, x, y, a1, a2) {
         const wv = Math.sin(x * 2800) * Math.sin(y * 2800) * 0.5 + 0.5; // weave
         const n = fbm(x * 5, y * 9, 4, sd);
-        const fade = age * (0.3 + 0.7 * sstep(0.35, 0.8, n));
-        let c = mix(base, desat(scale(base, 1.12), 0.4), fade * 0.6);
-        c = mix(c, banner && s.variant === 'tolet' ? ink : mix(ink, [0.1, 0.25, 0.6], 0), Math.max(a1, a2 * 0.92));
-        const dirt = clamp01(runs(x, y, hM, sd) * 0.7 + sstep(hM * 0.7, hM, y) * 0.25 * vnoise(x * 12, 2, sd + 4)) * (0.3 + age * 0.7);
-        c = mix(c, GRIME, dirt * 0.5);
-        // creases where a banner was folded
+        // sun fade: patchy, stronger high up
+        const fd = age * (0.7 + 0.3 * fbm(x * 1.5, y * 2, 3, sd + 5)) * (0.8 + 0.25 * (1 - y / hM));
+        let c = sunFade(base, fd * (banner ? 0.35 : 0.45));
+        const inkF = sunFade(ink, fd * 0.45);
+        c = mix(c, inkF, Math.max(a1, a2 * 0.92));
+        const dirt = clamp01(streaks(x, y, wM, hM, sd + 21) * 0.5 + sstep(hM * 0.7, hM, y) * 0.3 * vnoise(x * 12, 2, sd + 4)) * (0.3 + age * 0.7);
+        c = mix(c, GRIME, dirt * 0.4);
+        const mil = mildew(x, y, wM, hM, banner ? age * 0.6 : age, sd + 23);
+        c = mix(c, [0.08, 0.08, 0.07], mil * 0.55);
+        // creases where a banner was folded, holding grime
         const fold = banner ? sstep(0.006, 0.001, Math.abs(((x + 0.3) % 0.6) - 0.3)) * 0.5 : 0;
-        p.c = mix(c, scale(c, 1.12), fold * 0.4);
-        p.h = (banner ? 0 : (wv - 0.5) * 0.00012) + fold * 0.0006 + (n - 0.5) * 0.0004; p.rough = banner ? 0.42 + dirt * 0.3 : 0.9; p.metal = 0; p.ao = 1; p.emit = 0;
+        c = mix(c, scale(c, 1.12), fold * 0.3);
+        c = mix(c, GRIME, fold * age * 0.25);
+        const [ba, bc, bh] = birds.length ? splatAt(birds, x, y) : [0, 0, 0];
+        if (ba > 0) c = splatColour(c, ba, bc, age);
+        p.c = c;
+        p.h = (banner ? 0 : (wv - 0.5) * 0.00012) + fold * 0.0006 + (n - 0.5) * 0.0004 + bh;
+        p.rough = banner ? 0.42 + dirt * 0.3 + fd * 0.2 : 0.9; p.metal = 0; p.ao = 1; p.emit = 0;
       },
       swatch(p, u, x, y) { swatchPlain(p, base, 0.8, 0, x, y); },
     };
@@ -710,7 +722,8 @@ function surface(s: SignSpec, I: SurfIn): Surf {
         const fnz = fbm(x * 300, y * 300, 2, sd), n = fbm(x * 14, y * 14, 3, sd + 1);
         let c = mix(paper, scale(paper, 0.86), n * (0.3 + age * 0.5));
         if (card) c = scale(c, 0.93 + 0.07 * Math.sin(y * 1500)); // corrugation showing through
-        c = mix(c, mix(ink, c, age * 0.25), Math.max(a1, a2));
+        c = mix(c, sunFade(ink, age * (s.variant === 'stickers' ? 0.4 : 0.9)), Math.max(a1, a2));
+        if (!card) c = sunFade(c, age * 0.35);
         p.c = c; p.h = (fnz - 0.5) * 0.00004 + (card ? Math.sin(y * 1500) * 0.00012 : 0); p.rough = s.variant === 'stickers' ? 0.25 : 0.8; p.metal = 0; p.ao = 1; p.emit = 0;
       },
       swatch(p, u, x, y) { swatchPlain(p, paper, 0.8, 0, x, y); },
