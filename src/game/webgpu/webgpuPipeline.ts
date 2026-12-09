@@ -202,15 +202,17 @@ export class WebGPUPipeline {
     const high = q === 'high';
     const medium = q === 'medium';
     const outputs: Record<string, unknown> = { output, velocity };
-    if (high || medium) outputs.normal = packNormalToRGB(normalView);
+    // WebGPU allows 32 bytes of colour attachments per sample: colour and velocity (RGBA16F, 8 each), normals with
+    // metalness in alpha and diffuse colour with roughness in alpha (RGBA8, 4 each) = 24. Separate metalness and
+    // roughness targets made 40, and every lit material's pipeline failed to build on high.
+    if (high) outputs.normal = vec4(packNormalToRGB(normalView), metalness);
+    else if (medium) outputs.normal = packNormalToRGB(normalView);
     if (high) {
-      outputs.diffuseColor = diffuseColor;
-      outputs.metalrough = vec2(metalness, roughness);
+      outputs.diffuseColor = vec4(diffuseColor.rgb, roughness);
     }
     scenePass.setMRT(mrt(outputs as never));
     if (outputs.normal) scenePass.getTexture('normal').type = THREE.UnsignedByteType;
     if (outputs.diffuseColor) scenePass.getTexture('diffuseColor').type = THREE.UnsignedByteType;
-    if (outputs.metalrough) scenePass.getTexture('metalrough').type = THREE.UnsignedByteType;
     const color = scenePass.getTextureNode('output');
     // the meter reads the same HDR frame before exposure (encoded (log2 L + 14) / 20, centre-weighted on the CPU)
     {
@@ -230,7 +232,7 @@ export class WebGPUPipeline {
     let lit: any = color;
     if ((high || medium) && !this.underPressure) {
       const nTex = scenePass.getTextureNode('normal');
-      const sceneNormal = sample((c: any) => unpackRGBToNormal(nTex.sample(c)));
+      const sceneNormal = sample((c: any) => unpackRGBToNormal(nTex.sample(c).rgb));
       if (high) {
         // indirect light from what is on screen (the sunlit paving into the five-foot way, a red wall onto the
         // pavement) and its occlusion; the baked GI volume carries the rest on the WebGL path
@@ -243,8 +245,7 @@ export class WebGPUPipeline {
         const diff = scenePass.getTextureNode('diffuseColor');
         lit = vec4(color.rgb.mul(gi.a).add(diff.rgb.mul(gi.rgb)), color.a);
         if (this.ssrOn) {
-          const mr = scenePass.getTextureNode('metalrough');
-          const refl: any = ssr(lit, depth, sceneNormal, { metalnessNode: mr.r, roughnessNode: mr.g, camera: cam, reflectNonMetals: true } as never);
+          const refl: any = ssr(lit, depth, sceneNormal, { metalnessNode: nTex.a, roughnessNode: diff.a, camera: cam, reflectNonMetals: true } as never);
           refl.maxDistance.value = 45;
           refl.thickness.value = 0.25;
           refl.resolutionScale = 0.5;
