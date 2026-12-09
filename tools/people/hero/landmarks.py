@@ -22,6 +22,7 @@ def find(b, v):
         p = v[ids]
         sx = 1 if side == "l" else -1
         L[f"lid_{side}"] = p  # the lid margin, all round
+        L[f"lid_{side}_ids"] = ids
         L[f"canthus_out_{side}"] = p[(p[:, 0] * sx).argmax()]
         L[f"canthus_in_{side}"] = p[(p[:, 0] * sx).argmin()]
         L[f"lid_up_{side}"] = p[p[:, 1].argmax()]

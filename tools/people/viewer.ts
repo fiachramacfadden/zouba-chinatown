@@ -222,6 +222,14 @@ async function shot(s: ShotSpec) {
   if (s.life && h.life) { const n = Math.round(s.life * 60); for (let i = 0; i < n; i++) h.update(1 / 60); }
   (h as any).applyShot?.(s);
   h.group.traverse((o) => { if (s.hide) o.visible = !s.hide.some((n) => o.name.includes(n)) || !(o as THREE.Mesh).isMesh; });
+  // flags.xray: draw the parts whose name contains this string in red over everything (to find buried geometry)
+  h.group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const hit = typeof s.flags?.xray === 'string' && m.name.includes(s.flags.xray as string);
+    if (hit && !m.userData.xray) { m.userData.xray = m.material; m.material = new THREE.MeshBasicMaterial({ color: '#ff2020', depthTest: false }); m.renderOrder = 99; }
+    else if (!hit && m.userData.xray) { m.material = m.userData.xray; m.userData.xray = null; }
+  });
   h.group.updateMatrixWorld(true);
   camera.fov = s.cam.fov ?? 40;
   camera.position.set(...s.cam.pos);

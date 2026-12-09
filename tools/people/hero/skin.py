@@ -133,8 +133,8 @@ def blobs(q, centres, radius_mm, seed, rough=0.45, soft=0.25):
     return out, which
 
 
-class HeadSkin:
-    """Bakes the head. `char.SKIN` gives the knobs; anything missing takes the default below."""
+class SkinBase:
+    """What every skin bake shares: the texels, a surface to grow lines on, the character's knobs."""
 
     DEFAULT = dict(
         tone=(198, 152, 120),   # mean sRGB of sunlit cheek skin
@@ -145,23 +145,25 @@ class HeadSkin:
         seed=7,
     )
 
-    def __init__(self, char, s, L, res, masks_dir, occ_mesh=None):
+    def __init__(self, char, s, res, masks_dir, seed_offset=0):
         self.k = dict(self.DEFAULT, **getattr(char, "SKIN", {}))
-        self.s, self.L, self.res = s, L, res
-        self.rng = np.random.default_rng(self.k["seed"])
+        self.s, self.res = s, res
+        self.rng = np.random.default_rng(self.k["seed"] + seed_offset)
         self.tex = bake.Texels(s, res)
         t = self.tex
         self.P = t.P.astype(np.float64)
         self.N = t.N.astype(np.float64)
-        # surface samples for growing lines: every 3rd texel is plenty (about 0.3 mm apart)
+        # surface samples for growing lines
         # (a random subset: a regular one leaves a lattice that shows up as ripples in the lines)
         sub = np.sort(self.rng.choice(len(self.P), size=min(len(self.P), 1_600_000), replace=False))
         self.surf = bake.Surface(self.P[sub], self.N[sub])
         self.masks_dir = masks_dir
         self.age_k = float(np.clip((self.k["age"] - 25) / 45.0, 0, 1.2))  # 0 at 25, 1 at 70
-        self.regions()
+        tgt = srgb2lin(np.array(self.k["tone"]) / 255.0)
+        A = np.stack([SIGMA_MEL, SIGMA_HEM], 1)
+        m0, h0 = np.linalg.lstsq(A, -np.log(tgt / DERMIS), rcond=None)[0]
+        self.m0, self.h0 = m0, max(h0, 0.05)
 
-    # ------------------------------------------------------------------ regions
     def base_mask(self, name):
         """One of the base mesh's own mask textures (lips, eyelids, ears, face ...) at the texels, 0..1."""
         from PIL import Image
@@ -178,6 +180,65 @@ class HeadSkin:
         d, _ = cKDTree(pts).query(self.P, workers=-1)
         return np.exp(-0.5 * (d / (mm * MM)) ** 2).astype(np.float32), d / MM
 
+    def seeds(self, weight, spacing_mm):
+        """Points spread over a weighted region about spacing_mm apart."""
+        w = np.clip(weight, 0, 1).astype(np.float64)
+        area = bake.area_mm2(self.tex, w)
+        n = int(area / (spacing_mm ** 2) * 1.6)
+        if n < 1:
+            return np.zeros((0, 3))
+        i = bake.scatter(self.tex, n, w, self.rng)
+        p = self.P[i]
+        return p[thin_out(p, spacing_mm * 0.75)]
+
+    def tangent(self, n, axis):
+        """Unit tangent closest to a world axis."""
+        a = np.broadcast_to(np.asarray(axis, float), n.shape)
+        t = a - (a * n).sum(1, keepdims=True) * n
+        return t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+
+    def grow(self, sets, weight, spacing, dir_fn, length, depth, width, wobble=0.25):
+        """Fine lines over a region: appends (points, id, t, depth, width) to sets."""
+        rng = self.rng
+        sd = self.seeds(weight, spacing)
+        if len(sd) == 0:
+            return
+        ln = rng.uniform(length[0], length[1], len(sd))
+        seed_n = int(rng.integers(1, 10000))
+
+        def wob(p, n, f=dir_fn, k=wobble, sn=seed_n):
+            d = f(p, n)
+            d = d - (d * n).sum(1, keepdims=True) * n
+            d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+            side = np.cross(n, d)
+            return d + side * (k * 1.6 * bake.noise3(p, 2.2, sn, 2))[:, None]
+
+        P, sid, t = bake.strokes(self.surf, sd, wob, ln, 0.15, rng, 0.0)
+        dp = rng.uniform(depth[0], depth[1], len(sd))[sid] * np.sin(np.pi * t) ** 0.7
+        wd = rng.uniform(width[0], width[1], len(sd))[sid]
+        sets.append((P, sid, t, dp, wd))
+
+    def carve(self, h, cav, sets, reach=0.7):
+        """Cut fine-line sets into a height field (mm) and its cavity map."""
+        for (sp, sid, t, dp, wd) in sets:
+            f = bake.Field(sp, sid)
+            d, i = f.nearest(self.P, reach)
+            hit = np.isfinite(d)
+            x = d[hit] / wd[i[hit]]
+            gg = dp[i[hit]] * np.exp(-x * x * 1.6)
+            h[hit] -= gg
+            cav[hit] = np.maximum(cav[hit], np.clip(gg / 0.12, 0, 1))
+
+
+class HeadSkin(SkinBase):
+    """Bakes the head. `char.SKIN` gives the knobs; anything missing takes the default in SkinBase."""
+
+    def __init__(self, char, s, L, res, masks_dir, occ_mesh=None):
+        super().__init__(char, s, res, masks_dir)
+        self.L = L
+        self.regions()
+
+    # ------------------------------------------------------------------ regions
     def regions(self):
         L, P, N = self.L, self.P, self.N
         R = {}
@@ -257,24 +318,7 @@ class HeadSkin:
         p = pts[o]
         return np.concatenate([p, p[:1]]) if closed else p[np.argsort(p[:, 0])]
 
-    def seeds(self, weight, spacing_mm):
-        """Points spread over a weighted region about spacing_mm apart."""
-        w = np.clip(weight, 0, 1).astype(np.float64)
-        area = bake.area_mm2(self.tex, w)
-        n = int(area / (spacing_mm ** 2) * 1.6)
-        if n < 1:
-            return np.zeros((0, 3))
-        i = bake.scatter(self.tex, n, w, self.rng)
-        p = self.P[i]
-        return p[thin_out(p, spacing_mm * 0.75)]
-
     # ------------------------------------------------------------------ relief
-    def tangent(self, n, axis):
-        """Unit tangent closest to a world axis."""
-        a = np.broadcast_to(np.asarray(axis, float), n.shape)
-        t = a - (a * n).sum(1, keepdims=True) * n
-        return t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
-
     def creases(self):
         """The named creases of an ageing face, as curves on the surface. Depths here are what the normal map
         carries; the broad forms around them (fold, bag, jowl) are in the geometry (sculpt.py)."""
@@ -343,23 +387,7 @@ class HeadSkin:
         sets = []
 
         def grow(weight, spacing, dir_fn, length, depth, width, wobble=0.25):
-            sd = self.seeds(weight, spacing)
-            if len(sd) == 0:
-                return
-            ln = rng.uniform(length[0], length[1], len(sd))
-            seed_n = int(rng.integers(1, 10000))
-
-            def wob(p, n, f=dir_fn, k=wobble, sn=seed_n):
-                d = f(p, n)
-                d = d - (d * n).sum(1, keepdims=True) * n
-                d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
-                side = np.cross(n, d)
-                return d + side * (k * 1.6 * bake.noise3(p, 2.2, sn, 2))[:, None]
-
-            P, sid, t = bake.strokes(self.surf, sd, wob, ln, 0.15, rng, 0.0)
-            dp = rng.uniform(depth[0], depth[1], len(sd))[sid] * np.sin(np.pi * t) ** 0.7
-            wd = rng.uniform(width[0], width[1], len(sd))[sid]
-            sets.append((P, sid, t, dp, wd))
+            self.grow(sets, weight, spacing, dir_fn, length, depth, width, wobble)
 
         horiz = lambda p, n: self.tangent(n, [1, 0, 0])
         vert = lambda p, n: self.tangent(n, [0, 1, 0])
@@ -429,14 +457,7 @@ class HeadSkin:
         h += g * skin
         cav = np.maximum(cav, np.clip(-g / 0.35, 0, 1))
         # 2. fine lines
-        for (sp, sid, t, dp, wd) in self.fine_lines():
-            f = bake.Field(sp, sid)
-            d, i = f.nearest(P, 0.7)
-            hit = np.isfinite(d)
-            x = d[hit] / wd[i[hit]]
-            gg = dp[i[hit]] * np.exp(-x * x * 1.6)
-            h[hit] -= gg
-            cav[hit] = np.maximum(cav[hit], np.clip(gg / 0.12, 0, 1))
+        self.carve(h, cav, self.fine_lines())
         # 3. pores
         pp, pr, pd = self.pores()
         self.pore_n = len(pp)
@@ -459,11 +480,7 @@ class HeadSkin:
     def pigments(self):
         """Melanin, haemoglobin and sallowness at every texel."""
         R, P, L, k, a, rng, u = self.R, self.P, self.L, self.k, self.age_k, self.rng, self.u
-        tgt = srgb2lin(np.array(k["tone"]) / 255.0)
-        A = np.stack([SIGMA_MEL, SIGMA_HEM], 1)
-        m0, h0 = np.linalg.lstsq(A, -np.log(tgt / DERMIS), rcond=None)[0]
-        h0 = max(h0, 0.05)
-        self.m0, self.h0 = m0, h0
+        m0, h0 = self.m0, self.h0
         sun = k["sun"]
         mel = np.full(len(P), m0, np.float32)
         hem = np.full(len(P), h0, np.float32)
@@ -552,9 +569,9 @@ class HeadSkin:
                 dv += up[None, :] * (-(p[:, 1] - arch[j, 1]) / 0.004)[:, None] * 0.35 * tt
                 return dv
 
-            ln = rng.uniform(3.0, 6.5, n) * (1 - 0.35 * fpos) * u
+            ln = rng.uniform(5.0, 9.5, n) * (1 - 0.35 * fpos) * u
             sp, sid, t = bake.strokes(self.surf, seeds, dir_fn, ln, 0.15, rng, 0.08, both=False)
-            wd = rng.uniform(0.045, 0.075, n)[sid] * (1 - 0.75 * t ** 2)
+            wd = rng.uniform(0.07, 0.11, n)[sid] * (1 - 0.8 * t ** 2)
             d, j = bake.Field(sp, sid).nearest(P, 0.3)
             hit = np.isfinite(d)
             texel = 1.0 / self.tex.px_per_mm[hit]
@@ -580,7 +597,8 @@ class HeadSkin:
         # hold the recipe to the character's tone: the mean over the open face is the tone asked for
         wf = (R["face"] * R["skin"] * (1 - lips) * (1 - R["eye_area"])).astype(np.float64)
         mean = (col * wf[:, None]).sum(0) / wf.sum()
-        col = col * (srgb2lin(np.array(self.k["tone"]) / 255.0) / mean)[None, :]
+        self.gain = srgb2lin(np.array(self.k["tone"]) / 255.0) / mean
+        col = col * self.gain[None, :]
         v = self.venous[:, None]
         col = col * (1 - v * np.array([0.14, 0.10, 0.02])[None, :])
         # pores and creases take a little colour (dirt, oxidised sebum, and less light getting out)
@@ -593,6 +611,9 @@ class HeadSkin:
         # brows
         bc, bg = self.brows()
         self.brow_cov = bc
+        # the skin under a brow is a shade darker (follicles, and the pencil many women of her age use)
+        under = np.clip(self.tex.blur_mm(bc, 1.6) * 2.2, 0, 1)[:, None]
+        col = col * (1 - 0.22 * under) + np.array([0.05, 0.04, 0.035]) * 0.22 * under
         hair = np.where(bg[:, None] > 0.5, np.array([0.42, 0.40, 0.38])[None, :], np.array([0.028, 0.022, 0.018])[None, :])
         col = col * (1 - bc[:, None] * 0.92) + hair * bc[:, None] * 0.92
         # the inside of the mouth and the sockets: wet mucosa
@@ -615,7 +636,7 @@ class HeadSkin:
         spec = spec * (1 - 0.7 * self.brow_cov)
         spec = np.where(R["inner"] > 0.5, 1.0, spec)
         thin = np.exp(-thick_m / 0.0045)
-        thin = np.clip(thin * (0.25 + 0.55 * np.maximum(R["ear"], R["nose_tip"])) + 0.15 * R["lidmask"], 0, 1)
+        thin = np.clip(thin * (0.25 + 0.55 * np.maximum(R["ear"], R["nose_tip"])) + 0.04 * R["lidmask"], 0, 1)
         return np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.05, 1), thin, np.clip(spec, 0, 1)], 1)
 
 
@@ -664,3 +685,224 @@ def detail_tile(res=512, size_mm=12.8, seed=5):
     nrm = np.stack([-hx, -hy, np.ones_like(hx)], -1)
     nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     return nrm * 0.5 + 0.5, size_mm
+
+
+class BodySkin(SkinBase):
+    """Bakes the skin that shows below the head: neck and upper chest, arms, hands, shins, feet.
+    J: joint positions by MakeHuman joint name (metres); the surface carries region weights in s['extra']['r_*']."""
+
+    def __init__(self, char, s, J, res, masks_dir):
+        super().__init__(char, s, res, masks_dir, seed_offset=100)
+        self.J = J
+        self.regions()
+
+    def regions(self):
+        P, N, J = self.P, self.N, self.J
+        R = {k[2:]: np.clip(self.tex.interp(v), 0, 1).astype(np.float32) for k, v in self.s["extra"].items() if k.startswith("r_")}
+        R["nail"] = np.clip(self.base_mask("fingernails") + self.base_mask("toenails"), 0, 1)
+        side = np.where(P[:, 0] > 0, "l", "r")
+        self.left = P[:, 0] > 0
+        # hands: the back faces the way the nails do
+        dorsal = np.zeros(len(P), np.float32)
+        knuckle = np.zeros(len(P), np.float32)
+        self.finger_axis = np.zeros((len(P), 3))
+        self.knuckle_pts = []
+        for s_ in ("l", "r"):
+            m = (side == s_) & (R["hand"] > 0.01)
+            if not m.any():
+                continue
+            nm = m & (R["nail"] > 0.5)
+            dn = N[nm].mean(axis=0) if nm.any() else np.array([0, 0, 1.0])
+            dn /= np.linalg.norm(dn)
+            dorsal[m] = smooth((N[m] * dn).sum(1), -0.25, 0.35)
+            # finger joints: knuckles get creases across the finger, on the back
+            segs, pts = [], []
+            for f in range(1, 6):
+                chain = [J[f"joint-{s_}-finger-{f}-{k}"] for k in range(1, 5)]
+                for a, b_ in zip(chain[:-1], chain[1:]):
+                    segs.append((a, b_))
+                pts += chain[1:3] if f > 1 else chain[1:3]
+                if f > 1:
+                    pts.append(chain[0])
+            pts = np.array(pts)
+            self.knuckle_pts.append(pts)
+            d, i = cKDTree(pts).query(P[m])
+            knuckle[m] = np.exp(-0.5 * (d / 0.0065) ** 2)
+            # nearest finger segment gives the axis the creases run across
+            mid = np.array([(a + b_) / 2 for a, b_ in segs])
+            ax = np.array([(b_ - a) / np.linalg.norm(b_ - a) for a, b_ in segs])
+            _, j = cKDTree(mid).query(P[m])
+            self.finger_axis[m] = ax[j]
+        R["dorsal"] = dorsal * R["hand"]
+        R["palm"] = (1 - dorsal) * R["hand"]
+        R["knuckle"] = knuckle * R["hand"]
+        # arms: the outer side takes the sun; elbows are rough
+        out = np.zeros(len(P), np.float32)
+        elbow = np.zeros(len(P), np.float32)
+        self.limb_axis = np.zeros((len(P), 3))
+        self.limb_axis[:, 1] = 1
+        for s_, sx in (("l", 1), ("r", -1)):
+            m = (side == s_) & (R["arm"] > 0.01)
+            if not m.any():
+                continue
+            sh, el, wr = J[f"joint-{s_}-shoulder"], J[f"joint-{s_}-elbow"], J[f"joint-{s_}-hand"]
+            ax = np.where((((P[m] - el) @ (wr - el)) > 0)[:, None], (wr - el) / np.linalg.norm(wr - el), (el - sh) / np.linalg.norm(el - sh))
+            self.limb_axis[m] = ax
+            # outward and backward faces are the sunny, hairier side
+            out[m] = smooth(N[m, 0] * sx * 0.7 - N[m, 2] * 0.5 + N[m, 1] * 0.3, -0.3, 0.5)
+            back = el + np.array([0, 0, -0.03])
+            elbow[m] = np.exp(-0.5 * (np.linalg.norm(P[m] - back, axis=1) / 0.028) ** 2) * smooth(-N[m, 2], -0.2, 0.5)
+            mh = (side == s_) & (R["hand"] > 0.01)
+            self.limb_axis[mh & (knuckle < 0.05)] = (J[f"joint-{s_}-finger-3-1"] - wr) / np.linalg.norm(J[f"joint-{s_}-finger-3-1"] - wr)
+        R["outer"], R["elbow"] = out * R["arm"], elbow * R["arm"]
+        # neck: front and sides; the V of the chest takes sun
+        ny = J["joint-neck"][1]
+        R["chest"] = R["neck"] * smooth(P[:, 1], ny - 0.02, ny - 0.06) * smooth(N[:, 2], 0.0, 0.5)
+        R["throat"] = R["neck"] * smooth(P[:, 1], ny - 0.04, ny) * smooth(N[:, 2], -0.4, 0.3)
+        R["sole"] = R["foot"] * smooth(-N[:, 1], 0.3, 0.8)
+        R["skin"] = np.ones(len(P), np.float32)
+        self.R = R
+
+    def height(self):
+        R, P, N, a, rng, J = self.R, self.P, self.N, self.age_k, self.rng, self.J
+        h = np.zeros(len(P), np.float32)
+        cav = np.zeros(len(P), np.float32)
+        sets = []
+        vis = 1 - R["covered"]
+        around = lambda p, n: np.cross(n, self.limb_axis[self.surf.kd.query(p, workers=-1)[1] % len(self.limb_axis)]) if False else np.cross(n, self._axis_at(p))
+        along = lambda p, n: self._axis_at(p)
+        horiz = lambda p, n: self.tangent(n, [1, 0, 0])
+        # crepe: fine lines that run round the limbs and neck, crossed by a fainter set along them
+        limb = np.clip(R["arm"] + R["leg"], 0, 1) * vis
+        self.grow(sets, limb, 1.7, around, (4, 14), (0.012, 0.045 * a + 0.01), (0.10, 0.2), 0.35)
+        self.grow(sets, limb, 2.6, along, (3, 9), (0.008, 0.03 * a), (0.10, 0.18), 0.35)
+        self.grow(sets, R["elbow"], 1.1, around, (5, 16), (0.04, 0.16 * a + 0.03), (0.15, 0.3), 0.4)
+        # neck: horizontal crepe; chest: fine diagonal crinkles from the sun
+        nk = R["neck"] * vis
+        self.grow(sets, nk * (1 - R["chest"]), 1.4, lambda p, n: np.cross(n, np.broadcast_to([0, 1.0, 0], p.shape)), (6, 22), (0.02, 0.07 * a + 0.01), (0.12, 0.22), 0.3)
+        self.grow(sets, R["chest"], 1.8, lambda p, n: self.tangent(n, [np.sign(1), 1, 0]) * 1.0, (4, 12), (0.015, 0.05 * a), (0.1, 0.2), 0.5)
+        self.grow(sets, R["chest"], 2.2, lambda p, n: self.tangent(n, [-1, 1, 0]), (4, 10), (0.01, 0.04 * a), (0.1, 0.2), 0.5)
+        # backs of the hands: a net of fine lines; knuckles: deep creases across the finger
+        dz = R["dorsal"] * (1 - R["nail"])
+        self.grow(sets, dz * (1 - R["knuckle"]), 1.1, around, (3, 9), (0.02, 0.06 * a + 0.015), (0.09, 0.16), 0.4)
+        self.grow(sets, dz * (1 - R["knuckle"]), 1.5, along, (3, 8), (0.015, 0.05 * a + 0.01), (0.09, 0.16), 0.4)
+        kn = lambda p, n: np.cross(n, self._finger_axis_at(p))
+        self.grow(sets, dz * R["knuckle"], 0.75, kn, (3, 9), (0.05, 0.16 * a + 0.05), (0.12, 0.26), 0.5)
+        # palms and the undersides of the fingers: flexion creases and the papillary ridges' coarse pattern
+        self.grow(sets, R["palm"] * R["knuckle"], 1.0, kn, (4, 12), (0.06, 0.16), (0.15, 0.3), 0.25)
+        self.grow(sets, R["palm"] * (1 - R["knuckle"]), 2.6, lambda p, n: self.tangent(n, rng.normal(size=3)), (5, 18), (0.03, 0.10), (0.14, 0.28), 0.5)
+        ft = R["foot"] * (1 - R["nail"]) * (1 - R["sole"])
+        self.grow(sets, ft, 1.6, lambda p, n: self.tangent(n, [1, 0, 0]), (3, 10), (0.015, 0.05 * a + 0.01), (0.1, 0.2), 0.4)
+        self.carve(h, cav, sets)
+        # neck rings: two or three long creases right round the front
+        C = Curves(self.surf)
+        ny = J["joint-neck"][1]
+        for k, dy in enumerate((0.018, -0.004, -0.024)):
+            ang = np.linspace(-1.35, 1.35, 9)
+            c = np.array([0, ny + dy, J["joint-neck"][2] + 0.01])
+            pts = c + np.stack([np.sin(ang) * 0.07, 0.004 * np.cos(ang * 1.3) + rng.uniform(-0.0015, 0.0015, 9), np.cos(ang) * 0.08], 1)
+            C.add(pts, (0.22 if k == 1 else 0.15) * a + 0.04, 1.0, (0.3, 0.3))
+        g, _ = C.groove(P, 4.0)
+        h += g * R["neck"]
+        cav = np.maximum(cav, np.clip(-g / 0.3, 0, 1) * R["neck"])
+        self.C = C
+        # veins on the backs of the hands and feet, and tendons: soft raised cords
+        self.vein = np.zeros(len(P), np.float32)
+        for region, n_v, hgt in ((R["dorsal"] * (1 - R["knuckle"] * 0.7), 9, 0.30), (R["foot"] * (1 - R["sole"]), 7, 0.18)):
+            sd = self.seeds(region * (1 - R["nail"]), 9.0)
+            if len(sd) == 0:
+                continue
+            ln = rng.uniform(18, 45, len(sd))
+            sp, sid, t = bake.strokes(self.surf, sd, lambda p, n: self._axis_at(p) + np.cross(n, self._axis_at(p)) * (bake.noise3(p, 9, 7, 2) * 0.9)[:, None], ln, 0.3, rng, 0.0)
+            d, i = bake.Field(sp, sid).nearest(P, 3.5)
+            hit = np.isfinite(d)
+            w = 0.9 + 0.4 * np.sin(np.pi * t[i[hit]])
+            vv = np.exp(-(d[hit] / w) ** 2) * np.sin(np.pi * t[i[hit]]) ** 0.5
+            self.vein[hit] = np.maximum(self.vein[hit], vv * region[hit])
+            h[hit] += hgt * (0.4 + 0.6 * a) * vv * region[hit]
+        # pores and follicles: small and shallow everywhere, a little larger on the outer forearm
+        w = vis * (1 - R["nail"]) * (1 - R["palm"]) * (1 - R["sole"])
+        n = int(bake.area_mm2(self.tex, w) / 0.9 ** 2 * 1.4)
+        i = bake.scatter(self.tex, n, w, rng)
+        pp = P[i]
+        keep = thin_out(pp, 0.65)
+        pp, i = pp[keep], i[keep]
+        pr = (0.05 + 0.03 * R["outer"][i]) * rng.lognormal(0, 0.25, len(pp))
+        pd = (0.012 + 0.02 * R["outer"][i]) * rng.lognormal(0, 0.3, len(pp))
+        d, j = cKDTree(pp).query(P, distance_upper_bound=0.4 * MM, workers=-1)
+        hit = np.isfinite(d)
+        h[hit] -= pd[j[hit]] * np.exp(-(d[hit] / MM / pr[j[hit]]) ** 2)
+        self.pore_n = len(pp)
+        # nails: smooth plates with faint lengthwise ridges, sunk a little at the folds
+        nail = R["nail"]
+        ridge = 0.012 * (0.4 + a) * np.sin((P * np.cross(self._finger_axis_at(P), N)).sum(1) / (0.55 * MM))
+        h = h * (1 - nail) + ridge * nail
+        edge = np.clip(nail * (1 - nail) * 4, 0, 1)
+        h -= 0.10 * edge
+        cav = np.maximum(cav * (1 - nail), edge * 0.6)
+        h += (bake.noise3(P, 6.0, 211, 3) * 0.03 + bake.noise3(P, 1.8, 212, 2) * 0.012) * (0.5 + 0.7 * a) * (1 - nail)
+        self.cav = cav
+        return h
+
+    def _axis_at(self, p):
+        _, i = self.surf.kd.query(p, workers=-1)
+        if not hasattr(self, "_ax_s"):
+            _, j = cKDTree(self.P).query(self.surf.P, workers=-1)
+            self._ax_s = self.limb_axis[j]
+            self._fax_s = self.finger_axis[j]
+        return self._ax_s[i]
+
+    def _finger_axis_at(self, p):
+        self._axis_at(p[:1])
+        _, i = self.surf.kd.query(p, workers=-1)
+        a = self._fax_s[i]
+        return np.where((np.abs(a).sum(1) < 1e-6)[:, None], self._ax_s[i], a)
+
+    def albedo(self):
+        R, P, a, k, rng = self.R, self.P, self.age_k, self.k, self.rng
+        sun = k["sun"]
+        mel = np.full(len(P), self.m0, np.float32)
+        hem = np.full(len(P), self.h0, np.float32)
+        mott = bake.noise3(P, 22, 121, 3) * 0.05 + bake.noise3(P, 6, 122, 3) * 0.045 + bake.noise3(P, 1.8, 123, 2) * 0.03
+        mel += mott * (0.5 + sun * (0.5 + a))
+        # sun: outer arms, backs of hands, the V of the chest, tops of the feet; palms, soles and inner arms are pale
+        mel += sun * (0.16 * R["outer"] + 0.14 * R["dorsal"] + 0.10 * R["chest"] + 0.08 * R["foot"] * (1 - R["sole"]))
+        mel -= 0.10 * R["arm"] * (1 - R["outer"]) + 0.42 * (R["palm"] + R["sole"]) + 0.06 * R["throat"]
+        mel += 0.20 * R["elbow"] + 0.10 * R["knuckle"] * R["dorsal"]
+        hem += 0.10 * R["palm"] + 0.08 * R["knuckle"] * R["dorsal"] + 0.05 * R["elbow"] + 0.10 * R["sole"] + 0.05 * R["chest"]
+        hem += (bake.noise3(P, 8, 131, 3) * 0.03 + bake.noise3(P, 2.5, 132, 2) * 0.02)
+        hem += 0.07 * smooth(bake.noise3(P, 5, 133, 3), 0.1, 0.6) * R["palm"]  # the mottled pink of a palm
+        # age spots: backs of the hands and forearms above all, some on the chest
+        wsp = np.clip(R["dorsal"] * 1.4 + R["outer"] * 0.8 + R["chest"] * 0.7 + 0.3 * R["foot"] * (1 - R["sole"]), 0, 1) * (1 - R["nail"]) * (1 - R["covered"])
+        n_big = int(round(bake.area_mm2(self.tex, wsp) / 420 * sun * a * 1.5))
+        ib = bake.scatter(self.tex, n_big, wsp, rng)
+        rb = rng.lognormal(np.log(1.4), 0.45, n_big)
+        cov, wh = blobs(P, P[ib], rb, 141)
+        mel += cov * rng.uniform(0.10, 0.36, n_big)[wh] * (0.75 + 0.25 * bake.noise3(P, 0.9, 142, 2))
+        self.spots = cov
+        n_s = int(round(bake.area_mm2(self.tex, wsp) / 45 * sun * (0.4 + a)))
+        is_ = bake.scatter(self.tex, n_s, wsp, rng)
+        cov2, wh2 = blobs(P, P[is_], rng.lognormal(np.log(0.4), 0.4, n_s), 143, rough=0.3, soft=0.5)
+        mel += cov2 * rng.uniform(0.05, 0.2, n_s)[wh2]
+        sallow = 0.10 + 0.05 * bake.noise3(P, 14, 161, 2) + 0.05 * a
+        col = skin_colour(mel, hem, sallow)
+        # the same gain the head needed to land on the character's tone (so head and neck meet in colour)
+        col = col * self.k.get("_gain", np.ones(3))[None, :]
+        # veins: blue-green under thin skin
+        v = self.vein[:, None]
+        col = col * (1 - v * np.array([0.20, 0.10, 0.03])[None, :])
+        # nails: pink plate, pale lunula toward the root and a whitish free edge are left to the nail's own gloss; yellowed a little with age
+        nail = R["nail"][:, None]
+        nc = skin_colour(np.full(len(P), self.m0 * 0.35), np.full(len(P), self.h0 + 0.22), 0.16 + 0.1 * a) * 1.05
+        col = col * (1 - nail) + nc * nail
+        col *= (1 - 0.18 * np.clip(self.cav, 0, 1) * (1 - R["nail"]))[:, None]
+        return np.clip(col, 0, 1)
+
+    def packed(self, ao, thick_m):
+        R, P = self.R, self.P
+        rough = 0.60 + 0.03 * bake.noise3(P, 3.0, 195, 3) - 0.06 * R["palm"] + 0.10 * R["elbow"] + 0.06 * self.cav + 0.05 * R["sole"]
+        rough = rough * (1 - R["nail"]) + 0.24 * R["nail"]
+        spec = (0.72 - 0.1 * R["elbow"]) * (1 - 0.5 * np.clip(self.cav, 0, 1))
+        spec = spec * (1 - R["nail"]) + 1.0 * R["nail"]
+        thin = np.clip(np.exp(-thick_m / 0.004) * 0.6 * R["hand"], 0, 1)
+        return np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.05, 1), thin, np.clip(spec, 0, 1)], 1)

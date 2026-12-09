@@ -194,7 +194,11 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
   else {
     const headMaps = await loadSkinMaps(name, 'head');
     const headSkin = makeSkinMaterial(headMaps);
-    for (const m of hero.meshes) if (m.name.endsWith('_head')) m.material = headSkin;
+    const bodySkin = makeSkinMaterial(await loadSkinMaps(name, 'body'));
+    for (const m of hero.meshes) {
+      if (m.name.endsWith('_head')) m.material = headSkin;
+      else if (m.name.endsWith('_body')) m.material = bodySkin;
+    }
   }
   const eL = hero.bones.get('HeroEyeL'), eR = hero.bones.get('HeroEyeR');
   if (eL && eR) {
@@ -207,7 +211,20 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
       u.eyeLids.value.set(...lids);
     }
   }
-  if (!clay) for (const m of hero.meshes) if (m.name.endsWith('_lashes')) m.material = new THREE.MeshStandardMaterial({ color: '#0c0a09', roughness: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  if (!clay) for (const m of hero.meshes) {
+    if (m.name.endsWith('_lashes')) {
+      m.material = new THREE.MeshStandardMaterial({ color: '#0b0908', roughness: 0.45, side: THREE.DoubleSide });
+      m.castShadow = false;
+      m.renderOrder = 3;
+    } else if (m.name.endsWith('_tear')) {
+      m.material = new THREE.MeshPhysicalMaterial({ color: '#f3dcd6', roughness: 0.04, transparent: true, opacity: 0.3, ior: 1.34, depthWrite: false });
+      m.castShadow = false;
+      m.renderOrder = 2;
+    } else if (m.name.endsWith('_caruncle')) {
+      m.material = new THREE.MeshPhysicalMaterial({ color: '#a85f58', roughness: 0.2, sheen: 0.4, sheenColor: new THREE.Color('#ffb0a0') });
+      m.castShadow = false;
+    }
+  }
   if (!clay) {
     if (opts.clothes !== false) await addClothes(hero);
     if (opts.props !== false) await addProps(hero);

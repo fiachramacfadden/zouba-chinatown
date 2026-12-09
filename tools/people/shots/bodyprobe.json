@@ -1,0 +1,178 @@
+{
+ "handBack": {
+  "cam": {
+   "pos": [
+    0.75,
+    1.3,
+    0.75
+   ],
+   "target": [
+    0.42,
+    0.92,
+    0.24
+   ],
+   "fov": 16
+  },
+  "w": 800,
+  "h": 900,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "handPalm": {
+  "cam": {
+   "pos": [
+    0.2,
+    0.75,
+    -0.3
+   ],
+   "target": [
+    0.42,
+    0.9,
+    0.26
+   ],
+   "fov": 22
+  },
+  "light": "studioSide",
+  "w": 800,
+  "h": 800,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "neck": {
+  "cam": {
+   "pos": [
+    0.25,
+    1.36,
+    0.6
+   ],
+   "target": [
+    0,
+    1.3,
+    0.05
+   ],
+   "fov": 22
+  },
+  "w": 800,
+  "h": 800,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "feet": {
+  "cam": {
+   "pos": [
+    0.35,
+    0.45,
+    0.75
+   ],
+   "target": [
+    0.05,
+    0.04,
+    0.1
+   ],
+   "fov": 22
+  },
+  "w": 800,
+  "h": 700,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "arm": {
+  "cam": {
+   "pos": [
+    0.9,
+    1.25,
+    0.5
+   ],
+   "target": [
+    0.3,
+    1.1,
+    0.0
+   ],
+   "fov": 22
+  },
+  "light": "midday",
+  "w": 800,
+  "h": 800,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "seam1": {
+  "cam": {
+   "pos": [
+    0.12,
+    1.33,
+    0.32
+   ],
+   "target": [
+    0.03,
+    1.335,
+    0.09
+   ],
+   "fov": 14
+  },
+  "w": 500,
+  "h": 400,
+  "flags": {
+   "clothes": false,
+   "props": false
+  }
+ },
+ "seam2": {
+  "cam": {
+   "pos": [
+    0.12,
+    1.33,
+    0.32
+   ],
+   "target": [
+    0.03,
+    1.335,
+    0.09
+   ],
+   "fov": 14
+  },
+  "w": 500,
+  "h": 400,
+  "flags": {
+   "clothes": false,
+   "props": false
+  },
+  "hide": [
+   "_body"
+  ]
+ },
+ "seam3": {
+  "cam": {
+   "pos": [
+    0.12,
+    1.33,
+    0.32
+   ],
+   "target": [
+    0.03,
+    1.335,
+    0.09
+   ],
+   "fov": 14
+  },
+  "w": 500,
+  "h": 400,
+  "flags": {
+   "clothes": false,
+   "props": false
+  },
+  "hide": [
+   "_head"
+  ]
+ }
+}

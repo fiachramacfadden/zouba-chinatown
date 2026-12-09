@@ -56,7 +56,7 @@ DETAILS = [
 ]
 
 # The age sculpt (tools/people/hero/sculpt.py): 0 none, 1 a face of about seventy.
-SCULPT = dict(nasolabial=0.75, marionette=0.6, jowl=0.6, eye_bag=0.65, tear_trough=0.4, hood=0.7, temple=0.5, buccal=0.4,
+SCULPT = dict(nasolabial=0.75, marionette=0.6, jowl=0.6, eye_bag=0.65, tear_trough=0.4, hood=0.5, temple=0.5, buccal=0.4,
               brow_drop=0.45, lip_thin=0.25, corner_drop=0.4, neck=0.55, asymmetry=1.0, nose_droop=0.25, seed=3)
 
 # Skin (tools/people/hero/skin.py)
@@ -66,4 +66,4 @@ SKIN = dict(tone=(190, 152, 128), age=58, sun=0.6, oil=0.5, flush=0.45, seed=7)
 EYES = dict(iris=(52, 30, 18), age=58, seed=11)
 
 # The face at rest (expression shapes held all the time): relaxed upper lids, lips together.
-REST = {"blinkL": 0.16, "blinkR": 0.13, "jawOpen": -0.15}
+REST = {"blinkL": 0.09, "blinkR": 0.07, "jawOpen": -0.15}

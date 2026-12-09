@@ -185,5 +185,70 @@
   },
   "w": 1200,
   "h": 500
+ },
+ "eyeL": {
+  "cam": {
+   "pos": [
+    0.045,
+    1.452,
+    0.3
+   ],
+   "target": [
+    0.03,
+    1.452,
+    0.13
+   ],
+   "fov": 16
+  },
+  "w": 1000,
+  "h": 640,
+  "flags": {
+   "props": false,
+   "clothes": false
+  }
+ },
+ "eyeLs": {
+  "cam": {
+   "pos": [
+    0.13,
+    1.44,
+    0.27
+   ],
+   "target": [
+    0.03,
+    1.452,
+    0.13
+   ],
+   "fov": 16
+  },
+  "light": "midday",
+  "w": 1000,
+  "h": 640,
+  "flags": {
+   "props": false,
+   "clothes": false
+  }
+ },
+ "dbgLash": {
+  "cam": {
+   "pos": [
+    0.045,
+    1.452,
+    0.3
+   ],
+   "target": [
+    0.03,
+    1.452,
+    0.13
+   ],
+   "fov": 16
+  },
+  "w": 700,
+  "h": 450,
+  "flags": {
+   "props": false,
+   "clothes": false,
+   "xray": "_lashes"
+  }
  }
 }

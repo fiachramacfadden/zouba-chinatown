@@ -323,6 +323,119 @@ def head_uv(b):
     return out, is_head
 
 
+# ---------------------------------------------------------------------------------------- body atlas
+# The skin that shows (neck and the top of the chest, arms from mid upper arm, hands, shins and feet) gets its own
+# atlas, packed from pieces of the base layout; everything under the clothes shares a small plain patch.
+BODY_DENSITY = {"hand": 1.5, "neck": 1.25, "arm": 1.0, "leg": 0.8, "foot": 1.0, "covered": 0.10}
+_hero_uv_cache = {}
+
+
+def body_regions(b, v, Wm, bones):
+    """Region name of every face of the body group ('' for faces of other groups)."""
+    dom = np.array(bones)[np.argmax(Wm, axis=1)]
+
+    def grp(n):
+        side = "_l" if n.startswith("Left") or "_L_" in n else "_r" if n.startswith("Right") or "_R_" in n else ""
+        if "Finger" in n or n.endswith("Hand"):
+            return "hand" + side
+        if n.endswith("ForeArm"):
+            return "arm" + side
+        if n.endswith("Arm"):
+            return "uparm" + side
+        if n in ("Neck", "Head", "HeadTop_End"):
+            return "neck"
+        if n.endswith("Foot") or n.endswith("ToeBase"):
+            return "foot" + side
+        if n.endswith("Leg") and not n.endswith("UpLeg"):
+            return "leg" + side
+        return "torso"
+
+    vg = np.array([grp(n) for n in dom])
+    out = np.full(len(b.faces), "", dtype=object)
+    c = v[b.faces].mean(axis=1)
+    neck_y = b.joint(v, "joint-neck")[1]
+    for f in b.group_faces("body"):
+        g = vg[b.faces[f]]
+        vals, cnt = np.unique(g, return_counts=True)
+        r = vals[cnt.argmax()]
+        if r.startswith("uparm"):
+            s_ = "l" if r.endswith("_l") else "r"
+            sh, el = b.joint(v, f"joint-{s_}-shoulder"), b.joint(v, f"joint-{s_}-elbow")
+            t = ((c[f] - sh) @ (el - sh)) / ((el - sh) @ (el - sh))
+            r = "arm_" + s_ if t > 0.25 else "covered"
+        elif r == "torso":
+            r = "neck" if (c[f, 1] > neck_y - 0.085 and abs(c[f, 0]) < 0.105) else "covered"
+        elif r.startswith("leg"):
+            r = r if c[f, 1] < 0.36 else "covered"
+        out[f] = r
+    return out
+
+
+def hero_uv(b, v, Wm, bones):
+    """UVs of the whole skin: dict(vt, fuv (per face corner), vtb (base-layout coordinates of the same indices),
+    is_head (per face), region (per face)). Head faces use the head atlas, body faces the body atlas."""
+    if id(b) in _hero_uv_cache:
+        return _hero_uv_cache[id(b)]
+    hv, is_head = head_uv(b)
+    reg = body_regions(b, v, Wm, bones)
+    isl = b.uv_islands()
+    vt = [hv]
+    vtb = [b.vt]
+    fuv = b.fuv.copy()
+    n = len(hv)
+    pieces = []
+    body = np.zeros(len(b.faces), bool)
+    body[b.group_faces("body")] = True
+    for r in sorted(set(reg[body & ~is_head])):
+        fr = body & ~is_head & (reg == r)
+        for i in np.unique(isl[fr]):
+            m = fr & (isl == i)
+            ui = np.unique(b.fuv[m])
+            lo, hi = b.vt[ui].min(axis=0), b.vt[ui].max(axis=0)
+            k = BODY_DENSITY[r.split("_")[0]]
+            # new indices for this piece
+            re = np.full(len(b.vt), -1)
+            re[ui] = n + np.arange(len(ui))
+            fuv[m] = re[b.fuv[m]]
+            pieces.append(dict(size=(hi - lo) * k, lo=lo, k=k, start=n, ui=ui))
+            vt.append(np.zeros((len(ui), 2)))
+            vtb.append(b.vt[ui])
+            n += len(ui)
+    # shelf packing into the unit square, scaled to fit
+    order = sorted(range(len(pieces)), key=lambda i: -pieces[i]["size"][1])
+    pad = 0.004
+
+    def pack(sc):
+        x = y = pad
+        row = 0.0
+        pos = {}
+        for i in order:
+            w, h = pieces[i]["size"] * sc
+            if x + w + pad > 1:
+                x, y, row = pad, y + row + pad, 0.0
+            if y + h + pad > 1 or w + 2 * pad > 1:
+                return None
+            pos[i] = (x, y)
+            x += w + pad
+            row = max(row, h)
+        return pos
+
+    lo_s, hi_s = 0.1, 8.0
+    for _ in range(40):
+        mid = (lo_s + hi_s) / 2
+        if pack(mid):
+            lo_s = mid
+        else:
+            hi_s = mid
+    pos = pack(lo_s)
+    for i, p in enumerate(pieces):
+        x, y = pos[i]
+        vt[1 + i][:] = np.array([x, y]) + (b.vt[p["ui"]] - p["lo"]) * p["k"] * lo_s
+    out = dict(vt=np.concatenate(vt), fuv=fuv, vtb=np.concatenate(vtb), is_head=is_head, region=reg, scale=lo_s)
+    _hero_uv_cache[id(b)] = out
+    return out
+
+
 def top4(Wm):
     idx = np.argsort(-Wm, axis=1)[:, :4]
     w = np.take_along_axis(Wm, idx, axis=1)
@@ -354,7 +467,7 @@ def write_skeleton(g, skel, bones):
     return root, skin
 
 
-def surface(b, v, Wm, expr, level, groups=("body",), remap=True, rigid_to=None, faces=None, uv=None, extra=None, sculpt=None):
+def surface(b, v, Wm, expr, level, groups=("body",), remap=True, rigid_to=None, faces=None, uv=None, extra=None, sculpt=None, uvset=None):
     """A surface of the base mesh at a subdivision level, as render vertices.
     faces: explicit face subset (overrides groups). uv: per-UV-index coordinates to use instead of the base layout.
     extra: {name: per-base-vertex array} carried through the subdivision.
@@ -370,14 +483,16 @@ def surface(b, v, Wm, expr, level, groups=("body",), remap=True, rigid_to=None, 
         Wb[:, rigid_to] = 1
     E = {k: d[used] for k, d in expr.items()}
     X = {k: np.asarray(d, np.float64)[used] for k, d in (extra or {}).items()}
-    if uv is not None:
+    UB = b.vt  # the base layout too: the base mesh's own mask textures are read through it
+    if uvset is not None:
+        UV, UB, fuv, fh = uvset["vt"], uvset["vtb"], uvset["fuv"][bf], uvset["is_head"][bf]
+    elif uv is not None:
         UV, fh = uv, np.zeros(len(bf), bool)
     elif remap:
         UV, is_head_face = head_uv(b)
         fh = is_head_face[bf]
     else:
         UV, fh = b.vt, np.zeros(len(bf), bool)
-    UB = b.vt  # the base layout too: the base mesh's own mask textures are read through it
     n_prev, edge_ends, n_faces_prev = len(P), None, len(quads)
     for _ in range(level):
         n_prev, n_faces_prev = len(P), len(quads)
@@ -432,8 +547,17 @@ def hero_parts(name, b, v, Wm, expr, lod=0, extra=None):
     sc = sculptor(name, b, v)
     lb = 1 if lod == 0 else 0
     lh = lb + (1 if lod == 0 else 1)
-    body = surface(b, v, Wm, expr, lb, extra=extra, sculpt=sc)
-    head = surface(b, v, Wm, expr, lh, extra=extra, sculpt=sc)
+    bones = [x[0] for x in BONES]
+    U = hero_uv(b, v, Wm, bones)
+    # region weights ride along so the skin bake knows hand from arm from neck
+    extra = dict(extra or {})
+    for r in ("hand", "arm", "neck", "leg", "foot", "covered"):
+        fm = np.array([str(x).startswith(r) for x in U["region"]])
+        w = np.zeros(b.n)
+        w[np.unique(b.faces[fm])] = 1
+        extra["r_" + r] = w
+    body = surface(b, v, Wm, expr, lb, extra=extra, sculpt=sc, uvset=U)
+    head = surface(b, v, Wm, expr, lh, extra=extra, sculpt=sc, uvset=U)
     # the seam: subdivided vertices used by both head and body faces
     q = head["sub"]["quads"]
     nq = len(q)
@@ -455,6 +579,19 @@ def hero_parts(name, b, v, Wm, expr, lod=0, extra=None):
     nn = Nb[ends].sum(axis=1)
     Nh[new] = nn / np.linalg.norm(nn, axis=1, keepdims=True)
     head["pos"], head["nrm"] = Ph[head["vsrc"]], Nh[head["vsrc"]]
+    # the edge must also MOVE with the body's: same bone weights there, and no expression reaches it
+    Wsub = np.zeros((len(Ph), head["W"].shape[1]))
+    Wsub[head["vsrc"]] = head["W"]
+    Wb_sub = np.zeros((len(Pb), body["W"].shape[1]))
+    Wb_sub[body["vsrc"]] = body["W"]
+    Wsub[old] = Wb_sub[old]
+    Wsub[new] = Wb_sub[ends].mean(axis=1)
+    head["W"] = Wsub[head["vsrc"]]
+    from scipy.spatial import cKDTree
+    dist, _ = cKDTree(Ph[seam]).query(head["pos"])
+    fade = np.clip(dist / 0.018, 0, 1)
+    fade = (fade * fade * (3 - 2 * fade))[:, None]
+    head["expr"] = {k: (dp * fade, dn * fade) for k, (dp, dn) in head["expr"].items()}
     return {"head": cut(head, head["is_head"]), "body": cut(body, ~body["is_head"])}, head, body
 
 
@@ -464,6 +601,190 @@ def cut(s, tri_mask):
     out = dict(pos=s["pos"][used], nrm=s["nrm"][used], uv=s["uv"][used], uv_base=s["uv_base"][used], tris=t, W=s["W"][used],
                expr={k: (dp[used], dn[used]) for k, (dp, dn) in s["expr"].items()}, extra={k: d[used] for k, d in s["extra"].items()})
     return out
+
+
+def visible_lids(head, L, rest):
+    """The lid edges as a camera in front of her sees them (the mesh's own margin loop lies deeper, under the
+    fold of an older lid). Rays are cast from the front at the resting face; per side returns the upper and lower
+    edge as polylines from the inner to the outer corner, and the nearest head vertex of every edge point."""
+    import native
+    from scipy.spatial import cKDTree
+
+    P = head["pos"].copy()
+    for k, w in (rest or {}).items():
+        if k in head["expr"]:
+            P = P + head["expr"][k][0] * w
+    kd = cKDTree(P)
+    out = {}
+    R = L["eye_radius"]
+    for sx, s in ((1, "l"), (-1, "r")):
+        eye = L[f"eye_{s}"]
+        xs = np.linspace(eye[0] - 0.021, eye[0] + 0.021, 211)
+        ys = np.linspace(eye[1] - 0.011, eye[1] + 0.011, 221)
+        gx, gy = np.meshgrid(xs, ys)
+        o = np.stack([gx.ravel(), gy.ravel(), np.full(gx.size, eye[2] + 0.06)], 1)
+        d = np.tile([0, 0, -1.0], (len(o), 1))
+        t = native.raycast(P, head["tris"], o, d, 0.2).reshape(gx.shape)
+        z = eye[2] + 0.06 - t
+        op = (z < eye[2] + 0.45 * R) & (z > eye[2] - 3.0 * R)
+        # only the opening itself: the connected patch under the pupil
+        from scipy import ndimage as _nd
+        lab, _n = _nd.label(op)
+        ci_, cj_ = np.abs(ys - eye[1]).argmin(), np.abs(xs - eye[0]).argmin()
+        if lab[ci_, cj_] == 0:
+            near_open = np.argwhere(op)
+            ci_, cj_ = near_open[np.abs(near_open - [ci_, cj_]).sum(axis=1).argmin()]
+        op = lab == lab[ci_, cj_]
+        cols = np.nonzero(op.sum(axis=0) >= 6)[0]  # columns where the eye is open at least 0.6 mm
+        if len(cols) == 0:
+            continue
+        up_pts, lo_pts = [], []
+        for c in cols:
+            rows = np.nonzero(op[:, c])[0]
+            r1, r0 = min(rows.max() + 2, len(ys) - 1), max(rows.min() - 2, 0)
+            up_pts.append([xs[c], ys[r1], z[r1, c]])
+            lo_pts.append([xs[c], ys[r0], z[r0, c]])
+        up_pts, lo_pts = np.array(up_pts), np.array(lo_pts)
+        if sx < 0:
+            up_pts, lo_pts = up_pts[::-1], lo_pts[::-1]  # inner corner first
+        # smooth the staircase of the ray grid
+        from scipy.ndimage import uniform_filter1d
+        up_pts, lo_pts = uniform_filter1d(up_pts, 9, axis=0, mode="nearest"), uniform_filter1d(lo_pts, 9, axis=0, mode="nearest")
+        out[s] = dict(up=up_pts, lo=lo_pts, up_v=kd.query(up_pts)[1], lo_v=kd.query(lo_pts)[1])
+    return out
+
+
+def eye_parts(head, L, rest, hero=True, seed=5):
+    """Lashes, the tear line along the lower lid and the caruncle, built on the visible lid edges of a head mesh.
+    Returns ({'lashes': mesh, 'tear': mesh, 'caruncle': mesh}, lids): a mesh is dict(pos, nrm, tris, uv, morphs);
+    lids = [upper edge, lower edge (y over the eye centre / eye radius), inner and outer corner x] for the eye shader."""
+    rng = np.random.default_rng(seed)
+    up, fw = np.array([0, 1, 0.0]), np.array([0, 0, 1.0])
+    expr = {k: dp for k, (dp, dn) in head["expr"].items()}
+    restd = np.zeros_like(head["pos"])
+    for k, w in (rest or {}).items():
+        if k in expr:
+            restd = restd + expr[k] * w
+    out = {k: dict(pos=[], nrm=[], tris=[], uv=[], morphs={n: [] for n in expr}) for k in ("lashes", "tear", "caruncle")}
+
+    def add(key, pos, nrm, tris, uv, vid):
+        """vid: the head vertex each new vertex rides on (its expression deltas; the rest offset is taken out
+        again, because the parts are built on the resting face and the rest shapes are applied to them too)."""
+        m = out[key]
+        base = sum(len(p) for p in m["pos"])
+        vid = np.broadcast_to(vid, (len(pos),))
+        m["pos"].append(pos - restd[vid])
+        m["nrm"].append(nrm)
+        m["tris"].append(np.asarray(tris) + base)
+        m["uv"].append(uv)
+        for n, d in expr.items():
+            m["morphs"][n].append(d[vid])
+
+    V = visible_lids(head, L, rest)
+    lids = None
+    for sx, s in ((1, "l"), (-1, "r")):
+        if s not in V:
+            continue
+        X = np.array([sx, 0, 0.0])
+        eye = L[f"eye_{s}"]
+        Rr = L["eye_radius"]
+        if s == "l":
+            mid = len(V[s]["up"]) // 2
+            lids = [float((V[s]["up"][mid, 1] - eye[1]) / Rr), float((V[s]["lo"][mid, 1] - eye[1]) / Rr), float((V[s]["up"][0, 0] - eye[0]) / Rr), float((V[s]["up"][-1, 0] - eye[0]) / Rr)]
+        for upper in (True, False):
+            q = V[s]["up" if upper else "lo"]
+            qv = V[s]["up_v" if upper else "lo_v"]
+            seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+            al = np.concatenate([[0], np.cumsum(seg)])
+            n_l = int((74 if upper else 34) * (1.0 if hero else 0.45))
+            # lashes start a little way out from the inner corner and thin toward both ends
+            t = np.sort(rng.beta(1.6, 1.3, n_l) * 0.84 + 0.12) if upper else np.sort(rng.uniform(0.22, 0.93, n_l))
+            for tt in t:
+                a = tt * al[-1]
+                j = int(np.clip(np.searchsorted(al, a) - 1, 0, len(q) - 2))
+                f = (a - al[j]) / max(seg[j], 1e-9)
+                root = q[j] * (1 - f) + q[j + 1] * f
+                rid = qv[j] if f < 0.5 else qv[j + 1]
+                outward = root - eye
+                outward /= np.linalg.norm(outward)
+                root = root + (fw * 0.0002 + up * 0.0004 if upper else fw * 0.0009 - up * 0.0002) + rng.normal(0, 0.00015, 3)
+                fan = (tt - 0.5) * 1.1 + rng.normal(0, 0.12)
+                if upper:
+                    ln = (0.0052 * np.sin(np.pi * (0.12 + 0.8 * tt)) ** 0.6 + 0.0012) * rng.uniform(0.7, 1.1)
+                    d0 = fw * 0.92 - up * 0.42 + X * fan * 0.6
+                    curl = (up * 0.7 + fw * 0.3) * rng.uniform(0.25, 0.6)
+                else:
+                    ln = 0.0028 * rng.uniform(0.6, 1.1)
+                    d0 = fw * 0.65 - up * 0.80 + X * fan * 0.5
+                    curl = fw * 0.2
+                d0 /= np.linalg.norm(d0)
+                nseg = 5 if hero else 2
+                w0 = rng.uniform(0.000075, 0.00011) * (1.0 if hero else 1.6)
+                ts = np.linspace(0, 1, nseg + 1)
+                cen = root[None, :] + d0[None, :] * (ts * ln)[:, None] + curl[None, :] * (ts ** 2 * ln * 0.45)[:, None]
+                # lashes clump in twos and threes: lean toward a neighbour's tip
+                cen += X[None, :] * (ts ** 1.5 * rng.normal(0, 0.0007))[:, None]
+                side_v = np.cross(d0, outward)
+                side_v /= np.linalg.norm(side_v)
+                side_w = np.cross(d0, side_v)
+                wv = w0 * (1 - ts ** 1.6 * 0.92)
+                # a three-sided tube: a flat ribbon vanishes when it is seen edge on
+                k = nseg + 1
+                dirs = [side_v * np.cos(a_) + side_w * np.sin(a_) for a_ in (0.0, 2.0944, 4.18879)]
+                pos = np.concatenate([cen + dv[None, :] * wv[:, None] for dv in dirs])
+                nrm = np.concatenate([np.repeat(dv[None, :], k, 0) for dv in dirs])
+                tris = []
+                for r_ in range(3):
+                    a0, a1 = r_ * k, ((r_ + 1) % 3) * k
+                    tris += [[a0 + i, a0 + i + 1, a1 + i] for i in range(nseg)] + [[a0 + i + 1, a1 + i + 1, a1 + i] for i in range(nseg)]
+                uv = np.stack([np.concatenate([np.full(k, r_ / 3) for r_ in range(3)]), np.concatenate([ts, ts, ts])], 1)
+                add("lashes", pos, nrm, tris, uv, rid)
+            if not upper:
+                # the tear line: a thin wet bead lying where the lower lid meets the eyeball
+                m = np.linspace(0.05, 0.97, 30 if hero else 10) * al[-1]
+                jj = np.clip(np.searchsorted(al, m) - 1, 0, len(q) - 2)
+                ff = ((m - al[jj]) / np.maximum(seg[jj], 1e-9))[:, None]
+                cen = q[jj] * (1 - ff) + q[jj + 1] * ff
+                rid = np.where(ff[:, 0] < 0.5, qv[jj], qv[jj + 1])
+                # onto the eyeball, just above the lid edge
+                cen = cen + up * 0.0005
+                rel = cen - eye
+                zz = np.sqrt(np.maximum((Rr * 1.01) ** 2 - rel[:, 0] ** 2 - rel[:, 1] ** 2, 0))
+                cen = np.stack([cen[:, 0], cen[:, 1], eye[2] + zz], 1)
+                outw = cen - eye
+                outw /= np.linalg.norm(outw, axis=1, keepdims=True)
+                r = 0.00024 * np.sin(np.pi * np.linspace(0.04, 0.96, len(cen))) ** 0.5
+                nr = 6
+                ang = np.linspace(0, 2 * np.pi, nr, endpoint=False)
+                tg = np.gradient(cen, axis=0)
+                tg /= np.linalg.norm(tg, axis=1, keepdims=True)
+                bn = np.cross(tg, outw)
+                nrm = outw[:, None, :] * np.cos(ang)[None, :, None] + bn[:, None, :] * np.sin(ang)[None, :, None]
+                ring = cen[:, None, :] + nrm * r[:, None, None]
+                tris = []
+                for i in range(len(cen) - 1):
+                    for a_ in range(nr):
+                        a0, a1 = i * nr + a_, i * nr + (a_ + 1) % nr
+                        tris += [[a0, a1, a0 + nr], [a1, a1 + nr, a0 + nr]]
+                add("tear", ring.reshape(-1, 3), nrm.reshape(-1, 3), tris, np.zeros((len(cen) * nr, 2)), np.repeat(rid, nr))
+        # caruncle: the small pink mound in the inner corner
+        ci = (V[s]["up"][0] + V[s]["lo"][0]) / 2
+        cc = ci + X * 0.0014 - fw * 0.0012
+        nu, nv = (10, 8) if hero else (6, 4)
+        th, ph = np.meshgrid(np.linspace(0.05, np.pi - 0.05, nv), np.linspace(0, 2 * np.pi, nu, endpoint=False), indexing="ij")
+        sph = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], -1).reshape(-1, 3)
+        pos = cc + sph * np.array([0.0013, 0.0010, 0.0006])
+        tris = []
+        for i in range(nv - 1):
+            for j in range(nu):
+                a0, a1 = i * nu + j, i * nu + (j + 1) % nu
+                tris += [[a0, a0 + nu, a1], [a1, a0 + nu, a1 + nu]]
+        add("caruncle", pos, sph, tris, np.zeros((len(pos), 2)), V[s]["up_v"][0])
+    for k, m in out.items():
+        m["pos"], m["nrm"], m["tris"], m["uv"] = np.concatenate(m["pos"]), np.concatenate(m["nrm"]), np.concatenate(m["tris"]), np.concatenate(m["uv"])
+        mm = {n: np.concatenate(d) for n, d in m["morphs"].items()}
+        m["morphs"] = {n: (d, None) for n, d in mm.items() if np.abs(d).max() > 1e-5}
+    return out, lids
 
 
 def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
@@ -480,8 +801,7 @@ def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
             g.node(f"{name}_{part}", root, mesh=m, skin=skin)
             print(f"  lod{li} {part}: {len(s['pos'])} vertices, {len(s['tris'])} triangles")
         head_bone = bones.index("Head")
-        extra = [("mouth", ("helper-upper-teeth", "helper-lower-teeth", "helper-tongue"), "hero_mouth", min(level + 1, 2)),
-                 ("lashes", tuple(g for g in b.groups if "eyelashes" in g), "hero_lashes", level)]
+        extra = [("mouth", ("helper-upper-teeth", "helper-lower-teeth", "helper-tongue"), "hero_mouth", min(level + 1, 2))]
         for part, groups, mat, lv in extra:
             m_ = surface(b, v, Wm, expr, lv, groups=groups, remap=False, rigid_to=head_bone)
             ji, jw = top4(m_["W"])
@@ -489,13 +809,23 @@ def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
             m = g.mesh(f"{name}_{part}", m_["pos"], m_["nrm"], m_["tris"], uv=m_["uv"], joints=ji, weights=jw, morphs=morphs, material=mat)
             g.node(f"{name}_{part}", root, mesh=m, skin=skin)
             print(f"  lod{li} {part}: {len(m_['pos'])} vertices, {len(m_['tris'])} triangles, {len(morphs)} shapes")
+        import landmarks
+        Lm = landmarks.find(b, v)
+        rest = getattr(importlib.import_module(f"characters.{name}"), "REST", {})
+        eparts, lids_vis = eye_parts(parts["head"], Lm, rest, hero=li == 0)
+        for part, m_ in eparts.items():
+            n = len(m_["pos"])
+            ji = np.zeros((n, 4), np.int64)
+            ji[:, 0] = head_bone
+            jw = np.zeros((n, 4))
+            jw[:, 0] = 1
+            m = g.mesh(f"{name}_{part}", m_["pos"], m_["nrm"], m_["tris"], uv=m_["uv"], joints=ji, weights=jw, morphs=m_["morphs"], material=f"hero_{part}")
+            g.node(f"{name}_{part}", root, mesh=m, skin=skin)
+            print(f"  lod{li} {part}: {n} vertices, {len(m_['tris'])} triangles, {len(m_['morphs'])} shapes")
         eye = b.vgroups["helper-l-eye"]
         er = float(np.linalg.norm(v[eye] - v[eye].mean(axis=0), axis=1).mean())
         tgt = b.joint(v, "joint-l-eye-target") - b.joint(v, "joint-l-eye")
-        import landmarks
-        Lm = landmarks.find(b, v)
-        ec = Lm["eye_l"]
-        lids = [float((Lm["lid_up_l"][1] - ec[1]) / er), float((Lm["lid_lo_l"][1] - ec[1]) / er), float((Lm["canthus_in_l"][0] - ec[0]) / er), float((Lm["canthus_out_l"][0] - ec[0]) / er)]
+        lids = lids_vis
         g.j["nodes"][root]["extras"] = {"rest": getattr(importlib.import_module(f"characters.{name}"), "REST", {}), "lids": lids, "eyeRadius": er, "eyeAimL": (tgt / np.linalg.norm(tgt)).tolist(), "stature": float(v[b.vgroups["body"], 1].max())}
         path = f"{ROOT}/public/models/hero/{name}_body_lod{li}.glb"
         g.save(path)

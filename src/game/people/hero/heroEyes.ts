@@ -129,10 +129,10 @@ const EYE_MAP = /* glsl */ `
 	eyeIrisN = normalize( normalMatrix * normalize( vec3( - iuv * 0.55, 1.0 ) ) );
 	// the lids shade the eyeball: dark under the upper lid, a little along the lower, and into both corners
 	float sy = vEyeSock.y, sx = vEyeSock.x * eyeSide;
-	float up = smoothstep( eyeLids.x - 0.30, eyeLids.x + 0.02, sy );
+	float up = smoothstep( eyeLids.x - 0.20, eyeLids.x + 0.03, sy );
 	float lo = smoothstep( eyeLids.y + 0.13, eyeLids.y - 0.02, sy );
 	float co = smoothstep( eyeLids.z + 0.22, eyeLids.z - 0.02, sx ) + smoothstep( eyeLids.w - 0.24, eyeLids.w + 0.02, sx );
-	eyeOcc = ( 1.0 - 0.80 * up * up ) * ( 1.0 - 0.38 * lo ) * ( 1.0 - 0.55 * min( co, 1.0 ) );
+	eyeOcc = ( 1.0 - 0.72 * up * up ) * ( 1.0 - 0.38 * lo ) * ( 1.0 - 0.55 * min( co, 1.0 ) );
 	// the tear film pools along the lower lid: a wet, bright line
 	eyeWet = smoothstep( eyeLids.y + 0.09, eyeLids.y + 0.015, sy );
 }
