@@ -140,7 +140,7 @@ const LANTERN_R = 0.225; // 45 cm across
 export function lanternGeo(scale: number, near: boolean, drop: number): { paper: THREE.BufferGeometry; trim: THREE.BufferGeometry; tassel: THREE.BufferGeometry } {
   const R = LANTERN_R * scale;
   const small = scale < 0.8;
-  const seg = near ? (small ? 14 : 18) : small ? 5 : 6, rings = near ? (small ? 7 : 9) : small ? 2 : 3;
+  const seg = near ? (small ? 14 : 18) : small ? 4 : 6, rings = near ? (small ? 7 : 9) : 2;
   const prof: [number, number][] = [];
   for (let i = 0; i <= rings; i++) {
     const a = (i / rings) * Math.PI;
@@ -160,7 +160,7 @@ export function lanternGeo(scale: number, near: boolean, drop: number): { paper:
     tassel = G.lathe([[0.0005, -R], [R * 0.09, -R], [R * 0.1, -R - tl * 0.12], [R * 0.07, -R - tl * 0.16], [R * 0.11, -R - tl * 0.2], [R * 0.15, -R - tl], [0.0005, -R - tl]], 8, [1, 3, 4, 5]);
   } else {
     // far: two open collars and the cord as a single upright card
-    const col = (y: number) => new THREE.CylinderGeometry(R * 0.37, R * 0.37, R * 0.13, small ? 4 : 5, 1, true).translate(0, y, 0);
+    const col = (y: number) => new THREE.CylinderGeometry(R * 0.37, R * 0.37, R * 0.13, 4, 1, true).translate(0, y, 0);
     const parts: THREE.BufferGeometry[] = [col(R * 0.925), col(-R * 0.925)];
     if (!small) parts.push(new THREE.PlaneGeometry(0.012, drop).translate(0, R + drop / 2, 0));
     trim = G.mergeAll(parts.map((g) => g.toNonIndexed()));
@@ -201,7 +201,7 @@ export function fanGeo(drop: number): THREE.BufferGeometry {
 /** the newer pendant: a flat LED disc on a wire, white */
 export function ledDiscGeo(drop: number): THREE.BufferGeometry {
   return G.mergeAll([
-    G.lathe([[0.0005, -0.03], [0.17, -0.03], [0.18, -0.02], [0.18, 0.0], [0.14, 0.03], [0.0005, 0.035]], 14, [1, 2, 3]),
+    G.lathe([[0.0005, -0.03], [0.18, -0.03], [0.18, 0.0], [0.0005, 0.03]], 10, [1, 2]),
     new THREE.CylinderGeometry(0.003, 0.003, drop, 3, 1, true).translate(0, 0.035 + drop / 2, 0),
   ]);
 }
@@ -217,22 +217,20 @@ export function oldFanGeo(drop: number): THREE.BufferGeometry {
 }
 /** an oscillating wall fan on a bracket: guard rings and spokes, motor, the bracket arm; faces +z */
 export function wallFanGeo(arm: number): { body: THREE.BufferGeometry; guard: THREE.BufferGeometry; blur: THREE.BufferGeometry } {
+  // seen from the floor 4 m off: a guard rim front and back, a few spokes, motor pod and bracket
+  // (about 130 triangles; it is drawn at every level)
   const R = 0.23;
   const guard: THREE.BufferGeometry[] = [];
-  for (const [z, r] of [[0.06, R], [-0.04, R * 0.98], [0.1, R * 0.5]] as [number, number][]) guard.push(new THREE.TorusGeometry(r, 0.004, 3, 20).translate(0, 0, z));
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    guard.push(new THREE.CylinderGeometry(0.0025, 0.0025, R, 3).rotateZ(Math.PI / 2).translate(R / 2, 0, 0.1).rotateZ(a));
-  }
+  for (const [z, r] of [[0.06, R], [-0.04, R * 0.98]] as [number, number][]) guard.push(new THREE.TorusGeometry(r, 0.005, 2, 12).translate(0, 0, z));
+  for (let k = 0; k < 4; k++) guard.push(new THREE.BoxGeometry(R * 2, 0.004, 0.004).translate(0, 0, 0.07).rotateZ((k / 4) * Math.PI));
   const body = G.mergeAll([
-    G.lathe([[0.0005, -0.2], [0.07, -0.2], [0.085, -0.14], [0.075, -0.05], [0.04, -0.04], [0.0005, -0.04]], 10, [1, 3]).rotateX(Math.PI / 2).scale(1, 1, -1),
-    new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8).rotateX(Math.PI / 2).translate(0, 0, 0.02),
+    G.lathe([[0.0005, -0.2], [0.08, -0.18], [0.075, -0.05], [0.0005, -0.04]], 6, [1]).rotateX(Math.PI / 2).scale(1, 1, -1),
     new THREE.BoxGeometry(0.04, 0.12, 0.05).translate(0, -0.08, -0.17),
-    new THREE.CylinderGeometry(0.015, 0.015, arm, 6).translate(0, -0.14 - arm / 2 + arm, -0.17),
+    new THREE.BoxGeometry(0.03, arm, 0.03).translate(0, arm / 2 - 0.14, -0.17),
     new THREE.BoxGeometry(0.16, 0.02, 0.12).translate(0, arm - 0.14 + 0.01, -0.17),
   ].map((g) => (g.index ? g.toNonIndexed() : g)));
-  const blur = new THREE.CircleGeometry(R * 0.95, 16).translate(0, 0, 0.02);
-  return { body, guard: G.mergeAll(guard.map((g) => g.toNonIndexed())), blur };
+  const blur = new THREE.CircleGeometry(R * 0.95, 10).translate(0, 0, 0.02);
+  return { body, guard: G.mergeAll(guard.map((g) => (g.index ? g.toNonIndexed() : g))), blur };
 }
 
 // ------------------------------------------------------------------ textures

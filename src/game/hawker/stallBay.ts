@@ -68,6 +68,14 @@ function tiledBox(w: number, h: number, d: number, tile: number): THREE.BoxGeome
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, (uv.getX(f * 4 + k) * dims[f][0]) / tile, (uv.getY(f * 4 + k) * dims[f][1]) / tile);
   return g;
 }
+/** drop the top and bottom faces of a box (they sit under a ceiling or on the floor): 8 triangles, not 12 */
+function noEnds(g: THREE.BoxGeometry): THREE.BoxGeometry {
+  const ix = Array.from(g.index!.array);
+  // BoxGeometry face order +x, -x, +y, -y, +z, -z; six indices each
+  g.setIndex([...ix.slice(0, 12), ...ix.slice(24)]);
+  g.clearGroups();
+  return g;
+}
 /** a flat rectangle in the x-y plane facing +z, uv set to a rectangle of an atlas */
 function quadUV(w: number, h: number, u0: number, v0: number, u1: number, v1: number): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(w, h);
@@ -753,9 +761,9 @@ export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts
   const tubes: [number, number, number][] = [];
   const BP = bayPlan(U);
   // tiled pilasters (half of each; the neighbour brings the other half), the cubicle
-  for (const sx of [-1, 1]) add(K.pilaster, tiledBox(0.14, BAY_OPEN_H + 0.02, 0.34, 0.4), T(sx * (SW / 2 - 0.07), (BAY_OPEN_H + 0.02) / 2, -0.11));
-  for (const sx of [-1, 1]) add(K.wall, tiledBox(0.06, 3.0, 2.72, 0.6), T(sx * (SW / 2 - 0.03), 1.5, -1.64));
-  add(K.wall, tiledBox(SW, 3.0, 0.08, 0.6), T(0, 1.5, -2.96));
+  for (const sx of [-1, 1]) add(K.pilaster, noEnds(tiledBox(0.14, BAY_OPEN_H + 0.02, 0.34, 0.4)), T(sx * (SW / 2 - 0.07), (BAY_OPEN_H + 0.02) / 2, -0.11));
+  for (const sx of [-1, 1]) add(K.wall, noEnds(tiledBox(0.06, 3.0, 2.72, 0.6)), T(sx * (SW / 2 - 0.03), 1.5, -1.64));
+  add(K.wall, noEnds(tiledBox(SW, 3.0, 0.08, 0.6)), T(0, 1.5, -2.96));
   add(K.flat, tint(new THREE.BoxGeometry(SW, 0.12, 3.0), '#c4c1b8'), T(0, 3.0, -1.5));
   // the shutter box over the opening (each stall's own cream) and the steel lintel under it
   add(K.flat, tint(new THREE.BoxGeometry(SW, 0.74, 0.3), BP.box), T(0, BAY_OPEN_H + 0.37, -0.13));
@@ -774,7 +782,7 @@ export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts
   if (F.bulbs && !U.closed) {
     // a border of round bulbs, as on one fascia in 2024 (04)
     const n = Math.round(F.w / 0.11);
-    for (let k = 0; k <= n; k++) for (const yy of [0.02, (arched ? 0.62 : 1) * F.h - 0.02]) add(K.tube, new THREE.SphereGeometry(0.018, 5, 3), fm.clone().multiply(T(-F.w / 2 + (k * F.w) / n, yy, 0.03)));
+    for (let k = 0; k <= n; k++) for (const yy of [0.02, (arched ? 0.62 : 1) * F.h - 0.02]) add(K.tube, new THREE.PlaneGeometry(0.034, 0.034), fm.clone().multiply(T(-F.w / 2 + (k * F.w) / n, yy, 0.012)));
   }
 
   if (U.closed) {
@@ -845,11 +853,11 @@ export function emitBaySide(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, w: nu
   const BP = bayPlan(U);
   const H = BAY_OPEN_H;
   // pilasters at both ends of the face, the corner one full height, tiled like the fronts
-  for (const sx of [-1, 1]) add(K.pilaster, tiledBox(0.3, H + 0.02, 0.42, 0.4), T(sx * (w / 2 - 0.15), (H + 0.02) / 2, 0.2));
+  for (const sx of [-1, 1]) add(K.pilaster, noEnds(tiledBox(0.3, H + 0.02, 0.42, 0.4)), T(sx * (w / 2 - 0.15), (H + 0.02) / 2, 0.2));
   add(K.flat, tint(new THREE.BoxGeometry(w, 0.74, 0.42), BP.box), T(0, H + 0.37, 0.2));
   add(K.flat, tint(new THREE.BoxGeometry(w, 0.1, 0.5), '#c4c1b8'), T(0, 3.09, 0.2));
   // the side wall seen through the opening: white tile
-  add(K.wall, tiledBox(w - 0.6, H, 0.04, 0.6), T(0, H / 2, 0.02));
+  add(K.wall, noEnds(tiledBox(w - 0.6, H, 0.04, 0.6)), T(0, H / 2, 0.02));
   // the lightbox, the same name as the front's, wrapped round the corner
   const arched = archedSign(def);
   const F = { ...FASCIA, ...BP.fascia, w: Math.min(w - 0.1, BP.fascia.w), dx: 0 };

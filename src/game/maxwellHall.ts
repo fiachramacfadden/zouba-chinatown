@@ -375,6 +375,9 @@ function tiledSteel(l: number, h: number, d: number): THREE.BoxGeometry {
   // face order +x, -x, +y, -y, +z, -z: the long faces carry u along the length
   const dims: [number, number][] = [[d, h], [d, h], [l, d], [l, d], [l, h], [l, h]];
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, uv.getX(f * 4 + k) * dims[f][0], (uv.getY(f * 4 + k) * dims[f][1]) / Math.max(0.25, dims[f][1]) * 0.25 + f * 0.17);
+  // no end caps: the ends of a member are buried in its joints (8 triangles, not 12)
+  g.setIndex(Array.from(g.index!.array).slice(12));
+  g.clearGroups();
   return g;
 }
 const _m = new THREE.Matrix4();
@@ -555,10 +558,15 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     const leg = Math.max(0.06, t * 0.62), th = 0.012, len = L + leg * 0.4;
     const m = mat4((x1 + x2) / 2, (y1 + y2) / 2, z, 0, 0, a);
     const double = t >= 0.16;
-    // web legs (one, or two back to back with a gap for the gusset)
-    for (const dz of double ? [-0.012, 0.012] : [0]) B.add(mat, tiledSteel(len, leg, th), m.clone().multiply(mat4(0, 0, dz)));
-    // flange legs across the plane, at the member's lower edge
-    for (const sz of double ? [-1, 1] : [1]) B.add(mat, tiledSteel(len, th, leg * 0.9), m.clone().multiply(mat4(0, -leg / 2 + th / 2, sz * (leg * 0.45 + (double ? 0.012 : 0)))));
+    // the web leg (two back to back with the gusset gap read as one thicker plate) and the flange
+    // legs across the plane as one plate at the lower edge: two boxes a member
+    if (t <= 0.11) {
+      // the light web members: from the floor an angle this small reads as a bar (one box keeps the far level in budget)
+      B.add(mat, tiledSteel(len, leg, leg * 0.7), m);
+      return;
+    }
+    B.add(mat, tiledSteel(len, leg, double ? th * 3 : th), m);
+    B.add(mat, tiledSteel(len, th, double ? leg * 1.8 + th * 3 : leg * 0.9), m.clone().multiply(mat4(0, -leg / 2 + th / 2, double ? 0 : leg * 0.45)));
   };
   const bays = [-7.75, 7.75];
   const halfSpan = 7.95;
@@ -578,7 +586,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         seg(orangeSteel, bx + s * 5.3, yb, bx + s * 2.65, rafterY(2.65), tz, 0.1);
         seg(orangeSteel, bx + s * 2.65, yb, bx, yr, tz, 0.1);
         seg(orangeSteel, bx + s * 7.6, yb, bx + s * 5.3, rafterY(5.3), tz, 0.1);
-        for (const d of [0, 2.65, 5.3]) B.add(orangeSteel, new THREE.BoxGeometry(0.42, 0.42, 0.03), mat4(bx + s * d, yb, tz + 0.1));
+        // gusset plates: a face each side of the truss (the 10 mm edge is never seen)
+        for (const d of [0, 2.65, 5.3]) for (const f of [0, Math.PI]) B.add(orangeSteel, new THREE.PlaneGeometry(0.42, 0.42), mat4(bx + s * d, yb, tz + (f ? -0.02 : 0.02), 0, f, 0));
       }
       // columns under each truss end
       if (Math.abs(tz) < HALL_HALF_LEN - 0.5 || true) {
@@ -1048,19 +1057,19 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     for (const d of RP.ducts) {
       const L = d.z1 - d.z0;
       flatAt(new THREE.BoxGeometry(0.6, 0.36, L), '#a7aaa6', mat4(d.x, d.y, (d.z0 + d.z1) / 2));
-      for (let z = d.z0; z <= d.z1 + 0.01; z += 1.2) flatAt(new THREE.BoxGeometry(0.64, 0.4, 0.03), '#8f928e', mat4(d.x, d.y, z));
-      for (let z = d.z0 + 0.6; z < d.z1; z += 3.05) for (const dx of [-0.32, 0.32]) flatAt(new THREE.BoxGeometry(0.01, 0.42, 0.01), '#6f716e', mat4(d.x + dx, d.y + 0.21, z));
+      for (let z = d.z0; z <= d.z1 + 0.01; z += 2.4) flatAt(new THREE.BoxGeometry(0.64, 0.4, 0.03), '#8f928e', mat4(d.x, d.y, z));
+      for (let z = d.z0 + 0.6; z < d.z1; z += 6.1) for (const dx of [-0.32, 0.32]) flatAt(new THREE.BoxGeometry(0.01, 0.42, 0.01), '#6f716e', mat4(d.x + dx, d.y + 0.21, z));
     }
     for (const h of RP.diffusers) {
       flatAt(new THREE.BoxGeometry(0.4, 0.2, 0.4), '#b3b5b1', mat4(h.x, h.y + 0.1, h.z));
       flatAt(new THREE.BoxGeometry(0.5, 0.03, 0.5), '#ecebe6', mat4(h.x, h.y - 0.01, h.z));
-      flatAt(new THREE.BoxGeometry(0.36, 0.005, 0.36), '#3c3e3d', mat4(h.x, h.y - 0.028, h.z));
+      flatAt(new THREE.PlaneGeometry(0.36, 0.36).rotateX(Math.PI / 2), '#3c3e3d', mat4(h.x, h.y - 0.026, h.z));
     }
     // speakers (a horn or a small box, tilted down) and cameras (domes, bullets on short arms)
     for (const h of RP.speakers) {
       const m = mat4(h.x, h.y, h.z, 0, h.ry ?? 0, 0);
       flatAt(new THREE.BoxGeometry(0.04, h.drop, 0.04).translate(0, h.drop / 2 - 0.05, 0), '#3a3b3d', m);
-      if (h.kind === 0) flatAt(new THREE.CylinderGeometry(0.05, 0.17, 0.3, 10, 1, true).rotateX(Math.PI / 2 + 0.5).translate(0, -0.12, 0.05), '#e4e2dc', m.clone());
+      if (h.kind === 0) flatAt(new THREE.CylinderGeometry(0.05, 0.17, 0.3, 8, 1, true).rotateX(Math.PI / 2 + 0.5).translate(0, -0.12, 0.05), '#e4e2dc', m.clone());
       else flatAt(new THREE.BoxGeometry(0.2, 0.3, 0.16).rotateX(0.35).translate(0, -0.16, 0.03), '#1d1e20', m.clone());
     }
     for (const h of RP.cameras) {
@@ -1080,12 +1089,12 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       const L = t.z1 - t.z0, mz = (t.z0 + t.z1) / 2;
       flatAt(new THREE.BoxGeometry(0.3, 0.008, L), '#9fa29f', mat4(t.x, t.y - 0.05, mz));
       for (const dx of [-0.15, 0.15]) flatAt(new THREE.BoxGeometry(0.008, 0.06, L), '#a9aca8', mat4(t.x + dx, t.y - 0.02, mz));
-      for (const [dx, c] of [[-0.07, '#151515'], [-0.02, '#2a2a2a'], [0.04, '#7c7e7a'], [0.09, '#151515']] as [number, string][]) flatAt(new THREE.BoxGeometry(0.025, 0.025, L), c, mat4(t.x + dx, t.y - 0.03, mz));
-      for (let z = t.z0 + 0.8; z < t.z1; z += 3.05) flatAt(new THREE.BoxGeometry(0.34, 0.012, 0.03), '#6f716e', mat4(t.x, t.y - 0.055, z));
+      for (const [dx, c] of [[-0.05, '#151515'], [0.05, '#6c6e6a']] as [number, string][]) flatAt(new THREE.BoxGeometry(0.06, 0.03, L), c, mat4(t.x + dx, t.y - 0.03, mz));
+      for (let z = t.z0 + 0.8; z < t.z1; z += 9.15) flatAt(new THREE.BoxGeometry(0.34, 0.012, 0.03), '#6f716e', mat4(t.x, t.y - 0.055, z));
     }
     for (const h of RP.drops) {
-      const n = 1 + (h.kind ?? 0);
-      for (let k = 0; k < n; k++) flatAt(new THREE.BoxGeometry(0.012, h.drop, 0.012), k ? '#d8d8d2' : '#141414', mat4(h.x + k * 0.03, h.y + h.drop / 2, h.z + k * 0.02));
+      // one cable (a thin card turned to the aisle, 2 triangles), black or grey
+      flatAt(new THREE.PlaneGeometry(0.014, h.drop).rotateY(Math.PI / 2), h.kind ? '#5a5c5a' : '#141414', mat4(h.x, h.y + h.drop / 2, h.z));
     }
     for (const h of RP.boxes) flatAt(new THREE.BoxGeometry(0.1, 0.07, 0.1), '#a3a5a1', mat4(h.x, h.y, h.z));
     const signMat = new THREE.MeshStandardMaterial({ map: hallSignTex(), alphaTest: 0.5, roughness: 0.55 });
