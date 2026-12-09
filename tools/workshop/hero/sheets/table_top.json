@@ -1,0 +1,33 @@
+{
+  "title": "Hero food 5: the kopitiam table top and what lies on it (pass 1)",
+  "rows": [
+    {
+      "label": "Round marble top with the receipt, a pack of tissues, a teaspoon, sugar, cup rings and a wipe streak; beside the marble top of the kopi-pot photograph.",
+      "cells": [
+        { "img": "table_top/top.png", "cap": "RENDER, kopitiam room light, {table_top/top/spp} frames" },
+        { "ref": "set6/kaya/Stainless_Steel_Kopi_Pot_(2).jpg", "crop": [0, 1120, 1280, 1707], "cap": "PHOTOGRAPH: Stainless_Steel_Kopi_Pot_(2).jpg, c.1970s pot photographed in a museum, CC BY 4.0 (Commons): a grey-veined marble top" }
+      ]
+    },
+    {
+      "label": "From low down, so the sheen shows: the wipe is shinier, scratches and stains duller.",
+      "cells": [
+        { "img": "table_top/low.png", "cap": "RENDER" },
+        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [0, 480, 420, 760], "cap": "PHOTOGRAPH: the marble of the breakfast-set picture (2026-10-05, CC BY-SA 4.0): pale, mottled, scratched dull" }
+      ]
+    }
+  ],
+  "numbers": [
+    "Top, receipt, tissue pack, spoon and sugar: {table_top/top/tris} triangles, {table_top/top/meshes} draw calls.",
+    "The stone has no image: clouds, veins, grain, rings, scratches and the wipe are computed per pixel from the position on the table (mm) with the shared crumb volume, so it never tiles and fits any size of top.",
+    "Textures of its own: receipt 512 x 1024 and tissue print 512 x 256 canvases drawn in code. {table_top/top/maxSamplersPerMaterial} sampler(s) at most per material.",
+    "Receipt: 57 mm thermal roll, 118 mm long, order number A27, the invented shop name (Ya Kuan Kaya Toast). Tissue pack 104 x 52 x 24 mm with a made-up print, no brand."
+  ],
+  "differs": [
+    "Veining: the photographed marble has broad smoky drifts and a few sharp dark cracks that branch; the render's veins are streaks of one family, too even in width and all leaning one way.",
+    "Surface: real honed marble shows fine pitting, etched dull rings where acid drinks stood, and chips at the edge. The render has rings and scratches in colour and gloss only; the surface itself is perfectly flat and the edge unworn.",
+    "The receipt is too crisp and flat: no thumb crease, no translucency where it lies over a ring, print too black for thermal paper.",
+    "The tissue pack is a soft box with a print wrapped on: no welded seam, no adhesive flap, no crinkle highlights in the film.",
+    "Sugar grains are too few and are plain boxes; no spilled trail. Crumbs are only on the plate, none on the table.",
+    "No photograph in the set shows a kopitiam top with a receipt and tissues together; their arrangement is the ordinary one, not measured."
+  ]
+}

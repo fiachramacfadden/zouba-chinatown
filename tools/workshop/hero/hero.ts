@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { HERO_SHARED } from '../../../src/game/food/hero/heroMaterial';
 import { RIGS, rigEquirect, type Rig } from './rigs';
+import { RenderPipeline } from '../../../src/game/renderPipeline';
 import { ITEMS, type HeroShot } from './items';
 
 // The hero food workshop: ONE item on its surface, photographed the way the reference was.
@@ -77,11 +78,11 @@ const outMat = new THREE.ShaderMaterial({
       vec3 c = texture2D(tMap, vUv).rgb;
       // glow: light scattered in the lens, a wide, weak blur of the highlights
       vec3 g = vec3(0.);
-      for (int i = 0; i < 16; i++) {
-        float a = float(i) * 2.399963, r = sqrt(float(i) + 0.5) * 5.5;
-        g += max(texture2D(tMap, vUv + vec2(cos(a), sin(a)) * r * uPx).rgb * uGain - 1.0, 0.0);
+      for (int i = 0; i < 40; i++) {
+        float a = float(i) * 2.399963, r = sqrt(float(i) + 0.5) * 2.6;
+        g += min(max(texture2D(tMap, vUv + vec2(cos(a), sin(a)) * r * uPx).rgb * uGain - 1.0, 0.0), vec3(2.5));
       }
-      c = c * uGain + g / 16.0 * uGlow * 8.0;
+      c = c * uGain + g / 40.0 * uGlow * 8.0;
       c = neutral(c);
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - 0.055, step(0.0031308, c));
       gl_FragColor = vec4(c, 1.);
@@ -143,6 +144,7 @@ async function main() {
   const focus = shot.focus ?? autoFocus ?? pos.distanceTo(target);
   const lensR = (shot.lens ?? 1.8) * 0.001;
 
+  const gain = rig.exposure * (shot.exposure ?? 1);
   // ---- lights
   const box = new THREE.Box3();
   root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.ground) box.expandByObject(m); });
@@ -295,6 +297,24 @@ async function main() {
       });
     }
   };
+  function sampleLightsCentre() {
+    rig.emitters.forEach((e, k) => {
+      eu.set(...e.u); ev.set(...e.v);
+      const l = spots[k];
+      l.position.set(...e.c);
+      en.crossVectors(eu, ev).normalize();
+      tmp.copy(centre).sub(l.position);
+      const dist = tmp.length();
+      tmp.normalize();
+      const peak = Math.max(e.L[0], e.L[1], e.L[2]);
+      l.color.setRGB(e.L[0] / peak / rig.white[0], e.L[1] / peak / rig.white[1], e.L[2] / peak / rig.white[2]);
+      l.intensity = 4 * eu.length() * ev.length() * Math.abs(tmp.dot(en)) * peak;
+      l.angle = Math.min(1.3, Math.atan(lightR / dist) * 1.3);
+      l.shadow.camera.near = Math.max(0.05, dist - lightR * 1.5);
+      l.shadow.camera.far = dist + lightR * 1.5;
+      l.shadow.camera.updateProjectionMatrix();
+    });
+  }
   const jitterCamera = () => {
     const i = frame + 1;
     // lens: a point on the aperture disc; the plane of focus stays put
@@ -309,7 +329,6 @@ async function main() {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   };
 
-  const gain = rig.exposure * (shot.exposure ?? 1);
   outMat.uniforms.uGain.value.set(gain / rig.white[0], gain / rig.white[1], gain / rig.white[2]);
   const stats = sceneStats(root);
   (window as any).__stats = { item: itemId, shot: shotName, rig: rig.title, spp: SPP, buildMs, ...stats, ...(root.userData.stats ?? {}) };
@@ -318,6 +337,32 @@ async function main() {
   let controls: OrbitControls | null = null;
   if (q.get('orbit') === '1') { controls = new OrbitControls(camera, renderer.domElement); controls.target.copy(target); }
 
+  // &mode=rt: ONE frame through the game's own post chain (RenderPipeline, high tier: AO, bloom,
+  // tone curve, grade), lit the way a real-time frame can be: each emitter as one shadowed light
+  // at its centre, everything else from the rig as an environment map.
+  if (q.get('mode') === 'rt') {
+    HERO_SHARED.uIblDiffuse.value = 1;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const pipeline = new RenderPipeline(renderer, scene, camera, W, H);
+    pipeline.setQuality('high');
+    const k = (gain / renderer.toneMappingExposure) * 0.6;
+    scene.environment = envDome;
+    scene.environmentIntensity = k;
+    scene.background = new THREE.Color(0.02, 0.02, 0.02);
+    sky.visible = false;
+    setGroup('A');
+    domes.forEach((l) => (l.visible = false));
+    frame = 0;
+    const one = SPP; void one;
+    sampleLightsCentre();
+    spots.forEach((l) => { l.intensity *= k; l.shadow.radius = 6; l.shadow.mapSize.set(2048, 2048); });
+    for (const m of mirrors) { m.envMapIntensity = k; m.userData.uDirectSpec.value = 0; }
+    camera.position.copy(pos); camera.projectionMatrix.copy(P0); camera.projectionMatrixInverse.copy(P0).invert(); camera.updateMatrixWorld(true);
+    let n = 0;
+    const loop = () => { renderer.shadowMap.needsUpdate = true; pipeline.render(0.37); if (++n === 4) { (window as any).__stats.renderS = 0; (window as any).__ready = true; } else requestAnimationFrame(loop); };
+    loop();
+    return;
+  }
   renderer.autoClear = true;
   const clearAcc = () => { renderer.setRenderTarget(rtAcc); renderer.setClearColor(0x000000, 1); renderer.clear(); frame = 0; };
   clearAcc();
@@ -360,7 +405,8 @@ async function main() {
 }
 
 function sceneStats(root: THREE.Object3D) {
-  let tris = 0, meshes = 0;
+  let tris = 0, meshes = 0, geomBytes = 0;
+  const geoms = new Set<THREE.BufferGeometry>();
   const texAll = new Set<THREE.Texture>();
   let maxPerMat = 0;
   const mats = new Set<THREE.Material>();
@@ -369,6 +415,7 @@ function sceneStats(root: THREE.Object3D) {
     if (!m.isMesh || !m.visible) return;
     meshes++;
     const g = m.geometry;
+    if (!geoms.has(g)) { geoms.add(g); for (const a of Object.values(g.attributes)) geomBytes += (a as THREE.BufferAttribute).array.byteLength; if (g.index) geomBytes += g.index.array.byteLength; }
     const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
     tris += n * ((m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1);
     for (const mat of ([] as THREE.Material[]).concat(m.material)) mats.add(mat);
@@ -388,7 +435,7 @@ function sceneStats(root: THREE.Object3D) {
     texBytes += w * h * d * 4 * (t.generateMipmaps ? 1.33 : 1);
     sizes.push(d > 1 ? `${w}x${h}x${d}` : `${w}x${h}`);
   }
-  return { tris: Math.round(tris), meshes, materials: mats.size, textures: texAll.size, maxSamplersPerMaterial: maxPerMat, textureSizes: sizes.sort(), textureMB: +(texBytes / 1048576).toFixed(1) };
+  return { tris: Math.round(tris), meshes, materials: mats.size, textures: texAll.size, maxSamplersPerMaterial: maxPerMat, textureSizes: sizes.sort(), textureMB: +(texBytes / 1048576).toFixed(1), geometryMB: +(geomBytes / 1048576).toFixed(1) };
 }
 
 main().catch((e) => {

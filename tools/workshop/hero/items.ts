@@ -40,7 +40,70 @@ export interface HeroItem {
 import shots from './shots.json';
 const S = shots as unknown as Record<string, Record<string, HeroShot>>;
 
+const floor = () => {
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#6d5a48', roughness: 0.8 }));
+  f.position.y = -0.76;
+  f.userData.ground = true;
+  f.userData.noShadow = true;
+  return f;
+};
+
 export const ITEMS: Record<string, HeroItem> = {
+  table_top: {
+    build: async () => {
+      const T = await import('../../../src/game/food/hero/tableTop');
+      const { teaspoonGeometry, steelMaterial } = await import('../../../src/game/food/hero/cutlery');
+      const root = new THREE.Group();
+      const top = new THREE.Mesh(T.roundTopGeometry(450), T.marbleMaterial({ rings: [[-60, 20, 31, 0.9], [90, 90, 30, 0.6], [-200, -120, 33, 0.45], [150, -60, 27, 0.4]], wipe: [-380, 520, 560, 150] }));
+      top.userData.ground = true;
+      root.add(top, floor());
+      const things = new THREE.Group();
+      const rc = T.receiptMesh('A27'); rc.position.set(-0.13, 0, 0.07); rc.rotation.y = 0.35;
+      const tp = T.tissuePackMesh(2); tp.position.set(0.06, 0.012, -0.1); tp.rotation.y = -0.25;
+      const sp = new THREE.Mesh(teaspoonGeometry(), steelMaterial()); sp.position.set(0.02, 0, 0.1); sp.rotation.y = 0.5;
+      const sugar = T.sugarMesh([[-20, 40], [-17, 43], [-24, 45], [-12, 50], [-30, 38], [0, 30], [-18, 56]], 3);
+      things.add(rc, tp, sp, sugar);
+      root.add(things);
+      root.updateMatrixWorld(true);
+      return { root, shots: S.table_top, frame: new THREE.Box3().setFromObject(things, true), bounce: [0.66, 0.65, 0.62] };
+    },
+  },
+  setting: {
+    build: async (o) => {
+      const { buildHeroKayaSet } = await import('../../../src/game/food/hero/setting');
+      const root = new THREE.Group();
+      const v = o.variant || 'cup';
+      const set = buildHeroKayaSet({ lod: o.lod as 0, drink: v as 'cup', table: true });
+      set.update(3.7);
+      root.add(set.group, floor());
+      root.updateMatrixWorld(true);
+      const frame = new THREE.Box3();
+      set.group.traverse((c) => { if ((c as THREE.Mesh).isMesh && !c.userData.ground && !c.userData.steam && !(c as THREE.InstancedMesh).isInstancedMesh) frame.expandByObject(c, true); });
+      root.userData.stats = { setTris: set.tris, lod: set.lod };
+      return { root, shots: S.setting, frame, bounce: [0.66, 0.65, 0.62] };
+    },
+  },
+  kopi_glass: {
+    build: async (o) => {
+      const { buildKopiGlass } = await import('../../../src/game/food/hero/glass');
+      const { marbleMaterial, tableTopGeometry } = await import('../../../src/game/food/hero/tableTop');
+      const root = new THREE.Group();
+      const iced = buildKopiGlass({ lod: o.lod, kind: 'kopi', iced: true, seed: 3 });
+      iced.group.position.set(-0.062, 0, 0.012);
+      iced.group.rotation.y = -0.5;
+      const hot = buildKopiGlass({ lod: o.lod, kind: 'kopi', iced: false, seed: 9 });
+      hot.group.position.set(0.062, 0, -0.02);
+      hot.group.rotation.y = 0.15;
+      root.add(iced.group, hot.group);
+      const table = new THREE.Mesh(tableTopGeometry(), marbleMaterial());
+      table.userData.ground = true;
+      root.add(table);
+      root.updateMatrixWorld(true);
+      root.userData.stats = { glassTris: iced.tris + hot.tris };
+      const frame = new THREE.Box3().setFromObject(iced.group, true).union(new THREE.Box3().setFromObject(hot.group, true));
+      return { root, shots: S.kopi_glass, frame, bounce: [0.7, 0.69, 0.66] };
+    },
+  },
   kopi_cup: {
     build: async (o) => {
       const { buildKopiCup } = await import('../../../src/game/food/hero/kopi');

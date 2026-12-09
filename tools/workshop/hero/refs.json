@@ -49,5 +49,32 @@
     320
    ]
   }
+ },
+ "kopi_glass": {
+  "pair": {
+   "file": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
+   "crop": [
+    0,
+    0,
+    800,
+    533
+   ]
+  }
+ },
+ "setting": {
+  "set": {
+   "file": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg"
+  }
+ },
+ "table_top": {
+  "top": {
+   "file": "set6/kaya/Stainless_Steel_Kopi_Pot_(2).jpg",
+   "crop": [
+    0,
+    1100,
+    1280,
+    1707
+   ]
+  }
  }
 }

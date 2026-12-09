@@ -31,7 +31,7 @@ export function coffeeMaterial(kind: KopiKind): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.03, ior: 1.34, clearcoat: 0, iridescence: 0.35, iridescenceIOR: 1.25, iridescenceThicknessRange: [180, 420] });
   m.userData.mirror = true;
   const milk = kind !== 'kopi-o';
-  const base = kind === 'kopi' ? lin(150, 92, 48) : kind === 'kopi-c' ? lin(158, 112, 76) : lin(16, 7, 4);
+  const base = kind === 'kopi' ? lin(136, 80, 40) : kind === 'kopi-c' ? lin(158, 112, 76) : lin(16, 7, 4);
   const out = patch(m, {
     key: 'coffee:' + kind,
     uniforms: { uCrumb: { value: tex } },

@@ -175,5 +175,100 @@
    "h": 800,
    "spp": 64
   }
+ },
+ "kopi_glass": {
+  "pair": {
+   "az": 0,
+   "el": 30,
+   "fill": 0.88,
+   "shift": [
+    0.0,
+    -0.04
+   ],
+   "fovH": 50,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  },
+  "sweat": {
+   "az": -30,
+   "el": 12,
+   "fill": 1.5,
+   "shift": [
+    0.25,
+    0.0
+   ],
+   "fovH": 36,
+   "lens": 2.5,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  }
+ },
+ "table_top": {
+  "top": {
+   "az": 10,
+   "el": 42,
+   "fill": 0.72,
+   "fovH": 50,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 64
+  },
+  "low": {
+   "az": -25,
+   "el": 14,
+   "fill": 0.9,
+   "fovH": 40,
+   "lens": 2.5,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 700,
+   "spp": 64
+  }
+ },
+ "setting": {
+  "set": {
+   "az": 8,
+   "el": 40,
+   "fill": 0.9,
+   "shift": [
+    0.0,
+    0.02
+   ],
+   "fovH": 55,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1400,
+   "h": 1050,
+   "spp": 64
+  },
+  "order": {
+   "az": 0,
+   "el": 55,
+   "fill": 0.95,
+   "fovH": 60,
+   "lens": 1.8,
+   "rig": "kopitiam",
+   "w": 1400,
+   "h": 1050,
+   "spp": 64
+  },
+  "two_m": {
+   "az": 25,
+   "el": 28,
+   "fill": 0.22,
+   "fovH": 40,
+   "lens": 2.0,
+   "rig": "kopitiam",
+   "w": 1200,
+   "h": 800,
+   "spp": 32
+  }
  }
 }

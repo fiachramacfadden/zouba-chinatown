@@ -1,0 +1,36 @@
+{
+  "title": "Hero food 4: kopi in the glass mug, iced and hot (pass 1)",
+  "rows": [
+    {
+      "label": "Two mugs as in the photograph: iced kopi with a straw (left), hot kopi with a spoon (right). Phone camera, kopitiam room light.",
+      "cells": [
+        { "img": "kopi_glass/pair.png", "cap": "RENDER, review renderer: {kopi_glass/pair/spp} frames, {kopi_glass/pair/glassTris} triangles for both mugs" },
+        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [0, 0, 800, 533], "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)" }
+      ]
+    },
+    {
+      "label": "The iced mug from table height: condensation (fine fog, beads, clear tracks) below the liquid's level; ice at the surface.",
+      "cells": [
+        { "img": "kopi_glass/sweat.png", "cap": "RENDER" },
+        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [20, 20, 420, 287], "cap": "PHOTOGRAPH, the iced mug enlarged" }
+      ]
+    }
+  ],
+  "numbers": [
+    "Hero level: {kopi_glass/pair/glassTris} triangles for two mugs with their coffee, ice, bubbles, straw and spoon.",
+    "Mug 100 mm high, 76 mm across the lip, 62 mm at the foot, glass 3.5 mm, solid base 13 mm, twelve pressed panels: read from the photograph against the toast.",
+    "Glass is three.js transmission (the scene behind is drawn first, then bent by the surface normal); the coffee is a solid column drawn before it. One sampler of its own per material (the crumb volume).",
+    "Review render {kopi_glass/pair/renderS} s for {kopi_glass/pair/spp} frames at 1200 x 800 without a GPU (transmission doubles the cost of a frame)."
+  ],
+  "differs": [
+    "Refraction is single-surface and screen-space: the photographed mugs show the thick base as a bright lens with the table bent inside it, dark and bright bands down the wall's edges, and the handle as a clear rod with hard internal reflections. The render's base is a grey blur, the wall edges are plain and the handle looks frosted.",
+    "The coffee is an opaque column. In the photograph the iced kopi is a dark, slightly clear liquid with ice seen as paler shapes pressing against the glass and light coming through its top layer; the render's ice is lumps above an opaque surface plus pale patches painted on the column.",
+    "Colour: the photographed kopi is a deeper, cooler brown with a darker band under the surface and a pale foam line at the rim; the render is still too orange and too even.",
+    "Pressed panels: present in the mesh but they barely read, because nothing bright refracts through them. The photograph's panels show as strong vertical light and dark stripes.",
+    "Ice: rounded boxes with a cloudy heart. Real cubes here are hollow-centred tube ice, wet, with coffee pooled in them.",
+    "Condensation is visible only close up and is too regular; no pooled ring of water on the table under the iced mug.",
+    "Glass casts no shadow at all (so the base can be lit); a real mug casts a faint shadow with a bright caustic inside it.",
+    "The straw and spoon are not bent by the liquid or the glass.",
+    "The table here is the stand-in top."
+  ]
+}

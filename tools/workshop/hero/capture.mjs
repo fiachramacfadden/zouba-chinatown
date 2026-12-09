@@ -1,5 +1,5 @@
 // Renders hero-workshop shots to PNG.
-//   node tools/workshop/hero/capture.mjs <item> [--shots a,b] [--spp 48] [--rig name] [--w 1400 --h 1050] [--tag x] [--lod n] [--variant v]
+//   node tools/workshop/hero/capture.mjs <item> [--shots a,b] [--spp 48] [--rig name] [--w 1400 --h 1050] [--tag x] [--lod n] [--variant v] [--mode rt]
 // Output: out/hero/<item>/<shot>[-tag].png and stats.json. Chromium draws with SwiftShader (no GPU needed).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,7 +38,7 @@ for (const s of shots) {
   page.on('pageerror', (e) => { errors.push(String(e)); console.error('  [page]', String(e).slice(0, 600)); });
   page.on('response', (r) => { if (r.status() >= 500) page.evaluate((u) => { window.__error = 'load failed: ' + u; }, r.url()).catch(() => {}); });
   const t0 = Date.now();
-  const url = `${base}/tools/workshop/hero/hero.html?item=${item}&shot=${s}&hud=0&spp=${opt('spp', sh.spp || 32)}${opt('rig') ? '&rig=' + opt('rig') : ''}${opt('lod') ? '&lod=' + opt('lod') : ''}${opt('variant') ? '&variant=' + opt('variant') : ''}`;
+  const url = `${base}/tools/workshop/hero/hero.html?item=${item}&shot=${s}&hud=0&spp=${opt('spp', sh.spp || 32)}${opt('rig') ? '&rig=' + opt('rig') : ''}${opt('lod') ? '&lod=' + opt('lod') : ''}${opt('variant') ? '&variant=' + opt('variant') : ''}${opt('mode') ? '&mode=' + opt('mode') : ''}`;
   await page.goto(url, { waitUntil: 'load' });
   try { await page.waitForFunction('window.__ready || window.__error', undefined, { timeout: 1800000 }); } catch { errors.push('timeout'); }
   const err = await page.evaluate('window.__error || window.__shaderError || null');

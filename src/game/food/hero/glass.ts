@@ -44,7 +44,7 @@ function mugOuterGeometry(radial: number): THREE.BufferGeometry {
     const top = MUG.panelTop - 9 * u * u * (1 + 0.3 * u * u); // the arch
     const band = Math.min(1, Math.max(0, (y - MUG.panelBottom) / 5)) * Math.min(1, Math.max(0, (top - y) / 2.2));
     const flat = r * (1 - Math.cos(Math.PI / N) / Math.cos((u * Math.PI) / N));
-    return [-flat * band * 1.0 - 0.35 * band, 0];
+    return [-flat * band * 1.0 - 0.8 * band, 0];
   });
 }
 
@@ -124,9 +124,9 @@ function columnMaterial(kind: KopiKind, ice: THREE.Vector4[]): THREE.MeshPhysica
   const had = columnMats.get(key);
   if (had) return had;
   const tex = crumbTexture();
-  const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.6, specularIntensity: 0.2 });
+  const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.6, specularIntensity: 0.2, side: THREE.DoubleSide });
   const milk = kind !== 'kopi-o';
-  const base = kind === 'kopi' ? lin(142, 84, 42) : kind === 'kopi-c' ? lin(152, 106, 70) : lin(34, 14, 6);
+  const base = kind === 'kopi' ? lin(98, 54, 27) : kind === 'kopi-c' ? lin(140, 96, 62) : lin(34, 14, 6);
   const iceU = Array.from({ length: 6 }, (_, i) => ice[i] ?? new THREE.Vector4(0, -999, 0, 1));
   const out = patch(m, {
     key: 'column:' + key,
@@ -141,7 +141,7 @@ function columnMaterial(kind: KopiKind, ice: THREE.Vector4[]): THREE.MeshPhysica
       ${milk ? `
         // slow clouds of milk, lighter where it has not mixed
         float cl = crumbN(vObj * vec3(1.0, 0.45, 1.0), 47.0, 0.2).a;
-        col = mix(col * 0.82, mix(col, ${lin(206, 160, 112)}, 0.45), smoothstep(0.35, 0.7, cl));
+        col = mix(col * 0.92, mix(col, ${lin(176, 124, 80)}, 0.25), smoothstep(0.35, 0.7, cl));
         col *= 0.9 + 0.1 * facing;
       ` : `
         vec3 T = exp(-facing * 5.5 * vec3(0.5, 1.2, 2.6));
@@ -154,11 +154,10 @@ function columnMaterial(kind: KopiKind, ice: THREE.Vector4[]): THREE.MeshPhysica
         float box = max(d.x, max(d.y, d.z));
         ic = max(ic, (1.0 - smoothstep(0.75, 1.15, box)) * (0.55 + 0.45 * crumbN(vObj, 9.0, float(i) * 0.13).a));
       }
-      col = mix(col, mix(col, ${lin(224, 196, 160)}, 0.55), ic);
+      col = mix(col, mix(col, ${lin(190, 150, 110)}, 0.45), ic);
       // the level falls a little darker under the surface skin, and paler at the very bottom where light enters the base
       diffuseColor.rgb = col;
     }`,
-    wrap: { amount: '0.5', tint: 'vec3(1.0, 0.8, 0.6)' },
   });
   columnMats.set(key, out);
   return out;
@@ -233,8 +232,8 @@ export function buildKopiGlass(o: KopiGlassOpts = {}): KopiGlass {
   for (let i = 0; i < Math.min(3, ice.length); i++) {
     const c = ice[i];
     const g = softBox(c.w * 2, c.w * 1.7, c.w * 1.9, 2.6, lod === 0 ? 1.6 : 5, 0.7, seed + i * 7, 0.09);
-    const m = new THREE.Mesh(g, iceMaterial(linColor(196, 160, 120)));
-    m.position.set(c.x * MM, (level + c.w * 0.25 + r() * 2) * MM, c.z * MM);
+    const m = new THREE.Mesh(g, iceMaterial(linColor(150, 104, 66)));
+    m.position.set(c.x * MM, (level - c.w * 0.55 + r() * 2) * MM, c.z * MM);
     m.rotation.set((r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7);
     group.add(m);
     tris += triCount(g);
@@ -243,28 +242,30 @@ export function buildKopiGlass(o: KopiGlassOpts = {}): KopiGlass {
   const og = mugOuterGeometry(lod === 0 ? 192 : 48);
   const wall = new THREE.Mesh(og, glassMaterial(MUG.wall * 2, iced ? 1 : 0, level));
   wall.renderOrder = 5;
+  wall.userData.noShadow = true; // clear glass: the coffee inside throws the shadow, the glass lets light through
   group.add(wall);
   tris += triCount(og);
   const hg = mugHandleGeometry();
   const handle = new THREE.Mesh(hg, glassMaterial(11));
   handle.renderOrder = 5;
+  handle.userData.noShadow = true;
   group.add(handle);
   tris += triCount(hg);
   if (o.stirrer !== false) {
     if (iced) {
       // a clear straw leaning on the rim
-      const sg = new THREE.CylinderGeometry(3.1 * MM, 3.1 * MM, 190 * MM, 20, 1, true);
+      const sg = new THREE.CylinderGeometry(2.8 * MM, 2.8 * MM, 150 * MM, 20, 1, true);
       const straw = new THREE.Mesh(sg, patch(new THREE.MeshPhysicalMaterial({ color: linColor(236, 238, 236), roughness: 0.25, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), { key: 'straw' }));
-      straw.position.set(-6 * MM, 98 * MM, 4 * MM);
+      straw.position.set(-6 * MM, 84 * MM, 4 * MM);
       straw.rotation.set(0.12, 0, 0.27);
       group.add(straw);
       tris += triCount(sg);
     } else {
-      const sg = teaspoonGeometry(165);
+      const sg = teaspoonGeometry(135);
       const sp = new THREE.Mesh(sg, steelMaterial());
       sp.rotation.order = 'YZX';
-      sp.rotation.set(0.3, 1.0, Math.PI / 2 - 0.2);
-      sp.position.set(6 * MM, (MUG.base + 4) * MM, -8 * MM);
+      sp.rotation.set(1.2, 2.2, Math.PI / 2 - 0.22);
+      sp.position.set(-4 * MM, (MUG.base + 2) * MM, 6 * MM);
       group.add(sp);
       tris += triCount(sg);
     }
