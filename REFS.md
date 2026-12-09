@@ -40,3 +40,6 @@ This branch holds reference photographs for comparison only. It is never merged 
 
 ## set5 (2026-12-09)
 Look-only photos for cloud agents that cannot reach Wikimedia Commons: set5/temple (Buddha Tooth Relic Temple and Museum, incl. 2024-2025 street views), set5/angsana (Pterocarpus indicus trees, bark, Singapore street angsanas). Source, date and licence per file in set5/SOURCES.txt; NC files excluded. Never copy into game branches.
+
+## set6 (2026-12-09)
+set6/kaya: kaya toast sets, soft-boiled eggs, kopi in cups and saucers, kopi pots, drinks stalls. Sources per file in set6/kaya/SOURCES.txt; NC excluded. Look-only.
