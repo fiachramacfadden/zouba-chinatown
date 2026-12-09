@@ -143,7 +143,8 @@ export function buildHeroKayaSet(o: KayaSetOpts = {}): KayaSet {
   // ---- kopi
   const drink = o.drink ?? 'cup';
   const kopi = !P.drink ? null : drink === 'cup' ? buildKopiCup({ lod, kind: o.kind ?? 'kopi', seed: seed + 2 }) : buildKopiGlass({ lod, kind: o.kind ?? 'kopi', iced: drink === 'iced', seed: seed + 2 });
-  if (kopi) { put(kopi.group, L.drink); tris += kopi.tris; }
+  // the cup's ear points away to the right of the diner; the glass mug's handle is turned to the hand
+  if (kopi) { put(kopi.group, drink === 'cup' ? L.drink : [L.drink[0], L.drink[1], 0.55]); tris += kopi.tris; }
   if (kopi && lod === 0 && o.steam !== false && drink !== 'iced') {
     const st = new HeroSteam({ radius: kopi.steamR, height: 0.16, strength: 0.5, seed });
     st.mesh.position.copy(kopi.steamAt).applyAxisAngle(new THREE.Vector3(0, 1, 0), L.drink[2]).add(kopi.group.position);

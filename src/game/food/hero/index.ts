@@ -26,8 +26,8 @@ import type { HeroLod, KayaSet, KayaSetOpts } from './setting';
 export const HERO_M = 1.4, NEAR_M = 6, FAR_M = 30;
 /** Costs, measured in the workshop (see docs/food/HERO_FOOD_METHOD.md); used by the budget check. */
 export const HERO_FOOD_COST = {
-  hero: { tris: 979_000, textureMB: 7.3, geometryMB: 32.6 },
-  near: { tris: 227_000, textureMB: 7.3, geometryMB: 7.3 },
+  hero: { tris: 1_031_000, textureMB: 7.3 + 2.7, geometryMB: 42.3 },
+  near: { tris: 134_000, textureMB: 7.3 + 0.7, geometryMB: 5.1 },
   far: { tris: 660, textureMB: 0, geometryMB: 0.1 },
 };
 

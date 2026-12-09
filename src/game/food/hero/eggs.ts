@@ -219,7 +219,7 @@ export function buildEggs(o: EggOpts = {}): Eggs {
   let spoonM: THREE.Matrix4 | null = null, spoonG: THREE.BufferGeometry | null = null;
   const DISH = { x: 9, z: 27, dx: -0.92, dz: 0.392 };
   if (o.spoon !== false) {
-    spoonG = teaspoonGeometry();
+    spoonG = teaspoonGeometry(140, lod === 0 ? 1 : 0.35);
     spoonM = restSpoon(spoonG, DISH.x, DISH.z, DISH.dx, DISH.dz);
     const p = spoonG.attributes.position as THREE.BufferAttribute, ix = spoonG.index!;
     const w = new Float32Array(p.count * 3), v = new THREE.Vector3();

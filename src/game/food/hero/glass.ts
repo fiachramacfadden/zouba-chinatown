@@ -724,7 +724,7 @@ export function buildKopiGlass(o: KopiGlassOpts = {}): KopiGlass {
       tris += triCount(sg);
     } else {
       const L = 135;
-      const sg = teaspoonGeometry(L);
+      const sg = teaspoonGeometry(L, lod === 0 ? 1 : 0.35);
       const sp = new THREE.Mesh(sg, steelMaterial());
       sp.rotation.order = 'YZX';
       sp.rotation.set(1.2, 2.2, Math.PI / 2 - 0.22);

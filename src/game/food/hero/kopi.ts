@@ -207,7 +207,7 @@ export function buildKopiCup(o: KopiCupOpts = {}): KopiCup {
 
   // ---- teaspoon in the saucer, its bowl in the well beside the cup, a drop of coffee under it
   if (o.spoon !== false) {
-    const sg = teaspoonGeometry(128);
+    const sg = teaspoonGeometry(128, lod === 0 ? 1 : 0.35);
     const sp = new THREE.Mesh(sg, steelMaterial());
     // on the saucer beside the cup: the bowl on the slope, the neck across the rim, the handle out past it
     const th = 2.0, skew = 0.96;

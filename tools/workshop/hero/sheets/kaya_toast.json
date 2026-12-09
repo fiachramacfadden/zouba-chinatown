@@ -54,7 +54,7 @@
     }
   ],
   "numbers": [
-    "Hero level: {kaya_toast/plate/tris} triangles in {kaya_toast/plate/meshes} draw calls for the stack, plate and table; the stack alone {kaya_toast/plate/toastTris}. Eight slices: the two top pieces on a 0.5 mm lattice, the two below on 0.9 mm. Near level (a table at 2 m): 1.6 to 2.2 mm lattices, no flakes or pools; far level: 8 boxes in the set's one far mesh.",
+    "Hero level: {kaya_toast/plate/tris} triangles in {kaya_toast/plate/meshes} draw calls for the stack, plate and table; the stack alone {kaya_toast/plate/toastTris}. Eight slices: the two top pieces on a 0.5 mm lattice, the two below on 0.9 mm. Near level (a table at 2 m): 2.0 to 2.8 mm lattices, no flakes or pools; far level: 8 boxes in the set's one far mesh.",
     "Textures: one 64x64x64 RGBA crumb volume ({kaya_toast/plate/textureMB} MB with mips) shared by bread, crumbs, kaya, butter, plate glaze and table. At most {kaya_toast/plate/maxSamplersPerMaterial} sampler of its own per material. Vertex data {kaya_toast/plate/geometryMB} MB. No image files.",
     "Build time in the browser {kaya_toast/plate/buildMs} ms (software WebGL machine, other jobs running; pass 2 was 3,289 ms). Review render {kaya_toast/plate/renderS} s for {kaya_toast/plate/spp} frames at 1200 x 1200 without a GPU.",
     "Slices 12.8 mm thick before the knife, pieces 96 x 78 mm, measured against the plate in the photograph (taken as 26 cm). Butter slabs about 30 x 30 x 3.7 mm."

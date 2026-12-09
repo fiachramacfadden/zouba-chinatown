@@ -28,7 +28,7 @@
       ]
     },
     {
-      "label": "Review render against what the player gets: the same camera over the set, {setting/order/spp} averaged frames (left) and ONE real-time frame through the game's post chain (right). The real-time frame now has contact shade from a height map of the set, light bounced up from the table, and the lamps counted once.",
+      "label": "Review render against what the player gets: the same camera over the set, 64 averaged frames (left) and ONE real-time frame through the game's post chain (right). The real-time frame now has contact shade from a height map of the set, light bounced up from the table, and the lamps counted once.",
       "cells": [
         {
           "img": "setting/order.png",
@@ -45,7 +45,7 @@
       "cells": [
         {
           "img": "../workshop/yakunHero/after-lod0-seat.png",
-          "cap": "RENDER, real time: the room built by the game's code, hero settings on its tables ({../workshop/yakunHero/after-lod0-seat/heroSets} placed)"
+          "cap": "RENDER, real time: the room built by the game's code, hero settings on its tables (9 placed)"
         },
         {
           "img": "../ingame/hf_seat.png",
@@ -58,7 +58,7 @@
     "Hero level, whole set with the table: {setting/set/tris} triangles in {setting/set/meshes} draw calls; {setting/set/textures} textures, {setting/set/textureMB} MB, at most {setting/set/maxSamplersPerMaterial} samplers of its own per material (limit 5); vertex data {setting/set/geometryMB} MB. Plus one height map per set for the contact shade (512 x 512 half float with mips, 2.7 MB; 256 x 256, 0.7 MB at the near level).",
     "Near level (a table within 6 m): {setting/set-lod1/tris} triangles in {setting/set-lod1/meshes} draw calls, {setting/set-lod1/geometryMB} MB of vertex data. Far level: {setting/set-lod2/tris} triangles in {setting/set-lod2/meshes} draw calls, no textures.",
     "Built in the browser in {setting/set/buildMs} ms on the software-WebGL machine (hero), {setting/set-lod1/buildMs} ms (near). Review render {setting/set/renderS} s for {setting/set/spp} frames at 1400 x 1050.",
-    "In the room: {../workshop/yakunHero/after-lod0-seat/heroSets} settings placed by the room's table hook, {../workshop/yakunHero/after-lod0-seat/heroTris} triangles and {../workshop/yakunHero/after-lod0-seat/heroDraws} draw calls for all of them with the one at the camera at the hero level; built in {../workshop/yakunHero/after-lod0-seat/heroBuildMs} ms in total. In the running game the nearest setting went to the hero level by itself once the camera settled on it, and back to the near level from the aisle.",
+    "In the room: 9 settings placed by the room's table hook, 1,529,436 triangles and 218 draw calls for all of them with the one at the camera at the hero level; built in 9,032 ms in total. In the running game the nearest setting went to the hero level by itself once the camera settled on it, and back to the near level from the aisle.",
     "Layout and footprints: KAYA_SET_LAYOUT and KAYA_SET_FOOTPRINT in src/game/food/hero/setting.ts; the plate, bowl and drink stand rim to rim in a place 0.4 m wide and 0.3 m deep."
   ],
   "differs": [

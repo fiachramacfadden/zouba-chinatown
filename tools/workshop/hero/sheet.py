@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Review sheet for a hero-food item: renders beside the dated reference crops at the same framing,
-then the numbers and the 'still differs from the photograph' list, worst first.
+then the numbers and the 'still differs from the photograph' list, worst first. No side passes
+2000 px: a long sheet is cut into pages (<sheet>.jpg, <sheet>_2.jpg).
    ZB_REFS=<checkout of the look-only refs branch> python3 tools/workshop/hero/sheet.py <sheet>
 Layout comes from tools/workshop/hero/sheets/<sheet>.json. Output: docs/food/shots/hero/<sheet>.jpg
 (JPEG under 600 kB). The photographs are look-only: only crops inside the sheet are committed."""
@@ -72,11 +73,26 @@ for y, kind, p in plan:
         for i, t in enumerate(p[1]):
             for l in wrap(('%d. ' % (i + 1) if p[2] else '- ') + t, W - 2 * pad - 10): d.text((pad + 6, y), l, fill=(40, 40, 40), font=F); y += 24
             y += 4
-out = os.path.join(repo, 'docs', 'food', 'shots', 'hero', name + '.jpg'); os.makedirs(os.path.dirname(out), exist_ok=True)
-q = 90
-while True:
-    sheet.save(out, quality=q, optimize=True, progressive=True)
-    if os.path.getsize(out) < 590000 or q <= 40: break
-    q -= 4
-    if q < 62 and sheet.width > 1500: sheet = sheet.resize((sheet.width * 9 // 10, sheet.height * 9 // 10), Image.LANCZOS)
-print(out, os.path.getsize(out) // 1000, 'kB', 'q', q, sheet.size)
+# No side of a sheet may pass 2000 px: a long sheet is cut between blocks into pages
+# (<name>.jpg, <name>_2.jpg, ...), each saved under 600 kB.
+MAXH = 2000
+starts = [p0[0] for p0 in plan] + [sheet.height]
+cuts = [0]
+for i in range(1, len(starts)):
+    if starts[i] - cuts[-1] > MAXH - pad and starts[i - 1] > cuts[-1]: cuts.append(starts[i - 1] - pad // 2)
+cuts.append(sheet.height)
+base = os.path.join(repo, 'docs', 'food', 'shots', 'hero'); os.makedirs(base, exist_ok=True)
+for n in range(2, 9):
+    old = os.path.join(base, '%s_%d.jpg' % (name, n))
+    if os.path.exists(old) and n > len(cuts) - 1: os.remove(old)
+for n in range(len(cuts) - 1):
+    page = sheet.crop((0, cuts[n], sheet.width, cuts[n + 1]))
+    if page.height > MAXH: page = page.resize((page.width * MAXH // page.height, MAXH), Image.LANCZOS)
+    out = os.path.join(base, name + ('' if n == 0 else '_%d' % (n + 1)) + '.jpg')
+    q = 90
+    while True:
+        page.save(out, quality=q, optimize=True, progressive=True)
+        if os.path.getsize(out) < 590000 or q <= 40: break
+        q -= 4
+        if q < 62 and page.width > 1500: page = page.resize((page.width * 9 // 10, page.height * 9 // 10), Image.LANCZOS)
+    print(out, os.path.getsize(out) // 1000, 'kB', 'q', q, page.size)

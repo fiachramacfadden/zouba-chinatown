@@ -135,19 +135,24 @@ to three minutes.
 
 | Level | Used for | Triangles | Draw calls | Textures | GPU memory (vertex data + textures) |
 | --- | --- | --- | --- | --- | --- |
-| hero (0) | the one order in the ordering close-up, photo mode | 979,178 | 58 | crumb volume 64x64x64, floral print 1024x512, receipt 512x1024, tissue print 512x256: 7.3 MB with mips | 32.6 MB + 7.3 MB = about 40 MB |
-| near (1) | a table at 2 m | 226,840 | 41 | the same four (shared) | 7.3 MB + the shared 7.3 MB |
-| far (2) | across the room | 658 | 2 | none | 0.1 MB |
+| hero (0) | the one setting the camera has settled on, photo mode | 1,031,341 | 68 | crumb volume 64x64x64, floral print 1024x512, receipt 512x1024, tissue print 512x256: 7.3 MB with mips; plus the set's height map 512x512 half float, 2.7 MB | 42.3 MB + 10.0 MB = about 52 MB |
+| near (1) | a table within 6 m | 134,140 | 38 | the same four (shared); height map 256x256, 0.7 MB | 5.1 MB + 0.7 MB a table, plus the shared 7.3 MB |
+| far (2) | 6 to 30 m | 658 | 2 | none | 0.1 MB |
 
-Measured in the workshop (`stats.json`, buffer sizes summed; counts include a 450 mm marble top
-of about 1,500 triangles, which a host's own table replaces). Build time on the software-WebGL
-machine: hero about 3.4 s, near 1.5 s, far 0.06 s; on the main thread, so the hero build is a
-visible pause and should be started when the order is placed, not when the camera arrives.
+Measured in the workshop at pass 3 (`stats.json`, buffer sizes summed; counts include a 450 mm
+marble top of about 1,500 triangles, which a host's own table replaces; on a host's table each set
+adds one decal draw call). Of the hero level about 680,000 triangles are the toast, 190,000 the
+eggs, shells and spoon, 100,000 a glass mug. Build time on the software-WebGL machine with other
+jobs running: hero about 7 s, near about 2 s, far 0.09 s; on the main thread, so the hero build is
+a visible pause. In the kaya-toast room with the switch on: 9 settings, 1,529,436 triangles and
+218 draw calls with one at the hero level (about 500,000 triangles for the eight near ones, some of
+them a drink or a packet of tissues alone). The near level was thinned at the end of pass 3
+(coarser bread lattice, a 1,800-triangle teaspoon) but still keeps the hero shaders.
 
-Per material at most 2 samplers of its own (the crumb volume, plus a print or a canvas), against
-the limit of 5. The hero level is built only for the setting that has focus (`heroFood.focus`)
-and is disposed when focus moves, so against the game's budgets (low 1.2 GB, medium 2.5 GB, high
-4 GB) it is a one-off of about 40 MB; the near level (7.3 MB a table, textures shared) is what a room of tables pays.
+Per material at most 2 samplers of its own plus the height map, against the limit of 5. The hero
+level is built only for one setting at a time and is disposed when the camera moves on, so against
+the game's budgets (low 1.2 GB, medium 2.5 GB, high 4 GB) it is a one-off of about 52 MB; a room
+of ten near sets is about 60 MB.
 
 ## 6. In the game
 

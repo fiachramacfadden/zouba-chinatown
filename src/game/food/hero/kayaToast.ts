@@ -189,7 +189,7 @@ function buildPiece(seed: number, grill: number, res: number, o: PieceOpts = {})
   const burn = { side: 'z0' as const, amount: o.crustEnd ? 0.4 + r() * 0.25 : 0.1 + r() * 0.2 };
   const sq: [number, number, number, number] = [0.08, 0.03, 0.04, 0.04];
   const lower = buildSlab({
-    ...base, outline, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 1, toastTop: 0.16, toastBottom: (grill > 0.5 ? 0.12 : 0.56) + r() * 0.1, grillBottom: grill, grillAngle: 0.08,
+    ...base, outline, burn, res, resY: res > 1.2 ? 1.6 : Math.min(res, 0.6), seed: seed * 7 + 1, toastTop: 0.16, toastBottom: (grill > 0.5 ? 0.12 : 0.56) + r() * 0.1, grillBottom: grill, grillAngle: 0.08,
     bow: under ? 0.3 : 0.4, lift: followUnder, squashSides: sq, twist: (r() - 0.5) * 0.8,
     inner: 1, soak: (x, z) => [smear(x, z), Math.max(nearPat(x, z, 9), 0.9 * nearPat(x, z, 3) * smooth(9, 0, x - cutX(z)))],
   });
@@ -197,7 +197,7 @@ function buildPiece(seed: number, grill: number, res: number, o: PieceOpts = {})
   const fill = (x: number, z: number) => KAYA_T * 0.4 + BUTTER_T * 0.55 * patLift(pats, x, z) * (0.9 + 0.1 * fbm2(x * 0.03, z * 0.03, 2, seed));
   const upperLift = (x: number, z: number) => followUnder(x, z) * 0.7 + fill(x, z) + lower.topAt(x, z) - SL.t / 2;
   const upper = buildSlab({
-    ...base, outline, burn, res, resY: Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: (grill > 0.5 ? 0.1 : 0.6) + r() * (grill > 0.5 ? 0.08 : 0.18), toastBottom: 0.16, grillTop: grill, grillAngle: -0.06 + r() * 0.1,
+    ...base, outline, burn, res, resY: res > 1.2 ? 1.6 : Math.min(res, 0.6), seed: seed * 7 + 2, toastTop: (grill > 0.5 ? 0.1 : 0.6) + r() * (grill > 0.5 ? 0.08 : 0.18), toastBottom: 0.16, grillTop: grill, grillAngle: -0.06 + r() * 0.1,
     bow: 0.7, lift: upperLift, squashSides: [0.13, 0.04, 0.05, 0.05], twist: (r() - 0.5) * 1.0, relief: 0.7,
     inner: -1, soak: (x, z) => [0.55 * smear(x + 2, z - 1), nearPat(x, z, 7)],
   });
@@ -343,7 +343,7 @@ export interface KayaToast {
  */
 export function buildKayaToast(o: KayaToastOpts = {}): KayaToast {
   const seed = o.seed ?? 5, grill = o.grill ?? 0.75, lod = o.lod ?? 0;
-  const res = lod === 0 ? 0.5 : 1.6;
+  const res = lod === 0 ? 0.5 : 2.0;
   const group = new THREE.Group();
   let tris = 0;
   // the row: left stack and right stack, the right one a little further back
@@ -357,8 +357,8 @@ export function buildKayaToast(o: KayaToastOpts = {}): KayaToast {
     group.add(holder);
     tris += p.tris;
   };
-  const a = buildPiece(seed * 10 + 1, grill, lod === 0 ? 0.9 : 2.2, { plain: lod > 0, crustEnd: true });
-  const c = buildPiece(seed * 10 + 3, grill, lod === 0 ? 0.9 : 2.2, { plain: lod > 0 });
+  const a = buildPiece(seed * 10 + 1, grill, lod === 0 ? 0.9 : 2.8, { plain: lod > 0, crustEnd: true });
+  const c = buildPiece(seed * 10 + 3, grill, lod === 0 ? 0.9 : 2.8, { plain: lod > 0 });
   // what the upper pieces lie on: the top of the piece below, about its mean
   const restOn = (p: Piece, dx: number, dz: number) => (x: number, z: number) => (p.top.topAt(x + dx, z + dz) - p.height) * 0.8;
   const b = buildPiece(seed * 10 + 2, grill, res, { under: restOn(a, 5, -3), plain: lod > 0, crustEnd: true });
