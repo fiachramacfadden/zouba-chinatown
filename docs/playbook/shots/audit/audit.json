@@ -216,7 +216,7 @@
    "group": "signs_decor",
    "cls": "Ground-floor shop fronts and see-in rooms",
    "score": 2,
-   "owner": "",
+   "owner": "am-shopfronts",
    "st": 5,
    "cl": 5,
    "render": "a/a_temple.png",
@@ -227,7 +227,7 @@
     "Glazing has no reflection, dirt or posters; door frames and roller-shutter boxes missing",
     "No AC, no prices, no stickers (NETS, Visa), no fridges facing the street"
    ],
-   "missing": "straight-on photos of 10 shop fronts (open and closed) on Pagoda, Temple, Trengganu St"
+   "missing": "straight-on photos of 10 shop fronts (open and closed) on Pagoda, Temple, Trengganu St; a roller shutter close up. Hero unit built behind ?heroShopfront=1 (default off, so this score stands): sheets in shots/shopfronts/, method in shopfronts/METHOD.md"
   },
   {
    "id": "signs",

@@ -15,6 +15,7 @@ import { clayRoofMaterial, dayBounce, FACADE_LATE, FACADE_NIGHT, FACADE_TIME, in
 import type { UnitLook } from './shopfrontData';
 import { buildCornerFeatures } from './cornerFeatures';
 import { claimShopfront } from '../interiors/registry';
+import { claimHeroShopfront, heroShopfrontEnabled, HERO_STREETS, resetHeroShopfronts } from './shopfrontHero';
 import { reportShopOpening, resetShopOpenings, shopRoomsEnabled } from './shopRooms/openings';
 import { BUILDING_LINE_TABLE } from './buildingLinesData';
 import { URA_UNIT_RINGS } from './shopfrontUnitsData';
@@ -592,6 +593,7 @@ export async function buildShophouseLayer(
   const heroAt: { aframe: number[][]; kumquat: number[][] } = { aframe: [], kumquat: [] }; // [x, z, nx, nz] for proof cameras
   const lanternCands: { d: number; ms: THREE.Matrix4[]; ts: THREE.Matrix4[] }[] = [];
   resetShopOpenings();
+  resetHeroShopfronts();
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
   const replaced: Ring[] = [];
@@ -1129,6 +1131,8 @@ export async function buildShophouseLayer(
 
         // --- shopfront on the inset line
         const c0 = clampIn(s0), c1 = clampIn(s1);
+        // built by the hero shop fronts (shopfrontHero.ts): the opening and the five-foot way in front are theirs
+        let heroUnit = false;
         if (c1 - c0 > 0.2) {
           const [q0x, q0z] = P(c0, D), [q1x, q1z] = P(c1, D);
           const wallFront = look?.front ?? (hasShop && (entry.front === 'door' || entry.front === 'wall') ? entry.front : undefined);
@@ -1137,7 +1141,7 @@ export async function buildShophouseLayer(
             /* left open */
           } else if (wallFront) {
             doorWall(e, P, c0, c1, D, fcol, look, wallFront === 'door', useed);
-          } else if (hasShop && (entry.front === 'shutter' || entry.front === 'timber')) {
+          } else if (hasShop && (entry.front === 'shutter' || entry.front === 'timber') && !(heroShopfrontEnabled() && HERO_STREETS.test(e.road) && c1 - c0 > 2.6 && D > 0)) {
             const [u0, v0, u1, v1] = tileUV(shop % 8, Math.floor(shop / 8), 8, 4);
             const fa = (c0 - s0) / w, fb = (c1 - s0) / w;
             shopB.wall(q0x, q0z, q1x, q1z, FLOOR_Y - 0.04, CEIL, e.nx, e.nz, [u0 + (u1 - u0) * fa, v0, u0 + (u1 - u0) * fb, v1]);
@@ -1148,7 +1152,7 @@ export async function buildShophouseLayer(
               propB.box(hx, CEIL - 0.42, hz, c1 - c0 - 0.1, 0.24, 0.32, e.rx, e.rz);
             }
           } else if (hasShop) {
-            shopfront(e, P, c0, c1, s0, w, shop, useed, D, { ring, sign: signShop >= 0 ? SHOP_SIGNS.length - 1 : -1, signEntry: entry });
+            heroUnit = shopfront(e, P, c0, c1, s0, w, shop, useed, D, { ring, sign: signShop >= 0 ? SHOP_SIGNS.length - 1 : -1, signEntry: entry });
           } else {
             plasterB.setColor(mixc(fcol, CREAM, 0.3));
             plasterB.wall(q0x, q0z, q1x, q1z, 0, CEIL, e.nx, e.nz);
@@ -1354,7 +1358,7 @@ export async function buildShophouseLayer(
           }
         }
         // goods racks in front of the shop
-        const goods = entry.goods || [];
+        const goods = heroUnit ? [] : entry.goods || [];
         let gs = sIn(c0 + 0.25);
         for (let g = 0; g < goods.length; g++) {
           const kind = goods[g];
@@ -1390,7 +1394,7 @@ export async function buildShophouseLayer(
         }
         // kopitiam / restaurant tables & stools
         // (a kopitiam with a real room sets out its own marble tables and stools: shopRooms/kopitiam.ts)
-        if (entry.tables && !(shopRoomsEnabled() && entry.front === 'kopitiam')) {
+        if (entry.tables && !heroUnit && !(shopRoomsEnabled() && entry.front === 'kopitiam')) {
           const nt = w > 4.2 ? 2 : 1;
           for (let t = 0; t < nt; t++) {
             const s = s0 + (w * (t + 1)) / (nt + 1);
@@ -1420,8 +1424,8 @@ export async function buildShophouseLayer(
           potPlant(px2, FLOOR_Y, pz2, 0.8 + hash(useed * 4.4) * 0.6, useed * 3);
           tagItem();
         }
-        // letterbox and house-number plate by the door
-        if (c1 - c0 > 1.6) {
+        // letterbox and house-number plate by the door (a hero shop front has its own plates)
+        if (c1 - c0 > 1.6 && !heroUnit) {
           const ms = hash(useed * 6.6) < 0.5 ? c0 + 0.35 : c1 - 0.35;
           const [mbx, mbz] = P(ms, D - 0.09);
           // steel letterbox: body, overhanging lid, letter slot, name card and lock
@@ -1799,7 +1803,7 @@ export async function buildShophouseLayer(
    * reveals, then either a glazed aluminium/timber shopfront or an open front under a roller-shutter
    * housing, with an interior-mapped shop (shelves, counter, tube-lit ceiling) in parallax behind.
    */
-  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number, unit?: { ring: [number, number][]; sign: number; signEntry?: { kind: string; en?: string; cn?: string; bg: string; fg: string } }) {
+  function shopfront(e: Edge, P: (s: number, t?: number) => [number, number], c0: number, c1: number, s0: number, w: number, shop: number, useed: number, D: number, unit?: { ring: [number, number][]; sign: number; signEntry?: { kind: string; en?: string; cn?: string; bg: string; fg: string } }): boolean {
     const entry = SHOPS[shop];
     const TB = 0.62;
     const yT = CEIL - TB;
@@ -1810,7 +1814,7 @@ export async function buildShophouseLayer(
     shopB.wall(q0x, q0z, q1x, q1z, yT, CEIL, nx, nz, [u0 + (u1 - u0) * fa, v1 - (v1 - v0) * (92 / 512), u0 + (u1 - u0) * fb, v1]);
     const pier = 0.16;
     const a = c0 + pier, b = c1 - pier;
-    if (b - a < 0.6) return;
+    if (b - a < 0.6) return false;
     const wallC = new THREE.Color('#e4dccb').multiplyScalar(0.92 + hash(useed * 3.3) * 0.08);
     plasterB.setColor(wallC);
     {
@@ -1824,9 +1828,17 @@ export async function buildShophouseLayer(
     const open = ['kopitiam', 'restaurant', 'provision', 'herbs', 'hardware', 'joss', 'bakkwa', 'souvenir'].includes(entry.front);
     const code = new THREE.Color((interiorSlot(shop, useed) + hash(useed * 8.1) * 0.99) / 64, OW / 8, H / 8);
     const [g0x, g0z] = P(a, D + (open ? 0.05 : 0.02)), [g1x, g1z] = P(b, D + (open ? 0.05 : 0.02));
+    // A hero shop front takes the whole opening (shopfrontHero.ts, opt-in): shutter, room, stock and spill.
+    let hero = false;
+    if (unit && D > 0) {
+      const dp = (f: number) => { const [x, z] = P(a + (b - a) * f, D); let best = Infinity; for (let i = 0, j = unit.ring.length - 1; i < unit.ring.length; j = i++) { const [ax, az] = unit.ring[j], [bx, bz] = unit.ring[i]; const ex = bx - ax, ez = bz - az, den = -nx * ez + nz * ex; if (Math.abs(den) < 1e-9) continue; const t = ((ax - x) * ez - (az - z) * ex) / den, u = ((ax - x) * -nz - (az - z) * -nx) / den; if (t > 0.3 && u >= 0 && u <= 1) best = Math.min(best, t); } return best; };
+      const depth = Math.min(dp(0.1), dp(0.5), dp(0.9));
+      const hs = claimHeroShopfront({ road: e.road, p0: P(a, D), p1: P(b, D), nx, nz, floorY: FLOOR_Y, h: yT - FLOOR_Y, walkway: D, u0: P(c0, D), u1: P(c1, D), depth: isFinite(depth) ? depth : 0, front: entry.front, trade: unit.signEntry?.kind ?? entry.kind, seed: useed });
+      hero = hs !== null;
+    }
     // A real room behind the opening (shopRooms/): lit 3D geometry and real people instead of the painted fill.
     let room = -1;
-    if (unit) {
+    if (unit && !hero) {
       const pa = P(a, D), pb = P(b, D), ua = P(c0, D), ub = P(c1, D);
       const lr = (pb[0] - pa[0]) * -nz + (pb[1] - pa[1]) * nx >= 0; // a -> b runs left to right as seen from the street
       const se = unit.signEntry;
@@ -1836,7 +1848,9 @@ export async function buildShophouseLayer(
         en: se?.en, cn: se?.cn, bg: se?.bg ?? entry.bg, fg: se?.fg ?? entry.fg, seed: useed, ring: unit.ring,
       });
     }
-    if (open) {
+    if (hero) {
+      /* left open */
+    } else if (open) {
       if (room < 0) {
         openShopB.setColor(code);
         openShopB.wall(g0x, g0z, g1x, g1z, FLOOR_Y, yT, nx, nz, [0, 0, OW, H]);
@@ -1887,7 +1901,7 @@ export async function buildShophouseLayer(
       const [dx2, dz2] = P((a + b) / 2 + 0.12, D - 0.1);
       propB.box(dx2, FLOOR_Y + 0.95, dz2, 0.03, 0.03, 0.5, e.rx, e.rz);
     }
-    if (D <= 0) return;
+    if (D <= 0) return hero;
     // --- five-foot-way ceiling: tube light, conduit, the odd CCTV dome and wall lamp
     const tl = hash(useed * 2.7);
     const [lx, lz] = P(s0 + w / 2, D * 0.55);
@@ -1920,6 +1934,7 @@ export async function buildShophouseLayer(
       tubeB.setColor('#ffe2a8');
       tubeB.lathe(bx2, bz2, [[0.06, 2.42], [0.08, 2.5], [0.06, 2.6]], 8);
     }
+    return hero;
   }
 
   /** queue one louvre leaf instance between along-positions a..b, at t (negative = proud of the wall) */

@@ -90,6 +90,7 @@ import { interiors } from '../interiors';
 import { heroFood } from './food/hero';
 import type { RoomPeopleApi } from './shopRooms/types';
 import { shopRooms } from './shopRooms/system';
+import { heroShopfronts } from './shopfrontHero';
 import { EntryDirector } from './vehicles/entry';
 import { poseAtWheel } from './vehicles/seatPose';
 import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
@@ -810,6 +811,7 @@ export class GameEngine {
     heroFood.attach(this.scene); // opt-in close-up food (off unless ?herofood=1); builds nothing until a table places a setting
     (window as any).__heroFood = heroFood;
     shopRooms.attach(this.scene, this.renderer);
+    heroShopfronts.attach(this.scene);
     // walking into a shop: muffle the street, a café murmur, and name the place
     const named = new Map<string, number>();
     interiors.onChange((e) => {
@@ -7535,6 +7537,8 @@ export class GameEngine {
     shopRooms.setTier(this.quality.tier);
     shopRooms.setPeopleApi(this.roomPeople);
     shopRooms.update(this.camera.position, dt);
+    heroShopfronts.setTier(this.quality.tier);
+    heroShopfronts.update(this.camera.position, this.timeOfDay === 'night');
     this.updateVehicle(dt);
     this.updateEntry(dt, now);
     this.updateAmbient(dt, elapsed);

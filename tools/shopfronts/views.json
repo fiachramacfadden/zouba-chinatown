@@ -1,0 +1,11 @@
+[
+ {"n": "hero_shopfront_day", "x": 36, "z": 277, "hdg": -20, "pitch": -4},
+ {"n": "hero_shopfront_line", "x": 27.6, "z": 277.94, "look": [25.35, 1.5, 281.83], "wait": 13000},
+ {"n": "hero_shopfront_ffw", "x": 29.73, "z": 282.64, "look": [24.93, 1.4, 281.36], "wait": 13000},
+ {"n": "hero_shopfront_in", "x": 25.09, "z": 279.89, "look": [26.26, 1.25, 283.05], "wait": 13000, "fov": 70},
+ {"n": "hero_shopfront_provision", "x": 12.9, "z": 272.61, "look": [12.2, 1.4, 274.22], "wait": 13000, "fov": 82},
+ {"n": "hero_shopfront_eating", "x": 49.74, "z": 293.9, "look": [49.04, 1.35, 295.51], "wait": 13000, "fov": 82},
+ {"n": "hero_shopfront_closed", "x": 35.85, "z": 285.89, "look": [34.71, 1.3, 287.25], "wait": 13000, "fov": 82},
+ {"n": "hero_shopfront_night", "x": 27.6, "z": 277.94, "look": [25.35, 1.5, 281.83], "wait": 13000, "night": true},
+ {"n": "hero_shopfront_ffw_night", "x": 29.73, "z": 282.64, "look": [24.93, 1.4, 281.36], "wait": 13000, "night": true}
+]

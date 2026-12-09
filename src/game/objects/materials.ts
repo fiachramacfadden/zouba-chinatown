@@ -45,6 +45,10 @@ export interface ObjectMatOpts {
   /** fallback colour and values for the far level */
   farRoughness?: number;
   farMetalness?: number;
+  /** a separate instance of an otherwise equal material (for a caller that patches its shader) */
+  tag?: string;
+  /** the half-size copy of the set (`<set>.lo_*.webp`), for the low tier */
+  lo?: boolean;
 }
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -53,7 +57,8 @@ export function objectMaterial(o: ObjectMatOpts): THREE.MeshStandardMaterial {
   const key = JSON.stringify(o);
   const hit = mats.get(key);
   if (hit) return hit;
-  const m = new THREE.MeshStandardMaterial({ map: load(o.set + '_a.webp', true), side: o.side ?? THREE.FrontSide });
+  const set = o.set + (o.lo ? '.lo' : '');
+  const m = new THREE.MeshStandardMaterial({ map: load(set + '_a.webp', true), side: o.side ?? THREE.FrontSide });
   m.name = `obj:${o.set}:L${o.level}`;
   if (o.level === 2) {
     m.roughness = o.farRoughness ?? 0.6;
@@ -61,8 +66,8 @@ export function objectMaterial(o: ObjectMatOpts): THREE.MeshStandardMaterial {
     mats.set(key, m);
     return m;
   }
-  m.normalMap = load(o.set + '_n.webp', false);
-  m.roughnessMap = load(o.set + '_o.webp', false);
+  m.normalMap = load(set + '_n.webp', false);
+  m.roughnessMap = load(set + '_o.webp', false);
   m.roughness = 1;
   m.metalness = 1;
   const detail = o.level === 0 ? load(`detail_${o.finish}.webp`, false, true) : null;
