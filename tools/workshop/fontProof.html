@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>street-name typeface: load guard</title>
+<body style="background:#18191b;color:#ecece8;font:20px sans-serif;margin:12px">
+<script type="module">
+// Proof of the font guard (tools/workshop/fontProof.mjs photographs this page): the sign atlas is
+// built on purpose BEFORE the street-name typeface has loaded, copied, and copied again after
+// buildSignAtlas() has redrawn it by itself once the font arrived.
+import * as F from '/src/game/ltaSignFaces.ts';
+const faces = [['Pagoda St', '宝塔街'], ['Upp Cross St', '克罗士街'], ['South Bridge Rd', '桥南路']].map(([a, b]) => F.streetNameFace(a, b, true));
+const readyBefore = F.nameFontReady();
+const atlas = F.buildSignAtlas(faces);
+const v0 = atlas.tex.version;
+const copy = (label) => {
+  const p = document.createElement('div');
+  p.textContent = label;
+  p.style.margin = '6px 0';
+  const d = document.createElement('canvas');
+  d.width = 1340;
+  d.height = 168;
+  d.getContext('2d').drawImage(atlas.tex.image, 0, 0);
+  document.body.append(p, d);
+};
+copy(`1. atlas drawn before the font had loaded (nameFontReady() = ${readyBefore}): the browser's fallback face, at the positions of the font's advance table`);
+await F.loadSignFonts();
+await new Promise((r) => setTimeout(r, 200));
+copy(`2. the same atlas, redrawn by its own guard when the font arrived (nameFontReady() = ${F.nameFontReady()}, texture updated = ${atlas.tex.version > v0}): Rosario Medium. The game awaits the font first, so players never see 1.`);
+window.__res = { readyBefore, readyAfter: F.nameFontReady(), redrawn: atlas.tex.version > v0 };
+</script>
