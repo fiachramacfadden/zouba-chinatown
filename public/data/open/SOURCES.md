@@ -419,3 +419,6 @@ The sign faces themselves (lettering, lacquer, gilding, paint, acrylic) are pain
 | Plot frontage and depth | `conserved_buildings.json` (URA Master Plan 2025 conserved building layer) | Singapore Open Data Licence v1.0 | already listed above |
 | Other references (URA guidelines, Roots, archives) | links only, in `docs/facades/REFS.md` | facts only | pages could not be opened from the build machine on 2026-12-09; marked so |
 | Shop name on the signboard, tenant name on the blade sign | invented | n/a | no real business name or logo |
+| Paints of nos. 69, 73 and 75 Pagoda Street (`units/pagodaRow.ts`) | read from the same photograph (4505) | CC BY-SA 4.0 (look-only) | their dimensions are no. 71's; shop names invented |
+| Cable bundles on the beam, grime on piers, floodlight shape | looked at on Commons "Singapore (SG), China Town, Smith Street -- 2019 -- 4521.jpg" (2019-11-04, CC BY-SA 4.0), "Five foot way in Chinatown, Singapore - 20121017.jpg" (CC BY 2.0) and photograph 4505 | look-only | per-file sources in `set7/street/SOURCES.txt` on the reference branch; listed in `docs/facades/REFS.md` |
+| Where nos. 69, 73, 75 stand for the street switch | OpenStreetMap address points already in `pois.json`, and one plot pitch from no. 71 | ODbL (already listed above) | could be one plot out |

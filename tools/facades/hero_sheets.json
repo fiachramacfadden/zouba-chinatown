@@ -475,13 +475,14 @@
   "numbers": [
    "Hero: {after-lod0.hero.tris} triangles, {after-lod0.hero.draws} draws, built in {after-lod0.hero.buildMs} ms of which occlusion {after-lod0.hero.weatherMs} ms.",
    "Near: {after-lod1.hero.tris} triangles, built in {after-lod1.hero.buildMs} ms. Mid: {after-lod2.hero.tris} triangles, {after-lod2.hero.buildMs} ms, no mask texture. Far: {after-lod3.hero.tris} triangles, vertex paint only, no textures.",
-   "Geometry memory (48 bytes a vertex, unindexed): hero about 16 MB, near 8 MB, mid 2 MB, far 22 kB. Only units within 15 m hold a hero model: two or three at a time.",
+   "Geometry memory, measured (unindexed buffers): hero {after-lod0.hero.bufferMB} MB, near {after-lod1.hero.bufferMB} MB, mid {after-lod2.hero.bufferMB} MB, far {after-lod3.hero.bufferMB} MB. Only units within 15 m hold a hero model: two or three at a time.",
    "Textures: {after-lod0.hero.textureMB} MB shared by every unit and level; signs add their own face textures (sign system).",
-   "A street of 200 units: 3 hero (48 MB) + 12 near (96 MB) + 60 mid (120 MB) + 125 far (3 MB) + textures 29 MB = about 300 MB before instancing of repeated variants; within the 1.2 GB low budget."
+   "A street of 200 units: 3 hero (50 MB) + 12 near (109 MB) + 60 mid (155 MB) + 125 far (4 MB) + shared textures 45 MB = about 360 MB before instancing of repeated variants; within the 1.2 GB low budget."
   ],
   "differs": [
    "The levels are swapped whole, with no cross-fade: the change from near to mid (slats to slabs, capitals to blocks) will pop at 40 m.",
    "Mid is still {after-lod2.hero.tris} triangles: too many for a level that 60 units will use; the wall tessellation and the shop shell should thin further.",
+   "Far is painted in the wall colour alone: beside the other levels the pink and white front turns cream and its shutters become flat coloured slabs, so the swap at 110 m shifts the colour of the whole row.",
    "Far has no roof tiles relief, no fixtures and painted-on openings; open shutters are not shown.",
    "Building the hero level takes seconds on the main thread (the occlusion rays); it must move to a worker or be baked per variant before more than a few units use it.",
    "Geometry is not yet shared between units: two units with the same leaf or capital each carry their own copy.",

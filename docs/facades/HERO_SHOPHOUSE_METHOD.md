@@ -153,9 +153,9 @@ Textures: 45 MB with mips at full size, once for the whole district (colour shee
 masks 1024 px, relief tiles 512 px); `setHeroLowTextures(true)` before the first material halves every
 side (11 MB). Sign faces are the sign system's own.
 
-A district of 200 hero-method units at once: 3 hero + 12 near + 60 mid + 125 far is about 270 MB of
-geometry and 45 MB of textures, inside the 1.2 GB low budget without any sharing. Sharing brings it down
-further (next section).
+A district of 200 hero-method units at once: 3 hero + 12 near + 60 mid + 125 far is about 320 MB of
+geometry (50 + 109 + 155 + 4, from the measured buffer sizes above) and 45 MB of textures, inside the
+1.2 GB low budget without any sharing. Sharing brings it down further (next section).
 
 ## Scaling to hundreds of units
 
