@@ -602,6 +602,7 @@ export class PeopleLife {
     if (e.act === 'phone' && e.hand) {
       const pm = cached('phone', () => new THREE.MeshStandardMaterial({ color: '#0b0b0d', roughness: 0.25, metalness: 0.5 }));
       const ph = new THREE.Mesh(g.phone, pm);
+      ph.name = 'heldProp:phone'; // placed in the person's hand every frame
       if (rbRig) {
         // Held in the palm, screen up to the face (placed every frame in apply()).
         e.prop = ph;
@@ -615,6 +616,7 @@ export class PeopleLife {
       const hand = bones['LeftHand'];
       if (hand) {
         const grp = new THREE.Group();
+        grp.name = 'heldProp:' + e.act; // hangs from the person's hand, placed every frame
         if (e.act === 'bag') {
           const bm = clothMat(pick(r, ['#e9e1cf', '#c9b79c', '#2f3d52', '#7a8a6a', '#8c3b3b', '#d8cfc0']), 0.9);
           grp.add(new THREE.Mesh(g.tote, bm));
@@ -634,6 +636,7 @@ export class PeopleLife {
       const cm = cached('umb-' + col, () => new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, side: THREE.DoubleSide }));
       const sm = cached('umb-shaft', () => new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.3, metalness: 0.7 }));
       grp.add(new THREE.Mesh(g.canopy, cm), new THREE.Mesh(g.shaft, sm));
+      grp.name = 'heldProp:umbrella';
       e.prop = grp;
       this.scene.add(grp);
       grp.visible = false;

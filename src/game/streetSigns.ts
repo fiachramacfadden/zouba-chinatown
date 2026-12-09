@@ -209,6 +209,124 @@ const stdMat = (o: THREE.MeshStandardMaterialParameters, nightE = 0) => {
   return m;
 };
 
+/**
+ * The drawn street walls at sign height, for fitting the signs' brackets onto them: the footprint outlines
+ * (insideSolid) are where a building collides at ground level (behind the five-foot way, or a column), not where
+ * its upper front stands, so a bracket set out from the outline could end in the air. Gathers the triangles of
+ * the solid building meshes already in the scene that lie inside [x0,z0]-[x1,z1] between heights y0 and y1, in
+ * 1 m columns, and returns a horizontal ray cast: the distance from (x,y,z) along (dx,dz) to the first wall
+ * within `far`, or null.
+ */
+function wallCaster(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) {
+  const cells = new Map<number, number[]>();
+  const tris: number[] = [];
+  const triMesh: number[] = [];
+  const key = (i: number, k: number) => (i + 32768) * 65536 + (k + 32768);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  // (the skyline massing only stands in for the map tiles when they are off; the sky is not a wall)
+  const skip = /^streetSigns$|^streetLanterns$|lantern|wire|people|crowd|npc|(?<!s)tree|leaves|foliage|vehicle|taxi|^bus|skyline|sky/i;
+  scene.updateMatrixWorld(true);
+  // pieces of drawn geometry: a whole mesh, one instance of an instanced mesh, one instance of a batched mesh
+  // (the hero fronts are batched) with its own index or vertex range
+  const meshes: THREE.Mesh[] = [];
+  const pieces: { mi: number; M: THREE.Matrix4; start: number; count: number }[] = [];
+  const inBox = (bb: THREE.Box3) => !(bb.max.x < x0 || bb.min.x > x1 || bb.max.z < z0 || bb.min.z > z1 || bb.max.y < y0 || bb.min.y > y1);
+  const tmp = new THREE.Matrix4(), box = new THREE.Box3();
+  scene.traverse((m) => {
+    const me = m as THREE.Mesh;
+    if (!me.isMesh || (me as THREE.SkinnedMesh).isSkinnedMesh || !me.geometry?.attributes?.position) return;
+    for (let q: THREE.Object3D | null = me; q; q = q.parent) if (!q.visible || skip.test(q.name)) return;
+    const mt = me.material as THREE.Material | THREE.Material[];
+    if ((Array.isArray(mt) ? mt : [mt]).every((x) => x.transparent)) return;
+    const g = me.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const mi = meshes.length;
+    const whole = g.index ? g.index.count : g.attributes.position.count;
+    const im = me as unknown as THREE.InstancedMesh, bm = me as unknown as THREE.BatchedMesh;
+    if (im.isInstancedMesh) {
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, tmp);
+        const M = tmp.clone().premultiply(me.matrixWorld);
+        if (inBox(box.copy(g.boundingBox!).applyMatrix4(M))) pieces.push({ mi, M, start: 0, count: whole });
+      }
+    } else if (bm.isBatchedMesh) {
+      const n = (bm as unknown as { _instanceInfo?: unknown[] })._instanceInfo?.length ?? bm.instanceCount ?? 0;
+      for (let i = 0; i < n; i++) {
+        try {
+          if (!bm.getVisibleAt(i)) continue;
+          const gid = bm.getGeometryIdAt(i);
+          const rg = bm.getGeometryRangeAt(gid) as unknown as { indexStart: number; indexCount: number; vertexStart: number; vertexCount: number; start?: number; count?: number };
+          bm.getMatrixAt(i, tmp);
+          const M = tmp.clone().premultiply(me.matrixWorld);
+          const bb = bm.getBoundingBoxAt(gid, box);
+          if (bb && !inBox(bb.applyMatrix4(M))) continue;
+          pieces.push({ mi, M, start: g.index ? rg.indexStart ?? rg.start ?? 0 : rg.vertexStart ?? rg.start ?? 0, count: g.index ? rg.indexCount ?? rg.count ?? 0 : rg.vertexCount ?? rg.count ?? 0 });
+        } catch {
+          continue;
+        }
+      }
+    } else {
+      if (!inBox(box.copy(g.boundingBox!).applyMatrix4(me.matrixWorld))) return;
+      pieces.push({ mi, M: me.matrixWorld, start: 0, count: whole });
+    }
+    meshes.push(me);
+  });
+  for (const { mi, M, start, count } of pieces) {
+    const me = meshes[mi];
+    const pos = me.geometry.attributes.position, idx = me.geometry.index;
+    for (let t = start; t + 2 < start + count; t += 3) {
+      a.fromBufferAttribute(pos, idx ? idx.getX(t) : t).applyMatrix4(M);
+      b.fromBufferAttribute(pos, idx ? idx.getX(t + 1) : t + 1).applyMatrix4(M);
+      c.fromBufferAttribute(pos, idx ? idx.getX(t + 2) : t + 2).applyMatrix4(M);
+      if (Math.max(a.y, b.y, c.y) < y0 || Math.min(a.y, b.y, c.y) > y1) continue;
+      const lx = Math.min(a.x, b.x, c.x), hx = Math.max(a.x, b.x, c.x), lz = Math.min(a.z, b.z, c.z), hz = Math.max(a.z, b.z, c.z);
+      if (hx < x0 || lx > x1 || hz < z0 || lz > z1) continue;
+      const id = tris.length;
+      tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      triMesh.push(mi);
+      for (let i = Math.floor(lx); i <= Math.floor(hx); i++) for (let k = Math.floor(lz); k <= Math.floor(hz); k++) {
+        const kk = key(i, k);
+        let l = cells.get(kk);
+        if (!l) cells.set(kk, (l = []));
+        l.push(id);
+      }
+    }
+  }
+  let last: THREE.Mesh | null = null;
+  const fn = (x: number, y: number, z: number, dx: number, dz: number, far: number): number | null => {
+    let best = Infinity;
+    last = null;
+    const seen = new Set<number>();
+    for (let s = 0; s <= far + 1; s += 0.5) {
+      const l = cells.get(key(Math.floor(x + dx * s), Math.floor(z + dz * s)));
+      if (!l) continue;
+      for (const id of l) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        // Moller-Trumbore, the ray (dx, 0, dz)
+        const ax = tris[id], ay = tris[id + 1], az = tris[id + 2];
+        const e1x = tris[id + 3] - ax, e1y = tris[id + 4] - ay, e1z = tris[id + 5] - az;
+        const e2x = tris[id + 6] - ax, e2y = tris[id + 7] - ay, e2z = tris[id + 8] - az;
+        const px = -e2y * dz, py = dz * e2x - dx * e2z, pz = dx * e2y;
+        const det = e1x * px + e1y * py + e1z * pz;
+        if (Math.abs(det) < 1e-9) continue;
+        const tx = x - ax, ty = y - ay, tz = z - az;
+        const u = (tx * px + ty * py + tz * pz) / det;
+        if (u < 0 || u > 1) continue;
+        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+        const v = (dx * qx + dz * qz) / det;
+        if (v < 0 || u + v > 1) continue;
+        const d = (e2x * qx + e2y * qy + e2z * qz) / det;
+        if (d > 0 && d < best) { best = d; last = meshes[triMesh[id / 9]]; }
+      }
+    }
+    return best <= far ? best : null;
+  };
+  /** the mesh the last cast met (for the gate's report) */
+  const hitName = () => { const n: string[] = []; for (let q: THREE.Object3D | null = last; q && n.length < 3; q = q.parent) n.push(q.name || q.type); return n.join(' < '); };
+  return Object.assign(fn, { tris: tris.length / 9, hitName });
+}
+
 export function buildStreetSigns(o: StreetSignOpts) {
   seed = 11;
   signMats.length = 0;
@@ -250,28 +368,29 @@ export function buildStreetSigns(o: StreetSignOpts) {
     }
   }
 
-  const blades: { m: THREE.Matrix4; cell: number }[] = [];
+  // the drawn walls at sign height, to fit each blade's brackets onto (see wallCaster). Some fronts (the hero
+  // units, the rebuilt blocks) are put up after this layer, so the fit is redone a few times while they arrive.
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const s of spots) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z); }
+  const caster = () => wallCaster(o.scene, x0 - 8, z0 - 8, x1 + 8, z1 + 8, 2.9, 7.6);
+  const fit = { fitted: 0, tries: 0, wallTris: 0, log: [] as { at: number[]; top: number | null; bot: number | null; hit: string }[] };
+
+  interface Blade { m: THREE.Matrix4; cell: number; s: Spot; y: number; h: number; q: THREE.Quaternion; qb: THREE.Quaternion; off?: boolean }
+  const blades: Blade[] = [];
   const rounds: { m: THREE.Matrix4; cell: number }[] = [];
   const frames: { m: THREE.Matrix4; cell: number }[] = [];
   const brackets: THREE.BufferGeometry[] = [];
-  for (const s of spots) {
+  for (const s0 of spots) {
+    const s = s0;
     const yaw = Math.atan2(s.nx, s.nz); // +z faces out from the facade
     const q = new THREE.Quaternion().setFromAxisAngle(up, yaw);
     // blade sign: board perpendicular to the wall, on the upper floors, one per 2-3 units
     if (rnd() < 0.4) {
       const h = 2.2 + rnd() * 1.2;
       const y = 4.3 + h / 2 + rnd() * 0.8;
-      const out = 0.25 + 0.32;
-      const pos = new THREE.Vector3(s.x + s.nx * out, y, s.z + s.nz * out);
       // the board plane contains the facade normal: rotate 90 degrees so its face looks along the street
       const qb = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2));
-      blades.push({ m: new THREE.Matrix4().compose(pos, qb, new THREE.Vector3(0.55, h, 1)), cell: blades.length });
-      for (const dy of [h / 2 - 0.15, -h / 2 + 0.15]) {
-        const b = new THREE.BoxGeometry(0.03, 0.03, 0.3);
-        b.applyQuaternion(q);
-        b.translate(s.x + s.nx * 0.15, y + dy, s.z + s.nz * 0.15);
-        brackets.push(b);
-      }
+      blades.push({ m: new THREE.Matrix4(), cell: blades.length, s: s0, y, h, q, qb });
     }
     // round sign hung from a bracket under the five-foot-way beam
     if (rnd() < 0.22) {
@@ -310,8 +429,9 @@ export function buildStreetSigns(o: StreetSignOpts) {
     }
   }
 
+  const placed: { im: THREE.InstancedMesh; list: { m: THREE.Matrix4 }[] }[] = [];
   const cellMesh = (name: string, geo: THREE.BufferGeometry, mat: THREE.Material, list: { m: THREE.Matrix4; cell: number }[], cells: number) => {
-    if (!list.length) return;
+    if (!list.length) return null;
     const g = geo.clone();
     const off = new Float32Array(list.length);
     list.forEach((l, i) => (off[i] = l.cell / cells));
@@ -323,6 +443,7 @@ export function buildStreetSigns(o: StreetSignOpts) {
     im.castShadow = true;
     im.receiveShadow = true;
     group.add(im);
+    return im;
   };
   /** shift a material's map uv into its atlas cell (horizontal strip atlases) */
   const cellUv = (m: THREE.MeshStandardMaterial, cells: number) => {
@@ -348,15 +469,17 @@ export function buildStreetSigns(o: StreetSignOpts) {
     back.rotateY(Math.PI);
     const faces = mergeGeometries([front, back])!;
     const edge = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.6, metalness: 0.4 });
-    cellMesh('bladeSignCores', core, edge, blades, at.n);
+    const track = (im: THREE.InstancedMesh | null, list: Blade[]) => { if (im) placed.push({ im, list }); };
+    // (placed on the walls by placeBlades, below, before the first frame and again as the fronts arrive)
+    track(cellMesh('bladeSignCores', core, edge, blades, at.n), blades);
     // lightbox boards glow at night; painted boards stay dark
     const lit = blades.filter((b) => at.looks[b.cell].lit), dark = blades.filter((b) => !at.looks[b.cell].lit);
     const face = stdMat({ map: at.tex, emissiveMap: at.tex, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.5 }, 0.32);
     cellUv(face, at.n);
-    cellMesh('bladeSignsLit', faces, face, lit, at.n);
+    track(cellMesh('bladeSignsLit', faces, face, lit, at.n), lit);
     const faceDark = stdMat({ map: at.tex, roughness: 0.55 }, 0);
     cellUv(faceDark, at.n);
-    cellMesh('bladeSigns', faces, faceDark, dark, at.n);
+    track(cellMesh('bladeSigns', faces, faceDark, dark, at.n), dark);
   }
   if (rounds.length) {
     const tex = roundAtlas();
@@ -406,6 +529,63 @@ export function buildStreetSigns(o: StreetSignOpts) {
     cellMesh('aFrames', sideFix(art), m, frames, 4);
     cellMesh('aFrameWood', sideFix(wood), new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.75 }), frames, 4);
   }
+  // ---- blade signs onto the drawn walls -------------------------------------------------------------
+  const bladeBrackets = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#1e1e1e', roughness: 0.6, metalness: 0.5 }));
+  bladeBrackets.name = 'bladeBrackets';
+  bladeBrackets.castShadow = true;
+  if (blades.length) group.add(bladeBrackets);
+  /** each board stands 0.57 m off the outermost wall its two brackets meet; each bracket runs from its own wall
+   * (a cornice, a set-back pier) into the board's edge. `last`: a board with no wall found is taken down. */
+  const placeBlades = (last: boolean) => {
+    const cast = caster();
+    fit.tries++;
+    fit.wallTris = cast.tris;
+    fit.fitted = 0;
+    const bars: THREE.BufferGeometry[] = [];
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const bl of blades) {
+      const s0 = bl.s;
+      const ox = s0.x + s0.nx * 2, oz = s0.z + s0.nz * 2;
+      // how far out of the outline's facade point the wall is at height y (a ray from 2 m out in the street)
+      // (up to 6 m behind the outline: on Pagoda St the first outline met from the middle is often a stall or kiosk)
+      const wallOut = (y: number) => { const d = cast(ox, y, oz, -s0.nx, -s0.nz, 8); return d === null ? null : 2 - d; };
+      const top = wallOut(bl.y + bl.h / 2 - 0.15);
+      const topHit = cast.hitName();
+      const bot = wallOut(bl.y - bl.h / 2 + 0.15);
+      fit.log[bl.cell] = { at: [+s0.x.toFixed(2), +s0.z.toFixed(2)], top, bot, hit: topHit + ' | ' + cast.hitName() };
+      const wall = top === null ? bot : bot === null ? top : Math.max(top, bot);
+      if (wall !== null) fit.fitted++;
+      bl.off = wall === null && last;
+      if (bl.off) { bl.m.copy(zero); continue; }
+      const w = wall ?? 0;
+      const sx = s0.x + s0.nx * w, sz = s0.z + s0.nz * w;
+      const out = 0.25 + 0.32;
+      bl.m.compose(new THREE.Vector3(sx + s0.nx * out, bl.y, sz + s0.nz * out), bl.qb, new THREE.Vector3(0.55, bl.h, 1));
+      for (const [dy, own] of [[bl.h / 2 - 0.15, top], [-bl.h / 2 + 0.15, bot]] as const) {
+        const len = 0.3 + (own === null ? 0 : w - own);
+        const g = new THREE.BoxGeometry(0.03, 0.03, len);
+        g.applyQuaternion(bl.q);
+        const c = 0.3 - len / 2;
+        g.translate(sx + s0.nx * c, bl.y + dy, sz + s0.nz * c);
+        bars.push(g.toNonIndexed());
+      }
+    }
+    for (const { im, list } of placed) {
+      list.forEach((l, i) => im.setMatrixAt(i, l.m));
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.computeBoundingBox();
+    }
+    const old = bladeBrackets.geometry;
+    bladeBrackets.geometry = bars.length ? mergeGeometries(bars)! : new THREE.BufferGeometry();
+    old.dispose();
+  };
+  if (blades.length) {
+    placeBlades(false);
+    // again while the later fronts go up; the last pass takes down any board still without a wall
+    [4000, 12000, 30000, 60000].forEach((t, i, all) => setTimeout(() => placeBlades(i === all.length - 1), t));
+  }
+
   if (brackets.length) {
     const bg = mergeGeometries(brackets.map((b) => (b.index ? b.toNonIndexed() : b)))!;
     const bm = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: '#1e1e1e', roughness: 0.6, metalness: 0.5 }));
@@ -472,7 +652,7 @@ export function buildStreetSigns(o: StreetSignOpts) {
   }
 
   o.scene.add(group);
-  return { blades: blades.length, rounds: rounds.length, aframes: frames.length, plates };
+  return { blades: blades.length, rounds: rounds.length, aframes: frames.length, plates, fit };
 }
 
 /** English street name -> Chinese, from public/data/open/street_names_zh.json (OSM name:zh; LTA rows). */

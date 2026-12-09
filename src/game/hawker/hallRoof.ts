@@ -47,16 +47,26 @@ export interface RoofPlan {
   /** perforated cable trays under the chords along the stall fronts, and the cables dropping to the fascias */
   trays: { x: number; y: number; z0: number; z1: number }[];
   drops: Hang[];
+  /** galvanised strut channels from one truss's bottom chord to the next: what the pendants and the hanging
+   *  signs between the trusses are rodded to (a rod never ends in the air) */
+  struts: { x: number; y: number; z0: number; z1: number }[];
 }
 
 export function roofPlan(P: RoofPlanIn): RoofPlan {
   const r = rand(808);
   const yb = P.floor + P.eave;
-  const out: RoofPlan = { lanterns: [], stallLanterns: [], pendants: [], fans: [], battens: [], signs: [], conduit: [], boxes: [], wallFans: [], ducts: [], diffusers: [], speakers: [], cameras: [], trays: [], drops: [] };
+  const out: RoofPlan = { lanterns: [], stallLanterns: [], pendants: [], fans: [], battens: [], signs: [], conduit: [], boxes: [], wallFans: [], ducts: [], diffusers: [], speakers: [], cameras: [], trays: [], drops: [], struts: [] };
   // a second stream for what was added later, so the lanterns keep their places
   const q = rand(909);
   const trusses: number[] = [];
   for (let z = -P.halfLen; z <= P.halfLen + 0.01; z += P.trussStep) trusses.push(z);
+  const nearestTruss = (z: number) => trusses.reduce((a, t) => (Math.abs(t - z) < Math.abs(a - z) ? t : a), trusses[0]);
+  /** a strut channel at x from the truss at or before z0 to the one at or after z1 (nothing if both are one truss) */
+  const strut = (x: number, z0: number, z1: number) => {
+    const a = trusses.filter((t) => t <= z0 + 0.09).pop() ?? trusses[0];
+    const b = trusses.find((t) => t >= z1 - 0.09) ?? trusses[trusses.length - 1];
+    if (b - a > 0.2) out.struts.push({ x, y: yb, z0: a, z1: b });
+  };
   for (const sx of [-1, 1]) {
     const ax = sx * P.aisle;
     trusses.forEach((tz, i) => {
@@ -74,7 +84,9 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
           if (q() < 0.08) continue;
           const kind = q() < 0.38 ? 1 : 0;
           const drop = kind ? 0.9 + q() * 0.5 : 0.5 + q() * 0.3;
-          out.pendants.push({ x: ax + dx + (q() - 0.5) * 0.5, y: yb - drop, z: tz + P.trussStep / 2 + (q() - 0.5) * 0.9, drop, kind });
+          const pz = tz + P.trussStep / 2 + (q() - 0.5) * 0.9;
+          out.pendants.push({ x: ax + dx + (q() - 0.5) * 0.5, y: yb - drop, z: pz, drop, kind });
+          strut(out.pendants[out.pendants.length - 1].x, pz, pz);
         }
       // fans: two staggered rows, on every other truss, some swapped for an older model (kind 1, cream,
       // bigger motor, shorter rod), positions off the line by a hand's width or more
@@ -101,8 +113,9 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
     out.conduit.push({ x: ax - 0.55, y: yb - 0.11, z0: -P.halfLen + 4 + q() * 6, z1: P.halfLen - 10 - q() * 8 });
     // cable trays under the chords over both lines of stall fronts, with each stall's cables dropping to its fascia
     for (const fx of [3.85, 11.15]) out.trays.push({ x: sx * fx, y: yb - 0.08, z0: -P.rowEnd, z1: P.rowEnd });
-    // twin-tube battens down the side corridor, under the lean-to
-    for (let z = -P.halfLen + 3; z < P.halfLen - 2; z += P.trussStep * 2) out.battens.push({ x: sx * 17.6, y: yb - 0.95, z, drop: 0.25 });
+    // twin-tube battens down the side corridor, under the lean-to: rodded up to the underside of its sheeting
+    // (maxwellHall.ts: the sheet's underside is 0.29 m under the eave line at x = 17.6)
+    for (let z = -P.halfLen + 3; z < P.halfLen - 2; z += P.trussStep * 2) out.battens.push({ x: sx * 17.6, y: yb - 0.95, z, drop: 0.66 });
     // signs over the aisle: the tray-return hexagon in each half, direction boards at the cross
     // aisle and the ends, exit signs, a pair of long banners
     for (const sz of [-1, 1]) {
@@ -113,6 +126,14 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
       out.signs.push({ x: ax - 3.3, y: yb - 1.35, z: sz * 9.15, drop: 0.25, kind: 4, ry: Math.PI / 2 });
       out.signs.push({ x: ax + 3.3, y: yb - 1.35, z: sz * 24.4, drop: 0.25, kind: 5, ry: Math.PI / 2 });
     }
+    // their rods go all the way up to strut channels between the trusses' bottom chords (maxwellHall.ts draws
+    // the rods at 0.38 of the width): a rod never stops short in the air
+    for (const h of out.signs.slice(-12)) {
+      h.drop = yb - h.y;
+      const w = SIGN_SIZE[h.kind ?? 0][0];
+      if (h.ry) strut(h.x, h.z - w * 0.38, h.z + w * 0.38);
+      else for (const d of [-w * 0.38, w * 0.38]) strut(h.x + d, h.z, h.z);
+    }
   }
   // the supply duct along part of the -x aisle (2024 (10)), on hangers from the chords, a diffuser every second truss
   {
@@ -121,7 +142,8 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
     for (let z = z0 + 1.5; z < z1 - 0.5; z += P.trussStep * 2) out.diffusers.push({ x, y: yb - 0.62, z, drop: 0.2 });
   }
   // cameras at the ends of each aisle, looking in
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.cameras.push({ x: sx * (P.aisle + 2.6), y: yb - 0.12, z: sz * (P.halfLen - 1.6), drop: 0.1, ry: sz > 0 ? Math.PI : 0, kind: 1 });
+  // (on the last truss but one, like the other cameras just off its chord)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.cameras.push({ x: sx * (P.aisle + 2.6), y: yb - 0.12, z: nearestTruss(sz * (P.halfLen - 1.6)) + 0.14, drop: 0.1, ry: sz > 0 ? Math.PI : 0, kind: 1 });
   // a small lantern at every pilaster head, under the corner of the fascia
   for (const s of P.stalls) {
     // cables down from the tray to the top of this stall's fascia
@@ -129,6 +151,9 @@ export function roofPlan(P: RoofPlanIn): RoofPlan {
     const along = s.slotW / 2 - 0.02;
     // stall-local (along the front, toward the aisle) -> hall
     const ox = s.facing * 0.36, oz = -s.facing * along;
+    // at a pilaster between two stalls only: past the last stall of a row there is no fascia to hang it from
+    const corner = s.z + oz;
+    if (!P.stalls.some((o) => o !== s && Math.abs(o.x - s.x) < 0.5 && Math.abs(Math.abs(o.z - corner) - o.slotW / 2) < 0.1)) continue;
     out.stallLanterns.push({ x: s.x + ox, y: P.floor + 2.02 + (r() - 0.5) * 0.06, z: s.z + oz, drop: 0.3, ry: r() * 6.28 });
   }
   return out;

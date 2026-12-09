@@ -2203,7 +2203,8 @@ export async function buildShophouseLayer(
     propB.setColor('#6b6f73');
     propB.lathe(x, z, [[0.2, FLOOR_Y], [0.04, FLOOR_Y + 0.06], [0.03, FLOOR_Y + 0.7]], 6, 0, false);
     propB.setColor(marble ? '#ecebe6' : '#e8d9b5');
-    propB.lathe(x, z, [[0.38, FLOOR_Y + 0.7], [0.38, FLOOR_Y + 0.75]], 10);
+    // a moulded top, not a flat disc: underside step, rolled bullnose edge, a slightly raised face
+    propB.lathe(x, z, [[0.3, FLOOR_Y + 0.705], [0.37, FLOOR_Y + 0.71], [0.385, FLOOR_Y + 0.725], [0.38, FLOOR_Y + 0.743], [0.362, FLOOR_Y + 0.75]], 16);
     const cols = ['#d62828', '#1d4ed8', '#16a34a', '#f4a261', '#e9e9e9'];
     const n = 3 + Math.floor(hash(seed * 1.7) * 2);
     for (let i = 0; i < n; i++) {

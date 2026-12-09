@@ -1203,7 +1203,7 @@ export class ChaosSystem {
         case 'limp': {
           // Strollers walk back to where they were going; everyone else stays where they ended up.
           let done = true;
-          if (p.stroller) {
+          if (p.stroller?.path) { // the crowd director's walkers carry only a pause, no path: they stay where they ended up
             const st = p.stroller;
             const smp = samplePolyline(st.path.points, st.path.cumLengths, st.dist);
             const dx = smp.x - o.position.x, dz = smp.z - o.position.z;
@@ -1251,7 +1251,7 @@ export class ChaosSystem {
     const o = p.obj;
     const seen = (x: number, z: number) => this.inView(x, z) && Math.hypot(x - pl.x, z - pl.z) < 140;
     if (seen(o.position.x, o.position.z)) return;
-    if (p.stroller) {
+    if (p.stroller?.path) {
       const st = p.stroller;
       for (const off of [70, -70, 140, -140, 35, -35]) {
         const d = Math.max(8, Math.min(st.path.totalLength - 8, st.dist + off));
@@ -1331,7 +1331,7 @@ export class ChaosSystem {
         this.say(p.obj, shouted === 0 ? '小心！' : '哇！', 1600, p);
         shouted++;
       }
-      if (p.stroller) {
+      if (p.stroller?.path) {
         const st = p.stroller;
         if (this.fleeing.some((f) => f.p === p)) continue;
         // Run along the pavement away from the car.
@@ -1362,7 +1362,7 @@ export class ChaosSystem {
     for (let i = this.fleeing.length - 1; i >= 0; i--) {
       const f = this.fleeing[i];
       if (now < f.until) continue;
-      if (f.p.stroller) f.p.stroller.path.speed = f.speed;
+      if (f.p.stroller?.path) f.p.stroller.path.speed = f.speed;
       f.p.mixer.timeScale = 1;
       this.fleeing.splice(i, 1);
     }

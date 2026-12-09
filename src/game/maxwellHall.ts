@@ -1089,6 +1089,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
       for (const dx of [-0.035, 0.035]) B.add(bayKit.tube, new THREE.BoxGeometry(0.026, 0.026, 1.2), mat4(h.x + dx, h.y - 0.04, h.z));
       for (const dz of [-0.5, 0.5]) flatAt(new THREE.BoxGeometry(0.008, h.drop, 0.008), '#7d7f7c', mat4(h.x, h.y + h.drop / 2, h.z + dz));
     }
+    // strut channels between the trusses' bottom chords, carrying the pendants' and the hanging signs' rods
+    for (const c of RP.struts) flatAt(new THREE.BoxGeometry(0.041, 0.041, c.z1 - c.z0), '#9a9c98', mat4(c.x, c.y, (c.z0 + c.z1) / 2));
     for (const [i, c] of RP.conduit.entries()) flatAt(new THREE.BoxGeometry(0.028, 0.028, c.z1 - c.z0), i % 2 ? '#c46a3c' : '#9a9c98', mat4(c.x, c.y, (c.z0 + c.z1) / 2));
     // wall fans on their brackets: body and guard in grey or cream, the spinning blades as a soft disc
     {

@@ -108,10 +108,19 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
   const stackBowls = (x: number, z: number, n = 2) => {
     for (let k = 0; k < n; k++) PL(new THREE.CylinderGeometry(0.09, 0.06, 0.2, 6), M.white, x + k * 0.2, CT + 0.1, z);
   };
-  const fridge = (x: number, z: number, ry = 0) => {
-    PL(new THREE.BoxGeometry(0.62, 1.85, 0.6), fridgeMat, x, 0.925, z, 0, ry);
-    H.fridgeFront(mat4(x, 1.05, z, 0, ry).multiply(mat4(0, 0, 0.305)));
-    PL(new THREE.BoxGeometry(0.03, 0.6, 0.03), stainless, x + 0.22, 1.05, z + 0.32, 0, ry);
+  // an upright drinks fridge with real depth even at this level: a cabinet open at the front (sides, back, header,
+  // kick plate), the stocked back wall set 0.5 m in, wire shelves across it, the door frame and its handle. Never a
+  // flat card on a box: from any side angle the inside reads as a space behind the door (fridges are only placed
+  // square to the stall, ry = 0).
+  const fridge = (x: number, z: number) => {
+    for (const sx of [-0.295, 0.295]) PL(new THREE.BoxGeometry(0.03, 1.85, 0.6), fridgeMat, x + sx, 0.925, z);
+    PL(new THREE.BoxGeometry(0.62, 1.85, 0.04), fridgeMat, x, 0.925, z - 0.28);
+    PL(new THREE.BoxGeometry(0.62, 0.3, 0.6), fridgeMat, x, 1.7, z);
+    PL(new THREE.BoxGeometry(0.62, 0.3, 0.6), fridgeMat, x, 0.15, z);
+    H.fridgeFront(mat4(x, 1.05, z - 0.255));
+    for (const sy of [0.62, 0.92, 1.22]) PL(new THREE.BoxGeometry(0.56, 0.015, 0.5), stainless, x, sy, z);
+    for (const fy of [0.31, 1.54]) PL(new THREE.BoxGeometry(0.6, 0.03, 0.03), stainless, x, fy, z + 0.3);
+    PL(new THREE.BoxGeometry(0.03, 0.6, 0.03), stainless, x + 0.22, 1.05, z + 0.32);
   };
 
   switch (pk) {
