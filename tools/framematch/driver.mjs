@@ -155,6 +155,20 @@ async function shot(c) {
     if (near >= c.clear) break;
     await waitFrames(10);
   }
+  // the near crowd binds bodies a few per frame and fades each in over 0.6 s: wait (up to ~15 s) until everyone
+  // within 40 m has a body at full strength, or the shot catches people half-dissolved
+  for (let i = 0; i < 60; i++) {
+    const pending = await p.evaluate(() => {
+      const d = window.__crowd && window.__crowd.director;
+      if (!d) return 0;
+      const cp = window.__zb.camera.position;
+      let n = 0;
+      for (const a of d.agents) if (Math.hypot(a.x - cp.x, a.z - cp.z) < 40 && (!a.body || a.fade < 0.999)) n++;
+      return n;
+    });
+    if (!pending) break;
+    await waitFrames(10);
+  }
   if (c.settle) await p.evaluate(() => window.__zb.pipeline.photoCam && window.__zb.pipeline.photoCam.settle());
   if (c.settle) await waitFrames(3);
   // overlays that appeared while the frames ran (interaction prompts, toasts): hidden again before the shot
