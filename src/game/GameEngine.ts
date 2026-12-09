@@ -60,15 +60,20 @@ import { pickLook, PeopleLife, measureWalkSpeed, easeYaw, buildStreetWalks, comp
 import { getFittedRoads } from './kerbFit';
 import { carBakesSettled } from './carBakePool';
 import { DriveController } from './drive/driveController';
-import { OTHER_MASS, type Impact, type SolidKind } from './drive/carPhysics';
+import { OTHER_MASS, type CarPhysics, type Impact, type SolidKind } from './drive/carPhysics';
 import { VehicleKnock, type KnockBox, type KnockHost } from './drive/vehicleKnock';
 import { CrashDamage, type CrashHit, type CrashResult } from './drive/crashDamage';
 import { CrashFx } from './drive/crashFx';
+import { StreetDamage } from './drive/streetDamage';
+import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
 import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
+import { getLiveWeather } from './env/liveWeather';
+import { setTouchDriving } from './drive/touchControls';
+import { advanceShopGlass } from './facadeKit';
 import { interiors } from '../interiors';
 import type { RoomPeopleApi } from './shopRooms/types';
 import { shopRooms } from './shopRooms/system';
@@ -265,6 +270,9 @@ interface AmbientTrafficVehicle {
   /** Left in the road (driver ran off, burnt out) since then: towed away once the player is far off. */
   abandonedAt?: number;
   crashT?: number;
+  /** Cosmetic body pitch / roll (rad), eased from its acceleration and cornering. */
+  bodyPitch?: number;
+  bodyRoll?: number;
   /** The driver gets out at this time, to react this way. */
   outAt?: number;
   outReact?: Reaction;
@@ -1425,10 +1433,9 @@ export class GameEngine {
     const loadGltf = (url: string) =>
       new Promise<any>((resolve, reject) => this.gltfLoader.load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
-    const carPromise = loadGltf('/models/car.glb');
-    // Same node tree with every mesh simplified ~7x (meshoptimizer, <1 mm error on the body).
-    const carLodPromise = loadGltf('/models/car_lod.glb').catch(() => null);
-    carPromise.catch(() => {});
+    // Every car is one of the game's own bodies (carModels.ts): no imported car model is downloaded.
+    const carPromise: Promise<any> = Promise.resolve(null);
+    const carLodPromise: Promise<any> = Promise.resolve(null);
     // The pedestrian avatars (~10 MB) download and parse while the city builds, not after it.
     const rbPromise = loadRocketbox(loadGltf, { tier: this.quality?.tier }).catch((e) => {
       console.warn('Rocketbox avatars unavailable', e);
@@ -1928,11 +1935,7 @@ export class GameEngine {
           ? buildFleetCar({ style: 'prius', livery: /yellow/i.test(sp.name) ? 'cdg_yellow' : 'cdg', plate: sp.plate || 'SHC 8821A', sign: 'TAXI' })
           : sp.carStyle && !sp.isSports
           ? buildFleetCar({ style: sp.carStyle, livery: 'private', color: sp.vehicleColor, plate: sp.plate || 'SHC 8821A', plateStyle: 'black' })
-          : buildCarInstance(
-            inst.spot.vehicleColor || '#0284c7',
-            Boolean(inst.spot.isTaxi),
-            inst.spot.plate || 'SHC 8821A'
-          );
+          : buildFleetCar({ style: 'premium', livery: 'private', color: inst.spot.vehicleColor || '#0284c7', plate: inst.spot.plate || 'SHC 8821A', plateStyle: 'black' });
         carGroup.position.set(inst.position.x, 0.04, inst.position.z);
         carGroup.rotation.y = inst.spot.heading ?? 2.6;
 
@@ -1965,7 +1968,7 @@ export class GameEngine {
         const fe = fleetEntry(idx);
         const built = fe.opts
           ? buildFleetCar(fe.opts)
-          : { ...buildCarInstance(fe.color ?? '#c1121f', false, `SLX ${3100 + idx * 77}A`), taxi: false };
+          : { ...buildFleetCar({ style: 'premium', livery: 'private', color: fe.color ?? '#c1121f', plate: `SLX ${3100 + idx * 77}A`, plateStyle: 'black' }), taxi: false };
         const { carGroup, wheels } = built;
         // What the inspect layer (src/learn) names it: fleet kind, paint and taxi livery.
         carGroup.userData.learn = { type: fe.kind, color: fe.opts?.color ?? fe.color ?? null, livery: fe.opts?.livery, plate: fe.opts?.plate };
@@ -4158,6 +4161,16 @@ export class GameEngine {
 
   private createVehicleSystems() {
     this.crashFx = new CrashFx(this.scene, (x, z) => this.floorY(x, z));
+    this.street = new StreetDamage(this.scene, { fx: this.crashFx });
+    clutterLayer.init({
+      scene: this.scene,
+      floorY: (x, z) => this.floorY(x, z),
+      burst: (x, y, z, vx, vz, n, color) => this.crashFx.bitsBurst(x, y, z, vx, vz, n, color),
+      sound: (k) => ambientAudio.impact(k, 0),
+      vandalism: (pts) => this.chaos?.vandalism(pts),
+      panic: (x, z) => this.panicNear(x, z),
+    });
+    (window as unknown as { __zbClutter?: unknown }).__zbClutter = clutterLayer;
     this.crash = new CrashDamage({
       fx: this.crashFx,
       doorFor: (g, side) => {
@@ -4748,6 +4761,19 @@ export class GameEngine {
     this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.004));
   };
 
+  /**
+   * Touch look: turn the camera by a finger drag of (dx, dy) CSS pixels (same sense and limits as a mouse
+   * drag, a little quicker since a thumb travels less). Call it from pointermove with the movement since
+   * the last event; the camera recentres behind the player or the car about a second after the last call.
+   */
+  public cameraLookBy(dx: number, dy: number) {
+    if (this.cameraMode !== 'third-person') return;
+    this.camYawOffset -= dx * 0.0075;
+    this.camPitchOffset = Math.max(-0.22, Math.min(0.42, this.camPitchOffset + dy * 0.005));
+    this.lastCamMouseAt = performance.now();
+    this.lastInputAt = this.lastCamMouseAt;
+  }
+
   private handleMouseUp = () => {
     this.isDraggingCam = false;
   };
@@ -5311,6 +5337,9 @@ export class GameEngine {
   // ---------------------------------------------------------------- crashes (drive/crashDamage.ts, drive/crashFx.ts)
 
   private crashFx!: CrashFx;
+  /** Chips in walls and columns, smashed shopfronts (drive/streetDamage.ts). */
+  private street!: StreetDamage;
+  private panicAt = 0;
   private crash!: CrashDamage;
   /** performance.now() of the last huge hit (hit-stop + slow motion), 0 = none running. */
   private hitStopAt = 0;
@@ -5322,6 +5351,8 @@ export class GameEngine {
   private _bodyAt: { g: THREE.Object3D | null; mass: number; hl: number; hw: number; kind: 'traffic' | 'spot' | 'bus' | 'cop'; tv: AmbientTrafficVehicle | null } = { g: null, mass: 0, hl: 0, hw: 0, kind: 'traffic', tv: null };
   private _parkedAhead: ParkedEntry[] = [];
   private _crashV = new THREE.Vector3();
+  private _crashV3 = new THREE.Color();
+  private crunchAt = 0;
   private scrapeSpark = 0;
   private scrapeScuffAt = 0;
   private crashSerial = 0;
@@ -5419,9 +5450,81 @@ export class GameEngine {
       this.hitStopAt = now;
       this.lastHitStop = now;
     }
+    if (imp.kind === 1) this.wallDamage(imp, cs.vx, cs.vz);
     // police and road rage (chaos.ts rules)
     if (imp.kind === 3 && (imp.strength > 2.5 || carSpeed > 5)) this.chaos.ram('police', carSpeed);
     else if (imp.kind === 2 || imp.kind === 4) this.chaos.ram('car', carSpeed);
+  }
+
+  /** Hit a wall or a column (the world, not a vehicle): chips, dust and flakes; people near it scatter. */
+  private wallDamage(imp: Impact, vx: number, vz: number) {
+    const surf = this.city.carSurfaceAt(imp.x - imp.nx * 0.12, imp.z - imp.nz * 0.12);
+    if (surf && /prop|soft/.test(surf.src)) return;
+    const vc = this.activeVehicle?.spot.vehicleColor;
+    this.street.wallHit(imp.x, imp.z, imp.nx, imp.nz, imp.strength, imp.slide, surf?.small ?? false, vx, vz, vc ? this._crashV3.set(vc).getHex() : undefined);
+    if (imp.strength > 6) this.panicNear(imp.x, imp.z);
+  }
+
+  private panicNear(x: number, z: number) {
+    const now = performance.now();
+    if (now - this.panicAt < 1500) return;
+    this.panicAt = now;
+    const g = this.activeVehicle?.vehicleState?.group.position;
+    this.chaos.panic(x, z, g?.x ?? x, g?.z ?? z);
+  }
+
+  /**
+   * GTA shopfronts: driven into at speed, a shophouse's glass front (the wall behind its five-foot way,
+   * never a column) gives way. The glass bursts, the car ploughs about a car-length's nose into the shop
+   * and is dragged to a stop there; the back of the shop is still a wall.
+   */
+  private shopfrontAhead(car: CarPhysics, dt: number, pg: THREE.Object3D) {
+    const s = car.s, sp = car.spec;
+    const city = this.city;
+    const fx = Math.sin(s.h), fz = Math.cos(s.h);
+    const v = car.speed;
+    // inside a smashed shop: crumpling through the stock and fittings drags the car to a stop
+    if (city.inCarHole(s.x + fx * sp.halfLen * 0.5, s.z + fz * sp.halfLen * 0.5)) car.scaleVelocity(Math.exp(-dt * 4.2));
+    if (v < 6 || s.vLong < 5) return;
+    const look = sp.halfLen + 0.12 + v * dt * 1.6;
+    const px = s.x + fx * look, pz = s.z + fz * look;
+    if (city.inCarHole(px, pz)) return;
+    const surf = city.carSurfaceAt(px, pz);
+    if (!surf || !surf.poly || surf.small || surf.src !== 'shophouse') return;
+    // the wall's outward normal: the free directions round the point
+    let nx = 0, nz = 0;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+      if (!city.isCarBlocked(px + dx * 0.7, pz + dz * 0.7, 0)) { nx += dx; nz += dz; }
+    }
+    const nl = Math.hypot(nx, nz);
+    if (nl < 1e-3) return;
+    nx /= nl; nz /= nl;
+    // head-on enough (within ~55 degrees of square to the wall)
+    if (-(fx * nx + fz * nz) < 0.57) return;
+    // a shopfront has the five-foot way's columns out in front of it (a side or back wall does not)
+    let front = false;
+    const tx = nz, tz = -nx;
+    for (let k = -4; k <= 4 && !front; k++)
+      for (const out of [1.6, 1.9, 2.2]) {
+        const q = city.carSurfaceAt(px + nx * out + tx * k, pz + nz * out + tz * k);
+        if (q && q.small && q.src === 'shophouse') { front = true; break; }
+      }
+    if (!front) return;
+    city.addCarHole(px, pz, nx, nz, 1.7, sp.halfWid + 0.45);
+    this.street.shopSmash(px, pz, nx, nz, v, s.vx, s.vz, sp.halfWid + 1.15, this.floorY(px + nx * 0.8, pz + nz * 0.8));
+    // the hit: the car loses a good part of its speed and takes a frontal knock
+    const dv = v * 0.38;
+    const h = this._crashHit;
+    // Plate glass, its frame and whatever stood behind it mark a car more than the speed it loses suggests:
+    // the nose is pushed in, the lamps go, the windscreen crazes (the engine is spared: tough 0.3).
+    h.px = px; h.pz = pz; h.nx = nx; h.nz = nz; h.dv = Math.max(8.6, v * 0.66); h.vx = s.vx; h.vz = s.vz; h.tall = true; h.tough = 0.3;
+    const r = this.crash.hit(pg, h, false, this._crashRes);
+    car.scaleVelocity(0.62);
+    ambientAudio.crash(dv, v, 70 + (r ? r.glass : 0));
+    this.camRig.addTrauma(Math.min(0.7, 0.2 + v * 0.025));
+    this.chaos.vandalism(3);
+    this.panicNear(px, pz);
   }
 
   /** After the drive step: scraping sparks and sound, the wreck's state for the player. */
@@ -5833,13 +5936,20 @@ export class GameEngine {
     return 0;
   };
 
+  /** ?wet: drive as on a soaked road (tests). */
+  public wetTest = new URLSearchParams(location.search).has('wet');
+
   private updateVehicle(dt: number) {
+    advanceShopGlass(dt);
+    this.street.update();
+    setTouchDriving(Boolean(this.activeVehicle?.vehicleState) && !this.entry && !this.inputPaused);
     if (this.knock.count) this.knock.update(dt, this.knockHost);
     this.crash.update(dt);
     this.crashFx.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.crashFx.setNight(this.timeOfDay === 'night');
     this.crashFx.update(dt);
     this.props.update(dt, this.playerPos.x, this.playerPos.z);
+    clutterLayer.update(dt, this.playerPos.x, this.playerPos.z);
     if (!this.activeVehicle?.vehicleState || this.entry) {
       ambientAudio.setScrape(0);
       this.props.softFrame(null, dt);
@@ -5907,11 +6017,27 @@ export class GameEngine {
       drive.car.dmgSteer = hd.pull;
       drive.car.dmgPower = hd.power;
     }
+    if (drive.car && !bus) this.shopfrontAhead(drive.car, dt, vs.group);
+    // rain (live Singapore weather, ?weather=rain, or the ?wet test switch): less grip, spray off the tyres
+    drive.wetness = this.wetTest ? 1 : Math.min(1, getLiveWeather().rainAmount * 1.3);
+    drive.lights.setNight(this.timeOfDay === 'night');
     drive.update(dt, this.keys, vs, this.exitWhenStopped);
+    ambientAudio.engineFrame(drive.tel);
+    // broken shop glass crunches under the tyres
+    if (drive.car && drive.car.speed > 0.8 && performance.now() - this.crunchAt > 90 + 600 / (1 + drive.car.speed) && this.street.onGlass(drive.car.s.x, drive.car.s.z)) {
+      this.crunchAt = performance.now();
+      ambientAudio.glassCrunch(drive.car.speed / 8);
+    }
     this.crashAfterDrive(dt, vs.group);
     if (!this.activeVehicle) return;
     // props the car went through this step: knocked over, and the speed they cost; then foliage drag
     this.props.afterDrive(drive.car);
+    if (drive.car) {
+      // five-foot-way racks, tables, pots and bicycles in the way go flying (props/clutter.ts)
+      const c = drive.car, cs = c.s;
+      const k = clutterLayer.carSweep(cs.x, cs.z, cs.h, c.spec.halfLen, c.spec.halfWid, cs.vx, cs.vz);
+      if (k < 1) c.scaleVelocity(k);
+    }
     this.props.softFrame(drive.car, dt);
     if (this.exitWhenStopped && Math.abs(vs.speed) < 0.8) {
       this.exitVehicle();
@@ -6136,10 +6262,25 @@ export class GameEngine {
       }
       const sd = tv.side ?? 0;
       tv.group.position.set(smp.x + Math.cos(smp.heading) * sd, 0.04, smp.z - Math.sin(smp.heading) * sd);
+      // Body motion without physics: the nose dips under braking and lifts pulling away, the body leans
+      // out of a bend (two cheap filters per car; the player's car has the real suspension).
+      {
+        const g = tv.group;
+        const aL = dt > 0 ? Math.max(-9, Math.min(4, (effSpeed - cur) / dt)) : 0;
+        let dh = smp.heading - g.rotation.y;
+        dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        const aT = dt > 0 && Math.abs(dh) < 0.5 ? Math.max(-6, Math.min(6, (dh / dt) * effSpeed)) : 0;
+        const k = Math.min(1, dt * 5);
+        const bp = (tv.bodyPitch = (tv.bodyPitch ?? 0) + (-aL * 0.0055 - (tv.bodyPitch ?? 0)) * k);
+        const br = (tv.bodyRoll = (tv.bodyRoll ?? 0) + (aT * 0.009 - (tv.bodyRoll ?? 0)) * k);
+        g.rotation.order = 'YXZ';
+        g.rotation.x = bp;
+        g.rotation.z = br;
+      }
       tv.group.rotation.y = smp.heading;
       this.knock.apply(tv.group);
       for (const w of tv.wheels) {
-        w.rotation.x -= effSpeed * dt * 2.2;
+        w.rotation.x -= effSpeed * dt * 3.0; // rolling without slipping on a ~0.33 m wheel
       }
     }
 
@@ -6471,6 +6612,44 @@ export class GameEngine {
   /** Camera collision for the rig: building footprints and solid street furniture. */
   private camBlocked = makeCameraOccluder((x, z, pad) => this.city.isPointBlocked(x, z, pad));
 
+  /** While driving the camera also keeps out of tall vehicles behind the car (buses, lorries, vans); cars sit below it. */
+  private camBlockedDriving = (x: number, z: number): boolean => {
+    if (this.camBlocked(x, z)) return true;
+    if (this.busAt(x, z, 0.3)) return true;
+    for (const tv of this.trafficVehicles) {
+      const g = tv.group, fs = g.userData.fleetStyle;
+      if (fs !== 'lorry' && fs !== 'van') continue;
+      const dx = x - g.position.x, dz = z - g.position.z;
+      if (dx * dx + dz * dz > 16) continue;
+      const h = g.rotation.y;
+      const lx = dx * Math.cos(h) - dz * Math.sin(h), lz = dx * Math.sin(h) + dz * Math.cos(h);
+      if (Math.abs(lx) < 1.25 && Math.abs(lz) < ((g.userData.halfLen as number | undefined) ?? 2.6) + 0.3) return true;
+    }
+    return false;
+  };
+
+  private touchRectAt = 0;
+  private touchShift = 0;
+  /**
+   * Phones: while the touch controls are up, the picture is slid so its centre sits in the middle of the band
+   * the thumbs and HUD leave free (the interface layer says where that is through window.__touch.clear()).
+   * Nothing happens on a desktop or when no such helper exists.
+   */
+  private frameForTouch() {
+    const now = performance.now();
+    if (now - this.touchRectAt > 500) {
+      this.touchRectAt = now;
+      const clear = (window as unknown as { __touch?: { clear?: () => { x: number; y: number; w: number; h: number } | null } }).__touch?.clear;
+      const r = typeof clear === 'function' ? clear() : null;
+      const H = window.innerHeight;
+      this.touchShift = r && r.h > 40 && H > 0 ? Math.max(-0.2, Math.min(0.2, (H / 2 - (r.y + r.h / 2)) / H)) : 0;
+    }
+    const cam = this.camera, el = this.renderer.domElement;
+    const w = el.width, h = el.height;
+    if (Math.abs(this.touchShift) > 0.01) cam.setViewOffset(w, h, 0, Math.round(this.touchShift * h), w, h);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+  }
+
   /** Chase / follow camera (camera/cameraRig.ts). False when the classic path below should run. */
   private updateRigCamera(dt: number): boolean {
     const veh = this.entry ? null : this.activeVehicle;
@@ -6481,7 +6660,7 @@ export class GameEngine {
       mouseIdle: this.isDraggingCam ? 0 : (performance.now() - this.lastCamMouseAt) / 1000,
       lookBehind: Boolean(veh) && this.keys.has('KeyC'),
       snap: !this.cameraInitialized,
-      blocked: this.camBlocked,
+      blocked: veh ? this.camBlockedDriving : this.camBlocked,
     };
     const drive = this._drive;
     if (veh?.vehicleState && drive?.car) {
@@ -6489,18 +6668,22 @@ export class GameEngine {
       this.camRig.driving({
         x: g.position.x, y: g.position.y, z: g.position.z, heading: veh.vehicleState.heading, speed: t.speed, vLong: t.vLong,
         slip: t.slip, yawRate: t.yawRate, aLong: t.aLong, halfLen: t.halfLen, isBus: Boolean(veh.bus), pitch: t.pitch, roll: t.roll,
-        vx: cs.vx, vz: cs.vz,
+        vx: cs.vx, vz: cs.vz, aLat: t.aLat, skid: t.skid, bump: t.bump, reversing: t.gear === -1,
       }, common);
+      // frame edges streak above ~70 km/h
+      this.pipeline.setSpeedBlur(this.camRig.driveMode === 'cinematic' ? 0 : Math.min(1, Math.max(0, (t.speed - 19) / 26)) * 0.85);
       drive.smoke.setViewport(this.renderer.domElement.height, this.camera.fov);
       if (this.timeOfDay === 'night') drive.smoke.setTint(0.2, 0.21, 0.24);
       else drive.smoke.setTint(0.86, 0.86, 0.84);
     } else if (veh) return false;
     else {
+      this.pipeline.setSpeedBlur(0);
       const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
       // the drawn (interpolated) player, not the last fixed step: the view moves as smoothly as the body
       const fp = this.footDraw();
       this.camRig.onFoot({ x: fp.x, y: fp.y, z: fp.z, yaw: this.simEnd.x !== Infinity ? this.playerDrawYaw : this.playerYaw, speed: this.currentMoveSpeed, sprint }, common);
     }
+    this.frameForTouch();
     this.cameraInitialized = true;
     this.camYawOffset = offsets.yaw;
     this.camPitchOffset = offsets.pitch;

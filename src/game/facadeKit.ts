@@ -36,6 +36,34 @@ function rainStreaks() {
 
 /** 0 by day, 1 at night: drives lit rooms and interior brightness. */
 export const FACADE_NIGHT = { value: 0 };
+
+/**
+ * Smashed shopfront glass (drive/streetDamage.ts): up to 8 breaks, each (x, z) of the impact on the pane,
+ * half the width broken out (m) and a seed, with the game time it happened. Toughened glass goes in two
+ * beats: the whole pane round the impact crazes into a dense web in a blink, then it lets go from the
+ * impact outward and drops as granules, leaving an open hole (the shop behind, no reflection) with a
+ * ragged, crazed fringe still held by the frame.
+ */
+const SMASH_MAX = 8;
+export const FACADE_SMASH = { value: Array.from({ length: SMASH_MAX }, () => new THREE.Vector4(0, 0, 0, 0)) };
+export const FACADE_SMASH_T = { value: new Array<number>(SMASH_MAX).fill(-1e6) };
+export const FACADE_NOW = { value: 0 };
+let smashNext = 0;
+/** Break the shop glass round (x, z); halfW metres either side along the wall. */
+export function smashShopGlass(x: number, z: number, halfW: number) {
+  FACADE_SMASH.value[smashNext].set(x, z, halfW, 0.13 + Math.random() * 7);
+  FACADE_SMASH_T.value[smashNext] = FACADE_NOW.value;
+  smashNext = (smashNext + 1) % SMASH_MAX;
+}
+export function clearShopGlassSmashes() {
+  for (const v of FACADE_SMASH.value) v.set(0, 0, 0, 0);
+  smashNext = 0;
+}
+/** Game time for the break animation (call once a frame with the frame's dt). */
+export function advanceShopGlass(dt: number) {
+  FACADE_NOW.value += dt;
+}
+
 let nightPoll = 0;
 /** Cheap poll of the engine's time of day (called from the layers' LOD update). */
 export function pollNight() {
@@ -647,6 +675,12 @@ export function interiorMaterial(mode: 'room' | 'shop', opts: { atlas?: THREE.Te
     sh.uniforms.fkTime = FACADE_TIME;
     if (atlas) sh.uniforms.fkAtlas = { value: atlas };
     if (opts.mid) sh.uniforms.fkMid = { value: opts.mid };
+    const smash = mode === 'shop' && glass;
+    if (smash) {
+      sh.uniforms.fkSmash = FACADE_SMASH;
+      sh.uniforms.fkSmashT = FACADE_SMASH_T;
+      sh.uniforms.fkNow = FACADE_NOW;
+    }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vIW;\nvarying vec3 vIN;\nvarying vec2 vIUv;\nvarying vec3 vICol;')
       .replace(
@@ -670,7 +704,80 @@ uniform float fkLate;
 uniform float fkTime;
 ${atlas ? 'uniform sampler2D fkAtlas;' : ''}
 ${opts.mid ? 'uniform sampler2D fkMid;' : ''}
-${NOISE_GLSL}`
+${NOISE_GLSL}
+${smash ? `uniform vec4 fkSmash[${SMASH_MAX}];
+uniform float fkSmashT[${SMASH_MAX}];
+uniform float fkNow;
+// crazing: x = distance to the nearest cell wall of a jittered grid (0 on a crack), y = a random value per cell
+vec2 fkCraze(vec2 p) {
+  vec2 ip = floor(p), fp = fract(p);
+  float d1 = 9.0, d2 = 9.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    float h1 = fkHash(ip + g);
+    vec2 o = vec2(h1, fkHash(ip + g + 17.3));
+    float d = length(g + o - fp);
+    if (d < d1) { d2 = d1; d1 = d; id = h1; } else if (d < d2) d2 = d;
+  }
+  return vec2(d2 - d1, id);
+}
+// x: 1 where the pane has dropped out; y: bright broken edge; z: how crazed the glass still standing is;
+// w: the crack pattern's own coordinates are returned through fkWeb
+vec2 fkWeb;
+vec3 fkBroken(vec3 w, vec3 n, vec2 uv, vec2 sz) {
+  float v = uv.y;
+  vec3 outv = vec3(0.0);
+  vec2 tn = vec2(n.z, -n.x);
+  fkWeb = vec2(0.0);
+  for (int i = 0; i < ${SMASH_MAX}; i++) {
+    vec4 s = fkSmash[i];
+    if (s.z <= 0.0) continue;
+    vec2 dp = w.xz - s.xy;
+    if (abs(dot(dp, n.xz)) > 0.9) continue;
+    float a = dot(dp, tn);
+    if (abs(a) > max(s.z + 1.0, sz.x + 0.2)) continue;
+    float age = fkNow - fkSmashT[i];
+    // the hole it ends as: long daggers plus fine teeth, different up each side and along the top
+    float sd = a < 0.0 ? 3.7 : 9.1;
+    // (toughened glass leaves ragged clumps held by the frame, not neat daggers: mostly noise, a few teeth)
+    float tooth = abs(fract(v * 2.6 + fkHash(vec2(floor(v * 2.6), s.w + sd))) - 0.5);
+    float teeth = fkNoise(vec2(v * 2.9 + s.w, sd)) * 0.42 + fkNoise(vec2(v * 11.0, sd + s.w)) * 0.14 + tooth * 0.16;
+    float edge = s.z * 0.8 + teeth;
+    // (a car through plate glass takes the pane out to the head of the frame)
+    float top = 3.05 + fkNoise(vec2(a * 2.3, s.w * 3.0)) * 0.5 + fkNoise(vec2(a * 9.0, s.w)) * 0.14 - abs(fract(a * 1.3 + s.w) - 0.5) * 0.3;
+    // it lets go from the impact outward, a little raggedly, over about half a second
+    vec2 rr = vec2(a, v - 0.8);
+    float r = length(rr);
+    float open = smoothstep(0.1, 0.55, age - r * 0.06 + (fkNoise(rr * 5.0 + s.w) - 0.5) * 0.12);
+    float inside = step(abs(a), edge) * step(v, top) * step(0.5, open);
+    float dOut = max(abs(a) - edge, v - top);
+    // The opening this pane fills is known (uv runs 0..width across it): when the car came through this
+    // one, the whole pane goes, out to a ragged fringe of crazed glass still gripped by the frame.
+    // (which way u runs along the wall is read off the screen-space slopes of the two, so it holds for every wall)
+    float sg = dFdx(uv.x) * dFdx(a) + dFdy(uv.x) * dFdy(a) < 0.0 ? -1.0 : 1.0;
+    float u0 = uv.x - sg * a;
+    // (only the opening that was struck: the pane the other side of a column is a different sheet)
+    if (u0 <= 0.0 || u0 >= sz.x) continue;
+    {
+      float dFrame = min(min(uv.x, sz.x - uv.x), sz.y - v);
+      float fringe = 0.05 + 0.2 * fkNoise(vec2(uv.x * 3.1 + s.w, v * 3.7)) + 0.07 * fkNoise(vec2(uv.x * 13.0, v * 11.0 + s.w));
+      inside = step(fringe, dFrame) * step(0.5, open);
+      dOut = fringe - dFrame;
+    }
+    outv.x = max(outv.x, inside);
+    // crazed: at first everything the crack front has reached, afterwards the fringe round the hole
+    float front = step(r, age * 14.0) * ((u0 > 0.0 && u0 < sz.x) ? 1.0 : step(abs(a), s.z + 0.75));
+    float fringe = dOut > 0.0 ? 1.0 - smoothstep(0.05, 0.6, dOut) : 1.0;
+    float cz = front * max(fringe, 1.0 - smoothstep(0.5, 1.4, age));
+    if (cz > outv.z) {
+      outv.z = cz;
+      // crack pattern laid out round the impact: radial and ring cracks close in, dice further out
+      fkWeb = vec2(log(r + 0.06) * 19.0 + s.w, atan(rr.y, rr.x) * 16.0);
+    }
+    if (dOut > 0.0 && inside < 0.5 && open > 0.5) outv.y = max(outv.y, 1.0 - smoothstep(0.004, 0.022, dOut));
+  }
+  return outv;
+}` : ''}`
       )
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vec3(' + (glass ? '0.02' : '0.0') + ');')
       .replace(
@@ -812,8 +919,32 @@ ${NOISE_GLSL}`
   }
 }`
       );
+    if (smash)
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `{
+  vec3 fkB = fkBroken(vIW, normalize(vIN), vIUv, vICol.gb * 8.0);
+  float fkLeft = 1.0 - fkB.x;
+  // pane gone: only the shop behind, no reflection
+  outgoingLight = mix(outgoingLight, totalEmissiveRadiance * 1.06, fkB.x);
+  if (fkB.z > 0.01 && fkLeft > 0.5) {
+    // Glass still standing is crazed through: each granule bends the light its own way (so the shop behind
+    // breaks up into lighter and darker dice), the cracks between them are bright and have width, and the
+    // whole sheet turns milky. Two scales: the web round the impact, and fine dice inside its cells.
+    vec2 c1 = fkCraze(fkWeb);
+    vec2 c2 = fkCraze(vIUv * 42.0);
+    float crack = max((1.0 - smoothstep(0.02, 0.09, c1.x)) * 0.8, (1.0 - smoothstep(0.03, 0.16, c2.x)) * 0.8);
+    float dice = mix(0.72, 1.3, c2.y) * mix(0.85, 1.15, c1.y);
+    vec3 milk = vec3(0.66, 0.74, 0.72) * mix(0.6, 0.2, fkNight);
+    vec3 crazed = mix(outgoingLight * dice, milk, 0.38) + crack * vec3(0.55, 0.62, 0.6) * mix(1.0, 0.3, fkNight);
+    outgoingLight = mix(outgoingLight, crazed, fkB.z);
+  }
+  outgoingLight += fkLeft * fkB.y * vec3(0.78, 0.86, 0.84) * mix(1.0, 0.35, fkNight);
+}
+#include <opaque_fragment>`
+      );
   };
-  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}`;
+  m.customProgramCacheKey = () => `fkInterior_${mode}_${glass}_${opts.mid ? 'mid' : ''}_s10`;
   return m;
 }
 

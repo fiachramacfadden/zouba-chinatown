@@ -1313,6 +1313,11 @@ export class ChaosSystem {
     }
   }
 
+  /** A car smashing through street furniture, a shopfront or a column at (x, z): people near it dive aside and run. */
+  panic(x: number, z: number, carX: number, carZ: number) {
+    this.scatter(x, z, carX, carZ, null as unknown as ChaosPerson);
+  }
+
   /** Nearby pedestrians scream 小心! and scatter from the crash. */
   private scatter(x: number, z: number, carX: number, carZ: number, victim: ChaosPerson) {
     const now = performance.now();
