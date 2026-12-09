@@ -1,0 +1,125 @@
+{
+ "title": "Hero person: glasses, market bag, coin purse",
+ "sub": "Everything here is geometry and shading made by code (tools/people/hero/build_props.py, src/game/people/hero/heroProps.ts). Shown with her clothes on. ",
+ "rows": [
+  {
+   "h": 560,
+   "items": [
+    {
+     "img": "props_sheet/g_face",
+     "cap": "worn, face at 40 cm: half-rim readers low on the nose, fitted from the nose bridge and ear landmarks"
+    },
+    {
+     "img": "props_sheet/g_34",
+     "cap": "three-quarter: temple over the ear, tip behind it, cord down the nape"
+    },
+    {
+     "img": "props_sheet/g_lens",
+     "cap": "lens: 2.6 mm centre, 1.2 mm ground edge, nylon line below, coated reflection"
+    },
+    {
+     "img": "props_sheet/g_hinge",
+     "cap": "hinge: three knuckles, slotted screw, end piece"
+    }
+   ]
+  },
+  {
+   "h": 520,
+   "items": [
+    {
+     "img": "props_sheet/h_chest",
+     "cap": "hanging (default): on the chest from the braided cord"
+    },
+    {
+     "img": "props_sheet/h_side",
+     "cap": "hanging, from the side, midday sun"
+    },
+    {
+     "img": "props_sheet/b_15",
+     "cap": "the bag at 1.5 m, midday: fingers hooked through both handles"
+    },
+    {
+     "img": "props_sheet/b_top",
+     "cap": "the shopping: kai lan, spring onions, a newspaper parcel, a pink bag knot"
+    }
+   ]
+  },
+  {
+   "h": 520,
+   "items": [
+    {
+     "img": "props_sheet/b_weave",
+     "cap": "weave at 15 cm, raking light: 5.2 mm tapes, each with its own tint and extrusion lines"
+    },
+    {
+     "img": "props_sheet/b_stitch",
+     "cap": "handle foot: webbing with a box stitch in thread, bound rim"
+    },
+    {
+     "img": "props_sheet/b_grip",
+     "cap": "grip"
+    },
+    {
+     "img": "props_sheet/p_hand",
+     "cap": "coin purse in the right hand: woven nylon, metal zip and pull"
+    }
+   ]
+  },
+  {
+   "h": 470,
+   "items": [
+    {
+     "img": "props_walk/walk0",
+     "cap": "walk, t = 0.0 s"
+    },
+    {
+     "img": "props_walk/walk1",
+     "cap": "walk, t = 0.2 s"
+    },
+    {
+     "img": "props_walk/walk2",
+     "cap": "walk, t = 0.4 s"
+    },
+    {
+     "img": "props_walk/walk3",
+     "cap": "walk, t = 0.6 s"
+    },
+    {
+     "img": "props_walk/walk4",
+     "cap": "walk, t = 0.8 s"
+    },
+    {
+     "img": "props_walk/walkF0",
+     "cap": "from the front: the bag is kept off the leg"
+    },
+    {
+     "img": "props_sheet/lod1",
+     "cap": "near level"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Glasses 15,900 triangles hero / 3,900 near (lenses, rim, bridge, pads, hinges, temples, tips, cord); both states are in the file, one is drawn. Bag 61,100 / 10,800 (body 37,400, handles, 1,300 stitches, rim tape, shopping). Purse 5,400 / 950.",
+  "Files: auntie_props_lod0.glb 3.7 MB, lod1 0.9 MB. Textures of its own: prop_wear 1024 (old creases as a normal, scuffs in blue; shared by bag, handles, rim, purse, parcel, pink bag), prop_leaf 256 x 512, prop_news 512: 7.3 MB on the GPU in all. At most 2 textures on any material.",
+  "Weave, webbing, rim tape, purse cloth and the cord braid are drawn by one shader from uv in metres: no weave texture, sharp at any distance, fades to the mean colour below about 3 pixels a tape.",
+  "Lens: plus lens of about +2 dioptres (front radius 105 mm, back 210 mm). At 13 mm from the eye that magnifies by 2.6 %, so the default lens is a clear coated surface in one pass; flags.lens = 'refract' switches to true refraction (one more scene pass).",
+  "Bag: a pendulum of 0.36 m hung from the hooked fingers, worked out relative to the hips, damped (0.5 s), held within 28 degrees of plumb, kept off thigh and shin at six points. The carrying arm swings 60 % less than the clip's."
+ ],
+ "differs": [
+  "The hanging glasses and their cord were placed 12 mm off the bare chest before the blouse existed: they do not rest on the cloth, and the worn pair's temples pass through the hair.",
+  "The left hand reads as a mitten round the handles: the fingers have no creases or separate knuckle forms at this level of the body mesh, and the straps meet the hand at the forefinger side, not across all four fingers.",
+  "The bag is one rigid shape: it swings but does not flex, its sides do not move as it bumps the leg, and its creases are fixed. A real one changes shape every step.",
+  "The pink plastic bag knot is a lump with two ears, not thin crumpled film; the newspaper parcel has no legible structure up close (deliberately no real text).",
+  "Kai lan leaves are single curved sheets with a painted vein pattern: no thickness, no waxy bloom, no torn or wilted edges.",
+  "Lens: no dust, smears or scratches, and the default mode does not shift what is behind it at the lens edge.",
+  "The cord is fixed in each state (skinned to head, neck and chest): it does not swing or slide when she turns her head, and with the glasses worn it will pass through hair.",
+  "Hanging glasses are rigid on the chest and do not bounce in the walk; the temples do not fold.",
+  "The purse is largely hidden in the fist, as it would be; its cloth has no print and its zip tape no stitching.",
+  "No close photograph of these exact things could be opened from the build machine: judged against general knowledge and the street-distance photographs only."
+ ],
+ "refs": [
+  "Maxwell Food Centre 2024 (Commons, Bahnfrend)",
+  "Pagoda St 2025-02-24 (Commons, Bah)"
+ ]
+}

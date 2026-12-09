@@ -1,0 +1,86 @@
+{
+ "title": "Hero person: eyes and glasses (stage 3)",
+ "sub": "Eyeball with a cornea bulge; the shader refracts the view ray and finds the painted iris at depth (heroEyes.ts, build_eyes.py). Lids shade the eye from the edges a camera sees; lashes are tapered tubes rooted on those edges; tear line and caruncle. Glasses: tools/people/hero/build_props.py.",
+ "rows": [
+  {
+   "h": 520,
+   "items": [
+    {
+     "img": "sheet_eyes/pair",
+     "cap": "both eyes, 32 cm"
+    }
+   ]
+  },
+  {
+   "h": 520,
+   "items": [
+    {
+     "img": "sheet_eyes/left",
+     "cap": "left eye, studio"
+    },
+    {
+     "img": "sheet_eyes/leftSun",
+     "cap": "midday sun"
+    },
+    {
+     "img": "sheet_eyes/side",
+     "cap": "from the side: cornea, lashes"
+    }
+   ]
+  },
+  {
+   "h": 400,
+   "items": [
+    {
+     "img": "sheet_eyes/lookL",
+     "cap": "looking left"
+    },
+    {
+     "img": "sheet_eyes/lookDown",
+     "cap": "looking down"
+    },
+    {
+     "img": "sheet_eyes/closed",
+     "cap": "closed"
+    }
+   ]
+  },
+  {
+   "h": 620,
+   "items": [
+    {
+     "img": "sheet_eyes/worn",
+     "cap": "glasses worn, 40 cm"
+    },
+    {
+     "img": "sheet_eyes/wornSide",
+     "cap": "three-quarter"
+    },
+    {
+     "img": "sheet_eyes/lens",
+     "cap": "lens in the sun"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Eyeball 6,912 triangles each (hero), 960 (near); eye texture 2048 x 1024 (iris left, white right), 1 texture. Lashes 6,480 triangles (148 upper, 68 lower over both eyes), tear line 696, caruncles 280.",
+  "Iris 11.5 mm across on a 28 mm eyeball (the base mesh's eye is 14 mm in radius; a real one is 12). Pupil 0.25 to 0.55 of the iris, set by the life code.",
+  "Glasses 15,900 triangles hero, 3,900 near; two states (worn, hanging on the cord)."
+ ],
+ "differs": [
+  "No close portrait of a woman of her age could be opened on the build machine: nothing here is a side-by-side with one, which the acceptance test asks for. Judged against street photographs and one close photograph of a man's hands and hair.",
+  "No wet caustics: the iris is lit as a bowl, which puts the bright side right, but there is no focused light through the cornea and no moving tear film; the highlight is one clean spot.",
+  "The lids have no thickness to see: no wet inner rim, the upper lid does not bulge over the cornea as the eye turns, and the hooded fold is a smooth roll without its own fine creases.",
+  "The caruncle is a pink bead, not tissue; the tear line is a uniform thread.",
+  "Lashes are too even in length and too straight; none cross or clump; lower lashes are sparse and partly sunk in the lid.",
+  "The white is clean: veins are few and stay near the corners, no yellow patches, no shading from the lashes on it.",
+  "Iris fibres are generated: under magnification they are too radial and regular; the arcus is a soft ring only.",
+  "Glasses: the lens does not visibly refract (a +2 lens shifts very little, but the edge shows none), no dust or smears; temples pass through the hair at the ear."
+ ],
+ "refs": [
+  "Pagoda St 2025-02-24 (Commons, Bah)",
+  "Maxwell Food Centre interiors 2024 (Commons, Bahnfrend)",
+  "a kopi stall worker at 1 m, 2023 (Commons: skin of hands and forearm, hair strands, shirt cloth)"
+ ]
+}

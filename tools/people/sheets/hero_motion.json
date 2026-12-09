@@ -1,0 +1,282 @@
+{
+ "title": "Hero person: motion and life (stage 6)",
+ "sub": "Everything here is added after the animation mixer by src/game/people/hero/heroLife.ts (gait in heroGait.ts, speech in heroSpeech.ts). Stills from the workshop; each strip is one piece of motion in time order.",
+ "rows": [
+  {
+   "h": 560,
+   "items": [
+    {
+     "img": "motion/walk0",
+     "cap": "walk, t = 0.00 s (ground marks move at walkSpeed)"
+    },
+    {
+     "img": "motion/walk1",
+     "cap": "walk, t = 0.15 s"
+    },
+    {
+     "img": "motion/walk2",
+     "cap": "walk, t = 0.30 s"
+    },
+    {
+     "img": "motion/walk3",
+     "cap": "walk, t = 0.45 s"
+    },
+    {
+     "img": "motion/walk4",
+     "cap": "walk, t = 0.60 s"
+    },
+    {
+     "img": "motion/walk5",
+     "cap": "walk, t = 0.75 s"
+    },
+    {
+     "img": "motion/walk6",
+     "cap": "walk, t = 0.90 s"
+    },
+    {
+     "img": "motion/walk7",
+     "cap": "walk, t = 1.05 s"
+    }
+   ]
+  },
+  {
+   "h": 150,
+   "items": [
+    {
+     "img": "motion/raw0",
+     "cap": "clip as recorded: the planted foot leaves its line"
+    },
+    {
+     "img": "motion/raw1",
+     "cap": ""
+    },
+    {
+     "img": "motion/raw2",
+     "cap": ""
+    },
+    {
+     "img": "motion/raw3",
+     "cap": ""
+    },
+    {
+     "img": "motion/raw4",
+     "cap": ""
+    },
+    {
+     "img": "motion/raw5",
+     "cap": ""
+    },
+    {
+     "img": "motion/raw6",
+     "cap": ""
+    },
+    {
+     "img": "motion/raw7",
+     "cap": ""
+    }
+   ]
+  },
+  {
+   "h": 150,
+   "items": [
+    {
+     "img": "motion/feet0",
+     "cap": "with the foot lock: red line = left ball of foot, blue = right"
+    },
+    {
+     "img": "motion/feet1",
+     "cap": ""
+    },
+    {
+     "img": "motion/feet2",
+     "cap": ""
+    },
+    {
+     "img": "motion/feet3",
+     "cap": ""
+    },
+    {
+     "img": "motion/feet4",
+     "cap": ""
+    },
+    {
+     "img": "motion/feet5",
+     "cap": ""
+    },
+    {
+     "img": "motion/feet6",
+     "cap": ""
+    },
+    {
+     "img": "motion/feet7",
+     "cap": ""
+    }
+   ]
+  },
+  {
+   "h": 430,
+   "items": [
+    {
+     "img": "motion/idle0",
+     "cap": "standing, 0.5 s"
+    },
+    {
+     "img": "motion/idle1",
+     "cap": "standing, 2.5 s"
+    },
+    {
+     "img": "motion/idle2",
+     "cap": "standing, 4.5 s"
+    },
+    {
+     "img": "motion/idle3",
+     "cap": "standing, 6.5 s"
+    },
+    {
+     "img": "motion/idle4",
+     "cap": "standing, 8.5 s"
+    },
+    {
+     "img": "motion/gaze0_left",
+     "cap": "gaze left"
+    },
+    {
+     "img": "motion/gaze1_right",
+     "cap": "gaze right"
+    },
+    {
+     "img": "motion/gaze2_up",
+     "cap": "gaze up"
+    },
+    {
+     "img": "motion/gaze3_down",
+     "cap": "gaze down"
+    },
+    {
+     "img": "motion/gaze4_near",
+     "cap": "gaze near (36 cm)"
+    }
+   ]
+  },
+  {
+   "h": 150,
+   "items": [
+    {
+     "img": "motion/blink0",
+     "cap": "blink, 0 ms"
+    },
+    {
+     "img": "motion/blink1",
+     "cap": "blink, 30 ms"
+    },
+    {
+     "img": "motion/blink2",
+     "cap": "blink, 60 ms"
+    },
+    {
+     "img": "motion/blink3",
+     "cap": "blink, 90 ms"
+    },
+    {
+     "img": "motion/blink4",
+     "cap": "blink, 150 ms"
+    },
+    {
+     "img": "motion/blink5",
+     "cap": "blink, 210 ms"
+    }
+   ]
+  },
+  {
+   "h": 400,
+   "items": [
+    {
+     "img": "motion/mood0_rest",
+     "cap": "rest"
+    },
+    {
+     "img": "motion/mood1_smile",
+     "cap": "smile"
+    },
+    {
+     "img": "motion/mood2_smileOpen",
+     "cap": "smileOpen"
+    },
+    {
+     "img": "motion/mood3_concern",
+     "cap": "concern"
+    },
+    {
+     "img": "motion/mood4_browsUp",
+     "cap": "browsUp"
+    },
+    {
+     "img": "motion/mood5_thinking",
+     "cap": "thinking"
+    }
+   ]
+  },
+  {
+   "h": 250,
+   "items": [
+    {
+     "img": "motion/say0",
+     "cap": "ni (i)"
+    },
+    {
+     "img": "motion/say1",
+     "cap": "hao (a)"
+    },
+    {
+     "img": "motion/say2",
+     "cap": "hao (-o)"
+    },
+    {
+     "img": "motion/say3",
+     "cap": "chi (ch-)"
+    },
+    {
+     "img": "motion/say4",
+     "cap": "bao (b: lips shut)"
+    },
+    {
+     "img": "motion/say5",
+     "cap": "bao (a)"
+    },
+    {
+     "img": "motion/say6",
+     "cap": "le"
+    },
+    {
+     "img": "motion/say7",
+     "cap": "ma (m: lips shut)"
+    },
+    {
+     "img": "motion/say8",
+     "cap": "ma (a)"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Walk (crowd clip 'walk', 1.20 s a cycle, on her legs): the planted foot stands still at 1.12 m/s as recorded. With her style (stride x0.92, cadence x0.97, arm swing x0.72) the game must move her at walkSpeed = 1.002 m/s: 97 steps a minute, 0.62 m a step.",
+  "Foot slide per stance: 65 mm in the clip as recorded on her skeleton (sole between -31 and +32 mm of the floor while planted); 2.0 mm with the foot lock (sole within 0.3 mm of the floor; leg solve misses its target by at most 0.3 mm). Stance 57% of the cycle.",
+  "Breath: 14 a minute at rest, each one's length +/-16% and depth +/-28%, in 38% / out 45% / rest 17%; about one in sixteen is a deeper one. Trunk, shoulders (1 degree) and a counter-nod of the head.",
+  "Blink: 75 ms closing, 35 ms shut, 160 ms opening (270 ms); every 1.9 to 7 s (mean 3.8 s; x0.7 while speaking), 12% doubles, 18% not quite closed, right lid 6 ms behind the left; 70% of gaze shifts over 22 degrees bring one.",
+  "Gaze: eye jumps last 22 ms + 2.4 ms per degree; the head takes 55% of a shift beyond 4 degrees (80% upward) on a critically damped spring (6.5 /s); fixation jumps of up to 0.25 degrees every 0.35 to 1.25 s; eyes hold their target while the head moves.",
+  "Speech: pinyin to 8 mouth channels by dominance blending, 3.6 syllables a second by default (third tone x1.22, neutral x0.62), b/p/m always shut the lips. The line shown: \"ni3 hao3, chi1 bao3 le ma?\" (2.5 s).",
+  "Cost: one hero, per frame: about 75 quaternion compares, two leg solves, 23 shape channels; no allocation in this code (the eye's look() makes one matrix)."
+ ],
+ "differs": [
+  "Flesh and cloth do not move on their own: no soft-tissue lag, the blouse and slacks keep their baked folds through the stride, and the breath only tilts the trunk (no chest or belly volume: needs a breath shape on body and blouse).",
+  "The walk is one 1.2 s loop: every stride is the same, there is no start, stop, turn or slope, and the toes and sandal sole do not flex at push-off beyond what the clip has.",
+  "Face shapes are whole-face units: the smile is one symmetric shape with no cheek lift into the lower lid, no deepening of the fold beside the mouth and no crow's feet from it; brow shapes are weak; lips never stick, roll or wet.",
+  "Speech is built from spelling, not from a voice: rhythm is regular, tones change only length, the tongue and teeth do not articulate (l, n, d, t), and there is no breath before a phrase.",
+  "Eyes: the lids do not bulge over the cornea as the eye turns, the lower lid does not rise with a smile beyond the squint shape, the pupil follows a light level given by the game rather than the scene.",
+  "Standing: the weight shift moves hips over planted feet but never re-places a foot; arms hang as the clip has them (the left wrist is twisted in the idle clip on this rig).",
+  "Large gaze shifts turn head and neck only (no shoulders or trunk beyond about 60 degrees). The jog clip is not foot-locked (it has a flight phase)."
+ ],
+ "refs": [
+  "no footage could be viewed from the build machine: judged against general knowledge of gait and blink timing, and says so"
+ ]
+}

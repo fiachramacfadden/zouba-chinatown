@@ -1,0 +1,1279 @@
+{
+ "walk0": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.0
+ },
+ "feet0": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.0
+ },
+ "raw0": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.0
+ },
+ "walk1": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.15
+ },
+ "feet1": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.15
+ },
+ "raw1": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.15
+ },
+ "walk2": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.3
+ },
+ "feet2": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.3
+ },
+ "raw2": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.3
+ },
+ "walk3": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.45
+ },
+ "feet3": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.45
+ },
+ "raw3": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.45
+ },
+ "walk4": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.6
+ },
+ "feet4": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.6
+ },
+ "raw4": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.6
+ },
+ "walk5": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.75
+ },
+ "feet5": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.75
+ },
+ "raw5": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.75
+ },
+ "walk6": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.9
+ },
+ "feet6": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.9
+ },
+ "raw6": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 0.9
+ },
+ "walk7": {
+  "cam": {
+   "pos": [
+    0,
+    0.95,
+    5.4
+   ],
+   "target": [
+    0,
+    0.78,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 1.05
+ },
+ "feet7": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 1.05
+ },
+ "raw7": {
+  "cam": {
+   "pos": [
+    0,
+    0.62,
+    2.3
+   ],
+   "target": [
+    0,
+    0.06,
+    0
+   ],
+   "fov": 17
+  },
+  "w": 560,
+  "h": 330,
+  "flags": {
+   "floor": true,
+   "gait": {
+    "footLock": 0,
+    "stride": 1,
+    "cadence": 1
+   }
+  },
+  "yaw": 90,
+  "clip": "walk",
+  "t": 1.05
+ },
+ "idle0": {
+  "cam": {
+   "pos": [
+    1.5,
+    1.15,
+    3.4
+   ],
+   "target": [
+    0,
+    0.84,
+    0
+   ],
+   "fov": 24
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "sim": 0.5,
+   "seed": 5
+  },
+  "clip": "idle",
+  "t": 0
+ },
+ "idle1": {
+  "cam": {
+   "pos": [
+    1.5,
+    1.15,
+    3.4
+   ],
+   "target": [
+    0,
+    0.84,
+    0
+   ],
+   "fov": 24
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "sim": 2.5,
+   "seed": 5
+  },
+  "clip": "idle",
+  "t": 0
+ },
+ "idle2": {
+  "cam": {
+   "pos": [
+    1.5,
+    1.15,
+    3.4
+   ],
+   "target": [
+    0,
+    0.84,
+    0
+   ],
+   "fov": 24
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "sim": 4.5,
+   "seed": 5
+  },
+  "clip": "idle",
+  "t": 0
+ },
+ "idle3": {
+  "cam": {
+   "pos": [
+    1.5,
+    1.15,
+    3.4
+   ],
+   "target": [
+    0,
+    0.84,
+    0
+   ],
+   "fov": 24
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "sim": 6.5,
+   "seed": 5
+  },
+  "clip": "idle",
+  "t": 0
+ },
+ "idle4": {
+  "cam": {
+   "pos": [
+    1.5,
+    1.15,
+    3.4
+   ],
+   "target": [
+    0,
+    0.84,
+    0
+   ],
+   "fov": 24
+  },
+  "w": 430,
+  "h": 760,
+  "flags": {
+   "sim": 8.5,
+   "seed": 5
+  },
+  "clip": "idle",
+  "t": 0
+ },
+ "blink0": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.455,
+    0.46
+   ],
+   "target": [
+    0,
+    1.452,
+    0.1
+   ],
+   "fov": 9
+  },
+  "w": 640,
+  "h": 250,
+  "flags": {
+   "blink": 0.0,
+   "gaze": "camera"
+  }
+ },
+ "blink1": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.455,
+    0.46
+   ],
+   "target": [
+    0,
+    1.452,
+    0.1
+   ],
+   "fov": 9
+  },
+  "w": 640,
+  "h": 250,
+  "flags": {
+   "blink": 0.03,
+   "gaze": "camera"
+  }
+ },
+ "blink2": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.455,
+    0.46
+   ],
+   "target": [
+    0,
+    1.452,
+    0.1
+   ],
+   "fov": 9
+  },
+  "w": 640,
+  "h": 250,
+  "flags": {
+   "blink": 0.06,
+   "gaze": "camera"
+  }
+ },
+ "blink3": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.455,
+    0.46
+   ],
+   "target": [
+    0,
+    1.452,
+    0.1
+   ],
+   "fov": 9
+  },
+  "w": 640,
+  "h": 250,
+  "flags": {
+   "blink": 0.09,
+   "gaze": "camera"
+  }
+ },
+ "blink4": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.455,
+    0.46
+   ],
+   "target": [
+    0,
+    1.452,
+    0.1
+   ],
+   "fov": 9
+  },
+  "w": 640,
+  "h": 250,
+  "flags": {
+   "blink": 0.15,
+   "gaze": "camera"
+  }
+ },
+ "blink5": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.455,
+    0.46
+   ],
+   "target": [
+    0,
+    1.452,
+    0.1
+   ],
+   "fov": 9
+  },
+  "w": 640,
+  "h": 250,
+  "flags": {
+   "blink": 0.21,
+   "gaze": "camera"
+  }
+ },
+ "gaze0_left": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "gaze": [
+    0.9,
+    1.5,
+    1.2
+   ]
+  }
+ },
+ "gaze1_right": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "gaze": [
+    -0.9,
+    1.5,
+    1.2
+   ]
+  }
+ },
+ "gaze2_up": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "gaze": [
+    0.1,
+    2.0,
+    1.0
+   ]
+  }
+ },
+ "gaze3_down": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "gaze": [
+    -0.1,
+    0.95,
+    0.75
+   ]
+  }
+ },
+ "gaze4_near": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "gaze": [
+    0.0,
+    1.44,
+    0.36
+   ]
+  }
+ },
+ "mood0_rest": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "mood": "rest",
+   "gaze": "camera"
+  }
+ },
+ "mood1_smile": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "mood": "smile",
+   "gaze": "camera"
+  }
+ },
+ "mood2_smileOpen": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "mood": "smileOpen",
+   "gaze": "camera"
+  }
+ },
+ "mood3_concern": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "mood": "concern",
+   "gaze": "camera"
+  }
+ },
+ "mood4_browsUp": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "mood": "browsUp",
+   "gaze": "camera"
+  }
+ },
+ "mood5_thinking": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.46,
+    0.95
+   ],
+   "target": [
+    0,
+    1.43,
+    0.06
+   ],
+   "fov": 19
+  },
+  "w": 480,
+  "h": 560,
+  "flags": {
+   "mood": "thinking",
+   "gaze": "camera"
+  }
+ },
+ "say0": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 0.33,
+   "gaze": "camera"
+  }
+ },
+ "say1": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 0.6,
+   "gaze": "camera"
+  }
+ },
+ "say2": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 0.76,
+   "gaze": "camera"
+  }
+ },
+ "say3": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 1.07,
+   "gaze": "camera"
+  }
+ },
+ "say4": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 1.335,
+   "gaze": "camera"
+  }
+ },
+ "say5": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 1.47,
+   "gaze": "camera"
+  }
+ },
+ "say6": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 1.74,
+   "gaze": "camera"
+  }
+ },
+ "say7": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 1.85,
+   "gaze": "camera"
+  }
+ },
+ "say8": {
+  "cam": {
+   "pos": [
+    0.0,
+    1.415,
+    0.5
+   ],
+   "target": [
+    0,
+    1.405,
+    0.1
+   ],
+   "fov": 17
+  },
+  "w": 420,
+  "h": 400,
+  "flags": {
+   "say": "ni3 hao3, chi1 bao3 le ma?",
+   "sayT": 1.93,
+   "gaze": "camera"
+  }
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "title": "Hero person: anatomy (stage 1, first pass)",
+ "sub": "Auntie, late fifties, 1.545 m. CC0 MakeHuman base mesh morphed by code (tools/people/hero/characters/auntie.py), bound to the crowd's skeleton, subdivided once. Clay only: no skin, hair, eyes or clothes yet. Hero level {anatomy/turn000.tris} triangles in all.",
+ "rows": [
+  {
+   "h": 620,
+   "items": [
+    {
+     "img": "anatomy/turn000",
+     "cap": "0 deg"
+    },
+    {
+     "img": "anatomy/turn045",
+     "cap": "45 deg"
+    },
+    {
+     "img": "anatomy/turn090",
+     "cap": "90 deg"
+    },
+    {
+     "img": "anatomy/turn135",
+     "cap": "135 deg"
+    },
+    {
+     "img": "anatomy/turn180",
+     "cap": "180 deg"
+    },
+    {
+     "img": "anatomy/turn225",
+     "cap": "225 deg"
+    },
+    {
+     "img": "anatomy/turn270",
+     "cap": "270 deg"
+    },
+    {
+     "img": "anatomy/turn315",
+     "cap": "315 deg"
+    }
+   ]
+  },
+  {
+   "h": 560,
+   "items": [
+    {
+     "img": "anatomy/headF",
+     "cap": "head, 85 mm equivalent"
+    },
+    {
+     "img": "anatomy/head34",
+     "cap": "three-quarter"
+    },
+    {
+     "img": "anatomy/headP",
+     "cap": "profile"
+    },
+    {
+     "img": "anatomy/headB",
+     "cap": "behind the ear"
+    },
+    {
+     "img": "anatomy/face40",
+     "cap": "face at 40 cm"
+    }
+   ]
+  },
+  {
+   "h": 500,
+   "items": [
+    {
+     "img": "anatomy/ear",
+     "cap": "ear, raking light"
+    },
+    {
+     "img": "anatomy/handBack",
+     "cap": "hand, back"
+    },
+    {
+     "img": "anatomy/handPalm",
+     "cap": "hand, palm side"
+    },
+    {
+     "img": "anatomy/feet",
+     "cap": "feet"
+    },
+    {
+     "img": "anatomy/footSide",
+     "cap": "foot, side"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Stature 1.545 m, hip joint 0.81 m, eye height 1.45 m; head height 0.215 m (7.2 heads).",
+  "Hero level: head 36,054 triangles with 23 expression shapes, body 70,970, teeth and tongue 10,240, lash strips 1,472, eyeballs 2 x 3,840. Near level: head 8,972, body 17,784.",
+  "Skeleton: the crowd's 24 animated bones plus fingers (69 joints), her own two eye bones. The crowd's walk and idle clips drive her unchanged (idle shown above)."
+ ],
+ "differs": [
+  "No surfaces at all yet: skin, eyes, hair, clothes are later stages; this sheet only judges form.",
+  "Face still reads younger and more doll-like than a woman of 58: nasolabial fold and jowl are soft, no eyelid hooding, no neck bands; eye openings a little small. To be sculpted further once skin and eyes show the real read.",
+  "Cranium slightly tall and flat on top without hair.",
+  "Hands are smooth: knuckle wrinkles, nail beds, tendons and veins are not modelled (planned as normal-map detail plus some geometry).",
+  "Feet are generic: no bunion, no splay under weight, toenails only hinted.",
+  "Ear helix and antihelix are right in plan but shallow; no tragus notch depth.",
+  "Shoulders and elbows are bound with merged twist bones: forearm twist will pinch at the wrist in strong poses."
+ ],
+ "refs": [
+  "Pagoda St 2025-02-24 (Commons, Bah)",
+  "Maxwell Food Centre interiors (Commons)"
+ ]
+}

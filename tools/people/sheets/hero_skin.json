@@ -1,0 +1,86 @@
+{
+ "title": "Hero person: skin (stage 2)",
+ "sub": "Baked by code per texel in millimetres on the surface (tools/people/hero/skin.py): two-pigment colour, about 60,000 pores, fine lines grown along each region's direction, named creases, age spots; shader in heroSkin.ts. Head atlas 2048 x 4096 (8.8 texels per mm at the median), body 2048 x 2048. Face at 40 cm in three lights.",
+ "rows": [
+  {
+   "h": 700,
+   "items": [
+    {
+     "img": "sheet_skin/studio",
+     "cap": "40 cm, studio"
+    },
+    {
+     "img": "sheet_skin/sun",
+     "cap": "40 cm, the game's midday sun"
+    },
+    {
+     "img": "sheet_skin/shade",
+     "cap": "40 cm, under a five-foot-way ceiling"
+    },
+    {
+     "img": "sheet_skin/side",
+     "cap": "side light"
+    }
+   ]
+  },
+  {
+   "h": 520,
+   "items": [
+    {
+     "img": "sheet_skin/cheek",
+     "cap": "cheek and crow's feet, 20 cm"
+    },
+    {
+     "img": "sheet_skin/forehead",
+     "cap": "forehead"
+    },
+    {
+     "img": "sheet_skin/mouth",
+     "cap": "mouth"
+    },
+    {
+     "img": "sheet_skin/ear",
+     "cap": "ear against the sun"
+    }
+   ]
+  },
+  {
+   "h": 460,
+   "items": [
+    {
+     "img": "sheet_skin/hand",
+     "cap": "back of the hand"
+    },
+    {
+     "img": "sheet_skin/neck",
+     "cap": "neck and the seam to the head (under the jaw)"
+    },
+    {
+     "img": "skinprobe/aoHigh",
+     "cap": "1.1 m"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Head: albedo, normal 2048 x 4096, packed 1024 x 2048; body: 2048 x 2048, packed 1024; detail tile 512 (12.8 mm). 4 textures of its own per skin material. Skin textures on the GPU: 245 MB hero, 61 MB near, 15 MB crowd.",
+  "Head 131,200 triangles (hero), 32,800 (near). Bake 8 minutes on four cores, no GPU.",
+  "Recipe: age 58, sun 0.6, oil 0.62, tone sRGB (190, 152, 128); every number in tools/people/hero/characters/auntie.py."
+ ],
+ "differs": [
+  "No close portrait of a woman of her age could be opened on the build machine: nothing here is a side-by-side with one, which the acceptance test asks for. Judged against street photographs and one close photograph of a man's hands and hair.",
+  "Light does not really travel under the skin: the shader softens and tints, it does not scatter. Shadow edges and the nose and ear in back light are approximations; in shade the face goes flat and brown.",
+  "Face shape is still too smooth and regular for 58: cheeks and jaw are one soft surface, the nose is simplified (nostrils shallow, no alar crease), lips have little form and the resting smile sits unevenly.",
+  "Brows are hairs drawn into the texture: no height, no shadow, too short and tidy; no fine facial hair anywhere (upper lip, jaw line, hairline).",
+  "Fine lines are evenly sized strokes: real ones branch, vary far more in depth and join the pores; forehead rows look ruled.",
+  "Pores are round pits of similar size; real ones on an older cheek are stretched and uneven. No blackheads, no scars, no dry flaking.",
+  "Colour: spots and moles are placed by chance, not by the logic of a real face.",
+  "Hands: fingers are smooth cylinders between the knuckles, veins wander too much, nails are flat colour with no free edge or cuticle.",
+  "Neck: rings are faint; the seam to the head is matched in colour but the relief changes character across it."
+ ],
+ "refs": [
+  "Pagoda St 2025-02-24 (Commons, Bah)",
+  "Maxwell Food Centre interiors 2024 (Commons, Bahnfrend)",
+  "a kopi stall worker at 1 m, 2023 (Commons: skin of hands and forearm, hair strands, shirt cloth)"
+ ]
+}

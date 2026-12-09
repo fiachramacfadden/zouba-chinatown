@@ -1,0 +1,81 @@
+{
+ "title": "Hero person: levels of detail",
+ "sub": "Same body, clothes and bag at every level; only detail changes. Hero: conversations and photo mode, loaded only when asked for. Near: within about 6 m. Crowd: the near level welded on a grid at load, resting face baked in. Far: one card with eight baked views.",
+ "rows": [
+  {
+   "h": 640,
+   "items": [
+    {
+     "img": "lods/full0",
+     "cap": "hero: {lods/full0.tris} triangles, {lods/full0.textureMB} MB"
+    },
+    {
+     "img": "lods/full1",
+     "cap": "near: {lods/full1.tris}, {lods/full1.textureMB} MB"
+    },
+    {
+     "img": "lods/full2",
+     "cap": "crowd: {lods/full2.tris}, {lods/full2.textureMB} MB"
+    },
+    {
+     "img": "lods/full3",
+     "cap": "far: 2 triangles, {lods/full3.textureMB} MB"
+    }
+   ]
+  },
+  {
+   "h": 560,
+   "items": [
+    {
+     "img": "lods/face0",
+     "cap": "hero, 50 cm"
+    },
+    {
+     "img": "lods/face1",
+     "cap": "near, 50 cm"
+    },
+    {
+     "img": "lods/face2",
+     "cap": "crowd, 50 cm (never seen this close)"
+    }
+   ]
+  },
+  {
+   "h": 400,
+   "items": [
+    {
+     "img": "lods/dist0",
+     "cap": "hero at 1.5 m"
+    },
+    {
+     "img": "lods/dist1",
+     "cap": "near at 5 m"
+    },
+    {
+     "img": "lods/dist2",
+     "cap": "crowd at 12 m"
+    },
+    {
+     "img": "lods/dist3",
+     "cap": "far card at 30 m"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Hero: {lods/full0.tris} triangles, {lods/full0.draws} draws, {lods/full0.textures} textures {lods/full0.textureMB} MB, geometry {lods/full0.geometryMB} MB. Files 49 MB (body 17, hair 9, clothes 8, things 4, textures 11).",
+  "Near: {lods/full1.tris} triangles, {lods/full1.draws} draws, {lods/full1.textureMB} MB of textures, geometry {lods/full1.geometryMB} MB. Files 9 MB of meshes.",
+  "Crowd: {lods/full2.tris} triangles, {lods/full2.draws} draws, {lods/full2.textureMB} MB of textures (skin at quarter size 15 MB; clothes and things still on their near maps), geometry {lods/full2.geometryMB} MB. No extra files: it is made from the near level.",
+  "Far: 2 triangles, 1 draw, one 2048 x 512 texture, {lods/full3.textureMB} MB. File 0.4 MB.",
+  "At most {lods/full0.maxTexturesPerMaterial} textures of her own on any material (limit 5)."
+ ],
+ "differs": [
+  "The crowd level is welded at load, not authored: {lods/full2.tris} triangles in {lods/full2.draws} draws is about three times a crowd body and far too many draws; it needs one authored 8,000 triangle mesh on one atlas before sixty people can use it.",
+  "The crowd level's face is the resting face only (no expression shapes) and its welded mouth and lids are rough at any distance under 5 m.",
+  "Hair at the crowd level is still the near level's 780 cards (12,168 triangles): more than a third of the level.",
+  "The far card is lit once by a neutral light and tinted; it does not walk, cast a shadow or take the street's light, and it pops when the view crosses a 45 degree boundary.",
+  "Clothes and things do not yet have quarter-size textures; the near level's are reused.",
+  "Switching level is a swap of whole groups: no cross-fade, and the hero level takes several seconds to fetch and build.",
+  "Draw calls: forty at the hero level. Fine for one person, not for a crowd."
+ ]
+}
