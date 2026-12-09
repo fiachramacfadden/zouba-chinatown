@@ -92,7 +92,7 @@ of the zone at once.
 
 The pool is allocated once when baked GI is on; nothing else grows. Per zone (both states bound):
 street segments 2.5–4.5 MB (0.5–1 MB coarse), Maxwell 3.5 MB, Buddha Tooth 1.5 MB, the room 1 MB.
-Files on disk: 48 bytes a probe and state, about 68 MB for all 18 zones, day and night.
+Files on disk: 48 bytes a probe and state before compression (invalid probes are zeros and the halves are rounded, so brotli takes a zone to about a third): about 68 MB raw for all 18 zones, day and night; the six baked zones are 13.8 MB raw, 5.1 MB brotli.
 
 Lightmaps (second UV set, KTX2 atlases for facades, floors and five-foot-way ceilings) are **not
 built**: see "Still short" below. All tiers are probes only.
@@ -136,10 +136,40 @@ daylight shafts and steam counted as walls (excluded).
 
 ## Comparison sheets
 
-Round-13 sheets (not in the repo): sheet13a_kaya_room, sheet13b_maxwell, sheet13c_pagoda,
-sheet13d_buddha_tooth, sheet13e_contact_shade: before (round 12, no probes) / after / dated photo.
-Frame means after vs before: kaya day 100/103, night 92/75; Maxwell aisle 93/97 (photo 87); five-foot
-ways +0–3; Buddha Tooth night 48/65 (photos 58, 48).
+`docs/render/shots/gi/kaya_room.jpg` and `kaya_five_foot_way.jpg` (taken here on SwiftShader,
+2026-12-09, high tier, the GPU-baked data in `public/gi`): per row, the same fixed camera as
+**live without baked GI | live with baked GI | baked GI light alone | path-traced photo mode (17
+samples, half resolution, denoised) | a reference photo** (look-only, cropped; never committed).
+Views: in `tools/shots/views.gi.json`; retake with
+`MODES=gi,off PHOTO_OPTS='{"scale":0.5}' node tools/shots/gi_views.mjs out/gishots` then
+`python3 tools/shots/gi_sheet.py`. The with-GI frames were taken after a 10 min settle, so the
+world (cars, the bus, diners) is as complete as in the other frames.
+
+Mean luma (8-bit sRGB) of fixed regions, without GI / with GI / photo mode:
+
+| View | wall | floor | ceiling | pier | whole frame |
+| --- | --- | --- | --- | --- | --- |
+| room, day | 96 / 81 / 47 | 107 / 87 / 63 | 137 / 84 / 34 | 108 / 83 / 68 | 99 / 80 / 47 |
+| room, night | 70 / 83 / 58 | 84 / 87 / 85 | 22 / 30 / 15 | 83 / 99 / 72 | 65 / 76 / 55 |
+| five-foot way, day | 116 / 104 / 59 | 50 / 32 / 35 | 104 / 100 / 35 | 124 / 138 / 60 | 96 / 93 / 47 |
+| five-foot way, night | 113 / 119 / 61 | 29 / 39 / 44 | 55 / 58 / 25 | 73 / 80 / 37 | 68 / 71 / 35 |
+
+How to read it, honestly:
+- **The photo-mode column is not on the same exposure.** The live game meters its exposure (it opens
+  up under roofs); photo mode does not, and comes out about half as bright everywhere, the sunlit
+  street included. Compare shapes and ratios, not absolute numbers.
+- **By day in the room, baked GI moves every region toward the path-traced balance.** The flat bright
+  ceiling (137, brighter than the walls) drops to 84, below the walls, as in the traced frame where the
+  ceiling is the darkest surface; the room gains warm bounce off the timber floor.
+- **At night in the room it goes the wrong way:** everything gets brighter (frame 65 to 76) while the
+  traced frame is darker. The night probes carry the room lamps' bounce, and the live shader still
+  adds the same lamps directly and to people (round-13 room-lamp changes): some light is counted twice.
+- **The five-foot way barely changes** in these frames (day 96 to 93, night 68 to 71). The arcade is
+  2 m deep and open on two sides, so its probes see a lot of sunlit street; the traced frame says its
+  ceiling should be much darker relative to its walls (35 vs 59) than the probes make it (100 vs 104).
+  Not resolved here.
+- The traced frames show the five-foot way floor red: photo mode's top-down ground bake picks up a
+  different paving there than the game draws. That is a photo-mode difference, not a GI one.
 
 ## Still short
 
@@ -149,10 +179,11 @@ ways +0–3; Buddha Tooth night 48/65 (photos 58, 48).
   size and streaming reach. At 1 m (0.5 m indoors) the probes cannot draw a sharp contact line where
   a wall meets the floor or the bright band where sun enters a five-foot way; the existing contact
   shade and SSAO still do that part.
-- **Only the test zones are baked**, at test quality (10 spp x 64 cells = 640 paths a probe, 3
-  bounces, SwiftShader): the kaya-toast room and a 40 m stretch of South Bridge Rd five-foot way
-  (`sbr3:55-95`). The other 16 zones and the rest of sbr3 need the full bake on a GPU. At 640 paths
-  a probe there is visible noise from probe to probe in dim corners; the default 4096 removes it.
+- **Six of the 18 zones are baked** (GPU, 64 spp x 64 cells = 4,096 paths a probe, 4 bounces): Ya Kun,
+  Buddha Tooth, Maxwell, Pagoda St 1–3. Smith St, Trengganu St, Temple St, Sago St and South Bridge Rd
+  (12 zones) have no data yet; there the game falls back to the old lighting. The SwiftShader test
+  bake of a South Bridge Rd stretch (`sbr3:55-95`, 640 paths a probe) was only a pipeline check and
+  is not in the repo.
 - **Probes are L1.** One colour gradient per probe: a probe beside a bright doorway and a dark wall
   cannot hold both. L2 (27 numbers) would cost 2.25x the SH memory.
 - **Visibility is six lobes, not an octahedral depth map.** It stops most leaks through walls
@@ -171,5 +202,6 @@ ways +0–3; Buddha Tooth night 48/65 (photos 58, 48).
 - **Moving things do not cast GI shadows**: a bus parked in front of a shop does not darken the five-
   foot way's bounce, and people do not occlude the probes (they are lit by them).
 - **Doors and shutters** are baked in the state they were in during the bake.
+- **Night room double count** and the **arcade ceiling too bright** (see the sheets above).
 - **Performance is not measured on a GPU** here. Cost per lit pixel: one zone loop with at most two
   zones covering a point, 8 probes x 6–9 texel fetches.

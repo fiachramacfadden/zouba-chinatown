@@ -46,7 +46,7 @@ async function session(mode) {
     await sleep(v.wait ?? 15000);
     if (mode === 'gi') {
       // zones stream in over a few frames (slow ones on software GL): wait until they are bound and faded in
-      await p.waitForFunction((n) => window.__giProbes && window.__giProbes.stats.zones.length >= n, { timeout: 180000, polling: 1000 }, v.zones ?? 1).catch(() => console.log(v.n, 'zones not all bound'));
+      await p.waitForFunction((z) => window.__giProbes && (z ? window.__giProbes.stats.zones.includes(z) : window.__giProbes.stats.zones.length > 0), { timeout: 240000, polling: 1000 }, v.zone || '').catch(() => console.log(v.n, 'zone not bound'));
       await sleep(8000);
       const st = await p.evaluate(() => window.__giProbes && { ...window.__giProbes.stats, tier: window.__giProbes.tier });
       stats[v.n] = { ...(stats[v.n] || {}), gi: st };

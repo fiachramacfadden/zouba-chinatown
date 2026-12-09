@@ -1,6 +1,6 @@
 [
- {"n": "kayaIn", "x": -55.66, "z": 32.37, "hdg": -54.3, "pitch": -4, "h": 1.6, "fov": 70, "zones": 2},
- {"n": "kayaFfw", "x": -42.28, "z": 44.62, "hdg": -144.3, "pitch": 2, "h": 1.6, "fov": 75, "zones": 2},
- {"n": "kayaInNight", "x": -55.66, "z": 32.37, "hdg": -54.3, "pitch": -4, "h": 1.6, "fov": 70, "state": "night", "zones": 2},
- {"n": "kayaFfwNight", "x": -42.28, "z": 44.62, "hdg": -144.3, "pitch": 2, "h": 1.6, "fov": 75, "state": "night", "zones": 2}
+ {"n": "kayaIn", "x": -55.66, "z": 32.37, "hdg": -54.3, "pitch": -4, "h": 1.6, "fov": 70, "zone": "kaya"},
+ {"n": "kayaFfw", "x": -42.28, "z": 44.62, "hdg": -144.3, "pitch": 2, "h": 1.6, "fov": 75, "zone": "kaya"},
+ {"n": "kayaInNight", "x": -55.66, "z": 32.37, "hdg": -54.3, "pitch": -4, "h": 1.6, "fov": 70, "state": "night", "zone": "kaya"},
+ {"n": "kayaFfwNight", "x": -42.28, "z": 44.62, "hdg": -144.3, "pitch": 2, "h": 1.6, "fov": 75, "state": "night", "zone": "kaya"}
 ]
