@@ -40,7 +40,9 @@ Seen working in the running game; what is still wrong there is under "Open".
 
 `?hero=row` (or `'row'` in `zb.hero`) also swaps the neighbours nos. 69, 73 and 75 from
 `units/pagodaRow.ts`, each one plot along the street from no. 71 (`HERO_SITES` entries marked `row`).
-That mode builds sixteen models at load and has not yet been looked at in the running game.
+That mode builds sixteen models at load. Seen in the running game on `shots/hero/hero_row_in_street.jpg`
+(`tools/facades/views.hero.json`, `tools/facades/street_sheet.py`): the four units stand as a row; what is
+wrong at its ends is on that sheet.
 
 ## Building a unit in few passes
 

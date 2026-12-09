@@ -27,16 +27,32 @@ function floodlight(B: Bufs, f: Fixture, lod: HeroLod, lights: HeroLight[]) {
   // wall plate, arm, knuckle
   m.box(x - 0.06, y - 0.07, z - 0.2, x + 0.06, y + 0.07, z - 0.19 + 0.012, 'z-');
   m.tube([[x, y, z - 0.19], [x, y, z + arm * 0.55], [x, y + 0.12, z + arm]], 0.017, lod === 0 ? 8 : 5);
-  // head: a trough body tilted back to wash the facade, with a glass front and cooling fins
+  // head (photograph): a cast trough that tapers to the back, a gear box behind it, a flat visor over the
+  // glass, held in a U-shaped yoke on the end of the arm; tilted back to wash the front
   m.push(M.T(x, y + 0.2, z + arm).multiply(M.RX(-2.2)));
-  m.box(-0.3, -0.07, -0.1, 0.3, 0.07, 0.06, 'z+');
-  if (lod === 0) for (let k = -4; k <= 4; k++) m.box(k * 0.06 - 0.004, -0.07, -0.135, k * 0.06 + 0.004, 0.07, -0.1, 'z+');
-  m.box(-0.31, -0.08, 0.06, 0.31, 0.08, 0.075, 'z-z+');
+  {
+    const fw = 0.23, fh = 0.1, bw = 0.15, bh = 0.06, zf = 0.06, zb = -0.11;
+    const F: V3[] = [[-fw, -fh, zf], [fw, -fh, zf], [fw, fh, zf], [-fw, fh, zf]], K: V3[] = [[-bw, -bh, zb], [bw, -bh, zb], [bw, bh, zb], [-bw, bh, zb]];
+    for (let k = 0; k < 4; k++) m.quad(F[k], K[k], K[(k + 1) % 4], F[(k + 1) % 4]); // tapered sides
+    m.quad(K[1], K[0], K[3], K[2]); // back
+    // gear box and cable gland behind
+    m.box(-0.09, -0.045, zb - 0.07, 0.09, 0.045, zb, 'z+');
+    if (lod === 0) {
+      // cooling fins across the back taper
+      for (let k = -3; k <= 3; k++) m.box(k * 0.05 - 0.003, bh - 0.004, zb, k * 0.05 + 0.003, fh + 0.012, zf - 0.02, 'y-');
+      // yoke: two cheeks and the bar between them under the body
+      for (const sx of [-1, 1]) m.box(sx * (fw + 0.012) - 0.004, -fh - 0.03, -0.02, sx * (fw + 0.012) + 0.004, 0.02, 0.02);
+      m.box(-fw - 0.016, -fh - 0.036, -0.02, fw + 0.016, -fh - 0.028, 0.02);
+    }
+    // bezel round the glass and the visor over it
+    m.box(-fw - 0.008, -fh - 0.008, zf, fw + 0.008, fh + 0.008, zf + 0.014, 'z-z+');
+    m.box(-fw - 0.008, fh + 0.004, zf, fw + 0.008, fh + 0.01, zf + 0.13);
+  }
   m.pop();
   B.glow.c = [1, 0.93, 0.78];
   B.glow.w = [7, 0.03, 0, 0];
   B.glow.push(M.T(x, y + 0.2, z + arm).multiply(M.RX(-2.2)));
-  B.glow.quad([-0.29, -0.065, 0.062], [0.29, -0.065, 0.062], [0.29, 0.065, 0.062], [-0.29, 0.065, 0.062]);
+  B.glow.quad([-0.225, -0.095, 0.066], [0.225, -0.095, 0.066], [0.225, 0.095, 0.066], [-0.225, 0.095, 0.066]);
   B.glow.pop();
   B.glow.w = [0, 0, 0, 0];
   m.w = [0, 0, 0, 0];
