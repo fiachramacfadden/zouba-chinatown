@@ -40,36 +40,38 @@ function sheet(b: Buf, G: V3[][], back = -1) {
 }
 
 /**
- * An acanthus leaf: rises `h`, leans out and curls over at the tip; a raised midrib, the blade dished
- * either side of it, the edge cut into lobes that stand a little proud of the eyes between them.
+ * An acanthus leaf: a dished blade with a raised midrib and lobed edges that rises `h`, leans out and
+ * rolls over forwards at the tip. Modelled as a small grid so the roll and the dish catch the light.
  */
 function leaf(b: Buf, x: number, y: number, z: number, w: number, h: number, lean: number, segs: number, ax = 0) {
   // ax rotates the leaf about the vertical through (x, z): 0 faces +z, PI/2 faces +x
   const ca = Math.cos(ax), sa = Math.sin(ax);
   const P = (lx: number, ly: number, lz: number): V3 => [x + lx * ca + lz * sa, y + ly, z - lx * sa + lz * ca];
-  const rows = segs >= 8 ? 12 : 6, cols = segs >= 8 ? 6 : 4;
-  const G: V3[][] = [];
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows;
-    const curl = t > 0.66 ? (t - 0.66) / 0.34 : 0;
-    const ly = h * (t - curl * curl * 0.2);
-    const lz0 = lean * (t * t) + h * 0.26 * curl * curl + 0.004;
-    // outline: a pointed oval cut into three lobes a side
-    const env = Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)), 0.5);
-    const lobe = 0.74 + 0.26 * Math.pow(Math.abs(Math.sin(t * Math.PI * 3.2 + 0.3)), 0.7);
-    const hw = (w / 2) * env * lobe * (1 - 0.45 * curl);
-    const row: V3[] = [];
-    for (let j = 0; j <= cols; j++) {
-      const sN = (j / cols) * 2 - 1, a = Math.abs(sN);
-      // midrib proud, the blade dished, the edge turned forward again
-      const rib = (0.011 * (1 - t * 0.6) + w * 0.05) * Math.max(0, 1 - a * 3.2);
-      const dish = -w * 0.1 * Math.sin(Math.min(1, a * 1.15) * Math.PI) * (1 - 0.5 * t);
-      const edge = w * 0.07 * a * a * (lobe - 0.74) * 3.0;
-      row.push(P(sN * hw, ly - curl * h * 0.05 * a, lz0 + rib + dish + edge));
+  const cols = segs >= 8 ? 6 : 4, rows = segs >= 8 ? 10 : 6;
+  const roll = h * 0.2; // radius of the roll at the tip
+  const row = (j: number): V3[] => {
+    const t = j / rows;
+    // spine: straight lean up to 70 % of the height, then round a quarter circle and a little more
+    let sy: number, sz: number;
+    if (t < 0.7) { sy = (t / 0.7) * (h - roll); sz = lean * Math.pow(t / 0.7, 2); }
+    else { const a = ((t - 0.7) / 0.3) * 2.2; sy = h - roll + Math.sin(a) * roll; sz = lean + (1 - Math.cos(a)) * roll; }
+    // width: full by a third of the way up, rounded top; five lobes scallop the edge
+    const env = Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.84) * 0.98), 0.5);
+    const lobe = 1 - 0.2 * Math.pow(Math.abs(Math.sin(t * Math.PI * 4.5)), 0.7);
+    const hw = (w / 2) * env * lobe * (t > 0.7 ? 1 - (t - 0.7) * 1.1 : 1);
+    const out: V3[] = [];
+    for (let i = 0; i <= cols; i++) {
+      const s = (i / cols) * 2 - 1;
+      // dished: edges come forward; midrib stands proud
+      const dish = w * 0.22 * Math.pow(Math.abs(s), 1.6) + w * 0.07 * Math.max(0, 1 - Math.abs(s) * 3.2);
+      out.push(P(s * hw, sy, sz + dish + 0.003));
     }
-    G.push(row);
-  }
-  sheet(b, G, Math.floor(rows * 0.55));
+    return out;
+  };
+  // smooth normals over the grid; the roll at the tip shows its back, so that part is two-sided
+  const G: V3[][] = [];
+  for (let j = 0; j <= rows; j++) G.push(row(j));
+  sheet(b, G, Math.floor(rows * 0.6));
 }
 
 /** spiral volute as a stepped disc facing +z */
@@ -112,16 +114,16 @@ export function capital(b: Buf, cx: number, y0: number, z: number, sw: number, w
   // astragal
   b.mould([[0, 0], [0.008, 0], ...quarter(0.008, 0, 0.017, h * 0.025, true, 3), ...quarter(0.017, h * 0.025, 0.008, h * 0.05, false, 3), [0, h * 0.05]].map(([o, y]) => [o + out, y] as [number, number]), cx - sw / 2, cx + sw / 2, y0, z, { retL: true, retR: true, seg: 9 });
   if (lod <= 1) {
-    // lower row: three leaves on the face, one on each return
-    const lw = (sw / 3) * 1.25, lh = h * 0.42;
-    for (let i = 0; i < 3; i++) leaf(b, cx + (i - 1) * (sw / 3) * 1.04, yb, z + out, lw, lh, h * 0.1, segs);
-    leaf(b, cx - sw / 2 - 0.002, yb, z + out * 0.5, out * 1.1, lh, h * 0.08, segs, -Math.PI / 2);
-    leaf(b, cx + sw / 2 + 0.002, yb, z + out * 0.5, out * 1.1, lh, h * 0.08, segs, Math.PI / 2);
-    // upper row: two between, taller, and one under each volute
-    const uh = h * 0.66;
-    for (let i = 0; i < 2; i++) leaf(b, cx + (i - 0.5) * (sw / 3) * 1.2, yb + h * 0.02, z + out + 0.004 + (topOut * 0.8 - out) * 0.15, lw * 1.05, uh, h * 0.2, segs);
-    leaf(b, cx - sw * 0.52, yb + h * 0.02, z + out * 0.9, lw, uh, h * 0.18, segs, -Math.PI / 4);
-    leaf(b, cx + sw * 0.52, yb + h * 0.02, z + out * 0.9, lw, uh, h * 0.18, segs, Math.PI / 4);
+    // lower row: leaves across the face and one on each return, edges overlapping
+    const nl = sw > 0.25 ? 4 : 3, lw = (sw / nl) * 1.35, lh = h * 0.4;
+    for (let i = 0; i < nl; i++) leaf(b, cx + ((i + 0.5) / nl - 0.5) * sw * 1.02, yb, z + out, lw, lh, h * 0.07, segs);
+    leaf(b, cx - sw / 2 - 0.002, yb, z + out * 0.5, Math.max(out * 1.2, lw * 0.7), lh, h * 0.06, segs, -Math.PI / 2);
+    leaf(b, cx + sw / 2 + 0.002, yb, z + out * 0.5, Math.max(out * 1.2, lw * 0.7), lh, h * 0.06, segs, Math.PI / 2);
+    // upper row: between those of the lower row, taller, leaning out with the bell; one under each volute
+    const uh = h * 0.68, bellLean = (topOut * 0.8 - out) * 0.75;
+    for (let i = 0; i < nl - 1; i++) leaf(b, cx + ((i + 1) / nl - 0.5) * sw * 1.05, yb + h * 0.03, z + out + 0.006, lw * 1.1, uh, bellLean + h * 0.05, segs);
+    leaf(b, cx - sw * 0.5, yb + h * 0.03, z + out * 0.92, lw * 1.05, uh, bellLean + h * 0.08, segs, -Math.PI / 4);
+    leaf(b, cx + sw * 0.5, yb + h * 0.03, z + out * 0.92, lw * 1.05, uh, bellLean + h * 0.08, segs, Math.PI / 4);
     // volutes
     const vr = h * 0.17;
     volute(b, cx - w / 2 + vr * 0.9, yt - vr * 0.25, z + topOut * 0.78, vr, 0.03 + h * 0.03, true, lod === 0 ? 14 : 8);

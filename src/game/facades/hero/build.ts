@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildFar } from './far';
 import { Buf } from './geo';
 import { decalMaterial, floorMaterial, glassMaterial, glowMaterial, heroTextureBytes, interiorMaterial, paintedMaterial } from './materials';
 import type { HeroLod, HeroUnit } from './types';
@@ -31,8 +32,11 @@ export function buildHeroUnit(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean
   const lights: HeroLight[] = [];
   const extra: THREE.Object3D[] = [];
 
-  const up = buildUpper(B.plaster, u, lod);
-  parts.buildAll(B, u, lod, up, lights, extra, opts);
+  if (lod === 3) buildFar(B.plaster, u);
+  else {
+    const up = buildUpper(B.plaster, u, lod);
+    parts.buildAll(B, u, lod, up, lights, extra, opts);
+  }
 
   // occlusion and weathering from the unit's own geometry
   let weatherMs = 0;
@@ -58,7 +62,7 @@ export function buildHeroUnit(u: HeroUnit, lod: HeroLod, opts: { signs?: boolean
   add(B.metal, paintedMaterial('metal', fine, { side: THREE.DoubleSide }));
   add(B.clay, paintedMaterial('clay', fine));
   add(B.floor, floorMaterial());
-  add(B.interior, interiorMaterial(), false);
+  add(B.interior, interiorMaterial(), true);
   add(B.glow, glowMaterial(), false);
   add(B.decal, decalMaterial(), false, 2);
   add(B.glass, glassMaterial(), false, 3);

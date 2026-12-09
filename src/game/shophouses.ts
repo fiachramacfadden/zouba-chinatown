@@ -15,8 +15,8 @@ import { pier } from './facades/ffw';
 import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
-import { buildHeroUnits, heroPlacementAt, heroSwapOn, queueHeroUnit, resetHeroUnits } from './facades/hero/street';
 import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { heroSiteAt, registerHeroFront, resetHeroUnits } from './facades/hero/place';
 import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -571,9 +571,8 @@ export async function buildShophouseLayer(
   pause?: (frac: number) => Promise<void>
 ): Promise<ShophouseLayerResult> {
   ffwLights.length = 0;
-  LIT_WINDOWS.length = 0;
   resetHeroUnits();
-  const heroOn = heroSwapOn();
+  LIT_WINDOWS.length = 0;
   resetShopOpenings();
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
@@ -1058,11 +1057,6 @@ export async function buildShophouseLayer(
       for (let k = 0; k < bounds.length - 1; k++) {
         const s0 = bounds[k], s1 = bounds[k + 1], w = s1 - s0;
         const mid = P((s0 + s1) / 2);
-        // opt-in (?hero=1): a unit with a hero record is built by src/game/facades/hero instead of here
-        if (heroOn && nUnits > 0) {
-          const hp = heroPlacementAt(mid[0], mid[1], e.nx, e.nz, w);
-          if (hp) { queueHeroUnit(hp, { x: mid[0], z: mid[1], rx: e.rx, rz: e.rz, nx: e.nx, nz: e.nz, width: w }); continue; }
-        }
         const useed = bseed * 1.3 + ei * 17.1 + k * 5.7;
         const hasShop = nUnits > 0;
         const unitPick = hasShop ? picks[k] : { shop: KIND('closed'), tpl: KIND('closed') };
@@ -1072,6 +1066,14 @@ export async function buildShophouseLayer(
         const plot = nUnits ? spans[k].plot : -1;
         const ci = nUnits <= 1 ? bci : plot >= 0 && plot === grpPlot ? grpCi : pickColour(mid[0], mid[1], useed + 0.5);
         grpPlot = plot; grpCi = ci;
+        // opt-in hero units (src/game/facades/hero): this unit's own front is left out and the hero model stands here
+        const heroSite = hasShop && e.kind === 'front' ? heroSiteAt(mid[0], mid[1]) : null;
+        if (heroSite) {
+          const [hx, hz] = P((s0 + s1) / 2, 0);
+          registerHeroFront(heroSite, hx, hz, e.rx, e.rz, e.nx, e.nz, w);
+          unitShops.push(-1);
+          continue;
+        }
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
         if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
@@ -2272,10 +2274,6 @@ export async function buildShophouseLayer(
   add(lanternB, std({ vertexColors: true, emissive: new THREE.Color('#ff3b1f'), emissiveIntensity: 0.35, roughness: 0.6 }), true, false, 'lanterns');
   add(roofTileB, weatherMaterial(clayRoofMaterial(), { grime: 0, streaks: 0, blotch: 1.6 }), false, true, 'roof');
   add(roofFlatB, std({ color: '#9a9a96' }), false, true, 'roof-flat');
-  if (heroOn) {
-    const hr = await buildHeroUnits(group);
-    if (hr.units) console.info(`[hero] ${hr.units} hero unit(s) in ${hr.ms} ms, triangles per level ${hr.tris.join(' / ')}`);
-  }
   scene.add(group);
 
   return { replaced, replacedSrc, colliders };

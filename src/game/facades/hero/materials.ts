@@ -211,8 +211,8 @@ interface KindDef {
   k: [number, number, number, number];
 }
 const KINDS: Record<PaintedKind, KindDef> = {
-  plaster: { normal: plasterNormal, rough: 0.88, metal: 0, normalScale: 0.5, under: '#e3d9bd', bare: '#b3ada1', stain: '#8d8474', k: [1, 1, 0.3, 1] },
-  timber: { normal: timberNormal, rough: 0.5, metal: 0, normalScale: 0.6, under: '#b9a79a', bare: '#75675a', stain: '#8a8072', k: [0.8, 0.25, 1, 0.5] },
+  plaster: { normal: plasterNormal, rough: 0.88, metal: 0, normalScale: 0.45, under: '#e3d9bd', bare: '#b3ada1', stain: '#8d8474', k: [1, 1, 0.3, 1] },
+  timber: { normal: timberNormal, rough: 0.46, metal: 0, normalScale: 0.38, under: '#b9a79a', bare: '#75675a', stain: '#8a8072', k: [0.8, 0.25, 1, 0.5] },
   clay: { normal: clayNormal, rough: 0.93, metal: 0, normalScale: 1.0, under: '#b9b39a', bare: '#8f8f80', stain: '#5a5148', k: [0.55, 0.2, 0.4, 1.3] },
   metal: { normal: metalNormal, rough: 0.42, metal: 0.0, normalScale: 0.35, under: '#8a8f92', bare: '#6b4a3a', stain: '#7f7566', k: [0.25, 0, 0.5, 0.6] },
 };
@@ -387,6 +387,8 @@ export function interiorMaterial(): THREE.MeshStandardMaterial {
   if (interiorMat) return interiorMat;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
   m.name = 'hero:interior';
+  m.normalMap = plasterNormal();
+  m.normalScale.set(0.5, 0.5);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHNight = HERO_NIGHT;
     sh.vertexShader = sh.vertexShader
@@ -399,7 +401,7 @@ export function interiorMaterial(): THREE.MeshStandardMaterial {
         `#include <emissivemap_fragment>
   // lamp light (warm white tubes) at night; by day the lamps are on too but daylight from the door dominates
   float hao = clamp( vHAo, 0.0, 1.0 );
-  totalEmissiveRadiance += diffuseColor.rgb * hao * ( 0.35 + 0.65 * hao ) * ( vAw.x * mix( 0.3, 1.5, uHNight ) * vec3( 1.0, 0.93, 0.8 ) + vAw.y * ( 1.0 - uHNight ) * 0.55 );`
+  totalEmissiveRadiance += diffuseColor.rgb * hao * ( 0.35 + 0.65 * hao ) * ( vAw.x * mix( 0.3, 1.9, uHNight ) * vec3( 1.0, 0.93, 0.8 ) + vAw.y * ( 1.0 - uHNight ) * 0.55 );`
       )
       // the street's sun, sky and bounce never reach a room: what lights it is in the line above
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= 0.06; reflectedLight.directDiffuse *= 0.12; reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.1;');
@@ -437,13 +439,20 @@ export function glowMaterial(): THREE.MeshStandardMaterial {
 // worn glaze down the walking line, dark grout.
 export const FLOOR_TILE = 0.2;
 export function floorTextures(): { map: THREE.Texture; normal: THREE.Texture; rough: THREE.Texture } {
-  const S = sz(1024), T = S / 4;
-  const mk = (srgb: boolean, draw: (g: CanvasRenderingContext2D) => void) =>
+  const S = sz(2048), T = S / 4;
+  const mk = (srgb: boolean, draw: (g: CanvasRenderingContext2D) => void, half = false) =>
     memo('floor' + draw.name, () => {
-      const c = document.createElement('canvas');
+      let c = document.createElement('canvas');
       c.width = c.height = S;
-      const g = c.getContext('2d')!;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
       draw(g);
+      if (half) {
+        // relief and roughness are kept at half the size of the colour sheet
+        const c2 = document.createElement('canvas');
+        c2.width = c2.height = S / 2;
+        c2.getContext('2d')!.drawImage(c, 0, 0, S / 2, S / 2);
+        c = c2;
+      }
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -523,11 +532,17 @@ export function floorTextures(): { map: THREE.Texture; normal: THREE.Texture; ro
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) tile(g, i * T, j * T, tints[j * 4 + i]);
     // wear: the pattern is through-colour but the surface dulls and picks up grey in the pores
     const id = g.getImageData(0, 0, S, S), d = id.data;
-    const wear = fbmTile(S, 6, 6, 5, 301), speck = fbmTile(S, 200, 200, 1, 302);
+    const wear = fbmTile(S, 6, 6, 5, 301), speck = fbmTile(S, 200, 200, 1, 302), grime = fbmTile(S, 3, 3, 5, 306), scuff = fbmTile(S, 60, 4, 3, 307);
     for (let i = 0; i < S * S; i++) {
-      const w = 0.86 + wear[i] * 0.2 - Math.max(0, speck[i] - 0.7) * 0.5;
-      const grey = 150 * (1 - w) * 2.2;
-      d[i * 4] = d[i * 4] * w + grey * 0.3; d[i * 4 + 1] = d[i * 4 + 1] * w + grey * 0.3; d[i * 4 + 2] = d[i * 4 + 2] * w + grey * 0.3;
+      const x = i % S, y = (i / S) | 0;
+      // distance to the nearest joint, in tiles: dirt gathers along the joints
+      const jx = Math.abs(((x / T + 0.5) % 1) - 0.5), jy = Math.abs(((y / T + 0.5) % 1) - 0.5), jd = Math.min(jx, jy);
+      const joint = Math.max(0, 1 - jd / 0.09);
+      let w = 0.74 + wear[i] * 0.26 - Math.max(0, speck[i] - 0.66) * 0.8 - joint * joint * 0.26 - Math.max(0, grime[i] - 0.42) * 1.0 - Math.max(0, scuff[i] - 0.6) * 0.5;
+      w = Math.max(0.35, w);
+      // cement tiles are matt and chalky: pull the colours a third of the way to their grey
+      const g0 = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.5 + d[i * 4 + 2] * 0.2, dust = 118 * (1 - w) * 0.9;
+      for (let c = 0; c < 3; c++) d[i * 4 + c] = (d[i * 4 + c] * 0.66 + g0 * 0.34) * w + dust;
     }
     g.putImageData(id, 0, 0);
     grout(g, '#4a4640', Math.max(1.5, T * 0.012));
@@ -552,7 +567,7 @@ export function floorTextures(): { map: THREE.Texture; normal: THREE.Texture; ro
     const id = g.createImageData(S, S);
     id.data.set(n);
     g.putImageData(id, 0, 0);
-  });
+  }, true);
   const rough = mk(false, function roughMap(g) {
     height(g);
     const id = g.getImageData(0, 0, S, S), d = id.data;
@@ -564,7 +579,7 @@ export function floorTextures(): { map: THREE.Texture; normal: THREE.Texture; ro
       d[i * 4] = 255; d[i * 4 + 1] = r * 255; d[i * 4 + 2] = 0; d[i * 4 + 3] = 255;
     }
     g.putImageData(id, 0, 0);
-  });
+  }, true);
   return { map, normal, rough };
 }
 let floorMat: THREE.MeshStandardMaterial | null = null;

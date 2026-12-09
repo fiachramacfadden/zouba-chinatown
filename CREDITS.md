@@ -177,3 +177,7 @@ The sign system (sign types, lettering layout, surfaces, hardware) is the game's
 - slab: AlfaSlabOne (SIL Open Font Licence 1.1). Copyright 2016 The Alfa Slab One Project Authors (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name "Alfa Slab".
 - script: KaushanScript (SIL Open Font Licence 1.1). Copyright (c) 2011, Pablo Impallari (www.impallari.com|impallari@gmail.com),
 - script2: Yellowtail (Apache Licence 2.0). Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
+
+## Hero shophouse (src/game/facades/hero)
+
+No third-party assets. Geometry, textures and shaders are written in code. The front of 71 Pagoda Street was measured from one photograph that is looked at only and is not in the repository: Commons "Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505.jpg" by Dietmar Rabich (CC BY-SA 4.0). All references are listed in `docs/facades/REFS.md`.

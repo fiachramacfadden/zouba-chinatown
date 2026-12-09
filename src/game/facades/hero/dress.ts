@@ -39,7 +39,7 @@ export async function dressHeroUnit(built: HeroBuilt, u: HeroUnit, lod: HeroLod,
     if (main) {
       main.type = 'carved';
       main.lamp = true;
-      put(main, 1.9, 0.62, [0, u.ffw.floor + sf.headH + 0.4, -u.ffw.depth + 0.01], 0);
+      put(main, 1.8, 0.56, [0, u.ffw.floor + sf.headH + 0.36, -u.ffw.depth + 0.01], 0);
     }
     // the upper tenant's light box, hung off the left bay pilaster as in the photograph
     if (u.blade) {
@@ -68,7 +68,7 @@ export async function dressHeroUnit(built: HeroBuilt, u: HeroUnit, lod: HeroLod,
       t.position.set(f.at[0], f.at[1] - (RLANTERN.h / 2 + RLANTERN.tasselGap * 0.4) * 0.7, f.at[2]);
       t.scale.setScalar(0.7);
       g.add(a, t);
-      built.lights.push({ x: f.at[0], y: f.at[1], z: f.at[2], color: '#ff5a2a', power: 1.2, range: 3 });
+      built.lights.push({ x: f.at[0], y: f.at[1], z: f.at[2], color: '#ff5a2a', power: 0.12, range: 3 });
     }
   }
   if (plants.length && lod <= 2) {

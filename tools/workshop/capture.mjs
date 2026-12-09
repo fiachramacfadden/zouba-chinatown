@@ -66,7 +66,7 @@ for (const variant of variants)
   for (const lod of variant === 'before' ? [0] : lods)
     for (const s of shots) {
       const t0 = Date.now();
-      const url = `${base}/tools/workshop/viewer.html?obj=${objId}&variant=${variant}&lod=${lod}&shot=${s}&hud=0${opt('night') || opt('dusk') ? '&night=1' : ''}${opt('dusk') ? '&dusk=1' : ''}${args.includes('--clay') ? '&clay=1' : ''}`;
+      const url = `${base}/tools/workshop/viewer.html?obj=${objId}&variant=${variant}&lod=${lod}&shot=${s}&hud=0${opt('night') ? '&night=1' : ''}${opt('dusk') ? '&dusk=1' : ''}${opt('q') ? '&' + opt('q') : ''}${args.includes('--clay') ? '&clay=1' : ''}`;
       await page.goto(url, { waitUntil: 'load' });
       try {
         await page.waitForFunction('window.__ready || window.__error', undefined, { timeout: 300000 });

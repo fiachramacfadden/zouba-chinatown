@@ -230,8 +230,7 @@ export class Buf {
         // smooth along the arc, hard across the profile
         const dr = rb - ra, dz = ob - oa, l = Math.hypot(dr, dz) || 1;
         const nr = -dz / l, nz = dr / l; // normal in (radial, out): rotate the profile direction
-        const sgn = a1 > a0 ? 1 : -1;
-        const n0: V3 = [c0 * nr * sgn, s0 * nr * sgn, nz * sgn], n1: V3 = [c1 * nr * sgn, s1 * nr * sgn, nz * sgn]; // outward for the winding below
+        const n0: V3 = [c0 * nr, s0 * nr, nz], n1: V3 = [c1 * nr, s1 * nr, nz];
         this.quadN(B, A, D, C, n1, n0, n0, n1);
       }
     }

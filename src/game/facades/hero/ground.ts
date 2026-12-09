@@ -368,7 +368,7 @@ function buildShop(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLight[]) {
     gl.w = [5.5, 1.6, 0, 0];
     gl.tube([[l[0] - 0.59, l[1], l[2]], [l[0] + 0.59, l[1], l[2]]], 0.014, 8, true);
     gl.w = [0, 0, 0, 0];
-    lights.push({ x: l[0], y: l[1] - 0.1, z: l[2], color: '#fff0d2', power: 9, range: 9 });
+    lights.push({ x: l[0], y: l[1] - 0.1, z: l[2], color: '#fff0d2', power: 0.9, range: 9 });
   }
   if (lod <= 1) {
     it.c = paint('#cfcabb');
@@ -380,7 +380,7 @@ function buildShop(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLight[]) {
   }
   litInterior(it, from, lamps, { z: zf + 0.24, x0: -u.shopfront.openW / 2, x1: u.shopfront.openW / 2, y1: y0 + u.shopfront.headH });
   // what the shop throws out onto the walkway at night
-  lights.push({ x: 0, y: 2.0, z: -u.ffw.depth + 0.5, color: '#ffe9c4', power: 14, range: 7 });
+  lights.push({ x: 0, y: 2.0, z: -u.ffw.depth + 0.5, color: '#ffe9c4', power: 1.4, range: 7 });
 }
 
 /** the rooms behind the upper openings: floor, walls, ceiling and a lamp, so an open shutter shows a room */
@@ -431,6 +431,6 @@ export function buildRooms(B: Bufs, u: HeroUnit, lod: HeroLod, jo: JoineryOut, l
     const open = jo.rooms.filter((r) => r.storey === si);
     const door = open.length ? { z: z0 + 0.25, x0: -1.6, x1: 1.6, y1: s.y0 + 2.2 } : null;
     litInterior(it, from, si === 0 ? [lamp] : [], door, si === 0 ? 1 : 0.5);
-    if (si === 0) lights.push({ x: 0, y: s.y0 + 1.6, z: 0.5, color: '#eaf0ff', power: 3, range: 5 });
+    if (si === 0) lights.push({ x: 0, y: s.y0 + 1.6, z: 0.5, color: '#eaf0ff', power: 0.3, range: 5 });
   });
 }

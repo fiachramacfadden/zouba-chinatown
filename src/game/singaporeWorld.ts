@@ -10,6 +10,7 @@ import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from '
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
+import { heroEnabled, installHeroUnits } from './facades/hero/place';
 import { interiorBlocked, interiorFloorY } from '../interiors';
 import { buildLtaBusStop } from './busStop';
 import { buildStreetscape, createStreetGround, graniteSlabTexture, ROAD_Y, worldUvBox } from './streetscape';
@@ -1402,6 +1403,8 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         }
       );
       const { replaced } = shopLayer;
+      // opt-in hero shophouse units (?hero=1): built where the layer left their plots open
+      if (heroEnabled()) await installHeroUnits(scene, false, () => new Promise((r) => setTimeout(r, 0)));
       // Replaced shophouses collide on their ground-floor footprint (behind the five-foot way)
       // plus one small square per column, so the covered walkway is walkable.
       {

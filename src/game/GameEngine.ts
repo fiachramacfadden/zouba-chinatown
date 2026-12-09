@@ -19,7 +19,7 @@ import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { updateObjectLods } from './objects/lod';
-import { heroUnitCount, setHeroUnitsNight, updateHeroUnits } from './facades/hero/street';
+import { heroUnitCount, updateHeroUnits } from './facades/hero/place';
 import { ccSpillLights } from './chinatownComplex';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
@@ -4097,7 +4097,6 @@ export class GameEngine {
       this.tileLum.value.setRGB(0.2, 0.21, 0.26);
     }
     this.pipeline.setNight(true, d);
-    if (heroUnitCount()) setHeroUnitsNight(true);
   }
 
   private dusk = false;
@@ -4145,7 +4144,6 @@ export class GameEngine {
       this.skyDome.mesh.visible = !this.dayHdrTexture;
       this.scene.background = DAY_HAZE.clone();
       this.pipeline.setNight(false);
-      if (heroUnitCount()) setHeroUnitsNight(false);
       this.scene.environmentIntensity = DAY_ENV;
       this.setFog(DAY_HAZE, DAY_FOG_DENSITY);
       this.hemiLight.color.set(DAY_HEMI_SKY);
@@ -7271,7 +7269,7 @@ export class GameEngine {
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
-    if (heroUnitCount()) updateHeroUnits(this.camera.position);
+    if (heroUnitCount()) updateHeroUnits(this.camera.position, this.timeOfDay !== 'day');
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);

@@ -68,8 +68,8 @@ export const PAGODA_71: HeroUnit = {
     // typical of the street, not seen in a photograph of this unit
     // cables clipped along the beam under the first floor (as on the fronts in the Smith Street photograph 4521)
     { kind: 'cable-bundle', at: [-1.95, 3.0, 0.0], to: [2.02, 3.0, 0.0], a: 6 },
-    { kind: 'ac-condenser', at: [1.25, 2.62, -1.72], a: 0 },
-    { kind: 'conduit', at: [-1.95, 2.9, -1.96], to: [1.9, 2.9, -1.96] },
+    { kind: 'ac-condenser', at: [1.5, 2.62, -1.72], a: 0 },
+    { kind: 'conduit', at: [-1.95, 3.1, -1.96], to: [1.9, 3.1, -1.96] },
     { kind: 'db-box', at: [-1.86, 1.75, -1.93] },
     { kind: 'meter', at: [-1.5, 1.72, -1.95] },
     { kind: 'cctv', at: [0.9, 3.02, -0.9] },

@@ -1,76 +1,126 @@
-# Hero shophouse: references
+# Facade references: hero shophouse
 
-State as of 2026-12-09, branch `am-heroshophouse`. Current-state document: change the text, don't append history.
+State as of 2026-12-09, branch `am-heroshophouse`. Current-state document.
 
-Photographs are looked at and measured, never copied into the game. The review sheets under
-`docs/facades/shots/hero/` carry small crops of one photograph (4505 below) beside the renders, with its
-credit printed on the sheet; no photograph file is in the repository. The photographs are read from the
-look-only branch `refs-lookonly` (`set7/street`, `set4/shop_signs`, `set3/five_foot_way`).
+Photographs are looked at and measured, never copied: no photo file, crop or trace is in this repository.
+The look-only copies are on the branch `refs-lookonly` (never merged). Sheets that show a render beside
+the photograph are written to `out/` and are not committed.
 
 ## The building
 
-**71 Pagoda Street**, Kreta Ayer conservation area: three storeys, Late style, three bays, arched
-first-storey French windows with fanlights behind a timber balustrade, flat-headed second-storey
-windows, composite capitals, a dentil and modillion string course, tiled eave. In 2019 its upper floor
-was let to an acupressure centre (blue light box "71A"). Its neighbours in the same photograph are
-no. 69 (same pink and white), no. 73 (ochre, teal and crimson shutters, purple capitals) and no. 75
-(white with red archivolts): the same builder's row, so the method's first test of "one elevation, other
-owners' paint".
+**71 Pagoda Street** (Kreta Ayer conservation area), three storeys, Late style. Upper-floor tenant at 71A:
+an acupressure centre. Odd numbers are on the south-west side of the street (the Sri Mariamman Temple
+side); the unit is taken to be the URA conserved-building plot with a 4.48 m frontage whose street corners
+are (82.5, 294.7) and (78.6, 292.5) in the game frame. That match rests on counting plots from the New
+Bridge Road end and could be one plot out (the neighbours are 4.5 to 4.9 m wide, so the scale would move
+by under 9 %).
 
-## Photographs used
+The task asked for a two-storey house with an attic. The photographs of Pagoda Street show three-storey
+fronts on this side; the house built is the one in the photograph.
 
-| File in `refs-lookonly` | What | Date | Licence | Used for |
-|---|---|---|---|---|
-| `set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg` | [Commons: Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505](https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg), Dietmar Rabich | 2019-11-04 | CC BY-SA 4.0 | The one close photograph of no. 71: every measured point, every paint colour, the fixtures (light box, floodlights, junction box, downpipes, wires), the neighbours' paint. Camera fitted from 14 points (below). Crops on the sheets |
-| `set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg` | [Commons, same series, 4504](https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg) | 2019-11-04 | CC BY-SA 4.0 | The street at eye level the same day: the ground storeys of Pagoda Street stand behind market kiosks, which is why no photograph shows this unit's shopfront; overcast light used for the matching renders |
-| `set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4507.jpg` | [Commons, same series, 4507](https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4507.jpg) | 2019-11-04 | CC BY-SA 4.0 | Upper fronts across the street: shutters standing at odd angles, eave and gutter line, banners on pilasters, a condenser on a bracket at first-floor level, swan-necked downpipes |
-| `set7/street/Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg` | [Commons: Five foot way in Chinatown, Singapore - 20121017](https://commons.wikimedia.org/wiki/File:Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg) | 2012-10-17 | CC BY 2.0 | Five-foot way: pier capitals and bases, black joists between white beams, surface conduit and spotlights, hand-height scuffs and grey grime on white piers, granite edging to the floor |
-| `set7/street/Singapore_2014-01-25_(12848733274).jpg` | [Commons: Singapore 2014-01-25](https://commons.wikimedia.org/wiki/File:Singapore_2014-01-25_(12848733274).jpg) | 2014-01-25 | CC BY-SA 2.0 | A walkway in use: bicycle against the wall, clutter, tile floor, stained plaster at the foot of the walls |
-| `set7/street/Chinatown_singapore2.JPG` | [Commons: Chinatown singapore2](https://commons.wikimedia.org/wiki/File:Chinatown_singapore2.JPG) | 2007-02 | CC BY-SA 3.0 | Carved signboard over a shop door seen along a five-foot way |
-| `set7/street/Pagoda_Street,_Singapore,_2025_(01..03).jpg` | [Commons: Pagoda Street, Singapore, 2025 (01)](https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg), (02), (03), Bahnfrend | 2025-02-24 | CC BY-SA 4.0 | The street in sun: shadow depth under eaves and cornices, colour of the clay tiles, how the rows read at 30 to 80 m (levels of detail) |
-| `set7/street/Shophouse,_Smith_Street,_Singapore,_2025_(01).jpg` | [Commons: Shophouse, Smith Street, Singapore, 2025 (01)](https://commons.wikimedia.org/wiki/File:Shophouse,_Smith_Street,_Singapore,_2025_(01).jpg) | 2025-02-24 | CC BY-SA 4.0 | A corner block seen whole in sun: proportion of walkway, storeys and eave |
-| `set7/street/Singapore_(SG),_China_Town,_Smith_Street_--_2019_--_4521.jpg` | [Commons, same series, 4521](https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Smith_Street_--_2019_--_4521.jpg) | 2019-11-04 | CC BY-SA 4.0 | Services on a real front from below: bundles of pale cables clipped along the first-floor beam, floodlights and junction boxes on it, a hopper head and grey downpipe, a light-box blade sign on a pilaster |
-| `set7/street/Chinatown_at_night,_Singapore.jpg`, `Chinatown,_Singapore,_at_night_-_20140214.jpg` | Commons (see `set7/street/SOURCES.txt`) | per file | per file | The streets after dark: warm light from the shops and lanterns against a blue sky |
-| `set3/five_foot_way/five_foot_way_01..04.jpg` | see `set3/REFS.md` | per file | per file | Walkway floors and ceilings |
-| `set4/shop_signs/*` | see `set4/REFS.md` | per file | per file | Signboards and light boxes (the sign system's references) |
+## Photographs used (look-only, on `refs-lookonly`)
 
-Every file's source page, date and licence are in the `SOURCES.txt` or `REFS.md` beside it on `refs-lookonly`.
+| File on `refs-lookonly` | Commons title | Date | Licence | Author | What it gave |
+|---|---|---|---|---|---|
+| `set4/shop_signs/shop_signs_07.jpg` | [Singapore (SG), China Town, Pagoda Street -- 2019 -- 4505.jpg](https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg) | 2019-11-04 | CC BY-SA 4.0 | Dietmar Rabich | The whole first and second storey of no. 71 at about 6 m: every measurement of the upper front, the paints, the fixtures |
+| `lamp_post/lamp_post_1.jpg` to `_3.jpg` | [Pagoda Street, Singapore, 2025 (01)](https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg), [(02)](https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg), [(03)](https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg) | 2025-02-24 | CC BY-SA 4.0 | Bahnfrend | The street: three-storey Late fronts, eaves with fascia and gutter, the stalls that stand in front of the ground floors today |
+| `set4/shop_signs/shop_signs_38.jpg` | [Pagoda Street Chinatown Singapore.jpg](https://commons.wikimedia.org/wiki/File:Pagoda_Street_Chinatown_Singapore.jpg) | 2026-01-10 | CC BY-SA 4.0 | kallerna | Street view towards South Bridge Road: roofs, party walls above the tiles |
+| `set3/five_foot_way/five_foot_way_01.jpg` | [Five foot way in Chinatown, Singapore - 20121017.jpg](https://commons.wikimedia.org/wiki/File:Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg) | 2012-10-17 | CC BY 2.0 | see page | Walkway: piers, beam, ceiling, what stands in it |
+| `set3/five_foot_way/five_foot_way_02.jpg` | [A five foot way in Singapore.jpg](https://commons.wikimedia.org/wiki/File:A_five_foot_way_in_Singapore.jpg) | 2006-12-31 | CC BY-SA 2.0 | Serge | Walkway floor and step |
+| `set3/five_foot_way/five_foot_way_04.jpg` | [Singapore 2014-01-25 (12848733274).jpg](https://commons.wikimedia.org/wiki/File:Singapore_2014-01-25_(12848733274).jpg) | 2014-01-25 | CC BY-SA 2.0 | see page | Walkway with tiled floor |
+| `set4/shop_signs/shop_signs_09.jpg`, `_10.jpg` | [Shophouses in Temple Street (15046353490)](https://commons.wikimedia.org/wiki/File:Shophouses_in_Temple_Street,_Chinatown,_Singapore_(15046353490).jpg), [(15046470198)](https://commons.wikimedia.org/wiki/File:Shophouses_in_Temple_Street,_Chinatown,_Singapore_(15046470198).jpg) | 2014-04-22 | CC BY-SA 2.0 | see page | Square-on rows: eave, top cornice and second-storey heads of the type, which the Pagoda Street photo cuts off |
 
-## Camera of the photograph (4505)
+No photograph in hand shows the ground floor, the five-foot way or the roof of no. 71. Those parts are built to
+the type and are marked so in `HERO_MEASUREMENTS.md` and on the sheets.
 
-Fitted by least squares to 14 points read off the photograph (fanlight springings and crowns, capital
-tops, three modillions, the shut leaf's corners, the baluster rails, the junction box) against the model:
-position (-4.82, 2.35, 4.85) m in the unit's frame, looking at (0.82, 5.62, 0.20), vertical field of view
-36.5 degrees on a 3:2 frame, rolled 10 degrees. Residual 11.6 px RMS on the 1280 px photograph, worst
-16.5 px: about 7 cm at the wall. The same camera makes `hero_massing` and `hero_beside_photo`
-(`tools/workshop/objects/heroShophouse.json`, shot `photo`, captured at 1500 x 1000).
+## Web references
 
-## Paint colours read from the photograph
+Searched 2026-12-09. The session could reach search results but not the pages themselves (the hosts were
+not reachable from the build machine), so every entry below is **a link returned by a search, with the
+search engine's summary; the page was not opened**. Numbers quoted from them are marked as such where used.
 
-Overcast light, so the readings are close to the paint: wall pink `#f4e1e4`, mouldings `#f3f2ee`,
-joinery red-brown `#75362c`, shutter panels and louvres cream `#e6e5d2`, inner casements `#eef0e8`,
-pipes `#ecebf0`; no. 73 wall `#e5b43a`, shutters `#17907c` with `#b3262b` panels, capitals `#8d3f79`.
+### This unit and its row
 
-## Web sources
+| Link | What it is | What the search summary said |
+|---|---|---|
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00195/ | URA conservation portal, 71 Pagoda Street | Chinatown, Kreta Ayer conservation area; Historic District guidelines apply |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00194/ | URA portal, 69 Pagoda Street | neighbour record |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00196/ | URA portal, 73 Pagoda Street | neighbour record |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00339/ | URA portal, 75 Pagoda Street | same row |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00272/ | URA portal, 67 Pagoda Street | same row |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00106/ | URA portal, 65 Pagoda Street | same row |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00226/ | URA portal, 61 Pagoda Street | same row |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00329/ | URA portal, 72 Pagoda Street | even side |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00238/ | URA portal, 70 Pagoda Street | even side |
+| https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/ktay-00125/ | URA portal, 74 Pagoda Street | residential fronts: "timber casement windows flanking a double-leafed timber door" |
+| https://www.ura.gov.sg/Corporate/Guidelines/Conservation/-/media/6DD009BB28BD45D6A1E12DDD814323F9.ashx | URA list of restored conserved buildings, Kreta Ayer | lists 71 Pagoda Street |
+| https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg | Commons, the frame before 4505 | same photographer and day; may show the ground floor near no. 71 |
+| https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4515.jpg | Commons, same series | subject not known |
+| https://commons.wikimedia.org/wiki/Category:Pagoda_Street,_Singapore | Commons category, 37 files | the place to look for more views of no. 71 |
+| https://commons.wikimedia.org/wiki/Category:Chinatown_Heritage_Centre,_Singapore | Commons category, 48 Pagoda Street | the even side |
+| https://www.wikidata.org/wiki/Q7124398 | Wikidata, Pagoda Street | coordinates |
+| https://www.fresha.com/lvp/chinese-accupressure-centre-zhong-hua-zhi-ya-tui-na-zhong-xin-pagoda-street-YKb9or | Booking listing of the tenant at 71A | acupressure and tuina, weekdays 11:00 to 20:00 (so the first-storey room is lit into the evening) |
+| https://www.streetdirectory.com/sg/71b-pagoda-street-059230/1_2202.html | Street directory, 71B Pagoda Street | the house has 71, 71A and 71B: two upper floors |
+| https://opengovsg.com/corporate?page=2&street=PAGODA+STREET | Company registry by street | a book store registered at no. 71 in 1974; today's ground-floor tenant not found |
+| https://www.edgeprop.sg/property-news/conservation-shophouse-pagoda-street-sale-15-mil | News, 72 Pagoda Street for sale (2024) | "three-storey plus attic" |
+| https://sg.finance.yahoo.com/news/shophouse-pagoda-street-sale-22-082444513.html | News, 52 Pagoda Street | three-storey |
+| https://eatbook.sg/chagee-pagoda-house/ | Article, tea house at 45 to 51 Pagoda Street (2025) | places the odd numbers on the mural side of the street |
+| https://www.roots.gov.sg/places/places-landing/Places/surveyed-sites/37-Pagoda-Street | Roots surveyed site, 37 Pagoda Street | history |
+| https://www.roots.gov.sg/places/places-landing/places/surveyed-sites/34-pagoda-street | Roots surveyed site, 34 Pagoda Street | "bright red wooden shutters and clean cream-coloured walls" |
+| https://www.roots.gov.sg/places/places-landing/places/museums/chinatown-heritage-centre | Roots, Chinatown Heritage Centre | 48 Pagoda Street, three shophouses |
+| https://www.roots.gov.sg/Collection-Landing/listing/1191008 | Roots collection, "The Pagoda Street Bazaar" | dated street photograph |
+| https://roots.gov.sg/Collection-Landing/listing/1191500 | Roots, night view of the bazaar | night reference |
+| https://www.roots.gov.sg/Collection-Landing/listing/1193553 | Roots, night view | night reference |
+| https://www.roots.gov.sg/Collection-Landing/listing/1190576 | Roots, night view | night reference |
+| https://www.roots.gov.sg/Collection-Landing/listing/1555528 | Roots, "Pagoda Street, Chinatown" | historic view |
+| https://www.roots.gov.sg/Collection-Landing/listing/1190373 | Roots, "Chinese shophouses in Chinatown" | historic fronts |
+| https://www.nas.gov.sg/archivesonline/photographs/record-details/613c353d-1162-11e3-83d5-0050568939ad | National Archives, "Pagoda Street in Chinatown" | dated photograph |
+| https://www.nlb.gov.sg/main/image-detail?cmsuuid=b9d19e89-75f2-4d82-bf45-75418429e1c8 | National Library, "Pagoda Street, 1975: general view [2]" | the row before restoration |
+| https://eresources.nlb.gov.sg/infopedia/articles/SIP_321_2005-01-11.html | Infopedia, Pagoda Street | shophouses built along the street from 1843 |
+| https://en.wikipedia.org/wiki/Pagoda_Street | Wikipedia | the street and its name |
 
-Found by search on 2026-12-09. The session's network could not open `ura.gov.sg` (host outside the
-allowed list), so these are logged for a later pass and nothing in the model rests on them yet:
+### Conservation guidelines and shophouse elements
 
-- URA, Understanding the Shophouse (the six facade elements, the styles): https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/
-- URA, Planning Parameters and Restoration Guidelines for Historic Districts (five-foot way, roofs, windows): https://www.ura.gov.sg/guidelines/conservation/historic-districts/
-- URA, Conservation Technical Handbooks (vol. 4 structure, vol. 5 doors and windows): https://www.ura.gov.sg/conservation/conservation-resources/conservation-technical-handbooks/
-- URA and ICOMOS Singapore, Conservation Technical Handbook vol. 4, Structure (PDF): https://isomer-user-content.by.gov.sg/467/b499e764-d7c8-47fd-9efd-a1b9467784af/Volume-4-Structure.pdf
-- URA, Your Shophouse: Do It Right (PDF, 2022): https://isomer-user-content.by.gov.sg/467/1f476155-d74a-40e6-9d61-bbf888b388d6/YourShophouseDoItRightMay2022.pdf
-- URA circular on the release of handbook volumes 4 and 5: https://www.ura.gov.sg/guidelines/archived-circulars/dc19-15/
+| Link | What it is | What the search summary said (used as marked) |
+|---|---|---|
+| https://www.ura.gov.sg/guidelines/conservation/historic-districts/ | URA conservation guidelines, Part 2, Historic Districts | roof of "small size, V-profile, unglazed, natural colour clay roof tile"; original profile, pitch, height, party wall and eaves projection kept; original windows kept and restored |
+| https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/ | URA, Understanding the Shophouse | the six styles; party walls carry the load; Late style 1900 to 1940 |
+| https://www.ura.gov.sg/Corporate/Guidelines/Conservation/Conservation-Guidelines/Part-1-Overview/Understanding-The-Shophouse | same, older address | tile ends at the eave "often covered with a timber fascia complete with galvanised iron gutters and downpipes" (the eave built here) |
+| https://www.ura.gov.sg/Corporate/Guidelines/Conservation/Conservation-Guidelines/Part-1-Overview/Understanding-The-Shophouse/Front-Facade | URA, front facade elements | "casement windows with timber shutters, louvred shutters hinged on the timber window frames" (how the leaves are hung here) |
+| https://www.ura.gov.sg/Corporate/Guidelines/Conservation/Conservation-Guidelines/Part-2-Planning-Parameters-and-Restoration-Guidelines/Historic-Districts_1/Restoration-Guidelines_1/Five-Foot-Way/Floors | URA, five-foot-way floors | traditional finishes: cement screed, terracotta and clay tiles, cement terrazzo, mosaic, marble-chip terrazzo, granite slab; no high gloss |
+| https://www.ura.gov.sg/guidelines/conservation/residential-historic-districts/ | URA, Residential Historic Districts | walkway level to match the neighbours; a ramp where the step is under 175 mm, no steeper than 1:10 |
+| https://www.ura.gov.sg/guidelines/conservation/secondary-settlement/ | URA, Secondary Settlements | condensers at the rear or screened; pastel base colours, no black |
+| https://www.ura.gov.sg/guidelines/conservation/hd-envelope-control-guidelines/ | URA, envelope control | storey counts are set on the conservation plans |
+| https://www.ura.gov.sg/guidelines/conservation/signs-in-conservation-areas/ | URA, signs in conservation areas | projecting sign at most 600 mm wide, brackets at most 200 mm, 2.5 m headroom, within the pilaster (the blade sign here is 620 mm, as measured) |
+| https://www1.bca.gov.sg/docs/default-source/docs-corp-regulatory/outdoor-advertising/gl_ura_conservation_guidelines.pdf | URA signage guidelines (2011), hosted by BCA | sign locations and sizes |
+| https://www.ura.gov.sg/conservation/conservation-resources/do-it-right-guides/ | URA Do-It-Right guides | index |
+| https://isomer-user-content.by.gov.sg/467/d9d642db-7393-4c0c-9fef-61f7ff30ebe8/20260408_Your%20Shophouse%20Do%20It%20Right.pdf | "Your Shophouse: Do It Right" (April 2026) | element guide |
+| https://isomer-user-content.by.gov.sg/467/1f476155-d74a-40e6-9d61-bbf888b388d6/YourShophouseDoItRightMay2022.pdf | same, May 2022 | element guide |
+| https://www.readkong.com/page/your-shophouse-do-it-right-our-shared-heritage-a-quick-4864590 | mirror of the guide | readable copy |
+| https://www.ura.gov.sg/guidelines/circulars/dc23-09/ | URA circular, revised guidelines (2023) | revision notice |
+| https://isomer-user-content.by.gov.sg/467/ef9b0ee3-0f59-4cae-afb6-d0788f6af85d/URA_PB_2023_09-CUDG_Appendix%201.pdf | appendix to that circular | revised text |
+| https://www.ura.gov.sg/guidelines/archived-circulars/dc01-03/ | URA circular (2001) | exhaust fans at the rear |
+| https://www.ura.gov.sg/guidelines/conservation/additions-alterations/ | URA, additions and alterations | adding or moving air-conditioning needs permission |
+| https://www.thehomelook.com/resources/tools/tool-ura-guidelines.pdf | copy of older URA guidelines | element tables |
+| https://www.scribd.com/doc/251802327/Ura-Roof-Conservation | copy of URA roof guidelines | roof |
+| https://www.singaporestandardseshop.sg/Product/GetPdf?fileName=190502164715CP+94-2002_Preview.pdf&pdtid=edfe8ad2-3476-4da4-ab87-2ac92e0f9486 | Singapore Standard CP 94:2002 preview | clay tile roofs of 15 degrees or more; a clause on conservation V tiles |
+| https://www.tsh.com.sg/product/convervation-clay-roof-tile/ | supplier page, conservation clay roof tile | tile sizes (not read) |
+| https://www.roots.gov.sg/learn/stories/singapore-shophouses/story | Roots, The Singapore Shophouses | frontage 16 to 18 ft, depth about 80 ft; party walls "normally protrude approximately 30 cm above the roof" (the 0.3 m upstand built here) |
+| https://en.wikipedia.org/wiki/Five-foot_way | Wikipedia | nominal 5 ft, real widths vary |
+| https://en.wikipedia.org/wiki/Shophouse | Wikipedia | general |
+| https://remembersingapore.org/2016/05/07/from-villages-to-flats-part-3/ | article | 1955 Master Plan: frontage of 20 ft or less, depth 60 to 70 ft |
+| https://ufdcimages.uflib.ufl.edu/uf/e0/04/38/63/00001/guan_t.pdf | thesis, University of Florida, on the Singapore shophouse | 4 m ceilings; likely plans and sections |
+| https://orca.cardiff.ac.uk/109028/12/109028%20DEC%20PAGE%20REMOVED.pdf | thesis, Cardiff, shophouse ventilation and light | a three-storey Chinatown case study, probably measured sections |
+| https://www.spafajournal.org/index.php/spafa1991journal/article/download/325/317 | SPAFA Journal (1991), shophouse evolution 1840 to 1940 | plans |
+| https://www.tatlerasia.com/homes/architecture-design/malayan-shophouses-urban-identity-malaysia-singapore | magazine article | encaustic and tessellated tiles in five-foot ways |
+| https://www.zeroabsd.com/guides/shophouse-space-diligence-singapore.html | property guide | ground storey 4 to 5 m, upper 3.2 to 4 m (low confidence) |
 
-What the search summaries say and the model already follows: upper-storey windows are French windows
-with internal balustrades or casements with timber shutters; pitched roofs carry unglazed natural clay
-tiles; the five-foot way keeps its original height and its columns' design and size.
+### Looked for and not found
 
-Still wanted: a measured drawing of a Late-style front (storey heights and the cornice profile to check
-the photograph readings), and a photograph of this unit's ground storey without the kiosks.
+Measured drawings of any Pagoda Street house; the storeys, style and date URA records for no. 71; the
+tile, slat, baluster and column sizes in the guidelines; today's ground-floor shopfront of no. 71; a
+photograph of its five-foot way, roof or rear. The pages above that would settle these should be read
+first when a session can reach them: the URA portal pages for nos. 69 to 73, the Commons category, the
+2026 Do-It-Right guide, the two theses.
 
-## Data
-
-- Plot frontage 4.48 m: URA Master Plan conserved-building footprints (`public/data/open/conserved_buildings.json`, Singapore Open Data Licence).
-- House numbers on the map: OpenStreetMap address points in `public/data/pois.json` (nos. 69, 73, 75 Pagoda Street), used to place the unit for the in-game switch.
+Nothing from Google Maps, Street View or Places was used.
