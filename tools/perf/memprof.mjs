@@ -107,8 +107,9 @@ await ev(`window.__skipTitle && window.__skipTitle()`);
 await waitFor(`!!document.getElementById('opening-card')`, 90000);
 await p.keyboard.press('Enter');
 await waitFor(`!!window.__zb.gpuReady`, 60000);
-// the whole street built (slow machines and software GL take minutes): a sample before that measures half a city
-const built = await waitFor(`(() => { const m = window.__zb.getLoadState?.().marks || {}; return !!(m.world && m.people && m.cars && m.batched && m.warm); })()`, 300000);
+// the whole street built and the GPU warm-up done (it releases the page copies of static textures); slow
+// machines and software GL take minutes (ZB_BUILD_WAIT ms, default 5 min): a sample before that measures half a city
+const built = await waitFor(`(() => { const m = window.__zb.getLoadState?.().marks || {}; return !!(m.world && m.people && m.cars && m.batched && m.warm); })()`, Number(process.env.ZB_BUILD_WAIT || 300000));
 if (!built) console.log('WARN street not fully built before the sample', await ev(`JSON.stringify(window.__zb.getLoadState?.().marks)`));
 await W(8000);
 if (process.env.VIEW) {
