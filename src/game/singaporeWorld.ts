@@ -1,3 +1,4 @@
+import { resetObjectLods } from './objects/lod';
 import * as THREE from 'three';
 import { buildStreetLanterns } from './streetLanterns';
 import { ffwLights } from './shophouses';
@@ -317,6 +318,8 @@ export function samplePolyline(
  * (All surrounding Singapore buildings/temples/shophouses/skyscrapers stream from Google Maps Photorealistic 3D Tiles!)
  */
 export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityResult {
+  // the world is being built afresh: forget every instanced level-of-detail set (objects/lod.ts)
+  resetObjectLods();
   const loader = new THREE.TextureLoader();
   const colliders: ColliderBox[] = [];
   /** NParks survey tree trunks (surveyTrees.ts), a grid lookup */

@@ -1,0 +1,177 @@
+{
+  "title": "10. Red hanging lantern (string of five, Pagoda St shophouse front)",
+  "noBefore": true,
+  "shots": {
+    "context": {
+      "pos": [
+        4.6,
+        1.65,
+        4.4
+      ],
+      "target": [
+        0,
+        3.3,
+        0
+      ],
+      "fov": 50
+    },
+    "threeq": {
+      "pos": [
+        1.4,
+        1.7,
+        1.6
+      ],
+      "target": [
+        0,
+        1.7,
+        0
+      ],
+      "fov": 46
+    },
+    "close": {
+      "pos": [
+        0.42,
+        1.36,
+        0.5
+      ],
+      "target": [
+        0.1,
+        1.22,
+        0.1
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        0.6,
+        1.55,
+        0.75
+      ],
+      "target": [
+        0,
+        1.45,
+        0
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 1.8,
+        "el": 0.25
+      },
+      "envScale": 0.45,
+      "sunScale": 1.3
+    },
+    "collar": {
+      "pos": [
+        0.3,
+        1.94,
+        0.34
+      ],
+      "target": [
+        0,
+        1.93,
+        0
+      ],
+      "fov": 40
+    },
+    "tassel": {
+      "pos": [
+        0.22,
+        3.0,
+        0.4
+      ],
+      "target": [
+        0,
+        2.93,
+        0
+      ],
+      "fov": 36
+    },
+    "under": {
+      "pos": [
+        0.35,
+        0.75,
+        0.4
+      ],
+      "target": [
+        0,
+        1.08,
+        0
+      ],
+      "fov": 40
+    },
+    "asPhoto": {
+      "pos": [
+        5.5,
+        1.5,
+        7.5
+      ],
+      "target": [
+        0,
+        3.3,
+        0
+      ],
+      "fov": 24
+    }
+  },
+  "refs": [
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street_entrance,_Chinatown_MRT_Station,_2025_(01).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "left shophouse: string of five red barrel lanterns above a black banner sign (measured from this)"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street_entrance,_Chinatown_MRT_Station,_2025_(02).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "the same string a little nearer, and a second string further left"
+    }
+  ],
+  "sheetExtra": [
+    "collar",
+    "tassel",
+    "under",
+    "asPhoto"
+  ],
+  "numbers": [
+    "counts are for the string shown: five lanterns and one tassel. One lantern (measured from the geometry): LOD 0 6,300 / LOD 1 720 / LOD 2 128 triangles; tassel 1,158 / 144 / not drawn",
+    "textures: one 1024 set rlantern (albedo, normal, ORM), detail_plastic 256 shared; 4 samplers at close-up, 3 mid, 1 far; lodDistances 10 m and 34 m"
+  ],
+  "fallsShort": [
+    "Two photographs show the string, both from about 25 m: each lantern is about 47 x 82 px. Size (0.44 m across, 0.74 m tall) is scaled from the first-storey shutters beside it, taken as 1.9 m tall; it could be 20% out.",
+    "Side by side at the photo's distance: proportions, pitch and the tassel gap match; the render's collars are a little larger and brighter than the small dull gold collars in the photo, the sides bulge slightly more, and the skin is a shade darker than the sunlit red in the photo.",
+    "At that size the photos show the barrel shape, upright ribs (the count of 16 is a guess from the facets seen), a gold collar at the foot of each lantern, the pitch, and one knot and tassel in a longer gap. They do not show the collar's mouldings, the wire bar, hook and eye, or how the string is fixed under the eave: those are generic and the top hook hangs from nothing in the workshop.",
+    "Skin material is taken as glossy red film (the photo shows upright highlights); it could be flocked or satin cloth. The dark characters visible on one lantern cannot be read, so the skins carry no lettering.",
+    "The lower end of the real string is hidden behind a signboard, so whether it ends in a tassel is unknown; none is put there.",
+    "Knot is a plain woven square with ears, not a true pan chang knot; the tassel in the photo is only a few pixels.",
+    "By day the skin is opaque: no light through the film, no shadow of the ribs or lamp inside. At night it glows evenly (one emissive value), with no hot spot at the lamp.",
+    "The entry shows one string as five instances of the one lantern; they are identical except for their turn about the axis.",
+    "Not wired into the game: streetLanterns.ts keeps its own round silk lantern (a different lantern type, shared material with night glow); this barrel lantern is a new type for shophouse fronts. Not yet seen on a GPU."
+  ],
+  "refCrops": [
+    {
+      "file": "lamp_post/lamp_post_4.jpg",
+      "box": [
+        130,
+        370,
+        270,
+        880
+      ],
+      "credit": "Pagoda Street entrance, Chinatown MRT Station, 2025 (01), Bahnfrend, CC BY-SA 4.0"
+    },
+    {
+      "file": "lamp_post/lamp_post_5.jpg",
+      "box": [
+        320,
+        170,
+        440,
+        560
+      ],
+      "credit": "Pagoda Street entrance, Chinatown MRT Station, 2025 (02), Bahnfrend, CC BY-SA 4.0"
+    }
+  ],
+  "refBeside": [
+    "asPhoto",
+    "threeq"
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "title": "9. Potted kumquat in its pot (restaurant door, Pagoda St)",
+  "noBefore": true,
+  "shots": {
+    "context": {
+      "pos": [
+        3.4,
+        1.6,
+        3.6
+      ],
+      "target": [
+        0,
+        0.55,
+        0
+      ],
+      "fov": 22
+    },
+    "threeq": {
+      "pos": [
+        1.2,
+        1.25,
+        1.5
+      ],
+      "target": [
+        0,
+        0.55,
+        0
+      ],
+      "fov": 42
+    },
+    "close": {
+      "pos": [
+        0.36,
+        0.82,
+        0.52
+      ],
+      "target": [
+        0.08,
+        0.72,
+        0.1
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        0.5,
+        0.42,
+        0.62
+      ],
+      "target": [
+        0.02,
+        0.2,
+        0
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 1.8,
+        "el": 0.25
+      },
+      "envScale": 0.45,
+      "sunScale": 1.3
+    },
+    "pot": {
+      "pos": [
+        0.52,
+        0.3,
+        0.52
+      ],
+      "target": [
+        0.03,
+        0.16,
+        0.03
+      ],
+      "fov": 40
+    },
+    "soil": {
+      "pos": [
+        0.4,
+        0.44,
+        0.12
+      ],
+      "target": [
+        0,
+        0.28,
+        0
+      ],
+      "fov": 42
+    },
+    "fruit": {
+      "pos": [
+        0.3,
+        0.74,
+        -0.34
+      ],
+      "target": [
+        0.1,
+        0.68,
+        -0.12
+      ],
+      "fov": 30
+    },
+    "asPhoto": {
+      "pos": [
+        1.5,
+        2.3,
+        2.6
+      ],
+      "target": [
+        0,
+        0.52,
+        0
+      ],
+      "fov": 20
+    }
+  },
+  "refs": [
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "bottom right: potted kumquat with red bows at a restaurant door, beside a white menu stand (the only view)"
+    }
+  ],
+  "sheetExtra": [
+    "pot",
+    "soil",
+    "fruit",
+    "asPhoto"
+  ],
+  "numbers": [
+    "two parts (kumquatPot, kumquatPlant), two materials on one texture set; 2,226 leaves, 72 fruit, 231 twigs, 11 boughs, 5 bows at LOD 0; lodDistances 7 m and 24 m",
+    "textures: one 1024 set kumquat (albedo, normal, ORM), detail_plastic 256 shared; 4 samplers at close-up, 3 mid, 1 far"
+  ],
+  "fallsShort": [
+    "Only one photograph shows the plant, small (the pot is about 75 px tall) and half hidden behind a menu stand. Pot height (0.30 m), rim (0.37 m) and bush height (0.78 m above the rim) are scaled from the stand's width, taken as 0.38 m: they could be 15% out.",
+    "Side by side: the photographed pot is a darker maroon with a duller mustard band, and its foliage is darker; the render's pot, band and leaves are brighter and more saturated.",
+    "Pot material cannot be told from the photo. It is modelled as a moulded red plastic pot with a printed yellow band; it may be glazed ceramic. Foot, base, the inside and the soil are not visible in the photo and are generic.",
+    "The band's characters cannot be read (two dark brush-written figures at the edge of the visible band, bare yellow beyond). The render prints two four-character good-luck phrases in a plain sans face, not brush lettering; wording, style and position are unverified.",
+    "The real bush is denser and more even than the render: in the photo no branch or gap shows, and its top is a smooth rounded column. The render still shows open gaps and a ragged outline, with twigs visible from close up.",
+    "Leaves are flat folded blades (8 or 12 triangles), opaque, lit the same on both faces: no translucency against the sun, and the midrib and veins read a little drawn. Fruit are 10-sided.",
+    "Ribbons: the photo shows two crumpled red bows and red-and-white curly streamers; the render's five bows are tidier and all alike, and its streamers are even helices.",
+    "LOD 0 is heavy for a small prop (see numbers). LOD 1 keeps one leaf in four, drawn larger, so its texture is coarser than LOD 0; LOD 2 is a painted canopy shape and changes silhouette at the switch.",
+    "The canopy does not shade its own leaves individually (inner leaves use darker texture cells instead).",
+    "Not wired into the game (no potted plant existed there; placing them at restaurant doors is new content). Not yet seen on a GPU."
+  ],
+  "refCrops": [
+    {
+      "file": "lamp_post/lamp_post_2.jpg",
+      "box": [
+        1690,
+        880,
+        1830,
+        1180
+      ],
+      "credit": "Pagoda Street, Singapore, 2025 (02), Bahnfrend, CC BY-SA 4.0"
+    }
+  ],
+  "refBeside": [
+    "asPhoto",
+    "threeq"
+  ]
+}

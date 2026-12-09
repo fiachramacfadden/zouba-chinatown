@@ -9,6 +9,7 @@ running game; start with `docs/testing/GATES.md`.
 | `gates/` | Browser gates: scripted play-throughs that pass or fail | `npm run gate:all` |
 | `shots/` | Fixed-camera screenshots and contact sheets | `npm run shots` |
 | `perf/` | Memory, frame-time and load-time measurements | `npm run perf:mem` |
+| `workshop/` | One object at a time: viewer, fixed-camera captures, texture baker, review sheets | `tools/workshop/README.md` |
 | `sim/` | Car physics checks in Node, no browser | `npm run sim` |
 | `cloud/` | Google API usage, quotas and the spending rules | `tools/cloud/README.md` |
 | `lib/` | Shared settings (`env.mjs`) and play-through helpers (`play.mjs`) | |
