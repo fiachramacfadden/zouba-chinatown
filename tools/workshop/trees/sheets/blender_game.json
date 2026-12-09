@@ -1,0 +1,64 @@
+{
+ "out": "docs/trees/shots/blender/blender_game.jpg",
+ "title": "Blender-built street trees in the game, high tier, 2026-12-09 (?herotrees=1)",
+ "cols": 2,
+ "width": 1900,
+ "score": "4.5/10, gap 5.5 (last round 4). Crowns now open with sky holes, lit outer sprays and a layered rim, every species in the window is a built tree and nothing is rigid in the wind; still a game frame at a glance (drawn-by-code leaves, the camera's angle on the temple does not match the photo, ground heave barely visible, the rest of the street untouched).",
+ "tiles": [
+  {
+   "img": "refs:set5/temple/BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_04.jpg",
+   "cap": "Reference, look-only: South Bridge Rd from the Maxwell MRT entrance, 2025-03-02 10:12 (Wikimedia Commons 'BTRTM as seen from Maxwell MRT entrance (2025) - img_04', CC BY 4.0). The round trees in front of the temple are in its grounds, which the Trees.SG survey does not cover."
+  },
+  {
+   "img": "out/trees/blender/fin_sbrTemple.png",
+   "cap": "Game, switch on, same street, 1.7 m. Not the same framing: the game camera faces the temple square-on, the photo is taken from further south. Trees on the corner (Common Kelat drawn by the Golden Penda form) and Sea Gutta at left. Tree system 1.69 M triangles + 2.10 M in the shadow map, 51 calls; whole frame 5.96 M / 817 calls."
+  },
+  {
+   "img": "out/trees/blender/off_sbrTemple.png",
+   "cap": "Switch off: the survey-tree batches at the same camera; whole frame 6.65 M / 1,027 calls."
+  },
+  {
+   "img": "out/trees/blender/high_sbrTemple.png",
+   "cap": "Switch on, before today's tone fix: crowns near-black at 30-80 m (baked shade and the shadow map darkened them twice)."
+  },
+  {
+   "img": "out/trees/blender/off_maxUnder.png",
+   "cap": "Maxwell Rd under the angsana at the kerb, switch off."
+  },
+  {
+   "img": "out/trees/blender/fin_maxUnder.png",
+   "cap": "Switch on: the angsana's hero overhead (bole, scaffolds, clumped crown with sky between clumps, outer sprays lit and translucent), 3 heroes; tree system 2.50 M + 1.77 M shadow, 57 calls, 305 MB."
+  },
+  {
+   "img": "out/trees/blender/off_maxAcross.png",
+   "cap": "Across Maxwell Rd, switch off."
+  },
+  {
+   "img": "out/trees/blender/fin_maxAcross.png",
+   "cap": "Switch on: tree system 2.83 M + 1.66 M shadow, 65 calls; whole frame 4.09 M / 252 calls (off 1.39 M / 263)."
+  },
+  {
+   "img": "out/trees/blender/fin_maxFoot.png",
+   "cap": "Ground at the kerb, 1.7 m looking down: fallen leaves, pods and flowers drifted into the gutter (2,582 items near the camera). The heaved paving is on the footpath side under the angsanas (234 trees), hard to see at this angle."
+  },
+  {
+   "img": "out/trees/blender/wind_diff.png",
+   "cap": "Wind: two frames 1.5 s apart under the angsana, pixels that changed in red (27 % of the frame): leaves, twigs and limbs all move, each on its own phase; the trunk sways a little."
+  }
+ ],
+ "numbers": [
+  "Captured with tools/workshop/trees/game.mjs tools/workshop/trees/views.blender.json (this build, SwiftShader, 1280 x 800, no 3D tiles). Whole-frame counts are the renderer's own for one engine frame, every pass.",
+  "1,416 surveyed trees in the play area drawn by the system, 14 species, 36 variants; 234 mature trees with heaved paving.",
+  "Tree system per tier, under the Maxwell Rd angsana (maxUnder): high 2.50 M tris + 1.77 M shadow, 57 calls, 305 MB GPU (3 heroes loaded); medium 1.76 M + 1.37 M, 39 calls, 300 MB; low 0.61 M + 0.80 M, 36 calls, 228 MB (no heroes). Whole game frame there: high 6.70 M / 385 calls, medium 3.08 M / 223, low 3.76 M / 328 (low's shadow map is redrawn every third frame; the other frame was 1.91 M / 214).",
+  "Memory against the game totals (low 1.2 GB, medium 2.5 GB, high 4 GB): the tree system is 19 %, 12 % and 8 %. Low is over the props-and-greenery row of docs/perf/BUDGETS.md (~75 MB): geometry is dequantised to float on load; keeping it quantised on the GPU is the next cut.",
+  "Disk: 175 MB for all species (hero glTF 3-10 MB per variant after meshopt; mid 0.5-3 MB; KTX2 textures and impostors ~1-2 MB per variant)."
+ ],
+ "differs": [
+  "Leaves are drawn by code (no scanned CC0 leaf could be fetched this run), so at 1-5 m the sprays read as illustrations, and every leaf of a species shares four drawings.",
+  "The comparison photo is not at the same framing: the game camera is square-on to the temple; the photo's trees in front of the temple stand in its grounds, outside the survey, so the game has none there. A Maxwell Rd photo of the angsanas at the same framing is still missing from the reference sets.",
+  "Root heave and cracked paving are placed but hardly visible at 1.7 m in these frames; kerbs are not lifted; the soil rings at the feet are flat discs.",
+  "15 % of trunk basal area is drawn by a related species' form (e.g. frangipani and mango as Sea Gutta), not its own.",
+  "Low tier uses 228 MB for trees, three times its allowance (float geometry); load takes ~4 min under SwiftShader (dequantising in JavaScript).",
+  "No bird's-nest ferns, flowers or pods on the trees; the rest of the frame (buildings, shrubs, minimap) is untouched by this change."
+ ]
+}

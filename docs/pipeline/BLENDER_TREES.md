@@ -142,6 +142,32 @@ python3 tools/workshop/trees/sheet.py tools/workshop/trees/sheets/blender_game.j
 Numbers (triangles, draw calls, memory per tier) and the honest list of what still differs are on
 the sheets in `docs/trees/shots/blender/` and in section 7.
 
-## 7. Numbers and status
+## 7. Numbers and status (2026-12-09)
 
-See the end of this file (filled from the run that produced the sheets).
+Sheets: `docs/trees/shots/blender/blender_game.jpg` (game against the dated South Bridge Rd photo,
+switch off and on, Maxwell Rd, ground, wind), `blender_lods.jpg`, `blender_species.jpg`.
+
+| | |
+|---|---|
+| Build | 14 species, 36 variants, ~95 min on 4 CPU cores (bake 12 samples, impostors 8 x 8 x 128) |
+| Disk | 175 MB (`public/models/trees`) |
+| Hero triangles | angsana ~0.48 M, rain tree ~0.55 M, Yellow Flame ~0.21 M, small species 0.1-0.15 M, palms 0.03-0.05 M |
+| In the game | 1,416 surveyed trees, 234 with heaved paving, ~2,600 litter items near the camera |
+
+Tree system under the Maxwell Rd angsana (SwiftShader, 1280 x 800):
+
+| Tier | Triangles | Shadow map | Draw calls | GPU memory | Share of the game total (1.2 / 2.5 / 4 GB) |
+|---|---|---|---|---|---|
+| low | 0.61 M | 0.80 M | 36 | 228 MB | 19 % |
+| medium | 1.76 M | 1.37 M | 39 | 300 MB | 12 % |
+| high | 2.50 M | 1.77 M | 57 | 305 MB | 8 % |
+
+Scores: game 4.5/10 (gap 5.5), species forms 5/10, levels 6/10. The still-differs lists are on
+the sheets; the worst: leaves drawn by code (no scanned CC0 leaf could be fetched this run), no
+same-framing Maxwell Rd photo, heave hard to see at 1.7 m and kerbs not lifted, 15 % of basal area
+by a related species' form, low tier three times its memory allowance because geometry is
+dequantised to float on load.
+
+Next, in order: scanned CC0 leaf atlases (one PNG per species before encoding); keep geometry
+quantised on the GPU (low tier); epiphytes, flowers and fruit on the trees; lifted kerbs and
+visible heave; species-specific branching habits for rain tree and tembusu.

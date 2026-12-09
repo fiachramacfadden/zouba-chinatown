@@ -9,7 +9,8 @@ import { LEAF_ENV, LEAF_TRANSMIT_GLSL } from '../hero/materials';
 //   g  sky visibility (crown self-shadowing: inner leaves see little sky, outer leaves most of it)
 //   b  translucency weight (outer, thin-lit leaves pass light; inner leaves do not)
 // The sun still comes through the game's shadow map; the baked crown shadow only darkens the direct
-// light inside the crown, where a 1-2k shadow map over a whole street cannot resolve leaf to leaf.
+// light inside the crown a little (to 0.7), where a 1-2k shadow map over a whole street cannot resolve
+// leaf to leaf (a stronger floor darkened twice with the shadow map: crowns went near-black at 30-80 m).
 
 const BAKE_PARS = /* glsl */ `
 attribute vec4 bakeC;
@@ -79,7 +80,7 @@ vec3 leafAux;`,
   // thickness: inner leaves are 'thick' (no light through), outer lit leaves thin
   leafAux = vec3(1.0 - vBake.b * 0.85, 1.0, 0.6);
   // inner leaves: older, darker and a touch bluer in the shade of the crown
-  diffuseColor.rgb *= mix(vec3(0.62, 0.66, 0.7), vec3(1.0), smoothstep(0.05, 0.75, vBake.g));
+  diffuseColor.rgb *= mix(vec3(0.78, 0.8, 0.84), vec3(1.12), smoothstep(0.05, 0.8, vBake.g));
   if (!gl_FrontFacing) {
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
     diffuseColor.rgb = mix(diffuseColor.rgb, uLower * (0.55 + 2.2 * lum), 0.7);
@@ -105,9 +106,9 @@ vec3 leafAux;`,
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-  reflectedLight.indirectDiffuse *= mix(0.3, 1.0, vBake.r);
+  reflectedLight.indirectDiffuse *= mix(0.45, 1.0, vBake.r);
   reflectedLight.indirectSpecular *= vBake.r * vBake.r;
-  reflectedLight.directDiffuse *= mix(0.5, 1.0, vBake.g);
+  reflectedLight.directDiffuse *= mix(0.7, 1.0, vBake.g);
   reflectedLight.directSpecular *= vBake.g;
   // sky light through the blade: seen from below, an outer leaf glows yellow-green against the sky
   // (the sun's share through the blade is RE_Direct_Leaf; this is the diffuse sky's share)
