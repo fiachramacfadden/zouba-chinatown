@@ -1,8 +1,8 @@
 {
-  "title": "Hero food 6: the kaya toast set on the table (pass 2)",
+  "title": "Hero food 6: the kaya toast set on the table, mid-meal (pass 3). Score 4/10, gap to 10: 6",
   "rows": [
     {
-      "label": "The full set: kaya butter toast, two soft-boiled eggs with soy and pepper, kopi in its cup. Phone camera from a diner's side, about 55 degrees across; kopitiam room light. The photographed set is on a tray with two cups; the game's is laid on the marble.",
+      "label": "The full set mid-meal: toast with a piece bitten and put back, two soft-boiled eggs with soy and pepper and the spoon in them, kopi in its cup, a used tissue, crumbs, shells. Closer and lower than pass 2; kopitiam room light. The photographed set is on a tray with two cups; the game's is laid on the marble.",
       "cells": [
         {
           "img": "setting/set.png",
@@ -15,11 +15,11 @@
       ]
     },
     {
-      "label": "With glass mugs' kopi instead of the cup, beside the marble-table breakfast.",
+      "label": "With an iced kopi in the glass mug instead of the cup, beside the marble-table breakfast.",
       "cells": [
         {
           "img": "setting/set-glass.png",
-          "cap": "RENDER, drink = glass"
+          "cap": "RENDER, drink = iced glass, review renderer"
         },
         {
           "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg",
@@ -28,32 +28,48 @@
       ]
     },
     {
-      "label": "The ordering close-up: the camera over the set.",
+      "label": "Review render against what the player gets: the same camera over the set, {setting/order/spp} averaged frames (left) and ONE real-time frame through the game's post chain (right). The real-time frame now has contact shade from a height map of the set, light bounced up from the table, and the lamps counted once.",
       "cells": [
         {
           "img": "setting/order.png",
           "cap": "RENDER, review renderer"
         },
         {
-          "img": "setting/set-rt.png",
-          "cap": "RENDER, ONE real-time frame through the game's post chain (RenderPipeline, high tier): what the player sees without photo mode"
+          "img": "setting/order-rt.png",
+          "cap": "RENDER, ONE real-time frame (RenderPipeline, high tier): what the player sees without photo mode"
+        }
+      ]
+    },
+    {
+      "label": "In the game: the kaya-toast room's own table with ?herofood=1. The room hands each place to the hero settings; they are lit by the room's lamps in its own shader. Left: the room alone in the workshop, the setting in front of the camera at the hero level. Right: a frame from the running game (medium tier, software renderer).",
+      "cells": [
+        {
+          "img": "../workshop/yakunHero/after-lod0-seat.png",
+          "cap": "RENDER, real time: the room built by the game's code, hero settings on its tables ({../workshop/yakunHero/after-lod0-seat/heroSets} placed)"
+        },
+        {
+          "img": "../ingame/hf_seat.png",
+          "cap": "GAME FRAME, real time, from the built game served locally with ?herofood=1"
         }
       ]
     }
   ],
   "numbers": [
-    "Hero level, whole set with the table: {setting/set/tris} triangles in {setting/set/meshes} draw calls; {setting/set/textures} textures, {setting/set/textureMB} MB, at most {setting/set/maxSamplersPerMaterial} samplers of its own per material (limit 5).",
-    "Built in the browser in {setting/set/buildMs} ms on the software-WebGL machine. Review render {setting/set/renderS} s for {setting/set/spp} frames at 1400 x 1050.",
-    "Layout and footprints: KAYA_SET_LAYOUT and KAYA_SET_FOOTPRINT in src/game/food/hero/setting.ts. Steam: five camera-facing sheets over the cup and a faint set over the toast."
+    "Hero level, whole set with the table: {setting/set/tris} triangles in {setting/set/meshes} draw calls; {setting/set/textures} textures, {setting/set/textureMB} MB, at most {setting/set/maxSamplersPerMaterial} samplers of its own per material (limit 5); vertex data {setting/set/geometryMB} MB. Plus one height map per set for the contact shade (512 x 512 half float with mips, 2.7 MB; 256 x 256, 0.7 MB at the near level).",
+    "Near level (a table within 6 m): {setting/set-lod1/tris} triangles in {setting/set-lod1/meshes} draw calls, {setting/set-lod1/geometryMB} MB of vertex data. Far level: {setting/set-lod2/tris} triangles in {setting/set-lod2/meshes} draw calls, no textures.",
+    "Built in the browser in {setting/set/buildMs} ms on the software-WebGL machine (hero), {setting/set-lod1/buildMs} ms (near). Review render {setting/set/renderS} s for {setting/set/spp} frames at 1400 x 1050.",
+    "In the room: {../workshop/yakunHero/after-lod0-seat/heroSets} settings placed by the room's table hook, {../workshop/yakunHero/after-lod0-seat/heroTris} triangles and {../workshop/yakunHero/after-lod0-seat/heroDraws} draw calls for all of them with the one at the camera at the hero level; built in {../workshop/yakunHero/after-lod0-seat/heroBuildMs} ms in total. In the running game the nearest setting went to the hero level by itself once the camera settled on it, and back to the near level from the aisle.",
+    "Layout and footprints: KAYA_SET_LAYOUT and KAYA_SET_FOOTPRINT in src/game/food/hero/setting.ts; the plate, bowl and drink stand rim to rim in a place 0.4 m wide and 0.3 m deep."
   ],
   "differs": [
-    "It does not pass as a photograph. At this size the toast (regular speckle, tidy boxes, cheese-like butter), the flat soft-edged highlights and the too-clean table give it away first.",
-    "Light transport: there is no light bounced between objects (the red bowl does not tint the egg or the table, the toast does not warm the plate), no refraction and no caustics. Photographs of this food are full of all three.",
-    "The real-time frame is well below the review render: hard single-light shadows, no table bounce (the cut faces of the toast go dark), ambient light unoccluded, the table near clipping. That is the frame the player gets outside photo mode.",
-    "Arrangement: the photographs show food crowded together on a tray or touching; the render is spread out like a catalogue. The camera in the photographs is closer and lower.",
-    "Everything is new: no half-eaten toast, no soy splashed on the bowl's rim, no drip on the saucer, no torn tissue; the photographed tables are mid-meal.",
+    "It does not pass as a photograph. The eggs (smooth domes, cottage-cheese curds), the toast (too clean, kaya as an orange stripe) and the marble (too even, no pits or dull rings) give it away first; then the highlights, which are few and soft where the photographs glitter.",
+    "Light transport: nothing bounces colour between objects (the red bowl does not tint the table or the egg), nothing is seen through or mirrored in the glass but the table and a model of the room, and caustics are painted. Photographs of this food are full of all three.",
+    "The real-time frame is much closer to the review render than in pass 2 (contact shade, table bounce, exposure) but still differs: one hard-edged point per lamp instead of a tube's soft shadow, contact shade only as far as 7 cm and only from above (nothing shades the underside of an overhang), the height map's 1.3 to 1.8 mm texels soften the smallest contacts (crumbs, the spoon), no depth of field.",
+    "In the room the settings get no cast shadows at all, only the contact shade, because the room's lamps are shader lights; the spoon's handle throws a detached streak; the toast's layers look harsher under the room's lamps than under the workshop's tubes; and the room's own table is brighter and flatter than marble. The room frame is the weakest picture on this sheet.",
+    "Stand-ins remain on screen in the room: a place that has been eaten and left ('done'), the soy bottle and pepper shaker, and the trays are the room's own simpler objects, and the hero settings stand on bare tables where the shop uses trays. The far level (beyond 6 m) is boxes.",
+    "Mid-meal is one arrangement: the same bitten piece, tissue and shells at every 'eating' place (only the seed varies the toast and eggs). The photographs show spills on the saucer, a wet spoon on the table, a second cup.",
     "Steam is barely visible in a still and has not been judged in motion.",
-    "Per-item differences are listed on the item sheets (kaya_toast, eggs, kopi_cup, kopi_glass, table_top) and all still apply.",
-    "Not yet seen in the running game: the switch and hook exist (heroFood, ?herofood=1) but no table calls them yet, and the kaya toast room is being rebuilt on another branch."
+    "Going to the hero level pauses the game while it builds (about 6 to 8 s on this software-rendered machine; not measured on a real GPU), and the switch between levels is a hard swap.",
+    "Per-item differences are listed on the item sheets (kaya_toast, eggs, kopi_glass at pass 3; kopi_cup and table_top were not reworked in this pass and their sheets are still the pass 2 renders)."
   ]
 }

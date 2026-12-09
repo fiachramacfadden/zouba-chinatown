@@ -31,6 +31,7 @@ npm ci
 git worktree add /tmp/refs origin/refs-lookonly            # look-only; never commit a photograph
 node tools/workshop/hero/capture.mjs kaya_toast            # all shots of one item -> out/hero/kaya_toast/*.png
 node tools/workshop/hero/capture.mjs eggs --shots bowl --spp 16 --w 900 --h 675   # a quick look
+node tools/workshop/hero/capture.mjs setting --shots order --mode rt --tag rt      # ONE real-time frame
 python3 tools/workshop/hero/sbs.py eggs bowl               # render | photograph crop, for working
 ZB_REFS=/tmp/refs python3 tools/workshop/hero/sheet.py eggs   # -> docs/food/shots/hero/eggs.jpg (under 600 kB)
 npx vite --config tools/workshop/vite.config.ts            # by hand: /tools/workshop/hero/hero.html?item=eggs&shot=bowl&orbit=1
@@ -58,9 +59,13 @@ to three minutes.
   lights; mirror-like ones (`material.userData.mirror`) from the rig drawn into an environment
   map, so a tube reflects as a tube. Frames are summed in linear light and tone-mapped once with
   the game's curve. This is what photo mode can reach and it is the image to judge the object by.
-* **`--mode rt`**: ONE frame through the game's own post chain (`RenderPipeline`, high tier), each
-  emitter as a single shadowed light, the rest as an environment map. This is what the player's
-  real-time frame has to work with. Every setting sheet shows both and says which is which.
+* **`--mode rt`**: ONE frame through the game's own post chain (`RenderPipeline`, high tier): each
+  emitter as a single softly shadowed light at its centre, the room without its lamps as the
+  ambient environment (mirror-like surfaces still see the lamps), the table's bounce and the
+  contact shade of `contact.ts`. This is what the player's real-time frame has to work with.
+  Every setting sheet shows both, from the same camera, and says which is which. Inside a walk-in
+  room the lamps are the room's own shader lights without shadow maps: the room frames on the
+  setting sheet (`yakunHero`, and a frame from the running game) are the honest ones for that.
 
 ## 3. Building blocks (reuse these)
 
@@ -74,6 +79,9 @@ to three minutes.
 | `kopi.ts`, `glass.ts` | Liquid surface with a meniscus and a depth attribute, bubbles, the coffee materials; pressed glass with transmission, condensation, ice. |
 | `tableTop.ts` | Marble with rings, a wipe streak and scratches computed from position; receipt, tissue pack, sugar. |
 | `steam.ts` | Sparse wisps. |
+| `bread.ts` `raggedOutline`, `buildSlab` | A slice is a lattice over a slab that is then cut by hand: each side pulled in by its own wandering line (lean, torn corners, bites), squashed from above where the knife pressed, the toasted faces dented where they never touched the iron, the torn crumb of a side standing back between two stiff skins. `crustOn` leaves the crust on a side; `inner` and `soak` stain the crumb with kaya and butter. Use it for anything sliced or torn (bread, kueh, tofu, a flake of anything). |
+| `contact.ts` | Contact shading for the real-time frame: the set drawn once from above into a small texture of heights; every hero material reads it for occlusion and a short soft shadow, and a decal lays the same shade on the host's table. Each set gets its own copies of the materials (`cloneHero`), same programs. |
+| `roomHook.ts` | Hands the places of a walk-in room's tables (`interiors/room/tableHook.ts`) to the hero settings and lights them with the room's own lamps (`adoptWalkinLight`). |
 
 ### Principles that made the difference
 
@@ -89,6 +97,16 @@ to three minutes.
   luminance to alpha (`final` hook), or the gloss vanishes with the body.
 * **Never sample noise along the texture's own axes on a flat surface.** It shows as a weave.
   Use `crumbN`.
+* **Nothing sliced is a box.** A knife line wanders, a slice is squashed where it was held, a
+  corner tears. Build the tidy lattice, then deform it with the functions the cut really applied,
+  and let colour follow the deformation (the browned face is browned where it touched the iron).
+* **A liquid in a wall is one traced surface.** The glass mug is a single opaque draw whose shader
+  follows the view ray through glass, coffee, ice and out again (`glass.ts`). Screen-space
+  transmission cannot show a thick base or pressed panels.
+* **The real-time frame needs its own grounding.** Shadow maps from one point per lamp are not
+  enough at 30 cm. Contact shade from the set's own height map, the table's bounce as a term in
+  the material, and lamps that are not counted twice (once as lights, once in the environment
+  map) bring one frame close to the averaged render.
 * **Measure sizes from the photograph** against something of known size in it, and write the
   measurement in the file header.
 
@@ -133,19 +151,35 @@ and is disposed when focus moves, so against the game's budgets (low 1.2 GB, med
 
 ## 6. In the game
 
-Off by default. `src/game/food/hero/index.ts` documents the switch (`?herofood=1`) and the hook:
+Off by default. With `?herofood=1` (or `localStorage 'zb.heroFood' = '1'`):
+
+* `GameEngine` calls `registerHeroTables()` (`roomHook.ts`). From then on every place a walk-in
+  room asks for through its table hook gets a hero setting instead of the room's stand-in: the
+  whole set where one has arrived (`set`) or is being eaten (`eating`, mid-meal), a kopi or an iced
+  kopi alone, a packet of tissues holding a seat. A place that has been eaten and left (`done`)
+  has no hero version yet and keeps the room's own; so do the condiments.
+* Levels follow the camera: far beyond 6 m, near inside it, and the full hero level for the one
+  setting the camera has settled on (within 1.4 m, looked at, for half a second) or that a host
+  names with `heroFood.focus(id)`. The hero build runs on the main thread (several seconds on a
+  machine without a GPU): it is a visible pause.
+* The settings are lit by the room's lamps and openings in the room's own shader
+  (`adoptWalkinLight`), take the table's bounce (`HERO_SHARED.uTableBounce`) and shade the table
+  through their decal. They cast no shadow-map shadows in a room (the room has no scene lights).
+
+A host that is not a room places a setting itself:
 
 ```ts
 import { heroFood } from '../game/food/hero';
-const off = heroFood.place('yakun:table3:seat1', tableTopMatrix, { drink: 'cup', kind: 'kopi', order: 'A27' });
-heroFood.focus('yakun:table3:seat1');   // while the ordering close-up or photo mode looks at it
-off();                                   // when the room unloads
+const off = heroFood.place('stall:table3:seat1', tableTopMatrix, { drink: 'cup', kind: 'kopi', order: 'A27' });
+heroFood.focus('stall:table3:seat1');   // while the ordering close-up or photo mode looks at it
+off();                                   // when the host unloads
 ```
 
 The setting's frame: y = 0 is the table top, the diner sits at +z looking towards -z; the layout
-and footprints are `KAYA_SET_LAYOUT` and `KAYA_SET_FOOTPRINT` in `setting.ts`. It brings no table
-unless asked. `GameEngine` attaches the manager and updates it each frame; nothing is downloaded
-or built until a host places a setting with the switch on.
+and footprints are `KAYA_SET_LAYOUT` and `KAYA_SET_FOOTPRINT` in `setting.ts` (the plate, bowl and
+drink fit a place 0.4 m wide and 0.3 m deep). `parts`, `extras` and `midMeal` choose what is
+built. To see the room with the settings without running the world:
+`node tools/workshop/capture.mjs yakunHero --shots seat,tabletop`.
 
 ## 7. Checks before each push
 

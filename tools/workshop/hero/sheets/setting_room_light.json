@@ -1,5 +1,5 @@
 {
-  "title": "Hero food 7: the set under three lights",
+  "title": "Hero food 7: the set under three lights (pass 3)",
   "rows": [
     {
       "label": "Kopitiam room light (two twin-tube fluorescent battens overhead, daylight from the open shopfront to the five-foot way at the left) and the neutral food-photography light (softbox back left, white card front right) used for judging the objects.",
@@ -15,7 +15,7 @@
       ]
     },
     {
-      "label": "The game's lighting: one real-time frame through RenderPipeline (high tier: screen-space AO, bloom, Khronos neutral tone curve, grade), the room as an environment map and one shadowed light per lamp; beside a photograph taken under kopitiam light.",
+      "label": "The game's lighting: one real-time frame through RenderPipeline (high tier: screen-space AO, bloom, Khronos neutral tone curve, grade): one softly shadowed light per lamp, the room without its lamps as ambient light, the table's bounce and the set's contact shade; beside a photograph taken under kopitiam light.",
       "cells": [
         {
           "img": "setting/set-rt.png",
@@ -35,8 +35,8 @@
   ],
   "differs": [
     "The room is a model, not the room: the photograph's light has a dozen sources (tubes, signs, the street, a neighbour's shirt) and every glossy thing reflects them. The render's reflections are three rectangles and a gradient.",
-    "The real-time frame: shadows are single-light shadows; with no bounce from the table the sides of the toast and the cup fall too dark while the marble sits near clipping. It needs its own tuning inside the actual room, which this branch has not done.",
+    "The real-time frame is now close to the review render in exposure and in how the toast's sides and the cup are lit, but each lamp is one point (its shadow has one edge, where a tube's has none), and the contact shade is a short-range estimate from a height map.",
     "No colour bounces between objects in any of the three (see the setting sheet).",
-    "The game's walk-in rooms light their furniture in their own shader (walkinLight.ts), not with scene lights; the hero food uses scene lights and the scene's environment, so in the real room it must be given matching lights by the host. Not done here."
+    "Inside the game's walk-in room the light is the room's own shader lamps (adopted by the settings), not these rigs: see the room frames on the setting sheet, which are weaker than this one."
   ]
 }
