@@ -21,6 +21,7 @@ import { ffwLights } from './shophouses';
 import { ccSpillLights } from './chinatownComplex';
 import { updateObjectLods } from './objects/lod';
 import { heroTreesTick, heroTreesSetNight } from './trees/hero/system';
+import { bakedTreesTick } from './trees/baked/system';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -7271,6 +7272,7 @@ export class GameEngine {
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
     heroTreesTick(this.scene, this.renderer, this.camera, elapsed, this.quality.tier);
+    bakedTreesTick(this.scene, this.renderer, this.camera, elapsed, this.quality.tier);
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);

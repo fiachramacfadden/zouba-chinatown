@@ -12,11 +12,14 @@ const { chromium } = require('playwright');
 const browser = await chromium.launch({ args: ['--mute-audio', '--ignore-gpu-blocklist', '--enable-webgl', ...(process.env.WS_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])] });
 const page = await browser.newPage({ viewport: { width: Number(process.env.W || 1280), height: Number(process.env.H || 800) } });
 page.setDefaultTimeout(1800000);
-page.on('console', (m) => { const t = m.text(); if (/heroTrees|error/i.test(t)) console.log('  [page]', t.slice(0, 300)); });
+page.on('console', (m) => { const t = m.text(); if (/heroTrees|bakedTrees|error/i.test(t)) console.log('  [page]', t.slice(0, 300)); });
 page.on('pageerror', (e) => console.log('  [pageerror]', String(e).slice(0, 300)));
 const t0 = Date.now();
 const OFF = !!process.env.OFF; // OFF=1: the same views with the switch off (the existing trees)
-await page.goto(`${base}/?skipTitle&gfx=${process.env.GFX || 'high'}&herotrees=${OFF ? 0 : 1}${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
+// SYS=proc: the procedural hero trees (?herotrees=proc); default the Blender-built trees (?herotrees=1)
+const PROC = process.env.SYS === 'proc';
+const SYS = PROC ? '__heroTrees' : '__bakedTrees';
+await page.goto(`${base}/?skipTitle&gfx=${process.env.GFX || 'high'}&herotrees=${OFF ? 0 : PROC ? 'proc' : 1}${extra ? '&' + extra : ''}`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction('!!window.__zb', undefined, { polling: 2000, timeout: 1800000 });
 await page.evaluate('window.__skipTitle && window.__skipTitle()');
 // park the camera at the first view so the system starts there
@@ -35,14 +38,14 @@ const setView = async (v) => page.evaluate((v) => {
   };
 }, v);
 await setView(views[0]);
-await page.waitForFunction(OFF ? '!!window.__surveyTrees' : '!!window.__heroTrees', undefined, { polling: 3000, timeout: 1800000 });
-const hstats = () => page.evaluate('window.__heroTrees ? window.__heroTrees.stats : null');
+await page.waitForFunction(OFF ? '!!window.__surveyTrees' : `!!window.${SYS}`, undefined, { polling: 3000, timeout: 1800000 });
+const hstats = () => page.evaluate(`window.${SYS} ? Object.assign({}, window.${SYS}.stats, window.${SYS}.ground ? window.${SYS}.ground.stats : {}) : null`);
 console.log(`ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`, JSON.stringify(await hstats()));
 for (const v of views) {
   await setView(v);
   if (v.night != null) await page.evaluate((n) => { const z = window.__zb; if (n && z.setTimeOfDay) z.setTimeOfDay(n); }, v.night);
   await page.waitForTimeout(v.wait ?? 8000);
-  if (v.heroWait && !OFF) await page.waitForFunction('[...window.__heroTrees.group.children].some((g) => g.name === "heroTree:hero")', undefined, { polling: 2000, timeout: 900000 }).catch(() => console.log('  no hero tree built'));
+  if (v.heroWait && !OFF) await page.waitForFunction(PROC ? '[...window.__heroTrees.group.children].some((g) => g.name === "heroTree:hero")' : 'window.__bakedTrees.stats.heroes > 0', undefined, { polling: 2000, timeout: 900000 }).catch(() => console.log('  no hero tree built'));
   await page.waitForTimeout(3000);
   // the whole frame (every pass, the shadow map included): count one engine frame at a time, twice
   // (the shadow map is redrawn every other frame on high), and keep the larger
@@ -61,7 +64,7 @@ for (const v of views) {
     });
     one(1);
   }));
-  const mem = await page.evaluate('window.__heroTrees ? +window.__heroTrees.memory().toFixed(1) : null');
+  const mem = await page.evaluate(PROC ? 'window.__heroTrees ? +window.__heroTrees.memory().toFixed(1) : null' : 'window.__bakedTrees ? +window.__bakedTrees.memoryMB().toFixed(1) : null');
   info.heroTreesMB = mem;
   await page.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
   await page.screenshot({ path: `${prefix}_${v.n}.png` });

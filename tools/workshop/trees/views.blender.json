@@ -1,0 +1,8 @@
+[
+ {"n": "sbrTemple", "x": -34.0, "z": 30.0, "hdg": -68, "pitch": 8, "fov": 55, "wait": 20000, "heroWait": true, "photo": "set5/temple/BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_04.jpg"},
+ {"n": "maxUnder", "x": -112.2, "z": -263.6, "hdg": 142, "pitch": 14, "fov": 60, "wait": 20000, "heroWait": true},
+ {"n": "maxUp", "x": -111.6, "z": -264.3, "hdg": 60, "pitch": 48, "fov": 60, "wait": 8000},
+ {"n": "maxStreet", "x": -136.0, "z": -282.0, "hdg": -38, "pitch": 4, "fov": 55, "wait": 15000},
+ {"n": "maxAcross", "x": -121.5, "z": -256.4, "hdg": 128, "pitch": 6, "fov": 55, "wait": 15000},
+ {"n": "maxFoot", "x": -113.5, "z": -262.0, "hdg": 150, "pitch": -28, "fov": 60, "wait": 8000}
+]

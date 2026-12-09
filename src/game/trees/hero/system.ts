@@ -28,14 +28,21 @@ import type { HeroSpecies } from './types';
 
 export type HeroTier = 'low' | 'medium' | 'high';
 
-export function heroTreesEnabled() {
+/**
+ * Which street-tree drawer the switch selects: ?herotrees=1 (or localStorage zb.heroTrees = '1')
+ * draws the Blender-built trees (src/game/trees/baked); ?herotrees=proc the earlier procedural hero
+ * trees; anything else (the default) the survey-tree batches.
+ */
+export function heroTreesMode(): 'off' | 'baked' | 'proc' {
   try {
-    const q = new URLSearchParams(location.search).get('herotrees');
-    if (q != null) return q === '1';
-    return localStorage.getItem('zb.heroTrees') === '1';
+    const q = new URLSearchParams(location.search).get('herotrees') ?? localStorage.getItem('zb.heroTrees');
+    return q === '1' || q === 'baked' ? 'baked' : q === 'proc' ? 'proc' : 'off';
   } catch {
-    return false;
+    return 'off';
   }
+}
+export function heroTreesEnabled() {
+  return heroTreesMode() === 'proc';
 }
 
 export interface HeroSpot {

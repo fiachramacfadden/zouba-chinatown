@@ -34,7 +34,8 @@ import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
 import { buildLampHaze } from './lampHaze';
 import { applyHallLight } from './maxwellLight';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
-import { heroTreesEnabled, registerHeroSpots, registerHeroGround } from './trees/hero/system';
+import { heroTreesMode, registerHeroSpots, registerHeroGround } from './trees/hero/system';
+import { bakedSpeciesFor, loadBakedIndex, registerBakedSpots } from './trees/baked/system';
 import { heroSpeciesFor } from './trees/hero/species/index';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
@@ -1103,6 +1104,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       setTimeout(go, 60);
     });
   loadSurveyTrees(); // NParks tree inventory, fetched alongside the city data
+  if (heroTreesMode() === 'baked') loadBakedIndex();
   const ltaKerbs = loadLtaKerbs(); // LTA kerb lines, then the paint layers and URA lots, fetched alongside
   const ltaRoad = loadLtaRoadData();
   const skyBlocks = loadSkylineBlocks(); // HDB / OSM heights for the big blocks (skylineFixes.ts)
@@ -1928,6 +1930,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
         });
         // NParks Trees.SG inventory: every surveyed street and park tree where the tiles are cleared
         const survey = await loadSurveyTrees();
+        // street trees: the Blender-built set (?herotrees=1), the procedural heroes (?herotrees=proc) or the batches
+        const treeMode = heroTreesMode();
+        if (treeMode === 'baked') await loadBakedIndex();
         if (survey) {
           const t0 = performance.now();
           const maxwellSite = (x: number, z: number) => {
@@ -1972,9 +1977,12 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
               return maskData[(py * MASK_RES + px) * 4 + 3] < 200;
             },
             // opt-in hero trees (src/game/trees/hero): those species are drawn by the hero system
-            hero: heroTreesEnabled() ? heroSpeciesFor : undefined,
+            hero: treeMode === 'baked' ? bakedSpeciesFor : treeMode === 'proc' ? heroSpeciesFor : undefined,
+            heroPalms: treeMode === 'baked',
           });
-          if (st.heroSpots.length) {
+          if (st.heroSpots.length && treeMode === 'baked') {
+            registerBakedSpots(st.heroSpots, { y: (x, z) => (street.onCarriageway(x, z) ? 0 : 0.135), road: street.onCarriageway });
+          } else if (st.heroSpots.length) {
             // fallen leaves lie on the footpath (PAVE_Y, 0.135 m) or the road; the gutter is where the kerb stops them
             registerHeroGround({ y: (x, z) => (street.onCarriageway(x, z) ? 0 : 0.135), road: street.onCarriageway });
             registerHeroSpots(st.heroSpots);
