@@ -1,0 +1,208 @@
+{
+  "title": "3. Street-name sign: two green plates (English over Chinese), square at the post, free-end corners rounded at 0.30 of the height",
+  "shots": {
+    "context": {
+      "pos": [
+        2.6,
+        1.65,
+        4.2
+      ],
+      "target": [
+        0.45,
+        2.75,
+        0
+      ],
+      "fov": 46
+    },
+    "threeq": {
+      "pos": [
+        1.5,
+        2.5,
+        1.5
+      ],
+      "target": [
+        0.45,
+        2.78,
+        0
+      ],
+      "fov": 40
+    },
+    "close": {
+      "pos": [
+        0.55,
+        2.72,
+        0.5
+      ],
+      "target": [
+        0.18,
+        2.8,
+        0
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        0.2,
+        3.05,
+        0.75
+      ],
+      "target": [
+        0.5,
+        2.85,
+        0
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 0.2,
+        "el": 1.2
+      },
+      "envScale": 0.5,
+      "sunScale": 1.3
+    },
+    "edge": {
+      "pos": [
+        1.9,
+        2.95,
+        0.35
+      ],
+      "target": [
+        0.5,
+        2.8,
+        0
+      ],
+      "fov": 30
+    },
+    "end": {
+      "pos": [
+        0.25,
+        2.6,
+        -0.6
+      ],
+      "target": [
+        0.1,
+        2.8,
+        0
+      ],
+      "fov": 40
+    },
+    "flat": {
+      "pos": [
+        0.56,
+        2.765,
+        5.0
+      ],
+      "target": [
+        0.56,
+        2.765,
+        0
+      ],
+      "fov": 13,
+      "sun": {
+        "az": 0.45,
+        "el": 0.85
+      }
+    },
+    "corner": {
+      "pos": [
+        0.93,
+        2.89,
+        1.5
+      ],
+      "target": [
+        0.93,
+        2.89,
+        0
+      ],
+      "fov": 10,
+      "sun": {
+        "az": 0.45,
+        "el": 0.85
+      }
+    }
+  },
+  "refs": [
+    {
+      "page": "owner's three reference photographs (stock, not copied) and refs-lookonly owner/street_sign_uppcross_2026.jpg",
+      "date": "2026",
+      "licence": "look-only",
+      "note": "plate proportions, corner radius, border, two plates, lettering: measurements recorded in docs/objects/REFS.md, object 3"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg",
+      "date": "2015-02-20",
+      "licence": "CC BY-SA 3.0 (CEphoto, Uwe Aranas)",
+      "note": "Maxwell Rd sign seen nearly edge-on (top left): pale edge band, border line, fixings"
+    }
+  ],
+  "sheetExtra": [
+    "edge",
+    "end"
+  ],
+  "baseNote": "origin/am-objects d9cdbed: half-round free end, system font; captured from a worktree of that commit with these cameras",
+  "numbers": [
+    "one sign as shown: two plates (body + free-end piece each) and two holders; the post, arm, bands and lettering planes are the game's own",
+    "plate {after-lod0.plate.len} m x {after-lod0.plate.h} m ({after-lod0.plate.ratio} : 1), {after-lod0.plate.depth} m deep, gap {after-lod0.plate.gap} m; free-end corner radius {after-lod0.plate.corner} x height ({after-lod0.plate.cornerMm} mm)",
+    "typeface: {after-lod0.signFont.family}; ready before loading: {after-lod0.signFont.readyBeforeLoad}; ready when the lettering was drawn: {after-lod0.signFont.readyAtDraw}; glyph widths measured on the canvas / the font's own table (P a g o d S t): {after-lod0.signFont.measuredVsTable} (a fallback face would not match)",
+    "textures: ssign (albedo, normal, ORM at 512), detail_powder 256 shared; lettering from the game's sign atlas"
+  ],
+  "fallsShort": [
+    "Typeface: the real plates are set in a proprietary humanist sans (reported as Rotis Semi Sans; no official LTA statement found). Rosario Medium is the closest openly licensed face found, not the same design: its a, g, t and S agree in construction, but stroke endings and exact widths differ.",
+    "Chinese lettering uses the viewer's system Hei face (PingFang SC, Noto Sans SC, Heiti SC, Microsoft YaHei, WenQuanYi Zen Hei, in that order): the repo bundles no Chinese font. These renders show WenQuanYi Zen Hei, the only one on the capture machine; a player's device will differ.",
+    "The look-only Upp Cross St photograph shows the older style (smaller separate Chinese plate) and is about 220 px wide at the sign: the corner radius read from it is 0.29 to 0.35 of the height, consistent with 0.30 but not a precise measurement.",
+    "Plate depth (22 mm folded edge) and the holder's size (45 mm sleeve, 6 mm proud, two fixings a side) are estimates; no photograph shows the holder closely.",
+    "Retro-reflection is only the sign faces' ordinary sheen (roughness 0.38); headlights at night do not bounce back as on real sheeting.",
+    "Not yet seen in the running game on a GPU: checked in the workshop renders and by the build only."
+  ],
+  "sheetTop": [
+    {
+      "label": "STRAIGHT ON, both plates (13 degree lens from 5 m, sun on the face): BEFORE (origin/am-objects) and AFTER",
+      "items": [
+        {
+          "img": "before-lod0-flat",
+          "cap": "BEFORE",
+          "w": "big"
+        },
+        {
+          "img": "after-lod0-flat",
+          "cap": "AFTER: plate {after-lod0.plate.len} m x {after-lod0.plate.h} m = {after-lod0.plate.ratio} : 1",
+          "w": "big"
+        }
+      ]
+    },
+    {
+      "label": "FREE-END CORNER, English plate, same camera: BEFORE (half-round, radius 0.50 x height) and AFTER",
+      "items": [
+        {
+          "img": "before-lod0-corner",
+          "cap": "BEFORE: half-round, radius 0.50 H",
+          "w": "big"
+        },
+        {
+          "img": "after-lod0-corner",
+          "cap": "AFTER: corner radius {after-lod0.plate.corner} x height = {after-lod0.plate.cornerMm} mm; straight edge 0.40 H",
+          "w": "big"
+        }
+      ]
+    },
+    {
+      "label": "TYPEFACE: open-licence candidates at one cap height, letter-spacing 0.12 em (tools/workshop/fontStrip.py). Chosen: Rosario Medium, SIL OFL 1.1",
+      "items": [
+        {
+          "file": "fontstrip.png",
+          "cap": "",
+          "w": "full"
+        }
+      ]
+    },
+    {
+      "label": "FONT GUARD (tools/workshop/fontProof.mjs): the atlas drawn on purpose before the font file arrived, then as its guard redrew it",
+      "items": [
+        {
+          "file": "fontproof.png",
+          "cap": "",
+          "w": "full"
+        }
+      ]
+    }
+  ]
+}
