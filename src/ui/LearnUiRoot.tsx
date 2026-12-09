@@ -215,7 +215,8 @@ const ChoiceView: React.FC = () => {
   const c = choice.current();
   if (!c) return null;
   return (
-    <div id="zb-choice" className="zb-dock" style={{ bottom: 'calc(168px + var(--zb-safe-b))' }}>
+    // over the subtitle when a line is up; otherwise down on the docks' baseline, off the player's body
+    <div id="zb-choice" className="zb-dock" style={{ bottom: `calc(${subtitle.current() ? 168 : 26}px + var(--zb-safe-b))`, transition: 'bottom var(--zb-in) var(--zb-ease)' }}>
       {c.prompt && (
         <div key={c.id} className="zb-note zb-choice-prompt">
           {c.prompt.split(/([\u3400-\u9fff]+)/).map((part, i) => (/[\u3400-\u9fff]/.test(part) ? <span key={i} className="zb-hz" lang="zh-Hans" style={{ fontSize: 22 }}>{part}</span> : <span key={i}>{part}</span>))}
