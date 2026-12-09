@@ -41,7 +41,7 @@ account key; otherwise two-minute phone videos from the owner at those roads.
 
 ## Measured (headless, `tools/traffic/sim.ts`, 5 simulated minutes after a 90 s warm-up)
 
-See the tables in `docs/playbook/shots/traffic/README.md` (filled from the runs for this branch).
+See the tables in `docs/playbook/shots/traffic/README.md`.
 
 ## Budgets
 
@@ -54,4 +54,5 @@ See the tables in `docs/playbook/shots/traffic/README.md` (filled from the runs 
 Memory share from the brief: low 40 MB, medium 90 MB, high 150 MB. What this adds: level-0 pool models
 (shared geometry and body materials with the parked fleet; one plate texture each), up to 6 extra
 instanced far meshes on shared geometry, one lamp mesh, and up to 12 extra pooled driver avatars
-(Rocketbox, the largest item). Measured numbers are in the sheet README.
+(Rocketbox, the largest item). Measured on medium: +9 MB JS heap, no measurable GPU change
+(`docs/playbook/shots/traffic/README.md`).

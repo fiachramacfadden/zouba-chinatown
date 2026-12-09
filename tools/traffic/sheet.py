@@ -32,7 +32,11 @@ def fit(path, w, h, crop=None):
 panels = [('game', spec['gameLabel'])]
 if spec.get('before'):
     panels.insert(0, ('before', spec.get('beforeLabel', 'before (default build)')))
-panels.append(('photo', spec['photoLabel']))
+for k in spec.get('extra', []):
+    panels.append((k['key'], k['label']))
+    spec[k['key']] = k['path']
+if spec.get('photo'):
+    panels.append(('photo', spec['photoLabel']))
 n = len(panels)
 pw = (W - 20 * (n + 1)) // n
 ph = int(pw * spec.get('aspect', 0.625))

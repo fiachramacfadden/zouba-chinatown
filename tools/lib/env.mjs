@@ -47,10 +47,12 @@ function findChrome() {
 /** Chrome binary for puppeteer-core. */
 export const CHROME = findChrome();
 
-/** GPU flags: Metal on macOS, the platform default elsewhere, SwiftShader when ZB_SOFTWARE_GL=1. */
-export const ANGLE = process.env.ZB_SOFTWARE_GL
-  ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-  : process.platform === 'darwin' ? ['--use-angle=metal'] : [];
+/** GPU flags: Metal on macOS, the platform default elsewhere, SwiftShader when ZB_SOFTWARE_GL=1. As
+ * root (cloud containers) Chrome refuses to start without --no-sandbox, so that is added there only. */
+export const ANGLE = [
+  ...(process.env.ZB_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal'] : []),
+  ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
+];
 
 /** playwright-core's WebKit, for the Safari-engine runs (npx playwright-core install webkit). */
 export async function loadWebkit() {
