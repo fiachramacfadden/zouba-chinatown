@@ -64,7 +64,7 @@ export const INSTANCED_KINDS: { kind: string; bodies: string[]; companions?: str
 ];
 
 /** Parts hung on a pole that fall with it: sign plates, pedestrian signal heads and their lenses. */
-export const POLE_ATTACHMENTS = ['ltaSignFaces', 'ltaSignBacks', 'ltaPedHeads', 'ltaPedHeadsL0', 'ltaPedHeadsL2', 'ltaPushButtons', 'ltaPushButtonsL0', 'ltaPushButtonsL2', 'ltaSignalLenses', 'ltaBeaconGlobes'];
+export const POLE_ATTACHMENTS = ['ltaSignFaces', 'ltaSignBacks', 'ltaNameBlade', 'ltaNameBladeL0', 'ltaNameBladeL2', 'ltaNameBladeCap', 'ltaNameBladeCapL0', 'ltaNameBladeCapL2', 'ltaNameBladeCn', 'ltaNameBladeCnL0', 'ltaNameBladeCnL2', 'ltaNameBladeCnCap', 'ltaNameBladeCnCapL0', 'ltaNameBladeCnCapL2', 'ltaNameCleat', 'ltaNameCleatL0', 'ltaNameCleatL2', 'ltaPedHeads', 'ltaPedHeadsL0', 'ltaPedHeadsL2', 'ltaPushButtons', 'ltaPushButtonsL0', 'ltaPushButtonsL2', 'ltaSignalLenses', 'ltaBeaconGlobes'];
 /** Contact shadows under small furniture: hidden with the prop. */
 export const BASE_SHADOWS = ['furnitureContactShadows'];
 

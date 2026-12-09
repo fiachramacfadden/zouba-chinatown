@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PAVE_Y, type RoadLike } from './streetscape';
 import { islandSpot, type KerbIsland } from './kerbIslands';
 import { buildStdLamp } from './objects/stdLamp';
+import { buildStreetSignPart, SSIGN } from './objects/streetSign';
 import { buildPedHead, buildPushButton, buildVehicleHead } from './objects/signalKit';
 import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods, resetObjectLods } from './objects/lod';
@@ -1142,7 +1143,9 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     const used = new Array(recs.length).fill(false);
     const frontM: THREE.Matrix4[] = [], frontUv: number[] = [];
     const backM: THREE.Matrix4[] = [], backUv: number[] = [];
-    const pushFace = (f: FaceSpec, cx: number, cy: number, cz: number, yaw: number) => {
+    // street-name blades as boxes (objects/streetSign.ts): [English, Chinese] x [body, cap], and the cleats
+    const bladeM: THREE.Matrix4[][] = [[], [], [], []], cleatM: THREE.Matrix4[] = [];
+    const pushFace = (f: FaceSpec, cx: number, cy: number, cz: number, yaw: number, thick = 0.012) => {
       const cell = atlas.cells.get(f.key);
       if (!cell) return;
       const uv = (c: AtlasCell, flip: boolean) => (flip ? [c.u + c.du, c.v, -c.du, c.dv] : [c.u, c.v, c.du, c.dv]);
@@ -1153,7 +1156,7 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       if (f.double) {
         // the other side of the plate, 12 mm behind; a blade shows its mirrored twin there (rounded end still free)
         const bc = f.twin ? atlas.cells.get(f.twin.key) ?? cell : cell;
-        frontM.push(mat(cx - fx * 0.012, cy, cz - fz * 0.012, yaw + Math.PI, f.w, f.h, 1));
+        frontM.push(mat(cx - fx * thick, cy, cz - fz * thick, yaw + Math.PI, f.w, f.h, 1));
         frontUv.push(...uv(bc, false));
       } else {
         backM.push(mat(cx - fx * 0.006, cy, cz - fz * 0.006, yaw + Math.PI, f.w, f.h, 1));
@@ -1270,7 +1273,17 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
             // two clamp bands round the pole
             const sx = Math.cos(yaw), sz = -Math.sin(yaw);
             const reach = postR + 0.02 + f.w / 2;
-            pushFace(f, px + sx * reach + fx * 0.006, cy, pz + sz * reach + fz * 0.006, yaw);
+            const half = SSIGN.depth / 2 + 0.001;
+            pushFace(f, px + sx * reach + fx * half, cy, pz + sz * reach + fz * half, yaw, half * 2);
+            // the box behind the lettering: body scaled to the straight length, cap at its end
+            const x0 = postR + 0.02;
+            [[f.bladeLens?.[0] ?? f.w, SSIGN.en, cy + f.h / 2 - SSIGN.en / 2], [f.bladeLens?.[1] ?? 0, SSIGN.cn, cy - f.h / 2 + SSIGN.cn / 2]].forEach(([len, hh, yc], bi) => {
+              if (!len) return;
+              const straight = len - hh / 2;
+              bladeM[bi * 2].push(mat(px + sx * x0, yc, pz + sz * x0, yaw, straight, 1, 1));
+              bladeM[bi * 2 + 1].push(mat(px + sx * (x0 + straight), yc, pz + sz * (x0 + straight), yaw));
+              cleatM.push(mat(px + sx * x0, yc, pz + sz * x0, yaw));
+            });
             const clampTo = host && host.r < 0.1 ? poleBlk : inCtPost ? poleCt : poleM;
             for (const dy of [f.h / 2 - 0.06, -f.h / 2 + 0.06]) clampTo.push(mat(px, cy + dy - 0.02, pz, 0, postR + 0.012, 0.04, postR + 0.012));
             const arm = mat(px + sx * (postR + 0.01), cy - f.h * 0.45, pz + sz * (postR + 0.01), yaw, 0.02, f.h * 0.9, 0.02); // the bracket bar the plate is bolted to
@@ -1300,6 +1313,10 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
     (stats as Record<string, unknown>).signPosts = posts;
     (stats as Record<string, unknown>).signFaces = faces.size;
     (stats as Record<string, unknown>).atlasPxPerM = Math.round(atlas.full);
+    [SSIGN.en, SSIGN.cn].forEach((hh, bi) => (['body', 'cap'] as const).forEach((part, pi) => {
+      meshes.push(...addInstancedLods({ scene, obj: buildStreetSignPart(part, hh), matrices: bladeM[bi * 2 + pi], name: (_p, lod) => 'ltaNameBlade' + (bi ? 'Cn' : '') + (pi ? 'Cap' : '') + (lod === 1 ? '' : 'L' + lod) }));
+    }));
+    meshes.push(...addInstancedLods({ scene, obj: buildStreetSignPart('cleat'), matrices: cleatM, name: (_p, lod) => 'ltaNameCleat' + (lod === 1 ? '' : 'L' + lod) }));
     const fg = new THREE.PlaneGeometry(1, 1);
     const front = signFaceMesh('ltaSignFaces', fg, atlas.tex, frontM, frontUv, false);
     const back = signFaceMesh('ltaSignBacks', fg, atlas.tex, backM, backUv, true);

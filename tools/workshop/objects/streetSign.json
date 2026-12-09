@@ -1,0 +1,129 @@
+{
+  "title": "3. Street-name sign: green box blades, Chinese plate beneath (square end at the pole, rounded free end)",
+  "shots": {
+    "context": {
+      "pos": [
+        2.6,
+        1.65,
+        4.2
+      ],
+      "target": [
+        0.45,
+        2.75,
+        0
+      ],
+      "fov": 46
+    },
+    "threeq": {
+      "pos": [
+        1.5,
+        2.5,
+        1.5
+      ],
+      "target": [
+        0.45,
+        2.78,
+        0
+      ],
+      "fov": 40
+    },
+    "close": {
+      "pos": [
+        0.55,
+        2.72,
+        0.5
+      ],
+      "target": [
+        0.18,
+        2.8,
+        0
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        0.2,
+        3.05,
+        0.75
+      ],
+      "target": [
+        0.5,
+        2.85,
+        0
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 0.2,
+        "el": 1.2
+      },
+      "envScale": 0.5,
+      "sunScale": 1.3
+    },
+    "edge": {
+      "pos": [
+        1.9,
+        2.95,
+        0.35
+      ],
+      "target": [
+        0.5,
+        2.8,
+        0
+      ],
+      "fov": 30
+    },
+    "end": {
+      "pos": [
+        0.25,
+        2.6,
+        -0.6
+      ],
+      "target": [
+        0.1,
+        2.8,
+        0
+      ],
+      "fov": 40
+    }
+  },
+  "refs": [
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg",
+      "date": "2015-02-20",
+      "licence": "CC BY-SA 3.0 (CEphoto, Uwe Aranas)",
+      "note": "Maxwell Rd blade seen nearly edge-on (top left): box depth, grey edge band, border line, bracket box and bolts"
+    }
+  ],
+  "refCrops": [
+    {
+      "file": "traffic_light/traffic_light_1.jpg",
+      "box": [
+        0,
+        0,
+        560,
+        1050
+      ],
+      "credit": "Singapore Traffic-signs Warning-sign-03, CEphoto / Uwe Aranas, CC BY-SA 3.0"
+    }
+  ],
+  "refBeside": [
+    "edge",
+    "close"
+  ],
+  "sheetExtra": [
+    "edge",
+    "end"
+  ],
+  "baseNote": "the flat planes of origin/am-integrate2 (same lettering)",
+  "numbers": [
+    "one sign as shown: two blades (body + cap each) and two cleats; the post, arm, bands and lettering planes are the game's own",
+    "textures: ssign (albedo, normal, ORM at 512), detail_powder 256 shared; lettering from the game's sign atlas"
+  ],
+  "fallsShort": [
+    "One photograph, nearly edge-on and out of focus: depth (about 60 mm), the grey edge band and the gold-white border line are read from it; the exact corner radius of the real box is not (the photographed end has small rounded corners, while the owner's rule of a square pole end and a fully rounded free end is what is built).",
+    "The photographed sign stands on top of its post on a tapered bracket over a bolted box clamp; the game hangs its blades from the side of a post on an arm with two bands. The mounting was not rebuilt: only cleats and bolts were added to the existing arm.",
+    "Lettering is the existing sign-face texture (correct names, typeface approximated by the game's font); the real lettering is yellowed and slightly raised sheeting.",
+    "No photograph of a Chinese plate; its box follows the English one.",
+    "Arm, bands and post are still the plain cylinders of the sign system. Not yet seen in the running game on a GPU."
+  ]
+}

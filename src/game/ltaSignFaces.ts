@@ -27,6 +27,8 @@ export interface FaceSpec {
    * beside the pole rather than in front of it */
   twin?: FaceSpec;
   blade?: boolean;
+  /** street-name blade: lengths (m) of the English plate and of the Chinese plate under it (0 if none) */
+  bladeLens?: [number, number];
   draw: (g: CanvasRenderingContext2D, W: number, H: number) => void;
 }
 
@@ -622,6 +624,7 @@ export function streetNameFace(name: string, cn: string | null, double: boolean,
     shape: 'rect',
     double,
     blade: true,
+    bladeLens: [w, cn ? cnW : 0],
     draw: (g, W, H) => {
       const ppm = H / h;
       g.clearRect(0, 0, W, H);

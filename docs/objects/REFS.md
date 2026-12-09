@@ -101,6 +101,32 @@ Numbers (single arm): LOD 0 4,614 triangles, LOD 1 710, LOD 2 80; one 1024 set `
 shared galvanised tile. In the game `ltaLampStd` and `ltaLampTwin` keep their names at the street
 level (`L0`, `L2` forms new); the lens meshes are unchanged.
 
-## 3 to 10
+## 3. Street-name sign
 
-See the sections below as they are added; anything not listed is not started.
+Code: `src/game/objects/streetSign.ts`; surfaces: `tools/workshop/bake/recipes/ssign.ts`; workshop
+entry `tools/workshop/entries/streetSign.ts`; sheet: `shots/streetSign.jpg`.
+
+| Page | Date | Licence | Shows |
+| --- | --- | --- | --- |
+| https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg | 2015-02-20 | CC BY-SA 3.0 (CEphoto, Uwe Aranas) | the Maxwell Rd blade nearly edge-on (top left, out of focus) and a second blade far behind |
+
+From the photograph: the blade is a box about 60 mm deep, not a sheet; both faces are dark green
+with a thin pale border line and white lettering gone slightly yellow; the edge all round is a
+plain grey band. That is what was missing from the flat planes of the game. Built: box body and
+half-round free end with arrises, grey band, green faces with rain runs and chalking, galvanised
+angle cleats with bolts at the pole end, for the English plate (0.22 m) and the Chinese plate
+(0.20 m) beneath it. The lettering stays the game's sign faces, now 1 mm off each face of the box.
+
+Numbers (the sheet's sign: two blades and two cleats, with the stand-in post): LOD 0 2,720
+triangles, LOD 1 1,184, LOD 2 952 as captured (these include the workshop's plain post, arm and
+bands, 400-odd triangles). One 512 set `ssign` plus the shared powder-coat tile.
+
+In the game: `FaceSpec` gains `bladeLens`; `pushFace()` gains an optional thickness; new meshes
+`ltaNameBlade`, `ltaNameBladeCap`, `ltaNameBladeCn`, `ltaNameBladeCnCap`, `ltaNameCleat` (and `L0`,
+`L2` forms), listed in `POLE_ATTACHMENTS`.
+
+Falls short: see the sheet (one blurred photograph; mounting not rebuilt; lettering unchanged).
+
+## 4 to 10
+
+See `docs/objects/notes/` and the sections below as they are added.
