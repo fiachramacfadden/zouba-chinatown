@@ -180,6 +180,13 @@ Each row: the same view, same script, before and after, MB after forced collecti
 | Room normals padded to four 16-bit values, colours back to floats (a 6-byte stride is copied to an aligned buffer by ANGLE on Metal) | Chrome | not run | not run | shop close-up total 5426 -> 5383 (noise) | mean pixel difference 1.0/255 |
 | Canvas atlases baked to KTX2 (`npm run textures:bake`: shopfronts, shop signs, upper floors, details, blades) | both | see the totals below (measured together with every cut above) | | | same view; gates pass |
 | Painted-once canvases: carriageway mask (36 MB) and room floors (36 MB) released after upload; one blob-shadow texture per opacity instead of 138 | Chrome | not run | not run | live canvases 397 -> 223 (170 -> 125 MB); GPU IOSurface 198 -> 150; total 5408 -> 5289 (page 1413 -> 1487 is collector noise: JS heap 618 -> 629) | same view, differences are people and traffic only; gates pass |
+| Maxwell's inside (stalls, signs, menu boards, tables, stools, table food) built only within 170 m of the camera and freed outright beyond 230 m (`GameEngine.updateMaxwellInside`, `gpuMemory.freeSubtree`); the shell stays | Chrome | maxwellHall textures 113 -> 6 MB at the hero view | | | each free removes 860 geometries, ~286 materials, 195 textures; probe out and back twice (medium): GL geometries 1821 -> 2639 at the hall -> 1816 back, 2665 -> 1818 the second time; a rebuild takes 109-147 ms |
+| Walk-in rooms freed beyond 170 m of the camera (built within 110), their atlas trimmed to the rows in use | Chrome | interiors textures 64 -> 0 MB at the hero view | | | gates openA-D, first10 pass |
+| Low tier: canvas and image textures at most 1024 px on the GPU (`gpuMemory.capTextureSize`, through three's own resize at upload) | Chrome | GPU IOAccelerator 1489 -> 1086 with the two rows above; total 3854 -> 3537 | not affected | not affected | low still 1.5/255 off the old low |
+| Painted-once canvases baked by content (`canvasBake.ts`): 985 canvases, captured on high and low; each released canvas texture becomes a compressed texture of its bake in place | Chrome | texture estimate 613 -> 229 MB; total 3537 -> 3377 | texture estimate ~1022 -> 402 MB | ~1044 -> 406 MB | same view: mean pixel difference 1.3-1.6/255 in every tier and engine (differences are people and traffic) |
+| | WebKit | texture estimate 377 MB (265 MB of canvases still uncompressed: text laid out differently in WebKit gives another hash) | 540 MB | 551 MB | same |
+| Minimap base: a 700 m window round the player (4.4 MB) instead of the whole town (18 MB), repainted after 140 m | both | ~-14 MB page, the same on the GPU | | | minimap identical in the stills |
+| Medium tier: two close-up crowd bodies in 2048 px maps at once instead of three | both | | up to -51 MB with a crowd close by | | |
 
 ## Totals after the cuts (page + GPU process, MB)
 
@@ -204,3 +211,36 @@ arrays still in the page (people, knockable clutter, shop rooms near the camera)
 per-frame pools about 0.55 GB, about 570 shader programs 0.23 GB, live canvases 105 MB (the minimap's
 18 MB base among them), the browser floor 0.23 GB, and the JavaScript heap. Low is not within reach of
 1.2 GB by releasing copies: the GPU side alone (2.9 GB) needs fewer and smaller things drawn on that tier.
+
+## Totals after round 4 (page + GPU process, MB)
+
+Same view, script and machine as above (Chrome on ANGLE Metal, Apple M5 Max: every Chrome figure on
+this page is from the real GPU, not SwiftShader; WebKit draws through Metal itself). Build with every
+row above, the content-keyed bake (985 canvases) and the named atlases.
+
+| Engine | Tier | Free-running | After forced collection | Previous (after collection) | Budget | Still over (after collection) |
+|---|---|---|---|---|---|---|
+| Chrome | low | 2042 + 2307 = **4349** | 1178 + 2190 = 3368 | 3974 | 1229 | 2139 |
+| Chrome | medium | 1819 + 2840 = **4659** | 1516 + 2769 = 4285 | 4947 | 2560 | 1725 |
+| Chrome | high | 2365 + 3038 = **5403** | 1632 + 2716 = 4348 | 5246 | 4096 | 252 |
+| WebKit | low | 4019 + 2054 = **6073** | 1742 + 2014 = 3756 | 4080 | 1229 | 2527 |
+| WebKit | medium | 4022 + 2448 = **6470** | 2253 + 2417 = 4670 | 5658 | 2560 | 2110 |
+| WebKit | high | 3896 + 2997 = **6893** | 2524 + 2953 = 5477 | 5482 | 4096 | 1381 |
+
+The GPU side fell in every tier (Chrome 2891 / 3519 / 3743 -> 2190 / 2769 / 2716; WebKit 2552 / 3107 /
+3333 -> 2014 / 2417 / 2953). Textures are no longer the largest item: at low the GPU process is now
+about 0.78 GB of buffers and textures (IOAccelerator), 0.47 GB of per-frame pools, 0.40 GB of driver
+malloc (shader programs), 0.36 GB of unmapped graphics memory and 0.1 GB of canvases. The page
+(1.2-2.5 GB after a collection) is now the bigger half of what is left in WebKit.
+
+What is still over, and why:
+- **Low (both engines)**: the GPU floor alone (browser 0.23 GB, per-frame pools ~0.45 GB, ~560
+  programs ~0.4 GB with their driver state) is about 1.1 GB before any content. Getting under 1.2 GB
+  needs a different low tier: fewer shader variants (one lit material family instead of ~560
+  programs), no post chain, and world streaming by cell so the far town is not built at all. The
+  page side (1.2-1.7 GB) needs the same: the town's builders run for the whole map today.
+- **Medium**: the same floor plus ~0.6 GB of geometry on the GPU and 1.5-2.3 GB of page.
+- **High (Chrome)**: 252 MB over after a collection; the 4096 px shadow map (128 MB) and ~0.9 GB of
+  geometry are the next levers that do not lower what high shows.
+- **WebKit page**: about 0.6-0.9 GB above Chrome's for the same content (see the unexplained table),
+  and 150 MB of canvases that miss the bake because WebKit measures text differently.

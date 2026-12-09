@@ -140,6 +140,18 @@ Textures painted on a canvas at run time cannot be KTX2 files as they stand. Rul
 - Do not bake a canvas whose layout depends on `measureText` (the bake is painted with the baking
   machine's fonts, the layout would be computed with the player's), one that is read back with
   `getImageData`, repainted, or drawn into another canvas.
+- Every other painted-once canvas is baked **by content**, with nothing to name (`canvasBake.ts`).
+  From the first module on, each 2D canvas keeps a hash of what is drawn on it (every call, argument
+  and style, the size, the hash of any canvas drawn into it, the URL of any image). When the engine
+  releases a static canvas after upload, the hash goes with the released source; if the bake has
+  `/baked/h<hash>-<w>x<h>-<f|n><c|d>.png`, the engine's sweep turns that texture into a compressed
+  texture of the file in place (same object, same sampling; `ktx.swapToBaked`). The same bake run
+  captures them on the high and low tiers (`BAKE_TIERS`) and walks the camera past the walk-in rooms
+  so those built on demand are seen. These entries are valid for any source tree (`b: "content"`): a
+  canvas whose drawing changes gets a new hash and is painted live until the next bake, never shown
+  stale. A canvas drawn from an ImageBitmap, a video or an untracked canvas gets no hash and stays a
+  canvas. Another engine that lays text out differently also gets a different hash for that canvas,
+  so it keeps its own; `?canvasbake=0` turns the recorder off.
 - Bake on a Mac: the atlases are painted with the fonts the game's look was designed with (PingFang,
   Songti, Kaiti). The bake cannot run in the deploy build: its files travel in the prebuilt pack (above),
   and `tools/textures/baked.json` is committed.
