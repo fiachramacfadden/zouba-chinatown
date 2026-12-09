@@ -100,7 +100,9 @@ export const ITEMS: Record<string, HeroItem> = {
       root.add(table);
       root.updateMatrixWorld(true);
       root.userData.stats = { glassTris: iced.tris + hot.tris };
-      const frame = new THREE.Box3().setFromObject(iced.group, true).union(new THREE.Box3().setFromObject(hot.group, true));
+      // frame the mugs themselves, not the marks they leave on the table or the straw's far end
+      const frame = new THREE.Box3();
+      for (const g of [iced.group, hot.group]) g.traverse((c) => { if ((c as THREE.Mesh).isMesh && !c.userData.tableMark && (c as THREE.Mesh).material && ((c as THREE.Mesh).material as THREE.Material).userData.mirror && !((c as THREE.Mesh).material as THREE.Material).transparent) frame.expandByObject(c, true); });
       return { root, shots: S.kopi_glass, frame, bounce: [0.7, 0.69, 0.66] };
     },
   },
