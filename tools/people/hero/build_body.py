@@ -236,24 +236,90 @@ def build(name):
 
 # ---------------------------------------------------------------------------------------- export
 
-# The base mesh's UV islands (u0, u1, v0, v1) that make up the head, and where each goes in the head's own atlas.
-HEAD_ISLANDS = [
-    ((0.630, 1.000, 0.140, 0.830), (0.000, 0.800, 0.000, 1.000)),  # head and ears
-    ((0.005, 0.080, 0.540, 0.640), (0.810, 0.995, 0.760, 0.990)),  # right eye socket
-    ((0.082, 0.156, 0.540, 0.640), (0.810, 0.995, 0.510, 0.740)),  # left eye socket
-    ((0.755, 0.930, 0.005, 0.139), (0.810, 0.995, 0.330, 0.470)),  # inside of the mouth
-]
+NOSE_TIP = 294  # base-mesh vertex at the tip of the nose (the topology never changes)
+
+# The head's own atlas is twice as tall as it is wide (the head island of the base layout has that shape), and the
+# face is magnified in it: the layout is warped about the nose so the face gets about twice the texels of the scalp.
+HEAD_ASPECT = 0.5  # texture width / height
+HEAD_WARP = (1.0, 0.9)  # magnification at the nose is 1 + k per axis; the far edges shrink by the same factor
+HEAD_LEVEL = 1  # subdivision level of the hero head
 
 
-def head_uv(uv):
-    """Remap atlas UVs to the head atlas; returns (uv, mask of UVs that belong to the head)."""
-    out = uv.copy()
-    is_head = np.zeros(len(uv), bool)
-    for (a0, a1, b0, b1), (c0, c1, d0, d1) in HEAD_ISLANDS:
-        m = (uv[:, 0] > a0) & (uv[:, 0] < a1) & (uv[:, 1] > b0) & (uv[:, 1] < b1)
-        out[m, 0] = c0 + (uv[m, 0] - a0) / (a1 - a0) * (c1 - c0)
-        out[m, 1] = d0 + (uv[m, 1] - b0) / (b1 - b0) * (d1 - d0)
+def _warp(t, c, k):
+    """Monotonic map of 0..1 onto itself that magnifies around c by (1 + k)."""
+    s = np.where(t >= c, (t - c) / max(1 - c, 1e-9), (c - t) / max(c, 1e-9))
+    s2 = (1 + k) * s / (1 + k * s)
+    return np.where(t >= c, c + s2 * (1 - c), c - s2 * c)
+
+
+def head_islands(b):
+    """Faces of the head by UV island: {'head', 'socket_l', 'socket_r', 'mouth'} -> face mask over all faces."""
+    isl = b.uv_islands()
+    body = np.zeros(len(b.faces), bool)
+    body[b.group_faces("body")] = True
+    head_id = isl[np.nonzero((b.faces == NOSE_TIP).any(axis=1) & body)[0][0]]
+    head = (isl == head_id) & body
+    hv = np.zeros(b.n, bool)
+    hv[b.faces[head].ravel()] = True
+    out = {"head": head}
+    sizes = np.bincount(isl[body])
+    for i in np.unique(isl[body]):
+        if i == head_id or sizes[i] > 2000:
+            continue
+        m = (isl == i) & body
+        if not hv[b.faces[m].ravel()].any():
+            continue  # not joined to the head
+        c = b.v[b.faces[m].ravel()].mean(axis=0)
+        key = "mouth" if abs(c[0]) < 0.005 else "socket_l" if c[0] > 0 else "socket_r"
+        out[key] = m
+    return out
+
+
+_head_uv_cache = {}
+
+
+def head_uv(b):
+    """The head atlas: per-UV-index coordinates (same indexing as b.vt, v up) and the mask of head faces."""
+    if id(b) in _head_uv_cache:
+        return _head_uv_cache[id(b)]
+    out = b.vt.copy()
+    isl = head_islands(b)
+    is_head = np.zeros(len(b.faces), bool)
+    for m in isl.values():
         is_head |= m
+    m = isl["head"]
+    ui = np.unique(b.fuv[m])
+    lo, hi = b.vt[ui].min(axis=0), b.vt[ui].max(axis=0)
+    t = (b.vt[ui] - lo) / (hi - lo)
+    f = np.nonzero(m & (b.faces == NOSE_TIP).any(axis=1))[0][0]
+    c = ((b.vt[b.fuv[f][list(b.faces[f]).index(NOSE_TIP)]]) - lo) / (hi - lo)
+    pad = 0.004
+    for k in range(2):
+        out[ui, k] = pad + (1 - 2 * pad) * _warp(t[:, k], c[k], HEAD_WARP[k])
+    # the small islands (eye sockets, inside of the mouth) go in the largest free squares the head leaves
+    import native
+    R = 256
+    tri = np.concatenate([b.fuv[m][:, [0, 1, 2]], b.fuv[m][:, [0, 2, 3]]])
+    face, _ = native.raster_uv(np.stack([out[:, 0], 1 - out[:, 1]], 1), tri, R, R)
+    from scipy import ndimage
+    free = ndimage.binary_erosion(face < 0, iterations=3, border_value=1)
+    for key, size in (("mouth", 0.11), ("socket_l", 0.075), ("socket_r", 0.075)):
+        n = int(size * R)
+        # a free n x n block (texture space is 1:2, so a square in the texture is n wide and n/2 tall in uv)
+        nh = max(2, int(n * HEAD_ASPECT))
+        ok = ndimage.minimum_filter(free.astype(np.uint8), size=(nh, n), origin=(-(nh // 2), -(n // 2)))
+        ys, xs = np.nonzero(ok)
+        if len(ys) == 0:
+            raise RuntimeError("no room in the head atlas for " + key)
+        j = np.argmax(xs + ys)  # toward the bottom-right corner
+        x0, y0 = xs[j] / R, ys[j] / R
+        free[ys[j]:ys[j] + nh, xs[j]:xs[j] + n] = False
+        ui2 = np.unique(b.fuv[isl[key]])
+        lo2, hi2 = b.vt[ui2].min(axis=0), b.vt[ui2].max(axis=0)
+        k2 = min(size / (hi2[0] - lo2[0]), size * HEAD_ASPECT / (hi2[1] - lo2[1])) * 0.9
+        out[ui2, 0] = x0 + size / 2 + (b.vt[ui2, 0] - (lo2[0] + hi2[0]) / 2) * k2
+        out[ui2, 1] = 1 - (y0 + size * HEAD_ASPECT / 2) + (b.vt[ui2, 1] - (lo2[1] + hi2[1]) / 2) * k2 / HEAD_ASPECT * HEAD_ASPECT
+    _head_uv_cache[id(b)] = (out, is_head)
     return out, is_head
 
 
@@ -288,10 +354,12 @@ def write_skeleton(g, skel, bones):
     return root, skin
 
 
-def surface(b, v, Wm, expr, level, groups=("body",), remap=True, rigid_to=None):
+def surface(b, v, Wm, expr, level, groups=("body",), remap=True, rigid_to=None, faces=None, uv=None, extra=None, sculpt=None):
     """A surface of the base mesh at a subdivision level, as render vertices.
-    Returns dict(pos, nrm, uv, tris, W, expr, is_head (per triangle), vsrc (render vertex -> subdivided vertex))."""
-    bf = b.group_faces(*groups)
+    faces: explicit face subset (overrides groups). uv: per-UV-index coordinates to use instead of the base layout.
+    extra: {name: per-base-vertex array} carried through the subdivision.
+    Returns dict(pos, nrm, uv, tris, W, expr, is_head (per triangle), vsrc (render vertex -> subdivided vertex), extra)."""
+    bf = b.group_faces(*groups) if faces is None else faces
     used = np.unique(b.faces[bf])
     re = np.full(b.n, -1)
     re[used] = np.arange(len(used))
@@ -301,24 +369,42 @@ def surface(b, v, Wm, expr, level, groups=("body",), remap=True, rigid_to=None):
         Wb = np.zeros_like(Wb)
         Wb[:, rigid_to] = 1
     E = {k: d[used] for k, d in expr.items()}
-    UV = b.vt
+    X = {k: np.asarray(d, np.float64)[used] for k, d in (extra or {}).items()}
+    if uv is not None:
+        UV, fh = uv, np.zeros(len(bf), bool)
+    elif remap:
+        UV, is_head_face = head_uv(b)
+        fh = is_head_face[bf]
+    else:
+        UV, fh = b.vt, np.zeros(len(bf), bool)
+    UB = b.vt  # the base layout too: the base mesh's own mask textures are read through it
+    n_prev, edge_ends, n_faces_prev = len(P), None, len(quads)
     for _ in range(level):
+        n_prev, n_faces_prev = len(P), len(quads)
         S, nq = mhlib.subdivision_matrix(len(P), quads)
+        edge_ends = mhlib.subdivision_matrix.last_edges
         Su, nfuv = mhlib.uv_subdivision(len(UV), fuv)
-        P, Wb, UV = S @ P, S @ Wb, Su @ UV
+        P, Wb, UV, UB = S @ P, S @ Wb, Su @ UV, Su @ UB
         E = {k: S @ d for k, d in E.items()}
+        X = {k: S @ d for k, d in X.items()}
         quads, fuv = nq, nfuv
+        fh = np.repeat(fh, 4)
     tris_v = mhlib.quads_to_tris(quads)
     nrm = mhlib.tri_normals(P, tris_v)
+    if sculpt is not None:
+        P = P + sculpt(P, nrm)
+        nrm = mhlib.tri_normals(P, tris_v)
     vmap, uvmap, rq = mhlib.weld_corners(quads, fuv)
-    uv, uv_head = head_uv(UV[uvmap]) if remap else (UV[uvmap], np.zeros(len(uvmap), bool))
     tris = mhlib.quads_to_tris(rq)
-    is_head = uv_head[tris].all(axis=1)
+    is_head = np.concatenate([fh, fh])
     en = {}
     for k, d in E.items():  # normal deltas, so expressions shade correctly
         n2 = mhlib.tri_normals(P + d, tris_v)
         en[k] = (d[vmap], (n2 - nrm)[vmap])
-    return dict(pos=P[vmap], nrm=nrm[vmap], uv=np.stack([uv[:, 0], 1 - uv[:, 1]], 1), tris=tris, W=Wb[vmap], expr=en, is_head=is_head, vsrc=vmap)
+    uvr = UV[uvmap]
+    return dict(pos=P[vmap], nrm=nrm[vmap], uv=np.stack([uvr[:, 0], 1 - uvr[:, 1]], 1), tris=tris, W=Wb[vmap], expr=en, is_head=is_head, vsrc=vmap,
+                extra={k: d[vmap] for k, d in X.items()}, quads=rq, uv_base=UB[uvmap],
+                sub=dict(P=P, N=nrm, n_prev=n_prev, n_faces_prev=n_faces_prev, edge_ends=edge_ends, quads=quads))
 
 
 def sub_mesh(s, tri_mask):
@@ -330,21 +416,69 @@ def sub_mesh(s, tri_mask):
     return used, re[t]
 
 
-def export(name, b, v, skel, bones, Wm, expr, levels=(1, 0)):
+def sculptor(name, b, v):
+    """The character's sculpt as a function (positions, normals) -> displacement, or None."""
+    char = importlib.import_module(f"characters.{name}")
+    if not getattr(char, "SCULPT", None):
+        return None
+    import landmarks
+    import sculpt
+    return sculpt.Sculpt(char, landmarks.find(b, v), b, v)
+
+
+def hero_parts(name, b, v, Wm, expr, lod=0, extra=None):
+    """The skin of one level of detail as render meshes: {'head': ..., 'body': ...}, each a surface dict cut to
+    its own triangles. The head is one subdivision finer than the body; its edge is put exactly on the body's."""
+    sc = sculptor(name, b, v)
+    lb = 1 if lod == 0 else 0
+    lh = lb + (1 if lod == 0 else 1)
+    body = surface(b, v, Wm, expr, lb, extra=extra, sculpt=sc)
+    head = surface(b, v, Wm, expr, lh, extra=extra, sculpt=sc)
+    # the seam: subdivided vertices used by both head and body faces
+    q = head["sub"]["quads"]
+    nq = len(q)
+    fh = head["is_head"][:nq]
+    in_head = np.zeros(len(head["sub"]["P"]), bool)
+    in_body = np.zeros(len(head["sub"]["P"]), bool)
+    in_head[q[fh].ravel()] = True
+    in_body[q[~fh].ravel()] = True
+    seam = np.nonzero(in_head & in_body)[0]
+    Pb, Nb = body["sub"]["P"], body["sub"]["N"]
+    n_prev, nf = head["sub"]["n_prev"], head["sub"]["n_faces_prev"]
+    ee = head["sub"]["edge_ends"]
+    Ph, Nh = head["sub"]["P"].copy(), head["sub"]["N"].copy()
+    old = seam[seam < n_prev]
+    Ph[old], Nh[old] = Pb[old], Nb[old]
+    new = seam[seam >= n_prev + nf]
+    ends = ee[new - n_prev - nf]
+    Ph[new] = Pb[ends].mean(axis=1)
+    nn = Nb[ends].sum(axis=1)
+    Nh[new] = nn / np.linalg.norm(nn, axis=1, keepdims=True)
+    head["pos"], head["nrm"] = Ph[head["vsrc"]], Nh[head["vsrc"]]
+    return {"head": cut(head, head["is_head"]), "body": cut(body, ~body["is_head"])}, head, body
+
+
+def cut(s, tri_mask):
+    """A surface dict reduced to a subset of its triangles."""
+    used, t = sub_mesh(s, tri_mask)
+    out = dict(pos=s["pos"][used], nrm=s["nrm"][used], uv=s["uv"][used], uv_base=s["uv_base"][used], tris=t, W=s["W"][used],
+               expr={k: (dp[used], dn[used]) for k, (dp, dn) in s["expr"].items()}, extra={k: d[used] for k, d in s["extra"].items()})
+    return out
+
+
+def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
     os.makedirs(f"{ROOT}/public/models/hero", exist_ok=True)
-    for li, level in enumerate(levels):
-        s = surface(b, v, Wm, expr, level)
+    for li in lods:
+        level = 1 if li == 0 else 0
+        parts, _, _ = hero_parts(name, b, v, Wm, expr, li)
         g = glbio.GlbWriter()
         root, skin = write_skeleton(g, skel, bones)
-        for part, mask in (("head", s["is_head"]), ("body", ~s["is_head"])):
-            used, t = sub_mesh(s, mask)
-            ji, jw = top4(s["W"][used])
-            morphs = None
-            if part == "head":
-                morphs = {k: (dp[used], dn[used]) for k, (dp, dn) in s["expr"].items()}
-            m = g.mesh(f"{name}_{part}", s["pos"][used], s["nrm"][used], t, uv=s["uv"][used], joints=ji, weights=jw, morphs=morphs, material=f"hero_{part}_skin")
+        for part, s in parts.items():
+            ji, jw = top4(s["W"])
+            morphs = s["expr"] if part == "head" else None
+            m = g.mesh(f"{name}_{part}", s["pos"], s["nrm"], s["tris"], uv=s["uv"], joints=ji, weights=jw, morphs=morphs, material=f"hero_{part}_skin")
             g.node(f"{name}_{part}", root, mesh=m, skin=skin)
-            print(f"  lod{li} {part}: {len(used)} vertices, {len(t)} triangles")
+            print(f"  lod{li} {part}: {len(s['pos'])} vertices, {len(s['tris'])} triangles")
         head_bone = bones.index("Head")
         extra = [("mouth", ("helper-upper-teeth", "helper-lower-teeth", "helper-tongue"), "hero_mouth", min(level + 1, 2)),
                  ("lashes", tuple(g for g in b.groups if "eyelashes" in g), "hero_lashes", level)]
@@ -358,7 +492,11 @@ def export(name, b, v, skel, bones, Wm, expr, levels=(1, 0)):
         eye = b.vgroups["helper-l-eye"]
         er = float(np.linalg.norm(v[eye] - v[eye].mean(axis=0), axis=1).mean())
         tgt = b.joint(v, "joint-l-eye-target") - b.joint(v, "joint-l-eye")
-        g.j["nodes"][root]["extras"] = {"eyeRadius": er, "eyeAimL": (tgt / np.linalg.norm(tgt)).tolist(), "stature": float(v[b.vgroups["body"], 1].max())}
+        import landmarks
+        Lm = landmarks.find(b, v)
+        ec = Lm["eye_l"]
+        lids = [float((Lm["lid_up_l"][1] - ec[1]) / er), float((Lm["lid_lo_l"][1] - ec[1]) / er), float((Lm["canthus_in_l"][0] - ec[0]) / er), float((Lm["canthus_out_l"][0] - ec[0]) / er)]
+        g.j["nodes"][root]["extras"] = {"rest": getattr(importlib.import_module(f"characters.{name}"), "REST", {}), "lids": lids, "eyeRadius": er, "eyeAimL": (tgt / np.linalg.norm(tgt)).tolist(), "stature": float(v[b.vgroups["body"], 1].max())}
         path = f"{ROOT}/public/models/hero/{name}_body_lod{li}.glb"
         g.save(path)
         print(f"  -> {os.path.relpath(path, ROOT)} {os.path.getsize(path) / 1e6:.2f} MB")

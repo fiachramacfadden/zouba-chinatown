@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildEyes, type HeroEyes } from './heroEyes';
+import { loadSkinMaps, loadSkinTexture, makeSkinMaterial } from './heroSkin';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type HeroLod = 0 | 1 | 2 | 3;
@@ -36,7 +37,7 @@ export class HeroPerson {
   private morphed: THREE.SkinnedMesh[] = [];
   eyes: HeroEyes | null = null;
   /** Numbers written by the asset build (eye radius, stature). */
-  info: { eyeRadius: number; stature: number } = { eyeRadius: 0.0137, stature: 1.55 };
+  info: { eyeRadius: number; stature: number; lids?: number[]; rest?: Record<string, number> } = { eyeRadius: 0.0137, stature: 1.55 };
   /** Hip height of her bind pose over the clips' own (the clips' root motion is scaled by this). */
   hipScale = 1;
   time = 0;
@@ -49,10 +50,17 @@ export class HeroPerson {
   setExpression(w: Record<string, number>, reset = true) {
     for (const h of this.morphed) {
       if (!h.morphTargetDictionary || !h.morphTargetInfluences) continue;
-      if (reset) h.morphTargetInfluences.fill(0);
+      if (reset) {
+        h.morphTargetInfluences.fill(0);
+        for (const [k, v] of Object.entries(this.info.rest ?? {})) {
+          const i = h.morphTargetDictionary[k];
+          if (i !== undefined) h.morphTargetInfluences[i] = v;
+        }
+      }
       for (const [k, v] of Object.entries(w)) {
         const i = h.morphTargetDictionary[k];
-        if (i !== undefined) h.morphTargetInfluences[i] = v;
+        // a shape on top of the resting face: lids and lips never open past their rest by accident
+        if (i !== undefined) h.morphTargetInfluences[i] = Math.min(1, (reset ? this.info.rest?.[k] ?? 0 : 0) + v);
       }
     }
   }
@@ -127,7 +135,22 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
   hero._adopt(body.scene, anim.clips, anim.hip);
   const clay = opts.clay ? new THREE.MeshStandardMaterial({ color: '#a8a49c', roughness: 0.66, metalness: 0 }) : null;
   if (clay) for (const m of hero.meshes) m.material = clay;
+  else {
+    const headMaps = await loadSkinMaps(name, 'head');
+    const headSkin = makeSkinMaterial(headMaps);
+    for (const m of hero.meshes) if (m.name.endsWith('_head')) m.material = headSkin;
+  }
   const eL = hero.bones.get('HeroEyeL'), eR = hero.bones.get('HeroEyeR');
-  if (eL && eR) hero.eyes = buildEyes(eL, eR, hero.info.eyeRadius, clay ?? new THREE.MeshStandardMaterial({ color: '#e8e4de', roughness: 0.3 }), lod === 0 ? 48 : 24);
+  if (eL && eR) {
+    const eyeMat = clay ?? { map: await loadSkinTexture(`/textures/hero/${name}_eye.webp`, true) };
+    hero.eyes = buildEyes(eL, eR, hero.info.eyeRadius, eyeMat, lod === 0 ? 64 : 24);
+    const lids = (hero.info as { lids?: number[] }).lids;
+    if (lids && !clay) for (const m of [hero.eyes.left, hero.eyes.right]) {
+      const u = (m.material as THREE.Material).userData.eye;
+      u.lidRest = new THREE.Vector4(...lids);
+      u.eyeLids.value.set(...lids);
+    }
+  }
+  if (!clay) for (const m of hero.meshes) if (m.name.endsWith('_lashes')) m.material = new THREE.MeshStandardMaterial({ color: '#0c0a09', roughness: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
   return hero;
 }

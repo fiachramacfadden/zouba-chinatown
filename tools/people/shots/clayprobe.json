@@ -1,0 +1,5 @@
+{
+ "f": {"cam": {"pos": [0, 1.44, 1.6], "target": [0, 1.425, 0.06], "fov": 10}, "clay": true, "light": "studioTop", "w": 700, "h": 840},
+ "q": {"cam": {"pos": [0, 1.44, 1.6], "target": [0, 1.425, 0.06], "fov": 10}, "clay": true, "yaw": -40, "light": "studioSide", "w": 700, "h": 840},
+ "p": {"cam": {"pos": [0, 1.44, 1.6], "target": [0, 1.425, 0.06], "fov": 10}, "clay": true, "yaw": -90, "w": 700, "h": 840}
+}

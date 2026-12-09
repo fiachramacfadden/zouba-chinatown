@@ -1,0 +1,666 @@
+"""Human skin, baked from code. One recipe for every character: the parameters (age, tone, sun, oil) come from
+the character file. Sizes are millimetres on the surface.
+
+Maps written for a surface (all in the surface's own UV atlas):
+  albedo   sRGB colour
+  normal   tangent space, matches three.js's derivative frame (see bake.normal_map)
+  packed   R ambient occlusion, G roughness, B thinness (light through ears, nose wings), A specular level
+"""
+import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+import bake
+from bake import smooth
+
+MM = 0.001
+
+
+def lin2srgb(x):
+    x = np.clip(x, 0, 1)
+    return np.where(x < 0.0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - 0.055)
+
+
+def srgb2lin(x):
+    x = np.asarray(x, float)
+    return np.where(x < 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+
+
+# Absorption of the two pigments per RGB band (relative). Melanin takes blue hardest; haemoglobin takes green and
+# blue and leaves red, which is why blood shows as red and veins as blue-grey.
+SIGMA_MEL = np.array([0.55, 1.05, 1.75])
+SIGMA_HEM = np.array([0.10, 1.25, 0.95])
+DERMIS = np.array([0.90, 0.84, 0.78])  # linear reflectance of skin with no pigment
+
+
+def skin_colour(mel, hem, sallow=0.0):
+    """Linear RGB from pigment amounts (arrays)."""
+    c = DERMIS[None, :] * np.exp(-mel[:, None] * SIGMA_MEL[None, :]) * np.exp(-hem[:, None] * SIGMA_HEM[None, :])
+    if np.ndim(sallow) or sallow:
+        c = c * np.exp(-np.asarray(sallow)[..., None] * np.array([0.0, 0.10, 0.55])[None, :])
+    return c
+
+
+def polyline(points, spacing_mm=0.25):
+    """Resample a polyline (Catmull-Rom through the points) at an even spacing."""
+    p = np.asarray(points, float)
+    if len(p) < 2:
+        return p
+    q = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])
+    out = []
+    for i in range(len(p) - 1):
+        p0, p1, p2, p3 = q[i], q[i + 1], q[i + 2], q[i + 3]
+        n = max(2, int(np.linalg.norm(p2 - p1) / (spacing_mm * MM)))
+        t = np.linspace(0, 1, n, endpoint=False)[:, None]
+        out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    out.append(p[-1:])
+    return np.concatenate(out)
+
+
+class Curves:
+    """A set of named creases: polylines on the surface with a depth and width along them."""
+
+    def __init__(self, surf):
+        self.surf = surf
+        self.P, self.sid, self.t, self.depth, self.width = [], [], [], [], []
+        self.n = 0
+
+    def add(self, pts, depth_mm, width_mm, taper=(0.25, 0.25), snap=True, spacing=0.2):
+        p = polyline(pts, spacing)
+        if snap:
+            p = self.surf.snap(p)[0]
+        t = np.linspace(0, 1, len(p))
+        k = smooth(t, 0, max(taper[0], 1e-6)) * (1 - smooth(t, 1 - max(taper[1], 1e-6), 1))
+        self.P.append(p)
+        self.sid.append(np.full(len(p), self.n))
+        self.t.append(t)
+        self.depth.append(depth_mm * (0.25 + 0.75 * k))
+        self.width.append(width_mm * (0.5 + 0.5 * k))
+        self.n += 1
+        return self
+
+    def field(self):
+        self.Pc = np.concatenate(self.P)
+        self.dc, self.wc = np.concatenate(self.depth), np.concatenate(self.width)
+        return bake.Field(self.Pc, np.concatenate(self.sid))
+
+    def groove(self, q, reach=4.0):
+        """Height (mm, negative) of the creases at points q: a narrow V with a soft shoulder."""
+        f = self.field()
+        d, i = f.nearest(q, reach)
+        hit = np.isfinite(d)
+        h = np.zeros(len(q), np.float32)
+        w, dep = self.wc[i[hit]], self.dc[i[hit]]
+        x = d[hit] / w
+        h[hit] = -dep * (0.7 * np.exp(-x * x * 2.2) + 0.3 * np.exp(-x * x * 0.22))
+        return h, np.where(hit, d, np.inf)
+
+
+def ndimage_blur(hs, values, mm):
+    return hs.tex.blur_mm(values, mm)
+
+
+def thin_out(P, r_mm):
+    """Drop points closer than r to an earlier point (cheap blue noise). r_mm may be per point."""
+    r = np.broadcast_to(np.asarray(r_mm, float), (len(P),)) * MM
+    kd = cKDTree(P)
+    pairs = kd.query_pairs(float(r.max()), output_type="ndarray")
+    if len(pairs) == 0:
+        return np.ones(len(P), bool)
+    d = np.linalg.norm(P[pairs[:, 0]] - P[pairs[:, 1]], axis=1)
+    close = d < np.minimum(r[pairs[:, 0]], r[pairs[:, 1]])
+    keep = np.ones(len(P), bool)
+    keep[pairs[close, 1]] = False  # the later of each pair goes; good enough, and order-independent of texture size
+    return keep
+
+
+def blobs(q, centres, radius_mm, seed, rough=0.45, soft=0.25):
+    """Irregular spots: 0..1 coverage of points q by blobs (per-blob radius), edges broken up by noise."""
+    out = np.zeros(len(q), np.float32)
+    which = np.zeros(len(q), np.int64)
+    if len(centres) == 0:
+        return out, which
+    radius_mm = np.broadcast_to(np.asarray(radius_mm, float), (len(centres),))
+    kd = cKDTree(centres)
+    rmax = float(radius_mm.max()) * 1.6
+    d, i = kd.query(q, distance_upper_bound=rmax * MM, workers=-1)
+    hit = np.isfinite(d)
+    r = radius_mm[i[hit]]
+    n = bake.noise3(q[hit], np.maximum(r.mean() * 0.9, 0.6), seed, octaves=3)
+    x = d[hit] / MM / r * (1 + rough * n)
+    out[hit] = 1 - smooth(x, 1 - soft, 1 + soft)
+    which[hit] = i[hit]
+    return out, which
+
+
+class HeadSkin:
+    """Bakes the head. `char.SKIN` gives the knobs; anything missing takes the default below."""
+
+    DEFAULT = dict(
+        tone=(198, 152, 120),   # mean sRGB of sunlit cheek skin
+        age=58,                 # years: drives wrinkle depth and count, spots, pore size
+        sun=0.6,                # lifetime sun: spots, mottling, melasma (0..1)
+        oil=0.5,                # sebum: specular level and smoothness of the T-zone (0..1)
+        flush=0.5,              # redness of cheeks, nose, ears (0..1)
+        seed=7,
+    )
+
+    def __init__(self, char, s, L, res, masks_dir, occ_mesh=None):
+        self.k = dict(self.DEFAULT, **getattr(char, "SKIN", {}))
+        self.s, self.L, self.res = s, L, res
+        self.rng = np.random.default_rng(self.k["seed"])
+        self.tex = bake.Texels(s, res)
+        t = self.tex
+        self.P = t.P.astype(np.float64)
+        self.N = t.N.astype(np.float64)
+        # surface samples for growing lines: every 3rd texel is plenty (about 0.3 mm apart)
+        # (a random subset: a regular one leaves a lattice that shows up as ripples in the lines)
+        sub = np.sort(self.rng.choice(len(self.P), size=min(len(self.P), 1_600_000), replace=False))
+        self.surf = bake.Surface(self.P[sub], self.N[sub])
+        self.masks_dir = masks_dir
+        self.age_k = float(np.clip((self.k["age"] - 25) / 45.0, 0, 1.2))  # 0 at 25, 1 at 70
+        self.regions()
+
+    # ------------------------------------------------------------------ regions
+    def base_mask(self, name):
+        """One of the base mesh's own mask textures (lips, eyelids, ears, face ...) at the texels, 0..1."""
+        from PIL import Image
+
+        m = np.asarray(Image.open(f"{self.masks_dir}/mpfb_{name}.jpg").convert("L"), np.float32) / 255.0
+        uvb = self.tex.interp(self.s["uv_base"])
+        x = uvb[:, 0] * m.shape[1] - 0.5
+        y = (1 - uvb[:, 1]) * m.shape[0] - 0.5
+        return ndimage.map_coordinates(m, [y, x], order=1, mode="nearest")
+
+    def near(self, pts, mm):
+        """Gaussian falloff (1 at the points, sigma mm) of the distance to a point set."""
+        pts = np.atleast_2d(pts)
+        d, _ = cKDTree(pts).query(self.P, workers=-1)
+        return np.exp(-0.5 * (d / (mm * MM)) ** 2).astype(np.float32), d / MM
+
+    def regions(self):
+        L, P, N = self.L, self.P, self.N
+        R = {}
+        u = L["face_h"] / 0.105  # face size relative to the average woman
+        self.u = u
+        R["lips"] = self.base_mask("lips")
+        R["lidmask"] = self.base_mask("eyelids")
+        R["ear"] = self.base_mask("ears")
+        R["face"] = self.base_mask("face")
+        x, y, z = P[:, 0], P[:, 1], P[:, 2]
+        ax = np.abs(x)
+        eye_y = L["eye_l"][1]
+        brow_y = L["brow_l"][1]
+        frontal = smooth(N[:, 2], -0.1, 0.5)
+        # which parts of the atlas are the inside of the mouth and the eye sockets (their own islands)
+        uv = self.tex.interp(self.s["uv"])
+        R["inner"] = self.tex.interp(self.s["extra"]["inner"]).astype(np.float32)
+        skin = 1 - R["inner"]
+        lid_pts = np.concatenate([polyline(self._loop(L["lid_l"]), 0.3), polyline(self._loop(L["lid_r"]), 0.3)])
+        g, d_lid = self.near(lid_pts, 6)
+        self.d_lid = d_lid
+        lip_pts = polyline(self._loop(L["lip_line"], closed=False), 0.3)
+        self.lip_pts = lip_pts
+        _, d_lipline = self.near(lip_pts, 5)
+        self.d_lipline = d_lipline
+        R["eye_area"] = smooth(d_lid, 24 * u, 6 * u) * skin
+        R["under_eye"] = smooth(d_lid, 16 * u, 4 * u) * smooth(y, eye_y - 0.001, eye_y - 0.006) * skin * smooth(ax, 0.046 * u, 0.038 * u)
+        R["upper_lid"] = smooth(d_lid, 11 * u, 3 * u) * smooth(y, eye_y + 0.002, eye_y + 0.006) * skin * smooth(y, brow_y - 0.002, brow_y - 0.008)
+        out = np.where(x[:, None] > 0, L["canthus_out_l"][None, :], L["canthus_out_r"][None, :])
+        rel = P - out
+        lat = rel[:, 0] * np.sign(x)
+        d_out = np.linalg.norm(rel, axis=1) / MM
+        ang = np.degrees(np.arctan2(rel[:, 1], np.maximum(np.hypot(lat, rel[:, 2]), 1e-6) * np.sign(lat)))
+        R["crow"] = smooth(lat, 0.001, 0.006) * smooth(d_out, 30 * u, 14 * u) * smooth(np.abs(ang - 2), 62, 40) * skin
+        self.canthus, self.crow_ang, self.d_out = out, ang, d_out
+        R["forehead"] = smooth(y, brow_y + 0.003, brow_y + 0.012) * frontal * skin
+        R["glabella"] = np.exp(-0.5 * ((x / 0.011) ** 2 + ((y - (brow_y - 0.002)) / 0.012) ** 2)) * frontal * skin
+        # nose: distance to the ridge (nasion to tip) and the wings
+        ridge = polyline([L["nasion"], (L["nasion"] + L["nose_tip"]) / 2 + [0, 0, 0.004], L["nose_tip"]], 0.5)
+        wings = np.concatenate([ridge, [L["ala_l"], L["ala_r"]], polyline([L["ala_l"], L["nose_tip"], L["ala_r"]], 0.5)])
+        _, d_nose = self.near(wings, 8)
+        R["nose"] = smooth(d_nose, 13 * u, 6 * u) * smooth(y, L["subnasale"][1] - 0.004, L["subnasale"][1] + 0.002) * skin
+        tip, _ = self.near(np.array([L["nose_tip"], L["ala_l"], L["ala_r"]]), 9 * u)
+        R["nose_tip"] = tip * skin
+        cheek_c = np.array([[0.047 * u, eye_y - 0.036 * u, 0], [-0.047 * u, eye_y - 0.036 * u, 0]])
+        cheek_c = self.surf.snap(cheek_c + [0, 0, 0.11])[0]
+        self.cheek_c = cheek_c
+        R["cheek"], _ = self.near(cheek_c, 21 * u)
+        R["cheek"] *= skin
+        malar = np.array([[0.050 * u, eye_y - 0.022 * u, 0.11], [-0.050 * u, eye_y - 0.022 * u, 0.11]])
+        R["malar"], _ = self.near(self.surf.snap(malar)[0], 15 * u)
+        R["malar"] *= skin
+        R["chin"], _ = self.near(L["chin"], 15 * u)
+        R["chin"] *= skin
+        R["perioral"] = smooth(d_lipline, 22 * u, 8 * u) * (1 - R["lips"]) * skin * smooth(y, L["subnasale"][1] + 0.004, L["subnasale"][1] - 0.002)
+        R["upper_lip"] = R["perioral"] * smooth(y, L["mouth"][1] - 0.001, L["mouth"][1] + 0.003)
+        R["neck"] = smooth(y, L["menton"][1] + 0.012, L["menton"][1] - 0.004) * smooth(z, L["chin"][2] - 0.01, L["chin"][2] - 0.03) * skin
+        # scalp: above a hairline that runs from the forehead round over the ears to the nape
+        c = np.array([0.0, eye_y + 0.02, 0.045])
+        az = np.degrees(np.arctan2(ax, z - c[2]))  # 0 front, 180 back
+        hl = np.interp(az, [0, 35, 60, 78, 95, 120, 180], [L["hairline"][1], L["hairline"][1] - 0.006 * u, L["hairline"][1] - 0.030 * u, L["ear_l"][1] + 0.030 * u, L["ear_l"][1] + 0.022 * u, L["ear_l"][1] - 0.030 * u, L["ear_l"][1] - 0.050 * u])
+        edge = bake.noise3(P, 5, 91, 2) * 0.003
+        R["scalp"] = smooth(y - hl + edge, -0.006, 0.006) * (1 - R["ear"]) * skin
+        self.hairline_h = y - hl
+        R["temple"] = np.exp(-0.5 * (((ax - 0.062 * u) / 0.014) ** 2 + ((y - (eye_y + 0.012)) / 0.02) ** 2)) * skin * (1 - R["scalp"])
+        R["tzone"] = np.clip(R["forehead"] * np.exp(-0.5 * (x / 0.03) ** 2) + R["nose"] + 0.7 * R["chin"], 0, 1)
+        for k in R:
+            R[k] = np.clip(R[k], 0, 1).astype(np.float32)
+        R["skin"] = skin.astype(np.float32)
+        self.R = R
+
+    def _loop(self, pts, closed=True):
+        """Order the points of a margin loop by angle round their centre."""
+        c = pts.mean(axis=0)
+        a = np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0])
+        o = np.argsort(a)
+        p = pts[o]
+        return np.concatenate([p, p[:1]]) if closed else p[np.argsort(p[:, 0])]
+
+    def seeds(self, weight, spacing_mm):
+        """Points spread over a weighted region about spacing_mm apart."""
+        w = np.clip(weight, 0, 1).astype(np.float64)
+        area = bake.area_mm2(self.tex, w)
+        n = int(area / (spacing_mm ** 2) * 1.6)
+        if n < 1:
+            return np.zeros((0, 3))
+        i = bake.scatter(self.tex, n, w, self.rng)
+        p = self.P[i]
+        return p[thin_out(p, spacing_mm * 0.75)]
+
+    # ------------------------------------------------------------------ relief
+    def tangent(self, n, axis):
+        """Unit tangent closest to a world axis."""
+        a = np.broadcast_to(np.asarray(axis, float), n.shape)
+        t = a - (a * n).sum(1, keepdims=True) * n
+        return t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+
+    def creases(self):
+        """The named creases of an ageing face, as curves on the surface. Depths here are what the normal map
+        carries; the broad forms around them (fold, bag, jowl) are in the geometry (sculpt.py)."""
+        L, u, a = self.L, self.u, self.age_k
+        C = Curves(self.surf)
+        rng = self.rng
+        up, fw = np.array([0, 1, 0.0]), np.array([0, 0, 1.0])
+        for sx, s in ((1, "l"), (-1, "r")):
+            X = np.array([sx, 0, 0.0])
+            ala, M = L[f"ala_{s}"], L[f"mouth_{s}"]
+            j = rng.uniform(-1, 1, 6) * 0.0012
+            # nasolabial fold: from beside the wing, bowing out, past the mouth corner
+            C.add([ala + X * 0.002 + up * 0.007, ala + X * (0.004 + j[0]) - up * 0.003, (ala * 0.45 + M * 0.55) + X * (0.012 + j[1]) + fw * 0.01,
+                   M + X * (0.012 + j[2]) + up * 0.004, M + X * 0.013 - up * 0.006], 0.16 * a + 0.04, 1.7, (0.25, 0.45))
+            # marionette line and the small crease at the corner of the mouth
+            C.add([M + X * 0.0045 - up * 0.002, M + X * (0.008 + j[3]) - up * 0.011, M + X * 0.0085 - up * 0.022], 0.14 * a, 1.4, (0.25, 0.5))
+            C.add([M + X * 0.0005, M + X * 0.0035 - up * 0.0012, M + X * 0.0065 - up * 0.004], 0.25 * a + 0.08, 0.5, (0.05, 0.6))
+            # under the eye: the lid-cheek crease and the tear trough
+            ci, co, lo, ey = L[f"canthus_in_{s}"], L[f"canthus_out_{s}"], L[f"lid_lo_{s}"], L[f"eye_{s}"]
+            C.add([ci - up * 0.004 * u, lo - up * 0.0065 * u - X * 0.003, lo - up * 0.0075 * u + X * 0.004, co - up * 0.0045 * u + X * 0.002], 0.26 * a + 0.05, 0.9, (0.3, 0.35))
+            C.add([ci - up * 0.0025 - X * 0.001, ci - up * 0.008 * u + X * 0.003, lo - up * 0.013 * u + X * 0.002, lo - up * 0.016 * u + X * 0.010], 0.20 * a, 1.6, (0.2, 0.5))
+            C.add([ci - up * 0.0015 + X * 0.002, lo - up * 0.0035 * u, co - up * 0.002 * u], 0.12 * a + 0.04, 0.45, (0.3, 0.3))
+            # upper lid crease, low and partly hooded
+            upl = L[f"lid_up_{s}"]
+            C.add([ci + up * 0.003 + X * 0.001, upl + up * 0.0042 * u - X * 0.004, upl + up * 0.0048 * u + X * 0.003, co + up * 0.0035 * u + X * 0.003, co + X * 0.008 - up * 0.001], 0.32, 0.55, (0.3, 0.3))
+            # crow's feet: a fan from the outer corner
+            for ang, ln, dp in ((-38, 13, 0.22), (-17, 17, 0.30), (4, 15, 0.26), (24, 13, 0.24), (44, 9, 0.15)):
+                ang = np.radians(ang + rng.uniform(-5, 5))
+                d = X * np.cos(ang) + up * np.sin(ang) - fw * 0.55
+                d /= np.linalg.norm(d)
+                bend = up * rng.uniform(-0.0015, 0.0015)
+                st = co + d * 0.0045
+                C.add([st, st + d * ln * 0.5 * MM * u + bend, st + d * ln * MM * u + bend * 2.5], dp * a + 0.03, 0.5, (0.2, 0.6))
+            # in front of the ear: two vertical lines
+            e = L[f"ear_{s}"]
+            for k in range(2):
+                o = e + fw * (0.026 + 0.004 * k) - X * 0.006
+                C.add([o + up * 0.012, o + up * 0.002 + fw * 0.001, o - up * 0.012], 0.16 * a, 0.6, (0.4, 0.4))
+            # glabellar lines, one beside each brow head
+            g = L["glabella"]
+            C.add([g + X * (0.0065 + j[4]) - up * 0.008, g + X * 0.0058 + up * 0.001, g + X * 0.0075 + up * 0.010], 0.26 * a, 0.7, (0.4, 0.5))
+        # forehead: long broken rows
+        by, hy = L["brow_l"][1], L["hairline"][1]
+        for r, fy in enumerate((0.20, 0.40, 0.60, 0.79)):
+            y = by + (hy - by) * fy
+            x = -0.052 * u + rng.uniform(0, 0.006)
+            while x < 0.050 * u:
+                ln = rng.uniform(0.022, 0.048)
+                xs = np.linspace(x, min(x + ln, 0.054 * u), 6)
+                arch = 0.0035 * np.cos(np.clip(xs / (0.05 * u), -1, 1) * 1.2) - 0.002
+                pts = np.stack([xs, y + arch + rng.uniform(-0.0007, 0.0007, 6), np.full(6, 0.2)], 1)
+                C.add(pts, (0.30 if r in (1, 2) else 0.2) * a * rng.uniform(0.7, 1.1), 0.7, (0.3, 0.3))
+                x += ln + rng.uniform(-0.004, 0.006)
+        # across the root of the nose, the crease above the chin, and under the lower lip
+        n_ = L["nasion"]
+        C.add([n_ + [-0.008, 0.001, 0], n_ + [0, -0.001, 0], n_ + [0.008, 0.001, 0]], 0.18 * a, 0.7, (0.4, 0.4))
+        lm = L["labiomental"]
+        C.add([lm + [-0.016, 0.003, 0], lm + [-0.008, 0.0005, 0], lm, lm + [0.008, 0.0005, 0], lm + [0.016, 0.003, 0]], 0.18 * a, 1.8, (0.4, 0.4))
+        # the philtrum edges soften with age: nothing to add. Neck rings live on the body's atlas.
+        return C
+
+    def fine_lines(self):
+        """Fine wrinkles: many short lines grown along each region's own direction. -> list of (points, id, t, depth, width)."""
+        R, L, u, a, rng = self.R, self.L, self.u, self.age_k, self.rng
+        up = np.array([0, 1, 0.0])
+        sets = []
+
+        def grow(weight, spacing, dir_fn, length, depth, width, wobble=0.25):
+            sd = self.seeds(weight, spacing)
+            if len(sd) == 0:
+                return
+            ln = rng.uniform(length[0], length[1], len(sd))
+            seed_n = int(rng.integers(1, 10000))
+
+            def wob(p, n, f=dir_fn, k=wobble, sn=seed_n):
+                d = f(p, n)
+                d = d - (d * n).sum(1, keepdims=True) * n
+                d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+                side = np.cross(n, d)
+                return d + side * (k * 1.6 * bake.noise3(p, 2.2, sn, 2))[:, None]
+
+            P, sid, t = bake.strokes(self.surf, sd, wob, ln, 0.15, rng, 0.0)
+            dp = rng.uniform(depth[0], depth[1], len(sd))[sid] * np.sin(np.pi * t) ** 0.7
+            wd = rng.uniform(width[0], width[1], len(sd))[sid]
+            sets.append((P, sid, t, dp, wd))
+
+        horiz = lambda p, n: self.tangent(n, [1, 0, 0])
+        vert = lambda p, n: self.tangent(n, [0, 1, 0])
+
+        def ring(p, n):  # round the nearer eye
+            c = np.where(p[:, :1] > 0, self.L["eye_l"][None, :], self.L["eye_r"][None, :])
+            return np.cross(n, p - c)
+
+        def radial_canthus(p, n):
+            c = np.where(p[:, :1] > 0, self.L["canthus_out_l"][None, :], self.L["canthus_out_r"][None, :])
+            return self.tangent(n, 0) if False else (p - c)
+
+        def radial_mouth(p, n):
+            c = self.L["mouth"] - np.array([0, 0, 0.02])
+            return p - c
+
+        def diag(sign):
+            def f(p, n):
+                d = np.stack([np.sign(p[:, 0]) * 0.55 * sign, -np.ones(len(p)), np.zeros(len(p))], 1)
+                return d - (d * n).sum(1, keepdims=True) * n
+            return f
+
+        grow(R["forehead"] * (1 - R["scalp"]), 1.5, horiz, (6, 22), (0.02, 0.09 * a + 0.02), (0.12, 0.22))
+        grow(R["glabella"], 1.6, vert, (4, 9), (0.02, 0.07 * a), (0.12, 0.2))
+        grow(R["crow"], 1.1, radial_canthus, (5, 14), (0.03, 0.12 * a + 0.02), (0.10, 0.2), 0.3)
+        grow(R["under_eye"], 0.95, ring, (4, 12), (0.03, 0.10 * a + 0.02), (0.10, 0.18), 0.35)
+        grow(R["under_eye"], 1.6, diag(1), (3, 7), (0.02, 0.05 * a), (0.10, 0.16), 0.3)
+        grow(R["upper_lid"], 0.8, ring, (4, 12), (0.03, 0.09 * a + 0.02), (0.09, 0.15), 0.3)
+        grow(R["upper_lip"], 1.3, radial_mouth, (3, 8), (0.02, 0.09 * a), (0.10, 0.2), 0.2)
+        grow(R["perioral"] * (1 - R["upper_lip"]), 2.0, radial_mouth, (3, 7), (0.02, 0.05 * a), (0.10, 0.2), 0.2)
+        ch = np.clip(R["cheek"] * 1.3, 0, 1) * (1 - R["nose"]) * (1 - R["under_eye"])
+        grow(ch, 1.8, diag(1), (4, 12), (0.015, 0.05 * a), (0.10, 0.2), 0.3)
+        grow(ch, 2.4, diag(-1), (3, 8), (0.01, 0.035 * a), (0.10, 0.18), 0.3)
+        grow(R["chin"], 2.0, lambda p, n: self.tangent(n, rng.normal(size=3)), (2, 5), (0.02, 0.05 * a), (0.12, 0.2), 0.4)
+        grow(R["neck"], 1.6, horiz, (6, 20), (0.02, 0.07 * a), (0.12, 0.22), 0.25)
+        # lips: grooves across the vermilion
+        grow(R["lips"], 0.55, vert, (2.5, 6), (0.03, 0.10), (0.10, 0.2), 0.15)
+        return sets
+
+    def pores(self):
+        """Pore positions with radius and depth (mm). Larger and deeper on the nose and inner cheeks, and with age."""
+        R, a, rng = self.R, self.age_k, self.rng
+        big = np.clip(R["nose"] * 1.0 + R["cheek"] * (1 - R["under_eye"]) * 0.8 + 0.5 * R["chin"] + 0.35 * R["forehead"], 0, 1)
+        none = np.clip(R["lips"] + R["inner"] + 0.8 * R["lidmask"] + R["scalp"], 0, 1)
+        w = (0.35 + 0.65 * big) * (1 - none)
+        pitch = 0.62
+        area = bake.area_mm2(self.tex, w)
+        n = int(area / pitch ** 2 * 1.5)
+        i = bake.scatter(self.tex, n, w, rng)
+        p = self.P[i]
+        keep = thin_out(p, pitch * 0.72)
+        p, i = p[keep], i[keep]
+        b = big[i]
+        r = (0.055 + 0.075 * b * (0.6 + 0.5 * a)) * rng.lognormal(0, 0.28, len(p))
+        d = (0.018 + 0.060 * b * (0.5 + 0.6 * a)) * rng.lognormal(0, 0.35, len(p))
+        return p, r, d
+
+    def height(self):
+        """Fine relief in millimetres at every texel, and the cavity it implies (0 flat .. 1 deep)."""
+        P = self.P
+        h = np.zeros(len(P), np.float32)
+        cav = np.zeros(len(P), np.float32)
+        skin = self.R["skin"]
+        # 1. named creases
+        self.C = self.creases()
+        g, self.d_crease = self.C.groove(P, 5.0)
+        h += g * skin
+        cav = np.maximum(cav, np.clip(-g / 0.35, 0, 1))
+        # 2. fine lines
+        for (sp, sid, t, dp, wd) in self.fine_lines():
+            f = bake.Field(sp, sid)
+            d, i = f.nearest(P, 0.7)
+            hit = np.isfinite(d)
+            x = d[hit] / wd[i[hit]]
+            gg = dp[i[hit]] * np.exp(-x * x * 1.6)
+            h[hit] -= gg
+            cav[hit] = np.maximum(cav[hit], np.clip(gg / 0.12, 0, 1))
+        # 3. pores
+        pp, pr, pd = self.pores()
+        self.pore_n = len(pp)
+        d, i = cKDTree(pp).query(P, distance_upper_bound=0.5 * MM, workers=-1)
+        hit = np.isfinite(d)
+        x = d[hit] / MM / pr[i[hit]]
+        pit = pd[i[hit]] * np.exp(-x * x)
+        h[hit] -= pit
+        self.pore_pit = np.zeros(len(P), np.float32)
+        self.pore_pit[hit] = pit / 0.08
+        cav = np.maximum(cav, np.clip(self.pore_pit, 0, 1))
+        # 4. unevenness: soft lumps a few millimetres across, more with age
+        lump = (bake.noise3(P, 5.0, 11, 3) * 0.035 + bake.noise3(P, 1.6, 12, 2) * 0.016) * (0.5 + 0.7 * self.age_k)
+        h += lump * skin * (1 - self.R["lips"])
+        # 5. the scalp and the inside surfaces stay smooth here
+        self.cav = cav * skin
+        return h
+
+    # ------------------------------------------------------------------ colour
+    def pigments(self):
+        """Melanin, haemoglobin and sallowness at every texel."""
+        R, P, L, k, a, rng, u = self.R, self.P, self.L, self.k, self.age_k, self.rng, self.u
+        tgt = srgb2lin(np.array(k["tone"]) / 255.0)
+        A = np.stack([SIGMA_MEL, SIGMA_HEM], 1)
+        m0, h0 = np.linalg.lstsq(A, -np.log(tgt / DERMIS), rcond=None)[0]
+        h0 = max(h0, 0.05)
+        self.m0, self.h0 = m0, h0
+        sun = k["sun"]
+        mel = np.full(len(P), m0, np.float32)
+        hem = np.full(len(P), h0, np.float32)
+        # broad mottling, stronger with sun and age
+        mott = bake.noise3(P, 16, 21, 3) * 0.05 + bake.noise3(P, 5.5, 22, 3) * 0.05 + bake.noise3(P, 1.8, 23, 2) * 0.035
+        mel += mott * (0.5 + sun * (0.5 + a))
+        # darker round the eyes and at the mouth corners; paler under the chin and behind the ears
+        mel += 0.16 * R["eye_area"] * (0.6 + 0.4 * R["under_eye"]) + 0.05 * R["upper_lid"]
+        corners, _ = self.near(np.array([L["mouth_l"], L["mouth_r"]]) - [0, 0.004, 0], 8)
+        mel += 0.07 * corners * (1 - R["lips"])
+        mel -= 0.10 * R["neck"]
+        # melasma-like patches over the cheekbones (common on sun-exposed East Asian skin in middle age)
+        patch = smooth(bake.noise3(P, 9, 31, 4), -0.15, 0.55)
+        mel += (0.10 + 0.14 * a) * sun * R["malar"] * patch
+        # age spots: irregular flat brown marks, a few millimetres, mostly cheeks, temples and forehead sides
+        wsp = np.clip(R["malar"] * 1.2 + R["temple"] * 1.0 + R["cheek"] * 0.6 + 0.35 * R["forehead"], 0, 1) * (1 - R["eye_area"] * 0.7) * (1 - R["lips"]) * (1 - R["scalp"])
+        n_big = int(round(34 * sun * a * 1.5))
+        ib = bake.scatter(self.tex, n_big, wsp, rng)
+        cb = P[ib]
+        rb = rng.lognormal(np.log(1.25), 0.45, n_big)
+        cov, wh = blobs(P, cb, rb, 41)
+        strength = rng.uniform(0.10, 0.34, n_big)
+        mel += cov * strength[wh] * (0.75 + 0.25 * bake.noise3(P, 0.9, 42, 2))
+        self.spots = cov
+        # small freckle-like marks
+        n_s = int(round(420 * sun * (0.4 + a)))
+        is_ = bake.scatter(self.tex, n_s, np.clip(wsp + 0.25 * R["face"] * R["skin"], 0, 1), rng)
+        cov2, wh2 = blobs(P, P[is_], rng.lognormal(np.log(0.38), 0.4, n_s), 43, rough=0.3, soft=0.5)
+        mel += cov2 * rng.uniform(0.05, 0.20, n_s)[wh2]
+        # a few moles (one slightly raised: see height())
+        n_m = 5
+        im = bake.scatter(self.tex, n_m, np.clip(R["face"] * R["skin"] - R["lips"] - R["eye_area"], 0, 1), rng)
+        self.moles = P[im]
+        self.mole_r = rng.uniform(0.5, 1.0, n_m)
+        cov3, _ = blobs(P, self.moles, self.mole_r, 44, rough=0.15, soft=0.2)
+        mel += cov3 * 1.3
+        self.mole_cov = cov3
+        # blood: cheeks, nose, ears, chin, lid margins
+        fl = k["flush"]
+        hem += fl * (0.14 * R["cheek"] + 0.10 * R["nose_tip"] * R["nose"] + 0.26 * R["ear"] + 0.08 * R["chin"] + 0.05 * R["forehead"])
+        hem += 0.10 * smooth(self.d_lid, 3.5, 0.5) * R["skin"]
+        hem += (bake.noise3(P, 7, 51, 3) * 0.035 + bake.noise3(P, 2.2, 52, 2) * 0.02) * (0.6 + fl)
+        hem -= 0.03 * R["neck"]
+        # fine red threads on the cheeks and beside the nose
+        thr = np.clip(R["cheek"] * (1 - R["under_eye"]) + R["nose_tip"], 0, 1)
+        sd = self.seeds(thr, 5.5 / max(0.4, fl + 0.3 * a))
+        if len(sd):
+            sp, sid, t = bake.strokes(self.surf, sd, lambda p, n: self.tangent(n, rng.normal(size=(len(p), 3))), rng.uniform(1.5, 5, len(sd)), 0.15, rng, 0.6)
+            d, i = bake.Field(sp, sid).nearest(P, 0.4)
+            hit = np.isfinite(d)
+            hem[hit] += 0.22 * np.exp(-(d[hit] / 0.07) ** 2) * np.sin(np.pi * t[i[hit]])
+        # under the eyes: thin skin over dark muscle and veins reads blue-brown
+        self.venous = 0.32 * R["under_eye"] + 0.25 * smooth(self.d_lid, 9, 2) * R["skin"] + 0.3 * R["temple"] * 0.3
+        sallow = 0.10 + 0.05 * bake.noise3(P, 12, 61, 2) + 0.05 * a
+        return mel, hem, sallow
+
+    def brows(self):
+        """Eyebrow hairs as lines: returns coverage 0..1 at the texels and a height bump. Sparser and with some
+        grey for an older face; hairs rise at the inner end and lie outwards along the arch."""
+        L, u, rng, P = self.L, self.u, self.rng, self.P
+        cov = np.zeros(len(P), np.float32)
+        grey = np.zeros(len(P), np.float32)
+        for sx, s in ((1, "l"), (-1, "r")):
+            b0 = L[f"brow_{s}"]
+            X, up = np.array([sx, 0, 0.0]), np.array([0, 1, 0.0])
+            # the arch: inner end, peak two thirds out, tail
+            arch = polyline([b0 - X * 0.019 * u - up * 0.0035, b0 - X * 0.008 * u, b0 + X * 0.006 * u + up * 0.0012, b0 + X * 0.017 * u - up * 0.0018, b0 + X * 0.024 * u - up * 0.0065], 0.3)
+            arch = self.surf.snap(arch + [0, 0, 0.03])[0]
+            ta = np.linspace(0, 1, len(arch))
+            n = int(420 * u)
+            f = rng.beta(1.3, 1.6, n)  # denser toward the inner two thirds
+            i = np.clip((f * (len(arch) - 1)).astype(int), 0, len(arch) - 1)
+            half = (0.0033 * (1 - f) ** 1.4 + 0.0007) * u
+            off = rng.normal(0, 0.5, n).clip(-1.2, 1.2) * half
+            seeds = arch[i] + up[None, :] * off[:, None]
+            fpos = f.copy()
+
+            def dir_fn(p, n_):
+                # nearest arch parameter decides the lay of the hair
+                _, j = cKDTree(arch).query(p)
+                tt = ta[j][:, None]
+                dv = X[None, :] * (0.30 + 1.0 * tt) + up[None, :] * (1.25 * (1 - tt) ** 1.3 - 0.50 * tt)
+                jit = bake.noise3(p, 0.45, 77, 1)[:, None] * 0.45
+                dv = dv + up[None, :] * jit + X[None, :] * jit * 0.3
+                # hairs above the arch lean down to it, those below lean up
+                dv += up[None, :] * (-(p[:, 1] - arch[j, 1]) / 0.004)[:, None] * 0.35 * tt
+                return dv
+
+            ln = rng.uniform(3.0, 6.5, n) * (1 - 0.35 * fpos) * u
+            sp, sid, t = bake.strokes(self.surf, seeds, dir_fn, ln, 0.15, rng, 0.08, both=False)
+            wd = rng.uniform(0.045, 0.075, n)[sid] * (1 - 0.75 * t ** 2)
+            d, j = bake.Field(sp, sid).nearest(P, 0.3)
+            hit = np.isfinite(d)
+            texel = 1.0 / self.tex.px_per_mm[hit]
+            weff = np.maximum(wd[j[hit]], 0.75 * texel)
+            c = (1 - smooth(d[hit], weff * 0.5, weff * 1.5)) * np.minimum(1, wd[j[hit]] / weff * 1.6)
+            cov[hit] = np.maximum(cov[hit], c)
+            is_grey = (rng.random(n) < 0.14)[sid]
+            grey[hit] = np.where(c > 0.02, is_grey[j[hit]], grey[hit])
+        return cov, grey
+
+    def albedo(self):
+        R, P = self.R, self.P
+        mel, hem, sallow = self.pigments()
+        lips = R["lips"]
+        # lips: little melanin, much blood, drier and paler with age; the edge is soft
+        lipn = bake.noise3(P, 1.3, 71, 3)
+        lips = smooth(ndimage_blur(self, lips, 0.6), 0.12, 0.8)
+        mel_l = self.m0 * 0.80 + 0.06 * lipn
+        hem_l = self.h0 + 0.36 + 0.07 * lipn
+        mel = mel * (1 - lips) + mel_l * lips
+        hem = hem * (1 - lips) + hem_l * lips
+        col = skin_colour(mel, hem, sallow * (1 - lips))
+        # hold the recipe to the character's tone: the mean over the open face is the tone asked for
+        wf = (R["face"] * R["skin"] * (1 - lips) * (1 - R["eye_area"])).astype(np.float64)
+        mean = (col * wf[:, None]).sum(0) / wf.sum()
+        col = col * (srgb2lin(np.array(self.k["tone"]) / 255.0) / mean)[None, :]
+        v = self.venous[:, None]
+        col = col * (1 - v * np.array([0.14, 0.10, 0.02])[None, :])
+        # pores and creases take a little colour (dirt, oxidised sebum, and less light getting out)
+        col *= (1 - 0.10 * np.clip(self.pore_pit, 0, 1.5))[:, None]
+        # scalp under the hair: paler skin peppered with follicles
+        sc = R["scalp"][:, None]
+        fol = smooth(bake.noise3(P, 0.55, 81, 1), 0.15, 0.6)[:, None]
+        scalp_col = col * 1.08 * (1 - 0.55 * fol) + np.array([0.012, 0.010, 0.010]) * fol
+        col = col * (1 - sc) + scalp_col * sc
+        # brows
+        bc, bg = self.brows()
+        self.brow_cov = bc
+        hair = np.where(bg[:, None] > 0.5, np.array([0.42, 0.40, 0.38])[None, :], np.array([0.028, 0.022, 0.018])[None, :])
+        col = col * (1 - bc[:, None] * 0.92) + hair * bc[:, None] * 0.92
+        # the inside of the mouth and the sockets: wet mucosa
+        inn = R["inner"][:, None]
+        muc = np.array([0.42, 0.10, 0.09])[None, :] * (0.8 + 0.2 * bake.noise3(P, 3, 85, 2)[:, None])
+        col = col * (1 - inn) + muc * inn
+        return np.clip(col, 0, 1)
+
+    def packed(self, ao, thick_m):
+        """R ambient occlusion, G roughness, B thinness, A specular level."""
+        R, P, k = self.R, self.P, self.k
+        oil = k["oil"]
+        rough = 0.56 - 0.13 * oil * R["tzone"] - 0.04 * R["cheek"] + 0.03 * bake.noise3(P, 3.0, 95, 3)
+        rough = rough * (1 - R["lips"]) + (0.36 + 0.05 * bake.noise3(P, 0.8, 96, 2)) * R["lips"]
+        rough += 0.07 * R["neck"] + 0.06 * self.cav + 0.05 * self.spots
+        rough = rough * (1 - R["inner"]) + 0.18 * R["inner"]
+        rough += 0.08 * R["scalp"]
+        spec = 0.78 + 0.22 * oil * R["tzone"] - 0.10 * R["neck"]
+        spec = spec * (1 - 0.55 * np.clip(self.cav, 0, 1))
+        spec = spec * (1 - 0.7 * self.brow_cov)
+        spec = np.where(R["inner"] > 0.5, 1.0, spec)
+        thin = np.exp(-thick_m / 0.0045)
+        thin = np.clip(thin * (0.25 + 0.55 * np.maximum(R["ear"], R["nose_tip"])) + 0.15 * R["lidmask"], 0, 1)
+        return np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.05, 1), thin, np.clip(spec, 0, 1)], 1)
+
+
+def save_maps(tex, out_prefix, albedo_lin, height_mm, packed, quality=93):
+    from PIL import Image
+
+    a = (lin2srgb(tex.image(albedo_lin)) * 255 + 0.5).astype(np.uint8)
+    Image.fromarray(a).save(f"{out_prefix}_albedo.webp", quality=quality, method=6)
+    n = bake.normal_map(height_mm * MM, tex)
+    Image.fromarray((n * 255 + 0.5).astype(np.uint8)).save(f"{out_prefix}_normal.webp", quality=96, method=6, exact=True)
+    p = (tex.image(packed) * 255 + 0.5).astype(np.uint8)
+    k = 2 if tex.res > 2048 else 1
+    Image.fromarray(p, "RGBA").resize((tex.rw // k, tex.rh // k), Image.LANCZOS).save(f"{out_prefix}_packed.webp", quality=92, method=6, exact=True)
+    return a, n, p
+
+
+def detail_tile(res=512, size_mm=12.8, seed=5):
+    """The skin's micro-relief as a tiling normal map: the mesh of fine furrows that cuts skin into polygons a
+    third of a millimetre across, with a grain on the plateaux. Returns (normal 0..1, size in mm)."""
+    rng = np.random.default_rng(seed)
+    cell = 0.34
+    n = int((size_mm / cell) ** 2)
+    pts = rng.uniform(0, size_mm, (n * 2, 2))
+    # tile, then thin for an even spread
+    def tiled(p):
+        return np.concatenate([p + [dx * size_mm, dy * size_mm] for dx in (-1, 0, 1) for dy in (-1, 0, 1)])
+    kd = cKDTree(pts, boxsize=size_mm)
+    pairs = kd.query_pairs(cell * 0.62, output_type="ndarray")
+    keep = np.ones(len(pts), bool)
+    keep[pairs[:, 1]] = False
+    pts = pts[keep]
+    g = (np.arange(res) + 0.5) / res * size_mm
+    q = np.stack(np.meshgrid(g, g), -1).reshape(-1, 2)
+    d, _ = cKDTree(pts, boxsize=size_mm).query(q, k=2, workers=-1)
+    edge = (d[:, 1] - d[:, 0]).reshape(res, res)  # 0 on the furrow between two cells
+    px = res / size_mm
+    h = -0.020 * np.exp(-(edge / 0.035) ** 2)  # mm
+    # a second, finer and fainter net, and grain
+    pts2 = rng.uniform(0, size_mm, (n * 5, 2))
+    d2, _ = cKDTree(pts2, boxsize=size_mm).query(q, k=2, workers=-1)
+    h += -0.006 * np.exp(-((d2[:, 1] - d2[:, 0]).reshape(res, res) / 0.02) ** 2)
+    h += 0.0025 * bake.noise2(res, 2, 8, seed + 1)
+    h = ndimage.gaussian_filter(h, 0.6, mode="wrap")
+    hx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * px
+    hy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * px
+    nrm = np.stack([-hx, -hy, np.ones_like(hx)], -1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    return nrm * 0.5 + 0.5, size_mm

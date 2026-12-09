@@ -55,6 +55,18 @@ class Base:
             self.vgroups[k] = idx
         self.n = len(self.v)
 
+    def uv_islands(self):
+        """Island id of every face (connected parts of the UV layout)."""
+        import scipy.sparse as sp
+        from scipy.sparse.csgraph import connected_components
+
+        nuv = len(self.vt)
+        a = np.concatenate([self.fuv[:, k] for k in range(4)])
+        c = np.concatenate([self.fuv[:, (k + 1) % 4] for k in range(4)])
+        g = sp.coo_matrix((np.ones(len(a)), (a, c)), shape=(nuv, nuv))
+        _, lab = connected_components(g, directed=False)
+        return lab[self.fuv[:, 0]]
+
     def group_faces(self, *names):
         ids = [self.groups.index(n) for n in names if n in self.groups]
         return np.nonzero(np.isin(self.fgroup, ids))[0]
@@ -232,6 +244,7 @@ def subdivision_matrix(n, quads):
         np.stack([quads[:, 2], ep[:, 2], fp, ep[:, 1]], 1),
         np.stack([quads[:, 3], ep[:, 3], fp, ep[:, 2]], 1),
     ], 1).reshape(-1, 4)
+    subdivision_matrix.last_edges = ev  # edge point k (vertex n + F + k) lies between these two vertices
     return S, nq.astype(np.int32)
 
 
