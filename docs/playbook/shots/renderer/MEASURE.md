@@ -23,7 +23,7 @@ process: divide the "GPU proc" column by about 2.5 for a first estimate (still t
 | path | fps | p50 ms | draw calls | GPU proc MB | heap MB |
 |---|---|---|---|---|---|
 | WebGL before (integrate4) | 0.22 | 4544 | 1506 | 4374 | 857 |
-| WebGL after (TRAA) | 0.21 | 4650 | 1510 | 4422 | 896 |
+| WebGL after (TRAA) | 0.21 | 4913 | 1498 | 4351 | 865 |
 | WebGPU after (GTAO, TRAA) | 0.14 | 8189 | 2181 | 4321 | 941 |
 | WebGL after, low | 0.24 | 4306 | 1336 | 3623 | 727 |
 | WebGPU after, low | 0.13 | 8091 | 2027 | 3968 | 842 |
@@ -31,8 +31,9 @@ process: divide the "GPU proc" column by about 2.5 for a first estimate (still t
 | WebGPU after, high (SSGI) | 0.11 | 9742 | 2237 | 4543 | 954 |
 
 What the numbers say:
-- WebGL after against before, medium: same draw calls, triangles and memory; frame time about 5% higher (the TRAA
-  resolve and copy, the lens and edge-colour taps).
+- WebGL after against before, medium: same draw calls, triangles and memory; median frame time 5 to 8% higher (4544
+  against 4650 ms in the first run, 4913 ms in the re-shoot, during part of which another browser was running on the
+  machine): the TRAA resolve and copy, the lens and the edge-colour taps.
 - WebGPU against WebGL at the same tier: 1.75 to 1.9 times the frame time on SwiftShader, about 45% more draw
   calls (counted the same way; the cause is not analysed yet), 5 to 15% more JS heap, GPU-process memory within
   10% either way. SwiftShader's WebGPU is a far less optimised path than its GL, so this does not predict a real
@@ -40,6 +41,9 @@ What the numbers say:
 - Not one tier is inside the budgets in docs/perf/BUDGETS.md on this machine; that was already true before.
 
 ## All runs
+
+The WebGL medium after run was re-shot after the DFG fix (shaderCompat.ts); WebGL low and high after are from
+before it (the parked cars drew nothing in those frames: one fewer draw per fleet chunk, otherwise the same).
 
 | run | view | path | tier | aa | frames | fps | p50 ms | p95 ms | draw calls | tris (M) | heap MB | GPU proc MB | renderer MB | skipped on WebGPU |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -51,10 +55,10 @@ What the numbers say:
 | gl_low | pagoda_dusk | webgl | low | default | 7 | 0.25 | 4071 | 4672 | 723 | 4.23 | 667 | 3546 | 2476 |  |
 | gl_low | maxwell_tables | webgl | low | default | 7 | 0.2 | 5031 | 5652 | 1954 | 5.04 | 773 | 3753 | 2632 |  |
 | gl_low | south_bridge_rd | webgl | low | default | 7 | 0.27 | 3752 | 3930 | 2005 | 5.01 | 705 | 3778 | 2548 |  |
-| gl_medium | pagoda_midday_east | webgl | medium | default | 7 | 0.21 | 4776 | 5510 | 779 | 5.23 | 889 | 4177 | 3154 |  |
-| gl_medium | pagoda_dusk | webgl | medium | default | 7 | 0.23 | 4273 | 4431 | 863 | 5.32 | 937 | 4331 | 2847 |  |
-| gl_medium | maxwell_tables | webgl | medium | default | 7 | 0.18 | 5335 | 5721 | 2247 | 6.13 | 843 | 4581 | 2748 |  |
-| gl_medium | south_bridge_rd | webgl | medium | default | 7 | 0.24 | 4215 | 4383 | 2153 | 6.24 | 914 | 4597 | 2813 |  |
+| gl_medium | pagoda_midday_east | webgl | medium | default | 7 | 0.23 | 4277 | 4487 | 774 | 5.22 | 902 | 4088 | 3146 |  |
+| gl_medium | pagoda_dusk | webgl | medium | default | 7 | 0.19 | 5401 | 5881 | 818 | 4.87 | 803 | 4263 | 2652 |  |
+| gl_medium | maxwell_tables | webgl | medium | default | 7 | 0.18 | 5541 | 5636 | 2247 | 6.13 | 907 | 4522 | 2822 |  |
+| gl_medium | south_bridge_rd | webgl | medium | default | 7 | 0.23 | 4433 | 4616 | 2155 | 6.25 | 849 | 4531 | 2734 |  |
 | gl_high | pagoda_midday_east | webgl | high | default | 7 | 0.2 | 4916 | 5404 | 761 | 4.84 | 903 | 4331 | 3236 |  |
 | gl_high | pagoda_dusk | webgl | high | default | 7 | 0.21 | 4679 | 5280 | 840 | 4.96 | 837 | 4509 | 2791 |  |
 | gl_high | maxwell_tables | webgl | high | default | 7 | 0.16 | 6610 | 7017 | 2256 | 6.55 | 876 | 4817 | 2889 |  |
