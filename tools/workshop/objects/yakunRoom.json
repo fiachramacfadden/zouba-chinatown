@@ -1,0 +1,413 @@
+{
+ "title": "Ya Kuan Kaya Toast: the walk-in room, alone, lit by its own lamps",
+ "baseRef": "bd6c4bda3a3ac8b94ecee06b7d1755ff4276f28f",
+ "baseNote": "am-integrate3 + lighting, before the rebuild",
+ "shots": {
+  "door": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "counter": {
+   "pos": [
+    1.15,
+    1.6,
+    10.6
+   ],
+   "target": [
+    3.45,
+    1.45,
+    7.6
+   ],
+   "fov": 58,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "diner": {
+   "pos": [
+    1.06,
+    1.14,
+    18.4
+   ],
+   "target": [
+    0.7,
+    0.86,
+    15.4
+   ],
+   "fov": 60,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "back": {
+   "pos": [
+    2.4,
+    1.6,
+    20.3
+   ],
+   "target": [
+    2.3,
+    1.3,
+    10
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "tabletop": {
+   "pos": [
+    1.02,
+    1.12,
+    12.78
+   ],
+   "target": [
+    0.5,
+    0.76,
+    12.4
+   ],
+   "fov": 42,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "stool": {
+   "pos": [
+    1.75,
+    0.72,
+    15.0
+   ],
+   "target": [
+    1.06,
+    0.28,
+    14.25
+   ],
+   "fov": 40,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "skirting": {
+   "pos": [
+    0.95,
+    0.5,
+    17.2
+   ],
+   "target": [
+    0.12,
+    0.22,
+    17.25
+   ],
+   "fov": 46,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "counterfront": {
+   "pos": [
+    3.7,
+    0.95,
+    9.45
+   ],
+   "target": [
+    3.2,
+    0.72,
+    8.2
+   ],
+   "fov": 48,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "menu": {
+   "pos": [
+    3.2,
+    1.65,
+    11.0
+   ],
+   "target": [
+    3.3,
+    3.45,
+    8.2
+   ],
+   "fov": 40,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "threeq": {
+   "pos": [
+    1.12,
+    1.6,
+    2.45
+   ],
+   "target": [
+    1.9,
+    1.25,
+    12
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "station": {
+   "pos": [
+    3.05,
+    1.45,
+    6.2
+   ],
+   "target": [
+    4.45,
+    1.0,
+    6.1
+   ],
+   "fov": 58,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "grill": {
+   "pos": [
+    3.3,
+    1.4,
+    4.3
+   ],
+   "target": [
+    4.4,
+    0.95,
+    4.5
+   ],
+   "fov": 50,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "board": {
+   "pos": [
+    3.8,
+    1.22,
+    3.62
+   ],
+   "target": [
+    4.3,
+    0.93,
+    3.86
+   ],
+   "fov": 38,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "butter": {
+   "pos": [
+    3.85,
+    1.2,
+    4.75
+   ],
+   "target": [
+    4.42,
+    0.94,
+    5.0
+   ],
+   "fov": 36,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "tins": {
+   "pos": [
+    3.75,
+    1.22,
+    6.55
+   ],
+   "target": [
+    4.45,
+    0.96,
+    6.85
+   ],
+   "fov": 40,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "pots": {
+   "pos": [
+    3.62,
+    1.18,
+    6.0
+   ],
+   "target": [
+    4.35,
+    1.0,
+    6.45
+   ],
+   "fov": 42,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "grilltop": {
+   "pos": [
+    3.82,
+    1.38,
+    4.12
+   ],
+   "target": [
+    4.39,
+    1.04,
+    4.42
+   ],
+   "fov": 44,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "doors": {
+   "pos": [
+    3.3,
+    0.75,
+    5.3
+   ],
+   "target": [
+    4.05,
+    0.45,
+    5.85
+   ],
+   "fov": 50,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "toastmacro": {
+   "pos": [
+    4.05,
+    1.08,
+    3.72
+   ],
+   "target": [
+    4.3,
+    0.94,
+    3.86
+   ],
+   "fov": 30,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "drinks": {
+   "pos": [
+    2.55,
+    1.62,
+    4.6
+   ],
+   "target": [
+    4.5,
+    1.08,
+    5.75
+   ],
+   "fov": 62,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "uncle": {
+   "pos": [
+    3.72,
+    1.42,
+    4.15
+   ],
+   "target": [
+    4.62,
+    1.36,
+    5.05
+   ],
+   "fov": 44,
+   "sunScale": 0,
+   "envScale": 1
+  },
+  "potmacro": {
+   "pos": [
+    3.86,
+    1.0,
+    6.08
+   ],
+   "target": [
+    4.32,
+    1.02,
+    6.3
+   ],
+   "fov": 40,
+   "sunScale": 0,
+   "envScale": 1
+  }
+ },
+ "refs": [],
+ "fallsShort": [
+  "Items 5 and 6 of the brief are not rebuilt yet: the menu boards, signs and small objects in the AFTER frames are still the old ones."
+ ],
+ "sheetPrefix": "yakun",
+ "roomShots": [
+  [
+   "door",
+   "From the front door, looking in"
+  ],
+  [
+   "counter",
+   "The counter, from where a customer waits"
+  ],
+  [
+   "diner",
+   "A seated diner's eye, at a table by the Erskine Rd wall"
+  ],
+  [
+   "back",
+   "From the back of the room, looking to the street"
+  ]
+ ],
+ "detailShots": [
+  [
+   "tabletop",
+   "a table top with a set on it"
+  ],
+  [
+   "stool",
+   "a stool"
+  ],
+  [
+   "skirting",
+   "the wall at the skirting"
+  ],
+  [
+   "counterfront",
+   "the counter front"
+  ],
+  [
+   "menu",
+   "the menu board"
+  ]
+ ],
+ "lodShot": "door",
+ "done": [
+  "1. Walls and floor: baked plaster, wall tiles, floor planks and quarry tiles (albedo, normal, roughness) under a wear map of this room; tiled dado with skirting and capping; doors, hatch, beams, duct, cable tray, sprinkler main; plates, conduit, trunking, distribution board, air-conditioner with pipe run, extinguisher, exit signs, clock, fans, cameras, frames, mat, thresholds; cracks, scuffs, stool arcs.",
+  "2. Furniture: instanced pedestal tables (laminate top on board with edge band and worn surface, steel plate, column, cast cross foot, levelling glides, a shim under one) and timber stools (eased seat worn at the edges, splayed legs, aprons, stretchers, rubber feet); counter with laminate bays, kick plate, inlaid band and stainless top; till with screen, drawer and printer, card reader, QR stand, napkin and straw dispensers, tray stacks, queue rail.",
+  "3. The kopi station (redone after review): benches, doors, shelf, sink, chiller and pots in brushed stainless that mirrors a room (dents, fingerprints, water spots, scratches, grime round the pulls); a charcoal grill (trough, ash bed, coals and embers, blackened rack) with toast in hinged wire clamps; organic toast slices (crowned outline, crust, crumb, curl; raw, toasted, kaya-spread); butter cut from a foil-wrapped block; kaya in an enamel tub; a worn chopping board; crumbs; aluminium kettles on cast-iron gas rings; long-spout pots as in the photograph with stained socks; milk tins of three invented brands, opened and punched, stood in water against ants; wet rag, hung cloth, rail of socks and utensils, takeaway bags, kopi-powder and malt tins, spoon tub, cup stacks; wet marks (milk runs, coffee rings, puddles, kaya smears), soot over the grill.",
+  "4. Table settings: the kaya-toast set on its tray (toast halves with kaya and a butter slab on a square plate, two soft-boiled eggs in a saucer with soy and pepper, kopi on a saucer with a spoon), iced drinks, tissue packets, soy and pepper on every table; settings differ per seat (fresh, half eaten, left behind, a seat kept with tissues, empty). Cups, saucers, spoons, glasses, ice, straws, tissue packets and trays are the hawker-table shapes; the old cup builder is now round (32 sides, rolled rim) for the other rooms."
+ ],
+ "detailsFallShort": [
+  "Items 5 and 6 of the brief are not rebuilt yet: the menu boards, signs and small objects in the AFTER frames are still the old ones."
+ ],
+ "detailBig": [
+  [
+   "station",
+   "the kopi station: pots and socks, tins, cups, the egg boiler"
+  ],
+  [
+   "grill",
+   "the toast grill, bread, kaya and butter"
+  ]
+ ],
+ "stationFallShort": [
+  "Density: the drinks-stall photograph is packed edge to edge (bottles, jugs, bags, stacked cups, signs, a dispenser row); this back counter is still tidy and evenly spaced, with bare steel between things.",
+  "Toast: the crumb is a texture on a flat slice; real toast has torn, open crumb you can see into, crust that curls and cracks, and is lighter and coarser than here. Slices read a little large and too smooth at the edge.",
+  "Stainless: reads as metal now (a panorama of the room is reflected), but the reflections are of a generic box room, not of this room's actual lamps and counter, so the highlights sit in the wrong places; doors take a lilac cast from it.",
+  "No people and no motion: no steam off the kettles or the boiler, no smoke over the coals, no drip falling from the socks.",
+  "Kopi socks hang stiff: cloth is a shaped cone, not a draped, sagging, wet bag; the ones in the pots show only their wire.",
+  "The charcoal grill is a plausible reconstruction with no photograph of one in the set; its outside reads as a black box from the counter.",
+  "Butter: block and slabs are right in colour and shape, but have no translucency at the edges and no soft, smeared cut faces.",
+  "Tins: labels are crisp prints; real ones are scuffed, faded and greasy all over, not only in patches.",
+  "Untouched old objects still in frame: the cup rack and its cups, the kaya jars, the wall cupboards, the display case, the tray return, the stacked tins' old label art on the counter display."
+ ]
+}

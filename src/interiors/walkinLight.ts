@@ -71,6 +71,7 @@ const MAX_RECT = 12;
 const MAX_BLOB = 56;
 
 interface Live {
+  root: THREE.Object3D;
   spec: WalkinLightSpec;
   U: Record<string, THREE.IUniform>;
   frame: InteriorFrame;
@@ -111,6 +112,12 @@ export function useWalkinAmbient(frame: InteriorFrame | null) {
   roomAmbient.set(a[0], a[1], a[2], l.spec.leak);
 }
 
+/** Forget a room that is being disposed (its materials are the room's own copies: the caller frees them). */
+export function releaseWalkinLight(root: THREE.Object3D) {
+  const i = live.findIndex((x) => x.root === root);
+  if (i >= 0) live.splice(i, 1);
+}
+
 export function applyWalkinLight(root: THREE.Object3D, frame: InteriorFrame, spec: WalkinLightSpec) {
   root.updateMatrixWorld(true);
   const pad = <T>(a: T[], n: number, z: () => T) => Array.from({ length: n }, (_, i) => a[i] ?? z());
@@ -131,7 +138,7 @@ export function applyWalkinLight(root: THREE.Object3D, frame: InteriorFrame, spe
     uWlSkyY: { value: spec.skyAbove || 1e6 },
     uWlFront: { value: spec.front },
   };
-  const l: Live = { spec, U, frame };
+  const l: Live = { root, spec, U, frame };
   live.push(l);
   if (!poll && typeof window !== 'undefined') {
     poll = window.setInterval(() => {

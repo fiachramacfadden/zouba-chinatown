@@ -1,7 +1,7 @@
 // Runs the walk-in interiors: registers each room's collision as soon as its place is known, builds its
 // geometry lazily (one room per few frames, nearest first, once the player is within range), lends the
 // nearest room two warm point lights, and hands its staff and customers to the engine's people system.
-import { useWalkinAmbient } from './walkinLight';
+import { releaseWalkinLight, useWalkinAmbient } from './walkinLight';
 import * as THREE from 'three';
 import { prewarmGoods } from './goods';
 import { Builder, forgetAtlasMaterials, RoomAtlas, sharedMaterials } from './kit';
@@ -20,12 +20,13 @@ import {
 } from './registry';
 import type { InteriorDef, InteriorPerson } from './types';
 
-// Residency follows the camera: a room is built within BUILD_RANGE (one per few frames, nearest
-// first), shown within SHOW_RANGE, and freed outright beyond FREE_RANGE (its geometry, its atlas and
-// the materials drawing it; the materials every room shares stay cached). Rebuilt on the way back.
-const BUILD_RANGE = 110;
-const SHOW_RANGE = 130;
-const FREE_RANGE = 170;
+// Residency follows the camera: a room is built within BUILD_RANGE (one per few frames, nearest first, at the
+// level of detail its distance asks for), shown within SHOW_RANGE, and freed outright beyond FREE_RANGE (its
+// geometry, its atlas and the materials drawing it; the materials every room shares stay cached). Rebuilt on
+// the way back. The ranges are the walk-in levels' (yakun): far levels are cheap, so rooms stay built further.
+const BUILD_RANGE = 150;
+const SHOW_RANGE = 170;
+const FREE_RANGE = 190;
 const LIGHT_RANGE = 34;
 
 interface Room {
@@ -38,6 +39,8 @@ interface Room {
   cz: number;
   calls: number;
   buildMs: number;
+  /** level of detail the group was built at */
+  lod: number;
 }
 
 export interface InteriorChange {
@@ -129,7 +132,7 @@ class InteriorSystem {
     }
     const entry = registerInterior(def.id, frame, L);
     const c = toWorld(frame, L.width / 2, L.depth / 2);
-    this.rooms.push({ def, entry, opening, group: null, atlas: null, cx: c.x, cz: c.z, calls: 0, buildMs: 0 });
+    this.rooms.push({ def, entry, opening, group: null, atlas: null, cx: c.x, cz: c.z, calls: 0, buildMs: 0, lod: 0 });
   }
 
   /** Add the shared root and the light pool to the scene (once, at boot: a fixed light count, no shader rebuilds later). */
@@ -148,7 +151,27 @@ class InteriorSystem {
     }
   }
 
-  private build(r: Room) {
+  /** Distance from a world point to the room's floor rectangle (0 inside). */
+  private boxDist(r: Room, px: number, pz: number): number {
+    const f = r.entry.frame, L = r.entry.layout;
+    const dx = px - f.ox, dz = pz - f.oz;
+    const s = dx * f.ax + dz * f.az, t = -(dx * f.nx + dz * f.nz);
+    return Math.hypot(Math.max(0, -s, s - L.width), Math.max(0, -t, t - L.depth));
+  }
+
+  /** The level of detail a room should be at for a viewer `d` metres from its walls (with a margin against flicker). */
+  private wantLod(r: Room, d: number): number {
+    const lv = r.def.levels;
+    if (!lv) return 0;
+    const cur = r.group ? r.lod : -1;
+    const want = d < lv[0] ? 0 : d < lv[1] ? 1 : 2;
+    if (cur < 0 || want < cur) return want;
+    // going coarser: only once well past the line
+    return d > (cur === 0 ? lv[0] : lv[1]) * 1.2 + 1 ? Math.max(want, cur + (want > cur ? 1 : 0)) : cur;
+  }
+
+  private build(r: Room, lod = 0) {
+    this.free(r); // a rebuild at another level of detail frees the old one first
     const t0 = performance.now();
     const def = r.def;
     const L = r.entry.layout;
@@ -157,11 +180,13 @@ class InteriorSystem {
     g.name = `interior-${def.id}`;
     g.position.set(f.ox, f.floorY, f.oz);
     g.rotation.y = frameYaw(f);
-    const atlas = new RoomAtlas(2048);
+    const atlas = new RoomAtlas(def.atlasSize ?? 2048);
+    g.userData.atlas = atlas;
     const b = new Builder({ width: L.width, depth: L.depth, height: L.height }, atlas);
-    def.build({ b, atlas, L, root: g, opening: r.opening });
+    def.build({ b, atlas, L, root: g, opening: r.opening, lod });
     atlas.trim();
-    r.calls = b.flush(g);
+    r.calls = b.flush(g) + ((g.userData.roomStats as { draws?: number } | undefined)?.draws ?? 0);
+    r.lod = lod;
     g.updateMatrixWorld(true);
     this.root.add(g);
     def.lit?.(g, f);
@@ -176,8 +201,12 @@ class InteriorSystem {
     const g = r.group;
     if (!g) return;
     const scene = this.root.parent ?? this.root;
+    releaseWalkinLight(g);
+    (g.userData.disposeRoom as (() => void) | undefined)?.();
     if (r.atlas) forgetAtlasMaterials(r.atlas.texture);
+    // a lit room's materials are its own copies (walkinLight.ts) and go with it; the shared ones stay
     freeSubtree(g, scene, (m) => !sharedMaterials.has(m));
+    r.atlas?.texture.dispose();
     r.group = null;
     r.atlas = null;
     this.frees++;
@@ -201,7 +230,8 @@ class InteriorSystem {
       const d = Math.hypot(r.cx - px, r.cz - pz);
       const dc = Math.min(d, Math.hypot(r.cx - cx, r.cz - cz));
       if (r.group && dc > FREE_RANGE && r.def.id !== this.inside) this.free(r);
-      if (!r.group && dc < BUILD_RANGE && dc < toBuildD) {
+      // to build, or to rebuild at another level of detail: nearest first
+      if (dc < BUILD_RANGE && dc < toBuildD && (!r.group || (r.def.levels && this.wantLod(r, this.boxDist(r, px, pz)) !== r.lod))) {
         toBuild = r;
         toBuildD = dc;
       }
@@ -212,7 +242,7 @@ class InteriorSystem {
       }
     }
     // one build per 8 frames at most, nearest first
-    if (toBuild && f % 8 === 0) this.build(toBuild);
+    if (toBuild && f % 8 === 0) this.build(toBuild, this.wantLod(toBuild, this.boxDist(toBuild, px, pz)));
     // light pool: the nearest built room's two practical lights, faded in with distance
     const lit = nearest && nearest.group && nearestD < LIGHT_RANGE ? nearest : null;
     const defs = lit ? lit.def.lights(lit.entry.layout) : [];
@@ -293,7 +323,7 @@ class InteriorSystem {
   /** Debug / test info. */
   debug() {
     this.finalize();
-    return this.rooms.map((r) => ({ id: r.def.id, builds: this.builds, frees: this.frees, built: Boolean(r.group), visible: r.group?.visible ?? false, calls: r.calls, buildMs: +r.buildMs.toFixed(1), frame: r.entry.frame, layout: { w: r.entry.layout.width, d: r.entry.layout.depth }, door: this.doorWorld(r) }));
+    return this.rooms.map((r) => ({ id: r.def.id, builds: this.builds, frees: this.frees, built: Boolean(r.group), lod: r.lod, stats: r.group?.userData.roomStats ?? null, visible: r.group?.visible ?? false, calls: r.calls, buildMs: +r.buildMs.toFixed(1), frame: r.entry.frame, layout: { w: r.entry.layout.width, d: r.entry.layout.depth }, door: this.doorWorld(r) }));
   }
 
   /** Where to stand outside the main door, and the inward yaw (for tests and teleports). */

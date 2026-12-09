@@ -140,10 +140,11 @@ export function exitSign(b: Builder, x: number, y: number, z: number, ry: number
 
 /** Kopi cup on a saucer (white porcelain, optional print colour). */
 export function cupSaucer(b: Builder, x: number, y: number, z: number, print: string | null = null) {
-  b.cyl(M.ceramicWhite, x, y, z, 0.075, 0.06, 0.012, 18);
-  b.lathe(M.ceramicWhite, x, y + 0.012, z, [[0.0, 0], [0.032, 0], [0.042, 0.03], [0.045, 0.07], [0.043, 0.072]], 16);
-  if (print) b.cyl({ color: print, roughness: 0.3 }, x, y + 0.045, z, 0.0455, 0.0435, 0.012, 16, true);
-  b.cyl({ color: '#4a2a17', roughness: 0.1 }, x, y + 0.066, z, 0.04, 0.04, 0.003, 14);
+  // round to the eye at arm's length: 32 sides, a foot, a rolled rim (the old one showed its 16 facets)
+  b.lathe(M.ceramicWhite, x, y, z, [[0.0, 0.002], [0.03, 0.002], [0.036, 0], [0.05, 0.004], [0.066, 0.011], [0.075, 0.0125], [0.074, 0.014], [0.06, 0.0115], [0.04, 0.0065], [0.0, 0.006]], 32);
+  b.lathe(M.ceramicWhite, x, y + 0.006, z, [[0.0, 0.002], [0.024, 0.002], [0.027, 0], [0.029, 0.004], [0.034, 0.02], [0.0385, 0.045], [0.041, 0.064], [0.0405, 0.0655], [0.039, 0.0655], [0.0365, 0.055], [0.03, 0.022], [0.022, 0.01], [0.0, 0.009]], 32);
+  if (print) b.cyl({ color: print, roughness: 0.3 }, x, y + 0.036, z, 0.0388, 0.0368, 0.012, 32, true);
+  b.cyl({ color: '#4a2a17', roughness: 0.1 }, x, y + 0.06, z, 0.0368, 0.0368, 0.002, 28);
 }
 
 /** Two soft-boiled eggs in a small saucer-bowl, with soy. */
