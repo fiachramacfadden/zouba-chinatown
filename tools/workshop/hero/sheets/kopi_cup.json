@@ -1,0 +1,37 @@
+{
+  "title": "Hero food 3: kopi in the kopitiam cup and saucer (pass 1)",
+  "rows": [
+    {
+      "label": "Cup and saucer from the side, long lens wide open (about 50 mm, f/2.8), kopitiam room light. The photographed cup carries a coffee brand's emblem, which is not reproduced: the render keeps the floral transfer print only.",
+      "cells": [
+        { "img": "kopi_cup/side.png", "cap": "RENDER, kopi (with condensed milk): {kopi_cup/side/spp} frames averaged, {kopi_cup/side/cupTris} triangles for cup, saucer, coffee, bubbles and spoon" },
+        { "ref": "set6/kaya/Kopi.jpg", "cap": "PHOTOGRAPH: Kopi.jpg, 2014-03-18, CC BY-SA 4.0 (Commons). An emptied cup on a wooden table" }
+      ]
+    },
+    {
+      "label": "From a diner's eye: kopi with the milk still turning; and kopi-o (black) close, beside a photographed cup of kopi-o.",
+      "cells": [
+        { "img": "kopi_cup/above.png", "cap": "RENDER, kopi" },
+        { "img": "kopi_cup/top-o.png", "cap": "RENDER, kopi-o: absorption by depth, so the thin layer against the wall is caramel and the body near black" },
+        { "ref": "set6/kaya/Ya_Kun_Koya_toast,_eggs_and_coffee.jpg", "crop": [0, 100, 330, 320], "cap": "PHOTOGRAPH: Ya_Kun_Koya_toast,_eggs_and_coffee.jpg, 2008-12-05, CC BY 2.0 (Commons), enlarged from 330 px" }
+      ]
+    }
+  ],
+  "numbers": [
+    "Hero level: {kopi_cup/side/cupTris} triangles; {kopi_cup/side/meshes} draw calls with the table.",
+    "Textures of its own: the floral print, one 1024 x 512 canvas drawn in code (2.7 MB with mips), plus the shared crumb volume. Cup and saucer materials use {kopi_cup/side/maxSamplersPerMaterial} samplers each.",
+    "Cup 65 mm high, 79 mm across the lip, wall 4.5 mm; saucer 142 mm across, 22 mm deep: read from Kopi.jpg against the plastic spoon in it (taken as 30 mm wide).",
+    "In the glaze shader: under-glaze print, crazing (cell-wall lines, stained), two rim chips (also notched into the mesh), three coffee runs down the outside, a tide line inside, the bare foot ring, a ring stain and a spill in the saucer.",
+    "Build {kopi_cup/side/buildMs} ms; review render {kopi_cup/side/renderS} s for {kopi_cup/side/spp} frames at 1200 x 800 without a GPU."
+  ],
+  "differs": [
+    "Reflections: the photographed glaze mirrors a whole room (window, red wall, table edge) with crisp shapes; the render reflects a simple model of a room, so its highlights are soft bands and the cup looks flatter and greyer.",
+    "The print: the photograph's is a dense engraved peony with much finer hatching, slightly blurred under the glaze and broken where worn. The render's is coarser, cleaner-edged and too evenly inked.",
+    "Stains: the photographed cup has dribbles with dark dried edges, a brown pool round the foot and spatter inside. The render's runs are even brown stripes without the darker dried rim, and the saucer stain is too faint.",
+    "Shape: the photographed cup is more barrel-shaped with a heavier, rounder lip and a smaller, thicker ear; the render's wall is straighter and its handle thinner.",
+    "Coffee surface: no reflection of the cup's own inner wall and no refraction at the meniscus; the milk swirl is a pattern, not a simulation, and repeats in character. Bubbles are simple domes without the bright ring and dark base of real ones.",
+    "Crazing is drawn but nearly invisible at this distance; the photograph shows none clearly either, so its strength is a guess.",
+    "Ceramic is fully opaque: thin porcelain-like glow at the lip against the light is absent.",
+    "The table here is a stand-in marble; the photograph's is weathered wood."
+  ]
+}

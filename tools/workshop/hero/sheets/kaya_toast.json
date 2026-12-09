@@ -1,0 +1,44 @@
+{
+  "title": "Hero food 1: kaya butter toast (pass 1)",
+  "rows": [
+    {
+      "label": "Griddle-toasted stack on a white plate by a window. Same framing and focal length as the photograph (phone main camera, about 57 degrees across, 21 cm from the stack, f/1.8).",
+      "cells": [
+        { "img": "kaya_toast/plate.png", "cap": "RENDER, review renderer: {kaya_toast/plate/spp} frames averaged (area-light shadows, table bounce, lens blur), {kaya_toast/plate/tris} triangles" },
+        { "ref": "set6/kaya/Kaya_toast_on_a_plate.jpg", "cap": "PHOTOGRAPH: Kaya_toast_on_a_plate.jpg, 2020-10-18, CC BY-SA 4.0 (Commons)" }
+      ]
+    },
+    {
+      "label": "The cut faces at 12 cm: crumb, toasted skin, kaya and butter.",
+      "cells": [
+        { "img": "kaya_toast/macro.png", "cap": "RENDER: the crumb is a 3D field of bubbles; the mesh is pushed in at the bubbles the cut crosses and the shader reads the same field" },
+        { "ref": "set6/kaya/Kaya_toast_on_a_plate.jpg", "crop": [560, 470, 1100, 902], "cap": "PHOTOGRAPH, crop of the same picture" }
+      ]
+    },
+    {
+      "label": "Charcoal-grill variant (grill bars on the outer faces) under the kopitiam room light, beside the grill-marked toast of the breakfast-set photograph. The photographed bread is a thicker, softer loaf with the crust cut off; only the char is compared here.",
+      "cells": [
+        { "img": "kaya_toast/bars-grill.png", "cap": "RENDER, grill = 0.8" },
+        { "ref": "set6/kaya/Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg", "crop": [320, 225, 790, 644], "cap": "PHOTOGRAPH: Singaporean_breakfast_set_(kaya_toast,_eggs,_and_kopi).jpg, 2026-10-05, CC BY-SA 4.0 (Commons)" }
+      ]
+    }
+  ],
+  "numbers": [
+    "Hero level: {kaya_toast/plate/tris} triangles in {kaya_toast/plate/meshes} draw calls for the stack, plate and table; the stack alone {kaya_toast/plate/toastTris}. Eight slices: the two top pieces on a 0.5 mm lattice, the two below on 0.9 mm.",
+    "Textures: one 64x64x64 RGBA crumb volume ({kaya_toast/plate/textureMB} MB with mips) shared by bread, crumbs, kaya, butter, plate glaze and table. At most {kaya_toast/plate/maxSamplersPerMaterial} sampler of its own per material. No image files.",
+    "Build time in the browser {kaya_toast/plate/buildMs} ms (software WebGL machine). Review render {kaya_toast/plate/renderS} s for {kaya_toast/plate/spp} frames at 1200 x 1200 without a GPU.",
+    "Slices 12.5 mm thick, pieces 96 x 78 mm, a sandwich 27 to 30 mm high, measured against the plate in the photograph (taken as 26 cm)."
+  ],
+  "differs": [
+    "Butter: the photograph shows soft, half-melted lumps squeezed out of the cut, wet and translucent, with melted butter pooled on the plate. The render's pats are too regular and opaque (they read as cheese), and the pools are faint films.",
+    "Toasted face: the photograph has a dry, fibrous surface with long pale blisters, scorched ridges and a clear darker frame along every edge; the render is more even, with a regular speckle of pale pores, and looks slightly rubbery where it bends.",
+    "Crumb on the cut faces: right in kind (open cells, pale walls, toasted skin line) but too regular. The photograph shows torn, layered crumb, compressed by the knife, with larger irregular holes and soft shadows inside; cells in the render are all a similar size and too evenly dark.",
+    "Kaya: in the photograph it is a thin glistening amber smear that has soaked into the bread around it. In the render it is a separate smooth ribbon with no soaking into the crumb.",
+    "Form: the photographed pieces are less tidy: corners torn, slices slipped, the top-left piece overhanging and tilted, burnt black crust at the left ends. The render's pieces are near-identical boxes, neatly stacked; the burnt crust ends are only dark brown.",
+    "Light: the photograph has a second, cooler light and coloured bounce from the room; whites in the render are cleaner and flatter than the plate in the photograph. No light passes through the bread (thin edges of the photographed slices glow).",
+    "Crumbs on the plate are lumps of the same material; the photograph's are flat flakes of toasted skin with ragged edges.",
+    "Plate: a plain turned form with a glaze. The photographed plate is larger and thicker with a softer rim; its exact profile cannot be read from the picture.",
+    "Grill variant: bars are present with broken, speckled edges, but real bars char the ridges of the crumb and leave pale valleys between, and the bread between bars stays almost white. The render's bars sit on an evenly golden face.",
+    "The table here is a stand-in marble (reworked in the table pass)."
+  ]
+}
