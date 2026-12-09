@@ -129,12 +129,69 @@ function paintSignAtlases(units: MaxwellUnit[]): THREE.CanvasTexture[] {
         g.scale(SIGN_CW / SIGN_W, SIGN_CH / SIGN_H);
         drawStallSign(g, U.def, U.unit, U.seed);
         g.restore();
+        signWear(g, (k % 2) * SIGN_CW, Math.floor(k / 2) * SIGN_CH, U.seed);
       }
     });
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     out.push(t);
   }
   return out;
+}
+/**
+ * Years on a lightbox face (2024-05-14 (02), (05), (07)): the acrylic yellows and its colours fade unevenly,
+ * dust and kitchen grease settle along the top edge and the frame, rain of condensation leaves faint runs
+ * down from the top, insects collect at the bottom inside the box, and the odd sticker or tape scar stays.
+ */
+function signWear(g: CanvasRenderingContext2D, x: number, y: number, seed: number) {
+  const r = rand(seed * 7 + 101);
+  const w = SIGN_CW, h = SIGN_CH;
+  const age = 0.4 + r() * 0.6;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  // uneven yellowing and fade (stronger on one side, where the sun or a lamp reaches)
+  const side = r() < 0.5 ? 0 : 1;
+  const fade = g.createLinearGradient(x + side * w, y, x + (1 - side) * w, y);
+  fade.addColorStop(0, `rgba(214,190,120,${0.16 * age})`);
+  fade.addColorStop(1, `rgba(214,190,120,${0.05 * age})`);
+  g.fillStyle = fade;
+  g.fillRect(x, y, w, h);
+  // dust and grease along the top edge
+  const top = g.createLinearGradient(0, y, 0, y + h * 0.35);
+  top.addColorStop(0, `rgba(58,46,30,${0.5 * age})`);
+  top.addColorStop(1, 'rgba(58,46,30,0)');
+  g.fillStyle = top;
+  g.fillRect(x, y, w, h * 0.35);
+  // runs down from the top
+  for (let i = 0; i < 6 + r() * 10; i++) {
+    const sx = x + r() * w, len = h * (0.15 + r() * 0.5);
+    const run = g.createLinearGradient(0, y, 0, y + len);
+    run.addColorStop(0, `rgba(70,56,36,${(0.1 + r() * 0.18) * age})`);
+    run.addColorStop(1, 'rgba(70,56,36,0)');
+    g.fillStyle = run;
+    g.fillRect(sx, y, 1 + r() * 2.5, len);
+  }
+  // insects and dirt collected inside the bottom of the box
+  for (let i = 0; i < 40 * age; i++) {
+    g.fillStyle = `rgba(30,24,16,${0.25 + r() * 0.4})`;
+    g.fillRect(x + r() * w, y + h - 3 - r() * 10, 1 + r() * 2, 1 + r() * 1.5);
+  }
+  const bot = g.createLinearGradient(0, y + h, 0, y + h * 0.82);
+  bot.addColorStop(0, `rgba(40,32,22,${0.35 * age})`);
+  bot.addColorStop(1, 'rgba(40,32,22,0)');
+  g.fillStyle = bot;
+  g.fillRect(x, y + h * 0.82, w, h * 0.18);
+  // a tape scar or a left-over sticker
+  if (r() < 0.5) {
+    g.fillStyle = `rgba(235,228,200,${0.35 + r() * 0.3})`;
+    g.save();
+    g.translate(x + 20 + r() * (w - 60), y + 15 + r() * (h - 40));
+    g.rotate((r() - 0.5) * 0.6);
+    g.fillRect(0, 0, 18 + r() * 30, 6 + r() * 5);
+    g.restore();
+  }
+  g.restore();
 }
 function signUV(i: number): [number, number, number, number] {
   const k = i % SIGN_PER;
@@ -205,6 +262,35 @@ function smallTile(base: [number, number, number], joint: string, n: number, see
   for (let k = 0; k < 40; k++) {
     g.fillStyle = `rgba(80,62,40,${r() * grime * 0.4})`;
     g.fillRect(r() * 256, r() * 256, 2 + r() * 5, 10 + r() * 50);
+  }
+  // wear (third pass): grout darkened by mopping, chipped corners showing the grey body, hairline cracks
+  g.strokeStyle = `rgba(50,40,28,${0.25 + grime * 0.4})`;
+  g.lineWidth = 2;
+  for (let j = 0; j <= n; j++) {
+    g.beginPath();
+    g.moveTo(0, j * s);
+    g.lineTo(256, j * s);
+    g.moveTo(j * s, 0);
+    g.lineTo(j * s, 256);
+    g.stroke();
+  }
+  for (let k = 0; k < 3 + grime * 10; k++) {
+    const cx = Math.floor(r() * n) * s + (r() < 0.5 ? 2 : s - 2), cy = Math.floor(r() * n) * s + (r() < 0.5 ? 2 : s - 2);
+    g.fillStyle = `rgba(150,146,136,${0.7 + r() * 0.3})`;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + (r() - 0.5) * 16, cy + (r() - 0.2) * 10);
+    g.lineTo(cx + (r() - 0.5) * 10, cy + (r() - 0.8) * 14);
+    g.fill();
+  }
+  g.strokeStyle = 'rgba(60,50,40,0.45)';
+  g.lineWidth = 0.8;
+  for (let k = 0; k < 1 + grime * 4; k++) {
+    let px = r() * 256, py = r() * 256;
+    g.beginPath();
+    g.moveTo(px, py);
+    for (let q = 0; q < 6; q++) g.lineTo((px += (r() - 0.5) * 22), (py += r() * 14));
+    g.stroke();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

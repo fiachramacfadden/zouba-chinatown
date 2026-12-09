@@ -17,7 +17,7 @@ import * as G from './propGeo';
 import type { PropMats } from './propMats';
 import type { Scatter } from './scatter';
 import { layoutTable, mxStoolColour, mxTableSpec } from './tableLayout';
-import { emitFurniture, emitSetting, makeTableKit } from './tableSet';
+import { emitFurniture, emitSetting, makeTableKitSteps } from './tableSet';
 import { TABLE_TOP_H } from './tableFar';
 
 const F = MX_FLOOR;
@@ -135,8 +135,9 @@ function foodField(kind: string, N: number): Float32Array | null {
  * dressing (maxwellDressing.ts calls it as before); `M`, `food`, `tissueMat` and `tissueCols` are
  * no longer used: the tables bring their own materials (tableSet.ts).
  */
-export function dressTables(S: Scatter, _M: PropMats, _food: THREE.Material, keep: <T extends THREE.Material | THREE.Texture>(x: T) => T, _tissueMat?: THREE.Material, _tissueCols?: string[]) {
-  const K = makeTableKit(keep);
+/** A generator: yields between the atlas bakes and after each table run, so a caller can spread it over frames. */
+export function* dressTables(S: Scatter, _M: PropMats, _food: THREE.Material, keep: <T extends THREE.Material | THREE.Texture>(x: T) => T, _tissueMat?: THREE.Material, _tissueCols?: string[]): Generator<string, void, unknown> {
+  const K = yield* makeTableKitSteps(keep);
   const AISLE = 7.5;
   // the same runs, in the same order, as maxwellHall.ts ("Tables & stools"): the order decides who gets a diner
   const runs: [number, number[], number, number][] = [
@@ -163,5 +164,6 @@ export function dressTables(S: Scatter, _M: PropMats, _food: THREE.Material, kee
           }
           emitFurniture(S, K, 1, base, { ...e, o: D0 > 0 ? { from: D0 } : {} });
           emitSetting(S, K, 1, base, spec, items, { ...e, o: D0 > 0 ? { from: D0 } : {} });
+          yield 'table';
         }
 }

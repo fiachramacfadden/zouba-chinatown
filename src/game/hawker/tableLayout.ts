@@ -21,7 +21,9 @@ export const MX_TABLE_R = 0.5;
 export const MX_STOOL_RING = 0.72;
 export const MX_STOOL_SEAT_R = 0.155;
 /** Table top colours (green, orange) and stool seat colours (yellow, blue, red) seen at Maxwell. */
-export const MX_TABLE_COLOURS = ['#22704a', '#cc5a18'];
+// orange: a yellower orange than before (2024-05-14 (02): the rims read about (190, 100, 25) in place; the
+// earlier #cc5a18 rendered brick red)
+export const MX_TABLE_COLOURS = ['#22704a', '#d8801c'];
 export const MX_STOOL_COLOURS = ['#e9b923', '#1f6fb5', '#c8261e'];
 /** Which stool colour a table has: red with the green tables, yellow or blue (end bays) with the orange. */
 export function mxStoolColour(tableColour: number, tz: number): number {
@@ -745,9 +747,14 @@ export function checkLayout(shape: TableShape, items: Placed[], seats: SeatSpec[
 }
 
 // ------------------------------------------------------------------ Maxwell's own tables
-/** Stool positions round a Maxwell table (table-local): four, on the diagonals. */
+/**
+ * Stools round a Maxwell table: six, 60 degrees apart (the 2024-05-14 photographs show five or six
+ * bolted stools at every round table; the earlier builds had four).
+ */
+export const MX_SEAT_COUNT = 6;
+/** Stool positions round a Maxwell table (table-local). */
 export function mxSeatPos(s: number): { x: number; z: number; a: number } {
-  const a = Math.PI / 4 + (s * Math.PI) / 2;
+  const a = Math.PI / 6 + (s * Math.PI * 2) / MX_SEAT_COUNT;
   return { x: Math.cos(a) * MX_STOOL_RING, z: Math.sin(a) * MX_STOOL_RING, a };
 }
 /** The same per-seat hash the hall uses to seat its diners. */
@@ -762,16 +769,19 @@ export function mxTableSpec(tx: number, tz: number, dinerAt?: (s: number, h: num
   const hh = Math.abs(Math.sin(tx * 3.1 + tz * 1.7) * 9973.1) % 1;
   const seats: SeatSpec[] = [];
   let anyone = false;
-  for (let s = 0; s < 4; s++) {
+  // at most four places in use (a tray each must fit on a 1 m top)
+  let used = 0;
+  for (let s = 0; s < MX_SEAT_COUNT; s++) {
     const p = mxSeatPos(s);
-    const h = mxSeatHash(tx, tz, s);
+    const h = used >= 4 ? 1 : mxSeatHash(tx, tz, s);
     let state: SeatState = 'empty';
-    if (h < 0.36) {
+    if (h < 0.3) {
       // beyond the hall's cap on seated people the seat is free, now and then with a finished meal left on it
       state = !dinerAt || dinerAt(s, h) ? 'diner' : h < 0.02 ? 'left' : 'empty';
       anyone = anyone || state === 'diner';
     } else if (h < 0.47) state = 'chope';
-    else if (h > 0.975) state = 'left';
+    else if (h > 0.975 && h < 1) state = 'left';
+    if (state !== 'empty') used++;
     seats.push({ x: p.x, z: p.z, state });
   }
   // nobody at the table: now and then it is being cleared
