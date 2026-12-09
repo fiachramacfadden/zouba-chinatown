@@ -24,6 +24,7 @@ npx vite --config tools/workshop/vite.config.ts       # look around by hand:
 | `capture.mjs <obj>` | Starts its own Vite server and headless Chromium, writes `out/workshop/<obj>/<variant>-lod<N>-<shot>.png` and `stats.json`. `--variant after\|before\|both`, `--shots a,b`, `--lods 0,1,2`, `--clay`, `--night`, `--tag x`. Fails on a shader compile error. `WS_GPU=1` uses the real GPU, `ZB_CHROME` picks the browser |
 | `base.mjs` | Extracts `src/` at the base ref into `out/workshop/base/` and re-exports the old private builders named in `objects.json` |
 | `sheet.py <obj>` | The review sheet: before, after at three distances, raking light, details, LOD 1 and 2, numbers, references, shortfalls. JPEG under 600 kB (needs Pillow) |
+| `signScene.ts`, `entries/sign*.ts` | The shop-sign types of `src/game/signs` on a piece of shophouse front, each against the flat board the game drew before; sheets go to `docs/signs/shots/` with `tools/signs/sheet.sh <id>` (see `docs/signs/REFS.md`) |
 | `bake.mjs <set>...`, `bake.html`, `bake/` | The texture baker (below) |
 
 Browser: `playwright` or `playwright-core` if installed, else `puppeteer-core` with `ZB_CHROME`.
