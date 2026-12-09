@@ -159,7 +159,7 @@ export const SCHOOL_BOTTOM = ['#2b3a55', '#3a4a3a', '#53647a', '#1f4a6b'];
 export const DELIVERY_TOP = ['#1d9a4c', '#d81b60', '#00a3a3'];
 
 // (black hair is a deep brown-black, about 2-3% reflectance, never #000: its strands and sheen must still read)
-const HAIR_BLACK = ['#2a211b', '#251d18', '#30261f', '#221b17'];
+const HAIR_BLACK = ['#33291f', '#2e251d', '#382c22', '#2b221b'];
 const HAIR_DYED = ['#43291a', '#4f311e', '#3a2618', '#5e3d26'];
 const HAIR_GREY = ['#8d8a86', '#6f6c69', '#a9a6a1', '#5a5653', '#bdb9b3', '#7c7873'];
 const HAIR_WESTERN = ['#6b4a2b', '#2b1d14', '#a07a4f', '#c9a36b', '#4a2e1c', '#8a5a3a'];

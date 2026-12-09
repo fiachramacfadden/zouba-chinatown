@@ -44,8 +44,8 @@ export function rbSkinShader(sh: { fragmentShader: string; uniforms: Record<stri
   vec2 euv = vMapUv;
   zbEye = step(0.205, euv.x) * step(euv.x, 0.322) * step(0.009, euv.y) * step(euv.y, 0.127);
   zbSkin *= 1.0 - zbEye;
-  // hair: the head maps carry 1 - hair weight in alpha (tools/rocketbox-hairfix.py); opaque all the same
-  zbHair = clamp(1.0 - diffuseColor.a / max(opacity, 1e-3), 0.0, 1.0) * zbPolish;
+  // hair: the head maps carry 1 - hair / 2 in alpha (tools/rocketbox-hairfix.py); opaque all the same
+  zbHair = clamp(2.0 * (1.0 - diffuseColor.a / max(opacity, 1e-3)), 0.0, 1.0) * zbPolish;
   diffuseColor.a = opacity;
   zbHairCol = diffuseColor.rgb;
   zbSkin *= 1.0 - zbHair;
@@ -111,7 +111,7 @@ void zbHairSpec( const in IncidentLight directLight, const in vec3 N, const in v
 	vec3 tint = normalize( zbHairCol + 1e-4 ) * 1.7320508;
 	// fair and grey hair scatter more of the light diffusely: a softer highlight on them
 	float k = 1.0 - 0.7 * smoothstep( 0.04, 0.25, lum );
-	vec3 spec = ( vec3( 0.045 ) * s1 + 0.035 * tint * s2 ) * k;
+	vec3 spec = ( vec3( 0.085 ) * s1 + 0.055 * tint * s2 ) * k;
 	rl.directSpecular += directLight.color * nl * zbHair * strand * spec;
 }
 `;
