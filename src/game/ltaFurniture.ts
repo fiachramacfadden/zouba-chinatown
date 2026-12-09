@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addSignalHead, PED_FLASH_END, PED_WALK_END, resetSignalHeads, signalClock, SIGNAL_AMBER_END, SIGNAL_CYCLE, SIGNAL_GREEN_END, SIGNAL_GROUP_SHIFT } from './trafficSignals';
+import { addSignalHead, AMBER_END, FLASH_END, glslByGroup, GREEN_END, junctionOffset, resetSignalHeads, signalClock, SIGNAL_CYCLE, SIGNAL_GROUP_SHIFT, WALK_END } from './trafficSignals';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
 import { islandSpot, type KerbIsland } from './kerbIslands';
@@ -1044,12 +1044,21 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
         a.s += Math.sin(t);
         axis.set(r, a);
       });
+      const centre = new Map<number, { x: number; z: number; n: number }>();
+      headWorld.forEach((h, i) => {
+        const c = centre.get(find(i)) ?? { x: 0, z: 0, n: 0 };
+        c.x += h.x;
+        c.z += h.z;
+        c.n++;
+        centre.set(find(i), c);
+      });
       headWorld.forEach((h, i) => {
         const r = find(i);
         const a = axis.get(r);
         const ax = a ? Math.atan2(a.s, a.c) / 2 : 0;
         const grp = Math.abs(Math.cos((h.b * Math.PI) / 180 - ax)) >= Math.SQRT1_2 ? 0 : 1;
-        const off = hash(r * 3.17 + 1) * SIGNAL_CYCLE;
+        const c = centre.get(r)!;
+        const off = junctionOffset(c.x / c.n, c.z / c.n, ax);
         for (let k = 0; k < h.lensCount; k++) {
           lensA[(h.lensStart + k) * 4 + 1] = grp;
           lensA[(h.lensStart + k) * 4 + 2] = off;
@@ -1857,13 +1866,15 @@ function signalLensMesh(list: THREE.Matrix4[], attrs: number[]): THREE.Instanced
         `#include <uv_vertex>
   vMapUv = vec2(aLens.w * 0.25, 0.0) + uv * vec2(0.25, 1.0);
   float tg = mod(uT + aLens.z - aLens.y * ${SIGNAL_GROUP_SHIFT.toFixed(1)}, ${SIGNAL_CYCLE.toFixed(1)});
-  float green = step(tg, ${SIGNAL_GREEN_END.toFixed(1)});
-  float amber = step(${SIGNAL_GREEN_END.toFixed(1)}, tg) * step(tg, ${SIGNAL_AMBER_END.toFixed(1)});
+  float gEnd = ${glslByGroup(GREEN_END, 'aLens.y')}, aEnd = ${glslByGroup(AMBER_END, 'aLens.y')};
+  float wEnd = ${glslByGroup(WALK_END, 'aLens.y')}, fEnd = ${glslByGroup(FLASH_END, 'aLens.y')};
+  float green = step(tg, gEnd);
+  float amber = step(gEnd, tg) * step(tg, aEnd);
   float red = 1.0 - green - amber;
   float blink = step(0.5, fract(uT * 1.1));
-  float pedGreen = step(tg, ${PED_WALK_END.toFixed(1)}) + step(${PED_WALK_END.toFixed(1)}, tg) * step(tg, ${PED_FLASH_END.toFixed(1)}) * blink;
+  float pedGreen = step(tg, wEnd) + step(wEnd, tg) * step(tg, fEnd) * blink;
   float a = aLens.x;
-  vOn = a < 0.5 ? red : a < 1.5 ? amber : a < 2.5 ? green : a < 3.5 ? 1.0 - min(1.0, step(tg, ${PED_FLASH_END.toFixed(1)})) : a < 4.5 ? pedGreen : a < 5.5 ? blink : 0.0;
+  vOn = a < 0.5 ? red : a < 1.5 ? amber : a < 2.5 ? green : a < 3.5 ? 1.0 - min(1.0, step(tg, fEnd)) : a < 4.5 ? pedGreen : a < 5.5 ? blink : 0.0;
   vLens = a < 0.5 ? vec3(1.0, 0.09, 0.04) : a < 1.5 ? vec3(1.0, 0.5, 0.03) : a < 2.5 ? vec3(0.1, 1.0, 0.62) : a < 3.5 ? vec3(1.0, 0.12, 0.05) : a < 4.5 ? vec3(0.15, 1.0, 0.6) : vec3(1.0, 0.5, 0.03);`
       );
     sh.fragmentShader = sh.fragmentShader

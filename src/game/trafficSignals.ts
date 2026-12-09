@@ -1,9 +1,10 @@
 // Signal state on the CPU, so the traffic and the walkers obey what the lenses show.
 //
 // The LTA signal heads (ltaFurniture.ts) light their lenses in the vertex shader from one clock:
-// every junction runs a 60 s cycle from its own offset; phase group 0 is green 0-24 s, amber
-// 24-27 s, red after; group 1 runs the same 30 s later. The green man shows with the traffic
-// running alongside: steady 0-16 s, flashing to 22 s, red man after. The shader takes its timing
+// every junction runs a 60 s cycle from its own offset (a coordinated green wave, junctionOffset);
+// phase group 0 (the main axis) is green 0-30 s, amber 30-33 s, red after; group 1 (the cross axis)
+// is green 35-54 s, amber to 57 s. The green man shows with the traffic running alongside (steady,
+// then flashing, then the red man: WALK_END / FLASH_END per group). The shader takes its timing
 // constants and its clock from here, so what you see is what the cars obey.
 //
 // Stop points: each traffic lane polyline gets, once, the places where it meets a signalised
@@ -13,11 +14,45 @@
 import { loadLtaRoadData, type LtaRoadData } from './ltaRoadPaint';
 
 export const SIGNAL_CYCLE = 60;
-export const SIGNAL_GROUP_SHIFT = 30;
-export const SIGNAL_GREEN_END = 24;
-export const SIGNAL_AMBER_END = 27;
-export const PED_WALK_END = 16;
-export const PED_FLASH_END = 22;
+/**
+ * Split: the main axis (group 0) gets the longer green, as on any arterial: green 0-30 s, amber to
+ * 33 s, 2 s all-red; the cross axis (group 1) from 35 s: green 19 s, amber 3 s, 3 s all-red. Cycle and
+ * split are the game's assumption (no published timing plan for these junctions; see
+ * docs/traffic/TRAFFIC_NUMBERS.md), the amber of 3 s is the usual LTA value for 50 km/h roads.
+ */
+export const SIGNAL_GROUP_SHIFT = 35;
+export const GREEN_END = [30, 19];
+export const AMBER_END = [33, 22];
+/** green man steady / flashing ends, per group (the crossing runs with the traffic alongside) */
+export const WALK_END = [20, 11];
+export const FLASH_END = [27, 17];
+/** group 0 values (older callers) */
+export const SIGNAL_GREEN_END = GREEN_END[0];
+export const SIGNAL_AMBER_END = AMBER_END[0];
+export const PED_WALK_END = WALK_END[0];
+export const PED_FLASH_END = FLASH_END[0];
+/** GLSL: a per-group constant, `grp` a float 0 or 1 */
+export const glslByGroup = (v: number[], grp: string) => `(${grp} < 0.5 ? ${v[0].toFixed(1)} : ${v[1].toFixed(1)})`;
+
+/** Progression speed of the coordinated green wave (m/s, ~40 km/h). */
+export const WAVE_SPEED = 11;
+
+/**
+ * Cycle offset of a junction (s). Singapore's signals are linked and coordinated (LTA's GLIDE system),
+ * so traffic along a corridor meets successive greens instead of a red at every junction. Each
+ * junction's main-axis green starts when a vehicle travelling the axis southward at WAVE_SPEED from a
+ * common origin would arrive, so neighbours along the same road form a green wave. (Southward is chosen
+ * because South Bridge Rd and Eu Tong Sen St, the district's busiest one-way roads, run that way; the
+ * north-bound roads get the wave half a cycle later in the shared phase plan.)
+ *   cx, cz: junction centre in the game frame (x west, z north); ax: main-axis compass bearing (rad).
+ */
+export function junctionOffset(cx: number, cz: number, ax: number) {
+  // the southward direction of the axis, as a compass bearing
+  const wb = Math.cos(ax) > 0 ? ax + Math.PI : ax;
+  const d = -cx * Math.sin(wb) + cz * Math.cos(wb);
+  const off = -d / WAVE_SPEED;
+  return off - SIGNAL_CYCLE * Math.floor(off / SIGNAL_CYCLE);
+}
 
 /** The clock the lens shader is fed with (seconds). */
 export const signalClock = () => performance.now() / 1000;
@@ -56,13 +91,15 @@ export function phaseTime(off: number, grp: number, t = signalClock()) {
 export type Aspect = 'green' | 'amber' | 'red';
 export function vehicleAspect(off: number, grp: number, t = signalClock()): Aspect {
   const tg = phaseTime(off, grp, t);
-  return tg <= SIGNAL_GREEN_END ? 'green' : tg <= SIGNAL_AMBER_END ? 'amber' : 'red';
+  const k = grp ? 1 : 0;
+  return tg <= GREEN_END[k] ? 'green' : tg <= AMBER_END[k] ? 'amber' : 'red';
 }
 
 export type PedAspect = 'walk' | 'flash' | 'dont';
 export function pedAspect(off: number, grp: number, t = signalClock()): PedAspect {
   const tg = phaseTime(off, grp, t);
-  return tg <= PED_WALK_END ? 'walk' : tg <= PED_FLASH_END ? 'flash' : 'dont';
+  const k = grp ? 1 : 0;
+  return tg <= WALK_END[k] ? 'walk' : tg <= FLASH_END[k] ? 'flash' : 'dont';
 }
 
 /** Aspect for a junction id and phase group (as the probes ask it). */
