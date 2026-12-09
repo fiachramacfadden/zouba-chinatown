@@ -63,6 +63,16 @@ into it, capture there with `ZB_OUT=<dir> ... --variant after --lods 0`, and cop
 for the street-name sign and `fontProof.mjs` photographs its font-load guard (both write into
 `out/workshop/streetSign/`).
 
+Further keys of an object's JSON: `checked` (a list printed on the sheet as "Checked against the
+photographs": which file, what was measured, what was built) and `sheetMore` (rows after the
+standard ones, same form as `sheetTop`). `capture.mjs --night --tag night` lights the scene as
+the game's night; night rows are `sheetTop` or `sheetMore` items naming those tagged captures.
+`signalPole`, `heritageLamp` and `stdLamp` now have their own `objects/<id>.json` and
+`entries/<id>.ts`, which override the old blocks of the same name in `objects.json` and
+`registry.ts`. Some entries read the shot name to choose a state (signal aspect, festive fixings
+off). `street_set` places every object on 30 m of street, each built by its own entry; an
+entry's private scenery is marked `userData.scenery` and left out there.
+
 Reference photos are looked at only. Nothing from them goes into the repo: `objects.json` holds
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`
 pastes the crops beside the render in `out/workshop/<object>/sheet-with-refs.jpg`, which is not

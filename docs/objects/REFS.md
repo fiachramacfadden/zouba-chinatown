@@ -14,6 +14,30 @@ The build machine cannot reach Commons or any other image site (checked 2026-12-
 Flickr, Unsplash, Pexels, Mapillary and the search engines are all blocked), so no further
 photographs could be gathered; objects without a photograph say so below.
 
+## Second pass (deeper): what changed, and where to read it
+
+The sections below describe the first pass. The second pass rebuilt most objects against further
+look-only photographs (`set3/` and backgrounds of `set2/`); each object's note now has the
+photographs used, the measurements, the numbers and an "Integration" section (call site replaced
+on every branch, signature, cost per level, instance counts, collision, night hook, blockers),
+and each sheet prints what was checked against which photograph. Where a note and a section
+below disagree, the note is current.
+
+| Object | Note | What the second pass did | Triangles LOD 0 / 1 / 2 |
+| --- | --- | --- | --- |
+| 1 heritage lamp post | `notes/heritageLamp.md` | lantern redone to `lamp_post_2`, `_3` (open scrolled brackets and a finial instead of a glazed lower tier, LED module), touch-up paint, panes that mirror the sky, the festive rod and light drops as an optional part (`festive: true`, `buildLampFestive()`), night state; also seen in an earlier bronze livery in `set2/lantern_signs/lantern_signs_07.jpg` | twin 40,700 / 7,190 / 380; festive part 8,086 / 868 / 104 |
+| 2a traffic-signal pole | `notes/signalPole.md` | heads, cowls, brackets and post to `set3/push_button_signal` 01, 03, 05, 08 and `traffic_light_1`; LED-dot lenses with a state per aspect, pedestrian figures and countdown (`objects/signalLens.ts`); the galvanised box above the pedestrian head belonged to the street-name sign and is gone; no photograph shows a backing board, so none is built | assembly 23,800 / 4,358 / 484 |
+| 2b standard column | `notes/stdLamp.md` | no longer without a photograph: found in the backgrounds of `set2/bus_dd_enviro500/bus_dd_enviro500_03.jpg` and `_07.jpg`, `set2/police/police_02.jpg`, `set3/bus_stop_sg/bus_stop_sg_01.jpg`; rebuilt as an octagonal three-length shaft with a black foot, number plate (`buildStdLampDigit`), bent arm and LED lantern (`led: true`), night state | single 3,920 / 852 / 98 |
+| 3 street-name sign | `notes/streetSign.md` | not reworked (merged from `am-signs`); integration note only | see section 3 |
+| 4 litter bin | `notes/litterBin.md` | not reworked, as instructed. `set3/bus_stop_sg/bus_stop_sg_07.jpg` does show the green public bin (a round drum): the built bin is the wrong shape; see the note | 7,710 / 698 / 164 |
+| 5 ground furniture | `notes/ground.md` | not reworked; integration note only | see the note |
+| 7 A-frame, hanging sign | `notes/shopSigns.md` | A-frame as a mitred aluminium snap frame with a bowed reflective cover (`aframeCover`) and bent legs; hanging sign unchanged | A-frame 3,836 / 236 / 32; sign 3,140 / 868 / 112 |
+| 8 bus stop | `notes/busStop.md` | pole sign rebuilt as the two-post totem of `set3/bus_stop_sg/bus_stop_sg_01.jpg` with colours from `_07`; route panel laid out as `_05` with a route per service; roof on its own texture set; glass, benches, light fittings, night state | one stop 29,580 / 3,186 / 544 |
+| 9 potted kumquat | `notes/pottedKumquat.md` | denser, darker column canopy, light through the leaves, cheaper middle level | 47,108 / 2,432 / 196 |
+| 10 red lantern | `notes/redLantern.md` | light through the skin by day, lamp with a hot spot at night (`setRedLanternsNight`), stepped bronze collar under the foot as in `lamp_post_4.jpg`; lit look from `set2/lantern_signs` 01 and 06 | 6,612 / 496 / 144 |
+
+All of them together on a street: workshop scene `street_set`, sheet `shots/street_set.jpg`.
+
 ## 1. Heritage lamp post with swan-neck lanterns (Pagoda St, Trengganu St)
 
 Code: `src/game/objects/heritageLamp.ts`; surfaces: `tools/workshop/bake/recipes/heritageLamp.ts`;
@@ -252,6 +276,7 @@ since moved to the start of `buildPhotorealisticSingapore()`, so any builder may
 
 ## Objects with no photograph at all
 
-Standard lamp column (2b), push-button unit (2a), litter bin (4), tactile paving and dropped kerb
-(5), bus-stop pole sign and route panel (8), and the bottom metre of the heritage lamp post (1).
+After the second pass: the push-button unit, the lit countdown, an arrow aspect and the post foot
+(2a), tactile paving and the dropped kerb (5), and the bottom metre of the heritage lamp post (1).
+The litter bin (4) has a photograph it was not yet rebuilt to.
 These were built from what such objects certainly have and are marked unverified on their sheets.
