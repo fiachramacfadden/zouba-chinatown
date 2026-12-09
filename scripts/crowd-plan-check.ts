@@ -12,9 +12,9 @@ const check = (name: string, got: number, want: number, tol: number) => {
 
 // photo counts, people per 100 m2 (MEASURE.md)
 const pagoda = streetDef('Pagoda Street'), smith = streetDef('Smith Street');
-check('Pagoda Mon 11:23 (2025 (01): 25 in ~720 m2)', densityAt(pagoda, 11 + 23 / 60, 'weekday'), 3.5, 0.6);
-check('Pagoda Mon 11:46 (2025 (02): 12 in ~380 m2)', densityAt(pagoda, 11 + 46 / 60, 'weekday'), 3.2, 0.9);
-check('Pagoda Sat 13:34 (2026-01-10: 33 in ~680 m2)', densityAt(pagoda, 13 + 34 / 60, 'saturday'), 4.9, 0.8);
+check('Pagoda Mon 11:23 (2025 (01): 25 in ~450 m2)', densityAt(pagoda, 11 + 23 / 60, 'weekday'), 5.6, 0.9);
+check('Pagoda Mon 11:46 (2025 (02): 12 in ~240 m2)', densityAt(pagoda, 11 + 46 / 60, 'weekday'), 5.0, 1.2);
+check('Pagoda Sat 13:34 (2026-01-10: 33 in ~405 m2)', densityAt(pagoda, 13 + 34 / 60, 'saturday'), 8.1, 1.2);
 check('Smith Fri 10:22 (2018 (01): 8 in ~600 m2)', densityAt(smith, 10 + 22 / 60, 'weekday'), 1.3, 0.5);
 check('Smith Fri 18:05 (2014: ~50 in ~800 m2)', densityAt(smith, 18 + 5 / 60, 'weekday'), 6.2, 1.2);
 
