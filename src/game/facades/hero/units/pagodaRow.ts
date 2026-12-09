@@ -42,7 +42,7 @@ export const PAGODA_69: HeroUnit = {
     { ...PAGODA_71.storeys[0], open: [0, 0, 0, 0, 1.3, 1.2], inner: false },
     { ...PAGODA_71.storeys[1], open: [0.7, 0, 0, 0, 0, 0] },
   ],
-  paint: { ...PAGODA_71.paint, wall: '#f1dcdf', panel: '#e2e2d4' },
+  paint: { ...PAGODA_71.paint, wall: '#f2e3e3', pier: '#f2e3e3', panel: '#e2e2d4' },
   shopfront: { kind: 'folding-timber', openW: 3.3, headH: 2.45, trade: 'medicine', sign: { cn: '\u842c\u5b89\u85e5\u884c', en: 'BAN ANN MEDICAL HALL', bg: '#15110d', fg: '#d6b04c' } },
   blade: undefined,
   fixtures: [

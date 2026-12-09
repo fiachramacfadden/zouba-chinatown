@@ -3,7 +3,7 @@ import type { HeroBuilt } from './build';
 import type { HeroLod, HeroUnit } from './types';
 
 // The switch that swaps hero units into the street. Off by default.
-//   ?hero=1 in the address, or localStorage 'zb.hero' = '1'
+//   ?hero=1 in the address, or localStorage 'zb.hero' = '1'; ?hero=row (or 'row') also swaps its neighbours
 // With it on, shophouses.ts leaves out its own front for every unit listed in HERO_SITES and reports
 // where that unit stands; installHeroUnits() then builds the hero model there at four levels of detail
 // and updateHeroUnits() shows the one that suits the camera distance.
@@ -16,23 +16,33 @@ export interface HeroSite {
   at: [number, number];
   /** within this distance of `at` */
   r: number;
+  /** placed only when the whole row is asked for (?hero=row) */
+  row?: boolean;
   load: () => Promise<HeroUnit>;
 }
 
 /** 71 Pagoda Street: URA conserved-building plot with a 4.48 m frontage, corners (82.5, 294.7) and (78.6, 292.5) */
 export const HERO_SITES: HeroSite[] = [
   { id: 'pagoda71', at: [80.55, 293.6], r: 2.0, load: async () => (await import('./units/pagoda71')).PAGODA_71 },
+  // its neighbours as the same photograph shows them (units/pagodaRow.ts), one plot (about 4.6 m) along the
+  // street each way; higher numbers lie towards +x. Only with ?hero=row.
+  { id: 'pagoda69', at: [76.54, 291.34], r: 2.0, row: true, load: async () => (await import('./units/pagodaRow')).PAGODA_69 },
+  { id: 'pagoda73', at: [84.56, 295.86], r: 2.0, row: true, load: async () => (await import('./units/pagodaRow')).PAGODA_73 },
+  { id: 'pagoda75', at: [88.57, 298.12], r: 2.0, row: true, load: async () => (await import('./units/pagodaRow')).PAGODA_75 },
 ];
 
 /** camera distances (m) at which the near, mid and far models take over */
 export const HERO_LOD_DISTANCES: [number, number, number] = [15, 40, 110];
 
 let enabled: boolean | null = null;
+let wholeRow = false;
 export function heroEnabled(): boolean {
   if (enabled !== null) return enabled;
   try {
     const q = new URLSearchParams(location.search);
-    enabled = q.get('hero') === '1' || (q.get('hero') !== '0' && localStorage.getItem('zb.hero') === '1');
+    const v = q.get('hero') ?? localStorage.getItem('zb.hero');
+    enabled = v === '1' || v === 'row';
+    wholeRow = v === 'row';
   } catch {
     enabled = false;
   }
@@ -49,6 +59,7 @@ export function heroSiteAt(x: number, z: number): HeroSite | null {
   if (!heroEnabled()) return null;
   for (const s of HERO_SITES) {
     if (placed.some((p) => p.site === s)) continue;
+    if (s.row && !wholeRow) continue;
     if (Math.hypot(x - s.at[0], z - s.at[1]) <= s.r) return s;
   }
   return null;

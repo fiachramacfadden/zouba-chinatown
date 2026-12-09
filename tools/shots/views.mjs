@@ -1,4 +1,4 @@
-// usage: node tools/shots/views.mjs <outprefix> <views.json> [only]
+// usage: [ZB_QUERY=a=b&c=d] node tools/shots/views.mjs <outprefix> <views.json> [only]
 // Headless, muted. Fixed camera per view; logs draw calls / triangles (one full frame) per view.
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
@@ -11,7 +11,8 @@ await p.setViewport({ width: 1280, height: 800 });
 const logs = [];
 p.on('pageerror', (e) => logs.push('PAGEERR: ' + e.message.slice(0, 300)));
 p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /\[world\]|\[skyline\]/.test(t)) logs.push(m.type() + ': ' + t.slice(0, 200)); });
-await p.goto(url(`skipTitle&gfx=${process.env.GFX || 'medium'}`), { waitUntil: 'domcontentloaded' });
+// ZB_QUERY adds address parameters (e.g. ZB_QUERY=hero=row for the hero shophouse switch)
+await p.goto(url(`skipTitle&gfx=${process.env.GFX || 'medium'}${process.env.ZB_QUERY ? '&' + process.env.ZB_QUERY : ''}`), { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(`!!window.__zb && !!window.__prog`, { timeout: 90000, polling: 500 });
 await new Promise((r) => setTimeout(r, 16000));
 await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);

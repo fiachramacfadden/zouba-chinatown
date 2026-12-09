@@ -169,10 +169,10 @@ const clayNormal = () =>
     const drag = fbmTile(S, 80, 4, 3, 71), sand = fbmTile(S, 128, 128, 2, 72), lump = fbmTile(S, 8, 8, 4, 73);
     const h = new Float32Array(S * S), ro = new Float32Array(S * S);
     for (let i = 0; i < h.length; i++) {
-      h[i] = drag[i] * 0.4 + sand[i] * 0.35 + lump[i] * 0.9;
+      h[i] = drag[i] * 0.1 + sand[i] * 0.3 + lump[i] * 0.6; // sanded face; only a trace of the mould's drag
       ro[i] = 0.7 + (sand[i] - 0.5) * 0.4;
     }
-    return dataTex(normalFromHeight(h, S, 3.0, ro), S, 0.3);
+    return dataTex(normalFromHeight(h, S, 2.0, ro), S, 0.3);
   });
 /** sprayed or powder-coated metal and uPVC: fine orange peel. One repeat = 0.12 m. */
 const metalNormal = () =>
@@ -213,7 +213,7 @@ interface KindDef {
 const KINDS: Record<PaintedKind, KindDef> = {
   plaster: { normal: plasterNormal, rough: 0.88, metal: 0, normalScale: 0.45, under: '#e3d9bd', bare: '#b3ada1', stain: '#8d8474', k: [1, 1, 0.3, 1] },
   timber: { normal: timberNormal, rough: 0.46, metal: 0, normalScale: 0.38, under: '#b9a79a', bare: '#75675a', stain: '#8a8072', k: [0.8, 0.25, 1, 0.5] },
-  clay: { normal: clayNormal, rough: 0.93, metal: 0, normalScale: 1.0, under: '#b9b39a', bare: '#8f8f80', stain: '#5a5148', k: [0.55, 0.2, 0.4, 1.3] },
+  clay: { normal: clayNormal, rough: 0.93, metal: 0, normalScale: 0.6, under: '#b9b39a', bare: '#8f8f80', stain: '#5a5148', k: [0.55, 0.2, 0.4, 1.3] },
   metal: { normal: metalNormal, rough: 0.42, metal: 0.0, normalScale: 0.35, under: '#8a8f92', bare: '#6b4a3a', stain: '#7f7566', k: [0.25, 0, 0.5, 0.6] },
 };
 

@@ -33,7 +33,8 @@
    "138 measured points (docs/facades/HERO_MEASUREMENTS.md). Measured minus built: RMS 0.09 m across, 0.045 m in height.",
    "On this {overlay.width} px render: {overlay.points} points, median gap {overlay.median} px, 90 % under {overlay.p90} px, worst {overlay.worst} px (1 px is about 7 mm at the wall).",
    "Key sizes: bays 1.22 m apart, openings 0.76 m, first floor 3.26 m, springing 5.55 m, entablature 6.33 to 6.72 m standing 0.36 m out, 16 modillions at 0.25 m, second floor 6.80 m, eave 10.0 m.",
-   "Hero level: {after-lod0.hero.tris} triangles for the building itself, {after-lod0.tris} with its signs, lanterns and plant."
+   "Hero level: {after-lod0.hero.tris} triangles for the building itself, {after-lod0.tris} with its signs, lanterns and plant.",
+   "The row: nos. 69, 73 and 75 stand beside no. 71 at the near level, each from a 25-line record (units/pagodaRow.ts); each party line is built by one unit."
   ],
   "differs": [
    "Only one close photograph exists in the reference set: it shows the first and second storeys. Ground floor, walkway, second-storey heads, eave, roof and rear are built to the type of the street, not to this house.",
@@ -42,7 +43,7 @@
    "Projecting parts (modillions, end console, cornice return) sit 0.1 to 0.2 m to the right of where they read in the photograph; their heights agree to 0.02 m.",
    "The left party pilaster carries the lower neighbour's capital in the photograph (the row steps down); the model gives both ends this unit's capital.",
    "The task asked for two storeys and an attic; the house in the photograph has three storeys and that is what was built.",
-   "Neighbours on the sheets are plain stand-in blocks."
+   "The neighbours (nos. 69, 73, 75) are this unit's measured record in their own paint: the photograph shows no. 69 a step lower and no. 73 with striped pilasters and green and red picked out on its modillions, none of which is built."
   ]
  },
  "hero_upper": {
@@ -79,13 +80,13 @@
   ],
   "numbers": [
    "Plaster: {after-lod0.hero.byPart.hero:plaster} triangles. The wall is a real surface with openings cut and 0.2 m reveals, in 85 mm cells so stains ride on its vertices.",
-   "Capitals: 2 large (0.43 m) and 4 small (0.31 m), each leaf a 6 x 10 grid; 16 modillions and 2 end consoles; 41 dentils; three-step archivolts of 28 segments.",
+   "Capitals: 2 large (0.43 m) and 4 small (0.31 m), each leaf a 6 x 10 grid with smooth normals and a two-sided roll at the tip; 16 modillions and 2 end consoles; 41 dentils; three-step archivolts of 28 segments.",
    "Timber: {after-lod0.hero.byPart.hero:timber} triangles: 12 shutter leaves (each blade four faces, arrises eased 3.5 mm on stiles and rails), 3 fanlights, 6 glazed leaves, 15 balusters of 18 turned sections.",
    "Roof edge: {after-lod0.hero.byPart.hero:tiles} triangles of tiles: one pan-and-cover pair instanced 567 times, each with its own tint and seat.",
-   "Paints measured from the photograph: wall #f5eeeb, mouldings #f3f2ee, joinery #6b4235, panels #dbe1cf."
+   "Paints from the photograph: wall #f4e7e6 (its pinkish light pixels run 1.00, 0.95, 0.95 against the neutral ones), mouldings #f3f2ee, joinery #75362c, panels #e6e5d2."
   ],
   "differs": [
-   "Acanthus leaves are folded grids, not carved leaves: at under 1 m they read as stiff blades; the real capitals have undercut, overlapping leaves and a flower on the abacus.",
+   "Acanthus leaves are smooth dished blades with scalloped edges, not carved leaves: at under 1 m they read as stiff and too few; the real capitals have undercut, overlapping leaves and a flower on the abacus.",
    "Modillions are scroll blocks with one leaf; the real ones are fully carved acanthus consoles, and the frieze between them has no rosettes or coffering here.",
    "Arrises of plaster mouldings are knife sharp; real lime plaster has rounded, slightly wavy edges and paint build-up in the quirks.",
    "The archivolt is concentric; the photograph suggests it is stilted by about 0.08 m.",
@@ -170,14 +171,15 @@
    "Walkway 2.0 m deep, 2.75 m clear under the beam; piers 0.46 m square with base and cap on four faces; step 0.15 m.",
    "Floor: three textures (colour 2048 px, relief and roughness 1024 px) covering 0.8 m, 2.6 px/mm in colour; {after-lod0.hero.byPart.hero:floor} triangles carrying baked occlusion.",
    "Drain: 0.55 m wide, eight covers of 0.6 m and one bar grating of 17 bearing bars.",
-   "Occlusion: every vertex of the arcade casts 14 rays against the whole unit ({after-lod0.hero.weatherMs} ms once); it dims sky and bounce light only, so the sun still draws its own shadows."
+   "Occlusion: every vertex of the arcade casts 14 rays against the whole unit ({after-lod0.hero.weatherMs} ms once); it dims sky and bounce light only, so the sun still draws its own shadows.",
+   "Piers and walkway walls carry a grime bias on their vertices (hands, bags, bicycles), broken up by the mask tile."
   ],
   "differs": [
    "None of this is from a photograph of no. 71: the tile pattern is our own drawing in the colours of such floors, and the depth, pier size and ceiling are the type.",
    "The floor pattern repeats every 0.8 m with the same chips; at a glance down the walkway the repeat shows.",
    "Tiles are too clean and too even: no worn path down the middle, no oil spots, no drain stains at the piers, no mop marks.",
    "The granite step is a tinted cement box: no crystal grain, no rounded worn nosing, no painted yellow edge.",
-   "The walkway ends in sky on both sides (the neighbours are stand-in blocks), so the light inside is brighter than in a real row.",
+   "The walkway runs on into the neighbours' walkways (the same method at the near level), but nothing stands across the street, so the light inside is brighter than in a real row.",
    "Pier faces are flat: no rounded corners from a century of knocks, no notice boards, hooks or old fixing holes."
   ]
  },
@@ -217,7 +219,9 @@
    "Four painted materials (plaster, timber, clay, metal) share one shader: 2 textures of their own each (a relief tile and the shared mask tile); floor 3; glass 1; decals 1.",
    "Textures are made in code at load: {after-lod0.hero.textureMB} MB with mips for the whole method, once for every unit on every street (6 MB at the low tier).",
    "Weathering is carried on the vertices: stain under ledges, dust in recesses, algae on wet tops and at the pavement, age. The same four numbers drive every level of detail.",
-   "Close-up texel size: plaster relief 1.2 mm, mask 2 mm, timber 0.6 mm, floor 0.4 mm."
+   "Close-up texel size: plaster relief 1.2 mm, mask 2 mm, timber 0.6 mm, floor 0.4 mm.",
+   "Marks the shader draws from the weights: separate rain streaks under ledges with a soot veil between them, splash-back grime above ledges, hairline cracks, flaking to the earlier coat, squared touch-up patches of a later batch of paint; rust, salts and render repairs are decals.",
+   "Clay tiles: sanded face with only a trace of mould drag (the earlier relief read as wood grain)."
   ],
   "differs": [
    "At 40 cm none of these would pass for a photograph. The surfaces are procedural noise: plaster lacks trowel planes, lime bloom and layered paint edges; flaking is a thresholded blob with no lifted, curling edge.",
@@ -262,10 +266,11 @@
    ]
   ],
   "numbers": [
-   "Seen in the photograph and built where measured: blade sign 0.62 x 2.19 m, two floodlights on 0.95 m arms, junction box 0.35 x 0.33 m, antenna unit, 100 mm downpipe, a cable across the front.",
+   "Seen in the photograph and built where measured: blade sign 0.62 x 2.19 m, two floodlights on 0.95 m arms, junction box 0.35 x 0.33 m, antenna unit, 100 mm downpipe, two thin wire drops beside the right party pilaster, a blue cable down the left edge.",
    "Typical of the street, placed by judgement: condenser, conduit, distribution box, meter, camera, letter plate, tube light, altar, bicycle, stool, two lanterns and a kumquat (the last two are the existing street objects).",
    "Metal and plastic: {after-lod0.hero.byPart.hero:metal} triangles. Bicycle: 28-segment wheels with 20 spokes each.",
-   "Stains tied to fixtures: rust under the floodlight plates, the junction box and the condenser brackets; the drip fan under the condenser hose."
+   "Stains tied to fixtures: rust under the floodlight plates, the junction box and the condenser brackets; the drip fan under the condenser hose.",
+   "Cable bundle: six cables clipped along the beam under the first floor, each sagging between saddles in its own way, some stopping short (as on the Smith Street front in photograph 4521); rust runs under the downpipe brackets and shutter pintles."
   ],
   "differs": [
    "The photograph shows no condenser on this front (URA asks for them at the rear); the one here hangs in the walkway by judgement. No laundry poles: none are seen.",
@@ -273,7 +278,7 @@
    "Floodlight heads are boxes with fins; the real fittings are cast troughs with a hinged glass and a gear box.",
    "Conduit runs dead straight with identical saddles; no junction boxes, sagging flex or old cut-off ends.",
    "The altar has no burnt joss ash, wax or soot on the wall behind it.",
-   "The neighbour's twin downpipes with swan necks, prominent in the photograph, belong to no. 73 and are not built."
+   "No. 73's twin downpipes with strap brackets, prominent in the photograph, are one pipe here (each unit builds its own left pipe)."
   ]
  },
  "hero_lighting": {
@@ -419,8 +424,9 @@
   "differs": [
    "Side by side the model is obviously a model. The largest reason is surface: the photograph has soft, uneven, slightly dirty white plaster with paint filling every moulding; the model has clean planes and crisp edges.",
    "Capitals and modillions: the real ones are dense, deeply cut foliage; the model's are sparse leaves on a plain bell.",
-   "Light: the photograph is overcast with soft shadow under every moulding; the model's stand-in for it is flatter and greyer, and the wall reads mauve where the photograph is a warm white.",
-   "The neighbours: the yellow, green and purple house and the red-trimmed one fill a third of the photograph; here they are blank blocks.",
+   "Light: the photograph is overcast with soft shadow under every moulding; the model's stand-in for it (a weak sun, a strong sky) is flatter, and its shadows under the cornice are harder.",
+   "Weathering: the 2019 coat in the photograph is nearly new and its wall is clean; the model carries rain streaks under the string course, soot and touched-up patches on purpose (the older street photographs), so its wall is busier than the photograph's.",
+   "The neighbours are built from records of their own, but more simply than the photograph shows them: no. 73's pilasters are striped and its modillions picked out in green and red, no. 75's shafts are striped red; here each has one accent colour.",
    "Shutter panels in the photograph are slightly glossy with highlights along their fielded edges; the model's are matt.",
    "The blade sign's lettering differs: the real name is replaced by a generic one, in a different face.",
    "Wires, the antenna pole, bird spikes and the bracket details are simplified or missing."

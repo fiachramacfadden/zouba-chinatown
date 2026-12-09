@@ -33,6 +33,19 @@ fronts on this side; the house built is the one in the photograph.
 No photograph in hand shows the ground floor, the five-foot way or the roof of no. 71. Those parts are built to
 the type and are marked so in `HERO_MEASUREMENTS.md` and on the sheets.
 
+## Street photographs (`set7/street` on `refs-lookonly`)
+
+Fifty dated photographs of Chinatown streets (sources, dates and licences per file in
+`set7/street/SOURCES.txt`). What each of those used gave:
+
+| File | Date | Licence | What it gave |
+|---|---|---|---|
+| `Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg` | 2019-11-04 | CC BY-SA 4.0 | The same photograph as `set4/shop_signs/shop_signs_07.jpg`. Read again for the neighbours: no. 73 ochre wall `#e5b43a`, teal shutter frames `#17907c` with crimson panels `#b3262b`, purple capitals and archivolts `#8d3f79`; no. 75 white with red archivolts; no. 69 the same pink and white as no. 71. The wall paint of no. 71 from the photograph's light pixels: the pinkish ones against the neutral ones run (1.00, 0.95, 0.95), a very pale pink, `#f4e7e6` beside trim `#f3f2ee`. Also the thin pale wire drops beside the right party pilaster and the blue cable down the left edge, and the red-brown of the joinery (`#75362c`) against cream panels (`#e6e5d2`) |
+| `Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4504.jpg` | 2019-11-04 | CC BY-SA 4.0 | The street at eye level the same day: the ground storeys stand behind market kiosks (why no photograph shows this unit's shopfront); the flat overcast light used for the photo-angle render |
+| `Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4507.jpg` | 2019-11-04 | CC BY-SA 4.0 | Upper fronts across the street: shutters standing at odd angles, the eave and gutter line, banners on pilasters, a condenser on a bracket at first-floor level, swan-necked downpipes |
+| `Singapore_(SG),_China_Town,_Smith_Street_--_2019_--_4521.jpg` | 2019-11-04 | CC BY-SA 4.0 | Services on a real front from below: bundles of pale cables clipped along the first-floor beam with floodlights and junction boxes on it, a hopper head and grey downpipe (the `cable-bundle` fixture) |
+| `Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg` | 2012-10-17 | CC BY 2.0 | A walkway: pier capitals and bases, black joists between white beams, surface conduit and spotlights, hand-height scuffs and grey grime on white piers (the grime bias on piers and walkway walls), granite edging |
+
 ## Web references
 
 Searched 2026-12-09. The session could reach search results but not the pages themselves (the hosts were

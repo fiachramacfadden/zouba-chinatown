@@ -14,7 +14,8 @@ surfaces. Nothing is textured per unit, so a street of units costs geometry only
 | File (`src/game/facades/hero/`) | What it does |
 |---|---|
 | `types.ts` | The record: measurements, paints, storeys, leaf layouts, shopfront, fixtures, age, seed |
-| `units/pagoda71.ts` | The one record so far |
+| `units/pagoda71.ts` | The measured record |
+| `units/pagodaRow.ts` | Its neighbours 69, 73 and 75 as the same photograph shows them: the 71 record with other paint, leaves, shop, fixtures, age and seed (about 25 lines each) |
 | `geo.ts` | `Buf`: triangles with position, normal, uv in metres, paint colour, four weathering weights and baked occlusion. Primitives: eased timber bars, mouldings swept from a profile with mitred returns, arch mouldings, lathe, tubes, prisms, `wallFace()` (a wall with openings and reveals, tessellated so stains ride on its vertices) |
 | `upper.ts` | Plaster: walls, party and bay pilasters (plain, panelled, fluted), composite capitals leaf by leaf, entablature from its measured bands with separate dentils and modillions, archivolts, hoods, top cornice |
 | `joinery.ts` | Timber: shutter leaves from a `LeafSpec` (panels, louvres blade by blade, tilt rod), frames, fanlights, glazed inner doors, turned balusters, hinges |
@@ -36,6 +37,10 @@ there at all four levels (about 17 s more loading for one unit: see "Costs"). `u
 the level each frame: hero to 15 m, near to 40 m, mid to 110 m, far beyond.
 
 Seen working in the running game; what is still wrong there is under "Open".
+
+`?hero=row` (or `'row'` in `zb.hero`) also swaps the neighbours nos. 69, 73 and 75 from
+`units/pagodaRow.ts`, each one plot along the street from no. 71 (`HERO_SITES` entries marked `row`).
+That mode builds sixteen models at load and has not yet been looked at in the running game.
 
 ## Building a unit in few passes
 
@@ -67,6 +72,8 @@ interface HeroUnit {
   id, address, source            // which photograph it was measured from
   style                          // 'early' | 'trans1' | 'late' | 'trans2' | 'deco'
   width, depth, bays, bayPitch   // party wall to party wall; plot depth
+  party?: [left, right]          // which party-line pilasters, piers and wall heads this unit builds:
+                                 // in a row each line belongs to one unit (default both)
   ffw: { floor, depth, pier, pierOut, beamH, step }
   storeys: StoreySpec[]          // per upper storey: floor levels, opening (width, sill, height, arch or
                                  // flat, reveal), LeafSpec, how far each leaf stands open, balustrade,
@@ -74,18 +81,49 @@ interface HeroUnit {
   partyPilaster: { w, out, capW, capH, capGap }
   entablature: { y, architrave, dentil, band, modillion, corona, coronaOut, modPitch, modW, dentilPitch }
   roof: { eave, pitch, overhang, run, upstand, tileW, tileL }
-  paint: { wall, wallUnder, trim, joinery, panel, sash, pier, fascia, gutter, downpipe }
+  paint: { wall, wallUnder, trim, accent?, joinery, panel, sash, pier, fascia, gutter, downpipe }
+                                 // accent: capitals, archivolts and modillions picked out in another colour
   shopfront: { kind: 'folding-timber' | 'roller-shutter' | 'glazed', openW, headH, trade, sign }
   blade?: { cn, en, no, bg, fg } // upper tenant's projecting sign
   fixtures: Fixture[]            // kind, position, sizes: floodlight, junction-box, antenna, ac-condenser,
                                  // conduit, cctv, mail-slot, lantern, plant, bicycle, altar, db-box, cable,
-                                 // tube-light, stool, meter
+                                 // tube-light, stool, meter, cable (a drop or a run, own colour and
+                                 // thickness), cable-bundle (cables clipped along a wall, sagging
+                                 // between saddles)
   age, seed                      // how weathered; what varies by chance
 }
 ```
 
 Variety between units of one type comes from the record: paints, `open` angles, `age`, `seed` (blade
 angles, tile tints, stain placement), the fixture list, the shop.
+
+## A row from one record
+
+A row put up by one builder shares its elevation, so its units are one measured record in other
+owners' paint. `units/pagodaRow.ts` does this for nos. 69, 73 and 75: `{ ...PAGODA_71, paint, storeys
+(which leaves stand open), shopfront, fixtures, age, seed, party }`. The workshop stands them beside
+no. 71 at the near level on every sheet (`&solo=1` leaves them out), which is also the first test of
+variety: four units, no repeats. `party` gives each party line to one unit so pilasters, piers and
+wall heads are not built twice.
+
+## Weathering
+
+Nothing is painted by hand. `weather.ts` casts rays from every vertex and the painted shader turns the
+weights into marks:
+
+| What | Where it comes from | How it shows |
+|---|---|---|
+| Rain streaks | upright faces under a ledge: a wet band right under it (0.22 m fall-off) and long runs below its drip (1 m) | separate streaks from a mask stretched down the wall, dark cores in a paler band |
+| Soot | the same sheltered faces, between the streaks | a grey veil that thickens with age |
+| Splash-back | upright faces within 0.3 m above a ledge that is open to the rain | growth and grime along the foot of pedestals and sills |
+| Algae | flat tops open to rain, the splash zone at the pavement, drip edges | black-green along the wet runs, scaled by age |
+| Dust and hand grime | recesses (from occlusion); a bias the builder writes on piers and walkway walls | patchy grey-brown |
+| Cracks, flaking | age, strongest where sun and rain reach | hairlines from a crack mask; top coat lost to `wallUnder`, then bare render |
+| Touched-up patches | a hash per wall cell, more of them with age | squared roller patches of a later batch, cleaner than what is round them |
+| Rust | decals under every iron fixing: downpipe brackets, floodlight plates, shutter pintles, the junction box | thin brown runs |
+| Repairs, salts, flaked patches | decals placed by `placeStains` from the seed | squared render patches, white bloom at pier feet |
+
+All of it follows `age` and `seed`: no. 73 (`age` 0.6) and no. 75 (0.35) differ on the sheets.
 
 ## Materials and budgets
 
@@ -101,10 +139,13 @@ Never more than 3 of our own per material (limit 5; the engine keeps about 10 of
 
 | Level | Use | Triangles (this unit) | Build | Geometry memory |
 |---|---|---|---|---|
-| hero | within 15 m | 115,000 (182,000 with signs, lanterns, plant) | 9.4 s, of which occlusion rays 7.8 s | about 16 MB |
-| near | to 40 m | 56,000 | 4.7 s | about 8 MB |
-| mid | to 110 m | 14,000 | 1.3 s | about 2 MB |
-| far | beyond | 156 | under 0.1 s | 22 kB |
+| hero | within 15 m | 119,000 | 11.7 s, of which occlusion rays 8.2 s | 16.5 MB (measured) |
+| near | to 40 m | 58,000 | 6.3 s, rays 3.0 s | 9.0 MB |
+| mid | to 110 m | 14,000 | 3.2 s, rays 0.7 s | 2.6 MB |
+| far | beyond | 156 | no rays | 30 kB |
+
+Times are from the software renderer that makes the sheets, with three neighbours building beside the
+unit. The neighbours add the same again per unit at their level.
 
 Textures: 45 MB with mips at full size, once for the whole district (colour sheet of the floor 2048 px,
 masks 1024 px, relief tiles 512 px); `setHeroLowTextures(true)` before the first material halves every
