@@ -404,10 +404,10 @@ export function* paintFaceSteps(s: SignSpec, wM: number, hM: number, o: PaintOpt
   const fine = !o.albedoOnly;
   const on = new Uint8Array(W * Hf);
   for (let k = 0; k < W * Hf; k++) on[k] = m1[k] > 127 ? 1 : 0;
-  const needDist = fine && (s.type === 'carved' || (s.type === 'pillar' && s.variant === 'paint') || raised || ((s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) && !ledBox(s)));
+  const needDist = fine && (s.type === 'carved' || (s.type === 'pillar' && s.variant === 'paint') || raised || s.type === 'fascia' || ((s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) && !ledBox(s)));
   const din = needDist ? distInside(on, W, Hf) : null;
   let dout: Float32Array | null = null;
-  if (raised || ((s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) && fine)) {
+  if (raised || (s.type === 'fascia' && fine) || ((s.type === 'lightbox' || (s.type === 'vertical' && s.variant === 'box')) && fine)) {
     const off = new Uint8Array(W * Hf);
     for (let k = 0; k < W * Hf; k++) off[k] = on[k] ? 0 : 1;
     dout = distInside(off, W, Hf);
@@ -728,9 +728,10 @@ function surface(s: SignSpec, I: SurfIn): Surf {
     if (hM > 1) { const ny = Math.round(hM / 0.6); for (let j = 1; j < ny; j++) for (const xx of [e, wM - e]) screws.push([xx, (hM * j) / ny]); }
   }
   const band = s.accent && s.type === 'fascia' ? acc : null;
+  const birds = s.type === 'fascia' || s.type === 'vertical' ? droppings(wM, hM, age, sd + 7, { topBias: 0.8 }) : [];
   return {
     overlay: 1,
-    pixel(p, x, y, a1, a2, _din, _dout, shade) {
+    pixel(p, x, y, a1, a2, din, dout, shade) {
       const n = fbm(x * 3, y * 3, 4, sd), fnz = fbm(x * 120, y * 120, 3, sd + 1), brush = fbm(x * 8, y * 260, 2, sd + 2);
       // chalking: the binder weathers out, colour goes pale and flat in blotches from the top down
       const chalk = clamp01(age * (0.25 + 0.9 * sstep(0.3, 0.75, n) + 0.3 * sstep(hM * 0.6, 0, y))) * (vinyl ? 0.45 : 1);
@@ -744,20 +745,38 @@ function surface(s: SignSpec, I: SurfIn): Surf {
       // hand lettering: one coat, the brush running thin at the ends of strokes
       const thin = vinyl ? 0 : clamp01((fbm(x * 55, y * 55, 3, sd + 3) - 0.55) * 2.2) * (0.25 + age * 0.5);
       inkCol = mix(inkCol, desat(mix(inkCol, [0.9, 0.9, 0.88], 0.3), 0.3), chalk * 0.6);
-      c = mix(c, inkCol, ink * (1 - thin));
+      // cut vinyl on an old board: pieces peeled away from stroke ends and edges, the paint under
+      // them still unfaded (a ghost of the letter) with a rim of adhesive; a shrink line round the rest
+      let peel = 0, ghost = 0, rim = 0;
+      if (vinyl && age > 0.35 && s.type !== 'pillar') {
+        const pn = fbm(x * 45, y * 45, 3, sd + 33) + (age - 0.6) * 0.35 + sstep(0.006, 0, din) * 0.12;
+        peel = ink * sstep(0.72, 0.77, pn);
+        ghost = peel;
+        rim = sstep(0.0012, 0, dout) * (1 - a1) * age * 0.8 + ink * sstep(0.71, 0.725, pn) * (1 - sstep(0.725, 0.74, pn));
+      }
+      c = mix(c, inkCol, ink * (1 - thin) * (1 - peel));
+      if (ghost > 0) c = mix(c, mix(base, scale(base, 0.94), 0.5), ghost * chalk * 0.9);
+      if (rim > 0) c = mix(c, [0.32, 0.3, 0.26], clamp01(rim) * 0.6);
       // peeling at edges and around fixings on old boards
       const edgeD = Math.min(x, y, wM - x, hM - y);
-      const flake = sstep(0.8 - age * 0.1, 0.88, fbm(x * 30, y * 30, 4, sd + 4) * 0.8 + fbm(x * 4, y * 4, 2, sd + 14) * 0.2 + sstep(0.05, 0, edgeD) * 0.2) * sstep(0.5, 0.95, age);
+      // paint lets go where water gets behind it: the edges, the sheet joints and round the fixings;
+      // out in the field only the odd blister on a very old board
+      let jd = 1;
+      if (sheet) jd = Math.abs(((x + sheet / 2) % sheet) - sheet / 2);
+      let sd2 = 1;
+      for (const [sx, sy] of screws) { const dx = x - sx, dy = y - sy; if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) sd2 = Math.min(sd2, Math.hypot(dx, dy)); }
+      const weak = Math.max(sstep(0.022, 0, edgeD), sstep(0.012, 0, jd) * 0.8, sstep(0.022, 0.004, sd2) * 0.9, sstep(0.9, 1, age) * 0.2);
+      const flake = sstep(0.7, 0.76, fbm(x * 34, y * 34, 4, sd + 4) * 0.75 + weak * 0.28 * sstep(0.45, 0.65, fbm(x * 6, y * 6, 2, sd + 15)) + (age - 0.5) * 0.18) * sstep(0.35, 0.8, age) * (weak > 0.05 ? 1 : 0.15);
       let hh = (fnz - 0.5) * 0.00005 + (vinyl ? ink * 0.0001 : ink * 0.00004 + (brush - 0.5) * 0.00003), rough = vinyl ? 0.32 + chalk * 0.3 : 0.48 + chalk * 0.4, metal = 0, ao = 1;
       let rust = 0, head = 0;
       for (const [sx, sy] of screws) {
         const dx = x - sx, dy = y - sy;
-        if (Math.abs(dx) > 0.04 || dy < -0.02 || dy > 0.22) continue;
+        if (Math.abs(dx) > 0.04 || dy < -0.02 || dy > 0.4) continue;
         const r = Math.hypot(dx, dy);
         head = Math.max(head, sstep(0.0045, 0.0035, r));
         // bloom round the head and a streak below it
         const sdz = h2(Math.round(sx * 1000), Math.round(sy * 1000), sd);
-        if (sdz > 1 - age * 0.9) rust = Math.max(rust, sstep(0.018 * sdz, 0.004, r) * 0.9, sstep(0.007 + dy * 0.03, 0, Math.abs(dx + (vnoise(y * 80, sx * 90, sd) - 0.5) * 0.004)) * sstep(0.05 + sdz * 0.16, 0, dy) * (dy > 0 ? 0.75 : 0));
+        if (sdz > 1 - age * 0.9) rust = Math.max(rust, sstep(0.018 * sdz, 0.004, r) * 0.9, sstep(0.007 + dy * 0.03, 0, Math.abs(dx + (vnoise(y * 80, sx * 90, sd) - 0.5) * 0.004)) * sstep(0.06 + sdz * 0.3, 0, dy) * (dy > 0 ? 0.75 : 0));
       }
       if (flake > 0.01) { c = mix(c, mix([0.55, 0.55, 0.53], RUST, sstep(0.3, 0.8, fbm(x * 20, y * 20, 2, sd + 6))), flake); hh -= flake * 0.00018; rough = rough * (1 - flake) + 0.7 * flake; }
       c = mix(c, RUST, rust * (0.5 + 0.5 * fbm(x * 200, y * 200, 2, sd + 7)));
@@ -766,8 +785,11 @@ function surface(s: SignSpec, I: SurfIn): Surf {
       let jn = 0;
       if (sheet) { const d = Math.abs(((x + sheet / 2) % sheet) - sheet / 2); jn = x > sheet * 0.5 && x < wM - sheet * 0.5 ? sstep(0.0025, 0.0008, d) : 0; }
       c = mix(c, scale(c, 0.5), jn);
-      const dirt = runs(x, y, hM, sd) * (0.2 + age * 0.7);
-      c = mix(c, GRIME, dirt * 0.5);
+      const dirt = Math.max(runs(x, y, hM, sd) * 0.6, streaks(x, y, wM, hM, sd + 9)) * (0.2 + age * 0.7);
+      c = mix(c, GRIME, dirt * 0.45);
+      const [ba, bcore, bh] = birds.length ? splatAt(birds, x, y) : [0, 0, 0];
+      if (ba > 0) { c = splatColour(c, ba, bcore, age); hh += bh; rough = rough * (1 - ba) + 0.85 * ba; }
+      if (peel > 0) hh -= peel * 0.00008;
       p.c = c; p.h = hh - jn * 0.0006 + (n - 0.5) * 0.0005; p.rough = rough + dirt * 0.25; p.metal = metal; p.ao = ao - jn * 0.4; p.emit = 0;
     },
     swatch(p, u, x, y) { swatchPlain(p, scale(bg, 0.8), 0.6, 0, x, y); },
