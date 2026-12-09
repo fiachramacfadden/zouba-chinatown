@@ -289,3 +289,37 @@ export function tintA(g: Geo, colour: THREE.ColorRepresentation, alpha: number):
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   return g;
 }
+
+/** A flat slab w x d, t thick, lying on y = 0 (top at y = t), with rounded corners (r) and eased edges (bevel). */
+export function slab(w: number, d: number, t: number, r: number, bevel = 0.003, seg = 4): Geo {
+  const s = new THREE.Shape();
+  const hw = w / 2 - bevel, hd = d / 2 - bevel, rr = Math.max(0.0005, r - bevel);
+  s.moveTo(-hw + rr, -hd);
+  s.lineTo(hw - rr, -hd);
+  s.absarc(hw - rr, -hd + rr, rr, -Math.PI / 2, 0, false);
+  s.lineTo(hw, hd - rr);
+  s.absarc(hw - rr, hd - rr, rr, 0, Math.PI / 2, false);
+  s.lineTo(-hw + rr, hd);
+  s.absarc(-hw + rr, hd - rr, rr, Math.PI / 2, Math.PI, false);
+  s.lineTo(-hw, -hd + rr);
+  s.absarc(-hw + rr, -hd + rr, rr, Math.PI, Math.PI * 1.5, false);
+  const g = new THREE.ExtrudeGeometry(s, { depth: t - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: seg });
+  g.rotateX(-Math.PI / 2).translate(0, bevel, 0);
+  const out = ni(g);
+  out.computeVertexNormals();
+  return out;
+}
+/** uv by face: faces looking up take `top(x, z)`, down `bottom`, the rest `side` (each sets the uv of one vertex). */
+export function uvBySide(g: Geo, top: (g: Geo) => Geo, side: (g: Geo) => Geo, bottom: (g: Geo) => Geo = side): Geo {
+  const nor = g.getAttribute('normal');
+  const n = nor.count;
+  const a = top(g.clone()).getAttribute('uv'), b = side(g.clone()).getAttribute('uv'), c = bottom(g.clone()).getAttribute('uv');
+  const uv = uvOf(g);
+  for (let i = 0; i < n; i += 3) {
+    // decide per triangle so a face never straddles two regions
+    const ny = (nor.getY(i) + nor.getY(i + 1) + nor.getY(i + 2)) / 3;
+    const src = ny > 0.75 ? a : ny < -0.75 ? c : b;
+    for (let k = i; k < i + 3; k++) uv.setXY(k, src.getX(k), src.getY(k));
+  }
+  return g;
+}

@@ -13,6 +13,8 @@ import { YK_SIDE_DOOR_H } from './yakunShell';
 import { openRoom } from '../room/setup';
 import { buildWallPrint, buildWalls, paintWear } from './yakunWalls';
 import { paintPrint } from './yakunPrint';
+import { paintSet } from './yakunSet';
+import { buildFurniture, RAIL } from './yakunFurniture';
 import type { InteriorFrame, InteriorLayout, Rect } from '../registry';
 import type { InteriorDef, InteriorPerson } from '../types';
 import { ageSurface, CN_FONT, EN_FONT, fitText, type AtlasRegion, type Builder, type MatSpec, type RoomAtlas } from '../kit';
@@ -61,6 +63,7 @@ function layout(): InteriorLayout {
     { x0: W - 0.42, x1: W, z0: WELL[1] - 0.2, z1: WELL[1] + 0.25 },
   ];
   for (const [x, z] of [[2.1, 9.0], [2.7, 9.0], [2.1, 10.4], [2.7, 10.4]]) solids.push({ x0: x - 0.17, x1: x + 0.17, z0: z - 0.17, z1: z + 0.17, low: true });
+  for (const [x, z] of RAIL) solids.push({ x0: x - 0.1, x1: x + 0.1, z0: z - 0.1, z1: z + 0.1, low: true }); // queue rail posts
   for (const t of TABLE_T) {
     solids.push({ x0: 0, x1: LEFT_TABLE_X + 0.31, z0: t - 0.61, z1: t + 0.61, low: true });
     solids.push({ x0: RIGHT_TABLE_X - 0.31, x1: W, z0: t - 0.61, z1: t + 0.61, low: true });
@@ -362,8 +365,9 @@ function archWall(b: Builder, mat: MatSpec, x: number, z0: number, z1: number, t
 
 function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
   // the room's fabric and everything rebuilt to the room standard (docs/interiors/ROOM_STANDARD.md)
-  const res = openRoom(lod, b.ao, { wear: paintWear, set: () => {}, print: paintPrint });
+  const res = openRoom(lod, b.ao, { wear: paintWear, set: paintSet, print: paintPrint });
   buildWalls(res.kit, res.wear);
+  buildFurniture(res.kit);
   buildWallPrint(res.kit);
   root.userData.roomStats = res.finish(root);
 
@@ -493,26 +497,6 @@ function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
   // prep table along the window
   b.slab(steelTop, 2.1, 0, IN0 + 0.05, 3.9, 0.9, IN0 + 0.75);
   for (let k = 0; k < 10; k++) b.cyl({ color: '#e8e2d8', roughness: 0.15 }, 2.2 + k * 0.17, 0.9, IN0 + 0.25, 0.035, 0.035, 0.22, 10); // bottled drinks row (window)
-  // the counter: white lacquer, maroon inset band, warm LED under-glow
-  const cnt = (x0: number, z0: number, x1: number, z1: number) => {
-    b.slab({ color: '#fafaf8', roughness: 0.28 }, x0, 0.1, z0, x1, 1.0, z1);
-    b.slab({ color: '#ffffff', roughness: 0.22 }, x0 - 0.03, 1.0, z0 - 0.03, x1 + 0.03, 1.05, z1 + 0.03);
-    b.slab({ color: '#2a2a2a', roughness: 0.8 }, x0 + 0.04, 0, z0 + 0.04, x1 - 0.04, 0.1, z1 - 0.04);
-  };
-  cnt(1.9, 7.6, W - WT, 8.2);
-  cnt(1.9, 5.4, 2.5, 7.6);
-  b.slab(maroonGloss, 1.9, 0.72, 8.2, W - WT, 0.8, 8.215);
-  b.slab(maroonGloss, 1.885, 0.72, 5.4, 1.9, 0.8, 8.2);
-  b.slab({ color: '#ffd9a0', emissive: '#ffc070', emissiveIntensity: 1.4, noAO: true }, 1.95, 0.1, 8.2, W - WT, 0.115, 8.24);
-  // on the counter: till, cup stacks, tray stack, a ready tray at the pick-up end
-  b.box(M.black, 2.25, 1.05, 7.85, 0.32, 0.12, 0.28);
-  b.box({ color: '#3a3b40', roughness: 0.42 }, 2.25, 1.17, 7.95, 0.3, 0.2, 0.02); // the customer sees the screen's grey plastic back
-  for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) cupSaucer(b, 2.7 + k * 0.16, 1.05 + j * 0.085, 7.75, k % 2 ? '#2f7a52' : null);
-  for (let k = 0; k < 6; k++) tray(b, 2.2, 1.06 + k * 0.03, 6.6, Math.PI / 2);
-  tray(b, 4.1, 1.06, 7.9);
-  toastPlate(b, 3.98, 1.075, 7.9);
-  eggBowl(b, 4.2, 1.075, 7.85);
-  cupSaucer(b, 4.22, 1.075, 7.97);
   // menu lightbox on a bulkhead over the counter
   b.slab(kitchenWhite, 1.9, 3.15, 7.55, W, H, 8.2);
   b.panel(ATLAS_LIT, (1.95 + W - 0.15) / 2, 3.56, 8.205, W - 2.12, 0.74, 0, R.menu);
@@ -542,15 +526,7 @@ function build(b: Builder, atlas: RoomAtlas, root: THREE.Group, lod: number) {
   for (const zz of [10.88, 11.36]) b.slab({ color: '#dddcd6', roughness: 0.5 }, 4.095, 0.05, zz, 4.1, 2.95, zz + 0.006);
 
   // ---- seating
-  pedestalTable(b, 2.4, 9.7, 1.2, 0.6, 1.05, 0);
-  for (const [x, zz] of [[2.1, 9.0], [2.7, 9.0], [2.1, 10.4], [2.7, 10.4]]) timberStool(b, x, zz, 0.76);
-  TABLE_T.forEach((t, i) => {
-    pedestalTable(b, LEFT_TABLE_X, t, 0.6, 1.2, 0.75, 0);
-    pedestalTable(b, RIGHT_TABLE_X, t, 0.6, 1.2, 0.75, 0);
-    for (const dz of [-0.3, 0.3]) {
-      timberStool(b, LEFT_STOOL_X, t + dz, 0.46, (i + dz) * 0.07);
-      timberStool(b, RIGHT_STOOL_X, t + dz, 0.46, -(i + dz) * 0.05);
-    }
+  TABLE_T.forEach((t) => {
     // condiments: dark soy and white pepper
     for (const x of [LEFT_TABLE_X - 0.18, RIGHT_TABLE_X + 0.18]) {
       b.cyl({ color: '#2a1408', roughness: 0.15 }, x, 0.75, t - 0.45, 0.025, 0.025, 0.14, 10);

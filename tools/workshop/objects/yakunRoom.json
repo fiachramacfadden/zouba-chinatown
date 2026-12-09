@@ -156,7 +156,7 @@
  },
  "refs": [],
  "fallsShort": [
-  "Items 2 to 6 of the brief are not rebuilt yet: the furniture, counter, kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
+  "Items 3 to 6 of the brief are not rebuilt yet: the kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
  ],
  "sheetPrefix": "yakun",
  "roomShots": [
@@ -201,9 +201,10 @@
  ],
  "lodShot": "door",
  "done": [
-  "1. Walls and floor: baked plaster, wall tiles, floor planks and quarry tiles (albedo, normal, roughness) under a wear map of this room; tiled dado with skirting and capping; doors, hatch, beams, duct, cable tray, sprinkler main; plates, conduit, trunking, distribution board, air-conditioner with pipe run, extinguisher, exit signs, clock, fans, cameras, frames, mat, thresholds; cracks, scuffs, stool arcs."
+  "1. Walls and floor: baked plaster, wall tiles, floor planks and quarry tiles (albedo, normal, roughness) under a wear map of this room; tiled dado with skirting and capping; doors, hatch, beams, duct, cable tray, sprinkler main; plates, conduit, trunking, distribution board, air-conditioner with pipe run, extinguisher, exit signs, clock, fans, cameras, frames, mat, thresholds; cracks, scuffs, stool arcs.",
+  "2. Furniture: instanced pedestal tables (laminate top on board with edge band and worn surface, steel plate, column, cast cross foot, levelling glides, a shim under one) and timber stools (eased seat worn at the edges, splayed legs, aprons, stretchers, rubber feet); counter with laminate bays, kick plate, inlaid band and stainless top; till with screen, drawer and printer, card reader, QR stand, napkin and straw dispensers, tray stacks, queue rail."
  ],
  "detailsFallShort": [
-  "Items 2 to 6 of the brief are not rebuilt yet: the furniture, counter, kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
+  "Items 3 to 6 of the brief are not rebuilt yet: the kopi station, table settings, menu boards and small objects in the AFTER frames are still the old ones."
  ]
 }

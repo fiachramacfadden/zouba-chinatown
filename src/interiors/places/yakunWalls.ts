@@ -466,10 +466,10 @@ export function buildWalls(kit: RoomKit, wear: WearMap) {
   decal(kit, DECAL.scuff, onWall(1.9 - TILE_OFF - 0.0012, 0.55, 5.1, RN, 0.2), 0.5, 0.16, '#18181a', 0.7);
   // stools dragged in and out, and the bar stools
   const rnd = lcg(11);
-  const arcs = (x: number, z: number) => decalFlat(kit, DECAL.arc, x + (rnd() - 0.5) * 0.08, 0.0165, z + (rnd() - 0.5) * 0.08, 0.6, 0.6, '#f2e6d0', 0.5 + rnd() * 0.3, rnd() * 6.3);
+  const arcs = (x: number, z: number) => decalFlat(kit, DECAL.arc, x + (rnd() - 0.5) * 0.08, 0.0165, z + (rnd() - 0.5) * 0.08, 0.6, 0.6, '#f2e6d0', 0.16 + rnd() * 0.16, rnd() * 6.3);
   for (const t of TABLE_T) for (const x of [LEFT_STOOL_X, RIGHT_STOOL_X]) for (const dz of [-0.3, 0.3]) arcs(x, t + dz);
   for (const [x, z] of BAR_STOOLS) arcs(x, z);
-  for (const t of TABLE_T) for (const x of [LEFT_TABLE_X, RIGHT_TABLE_X]) decalFlat(kit, DECAL.arc, x, 0.0165, t, 0.5, 0.5, '#f2e6d0', 0.4, rnd() * 6.3);
+  for (const t of TABLE_T) for (const x of [LEFT_TABLE_X, RIGHT_TABLE_X]) decalFlat(kit, DECAL.arc, x, 0.0165, t, 0.5, 0.5, '#f2e6d0', 0.14, rnd() * 6.3);
   // a long scratch where something heavy was pulled to the back door, heel marks at the counter
   decalFlat(kit, DECAL.scuff, 3.4, 0.0165, 19.0, 1.6, 0.25, '#efe4d0', 0.7, 1.3);
   decalFlat(kit, DECAL.scuff, 3.0, 0.0165, 8.75, 0.8, 0.3, '#1a1a1c', 0.5, 0.2);

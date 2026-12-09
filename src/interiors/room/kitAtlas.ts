@@ -191,7 +191,7 @@ export function paintKit(bk: AtlasBake) {
   swatch(bk, KIT.plastic, '#ecebe3', 0.42, 0, 'speck', 1, 0.4);
   swatch(bk, KIT.steel, '#b9bcbe', 0.34, 1, 'brushed', 2);
   swatch(bk, KIT.maroon, '#5a1620', 0.3, 0, 'paint', 3, 1);
-  swatch(bk, KIT.darkWood, '#5b3828', 0.46, 0, 'wood', 4, 1);
+  swatch(bk, KIT.darkWood, '#3e2a21', 0.46, 0, 'wood', 4, 1);
   swatch(bk, KIT.lightWood, '#c29763', 0.5, 0, 'wood', 5, 0.7);
   swatch(bk, KIT.laminate, '#f1f0ea', 0.3, 0, 'speck', 6, 0.5);
   swatch(bk, KIT.cardboard, '#b38d5e', 0.9, 0, 'fibre', 7, 1);
