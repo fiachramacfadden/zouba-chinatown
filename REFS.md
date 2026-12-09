@@ -46,3 +46,6 @@ set6/kaya: kaya toast sets, soft-boiled eggs, kopi in cups and saucers, kopi pot
 
 ## set7 (2026-12-09)
 set7/street: Chinatown streets by day and night (Pagoda St, Smith St, five-foot ways, lanterns, night markets, wet roads, light trails), 2005-2025. Sources in set7/street/SOURCES.txt; NC excluded. Look-only.
+
+## set8 (2026-12-09)
+set8/chickenrice: Hainanese chicken rice plates (incl. Maxwell stall shots), roast chicken/char siu rice, hawker stalls at Newton. Sources in set8/chickenrice/SOURCES.txt; NC excluded. Look-only.
