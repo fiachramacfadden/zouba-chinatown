@@ -6,7 +6,7 @@
 
 ## Reference photographs
 
-None. Every folder of the look-only set was searched (lamp_post 1-5, traffic_light, bus_double, bus_single, bus_interior, taxi, police_car). The only bin anywhere is a red and yellow resort bin behind the car in taxi_6 (https://commons.wikimedia.org/wiki/File:ComfortDelGro_SHC8715H(Singapore_Taxi)_12-11-2023.jpg, 2023-11-12, CC BY-SA 4.0, LN9267), which is a different object and was not used. Image sites cannot be reached from the build machine. So nothing was measured from a photograph and the render was not compared with one.
+None at the time of the first pass (see "Integration (second pass)" below: one has since turned up). Every folder of the look-only set was searched (lamp_post 1-5, traffic_light, bus_double, bus_single, bus_interior, taxi, police_car). The only bin anywhere is a red and yellow resort bin behind the car in taxi_6 (https://commons.wikimedia.org/wiki/File:ComfortDelGro_SHC8715H(Singapore_Taxi)_12-11-2023.jpg, 2023-11-12, CC BY-SA 4.0, LN9267), which is a different object and was not used. Image sites cannot be reached from the build machine. So nothing was measured from a photograph and the render was not compared with one.
 
 ## What was built
 
@@ -57,13 +57,28 @@ Not wired in. `streetFurniture.ts` still draws the old merged mesh `litterBins`.
 
 ## Integration (second pass)
 
-Unchanged this pass: there is still no photograph of the green public street bin. The new
-look-only folder `set3/litter_bin_sg/` holds four photographs and none is this bin
-(`litter_bin_sg_01.jpg` four coloured two-wheel wheelie bins beside a
-planter, `_02.jpg` two blue four-wheel recycling containers of July 2026, `_04.jpg` a dark blue
-four-wheel recycling container with a yellow hatch, `_05.jpg` a blue and a green household
-wheelie bin on a verge), so the bin is left as
-it was and remains unverified against a photograph.
+Unchanged this pass, as instructed, but the reason given for that no longer holds: a photograph
+of the green public street bin does exist in the look-only set. `set3/litter_bin_sg/` has none
+(`litter_bin_sg_01.jpg` four coloured two-wheel wheelie bins beside a planter, `_02.jpg` two blue
+four-wheel recycling containers of July 2026, `_04.jpg` a dark blue four-wheel recycling container
+with a yellow hatch, `_05.jpg` a blue and a green household wheelie bin on a verge), but
+`set3/bus_stop_sg/bus_stop_sg_07.jpg` (Singapore Expo bus stop, 2024-12-03, CC BY-SA 4.0, LN9267)
+shows one beside the shelter at about x 500-670, y 895-1160 of the 1920 x 1440 file.
+
+What that photograph shows, against what is built:
+
+| | Photograph | Built |
+| --- | --- | --- |
+| Plan | round drum | rounded rectangle, 0.5 x 0.42 m |
+| Shape | a plain cylinder on a slightly wider skirt that takes the bottom quarter, with a step between them; flat-domed top | tapered body on a recessed plinth under a separate hood |
+| Openings | two (at least) upright ovals in the upper side wall | two rectangular slots 300 x 130 mm in the hood |
+| Top | a stainless stub-out dish in the middle of the top | a stub-out dish (kept) |
+| Colour | blue-green: sampled #127d6f mid-wall, #208e7e towards the light, #025f53 on the skirt (12 px patches at 600,1040; 650,1050; 600,1130) | dark green, yellower |
+| Door, label | none visible on the side shown; a faint round moulded emblem on the wall | hinged service door with lock, white label |
+
+So the built bin is the wrong shape. It was not rebuilt in this pass because the instruction was
+to leave it; rebuilding it to this photograph is the first thing to do next (one view, so the far
+side, the foot and the inside would still be unverified).
 
 - Replaces: the private `litterBin()` geometry in `src/game/streetFurniture.ts` (line 35 on
   `origin/main`, `origin/am-integrate2`, `origin/am-props`, `origin/am-realism` and
