@@ -14,7 +14,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addCockpit, cockpitStaticGeometry } from '../vehicles/cockpit';
 import { paletteMaterial } from '../carModels';
-import { BUS_DIMS, CAB_FLOOR, CORNER, FLOOR, LAYOUT, busPlan, domeDeform, lowerFloorAt, windowPanes, type BusType } from './busSpec';
+import { BUS_DIMS, CAB_FLOOR, FLOOR, LAYOUT, ROOF_R, busPlan, domeDeform, lowerFloorAt, sideSpan, windowPanes, type BusType } from './busSpec';
 
 type G = THREE.BufferGeometry;
 
@@ -731,7 +731,7 @@ function cabinGeometry(type: BusType): CabinGeos {
   const RISE = plan.rear.rise;
   const deckFloor = (di: number, z: number) => (di === 0 ? floor0(z) : lay.decks[di].floor);
   const kerbDoors = plan.doors.map((d) => [d.z0 - 0.04, d.z1 + 0.04] as [number, number]);
-  const zA = -L / 2 + CORNER, zB = zf - CORNER;
+  const [zA, zB] = sideSpan(type);
   /** Edge trim: sawtooth tape (double) or a yellow nosing strip (single), along x at (y, z) facing +z. */
   const edgeX = (x0: number, x1: number, y: number, z: number) => {
     lin.push(box(x1 - x0, 0.012, 0.04, (x0 + x1) / 2, y + 0.006, z - 0.02, S.sawtooth ? ALU : NOSING));
@@ -852,7 +852,8 @@ function cabinGeometry(type: BusType): CabinGeos {
       // the glazing seen from outside); an angled inner face carries the LED diffuser
       const dx0 = W / 2 - 0.04, dx1 = W / 2 - 0.4, yb = ceil - 0.15;
       const zl = z1 - z0 - 0.1, zc = (z0 + z1) / 2;
-      const top = di === 0 && st ? ceil + 0.02 : ceil + 0.35;
+      // (kept under the roof's radiused edge, or it shows on top of the bus)
+      const top = di === 0 && st ? ceil + 0.02 : Math.min(ceil + 0.35, BUS_DIMS[type].H - ROOF_R[type] - 0.035);
       cei.push(box(dx0 - dx1, top - yb, zl, sx * (dx0 + dx1) / 2, (top + yb) / 2, zc, COVE));
       glo.push(prep(new THREE.PlaneGeometry(zl - 0.3, 0.075).rotateY((sx * Math.PI) / 2).rotateZ(sx * 0.35).translate(sx * (dx1 - 0.004), yb + 0.08, zc), '#f6f7f4'));
       glo.push(box(0.03, 0.008, zl - 0.3, sx * (dx1 + 0.02), yb - 0.003, zc, '#eef0ee'));
@@ -1184,7 +1185,7 @@ function cabinGeometry(type: BusType): CabinGeos {
     lin.push(prep(new THREE.SphereGeometry(0.05, 14, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(scx, lay.decks[1].ceil - 0.02, st.zTop - 0.3), '#16181a'));
     // upper front: the ledge under the panoramic window, the guard bar on stubs, the front centre pole
     const uf = f1;
-    lin.push(rbox(W - 0.3, 0.42, 0.26, 0.05, 0, uf + 0.21, zf - 0.21, '#d0d2ce'));
+    lin.push(rbox(W - 0.3, 0.42, 0.26, 0.05, 0, uf + 0.21, zf - 0.21, type === 'double' ? '#26282b' : '#d0d2ce'));
     pol.push(railX(0.018, W - 0.34, 0, uf + 0.76, zf - 0.34, S.pole));
     for (const x of [-0.85, -0.3, 0.3, 0.85]) pol.push(cyl(0.014, 0.34, x, uf + 0.59, zf - 0.34, S.pole, 10));
     pol.push(cyl(0.0175, lay.decks[1].ceil - uf, 0, (lay.decks[1].ceil + uf) / 2, zf - 0.36, S.pole, 14));
@@ -1216,12 +1217,12 @@ function cabinGeometry(type: BusType): CabinGeos {
     }
   }
   // the back of the destination box over the windscreen
-  lin.push(box(1.5, 0.3, 0.12, 0.1, lay.decks[0].ceil - 0.12, zf - 0.28, '#d0d2ce'));
+  lin.push(box(1.5, 0.3, 0.12, 0.1, lay.decks[0].ceil - 0.12, zf - 0.28, type === 'double' ? '#26282b' : '#d0d2ce'));
   lin.push(...hard);
 
   const merge = (parts: G[]) => {
     const g = mergeGeometries(parts)!;
-    domeDeform(g, type);
+    domeDeform(g, type, 0.035);
     return g;
   };
   const out: CabinGeos = {

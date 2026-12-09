@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAL, part } from '../carModels';
-import { BOT, BULGE, BUS_DIMS, CORNER, FLOOR, LAYOUT, LIME, ROOF_R, WHEEL_R, archSpans, domeDeform, windowPanes, type BusType } from './busSpec';
+import { BOT, BUS_DIMS, FLOOR, LAYOUT, LIME, ROOF_R, E500_GRILLES, WHEEL_R, archSpans, domeDeform, endCurve, endPoint, frontZAt, sideSpan, windowPanes, type BusType } from './busSpec';
+export { endPoint };
 
 type G = THREE.BufferGeometry;
 
@@ -30,40 +31,8 @@ const cyl = (r0: number, r1: number, len: number, axis: 'x' | 'y' | 'z', x: numb
 };
 
 /** Arc length of one end in plan (face plus both rounded corners), as in transit.ts. */
-export function endArcLen(W: number) {
-  return W - 2 * CORNER + Math.PI * CORNER;
-}
-
-/**
- * A point on the body's plan outline at one end: `c` is the distance along the skin from the centre line
- * (metres, + toward the bus's left at the front; the same axis the end artwork is drawn on).
- */
-export function endPoint(type: BusType, front: boolean, c: number, out: { x: number; z: number; nx: number; nz: number }) {
-  const { L, W } = BUS_DIMS[type];
-  const R = CORNER, hx = W / 2 - R;
-  const a = Math.abs(c), s = c < 0 ? -1 : 1;
-  if (a <= hx) {
-    const b = front ? BULGE * (1 - (c / hx) ** 2) : 0;
-    const slope = front ? (-2 * BULGE * c) / (hx * hx) : 0;
-    const nl = Math.hypot(slope, 1);
-    out.x = c;
-    out.z = L / 2 + b;
-    out.nx = -slope / nl;
-    out.nz = 1 / nl;
-  } else {
-    const th = Math.min(Math.PI / 2, (a - hx) / R);
-    out.x = s * (hx + R * Math.sin(th));
-    out.z = L / 2 - R + R * Math.cos(th);
-    out.nx = s * Math.sin(th);
-    out.nz = Math.cos(th);
-  }
-  if (!front) {
-    out.x = -out.x;
-    out.z = -out.z;
-    out.nx = -out.nx;
-    out.nz = -out.nz;
-  }
-  return out;
+export function endArcLen(type: BusType, front: boolean) {
+  return endCurve(type, front).sHalf * 2;
 }
 
 const _e = { x: 0, z: 0, nx: 0, nz: 0 };
@@ -142,7 +111,27 @@ export function busEndLayout(type: BusType) {
   const { W, H } = BUS_DIMS[type];
   const lay = LAYOUT[type];
   const w = W - 0.12;
-  const rearNo = type === 'single' ? H - 0.3 : 2.58; // top of the rear number box
+  if (type === 'double') {
+    const hs = endCurve(type, true).sHalf, hr = endCurve(type, false).sHalf;
+    return {
+      w,
+      pod: { c0: 0, c1: 0, y0: 0, y1: 0, lamps: [] as number[], lampY: 0 },
+      led: { c0: -0.9, c1: 0.9, y0: lay.led[0], y1: lay.led[1] },
+      // tail-lamp stacks high on the rear corners
+      tail: { c0: hr - 0.3, c1: hr - 0.1, y0: 1.55, y1: 2.5, lampY: [2.38, 2.16, 1.94, 1.72] },
+      rearNo: { c0: -0.34, c1: 0.34, y0: 2.82, y1: 3.08 },
+      /** Foot of the lower windscreen at the centre line. */
+      sill: lay.screens[0][0],
+      /** Lamp blade outline at a front corner (c, y): from the outer top down the outside to the foot, up the inside. */
+      blade: [[hs - 0.1, 1.3], [hs - 0.16, 1.1], [hs - 0.3, 0.84], [hs - 0.44, 0.68], [hs - 0.53, 0.66], [hs - 0.58, 0.74], [hs - 0.6, 0.98], [hs - 0.58, 1.3]] as [number, number][],
+      /** Lamp centres down each blade (c, y, radius, lens colour): top projector, the large dipped beam, the indicator at the foot. */
+      bladeLamps: [[hs - 0.36, 1.13, 0.048], [hs - 0.42, 0.955, 0.068], [hs - 0.475, 0.795, 0.043]] as [number, number, number][],
+      /** Half-length of the light line between the blades, and the hook down the outside of a blade from the side stripe. */
+      smile: hs - 0.62,
+      hook: [[hs + 0.05, lay.bands[0][0] - 0.046], [hs - 0.05, lay.bands[0][0] - 0.06], [hs - 0.11, 1.16], [hs - 0.24, 0.9], [hs - 0.36, 0.74]] as [number, number][],
+    };
+  }
+  const rearNo = H - 0.3; // top of the rear number box
   return {
     w,
     // front lamp pods: c range (mirrored), y range, lamp centres
@@ -150,7 +139,61 @@ export function busEndLayout(type: BusType) {
     led: { c0: -w / 2 + 0.14, c1: w / 2 - 0.14, y0: lay.led[0], y1: lay.led[1] },
     tail: { c0: w / 2 - 0.2, c1: w / 2 - 0.04, y0: 0.63, y1: 1.25, lampY: [1.16, 1.02, 0.88, 0.74] },
     rearNo: { c0: -0.36, c1: 0.36, y0: rearNo - 0.28, y1: rearNo },
+    sill: lay.screens[0][0],
+    blade: [] as [number, number][],
+    bladeLamps: [] as [number, number, number][],
+    smile: 0,
+    hook: [] as [number, number][],
   };
+}
+
+/** Height of the Enviro500's light line under the front mask at arc position c. */
+export function e500LineY(c: number) {
+  return 0.955 + 0.045 * Math.min(1.4, Math.abs(c)) ** 2;
+}
+
+/**
+ * A patch on an end skin between arc positions c0..c1, its lower and upper edges given as heights at c;
+ * `out` metres proud of the skin (negative = set back).
+ */
+function endStrip(type: BusType, front: boolean, c0: number, c1: number, yLo: (c: number) => number, yHi: (c: number) => number, out: number, n = 0, rows = 1): G {
+  const seg = n || Math.max(2, Math.ceil(Math.abs(c1 - c0) / 0.05));
+  const pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= seg; i++) {
+    const c = c0 + ((c1 - c0) * i) / seg;
+    endPoint(type, front, c, _e);
+    const a = yLo(c), b = Math.max(a, yHi(c));
+    for (let j = 0; j <= rows; j++) pos.push(_e.x + _e.nx * out, a + ((b - a) * j) / rows, _e.z + _e.nz * out);
+  }
+  const m = rows + 1;
+  for (let i = 0; i < seg; i++) for (let j = 0; j < rows; j++) {
+    const a = i * m + j, b = (i + 1) * m + j;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The opening in a lamp blade: its outline drawn in toward the middle. */
+export function bladeInset(pts: [number, number][], k = 0.86): [number, number][] {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  return pts.map(([c, y]) => [cx + (c - cx) * k, cy + (y - cy) * k]);
+}
+
+/** Lower and upper edge of a polygon (c, y) at arc position c. */
+function polySpan(pts: [number, number][], c: number): [number, number] {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const [c0, y0] = pts[i], [c1, y1] = pts[(i + 1) % pts.length];
+    if ((c0 - c) * (c1 - c) > 0 || c0 === c1) continue;
+    const y = y0 + ((y1 - y0) * (c - c0)) / (c1 - c0);
+    lo = Math.min(lo, y);
+    hi = Math.max(hi, y);
+  }
+  return [lo, hi];
 }
 
 const cache = new Map<string, BusExteriorGeo>();
@@ -174,15 +217,98 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     o.setAttribute('color', new THREE.BufferAttribute(a, 3));
     GW.push(o);
   };
-  const glassPart = (g: G) => {
+  /** Clear covers by default; `t` = linear r, g, b, opacity. */
+  const glassPart = (g: G, t: number[] = [0.8, 0.86, 0.9, 0.14]) => {
     const o = g.index ? g.toNonIndexed() : g;
     for (const k of Object.keys(o.attributes)) if (k !== 'position') o.deleteAttribute(k);
+    const n = o.getAttribute('position').count, a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) a.set(t, i * 4);
+    o.setAttribute('color', new THREE.BufferAttribute(a, 4));
     GL.push(o);
   };
   const frontZ = (x: number) => endPoint(type, true, x, _e).z;
 
   // ------------------------------------------------------------ front
-  for (const s of [-1, 1]) {
+  const dd = type === 'double';
+  if (dd) {
+    // Enviro500: lamp blades at the corners - a gloss-black tray behind the opening, three round units down it, a clear cover
+    const hole = bladeInset(E.blade);
+    const cs = hole.map((p) => p[0]), cA = Math.min(...cs) + 0.004, cB = Math.max(...cs) - 0.004;
+    for (const s of [-1, 1]) {
+      const lo = (c: number) => polySpan(hole, Math.abs(c))[0], hi = (c: number) => polySpan(hole, Math.abs(c))[1];
+      const flip = (g: G) => {
+        if (s > 0) return g;
+        const ix = g.index!.array as Uint16Array | Uint32Array;
+        for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+        g.computeVertexNormals();
+        return g;
+      };
+      P(flip(endStrip(type, true, s * cA, s * cB, lo, hi, -0.075, 14, 4)), '#060607', PAL.gloss);
+      // the return between the skin and the tray, all round
+      P(flip(endStrip(type, true, s * cA, s * cB, (c) => hi(c) - 0.001, (c) => hi(c), -0.0375, 14)).scale(1, 1, 1), '#0a0b0c', PAL.gloss);
+      E.bladeLamps.forEach(([lc, ly, lr], i) => {
+        const lensCol = i === 2 ? '#e9a13a' : '#e6eef6';
+        for (const g of roundLamp(lr, 0.06, lensCol, lod)) D.push(onEnd(type, true, g, s * lc, ly, -0.014));
+        if (near) D.push(onEnd(type, true, part(new THREE.TorusGeometry(lr + 0.012, 0.008, 6, 20), '#111214', PAL.gloss), s * lc, ly, -0.012));
+      });
+      // daytime running dots between the lamps (lit)
+      for (const [lc, ly] of [[(E.bladeLamps[0][0] + E.bladeLamps[1][0]) / 2 + 0.07, (E.bladeLamps[0][1] + E.bladeLamps[1][1]) / 2 + 0.02]] as [number, number][]) glow(onEnd(type, true, new THREE.CircleGeometry(0.012, 10), s * lc, ly, -0.05), '#f4f8ff');
+      glassPart(flip(endStrip(type, true, s * cA, s * cB, lo, hi, -0.004, 14, 3)));
+      // the light line as a moulding standing a little proud: the hook down the outside of the blade
+      if (near) {
+        for (let i = 0; i < E.hook.length - 1; i++) {
+          const [c0, y0] = E.hook[i], [c1, y1] = E.hook[i + 1];
+          const yAt = (c: number) => y0 + ((y1 - y0) * (Math.abs(c) - c0)) / (c1 - c0 || 1e-6);
+          P(flip(endStrip(type, true, s * c0, s * c1, (c) => yAt(c) - 0.02, (c) => yAt(c) + 0.02, 0.004, 3)), '#d6dadd', PAL.satin);
+        }
+      }
+    }
+    if (near) P(endStrip(type, true, -E.smile, E.smile, (c) => e500LineY(c) - 0.02, (c) => e500LineY(c) + 0.02, 0.004, 40), '#d6dadd', PAL.satin);
+    // bumper: body-coloured; a black splitter lip under it, the plate on a carrier in the dark intake
+    {
+      const S2 = endArcLen(type, true) / 2 - 0.02;
+      P(wrap(type, true, [[0.0, 0.345], [0.02, 0.34], [0.03, 0.31], [0.024, 0.285], [0.0, 0.28]], -S2, S2), '#141517', PAL.satin);
+      // intake: recessed back wall with horizontal slats either side of the plate
+      P(endStrip(type, true, -0.78, 0.78, () => 0.37, () => 0.585, -0.05, 16), '#050506', PAL.rubber);
+      if (near) {
+        for (const y of [0.4, 0.44, 0.48, 0.52, 0.56]) for (const s of [-1, 1]) P(wrap(type, true, [[-0.045, y + 0.012], [-0.02, y + 0.004], [-0.045, y - 0.006]], s * 0.31, s * 0.76, 4), '#15171a', PAL.satin);
+        const py = 0.455, ph = 0.066, pw = 0.268;
+        P(wrap(type, true, [[0, py + ph + 0.01], [0.008, py + ph + 0.006], [0.008, py + ph - 0.004], [0, py + ph - 0.004]], -pw, pw), TRIM);
+        P(wrap(type, true, [[0, py - ph + 0.004], [0.008, py - ph + 0.004], [0.008, py - ph - 0.006], [0, py - ph - 0.01]], -pw, pw), TRIM);
+        for (const s of [-1, 1]) P(wrap(type, true, [[0.008, py + ph + 0.006], [0.008, py - ph - 0.006]], s * pw - 0.006, s * pw + 0.006, 1), TRIM);
+        for (const s of [-1, 1]) D.push(onEnd(type, true, part(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 8).rotateX(Math.PI / 2), ALU, PAL.chrome), s * 0.2, py, 0.004));
+        // the bumper's crease under the mark, and two sensor dots on the bumper face
+        P(wrap(type, true, [[0.0, 0.672], [0.006, 0.664], [0.0, 0.652]], -(E.smile + 0.02), E.smile + 0.02), LIME, PAL.gloss);
+        for (const s of [-1, 1]) D.push(onEnd(type, true, part(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 10).rotateX(Math.PI / 2), '#0c0d0e', PAL.gloss), s * 0.82, 0.9, 0.002));
+      }
+    }
+    // tree guards: black tubes from each upper pillar up over the roof corner and back along the roof edge
+    for (const sx of [-1, 1]) {
+      const x = sx * (xw - 0.035);
+      const zq = frontZAt(type, xw - 0.06);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(x + sx * 0.03, 3.32, zq + 0.03),
+        new THREE.Vector3(x + sx * 0.035, 3.7, zq + 0.045),
+        new THREE.Vector3(x + sx * 0.03, 4.0, zq + 0.04),
+        new THREE.Vector3(x - sx * 0.0, H - 0.1, zq + 0.02),
+        new THREE.Vector3(x - sx * 0.06, H + 0.035, zq - 0.14),
+        new THREE.Vector3(x - sx * 0.075, H + 0.045, zq - 0.6),
+        new THREE.Vector3(x - sx * 0.075, H + 0.03, zq - 0.95),
+        new THREE.Vector3(x - sx * 0.075, H - 0.005, zq - 1.02),
+      ]);
+      P(new THREE.TubeGeometry(curve, near ? 28 : 10, 0.016, near ? 8 : 5), '#111214', PAL.satin);
+      if (near) {
+        for (const t of [0.03, 0.42, 0.72, 0.97]) {
+          const q = curve.getPoint(t);
+          P(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 6).rotateZ(sx * 0.9).translate(q.x - sx * 0.02, q.y - 0.012, q.z), '#111214', PAL.satin);
+        }
+        // marker lamps on the black roof cap corners
+        P(new RoundedBoxGeometry(0.05, 0.03, 0.09, 1, 0.01).translate(sx * (xw - 0.42), H + 0.012, zq - 0.25), '#0b0c0d', PAL.gloss);
+        P(new THREE.BoxGeometry(0.03, 0.016, 0.012).translate(sx * (xw - 0.42), H + 0.012, zq - 0.205), '#e9edf0', PAL.lens);
+      }
+    }
+  }
+  for (const s of dd ? [] : [-1, 1]) {
     const { c0, c1, y0, y1, lamps, lampY } = E.pod;
     const a = s * c0, b = s * c1, lo = Math.min(a, b), hi = Math.max(a, b);
     // the tray behind the opening: top return, back wall, bottom return, in gloss black
@@ -204,8 +330,8 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     glassPart(wrap(type, true, [[0.003, y1 - 0.014], [0.003, y0 + 0.014]], lo + 0.014, hi - 0.014));
   }
   // bumper: a moulded bar wrapping both corners, with a lower lip; number plate carrier and tow-eye cover
-  {
-    const S2 = endArcLen(W) / 2 - 0.01;
+  if (!dd) {
+    const S2 = endArcLen(type, true) / 2 - 0.01;
     P(wrap(type, true, [[0, 0.5], [0.028, 0.492], [0.044, 0.46], [0.046, 0.37], [0.034, 0.335], [0.012, 0.322], [0, 0.322]], -S2, S2), '#1b1e21', PAL.satin);
     if (near) {
       // two shut lines where the corner sections meet the centre section
@@ -220,7 +346,7 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     }
   }
   // windscreen gaskets: a bead round each screen, standing proud of the glass line
-  if (near) {
+  if (near && !dd) {
     const half = E.w / 2 - 0.1;
     for (const [y0, y1] of lay.screens) {
       P(wrap(type, true, [[0.0, y1 - 0.045], [0.007, y1 - 0.052], [0.007, y1 - 0.066], [-0.02, y1 - 0.07]], -half, half), RUBBER, PAL.rubber);
@@ -230,39 +356,47 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
   }
   // wipers: blades parked along the foot of the screen, each on a pantograph arm from a spindle under it
   {
-    const wy = lay.screens[0][0] + 0.085;
-    for (const [x0, piv] of [[-0.98, -0.2], [0.06, 0.85]] as const) {
+    // Enviro500: the wipers hang from spindles over the screen and park level along its head
+    const wy = dd ? lay.screens[0][1] - 0.075 : lay.screens[0][0] + 0.085, up = dd ? -1 : 1;
+    for (const [x0, piv] of (dd ? [[-1.0, -0.72], [0.02, 0.3]] : [[-0.98, -0.2], [0.06, 0.85]]) as [number, number][]) {
       const len = 0.92, n = near ? 5 : 2;
       for (let i = 0; i < n; i++) {
         const xa = x0 + (len * i) / n, xb = x0 + (len * (i + 1)) / n, xm = (xa + xb) / 2;
         const za = frontZ(xa), zb = frontZ(xb), zm = (za + zb) / 2, yaw = Math.atan2(za - zb, xb - xa);
         P(new THREE.BoxGeometry((xb - xa) * 1.02, 0.014, 0.01).rotateY(yaw).translate(xm, wy, zm + 0.012), RUBBER, PAL.rubber);
-        if (near) P(new THREE.BoxGeometry((xb - xa) * 1.02, 0.008, 0.016).rotateY(yaw).translate(xm, wy + 0.011, zm + 0.02), '#15171a', PAL.satin);
+        if (near) P(new THREE.BoxGeometry((xb - xa) * 1.02, 0.008, 0.016).rotateY(yaw).translate(xm, wy + 0.011 * up, zm + 0.02), '#15171a', PAL.satin);
       }
       // arm: spindle on the scuttle, two parallel rods up to the blade's middle
-      const bxm = x0 + len / 2, sy = wy - 0.13;
+      const bxm = x0 + len / 2, sy = wy - 0.13 * up;
       P(new THREE.CylinderGeometry(0.02, 0.024, 0.03, 10).rotateX(Math.PI / 2).translate(piv, sy, frontZ(piv) + 0.018), '#15171a', PAL.satin);
       for (const off of near ? [-0.014, 0.014] : [0]) {
-        const ax = piv + off, ay = sy, bxx = bxm + off, by = wy + 0.012;
+        const ax = piv + off, ay = sy, bxx = bxm + off, by = wy + 0.012 * up;
         const dx = bxx - ax, dy = by - ay, l = Math.hypot(dx, dy);
         P(new THREE.BoxGeometry(l, 0.008, 0.008).rotateZ(Math.atan2(dy, dx)).translate((ax + bxx) / 2, (ay + by) / 2, (frontZ(piv) + frontZ(bxm)) / 2 + 0.034), '#15171a', PAL.satin);
       }
-      if (near) P(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8).rotateX(Math.PI / 2).translate(piv + 0.12, sy + 0.03, frontZ(piv + 0.12) + 0.006), '#101113', PAL.satin);
+      if (near) P(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8).rotateX(Math.PI / 2).translate(piv + 0.12, sy + 0.03 * up, frontZ(piv + 0.12) + 0.006), '#101113', PAL.satin);
     }
   }
   // mirrors: tubular arms from the front corners, a housing with a main glass and a wide-angle glass under it
   {
-    const mY = type === 'single' ? H - 0.3 : 2.45;
+    const mY = type === 'single' ? H - 0.3 : 2.66;
+    // the arm's foot is on the corner of the skin; the head hangs ahead of and outboard of the corner
+    const zb = dd ? frontZAt(type, xw - 0.1) : zf - 0.08;
     for (const sx of [-1, 1]) {
-      const hx = sx * (xw + 0.21), hz = zf + 0.46;
+      const hx = sx * (xw + (dd ? 0.16 : 0.21)), hz = dd ? zb + 0.52 : zf + 0.46;
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx * (xw - 0.08), mY, zf - 0.08),
-        new THREE.Vector3(sx * (xw + 0.12), mY + 0.02, zf + 0.2),
-        new THREE.Vector3(sx * (xw + 0.2), mY - 0.1, zf + 0.42),
+        new THREE.Vector3(sx * (xw - 0.1), mY, zb - 0.01),
+        new THREE.Vector3(sx * (xw + 0.06), mY + 0.02, zb + 0.24),
+        new THREE.Vector3(sx * (xw + 0.14), mY - 0.08, zb + 0.46),
         new THREE.Vector3(hx, mY - 0.3, hz),
       ]);
-      P(new THREE.TubeGeometry(curve, near ? 16 : 6, 0.022, near ? 8 : 5), '#141618', PAL.satin);
-      P(new THREE.CylinderGeometry(0.04, 0.045, 0.03, 10).rotateX(Math.PI / 2).translate(sx * (xw - 0.07), mY, zf - 0.06), '#141618', PAL.satin);
+      P(new THREE.TubeGeometry(curve, near ? 16 : 6, dd ? 0.03 : 0.022, near ? 8 : 5), '#141618', PAL.satin);
+      P(new THREE.CylinderGeometry(0.04, 0.045, 0.03, 10).rotateX(Math.PI / 2).translate(sx * (xw - 0.1), mY, zb), '#141618', PAL.satin);
+      // hazard triangle on the back of each head, as fitted
+      if (dd && near) {
+        const tri = new THREE.CircleGeometry(0.045, 3).rotateZ(Math.PI / 2).translate(hx, mY - 0.5, hz + 0.062);
+        P(tri, '#e9c81d', PAL.satin);
+      }
       // housing: rounded back to the wind, open toward the driver
       P(new RoundedBoxGeometry(0.21, 0.46, 0.1, near ? 3 : 1, 0.04).translate(hx, mY - 0.54, hz + 0.01), '#141618', PAL.gloss);
       P(new RoundedBoxGeometry(0.19, 0.16, 0.09, near ? 3 : 1, 0.035).translate(hx, mY - 0.86, hz + 0.01), '#141618', PAL.gloss);
@@ -275,15 +409,15 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     }
     // the kerb-side close-view mirror looking down at the front door
     if (near) {
-      P(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6).rotateZ(Math.PI / 2 - 0.5).translate(xw + 0.07, mY - 0.02, zf - 0.02), '#141618', PAL.satin);
-      P(new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.75, 0.6).translate(xw + 0.19, mY - 0.1, zf - 0.02), '#141618', PAL.gloss);
+      P(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6).rotateZ(Math.PI / 2 - 0.5).translate(xw + 0.07, mY - 0.02, zb + 0.06), '#141618', PAL.satin);
+      P(new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.75, 0.6).translate(xw + 0.19, mY - 0.1, zb + 0.06), '#141618', PAL.gloss);
     }
   }
   // the destination board: a matrix panel set back behind the top of the screen glass (its own lit material)
   const ledFront = wrap(type, true, [[-0.035, E.led.y1 - 0.015], [-0.035, E.led.y0 + 0.015]], E.led.c0 + 0.015, E.led.c1 - 0.015, 12);
   P(wrap(type, true, [[0.0, E.led.y1 - 0.004], [-0.036, E.led.y1 - 0.014]], E.led.c0, E.led.c1, 8), '#050505', PAL.rubber);
   P(wrap(type, true, [[-0.036, E.led.y0 + 0.014], [0.0, E.led.y0 + 0.004]], E.led.c0, E.led.c1, 8), '#050505', PAL.rubber);
-  glassPart(wrap(type, true, [[-0.004, E.led.y1], [-0.004, E.led.y0]], E.led.c0, E.led.c1, 10));
+  glassPart(wrap(type, true, [[-0.004, E.led.y1], [-0.004, E.led.y0]], E.led.c0, E.led.c1, 10), [0.02, 0.02, 0.02, 0.3]);
 
   // ------------------------------------------------------------ rear
   for (const s of [-1, 1]) {
@@ -303,37 +437,38 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     }
   }
   {
-    const S2 = endArcLen(W) / 2 - 0.01;
-    P(wrap(type, false, [[0, 0.52], [0.026, 0.512], [0.04, 0.48], [0.042, 0.38], [0.03, 0.345], [0.01, 0.332], [0, 0.332]], -S2, S2), '#1b1e21', PAL.satin);
+    const S2 = endArcLen(type, false) / 2 - 0.01;
+    if (dd) P(wrap(type, false, [[0.0, 0.36], [0.02, 0.352], [0.028, 0.32], [0.02, 0.29], [0.0, 0.285]], -S2, S2, 10), '#141517', PAL.satin);
+    else P(wrap(type, false, [[0, 0.52], [0.026, 0.512], [0.04, 0.48], [0.042, 0.38], [0.03, 0.345], [0.01, 0.332], [0, 0.332]], -S2, S2), '#1b1e21', PAL.satin);
     // rear number box behind its opening
     P(wrap(type, false, [[0.0, E.rearNo.y1 - 0.004], [-0.03, E.rearNo.y1 - 0.012]], E.rearNo.c0, E.rearNo.c1, 4), '#050505', PAL.rubber);
     P(wrap(type, false, [[-0.03, E.rearNo.y0 + 0.012], [0.0, E.rearNo.y0 + 0.004]], E.rearNo.c0, E.rearNo.c1, 4), '#050505', PAL.rubber);
-    glassPart(wrap(type, false, [[-0.004, E.rearNo.y1], [-0.004, E.rearNo.y0]], E.rearNo.c0, E.rearNo.c1, 4));
+    glassPart(wrap(type, false, [[-0.004, E.rearNo.y1], [-0.004, E.rearNo.y0]], E.rearNo.c0, E.rearNo.c1, 4), [0.02, 0.02, 0.02, 0.3]);
     if (near) {
       // plate carrier
-      const py = 0.62, ph = 0.082, pw = 0.29;
+      const py = dd ? 1.8 : 0.62, ph = dd ? 0.066 : 0.082, pw = dd ? 0.268 : 0.29;
       P(wrap(type, false, [[0, py + ph + 0.012], [0.007, py + ph + 0.008], [0.007, py + ph - 0.004], [0, py + ph - 0.004]], -pw, pw, 2), TRIM);
       P(wrap(type, false, [[0, py - ph + 0.004], [0.007, py - ph + 0.004], [0.007, py - ph - 0.008], [0, py - ph - 0.012]], -pw, pw, 2), TRIM);
       for (const s of [-1, 1]) P(wrap(type, false, [[0.007, py + ph + 0.008], [0.007, py - ph - 0.008]], s * pw - 0.006, s * pw + 0.006, 1), TRIM);
       // plate lamps over it
       for (const s of [-1, 1]) D.push(onEnd(type, false, part(new THREE.BoxGeometry(0.06, 0.018, 0.02), '#e9edf0', PAL.lens), s * 0.12, py + ph + 0.022, 0.006));
       // high-level stop lamp
-      const hy = type === 'double' ? 2.69 : H - 0.74;
+      const hy = dd ? 3.15 : H - 0.74;
       D.push(onEnd(type, false, part(new THREE.BoxGeometry(0.5, 0.03, 0.014), '#a8121a', PAL.lens), 0, hy, 0.006));
     }
     if (type === 'double') {
-      // engine bay: louvred panels either side of the registration, the hinged engine door's shut lines
-      for (const s of [-1, 1]) {
-        const a = s * 0.4, b = s * 0.94, lo = Math.min(a, b), hi = Math.max(a, b);
-        P(wrap(type, false, [[0.002, 1.2], [0.002, 0.78]], lo, hi, 2), '#060607', PAL.rubber);
-        if (near) for (let y = 0.8; y < 1.18; y += 0.045) P(wrap(type, false, [[0.004, y + 0.036], [0.02, y + 0.012], [0.004, y + 0.004]], lo + 0.012, hi - 0.012, 2), '#17191c', PAL.satin);
-        P(wrap(type, false, [[0.0, 1.215], [0.012, 1.21], [0.012, 1.195], [0.0, 1.19]], lo - 0.012, hi + 0.012, 2), TRIM);
-        P(wrap(type, false, [[0.0, 0.79], [0.012, 0.785], [0.012, 0.77], [0.0, 0.765]], lo - 0.012, hi + 0.012, 2), TRIM);
-      }
+      // engine door: one louvred grille across it, set back in a frame
+      P(wrap(type, false, [[0.002, 1.5], [-0.03, 1.49], [-0.03, 0.63], [0.002, 0.62]], -0.88, 0.88, 6), '#050506', PAL.rubber);
       if (near) {
-        P(wrap(type, false, [[0.0015, 1.34], [0.0015, 1.33]], -1.0, 1.0, 6), '#050506', PAL.rubber);
-        for (const s of [-1, 1]) P(wrap(type, false, [[0.0015, 1.335], [0.0015, 0.53]], s * 1.0 - 0.004, s * 1.0 + 0.004, 1), '#050506', PAL.rubber);
-        for (const s of [-1, 1]) D.push(onEnd(type, false, part(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 10).rotateX(Math.PI / 2), '#0b0b0c', PAL.gloss), s * 0.3, 1.28, 0.004));
+        for (let y = 0.65; y < 1.47; y += 0.05) P(wrap(type, false, [[-0.028, y + 0.036], [-0.004, y + 0.012], [-0.028, y + 0.002]], -0.86, 0.86, 4), '#16181b', PAL.satin);
+        for (const c of [-0.44, 0, 0.44]) P(wrap(type, false, [[0.0, 1.49], [0.0, 0.63]], c - 0.012, c + 0.012, 1), '#101113', PAL.satin);
+        // door handles and the lift struts' catches
+        for (const s2 of [-1, 1]) D.push(onEnd(type, false, part(new RoundedBoxGeometry(0.12, 0.03, 0.016, 1, 0.006), '#0b0b0c', PAL.gloss), s2 * 0.5, 0.56, 0.008));
+        // reflectors low on the corners, reversing lamp and rear fog in the valance
+        for (const s2 of [-1, 1]) {
+          D.push(onEnd(type, false, part(new THREE.BoxGeometry(0.16, 0.045, 0.008), '#a8121a', PAL.lens), s2 * 1.02, 0.5, 0.004));
+          D.push(onEnd(type, false, part(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 14).rotateX(Math.PI / 2), s2 > 0 ? '#e6ebef' : '#c0141c', PAL.lens), s2 * 1.02, 0.42, 0.004));
+        }
       }
       // exhaust tailpipe under the offside corner
       P(new THREE.CylinderGeometry(0.042, 0.042, 0.3, 12, 1, true).rotateX(Math.PI / 2 - 0.25).translate(-xw + 0.5, 0.27, -zf + 0.1), '#7d8389', PAL.disc);
@@ -350,7 +485,7 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
   // ------------------------------------------------------------ sides
   const spans = archSpans(type);
   /** Free runs along z at height y on one side (doors on the kerb side and the wheel arches cut them). */
-  const runs = (kerb: boolean, y: number, z0 = -zf + CORNER, z1 = zf - CORNER) => {
+  const runs = (kerb: boolean, y: number, z0 = sideSpan(type)[0], z1 = sideSpan(type)[1]) => {
     const cuts: [number, number][] = [];
     if (kerb && y < lay.doorTop + 0.1) for (const [d0, d1] of lay.doors) cuts.push([zf - d1 - 0.08, zf - d0 + 0.08]);
     if (y < WHEEL_R * 2 + 0.18) for (const a of axles) cuts.push([a - WHEEL_R - 0.17, a + WHEEL_R + 0.17]);
@@ -388,11 +523,11 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
       }
     }
     // rub rail under the windows and the dark valance strip along the foot of the skirt
-    for (const [a, b] of runs(kerb, 1.13)) P(rbxG(0.016, 0.034, b - a, X + sx * 0.006, 1.13, (a + b) / 2), '#1a1c1e', PAL.satin);
+    if (!dd) for (const [a, b] of runs(kerb, 1.13)) P(rbxG(0.016, 0.034, b - a, X + sx * 0.006, 1.13, (a + b) / 2), '#1a1c1e', PAL.satin);
     for (const [a, b] of runs(kerb, BOT + 0.03)) P(new THREE.BoxGeometry(0.014, 0.06, b - a).translate(X + sx * 0.005, BOT + 0.03, (a + b) / 2), '#101113', PAL.satin);
     if (near) {
       // skirt flaps: shut lines every bay, a pair of quarter-turn latches on each flap
-      for (const [a, b] of runs(kerb, 0.7)) {
+      for (const [a, b] of dd ? [] : runs(kerb, 0.7)) {
         const n = Math.max(1, Math.round((b - a) / 1.15));
         for (let k = 0; k <= n; k++) {
           const z = a + ((b - a) * k) / n;
@@ -405,18 +540,40 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
         P(new THREE.BoxGeometry(0.003, 0.006, b - a).translate(X + sx * 0.001, 1.095, (a + b) / 2), '#040405', PAL.rubber);
       }
       // amber side markers along the skirt, a repeater by the cab
-      for (const z of [zf - 1.6, 0.6, -zf + 2.6, -zf + 0.7]) {
+      for (const z of dd ? [zf - 2.05, zf - 5.0, -0.1, -zf + 2.45] : [zf - 1.6, 0.6, -zf + 2.6, -zf + 0.7]) {
         if (runs(kerb, 0.62).some(([a, b]) => z > a + 0.1 && z < b - 0.1)) {
           P(new THREE.BoxGeometry(0.008, 0.05, 0.12).translate(X + sx * 0.003, 0.64, z), '#0b0b0c', PAL.gloss);
           P(new THREE.SphereGeometry(0.045, 10, 6).scale(0.22, 0.42, 1).translate(X + sx * 0.007, 0.64, z), AMBER, PAL.lens);
         }
       }
-      P(new THREE.SphereGeometry(0.05, 10, 6).scale(0.25, 0.6, 1).translate(X + sx * 0.005, 1.0, zf - 0.48), AMBER, PAL.lens);
+      if (!dd) P(new THREE.SphereGeometry(0.05, 10, 6).scale(0.25, 0.6, 1).translate(X + sx * 0.005, 1.0, zf - 0.48), AMBER, PAL.lens);
       // window gaskets with the reveal back to the glass
-      for (const p of windowPanes(type, kerb)) {
+      for (const p of dd ? [] : windowPanes(type, kerb)) {
         const [by0, by1] = lay.bands[p.band];
         const z0 = zf - p.o1, z1 = zf - p.o0, y0 = by0 + 0.08, y1 = by1 - 0.08;
         D.push(part(gasket(z1 - z0, y1 - y0, 0.05, 0.016, 0.024, sx).translate(X + sx * 0.004, (y0 + y1) / 2, (z0 + z1) / 2), RUBBER, PAL.rubber));
+      }
+    }
+    if (dd) {
+      // engine-bay grilles: a set-back black panel with louvres standing in it
+      for (const [g0, g1, y0, y1] of E500_GRILLES) {
+        const z0 = zf - g1, z1 = zf - g0, tall = y1 - y0 > z1 - z0;
+        P(new THREE.PlaneGeometry(z1 - z0 - 0.02, y1 - y0 - 0.02).rotateY((sx * Math.PI) / 2).translate(X + sx * 0.0015, (y0 + y1) / 2, (z0 + z1) / 2), '#040405', PAL.rubber);
+        if (near) {
+          for (let y = y0 + 0.03; y < y1 - 0.03; y += tall ? 0.05 : 0.045) {
+            const sl = new THREE.BoxGeometry(0.012, 0.022, z1 - z0 - 0.04).rotateZ(sx * 0.55);
+            P(sl.translate(X + sx * 0.006, y, (z0 + z1) / 2), '#17191c', PAL.satin);
+          }
+        }
+      }
+      if (near) {
+        // skirt flap latches under each bay, the upper-deck emergency exit's hinge line on the offside
+        for (const [a, b] of runs(kerb, 0.7)) {
+          const n = Math.max(1, Math.round((b - a) / 1.3));
+          for (let k = 0; k < n; k++) P(new THREE.CylinderGeometry(0.013, 0.013, 0.005, 10).rotateZ(Math.PI / 2).translate(X + sx * 0.003, BOT + 0.16, a + ((b - a) * (k + 0.5)) / n), '#0b0b0c', PAL.gloss);
+        }
+        // the round camera housing on the upper front pillar, as photographed
+        P(new THREE.SphereGeometry(0.035, 12, 8).scale(0.5, 1, 1).translate(X + sx * 0.008, 2.86, zf - 1.52), '#111214', PAL.gloss);
       }
     }
     if (kerb) {
@@ -468,13 +625,10 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
       }
     };
     if (type === 'double') {
-      // air-conditioning pod at the rear with two condenser fans and intake louvres along its flanks
-      P(new RoundedBoxGeometry(W - 0.72, 0.2, 2.7, near ? 3 : 1, 0.07).translate(0, yr + 0.085, -3.0), LIME, PAL.gloss);
-      fan(0, yr + 0.185, -2.45, 0.34);
-      fan(0, yr + 0.185, -3.55, 0.34);
-      if (near) for (const sx of [-1, 1]) for (const cz of [-2.45, -3.55]) louvres(sx * (W / 2 - 0.37), cz, 0.8, sx, yr + 0.1);
-      hatch(2.7);
-      hatch(-0.3);
+      // Enviro500: a clean roof; the air-conditioning sits low in the rear of the roof under a flush grille
+      P(new RoundedBoxGeometry(W - 0.9, 0.05, 2.3, near ? 2 : 1, 0.02).translate(0, yr + 0.02, -zf + 2.1), LIME, PAL.gloss);
+      P(new THREE.PlaneGeometry(W - 1.2, 1.5).rotateX(-Math.PI / 2).translate(0, yr + 0.047, -zf + 2.1), '#0a0a0b', PAL.rubber);
+      if (near) for (let z = -zf + 1.42; z < -zf + 2.8; z += 0.07) P(new THREE.BoxGeometry(W - 1.22, 0.008, 0.02).translate(0, yr + 0.051, z), '#1c1e21', PAL.satin);
     } else {
       // electric: battery packs forward under a long cover, the air-conditioning and its fans aft
       P(new RoundedBoxGeometry(W - 0.5, 0.26, 4.2, near ? 3 : 1, 0.08).translate(0, yr + 0.12, 2.6), LIME, PAL.gloss);
@@ -495,11 +649,11 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     }
     if (near) {
       // roof panel joints, rain gutters along both edges, GPS puck and radio whip
-      for (let z = -zf + 1.0; z < zf - 0.9; z += 1.3) P(new THREE.BoxGeometry(W - 2 * ROOF_R - 0.1, 0.006, 0.03).translate(0, yr + 0.002, z), '#7fb528', PAL.satin);
-      for (const sx of [-1, 1]) P(new THREE.BoxGeometry(0.02, 0.014, L - 1.4).translate(sx * (xw - 0.07), yr - 0.03, -0.1), '#7fb528', PAL.satin);
-      P(new THREE.CylinderGeometry(0.05, 0.06, 0.03, 12).translate(0.3, yr + 0.015, zf - 1.5), '#f0f1f2', PAL.gloss);
-      P(new THREE.CylinderGeometry(0.003, 0.005, 0.5, 5).rotateX(-0.35).translate(-0.4, yr + 0.23, zf - 1.75), '#0b0b0c', PAL.satin);
-      P(new THREE.CylinderGeometry(0.02, 0.026, 0.03, 8).translate(-0.4, yr + 0.012, zf - 1.66), '#0b0b0c', PAL.satin);
+      for (let z = -zf + 1.0; z < zf - (dd ? 1.8 : 0.9); z += dd ? 2.2 : 1.3) P(new THREE.BoxGeometry(W - 2 * ROOF_R[type] - 0.1, 0.006, 0.03).translate(0, yr + 0.002, z), '#7fb528', PAL.satin);
+      if (!dd) for (const sx of [-1, 1]) P(new THREE.BoxGeometry(0.02, 0.014, L - 1.4).translate(sx * (xw - 0.07), yr - 0.03, -0.1), '#7fb528', PAL.satin);
+      P(new THREE.CylinderGeometry(0.05, 0.06, 0.03, 12).translate(0.3, yr + 0.015, zf - (dd ? 2.6 : 1.5)), '#f0f1f2', PAL.gloss);
+      P(new THREE.CylinderGeometry(0.003, 0.005, 0.5, 5).rotateX(-0.35).translate(-0.4, yr + 0.23, zf - (dd ? 2.95 : 1.75)), '#0b0b0c', PAL.satin);
+      P(new THREE.CylinderGeometry(0.02, 0.026, 0.03, 8).translate(-0.4, yr + 0.012, zf - (dd ? 2.86 : 1.66)), '#0b0b0c', PAL.satin);
     }
   }
 
@@ -507,7 +661,7 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
   if (near) {
     axles.forEach((a, i) => {
       P(new THREE.CylinderGeometry(0.075, 0.075, W - 0.7, 10).rotateZ(Math.PI / 2).translate(0, WHEEL_R, a), '#121314', PAL.disc);
-      if (i === 1) P(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 0.9, 1.1).translate(0.12, WHEEL_R, a), '#141516', PAL.disc);
+      if (i === axles.length - 1) P(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 0.9, 1.1).translate(0.12, WHEEL_R, a), '#141516', PAL.disc);
       for (const sx of [-1, 1]) {
         // air springs and dampers at each wheel
         P(new THREE.CylinderGeometry(0.11, 0.12, 0.2, 12).translate(sx * 0.6, WHEEL_R + 0.2, a + 0.22), '#0a0a0a', PAL.rubber);
@@ -573,8 +727,9 @@ function gasket(len: number, h: number, r: number, w: number, deep: number, sx: 
  * out of the dish and the inner twin behind it, otherwise the front wheel with its bulged centre and nut ring.
  */
 const wheelCache = new Map<string, G>();
-export function busWheelGeometry(rear: boolean, lod: 0 | 1 | 2): G {
-  const key = `${rear}-${lod}`;
+export function busWheelGeometry(twin: boolean, lod: 0 | 1 | 2, _type: BusType = 'single', dished = twin): G {
+  const rear = dished;
+  const key = `${twin}-${dished}-${lod}`;
   let g = wheelCache.get(key);
   if (g) return g;
   const R = WHEEL_R, w = 0.295, rimR = 0.285;
@@ -655,11 +810,11 @@ export function busWheelGeometry(rear: boolean, lod: 0 | 1 | 2): G {
     // brake drum behind the disc
     parts.push(part(new THREE.CylinderGeometry(0.21, 0.21, 0.12, 14).rotateZ(Math.PI / 2).translate(face - 0.075, 0, 0), '#3a3d40', PAL.disc));
   }
-  if (rear && lod < 2) {
+  if (twin && lod < 2) {
     // the inner twin: its tyre shows in the gap
     tyre(-w - 0.03, true);
   }
-  parts.push(part(new THREE.CircleGeometry(rimR, lod ? 10 : 16).rotateY(-Math.PI / 2).translate(rear ? -w * 1.5 - 0.03 : -w / 2 + 0.01, 0, 0), '#0c0c0c', PAL.rubber));
+  parts.push(part(new THREE.CircleGeometry(rimR, lod ? 10 : 16).rotateY(-Math.PI / 2).translate(twin ? -w * 1.5 - 0.03 : -w / 2 + 0.01, 0, 0), '#0c0c0c', PAL.rubber));
   g = mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q)))!;
   wheelCache.set(key, g);
   return g;
