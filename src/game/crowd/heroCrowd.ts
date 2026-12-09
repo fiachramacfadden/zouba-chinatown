@@ -247,6 +247,11 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
         director.setClock(c.hour, c.day);
       }
       director.update(dt, camera, opts);
+      // diagnostics (frame-match judging without the people): window.__zbHidePeople = metres from the camera
+      // within which nobody is drawn (Infinity: the far crowd too)
+      const hide = (window as unknown as { __zbHidePeople?: number }).__zbHidePeople;
+      if (hide) director.hideWithin(camera.position.x, camera.position.z, hide);
+      far.group.visible = !(hide && hide > 1e5);
       feet.begin();
       director.forEachBody((x, y, z, yaw, fade, seated) => feet.add(x, y, z, yaw, fade, seated));
       feet.end();

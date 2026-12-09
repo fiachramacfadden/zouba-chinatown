@@ -422,6 +422,11 @@ export class CrowdDirector {
   }
 
   /** Lanes and spots, for the map sheet. */
+  /** Diagnostics (frame-match): hide every near body within `within` metres of (x, z) for this frame. */
+  hideWithin(x: number, z: number, within: number) {
+    for (const a of this.agents) if (a.body && Math.hypot(a.body.root.position.x - x, a.body.root.position.z - z) < within) a.body.root.visible = false;
+  }
+
   /** Every near body that is drawn: feet position, heading, its fade, and whether it is seated. */
   forEachBody(cb: (x: number, y: number, z: number, yaw: number, fade: number, seated: boolean) => void) {
     for (const a of this.agents) {

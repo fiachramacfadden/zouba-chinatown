@@ -6981,6 +6981,8 @@ export class GameEngine {
     const drive = this.activeVehicle ? 0.6 : 1;
     const hideDist = this.peopleHideDist * drive;
     const shadowDist = this.peopleShadowDist * drive;
+    // diagnostics (frame-match judging without the people, crowd/heroCrowd.ts): nobody drawn within this many metres
+    const hideAll = (window as unknown as { __zbHidePeople?: number }).__zbHidePeople ?? 0;
     for (const p of this.people) {
       const o = p.obj;
       const dx = o.position.x - cp.x, dy = o.position.y - cp.y, dz = o.position.z - cp.z;
@@ -6991,6 +6993,7 @@ export class GameEngine {
         sphere.center.set(o.position.x, o.position.y + 0.9, o.position.z);
         vis = this._frustum.intersectsSphere(sphere);
       }
+      if (vis && hideAll && Math.hypot(dx, dz) < hideAll) vis = false;
       if (o.visible !== vis) o.visible = vis;
       p.animAcc = (p.animAcc ?? 0) + dt;
       if (!vis) continue;
