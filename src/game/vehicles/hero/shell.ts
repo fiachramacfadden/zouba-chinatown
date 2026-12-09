@@ -5,6 +5,12 @@ import * as THREE from 'three';
 import { buildPanels, GAP, HEM_R, type PanelSet } from './panels';
 import { SMesh, boundaryLoops, hem, sstep, sweepProfile, type P2, type V3 } from './surf';
 import type { HeroPart, MatKey, NodeKey } from './types';
+import { BELT } from './skin';
+import { cspline } from './surf';
+
+const beltY = cspline(BELT.map((k) => [k[0], k[2]] as P2).sort((a, b) => a[0] - b[0]));
+/** On the belt line (foot of the side glass)? */
+const onBelt = (p: V3) => Math.abs(p[0]) > 0.7 && Math.abs(p[1] - beltY(p[2])) < 0.014;
 
 const geo = (m: SMesh) => m.toGeometry();
 const both = (m: SMesh) => m.clone().append(m.mirrored());
@@ -115,7 +121,8 @@ export function buildShell(o: ShellOpts = {}): { parts: HeroPart[]; fine: PanelS
   const sealBead: P2[] = [[-0.012, -0.04], [-0.015, -0.031], [-0.021, -0.028], [-0.027, -0.031], [-0.03, -0.04]];
   for (const name of ['doorF_skin', 'doorR_skin', 'doorF_frame', 'doorR_frame']) {
     const r = coarse.regions[name];
-    const loops = boundaryLoops(r);
+    // not along the belt, where the door's skin and its window frame meet (one aperture, not two)
+    const loops = boundaryLoops(r, (p, q) => !(onBelt(p) && onBelt(q)));
     push(name + '_jamb', sweepProfile(r, loops, jamb, 0.6), 'paintJamb', 'body', 'LR', { castShadow: false, maxLod: 0 });
     push(name + '_seal', sweepProfile(r, loops, sealBead, 0.7), 'rubber', 'body', 'LR', { castShadow: false, maxLod: 0 });
   }
