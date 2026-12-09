@@ -1,0 +1,112 @@
+{
+ "_doc": "Scores for docs/playbook/shots/scanmat sheets (2026-12-09, SwiftShader, tier high, 1280x800, no 3D tiles). Ledger scale: 10 = cannot tell game from photo at the same framing. Whole-frame scores, harsh.",
+ "pagodaE": {
+  "title": "Pagoda St, midday, east",
+  "photo": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg",
+  "photo_date": "2025-02-24",
+  "score_before": 3,
+  "score_after": 3,
+  "changed": [
+   "pavers: KTX2 scan (same ambientCG set), world macro tone, small warm shift",
+   "facade plaster: hex-tiled scan with AO under the paint",
+   "shutters: painted-timber scan"
+  ],
+  "differs": [
+   "the street is nearly empty: about 3 people against about 25 in the photo",
+   "stalls are clean boxes of flat goods; no awnings, tarps or hanging stock",
+   "pavers still read cool lilac-grey and spotless: no gum, stains, trolley tracks",
+   "facades too clean and too even in colour; little grime, no services",
+   "sky saturated blue; the photo's sky is hazy white",
+   "no lens look: grain, exposure, flare"
+  ]
+ },
+ "trengganu": {
+  "title": "Pagoda/Trengganu corner",
+  "photo": "set7/street/Pagoda_Street,_Singapore,_2025_(03).jpg",
+  "photo_date": "2025-02-24",
+  "score_before": 3,
+  "score_after": 3,
+  "changed": [
+   "terracotta pavers: KTX2 scan with macro tone",
+   "plaster and shutters: scans"
+  ],
+  "differs": [
+   "terracotta herringbone still too saturated, uniform and clean",
+   "corner almost empty: no tables, chairs, signs, people",
+   "canopy column a plain white box",
+   "facades flat colour, mouldings shallow",
+   "shadows hard and sky too blue"
+  ]
+ },
+ "sbr": {
+  "title": "South Bridge Rd",
+  "photo": "set7/street/Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4515.jpg",
+  "photo_date": "2019-11-04",
+  "score_before": 4,
+  "score_after": 4,
+  "changed": [
+   "asphalt: hex-tiled scan (Poly Haven asphalt_pit_lane) for tone, roughness, height, normal",
+   "kerbs: scanned precast concrete under the same weathering"
+  ],
+  "differs": [
+   "asphalt one even tone at distance; no wheel polish, patches or trench cuts",
+   "crack decals too dark and wide",
+   "markings crisp; no wear or bead sparkle",
+   "towers are boxes with tiled windows; no haze",
+   "almost no traffic"
+  ]
+ },
+ "maxwellTable": {
+  "title": "Maxwell, among tables",
+  "photo": "set3/hawker_maxwell/hawker_maxwell_02.jpg",
+  "photo_date": "2024-05-14",
+  "score_before": 3,
+  "score_after": 3,
+  "changed": [
+   "quarry and beige floor tiles: faint scanned glaze mottle, AO and normal per tile",
+   "stall pilasters and counters: scanned brushed stainless (Metal009)"
+  ],
+  "differs": [
+   "floor still too saturated orange and too clean; no wear path, scuffs, spills",
+   "in this photo the table zone is beige square tiles; the game lays terracotta there (layout, not material)",
+   "the hall is empty: no diners, trays, tissue packets",
+   "stools are flat discs on poles",
+   "stall fronts flat; closed shutters",
+   "light flat; no daylight from the open sides"
+  ]
+ },
+ "ffw150": {
+  "title": "Five-foot way, eye 1.5 m",
+  "photo": "set3/five_foot_way/five_foot_way_04.jpg",
+  "photo_date": "2014-01-25",
+  "score_before": 3,
+  "score_after": 3,
+  "changed": [
+   "column plaster: scanned surface, cavity AO",
+   "quarry and encaustic tiles: faint scanned mottle and normal"
+  ],
+  "differs": [
+   "too empty: no racks, crates, motorbikes, plants, people",
+   "tiles too clean and even; no step between units",
+   "soffit plain; no fans, conduit, lights",
+   "shop interior beyond the shutter is a flat card"
+  ]
+ },
+ "ffw30": {
+  "title": "Five-foot way, eye 30 cm",
+  "photo": "set7/street/Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg",
+  "photo_date": "2012-10-17",
+  "score_before": 2,
+  "score_after": 2,
+  "changed": [
+   "tile surface now carries glaze mottle, AO and a normal response; the drawn pattern no longer reads as a flat print"
+  ],
+  "differs": [
+   "at 30 cm the tile pattern is a 256 px canvas: blurry edges, no crazing, chips or grout texture",
+   "camera at 30 cm clips the kerb or step edge: the white arc across the bottom of both frames",
+   "no dust, grit, gum, leaves at the wall line",
+   "scan is 1K (2K could not be fetched): texel density 1.4 px/mm is still too low this close",
+   "base of the column has no splash grime"
+  ]
+ }
+}

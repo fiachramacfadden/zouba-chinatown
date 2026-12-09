@@ -1,0 +1,130 @@
+[
+ {
+  "tier": "medium",
+  "scanMat": false,
+  "frame": {
+   "calls": 896,
+   "triangles": 4801377
+  },
+  "glTextures": {
+   "totalMB": 1418,
+   "compressedMB": 0
+  },
+  "heapMB": 750,
+  "summary": {
+   "texCount": 1084,
+   "texGpuMB": 1754,
+   "texCpuMB": 1156.4,
+   "geoMB": 405.7,
+   "rtMB": 110,
+   "programs": 367,
+   "info": {
+    "geometries": 1089,
+    "textures": 618
+   },
+   "heap": {
+    "usedMB": 768.9,
+    "totalMB": 814.5
+   }
+  },
+  "scan": null
+ },
+ {
+  "tier": "medium",
+  "scanMat": true,
+  "frame": {
+   "calls": 896,
+   "triangles": 4801377
+  },
+  "glTextures": {
+   "totalMB": 1351,
+   "compressedMB": 27
+  },
+  "heapMB": 847,
+  "summary": {
+   "texCount": 1078,
+   "texGpuMB": 1715.9,
+   "texCpuMB": 1147.9,
+   "geoMB": 404.3,
+   "rtMB": 110,
+   "programs": 370,
+   "info": {
+    "geometries": 1063,
+    "textures": 630
+   },
+   "heap": {
+    "usedMB": 755.6,
+    "totalMB": 786.9
+   }
+  },
+  "scan": {
+   "tierPx": 1024,
+   "mb": 31.33,
+   "n": 23
+  }
+ },
+ {
+  "tier": "low",
+  "scanMat": false,
+  "frame": {
+   "calls": 839,
+   "triangles": 4156387
+  },
+  "glTextures": {
+   "totalMB": 1088,
+   "compressedMB": 0
+  },
+  "heapMB": 743,
+  "summary": {
+   "texCount": 982,
+   "texGpuMB": 1407.9,
+   "texCpuMB": 990.7,
+   "geoMB": 377.9,
+   "rtMB": 85,
+   "programs": 360,
+   "info": {
+    "geometries": 1003,
+    "textures": 537
+   },
+   "heap": {
+    "usedMB": 897.6,
+    "totalMB": 944.9
+   }
+  },
+  "scan": null
+ },
+ {
+  "tier": "low",
+  "scanMat": true,
+  "frame": {
+   "calls": 839,
+   "triangles": 4156387
+  },
+  "glTextures": {
+   "totalMB": 1020,
+   "compressedMB": 7
+  },
+  "heapMB": 665,
+  "summary": {
+   "texCount": 970,
+   "texGpuMB": 1347.1,
+   "texCpuMB": 945.1,
+   "geoMB": 371.5,
+   "rtMB": 85,
+   "programs": 366,
+   "info": {
+    "geometries": 1003,
+    "textures": 543
+   },
+   "heap": {
+    "usedMB": 734.7,
+    "totalMB": 775.8
+   }
+  },
+  "scan": {
+   "tierPx": 512,
+   "mb": 7.83,
+   "n": 23
+  }
+ }
+]

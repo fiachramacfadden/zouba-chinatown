@@ -64,4 +64,7 @@ Grime, streaks, wet mode and the other weathering layers run after the scan, so 
 - `node tools/scanmat/smoke.mjs` loads the game with the switch on. It reports shader failures, the loaded
   formats, GPU MB and draw calls.
 - `tools/gates/texunits.mjs` with `ZB_QUERY=scanMat=1` checks the sampler budget.
-- Before and after sheets: `tools/scanmat/sheets.sh`.
+- `node tools/scanmat/measure.mjs out.json medium,low` gives GPU texture MB and draw calls with and without
+  the switch. It hooks WebGL allocations, so textures bound through `onBeforeCompile` uniforms are counted.
+- Before and after sheets: `tools/scanmat/sheets.sh`, then `tools/scanmat/sheet.py`. Scores and lists are in
+  `tools/scanmat/notes.json`.

@@ -124,13 +124,13 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const storey = opts.storey ?? 3.6;
   const scale = opts.scale ?? 2.4;
   const own = !!opts.ownSurface;
-  const dMap = pbr('facade_plaster_diff', true);
-  const nMap = own ? null : pbr('facade_plaster_nor_gl', false);
-  const rMap = own ? null : pbr('facade_plaster_rough', false);
-  const sMap = rainStreaks();
   // ?scanMat=1: the scanned set (albedo, normal, AO/roughness/height) in place of the 1K JPGs, hex-tiled,
   // painted over by the building's own colour (the scan is applied as a ratio to its mean)
   const scan = SCAN_MAT ? scanSet('plaster') : null;
+  const dMap = scan ? null : pbr('facade_plaster_diff', true);
+  const nMap = own || scan ? null : pbr('facade_plaster_nor_gl', false);
+  const rMap = own || scan ? null : pbr('facade_plaster_rough', false);
+  const sMap = rainStreaks();
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);

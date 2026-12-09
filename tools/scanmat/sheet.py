@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 before, after, refs, notes_f, out = sys.argv[1:6]
 notes = json.load(open(notes_f))
 os.makedirs(out, exist_ok=True)
-CW, CH, TW = 560, 350, 380
+CW, CH, TW = 540, 338, 360
 
 
 def font(sz):
