@@ -12,6 +12,8 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 
 ## Textures
 
+- `public/textures/objects/*`: made in this project by `tools/workshop/bake` (no third-party files).
+
 - `public/textures/pbr/asphalt_*`, `brick_walk_*`, `granite_walk_*`, `plaster_*`, `roof_tile_*`: Poly Haven, CC0. https://polyhaven.com/textures
 - `public/textures/pbr/facade_plaster_diff.jpg`, `facade_plaster_nor_gl.jpg`, `facade_plaster_rough.jpg`: Poly Haven `painted_plaster_wall` (1K JPG diff / nor_gl / rough, re-encoded), CC0. https://polyhaven.com/a/painted_plaster_wall
 - `public/textures/pbr/clay_roof_diff.jpg`, `clay_roof_nor_gl.jpg`, `clay_roof_rough.jpg`: Poly Haven `clay_roof_tiles_02` (1K JPG diff / nor_gl / rough, re-encoded), CC0. https://polyhaven.com/a/clay_roof_tiles_02
@@ -37,6 +39,10 @@ All third-party textures and HDRIs in this project are CC0 (public domain). Libr
 - `public/textures/pbr/road_damage.webp`: crack, sealed-crack and patch-repair distance fields, generated procedurally by `tools/gen_road_maps.py` (no third-party content).
 - `public/textures/foliage/*`: leaf-cluster atlases composited from ambientCG leaf scans, CC0. https://ambientcg.com
 - `public/textures/gen/*`: generated with Google Gemini image models (text prompts only, no reference images), post-processed in-house (made tileable, converted to masks). Usable commercially under Google's Gemini API terms; prompts and processing are logged in `public/data/open/SOURCES.md` (Generated textures).
+
+## Fonts
+
+- `public/fonts/Rosario-Medium-latin.woff2`: **Rosario** by Omnibus-Type (Copyright 2019 The Rosario Project Authors, https://github.com/Omnibus-Type/Rosario), SIL Open Font Licence 1.1 (`public/fonts/Rosario-OFL.txt`). The Medium (wght 500) instance of the variable font from https://github.com/google/fonts/tree/main/ofl/rosario, subset to Basic Latin. Used for the lettering of the street-name signs (`src/game/ltaSignFaces.ts`).
 
 ## HDRI / sky
 

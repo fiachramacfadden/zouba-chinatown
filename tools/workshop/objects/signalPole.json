@@ -1,0 +1,438 @@
+{
+ "title": "2a. Traffic-signal pole: vehicle head, pedestrian head, LED lenses, post, push button (second pass)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    3.4,
+    1.65,
+    3.6
+   ],
+   "target": [
+    0.1,
+    2.2,
+    0
+   ],
+   "fov": 50
+  },
+  "threeq": {
+   "pos": [
+    1.3,
+    2.4,
+    1.95
+   ],
+   "target": [
+    0.08,
+    2.8,
+    0.12
+   ],
+   "fov": 46
+  },
+  "close": {
+   "pos": [
+    -0.1,
+    3.35,
+    0.95
+   ],
+   "target": [
+    0,
+    3.5,
+    0.26
+   ],
+   "fov": 30
+  },
+  "rake": {
+   "pos": [
+    0.5,
+    3.1,
+    1.0
+   ],
+   "target": [
+    0,
+    3.2,
+    0.25
+   ],
+   "fov": 46,
+   "sun": {
+    "az": 1.2,
+    "el": 0.35
+   },
+   "envScale": 0.5,
+   "sunScale": 1.3
+  },
+  "vehRed": {
+   "pos": [
+    -0.3,
+    2.62,
+    1.5
+   ],
+   "target": [
+    0,
+    3.2,
+    0.26
+   ],
+   "fov": 44
+  },
+  "vehAmber": {
+   "pos": [
+    -0.3,
+    2.62,
+    1.5
+   ],
+   "target": [
+    0,
+    3.2,
+    0.26
+   ],
+   "fov": 44
+  },
+  "vehGreen": {
+   "pos": [
+    -0.3,
+    2.62,
+    1.5
+   ],
+   "target": [
+    0,
+    3.2,
+    0.26
+   ],
+   "fov": 44
+  },
+  "vehOff": {
+   "pos": [
+    -0.3,
+    2.62,
+    1.5
+   ],
+   "target": [
+    0,
+    3.2,
+    0.26
+   ],
+   "fov": 44
+  },
+  "pedRed": {
+   "pos": [
+    1.25,
+    2.1,
+    -0.12
+   ],
+   "target": [
+    0.2,
+    2.3,
+    0
+   ],
+   "fov": 38
+  },
+  "pedGreen": {
+   "pos": [
+    1.25,
+    2.1,
+    -0.12
+   ],
+   "target": [
+    0.2,
+    2.3,
+    0
+   ],
+   "fov": 38
+  },
+  "pedCount": {
+   "pos": [
+    1.25,
+    2.1,
+    -0.12
+   ],
+   "target": [
+    0.2,
+    2.3,
+    0
+   ],
+   "fov": 38
+  },
+  "pedOff": {
+   "pos": [
+    1.25,
+    2.1,
+    -0.12
+   ],
+   "target": [
+    0.2,
+    2.3,
+    0
+   ],
+   "fov": 38
+  },
+  "side": {
+   "pos": [
+    1.9,
+    3.15,
+    0.3
+   ],
+   "target": [
+    0,
+    3.2,
+    0.2
+   ],
+   "fov": 30
+  },
+  "bracket": {
+   "pos": [
+    -0.45,
+    2.52,
+    0.55
+   ],
+   "target": [
+    0,
+    2.68,
+    0.1
+   ],
+   "fov": 38
+  },
+  "base": {
+   "pos": [
+    0.7,
+    0.5,
+    0.9
+   ],
+   "target": [
+    0,
+    0.12,
+    0
+   ],
+   "fov": 40
+  },
+  "top": {
+   "pos": [
+    0.55,
+    4.05,
+    -0.6
+   ],
+   "target": [
+    0,
+    3.66,
+    0.02
+   ],
+   "fov": 34
+  },
+  "button": {
+   "pos": [
+    0.5,
+    1.2,
+    0.22
+   ],
+   "target": [
+    0.1,
+    1.1,
+    0
+   ],
+   "fov": 40
+  },
+  "tag": {
+   "pos": [
+    0.45,
+    1.6,
+    0.42
+   ],
+   "target": [
+    0.05,
+    1.55,
+    0.04
+   ],
+   "fov": 36
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Red_traffic_signal,_Stamford_Road,_Singapore_-_20111210-01.jpg",
+   "date": "2011-12-10",
+   "licence": "CC BY-SA 3.0 (Jacklee)",
+   "note": "set3/push_button_signal_05: red lit; LED rings counted, door, screws, label, bracket, post (also _06, _07)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Amber_traffic_signal,_Stamford_Road,_Singapore_-_20111210-01.jpg",
+   "date": "2011-12-10",
+   "licence": "CC BY-SA 3.0 (Jacklee)",
+   "note": "_01: amber lit, cowl glow, cup, arm, plate and bolts (also _02)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Green_traffic_signal,_Stamford_Road,_Singapore_-_20111210-01.jpg",
+   "date": "2011-12-10",
+   "licence": "CC BY-SA 3.0 (Jacklee)",
+   "note": "_03: green lit, head against the post (also _04)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Red_traffic_signal_in_Singapore_-_20070927.jpg",
+   "date": "2007-09-27",
+   "licence": "CC BY-SA 2.0",
+   "note": "_08: post cap and lug, a second head at right angles"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Singapore_Traffic-signs_Warning-sign-03.jpg",
+   "date": "2015-02-20",
+   "licence": "CC BY-SA 3.0 (CEphoto, Uwe Aranas)",
+   "note": "traffic_light/traffic_light_1: Maxwell Rd; pedestrian head front (standing man lit, digits and walking man unlit), vehicle head side (depth, cowl profile), posts"
+  }
+ ],
+ "numbers": [
+  "assembly as shown: post 3.7 m, one vehicle head, one pedestrian head, one push button, five lenses and three cowl glows. Per part LOD 0 / 1 / 2: vehicle head {after-lod0.parts.veh}; pedestrian head {after-lod0.parts.ped}; push button {after-lod0.parts.button}; post {after-lod0.parts.post}; per lens 336 / 60 / 8, per cowl glow 432 / 72 / 12",
+  "textures: signal set (albedo, normal, ORM at 1024), two lens canvases (1024 x 1024 vehicle, 1024 x 512 pedestrian), shared 256 tiles detail_plastic and detail_galv; at most 4 samplers on a material (lens materials: 1)",
+  "lit states: buildSignalLenses(matrices, attrs) -> setVehicleAspect(auto|off|red|amber|green|redAmber), setPedState(auto|off|red|green|flash, countdown), setInstanceState(i, state), setNight(bool); auto = the game clock, as its present lens shader",
+  "CHECKED AGAINST THE PHOTOGRAPHS (files under the refs checkout; module width W taken as 0.300 m):",
+  "set3/push_button_signal/push_button_signal_05.jpg: bottom module 624 px wide at x 88-712; rim outside 480 px = 0.77 W (built 0.248 m = 0.83 W with its flange, cowl root 0.233 m = 0.78 W); LED array 370 px = 0.59 W = 177 mm (built 0.885 of the 200 mm aperture = 177 mm); post 340 px = 0.545 W = 163 mm",
+  "same file, lit red lens (crop 800,800-1180,1160): 169 LED centres found by peak detection on the green channel, 7 rings about a centre element, ring pitch 0.143 of the array radius (built: 7 rings, 177 LEDs incl. centre; the cowl below hides about 8); core #fefa76, LED body #fdad44, between LEDs #fd1910 (render, close shot: #ffd7a4, #fd8761, #ea381a)",
+  "push_button_signal_01.jpg, lit amber lens (crop 700,1100-1080,1460): 242 centres found, 9 rings (built 9 rings, 253); core #fefa59, body #fdd62c, between #d45508. push_button_signal_03.jpg, lit green (crop 790,1690-1160,2080): 127 found, 6 rings (built 6 rings, 127); core #9cfdfc, body #09caad, between #092d20",
+  "_05 and _01: two brass slotted screws per door on the left at 0.105 W in, 0.17 and 0.83 of the height (built -118.5 mm, +-99 mm); label white on black at the bottom right, about 0.19 W long (built 60 x 17 mm, maker invented); the inside of the lit cowl glows in the lamp colour, dark at the root; cup under the stack about 0.16 W across (built 60 mm flange, 54 to 26 mm cone), angled arm, plate with two hex bolts on the post face; NO backing board in any of the nine photographs, so none is built",
+  "traffic_light/traffic_light_1.jpg, vehicle head side (crop 1050,1150-1850,2484): module 475 px high; body 240 px + door 35 px deep = 0.58 H = 0.174 m (built 0.152 + 0.022); cowl 385 px = 0.81 H = 0.243 m (built 0.243); its root 285 px high (cut 0.54 r below the axis), lower edge rising to 0.1 r below the axis at 0.8 of the length, front edge raked 65 px = 0.17 of the length (built 0.2); post 205 px = 0.43 H = 129 mm (built 130 mm)",
+  "same file, pedestrian head (crop 0,950-600,2250): module 540 x 565 px = 0.956 (built 0.29 x 0.30 m = 0.967); rim outside 480 px = 0.89 W (built 0.267 m = 0.92 W), clear 440 px (built 0.241 m); standing man 385 px = 0.80 of the aperture tall, 155 px = 0.32 wide, single rows at 0.024 of the diameter pitch (built 0.80, 0.325, 0.024); walking man 365 x 210 px = 0.76 x 0.44, limbs three LEDs wide (built 0.77 x 0.44); two unlit seven-segment digits behind the standing man, 0.19 wide, 0.625 tall, 0.50 apart on centres, double rows (built 0.19, 0.625, 0.48); small screw in the rim at 3 and 9 o'clock; label bottom left; black cup and plate under and over the head (the galvanised box above it carries the street-name sign and is not part of the signal: removed)",
+  "push_button_signal_08.jpg: post top a flat cap with a lug, about 35 mm above the head (built 6 mm cap, lug, post 46 mm above the head)",
+  "game data (public/data/open/traffic_signals.json, 450 m disc, grouped as ltaFurniture.ts does): 72 signal posts, 70 vehicle heads (56 on posts, 14 overhead), 47 pedestrian heads, 47 push buttons at most, 304 lenses; everything at LOD 1 = 229,538 triangles, at LOD 2 = 23,616; one junction (8 + 6 heads, 6 buttons, 8 posts) at LOD 0 = 150,692; lenses and glows at the street level 33,360"
+ ],
+ "fallsShort": [
+  "Push button unit: still no photograph of one (none of the nine files shows a button). Box, blue plate, wording and button stay generic and unverified.",
+  "Backing boards: the task asked for them, but no photographed Singapore head has one, so none is built.",
+  "Countdown: the photograph shows the digits unlit only. Their lit colour (green here), and that they run during the flashing man only, are from memory of the crossings, not from a photograph. The game's flashing phase is 6 s, so it never shows two digits; the sheet forces 14.",
+  "Arrow aspect: no photograph; LEDs fill an arrow on the green lens's pitch.",
+  "LED rings: the ring counts are measured, the LEDs per ring are fitted to the totals (the photographs are sharp enough to count centres, not to place every LED); the real amber array is not perfectly regular near the centre.",
+  "Lit colour: the photographs are exposed for daylight and clip (between LEDs #fd1910); the render under the game's tone curve is paler at the LED centres (#ffd7a4 against #fefa76) and darker between them.",
+  "The clear cover carries the sky only faintly: the photographs show a strong, sharp reflection of the sky and street in each lens. No refraction, no lenslet pattern (visible on the green lens in photograph 03).",
+  "Standing and walking man are my own drawings to the measured height, width, pitch and stroke; individual LED positions do not match the real boards.",
+  "Top fixing of the vehicle head: only a black boss is visible (traffic_light_1); the bar and plate behind the head are a plausible fit. Side slots, door seal and the hinge pins are simplified to two lugs.",
+  "Post: bare galvanised pipe, 130 mm (Maxwell Rd; Stamford Rd measures 163 mm). The foot is in no photograph: a plain collar. The Maxwell Rd pedestrian post is painted dark grey and chipped; only the galvanised finish is built. Tag wording is invented (the real plate is unreadable).",
+  "In the game the heads still hang 0.21 m off a 114 mm scaled cylinder with the old flat lens mesh: the builders default to that fit (long arms) until the placement is changed as the note describes. Not yet seen in the running game on a GPU."
+ ],
+ "sheetExtra": [
+  "side",
+  "bracket",
+  "top",
+  "base"
+ ],
+ "sheetTop": [
+  {
+   "label": "FIRST PASS (the previous commit), for comparison: plain discs for lenses, grey painted stand-in post, galvanised channel brackets, long arms",
+   "items": [
+    {
+     "file": "prev-context.png",
+     "w": "small",
+     "cap": "first pass"
+    },
+    {
+     "file": "prev-threeq.png",
+     "w": "small",
+     "cap": "first pass"
+    },
+    {
+     "file": "prev-side.png",
+     "w": "small",
+     "cap": "first pass"
+    },
+    {
+     "file": "prev-rake.png",
+     "w": "small",
+     "cap": "first pass"
+    }
+   ]
+  },
+  {
+   "label": "VEHICLE HEAD, day: red (7 LED rings, {after-lod0.leds.red} LEDs), amber (9 rings, {after-lod0.leds.amber}), green (6 rings, {after-lod0.leds.green}), unlit; the cowl is lit inside by its lens",
+   "items": [
+    {
+     "img": "after-lod0-vehRed",
+     "w": "small",
+     "cap": "red"
+    },
+    {
+     "img": "after-lod0-vehAmber",
+     "w": "small",
+     "cap": "amber"
+    },
+    {
+     "img": "after-lod0-vehGreen",
+     "w": "small",
+     "cap": "green"
+    },
+    {
+     "img": "after-lod0-vehOff",
+     "w": "small",
+     "cap": "unlit"
+    }
+   ]
+  },
+  {
+   "label": "PEDESTRIAN HEAD, day: standing man, walking man, flashing walking man with the countdown (forced to 14 to show both digits), unlit",
+   "items": [
+    {
+     "img": "after-lod0-pedRed",
+     "w": "small",
+     "cap": "red man"
+    },
+    {
+     "img": "after-lod0-pedGreen",
+     "w": "small",
+     "cap": "green man"
+    },
+    {
+     "img": "after-lod0-pedCount",
+     "w": "small",
+     "cap": "flashing green man + countdown"
+    },
+    {
+     "img": "after-lod0-pedOff",
+     "w": "small",
+     "cap": "unlit"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (the game's night: dark sky, night bloom at threshold 0.7; lamp gain 1.8)",
+   "items": [
+    {
+     "img": "after-lod0-vehRed-night",
+     "w": "small",
+     "cap": "red"
+    },
+    {
+     "img": "after-lod0-vehAmber-night",
+     "w": "small",
+     "cap": "amber"
+    },
+    {
+     "img": "after-lod0-vehGreen-night",
+     "w": "small",
+     "cap": "green"
+    },
+    {
+     "img": "after-lod0-pedCount-night",
+     "w": "small",
+     "cap": "countdown"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT: red man, green man, the assembly; DAY: push button (unverified), tag plate",
+   "items": [
+    {
+     "img": "after-lod0-pedRed-night",
+     "w": "small",
+     "cap": "red man"
+    },
+    {
+     "img": "after-lod0-pedGreen-night",
+     "w": "small",
+     "cap": "green man"
+    },
+    {
+     "img": "after-lod0-threeq-night",
+     "w": "small",
+     "cap": "night, 2 m"
+    },
+    {
+     "img": "after-lod0-button",
+     "w": "small",
+     "cap": "push button (no photograph)"
+    }
+   ]
+  }
+ ]
+}

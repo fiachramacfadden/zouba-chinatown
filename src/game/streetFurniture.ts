@@ -1,3 +1,5 @@
+import { buildLitterBin } from './objects/litterBin';
+import { addInstancedLods } from './objects/lod';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -333,7 +335,13 @@ export function buildStreetFurniture(
     im.name = name;
     scene.add(im);
   };
-  inst(litterBin(), mat, bins, 'litterBins');
+  // litter bins at three levels of detail (objects/litterBin.ts); the street level keeps the mesh name
+  addInstancedLods({
+    scene,
+    obj: buildLitterBin(),
+    matrices: bins.map((p) => new THREE.Matrix4().compose(new THREE.Vector3(p.x, footY, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.yaw), one)),
+    name: (_p, lod) => 'litterBins' + (lod === 1 ? '' : 'L' + lod),
+  });
   // hydrants: matte, sun-faded paint, ~0.75 m tall
   const hydMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
   const hg = hydrant();
