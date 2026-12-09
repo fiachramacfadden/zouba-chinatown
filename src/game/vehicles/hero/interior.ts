@@ -107,7 +107,7 @@ function sideTrims(k: Kit) {
   //      rear pillar cover, from inside the edge of the backlight to under the quarter glass
   both(k, mPillar(), loft(ROW.M1 + 0.3, ROW.R3 - 0.02, k.n(64, 12), (I) => {
     const tg = sstep(ROW.RK + 0.2, ROW.RK + 0.75, I), Jb = lerp(4.42, 4.8, tg);
-    return bridge(I, [[lerp(3.78, 3.0, tg), lerp(0.034, 0.052, tg)], [Jb, lerp(0.062, 0.058, tg)], [Jb + 0.09, lerp(0.018, 0.05, tg)]], 0.01 + 0.02 * tg, 0, hero ? 16 : 8);
+    return bridge(I, [[lerp(3.78, 2.82, tg), lerp(0.034, 0.056, tg)], [Jb, lerp(0.062, 0.058, tg)], [Jb + 0.09, lerp(0.018, 0.05, tg)]], 0.01 + 0.02 * tg, 0, hero ? 16 : 8);
   }, 2.2));
   // ---- rear header: the lining carried down over the head of the tailgate opening to the glass
   {
@@ -115,6 +115,12 @@ function sideTrims(k: Kit) {
     const I0 = ROW.RK - 0.18, I1 = ROW.RK + 0.86;
     const g = grid((u, v) => behind(skinFrame(lerp(I0, I1, u), lerp(0, 3.2, v)), lerp(0.033, 0.054, sstep(0, 0.22, u)) - 0.034 * endRoll(u, 0.15)), k.n(12, 4), k.n(24, 6), false, (u, v) => [u * 0.26, v * 0.62]);
     both(k, mPillar(), g);
+  }
+  // ---- finisher under the foot of the backlight, from the glass down to the luggage cover
+  {
+    const I0 = ROW.R3 - 0.42, I1 = ROW.R3 + 0.27;
+    const g = grid((u, v) => behind(skinFrame(lerp(I0, I1, u), lerp(0, 3.25, v)), 0.052 - 0.04 * (1 - Math.sqrt(1 - clamp(1 - u / 0.2) ** 2))), k.n(8, 3), k.n(24, 6), false, (u, v) => [u * 0.18, v * 0.62]);
+    both(k, 'blackGrain', g);
   }
   // ---- centre pillar: pale above the belt, dark below, behind the edges of both door cards
   {
