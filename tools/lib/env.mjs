@@ -3,6 +3,7 @@
 //   ZB_OUT       where screenshots, logs and JSON results go (default <repo>/out)
 //   ZB_CHROME    Chrome or Chromium binary (default: the usual install path for this OS)
 //   ZB_SOFTWARE_GL=1  render with SwiftShader on machines without a GPU (functional gates only)
+//   ZB_NO_SANDBOX=1   launch the browser with --no-sandbox (containers running as root)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,9 +49,11 @@ function findChrome() {
 export const CHROME = findChrome();
 
 /** GPU flags: Metal on macOS, the platform default elsewhere, SwiftShader when ZB_SOFTWARE_GL=1. */
-export const ANGLE = process.env.ZB_SOFTWARE_GL
-  ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-  : process.platform === 'darwin' ? ['--use-angle=metal'] : [];
+export const ANGLE = [
+  ...(process.env.ZB_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal'] : []),
+  // containers that run the browser as root (ZB_NO_SANDBOX=1)
+  ...(process.env.ZB_NO_SANDBOX ? ['--no-sandbox'] : []),
+];
 
 /** playwright-core's WebKit, for the Safari-engine runs (npx playwright-core install webkit). */
 export async function loadWebkit() {

@@ -1,0 +1,30 @@
+{
+ "out": "docs/trees/shots/hero/tree_lods.jpg",
+ "title": "Angsana hero tree: levels of detail and the game switch, stage 1",
+ "cols": 2,
+ "tiles": [
+  {"img": "out/trees/angsana/lodClose-L0.png", "cap": "Level 0 hero (< 35 m, nearest 1-2 trees): 5.14 M triangles (bark 1.33 M, 63,540 compound leaves 3.81 M, 4 instanced draws + bark)."},
+  {"img": "out/trees/angsana/lodClose-L1.png", "cap": "Level 1 near: 115 k triangles (bark over 2.5 cm 99 k, one baked spray card per shoot 16 k). 2 draws per variant for all trees at this level."},
+  {"img": "out/trees/angsana/lodClose-L2.png", "cap": "Level 2 mid: 36 k triangles (limbs over 5 cm 25 k, 0.7 cards per shoot at 1.4x 11 k)."},
+  {"img": "out/trees/angsana/lodClose-L3.png", "cap": "Level 3 far: 2 triangles, hemi-octahedral impostor, 8 x 8 baked views blended 4 at a time, lit by the game's sun and sky with light through the leaves; no shadow cast."},
+  {"img": "out/trees/game/off_maxA.png", "cap": "In the game, Maxwell Rd, switch off (?herotrees=0): the existing survey trees."},
+  {"img": "out/trees/game/on_maxA.png", "cap": "Same view, switch on (?herotrees=1): the 19 surveyed angsanas drawn by the hero system; the nearest is a unique hero grown in a worker (3.1 s), the rest level 1-3."},
+  {"img": "out/trees/game/off_maxB.png", "cap": "Across the road, switch off."},
+  {"img": "out/trees/game/on_maxB.png", "cap": "Across the road, switch on: dappled crown shade on the carriageway."}
+ ],
+ "numbers": [
+  "Mean crown colour at 22 m (sRGB, sunlit leaf pixels): L0 47/59/11, L1 38/51/11, L2 42/58/13, L3 45/57/18.",
+  "Distances low / medium / high: hero < 35 m for 0 / 1 / 2 trees; near < 30 / 50 / 70 m; mid < 90 / 130 / 170 m; far beyond; 10 % hysteresis. Variants per species 3 / 4 / 6 (instanced), every tree its own height, yaw and variant.",
+  "Textures per material: bark 4, leaves 3, cards 2 (spray atlas baked on the GPU at load, 1024 x 512), impostor 2 (2048 px, 1024 on low). The engine's ~10 units + at most 4 = 14 of 16.",
+  "GPU memory, Angsana alone at high (19 trees, 6 variants, textures with mips): ~245 MB by the system's own estimate; plus ~70 MB per live hero tree. Against the game budgets (1.2 / 2.5 / 4 GB) the low tier (3 variants, no heroes, half-size spray and impostor bakes, full-size bark) is ~125 MB.",
+  "Build at load in the browser (SwiftShader, no GPU): 106 s for the species (6 variants, bakes); on a GPU machine the bakes are milliseconds and the variants ~1.3 s each."
+ ],
+ "differs": [
+  "Level 0 is too heavy for anything but a strong GPU: 5.1 M triangles. The leaves need a cheaper hero (merged leaflets beyond ~10 m from the camera inside the same tree) before the medium tier gets one.",
+  "Switching levels pops: there is no cross-fade (dithered alpha) between levels yet.",
+  "The impostor does not cast a shadow and has no parallax between its views; it is slightly smaller than the tree (crown edge trimmed at the bake's square).",
+  "The load-time build blocks the main thread for each variant (~1.3 s on a fast CPU); only the hero trees use the worker.",
+  "Level 1 cards are flat sprays: from below, a near tree shows card edges.",
+  "Memory figures are the system's estimate, not measured with a GPU profiler."
+ ]
+}

@@ -156,6 +156,20 @@ float heroLichen = 0.0, heroMoss = 0.0;`,
   return { material, depth: windDepth(treeH, false) };
 }
 
+/** light through the leaf blade for the direct (sun) light; needs `leafAux` (r = thickness) and uTransmit */
+export const LEAF_TRANSMIT_GLSL = /* glsl */ `
+void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  // light through the blade: the side away from the sun glows where the leaf is thin
+  float back = max(-dot(geometryNormal, directLight.direction), 0.0);
+  float fwd = pow(max(dot(-geometryViewDir, directLight.direction), 0.0), 4.0);
+  float thin = 1.0 - leafAux.r;
+  vec3 tcol = material.diffuseColor * vec3(1.25, 1.55, 0.55) + vec3(0.02, 0.035, 0.0);
+  reflectedLight.directDiffuse += directLight.color * tcol * thin * uTransmit * (0.45 * back + 1.2 * fwd * back);
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Leaf`;
+
 /** shared leaf uniforms: translucency strength (set lower at dusk when the sun is gone) */
 export const LEAF_ENV = {
   uTransmit: { value: 1.0 },
@@ -166,23 +180,24 @@ export const LEAF_ENV = {
  * paler matte lower side, a waxy specular upper side, light through the blade when back-lit
  * (thin parts glow yellow-green, veins stay dark), and the crown occlusion per instance.
  */
-export function leafMaterial(sp: HeroSpecies, treeH: { value: number }, renderer?: THREE.WebGLRenderer) {
-  const map = heroTexture(`${BASE}${sp.id}_leaf_a.webp`, true, renderer);
-  const normalMap = heroTexture(`${BASE}${sp.id}_leaf_n.webp`, false, renderer);
-  const aux = heroTexture(`${BASE}${sp.id}_leaf_x.webp`, false, renderer);
-  for (const t of [map, normalMap, aux]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+export function leafMaterial(sp: HeroSpecies, treeH: { value: number }, renderer?: THREE.WebGLRenderer, card?: { albedo: THREE.Texture; normal: THREE.Texture }) {
+  const map = card ? card.albedo : heroTexture(`${BASE}${sp.id}_leaf_a.webp`, true, renderer);
+  const normalMap = card ? card.normal : heroTexture(`${BASE}${sp.id}_leaf_n.webp`, false, renderer);
+  const aux = card ? null : heroTexture(`${BASE}${sp.id}_leaf_x.webp`, false, renderer);
+  if (aux) for (const t of [map, normalMap, aux]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   const material = new THREE.MeshStandardMaterial({
     map,
     normalMap,
-    normalScale: new THREE.Vector2(0.8, -0.8),
+    normalScale: card ? new THREE.Vector2(1, 1) : new THREE.Vector2(0.8, -0.8),
     alphaMap: aux,
-    alphaTest: 0.45,
+    alphaTest: card ? 0.4 : 0.45,
     side: THREE.DoubleSide,
     roughness: 0.5,
     metalness: 0,
+    vertexColors: !!card,
   });
   const u = {
-    uAux: { value: aux },
+    uAux: { value: aux ?? map },
     uLower: { value: new THREE.Color(sp.leaf.lower) },
     uGloss: { value: sp.leaf.gloss },
     uTransmit: LEAF_ENV.uTransmit,
@@ -205,7 +220,11 @@ vec3 leafAux;`,
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+  #ifdef HERO_CARD_MAT
+  leafAux = vec3(0.35, 1.0, 0.6);
+  #else
   leafAux = texture2D(uAux, vMapUv).rgb;
+  #endif
   if (!gl_FrontFacing) {
     // lower side: paler, greyer, veins standing out
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
@@ -220,17 +239,7 @@ vec3 leafAux;`,
       .replace(
         '#include <lights_physical_pars_fragment>',
         `#include <lights_physical_pars_fragment>
-void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-  RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-  // light through the blade: the side away from the sun glows where the leaf is thin
-  float back = max(-dot(geometryNormal, directLight.direction), 0.0);
-  float fwd = pow(max(dot(-geometryViewDir, directLight.direction), 0.0), 4.0);
-  float thin = 1.0 - leafAux.r;
-  vec3 tcol = material.diffuseColor * vec3(1.25, 1.55, 0.55) + vec3(0.02, 0.035, 0.0);
-  reflectedLight.directDiffuse += directLight.color * tcol * thin * uTransmit * (0.45 * back + 1.2 * fwd * back);
-}
-#undef RE_Direct
-#define RE_Direct RE_Direct_Leaf`,
+${LEAF_TRANSMIT_GLSL}`,
       )
       .replace(
         '#include <lights_fragment_end>',
@@ -239,9 +248,10 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
   reflectedLight.indirectSpecular *= vLeafAO * vLeafAO;`,
       );
   };
-  material.customProgramCacheKey = () => 'heroLeaf';
-  addWind(material, treeH, true);
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: aux, alphaTest: 0.45, side: THREE.DoubleSide });
-  addWind(depth, treeH, true);
+  if (card) material.defines = { HERO_CARD_MAT: '' };
+  material.customProgramCacheKey = () => (card ? 'heroCard' : 'heroLeaf');
+  addWind(material, treeH, card ? 'card' : true);
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: aux, map: card ? map : null, alphaTest: 0.45, side: THREE.DoubleSide });
+  addWind(depth, treeH, card ? 'card' : true);
   return { material, depth };
 }

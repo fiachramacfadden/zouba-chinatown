@@ -81,6 +81,7 @@ export interface HeroTree {
 }
 
 export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOpts, renderer?: THREE.WebGLRenderer): Promise<HeroTree> {
+  if (o.level > 0 && renderer) return buildLevelTree(sp, seed, o, renderer);
   const level = Math.min(2, o.level) as HeroLevel;
   const b = buildHeroStructure(sp, seed, level, o.grow);
   const group = new THREE.Group();
@@ -96,24 +97,11 @@ export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOp
   group.add(bark);
   if (o.leaves !== false) {
     const t0 = performance.now();
-    const NP = 4;
-    const protos = Array.from({ length: NP }, (_, i) => buildLeafProto(sp, 1000 + i * 7, { rows: level === 0 && i < 2 ? 3 : 2 }));
-    const inst = placeLeaves(b.sk, sp, seed, b.wind, NP, o.leafDensity ?? 1);
-    const area = protos.reduce((s, g) => s + g.userData.area, 0) / NP;
-    const occ = crownOcclusion(inst.centres, area, b.sk);
-    // crown occlusion per leaf and per bark vertex
-    let ci = 0;
-    const m4 = new THREE.Matrix4();
     const lm = leafMaterial(sp, b.treeH, renderer);
+    const d = heroLeafData(sp, seed, b, o.leafDensity ?? 1);
     let leafTris = 0;
-    for (let p = 0; p < NP; p++) {
-      const set = inst.sets[p];
-      for (let i = 0; i < set.count; i++) {
-        const e = set.matrices;
-        set.ao[i] = occ(e[i * 16 + 12], e[i * 16 + 13], e[i * 16 + 14]);
-        ci++;
-      }
-      const g = protos[p];
+    d.sets.forEach((set, p) => {
+      const g = buildLeafProto(sp, 1000 + p * 7, { rows: level === 0 && p < 2 ? 3 : 2 });
       g.setAttribute('windA', new THREE.InstancedBufferAttribute(set.wind, 4));
       g.setAttribute('leafAO', new THREE.InstancedBufferAttribute(set.ao, 1));
       const im = new THREE.InstancedMesh(g, lm.material, set.count);
@@ -125,18 +113,147 @@ export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOp
       im.name = 'heroLeaves';
       group.add(im);
       leafTris += (g.index!.count / 3) * set.count;
-      void m4;
-    }
-    const info = b.bark.attributes.info as THREE.BufferAttribute;
-    const P = b.bark.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < P.count; i++) info.setW(i, 0.25 + 0.75 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
-    stats.leaves = inst.total;
-    stats.leaflets = Math.round(inst.total * protos.reduce((s, g) => s + g.userData.leaflets, 0) / NP);
+    });
+    stats.leaves = d.total;
+    stats.leaflets = Math.round(d.total * ((sp.leaf.leaflets[0] + sp.leaf.leaflets[1]) / 2) * (sp.leaf.kind === 'bipinnate' ? (sp.leaf.pinnae[0] + sp.leaf.pinnae[1]) / 2 : 1));
     stats.leafTris = Math.round(leafTris);
     stats.leafMs = Math.round(performance.now() - t0);
-    void ci;
   }
   await heroTexturesReady();
   stats.tris = Math.round(+stats.barkTris + +(stats.leafTris ?? 0));
   return { group, height: b.sk.height, crownR: b.sk.crownR, build: b, stats };
+}
+
+/** prototype leaves per species (instanced); the leaf placement picks one of these per leaf */
+export const LEAF_PROTOS = 4;
+
+/**
+ * Hero leaf data, no GPU: leaf instances along every shoot and the crown occlusion of every leaf
+ * and every bark vertex (written into the bark's info.w). Runs in the worker for the game.
+ */
+export function heroLeafData(sp: HeroSpecies, seed: number, b: HeroBuild, density = 1) {
+  const inst = placeLeaves(b.sk, sp, seed, b.wind, LEAF_PROTOS, density);
+  // one leaf's area: leaflets x mean leaflet (length x width x 0.65 for the outline)
+  const L = sp.leaf;
+  const units = L.kind === 'bipinnate' ? (L.pinnae[0] + L.pinnae[1]) / 2 : (L.leaflets[0] + L.leaflets[1]) / 2;
+  const area = units * ((L.leafletLength[0] + L.leafletLength[1]) / 2) * ((L.leafletWidth[0] + L.leafletWidth[1]) / 2) * 0.65;
+  const occ = crownOcclusion(inst.centres, area, b.sk);
+  for (const set of inst.sets) for (let i = 0; i < set.count; i++) set.ao[i] = occ(set.matrices[i * 16 + 12], set.matrices[i * 16 + 13], set.matrices[i * 16 + 14]);
+  const info = b.bark.attributes.info as THREE.BufferAttribute;
+  const P = b.bark.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < P.count; i++) info.setW(i, 0.25 + 0.75 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
+  return inst;
+}
+
+// ---------------------------------------------------------------- levels 1-3
+
+export interface HeroVariant {
+  sp: HeroSpecies;
+  seed: number;
+  sk: Skeleton;
+  treeH: { value: number };
+  /** near (1) and mid (2) bark and leaf cards, tree frame */
+  bark: [THREE.BufferGeometry, THREE.BufferGeometry];
+  cards: [THREE.BufferGeometry, THREE.BufferGeometry];
+  bole: Bole;
+  stats: Record<string, number>;
+}
+
+/** one shared spray atlas per species and renderer */
+const atlases = new Map<string, import('./cards').SprayAtlas>();
+export async function sprayAtlas(sp: HeroSpecies, renderer: THREE.WebGLRenderer, px = 1024) {
+  const k = sp.id + '|' + px;
+  let a = atlases.get(k);
+  if (!a) {
+    const { heroTexturesReady, heroTexture } = await import('./materials');
+    heroTexture(`/textures/trees/hero/${sp.id}_leaf_a.webp`, true, renderer);
+    heroTexture(`/textures/trees/hero/${sp.id}_leaf_x.webp`, false, renderer);
+    await heroTexturesReady();
+    const { bakeSprays } = await import('./cards');
+    a = bakeSprays(renderer, sp, px);
+    atlases.set(k, a);
+  }
+  return a;
+}
+
+/** a variant's near and mid geometry (no textures, no GPU): can run on the main thread or a worker */
+export function buildVariant(sp: HeroSpecies, seed: number, atlas: { cols: number; rows: number; size: number }, o: GrowOpts = {}, buildCards?: typeof import('./cards').buildCards): HeroVariant {
+  const t0 = performance.now();
+  const sk = growSkeleton(sp, seed, o);
+  const wind = windNodes(sk, seed);
+  const mk = (level: 1 | 2) =>
+    buildBark(sk, sp, seed, wind, {
+      tile: sp.bark.tile,
+      minRadius: [0, 0.025, 0.05][level],
+      radialDensity: [42, 12, 7][level],
+      maxRadial: [40, 12, 7][level],
+      ringSpacing: [1, 0.45, 0.3][level],
+      boleRadial: [128, 36, 14][level],
+      boleRing: [28, 6, 2.5][level],
+      roots: level === 1,
+    });
+  const b1 = mk(1), b2 = mk(2);
+  // crown occlusion from the hero leaf density (leaf centres approximated by shoot nodes)
+  const cs: number[] = [];
+  for (let i = 0; i < sk.n; i++) if (sk.kind[i] === 3) cs.push(sk.pos[i * 3], sk.pos[i * 3 + 1], sk.pos[i * 3 + 2]);
+  const occ = crownOcclusion(new Float32Array(cs), 0.12 * (sp.leaf.perMetre / 11), sk);
+  for (const g of [b1.geo, b2.geo]) {
+    const info = g.attributes.info as THREE.BufferAttribute, P = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) info.setW(i, 0.25 + 0.75 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
+  }
+  const bc = buildCards!;
+  const c1 = bc(sk, wind, atlas, occ, { perShoot: 1.0, keep: 1, scale: 1.15, seed });
+  const c2 = bc(sk, wind, atlas, occ, { perShoot: 1, keep: 0.7, scale: 1.4, seed: seed + 1 });
+  const tri = (g: THREE.BufferGeometry) => Math.round((g.index ? g.index.count : g.attributes.position.count) / 3);
+  return {
+    sp, seed, sk, treeH: { value: sk.height }, bark: [b1.geo, b2.geo], cards: [c1, c2], bole: b1.bole,
+    stats: { ms: Math.round(performance.now() - t0), bark1: tri(b1.geo), cards1: tri(c1), bark2: tri(b2.geo), cards2: tri(c2) },
+  };
+}
+
+/** a tree at level 1, 2 (bark + cards) or 3 (impostor), for the studio and the level sheet */
+async function buildLevelTree(sp: HeroSpecies, seed: number, o: HeroTreeOpts, renderer: THREE.WebGLRenderer): Promise<HeroTree> {
+  const { barkMaterial, leafMaterial, heroTexturesReady } = await import('./materials');
+  const cards = await import('./cards');
+  const atlas = await sprayAtlas(sp, renderer);
+  const v = buildVariant(sp, seed, atlas, o.grow, cards.buildCards);
+  const group = new THREE.Group();
+  const stats: Record<string, number | string> = { height: +v.sk.height.toFixed(1), crownSpread: +(v.sk.crownR * 2).toFixed(1), variantMs: v.stats.ms };
+  if (o.level === 3) {
+    const { bakeImpostor, impostorMaterial, impostorQuad } = await import('./impostor');
+    const imp = bakeImpostor(renderer, v.bark[0], v.cards[0], atlas.albedo, new THREE.Color(sp.bark.ridge).multiplyScalar(0.8), { frames: 8, cell: 256 });
+    if (new URLSearchParams(location.search).get('dbg') === '1') {
+      for (const [name, t] of [['spray', atlas.targets[0]], ['imp', imp.targets[0]], ['impN', imp.targets[1]]] as [string, THREE.WebGLRenderTarget][]) {
+        const w = 256, buf = new Uint8Array(w * w * 4);
+        renderer.readRenderTargetPixels(t, Math.floor(t.width / 2) - 128, Math.floor(t.height / 2) - 128, w, w, buf);
+        let r = 0, g = 0, b = 0, a = 0, n = 0;
+        for (let i = 0; i < w * w; i++) if (buf[i * 4 + 3] > 128) { r += buf[i * 4]; g += buf[i * 4 + 1]; b += buf[i * 4 + 2]; a += buf[i * 4 + 3]; n++; }
+        console.log(`[tree] ${name} mean of ${n}: ${(r / n).toFixed(0)} ${(g / n).toFixed(0)} ${(b / n).toFixed(0)} a ${(a / n).toFixed(0)}`);
+      }
+    }
+    const im = new THREE.InstancedMesh(impostorQuad(), impostorMaterial(imp), 1);
+    im.setMatrixAt(0, new THREE.Matrix4());
+    im.frustumCulled = false;
+    group.add(im);
+    stats.tris = 2;
+    stats.impostor = `${imp.frames}x${imp.frames} views, ${imp.albedo.image?.width ?? 2048} px`;
+  } else {
+    const L = o.level - 1;
+    const bm = barkMaterial(sp, v.treeH, renderer);
+    const bark = new THREE.Mesh(v.bark[L], bm.material);
+    bark.customDepthMaterial = bm.depth;
+    bark.castShadow = bark.receiveShadow = true;
+    bark.userData.bark = true;
+    group.add(bark);
+    const lm = leafMaterial(sp, v.treeH, renderer, atlas);
+    const cm = new THREE.Mesh(v.cards[L], lm.material);
+    cm.customDepthMaterial = lm.depth;
+    cm.castShadow = cm.receiveShadow = true;
+    group.add(cm);
+    stats.barkTris = L ? v.stats.bark2 : v.stats.bark1;
+    stats.cardTris = L ? v.stats.cards2 : v.stats.cards1;
+    stats.tris = +stats.barkTris + +stats.cardTris;
+  }
+  await heroTexturesReady();
+  return { group, height: v.sk.height, crownR: v.sk.crownR, build: { sk: v.sk, wind: windNodes(v.sk, seed), bole: v.bole, bark: v.bark[0], treeH: v.treeH, stats: {} }, stats };
 }

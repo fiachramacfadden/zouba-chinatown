@@ -1,0 +1,31 @@
+{
+ "out": "docs/trees/shots/hero/tree_wind.jpg",
+ "title": "Angsana hero tree: wind, stage 1 (frame strips at a breeze of 0.9)",
+ "cols": 1,
+ "width": 1800,
+ "tiles": [
+  {
+   "img": "out/trees/angsana/strip_whole.png",
+   "cap": "The whole tree at t = 0, 0.6, 1.2, 1.8, 2.4, 3.0 s: the crown leans downwind and rocks (trunk level, ~0.3 Hz), limbs swing on their own phases (~0.55 Hz)."
+  },
+  {
+   "img": "out/trees/angsana/strip_spray.png",
+   "cap": "A spray at 1.5 m at t = 0, 0.15, 0.3, 0.45 s: branch swing (~1.2 Hz) and leaf flutter about the petiole (11 and 17 Hz mixed)."
+  },
+  {
+   "img": "out/trees/angsana/diff_spray.png",
+   "cap": "Motion between t = 0 and 0.15 s on the spray (difference x4, dark = moved): leaves and twigs move, the limb behind barely."
+  }
+ ],
+ "numbers": [
+  "Three levels, all in the vertex shader (bark, leaves and both shadow-depth materials run the same code, so the dappled shade moves with the crown). Per vertex: the phase and distance along its level-1 limb and level-2 branch; per leaf: a flutter phase and its distance from the petiole.",
+  "At breeze 0.9: crown top sway about 0.14 m (quadratic with height), a 10 m limb end 0.14 m, a 3 m branch end 0.18 m, leaf flutter about 2.4 cm. Gusts are slow swells (0.17 and 0.31 rad/s products) shared by the street, offset per tree by its position."
+ ],
+ "differs": [
+  "Not compared with video of a real angsana in wind; amplitudes and frequencies are textbook values (trunk sway ~0.2-0.5 Hz for a 20 m broadleaf) not measured on this species.",
+  "The limbs swing as rigid cantilevers in a fixed direction per limb; real branches twist and the leaves turn their pale lower sides up in gusts (a strong visual cue that is missing).",
+  "No gust fronts travelling down the street: every tree sees the same swell, only phase-shifted.",
+  "Leaf flutter is a vertical bob, not a rotation about the petiole axis; at 40 cm the leaflets should also twist individually.",
+  "Fallen leaflets and grass do not move."
+ ]
+}

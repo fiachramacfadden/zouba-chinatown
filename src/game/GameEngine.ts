@@ -20,6 +20,7 @@ import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { ccSpillLights } from './chinatownComplex';
 import { updateObjectLods } from './objects/lod';
+import { heroTreesTick, heroTreesSetNight } from './trees/hero/system';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -4106,6 +4107,7 @@ export class GameEngine {
   public setTimeOfDay(to: LightState) {
     if (to === this.lightState) return;
     const wasNight = this.timeOfDay === 'night';
+    heroTreesSetNight(to !== 'day');
     this.dusk = to === 'dusk';
     if ((to !== 'day') !== wasNight) {
       const d = this.dusk;
@@ -7268,6 +7270,7 @@ export class GameEngine {
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
+    heroTreesTick(this.scene, this.renderer, this.camera.position, elapsed, this.quality.tier);
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);

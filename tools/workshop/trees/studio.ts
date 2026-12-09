@@ -114,7 +114,8 @@ async function main() {
   }
   // camera from the shot, scaled to this tree
   const Ht = tree.height;
-  const P = (v: [number, number, number] | ((h: number, r: number) => [number, number, number])) => (typeof v === 'function' ? v(Ht, tree.crownR) : v);
+  const trunkR = tree.build.sk.trunkR;
+  const P = (v: [number, number, number] | ((h: number, r: number, tr: number) => [number, number, number])) => (typeof v === 'function' ? v(Ht, tree.crownR, trunkR) : v);
   camera.fov = shot.fov ?? 40;
   camera.position.set(...P(shot.pos));
   camera.lookAt(new THREE.Vector3(...P(shot.target)));

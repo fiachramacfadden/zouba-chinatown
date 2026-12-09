@@ -22,7 +22,7 @@ uniform float uTime;
 uniform vec2 uWind;
 uniform float uGust;
 uniform float uTreeH;
-#ifdef HERO_LEAF
+#if defined(HERO_LEAF) || defined(HERO_CARD)
 attribute vec4 windB;
 #endif
 // p: position in the tree's frame (metres, base at origin); wa: limb hierarchy; wl: wind in the
@@ -78,12 +78,17 @@ export const WIND_VERTEX = /* glsl */ `
       #endif
       vec3 wl = transpose(TM) * W / max(1e-4, dot(TM[0], TM[0]));
       transformed += heroWind(transformed, windA, wl, tph);
+      #ifdef HERO_CARD
+        // a card's leaves flutter as a mass: a small bob growing down the card
+        float f = sin(uTime * 9.0 + windB.x) * 0.6 + sin(uTime * 14.7 + windB.x * 1.3) * 0.4;
+        transformed += vec3(0.3 * f, f, 0.2 * f) * windB.y * 0.05 * length(uWind) * (0.5 + uGust);
+      #endif
     #endif
   }
 `;
 
 /** adds the wind to a material (and to its depth twin): call before first render */
-export function addWind(mat: THREE.Material, treeH: { value: number }, leaf = false) {
+export function addWind(mat: THREE.Material, treeH: { value: number }, leaf: boolean | 'card' = false) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
@@ -91,10 +96,10 @@ export function addWind(mat: THREE.Material, treeH: { value: number }, leaf = fa
     sh.uniforms.uWind = WIND.uWind;
     sh.uniforms.uGust = WIND.uGust;
     sh.uniforms.uTreeH = treeH;
-    sh.vertexShader = (leaf ? '#define HERO_LEAF\n' : '') + sh.vertexShader.replace('#include <common>', '#include <common>\n' + WIND_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WIND_VERTEX);
+    sh.vertexShader = (leaf === 'card' ? '#define HERO_CARD\n' : leaf ? '#define HERO_LEAF\n' : '') + sh.vertexShader.replace('#include <common>', '#include <common>\n' + WIND_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WIND_VERTEX);
   };
   const key = mat.customProgramCacheKey?.bind(mat);
-  mat.customProgramCacheKey = () => (key ? key() : '') + (leaf ? '|heroWindLeaf' : '|heroWind');
+  mat.customProgramCacheKey = () => (key ? key() : '') + (leaf === 'card' ? '|heroWindCard' : leaf ? '|heroWindLeaf' : '|heroWind');
 }
 
 /** depth material for shadow casting that moves with the wind (alpha-tested when given a map) */

@@ -34,6 +34,8 @@ import { buildStreetSigns, loadStreetNamesZh } from './streetSigns';
 import { buildLampHaze } from './lampHaze';
 import { applyHallLight } from './maxwellLight';
 import { buildSurveyTrees, loadSurveyTrees, surveyCovers } from './surveyTrees';
+import { heroTreesEnabled, registerHeroSpots } from './trees/hero/system';
+import { heroSpeciesFor } from './trees/hero/species/index';
 import { inRing, kerbIsland, ringEdgeDist, type IslandBed, type KerbIsland } from './kerbIslands';
 
 import {
@@ -1969,7 +1971,10 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
               if (px < 0 || py < 0 || px >= MASK_RES || py >= MASK_RES) return false;
               return maskData[(py * MASK_RES + px) * 4 + 3] < 200;
             },
+            // opt-in hero trees (src/game/trees/hero): those species are drawn by the hero system
+            hero: heroTreesEnabled() ? heroSpeciesFor : undefined,
           });
+          if (st.heroSpots.length) registerHeroSpots(st.heroSpots);
           treeTrunkBlocked = st.blocked;
           treeTrunkCarBlocked = st.carBlocked;
           (window as any).__surveyTrees = st;

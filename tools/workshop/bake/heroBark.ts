@@ -80,6 +80,8 @@ export interface BarkSpec {
   fissureCol: string;
   flakeCol: [string, string, string];
   stain?: { col: string; frac: number };
+  /** horizontal lenticels (smooth barks): cells across and along the tile, share present, colour */
+  lenticels?: { across: number; along: number; frac: number; colour: string };
 }
 
 export function barkSet(S: number, b: BarkSpec) {
@@ -96,6 +98,8 @@ export function barkSet(S: number, b: BarkSpec) {
   const st = b.stain ? lin(b.stain.col) : null;
   const s = b.seed;
   const ridged = (n: number) => 1 - Math.abs(2 * n - 1);
+  const cellOut = new Float64Array(3);
+  const LC = b.lenticels ? lin(b.lenticels.colour) : null;
   for (let y = 0; y < S; y++) {
     const v = y / S;
     for (let x = 0; x < S; x++) {
@@ -126,6 +130,13 @@ export function barkSet(S: number, b: BarkSpec) {
       const flaked = plate > 0.5 ? ss(t, t + 0.015, fl) : 0;
       const rim = plate > 0.5 ? ss(t - 0.02, t, fl) * (1 - ss(t, t + 0.01, fl)) : 0;
       let hm = h * b.depth - flaked * b.flakeDepth + rim * b.flakeDepth * 0.6;
+      // lenticels: short pale raised dashes across the grain
+      let len = 0;
+      if (b.lenticels) {
+        tcell(u * b.lenticels.across, v * b.lenticels.along, b.lenticels.across, b.lenticels.along, s + 16, cellOut);
+        if (cellOut[2] < b.lenticels.frac) len = ss(0.42, 0.18, cellOut[0]);
+        hm += len * 0.0005;
+      }
       hm += (tnoise(u, v, 700, 700, s + 9) - 0.5) * 0.0001; // fine tooth
       height[k] = hm;
       // colour
@@ -136,6 +147,7 @@ export function barkSet(S: number, b: BarkSpec) {
       const fc = K[Math.floor(tfbm(u, v, 9, 9, 1, s + 11) * 2.999)];
       if (flaked > 0) col = mix(col, fc, flaked * (0.55 + 0.3 * lump));
       if (rim > 0) col = col.map((q) => q * (1 - rim * 0.35));
+      if (len > 0) col = mix(col, LC!, len * 0.7);
       if (st && tfbm(u, v, 5, 2, 2, s + 12) > 1 - b.stain!.frac * 6 && plate < 0.8) col = mix(col, st, 0.5 * (1 - plate));
       putLinear(albedo, k, col[0], col[1], col[2]);
       cav[k] = 0.3 + 0.7 * Math.pow(Math.min(1, h * 1.2), 0.7);

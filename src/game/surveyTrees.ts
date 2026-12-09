@@ -126,6 +126,11 @@ export interface SurveyTreeOpts {
    * scanned trees stand and a modelled one would double them.
    */
   tilesCleared: (x: number, z: number) => boolean;
+  /**
+   * Hero trees (src/game/trees/hero, opt-in): the species id that draws this tree instead, or
+   * null. Such trees keep their collision and props here but are not drawn by the batches.
+   */
+  hero?: (scientific: string) => string | null;
 }
 
 export interface SurveyTreeResult {
@@ -145,6 +150,8 @@ export interface SurveyTreeResult {
   carBlocked: (x: number, z: number, pad: number) => boolean;
   /** props layer (src/game/props): one record per planted tree */
   props: SurveyTreeProp[];
+  /** trees handed to the hero-tree system: position, species, surveyed height and girth */
+  heroSpots: { k: number; x: number; z: number; y: number; species: string; height: number; girth: number; yaw: number }[];
   /** hide / show one tree (knocked over, then reset); a hidden tree does not collide */
   setDown: (k: number, down: boolean) => void;
   /** the full-detail parts of tree k, for a stand-in that falls (geometry in the tree's own frame) */
@@ -204,6 +211,7 @@ interface Spot {
   street: boolean;
   nudged: boolean;
   bed: boolean;
+  hero: string | null;
 }
 
 const FY = 0.12;
@@ -225,6 +233,7 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
     props: [],
     setDown: () => undefined,
     partsOf: () => [],
+    heroSpots: [],
   };
   const parkBoxes = o.parks.map((r) => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -290,7 +299,8 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
       H = hMin + (hMax - hMin) * (0.25 + 0.55 * h);
       if (hMax <= 3) H = 2.4 + h * 0.8;
     } else H = 4 + girth * 6;
-    spots.push({ x, z, arch, genus, H, girth, age: age ?? 10, street: set === 'S', nudged, bed: inPlanter(x, z) });
+    const hero = arch !== 'palm' && o.hero ? o.hero(sp[0] || '') : null;
+    spots.push({ x, z, arch, genus, H, girth, age: age ?? 10, street: set === 'S', nudged, bed: inPlanter(x, z), hero });
     stats.byArchetype[arch]++;
     stats.trunks.push([+x.toFixed(1), +z.toFixed(1), arch, nudged]);
   }
@@ -478,6 +488,13 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
     return { ids: Int32Array.from(ids), cx, cy, cz, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 };
   });
+  // trees the hero-tree system draws are left out of every draw list (they still collide)
+  const heroK = new Uint8Array(N);
+  spots.forEach((p, k) => {
+    if (!p.hero) return;
+    heroK[k] = 1;
+    stats.heroSpots.push({ k, x: p.x, z: p.z, y: FY, species: p.hero, height: p.H, girth: p.girth, yaw: insts[k].yaw });
+  });
   const frustum = new THREE.Frustum();
   const pv = new THREE.Matrix4();
   // one visibility list per camera (main, shadow, ...), rebuilt when the camera's view changes
@@ -503,10 +520,11 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
       }
       if (out) continue;
       if (inside) {
-        for (const k of c.ids) L.ids[n++] = k;
+        for (const k of c.ids) if (!heroK[k]) L.ids[n++] = k;
         continue;
       }
       for (const k of c.ids) {
+        if (heroK[k]) continue;
         let vis = true;
         for (const pl of planes) {
           if (pl.normal.x * sx[k] + pl.normal.y * sy[k] + pl.normal.z * sz[k] + pl.constant < -sr[k]) { vis = false; break; }

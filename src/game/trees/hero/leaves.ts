@@ -38,9 +38,13 @@ export function buildLeafProto(sp: HeroSpecies, seed: number, o: LeafProtoOpts):
   const r = rng(seed * 13.7 + 5);
   const L = sp.leaf;
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], wb: number[] = [], idx: number[] = [];
-  let nLeaflets = r.int(L.leaflets[1] - L.leaflets[0] + 1) + L.leaflets[0];
-  if (nLeaflets % 2 === 0) nLeaflets++; // imparipinnate: an odd count with a terminal leaflet
-  nLeaflets = Math.min(L.leaflets[1], nLeaflets);
+  const bi = L.kind === 'bipinnate';
+  // pinnate: leaflets, an odd count with a terminal one (imparipinnate); bipinnate: the units are
+  // pinnae in opposite pairs, no terminal (paripinnate), each pinna a baked strip of leaflets
+  let nLeaflets = bi ? r.int(L.pinnae[1] - L.pinnae[0] + 1) + L.pinnae[0] : r.int(L.leaflets[1] - L.leaflets[0] + 1) + L.leaflets[0];
+  if (bi) nLeaflets += nLeaflets % 2;
+  else if (nLeaflets % 2 === 0) nLeaflets++;
+  nLeaflets = Math.min(bi ? L.pinnae[1] : L.leaflets[1], nLeaflets);
   const rach = r.range(L.rachis[0], L.rachis[1]);
   const sag = L.hang * 0.25;
   // rachis curve: z forward, sagging in y
@@ -66,23 +70,26 @@ export function buildLeafProto(sp: HeroSpecies, seed: number, o: LeafProtoOpts):
       idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
   }
-  const pairs = (nLeaflets - 1) / 2;
+  const nSide = bi ? nLeaflets : nLeaflets - 1;
+  const pairs = nSide / 2;
   const leafletList: { t: number; side: number; size: number }[] = [];
-  for (let i = 0; i < nLeaflets - 1; i++) {
+  for (let i = 0; i < nSide; i++) {
     // alternate along the rachis (angsana leaflets are mostly alternate), from just above the petiole
-    const t = (L.petiole / rach) + (1 - L.petiole / rach) * (L.alternate ? (i + 0.5) / (nLeaflets - 1) : (Math.floor(i / 2) + 0.5) / pairs) * 0.92;
+    const t = (L.petiole / rach) + (1 - L.petiole / rach) * (L.alternate ? (i + 0.5) / nSide : (Math.floor(i / 2) + 0.5) / pairs) * (bi ? 0.97 : 0.92);
     const side = i % 2 === 0 ? 1 : -1;
-    leafletList.push({ t, side, size: 0.72 + 0.28 * Math.min(1, t * 1.3) });
+    // pinnae are longest mid-leaf; pinnate leaflets grow toward the tip
+    const size = bi ? 0.75 + 0.25 * Math.sin(Math.PI * Math.min(1, t * 1.1)) : 0.72 + 0.28 * Math.min(1, t * 1.3);
+    leafletList.push({ t, side, size });
   }
-  leafletList.push({ t: 1, side: 0, size: 1.0 });
+  if (!bi) leafletList.push({ t: 1, side: 0, size: 1.0 });
   for (const lf of leafletList) {
     const cell = pickCell(r);
     const len = r.range(L.leafletLength[0], L.leafletLength[1]) * lf.size;
-    const wid = len * 0.5; // the atlas cell's aspect: the outline inside it sets the true width
+    const wid = len * 0.5; // the atlas cell's aspect: the outline (or the pinna's leaflets) sets the true width
     const p0 = rachisAt(lf.t);
     const tan = tanAt(lf.t);
     // leaflet axis: out from the rachis at 50-75 degrees, forward for the terminal one
-    const ang = lf.side === 0 ? r.gauss() * 0.08 : lf.side * r.range(0.9, 1.25);
+    const ang = lf.side === 0 ? r.gauss() * 0.08 : lf.side * (bi ? r.range(1.1, 1.35) : r.range(0.9, 1.25));
     const up = new THREE.Vector3(0, 1, 0);
     const lat = new THREE.Vector3().crossVectors(up, tan).normalize(); // +x side
     let ax = tan.clone().multiplyScalar(Math.cos(ang)).addScaledVector(lat, -Math.sin(ang)).normalize();
@@ -132,7 +139,7 @@ export function buildLeafProto(sp: HeroSpecies, seed: number, o: LeafProtoOpts):
   g.setIndex(idx);
   g.computeBoundingSphere();
   g.userData.leaflets = nLeaflets;
-  g.userData.area = leafletList.length * 0.6 * ((L.leafletLength[0] + L.leafletLength[1]) / 2) ** 2 * 0.45;
+  g.userData.area = leafletList.length * ((L.leafletLength[0] + L.leafletLength[1]) / 2) * ((L.leafletWidth[0] + L.leafletWidth[1]) / 2) * 0.65;
   return g;
 }
 
