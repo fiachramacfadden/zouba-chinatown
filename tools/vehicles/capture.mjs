@@ -39,8 +39,16 @@ page.on('console', (m) => { if (m.type() === 'error') console.log('  console:', 
 const statsFile = path.join(outDir, 'stats.json');
 const stats = fs.existsSync(statsFile) ? JSON.parse(fs.readFileSync(statsFile, 'utf8')) : {};
 const open = async (v, cam, l, driver = 1) => {
-  await page.goto(`${base}/tools/vehicles/viewer.html?v=${v}&cam=${encodeURIComponent(cam)}&lod=${l}&driver=${driver}&w=1600&h=1000`);
-  await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
+  // the dev server may re-optimise its dependencies on the first load and answer 504 once: load again
+  for (let attempt = 0; ; attempt++) {
+    await page.goto(`${base}/tools/vehicles/viewer.html?v=${v}&cam=${encodeURIComponent(cam)}&lod=${l}&driver=${driver}&w=1600&h=1000${process.env.VIEWER_Q ?? ''}`);
+    try {
+      await page.waitForFunction('window.__ready === true', null, { timeout: attempt < 3 ? 60000 : 240000 });
+      break;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+    }
+  }
   return page.evaluate('window.__stats');
 };
 try {

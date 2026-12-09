@@ -11,6 +11,9 @@ import { busGrips, type BusDoors, type BusScreens } from './busInterior';
 import { applySeatPose, armReach, armsUp, handsOnLap, poseAtWheel, reachFor, reachIK, seatBones } from '../vehicles/seatPose';
 import { ensureStandPose, type JackedDrivers } from '../vehicles/jackedDriver';
 
+/** Bus captains' uniform shirt: the muted mauve short-sleeved shirt seen at the wheel in the reference photographs. */
+const CAPTAIN_SHIRT = '#7c6aa6';
+
 export interface RideBus {
   group: THREE.Group;
   type: BusType;
@@ -39,7 +42,8 @@ export interface BusHost {
   mixerUpdate(dt: number): void;
   keys: Set<string>;
   camOffsets(): { yaw: number; pitch: number };
-  makeHuman(female: boolean, variant: number): Human | null;
+  /** `uniform`: a plain uniform shirt of this colour (bus captains). */
+  makeHuman(female: boolean, variant: number, uniform?: string): Human | null;
   floorY(x: number, z: number): number;
   blocked(x: number, z: number, pad: number): boolean;
   jack: JackedDrivers;
@@ -154,6 +158,9 @@ export class BusSystem {
   private crews = new Map<RideBus, Crew>();
   private hijacked: Hijacked | null = null;
   private humanPool: Human[] = [];
+  /** Captains are their own pool: they are the ones in uniform. */
+  private captainPool: Human[] = [];
+  private captains = new WeakSet<Human>();
   private humanSerial = 0;
   private hipH = new WeakMap<THREE.Object3D, number>();
   private doorK = new WeakMap<RideBus, number>();
@@ -744,10 +751,11 @@ export class BusSystem {
 
   // ------------------------------------------------------------ crews
 
-  private takeHuman(): Human | null {
-    const free = this.humanPool.pop();
+  private takeHuman(captain = false): Human | null {
+    const free = (captain ? this.captainPool : this.humanPool).pop();
     if (free) return free;
-    const h = this.host.makeHuman(this.humanSerial % 3 !== 0, 70 + this.humanSerial * 3);
+    const h = captain ? this.host.makeHuman(this.humanSerial % 4 === 3, 70 + this.humanSerial * 3, CAPTAIN_SHIRT) : this.host.makeHuman(this.humanSerial % 3 !== 0, 70 + this.humanSerial * 3);
+    if (h && captain) this.captains.add(h);
     this.humanSerial++;
     if (!h) return null;
     h.model.traverse((o: any) => {
@@ -760,7 +768,7 @@ export class BusSystem {
 
   private giveBack(h: Human) {
     h.model.removeFromParent();
-    this.humanPool.push(h);
+    (this.captains.has(h) ? this.captainPool : this.humanPool).push(h);
   }
 
   /** Standing hip height of a model (to sit it on a cushion). */
@@ -787,7 +795,7 @@ export class BusSystem {
     }
     const plan = busPlan(b.type);
     if (!c.captain) {
-      const h = this.takeHuman();
+      const h = this.takeHuman(true);
       if (h) {
         c.captain = h;
         const s = plan.driverSeat;

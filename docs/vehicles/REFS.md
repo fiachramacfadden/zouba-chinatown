@@ -24,6 +24,18 @@ three-door batch; the game keeps its two-door, one-staircase cabin on the same b
 | File:SG6352H SBS Transit 23 12-08-2025.jpg | 2025-08-12 | CC BY-SA 4.0 | kerb side at a distance |
 | File:Alexander Dennis Enviro500 MMC - The New Singapore Bus (Bright Red) - SMB3601G 188 (24077015524).jpg | 2016-01-27 | CC BY 2.0 | pre-facelift two-door body: door positions |
 
+Upper saloon (seats, moquette, rails, floor, lighting), from the `bus_cab_interior` folder:
+
+| Commons title | Date | Licence | Used for |
+| --- | --- | --- | --- |
+| File:SMB3535P Tower Transit Singapore 992 upper deck 11-08-2025.jpg | 2025-08-11 | CC BY-SA 4.0 | seat colours by position (purple on the aisle, navy at the window), grey seat backs, black hoops, dark floor, yellow rails |
+| File:Tower Transit Singapore 106 upper deck 11-11-2023(1).jpg | 2023-11-11 | CC BY-SA 4.0 | the same, looking forward |
+| File:Tower Transit Singapore 106 upper deck 11-11-2023(3).jpg | 2023-11-11 | CC BY-SA 4.0 | seat shape and weave from close by |
+| File:SMB3515Y Tower Transit Singapore 97 upper deck 11-08-2025.jpg | 2025-08-11 | CC BY-SA 4.0 | upper front screen, stairwell rails |
+
+The captain's shirt colour (a muted mauve, short sleeves) is read from the drivers visible in
+"SBS Transit SG6338A 974 2024-08-09" and the 2021-10-27 offside photograph.
+
 The MAN A95 and Volvo B9TL folders were looked through for what differs (upright fronts, separate
 gasket-glazed windows) and are not what the game's double-decker is modelled on.
 

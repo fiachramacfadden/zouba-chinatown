@@ -1,8 +1,54 @@
 # Vehicles: what was rebuilt, numbers, what is still short
 
-Sheets are in `shots/` (before / after from the same fixed cameras, and a driver close-up per vehicle).
-Raw numbers: `stats-before.json`, `stats-after.json`. Reference status: `REFS.md` (no photograph could be
-opened; nothing here is checked against the real vehicles).
+Sheets are in `shots/`. Raw numbers: `stats-before.json`, `stats-after.json`. Photographs, citations and
+measured dimensions: `REFS.md`.
+
+## Second pass (against reference photographs)
+
+| Vehicle | State | Sheet |
+| --- | --- | --- |
+| Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs | `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg` |
+| Others | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
+
+### Double-decker (Enviro500 MMC)
+
+Triangles: near 167k (about 75k without the walk-in cabin), mid 34k, far 472. Draw calls near 44, mid 29,
+far 4. Textures near 11 (the liveried sides 2625 x 1672, the ends 1650 x 1075, destination boards, cabin
+atlases); no material has more than two of its own.
+
+Changed for the driving branch to know about:
+
+- `BUS_DIMS.double` is now 12.5 x 2.55 x 4.3 m with axles at z = 3.6, -1.6, -3.1 (was 11.4 x 2.52 x 4.35,
+  axles 3.2, -2.15, -3.55), so `userData.halfLen` / `halfWid` and the wheel positions change with it. Wheel
+  nodes, `userData.front`, rotation order, `isBus`, `driverDoor`, `zbBus.doors / screens / setLod`, the
+  mesh names and `busInterior` are as before. Each wheel also carries `userData.axle`.
+- The centre axle is single-tyred (`TWIN_AXLE` in `bus/busSpec.ts`); only the rear axle is a twin.
+- Doors moved: front 0.86-1.98 m, exit 5.5-6.72 m from the nose (the cabin plan follows `LAYOUT`).
+- The body is no longer a box: `bus/busSpec.ts` has the plan outline of each end (`endPoint`, `endCurve`,
+  `sideSpan`) and the front's rake (`rakeAt`); `domeDeform` applies both to anything built on the bus.
+  `CORNER`, `BULGE` are gone; `ROOF_R` is per type.
+- Bus glass is one material with tint and opacity per vertex (rgba); it is clearer seen from inside.
+- Bus captains come from their own pool and wear a plain uniform shirt through the attire system
+  (`BusHost.makeHuman(female, variant, uniform?)`).
+- Bus registration plates are black on white at the front, black on yellow at the rear, as photographed.
+
+Still short on the double-decker:
+
+- The rear is not checked against any photograph (none in the set).
+- The body skins are still liveried textures with cut-out glazing (about 5 mm per texel): pane edges,
+  pinstripes and panel joints soften in an extreme close-up, and the panel joints are drawn, not modelled.
+- Wheel radius (0.5 m against 0.48 m) and skirt height (0.32 m against about 0.25 m) are left at the shared
+  values the cabin's wheel housings are built on.
+- Cabin: colours, seat arrangement and glazing follow the photographs, but the grab rails are straight
+  tubes (the real ones curve into the ceiling), the walls and ceiling are lighter and creamier than the
+  photographed greys, the continuous light strips are thin, and the seats are the first pass's shape with
+  new colours. The lower saloon is not checked (no photograph of this model's lower deck).
+- The near level is 167k triangles with the cabin in view, above the 60-90k suggested; the cabin's seats
+  are still about half of that.
+- No maker's badge, operator name or fleet numerals (not in the game before; not added).
+- Not run in the full game in this pass: type check, the two scripts, the build and viewer stills only.
+
+## First pass (before photographs were available)
 
 Render your own: `node tools/vehicles/capture.mjs out/vehicles [vehicles] [cams] [lod]` (headless Chromium,
 software WebGL), then `python3 tools/vehicles/sheet.py`. The viewer is `tools/vehicles/viewer.html`.

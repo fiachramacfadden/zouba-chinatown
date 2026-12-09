@@ -16,6 +16,7 @@ import { buildPoliceCar } from '../../src/game/policeCar';
 import { buildSgBus, CHINATOWN_ROUTES } from '../../src/game/transit';
 import { busPlan } from '../../src/game/bus/busSpec';
 import * as seatPose from '../../src/game/vehicles/seatPose';
+import { loadRocketbox, pickLook } from '../../src/game/peopleLook';
 import { DAY_HDRI_URL, DAY_EXPOSURE, processDayHdr } from '../../src/game/renderPipeline';
 
 const q = new URLSearchParams(location.search);
@@ -107,6 +108,8 @@ else {
 }
 // steering: the engine turns the front wheels about y
 for (const w of built.wheels) if (w.userData.front) w.rotation.y = STEER;
+// ?hide=a,b hides named meshes (to look at what is behind them)
+for (const n of (q.get('hide') ?? '').split(',').filter(Boolean)) group.traverse((o) => { if (o.name === n) o.visible = false; });
 group.updateMatrixWorld(true);
 
 const box = new THREE.Box3();
@@ -157,8 +160,16 @@ camera.updateProjectionMatrix();
 async function addDriver() {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync('/models/rb/' + (q.get('who') ?? 'Business_Male_02') + '.glb');
-  const model = gltf.scene;
+  // the driver the game would seat here: a bus captain in the plain uniform shirt (the attire system's
+  // uniform body), an everyday local in a car; ?who=<body> loads one body file as it is
+  let model: THREE.Object3D;
+  const who = q.get('who');
+  if (who) model = (await loader.loadAsync('/models/rb/' + who + '.glb')).scene;
+  else {
+    const rb = await loadRocketbox((url: string) => loader.loadAsync(url), { tier: 'low' });
+    const v = Number(q.get('dv') ?? 41);
+    model = isBus ? rb.make(false, 70, pickLook(false, 70, 'cook'), 'cook', { attire: { shirt: '#7c6aa6' } }).model : rb.make(false, v, pickLook(false, v, 'ped'), 'ped').model;
+  }
   model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; } });
   group.add(model);
   model.updateMatrixWorld(true);

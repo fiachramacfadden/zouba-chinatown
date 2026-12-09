@@ -67,19 +67,24 @@ interface Scheme {
   sawtooth: boolean;
   /** Triangular strap grips along the ceiling rails everywhere (A22), or only by the doors. */
   gripsEverywhere: boolean;
+  /** Seat-back shell colour, and whether the moquette alternates by seat position (aisle / window) instead of in a checker. */
+  shell: string;
+  byAisle: boolean;
 }
 const SCHEMES: Record<BusType, Scheme> = {
   double: {
     pole: '#e8cb3e', poleMetal: 0.05, poleRough: 0.38, grip: '#e8cb3e',
-    moq: ['#9db9d6'], moqPrio: '#9b3a4d', pattern: 'lta',
-    floor: '#bdbcb3', flecks: [['#f1f0ea', 5200], ['#5c5d5c', 2600], ['#e2c23a', 900], ['#8c8c86', 3000]],
-    sawtooth: true, gripsEverywhere: false,
+    // as photographed upstairs on the operator's Enviro500s: purple on the aisle, navy by the window, a fine
+    // dotted weave; mid-grey moulded seat backs with a black hoop; dark flecked floor; yellow rails
+    moq: ['#5f3a78', '#2c3f80'], moqPrio: '#9b3a4d', pattern: 'weave',
+    floor: '#4a4c4f', flecks: [['#8e9092', 2600], ['#2c2d2f', 3600], ['#6a6c6e', 3000], ['#a39a84', 500]],
+    sawtooth: true, gripsEverywhere: false, shell: '#8d9195', byAisle: true,
   },
   single: {
     pole: '#d9dde0', poleMetal: 0.85, poleRough: 0.22, grip: '#7a7d80',
     moq: ['#4a5a95', '#9a6e9e'], moqPrio: '#b8293f', pattern: 'weave',
     floor: '#5e5f62', flecks: [['#a99b80', 1500], ['#3c3d3f', 3600], ['#77787a', 3000], ['#8d8170', 700]],
-    sawtooth: false, gripsEverywhere: true,
+    sawtooth: false, gripsEverywhere: true, shell: '#3b3e41', byAisle: false,
   },
 };
 
@@ -117,7 +122,7 @@ function materials(type: BusType): Mats {
   if (m) return m;
   const S = SCHEMES[type];
   shared ??= {
-    lining: withFill(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.02, envMapIntensity: 0.5 }), 0.15),
+    lining: withFill(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.02, envMapIntensity: 0.5 }), 0.2),
     // the ceiling and coves face down, away from the sky: the LED strips along them are what lights them
     ceiling: withFill(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, envMapIntensity: 0.5 }), 0.42),
     decals: withFill(new THREE.MeshStandardMaterial({ map: atlas(), alphaTest: 0.5, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.5 }), 0.22),
@@ -662,8 +667,9 @@ function seatPadGeometry() {
   return padGeo;
 }
 /** ... and the charcoal shell behind the pad and under the cushion, with the black rubber hoop across the top. */
-let shellGeo: G | null = null;
-function seatShellGeometry() {
+const shellGeos = new Map<string, G>();
+function seatShellGeometry(SHELL: string) {
+  let shellGeo = shellGeos.get(SHELL);
   if (shellGeo) return shellGeo;
   const sw = 0.4;
   const shell = new RoundedBoxGeometry(sw + 0.01, 0.62, 0.05, 1, 0.022);
@@ -675,6 +681,7 @@ function seatShellGeometry() {
     prepI(new RoundedBoxGeometry(sw, 0.06, 0.4, 1, 0.02).translate(0, 0.355, 0.02), SHELL),
     prepI(hoop, HANDLE),
   ])!;
+  shellGeos.set(SHELL, shellGeo);
   return shellGeo;
 }
 
@@ -983,7 +990,11 @@ function cabinGeometry(type: BusType): CabinGeos {
   }
 
   // --- seats; priority seats face a modesty board with a rail
-  const seatCol = (b: (typeof plan.benches)[number], i: number) => (b.prio ? S.moqPrio : S.moq[(i + Math.round(b.z * 1.25) + (b.cx > 0 ? 1 : 0)) % S.moq.length]);
+  const seatCol = (b: (typeof plan.benches)[number], i: number) => {
+    if (b.prio) return S.moqPrio;
+    if (S.byAisle && b.w < 1.2) return S.moq[(b.cx > 0 ? i === 0 : i === 1) ? 0 : 1];
+    return S.moq[(i + Math.round(b.z * 1.25) + (b.cx > 0 ? 1 : 0)) % S.moq.length];
+  };
   for (const b of plan.benches) {
     const n = Math.max(1, Math.round(b.w / 0.43));
     const w = b.w / n;
@@ -1309,7 +1320,7 @@ export function addBusInterior(group: THREE.Group, type: BusType, route: { no: s
   // the seats: one instanced pad (the moquette colour per instance) and one instanced shell
   const si = seatInstances(type, geo.seatInst);
   const pads = new THREE.InstancedMesh(seatPadGeometry(), m.seats, si.n);
-  const shells = new THREE.InstancedMesh(seatShellGeometry(), m.lining, si.n);
+  const shells = new THREE.InstancedMesh(seatShellGeometry(SCHEMES[type].shell), m.lining, si.n);
   pads.instanceMatrix = si.matrix;
   pads.instanceColor = si.color;
   shells.instanceMatrix = si.matrix;
@@ -1492,7 +1503,7 @@ export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
   const { L, W } = BUS_DIMS[type];
   const lay = LAYOUT[type];
   leafFrameMat ??= new THREE.MeshStandardMaterial({ color: '#141618', roughness: 0.5, metalness: 0.3 });
-  leafGlassMat ??= new THREE.MeshPhysicalMaterial({ color: '#2a3842', roughness: 0.04, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
+  leafGlassMat ??= new THREE.MeshPhysicalMaterial({ color: '#10161a', roughness: 0.03, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
   const y0 = 0.3, y1 = lay.doorTop - 0.02;
   const leaves: { g: THREE.Group; dir: number; w: number }[][] = [];
   lay.doors.forEach(([d0, d1]) => {
@@ -1502,7 +1513,8 @@ export function addBusDoors(group: THREE.Group, type: BusType): BusDoors {
     for (const dir of [1, -1]) {
       const g = new THREE.Group();
       const frame = new THREE.Mesh(leafFrameGeometry(w, y1 - y0), leafFrameMat!);
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.14, y1 - y0 - 0.5).rotateY(Math.PI / 2).translate(0, 0.08, 0), leafGlassMat!);
+      // glazed nearly full height, as on the photographed fleet: slim rails, a low kick rail
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, y1 - y0 - 0.22).rotateY(Math.PI / 2).translate(0, 0.05, 0), leafGlassMat!);
       glass.renderOrder = 1;
       frame.castShadow = true;
       g.add(frame, glass);
@@ -1540,12 +1552,15 @@ function leafFrameGeometry(w: number, h: number) {
   if (g) return g;
   const t = 0.04;
   const parts = [
-    new THREE.BoxGeometry(t, 0.07, w).translate(0, h / 2 - 0.035, 0),
-    new THREE.BoxGeometry(t, 0.42, w).translate(0, -h / 2 + 0.21, 0),
-    new THREE.BoxGeometry(t, h, 0.07).translate(0, 0, w / 2 - 0.035),
-    new THREE.BoxGeometry(t, h, 0.07).translate(0, 0, -w / 2 + 0.035),
-    new THREE.BoxGeometry(0.035, 0.05, w).translate(0, -h / 2 + 0.47, 0),
-    new THREE.CylinderGeometry(0.014, 0.014, h * 0.55, 8).translate(-0.04, 0.05, 0),
+    new THREE.BoxGeometry(t, 0.06, w).translate(0, h / 2 - 0.03, 0),
+    new THREE.BoxGeometry(t, 0.16, w).translate(0, -h / 2 + 0.08, 0),
+    new THREE.BoxGeometry(t, h, 0.05).translate(0, 0, w / 2 - 0.025),
+    new THREE.BoxGeometry(t, h, 0.05).translate(0, 0, -w / 2 + 0.025),
+    // rubber meeting edge and the inside grab bar on its two stand-offs
+    new THREE.BoxGeometry(t + 0.012, h - 0.02, 0.016).translate(0, 0, w / 2 - 0.004),
+    new THREE.CylinderGeometry(0.014, 0.014, h * 0.6, 8).translate(-0.05, 0.02, 0),
+    new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6).rotateZ(Math.PI / 2).translate(-0.025, 0.02 + h * 0.28, 0),
+    new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6).rotateZ(Math.PI / 2).translate(-0.025, 0.02 - h * 0.28, 0),
   ].map((p) => p.toNonIndexed());
   g = mergeGeometries(parts)!;
   leafGeos.set(key, g);

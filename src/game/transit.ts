@@ -531,7 +531,7 @@ function e500SideMaterial() {
   const type: BusType = 'double';
   const { L, H, axles } = BUS_DIMS[type];
   const lay = LAYOUT[type];
-  const PX = 250;
+  const PX = 210;
   const w = Math.round(L * PX), hh = Math.round((H - BOT) * PX);
   const { c, ctx } = canvas(w, hh * 2);
   const [u0, u1] = lay.bands[1], [l0, l1] = lay.bands[0];
@@ -697,7 +697,7 @@ function e500EndMaterial(r: BusRoute, plate: string) {
   const type: BusType = 'double';
   const { H } = BUS_DIMS[type];
   const lay = LAYOUT[type];
-  const PX = 320;
+  const PX = 270;
   const Sf = endArc(type, true), Sr = endArc(type, false);
   const Wc = Math.round(Sf * PX), h = Math.round((H - BOT) * PX);
   const { c, ctx } = canvas(Wc * 2, h);
@@ -897,7 +897,7 @@ function endArc(type: BusType, front = true) {
 function skinRows(type: BusType) {
   const top = BUS_DIMS[type].H - ROOF_R[type];
   const out: number[] = [];
-  const n = type === 'double' ? 40 : 26;
+  const n = type === 'double' ? 30 : 26;
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     out.push(BOT + (top - BOT) * (1 - (1 - t) * (1 - t) * 0.5 - (1 - t) * 0.5));
@@ -911,7 +911,7 @@ function sideStations(type: BusType, coarse = false) {
   if (coarse) return [zA, zB - 2.0, zB - 1.0, zB - 0.4, zB];
   const out: number[] = [];
   for (let z = zA; z < zB - 2.2; z += 0.3) out.push(z);
-  for (let z = zB - 2.2; z < zB - 1e-4; z += 0.055) out.push(z);
+  for (let z = zB - 2.2; z < zB - 1e-4; z += 0.085) out.push(z);
   out.push(zB);
   return out;
 }
@@ -1273,6 +1273,8 @@ function farGeometry(type: BusType) {
   const end = domeDeform(mergeGeometries([endSkin(type, true, BOT, top, ysFar, 0, 0, Infinity, 3, 4), endSkin(type, false, BOT, top, null, 0, 0, Infinity, 2, 2)])!, type);
   end.computeVertexNormals();
   const rest: THREE.BufferGeometry[] = [part(new THREE.PlaneGeometry(W - 0.06, L - 0.9).rotateX(-Math.PI / 2).translate(0, top, -0.25), LIME, PAL.gloss), part(new THREE.PlaneGeometry(W - 0.06, L - 0.06).rotateX(Math.PI / 2).translate(0, BOT, 0), '#0c0c0c', PAL.rubber)];
+  // a dark core inside the hull, so the glazing reads as dark glass and not as holes through the bus
+  rest.push(part(new THREE.BoxGeometry(W - 0.12, H - BOT - 0.3, L - 1.7).translate(0, (H + BOT) / 2 - 0.05, -0.35), '#0f1316', PAL.gloss));
   for (const z of axles) for (const sx of [-1, 1]) rest.push(busWheelGeometry(false, 2, type).clone().scale(sx, 1, 1).translate(sx * (W / 2 - 0.2), WHEEL_R, z));
   f = { side, end, rest: mergeGeometries(rest.map((q) => (q.index ? q.toNonIndexed() : q)))! };
   farGeos.set(type, f);
@@ -1300,6 +1302,15 @@ export function buildSgBus(type: BusType, route: BusRoute, plate: string): BusPa
   paintMat ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.04, clearcoat: 0.55, clearcoatRoughness: 0.12, envMapIntensity: 0.7 });
   // tint and opacity are per vertex (rgba): dark saloon glazing, a lighter windscreen, clear lamp covers
   glassMat ??= new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.03, metalness: 0, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.25 });
+  if (!glassMat.userData.inside) {
+    // tinted glass is dark from the street and much clearer from a seat inside (a transparent two-sided
+    // material is drawn back faces first with FLIP_SIDED set: that pass is the glass seen from within)
+    glassMat.userData.inside = true;
+    glassMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef FLIP_SIDED\n  diffuseColor.a *= 0.3;\n#endif');
+    };
+    glassMat.customProgramCacheKey = () => 'busGlassInside3';
+  }
   glowMat ??= new THREE.MeshBasicMaterial({ vertexColors: true });
   const group = new THREE.Group();
   const lods: THREE.Object3D[][] = [[], [], []];

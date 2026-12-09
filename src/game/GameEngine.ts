@@ -510,7 +510,7 @@ export class GameEngine {
   private carLods: { group: THREE.Object3D; detail: THREE.Object3D[]; small: THREE.Object3D[]; near: THREE.Object3D[]; far: THREE.Mesh[]; level: number }[] = [];
   /** The Rocketbox avatars police officers wear have loaded (see loadHumanAndVehicleAssets). */
   private policeRigReady = false;
-  private makeHumanFn: ((female: boolean, variant: number, role?: LookRole) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
+  private makeHumanFn: ((female: boolean, variant: number, role?: LookRole, forced?: Look, mo?: RbMakeOpts) => { model: THREE.Object3D; mixer: THREE.AnimationMixer; clips: any }) | null = null;
   private driverPool: CarDriver[] = [];
   private driverSerial = 0;
   private lastDriverAssign = 0;
@@ -4220,7 +4220,8 @@ export class GameEngine {
       stops: () => this.busStopDists ?? [],
       keys: this.keys,
       camOffsets: () => ({ yaw: this.camYawOffset, pitch: this.camPitchOffset }),
-      makeHuman: (female, variant) => this.makeHumanFn?.(female, variant) ?? null,
+      // bus captains wear a plain uniform shirt (the attire system's uniform bodies), not street or office clothes
+      makeHuman: (female, variant, uniform) => (uniform ? this.makeHumanFn?.(female, variant, 'cook', undefined, { attire: { shirt: uniform } }) : this.makeHumanFn?.(female, variant)) ?? null,
       jack: this.jack,
       bubble: (f, text, ms) => this.bubbleOver(f, text, ms),
       speak: (text) => this.speakLine(text),

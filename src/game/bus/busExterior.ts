@@ -779,7 +779,7 @@ export function busWheelGeometry(twin: boolean, lod: 0 | 1 | 2, _type: BusType =
     const a = ((k + 0.5) / holes) * Math.PI * 2;
     const hp = new THREE.Path();
     for (let q = 0; q < 8; q++) {
-      const t = -(q / 8) * Math.PI * 2, ex = Math.cos(t) * 0.026, ey = Math.sin(t) * 0.036;
+      const t = -(q / 8) * Math.PI * 2, ex = Math.cos(t) * 0.03, ey = Math.sin(t) * 0.044;
       const px = Math.cos(a) * 0.215 + ex * Math.cos(a) - ey * Math.sin(a), py = Math.sin(a) * 0.215 + ex * Math.sin(a) + ey * Math.cos(a);
       if (q) hp.lineTo(px, py);
       else hp.moveTo(px, py);
@@ -788,7 +788,7 @@ export function busWheelGeometry(twin: boolean, lod: 0 | 1 | 2, _type: BusType =
     disc.holes.push(hp);
   }
   const dg = new THREE.ExtrudeGeometry(disc, { depth: 0.012, bevelEnabled: !lod, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: lod ? 8 : 12 }).rotateY(Math.PI / 2);
-  parts.push(part(dg.translate(face, 0, 0), '#b4bac0', PAL.alloy));
+  parts.push(part(dg.translate(face, 0, 0), '#cdd2d6', PAL.alloy));
   // the cone between the disc and the rim (a dish on drive wheels, a bulge on steer wheels)
   const cone = new THREE.CylinderGeometry(rimR - 0.006, 0.19, Math.abs(w / 2 - 0.02 - face), seg, 1, true).rotateZ(rear ? -Math.PI / 2 : Math.PI / 2);
   if (rear) cone.scale(1, 1, -1);
