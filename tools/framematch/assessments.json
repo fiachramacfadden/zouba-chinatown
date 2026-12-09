@@ -1,0 +1,307 @@
+{
+ "v01_pagoda_2025a": {
+  "score": 2,
+  "gaps": [
+   {
+    "area": "people",
+    "text": "Street empty at 11:23 on a weekday: the photo has 25+ people, bags, shadows on the paving; the game has none in frame."
+   },
+   {
+    "area": "clutter",
+    "text": "Identical white display racks repeat in a perfect line down both sides; the real stalls are crammed, hung with goods, banners, fans, A-boards at every angle."
+   },
+   {
+    "area": "buildings",
+    "text": "Street reads about twice as wide and perfectly straight; facades are one clean cream module repeated, no weathering, no pipes, aircon units or mismatched repaints."
+   },
+   {
+    "area": "signs",
+    "text": "Uniform rectangular shop signs with clean type and vertical blade signs at the same height; real signs (The Gift Shop, MIXUE, lightboxes) vary in size, depth, age and colour."
+   },
+   {
+    "area": "lighting",
+    "text": "Sky is a postcard HDRI with crisp cumulus; the photo's sky is milky, partly blown, and the sunlit facades clip to white as a phone does."
+   }
+  ]
+ },
+ "v02_pagoda_2025b": {
+  "score": 2,
+  "gaps": [
+   {
+    "area": "people",
+    "text": "No people: the photo has a dozen pedestrians in the near and middle ground, the main thing the eye reads as 'real street'."
+   },
+   {
+    "area": "clutter",
+    "text": "Shopfront zone is the same white rack and glass kiosk repeated; real fronts spill goods, stools, standees and a menu stand onto the paving."
+   },
+   {
+    "area": "buildings",
+    "text": "Facade colours are pastel and evenly lit; the real row has a saturated orange-red front, green shutters and a mature tree breaking the roofline."
+   },
+   {
+    "area": "ground",
+    "text": "Paving is clean and evenly textured to the horizon; real concrete pavers carry stains, patching, drain covers and sun/shade patches from awnings."
+   },
+   {
+    "area": "lighting",
+    "text": "Shadows are hard but the frame is flat: no clipped highlights, no deep shade under awnings (photo p99 252, clipped 7 percent; game p99 about 218, under 1 percent)."
+   }
+  ],
+  "photocam": "Frame luma 116 -> 118 (photo 108), saturation 0.19 -> 0.16 (photo 0.25), highlights drained of colour, fine grain in flat sky. Score unchanged: the gaps are content."
+ },
+ "v03_pagoda_2025c": {
+  "score": 2,
+  "gaps": [
+   {
+    "area": "people",
+    "text": "Two distant figures against about twenty people in the photo, including the couple walking away in the foreground."
+   },
+   {
+    "area": "buildings",
+    "text": "The near right corner is an invented saturated blue/yellow front; the real corner is the pink arched block with grey shutters. Left row lacks the turquoise and purple fronts."
+   },
+   {
+    "area": "clutter",
+    "text": "No cafe seating (yellow chairs, barrier tape, umbrellas, the steel bollards and the map totem) at the Trengganu St crossing."
+   },
+   {
+    "area": "ground",
+    "text": "Terracotta herringbone is right in kind but too clean and uniform; the photo's pavers are mottled, sun-bleached, with drain grates and a metal plate."
+   },
+   {
+    "area": "lighting",
+    "text": "Trees are dark green blobs without the backlit translucency and hard dappled shadow of the real trees at noon."
+   }
+  ]
+ },
+ "v04_pagoda_2026": {
+  "score": 2,
+  "gaps": [
+   {
+    "area": "people",
+    "text": "Empty street against a dense midday crowd (40+ people) in the 2026 photo."
+   },
+   {
+    "area": "clutter",
+    "text": "Missing the giant coffee-cup prop, the scaffold-netted building, food-display lightboxes and the hanging menu boards that fill the right side."
+   },
+   {
+    "area": "buildings",
+    "text": "Facades are evenly spaced copies; no mural wall, no scaffolding, no rooftop clutter; the skyline towers are flat grey slabs without glazing detail."
+   },
+   {
+    "area": "signs",
+    "text": "Blade signs all the same size and font; the real overhead decoration (medallion signs, icicle LEDs) is thinner and denser than the game's single wire line."
+   },
+   {
+    "area": "camera",
+    "text": "The game frame's foreground kiosk fills the left third; sky overlap of the solve is only 0.39, so the lens and spot are approximate."
+   }
+  ],
+  "photocam": "Frame luma 97 -> 100 (photo 117), saturation 0.30 -> 0.21 (photo 0.28), grain visible in flat sky at 1:1. Score unchanged."
+ },
+ "v05_pagoda_temple_2010": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "clutter",
+    "text": "A glass kiosk stands in the middle of the view; the real street (2010) is lined with canvas-roofed market stalls, umbrellas and racks of clothes."
+   },
+   {
+    "area": "people",
+    "text": "No crowd; the photo has 40+ shoppers under umbrellas."
+   },
+   {
+    "area": "lighting",
+    "text": "weather=cloudy still draws the blue partly-cloudy HDRI: the photo's overcast white sky and soft shadowless light are not reproduced at all."
+   },
+   {
+    "area": "buildings",
+    "text": "Temple wall reads as rough render with a flat red coping; the real wall has the white cows on the parapet, red pilasters and smooth paint. Pearl Bank-era tower behind is absent (dated: demolished since)."
+   },
+   {
+    "area": "camera",
+    "text": "Solve sky overlap 0.40; the camera sits closer to the wall than the photographer did."
+   }
+  ],
+  "note": "The reference is from 2010: market stalls and the tower behind have changed since. Kept as the only matched view of the temple end of Pagoda St in set7."
+ },
+ "v07_smith_corner_2025": {
+  "score": 2,
+  "gaps": [
+   {
+    "area": "buildings",
+    "text": "The corner shophouse is a plain cream block with white louvres; the real one (2025) is pink with purple-blue arched shutters, pilasters and a deep cornice. Wrong building on the most prominent spot in frame."
+   },
+   {
+    "area": "people",
+    "text": "One figure against a dozen people crossing in the foreground."
+   },
+   {
+    "area": "clutter",
+    "text": "Missing the 'space for lease' totem, crowd barrier, bollards and the tree in front of the corner; a hedge planter fills the kerb instead."
+   },
+   {
+    "area": "camera",
+    "text": "Placed in the carriageway looking square into the canopy; the photo is an oblique three-quarter view of the corner from the pavement (sky overlap 0.36)."
+   },
+   {
+    "area": "lighting",
+    "text": "Postcard blue sky with crisp clouds; the photo has hazy tropical blue with soft cumulus and strongly sunlit facades."
+   }
+  ]
+ },
+ "v09_wet_analogue_2025": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "lighting",
+    "text": "weather=rain and ?wet draw a dry road under a blue partly-cloudy sky by day: no overcast, no wet sheen, no reflections, no puddles. The street's wetness term (worldAO nightParams.z) only adds lamp sheen at night; ?wet drives the car's grip."
+   },
+   {
+    "area": "ground",
+    "text": "Asphalt is clean and matte; the photo's road is dark, glossy and littered with fallen leaves, the double yellow lines shining."
+   },
+   {
+    "area": "buildings",
+    "text": "Analogue only (Bury Rd is not in the game), but the matched game road has blank, window-gridded boxes for buildings where the real roads have trees and low houses."
+   },
+   {
+    "area": "clutter",
+    "text": "No street-name plate, lamp post or kerbside greenery in the frame."
+   },
+   {
+    "area": "camera",
+    "text": "Camera placed by hand on Pearl's Hill Terrace as an analogue; the comparison is of the wet look only."
+   }
+  ]
+ },
+ "v10_dusk_lanterns_2016": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "camera",
+    "text": "The photo's spot was not found: the hand-placed camera faces a car-park block instead of the corner restaurant. The sheet is a look-only comparison until the spot is identified."
+   },
+   {
+    "area": "people",
+    "text": "The photo is packed with diners at outdoor tables; the game frame has one figure."
+   },
+   {
+    "area": "clutter",
+    "text": "No CNY monkey lanterns, no tables and plastic chairs, no lit restaurant fronts at dusk."
+   },
+   {
+    "area": "lighting",
+    "text": "Blue hour is a clean gradient sky with dim street lamps; the photo is warm, glowing shopfronts and lanterns against a grey-blue cloudy dusk."
+   },
+   {
+    "area": "signs",
+    "text": "No illuminated signage (lightboxes, LED strips, TV screens) that dominate the real dusk frame."
+   }
+  ]
+ },
+ "v11_night_road_2005": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "lighting",
+    "text": "No sodium-orange street lighting: the photo's road is lit amber; the game's night road is a cold, evenly dim blue-grey."
+   },
+   {
+    "area": "vehicles",
+    "text": "No traffic; the photo's 2 s exposure is full of tail-light trails (also the camera: a long exposure the game cannot make)."
+   },
+   {
+    "area": "signs",
+    "text": "The CNY light-up arches over the road and the lit shop signs are missing in the distance."
+   },
+   {
+    "area": "clutter",
+    "text": "Tree canopy in front of the camera is a flat sprite; the footbridge rail and the roadside trees are absent."
+   },
+   {
+    "area": "camera",
+    "text": "Spot placed by hand on the footbridge (confidence L); framing roughly right in kind, not in detail."
+   }
+  ],
+  "photocam": "The largest change: mean luma 17 -> 36 (photo 30), contrast spread 45 -> 76 (photo 70), grain and a blue-grey night balance. Still no sodium light, light-up or traffic, so the score stays 1."
+ },
+ "v12_lanterns_facade": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "clutter",
+    "text": "No shopfront lanterns: the photo is filled by a dozen large red silk lanterns with gold tassels and a Chinese knot; the game shows none here."
+   },
+   {
+    "area": "signs",
+    "text": "A flat red sign with a generic font ('The Lucky Merliot') against the real awning, lightbox and painted signs."
+   },
+   {
+    "area": "buildings",
+    "text": "Facade detail is flat at this range: no moulded pilasters, pipes, wiring, weathered ochre paint or louvred shutters in relief."
+   },
+   {
+    "area": "camera",
+    "text": "Camera placed by hand (no solve possible on a close facade); it is closer and lower than the photographer."
+   },
+   {
+    "area": "lighting",
+    "text": "Even shade with no warm interior spill or bounce; the photo has overcast soft light and lit shop interiors."
+   }
+  ]
+ },
+ "v06_smith_canopy_2018": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "clutter",
+    "text": "A full tree stands in the middle of the food street and fills the frame; the real covered street has no tree, but rows of long timber tables, red plastic stools and the hawker kiosk."
+   },
+   {
+    "area": "people",
+    "text": "Two figures against the diners, staff and shoppers of the photo."
+   },
+   {
+    "area": "buildings",
+    "text": "Canopy columns are plain white boxes and the roof a flat translucent sheet; the real canopy is a steel frame with deep trusses, fans and glazing bars throwing a striped shadow."
+   },
+   {
+    "area": "ground",
+    "text": "Red herringbone brick where the photo shows grey concrete and the raised timber deck."
+   },
+   {
+    "area": "camera",
+    "text": "No solve possible under the canopy (the sky mask is the roof); placed by hand in the walkway, so the framing is approximate."
+   }
+  ]
+ },
+ "v08_smith_lanterns_2014": {
+  "score": 1,
+  "gaps": [
+   {
+    "area": "clutter",
+    "text": "No Mid-Autumn lantern strings across the street (the game hangs them on the main roads only) and no lantern stall, umbrellas or goods racks."
+   },
+   {
+    "area": "people",
+    "text": "Empty street against families and tourists walking down the middle of the road."
+   },
+   {
+    "area": "buildings",
+    "text": "A dark glass office tower and a multi-storey car park stand where the photo shows shophouses with red shutters and the tall green-and-yellow block beyond."
+   },
+   {
+    "area": "lighting",
+    "text": "Noon sun under a postcard sky against a hazy, backlit late-afternoon (18:23) frame: the game has one sun time."
+   },
+   {
+    "area": "vehicles",
+    "text": "No parked car at the kerb; the yellow-box junction is drawn wider and emptier than the real narrow street."
+   }
+  ],
+  "note": "Camera turned round by hand (the vanishing point cannot tell the two directions apart and the sky refine had kept the wrong one); the backlight in the photo fixes the direction as west."
+ }
+}

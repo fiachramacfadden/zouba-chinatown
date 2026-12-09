@@ -31,6 +31,7 @@
     "perf:walk": "bash tools/perf/run.sh walk",
     "perf:load": "bash tools/perf/run.sh load",
     "sim": "bash tools/sim/run.sh",
+    "framematch": "bash tools/framematch/run.sh",
     "test:word-budget": "tsx scripts/test-word-budget.ts"
   },
   "dependencies": {

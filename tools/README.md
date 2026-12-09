@@ -10,6 +10,7 @@ running game; start with `docs/testing/GATES.md`.
 | `shots/` | Fixed-camera screenshots and contact sheets | `npm run shots` |
 | `perf/` | Memory, frame-time and load-time measurements | `npm run perf:mem` |
 | `sim/` | Car physics checks in Node, no browser | `npm run sim` |
+| `framematch/` | Whole-frame comparison with dated photos at solved cameras; scoreboard | `tools/framematch/run.sh` |
 | `cloud/` | Google API usage, quotas and the spending rules | `tools/cloud/README.md` |
 | `lib/` | Shared settings (`env.mjs`) and play-through helpers (`play.mjs`) | |
 

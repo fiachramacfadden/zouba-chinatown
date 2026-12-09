@@ -9,6 +9,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { sgtDate, sunPosition } from './env/sunPosition';
+import { PhotoCamera } from './photoCamera';
 
 /**
  * Photographic render pipeline: hazy Poly Haven sky (IBL + visible sky), screen-space AO,
@@ -428,6 +429,9 @@ export class RenderPipeline {
   readonly outputPass: OutputPass;
   /** Medium/low: tone mapping + FXAA + grade in one pass (replaces output + SMAA + grade). */
   readonly fusedPass: ShaderPass;
+  /** Optional phone-camera output stage (photoCamera.ts); replaces the output chain on every tier when on. */
+  readonly photoCam: PhotoCamera;
+  private speedBlur = 0;
   quality: GfxQuality = 'medium';
   tone: ToneCurve = 'neutral';
   private baseExposure = DAY_EXPOSURE;
@@ -486,6 +490,8 @@ export class RenderPipeline {
     this.composer.addPass(this.gradePass);
     this.fusedPass = new ShaderPass(makeFusedOutputMaterial());
     this.composer.addPass(this.fusedPass);
+    this.photoCam = new PhotoCamera(() => this.applyPassToggles());
+    this.composer.addPass(this.photoCam.pass);
 
     this.setQuality('medium');
     this.updateTexel(w, h);
@@ -521,6 +527,7 @@ export class RenderPipeline {
       else delete fm.defines.USE_FXAA;
       fm.needsUpdate = true;
     }
+    this.photoCam.setTier(q);
     this.applyPassToggles();
   }
 
@@ -541,10 +548,13 @@ export class RenderPipeline {
     this.renderPass.enabled = !ao;
     // Daytime bloom (strength 0.16, threshold 0.9) only catches chrome glints: high tier only.
     this.bloomPass.enabled = high || this.night;
-    this.outputPass.enabled = high;
-    this.smaaPass.enabled = high;
-    this.gradePass.enabled = high;
-    this.fusedPass.enabled = !high;
+    const pc = this.photoCam.enabled;
+    this.outputPass.enabled = high && !pc;
+    this.smaaPass.enabled = high && !pc;
+    this.gradePass.enabled = high && !pc;
+    this.fusedPass.enabled = !high && !pc;
+    this.photoCam.pass.enabled = pc;
+    if (pc) this.photoCam.setTier(this.quality);
   }
 
   setSize(w: number, h: number) {
@@ -563,6 +573,7 @@ export class RenderPipeline {
     const pr = this.renderer.getPixelRatio();
     (this.gradePass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
     (this.fusedPass.uniforms.uTexel.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
+    this.photoCam.setSize(w * pr, h * pr);
   }
 
   /** `dusk`: night's chain under a sky that is still bright (less bloom and vignette, so the sky does not flare). */
@@ -590,6 +601,7 @@ export class RenderPipeline {
     this.renderer.toneMappingExposure = this.baseExposure * TONE_GAIN[this.tone] * this.adapt;
     this.aoPass.configuration.intensity = night ? 2.4 : 3.2;
     if (this.skyMesh) this.skyMesh.visible = !night;
+    this.photoCam.setLight(night ? (dusk ? 'dusk' : 'night') : 'day');
     this.applyPassToggles();
   }
 
@@ -600,7 +612,7 @@ export class RenderPipeline {
    */
   warmIdlePasses() {
     const c = this.composer as unknown as { writeBuffer: THREE.WebGLRenderTarget; readBuffer: THREE.WebGLRenderTarget };
-    for (const pass of [this.bloomPass, this.outputPass, this.smaaPass, this.gradePass, this.fusedPass]) {
+    for (const pass of [this.bloomPass, this.outputPass, this.smaaPass, this.gradePass, this.fusedPass, this.photoCam.pass]) {
       if (pass.enabled) continue;
       try {
         pass.render(this.renderer, c.writeBuffer, c.readBuffer, 0, false);
@@ -615,6 +627,7 @@ export class RenderPipeline {
   setSpeedBlur(v: number) {
     this.gradePass.uniforms.uSpeedBlur.value = v;
     this.fusedPass.uniforms.uSpeedBlur.value = v;
+    this.speedBlur = v;
   }
 
   render(time: number) {
@@ -622,6 +635,12 @@ export class RenderPipeline {
     this.fusedPass.uniforms.uTime.value = time;
     this.fusedPass.uniforms.toneMappingExposure.value = this.renderer.toneMappingExposure;
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+    if (this.photoCam.enabled) {
+      this.photoCam.applyLens(this.camera);
+      // the photo camera meters and exposes on its own: the base exposure of this light, without the
+      // engine's eye adaptation (the camera's auto-exposure replaces it)
+      this.photoCam.update(time, this.baseExposure * TONE_GAIN[this.tone], this.meterPass.lum, this.camera, this.speedBlur);
+    } else this.photoCam.applyLens(this.camera);
     this.composer.render();
   }
 
@@ -727,6 +746,7 @@ export class RenderPipeline {
 
   dispose() {
     this.meterPass.dispose();
+    this.photoCam.dispose();
     this.composer.dispose();
   }
 }
