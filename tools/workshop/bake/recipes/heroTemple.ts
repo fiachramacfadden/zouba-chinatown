@@ -221,14 +221,14 @@ function gold(u: number, v: number): Texel {
 }
 
 // ---------------------------------------------------------------- granite
-const GR_BASE = L('#b4b1ab'), GR_DARK = L('#2c2b2b'), GR_FELD = L('#dcd6cf'), GR_QTZ = L('#8f8f93');
+const GR_BASE = L('#bcb9b3'), GR_DARK = L('#6a6866'), GR_FELD = L('#d8d3cc'), GR_QTZ = L('#a3a3a6');
 function stone(u: number, v: number): Texel {
   const [d1, d2, id] = tcell(u, v, 420, 41, 0.9);
   const grainEdge = smooth(0, 0.12, d2 - d1);
   let c: [number, number, number];
   let rough = 0.72;
-  if (id < 0.13) { c = GR_DARK; rough = 0.55; } // biotite
-  else if (id < 0.42) { c = GR_QTZ; rough = 0.5; } // quartz, glassy
+  if (id < 0.07) { c = GR_DARK; rough = 0.55; } // biotite
+  else if (id < 0.3) { c = GR_QTZ; rough = 0.5; } // quartz, glassy
   else if (id < 0.62) c = GR_FELD; // white feldspar
   else c = mix(GR_BASE, GR_FELD, 0.4 * hash2(Math.floor(id * 1000), 1, 3));
   c = mul(c, 0.9 + 0.1 * grainEdge);

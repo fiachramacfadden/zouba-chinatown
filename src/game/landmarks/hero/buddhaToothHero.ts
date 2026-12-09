@@ -62,7 +62,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12).fill(0.6), 2));
       return;
     }
-    buildRoof(B, { ...spec, rafters: lv === 0 ? spec.rafters : 0 }, rl as 0 | 1);
+    buildRoof(B, { ...spec, rafters: lv === 0 ? spec.rafters ?? 2 : 0 }, rl as 0 | 1);
   };
   const ring = (cx: number, cz: number, hx: number, hz: number, y: number, cai: number, bay: number, between = 1, sides?: ('front' | 'right' | 'back' | 'left')[]) => {
     if (lv <= 1) dougongRing(B, cx, cz, hx, hz, y, cai, bay, between, sides);
@@ -127,7 +127,8 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
   // ------------------------------------------------------------------ podium, ground hall
   B.add('stone', box(W + 2, P, Dm + 2, 0, 0, zC), C.granite, (p) => (p.y < 0.25 ? 0.78 : 1));
   const H1 = 5.6; // ground hall columns
-  const hallTop = storey(0, zC, W / 2, Dm / 2, P, H1 - 0.9, 0.6, 3.4, (side) => (side === 'front' ? 'panel' : 'window'));
+  // the hall front behind the porch: the Mountain Gate's three double doors fill its three centre bays
+  const hallTop = storey(0, zC, W / 2, Dm / 2, P, H1 - 0.9, 0.6, 3.4, (side, i, n) => (side === 'front' ? (Math.abs(-W / 2 + ((i + 0.5) * W) / n) < 6.5 ? (lv <= 1 ? 'door' : 'panel') : 'panel') : 'window'));
   ring(0, zC, W / 2, Dm / 2, hallTop, caiSmall, 3.4, 1, ['right', 'back', 'left']);
   // skirt roof round the ground hall's sides and back, cut inside the upper block
   const Y2 = P + H1; // 6.35: foot of the upper block and the towers' balconies
@@ -228,15 +229,7 @@ export function buildHeroTempleLocal(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: {
       if (lv <= 2) column(B, x, P, z, ph, 0.62, { base: lv <= 1 });
       else B.add('lacquer', box(0.6, ph, 0.6, x, P, z), C.red, 0.8);
     }
-    // three double doors in the back wall (the hall front): wider in the centre
-    if (lv <= 2) {
-      const zd = zF + 0.02;
-      B.add('matte', box(W - 0.2, H1 - 0.9, 0.3, 0, P, zF - 0.1), C.cream, (p) => 0.6 + 0.4 * THREE.MathUtils.smoothstep(p.y, P, P + 0.8));
-      const doorsX: [number, number][] = [[-3.6, 2.0], [0, 2.6], [3.6, 2.0]];
-      for (const [x, w] of doorsX) {
-        bayWall(B, new THREE.Vector2(x - w / 2 - 0.5, zd), new THREE.Vector2(x + w / 2 + 0.5, zd), P, ph, 0.3, lv === 0 ? 'door' : 'panel');
-      }
-    }
+    // the three red double doors are the hall front's three centre bays (storey() above)
     // bracket sets round the porch
     ring(0, pz - 0.1, 5.6, (zFront - zBack) / 2, P + ph, caiSmall, 3.3, 1);
     roofOver(0, pz - 0.1, 5.6, (zFront - zBack) / 2, P + ph, caiSmall, { name: 'Mountain Gate porch', rise: 2.4, overhang: 2.1, type: 'xieshan', tile: TILE_GATE, ridge: '#7d7f83', ends: 'chiwei', ridgeH: 0.7, lift: 0.35, sweep: 0.35, sideRun: 2.1, tileScale: 0.9 });

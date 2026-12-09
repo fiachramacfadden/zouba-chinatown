@@ -16,9 +16,10 @@ export const MATS: Record<string, HeroMatOpts> = {
   lacquer: { set: 'paint', rough: 1.0, dust: 0.25, fade: 0.28, bird: 0.0 },
   lacquerShade: { set: 'paint', rough: 1.0, dust: 0.55, fade: 0.0 }, // under eaves: no sun, dust on top faces
   matte: { set: 'paint', rough: 2.2, dust: 0.2, algae: 0.25, bird: 0.35, fade: 0.1 }, // rendered walls, plaster
-  glaze: { set: 'glaze', rough: 3.2, dust: 0.12, bird: 0.15 }, // smoked (ibushi) tiles: satin, not glassy
+  glaze: { set: 'glaze', rough: 5.0, dust: 0.12, bird: 0.15 }, // smoked (ibushi) tiles: satin, not glassy
   gold: { set: 'gold', rough: 1.0, dust: 0.15 },
-  stone: { set: 'stone', rough: 1.0, dust: 0.1, algae: 0.85, bird: 0.5 },
+  bronze: { set: 'gold', rough: 2.6, dust: 0.45, bird: 0.2 }, // cast bronze, darkened and dulled by incense smoke and handling
+  stone: { set: 'stone', rough: 1.0, dust: 0.1, algae: 0.55, bird: 0.5 },
   stoneClean: { set: 'stone', rough: 1.0, dust: 0.05, algae: 0.0, bird: 0.0 },
   lantern: { set: 'paint', rough: 1.6, glow: ['#ff6a2a', 2.6], dayGlow: 0.0, side: THREE.DoubleSide },
   lanternGold: { set: 'gold', rough: 1.0, glow: ['#ffb040', 0.6] },
@@ -93,10 +94,10 @@ export class Batch {
   }
 
   /** register a repeated part; returns a function placing one copy */
-  proto(key: string, mat: MatKey, geo: THREE.BufferGeometry, shadow = true) {
+  proto(key: string, mat: MatKey, geo: THREE.BufferGeometry, shadow = true, ao?: (p: THREE.Vector3, n: THREE.Vector3) => number) {
     let r = this.insts.get(key);
     if (!r) {
-      normalise(geo);
+      normalise(geo, undefined, ao);
       r = { key, geo, mat, m: [], c: [], shadow };
       this.insts.set(key, r);
     }

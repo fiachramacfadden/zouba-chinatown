@@ -168,8 +168,11 @@ export function dougongRow(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y: numb
     const pr = proto(cai, corner);
     const k = `dg${cai.toFixed(3)}${corner ? 'c' : ''}`;
     const m = new THREE.Matrix4().makeRotationY(yawC).setPosition(p.x, y, p.y);
-    B.proto(k + 'r', 'lacquerShade', pr.red)(m, RED);
-    B.proto(k + 'c', 'lacquerShade', pr.cream)(m, CREAM);
+    // occlusion baked into the set: darker low in the set, under the arms and on faces turned down or inward
+    const H = pr.height;
+    const ao = (p: THREE.Vector3, n: THREE.Vector3) => (0.5 + 0.5 * THREE.MathUtils.clamp(p.y / H, 0, 1)) * (0.7 + 0.3 * Math.max(0, n.y)) * (n.y < -0.5 ? 0.75 : 1) * (0.85 + 0.15 * THREE.MathUtils.clamp(p.z / (pr.out + 0.01), 0, 1));
+    B.proto(k + 'r', 'lacquerShade', pr.red, true, ao)(m, RED);
+    B.proto(k + 'c', 'lacquerShade', pr.cream, true, ao)(m, CREAM);
   };
   for (let i = 0; i <= n; i++) {
     const p = a.clone().lerp(b, i / n);

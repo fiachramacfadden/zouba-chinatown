@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Batch, box, lathe, place } from './batch';
+import { Batch, box, lathe, metricUV, place } from './batch';
 import { mergeIndexed } from './roof';
 
 /**
@@ -16,7 +16,7 @@ export const C = {
   greenDk: '#1d3f2c',
   granite: '#d6d3cc',
   graniteDk: '#bdb9b0',
-  bronze: '#5a4630',
+  bronze: '#6b5a44',
   blue: '#24467e', // name-board ground
 };
 
@@ -59,7 +59,7 @@ export function columnBase(B: Batch, x: number, y0: number, z: number, d: number
       P.setXYZ(i, px * s, py, pz * s);
     }
     lg.computeVertexNormals();
-    g = mergeIndexed([plinth, lg]);
+    g = metricUV(mergeIndexed([plinth, lg]));
     baseCache.set(k, g);
   }
   B.proto('cbase' + k, 'stone', g)(place(x, y0, z), new THREE.Color(C.granite));
@@ -71,7 +71,7 @@ export function columnBase(B: Batch, x: number, y0: number, z: number, d: number
 export function bayWall(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y0: number, h: number, colD: number, fill: 'window' | 'panel' | 'door' | 'open', o: { sill?: number; winH?: number; winW?: number; out?: number } = {}) {
   const L = a.distanceTo(b);
   const dir = b.clone().sub(a).divideScalar(L);
-  const out = new THREE.Vector2(-dir.y, dir.x).multiplyScalar(-1);
+  const out = new THREE.Vector2(-dir.y, dir.x); // outward for walls listed clockwise from above (front left to right)
   const yaw = Math.atan2(out.x, out.y);
   const mid = a.clone().add(b).multiplyScalar(0.5);
   const inner = L - colD * 0.9;
@@ -79,8 +79,9 @@ export function bayWall(B: Batch, a: THREE.Vector2, b: THREE.Vector2, y0: number
   const aoWall = (p: THREE.Vector3) => 0.68 + 0.32 * THREE.MathUtils.smoothstep(p.y - y0, 0, 0.6) * (1 - 0.45 * THREE.MathUtils.smoothstep(p.y - y0, h - 1.4, h));
   if (fill === 'open') return;
   const sill = o.sill ?? 0.9;
-  // wall panel set back 6 cm from the frame face
-  B.add('matte', T(box(inner, h, 0.2, 0, y0, -0.16)), C.cream, aoWall);
+  // wall panel set back 6 cm from the frame face (a door bay has the dark hall behind it instead)
+  if (fill === 'door') B.add('lacquerShade', T(box(inner, h, 0.1, 0, y0, -0.5)), '#2a1a12', 0.5);
+  else B.add('matte', T(box(inner, h, 0.2, 0, y0, -0.16)), C.cream, aoWall);
   // frame: ground rail (dichu), sill rail, head rail, the two posts (lizheng) against the columns
   B.add('lacquer', T(box(inner, 0.3, 0.18, 0, y0, -0.02)), C.redDk, 0.85);
   B.add('lacquer', T(box(inner, 0.16, 0.16, 0, y0 + sill, -0.02)), C.red, aoWall);
@@ -264,17 +265,17 @@ export function incenseUrn(B: Batch, x: number, z: number, y0: number, s = 1) {
   B.add('stone', box(1.6 * s, 0.45 * s, 1.6 * s, x, y0, z), C.granite, (p) => (p.y < y0 + 0.08 ? 0.75 : 0.95));
   const yb = y0 + 0.45 * s;
   const prof: [number, number][] = [[0.0, 0.32], [0.42, 0.32], [0.58, 0.45], [0.64, 0.62], [0.6, 0.8], [0.52, 0.88], [0.56, 0.92], [0.56, 0.96], [0.48, 0.96], [0.46, 0.9]];
-  B.add('gold', lathe(prof.map(([r, yy]) => [r * s, yy * s] as [number, number]), 32, x, yb, z), C.bronze, (p) => 0.7 + 0.3 * THREE.MathUtils.clamp((p.y - yb) / s, 0, 1), 'keep');
+  B.add('bronze', lathe(prof.map(([r, yy]) => [r * s, yy * s] as [number, number]), 32, x, yb, z), C.bronze, (p) => 0.7 + 0.3 * THREE.MathUtils.clamp((p.y - yb) / s, 0, 1), 'keep');
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + 0.5;
     const leg = new THREE.CylinderGeometry(0.06 * s, 0.09 * s, 0.4 * s, 10);
     leg.translate(x + Math.cos(a) * 0.38 * s, yb + 0.2 * s, z + Math.sin(a) * 0.38 * s);
-    B.add('gold', leg, C.bronze, 0.8);
+    B.add('bronze', leg, C.bronze, 0.8);
   }
   for (const sx of [-1, 1]) {
     const h = new THREE.TorusGeometry(0.16 * s, 0.035 * s, 8, 16, Math.PI);
     h.translate(x + sx * 0.42 * s, yb + 0.98 * s, z);
-    B.add('gold', h, C.bronze, 0.9);
+    B.add('bronze', h, C.bronze, 0.9);
   }
   // sand and the stubs of joss sticks
   B.add('matte', box(0.9 * s, 0.02, 0.9 * s, x, yb + 0.9 * s, z), '#8f8170', 0.8);

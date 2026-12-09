@@ -1,31 +1,137 @@
 {
-  "temple_massing": {
-    "title": "Buddha Tooth Relic Temple: massing",
-    "subtitle": "Hero landmark, src/game/landmarks/hero/. Rendered with the game's sky, sun, tone curve and post chain (tools/workshop). Bars: heights measured on the 2024-01-22 photograph (P1), drawn on the planes they were measured on.",
-    "images": [
-      ["heroTemple/after-lod0-street_overlay.png", "From across South Bridge Rd (about the P1 camera: 40 m out, eye height). Bars = measured heights, see legend"],
-      ["heroTemple/after-lod0-street.png", "Same view without the bars"],
-      ["heroTemple/after-lod0-corner.png", "From the Sago St corner"],
-      ["heroTemple/after-lod0-top.png", "From above (not a street view): roofs, wings, roof pavilions, the pagoda and its spire"]
-    ],
-    "numbers": [
-      "Bars, measured (P1) vs model: porch eave 5.6 / 5.61 m (cyan, low), tower balcony 6.0 / 6.35 (green), tower eave 10.2 / 10.29 (yellow), tower ridge 11.7 / 11.89 (orange), skirt eave 15.2 / 15.22 (magenta), balcony 18.3 / 18.3 (cyan), top eave 23.0 / 23.09 (yellow), wing ridge 26.7 / 26.69 (orange), roof pavilions 30.5 / 30.65 (green), spire 37.966 (published) / 37.97 (magenta).",
-      "Across the wings 24.5 m (P1: 23-25 m). Facade 30 m on the old footprint and placement (src/game/buddhaTooth.ts frame).",
-      "Hero level: {after-lod0.tris} triangles ({after-lod0.mergedTris} merged, {after-lod0.instancedTris} instanced), {after-lod0.meshes} draw calls, {after-lod0.textures} textures ({after-lod0.textureMB} MB), max {after-lod0.maxSamplersPerMaterial} samplers per material, geometry {after-lod0.geometryMB} MB.",
-      "230 dimensions with method and error: docs/landmarks/MEASUREMENTS.md."
-    ],
-    "differs": [
-      "Not compared with a photograph in this pass: the reference images could not be opened from this session (network policy), so the bars are the earlier pass's measurements and the side-by-side is missing.",
-      "The rooftop Ten Thousand Buddhas Pagoda is hidden behind the wings' roof pavilions from the street; the sources say its top tier shows from the street. The pavilions' positions are a guess.",
-      "Upper storeys read as large plain cream panels with few windows; the real bay rhythm and window count were not measured.",
-      "The ground hall is 8.2 m high inside (published) but the model's ground storey is 5.6 m to the porch eave; the outside may carry a mezzanine line not modelled.",
-      "Facade width is the old 30 m cap; the plot is about 60 m along South Bridge Rd. Side and back elevations are not measured at all.",
-      "Tower balcony sits 0.35 m above its measured 6.0 m (it shares the upper block's floor line)."
-    ],
-    "refs": [
-      "P1: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0832_2927.jpg (2024-01-22, CC BY 4.0, Jakub Halun)",
-      "P2: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg (2024-05-14, CC BY-SA 4.0, LN9267)",
-      "Height 37.966 m: https://bjzhuhe.com/index.php?a=show&c=index&catid=5&id=155&m=content"
-    ]
-  }
+ "temple_massing": {
+  "title": "Buddha Tooth Relic Temple: massing",
+  "subtitle": "Hero landmark, src/game/landmarks/hero/. Rendered with the game's sky, sun, tone curve and post chain (tools/workshop). Bars: heights measured on the 2024-01-22 photograph (P1), drawn on the planes they were measured on.",
+  "images": [
+   [
+    "heroTemple/after-lod0-street_overlay.png",
+    "From across South Bridge Rd (about the P1 camera: 40 m out, eye height). Bars = measured heights, see legend"
+   ],
+   [
+    "heroTemple/after-lod0-street.png",
+    "Same view without the bars"
+   ],
+   [
+    "heroTemple/after-lod0-corner.png",
+    "From the Sago St corner"
+   ],
+   [
+    "heroTemple/after-lod0-top.png",
+    "From above (not a street view): roofs, wings, roof pavilions, the pagoda and its spire"
+   ]
+  ],
+  "numbers": [
+   "Bars, measured (P1) vs model: porch eave 5.6 / 5.61 m (cyan, low), tower balcony 6.0 / 6.35 (green), tower eave 10.2 / 10.29 (yellow), tower ridge 11.7 / 11.89 (orange), skirt eave 15.2 / 15.22 (magenta), balcony 18.3 / 18.3 (cyan), top eave 23.0 / 23.09 (yellow), wing ridge 26.7 / 26.69 (orange), roof pavilions 30.5 / 30.65 (green), spire 37.966 (published) / 37.97 (magenta).",
+   "Across the wings 24.5 m (P1: 23-25 m). Facade 30 m on the old footprint and placement (src/game/buddhaTooth.ts frame).",
+   "Hero level: {after-lod0.tris} triangles ({after-lod0.mergedTris} merged, {after-lod0.instancedTris} instanced), {after-lod0.meshes} draw calls, {after-lod0.textures} textures ({after-lod0.textureMB} MB), max {after-lod0.maxSamplersPerMaterial} samplers per material, geometry {after-lod0.geometryMB} MB.",
+   "230 dimensions with method and error: docs/landmarks/MEASUREMENTS.md."
+  ],
+  "differs": [
+   "Not compared with a photograph in this pass: the reference images could not be opened from this session (network policy), so the bars are the earlier pass's measurements and the side-by-side is missing.",
+   "The rooftop Ten Thousand Buddhas Pagoda is hidden behind the wings' roof pavilions from the street; the sources say its top tier shows from the street. The pavilions' positions are a guess.",
+   "Upper storeys read as large plain cream panels with few windows; the real bay rhythm and window count were not measured.",
+   "The ground hall is 8.2 m high inside (published) but the model's ground storey is 5.6 m to the porch eave; the outside may carry a mezzanine line not modelled.",
+   "Facade width is the old 30 m cap; the plot is about 60 m along South Bridge Rd. Side and back elevations are not measured at all.",
+   "Tower balcony sits 0.35 m above its measured 6.0 m (it shares the upper block's floor line)."
+  ],
+  "refs": [
+   "P1: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0832_2927.jpg (2024-01-22, CC BY 4.0, Jakub Halun)",
+   "P2: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg (2024-05-14, CC BY-SA 4.0, LN9267)",
+   "Height 37.966 m: https://bjzhuhe.com/index.php?a=show&c=index&catid=5&id=155&m=content"
+  ]
+ },
+ "temple_roofs": {
+  "title": "Buddha Tooth Relic Temple: roofs",
+  "subtitle": "Every roof is the lower envelope of curved slopes (concave section, corner lift and plan sweep, hips traced), tiled with individual rigid tiles: pan and cover tiles in rows fanned at the corners, an end disc (OM) and a drip tile at the foot of each row, ridge courses as rigid segments, gilt bronze chiwei, Nara-style hip-end plates. src/game/landmarks/hero/roof.ts, tiles.ts.",
+  "images": [
+   [
+    "heroTemple/after-lod0-porch_top.png",
+    "Mountain Gate roof from above (hip-and-gable): tile rows, gable-edge ridges, hip-end plates, chiwei; the bell tower behind"
+   ],
+   [
+    "heroTemple/after-lod0-roofs_street.png",
+    "Roofs from the street, south-east"
+   ],
+   [
+    "heroTemple/after-lod0-tower_roof.png",
+    "Tower and wing roofs, from the tower balcony level"
+   ],
+   [
+    "heroTemple/after-lod0-roof_corner.png",
+    "Porch eave corner from below: lift, sweep, rafters fanned at the corner"
+   ],
+   [
+    "heroRoof/after-lod0-tile40.png",
+    "40 cm: cover tiles over pan tiles at the eave, end discs, drip tiles (test bench, same code)"
+   ],
+   [
+    "heroRoof/after-lod0-eave40.png",
+    "40 cm from below the eave: OM end discs, drip tile aprons, fascia, gilded rafter caps"
+   ],
+   [
+    "heroRoof/after-lod0-chiwei.png",
+    "Gilt bronze chiwei: stepped fins facing the ridge, raised bands and bosses, tapering"
+   ],
+   [
+    "heroRoof/after-lod0-gable.png",
+    "Hip-and-gable end: pediment, bargeboard, hanging-fish ornament, gable-edge ridge"
+   ]
+  ],
+  "numbers": [
+   "Tiles laid one by one: 66,547 tile pieces on the whole building (cover, pan, end-disc and drip tiles), 3,135 OM end discs, 2,558 ridge segments, 60 hip-end plates, 3,079 flying rafters and their round eave rafters, each with a gilt cap.",
+   "Tile sizes (Asuka-type, Nara): cover 0.16 m across, rows 0.30 m, courses 0.25 m; small roofs at 0.8-0.9 scale. High roofs (eave above 16 m) use 4-facet cover tiles and no pans.",
+   "Section: pitch 0.42 at the eave rising to 0.78 at the ridge (quadratic, the juzhe curve); corner lift 0.2-0.4 m, plan sweep 0.2-0.4 m; eaves fitted to rest on the bracket purlin (fitRoof).",
+   "Cost at the hero level: tiles 1.44 M triangles in 12 instanced meshes; ridges 0.13 M.",
+   "Textures: one glaze atlas (1024, 3 maps) for every tile: crazing, pinholes, glaze pooling, chipped rims showing the buff biscuit, OM relief, drip-tile scrolls."
+  ],
+  "differs": [
+   "Not checked against roof photographs in this pass (images blocked): the tile colour (#5f6268 smoked grey) and whether the tiles are glazed or smoked are from text sources only; the earlier pass's photo palette read the main roofs as blue-charcoal.",
+   "The ridge courses are one generic profile; real Japanese-made ridges stack noshi tiles with a visible white mortar line and the ridge ends carry onigawara of a specific design.",
+   "Chiwei shape is generic Toshodai-ji style; the Masuoka casting's actual outline, scale pattern and size are unknown.",
+   "Gable-edge ridges and bargeboards on the hip-and-gable roofs meet the hips without the real transition pieces; the gable pediment is plain red.",
+   "Pan tiles show no lap steps from below; tile courses do not stagger slightly as hand-laid roofs do; no moss or soot in the channels yet.",
+   "End-disc OM is drawn from a generic Siddham form, not the temple's own disc."
+  ],
+  "refs": [
+   "Roof tiles from Ishino Tiles, Nara; OM end tiles; gilt bronze ornaments by Masuoka, Nara: https://www.buddhatoothrelictemple.org.sg/tang-ceramic-roof-tiles , /bronze-roof-ornaments",
+   "Juzhe rule and Tang tile sizes: docs/landmarks/REFS.md sections 4.3-4.5"
+  ]
+ },
+ "temple_brackets": {
+  "title": "Buddha Tooth Relic Temple: bracket sets (dougong)",
+  "subtitle": "Five-step Tang bracket sets modelled piece by piece in the Yingzao Fashi module (cai 0.165 m on the main eaves, 0.13 m on the lesser): cap block with ear, flat and curved bowl; wall arms and projecting arms with curved ends; cross arms; small blocks; beak-headed member; bearer and eave purlin; corner sets with the diagonal arm. Instanced. src/game/landmarks/hero/dougong.ts.",
+  "images": [
+   [
+    "heroTemple/after-lod0-bracket_set.png",
+    "Porch column set at 1.5 m, under the eave: arms red, block faces cream, round and flying rafters with gilt caps above"
+   ],
+   [
+    "heroTemple/after-lod0-brackets_row.png",
+    "The porch's front row from the steps: column sets and one intermediate set per bay"
+   ],
+   [
+    "heroTemple/after-lod0-brackets_skirt.png",
+    "The wing's skirt-eave and balcony bracket rows"
+   ],
+   [
+    "heroTemple/after-lod0-tower_roof.png",
+    "Bracket band under the tower and wing eaves"
+   ]
+  ],
+  "numbers": [
+   "730 bracket sets on the building (column, intermediate and corner sets), 0.67 M triangles in 12 instanced meshes (red arms and cream blocks per module).",
+   "Main-eave set (cai 0.165 m, fen 11 mm): cap block 0.352 m square, 0.22 m high; wall arm 0.68 m; long arm 1.01 m; end arm 0.79 m; small blocks 0.18 m; projection 0.66 m; height to the bearer 1.17 m.",
+   "Occlusion baked per vertex into the set (lower and inward darker); dust settles on the arms' top faces (shader, world up); no sun fading under the eaves.",
+   "Each set: 13 arms and 15 blocks (corner sets 27 and 31)."
+  ],
+  "differs": [
+   "The real sets were not seen in a photograph this pass: their step count, whether they carry slanting levers (ang), the intermediate-set count per bay and the paint scheme (cream block faces, any gold or green edging) are assumed.",
+   "Arms are flat slabs: no slots where they cross, no carved curve on the arm's side faces, no painted outline lines (yuan dao).",
+   "Blocks are four-sided lathes: crisp, but with no bevel and no visible grain or joint lines of the balau timber under the lacquer.",
+   "Intermediate sets are copies of the column set; Tang practice often makes them lighter."
+  ],
+  "refs": [
+   "Five-step set and cai-fen grades: docs/landmarks/REFS.md 4.1-4.2 (Foguang Temple East Hall; Yingzao Fashi)"
+  ]
+ }
 }

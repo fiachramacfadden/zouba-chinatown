@@ -371,8 +371,8 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 = 0): Roof {
     const ends = s.type === 'xieshan' ? R.gx + 0.15 : R.rx + 0.05;
     for (const sx of [-1, 1]) {
       const g = chiwei(1.9 * ridgeScale);
-      g.scale(sx, 1, 1); // the curl turns inward at both ends
-      if (sx < 0) g.index && flipIndex(g);
+      g.scale(-sx, 1, 1); // local +x points to the ridge's centre: the curl and the fins turn inward at both ends
+      if (sx > 0) flipIndex(g);
       g.translate(ox + sx * ends, yR, oz);
       B.add('gold', g, '#ffffff', 1, 'metric');
     }
@@ -448,40 +448,56 @@ function gable(B: Batch, R: Roof, sx: number, ox: number, oz: number, s: Roof['s
   B.add('gold', fg, '#ffffff', 1);
 }
 
-/** Tang ridge-end fin (chiwei): a tall curved fin, its top curling inward over the ridge, fins along the back edge */
+/**
+ * Tang ridge-end fin (chiwei; shibi in Japan, where the temple's gilt bronze pair was cast): a tall fin
+ * whose smooth back sweeps up from the ridge end and curls inward at the top; the inner edge, facing the
+ * ridge, climbs in stepped fins; the sides carry raised bands following the back. Thick at the foot (the
+ * ridge's width), thinner at the top. Local frame: x inward along the ridge, y up, base on the ridge top.
+ */
 export function chiwei(h: number): THREE.BufferGeometry {
-  const sh = new THREE.Shape();
-  // outline in (x inward along the ridge, y up), base on the ridge top
   const w = h * 0.55;
-  sh.moveTo(0, 0);
-  sh.lineTo(-w * 0.62, 0);
-  sh.bezierCurveTo(-w * 0.75, h * 0.35, -w * 0.62, h * 0.75, -w * 0.18, h * 1.0); // the outer back sweeps up
-  sh.bezierCurveTo(w * 0.05, h * 1.06, w * 0.3, h * 0.96, w * 0.38, h * 0.8); // the curl over the ridge
-  sh.bezierCurveTo(w * 0.28, h * 0.84, w * 0.12, h * 0.8, w * 0.02, h * 0.7); // inner lip
-  sh.bezierCurveTo(w * 0.1, h * 0.45, w * 0.2, h * 0.2, w * 0.4, 0);
-  sh.lineTo(0, 0);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: h * 0.12, bevelEnabled: true, bevelThickness: h * 0.04, bevelSize: h * 0.035, bevelSegments: 3, curveSegments: 14 });
-  g.translate(0, 0, -h * 0.06);
-  // fins: a row of feather-like blades on the outer back edge
-  const parts: THREE.BufferGeometry[] = [g];
-  for (let i = 0; i < 9; i++) {
-    const t = 0.15 + i * 0.09;
-    const fb = new THREE.Shape();
-    fb.moveTo(0, 0); fb.quadraticCurveTo(-h * 0.1, h * 0.03, -h * 0.13, h * 0.1); fb.quadraticCurveTo(-h * 0.06, h * 0.06, 0, h * 0.07);
-    const f = new THREE.ExtrudeGeometry(fb, { depth: h * 0.05, bevelEnabled: false, curveSegments: 4 });
-    f.translate(0, 0, -h * 0.025);
-    f.rotateZ(-0.3 + t * 0.6);
-    // on the back curve: approximate the bezier
-    const bx = -w * (0.62 + 0.13 * Math.sin(Math.PI * t * 0.9)) + w * 0.44 * Math.max(0, t - 0.7) * 2.2, by = h * t;
-    f.translate(bx, by, 0);
-    parts.push(f);
+  const back = new THREE.CubicBezierCurve(new THREE.Vector2(-w * 0.6, 0), new THREE.Vector2(-w * 0.72, h * 0.4), new THREE.Vector2(-w * 0.55, h * 0.82), new THREE.Vector2(-w * 0.1, h * 1.0));
+  const curl = new THREE.CubicBezierCurve(new THREE.Vector2(-w * 0.1, h * 1.0), new THREE.Vector2(w * 0.12, h * 1.05), new THREE.Vector2(w * 0.32, h * 0.95), new THREE.Vector2(w * 0.36, h * 0.8));
+  const sh = new THREE.Shape();
+  sh.moveTo(w * 0.42, 0);
+  sh.lineTo(-w * 0.6, 0);
+  for (const p of back.getPoints(14).slice(1)) sh.lineTo(p.x, p.y);
+  for (const p of curl.getPoints(10).slice(1)) sh.lineTo(p.x, p.y);
+  // inner edge: down from the curl's lip in stepped fins to the foot
+  const steps = 7;
+  const topY = h * 0.74, x0 = w * 0.3, x1 = w * 0.42;
+  for (let i = 0; i < steps; i++) {
+    const ya = topY * (1 - i / steps), yb = topY * (1 - (i + 1) / steps);
+    const xa = x0 + (x1 - x0) * (i / steps);
+    sh.lineTo(xa - w * 0.12, ya); // the notch
+    sh.lineTo(xa + w * 0.02, ya - (ya - yb) * 0.35); // the fin's tip
+    sh.lineTo(xa - w * 0.06, yb);
   }
-  // a ring of raised beads down the face (relief)
-  for (let i = 0; i < 7; i++) {
-    const b = new THREE.SphereGeometry(h * 0.022, 6, 4);
-    b.translate(-w * 0.3 + w * 0.04 * i, h * (0.15 + i * 0.1), h * 0.11);
-    parts.push(b);
-    const b2 = b.clone(); b2.translate(0, 0, -h * 0.22); parts.push(b2);
+  sh.lineTo(w * 0.42, 0);
+  const T = h * 0.2;
+  const g = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: true, bevelThickness: h * 0.03, bevelSize: h * 0.025, bevelSegments: 2, curveSegments: 6 });
+  g.translate(0, 0, -T / 2);
+  // taper: full ridge width at the foot, about half at the top
+  const P = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) * (1 - 0.45 * Math.min(1, P.getY(i) / h)));
+  g.computeVertexNormals();
+  const parts: THREE.BufferGeometry[] = [g];
+  // raised bands on both faces, following the back at two offsets
+  for (const off of [0.16, 0.3]) {
+    const pts = back.getPoints(16).map((p) => new THREE.Vector2(p.x + w * off * (1 - p.y / (h * 1.3)), p.y)).filter((p) => p.y < h * 0.9);
+    for (const sz of [-1, 1]) {
+      const path = pts.map((p) => new THREE.Vector3(p.x, p.y, sz * ((T / 2 + h * 0.03) * (1 - 0.45 * Math.min(1, p.y / h)) + 0.004)));
+      parts.push(sweep([[-h * 0.018, 0], [h * 0.018, 0], [h * 0.012, h * 0.02], [-h * 0.012, h * 0.02]], path, { closed: true, up: () => new THREE.Vector3(0, 0, sz) }));
+    }
+  }
+  // a row of bosses down the band nearest the back
+  for (let i = 0; i < 8; i++) {
+    const p = back.getPoint(0.08 + i * 0.1);
+    for (const sz of [-1, 1]) {
+      const b = new THREE.SphereGeometry(h * 0.02, 6, 4);
+      b.translate(p.x + w * 0.08, p.y, sz * ((T / 2 + h * 0.03) * (1 - 0.45 * Math.min(1, p.y / h)) + 0.006));
+      parts.push(b);
+    }
   }
   return mergeIndexed(parts);
 }
@@ -507,25 +523,36 @@ function mergeIndexed(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 export { mergeIndexed };
 
-/** beast-head end of a hip ridge (simplified: a raised scrolled block with a curled crest) */
+/**
+ * End plate of a hip ridge (onigawara, the Japanese form of the beast-head tile: the temple's tiles and
+ * ornaments come from Nara): a shield-shaped plate standing across the ridge end, a raised rim, a boss
+ * and two horn-like flanges, on a short stack of ridge tiles. Local frame: z down the hip, base at y = 0.
+ */
 function hipEndGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const b = new THREE.BoxGeometry(0.36, 0.42, 0.5, 2, 2, 2);
-  b.translate(0, 0.21, 0.05);
-  parts.push(b);
-  const head = new THREE.SphereGeometry(0.2, 10, 8);
-  head.scale(0.9, 1.0, 1.2);
-  head.translate(0, 0.5, 0.16);
-  parts.push(head);
-  const crest = new THREE.TorusGeometry(0.16, 0.05, 6, 12, Math.PI * 1.3);
-  crest.rotateY(Math.PI / 2);
-  crest.translate(0, 0.72, -0.02);
-  parts.push(crest);
-  // the eave-end scroll
-  const sc = new THREE.TorusGeometry(0.12, 0.05, 6, 10, Math.PI * 1.5);
-  sc.rotateY(Math.PI / 2);
-  sc.translate(0, 0.12, 0.33);
-  parts.push(sc);
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.26, 0); sh.lineTo(0.26, 0); sh.lineTo(0.3, 0.32); sh.quadraticCurveTo(0.34, 0.5, 0.2, 0.6);
+  sh.quadraticCurveTo(0.1, 0.72, 0, 0.66); sh.quadraticCurveTo(-0.1, 0.72, -0.2, 0.6); sh.quadraticCurveTo(-0.34, 0.5, -0.3, 0.32); sh.closePath();
+  const plate = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 6 });
+  plate.translate(0, 0, 0.12);
+  parts.push(plate);
+  // the boss and its ring
+  const boss = new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  boss.rotateX(Math.PI / 2); boss.translate(0, 0.33, 0.22);
+  parts.push(boss);
+  const ring = new THREE.TorusGeometry(0.14, 0.018, 6, 18);
+  ring.translate(0, 0.33, 0.22);
+  parts.push(ring);
+  // horn flanges at the top corners
+  for (const sx of [-1, 1]) {
+    const hn = new THREE.ConeGeometry(0.05, 0.22, 6);
+    hn.rotateZ(sx * 0.7); hn.translate(sx * 0.24, 0.68, 0.16);
+    parts.push(hn);
+  }
+  // ridge stack behind the plate
+  const st = new THREE.BoxGeometry(0.34, 0.36, 0.3);
+  st.translate(0, 0.18, -0.04);
+  parts.push(st);
   return mergeIndexed(parts);
 }
 function placeHipEnd(put: (m: THREE.Matrix4, c?: THREE.Color) => void, p: THREE.Vector3, yaw: number, pitch: number, sc: number, c: THREE.Color) {
@@ -567,7 +594,7 @@ function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
     const n = Math.floor((2 * along) / spacing);
     for (let i = 0; i <= n; i++) {
       const t = -1 + (2 * i) / n;
-      if (Math.abs(t) > 0.985) continue;
+      if (Math.abs(t) > 0.94) continue;
       const e = R.eavePoint(sl.side, t);
       const dir = sl.dir.clone();
       const tc = THREE.MathUtils.clamp((Math.abs(t) - 0.6) / 0.4, 0, 1);
@@ -579,20 +606,24 @@ function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
         const toC = wc.sub(e).normalize();
         dir.lerp(toC, tc * tc).normalize();
       }
-      // flying rafter: end 0.1 inside the fascia, under the deck
+      // flying rafter: end 0.12 inside the fascia, under the deck, pitched with the roof near the eave
+      const env = (q: THREE.Vector2) => Math.min(R.y(sl, q.x, q.y), R.h(q.x, q.y).y);
       const p0 = e.clone().addScaledVector(sl.dir, 0.12);
-      const y0 = R.y(sl, p0.x, p0.y) - 0.2;
-      const p1 = p0.clone().addScaledVector(dir, 1.0);
-      const y1 = R.y(sl, p1.x, p1.y) - 0.2;
+      const y0 = env(p0) - 0.2;
+      const p1 = p0.clone().addScaledVector(dir, 0.35);
+      const pitch = Math.atan2(env(p1) - 0.2 - y0, 0.35);
+      if (pitch < -0.1 || pitch > 0.9) continue; // off the slope (a hip or gable corner)
       const yaw = Math.atan2(-dir.x, -dir.y);
-      const pitch = Math.atan2(y1 - y0, 1.0);
-      const m = place(ox + p0.x, y0, oz + p0.y, yaw, pitch, 0, s.tileScale);
+      // short slopes (a hip-and-gable's side skirt) get shorter rafters and no lower tier
+      const short = s.type === 'xieshan' && (sl.side === 'left' || sl.side === 'right');
+      const lenF = short ? Math.max(0.4, Math.min(1, (s.ex - R.gx - 0.3) / 1.1)) : 1;
+      const m = place(ox + p0.x, y0, oz + p0.y, yaw, pitch, 0, s.tileScale).multiply(new THREE.Matrix4().makeScale(1, 1, lenF));
       putFly(m, rCol);
-      putCap(m);
-      if (s.rafters > 1) {
+      putCap(place(ox + p0.x, y0, oz + p0.y, yaw, pitch, 0, s.tileScale));
+      if (s.rafters > 1 && !short && tc < 0.7) {
         // round eave rafter: one tier lower, ends 0.42 further in
         const q0 = p0.clone().addScaledVector(dir, 0.42 * s.tileScale);
-        const yq = R.y(sl, q0.x, q0.y) - 0.36 * s.tileScale;
+        const yq = env(q0) - 0.36 * s.tileScale;
         const mq = place(ox + q0.x, yq, oz + q0.y, yaw, pitch * 0.85, 0, s.tileScale);
         putRound(mq, rCol);
         putCapR(mq);
@@ -604,9 +635,11 @@ function eaveTimbers(B: Batch, R: Roof, ox: number, oz: number, level: 0 | 1) {
       const t = -0.99 + (1.98 * k) / 40;
       const e = R.eavePoint(sl.side, t);
       const row: THREE.Vector3[] = [];
+      // on a hip-and-gable roof the side soffits stop short of the gable plane
+      const depth = s.type === 'xieshan' && (sl.side === 'left' || sl.side === 'right') ? Math.min(s.overhang, s.ex - R.gx - 0.25) : s.overhang;
       for (let j = 0; j <= 4; j++) {
-        const q = e.clone().addScaledVector(sl.dir, 0.05 + (s.overhang * j) / 4);
-        row.push(new THREE.Vector3(ox + q.x, R.y(sl, q.x, q.y) - 0.12, oz + q.y));
+        const q = e.clone().addScaledVector(sl.dir, 0.05 + (depth * j) / 4);
+        row.push(new THREE.Vector3(ox + q.x, Math.min(R.y(sl, q.x, q.y), R.h(q.x, q.y).y) - 0.12, oz + q.y));
       }
       soff.push(row);
     }
@@ -639,9 +672,9 @@ export function grid(rows: THREE.Vector3[][], down = false): THREE.BufferGeometr
 
 // rafter prototypes: local z = towards the eave (the end face at z = 0), body runs to -z
 function flyRafter() { const g = new THREE.BoxGeometry(0.1, 0.1, 1.1); g.translate(0, -0.05, -0.55); return g; }
-function roundRafter() { const g = new THREE.CylinderGeometry(0.065, 0.065, 1.4, 10, 1); g.rotateX(Math.PI / 2); g.translate(0, -0.065, -0.7); return g; }
+function roundRafter() { const g = new THREE.CylinderGeometry(0.065, 0.065, 1.4, 7, 1, true); g.rotateX(Math.PI / 2); g.translate(0, -0.065, -0.7); return g; }
 function rafterCap() { const g = new THREE.BoxGeometry(0.104, 0.104, 0.012); g.translate(0, -0.05, 0.004); return g; }
-function rafterCapRound() { const g = new THREE.CylinderGeometry(0.068, 0.068, 0.012, 12, 1); g.rotateX(Math.PI / 2); g.translate(0, -0.065, 0.004); return g; }
+function rafterCapRound() { const g = new THREE.CylinderGeometry(0.068, 0.068, 0.012, 8, 1); g.rotateX(Math.PI / 2); g.translate(0, -0.065, 0.004); return g; }
 
 export function mulberry(a: number) {
   return () => {
