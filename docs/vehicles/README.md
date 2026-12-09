@@ -46,8 +46,8 @@ Second pass (sheets `shots/bus-double_pass2.jpg`, `-details.jpg`, `-cabin.jpg`):
   engine grilles, stone chips. Lacquer has a faint orange peel (clear-coat normal map).
 - Rear. No photograph of an Enviro500's rear exists in the set. From the fleet's single-deckers
   (`set3/bus_rear` 02-05) come: the yellow plate low in the bumper in a dark recess (it was above the engine
-  door), the mark with its tagline on the rear panel, the black glazed upper rear, the "60 km/h" disc on the
-  kerb side. Still the type's arrangement as recalled, unchecked: the number box under the upper window, the
+  door), the mark with its tagline on the rear panel, the black glazed upper rear (the speed disc on the
+  kerb side is left for the owner to decide). Still the type's arrangement as recalled, unchecked: the number box under the upper window, the
   lamp stacks' height, the engine door grille, the roof grille.
 - Cabin. Seats rebuilt (`bus/busSeatsDouble.ts`, instanced): one-piece shell with a recessed back panel and
   a rim round the padding, waisted back pad with a lumbar swell, dished cushion with a rolled front, a broad

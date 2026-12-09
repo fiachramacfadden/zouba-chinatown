@@ -930,25 +930,6 @@ function e500EndMaterial(r: BusRoute, plate: string) {
     const wL = ctx.measureText('SG').width + hL * 0.84 + ctx.measureText('BUS').width;
     drawLogo(ctx, -wL / 2, Y(2.3), hL, true, true);
   }
-  // speed-limit disc on the kerb side of the rear, as the fleet carries it
-  {
-    const cx = X(-0.84), cy = Y(1.78), r = 0.085 * PX;
-    ctx.fillStyle = '#f4f4f2';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#111';
-    ctx.lineWidth = r * 0.12;
-    ctx.stroke();
-    ctx.fillStyle = '#111';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 ${Math.round(r * 0.95)}px 'Arial', sans-serif`;
-    ctx.fillText('60', cx, cy - r * 0.12);
-    ctx.font = `700 ${Math.round(r * 0.3)}px 'Arial', sans-serif`;
-    ctx.fillText('km/h', cx, cy + r * 0.52);
-    ctx.textBaseline = 'alphabetic';
-  }
   // the yellow plate low in the bumper, in a dark recess
   ctx.fillStyle = '#0b0c0d';
   ctx.beginPath();

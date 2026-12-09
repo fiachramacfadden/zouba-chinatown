@@ -71,7 +71,7 @@ Second pass, also used:
 
 No photograph in the set shows the rear of an Enviro500 (the double-decker in `set3/bus_rear` is a MAN seen
 from the front). Taken from the single-deckers of the same fleet: the yellow plate low in the bumper, the
-mark with its tagline on the rear panel, the black glazed upper rear, the "60 km/h" disc on the kerb side.
+mark with its tagline on the rear panel, the black glazed upper rear (not the "60 km/h" disc: see the table below).
 The rest of the rear (number box under the upper window, lamp stacks high on the corners, louvred engine
 door) is the type's arrangement as recalled and is **not checked against a photograph**.
 
@@ -140,7 +140,7 @@ Differences left for the owner (second pass):
 | two doors, one staircase | three doors (front, middle, rear) on every photographed Enviro500 |
 | no operator name, no maker's badge or model script | the operator's name by the front axle and on the bumper, the maker's roundel under the windscreen, the model script on the cab panel |
 | yellow poles and rails, pale blue seats, light floor (owner's scheme) | the Enviro500 saloon photographed inside (another operator's) has grey poles, grey seats and a dark floor; the SBS Transit buses seen from outside show pale blue seats |
-| a "60 km/h" disc added on the rear (it is on every photographed rear of the fleet) | the same; say if it should come off |
+| no speed disc on the rear (the game never had one; the "Tail lamps" tile of the details sheet was rendered with a trial disc that has since been taken off) | a "60 km/h" disc on every photographed rear of the fleet; say if it should be added |
 | amber destination display with a via line | amber display, two lines with the number at the right (as the game) |
 
 ## Single-decker: Mercedes-Benz Citaro (O530 facelift, rigid, two doors)
