@@ -161,3 +161,20 @@ export function glowMaterial(color: string): THREE.MeshBasicMaterial {
   glowMats.set(color, m);
   return m;
 }
+
+const neonMats = new Map<string, THREE.MeshStandardMaterial>();
+/** exposed neon tube: clear glass by day with a hint of its colour, burning in its colour at night */
+export function neonMaterial(color: string): THREE.MeshStandardMaterial {
+  let m = neonMats.get(color);
+  if (m) return m;
+  const day = new THREE.Color(color).lerp(new THREE.Color('#e9e6df'), 0.8);
+  m = new THREE.MeshStandardMaterial({ color: day, roughness: 0.15, metalness: 0, emissive: color, emissiveIntensity: 1 });
+  m.name = 'sign:neon';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSignNight = SIGN_NIGHT;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSignNight;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= mix( 0.0, 9.0, uSignNight );');
+  };
+  m.customProgramCacheKey = () => 'sign-neon';
+  neonMats.set(color, m);
+  return m;
+}

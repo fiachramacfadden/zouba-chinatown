@@ -619,8 +619,8 @@ function surface(s: SignSpec, I: SurfIn): Surf {
       pixel(p, x, y, a1, a2, _din, dout) {
         const n = fbm(x * 4, y * 4, 4, sd), fnz = fbm(x * 90, y * 90, 3, sd + 1);
         let c: RGB = plaster ? mix(bg, scale(bg, 0.86), clamp01(n * 0.6 + (fnz - 0.5) * 0.3)) : mix(bg, desat(scale(bg, 1.08), 0.3), clamp01(age * n * 0.7));
-        const dirt = runs(x, y, hM, sd) * (0.2 + age * 0.6);
-        c = mix(c, GRIME, dirt * (plaster ? 0.35 : 0.45));
+        const dirt = (plaster ? runs(x, y, hM, sd) : streaks(x, y, wM, hM, sd + 4)) * (0.2 + age * 0.6);
+        c = mix(c, GRIME, dirt * (plaster ? 0.35 : 0.4));
         // rain carries dirt and metal stain down from each letter; a clean shadow stays right behind it
         const stain = sstep(0.05, 0.0, dout) * (1 - a1) * age;
         c = mix(c, s.variant === 'brass' ? [0.3, 0.33, 0.2] : GRIME, stain * 0.3);
