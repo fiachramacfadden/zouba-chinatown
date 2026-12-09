@@ -1,0 +1,31 @@
+{
+  "temple_massing": {
+    "title": "Buddha Tooth Relic Temple: massing",
+    "subtitle": "Hero landmark, src/game/landmarks/hero/. Rendered with the game's sky, sun, tone curve and post chain (tools/workshop). Bars: heights measured on the 2024-01-22 photograph (P1), drawn on the planes they were measured on.",
+    "images": [
+      ["heroTemple/after-lod0-street_overlay.png", "From across South Bridge Rd (about the P1 camera: 40 m out, eye height). Bars = measured heights, see legend"],
+      ["heroTemple/after-lod0-street.png", "Same view without the bars"],
+      ["heroTemple/after-lod0-corner.png", "From the Sago St corner"],
+      ["heroTemple/after-lod0-top.png", "From above (not a street view): roofs, wings, roof pavilions, the pagoda and its spire"]
+    ],
+    "numbers": [
+      "Bars, measured (P1) vs model: porch eave 5.6 / 5.61 m (cyan, low), tower balcony 6.0 / 6.35 (green), tower eave 10.2 / 10.29 (yellow), tower ridge 11.7 / 11.89 (orange), skirt eave 15.2 / 15.22 (magenta), balcony 18.3 / 18.3 (cyan), top eave 23.0 / 23.09 (yellow), wing ridge 26.7 / 26.69 (orange), roof pavilions 30.5 / 30.65 (green), spire 37.966 (published) / 37.97 (magenta).",
+      "Across the wings 24.5 m (P1: 23-25 m). Facade 30 m on the old footprint and placement (src/game/buddhaTooth.ts frame).",
+      "Hero level: {after-lod0.tris} triangles ({after-lod0.mergedTris} merged, {after-lod0.instancedTris} instanced), {after-lod0.meshes} draw calls, {after-lod0.textures} textures ({after-lod0.textureMB} MB), max {after-lod0.maxSamplersPerMaterial} samplers per material, geometry {after-lod0.geometryMB} MB.",
+      "230 dimensions with method and error: docs/landmarks/MEASUREMENTS.md."
+    ],
+    "differs": [
+      "Not compared with a photograph in this pass: the reference images could not be opened from this session (network policy), so the bars are the earlier pass's measurements and the side-by-side is missing.",
+      "The rooftop Ten Thousand Buddhas Pagoda is hidden behind the wings' roof pavilions from the street; the sources say its top tier shows from the street. The pavilions' positions are a guess.",
+      "Upper storeys read as large plain cream panels with few windows; the real bay rhythm and window count were not measured.",
+      "The ground hall is 8.2 m high inside (published) but the model's ground storey is 5.6 m to the porch eave; the outside may carry a mezzanine line not modelled.",
+      "Facade width is the old 30 m cap; the plot is about 60 m along South Bridge Rd. Side and back elevations are not measured at all.",
+      "Tower balcony sits 0.35 m above its measured 6.0 m (it shares the upper block's floor line)."
+    ],
+    "refs": [
+      "P1: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple,_Singapore,_20240122_0832_2927.jpg (2024-01-22, CC BY 4.0, Jakub Halun)",
+      "P2: https://commons.wikimedia.org/wiki/File:Buddha_Tooth_Relic_Temple_14-05-2024(1).jpg (2024-05-14, CC BY-SA 4.0, LN9267)",
+      "Height 37.966 m: https://bjzhuhe.com/index.php?a=show&c=index&catid=5&id=155&m=content"
+    ]
+  }
+}
