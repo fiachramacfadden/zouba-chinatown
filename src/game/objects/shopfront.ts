@@ -18,7 +18,7 @@ import { tube } from './kitExtra';
  * look-only sets shows (the shutter's section, bolts and coil) is built to the common 75 mm
  * curved-lath shutter and is listed there as unverified.
  */
-export type ShopType = 'souvenir' | 'provision' | 'eating';
+export type ShopType = 'souvenir' | 'provision' | 'eating' | 'restaurant' | 'medicine' | 'tailor' | 'changer';
 export type ShutterState = 'open' | 'half' | 'closed';
 export type Q = 0 | 1 | 2;
 

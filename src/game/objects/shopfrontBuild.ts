@@ -4,7 +4,7 @@ import { objectMaterial } from './materials';
 import { addItem, type Bins } from './kioskGoods';
 import { isShutterUv, newMeshers, roomFrame, services, shell, shutter, shutterTint, SHUT, type Q, type ShopfrontSpec } from './shopfront';
 import { box, flat, SFR } from './shopfront';
-import { SG, SW, stockShop, type Plan } from './shopfrontStock';
+import { SG, SW, stockShop, type Plan, type Slot } from './shopfrontStock';
 
 /**
  * Assembles one shop front at one level of detail and gives it its materials.
@@ -25,6 +25,8 @@ export interface ShopfrontGeometry {
   parts: { name: string; geometry: THREE.BufferGeometry; mat: MatKey }[];
   plan: Plan;
   count: Record<string, number>;
+  /** places for people (local frame), for the crowd system */
+  slots: Slot[];
   tris: number;
 }
 export type MatKey = 'front' | 'goods' | 'kfit' | 'kgoods' | 'ksoft' | 'kplush' | 'tube' | 'glass' | 'shadow';
@@ -102,7 +104,7 @@ export function shopfrontGeometry(sp: ShopfrontSpec, q: Q): ShopfrontGeometry {
   for (const it of st.items) addItem(bins, it);
   const all: [string, Mesher, MatKey][] = [['sfFront', ms.F, 'front'], ['sfGoods', ms.G, 'goods'], ['sfKfit', K, 'kfit'], ['sfKgoods', bins.A, 'kgoods'], ['sfKsoft', bins.S, 'ksoft'], ['sfKplush', bins.P, 'kplush'], ['sfTube', ms.L, 'tube'], ['sfGlass', ms.X, 'glass'], ['sfShadow', ms.Sh, 'shadow']];
   const parts = all.filter(([, m]) => m.vertexCount > 0).map(([name, m, mat]) => ({ name, geometry: mat === 'front' ? addTint(addLight(m.build(), sp), sp) : addLight(m.build(), sp), mat }));
-  return { parts, plan: st.plan, count: st.count, tris: parts.reduce((a, p) => a + triCount(p.geometry), 0) };
+  return { parts, plan: st.plan, count: st.count, slots: st.slots, tris: parts.reduce((a, p) => a + triCount(p.geometry), 0) };
 }
 
 // ---- materials --------------------------------------------------------------------------------------

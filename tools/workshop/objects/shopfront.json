@@ -1,5 +1,5 @@
 {
- "title": "Hero shop front: the opening between two piers (souvenir, provision, eating house; open, half, closed)",
+ "title": "Hero shop front: the opening between two piers (souvenir, provision, eating house, medicine hall, tailor, money changer, restaurant; open, half, closed)",
  "noBefore": true,
  "shots": {
   "context": {
@@ -245,6 +245,110 @@
     0.1
    ],
    "fov": 42
+  },
+  "medFront": {
+   "pos": [
+    0.0,
+    1.6,
+    4.6
+   ],
+   "target": [
+    0.0,
+    1.45,
+    0.0
+   ],
+   "fov": 55
+  },
+  "medThreeq": {
+   "pos": [
+    -2.7,
+    1.65,
+    3.4
+   ],
+   "target": [
+    -0.3,
+    1.2,
+    -0.6
+   ],
+   "fov": 50
+  },
+  "tailFront": {
+   "pos": [
+    0.0,
+    1.6,
+    4.6
+   ],
+   "target": [
+    0.0,
+    1.45,
+    0.0
+   ],
+   "fov": 55
+  },
+  "tailThreeq": {
+   "pos": [
+    2.7,
+    1.65,
+    3.4
+   ],
+   "target": [
+    0.3,
+    1.2,
+    -0.6
+   ],
+   "fov": 50
+  },
+  "chgFront": {
+   "pos": [
+    0.0,
+    1.6,
+    4.6
+   ],
+   "target": [
+    0.0,
+    1.45,
+    0.0
+   ],
+   "fov": 55
+  },
+  "chgThreeq": {
+   "pos": [
+    2.7,
+    1.65,
+    3.4
+   ],
+   "target": [
+    0.3,
+    1.2,
+    -0.6
+   ],
+   "fov": 50
+  },
+  "restFront": {
+   "pos": [
+    0.0,
+    1.6,
+    4.6
+   ],
+   "target": [
+    0.0,
+    1.45,
+    0.0
+   ],
+   "fov": 55
+  },
+  "restThreeq": {
+   "pos": [
+    2.7,
+    1.65,
+    3.4
+   ],
+   "target": [
+    0.3,
+    1.2,
+    -0.6
+   ],
+   "fov": 50
   }
  },
  "refs": [],
