@@ -460,6 +460,17 @@ export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, o
     (window as unknown as { __waoPng: string }).__waoPng = cv.toDataURL('image/png');
   }
 
+  // A small page copy of the roof heights (1024 px, 1 MB) for the camera's eye adaptation: is there a roof overhead?
+  try {
+    const px = new Uint8Array(N * N * 4);
+    renderer.readRenderTargetPixels(outRT, 0, 0, N, N, px);
+    const M = COVER_N, k = N / M;
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) coverField[j * M + i] = px[(Math.floor(j * k) * N + Math.floor(i * k)) * 4];
+    coverReady = true;
+  } catch {
+    coverReady = false;
+  }
+
   // 4. Copy into the texture every material already samples (same object, so no recompiles).
   if (waoTexture.image.width !== N) {
     waoTexture.dispose();
@@ -474,6 +485,21 @@ export function bakeWorldAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, o
   renderer.autoClear = prevAutoClear;
   renderer.shadowMap.autoUpdate = prevShadow;
   return performance.now() - t0;
+}
+
+const COVER_N = 1024;
+const coverField = new Uint8Array(COVER_N * COVER_N);
+let coverReady = false;
+/** 0..1: how much of the spot round (x, z) has a roof at least 0.6 m above height y (five-foot ways, halls, canopies). */
+export function roofOverhead(x: number, y: number, z: number): number {
+  if (!coverReady) return 0;
+  let c = 0;
+  for (const [dx, dz] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) {
+    const i = Math.floor(((x + dx - BOX_X0) / BOX_SIZE) * COVER_N), j = Math.floor(((z + dz - BOX_Z0) / BOX_SIZE) * COVER_N);
+    if (i < 0 || j < 0 || i >= COVER_N || j >= COVER_N) continue;
+    if ((coverField[j * COVER_N + i] / 255) * HMAX > y + 0.6) c += 0.2;
+  }
+  return c;
 }
 
 export interface NightLight {

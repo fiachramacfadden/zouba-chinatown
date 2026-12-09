@@ -10,7 +10,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { PhotoMode } from './photoMode';
 import { setSkylineFallback } from './skyline';
 import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } from './renderPipeline';
-import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, sunBox, waoParams } from './worldAO';
+import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, roofOverhead, sunBox, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { sgtDate, sunPosition } from './env/sunPosition';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
@@ -1358,6 +1358,8 @@ export class GameEngine {
     );
   }
 
+  private adaptAt = 0;
+  private adaptNow = 1;
   private updateSunShadowFollow() {
     // The box sits ahead of the camera (little of it is wasted behind the viewer) and moves in whole
     // steps of the shadow map's own grid, measured in the light's view, so shadow edges never crawl.
@@ -1382,6 +1384,17 @@ export class GameEngine {
     this.sunLight.position.set(tx + SUN_OFFSET.x, ty + SUN_OFFSET.y, tz + SUN_OFFSET.z);
     // past the box the height field carries the building shadows (worldAO.ts FAR_SUN), once it is baked
     sunBox.set(tx, ty, tz, waoParams.x > 0 ? half : 0);
+    // Eye adaptation: under a roof by day (a five-foot way, the hawker hall, a room) the exposure opens up over
+    // about a second, as an eye or a camera does, so shade lit at a fifth of the street is still readable.
+    {
+      const now = performance.now();
+      const dt = Math.min(0.2, (now - this.adaptAt) / 1000);
+      this.adaptAt = now;
+      const c = this.camera.position;
+      const target = this.timeOfDay === 'day' ? 1 + 0.9 * roofOverhead(c.x, c.y, c.z) : 1;
+      this.adaptNow += (target - this.adaptNow) * (1 - Math.exp(-dt / 0.7));
+      this.pipeline.setAdapt(this.adaptNow);
+    }
   }
 
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
