@@ -854,6 +854,9 @@ export function companionPath(w: WalkPath, side: number): WalkPath {
 
 // ------------------------------------------------------------------ Rocketbox avatars (Singapore faces)
 
+/** Bodies whose alpha cards (rb_hair) are only eyelashes, not hair. */
+const RB_LASH_CARDS = new Set(['mf_abaya', 'Female_Adult_10']);
+
 /**
  * Microsoft Rocketbox avatars (MIT licence) with East Asian, Malay and South Asian faces, converted from FBX
  * to meshopt GLB with Biped bones renamed to the Mixamo names the engine uses (RightArm, LeftUpLeg, Head...).
@@ -1193,7 +1196,8 @@ function teeMaterial(src: THREE.MeshStandardMaterial, colour: string) {
 }
 
 /** Mask-driven recolour for the wider crowd (crowdCatalog.ts): up to two garments or hair / headscarf per material. */
-interface Slot { colour: THREE.Color | null; lum: number; channel: [number, number, number] }
+/** span: how far the texel's own shading may carry the new colour (hair keeps more of its strands than cloth its folds) */
+interface Slot { colour: THREE.Color | null; lum: number; channel: [number, number, number]; span?: [number, number] }
 const WHITE_MASK = (() => {
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   t.needsUpdate = true;
@@ -1201,7 +1205,7 @@ const WHITE_MASK = (() => {
 })();
 function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | null, a: Slot, b: Slot | null) {
   const hex = (x: Slot | null) => (x?.colour ? x.colour.getHexString() : '-');
-  return cached(`rbx|${src.uuid}|${hex(a)}|${hex(b)}`, () => {
+  return cached(`rbx|${src.uuid}|${hex(a)}|${hex(b)}|${a.span ?? ''}`, () => {
     const m = src.clone();
     const u = {
       uZbMask: { value: mask ?? WHITE_MASK },
@@ -1209,11 +1213,13 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
       uZbAOn: { value: new THREE.Vector3(...a.channel).multiplyScalar(a.colour ? 1 : 0) },
       uZbB: { value: b?.colour ?? new THREE.Color() }, uZbBLum: { value: Math.max(b?.lum ?? 1, 0.004) },
       uZbBOn: { value: new THREE.Vector3(...(b?.channel ?? [0, 0, 0])).multiplyScalar(b?.colour ? 1 : 0) },
+      uZbASpan: { value: new THREE.Vector2(...(a.span ?? [0.3, 1.7])) },
+      uZbBSpan: { value: new THREE.Vector2(...(b?.span ?? [0.3, 1.7])) },
     };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uZbMask;\nuniform vec3 uZbA;\nuniform vec3 uZbB;\nuniform float uZbALum;\nuniform float uZbBLum;\nuniform vec3 uZbAOn;\nuniform vec3 uZbBOn;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uZbMask;\nuniform vec3 uZbA;\nuniform vec3 uZbB;\nuniform float uZbALum;\nuniform float uZbBLum;\nuniform vec3 uZbAOn;\nuniform vec3 uZbBOn;\nuniform vec2 uZbASpan;\nuniform vec2 uZbBSpan;')
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 {
@@ -1223,8 +1229,8 @@ function crowdMaterial(src: THREE.MeshStandardMaterial, mask: THREE.Texture | nu
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float wa = clamp(dot(zm, uZbAOn), 0.0, 1.0);
   float wb = clamp(dot(zm, uZbBOn), 0.0, 1.0);
-  c = mix(c, uZbA * clamp(lum / uZbALum, 0.3, 1.7), wa);
-  diffuseColor.rgb = mix(c, uZbB * clamp(lum / uZbBLum, 0.3, 1.7), wb);
+  c = mix(c, uZbA * clamp(lum / uZbALum, uZbASpan.x, uZbASpan.y), wa);
+  diffuseColor.rgb = mix(c, uZbB * clamp(lum / uZbBLum, uZbBSpan.x, uZbBSpan.y), wb);
 }
 #endif`);
     };
@@ -1400,6 +1406,17 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
     if (!got) return;
     const sc = got[0].scene as THREE.Object3D;
     let hairLum = 0.02;
+    // The hair cards come out of the conversion as flat dark slabs over the crown and down the back (patchy,
+    // camouflage-like); the head textures already paint the hair, so the cards are dropped. Kept: a headscarf's
+    // fringe (its cards are the scarf) and the bodies whose cards are only eyelashes.
+    const slot = b.crowd?.headSlot ?? RB_LEGACY_MASK.get(b.name)?.headSlot;
+    if (slot !== 'scarf' && !RB_LASH_CARDS.has(b.name)) {
+      const cards: THREE.Object3D[] = [];
+      sc.traverse((o: any) => {
+        if (o.isMesh && (o.material as THREE.Material)?.name === 'rb_hair') cards.push(o);
+      });
+      for (const o of cards) o.removeFromParent();
+    }
     sc.traverse((o: any) => {
       if (!o.isMesh) return;
       const m = o.material as THREE.MeshStandardMaterial;
@@ -1518,10 +1535,10 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
         slots = {
           top: { colour: cw.top ? top : null, lum: cw.topLum, channel: [1, 0, 0] },
           bottom: { colour: cw.bottom ? bottom : null, lum: cw.bottomLum, channel: [0, 1, 0] },
-          head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1] } : null,
+          head: hcol ? { colour: hcol, lum: cw.headLum, channel: [0, 0, 1], span: [0.15, 3.2] } : null,
           // alpha cards: hair and lashes, or the headscarf's lace fringe (Female_Adult_06); Female_Adult_10's cards are
           // only her lashes
-          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1] } : null,
+          hair: hcol ? { colour: hcol, lum: src.hairLum, channel: [1, 1, 1], span: [0.15, 3.2] } : null,
         };
         picker.record(src.body, variant, mo.at);
       } else if (picked) picker.record(picked, `${tee ?? ''}|${jeans ?? ''}`, mo.at);
@@ -1573,6 +1590,8 @@ export async function loadRocketbox(loadGltf: (url: string) => Promise<any>, opt
       }
       model.userData.rocketbox = name;
       if (child) model.userData.child = true;
+      // (elders take a hurried step back from a car instead of diving aside: GameEngine reads it off person.obj)
+      if (src.body.age === 'elder') model.userData.zbAge = 'elder';
       hd.track(model);
       return { model, clips: src.clips ?? (female ? F : M), hip: src.hip * f, child };
     },

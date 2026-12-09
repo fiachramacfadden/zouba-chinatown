@@ -30,7 +30,7 @@ export const rbPolish = { value: 1 };
 export function rbSkinShader(sh: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }) {
   sh.uniforms.zbPolish = rbPolish;
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float zbPolish;\nfloat zbSkin = 0.0;\nfloat zbEye = 0.0;')
+    .replace('#include <common>', '#include <common>\nuniform float zbPolish;\nfloat zbSkin = 0.0;\nfloat zbEye = 0.0;\nfloat zbHair = 0.0;\nvec3 zbHairCol = vec3(0.0);')
     .replace(
       '#include <color_fragment>',
       `#include <color_fragment>
@@ -45,6 +45,11 @@ export function rbSkinShader(sh: { fragmentShader: string; uniforms: Record<stri
   vec2 euv = vMapUv;
   zbEye = step(0.205, euv.x) * step(euv.x, 0.322) * step(0.009, euv.y) * step(euv.y, 0.127);
   zbSkin *= 1.0 - zbEye;
+  // hair: the head maps carry 1 - hair / 2 in alpha (tools/rocketbox-hairfix.py); opaque all the same
+  zbHair = clamp(2.0 * (1.0 - diffuseColor.a / max(opacity, 1e-3)), 0.0, 1.0) * zbPolish;
+  diffuseColor.a = opacity;
+  zbHairCol = diffuseColor.rgb;
+  zbSkin *= 1.0 - zbHair;
 #endif
   zbSkin *= zbPolish;
   zbEye *= zbPolish;
@@ -55,7 +60,15 @@ export function rbSkinShader(sh: { fragmentShader: string; uniforms: Record<stri
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.56), zbSkin);
-roughnessFactor = mix(roughnessFactor, 0.25, zbEye); // a soft wet sheen; sharper turns brown irises milky in the sky reflection`,
+roughnessFactor = mix(roughnessFactor, 0.25, zbEye); // a soft wet sheen; sharper turns brown irises milky in the sky reflection
+roughnessFactor = mix(roughnessFactor, 0.85, zbHair); // hair's sheen is the strand highlight below, not a plastic gloss`,
+    )
+    .replace(
+      '#include <lights_fragment_begin>',
+      THREE.ShaderChunk.lights_fragment_begin.replace(
+        /RE_Direct\( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight \);/g,
+        '$&\n\t\tzbHairSpec( directLight, geometryNormal, geometryViewDir, reflectedLight );',
+      ),
     )
     .replace(
       '#include <lights_physical_pars_fragment>',
@@ -70,9 +83,39 @@ roughnessFactor = mix(roughnessFactor, 0.25, zbEye); // a soft wet sheen; sharpe
       ).replace(
         'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n}',
         'reflectedLight.directDiffuse += zbDiffuseIrr * BRDF_Lambert( material.diffuseColor );\n}',
-      ),
+      ) + HAIR_SPEC,
     );
 }
+
+/**
+ * Hair: a Kajiya-Kay strand highlight (Scheuermann's two shifted lobes): a narrow white one toward the tips and a
+ * broader one tinted by the hair's own colour toward the roots. The strands are taken to run down the head (the
+ * surface tangent nearest world down), which holds for the short and tied-back hair of the Rocketbox heads. The
+ * strand texture modulates it, so it breaks up along the strands instead of reading as a plastic band.
+ */
+const HAIR_SPEC = `
+void zbHairSpec( const in IncidentLight directLight, const in vec3 N, const in vec3 V, inout ReflectedLight rl ) {
+	if ( zbHair < 0.01 ) return;
+	vec3 up = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+	vec3 T = up - N * dot( N, up );
+	float tl = length( T );
+	if ( tl < 1e-3 ) return;
+	T /= tl;
+	vec3 H = normalize( directLight.direction + V );
+	float nl = smoothstep( -0.1, 0.45, dot( N, directLight.direction ) );
+	float d1 = dot( normalize( T + N * 0.12 ), H );
+	float d2 = dot( normalize( T - N * 0.10 ), H );
+	float s1 = pow( sqrt( max( 0.0, 1.0 - d1 * d1 ) ), 110.0 );
+	float s2 = pow( sqrt( max( 0.0, 1.0 - d2 * d2 ) ), 22.0 );
+	float lum = dot( zbHairCol, vec3( 0.2126, 0.7152, 0.0722 ) );
+	float strand = 0.6 + 0.4 * smoothstep( 0.002, 0.03, lum );
+	vec3 tint = normalize( zbHairCol + 1e-4 ) * 1.7320508;
+	// fair and grey hair scatter more of the light diffusely: a softer highlight on them
+	float k = 1.0 - 0.7 * smoothstep( 0.04, 0.25, lum );
+	vec3 spec = ( vec3( 0.085 ) * s1 + 0.055 * tint * s2 ) * k;
+	rl.directSpecular += directLight.color * nl * zbHair * strand * spec;
+}
+`;
 
 /**
  * The Rocketbox colour maps are uploaded as plain RGBA8 and decoded from sRGB here: an SRGB8_ALPHA8 upload of
