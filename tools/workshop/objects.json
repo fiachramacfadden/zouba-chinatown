@@ -14,20 +14,20 @@
   },
   "objects": {
     "heritageLamp": {
-      "title": "1. Heritage lamp post, twin lantern heads (Pagoda St, Trengganu St)",
+      "title": "1. Heritage lamp post, twin swan-neck lanterns (Pagoda St, Trengganu St)",
       "shots": {
         "context": {
           "pos": [
-            3.6,
+            4.6,
             1.65,
-            4.6
+            3.0
           ],
           "target": [
             0,
-            3.3,
+            2.55,
             0
           ],
-          "fov": 62
+          "fov": 58
         },
         "threeq": {
           "pos": [
@@ -76,74 +76,119 @@
         },
         "head": {
           "pos": [
-            1.3,
-            5.2,
-            2.2
+            2.6,
+            2.6,
+            0.5
           ],
           "target": [
             0,
-            6.15,
-            0.55
+            4.1,
+            0.08
           ],
-          "fov": 40
+          "fov": 36
         },
         "plate": {
           "pos": [
-            0.62,
-            2.0,
-            0.3
+            0.75,
+            1.95,
+            0.18
           ],
           "target": [
-            0.08,
+            0.05,
             2.2,
             0
           ],
           "fov": 40
+        },
+        "lantern": {
+          "pos": [
+            0.9,
+            3.25,
+            -1.25
+          ],
+          "target": [
+            0,
+            3.55,
+            -0.42
+          ],
+          "fov": 34
         }
       },
       "refs": [
         {
-          "page": "https://commons.wikimedia.org/wiki/File:2016_Singapur,_Chinatown,_Ulica_Pagody_(01).jpg",
-          "date": "2016-02-09",
-          "licence": "on the file page (not read this run)",
-          "note": "Pagoda St, twin heads"
-        },
-        {
           "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
           "date": "2025-02-24",
           "licence": "CC BY-SA 4.0 (Bahnfrend)",
-          "note": "Pagoda St, twin heads"
+          "note": "post over the kiosk roofs, left side, mid distance"
         },
         {
-          "page": "https://commons.wikimedia.org/wiki/File:Temple_Street,_Singapore,_2018_(01).jpg",
-          "date": "2018-10-05",
-          "licence": "on the file page (not read this run)",
-          "note": "Temple St"
+          "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
+          "date": "2025-02-24",
+          "licence": "CC BY-SA 4.0 (Bahnfrend)",
+          "note": "clearest head: arms, lanterns, ladder bar (measured from this)"
         },
         {
-          "page": "https://commons.wikimedia.org/wiki/File:Trengganu_Street,_Singapore,_2025_(01).jpg",
-          "date": "2025",
-          "licence": "on the file page (not read this run)",
-          "note": "Trengganu St"
+          "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(03).jpg",
+          "date": "2025-02-24",
+          "licence": "CC BY-SA 4.0 (Bahnfrend)",
+          "note": "column with stencilled 8, tape, outrigger rod; a second post beyond"
         }
       ],
       "fallsShort": [
-        "NOT compared with the photographs this run: Wikimedia Commons was unreachable from the build machine. Overall proportions are those of the earlier model, which was measured from the photos above.",
-        "Unverified against photos: the service door and its two locks, the neck grub screws, the clamp boss under the arms, the scroll clips, and the number plate (design, height 2.2 m, banding straps).",
-        "The number plate shows 11 on every post (LTA numbers exist per post in lamp_posts.json; per-post digits are not wired).",
-        "Known defect: a thin pale line runs round each end of the fluted drum in the close-up (a baking artefact at the flute run-out, cause not found yet).",
-        "Chips are sparse and small; no stickers, cable ties or festive-banner fixings. Flute arrises soften below 1 mm.",
-        "Lantern panes are opaque opal (no see-through lamp, gear tray or reflector inside).",
-        "Not yet seen in the running game on a GPU (LOD switching and knock-over were only type-checked)."
+        "The bottom metre (cast base, fluted drum, service door) is not visible in any reference photo: kiosks and people hide it. It is kept as modelled earlier, drawn slimmer, and is unverified.",
+        "Height is estimated from people and kiosk roofs in photo (03): head casting about 4.15 m, high crook about 4.8 m. Could be 0.3 m out.",
+        "Inside the lantern the photos show only a pale underside to the roof; the reflector, holder and opal lamp are a plausible fit, not a copy. No separate wire cage is visible, so none is modelled.",
+        "Paint colour: the photos read dark olive-grey in shade and warmer in sun; the render is a little cleaner and more even than the real column, which has blotchy touch-ups.",
+        "Glass is alpha-blended: it shows sky reflection only weakly, and no refraction.",
+        "The festive light strings and their wiring on the outrigger are not modelled (only the rod, clamp band and tape wrap).",
+        "Per-post numbers are wired from the LTA survey number; the real stencil on Pagoda St may follow a different numbering. Repeated figures (11, 22) on a knocked-over post: only one decal falls with it.",
+        "Not yet seen in the running game on a GPU (LOD switching, transparency order of the panes against other glass)."
       ],
       "baseNote": "origin/am-integrate2",
       "sheetExtra": [
         "head",
+        "lantern",
         "plate"
       ],
       "numbers": [
-        "twin-head post; a single-head post is about two thirds of these",
-        "textures: hlamp_base and hlamp_top (albedo, normal, ORM at 1024 each), hlamp_glass_e 256, detail_castpaint 256 shared; 0.3 MB on disk as WebP"
+        "twin-head post; a single-head post has the high arm only",
+        "textures: hlamp_base and hlamp_top (albedo, normal, ORM at 1024 each), hlamp_glass_a 256 (pane film, alpha), hlamp_digits_a 512 (stencil figures, alpha), detail_castpaint 256 shared; at most 4 samplers per material"
+      ],
+      "refCrops": [
+        {
+          "file": "lamp_post/lamp_post_2.jpg",
+          "box": [
+            1240,
+            100,
+            1480,
+            460
+          ],
+          "credit": "Pagoda Street, Singapore, 2025 (02), Bahnfrend, CC BY-SA 4.0"
+        },
+        {
+          "file": "lamp_post/lamp_post_3.jpg",
+          "box": [
+            200,
+            150,
+            520,
+            560
+          ],
+          "credit": "Pagoda Street, Singapore, 2025 (03), Bahnfrend, CC BY-SA 4.0"
+        },
+        {
+          "file": "lamp_post/lamp_post_3.jpg",
+          "box": [
+            280,
+            480,
+            460,
+            760
+          ],
+          "credit": "same photograph: column, number, tape"
+        }
+      ],
+      "refBeside": [
+        "head",
+        "lantern"
       ]
     }
   }

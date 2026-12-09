@@ -43,10 +43,12 @@ const BUILD: Builders = {
       g.add(glass);
       return g;
     }
-    const { buildHeritageLamp } = await import('../../src/game/objects/heritageLamp');
+    const { buildHeritageLamp, buildLampDigit } = await import('../../src/game/objects/heritageLamp');
     const lamp = buildHeritageLamp({ twin: true });
     lamp.setNight(o.night);
-    return lamp.lods[o.lod].toGroup();
+    const grp = lamp.lods[o.lod].toGroup();
+    grp.add(buildLampDigit(8).lods[o.lod].toGroup());
+    return grp;
   },
 };
 

@@ -47,8 +47,44 @@ def main():
     rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
     rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
     rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
-    extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:2]
-    rows.append(('AFTER: details, LOD 1 and LOD 2 at 2 m', extra + [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2')]))
+    extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:4]
+    if extra:
+        rows.append(('AFTER, LOD 0: details', extra))
+    rows.append(('AFTER: LOD 1 and LOD 2 at 2 m and at 5 m', [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2'), (img('after-lod1-context', small), 'LOD 1'), (img('after-lod2-context', small), 'LOD 2')]))
+    # Reference crops beside the render. The photographs are look-only: with ZB_REFS=<dir of the
+    # refs-lookonly checkout> the crops are pasted in and the sheet goes to out/ (never commit
+    # that one); without it the row lists what to look at.
+    crops = cfg.get('refCrops', [])
+    refs_dir = os.environ.get('ZB_REFS')
+    if crops:
+        ims = []
+        rh = 620
+        for c in crops[:4]:
+            fp = os.path.join(refs_dir, c['file']) if refs_dir else None
+            if fp and os.path.exists(fp):
+                im = Image.open(fp).convert('RGB').crop(tuple(c['box']))
+                im = im.resize((max(1, int(im.width * rh / im.height)), rh), Image.LANCZOS)
+                ims.append((im, 'PHOTO: ' + c['credit']))
+            else:
+                im = Image.new('RGB', (small, rh), (40, 41, 44))
+                dr = ImageDraw.Draw(im)
+                for i, t in enumerate(['reference photograph (look-only,', 'not stored in this branch):', c['file'], 'crop ' + str(c['box'])] + textwrap.wrap(c['credit'], 44)):
+                    dr.text((14, 60 + i * 28), t, font=FS, fill=dim)
+                ims.append((im, 'PHOTO (not embedded)'))
+        used = sum(i.width for i, _ in ims) + pad * (len(ims) + 1)
+        for name in cfg.get('refBeside', ['head']):
+            p2 = os.path.join(d, 'after-lod0-%s.png' % name)
+            if not os.path.exists(p2):
+                continue
+            im = Image.open(p2).convert('RGB')
+            im = im.resize((int(im.width * rh / im.height), rh), Image.LANCZOS)
+            if used + im.width + pad > W:
+                break
+            ims.append((im, 'RENDER: ' + name))
+            used += im.width + pad
+        rows.insert(1, ('REFERENCE beside the render' + ('' if refs_dir else ' (photographs are look-only: build with ZB_REFS=<refs checkout> to see them side by side; that sheet is not committed)'), ims))
+        if refs_dir and len(sys.argv) <= 2:
+            out = os.path.join(d, 'sheet-with-refs.jpg')
 
     def tri(k):
         s = stats.get(k)

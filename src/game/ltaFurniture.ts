@@ -3,7 +3,7 @@ import { addSignalHead, PED_FLASH_END, PED_WALK_END, resetSignalHeads, signalClo
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, type RoadLike } from './streetscape';
 import { islandSpot, type KerbIsland } from './kerbIslands';
-import { buildHeritageLamp, HERITAGE_LAMP } from './objects/heritageLamp';
+import { buildHeritageLamp, buildLampDigit, HERITAGE_LAMP, HLAMP_NUMBER, lampNumberRadius } from './objects/heritageLamp';
 import { addInstancedLods, resetObjectLods } from './objects/lod';
 import { buildSignAtlas, faceForSign, plateName, STREET_CN, streetNameFace, type AtlasCell, type FaceSpec } from './ltaSignFaces';
 
@@ -810,7 +810,9 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
   {
     const L = 'lamp_posts';
     const std: THREE.Matrix4[] = [], dbl: THREE.Matrix4[] = [], her: THREE.Matrix4[] = [], her2: THREE.Matrix4[] = [];
-    for (const [x0, z0, , code] of data.lamps) {
+    // the post number stencilled on each heritage column (LTA lamp number): one decal per figure
+    const digits: THREE.Matrix4[][] = Array.from({ length: 10 }, () => []);
+    for (const [x0, z0, lampNo, code] of data.lamps) {
       if (!inDisc(x0, z0)) continue;
       const pre = String(code).slice(0, 5);
       const heritage = HERITAGE_ROADS.has(pre);
@@ -832,6 +834,11 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       const scale = heritage ? 1 : MAIN_ROADS.has(pre) ? 1.0 : 0.82;
       const mm = mat(s.x, PAVE_Y, s.z, yaw, scale, scale, scale);
       (heritage ? (twin ? her2 : her) : twin ? dbl : std).push(mm);
+      if (heritage) {
+        const figs = String(lampNo ?? '').replace(/\D/g, '').slice(0, 3);
+        const step = (HLAMP_NUMBER.w * 0.92) / lampNumberRadius();
+        for (let i = 0; i < figs.length; i++) digits[+figs[i]].push(mat(s.x, PAVE_Y, s.z, yaw + (i - (figs.length - 1) / 2) * step, 1, 1, 1));
+      }
       lamps.push({ x: s.x, z: s.z, yaw, heritage });
       {
         const reach = (heritage ? HERITAGE_LANTERN.reach : 1.85) * scale, h = (heritage ? HERITAGE_LANTERN.y : 9.7) * scale;
@@ -859,10 +866,11 @@ export function buildLtaFurniture(o: LtaFurnitureOpts): LtaFurnitureStats {
       hl.setNight(n);
     };
     resetObjectLods();
-    const LEGACY: Record<string, string> = { hlampTop: 'ltaLampHeritage', hlampBase: 'ltaLampHeritageBase', hlampGlass: 'ltaLampGlass' };
+    const LEGACY: Record<string, string> = { hlampTop: 'ltaLampHeritage', hlampBase: 'ltaLampHeritageBase', hlampGlass: 'ltaLampGlass', hlampBulb: 'ltaLampBulb' };
     const lodName = (twin: boolean) => (part: string, lod: number) => LEGACY[part] + (twin ? 'Twin' : '') + (lod === 1 ? '' : 'L' + lod);
     meshes.push(...addInstancedLods({ scene, obj: hl, matrices: her, name: lodName(false), onBeforeRender: nightHook }));
     meshes.push(...addInstancedLods({ scene, obj: hl2, matrices: her2, name: lodName(true), onBeforeRender: nightHook }));
+    digits.forEach((list, d) => meshes.push(...addInstancedLods({ scene, obj: buildLampDigit(d), matrices: list, name: (_p, lod) => 'ltaLampNo' + d + (lod === 1 ? '' : 'L' + lod) })));
     if (lensA) lensA.onBeforeRender = nightHook;
   }
 
