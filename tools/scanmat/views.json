@@ -1,8 +1,8 @@
 [
- {"n": "pagodaE", "x": 80, "z": 305, "hdg": 120, "pitch": 4},
+ {"n": "pagodaE", "x": 36, "z": 277, "hdg": 119, "pitch": 3},
  {"n": "trengganu", "x": 76.3, "z": 152.7, "hdg": 29, "pitch": 8},
  {"n": "sbr", "x": -9.5, "z": 4.5, "hdg": 223, "pitch": -5},
- {"n": "maxwellTable", "x": -35.4, "z": -93.1, "hdg": -41.3, "pitch": -30, "h": 1.7, "fov": 60},
+ {"n": "maxwellTable", "x": -35.4, "z": -93.1, "hdg": -41.3, "pitch": -14, "h": 1.6, "fov": 65},
  {"n": "ffw150", "pre": "(()=>{const C=window.__zb.city;const a=-61*Math.PI/180;const dx=-Math.sin(a),dz=Math.cos(a);let best=null;for(const side of [1,-1])for(let k=-6;k<=6;k++){const bx=36+dx*k*2,bz=277+dz*k*2;const px=dz*side,pz=-dx*side;let d=0;for(;d<14;d+=0.2)if(C.isPointBlocked(bx+px*d,bz+pz*d,0.2))break;if(d<14&&(!best||d>best.d))best={d,x:bx+px*(d-0.9),z:bz+pz*(d-0.9)}}return best?{x:best.x,z:best.z}:null})()", "hdg": -61, "pitch": -8, "h": 1.5},
  {"n": "ffw30", "pre": "(()=>{const C=window.__zb.city;const a=-61*Math.PI/180;const dx=-Math.sin(a),dz=Math.cos(a);let best=null;for(const side of [1,-1])for(let k=-6;k<=6;k++){const bx=36+dx*k*2,bz=277+dz*k*2;const px=dz*side,pz=-dx*side;let d=0;for(;d<14;d+=0.2)if(C.isPointBlocked(bx+px*d,bz+pz*d,0.2))break;if(d<14&&(!best||d>best.d))best={d,x:bx+px*(d-0.9),z:bz+pz*(d-0.9)}}return best?{x:best.x,z:best.z}:null})()", "hdg": -61, "pitch": -12, "h": 0.3}
 ]

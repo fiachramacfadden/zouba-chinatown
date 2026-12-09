@@ -11,5 +11,5 @@ for t in medium low; do
   echo "== memprof $t before"; TIER=$t ENGINE=chrome ZB_BUILD_WAIT=900000 node tools/perf/memprof.mjs --out "$OUT/mem_${t}_before.json" > "$OUT/mem_${t}_before.log" 2>&1
   echo "== memprof $t after";  TIER=$t ENGINE=chrome ZB_BUILD_WAIT=900000 ZB_QUERY=scanMat=1 node tools/perf/memprof.mjs --out "$OUT/mem_${t}_after.json" > "$OUT/mem_${t}_after.log" 2>&1
 done
-echo "== texunits after"; ZB_QUERY=scanMat=1 node tools/gates/texunits.mjs > "$OUT/texunits_after.log" 2>&1; echo "exit $?" >> "$OUT/texunits_after.log"
+[ -n "${SKIP_GATE:-}" ] || { echo "== texunits after"; ZB_QUERY=scanMat=1 node tools/gates/texunits.mjs > "$OUT/texunits_after.log" 2>&1; echo "exit $?" >> "$OUT/texunits_after.log"; }
 echo "== done"

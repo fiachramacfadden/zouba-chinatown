@@ -460,7 +460,10 @@ if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
   { pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g); pk = 3; }
 ${paveScan ? `// tonal drift that never repeats (laying batches, wear): world-space macro variation on the paver sets
-if (pk < 3) pc *= mix(vec3(1.0), vec3(smMacro(pw * 0.8)) * vec3(1.0, 0.995, 0.985), 0.9);
+if (pk < 3) pc *= mix(1.0, smMacro(pw * 0.8), 0.9);
+// the grey set read faintly blue beside the 2025-02-24 Pagoda St photos (sunlit paving: blue 2 % under the mean
+// there, 1-2 % over it in the game): a small warm correction on the grey pavers only
+if (pk < 2) pc *= vec3(1.03, 1.01, 0.95);
 ` : ''}// scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
 float zbPaveR = slab ? slabR : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);

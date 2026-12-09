@@ -482,14 +482,14 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   // ---------------- Floors ----------------
   {
-    // ?scanMat=1: scanned glazed terracotta surface on every tile (world XZ, 1.2 m per repeat = one tile)
-    const fm = applyScan(new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'clay_tile', { uv: 'worldXZ', per: 1.2, hex: 0.6, albedo: 0.7, hue: 0.1, normal: 0.6, ao: 0.6 });
+    // ?scanMat=1: scanned glazed terracotta surface on every tile (world XZ, 0.6 m per repeat, faint)
+    const fm = applyScan(new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'clay_tile', { uv: 'worldXZ', per: 0.6, hex: 0.6, albedo: 0.3, hue: 0, normal: 0.5, ao: 0.4, macro: 0.6 });
     const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
     f.rotation.x = -Math.PI / 2;
     f.position.set(0, F + 0.006, 0);
     f.receiveShadow = true;
     mg.add(f);
-    const tm = applyScan(new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'clay_tile', { uv: 'worldXZ', per: 1.2, hex: 0.6, albedo: 0.8, hue: 0.2, normal: 0.6, ao: 0.6 });
+    const tm = applyScan(new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'clay_tile', { uv: 'worldXZ', per: 0.6, hex: 0.6, albedo: 0.35, hue: 0, normal: 0.5, ao: 0.4, macro: 0.6 });
     for (const ac of [-AISLE_CENTER, AISLE_CENTER]) {
       for (const half of [-1, 1]) {
         const t = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 31.0), tm);

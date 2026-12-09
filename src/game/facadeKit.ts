@@ -194,7 +194,7 @@ ${scan ? `
   vec3 sr = smHex(fkD).rgb / FK_MEAN;
   vec3 orm = ${own ? `vec3(1.0, ${scan.meanRough.toFixed(3)}, 0.5)` : 'smHex(fkR).rgb'};
   vec3 rr = mix(vec3(dot(sr, vec3(0.2126, 0.7152, 0.0722))), sr, 0.4);
-  diffuseColor.rgb *= clamp(mix(vec3(1.0), rr, ${(0.9 * detail).toFixed(3)}), vec3(0.62), vec3(1.3));
+  diffuseColor.rgb *= clamp(mix(vec3(1.0), rr, ${(0.55 * detail).toFixed(3)}), vec3(0.75), vec3(1.2));
   diffuseColor.rgb *= mix(1.0, orm.r, 0.85) * mix(1.0, smMacro(wc + vec2(vFkW.x * 0.37, 0.0)), ${detail.toFixed(3)});
   fkRough = clamp(orm.g / ${scan.meanRough.toFixed(3)} * 0.556, 0.0, 1.0);
   vec3 tx = vec3(0.377);` : `

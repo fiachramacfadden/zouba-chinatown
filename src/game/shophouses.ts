@@ -2230,8 +2230,9 @@ export async function buildShophouseLayer(
   add(upperB, plasterize(std({ map: atl.upper, vertexColors: true }), { detail: 0.6, base: 0 }), true, true, 'upper');
   add(goodsB, dayBounce(std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 })), false, false, 'goods');
   // ?scanMat=1: each tile's surface from a scanned glazed terracotta (ambientCG GlazedTerracotta001) over the
-  // painted tile layout and colours (uv is in units of 0.8 m, the scan covers 1.2 m)
-  floorB.forEach((fb, k) => add(fb, applyScan(std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'clay_tile', { per: 1.5, hex: 0.6, albedo: 0.8, hue: 0.15, normal: 0.6, ao: 0.6 }), false, false, 'ffw-floor'));
+  // painted tile layout and colours (uv is in units of 0.8 m; the scan is laid at 0.6 m so its glaze clouds read as
+  // small mottle, and kept faint: the photos show clean, even tiles worn mostly along the walking line)
+  floorB.forEach((fb, k) => add(fb, applyScan(std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'clay_tile', { per: 0.75, hex: 0.6, albedo: 0.3, hue: 0, normal: 0.5, ao: 0.4, macro: 0.5 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 240); // casts shadows
   add(brickB, brickMaterial(), true, true, 'brick', 0, 240);
