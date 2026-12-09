@@ -1,0 +1,23 @@
+{
+  "out": "docs/trees/shots/hero/tree_leaves.jpg",
+  "title": "Angsana hero tree: leaves, stage 1 (front-lit and back-lit at 40 cm, a spray at 1.5 m)",
+  "cols": 2,
+  "tiles": [
+    {"img": "out/trees/angsana/leafFront.png", "cap": "Front-lit: sun behind the camera, 45 degrees up. Waxy upper side (roughness 0.4-0.64 by the gloss map), curved shading normals across each blade."},
+    {"img": "out/trees/angsana/leafBack.png", "cap": "Back-lit: sun behind the leaves. Light through the blade where it is thin (veins and midrib stay dark), paler matte lower sides."},
+    {"img": "out/trees/angsana/spray.png", "cap": "A hanging spray at 1.5 m: imparipinnate leaves, 5-11 alternate leaflets on a sagging rachis, spiral 2/5 phyllotaxis along the shoot, flush at the tips, a few ageing, chewed and dusty leaflets.", "span": 2}
+  ],
+  "numbers": [
+    "Leaflet atlas 1024 px, 8 cells: 5 healthy, 1 insect-chewed, 1 ageing, 1 roadside-dusty. Outline from the botany: widest at 0.38 of the length, rounded base, acuminate tip 16 % of the length; 11 looping secondary vein pairs, reticulate tertiary veins.",
+    "Leaflets 70-110 x 35-55 mm (GlobinMed, JCU); rachis 12-22 cm (NTBG); 5-11 leaflets per leaf, odd, alternate.",
+    "Leaf material: 3 own textures (albedo, normal, aux = thickness / alpha / gloss). Hero tree: 66,924 leaves = 535,392 leaflets, 3.54 M triangles in 4 instanced draws (1 prototype with arched blades, 3 flat); crown occlusion per leaf from a 0.7 m leaf-area grid (Beer-Lambert, 10 directions)."
+  ],
+  "differs": [
+    "Not yet set beside a photograph (Commons blocked here). First comparisons: the Starr 2011 leaf photograph (EOL 30125782) and any Singapore street angsana from below.",
+    "Leaflets are rigid folded quads (4-8 triangles): at 40 cm the edges are straight between vertices and the blade does not ripple; real leaflets have a slightly wavy margin and the tip droops more.",
+    "No petiolule swelling (pulvinus) or leaflet stalk thickness; the rachis is a flat strip, not a grooved round stalk.",
+    "The ageing variant reads as painted-on yellow blotches; real senescence starts at the margin and along the veins.",
+    "Upper-side specular is a single broad lobe; real angsana leaves show a crisp sky reflection with a sheen of fine cuticle texture.",
+    "No flowers or pods on this capture (the flowering state exists in the data but is not modelled yet)."
+  ]
+}

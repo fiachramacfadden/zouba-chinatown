@@ -434,3 +434,13 @@ The sign faces themselves (lettering, lacquer, gilding, paint, acrylic) are pain
 | Geometry, lion sculpture, materials | Own code | Owned by the game | Built in code; nothing imported |
 | `textures/objects/hero_glaze*`, `hero_paint*`, `hero_gold*`, `hero_stone*`, `hero_weather.webp` | Own code (`tools/workshop/bake/recipes/heroTemple.ts`) | Owned by the game | Baked from procedural noise and drawn shapes; no photograph used |
 | Heights, materials, roof tiles (Japanese, Nara), gilt-bronze ornaments, 37.966 m height, OM end discs, door studs | `docs/landmarks/REFS.md` (temple's own site, design institute page, press) | facts only | Photographs are look-only and are not in the repository |
+
+## Hero street trees (src/game/trees/hero, opt-in ?herotrees=1)
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| Species chosen, reference heights and girths, positions | `trees.json` above (NParks Trees.SG) | as above | Angsana: median of the 12 on the five Chinatown roads (girth 3.0 m, 18-21 m). Yellow Flame: median of the 142 trees of 9 m and over in the window (girth 1.9-2.0 m, 12-15 m) |
+| Crown shape, bark, leaf and flower descriptions, leaflet sizes | NParks Flora & Fauna Web, PROSEA, Kew POWO, NTBG, JCU, GlobinMed, NParks Heritage Trees, NLB Infopedia, Wong Yew Kwan (Gardens' Bulletin) | facts only | every link in `docs/trees/REFS.md` |
+| Textures `public/textures/trees/hero/*` | made in this project (`tools/workshop/bake`) | owned by the game | no photographs or third-party images used |
+| Reference photographs | Wikimedia Commons files listed in `docs/trees/REFS.md` | CC BY / CC BY-SA (look-only) | not copied, cropped or traced into the repository |
+

@@ -1,0 +1,20 @@
+{
+ "out": "docs/trees/shots/hero/tree_street_yellowflame.jpg",
+ "title": "Yellow Flame hero tree: crown and street, stage 1",
+ "cols": 2,
+ "tiles": [
+  {"img": "out/trees/yellowFlame/street.png", "cap": "From across the road, the game's noon light, in the grass verge."},
+  {"img": "out/trees/yellowFlame/street-flower.png", "cap": "The same in flower."},
+  {"img": "out/trees/yellowFlame/pavement.png", "cap": "Under the crown on the footpath: the fine bipinnate foliage throws a fine dapple."},
+  {"img": "out/trees/yellowFlame/under.png", "cap": "Looking up into the crown."},
+  {"img": "out/trees/yellowFlame/crown.png", "cap": "The crown from 25 m."},
+  {"img": "out/trees/yellowFlame/streetDusk.png", "cap": "Blue hour."}
+ ],
+ "numbers": ["In the game the same switch (?herotrees=1) draws every surveyed Yellow Flame (matched by genus Peltophorum) with the same levels of detail as angsana."],
+ "differs": [
+  "No photograph beside it (Commons blocked here); the street is plain blocks, not shophouses.",
+  "The crown from 25 m reads darker and more transparent than a real Yellow Flame, whose fine foliage makes a dense, slightly glossy, mid-green dome.",
+  "Leaf drop (January-February) and the brief bare state are not modelled.",
+  "The flowering crown lacks the carpet of fallen yellow petals on the footpath."
+ ]
+}

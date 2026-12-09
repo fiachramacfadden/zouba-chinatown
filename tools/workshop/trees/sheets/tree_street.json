@@ -1,0 +1,22 @@
+{
+  "out": "docs/trees/shots/hero/tree_street.jpg",
+  "title": "Angsana hero tree: in the street, stage 1 (noon, blue hour, under the crown)",
+  "cols": 2,
+  "tiles": [
+    {"img": "out/trees/angsana/street.png", "cap": "From the far footpath across a two-lane road at eye height, the game's noon light: grass verge 2.2 m, precast kerb, the crown's shadow on the carriageway.", "span": 2},
+    {"img": "out/trees/angsana/pavement.png", "cap": "On the footpath under the crown: dappled shade on the slabs from the real leaf geometry in the sun's shadow map."},
+    {"img": "out/trees/angsana/streetDusk.png", "cap": "Blue hour (the game's dusk state: sun 3 degrees below the horizon, sky light only)."}
+  ],
+  "numbers": [
+    "Verge: soil raised over the surface roots (up to 7 cm), bare compacted earth round the foot, 60,000 cow-grass blades, 900 fallen leaflets; kerb units 1 m, slabs 0.6 m heaved and tilted where the roots run under them.",
+    "Shadow: the game's 4096 px sun shadow map; in the studio it covers 60 m, 1.5 cm per texel, so single leaflets cast."
+  ],
+  "differs": [
+    "No photograph beside it yet: the dated Commons photos of Maxwell Road (2006) and South Bridge Road (2006-03) listed in REFS.md could not be opened here.",
+    "The street around the tree is plain blocks, not Chinatown's shophouses (the studio is not the game world); in-game placement comes with the game switch.",
+    "Dappled light lacks the round sun-disc spots (pinhole images of the sun) that real leaf gaps throw: the shadow filter is a fixed-width PCF, not a contact-hardening one.",
+    "Grass is a single blade shape with no clover, weeds or worn path; the verge edge has no mulch ring or tree-pit grating.",
+    "No NParks tree tag on the trunk (no published description found; to verify on site).",
+    "At blue hour the crown goes flat; there is no street-lamp light on its underside yet (the game's lamps are not in the studio)."
+  ]
+}

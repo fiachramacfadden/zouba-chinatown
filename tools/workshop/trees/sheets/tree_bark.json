@@ -1,0 +1,23 @@
+{
+  "out": "docs/trees/shots/hero/tree_bark.jpg",
+  "title": "Angsana hero tree: bark, stage 1 (40 cm close-up, bole, foot)",
+  "cols": 2,
+  "tiles": [
+    {"img": "out/trees/angsana/bark40.png", "cap": "40 cm from the bole at chest height, sun 15:30 raking. Baked bark: ridged noise along the grain (long interlacing shallow fissures), transverse breaks, flaking scales showing paler bark; crustose lichen with script lines; moss in the fissures on the wet side.", "span": 2},
+    {"img": "out/trees/angsana/bole.png", "cap": "The bole from 3 m: girth 3.0 m at 1.3 m, root flare, 4-7 buttress lobes, shallow fluting fading up the trunk."},
+    {"img": "out/trees/angsana/foot.png", "cap": "The foot: buttress plates running into half-buried surface roots (1.2-3.2 m long, forking)."}
+  ],
+  "numbers": [
+    "Bark set: albedo, normal, ORM (cavity, roughness, height) at 2048 px for 0.8 m of trunk = 0.39 mm per texel; cover masks (lichen, moss, script lines) 1024 px per 1.6 m. 4 textures on the bark material (budget 5).",
+    "WebP on disk: albedo 0.2 MB, normal 0.9 MB, ORM 0.3 MB, cover 0.2 MB. GPU with mips: about 3 x 22 MB + 5 MB = 71 MB, shared by every angsana.",
+    "Bole: 128 segments round, 28 rings per metre at the hero level."
+  ],
+  "differs": [
+    "Not yet set beside a photograph (Commons blocked here); judged from the descriptions 'grey-brown, scaly, slightly fissured, flaking'. 'Bark of Pterocarpus indicus.jpg' on Commons is the first comparison to make.",
+    "The relief reads carved and too regular at 40 cm: ridge edges are smooth S-curves, real fissures are sharper and more broken; the plates lack the thin curling scale edges.",
+    "Colour is flat grey-brown; real trunks show more variation (fresh orange-brown under flakes, dark wet streaks below forks, green algal film).",
+    "Lichen patches still read as painted shapes from 3 m; real crustose lichen is mottled with grey-green fringes and fruiting bodies.",
+    "Surface roots sit on a bare plane: no soil, mulch, grass or lifted kerb yet (stage 'street').",
+    "No NParks tree tag, no epiphytes, no pruning scars yet."
+  ]
+}

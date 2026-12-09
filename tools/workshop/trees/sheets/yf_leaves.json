@@ -1,0 +1,17 @@
+{
+ "out": "docs/trees/shots/hero/tree_leaves_yellowflame.jpg",
+ "title": "Yellow Flame hero tree: leaves and pods, stage 1",
+ "cols": 2,
+ "tiles": [
+  {"img": "out/trees/yellowFlame/leafFront.png", "cap": "Front-lit at 40 cm: bipinnate leaves, opposite pinnae on the rachis, each pinna a strip of 10-15 pairs of small oblong leaflets with notched tips."},
+  {"img": "out/trees/yellowFlame/leafBack.png", "cap": "Back-lit: light through the leaflets, the rachis and pinna stalks dark."},
+  {"img": "out/trees/yellowFlame/spray.png", "cap": "A spray at 1.5 m with hanging pod clusters (red, copper, dark brown: the pods ripen through these and stay on the tree).", "span": 2}
+ ],
+ "numbers": ["Pinna atlas 1024 px, 8 cells (5 healthy, 1 with shed leaflets, 1 yellowing, 1 dusty), drawn on canvas from the botany: 10-15 pairs of oblong leaflets 8-25 x 4-10 mm, angled 68 degrees from the rachis, notched tips. Each leaf: rachis 30-50 cm, 14-22 pinnae in opposite pairs, no terminal pinna."],
+ "differs": [
+  "Not set beside a photograph (Commons blocked here).",
+  "Each pinna is one flat card: at 40 cm its leaflets do not tilt individually, and leaflets of neighbouring pinnae never overlap in depth.",
+  "Young shoots and buds lack their rusty hairs (a strong colour cue at the shoot tips).",
+  "Pods are flat lenses without the wing's veining or the seed bulges; clusters hang too regularly."
+ ]
+}

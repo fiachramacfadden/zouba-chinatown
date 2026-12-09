@@ -10,10 +10,12 @@ const p = await b.newPage();
 await p.setViewport({ width: 1280, height: 800 });
 const logs = [];
 p.on('pageerror', (e) => logs.push('PAGEERR: ' + e.message.slice(0, 300)));
-p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /\[world\]|\[skyline\]/.test(t)) logs.push(m.type() + ': ' + t.slice(0, 200)); });
-await p.goto(url(`skipTitle&gfx=${process.env.GFX || 'medium'}`), { waitUntil: 'domcontentloaded' });
+p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /\[world\]|\[skyline\]|\[heroTrees\]/.test(t)) logs.push(m.type() + ': ' + t.slice(0, 200)); });
+await p.goto(url(`skipTitle&gfx=${process.env.GFX || 'medium'}${process.env.ZB_Q ? '&' + process.env.ZB_Q : ''}`), { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(`!!window.__zb && !!window.__prog`, { timeout: 90000, polling: 500 });
 await new Promise((r) => setTimeout(r, 16000));
+// ZB_WAIT_FOR: a page expression to wait for before the first view (e.g. window.__surveyTrees)
+if (process.env.ZB_WAIT_FOR) await p.waitForFunction(process.env.ZB_WAIT_FOR, { timeout: 600000, polling: 1000 });
 await p.evaluate(`window.__skipTitle&&window.__skipTitle(); window.__prog&&window.__prog.learn&&window.__prog.learn('zou','che');`);
 await p.evaluate(() => {
   const r = window.__zb.renderer;
