@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCanvas, tex } from './procTex';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addABoard, addAirconUnit, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
+import { addABoard, addAirconUnit, addCanvasAwning, addHangingMenus, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
 
 export function pagoda2026On(): boolean {
   try {
@@ -336,6 +336,21 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
     dark.box(S1 - S0 + 0.4, 0.84, 0.16, (S0 + S1) / 2, 2.86, FENCE_T - 0.32); // lightbox carcass
     // menus, offers and hand-made signs hung under the lightbox on wires (the photo's 'BEAT THE HEAT' boards)
     if (!low) addHangingMenus(root, { a: W(S0 + 0.6, FENCE_T - 0.1), b: W(S1 - 0.6, FENCE_T - 0.1), y: 2.44, drop: 0.12, seed: 21, every: 2.2 });
+    // retractable canvas awnings out from under the lightbox over the balustrade, one per stall, never quite square
+    // (the 2026-01-10 photo: grey canvas pitched at different angles between the lightbox and the diners' heads)
+    if (!low) {
+      let s = S0 + 0.1, k = 0;
+      while (s < S1 - 1.2) {
+        const w = 2.6 + 1.8 * hash(k * 3.7 + 1);
+        let e = Math.min(S1 - 0.1, s + w);
+        const g = GAPS.find(([g0, g1]) => e > g0 && s < g1);
+        if (g) e = Math.min(e, g[0] - 0.1);
+        if (e - s > 1.2)
+          addCanvasAwning(root, { a: W(s, FENCE_T - 0.15), b: W(e, FENCE_T - 0.15), y: 2.4, depth: 0.9 + 0.6 * hash(k * 5.3 + 2), drop: 0.2 + 0.28 * hash(k * 7.1 + 3), side: -1, seed: 40 + k });
+        s = g && e < g[1] ? g[1] + 0.1 : e + 0.12 + 0.3 * hash(k * 9.9);
+        k++;
+      }
+    }
     top.box(S1 - S0 + 0.4, 0.05, BACK_T - FENCE_T - 0.6, (S0 + S1) / 2, ROOF_Y + 0.12, (FENCE_T + BACK_T) / 2 - 0.3);
     // spotlights on short arms over the lightbox, every 1.5 m
     for (let s = S0 + 0.5; s < S1; s += 1.5) {

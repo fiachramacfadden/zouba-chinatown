@@ -1046,3 +1046,113 @@ export function addPavilionBooth(parent: THREE.Object3D, o: { x: number; z: numb
   parent.add(grp);
   return grp;
 }
+
+// ------------------------------------------------------------------ canvas awnings
+
+function canvasTexture(colour: string, stripe: string | null): THREE.Texture {
+  return once(`tex:canvas:${colour}:${stripe}`, () => {
+    const W = 256, H = 256;
+    const { c, g } = makeCanvas(W, H);
+    g.fillStyle = colour;
+    g.fillRect(0, 0, W, H);
+    if (stripe) {
+      g.fillStyle = stripe;
+      for (let x = 0; x < W; x += 64) g.fillRect(x, 0, 32, H);
+    }
+    // weave, then years of sun (paler at the top, the fixed edge) and rain (dirt run down to the valance)
+    const id = g.getImageData(0, 0, W, H);
+    const d = id.data;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const weave = (x + y) % 2 ? 0.95 : 1.03;
+        const fade = 1.12 - 0.2 * (y / H);
+        const run = 1 - 0.28 * Math.max(0, Math.sin(x * 0.21 + Math.sin(x * 0.05) * 3)) ** 6 * (y / H);
+        const n = 1 + (kitHash(x * 3.1 + y * 17.3) - 0.5) * 0.1;
+        for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, d[i + k] * weave * fade * run * n);
+      }
+    g.putImageData(id, 0, 0);
+    const gr = g.createLinearGradient(0, H * 0.7, 0, H);
+    gr.addColorStop(0, 'rgba(40,34,26,0)');
+    gr.addColorStop(1, 'rgba(40,34,26,0.35)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+    return tex(c, true);
+  });
+}
+
+/**
+ * A retractable canvas awning out from a frontage a -> b: fixed at height y, `depth` m out on the street side
+ * (`side` +1 = the frontage's left normal, -1 its right), its front bar `drop` m lower. Real ones are never
+ * square: each end drops a different amount, the canvas sags between the arms, and some have a valance.
+ *   addCanvasAwning(parent, { a: [42, 289], b: [38, 287], y: 2.6, depth: 1.4, drop: 0.35, side: -1, seed: 3 })
+ */
+export function addCanvasAwning(parent: THREE.Object3D, o: { a: V2; b: V2; y: number; depth: number; drop: number; side?: number; seed?: number; colour?: string; stripe?: string | null; valance?: boolean }) {
+  const f = frontage(o.a, o.b);
+  const sd = o.side ?? 1;
+  const seed = o.seed ?? 1;
+  const nx = f.nx * sd, nz = f.nz * sd;
+  const tilt = (kitHash(seed * 3.3) - 0.5) * 0.5; // one end lower than the other, by up to a quarter of the drop either way
+  const sag = 0.04 + 0.06 * kitHash(seed * 5.1);
+  const NU = 10, NV = 5;
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const P = (u: number, v: number): V3 => {
+    const x = o.a[0] + f.ux * f.len * u + nx * o.depth * v, z = o.a[1] + f.uz * f.len * u + nz * o.depth * v;
+    const dropHere = o.drop * (1 + tilt * (u * 2 - 1));
+    const y = o.y - dropHere * v - sag * Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, v * 1.1)) * (0.5 + 0.5 * v);
+    return [x, y, z];
+  };
+  for (let j = 0; j <= NV; j++)
+    for (let i = 0; i <= NU; i++) {
+      pos.push(...P(i / NU, j / NV));
+      uv.push((i / NU) * f.len / 1.5, j / NV);
+    }
+  for (let j = 0; j < NV; j++)
+    for (let i = 0; i < NU; i++) {
+      const k = j * (NU + 1) + i;
+      idx.push(k, k + NU + 1, k + 1, k + 1, k + NU + 1, k + NU + 2);
+    }
+  // valance: a 0.22 m flap hanging from the front bar
+  if (o.valance ?? kitHash(seed * 7.7) < 0.6) {
+    const base = pos.length / 3;
+    for (const dv of [0, 0.22])
+      for (let i = 0; i <= NU; i++) {
+        const [x, y, z] = P(i / NU, 1);
+        pos.push(x, y - dv, z);
+        uv.push((i / NU) * f.len / 1.5, dv > 0 ? 1 : 0.85);
+      }
+    for (let i = 0; i < NU; i++) idx.push(base + i, base + NU + 1 + i, base + i + 1, base + i + 1, base + NU + 1 + i, base + NU + 2 + i);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const colour = o.colour ?? ['#8a9196', '#6f7a80', '#9a8f80', '#7d8a7a'][Math.floor(kitHash(seed * 2.9) * 4)];
+  const t = canvasTexture(colour, o.stripe ?? null);
+  const mat = once(`mat:canvas:${colour}:${o.stripe ?? null}`, () => new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, side: THREE.DoubleSide }));
+  const grp = new THREE.Group();
+  grp.name = 'kit:awning';
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = m.receiveShadow = true;
+  grp.add(m);
+  // front bar and two folding arms back to the wall
+  const steel = once('mat:awningSteel', () => new THREE.MeshStandardMaterial({ color: '#5c6064', roughness: 0.5, metalness: 0.5 }));
+  const rod = (p: V3, q: V3, r: number) => {
+    const v = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    const g = new THREE.CylinderGeometry(r, r, v.length(), 6);
+    const mm = new THREE.Mesh(g, steel);
+    mm.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2);
+    mm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
+    mm.castShadow = true;
+    grp.add(mm);
+  };
+  rod(P(0, 1), P(1, 1), 0.022);
+  for (const u of [0.08, 0.92]) {
+    const [fx, fy, fz] = P(u, 1);
+    const [wx, , wz] = P(u, 0);
+    rod([wx, o.y - 0.5, wz], [fx, fy - 0.02, fz], 0.014);
+  }
+  parent.add(grp);
+  return grp;
+}
