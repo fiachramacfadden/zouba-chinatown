@@ -57,6 +57,8 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
   };
   for (const b of [...targets, ...aoOnly]) {
     const only = aoOnly.includes(b);
+    // painted joinery and metal are wiped by rain and hands: they hold far less dirt than plaster
+    const dirtK = b.name === 'plaster' ? 1 : b.name === 'clay' ? 0.8 : 0.3;
     const nv = b.pos.length / 3;
     b.ao.length = 0;
     for (let i = 0; i < nv; i++) {
@@ -88,7 +90,7 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
         const upright = Math.abs(ny) < 0.5;
         const flatTop = ny > 0.6;
         let stain = 0, dirt = 0, algae = 0;
-        if (upright && up < 1.4) stain = 0.85 * Math.exp(-up / 0.3);
+        if (upright && up < 1.4) stain = 0.6 * Math.exp(-up / 0.22);
         if (upright && up === Infinity) stain = Math.max(stain, 0.03 + 0.06 * skyF); // open wall: faint streaks from the top
         dirt = Math.min(1, Math.max(0, 0.6 - ao) * 1.7);
         if (flatTop) dirt = Math.max(dirt, up < 30 ? 0.4 : 0.2);
@@ -100,10 +102,11 @@ export function weatherBufs(targets: Buf[], occluders: Buf[], o: WeatherOpts, ao
         cacheMap.set(key, w);
       }
       // the builder's own bias (b.aw as written) is added on top
-      b.ao.push(w[4]);
+      // thin joinery shades itself heavily at ray scale; keep some sky on it so blades do not go black
+      b.ao.push(b.name === 'timber' ? 0.4 + 0.6 * w[4] : w[4]);
       if (only) continue;
       b.aw[i * 4] = Math.min(1, Math.max(0, b.aw[i * 4] + w[0]));
-      b.aw[i * 4 + 1] = Math.min(1, Math.max(0, b.aw[i * 4 + 1] + w[1]));
+      b.aw[i * 4 + 1] = Math.min(1, Math.max(0, b.aw[i * 4 + 1] + w[1] * dirtK));
       b.aw[i * 4 + 2] = Math.min(1, Math.max(0, b.aw[i * 4 + 2] + w[2]));
       b.aw[i * 4 + 3] = Math.min(1, Math.max(0, b.aw[i * 4 + 3] + w[3]));
     }

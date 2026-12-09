@@ -16,6 +16,7 @@ import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
 import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
+import { heroSiteAt, registerHeroFront, resetHeroUnits } from './facades/hero/place';
 import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -570,6 +571,7 @@ export async function buildShophouseLayer(
   pause?: (frac: number) => Promise<void>
 ): Promise<ShophouseLayerResult> {
   ffwLights.length = 0;
+  resetHeroUnits();
   LIT_WINDOWS.length = 0;
   resetShopOpenings();
   SHOP_SIGNS.length = 0;
@@ -1064,6 +1066,14 @@ export async function buildShophouseLayer(
         const plot = nUnits ? spans[k].plot : -1;
         const ci = nUnits <= 1 ? bci : plot >= 0 && plot === grpPlot ? grpCi : pickColour(mid[0], mid[1], useed + 0.5);
         grpPlot = plot; grpCi = ci;
+        // opt-in hero units (src/game/facades/hero): this unit's own front is left out and the hero model stands here
+        const heroSite = hasShop && e.kind === 'front' ? heroSiteAt(mid[0], mid[1]) : null;
+        if (heroSite) {
+          const [hx, hz] = P((s0 + s1) / 2, 0);
+          registerHeroFront(heroSite, hx, hz, e.rx, e.rz, e.nx, e.nz, w);
+          unitShops.push(-1);
+          continue;
+        }
         place(mid[0], mid[1], hasShop ? shop : -1, ci);
         if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });

@@ -18,7 +18,7 @@ export default async function build(o: BuildOpts): Promise<THREE.Object3D> {
     sc.userData.scenery = true;
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); sc.add(b); };
     for (const sx of [-1, 1]) {
-      const cx = sx * (W + 0.02), wall = mat(sx < 0 ? '#e9dcda' : '#d9b25a');
+      const cx = sx * (W + 0.02), wall = mat(sx < 0 ? '#e9dcda' : '#d8bd7a');
       box(W - 0.3, PAGODA_71.roof.eave - 3.05, 0.3, cx, (PAGODA_71.roof.eave + 3.05) / 2 - (sx < 0 ? 0.3 : 0), -0.16, wall); // upper wall
       box(W - 0.3, 3.1, 0.3, cx, 1.55, -2.16, mat('#cfc8bc')); // shopfront wall
       box(0.46, 2.9, 0.46, sx * (W * 1.5 + 0.02), 1.45, -0.17, wall); // far pier

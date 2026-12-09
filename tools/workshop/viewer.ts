@@ -43,7 +43,8 @@ scene.environmentIntensity = DAY_ENV;
 
 const hemi = new THREE.HemisphereLight(DAY_HEMI_SKY, DAY_HEMI_GROUND, DAY_HEMI);
 scene.add(hemi);
-const NIGHT = q.get('night') === '1';
+const DUSK = q.get('dusk') === '1';
+const NIGHT = q.get('night') === '1' || DUSK;
 const sun = new THREE.DirectionalLight(DAY_SUN_COLOR, DAY_SUN);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -117,6 +118,18 @@ function applyShot(s: Shot, box: THREE.Box3) {
 
 /** The game's night (GameEngine.toggleTimeOfDay): same sky colour, light levels, bloom and grade. */
 function applyNight() {
+  if (DUSK) {
+    // the game's blue hour (GameEngine.applyNightAmbient with dusk set): the sky is the light, lamps are on
+    scene.background = new THREE.Color('#5a6f9c');
+    scene.environmentIntensity = 0.9;
+    pipeline.setNight(true, true);
+    scene.fog = new THREE.FogExp2('#6c7ea6', 0.0013);
+    hemi.color.set('#8fa6d8');
+    hemi.groundColor.set('#5b5048');
+    hemi.intensity = 0.35;
+    sun.intensity = 0;
+    return;
+  }
   scene.background = new THREE.Color('#121826');
   scene.environmentIntensity = 0.2;
   pipeline.setNight(true);
@@ -166,7 +179,7 @@ async function main() {
   const entry = REGISTRY[objId];
   if (!entry) throw new Error(`unknown object "${objId}": ${Object.keys(REGISTRY).join(', ')}`);
   const t0 = performance.now();
-  const obj = await entry.build({ variant, lod, night: q.get('night') === '1' });
+  const obj = await entry.build({ variant, lod, night: NIGHT });
   const buildMs = Math.round(performance.now() - t0);
   // &clay=1: plain grey on every part, to judge the modelling without its surfaces
   const clay = q.get('clay') === '1' ? new THREE.MeshStandardMaterial({ color: '#9a9a96', roughness: 0.62, metalness: 0 }) : null;

@@ -19,6 +19,7 @@ import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
 import { ffwLights } from './shophouses';
 import { updateObjectLods } from './objects/lod';
+import { heroUnitCount, updateHeroUnits } from './facades/hero/place';
 import { ccSpillLights } from './chinatownComplex';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
@@ -7268,6 +7269,7 @@ export class GameEngine {
     this.syncMaterialMirrors();
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
+    if (heroUnitCount()) updateHeroUnits(this.camera.position, this.timeOfDay !== 'day');
     this.pipeline.render(elapsed);
     this.quality.endGpu();
     this.emitTelemetry(now);

@@ -41,7 +41,7 @@ function floodlight(B: Bufs, f: Fixture, lod: HeroLod, lights: HeroLight[]) {
   B.glow.w = [0, 0, 0, 0];
   m.w = [0, 0, 0, 0];
   decal(B, 'rust', x, y - 0.02, z - 0.19, 0.16, 0.6);
-  lights.push({ x, y: y + 1.2, z: z + arm * 0.8, color: '#ffe2b0', power: 22, range: 9 });
+  lights.push({ x, y: y + 1.2, z: z + arm * 0.8, color: '#ffe2b0', power: 2.2, range: 9 });
 }
 
 function junctionBox(B: Bufs, f: Fixture, lod: HeroLod) {
@@ -149,7 +149,7 @@ function dbBox(B: Bufs, f: Fixture, lod: HeroLod) {
     m.prism([[x - 0.05, y + 0.1], [x + 0.05, y + 0.1], [x, y + 0.19]], z + 0.118, z + 0.1195);
   }
   m.c = paint('#e8e6de');
-  m.tube([[x, y + 0.28, z + 0.05], [x, y + 1.13, z + 0.05]], 0.0125, 6);
+  m.tube([[x, y + 0.28, z + 0.05], [x, y + 1.36, z + 0.05]], 0.0125, 6);
   m.w = [0, 0, 0, 0];
 }
 
@@ -193,7 +193,7 @@ function tubeLight(B: Bufs, f: Fixture, lights: HeroLight[]) {
   B.glow.w = [6, 1.4, 0, 0];
   B.glow.tube([[x - L / 2, y + 0.012, z], [x + L / 2, y + 0.012, z]], 0.013, 8, true);
   B.glow.w = [0, 0, 0, 0];
-  lights.push({ x, y: y - 0.1, z, color: '#f1f5ff', power: 7, range: 6 });
+  lights.push({ x, y: y - 0.1, z, color: '#f1f5ff', power: 0.7, range: 6 });
 }
 
 /** a small shrine to the earth god at the foot of the shopfront: red box, gold tablet, joss pot, two lamps, oranges */
@@ -242,7 +242,7 @@ function altar(B: Bufs, f: Fixture, lod: HeroLod, lights: HeroLight[]) {
     B.glow.w = [0, 0, 0, 0];
   }
   t.w = [0, 0, 0, 0];
-  lights.push({ x, y: y + 0.3, z: z + 0.25, color: '#ff4a1c', power: 0.6, range: 1.6 });
+  lights.push({ x, y: y + 0.3, z: z + 0.25, color: '#ff4a1c', power: 0.06, range: 1.6 });
 }
 
 /** a plastic stool, the kind every walkway has */
@@ -251,7 +251,7 @@ function stool(B: Bufs, f: Fixture, lod: HeroLod) {
   m.c = paint('#b3261e');
   m.w = [0, 0.15, 0, 0.3];
   m.push(M.T(x, y, z).multiply(M.RY(f.a ?? 0)));
-  m.lathe([[0.17, 0], [0.165, 0.02], [0.135, 0.4], [0.15, 0.43], [0.15, 0.45], [0.05, 0.455], [0.04, 0.44], [0, 0.44]], lod === 0 ? 4 : 4, Math.PI * 2, Math.PI / 4);
+  m.lathe([[0.15, 0], [0.146, 0.02], [0.118, 0.4], [0.135, 0.425], [0.135, 0.445], [0.05, 0.45], [0.04, 0.436], [0, 0.436]], lod === 0 ? 14 : 8);
   m.pop();
   m.w = [0, 0, 0, 0];
 }
@@ -349,8 +349,8 @@ function cable(B: Bufs, f: Fixture, lod: HeroLod) {
     pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * L * 0.035, a[2] + (b[2] - a[2]) * t]);
   }
   B.metal.c = paint('#2b2b2c');
-  B.metal.tube(pts, 0.004, 4);
-  B.metal.tube(pts.map((p) => [p[0] + 0.012, p[1] - 0.006, p[2]] as V3), 0.003, 3);
+  B.metal.c = paint('#4a4a4c');
+  B.metal.tube(pts, 0.0028, 4);
 }
 
 export function buildServices(B: Bufs, u: HeroUnit, lod: HeroLod, lights: HeroLight[], extra: THREE.Object3D[]) {

@@ -63,8 +63,8 @@ export const PAGODA_71: HeroUnit = {
     { kind: 'antenna', at: [-1.93, 6.1, 0.3] },
     { kind: 'cable', at: [-2.0, 9.6, 0.25], to: [2.5, 3.4, 0.6] },
     // typical of the street, not seen in a photograph of this unit
-    { kind: 'ac-condenser', at: [1.25, 2.62, -1.72], a: 0 },
-    { kind: 'conduit', at: [-1.95, 2.9, -1.96], to: [1.9, 2.9, -1.96] },
+    { kind: 'ac-condenser', at: [1.5, 2.62, -1.72], a: 0 },
+    { kind: 'conduit', at: [-1.95, 3.1, -1.96], to: [1.9, 3.1, -1.96] },
     { kind: 'db-box', at: [-1.86, 1.75, -1.93] },
     { kind: 'meter', at: [-1.5, 1.72, -1.95] },
     { kind: 'cctv', at: [0.9, 3.02, -0.9] },
