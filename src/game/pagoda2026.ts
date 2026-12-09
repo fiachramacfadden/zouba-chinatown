@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCanvas, tex } from './procTex';
 import { drawDishPhoto, onDishPhotos } from './hawker/dishPhotos';
-import { addABoard, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee } from './chinatownKit';
+import { addABoard, addAirconUnit, addDownpipe, addFiveFootClutter, addHangingMedallion, addLanternString, addLedSign, addMural, addPavilionBooth, addScaffoldNet, addStandee, addWeatherStain } from './chinatownKit';
 
 export function pagoda2026On(): boolean {
   try {
@@ -427,6 +427,25 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
   // ---- 8. the mural on the gable of the taller block behind the south row (photo: a cream wall with a blue
   // roundel, white flowers and a row of cartoon figures, above the orange shophouses)
   addMural(root, { a: W(27.2, -8.6), b: W(27.2, -15.5), yBottom: 9.6, yTop: 15.8, out: 0.05, seed: 4 });
+
+  // ---- 9. services on the upper floors the photo shows: split aircon units on brackets with their pipe runs,
+  // downpipes at the party walls and rain streaks under the cornices (north face t 6.7, south face t -8.1)
+  {
+    const N = yawOf(0, -1), S = yawOf(0, 1);
+    const ac: [number, number, number, 'split' | 'window'][] = [
+      [8.6, 6.7, 6.4, 'split'], [3.2, 6.7, 7.9, 'window'], [21.5, -8.1, 6.9, 'split'], [26.2, -8.1, 8.6, 'split'], [33.5, -8.1, 6.8, 'window'],
+    ];
+    ac.forEach(([as, at, ay, kind], i) => {
+      const [x, z] = W(as, at);
+      addAirconUnit(root, { x, y: ay, z, yaw: at > 0 ? N : S, kind, seed: 5 + i });
+    });
+    for (const [ps, pt] of [[10.2, 6.7], [23.9, -8.1], [30.8, -8.1]] as [number, number][]) {
+      const [x, z] = W(ps, pt);
+      addDownpipe(root, { x, z, yaw: pt > 0 ? N : S, yBottom: 0.1, yTop: pt > 0 ? 11.2 : 10.4, colour: pt > 0 ? '#9a948a' : '#b4682f' });
+    }
+    addWeatherStain(root, { a: W(1, 6.68), b: W(10.3, 6.68), yTop: 11.4, height: 5.5, out: 0.02, strength: 0.6, seed: 2 });
+    addWeatherStain(root, { a: W(34, -8.08), b: W(19, -8.08), yTop: 10.6, height: 4, out: 0.02, strength: 0.45, seed: 3 });
+  }
 
   scene.add(root);
   return root;
