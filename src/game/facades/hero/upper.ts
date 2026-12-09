@@ -115,7 +115,8 @@ export function capital(b: Buf, cx: number, y0: number, z: number, sw: number, w
   b.mould([[0, 0], [0.008, 0], ...quarter(0.008, 0, 0.017, h * 0.025, true, 3), ...quarter(0.017, h * 0.025, 0.008, h * 0.05, false, 3), [0, h * 0.05]].map(([o, y]) => [o + out, y] as [number, number]), cx - sw / 2, cx + sw / 2, y0, z, { retL: true, retR: true, seg: 9 });
   if (lod <= 1) {
     // lower row: leaves across the face and one on each return, edges overlapping
-    const nl = sw > 0.25 ? 4 : 3, lw = (sw / nl) * 1.35, lh = h * 0.4;
+    // (the photograph's capitals are crowded: leaves overlap their neighbours by a third and hide the bell)
+    const nl = sw > 0.25 ? 5 : 4, lw = (sw / nl) * 1.55, lh = h * 0.42;
     for (let i = 0; i < nl; i++) leaf(b, cx + ((i + 0.5) / nl - 0.5) * sw * 1.02, yb, z + out, lw, lh, h * 0.07, segs);
     leaf(b, cx - sw / 2 - 0.002, yb, z + out * 0.5, Math.max(out * 1.2, lw * 0.7), lh, h * 0.06, segs, -Math.PI / 2);
     leaf(b, cx + sw / 2 + 0.002, yb, z + out * 0.5, Math.max(out * 1.2, lw * 0.7), lh, h * 0.06, segs, Math.PI / 2);
@@ -124,6 +125,12 @@ export function capital(b: Buf, cx: number, y0: number, z: number, sw: number, w
     for (let i = 0; i < nl - 1; i++) leaf(b, cx + ((i + 1) / nl - 0.5) * sw * 1.05, yb + h * 0.03, z + out + 0.006, lw * 1.1, uh, bellLean + h * 0.05, segs);
     leaf(b, cx - sw * 0.5, yb + h * 0.03, z + out * 0.92, lw * 1.05, uh, bellLean + h * 0.08, segs, -Math.PI / 4);
     leaf(b, cx + sw * 0.5, yb + h * 0.03, z + out * 0.92, lw * 1.05, uh, bellLean + h * 0.08, segs, Math.PI / 4);
+    // a third rank behind: tall stalks that carry the volutes and the flower, filling what was bare bell
+    for (let i = 0; i < nl; i++) leaf(b, cx + ((i + 0.5) / nl - 0.5) * sw * 0.9, yb + h * 0.1, z + out + 0.002, lw * 0.8, h * 0.74, bellLean * 1.05 + h * 0.02, segs);
+    // the flower in the middle of the abacus
+    b.push(M.T(cx, yt + h * 0.1, z + topOut * 0.97).multiply(M.RX(Math.PI / 2)));
+    b.lathe([[h * 0.085, 0], [h * 0.08, h * 0.02], [h * 0.05, h * 0.045], [h * 0.03, h * 0.04], [0, h * 0.06]], lod === 0 ? 10 : 6);
+    b.pop();
     // volutes
     const vr = h * 0.17;
     volute(b, cx - w / 2 + vr * 0.9, yt - vr * 0.25, z + topOut * 0.78, vr, 0.03 + h * 0.03, true, lod === 0 ? 14 : 8);
@@ -157,9 +164,20 @@ function modillion(b: Buf, cx: number, yTop: number, z: number, w: number, h: nu
     b.tri(P(x0, side[0]), P(x0, side[i + 1]), P(x0, side[i]));
     b.tri(P(x1, side[0]), P(x1, side[i]), P(x1, side[i + 1]));
   }
-  if (lod > 0) return;
+  if (lod > 1) return;
+  if (lod === 0) {
+    // the scroll cut into each cheek, front and back (deep enough to hold a shadow)
+    for (const [x, ry, fl] of [[x1 + 0.001, Math.PI / 2, false], [x0 - 0.001, -Math.PI / 2, true]] as const) {
+      b.push(M.T(x, yTop - h * 0.5, z + out * 0.7).multiply(M.RY(ry)));
+      volute(b, 0, 0, 0, h * 0.34, 0.007, fl, 9);
+      b.pop();
+      b.push(M.T(x, yTop - h * 0.74, z + out * 0.2).multiply(M.RY(ry)));
+      volute(b, 0, 0, 0, h * 0.2, 0.006, !fl, 7);
+      b.pop();
+    }
+  }
   // leaf on the underside, tip at the front scroll
-  const n = 6;
+  const n = lod === 0 ? 8 : 5;
   let prev: [V3, V3, V3] | null = null;
   for (let i = 0; i <= n; i++) {
     const t = i / n;

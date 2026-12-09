@@ -45,6 +45,11 @@ export class Buf {
   /** weather bias added to what weather.ts computes (x stain, y dirt, z algae, w age) */
   w: [number, number, number, number] = [0, 0, 0, 0];
   /** uv mode: 'auto' projects by the dominant axis of the normal; 'grain' maps u across and v along a timber member */
+  /**
+   * How far the arrises of swept mouldings are rounded in the shading, 0 (cut crisp) to 0.5 (fully
+   * smooth). Plaster under many coats of paint has no sharp edge left anywhere; joinery keeps a little.
+   */
+  soft = 0;
   private stack: THREE.Matrix4[] = [];
   private m: THREE.Matrix4 | null = null;
   constructor(public name: string) {}
@@ -177,6 +182,7 @@ export class Buf {
   mould(prof: Prof, x0: number, x1: number, y: number, z: number, o: { retL?: boolean; retR?: boolean; seg?: number; capL?: boolean; capR?: boolean } = {}) {
     const seg = o.seg ?? 0.3;
     const n = Math.max(1, Math.ceil((x1 - x0) / seg));
+    const pn = softNormals(prof, this.soft);
     for (let i = 0; i + 1 < prof.length; i++) {
       const [oa, ya] = prof[i], [ob, yb] = prof[i + 1];
       if (oa === ob && ya === yb) continue;
@@ -185,7 +191,11 @@ export class Buf {
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n;
         const A0 = xa0 + (xa1 - xa0) * t0, A1 = xa0 + (xa1 - xa0) * t1, B0 = xb0 + (xb1 - xb0) * t0, B1 = xb0 + (xb1 - xb0) * t1;
-        this.quad([A0, y + ya, z + oa], [A1, y + ya, z + oa], [B1, y + yb, z + ob], [B0, y + yb, z + ob]);
+        if (pn) {
+          // normal in (out, up) -> (z, y)
+          const na: V3 = [0, pn[i][0][1], pn[i][0][0]], nb: V3 = [0, pn[i][1][1], pn[i][1][0]];
+          this.quadN([A0, y + ya, z + oa], [A1, y + ya, z + oa], [B1, y + yb, z + ob], [B0, y + yb, z + ob], na, na, nb, nb);
+        } else this.quad([A0, y + ya, z + oa], [A1, y + ya, z + oa], [B1, y + yb, z + ob], [B0, y + yb, z + ob]);
       }
       if (o.retL) this.quad([xa0, y + ya, z], [xa0, y + ya, z + oa], [xb0, y + yb, z + ob], [xb0, y + yb, z]);
       if (o.retR) this.quad([xa1, y + ya, z + oa], [xa1, y + ya, z], [xb1, y + yb, z], [xb1, y + yb, z + ob]);
@@ -206,11 +216,15 @@ export class Buf {
   /** The same moulding running up a wall (along y) at x, facing +z; profile [out, across]. */
   vmould(prof: Prof, x: number, y0: number, y1: number, z: number, seg = 0.3) {
     const n = Math.max(1, Math.ceil((y1 - y0) / seg));
+    const pn = softNormals(prof, this.soft); // (out, across)
     for (let i = 0; i + 1 < prof.length; i++) {
       const [oa, xa] = prof[i], [ob, xb] = prof[i + 1];
       for (let k = 0; k < n; k++) {
         const ya = y0 + ((y1 - y0) * k) / n, yb = y0 + ((y1 - y0) * (k + 1)) / n;
-        this.quad([x + xa, ya, z + oa], [x + xb, ya, z + ob], [x + xb, yb, z + ob], [x + xa, yb, z + oa]);
+        if (pn && !(oa === ob && xa === xb)) {
+          const na: V3 = [pn[i][0][1], 0, pn[i][0][0]], nb: V3 = [pn[i][1][1], 0, pn[i][1][0]];
+          this.quadN([x + xa, ya, z + oa], [x + xb, ya, z + ob], [x + xb, yb, z + ob], [x + xa, yb, z + oa], na, nb, nb, na);
+        } else this.quad([x + xa, ya, z + oa], [x + xb, ya, z + ob], [x + xb, yb, z + ob], [x + xa, yb, z + oa]);
       }
     }
   }
@@ -220,6 +234,7 @@ export class Buf {
    * from +x, counter-clockwise (0 .. PI is a semicircular arch).
    */
   arcMould(prof: Prof, cx: number, cy: number, R: number, a0: number, a1: number, z: number, segs = 24) {
+    const pn = softNormals(prof.map(([r, o]) => [o, r] as [number, number]), this.soft); // (out, radial)
     for (let i = 0; i + 1 < prof.length; i++) {
       const [ra, oa] = prof[i], [rb, ob] = prof[i + 1];
       for (let k = 0; k < segs; k++) {
@@ -230,6 +245,11 @@ export class Buf {
         // smooth along the arc, hard across the profile
         const dr = rb - ra, dz = ob - oa, l = Math.hypot(dr, dz) || 1;
         const nr = -dz / l, nz = dr / l; // normal in (radial, out): rotate the profile direction
+        if (pn && l > 1e-9 && Math.hypot(dr, dz) > 1e-9) {
+          const [zA, rA] = pn[i][0], [zB, rB] = pn[i][1];
+          this.quadN(B, A, D, C, [c1 * rA, s1 * rA, zA], [c0 * rA, s0 * rA, zA], [c0 * rB, s0 * rB, zB], [c1 * rB, s1 * rB, zB]);
+          continue;
+        }
         const n0: V3 = [c0 * nr, s0 * nr, nz], n1: V3 = [c1 * nr, s1 * nr, nz];
         this.quadN(B, A, D, C, n1, n0, n0, n1);
       }
@@ -358,18 +378,96 @@ export class Buf {
   }
 
   geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aw', new THREE.Float32BufferAttribute(this.aw, 4));
-    const n = this.pos.length / 3;
-    g.setAttribute('ao', new THREE.Float32BufferAttribute(this.ao.length === n ? this.ao : new Float32Array(n).fill(1), 1));
-    g.computeBoundingSphere();
-    g.computeBoundingBox();
-    return g;
+    return geometryFromPacked(this.pack());
   }
+
+  /** the triangles as compact typed arrays (about 34 bytes a vertex instead of 64), ready to cross a worker boundary */
+  pack(): PackedBuf {
+    const n = this.pos.length / 3;
+    const nor = new Int8Array(n * 3);
+    for (let i = 0; i < n * 3; i++) nor[i] = Math.max(-127, Math.min(127, Math.round(this.nor[i] * 127)));
+    const col = new Uint16Array(n * 3);
+    let hdr = false;
+    for (let i = 0; i < n * 3; i++) { const v = this.col[i]; if (v > 1) hdr = true; col[i] = Math.max(0, Math.min(65535, Math.round(v * 65535))); }
+    // weights are 0..1 on painted surfaces; rooms and lamps carry light there, which may pass 1
+    let big = false;
+    for (let i = 0; i < this.aw.length; i++) if (this.aw[i] > 1 || this.aw[i] < 0) { big = true; break; }
+    let aw: Uint8Array | Float32Array;
+    if (big) aw = new Float32Array(this.aw);
+    else { aw = new Uint8Array(n * 4); for (let i = 0; i < n * 4; i++) aw[i] = Math.round(this.aw[i] * 255); }
+    const ao = new Uint8Array(n);
+    if (this.ao.length === n) for (let i = 0; i < n; i++) ao[i] = Math.max(0, Math.min(255, Math.round(this.ao[i] * 255)));
+    else ao.fill(255);
+    return { name: this.name, n, pos: new Float32Array(this.pos), nor, uv: new Float32Array(this.uv), col: hdr ? new Float32Array(this.col) : col, aw, ao };
+  }
+}
+
+/**
+ * Shading normals for a swept profile ([out, up] pairs) whose arrises are rounded by `soft`: for each
+ * segment, the normal (out, up) at its first and second point, leaning towards the neighbouring
+ * segment's. A turn sharper than about 115 degrees (the back of an undercut) stays hard. Null when soft is 0.
+ */
+export function softNormals(prof: Prof, soft: number): [[number, number], [number, number]][] | null {
+  if (soft <= 0) return null;
+  const sn: ([number, number] | null)[] = [];
+  for (let i = 0; i + 1 < prof.length; i++) {
+    const dO = prof[i + 1][0] - prof[i][0], dU = prof[i + 1][1] - prof[i][1], l = Math.hypot(dO, dU);
+    sn.push(l < 1e-9 ? null : [dU / l, -dO / l]);
+  }
+  const near = (i: number, dir: number): [number, number] | null => {
+    for (let j = i + dir; j >= 0 && j < sn.length; j += dir) if (sn[j]) return sn[j];
+    return null;
+  };
+  const lean = (a: [number, number], b: [number, number] | null): [number, number] => {
+    if (!b || a[0] * b[0] + a[1] * b[1] < -0.42) return a;
+    const x = a[0] * (1 - soft) + b[0] * soft, y = a[1] * (1 - soft) + b[1] * soft, l = Math.hypot(x, y) || 1;
+    return [x / l, y / l];
+  };
+  return sn.map((a, i) => (a ? [lean(a, near(i, -1)), lean(a, near(i, 1))] : [[0, 1], [0, 1]])) as [[number, number], [number, number]][];
+}
+
+/** one material's triangles of one unit, packed */
+export interface PackedBuf {
+  name: string;
+  n: number;
+  pos: Float32Array;
+  nor: Int8Array;
+  uv: Float32Array;
+  col: Uint16Array | Float32Array;
+  aw: Uint8Array | Float32Array;
+  ao: Uint8Array;
+}
+export const packedBytes = (p: PackedBuf) => p.pos.byteLength + p.nor.byteLength + p.uv.byteLength + p.col.byteLength + p.aw.byteLength + p.ao.byteLength;
+export const packedTransfer = (p: PackedBuf): ArrayBuffer[] => [p.pos.buffer, p.nor.buffer, p.uv.buffer, p.col.buffer, p.aw.buffer, p.ao.buffer] as ArrayBuffer[];
+
+/**
+ * A geometry over the packed arrays. `wide` gives every attribute the one layout a batch needs
+ * (colour 16-bit, weights 8-bit); `flip` reverses the winding for a unit placed by a mirroring matrix.
+ */
+export function geometryFromPacked(p: PackedBuf, o: { wide?: boolean; flip?: boolean } = {}): THREE.BufferGeometry {
+  let { pos, nor, uv, col, aw, ao } = p;
+  if (o.wide) {
+    if (col instanceof Float32Array) { const c = new Uint16Array(col.length); for (let i = 0; i < c.length; i++) c[i] = Math.max(0, Math.min(65535, Math.round(col[i] * 65535))); col = c; }
+    if (aw instanceof Float32Array) { const a = new Uint8Array(aw.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, Math.min(255, Math.round(aw[i] * 255))); aw = a; }
+  }
+  if (o.flip) {
+    const sw = <T extends { [i: number]: number; length: number; slice(): T }>(a: T, k: number): T => {
+      const out = a.slice();
+      for (let t = 0; t < p.n; t += 3) for (let j = 0; j < k; j++) { out[(t + 1) * k + j] = a[(t + 2) * k + j]; out[(t + 2) * k + j] = a[(t + 1) * k + j]; }
+      return out;
+    };
+    pos = sw(pos, 3); nor = sw(nor, 3); uv = sw(uv, 2); col = sw(col as Uint16Array, 3); aw = sw(aw as Uint8Array, 4); ao = sw(ao, 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, !(col instanceof Float32Array)));
+  g.setAttribute('aw', new THREE.BufferAttribute(aw, 4, !(aw instanceof Float32Array)));
+  g.setAttribute('ao', new THREE.BufferAttribute(ao, 1, true));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  return g;
 }
 
 /** An opening in a wall face: a rectangle, with a semicircular head of radius (x1 - x0) / 2 above y1 when `arch`. */

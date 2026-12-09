@@ -16,7 +16,7 @@ import { buildAwnings, queueAwning } from './facades/awnings';
 import { PART_FAR, partGeometry, type PartName } from './facades/parts';
 import { buildUnitUpper, LIT_WINDOWS, type UnitSinks } from './facades/unit';
 import { heroSpecsForFront, rearSpec, specForUnit, streetAwning, styleFor } from './facades/specs';
-import { heroSiteAt, registerHeroFront, resetHeroUnits } from './facades/hero/place';
+import { heroClaims, heroEaveAt, heroMode, registerHeroFront, resetHeroUnits } from './facades/hero/place';
 import { BLADE_COLS, BLADE_TILE, bladeRows, buildInteriorAtlas, buildInteriorMidAtlas, buildShopAtlases, FACADE_COLOURS, GARMENT_TILE0, getShopForUnit, interiorSlot, UNIT_LOG, resetShopAssignment, SHOPS, SIGN_COLS, signRows, TEMPLATE_COUNT, tileUV, VSIGN_COUNT, weatherMaterial } from './shopfrontArt';
 
 // Procedural Singapore Chinatown shophouse layer drawn on real OSM footprints.
@@ -801,7 +801,7 @@ export async function buildShophouseLayer(
     if (area < 12) continue;
 
     const floors = Math.max(1, Math.min(2, Math.round((h - GROUND_H) / FLOOR_H)));
-    const top = GROUND_H + floors * FLOOR_H;
+    let top = GROUND_H + floors * FLOOR_H;
     const N = ring.length;
     const bseed = cx * 0.37 + cz * 1.91;
 
@@ -898,7 +898,16 @@ export async function buildShophouseLayer(
       rowHero = heroSpecsForFront([0, m.len], la ? m.ax : m.bx, la ? m.az : m.bz, m.rx, m.rz, m.nx, m.nz)[0];
     }
     const rowSpec = mainFront ? specForUnit(mainFront.road, floors, bseed, null, rowStyle, rowHero) : null;
-    const eaves = !!rowSpec && rowSpec.top === 'eave';
+    // Hero-method street (facades/hero, ?hero=street): a front edge whose units are all hero units. Where every
+    // street front of the building is one, the units bring their own roofs, party walls and rear block, so
+    // the kit's roof is left out and its side and rear walls end at the hero eave instead of the kit's storeys.
+    const heroEdge = (e: Edge) => e.kind === 'front' && heroMode() === 'street' && heroClaims((e.ax + e.bx) / 2, (e.az + e.bz) / 2, e.nx, e.nz);
+    const heroBld = heroMode() === 'street' && edges.some(heroEdge) && edges.every((e) => e.kind !== 'front' || heroEdge(e));
+    if (heroBld && mainFront) {
+      const he = heroEaveAt((mainFront.ax + mainFront.bx) / 2, (mainFront.az + mainFront.bz) / 2, mainFront.nx, mainFront.nz);
+      if (he) top = he - FRIEZE_H;
+    }
+    const eaves = heroBld || (!!rowSpec && rowSpec.top === 'eave');
     // side and end walls take the row's wall paint (colours come from the facade specs, never from the old street survey)
     const wallCol = rowSpec ? new THREE.Color().setRGB(...paint(rowSpec.wall)) : facade(bci);
     const eaveEdge = (e: Edge) => eaves && e.kind === 'front' && e.nx * mainFront!.nx + e.nz * mainFront!.nz > 0.9;
@@ -1031,6 +1040,7 @@ export async function buildShophouseLayer(
       if (nUnits) for (const u of spans) if (u.wallL) { partyLines.push(P(u.s0)); partyNormals.push([e.nx, e.nz]); }
       const heroSpecs = heroSpecsForFront(bounds, Lx, Lz, e.rx, e.rz, e.nx, e.nz);
       let grpPlot = -2, grpCi = bci;
+      const heroSpan: [number, number][] = [];
       const flUV = (x: number, z: number): [number, number] => [((x - Lx) * e.rx + (z - Lz) * e.rz) / 0.8, ((x - Lx) * -e.nx + (z - Lz) * -e.nz) / 0.8];
 
       // real business for each unit (OSM + Street View), else a neutral filler: see getShopForUnit. The bays of one
@@ -1067,15 +1077,23 @@ export async function buildShophouseLayer(
         const ci = nUnits <= 1 ? bci : plot >= 0 && plot === grpPlot ? grpCi : pickColour(mid[0], mid[1], useed + 0.5);
         grpPlot = plot; grpCi = ci;
         // opt-in hero units (src/game/facades/hero): this unit's own front is left out and the hero model stands here
-        const heroSite = hasShop && e.kind === 'front' ? heroSiteAt(mid[0], mid[1]) : null;
-        if (heroSite) {
+        const isHero = hasShop && e.kind === 'front' && heroClaims(mid[0], mid[1], e.nx, e.nz);
+        place(mid[0], mid[1], hasShop ? shop : -1, ci);
+        if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
+        if (isHero) {
           const [hx, hz] = P((s0 + s1) / 2, 0);
-          registerHeroFront(heroSite, hx, hz, e.rx, e.rz, e.nx, e.nz, w);
+          // depth of the plot behind the middle of the front
+          let dep = 2;
+          while (dep < 45 && pointInRing(ring, hx - e.nx * (dep + 0.5), hz - e.nz * (dep + 0.5))) dep += 0.5;
+          const en = SHOPS[unitPick.shop];
+          registerHeroFront({
+            x: hx, z: hz, rx: e.rx, rz: e.rz, nx: e.nx, nz: e.nz, width: w, depth: dep,
+            shop: en && en.layout !== 'none' && (en.cn || en.en) ? { cn: en.cn ?? '', en: en.en ?? '', bg: en.bg, fg: en.fg, kind: en.kind, shutter: en.front === 'shutter' } : undefined,
+          });
+          heroSpan.push([s0, s1]);
           unitShops.push(-1);
           continue;
         }
-        place(mid[0], mid[1], hasShop ? shop : -1, ci);
-        if (hasShop) { const lg = UNIT_LOG[logAt[k]]; lg.b = bi; lg.w = Math.round(w * 100) / 100; lg.ura = plot; lg.L = Math.round(L * 10) / 10; lg.k = k; }
         if (hasShop && signShop >= 0) SHOP_SIGNS.push({ x: mid[0], z: mid[1], nx: e.nx, nz: e.nz, shop: signShop });
         // The unit's facade spec (src/game/facades): hero rows first, then the row's style and street palette.
         // The older street survey (UNIT_LOOKS) is no longer read here: colours come from dated Commons photos only.
@@ -1374,6 +1392,19 @@ export async function buildShophouseLayer(
           const kk = `${Math.round(qx * 3)},${Math.round(qz * 3)}`;
           if (colKeys.has(kk)) continue;
           colKeys.add(kk);
+          // a boundary of hero units only: they build their own piers; the kit keeps the collider
+          const hL = heroSpan.some(([, b]) => Math.abs(b - s) < 0.01), hR = heroSpan.some(([a]) => Math.abs(a - s) < 0.01);
+          const kitL = k > 0 && !hL, kitR = k < bounds.length - 1 && !hR;
+          if ((hL || hR) && !kitL && !kitR) {
+            const hc = (COL + 0.08) / 2;
+            colliders.push([
+              [qx - e.rx * hc - e.nx * hc, qz - e.rz * hc - e.nz * hc],
+              [qx + e.rx * hc - e.nx * hc, qz + e.rz * hc - e.nz * hc],
+              [qx + e.rx * hc + e.nx * hc, qz + e.rz * hc + e.nz * hc],
+              [qx - e.rx * hc + e.nx * hc, qz - e.rz * hc + e.nz * hc],
+            ]);
+            continue;
+          }
           const ccol = mixc(wallCol, CREAM, 0.6);
           plasterB.setColor(ccol);
           pier(plasterB, trimB, qx, qz, e.rx, e.rz, COL / 2, BEAM_B, [ccol.r, ccol.g, ccol.b], [ccol.r, ccol.g, ccol.b], [ccol.r * 0.78, ccol.g * 0.78, ccol.b * 0.78], !lowTier);
@@ -1428,7 +1459,7 @@ export async function buildShophouseLayer(
     }
 
     // ---- pitched Marseille clay-tile roof behind the parapet, ridge parallel to the street
-    {
+    if (!heroBld) {
       let main: Edge | null = null;
       for (const e of edges) if (e.kind === 'front' && (!main || e.len > main.len)) main = e;
       if (!main) for (const e of edges) if (!main || e.len > main.len) main = e;

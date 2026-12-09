@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import type { Bufs } from './build';
+import type { Bufs, HeroExtra } from './build';
 import { Buf, M, type V3, hash, mulc, paint } from './geo';
-import { paintedMaterial } from './materials';
 import type { HeroLod, HeroUnit } from './types';
 import { partySides } from './upper';
 
@@ -12,7 +11,7 @@ import { partySides } from './upper';
 // the airwell.
 
 /** one pan with the cover over its right-hand joint; x across, z down the slope, y off the slope */
-function tilePair(w: number, len: number, lod: HeroLod): THREE.BufferGeometry {
+export function tilePair(w: number, len: number, lod: HeroLod): THREE.BufferGeometry {
   const b = new Buf('tile');
   b.c = [1, 1, 1];
   b.w = [0.12, 0, 0.3, 0.55];
@@ -53,7 +52,7 @@ function tilePair(w: number, len: number, lod: HeroLod): THREE.BufferGeometry {
   return b.geometry();
 }
 
-export function buildRoof(B: Bufs, u: HeroUnit, lod: HeroLod, extra: THREE.Object3D[]) {
+export function buildRoof(B: Bufs, u: HeroUnit, lod: HeroLod, extra: HeroExtra[]) {
   const r = u.roof, hw = u.width / 2;
   const ov = r.overhang, sp = Math.sin(r.pitch), cp = Math.cos(r.pitch);
   const eaveY = r.eave + 0.14, eaveZ = ov + 0.03;
@@ -143,8 +142,7 @@ export function buildRoof(B: Bufs, u: HeroUnit, lod: HeroLod, extra: THREE.Objec
   const cols = Math.floor((u.width - 0.25) / r.tileW), tw = (u.width - 0.25) / cols;
   const courses = Math.ceil(slopeLen / r.tileL);
   if (lod <= 1) {
-    const geo = tilePair(tw, r.tileL, lod);
-    const im = new THREE.InstancedMesh(geo, paintedMaterial('clay', true), cols * courses);
+    const mats = new Float32Array(cols * courses * 16), cl = new Float32Array(cols * courses * 3);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
     const base = new THREE.Color('#b0674a');
     let n = 0;
@@ -156,21 +154,16 @@ export function buildRoof(B: Bufs, u: HeroUnit, lod: HeroLod, extra: THREE.Objec
         e.set(r.pitch + (h2 - 0.5) * 0.03, (h3 - 0.5) * 0.025, (h1 - 0.5) * 0.02, 'YXZ');
         q.setFromEuler(e);
         m.compose(p, q, s);
-        im.setMatrixAt(n, m);
+        m.toArray(mats, n * 16);
         // kiln colours: orange to plum; a few pale replacements; darker down at the wet eave
         c.copy(base).offsetHSL((h2 - 0.5) * 0.03, (h1 - 0.5) * 0.15, (h3 - 0.5) * 0.14 - (k < 3 ? 0.04 : 0));
         if (h1 > 0.93) c.lerp(new THREE.Color('#c98f6e'), 0.6);
         if (h2 < 0.08) c.multiplyScalar(0.72);
-        im.setColorAt(n++, c);
+        c.toArray(cl, n * 3);
+        n++;
       }
-    im.count = n;
-    im.instanceMatrix.needsUpdate = true;
-    if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.castShadow = true;
-    im.receiveShadow = true;
-    im.name = 'hero:tiles';
-    im.computeBoundingSphere();
-    extra.push(im);
+    // the tile pair itself is made where the meshes are (build.ts), once per size
+    extra.push({ kind: 'tiles', tw, tileL: r.tileL, lod, count: n, matrices: mats, colors: cl });
     // sarking under the tiles, so nothing shows through the laps
     B.clay.c = mulc(paint('#5a4034'), 0.6);
     B.clay.quad([-hw + 0.12, eaveY - 0.01, eaveZ], [hw - 0.12, eaveY - 0.01, eaveZ], [hw - 0.12, ridgeY - 0.01, ridgeZ], [-hw + 0.12, ridgeY - 0.01, ridgeZ]);

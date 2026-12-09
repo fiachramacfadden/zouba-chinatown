@@ -1,0 +1,8 @@
+[
+ { "n": "westEnd", "x": 100.7, "z": 315.0, "hdg": 118, "pitch": 9, "fov": 68, "note": "the framing of Pagoda Street, Singapore, 2025 (01): from the station end towards South Bridge Road" },
+ { "n": "mid", "x": 66.1, "z": 295.0, "hdg": 116, "pitch": 12, "fov": 66, "note": "the framing of Pagoda Street, Singapore, 2025 (02)" },
+ { "n": "trengganu", "x": 18.5, "z": 267.5, "hdg": 118, "pitch": 12, "fov": 66, "note": "the framing of Pagoda Street, Singapore, 2025 (03): at Trengganu Street" },
+ { "n": "row71", "x": 75.65, "z": 302.3, "hdg": 209.4, "pitch": 16, "fov": 62, "note": "nos. 69 to 75 from across the street" },
+ { "n": "eastward", "x": 45.0, "z": 283.4, "hdg": 300, "pitch": 12, "fov": 66, "note": "from the middle towards New Bridge Road" },
+ { "n": "night", "x": 66.1, "z": 295.0, "hdg": 116, "pitch": 12, "fov": 66, "night": true }
+]

@@ -212,7 +212,7 @@ interface KindDef {
 }
 const KINDS: Record<PaintedKind, KindDef> = {
   plaster: { normal: plasterNormal, rough: 0.88, metal: 0, normalScale: 0.45, under: '#e3d9bd', bare: '#b3ada1', stain: '#8d8474', k: [1, 1, 0.3, 1] },
-  timber: { normal: timberNormal, rough: 0.46, metal: 0, normalScale: 0.38, under: '#b9a79a', bare: '#75675a', stain: '#8a8072', k: [0.8, 0.25, 1, 0.5] },
+  timber: { normal: timberNormal, rough: 0.33, metal: 0, normalScale: 0.3, under: '#b9a79a', bare: '#75675a', stain: '#8a8072', k: [0.8, 0.25, 1, 0.5] },
   clay: { normal: clayNormal, rough: 0.93, metal: 0, normalScale: 0.6, under: '#b9b39a', bare: '#8f8f80', stain: '#5a5148', k: [0.55, 0.2, 0.4, 1.3] },
   metal: { normal: metalNormal, rough: 0.42, metal: 0.0, normalScale: 0.35, under: '#8a8f92', bare: '#6b4a3a', stain: '#7f7566', k: [0.25, 0, 0.5, 0.6] },
 };
@@ -316,11 +316,18 @@ float hHeight = 0.0; float hRough = 0.0;`
   float cr2 = smoothstep( 0.9, 0.99, mk2.g ) * smoothstep( 0.45, 0.8, age + mk.b * 0.3 ) * uHK.y * 0.6;
   colr *= 1.0 - 0.5 * max( cr, cr2 );
   hHeight = - fl * 0.35 - fl2 * 0.45 - max( cr, cr2 ) * 0.8;
-  hRough += st * -0.12 + al * 0.05 + fl2 * 0.1 + du * 0.08;`
-      : `float st = clamp( vAw.x * 0.8, 0.0, 1.0 );
-  colr = mix( colr, colr * uHStain * 1.25, st * 0.8 );
-  colr = mix( colr, vec3( 0.035, 0.04, 0.03 ), clamp( vAw.z * uHK.w * 0.55, 0.0, 1.0 ) * 0.88 );
-  colr = mix( colr, colr * vec3( 0.46, 0.43, 0.39 ), clamp( vAw.y, 0.0, 1.0 ) );`
+  // a wall floated by hand is never a plane: broad shallow hollows (a hand's width to an arm's length), and
+  // the lap of each later coat. Only the shading moves; under raking light the wall swims a little, as walls do
+  hHeight += uHPatch * ( ( mk.b - 0.5 ) * 16.0 + ( mk2.b - 0.5 ) * 4.5 + ( run2 - 0.5 ) * 3.0 );
+  hRough += st * -0.12 + al * 0.05 + fl2 * 0.1 + du * 0.08;
+  // gloss goes chalky where sun and rain have had it; dirt kills what shine is left
+  hRough += clamp( age * uHK.z, 0.0, 1.0 ) * 0.22 * mk.b + du * 0.15;`
+      : `// the same marks as the fine level, averaged: what the masks would break into streaks and patches is
+  // an even veil at this distance, and it follows the unit's age just as closely
+  float st = clamp( vAw.x * 0.5 * ( 0.45 + age ), 0.0, 1.0 );
+  colr = mix( colr, colr * uHStain * 1.2, st * 0.72 );
+  colr = mix( colr, vec3( 0.035, 0.04, 0.03 ), clamp( vAw.z * uHK.w * 0.45 * ( 0.25 + 1.1 * age ), 0.0, 1.0 ) * 0.88 );
+  colr = mix( colr, colr * vec3( 0.58, 0.55, 0.5 ), clamp( vAw.y * 0.6 * ( 0.3 + 1.1 * age ), 0.0, 1.0 ) );`
   }
   diffuseColor.rgb = colr;
 }`
