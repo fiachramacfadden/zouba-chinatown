@@ -43,7 +43,8 @@ const atDoor = `(() => { const z = window.__zb; const bus = window.__bus; const 
 
 for (const type of ['double', 'single']) {
   console.log('---', type);
-  await ev(pick(type));
+  // the buses come in after the car models (the hero taxi, on by default, is parsed first): wait for one
+  for (let i = 0; i < 120 && (await ev(pick(type))) === 'none'; i++) await W(500);
   for (let i = 0; i < 20; i++) {
     await W(300);
     if (await ev(`window.__bus.v < 0.2`)) break;
@@ -114,7 +115,7 @@ for (const type of ['double', 'single']) {
 
 // Hijack from inside: board the single-decker, walk to the cab, F.
 console.log('--- hijack');
-await ev(pick('single'));
+for (let i = 0; i < 120 && (await ev(pick('single'))) === 'none'; i++) await W(500);
 for (let i = 0; i < 20; i++) {
   await W(300);
   if (await ev(`window.__bus.v < 0.2`)) break;

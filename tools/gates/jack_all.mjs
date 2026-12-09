@@ -22,6 +22,8 @@ await p.keyboard.press('Enter'); // OK 黄老师's 走 card (the opening; there 
 // Put the player at a local offset (lx right(+x)/left, lz forward) from a vehicle group.
 const PLACE = `window.__place = (g, lx, lz) => { const z = window.__zb; const h = g.rotation.y; const x = g.position.x + lx * Math.cos(h) + lz * Math.sin(h); const zz = g.position.z - lx * Math.sin(h) + lz * Math.cos(h); z.playerPos.set(x, 0.1, zz); z.playerYaw = Math.atan2(g.position.x - x, g.position.z - zz); z.camYawOffset = 0; z.cameraInitialized = false; return [x.toFixed(1), zz.toFixed(1)]; }`;
 await ev(PLACE);
+// the cars come in after the hero taxi model is parsed (on by default): wait for the parked taxi to be drivable
+for (let i = 0; i < 120 && !(await ev(`!!window.__zb.spots.find((s) => s.spot.id === 'car-blue-taxi')?.vehicleState`)); i++) await W(500);
 
 const cases = [
   { name: 'parked-taxi', setup: `(() => { const z = window.__zb; const sp = z.spots.find((s) => s.spot.id === 'car-blue-taxi'); if (!sp) return 'none'; return window.__place(sp.vehicleState.group, 2.3, 0.6); })()`, expect: 'ComfortDelGro' },
