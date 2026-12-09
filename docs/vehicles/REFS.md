@@ -506,7 +506,7 @@ Width including mirrors; windscreen rake; approach / departure angles; H-point h
 number of openings in the 15-inch wheel cover; ComfortDelGro Prius fleet count and firm introduction date;
 taxi trim grade; regulated plate blank size; hip-point 59 mm claim; US height 58.1 in.
 
-### Measured points (129: 13 from the specification, 50 measured on a known plane or a mirror pair, 66 with an assumed depth)
+### Measured points (152: 13 from the specification, 51 measured on a known plane or a mirror pair, 88 with an assumed depth)
 
 Vehicle frame, millimetres: x to the car's left, y up from the ground, z forward from the middle of the wheelbase.
 
@@ -641,4 +641,27 @@ Vehicle frame, millimetres: x to the car's left, y up from the ground, z forward
 | T13 | tail lamp blade, outer edge | rear | 763 | 829 | -2129 | C | 35 | rear photograph px (1240,650), tail plan curve |
 | T14 | tail lamp spike, outer edge | rear | 776 | 709 | -2115 | C | 35 | rear photograph px (1225,720), tail plan curve |
 | T15 | tail lamp spike, inner edge | rear | 727 | 831 | -2162 | C | 35 | rear photograph px (1270,650), tail plan curve |
+| X1 | belt, far end of the front photograph | side | 820 | 1066 | -626 | C | 60 | front photograph px (1250,575), plane x=0.82 |
+| X2 | belt, far end of the front photograph | side | 820 | 1127 | -1245 | C | 60 | front photograph px (1340,547), plane x=0.82 |
+| X3 | belt, far end of the front photograph | side | 820 | 1155 | -1693 | C | 60 | front photograph px (1400,533), plane x=0.82 |
+| X4 | top of the side glazing, far end of the front photograph | side | 640 | 1308 | -967 | C | 60 | front photograph px (1250,497), plane x=0.64 |
+| X5 | top of the side glazing, far end of the front photograph | side | 640 | 1247 | -1308 | C | 60 | front photograph px (1300,512), plane x=0.64 |
+| X6 | top of the side glazing, far end of the front photograph | side | 640 | 1195 | -1671 | C | 60 | front photograph px (1350,523), plane x=0.64 |
+| X7 | rear door handle seen from the front | side | 875 | 930 | -915 | C | 150 | front photograph px (1310,612), plane x=0.875 (the rear photograph puts it 180 mm further back: Q14 is used) |
+| X8 | rear door, rear edge seen from the front | side | 875 | 953 | -1176 | C | 200 | front photograph px (1347,600), plane x=0.875 (superseded by Q15) |
+| X9 | rear door, rear edge seen from the front | side | 875 | 784 | -1221 | C | 150 | front photograph px (1355,650), plane x=0.875 |
+| X10 | rear door, rear edge seen from the front | side | 875 | 660 | -1105 | C | 100 | front photograph px (1340,690), plane x=0.875 |
+| X11 | roof edge, far end of the front photograph | side | 580 | 1319 | -1425 | C | 80 | front photograph px (1300,490), plane x=0.58 |
+| X12 | wing above the arch (reflection edge) | side | 875 | 733 | 1467 | C | 50 | front photograph px (880,745), plane x=0.875 |
+| X13 | front door, light edge under the belt | side | 875 | 746 | 651 | C | 60 | front photograph px (1050,712), plane x=0.875 (a reflection, not the crease) |
+| X14 | front door, light edge under the belt | side | 875 | 765 | 383 | C | 60 | front photograph px (1100,697), plane x=0.875 (a reflection, not the crease) |
+| X15 | shoulder shelf, lower edge | side | 875 | 872 | -449 | C | 50 | front photograph px (1240,640), plane x=0.875 |
+| X16 | shoulder shelf, lower edge | side | 875 | 938 | -780 | C | 60 | front photograph px (1290,612), plane x=0.875 |
+| X17 | door mirror, housing centre | side | 970 | 1035 | 776 | C | 40 | front photograph px (1050,612), plane x=0.97 |
+| X18 | door mirror, foot of the stalk | side | 860 | 961 | 816 | C | 40 | front photograph px (1010,640), plane x=0.86 |
+| X19 | roof sign, middle of its face | side | 0 | 1451 | 264 | B | 30 | front photograph px (870,470), plane x=0 |
+| X20 | roof sign, front end | side | 0 | 1457 | 518 | C | 60 | front photograph px (820,470), plane x=0 (the sign's near end, not on the centre plane: overstates its length) |
+| X21 | roof sign, rear end | side | 0 | 1444 | -28 | C | 60 | front photograph px (925,470), plane x=0 |
+| X22 | roof sign, top | side | 0 | 1514 | 225 | C | 40 | rear photograph px (790,60), plane x=0 |
+| X23 | shark-fin antenna, top | side | 0 | 1445 | -1069 | C | 40 | rear photograph px (1195,172), plane x=0 |
 <!-- hero:end -->
