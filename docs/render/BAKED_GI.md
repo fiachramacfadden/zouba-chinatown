@@ -15,7 +15,7 @@ far (below); everywhere else the game looks exactly as before.
 
 | Part | File | What it does |
 | --- | --- | --- |
-| Zones | `src/game/gi/giZones.ts` | 18 oriented probe boxes fitted to the OSM centre lines: Pagoda St (3), Smith St (2), Trengganu St (2), Temple St (2), Sago St (2), South Bridge Rd (4), Maxwell hall, Buddha Tooth forecourt, the kaya-toast room. Streets 1 m probes from 0.5 m to 14.5 m up; the room 0.5 m to the skylight well. |
+| Zones | `src/game/gi/giZones.ts` | 18 oriented probe boxes fitted to the OSM centre lines: Pagoda St (3), Smith St (2), Trengganu St (2), Temple St (2), Sago St (2), South Bridge Rd (4), Maxwell hall, Buddha Tooth forecourt, the kaya-toast room. Streets 1 m probes from 0.5 m to 14.5 m up (Pagoda St to 8.5 m); the room 0.5 m to the skylight well. |
 | Format | `src/game/gi/giFormat.ts` | `public/gi/<zone>_<state>.bin`: 96-byte header + half floats, 48 bytes a probe: irradiance as L1 SH (cosine-convolved, `E(n) = A + B.n` per channel) and visibility (mean and mean-square free distance along six zone axes). |
 | Bake | `src/game/gi/giProbeBake.ts`, `scripts/bake-gi.mjs` | Photo mode's tracer with a probe camera (below). |
 | Runtime | `src/game/gi/giProbes.ts`, hooked into the shared lighting chunk in `worldAO.ts` | Streams zones near the camera into one 3D texture, samples it in every MeshStandard/Physical material. |
@@ -37,14 +37,25 @@ of the zone at once.
   the sun disc. Every later bounce sees its *environment*: the same sky with a physically sized sun
   whose irradiance equals the game's sun. So direct sun stays with the live, shadow-mapped sun, and
   the probes carry everything else: sky, every bounce of sunlight, emissive sources.
-- Night: the hemisphere fill as sky, the scene's lights, the walk-in rooms' lamps (drawn by the room
-  shader, so added as spot lights of the same strength), and the street lamps and five-foot-way tubes
+- Night: the hemisphere fill as sky, the scene's lights, the walk-in rooms' lamps and the Maxwell hall's
+  tube rows, stall tubes and lightboxes (drawn by shaders, so added as spot lights of the same strength;
+  the hall's are in the day bake too), and the street lamps and five-foot-way tubes
   that the game draws as light pools (as spot / point lights whose irradiance straight below matches
   the pools).
-- A second pass shoots the same directions through the tracer's BVH for the first-hit distance: the
-  six-lobe depth moments, and the share of rays meeting back faces. A probe with more than 20 % back
-  faces is inside a wall: it is marked invalid (zero moments) and its SH are filled from valid
-  neighbours.
+- Before tracing, probes are relocated (DDGI): two cheap distance rounds from every probe; one that
+  sees 20 % or more back faces steps through the nearest back face, one that nearly touches a surface
+  (closer than 0.12 of the step) steps off it, never more than 0.45 of the step from its grid point.
+- After tracing, a distance pass shoots the same directions through the tracer's BVH for the first-hit
+  distance: the six-lobe depth moments (shifted back to the grid point to first order, since the
+  runtime measures from there), and the share of rays meeting back faces. A probe still above 20 %
+  back faces is inside a wall: it is invalid (zero moments and zero SH: the runtime gives it no weight
+  and renormalises the rest).
+- Files are compact: invalid probes are zeros and the half floats are rounded to 5 mantissa bits
+  (0.8 % at most, well under the bake noise), so a zone zips to about a third; the build writes .br/.gz
+  siblings and the server sends them with their encoding.
+- One browser session per light state: the bake and the game's own frames share the GL context, so the
+  distance pass resets three's state, re-binds its target before every sample and restores the clear
+  colour (without that, a night bake after the day bake came out black).
 - Radiance is projected onto L1 SH on the CPU (equal-area cells, equal weights).
 
 ### Runtime

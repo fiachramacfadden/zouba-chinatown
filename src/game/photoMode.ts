@@ -2107,7 +2107,7 @@ export function gatherForBake(opts: {
     if (!o.visible || opts.exclude(o)) return;
     const m = o as THREE.Mesh;
     if ((o as THREE.BatchedMesh).isBatchedMesh) g.addBatched(o as THREE.BatchedMesh, opts.renderer, opts.scene, cam.position);
-    else if (m.isMesh && !(m as any).isSprite && !(m as any).isSkinnedMesh) g.addMesh(m, false);
+    else if (m.isMesh && !(m as any).isSprite && !(m as any).isSkinnedMesh && !(m.material && !Array.isArray(m.material) && m.material.visible === false)) g.addMesh(m, false);
     const lod = o as THREE.LOD;
     if (lod.isLOD && lod.levels.length) {
       const d = cam.position.distanceTo(_c.setFromMatrixPosition(lod.matrixWorld));

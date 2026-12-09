@@ -83,6 +83,7 @@ export class Steam {
         }`,
     });
     this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.name = 'steam'; // GI bakes skip it by name (a translucent plume is solid to a path tracer)
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
     this.mesh.name = 'hawkerSteam';

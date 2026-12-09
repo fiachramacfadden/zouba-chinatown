@@ -64,6 +64,12 @@ export const pgParams = new THREE.Vector4(0, 1, 0, 0);
   return this;
 };
 
+/** Loop bounds (see zbPgI): x = zone slots in use (highest + 1), y = probes per lookup (8). */
+export const pgLoop = new THREE.Vector2(0, 8);
+(pgLoop as any).clone = function () {
+  return this;
+};
+
 export function pgUniforms(u: Record<string, THREE.IUniform>) {
   u.zbPgT = { value: pool };
   u.zbPgO = { value: uO };
@@ -71,6 +77,7 @@ export function pgUniforms(u: Record<string, THREE.IUniform>) {
   u.zbPgN = { value: uN };
   u.zbPgS = { value: uS };
   u.zbPgP = { value: pgParams };
+  u.zbPgI = { value: pgLoop };
 }
 
 /** GLSL declarations (worldAO.ts adds them to aomap_pars_fragment when BAKED_GI_ON). */
@@ -79,6 +86,9 @@ export const PG_PARS = /* glsl */ `
 uniform highp sampler3D zbPgT;
 uniform vec4 zbPgO[ ${SLOTS} ]; uniform vec4 zbPgU[ ${SLOTS} ]; uniform vec4 zbPgN[ ${SLOTS} ]; uniform vec4 zbPgS[ ${SLOTS} ];
 uniform vec4 zbPgP;
+// loop bounds as uniforms (x zone slots in use, y = 8 probes): with constant bounds the compiler unrolls 4 x 8 copies
+// of the probe code into every lit material, and compiling them was the stall when new materials came into view
+uniform ivec2 zbPgI;
 vec4 zbPgFetch( int t ) { return texelFetch( zbPgT, ivec3( t & 255, ( t >> 8 ) & 255, t >> 16 ), 0 ); }
 vec3 zbPgSH( int i, vec3 n ) {
   vec4 a = zbPgFetch( i ), b = zbPgFetch( i + 1 ), c = zbPgFetch( i + 2 );
@@ -101,7 +111,7 @@ vec4 zbPgZone( int z, vec3 p, vec3 n, vec3 v ) {
   int nx = int( N.x ), nz = int( N.z ), base = int( U.z );
   vec3 sum = vec3( 0.0 );
   float ws = 0.0;
-  for ( int c = 0; c < 8; c ++ ) {
+  for ( int c = 0; c < zbPgI.y; c ++ ) {
     ivec3 o = ivec3( c & 1, ( c >> 1 ) & 1, ( c >> 2 ) & 1 );
     ivec3 pi = b + o;
     vec3 tr = mix( 1.0 - f, f, vec3( o ) );
@@ -145,7 +155,7 @@ if ( zbPgP.x > 0.0 ) {
   vec3 zbPgV = normalize( cameraPosition - zbP );
   vec3 zbPgE = vec3( 0.0 );
   float zbPgA = 0.0;
-  for ( int z = 0; z < ${SLOTS}; z ++ ) {
+  for ( int z = 0; z < zbPgI.x; z ++ ) {
     if ( zbPgS[ z ].x <= 0.0 ) continue;
     vec4 r = zbPgZone( z, zbP, zbN, zbPgV );
     zbPgE += r.rgb * r.a;
@@ -193,6 +203,7 @@ export class GiProbeSystem {
   private nightAmt = 0;
   private acc = 0;
   private ready = false;
+  private pending: { s0: number; sn: number; next: number; buf: Uint16Array; done: () => void }[] = [];
   stats = { poolMB: 0, residentMB: 0, zones: [] as string[], loads: 0, uploadMs: 0 };
 
   constructor(renderer: THREE.WebGLRenderer, tier: GiTier) {
@@ -236,6 +247,14 @@ export class GiProbeSystem {
     const k = this.night;
     this.dayAmt = k <= 0.5 ? 1 - 1.5 * k : 0.5 * (1 - k);
     this.nightAmt = Math.min(1, 2 * k);
+    const job = this.pending[0];
+    if (job) {
+      this.upload(job.s0 + job.next, 1, job.buf.subarray(job.next * SLICE * 4, (job.next + 1) * SLICE * 4));
+      if (++job.next >= job.sn) {
+        this.pending.shift();
+        job.done();
+      }
+    }
     this.acc += dt;
     if (this.acc > 0.5) {
       this.acc = 0;
@@ -256,6 +275,7 @@ export class GiProbeSystem {
       uS[r.slot].set(r.w * cover, d, n, 0);
     }
     pgParams.x = any > 0 ? 1 : 0;
+    pgLoop.x = this.res.reduce((m, r) => Math.max(m, r.slot + 1), 0);
   }
 
   private plan(cam: THREE.Vector3) {
@@ -313,8 +333,10 @@ export class GiProbeSystem {
         if (night) buf.set(night.data.subarray(s, s + 12), o + 12);
         buf.set(g.data.subarray(s + 12, s + 24), o + 24);
       }
-      this.upload(s0, sn, buf);
+      // reserve the slices now, upload one per frame (update()), bind the zone when the last one is in: a whole zone
+      // in one texSubImage3D was a visible hitch on arrival (ANGLE converts and copies it on the main thread)
       for (let i = s0; i < s0 + sn; i++) this.used[i] = 1;
+      await new Promise<void>((done) => this.pending.push({ s0, sn, next: 0, buf, done }));
       const r: Resident = {
         zone, slot, s0, sn, hasDay: !!day, hasNight: !!night, w: 0, want: true, bytes: sn * SLICE * 8,
         grid: { nx: g.nx, ny: g.ny, nz: g.nz, ox: g.ox, y0: g.y0, oz: g.oz, step: g.step, ux: g.ux, uz: g.uz },

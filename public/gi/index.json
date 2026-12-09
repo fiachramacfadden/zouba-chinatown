@@ -1,0 +1,17 @@
+{
+ "files": [
+  "buddha_day.bin",
+  "buddha_night.bin",
+  "kaya_day.bin",
+  "kaya_night.bin",
+  "maxwell_day.bin",
+  "maxwell_night.bin",
+  "pagoda1_day.bin",
+  "pagoda1_night.bin",
+  "pagoda2_day.bin",
+  "pagoda2_night.bin",
+  "pagoda3_day.bin",
+  "pagoda3_night.bin"
+ ],
+ "bytes": 13794240
+}

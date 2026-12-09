@@ -104,6 +104,18 @@ Ray zbProbeRay() {
 }
 `;
 
+/**
+ * Synchronous read-back that cannot be silently dropped: the game's exposure meter reads back asynchronously
+ * (three's readRenderTargetPixelsAsync), which keeps a PIXEL_PACK buffer bound across frames until its fence
+ * resolves; a plain readPixels in that window is an INVALID_OPERATION and leaves the array at zero (whole distance
+ * rounds and whole radiance passes came back black, at random).
+ */
+function readTarget(renderer: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, W: number, H: number, out: Float32Array) {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, out);
+}
+
 function nextFrame() {
   return new Promise<void>((r) => setTimeout(r, 0));
 }
@@ -241,20 +253,36 @@ export async function bakeZoneProbes(host: ProbeBakeHost, zone: GiZone, opts: Pr
   let moved = 0;
   for (let p = 0; p < n; p++) if (off[p * 3] || off[p * 3 + 1] || off[p * 3 + 2]) moved++;
   log(`${zone.id}: ${moved} probes relocated (up to ${(0.45 * zone.step).toFixed(2)} m)`);
-  tracer.reset();
-  const tt = performance.now();
-  let calls = 0;
-  while (tracer.samples < opts.spp) {
+  // A tracer whose program is not ready still counts its samples, in no time: on this Mac a real pass runs at 1-4 M
+  // rays/s, so anything over 30 M rays/s traced nothing (Pagoda St, reproducibly for some zones and states). Then
+  // force a recompile, wait for it, and trace again.
+  let traceMs = 0;
+  for (let attempt = 0; ; attempt++) {
+    renderer.resetState();
+    tracer.reset();
+    const tt = performance.now();
+    let calls = 0;
+    while (tracer.samples < opts.spp) {
+      tracer.update();
+      calls++;
+      gl.finish();
+      if (calls % tx === 0) await nextFrame();
+      if (gl.isContextLost()) throw new Error('probe bake: WebGL context lost');
+      if (calls % (tx * ty) === 0) log(`${zone.id}: sample ${tracer.samples}/${opts.spp} (${((performance.now() - tt) / 1000).toFixed(1)} s)`);
+    }
+    traceMs = performance.now() - tt;
+    if ((W * H * opts.spp) / (traceMs / 1000) <= 3e7) break;
+    if (attempt >= 2) throw new Error(`probe bake: tracer did not run (${(traceMs / 1000).toFixed(1)} s for ${opts.spp} samples)`);
+    log(`${zone.id}: tracer did not run (${(traceMs / 1000).toFixed(1)} s for ${opts.spp} samples): recompiling, attempt ${attempt + 2}`);
+    mat.needsUpdate = true;
+    tracer.reset();
     tracer.update();
-    calls++;
-    gl.finish();
-    if (calls % tx === 0) await nextFrame();
-    if (gl.isContextLost()) throw new Error('probe bake: WebGL context lost');
-    if (calls % (tx * ty) === 0) log(`${zone.id}: sample ${tracer.samples}/${opts.spp} (${((performance.now() - tt) / 1000).toFixed(1)} s)`);
+    const tw = performance.now();
+    while (tracer.isCompiling || performance.now() - tw < 1500) await new Promise((r) => setTimeout(r, 100));
   }
-  const traceMs = performance.now() - tt;
   const rad = new Float32Array(W * H * 4);
-  renderer.readRenderTargetPixels(tracer.target, 0, 0, W, H, rad);
+  readTarget(renderer, tracer.target, W, H, rad);
+  if (!rad.some((x) => x > 0)) throw new Error('probe bake: radiance read-back empty');
 
   // 4. distance pass through the same BVH
   const dspp = opts.depthSpp ?? 4;
@@ -522,7 +550,11 @@ export async function traceProbeDistances(
   renderer.setClearColor(prevClear, prevAlpha);
   renderer.resetState();
   const dep = new Float32Array(o.W * o.H * 4);
-  renderer.readRenderTargetPixels(drt, 0, 0, o.W, o.H, dep);
+  readTarget(renderer, drt, o.W, o.H, dep);
+  // every pixel's alpha is the pass count (additive blend of 1.0 per pass): anything else is a lost pass or read-back
+  if (Math.abs(dep[3] - o.spp) > 0.01 || Math.abs(dep[dep.length - 1] - o.spp) > 0.01) {
+    throw new Error(`probe bake: distance read-back incomplete (alpha ${dep[3]}, ${dep[dep.length - 1]} of ${o.spp})`);
+  }
   renderer.setRenderTarget(prevRT);
   drt.dispose();
   dmat.dispose();
