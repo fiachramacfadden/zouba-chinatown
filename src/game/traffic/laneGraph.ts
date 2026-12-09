@@ -646,65 +646,120 @@ export function buildLaneGraph(raw: RawRoad[], fitted: RawRoad[] | null, marks: 
     }
   }
 
-  // ------------------------------------------------------- dual carriageways fitted onto one road
-  // A dual carriageway is two one-way OSM ways; where the kerb fit put both on the same kerbs their
-  // lanes lie on top of each other and oncoming vehicles would pass through each other. Each way
-  // moves to its own left (traffic keeps left) until the two lane sets just touch.
+  // ------------------------------------------- ways fitted on top of each other (carriageways, forks)
+  // A dual carriageway is two one-way OSM ways, and a fork is two ways leaving one node; where the kerb
+  // fit put both on the same kerbs their lanes lie on top of each other and vehicles would pass
+  // through each other. Where two lane sets truly overlap (centre lines under 1.6 m apart), each is
+  // moved away from the other, point by point, until they just touch: a dual carriageway apart along
+  // its length, a fork's branches apart from the split onwards (tapering where they diverge anyway).
   let separated = 0;
   {
     const groupsAll = new Map<string, Track[]>();
     for (const t of tracks) if (t.kind === 'lane') (groupsAll.get(t.sib.join(',')) ?? groupsAll.set(t.sib.join(','), []).get(t.sib.join(','))!).push(t);
     const gl = [...groupsAll.values()].map((ls) => ls.sort((a, b) => a.idx - b.idx));
+    // the way's centre line (middle of its outer lanes), every 2 m along the kerb lane
     const mid = (ls: Track[]) => {
-      // the way's centre line: the middle of its outer lanes, sampled every 3 m along the kerb lane
       const a = ls[0], b = ls[ls.length - 1];
-      const out: { p: P2; t: P2 }[] = [];
-      for (let s0 = 3; s0 < a.len - 3; s0 += 3) {
-        const pa = pointAt(a.pts, a.cum, s0), pb = pointAt(b.pts, b.cum, Math.min(b.len, s0 * (b.len / a.len)));
-        out.push({ p: [(pa.x + pb.x) / 2, (pa.z + pb.z) / 2], t: [pa.tx, pa.tz] });
+      const out: P2[] = [];
+      for (let s0 = 0; s0 <= a.len; s0 += 2) {
+        const pa = pointAt(a.pts, a.cum, s0), pb = pointAt(b.pts, b.cum, s0 * (b.len / a.len));
+        out.push([(pa.x + pb.x) / 2, (pa.z + pb.z) / 2]);
       }
       return out;
     };
     const span = (ls: Track[]) => ls.reduce((x, t) => x + Math.max(3.0, Math.min(3.4, t.w)), 0);
-    const shift = new Map<Track[], number>();
     const mids = gl.map(mid);
-    for (let i = 0; i < gl.length; i++)
-      for (let j = i + 1; j < gl.length; j++) {
-        const A = gl[i], B = gl[j];
-        if (A[0].road === B[0].road) continue;
-        const need = (span(A) + span(B)) / 2;
-        let n = 0, dsum = 0;
-        for (const ma of mids[i])
-          for (const mb of mids[j]) {
-            if (ma.t[0] * mb.t[0] + ma.t[1] * mb.t[1] > -0.9) continue;
-            const d = Math.hypot(ma.p[0] - mb.p[0], ma.p[1] - mb.p[1]);
-            if (d < need - 0.6) {
-              n++;
-              dsum += d;
-              break;
-            }
-          }
-        // overlapping over 20 m or more: move both apart by half the shortfall each
-        if (n < 7) continue;
-        const short = need - dsum / n;
-        shift.set(A, Math.max(shift.get(A) ?? 0, short / 2));
-        shift.set(B, Math.max(shift.get(B) ?? 0, short / 2));
+    // per lane set: wanted shift (m, + = away along the computed direction) at each of its own points
+    const moves = new Map<Track[], { dx: number; dz: number }[]>();
+    const bb = mids.map((m) => {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const [x, z] of m) {
+        x0 = Math.min(x0, x);
+        z0 = Math.min(z0, z);
+        x1 = Math.max(x1, x);
+        z1 = Math.max(z1, z);
       }
-    for (const [ls, d] of shift) {
+      return [x0 - 8, z0 - 8, x1 + 8, z1 + 8];
+    });
+    for (let i = 0; i < gl.length; i++)
+      for (let j = 0; j < gl.length; j++) {
+        if (i === j) continue;
+        const A = gl[i], B = gl[j];
+        if (A[0].road === B[0].road && A[0].dir === -B[0].dir) continue; // the two directions of one way are laid out together
+        const ba = bb[i], bbj = bb[j];
+        if (ba[2] < bbj[0] || bbj[2] < ba[0] || ba[3] < bbj[1] || bbj[3] < ba[1]) continue;
+        // opposing carriageways lie side by side in full; a fork's branches share the road where they
+        // split, so they are only kept a car's width plus a margin apart (pushing them a full lane set
+        // apart would put the outer lanes over the painted edge)
+        const opposing = (() => {
+          const a0 = mids[i][0], a1 = mids[i][mids[i].length - 1], b0 = mids[j][0], b1 = mids[j][mids[j].length - 1];
+          return (a1[0] - a0[0]) * (b1[0] - b0[0]) + (a1[1] - a0[1]) * (b1[1] - b0[1]) < 0;
+        })();
+        const need = opposing ? (span(A) + span(B)) / 2 : 2.5;
+        // nearest B centre point to each A centre point
+        const near = mids[i].map((p) => {
+          let bd = Infinity, bq: P2 = p;
+          for (const q of mids[j]) {
+            const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            if (d < bd) [bd, bq] = [d, q];
+          }
+          return { d: bd, q: bq };
+        });
+        const dmin = Math.min(...near.map((n) => n.d));
+        if (dmin > 1.6) continue;
+        // which side of A the other set lies (where they are apart enough to tell)
+        let side = 0;
+        const pts = mids[i];
+        near.forEach((n, k) => {
+          if (n.d < 0.3) return;
+          const a0 = pts[Math.max(0, k - 1)], a1 = pts[Math.min(pts.length - 1, k + 1)];
+          const tx = a1[0] - a0[0], tz = a1[1] - a0[1];
+          side += Math.sign((n.q[0] - pts[k][0]) * tz - (n.q[1] - pts[k][1]) * tx) * (1 / (0.5 + n.d));
+        });
+        // + side: B lies on A's left (left normal (tz, -tx)); move A to its right, and vice versa
+        const sgn = side > 0 ? -1 : 1;
+        const mv = moves.get(A) ?? pts.map(() => ({ dx: 0, dz: 0 }));
+        near.forEach((n, k) => {
+          const short = need - n.d;
+          if (short <= 0.3 || n.d > need) return;
+          const a0 = pts[Math.max(0, k - 1)], a1 = pts[Math.min(pts.length - 1, k + 1)];
+          const l = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1;
+          const nx = (a1[1] - a0[1]) / l, nz = -(a1[0] - a0[0]) / l;
+          const d = (sgn * short) / 2;
+          // keep the larger move where several sets push
+          if (Math.abs(d) > Math.hypot(mv[k].dx, mv[k].dz)) mv[k] = { dx: nx * d, dz: nz * d };
+        });
+        moves.set(A, mv);
+      }
+    for (const [ls, mv] of moves) {
+      if (!mv.some((m) => m.dx || m.dz)) continue;
+      // smooth the move along the way (no kinks)
+      const sm = mv.map((_, k) => {
+        let dx = 0, dz = 0, w = 0;
+        for (let q = Math.max(0, k - 4); q <= Math.min(mv.length - 1, k + 4); q++) {
+          const ww = 5 - Math.abs(q - k);
+          dx += mv[q].dx * ww;
+          dz += mv[q].dz * ww;
+          w += ww;
+        }
+        return { dx: dx / w, dz: dz / w };
+      });
       for (const t of ls) {
-        const p = t.pts;
-        const moved = p.map((q, k) => {
-          const a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)];
-          const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-          const tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
-          // left normal of (tx, tz) is (tz, -tx)
-          return [q[0] + tz * d, q[1] - tx * d] as P2;
+        const kerb = ls[0];
+        const moved = t.pts.map((q) => {
+          // the move at the nearest centre sample (by distance along the kerb lane)
+          let bi = 0, bd = Infinity;
+          for (let k = 0; k < kerb.pts.length; k++) {
+            const d = Math.hypot(kerb.pts[k][0] - q[0], kerb.pts[k][1] - q[1]);
+            if (d < bd) [bd, bi] = [d, k];
+          }
+          const sk = Math.min(sm.length - 1, Math.round(kerb.cum[bi] / 2));
+          return [q[0] + sm[sk].dx, q[1] + sm[sk].dz] as P2;
         });
         t.pts = moved;
         t.cum = [0];
         for (let k = 1; k < moved.length; k++) t.cum.push(t.cum[k - 1] + Math.hypot(moved[k][0] - moved[k - 1][0], moved[k][1] - moved[k - 1][1]));
         t.len = t.cum[t.cum.length - 1];
-        t.w = Math.max(3.0, Math.min(3.4, t.w));
       }
       separated++;
     }

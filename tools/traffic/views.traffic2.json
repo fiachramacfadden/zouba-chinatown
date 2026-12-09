@@ -1,0 +1,7 @@
+[
+  {"n":"sbr","x":-9.5,"z":4.5,"hdg":223,"pitch":0},
+  {"n":"sbr_back","x":-25,"z":40,"h":1.6,"hdg":20,"pitch":0,"fov":55},
+  {"n":"nbr","x":150,"z":300,"hdg":40,"pitch":1},
+  {"n":"temple","x":41,"z":208.5,"h":1.6,"hdg":298,"pitch":1,"fov":50},
+  {"n":"bus","wait":12000,"pre":"(()=>{const h=window.__heroTraffic;if(!h)return null;const c=window.__zb.camera.position;const bs=h.sim.vehicles.filter(v=>v.kind==='bus').sort((a,b)=>(b.held?1:0)-(a.held?1:0)||Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z));const v=bs[0];if(!v)return null;const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),lx=Math.cos(v.yaw),lz=-Math.sin(v.yaw);return {x:v.x+fx*16+lx*5.5,z:v.z+fz*16+lz*5.5,h:1.65,look:[v.x,1.6,v.z],fov:55,busId:v.id,busNo:v.livery,held:v.held}})()"}
+]

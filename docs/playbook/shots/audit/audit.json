@@ -564,9 +564,9 @@
    "render": "a/a_crowd.png",
    "ref": "set7/street/Light_trails_at_night_-_Chinatown_-_Singapore.jpg",
    "gaps": [
-    "Default build unchanged (opt-in ?heroTraffic=1, self-assessed 2/10 awaiting an independent re-score): with it, every road carries traffic, but frames near the camera are still too thin and queues hold too long (sheets in shots/traffic/)",
-    "Density, mix, signal timing and dwell times are not measured (no counts or video); no buses off the South Bridge Rd spine",
-    "Headlamps do not light the road; lamps are flat quads; models, sound and camera look owned elsewhere"
+    "Default build unchanged (opt-in ?heroTraffic=1, self-assessed 3/10 awaiting an independent re-score): vehicles drive to real exits, signals run a green wave, arterial speeds doubled (15-18 km/h mean, 27-31 moving) and 72 LTA bus services run stop to stop, but side streets are too thin and the Maxwell / Neil / Tanjong Pagar lane geometry caps the flow (sheets in shots/traffic/)",
+    "Density, mix, signal timing and dwell times are still not measured (no counts or video reachable); hard braking too frequent; some bodies still touch where lane geometry overlaps",
+    "Headlamps do not light the road; lamps are flat quads; vehicle bodies (dirt, wear, makes) and camera look owned elsewhere; sound hooks exist but nothing plays them yet"
    ],
    "missing": "vehicle counts per lane per minute and 2-min videos of SBR, New Bridge Rd, Eu Tong Sen St at 08/12/18/22h; signal cycle at SBR/Maxwell/Neil"
   },

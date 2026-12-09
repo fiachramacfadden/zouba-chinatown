@@ -137,7 +137,7 @@ export interface Vehicle {
  * as they happen and drained each frame (HeroTraffic.onSound); continuous engine and tyre noise come
  * from engineSources(). intensity is 0..1.
  *   horn       a driver stuck behind a double-parked vehicle, or cut up and braking hard
- *   tyre       hard braking (more than 4.5 m/s^2 from speed): tyre scrub / squeal
+ *   tyre       hard braking (more than 5.5 m/s^2 from over 18 km/h): tyre scrub / squeal
  *   brake      a bus or lorry air-brake squeal as it comes to a stand
  *   kneel      a bus kneeling at a stop (air suspension hiss); unkneel as it rises
  *   doors      bus doors open (k 1) / close (k 0) with the chime
@@ -1059,7 +1059,9 @@ export class TrafficSim {
   /** IDM acceleration toward a stationary or moving obstacle `gap` m ahead moving at `lv`. */
   private idm(v: Vehicle, v0: number, gap: number, lv: number) {
     const sStar = v.s0 + Math.max(0, v.v * v.T + (v.v * (v.v - lv)) / (2 * Math.sqrt(v.aMax * v.bComf)));
-    const free = 1 - Math.pow(v.v / Math.max(0.1, v0), 4);
+    // (above the desired speed, e.g. on turning into a slower street, ease off at comfortable braking,
+    // not the plain IDM's emergency stop)
+    const free = Math.max(-v.bComf / v.aMax, 1 - Math.pow(v.v / Math.max(0.1, v0), 4));
     const inter = gap < 200 ? Math.pow(sStar / Math.max(0.1, gap), 2) : 0;
     return v.aMax * (free - inter);
   }
@@ -1222,8 +1224,12 @@ export class TrafficSim {
       if (v.next >= 0 && g.tracks[v.next].src === t.id) {
         const c = g.tracks[v.next];
         const d = t.len - front - 0.3;
-        if (d < 25 && d > -1 && !v.stopping) {
-          if (!this.mayEnter(v, c, ctx)) {
+        // decide while there is still room to stop comfortably (the gate is asked from that far out)
+        if (d < Math.max(25, (v.v * v.v) / (2 * v.bComf) + 8) && d > -1 && !v.stopping) {
+          // already committed (it could only stop with an emergency stop): it goes on, like at an amber;
+          // the forward sensor still keeps it off anyone in the way
+          const committed = v.v > 4 && (v.v * v.v) / (2 * Math.max(0.1, d)) > 4.5;
+          if (!committed && !this.mayEnter(v, c, ctx)) {
             lim(this.idm(v, v0, Math.max(0.05, d), 0), 'gate');
             stopAhead = true;
             if (v.v < 0.3 && v.waitSince < 0) v.waitSince = ctx.t;
@@ -1296,8 +1302,9 @@ export class TrafficSim {
     a = Math.max(-7.5, Math.min(v.aMax, a));
     // sounds: hard braking, the horn, an air brake coming to a stand
     if (near && ctx.t >= (v.soundAt ?? 0)) {
-      if (a < -4.5 && v.v > 4) {
-        this.emit('tyre', v, (-a - 4.5) / 3 + v.v / 20);
+      if (a < -5.5 && v.v > 5) {
+        this.emit('tyre', v, (-a - 5.5) / 2 + v.v / 20);
+        this.stats['hard:' + why] = (this.stats['hard:' + why] ?? 0) + 1;
         // cut up by someone pulling across: a short blast (Singapore drivers horn sparingly)
         if (why === 'sensor' && this.rng.next() < 0.4) this.emit('horn', v, 0.8);
         v.soundAt = ctx.t + 4;
@@ -1503,8 +1510,14 @@ export class TrafficSim {
     const behind = this.gapIn(nb.id, s2, v, false);
     // in a slow queue drivers let one in (Singapore: a wave and a nose in)
     const slow = v.v < 2 && behind.lv < 2;
-    const okAhead = ahead.gap > (slow ? 1.2 : Math.max(2.5, v.v * 0.6));
-    const okBehind = behind.gap > (slow ? 1.0 : Math.max(3, behind.lv * 1.1 - v.v * 0.5));
+    // safety (as in MOBIL): neither this driver nor the new follower would have to brake harder than
+    // ~3 m/s^2 for the change (IDM interaction term with a typical 1.3 s headway, 2 m stand-still gap)
+    const need = (gapM: number, vf: number, vl: number) => {
+      const sStar = 2 + Math.max(0, vf * 1.3 + (vf * (vf - vl)) / (2 * Math.sqrt(1.8 * 2.4)));
+      return 1.8 * Math.pow(sStar / Math.max(0.1, gapM), 2);
+    };
+    const okAhead = ahead.gap > (slow ? 1.2 : 2.5) && (slow || need(ahead.gap, v.v, ahead.lv) < 3);
+    const okBehind = behind.gap > (slow ? 1.0 : 3) && (slow || need(behind.gap, behind.lv, v.v) < 3);
     if (!okAhead || !okBehind) return;
     // move across: same place along the neighbour lane, easing over sideways from where it really is
     // (the lateral offset measured from the new lane's centre line, + left)
