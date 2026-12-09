@@ -18,7 +18,7 @@ export interface HeroBuild {
   stats: Record<string, number | string>;
 }
 
-export function buildHeroStructure(sp: HeroSpecies, seed: number, level: HeroLevel, o: GrowOpts = {}): HeroBuild {
+export function buildHeroStructure(sp: HeroSpecies, seed: number, level: HeroLevel, o: GrowOpts = {}, roots = true): HeroBuild {
   const sk = growSkeleton(sp, seed, o);
   const wind = windNodes(sk, seed);
   const t0 = performance.now();
@@ -30,7 +30,7 @@ export function buildHeroStructure(sp: HeroSpecies, seed: number, level: HeroLev
     ringSpacing: [1, 0.6, 0.35][level],
     boleRadial: [128, 40, 14][level],
     boleRing: [28, 8, 3][level],
-    roots: level < 2,
+    roots: roots && level < 2,
   });
   const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
   return {
@@ -70,6 +70,8 @@ export interface HeroTreeOpts {
   grow?: GrowOpts;
   /** leaves per metre of shoot, multiplier */
   leafDensity?: number;
+  /** pods and (in season) flowers */
+  fruits?: boolean;
 }
 
 export interface HeroTree {
@@ -119,6 +121,14 @@ export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOp
     stats.leafTris = Math.round(leafTris);
     stats.leafMs = Math.round(performance.now() - t0);
   }
+  if (o.fruits !== false && (sp.season.fruit || sp.season.flower)) {
+    const { buildFruits } = await import('./fruits');
+    const fr = buildFruits(b.sk, sp, seed, b.wind, b.treeH, { flowering: o.season === 'flower' });
+    group.add(fr);
+    let n = 0;
+    fr.traverse((x) => { const im = x as THREE.InstancedMesh; if (im.isInstancedMesh) n += im.count; });
+    stats.fruitsAndFlowers = n;
+  }
   await heroTexturesReady();
   stats.tris = Math.round(+stats.barkTris + +(stats.leafTris ?? 0));
   return { group, height: b.sk.height, crownR: b.sk.crownR, build: b, stats };
@@ -141,7 +151,7 @@ export function heroLeafData(sp: HeroSpecies, seed: number, b: HeroBuild, densit
   for (const set of inst.sets) for (let i = 0; i < set.count; i++) set.ao[i] = occ(set.matrices[i * 16 + 12], set.matrices[i * 16 + 13], set.matrices[i * 16 + 14]);
   const info = b.bark.attributes.info as THREE.BufferAttribute;
   const P = b.bark.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < P.count; i++) info.setW(i, 0.25 + 0.75 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
+  for (let i = 0; i < P.count; i++) info.setW(i, 0.4 + 0.6 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
   return inst;
 }
 
@@ -190,7 +200,7 @@ export function buildVariant(sp: HeroSpecies, seed: number, atlas: { cols: numbe
       ringSpacing: [1, 0.45, 0.3][level],
       boleRadial: [128, 36, 14][level],
       boleRing: [28, 6, 2.5][level],
-      roots: level === 1,
+      roots: false, // in the game the trees stand in grates and paved beds
     });
   const b1 = mk(1), b2 = mk(2);
   // crown occlusion from the hero leaf density (leaf centres approximated by shoot nodes)
@@ -199,7 +209,7 @@ export function buildVariant(sp: HeroSpecies, seed: number, atlas: { cols: numbe
   const occ = crownOcclusion(new Float32Array(cs), 0.12 * (sp.leaf.perMetre / 11), sk);
   for (const g of [b1.geo, b2.geo]) {
     const info = g.attributes.info as THREE.BufferAttribute, P = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < P.count; i++) info.setW(i, 0.25 + 0.75 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
+    for (let i = 0; i < P.count; i++) info.setW(i, 0.4 + 0.6 * occ(P.getX(i), P.getY(i) + 0.3, P.getZ(i)));
   }
   const bc = buildCards!;
   const c1 = bc(sk, wind, atlas, occ, { perShoot: 1.0, keep: 1, scale: 1.15, seed });

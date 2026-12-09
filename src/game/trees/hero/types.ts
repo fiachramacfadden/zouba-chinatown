@@ -120,7 +120,7 @@ export interface Seasonal {
   /** flowers: colour, months (1..12) when the species mass-flowers, flowers per shoot */
   flower?: { colour: string; months: number[]; perShoot: number; size: number };
   /** fruit: e.g. angsana's round winged pods; colour, diameter (m), per shoot */
-  fruit?: { colour: string; size: number; perShoot: number };
+  fruit?: { colour: string; size: number; perShoot: number; perTip?: number };
 }
 
 export interface HeroSpecies {

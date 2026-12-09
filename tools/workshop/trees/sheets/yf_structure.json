@@ -1,0 +1,21 @@
+{
+ "out": "docs/trees/shots/hero/tree_structure_yellowflame.jpg",
+ "title": "Yellow Flame (Peltophorum pterocarpum), hero tree 2: structure, stage 1",
+ "cols": 3,
+ "tiles": [
+  {"img": "out/trees/yellowFlame/side-bare.png", "cap": "Bare branching, side-on: bole to 2.2 m, 4-6 scaffolds raking out at 37-54 degrees, a second tier, space colonisation into an umbrella envelope (widest high, flat top), stiffer limbs than angsana."},
+  {"img": "out/trees/yellowFlame/side-sil.png", "cap": "Leafed silhouette: spread 16.4 m on a 14 m tree (wider than tall: 'umbrella-shaped as the outer branches lengthen', PROSEA)."},
+  {"img": "out/trees/yellowFlame/whole-flower.png", "cap": "Flowering state (?season=flower): erect panicles at the ends of the outer branches, above the leaves."}
+ ],
+ "numbers": [
+  "Reference from Trees.SG: the 142 Yellow Flames of 9 m and over in the surveyed window, girth median 1.9-2.0 m, height band mostly 12-15 m -> 14 m, girth 1.9 m. Model: 14.0 m, girth 1.90 m, spread 16.4 m.",
+  "Skeleton 33,299 nodes, 5,288 leafy shoots, 4,598 attractors; bark 0.68 M triangles; 14,856 bipinnate leaves (14-22 pinnae each, 20-40 leaflets per pinna in the pinna atlas) = 1.81 M triangles; 8,052 pods; 2.48 M triangles in all."
+ ],
+ "differs": [
+  "Not set beside a photograph (Commons blocked here). Files to compare: 'Yellow flame (Peltophorum pterocarpum) 3.jpg' (2014), 'Peltophorum pterocarpum 5838.JPG' (2010), REFS.md.",
+  "The crown is a clean vase; mature roadside Yellow Flames are broader and denser low down, with outer branches drooping toward the footpath (the crown lift cuts them here).",
+  "Scaffolds too even and too straight; real trunks often lean and fork into two or three unequal stems.",
+  "Flowering reads ochre, not the bright golden yellow of a crown in bloom, and the panicles are thin; no fallen yellow petals on the ground.",
+  "The bole ends in a visible step at the fork where the scaffolds take over."
+ ]
+}

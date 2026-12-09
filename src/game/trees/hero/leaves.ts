@@ -211,11 +211,11 @@ export function placeLeaves(sk: Skeleton, sp: HeroSpecies, seed: number, wind: W
       l.w.push(wind.a[wn * 4], wind.a[wn * 4 + 1], wind.a[wn * 4 + 2], wind.a[wn * 4 + 3]);
       // colour: flush at the tips, older and darker toward the base, some yellowing
       const c = new THREE.Color(1, 1, 1);
-      const tip = f > 0.85 && r.next() < 0.35;
+      const tip = f > 0.85 && r.next() < 0.2;
       // the flush colour relative to the mature upper side (instance colour multiplies the atlas)
-      if (tip) c.setRGB(flush.r / up_.r, flush.g / up_.g, flush.b / up_.b).multiplyScalar(0.8);
+      if (tip) c.setRGB(1 + (flush.r / up_.r - 1) * 0.3, 1 + (flush.g / up_.g - 1) * 0.3, 1 + (flush.b / up_.b - 1) * 0.3);
       else c.multiplyScalar(0.82 + 0.3 * f + r.gauss() * 0.05);
-      if (!tip && r.next() < 0.03) c.setRGB(1.6, 1.4, 0.6);
+      if (!tip && r.next() < 0.012) c.setRGB(1.5, 1.35, 0.65);
       l.c.push(c.r, c.g, c.b);
       centres.push(at.x + d.x * 0.08, at.y + d.y * 0.08, at.z + d.z * 0.08);
     }
@@ -247,6 +247,11 @@ export function crownOcclusion(centres: Float32Array, leafArea: number, sk: Skel
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.3, el = i % 2 ? 0.95 : 0.5;
     dirs.push([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el), Math.sin(el)]);
+  }
+  // near the horizon: what lights a trunk under the crown from the open street round it
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2, el = 0.15;
+    dirs.push([Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el), 0.35]);
   }
   dirs.push([0, 1, 0, 1.2], [0.2, 0.98, -0.1, 1.2]);
   const wsum = dirs.reduce((s, d) => s + d[3], 0);

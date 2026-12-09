@@ -7,11 +7,11 @@ import { fbm3 } from '../../../src/game/trees/hero/rng';
 // A stretch of a Chinatown main road for the tree studio: the tree in its grass verge (from the
 // game's verge builder), the kerb, two lanes of asphalt with a lane line, the far footpath, and
 // plain building masses behind both footpaths so the light and the views are street-like.
-export function buildStudioStreet(t: HeroTree, extra: THREE.Object3D[] = []): THREE.Object3D {
+export function buildStudioStreet(t: HeroTree, spId = 'angsana', extra: THREE.Object3D[] = []): THREE.Object3D {
   const g = new THREE.Group();
   const z0 = -1.0, z1 = 1.2, kerbH = 0.15, foot = 2.4;
-  const leafA = heroTexture('/textures/trees/hero/angsana_leaf_a.webp', true);
-  const leafX = heroTexture('/textures/trees/hero/angsana_leaf_x.webp', false);
+  const leafA = heroTexture(`/textures/trees/hero/${spId}_leaf_a.webp`, true);
+  const leafX = heroTexture(`/textures/trees/hero/${spId}_leaf_x.webp`, false);
   // fallen leaflets: the ageing cell of the atlas, browned
   const lit = new THREE.PlaneGeometry(0.045, 0.09);
   const uv = lit.attributes.uv as THREE.BufferAttribute;

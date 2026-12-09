@@ -16,7 +16,8 @@ self.onmessage = (e: MessageEvent<HeroJob>) => {
   const j = e.data;
   const sp = HERO_SPECIES[j.species];
   const t0 = performance.now();
-  const b = buildHeroStructure(sp, j.seed, 0, { height: j.height, girth: j.girth });
+  // no surface roots: in the game the trees stand in grates and paved beds
+  const b = buildHeroStructure(sp, j.seed, 0, { height: j.height, girth: j.girth }, false);
   const inst = heroLeafData(sp, j.seed, b);
   const g = b.bark;
   const attr = (n: string) => (g.attributes[n].array as Float32Array);

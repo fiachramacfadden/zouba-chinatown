@@ -1,0 +1,17 @@
+{
+ "out": "docs/trees/shots/hero/tree_bark_yellowflame.jpg",
+ "title": "Yellow Flame hero tree: bark, stage 1",
+ "cols": 2,
+ "tiles": [
+  {"img": "out/trees/yellowFlame/bark40.png", "cap": "40 cm, sun raking at 15:30: smooth grey bark with rows of pale horizontal lenticels, fine vertical grain, crustose lichen patches with short script-lichen marks.", "span": 2},
+  {"img": "out/trees/yellowFlame/bole.png", "cap": "The bole from 3 m: girth 1.9 m, low flare, small buttress lobes."},
+  {"img": "out/trees/yellowFlame/foot.png", "cap": "The foot on plain ground: short surface roots (in the game the trees stand in grates and beds, so the roots are off)."}
+ ],
+ "numbers": ["Bark set: albedo, normal, ORM at 2048 px for 0.8 m (0.39 mm per texel); lenticels 70 x 260 cells per tile, 22 % present; no fissures (smooth bark); cavity floor scales with relief depth. Shares the cover masks with angsana."],
+ "differs": [
+  "Not set beside a photograph (Commons blocked here).",
+  "The bark is too dark in the crown's shade and too uniform in tone; real Yellow Flame trunks are pale grey with blotchy pale and dark patches and green algal film on the wet side.",
+  "No horizontal wrinkle rings at the branch collars and below the fork.",
+  "Lichen patches are too few and too even in size for a smooth-barked roadside tree, which usually carries many."
+ ]
+}

@@ -107,7 +107,7 @@ export function bakeSprays(renderer: THREE.WebGLRenderer, sp: HeroSpecies, px = 
       const p = r.int(4);
       lists[p].push(m);
       const col = new THREE.Color(1, 1, 1).multiplyScalar(0.82 + 0.3 * f + r.gauss() * 0.05);
-      if (f > 0.85 && r.next() < 0.35) col.setRGB(flush.r / upC.r, flush.g / upC.g, flush.b / upC.b).multiplyScalar(0.8);
+      if (f > 0.85 && r.next() < 0.2) col.setRGB(1 + (flush.r / upC.r - 1) * 0.3, 1 + (flush.g / upC.g - 1) * 0.3, 1 + (flush.b / upC.b - 1) * 0.3);
       cols3[p].push(col);
     }
     const ox = ((c % cols) + 0.5) * size, oy = -(Math.floor(c / cols) + 0.5) * size;

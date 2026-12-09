@@ -111,12 +111,13 @@ export function barkSet(S: number, b: BarkSpec) {
       const c1 = ridged(tfbm(u + wx, v + wy, PX, PY, 3, s + 3));
       const c2 = ridged(tfbm(u + wx * 1.3, v + wy, PX * 2, PY * 3, 3, s + 4));
       const fw = b.fissure * (0.6 + 0.8 * tfbm(u, v, 8, 2, 2, s + 5));
-      const deep = ss(1 - fw, 1 - fw * 0.15, c1);
-      const shallow = ss(1 - fw * 0.6, 1 - fw * 0.05, c2) * 0.45;
+      // a smooth bark (fissure 0) has none
+      const deep = fw > 0 ? ss(1 - fw, 1 - fw * 0.15, c1) : 0;
+      const shallow = fw > 0 ? ss(1 - fw * 0.6, 1 - fw * 0.05, c2) * 0.45 : 0;
       // cross-breaks: plates split into lengths by short transverse cracks, gated so few run far
       const cb = ridged(tfbm(u + wx, v, Math.max(1, PX >> 1), PY * 9, 2, s + 13));
       const gate = ss(0.55, 0.7, tfbm(u, v, PX, PY * 4, 2, s + 14));
-      const cross = ss(1 - fw * 0.5, 1, cb) * gate * 0.8;
+      const cross = fw > 0 ? ss(1 - fw * 0.5, 1, cb) * gate * 0.8 : 0;
       const plate = 1 - Math.max(deep, shallow, cross);
       // plate faces: rounded toward the cracks, fibrous along the grain, uneven
       const round = ss(0, 0.5, 1 - c1);
@@ -127,8 +128,8 @@ export function barkSet(S: number, b: BarkSpec) {
       // flakes: organic thin scales lifted or lost from the plate faces (soft-edged patches)
       const fl = tfbm(u + wx, v, FX, FY, 3, s + 8);
       const t = 0.5 + (1 - b.flakeFrac) * 0.2;
-      const flaked = plate > 0.5 ? ss(t, t + 0.015, fl) : 0;
-      const rim = plate > 0.5 ? ss(t - 0.02, t, fl) * (1 - ss(t, t + 0.01, fl)) : 0;
+      const flaked = plate > 0.5 && b.flakeFrac > 0 ? ss(t, t + 0.015, fl) : 0;
+      const rim = plate > 0.5 && b.flakeFrac > 0 ? ss(t - 0.02, t, fl) * (1 - ss(t, t + 0.01, fl)) : 0;
       let hm = h * b.depth - flaked * b.flakeDepth + rim * b.flakeDepth * 0.6;
       // lenticels: short pale raised dashes across the grain
       let len = 0;
@@ -150,7 +151,9 @@ export function barkSet(S: number, b: BarkSpec) {
       if (len > 0) col = mix(col, LC!, len * 0.7);
       if (st && tfbm(u, v, 5, 2, 2, s + 12) > 1 - b.stain!.frac * 6 && plate < 0.8) col = mix(col, st, 0.5 * (1 - plate));
       putLinear(albedo, k, col[0], col[1], col[2]);
-      cav[k] = 0.3 + 0.7 * Math.pow(Math.min(1, h * 1.2), 0.7);
+      // cavity: deep fissures hold shade, hairline cracks in a smooth bark barely do
+      const floor = 1 - Math.min(0.7, (b.depth / 0.011) * 0.7);
+      cav[k] = floor + (1 - floor) * Math.pow(Math.min(1, h * 1.2), 0.7);
       rough[k] = 0.96 - 0.1 * plate * (1 - flaked) - 0.05 * flaked;
     }
   }
@@ -205,7 +208,9 @@ export function coverSet(S: number, seed: number) {
       const mo = Math.pow(tfbm(u, v, 24, 24, 4, seed + 21), 1.8) * 1.6;
       // script lines: narrow bands of a warped noise, only in patches
       const ln = Math.abs(tfbm(u, v, 40, 40, 3, seed + 41) - 0.5);
-      const script = li > 0.3 ? ss(0.025, 0.006, ln) * ss(0.3, 0.6, li) : 0;
+      // broken into short strokes (Graphis lirellae are short dark dashes, not long loops)
+      const gate = ss(0.58, 0.68, tnoise(u, v, 160, 160, seed + 43));
+      const script = li > 0.3 ? ss(0.018, 0.005, ln) * ss(0.3, 0.6, li) * gate : 0;
       px[k * 4] = Math.min(1, li) * 255;
       px[k * 4 + 1] = Math.min(1, mo) * 255;
       px[k * 4 + 2] = script * 255;

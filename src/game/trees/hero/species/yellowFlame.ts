@@ -87,7 +87,7 @@ export const YELLOW_FLAME: HeroSpecies = {
     petiole: 0.05,
     upper: '#2f4a1d',
     lower: '#73875a',
-    flush: '#a3a24a',
+    flush: '#7f9c3c',
     stalk: '#7a5a3a',
     gloss: 0.45,
     perMetre: 5,
@@ -95,7 +95,7 @@ export const YELLOW_FLAME: HeroSpecies = {
   },
   season: {
     nightFold: 0,
-    flower: { colour: '#f4c20d', months: [], perShoot: 2, size: 0.035 },
+    flower: { colour: '#ffd21a', months: [], perShoot: 6, size: 0.06 },
     fruit: { colour: '#8b3a1f', size: 0.08, perShoot: 2.5 },
   },
   epiphytes: { birdsNest: [0, 2], ferns: [2, 8] },

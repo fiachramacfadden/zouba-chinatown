@@ -104,7 +104,7 @@ async function main() {
   scene.add(tree.group);
   if (shot.street) {
     const { buildStudioStreet } = await import('./street');
-    scene.add(buildStudioStreet(tree));
+    scene.add(buildStudioStreet(tree, spId));
   } else {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: '#8d8a83', roughness: 0.95 }));
     ground.rotation.x = -Math.PI / 2;

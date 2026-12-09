@@ -125,7 +125,7 @@ float heroLichen = 0.0, heroMoss = 0.0;`,
     float mott = hNoise(vHeroW * 35.0);
     vec3 lcol = mix(vec3(0.42, 0.45, 0.39), vec3(0.58, 0.6, 0.53), mott * 0.7 + cv2.g * 0.3);
     lcol *= 0.75 + 0.35 * texture2D(aoMap, vAoMapUv).r;
-    lcol = mix(lcol, vec3(0.07, 0.07, 0.06), cv.b * 0.7);
+    lcol = mix(lcol, vec3(0.09, 0.09, 0.08), cv.b * 0.5);
     diffuseColor.rgb = mix(diffuseColor.rgb, lcol, lich * (0.55 + 0.3 * mott));
     heroLichen = lich;
     // moss: cushions on limb tops, the wet side and the foot of the bole, mostly in the fissures
