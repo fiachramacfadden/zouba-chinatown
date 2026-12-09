@@ -642,6 +642,28 @@ export class GameEngine {
   private peopleHideDist = PEOPLE_HIDE_DIST;
   private peopleShadowDist = PEOPLE_SHADOW_DIST;
 
+  /**
+   * The sun's shadow map, made here before three would make it. three's own (r172) is an RGBA8 target
+   * holding the depth packed into 32 bits, plus a 24-bit depth buffer that only sorts the casters
+   * while the map is drawn: 128 MB at 4096 px. Here the target keeps the packed depth's two leading
+   * bytes (RG8: three's shader writes the same four, the last two fall away, and its unpacking reads
+   * them back as zero), and the caster sort uses a 16-bit depth buffer. Both are 16-bit depth over the
+   * shadow camera's 5-280 m: steps of 4 mm, a twentieth of the shadow bias (9.6 cm), so no shadow
+   * moves. Half the memory: 64 MB less at 4096 px, 16 MB at 2048.
+   */
+  private ensureSunShadowMap() {
+    const sh = this.sunLight?.shadow;
+    if (!sh || sh.map) return;
+    const w = sh.mapSize.x, h = sh.mapSize.y;
+    const max = this.renderer.capabilities.maxTextureSize;
+    if (w > max || h > max) return; // three clamps these itself
+    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
+    const map = new THREE.WebGLRenderTarget(w, h, { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: depth });
+    map.texture.name = this.sunLight.name + '.shadowMap';
+    (sh as any).map = map;
+    sh.camera.updateProjectionMatrix();
+  }
+
   private applyQuality = (s: QualityState) => {
     const t = TIER_SETTINGS[s.tier];
     this.pipeline.setQuality(s.tier);
@@ -659,6 +681,7 @@ export class GameEngine {
       sh.map?.dispose();
       (sh as any).map = null;
     }
+    this.ensureSunShadowMap();
     const cam = sh.camera;
     if (cam.right !== t.shadowHalf) {
       cam.left = cam.bottom = -t.shadowHalf;
@@ -2028,6 +2051,8 @@ export class GameEngine {
     }
     // Body textures bake in workers: the cars count as loaded once every one has its paint.
     bootMark('cars placed');
+    // A bake run (tools/textures/bake.mjs) also bakes the police livery, which only appears in play.
+    if (isBaking()) getBodyMaterial('sedan', 'police', '#ffffff');
     await carBakesSettled();
     this.markLoaded('cars');
   }
@@ -7546,6 +7571,7 @@ export class GameEngine {
     this.drawOnce = false;
     this.rbHd?.update(Math.min(rawDt, 0.1), this.camera, this.renderer);
     this.syncMaterialMirrors();
+    this.ensureSunShadowMap();
     this.quality.beginGpu();
     this.pipeline.render(elapsed);
     this.quality.endGpu();

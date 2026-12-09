@@ -659,6 +659,12 @@ class BoxBatch {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.computeBoundingSphere();
+    // The build's number arrays (8 bytes a value) are copied into the attributes above. The batch
+    // itself outlives the build (closures that stay on the meshes keep the builder's scope alive), so
+    // let go of them here.
+    this.pos = [];
+    this.nor = [];
+    this.col = [];
     return g;
   }
 }

@@ -2090,6 +2090,7 @@ export async function buildShophouseLayer(
     bucket.nor = [];
     bucket.uv = [];
     bucket.col = [];
+    bucket.items = [];
   };
   /** Called by the engine every few frames with the camera position. */
   group.userData.lodScale = 1; // set by the graphics tier (low tier draws street detail over a shorter range)
@@ -2191,6 +2192,8 @@ export async function buildShophouseLayer(
       group.add(im);
       farChunks.push({ m: im, minX, maxX, minZ, maxZ, far: 60 });
     }
+    // (the layer's closures outlive the build: let go of the per-leaf matrices and colours)
+    leaves.length = 0;
   }
   // facade library parts (src/game/facades/parts.ts): one instanced mesh per part and 96 m ground cell
   {

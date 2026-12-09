@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { isUploaded, releaseSource } from './gpuMemory';
-import { dropTexData, loadKtxData, recData, setTexData, texData, type TexData } from './ktx';
+import { disposeForSwap, dropTexData, fileData, loadKtxData, setTexData, texData, type TexData } from './ktx';
 
 /**
  * Close-up detail for the Rocketbox crowd.
@@ -154,7 +154,8 @@ interface BodyMaps {
   /** close-up map file stems under /models/rbhd: body and head colour, body and head normal */
   files: { bc: string; bn: string; hc: string; hn: string };
   /** colour and normal texture per part, shared by every material of this body */
-  tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: TexData; nLow: TexData }>;
+  /** cLow: the colour map's own data when it is not from a KTX2 file (fileData() gives it otherwise) */
+  tex: Record<Part, { c: THREE.Texture; n: THREE.Texture; cLow: TexData | null; nLow: TexData }>;
   state: 'low' | 'loading' | 'high';
   near: number; // nearest wearer, metres
   lastWanted: number;
@@ -241,7 +242,9 @@ export class RbHd {
         n.needsUpdate = true;
         m.map.colorSpace = THREE.NoColorSpace; // decoded in the shader (rbLinearMap)
         m.map.needsUpdate = true;
-        tex[part] = { c: m.map, n, cLow: texData(m.map), nLow: texData(n) };
+        // (a KTX2 colour map is not held here: its file's page copy can then go once it is on the GPU, and
+        // comes back from the file if the map has to return from a close-up one)
+        tex[part] = { c: m.map, n, cLow: (m.map as { zbRec?: unknown }).zbRec ? null : texData(m.map), nLow: texData(n) };
         this.lowSources.add(m.map.source);
         this.lowSources.add(flat);
       }
@@ -287,10 +290,11 @@ export class RbHd {
         parts.forEach((p, i) => {
           const t = b.tex[p];
           // (a high map still in place from a release that was overtaken is closed as it is replaced)
-          const put = (tx: THREE.Texture, low: TexData, img: TexData) => {
+          const put = (tx: THREE.Texture, low: TexData | null, img: TexData) => {
             const old = tx.source;
             this.swap(tx, img);
-            if (old !== low.source) (old.data as ImageBitmap)?.close?.();
+            const lowSource = low?.source ?? (tx as { zbRec?: { source: THREE.Source } }).zbRec?.source;
+            if (old !== lowSource) (old.data as ImageBitmap)?.close?.();
           };
           this.queue.push(() => put(t.c, t.cLow, imgs[i * 2]));
           this.queue.push(() => put(t.n, t.nLow, imgs[i * 2 + 1]));
@@ -309,12 +313,17 @@ export class RbHd {
     for (const p of ['body', 'head'] as Part[]) {
       const t = b.tex[p];
       for (const [tx, low] of [[t.c, t.cLow], [t.n, t.nLow]] as const) {
-        this.queue.push(() => {
+        const back = () => {
           const hi = tx.source;
-          if (hi === low.source || b.state !== 'low') return;
-          this.swap(tx, recData(tx) ?? low);
+          if (b.state !== 'low' || (low && hi === low.source)) return;
+          // the KTX2 file's data; if its page copy has gone it is fetched again, and the close-up map stays
+          // on until it is back (never a blank or lower map in between)
+          const d = low ?? fileData(tx, () => this.queue.push(back));
+          if (!d || hi === d.source) return;
+          this.swap(tx, d);
           (hi.data as ImageBitmap)?.close?.();
-        });
+        };
+        this.queue.push(back);
       }
     }
     b.state = 'low';
@@ -325,7 +334,7 @@ export class RbHd {
   private lowSources = new Set<THREE.Source>();
   private swap(t: THREE.Texture, d: TexData) {
     const src = d.source;
-    t.dispose(); // immutable texture storage: a new size needs a new GL texture
+    disposeForSwap(t); // immutable texture storage: a new size needs a new GL texture
     setTexData(t, d);
     t.anisotropy = src.data && (src.data as { width: number }).width > 1024 ? 8 : 1;
     t.needsUpdate = true;

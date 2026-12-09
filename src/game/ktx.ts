@@ -238,13 +238,14 @@ class Rec {
   /** Every texture of this file is on the GPU: the compressed copy in the page can go. */
   releaseIfUploaded(r: THREE.WebGLRenderer) {
     if (this.state !== 'ready' || !this.payload || this.keep || this.reloading || this.upgrading || this.full || !this.users.size) return false;
-    for (const t of this.users) if (!t.zbOnGpu(r)) return false;
+    for (const t of this.users) if (t.source === this.source && !t.zbOnGpu(r)) return false;
     let n = 0;
     for (const m of this.payload.mipmaps) n += (m.data as Uint8Array).byteLength;
     stats.pageBytesHeld -= n;
     stats.released++;
     const stubs = this.payload.mipmaps.map((m) => ({ width: m.width, height: m.height, data: EMPTY }));
     for (const t of this.users) {
+      if (t.source !== this.source) continue;
       t.mipmaps = stubs as unknown as THREE.CompressedTextureMipmap[];
       t.zbKey = samplingKey(t);
     }
@@ -259,8 +260,10 @@ class Rec {
     this.reloading = this.fetchPayload().then(
       () => {
         this.reloading = null;
-        // every texture of the file uploads again: the source is shared
+        // every texture of the file uploads again: the source is shared (a texture showing other pixels
+        // for now, a close-up map: peopleHd.ts, is left alone)
         for (const t of this.users) {
+          if (t.source !== this.source) continue;
           t.mipmaps = this.payload!.mipmaps;
           t.zbHold = false;
           t.version++;
@@ -299,7 +302,7 @@ export class ZbTexture extends THREE.Texture {
       // three frees the GL texture on dispose; if the texture is drawn again it uploads again
       this.addEventListener('dispose', () => {
         const r = this.zbRec;
-        if (r && !this.zbGone && r.state === 'ready' && !r.payload && !r.upgrading && this.source === r.source) {
+        if (r && !this.zbGone && !this.zbSwapping && r.state === 'ready' && !r.payload && !r.upgrading && this.source === r.source) {
           this.zbHold = true;
           this.version = 0;
           void r.reacquire();
@@ -359,6 +362,8 @@ export class ZbTexture extends THREE.Texture {
 
   /** set by zbForget: this texture is gone for good */
   zbGone = false;
+  /** set while the texture is disposed to show other pixels (disposeForSwap) */
+  zbSwapping = false;
   /**
    * This texture will not be drawn again (its part of the world was freed, gpuMemory.freeSubtree):
    * dispose() then frees the GPU copy without fetching the file again, and the file's compressed
@@ -385,8 +390,8 @@ export class ZbTexture extends THREE.Texture {
   set needsUpdate(v: boolean) {
     if (v !== true) return;
     const rec = this.zbRec;
-    if (!rec || rec.state !== 'ready') {
-      // not filled yet (or an image texture): three's own behaviour
+    if (!rec || rec.state !== 'ready' || this.source !== rec.source) {
+      // not filled yet, an image texture, or showing other pixels for now: three's own behaviour
       super.needsUpdate = true;
       return;
     }
@@ -523,7 +528,6 @@ export const textureLoader = { load: loadTexture };
 export function loadKtxUnflipped(url: string): Promise<ZbTexture | null> {
   if (!enabled || !manifest[url]) return Promise.resolve(null);
   const rec = record(url, false);
-  rec.keep = true;
   const t = new ZbTexture();
   t.flipY = false;
   return new Promise((resolve) => {
@@ -614,6 +618,30 @@ export async function loadKtxData(url: string): Promise<TexData | null> {
   stats.fileBytes += v[3];
   return { source: new THREE.Source({ width: v[0], height: v[1], zbKtx: true, zbGpuBytes: v[4] }), mipmaps: tex.mipmaps as THREE.CompressedTextureMipmap[], format: tex.format, compressed: true, generateMipmaps: false };
 }
+/**
+ * Free `t`'s GL texture before pointing it at other pixels (setTexData): unlike a plain dispose, a
+ * texture of a KTX2 file whose page copy is gone does not fetch the file again.
+ */
+export function disposeForSwap(t: THREE.Texture) {
+  const z = t as ZbTexture;
+  z.zbSwapping = true;
+  t.dispose();
+  z.zbSwapping = false;
+}
+
+/**
+ * The file data `t` was made from (a KTX2 file's compressed mipmaps), for pointing `t` back at it
+ * after it showed other pixels. If the page copy has been released it is fetched again and `ready`
+ * runs once it is back; returns null then (and if `t` is not from a KTX2 file: `ready` never runs).
+ */
+export function fileData(t: THREE.Texture, ready: () => void): TexData | null {
+  const rec = (t as ZbTexture).zbRec;
+  if (!rec || rec.state !== 'ready') return null;
+  if (rec.payload) return { source: rec.source, mipmaps: rec.payload.mipmaps, format: rec.payload.format, compressed: true, generateMipmaps: false };
+  void rec.reacquire().then(() => rec.payload && ready());
+  return null;
+}
+
 /** After `t` is uploaded: let go of the compressed bytes (the caller never uploads this data again). */
 export function dropTexData(t: THREE.Texture) {
   t.mipmaps = (t.mipmaps as THREE.CompressedTextureMipmap[]).map((m) => ({ width: m.width, height: m.height, data: EMPTY })) as unknown as THREE.Texture['mipmaps'];
@@ -724,11 +752,14 @@ export function atlasTexture(canvas: HTMLCanvasElement): THREE.Texture {
  * repeat, filtering and colour space. The uncompressed GPU copy is freed. Returns false if `url` has
  * no KTX2 copy here.
  */
-export function swapToBaked(list: THREE.Texture[], url: string, done?: () => void): boolean {
+export function swapToBaked(list: THREE.Texture[], url: string, done?: () => void, failed?: () => void): boolean {
   if (!enabled || !manifest[url]) return false;
   const rec = record(url, true);
   const go = () => {
-    if (rec.state !== 'ready') return;
+    if (rec.state !== 'ready') {
+      failed?.();
+      return;
+    }
     // the file's page copy may have gone already (its other textures are uploaded): fetch it again
     // first, so the converted textures never sit there without data (three would upload nothing)
     if (!rec.payload) {
@@ -746,6 +777,7 @@ export function swapToBaked(list: THREE.Texture[], url: string, done?: () => voi
       z.zbDisposeHooked = false;
       z.zbGone = false;
       z.isCanvasTexture = false;
+      (z as { isDataTexture?: boolean }).isDataTexture = false;
       z.zbAdopt(rec);
     }
     stats.swapped += list.length;
@@ -754,6 +786,11 @@ export function swapToBaked(list: THREE.Texture[], url: string, done?: () => voi
   if (rec.state === 'ready') go();
   else rec.callbacks.push(go);
   return true;
+}
+
+/** True if the bake has a KTX2 copy of `url` (a /baked/<key>.png name) for this session. */
+export function hasBaked(url: string) {
+  return enabled && !BAKING && !!manifest[url];
 }
 
 /** True while the bake script is capturing: canvases must not be released or shrunk. */
