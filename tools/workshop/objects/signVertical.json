@@ -1,0 +1,204 @@
+{
+ "title": "Sign type 5: vertical projecting sign (records: Bao Ding BBQ 爆鼎烧烤 light box; Thye Shen Medical Hall 泰生藥行 painted board)",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    2.3,
+    1.6,
+    0.76
+   ],
+   "target": [
+    -2.3,
+    3.484,
+    0.46
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 1.2,
+    "el": 0.9
+   }
+  },
+  "threeq": {
+   "pos": [
+    0.552,
+    1.7,
+    2.9899999999999998
+   ],
+   "target": [
+    -2.3,
+    3.6,
+    0.46
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 1.2,
+    "el": 0.9
+   }
+  },
+  "close": {
+   "pos": [
+    -1.4499999999999997,
+    3.98,
+    0.71
+   ],
+   "target": [
+    -2.3,
+    4.018,
+    0.46
+   ],
+   "fov": 40,
+   "sun": {
+    "az": 1.2,
+    "el": 0.9
+   }
+  },
+  "rake": {
+   "pos": [
+    -1.5999999999999999,
+    4.075,
+    0.010000000000000009
+   ],
+   "target": [
+    -2.25,
+    4.113,
+    0.46
+   ],
+   "fov": 36,
+   "sun": {
+    "az": 0.12,
+    "el": 0.3
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "arms": {
+   "pos": [
+    -1.5,
+    4.1,
+    0.9
+   ],
+   "target": [
+    -2.3,
+    4.2,
+    0.1
+   ],
+   "fov": 34,
+   "sun": {
+    "az": 1.2,
+    "el": 0.9
+   }
+  },
+  "board": {
+   "pos": [
+    4.3,
+    2.2,
+    2.6
+   ],
+   "target": [
+    2.3,
+    3.9,
+    0.5
+   ],
+   "fov": 30,
+   "sun": {
+    "az": 1.2,
+    "el": 0.9
+   }
+  }
+ },
+ "sheetTop": [
+  {
+   "label": "BEFORE (what the game drew) and AFTER, straight on, same camera",
+   "items": [
+    {
+     "img": "before-lod0-context",
+     "cap": "before: {before-lod0.record}"
+    },
+    {
+     "img": "after-lod0-context",
+     "cap": "after: {after-lod0.sign}"
+    }
+   ]
+  },
+  {
+   "label": "BEFORE and AFTER, three-quarter",
+   "items": [
+    {
+     "img": "before-lod0-threeq",
+     "cap": "before"
+    },
+    {
+     "img": "after-lod0-threeq",
+     "cap": "after"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (the box lit from inside) and the typeface comparison",
+   "items": [
+    {
+     "file": "after-lod0-context-night.png",
+     "cap": "night, straight on"
+    },
+    {
+     "file": "after-lod0-threeq-night.png",
+     "cap": "night, three-quarter"
+    }
+   ]
+  },
+  {
+   "label": "Typefaces: the game's own sign texts in the bundled faces (why each is used: docs/signs/REFS.md section 3)",
+   "items": [
+    {
+     "file": "strip.png",
+     "w": "full",
+     "cap": ""
+    }
+   ]
+  }
+ ],
+ "sheetExtra": [
+  "arms",
+  "board"
+ ],
+ "numbers": [
+  "signs shown: {after-lod0.signs}",
+  "triangles per sign, LOD 0 / 1 / 2: {after-lod0.signTris}",
+  "face textures LOD 0: {after-lod0.faceTexture}",
+  "face textures LOD 1: {after-lod1.faceTexture}; LOD 2: {after-lod2.faceTexture}",
+  "hardware: one shared 1024 set signkit (albedo, normal, ORM) for every sign in the district; a face is albedo + normal + ORM + one shared detail tile = 4 samplers"
+ ],
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Sign_Fragrance.JPG",
+   "date": "2005",
+   "licence": "CC BY-SA 4.0",
+   "note": "vertical red light box: frame, face, stacked brush characters"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg",
+   "date": "2019-11-04",
+   "licence": "CC BY-SA 4.0",
+   "note": "blue vertical box on two arms"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Temple_Street_shophouse.JPG",
+   "date": "2006-05",
+   "licence": "CC BY 2.5",
+   "note": "tall painted board on a pole bracket: characters, trade columns, English a word per line, number"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Mosque_Street,_Singapore,_2025_(04).jpg",
+   "date": "2025-02-24",
+   "licence": "CC BY-SA 4.0",
+   "note": "a street of vertical boxes: colours and borders"
+  }
+ ],
+ "fallsShort": [
+  "Sizes follow the photographs and the URA limit (600 mm wide); the game's blade signs were 0.85 x 0.42 m lying on their side, so every one is now taller and narrower than its old box.",
+  "The arms, plates and conduit of the box and the bar, stay and eyes of the board are standard fixings; in the photographs they are mostly hidden behind downpipes.",
+  "The painted board shows the shop name and its English a word per line; the trade columns and the house number of the Temple St board are not invented.",
+  "Both faces carry the same print; the board does not swing."
+ ]
+}

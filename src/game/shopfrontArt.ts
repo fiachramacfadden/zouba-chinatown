@@ -63,6 +63,9 @@ export interface ShopEntry {
   signMount?: string;
   /** backlit / neon sign */
   lit?: boolean;
+  /** the record's lettering styles as keys (src/game/signs picks its typefaces from these) */
+  fontStyle?: string;
+  cnStyle?: string;
 }
 
 // Goods atlas tiles
@@ -153,6 +156,8 @@ for (const r of REAL_SHOPFRONTS) {
     awningText: r.awningText,
     signMount: r.signMount,
     lit: r.lit,
+    fontStyle: r.font,
+    cnStyle: r.cnFont,
     tpl: TPL(tplKind),
     real: true,
   });
@@ -199,6 +204,8 @@ for (const r of SMITH_FNB) {
     tables: false,
     open: tpl.open,
     lit: r.lit,
+    fontStyle: r.font,
+    cnStyle: r.cnFont,
     signMount: 'facade',
     tpl: TPL(tplKind),
   });
@@ -1682,6 +1689,22 @@ export function buildShopAtlases(): ShopAtlases {
     details: tex(Dt.c),
     blades: tex(Bl.c),
   };
+}
+
+/** One shop's signboard as the old flat atlas drew it (512 x 64): kept for the before/after sheets. */
+export function paintSignCanvas(i: number): HTMLCanvasElement {
+  const S = cv(512, 64);
+  S.ctx.scale(0.5, 0.5);
+  paintSign(S.ctx, 0, 0, 1024, 128, SHOPS[i], i * 5 + 1);
+  return S.c;
+}
+
+/** One shop's projecting sign as the old blade atlas drew it (256 x 128). */
+export function paintBladeCanvas(i: number): HTMLCanvasElement {
+  const S = cv(256, 128);
+  S.ctx.scale(0.5, 0.5);
+  paintSign(S.ctx, 0, 0, 512, 256, SHOPS[i], i * 5 + 1);
+  return S.c;
 }
 
 /** UV rectangle [u0, v0, u1, v1] (v measured upward) of tile (col,row) in a grid with rows counted from the top. */
