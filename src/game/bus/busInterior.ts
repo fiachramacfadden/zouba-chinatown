@@ -2,8 +2,8 @@
 // LTA fleet. Double-deckers follow a Tower Transit Enviro500: yellow poles and ceiling rails, the LTA
 // pale-blue moquette with raspberry priority seats, light grey speckled vinyl with yellow-and-black
 // sawtooth edges, the straight offside staircase behind the cab, an amber LED next-stop board upstairs.
-// Single-deckers follow an SMRT MAN A22: polished stainless poles with strap grips, solid blue / mauve
-// / red seats, dark flecked vinyl with yellow nosings. Both: low floor to the exit door and two steps up
+// Single-deckers follow an SMRT MAN A22: polished stainless poles with strap grips, the same pale-blue
+// moquette and red priority seats as the double-decker (owner's decision), dark flecked vinyl with yellow nosings. Both: low floor to the exit door and two steps up
 // to the rear saloon, charcoal seat shells with black hoop handles, yellow STOP boxes with red pushes on
 // poles and pillars, light grey linings with charcoal pillars, LED strips and slot vents along the
 // ceiling coves, CCTV domes, the wheelchair bay opposite the exit door, teal SimplyGo readers, the
@@ -69,18 +69,21 @@ interface Scheme {
   /** Triangular strap grips along the ceiling rails everywhere (A22), or only by the doors. */
   gripsEverywhere: boolean;
 }
+/** Owner's decision: both bus types carry the same seat fabric (pale blue LTA moquette, red priority seats). */
+const MOQ = { moq: ['#9db9d6'], moqPrio: '#9b3a4d', pattern: 'lta' as const };
 const SCHEMES: Record<BusType, Scheme> = {
   double: {
     pole: '#e8cb3e', poleMetal: 0.05, poleRough: 0.38, grip: '#e8cb3e',
     // owner's decision (docs/vehicles/REFS.md, "Owner decisions"): the pale blue patterned moquette with red
     // priority seats, charcoal shells and the light flecked floor. Not to be changed from reference photographs.
-    moq: ['#9db9d6'], moqPrio: '#9b3a4d', pattern: 'lta',
+    ...MOQ,
     floor: '#bdbcb3', flecks: [['#f1f0ea', 5200], ['#5c5d5c', 2600], ['#e2c23a', 900], ['#8c8c86', 3000]],
     sawtooth: true, gripsEverywhere: false,
   },
   single: {
     pole: '#d9dde0', poleMetal: 0.85, poleRough: 0.22, grip: '#7a7d80',
-    moq: ['#4a5a95', '#9a6e9e'], moqPrio: '#b8293f', pattern: 'weave',
+    // owner's decision: the double-decker's seat fabric (the older blue / mauve / red scheme is retired)
+    ...MOQ,
     floor: '#5e5f62', flecks: [['#a99b80', 1500], ['#3c3d3f', 3600], ['#77787a', 3000], ['#8d8170', 700]],
     sawtooth: false, gripsEverywhere: true,
   },

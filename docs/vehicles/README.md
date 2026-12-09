@@ -141,7 +141,13 @@ and flat artwork in `bus/citaroExterior.ts`):
   drive axle, sidewall lettering blocks between moulded bands.
 - Dirt painted into the skins: road film, the plume behind each wheel, brake dust round the arches, rain
   runs under the stripe, soot under the grilles, a few stone chips. Orange peel in the clear coat.
-- Cabin (colours, weave, floor and steel poles untouched, owner's decision): the moulded seat of
+- Seat fabric (owner's decision, after the second pass): the single-decker carries exactly the double-decker's
+  seat fabric - the pale blue `lta` moquette (`#9db9d6`) with red priority seats (`#9b3a4d`), the same canvas
+  texture and pattern scale, the same priority rule (the first two lower-deck rows, and the folded seat in
+  the wheelchair bay). The blue / mauve / red weave of the older fleet is retired. Both schemes take the
+  values from one shared constant in `bus/busInterior.ts`. Seat shapes unchanged. Sheet:
+  `shots/bus-single_pass2-cabin.jpg` (before / after, with the double-decker from the same cameras).
+- Cabin (floor and steel poles untouched, owner's decision): the moulded seat of
   `bus/busSeatsDouble.ts` in place of the rounded blocks (instanced, 380 triangles a seat against 530),
   bell pushes with a raised lip, cable gland and a small stop lamp, light strips broadened in a slim
   aluminium frame, two framed inspection covers in the gangway floor. Door glass tinted as the saloon's.

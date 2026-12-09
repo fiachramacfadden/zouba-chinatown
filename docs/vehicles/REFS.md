@@ -12,8 +12,9 @@ These are settled by the owner and are not to be changed from reference photogra
   (`lta` pattern, `#9db9d6`), red priority seats (`#9b3a4d`), charcoal seat shells (`#3b3e41`) with the
   black hoop, the plain checker / position rule, the light flecked floor (`#bdbcb3` and its flecks) and
   strap grips by the doors only. An earlier pass recoloured it purple and navy from a photograph of an
-  older bus; that was reverted at the owner's instruction. The single-decker's seats were never recoloured
-  and stay as the game had them (blue and mauve weave, red priority seats).
+  older bus; that was reverted at the owner's instruction. The single-decker now carries the same seat
+  fabric as the double-decker (pale blue `lta` moquette, red priority seats); its older blue / mauve / red
+  weave is retired (owner's decision).
 - **General rule.** A reference photograph is evidence, not an order. Where a photograph disagrees with
   what the game already had for colours or trim, the game's version stays and the difference is listed
   in the vehicle's sheet or below for the owner to decide.
