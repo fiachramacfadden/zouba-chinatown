@@ -43,3 +43,6 @@ Look-only photos for cloud agents that cannot reach Wikimedia Commons: set5/temp
 
 ## set6 (2026-12-09)
 set6/kaya: kaya toast sets, soft-boiled eggs, kopi in cups and saucers, kopi pots, drinks stalls. Sources per file in set6/kaya/SOURCES.txt; NC excluded. Look-only.
+
+## set7 (2026-12-09)
+set7/street: Chinatown streets by day and night (Pagoda St, Smith St, five-foot ways, lanterns, night markets, wet roads, light trails), 2005-2025. Sources in set7/street/SOURCES.txt; NC excluded. Look-only.
