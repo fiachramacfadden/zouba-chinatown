@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { ltaBusZoneNear } from './ltaRoadPaint';
 import { canvasTex } from './hawkerArt';
+import { BUSSTOP, buildBusPoleSign, buildBusShelter, buildBusStopFaces } from './objects/busStopKit';
+import { addInstancedLods } from './objects/lod';
 
-// Singapore LTA-style bus shelter: flat dark-grey canopy with a translucent panel on
-// slim rear columns, perforated-metal bench, rear panel with an advertising lightbox
-// at one end, and the pole sign (bus icon, 5-digit stop code, name, service plates).
+// Singapore LTA bus stop: the shelter, totem sign and printed faces are objects/busStopKit.ts
+// (three levels of detail, instanced over every stop by finishBusStops); this file places them,
+// with the standing pad, the bin, the BUS box, Maxwell's covered link and the colliders.
 
 interface Box { minX: number; maxX: number; minZ: number; maxZ: number; src?: string }
 
@@ -20,7 +22,7 @@ export function queueStaticCollider(x: number, z: number, half: number, src?: st
   return b;
 }
 
-const STOP_INFO: Record<string, { code: string; name: string; services: string[] }> = {
+const STOP_INFO: Record<string, { code: string; name: string; services: string[]; road?: string }> = {
   'Maxwell Station Exit 2': { code: '05049', name: 'Maxwell Stn Exit 2', services: ['61', '80', '145', '166', '197', '961'] },
   'Opposite Hong Lim Comple': { code: '05059', name: 'Opp Hong Lim Cplx', services: ['2', '12', '33', '54', '147', '190'] },
   'Opposite Sri Mariamman T': { code: '05069', name: 'Opp Sri Mariamman Tp', services: ['61', '80', '145', '166', '197', '961'] },
@@ -29,6 +31,56 @@ const STOP_INFO: Record<string, { code: string; name: string; services: string[]
   'New Bridge Centre': { code: '05023', name: 'New Bridge Ctr', services: ['2', '12', '33', '147', '190'] },
   'Opposite Fairfield Metho': { code: '05261', name: 'Opp Fairfield Meth', services: ['80', '145', '961'] },
 };
+
+// ---- the stops' shared objects (objects/busStopKit.ts), gathered while the stops are built
+const PAD_Y = 0.07;
+const stopShelters: THREE.Matrix4[] = [];
+const stopSigns: THREE.Matrix4[] = [];
+const stopFaces: { x: number; z: number; faces: ReturnType<typeof buildBusStopFaces> }[] = [];
+const stopLamps: { x: number; z: number }[] = [];
+/** Forget the stops of an earlier build (call before the first buildLtaBusStop of a world build). */
+export function resetBusStops() {
+  stopShelters.length = stopSigns.length = stopLamps.length = 0;
+  for (const f of stopFaces) f.faces.dispose();
+  stopFaces.length = 0;
+}
+
+/**
+ * After every stop is built: the shelters and totem signs as instanced levels of detail, the night
+ * hook (diffusers, lit poster and cased sheets, from the game's time of day) and the stop faces'
+ * resolution by distance (full size within 25 m, half size beyond 40 m). Returns the light
+ * fittings' world positions for the night-light pool.
+ */
+export function finishBusStops(scene: THREE.Scene): { lamps: { x: number; z: number }[] } {
+  const shelter = buildBusShelter(), sign = buildBusPoleSign();
+  const name = (p: string, lod: number) => p + (lod === 1 ? '' : 'L' + lod);
+  let night: boolean | null = null;
+  const cam = new THREE.Vector3();
+  const hook = (_r: unknown, _s: unknown, camera: THREE.Camera) => {
+    const n = (window as unknown as { __zb?: { timeOfDay?: string } }).__zb?.timeOfDay === 'night';
+    if (n !== night) {
+      night = n;
+      shelter.setNight(n);
+      for (const f of stopFaces) f.faces.setNight(n);
+    }
+    if (camera) {
+      cam.setFromMatrixPosition(camera.matrixWorld);
+      for (const f of stopFaces) {
+        const d = Math.hypot(cam.x - f.x, cam.z - f.z);
+        if (d < 25) f.faces.setScale(2);
+        else if (d > 40) f.faces.setScale(1);
+      }
+    }
+  };
+  const meshes = [
+    ...addInstancedLods({ scene, obj: shelter, matrices: stopShelters, name, cell: 12 }),
+    ...addInstancedLods({ scene, obj: sign, matrices: stopSigns, name, cell: 12 }),
+  ];
+  // the far shelter roof is drawn from everywhere in the district: it carries the hook
+  const far = meshes.find((m) => m.name === 'busShelterRoofL2') ?? meshes[0];
+  if (far) far.onBeforeRender = hook as unknown as THREE.Object3D['onBeforeRender'];
+  return { lamps: stopLamps.slice() };
+}
 
 export function buildLtaBusStop(
   scene: THREE.Scene,
@@ -39,7 +91,7 @@ export function buildLtaBusStop(
   rawName: string
 ): { x: number; z: number; code: string } {
   if (staticColliderQueue.length) colliders.push(...staticColliderQueue.splice(0));
-  const info = STOP_INFO[rawName] ?? { code: '05' + String(Math.abs(Math.round(sx * 7 + sz * 3)) % 1000).padStart(3, '0'), name: rawName, services: ['61', '145', '197'] };
+  const info: { code: string; name: string; services: string[]; road?: string } = STOP_INFO[rawName] ?? { code: '05' + String(Math.abs(Math.round(sx * 7 + sz * 3)) % 1000).padStart(3, '0'), name: rawName, services: ['61', '145', '197'] };
 
   // snap to the nearest carriageway edge (ignore footpaths and service lanes)
   let best = { d: Infinity, px: sx, pz: sz, dx: 1, dz: 0, w: 8 };
@@ -85,7 +137,6 @@ export function buildLtaBusStop(
 
   const frame = new THREE.MeshStandardMaterial({ color: '#3a3d42', metalness: 0.6, roughness: 0.4 });
   const silver = new THREE.MeshStandardMaterial({ color: '#b8bcc2', metalness: 0.8, roughness: 0.3 });
-  const translucent = new THREE.MeshStandardMaterial({ color: '#dfe9ef', transparent: true, opacity: 0.55, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false });
   const paving = new THREE.MeshStandardMaterial({ color: '#b9b5ad', roughness: 0.85 });
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(geo, mat);
@@ -97,133 +148,25 @@ export function buildLtaBusStop(
     return m;
   };
 
-  const L = 9.0; // shelter length along the road
+  const L = BUSSTOP.L; // shelter length along the road
   // standing pad, flush with the walkable pavement height
   add(new THREE.BoxGeometry(L + 1.6, 0.07, 3.0), paving, 0, 0.035, 0.05);
-  // canopy: dark frame with a translucent centre panel, front edge slightly higher
-  add(new THREE.BoxGeometry(L, 0.12, 0.18), frame, 0, 2.95, 1.25);
-  add(new THREE.BoxGeometry(L, 0.14, 0.18), frame, 0, 2.8, -1.25);
-  for (const ex of [-L / 2, L / 2]) add(new THREE.BoxGeometry(0.12, 0.14, 2.7), frame, ex, 2.875, 0, Math.atan2(0.15, 2.5));
-  for (let i = -3; i <= 3; i += 1.5) add(new THREE.BoxGeometry(0.06, 0.08, 2.6), frame, i, 2.86, 0, Math.atan2(0.15, 2.5));
-  add(new THREE.BoxGeometry(L - 0.2, 0.03, 2.4), translucent, 0, 2.89, 0, Math.atan2(0.15, 2.5));
-  // slim rear columns (the roof cantilevers forward)
-  const colX = [-3.9, -1.3, 1.3, 3.9];
-  for (const cx of colX) add(new THREE.BoxGeometry(0.12, 2.8, 0.12), frame, cx, 1.4, -1.25);
-  // rear perforated panels
-  const perfTex = canvasTex(128, 128, (g) => {
-    g.fillStyle = '#9aa0a6';
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#2a2d31';
-    for (let y = 4; y < 128; y += 8) for (let x = (y / 8) % 2 ? 8 : 4; x < 128; x += 8) { g.beginPath(); g.arc(x, y, 2.4, 0, Math.PI * 2); g.fill(); }
-  });
-  perfTex.repeat.set(6, 2);
-  const perf = new THREE.MeshStandardMaterial({ map: perfTex, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
-  add(new THREE.BoxGeometry(6.4, 1.9, 0.03), perf, -0.6, 1.25, -1.28);
-  // advertising lightbox at the downstream end (double-sided, lit)
-  // public-service poster (tray-return / table-cleanliness notice), no invented brands
-  const adTex = canvasTex(256, 384, (g) => {
-    g.fillStyle = '#f4f6f2';
-    g.fillRect(0, 0, 256, 384);
-    g.fillStyle = '#0d6b4a';
-    g.fillRect(0, 0, 256, 96);
-    g.fillStyle = '#ffffff';
-    g.textAlign = 'center';
-    g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
-    g.fillText('Return your tray', 128, 42);
-    g.font = '18px "Helvetica Neue", Arial, sans-serif';
-    g.fillText('Keep our tables clean', 128, 74);
-    // tray with bowl and cup, flat pictogram
-    g.fillStyle = '#1f73b7';
-    g.fillRect(48, 214, 160, 16);
-    g.fillStyle = '#ffffff';
-    g.strokeStyle = '#1b2a36';
-    g.lineWidth = 4;
-    g.beginPath(); g.arc(104, 196, 30, 0, Math.PI); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(74, 196); g.lineTo(134, 196); g.stroke();
-    g.fillRect(150, 160, 34, 50); g.strokeRect(150, 160, 34, 50);
-    // arrow to a rack
-    g.strokeStyle = '#0d6b4a'; g.lineWidth = 8;
-    g.beginPath(); g.moveTo(128, 246); g.lineTo(128, 286); g.stroke();
-    g.fillStyle = '#0d6b4a';
-    g.beginPath(); g.moveTo(112, 282); g.lineTo(144, 282); g.lineTo(128, 300); g.fill();
-    g.fillStyle = '#1b2a36';
-    g.font = 'bold 22px "PingFang SC","Hiragino Sans GB",sans-serif';
-    g.fillText('请归还托盘', 128, 332);
-    g.font = '13px "Helvetica Neue", Arial, sans-serif';
-    g.fillText('Kembalikan dulang anda', 128, 356);
-    g.fillText('உங்கள் தட்டை திருப்பி வைக்கவும்', 128, 374);
-  });
-  add(new THREE.BoxGeometry(1.25, 1.9, 0.14), frame, 3.35, 1.25, -1.25);
-  const adMat = new THREE.MeshBasicMaterial({ map: adTex });
-  add(new THREE.PlaneGeometry(1.1, 1.75), adMat, 3.35, 1.25, -1.17);
-  add(new THREE.PlaneGeometry(1.1, 1.75), adMat, 3.35, 1.25, -1.33, 0, Math.PI);
-  // route information panel on the rear wall
-  const infoTex = canvasTex(256, 192, (g) => {
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 256, 192);
-    g.fillStyle = '#1f2a44';
-    g.fillRect(0, 0, 256, 30);
-    g.fillStyle = '#fff';
-    g.font = 'bold 15px Arial';
-    g.fillText(`${info.code}  ${info.name}`, 8, 21);
-    info.services.forEach((s, i) => {
-      g.fillStyle = '#1f2a44';
-      g.fillRect(8, 38 + i * 25, 40, 20);
-      g.fillStyle = '#fff';
-      g.font = 'bold 14px Arial';
-      g.fillText(s, 14, 53 + i * 25);
-      g.fillStyle = '#333';
-      g.font = '11px Arial';
-      g.fillText('Chinatown · Outram · Tanjong Pagar', 56, 52 + i * 25);
-    });
-  });
-  add(new THREE.PlaneGeometry(1.0, 0.75), new THREE.MeshBasicMaterial({ map: infoTex }), -3.2, 1.55, -1.25);
-  // perforated metal bench with armrest dividers
-  add(new THREE.BoxGeometry(3.6, 0.05, 0.45), perf, -1.2, 0.46, -0.95);
-  for (const lx of [-2.9, -1.2, 0.5]) {
-    add(new THREE.BoxGeometry(0.05, 0.44, 0.38), silver, lx, 0.22, -0.95);
-    add(new THREE.BoxGeometry(0.04, 0.2, 0.3), silver, lx, 0.58, -0.95);
-  }
+  // Shelter and totem sign (objects/busStopKit.ts): instanced at three levels of detail for every stop
+  // by finishBusStops(); here only their world matrices. The pieces stand on the pad (0.07 m).
+  grp.updateMatrixWorld(true);
+  const onPad = new THREE.Matrix4().makeTranslation(0, PAD_Y, 0);
+  stopShelters.push(grp.matrixWorld.clone().multiply(onPad));
+  stopSigns.push(grp.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(BUSSTOP.pole.x, PAD_Y, BUSSTOP.pole.z)));
+  // the stop's printed faces (totem sign, name plate, route panels, poster): its own canvases, drawn
+  // at half size until the player is close (see finishBusStops)
+  const faces = buildBusStopFaces({ code: info.code, name: info.name, services: info.services, road: info.road }, 1);
+  faces.group.position.y = PAD_Y;
+  grp.add(faces.group);
+  stopFaces.push({ x: ox, z: oz, faces });
+  for (const lx of BUSSTOP.lamps.x) stopLamps.push(toWorld(lx, BUSSTOP.lamps.z));
   // dustbin
   add(new THREE.CylinderGeometry(0.24, 0.22, 0.9, 14), new THREE.MeshStandardMaterial({ color: '#1f6f45', roughness: 0.5 }), -4.9, 0.45, -0.7);
   add(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 14), silver, -4.9, 0.93, -0.7);
-
-  // pole sign at the head of the stop, near the kerb
-  const plateCount = info.services.length;
-  const signTex = canvasTex(256, 256 + plateCount * 56, (g) => {
-    const H = 256 + plateCount * 56;
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 256, H);
-    g.fillStyle = '#1f2a44';
-    g.fillRect(0, 0, 256, 96);
-    // bus pictogram
-    g.fillStyle = '#ffffff';
-    g.fillRect(70, 18, 116, 56);
-    g.fillStyle = '#1f2a44';
-    g.fillRect(80, 26, 44, 22);
-    g.fillRect(132, 26, 44, 22);
-    g.fillStyle = '#ffffff';
-    g.beginPath(); g.arc(92, 78, 9, 0, Math.PI * 2); g.arc(164, 78, 9, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#1f2a44';
-    g.textAlign = 'center';
-    g.font = 'bold 56px Arial';
-    g.fillText(info.code, 128, 160);
-    g.font = 'bold 24px Arial';
-    g.fillText(info.name, 128, 205, 240);
-    info.services.forEach((s, i) => {
-      g.fillStyle = '#20242a';
-      g.fillRect(28, 236 + i * 56, 200, 46);
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 36px Arial';
-      g.fillText(s, 128, 272 + i * 56);
-    });
-  });
-  const flagH = (256 + plateCount * 56) / 256 * 0.55;
-  add(new THREE.CylinderGeometry(0.04, 0.045, 3.3, 10), silver, 4.95, 1.65, 1.1);
-  add(new THREE.BoxGeometry(0.56, flagH + 0.04, 0.04), frame, 4.95, 3.2 - flagH / 2, 1.1);
-  const flag = new THREE.MeshBasicMaterial({ map: signTex });
-  add(new THREE.PlaneGeometry(0.55, flagH), flag, 4.95, 3.2 - flagH / 2, 1.125);
-  add(new THREE.PlaneGeometry(0.55, flagH), flag, 4.95, 3.2 - flagH / 2, 1.075, 0, Math.PI);
 
   // yellow "BUS" box on the carriageway in front of the stop
   const busTex = canvasTex(512, 128, (g) => {
@@ -281,9 +224,9 @@ export function buildLtaBusStop(
   scene.add(grp);
 
   // collision matching what's drawn: columns, rear panel + ad box, bench, bin, pole
-  block(-4.2, -1.25, 4.0, -1.25, 0.12);
-  block(-3.0, -0.95, 0.6, -0.95, 0.2);
+  block(-4.2, -1.25, 4.0, -1.25, 0.12); // columns, screens, poster case
+  block(-3.0, -0.95, 0.6, -0.95, 0.2); // the two benches
   block(-4.9, -0.7, -4.9, -0.7, 0.25);
-  block(4.95, 1.1, 4.95, 1.1, 0.08);
+  block(4.95, 0.76, 4.95, 1.44, 0.06); // the totem, 0.74 m wide across the pavement
   return { x: ox, z: oz, code: info.code };
 }
