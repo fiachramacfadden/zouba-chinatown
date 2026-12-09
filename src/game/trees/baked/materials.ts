@@ -57,8 +57,46 @@ export function bakedBarkMaterial(map: THREE.Texture, normalMap: THREE.Texture, 
  * through the blade when back-lit scaled by the baked translucency, inner leaves darker by the baked
  * crown shadow, outer leaves lit; per-leaf flutter (windB) on the branch sway (windA).
  */
+/**
+ * Gaps through the crown: clumps of leaf cards about a metre across are left out, so sky shows through a real
+ * crown and sun spots fall through it (v04 2026-12: the photo's angsana crown is 10% sky, ours 7% and half of it
+ * near black; judges called it 'a single dense blob'). Same cut in the colour and the shadow pass. Per tree the
+ * pattern moves with the instance's position, so two trees of one variant do not share their holes.
+ */
+function addCrownGaps(m: THREE.Material, share: number) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGapP;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  vGapP = transformed;
+  #ifdef USE_INSTANCING
+  vGapP += instanceMatrix[3].xyz * 0.37;
+  #endif`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vGapP;
+float gapH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float gapN(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gapH(i), gapH(i + vec3(1, 0, 0)), f.x), mix(gapH(i + vec3(0, 1, 0)), gapH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(gapH(i + vec3(0, 0, 1)), gapH(i + vec3(1, 0, 1)), f.x), mix(gapH(i + vec3(0, 1, 1)), gapH(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}`,
+      )
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n  if (gapN(vGapP * 0.9) * 0.7 + gapN(vGapP * 2.3 + 5.0) * 0.3 < ${share.toFixed(3)}) discard;`);
+  };
+  const prevKey = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|gaps' + share;
+}
+
 export function bakedLeafMaterial(map: THREE.Texture, lower: THREE.Color, gloss: number, treeH: { value: number }): TreeMats {
-  const material = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.55, metalness: 0 });
+  const material = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55, metalness: 0 });
   const u = { uLower: { value: lower }, uGloss: { value: gloss }, uTransmit: LEAF_ENV.uTransmit, uSkyTrans: SKY_TRANS };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -80,7 +118,9 @@ vec3 leafAux;`,
   // thickness: inner leaves are 'thick' (no light through), outer lit leaves thin
   leafAux = vec3(1.0 - vBake.b * 0.85, 1.0, 0.6);
   // inner leaves: older, darker and a touch bluer in the shade of the crown
-  diffuseColor.rgb *= mix(vec3(0.78, 0.8, 0.84), vec3(1.12), smoothstep(0.05, 0.8, vBake.g));
+  // (lifted and warmed, v04 2026-12: the photo's angsana crown read sRGB 94 91 65 with 28% of it below 50 luma,
+  // ours 69 76 54 with 52%)
+  diffuseColor.rgb *= mix(vec3(0.9, 0.9, 0.86), vec3(1.26, 1.22, 1.08), smoothstep(0.05, 0.8, vBake.g));
   if (!gl_FrontFacing) {
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
     diffuseColor.rgb = mix(diffuseColor.rgb, uLower * (0.55 + 2.2 * lum), 0.7);
@@ -106,9 +146,11 @@ vec3 leafAux;`,
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-  reflectedLight.indirectDiffuse *= mix(0.45, 1.0, vBake.r);
+  // (inner crown lifted, v04 2026-12: half the crown read below 50 luma against the photo's 28%; the shadow map
+  // already darkens the inside, so the baked occlusion takes less off on top)
+  reflectedLight.indirectDiffuse *= mix(0.72, 1.0, vBake.r);
   reflectedLight.indirectSpecular *= vBake.r * vBake.r;
-  reflectedLight.directDiffuse *= mix(0.7, 1.0, vBake.g);
+  reflectedLight.directDiffuse *= mix(0.85, 1.0, vBake.g);
   reflectedLight.directSpecular *= vBake.g;
   // sky light through the blade: seen from below, an outer leaf glows yellow-green against the sky
   // (the sun's share through the blade is RE_Direct_Leaf; this is the diffuse sky's share)
@@ -122,8 +164,10 @@ vec3 leafAux;`,
   material.customProgramCacheKey = () => 'bakedLeaf';
   addWind(material, treeH, 'card');
   addFade(material, 'attr');
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42, side: THREE.DoubleSide });
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
   addWind(depth, treeH, 'card');
   addFade(depth, 'attr');
+  addCrownGaps(material, 0.3);
+  addCrownGaps(depth, 0.3);
   return { material, depth };
 }

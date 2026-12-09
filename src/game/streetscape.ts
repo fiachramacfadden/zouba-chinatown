@@ -260,7 +260,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const scan = (f: string, srgb: boolean) => {
     const t = loadTexture('/textures/pbr/' + f);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    // 16: at grazing angles down the street 8 smeared the far paving into mush (v04 judges, 2026-12)
+    t.anisotropy = 16;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };

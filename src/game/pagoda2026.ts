@@ -49,7 +49,9 @@ function yawOf(ds: number, dt: number) {
 // and smaller crowns further down the north side), which the NParks inventory does not list. Placed by the frame
 // solve: the photo's crown spans about px 300-580, rows 300-425 of the 1280 frame. (s, t, height m, girth m)
 const TREES: [number, number, number, number][] = [
-  [22, 5.3, 8.5, 1.0],
+  // (re-solved against the fitted camera, 2026-12: the crown's base at row 470 and top at 300 put it about 34 m
+  // off, 10 m tall and 9 m across; at s 22 it hung down to head height over the middle of the frame)
+  [33, 5.0, 10, 1.1],
   [44, 3.2, 8, 0.8],
   [57, 2.2, 7.5, 0.7],
 ];

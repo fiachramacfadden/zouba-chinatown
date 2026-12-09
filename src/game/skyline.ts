@@ -293,7 +293,8 @@ function officeTexture(): FacadeSet {
   for (let s = 0; s < 8; s++)
     for (let b = 0; b < 12; b++) {
       const x0 = b * 1.5 * pxm, y0 = s * pxs;
-      const sky = 0.8 + r() * 0.3;
+      // (panel to panel spread widened: at 300 m the grid only reads if neighbouring panels differ, v04 2026-12)
+      const sky = 0.7 + r() * 0.5;
       const gr = g.createLinearGradient(0, y0, 0, y0 + pxs);
       // blue glass reflecting the sky (v04 photo: b-r about 48 in sRGB on the CBD curtain walls; ours read 23)
       gr.addColorStop(0, `rgb(${Math.round(104 * sky)},${Math.round(140 * sky)},${Math.round(176 * sky)})`);
@@ -314,8 +315,8 @@ function officeTexture(): FacadeSet {
     }
   g.fillStyle = '#3e4a52';
   for (let s = 0; s < 8; s++) g.fillRect(0, s * pxs + pxs * 0.78, W, pxs * 0.22);
-  g.fillStyle = '#c9cfd2';
-  for (let b = 0; b <= 12; b++) g.fillRect(b * 1.5 * pxm - 1, 0, 2.5, H);
+  g.fillStyle = '#dfe6ea';
+  for (let b = 0; b <= 12; b++) g.fillRect(b * 1.5 * pxm - 2, 0, 5, H);
   // the fine vertical ribs between the bays that the photos show from a distance
   g.fillStyle = 'rgba(210,222,232,0.55)';
   for (let b = 0; b < 12; b++) g.fillRect((b + 0.5) * 1.5 * pxm - 0.6, 0, 1.2, H);
