@@ -53,7 +53,7 @@ const MAXLOD_RULES: [RegExp, Lod][] = [
   [/^(intake|slot)_recess_/, 3],
   [/^(headlamp|tail|fog)_.*(rim|well|bowl|refl|divider|bezel_[LR]|guide|pipe|facets)/, 2],
   [/^(headlamp|tail|fog)_/, 1],
-  [/^(intake|slot)_/, 1],
+  [/^(intake|slot)_/, 0], // slats: thinned they turn to spikes, and the dark recess reads the same from 9 m
   // ---- trim (trim.ts)
   [/^handle[FR]_scoop_/, 3], // closes the hole the handle recess leaves in the door skin
   [/^handle[FR]_bar_/, 2],
