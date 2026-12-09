@@ -190,9 +190,11 @@
   }
  ],
  "fallsShort": [
-  "Frame width (42 mm), depth (180 mm), flashing and brackets are standard practice; the one close photograph (a vertical box) shows only the face and frame.",
-  "The lamp pattern is painted into the face (bright along each tube, dim ends, a failing tube on old boxes); the box does not light the pavement or the wall.",
-  "Yellowing, dirt under the flashing and insects along the bottom are a painted layer; the acrylic has no real thickness, reflection of the tubes or sag between joints.",
+  "Worst first. No photograph in the set shows a Chinatown light box close and square: the tube pitch (about 260 mm), tube-to-face distance (75 mm in a 180 mm box; LED modules 45 mm behind a 120 mm face), sheet width (1.22 m) and frame (42 mm) are trade practice, not measured from one box.",
+  "The light on the wall at night is an additive card with an exponential falloff round the box, not a light: it ignores what it falls on (it would brighten a dark doorway as much as plaster) and casts no shadows of the brackets.",
+  "Banding, hot spots, frame shading, joint stiffeners, a failing tube and insects are all painted into the face as a fixed pattern; nothing flickers, and the acrylic has no thickness, no refraction of the tubes at a grazing view and no sag between joints.",
+  "Sun fade, yellowing, chipped vinyl, streaks, film, droppings and scratches are noise patterns placed by rule; at the texture's 2.4 mm a pixel the finest of them (vinyl crazing, scratches) show only in the specular highlight.",
+  "The cable run goes up the wall 0.55 m and stops; in the street the feeds join the bundles along the beam, which belong to the shophouse, not the sign.",
   "Lettering is printed in Noto Sans SC Black or Noto Serif SC Black; real boxes often use commercial sign faces that cannot be bundled."
  ],
  "refsDoc": "docs/signs/REFS.md"
