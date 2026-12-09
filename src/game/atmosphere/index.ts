@@ -16,7 +16,7 @@
 // (env/liveWeather.ts) drive it like live NEA weather; ?atmoDry=k speeds up drying. Console: window.__atmo.
 import * as THREE from 'three';
 import { getLiveWeather } from '../env/liveWeather';
-import { glowTexture, nightParams, nightTexture, waoTexture } from '../worldAO';
+import { glowTexture, hallFrame, hallSize, nightParams, nightTexture, waoTexture } from '../worldAO';
 import { setLampHazeNight } from '../lampHaze';
 import { DAY_HAZE } from '../renderPipeline';
 import { atmoP, atmoQ, atmoR, pinRainRate, pinWetness, setWetState, stepWeather } from './state';
@@ -125,6 +125,8 @@ class Atmosphere {
       setState: (film: number, soak: number, puddle: number) => setWetState(film, soak, puddle),
       state: () => ({ rain: atmoP.x, film: atmoQ.x, soak: atmoP.w, puddle: atmoP.y, overcast: atmoQ.y }),
       stats: () => this.stats(),
+      /** Maxwell hall frame (corner x, z, axis x, z) and size, for placing test cameras */
+      hall: () => ({ f: hallFrame.toArray(), s: hallSize.toArray() }),
     };
     console.info('[atmo] on', JSON.stringify(this.stats()));
   }

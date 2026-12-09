@@ -20,6 +20,7 @@ const noPlanar = atmoEnabled() && !/[?&]atmoPlanar=1/.test(typeof location === '
 
 let state: { list: HeroStretch[]; refl: HeroReflection | null; groups: THREE.Object3D[]; centres: THREE.Vector3[]; summary: Record<string, unknown> } | null = null;
 let forcedWet: number | null = null;
+let planarCalls = 0;
 
 
 export async function startHeroGround(scene: THREE.Scene, streetObjs: THREE.Object3D[], groundMesh: THREE.Mesh | null, tier: HeroTier) {
@@ -39,6 +40,8 @@ export async function startHeroGround(scene: THREE.Scene, streetObjs: THREE.Obje
   (window as any).__heroGround = {
     stats: () => ({ summary: state!.summary, per: list.map((s) => s.stats) }),
     setWet: (w: number | null) => (forcedWet = w),
+    /** the planar mirror: whether it is drawn, and the draw calls of its last render */
+    planar: () => ({ on: heroWet.on.value, built: !!state?.refl, calls: planarCalls, noPlanar }),
   };
   setHeroFrame(heroGroundFrame);
   console.info('[hero] ground built', JSON.stringify(state.summary));
@@ -59,5 +62,7 @@ export function heroGroundFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   renderer.getDrawingBufferSize(_v);
   if (!state.refl) state.refl = new HeroReflection(_v.x, _v.y);
   else if (state.refl.rt.width !== Math.max(4, _v.x >> 1)) state.refl.setSize(_v.x, _v.y);
+  const c0 = renderer.info.render.calls;
   state.refl.update(renderer, scene, cam, state.groups);
+  planarCalls = renderer.info.render.calls - c0;
 }

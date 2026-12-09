@@ -71,7 +71,7 @@ for (const v0 of views) {
     for (let i = 0; i < N; i++) await new Promise((res) => requestAnimationFrame(res));
     const ms = (performance.now() - t0) / N;
     const o = { calls: Math.round(inf.render.calls / N), tris: Math.round(inf.render.triangles / N), frameMs: Math.round(ms), geometries: inf.memory.geometries, textures: inf.memory.textures,
-      heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, planarCalls: Math.round((window.__planarCalls || 0) / N), atmo: window.__atmo ? window.__atmo.stats() : null };
+      heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, planarCalls: Math.round((window.__planarCalls || 0) / N), planar: window.__heroGround && window.__heroGround.planar ? window.__heroGround.planar() : null, atmo: window.__atmo ? window.__atmo.stats() : null };
     inf.autoReset = true; return o;
   }).catch((e) => ({ err: e.message.slice(0, 200) }));
   console.log('stats', v.n, JSON.stringify(stats[v.n]));

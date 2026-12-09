@@ -1,0 +1,5 @@
+[
+ {"n": "heroDryPagoda", "x": -90, "z": 200.5, "hdg": -61.3, "pitch": -2, "wet": 0, "rain": 0, "ref": "Pagoda_Street,_Singapore,_2025_(01).jpg"},
+ {"n": "heroRainPagoda", "x": -90, "z": 200.5, "hdg": -61.3, "pitch": -2, "wet": 1, "rain": 0.7, "ref": "Singapore_Street.jpg"},
+ {"n": "heroRainSBR", "x": -93, "z": 149, "hdg": 29.5, "pitch": -4, "wet": 1, "rain": 0.5, "ref": "Bury_Road,_Singapore_(2025)_wet.jpg"}
+]

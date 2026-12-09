@@ -1,0 +1,48 @@
+{
+ "refs": "/tmp/refs/set7/street",
+ "before": "out/atmo/b2/b",
+ "after": "out/atmo/a5/a",
+ "beforeStats": "out/atmo/b2/b_stats.json",
+ "afterStats": "out/atmo/a5/a_stats.json",
+ "title": "Atmosphere stage 1, rain by day (?atmo=1, tier high, SwiftShader 1280x800, no tiles). Mean 3.3/10, gap 6.7",
+ "rows": [
+  {
+   "view": "rainPagoda",
+   "ref": "Singapore_Street.jpg",
+   "refDate": "undated; heavy rain on a shophouse street (not Chinatown)",
+   "score": 4,
+   "differs": [
+    "Street empty: no people under umbrellas or sheltering in the five-foot ways, no taxis splashing through (crowd and traffic classes)",
+    "Falling rain hardly reads in a still: the photo's downpour is a dense grey veil of streaks; ours is the veil (haze) with faint streaks",
+    "Facades stay clean and evenly coloured: no rain runs, stains or water sheeting off ledges; walls darken only a little",
+    "Sky is the photographed cumulus under a grey veil, not a solid rain cloud; no darker cloud base",
+    "Puddles here come from noise, not the street's real low spots (the hero ground's authored basins cover only the South Bridge Rd end of Pagoda St); no run-off in a channel, no downpipe outflow"
+   ]
+  },
+  {
+   "view": "rainRoad",
+   "ref": "Bury_Road,_Singapore_(2025)_wet.jpg",
+   "refDate": "2025-03-20 16:18",
+   "score": 4,
+   "differs": [
+    "Footway sheen too white and even: the photo's wet paving is darker with broken, patchy highlights",
+    "No leaves and debris floating or stuck in the water; no run-off along the kerb into the gratings",
+    "Trees and shrubs do not drip, sway or darken with water (leaf cards are not on the wet path)",
+    "Rain streaks too faint at this range; no splashing from the moving van",
+    "Distant towers are flat grey slabs in the haze (skyline class)"
+   ]
+  },
+  {
+   "view": "dryingRoad",
+   "ref": "Bury_Road,_Singapore_(2025)_wet.jpg",
+   "refDate": "2025-03-20 16:18 (still raining: no drying-street photo in the set)",
+   "score": 2,
+   "differs": [
+    "No dated photo of a drying street in the set: the patchy drying cannot be judged; needs the owner's phone photos after a shower",
+    "Sky is clear at once in the sheet (rain pinned to 0); in life the cloud thins over 20-40 min",
+    "Drying patches follow noise, not the camber, wheel paths and shade of the real road",
+    "Road steam after rain only appears near lamp posts and is too faint to see here"
+   ]
+  }
+ ]
+}

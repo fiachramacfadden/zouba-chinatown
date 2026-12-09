@@ -1,0 +1,68 @@
+{
+ "refs": "/tmp/refs/set7/street",
+ "before": "out/atmo/b2/b",
+ "after": "out/atmo/a5/a",
+ "beforeStats": "out/atmo/b2/b_stats.json",
+ "afterStats": "out/atmo/a5/a_stats.json",
+ "title": "Atmosphere stage 1, night (?atmo=1, tier high, SwiftShader 1280x800, no tiles). Mean 2.6/10, gap 7.4",
+ "rows": [
+  {
+   "view": "nightPagoda",
+   "ref": "Chinatown,_Singapore,_at_night_-_20140214.jpg",
+   "refDate": "2014-02-14 22:37 (CNY: its lanterns are seasonal, rightly absent in Dec)",
+   "score": 3,
+   "differs": [
+    "Colour: saturation 94 against 201: the photo is a wall of coloured lit signs, awnings and goods; ours is white-lit boxes",
+    "Empty street: the photo is a dense crowd lit by the stalls (crowd class)",
+    "Stall goods blown to white by the kiosks' lightboxes; no awnings, tarps or bare bulbs hanging in view",
+    "Ground brightness now matches (ground luma 65 against 64, frame 75 against 78), but the pools are smooth, with no clutter shadows"
+   ]
+  },
+  {
+   "view": "nightRainPagoda",
+   "ref": "Chinatown,_Singapore,_at_night_-_20140214.jpg",
+   "refDate": "2014-02-14 22:37 (dry: no wet-night Chinatown photo in the set)",
+   "score": 3,
+   "differs": [
+    "No wet-night reference at all: reflections cannot be checked against a photo; needs the owner's phone photos in rain",
+    "The puddle at the camera's feet is a black mirror; real ones show the lit fronts and broken ripples",
+    "Falling rain barely visible against the lit fronts; no umbrellas, no one sheltering",
+    "Reflections of shopfronts only where on screen (screen-space): a sign above the frame does not reflect"
+   ]
+  },
+  {
+   "view": "nightSmith",
+   "ref": "Chinatown_at_night,_Singapore.jpg",
+   "refDate": "2016-04 upload (CNY 2016 decor)",
+   "score": 2,
+   "differs": [
+    "The game's Smith St at this spot shows a road and shuttered units; the photo is the lit food street with tables and diners (food street class)",
+    "No canopy lights, stall lightboxes or table lamps, so nothing for the atmosphere to work with",
+    "Sky at dusk in the photo; ours is night"
+   ]
+  },
+  {
+   "view": "ffwNight",
+   "ref": "Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg",
+   "refDate": "2012-10-17 20:19",
+   "score": 3,
+   "differs": [
+    "A warm haze over the column nearest the camera (pre-existing, also in the before frame)",
+    "Ceiling and soffit too clean and flat; no beams, conduits, fans (five-foot way class)",
+    "Floor brightness close (ground 124 against 111); no tile wear or steps between units"
+   ]
+  },
+  {
+   "view": "nightRoadRain",
+   "ref": "Light_trails_at_night_-_Chinatown_-_Singapore.jpg",
+   "refDate": "2015-02-13 20:12 (long exposure; CNY lanterns seasonal)",
+   "score": 2,
+   "differs": [
+    "No traffic on New Bridge Rd, so no headlamps, tail lights or their reflections (traffic class); the photo is a long exposure, our camera is video",
+    "Lamp reflections on the wet road are weak and short; the photo's road glitters with streaks",
+    "Rain not visible from 7 m up; lamp cones faint",
+    "Trees and the median are dark masses with no lit edges"
+   ]
+  }
+ ]
+}

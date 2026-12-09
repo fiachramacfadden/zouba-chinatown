@@ -1,0 +1,5 @@
+[
+ {"n":"maxwellSteam","pre":"(()=>{const H=window.__atmo.hall();const F=H.f,S=H.s;const P=(hx,hz)=>[F[0]+F[2]*hx-F[3]*hz,F[1]+F[3]*hx+F[2]*hz];const a=P(S[0]/2+7.5,S[1]/2-24),b=P(S[0]/2+9.5,S[1]/2+6);return {x:a[0],z:a[1],look:[b[0],1.6,b[1]],h:1.75}})()","wet":0,"rain":0,"wait":12000,"ref":"Chinatown_Singapore_market_stall_at_night.jpg"},
+ {"n":"maxwellSteamNight","pre":"(()=>{const H=window.__atmo.hall();const F=H.f,S=H.s;const P=(hx,hz)=>[F[0]+F[2]*hx-F[3]*hz,F[1]+F[3]*hx+F[2]*hz];const a=P(S[0]/2+7.5,S[1]/2-24),b=P(S[0]/2+9.5,S[1]/2+6);return {x:a[0],z:a[1],look:[b[0],1.6,b[1]],h:1.75}})()","wet":0,"rain":0,"night":true,"wait":12000,"ref":"Chinatown_Singapore_market_stall_at_night.jpg"},
+ {"n":"heroRainPagoda","x":-90,"z":205.8,"hdg":-61.3,"pitch":-2,"wet":1,"rain":0.7,"ref":"Singapore_Street.jpg"}
+]
