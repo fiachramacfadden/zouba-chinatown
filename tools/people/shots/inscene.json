@@ -1,0 +1,68 @@
+{
+ "street15": {
+  "cam": {
+   "pos": [
+    0.35,
+    1.5,
+    1.55
+   ],
+   "target": [
+    0,
+    1.2,
+    0
+   ],
+   "fov": 38
+  },
+  "light": "midday",
+  "scene": "street",
+  "yaw": 15,
+  "clip": "idle",
+  "t": 1.0,
+  "w": 900,
+  "h": 1200
+ },
+ "streetFace": {
+  "cam": {
+   "pos": [
+    0.08,
+    1.46,
+    0.52
+   ],
+   "target": [
+    0,
+    1.43,
+    0.1
+   ],
+   "fov": 28
+  },
+  "light": "midday",
+  "scene": "street",
+  "yaw": 15,
+  "clip": "idle",
+  "t": 1.0,
+  "w": 900,
+  "h": 1100
+ },
+ "dusk15": {
+  "cam": {
+   "pos": [
+    0.35,
+    1.5,
+    1.55
+   ],
+   "target": [
+    0,
+    1.2,
+    0
+   ],
+   "fov": 38
+  },
+  "light": "dusk",
+  "scene": "street",
+  "yaw": 15,
+  "clip": "idle",
+  "t": 1.0,
+  "w": 900,
+  "h": 1200
+ }
+}

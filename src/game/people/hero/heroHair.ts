@@ -96,6 +96,8 @@ export async function addHair(hero: HeroPerson): Promise<void> {
   const mat = makeHairMaterial(atlas);
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.35, side: THREE.DoubleSide });
   for (const m of hero.attach(g.scene)) {
+    // only the close cap throws a shadow: the locks' own would stripe the forehead through a coarse shadow map
+    m.castShadow = m.name.endsWith('_haircap');
     const info = m.geometry.getAttribute('uv1');
     if (info) m.geometry.setAttribute('hairInfo', info);
     m.material = mat;

@@ -20,6 +20,10 @@ export interface ShotSpec {
   clip?: string | null;
   t?: number;
   expr?: Record<string, number>;
+  /** 'street': stand her on the footway of the workshop's 30 m street set (kerbs, pavers, lamp posts, kiosk, bus stop). */
+  scene?: 'street';
+  /** Where she stands in the street set (x along the street, z across; the kerb face is z = 0, footway z < 0). */
+  at?: [number, number];
   /** Eye direction: yaw, pitch, convergence (radians). */
   look?: [number, number, number?];
   /** Seconds of life (blink, breath, saccades) to run before the frame, deterministic. */
@@ -104,7 +108,7 @@ function aim(l: THREE.DirectionalLight, dir: THREE.Vector3, target: THREE.Vector
   c.updateProjectionMatrix();
 }
 
-function setLight(mode: NonNullable<ShotSpec['light']>, target: THREE.Vector3) {
+function setLight(mode: NonNullable<ShotSpec['light']>, target: THREE.Vector3, half = 1.3) {
   const sky = scene.getObjectByName('photoSky');
   const studio = mode.startsWith('studio');
   pipeline.setNight(mode === 'dusk', mode === 'dusk');
@@ -134,7 +138,7 @@ function setLight(mode: NonNullable<ShotSpec['light']>, target: THREE.Vector3) {
     floorMat.color.set('#9a958c');
     hemi.color.set('#e6e9ea'); hemi.groundColor.set('#b49a7a'); hemi.intensity = 0.3;
     key.color.set('#fff2df'); key.intensity = 4.0;
-    aim(key, SUN_DIR, target);
+    aim(key, SUN_DIR, target, half);
   } else if (mode === 'dusk') {
     scene.environment = envDay;
     scene.environmentIntensity = 0.9 * 0.12; // the day sky stands in for the blue-hour dome, dimmed to its level
@@ -211,16 +215,39 @@ function stats(root: THREE.Object3D) {
   return { tris: Math.round(tris), draws: meshes, materials: mats.size, textures: tex.size, maxTexturesPerMaterial: maxPerMat, textureMB: +(bytes / 1048576).toFixed(1), geometryMB: +(geo / 1048576).toFixed(1) };
 }
 
+// the street set of the object workshop, by day and lit for dusk
+const streets = new Map<boolean, THREE.Object3D>();
+let kerbH = 0.125;
+async function street(night: boolean) {
+  let g = streets.get(night);
+  if (!g) {
+    const [{ default: build }, K] = await Promise.all([import('../workshop/entries/street_set'), import('../../src/game/objects/groundKit')]);
+    kerbH = K.KERB.h;
+    g = await build({ variant: 'after', lod: 0, night });
+    g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.receiveShadow = true; m.castShadow = !m.userData.noShadow; } });
+    streets.set(night, g);
+    scene.add(g);
+  }
+  for (const [k, v] of streets) v.visible = k === night;
+  return g;
+}
+
 let controls: OrbitControls | null = null;
 async function shot(s: ShotSpec) {
   const h = await hero(q.get('name') || 'auntie', (s.lod ?? 0) as HeroLod, !!s.clay, s.flags);
   h.group.rotation.y = ((s.yaw ?? 0) * Math.PI) / 180;
+  const inStreet = s.scene === 'street';
+  if (inStreet) await street(s.light === 'dusk');
+  else for (const v of streets.values()) v.visible = false;
+  const off = inStreet ? new THREE.Vector3(s.at?.[0] ?? -0.2, kerbH, s.at?.[1] ?? -1.6) : new THREE.Vector3();
+  h.group.position.copy(off);
+  floor.visible = !inStreet;
   h.play(s.clip ?? null, 0);
   if (s.clip) h.seek(s.t ?? 0);
   h.setExpression(s.expr ?? {});
   if (s.look && h.eyes) h.eyes.look(s.look[0], s.look[1], s.look[2] ?? 0);
-  if (s.life && h.life) { const n = Math.round(s.life * 60); for (let i = 0; i < n; i++) h.update(1 / 60); }
   (h as any).applyShot?.(s);
+  if (s.life && h.life) { const n = Math.round(s.life * 60); for (let i = 0; i < n; i++) h.update(1 / 60); }
   h.group.traverse((o) => { if (s.hide) o.visible = !s.hide.some((n) => o.name.includes(n)) || !(o as THREE.Mesh).isMesh; });
   // flags.xray: draw the parts whose name contains this string in red over everything (to find buried geometry)
   h.group.traverse((o) => {
@@ -232,11 +259,12 @@ async function shot(s: ShotSpec) {
   });
   h.group.updateMatrixWorld(true);
   camera.fov = s.cam.fov ?? 40;
-  camera.position.set(...s.cam.pos);
-  const tgt = new THREE.Vector3(...s.cam.target);
+  camera.position.set(...s.cam.pos).add(off);
+  const tgt = new THREE.Vector3(...s.cam.target).add(off);
   camera.lookAt(tgt);
   camera.updateProjectionMatrix();
-  setLight(s.light ?? 'studio', new THREE.Vector3(0, tgt.y, 0));
+  setLight(s.light ?? 'studio', new THREE.Vector3(off.x, tgt.y, off.z), inStreet ? 9 : 1.3);
+  if (inStreet) { ceiling.visible = backWall.visible = false; }
   if (controls) controls.target.copy(tgt);
   for (let i = 0; i < 4; i++) {
     renderer.shadowMap.needsUpdate = true;

@@ -209,7 +209,15 @@ EXPR = {
     "lowerDown": {"mouth-depression-retraction": 1.0},
     "noseWrinkle": {"nose-left-elevation": 1.0, "nose-right-elevation": 1.0},
     "neckTense": {"neck-platysma": 1.0},
+    "browOuterUpL": {"eyebrows-left-extern-up": 1.0},
+    "browOuterUpR": {"eyebrows-right-extern-up": 1.0},
+    "lipsOut": {"mouth-eversion": 1.0},
+    "nostrils": {"nose-left-dilatation": 1.0, "nose-right-dilatation": 1.0},
+    "mouthSide": {"mouth-part-later": 1.0},
+    "cheekUp": {"mouth-upward-retraction": 1.0},
 }
+# one-sided versions of a symmetric unit, split at the midline with a soft blend: (new name, source name, side)
+EXPR_HALVES = [("smileL", "smile", 1), ("smileR", "smile", -1)]
 
 
 def build(name):
@@ -223,6 +231,10 @@ def build(name):
         for u, w in units.items():
             d += mhlib.dense(b.n, U + u, w)
         expr[en] = d * k
+    expr = {en: d for en, d in expr.items() if np.abs(d).max() > 0}
+    for new, src, sx in EXPR_HALVES:
+        w = np.clip(0.5 + sx * v[:, 0] / 0.016, 0, 1)
+        expr[new] = expr[src] * (w * w * (3 - 2 * w))[:, None]
     os.makedirs(OUT, exist_ok=True)
     np.savez_compressed(
         f"{OUT}/{name}_work.npz", v=v, scale=k, faces=b.faces, fuv=b.fuv, vt=b.vt, fgroup=b.fgroup, groups=np.array(b.groups),
@@ -801,7 +813,7 @@ def export(name, b, v, skel, bones, Wm, expr, lods=(0, 1)):
             g.node(f"{name}_{part}", root, mesh=m, skin=skin)
             print(f"  lod{li} {part}: {len(s['pos'])} vertices, {len(s['tris'])} triangles")
         head_bone = bones.index("Head")
-        extra = [("mouth", ("helper-upper-teeth", "helper-lower-teeth", "helper-tongue"), "hero_mouth", min(level + 1, 2))]
+        extra = [("teeth", ("helper-upper-teeth", "helper-lower-teeth"), "hero_teeth", min(level + 1, 2)), ("tongue", ("helper-tongue",), "hero_tongue", min(level + 1, 2))]
         for part, groups, mat, lv in extra:
             m_ = surface(b, v, Wm, expr, lv, groups=groups, remap=False, rigid_to=head_bone)
             ji, jw = top4(m_["W"])

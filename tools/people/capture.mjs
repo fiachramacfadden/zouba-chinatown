@@ -22,7 +22,8 @@ const only = opt('only', '') ? opt('only').split(',') : null;
 const OUT = path.resolve(process.env.ZB_OUT || path.join(repo, 'out'), 'hero', set);
 fs.mkdirSync(OUT, { recursive: true });
 
-const server = await createServer({ configFile: path.join(repo, 'tools', 'workshop', 'vite.config.ts'), logLevel: 'warn', optimizeDeps: { entries: ['tools/people/viewer.html'] }, cacheDir: path.join(repo, 'node_modules', '.vite-people-' + (process.env.HERO_CACHE || 'main')) });
+// no file watching: a bake or another capture rewriting a file must not reload the page in the middle of a shot
+const server = await createServer({ configFile: path.join(repo, 'tools', 'workshop', 'vite.config.ts'), logLevel: 'warn', server: { hmr: false, watch: null }, optimizeDeps: { entries: ['tools/people/viewer.html'] }, cacheDir: path.join(repo, 'node_modules', '.vite-people-' + (process.env.HERO_CACHE || 'main')) });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 const flags = ['--mute-audio', '--ignore-gpu-blocklist', '--enable-webgl', ...(process.env.WS_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])];
@@ -48,10 +49,18 @@ for (const [name, spec] of Object.entries(shots)) {
   }
   const t0 = Date.now();
   let st = null, err = null;
-  try {
-    st = await page.evaluate((s) => window.__shot(s), spec);
-  } catch (e) { err = String(e).slice(0, 400); }
-  err = err || (await page.evaluate('window.__error || window.__shaderError || null'));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    err = null;
+    try {
+      st = await page.evaluate((s) => window.__shot(s), spec);
+    } catch (e) { err = String(e).slice(0, 400); }
+    err = err || (await page.evaluate('window.__error || window.__shaderError || null').catch((e) => String(e)));
+    if (!err) break;
+    // a texture half written by a running bake, or a page that went away: wait, reload, try again
+    await new Promise((r) => setTimeout(r, 8000));
+    await page.goto(`${base}/tools/people/viewer.html?hud=0&auto=0&name=${opt('name', 'auntie')}`, { waitUntil: 'load' }).catch(() => {});
+    await page.waitForFunction('window.__ready || window.__error', undefined, { timeout: 300000 }).catch(() => {});
+  }
   const out = path.join(OUT, name + '.png');
   await page.screenshot({ path: out });
   if (st) stats[name] = st;

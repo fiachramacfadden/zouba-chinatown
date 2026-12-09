@@ -113,7 +113,7 @@ export class HeroPerson {
   readonly shotHooks: ((spec: unknown) => void)[] = [];
 
   /** Bind the skinned meshes of another file built on the same skeleton (clothes, hair) to her bones and add them. */
-  attach(scene: THREE.Object3D): THREE.SkinnedMesh[] {
+  attach(scene: THREE.Object3D, castShadow = true): THREE.SkinnedMesh[] {
     const out: THREE.SkinnedMesh[] = [];
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) out.push(o as THREE.SkinnedMesh); });
@@ -123,7 +123,7 @@ export class HeroPerson {
       this.root.add(m);
       m.bind(sk, m.bindMatrix);
       m.frustumCulled = false;
-      m.castShadow = true;
+      m.castShadow = castShadow;
       m.receiveShadow = true;
       this.meshes.push(m);
       if (m.morphTargetDictionary) this.morphed.push(m);
@@ -222,6 +222,13 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
       m.material = new THREE.MeshPhysicalMaterial({ color: '#f3dcd6', roughness: 0.04, transparent: true, opacity: 0.3, ior: 1.34, depthWrite: false });
       m.castShadow = false;
       m.renderOrder = 2;
+    } else if (m.name.endsWith('_teeth')) {
+      // enamel: ivory, a little yellowed with age, glossy; the mouth is dark so they never read as white
+      m.material = new THREE.MeshPhysicalMaterial({ color: '#b9ad92', roughness: 0.22, ior: 1.6, sheen: 0.3, sheenColor: new THREE.Color('#fff0d8') });
+      m.castShadow = false;
+    } else if (m.name.endsWith('_tongue')) {
+      m.material = new THREE.MeshPhysicalMaterial({ color: '#a2504c', roughness: 0.3, sheen: 0.5, sheenColor: new THREE.Color('#ffb0a8') });
+      m.castShadow = false;
     } else if (m.name.endsWith('_caruncle')) {
       m.material = new THREE.MeshPhysicalMaterial({ color: '#a85f58', roughness: 0.2, sheen: 0.4, sheenColor: new THREE.Color('#ffb0a0') });
       m.castShadow = false;
