@@ -13,6 +13,7 @@ import { RenderPipeline, SUN_OFFSET, DAY_HAZE, DAY_FOG_DENSITY, TIER_SETTINGS } 
 import { bakeLanternGlow, bakeNightLights, bakeWorldAO, nightParams, waoParams } from './worldAO';
 import { GI_BOXES, giParams, loadGiVolumes, setGiDay } from './giVolume';
 import { decorLights, glowPoints, setStreetLanternsNight } from './streetLanterns';
+import { setHeroObjectsNight } from './objects/switch';
 import { setHallShaftsDay } from './hallShafts';
 import { subscribeLiveWeather } from './env/liveWeather';
 import { lampLights } from './ltaFurniture';
@@ -4042,6 +4043,7 @@ export class GameEngine {
       nightParams.x = 1;
       setGiDay(false);
       setStreetLanternsNight(true);
+      setHeroObjectsNight(true);
       setStreetSignsNight(true);
       setLampHazeNight(this.scene, true);
       setHallShaftsDay(false);
@@ -4066,6 +4068,7 @@ export class GameEngine {
       nightParams.x = 0;
       setGiDay(true);
       setStreetLanternsNight(false);
+      setHeroObjectsNight(false);
       setStreetSignsNight(false);
       setLampHazeNight(this.scene, false);
       setHallShaftsDay(true);
