@@ -624,6 +624,7 @@ differs".
 | Street kiosk | Dense stock as real items (hundreds of hanging cards and boxes), invented shop names, lit inside | branch `am-objects` | Pagoda St 2025; souvenir shops 2026 | single object; soft goods and lighting missing |
 | Hawker table setting | Trays landscape, wholly on the table; drinks never over the rim; food as geometry; no two tables alike | branch `am-table` | Maxwell hall photos | in progress |
 | Midday street light | True local midday sun; sun-to-sky about 5:1; sunlit paving 0.4 to 0.5 linear; shade properly dark; shadows the full length of the street | branch `am-realism` | Pagoda St 2025-02-24 | committed on the branch; not in the combined build |
+| Carved timber signboard | **Accepted by the owner 2026-12-09 ("beautiful. Very, very well done").** Real carved board with gilded brush characters read right to left, iron hooks, lamp above; judged under raking light at close range. This is the bar for every shop sign | branch `am-shopsigns` (sign system, bundled typefaces) | refs set4 (32 Chinatown sign photos) | single object accepted; not in the game |
 | Shop names | Small local and heritage signs keep real names; global giants get invented names; featured walk-in places get a close-sounding invented name | `tools/names`, `docs/licensing/NAMES.md` | n/a | merged into the combined build |
 
 Add a row when the owner accepts an element, with the numbers that made it right. A row is the contract for
@@ -635,3 +636,5 @@ the next district: build to it in one pass, then check the sheet against it.
 - People's Park Complex is red and white.
 - Taxi and bus liveries stay real; the story company keeps its name.
 - Seasonal decor only in season.
+- Ambition (2026-12-09): the latest GTA is the floor, not the target; aim 100x past it everywhere. The default build method for anything often seen is one hero asset per run, built to photograph level beside dated photos, with a written method so the rest follow in few passes.
+- Litter bin: the real Singapore public bin is a round drum; the square hooded bin was a guess and is replaced.
