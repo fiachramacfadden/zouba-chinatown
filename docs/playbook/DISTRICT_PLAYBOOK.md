@@ -619,7 +619,7 @@ differs".
 | Street-name sign | Two same-size green plates, English over Chinese, gap 0.15 h; plate about 4.5:1; post end square; free-end corner radius 0.30 h with a straight edge between; thin white border following the corners; condensed humanist sans, medium, tracking 0.10 to 0.15 em, cap height about 0.5 h; box bracket to the post | branch `am-signs` | owner's photos (look-only) | built as a single object; owner review pending; not in the game |
 | Heritage lamp post | Swan-neck twin arms, glazed lanterns with a visible lamp, dark olive-grey paint, stencilled number | branch `am-objects` | Pagoda St 2025 | single object; base unverified |
 | Double-decker bus | Alexander Dennis Enviro500 MMC proportions, lush-green livery with dark diagonal sweep; captain in uniform shirt, both hands on a low near-flat wheel; **seats: pale blue patterned with red priority seats (owner's decision)** | branch `am-vehicles` | set2/bus_dd_enviro500 | first body pass; seats to be restored |
-| Single-decker bus | Mercedes-Benz Citaro proportions | branch `am-vehicles` | set2/bus_sd_citaro | first body pass |
+| Single-decker bus | Mercedes-Benz Citaro proportions; **seats pale blue patterned with red priority seats, same as the double-decker (owner's decision)** | branch `am-vehicles` | set2/bus_sd_citaro | first body pass |
 | Taxi | Toyota Prius shape; operator livery kept as is; driver in everyday clothes | branch `am-vehicles` | set2/taxi_* | headlamps only; body pending |
 | Street kiosk | Dense stock as real items (hundreds of hanging cards and boxes), invented shop names, lit inside | branch `am-objects` | Pagoda St 2025; souvenir shops 2026 | single object; soft goods and lighting missing |
 | Hawker table setting | Trays landscape, wholly on the table; drinks never over the rim; food as geometry; no two tables alike | branch `am-table` | Maxwell hall photos | in progress |
@@ -632,7 +632,7 @@ the next district: build to it in one pass, then check the sheet against it.
 
 ### Owner decisions that override references
 
-- Bus seats: pale blue patterned, red priority seats.
+- Bus seats: pale blue patterned, red priority seats, on BOTH double-deckers and single-deckers (owner 2026-12-09: "those are the newer seats that are in the newer, more sleek buses"). The blue/mauve/red scheme is the older fleet and is not used.
 - People's Park Complex is red and white.
 - Taxi and bus liveries stay real; the story company keeps its name.
 - Seasonal decor only in season.
