@@ -20,7 +20,8 @@ const BUDGET = { hero: 900_000, near: 70_000, mid: 30_000 };
 const fails: string[] = [];
 for (const id of Object.keys(HERO_SPECIES)) {
   const sp = HERO_SPECIES[id];
-  for (const seed of [101, 138, 175]) {
+  // the seeds the game uses for its variants (system.ts: 101 + v * 37, up to 6 on high)
+  for (const seed of [0, 1, 2, 3, 4, 5].map((v) => 101 + v * 37)) {
     const v = buildVariant(sp, seed, { cols: 4, rows: 2, size: 1.1 }, {}, buildCards);
     const b = buildHeroStructure(sp, seed, 0, {}, false);
     // 2. same skeleton
