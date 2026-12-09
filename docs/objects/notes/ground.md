@@ -101,3 +101,39 @@ objects today (kerbs are part of the road mesh, tactile strips are flat yellow b
 ## Still differs from the photographs, or unverified
 
 See `fallsShort` in `tools/workshop/objects/ground.json` (the same list is printed on the sheet).
+
+## Integration (second pass)
+
+Unchanged this pass (no new photograph of tactile paving or a dropped kerb arrived).
+
+| Piece | Replaces | Call |
+| --- | --- | --- |
+| steel bollard | `lowBollardGeometry()` placed as `ltaBollards` in `buildLtaFurniture()` (`src/game/ltaFurniture.ts` line 1384 here, 1440 on am-integrate2 / am-realism / am-facades, 1290 on am-props and main) and `bollard()` placed as `kerbBollards` in `buildStreetFurniture()` (`src/game/streetFurniture.ts` line 350 here, 342 elsewhere) | `addInstancedLods({ scene, obj: buildSteelBollard(), matrices, name: (_p, lod) => 'ltaBollards' + (lod === 1 ? '' : 'L' + lod) })` |
+| island bollard | `islandPostGeometry()` placed as `ltaIslandPosts` (same function, next line) | same with `buildIslandBollard()` and `'ltaIslandPosts'` |
+| tactile tiles | the flat yellow boxes of bucket `cTactile` in `src/game/civicLandmarks.ts` (material at line 1680, boxes from line 2430) | `buildTactileTile('warn' \| 'dir')`, one instance per 0.3 m tile |
+| kerb units, gully, access cover | nothing: kerbs are part of the road mesh (`kerbFit.ts`, `roadSurface.ts`), and the game has no gullies or covers | `buildKerbUnit(kind)`, `buildGully()`, `buildAccessCover()` |
+
+All return `DetailObject`. One atlas for the family: `ground_a/n/o` at 1024 (16.7 MB decoded with
+mips) plus three shared 256 tiles; 4 / 3 / 1 samplers.
+
+How many: `public/data/open/bollards.json` has 872 surveyed bollards in the map window (the
+engine drops those inside a building or a collider); at the far level 872 x 36 = 31,392 triangles
+in one draw call, and a street corner of 8 near ones adds 8 x 1,824 = 14,592 at LOD 0.
+`kerb_lines.json` has 836 lines, 47,386 m in all: as 0.9 m kerb units that is about 52,650
+units, 210,600 triangles at the far level, which is too many to add to the existing road mesh
+kerb; kerb units are therefore only worth placing along the streets the player walks (Pagoda,
+Trengganu, Temple, Smith, Sago: about 1,100 m of kerb, 1,220 units, 4,880 triangles far).
+Gullies at 15 to 25 m along a kerb: about 55 on those streets (220 triangles far). Covers: about
+one per 12 m of footway, 90 (180 triangles far).
+
+Collision and knock-over: the bollard keeps its collider source `lta:bollard` and prop kind
+`bollard`; add `ltaBollardsL0` and `ltaBollardsL2` as `companions` in `INSTANCED_KINDS`
+(`src/game/props/propCatalog.ts` line 58), as was done for the bin. Tiles, kerbs, gullies and
+covers do not collide (kerbs are already in the road's height field) and cannot be knocked over.
+
+Night: none.
+
+Blockers: (1) the surveyed bollards have no heading and the bollard's reflective band has a
+front; each needs the direction to the nearest kerb line as its yaw. (2) Flat pieces need a 3 mm
+lift or `polygonOffset` on the game's paving. (3) Kerb units over the road mesh's own kerb need
+that kerb strip removed or they z-fight; not attempted.

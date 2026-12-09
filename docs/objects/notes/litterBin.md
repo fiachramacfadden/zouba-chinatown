@@ -54,3 +54,35 @@ Not wired in. `streetFurniture.ts` still draws the old merged mesh `litterBins`.
 ## Later: wired into the game
 
 `streetFurniture.ts` now places the bins with `addInstancedLods()` (`litterBins` at the street level, `litterBinsL0` and `litterBinsL2` new, listed as companions of the bin prop). `resetObjectLods()` moved from `buildLtaFurniture()` to the start of `buildPhotorealisticSingapore()`, so sets added by any builder survive. The private `litterBin()` in `streetFurniture.ts` is no longer called.
+
+## Integration (second pass)
+
+Unchanged this pass: there is still no photograph of the green public street bin. The new
+look-only folder `set3/litter_bin_sg/` holds four photographs and none is this bin
+(`litter_bin_sg_01.jpg` a street view with no public bin close up, `_02.jpg` blue recycling bins
+of July 2026, `_04.jpg` and `_05.jpg` blue recycling wheelie bins of 2014), so the bin is left as
+it was and remains unverified against a photograph.
+
+- Replaces: the private `litterBin()` geometry in `src/game/streetFurniture.ts` (line 35 on
+  `origin/main`, `origin/am-integrate2`, `origin/am-props`, `origin/am-realism` and
+  `origin/am-facades`) and its call `inst(litterBin(), mat, bins, 'litterBins')` (line 336 on all
+  five). On this branch the swap is already made: `addInstancedLods({ scene, obj: buildLitterBin(),
+  matrices, name: (_p, lod) => 'litterBins' + (lod === 1 ? '' : 'L' + lod) })` at
+  `src/game/streetFurniture.ts` line 339.
+- Signature: `buildLitterBin(): DetailObject`; `litterBinGeometry(q: 0 | 1 | 2)`.
+- Cost: 7,710 / 698 / 164 triangles; one draw call per level; `lbin_a/n/o` at 1024 (3 x 5.6 MB
+  decoded with mips = 16.7 MB) plus the shared 256 plastic tile; 4 / 3 / 1 samplers.
+- How many: bins are placed by rule, not from data: one every 23 m (major roads) or 31 m (minor)
+  along each side of every carriageway, thinned by the clearance tests in
+  `buildStreetFurniture()`, which returns the count as `bins`. A 150 m street with both sides
+  walked gets 8 to 12 before thinning. At the far level 12 bins are 1,968 triangles; the two
+  nearest at LOD 0 add 15,420.
+- Collision and knock-over: `queueStaticCollider(p.x, p.z, 0.3, 'bin')` per bin; prop kind `bin`
+  in `props/propCatalog.ts` has `bodies: ['litterBins']` and
+  `companions: ['litterBinsL0', 'litterBinsL2']`, so a hit bin disappears at every level and the
+  prop system's tumbling body takes over.
+- Night: none.
+- Blocker: none now. The earlier one (street furniture built before a call that reset the
+  level-of-detail sets) is gone: `resetObjectLods()` is called once at the start of
+  `buildPhotorealisticSingapore()` (`src/game/singaporeWorld.ts` line 308). On the other branches
+  that call does not exist yet, so it arrives with this branch.
