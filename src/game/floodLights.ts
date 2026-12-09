@@ -30,8 +30,22 @@ function startPoll() {
   }, 400);
 }
 
-/** Patch every MeshStandardMaterial under `root` with the given floods (night only). */
-export function applyFloodlights(root: THREE.Object3D, floods: Flood[], key: string) {
+/**
+ * Warm uplighting along eave and balcony lines: a light strip at each height washes up the wall above it,
+ * fading over `rise` metres. Analytic (no light objects), limited to a disc round the building so shared
+ * materials elsewhere are untouched.
+ */
+export interface EaveWash {
+  center: [number, number];
+  radius: number;
+  heights: number[];
+  color: [number, number, number];
+  intensity: number;
+  rise: number;
+}
+
+/** Patch every MeshStandardMaterial under `root` with the given floods (and optional eave wash), night only. */
+export function applyFloodlights(root: THREE.Object3D, floods: Flood[], key: string, wash?: EaveWash) {
   const fl = floods.slice(0, MAX);
   const P = fl.map((f) => new THREE.Vector3(...f.p));
   const D = fl.map((f) => new THREE.Vector3(f.aim[0] - f.p[0], f.aim[1] - f.p[1], f.aim[2] - f.p[2]).normalize());
@@ -43,8 +57,18 @@ export function applyFloodlights(root: THREE.Object3D, floods: Flood[], key: str
     C.push(new THREE.Vector3());
     K.push(new THREE.Vector3(0, 1, 1));
   }
-  const uniforms = { uFlP: { value: P }, uFlD: { value: D }, uFlC: { value: C }, uFlK: { value: K }, uFlN: night, uFlAmt: { value: 1 } };
+  const H = (wash?.heights ?? []).slice(0, MAX);
+  while (H.length < MAX) H.push(-1e4);
+  const k = '_' + key.replace(/\W/g, '');
+  const uniforms: Record<string, { value: unknown }> = {
+    ['uFlP' + k]: { value: P }, ['uFlD' + k]: { value: D }, ['uFlC' + k]: { value: C }, ['uFlK' + k]: { value: K },
+    uFlN: night, ['uFlAmt' + k]: { value: 1 },
+    ['uWsH' + k]: { value: H },
+    ['uWsC' + k]: { value: new THREE.Vector3(...(wash?.color ?? [0, 0, 0])).multiplyScalar(wash?.intensity ?? 0) },
+    ['uWsA' + k]: { value: new THREE.Vector4(wash?.center[0] ?? 0, wash?.center[1] ?? 0, wash?.radius ?? 0, wash?.rise ?? 1) },
+  };
   (window as unknown as Record<string, unknown>)['__flood_' + key] = uniforms;
+  const nF = fl.length, nW = wash ? Math.min(wash.heights.length, MAX) : 0;
   const seen = new Set<THREE.Material>();
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -57,29 +81,58 @@ export function applyFloodlights(root: THREE.Object3D, floods: Flood[], key: str
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
         Object.assign(sh.uniforms, uniforms);
+        // world position for the wash (once per shader, shared by every patch)
+        if (!sh.vertexShader.includes('varying vec3 vFlW;')) {
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vFlW;')
+            .replace(
+              '#include <project_vertex>',
+              `#include <project_vertex>
+{
+  vec4 flw = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  flw = instanceMatrix * flw;
+  #endif
+  vFlW = (modelMatrix * flw).xyz;
+}`
+            );
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlW;\nuniform float uFlN;');
+        }
         sh.fragmentShader = sh.fragmentShader
           .replace(
             '#include <common>',
             `#include <common>
-uniform vec3 uFlP[${MAX}]; uniform vec3 uFlD[${MAX}]; uniform vec3 uFlC[${MAX}]; uniform vec3 uFlK[${MAX}];
-uniform float uFlN; uniform float uFlAmt;`
+uniform vec3 uFlP${k}[${MAX}]; uniform vec3 uFlD${k}[${MAX}]; uniform vec3 uFlC${k}[${MAX}]; uniform vec3 uFlK${k}[${MAX}];
+uniform float uFlAmt${k}; uniform float uWsH${k}[${MAX}]; uniform vec3 uWsC${k}; uniform vec4 uWsA${k};`
           )
           .replace(
             '#include <lights_fragment_end>',
             `if (uFlN > 0.5) {
-  for (int i = 0; i < ${fl.length}; i++) {
-    vec3 lv = (viewMatrix * vec4(uFlP[i], 1.0)).xyz - geometryPosition;
+  for (int i = 0; i < ${nF}; i++) {
+    vec3 lv = (viewMatrix * vec4(uFlP${k}[i], 1.0)).xyz - geometryPosition;
     float d = length(lv);
     vec3 L = lv / d;
-    vec3 sd = normalize((viewMatrix * vec4(uFlD[i], 0.0)).xyz);
-    float cone = smoothstep(uFlK[i].x, uFlK[i].y, dot(-L, sd));
-    float att = 1.0 / (1.0 + (d / uFlK[i].z) * (d / uFlK[i].z));
-    IncidentLight fl;
-    fl.color = uFlC[i] * (cone * att * uFlAmt);
-    fl.direction = L;
-    fl.visible = true;
-    RE_Direct(fl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    vec3 sd = normalize((viewMatrix * vec4(uFlD${k}[i], 0.0)).xyz);
+    float cone = smoothstep(uFlK${k}[i].x, uFlK${k}[i].y, dot(-L, sd));
+    float att = 1.0 / (1.0 + (d / uFlK${k}[i].z) * (d / uFlK${k}[i].z));
+    IncidentLight fli;
+    fli.color = uFlC${k}[i] * (cone * att * uFlAmt${k});
+    fli.direction = L;
+    fli.visible = true;
+    RE_Direct(fli, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   }
+  ${nW ? `if (length(vFlW.xz - uWsA${k}.xy) < uWsA${k}.z) {
+    // walls only (the light grazes up them); undersides of the eave above catch a little too
+    vec3 nW = (vec4(geometryNormal, 0.0) * viewMatrix).xyz;
+    float wall = 1.0 - abs(nW.y);
+    float under = max(-nW.y, 0.0);
+    float w = 0.0;
+    for (int i = 0; i < ${nW}; i++) {
+      float dy = vFlW.y - uWsH${k}[i];
+      w += dy > 0.0 ? exp(-dy / uWsA${k}.w) : 0.0;
+    }
+    reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * uWsC${k} * (w * (wall + 0.4 * under) * uFlAmt${k});
+  }` : ''}
 }
 #include <lights_fragment_end>`
           );

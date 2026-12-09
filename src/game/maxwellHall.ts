@@ -559,12 +559,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         out.ceilingFans.push(hub);
       }
     }
-    for (const lz of [-24, -8, 8, 24]) {
-      const pl = new THREE.PointLight('#fff1d6', 16, 22, 1.5);
-      pl.position.set(bx, yb - 0.8, lz);
-      mg.add(pl);
-      out.nightLights.push(pl);
-    }
+    // (the hall is lit by one analytic field in its own materials, maxwellLight.ts: no point lights here)
   }
 
   // ---------------- Stalls ----------------

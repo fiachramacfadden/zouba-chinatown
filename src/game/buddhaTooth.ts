@@ -1,3 +1,4 @@
+import { applyFloodlights } from './floodLights';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TierLOD } from './landmarkSculpt';
@@ -383,6 +384,23 @@ export function buildBuddhaToothTemple(scene: THREE.Scene, ring: [number, number
   const tris = both.tris + hi.tris;
   (window as any).__templeTris = { ...((window as any).__templeTris || {}), buddhaTooth: { near: Math.round(tris), far: Math.round(both.tris + lo.tris), hi: hi.byKey, both: both.byKey } };
   scene.add(group);
+  // Night: warm (about 3000 K) uplighting washing up the walls from each eave and balcony line, and a lit porch
+  // (Commons "Buddha Tooth Relic Temple 14-05-2024(1).jpg", dusk 2024-05-14); real lights, see floodLights.ts
+  {
+    group.updateMatrixWorld(true);
+    const w = (x: number, y: number, z: number): [number, number, number] => {
+      const v = group.localToWorld(new THREE.Vector3(x, y, z));
+      return [v.x, v.y, v.z];
+    };
+    const K3000: [number, number, number] = [1.0, 0.56, 0.26];
+    const porchY = P + 4.1 + 0.35;
+    applyFloodlights(
+      group,
+      [-3, 3].map((x) => ({ p: w(x, porchY, pz), aim: w(x, 0, pz + 0.4), color: K3000, intensity: 2.4, inner: 40, outer: 75, reach: 4 })),
+      'buddhaTooth',
+      { center: [cx, cz], radius: Math.max(D, W) / 2 + 4, heights: [5.6, 10.2, 15.2, 18.3, 23], color: K3000, intensity: 2.2, rise: 2.4 }
+    );
+  }
   return group;
 }
 
