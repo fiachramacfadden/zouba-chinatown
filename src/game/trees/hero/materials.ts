@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addWind, windDepth } from './wind';
+import { addFade } from './fade';
 import type { HeroSpecies } from './types';
 
 // Materials of the hero trees. Textures are shared by every tree of a species (cached by URL).
@@ -36,6 +37,15 @@ export function heroTexture(url: string, srgb: boolean, renderer?: THREE.WebGLRe
   }
   return t;
 }
+/** bytes on the GPU of every loaded hero texture (RGBA8 with mips) */
+export function heroTextureBytes() {
+  let b = 0;
+  for (const t of cache.values()) {
+    const im = t.image as { width?: number; height?: number } | undefined;
+    if (im?.width && im.height) b += im.width * im.height * 4 * 1.33;
+  }
+  return b;
+}
 /** resolves when every texture handed out so far has loaded */
 export async function heroTexturesReady() {
   await Promise.all([...cache.values()].map((t) => (t.image ? Promise.resolve() : new Promise<void>((res) => { const c = () => (t.image ? res() : setTimeout(c, 50)); c(); }))));
@@ -48,7 +58,13 @@ export const BARK_ENV = {
   uMossDir: { value: new THREE.Vector3(-0.6, 0, -0.8).normalize() },
 };
 
-export function barkMaterial(sp: HeroSpecies, treeH: { value: number }, renderer?: THREE.WebGLRenderer) {
+/** dither cross-fade: 'attr' per instance (levels 1-3), or a uniform per object (the hero) */
+export interface FadeOpt {
+  fade?: 'attr' | 'uni';
+  fadeU?: { value: number };
+}
+
+export function barkMaterial(sp: HeroSpecies, treeH: { value: number }, renderer?: THREE.WebGLRenderer, fo: FadeOpt = {}) {
   const map = heroTexture(`${BASE}${sp.id}_bark_a.webp`, true, renderer);
   const normalMap = heroTexture(`${BASE}${sp.id}_bark_n.webp`, false, renderer);
   const orm = heroTexture(`${BASE}${sp.id}_bark_o.webp`, false, renderer);
@@ -169,7 +185,12 @@ float heroLichen = 0.0, heroMoss = 0.0;`,
   };
   material.customProgramCacheKey = () => 'heroBark';
   addWind(material, treeH);
-  return { material, depth: windDepth(treeH, false) };
+  const depth = windDepth(treeH, false);
+  if (fo.fade) {
+    addFade(material, fo.fade, fo.fadeU);
+    addFade(depth, fo.fade, fo.fadeU);
+  }
+  return { material, depth };
 }
 
 /** light through the leaf blade for the direct (sun) light; needs `leafAux` (r = thickness) and uTransmit */
@@ -186,6 +207,20 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf`;
 
+/**
+ * Brightness of the baked levels against the modelled hero leaves, measured as the mean sunlit crown
+ * colour of the same tree at each level from the same camera (tree_lods sheet). Spray cards (levels
+ * 1-2) and the impostor (level 3) are scaled to match the hero, so a dissolve changes detail, not tone.
+ */
+export const LEVEL_GAIN = {
+  // 2026-12-09, lodClose at 22 m, mean colour of every crown pixel against the sky, angsana:
+  // L0 42.4, L1 35.1, L2 37.7, L3 42.2 (luma, sRGB 0-255; L1 at gain 0.93, L2 toned 0.96). The cards
+  // show more of the shaded inner crown than the hero; a gain on their albedo closes part of it.
+  spray: { value: 1.1 },
+  leafCard: { value: 1.0 },
+  impostor: { value: 1.0 },
+};
+
 /** shared leaf uniforms: translucency strength (set lower at dusk when the sun is gone) */
 export const LEAF_ENV = {
   uTransmit: { value: 1.0 },
@@ -196,7 +231,9 @@ export const LEAF_ENV = {
  * paler matte lower side, a waxy specular upper side, light through the blade when back-lit
  * (thin parts glow yellow-green, veins stay dark), and the crown occlusion per instance.
  */
-export function leafMaterial(sp: HeroSpecies, treeH: { value: number }, renderer?: THREE.WebGLRenderer, card?: { albedo: THREE.Texture; normal: THREE.Texture }) {
+export function leafMaterial(sp: HeroSpecies, treeH: { value: number }, renderer?: THREE.WebGLRenderer, card?: { albedo: THREE.Texture; normal: THREE.Texture }, fo: FadeOpt & { perLeaf?: boolean } = {}) {
+  // perLeaf: one card per leaf (baked leaf atlas), instanced like the modelled leaves
+  const perLeaf = !!(card && fo.perLeaf);
   const map = card ? card.albedo : heroTexture(`${BASE}${sp.id}_leaf_a.webp`, true, renderer);
   const normalMap = card ? card.normal : heroTexture(`${BASE}${sp.id}_leaf_n.webp`, false, renderer);
   const aux = card ? null : heroTexture(`${BASE}${sp.id}_leaf_x.webp`, false, renderer);
@@ -210,13 +247,14 @@ export function leafMaterial(sp: HeroSpecies, treeH: { value: number }, renderer
     side: THREE.DoubleSide,
     roughness: 0.5,
     metalness: 0,
-    vertexColors: !!card,
+    vertexColors: !!card && !perLeaf,
   });
   const u = {
     uAux: { value: aux ?? map },
     uLower: { value: new THREE.Color(sp.leaf.lower) },
     uGloss: { value: sp.leaf.gloss },
     uTransmit: LEAF_ENV.uTransmit,
+    uCardGain: perLeaf ? LEVEL_GAIN.leafCard : LEVEL_GAIN.spray,
   };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -229,7 +267,7 @@ export function leafMaterial(sp: HeroSpecies, treeH: { value: number }, renderer
         `#include <common>
 uniform sampler2D uAux;
 uniform vec3 uLower;
-uniform float uGloss, uTransmit;
+uniform float uGloss, uTransmit, uCardGain;
 varying float vLeafAO;
 vec3 leafAux;`,
       )
@@ -238,6 +276,7 @@ vec3 leafAux;`,
         `#include <map_fragment>
   #ifdef HERO_CARD_MAT
   leafAux = vec3(0.35, 1.0, 0.6);
+  diffuseColor.rgb *= uCardGain;
   #else
   leafAux = texture2D(uAux, vMapUv).rgb;
   #endif
@@ -246,6 +285,19 @@ vec3 leafAux;`,
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
     diffuseColor.rgb = mix(diffuseColor.rgb, uLower * (0.55 + 2.2 * lum), 0.75);
   }`,
+      )
+      .replace(
+        '#include <alphatest_fragment>',
+        `{
+    // keep the leaves' coverage in the smaller mips: an alpha-tested cut-out thins out with
+    // distance as its mips average alpha toward zero (the crown went see-through at 20-30 m);
+    // scale alpha up with the mip level actually sampled (after B. Golus, "Anti-aliased alpha test")
+    vec2 hSz = vec2(textureSize(map, 0));
+    vec2 hDx = dFdx(vMapUv * hSz), hDy = dFdy(vMapUv * hSz);
+    float hLod = max(0.0, 0.5 * log2(max(dot(hDx, hDx), dot(hDy, hDy))));
+    diffuseColor.a *= 1.0 + hLod * 0.28;
+  }
+  #include <alphatest_fragment>`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -265,9 +317,14 @@ ${LEAF_TRANSMIT_GLSL}`,
       );
   };
   if (card) material.defines = { HERO_CARD_MAT: '' };
-  material.customProgramCacheKey = () => (card ? 'heroCard' : 'heroLeaf');
-  addWind(material, treeH, card ? 'card' : true);
+  material.customProgramCacheKey = () => (perLeaf ? 'heroLeafCard' : card ? 'heroCard' : 'heroLeaf');
+  const windKind = card && !perLeaf ? 'card' : true;
+  addWind(material, treeH, windKind);
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: aux, map: card ? map : null, alphaTest: 0.45, side: THREE.DoubleSide });
-  addWind(depth, treeH, card ? 'card' : true);
+  addWind(depth, treeH, windKind);
+  if (fo.fade) {
+    addFade(material, fo.fade, fo.fadeU);
+    addFade(depth, fo.fade, fo.fadeU);
+  }
   return { material, depth };
 }

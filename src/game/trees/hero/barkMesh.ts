@@ -90,6 +90,8 @@ export interface BarkMeshOpts {
   /** bole: segments round and rings per metre */
   boleRadial?: number;
   boleRing?: number;
+  /** above this height (m), chains thinner than `r` are left out (twigs nobody resolves from the street) */
+  thinAbove?: { y: number; r: number };
   roots?: boolean;
   /** world size of one bark tile (m) */
   tile: number;
@@ -200,6 +202,7 @@ export function buildBark(sk: Skeleton, sp: HeroSpecies, seed: number, wind: Win
     const isBole = c === 0;
     const r0 = sk.radius[ch[Math.min(1, ch.length - 1)]];
     if (!isBole && r0 < minR) continue;
+    if (!isBole && o.thinAbove && r0 < o.thinAbove.r && sk.pos[ch[0] * 3 + 1] > o.thinAbove.y) continue;
     // node samples along the chain (the bole only up to the fork + one node into the leader)
     const pts = ch.map(P);
     const rad = ch.map((i) => sk.radius[i]);

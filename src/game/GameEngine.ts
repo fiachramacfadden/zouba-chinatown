@@ -25,6 +25,7 @@ import { updateObjectLods } from './objects/lod';
 import { heroGroundFrame } from './ground/hero/frame';
 import { heroTreesTick, heroTreesSetNight } from './trees/hero/system';
 import { heroUnitCount, updateHeroUnits } from './facades/hero/place';
+import { bakedTreesTick } from './trees/baked/system';
 import { chunkInstancedMeshes, collectChunkableInstances, type InstanceSnapshot } from './instanceChunks';
 import { installAuditHook } from './props/devHooks';
 import { PropSystem } from './props/propSystem';
@@ -7954,7 +7955,8 @@ export class GameEngine {
     this.quality.beginGpu();
     updateObjectLods(this.camera.position);
     heroGroundFrame(this.renderer, this.scene, this.camera);
-    heroTreesTick(this.scene, this.renderer, this.camera.position, elapsed, this.quality.tier);
+    heroTreesTick(this.scene, this.renderer, this.camera, elapsed, this.quality.tier);
+    bakedTreesTick(this.scene, this.renderer, this.camera, elapsed, this.quality.tier);
     if (heroUnitCount()) updateHeroUnits(this.camera.position, this.timeOfDay !== 'day');
     this.pipeline.render(elapsed);
     this.quality.endGpu();

@@ -1,0 +1,29 @@
+{
+ "out": "docs/trees/shots/hero/tree_game.jpg",
+ "title": "Hero trees in the game, Maxwell Rd angsanas, high tier, 2026-12-09 (?herotrees=1)",
+ "score": "4/10, gap 6. Reads as a road of big shade trees with real dappled shade; still a game frame at a glance (crown too uniform and dark, no flower or pod litter you can see, no root heave, the rest of the street untouched).",
+ "cols": 2,
+ "tiles": [
+  {"img": "refs:set5/angsana/Angsana_tree.jpg", "cap": "Reference, look-only: a Singapore road lined with angsanas, 2013-12-21 (Wikimedia Commons, CC BY-SA 3.0). Not Maxwell Rd and not the same framing: the sets have no dated Maxwell Rd photo."},
+  {"img": "out/trees/game/high_maxStreet.png", "cap": "Game, Maxwell Rd looking north-east, 1.7 m: surveyed angsanas (Trees.SG positions, species, height bands). Tree system 1.72 M triangles + 0.43 M in the shadow map, 39 draw calls, 2 heroes; whole frame 12.0 M / 4,710 calls (mostly not trees, see numbers)."},
+  {"img": "out/trees/game/off_maxUnder.png", "cap": "Switch off: the existing survey trees, same camera under the angsana at the kerb."},
+  {"img": "out/trees/game/high_maxUnder.png", "cap": "Switch on: hero (0.85 M) overhead, the next angsana as a hero too; tree system 2.05 M + 0.43 M shadow, 46 calls; whole frame 3.40 M (off: 2.48 M)."},
+  {"img": "out/trees/game/off_maxAcross.png", "cap": "Switch off, across the road."},
+  {"img": "out/trees/game/high_maxAcross.png", "cap": "Switch on: tree system 2.18 M + 0.43 M shadow, 43 calls; whole frame 5.06 M (off 2.46 M). GPU estimate for the tree system 455 MB (119 trees, two species, heroes cached)."}
+ ],
+ "numbers": [
+  "Captured with tools/workshop/trees/game.mjs tools/workshop/trees/views.game.json (build of this commit, SwiftShader, 1280 x 800, tier high, no 3D tiles). Whole-frame counts are the renderer's own for one engine frame, every pass; the tree system's own counts are listed separately.",
+  "Before this change the owner's GPU check measured 24.8 M triangles under one tree. Now, under the same kind of tree: 3.40 M for the whole game frame, of which the trees 2.05 M + 0.43 M shadow.",
+  "The 4,710 calls / 12.0 M triangles at maxStreet are the rest of the game at that moment (rooms and crowds still building on SwiftShader); the switch-off frame at the same camera was 5.3 M / 2,433 calls. Not a tree cost; flagged for the performance owner.",
+  "119 surveyed trees in the play area handed to the hero system (19 angsanas, 100 Yellow Flames); every other species stays on the existing survey-tree builder."
+ ],
+ "differs": [
+  "No dated photo of Maxwell Rd or any Chinatown street tree in the reference sets: the comparison is against angsanas elsewhere in Singapore (2013). A same-framing Maxwell Rd photo is needed for a real score.",
+  "Crowns read too uniform and too dark from below; the real angsana crown shows more sky holes and lit outer leaves.",
+  "Only angsana and Yellow Flame are hero species (35 % of trunk basal area in the window). Rain Tree (7.7 %), Trumpet Tree (7.7 %), Sea Gutta, Tamalan and the palms still use the old builder; no rain-tree reference photo is in the sets yet.",
+  "Root-cracked paving and heaved kerbs are not in the game: no dated photo of the paving under these trees to build them from (studio verge exists, not placed).",
+  "Fallen leaflets are there but hard to see at this framing; no pods or flowers on the ground.",
+  "Girth follows the variant scaled to the surveyed height, not the surveyed girth.",
+  "The rest of the frame (buildings, planting, the minimap) is untouched by this change."
+ ]
+}

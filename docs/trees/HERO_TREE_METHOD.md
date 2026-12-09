@@ -90,23 +90,61 @@ node tools/workshop/bake.mjs heroBarkAngsana heroLeafAngsana   # -> public/textu
 7. **Verge** (`verge.ts`): soil raised over the roots, bare earth at the foot, grass blades, kerb
    units and footpath slabs heaved and tilted where roots run under them, leaf litter.
 
-## 6. Levels of detail (`system.ts`, `cards.ts`, `impostor.ts`)
+## 6. Levels of detail (`system.ts`, `cards.ts`, `impostor.ts`, `fade.ts`)
 
-| Level | Distance (low / medium / high) | What | Angsana triangles |
+Rebuilt on 2026-12-09 after a GPU check on real hardware measured **24.8 M triangles** standing
+under one tree and visible popping between levels. Causes: the hero was 5.3 M triangles (1.2 M
+bark, 4.1 M modelled leaves), up to two were live, every hero leaf was drawn a second time into the
+shadow map, and the hero was grown from its own seed, so the switch from level 1 changed the whole
+branching (a pop no fade can hide). Levels also switched in one frame.
+
+| Level | Distance (low / medium / high) | What | Angsana / Yellow Flame triangles |
 |---|---|---|---|
-| 0 hero | < 35 m, nearest 0 / 1 / 2 trees | unique tree for that spot, grown in a worker (`heroWorker.ts`); real compound leaves instanced | ~4.7 M |
-| 1 near | < 30 / 50 / 70 m | variant bark (limbs over 2.5 cm), one spray card per shoot | ~114 k |
-| 2 mid | < 90 / 130 / 170 m | bark over 5 cm, 0.7 cards per shoot, 1.4x | ~37 k |
-| 3 far | beyond | hemi-octahedral impostor, 8 x 8 views, one quad | 2 |
+| 0 hero | < - / 24 / 30 m, nearest 0 / 1 / 2 trees | the tree's own variant at full detail: every limb; twigs under 6 mm only below 5.5 m; leaves below 5.5 m modelled leaflet by leaflet, every leaf above as one card from a baked leaf atlas | ~0.71 M / ~0.29-0.39 M |
+| 1 near | < 25 / 45 / 60 m | variant bark (limbs over 4 cm), one spray card per shoot, the bird's-nest ferns | ~63 k / ~30 k |
+| 2 mid | < 80 / 120 / 160 m | bark over 7 cm, 0.7 cards per shoot, 1.4x | ~27 k / ~15 k |
+| 3 far | beyond | hemi-octahedral impostor of that variant, 8 x 8 views, one quad | 2 |
+
+Rules that keep it smooth and inside the budgets:
+
+1. **One skeleton per variant for every level.** Each species has 3 / 4 / 6 variants (own seeds); a
+   tree's hero is grown from its variant's seed (in the worker, `heroWorker.ts`), so going from level
+   1 to the hero only adds twigs and leaves; no limb moves. Hero geometry is shared by every tree of
+   that variant and cached (2 / 3 variants on medium / high), and is built ahead of need for the trees
+   within 1.7 x the hero radius, so it is ready when the camera arrives.
+2. **Dissolve, never switch.** A change of level draws both levels for 0.6 s; each pixel is kept by
+   exactly one of them (interleaved-gradient-noise threshold, opposite tests), so the tree dissolves
+   with no doubled density, no blending and no sorting (`fade.ts`, per instance `aFade` on the
+   instanced levels, a uniform on the hero). The depth materials run the same test, so the shade on
+   the ground dissolves with the tree. Hysteresis 10 %; a change that reverses half-way runs back.
+3. **The hero never draws into the shadow map.** It casts through its own level 1 (same limbs, same
+   shoots, so the shade matches its branches); trees past 40 m (high) / 30 m (medium) / all (low)
+   cast with level 2; trees outside the sun's shadow box do not cast at all.
+4. **Per-instance culling.** Every tree is tested against the camera frustum each frame; the
+   instanced levels draw only what is in view; the shadow casters are a separate instanced list
+   (drawn into the shadow map only).
+5. **Impostor per variant**, so the far level keeps the tree's own silhouette: 128 / 112 / 80 px
+   cells on high / medium / low.
+6. **Textures by tier:** bark sets 2048 px on high, drawn down to 1024 on medium and 512 on low.
 
 Spray cards are baked on the GPU at load from the hero leaves (8 shoots into a 1024 px atlas, albedo
-and tangent-space normals), the impostor from level 1 (albedo + alpha; normal in the tree frame +
-crown occlusion in alpha). Each species has 3 / 4 / 6 variants (own seeds) shared by instancing:
-every tree takes a variant, its surveyed height, its own yaw, so neighbours differ; the hero is
-grown from its own seed. Levels switch with 10 % hysteresis. Textures per material: bark 4, leaves
-3, cards 2, impostor 2 (budget 5). Memory per species (high): textures ~120 MB with mips
-(bark 3 x 22 MB, cover 5, leaflets 3 x 5.6, spray 2 x 5.6, impostor 2 x 22), variant geometry
-~60 MB, each live hero ~90 MB; `window.__heroTrees.memory()` prints the estimate.
+and tangent-space normals); the leaf cards of the hero crown from the four leaf prototypes (2 x 2
+atlas, seen square-on from the upper side); the impostor from level 1 (albedo + alpha; normal in the
+tree frame + crown occlusion in alpha). Textures per material: bark 4, leaves 3, cards 2, impostor 2
+(budget 5).
+
+Measured numbers per tier (whole frame including the shadow map, draw calls, the system's GPU memory
+estimate) are on `docs/trees/shots/hero/tree_lods.jpg`, from `tools/workshop/trees/walk.mjs` (the
+level system on a street of 25 angsanas and 41 Yellow Flames at surveyed spacing) and from the game
+(`tools/workshop/trees/game.mjs tools/workshop/trees/views.game.json`).
+
+### Fallen leaves (`litter.ts`)
+
+Under each hero-species tree within ~40 m: fallen leaflets from the species' own leaflet drawings,
+tinted fresh green / yellow / dry tan, a slight curl, lying on the footpath (0.135 m) or the road.
+Density per m^2 under the crown centre: footpath 2.5, road gutter (within 0.5 m of the kerb) 9, open
+road 0.25, falling to nothing past the crown edge. Kept low on purpose (the streets are swept every
+morning: no exaggeration). Dissolves in by distance.
 
 ## 7. Check it
 
@@ -115,6 +153,7 @@ node tools/workshop/trees/capture.mjs <id> whole,side,bole,bark40,foot,leafFront
 node tools/workshop/trees/capture.mjs <id> side --q leaves=0 --tag bare     # bare branching
 node tools/workshop/trees/capture.mjs <id> side --q sil=1 --tag sil         # silhouette
 node tools/workshop/trees/capture.mjs <id> lodClose --q level=1 --tag L1    # levels 0-3
+node tools/workshop/trees/walk.mjs high under,street,tree16 --fadeset tree16:1:0.5  # level system, numbers
 python3 tools/workshop/trees/sheet.py tools/workshop/trees/sheets/<sheet>.json
 tools/gates/serve.sh start && node tools/workshop/trees/game.mjs <views.json> out/trees/game/on
 ```

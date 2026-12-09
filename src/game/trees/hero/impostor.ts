@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { LEAF_ENV, LEAF_TRANSMIT_GLSL } from './materials';
+import { LEAF_ENV, LEAF_TRANSMIT_GLSL, LEVEL_GAIN } from './materials';
+import { addFade } from './fade';
 
 // Far level: a hemi-octahedral impostor baked from the tree's near level. The tree is drawn from
 // N x N directions over the upper hemisphere (octahedral mapping, so views are evenly spread) into
@@ -126,16 +127,22 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, bark: THREE.BufferGe
         cam.up.copy(up);
         cam.lookAt(ctr);
         cam.updateMatrixWorld();
-        renderer.setViewport(i * o.cell, j * o.cell, o.cell, o.cell);
-        renderer.setScissor(i * o.cell, j * o.cell, o.cell, o.cell);
-        renderer.setScissorTest(true);
+        // the cell through the target's own viewport: renderer.setViewport() would scale it by the
+        // canvas pixel ratio (1.25-1.5 in the game), putting every view in the wrong place
+        target.viewport.set(i * o.cell, j * o.cell, o.cell, o.cell);
+        target.scissor.set(i * o.cell, j * o.cell, o.cell, o.cell);
+        target.scissorTest = true;
+        renderer.setRenderTarget(target);
         renderer.clearDepth();
         renderer.render(scene, cam);
       }
   }
-  renderer.setScissorTest(false);
+  for (const t of [tA, tN]) {
+    t.viewport.set(0, 0, S, S);
+    t.scissor.set(0, 0, S, S);
+    t.scissorTest = false;
+  }
   renderer.setRenderTarget(prevT);
-  renderer.setViewport(0, 0, renderer.domElement.width / renderer.getPixelRatio(), renderer.domElement.height / renderer.getPixelRatio());
   renderer.setClearColor(prevC, prevA);
   renderer.autoClear = prevAuto;
   mats.forEach((m) => m.dispose());
@@ -149,8 +156,8 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, bark: THREE.BufferGe
  * turned to the camera in the vertex shader, textured with the blend of the 4 nearest baked views.
  */
 export function impostorMaterial(imp: Impostor) {
-  const m = new THREE.MeshStandardMaterial({ map: imp.albedo, roughness: 0.8, metalness: 0, alphaTest: 0.45 });
-  const u = { uNorm: { value: imp.normal }, uFrames: { value: imp.frames }, uRad: { value: imp.radius }, uCY: { value: imp.centerY }, uTransmit: LEAF_ENV.uTransmit };
+  const m = new THREE.MeshStandardMaterial({ map: imp.albedo, roughness: 0.8, metalness: 0, alphaTest: 0.4 });
+  const u = { uNorm: { value: imp.normal }, uFrames: { value: imp.frames }, uRad: { value: imp.radius }, uCY: { value: imp.centerY }, uTransmit: LEAF_ENV.uTransmit, uGain: LEVEL_GAIN.impostor };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -196,7 +203,7 @@ varying mat3 vRot;`,
         '#include <common>',
         `#include <common>
 uniform sampler2D uNorm;
-uniform float uFrames;
+uniform float uFrames, uGain;
 varying vec2 vQ;
 varying vec2 vF0;
 varying vec2 vFw;
@@ -223,7 +230,9 @@ vec3 leafAux = vec3(0.4, 1.0, 0.5);`,
     impAO += nn.a * w * a.a;
   }
   impAO /= max(acc.a, 1e-3);
-  diffuseColor *= vec4(acc.rgb / max(acc.a, 1e-3), acc.a);
+  // four views blended: their silhouettes differ, so the blended alpha thins at the crown edge and
+  // the alpha test trimmed the tree (it read ~15 % smaller than level 2): sharpen it back
+  diffuseColor *= vec4(acc.rgb / max(acc.a, 1e-3) * uGain, min(1.0, acc.a * 1.4));
   impN = normalize(nacc + vec3(0.0, 1e-3, 0.0));
   // only leaves let light through (bark pixels are the brown ones)
   leafAux.r = mix(1.0, 0.62, smoothstep(0.0, 0.04, diffuseColor.g - diffuseColor.r));`,
@@ -233,12 +242,16 @@ vec3 leafAux = vec3(0.4, 1.0, 0.5);`,
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(vRot * impN, 0.0)).xyz);\n  nonPerturbedNormal = normal;');
   };
   m.customProgramCacheKey = () => 'heroImpostor';
+  // dissolves into and out of the mid level (aFade per instance)
+  addFade(m, 'attr');
   return m;
 }
 
 /** the quad: corners at (-1..1, -1..1), turned and sized in the shader */
-export function impostorQuad() {
+export function impostorQuad(count = 1) {
   const g = new THREE.PlaneGeometry(2, 2);
+  // the dissolve attribute, fully drawn (the level system writes its own per instance)
+  g.setAttribute('aFade', new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, count)).fill(1), 1));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
   return g;
 }

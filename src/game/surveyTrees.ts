@@ -131,6 +131,8 @@ export interface SurveyTreeOpts {
    * null. Such trees keep their collision and props here but are not drawn by the batches.
    */
   hero?: (scientific: string) => string | null;
+  /** the hero drawer also takes palms (the Blender-built trees do; the procedural hero trees do not) */
+  heroPalms?: boolean;
 }
 
 export interface SurveyTreeResult {
@@ -299,7 +301,7 @@ export function buildSurveyTrees(scene: THREE.Object3D, data: SurveyFile, o: Sur
       H = hMin + (hMax - hMin) * (0.25 + 0.55 * h);
       if (hMax <= 3) H = 2.4 + h * 0.8;
     } else H = 4 + girth * 6;
-    const hero = arch !== 'palm' && o.hero ? o.hero(sp[0] || '') : null;
+    const hero = (arch !== 'palm' || o.heroPalms) && o.hero ? o.hero(sp[0] || '') : null;
     spots.push({ x, z, arch, genus, H, girth, age: age ?? 10, street: set === 'S', nudged, bed: inPlanter(x, z), hero });
     stats.byArchetype[arch]++;
     stats.trunks.push([+x.toFixed(1), +z.toFixed(1), arch, nudged]);

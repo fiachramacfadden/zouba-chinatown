@@ -197,7 +197,138 @@ async function main() {
   };
   loop();
 }
-main().catch((e) => {
+// ---- street walk: the game's level system (HeroTreeSystem) on a street of surveyed-size trees.
+// studio.html?walk=1&tier=high|medium|low[&stops=a,b,c][&wire=1]
+// A row of angsanas 25 m apart on one side and yellow flames 15 m apart on the other (the spacing
+// on Maxwell Rd and South Bridge Rd); the camera walks the footpath. Every stop records the
+// renderer's own counts for the whole frame (camera passes and shadow map), the system's counts and
+// its GPU memory estimate. window.__walk(i) moves to stop i and renders; window.__fadeAt(i, t)
+// freezes the dissolve of the stop's nearest change at progress t (for the fade sheet).
+const WALK_STOPS: Record<string, { pos: [number, number, number]; look: [number, number, number] }> = {
+  // a single angsana (x = 0) from ~18 m (hero), ~41 m (level 1), ~100 m (level 2) and ~185 m (level 3 on
+  // high, past the 176 m hysteresis)
+  tree16: { pos: [10, 1.7, -12], look: [0, 8, 0] },
+  tree40: { pos: [4, 1.7, -40], look: [0, 8, 0] },
+  tree100: { pos: [3, 1.7, -100], look: [0, 8, 0] },
+  tree185: { pos: [2, 1.7, -185], look: [0, 8, 0] },
+  under: { pos: [1.5, 1.7, 3.2], look: [14, 6.5, 1] },
+  underUp: { pos: [0.8, 1.7, 2.6], look: [4, 9, -2] },
+  street: { pos: [-60, 1.7, 7], look: [40, 5, 6] },
+  across: { pos: [-20, 1.7, 13], look: [10, 6, 0] },
+  far: { pos: [-260, 1.7, 7], look: [0, 6, 6] },
+  approach30: { pos: [-31, 1.7, 3.2], look: [0, 7, 1] },
+  approach24: { pos: [-25, 1.7, 3.2], look: [0, 7, 1] },
+};
+async function walk() {
+  const { HeroTreeSystem, HERO_TIERS } = await import('../../../src/game/trees/hero/system');
+  const tier = (q.get('tier') || 'high') as 'low' | 'medium' | 'high';
+  pipeline.setQuality(tier);
+  const T = HERO_TIERS[tier];
+  sun.shadow.mapSize.set(...((tier === 'high' ? [4096, 4096] : tier === 'medium' ? [2048, 2048] : [1024, 1024]) as [number, number]));
+  const half = tier === 'high' ? 66 : tier === 'medium' ? 58 : 46;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 500), new THREE.MeshStandardMaterial({ color: '#8f8a82', roughness: 0.95 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(1200, 8), new THREE.MeshStandardMaterial({ color: '#45464a', roughness: 0.9 }));
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, -0.01, 9.5);
+  road.receiveShadow = true;
+  scene.add(road);
+  const spots = [];
+  for (let x = -300; x <= 300; x += 25) spots.push({ x, y: 0, z: 0, species: 'angsana', height: 18 + ((x * 7) % 5 + 5) % 5 * 0.8, girth: 3, yaw: x * 0.37 });
+  for (let x = -297; x <= 300; x += 15) spots.push({ x, y: 0, z: 19, species: 'yellowFlame', height: 12 + ((x * 3) % 4 + 4) % 4 * 0.7, girth: 1.4, yaw: x * 0.53 });
+  const sys = new HeroTreeSystem(scene, renderer, tier);
+  await sys.build(spots);
+  (window as any).__sys = sys;
+  await new Promise<void>((res) => pipeline.loadDaySky(() => res(), () => res()));
+  const dir = SUN_DIR.clone();
+  const ws = Number(q.get('wind') ?? 0.6);
+  WIND.uWind.value.set(0.9, 0.4).normalize().multiplyScalar(ws);
+  renderer.info.autoReset = false;
+  let time = 10;
+  const place = (name: string) => {
+    const st = WALK_STOPS[name];
+    camera.fov = 60;
+    camera.aspect = W / H;
+    camera.near = 0.1;
+    camera.position.set(...st.pos);
+    camera.lookAt(new THREE.Vector3(...st.look));
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    // the game's shadow box: centred ahead of the camera, the tier's half-size
+    const fwd = new THREE.Vector3(...st.look).sub(camera.position).setY(0).normalize();
+    const ctr = camera.position.clone().addScaledVector(fwd, half * 0.5).setY(0);
+    sun.target.position.copy(ctr);
+    sun.position.copy(ctr).addScaledVector(dir, 150);
+    const sc = sun.shadow.camera;
+    sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 5; sc.far = 300;
+    sc.updateProjectionMatrix();
+  };
+  const frame = (dt = 1 / 30) => {
+    time += dt;
+    sys.update(camera, time);
+    renderer.info.reset();
+    renderer.shadowMap.needsUpdate = true;
+    pipeline.render(time);
+    return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  };
+  const tick = (dt: number) => {
+    time += dt;
+    sys.update(camera, time);
+  };
+  const settle = async () => {
+    // let the dissolves finish and the heroes arrive from the worker (no rendering needed: the
+    // levels and dissolves run on the clock)
+    for (let i = 0; i < 4; i++) tick(0.4);
+    for (let k = 0; k < 600; k++) {
+      const pend = [...(sys as any).sets.values()].some((s: any) => [...s.heroes.values()].some((h: unknown) => h === 'pending'));
+      if (!pend) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    for (let i = 0; i < 4; i++) tick(0.4);
+  };
+  (window as any).__walk = async (name: string) => {
+    place(name);
+    await settle();
+    const r = frame(0);
+    const st = { stop: name, tier, rendererCalls: r.calls, rendererTris: r.tris, ...sys.stats, memoryMB: +sys.memory().toFixed(1), levels: sys.levels().filter((l) => l.d < 80).map((l) => `${l.sp[0]}${l.v}:L${l.level}@${l.d}`).join(' ') };
+    (window as any).__stats = st;
+    hud.textContent = JSON.stringify(st, null, 1);
+    return st;
+  };
+  // run to a stop, then step the camera to another and stop the clock part-way through the dissolve
+  (window as any).__fadeAt = async (from: string, to: string, t: number) => {
+    place(from);
+    await settle();
+    place(to);
+    // first update starts the dissolves; then advance the clock to progress t and draw once
+    tick(1e-4);
+    const r = frame(t * 0.6);
+    const st = { stop: `${from}->${to}@${t}`, tier, rendererCalls: r.calls, rendererTris: r.tris, ...sys.stats };
+    (window as any).__stats = st;
+    return st;
+  };
+  // the nearest tree to a stop, held part-way through a dissolve from level `prev` to its own level
+  (window as any).__fadeSet = async (name: string, prev: number, t: number) => {
+    place(name);
+    await settle();
+    const trees = (sys as any).trees as { level: number; prev: number; t: number; dist: number; spot: { x: number; z: number } }[];
+    const tr = trees.slice().sort((a, b) => a.dist - b.dist)[0];
+    tr.prev = prev;
+    tr.t = t;
+    const r = frame(0);
+    const st = { stop: `${name}:L${prev}->L${tr.level}@${t}`, tier, tree: [tr.spot.x, tr.spot.z], rendererCalls: r.calls, rendererTris: r.tris, ...sys.stats };
+    (window as any).__stats = st;
+    tr.prev = -1;
+    tr.t = 1;
+    return st;
+  };
+  (window as any).__ready = true;
+}
+
+(q.get('walk') ? walk() : main()).catch((e) => {
   console.error(e);
   hud.textContent = String(e?.stack || e);
   (window as any).__error = String(e?.message || e);

@@ -18,6 +18,19 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 | `trees.json` | 2878 | 1737 | NParks Trees.SG tree inventory, public ArcGIS feature service https://services6.arcgis.com/s5gdswleLl0QthYa/arcgis/rest/services/TreesSG_TreeInformation_All/FeatureServer/0 (site https://treessg.nparks.gov.sg) | NParks Trees.SG public map service; no explicit licence published on the service (attribute NParks). Heritage-tree subset also on data.gov.sg under Singapore Open Data Licence v1.0 | Tree data (c) National Parks Board (NParks), Trees.SG |
 | `heritage_trees.json` | 2 | 1 | data.gov.sg NParks Heritage Trees (https://data.gov.sg/datasets/d_644ff187b6d14d6316f47284a4a6c81f/view) | Singapore Open Data Licence v1.0 | Contains information from NParks Heritage Trees accessed on 2026-12-06 from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0 |
 
+Use and licence status of `trees.json` (2026-12-09, hero trees on `am-herotrees`): every street tree is
+placed at its Trees.SG position with its Trees.SG species; height from the inventory's height band,
+girth from its girth at 1.3 m. Crown size is not in the source (no canopy field) and comes from the
+species file (`src/game/trees/hero/species/`, sources in `docs/trees/REFS.md`). **The licence question is
+still open:** the Trees.SG feature service publishes no licence, and the full inventory is not on
+data.gov.sg (only the heritage-tree subset, SODL v1.0). The only commercial-safe alternative found is
+OpenStreetMap (ODbL), which has 11 `natural=tree` nodes in this window against 2,878 Trees.SG records,
+so it cannot replace it. Written permission from NParks (or a SODL release of the inventory) is needed
+before a commercial release; until then the layer stays flagged here and in the playbook (section 4).
+data.gov.sg could not be reached from the build environment on 2026-12-09 to re-check. No other data
+was added for the fallen leaves (they are generated from the crown size; densities in
+`src/game/trees/hero/litter.ts`).
+
 ## Street furniture and traffic control (LTA)
 
 | File | Window | Disc | Source | Licence | Attribution |
@@ -444,6 +457,8 @@ The sign faces themselves (lettering, lacquer, gilding, paint, acrylic) are pain
 
 ## Hero street trees (src/game/trees/hero, opt-in ?herotrees=1)
 
+## Hero street trees (src/game/trees/hero, opt-in ?herotrees=proc; was ?herotrees=1)
+
 | What | Source | Licence | Notes |
 |---|---|---|---|
 | Species chosen, reference heights and girths, positions | `trees.json` above (NParks Trees.SG) | as above | Angsana: median of the 12 on the five Chinatown roads (girth 3.0 m, 18-21 m). Yellow Flame: median of the 142 trees of 9 m and over in the window (girth 1.9-2.0 m, 12-15 m) |
@@ -478,3 +493,14 @@ Every surface of the close-up kaya toast set (bread, kaya, butter, eggs, soy, cu
 | Eyes, skin, hair, clothes, accessories, all textures | Own code | Owned by the game | none |
 
 No scan and no photograph of a person is used. Reference photographs (links only): `docs/people/REFS.md`.
+
+
+## Street trees built in Blender (src/game/trees/baked, opt-in ?herotrees=1; 2026-12-09)
+
+| What | Source | Licence | Notes |
+|---|---|---|---|
+| `public/models/trees/<species>/*.glb`, `*.ktx2`, `manifest.json`, `index.json` | made in this project by `tools/blender/trees` (Blender 4.2 as the `bpy` module from PyPI, the Blender Foundation's official build; Cycles CPU bakes and renders; gltf-transform meshopt; Basis Universal KTX2 via the `ktx2-encoder` npm package) | owned by the game (Blender is GPL-3.0; its output is ours) | no photographs, scans or third-party meshes |
+| Leaf, bark and litter textures (`leaf`, `bark_a`, `bark_n`, `litter`) | drawn by code (`tools/blender/trees/textures.py`) | owned by the game | The brief asked for scanned or photographed CC0 leaf textures from Poly Haven or ambientCG. On 2026-12-09 neither host (nor Wikimedia Commons, download.blender.org or GitHub releases) was reachable from the build machine (proxy refused the connection), so no scanned leaf was used; this is queued for a run with access, and the swap is one file per species (`leaf.png` before encoding). |
+| Species blocks: heights, girths, genera | `trees.json` above (NParks Trees.SG) | as above | |
+| Botany (crown form, leaves, bark, fruit, flowers) | NParks Flora & Fauna Web, PROSEA, Kew POWO, NParks Heritage Trees, NLB Infopedia (links in `docs/trees/REFS.md`) | facts, not copied text | |
+| Reference photographs for the sheets | Wikimedia Commons, from the look-only set (`origin/refs-lookonly`, set5/temple): "BTRTM as seen from Maxwell MRT entrance (2025) - img_04" (2025-03-02, CC BY 4.0) and "img_08" | CC BY 4.0 | shown on the comparison sheet with credit; not used as a texture or traced |
