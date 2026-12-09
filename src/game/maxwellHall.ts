@@ -451,7 +451,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const shutterMat = new THREE.MeshStandardMaterial({ map: shTex, roughness: 0.55, metalness: 0.45 });
   // Commons photos 2024 (05) and 2025-09-12: glossy green or orange moulded table tops with the
   // same colour rim, black pedestals, and yellow stools on their own posts
-  const tableMats = MX_TABLE_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, side: THREE.DoubleSide }));
+  // moulded gel-coat tops: the photographs show the roof lamps and the truss as soft streaks in them
+  const tableMats = MX_TABLE_COLOURS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.16, side: THREE.DoubleSide }));
+  // these reflect the hall probe (maxwellLight.ts setHallEnv)
+  for (const m of [...tableMats, glassMat, pilasterMat]) m.userData.hallEnv = true;
   const stoolYellow = new THREE.MeshStandardMaterial({ color: MX_STOOL_COLOUR, roughness: 0.35 });
   const plateMat = new THREE.MeshStandardMaterial({ color: '#fbfbfb', roughness: 0.25 });
   const provTable = new THREE.MeshStandardMaterial({ color: '#b9bcc0', roughness: 0.5, metalness: 0.4 });
@@ -477,13 +480,16 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   // ---------------- Floors ----------------
   {
-    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.34, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // glazed quarry tiles: a soft sheen with the tables and stall lights in it (Commons 2024-05-14)
+    fm.userData.hallEnv = true;
     const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
     f.rotation.x = -Math.PI / 2;
     f.position.set(0, F + 0.006, 0);
     f.receiveShadow = true;
     mg.add(f);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    tm.userData.hallEnv = true;
     for (const ac of [-AISLE_CENTER, AISLE_CENTER]) {
       for (const half of [-1, 1]) {
         const t = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 31.0), tm);

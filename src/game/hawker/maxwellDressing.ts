@@ -25,6 +25,7 @@ import * as G from './propGeo';
 import { atlasInstanced, BRANDS, disposePropMats, propMats, setPropEnv, type PropMats } from './propMats';
 import { Scatter } from './scatter';
 import { Steam, type SteamSource } from './steam';
+import { setHallEnv } from '../maxwellLight';
 
 export const DRESS_RANGE = 75;
 export const FREE_RANGE = 140;
@@ -226,7 +227,7 @@ export class MaxwellDressing {
   private lod: { zone: number; small: number; mid: number; relief: number };
   private steam: Steam | null = null;
   private owned: (THREE.Material | THREE.Texture | THREE.BufferGeometry)[] = [];
-  private probe: { cube: THREE.WebGLCubeRenderTarget; pm: THREE.WebGLRenderTarget | null; at: number; done: number } | null = null;
+  private probe: { cube: THREE.WebGLCubeRenderTarget; pm: THREE.WebGLRenderTarget | null; at: number; done: number; tag?: string } | null = null;
   private stats = { meshes: 0, instances: 0, triangles: 0, buildMs: 0 };
   private _cam = new THREE.Vector3();
   private _inv = new THREE.Matrix4();
@@ -764,9 +765,14 @@ export class MaxwellDressing {
    * A reflection probe in the hall (rendered once, a few frames after the build, with the
    * dressing in place), so stainless, glass and wet floors reflect the hall instead of the sky.
    */
-  captureProbe(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
-    if (this.probe?.pm) return;
-    const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false });
+  captureProbe(renderer: THREE.WebGLRenderer, scene: THREE.Scene, tag = '') {
+    if (this.probe?.pm && this.probe.tag === tag) return;
+    // a new capture (time of day changed): the old probe goes once the new one is in place
+    const old = this.probe?.pm ?? null;
+    // 256: the same PMREM size as the sky environment (1K equirect / 4), so the materials that swap to this probe keep
+    // their compiled programs (three keys them on the cube-UV size); at 128 the 40-odd hall materials all recompiled
+    // at once, a stall of seconds just after arriving
+    const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false });
     const cam = new THREE.CubeCamera(0.2, 120, cube);
     const p = new THREE.Vector3(-7.5, F + 1.7, 0).applyMatrix4(this.root.matrixWorld);
     cam.position.copy(p);
@@ -786,8 +792,10 @@ export class MaxwellDressing {
     const pm = pmrem.fromCubemap(cube.texture);
     pmrem.dispose();
     cube.dispose();
-    this.probe = { cube, pm, at: performance.now(), done: 1 };
+    this.probe = { cube, pm, at: performance.now(), done: 1, tag };
     setPropEnv(pm.texture);
+    setHallEnv(pm.texture, p);
+    old?.dispose();
   }
 
   dispose() {
@@ -799,6 +807,7 @@ export class MaxwellDressing {
     this.probe?.pm?.dispose();
     this.probe = null;
     setPropEnv(null);
+    setHallEnv(null);
     disposePropMats();
     G.disposePropGeometry();
     this.root.removeFromParent();

@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { sgtDate, sunPosition } from './env/sunPosition';
 
 /**
@@ -332,10 +333,95 @@ export function processDayHdr(data: Float32Array, W: number, H: number): Float32
   return out;
 }
 
+/**
+ * Light meter for eye adaptation: every few frames the linear HDR frame (after the AO pass, before bloom and
+ * exposure) is shrunk to 64 x 36 as encoded log luminance and read back without stalling. The log-average
+ * (a camera's average metering, centre weighted) is the scene's key; since it is taken before the exposure,
+ * changing the exposure does not feed back into it. 8-bit target: half-float read-back is not portable (Safari).
+ */
+const METER_W = 64;
+const METER_H = 36;
+/** encoded value = (log2 L + LOG_OFF) / LOG_SPAN */
+const LOG_OFF = 14;
+const LOG_SPAN = 20;
+class MeterPass extends Pass {
+  private rt = new THREE.WebGLRenderTarget(METER_W, METER_H, { depthBuffer: false });
+  private quad: FullScreenQuad;
+  private mat: THREE.ShaderMaterial;
+  private buf = new Uint8Array(METER_W * METER_H * 4);
+  private busy = false;
+  private frame = 0;
+  /** log-average linear luminance of the last metered frame (0 until the first read) */
+  lum = 0;
+  every = 6;
+  constructor() {
+    super();
+    this.needsSwap = false;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2() } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+uniform sampler2D tDiffuse; uniform vec2 uTexel; varying vec2 vUv;
+void main() {
+  // 4 taps a texel (the frame is ~30x larger than the meter, so this is a sparse but even sample)
+  float acc = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = (vec2(float(i & 1), float(i >> 1)) - 0.5) * uTexel * 8.0;
+    vec3 c = texture2D(tDiffuse, vUv + o).rgb;
+    acc += log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
+  }
+  gl_FragColor = vec4(clamp((acc * 0.25 + ${LOG_OFF.toFixed(1)}) / ${LOG_SPAN.toFixed(1)}, 0.0, 1.0), 0.0, 0.0, 1.0);
+}`,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  render(renderer: THREE.WebGLRenderer, _w: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) {
+    if (this.busy || ++this.frame % this.every) return;
+    this.mat.uniforms.tDiffuse.value = readBuffer.texture;
+    this.mat.uniforms.uTexel.value.set(1 / readBuffer.width, 1 / readBuffer.height);
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.rt);
+    this.quad.render(renderer);
+    renderer.setRenderTarget(prev);
+    this.busy = true;
+    renderer
+      .readRenderTargetPixelsAsync(this.rt, 0, 0, METER_W, METER_H, this.buf)
+      .then(() => {
+        // centre-weighted log average (weight 1 in the middle, 0.35 at the corners)
+        let s = 0;
+        let ws = 0;
+        for (let y = 0; y < METER_H; y++)
+          for (let x = 0; x < METER_W; x++) {
+            const dx = (x + 0.5) / METER_W - 0.5;
+            const dy = (y + 0.5) / METER_H - 0.5;
+            const w = 1 - 1.3 * (dx * dx + dy * dy);
+            s += w * this.buf[(y * METER_W + x) * 4];
+            ws += w;
+          }
+        this.lum = Math.pow(2, ((s / ws) / 255) * LOG_SPAN - LOG_OFF);
+      })
+      .catch(() => {
+        this.every = 1e9; // no async read-back here: the caller falls back to the roof estimate
+      })
+      .finally(() => {
+        this.busy = false;
+      });
+  }
+  dispose() {
+    this.rt.dispose();
+    this.mat.dispose();
+    this.quad.dispose();
+  }
+}
+
 export class RenderPipeline {
   readonly composer: EffectComposer;
   readonly renderPass: RenderPass;
   readonly aoPass: N8AOPass;
+  /** eye-adaptation light meter (see MeterPass) */
+  readonly meterPass = new MeterPass();
   readonly bloomPass: UnrealBloomPass;
   readonly smaaPass: SMAAPass;
   readonly gradePass: ShaderPass;
@@ -388,6 +474,7 @@ export class RenderPipeline {
     ao.intensity = 3.2;
     ao.color = new THREE.Color(0x0b0a0c);
     this.composer.addPass(this.aoPass);
+    this.composer.addPass(this.meterPass);
 
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.45, 0.9);
     this.composer.addPass(this.bloomPass);
@@ -639,6 +726,7 @@ export class RenderPipeline {
   }
 
   dispose() {
+    this.meterPass.dispose();
     this.composer.dispose();
   }
 }

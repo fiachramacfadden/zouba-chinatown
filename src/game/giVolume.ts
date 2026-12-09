@@ -53,7 +53,7 @@ function placeholder() {
   return t;
 }
 export const giTextures = GI_BOXES.map(() => [placeholder(), placeholder()] as [Shared3D, Shared3D]);
-/** x: strength per box A (maxwell), y: box B (core); 0 until loaded and by night. z: overall mix, w: unused. */
+/** x: strength per box A (maxwell), y: box B (core); 0 until loaded and by night. z: overall mix, w: 1 = debug view (worldAO.ts). */
 export const giParams = new SharedVec4(0, 0, 1, 0);
 const giLoaded = GI_BOXES.map(() => false);
 /** Day: the volumes light what they cover; night: they are day bakes, so the estimate takes over. */
@@ -106,7 +106,8 @@ if ( zbGiP.x + zbGiP.y > 0.0 ) {
     // (lit by bounce off the plaster behind it) came out black. This keeps the mean (L0) and nearly the same
     // L1 moment, and only a truly one-sided field (|R| = 2) leaves the back face dark.
     float zbR1 = clamp( length( zbR ) * 0.5, 0.0, 0.999 );
-    float zbRq = 0.5 * ( 1.0 + dot( zbR / max( length( zbR ), 1e-4 ), zbN ) );
+    // clamped: a dot product a hair under -1 made pow() undefined (NaN, drawn black)
+    float zbRq = clamp( 0.5 * ( 1.0 + dot( zbR / max( length( zbR ), 1e-4 ), zbN ) ), 0.0, 1.0 );
     float zbRp = 1.0 + 2.0 * zbR1;
     float zbRa = ( 1.0 - zbR1 ) / ( 1.0 + zbR1 );
     zbGiE = zbG0.rgb * zbG0.rgb * ${f(GI_E_MAX)} * ( zbRa + ( 1.0 - zbRa ) * ( zbRp + 1.0 ) * pow( zbRq, zbRp ) );

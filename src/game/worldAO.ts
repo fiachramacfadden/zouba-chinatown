@@ -261,8 +261,20 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
     }
     // Baked path-traced irradiance (giVolume.ts) where a volume covers this point; the estimate elsewhere.
     ${GI_FRAG}
-    reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse * zbV * zbTint, zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z, zbGiW );
+    vec3 zbEst = reflectedLight.indirectDiffuse * zbV * zbTint;
+    vec3 zbGiL = zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z;
+    const vec3 zbLw = vec3( 0.2126, 0.7152, 0.0722 );
+    reflectedLight.indirectDiffuse = mix( zbEst, zbGiL, zbGiW );
+    // debug view (window.__giP.w = 1): red = GI weight, green = baked irradiance, blue = the sky estimate
+    if ( zbGiP.w > 0.5 ) {
+      reflectedLight.directDiffuse = vec3( 0.0 ); reflectedLight.directSpecular = vec3( 0.0 ); reflectedLight.indirectSpecular = vec3( 0.0 );
+      reflectedLight.indirectDiffuse = vec3( zbGiW, dot( zbGiE, zbLw ), dot( zbEst, zbLw ) / max( dot( material.diffuseColor, zbLw ), 0.02 ) ) * 0.5;
+    }
+    // a local reflection probe (the hall's, the dressing's) already holds the roof and the walls: only the sky
+    // environment needs the sky visibility
+    #if !( defined( ZB_LOCAL_ENV ) && defined( USE_ENVMAP ) )
     reflectedLight.indirectSpecular *= zbV * zbV;
+    #endif
     // Contact shade on the ground: where the height field rises within about 0.75 m (the foot of a wall,
     // a column, a kiosk, a planter, the edge of a canopy) that side of the sky is gone. The sky estimate
     // and the metre-spaced GI probes are both too coarse to show it, and without it buildings float.

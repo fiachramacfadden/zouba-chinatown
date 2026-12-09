@@ -33,7 +33,47 @@ const U = {
   uHlFood: { value: new THREE.Vector3() },
   /** per unit: 1 = trading (tube and display lamps on), 0 = shuttered; [slot] = (row 0, 1, 2, 3) */
   uHlOpen: { value: Array.from({ length: 26 }, () => new THREE.Vector4(1, 1, 1, 1)) },
+  /** the hall's reflection probe: its position in hall-local metres (see setHallEnv) */
+  uHlProbe: { value: new THREE.Vector3(-7.5, MX_FLOOR + 1.7, 0) },
 };
+
+/** hall surfaces that reflect the hall probe (tagged userData.hallEnv in maxwellHall.ts) */
+const envMats: THREE.MeshStandardMaterial[] = [];
+
+/**
+ * The hall's reflection probe (maxwellDressing.ts captureProbe) on its own glossy surfaces: the moulded table tops,
+ * the quarry-tile floor, the steel pilasters and the display glass. The lookup is box-projected onto the hall's
+ * bounds (Lagarde and Zanuttini 2012), so the tables mirror the truss and the lamps above them, not the view
+ * from the probe's spot in the aisle, and the reflection stays put as you walk.
+ */
+export function setHallEnv(tex: THREE.Texture | null, probeWorld?: THREE.Vector3) {
+  if (probeWorld) U.uHlProbe.value.copy(probeWorld).applyMatrix4(U.uHlInv.value);
+  for (const m of envMats) {
+    if (m.envMap === tex) continue;
+    m.envMap = tex;
+    m.needsUpdate = true;
+  }
+}
+
+/** world y of the hall's roof plane used for the box projection: the truss chords, about 7.4 m over the floor */
+const PROBE_BOX_TOP = MX_FLOOR + 7.4;
+
+const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
+  'reflectVec = inverseTransformDirection( reflectVec, viewMatrix );',
+  `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
+			{
+				// box projection in hall-local axes: where does the reflected ray leave the hall's box?
+				vec3 bp = ( uHlInv * vec4( vHlW, 1.0 ) ).xyz;
+				vec3 br = transpose( uHlRot ) * reflectVec;
+				br += vec3( 1e-5 );
+				const vec3 bmax = vec3( 17.0, ${PROBE_BOX_TOP.toFixed(2)}, ${(HALF_LEN + 1).toFixed(1)} );
+				const vec3 bmin = vec3( -17.0, ${(MX_FLOOR - 0.05).toFixed(2)}, ${(-(HALF_LEN + 1)).toFixed(1)} );
+				vec3 tf = max( ( bmax - bp ) / br, ( bmin - bp ) / br );
+				float bt = min( min( tf.x, tf.y ), tf.z );
+				if ( bt > 0.0 && abs( bp.x ) < 17.0 && abs( bp.z ) < ${(HALF_LEN + 1).toFixed(1)} ) reflectVec = normalize( uHlRot * ( bp + br * bt - uHlProbe ) );
+			}`
+);
+if (!ENV_PARS.includes('uHlProbe')) console.warn('maxwellLight: env chunk changed, no box projection');
 const TUBE = new THREE.Color(1.0, 0.97, 0.92); // 4000 K tubes
 const SKY = new THREE.Color(0.86, 0.92, 1.0); // overcast daylight through the skylights
 const STALL = new THREE.Color(0.95, 0.98, 1.0); // the stalls' own tubes: cool white, 5000-6500 K in the photographs
@@ -89,6 +129,7 @@ export function applyHallLight(hall: THREE.Object3D) {
   }
   hall.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (m && !Array.isArray(m) && m.userData.hallEnv && !envMats.includes(m)) envMats.push(m);
     if (m && !Array.isArray(m) && m.emissive && m.emissive.getHexString() === 'dff1ff' && !ridgeMats.includes(m)) ridgeMats.push(m);
   });
   // which units trade (same layout the hall was built from)
@@ -165,13 +206,14 @@ export function applyHallLight(hall: THREE.Object3D) {
 }`
         );
         // the hall's own surfaces: worldAO.ts HALL leaves the stall light to this shader
-        sh.fragmentShader = '#define ZB_HALL_OWN\n' + sh.fragmentShader
+        sh.fragmentShader = '#define ZB_HALL_OWN\n#define ZB_LOCAL_ENV\n' + sh.fragmentShader
           .replace(
             '#include <common>',
             `#include <common>
 varying vec3 vHlW;
-uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHlSky; uniform float uHlDesat; uniform vec3 uHlStall; uniform float uHlSpec; uniform vec3 uHlSign; uniform vec3 uHlFood; uniform vec4 uHlOpen[26];`
+uniform mat4 uHlInv; uniform mat3 uHlRot; uniform vec3 uHlTube; uniform vec3 uHlSky; uniform float uHlDesat; uniform vec3 uHlStall; uniform float uHlSpec; uniform vec3 uHlSign; uniform vec3 uHlFood; uniform vec4 uHlOpen[26]; uniform vec3 uHlProbe;`
           )
+          .replace('#include <envmap_physical_pars_fragment>', ENV_PARS)
           .replace(
             '#include <lights_fragment_end>',
             `{
