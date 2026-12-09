@@ -4,7 +4,7 @@ import type { MatKey } from './types';
 import { DRIVE } from './types';
 import { G, Kit, ax, bezel, box, cmat, cyl, decal, lathe, path, prism, rbox, ribbon, rng, rrect, screenIn, shelfTop, sstep, tex, tube } from './seats';
 import type { V3 } from './seats';
-import { M4, SCR, dashPoint, deckY, frame, key, label, mScreen, px } from './dash';
+import { M4, SCR, dashFrame, deckY, frame, key, label, mScreen, px } from './dash';
 
 type Mat = MatKey | THREE.Material;
 const { T4, tr, rotX, rotY } = M4;
@@ -107,7 +107,7 @@ export function buildTaxiKit(k: Kit) {
 
   // ---- mobile data terminal (also the meter's main screen) on an arm from the passenger side of the stack
   {
-    const c: V3 = [0.235, 0.905, 0.5];
+    const c: V3 = [0.262, 0.9, 0.515];
     const M = frame(c, toward(c, eye));
     const body = box(ax(-0.103, 0.103, 3, 0.014, hero ? 3 : 2), ax(-0.07, 0.07, 3, 0.014, hero ? 3 : 2), ax(-0.022, 0, 1, 0.006, 2), 0.014).warp((p) => {
       const cx = sstep(0.07, 0.103, Math.abs(p[0])) * sstep(0.04, 0.07, Math.abs(p[1]));
@@ -126,13 +126,15 @@ export function buildTaxiKit(k: Kit) {
       for (const [x, y] of [[-0.028, -0.028], [0.028, -0.028], [-0.028, 0.028], [0.028, 0.028]]) k.put('zinc', cyl(0.003, 0.002, 6).rx(-Math.PI / 2).at(x, y, -0.028).xf(M));
     }
     const back = new THREE.Vector3(0, -0.01, -0.034).applyMatrix4(M);
-    arm(k, [[0.168, 0.7, 0.535], [0.2, 0.76, 0.56], [0.235, 0.85, 0.565], [back.x, back.y, back.z]], 0.0065);
-    k.put('blackGrain', rbox(0.04, 0.05, 0.02, 0.006, 1, 2).rx(-0.43).at(0.166, 0.695, 0.53));
-    if (hero) k.put('rubber', tube(path([[back.x + 0.03, back.y - 0.02, back.z], [0.27, 0.8, 0.6], [0.23, 0.7, 0.62], [0.19, 0.62, 0.6]], 24), 0.0025, 6));
+    // the arm stands on a plate screwed to the ledge under the blade
+    const foot = dashFrame(0.24, 13.2).p;
+    arm(k, [[foot[0], foot[1] - 0.004, foot[2] - 0.004], [0.25, 0.8, 0.575], [0.262, 0.85, 0.57], [back.x, back.y, back.z]], 0.0065);
+    k.put('blackGrain', rbox(0.05, 0.012, 0.04, 0.004, 1, 2).rx(0.35).at(foot[0], foot[1] - 0.003, foot[2] - 0.002));
+    if (hero) k.put('rubber', tube(path([[back.x + 0.03, back.y - 0.02, back.z], [0.3, 0.8, 0.62], [0.27, 0.74, 0.67], [0.24, 0.7, 0.7]], 24), 0.0025, 6));
   }
   // ---- fare display with red seven-segment digits, on the dash top (passenger side of the binnacle)
   {
-    const x = 0.36, z = 0.66, y = deckY(x, z);
+    const x = 0.4, z = 0.725, y = deckY(x, z);
     const M = T4(tr(x, y + 0.026, z), rotY(Math.PI - 0.22), rotX(-0.12));
     k.put('blackGrain', box(ax(-0.062, 0.062, 2, 0.006, 2), ax(-0.024, 0.024, 1, 0.006, 2), ax(-0.05, 0, 1, 0.006, 2), 0.006).warp((p) => [p[0], p[1] * (1 - 0.25 * sstep(-0.01, -0.05, p[2])), p[2]]).xf(M));
     k.put('blackGloss', prism(rrect(0.112, 0.04, 0.003, 3), -0.001, 0.0008, 0.0004).xf(M));
@@ -142,7 +144,7 @@ export function buildTaxiKit(k: Kit) {
   }
   // ---- licence display card in a clear holder on the dash top, facing the cabin
   {
-    const x = 0.54, z = 0.645, y = deckY(x, z);
+    const x = 0.57, z = 0.7, y = deckY(x, z);
     const M = T4(tr(x, y + 0.045, z), rotY(Math.PI - 0.1), rotX(-0.3));
     k.put(mPrint(), decal(0.118, 0.076, prn('licence')).xf(M));
     k.put(mAcrylic(), rbox(0.126, 0.084, 0.004, 0.001, 1, 1).xf(M), undefined, true);
@@ -165,7 +167,7 @@ export function buildTaxiKit(k: Kit) {
   }
   // ---- handheld payment terminal in a cradle on the passenger side of the console bridge
   {
-    const c: V3 = [0.118, 0.6, 0.33];
+    const c: V3 = [0.122, 0.56, 0.3];
     const M = T4(tr(c[0], c[1], c[2]), rotY(Math.PI + 0.5), rotX(-0.75));
     const body = box(ax(-0.038, 0.038, 2, 0.009, 2), ax(-0.085, 0.085, 4, 0.009, 2), ax(-0.03, 0, 1, 0.008, 2), 0.009).warp((p) => [p[0] * (1 + 0.12 * sstep(0.0, 0.085, p[1])), p[1], p[2] + (p[2] > -0.01 ? 0.012 * sstep(0.02, 0.085, p[1]) : 0)]);
     k.put(mRugged(), body.xf(M));
@@ -183,11 +185,11 @@ export function buildTaxiKit(k: Kit) {
     }
     // cradle and bracket
     k.put('blackGrain', box(ax(-0.044, 0.044, 1, 0.008, 2), ax(-0.092, -0.03, 1, 0.008, 2), ax(-0.04, 0.004, 1, 0.006, 2), 0.008, 'xXyz').xf(M));
-    arm(k, [[0.1, 0.5, 0.36], [0.112, 0.555, 0.365]], 0.006);
+    arm(k, [[0.095, 0.43, 0.33], [0.112, 0.47, 0.335], [0.118, 0.515, 0.335]], 0.006);
   }
   // ---- thermal receipt printer under the terminal arm, with a paper tail
   {
-    const c: V3 = [0.215, 0.615, 0.555];
+    const c: V3 = [0.2, 0.585, 0.62];
     const M = frame(c, [-0.15, 0.3, -1]);
     k.put(mRugged(), box(ax(-0.05, 0.05, 2, 0.008, 2), ax(-0.036, 0.036, 2, 0.008, 2), ax(-0.09, 0, 2, 0.008, 2), 0.008).xf(M));
     k.put('blackSatin', prism(rrect(0.086, 0.03, 0.004, 3), -0.001, 0.0012, 0.0006).at(0, 0.016, 0).xf(M));
@@ -208,7 +210,7 @@ export function buildTaxiKit(k: Kit) {
   }
   // ---- driver's phone in a vent-clip mount to the right of the wheel
   {
-    const c: V3 = [-0.6, 0.93, 0.475];
+    const c: V3 = [-0.6, 0.915, 0.49];
     const M = frame(c, toward(c, eye), -0.04);
     k.put('blackGloss', box(ax(-0.037, 0.037, 2, 0.008, hero ? 3 : 2), ax(-0.078, 0.078, 2, 0.008, hero ? 3 : 2), ax(-0.0085, 0, 1, 0.003, 2), 0.008).xf(M));
     k.put(mScreen(), decal(0.068, 0.148, px(SCR.phone[0], SCR.phone[1], SCR.phone[2], SCR.phone[3])).at(0, 0, 0.0003).xf(M));
@@ -219,8 +221,8 @@ export function buildTaxiKit(k: Kit) {
       k.put('rubber', tube(path([[0, -0.08, -0.004], [0.004, -0.13, -0.01], [0.03, -0.2, -0.03], [0.05, -0.3, -0.06]], 20).map((p) => { const v = new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(M); return [v.x, v.y, v.z] as V3; }), 0.0018, 5));
     }
     k.put('blackGrain', rbox(0.06, 0.05, 0.012, 0.004, 1, 1).at(0, 0, -0.015).xf(M));
-    const b = new THREE.Vector3(0, 0, -0.022).applyMatrix4(M), v = dashPoint(-0.615, 11.1 / 18);
-    arm(k, [[b.x, b.y, b.z], [-0.612, 0.9, 0.53], [v[0], v[1] + 0.012, v[2] - 0.004]], 0.005);
+    const b = new THREE.Vector3(0, 0, -0.022).applyMatrix4(M), v = dashFrame(-0.612, 8.1).p;
+    arm(k, [[b.x, b.y, b.z], [-0.61, 0.89, 0.55], [v[0], v[1] + 0.004, v[2] - 0.008]], 0.005);
   }
   // ---- in-car camera pod by the mirror
   {
@@ -264,6 +266,6 @@ export function buildTaxiKit(k: Kit) {
   {
     const cloth = box(ax(-0.05, 0.05, k.n(6, 2), 0.006, 2), ax(0, 0.014, 2, 0.005, 2), ax(-0.035, 0.035, k.n(5, 2), 0.006, 2), 0.006).warp((p) => [p[0], p[1] + 0.002 * Math.sin(p[0] * 70) * Math.sin(p[2] * 60) + (p[1] > 0.006 ? 0.002 * Math.sin(p[0] * 31 + 1) : 0), p[2]]);
     for (let i = 0; i < cloth.uv.length; i += 2) { cloth.uv[i] = cloth.uv[i] * 4 + 0.5; cloth.uv[i + 1] = cloth.uv[i + 1] * 4 + 0.5; }
-    k.put(mPrint(), cloth.uvFit(prn('cloth')).ry(0.2).at(-0.01, 0.541, 0.2));
+    k.put(mPrint(), cloth.uvFit(prn('cloth')).ry(0.2).at(0.0, 0.431, 0.375));
   }
 }

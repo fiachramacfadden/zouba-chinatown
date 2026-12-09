@@ -16,6 +16,8 @@ export const mDash = () => cmat('dashSkin', () => new THREE.MeshPhysicalMaterial
 export const mFace = () => cmat('dashFace', () => new THREE.MeshPhysicalMaterial({ color: '#17181a', roughness: 0.68, normalMap: grainN(), normalScale: new THREE.Vector2(0.4, 0.4) }));
 /** Harder lower plastics, slightly greyer. */
 export const mDashLow = () => cmat('dashLow', () => new THREE.MeshPhysicalMaterial({ color: '#3b3d41', roughness: 0.7, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }));
+/** The same hard plastic where shoes reach it: kick panels, sills, the foot of the centre pillar. */
+export const mDashLowScuffed = () => cmat('dashLowScuffed', () => new THREE.MeshPhysicalMaterial({ color: '#3b3d41', roughness: 0.7, normalMap: grainN(), normalScale: new THREE.Vector2(0.35, 0.35) }), 'scuff');
 export const mTrim = () => cmat('dashTrim', () => new THREE.MeshPhysicalMaterial({ color: '#34363a', roughness: 0.5, normalMap: grainN(), normalScale: new THREE.Vector2(0.15, 0.15) }));
 const leatherN = () => {
   const r = rng(21), pts: number[] = [];
@@ -177,7 +179,7 @@ let screenTex: THREE.CanvasTexture | null = null;
 export const mScreen = () => cmat('screens', () => {
   screenTex = tex('screens', AT, AT, drawScreens, { clampEdge: true });
   return new THREE.MeshPhysicalMaterial({ color: '#000000', roughness: 0.08, emissive: '#ffffff', emissiveMap: screenTex, emissiveIntensity: 0.9, clearcoat: 0.5, clearcoatRoughness: 0.04 });
-});
+}, 'prints');
 /** Redraw the speed read-out of the instrument strip (km/h). Cheap; call when the shown value changes. */
 export function setSpeedDisplay(kmh: number) {
   const v = Math.max(0, Math.round(kmh));
@@ -278,8 +280,8 @@ export function vent(k: Kit, M: THREE.Matrix4, o: P2[], slats: number, tilt = 0.
   if (!vertical) {
     for (let i = 0; i < slats; i++) {
       const y = lerp(y0, y1, (i + 0.5) / slats), [a, b] = spanAt(o, y);
-      k.put('blackGrain', rbox(b - a - 0.005, 0.0022, 0.017, 0.0009, 1, 1).rx(tilt).at((a + b) / 2, y, -0.009).xf(M));
-      if (i === Math.floor(slats / 2)) { k.put('blackSatin', rbox(0.02, 0.0056, 0.009, 0.002, 1, 2).rx(tilt).at((a + b) / 2, y, 0.0005).xf(M)); k.put('satinMetal', rbox(0.012, 0.006, 0.002, 0.0008, 1, 1).rx(tilt).at((a + b) / 2, y + 0.0003, 0.0045).xf(M)); }
+      k.put('blackSatin', rbox(b - a - 0.005, 0.0036, 0.016, 0.0016, 1, 1).rx(tilt + 0.12).at((a + b) / 2, y, -0.0075).xf(M));
+      if (i === Math.floor(slats / 2)) { k.put('blackSatin', rbox(0.02, 0.0056, 0.009, 0.002, 1, 2).rx(tilt).at((a + b) / 2, y, 0.0005).xf(M)); k.put('chrome', rbox(0.018, 0.0062, 0.002, 0.0008, 1, 1).rx(tilt).at((a + b) / 2, y + 0.0003, 0.0045).xf(M)); }
     }
     for (let i = 0; i < 5; i++) { const x = lerp(x0, x1, (i + 0.5) / 5); k.put('blackGrain', rbox(0.002, y1 - y0 - 0.006, 0.012, 0, 1, 1).ry(0.15).at(x, (y0 + y1) / 2, -0.023).xf(M)); }
   } else {
@@ -310,7 +312,7 @@ const padY = (x: number) => 0.951 + 0.004 * bump(x, DRIVE.hub[0], 0.21) - 0.052 
 const bladeY = (x: number) => 0.798 - 0.014 * sstep(0.3, 0.78, Math.abs(x));
 /** Instrument hood: half-width, and how far under it the pad is sunk into a tray (0..1). */
 const HOOD_HW = 0.288;
-const hoodIn = (x: number) => sstep(HOOD_HW - 0.02, HOOD_HW - 0.1, Math.abs(x));
+const hoodIn = (x: number) => sstep(HOOD_HW - 0.03, HOOD_HW - 0.12, Math.abs(x));
 /** Trim a dash vertex to the cabin's side wall. */
 const fitX = (x: number, y: number, z: number) => { const lim = cabinX(z, y) - 0.004; return x > lim ? lim : x < -lim ? -lim : x; };
 export const SEG = 20;
@@ -319,9 +321,9 @@ function section(x: number): P2[] {
   const sb = screenBaseZ(x), bz = browZ(x), lz = bladeZ(x), yb = screenBaseY(x), deck = padY(x), by = bladeY(x);
   const knee = 0.09 * sstep(0.26, 0.12, Math.abs(x - DRIVE.hub[0])), bot = 0.468 + knee;
   // the tray under the hood: the pad falls away toward the displays
-  const tray = hoodIn(x), t1 = 0.03 * tray, t2 = 0.012 * tray;
+  const tray = hoodIn(x), t1 = 0.042 * tray, t2 = 0.02 * tray;
   return [
-    [sb + 0.03, yb - 0.012], [sb - 0.07, yb + 0.006 - t1], [lerp(sb, bz, 0.5), lerp(yb, deck, 0.62) + 0.003 - t1], [bz + 0.11, deck + 0.001 - t2], [bz + 0.04, deck],
+    [sb + 0.03, yb - 0.012], [sb - 0.07, yb + 0.006], [lerp(sb, bz, 0.5), lerp(yb, deck, 0.62) + 0.003 - t1], [bz + 0.11, deck + 0.001 - t2], [bz + 0.04, deck],
     [bz + 0.009, deck - 0.011], [bz + 0.002, deck - 0.03], [bz + 0.013, deck - 0.054], [lerp(bz, lz, 0.2) + 0.022, lerp(deck - 0.054, by, 0.5)],
     [lz + 0.03, by + 0.036], [lz + 0.008, by + 0.013], [lz, by + 0.002], [lz + 0.003, by - 0.009], [lz + 0.03, by - 0.019], [lz + 0.062, by - 0.031],
     [lz + 0.071, by - 0.052], [lz + 0.066, by - 0.14], [lz + 0.075, bot + 0.085], [lz + 0.1, bot + 0.02], [lz + 0.17, bot], [lz + 0.36, bot],
@@ -398,26 +400,27 @@ function gapLine(k: Kit, pts: P2[], closed: boolean, r = 0.0011, mat: Mat = 'pri
 
 /** The instrument hood: a long low visor over a slot, the two colour displays deep inside behind one dark lens. */
 function binnacle(k: Kit) {
-  const HW = HOOD_HW, zd = 1.0;
-  const hgt = (x: number) => 0.062 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / HW, 2.2)), 0.85);
-  const lipZ = (x: number) => 0.835 + 0.085 * Math.pow(Math.abs(x) / HW, 2.2);
-  // outer skin: from its foot near the screen, over the top, round the lip, back along the ceiling of the slot
+  const HW = HOOD_HW, zd = 0.985;
+  // seen from the cabin the visor is a flat-topped arch; its top falls away forward to the pad under the screen
+  const hgt = (x: number) => 0.074 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / HW, 3)), 0.62);
+  const lipZ = (x: number) => 0.765 + 0.075 * Math.pow(Math.abs(x) / HW, 2.6);
+  // outer skin: from its foot near the screen, up the top to the lip, round the lip, back along the ceiling of the slot and down behind the displays
   const prof = (x: number): P2[] => {
-    const h = hgt(x), lip = lipZ(x), y0 = deckY(x, lip) - 0.002, zf = screenBaseZ(x) - 0.05, yf = deckY(x, zf);
+    const h = hgt(x), lip = lipZ(x), y0 = padY(x) - 0.002, zf = screenBaseZ(x) - 0.055, yf = deckY(x, zf);
     const th = 0.013 * Math.min(1, h / 0.02);
-    const zt = Math.max(lip + 0.05, zd + 0.035);
-    return [[zf, yf - 0.004], [lerp(zf, zt, 0.55), Math.max(lerp(yf, y0 + h, 0.62), deckY(x, lerp(zf, zt, 0.55)) - 0.002)], [zt, y0 + h * 0.985], [lip + 0.028, y0 + h], [lip + 0.006, y0 + h - 0.002], [lip - 0.001, y0 + h - th * 0.5], [lip + 0.005, y0 + h - th], [lip + 0.03, y0 + h - th - 0.001], [lip + 0.09, y0 + h * 0.96 - th], [zd + 0.03, y0 + h * 0.9 - th]];
+    const top = (z: number) => { const t = clamp((z - lip) / (zf - lip)); return lerp(y0, yf, t) + h * (1 - Math.pow(t, 1.6)); };
+    const zb = zd + 0.05;
+    return [[zf, yf - 0.004], [lerp(zf, lip, 0.3), top(lerp(zf, lip, 0.3))], [lerp(zf, lip, 0.62), top(lerp(zf, lip, 0.62))], [lip + 0.03, top(lip + 0.03)], [lip + 0.006, y0 + h - 0.002], [lip - 0.001, y0 + h - th * 0.5], [lip + 0.005, y0 + h - th],
+      [lip + 0.03, top(lip + 0.03) - th - 0.001], [lerp(lip, zb, 0.5), top(lerp(lip, zb, 0.5)) - th - 0.002], [zb - 0.02, top(zb - 0.02) - th - 0.002], [zb, top(zb) - th - 0.012], [zb, Math.min(top(zb) - th - 0.012, deckY(x, zb) - 0.004)]];
   };
-  const nu = k.n(56, 10), nv = k.hero ? 30 : 12;
+  const nu = k.n(48, 10), nv = k.hero ? 33 : 12;
   const g = grid((u, v) => { const x = lerp(-HW, HW, u), q = cr(prof(x), v); return [x, q[1], q[0]]; }, nu, nv, false, (u, v) => [u * 0.55, v * 0.4]);
   k.put(mDash(), g);
   // display wall: a gloss lens the width of the slot, the lit strip behind it nearer the driver
   const yF = deckY(0, zd), tilt = 0.42;
-  const M = T4(tr(0, yF + 0.02, zd), rotY(Math.PI), rotX(-tilt));
-  k.put(worn('blackGloss', 'prints'), rbox(0.5, 0.05, 0.006, 0.003, 1, 2).xf(M));
-  k.put(mScreen(), decal(0.336, 0.042, px(SCR.inst[0], SCR.inst[1], SCR.inst[2], SCR.inst[3])).at(0.04, 0.001, 0.0033).xf(M));
-  // back wall of the slot
-  k.put('primerBlack', rbox(0.56, 0.09, 0.004, 0, 1, 1).at(0, yF + 0.03, zd + 0.04));
+  const M = T4(tr(0, yF + 0.016, zd), rotY(Math.PI), rotX(-tilt));
+  k.put(worn('blackGloss', 'prints'), rbox(0.5, 0.048, 0.006, 0.003, 1, 2).xf(M));
+  k.put(mScreen(), decal(0.32, 0.04, px(SCR.inst[0], SCR.inst[1], SCR.inst[2], SCR.inst[3])).at(0.04, 0.0, 0.0033).xf(M));
 }
 
 function dashDetails(k: Kit) {
@@ -451,7 +454,7 @@ function dashDetails(k: Kit) {
     const x1 = s > 0 ? 0.735 : -0.33, P: V3[] = [];
     const n = k.n(44, 10);
     for (let i = 0; i <= n; i++) { const x = lerp(s * 0.14, x1, i / n), f = dashFrame(x, 11.2); P.push([fitX(x, f.p[1], f.p[2]), f.p[1] + f.n[1] * 0.0012, f.p[2] + f.n[2] * 0.0012]); }
-    k.put('chrome', tube(P, (t) => 0.0034 * (s < 0 ? 1 - 0.7 * sstep(0.75, 1, t) : 1), hero ? 8 : 5, true, 0.5));
+    k.put('chrome', tube(P, (t) => 0.0026 * (s < 0 ? 1 - 0.7 * sstep(0.75, 1, t) : 1), hero ? 8 : 5, true, 0.5));
   }
   // glovebox door and its pull, the passenger airbag seam, the driver's lower panel and fuse door
   gapLine(k, [[0.2, 15.25], [0.68, 15.25], [0.68, 17.9], [0.2, 17.9]], true, 0.0013);
@@ -481,7 +484,7 @@ function dashDetails(k: Kit) {
     const f = dashFrame(-0.2, 9.9);
     const M = frame([f.p[0], f.p[1], f.p[2]], [0.12, f.n[1], f.n[2]]);
     k.put('chrome', lathe([[0.0205, -0.006], [0.0205, 0.002], [0.019, 0.0036], [0.0172, 0.002]], hero ? 28 : 12).rx(Math.PI / 2).xf(M));
-    k.put(cmat('powerBlue', () => new THREE.MeshPhysicalMaterial({ color: '#0b2a63', roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#1d5fd6', emissiveIntensity: 0.55 })), lathe([[0.0172, -0.004], [0.0172, 0.0026], [0.016, 0.0038], [0, 0.0044]], hero ? 28 : 12).cr(50).rx(Math.PI / 2).xf(M));
+    k.put(cmat('powerBlue', () => new THREE.MeshPhysicalMaterial({ color: '#0b2a63', roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#1d5fd6', emissiveIntensity: 0.3 })), lathe([[0.0172, -0.004], [0.0172, 0.0026], [0.016, 0.0038], [0, 0.0044]], hero ? 28 : 12).cr(50).rx(Math.PI / 2).xf(M));
     label(k, M, 0, 0, 0.025, 'POWER', 0.0046);
   }
 }
@@ -519,7 +522,7 @@ function centreStack(k: Kit) {
       const mid: V3 = [lerp(e[0], b[0], 0.35), lerp(e[1], b[1], 0.75), lerp(e[2], b[2], 0.6)];
       if (end === 0) W.unshift(b, mid); else W.push(mid, b);
     }
-    k.put('chrome', tube(path(W, k.n(90, 24)), 0.0032, hero ? 8 : 5, true, 0.6));
+    k.put('chrome', tube(path(W, k.n(90, 24)), 0.0024, hero ? 8 : 5, true, 0.6));
   }
   // ---- two vents with the hazard switch between them
   if (k.lod <= 1) {
@@ -565,9 +568,9 @@ function centreStack(k: Kit) {
   if (k.lod <= 1) {
     // the gate: a white collar round a dark dish with the lever's slot
     wput(mWhite(), lathe([[0.036, -0.002], [0.036, 0.003], [0.034, 0.0048], [0.0315, 0.0042], [0.0305, 0.001]], hero ? 36 : 14).cr(50).rx(Math.PI / 2).at(GX, GY, GZ));
-    wput('blackSatin', lathe([[0.0305, 0.002], [0.029, -0.004], [0.02, -0.008], [0, -0.009]], hero ? 36 : 14).cr(50).flip().rx(Math.PI / 2).at(GX, GY, GZ));
-    wput('primerBlack', prism(rrect(0.011, 0.036, 0.005, 4), -0.009, -0.0072, 0).at(GX - 0.006, GY, GZ));
-    wput('primerBlack', prism(rrect(0.02, 0.011, 0.005, 4), -0.009, -0.0072, 0).at(GX + 0.004, GY + 0.004, GZ));
+    wput('blackSatin', prism(ellipse(0.0308, 0.0308, hero ? 36 : 14), -0.003, 0.0016, 0.0004).at(GX, GY, GZ));
+    wput('primerBlack', prism(rrect(0.011, 0.036, 0.005, 4), 0, 0.002, 0).at(GX - 0.006, GY, GZ));
+    wput('primerBlack', prism(rrect(0.02, 0.011, 0.005, 4), 0, 0.002, 0).at(GX + 0.004, GY + 0.004, GZ));
     // short lever, leaning out of the gate, with the blue translucent knob
     const stalk = path([[GX - 0.006, GY, GZ - 0.008], [GX - 0.008, GY - 0.002, GZ + 0.012], [GX - 0.013, GY - 0.004, GZ + 0.026]], 8);
     wput('blackSatin', tube(stalk, 0.0052, hero ? 10 : 6));
@@ -576,7 +579,7 @@ function centreStack(k: Kit) {
     const kn = lathe([[0.0, 0.0], [0.006, 0.0], [0.008, 0.003], [0.0118, 0.009], [0.0132, 0.015], [0.0134, 0.02]], hero ? 24 : 10).cr(50).warp(sq);
     wput('blackSatin', kn.xf(KM));
     const cap = lathe([[0.0134, 0.02], [0.0133, 0.027], [0.012, 0.0315], [0.008, 0.0338], [0, 0.0345]], hero ? 24 : 10).cr(50).warp(sq);
-    wput(cmat('shiftBlue', () => new THREE.MeshPhysicalMaterial({ color: '#0f3a94', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#0a2f8a', emissiveIntensity: 0.25 })), cap.xf(KM));
+    wput(cmat('shiftBlue', () => new THREE.MeshPhysicalMaterial({ color: '#0c2f7c', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, emissive: '#0a2f8a', emissiveIntensity: 0.12 })), cap.xf(KM));
     if (hero) label(k, T4(Wf, KM, tr(0, 0.0348, 0), rotX(-Math.PI / 2)), 0, 0, 0.02, 'gate', 0.0002);
     // P on the driver's side of the gate; drive mode and EV keys on the other
     key(k, T4(Wf, tr(0.066, GY + 0.004, 0.0035)), 0.036, 0.03, 'P', 'blackSatin', 0.003, 0.005, 0.6);
@@ -676,7 +679,7 @@ export function steeringWheel(k: Kit) {
     return [p[0] * w, p[1], p[2] + f * 0.011 * (1 - p[0] * p[0]) * (1 - fy * fy)];
   });
   put(mDash(), pad);
-  if (k.lod <= 1) {
+  if (hero) {
     const e = tr(0, 0.014, 0.0142);
     put('satinMetal', bezel(ellipse(0.0235, 0.0155, hero ? 32 : 14), [[-0.0012, -0.003], [-0.0012, 0.0006], [-0.0004, 0.0014], [0.0006, 0.0014], [0.0016, 0.0005]]).xf(e));
     put('satinMetal', prism(ellipse(0.0222, 0.0143, hero ? 32 : 14), -0.002, 0.0006, 0.0005).xf(e));
@@ -699,7 +702,7 @@ export function steeringWheel(k: Kit) {
     // four-way pad with its centre key, and a small round key outboard
     const dp = tr(s * 0.107, 0.005, 0.0042);
     put('blackSatin', lathe([[0.0075, 0], [0.0075, 0.0024], [0.0085, 0.0028], [0.0178, 0.002], [0.0188, 0.0008], [0.0188, 0]], hero ? 28 : 12).cr(40).rx(Math.PI / 2).xf(dp));
-    put('blackGloss', lathe([[0.007, 0], [0.007, 0.003], [0.006, 0.0036], [0, 0.0038]], hero ? 20 : 8).cr(50).rx(Math.PI / 2).xf(dp));
+    if (hero) put('blackGloss', lathe([[0.007, 0], [0.007, 0.003], [0.006, 0.0036], [0, 0.0038]], 20).cr(50).rx(Math.PI / 2).xf(dp));
     put(mLabel(), decal(0.036, 0.036, icon('dpad')).at(0, 0, 0.003).xf(dp), true);
     const rb = tr(s * 0.142, -0.004, 0.0042);
     put('blackSatin', lathe([[0.0074, 0], [0.0074, 0.002], [0.0064, 0.0028], [0, 0.003]], hero ? 16 : 8).cr(50).rx(Math.PI / 2).xf(rb));
@@ -715,7 +718,7 @@ export function steeringWheel(k: Kit) {
   }
   // ---- lower spoke: one wide white wishbone, cupping the pad's lower half and running down to the rim
   {
-    const wHalf = (y: number) => 0.1 - 0.045 * sstep(-0.045, -0.135, y) + 0.004 * sstep(-0.14, -0.168, y);
+    const wHalf = (y: number) => 0.1 - 0.056 * sstep(-0.045, -0.14, y) + 0.008 * sstep(-0.145, -0.172, y);
     const wish = box(ax(-1, 1, k.n(8, 2), 0.3, 2), ax(-0.172, -0.03, k.n(12, 3), 0.01, 2), ax(-0.03, -0.002, 1, 0.006, 2), 0.01).warp((p) => {
       const t = sstep(-0.09, -0.172, p[1]);
       return [p[0] * wHalf(p[1]), p[1], p[2] + 0.004 * t + (p[2] > -0.01 ? -0.005 * (1 - p[0] * p[0]) * (1 - t) : 0)];

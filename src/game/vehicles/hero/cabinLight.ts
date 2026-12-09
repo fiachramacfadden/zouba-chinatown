@@ -20,11 +20,11 @@ import type { HeroPart, MatKey } from './types';
 /** Workshop switch: `?cabinAo=0` in the address leaves the bake out (for before/after pictures). */
 const AO_ON = !(typeof location !== 'undefined' && /[?&]cabinAo=0(&|$)/.test(location.search));
 
-/** How the baked sky share is stored and used: `gain` lifts it (an eye or a camera inside a car opens up),
- *  `floor` is the light that has bounced about the cabin and reaches even the footwells (both go into the
+/** How the baked sky share is stored and used: `gain` lifts it (an eye or a camera inside a car opens up) and
+ *  `gamma` softens the fall into shade, `floor` is the light that has bounced about the cabin and reaches even the footwells (both go into the
  *  stored value), `direct` is how much of it also shades the sun and lamps (the roof's shadow, where the
  *  engine's shadow map does not reach inside). */
-export const CABIN_LIGHT = { gain: 1.9, floor: 0.035, direct: 0.75 };
+export const CABIN_LIGHT = { gain: 2.1, gamma: 0.8, floor: 0.055, direct: 0.75 };
 
 export type Wear = '' | 'dust' | 'prints' | 'scuff' | 'polish' | 'tread';
 
@@ -44,14 +44,19 @@ const WEAR_COLOUR: Record<Wear, string> = {
     float n = 0.55 + 0.45 * zbCabNoise(vZbPos * 34.0) * (0.6 + 0.4 * zbCabNoise(vZbPos * 210.0));
     zbWear = up * (0.1 + 0.55 * deep) * n * zbWearAmt;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.32, 0.29), zbWear * 0.3);
+    // single specks and fibres, seen only close to
+    vec3 sp = vZbPos * 1300.0;
+    float speck = step(0.972, zbCabHash(floor(sp))) * clamp(1.0 - length(fwidth(sp)) * 0.8, 0.0, 1.0) * up * (0.25 + 0.75 * deep) * zbWearAmt;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.48, 0.44), speck * 0.7);
   }`,
   // finger marks on gloss: only the roughness changes, so they show against a reflection and vanish elsewhere
   prints: /* glsl */ `{
-    vec3 q = vZbPos * 55.0;
-    float blot = smoothstep(0.52, 0.8, zbCabNoise(q) * 0.65 + zbCabNoise(q * 2.7 + 4.0) * 0.35);
-    float whorl = 0.6 + 0.4 * sin(length(fract(q * 0.9) - 0.5) * 60.0);
-    float wipe = smoothstep(0.45, 0.9, zbCabNoise(vec3(vZbPos.x * 14.0 + vZbPos.y * 9.0, vZbPos.y * 60.0 - vZbPos.x * 40.0, vZbPos.z * 30.0)));
-    zbWear = clamp(blot * whorl * 0.8 + wipe * 0.35 + 0.08 * zbCabNoise(vZbPos * 900.0), 0.0, 1.0) * zbWearAmt;
+    vec3 q = vZbPos * 48.0;
+    // blots where fingers land, each a smear of fine ridges; and the long arcs a cloth leaves
+    float blot = smoothstep(0.5, 0.78, zbCabNoise(q) * 0.6 + zbCabNoise(q * 2.3 + 4.0) * 0.4);
+    float ridge = 0.55 + 0.45 * zbCabNoise(vec3(vZbPos.x * 900.0 + vZbPos.y * 500.0, vZbPos.y * 240.0 - vZbPos.x * 130.0, vZbPos.z * 420.0));
+    float wipe = smoothstep(0.5, 0.9, zbCabNoise(vec3(vZbPos.x * 11.0 + vZbPos.y * 7.0, vZbPos.y * 55.0 - vZbPos.x * 38.0, vZbPos.z * 26.0)));
+    zbWear = clamp(blot * ridge * 0.8 + wipe * 0.3 + 0.06 * zbCabNoise(vZbPos * 700.0), 0.0, 1.0) * zbWearAmt;
   }`,
   // shoe scuffs low on the doors and across the sills: pale streaks along the car
   scuff: /* glsl */ `{
@@ -116,7 +121,7 @@ export function cabinHooks<T extends THREE.Material>(m: T, wear: Wear = ''): T {
           float spec = saturate(pow(nv + sky, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + sky);
           spec = mix(spec, sky, 0.5) * (0.25 + 0.75 * amb);
           // bright metal is all reflection: somewhere in it there is always a window
-          spec = mix(spec, 1.0, 0.55 * metalnessFactor);
+          spec = mix(spec, 1.0, 0.4 * metalnessFactor);
           reflectedLight.indirectDiffuse *= amb;
           reflectedLight.directDiffuse *= dir;
           reflectedLight.indirectSpecular *= spec;
@@ -296,7 +301,11 @@ export function bakeCabinLight(parts: HeroPart[], shell: HeroPart[] | undefined,
   const h = lod === 0 ? 0.03 : lod === 1 ? 0.045 : 0.06;
   const nx = Math.ceil((X1 - X0) / h), ny = Math.ceil((Y1 - Y0) / h), nz = Math.ceil((Z1 - Z0) / h), N = nx * ny * nz;
   const f: Field = { h, nx, ny, nz, solid: new Uint8Array(N), c0: new Float32Array(N), c1: new Float32Array(N * 3) };
-  const opaque = (p: HeroPart) => !(p.transparent ?? (typeof p.mat === 'string' ? isTransparent(p.mat) : p.mat.transparent));
+  // what stops light: not glass, and not the stand-ins that only cast a shadow and draw nothing
+  const opaque = (p: HeroPart) => {
+    const m = typeof p.mat === 'string' ? heroMaterial(p.mat) : p.mat;
+    return m.colorWrite !== false && !(p.transparent ?? (typeof p.mat === 'string' ? isTransparent(p.mat) : m.transparent));
+  };
   if (shell && shell.length) {
     for (const p of shell) {
       if (!opaque(p) || p.local || /^(wheel|hub)/.test(p.node ?? '') || /^(decal|sign|wiper|mirror_|handle|plate|emblem)/.test(p.name)) continue;
@@ -320,7 +329,7 @@ export function bakeCabinLight(parts: HeroPart[], shell: HeroPart[] | undefined,
       for (let s = 1; s <= 3 && a < 0; s++) a = sample(f, v.x + n.x * h * s, v.y + n.y * h * s, v.z + n.z * h * s, n.x, n.y, n.z);
       if (a < 0) a = 0;
       // stored ready for use, so the folded material of the lower levels (colour x vertex colour) matches
-      a = CABIN_LIGHT.floor + (1 - CABIN_LIGHT.floor) * Math.min(1, a * CABIN_LIGHT.gain);
+      a = CABIN_LIGHT.floor + (1 - CABIN_LIGHT.floor) * Math.pow(Math.min(1, a * CABIN_LIGHT.gain), CABIN_LIGHT.gamma);
       col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));

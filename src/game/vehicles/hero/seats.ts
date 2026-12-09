@@ -580,15 +580,23 @@ const weaveH = (x: number, y: number) => {
   const over = (Math.floor(u) + Math.floor(v)) % 2 === 0;
   return over ? Math.sin(Math.PI * fu) * (0.55 + 0.45 * Math.sin(Math.PI * fv)) : Math.sin(Math.PI * fv) * (0.55 + 0.45 * Math.sin(Math.PI * fu)) * 0.9;
 };
-function weaveColour(key: string, base: [number, number, number], fleck: number, seed: number) {
+/** Cloth colour: a plain weave; `fleck` is the thread-to-thread variation, `dash` the strength of the pale
+ *  diagonal dashes woven into the centre panels (read off the photographs of the S grade's cloth). */
+function weaveColour(key: string, base: [number, number, number], fleck: number, seed: number, dash = 0) {
   return tex(key, 512, 512, (c, w) => {
-    const im = c.createImageData(w, w), d = im.data, r = rng(seed), n1 = tnoise(8, seed + 1);
+    const im = c.createImageData(w, w), d = im.data, r = rng(seed), n1 = tnoise(8, seed + 1), gate = tnoise(24, seed + 2);
     const tu = new Float32Array(64), tv = new Float32Array(64);
     for (let i = 0; i < 64; i++) { tu[i] = (r() - 0.5) * fleck; tv[i] = (r() - 0.5) * fleck; }
     for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
       const u = (x / w) * 64, v = (y / w) * 64, iu = Math.floor(u), iv = Math.floor(v), over = (iu + iv) % 2 === 0;
       const h = weaveH(x / w, y / w), t = over ? tu[iv] : tv[iu];
-      const k = (0.62 + 0.5 * h) * (1 + t) * (0.93 + 0.14 * n1(x / w, y / w)) + (r() - 0.5) * 0.06;
+      let k = (0.62 + 0.5 * h) * (1 + t) * (0.93 + 0.14 * n1(x / w, y / w)) + (r() - 0.5) * 0.06;
+      if (dash > 0) {
+        // seven dashed lines to the tile, running up to the right; each is a broken run of paler thread
+        const a = ((x + y) / w) * 7, f = Math.abs(a - Math.round(a)), along = (x - y) / w, line = ((Math.round(a) % 7) + 7) % 7;
+        const on = gate(along + line * 0.37, line / 7 + 0.02) > 0.42 ? 1 : 0;
+        k *= 1 + dash * on * Math.max(0, 1 - f / 0.085) * (0.6 + 0.4 * h);
+      }
       const i = (y * w + x) * 4;
       d[i] = clamp(base[0] * k, 0, 255); d[i + 1] = clamp(base[1] * k, 0, 255); d[i + 2] = clamp(base[2] * k, 0, 255); d[i + 3] = 255;
     }
@@ -596,10 +604,10 @@ function weaveColour(key: string, base: [number, number, number], fleck: number,
   }, { repeat: 1 / 0.05 });
 }
 const weaveNormal = () => normalTex('weaveN', 512, weaveH, 2.2, 1 / 0.05);
-/** Centre panels of the seats: a pale-flecked plain weave. */
-export const mFabricInsert = () => cmat('fabricInsert', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveInsert', [58, 60, 65], 0.45, 11), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.96, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#7d838d') }));
-/** Bolsters and outer panels: the same cloth, near black. */
-export const mFabricBolster = () => cmat('fabricBolster', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveBolster', [36, 37, 41], 0.22, 12), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95, sheen: 0.4, sheenRoughness: 0.65, sheenColor: new THREE.Color('#5a5e66') }));
+/** Centre panels of the seats: charcoal cloth with pale diagonal dashes. */
+export const mFabricInsert = () => cmat('fabricInsert', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveInsert', [40, 42, 46], 0.3, 11, 0.9), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.96, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#6a7079') }));
+/** Bolsters and outer panels: plain cloth, near black; polished where the driver slides across it. */
+export const mFabricBolster = () => cmat('fabricBolster', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: weaveColour('weaveBolster', [25, 26, 29], 0.16, 12), normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.95, sheen: 0.3, sheenRoughness: 0.65, sheenColor: new THREE.Color('#4c5057') }), 'polish');
 /** Thread: a row of stitches on a strip (alpha-tested). u counts stitches. */
 export const mStitch = (dark = false) => cmat(dark ? 'stitchDark' : 'stitch', () => new THREE.MeshStandardMaterial({
   color: dark ? '#3a3c40' : '#9a9da2', roughness: 0.85, alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
