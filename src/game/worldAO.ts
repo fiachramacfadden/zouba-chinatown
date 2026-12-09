@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GI_FRAG, GI_PARS, giParams, giUniforms } from './giVolume';
+import { SUN_DIR } from './renderPipeline';
 
 /**
  * World ambient occlusion: sky visibility baked from a top-down height field of the static city.
@@ -44,7 +45,7 @@ waoTexture.name = 'worldAO';
 waoTexture.minFilter = THREE.LinearFilter;
 waoTexture.magFilter = THREE.LinearFilter;
 waoTexture.wrapS = waoTexture.wrapT = THREE.ClampToEdgeWrapping;
-/** x: strength (0 = off, until the bake is done), y: warm bounce, z: bounce floor (light that reaches covered spots), w: unused. */
+/** x: strength (0 = off, until the bake is done), y: warm bounce, z: bounce floor (light that reaches covered spots), w: ground contact shade (set with x). */
 export const waoParams = new SharedVec4(0, 0.5, 0.18, 0);
 
 /** Night light field: street lamp pools (and other night spill) seen from above, RGB irradiance / NIGHT_SCALE. */
@@ -64,6 +65,43 @@ export { giParams };
 export const nightParams = new SharedVec4(0, 7, 0, 5.6);
 const NIGHT_SCALE = 4;
 
+/**
+ * The sun's shadow map only covers a box round the camera (TIER_SETTINGS.shadowHalf). Past it the engine
+ * used to draw everything sunlit, so the far half of a street lost its building shadows. There the
+ * height field stands in: a short march toward the sun through the roof heights. x, z: the box centre
+ * (the shadow camera's target), y: its height, w: the box's half size (0 = off).
+ */
+export const sunBox = new SharedVec4(0, 0, 0, 0);
+const _sh = Math.hypot(SUN_DIR.x, SUN_DIR.z);
+const _lx = new THREE.Vector3(0, 1, 0).cross(SUN_DIR).normalize();
+const _ly = SUN_DIR.clone().cross(_lx).normalize();
+const v3 = (v: THREE.Vector3) => `vec3( ${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)} )`;
+const FAR_SUN = /* glsl */ `
+#if defined( STANDARD )
+if ( zbSunBox.w > 0.0 && zbNightP.x < 0.5 ) {
+  mat3 zbFi = transpose( mat3( viewMatrix ) );
+  vec3 zbFp = cameraPosition + zbFi * ( - vViewPosition );
+  vec3 zbFd = zbFp - zbSunBox.xyz;
+  float zbFe = max( abs( dot( zbFd, ${v3(_lx)} ) ), abs( dot( zbFd, ${v3(_ly)} ) ) ) / zbSunBox.w;
+  float zbFk = smoothstep( 0.86, 0.98, zbFe );
+  if ( zbFk > 0.0 ) {
+    const vec2 zbFs = vec2( ${(SUN_DIR.x / _sh).toFixed(5)}, ${(SUN_DIR.z / _sh).toFixed(5)} );
+    const float zbFt = ${(SUN_DIR.y / _sh).toFixed(5)};
+    float zbFl = 1.0;
+    float zbFa = 0.9;
+    for ( int i = 0; i < 10; i++ ) {
+      float zbFh = texture2D( zbWao, ( zbFp.xz + zbFs * zbFa - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)} ).r * ${HMAX.toFixed(1)};
+      zbFl *= 1.0 - smoothstep( 0.3, 1.0, zbFh - ( zbFp.y + zbFa * zbFt ) );
+      zbFa = zbFa * 1.4 + 0.6;
+    }
+    zbFl = mix( 1.0, zbFl, zbFk );
+    reflectedLight.directDiffuse *= zbFl;
+    reflectedLight.directSpecular *= zbFl;
+  }
+}
+#endif
+`;
+
 const PARS = /* glsl */ `
 #if defined( STANDARD )
 uniform sampler2D zbWao;
@@ -71,6 +109,7 @@ uniform vec4 zbWaoP;
 uniform sampler2D zbNight;
 uniform vec4 zbNightP;
 uniform sampler2D zbGlow;
+uniform vec4 zbSunBox;
 float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float zbNoise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -136,6 +175,26 @@ if ( zbWaoP.x > 0.0 || zbNightP.x > 0.0 || zbGiP.x + zbGiP.y > 0.0 ) {
     ${GI_FRAG}
     reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse * zbV * zbTint, zbGiE * material.diffuseColor * RECIPROCAL_PI * zbGiP.z, zbGiW );
     reflectedLight.indirectSpecular *= zbV * zbV;
+    // Contact shade on the ground: where the height field rises within about 0.75 m (the foot of a wall,
+    // a column, a kiosk, a planter, the edge of a canopy) that side of the sky is gone. The sky estimate
+    // and the metre-spaced GI probes are both too coarse to show it, and without it buildings float.
+    if ( zbN.y > 0.8 && zbWaoP.w > 0.0 ) {
+      vec2 zbCu = ( zbP.xz - vec2( ${BOX_X0.toFixed(1)}, ${BOX_Z0.toFixed(1)} ) ) / ${BOX_SIZE.toFixed(1)};
+      float zbCy = zbP.y / ${HMAX.toFixed(1)};
+      const float zbCr = ${(0.75 / BOX_SIZE).toFixed(6)};
+      const float zbCa = ${(0.25 / HMAX).toFixed(6)}, zbCb = ${(1.3 / HMAX).toFixed(6)};
+      float zbCo = smoothstep( zbCa, zbCb, texture2D( zbWao, zbCu + vec2( zbCr, 0.0 ) ).r - zbCy )
+        + smoothstep( zbCa, zbCb, texture2D( zbWao, zbCu + vec2( -zbCr, 0.0 ) ).r - zbCy )
+        + smoothstep( zbCa, zbCb, texture2D( zbWao, zbCu + vec2( 0.5 * zbCr, 0.866 * zbCr ) ).r - zbCy )
+        + smoothstep( zbCa, zbCb, texture2D( zbWao, zbCu + vec2( -0.5 * zbCr, 0.866 * zbCr ) ).r - zbCy )
+        + smoothstep( zbCa, zbCb, texture2D( zbWao, zbCu + vec2( 0.5 * zbCr, -0.866 * zbCr ) ).r - zbCy )
+        + smoothstep( zbCa, zbCb, texture2D( zbWao, zbCu + vec2( -0.5 * zbCr, -0.866 * zbCr ) ).r - zbCy );
+      zbCo /= 6.0;
+      // strongest where half the ring is blocked (a wall's foot); under a whole roof the shade is already there
+      float zbCt = 1.0 - zbWaoP.w * smoothstep( 0.0, 0.5, zbCo ) * ( 1.0 - 0.6 * smoothstep( 0.6, 1.0, zbCo ) );
+      reflectedLight.indirectDiffuse *= zbCt;
+      reflectedLight.indirectSpecular *= zbCt;
+    }
     if ( zbNightP.x > 0.0 ) {
       // Lamp pools: strongest on the ground, fading up walls and people, absent under the five-foot way
       // ceilings and on anything facing down.
@@ -183,7 +242,7 @@ export function installWorldAO() {
   if (patched) return;
   patched = true;
   THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
-  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG;
+  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN;
   THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
   for (const id of ['standard', 'physical'] as const) {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
@@ -192,6 +251,7 @@ export function installWorldAO() {
     u.zbNight = { value: nightTexture };
     u.zbNightP = { value: nightParams };
     u.zbGlow = { value: glowTexture };
+    u.zbSunBox = { value: sunBox };
     giUniforms(u);
   }
 }
