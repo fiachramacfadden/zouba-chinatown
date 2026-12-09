@@ -71,6 +71,14 @@ const P = {
   onAcc: INK,
 } as const;
 let baked: Promise<Baked> | null = null;
+
+/** The text, shortened with an ellipsis to fit `max` px in the context's current font. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
+  return t.trimEnd() + '…';
+}
 const MAP_FONT = "'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', sans-serif";
 
 let dataPromise: Promise<MapData> | null = null;
@@ -280,16 +288,30 @@ export const ViceMiniMap: React.FC<ViceMiniMapProps> = ({ telemetry, blips, size
         ctx.fill();
         if (caption) {
           ctx.font = `600 12px ${MAP_FONT}`;
-          const w = ctx.measureText(caption).width + 10;
-          const cy = by + rad + 11;
+          // a label never runs past the ring: under the blip, else over it, slid in towards the middle
+          const inner = r - 5;
+          const text = fitText(ctx, caption, inner * 2 - 24);
+          const w = ctx.measureText(text).width + 10;
+          const inRing = (x: number, y: number) =>
+            [[x - w / 2, y - 9], [x + w / 2, y - 9], [x - w / 2, y + 9], [x + w / 2, y + 9]].every(([px, py]) => Math.hypot(px - r, py - r) <= inner);
+          // under, over, right of, left of the blip: the first that fits the ring whole wins
+          const offs: [number, number][] = [[0, rad + 11], [0, -rad - 11], [rad + 5 + w / 2, 0], [-rad - 5 - w / 2, 0]];
+          const hit = offs.find(([dx, dy]) => inRing(bx + dx, by + dy));
+          let cx = bx + (hit ?? offs[0])[0];
+          let cy = by + (hit ?? offs[0])[1];
+          // none does (a blip pinned to the rim with a long name): slide it in towards the middle
+          for (let k = 0; !hit && k < 24 && !inRing(cx, cy); k++) {
+            cx += (r - cx) * 0.15;
+            cy += (r - cy) * 0.15;
+          }
           ctx.fillStyle = 'rgba(17,16,15,0.9)';
           ctx.beginPath();
-          ctx.roundRect(bx - w / 2, cy - 9, w, 18, 6);
+          ctx.roundRect(cx - w / 2, cy - 9, w, 18, 6);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(caption, bx, cy + 0.5);
+          ctx.fillText(text, cx, cy + 0.5);
         }
         if (label) {
           ctx.fillStyle = P.onAcc;
