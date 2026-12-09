@@ -103,6 +103,9 @@ function flatten(host: GiBakeHost, GI_BOX: GiBox) {
           const base = new THREE.Vector3(1, 1, 1);
           if (mat.color) base.set(mat.color.r, mat.color.g, mat.color.b);
           if (mat.map) base.multiply(texMean(renderer, mat.map, means));
+          // materials coloured in their shader (the paving) say what they look like
+          const hint = mat.userData?.giAlbedo as THREE.Color | undefined;
+          if (hint) base.set(hint.r, hint.g, hint.b);
           const ds = mat.side === THREE.DoubleSide ? 1 : 0;
           // light sources (tubes, lit signs, lanterns); materials whose emissive is only day bounce are not
           const e = new THREE.Vector3();
@@ -242,6 +245,9 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
       hemiGround: { value: new THREE.Vector3(host.hemi.groundColor.r, host.hemi.groundColor.g, host.hemi.groundColor.b).multiplyScalar(host.hemi.intensity / Math.PI) },
       skyYaw: { value: 0 },
       rayBase: { value: 0 },
+      prevE: { value: null as THREE.DataTexture | null },
+      prevR: { value: null as THREE.DataTexture | null },
+      usePrev: { value: 0 },
     },
     vertexShader: /* glsl */ `
       precision highp float;
@@ -257,7 +263,8 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
       uniform BVH bvh;
       uniform sampler2D albedoTex, emitTex, skyTex, wao;
       uniform vec3 sunDir, sunE, shE0, shEx, shEy, shEz, hemiSky, hemiGround;
-      uniform float envI, rayBase;
+      uniform float envI, rayBase, usePrev;
+      uniform sampler2D prevE, prevR;
       layout(location = 0) out vec4 o0;
       layout(location = 1) out vec4 o1;
       layout(location = 2) out vec4 o2;
@@ -279,6 +286,24 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
         vec3 s = e / sqrt(e * e + r * r);
         float sm = max(s.x * 0.7, max(s.y, s.z * 0.9));
         return mix(1.0 - sm * sm, 0.25, cov);
+      }
+      // Irradiance on a surface at q with normal n from the previous iteration's volume (trilinear by hand:
+      // the layers lie side by side in the atlas). w = 0 outside the box.
+      vec4 prevIrr(vec3 q, vec3 n) {
+        vec3 g = (q - vec3(${x0.toFixed(2)}, ${y0.toFixed(2)}, ${z0.toFixed(2)})) / ${step.toFixed(2)};
+        if (g.x < 0.0 || g.y < 0.0 || g.z < 0.0 || g.x > ${(nx - 1).toFixed(1)} || g.y > ${(ny - 1).toFixed(1)} || g.z > ${(nz - 1).toFixed(1)}) return vec4(0.0);
+        vec3 f = fract(g); ivec3 b = ivec3(floor(g));
+        vec3 e = vec3(0.0);
+        for (int c = 0; c < 8; c++) {
+          ivec3 o = ivec3(c & 1, (c >> 1) & 1, (c >> 2) & 1);
+          ivec3 p = min(b + o, ivec3(${nx - 1}, ${ny - 1}, ${nz - 1}));
+          float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y) * (o.z == 1 ? f.z : 1.0 - f.z);
+          ivec2 t = ivec2(p.y * ${nx} + p.x, p.z);
+          vec3 e0 = texelFetch(prevE, t, 0).rgb;
+          vec3 r = texelFetch(prevR, t, 0).rgb;
+          e += w * e0 * max(0.0, 1.0 + dot(r, n));
+        }
+        return vec4(e, 1.0);
       }
       void main() {
         ivec2 px = ivec2(gl_FragCoord.xy);
@@ -313,8 +338,14 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
               uvec4 fi2; vec3 fn2, bc2; float s2, d2;
               if (!bvhIntersectFirstHit(bvh, hp, sunDir, fi2, fn2, bc2, s2, d2)) E += sunE * ndl;
             }
-            vec3 Es = max(shE0 + shEx * n.x + shEy * n.y + shEz * n.z, vec3(0.0));
-            E += Es * skyVis(hp + n * 0.5);
+            // everything but the sun arriving at the hit: the previous iteration's volume where it covers
+            // the hit (sky and the bounces so far), the sky estimate elsewhere and on the first iteration
+            vec4 pv = usePrev > 0.5 ? prevIrr(hp + n * 0.5, n) : vec4(0.0);
+            if (pv.w > 0.5) E += pv.rgb;
+            else {
+              vec3 Es = max(shE0 + shEx * n.x + shEy * n.y + shEz * n.z, vec3(0.0));
+              E += Es * skyVis(hp + n * 0.5);
+            }
             L = al.rgb * E * 0.31830989 + textureSampleBarycoord(emitTex, bc, fi.xyz).rgb;
           }
           L0 += L;
@@ -338,87 +369,115 @@ export async function bakeGI(host: GiBakeHost, GI_BOX: GiBox): Promise<{ atlas0:
   const autoClear = renderer.autoClear;
   renderer.autoClear = false; // render() would otherwise clear each scissored strip
   if (!renderer.extensions.has('EXT_float_blend')) throw new Error('GI bake needs EXT_float_blend');
-  // passes of 16 rays, accumulated by additive blending, in scissored strips so no draw runs long
-  const ROWS = 64;
-  for (let rb = 0; rb < TOTAL_RAYS; rb += RAYS_PER_DRAW) {
-    mat.uniforms.rayBase.value = rb;
-    for (let l = 0; l < ny; l++) {
-      for (let zs = 0; zs < nz; zs += ROWS) {
-        mrt.scissor.set(l * nx, zs, nx, Math.min(ROWS, nz - zs));
-        mrt.scissorTest = true;
-        renderer.setRenderTarget(mrt);
-        renderer.render(quad, cam);
-      }
-      gl.finish();
-    }
-    if (gl.isContextLost()) throw new Error('GI bake: WebGL context lost');
-    await new Promise((r) => setTimeout(r, 0));
-    log(`gi: rays ${rb + RAYS_PER_DRAW}/${TOTAL_RAYS} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
-  }
-  mrt.scissorTest = false;
-  renderer.autoClear = autoClear;
-
-  // read back and encode
+  // Light bounces more than once in a five-foot way or under a kiosk roof: the trace is repeated, each
+  // time lighting the hit points with the volume from the time before (sky plus the bounces so far).
+  const ITER = 3;
   const N = W * H;
   const gl2 = gl as WebGL2RenderingContext;
-  const rd = (k: number) => {
-    const a = new Float32Array(N * 4);
-    renderer.setRenderTarget(mrt);
-    const fb = (renderer.properties.get(mrt) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer;
-    gl2.bindFramebuffer(gl2.READ_FRAMEBUFFER, fb);
-    gl2.readBuffer(gl2.COLOR_ATTACHMENT0 + k);
-    gl2.readPixels(0, 0, W, H, gl2.RGBA, gl2.FLOAT, a);
-    gl2.readBuffer(gl2.COLOR_ATTACHMENT0);
-    return a;
-  };
-  const A0 = rd(0), A1 = rd(1), A2 = rd(2), A3 = rd(3);
-  renderer.setRenderTarget(prevTarget);
-  const Y0 = 0.282095, Y1 = 0.488603;
-  const wN = (4 * Math.PI) / TOTAL_RAYS;
   const E0 = new Float32Array(N * 3), R = new Float32Array(N * 3), V = new Float32Array(N), ok = new Uint8Array(N);
   let invalid = 0;
-  for (let i = 0; i < N; i++) {
-    const back = A0[i * 4 + 3] / TOTAL_RAYS;
-    ok[i] = back < 0.25 ? 1 : 0;
-    if (!ok[i]) invalid++;
-    const valid = Math.max(1, TOTAL_RAYS - A0[i * 4 + 3]);
-    const w = (4 * Math.PI) / valid;
-    // DC irradiance per channel: E0 = pi * Y0 * (sum L * Y0 * w)
-    for (let c = 0; c < 3; c++) E0[i * 3 + c] = Math.PI * Y0 * Y0 * A0[i * 4 + c] * w;
-    const lum = (v: Float32Array, j: number) => 0.2126 * v[j * 4] + 0.7152 * v[j * 4 + 1] + 0.0722 * v[j * 4 + 2];
-    const e0l = Math.max(1e-5, Math.PI * Y0 * Y0 * lum(A0, i) * w);
-    const k1 = ((2 * Math.PI) / 3) * Y1 * Y1 * w;
-    R[i * 3] = (k1 * lum(A1, i)) / e0l;
-    R[i * 3 + 1] = (k1 * lum(A2, i)) / e0l;
-    R[i * 3 + 2] = (k1 * lum(A3, i)) / e0l;
-    V[i] = A1[i * 4 + 3] / valid;
-  }
-  void wN;
-  // fill invalid probes from valid neighbours (a few dilation sweeps over the 3D grid)
-  const at = (i: number, l: number, k: number) => k * W + l * nx + i;
-  for (let sweep = 0; sweep < 6; sweep++) {
-    const nok = ok.slice();
-    for (let l = 0; l < ny; l++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-      const id = at(i, l, k);
-      if (ok[id]) continue;
-      let n = 0;
-      const acc = [0, 0, 0, 0, 0, 0, 0];
-      for (const [di, dl, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-        const ii = i + di, ll = l + dl, kk = k + dk;
-        if (ii < 0 || ll < 0 || kk < 0 || ii >= nx || ll >= ny || kk >= nz) continue;
-        const j = at(ii, ll, kk);
-        if (!ok[j]) continue;
-        n++;
-        for (let c = 0; c < 3; c++) { acc[c] += E0[j * 3 + c]; acc[3 + c] += R[j * 3 + c]; }
-        acc[6] += V[j];
+  let prevE: THREE.DataTexture | null = null, prevR: THREE.DataTexture | null = null;
+  for (let iter = 0; iter < ITER; iter++) {
+    renderer.setRenderTarget(mrt);
+    mrt.scissorTest = false;
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    mat.uniforms.usePrev.value = iter > 0 ? 1 : 0;
+    // passes of 16 rays, accumulated by additive blending, in scissored strips so no draw runs long
+    const ROWS = 20; // small strips: a long draw trips the GPU watchdog and loses the context
+    for (let rb = 0; rb < TOTAL_RAYS; rb += RAYS_PER_DRAW) {
+      mat.uniforms.rayBase.value = rb;
+      for (let l = 0; l < ny; l++) {
+        for (let zs = 0; zs < nz; zs += ROWS) {
+          mrt.scissor.set(l * nx, zs, nx, Math.min(ROWS, nz - zs));
+          mrt.scissorTest = true;
+          renderer.setRenderTarget(mrt);
+          renderer.render(quad, cam);
+          if (iter > 0) gl.finish(); // the bounce passes read the volume 8 times a hit: one strip a command buffer
+        }
+        gl.finish();
       }
-      if (!n) continue;
-      for (let c = 0; c < 3; c++) { E0[id * 3 + c] = acc[c] / n; R[id * 3 + c] = acc[3 + c] / n; }
-      V[id] = acc[6] / n;
-      nok[id] = 1;
+      if (gl.isContextLost()) throw new Error('GI bake: WebGL context lost');
+      await new Promise((r) => setTimeout(r, 0));
+      log(`gi: rays ${rb + RAYS_PER_DRAW}/${TOTAL_RAYS} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
     }
-    ok.set(nok);
+    mrt.scissorTest = false;
+
+    // read back and encode
+    const rd = (k: number) => {
+      const a = new Float32Array(N * 4);
+      renderer.setRenderTarget(mrt);
+      const fb = (renderer.properties.get(mrt) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer;
+      gl2.bindFramebuffer(gl2.READ_FRAMEBUFFER, fb);
+      gl2.readBuffer(gl2.COLOR_ATTACHMENT0 + k);
+      gl2.readPixels(0, 0, W, H, gl2.RGBA, gl2.FLOAT, a);
+      gl2.readBuffer(gl2.COLOR_ATTACHMENT0);
+      return a;
+    };
+    const A0 = rd(0), A1 = rd(1), A2 = rd(2), A3 = rd(3);
+    const Y0 = 0.282095, Y1 = 0.488603;
+    const wN = (4 * Math.PI) / TOTAL_RAYS;
+    ok.fill(0);
+    invalid = 0;
+    for (let i = 0; i < N; i++) {
+      const back = A0[i * 4 + 3] / TOTAL_RAYS;
+      ok[i] = back < 0.25 ? 1 : 0;
+      if (!ok[i]) invalid++;
+      const valid = Math.max(1, TOTAL_RAYS - A0[i * 4 + 3]);
+      const w = (4 * Math.PI) / valid;
+      // DC irradiance per channel: E0 = pi * Y0 * (sum L * Y0 * w)
+      for (let c = 0; c < 3; c++) E0[i * 3 + c] = Math.PI * Y0 * Y0 * A0[i * 4 + c] * w;
+      const lum = (v: Float32Array, j: number) => 0.2126 * v[j * 4] + 0.7152 * v[j * 4 + 1] + 0.0722 * v[j * 4 + 2];
+      const e0l = Math.max(1e-5, Math.PI * Y0 * Y0 * lum(A0, i) * w);
+      const k1 = ((2 * Math.PI) / 3) * Y1 * Y1 * w;
+      R[i * 3] = (k1 * lum(A1, i)) / e0l;
+      R[i * 3 + 1] = (k1 * lum(A2, i)) / e0l;
+      R[i * 3 + 2] = (k1 * lum(A3, i)) / e0l;
+      V[i] = A1[i * 4 + 3] / valid;
+    }
+    void wN;
+    // fill invalid probes from valid neighbours (a few dilation sweeps over the 3D grid)
+    const at = (i: number, l: number, k: number) => k * W + l * nx + i;
+    for (let sweep = 0; sweep < 6; sweep++) {
+      const nok = ok.slice();
+      for (let l = 0; l < ny; l++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
+        const id = at(i, l, k);
+        if (ok[id]) continue;
+        let n = 0;
+        const acc = [0, 0, 0, 0, 0, 0, 0];
+        for (const [di, dl, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+          const ii = i + di, ll = l + dl, kk = k + dk;
+          if (ii < 0 || ll < 0 || kk < 0 || ii >= nx || ll >= ny || kk >= nz) continue;
+          const j = at(ii, ll, kk);
+          if (!ok[j]) continue;
+          n++;
+          for (let c = 0; c < 3; c++) { acc[c] += E0[j * 3 + c]; acc[3 + c] += R[j * 3 + c]; }
+          acc[6] += V[j];
+        }
+        if (!n) continue;
+        for (let c = 0; c < 3; c++) { E0[id * 3 + c] = acc[c] / n; R[id * 3 + c] = acc[3 + c] / n; }
+        V[id] = acc[6] / n;
+        nok[id] = 1;
+      }
+      ok.set(nok);
+    }
+    if (iter < ITER - 1) {
+      const pe = new Float32Array(N * 4), pr = new Float32Array(N * 4);
+      for (let i = 0; i < N; i++) {
+        pe[i * 4] = E0[i * 3]; pe[i * 4 + 1] = E0[i * 3 + 1]; pe[i * 4 + 2] = E0[i * 3 + 2]; pe[i * 4 + 3] = 1;
+        pr[i * 4] = Math.max(-2, Math.min(2, R[i * 3])); pr[i * 4 + 1] = Math.max(-2, Math.min(2, R[i * 3 + 1])); pr[i * 4 + 2] = Math.max(-2, Math.min(2, R[i * 3 + 2])); pr[i * 4 + 3] = 1;
+      }
+      prevE?.dispose(); prevR?.dispose();
+      const mk = (d: Float32Array) => { const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+      prevE = mk(pe); prevR = mk(pr);
+      mat.uniforms.prevE.value = prevE;
+      mat.uniforms.prevR.value = prevR;
+      log(`gi: bounce pass ${iter + 1}/${ITER} done`);
+    }
   }
+  prevE?.dispose(); prevR?.dispose();
+  renderer.autoClear = autoClear;
+  renderer.setRenderTarget(prevTarget);
   const cv0 = document.createElement('canvas'), cv1 = document.createElement('canvas');
   cv0.width = cv1.width = W;
   cv0.height = cv1.height = H;

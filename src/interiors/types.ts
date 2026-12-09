@@ -61,6 +61,8 @@ export interface InteriorDef {
   build(ctx: BuildCtx): void;
   people(L: InteriorLayout): InteriorPerson[];
   lights(L: InteriorLayout): InteriorLight[];
+  /** Light the built room from its own sources (walkinLight.ts); rooms with this need no pool lights. */
+  lit?(root: THREE.Group, frame: InteriorFrame): void;
   counters(L: InteriorLayout): CounterSpot[];
   /** ambient sound bed while inside (hook for the audio system) */
   ambience?: 'kopitiam' | 'shop' | 'cafe';
