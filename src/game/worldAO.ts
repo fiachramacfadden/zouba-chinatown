@@ -102,6 +102,41 @@ if ( zbSunBox.w > 0.0 && zbNightP.x < 0.5 ) {
 #endif
 `;
 
+/**
+ * The walk-in room the player is in or beside (interiors/walkinLight.ts): inside its box the sky's ambient
+ * is cut to a leak and the room's own bounced light takes its place, for the room and for the people in it.
+ * roomFrame: origin x, z and the along-front unit vector; roomSize: width, depth, floor height, ceiling
+ * height (width 0 = no room); roomFront.x: depth where the room proper starts, y: how much more of it people and loose things get
+ * (they have no lamp terms of their own, so their share stands in for the lamps overhead); roomAmbient: rgb irradiance, w leak.
+ */
+export const roomFrame = new SharedVec4(0, 0, 1, 0);
+export const roomSize = new SharedVec4(0, 0, 0, 0);
+export const roomFront = new SharedVec4(0, 0, 0, 0);
+export const roomAmbient = new SharedVec4(0, 0, 0, 0.1);
+const ROOM = /* glsl */ `
+#if defined( STANDARD )
+if ( zbRoomS.x > 0.0 ) {
+  mat3 zbRi = transpose( mat3( viewMatrix ) );
+  vec3 zbRp = cameraPosition + zbRi * ( - vViewPosition );
+  vec2 zbRq = zbRp.xz - zbRoomF.xy;
+  float zbRx = dot( zbRq, zbRoomF.zw );
+  float zbRz = - ( zbRq.x * zbRoomF.w - zbRq.y * zbRoomF.z );
+  float zbRy = zbRp.y - zbRoomS.z;
+  float zbRin = step( 0.0, zbRx ) * step( zbRx, zbRoomS.x ) * smoothstep( zbRoomZ.x - 0.35, zbRoomZ.x + 0.25, zbRz ) * step( zbRz, zbRoomS.y ) * step( -0.3, zbRy ) * step( zbRy, zbRoomS.w + 3.5 );
+  if ( zbRin > 0.0 ) {
+    vec3 zbRn = normalize( zbRi * nonPerturbedNormal );
+    float zbRk = mix( 1.0, zbRoomA.w, zbRin );
+    // people and loose things inside: the sun does not reach them (the room's own surfaces see to that themselves)
+    float zbRs = mix( 1.0 - zbRin, 1.0, zbRoomOwn );
+    reflectedLight.directDiffuse *= zbRs;
+    reflectedLight.directSpecular *= zbRs;
+    reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * zbRk + zbRin * zbRoomA.rgb * zbRoomTint * mix( zbRoomZ.y * ( 0.38 + 0.62 * clamp( zbRn.y * 0.85 + 0.4, 0.0, 1.0 ) ), 0.62 + 0.38 * zbRn.y, zbRoomOwn ) * zbRoomOcc * material.diffuseColor * RECIPROCAL_PI;
+    reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * zbRk + zbRin * zbRoomA.rgb * 0.3 * zbRoomOcc * ( 1.0 - material.roughness ) * material.specularColor;
+  }
+}
+#endif
+`;
+
 const PARS = /* glsl */ `
 #if defined( STANDARD )
 uniform sampler2D zbWao;
@@ -110,6 +145,10 @@ uniform sampler2D zbNight;
 uniform vec4 zbNightP;
 uniform sampler2D zbGlow;
 uniform vec4 zbSunBox;
+uniform vec4 zbRoomF; uniform vec4 zbRoomS; uniform vec4 zbRoomZ; uniform vec4 zbRoomA;
+float zbRoomOcc = 1.0;
+float zbRoomOwn = 0.0;
+vec3 zbRoomTint = vec3( 1.0 );
 float zbHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float zbNoise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -242,7 +281,7 @@ export function installWorldAO() {
   if (patched) return;
   patched = true;
   THREE.ShaderChunk.aomap_pars_fragment = THREE.ShaderChunk.aomap_pars_fragment + PARS + GI_PARS;
-  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN;
+  THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment + FRAG + FAR_SUN + ROOM;
   THREE.ShaderChunk.roughnessmap_fragment = THREE.ShaderChunk.roughnessmap_fragment + WET;
   for (const id of ['standard', 'physical'] as const) {
     const u = THREE.ShaderLib[id].uniforms as Record<string, THREE.IUniform>;
@@ -252,6 +291,10 @@ export function installWorldAO() {
     u.zbNightP = { value: nightParams };
     u.zbGlow = { value: glowTexture };
     u.zbSunBox = { value: sunBox };
+    u.zbRoomF = { value: roomFrame };
+    u.zbRoomS = { value: roomSize };
+    u.zbRoomZ = { value: roomFront };
+    u.zbRoomA = { value: roomAmbient };
     giUniforms(u);
   }
 }

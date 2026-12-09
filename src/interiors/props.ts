@@ -19,7 +19,7 @@ export const M = {
   ceramicWhite: { color: '#fbfbf8', roughness: 0.18 } as MatSpec,
   lamp: { color: '#ffffff', emissive: '#fff3dc', emissiveIntensity: 2.2, noAO: true } as MatSpec,
   lampCool: { color: '#ffffff', emissive: '#f2f7ff', emissiveIntensity: 2.4, noAO: true } as MatSpec,
-  black: { color: '#151515', roughness: 0.6 } as MatSpec,
+  black: { color: '#2b2b2e', roughness: 0.45 } as MatSpec,
   rubber: { color: '#2a2a2a', roughness: 0.9 } as MatSpec,
   paper: { color: '#f4efe4', roughness: 0.9 } as MatSpec,
 };
