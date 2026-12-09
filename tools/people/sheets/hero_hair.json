@@ -1,9 +1,9 @@
 {
- "title": "Hero person: hair (stage 4)",
- "sub": "Short permed hair with some grey: 2,600 locks grown over the scalp as strand cards that wind round guides creeping along the combing direction, over a close cap; four lock variants of about forty hairs; fibre-direction highlights, volume shading, hashed alpha (build_hair.py, heroHair.ts).",
+ "title": "Hero person: hair (third pass, 2026-12-09)",
+ "sub": "Regrown: 2,400 locks as two crossed ribbons each, curl size, pitch, handedness and flatness varying by lock and region, ends opening; 240 flyaways, 1,100 frizz hairs, 950 hairline hairs, a ragged cap; grey laid by lock in streaks with a regrowth band; every vertex carries how buried it is (hair-on-hair shadow); small locks drawn as soft tufts.",
  "rows": [
   {
-   "h": 620,
+   "h": 520,
    "items": [
     {
      "img": "sheet_hair/f",
@@ -24,7 +24,7 @@
    ]
   },
   {
-   "h": 560,
+   "h": 470,
    "items": [
     {
      "img": "sheet_hair/sun",
@@ -32,49 +32,80 @@
     },
     {
      "img": "sheet_hair/back",
-     "cap": "against the sun"
+     "cap": "against the sun: frizz halo"
     },
     {
      "img": "sheet_hair/top",
-     "cap": "from above: crown"
-    }
-   ]
-  },
-  {
-   "h": 480,
-   "items": [
+     "cap": "crown"
+    },
     {
      "img": "sheet_hair/hairline",
      "cap": "hairline, 25 cm"
     },
     {
-     "img": "sheet_hair/curl",
-     "cap": "curls, 30 cm"
+     "img": "sheet_hair/temple",
+     "cap": "temple and ear: grey streak"
+    }
+   ]
+  },
+  {
+   "h": 360,
+   "items": [
+    {
+     "img": "ref/hair_m",
+     "cap": "PHOTO: hair under the midday sun at about 7 m, enlarged (a man's; no older woman's hair this close could be opened). Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
     },
     {
-     "img": "sheet_hair/temple",
-     "cap": "temple and ear"
+     "img": "ref/face_w",
+     "crop": [
+      0,
+      0,
+      1,
+      0.5
+     ],
+     "cap": "PHOTO: a woman's hair at 5 m, enlarged"
+    },
+    {
+     "img": "ingame/pagoda_full",
+     "crop": [
+      0.405,
+      0.42,
+      0.475,
+      0.475
+     ],
+     "cap": "RENDER at the same size: game, 4.6 m"
+    },
+    {
+     "img": "ingame/pagoda_sun",
+     "crop": [
+      0.4,
+      0.28,
+      0.62,
+      0.47
+     ],
+     "cap": "RENDER: game, 1.6 m"
     }
    ]
   }
  ],
  "numbers": [
-  "Hero: 114,400 triangles of locks + 13,316 of cap; near: 12,168 + 3,235 (780 locks). 1 texture (1024 strand atlas, 5 MB on the GPU). File 9.0 MB hero, 1.2 MB near.",
-  "Lock length 6 to 9.5 cm, curl radius 5 to 9 mm, pitch 9 to 14 mm, width 5 to 8 mm, grey share 24% (more at the temples)."
+  "Hero: 189,000 triangles of ribbons + 14,128 of cap (was 114,400 + 13,316); near: 22,680 + 3,426 (720 locks, single ribbons). 1 texture: 2048 x 1024 strand atlas, 11 MB on the GPU. Files 16 MB hero, 1.9 MB near.",
+  "Lock length 5.5 to 10 cm, curl radius 6 to 13.5 mm (was 5 to 9), pitch 16 to 32 mm (was 9 to 14), width 7 to 11.5 mm; a third of locks are waves; grey share 22% overall, up to 90% of a lock in the temple and front streaks."
+ ],
+ "score": [
+  4.5,
+  "Was about 3 (a helmet of wire scrubbers). In the workshop it reads as set, greying hair with a soft edge (about 5). In the game at conversation distance it is a soft dark mass without strand detail, and the grey that reads in the workshop nearly disappears there (about 4)."
  ],
  "differs": [
-  "No close portrait of a woman of her age could be opened on the build machine: nothing here is a side-by-side with one, which the acceptance test asks for. Judged against street photographs and one close photograph of a man's hands and hair.",
-  "Each lock is a flat ribbon carrying its hairs in one sheet: close up the strands lie in planes, and curls seen edge-on thin to nothing. Real hair is tens of thousands of separate fibres.",
-  "No flyaways, no stray single hairs crossing the forehead or the ears, no frizz halo against the light.",
-  "The hairline is a faded edge of the cap with locks starting behind it: no fine short hairs at the temples and nape, and the forehead edge is too even.",
-  "The grey barely reads: it is there strand by strand and denser in the first centimetre from the scalp, but there is no clear grey regrowth line or temple streak as on dyed hair.",
-  "All curls are one size and wind the same way in patches; a real perm has loosened ends and flattened areas where she slept.",
-  "Highlights are computed per card, not through the depth of the hair: no light passing through the outer layer, no soft shadow of hair on hair. Only the cap throws a shadow on the face.",
-  "Hashed alpha shimmers in motion at the game's resolution; the stills hide it."
+  "No close photograph of an older woman's permed hair could be opened; judged against hair at 5 to 7 m in a street photograph and general knowledge.",
+  "Still ribbons: close up the hairs of a lock lie in two crossed planes, kinks show where a ribbon bends (18 segments), and a real head has about 100,000 separate fibres.",
+  "In the game, between about 1 and 6 m, the locks are soft tufts: no strand detail, hashed edges that crawl in motion (the game has no temporal smoothing), and the grey streaks merge into the dark: grey does NOT yet read in the game at conversation distance.",
+  "Shadow of hair on hair is baked exposure, not cast: it does not move with the sun, and the hair throws only its cap's shadow on the face.",
+  "The set is too even all over: a real perm has grown out flat at the roots, has a parting or a brushed direction, and is thinner at the crown at her age.",
+  "Grey is one colour in streaks; real greying hair mixes white, steel and faded dye, and is wirier than the dark hair around it.",
+  "Hair does not move: no spring in the curls when she walks or turns her head."
  ],
  "refs": [
-  "Pagoda St 2025-02-24 (Commons, Bah)",
-  "Maxwell Food Centre interiors 2024 (Commons, Bahnfrend)",
-  "a kopi stall worker at 1 m, 2023 (Commons: skin of hands and forearm, hair strands, shirt cloth)"
+  "Pagoda Street, Singapore, 2025 (02), taken 2025-02-24 11:46, Bah, CC BY-SA 4.0, Wikimedia Commons (look-only crop)"
  ]
 }

@@ -6,6 +6,10 @@ so a second person is a second recipe file, not a second month. This document is
 still wrong, and the plan for a cast and a crowd.
 
 Sheets (each with numbers and an honest "still differs from a photograph" list): `docs/people/shots/hero/`.
+Third pass (2026-12-09): `hero_skin`, `hero_hair`, `hero_clothes`, `hero_inscene`, `hero_lods` and `hero_eyes` were
+re-shot from the current build, each with a score out of 10 and the gap to 10. `hero_anatomy`, `hero_motion` and
+`hero_things` are from the second pass (older face, older hair, the neck cord still drawn) and are kept only for
+what they measure; the far card was re-baked.
 Workshop and commands: `tools/people/README.md`. Reference photographs looked at: `docs/people/REFS.md`.
 Stage notes written while building: `notes_clothes.md`, `notes_props.md`, `notes_motion.md` in this folder.
 
@@ -155,6 +159,11 @@ What a head of set curls has instead, and what `build_hair.py` now grows:
   Single hairs twist along their length so they never present only their edge.
 * **Shader**: fibre direction from the atlas, two shifted highlights (kept dull: set hair is not glossy),
   volume shading, exposure, light from behind coming through the outer hairs, hashed alpha.
+* **Small on screen**, a lock's hairs cannot be told apart: hashed one by one they read as wire wool, drawn solid
+  the ribbon reads as a shaving of plastic. Past that point (from the atlas's footprint on screen) each lock is
+  drawn as a soft tuft, dense along its middle and thinning to both edges and the tip. Check hair at the game's
+  own pixel density (a 1600 x 1000 frame at 1.6 m), not only in close-ups. Open: the grey streaks merge into the
+  dark at that size.
 * Straight, wavy and long hair are the same code with a large pitch and no winding.
 
 ## 5. Clothes and things

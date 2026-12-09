@@ -35,11 +35,14 @@ const MAP = /* glsl */ `
 	float brow = step( 0.5, hairKind ) * step( hairKind, 1.5 );
 	// keep thin strands from vanishing as the texture shrinks with distance
 	float lod = max( 0.0, log2( max( length( dFdx( vMapUv * vec2( 2048.0, 1024.0 ) ) ), length( dFdy( vMapUv * vec2( 2048.0, 1024.0 ) ) ) ) ) );
-	// As a lock shrinks on screen its hairs merge: it must become a solid ribbon, not a cloud of hashed dots
-	// (in the game, at conversation distance and with no temporal smoothing, the dots read as wire wool).
-	diffuseColor.a = clamp( ( st.a - 0.25 + lod * 0.14 ) * ( 2.2 + lod * 3.0 ), 0.0, 1.0 );
-	// and strand-by-strand grey would flicker dot by dot: take it toward the lock's own share instead
-	float merge = clamp( lod * 0.6, 0.0, 1.0 );
+	diffuseColor.a = clamp( ( st.a - 0.25 ) * ( 2.2 + lod * 1.5 ), 0.0, 1.0 );
+	// As a lock shrinks on screen its hairs can no longer be told apart: hashed one by one they read as wire wool,
+	// and drawn solid the ribbon reads as a shaving of plastic. Past that point the lock is drawn as a soft tuft:
+	// dense along its middle, thinning to nothing at both edges and at the tip.
+	float merge = smoothstep( 2.6, 4.6, lod ) * ( 1.0 - cap ) * step( hairKind, 0.5 ) * step( vMapUv.x, 0.5 );
+	float fu = fract( vMapUv.x * 8.0 );
+	float tuft = smoothstep( 0.02, 0.40, min( fu, 1.0 - fu ) ) * smoothstep( 1.0, 0.72, hairV );
+	diffuseColor.a = mix( diffuseColor.a, tuft * 0.95, merge );
 	// the cap thins out to nothing at the hairline
 	diffuseColor.a *= 1.0 - cap * clamp( - vHairInfo.x - 1.0, 0.0, 1.0 ) * 0.96;
 	// one hair is far thinner than a pixel at any distance she is seen from: it covers part of it
@@ -113,7 +116,7 @@ export function makeHairMaterial(atlas: THREE.Texture, dark = '#2a1e17', grey = 
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
       .replace('vec3 totalDiffuse =', 'reflectedLight.indirectDiffuse *= hairOcc;\nreflectedLight.indirectSpecular *= hairOcc * 0.3;\nvec3 totalDiffuse =');
   };
-  m.customProgramCacheKey = () => 'heroHair5' + (blended ? 'b' : '');
+  m.customProgramCacheKey = () => 'heroHair6' + (blended ? 'b' : '');
   return m;
 }
 
