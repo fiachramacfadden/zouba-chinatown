@@ -130,7 +130,10 @@ export class RoomAtlas {
   private x = 0;
   private y = 0;
   private rowH = 0;
-  constructor(readonly size = 2048) {
+  /** paints waiting (a deferred atlas): run a few per frame by drain() */
+  private jobs: (() => void)[] | null = null;
+  constructor(readonly size = 2048, deferred = false) {
+    if (deferred) this.jobs = [];
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.canvas.height = size;
     this.ctx = this.canvas.getContext('2d')!;
@@ -154,15 +157,20 @@ export class RoomAtlas {
     const X = this.x, Y = this.y;
     this.x += w + 4;
     this.rowH = Math.max(this.rowH, h);
-    const c = this.ctx;
-    c.save();
-    c.beginPath();
-    c.rect(X, Y, w, h);
-    c.clip();
-    c.translate(X, Y);
-    f(c, w, h);
-    c.restore();
-    this.texture.needsUpdate = true;
+    const draw = () => {
+      const c = this.ctx;
+      c.save();
+      c.beginPath();
+      c.rect(X, Y, w, h);
+      c.clip();
+      c.translate(X, Y);
+      f(c, w, h);
+      c.restore();
+      this.texture.needsUpdate = true;
+    };
+    // the region depends only on the layout, so a deferred atlas hands it out now and paints later
+    if (this.jobs) this.jobs.push(draw);
+    else draw();
     const S = this.size;
     return { u0: (X + 0.5) / S, v0: 1 - (Y + h - 0.5) / S, u1: (X + w - 0.5) / S, v1: 1 - (Y + 0.5) / S };
   }
@@ -173,6 +181,16 @@ export class RoomAtlas {
    * shorter canvas (flipY puts canvas row 0 at v = 1, so v' = 1 - (1 - v) * size / rows).
    * Returns the fraction kept.
    */
+  /** Paint deferred regions until `budgetMs` is spent; true once none are left. */
+  drain(budgetMs: number): boolean {
+    const t0 = performance.now();
+    while (this.jobs?.length) {
+      this.jobs.shift()!();
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    return !this.jobs?.length;
+  }
+
   trim(): number {
     const S = this.size;
     const rows = Math.min(S, Math.ceil((this.y + this.rowH + 4) / 4) * 4);

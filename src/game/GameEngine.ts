@@ -80,7 +80,8 @@ import { StreetDamage } from './drive/streetDamage';
 import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
-import { capTextureSize, dropRestored, freeSubtree, geometryBytesReleased, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, trackGeometryUploads, textureBytesReleased } from './gpuMemory';
+import { cellsDebug, initWorldCells, registerRangeHidden, setCellUploader, tickWorldCells } from './worldCells';
+import { capTextureSize, dropRestored, freeSubtree, freeSubtreeSteps, geometryBytesReleased, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, trackGeometryUploads, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { getLiveWeather } from './env/liveWeather';
@@ -125,6 +126,8 @@ declare global {
 /** Maxwell's inside (camera to hall centre, m): rebuilt within BUILD, freed beyond FREE (updateMaxwellInside) */
 const MX_INSIDE_BUILD = 170;
 const MX_INSIDE_FREE = 230;
+/** main-thread work a frame for Maxwell's rebuild (keeps every frame of it under ~8 ms) */
+const MX_STEP_MS = 4;
 const PERSON_R = 0.35;
 const PLAYER_BODY_R = 0.35;
 const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
@@ -2498,7 +2501,8 @@ export class GameEngine {
   /** One frame while the curtain is still down: the first draw's buffer uploads and shadow and
    * post-processing programs overlap the wait for the car bakes instead of following it. */
   private drawOnce = false;
-  private warmSeen = new Set<THREE.Texture>();
+  /** textures already queued for upload by a warm pass (weak: a freed part of the world takes its textures with it) */
+  private warmSeen = new WeakSet<THREE.Texture>();
 
   private async warmUpGpu() {
     try {
@@ -2537,6 +2541,12 @@ export class GameEngine {
       }, 30000);
       // landmarks and civic buildings that finish loading behind the title join the sky-visibility field
       window.setTimeout(() => this.bakeWorldAO(), 12000);
+      // street detail out of its draw range leaves the GPU and the page (worldCells.ts), once the
+      // sky-visibility bakes above have read the whole city
+      const cellsOn = initWorldCells();
+      setCellUploader((m) => this.uploadGeometryNow(m));
+      window.setTimeout(() => void cellsOn.then((on) => on && registerRangeHidden(this.scene)), 25000);
+      (window as any).__zbCells = cellsDebug;
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
       // programs built as it is added, not in the middle of the frame that first shows it.
       this.watchSceneAdds();
@@ -2708,15 +2718,49 @@ export class GameEngine {
     const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
     this.pendingAlt.unshift(this.scene);
     let bloomDone = false;
+    // low: the variants are collected at the same moments as on the other tiers (the walk is the
+    // costly part), but only compiled once the other time of day is asked for
+    const held: { chunk: THREE.Object3D[]; top: THREE.Object3D }[] = [];
     for (;;) {
       await next();
       this.primePrograms();
+      const lean = this.quality.tier === 'low' && !this.altWanted;
       if (!bloomDone && this.loadMarks.warm) {
         bloomDone = true;
-        this.pipeline.warmIdlePasses();
+        this.pipeline.warmIdlePasses(this.quality.tier === 'low');
+      }
+      if (!lean && held.length) {
+        const t0 = performance.now();
+        // a stand-in whose original has left the scene since (a freed Maxwell inside) is dropped
+        const top = (o: THREE.Object3D) => {
+          while (o.parent) o = o.parent;
+          return o;
+        };
+        do {
+          const h = held.shift()!;
+          const chunk = h.chunk.filter((p) => top(Object.getPrototypeOf(p) as THREE.Object3D) === h.top);
+          if (chunk.length) this.compileLayers([chunk], this.timeOfDay !== 'night');
+        } while (held.length && performance.now() - t0 < 4);
+        if (!parallel) await this.programsReady(2000);
+        continue;
       }
       const root = this.pendingAlt.shift();
       if (!root) {
+        if (!lean && !this.altReady) {
+          // everything queued so far is compiled: a switch asked for meanwhile goes through now
+          this.altReady = true;
+          if (this.queuedLight) {
+            const want = this.queuedLight;
+            this.queuedLight = null;
+            await this.programsReady(4000);
+            // and their tables read ahead (primePrograms), a few ms a frame, so the switch frame has none to do
+            for (let k = 0; k < 60 && this.unprimed() > 0; k++) {
+              await next();
+              this.primePrograms();
+            }
+            this.setTimeOfDay(want);
+          }
+        }
         await new Promise((r) => setTimeout(r, 500));
         continue;
       }
@@ -2732,6 +2776,12 @@ export class GameEngine {
       }
       const chunks: THREE.Object3D[][] = [];
       for (const layer of layers) for (let i = 0; i < layer.length; i += 24) chunks.push(layer.slice(i, i + 24));
+      if (lean) {
+        let t: THREE.Object3D = root;
+        while (t.parent) t = t.parent;
+        for (const chunk of chunks) held.push({ chunk, top: t });
+        continue;
+      }
       for (let i = 0; i < chunks.length; ) {
         const t0 = performance.now();
         // Compiled for whichever time of day is not showing at the moment of the slice.
@@ -2745,6 +2795,11 @@ export class GameEngine {
   }
 
   private primed = new WeakSet<object>();
+  private unprimed() {
+    let n = 0;
+    for (const p of (this.renderer.info.programs ?? []) as object[]) if (!this.primed.has(p)) n++;
+    return n;
+  }
   /**
    * A program's first use reads back its uniform and attribute tables, a synchronous round trip
    * to the GPU process each (the first night frame spent ~350 ms on that for the ~100 night
@@ -3050,28 +3105,182 @@ export class GameEngine {
    * on the way back. The shell (roof, columns, floor, entrance sign) always stays: it is what is
    * seen from across town. The game starts at the hall, so the first build is the city's own.
    */
-  private mxInsideStats = { frees: 0, builds: 0, lastBuildMs: 0 };
+  private mxInsideStats = { frees: 0, builds: 0, lastBuildMs: 0, frames: 0, maxStepMs: 0, phaseMax: {} as Record<string, number> };
   private mxInsideGone = false;
+  /** a free in progress (gpuMemory.freeSubtreeSteps) */
+  private mxFree: Generator<void, { geometries: number; materials: number; textures: number }, void> | null = null;
+  /** a rebuild in progress: built a few steps a frame, then compiled and uploaded, then shown */
+  private mxBuild: {
+    steps: Generator<string, THREE.Group, void>;
+    label: string;
+    phase: 'build' | 'compile' | 'programs' | 'upload';
+    g: THREE.Group | null;
+    layers: THREE.Object3D[][];
+    textures: THREE.Texture[];
+    meshes: THREE.Mesh[];
+    t0: number;
+  } | null = null;
   private updateMaxwellInside() {
     if (!this.city || !this.gpuReady || !this.loadMarks.batched) return;
+    if (this.mxBuild) return this.stepMaxwellBuild();
     const c = this.camera.position;
     const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
     const inside = this.mxInsideGone ? null : this.city.maxwellInside;
-    if (inside && d > MX_INSIDE_FREE && !this.mxDressing) {
-      const f = freeSubtree(inside, this.scene);
-      this.mxInsideStats.frees++;
-      console.info(`[mem] Maxwell's inside freed (${f.geometries} geometries, ${f.materials} materials, ${f.textures} textures)`);
-      this.mxInsideGone = true;
-    } else if (!inside && d < MX_INSIDE_BUILD) {
+    if (this.mxFree) {
+      // a free in progress: a few hundred disposals a frame (the inside left the scene at its start)
       const t0 = performance.now();
-      const g = this.city.rebuildMaxwellInside();
-      if (!g) return;
-      this.mxInsideGone = false;
-      g.updateMatrixWorld(true);
-      this.dropHallInteriorShadows();
-      this.mxInsideStats.builds++;
-      this.mxInsideStats.lastBuildMs = Math.round(performance.now() - t0);
-      console.info(`[mem] Maxwell's inside rebuilt in ${this.mxInsideStats.lastBuildMs} ms`);
+      let r: IteratorResult<void, { geometries: number; materials: number; textures: number }>;
+      do r = this.mxFree.next();
+      while (!r.done && performance.now() - t0 < MX_STEP_MS);
+      if (r.done) {
+        this.mxFree = null;
+        this.mxInsideGone = true;
+        const f = r.value;
+        console.info(`[mem] Maxwell's inside freed (${f.geometries} geometries, ${f.materials} materials, ${f.textures} textures)`);
+      }
+      return;
+    }
+    if (inside && d > MX_INSIDE_FREE && !this.mxDressing) {
+      this.mxFree = freeSubtreeSteps(inside, this.scene);
+      this.mxInsideStats.frees++;
+    } else if (!inside && d < MX_INSIDE_BUILD) {
+      const steps = this.city.rebuildMaxwellInside();
+      if (!steps) return;
+      this.mxBuild = { steps, label: 'start', phase: 'build', g: null, layers: [], textures: [], meshes: [], t0: performance.now() };
+      this.mxInsideStats.frames = 0;
+      this.mxInsideStats.maxStepMs = 0;
+      this.mxInsideStats.phaseMax = {};
+      this.stepMaxwellBuild();
+    }
+  }
+
+  /**
+   * One frame's share of the rebuild (MX_STEP_MS of main-thread work): build steps, then the programs
+   * (compiled a layer at a time, finished off the main thread where the driver can), then the textures
+   * and vertex buffers, and only then is the new inside shown, whole. Nothing stands in meanwhile: the
+   * hall's shell and the steam stay as they are.
+   */
+  private stepMaxwellBuild() {
+    const b = this.mxBuild!;
+    const t0 = performance.now();
+    const phase = b.phase;
+    const left = () => MX_STEP_MS - (performance.now() - t0);
+    this.mxInsideStats.frames++;
+    try {
+      if (b.phase === 'build') {
+        do {
+          const s0 = performance.now();
+          const r = b.steps.next();
+          const sd = Math.round((performance.now() - s0) * 10) / 10;
+          // the longest single step after each label (what to split further)
+          const pm = this.mxInsideStats.phaseMax;
+          if (sd > (pm['step:' + b.label] ?? 0)) pm['step:' + b.label] = sd;
+          if (!r.done) b.label = r.value;
+          if (r.done) {
+            b.g = r.value;
+            b.g.updateMatrixWorld(true);
+            this.splitTwoPassMaterials(b.g);
+            addSightFadeTree(b.g, () => false);
+            // compiled a few variants at a time: a layer holds every material once (hundreds)
+            b.layers = this.collectVariants(b.g).flatMap((l) => Array.from({ length: Math.ceil(l.length / 12) }, (_, i) => l.slice(i * 12, i * 12 + 12)));
+            b.phase = 'compile';
+            break;
+          }
+        } while (left() > 0);
+      } else if (b.phase === 'compile') {
+        while (b.layers.length && left() > 0) this.compileLayers([b.layers.shift()!], this.timeOfDay === 'night');
+        if (!b.layers.length) b.phase = 'programs';
+      } else if (b.phase === 'programs') {
+        const progs = (this.renderer.info.programs ?? []) as { isReady?: () => boolean }[];
+        if (progs.every((p) => !p.isReady || p.isReady()) || performance.now() - b.t0 > 20000) {
+          const tex = new Set<THREE.Texture>();
+          b.g!.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            if (m.visible) b.meshes.push(m);
+            for (const mat of ([] as THREE.Material[]).concat(m.material ?? [])) for (const k in mat) {
+              const t = (mat as unknown as Record<string, THREE.Texture>)[k];
+              if (t && t.isTexture && !(t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture && (t as any).image) tex.add(t);
+            }
+          });
+          b.textures = [...tex];
+          b.phase = 'upload';
+        }
+      } else if (b.phase === 'upload') {
+        while (b.textures.length && left() > 0) this.renderer.initTexture(b.textures.shift()!);
+        while (!b.textures.length && b.meshes.length && left() > 0) {
+          const batch: THREE.Mesh[] = [];
+          let bytes = 0;
+          while (b.meshes.length && bytes < 3 << 20) {
+            const m = b.meshes.shift()!;
+            batch.push(m);
+            for (const a of Object.values(m.geometry.attributes)) bytes += (a as THREE.BufferAttribute).count * (a as THREE.BufferAttribute).itemSize * 4;
+          }
+          this.uploadGeometryNow(batch);
+        }
+        if (!b.textures.length && !b.meshes.length) {
+          const g = b.g!;
+          g.visible = true;
+          this.mxInsideGone = false;
+          this.mxBuild = null;
+          this.pendingAlt.push(g);
+          this.dropHallInteriorShadows();
+          this.mxInsideStats.builds++;
+          this.mxInsideStats.lastBuildMs = Math.round(performance.now() - b.t0);
+          console.info(`[mem] Maxwell's inside rebuilt over ${this.mxInsideStats.frames} frames (${this.mxInsideStats.lastBuildMs} ms, longest step ${this.mxInsideStats.maxStepMs} ms)`);
+        }
+      }
+    } catch (e) {
+      console.warn('Maxwell rebuild failed', e);
+      this.mxBuild = null;
+    }
+    const dt = Math.round((performance.now() - t0) * 10) / 10;
+    if (dt > this.mxInsideStats.maxStepMs) this.mxInsideStats.maxStepMs = dt;
+    const pm = this.mxInsideStats.phaseMax;
+    if (dt > (pm[phase] ?? 0)) pm[phase] = dt;
+  }
+
+  /**
+   * Put `meshes`' vertex buffers on the GPU now, without drawing them anywhere visible: they are drawn
+   * once into a 1 px target with one plain material (three uploads every attribute of a geometry it
+   * draws, whatever the program reads). Spreads the upload of something about to be shown over frames
+   * of our choosing instead of the frame that first shows it. Their own programs are not touched.
+   */
+  private uploadHolder: THREE.Scene | null = null;
+  private uploadMat = new THREE.MeshBasicMaterial();
+  public uploadGeometryNow(meshes: THREE.Object3D[]) {
+    if (!meshes.length) return;
+    const r = this.renderer;
+    const h = (this.uploadHolder ??= (() => {
+      const s = new THREE.Scene();
+      s.matrixWorldAutoUpdate = false;
+      s.overrideMaterial = this.uploadMat;
+      return s;
+    })());
+    this.warmTarget ??= new THREE.WebGLRenderTarget(1, 1);
+    const saved = meshes.map((m) => [m.visible, m.frustumCulled, m.layers.mask] as const);
+    const kids = h.children;
+    (h as any).children = meshes;
+    const prev = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate;
+    try {
+      for (const m of meshes) {
+        m.visible = true;
+        m.frustumCulled = false;
+        m.layers.mask = this.camera.layers.mask;
+      }
+      r.shadowMap.autoUpdate = false;
+      r.setRenderTarget(this.warmTarget);
+      r.render(h, this.camera);
+    } finally {
+      (h as any).children = kids;
+      r.setRenderTarget(prev);
+      r.shadowMap.autoUpdate = auto;
+      r.shadowMap.needsUpdate = need;
+      meshes.forEach((m, i) => {
+        m.visible = saved[i][0];
+        m.frustumCulled = saved[i][1];
+        m.layers.mask = saved[i][2];
+      });
     }
   }
 
@@ -4445,14 +4654,31 @@ export class GameEngine {
   get lightState(): LightState {
     return this.timeOfDay === 'day' ? 'day' : this.dusk ? 'dusk' : 'night';
   }
+  /**
+   * Low tier: the other time of day's programs (about a hundred: the headlights change every lit
+   * program) and the night-only bloom chain are not built ahead of time. The first switch builds them
+   * off the main thread and then switches, a moment later, without a stall. The queued switch is the
+   * light state asked for last (day, dusk or night), or null.
+   */
+  private altWanted = false;
+  private altReady = false;
+  private queuedLight: LightState | null = null;
+  private altPending() {
+    return this.quality.tier === 'low' && !this.altReady;
+  }
   public setTimeOfDay(to: LightState) {
+    if (this.altPending() && (to !== 'day') !== (this.timeOfDay === 'night')) {
+      this.altWanted = true;
+      this.queuedLight = to;
+      return;
+    }
     if (to === this.lightState) return;
     const wasNight = this.timeOfDay === 'night';
     heroTreesSetNight(to !== 'day');
     this.dusk = to === 'dusk';
     if ((to !== 'day') !== wasNight) {
       const d = this.dusk;
-      this.toggleTimeOfDay();
+      this.applyTimeOfDayToggle();
       this.dusk = d;
       if (d) this.applyNightAmbient();
     } else if (wasNight) this.applyNightAmbient();
@@ -4464,6 +4690,15 @@ export class GameEngine {
 
   /** Day <-> night (scripts and the phone's switch); dusk is reached through setTimeOfDay or the N key. */
   public toggleTimeOfDay() {
+    if (this.altPending()) {
+      // a second press before the first has gone through cancels it
+      this.altWanted = true;
+      this.queuedLight = this.queuedLight ? null : this.timeOfDay === 'day' ? 'night' : 'day';
+      return;
+    }
+    this.applyTimeOfDayToggle();
+  }
+  private applyTimeOfDayToggle() {
     this.timeOfDay = this.timeOfDay === 'day' ? 'night' : 'day';
     this.dusk = false;
     const isNight = this.timeOfDay === 'night';
@@ -7572,6 +7807,7 @@ export class GameEngine {
       this.shopLod ??= this.scene.getObjectByName('shophouses')?.userData.updateLod ?? null;
       this.shopLod?.(this.camera.position.x, this.camera.position.z);
     }
+    tickWorldCells(this.camera, this.frameNo);
     if (this.tiles) {
       // Traversing the Google tileset costs several ms of CPU; while walking, every other frame is plenty.
       const tilesEvery = driving ? (this.quality.tier === 'high' ? 1 : 2) : this.perf.tilesEvery;

@@ -244,3 +244,56 @@ What is still over, and why:
   geometry are the next levers that do not lower what high shows.
 - **WebKit page**: about 0.6-0.9 GB above Chrome's for the same content (see the unexplained table),
   and 150 MB of canvases that miss the bake because WebKit measures text differently.
+
+## Round 5: streaming, steps and a leaner low tier
+
+What changed, and how each was checked (stills from the same camera, base build fd06585 against this
+one, every tier: mean difference 0.9-1.0 / 255, with under 0.1% of pixels off, all people and traffic).
+
+- **World cells** (`src/game/worldCells.ts`). The town is still built once, but anything that only
+  draws within a range (shophouse chunks with a draw distance, every THREE.LOD level except the last)
+  is *parked* once it has been out of range for 4 s and 50 m beyond it: its vertex data is copied off
+  the GPU in a background read (fence, no stall), kept in Cache Storage (disk in Chrome), and the GPU
+  buffers are freed. It comes back from Cache Storage 30 m before it is needed, and is uploaded
+  ahead of its first frame, so nothing is ever drawn missing or as a stand-in (the walk test counts
+  "late" restores: 0). About 290 meshes, 103-115 MB of vertex buffers parked during a drive.
+- **Builds spread across frames.** Maxwell's inside (freed past 140 m) is rebuilt as a generator, a
+  few ms per frame: build (yields per stall, table row, merge), program compile in slices, upload of
+  textures and buffers, then shown in one frame. Was 109-147 ms of build plus ~126 ms of first draw in
+  one frame (275-325 ms frames); now 40-45 frames with the longest step 7.3 ms. Freeing it is stepped
+  too. Shop rooms (`src/interiors`) are built as generators (yields per section), their atlases
+  painted a few regions per frame, then uploaded before they show: longest step ~9 ms, was 42-49 ms.
+- **Low tier.** The other time of day's ~220 programs and the high tier's post chain (SMAA, grade,
+  output) are not compiled or allocated ahead: their variants are still collected at load, and only
+  compiled when night is first asked for (night then arrives a second or so later, without a stall).
+  Chrome low: 553 -> 336 programs, render targets 51 -> 27 MB.
+- **Bake in both engines.** `BAKE_ENGINES=chrome,webkit` (default): WebKit lays text out slightly
+  differently, so some canvases hash differently there; the bake now captures those too (1051 atlases,
+  was 990).
+
+### Totals after round 5 (page + GPU process, MB, after forced collection)
+
+Base (fd06585) and this build measured back to back on the same machine and view, interleaved, so the
+other agents' load hits both alike. Between two runs of the same build the page side alone moves by up
+to ±150 MB, so where there are several pairs the mean is shown. WebKit's Cache Storage lives in its
+Networking process in an automated (in-memory) session, so that process ("net") is listed too; in a
+normal Safari profile it is on disk.
+
+| Engine | Tier | Base | This build | Change | Pairs | Budget |
+|---|---|---|---|---|---|---|
+| Chrome | low | 3335 | 3105 | -230 | 3 | 1229 |
+| Chrome | medium | 4307 | 4136 | -171 | 2 | 2560 |
+| Chrome | high | 5096 | 4702 | -394 | 1 | 4096 |
+| WebKit | low | 3806 (+13 net) | 3729 (+100 net) | -77 (-10 with net) | 1 | 1229 |
+| WebKit | medium | 5071 (+16 net) | 4434 (+112 net) | -637 (-541 with net) | 1 | 2560 |
+| WebKit | high | 5538 (+17 net) | 5281 (+83 net) | -257 (-191 with net) | 1 | 4096 |
+
+Base totals here are higher than the round 4 table (same build): the machine was more loaded and the
+browsers' own pools were larger. Compare within this table only.
+
+Frames (Chrome medium, `probe_walk.js`: idle, drive to Maxwell and back at 14 m/s, idle; two A/B
+pairs): the worst frame on the drive to Maxwell went from 283-325 ms to 44-57 ms; medians are the
+same (10-16 ms of work a frame). What is left over 16 ms while driving is render submission, as in the
+base. Not yet done: people (shared skeletons, texture sheets, impostors), car body bakes (~100 MB at
+low), the first-use KTX hook (56 MB), and the high tier's shadow map (RGBA8 packed depth plus a depth
+buffer, 128 MB at 4096 px).

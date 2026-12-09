@@ -60,7 +60,8 @@ export interface InteriorDef {
   /** ... or a shophouse unit claimed from shophouses.ts */
   unit?: UnitClaim;
   layout(o: { width: number; plotDepth: number; ceil: number }): InteriorLayout;
-  build(ctx: BuildCtx): void;
+  /** a generator yields between sections, so the room is built over several frames */
+  build(ctx: BuildCtx): void | Generator<unknown, void, void>;
   people(L: InteriorLayout): InteriorPerson[];
   lights(L: InteriorLayout): InteriorLight[];
   /** Light the built room from its own sources (walkinLight.ts); rooms with this need no pool lights. */

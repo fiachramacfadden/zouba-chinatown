@@ -243,7 +243,7 @@ export const TONGAH: InteriorDef = {
     solids.push({ x0: W - 0.9, x1: W, z0: 0.4, z1: 1.2, low: true }); // stacked stools
     return layoutOf(W, D, H, [0.55, W - 0.55], 2.9, solids);
   },
-  build({ b, atlas, L }) {
+  *build({ b, atlas, L }) {
     const W = L.width, D = L.depth, H = L.height;
     const R = {
       menu: paint(atlas, 1400, 620, tongahMenu),
@@ -261,6 +261,7 @@ export const TONGAH: InteriorDef = {
       doorH: 2.9,
       dado: { h: 1.1, mat: { color: '#d7cfbd', roughness: 0.6 } },
     });
+    yield;
     // folding glass doors in brown aluminium frames, stacked open at both ends of the front
     for (const [x, dir] of [[0.6, 1], [W - 0.6, -1]] as [number, number][])
       for (let k = 0; k < 3; k++) {
@@ -268,6 +269,7 @@ export const TONGAH: InteriorDef = {
         b.box({ color: '#5b4632', roughness: 0.4, metalness: 0.5 }, xx, 0, 0.45, 0.04, 2.85, 0.75);
         b.panel({ ...M.glass, side: THREE.DoubleSide }, xx + dir * 0.025, 1.45, 0.45, 0.7, 2.6, Math.PI / 2);
       }
+    yield;
     // dark timber ceiling joists
     for (let z = 0.6; z < D - 0.2; z += 0.55) b.box({ pbr: 'wood_dark', color: '#4a3020', roughness: 0.7, scale: 1 }, W / 2, H - 0.16, z, W, 0.16, 0.09);
     for (const z of [D * 0.3, D * 0.62]) cassetteAC(b, W / 2, z, H - 0.16);
@@ -276,6 +278,7 @@ export const TONGAH: InteriorDef = {
       tubeBatten(b, WT + 0.05, 2.7, z, 1.2, Math.PI / 2);
       tubeBatten(b, W - WT - 0.05, 2.7, z + 1.4, 1.2, Math.PI / 2);
     }
+    yield;
     // round tables with dark wood-grain tops and black plastic chairs
     const top: MatSpec = { pbr: 'wood_dark', color: '#6a4a33', roughness: 0.45, scale: 0.8 };
     tongahTables(W, D).forEach(([x, z], i) => {
@@ -288,16 +291,20 @@ export const TONGAH: InteriorDef = {
         toastPlate(b, x + 0.12, 0.755, z, '#f4f2ec');
       }
     });
+    yield;
     // stacked blue stools by the door
     for (let k = 0; k < 6; k++) b.cyl({ color: '#2f6db5', roughness: 0.5 }, W - 0.45, k * 0.07, 0.8, 0.17, 0.15, 0.08, 16, true);
     b.cyl({ color: '#2f6db5', roughness: 0.5 }, W - 0.45, 0.42, 0.8, 0.17, 0.17, 0.02, 16);
+    yield;
     // drinks fridge on the left wall
     fridgeBankZ(b, 1.45, 2.95, WT, 1, 2.0, 7);
+    yield;
     // the drinks stall at the back: counter, urns, glass bun cabinet, blue water drum, menu
     const cz = D - 2.4;
     b.slab({ color: '#e8e4da', roughness: 0.4 }, 0.6, 0, cz, W - WT, 0.95, cz + 0.6);
     b.slab({ color: '#b9bcbf', roughness: 0.3, metalness: 0.8 }, 0.57, 0.95, cz - 0.03, W - WT, 0.98, cz + 0.63);
     b.slab({ color: '#2c5b8a', roughness: 0.4 }, 0.6, 0.15, cz - 0.005, W - WT, 0.25, cz);
+    yield;
     // glass bun cabinet on the counter
     b.box({ color: '#e4e0d6', roughness: 0.4 }, 1.3, 0.98, cz + 0.3, 0.9, 0.04, 0.5);
     b.panel({ ...M.glass, side: THREE.DoubleSide }, 1.3, 1.25, cz + 0.05, 0.9, 0.5, 0);
@@ -309,6 +316,7 @@ export const TONGAH: InteriorDef = {
     }
     for (let k = 0; k < 5; k++) cupSaucer(b, 2.2 + k * 0.17, 0.98, cz + 0.15, '#a9c6dd');
     b.cyl({ color: '#2a78c2', roughness: 0.35 }, W - 0.45, 0, D - 0.6, 0.28, 0.28, 0.85, 20);
+    yield;
     // back wall: shelves of tins and cups, menu board, plaque, wall fan
     b.slab({ color: '#e8e4da', roughness: 0.4 }, 0.6, 0, D - 0.75, W - WT, 0.9, D - WT);
     b.slab({ color: '#b9bcbf', roughness: 0.3, metalness: 0.8 }, 0.6, 0.9, D - 0.75, W - WT, 0.93, D - WT);
@@ -442,7 +450,7 @@ export const LIMCHEEGUAN: InteriorDef = {
       { x0: 0, x1: cx0, z0: D - 1.3, z1: D }, // back shelves of tubs
     ]);
   },
-  build({ b, atlas, L, root }) {
+  *build({ b, atlas, L, root }) {
     const W = L.width, D = L.depth, H = L.height;
     const cx0 = W - 2.0, cx1 = W - 1.1;
     const g = new Goods(7);
@@ -463,6 +471,7 @@ export const LIMCHEEGUAN: InteriorDef = {
       door: [0.25, cx0 - 0.1],
       doorH: 2.8,
     });
+    yield;
     // the long glass display counter, staff side behind it
     for (let z = 0.4; z < D - 0.6; z += 1.6) {
       const z1 = Math.min(D - 0.5, z + 1.6);
@@ -474,6 +483,7 @@ export const LIMCHEEGUAN: InteriorDef = {
       b.panel({ ...M.glass, side: THREE.DoubleSide }, (cx0 + cx1) / 2, 1.05, (z + z1) / 2, cx1 - cx0, z1 - z, 0, undefined, -Math.PI / 2);
       b.slab(M.steel, cx0 - 0.01, 0.55, z, cx0 + 0.01, 1.06, z + 0.02);
     }
+    yield;
     // price cards standing on the glass, facing the customer strip
     cards.forEach((r, i) => {
       const z = 1.3 + i * 1.7;
@@ -481,22 +491,27 @@ export const LIMCHEEGUAN: InteriorDef = {
       b.box(M.steel, cx0 + 0.25, 1.05, z, 0.02, 0.08, 0.2);
       b.panel(ATLAS, cx0 + 0.24, 1.29, z, 0.3, 0.36, -Math.PI / 2, r);
     });
+    yield;
     // staff side: work bench against the wall, scales, paper, a lucky cat
     b.slab({ color: '#e9e7e2', roughness: 0.4 }, W - 0.65, 0, 0.5, W - WT, 0.9, D - 0.5);
     b.slab(M.steel, W - 0.65, 0.9, 0.5, W - WT, 0.93, D - 0.5);
     scale(b, W - 0.38, 0.93, 2.0, -Math.PI / 2);
     scale(b, W - 0.38, 0.93, 4.6, -Math.PI / 2);
+    yield;
     // wrapping paper, a few sheets askew, and a wrapped parcel tied with red string
     for (let k = 0; k < 9; k++) g.add('box', g.cell('paper', k % 3 ? 0 : 1), W - 0.38 + (g.r() - 0.5) * 0.02, 0.93 + k * 0.003, 3.25, 0.34, 0.003, 0.46, (g.r() - 0.5) * 0.12);
     g.add('box', g.cell('paper', 0), W - 0.36, 0.93, 3.75, 0.2, 0.07, 0.14, 0.4);
     g.add('box', g.cell('solid', 1), W - 0.36, 0.93, 3.75, 0.205, 0.072, 0.006, 0.4);
+    yield;
     // red gift boxes stacked at the far end of the bench
     for (let z = D - 0.75; z > D - 1.8; z -= 0.34) g.place(ITEMS.giftbox(g), W - 0.38, 0.93, z, -Math.PI / 2, 0.55);
     b.sphere({ color: '#f5f2ea', roughness: 0.3 }, W - 0.35, 1.03, 5.6, 0.07, 1, 1.2, 1);
     b.sphere({ color: '#f5f2ea', roughness: 0.3 }, W - 0.35, 1.16, 5.6, 0.06);
+    yield;
     // hanging Chinese sausages over the bench
     for (let k = 0; k < 9; k++) b.cyl({ color: '#8c1b14', roughness: 0.3 }, W - 0.4, 1.6 + (k % 2) * 0.03, 6.4 + k * 0.08, 0.016, 0.016, 0.32, 6);
     b.box(M.steel, W - 0.4, 1.95, 6.7, 0.02, 0.02, 0.9);
+    yield;
     // gold lattice bulkhead over the counter line and the red banner at the front
     b.slab(LCG_RED, cx0 - 0.05, H - 0.55, 0.2, W, H, D);
     b.panel(ATLAS, cx0 - 0.055, H - 0.28, D / 2, Math.min(D - 0.6, 6), 0.52, -Math.PI / 2, bulk);
@@ -506,6 +521,7 @@ export const LIMCHEEGUAN: InteriorDef = {
       downlight(b, cx0 - 0.6, H, z, null, 0.07);
       downlight(b, (cx0 + cx1) / 2, H - 0.55, z + 0.4, null, 0.06);
     }
+    yield;
     // back: glass shelves of snack tubs (pork floss, prawn rolls)
     for (const y of [0.2, 0.75, 1.3, 1.85]) {
       b.slab({ ...M.glass, opacity: 0.35 }, 0.2, y, D - 1.2, cx0 - 0.1, y + 0.012, D - WT - 0.05);
@@ -600,7 +616,7 @@ export const MEDHALL: InteriorDef = {
       { x0: 0, x1: W, z0: D - 0.8, z1: D }, // drawer wall
     ]);
   },
-  build({ b, atlas, L, root }) {
+  *build({ b, atlas, L, root }) {
     const W = L.width, D = L.depth, H = L.height;
     const panel = paint(atlas, 220, 900, medHallPanel);
     const fascia = paint(atlas, 1300, 200, medHallFascia);
@@ -614,6 +630,7 @@ export const MEDHALL: InteriorDef = {
       door: [W / 2 - 0.8, W / 2 + 0.8],
       doorH: 2.6,
     });
+    yield;
     // wall shelving of boxed tonics down both long walls
     const frame: MatSpec = { pbr: 'wood', color: '#c9925c', roughness: 0.5, scale: 0.8 };
     for (const [xw, f] of [[WT, 1], [W - WT, -1]] as [number, 1 | -1][]) {
@@ -630,6 +647,7 @@ export const MEDHALL: InteriorDef = {
       // presentation boxes along the top, a few leaning
       g.shelfZ(z0 + 0.04, z1 - 0.04, xw + f * 0.42, f, 0.38, 2.25, 0.5, (gg) => ({ ...ITEMS.tonic(gg), stack: 2 }), 1);
     }
+    yield;
     // the curved-front glass counter of dried goods, with jars on top
     displayCounterX(b, 0.7, W - 0.7, D - 3.6, 0.65, 1.0, (bb, x0, x1, y, z0, z1) => {
       // white trays heaped with dried herbs, roots and berries
@@ -642,16 +660,19 @@ export const MEDHALL: InteriorDef = {
       }
     });
     for (const [x, k] of [[1.6, 0], [1.95, 1], [W - 1.75, 3], [W - 1.42, 2]]) herbJarG(g, x, 1.0, D - 3.55, k, 0.22, 0.34, Math.PI);
+    yield;
     // wrapping paper and a tied parcel by the scale
     for (let m = 0; m < 8; m++) g.add('box', g.cell('paper', 0), W / 2 + 0.05 + (g.r() - 0.5) * 0.02, 1.0 + m * 0.003, D - 3.5, 0.36, 0.003, 0.28, (g.r() - 0.5) * 0.15);
     g.add('box', g.cell('paper', 1), W / 2 + 0.32, 1.0, D - 3.55, 0.15, 0.06, 0.11, 0.3);
     g.add('box', g.cell('solid', 1), W / 2 + 0.32, 1.0, D - 3.55, 0.155, 0.062, 0.005, 0.3);
+    yield;
     // cashier with a lucky cat at the right end
     b.box({ color: '#151515', roughness: 0.4 }, W - 1.05, 1.0, D - 3.55, 0.3, 0.06, 0.25);
     b.box({ color: '#222', roughness: 0.2 }, W - 1.05, 1.06, D - 3.45, 0.26, 0.2, 0.02);
     b.sphere({ color: '#f5f2ea', roughness: 0.3 }, W - 0.85, 1.07, D - 3.55, 0.06, 1, 1.2, 1);
     b.sphere({ color: '#f5f2ea', roughness: 0.3 }, W - 0.85, 1.19, D - 3.55, 0.05);
     scale(b, 1.15, 1.0, D - 3.55);
+    yield;
     // 百子柜 drawer wall at the back in a red surround, the black heritage panel beside it
     b.slab({ color: '#b0141c', roughness: 0.5 }, WT, 0, D - 0.75, W - WT, H, D - WT);
     drawerWall(b, 0.5, W - 1.4, D - 0.75, 0.75, 2.85, 10, 6);
@@ -664,9 +685,11 @@ export const MEDHALL: InteriorDef = {
     b.slab({ color: '#151515', roughness: 0.5 }, WT, 0, D - 0.82, W - WT, 0.75, D - 0.75);
     b.box({ color: '#151515', roughness: 0.5 }, W - 0.85, 0.75, D - 0.78, 0.5, 2.2, 0.05);
     b.panel(ATLAS, W - 0.85, 1.85, D - 0.81, 0.44, 1.8, Math.PI, panel);
+    yield;
     // fascia over the drawer wall
     b.box({ color: '#121110', roughness: 0.5 }, W / 2, H - 0.55, D - 0.8, W - 0.3, 0.5, 0.08);
     b.panel(ATLAS, W / 2, H - 0.3, D - 0.845, Math.min(W - 0.4, 3.2), 0.48, Math.PI, fascia);
+    yield;
     // track spots
     for (const x of [1.2, W - 1.2]) {
       b.box({ color: '#1b1b1b', roughness: 0.4 }, x, H - 0.04, D / 2, 0.04, 0.04, D - 1);
@@ -676,6 +699,7 @@ export const MEDHALL: InteriorDef = {
       }
     }
     cassetteAC(b, W / 2, D * 0.35, H);
+    yield;
     // red lanterns at the doorway
     for (const x of [W / 2 - 1.1, W / 2 + 1.1]) {
       b.sphere({ color: '#c8102e', roughness: 0.5, emissive: '#601010', emissiveIntensity: 0.3 }, x, 2.6, 0.5, 0.18, 1, 0.85, 1);
@@ -749,7 +773,7 @@ export const SOUVENIR: InteriorDef = {
       ...souvenirSpinners(W).map(([x, z]) => ({ x0: x - 0.24, x1: x + 0.24, z0: z - 0.24, z1: z + 0.24 })), // postcard spinners
     ]);
   },
-  build({ b, atlas, L, root }) {
+  *build({ b, atlas, L, root }) {
     const W = L.width, D = L.depth, H = L.height;
     const R = {
       two: paint(atlas, 600, 70, (c, w, h) => priceStrip(c, w, h, '2 FOR $10')),
@@ -768,6 +792,7 @@ export const SOUVENIR: InteriorDef = {
       door: [0.35, W - 0.35],
       doorH: 2.9,
     });
+    yield;
     // pegboard walls packed with magnets, with blue price header strips (yellow wall above)
     for (const [xw, f] of [[WT, 1], [W - WT, -1]] as [number, 1 | -1][]) {
       const ry = f > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -781,8 +806,10 @@ export const SOUVENIR: InteriorDef = {
           for (const y of [0.42, 0.74, 1.06, 1.38, 1.7]) if (g.r() > 0.07) hangCard(g, kind, xw + f * 0.045, y + (g.r() - 0.5) * 0.02, zz, 0.105, 0.15, ry, 0.11);
       }
     }
+    yield;
     // postcard spinners by the door
     for (const [x, z] of souvenirSpinners(W)) postcardSpinner(b, g, x, z);
+    yield;
     // T-shirts on hangers along a rail over the back shelves
     {
       const ry = H - 0.28;
@@ -792,6 +819,7 @@ export const SOUVENIR: InteriorDef = {
         g.add('plane', g.cell('tshirt'), x, ry - 0.6, D - 0.34 + g.r() * 0.02, 0.5, 0.56, 0.01, Math.PI + (g.r() - 0.5) * 0.15);
       }
     }
+    yield;
     // central gondola: double-sided shelves of tins, T-shirts and Merlions
     const gx = W / 2, gz0 = 2.2, gz1 = D - 3.6;
     b.slab({ color: '#efefec', roughness: 0.6 }, gx - 0.05, 0, gz0, gx + 0.05, 1.5, gz1);
@@ -812,14 +840,17 @@ export const SOUVENIR: InteriorDef = {
       }
     }
     b.panel(ATLAS, gx, 1.62, gz0 - 0.01, 0.9, 0.24, Math.PI, R.tag);
+    yield;
     // chocolate dump bin by the door
     b.slab({ color: '#c8102e', roughness: 0.5 }, gx - 0.35, 0, 0.75, gx + 0.35, 0.75, 1.45);
+    yield;
     // a heap of chocolate boxes, tossed in, and the '2 for $15' card on a stick
     for (let i = 0; i < 46; i++)
       g.add('box', g.cell('choc'), gx + (g.r() - 0.5) * 0.52, 0.72 + g.r() * 0.05 + (i / 46) * 0.06, 1.1 + (g.r() - 0.5) * 0.56, 0.18, 0.04, 0.12, g.r() * 6.28, (g.r() - 0.5) * 0.5, (g.r() - 0.5) * 0.5);
     b.cyl(M.steel, gx + 0.2, 0.75, 1.3, 0.006, 0.006, 0.45, 6);
     g.add('plane', g.cell('sign', 0), gx + 0.2, 1.05, 1.29, 0.24, 0.24, 0.01, Math.PI + 0.25);
     b.panel(ATLAS, gx, 0.5, 0.74, 0.68, 0.2, Math.PI, R.choc);
+    yield;
     // cashier counter at the back with the hanging blue sign
     b.slab({ color: '#f1efe9', roughness: 0.5 }, W / 2 - 1.4, 0, D - 2.55, W - 0.5, 1.0, D - 1.95);
     b.slab({ ...M.glass, opacity: 0.3 }, W / 2 - 1.42, 1.0, D - 2.57, W - 0.48, 1.02, D - 1.93);
@@ -830,11 +861,13 @@ export const SOUVENIR: InteriorDef = {
     b.panel(ATLAS, W / 2, 2.475, D - 2.33, 0.98, 0.24, Math.PI, R.cashier);
     b.panel(ATLAS, W / 2, 2.475, D - 2.27, 0.98, 0.24, 0, R.cashier);
     for (const dx of [-0.4, 0.4]) b.cyl(M.black, W / 2 + dx, 2.6, D - 2.3, 0.003, 0.003, H - 2.6, 4);
+    yield;
     // back stock shelves
     for (const y of [0.3, 0.8, 1.3, 1.8]) {
       b.slab({ color: '#f4f4f2', roughness: 0.5 }, 0.5, y, D - 0.55, W - 0.5, y + 0.02, D - WT);
       g.shelfX(0.55, W - 0.55, D - 0.55, -1, 0.4, y + 0.02, 0.42, mixOf([2, ITEMS.tin], [3, ITEMS.box], [1, ITEMS.choc]));
     }
+    yield;
     // rows of fluorescent tubes
     for (let z = 1.0; z < D - 0.5; z += 1.6) for (const x of [W * 0.3, W * 0.7]) tubeBatten(b, x, H - 0.02, z, 1.2, Math.PI / 2);
     for (const z of [D * 0.4]) b.cyl(M.black, WT + 0.2, 2.6, z, 0.18, 0.18, 0.06, 16);
@@ -908,7 +941,7 @@ export const SEVEN: InteriorDef = {
       { x0: 0, x1: W, z0: D - 0.7, z1: D }, // back stock
     ]);
   },
-  build({ b, atlas, L, root }) {
+  *build({ b, atlas, L, root }) {
     const W = L.width, D = L.depth, H = L.height;
     const g = new Goods(41);
     const R = {
@@ -926,15 +959,18 @@ export const SEVEN: InteriorDef = {
       doorH: 2.5,
     });
     b.panel(ATLAS, 2.2, 1.5, FT + 0.012, 0.26, 0.16, 0, R.hours);
+    yield;
     // hanging welcome sign inside the door
     b.box(M.whitePaint, 1.1, 2.6, 0.5, 0.82, 0.32, 0.02);
     b.panel(ATLAS, 1.1, 2.76, 0.488, 0.8, 0.3, Math.PI, R.welcome);
     b.panel(ATLAS, 1.1, 2.76, 0.512, 0.8, 0.3, 0, R.welcome);
     for (const dx of [-0.35, 0.35]) b.cyl(M.black, 1.1 + dx, 2.92, 0.5, 0.003, 0.003, H - 2.92, 4);
+    yield;
     // glass-door fridges along the left wall
     fridgeBankZ(b, 2.7, D - 1.3, WT, 1, 2.1, 5, false);
     for (const y of [0.18, 0.6, 1.0, 1.4])
       g.shelfZ(2.76, D - 1.36, WT + 0.64, 1, 0.5, y, 0.34, y < 0.5 ? (gg) => ITEMS.bottle(gg, true) : mixOf([2, (gg) => ITEMS.bottle(gg, true)], [1, (gg) => ITEMS.can(gg, true)]), 1);
+    yield;
     // gondolas: one on the right wall, one island
     const pal = ['#d62828', '#f59e0b', '#16a34a', '#1d4ed8', '#f4f4f4', '#7c3aed', '#facc15', '#be185d'];
     const wallLv = [0.12, 0.5, 0.88, 1.26, 1.64];
@@ -953,6 +989,7 @@ export const SEVEN: InteriorDef = {
         g.shelfZ(4.04, D - 3.24, W / 2 + 0.33 + f * 0.39, f, 0.3, y, 0.33, y < 0.3 ? mixOf([1, ITEMS.box], [1, ITEMS.noodle]) : mixOf([4, ITEMS.snack], [1, ITEMS.box]));
     }
     void pal;
+    yield;
     // ready-to-eat corner: black laminate counter, microwave, warmer cabinet
     b.slab({ color: '#1b1b1b', roughness: 0.35 }, W / 2 - 0.1, 0, D - 3.0, W - 0.6, 0.95, D - 2.4);
     b.box({ color: '#e8e8e6', roughness: 0.4 }, W - 1.0, 0.95, D - 2.7, 0.5, 0.3, 0.38);
@@ -973,23 +1010,28 @@ export const SEVEN: InteriorDef = {
     }
     b.box(M.black, (W / 2 + W - 0.6) / 2, 2.3, D - 2.7, 1.4, 0.2, 0.03);
     b.panel(ATLAS, (W / 2 + W - 0.6) / 2, 2.4, D - 2.72, 1.38, 0.19, Math.PI, R.rte);
+    yield;
     // cashier counter near the door; cigarettes stay in closed cabinets behind it (display ban)
     b.slab({ color: '#f0eee8', roughness: 0.45 }, 2.6, 0, 0.6, 3.25, 1.0, 2.5);
     b.slab({ color: '#2a2a2a', roughness: 0.4 }, 2.58, 1.0, 0.58, 3.27, 1.03, 2.52);
     b.box({ color: '#151515', roughness: 0.4 }, 2.95, 1.03, 1.8, 0.28, 0.06, 0.3);
     b.box({ color: '#222', roughness: 0.2 }, 3.05, 1.09, 1.8, 0.02, 0.22, 0.28);
+    yield;
     // card terminal on its stand beside the register, and the cashless QR stand
     b.box({ color: '#2b2b2d', roughness: 0.4 }, 2.85, 1.03, 1.3, 0.12, 0.02, 0.12);
     b.box({ color: '#1c1c1e', roughness: 0.3 }, 2.85, 1.05, 1.3, 0.08, 0.16, 0.035);
     b.box({ color: '#0d1b2a', roughness: 0.1, emissive: '#2a6fd6', emissiveIntensity: 0.4 }, 2.85, 1.14, 1.282, 0.06, 0.05, 0.002);
     b.box({ color: '#f2f2f0', roughness: 0.5 }, 2.85, 1.03, 2.2, 0.1, 0.15, 0.012);
+    yield;
     // impulse buys at the till: gum, sweets and small blister packs facing the customer
     g.shelfZ(0.66, 1.45, 2.64, -1, 0.2, 1.03, 0.16, (gg): Item => ({ shape: 'box', cell: gg.cell(gg.r() < 0.5 ? 'blister' : 'box'), w: 0.07 + gg.r() * 0.04, h: 0.1 + gg.r() * 0.05, d: 0.03, stack: 1 }));
     b.slab({ color: '#e2e2de', roughness: 0.5 }, W - 0.5, 0, 0.5, W - WT, 2.4, 2.6);
     for (let z = 0.7; z < 2.5; z += 0.45) b.slab({ color: '#cfcfcb', roughness: 0.4 }, W - 0.505, 0.9, z, W - 0.5, 2.3, z + 0.42);
+    yield;
     // ceiling: a grid of downlights and a cassette air-con
     for (let z = 1.2; z < D - 0.5; z += 1.5) for (const x of [W * 0.28, W * 0.72]) downlight(b, x, H, z, null, 0.08);
     cassetteAC(b, W / 2, D * 0.5, H);
+    yield;
     // red floor arrows
     for (let z = 3.0; z < D - 2; z += 2.5) b.poly({ color: '#c8102e', roughness: 0.4 }, [[1.2, z], [1.45, z + 0.3], [1.7, z], [1.55, z], [1.55, z - 0.3], [1.35, z - 0.3], [1.35, z]], 0.015);
     g.flush(root);

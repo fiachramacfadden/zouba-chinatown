@@ -2411,6 +2411,9 @@ export async function buildShophouseLayer(
     }
     (window as unknown as { __heroShopObjects?: object }).__heroShopObjects = { aframes: aframeMats.length, kumquats: kumquatMats.length, lanterns: best ? best.ms.length : 0, lanternSpotDist: best?.d, at: { ...heroAt, lantern: best ? [best.ms[0].elements[12], best.ms[0].elements[14]] : null } };
   }
+  // each range-hidden chunk's ground rectangle and range: out of range it can leave the GPU (worldCells.ts)
+  const lodScale = () => group.userData.lodScale as number;
+  for (const c of farChunks) c.m.userData.zbRange = { minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, far: c.far, scale: lodScale };
   scene.add(group);
 
   return { replaced, replacedSrc, colliders };

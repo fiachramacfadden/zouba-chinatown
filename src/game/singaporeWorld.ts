@@ -173,7 +173,8 @@ export interface SingaporeCityResult {
   maxwellStallLod: THREE.Group | null;
   /** everything under Maxwell's roof: freed from across town, rebuilt on the way back (GameEngine.updateMaxwellInside) */
   maxwellInside: THREE.Group | null;
-  rebuildMaxwellInside(): THREE.Group | null;
+  /** Maxwell's inside again, in steps (run a few a frame); the new group starts hidden. */
+  rebuildMaxwellInside(): Generator<string, THREE.Group, void> | null;
   trafficPaths: PolylineTrafficPath[];
   /** Built LTA bus stops (shelter centre), filled once the OSM layer loads. */
   busStops: { x: number; z: number; code: string }[];
