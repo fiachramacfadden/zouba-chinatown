@@ -128,6 +128,9 @@ export class WebGPUPipeline {
   readonly composer = { render: () => this.render(0), setSize: () => {}, setPixelRatio: () => {} };
   /** names of the materials hidden because this path cannot draw them yet */
   readonly hidden = new Set<string>();
+  /** materials skipped in the last second because a texture's image is still loading (cleared every 60 frames) */
+  readonly waiting = new Set<string>();
+  private disposeLater: (() => void)[] = [];
   /** texture nodes of ported materials, kept on their uniform's current texture */
   private live: { node: any; u: { value: unknown } }[] = [];
 
@@ -166,6 +169,18 @@ export class WebGPUPipeline {
     renderer.toneMapping = TONE[this.tone];
     renderer.toneMappingExposure = DAY_EXPOSURE * TONE_GAIN[this.tone];
     this.installFilter();
+    // A texture disposed in the middle of a frame (a sign's close-up released from its layer's update, a swapped map)
+    // is still referenced by commands WebGPU has recorded but not yet submitted: "destroyed texture used in a
+    // submit", and those draws are lost. Disposal waits for the start of the next frame here; WebGL frees at once.
+    {
+      const proto = THREE.Texture.prototype as unknown as { dispose: () => void };
+      const free = proto.dispose;
+      const later = this.disposeLater;
+      proto.dispose = function (this: THREE.Texture) {
+        if ((this as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) return free.call(this);
+        later.push(() => free.call(this));
+      };
+    }
     this.post = new THREE.RenderPipeline(renderer);
     this.post.outputColorTransform = false;
     this.uAspect.value = w / Math.max(1, h);
@@ -319,7 +334,7 @@ export class WebGPUPipeline {
       for (let i = 0; i < SLOTS.length; i++) {
         const t = m[SLOTS[i]];
         if (t && t.version > 0 && t.image == null && !(t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) {
-          this.hidden.add(`no image yet: ${material.name || (object as THREE.Object3D).name || material.type}.${SLOTS[i]}`);
+          this.waiting.add(`${material.name || (object as THREE.Object3D).name || material.type}.${SLOTS[i]}`);
           return;
         }
       }
@@ -394,9 +409,10 @@ export class WebGPUPipeline {
   }
 
   render(_time: number) {
+    if (this.disposeLater.length) for (const f of this.disposeLater.splice(0)) f();
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this.uBloomThreshold.value = this.bloomClip / Math.max(0.05, this.renderer.toneMappingExposure);
-    this.frames++;
+    if (++this.frames % 60 === 0) this.waiting.clear();
     for (const l of this.live) if (l.node.value !== l.u.value && l.u.value) l.node.value = l.u.value;
     this.post.render();
     if (!this.meterBusy && this.frames % this.meterPass.every === 0) this.meter();

@@ -9,6 +9,7 @@
 // and eye adaptation converge), then MEASURE_MS of frames: mean fps, median and p95 frame time, draw calls and
 // triangles per frame, JS heap, and the browser's GPU and renderer process RSS (on SwiftShader the "GPU"
 // memory is in the GPU process's RSS: an upper bound for a real GPU, see docs/tech/RENDERER.md).
+// TONES=agx,neutral also saves each view under those tone curves (_<curve>.png).
 // A view may set "light": "day" | "dusk" | "night" and "fov" (default: the 26 mm lens, renderPipeline.ts LENS).
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
@@ -21,6 +22,8 @@ const GFX = process.env.GFX || 'medium';
 const AA = process.env.AA || '';
 const TONE = process.env.TONE || '';
 const MEASURE_MS = Number(process.env.MEASURE_MS || 8000);
+const SETTLE_FRAMES = Number(process.env.SETTLE_FRAMES || 16);
+const MIN_FRAMES = Number(process.env.MIN_FRAMES || 6);
 const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8')).filter((v) => !only || only.split(',').includes(v.n));
 const args = ['--mute-audio', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800', '--enable-precise-memory-info'];
 // WebGPU: headless Chrome loses the device on SwiftShader ("A valid external Instance reference no longer exists");
@@ -103,9 +106,16 @@ for (const v of views) {
       z.updateSunShadowFollow && z.updateSunShadowFollow();
     };
   }, v);
+  // settle: `wait` ms and at least SETTLE_FRAMES drawn frames at the new view (temporal AA history, eye adaptation;
+  // software WebGPU draws a frame every few seconds), at most 15 minutes
   await new Promise((r) => setTimeout(r, v.wait ?? 15000));
   await p.evaluate(() => (window.__fr.length = 0));
+  for (let t = Date.now(); Date.now() - t < 900000; await new Promise((r) => setTimeout(r, 1000)))
+    if ((await p.evaluate(() => window.__fr.length)) >= SETTLE_FRAMES) break;
+  await p.evaluate(() => (window.__fr.length = 0));
   await new Promise((r) => setTimeout(r, MEASURE_MS));
+  for (let t = Date.now(); Date.now() - t < 600000; await new Promise((r) => setTimeout(r, 1000)))
+    if ((await p.evaluate(() => window.__fr.length)) >= MIN_FRAMES + 1) break;
   const st = await p.evaluate(() => {
     const f = window.__fr.slice(1);
     const dts = f.map((x) => x[0]).sort((a, b) => a - b);
@@ -118,9 +128,23 @@ for (const v of views) {
   Object.assign(st, procRss());
   const hidden = await p.evaluate(() => [...(window.__zb.pipeline.hidden ?? [])]);
   if (hidden.length) st.hiddenWebGPU = hidden;
-  await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
+  // hide the HUD: every div without the game's canvas, and every other canvas (the minimap)
+  await p.evaluate(() => {
+    const main = window.__zb.renderer.domElement;
+    document.querySelectorAll('div').forEach((d) => { if (!d.contains(main)) d.style.setProperty('visibility', 'hidden'); });
+    document.querySelectorAll('canvas').forEach((c) => { if (c !== main) c.style.setProperty('visibility', 'hidden'); });
+  });
   await p.screenshot({ path: `${prefix}_${v.n}.png` });
-  await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);
+  // TONES=agx,neutral: the same frame again under each tone curve (look-dev against the dated photos)
+  for (const tc of (process.env.TONES || '').split(',').filter(Boolean)) {
+    await p.evaluate((tc) => window.__zb.pipeline.setToneCurve(tc), tc);
+    await p.evaluate(() => (window.__fr.length = 0));
+    for (let t = Date.now(); Date.now() - t < 300000; await new Promise((r) => setTimeout(r, 1000)))
+      if ((await p.evaluate(() => window.__fr.length)) >= 8) break;
+    await p.screenshot({ path: `${prefix}_${v.n}_${tc}.png` });
+  }
+  if (process.env.TONES) await p.evaluate((t) => window.__zb.pipeline.setToneCurve(t), TONE || 'neutral');
+  await p.evaluate(`[...document.querySelectorAll('div,canvas')].forEach(d=>d.style.removeProperty('visibility'))`);
   console.log(v.n, JSON.stringify(st));
   results.push({ view: v.n, renderer: path.kind, reason: path.reason, tier: GFX, aa: AA || 'default', tone: TONE || 'default', ...st });
 }

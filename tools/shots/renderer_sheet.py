@@ -6,10 +6,13 @@ measured numbers, the score and the 'still differs' list.
   python3 tools/shots/renderer_sheet.py <sheet.json> <out dir>
 
 sheet.json:
-  {"views": [{"n": "pagoda_midday_east", "title": "...", "photo": "path.jpg", "photo_label": "...",
+  {"views": [{"n": "pagoda_midday_east", "title": "...", "photo": "set7/street/x.jpg", "photo_label": "...",
               "crop": [x, y, w, h],             # in the 1280 x 800 frame
               "score": {"before": 2.5, "webgl": 3, "webgpu": 2}, "differs": ["...", ...]}],
    "columns": [{"key": "before", "label": "...", "png": "dir/before_{n}.png", "stats": "dir/before_stats.json"}, ...]}
+Photos are look-only and never committed: "photo" is a path inside the refs-lookonly checkout. With
+ZB_REFS=<that checkout> the photo is drawn into the sheet (keep that sheet local); without it the column is a
+placeholder naming the file, so the committed sheet points at the reference without containing it.
 Needs Pillow.
 """
 import json
@@ -86,8 +89,19 @@ for v in cfg["views"]:
     y0 = PAD + 44
     for i, c in enumerate(cols + [{"key": "photo", "label": v.get("photo_label", "dated photo")}]):
         x = PAD + i * (COLW + PAD)
-        path = v.get("photo") if c["key"] == "photo" else c["png"].format(n=n)
-        if path and os.path.exists(path):
+        refs = os.environ.get("ZB_REFS")
+        if c["key"] == "photo":
+            path = os.path.join(refs, v["photo"]) if refs and v.get("photo") else None
+        else:
+            path = c["png"].format(n=n)
+        if c["key"] == "photo" and not path:
+            d.rectangle([x, y0, x + COLW, y0 + COLH], fill=(40, 40, 44), outline=(90, 90, 90))
+            d.text((x + 12, y0 + 10), "PHOTO (not embedded: look-only)", font=f_l, fill=(230, 230, 230))
+            ty = y0 + 50
+            for ln in wrap(d, f"refs-lookonly: {v.get('photo', '?')}", f_s, COLW - 24) + wrap(d, v.get("photo_label", ""), f_s, COLW - 24):
+                d.text((x + 12, ty), ln, font=f_s, fill=(200, 200, 200))
+                ty += 24
+        elif path and os.path.exists(path):
             im = Image.open(path)
             sheet.paste(fit(im, COLW, COLH), (x, y0))
             if crop and c["key"] != "photo":
