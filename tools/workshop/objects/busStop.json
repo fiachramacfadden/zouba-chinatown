@@ -1,0 +1,455 @@
+{
+ "title": "8. Bus stop, second pass: totem sign, route panel, roof, glass, benches, lights, night",
+ "noBefore": true,
+ "shots": {
+  "context": {
+   "pos": [
+    7.6,
+    1.65,
+    7.0
+   ],
+   "target": [
+    1.4,
+    1.5,
+    -0.4
+   ],
+   "fov": 58
+  },
+  "threeq": {
+   "pos": [
+    -3.9,
+    1.5,
+    1.5
+   ],
+   "target": [
+    -1.5,
+    0.85,
+    -1.1
+   ],
+   "fov": 52
+  },
+  "close": {
+   "pos": [
+    -1.75,
+    0.78,
+    -0.4
+   ],
+   "target": [
+    -1.15,
+    0.42,
+    -0.95
+   ],
+   "fov": 46
+  },
+  "rake": {
+   "pos": [
+    0.9,
+    1.0,
+    0.0
+   ],
+   "target": [
+    -0.4,
+    0.45,
+    -0.98
+   ],
+   "fov": 46,
+   "sun": {
+    "az": 2.2,
+    "el": 0.2
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "sign": {
+   "pos": [
+    7.2,
+    2.35,
+    1.35
+   ],
+   "target": [
+    4.95,
+    2.4,
+    1.1
+   ],
+   "fov": 34
+  },
+  "foot": {
+   "pos": [
+    5.7,
+    0.45,
+    1.9
+   ],
+   "target": [
+    4.95,
+    0.1,
+    1.1
+   ],
+   "fov": 44
+  },
+  "panel": {
+   "pos": [
+    -2.9,
+    1.6,
+    -0.35
+   ],
+   "target": [
+    -3.2,
+    1.6,
+    -1.2
+   ],
+   "fov": 50
+  },
+  "roof": {
+   "pos": [
+    3.0,
+    5.2,
+    5.6
+   ],
+   "target": [
+    0.5,
+    2.8,
+    -0.2
+   ],
+   "fov": 44
+  },
+  "end": {
+   "pos": [
+    6.3,
+    1.5,
+    -0.3
+   ],
+   "target": [
+    3.6,
+    1.3,
+    -1.1
+   ],
+   "fov": 44
+  },
+  "under": {
+   "pos": [
+    1.6,
+    1.25,
+    1.3
+   ],
+   "target": [
+    -0.6,
+    2.7,
+    -0.5
+   ],
+   "fov": 62
+  },
+  "signBack": {
+   "pos": [
+    2.7,
+    2.1,
+    1.6
+   ],
+   "target": [
+    4.95,
+    1.7,
+    1.1
+   ],
+   "fov": 50
+  },
+  "signFull": {
+   "pos": [
+    8.6,
+    1.6,
+    1.9
+   ],
+   "target": [
+    4.95,
+    1.5,
+    1.1
+   ],
+   "fov": 44
+  },
+  "route": {
+   "pos": [
+    5.75,
+    1.14,
+    1.1
+   ],
+   "target": [
+    4.95,
+    1.125,
+    1.1
+   ],
+   "fov": 56
+  },
+  "roofRake": {
+   "pos": [
+    -6.5,
+    4.4,
+    3.2
+   ],
+   "target": [
+    0,
+    2.85,
+    -0.1
+   ],
+   "fov": 44,
+   "sun": {
+    "az": 1.2,
+    "el": 0.16
+   },
+   "envScale": 0.5,
+   "sunScale": 1.3
+  },
+  "underRake": {
+   "pos": [
+    -4.2,
+    1.5,
+    0.9
+   ],
+   "target": [
+    0,
+    2.72,
+    -0.2
+   ],
+   "fov": 56,
+   "sun": {
+    "az": 0.3,
+    "el": 0.12
+   },
+   "envScale": 0.6,
+   "sunScale": 1.3
+  },
+  "lamp": {
+   "pos": [
+    -1.75,
+    2.05,
+    0.35
+   ],
+   "target": [
+    -2.9,
+    2.68,
+    -0.42
+   ],
+   "fov": 44
+  },
+  "glass": {
+   "pos": [
+    0.6,
+    1.55,
+    0.7
+   ],
+   "target": [
+    -0.3,
+    1.5,
+    -1.25
+   ],
+   "fov": 50
+  },
+  "glassClose": {
+   "pos": [
+    0.25,
+    1.5,
+    -0.75
+   ],
+   "target": [
+    0.0,
+    1.5,
+    -1.25
+   ],
+   "fov": 46
+  },
+  "back": {
+   "pos": [
+    -5.5,
+    1.7,
+    -5.5
+   ],
+   "target": [
+    -0.5,
+    1.4,
+    -1.0
+   ],
+   "fov": 50
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:After_Singapore_Flyer_bus_stop_12-05-2024.jpg",
+   "date": "2024-05-12",
+   "licence": "CC BY-SA 4.0, LN9267",
+   "note": "set3/bus_stop_sg/bus_stop_sg_01.jpg: totem sign, shelter, benches, lit poster case (night)"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Robinson_Road_bus_stop_(Singapore)_11Jul2026.jpg",
+   "date": "2026-07-11",
+   "licence": "CC BY 4.0, RFNirmala",
+   "note": "set3/bus_stop_sg/bus_stop_sg_05.jpg: route panel in its case, lime grid, soffit strips, light fittings and conduit, fascia name plate"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Singapore_Expo_bus_stop_03-12-2024.jpg",
+   "date": "2024-12-03",
+   "licence": "CC BY-SA 4.0, LN9267",
+   "note": "set3/bus_stop_sg/bus_stop_sg_07.jpg: daylight colours of the sign livery, blue line on the post"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Singapore_Zoo_bus_stop_02-12-2024(2).jpg",
+   "date": "2024-12-02",
+   "licence": "CC BY-SA 4.0, LN9267",
+   "note": "set3/bus_stop_sg/bus_stop_sg_08.jpg: looked at, not used"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6351K_974_2024-08-03.jpg",
+   "date": "2024-08-02",
+   "licence": "Attribution (as stated on the file page)",
+   "note": "right edge, from above: a shelter roof of grey sheets with raised seams along its length and a plain fascia, round columns, a grey plank bench on round posts"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6352H_23_2024-01-25.jpg",
+   "date": "2024-01-25",
+   "licence": "Attribution (as stated on the file page), S5A-0",
+   "note": "right edge: the end of a shelter: round grey posts with a foot shroud, a framed end screen with a solid lower panel and glass above, a white roof fascia"
+  }
+ ],
+ "sheetExtra": [],
+ "numbers": [
+  "the stats lines above count the scene as shown: shelter, totem, nine printed quads (18 triangles), scenery (pad and road, 4 triangles, 1 canvas texture)",
+  "measured per piece (LOD 0 / 1 / 2): shelter steelwork {after-lod0.pieces.shelter}; roof {after-lod0.pieces.roof}; lamp diffusers {after-lod0.pieces.lamps}; glass {after-lod0.pieces.glass}; totem {after-lod0.pieces.sign} plus {after-lod0.pieces.signGlass} for its glazing",
+  "textures: two 1024 sets (busstop, busroof: albedo, normal, ORM each), the shared 256 powder-coat tile, one 512 glass canvas (shared by all stops), per stop two canvases (sign with fascia plate 512 x 1272, route panel 666 x 1024), shared by all stops two more (poster 768 x 1152, notices 666 x 1024). At most 4 samplers per material (glass 1, printed faces 1, lamp diffusers 0)",
+  "sign typeface loaded before drawing: {after-lod0.fontLoaded}; routes printed for this stop: {after-lod0.routes}"
+ ],
+ "fallsShort": [
+  "No photograph shows safety dots on a Singapore shelter's glass (the screens in bus_stop_sg_01.jpg are too small and dark to tell): the manifestation is a generic band, three staggered rows of 20 mm frosted dots at 40 mm pitch centred 1.5 m above the paving.",
+  "The top band of the totem carries the game's own amber road mark, not the transport authority's emblem (a real organisation's logo is not reproduced).",
+  "Route text: terminals and roads are real names written from general knowledge in the published format, not checked against current timetables; first and last buses, frequencies, fares and the code square are invented. The real panel's small print could not be read in the photograph, so line-by-line layout inside each row is ours.",
+  "Lettering is the bundled Rosario Medium (humanist, open licence) with the browser's sans for numerals; the real signs use a proprietary humanist sans with lining numerals of its own.",
+  "The shelter's plan (9 m, four round rear columns, flat cantilever roof with seamed sheets) is still the game's envelope with details from photographs of several different shelters; the totem and fittings come from two other stops. No single Chinatown shelter has been photographed, so this is a plausible composite, not a survey of one.",
+  "Seat: slat count, leg section and colour by day are assumptions (the only current photograph is at night and 45 px tall). Colours of posts and case frames by day are from bus_stop_sg_05.jpg and _07.jpg, not from the totem photographed at night.",
+  "Glass reflections come from the scene's environment map only: in the workshop that is open sky, so by day the panes show little; the fittings do reflect at night. No screen-space reflection of passing buses.",
+  "Night light on the ground comes from three point lights added by the workshop entry (buildBusStopLights); in the game the fittings would glow but light nothing until they are added to the lamp-light pool (see the note).",
+  "Soffit and deck are at 8.8 mm a texel (one 1024 set for the whole 9 m roof) and lean on the detail tile close up; the screen panels are at 3.5 x 10 mm a texel.",
+  "Not wired into the game (see docs/objects/notes/busStop.md). Not seen in the running game on a GPU."
+ ],
+ "sheetTop": [
+  {
+   "label": "TOTEM SIGN (rebuilt from set3/bus_stop_sg/bus_stop_sg_01.jpg): face, and the route panel in its case (layout from bus_stop_sg_05.jpg)",
+   "items": [
+    {
+     "img": "after-lod0-sign",
+     "w": "big",
+     "cap": "sign face, 2 m"
+    },
+    {
+     "img": "after-lod0-route",
+     "w": "big",
+     "cap": "route panel, 0.8 m"
+    }
+   ]
+  },
+  {
+   "label": "TOTEM whole, its other face with the notices, its foot; the same route panel in the shelter's case",
+   "items": [
+    {
+     "img": "after-lod0-signFull",
+     "w": "small",
+     "cap": "signFull"
+    },
+    {
+     "img": "after-lod0-signBack",
+     "w": "small",
+     "cap": "signBack (other face)"
+    },
+    {
+     "img": "after-lod0-foot",
+     "w": "small",
+     "cap": "foot"
+    },
+    {
+     "img": "after-lod0-panel",
+     "w": "small",
+     "cap": "panel (shelter case)"
+    }
+   ]
+  },
+  {
+   "label": "ROOF: from above (one deck surface, nothing repeats), raking light; from below (strips, fittings, conduit); a fitting",
+   "items": [
+    {
+     "img": "after-lod0-roof",
+     "w": "small",
+     "cap": "roof"
+    },
+    {
+     "img": "after-lod0-roofRake",
+     "w": "small",
+     "cap": "roofRake"
+    },
+    {
+     "img": "after-lod0-underRake",
+     "w": "small",
+     "cap": "underRake"
+    },
+    {
+     "img": "after-lod0-lamp",
+     "w": "small",
+     "cap": "lamp"
+    }
+   ]
+  },
+  {
+   "label": "GLASS with dots and reflection, close; roof from below; the back (downpipe, supply conduit)",
+   "items": [
+    {
+     "img": "after-lod0-glass",
+     "w": "small",
+     "cap": "glass"
+    },
+    {
+     "img": "after-lod0-glassClose",
+     "w": "small",
+     "cap": "glassClose 0.5 m"
+    },
+    {
+     "img": "after-lod0-under",
+     "w": "small",
+     "cap": "under"
+    },
+    {
+     "img": "after-lod0-back",
+     "w": "small",
+     "cap": "back"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT (the game's night; three point lights stand in for the lamp pool): fittings lit, glass reflecting them, cases lit from behind",
+   "items": [
+    {
+     "img": "after-lod0-context-night",
+     "w": "small",
+     "cap": "context, night"
+    },
+    {
+     "img": "after-lod0-threeq-night",
+     "w": "small",
+     "cap": "threeq, night"
+    },
+    {
+     "img": "after-lod0-lamp-night",
+     "w": "small",
+     "cap": "lamp, night"
+    },
+    {
+     "img": "after-lod0-signFull-night",
+     "w": "small",
+     "cap": "signFull, night"
+    }
+   ]
+  }
+ ],
+ "checked": [
+  "set3/bus_stop_sg/bus_stop_sg_01.jpg (After Singapore Flyer, 2024-05-12, night; sign at x 1420-1700, y 316-1362 of the 1920 x 1440 file): the sign is a TOTEM on two posts, not a flag on a pole. Outer width 256 px at the grid, height 1046 px: ratio 4.08 (perspective not corrected, about +-3%) -> built 0.74 m x 3.00 m (4.05). Post width 28 px of 256 = 0.11 -> 80 mm. Bands from the top as fractions of the height: mark band 0-0.063, pictogram band 0.063-0.134, code strip 0.134-0.150, name strip 0.150-0.176, service grid 0.190-0.268, two dark plates to 0.45, strip 0.45-0.475, glazed case 0.475-0.75, rail to 0.775, open legs below -> built 0.190, 0.215, 0.050, 0.075, 0.235, 0.550, 0.070, 0.900, 0.070, 0.605 m.",
+  "same photo, top of the sign enlarged 4x (panel 780 px wide): pictogram is a bus FRONT (body, destination slot, windscreen, two lamps, two wheels), 200 px wide = 0.256 of the panel -> 148 mm; stop code in white on the blue strip, digits 50 px = 37 mm; stop name dark on white below it; service grid 5 columns x 4 rows, rows 72 px = 54 mm (built 58.75), numbers dark bold, filled left to right then down (9 services occupy 2 rows; ours 6 occupy 1 row + 1). Case sheet is A1 portrait: 0.54 x 0.83 m opening. Round domed feet; a blue line down the outer side of the post (also on the pole of bus_stop_sg_07.jpg).",
+  "set3/bus_stop_sg/bus_stop_sg_07.jpg (S'pore Expo, 2024-12-03, daylight; older flag-type sign, same livery) for COLOURS, mean of masked pixels: pictogram plate #2b8fb1 -> #2389bb; code strip #0e80b5 -> #0e80b5; dark ground #144451 -> #15455a; mark band #235b66 -> #235b66; amber of the mark #d09118 -> #d99a1c. Its service plate is mint (#92e1ce, 3 columns): not built.",
+  "set3/bus_stop_sg/bus_stop_sg_05.jpg (Robinson Road, 2026-07-11): service grid lime #abd274 (x 420-480, y 590-640) -> #abd274, 5 columns as in _01. ROUTE PANEL (x 418-480, y 650-745, enlarged 5x): white sheet in a dark-framed glazed case, services in TWO COLUMNS of rows, each row a number box at the left and two or three lines of text to its right, rows tinted alternately -> built so (3 rows a column for 6 services, plus route line, times, fares, code square). The small print cannot be read at this size: wording is ours.",
+  "same photo, roof (x 320-1340, y 310-600): flat roof with a light plain fascia carrying the stop number and road in black capitals ('B03 ROBINSON RD', plate about 5.5 : 1) -> fascia plate 'B13 NEW BRIDGE RD' 1.12 x 0.14 m; soffit of linear strips running the length (7 to 8 joints across the depth) -> 9 strips of 288 mm with 8 mm gaps; LIGHT FITTINGS: weatherproof battens under the soffit near each column bay (3 visible), opal diffuser on a grey tray, toggle clips along the side (3 visible), a black flexible conduit looping from the end of each to a box on a surface run -> 3 fittings 1.27 m, 3 clips a side, flexible tail, boxes, 25 mm conduit on saddles.",
+  "set3/bus_stop_sg/bus_stop_sg_01.jpg, shelter at x 1290-1470, y 780-1060 (enlarged 5x): two benches end to end; flat seat about 45 px thick over legs 110 px (seat top about 0.47 m), two box legs each set in from the ends; the further bench has tube arm rests rising from the seat. Slat joints cannot be resolved: four slats are an assumption. Lit double-sided poster case standing clear of the columns; a lit fitting under the roof; glass rear screen with small stickers (not built).",
+  "set3/bus_stop_sg/bus_stop_sg_08.jpg (Singapore Zoo, 2024-12-02): bollards, purlin roof and pole-mounted service board of a different shelter type; looked at, not used. _02, _03, _06 (2004-2009) show the retired red and white operator plates and _04 the retired orange seats: not used. bus_stop_sg_07.jpg also shows a green public litter bin at x 500-670, y 895-1160 (useful for the litter-bin object).",
+  "bus_double/bus_double_4.jpg and bus_double_5.jpg (first pass): sheet roof with raised seams along its length, round columns with foot shrouds, framed screen with solid lower panel and glass above: kept."
+ ]
+}

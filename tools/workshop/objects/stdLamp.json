@@ -1,0 +1,285 @@
+{
+ "title": "2b. Standard galvanised street-lighting column: second pass, rebuilt to the columns found in the photographs' backgrounds",
+ "shots": {
+  "context": {
+   "pos": [
+    7.5,
+    1.65,
+    8.5
+   ],
+   "target": [
+    0,
+    4.9,
+    0.6
+   ],
+   "fov": 62
+  },
+  "threeq": {
+   "pos": [
+    1.7,
+    1.3,
+    -1.4
+   ],
+   "target": [
+    0,
+    0.8,
+    0
+   ],
+   "fov": 46
+  },
+  "close": {
+   "pos": [
+    0.52,
+    0.36,
+    -0.42
+   ],
+   "target": [
+    0.03,
+    0.2,
+    0
+   ],
+   "fov": 46
+  },
+  "rake": {
+   "pos": [
+    0.8,
+    1.72,
+    0.42
+   ],
+   "target": [
+    0.04,
+    1.55,
+    0
+   ],
+   "fov": 44,
+   "sun": {
+    "az": 2.4,
+    "el": 0.2
+   },
+   "envScale": 0.45,
+   "sunScale": 1.3
+  },
+  "head": {
+   "pos": [
+    2.8,
+    7.3,
+    3.9
+   ],
+   "target": [
+    0,
+    9.45,
+    1.1
+   ],
+   "fov": 34
+  },
+  "lantern": {
+   "pos": [
+    0.95,
+    8.0,
+    2.75
+   ],
+   "target": [
+    0,
+    9.78,
+    1.86
+   ],
+   "fov": 26
+  },
+  "joint": {
+   "pos": [
+    0.75,
+    2.5,
+    -0.55
+   ],
+   "target": [
+    0,
+    2.78,
+    0
+   ],
+   "fov": 40
+  },
+  "contextTwin": {
+   "pos": [
+    7.5,
+    1.65,
+    8.5
+   ],
+   "target": [
+    0,
+    4.9,
+    0.6
+   ],
+   "fov": 62
+  },
+  "door": {
+   "pos": [
+    -0.75,
+    0.95,
+    -1.0
+   ],
+   "target": [
+    0,
+    0.85,
+    0
+   ],
+   "fov": 40,
+   "sun": {
+    "az": -2.6,
+    "el": 0.5
+   }
+  },
+  "top": {
+   "pos": [
+    1.3,
+    10.9,
+    3.4
+   ],
+   "target": [
+    0,
+    9.8,
+    1.7
+   ],
+   "fov": 30
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_SBS_Transit_SG6347Z_974_2024-08-29_-_2.jpg",
+   "date": "2024-08-29",
+   "licence": "CC BY 4.0 (S5A-0)",
+   "note": "set2/bus_dd_enviro500/bus_dd_enviro500_03.jpg (= bus_double/bus_double_3.jpg): a column in the background at the right edge: flats, black foot, both joints, number label, arm let into the shaft"
+  },
+  {
+   "page": "set2/police/police_02.jpg (Singapore Police Force car; page listed in the look-only set's set2/REFS.md)",
+   "licence": "see set2/REFS.md",
+   "note": "two whole columns against the sky: quarter bend, outreach arm, flat lantern with photocell, banner frame"
+  },
+  {
+   "page": "set2/bus_dd_enviro500/bus_dd_enviro500_07.jpg (page in set2/REFS.md)",
+   "licence": "see set2/REFS.md",
+   "note": "lower shaft at the left edge: joint ring, a taped paper notice, foot in turf"
+  },
+  {
+   "page": "set3/bus_stop_sg/bus_stop_sg_01.jpg (page in set3/REFS.md)",
+   "licence": "see set3/REFS.md",
+   "note": "the same kind of column at night with its lantern lit"
+  }
+ ],
+ "baseNote": "origin/am-integrate2",
+ "sheetExtra": [
+  "head",
+  "joint",
+  "door",
+  "top"
+ ],
+ "numbers": [
+  "as shown: single arm with its own LED board and glass (led: true) and three number decals (2 triangles each). Column alone, LOD 0 / 1 / 2: single arm {after-lod0.column.single}, twin arm {after-lod0.column.twin}, without the LED parts (the default, as the game calls it today) {after-lod0.column.noLed}.",
+  "textures: slamp (albedo, normal, ORM at 1024), slamp_digits_a 256 (label figures, alpha), detail_galv 256 shared. At most 4 samplers on any material. The LED board and the flat glass use no texture (pattern, gasket and dust are drawn in the shader; the glass mirrors the scene's environment map).",
+  "night (led: true): setNight(true) lights the LED board (emissive 3.4; lens 0.6 and emitter 4 times that: about 13, bloom threshold 0.7). Light position for the game: SLAMP_LIGHTS.a = (0, 9.83, 1.87), .b = (0, 9.83, -1.87) m at scale 1 (4000 K, #fff1dc)."
+ ],
+ "fallsShort": [
+  "All four photographs show the column small and far away (23 to 50 px wide). Octagonal section, joint heights and label are measured from about 20 px; each could be out by 10 to 15 per cent. The assumed scale (0.17 m lower width; 2.4 m banner) is not confirmed by any dimensioned source.",
+  "Mounting height is NOT measured: the lantern is kept at 9.84 m (and 0.82 of that on side roads, as the game scales it) so the existing lens mesh and light positions still fit. police_02 suggests 7 to 8 m for that road.",
+  "Not in any photograph, kept generic: the service door and its locks (placed on the footway side at 0.62-1.08 m), the lantern's maker and underside (LED count and layout 4 x 9 are invented), the seam weld, the mortar haunch.",
+  "The banner frame and banners seen in police_02 and bus_stop_sg_01 are not built; the rub rings and one left-over tie mark where such straps sit.",
+  "Wear (white rust, runs under the joints, tape, tie marks, scuffs) is plausible, seeded, and the same on every column.",
+  "Flat glass: reflection and a dust film only, drawn in the shader; against a bright sky it reads mainly by its gasket. LOD 1 and 2 have the LED board without the glass.",
+  "The lantern's top face renders paler than the photo's (#aab2b6 seen from below against the sky).",
+  "Not yet seen in the running game on a GPU. The game still draws its own lens mesh; buildStdLamp is called there without `led`."
+ ],
+ "sheetMore": [
+  {
+   "label": "LANTERN from underneath (LED board behind flat glass in its gasket) and the twin-arm column",
+   "items": [
+    {
+     "img": "after-lod0-lantern",
+     "cap": "lantern",
+     "w": "big"
+    },
+    {
+     "img": "after-lod0-contextTwin",
+     "cap": "twin arm",
+     "w": "big"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT, LOD 0 (the workshop's night is the game's night; the pool on the ground is one spot that the WORKSHOP adds at SLAMP_LIGHTS, standing in for the game's light field)",
+   "items": [
+    {
+     "img": "after-lod0-context-night",
+     "cap": "context, night",
+     "w": "big"
+    },
+    {
+     "img": "after-lod0-lantern-night",
+     "cap": "lantern, night: 36 emitters",
+     "w": "big"
+    }
+   ]
+  },
+  {
+   "label": "NIGHT: head, LOD 1 and LOD 2",
+   "items": [
+    {
+     "img": "after-lod0-head-night",
+     "cap": "head",
+     "w": "small"
+    },
+    {
+     "img": "after-lod1-context-night",
+     "cap": "LOD 1",
+     "w": "small"
+    },
+    {
+     "img": "after-lod2-context-night",
+     "cap": "LOD 2",
+     "w": "small"
+    }
+   ]
+  }
+ ],
+ "refCrops": [
+  {
+   "file": "set2/police/police_02.jpg",
+   "box": [
+    760,
+    40,
+    1100,
+    720
+   ],
+   "credit": "set2/police/police_02.jpg (credit in set2/REFS.md)"
+  },
+  {
+   "file": "set2/bus_dd_enviro500/bus_dd_enviro500_03.jpg",
+   "box": [
+    1760,
+    600,
+    1900,
+    1220
+   ],
+   "credit": "SBS Transit SG6347Z 974 2024-08-29 - 2, S5A-0, CC BY 4.0"
+  },
+  {
+   "file": "set3/bus_stop_sg/bus_stop_sg_01.jpg",
+   "box": [
+    900,
+    300,
+    1250,
+    950
+   ],
+   "credit": "set3/bus_stop_sg/bus_stop_sg_01.jpg (credit in set3/REFS.md)"
+  }
+ ],
+ "refBeside": [
+  "head"
+ ],
+ "checked": [
+  "Every exterior photo of the look-only set was searched (about 160: all bus, taxi, police, car, van, bus-stop, signal, hawker, kiosk, lantern and street folders; the interior folders were skipped). The column stands in four backgrounds; no close-up exists.",
+  "set2/bus_dd_enviro500/bus_dd_enviro500_03.jpg, column at x 1805-1828, y 600-1160 (lower width 23 px = 0.17 m assumed, so 137 px/m): SECTION: at y 900 the pixels across read #97a2a6 #838e90 #95a0a2 then step to #666f74 #6f787f #7b848b #788188 #7a8187: a bright flat 6 px wide beside a darker one 14 px wide under an overcast sky, i.e. flats of a polygon, not a round tube's gradient. Built octagonal (was round). COLOUR: lit flat #899596, next flat #717c81; built zinc albedo about #949ca0 before weathering, metalness 0.62 x.",
+  "same photo: black foot from y 1122 to 1160 = 38 px = 0.28 m (#222c33); built 0.27 m. Shoulder of a short base length at y 1107 = 0.39 m; built 0.40 m. Joint of lower and upper lengths at y 780 = 2.77 m, width above/below 20/23 px = 0.86; built 2.80 m, 145/165 mm = 0.88. Number label x 1813-1820, y 923-968: 0.33 m tall, 0.4 of the column's width, centre 1.56 m, dark red with white figures '148' stacked; built 0.33 x 0.068 m at 1.57 m (#4c161e) with one decal per figure. A small red and white sticker just above the base shoulder: built.",
+  "same photo, top of the column at x 1700-1920, y 0-420: the arm is a ROUND tube let into the top of the shaft with a ring at the joint, tube/shaft width 22/38 = 0.58; built 76 mm tube in a 120 mm (across flats) shaft top = 0.63.",
+  "set2/police/police_02.jpg, column at x 985-995, y 90-560 with a banner 50 x 159 px (2.4 m tall assumed, so 66 px/m): straight shaft, ONE quarter bend of about 59 px = 0.9 m radius, then a straight outreach; column axis to lantern tip 136 px = 2.05 m; lantern a slim flat tapered shell about 0.4 m long as seen (oblique) with a small knob on top at the arm end. Built: radius 0.90 m, tip at 2.18 m, shell 0.78 x 0.34 m (kept from the earlier model so the game's lens mesh still fits), photocell on top. No flange or holding-down bolts are visible in any of the four photos (foot in turf): the earlier flange plate and four bolts are removed; a small mortar haunch stands in for paving.",
+  "set2/bus_dd_enviro500/bus_dd_enviro500_07.jpg, x 140-180: the joint shows as a ring; an A4 notice is taped at about 1.3 m: built as tape tabs and a cleaner rectangle. set3/bus_stop_sg/bus_stop_sg_01.jpg: lit lantern at night (a white glare, no detail)."
+ ]
+}
