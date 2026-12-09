@@ -11,6 +11,7 @@ import { BUDGETS, crowdClock, rng, type DayKind, type Who } from './crowdPlan';
 import { dressRbAttire } from '../rbAttire';
 import { RB_POOL } from '../crowdCatalog';
 import type { Archetype, Look, LookRole, RbMakeOpts } from '../peopleLook';
+import { lowTierNow } from '../objects/switch';
 
 export function heroCrowdOn(): boolean {
   if (typeof location === 'undefined') return false;
@@ -18,7 +19,9 @@ export function heroCrowdOn(): boolean {
   if (q === '1') return true;
   if (q === '0') return false;
   try {
-    return localStorage.getItem('zb.heroCrowd') === '1';
+    const ls = localStorage.getItem('zb.heroCrowd');
+    if (ls !== null) return ls === '1';
+    return !lowTierNow(); // on by default above the low tier
   } catch {
     return false;
   }

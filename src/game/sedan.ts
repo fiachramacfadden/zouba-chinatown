@@ -184,7 +184,8 @@ export function plateTexture(text: string, style: 'black' | 'wy') {
 let heroSedan: ((o: { plate: string; sign?: TaxiSign }) => SedanParts) | null = null;
 let heroPending: Promise<void> | null = null;
 export function heroTaxiReady(): Promise<void> {
-  if (typeof location === 'undefined' || !/[?&]heroTaxi=1\b/.test(location.search)) return Promise.resolve();
+  // on by default; ?heroTaxi=0 or localStorage zb.heroTaxi = '0' keeps the standard taxi
+  if (typeof location === 'undefined' || /[?&]heroTaxi=0\b/.test(location.search) || (!/[?&]heroTaxi=1\b/.test(location.search) && localStorage.getItem('zb.heroTaxi') === '0')) return Promise.resolve();
   return (heroPending ??= import('./vehicles/hero/game')
     .then((m) => m.prepareHeroTaxi())
     .then((build) => { heroSedan = build; })

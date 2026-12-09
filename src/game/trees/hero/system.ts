@@ -26,7 +26,7 @@ export function heroTreesEnabled() {
   try {
     const q = new URLSearchParams(location.search).get('herotrees');
     if (q != null) return q === '1';
-    return localStorage.getItem('zb.heroTrees') === '1';
+    return localStorage.getItem('zb.heroTrees') !== '0'; // on by default (its own low tier)
   } catch {
     return false;
   }

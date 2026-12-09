@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { ROOM_MAX, type ShopType, type ShopfrontSpec, type ShutterState } from './objects/shopfront';
 import { buildShopfront, setShopfrontNight, shopfrontGeometry, shopfrontMaterial, type MatKey } from './objects/shopfrontBuild';
+import { lowTierNow } from './objects/switch';
 
 export type HeroTier = 'low' | 'medium' | 'high';
 /** camera distances (m) to the opening at which the hero and near levels are used, and how many are kept built */
@@ -36,7 +37,8 @@ export function heroShopfrontEnabled(): boolean {
   try {
     if (typeof location !== 'undefined') {
       const q = new URLSearchParams(location.search).get('heroShopfront');
-      enabled = q !== null ? q !== '0' : localStorage.getItem('zb.heroShopfront') === '1';
+      const ls = localStorage.getItem('zb.heroShopfront');
+      enabled = q !== null ? q !== '0' : ls !== null ? ls === '1' : !lowTierNow(); // on by default above the low tier
     }
   } catch { /* no storage: off */ }
   return enabled;

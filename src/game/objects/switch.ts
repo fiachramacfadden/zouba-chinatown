@@ -8,7 +8,7 @@ export function heroObjectsEnabled(): boolean {
   try {
     if (/[?&]heroObjects=1/.test(location.search)) return true;
     if (/[?&]heroObjects=0/.test(location.search)) return false;
-    return localStorage.getItem('zb.heroObjects') === '1';
+    return localStorage.getItem('zb.heroObjects') !== '0'; // on by default
   } catch {
     return false;
   }

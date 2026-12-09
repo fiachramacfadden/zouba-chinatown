@@ -6,6 +6,7 @@ import { buildRoof, finial, fitRoof, type RoofSpec } from './roof';
 import { nameBoard } from './nameBoard';
 import { setHeroLights, type HeroLight } from './heroMaterials';
 import { lion, lionGeometry } from './lion';
+import { lowTierNow } from '../../objects/switch';
 
 /**
  * Buddha Tooth Relic Temple and Museum, 288 South Bridge Road (completed 2007, Tang style): the
@@ -375,12 +376,14 @@ function spire(B: Batch, x: number, y: number, z: number, h: number) {
 
 // ------------------------------------------------------------------ game integration
 
-/** Opt-in switch: ?heroTemple=1, or localStorage zb.heroTemple = '1'. Off by default. */
+/** Switch: ?heroTemple=1/0, or localStorage zb.heroTemple = '1'/'0'. On by default above the low tier. */
 export function heroTempleEnabled(): boolean {
   try {
     const q = new URLSearchParams(location.search).get('heroTemple');
     if (q !== null) return q === '1' || q === 'true';
-    return localStorage.getItem('zb.heroTemple') === '1';
+    const ls = localStorage.getItem('zb.heroTemple');
+    if (ls !== null) return ls === '1';
+    return !lowTierNow();
   } catch {
     return false;
   }

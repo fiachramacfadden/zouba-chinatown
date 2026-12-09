@@ -4,7 +4,7 @@ export function heroGroundEnabled(): boolean {
   try {
     if (/[?&]heroGround=1/.test(location.search)) return true;
     if (/[?&]heroGround=0/.test(location.search)) return false;
-    return localStorage.getItem('zb.heroGround') === '1';
+    return localStorage.getItem('zb.heroGround') !== '0'; // on by default
   } catch {
     return false;
   }

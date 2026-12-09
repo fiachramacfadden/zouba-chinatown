@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { HeroBuilt } from './build';
 import type { HeroLod, HeroUnit } from './types';
+import { lowTierNow } from '../../objects/switch';
 
 // The switch that swaps hero units into the street. Off by default.
 //   ?hero=1 in the address, or localStorage 'zb.hero' = '1'; ?hero=row (or 'row') also swaps its neighbours
@@ -40,7 +41,8 @@ export function heroEnabled(): boolean {
   if (enabled !== null) return enabled;
   try {
     const q = new URLSearchParams(location.search);
-    const v = q.get('hero') ?? localStorage.getItem('zb.hero');
+    // on by default as the whole row above the low tier; ?hero=0 turns it off
+    const v = q.get('hero') ?? localStorage.getItem('zb.hero') ?? (lowTierNow() ? '0' : 'row');
     enabled = v === '1' || v === 'row';
     wholeRow = v === 'row';
   } catch {

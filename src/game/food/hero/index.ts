@@ -44,8 +44,9 @@ interface Slot {
 
 function readSwitch(): boolean {
   try {
-    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('herofood') === '1') return true;
-    return typeof localStorage !== 'undefined' && localStorage.getItem('zb.heroFood') === '1';
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('herofood') : null;
+    if (q !== null) return q === '1';
+    return typeof localStorage === 'undefined' || localStorage.getItem('zb.heroFood') !== '0'; // on by default
   } catch {
     return false;
   }

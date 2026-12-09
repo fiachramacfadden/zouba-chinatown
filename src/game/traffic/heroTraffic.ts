@@ -35,7 +35,7 @@ export function heroTrafficOn() {
   try {
     const q = new URLSearchParams(location.search).get('heroTraffic');
     if (q !== null) return q !== '0';
-    return localStorage.getItem('zb.heroTraffic') === '1';
+    return localStorage.getItem('zb.heroTraffic') !== '0'; // on by default (its own tier table)
   } catch {
     return false;
   }
