@@ -92,8 +92,9 @@ uniform float uFlN; uniform float uFlAmt;`
 }
 
 // 5000-5500 K LED panels and a ~6000 K porch light, as linear RGB
-const K5200: [number, number, number] = [1.0, 0.88, 0.76];
-const K6000: [number, number, number] = [1.0, 0.93, 0.88];
+// neutral, not warm: the 2023 photos read cool-white with saturated figures
+const K5200: [number, number, number] = [1.0, 0.95, 0.9];
+const K6000: [number, number, number] = [0.96, 0.97, 1.0];
 
 /**
  * Sri Mariamman's gateway floodlighting, from the night photographs (Commons, Wikimania 2023, "Sri Mariamman
@@ -102,11 +103,11 @@ const K6000: [number, number, number] = [1.0, 0.93, 0.88];
  * porch downlight under the door lintel. Positions from the landmark model (am-landmarks).
  */
 export const SRI_MARIAMMAN_FLOODS: Flood[] = [
-  { p: [-97.94, 6.75, 178.24], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 5.0, inner: 28, outer: 55, reach: 9 },
-  { p: [-99.16, 6.75, 185.34], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 5.0, inner: 28, outer: 55, reach: 9 },
-  { p: [-98.34, 6.75, 180.2], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 3.2, inner: 24, outer: 50, reach: 9 },
-  { p: [-98.88, 6.75, 183.36], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 3.2, inner: 24, outer: 50, reach: 9 },
-  { p: [-95.4, 6.75, 178.3], aim: [-95.0, 14.5, 179.3], color: K5200, intensity: 2.6, inner: 20, outer: 45, reach: 8 },
-  { p: [-96.6, 6.75, 186.2], aim: [-96.2, 14.5, 185.2], color: K5200, intensity: 2.6, inner: 20, outer: 45, reach: 8 },
+  { p: [-97.94, 6.75, 178.24], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 3.3, inner: 28, outer: 55, reach: 9 },
+  { p: [-99.16, 6.75, 185.34], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 3.3, inner: 28, outer: 55, reach: 9 },
+  { p: [-98.34, 6.75, 180.2], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 2.1, inner: 24, outer: 50, reach: 9 },
+  { p: [-98.88, 6.75, 183.36], aim: [-97.2, 11.6, 182.0], color: K5200, intensity: 2.1, inner: 24, outer: 50, reach: 9 },
+  { p: [-95.4, 6.75, 178.3], aim: [-95.0, 14.5, 179.3], color: K5200, intensity: 1.7, inner: 20, outer: 45, reach: 8 },
+  { p: [-96.6, 6.75, 186.2], aim: [-96.2, 14.5, 185.2], color: K5200, intensity: 1.7, inner: 20, outer: 45, reach: 8 },
   { p: [-97.86, 5.2, 181.91], aim: [-97.6, 0.2, 181.95], color: K6000, intensity: 1.2, inner: 35, outer: 70, reach: 3 },
 ];
