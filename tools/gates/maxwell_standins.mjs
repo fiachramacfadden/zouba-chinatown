@@ -104,6 +104,15 @@ try {
   await W(4000);
   const start = await p.evaluate(() => ({ ...window.__standIn, bad: window.__standIn.bad.length, cam: window.__zb.camera.position.toArray().map((x) => +x.toFixed(1)) }));
   console.log('start', JSON.stringify(start));
+  // the owner's path: teleport to a stall in the hall (as the ordering does) and look from the first frame there
+  const tp = await p.evaluate(async () => {
+    if (!window.__prog?.order?.tp) return 'no teleport hook';
+    const before = window.__standIn.hallFrames;
+    window.__prog.order.tp('tiantian');
+    await new Promise((r) => setTimeout(r, 4000));
+    return `hall frames after the teleport ${window.__standIn.hallFrames - before}`;
+  });
+  console.log('teleport:', tp);
   // the walk: from 70 m out along the hall's long axis, into the middle, then down an aisle and back (camera only)
   const walk = await p.evaluate(async () => {
     const z = window.__zb;
@@ -123,7 +132,28 @@ try {
     return pts.length;
   });
   await W(500);
-  const res = await p.evaluate(() => window.__standIn);
+  const res = await p.evaluate(() => ({ ...window.__standIn, bad: [...window.__standIn.bad] }));
+  // the checker must see stand-ins when they are there: drop the dressing (and keep it from coming back),
+  // stand in the hall, and expect failures
+  const neg = await p.evaluate(async () => {
+    const z = window.__zb;
+    const before = window.__standIn.bad.length;
+    z.updateMaxwellDressing = () => {};
+    z.mxDressing?.dispose?.();
+    z.mxDressing = null;
+    window.__mxDressing = null;
+    const lod = z.scene.getObjectByName('maxwellStallLod');
+    lod?.traverse((o) => { if (o.userData.mxZone >= 0) o.visible = true; });
+    const cx = -24.5, cz = -69.4, ry = 0.721;
+    const L = (lx, lz) => [cx + Math.cos(ry) * lx + Math.sin(ry) * lz, cz - Math.sin(ry) * lx + Math.cos(ry) * lz];
+    const [x, zz] = L(11, 0), [x2, z2] = L(11, -8);
+    z.debugCam([x, 1.6, zz], [x2, 1.5, z2], 60);
+    await new Promise((r) => setTimeout(r, 1500));
+    z.debugCam(null);
+    return window.__standIn.bad.length - before;
+  });
+  console.log('negative control (dressing removed):', neg, 'frame(s) flagged');
+  if (!neg) { console.log('FAIL the check did not see the far stand-ins with the dressing removed: it is blind'); fail++; }
   console.log('walk points', walk, 'frames', res.frames, 'hall frames', res.hallFrames, 'first hall frame', res.firstHall);
   if (!res.hallFrames) { console.log('FAIL the hall was never in view: the check saw nothing'); fail++; }
   for (const x of res.bad) console.log('  ', x);
