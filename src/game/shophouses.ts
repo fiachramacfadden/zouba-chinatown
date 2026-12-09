@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyScan } from './scanMat';
 import { clutterLayer } from './props/clutter';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
@@ -2228,7 +2229,9 @@ export async function buildShophouseLayer(
   add(bladeB, dayBounce(std({ map: atl.blades, emissiveMap: atl.blades, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22, roughness: 0.5 })), false, false, 'signs-blade');
   add(upperB, plasterize(std({ map: atl.upper, vertexColors: true }), { detail: 0.6, base: 0 }), true, true, 'upper');
   add(goodsB, dayBounce(std({ map: atl.goods, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: atl.goods, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.2 })), false, false, 'goods');
-  floorB.forEach((fb, k) => add(fb, std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false, false, 'ffw-floor'));
+  // ?scanMat=1: each tile's surface from a scanned glazed terracotta (ambientCG GlazedTerracotta001) over the
+  // painted tile layout and colours (uv is in units of 0.8 m, the scan covers 1.2 m)
+  floorB.forEach((fb, k) => add(fb, applyScan(std({ map: atl.floors[k], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'clay_tile', { per: 1.5, hex: 0.6, albedo: 0.8, hue: 0.15, normal: 0.6, ao: 0.6 }), false, false, 'ffw-floor'));
   const plasterMat = plasterize(std({ vertexColors: true }));
   add(plasterB, plasterMat, true, true, 'plaster', 0, 240); // casts shadows
   add(brickB, brickMaterial(), true, true, 'brick', 0, 240);
@@ -2284,6 +2287,9 @@ export async function buildShophouseLayer(
         .replace('#include <common>', '#include <common>\nuniform float fkNight;')
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.13 * (1.0 - fkNight);');
     };
+    // ?scanMat=1: scanned painted timber (ambientCG PaintedWood005) under each leaf's own paint colour; the leaf
+    // has no uv, so it is mapped in its unit object space (about 0.6 m wide, 2.4 m tall)
+    applyScan(mat, 'timber', { uv: 'objectXY', per: 2.0, perV: 0.5, hex: 0.6, albedo: 0.9, hue: 0, normal: 1, ao: 0.7, macro: 0.6 });
     const LCELL = 96;
     const cells = new Map<number, typeof leaves>();
     for (const l of leaves) {

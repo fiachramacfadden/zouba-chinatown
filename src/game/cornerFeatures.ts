@@ -146,7 +146,7 @@ function buildYaKun(): THREE.Group {
   rg.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3));
   rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
   rg.computeVertexNormals();
-  const roofMat = clayRoofMaterial().clone();
+  const roofMat = clayRoofMaterial(); // a new material per call
   roofMat.side = THREE.DoubleSide;
   const rm = new THREE.Mesh(rg, roofMat);
   rm.castShadow = rm.receiveShadow = true;

@@ -4,6 +4,7 @@ import { queueStaticCollider } from './busStop';
 import { buildStreetFurniture } from './streetFurniture';
 import { buildParkedCars, type ParkingBay } from './parkedCars';
 import { makeAsphaltMaterial, weatherKerb, ZB_NOISE } from './roadSurface';
+import { SCAN_MAT, SCAN_GLSL, scanSet, applyScan } from './scanMat';
 import { buildLtaPaint, type LtaRoadData } from './ltaRoadPaint';
 import { inRing, type KerbIsland } from './kerbIslands';
 
@@ -264,7 +265,10 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   // one atlas pair for both sets (2048 x 1024: grey left, 3.5 m square; terracotta right, 1.6 m square), so the
   // ground stays within the sampler budget next to the shadow, AO and GI textures: colour, and normal XY with
   // roughness in blue
-  const paveC = scan('pave_atlas_diff.jpg', true), paveNR = scan('pave_atlas_nr.jpg', false);
+  // ?scanMat=1: the same two ambientCG sets from the scanned-material library (KTX2 with mips, tiered), with a
+  // world-space macro variation on top so the 3.5 m and 1.6 m repeats do not read down a street
+  const paveScan = SCAN_MAT ? scanSet('pave_atlas') : null;
+  const paveC = paveScan ? null : scan('pave_atlas_diff.jpg', true), paveNR = paveScan ? null : scan('pave_atlas_nr.jpg', false);
   const plaza = repTex(graniteSlabCanvas());
   // placeholder mask: everything is footpath until the roads load
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -273,8 +277,8 @@ export function createStreetGround(scene: THREE.Scene): StreetGround {
   const uniforms = {
     uMask: { value: blank as THREE.Texture },
     uMB: { value: new THREE.Vector3(MASK_MIN, MASK_MIN, MASK_SIZE) },
-    uPaveC: { value: paveC },
-    uPaveNR: { value: paveNR },
+    uPaveC: paveScan ? paveScan.c : { value: paveC as THREE.Texture },
+    uPaveNR: paveScan ? paveScan.n : { value: paveNR as THREE.Texture },
     uGreySeg: { value: PAGODA_GREY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uInlaySeg: { value: TRENGGANU_INLAY.map(([a, b]) => new THREE.Vector4(a[0], a[1], b[0], b[1])) },
     uPlaza: { value: plaza },
@@ -318,6 +322,7 @@ float paveSegD(vec2 p, vec4 s, out float t) {
 }
 uniform vec4 uPlazaRect[4]; uniform float uPlazaAng[4];
 ${ZB_NOISE}
+${paveScan ? SCAN_GLSL : ''}
 vec3 paveBump(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float fd) {
   vec3 vSigmaX = normalize(dFdx(surf_pos));
   vec3 vSigmaY = normalize(dFdy(surf_pos));
@@ -454,7 +459,9 @@ if (!(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > 45.0 && pw.x < 125.0 
 // Telok Ayer St by Thian Hock Keng: plain grey granite-concrete slabs, not brick (Street View)
 if (mk.b < 0.5 && !(onRamp > 0.5 && dd < 0.8) && inPlaza < 0.5 && pw.x > -385.0 && pw.x < -285.0 && pw.y > -60.0 && pw.y < 60.0)
   { pc = vec3(0.30, 0.297, 0.285) * (0.8 + 0.3 * texture2D(uPlaza, pw / 1.2).g); pk = 3; }
-// scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
+${paveScan ? `// tonal drift that never repeats (laying batches, wear): world-space macro variation on the paver sets
+if (pk < 3) pc *= mix(vec3(1.0), vec3(smMacro(pw * 0.8)) * vec3(1.0, 0.995, 0.985), 0.9);
+` : ''}// scanned normal and roughness for the paver sets; the rest keeps the colour-derived bump
 float zbPaveR = slab ? slabR : 0.86;
 vec3 zbPaveN = vec3(0.0, 1.0, 0.0);
 if (pk < 3) {
@@ -1186,8 +1193,11 @@ export function buildStreetscape(
   kerbGeo.setAttribute('position', new THREE.Float32BufferAttribute(kerbB.pos, 3));
   kerbGeo.setAttribute('normal', new THREE.Float32BufferAttribute(kerbB.nor, 3));
   kerbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(kerbB.uv, 2));
-  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.82 });
+  // ?scanMat=1: scanned precast concrete (ambientCG Concrete034) under the same weathering, in place of the
+  // speckled canvas (uv: x metres along the kerb, y about 0.45 m across the face, chamfer and top)
+  const kerbMat = SCAN_MAT ? new THREE.MeshStandardMaterial({ color: '#7d7b76', roughness: 0.82 }) : new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.82 });
   weatherKerb(kerbMat, false);
+  applyScan(kerbMat, 'kerb', { per: 1.6, perV: 1.6 / 0.45, hex: 0.6, albedo: 1, hue: 0.3, normal: 1.2 });
   const kerbMesh = new THREE.Mesh(kerbGeo, kerbMat);
   kerbMesh.receiveShadow = true;
   kerbMesh.castShadow = true;
@@ -1201,6 +1211,7 @@ export function buildStreetscape(
     t.repeat.set(0.5, 1); // 1 m painted blocks
     const bwMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
     weatherKerb(bwMat, true);
+    applyScan(bwMat, 'kerb', { per: 1.6, perV: 1.6 / 0.45, hex: 0.6, albedo: 0.7, hue: 0, normal: 1.2 });
     const m = new THREE.Mesh(g, bwMat);
     m.receiveShadow = m.castShadow = true;
     m.name = 'kerbBlackWhite';

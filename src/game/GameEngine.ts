@@ -85,6 +85,7 @@ import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
 import { installShaderGuard, samplerAudit } from './shaderGuard';
+import { initScanMat } from './scanMat';
 import { installAttributeGuard } from './attrGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
@@ -712,6 +713,8 @@ export class GameEngine {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
     installShaderGuard(this.renderer, () => this.scene ?? null);
+    // scanned PBR materials (?scanMat=1): the KTX2 transcoder needs the renderer to pick a GPU format
+    initScanMat(this.renderer);
     installAttributeGuard(() => this.scene ?? null);
     (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.

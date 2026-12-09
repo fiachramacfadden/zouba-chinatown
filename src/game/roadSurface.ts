@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SCAN_MAT, SCAN_GLSL, scanSet } from './scanMat';
 
 // Weathered Singapore carriageway asphalt, all in one shader on the existing road ribbons.
 //
@@ -25,8 +26,9 @@ function roadTextures() {
     return t;
   };
   shared = {
-    fine: ld('/textures/pbr/asphalt_fine.jpg'),
-    fineNor: ld('/textures/pbr/asphalt_fine_nor.jpg'),
+    // with ?scanMat=1 the scan library replaces these two: do not load them as well
+    fine: SCAN_MAT ? new THREE.Texture() : ld('/textures/pbr/asphalt_fine.jpg'),
+    fineNor: SCAN_MAT ? new THREE.Texture() : ld('/textures/pbr/asphalt_fine_nor.jpg'),
     damage: ld('/textures/pbr/road_damage.webp'),
   };
   return shared;
@@ -69,9 +71,13 @@ export function makeAsphaltMaterial(opts: AsphaltOptions = {}) {
     polygonOffsetUnits: opts.polygonOffset ? -1 : 0,
   });
   const gutter = !!opts.mask;
+  // ?scanMat=1: Poly Haven asphalt_pit_lane from the scanned-material library (KTX2, tiered): tone from its
+  // albedo, roughness and height from its packed map, hex-tiled so the 2 m repeat never lines up
+  const scan = SCAN_MAT ? scanSet('asphalt') : null;
   const uniforms = {
-    uFine: { value: tx.fine },
-    uFineNor: { value: tx.fineNor },
+    uFine: scan ? scan.m : { value: tx.fine },
+    uFineNor: scan ? scan.n : { value: tx.fineNor },
+    ...(scan ? { smC: scan.c } : {}),
     uDamage: { value: tx.damage },
     uRMask: { value: opts.mask ?? null },
     uRMB: { value: opts.maskBox ?? new THREE.Vector3(0, 0, 1) },
@@ -90,6 +96,7 @@ varying vec3 vRW;
 uniform sampler2D uFine, uFineNor, uDamage, uRMask;
 uniform vec3 uRMB;
 ${ZB_NOISE}
+${scan ? 'uniform sampler2D smC;\n' + SCAN_GLSL : ''}
 float zbRough; float zbHt; vec3 zbNW;`
       )
       .replace(
@@ -101,14 +108,20 @@ float zbRough; float zbHt; vec3 zbNW;`
   vec2 uvA = p * 0.5;
   vec2 uvB = RB * p * 0.4219 + vec2(0.37, 0.71);
   float bw = smoothstep(0.3, 0.7, zbN(p * 0.21 + 3.1));
-  vec3 fA = texture2D(uFine, uvA).rgb, fB = texture2D(uFine, uvB).rgb;
+${scan ? `  // scan albedo is sRGB-decoded by the GPU: back to the encoded tone the shader was tuned on (mean 0.5)
+  smHexSetup(uvA, 0.6);
+  vec3 fA = vec3(pow(smHex(smC).r, 1.0 / 2.2), smHex(uFine).gb);
+  vec3 smNA = smHexN(uFineNor);
+  smHexSetup(uvB, 0.6);
+  vec3 fB = vec3(pow(smHex(smC).r, 1.0 / 2.2), smHex(uFine).gb);
+  vec3 smNB = smHexN(uFineNor);` : `  vec3 fA = texture2D(uFine, uvA).rgb, fB = texture2D(uFine, uvB).rgb;`}
   vec3 fm = mix(fA, fB, bw);
   float kc = inversesqrt(bw * bw + (1.0 - bw) * (1.0 - bw));
   float agg = (fm.r - 0.5) * kc;          // aggregate tone, zero mean
   float rgh = (fm.g - 0.5) * kc;
   float fh = (fm.b - 0.5) * kc;          // aggregate height: ragged edges only
   zbHt = 0.0;
-  vec3 nA = texture2D(uFineNor, uvA).xyz * 2.0 - 1.0, nB = texture2D(uFineNor, uvB).xyz * 2.0 - 1.0;
+  vec3 nA = ${scan ? 'smNA' : 'texture2D(uFineNor, uvA).xyz * 2.0 - 1.0'}, nB = ${scan ? 'smNB' : 'texture2D(uFineNor, uvB).xyz * 2.0 - 1.0'};
   vec2 nBr = nB.xy * RB;                  // back into world axes
   vec2 nxy = mix(nA.xy, nBr, bw) * kc;
   zbNW = normalize(vec3(nxy.x, 1.0, nxy.y));

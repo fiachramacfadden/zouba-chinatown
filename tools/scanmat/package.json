@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Encoder for the scanned-material library (KTX2 / Basis). Install with: npm i --prefix tools/scanmat",
+  "dependencies": { "ktx2-encoder": "0.6.0" }
+}

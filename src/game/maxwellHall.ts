@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SCAN_MAT, applyScan } from './scanMat';
 import { weatherGrass } from './roadSurface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAXWELL_ROT_Y, maxwellLocalToWorldXZ } from './chinatownGps';
@@ -406,7 +407,8 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const fanWhite = new THREE.MeshStandardMaterial({ color: '#f2f2f0', roughness: 0.45 });
   const blackIron = new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.5 });
   // stall fronts: brushed stainless pilasters and fascias (was timber-brown)
-  const pilasterMat = new THREE.MeshStandardMaterial({ map: brushedSteelTex(), color: '#e4e7ea', roughness: 0.34, metalness: 0.62 });
+  // ?scanMat=1: scanned brushed stainless (ambientCG Metal009) in place of the drawn canvas
+  const pilasterMat = applyScan(new THREE.MeshStandardMaterial({ map: SCAN_MAT ? null : brushedSteelTex(), color: '#e4e7ea', roughness: 0.34, metalness: 0.62 }), 'steel', { per: 1, hex: 0.6, hue: 0, macro: 0.4 });
   // stall-block end walls: glazed 150 mm tiles at real scale
   const endTile = (w: number) => {
     const t = ceramicWallTex();
@@ -443,7 +445,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.35 });
   })();
   const pipeMat = new THREE.MeshStandardMaterial({ color: '#8a8f93', metalness: 0.6, roughness: 0.4 });
-  const stainless = new THREE.MeshStandardMaterial({ map: brushedSteelTex(), color: '#eef1f4', metalness: 0.72, roughness: 0.3 });
+  const stainless = applyScan(new THREE.MeshStandardMaterial({ map: SCAN_MAT ? null : brushedSteelTex(), color: '#eef1f4', metalness: 0.72, roughness: 0.3 }), 'steel', { per: 1, hex: 0.6, hue: 0, macro: 0.4 });
   // display-case glass: nearly clear, read through its reflections and the steel frame round it
   const glassMat = new THREE.MeshPhysicalMaterial({ color: '#f4fbff', transparent: true, opacity: 0.06, roughness: 0.02, metalness: 0, transmission: 0, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false });
   const fridgeMat = new THREE.MeshStandardMaterial({ color: '#f5f5f5', roughness: 0.35 });
@@ -480,13 +482,14 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
 
   // ---------------- Floors ----------------
   {
-    const fm = new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // ?scanMat=1: scanned glazed terracotta surface on every tile (world XZ, 1.2 m per repeat = one tile)
+    const fm = applyScan(new THREE.MeshStandardMaterial({ map: beige, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'clay_tile', { uv: 'worldXZ', per: 1.2, hex: 0.6, albedo: 0.7, hue: 0.1, normal: 0.6, ao: 0.6 });
     const f = new THREE.Mesh(new THREE.PlaneGeometry(39.2, HALL_HALF_LEN * 2), fm);
     f.rotation.x = -Math.PI / 2;
     f.position.set(0, F + 0.006, 0);
     f.receiveShadow = true;
     mg.add(f);
-    const tm = new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const tm = applyScan(new THREE.MeshStandardMaterial({ map: terra, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'clay_tile', { uv: 'worldXZ', per: 1.2, hex: 0.6, albedo: 0.8, hue: 0.2, normal: 0.6, ao: 0.6 });
     for (const ac of [-AISLE_CENTER, AISLE_CENTER]) {
       for (const half of [-1, 1]) {
         const t = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 31.0), tm);

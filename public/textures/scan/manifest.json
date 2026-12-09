@@ -1,0 +1,240 @@
+{
+ "generated": "2026-12-09",
+ "tiers": {
+  "high": 2048,
+  "medium": 1024,
+  "low": 512
+ },
+ "materials": {
+  "plaster": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.4081,
+    0.3653,
+    0.3521
+   ],
+   "meanRough": 0.919,
+   "tile": 2.4,
+   "texelsPerMetre": 426.7,
+   "cls": "shophouse lime plaster (painted over)",
+   "files": {
+    "1024/plaster_c.ktx2": 208652,
+    "1024/plaster_n.ktx2": 894959,
+    "1024/plaster_m.ktx2": 7714,
+    "512/plaster_c.ktx2": 70615,
+    "512/plaster_n.ktx2": 170891,
+    "512/plaster_m.ktx2": 2006
+   },
+   "maps": "cnm"
+  },
+  "pave_atlas": {
+   "source": "repo-1k",
+   "sourcePx": [
+    2048,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "maps": "cn",
+   "meanAlbedoLinear": [
+    0.2564,
+    0.1735,
+    0.159
+   ],
+   "meanRough": 0.518,
+   "tile": 3.5,
+   "texelsPerMetre": 292.6,
+   "cls": "the two paver sets packed side by side as the ground shader samples them (left PavingStones110, right PavingStones114; colour with AO baked, and normal XY + roughness)",
+   "files": {
+    "1024/pave_atlas_c.ktx2": 425214,
+    "1024/pave_atlas_n.ktx2": 1894186,
+    "512/pave_atlas_c.ktx2": 128751,
+    "512/pave_atlas_n.ktx2": 387532
+   }
+  },
+  "asphalt": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.22,
+    0.22,
+    0.22
+   ],
+   "meanRough": 0.5,
+   "tile": 2,
+   "texelsPerMetre": 512,
+   "cls": "carriageway asphalt aggregate",
+   "files": {
+    "1024/asphalt_c.ktx2": 227225,
+    "1024/asphalt_n.ktx2": 1176399,
+    "1024/asphalt_m.ktx2": 291997,
+    "512/asphalt_c.ktx2": 81526,
+    "512/asphalt_n.ktx2": 270752,
+    "512/asphalt_m.ktx2": 95326
+   },
+   "maps": "cnm"
+  },
+  "kerb": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    512
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.4818,
+    0.4818,
+    0.4818
+   ],
+   "meanRough": 0.516,
+   "tile": 2,
+   "texelsPerMetre": 512,
+   "cls": "precast concrete kerbs and drain covers",
+   "files": {
+    "1024/kerb_c.ktx2": 101094,
+    "1024/kerb_n.ktx2": 442536,
+    "1024/kerb_m.ktx2": 43345,
+    "512/kerb_c.ktx2": 35343,
+    "512/kerb_n.ktx2": 118079,
+    "512/kerb_m.ktx2": 16898
+   },
+   "maps": "cnm"
+  },
+  "clay_tile": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.5852,
+    0.5852,
+    0.5852
+   ],
+   "meanRough": 0.141,
+   "tile": 1.2,
+   "texelsPerMetre": 853.3,
+   "cls": "quarry and glazed floor tiles (five-foot ways, Maxwell floor): surface of one tile, laid on a grid in the shader",
+   "files": {
+    "1024/clay_tile_c.ktx2": 203810,
+    "1024/clay_tile_n.ktx2": 444931,
+    "1024/clay_tile_m.ktx2": 60602,
+    "512/clay_tile_c.ktx2": 78168,
+    "512/clay_tile_n.ktx2": 148069,
+    "512/clay_tile_m.ktx2": 21290
+   },
+   "maps": "cnm"
+  },
+  "steel": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.2928,
+    0.2972,
+    0.315
+   ],
+   "meanRough": 0.469,
+   "tile": 1,
+   "texelsPerMetre": 1024,
+   "cls": "brushed stainless steel (stall counters, hawker fittings)",
+   "files": {
+    "1024/steel_c.ktx2": 153982,
+    "1024/steel_n.ktx2": 269534,
+    "1024/steel_m.ktx2": 97045,
+    "512/steel_c.ktx2": 49039,
+    "512/steel_n.ktx2": 95726,
+    "512/steel_m.ktx2": 37818
+   },
+   "maps": "cnm"
+  },
+  "timber": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.5842,
+    0.5842,
+    0.5842
+   ],
+   "meanRough": 0.482,
+   "tile": 1.2,
+   "texelsPerMetre": 853.3,
+   "cls": "painted timber (window shutters, doors)",
+   "files": {
+    "1024/timber_c.ktx2": 230568,
+    "1024/timber_n.ktx2": 907092,
+    "1024/timber_m.ktx2": 155802,
+    "512/timber_c.ktx2": 83318,
+    "512/timber_n.ktx2": 218350,
+    "512/timber_m.ktx2": 51253
+   },
+   "maps": "cnm"
+  },
+  "roof": {
+   "source": "repo-1k",
+   "sourcePx": [
+    1024,
+    1024
+   ],
+   "tiers": {
+    "medium": 1024,
+    "low": 512
+   },
+   "meanAlbedoLinear": [
+    0.31,
+    0.0866,
+    0.0272
+   ],
+   "meanRough": 0.915,
+   "tile": 1,
+   "texelsPerMetre": 1024,
+   "cls": "terracotta clay roof tiles",
+   "files": {
+    "1024/roof_c.ktx2": 264219,
+    "1024/roof_n.ktx2": 1045185,
+    "1024/roof_m.ktx2": 55061,
+    "512/roof_c.ktx2": 90313,
+    "512/roof_n.ktx2": 255633,
+    "512/roof_m.ktx2": 20588
+   },
+   "maps": "cnm"
+  }
+ }
+}

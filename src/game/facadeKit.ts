@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { KOPITIAM_DISHES, KOPITIAM_DRINKS } from '../food/boards';
+import { SCAN_MAT, SCAN_GLSL, scanSet, applyScan } from './scanMat';
 
 // Shared facade materials for the shophouse and plain-building layers:
 //  - world-space weathered lime plaster (Poly Haven painted_plaster_wall, CC0) with normal + roughness maps,
@@ -127,13 +128,17 @@ export function plasterize<T extends THREE.MeshStandardMaterial>(mat: T, opts: P
   const nMap = own ? null : pbr('facade_plaster_nor_gl', false);
   const rMap = own ? null : pbr('facade_plaster_rough', false);
   const sMap = rainStreaks();
+  // ?scanMat=1: the scanned set (albedo, normal, AO/roughness/height) in place of the 1K JPGs, hex-tiled,
+  // painted over by the building's own colour (the scan is applied as a ratio to its mean)
+  const scan = SCAN_MAT ? scanSet('plaster') : null;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
-    sh.uniforms.fkD = { value: dMap };
+    sh.uniforms.fkD = scan ? scan.c : { value: dMap };
+    if (scan && !own) sh.uniforms.fkR = scan.m;
     if (!own) {
-      sh.uniforms.fkN = { value: nMap };
-      sh.uniforms.fkR = { value: rMap };
+      sh.uniforms.fkN = scan ? scan.n : { value: nMap };
+      if (!scan) sh.uniforms.fkR = { value: rMap };
     }
     sh.uniforms.fkS = { value: sMap };
     sh.uniforms.fkNight = FACADE_NIGHT;
@@ -163,10 +168,12 @@ varying vec3 vFkW;
 varying vec3 vFkN;
 varying vec2 vFkS;
 uniform sampler2D fkD;
-${own ? '' : 'uniform sampler2D fkN;\nuniform sampler2D fkR;'}
+${own ? '' : 'uniform sampler2D fkN;'}
+${own ? '' : 'uniform sampler2D fkR;'}
 uniform sampler2D fkS;
 uniform float fkNight;
 ${NOISE_GLSL}
+${scan ? SCAN_GLSL + `const vec3 FK_MEAN = vec3(${scan.mean.toArray().map((v) => v.toFixed(4)).join(', ')});` : ''}
 vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
       )
       .replace(
@@ -179,15 +186,26 @@ vec2 fkUv; vec3 fkT; vec3 fkB; float fkRough;`
   vec2 wc = flr ? vFkW.xz : vec2(xw ? vFkW.z : vFkW.x, vFkW.y);
   fkT = flr ? vec3(1.0, 0.0, 0.0) : (xw ? vec3(0.0, 0.0, sign(vFkN.x)) : vec3(-sign(vFkN.z), 0.0, 0.0));
   fkB = flr ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-  fkUv = wc / ${scale.toFixed(2)};
-  vec3 tx = texture2D(fkD, fkUv).rgb;
+  fkUv = wc / ${scan ? scan.tile.toFixed(2) : scale.toFixed(2)};
+${scan ? `
+  // scanned plaster under the paint: tonal and slight hue variation as a ratio to the scan's mean, hex-tiled,
+  // its cavity AO and a world-space macro variation that never repeats
+  smHexSetup(fkUv, 0.55);
+  vec3 sr = smHex(fkD).rgb / FK_MEAN;
+  vec3 orm = ${own ? `vec3(1.0, ${scan.meanRough.toFixed(3)}, 0.5)` : 'smHex(fkR).rgb'};
+  vec3 rr = mix(vec3(dot(sr, vec3(0.2126, 0.7152, 0.0722))), sr, 0.4);
+  diffuseColor.rgb *= clamp(mix(vec3(1.0), rr, ${(0.9 * detail).toFixed(3)}), vec3(0.62), vec3(1.3));
+  diffuseColor.rgb *= mix(1.0, orm.r, 0.85) * mix(1.0, smMacro(wc + vec2(vFkW.x * 0.37, 0.0)), ${detail.toFixed(3)});
+  fkRough = clamp(orm.g / ${scan.meanRough.toFixed(3)} * 0.556, 0.0, 1.0);
+  vec3 tx = vec3(0.377);` : `
+  vec3 tx = texture2D(fkD, fkUv).rgb;`}
   // plaster photo as a luminance modulator normalised to its own mean (0.377 linear): subtle, about +-8%, mean ~1
   float lum = 1.0 + (dot(tx, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   // second, rotated lookup hides the tiling at a distance
-  float lum2 = 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
+  float lum2 = ${scan ? '1.0; //' : ''} 1.0 + (dot(texture2D(fkD, fkUv.yx * 0.37 + 0.31).rgb, vec3(0.299, 0.587, 0.114)) / 0.377 - 1.0) * 0.55;
   lum = mix(lum, lum * lum2, 0.35);
   diffuseColor.rgb *= mix(1.0, clamp(lum, 0.9, 1.08), ${(0.85 * detail).toFixed(3)});
-  fkRough = ${own ? '0.556' : 'texture2D(fkR, fkUv).r'};
+  ${scan ? '' : `fkRough = ${own ? '0.556' : 'texture2D(fkR, fkUv).r'};`}
   float b = fkNoise(wc * 0.35) * 0.6 + fkNoise(wc * 1.3 + 7.3) * 0.4;
   diffuseColor.rgb *= 1.0 - 0.05 * (b - 0.4);
   float vert = flr ? 0.0 : 1.0;
@@ -254,7 +272,7 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
         '#include <normal_fragment_maps>',
         own ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
 {
-  vec3 tn = texture2D(fkN, fkUv).xyz * 2.0 - 1.0;
+  vec3 tn = ${scan ? 'smHexN(fkN)' : 'texture2D(fkN, fkUv).xyz * 2.0 - 1.0'};
   vec3 wn = normalize(vFkN);
   vec3 pw = normalize(wn + (fkT * tn.x + fkB * tn.y) * ${(1.3 * detail).toFixed(3)});
   vec3 pv = normalize((viewMatrix * vec4(pw, 0.0)).xyz);
@@ -265,7 +283,7 @@ roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.75 + 0.45 * fkRough, ${(0.9
       );
   };
   const prevKey = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}${own ? '_own' : ''}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|fk${detail}_${streaks}_${base}_${floor0}_${storey}_${scale}${own ? '_own' : ''}${scan ? '_scan' : ''}`;
   mat.needsUpdate = true;
   return mat;
 }
@@ -294,6 +312,10 @@ export function dayBounce<T extends THREE.MeshStandardMaterial>(mat: T): T {
 
 /** Clay roof tiles (Poly Haven clay_roof_tiles_02, CC0): uv in metres. */
 export function clayRoofMaterial(): THREE.MeshStandardMaterial {
+  if (SCAN_MAT) {
+    // scanned set as the albedo (1 m per repeat as before), plain lookups: hex-tiling would cut tiles in half
+    return applyScan(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, color: new THREE.Color('#c9a593') }), 'roof', { per: 1, hex: 0, mode: 'replace', normal: 1.4, ao: 1 });
+  }
   const map = pbr('clay_roof_diff', true);
   const normalMap = pbr('clay_roof_nor_gl', false);
   const roughnessMap = pbr('clay_roof_rough', false);

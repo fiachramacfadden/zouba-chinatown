@@ -22,7 +22,7 @@ await p.setViewport({ width: 1280, height: 800 });
 const errs = [];
 p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
 p.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text().slice(0, 300)); });
-await p.goto(url('skipTitle'), { waitUntil: 'domcontentloaded' });
+await p.goto(url('skipTitle' + (process.env.ZB_QUERY ? '&' + process.env.ZB_QUERY : '')), { waitUntil: 'domcontentloaded' });
 await p.waitForFunction('!!window.__zb && !!window.__prog', { timeout: 120000, polling: 250 });
 await p.evaluate(() => window.__skipTitle && window.__skipTitle());
 const t0 = Date.now();

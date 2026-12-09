@@ -1,0 +1,19 @@
+{
+  "_doc": "Scanned PBR material library (docs: tools/scanmat/README.md). Every source is CC0 from Poly Haven or ambientCG. 'repo' names the CC0 1K files already in public/textures/pbr that stand in when the 2K originals cannot be fetched; 'tile' is metres per texture repeat (texel density = px / tile).",
+  "materials": {
+    "plaster":   { "class": "shophouse lime plaster (painted over)", "site": "polyhaven", "id": "painted_plaster_wall", "url": "https://polyhaven.com/a/painted_plaster_wall", "tile": 2.4, "repo": { "albedo": "facade_plaster_diff.jpg", "normal": "facade_plaster_nor_gl.jpg", "rough": "facade_plaster_rough.jpg" } },
+    "pave_atlas": { "class": "the two paver sets packed side by side as the ground shader samples them (left PavingStones110, right PavingStones114; colour with AO baked, and normal XY + roughness)", "site": "ambientcg", "id": "PavingStones110 + PavingStones114", "url": "https://ambientcg.com/view?id=PavingStones110 , https://ambientcg.com/view?id=PavingStones114", "tile": 3.5, "maps": "cn", "repo": { "rawatlas": true } },
+    "asphalt":   { "class": "carriageway asphalt aggregate", "site": "polyhaven", "id": "asphalt_pit_lane", "url": "https://polyhaven.com/a/asphalt_pit_lane", "tile": 2.0, "repo": { "packed": "asphalt_fine.jpg", "normal": "asphalt_fine_nor.jpg" } },
+    "kerb":      { "class": "precast concrete kerbs and drain covers", "site": "ambientcg", "id": "Concrete034", "url": "https://ambientcg.com/view?id=Concrete034", "tile": 2.0, "repo": { "albedo": "civ_concrete_diff.jpg", "normal": "civ_concrete_nor.jpg", "rough": "civ_concrete_rough.jpg" } },
+    "clay_tile": { "class": "quarry and glazed floor tiles (five-foot ways, Maxwell floor): surface of one tile, laid on a grid in the shader", "site": "ambientcg", "id": "GlazedTerracotta001", "url": "https://ambientcg.com/view?id=GlazedTerracotta001", "tile": 1.2, "repo": { "albedo": "tpl_terracotta_diff.jpg", "normal": "tpl_terracotta_nor.jpg", "rough": "tpl_terracotta_rough.jpg" } },
+    "steel":     { "class": "brushed stainless steel (stall counters, hawker fittings)", "site": "ambientcg", "id": "Metal009", "url": "https://ambientcg.com/view?id=Metal009", "tile": 1.0, "repo": { "albedo": "civ_metal_diff.jpg", "normal": "civ_metal_nor.jpg", "rough": "civ_metal_rough.jpg" } },
+    "timber":    { "class": "painted timber (window shutters, doors)", "site": "ambientcg", "id": "PaintedWood005", "url": "https://ambientcg.com/view?id=PaintedWood005", "tile": 1.2, "repo": { "albedo": "tpl_lacquer_dark_diff.jpg", "normal": "tpl_lacquer_dark_nor.jpg", "rough": "tpl_lacquer_dark_rough.jpg" } },
+    "roof":      { "class": "terracotta clay roof tiles", "site": "polyhaven", "id": "clay_roof_tiles_02", "url": "https://polyhaven.com/a/clay_roof_tiles_02", "tile": 1.0, "repo": { "albedo": "clay_roof_diff.jpg", "normal": "clay_roof_nor_gl.jpg", "rough": "clay_roof_rough.jpg" } }
+  },
+  "hdri_candidates": {
+    "_doc": "CC0 Poly Haven skies to try for image-based lighting once polyhaven.com is reachable (tropical haze and overcast). Not yet fetched or checked; none ships until it is.",
+    "overcast": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+    "hazy": "https://polyhaven.com/hdris/skies"
+  },
+  "tiers": { "high": 2048, "medium": 1024, "low": 512 }
+}
