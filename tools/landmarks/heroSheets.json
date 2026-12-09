@@ -295,17 +295,21 @@
    [
     "heroTemple/ingame-street.png",
     "In the game, day (medium, ?heroTemple=1): the hero level from the forecourt edge"
+   ],
+   [
+    "heroTemple/ingame-low.png",
+    "In the game on the low tier: the near level only (tile-row strips), half-size textures; 83 draw calls, 2.0 M triangles for the whole frame"
    ]
   ],
   "numbers": [
-   "Hero: tiles 1.44 M triangles (12 instanced meshes), bracket sets 0.67 M, everything else 0.47 M merged in about 15 materials. Build 2.4 s of script, spread over frames as the player approaches.",
-   "Resident while away: near 19 MB + mid 8.4 MB + far 0.6 MB = 28 MB geometry; +38.8 MB while the hero level exists. Landmarks' allowance (docs/perf/BUDGETS.md): 50 MB geometry and 220 MB textures on medium, half on low, 1.5x on high.",
+   "Hero: tiles 1.44 M triangles (12 instanced meshes), bracket sets 0.67 M, the rest merged in about 15 materials. Lions welded after marching cubes (4 MB instead of 18), columns ringed only where they taper. Build about 2.4 s of script plus the lions, which are made at load; the rest is spread over frames on approach.",
+   "Resident while away: near 19.2 MB + mid 7.4 MB + far 0.6 MB = 27.2 MB geometry; +27 MB while the hero level exists. Landmarks' allowance (docs/perf/BUDGETS.md): 50 MB geometry and 220 MB textures on medium, half on low, 1.5x on high.",
    "Textures shared by all levels: 65 MB on medium and high; the low tier loads the .lo sets (about 16 MB) and skips the hero level.",
    "In the game (medium, software GL, whole frame including shadow passes): from the street 139 draw calls and 4.6 M triangles; at the porch 130 calls and 7.4 M before tiles, rafters and bars stopped casting into the sun's shadow map (about 1.6 M less).",
    "Tiers: high and medium build the hero level on approach; low keeps near/mid/far only."
   ],
   "differs": [
-   "With the hero level built, landmark geometry is over the medium allowance (39 + 30 MB for this temple alone against 50 MB for all landmarks); geometry still uses 32-bit floats and unshared vertices for merged parts.",
+   "With the hero level built this temple holds 54 MB of geometry, over the 50 MB medium allowance for all landmarks (27 MB while away is inside it); merged parts still use 32-bit floats and unshared vertices.",
    "The near level's tile rows are strips without end discs or drip tiles; the eave edge loses its scalloped line beyond 55 m.",
    "The far level has no texture variation and its roofs read darker than the near level's.",
    "The 2.4 s hero build is cut at section boundaries; a single wing's roof can take a long frame on a slow machine.",

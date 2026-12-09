@@ -36,6 +36,8 @@ export interface HeroMatOpts {
   fade?: number;
   /** rain streaks down vertical faces */
   streaks?: number;
+  /** metalness for a non-gold set (gilt bronze on the paint set: smooth, no leaf squares) */
+  metal?: number;
   /** emissive colour (sRGB hex) and strength by night, e.g. lit lantern silk */
   glow?: [string, number];
   /** strength by day of the glow (paper lanterns glow faintly through the day) */
@@ -144,7 +146,7 @@ export function heroMaterial(o: HeroMatOpts): THREE.MeshStandardMaterial {
   if (level < 2) m.roughnessMap = tex(`hero_${set}_o.webp`, false, rep);
   if (level < 1) m.normalMap = tex(`hero_${set}_n.webp`, false, rep);
   m.roughness = o.rough ?? 1;
-  m.metalness = set === 'gold' ? 1 : 0;
+  m.metalness = set === 'gold' ? 1 : o.metal ?? 0;
   if (o.glow) {
     m.emissive = new THREE.Color(o.glow[0]);
     m.emissiveIntensity = o.dayGlow ?? 0;

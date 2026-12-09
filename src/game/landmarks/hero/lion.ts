@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Batch } from './batch';
 
 /**
@@ -126,23 +127,24 @@ export function lionGeometry(res: number): THREE.BufferGeometry {
     pos[i * 3] = src[i * 3] * half; pos[i * 3 + 1] = src[i * 3 + 1] * half + cy; pos[i * 3 + 2] = src[i * 3 + 2] * half;
     nor[i * 3] = sn[i * 3]; nor[i * 3 + 1] = sn[i * 3 + 1]; nor[i * 3 + 2] = sn[i * 3 + 2];
   }
-  const g = new THREE.BufferGeometry();
+  let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   mc.geometry.dispose();
+  // marching cubes writes a triangle soup: weld it (about a sixth of the vertices)
+  g = mergeVertices(g, 1e-4);
+  g.computeVertexNormals();
   geoCache.set(k, g);
   return g;
 }
 
 /** place a lion (stone, merged), base on y; `female` mirrors it (ball under the other paw) */
 export function lion(B: Batch, x: number, y: number, z: number, female: boolean, lv: number) {
-  const g = lionGeometry(lv === 0 ? 112 : lv === 1 ? 56 : 32).clone();
+  const g = lionGeometry(lv === 0 ? 96 : lv === 1 ? 56 : 32).clone();
   if (female) {
     g.scale(-1, 1, 1);
-    const P = g.attributes.position as THREE.BufferAttribute;
-    // flip the winding back after the mirror
-    const a = P.array as Float32Array, nA = g.attributes.normal.array as Float32Array;
-    for (let i = 0; i < P.count; i += 3) for (let c = 0; c < 3; c++) { const t = a[(i + 1) * 3 + c]; a[(i + 1) * 3 + c] = a[(i + 2) * 3 + c]; a[(i + 2) * 3 + c] = t; const tn = nA[(i + 1) * 3 + c]; nA[(i + 1) * 3 + c] = nA[(i + 2) * 3 + c]; nA[(i + 2) * 3 + c] = tn; }
+    const I = g.index!;
+    for (let i = 0; i < I.count; i += 3) { const t = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, t); }
   }
   g.translate(x, y, z);
   // occlusion from the sculpt: darker in hollows under the head and between the legs (by height and facing)

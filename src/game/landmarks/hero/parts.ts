@@ -26,14 +26,14 @@ export const C = {
 export function column(B: Batch, x: number, y0: number, z: number, h: number, d: number, o: { base?: boolean; mat?: string; tint?: string; seg?: number } = {}) {
   const r = d / 2;
   const prof: [number, number][] = [];
-  for (let i = 0; i <= 10; i++) {
-    const t = i / 10;
+  for (const t of [0, 0.66, 0.76, 0.85, 0.93, 1]) {
+    // rings only where the shaft tapers (it is straight below two thirds)
     // straight lower two thirds, then a gentle taper to 0.86 at the top, rounded over the last 3 %
     const taper = t < 0.66 ? 1 : 1 - 0.14 * ((t - 0.66) / 0.34) ** 1.6;
     prof.push([r * taper, t * h]);
   }
   prof.push([r * 0.8, h + 0.01], [0.001, h + 0.012]);
-  B.add(o.mat ?? 'lacquer', lathe(o.seg && o.seg < 12 ? [prof[0], prof[6], prof[10]] : prof, o.seg ?? 20, x, y0, z), o.tint ?? C.red, (p) => 0.72 + 0.28 * THREE.MathUtils.smoothstep(p.y - y0, 0, 0.8) * (1 - 0.35 * THREE.MathUtils.smoothstep(p.y - y0, h - 1.2, h)), 'keep');
+  B.add(o.mat ?? 'lacquer', lathe(o.seg && o.seg < 12 ? [prof[0], prof[1], prof[5]] : prof, o.seg ?? 20, x, y0, z), o.tint ?? C.red, (p) => 0.72 + 0.28 * THREE.MathUtils.smoothstep(p.y - y0, 0, 0.8) * (1 - 0.35 * THREE.MathUtils.smoothstep(p.y - y0, h - 1.2, h)), 'keep');
   if (o.base !== false) columnBase(B, x, y0, z, d);
 }
 

@@ -5,7 +5,7 @@ import { C, balustrade, bayWall, column, incenseUrn, lantern, steps } from './pa
 import { buildRoof, finial, fitRoof, type RoofSpec } from './roof';
 import { nameBoard } from './nameBoard';
 import { setHeroLights, type HeroLight } from './heroMaterials';
-import { lion } from './lion';
+import { lion, lionGeometry } from './lion';
 
 /**
  * Buddha Tooth Relic Temple and Museum, 288 South Bridge Road (completed 2007, Tang style): the
@@ -60,7 +60,7 @@ export function* heroTempleSteps(W = 30, D = 40, lv: 0 | 1 | 2 | 3 = 0, o: { noB
 
   const roof = (spec: RoofSpec) => {
     if (lv === 3) { buildRoof(B, spec, 2); return; } // far: the roof surface on a coarse grid
-    buildRoof(B, { ...spec, rafters: lv === 0 ? spec.rafters ?? 2 : 0 }, rl as 0 | 1);
+    buildRoof(B, { ...spec, rafters: lv === 0 ? spec.rafters ?? 2 : 0, strips: lv === 1 }, rl as 0 | 1);
   };
   const ring = (cx: number, cz: number, hx: number, hz: number, y: number, cai: number, bay: number, between = 1, sides?: ('front' | 'right' | 'back' | 'left')[]) => {
     if (lv <= 1) dougongRing(B, cx, cz, hx, hz, y, cai, bay, between, sides, lv === 1);
@@ -369,7 +369,7 @@ function spire(B: Batch, x: number, y: number, z: number, h: number) {
   prof.push([0.12, ringsTop], [0.35, ringsTop + 0.15], [0.28, ringsTop + 0.4], [0.1, ringsTop + 0.55], [0.22, h - 0.45], [0.18, h - 0.2], [0.0, h]);
   const g = new THREE.LatheGeometry(prof.map(([r, yy]) => new THREE.Vector2(r, yy)), 20);
   g.translate(x, y, z);
-  B.add('gold', g, '#ffffff', 1, 'metric');
+  B.add('giltBronze', g, '#f0c060', 1, 'metric');
   void finial;
 }
 
@@ -439,6 +439,8 @@ export function buildHeroTemple(scene: THREE.Scene, ring: [number, number][]): T
   // player is near: started 160 m out, spread over frames (about 6 ms of each), shown from 55 m, and
   // dropped again beyond 260 m. The low tier never builds it.
   if (tier !== 'low') {
+    // the hero lions' marching-cubes mesh is the one heavy single step of the hero build: make it now, at load
+    lionGeometry(96);
     const near = builds[0].group;
     let hero: THREE.Group | null = null;
     let steps: Generator<void, HeroBuild> | null = null;

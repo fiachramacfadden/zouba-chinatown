@@ -19,6 +19,7 @@ export const MATS: Record<string, HeroMatOpts> = {
   roofDeck: { set: 'paint', rough: 3.0, dust: 0.08, bird: 0.04, side: THREE.DoubleSide }, // near-level roof surface (and the dark bed under the tile pieces)
   glaze: { set: 'glaze', rough: 5.0, dust: 0.12, bird: 0.15 }, // smoked (ibushi) tiles: satin, not glassy
   gold: { set: 'gold', rough: 1.0, dust: 0.15 },
+  giltBronze: { set: 'paint', rough: 0.75, metal: 1, dust: 0.2, bird: 0.1, streaks: 0.3 }, // fire-gilt castings (chiwei, spire, finials): no leaf squares
   bronze: { set: 'gold', rough: 2.6, dust: 0.45, bird: 0.2 }, // cast bronze, darkened and dulled by incense smoke and handling
   stone: { set: 'stone', rough: 1.0, dust: 0.1, algae: 0.55, bird: 0.8, streaks: 0.5 },
   stonePave: { set: 'stone', rough: 1.0, dust: 0.15, algae: 0.15, bird: 0.06 }, // forecourt slabs: walked clean

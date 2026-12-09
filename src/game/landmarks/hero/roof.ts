@@ -62,6 +62,8 @@ export interface RoofSpec {
   tileScale?: number;
   /** skirt roofs (yaoyan): the surface is cut flat at this height, inside the storey above */
   cap?: number;
+  /** near level: lay the cover-tile rows as strips (off for the mid level) */
+  strips?: boolean;
   /** 'lite' tiles for high roofs seen only from the street: cover tiles of fewer facets, no pan tiles (the dark deck shows in the channels) */
   tiles?: 'full' | 'lite';
 }
@@ -265,7 +267,7 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   const sides: Side[] = ['front', 'back', 'right', 'left'];
   // near level: each cover-tile row is one low-poly strip (the courses' ridges and shadow lines from afar)
   const strips: THREE.BufferGeometry[] = [];
-  for (const sl of level <= 1 ? R.slopes : []) {
+  for (const sl of level === 0 || (level === 1 && s.strips !== false) ? R.slopes : []) {
     if (s.omit.includes(sl.side)) continue;
     const along = sl.side === 'front' || sl.side === 'back' ? s.ex : s.ez;
     const n = Math.floor((2 * along * 1.12) / pitch);
@@ -385,7 +387,7 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
       g.scale(-sx, 1, 1); // local +x points to the ridge's centre: the curl and the fins turn inward at both ends
       if (sx > 0) flipIndex(g);
       g.translate(ox + sx * ends, yR, oz);
-      B.add('gold', g, '#ffffff', 1, 'metric');
+      B.add('giltBronze', g, '#f0c060', 1, 'metric');
     }
   }
   const putHipEnd = B.proto('hipEnd', 'glaze', hipEndGeo());
@@ -398,7 +400,7 @@ export function buildRoof(B: Batch, spec: RoofSpec, level: 0 | 1 | 2 = 0): Roof 
   if (s.type === 'pyramid') {
     // a gilt finial at the apex (a jewel on a lotus drum)
     const y0 = R.h(0, 0).y - 0.1;
-    B.add('gold', finial(s.ex * 0.22).translate(ox, y0, oz), '#ffffff', 1, 'metric');
+    B.add('giltBronze', finial(s.ex * 0.22).translate(ox, y0, oz), '#f0c060', 1, 'metric');
   }
 
   // ---- eave timbers: fascia, flying rafters and eave rafters with gilded caps, soffit boards

@@ -77,12 +77,12 @@ plot's centre: the Buddha Tooth plot is 76 m deep) picks the level, `HERO_LOD` =
 
 | Level | Content | Materials | Temple: triangles / geometry |
 |---|---|---|---|
-| 0 hero | every tile, rafter, bracket, bar, stud; high roofs use lighter tiles | all maps | 3.29 M / 38.8 MB |
-| 1 near | tiled-colour roof decks, light bracket sets, bars, boards | no normal map | 1.02 M / 19 MB |
-| 2 mid | no brackets or bars, plain balustrades, 8-sided columns | albedo only | 0.31 M / 8.4 MB |
+| 0 hero | every tile, rafter, bracket, bar, stud; high roofs use lighter tiles | all maps | 3.23 M / 27 MB |
+| 1 near | roof decks with one strip per tile row, light bracket sets, bars, boards | no normal map | 1.09 M / 19.2 MB |
+| 2 mid | no brackets or bars, plain balustrades, 8-sided columns | albedo only | 0.31 M / 7.4 MB |
 | 3 far | storey blocks and coarse roof surfaces | albedo only | 7 k / 0.6 MB |
 
-Levels 1-3 are built at load. The hero level is built only on approach: a sentinel mesh's
+Levels 1-3 are built at load, and so is the hero lions' marching-cubes mesh (the one heavy single step). The hero level is built only on approach: a sentinel mesh's
 `onBeforeRender` starts the generator 160 m out and runs about 6 ms of it per frame; when done it is added
 at distance 0 and the near level moves to 55 m; beyond 260 m it is removed and its geometry disposed
 (geometry shared by every build is marked `userData.keep`). The low tier never builds it. Texture sets are
@@ -101,3 +101,13 @@ reference links). Each stage is pushed with its sheet; the next pass starts from
 
 Opt-in: `?heroTemple=1` or `localStorage['zb.heroTemple'] = '1'`. `buildHeroTemple(scene, ring)` takes
 the OSM outline like the builder it replaces and keeps its frame, footprint and collision rectangles.
+
+## 8. Lessons from the first building
+
+- Measure LOD distances from the front, not the plot's centre.
+- Weld marching-cubes output (`mergeVertices`); it is a triangle soup otherwise.
+- Instanced tiles, rafters and bars should not cast into the sun's shadow map: the roof deck under them
+  casts the roof's shadow, and the shadow pass otherwise doubles the hero level's triangles.
+- Single-sided roof decks vanish from below: the near level's roof material is double-sided.
+- Keep a dimension table generated from the code (`dim()`), and sheets with an honest "still differs"
+  list, worst first; restart each pass at the top of the lists.
