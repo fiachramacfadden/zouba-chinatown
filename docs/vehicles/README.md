@@ -41,10 +41,11 @@ Still short on the double-decker:
   pinstripes and panel joints soften in an extreme close-up, and the panel joints are drawn, not modelled.
 - Wheel radius (0.5 m against 0.48 m) and skirt height (0.32 m against about 0.25 m) are left at the shared
   values the cabin's wheel housings are built on.
-- Cabin: colours, seat arrangement and glazing follow the photographs, but the grab rails are straight
+- Cabin: the seat scheme is the game's own, restored at the owner's instruction (see `REFS.md`, Owner
+  decisions; sheet `shots/bus-cabin_seats-restored.jpg`); glazing follows the photographs, but the grab rails are straight
   tubes (the real ones curve into the ceiling), the walls and ceiling are lighter and creamier than the
-  photographed greys, the continuous light strips are thin, and the seats are the first pass's shape with
-  new colours. The lower saloon is not checked (no photograph of this model's lower deck).
+  photographed greys, the continuous light strips are thin, and the seats are the first pass's shape and
+  colours. The lower saloon is not checked (no photograph of this model's lower deck).
 - The near level is 167k triangles with the cabin in view, above the 60-90k suggested; the cabin's seats
   are still about half of that.
 - No maker's badge, operator name or fleet numerals (not in the game before; not added).

@@ -4,6 +4,27 @@ Photographs are looked at and measured from a separate look-only checkout (branc
 copied into this branch. Each is cited by its Wikimedia Commons title and date. Sheets in `shots/` carry a
 reduced crop beside the matching render for review only.
 
+## Owner decisions
+
+These are settled by the owner and are not to be changed from reference photographs.
+
+- **Bus seat scheme.** The double-decker keeps the game's own cabin scheme: pale blue patterned moquette
+  (`lta` pattern, `#9db9d6`), red priority seats (`#9b3a4d`), charcoal seat shells (`#3b3e41`) with the
+  black hoop, the plain checker / position rule, the light flecked floor (`#bdbcb3` and its flecks) and
+  strap grips by the doors only. An earlier pass recoloured it purple and navy from a photograph of an
+  older bus; that was reverted at the owner's instruction. The single-decker's seats were never recoloured
+  and stay as the game had them (blue and mauve weave, red priority seats).
+- **General rule.** A reference photograph is evidence, not an order. Where a photograph disagrees with
+  what the game already had for colours or trim, the game's version stays and the difference is listed
+  in the vehicle's sheet or below for the owner to decide.
+
+### Differences left for the owner to decide
+
+| Vehicle | The game has | The photographs show |
+| --- | --- | --- |
+| Double-decker seats | pale blue patterned moquette, red priority seats, charcoal shells, light floor | purple (aisle) and navy (window) seats, grey shells, dark floor (upper saloon of an older bus) |
+| Single-decker seats | blue and mauve weave, red priority seats, steel poles | not photographed for this model |
+
 ## Double-decker: Alexander Dennis Enviro500 MMC (facelift), as run in Singapore
 
 Model chosen because it is the most photographed double-decker in the set. The photographed buses are the
@@ -28,7 +49,7 @@ Upper saloon (seats, moquette, rails, floor, lighting), from the `bus_cab_interi
 
 | Commons title | Date | Licence | Used for |
 | --- | --- | --- | --- |
-| File:SMB3535P Tower Transit Singapore 992 upper deck 11-08-2025.jpg | 2025-08-11 | CC BY-SA 4.0 | seat colours by position (purple on the aisle, navy at the window), grey seat backs, black hoops, dark floor, yellow rails |
+| File:SMB3535P Tower Transit Singapore 992 upper deck 11-08-2025.jpg | 2025-08-11 | CC BY-SA 4.0 | looked at for seat shape, rails and lighting; its seat and floor colours are not used (see Owner decisions) |
 | File:Tower Transit Singapore 106 upper deck 11-11-2023(1).jpg | 2023-11-11 | CC BY-SA 4.0 | the same, looking forward |
 | File:Tower Transit Singapore 106 upper deck 11-11-2023(3).jpg | 2023-11-11 | CC BY-SA 4.0 | seat shape and weave from close by |
 | File:SMB3515Y Tower Transit Singapore 97 upper deck 11-08-2025.jpg | 2025-08-11 | CC BY-SA 4.0 | upper front screen, stairwell rails |

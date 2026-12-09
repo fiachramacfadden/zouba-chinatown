@@ -3,7 +3,8 @@
   python3 tools/vehicles/sheet3.py <out.jpg> <title> <note> <rows.json>
 
 rows.json: [{"label": "...", "before": "path.png" | null, "after": "path.png", "ref": "photo.jpg" | null,
-             "crop": [x0, y0, x1, y1] | null, "cite": "Commons title, date"}, ...]
+             "crop": [x0, y0, x1, y1] | null, "cite": "Commons title, date",
+             "reflabel": "heading for the third tile (optional)"}, ...]
 The reference photographs are read from outside the repository (a look-only checkout); only the cropped,
 reduced tile goes into the sheet. Keeps the JPEG under 600 KB. Needs Pillow.
 """
@@ -51,7 +52,7 @@ for r, row in enumerate(rows):
     S.paste(tile(row.get('ref'), row.get('crop'), row.get('noref', 'no photograph of this view in the reference set')), (2 * TW, y + lab))
     d.text((8, y + 4), f"{row['label']}  ·  before", fill=(200, 200, 200), font=font(14))
     d.text((TW + 8, y + 4), f"{row['label']}  ·  after", fill=(200, 200, 200), font=font(14))
-    d.text((2 * TW + 8, y + 4), 'reference photograph (crop)', fill=(200, 200, 200), font=font(14))
+    d.text((2 * TW + 8, y + 4), row.get('reflabel', 'reference photograph (crop)'), fill=(200, 200, 200), font=font(14))
     d.text((2 * TW + 8, y + 22), row.get('cite', ''), fill=(150, 150, 150), font=font(11))
 q = 86
 while True:
