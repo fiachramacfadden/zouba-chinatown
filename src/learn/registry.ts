@@ -228,14 +228,14 @@ export interface StallDef {
 
 /** The eight hero stalls (singaporeWorld.ts stallConfigs: names and real menus) and what they teach. */
 export const MAXWELL_STALLS: StallDef[] = [
-  { id: 'tiantian', side: -1, lz: 22, cn: '天天海南鸡饭', en: 'Tian Tian Hainanese Chicken Rice', dishes: ['hainanjifan', 'jifan', 'ji'] },
+  { id: 'tiantian', side: -1, lz: 22, cn: '天鲜海南鸡饭', en: 'Tian Xian Hainanese Chicken Rice', dishes: ['hainanjifan', 'jifan', 'ji'] },
   { id: 'kopi', side: -1, lz: 7.5, cn: '南洋传统老咖啡', en: 'Maxwell Nanyang Kopi & Kaya Toast', dishes: ['kafei', 'lacha', 'kayatusi', 'banshoudan'] },
-  { id: 'porridge', side: -1, lz: -8.5, cn: '真真广东粥品', en: 'Zhen Zhen Cantonese Porridge', dishes: ['zhou', 'youtiao', 'yu'] },
-  { id: 'oyster', side: -1, lz: -22.5, cn: '麦士威福州蛎饼', en: 'Maxwell Fuzhou Oyster Cake', dishes: ['libing', 'chunjuan', 'douhuashui'] },
-  { id: 'roast', side: 1, lz: 22, cn: '福顺广式烧腊面', en: 'Fu Shun Roast Duck & Noodle', dishes: ['shaoya', 'chashao', 'yuntunmian', 'shaorou'] },
-  { id: 'hokkien', side: 1, lz: 7.5, cn: '滨海炒福建虾面·叻沙', en: 'Marina South Hokkien Mee & Laksa', dishes: ['fujianmian', 'lasha', 'luobogao', 'xia'] },
+  { id: 'porridge', side: -1, lz: -8.5, cn: '真正广东粥品', en: 'Zhen Zheng Cantonese Porridge', dishes: ['zhou', 'youtiao', 'yu'] },
+  { id: 'oyster', side: -1, lz: -22.5, cn: '阿威福州蛎饼', en: 'Ah Wei Fuzhou Oyster Cake', dishes: ['libing', 'chunjuan', 'douhuashui'] },
+  { id: 'roast', side: 1, lz: 22, cn: '福盛广式烧腊面', en: 'Fu Sheng Roast Duck & Noodle', dishes: ['shaoya', 'chashao', 'yuntunmian', 'shaorou'] },
+  { id: 'hokkien', side: 1, lz: 7.5, cn: '海滨炒福建虾面·叻沙', en: 'Marina Shore Hokkien Mee & Laksa', dishes: ['fujianmian', 'lasha', 'luobogao', 'xia'] },
   { id: 'sugarcane', side: 1, lz: -8.5, cn: '兴兴鲜榨甘蔗·泰国椰子', en: 'Heng Heng Sugarcane & Fresh Coconut', dishes: ['ganzheshui', 'yezi', 'madishui'] },
-  { id: 'fritters', side: 1, lz: -22.5, cn: '中国街传统五香贯肠', en: 'China Street Heritage Fritters', dishes: ['wuxiang', 'chunjuan', 'doufu'] },
+  { id: 'fritters', side: 1, lz: -22.5, cn: '珍珠街传统五香贯肠', en: 'Chin Chew Street Heritage Fritters', dishes: ['wuxiang', 'chunjuan', 'doufu'] },
 ];
 
 export function stallSubject(s: StallDef): InspectSubject {

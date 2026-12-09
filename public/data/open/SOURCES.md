@@ -85,7 +85,7 @@ Counts: "window" = features in the file; "disc" = features with their first vert
 | What | Files | Source | Licence |
 |---|---|---|---|
 | Marble, light wood, dark wood, wood floor and white tile PBR textures (diffuse 1024 px; normal and roughness 512 px) | `public/textures/interior/{marble,wood,wood_dark,woodfloor,tiles}_{diff,nor,rough}.jpg` | ambientCG https://ambientcg.com: Marble012, Wood066, Wood051, WoodFloor051, Tiles107 (downloaded 2026-12-07, resized) | CC0 1.0 |
-| Which businesses have walk-in rooms, their addresses and status | `src/interiors/places/*.ts` (`placeId` fields) | Google Places API (New), checked 2026-12-07: Ya Kun Kaya Toast (Maxwell) 297 South Bridge Rd, Tong Ah Eating House 35 Keong Saik Rd, Lim Chee Guan 203 New Bridge Rd, Thye Shan Medical Hall 201 New Bridge Rd, Giftmaster 70 Pagoda St, 7-Eleven 50 Club St | Only place ids are stored (Google Maps Platform terms). No Google photos are stored or shipped. |
+| Which businesses have walk-in rooms, their addresses and status | `src/interiors/places/*.ts` (the `placeId` fields were removed on 2026-12-09) | Google Places API (New), checked 2026-12-07: Ya Kun Kaya Toast (Maxwell) 297 South Bridge Rd, Tong Ah Eating House 35 Keong Saik Rd, Lim Chee Guan 203 New Bridge Rd, Thye Shan Medical Hall 201 New Bridge Rd, Giftmaster 70 Pagoda St, 7-Eleven 50 Club St | Place ids are no longer kept in the game code. No Google photos are stored or shipped. In the game these outlets carry invented names (`docs/licensing/NAMES.md`); the real names in this table record what was studied. |
 | Room layouts, colours, fittings and sign wording | `src/interiors/places/*.ts` | Studied from public photos of each outlet (Google Places photos, press and blog photos); everything is modelled and painted in code. Menu and price-card text is retyped from those photos (Ya Kun's set and drinks menu, Tong Ah's wall menu, Lim Chee Guan's 2018 price cards). Wall posters and prints are original drawings. | Facts and prices only; no images copied |
 | Shop merchandise (packaging atlas and product shapes) | `src/interiors/goods.ts` | Painted in code at run time: invented brand names, labels, barcodes and price stickers; no real trademarks, logos or photos | Original work |
 | Menu prices | `src/interiors/menus.ts` | The same menus; Lim Chee Guan current price per 500 g from Business Times / Eatbook reporting (2025-2026); medical hall and 7-Eleven prices are typical, not surveyed | Facts |
@@ -167,11 +167,13 @@ and Poly Haven `painted_plaster_wall` (painted render), both CC0 and already cre
 - **LTA DataMall static geospatial files** (https://datamall.lta.gov.sg/content/datamall/en/static-data.html) download without an account key. Only the dynamic APIs (bus arrivals, bus-stop names and so on) need a key. DataMall data is provided under the Singapore Open Data Licence.
 - **data.gov.sg** downloads come from `https://api-open.data.gov.sg/v1/public/api/datasets/{id}/initiate-download` then `/poll-download`, with no key.
 - **OpenStreetMap** data was fetched with the Overpass API on 2026-12-06 and is licensed under ODbL 1.0. Any derived database must stay under ODbL.
-- **Shopfront names (`src/game/shopfrontData.ts`, `public/data/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). Only Google `placeId` values are stored, as the Places terms allow; names are the text shown on the real signboards. Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
+- **Shopfront names (`src/game/shopfrontData.ts`, `tools/shopfronts/shopfronts.json`)** were checked on 2026-12-07 against Google Places API (New) (nearby and text search, business status) and Google Street View imagery (dates 2021-10 to 2026-03; the date used is noted per changed record in the `r18` field of `shopfronts.json`). The `placeId` values and the `src` provenance markers were removed from `shopfrontData.ts` on 2026-12-09 (no code read them); they remain only in `tools/shopfronts/shopfronts.json`, which is no longer under `public/` and is not served. Names are the text shown on the real signboards, except global and national chains and the walk-in outlets, which carry invented names (`docs/licensing/NAMES.md`). Google Maps Platform content is under the Google Maps Platform Terms of Service: check them, and the attribution rules for Places and Street View, before any public release.
 
 ## Hawker menus and prices (src/game/maxwellStalls.ts, src/food)
 
 Not a data layer: the dishes and prices on the stall boards in Maxwell Food Centre, which are also what you can order (`src/food/stalls.ts` reads the same roster the boards are painted from). Facts only (names, dishes, typical prices); no text or images copied.
+
+The named stalls carry invented names in the game (`docs/licensing/NAMES.md`); the real names below record which published menus the dishes and prices were checked against.
 
 | Stall | What was checked | Source | Licence / use |
 |---|---|---|---|
@@ -322,7 +324,7 @@ reference photographs (Wikimedia Commons; CC BY / CC BY-SA / CC0, per file) are 
 
 ## Kopitiams and the Keong Saik wedge
 
-Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `public/data/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.
+Added 2026-12-08. Shop records in `src/game/shopfrontData.ts` (mirrored in `tools/shopfronts/shopfronts.json`, note field `r19`). Nothing here comes from Google Maps, Places, Street View or 3D Tiles.
 
 | What | Source | Date | Licence / use |
 |---|---|---|---|

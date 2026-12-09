@@ -53,9 +53,7 @@ export interface InteriorDef {
   id: string;
   en: string;
   cn: string;
-  /** Google place id of the real business (checked Dec 2026) */
-  placeId?: string;
-  /** a custom building with a known frame (Ya Kun) ... */
+  /** a custom building with a known frame (Ya Kuan) ... */
   fixed?: () => { frame: InteriorFrame };
   /** ... or a shophouse unit claimed from shophouses.ts */
   unit?: UnitClaim;

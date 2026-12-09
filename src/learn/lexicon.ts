@@ -207,7 +207,7 @@ add('food', [
   { id: 'juhuacha', hz: '菊花茶', py: 'jú huā chá', en: 'chrysanthemum tea', lit: 'chrysanthemum + flower + tea' , mw: 'bei' },
   { id: 'douhuashui', hz: '豆花水', py: 'dòu huā shuǐ', en: 'soy milk', sg: 'The usual Singapore hawker name for soy milk (the mainland says 豆浆).' , mw: 'bei' },
   { id: 'madishui', hz: '马蹄水', py: 'mǎ tí shuǐ', en: 'water chestnut drink', lit: 'horse + hoof + water: water chestnuts look like hooves' , mw: 'bei' },
-  { id: 'taocan', hz: '套餐', py: 'tào cān', en: 'set meal', lit: 'set + meal', sg: "Ya Kun's and Tong Ah's kaya toast sets come with two soft-boiled eggs and a kopi or teh.", ex: ['我要一份咖椰吐司套餐。', 'wǒ yào yí fèn kā yē tǔ sī tào cān.', 'One kaya toast set, please.'] },
+  { id: 'taocan', hz: '套餐', py: 'tào cān', en: 'set meal', lit: 'set + meal', sg: "Ya Kuan's and Tong Ann's kaya toast sets come with two soft-boiled eggs and a kopi or teh.", ex: ['我要一份咖椰吐司套餐。', 'wǒ yào yí fèn kā yē tǔ sī tào cān.', 'One kaya toast set, please.'] },
   { id: 'naicha', hz: '奶茶', py: 'nǎi chá', en: 'milk tea (teh)', lit: 'milk + tea', sg: 'At a kopitiam this is "teh": tea with condensed milk. Teh-O is without milk.' },
   { id: 'gouqi', hz: '枸杞', py: 'gǒu qǐ', en: 'wolfberry (goji)', how: 'Two 3rd tones: say góu qǐ.', sg: 'Sold by weight at Chinatown medical halls; a handful goes into soups and herbal tea.' },
   { id: 'renshen', hz: '人参', py: 'rén shēn', en: 'ginseng', lit: 'person + root: the root looks like a little person', how: '参 is shēn here (ginseng) but cān in 参观 "visit".' },

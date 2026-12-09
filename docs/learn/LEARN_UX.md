@@ -35,7 +35,7 @@ Screenshots are in `scratchpad/night/learnux_audit/` and were taken on `main` at
 | **Badges (B)** [12] | Centred modal | A notice shows **through** the modal, and so does the eavesdrop bubble. 33 grey "?" medals say nothing about what to do. |
 | **Word counters** [all] | "Words 4/13 · Hanzi 0/8" above the minimap, bottom left | 13 is the badge-word count, not anything the player recognises as "words". It's a third progress number beside Badges 4/33 and XP. |
 | **Ordering food** [20–22] | Top-centre panel, 620 × 670 px | A 12-item menu with tone-coloured hanzi, pinyin, English, prices and 招牌 tags. The teach card shows the same question **twice**, then six word rows. "Explore Chinatown" bleeds through. The task itself is good; the presentation is a wall. |
-| **黄老师 lesson** [26, 27] | Card at right (x 1062–1422); "E Talk to 黄老师" bubble still up mid-lesson | The camera faces a wall and the teacher is off-screen. "New words · 1 of 5" plus a character breakdown. The 吐 Ya Kun notice overlaps throughout. |
+| **黄老师 lesson** [26, 27] | Card at right (x 1062–1422); "E Talk to 黄老师" bubble still up mid-lesson | The camera faces a wall and the teacher is off-screen. "New words · 1 of 5" plus a character breakdown. The 吐 Ya Kuan notice overlaps throughout. |
 | **Lesson debrief** [25] | — | Couldn't be reached: `lessons.start` returned "busy". "E Lesson 你好 · Hello, what's your n…" is **clipped off the right edge**. |
 | **红乐 briefing** [30-01] | Top-centre panel | **16 words and phrases** under "LEARN THESE FIRST", every one in rainbow tone colours, plus reward text, a key legend and Esc/Enter. A stray "New: 谢谢 · Buddha Tooth Relic Temple" banner sits under it. |
 | **红乐 dialogue** [30-03, 30-11] | Top-centre panel | A kicker, a speaker, rainbow hanzi, coloured pinyin, English, "She holds out her card…", four options, a key legend. Then "L listen again / Enter Continue" on every line. Standing still for 13 cards in a row. |
@@ -59,7 +59,7 @@ Screenshots are in `scratchpad/night/learnux_audit/` and were taken on `main` at
 | 红乐 ch3 不方便 | **15** | | Lesson: greetings | 9 |
 | 红乐 ch4 成交 | **21** | | Lesson: directions | 10 |
 | 红乐 ch5 劫车 | 13 | | Mission: bus | 14 |
-| 红乐 ch6 机房 | **41** | | Mission: Ya Kun | 15 |
+| 红乐 ch6 机房 | **41** | | Mission: Ya Kuan | 15 |
 
 In total, the six story chapters ask 28 standing multiple-choice questions.
 
@@ -301,7 +301,7 @@ That's **14 new items** across six chapters, down from 131. The rest of each cha
 |---|---|---|
 | chickenrice | 14 | 2 new (份, 海南鸡饭); the rest are recycled or plain subtitle |
 | bus | 14 | 2 (几号, 巴士站); the number read off the LED is the tool |
-| Ya Kun | 15 | 2–3 (套餐, 咖椰吐司) |
+| Ya Kuan | 15 | 2–3 (套餐, 咖椰吐司) |
 | haggle | 14 | 2 (太贵了, 便宜一点) |
 
 Every mission ask becomes an action, or a choice at most once.

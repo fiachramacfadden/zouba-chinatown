@@ -201,7 +201,7 @@ if (kopitiams.length) {
 // 5. The usual: after the same dish twice at a stall, it is offered; it skips straight to paying.
 await order('tiantian', 0);
 const u = await order('tiantian', 0, { usual: true, shots: '06-tiantian-usual' });
-ok(u && u.dish === 'hainanjifan', `the usual at Tian Tian is ${u?.dish}`);
+ok(u && u.dish === 'hainanjifan', `the usual at Tian Xian is ${u?.dish}`);
 
 // 6. Speaking is optional and pays a bonus.
 await O(`open('roast')`); await W(200); await O('choose(0)'); await W(300);

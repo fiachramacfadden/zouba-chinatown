@@ -17,8 +17,8 @@ const E = (who: string, en: string): Line => ({ who, hz: '', py: '', en });
 /** something you used by doing it (a gate proof for the quiz gate) */
 const did = (id: string, hz: string, py: string, en: string): QuizDef => ({ id, title: '', prompt: '', options: [opt(hz, py, en)], correctIndex: 0, tests: [hz] });
 
-// ---------------------------------------------------------------- 1. Order chicken rice at Tian Tian
-const AUNTIE_TT = 'Tian Tian auntie';
+// ---------------------------------------------------------------- 1. Order chicken rice at Tian Xian
+const AUNTIE_TT = 'Tian Xian auntie';
 const S_CR = {
   order: {
     teach: ['hainanjifan', 'fen'],
@@ -49,13 +49,13 @@ const chickenRice: MissionDef = {
   cn: '点鸡饭',
   py: 'diǎn jī fàn',
   title: 'Order chicken rice',
-  blurb: 'The lunch queue at Tian Tian, Maxwell. Order, pay, and find a seat.',
+  blurb: 'The lunch queue at Tian Xian, Maxwell. Order, pay, and find a seat.',
   glyph: '鸡',
-  giver: 'Tian Tian auntie',
+  giver: 'Tian Xian auntie',
   startSpot: 'stall-tiantian',
   radius: 5.5,
   needs: ['jifan', 'nihao'],
-  unlockHint: 'Learn 鸡饭 at Tian Tian',
+  unlockHint: 'Learn 鸡饭 at Tian Xian',
   teach: ['hainanjifan', 'fen'],
   uses: ['jifan', 'nihao'],
   scenes: S_CR,
@@ -513,7 +513,7 @@ const chase: MissionDef = {
   },
 };
 
-// + the ordering scenes at the walk-in interiors (Ya Kun, Tong Ah, Lim Chee Guan, the medical hall, Giftmaster, 7-Eleven)
+// + the ordering scenes at the walk-in interiors (Ya Kuan, Tong Ann, Lim Chye Guan, the medical hall, Giftmaker, 8-Twelve)
 // + the six chapters of the 红乐 storyline (src/story/missions.ts), unlocked after the basics and chicken rice
 export const MISSIONS: MissionDef[] = [chickenRice, taxi, bus, haggle, tourist, chase, ...INTERIOR_MISSIONS, ...STORY_MISSIONS];
 export const MISSION_BY_ID: Record<string, MissionDef> = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));

@@ -24,8 +24,8 @@ async function pay(ctx: MissionCtx, en: string, cash: number) {
   ctx.bonus('Paid', -cash);
 }
 
-// ---------------------------------------------------------------- Ya Kun: a kaya toast set
-const YK = 'Ya Kun counter auntie';
+// ---------------------------------------------------------------- Ya Kuan: a kaya toast set
+const YK = 'Ya Kuan counter auntie';
 const S_YK = {
   counter: {
     teach: ['kayatusi', 'taocan'],
@@ -45,8 +45,8 @@ const yakunMission: MissionDef = {
   id: 'yakun',
   cn: '点咖椰吐司',
   py: 'diǎn kā yē tǔ sī',
-  title: 'Kaya toast at Ya Kun',
-  blurb: 'Ya Kun Kaya Toast, South Bridge Road. Order the classic set at the counter.',
+  title: 'Kaya toast at Ya Kuan',
+  blurb: 'Ya Kuan Kaya Toast, South Bridge Road. Order the classic set at the counter.',
   glyph: '吐',
   giver: YK,
   startSpot: 'interior-yakun',
@@ -75,8 +75,8 @@ const yakunMission: MissionDef = {
   },
 };
 
-// ---------------------------------------------------------------- Tong Ah: kopi-O at the drinks stall
-const TA = 'Tong Ah uncle';
+// ---------------------------------------------------------------- Tong Ann: kopi-O at the drinks stall
+const TA = 'Tong Ann uncle';
 const S_TA = {
   counter: {
     teach: ['kopi-o', 'bei'],
@@ -92,8 +92,8 @@ const tongahMission: MissionDef = {
   id: 'tongah',
   cn: '叫咖啡乌',
   py: 'jiào kā fēi wū',
-  title: 'Kopi-O at Tong Ah',
-  blurb: 'Tong Ah Eating House, since 1939. Order your kopi the local way.',
+  title: 'Kopi-O at Tong Ann',
+  blurb: 'Tong Ann Eating House, since 1939. Order your kopi the local way.',
   glyph: '乌',
   giver: TA,
   startSpot: 'interior-tongah',
@@ -118,8 +118,8 @@ const tongahMission: MissionDef = {
   },
 };
 
-// ---------------------------------------------------------------- Lim Chee Guan: half a kilo of bak kwa
-const LCG = 'Lim Chee Guan uncle';
+// ---------------------------------------------------------------- Lim Chye Guan: half a kilo of bak kwa
+const LCG = 'Lim Chye Guan uncle';
 const S_LCG = {
   counter: {
     teach: ['rougan', 'bangongjin'],
@@ -136,8 +136,8 @@ const lcgMission: MissionDef = {
   id: 'limcheeguan',
   cn: '买肉干',
   py: 'mǎi ròu gān',
-  title: 'Bak kwa at Lim Chee Guan',
-  blurb: 'Lim Chee Guan, since 1938. Queue, ask for bak kwa by weight, pay.',
+  title: 'Bak kwa at Lim Chye Guan',
+  blurb: 'Lim Chye Guan, since 1938. Queue, ask for bak kwa by weight, pay.',
   glyph: '肉',
   giver: LCG,
   startSpot: 'interior-limcheeguan',
@@ -165,7 +165,7 @@ const lcgMission: MissionDef = {
   },
 };
 
-// ---------------------------------------------------------------- Thye Shan Medical Hall: wolfberries
+// ---------------------------------------------------------------- Thye Shen Medical Hall: wolfberries
 const MH = 'medical hall auntie';
 const S_MH = {
   counter: {
@@ -194,7 +194,7 @@ const medhallMission: MissionDef = {
   cn: '买枸杞',
   py: 'mǎi gǒu qǐ',
   title: 'Herbs at the medical hall',
-  blurb: 'Thye Shan Medical Hall on New Bridge Road, since 1955. Buy wolfberries for soup.',
+  blurb: 'Thye Shen Medical Hall on New Bridge Road, since 1955. Buy wolfberries for soup.',
   glyph: '药',
   giver: MH,
   startSpot: 'interior-medhall',
@@ -216,7 +216,7 @@ const medhallMission: MissionDef = {
   },
 };
 
-// ---------------------------------------------------------------- Giftmaster: fridge magnets, 3 for $10
+// ---------------------------------------------------------------- Giftmaker: fridge magnets, 3 for $10
 const SV = 'souvenir shop auntie';
 const S_SV = {
   counter: {
@@ -233,7 +233,7 @@ const souvenirMission: MissionDef = {
   cn: '买纪念品',
   py: 'mǎi jì niàn pǐn',
   title: 'Magnets on Pagoda Street',
-  blurb: 'Giftmaster, 70 Pagoda Street. Magnets are 3 FOR $10: buy three.',
+  blurb: 'Giftmaker, 70 Pagoda Street. Magnets are 3 FOR $10: buy three.',
   glyph: '贴',
   giver: SV,
   startSpot: 'interior-souvenir',
@@ -256,8 +256,8 @@ const souvenirMission: MissionDef = {
   },
 };
 
-// ---------------------------------------------------------------- 7-Eleven Club St: a drink at the counter
-const SE = '7-Eleven cashier';
+// ---------------------------------------------------------------- 8-Twelve Club St: a drink at the counter
+const SE = '8-Twelve cashier';
 const S_SE = {
   door: { teach: ['huanyingguanglin'], lines: [L(SE, '欢迎光临！', 'huān yíng guāng lín!', 'Welcome!')] },
   fridge: {
@@ -280,8 +280,8 @@ const sevenMission: MissionDef = {
   id: 'seven',
   cn: '便利店',
   py: 'biàn lì diàn',
-  title: 'A drink at 7-Eleven',
-  blurb: '7-Eleven, 50 Club Street, open 24 hours. Buy a chrysanthemum tea.',
+  title: 'A drink at 8-Twelve',
+  blurb: '8-Twelve, 50 Club Street, open 24 hours. Buy a chrysanthemum tea.',
   glyph: '便',
   giver: SE,
   startSpot: 'interior-seven',

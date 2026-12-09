@@ -78,10 +78,10 @@ export function buildCornerFeatures(): THREE.Group {
   return g;
 }
 
-/** OSM outline of the Ya Kun Kaya Toast building, Erskine Rd (the shophouse layer skips it). */
+/** OSM outline of the Ya Kuan Kaya Toast building, Erskine Rd (the shophouse layer skips it). */
 export const YAKUN_RING: [number, number][] = [[-65.91, 28.28], [-63.0, 24.15], [-38.82, 41.5], [-41.38, 45.58]];
 
-// Ya Kun Kaya Toast, Erskine Rd: a plain grey rendered two-storey block under a pitched roof with
+// Ya Kuan Kaya Toast, Erskine Rd: a plain grey rendered two-storey block under a pitched roof with
 // gable ends, small white louvred windows, the name painted on the wall in red script and a small
 // red clay-tile hood over the single street door. No arcade or five-foot way.
 function buildYaKun(): THREE.Group {
@@ -94,7 +94,7 @@ function buildYaKun(): THREE.Group {
   const quad = (p: number[][]) => { for (const k of [0, 1, 2, 0, 2, 3]) pos.push(...p[k]); };
   const tri = (p: number[][]) => { for (const k of [0, 1, 2]) pos.push(...p[k]); };
   const ring = [A, B, C, D];
-  // The walk-in Ya Kun (src/interiors/places/yakun.ts) builds the South Bridge Rd five-foot way and shopfront
+  // The walk-in Ya Kuan (src/interiors/places/yakun.ts) builds the South Bridge Rd five-foot way and shopfront
   // under the C-D end and needs the Erskine Rd door open: the shell leaves those parts out.
   const cuts = yakunShellCuts(Math.hypot(C[0] - B[0], C[1] - B[1]));
   for (let i = 0; i < 4; i++) {
@@ -170,9 +170,9 @@ function buildYaKun(): THREE.Group {
   const dark = new THREE.MeshStandardMaterial({ color: new THREE.Color('#2b2a28'), roughness: 0.8 });
   const tileMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#a8442e'), roughness: 0.7 });
   const trim = new THREE.MeshStandardMaterial({ color: new THREE.Color('#e9e9e4'), roughness: 0.8 });
-  // the door sits in front of the Ya Kun unit (game unit -44.9, 37.2)
+  // the door sits in front of the Ya Kuan unit (game unit -44.9, 37.2)
   const sDoor = (-44.9 - B[0]) * rx + (37.2 - B[1]) * rz;
-  // (the door itself stands open: the Ya Kun interior is behind it)
+  // (the door itself stands open: the Ya Kuan interior is behind it)
   for (const sx of [-0.72, 0.72]) box(0.12, 2.7, 0.1, sDoor + sx, 1.35, 0.04, trim);
   // red clay-tile door hood on two brackets
   const hood = box(1.9, 0.12, 0.75, sDoor, 2.95, 0.38, tileMat);
@@ -195,7 +195,7 @@ function buildYaKun(): THREE.Group {
   ctx.fillStyle = '#a3262a';
   ctx.font = 'italic 112px "Snell Roundhand","Brush Script MT","Apple Chancery",Georgia,serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Ya Kun Kaya Toast', 24, 96);
+  ctx.fillText('Ya Kuan Kaya Toast', 24, 96);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;

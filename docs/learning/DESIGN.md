@@ -168,9 +168,9 @@ Ten units, fifteen lessons. Each lesson's "can do" goal is in `content.ts`. Unit
 |---|---|---|---|---|---|---|---|
 | U0 走吧 | Follow a simple instruction to go somewhere | first-steps → walk to her table | 走 走吧 | 吧 suggestions | 3rd tone | 走 | South Bridge Rd → Maxwell |
 | U1 你好 | Greet, give and ask names, thank, say goodbye | greetings → greet the kopi auntie | 你好 我叫 你叫什么名字 谢谢 不客气 再见 好的 好 欢迎 | 叫 + name; 什么 stays where the answer goes | 3rd-tone sandhi; tone ID 好 | 你 好 我 叫 | Kopi stall #18 |
-| U2 听不懂 | Keep going when lost: slower, again, "what is this?" | survival → keep up with the Tian Tian auntie | 听不懂 慢一点 再说一次 这是什么 中文怎么说 请 不好意思 懂 | 不 negation; 这是什么 | 不 sandhi; tone ID 懂 | 不 是 这 | Chicken-rice stall, Maxwell |
+| U2 听不懂 | Keep going when lost: slower, again, "what is this?" | survival → keep up with the Tian Xian auntie | 听不懂 慢一点 再说一次 这是什么 中文怎么说 请 不好意思 懂 | 不 negation; 这是什么 | 不 sandhi; tone ID 懂 | 不 是 这 | Chicken-rice stall, Maxwell |
 | U3 多少钱 | Count to 99, ask and understand prices, bargain | numbers → price at the bak kwa shop; haggle → **mission haggle** | 一…十 多少钱 这个 块 两 个 · 贵 便宜 太贵了 便宜一点 吧 | number + measure word; 两 vs 二; 太…了 | 一 sandhi; 十 vs 四 | 一 二 三 十 块 钱 | Uncle Lim; Pagoda St |
-| U4 我要 | Order a drink or dish your way, here or takeaway | kopi → order at the kopi stall; chickenrice → **mission chickenrice** | 阿姨 我要 一杯 咖啡乌 少甜 打包 不要糖 冰的 在这里喝 · 份 海南鸡饭 在这里吃 好吃 碗 | 我要 + number + measure + thing; A 还是 B | 2nd vs 3rd (糖 táng) | 吃 喝 饭 杯 甜 | Kopi stall; Tian Tian |
+| U4 我要 | Order a drink or dish your way, here or takeaway | kopi → order at the kopi stall; chickenrice → **mission chickenrice** | 阿姨 我要 一杯 咖啡乌 少甜 打包 不要糖 冰的 在这里喝 · 份 海南鸡饭 在这里吃 好吃 碗 | 我要 + number + measure + thing; A 还是 B | 2nd vs 3rd (糖 táng) | 吃 喝 饭 杯 甜 | Kopi stall; Tian Xian |
 | U5 在哪里 | Ask the way, follow left/right/straight, read exit signs | directions → **mission tourist**; mrt → read the signs at Maxwell MRT | 请问 在哪里 直走 左转 右转 前面 哪里 那里 · 地铁站 出口 入口 下一站 牛车水 | thing + 在 + place; 哪 vs 那 | 哪 nǎ vs 那 nà (minimal pair) | 出 入 口 左 右 站 | Smith St; Maxwell MRT |
 | U6 去 | Tell a driver where to go, ask which bus, say bus numbers | taxi → **mission taxi**; bus → **mission bus** | 去 德士 麦士威 到了 · 巴士 坐 几号 港湾 八十号 百 巴士站 | 去 + place; 坐 + vehicle; 号 | Long numbers | 去 车 巴 士 号 | South Bridge Rd; bus stop |
 | U7 可以吗 | Ask permission, behave respectfully in a place of worship | temple → ask a volunteer at the temple | 吗 可以 不可以 拍照 安静 佛 这里 | 吗 questions; 可以 / 不可以 | 可以 (two 3rd tones) | 寺 庙 佛 | Buddha Tooth Relic Temple |
@@ -287,7 +287,7 @@ Nation's guideline is about 25% each.
 5. **Characters.** Reading is taught for signs (出口, 入口, 街, 路, 寺) and through hanzi on every card. There is no handwriting and no systematic character curriculum. Each unit lists only 3–6 target characters.
 6. **HSK 1 life vocabulary** (family, school, work, dates) is absent.
 7. **The audio is TTS.** Voices are synthetic and Standard-accented. Real Singapore voices would help listening, and research suggests several voices for tone training.
-8. **Tian Tian is a real business** (the side missions on main use its name). The research notes suggest a fictional stall name. That is the maintainer's call.
+8. **Tian Xian is a real business** (the side missions on main use its name). The research notes suggest a fictional stall name. That is the maintainer's call.
 
 ### 5.7 What we must not claim
 

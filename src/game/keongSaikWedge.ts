@@ -6,7 +6,7 @@ import { SHOP_SIGNS } from './shophouses';
 import { reportShopOpening } from './shopRooms/openings';
 
 // The Tong Ah Building (東亞), 36 Keong Saik Rd at the Teck Lim Rd fork: the triangular three-storey
-// corner block that housed Tong Ah Eating House from 1939 to 2013 and a restaurant with a rooftop bar
+// corner block that housed the eating house it is named after from 1939 to 2013 and a restaurant with a rooftop bar
 // since 2014. OSM building 771. Built to the dated Commons photos (look-only references, nothing copied):
 //   "Dong Ya building, Chinatown.jpg" (Tonyndr, 2020-12-17, CC BY-SA 4.0)
 //   "36 Keong Saik Road Singapore (2025) - img 01 / 03 / 05" (Chainwit., 2025-03-08, CC BY 4.0)

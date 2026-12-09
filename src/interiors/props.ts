@@ -1,6 +1,6 @@
 // Furniture and fittings for interiors, built into a Builder in room-local metres (x along the front,
 // z inward, y up from the room floor). Proportions are taken from the reference photos (REFERENCE.md):
-// Ya Kun's backless timber stools and white chrome-based tables, kopitiam round tables and plastic
+// Ya Kuan's backless timber stools and white chrome-based tables, kopitiam round tables and plastic
 // chairs, medical-hall drawer walls, convenience-store fridges and gondolas.
 import * as THREE from 'three';
 import type { AtlasRegion, Builder, MatSpec } from './kit';
@@ -28,7 +28,7 @@ export const ATLAS: MatSpec = { atlas: true, color: '#ffffff', roughness: 0.6, n
 export const ATLAS_GLOSS: MatSpec = { atlas: true, color: '#ffffff', roughness: 0.25, noAO: true };
 export const ATLAS_LIT: MatSpec = { atlas: true, color: '#ffffff', roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 1.05, noAO: true };
 
-/** Backless square timber stool with splayed legs and two rings of stretchers (Ya Kun). */
+/** Backless square timber stool with splayed legs and two rings of stretchers (Ya Kuan). */
 export function timberStool(b: Builder, x: number, z: number, seatH = 0.46, ry = 0, mat: MatSpec = M.stoolWood) {
   const top = 0.32, leg = 0.035;
   b.box(mat, x, seatH - 0.035, z, top, 0.035, top, ry);
@@ -52,7 +52,7 @@ export function timberStool(b: Builder, x: number, z: number, seatH = 0.46, ry =
   }
 }
 
-/** Rectangular table: white top, chrome cross-pedestal base (Ya Kun Maxwell). */
+/** Rectangular table: white top, chrome cross-pedestal base (Ya Kuan Maxwell). */
 export function pedestalTable(b: Builder, x: number, z: number, w: number, d: number, h: number, ry = 0, top: MatSpec = M.whiteTop) {
   b.box(top, x, h - 0.03, z, w, 0.03, d, ry);
   b.box(M.chrome, x, h - 0.06, z, w - 0.1, 0.03, d - 0.1, ry);
