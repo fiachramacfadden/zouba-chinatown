@@ -6,7 +6,7 @@
 // ZB_W / ZB_H frame size.
 // Writes <prefix>_<view>.png and <prefix>.json: per view, the crowd stats, people in frame (full bodies and far
 // crowd, inside the view and not behind the camera; occlusion by buildings is NOT tested, so this is an upper
-// bound of people a viewer can see) and the frame time measured over 60 frames.
+// bound of people a viewer can see) and the frame time measured over ZB_FRAMES frames (default 60).
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
@@ -49,11 +49,11 @@ for (const v of views) {
   }, v);
   // let bodies bind and people walk, then measure 60 frames
   await new Promise((r) => setTimeout(r, (v.settle ?? 12) * 1000));
-  const frame = await p.evaluate(() => new Promise((res) => {
+  const frame = await p.evaluate((N) => new Promise((res) => {
     const ts = []; let last = performance.now();
-    const tick = () => { const n = performance.now(); ts.push(n - last); last = n; if (ts.length < 60) requestAnimationFrame(tick); else res(ts); };
+    const tick = () => { const n = performance.now(); ts.push(n - last); last = n; if (ts.length < N) requestAnimationFrame(tick); else res(ts); };
     requestAnimationFrame(tick);
-  }));
+  }), Number(process.env.ZB_FRAMES || 60));
   const st = await p.evaluate(() => {
     const c = window.__crowd; const z = window.__zb; const cam = z.camera;
     const V = new cam.position.constructor();
