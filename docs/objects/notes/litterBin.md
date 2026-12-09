@@ -1,61 +1,76 @@
 # 4. Green public litter bin (`litterBin`)
 
-- Geometry: `src/game/objects/litterBin.ts` (`buildLitterBin()`, `litterBinGeometry(q)`), helpers in `src/game/objects/kitExtra.ts` (`loftRR`, `capRR`, `smoothRings`).
+- Geometry: `src/game/objects/litterBin.ts` (`buildLitterBin()`, `litterBinGeometry(q)`, `LBIN`, `LBIN_RECTS`).
 - Surfaces: `tools/workshop/bake/recipes/lbin.ts` -> `public/textures/objects/lbin_a.webp`, `lbin_n.webp`, `lbin_o.webp` (1024).
 - Workshop: `tools/workshop/objects/litterBin.json`, `tools/workshop/entries/litterBin.ts`. Sheet: `docs/objects/shots/litterBin.jpg`.
 
-## Reference photographs
+## Third pass: rebuilt as the round drum of the photograph
 
-None at the time of the first pass (see "Integration (second pass)" below: one has since turned up). Every folder of the look-only set was searched (lamp_post 1-5, traffic_light, bus_double, bus_single, bus_interior, taxi, police_car). The only bin anywhere is a red and yellow resort bin behind the car in taxi_6 (https://commons.wikimedia.org/wiki/File:ComfortDelGro_SHC8715H(Singapore_Taxi)_12-11-2023.jpg, 2023-11-12, CC BY-SA 4.0, LN9267), which is a different object and was not used. Image sites cannot be reached from the build machine. So nothing was measured from a photograph and the render was not compared with one.
+The square hooded bin of the first two passes was a guess and the wrong shape. It is replaced by
+the bin in `set3/bus_stop_sg/bus_stop_sg_07.jpg` (look-only; Singapore Expo bus stop, 2024-12-03,
+CC BY-SA 4.0, LN9267), at about x 440-760, y 840-1200 of the 1920 x 1440 file.
 
-## What was built
+### Measured (bin about 143 px across; scale from the bus-stop pole beside it, about 4.2 mm per px horizontally and 4.7 mm per px vertically at the camera's roughly 22-27 degree downward view)
 
-Kept from the earlier model (`litterBin()` in `src/game/streetFurniture.ts`): footprint 0.5 x 0.42 m, height just under 1 m, dark green, a hood with an opening front and back, a grey plinth, a white label on the front.
-
-Added, as construction such a bin has:
-- one-piece moulded body (rounded-rectangle loft, slight taper to the foot) on a recessed plinth;
-- separate hood: 5 mm skirt lapping over the body, vertical wall, rounded shoulder and crown; two cut openings 300 x 130 mm with a 22 mm returned lip and a moulded bead; the inside of the hood is modelled, so the far opening shows through;
-- inner container with a black bag folded over its rim and a bag floor 0.3 m down;
-- front service door: a 3 mm joint (relief and dirt in the texture), two stainless butt hinges with knuckle and four rivets each, a round budget lock with a triangular spindle;
-- pressed stainless stub-out dish on the crown with a perforated plate (5 mm holes at 10 mm pitch, in the texture);
-- one printed label on the door (340 x 240 px for 240 x 170 mm).
-
-Surfaces: through-coloured green polyethylene (chalking on top, pigment mottle, level rub marks, slanting scratches, pale knocks, rain runs from the skirt, sticky brown runs under the openings, damp growth at the foot, mould parting line on the sides, ash and melted stub burns round the dish, the ghost of a removed notice on the back); brushed stainless with ash and stub smears on the dish; creased black film for the bag; the label fades, yellows, is scratched and has a torn corner.
-
-## Numbers (measured)
-
-| Level | Triangles | Samplers per material |
+| What | Photograph | Built |
 | --- | --- | --- |
-| LOD 0 (to 9 m) | 7,710 | 4 (albedo, normal, ORM, detail tile) |
-| LOD 1 (to 30 m) | 698 | 3 |
-| LOD 2 | 164 | 1 |
+| Plan | round | round |
+| Height | about 1.5 to 1.55 times the diameter | 0.974 m on 0.61 m (1.6; the bin sits at the edge of a wide-angle frame, which widens it) |
+| Base | a wide bucket, the bottom quarter, nearly as wide as the bead | 0.61 m across, 0.25 m tall, rolled rim |
+| Bead | a rolled bead at the foot of the cover, proud of both | 0.63 m across, 58 mm tall |
+| Cover | tapers in a little towards the top | 0.60 m at the bead to 0.566 m under the lid |
+| Lid | a shallow dome with a rounded edge that overhangs the wall | 0.58 m across, 60 mm edge, dome rising 5.5 mm |
+| Openings | right one from 22 to 79 degrees round the drum, left one from -45 degrees past the silhouette; so three, 120 degrees apart; wider than tall, rounded | three, 54 degrees (0.27 m) wide, 0.215 m tall, 80 mm corners, top 14 mm under the lid skirt, cut through a 6 mm wall with an eased lip |
+| Dish | pressed stainless, about 0.27 m across, well behind the axis | flange 0.268 m, bowl 0.19 m, drain hole 40 mm, centre 0.12 m behind and 0.02 m left of the axis |
+| Slot | a small dark slot to the right of and behind the dish | 32 x 7 mm key slot |
+| Emblem | a faint round moulded emblem under the right opening, about 0.1 m | a ring and an invented tree crest in relief under each opening |
+| Colour | #127d6f mid-wall, #208e7e towards the light, #025f53 on the shaded base | albedo #08655d to #2a8a83, top chalked paler |
+| Wear | white flecks just under the bead and on the top, grey dust and ash on the top, bright dish flange, grey ash in the bowl | built; plus kick scuffs low on the base, damp at the foot, runs under the openings |
+| Inside | a pale grey bag fills the lower part of the openings | grey bag folded over an inner hoop at 0.8 m |
 
-One part (`litterBin`), one material, one draw call per level. Textures: `lbin` 1024 x 3 maps, plus the shared `detail_plastic` 256 tile. The far level has no cut openings; the baker paints them dark into the hood's unused texels.
+Web search for the model (2026-12-09): no official drawing found. The closest retail listings
+of round polyethylene street bins sold in Singapore (Ausko P151: 600 mm across, 972 mm tall;
+MP9/FT: 400 x 965 mm, with an ash-tray top) agree with the measured envelope. The listing pages
+(eezee.sg) could not be opened from the build machine; the figures are from the search results.
+NEA states it places more than 11,000 litter bins in public areas, mostly at bus stops and busy
+pavements (https://www.nea.gov.sg/media/readers-letters/index/there-are-more-than-10-000-trash-cans-across-the-island).
+No further dated photographs could be downloaded (image hosts are blocked from the build machine).
 
-## Names
+### Construction
 
-New: `buildLitterBin`, `litterBinGeometry`, `LBIN`, `LBIN_RECTS`, `lbinFrontZ`, `lbinHoodLen`; in kitExtra `loftRR`, `capRR`, `smoothRings`, `tube`, `blade`, `strip`, `rng`. Nothing existing was changed.
+Base (lathe, rolled rim); cover: bead (lathe), wall as three 120-degree patches whose inner
+edges are the openings' outlines and outer edges meet plain rings above and below vertex for
+vertex, so the holes are clean at any distance; the reveal of each opening (eased outer lip, 6 mm
+cut face, inner lip); the cover's inner wall with the same openings; lid edge (lathe) and domed
+top as an annulus round the off-centre dish, mapped flat from above into its own square, with a
+slope that meets the edge's last chord (no crease line); the stainless dish (flange, rolled edge,
+bowl, drain hole); lid underside, inner hoop with a folded grey bag, base floor.
+Far level: plain wall, the openings painted into the wall's unused texels.
 
-## Game
+### Numbers (measured)
 
-Not wired in. `streetFurniture.ts` still draws the old merged mesh `litterBins`. The swap is small (replace `inst(litterBin(), mat, bins, 'litterBins')` by `addInstancedLods({ scene, obj: buildLitterBin(), matrices, name: (_p, lod) => 'litterBins' + (lod === 1 ? '' : 'L' + lod) })` and add `litterBinsL0`, `litterBinsL2` as companions of the `bin` kind in `props/propCatalog.ts`), but `buildStreetscape()` runs before `buildLtaFurniture()`, which calls `resetObjectLods()` and would drop the set, so the reset has to move to the start of the world build first. Both files are shared, so this is left for integration.
+| Level | Triangles | Samplers |
+| --- | --- | --- |
+| LOD 0 (to 9 m) | 24,592 | 4 |
+| LOD 1 (to 30 m) | 3,400 | 3 |
+| LOD 2 | 544 | 1 |
 
-## Still differs / unverified
+One part, one material. Textures: `lbin` 1024 x 3 (3 of the 5 allowed), shared `detail_plastic`.
 
-- NO reference photograph: none of the look-only photos shows a Singapore public litter bin (the only bin in the set is a red and yellow resort bin in the background of a taxi photo, a different object), and the build machine cannot reach any image site. Nothing here was judged beside a photograph.
-- Envelope (0.5 x 0.42 m, just under 1 m, dark green, hooded, opening front and back) is the earlier model's. Exact shape of the real bin (hood profile, opening size and which faces carry openings, taper) is unverified.
-- Service door with two hinges and a triangular budget lock, the bagged inner container and the moulded bead round the openings are generic construction for a serviced street bin, not copied from the real one.
-- Stub-out dish on the crown is from memory of such bins; its size, perforation and fixing are unverified, and bins in no-smoking zones have none.
-- Label: wording (KEEP SINGAPORE CLEAN, a Chinese do-not-litter line, 'Littering is an offence'), pictogram and layout are generic. No agency logo, fine amount or bin number is shown because none could be checked.
-- Colour is a guess at the usual dark green; wear (rub marks, runs under the openings, stub burns, damp growth at the foot, the ghost of a removed notice) is plausible, not observed.
-- Not wired into the game: street furniture is built before buildLtaFurniture(), which calls resetObjectLods(), so an instanced-LOD set added in streetFurniture.ts would be dropped. The swap needs that reset moved; see the notes.
-- Not yet seen in the running game on a GPU.
+### Names
 
-## Later: wired into the game
+Kept: `buildLitterBin`, `litterBinGeometry`, `LBIN`, `LBIN_RECTS` (new contents). Gone:
+`lbinFrontZ`, `lbinHoodLen`. New: `LBIN_SEAM`, `lbinU`, `lbinWallR`, `lbinWallV`, `lbinOpenSd`,
+`lbinNearestOpen`, `LID_TOP_R`, `lbinDomeY`. The game's call site and prop names are unchanged
+(`litterBins`, `litterBinsL0`, `litterBinsL2`); the collider radius 0.3 m still fits (0.315 m at
+the bead).
 
-`streetFurniture.ts` now places the bins with `addInstancedLods()` (`litterBins` at the street level, `litterBinsL0` and `litterBinsL2` new, listed as companions of the bin prop). `resetObjectLods()` moved from `buildLtaFurniture()` to the start of `buildPhotorealisticSingapore()`, so sets added by any builder survive. The private `litterBin()` in `streetFurniture.ts` is no longer called.
+### Still differs
 
-## Integration (second pass)
+See the sheet. Chiefly: one photograph from one side; three openings inferred from two; emblem
+invented; no sticker or bin number; the render's wall is more even than the photograph's.
+
+## Integration (second pass, before the rebuild)
 
 Unchanged this pass, as instructed, but the reason given for that no longer holds: a photograph
 of the green public street bin does exist in the look-only set. `set3/litter_bin_sg/` has none

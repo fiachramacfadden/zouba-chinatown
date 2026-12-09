@@ -18,50 +18,76 @@ export function bake(): BakedImage[] {
   const isSkin = inRect(gb, R.skin), isCap = inRect(gb, R.cap);
   const N = K.ribs, seg = (Math.PI * 2) / N;
   // photo (lamp_post_4.jpg, overcast): skin #7b0619 to #910e1e, sheen #b04a57: a crimson satin
-  const red = lin('#b00d1c'), deep = lin('#7a0714'), chalk = lin('#c4525a');
+  const red = lin('#860a17'), deep = lin('#52040e');
   const specks = scatter(gb, 60, 211, (k) => (isSkin(k) ? 1 : 0), (i) => 0.0015 + 0.004 * Math.pow((i * 0.754) % 1, 3), 0.7);
   for (let k = 0; k < S * S; k++) {
     if (!gb.mask[k]) continue;
     const x = gb.pos[k * 3], y = gb.pos[k * 3 + 1], z = gb.pos[k * 3 + 2];
     const a = Math.atan2(x, z), up = gb.nor[k * 3 + 1];
     if (isSkin(k)) {
+      // Cloth (a rayon satin, dyed), not film: matt with a soft sheen, the weave in the shared
+      // cloth tile (normal and roughness); here the weave's slubs and the dye's unevenness, the
+      // seams, the gathers, and what a season outdoors does to it.
       const t = y / K.h;
-      const d = (((a - Math.PI) % seg) + seg) % seg - seg / 2; // 0 between ribs, +-seg/2 on a wire
+      const aa = ((a - Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const panel = Math.floor(aa / seg);
+      const d = (aa % seg) - seg / 2; // 0 between ribs, +-seg/2 on a wire
       const rr = Math.hypot(x, z);
       const wire = sstep(0.0045, 0.0012, (seg / 2 - Math.abs(d)) * rr);
       const end = Math.max(sstep(0.16, 0.0, t), sstep(0.84, 1.0, t));
+      const pv = ((panel * 0.618) % 1) - 0.5; // each panel cut from a slightly different part of the bolt
       const n = fbm3(x * 9, y * 9, z * 9, 4, 213);
-      let c: RGB = mix3(red, deep, 0.25 + 0.5 * n);
-      let rough = 0.4 + 0.12 * fbm3(x * 40, y * 40, z * 40, 2, 215), h = 0;
-      // wires under the film; the film dips a hair between them and is paler where it is stretched over one
+      let c: RGB = mix3(red, deep, clamp01(0.3 + 0.5 * n + pv * 0.25));
+      let rough = 0.66 + 0.08 * fbm3(x * 40, y * 40, z * 40, 2, 215), h = 0;
+      // weft slubs: short thicker threads across the panel, a shade lighter, catching light
+      const slub = sstep(0.7, 0.85, vnoise3(a * rr * 35, y * 520, panel, 216)) * sstep(0.3, 0.6, vnoise3(a * rr * 6, y * 40, 2, 218));
+      c = mix3(c, lin('#c0202c'), slub * 0.25);
+      h += 0.00006 * slub;
+      rough -= slub * 0.06;
+      // wires under the cloth: a ridge, the cloth stretched paler and shinier over it, a shadowed fold beside
       h += 0.0011 * wire;
-      c = mix3(c, lin('#c8283a'), wire * 0.3);
-      // gathers: fine pleats running into each ring, a few soft creases across the panels
+      c = mix3(c, lin('#b8303a'), wire * 0.25);
+      rough -= wire * 0.08;
+      // gathers: fine pleats running into each ring, soft creases across the slack panels
       const pleat = Math.sin(a * 150 + 3 * fbm3(a * 9, y * 6, 1, 2, 217));
-      h += 0.0007 * pleat * end * end;
-      c = mix3(c, deep, clamp01(-pleat) * end * 0.55);
-      const crease = sstep(0.62, 0.72, fbm3(a * 7, y * 26, 3, 3, 219)) * (1 - end) * (1 - wire);
-      h -= 0.00025 * crease;
-      c = mix3(c, deep, crease * 0.25);
-      // the lap where the film is joined: one upright seam
-      const lap = sstep(0.004, 0.001, Math.abs((Math.abs(a) - Math.PI) * rr + 0.01));
-      h += 0.00025 * lap;
-      c = mix3(c, deep, lap * 0.4);
-      // sun: the upper half and one side chalk to pink and lose their gloss
-      const sunny = clamp01(sstep(0.35, 0.95, t) * 0.7 + 0.45 * sstep(-0.2, 0.9, Math.cos(a - 0.9))) * (0.45 + 0.9 * fbm3(a * 2.2, y * 3, 5, 4, 221));
-      c = mix3(c, chalk, clamp01(sunny) * 0.26);
-      rough += clamp01(sunny) * 0.3;
-      // dust on the shoulder; dark runs from it down the panels; a dirty hem at the bottom gathers
-      const shoulder = sstep(0.15, 0.75, up) * (0.5 + 0.5 * fbm3(x * 30, y * 30, z * 30, 3, 223));
-      c = mix3(c, lin('#8a8478'), shoulder * 0.55);
-      rough += shoulder * 0.4;
+      h += 0.0008 * pleat * end * end;
+      c = mix3(c, deep, clamp01(-pleat) * end * 0.6);
+      const crease = sstep(0.6, 0.72, fbm3(a * 7, y * 22, panel, 3, 219)) * (1 - end) * (1 - wire);
+      h -= 0.0003 * crease;
+      c = mix3(c, deep, crease * 0.3);
+      // sewn seam where the sleeve is closed: stitched, the lap a double thickness, darker
+      const sd = Math.abs((Math.abs(a) - Math.PI) * rr + 0.01);
+      const lap = sstep(0.005, 0.002, sd);
+      const stitch = lap * (Math.sin(y * 900) > 0.2 ? 1 : 0) * sstep(0.0012, 0.0004, Math.abs(sd - 0.0035));
+      h += 0.0003 * lap + 0.0001 * stitch;
+      c = mix3(c, deep, lap * 0.35);
+      c = mix3(c, lin('#3a0a0c'), stitch * 0.5);
+      // sun: the dye fades towards orange-pink on the sunny side and the upper half, panel by
+      // panel and in vertical streaks along the warp; the side away from the sun stays deep
+      const sunSide = Math.cos(a - 0.9);
+      const sunny = clamp01(sstep(0.25, 0.95, t) * 0.55 + 0.6 * sstep(-0.3, 0.9, sunSide)) * (0.5 + 0.8 * fbm3(a * 2.2, y * 3, 5, 4, 221)) * (0.75 + 0.5 * (pv + 0.5)) * (0.75 + 0.5 * vnoise3(a * rr * 70, y * 3, 3, 222));
+      c = mix3(c, lin('#b8463a'), clamp01(sunny) * 0.36);
+      c = mix3(c, lin('#d77a6a'), clamp01(sunny - 0.75) * 0.5);
+      rough += clamp01(sunny) * 0.12;
+      const shade = sstep(0.1, -0.8, sunSide) * sstep(0.7, 0.2, t);
+      c = mix3(c, lin('#55040c'), shade * 0.35);
+      // rain: tide lines where water soaked in and dried, darker rims, paler inside
+      const tide = fbm3(a * 3, y * 4, panel * 0.3, 3, 224);
+      const tl = sstep(0.04, 0.0, Math.abs(tide - 0.58)) * sstep(0.2, 0.7, t) * sstep(0.4, 0.6, fbm3(a * 5, y * 5, 4, 2, 228));
+      c = mix3(c, lin('#4e0a0c'), tl * 0.16);
+      if (tide > 0.58) c = mix3(c, lin('#c4584a'), 0.08 * sstep(0.2, 0.7, t));
+      // dust: settles on the shoulder and on every ledge the cloth makes (the top of each sag, the
+      // gathers at the top ring), grey-brown, matt, thicker in the folds; dark runs from it
+      const shoulder = sstep(0.1, 0.7, up) * (0.45 + 0.55 * fbm3(x * 30, y * 30, z * 30, 3, 223));
+      const ledge = sstep(0.02, 0.3, up) * (1 - sstep(0.1, 0.7, up)) * 0.5 * fbm3(x * 60, y * 60, z * 60, 3, 226);
+      c = mix3(c, lin('#867d70'), clamp01(shoulder * 0.7 + ledge));
+      rough += clamp01(shoulder + ledge) * 0.25;
       const run = sstep(0.55, 0.78, fbm3(a * 34, y * 1.3, 7, 3, 225)) * sstep(0.2, 0.9, t) * (1 - sstep(0.0, 0.5, up)) * 0.5;
-      c = mix3(c, [0.05, 0.035, 0.03], run * 0.5);
-      rough += run * 0.25;
+      c = mix3(c, [0.05, 0.03, 0.028], run * 0.45);
       const hem = sstep(0.1, 0.0, t) * (0.4 + 0.6 * fbm3(a * 20, y * 40, 9, 3, 227));
-      c = mix3(c, [0.06, 0.04, 0.035], hem * 0.6);
-      rough += hem * 0.3;
-      if (specks.v[k] > 0.15) { c = mix3(c, [0.07, 0.06, 0.055], 0.7); rough = 0.8; }
+      c = mix3(c, [0.06, 0.035, 0.03], hem * 0.6);
+      rough += hem * 0.15;
+      if (specks.v[k] > 0.15) { c = mix3(c, [0.07, 0.055, 0.05], 0.7); rough = 0.85; }
       L.col[k * 3] = c[0]; L.col[k * 3 + 1] = c[1]; L.col[k * 3 + 2] = c[2];
       L.rough[k] = clamp01(rough); L.metal[k] = 0; L.height[k] = h;
     } else if (isCap(k)) {

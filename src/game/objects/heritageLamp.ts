@@ -13,8 +13,8 @@ import { objectMaterial } from './materials';
  * The festive-light fixings (outrigger rod on a clamp at 2.7 m, eye bolts, a curtain of fairy-light
  * drops, the supply box) are a separate, optional part: buildHeritageLamp({ festive: true }) or
  * buildLampFestive() placed on the posts that carry them.
- * The cast base below 1 m is NOT visible in any photograph (kiosks hide it) and stays as modelled
- * before: plinth, mouldings, fluted drum with a service door and its two locks, neck grub screws.
+ * The bottom metre and a half follows South Bridge Rd 2014 (shop_signs_26): a plain column with a
+ * tall round-ended service door let into it (see HLAMP_DOOR); only the last half metre is unseen.
  *
  * Local frame: base centre at the origin, y up, high arm along +z, low arm along -z (twin only),
  * number facing +x.
@@ -71,102 +71,63 @@ export const HLAMP_TOP_RECTS = {
 /** pane atlas (pixels of 256): the four upper panes side by side, the four lower ones under them */
 export const HLAMP_GLASS_RECTS = { pane: [0, 0, 256, 176], low: [0, 180, 256, 72] } satisfies Record<string, Rect>;
 
-/** Fluted drum of the base: 12 flutes, none on the door panel (centred on +x). */
-const DRUM = { y0: 0.345, y1: 0.615, r: 0.139, flutes: 12, depth: 0.0085, doorA: Math.PI / 2, doorHalf: 0.5236 };
-export const HLAMP_DOOR = { a: DRUM.doorA, half: 0.3, y0: 0.385, y1: 0.578, r: DRUM.r };
-
-function drumRadial(a: number, y: number, r: number) {
-  if (y < DRUM.y0 + 0.012 || y > DRUM.y1 - 0.012) return r;
-  let da = Math.abs(((a - DRUM.doorA + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-  if (da < DRUM.doorHalf - 0.01) return r; // plain door panel
-  const t = (((a / (Math.PI * 2)) * DRUM.flutes) % 1 + 1) % 1;
-  const x = (t - 0.5) * 3;
-  if (Math.abs(x) >= 1) return r;
-  // flutes run out in a round end 22 mm from each ring
-  const e = Math.min(1, (y - DRUM.y0 - 0.012) / 0.022, (DRUM.y1 - 0.012 - y) / 0.022);
-  const run = Math.sin((Math.max(0, e) * Math.PI) / 2) ** 2;
-  return r - DRUM.depth * Math.pow(1 - x * x, 0.7) * run;
-}
-
+/**
+ * The bottom metre and a half, from "South Bridge Road, Singapore, 2014 (01)" (look-only
+ * set4/shop_signs/shop_signs_26.jpg, the post numbered 32 beside the bus stop): NO cast base or
+ * fluted drum at door height; the plain column runs on down, and the service door is a tall,
+ * narrow cover with round ends let into the column itself, a fixing at its head. Measured with the
+ * stencilled number (about 2.0 m) and the planter wall beside the post (about 0.55 m): door head
+ * about 1.4 m, its foot below 0.75 m, about 0.1-0.15 m wide. The last half metre to the paving is
+ * out of the frame and still unverified: a plain cast collar is built there.
+ */
+export const HLAMP_DOOR = { a: Math.PI / 2, half: 0, y0: 0.84, y1: 1.34, w: 0.104, r: 0 };
 /** the base casting is drawn at this fraction of its modelled girth (the real column is slim) */
-const BASE_GIRTH = 0.85;
 const SHAFT = { y0: 0.99, y1: 4.05, r0: 0.0665, r1: 0.0505 };
 const shaftR = (y: number) => THREE.MathUtils.lerp(SHAFT.r0, SHAFT.r1, THREE.MathUtils.clamp((y - SHAFT.y0) / (SHAFT.y1 - SHAFT.y0), 0, 1));
-
-/** straight profile with rows every `step` so flutes and their run-outs have vertices */
-function rows(r: (y: number) => number, y0: number, y1: number, step: number, ends: number[] = []): ProfPt[] {
-  const ys = new Set<number>([y0, y1]);
-  for (let y = y0; y < y1; y += step) ys.add(+y.toFixed(4));
-  for (const e of ends) for (let d = 0; d <= 0.0281; d += 0.004) { ys.add(+(e + d).toFixed(4)); ys.add(+(e - d).toFixed(4)); }
-  return [...ys].filter((y) => y >= y0 && y <= y1).sort((a, b) => a - b).map((y) => [r(y), y] as const);
-}
+/** the same taper carried on down to the paving (the photographed column is plain to below 0.7 m) */
+const baseR = (y: number) => THREE.MathUtils.lerp(SHAFT.r0, SHAFT.r1, (Math.min(y, SHAFT.y1) - SHAFT.y0) / (SHAFT.y1 - SHAFT.y0));
+HLAMP_DOOR.r = baseR((HLAMP_DOOR.y0 + HLAMP_DOOR.y1) / 2);
+HLAMP_DOOR.half = HLAMP_DOOR.w / 2 / HLAMP_DOOR.r;
 
 function buildBase(q: 0 | 1 | 2): THREE.BufferGeometry {
   const m = new Mesher();
   const R = HLAMP_BASE_RECTS;
-  const seg = q === 0 ? 72 : q === 1 ? 24 : 8;
-  const drumRows: ProfPt[] = q === 0 ? rows(() => DRUM.r, DRUM.y0, DRUM.y1, 0.05, [DRUM.y0 + 0.012, DRUM.y1 - 0.012]).filter((p) => p[1] >= DRUM.y0 && p[1] <= DRUM.y1) : [[DRUM.r, DRUM.y0], [DRUM.r, DRUM.y1]];
-  const prof: ProfPt[] = q === 2
-    ? [[0.205, 0], [0.205, 0.07, 's'], [0.19, 0.12, 's'], [0.153, 0.3, 's'], [0.14, 0.345, 's'], [0.14, 0.615, 's'], [0.153, 0.66, 's'], [0.1, 0.8, 's'], [0.082, 0.99]]
-    : [
-        [0.205, 0], [0.205, 0.062, 's'], [0.2, 0.068, 's'], [0.193, 0.068, 's'],
-        // torus
-        [0.196, 0.073], [0.2015, 0.086], [0.2015, 0.1], [0.195, 0.114], [0.188, 0.119, 's'],
-        // scotia
-        [0.178, 0.126], [0.163, 0.152], [0.158, 0.19], [0.158, 0.2, 's'],
-        // fillet and ogee
-        [0.164, 0.2, 's'], [0.164, 0.214, 's'], [0.16, 0.222], [0.152, 0.255], [0.149, 0.295], [0.149, 0.305, 's'],
-        // lower ring of the drum
-        [0.155, 0.305, 's'], [0.1555, 0.318], [0.155, 0.332, 's'], [0.1405, 0.3445, 's'],
-        // one smooth run (a run per row left texel-thin strips in the atlas: the old pale line)
-        ...drumRows.slice(0, -1).map((p, i) => (i === 0 ? ([p[0], p[1], 's'] as const) : ([p[0], p[1]] as const))),
-        [DRUM.r, DRUM.y1, 's'],
-        // upper band with a bead
-        [0.151, 0.6255, 's'], [0.151, 0.64, 's'], [0.1545, 0.6435], [0.1575, 0.655], [0.1545, 0.6665], [0.151, 0.67, 's'], [0.151, 0.694, 's'], [0.143, 0.703, 's'],
-        // bell
-        [0.138, 0.712], [0.121, 0.745], [0.107, 0.8], [0.0985, 0.86], [0.091, 0.915], [0.0875, 0.94, 's'],
-        // neck with the grub-screw band
-        [0.0895, 0.943, 's'], [0.0895, 0.981, 's'], [0.0855, 0.986, 's'], [0.079, 0.99],
-      ];
-  lathe(m, prof, R.body, { seg, sub: q === 0 ? 3 : 1, radial: q === 0 ? drumRadial : undefined });
-  if (q < 2) {
-    // service door: a cast cover curved to the drum, standing 3.5 mm proud with a soft arris
-    const D = HLAMP_DOOR;
-    const w = D.half * 2 * D.r, h = D.y1 - D.y0;
-    const proud = (u: number, v: number) => {
-      const e = Math.min(u * w, (1 - u) * w, v * h, (1 - v) * h);
-      const t = Math.min(1, e / 0.004);
-      return 0.0035 * Math.sin((t * Math.PI) / 2);
-    };
-    const n = q === 0 ? 14 : 2;
-    m.grid(n, n, (u, v, out) => {
-      // finer rows near the rim so the arris is round
-      const wu = q === 0 ? 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, u))) : u, wv = q === 0 ? 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, v))) : v;
-      const a = D.a - D.half + wu * D.half * 2;
-      const r = D.r + (q === 0 ? proud(wu, wv) : 0.003);
-      out.set(Math.sin(a) * r, D.y0 + wv * h, Math.cos(a) * r);
-    }, R.door, w, h);
-    if (q === 0) {
-      // two triangular-key locks: a round boss with a recessed triangular socket
-      for (const y of [D.y0 + 0.032, D.y1 - 0.032]) {
-        const from = m.vertexCount;
-        lathe(m, [[0.0105, 0], [0.0105, 0.0035, 's'], [0.0095, 0.0045, 's'], [0.0062, 0.0045, 's']], R.lock, { seg: 18, sub: 1 });
-        lathe(m, [[0.0062, 0.0045], [0.0055, 0.001, 's'], [0.0001, 0.001]], R.lockSocket, { seg: 3, sub: 1, facets: true });
-        m.transform(from, RT(D.r + 0.003, y, 0, 0, 0, -Math.PI / 2));
-      }
-      // three grub screws clamping the base casting to the steel column
-      for (let k = 0; k < 3; k++) {
-        const a = Math.PI / 3 + (k * Math.PI * 2) / 3;
-        const from = m.vertexCount;
-        lathe(m, [[0.0062, -0.002], [0.0062, 0.0012, 's'], [0.0054, 0.002, 's'], [0.0034, 0.002, 's']], R.bolt, { seg: 12, sub: 1 });
-        lathe(m, [[0.0034, 0.002], [0.003, -0.002, 's'], [0.0001, -0.002]], R.boltSocket, { seg: 6, sub: 1, facets: true });
-        m.transform(from, new THREE.Matrix4().makeRotationY(a).multiply(RT(0, 0.962, 0.0895, Math.PI / 2, 0, 0)));
-      }
+  const seg = q === 0 ? 48 : q === 1 ? 16 : 8;
+  // foot collar (unverified: below the photograph's frame), then the plain column to 0.99 m
+  const prof: ProfPt[] = [[0.094, 0], [0.094, 0.02, 's'], [0.0905, 0.026], [0.084, 0.03, 's'], [baseR(0.03) + 0.004, 0.034, 's'], [baseR(0.04), 0.04, 's']];
+  const n = q === 0 ? 10 : q === 1 ? 2 : 1;
+  for (let i = 1; i <= n; i++) { const y = 0.04 + ((0.99 - 0.04) * i) / n; prof.push([baseR(y), y]); }
+  lathe(m, q === 2 ? [prof[0], prof[1], prof[5], prof[prof.length - 1]] : prof, R.body, { seg, sub: q === 0 ? 2 : 1 });
+  if (q === 2) return m.build();
+  // the service door: a cover curved to the column, round at both ends, standing a hair proud
+  // with an eased edge (the photograph shows it as a fine outline in the paint)
+  const D = HLAMP_DOOR, re = D.w / 2, h = D.y1 - D.y0;
+  const halfAt = (y: number) => { const d = Math.max(0, re - Math.min(y - D.y0, D.y1 - y)); return Math.sqrt(Math.max(0, re * re - d * d)); };
+  const nu = q === 0 ? 14 : 4, nv = q === 0 ? 44 : 10;
+  m.grid(nu, nv, (u, v, out) => {
+    const vv = Math.min(1, Math.max(0, v));
+    const y = D.y0 + vv * h, hw = Math.max(1e-5, halfAt(y));
+    const uu = Math.min(1, Math.max(0, u));
+    const x = (uu * 2 - 1) * hw;
+    // distance to the outline (stadium)
+    const cy = Math.min(Math.max(y, D.y0 + re), D.y1 - re);
+    const e = re - Math.hypot(x, y - cy);
+    const proud = 0.0004 + 0.0012 * Math.sin((Math.min(1, Math.max(0, e) / 0.004) * Math.PI) / 2);
+    const r = baseR(y) + proud;
+    const a = D.a + x / r;
+    out.set(Math.sin(a) * r, y, Math.cos(a) * r);
+  }, R.door, D.w, h);
+  if (q === 0) {
+    // two triangular-key fixings, one in each round end (the photograph shows the upper one)
+    for (const y of [D.y0 + re * 0.75, D.y1 - re * 0.75]) {
+      const from = m.vertexCount;
+      lathe(m, [[0.0085, 0], [0.0085, 0.0025, 's'], [0.0076, 0.0034, 's'], [0.005, 0.0034, 's']], R.lock, { seg: 16, sub: 1 });
+      lathe(m, [[0.005, 0.0034], [0.0044, 0.0008, 's'], [0.0001, 0.0008]], R.lockSocket, { seg: 3, sub: 1, facets: true });
+      m.transform(from, new THREE.Matrix4().makeRotationY(D.a).multiply(RT(0, y, baseR(y) + 0.0012, Math.PI / 2, 0, 0)));
     }
   }
   return m.build();
 }
-
 
 /** Box-section bar from a to b (w across, t deep), with its `out` side facing the given direction. */
 function bar(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, w: number, t: number, rect: Rect, out: THREE.Vector3, r = 0.0018) {

@@ -24,13 +24,23 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 def main():
+    # --part <name>: a second sheet of the same object, from cfg["parts"][name] laid over the object's
+    # settings (its own title, sheetTop, numbers ...); written to <object>_<name>.jpg
+    part = None
+    if '--part' in sys.argv:
+        i = sys.argv.index('--part')
+        part = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
     obj = sys.argv[1]
     one = os.path.join(HERE, 'objects', obj + '.json')
     cfg = json.load(open(one)) if os.path.exists(one) else json.load(open(os.path.join(HERE, 'objects.json')))['objects'][obj]
+    if part:
+        cfg = {**cfg, **cfg['parts'][part]}
     d = os.path.join(OUT, obj)
     stats = json.load(open(os.path.join(d, 'stats.json')))
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, 'docs', 'objects', 'shots', obj + '.jpg')
-    W, pad, bg, fg, dim = 2400, 12, (24, 25, 27), (236, 236, 232), (160, 162, 160)
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, 'docs', 'objects', 'shots', obj + ('_' + part if part else '') + '.jpg')
+    # "sheetWidth": build narrower than 2400 so the text stays readable on a sheet with many pictures
+    W, pad, bg, fg, dim = cfg.get('sheetWidth', 2400), 12, (24, 25, 27), (236, 236, 232), (160, 162, 160)
     F, FB, FS = font(22), font(30, True), font(19)
 
     def img(name, w):
@@ -66,21 +76,23 @@ def main():
         return img(it.get('img', it.get('file', '?')), w)
     for r in cfg.get('sheetTop', []):
         rows.append((quote(r['label']), [(panel(it), quote(it.get('cap', ''))) for it in r['items']]))
-    if not cfg.get('noBefore'):
-        rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
-    rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
-    rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
-    extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:4]
-    if extra:
-        rows.append(('AFTER, LOD 0: details', extra))
-    rows.append(('AFTER: LOD 1 and LOD 2 at 2 m and at 5 m', [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2'), (img('after-lod1-context', small), 'LOD 1'), (img('after-lod2-context', small), 'LOD 2')]))
+    # "topOnly": only the sheetTop rows (a detail sheet beside the main one)
+    if not cfg.get('topOnly'):
+        if not cfg.get('noBefore'):
+            rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
+        rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
+        rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
+        extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:4]
+        if extra:
+            rows.append(('AFTER, LOD 0: details', extra))
+        rows.append(('AFTER: LOD 1 and LOD 2 at 2 m and at 5 m', [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2'), (img('after-lod1-context', small), 'LOD 1'), (img('after-lod2-context', small), 'LOD 2')]))
     # sheetMore: further rows after the standard ones (same form as sheetTop), e.g. night captures
     for r in cfg.get('sheetMore', []):
         rows.append((quote(r['label']), [(panel(it), quote(it.get('cap', ''))) for it in r['items']]))
     # Reference crops beside the render. The photographs are look-only: with ZB_REFS=<dir of the
     # refs-lookonly checkout> the crops are pasted in and the sheet goes to out/ (never commit
     # that one); without it the row lists what to look at.
-    crops = cfg.get('refCrops', [])
+    crops = [] if cfg.get('topOnly') else cfg.get('refCrops', [])
     refs_dir = os.environ.get('ZB_REFS')
     if crops:
         ims = []
@@ -131,7 +143,7 @@ def main():
         text.append('  - ' + n)
     wrapped = []
     for t in text:
-        wrapped += textwrap.wrap(t, 200, subsequent_indent='      ') or ['']
+        wrapped += textwrap.wrap(t, int(200 * W / 2400), subsequent_indent='      ') or ['']
 
     H = 70 + sum(40 + max(i.height for i, _ in r) + pad for _, r in rows) + len(wrapped) * 26 + 30
     sheet = Image.new('RGB', (W, H), bg)

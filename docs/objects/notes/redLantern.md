@@ -101,3 +101,30 @@ In play only the cell within 10 m is at LOD 0 (one or two fronts: at most 20 lan
 - The character is a stand-in in a plain typeface, the same on every lantern; the five lanterns of a string differ only in their turn about the axis.
 - The knot is a plain woven square with ears, not a true pan chang knot. Whether the string ends in a tassel is hidden behind a signboard in both photographs.
 - Not wired into the game and not yet seen on a GPU (SwiftShader only).
+
+## Third pass: cloth, not plastic
+
+The owner's review: shape right, but the skin read as plastic and the colour too even.
+
+- Skin geometry: 96 segments round, 32 rows; the cloth sags between ribs by 0.8-1.7 per cent of
+  the radius (2-4 mm), more at mid height, each panel a different slack (`panelSag`), with soft
+  ripples across the slacker panels; the wires stand proud.
+- Skin surface: the shared cloth tile (`detail_cloth`, a plain weave of twelve threads per 14 mm,
+  in the normal and the roughness) at strength 0.85 replaces the plastic tile; in the atlas, weft
+  slubs, the dye varying panel by panel, the sewn lap with its stitches, gathers into each ring,
+  creases across the slack panels. Roughness 0.6-0.8 (was 0.4-0.5).
+- Weather: dye faded towards orange-pink on the assumed sun side and the upper half, panel by
+  panel and in streaks along the warp; deeper on the side away from the sun; rain tide marks;
+  grey-brown dust on the shoulder and on every ledge the sagging cloth makes; dark runs; dirty hem.
+  Albedo #860a17 / #52040e (was #b00d1c / #7a0714): beside `lamp_post_4.jpg` at the photograph's
+  distance the render now matches the crimson.
+- Knot: a real woven knot of round cord (`knot()`): two continuous cords, each four runs over
+  and under at every crossing, turning in loops round the edge, three ears, crumpled by a small
+  shared displacement and a bow. Replaces the flat textured square.
+- Tassel: 64 threads (was 26), uneven lengths, some worked loose, kinked or curled at the end;
+  every other thread's end frayed into three finer splayed fibres.
+
+Numbers (the string of five with the knot and tassel): LOD 0 52,484, LOD 1 2,624, LOD 2 720
+triangles. Textures: `rlantern` 1024 x 3, shared `detail_cloth` (skin) and `detail_plastic`
+(trim): five, at most four samplers per material. Names unchanged; `knot()` and `panelSag()` are
+private. Still differs: the list on the sheet.

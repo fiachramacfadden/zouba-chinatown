@@ -66,7 +66,9 @@ for the street-name sign and `fontProof.mjs` photographs its font-load guard (bo
 
 Further keys of an object's JSON: `checked` (a list printed on the sheet as "Checked against the
 photographs": which file, what was measured, what was built) and `sheetMore` (rows after the
-standard ones, same form as `sheetTop`). `capture.mjs --night --tag night` lights the scene as
+standard ones, same form as `sheetTop`), `sheetWidth`, `topOnly`, and `parts` with
+`sheet.py <object> --part <name>` for a second sheet (`<object>_<name>.jpg`). Two more detail
+tiles, `detail_cloth` and `detail_fur` (recipe `kioskDetail`). `capture.mjs --night --tag night` lights the scene as
 the game's night; night rows are `sheetTop` or `sheetMore` items naming those tagged captures.
 `signalPole`, `heritageLamp` and `stdLamp` now have their own `objects/<id>.json` and
 `entries/<id>.ts`, which override the old blocks of the same name in `objects.json` and
@@ -78,3 +80,8 @@ Reference photos are looked at only. Nothing from them goes into the repo: `obje
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`
 pastes the crops beside the render in `out/workshop/<object>/sheet-with-refs.jpg`, which is not
 committed.
+
+`kioskRow` places the six kiosk variants, the shut one, dressing kits and fascias at the street's
+4.5 m pitch (`entries/kioskRow.ts`). `gamesheet.py <spec.json> <out.jpg>` builds a sheet from game
+frames (`tools/audit/capture.mjs`, which takes `ZB_QUERY`, `ZB_W` / `ZB_H` and per-view `dump`) beside
+look-only crops of the photographs (`ZB_REFS`), both sides under 2000 px.

@@ -98,3 +98,14 @@ In play only the 24 m cell round the camera is at LOD 0 (two to four stands: at 
 - Menus are invented (restaurant name, dishes and prices are plausible, bilingual and correctly written, but not a real shop); every stand shows the same two posters.
 - Hanging sign: unchanged. The lantern and sign photographs in set2/lantern_signs show lanterns and a flat massage-shop light box (lantern_signs_04.jpg), not this vertical box or its fixings, so nothing more could be settled: the arms, plates, bolts and conduit remain a standard fixing, and the box glows evenly at night (no tube pattern).
 - Not wired into the game (the five-foot way shows a flat card of a menu board, see the note). Not yet seen on a GPU.
+
+## Third pass (A-frame)
+
+- The folding stay moved from half height to 40 per cent of the stand's height, as on both
+  stands in `lamp_post_3.jpg`.
+- `buildAFrame({ rail: true })`: each frame's legs joined by a 25 mm tube rail along the ground,
+  as on the black stand in `lamp_post_1.jpg`; the default stays railless like the silver stands.
+  Workshop: the second stand in the context shot.
+- No other photograph of an A-frame stand was found in the look-only set (`set4/shop_signs_38`
+  shows a wooden easel-style stand and a roll-up banner, `_33` a board leaned on a wall).
+- Still differs: the black stand's wider bar and its black finish (one texture set, silver).

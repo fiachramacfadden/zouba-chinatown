@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { clutterLayer } from './props/clutter';
+import { addInstancedLods } from './objects/lod';
+import { buildAFrame } from './objects/shopSigns';
+import { buildPottedKumquat } from './objects/kumquat';
+import { buildLanternTassel, buildRedLantern, RLANTERN, setRedLanternsNight } from './objects/redLantern';
+import { heroObjectsEnabled, registerNightObject } from './objects/switch';
+import { seasonFor } from './streetLanterns';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { leafCardMaterial, shrubClump } from './foliage';
 import { SignLayer } from './signs/layer';
@@ -56,6 +62,8 @@ const BEAM_B = 3.2; // underside of the fascia beam over the column line
 const BEAM_D = 0.32; // beam depth
 const COL = 0.5; // square column
 const FLOOR_Y = 0.14; // walkway floor (footpath is 0.12)
+/** where the photographed barrel-lantern strings hang: north side of Pagoda St at the MRT canopy's New Bridge Rd end (game frame) */
+const LANTERN_SPOT: [number, number] = [104.4, 324.8];
 
 /**
  * Kreta Ayer conservation core (South Bridge Rd both sides, Sago / Temple / Trengganu / Smith / Pagoda
@@ -574,6 +582,13 @@ export async function buildShophouseLayer(
 ): Promise<ShophouseLayerResult> {
   ffwLights.length = 0;
   LIT_WINDOWS.length = 0;
+  // ?heroObjects=1 (objects/switch.ts): A-frames for the menu cards, kumquats for the plant cards at
+  // New Year, the photographed barrel-lantern strings at New Year; collected here, added after the loop
+  const heroObj = heroObjectsEnabled();
+  const heroCny = heroObj && seasonFor().season === 'cny';
+  const aframeMats: THREE.Matrix4[] = [], kumquatMats: THREE.Matrix4[] = [];
+  const heroAt: { aframe: number[][]; kumquat: number[][] } = { aframe: [], kumquat: [] }; // [x, z, nx, nz] for proof cameras
+  const lanternCands: { d: number; ms: THREE.Matrix4[]; ts: THREE.Matrix4[] }[] = [];
   resetShopOpenings();
   SHOP_SIGNS.length = 0;
   resetShopAssignment();
@@ -1311,6 +1326,23 @@ export async function buildShophouseLayer(
             lantern(lx, lz, '#c8141c', 0.4);
           }
         }
+        // barrel-lantern strings (objects/redLantern.ts): the only ones in the dated photographs hang on
+        // the first north-side shophouse at the New Bridge Rd end of Pagoda St, two strings of five under
+        // the eave, at New Year (Pagoda St entrance 2025-02-24 (01), (02); lamp_post_4). Candidates here,
+        // the one nearest that spot is kept after the loop.
+        if (heroCny && e.road === 'Pagoda Street' && e.nz < -0.3) {
+          const [cx2, cz2] = P((s0 + s1) / 2, 0);
+          const d = Math.hypot(cx2 - LANTERN_SPOT[0], cz2 - LANTERN_SPOT[1]);
+          if (d < 14) {
+            const ms: THREE.Matrix4[] = [], ts: THREE.Matrix4[] = [];
+            for (const sl of [s0 + 0.35, s1 - 0.35]) {
+              const [lx, lz] = P(sl, -0.25), top = 7.0;
+              for (let i = 0; i < 5; i++) ms.push(new THREE.Matrix4().makeRotationY(i * 1.3 + sl).setPosition(lx, top - RLANTERN.h - 0.07 - i * RLANTERN.pitch - (i > 2 ? RLANTERN.tasselGap : 0), lz));
+              ts.push(new THREE.Matrix4().setPosition(lx, top - RLANTERN.h - 0.07 - 2 * RLANTERN.pitch - 0.128, lz));
+            }
+            lanternCands.push({ d, ms, ts });
+          }
+        }
         // goods racks in front of the shop
         const goods = entry.goods || [];
         let gs = sIn(c0 + 0.25);
@@ -1321,9 +1353,12 @@ export async function buildShophouseLayer(
             // A-frame menu board out by the column line
             const s = s1 - COL - 0.5;
             const [mx2, mz2] = P(s, 0.6);
-            tagItem(mx2, mz2, 0.35, 0.97, 0x6b5a44);
-            goodsCard(mx2, mz2, e.rx, e.rz, gw, gh, kind);
-            tagItem();
+            if (heroObj) { aframeMats.push(new THREE.Matrix4().makeRotationY(Math.atan2(e.rx, e.rz) + (hash(useed * 3.7) - 0.5) * 0.5).setPosition(mx2, FLOOR_Y, mz2)); heroAt.aframe.push([mx2, mz2, e.nx, e.nz]); }
+            else {
+              tagItem(mx2, mz2, 0.35, 0.97, 0x6b5a44);
+              goodsCard(mx2, mz2, e.rx, e.rz, gw, gh, kind);
+              tagItem();
+            }
             continue;
           }
           const reps = kind === 0 || kind === 1 ? Math.min(2, Math.floor((c1 - c0 - 1.6) / gw)) : 1;
@@ -1335,6 +1370,7 @@ export async function buildShophouseLayer(
             tagItem(x2, z2, Math.min(0.75, gw / 2), kind === 2 || kind === 3 ? 0.93 : 0.95, kind === 2 || kind === 3 ? 0x8a6a3c : 0x55585c);
             if (kind === 0 || kind === 1 || kind === 4) garmentRack(x2, z2, e.rx, e.rz, e.nx, e.nz, gw, gh, kind, useed + g * 3 + r);
             else if (kind === 2 || kind === 3) produceStand(x2, z2, e.rx, e.rz, gw, kind, useed + g * 5 + r);
+            else if (kind === 6 && heroCny) { kumquatMats.push(new THREE.Matrix4().makeRotationY(hash(useed * 5.1 + r) * 6.28).setPosition(x2, FLOOR_Y, z2)); heroAt.kumquat.push([x2, z2, e.nx, e.nz]); }
             else goodsCard(x2, z2, e.rx, e.rz, gw, gh, kind);
             tagItem();
             gs = s + gw / 2 + 0.15;
@@ -2337,6 +2373,19 @@ export async function buildShophouseLayer(
   add(lanternB, std({ vertexColors: true, emissive: new THREE.Color('#ff3b1f'), emissiveIntensity: 0.35, roughness: 0.6 }), true, false, 'lanterns');
   add(roofTileB, weatherMaterial(clayRoofMaterial(), { grime: 0, streaks: 0, blotch: 1.6 }), false, true, 'roof');
   add(roofFlatB, std({ color: '#9a9a96' }), false, true, 'roof-flat');
+  if (heroObj) {
+    const nm = (part: string, lod: number) => (lod === 1 ? part : part + 'L' + lod);
+    if (aframeMats.length) addInstancedLods({ scene: group, obj: buildAFrame(), matrices: aframeMats, name: nm });
+    if (kumquatMats.length) addInstancedLods({ scene: group, obj: buildPottedKumquat(), matrices: kumquatMats, name: nm });
+    const best = lanternCands.sort((a, b) => a.d - b.d)[0];
+    if (best) {
+      const lantern = buildRedLantern();
+      registerNightObject({ setNight: setRedLanternsNight });
+      addInstancedLods({ scene: group, obj: lantern, matrices: best.ms, name: nm });
+      addInstancedLods({ scene: group, obj: buildLanternTassel(), matrices: best.ts, name: nm });
+    }
+    (window as unknown as { __heroShopObjects?: object }).__heroShopObjects = { aframes: aframeMats.length, kumquats: kumquatMats.length, lanterns: best ? best.ms.length : 0, lanternSpotDist: best?.d, at: { ...heroAt, lantern: best ? [best.ms[0].elements[12], best.ms[0].elements[14]] : null } };
+  }
   scene.add(group);
 
   return { replaced, replacedSrc, colliders };
