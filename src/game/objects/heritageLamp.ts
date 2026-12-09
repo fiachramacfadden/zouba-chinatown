@@ -16,7 +16,7 @@ import { objectMaterial } from './materials';
  * Local frame: base centre at the origin, y up, high arm along +z, low arm along -z (twin only),
  * number facing +x.
  *
- * Triangles (twin head): see docs/objects/REFS.md (stated per level there and on the sheet).
+ * Triangles (twin head): LOD 0 42,940; LOD 1 8,786; LOD 2 512.
  * Textures: two baked 1024 sets (hlamp_base for the bottom metre, hlamp_top for the rest: albedo,
  * normal, ORM each), 256 pane map (colour + opacity), 512 stencil figures, shared 256 detail.
  */

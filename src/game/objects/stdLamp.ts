@@ -11,7 +11,7 @@ import { objectMaterial } from './materials';
  * and a lantern shell with a flat glass underneath. The lit diffuser stays the game's lens mesh.
  *
  * Local frame: base centre at the origin, arm along +z (and -z when twin).
- * Triangles (single arm): LOD 0 9,900; LOD 1 1,700; LOD 2 150 (measured numbers on the sheet).
+ * Triangles (single arm): LOD 0 4,614; LOD 1 710; LOD 2 80.
  * Textures: one 1024 set `slamp` (albedo, normal, ORM) and the shared galvanised detail tile.
  */
 export const SLAMP_RECTS = {

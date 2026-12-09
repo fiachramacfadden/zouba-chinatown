@@ -2,12 +2,9 @@ import type { BakedImage } from './core';
 
 // bake.html?set=<recipe>: runs one recipe and leaves the images in window.__baked as data URLs
 // (tools/workshop/bake.mjs writes them to public/textures/objects/).
-const RECIPES: Record<string, () => Promise<{ bake(): Promise<BakedImage[]> | BakedImage[] }>> = {
-  detail: () => import('./recipes/detail'),
-  heritageLamp: () => import('./recipes/heritageLamp'),
-  signal: () => import('./recipes/signal'),
-  stdLamp: () => import('./recipes/stdLamp'),
-};
+// every file in recipes/ is a recipe, named by its file name
+const found = import.meta.glob('./recipes/*.ts') as Record<string, () => Promise<{ bake(): Promise<BakedImage[]> | BakedImage[] }>>;
+const RECIPES = Object.fromEntries(Object.entries(found).map(([p, f]) => [p.replace(/^.*\/|\.ts$/g, ''), f]));
 
 const log = document.getElementById('log')!;
 const set = new URLSearchParams(location.search).get('set') || '';

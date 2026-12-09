@@ -96,8 +96,20 @@ const BUILD: Builders = {
   },
 };
 
+// Further objects are one file each, so they can be added without touching this list:
+//   objects/<id>.json   title, shots, refs, fallsShort ... (same fields as an entry of objects.json)
+//   entries/<id>.ts     export default async function build(o: BuildOpts): Promise<THREE.Object3D>
+const extraCfg = import.meta.glob('./objects/*.json', { eager: true }) as Record<string, { default: { title: string; shots: Record<string, Shot> } }>;
+const extraBuild = import.meta.glob('./entries/*.ts', { eager: true }) as Record<string, { default: (o: BuildOpts) => Promise<THREE.Object3D> }>;
+const idOf = (p: string) => p.replace(/^.*\/|\.(json|ts)$/g, '');
+const allCfg: Record<string, { title: string; shots: Record<string, Shot> }> = { ...(cfg.objects as unknown as Record<string, { title: string; shots: Record<string, Shot> }>) };
+for (const [p, m] of Object.entries(extraCfg)) allCfg[idOf(p)] = m.default;
+for (const [p, m] of Object.entries(extraBuild)) BUILD[idOf(p)] = m.default;
+/** the game source at the base ref, for an entry's "before" */
+export const baseModule = base;
+
 export const REGISTRY: Record<string, Entry> = Object.fromEntries(
-  Object.entries(cfg.objects as unknown as Record<string, { title: string; shots: Record<string, Shot> }>)
+  Object.entries(allCfg)
     .filter(([id]) => BUILD[id])
     .map(([id, e]) => [id, { title: e.title, shots: e.shots, build: BUILD[id] }])
 );

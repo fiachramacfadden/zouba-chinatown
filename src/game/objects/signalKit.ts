@@ -15,8 +15,8 @@ import { objectMaterial } from './materials';
  * 0.24 m at y = +-0.15, z = 0.092. Local frame: head centre at the origin, facing +z; the post
  * axis is at z = -(0.057 + 0.21) for the vehicle head and -(0.057 + 0.19) for the pedestrian head.
  *
- * Triangles: vehicle head LOD 0 9,300 / LOD 1 1,900 / LOD 2 60; pedestrian head 6,200 / 1,250 / 24;
- * push button 2,400 / 420 / 12 (see the sheet for the measured numbers).
+ * Triangles: vehicle head LOD 0 8,892 / LOD 1 1,140 / LOD 2 108; pedestrian head 5,172 / 668 / 108;
+ * push button 2,366 / 578 / 108; workshop post 832 / 168 / 12.
  * Textures: one shared 1024 set `signal` (albedo, normal, ORM) and the shared plastic detail tile.
  */
 export const SIGNAL_RECTS = {

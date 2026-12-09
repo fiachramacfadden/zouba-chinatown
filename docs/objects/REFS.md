@@ -75,8 +75,8 @@ long tube cut away underneath; brackets, bands and bolts are galvanised; one pos
 chipped to zinc, the other bare galvanised with a conical reducer. Not in any photograph: the push
 button unit (generic here) and the front of a vehicle head.
 
-Numbers: vehicle head LOD 0 9,514 triangles, LOD 1 1,494, LOD 2 12 (box); pedestrian head 4,076 /
-676 / 12; push button 2,008 / 400 / 12; workshop post 1,824 / 144 / 12 (the sheet totals the
+Numbers (measured): vehicle head LOD 0 8,892 triangles, LOD 1 1,140, LOD 2 108; pedestrian head
+5,172 / 668 / 108; push button 2,366 / 578 / 108; workshop post 832 / 168 / 12 (the sheet totals the
 assembly: 17,422 / 2,714 / 496 with the stand-in lens discs). One shared 1024 set `signal` (three
 textures) plus the shared 256 plastic detail tile; at most 4 samplers per material.
 

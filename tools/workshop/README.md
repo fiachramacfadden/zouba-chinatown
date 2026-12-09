@@ -48,7 +48,10 @@ Browser: `playwright` or `playwright-core` if installed, else `puppeteer-core` w
    material: 4 close-up (albedo, normal, ORM, detail), 3 mid, 1 far.
 4. **In the game**: `objects/lod.ts` `addInstancedLods()` places instances (LOD 2 in one
    InstancedMesh per part, LOD 0 and 1 per ground cell); `updateObjectLods()` runs each frame.
-5. Add the object to `objects.json` and `registry.ts`, capture, build the sheet, compare with the
+5. Add the object as two files, `objects/<id>.json` (title, shots, refs, refCrops, sheetExtra,
+   numbers, fallsShort; `"noBefore": true` if there is no earlier model to show) and
+   `entries/<id>.ts` (`export default async function build(o: BuildOpts)`); a recipe is any file in
+   `bake/recipes/` (the first three objects are still in `objects.json` and `registry.ts`). Capture, build the sheet, compare with the
    references in `docs/objects/REFS.md`, list what differs, repeat.
 
 Reference photos are looked at only. Nothing from them goes into the repo: `objects.json` holds

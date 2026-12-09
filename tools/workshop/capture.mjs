@@ -16,6 +16,7 @@ const FLAGS = ['clay', 'night'];
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? (FLAGS.includes(n) ? true : args[i + 1]) : d; };
 const objId = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && !FLAGS.includes(args[i - 1].slice(2))));
 const cfg = JSON.parse(fs.readFileSync(path.join(here, 'objects.json'), 'utf8'));
+for (const f of fs.existsSync(path.join(here, 'objects')) ? fs.readdirSync(path.join(here, 'objects')) : []) if (f.endsWith('.json')) cfg.objects[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(here, 'objects', f), 'utf8'));
 if (!objId || !cfg.objects[objId]) {
   console.error('usage: capture.mjs <object> [--variant after|before|both] [--shots a,b] [--lods 0,1,2]\nobjects: ' + Object.keys(cfg.objects).join(', '));
   process.exit(2);

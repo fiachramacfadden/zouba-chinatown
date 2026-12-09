@@ -25,7 +25,8 @@ def font(size, bold=False):
 
 def main():
     obj = sys.argv[1]
-    cfg = json.load(open(os.path.join(HERE, 'objects.json')))['objects'][obj]
+    one = os.path.join(HERE, 'objects', obj + '.json')
+    cfg = json.load(open(one)) if os.path.exists(one) else json.load(open(os.path.join(HERE, 'objects.json')))['objects'][obj]
     d = os.path.join(OUT, obj)
     stats = json.load(open(os.path.join(d, 'stats.json')))
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, 'docs', 'objects', 'shots', obj + '.jpg')
@@ -44,7 +45,8 @@ def main():
     rows = []  # (label, [images])
     small = (W - pad * 5) // 4
     big = (W - pad * 3) // 2
-    rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
+    if not cfg.get('noBefore'):
+        rows.append(('BEFORE (code at %s)' % cfg.get('baseNote', 'the base branch'), [(img('before-lod0-' + s, small), s) for s in ('context', 'threeq', 'close', 'rake')]))
     rows.append(('AFTER, LOD 0: context 5 m, three-quarter 2 m', [(img('after-lod0-context', big), 'context'), (img('after-lod0-threeq', big), 'threeq')]))
     rows.append(('AFTER, LOD 0: close-up 0.5 m, raking light', [(img('after-lod0-close', big), 'close'), (img('after-lod0-rake', big), 'rake')]))
     extra = [(img('after-lod0-' + s, small), s) for s in cfg.get('sheetExtra', [])][:4]
@@ -82,7 +84,7 @@ def main():
                 break
             ims.append((im, 'RENDER: ' + name))
             used += im.width + pad
-        rows.insert(1, ('REFERENCE beside the render' + ('' if refs_dir else ' (photographs are look-only: build with ZB_REFS=<refs checkout> to see them side by side; that sheet is not committed)'), ims))
+        rows.insert(0 if cfg.get('noBefore') else 1, ('REFERENCE beside the render' + ('' if refs_dir else ' (photographs are look-only: build with ZB_REFS=<refs checkout> to see them side by side; that sheet is not committed)'), ims))
         if refs_dir and len(sys.argv) <= 2:
             out = os.path.join(d, 'sheet-with-refs.jpg')
 
