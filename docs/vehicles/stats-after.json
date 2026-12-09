@@ -24,25 +24,25 @@
  },
  "busSingle": {
   "near": {
-   "tris": 105480,
+   "tris": 105620,
    "draws": 34,
    "calls": 41,
-   "textures": 11,
-   "texMB": 26.8
+   "textures": 10,
+   "texMB": 29.8
   },
   "mid": {
-   "tris": 23244,
+   "tris": 28778,
    "draws": 21,
    "calls": 27,
-   "textures": 6,
-   "texMB": 18.8
+   "textures": 5,
+   "texMB": 21.8
   },
   "far": {
-   "tris": 244,
+   "tris": 264,
    "draws": 3,
    "calls": 4,
-   "textures": 4,
-   "texMB": 18
+   "textures": 3,
+   "texMB": 20.7
   }
  },
  "taxi": {

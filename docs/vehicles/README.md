@@ -8,6 +8,7 @@ measured dimensions: `REFS.md`.
 | Vehicle | State | Sheet |
 | --- | --- | --- |
 | Double-decker | Rebuilt as the Alexander Dennis Enviro500 MMC (facelift), measured from photographs | `shots/bus-double_before-after.jpg`, `shots/bus-double_driver.jpg` |
+| Single-decker | Rebuilt as the Mercedes-Benz Citaro (two-door rigid) from photographs | `shots/bus-single_before-after.jpg` |
 | Others | As the first pass left them (below); not yet rebuilt against photographs | `shots/*_before-after.jpg` |
 
 ### Double-decker (Enviro500 MMC)
@@ -47,6 +48,24 @@ Still short on the double-decker:
   are still about half of that.
 - No maker's badge, operator name or fleet numerals (not in the game before; not added).
 - Not run in the full game in this pass: type check, the two scripts, the build and viewer stills only.
+
+### Single-decker (Citaro)
+
+Triangles: near 106k (about 50k without the cabin), mid 29k, far 264. Draw calls near 41, mid 27, far 4.
+Textures near 10.
+
+Changed: `BUS_DIMS.single` is 11.95 x 2.55 x 3.08 m with axles at z = 3.27 and -2.575 (was 12.0 x 2.5 x
+3.2, axles 3.45, -2.6); doors at 0.74-1.98 m and 5.75-7.0 m; the glazing band is 1.3-2.62 m. Hooks and
+names as for the double-decker. The artwork no longer says "Yutong E12" (the body is not one).
+
+Still short on the single-decker:
+
+- Overall length, overhang and wheelbase are recalled figures for the O530, not confirmed from a document.
+- Headlamps are three round units in a rectangular opening; the real clusters are swept glass units.
+- The rear is not checked against a photograph.
+- The cabin is the first pass's (steel poles, blue and violet seats); only its glazing and doors moved.
+  Not compared with the interior photographs (those in the set are other models).
+- Same texture-skin limits as the double-decker.
 
 ## First pass (before photographs were available)
 

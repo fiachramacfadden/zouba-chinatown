@@ -6,7 +6,9 @@ import * as THREE from 'three';
 export type BusType = 'single' | 'double';
 
 export const BUS_DIMS: Record<BusType, { L: number; W: number; H: number; axles: number[] }> = {
-  single: { L: 12.0, W: 2.5, H: 3.2, axles: [3.45, -2.6] },
+  // Mercedes-Benz Citaro (O530 facelift, rigid two-door): 11.95 x 2.55 m, 3.08 m to the roof skin (the
+  // air-conditioning pods stand above it), front overhang 2.705 m, wheelbase 5.845 m (docs/vehicles/REFS.md)
+  single: { L: 11.95, W: 2.55, H: 3.08, axles: [3.27, -2.575] },
   // Alexander Dennis Enviro500 MMC (facelift) as run in Singapore: 12.5 x 2.55 x 4.3 m (maker's sheet);
   // axle positions measured from photographs (docs/vehicles/REFS.md): steer 2.65 m, tag 7.85 m, drive 9.35 m from the nose
   double: { L: 12.5, W: 2.55, H: 4.3, axles: [3.6, -1.6, -3.1] },
@@ -38,7 +40,7 @@ export const DOME: Record<BusType, number> = { single: 0.3, double: 0.34 };
  * point where the side wall ends). The face is one large arc running tangent into the corner arcs.
  */
 export const PLAN: Record<BusType, { front: { R: number; d: number }; rear: { R: number; d: number } }> = {
-  single: { front: { R: 0.25, d: 0.3 }, rear: { R: 0.25, d: 0.25 } },
+  single: { front: { R: 0.3, d: 0.42 }, rear: { R: 0.2, d: 0.22 } },
   double: { front: { R: 0.4, d: 0.58 }, rear: { R: 0.2, d: 0.24 } },
 };
 
@@ -103,7 +105,8 @@ export function sideSpan(type: BusType): [number, number] {
  * windscreens lean back to the roof.
  */
 const RAKE: Record<BusType, [number, number][]> = {
-  single: [[0, 0], [9, 0]],
+  // the Citaro's screen leans back a few degrees from its foot; the bumper tucks under a little
+  single: [[0.25, 0.06], [0.5, 0.015], [0.7, 0], [1.1, 0], [1.6, 0.035], [2.2, 0.085], [2.7, 0.13], [3.08, 0.165], [5, 0.165]],
   double: [[0.25, 0.1], [0.45, 0.035], [0.62, 0.008], [0.8, 0], [1.05, 0], [1.3, 0.02], [1.8, 0.07], [2.2, 0.11], [2.55, 0.155], [2.9, 0.21], [3.25, 0.275], [3.7, 0.36], [4.0, 0.42], [4.3, 0.48], [5, 0.48]],
 };
 export function rakeAt(type: BusType, y: number) {
@@ -121,7 +124,7 @@ export function rakeAt(type: BusType, y: number) {
 /** Where the rake's shear starts behind the nose at height y (ahead of the front door below, at the first upper pillar above). */
 function rakeZone(type: BusType, y: number) {
   const d = PLAN[type].front.d;
-  if (type !== 'double') return d + 0.3;
+  if (type !== 'double') return LAYOUT.single.doors[0][0] - 0.03;
   const lo = LAYOUT.double.doors[0][0] - 0.03, hi = 1.9;
   const k = Math.min(1, Math.max(0, (y - 2.25) / 0.45));
   return lo + (hi - lo) * k * k * (3 - 2 * k);
@@ -129,7 +132,8 @@ function rakeZone(type: BusType, y: number) {
 
 /** Window bands (y0, y1) per deck, doors (metres from the front) on the kerb side. */
 export const LAYOUT: Record<BusType, { bands: [number, number][]; pitch: number; doors: [number, number][]; doorTop: number; screens: [number, number][]; led: [number, number]; decks: { floor: number; ceil: number }[] }> = {
-  single: { bands: [[1.2, 2.88]], pitch: 1.55, doors: [[0.75, 1.95], [4.3, 5.5]], doorTop: 2.82, screens: [[1.22, 2.56]], led: [2.64, 3.06], decks: [{ floor: FLOOR, ceil: 2.64 }] },
+  // Citaro: one glazing band (clear from the sill at 1.3 m to the ceiling line; the black carries on above it), doors behind the front corner and ahead of the rear axle
+  single: { bands: [[1.3, 2.62]], pitch: 1.3, doors: [[0.74, 1.98], [5.75, 7.0]], doorTop: 2.6, screens: [[1.2, 2.5]], led: [2.58, 2.86], decks: [{ floor: FLOOR, ceil: 2.64 }] },
   double: {
     // Enviro500: sills and heads measured from photographs (lower glazing 1.32-2.2 m, upper 3.25-4.05 m)
     bands: [[1.32, 2.2], [3.25, 4.05]],
@@ -153,7 +157,7 @@ export function domeDeform(g: THREE.BufferGeometry, type: BusType, keepInside = 
   const rd = DOME[type];
   const yc = H - rd;
   const zt = L / 2, ze = zt - PLAN[type].front.d;
-  const raked = type === 'double';
+  const raked = true;
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     let z = pos.getZ(i), y = pos.getY(i);
@@ -416,6 +420,12 @@ export function floorAt(plan: BusPlan, deck: number, x: number, z: number, pad =
   return deck === 0 ? lowerFloorAt(plan, z) : plan.decks[deck].floor;
 }
 
+/** Citaro glazing (metres from the nose): the cab window and seven saloon panes offside; three panes between the doors and three behind the exit on the kerb side. */
+const CITARO_OFF: [number, number][] = [[0.6, 2.0], [2.1, 3.4], [3.5, 4.8], [4.9, 6.2], [6.3, 7.6], [7.7, 9.0], [9.1, 10.3], [10.4, 11.4]];
+const CITARO_KERB: [number, number][] = [[2.12, 3.3], [3.4, 4.5], [4.6, 5.66], [7.1, 8.45], [8.55, 9.9], [10.0, 11.4]];
+/** The Citaro's side vents behind the rear axle: [z0, z1 from the nose, y0, y1]. */
+export const CITARO_VENTS: [number, number, number, number][] = [[10.95, 11.4, 0.55, 1.1]];
+
 /** Engine-bay grilles on each side at the rear of the Enviro500: [z0, z1 from the nose, y0, y1]. */
 export const E500_GRILLES: [number, number, number, number][] = [[11.72, 12.26, 0.56, 1.62], [10.42, 11.36, 0.46, 1.1], [11.98, 12.2, 1.95, 2.9]];
 
@@ -453,25 +463,5 @@ export function windowPanes(type: BusType, kerb: boolean): Pane[] {
     }
     return out;
   }
-  const { L } = BUS_DIMS[type];
-  const lay = LAYOUT[type];
-  const out: Pane[] = [];
-  lay.bands.forEach(([y0], bi) => {
-    const blocked = kerb && y0 < lay.doorTop ? lay.doors.map(([d0, d1]) => [d0 - 0.06, d1 + 0.06]) : [];
-    let at = 0.2;
-    const free: [number, number][] = [];
-    for (const [b0, b1] of [...blocked, [L - 0.45, L]].sort((p, q) => p[0] - q[0])) {
-      if (b0 - at > 0.3) free.push([at, b0]);
-      at = Math.max(at, b1);
-    }
-    for (const [f0, f1] of free) {
-      const n = Math.max(1, Math.round((f1 - f0) / lay.pitch));
-      const step = (f1 - f0) / n;
-      for (let k = 0; k < n; k++) {
-        const a = f0 + k * step + 0.05, b = f0 + (k + 1) * step - 0.05;
-        out.push({ band: bi, f0: a, f1: b, o0: a + 0.08, o1: b - 0.08 });
-      }
-    }
-  });
-  return out;
+  return (kerb ? CITARO_KERB : CITARO_OFF).map(([a, b]) => ({ band: 0, f0: a, f1: b, o0: a + 0.03, o1: b - 0.03 }));
 }

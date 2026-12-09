@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAL, part } from '../carModels';
-import { BOT, BUS_DIMS, FLOOR, LAYOUT, LIME, ROOF_R, E500_GRILLES, WHEEL_R, archSpans, domeDeform, endCurve, endPoint, frontZAt, sideSpan, windowPanes, type BusType } from './busSpec';
+import { BOT, BUS_DIMS, FLOOR, LAYOUT, LIME, ROOF_R, E500_GRILLES, CITARO_VENTS, WHEEL_R, archSpans, domeDeform, endCurve, endPoint, frontZAt, sideSpan, windowPanes, type BusType } from './busSpec';
 export { endPoint };
 
 type G = THREE.BufferGeometry;
@@ -131,13 +131,14 @@ export function busEndLayout(type: BusType) {
       hook: [[hs + 0.05, lay.bands[0][0] - 0.046], [hs - 0.05, lay.bands[0][0] - 0.06], [hs - 0.11, 1.16], [hs - 0.24, 0.9], [hs - 0.36, 0.74]] as [number, number][],
     };
   }
-  const rearNo = H - 0.3; // top of the rear number box
+  const rearNo = 2.8; // top of the rear number box
+  const hs = endCurve(type, true).sHalf, hr = endCurve(type, false).sHalf;
   return {
     w,
-    // front lamp pods: c range (mirrored), y range, lamp centres
-    pod: { c0: w / 2 - 0.62, c1: w / 2 - 0.06, y0: 0.66, y1: 0.9, lamps: [w / 2 - 0.2, w / 2 - 0.35, w / 2 - 0.5], lampY: 0.78 },
-    led: { c0: -w / 2 + 0.14, c1: w / 2 - 0.14, y0: lay.led[0], y1: lay.led[1] },
-    tail: { c0: w / 2 - 0.2, c1: w / 2 - 0.04, y0: 0.63, y1: 1.25, lampY: [1.16, 1.02, 0.88, 0.74] },
+    // Citaro lamp clusters low on the front corners: c range (mirrored), y range, lamp centres
+    pod: { c0: hs - 0.86, c1: hs - 0.2, y0: 0.68, y1: 0.86, lamps: [hs - 0.33, hs - 0.5, hs - 0.67], lampY: 0.77 },
+    led: { c0: -0.98, c1: 0.98, y0: lay.led[0], y1: lay.led[1] },
+    tail: { c0: hr - 0.24, c1: hr - 0.07, y0: 0.72, y1: 1.5, lampY: [1.4, 1.22, 1.04, 0.86] },
     rearNo: { c0: -0.36, c1: 0.36, y0: rearNo - 0.28, y1: rearNo },
     sill: lay.screens[0][0],
     blade: [] as [number, number][],
@@ -331,8 +332,20 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
   }
   // bumper: a moulded bar wrapping both corners, with a lower lip; number plate carrier and tow-eye cover
   if (!dd) {
+    // Citaro: body-coloured bumper; a dark lip under it, the plate on a carrier
+    const S2 = endArcLen(type, true) / 2 - 0.02;
+    P(wrap(type, true, [[0.0, 0.345], [0.02, 0.34], [0.03, 0.31], [0.024, 0.285], [0.0, 0.28]], -S2, S2), '#141517', PAL.satin);
+    if (near) {
+      const py = 0.47, ph = 0.066, pw = 0.268;
+      P(wrap(type, true, [[0, py + ph + 0.01], [0.008, py + ph + 0.006], [0.008, py + ph - 0.004], [0, py + ph - 0.004]], -pw, pw), TRIM);
+      P(wrap(type, true, [[0, py - ph + 0.004], [0.008, py - ph + 0.004], [0.008, py - ph - 0.006], [0, py - ph - 0.01]], -pw, pw), TRIM);
+      for (const s of [-1, 1]) P(wrap(type, true, [[0.008, py + ph + 0.006], [0.008, py - ph - 0.006]], s * pw - 0.006, s * pw + 0.006, 1), TRIM);
+      // the bumper's crease
+      P(wrap(type, true, [[0.0, 0.63], [0.006, 0.62], [0.0, 0.606]], -S2, S2), LIME, PAL.gloss);
+    }
+  }
+  if (false) {
     const S2 = endArcLen(type, true) / 2 - 0.01;
-    P(wrap(type, true, [[0, 0.5], [0.028, 0.492], [0.044, 0.46], [0.046, 0.37], [0.034, 0.335], [0.012, 0.322], [0, 0.322]], -S2, S2), '#1b1e21', PAL.satin);
     if (near) {
       // two shut lines where the corner sections meet the centre section
       for (const s of [-1, 1]) P(wrap(type, true, [[0.0475, 0.488], [0.0475, 0.332]], s * 0.78 - 0.004, s * 0.78 + 0.004, 1), '#050506', PAL.rubber);
@@ -346,7 +359,7 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
     }
   }
   // windscreen gaskets: a bead round each screen, standing proud of the glass line
-  if (near && !dd) {
+  if (false) {
     const half = E.w / 2 - 0.1;
     for (const [y0, y1] of lay.screens) {
       P(wrap(type, true, [[0.0, y1 - 0.045], [0.007, y1 - 0.052], [0.007, y1 - 0.066], [-0.02, y1 - 0.07]], -half, half), RUBBER, PAL.rubber);
@@ -379,11 +392,11 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
   }
   // mirrors: tubular arms from the front corners, a housing with a main glass and a wide-angle glass under it
   {
-    const mY = type === 'single' ? H - 0.3 : 2.66;
+    const mY = type === 'single' ? H - 0.42 : 2.66;
     // the arm's foot is on the corner of the skin; the head hangs ahead of and outboard of the corner
-    const zb = dd ? frontZAt(type, xw - 0.1) : zf - 0.08;
+    const zb = frontZAt(type, xw - 0.1);
     for (const sx of [-1, 1]) {
-      const hx = sx * (xw + (dd ? 0.16 : 0.21)), hz = dd ? zb + 0.52 : zf + 0.46;
+      const hx = sx * (xw + (dd ? 0.16 : 0.2)), hz = zb + (dd ? 0.52 : 0.44);
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(sx * (xw - 0.1), mY, zb - 0.01),
         new THREE.Vector3(sx * (xw + 0.06), mY + 0.02, zb + 0.24),
@@ -439,7 +452,7 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
   {
     const S2 = endArcLen(type, false) / 2 - 0.01;
     if (dd) P(wrap(type, false, [[0.0, 0.36], [0.02, 0.352], [0.028, 0.32], [0.02, 0.29], [0.0, 0.285]], -S2, S2, 10), '#141517', PAL.satin);
-    else P(wrap(type, false, [[0, 0.52], [0.026, 0.512], [0.04, 0.48], [0.042, 0.38], [0.03, 0.345], [0.01, 0.332], [0, 0.332]], -S2, S2), '#1b1e21', PAL.satin);
+    else P(wrap(type, false, [[0.0, 0.36], [0.02, 0.352], [0.028, 0.32], [0.02, 0.29], [0.0, 0.285]], -S2, S2, 10), '#141517', PAL.satin);
     // rear number box behind its opening
     P(wrap(type, false, [[0.0, E.rearNo.y1 - 0.004], [-0.03, E.rearNo.y1 - 0.012]], E.rearNo.c0, E.rearNo.c1, 4), '#050505', PAL.rubber);
     P(wrap(type, false, [[-0.03, E.rearNo.y0 + 0.012], [0.0, E.rearNo.y0 + 0.004]], E.rearNo.c0, E.rearNo.c1, 4), '#050505', PAL.rubber);
@@ -523,11 +536,11 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
       }
     }
     // rub rail under the windows and the dark valance strip along the foot of the skirt
-    if (!dd) for (const [a, b] of runs(kerb, 1.13)) P(rbxG(0.016, 0.034, b - a, X + sx * 0.006, 1.13, (a + b) / 2), '#1a1c1e', PAL.satin);
+    if (false) for (const [a, b] of runs(kerb, 1.13)) P(rbxG(0.016, 0.034, b - a, X + sx * 0.006, 1.13, (a + b) / 2), '#1a1c1e', PAL.satin);
     for (const [a, b] of runs(kerb, BOT + 0.03)) P(new THREE.BoxGeometry(0.014, 0.06, b - a).translate(X + sx * 0.005, BOT + 0.03, (a + b) / 2), '#101113', PAL.satin);
     if (near) {
       // skirt flaps: shut lines every bay, a pair of quarter-turn latches on each flap
-      for (const [a, b] of dd ? [] : runs(kerb, 0.7)) {
+      for (const [a, b] of [] as [number, number][]) {
         const n = Math.max(1, Math.round((b - a) / 1.15));
         for (let k = 0; k <= n; k++) {
           const z = a + ((b - a) * k) / n;
@@ -548,15 +561,15 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
       }
       if (!dd) P(new THREE.SphereGeometry(0.05, 10, 6).scale(0.25, 0.6, 1).translate(X + sx * 0.005, 1.0, zf - 0.48), AMBER, PAL.lens);
       // window gaskets with the reveal back to the glass
-      for (const p of dd ? [] : windowPanes(type, kerb)) {
+      for (const p of [] as ReturnType<typeof windowPanes>) {
         const [by0, by1] = lay.bands[p.band];
         const z0 = zf - p.o1, z1 = zf - p.o0, y0 = by0 + 0.08, y1 = by1 - 0.08;
         D.push(part(gasket(z1 - z0, y1 - y0, 0.05, 0.016, 0.024, sx).translate(X + sx * 0.004, (y0 + y1) / 2, (z0 + z1) / 2), RUBBER, PAL.rubber));
       }
     }
-    if (dd) {
-      // engine-bay grilles: a set-back black panel with louvres standing in it
-      for (const [g0, g1, y0, y1] of E500_GRILLES) {
+    {
+      // engine-bay grilles and vents: a set-back black panel with louvres standing in it
+      for (const [g0, g1, y0, y1] of dd ? E500_GRILLES : CITARO_VENTS) {
         const z0 = zf - g1, z1 = zf - g0, tall = y1 - y0 > z1 - z0;
         P(new THREE.PlaneGeometry(z1 - z0 - 0.02, y1 - y0 - 0.02).rotateY((sx * Math.PI) / 2).translate(X + sx * 0.0015, (y0 + y1) / 2, (z0 + z1) / 2), '#040405', PAL.rubber);
         if (near) {
@@ -573,7 +586,7 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
           for (let k = 0; k < n; k++) P(new THREE.CylinderGeometry(0.013, 0.013, 0.005, 10).rotateZ(Math.PI / 2).translate(X + sx * 0.003, BOT + 0.16, a + ((b - a) * (k + 0.5)) / n), '#0b0b0c', PAL.gloss);
         }
         // the round camera housing on the upper front pillar, as photographed
-        P(new THREE.SphereGeometry(0.035, 12, 8).scale(0.5, 1, 1).translate(X + sx * 0.008, 2.86, zf - 1.52), '#111214', PAL.gloss);
+        if (dd) P(new THREE.SphereGeometry(0.035, 12, 8).scale(0.5, 1, 1).translate(X + sx * 0.008, 2.86, zf - 1.52), '#111214', PAL.gloss);
       }
     }
     if (kerb) {
@@ -630,22 +643,37 @@ export function busExteriorGeometry(type: BusType, lod: 0 | 1): BusExteriorGeo {
       P(new THREE.PlaneGeometry(W - 1.2, 1.5).rotateX(-Math.PI / 2).translate(0, yr + 0.047, -zf + 2.1), '#0a0a0b', PAL.rubber);
       if (near) for (let z = -zf + 1.42; z < -zf + 2.8; z += 0.07) P(new THREE.BoxGeometry(W - 1.22, 0.008, 0.02).translate(0, yr + 0.051, z), '#1c1e21', PAL.satin);
     } else {
-      // electric: battery packs forward under a long cover, the air-conditioning and its fans aft
-      P(new RoundedBoxGeometry(W - 0.5, 0.26, 4.2, near ? 3 : 1, 0.08).translate(0, yr + 0.12, 2.6), LIME, PAL.gloss);
-      P(new RoundedBoxGeometry(W - 0.6, 0.22, 3.0, near ? 3 : 1, 0.08).translate(0, yr + 0.1, -2.6), '#d9dcde', PAL.satin);
-      fan(0, yr + 0.21, -2.0, 0.36);
-      fan(0, yr + 0.21, -3.2, 0.36);
-      if (near) {
-        for (const sx of [-1, 1]) {
-          for (const cz of [-2.0, -3.2]) louvres(sx * (W / 2 - 0.31), cz, 0.9, sx, yr + 0.12);
-          for (const cz of [1.2, 2.6, 4.0]) louvres(sx * (W / 2 - 0.26), cz, 0.7, sx, yr + 0.14);
+      // Citaro: a long faired air-conditioning pod over the front half, a shorter one aft, both body colour
+      const pod = (z0: number, z1: number, hgt: number) => {
+        // a loft: rounded section across the bus, faired down into the roof at both ends
+        const nz = near ? 16 : 6, nx = near ? 12 : 5, hw = (W - 0.62) / 2;
+        const pos: number[] = [], idx: number[] = [];
+        for (let i = 0; i <= nz; i++) {
+          const t = i / nz, z = z0 + (z1 - z0) * t;
+          const e = Math.min(t, 1 - t) * (z1 - z0);
+          const f = Math.sin(Math.min(1, e / 0.45) * (Math.PI / 2)) ** 0.7;
+          for (let j = 0; j <= nx; j++) {
+            const u = (j / nx) * 2 - 1;
+            pos.push(u * hw * (0.96 + 0.04 * f), yr - 0.02 + (hgt + 0.02) * f * (1 - Math.abs(u) ** 5) ** 0.45, z);
+          }
         }
-        // lid seams across the battery cover, lifting eyes, the orange HV conduit between the pods
-        for (const z of [1.55, 2.6, 3.65]) P(new THREE.BoxGeometry(W - 0.62, 0.004, 0.008).translate(0, yr + 0.251, z), '#3d5a12', PAL.rubber);
-        for (const sx of [-1, 1]) for (const z of [0.8, 4.4]) P(new THREE.TorusGeometry(0.03, 0.007, 5, 10).rotateY(Math.PI / 2).translate(sx * 0.7, yr + 0.27, z), ALU, PAL.chrome);
-        P(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 8).rotateX(Math.PI / 2).translate(0.5, yr + 0.035, -0.25), '#e86f1a', PAL.satin);
+        for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) {
+          const q = i * (nx + 1) + j;
+          idx.push(q, q + 1, q + nx + 2, q, q + nx + 2, q + nx + 1);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        P(g, '#7fba29', PAL.gloss);
+      };
+      pod(zf - 4.9, zf - 0.95, 0.2);
+      pod(-zf + 0.9, -zf + 3.4, 0.17);
+      if (near) {
+        for (const sx of [-1, 1]) for (const cz of [zf - 2.2, zf - 3.6]) louvres(sx * (W / 2 - 0.36), cz, 0.9, sx, yr + 0.06);
+        P(new THREE.PlaneGeometry(W - 1.5, 1.0).rotateX(-Math.PI / 2).translate(0, yr + 0.172, -zf + 2.15), '#0a0a0b', PAL.rubber);
       }
-      hatch(-0.25 - 0.55);
+      hatch(-0.9);
     }
     if (near) {
       // roof panel joints, rain gutters along both edges, GPS puck and radio whip

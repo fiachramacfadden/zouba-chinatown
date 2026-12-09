@@ -93,6 +93,39 @@ The lush-green colour, the SG-heart-BUS mark and its tagline, the wheelchair sig
 display and the route shown. No operator name and no maker's badge is drawn (the photographed buses carry
 both; the game did not, and none was added).
 
+## Single-decker: Mercedes-Benz Citaro (O530 facelift, rigid, two doors)
+
+Chosen over the MAN A22 because the set shows it in the lush-green livery from both sides and close to.
+
+| Commons title | Date | Licence | Used for |
+| --- | --- | --- | --- |
+| File:(SGP-Singapore) SBS Transit SBS6379U 116 2025-05-01.jpg | 2025-05-01 | CC BY 2.0 | lush green, kerb front three-quarter: screen and destination box as one black piece, light line, lamp clusters, bumper, plate, doors, stripe, mark, rear vent, mirrors |
+| File:SBS Transit Mercedes-Benz Citaro (SBS6889P) on Service 130A.jpg | 2019-04-07 | CC BY 2.0 | lush green, kerb side: door positions, glazing band, roof pods, where the mark sits |
+| File:(SGP-Singapore) SBS Transit SBS6055D 682 2026-10-20.jpg | 2026-10-20 | CC BY 4.0 | offside: the glazing's dip to the cab window, pane count, heights, wheels |
+| File:(SGP-Singapore) SBS Transit SBS6667M 131 2024-04-19.jpg | 2024-04-19 | CC BY 4.0 | kerb front: door leaves, mirror arms |
+| File:SBS Transit Mercedes-Benz Citaro (SBS6033S) on Service 120.jpg | 2018-03-09 | CC BY 2.0 | offside front three-quarter, roof pod outline |
+| File:SBS Transit Mercedes-Benz Citaro (SG1095H) on Service 269.jpg | 2019-04-07 | CC BY 2.0 | kerb side at a distance |
+| File:Mercedes-Benz Citaro in new SBS livery.jpg; File:SG1044E on 860 (29122723551).jpg; File:SG1049S on 860 (29093973522).jpg; File:SG1050L on 803 (28912453190).jpg | 2016-08-24 | CC BY-SA 2.0 | offside elevations: proportions, roof pods, rear corner |
+
+No photograph shows the rear; it is not checked. The MAN A22 photographs were looked through (taller
+front dome, different lamp and mirror arrangement) and are not what the model follows.
+
+| Quantity | Source | In the model |
+| --- | --- | --- |
+| Length, width | 11.95 m x 2.55 m: the O530 facelift's figures as recalled, not read from a document in this pass (the maker's current sheet, for the later body, gives 12.135 m) | 11.95 x 2.55 m |
+| Front overhang, wheelbase | 2.705 m and 5.845 m, recalled likewise (current sheet: 2.805 m, 5.90 m); the photographs agree to within about 0.15 m | front axle 2.705 m, rear axle 8.55 m from the nose |
+| Roof skin height | 3.08 m (ratio in the offside photograph, pods excluded) | 3.08 m, pods to 3.28 m |
+| Glazing sill | 1.30-1.38 m | 1.30 m |
+| Black band head | at the roof edge, about 2.9 m | 2.85 m (clear glass to 2.62 m, the cabin's ceiling) |
+| Cab window | sill dips about 0.2 m toward the screen | 0.2 m over 1.75 m |
+| Doors (kerb) | front door behind the corner, exit door ahead of the rear axle | 0.74-1.98 m and 5.75-7.0 m |
+| Foot of the screen / light line | about 1.1 m at the centre | 1.1 m |
+| Lamp clusters | low on the corners, about 0.7-0.85 m up | 0.68-0.86 m |
+| Front plate | centre about 0.45 m | 0.47 m |
+
+The overall figures above should be re-read from a specification sheet for the O530 before they are
+relied on; they were not confirmed against a document here.
+
 ## Other vehicles
 
 Not yet rebuilt against the photographs in this pass; see `README.md` for where each stands.
