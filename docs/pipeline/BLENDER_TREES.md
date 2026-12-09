@@ -123,9 +123,11 @@ own: listed per genus by the script).
   per m^2 under the crown centre, falling to the crown edge; on the open road most is dropped and
   about a third is moved to the gutter, so it drifts into the kerb line; built for trees within 45 m.
 - **Root heave** under every mature tree (girth 1.2 m and over, not palms, not on the carriageway):
-  a mounded soil ring at the foot, 4-7 surface roots running out half-buried, footpath slabs over
-  each root lifted 1-4 cm and tilted with dark cracks between them, and the nearest kerb (found by
-  searching the carriageway mask within 4.5 m) lifted in three tilted units.
+  a mounded soil ring at the foot, 4-7 surface roots running out half-buried, and the footpath
+  bulging 2-5 cm over each root for most of its length, made of the footpath's own pavers (the grey
+  set of `streetscape.ts`, world-mapped at 3.5 m like the footpath around, same tone lift), with a
+  crack wandering along the crest and a few across it. A first version with separate lifted slabs and
+  kerb units in flat colours read as debris on the footpath and was dropped; kerbs are not lifted yet.
 
 ## 6. Checking
 

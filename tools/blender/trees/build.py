@@ -535,7 +535,9 @@ def shed_shaded(o, rng, lo=0.1, hi=0.26, per=9):
     if len(C) % per:
         return 0
     s = C.reshape(-1, per).mean(1)
-    p = np.clip((hi - s) / (hi - lo), 0, 1)
+    # relative to this crown's own light: all of the darkest tenth goes, none above the 35th percentile
+    lo_, hi_ = np.percentile(s, 10), np.percentile(s, 35)
+    p = np.clip((hi_ - s) / max(hi_ - lo_, 1e-4), 0, 1)
     drop = rng.random(len(s)) < p
     if not drop.any():
         return 0

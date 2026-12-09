@@ -69,6 +69,18 @@ def mat(name, d, leaf):
 def main():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     d, glb, out = a[0], a[1], a[2]
+    if not os.path.exists(os.path.join(d, "leaf.png")):
+        # encoded species folder: redraw the textures (deterministic) into a scratch folder
+        import tempfile
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import textures
+        from species import SPECIES
+        sp = SPECIES[os.path.basename(os.path.normpath(d))]
+        d = tempfile.mkdtemp()
+        textures.leaf_atlas(sp, 1024).save(os.path.join(d, "leaf.png"))
+        ba, bn = textures.bark_set(sp, 1024)
+        ba.save(os.path.join(d, "bark_a.png"))
+        bn.save(os.path.join(d, "bark_n.png"))
     view = a[3] if len(a) > 3 else "side"
     W, H = (int(a[4]), int(a[5])) if len(a) > 5 else (800, 600)
     spp = int(a[6]) if len(a) > 6 else 32
@@ -82,6 +94,9 @@ def main():
     sc.view_settings.view_transform = "AgX"
     sc.render.resolution_x, sc.render.resolution_y = W, H
     bpy.ops.import_scene.gltf(filepath=glb)
+    for o in sc.objects:
+        o.select_set(o.type == "MESH")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     ml, mb = mat("leaf", d, True), mat("bark", d, False)
     zs = []
     rs = []

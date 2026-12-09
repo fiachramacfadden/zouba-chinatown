@@ -175,6 +175,8 @@ export class BakedTreeSystem {
   private lastTime = 0;
   private ground: TreeGround | null = null;
   stats: Record<string, number | string> = {};
+  /** sheets and checks: draw every tree at this level (0 hero where loaded, 1 mid, 2 far); -1 = by distance */
+  forceLevel = -1;
 
   constructor(private scene: THREE.Object3D, private renderer: THREE.WebGLRenderer, tier: BakedTier, private groundQ: GroundQuery | null) {
     this.tier = BAKED_TIERS[tier];
@@ -390,6 +392,14 @@ export class BakedTreeSystem {
         }
       }
     }
+    if (this.forceLevel >= 0)
+      for (const t of this.trees) {
+        // (heroes only within 60 m: every variant's hero at once would not fit)
+        const lv = this.forceLevel === 0 && t.dist > 60 ? 1 : this.forceLevel;
+        if (lv === 0) this.requestHero(t.set.variants[t.v], t.set, t.v);
+        const h = t.set.variants[t.v].hero;
+        want.set(t, lv === 0 && !(h && h !== 'pending') ? 1 : lv);
+      }
     for (const t of this.trees) {
       const w = want.get(t)!;
       if (this.first || t.level < 0) {

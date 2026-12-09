@@ -1,0 +1,81 @@
+{
+ "id": "madrasThorn",
+ "name": "Madras Thorn",
+ "sci": "Pithecellobium dulce",
+ "genera": [
+  "Pithecellobium",
+  "Tamarindus"
+ ],
+ "palm": false,
+ "leaf": {
+  "kind": "bipinnate",
+  "lower": [
+   126,
+   142,
+   104
+  ],
+  "gloss": 0.2
+ },
+ "litter": {
+  "leaf": [
+   150,
+   130,
+   70
+  ],
+  "pod": [
+   170,
+   90,
+   90
+  ],
+  "podSize": 0.12,
+  "podShape": "rod",
+  "flower": [
+   230,
+   230,
+   210
+  ]
+ },
+ "shaft": null,
+ "variants": [
+  {
+   "seed": 101,
+   "height": 12.55,
+   "crownR": 7.36,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 93114,
+    "mid": 22890,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 8.027358707386679,
+    "centerY": 6.272652126848698,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 12.36,
+   "crownR": 7.31,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 104426,
+    "mid": 26146,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 7.840953557636397,
+    "centerY": 6.275060256943107,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}

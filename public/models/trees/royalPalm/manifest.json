@@ -1,0 +1,111 @@
+{
+ "id": "royalPalm",
+ "name": "Royal Palm",
+ "sci": "Roystonea oleracea / R. regia",
+ "genera": [
+  "Roystonea",
+  "Archontophoenix",
+  "Satakentia",
+  "Washingtonia",
+  "Livistona",
+  "Cocos",
+  "Elaeis",
+  "Bentinckia"
+ ],
+ "palm": true,
+ "leaf": {
+  "kind": "palm",
+  "lower": [
+   100,
+   126,
+   70
+  ],
+  "gloss": 0.5
+ },
+ "litter": {
+  "leaf": [
+   150,
+   130,
+   80
+  ],
+  "pod": [
+   120,
+   60,
+   40
+  ],
+  "podSize": 0.012,
+  "podShape": "berry",
+  "flower": [
+   230,
+   220,
+   180
+  ]
+ },
+ "shaft": [
+  96,
+  132,
+  58
+ ],
+ "variants": [
+  {
+   "seed": 101,
+   "height": 19.49,
+   "crownR": 4.9,
+   "hero": "v0_hero.glb",
+   "mid": "v0_mid.glb",
+   "tris": {
+    "hero": 34320,
+    "mid": 4528,
+    "far": 2
+   },
+   "imp": {
+    "a": "v0_imp_a.ktx2",
+    "n": "v0_imp_n.ktx2",
+    "radius": 9.939421213930473,
+    "centerY": 9.740605430211872,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 138,
+   "height": 17.98,
+   "crownR": 4.53,
+   "hero": "v1_hero.glb",
+   "mid": "v1_mid.glb",
+   "tris": {
+    "hero": 34320,
+    "mid": 4648,
+    "far": 2
+   },
+   "imp": {
+    "a": "v1_imp_a.ktx2",
+    "n": "v1_imp_n.ktx2",
+    "radius": 9.181453519735951,
+    "centerY": 8.998622664366849,
+    "frames": 8,
+    "cell": 128
+   }
+  },
+  {
+   "seed": 175,
+   "height": 18.54,
+   "crownR": 4.34,
+   "hero": "v2_hero.glb",
+   "mid": "v2_mid.glb",
+   "tris": {
+    "hero": 34320,
+    "mid": 4808,
+    "far": 2
+   },
+   "imp": {
+    "a": "v2_imp_a.ktx2",
+    "n": "v2_imp_n.ktx2",
+    "radius": 9.456382796145045,
+    "centerY": 9.268657827517018,
+    "frames": 8,
+    "cell": 128
+   }
+  }
+ ]
+}
