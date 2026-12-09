@@ -26,8 +26,11 @@ export interface StreetDef {
 // about 50 m are mostly hidden behind nearer ones at that framing and were not counted, so the counted area is the
 // street 9 m between stall fronts by 50 m deep = 450 m2: 5.6 per 100 m2 at curve 0.78, peak 7.2 (H count, M area).
 // (A first pass took 80 m of depth, 3.5 per 100 m2, and its game frame at the same framing showed about half the
-// photo's people.) Saturday 13:34 (Pagoda_Street_Chinatown_Singapore, 2026-01-10): 33 in 9 x 45 m = 8.1, matching
-// 7.2 x 0.85 x the Saturday factor 1.3 = 8.0 (M).
+// photo's people.) Saturday 13:34 (Pagoda_Street_Chinatown_Singapore, 2026-01-10): 33 people within about 35 m,
+// in the paved area the game's v04 frame shows within 35 m (307 m2 of walking lanes, measured in the game with the
+// photo's camera): 10.7 per 100 m2 = 5.9 (Saturday curve at 13:34) x the Saturday factor 1.8 (H count, H area).
+// (A first pass took the area as 9 x 45 m = 405 m2, 8.1, and the game frame then showed 13 walkers near the
+// camera against the photo's 30.)
 // Smith St: 8 people in about 600 m2 at Friday 10:22 (Smith_Street,_Singapore,_2018_(01)) = 1.3 at curve 0.22;
 // about 50 in about 800 m2 at Friday 18:05 (Smith_Street,_Singapore,_2014) = 6.2 at curve 0.9 (H counts, M areas;
 // the food street's 50 m is under a canopy with the crowd on open ground, so all of it was countable).
@@ -85,9 +88,10 @@ const CURVES: Record<StreetClass, number[]> = {
   hawker: [0.02, 0, 0, 0, 0, 0, 0.04, 0.13, 0.23, 0.23, 0.23, 0.53, 1.0, 0.87, 0.36, 0.24, 0.24, 0.4, 0.73, 0.73, 0.51, 0.27, 0.09, 0.03],
 };
 
-/** Weekend factor on the weekday curve, by class (M: Saturday 13:34 Pagoda photo vs Monday 11:23; L otherwise). */
+/** Weekend factor on the weekday curve, by class (H: Saturday 13:34 Pagoda photo vs Monday 11:23; L otherwise,
+ *  Sunday market kept just under Saturday). */
 const WEEKEND: Record<StreetClass, { saturday: number; sunday: number }> = {
-  market: { saturday: 1.3, sunday: 1.25 },
+  market: { saturday: 1.8, sunday: 1.7 },
   food: { saturday: 1.3, sunday: 1.2 },
   main: { saturday: 0.6, sunday: 0.55 }, // no office crowd
   side: { saturday: 0.9, sunday: 0.8 },
@@ -169,8 +173,9 @@ export const WALK_SPEED: Record<Who, [number, number]> = {
 
 /** Seconds stopped at a stall or shop front (L: no video in the sets). */
 export const BROWSE_DWELL: [number, number] = [6, 38];
-/** Chance a walker in a market street stops at a stall it passes (L, set so the browse share matches above). */
-export const BROWSE_CHANCE: Record<StreetClass, number> = { market: 0.22, food: 0.12, main: 0.02, side: 0.05, temple: 0.08, hawker: 0.1 };
+/** Chance a walker in a market street stops at a stall it passes (L, set so the browse share matches above: at 0.22
+ *  only 2% of Pagoda St's walkers were stopped at a stall, against the 13% counted, and none near the v04 camera). */
+export const BROWSE_CHANCE: Record<StreetClass, number> = { market: 0.45, food: 0.12, main: 0.02, side: 0.05, temple: 0.08, hawker: 0.1 };
 
 // ------------------------------------------------------------------ hawker centre seats (Maxwell)
 

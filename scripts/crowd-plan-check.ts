@@ -14,7 +14,7 @@ const check = (name: string, got: number, want: number, tol: number) => {
 const pagoda = streetDef('Pagoda Street'), smith = streetDef('Smith Street');
 check('Pagoda Mon 11:23 (2025 (01): 25 in ~450 m2)', densityAt(pagoda, 11 + 23 / 60, 'weekday'), 5.6, 0.9);
 check('Pagoda Mon 11:46 (2025 (02): 12 in ~240 m2)', densityAt(pagoda, 11 + 46 / 60, 'weekday'), 5.0, 1.2);
-check('Pagoda Sat 13:34 (2026-01-10: 33 in ~405 m2)', densityAt(pagoda, 13 + 34 / 60, 'saturday'), 8.1, 1.2);
+check('Pagoda Sat 13:34 (2026-01-10: 33 within 35 m, in 307 m2 of lanes in the game v04 frame)', densityAt(pagoda, 13 + 34 / 60, 'saturday'), 10.7, 1.2);
 check('Smith Fri 10:22 (2018 (01): 8 in ~600 m2)', densityAt(smith, 10 + 22 / 60, 'weekday'), 1.3, 0.5);
 check('Smith Fri 18:05 (2014: ~50 in ~800 m2, food street era, shape only)', densityAt(smith, 18 + 5 / 60, 'weekday'), 6.2, 1.5);
 check('Smith Mon 11:50 (2025 (01): 18 in ~400 m2, newest)', densityAt(smith, 11 + 50 / 60, 'weekday'), 4.5, 1.0);

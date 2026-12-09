@@ -322,6 +322,15 @@ export function buildPagoda2026(scene: THREE.Scene, opts: { low?: boolean } = {}
       }
     }
     (window as unknown as { __terraceSeats?: typeof seats }).__terraceSeats = seats;
+    // the street side of the balustrade: people stop there to read the menu lightbox and talk to the diners, and
+    // bunch along it in the 2026-01-10 photo (crowd/crowdSpots.ts reads __terraceFront as browse spots)
+    const front: { x: number; z: number; yaw: number }[] = [];
+    for (let s = S0 + 1.5; s < S1 - 1; s += 2.6) {
+      if (inGap(s)) continue;
+      const [x, z] = W(s, FENCE_T + 0.55);
+      front.push({ x, z, yaw: yawOf(0, -1) });
+    }
+    (window as unknown as { __terraceFront?: typeof front }).__terraceFront = front;
     // awning: steel posts at the balustrade line, a beam, a sloping roof back to the five-foot way
     const ROOF_Y = 3.35;
     for (let s = S0; s <= S1 + 1e-3; s += 4.2) if (!inGap(s)) steel.box(0.09, ROOF_Y - Y0, 0.09, s, (Y0 + ROOF_Y) / 2, FENCE_T - 0.25);
