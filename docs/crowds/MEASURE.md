@@ -30,14 +30,18 @@ by-eye share); **L** inference, waiting for the owner's videos. L numbers are th
 | Smith_Street,_Singapore,_2018_(01) | 2018-10-05 10:22 | Fri | 8 | ~600 | 1.3 | H, M |
 | Smith_Street,_Singapore,_2014 | 2014-07-25 18:05 | Fri | ~50 | ~800 | 6.2 | M (distant crowd hard to count) |
 | Chinatown,_Singapore,_at_night_-_20140214 | 2014-02-14 22:37 (CNY season) | Fri | ~20 | ~120 | ~17 | M; festival, not used for the ordinary curve |
+| Shophouse,_Smith_Street,_Singapore,_2025_(01) (set7) | 2025-02-24 11:50 | Mon | 18 | ~400 (Smith/Trengganu corner) | 4.5 | H count, M area. **Newest Smith photo**: the food street's tables went in 2021, so the 2014 and 2018 Smith photos count a street that no longer exists; kept only for the curve's shape |
+| hawker_maxwell_02 (set3) | 2024-05-14 14:07 | Tue | 45: 26 seated, 19 standing or walking (4 of them stall staff) | ~25 tables seen (~100 seats), ~260 m2 of aisle | seats 0.26 taken; aisles 3.5 / 100 m2 | H count, M share of the hall |
+| BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01 (set5/temple) | 2025-03-02 10:12 | Sun | 16 | ~320 (temple forecourt and the footpath before it) | 5.0 | H count, M area |
+| shop_signs_26 (set4, South Bridge Rd 2014 (01)) | 2014-07-25 17:55 | Fri | 12 (5 at the bus stop) | ~700 of footpath both sides | 1.7 | H count, M area; supports the main-road peak of 1.8 |
 
 ## What the plan takes from them
 
 | Number in crowdPlan.ts | Value | From | Conf. |
 |---|---|---|---|
-| Pagoda St weekday peak | 4.5 / 100 m2 | 3.5 at 11:23 on a curve of 0.78 | M |
+| Pagoda St weekday peak | 5.6 / 100 m2 (was 4.5) | 3.5 at 11:23 on a curve of 0.78, x 11/9: at the matched camera the game's open paving is 11 m wide, not the 9 m the photo area assumed, and the game showed 19 people within 80 m against the photo's 25 | H count, M width |
 | Saturday factor, market streets | 1.3 | Sat 13:34 (4.9) against the weekday curve | M |
-| Smith St peak | 6.5 / 100 m2 | 6.2 at 18:05 Fri at curve 0.9; 1.3 at 10:22 | M |
+| Smith St peak | 7.0 / 100 m2 (was 6.5) | 4.5 at 11:50 Mon 2025 at curve 0.64 (newest); 2014 and 2018 points kept for the curve's shape only | M |
 | Market curve shape | 0.5 at 10:00, 0.75 at 11:00, 0.85 midday, 1.0 at 19:00-20:00, 0.2 at 23:00 | photo hours above; stall trading hours about 10:00-22:00 | M by day, L at night and before 10:00 |
 | Food curve shape | 0.15 at 10:00, 0.7 at 12:00, 0.3 mid-afternoon, 1.0 at 19:00-20:00 | Smith 10:22 and 18:05; hawker hours | M |
 | Main-road and side-street peaks and curves | 0.6-1.8 / 100 m2; commute and lunch peaks | no counted photo | **L** |
@@ -48,6 +52,13 @@ by-eye share); **L** inference, waiting for the owner's videos. L numbers are th
 | Walking speeds | tourists 0.85-1.15, locals 1.05-1.35, elders 0.75-1.0, office 1.2-1.45 m/s | general pedestrian figures; no video in the sets | L |
 | Browse dwell | 6-38 s | none | L |
 | Rain halves the open streets | 0.5 | Pagoda 2009 wet evening (1 person) | L |
+| Maxwell seats taken by hour | 0.26 at 14:07 (counted); lunch peak 0.75, dinner 0.55; capped at 70 / 160 / 300 diners by tier | hawker_maxwell_02; the peak and evening are L (hall hours, food-street shape) | M at 14:07, L elsewhere |
+| Maxwell aisle peak | 10 / 100 m2 at 12:30 | 3.5 at 14:07 on the aisle curve 0.36 | M at 14:07 |
+| Temple forecourt peak | 4.8 / 100 m2 | 5.0 at Sun 10:12, temple curve 0.8 x Sunday 1.3 | H count, M area |
+| Tourists by origin | East Asian-looking 40%, South Asian 8%, Western, African and mixed 52% | Singapore Tourism Board 2024 arrivals (mainland China, Indonesia, India, Malaysia, Australia, Japan and Korea lead); the Pagoda photos show all three | M |
+| Delivery riders among street workers | about half (men, box on the back) | none counted; riders on foot to shops are common in the Smith and Pagoda photos' surroundings | L |
+| Umbrellas | rain: 75% of walkers; midday sun: older women 28%, women 10%, older men 6%, men 2% | Pagoda 2025 (01): one sun umbrella in 25; rain share L | M sun, L rain |
+| Pauses | one considered about every 20-65 m walked; 60% taken on market and food streets, 25% on main roads; 2-7 s (tourists to 11 s) | none counted (needs the owner's videos) | L |
 
 ## References still missing (asked of the owner)
 

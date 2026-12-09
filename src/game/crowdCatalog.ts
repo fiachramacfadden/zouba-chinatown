@@ -188,9 +188,19 @@ export interface PickWant {
   age?: AgeGroup[];
   /** where they will stand or start walking (anti-repeat) */
   at?: { x: number; z: number };
+  /** faces worn by people near there right now (heads, see headOf) */
+  avoidFaces?: Set<string>;
 }
 
-interface Spawn { name: string; variant: string; x: number; z: number }
+interface Spawn { name: string; head: string; variant: string; x: number; z: number }
+
+/** The face a body wears: crowd bodies are recombined, so two bodies can share a head (and so a face). */
+export function headOf(b: PoolBody | string): string {
+  if (typeof b === 'string') return RB_POOL.find((p) => p.name === b)?.crowd?.head ?? b;
+  return b.crowd?.head ?? b.name;
+}
+/** Same face anywhere this close counts as a repeat a viewer can notice (faces read to about 25 m). */
+export const FACE_REPEAT_RADIUS = 30;
 
 export class CrowdPicker {
   private uses = new Map<string, number>();
@@ -198,6 +208,8 @@ export class CrowdPicker {
   private placed: Spawn[] = [];
   private serial = 0;
   private byGroup = new Map<string, number>();
+  /** avoid the same face (not just the same body) nearby: on with the crowd director (heroCrowd) */
+  faceAware = false;
   constructor(private resident: PoolBody[], private mix: Record<Ethnicity, number> = CROWD_MIX.chinatown) {}
 
   setResident(r: PoolBody[]) {
@@ -226,6 +238,23 @@ export class CrowdPicker {
   }
 
   /** Choose a body for someone; null when no resident body fits (the caller falls back to the old pick). */
+  private faceNear(head: string, at: { x: number; z: number } | undefined) {
+    if (!at) return false;
+    const r2 = FACE_REPEAT_RADIUS * FACE_REPEAT_RADIUS;
+    for (const s of this.placed) {
+      if (s.head !== head) continue;
+      const dx = s.x - at.x, dz = s.z - at.z;
+      if (dx * dx + dz * dz < r2) return true;
+    }
+    return false;
+  }
+
+  /** Forget a spawn that has left the world (people come and go with distance), so its face is free again. */
+  forget(name: string, at: { x: number; z: number }) {
+    const i = this.placed.findIndex((s) => s.name === name && Math.abs(s.x - at.x) < 0.01 && Math.abs(s.z - at.z) < 0.01);
+    if (i >= 0) this.placed.splice(i, 1);
+  }
+
   pick(w: PickWant, r: () => number): PoolBody | null {
     const sex = w.female ? 'f' : 'm';
     const ok = this.resident.filter((b) => {
@@ -262,6 +291,8 @@ export class CrowdPicker {
       if (b.hijab) wt *= HIJAB_WEIGHT;
       if (recent.has(b.name)) wt *= 0.25;
       if (this.near(b.name, w.at)) wt *= 0.03;
+      else if (this.faceAware && this.faceNear(headOf(b), w.at)) wt *= 0.05;
+      if (w.avoidFaces?.has(headOf(b))) wt *= 0.002;
       if (b.roles.includes('worker')) wt *= 0.5;
       return wt;
     });
@@ -284,7 +315,7 @@ export class CrowdPicker {
       this.byGroup.set('e:' + b.eth, (this.byGroup.get('e:' + b.eth) ?? 0) + 1);
       this.byGroup.set('a:' + b.age, (this.byGroup.get('a:' + b.age) ?? 0) + 1);
     }
-    const s = { name, variant, x: at?.x ?? 1e9 + this.serial++ * 1e4, z: at?.z ?? 0 };
+    const s = { name, head: headOf(b), variant, x: at?.x ?? 1e9 + this.serial++ * 1e4, z: at?.z ?? 0 };
     this.recent.push(s);
     if (this.recent.length > 32) this.recent.shift();
     if (at) this.placed.push(s);

@@ -10,6 +10,25 @@
 import { CHROME, ANGLE, url } from '../lib/env.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
+import { execSync } from 'child_process';
+// resident memory of this browser's renderer and GPU processes (MB); with SwiftShader the GPU process holds the
+// textures and buffers in system memory, so renderer + GPU is the page-plus-GPU figure of docs/perf/BUDGETS.md
+const rss = (b) => {
+  try {
+    const me = b.process()?.pid; const out = {};
+    const rows = execSync('ps -eo pid,ppid,rss,command').toString().split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean);
+    // every process under this browser (a wrapper script may sit between)
+    const kids = new Set([me]); let grew = true;
+    while (grew) { grew = false; for (const m of rows) if (kids.has(+m[2]) && !kids.has(+m[1])) { kids.add(+m[1]); grew = true; } }
+    for (const m of rows) {
+      if (!kids.has(+m[1])) continue;
+      const k = /--type=renderer/.test(m[4]) ? 'renderer' : /--type=gpu-process/.test(m[4]) ? 'gpu' : null;
+      if (k) out[k] = Math.max(out[k] || 0, Math.round(+m[3] / 1024));
+    }
+    out.total = (out.renderer || 0) + (out.gpu || 0);
+    return out;
+  } catch { return {}; }
+};
 const [, , prefix, viewsFile, only] = process.argv;
 fs.mkdirSync(prefix.replace(/[^/]*$/, '') || '.', { recursive: true });
 const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8')).filter((v) => !only || only.split(',').includes(v.n));
@@ -51,6 +70,7 @@ for (const v of views) {
   await new Promise((r) => setTimeout(r, (v.settle ?? 12) * 1000));
   // every agent due a body has one (bodies are made a few per frame; software GL runs a frame every few seconds)
   await p.waitForFunction(`!window.__crowd || window.__crowd.stats().pending === 0`, { timeout: 900000, polling: 2000 }).catch(() => logs.push(v.n + ': bodies still pending'));
+  await p.evaluate(() => { const i = window.__zb.renderer.info; i.autoReset = false; i.reset(); });
   const frame = await p.evaluate((N) => new Promise((res) => {
     const ts = []; let last = performance.now();
     const tick = () => { const n = performance.now(); ts.push(n - last); last = n; if (ts.length < N) requestAnimationFrame(tick); else res(ts); };
@@ -65,16 +85,69 @@ for (const v of views) {
     for (const q of (z.people || [])) { if (!q.obj.visible || !q.obj.parent) continue; const w = q.obj.getWorldPosition(new cam.position.constructor()); if (inFrame(w.x, w.y + 1.0, w.z)) engine++; }
     let far = 0;
     if (c) for (const a of c.director.all) { if (a.body) continue; const d = Math.hypot(a.x - cam.position.x, a.z - cam.position.z); if (d < (z.peopleHideDist ?? 65) - 1 || d > c.director.budget.farDist) continue; if (inFrame(a.x, 1.0, a.z)) far++; }
+    // visible: not hidden behind buildings, stalls or awnings (rays to the head and the chest; people do not
+    // block each other here, so this is still a little high where the crowd is thick)
+    const T = cam.position.constructor;
+    let visible = null;
+    if (window.__zbTHREE?.Raycaster) {
+      const RC = new window.__zbTHREE.Raycaster();
+      const blockers = [];
+      z.scene.traverse((o) => {
+        if (!o.isMesh || o.isSkinnedMesh || !o.visible || o.name === 'farCrowdPart') return;
+        for (let q = o; q; q = q.parent) { if (!q.visible) return; if (q.userData && q.userData.rocketbox) return; }
+        const m = o.material; if (m && (m.transparent && m.opacity < 0.6)) return;
+        blockers.push(o);
+      });
+      const seen = (x, y, zz) => {
+        for (const h of [1.55, 1.1]) {
+          const to = new T(x, y + h, zz); const dir = to.clone().sub(cam.position); const d = dir.length(); dir.normalize();
+          RC.set(cam.position, dir); RC.far = d - 0.4; RC.firstHitOnly = true;
+          if (!RC.intersectObjects(blockers, false).length) return true;
+        }
+        return false;
+      };
+      let vb = 0, vf = 0;
+      const faces = [], mix = {};
+      for (const q of (z.people || [])) {
+        if (!q.obj.visible || !q.obj.parent) continue; const w = q.obj.getWorldPosition(new T());
+        if (!(inFrame(w.x, w.y + 1.0, w.z) && seen(w.x, w.y, w.z))) continue;
+        vb++;
+        let rb = null; q.obj.traverse((o) => { if (!rb && o.userData && o.userData.rocketbox) rb = o.userData.rocketbox; });
+        const inf = rb && window.__rbInfo ? window.__rbInfo(rb) : null;
+        if (inf) { const d = w.distanceTo(cam.position); if (d < 30) faces.push(inf.head); for (const k of ['e:' + inf.eth, 'a:' + inf.age, 's:' + inf.sex]) mix[k] = (mix[k] || 0) + 1; }
+      }
+      const fc = {}; for (const f of faces) fc[f] = (fc[f] || 0) + 1;
+      const repeats = Object.entries(fc).filter(([, n]) => n > 1).map(([f, n]) => f + ' x' + n);
+      if (c) for (const a of c.director.all) { if (a.body && a.fade > 0.5) continue; const d = Math.hypot(a.x - cam.position.x, a.z - cam.position.z); if (d < 30 || d > c.director.budget.farDist) continue; if (inFrame(a.x, 1.0, a.z) && seen(a.x, 0.12, a.z)) vf++; }
+      visible = { bodies: vb, far: vf, blockers: blockers.length, facesWithin30: faces.length, faceRepeats: repeats, mix };
+    }
     const info = z.renderer ? z.renderer.info : null;
-    return { crowd: c ? c.stats() : null, inFrame: { bodies: engine, far }, calls: info ? info.render.calls : null, tris: info ? info.render.triangles : null,
+    const nFr = Math.max(1, info ? info.render.frame : 1);
+    return { crowd: c ? c.stats() : null, inFrame: { bodies: engine, far }, visible, calls: info ? Math.round(info.render.calls / nFr) : null, tris: info ? Math.round(info.render.triangles / nFr) : null,
       mem: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
   });
+  st.rssMB = rss(b);
+  st.three = await p.evaluate(() => { const i = window.__zb.renderer.info; return { geometries: i.memory.geometries, textures: i.memory.textures, programs: (i.programs || []).length }; });
   const sorted = [...frame].sort((a, b) => a - b);
   st.frameMs = { mean: +(frame.reduce((a, b) => a + b, 0) / frame.length).toFixed(1), p95: +sorted[Math.floor(sorted.length * 0.95)].toFixed(1) };
-  if (!v.hud) await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>{d.querySelector('canvas')||d.style.setProperty('visibility','hidden')})`);
+  // HUD off: everything but the game canvas and the elements holding it (the minimap is a canvas too)
+  if (!v.hud) await p.evaluate(`(()=>{const c=window.__zb.renderer.domElement;document.querySelectorAll('body *').forEach(d=>{if(d!==c&&!d.contains(c))d.style.setProperty('visibility','hidden')});c.style.setProperty('visibility','visible')})()`);
   await p.screenshot({ path: `${prefix}_${v.n}.png` });
-  await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);
-  console.log('shot', v.n, JSON.stringify({ inFrame: st.inFrame, frameMs: st.frameMs, bound: st.crowd?.bound, agents: st.crowd?.agents, far: st.crowd?.far }));
+  // a strip: more shots from the same camera, `dt` seconds of game time apart (the hand-off band, behaviours),
+  // each with the people in the hand-off band and their fades
+  if (v.strip) {
+    st.strip = [];
+    for (let k = 1; k <= v.strip.n; k++) {
+      // software GL draws a frame every few seconds: step the crowd itself by dt of game time, then let two frames draw
+      await p.evaluate((dt) => { const z = window.__zb; for (let t = 0; t < dt; t += 0.1) window.__crowd.update(0.1, z.camera, { nearDist: z.peopleHideDist }); }, v.strip.dt);
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await p.screenshot({ path: `${prefix}_${v.n}_s${k}.png` });
+      st.strip.push(await p.evaluate(() => { const c = window.__crowd; const cam = window.__zb.camera.position; const near = window.__zb.peopleHideDist ?? 65;
+        return c.director.all.filter((a) => { const d = Math.hypot(a.x - cam.x, a.z - cam.z); return d > near - 8 && d < near + 2; }).map((a) => ({ d: +Math.hypot(a.x - cam.x, a.z - cam.z).toFixed(1), body: !!a.body, fade: +a.fade.toFixed(2) })); }));
+    }
+  }
+  await p.evaluate(`document.querySelectorAll('body *').forEach(d=>d.style.removeProperty('visibility'))`);
+  console.log('shot', v.n, JSON.stringify({ inFrame: st.inFrame, visible: st.visible, rss: st.rssMB, calls: st.calls, frameMs: st.frameMs, bound: st.crowd?.bound, agents: st.crowd?.agents, far: st.crowd?.far }));
   if (process.env.ZB_DUMP) st.dump = await p.evaluate((v) => { const c = window.__crowd; if (!c) return null; const near = (o) => Math.hypot(o.x - v.x, o.z - v.z) < 120; const L = c.director.layout(); return { agents: c.director.dump().filter(near), lanes: L.lanes.filter((l) => l.pts.some((q) => Math.hypot(q[0] - v.x, q[1] - v.z) < 120)), fixed: L.fixed.filter(near) }; }, v);
   out.push({ view: v, ...st });
   fs.writeFileSync(`${prefix}.json`, JSON.stringify({ views: out, logs }, null, 1));

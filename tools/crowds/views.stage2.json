@@ -1,0 +1,70 @@
+[
+{
+"n": "pagoda",
+"x": 62,
+"z": 293.5,
+"hdg": 119,
+"pitch": 3,
+"clock": "11:23",
+"day": "weekday",
+"ref": "set7/street/Pagoda_Street,_Singapore,_2025_(01).jpg"
+},
+{
+"n": "smith",
+"x": 78,
+"z": 168.6,
+"hdg": 134.6,
+"pitch": 12,
+"clock": "11:50",
+"day": "weekday",
+"ref": "set7/street/Shophouse,_Smith_Street,_Singapore,_2025_(01).jpg",
+"fov": 55
+},
+{
+"n": "sbr_temple",
+"x": -29.7,
+"z": 22.3,
+"hdg": -61.4,
+"pitch": 14,
+"fov": 50,
+"clock": "10:12",
+"day": "sunday",
+"ref": "set5/temple/BTRTM_as_seen_from_Maxwell_MRT_entrance_(2025)_-_img_01.jpg"
+},
+{
+"n": "band",
+"x": 62,
+"z": 293.5,
+"hdg": 119,
+"pitch": 1,
+"clock": "11:23",
+"day": "weekday",
+"fov": 30,
+"strip": {
+"n": 4,
+"dt": 0.8
+}
+},
+{
+"n": "maxwell_lunch",
+"x": -41.3,
+"z": -99.9,
+"hdg": -41.3,
+"pitch": -3,
+"h": 1.6,
+"fov": 50,
+"clock": "12:40",
+"day": "weekday"
+},
+{
+"n": "behaviours",
+"x": 46,
+"z": 286,
+"hdg": 125,
+"pitch": -2,
+"h": 1.6,
+"fov": 55,
+"clock": "11:23",
+"day": "weekday"
+}
+]

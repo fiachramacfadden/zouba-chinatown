@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import type { CrowdAgent, CrowdBody } from './crowdDirector';
 import type { CrowdBudget } from './crowdPlan';
+import { FADE_BAND, FAR_MIN } from './crowdDirector';
+import { fadeInstancedMaterial, unfaded } from './fade';
 
 interface Part {
   geo: THREE.BufferGeometry;
@@ -16,7 +18,11 @@ interface BakedLook {
   /** frames[f] = the parts of the body in walk frame f; frames[F] = standing */
   frames: Part[][];
   meshes: THREE.InstancedMesh[][];
+  /** per walk frame: the per-instance fade attribute shared by that frame's parts */
+  fades: THREE.InstancedBufferAttribute[];
   height: number;
+  who: string;
+  female: boolean;
 }
 
 const _m = new THREE.Matrix4();
@@ -87,9 +93,12 @@ export class FarCrowd {
     }
     const height = Math.max(1, box.max.y - box.min.y);
     const per = Math.ceil(this.cap / 2);
-    const meshes = frames.map((parts) =>
+    const fades = frames.map(() => new THREE.InstancedBufferAttribute(new Float32Array(per).fill(1), 1).setUsage(THREE.DynamicDrawUsage));
+    const meshes = frames.map((parts, fi) =>
       parts.map((p) => {
-        const m = new THREE.InstancedMesh(p.geo, p.mat, per);
+        p.geo.setAttribute('zbFade', fades[fi]);
+        const mats = Array.isArray(p.mat) ? p.mat.map((mm) => fadeInstancedMaterial(unfaded(mm))) : fadeInstancedMaterial(unfaded(p.mat));
+        const m = new THREE.InstancedMesh(p.geo, mats, per);
         m.count = 0;
         m.castShadow = false;
         m.receiveShadow = true;
@@ -101,7 +110,7 @@ export class FarCrowd {
         return m;
       }),
     );
-    this.looks.push({ frames, meshes, height });
+    this.looks.push({ frames, meshes, fades, height, who: b.who, female: b.female });
   }
 
   private bakePose(model: THREE.Object3D, root: THREE.Object3D): Part[] {
@@ -149,13 +158,26 @@ export class FarCrowd {
     const per = Math.ceil(this.cap / 2);
     let drawn = 0;
     const cp = camera.position;
+    // looks by who and sex, so a person keeps roughly the same kind of body across the hand-off
+    const byKind = new Map<string, number[]>();
+    this.looks.forEach((l, i) => {
+      for (const k of [l.who + (l.female ? 'f' : 'm'), l.female ? 'f' : 'm', '*']) {
+        const arr = byKind.get(k) ?? [];
+        arr.push(i);
+        byKind.set(k, arr);
+      }
+    });
     for (const a of agents) {
-      if (a.body || drawn >= this.cap) continue;
+      if (drawn >= this.cap) break;
+      if (a.body && a.fade >= 0.999) continue;
       const d = Math.hypot(a.x - cp.x, a.z - cp.z);
-      if (d < nearDist - 1 || d > budget.farDist) continue;
+      if (d > budget.farDist || d < FAR_MIN) continue;
+      // with a body: only while it dissolves (the hand-off band, or the moment it arrives)
+      if (a.body && d < nearDist - FADE_BAND - 0.5 && a.fade >= 0.999) continue;
       _sphere.center.set(a.x, 0.9, a.z);
       if (!this.frustum.intersectsSphere(_sphere)) continue;
-      const li = a.seed % L;
+      const pool = byKind.get(a.who + (a.female ? 'f' : 'm')) ?? byKind.get(a.female ? 'f' : 'm') ?? byKind.get('*')!;
+      const li = pool[a.seed % pool.length];
       const look = this.looks[li];
       const f = a.moving ? Math.floor(a.phase * F) % F : F;
       const k = counts[li][f];
@@ -168,6 +190,7 @@ export class FarCrowd {
       _scl.set(s, s, s);
       _m.compose(_pos, _q, _scl);
       for (const m of look.meshes[f]) m.setMatrixAt(k, _m);
+      look.fades[f].setX(k, a.body ? 1 - a.fade : 1);
       drawn++;
     }
     this.looks.forEach((look, li) =>
@@ -178,6 +201,7 @@ export class FarCrowd {
           m.visible = n > 0;
           if (n) m.instanceMatrix.needsUpdate = true;
         }
+        if (n) look.fades[f].needsUpdate = true;
       }),
     );
     return drawn;
