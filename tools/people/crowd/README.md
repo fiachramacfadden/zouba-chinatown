@@ -31,4 +31,4 @@ Environment variables: `BLENDER`, `BLENDER_USER_RESOURCES`, `PEOPLE_WORK` (scrat
     python3 tools/people/crowd/build_all.py            # or: build_all.py mh_cf_auntie,mh_cm_child  [--force]
     npm run textures                                   # KTX2 copies of the GLB images
 
-In the game, `?people=rb` (or `localStorage zb.people = 'rb'`) brings back the Rocketbox street crowd for comparison.
+In the game the street crowd is opt-in: `?people=mh` (or `localStorage zb.people = 'mh'`); the Rocketbox crowd stays the default until this one is judged more realistic.

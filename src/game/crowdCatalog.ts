@@ -13,15 +13,15 @@ import { RB_CROWD } from './rbCrowd.gen';
 import { MH_CROWD } from './people/crowd/mhCrowd.gen';
 
 /**
- * Which street crowd: 'mh' (default) the people built from MakeHuman bodies by tools/people/crowd (photographed
- * clothes, real proportions, one shared rig); 'rb' the older Rocketbox crowd. `?people=rb` switches back. The
- * named Rocketbox bodies (player, 红乐, the teacher, police, uniformed staff) load in both.
+ * Which street crowd: 'rb' (default) the Rocketbox crowd; 'mh' the people built from MakeHuman bodies by
+ * tools/people/crowd (one shared rig, CC0/CC-BY assets), opt-in with `?people=mh` until it is judged the more
+ * realistic of the two. The named Rocketbox bodies (player, 红乐, the teacher, police, uniformed staff) load in both.
  */
 export const PEOPLE_MODE: 'mh' | 'rb' = (() => {
   try {
     const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
     const v = q.get('people') ?? (typeof localStorage !== 'undefined' ? localStorage.getItem('zb.people') : null);
-    return v === 'rb' || !MH_CROWD.length ? 'rb' : 'mh';
+    return v === 'mh' && MH_CROWD.length ? 'mh' : 'rb';
   } catch {
     return 'rb';
   }
