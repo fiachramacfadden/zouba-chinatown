@@ -3,6 +3,7 @@ import { setStreetSignsNight } from './streetSigns';
 import { setLampHazeNight } from './lampHaze';
 import { bootMark } from './boot';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { initKtx, isBaking, ktxEnabled, ktxGlbUrl, ktxGltfPlugin, ktxIdle, recycleIdleKtxWorkers, releaseUploadedKtx, startTextureUpgrades, swapToBaked } from './ktx';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -70,7 +71,7 @@ import { StreetDamage } from './drive/streetDamage';
 import { clutterLayer } from './props/clutter';
 import { CameraRig, showCamToast } from './camera/cameraRig';
 import { addSightFadeTree, setSightLine } from './camera/sightFade';
-import { geometryBytesReleased, halveImage, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, textureBytesReleased } from './gpuMemory';
+import { capTextureSize, dropRestored, freeSubtree, geometryBytesReleased, isUploaded, recycleIdleDracoWorkers, releasable, releaseAfterUpload, releaseGeometryAfterUpload, releaseSource, trackGeometryUploads, textureBytesReleased } from './gpuMemory';
 import { makeCameraOccluder } from './camera/occluders';
 import { ambientAudio } from './ambientAudio';
 import { getLiveWeather } from './env/liveWeather';
@@ -85,6 +86,7 @@ import { JackedDrivers, type Reaction } from './vehicles/jackedDriver';
 import { parkedRegistry, type ParkedEntry } from './vehicles/parkedRegistry';
 import { BusSystem, type RideBus } from './bus/busRide';
 import { installShaderGuard, samplerAudit } from './shaderGuard';
+import { installAttributeGuard } from './attrGuard';
 import { createParkedVehicle } from './vehicles';
 import { buildMotorcycle } from './motorcycle';
 import { COACH_HALF_LEN, COACH_HALF_WID } from './coach';
@@ -109,6 +111,9 @@ declare global {
 }
 
 /** Body radius used for player-vs-person collision (each side). */
+/** Maxwell's inside (camera to hall centre, m): rebuilt within BUILD, freed beyond FREE (updateMaxwellInside) */
+const MX_INSIDE_BUILD = 170;
+const MX_INSIDE_FREE = 230;
 const PERSON_R = 0.35;
 const PLAYER_BODY_R = 0.35;
 const PERSON_HIT = PERSON_R + PLAYER_BODY_R;
@@ -709,8 +714,10 @@ export class GameEngine {
     // No MSAA on the canvas: everything is drawn through the composer (FXAA / SMAA there), and a
     // multisampled Retina backbuffer costs fill rate and memory for nothing.
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    trackGeometryUploads(this.renderer.getContext()); // which buffer holds which vertex array (gpuMemory.ts)
     // a shader that fails to compile draws nothing, silently: report it (see shaderGuard.ts)
     installShaderGuard(this.renderer, () => this.scene ?? null);
+    installAttributeGuard(() => this.scene ?? null);
     (window as any).__zbSamplers = () => samplerAudit(this.renderer, this.scene ?? null);
     // The tier sets the real cap (adaptive quality); 1.25 until it is applied.
     this.basePixelRatio = Math.min(window.devicePixelRatio, 1.25);
@@ -774,6 +781,10 @@ export class GameEngine {
     // Graphics tier (auto by default): sets pixel ratio, post chain, shadow map, tile detail, LOD.
     bootMark('pipeline');
     this.quality = new AdaptiveQuality(this.renderer, this.applyQuality);
+    // compressed textures at this tier's sizes (ktx.ts): before anything asks for a texture
+    initKtx(this.renderer, this.quality.tier);
+    // low tier: canvas atlases and photos at most 1024 px on the GPU (gpuMemory.capTextureSize)
+    if (this.quality.tier === 'low') capTextureSize(this.renderer, 1024);
     this.quality.init();
 
     bootMark('quality');
@@ -1447,7 +1458,20 @@ export class GameEngine {
     }
   }
 
+  /** One blob texture per opacity, shared by every person and car that casts that blob (they were one canvas each). */
+  private softShadowTex = new Map<number, THREE.CanvasTexture>();
   private makeSoftShadow(w: number, d: number, opacity = 0.6): THREE.Mesh {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ map: this.softShadowTexture(opacity), transparent: true, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.04;
+    return mesh;
+  }
+  private softShadowTexture(opacity: number) {
+    const hit = this.softShadowTex.get(opacity);
+    if (hit) return hit;
     const sc = document.createElement('canvas');
     sc.width = 128;
     sc.height = 128;
@@ -1458,14 +1482,10 @@ export class GameEngine {
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, 128, 128);
+    // the canvas stays: a disposed blob (a person or car leaving) uploads again from it
     const tex = new THREE.CanvasTexture(sc);
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = 0.04;
-    return mesh;
+    this.softShadowTex.set(opacity, tex);
+    return tex;
   }
 
   private initSpotAnchors() {
@@ -1502,10 +1522,21 @@ export class GameEngine {
     }
   }
 
+  /** A loader for one GLB: its images come from their KTX2 copies where there are any (ktx.ts). */
+  private gltfLoaderFor(url: string) {
+    if (!ktxEnabled()) return this.gltfLoader;
+    const l = new GLTFLoader();
+    l.setDRACOLoader(this.dracoLoader);
+    l.setMeshoptDecoder(MeshoptDecoder);
+    // first, so it is asked before the loader's own WebP handling
+    (l as unknown as { pluginCallbacks: unknown[] }).pluginCallbacks.unshift(ktxGltfPlugin(url));
+    return l;
+  }
+
   private async loadHumanAndVehicleAssets() {
     // The parser (and the file's whole binary it caches) is not needed once the scene is built.
     const loadGltf = (url: string) =>
-      new Promise<any>((resolve, reject) => this.gltfLoader.load(url, (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
+      new Promise<any>((resolve, reject) => this.gltfLoaderFor(url).load(ktxGlbUrl(url), (g: any) => resolve(Object.assign(g, { parser: null })), undefined, reject));
     // Start the car downloads now, in parallel with the people, rather than after them.
     // Every car is one of the game's own bodies (carModels.ts): no imported car model is downloaded.
     const carPromise: Promise<any> = Promise.resolve(null);
@@ -1590,6 +1621,7 @@ export class GameEngine {
           child: h.child,
           ...extra,
         };
+        if (h.model.userData.zbAge) obj.userData.zbAge = h.model.userData.zbAge;
         const lodMeshes: THREE.Mesh[] = [];
         h.model.traverse((o: any) => {
           if (o.isSkinnedMesh) lodMeshes.push(o);
@@ -2049,6 +2081,7 @@ export class GameEngine {
         const smp = samplePolyline(tp.points, tp.cumLengths, tp.initialDist);
         carGroup.position.set(smp.x, 0.04, smp.z);
         carGroup.rotation.y = smp.heading;
+        carGroup.name ||= 'roadVehicle'; // memory reports list it by name (it was one of many unnamed Groups)
         this.scene.add(carGroup);
 
         this.trafficVehicles.push({
@@ -2114,7 +2147,7 @@ export class GameEngine {
    * Sources drawn only by the static city: each with every texture that samples it. Anything a person,
    * vehicle, the player or the photo sky also uses, or whose canvas another source shares, is left out.
    */
-  private staticTextureSources() {
+  private staticTextureSources(forHalving = false) {
     const dynamicRoots = new Set<THREE.Object3D>([this.playerRoot]);
     if (this.tiles) dynamicRoots.add(this.tiles.group); // tile photos are released as they load
     for (const p of this.people) dynamicRoots.add(p.obj);
@@ -2123,7 +2156,10 @@ export class GameEngine {
     const isDynamicRoot = (o: THREE.Object3D) => {
       if (dynamicRoots.has(o)) return true;
       if (o.userData?.halfLen !== undefined || (o as any).vehicleState) return true;
-      if (/park|fleet|car|bus|taxi|lorry|van|police|vehicle|people|person|player|photo|sky/i.test(o.name || '')) return true;
+      // two static buildings whose names happen to contain "park", "people" and "sky": their canvases are
+      // painted once like the rest of the city's (the low tier's half-size pass leaves them as they were)
+      const building = !forHalving && /^(peoples-park-complex|skyline-massing)$/.test(o.name || '');
+      if (!building && /park|fleet|car|bus|taxi|lorry|van|police|vehicle|people|person|player|photo|sky/i.test(o.name || '')) return true;
       let skinned = false;
       o.traverse((c) => {
         if ((c as any).isSkinnedMesh) skinned = true;
@@ -2172,43 +2208,18 @@ export class GameEngine {
     let now = 0, later = 0;
     for (const [src, list] of this.staticTextureSources()) {
       if (list.every((t) => isUploaded(this.renderer, t))) {
-        releaseSource(src);
+        releaseSource(src, list[0]);
         now++;
       } else if (list.length === 1) {
         releaseAfterUpload(list[0]);
         later++;
       }
     }
-    console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far`);
+    this.swapBakedCanvases();
+    const held = releaseUploadedKtx();
+    console.info(`[mem] released ${now} texture copies (${later} after upload): ${(textureBytesReleased / 1048576).toFixed(0)} MB so far; compressed copies still held ${(held / 1048576).toFixed(0)} MB`);
   }
 
-  /**
-   * Low tier (docs/perf/BUDGETS.md): the static city's big canvas atlases and photos go to the GPU
-   * at half width and height, a quarter of the memory. Done before their first upload.
-   */
-  private halveStaticTexturesForLowTier() {
-    if (this.quality.tier !== 'low') return;
-    let n = 0, saved = 0;
-    for (const [src, list] of this.staticTextureSources()) {
-      if (list.some((t) => isUploaded(this.renderer, t))) continue;
-      const d = src.data as { width: number; height: number };
-      if (d.width * d.height < 1024 * 1024) continue;
-      const half = halveImage(src.data as CanvasImageSource & { width: number; height: number });
-      if (!half) continue;
-      saved += d.width * d.height * 3;
-      src.data = half;
-      src.needsUpdate = true;
-      n++;
-    }
-    console.info(`[mem] low tier: ${n} textures at half size, ${(saved / 1048576).toFixed(0)} MB less`);
-  }
-
-  /**
-   * The shophouse blocks are the city's biggest geometry (~380 MB of vertex arrays) and nothing walks
-   * their vertices after the upload except photo mode, which reads them back from the GPU. Drop the
-   * page's copies as each block is uploaded (far blocks upload when first in range). Hooked as the
-   * warm-up starts and again with the later sweeps, for blocks added since.
-   */
   /**
    * Street furniture (tables, stools, crates, bicycles) throws real shadows above the low tier: in sun, a
    * stool with no shadow floats. Its chunks are only drawn within 110 m. Called when the tier changes and
@@ -2221,14 +2232,95 @@ export class GameEngine {
     for (const c of shop.children) if (c.name === 'props') c.castShadow = on;
   }
 
-  private releaseShophouseArrays() {
-    const gl = this.renderer.getContext();
-    if (!(gl instanceof WebGL2RenderingContext)) return;
-    const shop = this.scene.getObjectByName('shophouses');
-    shop?.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && !(m as any).isSkinnedMesh && !m.morphTargetInfluences && m.geometry) releaseGeometryAfterUpload(m.geometry, gl);
+  /**
+   * Painted-once canvases that the bake has a KTX2 copy of (canvasBake.ts): each released canvas
+   * texture in the scene becomes a compressed texture of that copy, in place. The bake key travels
+   * with the released source (gpuMemory.releaseSource).
+   */
+  private bakeSwaps = { canvases: 0, textures: 0 };
+  private swapBakedCanvases() {
+    if (!ktxEnabled() || isBaking()) return;
+    const bySrc = new Map<THREE.Source, THREE.Texture[]>();
+    const seen = new Set<THREE.Texture>();
+    this.scene.traverse((o) => {
+      const mats = (o as THREE.Mesh).material;
+      if (!mats) return;
+      for (const m of ([] as THREE.Material[]).concat(mats)) {
+        if (!m) continue;
+        for (const k in m) {
+          const t = (m as unknown as Record<string, THREE.Texture>)[k];
+          if (!t || !t.isTexture || seen.has(t) || (t as { isCompressedTexture?: boolean }).isCompressedTexture) continue;
+          seen.add(t);
+          const d = t.source?.data as { zbBakeKey?: string | null } | null;
+          if (!d || !d.zbBakeKey) continue;
+          let l = bySrc.get(t.source);
+          if (!l) bySrc.set(t.source, (l = []));
+          l.push(t);
+        }
+      }
     });
+    let n = 0, tn = 0;
+    for (const [src, list] of bySrc) {
+      const d = src.data as { zbBakeKey?: string | null };
+      const url = `/baked/${d.zbBakeKey}.png`;
+      d.zbBakeKey = null; // looked up once
+      if (swapToBaked(list, url)) {
+        n++;
+        tn += list.length;
+      }
+    }
+    this.bakeSwaps.canvases += n;
+    this.bakeSwaps.textures += tn;
+    if (n) console.info(`[mem] ${n} painted canvases (${tn} textures) take their baked KTX2 copies (${this.bakeSwaps.canvases} so far)`);
+  }
+
+
+  /**
+   * Vertex and index arrays are read once, by the upload; after it the page's copy is dead weight
+   * (half a gigabyte across the town, most of a gigabyte on high). Every mesh's arrays are dropped
+   * after upload, wherever nothing changes them: not skinned or morphed, static usage, unchanged
+   * between two sweeps, not marked `userData.keepArrays`, not a streamed Google tile. A reader that
+   * still wants the vertices (a raycast, a clone, an edit, photo mode) gets them read back from the
+   * GPU (gpuMemory.ts), so nothing can see missing data.
+   */
+  private geoVersions = new WeakMap<THREE.BufferGeometry, number>();
+  private releaseStaticGeometry() {
+    if ((window as unknown as { __zbKeepGeometry?: boolean }).__zbKeepGeometry || !this.loadMarks.batched) return;
+    // arrays read back since the last sweep go again (edited ones, and ones read again and again, stay)
+    dropRestored();
+    const keep = new Set<THREE.BufferGeometry>();
+    const candidates = new Map<THREE.BufferGeometry, boolean>();
+    const tiles = this.tiles?.group;
+    const walk = (o: THREE.Object3D) => {
+      if (o === tiles) return;
+      const m = o as THREE.Mesh;
+      const g = m.geometry as THREE.BufferGeometry | undefined;
+      if (g && g.isBufferGeometry) {
+        if (!m.isMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh || m.morphTargetInfluences || o.userData.keepArrays) keep.add(g);
+        else candidates.set(g, !!(m as unknown as THREE.BatchedMesh).isBatchedMesh || !!candidates.get(g));
+      }
+      for (const c of o.children) walk(c);
+    };
+    walk(this.scene);
+    let n = 0, bytes = 0;
+    for (const [g, batched] of candidates) {
+      if (keep.has(g) || g.morphAttributes.position) continue;
+      const attrs = Object.values(g.attributes) as THREE.BufferAttribute[];
+      if (g.index) attrs.push(g.index);
+      // plain static attributes only: per-instance and dynamic ones are rewritten during play
+      if (!attrs.length || attrs.some((a) => !(a as unknown as { isBufferAttribute?: boolean }).isBufferAttribute || (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute || (a as unknown as { isInstancedBufferAttribute?: boolean }).isInstancedBufferAttribute || a.usage !== THREE.StaticDrawUsage)) continue;
+      // unchanged since the last sweep (the first sweep only records)
+      const ver = attrs.reduce((t, a) => t + a.version, 0) + attrs.length * 1e6;
+      const was = this.geoVersions.get(g);
+      this.geoVersions.set(g, ver);
+      if (was !== ver) continue;
+      const b = releaseGeometryAfterUpload(g, batched);
+      if (b) {
+        n++;
+        bytes += b;
+      }
+    }
+    if (n) console.info(`[mem] released the vertex arrays of ${n} geometries, ${(bytes / 1048576).toFixed(0)} MB (${(geometryBytesReleased / 1048576).toFixed(0)} MB so far)`);
   }
 
   /**
@@ -2331,9 +2423,9 @@ export class GameEngine {
 
   private async warmUpGpu() {
     try {
-      this.halveStaticTexturesForLowTier();
       this.applyPropShadows();
-      this.releaseShophouseArrays(); // before their first upload, which is what hands the arrays back
+      // the city's texture files are in (or 8 s have passed): the first frame shows them, not blanks
+      await ktxIdle();
       const world = await this.warmPass();
       this.drawOnce = true;
       await world.uploads;
@@ -2350,7 +2442,19 @@ export class GameEngine {
       // The city's canvas atlases and photos are on the GPU now: hand back the page's copies (and again
       // later, for whatever is built behind the title or streams in after it).
       this.releaseStaticTextureCopies();
-      for (const ms of [15000, 60000]) window.setTimeout(() => (this.releaseStaticTextureCopies(), this.releaseShophouseArrays()), ms);
+      // playable: the textures' full-size copies follow their previews now
+      startTextureUpgrades();
+      for (const ms of [15000, 60000, 180000]) window.setTimeout(() => this.releaseStaticTextureCopies(), ms);
+      // vertex arrays: two sweeps to see what is static, then every half minute for what arrives later
+      for (const ms of [4000, 10000, 20000]) window.setTimeout(() => this.releaseStaticGeometry(), ms);
+      window.setInterval(() => {
+        this.releaseStaticGeometry();
+        // canvases painted since (rebuilt interiors, Maxwell's inside) leave the page and take their
+        // baked copies too
+        this.releaseStaticTextureCopies();
+        // the texture transcoders' WebAssembly heaps go once loading has been quiet for an interval
+        recycleIdleKtxWorkers();
+      }, 30000);
       // landmarks and civic buildings that finish loading behind the title join the sky-visibility field
       window.setTimeout(() => this.bakeWorldAO(), 12000);
       // From now on, whatever joins the scene (police, rigs that load late, debris) has its
@@ -2856,6 +2960,38 @@ export class GameEngine {
   }
 
   /**
+   * Maxwell's inside (stalls, signs, menu boards, tables, stools, table food: maxwellHall.ts 'inside')
+   * is resident only while the camera is within MX_INSIDE_BUILD of the hall. Beyond MX_INSIDE_FREE it
+   * is freed outright (geometry, materials, textures: gpuMemory.freeSubtree), and rebuilt from code
+   * on the way back. The shell (roof, columns, floor, entrance sign) always stays: it is what is
+   * seen from across town. The game starts at the hall, so the first build is the city's own.
+   */
+  private mxInsideStats = { frees: 0, builds: 0, lastBuildMs: 0 };
+  private mxInsideGone = false;
+  private updateMaxwellInside() {
+    if (!this.city || !this.gpuReady || !this.loadMarks.batched) return;
+    const c = this.camera.position;
+    const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
+    const inside = this.mxInsideGone ? null : this.city.maxwellInside;
+    if (inside && d > MX_INSIDE_FREE && !this.mxDressing) {
+      const f = freeSubtree(inside, this.scene);
+      this.mxInsideStats.frees++;
+      console.info(`[mem] Maxwell's inside freed (${f.geometries} geometries, ${f.materials} materials, ${f.textures} textures)`);
+      this.mxInsideGone = true;
+    } else if (!inside && d < MX_INSIDE_BUILD) {
+      const t0 = performance.now();
+      const g = this.city.rebuildMaxwellInside();
+      if (!g) return;
+      this.mxInsideGone = false;
+      g.updateMatrixWorld(true);
+      this.dropHallInteriorShadows();
+      this.mxInsideStats.builds++;
+      this.mxInsideStats.lastBuildMs = Math.round(performance.now() - t0);
+      console.info(`[mem] Maxwell's inside rebuilt in ${this.mxInsideStats.lastBuildMs} ms`);
+    }
+  }
+
+  /**
    * The world art is built from thousands of small primitives (railings, lamp posts, bollards,
    * signs, trees), each its own draw call. Once the world is built, meshes that have stayed put
    * are merged per material and per 64 m ground cell: same pixels, a fraction of the draw calls.
@@ -2880,6 +3016,7 @@ export class GameEngine {
       this.city.riverBoats.forEach((b) => ex(b.group));
       this.city.steamParticles.forEach((p) => ex(p.mesh));
       ex(this.city.maxwellStallLod); // its zones swap with the close-up dressing (hawker/maxwellDressing.ts)
+      ex(this.city.maxwellInside); // freed and rebuilt by distance (updateMaxwellInside)
       this.carLods.forEach((c) => ex(c.group));
       const out: THREE.Mesh[] = [];
       for (const top of this.scene.children) {
@@ -3093,6 +3230,7 @@ export class GameEngine {
       const smp = samplePolyline(path.points, path.cumLengths, dist);
       b.group.position.set(smp.x, 0.04, smp.z);
       b.group.rotation.y = smp.heading;
+      b.group.name ||= 'transitBus';
       this.scene.add(b.group);
       this.transitBuses.push({ group: b.group, wheels: b.wheels, path, dist, v: path.speed, halfLen: b.halfLen, halfWid: b.halfWid, type, served: -1, dwellUntil: 0, side: 0 });
     });
@@ -6439,6 +6577,7 @@ export class GameEngine {
     this.updateDrivers(dt, nowMs);
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
+    this.updateMaxwellInside(); // first: the dressing below takes the inside's stall LOD
     this.updateMaxwellDressing(elapsed);
     for (const p of this.city.steamParticles) {
       const t = (elapsed * p.speed * 0.35 + p.phase) % 1;
@@ -7252,7 +7391,7 @@ export class GameEngine {
     this.updateAdaptiveResolution(rawDt, now);
 
     this.updatePlayer(dt);
-    interiors.update(this.playerPos.x, this.playerPos.z);
+    interiors.update(this.playerPos.x, this.playerPos.z, this.camera.position.x, this.camera.position.z);
     shopRooms.setTier(this.quality.tier);
     shopRooms.setPeopleApi(this.roomPeople);
     shopRooms.update(this.camera.position, dt);

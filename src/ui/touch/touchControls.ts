@@ -287,3 +287,41 @@ export function setTouchWalking(on: boolean) {
   document.body.classList.toggle('zb-touch-walking', want);
   if (!want) ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'KeyE', 'KeyF'].forEach((c) => key(c, false));
 }
+
+/**
+ * The part of the screen the thumbs and the HUD leave free while the controls are up (CSS px), for a
+ * camera that wants to frame the car or the road inside it.
+ */
+export function touchClearRect(): { x: number; y: number; w: number; h: number } {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const root = driving ? driveRoot : walking ? walkRoot : null;
+  let bottom = H;
+  if (root) for (const c of root.querySelectorAll<HTMLElement>('.zb-tc-steer, .zb-tc-pedal, .zb-tc-btn, .zb-tc-stick')) bottom = Math.min(bottom, c.getBoundingClientRect().top);
+  const top = root ? 96 : 0;
+  return { x: 0, y: top, w: W, h: Math.max(0, bottom - top) };
+}
+
+// Test hooks: show either set on any screen, and read where the controls are.
+if (typeof window !== 'undefined') {
+  (window as unknown as { __touch: unknown }).__touch = {
+    drive: (on: boolean) => {
+      if (on && !touchWanted()) return false;
+      setTouchWalking(false);
+      setTouchDriving(on);
+      return true;
+    },
+    walk: (on: boolean) => {
+      setTouchDriving(false);
+      setTouchWalking(on);
+      return true;
+    },
+    clear: touchClearRect,
+    state: () => ({ ...drive, driving, walking, keys: [...held] }),
+    rects: () =>
+      [...document.querySelectorAll<HTMLElement>('.zb-touch:not([data-show="no"]) > *')].map((c) => {
+        const r = c.getBoundingClientRect();
+        return { cls: c.className, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      }),
+  };
+}

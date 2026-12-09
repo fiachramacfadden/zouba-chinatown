@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureLoader } from './ktx';
 import { buildJamaeGateway, buildJamaeHallRoof, JAMAE_GATE } from './masjidJamae';
 import { buildPeoplesParkComplex } from './peoplesParkComplex';
 import { weatherGrass } from './roadSurface';
@@ -825,7 +826,7 @@ const mouthTex = () =>
 // ---- PBR materials ------------------------------------------------------------------------------
 // CC0 ambientCG sets in /textures/pbr/civ_* (see CREDITS.md). UVs from the helpers above are in
 // metres divided by the tile size, so each texture lands at its real-world scale.
-const texLoader = new THREE.TextureLoader();
+const texLoader = textureLoader;
 const texCache = new Map<string, THREE.Texture>();
 function pbrTex(file: string, srgb: boolean) {
   let t = texCache.get(file);

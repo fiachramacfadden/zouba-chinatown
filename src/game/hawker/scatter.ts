@@ -157,11 +157,27 @@ export class Scatter {
       }
       {
         mesh.count = k;
+        mesh.visible = k > 0; // empty sets cost a draw call (and one per shadow pass) otherwise
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         if (s.cellAttr) s.cellAttr.needsUpdate = true;
       }
     }
+  }
+
+  /** Triangles currently drawn by the scatter (before frustum culling), largest sets first. */
+  live(): { tris: number; top: [string, number][] } {
+    let tris = 0;
+    const top: [string, number][] = [];
+    for (const s of this.list) {
+      if (!s.mesh) continue;
+      const g = s.mesh.geometry;
+      const t = ((g.index ? g.index.count : g.attributes.position.count) / 3) * s.mesh.count;
+      tris += t;
+      top.push([`${s.geo.name || '?'}${s.near ? '@' + s.near : ''}`, Math.round(t)]);
+    }
+    top.sort((a, b) => b[1] - a[1]);
+    return { tris: Math.round(tris), top: top.slice(0, 14) };
   }
 
   dispose() {

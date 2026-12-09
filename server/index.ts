@@ -758,7 +758,8 @@ const STATIC_TYPES: Record<string, string> = {
   '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
 };
 const setStaticCache = (res: express.Response, urlPath: string) => {
-  if (urlPath.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed
+  // content-hashed names: the bundle, and the KTX2 textures (tools/textures/build.mjs)
+  if (urlPath.startsWith('/assets/') || urlPath.startsWith('/ktx/') || urlPath.startsWith('/baked/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   else if (urlPath.endsWith('.html') || urlPath === '/') res.setHeader('Cache-Control', 'no-store');
   // Models, textures and data keep their names across deploys: fresh for an hour, then a returning
   // visitor's copy is used at once while it revalidates (ETag) in the background.

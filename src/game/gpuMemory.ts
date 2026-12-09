@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { canvasKey, keepForBake } from './canvasBake';
 
 /**
  * Once a texture's pixels are on the GPU, the page's own copy of them (a canvas backing store, an
@@ -22,7 +23,7 @@ export function releaseAfterUpload(t: THREE.Texture | null | undefined) {
   t.onUpdate = () => {
     prev?.(t);
     t.onUpdate = prev as any;
-    releaseSource(t.source);
+    releaseSource(t.source, t);
   };
 }
 
@@ -53,10 +54,18 @@ export function releaseDataAfterUpload(t: THREE.Texture) {
 /** Bytes of page memory freed so far (debug: window.__zb.textureBytesReleased). */
 export let textureBytesReleased = 0;
 
-/** Drop a source's pixels now (its texture must already be on the GPU). */
-export function releaseSource(src: THREE.Source) {
+/**
+ * Drop a source's pixels now (its texture must already be on the GPU). A canvas's bake key
+ * (canvasBake.ts) is kept with what remains: the engine swaps in the baked KTX2 copy if there is one.
+ * `t` (one texture drawing from it) says how that copy is oriented and coloured.
+ */
+export function releaseSource(src: THREE.Source, t?: THREE.Texture) {
   const d: any = src.data;
   if (!d || d.zbReleased) return;
+  // the bake script (tools/textures/bake.mjs) reads these canvases after the game is up
+  if (d.zbAtlas && typeof location !== 'undefined' && /[?&]bake=1\b/.test(location.search)) return;
+  const key = canvasKey(d, t);
+  if (keepForBake(d, key)) return;
   const w = d.width ?? 0, h = d.height ?? 0;
   const thumb = thumbnail(d);
   if (typeof ImageBitmap !== 'undefined' && d instanceof ImageBitmap) d.close();
@@ -66,7 +75,7 @@ export function releaseSource(src: THREE.Source) {
     d.height = 0;
   } else if (!(typeof HTMLImageElement !== 'undefined' && d instanceof HTMLImageElement)) return;
   textureBytesReleased += w * h * 4;
-  src.data = { width: w, height: h, zbReleased: true, zbThumb: thumb };
+  src.data = { width: w, height: h, zbReleased: true, zbThumb: thumb, zbBakeKey: key };
   src.dataReady = false;
 }
 
@@ -110,53 +119,173 @@ export function releasable(t: THREE.Texture): boolean {
 
 /*
  * Geometry. A static mesh's vertex arrays are read once, by the upload to the GPU; after that the
- * page's copy only matters to code that walks the vertices on the CPU. For the shophouse blocks that
- * is photo mode alone, which reads them back from the GPU (restoreGeometry) when it gathers the street.
+ * page's copy only matters to code that walks the vertices on the CPU (a raycast, a clone, a merge,
+ * photo mode, an edit). So the copy is dropped after the upload, and the attribute's `array` becomes
+ * an accessor that reads the data back from the GPU (getBufferSubData) the first time anything asks
+ * for it. Nothing can see missing data; a reader only pays one read-back. Restored arrays are dropped
+ * again by the next sweep unless they were edited, or keep being read (then they stay for good).
  */
-type Released = { gl: WebGL2RenderingContext; buffer: WebGLBuffer; ctor: new (n: number) => ArrayLike<number> & ArrayBufferView; length: number };
+type Released = { gl: WebGL2RenderingContext; buffer: WebGLBuffer; ctor: new (n: number) => ArrayLike<number> & ArrayBufferView; length: number; empty: unknown; restores: number; versionAtRestore: number; lost?: boolean };
 const releasedAttrs = new WeakMap<THREE.BufferAttribute, Released>();
+/** Attributes whose arrays are back on the page for now (read-back by a reader, or by photo mode). */
 const restoredAttrs = new Set<THREE.BufferAttribute>();
+/** Read too often, or edited: these keep their arrays. */
+const pinnedAttrs = new WeakSet<THREE.BufferAttribute>();
+const MAX_RESTORES = 3;
 
 /** Page memory freed so far by dropped vertex arrays (debug: window.__zb.geometryBytesReleased). */
 export let geometryBytesReleased = 0;
+/** Read-backs so far, and who asked for the last few (debug and tests: window.__zbGeoRestores). */
+export const geometryRestores = { count: 0, bytes: 0, pinned: 0, log: [] as string[] };
+const testBuild = typeof navigator !== 'undefined' && typeof location !== 'undefined' && (navigator.webdriver || /^(localhost|127\.)/.test(location.hostname));
+if (typeof window !== 'undefined') (window as unknown as { __zbGeoRestores?: unknown }).__zbGeoRestores = geometryRestores;
 
-function dropArray(a: THREE.BufferAttribute) {
-  const arr = a.array as unknown as ArrayBufferView & { constructor: new (n: number) => any };
-  geometryBytesReleased += arr.byteLength;
-  // `count` stays (draw ranges read it); the array is empty, so a stray CPU read sees no data
-  a.array = new arr.constructor(0);
+function readBack(r: Released) {
+  const { gl } = r;
+  const out = new r.ctor(r.length);
+  if (r.lost || gl.isContextLost()) return out;
+  const prevRead = gl.getParameter(gl.COPY_READ_BUFFER_BINDING) as WebGLBuffer | null;
+  gl.bindBuffer(gl.COPY_READ_BUFFER, r.buffer);
+  gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, out);
+  gl.bindBuffer(gl.COPY_READ_BUFFER, prevRead);
+  return out;
+}
+
+/** Put the array back as an ordinary property. */
+function restoreAttr(a: THREE.BufferAttribute, r: Released, why: 'read' | 'asked') {
+  const out = readBack(r);
+  Object.defineProperty(a, 'array', { value: out, writable: true, configurable: true, enumerable: true });
+  geometryBytesReleased -= (out as ArrayBufferView).byteLength;
+  r.versionAtRestore = a.version;
+  restoredAttrs.add(a);
+  if (why === 'read') {
+    r.restores++;
+    geometryRestores.count++;
+    geometryRestores.bytes += (out as ArrayBufferView).byteLength;
+    if (testBuild && geometryRestores.log.length < 40) {
+      const stack = (new Error().stack || '').split('\n').slice(3, 8).map((l) => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ');
+      geometryRestores.log.push(`${a.name || '?'} ${(out as ArrayBufferView).byteLength} B: ${stack.slice(0, 300)}`);
+    }
+  }
+  return out;
+}
+
+function dropArray(a: THREE.BufferAttribute, r: Released) {
+  geometryBytesReleased += (a.array as unknown as ArrayBufferView).byteLength;
+  restoredAttrs.delete(a);
+  // `count` stays (draw ranges read it). Measuring tools set __zbNoRestore to look without reading back.
+  Object.defineProperty(a, 'array', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      if ((globalThis as { __zbNoRestore?: boolean }).__zbNoRestore) return r.empty;
+      return restoreAttr(a, r, 'read');
+    },
+    set(v) {
+      // somebody supplies a new array: it is theirs from here on
+      Object.defineProperty(a, 'array', { value: v, writable: true, configurable: true, enumerable: true });
+      releasedAttrs.delete(a);
+      pinnedAttrs.add(a);
+    },
+  });
 }
 
 /**
- * Drop `g`'s vertex and index arrays once each is on the GPU (at its next draw: one more upload if it
- * is already there). Bounds are computed first (culling reads them). Not for geometry that is
- * updated, raycast or merged after its first draw.
+ * three deletes a geometry's GPU buffers when it is disposed (also those of attributes it shares
+ * with another geometry). The arrays are brought back first, so a geometry that is disposed and shown
+ * again later, or an attribute still used elsewhere, uploads real data. A geometry that is being
+ * thrown away for good can say so (`userData.zbDiscard`) and skip the read-back.
  */
-export function releaseGeometryAfterUpload(g: THREE.BufferGeometry, gl: WebGL2RenderingContext) {
-  if ((g as any).__zbRelease || typeof (gl as any).getBufferSubData !== 'function') return;
-  (g as any).__zbRelease = true;
-  if (!g.boundingBox) g.computeBoundingBox();
-  if (!g.boundingSphere) g.computeBoundingSphere();
-  const attrs = Object.values(g.attributes) as THREE.BufferAttribute[];
-  if (g.index) attrs.push(g.index);
+let disposeGuarded = false;
+function guardDispose() {
+  if (disposeGuarded) return;
+  disposeGuarded = true;
+  const dispose = THREE.BufferGeometry.prototype.dispose;
+  THREE.BufferGeometry.prototype.dispose = function (this: THREE.BufferGeometry) {
+    const attrs = Object.values(this.attributes) as THREE.BufferAttribute[];
+    if (this.index) attrs.push(this.index);
+    const discard = !!(this.userData as { zbDiscard?: boolean }).zbDiscard;
+    for (const a of attrs) {
+      const r = releasedAttrs.get(a);
+      (a as Tracked).__zbBuf = null; // three deletes the buffer now
+      if (!r) continue;
+      if (!restoredAttrs.has(a)) {
+        if (discard) r.lost = true;
+        else restoreAttr(a, r, 'asked');
+      }
+      if (!discard) {
+        restoredAttrs.delete(a);
+        releasedAttrs.delete(a);
+      }
+    }
+    dispose.call(this);
+  };
+}
+
+/**
+ * Which GPU buffer holds each attribute, and at which version. three keeps that to itself, so the
+ * renderer's context is watched instead: three binds an attribute's buffer, writes it, and calls the
+ * attribute's `onUploadCallback` straight after, so the buffer bound last is that attribute's. Call
+ * once, right after the renderer is made. (An attribute with its own onUpload callback is not seen,
+ * and so is never released.)
+ */
+type Tracked = { __zbBuf?: WebGLBuffer | null; __zbUpV?: number };
+let trackedGl: WebGL2RenderingContext | null = null;
+export function trackGeometryUploads(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  if (trackedGl || typeof (gl as WebGL2RenderingContext).getBufferSubData !== 'function') return;
+  trackedGl = gl as WebGL2RenderingContext;
+  let last: WebGLBuffer | null = null;
+  const bind = gl.bindBuffer;
+  gl.bindBuffer = function (this: WebGL2RenderingContext, target: number, buffer: WebGLBuffer | null) {
+    if (target === 0x8892 /* ARRAY_BUFFER */ || target === 0x8893 /* ELEMENT_ARRAY_BUFFER */) last = buffer;
+    bind.call(this, target, buffer);
+  };
+  THREE.BufferAttribute.prototype.onUploadCallback = function (this: THREE.BufferAttribute & Tracked) {
+    this.__zbBuf = last;
+    this.__zbUpV = this.version;
+  };
+  guardDispose();
+}
+
+/**
+ * Drop those of `g`'s vertex and index arrays that are on the GPU at their current version (the
+ * rest go at a later call, once drawn). Bounds are computed first (culling reads them). `keepIndex`
+ * leaves the index alone (three's BatchedMesh reads its index array's element size every frame).
+ * Returns the bytes dropped.
+ */
+export function releaseGeometryAfterUpload(g: THREE.BufferGeometry, keepIndex = false): number {
+  const gl = trackedGl;
+  if (!gl || gl.isContextLost()) return 0;
+  const attrs = Object.values(g.attributes) as (THREE.BufferAttribute & Tracked)[];
+  if (g.index && !keepIndex) attrs.push(g.index);
+  let bytes = 0;
   for (const a of attrs) {
-    if (!(a as any).isBufferAttribute || (a as any).isInterleavedBufferAttribute || releasedAttrs.has(a) || (a as any).__zbRelease) continue;
-    (a as any).__zbRelease = true;
-    const isIndex = a === g.index;
-    const prev = a.onUploadCallback;
-    // an attribute already on the GPU is written once more (bufferSubData) so the hook sees its buffer
-    a.needsUpdate = true;
-    a.onUpload(function (this: THREE.BufferAttribute) {
-      prev.call(a);
-      // three calls this straight after bindBuffer + bufferData, so the bound buffer is this one
-      const buffer = gl.getParameter(isIndex ? gl.ELEMENT_ARRAY_BUFFER_BINDING : gl.ARRAY_BUFFER_BINDING) as WebGLBuffer | null;
-      a.onUploadCallback = prev;
-      if (!buffer) return;
-      const arr = a.array as any;
-      releasedAttrs.set(a, { gl, buffer, ctor: arr.constructor, length: arr.length });
-      dropArray(a);
-    });
+    if (!(a as any).isBufferAttribute || (a as any).isInterleavedBufferAttribute || releasedAttrs.has(a) || pinnedAttrs.has(a)) continue;
+    if (!a.__zbBuf || a.__zbUpV !== a.version) continue; // not uploaded yet, or edited since
+    const arr = a.array as any;
+    if (!arr || !arr.length || arr.buffer instanceof ArrayBuffer === false) continue;
+    if (!bytes) {
+      if (!g.boundingBox) g.computeBoundingBox();
+      if (!g.boundingSphere) g.computeBoundingSphere();
+    }
+    const r: Released = { gl, buffer: a.__zbBuf, ctor: arr.constructor, length: arr.length, empty: new arr.constructor(0), restores: 0, versionAtRestore: -1 };
+    bytes += arr.byteLength;
+    releasedAttrs.set(a, r);
+    dropArray(a, r);
   }
+  return bytes;
+}
+
+/** Dispose a geometry that will never be drawn again (skips the read-back a plain dispose() does). */
+export function discardGeometry(g: THREE.BufferGeometry | null | undefined) {
+  if (!g) return;
+  (g.userData as { zbDiscard?: boolean }).zbDiscard = true;
+  g.dispose();
+}
+
+/** Is `a`'s array away on the GPU right now (a write to a privately kept copy would be lost)? */
+export function arrayDropped(a: object) {
+  return releasedAttrs.has(a as THREE.BufferAttribute) && !restoredAttrs.has(a as THREE.BufferAttribute);
 }
 
 /** Read `g`'s dropped arrays back from the GPU (photo mode). `dropRestored()` lets them go again. */
@@ -166,21 +295,31 @@ export function restoreGeometry(g: THREE.BufferGeometry) {
   for (const a of attrs) {
     const r = releasedAttrs.get(a);
     if (!r || restoredAttrs.has(a)) continue;
-    const { gl } = r;
-    const out = new r.ctor(r.length);
-    const prevRead = gl.getParameter(gl.COPY_READ_BUFFER_BINDING) as WebGLBuffer | null;
-    gl.bindBuffer(gl.COPY_READ_BUFFER, r.buffer);
-    gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, out);
-    gl.bindBuffer(gl.COPY_READ_BUFFER, prevRead);
-    a.array = out as any;
-    geometryBytesReleased -= out.byteLength;
-    restoredAttrs.add(a);
+    restoreAttr(a, r, 'asked');
   }
 }
 
+/**
+ * Let restored arrays go again. An attribute edited since its read-back (its version moved: three has
+ * uploaded, or will upload, the edit from this array) keeps its array, and so does one that has been
+ * read back MAX_RESTORES times.
+ */
 export function dropRestored() {
-  for (const a of restoredAttrs) if (releasedAttrs.has(a)) dropArray(a);
-  restoredAttrs.clear();
+  for (const a of [...restoredAttrs]) {
+    const r = releasedAttrs.get(a);
+    if (!r) {
+      restoredAttrs.delete(a);
+      continue;
+    }
+    if (a.version !== r.versionAtRestore || r.restores >= MAX_RESTORES) {
+      restoredAttrs.delete(a);
+      releasedAttrs.delete(a);
+      pinnedAttrs.add(a);
+      geometryRestores.pinned++;
+      continue;
+    }
+    dropArray(a, r);
+  }
 }
 
 /*
@@ -222,4 +361,88 @@ export function halveImage(img: CanvasImageSource & { width: number; height: num
   } catch {
     return null;
   }
+}
+
+/**
+ * Free everything `root` alone holds on the GPU and in the page, and take it out of the scene: its
+ * geometries, materials (their programs, when nothing else uses them) and textures. Anything also used
+ * by an object outside `root` in `scene` (a material shared with a building's shell, a texture shared
+ * with a sign elsewhere), or a material `owns` says is not the subtree's own (kept in a cache for the
+ * next build), is left alone. For parts of the world that are rebuilt from code when
+ * needed again (Maxwell's inside, walk-in interiors). Returns what was freed, for the log.
+ */
+export function freeSubtree(root: THREE.Object3D, scene: THREE.Object3D, owns?: (m: THREE.Material) => boolean): { geometries: number; materials: number; textures: number } {
+  const keepG = new Set<THREE.BufferGeometry>();
+  const keepM = new Set<THREE.Material>();
+  const keepT = new Set<THREE.Texture>();
+  const texOf = (m: THREE.Material, into: Set<THREE.Texture>) => {
+    for (const k in m) {
+      const v = (m as unknown as Record<string, unknown>)[k] as THREE.Texture | null;
+      if (v && (v as { isTexture?: boolean }).isTexture) into.add(v);
+    }
+  };
+  const visitOutside = (o: THREE.Object3D) => {
+    if (o === root) return;
+    const m = o as THREE.Mesh;
+    if (m.geometry) keepG.add(m.geometry);
+    if (m.material) for (const mat of ([] as THREE.Material[]).concat(m.material)) if (mat && !keepM.has(mat)) (keepM.add(mat), texOf(mat, keepT));
+    for (const c of o.children) visitOutside(c);
+  };
+  visitOutside(scene);
+  const geos = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry && !keepG.has(m.geometry)) geos.add(m.geometry);
+    if (m.material)
+      for (const mat of ([] as THREE.Material[]).concat(m.material)) {
+        if (!mat || keepM.has(mat)) continue;
+        if (owns && !owns(mat)) {
+          // shared through a cache the caller keeps (`owns`): it and its textures stay
+          keepM.add(mat);
+          texOf(mat, keepT);
+          continue;
+        }
+        mats.add(mat);
+        texOf(mat, texs);
+      }
+  });
+  root.removeFromParent();
+  for (const g of geos) discardGeometry(g);
+  const keepSrc = new Set<THREE.Source>();
+  for (const t of keepT) keepSrc.add(t.source);
+  for (const t of texs) {
+    if (keepT.has(t)) continue;
+    // a canvas not yet uploaded (never drawn) goes too, unless a texture outside shares it
+    if (!keepSrc.has(t.source)) releaseSource(t.source);
+    (t as { zbForget?: () => void }).zbForget?.(); // a KTX2 texture: no re-fetch on dispose (ktx.ts)
+    t.dispose();
+  }
+  for (const m of mats) m.dispose();
+  return { geometries: geos.size, materials: mats.size, textures: [...texs].filter((t) => !keepT.has(t)).length };
+}
+
+/**
+ * Low tier: no image, canvas or bitmap texture goes to the GPU larger than `max` on its long side.
+ * three already scales anything over the GPU's own limit down at upload (WebGLTextures.resizeImage);
+ * lowering the limit it reads makes it do the same for every big canvas atlas and photo, before the
+ * first upload, at a quarter of the memory per halving. Compressed (KTX2) textures come at the tier's
+ * own size from their files and are not touched; data textures and render targets neither. three's
+ * one-line warning per resized texture is counted instead of printed.
+ */
+export const textureCap = { max: 0, resized: 0 };
+export function capTextureSize(renderer: THREE.WebGLRenderer, max: number) {
+  const caps = renderer.capabilities as { maxTextureSize: number };
+  if (caps.maxTextureSize <= max) return;
+  caps.maxTextureSize = max;
+  textureCap.max = max;
+  const warn = console.warn.bind(console);
+  console.warn = (...args: unknown[]) => {
+    if (typeof args[0] === 'string' && args[0].startsWith('THREE.WebGLRenderer: Texture has been resized')) {
+      textureCap.resized++;
+      return;
+    }
+    warn(...args);
+  };
 }

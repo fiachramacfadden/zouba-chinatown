@@ -4,6 +4,7 @@
 // real wheel arches, roof AC pod, wheels) and one atlas material for every coach: each instance gives
 // its paint (instance colour) and skirt-band colour (zbBand), so a whole coach park is one draw call.
 // Near the camera a second instanced mesh adds mirrors and wipers, a third the plates.
+import { releaseAfterUpload } from './gpuMemory';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAL, part } from './carModels';
@@ -433,6 +434,7 @@ function coachAtlas() {
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = 8;
     t.premultiplyAlpha = srgb;
+    releaseAfterUpload(t); // painted once: the 2048 px canvas goes after the upload
     return t;
   };
   atlas = { map: tex(mc, true), orm: tex(oc, false) };

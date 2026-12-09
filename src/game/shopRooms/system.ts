@@ -10,10 +10,11 @@
 // Rooms are built one at a time, nearest first, and the farthest are released again. The people in a room
 // are ordinary Rocketbox people made on demand by the engine (RoomPeopleApi) up to a per-tier cap, the
 // person behind the counter first. Light comes from the room light field (roomLight.ts).
+import { discardGeometry } from '../gpuMemory';
 import * as THREE from 'three';
 import { FACADE_NIGHT } from '../facadeKit';
 import { onShopOpening, shopfrontRecords, shopOpenings, supportShopFronts, type ShopOpening } from './openings';
-import { RoomBuilder, disposeRoomMeshes, type RoomMeshes } from './rb';
+import { RoomBuilder, ROOMS_PLAIN, disposeRoomMeshes, type RoomMeshes } from './rb';
 import { paintRoomLight, setRoomLightStrength, type RoomLightPatch } from './roomLight';
 import { roomDecals, brushedSteelMaterial, floorMaterial } from './roomTex';
 import { material } from '../../interiors/kit';
@@ -53,6 +54,13 @@ const BAKE_LAYER = 5;
 /** Seconds a far card takes to dissolve into the real room (and back). */
 const FADE_S = 0.45;
 const HYST = 2;
+/**
+ * A built room holds three layers, and beyond the main range only the flat one is drawn: the other two
+ * (most of its vertices) are dead weight for every room down the street. They are dropped once the room
+ * has been beyond THIN_OUT metres past the main range for THIN_AFTER seconds, and the room is built again
+ * (behind its flat layer, which stays up meanwhile) when the camera comes within THIN_IN of that range.
+ */
+const THIN_IN = 9, THIN_OUT = 16, THIN_AFTER = 4;
 /** Rooms shallower than this (m) are built as wall shops. */
 const KIOSK_DEPTH = 1.75;
 /** Light of a room that has not been built yet (the field is painted before any room is). */
@@ -118,6 +126,10 @@ interface Room {
   baked: number;
   wantBake: boolean;
   peopleFailed?: boolean;
+  /** only the flat layer is held: the main and detail layers were dropped while the room was beyond their range */
+  thin?: boolean;
+  /** when the room last wanted its main layer (s, the system's clock) */
+  nearAt?: number;
 }
 
 function seeded(seed: number) {
@@ -464,7 +476,7 @@ class ShopRoomSystem {
     this.known = 0;
     for (const m of this.farMeshes) {
       m.removeFromParent();
-      m.geometry.dispose();
+      discardGeometry(m.geometry);
     }
     this.farMeshes = [];
   }
@@ -496,7 +508,7 @@ class ShopRoomSystem {
   private rebuildFar() {
     for (const m of this.farMeshes) {
       m.removeFromParent();
-      m.geometry.dispose();
+      discardGeometry(m.geometry);
     }
     this.farMeshes = [];
     const n = this.rooms.length;
@@ -774,6 +786,19 @@ class ShopRoomSystem {
   worstSlice = 0;
 
   private finishBuild(r: Room, content: RoomContent, meshes: RoomMeshes) {
+    // a room built again for its near layers: the old group (flat layer only) goes in the same frame
+    const again = r.group && r.thin ? { state: r.state, fade: r.fade, slot: r.slot, baked: r.baked, wantBake: r.wantBake } : null;
+    if (again) {
+      r.group!.removeFromParent();
+      if (r.meshes) disposeRoomMeshes(r.meshes);
+      discardGeometry(r.glass?.geometry);
+      discardGeometry((r.group!.getObjectByName('shadow-shell') as THREE.Mesh | undefined)?.geometry);
+      r.group = null;
+      r.meshes = null;
+      r.fans = [];
+      r.glass = null;
+      r.thin = false;
+    }
     const g = new THREE.Group();
     g.name = `shoproom-${r.o.id}-${r.o.front}`;
     g.position.set(r.ox, r.floorY, r.oz);
@@ -815,19 +840,45 @@ class ShopRoomSystem {
     r.meshes = meshes;
     r.content = content;
     r.wantBake = true;
+    if (again) {
+      // the same room as before: its card's picture is still right, and it shows as it did this frame
+      r.wantBake = again.wantBake;
+      const st = again.state;
+      r.state = 'far';
+      this.setState(r, st);
+      g.visible = st !== 'far' || r.fade < 1;
+    }
     return lightChanged;
   }
+
+  /** Drop a built room's main and detail layers (it keeps its flat layer, card, lid and glass). */
+  private thin(r: Room) {
+    if (!r.meshes || r.thin || ROOMS_PLAIN) return;
+    if (r.people.length) this.dropPeople(r);
+    for (const layer of [r.meshes.main, r.meshes.detail]) {
+      layer.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) discardGeometry(m.geometry);
+      });
+      layer.clear();
+    }
+    r.thin = true;
+    this.thinned++;
+  }
+  /** how many times a room's near layers were dropped (tests) */
+  thinned = 0;
 
   private release(r: Room) {
     this.dropPeople(r);
     if (r.group) {
       r.group.removeFromParent();
       if (r.meshes) disposeRoomMeshes(r.meshes);
-      r.glass?.geometry.dispose();
-      (r.group.getObjectByName('shadow-shell') as THREE.Mesh | undefined)?.geometry.dispose();
+      discardGeometry(r.glass?.geometry);
+      discardGeometry((r.group.getObjectByName('shadow-shell') as THREE.Mesh | undefined)?.geometry);
     }
     r.group = null;
     r.meshes = null;
+    r.thin = false;
     r.fans = [];
     r.glass = null;
     if (r.state !== 'far') this.setState(r, 'far');
@@ -974,6 +1025,16 @@ class ShopRoomSystem {
       if (want !== 'far' && !r.group) {
         if (!r.failed && (!toBuild || d < toBuild.d)) toBuild = r;
         want = 'far';
+      }
+      // the main and detail layers: wanted again a little before they are drawn, dropped well after
+      if (r.group) {
+        if (front && d < lod.main + HYST + THIN_IN) r.nearAt = this.time;
+        if (r.thin) {
+          if (r.nearAt === this.time && !r.failed && (!toBuild || d < toBuild.d)) toBuild = r;
+          if (want === 'main' || want === 'full') want = 'flat';
+        } else if ((want === 'flat' || want === 'far') && cur !== 'main' && cur !== 'full' && !r.wantBake && r !== this.pending?.r && (!front || d > lod.main + HYST + THIN_OUT) && this.time - (r.nearAt ?? -1e9) > THIN_AFTER && this.frame % 4 === ri % 4) {
+          this.thin(r);
+        }
       }
       this.setState(r, want);
       // real people while the main layer is drawn; the flat layer and the card carry their stand-ins

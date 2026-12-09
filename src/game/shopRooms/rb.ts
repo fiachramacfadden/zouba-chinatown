@@ -5,6 +5,7 @@
 //   flat    one vertex-coloured mesh of the main layer            (the simplified room past the detail range)
 // Vertex colours carry a tint and a baked ambient occlusion for the room box (corners, floor edges, depth).
 import * as THREE from 'three';
+import { discardGeometry } from '../gpuMemory';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { aoAt, material, type AOField, type AtlasRegion, type MatSpec, type RoomAtlas } from '../../interiors/kit';
 import { lathe as smoothLathe } from '../hawker/propGeo';
@@ -61,6 +62,26 @@ function flatMaterial() {
     flatMat.name = 'shoproom:flat';
   }
   return flatMat;
+}
+
+/** `?roomsplain=1`: float formats and every layer kept, as before (for before/after comparisons). */
+export const ROOMS_PLAIN = typeof location !== 'undefined' && /[?&]roomsplain=1\b/.test(location.search);
+/**
+ * A merged room mesh in a smaller vertex format: normals as normalised 16-bit integers, padded to four
+ * (8 bytes for 12). 1/32767 on a normal is far below what a display can show. Metal wants every vertex
+ * stride a multiple of 4 bytes: a 6-byte normal (or colour) would be copied to an aligned buffer in the
+ * GPU process on every upload, costing more than the floats it replaced, so the colours stay floats.
+ */
+function packRoomGeometry(g: THREE.BufferGeometry) {
+  if (ROOMS_PLAIN) return g;
+  const nor = g.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  if (nor && nor.array instanceof Float32Array && nor.itemSize === 3) {
+    const a = nor.array, n = a.length / 3, out = new Int16Array(n * 4);
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, a[i * 3 + k])) * 32767);
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 4, true));
+  }
+  return g;
 }
 
 export class RoomBuilder {
@@ -271,6 +292,7 @@ export class RoomBuilder {
       const merged = mergeGeometries(geos, false);
       if (!merged) continue;
       merged.computeBoundingSphere();
+      packRoomGeometry(merged);
       const std = mat as THREE.MeshStandardMaterial;
       const mesh = new THREE.Mesh(merged, mat);
       const lit = std.emissiveIntensity > 0 && std.emissive && std.emissive.getHex() !== 0;
@@ -326,6 +348,7 @@ export class RoomBuilder {
       const merged = mergeGeometries(this.flatGeos, false);
       if (merged) {
         merged.computeBoundingSphere();
+        packRoomGeometry(merged);
         const mesh = new THREE.Mesh(merged, flatMaterial());
         mesh.castShadow = false;
         mesh.receiveShadow = false;
@@ -374,6 +397,6 @@ export function disposeRoomMeshes(r: RoomMeshes) {
   for (const g of [r.main, r.detail, r.flat])
     g.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.geometry.dispose();
+      if (m.isMesh) discardGeometry(m.geometry);
     });
 }

@@ -13,6 +13,7 @@ const w = (cat: LexEntry['cat'], list: Omit<LexEntry, 'cat'>[]): W[] => list.map
 export const STORY_WORDS: W[] = [
   // ---------------------------------------------------------------- M1 幸会: business introductions
   ...w('people', [
+    { id: 'hongle', hz: '红乐', py: 'hóng lè', en: 'Alice Hong (her Chinese name)', lit: '红 Hóng (surname) + 乐 Lè (given name)', how: 'Chinese puts the surname first: 红 Hóng, then 乐 Lè. English puts it last: Alice Hong.', sg: 'Many Singaporeans carry an English given name with their Chinese surname.' },
     { id: 'nin', hz: '您', py: 'nín', en: 'you (polite)', how: '您 is 你 with a 心 heart under it: the respectful "you" for a boss, a client or an elder. Use 你 with friends.', ex: ['您好，请坐。', 'nín hǎo, qǐng zuò.', 'Hello, please have a seat.'] },
     { id: 'xinghui', hz: '幸会', py: 'xìng huì', en: 'a pleasure to meet you (formal)', lit: 'fortunate + meeting', how: 'A formal set phrase for a first business meeting, often doubled: 幸会幸会！ Taught whole; you only need to recognise and say it.' },
     { id: 'mingpian', hz: '名片', py: 'míng piàn', en: 'business card', lit: 'name + slip', mw: 'zhang', sg: 'In Singapore offices a card is still offered and taken with both hands, text facing the other person.' },
@@ -108,6 +109,7 @@ export const STORY_WORDS: W[] = [
 
 // Character notes for the characters above that no other list covers (checked by validate-lexicon).
 export const STORY_CHARS: Record<string, [string, string, string]> = {
+  乐: ['lè/yuè', 'happy; music', 'Once a picture of bells on a wooden stand: music, and the joy it brings.'],
   您: ['nín', 'you (polite)', '你 you + 心 heart: "you", said with respect.'],
   幸: ['xìng', 'fortunate', 'Once a picture of handcuffs: lucky to escape them.'],
   姓: ['xìng', 'surname', '女 woman + 生 birth: family names once passed through the mother.'],

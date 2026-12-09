@@ -1,0 +1,166 @@
+/* Credits (src/ui/credits.tsx): a reading page, and the one-line attribution at the screen edge. */
+.cr-page {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--zb-ink-solid);
+  color: var(--zb-text-2);
+  font: 500 var(--zb-t-13) / 1.55 var(--zb-font);
+  animation: zb-fade var(--zb-in) var(--zb-ease) both;
+  user-select: text;
+}
+.cr-col {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  margin: 0 auto;
+  padding: calc(20px + var(--zb-safe-t)) 20px calc(40px + var(--zb-safe-b));
+}
+.cr-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -8px 8px;
+  padding: 8px;
+  background: var(--zb-ink-solid);
+}
+.cr-head h2 {
+  margin: 0;
+  font: 600 var(--zb-t-18) / 1.2 var(--zb-font);
+  color: var(--zb-text);
+}
+.cr-head .zb-hz {
+  font-size: var(--zb-t-28);
+  font-weight: 700;
+  margin-right: 6px;
+}
+.cr-head .zb-icon {
+  animation: none;
+}
+.cr-page details {
+  padding: 2px 0;
+}
+.cr-page summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font: 600 var(--zb-t-15) / 1.3 var(--zb-font);
+  color: var(--zb-text);
+}
+.cr-page summary::-webkit-details-marker {
+  display: none;
+}
+.cr-page summary::after {
+  content: '+';
+  margin-left: auto;
+  padding-left: 16px;
+  font-weight: 500;
+  color: var(--zb-text-3);
+}
+.cr-page details[open] > summary::after {
+  content: '−';
+}
+.cr-page summary:focus-visible,
+.cr-page a:focus-visible {
+  outline: 2px solid var(--zb-acc);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.cr-page h3 {
+  margin: 14px 0 4px;
+  font: 600 var(--zb-t-13) / 1.3 var(--zb-font);
+  color: var(--zb-text);
+}
+.cr-page p,
+.cr-page blockquote {
+  margin: 0 0 10px;
+  max-width: 65ch;
+  text-wrap: pretty;
+}
+.cr-page blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--zb-raise-2);
+}
+.cr-page ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.cr-page li {
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+.cr-page li[data-depth] {
+  padding-left: 16px;
+  color: var(--zb-text-3);
+}
+.cr-page strong {
+  font-weight: 600;
+  color: var(--zb-text);
+}
+.cr-page code {
+  font: 500 12px / 1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--zb-text-3);
+}
+.cr-page a {
+  color: var(--zb-acc);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.18em;
+}
+
+/* the attribution line: top left, straight on the world, as quiet as the terms allow */
+.cr-slot {
+  position: fixed;
+  top: calc(8px + var(--zb-safe-t));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 21;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 46vw;
+  font: 500 11px / 1.3 var(--zb-font);
+  color: var(--zb-text-2);
+  text-shadow: var(--zb-halo);
+  pointer-events: none;
+}
+.cr-slot button {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cr-google {
+  font: 500 14px / 1 Roboto, 'Product Sans', Arial, sans-serif;
+  letter-spacing: 0.01em;
+  color: var(--zb-text);
+  white-space: nowrap;
+}
+.cr-data {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the map moves to the top left under thumbs: the line goes to the top centre */
+body:is(.zb-touch-driving, .zb-touch-walking) .cr-slot {
+  left: 50%;
+  translate: -50% 0;
+  top: calc(2px + var(--zb-safe-t));
+}
+/* behind the title and full pages it is not needed twice */
+body:has(.cr-page, #story-notice) .cr-slot {
+  display: none;
+}

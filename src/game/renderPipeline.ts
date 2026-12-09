@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from './ktx';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -55,7 +56,7 @@ export interface TierSettings {
 
 export const TIER_SETTINGS: Record<GfxQuality, TierSettings> = {
   high: { maxPixelRatio: 1.5, shadowMapSize: 4096, shadowCasterDistance: 60, tilesErrorTarget: 6, peopleDistance: 110, shadowHalf: 66, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1.2, tileCacheMB: [300, 400], hdPeople: 3 },
-  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 65, shadowHalf: 58, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1, tileCacheMB: [300, 400], hdPeople: 3 },
+  medium: { maxPixelRatio: 1.25, shadowMapSize: 2048, shadowCasterDistance: 32, tilesErrorTarget: 10, peopleDistance: 65, shadowHalf: 58, shadowEvery: 2, tilesEvery: 2, smallCastersOff: false, detailScale: 1, tileCacheMB: [300, 400], hdPeople: 2 },
   low: { maxPixelRatio: 1, shadowMapSize: 1024, shadowCasterDistance: 18, tilesErrorTarget: 16, peopleDistance: 45, shadowHalf: 46, shadowEvery: 3, tilesEvery: 3, smallCastersOff: true, detailScale: 0.6, tileCacheMB: [110, 160], hdPeople: 0 },
 };
 
@@ -795,7 +796,7 @@ export class RenderPipeline {
       onError
     );
 
-    new THREE.TextureLoader().load(DAY_SKY_URL, (tex) => {
+    loadTexture(DAY_SKY_URL, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       // No mips: the atan() seam would otherwise pick the smallest mip and draw a line.

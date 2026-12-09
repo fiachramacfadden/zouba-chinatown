@@ -1,10 +1,13 @@
-// First import: texture URL rewrites must be in place before any module starts a texture load.
+// First import: every 2D canvas is followed from here on, for its baked copy (canvasBake.ts).
+import './game/canvasRecorder';
+// Texture URL rewrites must be in place before any module starts a texture load.
 import './game/textureUrls';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { ErrorBoundary, SystemStates } from './ui/states';
+import { AttributionSlot, CreditsPage } from './ui/credits';
 
 // Automated test browsers (navigator.webdriver) and every local build (localhost, used only by
 // development and tests) stay silent; add ?sound to a local URL to hear it. The browser voice goes
@@ -71,5 +74,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <App />
     </ErrorBoundary>
     <SystemStates />
+    <AttributionSlot />
+    <CreditsPage />
   </React.StrictMode>
 );

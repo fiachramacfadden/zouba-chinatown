@@ -5,6 +5,7 @@
 // The exterior detail (lamp units, bumpers, gaskets, roof gear, running gear) is geometry from bus/busExterior.ts.
 // Three levels of detail (buildSgBus .setLod): near with the cabin, mid with the large shapes, far a few hundred triangles.
 // Geometry and side textures are shared per type, end textures per route.
+import { releaseAfterUpload } from './gpuMemory';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -57,6 +58,8 @@ function tex(c: HTMLCanvasElement) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
+  // liveries are painted once and shared by every bus of the type: the canvas goes after the upload
+  releaseAfterUpload(t);
   return t;
 }
 
