@@ -459,9 +459,12 @@ export class RenderPipeline {
    * the composer's buffers, so their programs exist before night or a tier change first needs them.
    * Call between frames: the next frame redraws the buffers.
    */
-  warmIdlePasses() {
+  warmIdlePasses(lowTier = false) {
     const c = this.composer as unknown as { writeBuffer: THREE.WebGLRenderTarget; readBuffer: THREE.WebGLRenderTarget };
-    for (const pass of [this.bloomPass, this.outputPass, this.smaaPass, this.gradePass, this.fusedPass]) {
+    // low never draws the high tier's chain: warming it would only allocate its buffers (SMAA's
+    // edge and weight targets, the grade's) for nothing
+    const passes = lowTier ? [this.bloomPass, this.fusedPass] : [this.bloomPass, this.outputPass, this.smaaPass, this.gradePass, this.fusedPass];
+    for (const pass of passes) {
       if (pass.enabled) continue;
       try {
         pass.render(this.renderer, c.writeBuffer, c.readBuffer, 0, false);

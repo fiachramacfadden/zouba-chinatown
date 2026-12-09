@@ -141,6 +141,8 @@ export class ClutterLayer {
   knock(it: ClutterItem, vx: number, vz: number) {
     const host = this.host;
     if (!host || it.down || !it.runs.length) return;
+    // a mesh parked off the GPU (worldCells.ts) is never near the car; if it is, it is not knockable yet
+    for (const run of it.runs) if ((((run.mesh.geometry as THREE.BufferGeometry).getAttribute('position')?.array as Float32Array | undefined)?.length ?? 0) < (run.start + run.count) * 3) return;
     if (this.bodies.length >= MAX_BODIES) this.restore(this.bodies[0].item);
     it.down = true;
     it.downAt = performance.now();
@@ -217,17 +219,27 @@ export class ClutterLayer {
     }
     for (const run of it.runs) {
       if (!run.saved) continue;
-      const pos = (run.mesh.geometry as THREE.BufferGeometry).getAttribute('position') as THREE.BufferAttribute;
-      (pos.array as Float32Array).set(run.saved, run.start * 3);
-      run.saved = null;
-      this.dirty.add(pos);
+      if (!this.putBack(run)) this.pending.push(run);
     }
     it.down = false;
+  }
+
+  /** Runs waiting to be put back: their mesh is parked off the GPU for now (worldCells.ts). */
+  private pending: ClutterItem['runs'] = [];
+  private putBack(run: ClutterItem['runs'][number]) {
+    const pos = (run.mesh.geometry as THREE.BufferGeometry).getAttribute('position') as THREE.BufferAttribute | undefined;
+    const arr = pos?.array as Float32Array | undefined;
+    if (!pos || !arr || !run.saved || arr.length < (run.start + run.count) * 3) return false;
+    arr.set(run.saved, run.start * 3);
+    run.saved = null;
+    this.dirty.add(pos);
+    return true;
   }
 
   update(dt: number, px: number, pz: number) {
     const host = this.host;
     if (!host) return;
+    if (this.pending.length) this.pending = this.pending.filter((r) => !this.putBack(r));
     const now = performance.now();
     for (let i = this.bodies.length - 1; i >= 0; i--) {
       const b = this.bodies[i];

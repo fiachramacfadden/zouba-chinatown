@@ -2264,6 +2264,9 @@ export async function buildShophouseLayer(
   add(lanternB, std({ vertexColors: true, emissive: new THREE.Color('#ff3b1f'), emissiveIntensity: 0.35, roughness: 0.6 }), true, false, 'lanterns');
   add(roofTileB, weatherMaterial(clayRoofMaterial(), { grime: 0, streaks: 0, blotch: 1.6 }), false, true, 'roof');
   add(roofFlatB, std({ color: '#9a9a96' }), false, true, 'roof-flat');
+  // each range-hidden chunk's ground rectangle and range: out of range it can leave the GPU (worldCells.ts)
+  const lodScale = () => group.userData.lodScale as number;
+  for (const c of farChunks) c.m.userData.zbRange = { minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, far: c.far, scale: lodScale };
   scene.add(group);
 
   return { replaced, replacedSrc, colliders };

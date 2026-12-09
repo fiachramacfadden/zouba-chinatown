@@ -55,8 +55,6 @@ let browser;
 const done = async (code) => { try { await browser?.close(); } catch {} server.kill(); process.exit(code); };
 try {
   await W(2500);
-  const puppeteer = (await import('puppeteer-core')).default;
-  browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
   fs.mkdirSync(TMP, { recursive: true });
   fs.mkdirSync(OUT, { recursive: true });
   const prev = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, 'utf8')) : { entries: {} };
@@ -67,10 +65,25 @@ try {
   // Named atlases (atlasCanvas) are captured on the first tier. Content-keyed canvases (canvasBake.ts,
   // names starting with "h") are captured on every tier listed, since a tier can paint some canvases
   // differently, and at a few places, since some parts of the town are built only when the camera is near.
+  // Safari lays text out a little differently, so a canvas with text in it hashes differently there:
+  // WebKit gets its own pass for the content-keyed canvases (BAKE_ENGINES=chrome,webkit, the default).
   const TIERS = (process.env.BAKE_TIERS || 'high,low').split(',');
+  const ENGINES = (process.env.BAKE_ENGINES || 'chrome,webkit').split(',');
+  for (const engine of ENGINES) {
+  if (engine === 'webkit') {
+    const { webkit } = await import('playwright-core');
+    browser = await webkit.launch({ headless: true });
+  } else {
+    const puppeteer = (await import('puppeteer-core')).default;
+    browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,800'] });
+  }
   for (const tier of TIERS) {
   const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 800 });
+  if (engine === 'webkit') {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // no sound from a headless WebKit run
+    await page.addInitScript('for (const k of ["AudioContext", "webkitAudioContext"]) { const C = window[k]; if (C) window[k] = class extends C { constructor(o) { super(o); this.suspend(); } resume() { return Promise.resolve(); } }; }');
+  } else await page.setViewport({ width: 1280, height: 800 });
   await page.goto(`http://localhost:${port}/?skipTitle&bake=1&tier=${tier}&gfx=${tier}`, { waitUntil: 'domcontentloaded' });
   const waitFor = async (js, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(js).catch(() => false)) return true; await W(300); } return false; };
   if (!(await waitFor('!!window.__zb && !!window.__zb.gpuReady', 180000))) throw new Error('the game did not come up');
@@ -83,8 +96,8 @@ try {
   }
   await page.evaluate('window.__zb.releaseStaticTextureCopies && window.__zb.releaseStaticTextureCopies()').catch(() => {});
   await W(1000);
-  const names = (await page.evaluate('Object.keys(window.__zbBake || {})')).filter((n) => !(n in entriesByName) && (tier === TIERS[0] || n.startsWith('h')));
-  console.log(`bake: key ${key}, ${tier}: ${names.length} canvases`);
+  const names = (await page.evaluate('Object.keys(window.__zbBake || {})')).filter((n) => !(n in entriesByName) && ((tier === TIERS[0] && engine === ENGINES[0]) || n.startsWith('h')));
+  console.log(`bake: key ${key}, ${engine} ${tier}: ${names.length} canvases`);
   for (const name of names) {
     const size = await page.evaluate(`(() => { const c = window.__zbBake[${JSON.stringify(name)}]; return [c.width, c.height]; })()`);
     if (!size[0] || !size[1]) { console.warn(`bake: ${name} was released before it could be read, skipped`); continue; }
@@ -126,6 +139,7 @@ try {
   }
   await browser.close();
   browser = null;
+  }
   server.kill();
 
   // Encode. The WebAssembly encoder stops at about 8 million texels per image, and the sign atlas is

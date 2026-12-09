@@ -19,6 +19,13 @@ import {
 } from './registry';
 import type { InteriorDef, InteriorPerson } from './types';
 
+/** a room's staging: 0 paint its atlas, 1 upload the atlas, 2 upload its buffers, then shown */
+const READY = 3;
+/** a stepped build still running */
+const BUILDING = -1;
+/** a stepped build done, its merge next */
+const MERGE = -2;
+
 // Residency follows the camera: a room is built within BUILD_RANGE (one per few frames, nearest
 // first), shown within SHOW_RANGE, and freed outright beyond FREE_RANGE (its geometry, its atlas and
 // the materials drawing it; the materials every room shares stay cached). Rebuilt on the way back.
@@ -37,6 +44,13 @@ interface Room {
   cz: number;
   calls: number;
   buildMs: number;
+  /** ms in the place's own build, the atlas trim and the merge */
+  split?: number[];
+  /** 0 built and hidden, 1 atlas on the GPU, 2 buffers on the GPU: may be shown */
+  stage: number;
+  steps?: { it: Generator<unknown, void, void>; finish: () => void } | null;
+  /** the longest single staging step (ms) */
+  stageMs?: number;
 }
 
 export interface InteriorChange {
@@ -128,7 +142,7 @@ class InteriorSystem {
     }
     const entry = registerInterior(def.id, frame, L);
     const c = toWorld(frame, L.width / 2, L.depth / 2);
-    this.rooms.push({ def, entry, opening, group: null, atlas: null, cx: c.x, cz: c.z, calls: 0, buildMs: 0 });
+    this.rooms.push({ def, entry, opening, group: null, atlas: null, cx: c.x, cz: c.z, calls: 0, buildMs: 0, stage: 0 });
   }
 
   /** Add the shared root and the light pool to the scene (once, at boot: a fixed light count, no shader rebuilds later). */
@@ -156,17 +170,87 @@ class InteriorSystem {
     g.name = `interior-${def.id}`;
     g.position.set(f.ox, f.floorY, f.oz);
     g.rotation.y = frameYaw(f);
-    const atlas = new RoomAtlas(2048);
+    // with an uploader the atlas paints over the next frames (stage()), the geometry is built now
+    const atlas = new RoomAtlas(2048, Boolean(this.uploader));
     const b = new Builder({ width: L.width, depth: L.depth, height: L.height }, atlas);
-    def.build({ b, atlas, L, root: g, opening: r.opening });
-    atlas.trim();
-    r.calls = b.flush(g);
-    g.updateMatrixWorld(true);
+    const steps = def.build({ b, atlas, L, root: g, opening: r.opening });
+    // hidden until built and its atlas and buffers are on the GPU (stage()), so no frame carries it all
+    g.visible = false;
     this.root.add(g);
     r.group = g;
     r.atlas = atlas;
     r.buildMs = performance.now() - t0;
     this.builds++;
+    const finish = () => {
+      const t1 = performance.now();
+      if (!this.uploader) atlas.trim();
+      const t2 = performance.now();
+      r.calls = b.flush(g);
+      g.updateMatrixWorld(true);
+      r.stage = this.uploader ? 0 : READY;
+      r.split = [r.buildMs, t2 - t1, performance.now() - t2].map((x) => Math.round(x * 10) / 10);
+      r.buildMs += performance.now() - t1;
+    };
+    if (steps && this.uploader) {
+      // the rest of a stepped build runs in stage() a few ms at a time
+      r.stage = BUILDING;
+      r.steps = { it: steps, finish };
+      return;
+    }
+    if (steps) for (const _ of steps) void _;
+    finish();
+  }
+
+  /** How a built room's atlas and buffers reach the GPU ahead of its first frame (GameEngine). */
+  private uploader: { texture: (t: THREE.Texture) => void; meshes: (m: THREE.Object3D[]) => void } | null = null;
+  setUploader(u: { texture: (t: THREE.Texture) => void; meshes: (m: THREE.Object3D[]) => void }) {
+    this.uploader = u;
+  }
+  private stage(r: Room) {
+    const t0 = performance.now();
+    this.stageOne(r);
+    r.stageMs = Math.max(r.stageMs ?? 0, Math.round((performance.now() - t0) * 10) / 10);
+  }
+  private stageOne(r: Room) {
+    const g = r.group;
+    if (!g || !this.uploader) return;
+    if (r.stage === MERGE) {
+      const st = r.steps!;
+      r.steps = null;
+      st.finish();
+      return;
+    }
+    if (r.stage === BUILDING) {
+      const st = r.steps!;
+      const t0 = performance.now();
+      for (;;) {
+        if (st.it.next().done) {
+          r.buildMs += performance.now() - t0;
+          // the merge (which sets stage 0) gets a frame of its own
+          r.steps = { it: (function* () {})(), finish: st.finish };
+          r.steps.it.next();
+          r.stage = MERGE;
+          return;
+        }
+        if (performance.now() - t0 > 3) break;
+      }
+      r.buildMs += performance.now() - t0;
+      return;
+    }
+    if (r.stage === 0) {
+      // paint the atlas a few regions at a time, then trim it to the rows in use
+      if (r.atlas && !r.atlas.drain(4)) return;
+      r.atlas?.trim();
+    } else if (r.stage === 1) {
+      if (r.atlas) this.uploader.texture(r.atlas.texture);
+    } else if (r.stage === 2) {
+      const meshes: THREE.Object3D[] = [];
+      g.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o);
+      });
+      this.uploader.meshes(meshes);
+    }
+    r.stage++;
   }
 
   /** Free a room built earlier: nothing of it stays resident (gpuMemory.freeSubtree). */
@@ -178,6 +262,8 @@ class InteriorSystem {
     freeSubtree(g, scene, (m) => !sharedMaterials.has(m));
     r.group = null;
     r.atlas = null;
+    r.steps = null;
+    r.stage = 0;
     this.frees++;
   }
   private builds = 0;
@@ -190,6 +276,9 @@ class InteriorSystem {
   update(px: number, pz: number, cx = px, cz = pz) {
     this.finalize();
     const f = ++this.frame;
+    // a room being built or uploaded: one step of a few ms a frame (in between the other work)
+    const staging = this.rooms.find((r) => r.group && r.stage < READY);
+    if (staging && f % 4 !== 0) this.stage(staging);
     if (f % 4 !== 0) return;
     let nearest: Room | null = null;
     let nearestD = Infinity;
@@ -203,14 +292,14 @@ class InteriorSystem {
         toBuild = r;
         toBuildD = dc;
       }
-      if (r.group) r.group.visible = dc < SHOW_RANGE;
+      if (r.group) r.group.visible = r.stage >= READY && dc < SHOW_RANGE;
       if (d < nearestD) {
         nearestD = d;
         nearest = r;
       }
     }
-    // one build per 8 frames at most, nearest first
-    if (toBuild && f % 8 === 0) this.build(toBuild);
+    // one build at a time, nearest first, once the last is built and on the GPU
+    if (toBuild && f % 8 === 0 && !staging) this.build(toBuild);
     // light pool: the nearest built room's two practical lights, faded in with distance
     const lit = nearest && nearest.group && nearestD < LIGHT_RANGE ? nearest : null;
     const defs = lit ? lit.def.lights(lit.entry.layout) : [];
@@ -290,7 +379,7 @@ class InteriorSystem {
   /** Debug / test info. */
   debug() {
     this.finalize();
-    return this.rooms.map((r) => ({ id: r.def.id, builds: this.builds, frees: this.frees, built: Boolean(r.group), visible: r.group?.visible ?? false, calls: r.calls, buildMs: +r.buildMs.toFixed(1), frame: r.entry.frame, layout: { w: r.entry.layout.width, d: r.entry.layout.depth }, door: this.doorWorld(r) }));
+    return this.rooms.map((r) => ({ id: r.def.id, builds: this.builds, frees: this.frees, built: Boolean(r.group), visible: r.group?.visible ?? false, calls: r.calls, buildMs: +r.buildMs.toFixed(1), split: r.split, stage: r.stage, stageMs: r.stageMs, frame: r.entry.frame, layout: { w: r.entry.layout.width, d: r.entry.layout.depth }, door: this.doorWorld(r) }));
   }
 
   /** Where to stand outside the main door, and the inward yaw (for tests and teleports). */

@@ -451,7 +451,7 @@ function archWall(b: Builder, mat: MatSpec, x: number, z0: number, z1: number, t
   b.extrude(mat, shape, 0.22, x, 0, z0, -Math.PI / 2);
 }
 
-function build(b: Builder, atlas: RoomAtlas) {
+function* build(b: Builder, atlas: RoomAtlas) {
   const A = (w: number, h: number, f: (c: CanvasRenderingContext2D, w: number, h: number) => void): AtlasRegion => atlas.paint(w, h, f);
   const R = {
     sign: A(1100, 260, yakunSign),
@@ -469,6 +469,7 @@ function build(b: Builder, atlas: RoomAtlas) {
     num: A(140, 60, (c, w, h) => smallCard(c, w, h, '297/297A', '', 'rgba(0,0,0,0)', '#222222')),
   };
 
+  yield;
   // ---- five-foot way (porch): terracotta tiles, white ceiling with downlights, pillars, arches at both ends
   b.poly(terracotta, [[0, facT(0)], [W, facT(W)], [W, PORCH], [0, PORCH]], 0.015);
   b.poly(ceilingPaint, [[0, facT(0) - 0.02], [W, facT(W) - 0.02], [W, PORCH], [0, PORCH]], 3.7 - 0.13, false);
@@ -477,9 +478,11 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.box(pillarWhite, W - 0.27, 0, -0.2, 0.54, 3.57, 0.9);
   archWall(b, pillarWhite, 0.11, 0.35, PORCH, 3.57, 0.5, 1.86, 2.2);
   archWall(b, pillarWhite, W - 0.11, 0.35, PORCH, 3.57, 0.5, 1.86, 2.2);
+  yield;
   // white tile frieze strip where the porch ceiling meets the facade beam
   b.box(pillarWhite, W / 2, 3.3, facT(W / 2, -0.12), W, 0.27, 0.28, FAC_RY);
 
+  yield;
   // ---- shopfront: white 10 cm tiles, maroon frame, picture window onto the kitchen, glass door
   const z = PORCH; // outer face
   const tileFace = (x0: number, x1: number, y0: number, y1: number) => b.panel(whiteTile, (x0 + x1) / 2, (y0 + y1) / 2, z - 0.001, x1 - x0, y1 - y0, Math.PI);
@@ -489,6 +492,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   tileFace(4.35, W - 0.22, 1.02, 2.62);
   tileFace(FRONT_DOOR[0] - 0.06, W - 0.22, 2.62, 2.74);
   b.slab(maroon, 0.22, 0, z - 0.04, W - 0.22, 0.12, z); // skirting
+  yield;
   // maroon frame round the window and the door, and the outline of the tiled panel
   const frame = (x0: number, x1: number, y0: number, y1: number, t = 0.06) => {
     b.slab(maroonGloss, x0 - t, y0 - t, z - 0.05, x1 + t, y0, z);
@@ -500,17 +504,22 @@ function build(b: Builder, atlas: RoomAtlas) {
   frame(FRONT_DOOR[0], FRONT_DOOR[1], 0.12, 2.35, 0.07);
   b.slab(maroonGloss, 0.22, 0.12, z - 0.03, 0.28, 3.57, z);
   b.slab(maroonGloss, W - 0.28, 0.12, z - 0.03, W - 0.22, 3.57, z);
+  yield;
   // window: clear above, printed promo panel below; glass in the frame
   b.panel(ATLAS, 3.175, 1.36, z - 0.03, 2.3, 0.62, Math.PI, R.promo);
   b.panel(M.glass, 3.175, 2.0, z - 0.03, 2.35, 1.6, Math.PI);
   b.panel(ATLAS, 2.5, 2.48, z - 0.035, 0.6, 0.18, Math.PI, R.num);
+  yield;
   // reeded glass transom over door and window, behind the sign
   b.panel(reeded, (FRONT_DOOR[0] + W - 0.22) / 2, 3.15, z - 0.02, W - 0.22 - FRONT_DOOR[0] + 0.06, 0.82, Math.PI);
+  yield;
   // door: frameless glass leaf swung open against the inside wall, chrome pull handle
   b.panel({ ...M.glass, side: THREE.DoubleSide }, FRONT_DOOR[0] + 0.03, 1.2, IN0 + 0.5, 0.94, 2.2, Math.PI / 2);
   b.box(M.chrome, FRONT_DOOR[0] + 0.07, 0.75, IN0 + 0.85, 0.02, 0.6, 0.02);
+  yield;
   // threshold strip
   b.slab(M.steel, FRONT_DOOR[0], 0, PORCH - 0.02, FRONT_DOOR[1], 0.012, IN0 + 0.02);
+  yield;
   // door reveals (wall thickness)
   b.slab(whiteTile, FRONT_DOOR[0] - 0.06, 0, PORCH, FRONT_DOOR[0], 2.35, IN0);
   b.slab(whiteTile, FRONT_DOOR[1], 0, PORCH, FRONT_DOOR[1] + 0.06, 2.35, IN0);
@@ -519,19 +528,24 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(whiteTile, 4.35, 0, PORCH, W - 0.22, 3.57, IN0);
   b.slab(whiteTile, 2.0, 0, PORCH, 4.35, 1.02, IN0);
   b.slab(whiteTile, 2.0, 2.62, PORCH, 4.35, 3.57, IN0);
+  yield;
   // shop sign: scalloped maroon board with white letters, over the transom
   b.panel({ ...ATLAS, alphaTest: 0.5, emissive: '#ffffff', emissiveIntensity: 0.18 }, 2.65, 3.08, z - 0.09, 3.2, 0.76, Math.PI, R.sign);
+  yield;
   // 亞寬 seal lightbox on the corner pier
   b.box(M.whitePaint, 0.42, 2.75, z - 0.08, 0.36, 0.56, 0.12, 0);
   b.panel(ATLAS_LIT, 0.42, 3.03, z - 0.141, 0.33, 0.51, Math.PI, R.seal);
+  yield;
   // red letterbox "297"
   b.box({ color: '#9b1c22', roughness: 0.45 }, 4.62 - 0.2, 1.15, z - 0.1, 0.32, 0.4, 0.14);
   b.box({ color: '#6f1418', roughness: 0.5 }, 4.62 - 0.2, 1.48, z - 0.175, 0.26, 0.02, 0.02);
+  yield;
   // queue stanchion with a red belt on the five-foot way
   b.cyl(M.chrome, 0.85, 0, 0.6, 0.16, 0.16, 0.03, 20);
   b.cyl(M.chrome, 0.85, 0.03, 0.6, 0.03, 0.03, 0.93, 10);
   b.box({ color: '#c4161c', roughness: 0.6 }, 0.85, 0.86, 1.3, 0.012, 0.05, 1.4);
 
+  yield;
   // ---- upper facade on South Bridge Rd: cornice, the big sign over the awning, two shuttered windows
   b.box(pillarWhite, W / 2, 4.05, facT(W / 2, 0.16), W + 0.1, 0.18, 0.32, FAC_RY);
   b.box(pillarWhite, W / 2, 4.23, facT(W / 2, 0.1), W + 0.05, 0.08, 0.2, FAC_RY);
@@ -539,6 +553,7 @@ function build(b: Builder, atlas: RoomAtlas) {
     const sx = W / 2, sz = facT(sx, 0.07);
     b.panel({ ...ATLAS, alphaTest: 0.5, emissive: '#ffffff', emissiveIntensity: 0.12 }, sx, 4.75, sz, 3.9, 0.92, FAC_OUT, R.sign);
   }
+  yield;
   // maroon fabric awning on the beam, sloping out over the footpath
   {
     const ax = W / 2, aw = W + 0.1;
@@ -561,13 +576,16 @@ function build(b: Builder, atlas: RoomAtlas) {
     b.box(pillarWhite, wx, 7.5, facT(wx, 0.08), 1.5, 0.12, 0.16, FAC_RY);
   }
 
+  yield;
   // ---- room shell
   b.floor(plankFloor, WT, IN0, 1.95, 7.6, 0.015);
   b.floor(plankFloor, WT, 7.6, W - WT, DEPTH - WT, 0.015);
   b.floor(kitchenFloor, 1.95, IN0, W - WT, 7.6, 0.015);
+  yield;
   // ceiling with the skylight well open
   b.floor(ceilingPaint, 0, IN0, W, WELL[0], H, false);
   b.floor(ceilingPaint, 0, WELL[1], W, DEPTH, H, false);
+  yield;
   // left (Erskine Rd) wall: white plaster, door gap
   const leftWall = (z0: number, z1: number, y0: number, y1: number) => b.wall(plasterWhite, WT, z0, WT, z1, y0, y1, [1, 0]);
   leftWall(IN0, SIDE_DOOR[0], 0, H);
@@ -576,21 +594,25 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(plasterWhite, 0, 0, SIDE_DOOR[0] - 0.05, WT, 2.5, SIDE_DOOR[0]);
   b.slab(plasterWhite, 0, 0, SIDE_DOOR[1], WT, 2.5, SIDE_DOOR[1] + 0.05);
   b.slab(plasterWhite, 0, 2.45, SIDE_DOOR[0], WT, 2.55, SIDE_DOOR[1]);
+  yield;
   // side door: glass leaf open against the wall, maroon frame
   b.slab(maroonGloss, WT, 0, SIDE_DOOR[0] - 0.05, WT + 0.03, 2.5, SIDE_DOOR[0]);
   b.slab(maroonGloss, WT, 0, SIDE_DOOR[1], WT + 0.03, 2.5, SIDE_DOOR[1] + 0.05);
   b.slab(maroonGloss, WT, 2.45, SIDE_DOOR[0] - 0.05, WT + 0.03, 2.52, SIDE_DOOR[1] + 0.05);
   b.panel({ ...M.glass, side: THREE.DoubleSide }, WT + 0.6, 1.2, SIDE_DOOR[1] + 0.02, 1.2, 2.3, 0);
   b.slab(M.steel, 0, 0, SIDE_DOOR[0], WT + 0.05, 0.012, SIDE_DOOR[1]);
+  yield;
   // right (party) wall: white tiles by the kitchen, marble-look panels in the dining room, maroon pinstripe
   b.wall(whiteTile, W - WT, IN0, W - WT, 8.2, 0, H, [-1, 0]);
   b.wall(marbleWall, W - WT, 8.2, W - WT, DEPTH, 0, H, [-1, 0]);
   b.slab(maroonGloss, W - WT - 0.02, 1.14, 11.9, W - WT, 1.18, DEPTH - WT);
+  yield;
   // back wall with the door to the back of house
   b.wall(plasterWhite, 0, DEPTH - WT, W, DEPTH - WT, 0, H, [0, -1]);
   b.slab({ color: '#ebe9e3', roughness: 0.5 }, 3.3, 0, DEPTH - WT - 0.04, 4.2, 2.15, DEPTH - WT);
   b.box(M.chrome, 3.4, 1.0, DEPTH - WT - 0.07, 0.03, 0.03, 0.25);
   b.panel(ATLAS, 3.75, 1.75, DEPTH - WT - 0.045, 0.5, 0.15, Math.PI, R.staff);
+  yield;
   // inner face of the front wall (seen from the corridor)
   b.wall(whiteTile, 0, IN0, FRONT_DOOR[0], IN0, 0, H, [0, 1]);
   b.wall(whiteTile, FRONT_DOOR[0], IN0, FRONT_DOOR[1], IN0, 2.35, H, [0, 1]);
@@ -601,6 +623,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   exitSign(b, 1.12, 2.62, IN0 + 0.05, 0, R.exit);
   exitSign(b, WT + 0.05, 2.75, (SIDE_DOOR[0] + SIDE_DOOR[1]) / 2, Math.PI / 2, R.exit);
 
+  yield;
   // ---- skylight well: white light-well walls, glazed roof behind white louvre fins, maroon portal frame
   for (const x of [WT, W - WT]) b.wall(plasterWhite, x, WELL[0], x, WELL[1], H, WELL_H, [x < 1 ? 1 : -1, 0]);
   b.wall(plasterWhite, 0, WELL[0], W, WELL[0], H, WELL_H, [0, 1]);
@@ -617,6 +640,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   domePendant(b, 3.3, 14.2, WELL_H, 3.6);
   domePendant(b, 2.2, 15.3, WELL_H, 4.0);
 
+  yield;
   // ---- ceiling services: maroon beams, white duct, cable tray, red sprinkler main, air-con, downlights
   for (const zb of [5.3, 8.4, 19.4]) b.box(maroon, W / 2, H - 0.38, zb, W, 0.38, 0.35);
   b.box(maroon, 1.0, H - 0.3, (IN0 + DEPTH) / 2, 0.25, 0.3, DEPTH - IN0);
@@ -642,6 +666,7 @@ function build(b: Builder, atlas: RoomAtlas) {
     if (zz > 8.6) downlight(b, 3.7, H, zz, MAROON);
   }
 
+  yield;
   // ---- kitchen: back counter with toasters, kopi urns, cups; partition; the order counter and its signs
   b.slab(kitchenWhite, 1.9, 0, IN0, 2.0, H, 5.4); // partition along the corridor
   b.slab(kitchenWhite, 4.05, 0, IN0 + 0.15, W - WT, 0.88, 7.3);
@@ -660,9 +685,11 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(kitchenWhite, 4.25, 1.55, IN0 + 0.15, W - WT, 1.6, 7.3); // shelf
   for (let k = 0; k < 9; k++) b.cyl({ color: '#c97d1e', roughness: 0.3 }, 4.45, 1.6, IN0 + 0.4 + k * 0.5, 0.06, 0.06, 0.13, 12); // kaya jars
   b.slab(kitchenWhite, 4.25, 2.0, IN0 + 0.15, W - WT, 2.6, 7.3);
+  yield;
   // prep table along the window
   b.slab(steelTop, 2.1, 0, IN0 + 0.05, 3.9, 0.9, IN0 + 0.75);
   for (let k = 0; k < 10; k++) b.cyl({ color: '#e8e2d8', roughness: 0.15 }, 2.2 + k * 0.17, 0.9, IN0 + 0.25, 0.035, 0.035, 0.22, 10); // bottled drinks row (window)
+  yield;
   // the counter: white lacquer, maroon inset band, warm LED under-glow
   const cnt = (x0: number, z0: number, x1: number, z1: number) => {
     b.slab({ color: '#fafaf8', roughness: 0.28 }, x0, 0.1, z0, x1, 1.0, z1);
@@ -674,6 +701,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(maroonGloss, 1.9, 0.72, 8.2, W - WT, 0.8, 8.215);
   b.slab(maroonGloss, 1.885, 0.72, 5.4, 1.9, 0.8, 8.2);
   b.slab({ color: '#ffd9a0', emissive: '#ffc070', emissiveIntensity: 1.4, noAO: true }, 1.95, 0.1, 8.2, W - WT, 0.115, 8.24);
+  yield;
   // on the counter: till, cup stacks, tray stack, a ready tray at the pick-up end
   b.box(M.black, 2.25, 1.05, 7.85, 0.32, 0.12, 0.28);
   b.box({ color: '#111', roughness: 0.2 }, 2.25, 1.17, 7.95, 0.3, 0.2, 0.02);
@@ -683,9 +711,11 @@ function build(b: Builder, atlas: RoomAtlas) {
   toastPlate(b, 3.98, 1.075, 7.9);
   eggBowl(b, 4.2, 1.075, 7.85);
   cupSaucer(b, 4.22, 1.075, 7.97);
+  yield;
   // menu lightbox on a bulkhead over the counter
   b.slab(kitchenWhite, 1.9, 3.15, 7.55, W, H, 8.2);
   b.panel(ATLAS_LIT, (1.95 + W - 0.15) / 2, 3.56, 8.205, W - 2.12, 0.74, 0, R.menu);
+  yield;
   // LED collection-number boards hanging under it, and the pick-up sign
   for (const [x, reg] of [[2.75, R.ledDrink], [3.75, R.ledFood]] as [number, AtlasRegion][]) {
     b.box(M.black, x, 2.62, 8.05, 0.78, 0.33, 0.08);
@@ -697,6 +727,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.panel(ATLAS, 4.3, 2.47, 8.362, 0.56, 0.22, 0, R.pickup);
   for (const dx of [-0.25, 0.25]) b.cyl(M.black, 4.3 + dx, 2.59, 8.35, 0.003, 0.003, 0.56, 4);
 
+  yield;
   // ---- tray return and tall cabinets along the party wall
   b.slab(kitchenWhite, 4.1, 0, 8.3, W - WT, 2.5, 10.4);
   for (const y of [0.3, 0.75, 1.2]) {
@@ -711,6 +742,7 @@ function build(b: Builder, atlas: RoomAtlas) {
   b.slab(kitchenWhite, 4.1, 0, 10.4, W - WT, 3.0, 11.85);
   for (const zz of [10.88, 11.36]) b.slab({ color: '#dddcd6', roughness: 0.5 }, 4.095, 0.05, zz, 4.1, 2.95, zz + 0.006);
 
+  yield;
   // ---- seating
   pedestalTable(b, 2.4, 9.7, 1.2, 0.6, 1.05, 0);
   for (const [x, zz] of [[2.1, 9.0], [2.7, 9.0], [2.1, 10.4], [2.7, 10.4]]) timberStool(b, x, zz, 0.76);
@@ -727,6 +759,7 @@ function build(b: Builder, atlas: RoomAtlas) {
       b.cyl({ color: '#f2f0ea', roughness: 0.3 }, x, 0.75, t - 0.36, 0.02, 0.02, 0.08, 10);
     }
   });
+  yield;
   // a few tables mid-meal (where people sit, see people())
   for (const [x, t] of [[LEFT_TABLE_X + 0.1, TABLE_T[0] - 0.3], [LEFT_TABLE_X + 0.1, TABLE_T[2] + 0.3], [RIGHT_TABLE_X - 0.1, TABLE_T[1] - 0.3], [RIGHT_TABLE_X - 0.1, TABLE_T[3] + 0.3]]) {
     tray(b, x, 0.755, t, Math.PI / 2);
@@ -735,6 +768,7 @@ function build(b: Builder, atlas: RoomAtlas) {
     cupSaucer(b, x + 0.08, 0.768, t + 0.09, null);
   }
 
+  yield;
   // ---- retro posters on the Erskine Rd wall
   [[9.6, 0], [12.9, 1], [16.4, 2], [19.2, 3]].forEach(([zz, k]) => framedPrint(b, WT + 0.02, 2.3, zz, 0.62, 0.86, [1, 0], R.posters[k], '#3b2a20'));
 }

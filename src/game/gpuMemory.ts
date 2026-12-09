@@ -283,6 +283,128 @@ export function discardGeometry(g: THREE.BufferGeometry | null | undefined) {
   g.dispose();
 }
 
+/*
+ * Parking (worldCells.ts). A geometry that is out of its draw range for a while can leave the GPU and
+ * the page altogether: its arrays are copied out (from the page, or from the GPU without stalling:
+ * copy to a staging buffer, fence, read once the fence has passed), stored off the page, and the
+ * geometry's buffers are deleted. The geometry object itself stays, with empty arrays and its counts,
+ * bounds and draw range, so it can be refilled and drawn again exactly as it was.
+ */
+export type GeometryLayout = { name: string; ctor: string; length: number }[];
+const ctors: Record<string, new (n: number | ArrayBuffer, o?: number, l?: number) => ArrayBufferView & ArrayLike<number>> = {
+  Float32Array, Uint32Array, Uint16Array, Uint8Array, Int16Array, Int8Array, Int32Array, Uint8ClampedArray,
+} as never;
+const attrsOf = (g: THREE.BufferGeometry): [string, THREE.BufferAttribute][] => {
+  const out = Object.entries(g.attributes) as [string, THREE.BufferAttribute][];
+  if (g.index) out.push(['__index', g.index]);
+  return out;
+};
+/** Can `g` be parked? Plain static attributes only (no interleaved, instanced, morph or pinned edits). */
+export function parkable(g: THREE.BufferGeometry): boolean {
+  if (g.morphAttributes.position || g.morphAttributes.normal) return false;
+  const list = attrsOf(g);
+  if (!list.length) return false;
+  for (const [, a] of list) {
+    const x = a as unknown as { isBufferAttribute?: boolean; isInterleavedBufferAttribute?: boolean; isInstancedBufferAttribute?: boolean };
+    if (!x.isBufferAttribute || x.isInterleavedBufferAttribute || x.isInstancedBufferAttribute || pinnedAttrs.has(a)) return false;
+    if (!ctors[(releasedAttrs.get(a)?.ctor ?? (a.array as object).constructor).name]) return false;
+  }
+  return true;
+}
+/** A non-blocking copy of a released attribute's GPU buffer (null if the GPU copy is gone). */
+function readBackAsync(r: Released): Promise<ArrayBufferView | null> {
+  const { gl } = r;
+  if (r.lost || gl.isContextLost()) return Promise.resolve(null);
+  const bytes = r.length * (new r.ctor(0) as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
+  const staging = gl.createBuffer();
+  const prevRead = gl.getParameter(gl.COPY_READ_BUFFER_BINDING) as WebGLBuffer | null;
+  const prevWrite = gl.getParameter(gl.COPY_WRITE_BUFFER_BINDING) as WebGLBuffer | null;
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER, staging);
+  gl.bufferData(gl.COPY_WRITE_BUFFER, bytes, gl.STREAM_READ);
+  gl.bindBuffer(gl.COPY_READ_BUFFER, r.buffer);
+  gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, bytes);
+  gl.bindBuffer(gl.COPY_READ_BUFFER, prevRead);
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER, prevWrite);
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return new Promise((resolve) => {
+    const poll = () => {
+      if (gl.isContextLost()) return resolve(null);
+      const s = sync ? gl.clientWaitSync(sync, 0, 0) : gl.ALREADY_SIGNALED;
+      if (s === gl.TIMEOUT_EXPIRED) return void setTimeout(poll, 4);
+      if (sync) gl.deleteSync(sync);
+      const out = new r.ctor(r.length);
+      const pr = gl.getParameter(gl.COPY_READ_BUFFER_BINDING) as WebGLBuffer | null;
+      gl.bindBuffer(gl.COPY_READ_BUFFER, staging);
+      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, out);
+      gl.bindBuffer(gl.COPY_READ_BUFFER, pr);
+      gl.deleteBuffer(staging);
+      resolve(out);
+    };
+    setTimeout(poll, 0);
+  });
+}
+/**
+ * `g`'s arrays and their layout, copied out without a pipeline stall (released arrays come back from
+ * the GPU through a fence). Null if any part is unavailable.
+ */
+export async function copyGeometryOut(g: THREE.BufferGeometry): Promise<{ layout: GeometryLayout; parts: ArrayBufferView[] } | null> {
+  const layout: GeometryLayout = [];
+  const parts: ArrayBufferView[] = [];
+  for (const [name, a] of attrsOf(g)) {
+    const r = releasedAttrs.get(a);
+    let arr: ArrayBufferView | null;
+    if (r && !restoredAttrs.has(a)) arr = await readBackAsync(r);
+    else arr = (a.array as unknown as ArrayBufferView) ?? null;
+    if (!arr || (arr as unknown as ArrayLike<number>).length === 0) return null;
+    layout.push({ name, ctor: arr.constructor.name, length: (arr as unknown as ArrayLike<number>).length });
+    parts.push(arr);
+  }
+  return { layout, parts };
+}
+/**
+ * Free `g`'s GPU buffers and page arrays. Counts, bounds, draw range and the attribute objects stay;
+ * `refillGeometry` puts the data back. Nothing may draw `g` in between (the caller swaps it out).
+ */
+export function evictGeometry(g: THREE.BufferGeometry) {
+  if (!g.boundingBox) g.computeBoundingBox();
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  for (const [, a] of attrsOf(g)) {
+    const r = releasedAttrs.get(a);
+    const ctor = (r?.ctor ?? (a.array as object).constructor) as new (n: number) => unknown;
+    releasedAttrs.delete(a);
+    restoredAttrs.delete(a);
+    Object.defineProperty(a, 'array', { value: new ctor(0), writable: true, configurable: true, enumerable: true });
+  }
+  (g.userData as { zbDiscard?: boolean }).zbDiscard = true;
+  g.dispose(); // three deletes the buffers and binding states
+  delete (g.userData as { zbDiscard?: boolean }).zbDiscard;
+  // `count` is a plain field set at construction: it stays, so draw ranges and readers see the real size
+  for (const [, a] of attrsOf(g)) (a as Tracked).__zbBuf = null;
+}
+/** Put the arrays back (from `copyGeometryOut`'s layout and one buffer holding them in order). */
+export function refillGeometry(g: THREE.BufferGeometry, layout: GeometryLayout, buf: ArrayBuffer): boolean {
+  const list = attrsOf(g);
+  if (list.length !== layout.length) return false;
+  let off = 0;
+  const arrays: ArrayBufferView[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const L = layout[i];
+    const C = ctors[L.ctor];
+    if (!C || L.name !== list[i][0]) return false;
+    const bpe = (C as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
+    off = Math.ceil(off / bpe) * bpe;
+    if (off + L.length * bpe > buf.byteLength) return false;
+    arrays.push(new C(buf, off, L.length));
+    off += L.length * bpe;
+  }
+  list.forEach(([, a], i) => {
+    Object.defineProperty(a, 'array', { value: arrays[i], writable: true, configurable: true, enumerable: true });
+    a.needsUpdate = true;
+  });
+  return true;
+}
+
 /** Is `a`'s array away on the GPU right now (a write to a privately kept copy would be lost)? */
 export function arrayDropped(a: object) {
   return releasedAttrs.has(a as THREE.BufferAttribute) && !restoredAttrs.has(a as THREE.BufferAttribute);
@@ -372,6 +494,19 @@ export function halveImage(img: CanvasImageSource & { width: number; height: num
  * needed again (Maxwell's inside, walk-in interiors). Returns what was freed, for the log.
  */
 export function freeSubtree(root: THREE.Object3D, scene: THREE.Object3D, owns?: (m: THREE.Material) => boolean): { geometries: number; materials: number; textures: number } {
+  const steps = freeSubtreeSteps(root, scene, owns);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * The same in steps (a few hundred objects or disposals each), for a part of the world large enough
+ * that freeing it in one frame shows: `root` leaves the scene at once, the rest follows.
+ */
+export function* freeSubtreeSteps(root: THREE.Object3D, scene: THREE.Object3D, owns?: (m: THREE.Material) => boolean): Generator<void, { geometries: number; materials: number; textures: number }, void> {
+  root.removeFromParent();
   const keepG = new Set<THREE.BufferGeometry>();
   const keepM = new Set<THREE.Material>();
   const keepT = new Set<THREE.Texture>();
@@ -381,14 +516,17 @@ export function freeSubtree(root: THREE.Object3D, scene: THREE.Object3D, owns?: 
       if (v && (v as { isTexture?: boolean }).isTexture) into.add(v);
     }
   };
-  const visitOutside = (o: THREE.Object3D) => {
-    if (o === root) return;
+  // everything still in the scene keeps what it uses (an explicit stack, so the walk can pause)
+  const stack: THREE.Object3D[] = [scene];
+  for (let n = 0; stack.length; n++) {
+    const o = stack.pop()!;
+    if (o === root) continue;
     const m = o as THREE.Mesh;
     if (m.geometry) keepG.add(m.geometry);
     if (m.material) for (const mat of ([] as THREE.Material[]).concat(m.material)) if (mat && !keepM.has(mat)) (keepM.add(mat), texOf(mat, keepT));
-    for (const c of o.children) visitOutside(c);
-  };
-  visitOutside(scene);
+    for (const c of o.children) stack.push(c);
+    if (n % 4000 === 3999) yield;
+  }
   const geos = new Set<THREE.BufferGeometry>();
   const mats = new Set<THREE.Material>();
   const texs = new Set<THREE.Texture>();
@@ -408,18 +546,26 @@ export function freeSubtree(root: THREE.Object3D, scene: THREE.Object3D, owns?: 
         texOf(mat, texs);
       }
   });
-  root.removeFromParent();
-  for (const g of geos) discardGeometry(g);
+  yield;
+  let n = 0;
+  for (const g of geos) {
+    discardGeometry(g);
+    if (++n % 150 === 0) yield;
+  }
   const keepSrc = new Set<THREE.Source>();
   for (const t of keepT) keepSrc.add(t.source);
   for (const t of texs) {
     if (keepT.has(t)) continue;
+    if (++n % 150 === 0) yield;
     // a canvas not yet uploaded (never drawn) goes too, unless a texture outside shares it
     if (!keepSrc.has(t.source)) releaseSource(t.source);
     (t as { zbForget?: () => void }).zbForget?.(); // a KTX2 texture: no re-fetch on dispose (ktx.ts)
     t.dispose();
   }
-  for (const m of mats) m.dispose();
+  for (const m of mats) {
+    m.dispose();
+    if (++n % 60 === 0) yield;
+  }
   return { geometries: geos.size, materials: mats.size, textures: [...texs].filter((t) => !keepT.has(t)).length };
 }
 

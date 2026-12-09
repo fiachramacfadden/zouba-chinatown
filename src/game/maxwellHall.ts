@@ -295,6 +295,10 @@ class Batch {
     this.parts.get(mat)!.push(g);
   }
   flush(parent: THREE.Object3D, shadows = true) {
+    for (const _ of this.flushSteps(parent, shadows));
+  }
+  /** One merge per step. */
+  *flushSteps(parent: THREE.Object3D, shadows = true): Generator<string, void, void> {
     for (const [mat, geos] of this.parts) {
       const merged = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)), false);
       if (!merged) continue;
@@ -302,6 +306,7 @@ class Batch {
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
       parent.add(mesh);
+      yield 'merge';
     }
     this.parts.clear();
   }
@@ -347,6 +352,9 @@ class ZonedBatch {
     b.add(mat, geo, m);
   }
   flush(parent: THREE.Object3D, shadows = true) {
+    for (const _ of this.flushSteps(parent, shadows));
+  }
+  *flushSteps(parent: THREE.Object3D, shadows = true): Generator<string, void, void> {
     const groups = new Map<number, THREE.Group>();
     const group = (z: number) => {
       let g = groups.get(z);
@@ -361,7 +369,7 @@ class ZonedBatch {
     };
     // loose meshes already in the parent (fridge fronts) join the zone they stand in
     for (const o of [...parent.children]) if (!(o.userData.mxZone >= 0)) group(mxZone(o.position.x, o.position.z)).add(o);
-    for (const [z, b] of this.zones) b.flush(group(z), shadows);
+    for (const [z, b] of this.zones) yield* b.flushSteps(group(z), shadows);
     this.zones.clear();
   }
 }
@@ -385,12 +393,26 @@ function mat4(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Ma
  * is resident from across town. Spawn lists and steam puffs come from the first, 'all', build only.
  */
 export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs, part: 'all' | 'inside' = 'all'): THREE.Group {
+  const steps = maxwellHallSteps(mg, stallConfigs, out, part);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * The same build in steps (a stall, a run of tables, a merge at a time): the engine runs a few a frame
+ * when it rebuilds the inside, so no frame carries the whole build. A rebuilt inside starts hidden
+ * (`visible = false`): the engine shows it once its buffers, textures and programs are on the GPU.
+ */
+export function* maxwellHallSteps(mg: THREE.Group, stallConfigs: MaxwellStallConfig[], out: MaxwellHallOutputs, part: 'all' | 'inside' = 'all'): Generator<string, THREE.Group, void> {
   const shell = part === 'all';
   const B = new Batch();
   // everything under the roof: its own batch and group, so it can be freed and rebuilt by itself
   const BI = new Batch();
   const inside = new THREE.Group();
   inside.name = 'maxwellInside';
+  if (!shell) inside.visible = false;
   mg.add(inside);
   out.inside = inside;
   // stall props and table food: the far LOD of hawker/maxwellDressing.ts
@@ -481,6 +503,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const duckMat = new THREE.MeshStandardMaterial({ color: '#7e2a12', roughness: 0.35 });
   const wokMat = new THREE.MeshStandardMaterial({ color: '#1a1714', metalness: 0.7, roughness: 0.4 });
 
+  yield 'mats';
   // ---------------- Floors ----------------
   if (shell) {
     const beige = floorTileTex([186, 150, 112], '#6e5640', 3);
@@ -506,6 +529,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
   }
 
+  yield 'floors';
   // ---------------- Roof structure ----------------
   const seg = (mat: THREE.Material, x1: number, y1: number, x2: number, y2: number, z: number, t = 0.16) => {
     const L = Math.hypot(x2 - x1, y2 - y1);
@@ -650,6 +674,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
   }
 
+  yield 'roof';
   // ---------------- Stalls ----------------
   const menuCache = new Map<StallDef, THREE.MeshBasicMaterial>();
   const menuMat = (d: StallDef, seed: number) => {
@@ -690,6 +715,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   const rectBodyGeo = new THREE.BoxGeometry(2.58, 0.92, 0.26).translate(0, 0.41, -0.14);
   const ARCH: SignStyle[] = ['cn_classic', 'cn_red_gold', 'side_photo', 'halal_green', 'dessert', 'indian_veg'];
 
+  yield 'signs';
   // ---- prop materials ----
   const pm = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
   const M = {
@@ -767,6 +793,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     alphaTest: 0.2,
   });
 
+  yield 'propmats';
   // ---- steam / smoke puffs (animated by the engine) ----
   const puffGeo = new THREE.SphereGeometry(0.22, 10, 8);
   let puffCount = 0;
@@ -808,6 +835,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   };
 
   for (const L of layout) {
+    yield 'stall';
     {
       {
         const row = L.row;
@@ -1261,6 +1289,7 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
   BI.add(stallCeilMat, new THREE.BoxGeometry(0.2, 3.0, (MX_ROW_END - MX_ROW_START) * 2 + 3.2), mat4(0, F + 1.5, 0));
   BI.add(pilasterMat, new THREE.BoxGeometry(MX_INNER_FRONT * 2, 0.12, 2.0), mat4(0, F + 3.0, 0));
 
+  yield 'stalls-end';
   // ---------------- Tables & stools ----------------
   // Diners' food: a varied mix of noodle soups, rice plates, nasi lemak on banana
   // leaf, prata with curry, satay, desserts and drinks. Every food surface is a
@@ -1282,7 +1311,9 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     { k: 'barley', w: 6 }, { k: 'coconut', w: 6 }, { k: 'cans', w: 10 },
   ];
   const atlasKinds = [...new Set<DishKind>(MEALS.map((m) => m.k))];
+  yield 'meals';
   const { tex: atlasTex, cols: atlasCols } = paintFoodAtlas(atlasKinds, 128);
+  yield 'food-atlas';
   const atlasMat = new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.45 });
   const cellOf = new Map(atlasKinds.map((k, i) => [k, i] as const));
   /** Planar top-down UVs into the atlas cell for `kind` (works for discs and mounds). */
@@ -1408,8 +1439,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     [17.45, [0], 10, 7.4],
   ];
   for (const [ac, cols, kN, k0] of tableRuns) {
+    yield 'tables';
     for (const col of cols) {
       for (let k = 0; k < kN; k++) {
+        if (k % 3 === 2) yield 'tables';
         for (const half of [-1, 1]) {
           const tx = ac + col;
           const tz = half * (k0 + k * 2.5);
@@ -1515,9 +1548,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
     }
   }
 
-  B.flush(mg);
-  BI.flush(inside);
-  BL.flush(lod, false);
+  yield 'posters';
+  yield* B.flushSteps(mg);
+  yield* BI.flushSteps(inside);
+  yield* BL.flushSteps(lod, false);
   return inside;
 }
 

@@ -6,7 +6,7 @@ import { addContactShadows } from './contactShadows';
 import { addHallShafts } from './hallShafts';
 import { SUN_OFFSET } from './renderPipeline';
 import { bootMark } from './boot';
-import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall } from './maxwellHall';
+import { buildMaxwellHall, buildMaxwellRailings, isBlockedInMaxwellHall, maxwellHallSteps } from './maxwellHall';
 import { MAXWELL_HERO_STALLS } from './maxwellStalls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShophouseLayer } from './shophouses';
@@ -164,7 +164,8 @@ export interface SingaporeCityResult {
   maxwellStallLod: THREE.Group | null;
   /** everything under Maxwell's roof: freed from across town, rebuilt on the way back (GameEngine.updateMaxwellInside) */
   maxwellInside: THREE.Group | null;
-  rebuildMaxwellInside(): THREE.Group | null;
+  /** Maxwell's inside again, in steps (run a few a frame); the new group starts hidden. */
+  rebuildMaxwellInside(): Generator<string, THREE.Group, void> | null;
   trafficPaths: PolylineTrafficPath[];
   /** Built LTA bus stops (shelter centre), filled once the OSM layer loads. */
   busStops: { x: number; z: number; code: string }[];
@@ -333,7 +334,7 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
   const nightLights: THREE.PointLight[] = [];
   const skyscraperMaterials: THREE.MeshStandardMaterial[] = [];
   const steamParticles: { mesh: THREE.Mesh; origin: THREE.Vector3; phase: number; speed: number }[] = [];
-  const maxwellOut: { stallLod?: THREE.Group; inside?: THREE.Group; rebuild?: () => THREE.Group } = {};
+  const maxwellOut: { stallLod?: THREE.Group; inside?: THREE.Group; rebuild?: () => Generator<string, THREE.Group, void> } = {};
   const trafficPaths: PolylineTrafficPath[] = [];
   const strollerPaths: PolylineStrollerPath[] = [];
   const hawkerCooks: HawkerCookSpawn[] = [];
@@ -1069,9 +1070,9 @@ export function buildPhotorealisticSingapore(scene: THREE.Scene): SingaporeCityR
       maxwellTables,
     });
     // the engine frees the hall's inside from across town and calls this on the way back
-    maxwellOut.rebuild = () => {
+    maxwellOut.rebuild = function* () {
       const scratch = { ceilingFans: [], nightLights: [], steamParticles: [], hawkerCooks: [], hawkerDiners: [], hawkerStanding: [], maxwellTables: [] } as Parameters<typeof buildMaxwellHall>[2];
-      const g = buildMaxwellHall(mg, stallConfigs, scratch, 'inside');
+      const g = yield* maxwellHallSteps(mg, stallConfigs, scratch, 'inside');
       maxwellOut.inside = g;
       maxwellOut.stallLod = scratch.stallLod;
       return g;
