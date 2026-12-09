@@ -1606,6 +1606,8 @@ export function buildPagodaStalls(
     glassPos.push(...(g.attributes.position.array as Float32Array));
   };
   const stallsOut: { x: number; z: number; fx: number; fz: number }[] = [];
+  const MAGNET = ['#c62828', '#1f6fb2', '#f2c14e', '#2e8b57', '#ffffff', '#e07a3a', '#7b3fa0', '#e8b4c8'];
+  const POSTCARD = ['#5fa8d3', '#f2d16b', '#e86a5a', '#7dbb7d', '#f4f1e8', '#c58fd1'];
   const TEE_COLS = ['#f2f0ea', '#1f3b63', '#c62828', '#2b2b2b', '#e8d24a', '#9fc6e0', '#e07a9b', '#3f7d4f'];
   const colored = (g0: THREE.BufferGeometry, c: string) => {
     const g = g0.index ? g0.toNonIndexed() : g0;
@@ -1782,18 +1784,67 @@ export function buildPagodaStalls(
               box(0.09, 0.06, 0.12, bx2, Y0 + 0.2 + j * 0.38, bz2, yaw, GOODS[Math.floor(hash(h * 23 + k + j * 7) * GOODS.length)]);
             }
         }
-        // white tiered racks of magnets and trinkets out front (1 or 2 per kiosk), under the canopy
+        // white tiered racks out front (1 or 2 per kiosk), stocked with boxed snacks, magnets and
+        // key-chain cards; a postcard spinner at the other corner; tote bags hung from the canopy
         const nRacks = hash(h * 9.1) < 0.6 ? 2 : 1;
         for (let k = 0; k < nRacks; k++) {
           const a = nRacks === 1 ? -W / 4 : -W / 4 + (k - 0.5) * 0.75;
           for (let t = 0; t < 4; t++) {
-            const [rx, rz] = at(a, D / 2 + 0.2 + t * 0.07);
-            box(0.62, 0.025, 0.2, rx, Y0 + 0.35 + (3 - t) * 0.3, rz, yaw, '#f3f3f0');
-            goodsQuad(rx, Y0 + 0.47 + (3 - t) * 0.3, rz, yaw, 0.6, 0.22, -0.35, [2, 3, 7][Math.floor(hash(h * 7 + k * 5 + t) * 3)]);
+            const ty = Y0 + 0.35 + (3 - t) * 0.3, tf = D / 2 + 0.2 + t * 0.07;
+            const [rx, rz] = at(a, tf);
+            box(0.62, 0.02, 0.2, rx, ty, rz, yaw, '#f3f3f0');
+            { const [qx, qz] = at(a, tf + 0.1); box(0.62, 0.04, 0.01, qx, ty + 0.02, qz, yaw, '#f3f3f0'); } // lip
+            let u = -0.28;
+            while (u < 0.27) {
+              const kind = hash(h * 41 + k * 9 + t * 3 + u * 17);
+              const wv = kind < 0.4 ? 0.09 : kind < 0.75 ? 0.055 : 0.07;
+              const [ix, iz] = at(a + u + wv / 2, tf);
+              const c = GOODS[Math.floor(hash(h * 7 + k * 5 + t + u * 31) * GOODS.length)];
+              if (kind < 0.4) box(wv - 0.008, 0.12, 0.14, ix, ty + 0.07, iz, yaw, c); // boxed snacks
+              else if (kind < 0.75) for (let j = 0; j < 3; j++) { const [mx, mz] = at(a + u + wv / 2, tf - 0.05 + j * 0.045); box(wv - 0.006, 0.045, 0.012, mx, ty + 0.035, mz, yaw, MAGNET[Math.floor(hash(h + u * 7 + j + t) * MAGNET.length)], -0.5); } // magnets leaning back
+              else box(wv - 0.008, 0.1, 0.01, ix, ty + 0.06, iz, yaw, c, -0.25); // key-chain card
+              u += wv;
+            }
           }
-          for (const e of [-0.3, 0.3]) {
+          for (const e of [-0.31, 0.31]) {
             const [lx, lz] = at(a + e, D / 2 + 0.3);
-            box(0.025, 1.4, 0.3, lx, Y0 + 0.7, lz, yaw, '#f3f3f0');
+            box(0.02, 1.4, 0.32, lx, Y0 + 0.7, lz, yaw, '#f3f3f0');
+          }
+        }
+        {
+          // postcard spinner
+          const [px, pz] = at(W / 2 - 0.35, D / 2 + 0.35);
+          box(0.03, 1.55, 0.03, px, Y0 + 0.78, pz, yaw, '#9a9da0');
+          box(0.3, 0.03, 0.3, px, Y0 + 0.015, pz, yaw, '#5b5e61');
+          for (let t = 0; t < 5; t++)
+            for (let j = 0; j < 6; j++) {
+              const ang = yaw + (j / 6) * Math.PI * 2 + t * 0.3;
+              const cx = px + Math.sin(ang) * 0.11, cz = pz + Math.cos(ang) * 0.11;
+              box(0.1, 0.15, 0.012, cx, Y0 + 0.55 + t * 0.2, cz, ang, POSTCARD[Math.floor(hash(h * 3 + t * 6 + j) * POSTCARD.length)], -0.08);
+            }
+        }
+        if (hash(h * 2.7) < 0.7) {
+          // tote bags and caps hanging from the canopy edge
+          for (let k = 0; k < 3; k++) {
+            const [bx, bz] = at(-W / 2 + 0.3 + k * 0.4, D / 2 + 0.38);
+            const c = ['#f1ece0', '#c62828', '#1f3b63', '#2b2b2b'][Math.floor(hash(h * 5 + k) * 4)];
+            box(0.3, 0.34, 0.03, bx, Y0 + H - 0.62, bz, yaw + (hash(h + k) - 0.5) * 0.2, c);
+            const hg = new THREE.TorusGeometry(0.07, 0.008, 3, 10, Math.PI).translate(0, Y0 + H - 0.45, 0);
+            hg.rotateY(yaw);
+            hg.translate(bx, 0, bz);
+            colored(hg, c);
+          }
+          for (let k = 0; k < 3; k++) {
+            const [cx, cz] = at(W / 2 - 0.3 - k * 0.3, D / 2 + 0.38);
+            const c = ['#c62828', '#2b2b2b', '#f2f0ea', '#1f3b63'][Math.floor(hash(h * 13 + k) * 4)];
+            const crown = new THREE.SphereGeometry(0.09, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1.1);
+            const brim = new THREE.CylinderGeometry(0.075, 0.075, 0.008, 10, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.3).translate(0, 0, 0.09);
+            for (const gm of [crown, brim]) {
+              gm.rotateX(-Math.PI / 2 + 0.2);
+              gm.rotateY(yaw);
+              gm.translate(cx, Y0 + H - 0.55, cz);
+              colored(gm, c);
+            }
           }
         }
         stallsOut.push({ x, z, fx, fz });

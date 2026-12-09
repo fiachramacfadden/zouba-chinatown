@@ -157,6 +157,7 @@ export class Scatter {
       }
       {
         mesh.count = k;
+        mesh.visible = k > 0; // empty sets cost a draw call (and one per shadow pass) otherwise
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         if (s.cellAttr) s.cellAttr.needsUpdate = true;
