@@ -74,6 +74,9 @@ def main():
     if extra:
         rows.append(('AFTER, LOD 0: details', extra))
     rows.append(('AFTER: LOD 1 and LOD 2 at 2 m and at 5 m', [(img('after-lod1-threeq', small), 'LOD 1'), (img('after-lod2-threeq', small), 'LOD 2'), (img('after-lod1-context', small), 'LOD 1'), (img('after-lod2-context', small), 'LOD 2')]))
+    # sheetMore: further rows after the standard ones (same form as sheetTop), e.g. night captures
+    for r in cfg.get('sheetMore', []):
+        rows.append((quote(r['label']), [(panel(it), quote(it.get('cap', ''))) for it in r['items']]))
     # Reference crops beside the render. The photographs are look-only: with ZB_REFS=<dir of the
     # refs-lookonly checkout> the crops are pasted in and the sheet goes to out/ (never commit
     # that one); without it the row lists what to look at.
@@ -115,6 +118,11 @@ def main():
     text = ['Numbers', '  before: ' + tri('before-lod0'), '  LOD 0: ' + tri('after-lod0'), '  LOD 1: ' + tri('after-lod1'), '  LOD 2: ' + tri('after-lod2')]
     for n in cfg.get('numbers', []):
         text.append('  ' + quote(n))
+    # checked: what was compared with which photograph, and the measured numbers
+    if cfg.get('checked'):
+        text += ['', 'Checked against the photographs (files of the look-only set; nothing from them is in this sheet)']
+        for n in cfg['checked']:
+            text.append('  - ' + quote(n))
     text += ['', 'References (links only; see docs/objects/REFS.md)']
     for r in cfg.get('refs', []):
         text.append('  %s  [%s, %s]  %s' % (r['page'], r.get('date', 'date n/a'), r.get('licence', 'licence on the file page'), r.get('note', '')))
