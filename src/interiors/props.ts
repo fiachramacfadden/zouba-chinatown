@@ -254,6 +254,8 @@ export function fridgeBankZ(b: Builder, z0: number, z1: number, xWall: number, f
   b.box(body, xc, 0, (z0 + z1) / 2, depth, 0.12, z1 - z0);
   b.box(body, xc, h - 0.2, (z0 + z1) / 2, depth, 0.2, z1 - z0);
   b.box({ color: '#e9eef2', roughness: 0.4, emissive: '#cfe0ff', emissiveIntensity: 0.25 }, xWall + facing * 0.03, 0.12, (z0 + z1) / 2, 0.04, h - 0.32, z1 - z0);
+  // solid end panels: without them the half-empty depth of the shelves shows through the bank's open ends
+  for (const ze of [z0 + 0.02, z1 - 0.02]) b.box(body, xc, 0, ze, depth, h, 0.04);
   const doors = Math.max(1, Math.round((z1 - z0) / 0.75));
   const dw = (z1 - z0) / doors;
   const pal = ['#d62828', '#1d4ed8', '#16a34a', '#f59e0b', '#f4f4f4', '#0e7490', '#be185d', '#65a30d', '#facc15', '#7c3aed'];

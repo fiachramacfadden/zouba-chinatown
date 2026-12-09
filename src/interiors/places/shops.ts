@@ -982,6 +982,11 @@ export const SEVEN: InteriorDef = {
     b.slab({ color: '#2a2a2a', roughness: 0.4 }, 2.58, 1.0, 0.58, 3.27, 1.03, 2.52);
     b.box({ color: '#151515', roughness: 0.4 }, 2.95, 1.03, 1.8, 0.28, 0.06, 0.3);
     b.box({ color: '#222', roughness: 0.2 }, 3.05, 1.09, 1.8, 0.02, 0.22, 0.28);
+    // card terminal on its stand beside the register, and the cashless QR stand
+    b.box({ color: '#2b2b2d', roughness: 0.4 }, 2.85, 1.03, 1.3, 0.12, 0.02, 0.12);
+    b.box({ color: '#1c1c1e', roughness: 0.3 }, 2.85, 1.05, 1.3, 0.08, 0.16, 0.035);
+    b.box({ color: '#0d1b2a', roughness: 0.1, emissive: '#2a6fd6', emissiveIntensity: 0.4 }, 2.85, 1.14, 1.282, 0.06, 0.05, 0.002);
+    b.box({ color: '#f2f2f0', roughness: 0.5 }, 2.85, 1.03, 2.2, 0.1, 0.15, 0.012);
     // impulse buys at the till: gum, sweets and small blister packs facing the customer
     g.shelfZ(0.66, 1.45, 2.64, -1, 0.2, 1.03, 0.16, (gg): Item => ({ shape: 'box', cell: gg.cell(gg.r() < 0.5 ? 'blister' : 'box'), w: 0.07 + gg.r() * 0.04, h: 0.1 + gg.r() * 0.05, d: 0.03, stack: 1 }));
     b.slab({ color: '#e2e2de', roughness: 0.5 }, W - 0.5, 0, 0.5, W - WT, 2.4, 2.6);
