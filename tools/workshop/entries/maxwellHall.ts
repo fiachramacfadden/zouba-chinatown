@@ -25,6 +25,7 @@ export async function buildHall(o: BuildOpts, camPos: THREE.Vector3 | null): Pro
   const out: any = { ceilingFans: [], nightLights: [], steamParticles: [], hawkerCooks: [], hawkerDiners: [], hawkerStanding: [], maxwellTables: [] };
   hall.buildMaxwellHall(mg, stalls.MAXWELL_HERO_STALLS, out);
   for (const nl of out.nightLights as THREE.PointLight[]) nl.intensity = o.night ? 42 : 5;
+  if (o.night) hall.setMaxwellNight?.(true);
   for (const p of out.steamParticles) p.mesh.removeFromParent();
   if (o.lod < 2) {
     const d = new dress.MaxwellDressing('high', out.stallLod);
@@ -45,6 +46,7 @@ export async function buildHall(o: BuildOpts, camPos: THREE.Vector3 | null): Pro
   }
   // the engine's counts for the notes: what the hall itself draws
   let tris = 0, draws = 0, floorTris = 0;
+  const by: [string, number][] = [];
   root.traverse((ob) => {
     const m = ob as THREE.Mesh;
     if (!m.isMesh || !m.visible) return;
@@ -58,8 +60,10 @@ export async function buildHall(o: BuildOpts, camPos: THREE.Vector3 | null): Pro
     tris += n * inst;
     draws++;
     if (m.name.startsWith('mxFloor')) floorTris += n;
+    const mt = ([] as THREE.Material[]).concat(m.material)[0] as THREE.MeshStandardMaterial;
+    by.push([`${m.parent?.name || ''}/${m.name || mt.name || (mt.map ? 'map' : '#' + (mt.color?.getHexString?.() ?? '?'))}${mt.vertexColors ? '/vc' : ''}`, Math.round(n * inst)]);
   });
-  root.userData.stats = { hallTris: Math.round(tris), hallDraws: draws, floorTris: Math.round(floorTris), dressing: root.userData.dressing ?? null };
+  root.userData.stats = { hallTris: Math.round(tris), hallDraws: draws, top: by.sort((a, b) => b[1] - a[1]).slice(0, 16), floorTris: Math.round(floorTris), dressing: root.userData.dressing ?? null };
   return root;
 }
 

@@ -1,0 +1,345 @@
+{
+ "title": "12b. Maxwell Food Centre: one stall bay",
+ "baseRef": "origin/am-integrate3",
+ "baseNote": "am-integrate3",
+ "shots": {
+  "front": {
+   "pos": [
+    0,
+    1.55,
+    3.6
+   ],
+   "target": [
+    0,
+    1.55,
+    0
+   ],
+   "fov": 50
+  },
+  "threeq": {
+   "pos": [
+    2.6,
+    1.65,
+    3.2
+   ],
+   "target": [
+    0,
+    1.5,
+    -0.4
+   ],
+   "fov": 46
+  },
+  "counter": {
+   "pos": [
+    0.55,
+    1.5,
+    0.75
+   ],
+   "target": [
+    0.15,
+    1.05,
+    -0.5
+   ],
+   "fov": 55
+  },
+  "menu": {
+   "pos": [
+    0.1,
+    1.6,
+    1.3
+   ],
+   "target": [
+    0,
+    2.1,
+    -0.2
+   ],
+   "fov": 50
+  },
+  "kit": {
+   "pos": [
+    -0.55,
+    1.72,
+    -0.95
+   ],
+   "target": [
+    0.4,
+    1.25,
+    -2.7
+   ],
+   "fov": 66
+  },
+  "sign": {
+   "pos": [
+    0.9,
+    1.7,
+    2.4
+   ],
+   "target": [
+    0,
+    2.7,
+    0.3
+   ],
+   "fov": 42
+  },
+  "front_wok": {
+   "pos": [
+    0,
+    1.55,
+    3.6
+   ],
+   "target": [
+    0,
+    1.55,
+    0
+   ],
+   "fov": 50
+  },
+  "front_kopi": {
+   "pos": [
+    0,
+    1.55,
+    3.6
+   ],
+   "target": [
+    0,
+    1.55,
+    0
+   ],
+   "fov": 50
+  },
+  "front_noodle": {
+   "pos": [
+    0,
+    1.55,
+    3.6
+   ],
+   "target": [
+    0,
+    1.55,
+    0
+   ],
+   "fov": 50
+  },
+  "front_padang": {
+   "pos": [
+    0,
+    1.55,
+    3.6
+   ],
+   "target": [
+    0,
+    1.55,
+    0
+   ],
+   "fov": 50
+  },
+  "front_closed": {
+   "pos": [
+    0,
+    1.55,
+    3.6
+   ],
+   "target": [
+    0,
+    1.55,
+    0
+   ],
+   "fov": 50
+  },
+  "kit_wok": {
+   "pos": [
+    -0.55,
+    1.72,
+    -0.95
+   ],
+   "target": [
+    0.4,
+    1.25,
+    -2.7
+   ],
+   "fov": 66
+  },
+  "kit_kopi": {
+   "pos": [
+    -0.55,
+    1.72,
+    -0.95
+   ],
+   "target": [
+    0.4,
+    1.25,
+    -2.7
+   ],
+   "fov": 66
+  }
+ },
+ "refs": [
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(07).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "one open stall from 2 m: curved fascia lightbox, lit photo menus, stainless counter, trays, yellow tilt bins, bags on hooks, number plate at the pilaster head"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(04).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "four stalls side by side: arched and flat lightboxes, one shutter down, a chiller and crates at a drinks stall"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(08).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "drinks stalls: lit chillers, tube lights under the fascias, lanterns at the stall corners"
+  },
+  {
+   "page": "https://commons.wikimedia.org/wiki/File:Maxwell_Food_Centre,_2024_(11).jpg",
+   "date": "2024-05-14",
+   "licence": "CC BY-SA 4.0 (Bahnfrend)",
+   "note": "shuttered runs, a queue pole with a 'Please Q here' card, blue drums and crates outside the fronts"
+  }
+ ],
+ "numbers": [
+  "'before' above is the whole hall as the workshop draws it (the old stall had no builder of its own); the three LOD lines are ONE bay alone on its floor patch",
+  "one open bay (the roast-meat stall #01-12): level 0 about 62,000 triangles (shell 292 + dressing 61,700, of which the two birds and char siew 22,000 and the chiller's cans and bottles 19,000) in 7 + 105 instanced draw calls; level 1 9,266; level 2 1,020 (shell 292, far kit 672, floor patch 56). A closed bay: 150 at every level",
+  "whole hall, 104 bays (87 open, 17 shuttered) + roof + 144 tables, camera mid-aisle: level 0 1,068,827 triangles / 642 draw calls; level 1 565,841 / 572; level 2 219,996 / 419. Before: 1,054,932 / 1,078; 539,444 / 1,014; 230,813 / 1,085",
+  "textures, whole hall: level 2 41 textures, 109.7 MB with mipmaps (before 208 textures, 148.6 MB); level 0 74 textures, 184.2 MB (before 243, 243.3 MB). The 104 separate 640 x 214 sign canvases and 77 menu canvases became nine 1024 name atlases (twelve names each) and one 1024 price-label atlas; dish photographs on the boards come from the atlas the game already loads",
+  "at most 3 textures on any material of the bay (stainless: colour + roughness; lightboxes: one atlas used as map and emissive map)",
+  "stalls shut: 17 of 104 all day (16%); 32 more for the evening (setMaxwellNight), 47% in all at night. The photographs (2 pm) show a quarter to a third shut"
+ ],
+ "checked": [
+  "2024 (07): fascia 0.9 of the bay wide, 0.8 to 0.9 m high, curved top, tilted forward, bottom edge at about 1.35 x the height of a standing man's shoulder -> 2.35 x 0.84 m, bottom at 2.34 m, 7.5 degrees forward, 20 cm deep with a dark returned edge",
+  "2024 (07), (08): lit menu strip of dish photographs with numbers and prices across the opening under the fascia; a tube light under the fascia -> strip 2.0 x 0.44 m of photographs, each over its name and price; one 1.2 m tube under the fascia and two on the stall ceiling",
+  "2024 (07): beige-tiled pilasters with notices stuck on, a black number plate at the head -> beige 20 cm tile, number plate and licence at 2.0 to 2.1 m, 'clear your table' and payment notices",
+  "2024 (07): counter top just under a standing adult's elbow, stacked dark trays, yellow tilt bins, bags hanging -> top at 0.985 m, 7 to 13 brown trays, four yellow bins, two or three carrier bags on a bar",
+  "2024 (04), (05), (09), (11): pale slatted roller shutters with the sign still above -> 75 mm slats, bottom rail, side guides, unlit fascia",
+  "2024 (11): a queue pole with a card -> a 0.97 m stanchion with a two-sided 'Please Q here' card at the counter's end (named stalls and 30% of the others)"
+ ],
+ "fallsShort": [
+  "Seen only in the workshop (software WebGL, open daylight, no roof over it). The interior is lit by the sky here; in the hall it needs the lighting agent's lights at the tube positions (maxwellHall out.stallTubes) to read as 'brightly lit from inside'. The night frames use workshop point lights at those positions.",
+  "The tall lit menu panel that fills the side of many real stalls (2024 (07): about 1.0 x 1.3 m with thirty dishes) is not built: the game's counter runs the full width of the bay. Boards show at most six to eight dishes because that is what each stall's data lists.",
+  "Lightbox artwork is the game's own painted sign for each stall at 512 x 170 px (it was 640 x 214): about 5 mm a pixel, soft from under 1.5 m. Real fascias are denser and busier, with many dish photographs and phone numbers.",
+  "Stall names with only two or three dishes leave most of the menu strip empty; a named stall whose three dishes share one photograph shows that photograph three times.",
+  "No orange column stands at the stall line: the game's roof is carried on columns behind the stalls, and that structure was not moved.",
+  "The stall interior has no ceiling grime, no extractor grease, no pipework or gas hose; the sink has a tap but no plumbing; cloths and bags are single shapes, not cloth simulation.",
+  "The hanging birds, chiller stock, crockery and cooking kit are the earlier close-up dressing, kept; new in this pass are the shell, lightboxes, boards, hood, sink, shelves, trays, bins, payment stand, cash box, queue pole, stools, drums, tubs, cloths, bags, the kopi stall's sock filters and mug rack.",
+  "Level 2 draws the trade kit as plain shapes without glass or labels; the change to level 1 is visible as a pop at the zone boundary (11 to 16 m by graphics tier).",
+  "The QR card is a made-up pattern, the payment tabs are unlabelled colours and every drink label is invented; nothing was checked against a real stall's notices."
+ ],
+ "sheetRows": [
+  [
+   "BEFORE (am-integrate3; the bay had no builder, so this is the same unit in the old hall): front, three-quarter, counter; and at night",
+   [
+    [
+     "before-lod0-front",
+     "front"
+    ],
+    [
+     "before-lod0-threeq",
+     "three-quarter"
+    ],
+    [
+     "before-lod0-counter",
+     "counter"
+    ],
+    [
+     "before-lod0-front-night",
+     "front, night"
+    ]
+   ]
+  ],
+  [
+   "AFTER, one bay alone, by day: front and three-quarter",
+   [
+    [
+     "after-lod0-front",
+     "front, level 0"
+    ],
+    [
+     "after-lod0-threeq",
+     "three-quarter, level 0"
+    ]
+   ]
+  ],
+  [
+   "AFTER, at night with its own tubes (workshop lights at the tube positions; emissives at their night values)",
+   [
+    [
+     "after-lod0-front-night",
+     "front, night"
+    ],
+    [
+     "after-lod0-threeq-night",
+     "three-quarter, night"
+    ]
+   ]
+  ],
+  [
+   "AFTER, close: the counter, the menu strip under the fascia, the cooking kit behind, the lightbox",
+   [
+    [
+     "after-lod0-counter",
+     "counter: sneeze guard, payment stand, bins, trays"
+    ],
+    [
+     "after-lod0-menu",
+     "menu strip and tube"
+    ],
+    [
+     "after-lod0-kit",
+     "kit: hood, pot, rice cooker, shelves"
+    ],
+    [
+     "after-lod0-sign",
+     "fascia lightbox"
+    ]
+   ]
+  ],
+  [
+   "AFTER: the same builder on other stalls' data: fried kway teow (wok), drinks (kopi), noodles, nasi padang, and a stall shut for the day",
+   [
+    [
+     "after-lod0-front_wok",
+     "wok"
+    ],
+    [
+     "after-lod0-front_kopi",
+     "kopi"
+    ],
+    [
+     "after-lod0-front_noodle",
+     "noodle"
+    ],
+    [
+     "after-lod0-front_padang",
+     "padang"
+    ],
+    [
+     "after-lod0-front_closed",
+     "closed"
+    ]
+   ]
+  ],
+  [
+   "AFTER: kit by trade (wok burner under a hood; kopi urns, sock filters in jugs, mug rack) and the lower levels of detail",
+   [
+    [
+     "after-lod0-kit_wok",
+     "wok kit"
+    ],
+    [
+     "after-lod0-kit_kopi",
+     "kopi kit"
+    ],
+    [
+     "after-lod1-front",
+     "level 1"
+    ],
+    [
+     "after-lod2-front",
+     "level 2"
+    ]
+   ]
+  ]
+ ]
+}

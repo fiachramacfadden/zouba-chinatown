@@ -1,0 +1,929 @@
+// One stall bay of Maxwell Food Centre, built from the stall's data (maxwellStalls.ts): the trade
+// (`def.props`) chooses the kit, the name and dishes fill the lightbox and the menu boards.
+//
+// A bay is drawn in three layers, which together make the three levels of detail:
+//   shell  (always)   masonry cubicle, tiled pilasters, shutter box, the fascia lightbox, the lit menu
+//                     strip under it and the menu board on the back wall, tube lights, or the roller
+//                     shutter of a closed stall. Merged into the hall's static meshes.
+//   far    (level 2)  the counter and the trade's kit as plain shapes in one vertex-coloured
+//                     material per zone. Hidden where the close-up dressing is active.
+//   near   (level 0 and 1) the close-up dressing (maxwellDressing.makeBayDresser) plus the extras
+//                     here: extractor hood, sink, wall shelves, tray stack, condiment bins, payment
+//                     stand and cash box, queue pole, stools, cloths, drums and tubs. Small things
+//                     draw only near the camera (level 0).
+//
+// Stall-local axes: x along the front (width MX_SLOT_W), y up from the floor, z toward the aisle;
+// the front line is z = 0 and the stall runs back to z = -3.
+//
+// Triangles per bay: shell 250 to 330 (open), 150 (closed); far 300 to 700 by trade; near, see the
+// sheet. Textures of its own: stall names in 512 x 170 cells on 1024 atlases (12 names each), one
+// 1024 atlas of menu price labels, one 512 atlas of printed cards, three 256 tiles (wall, pilaster,
+// shutter); dish photographs come from the atlas the game already loads.
+import * as THREE from 'three';
+import { DRINK_BOARDS, drinkBoardOf } from '../../food/boards';
+import { CN_FONT, drawStallSign, photoCanvasTex, rand, SIGN_H, SIGN_W, type SignStyle, type StallDef } from '../hawkerArt';
+import { MX_SLOT_W, type MaxwellUnit } from '../maxwellStalls';
+import { DISH_ATLAS_URL, DISH_COLS, dishCell } from './dishPhotos';
+import * as G from './propGeo';
+import { atlasInstanced, type PropMats } from './propMats';
+import type { ScatterOpts } from './scatter';
+
+const SW = MX_SLOT_W;
+/** counter top and back worktop top, as the close-up dressing builds them */
+const CT = 0.985, BT = 0.9;
+/** clear height of the opening (underside of the shutter box) */
+export const BAY_OPEN_H = 2.3;
+/** fascia lightbox: width, height, bottom edge, forward tilt */
+export const FASCIA = { w: SW - 0.07, h: 0.84, y: 2.34, z: 0.3, tilt: 0.13, depth: 0.2 };
+
+type Keep = <T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T) => T;
+export type ShellAdd = (mat: THREE.Material, geo: THREE.BufferGeometry, local: THREE.Matrix4) => void;
+
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+function T(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx): THREE.Matrix4 {
+  _q.setFromEuler(_e.set(rx, ry, rz));
+  return new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
+}
+const _c = new THREE.Color();
+/** paint a geometry one colour per vertex (for the flat materials) */
+export function tint<Geo extends THREE.BufferGeometry>(geo: Geo, colour: THREE.ColorRepresentation): Geo {
+  _c.set(colour);
+  const n = geo.getAttribute('position').count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    a[i * 3] = _c.r;
+    a[i * 3 + 1] = _c.g;
+    a[i * 3 + 2] = _c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return geo;
+}
+/** a box whose texture repeats every `tile` metres on every face */
+function tiledBox(w: number, h: number, d: number, tile: number): THREE.BoxGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  // BoxGeometry face order: +x, -x, +y, -y, +z, -z; four vertices each
+  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, (uv.getX(f * 4 + k) * dims[f][0]) / tile, (uv.getY(f * 4 + k) * dims[f][1]) / tile);
+  return g;
+}
+/** a flat rectangle in the x-y plane facing +z, uv set to a rectangle of an atlas */
+function quadUV(w: number, h: number, u0: number, v0: number, u1: number, v1: number): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(w, h);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < 4; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  return g;
+}
+
+// ------------------------------------------------------------------ what a stall sells, as board lines
+export interface MenuLine { kind: string; label: string; price: string }
+export function menuLines(def: StallDef): MenuLine[] {
+  if (def.cuisine === 'drinks') return DRINK_BOARDS[drinkBoardOf(def)].map(([label, price], i) => ({ kind: def.dishes[i % def.dishes.length][0], label, price: '$' + price }));
+  return def.dishes.filter((d) => d[1]).map(([kind, label, price]) => ({ kind, label, price }));
+}
+const ARCH: SignStyle[] = ['cn_classic', 'cn_red_gold', 'side_photo', 'halal_green', 'dessert', 'indian_veg'];
+export const archedSign = (def: StallDef) => def.arch ?? ARCH.includes(def.style);
+/** trades that cook over a flame or boil all day: these get an extractor hood */
+const COOKS = new Set(['wok', 'oyster', 'noodle', 'chicken', 'porridge', 'soup_pot', 'trays', 'padang', 'steamer', 'satay', 'prata', 'thosai', 'biryani', 'grill', 'rojak', 'popiah', 'dessert_pots', 'toast']);
+const DRINKS = new Set(['kopi', 'toast', 'sugarcane', 'coconut', 'fridge_drinks', 'shaved_ice']);
+
+// ------------------------------------------------------------------ textures
+let dishTex: THREE.Texture | null = null;
+/** The dish photograph atlas as a texture, shared by the hall and the dressing (never disposed). */
+export function dishAtlasTexture(): THREE.Texture {
+  if (!dishTex) {
+    dishTex = new THREE.TextureLoader().load(DISH_ATLAS_URL);
+    dishTex.colorSpace = THREE.SRGBColorSpace;
+    dishTex.anisotropy = 8;
+  }
+  return dishTex;
+}
+
+const SIGN_CW = 512, SIGN_CH = 170, SIGN_PER = 12; // 2 x 6 names on a 1024 atlas (4 px spare at the foot)
+/** Stall names on 1024 atlases, twelve to an atlas, in layout order. */
+function paintSignAtlases(units: MaxwellUnit[]): THREE.CanvasTexture[] {
+  const out: THREE.CanvasTexture[] = [];
+  for (let a = 0; a * SIGN_PER < units.length; a++) {
+    const t = photoCanvasTex(1024, 1024, (g) => {
+      g.fillStyle = '#101010';
+      g.fillRect(0, 0, 1024, 1024);
+      for (let k = 0; k < SIGN_PER; k++) {
+        const U = units[a * SIGN_PER + k];
+        if (!U) break;
+        g.save();
+        g.translate((k % 2) * SIGN_CW, Math.floor(k / 2) * SIGN_CH);
+        g.beginPath();
+        g.rect(0, 0, SIGN_CW, SIGN_CH);
+        g.clip();
+        g.scale(SIGN_CW / SIGN_W, SIGN_CH / SIGN_H);
+        drawStallSign(g, U.def, U.unit, U.seed);
+        g.restore();
+      }
+    });
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    out.push(t);
+  }
+  return out;
+}
+function signUV(i: number): [number, number, number, number] {
+  const k = i % SIGN_PER;
+  const x = (k % 2) * SIGN_CW, y = Math.floor(k / 2) * SIGN_CH;
+  return [(x + 1) / 1024, 1 - (y + SIGN_CH - 1) / 1024, (x + SIGN_CW - 1) / 1024, 1 - (y + 1) / 1024];
+}
+
+const LAB_W = 128, LAB_H = 32, LAB_COLS = 8, LAB_ROWS = 32;
+/** Every menu line of the hall (name and price) once, 128 x 32 px each, on one 1024 atlas. */
+function paintLabelAtlas(units: MaxwellUnit[]): { tex: THREE.CanvasTexture; cell: Map<string, number> } {
+  const cell = new Map<string, number>();
+  const lines: { l: MenuLine; def: StallDef }[] = [];
+  for (const U of units)
+    for (const l of menuLines(U.def)) {
+      const dark = U.def.cuisine === 'chinese';
+      const key = `${l.label}|${l.price}|${dark ? 1 : 0}`;
+      if (cell.has(key) || lines.length >= LAB_COLS * LAB_ROWS) continue;
+      cell.set(key, lines.length);
+      lines.push({ l, def: U.def });
+    }
+  const tex = photoCanvasTex(1024, 1024, (g) => {
+    g.fillStyle = '#fbf6ea';
+    g.fillRect(0, 0, 1024, 1024);
+    lines.forEach(({ l, def }, i) => {
+      const x = (i % LAB_COLS) * LAB_W, y = Math.floor(i / LAB_COLS) * LAB_H;
+      const dark = def.cuisine === 'chinese';
+      g.fillStyle = dark ? '#161616' : '#fbf6ea';
+      g.fillRect(x, y, LAB_W, LAB_H);
+      const ascii = /^[\x20-\x7e]+$/.test(l.label);
+      g.textBaseline = 'middle';
+      g.textAlign = 'right';
+      g.font = 'bold 15px "Arial Black",Arial,sans-serif';
+      g.fillStyle = dark ? '#ffd84a' : '#c0281c';
+      const pw = l.price ? g.measureText(l.price).width + 6 : 0;
+      if (l.price) g.fillText(l.price, x + LAB_W - 3, y + LAB_H / 2 + 1);
+      g.textAlign = 'left';
+      g.fillStyle = dark ? '#ffffff' : '#222222';
+      let size = ascii ? 13 : 17;
+      const font = (s: number) => (ascii ? `bold ${s}px "Arial Narrow","Avenir Next Condensed",Arial,sans-serif` : `bold ${s}px ${CN_FONT}`);
+      g.font = font(size);
+      while (size > 8 && g.measureText(l.label).width > LAB_W - pw - 6) g.font = font(--size);
+      g.fillText(l.label, x + 3, y + LAB_H / 2 + 1);
+    });
+  });
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  return { tex, cell };
+}
+
+function smallTile(base: [number, number, number], joint: string, n: number, seed: number, grime = 0.2): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const r = rand(seed);
+  g.fillStyle = joint;
+  g.fillRect(0, 0, 256, 256);
+  const s = 256 / n;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const v = (r() - 0.5) * 12;
+      g.fillStyle = `rgb(${base[0] + v},${base[1] + v},${base[2] + v * 0.8})`;
+      g.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
+      const gr = g.createLinearGradient(i * s, j * s, i * s + s, j * s + s);
+      gr.addColorStop(0, 'rgba(255,255,255,0.16)');
+      gr.addColorStop(1, 'rgba(0,0,0,0.06)');
+      g.fillStyle = gr;
+      g.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
+    }
+  for (let k = 0; k < 40; k++) {
+    g.fillStyle = `rgba(80,62,40,${r() * grime * 0.4})`;
+    g.fillRect(r() * 256, r() * 256, 2 + r() * 5, 10 + r() * 50);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+function shutterTile(): THREE.CanvasTexture {
+  // roller shutter: 75 mm rolled slats, pale grey-cream paint, hand grime at waist height
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 256; y += 16) {
+    const gr = g.createLinearGradient(0, y, 0, y + 16);
+    gr.addColorStop(0, '#d2cfc6');
+    gr.addColorStop(0.35, '#c3c0b6');
+    gr.addColorStop(0.8, '#a9a69c');
+    gr.addColorStop(1, '#77756d');
+    g.fillStyle = gr;
+    g.fillRect(0, y, 128, 16);
+  }
+  const r = rand(91);
+  for (let k = 0; k < 60; k++) {
+    g.fillStyle = `rgba(70,60,48,${r() * 0.1})`;
+    g.fillRect(r() * 128, r() * 256, 1 + r() * 3, 6 + r() * 40);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+// printed cards: 512 atlas, 4 x 4 cells
+export const PRINT = { qr: 0, queue: 1, cash: 2, clear: 3, self: 4, hours: 5, pay: 6, sold: 7, noSmoke: 8, cctv: 9, wash: 10, extinguisher: 11, hose: 12, notice: 13, wet: 14, trayHalal: 15 } as const;
+export function paintPrintAtlas(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const r = rand(7);
+  const cell = (i: number, bg: string, fn: (x: number, y: number) => void) => {
+    const x = (i % 4) * 128, y = Math.floor(i / 4) * 128;
+    g.save();
+    g.beginPath();
+    g.rect(x, y, 128, 128);
+    g.clip();
+    g.fillStyle = bg;
+    g.fillRect(x, y, 128, 128);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    fn(x, y);
+    g.restore();
+  };
+  const text = (s: string, x: number, y: number, font: string, col: string) => {
+    g.font = font;
+    g.fillStyle = col;
+    g.fillText(s, x, y);
+  };
+  cell(PRINT.qr, '#ffffff', (x, y) => {
+    // a payment card with a made-up code: random modules with the three finder squares (no real scheme's mark)
+    g.fillStyle = '#6a1b9a';
+    g.fillRect(x, y, 128, 26);
+    text('SCAN TO PAY 扫码付款', x + 64, y + 14, `bold 11px ${CN_FONT}`, '#fff');
+    const m = 21, s = 4, ox = x + 22, oy = y + 32;
+    for (let j = 0; j < m; j++)
+      for (let i = 0; i < m; i++) {
+        const finder = (i < 7 && j < 7) || (i >= m - 7 && j < 7) || (i < 7 && j >= m - 7);
+        let on = r() < 0.48;
+        if (finder) {
+          const a = i < 7 ? i : i - (m - 7), b = j < 7 ? j : j - (m - 7);
+          on = a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4);
+        }
+        if (on) {
+          g.fillStyle = '#111';
+          g.fillRect(ox + i * s, oy + j * s, s, s);
+        }
+      }
+    text('Stall payments only', x + 64, y + 122, '8px Arial', '#555');
+  });
+  cell(PRINT.queue, '#fff8d6', (x, y) => {
+    g.strokeStyle = '#c62828';
+    g.lineWidth = 5;
+    g.strokeRect(x + 4, y + 4, 120, 120);
+    text('请排队', x + 64, y + 36, `bold 30px ${CN_FONT}`, '#c62828');
+    text('Please', x + 64, y + 68, 'bold 20px Arial', '#111');
+    text('Q here', x + 64, y + 92, 'bold 24px Arial', '#111');
+    text('⟵', x + 64, y + 114, 'bold 18px Arial', '#c62828');
+  });
+  cell(PRINT.cash, '#fffdf2', (x, y) => {
+    text('只收现金', x + 64, y + 38, `bold 26px ${CN_FONT}`, '#1a237e');
+    text('CASH ONLY', x + 64, y + 72, 'bold 18px Arial', '#1a237e');
+    text('谢谢 Thank you', x + 64, y + 102, `13px ${CN_FONT}`, '#444');
+  });
+  cell(PRINT.clear, '#1f8a70', (x, y) => {
+    g.fillStyle = '#fff';
+    g.fillRect(x + 8, y + 44, 112, 50);
+    text('Clear your table', x + 64, y + 20, 'bold 13px Arial', '#fff');
+    text('Return your tray', x + 64, y + 60, 'bold 12px Arial', '#1f8a70');
+    text('用餐后请归还托盘', x + 64, y + 80, `bold 11px ${CN_FONT}`, '#1f8a70');
+    text('Kembalikan dulang anda', x + 64, y + 110, '9px Arial', '#fff');
+  });
+  cell(PRINT.self, '#c62828', (x, y) => {
+    text('自助服务', x + 64, y + 40, `bold 26px ${CN_FONT}`, '#fff');
+    text('SELF SERVICE', x + 64, y + 78, 'bold 15px Arial', '#ffe082');
+    text('Collect when number is called', x + 64, y + 104, '8px Arial', '#fff');
+  });
+  cell(PRINT.hours, '#f5f5f0', (x, y) => {
+    text('营业时间', x + 64, y + 24, `bold 18px ${CN_FONT}`, '#222');
+    text('OPENING HOURS', x + 64, y + 46, 'bold 11px Arial', '#222');
+    text('10.00am – 7.30pm', x + 64, y + 72, 'bold 13px Arial', '#b71c1c');
+    text('Closed on Monday', x + 64, y + 94, '11px Arial', '#333');
+    text('星期一休息', x + 64, y + 112, `11px ${CN_FONT}`, '#333');
+  });
+  cell(PRINT.pay, '#ffffff', (x, y) => {
+    // "we accept": plain coloured tabs, no scheme named
+    text('WE ACCEPT 付款方式', x + 64, y + 16, `bold 10px ${CN_FONT}`, '#333');
+    ['#0d47a1', '#e65100', '#2e7d32', '#ad1457', '#37474f', '#f9a825'].forEach((col, k) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.roundRect(x + 10 + (k % 3) * 38, y + 32 + Math.floor(k / 3) * 44, 32, 34, 5);
+      g.fill();
+      text(['CARD', 'QR', 'CASH', 'TAP', 'CHIP', 'VOUCHER'][k], x + 26 + (k % 3) * 38, y + 49 + Math.floor(k / 3) * 44, 'bold 7px Arial', '#fff');
+    });
+  });
+  cell(PRINT.sold, '#fffbe6', (x, y) => {
+    g.save();
+    g.translate(x + 64, y + 64);
+    g.rotate(-0.08);
+    text('今日售完', 0, -16, `bold 28px ${CN_FONT}`, '#b71c1c');
+    text('SOLD OUT', 0, 22, 'bold 20px "Arial Black",Arial', '#b71c1c');
+    g.restore();
+  });
+  cell(PRINT.noSmoke, '#ffffff', (x, y) => {
+    g.strokeStyle = '#d32f2f';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.arc(x + 64, y + 52, 34, 0, 6.3);
+    g.stroke();
+    g.fillStyle = '#222';
+    g.fillRect(x + 42, y + 48, 38, 8);
+    g.fillStyle = '#e65100';
+    g.fillRect(x + 80, y + 48, 6, 8);
+    g.beginPath();
+    g.moveTo(x + 40, y + 28);
+    g.lineTo(x + 88, y + 76);
+    g.stroke();
+    text('NO SMOKING', x + 64, y + 104, 'bold 13px Arial', '#d32f2f');
+    text('By law · 禁止吸烟', x + 64, y + 119, `8px ${CN_FONT}`, '#333');
+  });
+  cell(PRINT.cctv, '#fdd835', (x, y) => {
+    g.fillStyle = '#111';
+    g.fillRect(x + 34, y + 30, 46, 24);
+    g.beginPath();
+    g.arc(x + 88, y + 42, 9, 0, 6.3);
+    g.fill();
+    g.fillRect(x + 50, y + 54, 8, 16);
+    text('CAMERA IN', x + 64, y + 88, 'bold 14px Arial', '#111');
+    text('OPERATION', x + 64, y + 106, 'bold 14px Arial', '#111');
+  });
+  cell(PRINT.wash, '#0277bd', (x, y) => {
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.arc(x + 64, y + 46, 26, 0, 6.3);
+    g.fill();
+    g.fillStyle = '#0277bd';
+    g.beginPath();
+    g.moveTo(x + 64, y + 28);
+    g.quadraticCurveTo(x + 82, y + 52, x + 64, y + 62);
+    g.quadraticCurveTo(x + 46, y + 52, x + 64, y + 28);
+    g.fill();
+    text('WASH YOUR HANDS', x + 64, y + 90, 'bold 11px Arial', '#fff');
+    text('请洗手 · Sila cuci tangan', x + 64, y + 108, `9px ${CN_FONT}`, '#fff');
+  });
+  cell(PRINT.extinguisher, '#c62828', (x, y) => {
+    g.fillStyle = '#fff';
+    g.fillRect(x + 50, y + 26, 22, 50);
+    g.fillRect(x + 56, y + 16, 10, 12);
+    g.fillRect(x + 66, y + 18, 18, 5);
+    text('FIRE', x + 64, y + 94, 'bold 14px Arial', '#fff');
+    text('EXTINGUISHER', x + 64, y + 111, 'bold 11px Arial', '#fff');
+  });
+  cell(PRINT.hose, '#c62828', (x, y) => {
+    g.strokeStyle = '#fff';
+    g.lineWidth = 6;
+    for (const rr of [30, 20, 10]) {
+      g.beginPath();
+      g.arc(x + 64, y + 48, rr, 0, 6.3);
+      g.stroke();
+    }
+    text('FIRE HOSE REEL', x + 64, y + 100, 'bold 12px Arial', '#fff');
+    text('消防喉', x + 64, y + 116, `10px ${CN_FONT}`, '#fff');
+  });
+  cell(PRINT.notice, '#fafafa', (x, y) => {
+    g.fillStyle = '#1b5e20';
+    g.fillRect(x, y, 128, 22);
+    text('NOTICE 通告', x + 64, y + 12, `bold 12px ${CN_FONT}`, '#fff');
+    g.fillStyle = '#555';
+    for (let k = 0; k < 9; k++) g.fillRect(x + 12, y + 32 + k * 9, 60 + r() * 44, 3);
+    g.fillStyle = '#b71c1c';
+    g.fillRect(x + 12, y + 116, 50, 4);
+  });
+  cell(PRINT.wet, '#fdd835', (x, y) => {
+    g.fillStyle = '#111';
+    g.beginPath();
+    g.moveTo(x + 64, y + 14);
+    g.lineTo(x + 98, y + 72);
+    g.lineTo(x + 30, y + 72);
+    g.closePath();
+    g.fill();
+    text('!', x + 64, y + 50, 'bold 34px Arial', '#fdd835');
+    text('CAUTION', x + 64, y + 90, 'bold 16px Arial', '#111');
+    text('WET FLOOR 小心地滑', x + 64, y + 110, `bold 10px ${CN_FONT}`, '#111');
+  });
+  cell(PRINT.trayHalal, '#2e7d32', (x, y) => {
+    text('HALAL', x + 64, y + 34, 'bold 26px Arial', '#fff');
+    text('TRAY RETURN', x + 64, y + 66, 'bold 14px Arial', '#fff');
+    text('Halal crockery only', x + 64, y + 90, '10px Arial', '#e8f5e9');
+    text('只限清真餐具', x + 64, y + 108, `bold 11px ${CN_FONT}`, '#e8f5e9');
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// ------------------------------------------------------------------ the shell
+export interface EmissiveHook {
+  /** what it is, for whoever wires the lighting */
+  name: string;
+  material: THREE.Material & { emissiveIntensity?: number };
+  /** intensity set here (a daytime value); the suggested night value */
+  day: number;
+  night: number;
+}
+export interface BayShellKit {
+  flat: THREE.MeshStandardMaterial;
+  wall: THREE.MeshStandardMaterial;
+  pilaster: THREE.MeshStandardMaterial;
+  shutter: THREE.MeshStandardMaterial;
+  signLit: THREE.MeshStandardMaterial[];
+  signOff: THREE.MeshStandardMaterial[];
+  /** faces of stalls that trade by day and shut for the evening: lit like signLit until the hall goes to night */
+  signEve: THREE.MeshStandardMaterial[];
+  photoLit: THREE.MeshStandardMaterial;
+  labelLit: THREE.MeshStandardMaterial;
+  tube: THREE.MeshStandardMaterial;
+  labelCell: Map<string, number>;
+  indexOf: Map<MaxwellUnit, number>;
+  emissive: EmissiveHook[];
+}
+export function makeBayShell(units: MaxwellUnit[]): BayShellKit {
+  const signs = paintSignAtlases(units);
+  const labels = paintLabelAtlas(units);
+  const dish = dishAtlasTexture();
+  const emissive: EmissiveHook[] = [];
+  const lit = (name: string, m: THREE.MeshStandardMaterial, day: number, night: number) => {
+    m.emissiveIntensity = day;
+    m.name = name;
+    emissive.push({ name, material: m, day, night });
+    return m;
+  };
+  // an acrylic face lit from behind by tubes: the print is the light source, not white-hot
+  const signLit = signs.map((t, i) => lit(`mxSignLit${i}`, new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, roughness: 0.35 }), 0.62, 0.8));
+  const signEve = signs.map((t, i) => lit(`mxSignEvening${i}`, new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, roughness: 0.35 }), 0.62, 0));
+  const signOff = signs.map((t) => new THREE.MeshStandardMaterial({ map: t, color: '#b9b9b4', roughness: 0.35 }));
+  const photoLit = lit('mxMenuPhotos', new THREE.MeshStandardMaterial({ map: dish, emissive: '#ffffff', emissiveMap: dish, roughness: 0.4 }), 0.5, 0.65);
+  const labelLit = lit('mxMenuLabels', new THREE.MeshStandardMaterial({ map: labels.tex, emissive: '#ffffff', emissiveMap: labels.tex, roughness: 0.4 }), 0.5, 0.65);
+  const tube = lit('mxTubes', new THREE.MeshStandardMaterial({ color: '#f6fbff', emissive: '#eaf4ff', roughness: 0.4 }), 1.6, 2.2);
+  const wallTex = smallTile([232, 230, 221], '#a39f94', 4, 41, 0.25);
+  const pilTex = smallTile([214, 196, 160], '#8f806a', 2, 57, 0.45);
+  return {
+    flat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
+    wall: new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.4 }),
+    pilaster: new THREE.MeshStandardMaterial({ map: pilTex, roughness: 0.38 }),
+    shutter: new THREE.MeshStandardMaterial({ map: shutterTile(), roughness: 0.5, metalness: 0.35 }),
+    signLit,
+    signOff,
+    signEve,
+    photoLit,
+    labelLit,
+    tube,
+    labelCell: labels.cell,
+    indexOf: new Map(units.map((u, i) => [u, i] as const)),
+    emissive,
+  };
+}
+
+/** the lightbox face: a rectangle, or one with a segmental (curved) top; uv fills [u0,v0]-[u1,v1] */
+function fasciaFace(w: number, h: number, arched: boolean, uv: [number, number, number, number], n = 8): THREE.BufferGeometry {
+  if (!arched) return quadUV(w, h, ...uv).translate(0, h / 2, 0);
+  // top edge: a circular segment rising from 62% of the height at the ends to full height mid-span
+  const e = h * 0.62;
+  const pos: number[] = [], uvs: number[] = [], idx: number[] = [], nor: number[] = [];
+  const put = (x: number, y: number) => {
+    pos.push(x, y, 0);
+    nor.push(0, 0, 1);
+    uvs.push(uv[0] + (x / w + 0.5) * (uv[2] - uv[0]), uv[1] + (y / h) * (uv[3] - uv[1]));
+  };
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = (t - 0.5) * w;
+    put(x, 0);
+    put(x, e + (h - e) * (1 - (2 * t - 1) ** 2));
+  }
+  for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+/** the lightbox's returned edge and back, as one shape swept back by `d` */
+function fasciaBody(w: number, h: number, arched: boolean, d: number, n = 8): THREE.BufferGeometry {
+  const e = arched ? h * 0.62 : h;
+  const out: [number, number][] = [[-w / 2, 0]];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push([(t - 0.5) * w, arched ? e + (h - e) * (1 - (2 * t - 1) ** 2) : h]);
+    if (!arched && i === 0) i = n - 1;
+  }
+  out.push([w / 2, 0]);
+  const pos: number[] = [], nor: number[] = [], uvs: number[] = [], idx: number[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const a = out[i], b = out[(i + 1) % out.length];
+    const nx = b[1] - a[1], ny = -(b[0] - a[0]), l = Math.hypot(nx, ny) || 1;
+    const k = pos.length / 3;
+    pos.push(a[0], a[1], 0, b[0], b[1], 0, b[0], b[1], -d, a[0], a[1], -d);
+    for (let j = 0; j < 4; j++) {
+      nor.push(-nx / l, -ny / l, 0);
+      uvs.push(0, 0);
+    }
+    idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+function photoQuad(kind: string, w: number, h: number): THREE.BufferGeometry {
+  const i = dishCell(kind);
+  const cx = i % DISH_COLS, cy = Math.floor(i / DISH_COLS);
+  // crop the square photograph to the tile's shape, a little tighter than the cell
+  const zoom = 1.12, a = w / h;
+  const sw = (a >= 1 ? 1 : a) / zoom, sh = (a >= 1 ? 1 / a : 1) / zoom;
+  const u0 = (cx + 0.5 - sw / 2) / DISH_COLS, u1 = (cx + 0.5 + sw / 2) / DISH_COLS;
+  const v1 = 1 - (cy + 0.5 - sh / 2) / DISH_COLS, v0 = 1 - (cy + 0.5 + sh / 2) / DISH_COLS;
+  return quadUV(w, h, u0, v0, u1, v1);
+}
+function labelQuad(K: BayShellKit, l: MenuLine, dark: boolean, w: number, h: number): THREE.BufferGeometry | null {
+  const i = K.labelCell.get(`${l.label}|${l.price}|${dark ? 1 : 0}`);
+  if (i === undefined) return null;
+  const x = (i % LAB_COLS) * LAB_W, y = Math.floor(i / LAB_COLS) * LAB_H;
+  return quadUV(w, h, (x + 0.5) / 1024, 1 - (y + LAB_H - 0.5) / 1024, (x + LAB_W - 0.5) / 1024, 1 - (y + 0.5) / 1024);
+}
+
+/** a lit menu board: a shallow box with a grid of dish photographs, each over its name and price */
+function menuBoard(add: ShellAdd, K: BayShellKit, def: StallDef, lines: MenuLine[], cx: number, cy: number, z: number, w: number, h: number, rows: number) {
+  const dark = def.cuisine === 'chinese';
+  const back = dark ? '#1b1b1b' : def.cuisine === 'malay' ? '#0d3d24' : def.cuisine === 'indian' ? '#4a1a0a' : def.cuisine === 'drinks' ? '#f4f1e6' : '#3a2238';
+  add(K.flat, tint(new THREE.BoxGeometry(w, h, 0.07), '#2a2a2c'), T(cx, cy, z - 0.036));
+  add(K.flat, tint(new THREE.PlaneGeometry(w - 0.03, h - 0.03), back), T(cx, cy, z + 0.001));
+  const textOnly = def.cuisine === 'drinks';
+  const n = lines.length;
+  if (!n) return;
+  if (textOnly) {
+    // a printed price list: lines in columns under a coloured band
+    add(K.flat, tint(new THREE.PlaneGeometry(w - 0.03, h * 0.16), def.bg), T(cx, cy + h * 0.42 - 0.015, z + 0.002));
+    const colsN = Math.min(n, w > 1.4 ? 3 : 2), perCol = Math.ceil(n / colsN);
+    const lw = Math.min(0.5, (w - 0.08) / colsN - 0.03), lh = Math.min(lw / 4, (h * 0.8) / perCol - 0.008);
+    lines.forEach((l, i) => {
+      const col = Math.floor(i / perCol), row = i % perCol;
+      const q = labelQuad(K, l, false, lw, lh);
+      if (q) add(K.labelLit, q, T(cx + (col - (colsN - 1) / 2) * ((w - 0.08) / colsN), cy + h * 0.3 - (row + 0.5) * (lh + 0.008), z + 0.003));
+    });
+    return;
+  }
+  const per = Math.ceil(n / rows);
+  const gap = 0.014;
+  const th = (h - 0.05) / rows;
+  const tw = Math.min((w - 0.05) / per, th * 1.25);
+  const lh = Math.min(th * 0.24, tw / 4);
+  lines.forEach((l, i) => {
+    const row = Math.floor(i / per), col = i % per;
+    const inRow = row === rows - 1 ? n - per * (rows - 1) : per;
+    const x = cx + (col - (inRow - 1) / 2) * tw, y = cy + ((rows - 1) / 2 - row) * th;
+    add(K.photoLit, photoQuad(l.kind, tw - gap, th - lh - gap), T(x, y + lh / 2, z + 0.003));
+    const q = labelQuad(K, l, dark, tw - gap, lh);
+    if (q) add(K.labelLit, q, T(x, y - th / 2 + lh / 2 + gap / 2, z + 0.003));
+  });
+}
+
+export interface BayShellOut { tubes: [number, number, number][] }
+/** A roller shutter down to its bottom rail in its side guides, a padlock hasp at the middle. */
+export function emitBayShutter(add: ShellAdd, K: BayShellKit) {
+  const g = new THREE.PlaneGeometry(SW - 0.26, BAY_OPEN_H);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * (BAY_OPEN_H / 1.2));
+  add(K.shutter, g, T(0, BAY_OPEN_H / 2, -0.05));
+  add(K.flat, tint(new THREE.BoxGeometry(SW - 0.26, 0.07, 0.04), '#77766f'), T(0, 0.035, -0.04));
+  for (const sx of [-1, 1]) add(K.flat, tint(new THREE.BoxGeometry(0.05, BAY_OPEN_H, 0.07), '#8d8c85'), T(sx * (SW / 2 - 0.155), BAY_OPEN_H / 2, -0.05));
+  add(K.flat, tint(new THREE.BoxGeometry(0.09, 0.06, 0.03), '#5c5a52'), T(0, 0.16, -0.03));
+}
+/**
+ * The always-drawn layer of one bay. `add` receives stall-local matrices. Returns the positions
+ * (stall-local) of the bay's lit tubes, for whoever places real lights.
+ */
+export function emitBayShell(add: ShellAdd, K: BayShellKit, U: MaxwellUnit, opts: { evening?: boolean } = {}): BayShellOut {
+  const def = U.def;
+  const idx = K.indexOf.get(U) ?? 0;
+  const tubes: [number, number, number][] = [];
+  // tiled pilasters (half of each; the neighbour brings the other half), the cubicle
+  for (const sx of [-1, 1]) add(K.pilaster, tiledBox(0.14, BAY_OPEN_H + 0.02, 0.34, 0.4), T(sx * (SW / 2 - 0.07), (BAY_OPEN_H + 0.02) / 2, -0.11));
+  for (const sx of [-1, 1]) add(K.wall, tiledBox(0.06, 3.0, 2.72, 0.6), T(sx * (SW / 2 - 0.03), 1.5, -1.64));
+  add(K.wall, tiledBox(SW, 3.0, 0.08, 0.6), T(0, 1.5, -2.96));
+  add(K.flat, tint(new THREE.BoxGeometry(SW, 0.12, 3.0), '#c4c1b8'), T(0, 3.0, -1.5));
+  // the shutter box over the opening and the painted beam above it
+  add(K.flat, tint(new THREE.BoxGeometry(SW, 0.74, 0.3), '#d3ccba'), T(0, BAY_OPEN_H + 0.37, -0.13));
+  add(K.flat, tint(new THREE.BoxGeometry(SW - 0.3, 0.05, 0.05), '#6f706c'), T(0, BAY_OPEN_H - 0.025, -0.02));
+
+  // fascia lightbox, tilted toward the aisle on two steel arms
+  const arched = archedSign(def);
+  const F = FASCIA;
+  const fm = T(0, F.y, F.z, -F.tilt, 0, 0);
+  add((U.closed ? K.signOff : opts.evening ? K.signEve : K.signLit)[Math.floor(idx / SIGN_PER)], fasciaFace(F.w - 0.05, F.h - 0.05, arched, signUV(idx)), fm.clone().multiply(T(0, 0.025, 0.004)));
+  add(K.flat, tint(fasciaBody(F.w, F.h, arched, F.depth), '#232325'), fm);
+  add(K.flat, tint(new THREE.PlaneGeometry(F.w, F.h * (arched ? 0.62 : 1)).rotateY(Math.PI), '#2c2c2e'), fm.clone().multiply(T(0, (F.h * (arched ? 0.62 : 1)) / 2, -F.depth)));
+  for (const sx of [-1, 1]) add(K.flat, tint(new THREE.BoxGeometry(0.035, 0.035, 0.42), '#3a3b3d'), T(sx * (SW / 2 - 0.35), F.y + 0.5, 0.1));
+
+  if (U.closed) {
+    emitBayShutter(add, K);
+    return { tubes };
+  }
+
+  // lit menu strip hung under the shutter box across the opening, and a board on the back wall
+  const lines = menuLines(def);
+  const strip = lines.slice(0, def.cuisine === 'drinks' ? 12 : 6);
+  menuBoard(add, K, def, strip, 0, BAY_OPEN_H - 0.25, -0.2, SW - 0.42, 0.44, 1);
+  menuBoard(add, K, def, lines.slice(0, def.cuisine === 'drinks' ? 12 : 8), -0.32, 2.46, -2.9, 1.2, 0.5, lines.length > 4 && def.cuisine !== 'drinks' ? 2 : 1);
+
+  // tube lights: one under the fascia washing the counter, two battens on the stall ceiling
+  const tubeAt = (x: number, y: number, z: number, len: number) => {
+    add(K.flat, tint(new THREE.BoxGeometry(len + 0.04, 0.03, 0.06), '#e9e9e4'), T(x, y + 0.03, z));
+    add(K.tube, new THREE.BoxGeometry(len, 0.026, 0.026), T(x, y, z));
+    tubes.push([x, y, z]);
+  };
+  tubeAt(0, BAY_OPEN_H - 0.02, 0.1, 1.2);
+  tubeAt(-0.1, 2.9, -0.85, 1.2);
+  tubeAt(0.1, 2.9, -2.05, 1.2);
+  return { tubes };
+}
+
+// ------------------------------------------------------------------ the far layer: additions to the trade kit
+/** Coloured shapes standing in for the near extras (hood, sink, shelves, trays, bins, queue pole). */
+export function emitBayFarExtras(add: (geo: THREE.BufferGeometry, colour: string, local: THREE.Matrix4) => void, U: MaxwellUnit) {
+  const pk = U.def.props;
+  const P = bayPlan(U);
+  if (P.hood) {
+    add(new THREE.BoxGeometry(1.15, 0.32, 0.72), '#b4b8bb', T(0.45, 2.02, -2.54));
+    add(new THREE.BoxGeometry(0.26, 0.8, 0.26), '#a9adb0', T(0.8, 2.58, -2.72));
+  }
+  add(new THREE.BoxGeometry(0.46, 0.86, 0.5), '#b9bdc0', T(-SW / 2 + 0.31, 0.43, -1.2)); // sink unit
+  for (const y of [1.5, 1.86]) add(new THREE.BoxGeometry(0.24, 0.02, 1.0), '#b4b8bb', T(-SW / 2 + 0.19, y, -1.55));
+  add(new THREE.BoxGeometry(0.42, 0.14, 0.2), '#e9e3d2', T(-SW / 2 + 0.19, 1.58, -1.5));
+  add(new THREE.BoxGeometry(0.3, 0.1, 0.4), '#4b3324', T(0.86, CT + 0.05, -0.64)); // tray stack
+  if (!DRINKS.has(pk)) add(new THREE.BoxGeometry(0.42, 0.26, 0.16), '#f2c21a', T(0.3, CT + 0.13, -0.68)); // condiment bins
+  if (P.queue) {
+    add(new THREE.CylinderGeometry(0.02, 0.02, 0.95, 5), '#b9bdc0', T(P.queueX, 0.475, 0.55));
+    add(new THREE.CylinderGeometry(0.16, 0.17, 0.03, 8), '#3a3b3d', T(P.queueX, 0.015, 0.55));
+    add(new THREE.PlaneGeometry(0.21, 0.3), '#fff8d6', T(P.queueX, 1.1, 0.55));
+  }
+  if (P.drum) add(new THREE.CylinderGeometry(0.24, 0.24, 0.7, 8), '#1f4fa0', T(P.drumX, 0.35, 0.3));
+  if (P.tubs) for (let k = 0; k < 2; k++) add(new THREE.BoxGeometry(0.46, 0.3, 0.34), '#eceff0', T(-P.drumX, 0.15 + k * 0.3, 0.26));
+  add(new THREE.CylinderGeometry(0.13, 0.16, 0.44, 6), P.stoolRed ? '#c8261f' : '#1f5fb0', T(-0.35, 0.22, -1.35));
+}
+
+/** per-bay choices shared by the far and near layers, so both show the same things */
+export function bayPlan(U: MaxwellUnit) {
+  const r = rand(U.seed * 53 + 11);
+  const pk = U.def.props;
+  const queueSide = r() < 0.5 ? -1 : 1;
+  return {
+    hood: COOKS.has(pk) && pk !== 'popiah' && pk !== 'rojak',
+    queue: !!U.hero || r() < 0.3,
+    queueX: queueSide * 0.98,
+    drum: r() < 0.14,
+    drumX: -queueSide * 0.86,
+    tubs: r() < 0.16,
+    stoolRed: r() < 0.5,
+    stools: 1 + Math.floor(r() * 2),
+    cashOnly: r() < 0.35,
+    bags: r() < 0.7,
+    soldOut: r() < 0.08,
+  };
+}
+
+// ------------------------------------------------------------------ the near layer: extras
+export interface BayExtras {
+  print: THREE.Material;
+  trayBrown: THREE.Material;
+  binYellow: THREE.Material;
+  plasticRed: THREE.Material;
+  plasticBlue: THREE.Material;
+  drumBlue: THREE.Material;
+  tubWhite: THREE.Material;
+  cloth: THREE.Material;
+  bag: THREE.Material;
+  acrylic: THREE.Material;
+  filter: THREE.Material;
+  steelPaint: THREE.Material;
+  M: PropMats;
+  geo: Record<'hood' | 'duct' | 'filter' | 'sink' | 'tap' | 'shelf' | 'bracket' | 'tray' | 'bin' | 'cashbox' | 'stand' | 'card' | 'pole' | 'poleBase' | 'stool' | 'drum' | 'drumLid' | 'tub' | 'tubLid' | 'cloth' | 'clothFold' | 'bag' | 'container' | 'a4' | 'hookBar' | 'bucket' | 'bowlStack' | 'sock' | 'sockRing' | 'jug' | 'cupRack' | 'glassMug', THREE.BufferGeometry>;
+}
+export function makeBayExtras(keep: Keep, M: PropMats, _units: MaxwellUnit[]): BayExtras {
+  const std = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o }));
+  const named = <Geo extends THREE.BufferGeometry>(n: string, g: Geo) => {
+    g.name = n;
+    return keep(g);
+  };
+  // canopy hood: a stainless box with a sloped front, open underneath
+  const hood = (() => {
+    const w = 1.15, d = 0.72, h = 0.34, lip = 0.12;
+    const prof: [number, number][] = [[-d / 2, 0], [d / 2, 0], [d / 2, lip], [d / 2 - 0.22, h], [-d / 2, h]];
+    const g = G.sweepX(prof, w, [0, 1, 2, 3, 4], 1, 1);
+    g.translate(-w / 2, 0, 0);
+    return g;
+  })();
+  const stool = (() => {
+    // moulded plastic stool: a tapered square body with a dished round seat
+    const body = new THREE.CylinderGeometry(0.135, 0.17, 0.43, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.215, 0);
+    const seat = G.lathe([[0.0005, 0.44], [0.1, 0.438], [0.15, 0.45], [0.156, 0.44], [0.15, 0.425], [0.0005, 0.425]], 16, [2, 3]);
+    return G.mergeAll([body, seat]);
+  })();
+  const bin = (() => {
+    // tilt-front storage bin: open box whose front is cut down at a slope
+    const w = 0.2, d = 0.22, h = 0.13;
+    const prof: [number, number][] = [[-d / 2, 0], [d / 2, 0], [d / 2 + 0.03, h * 0.45], [d / 2 - 0.02, h * 0.5], [d / 2 - 0.02, 0.012], [-d / 2 + 0.012, 0.012], [-d / 2 + 0.012, h], [-d / 2, h]];
+    const g = G.sweepX(prof, w, [0, 1, 2, 3, 4, 5, 6, 7], 1, 1);
+    g.translate(-w / 2, 0, 0);
+    const side = (sx: number) => new THREE.BoxGeometry(0.008, h, d).translate(sx * (w / 2 - 0.004), h / 2, 0);
+    return G.mergeAll([g, side(-1), side(1)]);
+  })();
+  const clothGeo = (() => {
+    // a wrung cloth hung over an edge: a strip folded over a 2 cm radius, both tails hanging
+    const g = new THREE.PlaneGeometry(0.3, 0.5, 6, 10);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), v = p.getY(i) / 0.25; // -1..1 along the strip
+      const fold = Math.abs(v) < 0.12;
+      const hang = (Math.abs(v) - 0.12) * 0.25;
+      const wav = Math.sin(x * 34) * 0.006 * Math.abs(v);
+      p.setXYZ(i, x * (1 - Math.abs(v) * 0.12), fold ? Math.cos((v / 0.12) * 1.57) * 0.02 : -hang, (fold ? Math.sin((v / 0.12) * 1.57) * 0.02 : Math.sign(v) * 0.02) + wav);
+    }
+    g.computeVertexNormals();
+    return g;
+  })();
+  const bag = (() => {
+    // a stuffed carrier bag hanging by its handles
+    const g = new THREE.SphereGeometry(0.14, 10, 7);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), x = p.getX(i), z = p.getZ(i);
+      const t = (y / 0.14 + 1) / 2; // 0 at the bottom
+      const pinch = t > 0.72 ? 1 - (t - 0.72) * 2.6 : 0.82 + 0.18 * Math.sin(t * 2.2);
+      p.setXYZ(i, x * pinch * (1 + Math.sin(y * 60 + x * 40) * 0.04), y * 1.15, z * pinch * 0.6 * (1 + Math.sin(y * 50) * 0.05));
+    }
+    g.computeVertexNormals();
+    return g;
+  })();
+  return {
+    print: atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: keep(paintPrintAtlas()), roughness: 0.5, side: THREE.DoubleSide })), 4, 4),
+    trayBrown: std('#4a3223', { roughness: 0.45 }),
+    binYellow: std('#f0bd14', { roughness: 0.42 }),
+    plasticRed: std('#c7261e', { roughness: 0.38 }),
+    plasticBlue: std('#1e5cb0', { roughness: 0.38 }),
+    drumBlue: std('#1b4a9c', { roughness: 0.45 }),
+    tubWhite: std('#eef0ee', { roughness: 0.4, transparent: true, opacity: 0.93 }),
+    cloth: std('#d9d2c2', { roughness: 0.95, side: THREE.DoubleSide }),
+    bag: keep(new THREE.MeshPhysicalMaterial({ color: '#f6f6f4', roughness: 0.35, transparent: true, opacity: 0.86, sheen: 0.6, sheenRoughness: 0.4 })),
+    acrylic: keep(new THREE.MeshPhysicalMaterial({ color: '#eef6f8', roughness: 0.06, transparent: true, opacity: 0.3, depthWrite: false })),
+    filter: std('#7d8286', { metalness: 0.8, roughness: 0.55 }),
+    steelPaint: std('#3a3b3d', { metalness: 0.5, roughness: 0.5 }),
+    M,
+    geo: {
+      hood: named('hood', hood),
+      duct: named('duct', new THREE.BoxGeometry(0.26, 0.82, 0.26)),
+      filter: named('hoodFilter', new THREE.BoxGeometry(0.34, 0.012, 0.42)),
+      sink: named('sink', G.mergeAll([
+        new THREE.BoxGeometry(0.46, 0.03, 0.5).translate(0, 0.855, 0),
+        new THREE.BoxGeometry(0.46, 0.2, 0.02).translate(0, 0.74, 0.24),
+        new THREE.BoxGeometry(0.02, 0.2, 0.5).translate(-0.22, 0.74, 0),
+        new THREE.BoxGeometry(0.02, 0.2, 0.5).translate(0.22, 0.74, 0),
+        new THREE.BoxGeometry(0.46, 0.02, 0.5).translate(0, 0.65, 0),
+        ...[[-0.21, 0.23], [0.21, 0.23], [-0.21, -0.23], [0.21, -0.23]].map(([x, z]) => new THREE.BoxGeometry(0.03, 0.64, 0.03).translate(x, 0.32, z)),
+        new THREE.BoxGeometry(0.44, 0.015, 0.46).translate(0, 0.2, 0),
+      ])),
+      tap: named('tap', G.tubeAlong([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.22, 0), new THREE.Vector3(0, 0.27, 0.04), new THREE.Vector3(0, 0.27, 0.14), new THREE.Vector3(0, 0.22, 0.17)], 0.011, 14)),
+      shelf: named('wallShelf', G.mergeAll([new THREE.BoxGeometry(0.24, 0.015, 1.0), new THREE.BoxGeometry(0.012, 0.03, 1.0).translate(0.114, 0.02, 0)])),
+      bracket: named('bracket', G.mergeAll([new THREE.BoxGeometry(0.22, 0.02, 0.02).translate(0, -0.015, 0), new THREE.BoxGeometry(0.02, 0.18, 0.02).translate(-0.1, -0.1, 0)])),
+      tray: named('trayStack', G.roundBoxGeo(0.4, 0.011, 0.3, 0.004, 1).clone()),
+      bin: named('tiltBin', bin),
+      cashbox: named('cashbox', G.mergeAll([G.roundBoxGeo(0.26, 0.085, 0.19, 0.008, 2).clone().translate(0, 0.0425, 0), new THREE.BoxGeometry(0.07, 0.012, 0.02).translate(0, 0.09, 0)])),
+      stand: named('acrylicStand', G.mergeAll([new THREE.BoxGeometry(0.115, 0.004, 0.07), new THREE.BoxGeometry(0.115, 0.16, 0.004).translate(0, 0.078, -0.012).rotateX(-0.2)])),
+      card: named('standCard', new THREE.PlaneGeometry(0.1, 0.14).translate(0, 0.078, -0.009).rotateX(-0.2)),
+      pole: named('queuePole', G.lathe([[0.0005, 0.03], [0.022, 0.03], [0.022, 0.93], [0.03, 0.94], [0.03, 0.965], [0.0005, 0.975]], 12, [1, 2, 3, 4])),
+      poleBase: named('queueBase', G.lathe([[0.0005, 0], [0.17, 0], [0.172, 0.012], [0.15, 0.028], [0.03, 0.04], [0.0005, 0.04]], 20, [1, 2, 3])),
+      stool: named('plasticStool', stool),
+      drum: named('drum', G.lathe([[0.0005, 0], [0.235, 0], [0.245, 0.02], [0.245, 0.22], [0.252, 0.23], [0.245, 0.24], [0.245, 0.46], [0.252, 0.47], [0.245, 0.48], [0.245, 0.68], [0.235, 0.7], [0.0005, 0.7]], 20, [1, 2, 9, 10])),
+      drumLid: named('drumLid', G.lathe([[0.0005, 0.02], [0.2, 0.02], [0.25, 0.012], [0.262, 0], [0.262, 0.03], [0.24, 0.04], [0.0005, 0.045]], 20, [2, 3, 4, 5])),
+      tub: named('tub', G.roundBoxGeo(0.46, 0.28, 0.34, 0.03, 2).clone().translate(0, 0.14, 0)),
+      tubLid: named('tubLid', G.roundBoxGeo(0.49, 0.03, 0.37, 0.012, 2).clone().translate(0, 0.295, 0)),
+      cloth: named('clothHung', clothGeo),
+      clothFold: named('clothFold', G.roundBoxGeo(0.2, 0.025, 0.14, 0.01, 2).clone()),
+      bag: named('carrierBag', bag),
+      container: named('container', G.roundBoxGeo(0.2, 0.12, 0.14, 0.012, 2).clone().translate(0, 0.06, 0)),
+      a4: named('a4', new THREE.PlaneGeometry(0.21, 0.297)),
+      bowlStack: named('bowlStack', G.lathe([[0.0005, 0], [0.04, 0], [0.085, 0.06], [0.087, 0.07], [0.087, 0.088], [0.089, 0.09], [0.089, 0.106], [0.091, 0.108], [0.091, 0.124], [0.093, 0.126], [0.093, 0.14], [0.08, 0.14], [0.06, 0.1], [0.0005, 0.1]], 14, [1, 3, 5, 7, 9, 10, 11])),
+      sock: named('kopiSock', G.lathe([[0.047, 0], [0.043, -0.06], [0.026, -0.17], [0.008, -0.235], [0.0005, -0.24]], 12, [])),
+      sockRing: named('kopiSockRing', G.mergeAll([new THREE.TorusGeometry(0.048, 0.003, 4, 16).rotateX(Math.PI / 2), new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5).rotateZ(Math.PI / 2).translate(0.148, 0, 0)])),
+      jug: named('kopiJug', G.lathe([[0.0005, 0], [0.06, 0], [0.065, 0.01], [0.06, 0.2], [0.066, 0.22], [0.062, 0.22], [0.056, 0.2], [0.058, 0.012], [0.0005, 0.012]], 16, [1, 2, 3, 4, 5])),
+      cupRack: named('cupRack', G.mergeAll([G.wireShelfGeo(0.44, 0.3, 10).clone(), G.wireShelfGeo(0.44, 0.3, 10).clone().translate(0, 0.19, 0), ...[[-0.21, -0.14], [0.21, -0.14], [-0.21, 0.14], [0.21, 0.14]].map(([x, z]) => new THREE.CylinderGeometry(0.005, 0.005, 0.4, 5).translate(x, 0.2, z))])),
+      glassMug: named('glassMug', G.lathe([[0.0005, 0.1], [0.033, 0.1], [0.036, 0.095], [0.04, 0], [0.036, 0], [0.032, 0.09], [0.0005, 0.092]], 12, [1, 2, 3, 4])),
+      hookBar: named('hookBar', new THREE.CylinderGeometry(0.006, 0.006, 0.6, 6).rotateZ(Math.PI / 2)),
+      bucket: named('bucket', G.lathe([[0.0005, 0], [0.11, 0], [0.14, 0.26], [0.146, 0.262], [0.146, 0.27], [0.134, 0.27], [0.106, 0.008], [0.0005, 0.008]], 16, [1, 2, 3, 4, 5, 6])),
+    },
+  };
+}
+
+type At = (x: number, y: number, z: number, rx?: number, ry?: number, rz?: number, sx?: number, sy?: number, sz?: number) => THREE.Matrix4;
+interface NearSink { add(geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, o?: ScatterOpts): void }
+/**
+ * The extras of the close-up layer, for one open bay. `at` composes a stall-local transform
+ * (the dressing's own helper); SMALL and MID are the draw radii of small and medium props.
+ */
+export function dressBayExtras(S: NearSink, X: BayExtras, U: MaxwellUnit, at: At, SMALL: number, MID: number) {
+  const { geo: g, M } = X;
+  const def = U.def, pk = def.props;
+  const P = bayPlan(U);
+  const r = rand(U.seed * 91 + 5);
+  const drinks = DRINKS.has(pk);
+  const L = -SW / 2;
+
+  // extractor hood over the cooking end of the back worktop, grease filters inside, duct to the roof
+  if (P.hood) {
+    S.add(g.hood, M.steel, at(0.45, 1.86, -2.54), { shadow: true });
+    S.add(g.duct, M.steel, at(0.8, 2.6, -2.72));
+    for (const fx of [-0.19, 0.19]) S.add(g.filter, X.filter, at(0.45 + fx, 1.93, -2.6, 0.5, 0, 0), { near: MID });
+  }
+  // sink against the left wall with a swan-neck tap; a bucket under it; a cloth over its edge
+  S.add(g.sink, M.steelWet, at(L + 0.31, 0, -1.2), { shadow: true });
+  S.add(g.tap, M.steel, at(L + 0.12, 0.87, -1.2, 0, Math.PI / 2, 0), { near: MID });
+  S.add(g.bucket, r() < 0.5 ? X.plasticRed : X.plasticBlue, at(L + 0.3, 0.22, -1.2), { near: MID });
+  S.add(g.cloth, X.cloth, at(L + 0.31, 0.875, -0.955, 0, 0, 0), { near: MID, color: ['#d9d2c2', '#e3c44a', '#7fb2d9', '#d98f8f'][Math.floor(r() * 4)] });
+  // two steel shelves on the left wall: stacked takeaway boxes, bowls, tubs of sauce
+  for (const y of [1.5, 1.86]) {
+    S.add(g.shelf, M.steel, at(L + 0.19, y, -1.55));
+    for (const dz of [-0.4, 0.4]) S.add(g.bracket, X.steelPaint, at(L + 0.19, y, -1.55 + dz), { near: MID });
+    let z = -2.0;
+    while (z < -1.15) {
+      const kind = Math.floor(r() * 3);
+      if (kind === 0) {
+        const n = 1 + Math.floor(r() * 3);
+        for (let k = 0; k < n; k++) S.add(g.container, X.tubWhite, at(L + 0.19, y + 0.008 + k * 0.122, z + 0.07, 0, Math.PI / 2 + (r() - 0.5) * 0.1, 0), { near: MID, color: ['#ffffff', '#f3ead2', '#dfeaf2'][Math.floor(r() * 3)] });
+        z += 0.17;
+      } else if (kind === 1) {
+        S.add(g.bowlStack, M.melamine[Math.floor(r() * 4) % M.melamine.length], at(L + 0.19, y + 0.008, z + 0.09), { near: MID });
+        z += 0.2;
+      } else {
+        S.add(G.jarGeo(), M.petClear, at(L + 0.19, y + 0.008, z + 0.04, 0, 0, 0, 1.4), { near: SMALL, renderOrder: 2 });
+        S.add(G.jarLidGeo(), M.enamelRed, at(L + 0.19, y + 0.008, z + 0.04, 0, 0, 0, 1.4), { near: SMALL });
+        z += 0.11;
+      }
+    }
+  }
+  // a stack of brown trays at the back of the counter's right end
+  {
+    const n = 7 + Math.floor(r() * 7);
+    for (let k = 0; k < n; k++) S.add(g.tray, X.trayBrown, at(0.86 + (r() - 0.5) * 0.008, CT + 0.006 + k * 0.0085, -0.64 + (r() - 0.5) * 0.008, 0, Math.PI / 2 + (r() - 0.5) * 0.03, 0), { near: MID, color: k % 5 === 4 ? '#8a8f94' : '#ffffff' });
+  }
+  // yellow tilt bins (chilli packets, spoons, straws), two wide and two high, at the back of the counter
+  if (!drinks) {
+    for (let k = 0; k < 4; k++) S.add(g.bin, X.binYellow, at(0.2 + (k % 2) * 0.205, CT + Math.floor(k / 2) * 0.132, -0.69, 0, Math.PI, 0), { near: MID });
+  }
+  // payment: an acrylic stand with a QR card at the front edge, a steel cash box behind, stickers
+  S.add(g.stand, X.acrylic, at(0.47, CT + 0.002, -0.21, 0, (r() - 0.5) * 0.3, 0), { near: MID, renderOrder: 3 });
+  S.add(g.card, X.print, at(0.47, CT + 0.002, -0.21, 0, 0, 0), { near: MID, cell: P.cashOnly ? PRINT.cash : PRINT.qr });
+  S.add(g.cashbox, X.steelPaint, at(-0.12, CT, -0.7, 0, (r() - 0.5) * 0.2, 0), { near: MID, color: ['#b9bdc0', '#2e6b45', '#7a1f1f'][Math.floor(r() * 3)] });
+  S.add(g.a4, X.print, at(SW / 2 - 0.145, 1.45, 0.062, 0, 0, (r() - 0.5) * 0.03, 0.8), { near: MID, cell: PRINT.clear });
+  S.add(g.a4, X.print, at(L + 0.145, 1.5, 0.062, 0, 0, (r() - 0.5) * 0.03, 0.62), { near: MID, cell: PRINT.pay });
+  S.add(g.a4, X.print, at(L + 0.145, 1.15, 0.062, 0, 0, (r() - 0.5) * 0.04, 0.55), { near: MID, cell: r() < 0.5 ? PRINT.hours : PRINT.self });
+  if (P.soldOut) S.add(g.a4, X.print, at(-0.3, CT + 0.2, -0.17, -0.12, 0, 0.03, 0.8), { near: MID, cell: PRINT.sold });
+  // carrier bags of takeaway boxes hung from a bar under the menu strip
+  if (P.bags) {
+    S.add(g.hookBar, M.steel, at(SW / 2 - 0.5, 1.78, -0.42), { near: MID });
+    const n = 2 + Math.floor(r() * 2);
+    for (let k = 0; k < n; k++) S.add(g.bag, X.bag, at(SW / 2 - 0.68 + k * 0.17, 1.63, -0.42, 0, (r() - 0.5) * 0.8, (r() - 0.5) * 0.15, 0.55 + r() * 0.18), { near: MID, renderOrder: 1 });
+  }
+  // a kopi stall's own kit: cloth sock filters standing in steel jugs, a wire rack of upturned glass mugs
+  if (pk === 'kopi' || pk === 'toast') {
+    for (let k = 0; k < 2; k++) {
+      const x = 0.42 + k * 0.17, z = -2.38 - k * 0.06;
+      S.add(g.jug, M.alu, at(x, BT, z), { near: MID });
+      S.add(g.sock, X.cloth, at(x, BT + 0.262, z), { near: MID, color: k ? '#5a3a22' : '#7a5232' });
+      S.add(g.sockRing, M.steel, at(x, BT + 0.262, z, 0, 0.6 + k, 0), { near: MID });
+    }
+    S.add(g.cupRack, M.steel, at(0.95, BT + 0.004, -2.55), { near: MID });
+    for (let t = 0; t < 2; t++) for (let k = 0; k < 8; k++) if (r() > 0.15) S.add(g.glassMug, M.pp, at(0.8 + (k % 4) * 0.1, BT + 0.012 + t * 0.19, -2.62 + Math.floor(k / 4) * 0.13), { near: SMALL, renderOrder: 2 });
+  }
+  // a folded cloth on the counter
+  S.add(g.clothFold, X.cloth, at(-0.42, CT + 0.013, -0.67, 0, (r() - 0.5) * 0.6, 0), { near: MID, color: ['#e3c44a', '#7fb2d9', '#d98f8f'][Math.floor(r() * 3)] });
+  // plastic stools the hawker sits on, one upturned on the other at quiet stalls
+  for (let k = 0; k < P.stools; k++) S.add(g.stool, P.stoolRed ? X.plasticRed : X.plasticBlue, at(-0.35 + k * 0.02, k * 0.13, -1.35, 0, k * 0.3, 0), { shadow: k === 0 });
+  // the queue pole with its card, at the end of the counter where the line starts
+  if (P.queue) {
+    S.add(g.poleBase, X.steelPaint, at(P.queueX, 0, 0.55), { shadow: true });
+    S.add(g.pole, M.steel, at(P.queueX, 0, 0.55));
+    S.add(g.a4, X.print, at(P.queueX, 1.12, 0.552, 0, 0, 0), { cell: PRINT.queue });
+    S.add(g.a4, X.print, at(P.queueX, 1.12, 0.548, 0, Math.PI, 0), { cell: PRINT.queue });
+  }
+  // what stands outside the front: a blue drum of water or stock, lidded tubs of supplies
+  if (P.drum) {
+    S.add(g.drum, X.drumBlue, at(P.drumX, 0, 0.3), { shadow: true });
+    S.add(g.drumLid, X.drumBlue, at(P.drumX, 0.69, 0.3, 0, 0, 0), { color: '#9db4d6' });
+  }
+  if (P.tubs) for (let k = 0; k < 2; k++) {
+    S.add(g.tub, X.tubWhite, at(-P.drumX, k * 0.31, 0.26, 0, (r() - 0.5) * 0.1, 0), { shadow: k === 0 });
+    S.add(g.tubLid, X.tubWhite, at(-P.drumX, k * 0.31, 0.26, 0, 0, 0), { color: k ? '#cfe0f2' : '#ffffff' });
+  }
+  void BT;
+}

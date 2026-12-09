@@ -60,3 +60,57 @@ map (0.30 on clean glaze, about 0.9 in the joints); it has no environment map of
 reflects whatever `scene.environment` or a hall probe gives it. The wet patches (`mxFloorWet`,
 roughness 0.05) are where a lamp's reflection should show. `singaporeWorld.ts` still lays its
 granite slab 6 mm below; it is hidden and could be dropped.
+
+## Item 2: the stall bay
+
+| File | What it holds |
+| --- | --- |
+| `src/game/hawker/stallBay.ts` | The bay. `makeBayShell()` (name atlases, price-label atlas, tile and shutter materials, the emissive list), `emitBayShell()` (cubicle, pilasters, fascia lightbox, menu strip, back-wall board, tubes, or `emitBayShutter()`), `bayPlan()` (per-bay choices shared by all levels), `emitBayFarExtras()`, `makeBayExtras()` / `dressBayExtras()` (hood, sink, shelves, trays, bins, payment stand, cash box, queue pole, stools, drums, tubs, cloths, bags, kopi kit), `paintPrintAtlas()` (the printed cards) |
+| `src/game/hawker/stallFar.ts` | `emitBayFarKit()`: counter and trade kit as plain shapes (moved out of `maxwellHall.ts`) |
+| `src/game/hawker/maxwellDressing.ts` | `makeBayDresser()`: the earlier close-up dressing of a unit as a function (counter, display case, hanging meats, crockery, cooking kit by trade, chiller, wall furniture), now also calling the extras |
+| `src/game/hawker/stallWorkshop.ts`, `tools/workshop/entries/maxwellStall.ts` | One bay alone at each level; `?bay=<trade or closed or index>` |
+| `src/game/maxwellStalls.ts` | Which units are shut: `closed` (all day) and `shutsInEvening()` |
+
+The trade (`def.props`) drives the kit: wok and burner, soup or porridge pots, noodle baskets,
+steamers, rice cooker and hanging birds, satay trough, prata griddle, biryani pot, kopi urns with
+sock filters and a mug rack, cane press, coconuts, ice shaver, chillers. The stall's name fills the
+lightbox; its dishes fill the menu strip and the back-wall board, each photograph over its own
+name and price. Names and dishes are read from the data and not altered.
+
+Levels: 0 = shell + dressing with every prop (about 62,000 triangles for the roast-meat stall);
+1 = the same with small props culled (9,300); 2 = shell + far kit (1,020). A closed bay is 150.
+The shell (292 triangles) is drawn at every level, merged across the hall by material.
+
+Stalls shut: 17 of 104 all day (16%). `setMaxwellNight(true)` (called from the engine's day/night
+switch beside `setHallShaftsDay`) drops the shutters of 32 more and turns their lightboxes off:
+47% shut at night. The 2024 photographs, taken at 2 pm, show a quarter to a third shut; stall
+hours published for the real centre run from mid-morning to between 2.30 pm and 8 pm. The
+ordering layer still lists the evening-shut stalls at night (it reads `closed` only).
+
+Signature changes: `MaxwellHallOutputs` gained optional `stallTubes` and `emissive`;
+`hawkerArt.drawStallSign()` is new (`paintStallSign()` is unchanged); `maxwellStallLayout()` now
+marks 17 units closed instead of 6, so `maxwellFoodStalls()` returns 87 stalls instead of 98 (the
+indices in the `mx-<n>` ids do not move). `buildMaxwellHall()` itself is unchanged.
+
+### For the lighting agent
+
+Nothing in the hall's lighting system or exposure was changed. What is emissive, with the values
+set (day) and suggested (night), is listed in `out.emissive` / `mg.userData.mxEmissive`:
+
+| Name | What | Day | Night |
+| --- | --- | --- | --- |
+| `mxSignLit0..8` | fascia lightboxes of stalls open all hours (nine atlases) | 0.62 | 0.8 |
+| `mxSignEvening0..8` | the same for stalls that shut in the evening; `setMaxwellNight` zeroes them | 0.62 | 0 |
+| `mxMenuPhotos`, `mxMenuLabels` | menu strips and back-wall boards | 0.5 | 0.65 |
+| `mxTubes` | fluorescent tubes: one under each fascia, two on each stall ceiling | 1.6 | 2.2 |
+| `mxFridgeFront` | far-level chiller fronts | 0.45 | 0.8 |
+| `mxEndPoster` | menu posters on the row ends | 0.5 | 0.9 |
+
+All are MeshStandardMaterials whose emissive map is their colour map, so they are lit surfaces
+that also take light; none is an unlit MeshBasicMaterial any more (the old signs and menus were,
+which is why they washed out). `out.stallTubes` (`mg.userData.mxStallTubes`) gives the hall-local
+position of every lit tube, three per open stall (261): the place for real lights or for baked
+light, a cool white of about 4000 K. The tube under the fascia is what lights the counter and the
+customer's face; the two inside light the kit. Shuttered stalls have none. Still to hook up in
+the close-up dressing (not in the list because they are created with it): chiller interiors
+(`fridgeInside`, 0.38), chiller headers (0.9), the lit can labels (0.32).

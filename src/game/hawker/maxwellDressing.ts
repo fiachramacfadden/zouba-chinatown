@@ -26,6 +26,7 @@ import * as G from './propGeo';
 import { atlasInstanced, BRANDS, disposePropMats, propMats, setPropEnv, type PropMats } from './propMats';
 import { Scatter } from './scatter';
 import { Steam, type SteamSource } from './steam';
+import { dishAtlasTexture, dressBayExtras, makeBayExtras } from './stallBay';
 
 export const DRESS_RANGE = 75;
 export const FREE_RANGE = 140;
@@ -220,92 +221,51 @@ function tubeLightGlowTexture(): THREE.CanvasTexture {
   }, false);
 }
 
-export class MaxwellDressing {
-  readonly root = new THREE.Group();
-  private scatter = new Scatter(mxZone);
-  private zones = new Uint8Array(MX_ZONE_COUNT);
-  private lod: { zone: number; small: number; mid: number; relief: number };
-  private steam: Steam | null = null;
-  private owned: (THREE.Material | THREE.Texture | THREE.BufferGeometry)[] = [];
-  private probe: { cube: THREE.WebGLCubeRenderTarget; pm: THREE.WebGLRenderTarget | null; at: number; done: number } | null = null;
-  private stats = { meshes: 0, instances: 0, triangles: 0, buildMs: 0 };
-  private _cam = new THREE.Vector3();
-  private _inv = new THREE.Matrix4();
-
-  /**
-   * tier: the graphics tier (low / medium / high...); stand-in: the hall's simple stall props and
-   * table food, one child group per zone (`userData.mxZone`), shown where the dressing is not.
-   */
-  constructor(tier: string, private standIn: THREE.Object3D | null = null) {
-    this.lod = TIER_LOD[tier] ?? (tier.startsWith('ultra') || tier === 'epic' ? TIER_LOD.high : TIER_LOD.medium);
-    SMALL = this.lod.small;
-    MID = this.lod.mid;
-    TABLE_LOD.relief = this.lod.relief;
-    TABLE_LOD.small = this.lod.small;
-    TABLE_LOD.mid = this.lod.mid;
-    this.root.name = 'maxwellDressing';
-    this.root.position.set(MAXWELL_CENTER_X, 0, MAXWELL_CENTER_Z);
-    this.root.rotation.y = MAXWELL_ROT_Y;
-    this.root.updateMatrixWorld(true);
-    this.root.matrixAutoUpdate = false;
-    const t0 = performance.now();
-    this.build();
-    this.stats.buildMs = Math.round(performance.now() - t0);
-  }
-
-  info() {
-    return { ...this.stats, probe: !!this.probe?.pm, zones: this.zones.join(''), live: this.scatter.live() };
-  }
-
-  private keep<T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T): T {
-    this.owned.push(x);
-    return x;
-  }
-
-  private build() {
+type Keep = <T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T) => T;
+/**
+ * The close-up dressing of a stall bay: materials and shared geometry made once, then `dress()`
+ * emits one unit's counter, display, crockery, cooking kit, chiller and wall furniture into an
+ * instancer. Used for every stall of the hall and for the workshop's single bay (stallBay.ts).
+ */
+export function makeBayDresser(keep: Keep, units: MaxwellUnit[]) {
     const M = propMats();
-    const S = this.scatter;
-    const units = maxwellStallLayout(MAXWELL_HERO_STALLS);
-    const steam: SteamSource[] = [];
     // ---- materials local to the dressing
-    const dishTex = this.keep(new THREE.TextureLoader().load(DISH_ATLAS_URL));
-    dishTex.colorSpace = THREE.SRGBColorSpace;
-    dishTex.anisotropy = 8;
-    const food = atlasInstanced(this.keep(new THREE.MeshPhysicalMaterial({ map: dishTex, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 })), 8, 8);
-    const foodMatte = atlasInstanced(this.keep(new THREE.MeshStandardMaterial({ map: dishTex, roughness: 0.6 })), 8, 8);
-    const plates = this.keep(paintPlates(units));
-    const plateMat = atlasInstanced(this.keep(new THREE.MeshStandardMaterial({ map: plates, roughness: 0.35, metalness: 0.1 })), 8, 32);
-    const laminate = atlasInstanced(this.keep(new THREE.MeshPhysicalMaterial({ map: dishTex, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 })), 8, 8);
-    const fanBlur = this.keep(new THREE.MeshBasicMaterial({ map: this.keep(fanBlurTexture()), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    const fanGrille = this.keep(new THREE.MeshStandardMaterial({ map: this.keep(fanGrilleTexture()), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.4 }));
-    const fridgeHeader = this.keep(fridgeHeaderTexture());
-    const headerMat = atlasInstanced(this.keep(new THREE.MeshStandardMaterial({ map: fridgeHeader, emissiveMap: fridgeHeader, emissive: '#ffffff', emissiveIntensity: 0.9 })), 1, 2);
-    const fridgeInside = this.keep(new THREE.MeshStandardMaterial({ color: '#dfe9f2', emissive: '#bcd8ff', emissiveIntensity: 0.38, roughness: 0.6 }));
-    const fridgeBody = this.keep(new THREE.MeshPhysicalMaterial({ color: '#f2f2f0', roughness: 0.35, clearcoat: 0.4 }));
-    const fridgeRed = this.keep(new THREE.MeshPhysicalMaterial({ color: '#b5161b', roughness: 0.35, clearcoat: 0.6 }));
-    const ledStrip = this.keep(new THREE.MeshBasicMaterial({ color: '#d8ecff' }));
-    const wood = this.keep(new THREE.MeshStandardMaterial({ color: '#b98a55', roughness: 0.75 }));
-    const kick = this.keep(new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 0.6, metalness: 0.4 }));
-    const bamboo = this.keep(new THREE.MeshStandardMaterial({ color: '#c9a46a', roughness: 0.8 }));
-    const crateMats = ['#1d5fa8', '#c62828', '#2e7d32', '#f0b400'].map((c) => this.keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })));
+    const dishTex = dishAtlasTexture(); // shared with the hall's menu boards; not ours to dispose
+    const food = atlasInstanced(keep(new THREE.MeshPhysicalMaterial({ map: dishTex, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 })), 8, 8);
+    const foodMatte = atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: dishTex, roughness: 0.6 })), 8, 8);
+    const plates = keep(paintPlates(units));
+    const plateMat = atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: plates, roughness: 0.35, metalness: 0.1 })), 8, 32);
+    const laminate = atlasInstanced(keep(new THREE.MeshPhysicalMaterial({ map: dishTex, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 })), 8, 8);
+    const fanBlur = keep(new THREE.MeshBasicMaterial({ map: keep(fanBlurTexture()), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const fanGrille = keep(new THREE.MeshStandardMaterial({ map: keep(fanGrilleTexture()), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.4 }));
+    const fridgeHeader = keep(fridgeHeaderTexture());
+    const headerMat = atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: fridgeHeader, emissiveMap: fridgeHeader, emissive: '#ffffff', emissiveIntensity: 0.9 })), 1, 2);
+    const fridgeInside = keep(new THREE.MeshStandardMaterial({ color: '#dfe9f2', emissive: '#bcd8ff', emissiveIntensity: 0.38, roughness: 0.6 }));
+    const fridgeBody = keep(new THREE.MeshPhysicalMaterial({ color: '#f2f2f0', roughness: 0.35, clearcoat: 0.4 }));
+    const fridgeRed = keep(new THREE.MeshPhysicalMaterial({ color: '#b5161b', roughness: 0.35, clearcoat: 0.6 }));
+    const ledStrip = keep(new THREE.MeshBasicMaterial({ color: '#d8ecff' }));
+    const wood = keep(new THREE.MeshStandardMaterial({ color: '#b98a55', roughness: 0.75 }));
+    const kick = keep(new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 0.6, metalness: 0.4 }));
+    const bamboo = keep(new THREE.MeshStandardMaterial({ color: '#c9a46a', roughness: 0.8 }));
+    const crateMats = ['#1d5fa8', '#c62828', '#2e7d32', '#f0b400'].map((c) => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })));
     const ppColors = ['#3a1c0c', '#b07a46', '#c9cf7a', '#f29ab6', '#a8c43a', '#e2d6b2'];
-    const lime = this.keep(new THREE.MeshPhysicalMaterial({ color: '#5f9a2a', roughness: 0.45, clearcoat: 0.5 }));
-    const limeCut = this.keep(new THREE.MeshStandardMaterial({ color: '#c9dc6a', roughness: 0.6 }));
-    const cable = this.keep(new THREE.MeshStandardMaterial({ color: '#202020', roughness: 0.6 }));
-    const whiteCable = this.keep(new THREE.MeshStandardMaterial({ color: '#e8e8e4', roughness: 0.6 }));
-    const tubeGlow = this.keep(new THREE.MeshBasicMaterial({ map: this.keep(tubeLightGlowTexture()), color: '#dff0ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const wet = this.keep(new THREE.MeshPhysicalMaterial({ color: '#30261c', alphaMap: this.keep(wetPatchTexture()), transparent: true, opacity: 0.32, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
-    const grate = this.keep(new THREE.MeshStandardMaterial({ map: this.keep(grateTexture()), metalness: 0.7, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
-    const tissueMat = this.keep(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2, sheen: 0.5 }));
+    const lime = keep(new THREE.MeshPhysicalMaterial({ color: '#5f9a2a', roughness: 0.45, clearcoat: 0.5 }));
+    const limeCut = keep(new THREE.MeshStandardMaterial({ color: '#c9dc6a', roughness: 0.6 }));
+    const cable = keep(new THREE.MeshStandardMaterial({ color: '#202020', roughness: 0.6 }));
+    const whiteCable = keep(new THREE.MeshStandardMaterial({ color: '#e8e8e4', roughness: 0.6 }));
+    const tubeGlow = keep(new THREE.MeshBasicMaterial({ map: keep(tubeLightGlowTexture()), color: '#dff0ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const wet = keep(new THREE.MeshPhysicalMaterial({ color: '#30261c', alphaMap: keep(wetPatchTexture()), transparent: true, opacity: 0.32, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+    const grate = keep(new THREE.MeshStandardMaterial({ map: keep(grateTexture()), metalness: 0.7, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+    const tissueMat = keep(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2, sheen: 0.5 }));
     const tissueCols = ['#ffffff', '#ffd6e4', '#d7ecfb', '#fff1c4', '#e0f5d8'];
 
-    const posters = this.keep(paintPosters());
-    const posterMat = atlasInstanced(this.keep(new THREE.MeshStandardMaterial({ map: posters, roughness: 0.55 })), 4, 2);
-    const clockFace = this.keep(clockTexture());
-    const clockMat = this.keep(new THREE.MeshPhysicalMaterial({ map: clockFace, roughness: 0.2, clearcoat: 1 }));
+    const posters = keep(paintPosters());
+    const posterMat = atlasInstanced(keep(new THREE.MeshStandardMaterial({ map: posters, roughness: 0.55 })), 4, 2);
+    const clockFace = keep(clockTexture());
+    const clockMat = keep(new THREE.MeshPhysicalMaterial({ map: clockFace, roughness: 0.2, clearcoat: 1 }));
 
     // ---- shared geometry
-    const counterGeo = this.keep(
+    const counterGeo = keep(
       G.sweepX(
         [
           [-0.8, 0], [-0.22, 0], [-0.22, 0.1], [-0.155, 0.1], [-0.155, 0.93],
@@ -318,9 +278,9 @@ export class MaxwellDressing {
         1
       ).translate(-(SW - 0.4) / 2, 0, 0)
     );
-    const backGeo = this.keep(G.sweepX([[-2.86, 0], [-2.2, 0], [-2.2, 0.08], [-2.16, 0.08], [-2.16, BT - 0.03], ...arc(-2.16 + 0.02, BT - 0.02, 0.02, -Math.PI / 2, Math.PI / 2, 4), [-2.86, BT], [-2.86, BT + 0.35], [-2.89, BT + 0.35], [-2.89, 0]], 2.2, [0, 1, 2, 3, 4, 10, 11, 12, 13], 1, 1).translate(-0.9, 0, 0));
+    const backGeo = keep(G.sweepX([[-2.86, 0], [-2.2, 0], [-2.2, 0.08], [-2.16, 0.08], [-2.16, BT - 0.03], ...arc(-2.16 + 0.02, BT - 0.02, 0.02, -Math.PI / 2, Math.PI / 2, 4), [-2.86, BT], [-2.86, BT + 0.35], [-2.89, BT + 0.35], [-2.89, 0]], 2.2, [0, 1, 2, 3, 4, 10, 11, 12, 13], 1, 1).translate(-0.9, 0, 0));
     const kickGeo = new THREE.BoxGeometry(SW - 0.42, 0.1, 0.02);
-    this.keep(kickGeo);
+    keep(kickGeo);
     const pane = (w: number, h: number) => G.cached(`pane${w.toFixed(3)}:${h.toFixed(3)}`, () => new THREE.PlaneGeometry(w, h));
     const rod = (L: number, r = 0.009) => G.cached(`rod${L}:${r}`, () => new THREE.CylinderGeometry(r, r, L, 8));
     const trayGeo = G.roundBoxGeo(0.32, 0.03, 0.26, 0.008, 2);
@@ -339,10 +299,10 @@ export class MaxwellDressing {
     const lamGeo = G.cached('laminate', () => curl(0.2, 0.2, 0.012).translate(0, 0, 0.0012));
     const lamBack = G.cached('laminateback', () => curl(0.215, 0.215, 0.012));
     const tapeGeo = G.cached('tape', () => new THREE.PlaneGeometry(0.05, 0.018));
-    const tapeMat = this.keep(new THREE.MeshPhysicalMaterial({ color: '#f4f1e4', transparent: true, opacity: 0.55, roughness: 0.35, clearcoat: 0.5, depthWrite: false }));
+    const tapeMat = keep(new THREE.MeshPhysicalMaterial({ color: '#f4f1e4', transparent: true, opacity: 0.55, roughness: 0.35, clearcoat: 0.5, depthWrite: false }));
     const plateCellGeo = G.cached('plate', () => new THREE.PlaneGeometry(0.16, 0.08));
     // an open-fronted cabinet: sides, roof, plinth and back (the door glass closes it)
-    const fridgeShell = this.keep(
+    const fridgeShell = keep(
       G.mergeAll([
         G.roundBoxGeo(0.05, 1.86, 0.64, 0.012, 2).clone().translate(-0.305, 0.93, 0),
         G.roundBoxGeo(0.05, 1.86, 0.64, 0.012, 2).clone().translate(0.305, 0.93, 0),
@@ -351,7 +311,7 @@ export class MaxwellDressing {
         new THREE.BoxGeometry(0.62, 1.86, 0.03).translate(0, 0.93, -0.305),
       ])
     );
-    const doorFrame = this.keep(frameGeo(0.6, 1.5, 0.045, 0.035));
+    const doorFrame = keep(frameGeo(0.6, 1.5, 0.045, 0.035));
     const fridgeBack = G.cached('fridgeback', () => new THREE.PlaneGeometry(0.54, 1.42));
     const fridgeShelf = G.wireShelfGeo(0.54, 0.46, 16);
     const headerGeo = G.cached('fheader', () => new THREE.PlaneGeometry(0.6, 0.2));
@@ -380,10 +340,9 @@ export class MaxwellDressing {
     const hookRail = (L: number) => G.cached(`rail${L}`, () => new THREE.CylinderGeometry(0.008, 0.008, L, 8).rotateZ(Math.PI / 2));
 
     const tmp = new THREE.Matrix4();
-    const whiteCables: THREE.BufferGeometry[] = [];
-    const blackCables: THREE.BufferGeometry[] = [];
-    for (const U of units) {
-      if (U.closed || U.provision) continue;
+    const X = makeBayExtras(keep, M, units);
+    const dress = (S: Scatter, U: MaxwellUnit, steam: SteamSource[], whiteCables: THREE.BufferGeometry[], blackCables: THREE.BufferGeometry[]) => {
+      if (U.closed || U.provision) return;
       const theta = U.row.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
       const base = trs(U.row.frontX, F, U.lz, 0, theta, 0);
       const at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => tmp.copy(base).multiply(trs(x, y, z, rx, ry, rz, sx, sy, sz));
@@ -400,7 +359,7 @@ export class MaxwellDressing {
       // ---------------- counter, kick plate, back worktop
       S.add(counterGeo, M.steel, at(0, 0, 0), { shadow: true });
       S.add(kickGeo, kick, at(0, 0.05, -0.215));
-      if (pk !== 'fridge_drinks') S.add(backGeo, M.steelWet, at(0.2, 0, 0), { shadow: true });
+      if (pk !== 'fridge_drinks') S.add(backGeo, M.steelWet, at(-0.12, 0, 0), { shadow: true });
 
       // laminated photo menus taped on the counter front (the stall's own dishes)
       {
@@ -415,8 +374,8 @@ export class MaxwellDressing {
         }
       }
       // unit number and NEA licence plates on the left pilaster face
-      S.add(plateCellGeo, plateMat, at(-SW / 2 + 0.17, 2.32, 0.083), { cell: units.indexOf(U) * 2, near: MID });
-      S.add(plateCellGeo, plateMat, at(-SW / 2 + 0.17, 2.2, 0.083), { cell: units.indexOf(U) * 2 + 1, near: MID });
+      S.add(plateCellGeo, plateMat, at(-SW / 2 + 0.07, 2.12, 0.063), { cell: units.indexOf(U) * 2, near: MID });
+      S.add(plateCellGeo, plateMat, at(-SW / 2 + 0.07, 2.0, 0.063), { cell: units.indexOf(U) * 2 + 1, near: MID });
 
       // ---------------- display case / sneeze guard
       const wide = pk === 'padang' || pk === 'trays' || pk === 'rojak' || pk === 'oyster';
@@ -637,9 +596,6 @@ export class MaxwellDressing {
         // cable from the fan up into the ceiling
         whiteCables.push(G.tubeAlong([pt(fx - side * 0.02, fy, fz), pt(fx - side * 0.02, fy + 0.3, fz + 0.1), pt(fx - side * 0.02, 2.96, fz + 0.3)], 0.005, 12));
       }
-      S.add(battenGeo, M.whitePaint, at(0, 2.91, -1.2));
-      S.add(tubeGeo, M.tube, at(0, 2.88, -1.2));
-      S.add(glowGeo, tubeGlow, at(0, 2.86, -1.2), { renderOrder: 4 });
       // a loose cable down the back wall to the worktop sockets
       {
         blackCables.push(G.tubeAlong([pt(0.95, 2.95, -2.9), pt(1.0, 2.2, -2.91), pt(0.9, 1.4, -2.9), pt(0.8, BT + 0.4, -2.9)], 0.006, 16));
@@ -715,15 +671,70 @@ export class MaxwellDressing {
       }
 
       // drain grate along the stall front and the odd wet patch on the floor
-      // (the drain grating and the wet patches are part of the floor now: hallFloor.ts)
-      void grateGeo; void grate;
+      // (the drain grating, wet patches and tube lights are the floor's and the bay shell's now)
+      void grateGeo; void grate; void battenGeo; void tubeGeo; void glowGeo; void tubeGlow;
       if (drinks || r() < 0.3) {
         const s = 0.6 + r() * 0.9;
         if (false as boolean) S.add(wetGeo, wet, at((r() - 0.5) * 1.6, 0.01, 0.5 + r() * 0.6, 0, r() * 6, 0, s, 1, s * (0.6 + r() * 0.6)), { renderOrder: 1 });
       }
       // flies? no. A stall-front tissue on the counter for chope is part of the table dressing.
+      dressBayExtras(S, X, U, at, SMALL, MID);
       void halal;
-    }
+    };
+    return { dress, M, food, tissueMat, tissueCols, whiteCable, cable, extras: X };
+}
+
+export class MaxwellDressing {
+  readonly root = new THREE.Group();
+  private scatter = new Scatter(mxZone);
+  private zones = new Uint8Array(MX_ZONE_COUNT);
+  private lod: { zone: number; small: number; mid: number; relief: number };
+  private steam: Steam | null = null;
+  private owned: (THREE.Material | THREE.Texture | THREE.BufferGeometry)[] = [];
+  private probe: { cube: THREE.WebGLCubeRenderTarget; pm: THREE.WebGLRenderTarget | null; at: number; done: number } | null = null;
+  private stats = { meshes: 0, instances: 0, triangles: 0, buildMs: 0 };
+  private _cam = new THREE.Vector3();
+  private _inv = new THREE.Matrix4();
+
+  /**
+   * tier: the graphics tier (low / medium / high...); stand-in: the hall's simple stall props and
+   * table food, one child group per zone (`userData.mxZone`), shown where the dressing is not.
+   */
+  constructor(tier: string, private standIn: THREE.Object3D | null = null) {
+    this.lod = TIER_LOD[tier] ?? (tier.startsWith('ultra') || tier === 'epic' ? TIER_LOD.high : TIER_LOD.medium);
+    SMALL = this.lod.small;
+    MID = this.lod.mid;
+    TABLE_LOD.relief = this.lod.relief;
+    TABLE_LOD.small = this.lod.small;
+    TABLE_LOD.mid = this.lod.mid;
+    this.root.name = 'maxwellDressing';
+    this.root.position.set(MAXWELL_CENTER_X, 0, MAXWELL_CENTER_Z);
+    this.root.rotation.y = MAXWELL_ROT_Y;
+    this.root.updateMatrixWorld(true);
+    this.root.matrixAutoUpdate = false;
+    const t0 = performance.now();
+    this.build();
+    this.stats.buildMs = Math.round(performance.now() - t0);
+  }
+
+  info() {
+    return { ...this.stats, probe: !!this.probe?.pm, zones: this.zones.join(''), live: this.scatter.live() };
+  }
+
+  private keep<T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T): T {
+    this.owned.push(x);
+    return x;
+  }
+
+  private build() {
+    const S = this.scatter;
+    const units = maxwellStallLayout(MAXWELL_HERO_STALLS);
+    const steam: SteamSource[] = [];
+    const D = makeBayDresser((x) => this.keep(x), units);
+    const { M, food, tissueMat, tissueCols, whiteCable, cable } = D;
+    const whiteCables: THREE.BufferGeometry[] = [];
+    const blackCables: THREE.BufferGeometry[] = [];
+    for (const U of units) D.dress(S, U, steam, whiteCables, blackCables);
 
     // cables: one merged mesh per colour
     for (const [list, mat] of [[whiteCables, whiteCable], [blackCables, cable]] as const) {
@@ -953,7 +964,7 @@ function paintPosters(): THREE.CanvasTexture {
     const posters: [string, string, string, string][] = [
       ['RETURN YOUR TRAY', '请自行归还托盘', 'Keep our tables clean for the next diner', '#1f6f9a'],
       ['NO SMOKING', '禁止吸烟 · Dilarang Merokok', 'Fine up to $1,000', '#c8161d'],
-      ['PAYNOW ACCEPTED', '可用电子付款', 'Scan at the counter · Cash also OK', '#6b2a8a'],
+      ['E-PAYMENT ACCEPTED', '可用电子付款', 'Scan at the counter · Cash also OK', '#6b2a8a'],
       ['SELF-SERVICE', '自助取餐 · Layan Diri', 'Please wait for your number', '#2e7d32'],
       ['NO CHOPE AT PEAK', '高峰时间请勿霸位', 'Be kind, share the table lah', '#e07b00'],
     ];
