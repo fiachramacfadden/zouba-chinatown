@@ -135,7 +135,6 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
       for (let k = 0; k < 3; k++) PL(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 5), blackIron, 0.12 + k * 0.22, BT + 0.4, -2.35, 0.6);
       PL(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 6), stainless, -0.5, BT + 0.18, -2.45);
       PL(new THREE.BoxGeometry(0.4, 0.1, 0.3), M.yellowNoodle, -0.85, CT + 0.05, -0.45);
-      for (let k = 0; k < 8; k++) PL(new THREE.SphereGeometry(0.035, 6, 4), M.white, -0.45 + (k % 4) * 0.07, CT + 0.04, -0.5 + Math.floor(k / 4) * 0.08);
       stackBowls(0.45, -0.45);
       H.puffs(0.35, -2.45, 1.2, 3);
       break;
@@ -143,10 +142,8 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
     case 'chicken': {
       const duck = /duck|roast|烧|鸭/i.test(def.en + (def.cn ?? ''));
       const m = duck ? duckMat : chickenMat;
-      for (let k = 0; k < 4; k++) {
-        PL(new THREE.SphereGeometry(0.11, 6, 4), m, -0.95 + k * 0.27, CT + 0.63, -0.45, 0, 0, 0.2);
-        PL(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 4), blackIron, -0.95 + k * 0.27, CT + 0.86, -0.45);
-      }
+      // the hanging birds are left to the close-up dressing: from afar a ball reads as a ball, not a bird
+      void m;
       PL(new THREE.BoxGeometry(1.25, 0.04, 0.04), stainless, -0.55, CT + 1.01, -0.45);
       PL(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 6), M.wood, 0.55, CT + 0.04, -0.45);
       PL(new THREE.BoxGeometry(0.2, 0.01, 0.09), stainless, 0.6, CT + 0.09, -0.42);
@@ -218,7 +215,6 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
       if (pk === 'prata') {
         for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 6), M.prataMat, 0.22 + k * 0.25, CT + 0.114, -0.45 + (k - 0.5) * 0.1);
         PL(new THREE.BoxGeometry(0.5, 0.04, 0.34), stainless, -0.7, CT + 0.02, -0.45);
-        for (let k = 0; k < 10; k++) PL(new THREE.SphereGeometry(0.045, 6, 4), M.dough, -0.88 + (k % 5) * 0.09, CT + 0.07, -0.52 + Math.floor(k / 5) * 0.12);
       } else {
         PL(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 6), M.golden, 0.35, CT + 0.14, -0.45, 0, 0, Math.PI / 2);
         [M.white, M.orangeSoup, M.red].forEach((mm, k) => {
@@ -240,10 +236,7 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
       PL(new THREE.CylinderGeometry(0.4, 0.34, 0.45, 6), M.copper, 0.35, BT + 0.225, -2.45);
       PL(new THREE.TorusGeometry(0.38, 0.05, 3, 8), M.cloth, 0.35, BT + 0.45, -2.45, Math.PI / 2);
       PL(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 6), M.copper, 0.35, BT + 0.47, -2.45);
-      const heap = new THREE.SphereGeometry(0.2, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2);
-      heap.scale(1.4, 0.5, 0.8);
-      PL(heap, M.yellowRice, -0.65, CT + 0.02, -0.45);
-      for (let k = 0; k < 5; k++) PL(new THREE.SphereGeometry(0.05, 6, 4), M.brownMeat, -0.3 + k * 0.05, CT + 0.04, -0.4 - (k % 2) * 0.08);
+      PL(new THREE.BoxGeometry(0.56, 0.05, 0.32), stainless, -0.65, CT + 0.025, -0.45); // the rice tray, its heap left to the close-up dressing
       H.puffs(0.35, -2.45, 1.5, 1);
       break;
     }
@@ -287,11 +280,6 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
         for (let k = 0; k < 9; k++) PL(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 6), k % 2 ? M.canePale : M.caneGreen, -1.18 + (k % 3) * 0.05, 0.85, -0.95 - Math.floor(k / 3) * 0.05, 0.08, 0, -0.12);
         for (let k = 0; k < 2; k++) PL(new THREE.CylinderGeometry(0.045, 0.035, 0.3, 6), M.plastic, -0.4 + k * 0.12, CT + 0.15, -0.4);
       } else {
-        for (let k = 0; k < 11; k++) {
-          const co = new THREE.SphereGeometry(0.1, 6, 4);
-          co.scale(1, 1.15, 1);
-          PL(co, M.coconut, -0.9 + (k % 5) * 0.2 + (k > 4 ? 0.1 : 0), CT + 0.1 + (k > 4 ? 0.14 : 0), -0.5 + (k % 2) * 0.08);
-        }
         PL(new THREE.BoxGeometry(0.4, 0.06, 0.3), M.wood, 0.55, CT + 0.03, -0.45);
         PL(new THREE.BoxGeometry(0.3, 0.01, 0.06), stainless, 0.55, CT + 0.07, -0.45);
       }
@@ -312,8 +300,6 @@ export function emitBayFarKit(PL: FarPL, U: MaxwellUnit, H: FarHooks) {
       PL(new THREE.BoxGeometry(0.2, 0.14, 0.2), M.ice, 0.45, CT + 0.4, -0.45);
       PL(new THREE.TorusGeometry(0.12, 0.015, 3, 8), stainless, 0.65, CT + 0.45, -0.45, 0, Math.PI / 2);
       PL(new THREE.CylinderGeometry(0.1, 0.07, 0.08, 6), M.white, 0.45, CT + 0.04, -0.3);
-      const heap = new THREE.SphereGeometry(0.09, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2);
-      PL(heap, M.ice, 0.45, CT + 0.08, -0.3);
       [M.syrupRed, M.syrupGreen, M.syrupBrown, M.syrupRed].forEach((mm, k) => PL(new THREE.CylinderGeometry(0.035, 0.035, 0.24, 6), mm, -0.1 + k * 0.08, CT + 0.12, -0.62));
       [M.brownMeat, M.yellowNoodle, M.syrupGreen, M.dough, M.syrupRed, M.white].forEach((mm, k) => {
         PL(new THREE.CylinderGeometry(0.08, 0.07, 0.1, 6), M.plastic, -0.95 + (k % 3) * 0.18, CT + 0.05, -0.52 + Math.floor(k / 3) * 0.17);

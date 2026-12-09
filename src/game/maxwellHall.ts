@@ -712,12 +712,10 @@ export function buildMaxwellHall(mg: THREE.Group, stallConfigs: MaxwellStallConf
         g.fillStyle = '#9aa4ad';
         g.fillRect(0, y0, 128, 3);
       }
-      g.fillStyle = '#c62828';
+      // the header band without lettering: from afar it reads as the brand strip; the words are the close-up
+      // dressing's (a painted 'ICE COLD' was legible from across the aisle and looked like a sticker on a box)
+      g.fillStyle = '#b5161b';
       g.fillRect(0, 0, 128, 22);
-      g.fillStyle = '#fff';
-      g.font = 'bold 15px Arial';
-      g.textAlign = 'center';
-      g.fillText('ICE COLD', 64, 16);
     });
   const fridgeInteriorMat = new THREE.MeshStandardMaterial({ map: fridgeInteriorTex, emissive: '#ffffff', emissiveMap: fridgeInteriorTex, emissiveIntensity: 0.45, roughness: 0.3 });
   fridgeInteriorMat.name = 'mxFridgeFront';

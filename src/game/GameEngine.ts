@@ -2430,6 +2430,7 @@ export class GameEngine {
       this.applyPropShadows();
       // the city's texture files are in (or 8 s have passed): the first frame shows them, not blanks
       await ktxIdle();
+      this.updateMaxwellDressing(0, true);
       const world = await this.warmPass();
       this.drawOnce = true;
       await world.uploads;
@@ -2925,9 +2926,11 @@ export class GameEngine {
   private mxDressing: MaxwellDressing | null = null;
   private mxDressingFrames = 0;
   private mxProbeTod = '';
-  private updateMaxwellDressing(t: number) {
+  private updateMaxwellDressing(t: number, early = false) {
     const lod = this.city?.maxwellStallLod;
-    if (!lod || !this.gpuReady) return;
+    // early: called from the warm-up, so a start near the hall shows the dressing from its first frame
+    // (its programs compile in the same warm pass) instead of the far stand-ins for the length of the warm-up
+    if (!lod || (!this.gpuReady && !early)) return;
     const c = this.camera.position;
     const d = Math.hypot(c.x - MX_CX, c.z - MX_CZ);
     if (!this.mxDressing && d < DRESS_RANGE) {

@@ -3,6 +3,7 @@
 #
 #   tools/gates/run.sh <gate...>      gates: open openA openB openC openD jack_all learn order
 #                                            first10 bus_ride missions lessons radio story ui ai boot
+#                                            maxwell_standins maxwell_standins_sw (Metal / SwiftShader)
 #   tools/gates/run.sh all            the standard set (everything except missions and boot)
 #
 # Each gate runs through withbrowser.sh (3 slots per machine), with a 295 s limit and up to three
@@ -89,6 +90,8 @@ for g in "$@"; do case $g in
   bus_ride)  run bus_ride tools/gates/bus_ride.mjs ;;
   missions)  LIM=1200 run missions tools/gates/missions.mjs ;;
   boot)      run boot tools/gates/boot.mjs ;;
+  maxwell_standins) run maxwell_standins tools/gates/maxwell_standins.mjs ;;
+  maxwell_standins_sw) ZB_SOFTWARE_GL=1 run maxwell_standins_sw tools/gates/maxwell_standins.mjs ;;
   lessons)   tests_env "$ZB_URL/?title" lessons tests/lessons_check.mjs ;;
   radio)     tests_env "$ZB_URL/?title" radio tests/radio_check.mjs ;;
   story)     LIM=560 tests_env "$ZB_URL" story tests/story_check.mjs ;;
