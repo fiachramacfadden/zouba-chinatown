@@ -79,3 +79,8 @@ Reference photos are looked at only. Nothing from them goes into the repo: `obje
 crop boxes (`refCrops`), and `ZB_REFS=<refs checkout> python3 tools/workshop/sheet.py <object>`
 pastes the crops beside the render in `out/workshop/<object>/sheet-with-refs.jpg`, which is not
 committed.
+
+`kioskRow` places the six kiosk variants, the shut one, dressing kits and fascias at the street's
+4.5 m pitch (`entries/kioskRow.ts`). `gamesheet.py <spec.json> <out.jpg>` builds a sheet from game
+frames (`tools/audit/capture.mjs`, which takes `ZB_QUERY`, `ZB_W` / `ZB_H` and per-view `dump`) beside
+look-only crops of the photographs (`ZB_REFS`), both sides under 2000 px.

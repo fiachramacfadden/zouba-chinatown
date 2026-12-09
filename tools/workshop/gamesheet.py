@@ -96,6 +96,10 @@ def main():
     for h, dr in blocks:
         dr(sheet, y)
         y += h
+    # both sides under 2000 px
+    if max(sheet.size) > 1990:
+        k = 1990 / max(sheet.size)
+        sheet = sheet.resize((int(sheet.width * k), int(sheet.height * k)), Image.LANCZOS)
     q = 88
     while True:
         sheet.save(out, quality=q, optimize=True)

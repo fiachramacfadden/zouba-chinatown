@@ -39,6 +39,21 @@ below disagree, the note is current.
 
 All of them together on a street: workshop scene `street_set`, sheet `shots/street_set.jpg`.
 
+## Third pass (2026-12-09): a street of stalls, and the objects in the game
+
+- **Pagoda St stalls** (ledger row 1): six kiosk variants and a shut one (`KIOSK_VARIANTS` in
+  `objects/kiosk.ts`), eight dressing kits (`objects/stallDressing.ts`: cartons, trolley, tarps,
+  stool, crate, umbrella or broom, the stall-holder's things), ten painted fascias plus the baked one
+  (`objects/kioskFascia.ts`); 66 kiosks on Pagoda St, no neighbour sharing a variant, kit or name.
+  Note: `notes/stalls.md`. Workshop scene `kioskRow`.
+- **In the game behind `?heroObjects=1`**: kiosks, A-frames, kumquats and the photographed
+  barrel-lantern strings (New Year only), steel and island bollards, the bus-stop kit. Note:
+  `notes/wiring.md` (what replaces what, what is not wired and why).
+- Sheets with game frames beside the dated photographs: `sheets/stalls_street.jpg`,
+  `sheets/stalls_variety.jpg`, `sheets/wired_objects.jpg` (`tools/workshop/gamesheet.py`; game frames
+  from `tools/audit/capture.mjs`). Unlike `shots/`, these sheets carry small look-only crops of the
+  photographs with their credits, as the ledger's audit sheets do; no photo file is in the repo.
+
 ## 1. Heritage lamp post with swan-neck lanterns (Pagoda St, Trengganu St)
 
 Code: `src/game/objects/heritageLamp.ts`; surfaces: `tools/workshop/bake/recipes/heritageLamp.ts`;
