@@ -2715,8 +2715,8 @@ export default function App() {
           setProgressionMode(next);
           showSubtitle(
             next === 'speak-unlock'
-              ? 'Speak-to-Unlock enabled — speak Mandarin to unlock actions.'
-              : 'Free Roam enabled.'
+              ? 'Learn to unlock: actions open as you learn their words.'
+              : 'Free roam: everything is open.'
           );
         }}
         onFastTravel={(lat, lng, label, targetYaw) => {
