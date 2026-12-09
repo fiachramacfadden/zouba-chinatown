@@ -74,7 +74,8 @@ const TopRight: React.FC = () => {
   const stars = w?.stars ?? 0;
   return (
     <div id="hud-top-right" className="zb-halo fixed top-3 right-4 z-30 flex flex-col items-end pointer-events-none select-none" style={{ ...QUIET_ZOOM, fontFamily: SANS }}>
-      <div className="zb-num" style={{ fontSize: 13, fontWeight: 500, lineHeight: 1, color: 'var(--zb-text-2)' }}>{clock}</div>
+      {/* white, not grey: grey on a bright sky all but vanished */}
+      <div className="zb-num" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1, color: 'var(--zb-text)', opacity: 0.88 }}>{clock}</div>
       {/* the police are after you: 警 and how hard they are looking (1 to 5). The game's own mark, and a character learned by seeing it. */}
       {stars > 0 && (
         <div id="hud-wanted" data-testid="hud-wanted" data-count={stars} className="vh-wanted" role="status" aria-label={`Police alert, level ${stars} of 5`}>
