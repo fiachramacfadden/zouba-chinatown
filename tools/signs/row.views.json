@@ -37,7 +37,7 @@
   "pitch": 13,
   "h": 1.7,
   "fov": 62,
-  "wait": 25000,
+  "wait": 70000,
   "night": true
  },
  {
@@ -48,7 +48,7 @@
   "pitch": 13,
   "h": 1.7,
   "fov": 62,
-  "wait": 25000,
+  "wait": 30000,
   "night": true
  },
  {
@@ -59,7 +59,7 @@
   "pitch": 13,
   "h": 1.7,
   "fov": 62,
-  "wait": 25000,
+  "wait": 30000,
   "night": true
  }
 ]

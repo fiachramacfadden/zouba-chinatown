@@ -171,7 +171,7 @@
  ],
  "refs": [
   {
-   "page": "https://commons.wikimedia.org/wiki/File:Sign_Fragrance.JPG",
+   "page": "refs-lookonly set4/shop_signs/shop_signs_06.jpg (a Wikimedia Commons photograph of a bak kwa shop's vertical sign; its page is in that branch's set4/REFS.md)",
    "date": "2005",
    "licence": "CC BY-SA 4.0",
    "note": "vertical red light box: frame, face, stacked brush characters"
@@ -200,5 +200,6 @@
   "The arms, plates and conduit of the box and the bar, stay and eyes of the board are standard fixings; in the photographs they are mostly hidden behind downpipes.",
   "The painted board shows the shop name and its English a word per line; the trade columns and the house number of the Temple St board are not invented.",
   "Both faces carry the same print; the board does not swing."
- ]
+ ],
+ "refsDoc": "docs/signs/REFS.md"
 }

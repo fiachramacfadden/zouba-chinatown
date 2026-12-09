@@ -580,7 +580,11 @@ export async function buildShophouseLayer(
   const replaced: Ring[] = [];
   const replacedSrc: Ring[] = [];
   const colliders: Ring[] = [];
-  const atl = buildShopAtlases();
+  // Shop signs (src/game/signs): real sign types with their own lettering. They need the bundled sign
+  // typefaces; if those fail to load the old flat boards are drawn instead (a canvas would silently
+  // letter the new signs in a fallback face).
+  const newSigns = await loadShopSignFonts();
+  const atl = buildShopAtlases(!newSigns);
 
 
   // ---- spatial lookups: every footprint (for party-wall tests) and every road segment
@@ -694,10 +698,7 @@ export async function buildShophouseLayer(
       return (localStorage.getItem('zb.gfx.auto') ?? '').startsWith('low');
     } catch { return false; }
   })();
-  // Shop signs (src/game/signs): real sign types with their own lettering. They need the bundled sign
-  // typefaces; if those fail to load the old flat boards are drawn instead (a canvas would silently
-  // letter the new signs in a fallback face).
-  const signLayer = (await loadShopSignFonts()) ? new SignLayer({ low: lowTier }) : null;
+  const signLayer = newSigns ? new SignLayer({ low: lowTier }) : null;
   const partInst = new Map<PartName, { m: number[]; c: number[] }[]>();
   const unitSinks: UnitSinks = {
     plaster: plasterB, trim: trimB, glass: glassRoomB, tile: tileB, backlit: backlitB, prop: propB,
@@ -2165,7 +2166,7 @@ export async function buildShophouseLayer(
     const k = group.userData.lodScale as number;
     if (signLayer) {
       signLayer.setLodScale(k);
-      signLayer.setNight(FACADE_NIGHT.value);
+      signLayer.setNight((window as unknown as { __zb?: { timeOfDay?: string } }).__zb?.timeOfDay === 'night' ? 1 : 0);
       signLayer.update(x, z);
     }
     for (const c of farChunks) {

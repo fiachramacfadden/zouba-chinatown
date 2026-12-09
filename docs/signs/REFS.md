@@ -21,7 +21,7 @@ Wikimedia Commons, read from the `refs-lookonly` branch (`set4/shop_signs/`, wit
 | Page | Date | Licence | What it shows |
 |---|---|---|---|
 | https://commons.wikimedia.org/wiki/File:Lim_Chee_Guan_sign.jpg | 2013-03-29 | CC0 | bak kwa shop fascia from below: dark red board, brass channel letters about 80 mm deep carrying exposed neon tube, a smaller line of plain raised letters under them, spot lamp on the canopy edge, fluorescent tubes under the canopy, awning valance lettered in gold roman capitals with brush characters beside; a second board inside with gilt brush characters left to right |
-| https://commons.wikimedia.org/wiki/File:Sign_Fragrance.JPG | 2005 | CC BY-SA 4.0 | vertical red light box, yellow brush characters with a dark outline, pale blue frame about 40 mm wide, round logo box above, fixed to the pilaster beside a downpipe |
+| refs-lookonly set4/shop_signs/shop_signs_06.jpg (a Wikimedia Commons photograph of a bak kwa shop's vertical sign; its page is in that branch's set4/REFS.md) | 2005 | CC BY-SA 4.0 | vertical red light box, yellow brush characters with a dark outline, pale blue frame about 40 mm wide, round logo box above, fixed to the pilaster beside a downpipe |
 | https://commons.wikimedia.org/wiki/File:Singapore_(SG),_China_Town,_Pagoda_Street_--_2019_--_4505.jpg | 2019-11-04 | CC BY-SA 4.0 | vertical blue light box on two arms, white stacked characters, English reading down the edge |
 | https://commons.wikimedia.org/wiki/File:Temple_Street_shophouse.JPG | 2006-05 | CC BY 2.5 | tall painted board (about 0.6 x 3.6 m) on the corner pier at second-storey height: white brush characters on red, two columns of smaller trade characters, the English name one word per line in a serif, the house number at the foot; a white vertical board with stacked letters beside it |
 | https://commons.wikimedia.org/wiki/File:Shops_along_South_Bridge_Road,_Singapore_-_20120103-02.jpg | 2012-01-03 | CC BY-SA 3.0 | raised black brush characters fixed straight to the plaster: two large on the parapet read right to left, a row of six on the frieze read right to left, a column of six down the wall between the windows; English painted in condensed sans capitals on the beam; four characters in a sunk panel on the pier of the five-foot way |
@@ -132,3 +132,95 @@ tile close up: 4 samplers; hardware is the one shared `signkit` set: 4 samplers.
 | # | Type | Sheet | Geometry | Surface |
 |---|---|---|---|---|
 | 1 | Carved board | `shots/signCarved.jpg` | board 50 mm thick in a mitred ogee frame, tilted 6 degrees forward on two iron foot brackets, held by two hooked stays through eye bolts; optional tube batten on conduit arms | lacquer with grain and age crackle, 9 mm V-cut characters, gold leaf over red bole, thinning on the arrises and dulling with age, dirt in the cuts, dust on the top |
+| 2 | Painted fascia | `shots/signFascia.jpg` | sheet on battens 34 mm deep with a folded edge trim, two strap brackets with bolts to the wall, optional tube batten | signwriter's enamel: one-coat lettering running thin, drop shade, border line; chalking from the top down, sheet joints, screw heads with rust blooms and streaks, flaking at the edges of old boards, dirt runs |
+| 3 | Light box | `shots/signLightbox.jpg` | aluminium box 180 mm deep, 42 mm face frame with a retaining lip, flashing over the top, two angle brackets and bolts, conduit from the wall into one end | glossy acrylic with printed lettering, sheet joints about every 1.22 m, yellowing, dirt under the flashing, insects along the bottom inside, lifting vinyl edges; night: bands along each tube, dim ends, a failing tube on old boxes |
+| 4 | Raised letters | `shots/signLetters.jpg` | every letter a solid (face and returns) built from the traced outline of the painted lettering: brass channel letters 60 mm deep, flat-cut letters 12 to 20 mm on 15 mm studs, cast characters 25 mm proud on the plaster; panel with an edge trim | brass tarnishing with age, painted panel or plaster with rain stain under each letter and a contact shadow behind it; night: spot-lamp wash and halo (metal), lit faces (acrylic) |
+| 5 | Vertical projecting sign | `shots/signVertical.jpg` | double-sided. Box: 160 mm thick, framed both faces, cap, two square-tube arms on bolted wall plates, conduit. Board: 30 mm board in a trim, hung by two eyes from an iron bar with a raking stay, tied back at the foot | as the light box, or as the painted fascia; characters stacked and spaced to the height, English a word per line beneath, or its letters stacked where there is no Chinese name |
+| 6 | Pillar signs | `shots/signPillar.jpg` | paint: a face on the pier; tile: glazed tiles 9 mm proud with a rounded edge; plaque: 5 mm plate on four stand-off caps | thin paint on rough plaster worn away low down; tiles with grout, crazing, tone differences; acrylic plate |
+| 7 | Valance and banner | `shots/signValance.jpg` | valance: a scalloped strip hanging from the awning's edge with a slight wave; banner: a sheet bellying between four cord ties, eyelets in the hem | woven canvas fading in patches with dirt runs; coated PVC with fold creases |
+| 8 | Small signs | `shots/signSmall.jpg` | cards that curl at the corners, taped; a cardboard sign on a cord and hook | paper and corrugated card; opening hours, a "we accept" card with invented payment marks, price cards, "closed" |
+
+`shots/row.jpg` shows eight neighbouring shopfronts on Mosque Street in the game itself, before and
+after, by day and by night, with the district numbers.
+
+## 5. Which shop gets which sign
+
+`spec.ts mainSign` reads the shop record (trade, Chinese and English name, colours, the surveyed
+mount, whether it is lit, its lettering style) and picks the main sign:
+
+- a name in traditional characters (or an old trade whose name has no simplified character) on a
+  dark or red ground with gold lettering: carved board, right to left when traditional;
+- such a name on a pale ground mounted on the facade: cast characters on the plaster, right to left;
+- records marked lit, and convenience shops, clinics, pharmacies and the like: light box;
+- provision shops, eating houses, tailors, hardware and other old trades: hand-painted fascia;
+- hotels, bars, offices, cafes and shops lettered in English: mostly raised letters, some boards and boxes;
+- restaurants with a simplified Chinese name: printed boxes and vinyl boards as on Mosque St, some cut letters, some painted.
+
+`secondarySigns` adds the vertical sign where the survey recorded a projecting sign, the valance
+where the name was on an awning, the name down the pier for carved-board shops and some old trades
+(a door plaque for some others), and the notices at the door of open shops. Counts per type are in
+the table printed by `node tools/signs/check.mjs` and, for the built district, in `shots/row.jpg`.
+
+Shop names are exactly those of the records. Nothing else is invented on a name sign: no telephone
+numbers, unit numbers or trade lines (the records hold none), and "Est." only where the record has it.
+
+## 6. In the game: levels of detail and cost
+
+`layer.ts`. Far (beyond 22 m): the far level of every sign merged into two meshes per 64 m ground
+cell (faces, hardware); all faces share one atlas of 2048 x 2048 painted a few faces a frame after
+the world is up. Paper notices and door plaques have no far level. Near: a sign within 22 m gets
+its own textures at 140 px/m and its level-1 geometry, within 7 m at 300 px/m and level 0; a face
+is painted in steps of about 3.5 ms a frame and its textures are freed when the player moves on.
+The low tier has no close-up level and a 1024 x 2048 atlas. The measured totals, before and after,
+are printed on `shots/row.jpg` and in the last section of this file.
+
+At most 4 samplers per material (face: albedo, normal, ORM, detail; hardware: the same four of
+`signkit`), within the limit of 5.
+
+## 7. Numbers
+
+Measured in the running game by `tools/signs/row.mjs` (whole district build, software renderer;
+`shots/row.jpg` prints the same figures) and in the workshop (per sign).
+
+**Signs in the district: 2,706** (before: 708 flat boards and 90 blade boxes). By type: carved 12; painted fascia 108, vinyl fascia 103; light box 170; raised
+letters 227 (brass 94, black 73, acrylic 53, cast on plaster 7); vertical 90 (box 62, board 28);
+pillar 231 (painted 14, door plaques 217; no tile sign is assigned at present); valance 44, banner 2;
+small 1,719 (hours 767, payment card 427, closed 356, price 169).
+
+| | Before | After, high and medium tier | After, low tier |
+|---|---|---|---|
+| Sign textures always resident | 143.0 MB: 2048 x 12288 board atlas (127.7 MB with mips) and 1024 x 2944 blade atlas (15.3 MB) | 21.3 MB far atlas (2048 x 2048, 43 px/m) + 5.3 MB hardware albedo | 10.6 MB far atlas (1024 x 2048, 30.5 px/m) + 5.3 MB hardware albedo |
+| Near signs (around the player) | none | hardware normal and ORM 10.6 MB once any sign is near; face textures of the signs within 22 m: 6 to 14 MB at the Mosque St cameras (peak 14.2 MB) | 10.6 MB; face textures of the signs within 14 m: 3.5 MB at the same camera (no close-up level) |
+| Total sign texture memory | 143.0 MB | about 43 to 52 MB | about 30 MB |
+| Triangles, far level, whole district | 1,776 | 8,750 (faces 1,720, boxes and edges 7,030); beyond 91 m of a cell only the faces are drawn: 1,720 | the same (range scaled by the tier's detail scale) |
+| Triangles if every sign were at its level 1 / level 0 | n/a | 420,465 / 1,787,791 (never the case: only signs within 22 m and 7 m are) | level 1 only |
+| Triangles of the near signs at the Mosque St cameras | n/a | 4,268 for 27 signs | 3,662 for 23 signs |
+| Draw calls | 3 | 2 per occupied 64 m cell (90 cells) + 2 to 3 per near sign | the same |
+| Font files | 0 (system fonts) | 954,948 bytes, 19 WOFF2 files | the same |
+
+Per sign (workshop, LOD 0 / LOD 1 / LOD 2 triangles): carved 2,732 / 668 / 12 (with its lamp
+batten); painted fascia 1,282 / 562 / 12; light box 1,194 / 362 / 12; brass letters (金玉满堂 Jin Yu Man Tang) 1,955 / 1,073 / 12 and cast
+characters (泰生藥行 Thye Shen Medical Hall) 2,823 / 1,529 / 2 (raised letters depend on the name); vertical box 2,556 / 684 / 14, board 1,144 / 424 / 14; pillar panel 2 / 2 / 2, door
+plaque 350 / 110 / none; valance 984 / 248 / 2; banner 2,024 / 208 / 2; cards 504 / 2 / none.
+A close-up face (300 px/m in the game, 420 in the workshop) is 0.2 to 4 MB for its three maps.
+
+## 8. What still falls short
+
+- Lettering is typefaces, not hands: every 東 from one face is the same 東. Real carved and painted
+  signs were written by a calligrapher or a signwriter for that board. No clerical-script boards.
+- Depth on carved boards, sheet joints, screws and paint is a normal map; only frames, boxes,
+  brackets, hooks, raised letters, cloth and cards are geometry.
+- Lit signs glow but do not light the wall, the five-foot way or the street; lamp battens wash
+  their boards through a painted emission.
+- A face comes in over a few frames when the player approaches (it shows the far atlas until then),
+  and every sign of a type shares its construction: no bent brackets, missing letters or
+  replaced panels.
+- Sizes and positions follow the old boards' slots (beam, over the doors, pier, awning edge).
+  Vertical signs are at the pier whether or not the real shop's is; pillar signs and notices are
+  on the columns because the shopfront geometry behind them varies.
+- Nothing is invented on name signs, so they lack the telephone numbers, unit numbers and trade
+  lines real boards carry. Notices and payment cards use stock texts and invented marks.
+- Only the shophouse rows use the new signs; the hero buildings, Keong Saik wedge and interiors
+  keep their own lettering (`keongSaikWedge.ts`, `plainBuildings.ts`, `src/interiors`).
+- The web sources could only be read as search extracts, and no close photograph of a carved
+  board, a hand-painted fascia or a pier panel in Chinatown was available.

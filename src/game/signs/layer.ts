@@ -59,6 +59,7 @@ export class SignLayer {
   private farPpm = 0;
   private job: { it: Item; level: number; gen: Generator<void, FaceTex, void> } | null = null;
   private raf = 0;
+  private last = 0;
   private farQueue: Item[] = [];
   private farDirty = 0;
   private lodScale = 1;
@@ -206,7 +207,7 @@ export class SignLayer {
   /** triangles of every sign at a level (measures; builds the geometry of that level for all signs) */
   measure(q: Q): number {
     let n = 0;
-    for (const it of this.items) { const g = it.built!.lod(q); n += tris(g.face) + tris(g.hw) + tris(g.lamp) + tris(g.neon ?? null) + tris(g.glow ?? null); }
+    for (const it of this.items) { const g = it.built!.lod(q); n += tris(g.face) + tris(g.hw) + tris(g.lamp) + tris(g.neon ?? null) + tris(g.glow ?? null); if (q < 2 && !it.near) it.built!.free(); }
     return (this.stats.lodTris[q] = n);
   }
 
@@ -219,7 +220,8 @@ export class SignLayer {
       const dx = Math.max(c.minX - cx, 0, cx - c.maxX), dz = Math.max(c.minZ - cz, 0, cz - c.maxZ);
       const vis = dx * dx + dz * dz < far * far;
       if (c.face) c.face.visible = vis;
-      if (c.hw) c.hw.visible = vis;
+      // the far level's boxes and edges are not worth drawing beyond the next block
+      if (c.hw) c.hw.visible = dx * dx + dz * dz < (far * 0.35) * (far * 0.35);
     }
     // the sign that most needs a better level than it has
     let best: Item | null = null, bestD = Infinity, bestLevel = 2;
@@ -247,15 +249,18 @@ export class SignLayer {
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
       const t0 = performance.now();
+      // a fixed slice at speed; at a low frame rate a share of the frame, so painting still gets done
+      const budget = Math.min(40, Math.max(3.5, (t0 - this.last) * 0.2));
+      this.last = t0;
       if (this.job) {
         // a near face: a few milliseconds of painting a frame
         for (;;) {
           const r = this.job.gen.next();
           if (r.done) { this.promote(this.job.it, this.job.level, r.value); this.job = null; break; }
-          if (performance.now() - t0 > 3.5) break;
+          if (performance.now() - t0 > budget) break;
         }
       } else if (this.farQueue.length) {
-        while (this.farQueue.length && performance.now() - t0 < 4) this.paintFar(this.farQueue.pop()!);
+        while (this.farQueue.length && performance.now() - t0 < budget) this.paintFar(this.farQueue.pop()!);
         if (!this.farQueue.length || ++this.farDirty >= 90) { this.atlas!.needsUpdate = true; this.farDirty = 0; }
       } else if (this.farDirty) { this.atlas!.needsUpdate = true; this.farDirty = 0; }
       this.tick();
@@ -334,8 +339,20 @@ export class SignLayer {
 
   private drop(it: Item) {
     if (this.job?.it === it) this.job = null;
-    if (it.near) { this.release(it.near); it.near = null; this.stats.nearSigns--; this.collapse(it, false); }
+    if (it.near) { this.release(it.near); it.near = null; this.stats.nearSigns--; this.collapse(it, false); it.built!.free(); }
     it.level = 2;
+  }
+
+  /** Paints everything now for a camera position (screenshots and tests; blocks for seconds). */
+  flush(cx: number, cz: number) {
+    while (this.farQueue.length) this.paintFar(this.farQueue.pop()!);
+    this.atlas!.needsUpdate = true;
+    this.farDirty = 0;
+    for (let n = 0; n < 400; n++) {
+      this.update(cx, cz);
+      if (!this.job) break;
+      for (;;) { const r = this.job.gen.next(); if (r.done) { this.promote(this.job.it, this.job.level, r.value); this.job = null; break; } }
+    }
   }
 
   /** follow the game's night */

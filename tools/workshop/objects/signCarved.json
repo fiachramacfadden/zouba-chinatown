@@ -196,5 +196,6 @@
   "The carving is a normal map over a flat face (V-cut from a distance transform): right in raking light, but there is no true recess at a grazing view, and the chisel facets are a by-product of the transform.",
   "English under the characters is shown on every carved board that has an English name in the data; many real boards carry Chinese only.",
   "The lamp batten lights the board at night through an emission wash painted into the face, not a real light: it does not light the wall around it."
- ]
+ ],
+ "refsDoc": "docs/signs/REFS.md"
 }

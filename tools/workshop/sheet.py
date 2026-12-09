@@ -115,7 +115,7 @@ def main():
     text = ['Numbers', '  before: ' + tri('before-lod0'), '  LOD 0: ' + tri('after-lod0'), '  LOD 1: ' + tri('after-lod1'), '  LOD 2: ' + tri('after-lod2')]
     for n in cfg.get('numbers', []):
         text.append('  ' + quote(n))
-    text += ['', 'References (links only; see docs/objects/REFS.md)']
+    text += ['', 'References (links only; see %s)' % cfg.get('refsDoc', 'docs/objects/REFS.md')]
     for r in cfg.get('refs', []):
         text.append('  %s  [%s, %s]  %s' % (r['page'], r.get('date', 'date n/a'), r.get('licence', 'licence on the file page'), r.get('note', '')))
     text += ['', 'Still differs / not verified']
@@ -149,7 +149,7 @@ def main():
         for q in (84, 78, 72, 66, 60):
             buf = io.BytesIO()
             im.save(buf, 'JPEG', quality=q, optimize=True, progressive=True)
-            if buf.tell() < 600 * 1024:
+            if buf.tell() < int(os.environ.get('ZB_SHEET_KB', '600')) * 1024:
                 open(out, 'wb').write(buf.getvalue())
                 print('%s: %dx%d, quality %d, %d kB' % (os.path.relpath(out, REPO), im.width, im.height, q, buf.tell() // 1024))
                 return
