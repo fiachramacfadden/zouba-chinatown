@@ -20,6 +20,7 @@
 // and textures (one per kind) so a street full of them stays a handful of programs.
 import * as THREE from 'three';
 import { makeCanvas, tex } from './procTex';
+import { addContactShadows, blobTexture } from './contactShadows';
 
 type V2 = [number, number];
 type V3 = [number, number, number];
@@ -495,6 +496,23 @@ export function addPintuPagar(parent: THREE.Object3D, o: { x: number; z: number;
  * What piles up in a five-foot way: carton stacks, plastic crates, red stools, a folding A-board, a potted plant,
  * a trolley of drinks, bundles of cardboard. Laid along a -> b within `depth` m of the facade, deterministic by seed.
  */
+/**
+ * Contact shadow: a soft dark blob on the paving under something standing on it (local to `grp`, w x d metres,
+ * at floor height y). The sun's shadow map leaves small things floating where they meet the ground; the sky and
+ * bounce light they hide from the paving right under them is what the eye reads as contact.
+ */
+export function kitContact(grp: THREE.Object3D, w: number, d: number, y: number, darkness = 0.55) {
+  const mat = once(`mat:contact:${darkness}`, () => new THREE.MeshBasicMaterial({ color: '#0d0a08', map: blobTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: darkness }));
+  const geo = once('geo:contact', () => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.set(w / 2 + 0.12, 1, d / 2 + 0.12);
+  m.position.y = y + 0.02; // over the hero paving's relief (it stands up to 2 cm above the nominal level)
+  m.renderOrder = 1;
+  m.name = 'kit:contact';
+  grp.add(m);
+  return m;
+}
+
 export function addFiveFootClutter(parent: THREE.Object3D, o: { a: V2; b: V2; depth?: number; seed?: number; y?: number; density?: number }) {
   const f = frontage(o.a, o.b);
   const depth = o.depth ?? 1.4, y0 = o.y ?? 0.1, seed = o.seed ?? 1, dens = o.density ?? 1;
@@ -508,8 +526,11 @@ export function addFiveFootClutter(parent: THREE.Object3D, o: { a: V2; b: V2; de
     pot: new THREE.MeshStandardMaterial({ color: '#7b4a2e', roughness: 0.8 }),
     leaf: new THREE.MeshStandardMaterial({ color: '#3f6b2f', roughness: 0.8 }),
   }));
+  const contact: { x: number; z: number; r: number }[] = [];
   const place = (m: THREE.Mesh, s: number, d: number, y: number, rot = 0) => {
     m.position.set(o.a[0] + f.ux * s + f.nx * d, y, o.a[1] + f.uz * s + f.nz * d);
+    // the bottom of a stack (or a pot): a contact shadow under it
+    if (y < y0 + 0.5) contact.push({ x: m.position.x, z: m.position.z, r: 0.42 });
     m.rotation.y = f.yawNormal + rot;
     m.castShadow = m.receiveShadow = true;
     grp.add(m);
@@ -550,6 +571,7 @@ export function addFiveFootClutter(parent: THREE.Object3D, o: { a: V2; b: V2; de
     s += (0.2 + kitHash(i * 11 + seed) * 0.8) / dens;
     i++;
   }
+  addContactShadows(grp, contact, y0 + 0.016, 0.6, 'kit:clutterContact');
   parent.add(grp);
   return grp;
 }
@@ -724,6 +746,7 @@ export function addStandee(parent: THREE.Object3D, o: { x: number; z: number; ya
   const foot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, 0.22), once('mat:alu', () => new THREE.MeshStandardMaterial({ color: '#b8bcc0', metalness: 0.8, roughness: 0.35 })));
   foot.position.y = (o.y ?? 0.1) + 0.03;
   grp.add(foot);
+  kitContact(grp, w + 0.1, 0.3, o.y ?? 0.1);
   grp.position.set(o.x, 0, o.z);
   grp.rotation.y = o.yaw;
   parent.add(grp);
@@ -761,6 +784,7 @@ export function addABoard(parent: THREE.Object3D, o: { x: number; z: number; yaw
     p.castShadow = true;
     grp.add(p);
   }
+  kitContact(grp, 0.65, 0.45, o.y ?? 0.1);
   grp.position.set(o.x, 0, o.z);
   grp.rotation.y = o.yaw;
   parent.add(grp);
@@ -832,6 +856,7 @@ export function addPavilionBooth(parent: THREE.Object3D, o: { x: number; z: numb
   base.position.set(0, y0 + 0.06, 0);
   grp.add(base);
   grp.traverse((m) => ((m as THREE.Mesh).castShadow = true));
+  kitContact(grp, 1.2, 0.5, y0);
   grp.position.set(o.x, 0, o.z);
   grp.rotation.y = o.yaw;
   parent.add(grp);

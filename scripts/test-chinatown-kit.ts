@@ -58,7 +58,7 @@ const clutter = K.addFiveFootClutter(root, { a, b, depth: 1.4, seed: 7 });
 check('addFiveFootClutter', clutter, mid.clone().setY(0.4), 20000, 4.5);
 // clutter stays within the five-foot way: in front of the facade, no deeper than asked
 clutter.traverse((m) => {
-  if (!(m as THREE.Mesh).isMesh) return;
+  if (!(m as THREE.Mesh).isMesh || (m as THREE.InstancedMesh).isInstancedMesh) return; // the contact shadows: one instanced decal set
   const d = (m.position.x - a[0]) * f.nx + (m.position.z - a[1]) * f.nz;
   if (d < 0 || d > 1.4 + 0.65) fails.push(`addFiveFootClutter: an item ${d.toFixed(2)} m from the facade`);
 });

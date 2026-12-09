@@ -422,6 +422,17 @@ export class CrowdDirector {
   }
 
   /** Lanes and spots, for the map sheet. */
+  /** Every near body that is drawn: feet position, heading, its fade, and whether it is seated. */
+  forEachBody(cb: (x: number, y: number, z: number, yaw: number, fade: number, seated: boolean) => void) {
+    for (const a of this.agents) {
+      const b = a.body;
+      if (!b || !b.root.visible || a.fade < 0.02) continue;
+      const r = b.root;
+      const y = this.host.floorY(r.position.x, r.position.z);
+      cb(r.position.x, y > -0.5 ? y : r.position.y, r.position.z, r.rotation.y, a.fade, a.state === 'sit');
+    }
+  }
+
   layout() {
     return {
       lanes: this.lanes.map((l) => ({ street: l.street.name, cls: l.street.cls, pts: l.pts, len: +l.len.toFixed(1), width: l.width, spots: l.spots.map((s) => ({ kind: s.kind, s: +s.s.toFixed(1), side: +s.side.toFixed(2) })) })),

@@ -1,5 +1,6 @@
 import { pagoda2026SkipKiosk } from './pagoda2026';
 import * as THREE from 'three';
+import { addContactShadows } from './contactShadows';
 import { textureLoader } from './ktx';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PAVE_Y, ROAD_Y, SURFACE_CAR_PARKS, islandKerbTexture, type RoadLike } from './streetscape';
@@ -1965,6 +1966,17 @@ export function buildPagodaStalls(
         void sq;
       }
     }
+  }
+  // contact shadows: the kiosk's base and the racks standing out on the paving in front of it
+  {
+    const cs: { x: number; z: number; r: number }[] = [];
+    for (const st of stallsOut) {
+      const l = Math.hypot(st.fx, st.fz) || 1;
+      const fx = st.fx / l, fz = st.fz / l;
+      cs.push({ x: st.x, z: st.z, r: 1.9 });
+      for (const al of [-0.8, 0.8]) cs.push({ x: st.x + fx * 1.1 - fz * al, z: st.z + fz * 1.1 + fx * al, r: 0.75 });
+    }
+    addContactShadows(scene, cs, 0.12, 0.5, 'pagodaStallContact');
   }
   if (hero) {
     addHeroKiosks(scene, heroKiosks);

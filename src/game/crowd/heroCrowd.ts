@@ -4,6 +4,7 @@
 // The engine hands in its own person factory (the same Rocketbox bodies, looks, props and reactions as everyone
 // else); this module turns the director's spawn requests into people and back.
 import * as THREE from 'three';
+import { FeetShadows } from './feetShadows';
 import { CrowdDirector, type CrowdBody, type CrowdHost, type CrowdRoad, type SpawnReq } from './crowdDirector';
 import { FarCrowd } from './farCrowd';
 import { makeBodyFadeable } from './fade';
@@ -107,6 +108,8 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
   const { spots, stools } = crowdSpots(stalls, env.blocked);
   const stoolMesh = buildStools(stools, env.floorY);
   if (stoolMesh) env.scene.add(stoolMesh);
+  const feet = new FeetShadows(budget.near);
+  env.scene.add(feet.mesh);
 
   const host: CrowdHost = {
     spawn(q: SpawnReq): CrowdBody | null {
@@ -244,6 +247,9 @@ export async function startHeroCrowd(env: HeroCrowdEnv): Promise<HeroCrowd> {
         director.setClock(c.hour, c.day);
       }
       director.update(dt, camera, opts);
+      feet.begin();
+      director.forEachBody((x, y, z, yaw, fade, seated) => feet.add(x, y, z, yaw, fade, seated));
+      feet.end();
     },
     setClock(hour, day, wet = 0) {
       director.setClock(hour, day, wet);
