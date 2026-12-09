@@ -1,0 +1,137 @@
+{
+  "title": "4. Green public litter bin",
+  "noBefore": true,
+  "shots": {
+    "context": {
+      "pos": [
+        3.3,
+        1.6,
+        3.7
+      ],
+      "target": [
+        0,
+        0.5,
+        0
+      ],
+      "fov": 20
+    },
+    "threeq": {
+      "pos": [
+        1.2,
+        1.35,
+        1.55
+      ],
+      "target": [
+        0,
+        0.5,
+        0
+      ],
+      "fov": 36
+    },
+    "close": {
+      "pos": [
+        0.25,
+        0.6,
+        0.66
+      ],
+      "target": [
+        0.07,
+        0.45,
+        0.2
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        0.5,
+        0.95,
+        0.8
+      ],
+      "target": [
+        0,
+        0.62,
+        0.1
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 1.75,
+        "el": 0.22
+      },
+      "envScale": 0.45,
+      "sunScale": 1.3
+    },
+    "top": {
+      "pos": [
+        0.28,
+        1.5,
+        0.5
+      ],
+      "target": [
+        0,
+        0.96,
+        0.02
+      ],
+      "fov": 40
+    },
+    "slot": {
+      "pos": [
+        0.22,
+        1.03,
+        0.78
+      ],
+      "target": [
+        0,
+        0.8,
+        0.12
+      ],
+      "fov": 36
+    },
+    "back": {
+      "pos": [
+        -1.2,
+        1.3,
+        -1.55
+      ],
+      "target": [
+        0,
+        0.5,
+        0
+      ],
+      "fov": 36
+    },
+    "hinge": {
+      "pos": [
+        -0.38,
+        0.62,
+        0.52
+      ],
+      "target": [
+        -0.19,
+        0.54,
+        0.2
+      ],
+      "fov": 40
+    }
+  },
+  "refs": [],
+  "sheetExtra": [
+    "top",
+    "slot",
+    "back",
+    "hinge"
+  ],
+  "numbers": [
+    "one part, one material; lodDistances 9 m and 30 m",
+    "textures: one 1024 set lbin (albedo, normal, ORM), detail_plastic 256 shared; 4 samplers at close-up, 3 mid, 1 far"
+  ],
+  "fallsShort": [
+    "NO reference photograph: none of the look-only photos shows a Singapore public litter bin (the only bin in the set is a red and yellow resort bin in the background of a taxi photo, a different object), and the build machine cannot reach any image site. Nothing here was judged beside a photograph.",
+    "Envelope (0.5 x 0.42 m, just under 1 m, dark green, hooded, opening front and back) is the earlier model's. Exact shape of the real bin (hood profile, opening size and which faces carry openings, taper) is unverified.",
+    "Service door with two hinges and a triangular budget lock, the bagged inner container and the moulded bead round the openings are generic construction for a serviced street bin, not copied from the real one.",
+    "Stub-out dish on the crown is from memory of such bins; its size, perforation and fixing are unverified, and bins in no-smoking zones have none.",
+    "Label: wording (KEEP SINGAPORE CLEAN, a Chinese do-not-litter line, 'Littering is an offence'), pictogram and layout are generic. No agency logo, fine amount or bin number is shown because none could be checked.",
+    "Colour is a guess at the usual dark green; wear (rub marks, runs under the openings, stub burns, damp growth at the foot, the ghost of a removed notice) is plausible, not observed.",
+    "Not wired into the game: street furniture is built before buildLtaFurniture(), which calls resetObjectLods(), so an instanced-LOD set added in streetFurniture.ts would be dropped. The swap needs that reset moved; see the notes.",
+    "Not yet seen in the running game on a GPU."
+  ]
+}
