@@ -1,0 +1,164 @@
+{
+  "title": "6. Pagoda St street-market kiosk with its goods",
+  "noBefore": true,
+  "shots": {
+    "context": {
+      "pos": [
+        3.6,
+        1.65,
+        6.2
+      ],
+      "target": [
+        0,
+        1.5,
+        0.6
+      ],
+      "fov": 50
+    },
+    "threeq": {
+      "pos": [
+        -2.6,
+        1.6,
+        3.6
+      ],
+      "target": [
+        -0.6,
+        1.1,
+        1.2
+      ],
+      "fov": 46
+    },
+    "close": {
+      "pos": [
+        -0.55,
+        1.25,
+        2.35
+      ],
+      "target": [
+        -0.75,
+        1.02,
+        1.65
+      ],
+      "fov": 46
+    },
+    "rake": {
+      "pos": [
+        -2.9,
+        0.9,
+        1.6
+      ],
+      "target": [
+        -2.1,
+        0.5,
+        1.2
+      ],
+      "fov": 46,
+      "sun": {
+        "az": 0.9,
+        "el": 0.3
+      },
+      "envScale": 0.5,
+      "sunScale": 1.3
+    },
+    "wall": {
+      "pos": [
+        0.5,
+        1.55,
+        0.4
+      ],
+      "target": [
+        0.1,
+        1.6,
+        -1.15
+      ],
+      "fov": 50
+    },
+    "cards": {
+      "pos": [
+        0.3,
+        1.7,
+        -0.62
+      ],
+      "target": [
+        0.05,
+        1.68,
+        -1.15
+      ],
+      "fov": 46
+    },
+    "sign": {
+      "pos": [
+        1.2,
+        1.6,
+        4.6
+      ],
+      "target": [
+        0.4,
+        2.75,
+        1.4
+      ],
+      "fov": 40
+    },
+    "table": {
+      "pos": [
+        1.9,
+        1.5,
+        2.5
+      ],
+      "target": [
+        1.25,
+        0.95,
+        1.55
+      ],
+      "fov": 40
+    }
+  },
+  "refs": [
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "gift kiosk, left: posts, deck, fascia, unit plate, card walls, racks, table of boxes"
+    },
+    {
+      "page": "https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg",
+      "date": "2025-02-24",
+      "licence": "CC BY-SA 4.0 (Bahnfrend)",
+      "note": "kiosks both sides: fans and hanging charms, peeling posts, glass roof lantern"
+    }
+  ],
+  "refCrops": [
+    {
+      "file": "lamp_post/lamp_post_1.jpg",
+      "box": [
+        0,
+        380,
+        900,
+        1230
+      ],
+      "credit": "Pagoda Street, Singapore, 2025 (01), Bahnfrend, CC BY-SA 4.0"
+    }
+  ],
+  "refBeside": [
+    "threeq"
+  ],
+  "sheetExtra": [
+    "wall",
+    "cards",
+    "sign",
+    "table"
+  ],
+  "numbers": [
+    "one kiosk bay with two racks and a table: about 950 hanging cards and 600 boxes (counted from the layout: 45 x 14 and 25 x 14 hooks less sold-out gaps; two racks and a table), each its own geometry at LOD 0 and LOD 1",
+    "textures: kiosk (structure) and kgoods (64 invented packs), each albedo, normal, ORM at 1024; detail_powder and detail_plastic 256 shared; at most 4 samplers per material"
+  ],
+  "fallsShort": [
+    "The packs are flat printed faces on boxes and cards: no blister bubbles, cellophane bags, plush toys, tote bags, fans or hanging charms, which make up much of what the photographs show. The artwork is simple vector motifs; beside the photograph it reads as too clean and too evenly coloured.",
+    "Goods are in rows by design but with only 63 designs, repeats are visible at close range.",
+    "No interior lighting (the real kiosks are brightly lit inside by LED tubes), no shopkeeper stool, till, cables, air curtain, or the hanging stock along the front beam.",
+    "Structure: the photographs show a glazed roof lantern behind the fascia and awning arms on some kiosks; here the clerestory is a plain glass band. The back of the kiosk is not visible in any photograph and is a plain panel.",
+    "Fascia artwork and shop name are invented on purpose (real shops are not copied); the unit plate PSSF-64 is the real plate seen in photo 01.",
+    "Not wired into the game: the street still uses the kiosks built in greenery.ts. This object is workshop-only until its footprint and collision are matched to those.",
+    "LOD 1 is 11,040 triangles, heavy for a street level if many kiosks are close; LOD 2 shows the goods atlas as a flat wall."
+  ]
+}

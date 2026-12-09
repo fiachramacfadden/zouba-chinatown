@@ -127,6 +127,31 @@ In the game: `FaceSpec` gains `bladeLens`; `pushFace()` gains an optional thickn
 
 Falls short: see the sheet (one blurred photograph; mounting not rebuilt; lettering unchanged).
 
-## 4 to 10
+## 6. Pagoda St street-market kiosk with its goods
+
+Code: `src/game/objects/kiosk.ts`; surfaces: `tools/workshop/bake/recipes/kiosk.ts` (structure) and
+`kgoods.ts` (the packs); entry `tools/workshop/entries/kiosk.ts`; sheet: `shots/kiosk.jpg`.
+
+| Page | Date | Licence | Shows |
+| --- | --- | --- | --- |
+| https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(01).jpg | 2025-02-24 | CC BY-SA 4.0 (Bahnfrend) | a gift kiosk at close range: posts, deck, leaning fascia with floodlights, unit plate PSSF-64, walls of carded goods, white tiered racks, a table of boxes |
+| https://commons.wikimedia.org/wiki/File:Pagoda_Street,_Singapore,_2025_(02).jpg | 2025-02-24 | CC BY-SA 4.0 (Bahnfrend) | kiosks on both sides: fans, hanging charms, peeling post bases, glazed roof lantern |
+
+Built from them: a 4.2 x 2.4 m bay on a raised board deck that runs out under the canopy; square
+posts with base plates and fixings, paint peeling to rust in the bottom half metre; ring beam,
+glass clerestory, flat roof, a fascia leaning out on the front with three floodlights on swan arms
+and the red unit plate; slat walls at the back and one side hung with about 950 cards on hooks
+(runs of three or four of a design, a few hooks sold out, each card hanging slightly askew); two
+white tiered racks with raked shelves of stacked boxes, price tickets and three steps of standing
+packs; a table of stacked boxes. The 64 packs are invented designs (no real brand or mascot).
+
+Numbers (measured): LOD 0 30,326 triangles, LOD 1 11,040, LOD 2 1,542. Six textures of its own on
+two materials (`kiosk` and `kgoods`, three each at 1024), at most 4 samplers per material.
+
+Not wired into the game (the street uses the kiosks in `greenery.ts`); no names changed.
+Falls short: the list on the sheet. In one line: the density is there, the variety and the soft
+goods (bags, plush, fans, blister packs) are not, and the artwork is too clean.
+
+## 4, 5, 7 to 10
 
 See `docs/objects/notes/` and the sections below as they are added.
