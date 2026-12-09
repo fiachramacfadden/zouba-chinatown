@@ -64,32 +64,22 @@ function flatMaterial() {
   return flatMat;
 }
 
-/**
- * A merged room mesh in smaller vertex formats: normals as normalised 16-bit integers (6 bytes for 12)
- * and vertex colours as normalised 16-bit (6 for 12). Positions and UVs stay floats. A third less
- * memory for the same picture: 1/32767 on a normal and 1/65535 on a colour are far below what a
- * display can show. Colours above 1 (none today) would keep their floats.
- */
 /** `?roomsplain=1`: float formats and every layer kept, as before (for before/after comparisons). */
 export const ROOMS_PLAIN = typeof location !== 'undefined' && /[?&]roomsplain=1\b/.test(location.search);
+/**
+ * A merged room mesh in a smaller vertex format: normals as normalised 16-bit integers, padded to four
+ * (8 bytes for 12). 1/32767 on a normal is far below what a display can show. Metal wants every vertex
+ * stride a multiple of 4 bytes: a 6-byte normal (or colour) would be copied to an aligned buffer in the
+ * GPU process on every upload, costing more than the floats it replaced, so the colours stay floats.
+ */
 function packRoomGeometry(g: THREE.BufferGeometry) {
   if (ROOMS_PLAIN) return g;
   const nor = g.getAttribute('normal') as THREE.BufferAttribute | undefined;
-  if (nor && nor.array instanceof Float32Array) {
-    const a = nor.array, out = new Int16Array(a.length);
-    for (let i = 0; i < a.length; i++) out[i] = Math.round(Math.max(-1, Math.min(1, a[i])) * 32767);
-    g.setAttribute('normal', new THREE.BufferAttribute(out, 3, true));
-  }
-  const col = g.getAttribute('color') as THREE.BufferAttribute | undefined;
-  if (col && col.array instanceof Float32Array) {
-    const a = col.array;
-    let ok = true;
-    for (let i = 0; i < a.length; i++) if (!(a[i] >= 0 && a[i] <= 1)) { ok = false; break; }
-    if (ok) {
-      const out = new Uint16Array(a.length);
-      for (let i = 0; i < a.length; i++) out[i] = Math.round(a[i] * 65535);
-      g.setAttribute('color', new THREE.BufferAttribute(out, col.itemSize, true));
-    }
+  if (nor && nor.array instanceof Float32Array && nor.itemSize === 3) {
+    const a = nor.array, n = a.length / 3, out = new Int16Array(n * 4);
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, a[i * 3 + k])) * 32767);
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 4, true));
   }
   return g;
 }
