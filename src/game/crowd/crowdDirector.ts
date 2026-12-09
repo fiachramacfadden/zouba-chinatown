@@ -936,8 +936,17 @@ export class CrowdDirector {
 
   private setPose(b: CrowdBody, a: Agent, force = false) {
     const pose: Pose = b.mode === 'sit' ? 'idle' : a.pose;
-    if (!force && b.pose === pose) return;
     if (b.person.react) return; // reacting to the player: the engine hands back to base when done
+    // the base action must always be playing: a cross-fade or a reaction can leave it disabled, and a body with no
+    // running action stands in its rest pose, arms out
+    const base = b.person.base;
+    if (base && (!base.isRunning() || !base.enabled)) {
+      base.enabled = true;
+      base.setEffectiveTimeScale(1);
+      base.setEffectiveWeight(1);
+      base.play();
+    }
+    if (!force && b.pose === pose) return;
     const clip = pose === 'walk' ? b.clips.walk : pose === 'talk' ? b.clips.talk : b.clips.idle;
     const act = b.mixer.clipAction(clip);
     if (b.person.base !== act) {
