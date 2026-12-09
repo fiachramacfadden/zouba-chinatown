@@ -52,6 +52,7 @@ export const ANGSANA: HeroSpecies = {
     shoots: [2, 3],
     shootLength: [0.45, 1.05],
     shootDroop: 0.85,
+    pendulous: 0.35,
     leafyDepth: 6,
   },
   bark: {
@@ -87,7 +88,7 @@ export const ANGSANA: HeroSpecies = {
     flush: '#9fb84a',
     stalk: '#6a6b3a',
     gloss: 0.62,
-    perMetre: 11,
+    perMetre: 9,
     hang: 0.55,
   },
   season: {

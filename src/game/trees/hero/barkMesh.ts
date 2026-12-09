@@ -220,7 +220,7 @@ export function buildBark(sk: Skeleton, sp: HeroSpecies, seed: number, wind: Win
       const L = p1.distanceTo(p2);
       const rr = Math.max(rad[k], rad[k + 1]);
       // ring spacing: dense on the bole and thick limbs where curvature shows, sparse on twigs
-      const step = isBole ? 1 / (o.boleRing ?? 12) : (rr > 0.1 ? Math.min(0.5, rr * 1.6) : Math.max(0.09, Math.min(0.4, rr * 3.5))) / ringK;
+      const step = isBole ? 1 / (o.boleRing ?? 12) : (rr > 0.1 ? Math.min(0.5, rr * 1.6) : rr < 0.008 ? 0.3 : Math.max(0.09, Math.min(0.4, rr * 3.5))) / ringK;
       const m = Math.max(1, Math.ceil(L / step));
       for (let j = 0; j < m; j++) {
         const t = j / m;
@@ -231,8 +231,12 @@ export function buildBark(sk: Skeleton, sp: HeroSpecies, seed: number, wind: Win
     }
     const last = pts[pts.length - 1];
     sAcc += last.distanceTo(segs[segs.length - 1].p);
-    segs.push({ p: last.clone(), r: rad[rad.length - 1] * 0.6, w: wa[wa.length - 1], s: sAcc });
+    segs.push({ p: last.clone(), r: rad[rad.length - 1] * (isBole ? 1 : 0.6), w: wa[wa.length - 1], s: sAcc });
     if (isBole) {
+      // the bole closes into the fork: a short taper above the last trunk node, inside the
+      // scaffolds' bases, so the fork reads as one swelling and not a cut tube
+      const top = segs[segs.length - 1];
+      for (let k = 1; k <= 4; k++) segs.push({ p: top.p.clone().add(new THREE.Vector3(0, k * 0.12, 0)), r: top.r * (1 - k * 0.16), w: top.w, s: top.s + k * 0.12 });
       // the bole starts below ground so the flare meets the soil with no gap
       segs.unshift({ p: new THREE.Vector3(segs[0].p.x, -0.25, segs[0].p.z), r: segs[0].r, w: [0, 0, 0, 0], s: -0.25 });
       for (const s of segs) s.s = s.p.y;

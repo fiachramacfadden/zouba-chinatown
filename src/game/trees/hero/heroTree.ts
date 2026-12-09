@@ -103,7 +103,7 @@ export async function buildHeroTree(sp: HeroSpecies, seed: number, o: HeroTreeOp
     const d = heroLeafData(sp, seed, b, o.leafDensity ?? 1);
     let leafTris = 0;
     d.sets.forEach((set, p) => {
-      const g = buildLeafProto(sp, 1000 + p * 7, { rows: level === 0 && p < 2 ? 3 : 2 });
+      const g = buildLeafProto(sp, 1000 + p * 7, { rows: level === 0 && p < 1 ? 3 : 2 });
       g.setAttribute('windA', new THREE.InstancedBufferAttribute(set.wind, 4));
       g.setAttribute('leafAO', new THREE.InstancedBufferAttribute(set.ao, 1));
       const im = new THREE.InstancedMesh(g, lm.material, set.count);

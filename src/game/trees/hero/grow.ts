@@ -328,10 +328,14 @@ export function growSkeleton(sp: HeroSpecies, seed: number, o: GrowOpts = {}): S
       const az = r.next() * Math.PI * 2;
       const side = [Math.cos(az), r.range(-0.2, 0.5), Math.sin(az)];
       const d0 = norm([pd[0] * 0.7 + side[0] * 0.6, pd[1] * 0.7 + side[1] * 0.6, pd[2] * 0.7 + side[2] * 0.6]);
-      // hanging: the shoot arches over and down (angsana's weeping branchlets)
-      const droop = A.shootDroop * r.range(0.6, 1.1);
+      // hanging: the shoot arches over and down (angsana's weeping branchlets). At the rim of the
+      // crown some become long pendulous branchlets, the curtain angsana is known for
+      const [tx, ty, tz] = b.p(at);
+      const rim = Math.hypot(tx, tz) / R > 0.72 && ty < crownBase + (H - crownBase) * 0.75;
+      const pend = rim && A.pendulous > 0 && r.next() < A.pendulous;
+      const droop = pend ? 1 : A.shootDroop * r.range(0.6, 1.1);
       const d1 = norm([d0[0] * (1 - droop), d0[1] * (1 - droop) - droop * 1.2, d0[2] * (1 - droop)]);
-      const len = r.range(A.shootLength[0], A.shootLength[1]);
+      const len = r.range(A.shootLength[0], A.shootLength[1]) * (pend ? r.range(2.2, 3.4) : 1);
       const nodes = limb(b, at, d0, d1, len, 0.12, NodeKind.Shoot, Math.min(9, b.order[at] + 1), r, 0.1, false);
       for (const n of nodes) kids.push([]);
       kids[at].push(nodes[0]);

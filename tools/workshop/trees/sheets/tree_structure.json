@@ -1,24 +1,37 @@
 {
-  "out": "docs/trees/shots/hero/tree_structure.jpg",
-  "title": "Angsana (Pterocarpus indicus), hero tree 1: structure, stage 1",
-  "cols": 3,
-  "tiles": [
-    {"img": "out/trees/angsana/side-bare.png", "cap": "Bare branching, side-on, seed 1. Bole to the first fork 3.5 m, 3 scaffold limbs + a second tier, space colonisation to 9,641 attractor points in clumps, sag under load, crown lifted to 2.6 m."},
-    {"img": "out/trees/angsana/side-sil.png", "cap": "Leafed silhouette, same camera. Crown spread 20.6 m on a 19.5 m tree (Wong: spread about equal to height in Singapore)."},
-    {"img": "out/trees/angsana/whole.png", "cap": "Leafed, from across the road at eye height, 16:00 sun, the game's day light."}
-  ],
-  "numbers": [
-    "Reference tree from Trees.SG, median of the 12 angsanas on the five Chinatown roads: girth 3.0 m at 1.3 m, height band 18-21 m -> 19.5 m. Model: girth 3.00 m, height 19.5 m, spread 20.6 m, fork 3.5 m.",
-    "Skeleton: 49,815 nodes, 6,467 tips, 6,507 leafy shoots; pipe model r^2.42 = sum of child r^2.42, tip radius solved from the girth; grown in 0.8 s, bark meshed in 0.8 s (browser, single thread).",
-    "Hero level: bark 1.21 M triangles, leaves 41,372 compound leaves = 372,348 leaflets, 2.48 M triangles (instanced, 4 draw calls); 3.69 M triangles in all."
-  ],
-  "differs": [
-    "Not yet set beside a photograph: Wikimedia Commons and nparks.gov.sg are blocked from the build environment. The comparison files are listed in docs/trees/REFS.md; outline judged from the botanical descriptions only.",
-    "Crown reads as a generic round broadleaf: angsana's weeping habit (long pendulous branchlets in a curtain at the rim) is weak because limbs over 8 cm no longer sag and the fringe is cut by the 2.6 m crown lift.",
-    "Scaffolds too regular and too straight for an old angsana: real ones lean, kink at old pruning cuts and often fork low into two or three heavy co-dominant stems.",
-    "Branch density is even through the crown; real crowns show more dead and shaded-out interior twigs and clear sky windows between limb systems.",
-    "No pruning wounds, broken stubs or callus rolls on the limbs; no limb unions with included bark.",
-    "Bark triangles (1.2 M) are high: the 6,500 shoots are meshed as tubes."
-  ],
-  "refs": ["Trees.SG inventory counts (docs/trees/REFS.md 'Which species first')", "Wong Yew Kwan, Horticultural notes on the Angsana (archive.org biostor-163972)", "NParks FFW 3093; PROSEA 3739; NParks Heritage Trees HT 2003-99/100"]
+ "out": "docs/trees/shots/hero/tree_structure.jpg",
+ "title": "Angsana (Pterocarpus indicus), hero tree 1: structure, stage 2",
+ "cols": 3,
+ "tiles": [
+  {
+   "img": "out/trees/angsana/side-bare.png",
+   "cap": "Bare branching, side-on, seed 1. Bole to the first fork 3.5 m, 3 scaffold limbs + a second tier, space colonisation to 9,641 attractor points (half in clumps), sag under load, a rim of long pendulous branchlets, crown lifted to 2.6 m."
+  },
+  {
+   "img": "out/trees/angsana/side-sil.png",
+   "cap": "Leafed silhouette, same camera. Crown spread 20.6 m on a 19.5 m tree (Wong: spread about equal to height in Singapore)."
+  },
+  {
+   "img": "out/trees/angsana/whole.png",
+   "cap": "Leafed, from across the road at eye height, 16:00 sun, the game's day light."
+  }
+ ],
+ "numbers": [
+  "Reference tree from Trees.SG, median of the 12 angsanas on the five Chinatown roads: girth 3.0 m at 1.3 m, height band 18-21 m -> 19.5 m. Model: girth 3.00 m, height 19.5 m, spread 20.6 m, fork 3.5 m.",
+  "Skeleton: 74,098 nodes, 8,206 tips, 8,251 leafy shoots (35 % of the rim shoots grown into hanging branchlets 2.2-3.4x long); pipe model r^2.42 = sum of child r^2.42, tip radius solved from the girth; grown in 1.0 s, bark meshed in 0.9 s (browser, one thread).",
+  "Hero level: bark 1.12 M triangles, 66,924 compound leaves = 535,392 leaflets, 3.54 M triangles (instanced, 4 draws), 5,973 pods; 4.67 M triangles in all."
+ ],
+ "differs": [
+  "Not yet set beside a photograph: Wikimedia Commons and nparks.gov.sg are blocked from the build environment. The comparison files are listed in docs/trees/REFS.md; the outline is judged from the botanical descriptions only.",
+  "The weeping rim is now there but too even all round, a little willow-like; real angsanas hang in heavier swags from a few big limbs, with gaps between them.",
+  "Scaffolds too regular and too straight for an old angsana: real ones lean, kink at old pruning cuts and often fork low into two or three heavy co-dominant stems.",
+  "Branch density is even through the crown; real crowns show more dead, shaded-out interior twigs.",
+  "No pruning wounds, broken stubs or callus rolls on the limbs; no limb unions with included bark.",
+  "The hero level is heavy: bark 1.1 M triangles, mostly the 8,000 shoots meshed as tubes."
+ ],
+ "refs": [
+  "Trees.SG inventory counts (docs/trees/REFS.md 'Which species first')",
+  "Wong Yew Kwan, Horticultural notes on the Angsana (archive.org biostor-163972)",
+  "NParks FFW 3093; PROSEA 3739; NParks Heritage Trees HT 2003-99/100"
+ ]
 }

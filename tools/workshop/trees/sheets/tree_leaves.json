@@ -10,7 +10,7 @@
   "numbers": [
     "Leaflet atlas 1024 px, 8 cells: 5 healthy, 1 insect-chewed, 1 ageing, 1 roadside-dusty. Outline from the botany: widest at 0.38 of the length, rounded base, acuminate tip 16 % of the length; 11 looping secondary vein pairs, reticulate tertiary veins.",
     "Leaflets 70-110 x 35-55 mm (GlobinMed, JCU); rachis 12-22 cm (NTBG); 5-11 leaflets per leaf, odd, alternate.",
-    "Leaf material: 3 own textures (albedo, normal, aux = thickness / alpha / gloss). Hero tree: 63,540 leaves = 571,860 leaflets, 3.81 M triangles in 4 instanced draws (2 prototypes with arched blades, 2 flat); crown occlusion per leaf from a 0.7 m leaf-area grid (Beer-Lambert, 10 directions)."
+    "Leaf material: 3 own textures (albedo, normal, aux = thickness / alpha / gloss). Hero tree: 66,924 leaves = 535,392 leaflets, 3.54 M triangles in 4 instanced draws (1 prototype with arched blades, 3 flat); crown occlusion per leaf from a 0.7 m leaf-area grid (Beer-Lambert, 10 directions)."
   ],
   "differs": [
     "Not yet set beside a photograph (Commons blocked here). First comparisons: the Starr 2011 leaf photograph (EOL 30125782) and any Singapore street angsana from below.",

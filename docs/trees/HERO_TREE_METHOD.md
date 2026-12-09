@@ -89,9 +89,9 @@ node tools/workshop/bake.mjs heroBarkAngsana heroLeafAngsana   # -> public/textu
 
 | Level | Distance (low / medium / high) | What | Angsana triangles |
 |---|---|---|---|
-| 0 hero | < 35 m, nearest 0 / 1 / 2 trees | unique tree for that spot, grown in a worker (`heroWorker.ts`); real compound leaves instanced | ~5.1 M |
-| 1 near | < 30 / 50 / 70 m | variant bark (twigs over 1.4 cm), one spray card per shoot | ~260 k |
-| 2 mid | < 90 / 130 / 170 m | bark over 5 cm, 0.7 cards per shoot, 1.4x | ~33 k |
+| 0 hero | < 35 m, nearest 0 / 1 / 2 trees | unique tree for that spot, grown in a worker (`heroWorker.ts`); real compound leaves instanced | ~4.7 M |
+| 1 near | < 30 / 50 / 70 m | variant bark (limbs over 2.5 cm), one spray card per shoot | ~114 k |
+| 2 mid | < 90 / 130 / 170 m | bark over 5 cm, 0.7 cards per shoot, 1.4x | ~37 k |
 | 3 far | beyond | hemi-octahedral impostor, 8 x 8 views, one quad | 2 |
 
 Spray cards are baked on the GPU at load from the hero leaves (8 shoots into a 1024 px atlas, albedo

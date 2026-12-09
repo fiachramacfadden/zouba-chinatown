@@ -54,6 +54,8 @@ export interface Architecture {
   shootDroop: number;
   /** shoots also leave branches this many nodes from their tips (leaves along the outer ~2 m) */
   leafyDepth: number;
+  /** share of rim shoots that grow into long hanging branchlets (weeping species) */
+  pendulous: number;
 }
 
 export interface BarkLook {

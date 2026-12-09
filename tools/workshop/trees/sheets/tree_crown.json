@@ -1,22 +1,27 @@
 {
-  "out": "docs/trees/shots/hero/tree_crown.jpg",
-  "title": "Angsana hero tree: crown, stage 1 (from 25 m, from below, at the rim)",
-  "cols": 2,
-  "tiles": [
-    {"img": "out/trees/angsana/crown.png", "cap": "From 25 m at eye height, the game's noon sun (12:30, 8 Dec). Clumped foliage units with sky between them; crown occlusion darkens the interior."},
-    {"img": "out/trees/angsana/under.png", "cap": "Looking up into the crown from under it: limbs, the sag of the outer branches, sky windows, back-lit leaves."}
-  ],
-  "numbers": [
-    "Crown: 20.6 m spread, base at about 4.8 m, top 19.5 m; envelope widest a third of the way up, flattened top. 9,641 attractors, half of them clustered in 2.2 m clumps.",
-    "Leaf area index about 4.2 (leaflet area over the crown's ground projection). Crown occlusion from the leaf-area density: interior leaves keep 15-40 % of the sky light.",
-    "Leaves on the last ~2 m of every branch (shoots from the tips and up to 6 nodes back), not only at the tips."
-  ],
-  "differs": [
-    "Not yet set beside a photograph (Commons blocked here).",
-    "The crown outline is too even and rounded; angsana's typical silhouette has a broader, flatter top and a ragged, drooping rim of long hanging branchlets.",
-    "Foliage colour is uniform: real crowns show the paler flush in patches, the yellow-green top in sun and the blue-grey sheen of sky reflections on the upper canopy.",
-    "No flowering state (the one-day yellow bloom) or pods hanging in clusters.",
-    "No bird's-nest ferns or other epiphytes in the forks yet.",
-    "Triangle count of the hero level (5.1 M with bark) is too high for the game; the levels-of-detail stage brings the nearest-tree cost down."
-  ]
+ "out": "docs/trees/shots/hero/tree_crown.jpg",
+ "title": "Angsana hero tree: crown, stage 2 (from 25 m, from below)",
+ "cols": 2,
+ "tiles": [
+  {
+   "img": "out/trees/angsana/crown.png",
+   "cap": "From 25 m at eye height, the game's noon sun (12:30, 8 Dec). Clumped foliage units with sky between them; crown occlusion darkens the interior."
+  },
+  {
+   "img": "out/trees/angsana/under.png",
+   "cap": "Looking up into the crown from under it: limbs, the sag of the outer branches, sky windows, back-lit leaves."
+  }
+ ],
+ "numbers": [
+  "Crown: 20.6 m spread, base at about 4.8 m, top 19.5 m; envelope widest a third of the way up, flattened top. 9,641 attractors, half of them clustered in 2.2 m clumps.",
+  "Leaf area index about 3.9 (535,392 leaflets over the crown's ground projection). Crown occlusion from the leaf-area density along 16 directions, 6 of them near the horizon: interior leaves keep 15-40 % of the sky light.",
+  "Leaves on the last ~2 m of every branch (shoots from the tips and up to 6 nodes back), not only at the tips."
+ ],
+ "differs": [
+  "Not yet set beside a photograph (Commons blocked here).",
+  "The hanging rim is too uniform; the outline needs the heavier swags and sky gaps of a real angsana.",
+  "Foliage colour is uniform: real crowns show the paler flush in patches, the yellow-green top in sun and the blue-grey sheen of sky reflections on the upper canopy.",
+  "No flowering state for angsana's one-day bloom yet beyond small panicles; no bird's-nest ferns or other epiphytes in the forks.",
+  "The hero level (4.7 M triangles) is too heavy for the medium tier."
+ ]
 }

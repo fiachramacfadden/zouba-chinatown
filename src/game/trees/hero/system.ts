@@ -137,7 +137,7 @@ export class HeroTreeSystem {
       far.name = `heroTree:${id}:far`;
       far.userData.heroTrees = true;
       this.group.add(far);
-      const protos = Array.from({ length: LEAF_PROTOS }, (_, p) => buildLeafProto(sp, 1000 + p * 7, { rows: p < 2 ? 3 : 2 }));
+      const protos = Array.from({ length: LEAF_PROTOS }, (_, p) => buildLeafProto(sp, 1000 + p * 7, { rows: p < 1 ? 3 : 2 }));
       const set: SpeciesSet = { sp, variants, meshes, far, imp, barkMat, cardMat, leafMat, protos, treeH };
       this.sets.set(id, set);
       for (const { s, v } of assign) {

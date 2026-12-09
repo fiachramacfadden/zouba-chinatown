@@ -54,6 +54,7 @@ export const YELLOW_FLAME: HeroSpecies = {
     shoots: [1, 3],
     shootLength: [0.35, 0.8],
     shootDroop: 0.5,
+    pendulous: 0.08,
     leafyDepth: 5,
   },
   bark: {
