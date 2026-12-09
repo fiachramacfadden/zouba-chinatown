@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RenderPipeline, SUN_DIR, DAY_HAZE } from '../../src/game/renderPipeline';
 import { loadHero, type HeroPerson, type HeroLod } from '../../src/game/people/hero/heroPerson';
+import { loadHeroImpostor } from '../../src/game/people/hero/heroLod';
 
 // One character, built by the game's own code, under the game's tone curve and post chain.
 //   viewer.html?name=auntie&lod=0&orbit=1&light=studio&clip=walk
@@ -212,7 +213,9 @@ function stats(root: THREE.Object3D) {
     for (const list of Object.values(m.geometry.morphAttributes)) for (const a of list) geo += (a as THREE.BufferAttribute).array.byteLength;
     if (m.geometry.index) geo += m.geometry.index.array.byteLength;
   });
-  return { tris: Math.round(tris), draws: meshes, materials: mats.size, textures: tex.size, maxTexturesPerMaterial: maxPerMat, textureMB: +(bytes / 1048576).toFixed(1), geometryMB: +(geo / 1048576).toFixed(1) };
+  const parts: Record<string, number> = {};
+  root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible) { const g = m.geometry; const k = m.name.replace(/^[a-z]+_/, '').replace(/\d+$/, '') || 'other'; parts[k] = (parts[k] ?? 0) + Math.round((g.index ? g.index.count : g.attributes.position.count) / 3); } });
+  return { parts, tris: Math.round(tris), draws: meshes, materials: mats.size, textures: tex.size, maxTexturesPerMaterial: maxPerMat, textureMB: +(bytes / 1048576).toFixed(1), geometryMB: +(geo / 1048576).toFixed(1) };
 }
 
 // the street set of the object workshop, by day and lit for dusk
@@ -233,7 +236,26 @@ async function street(night: boolean) {
 }
 
 let controls: OrbitControls | null = null;
+let farCard: THREE.Mesh | null = null;
 async function shot(s: ShotSpec) {
+  if (s.lod === 3) {
+    // the far level is a card: show it alone
+    farCard ??= await loadHeroImpostor(q.get('name') || 'auntie');
+    if (shown) { scene.remove(shown.group); shown = null; }
+    scene.add(farCard);
+    farCard.userData.yaw = ((s.yaw ?? 0) * Math.PI) / 180;
+    for (const v of streets.values()) v.visible = false;
+    floor.visible = true;
+    camera.fov = s.cam.fov ?? 40;
+    camera.position.set(...s.cam.pos);
+    const t3 = new THREE.Vector3(...s.cam.target);
+    camera.lookAt(t3);
+    camera.updateProjectionMatrix();
+    setLight(s.light ?? 'studio', new THREE.Vector3(0, t3.y, 0));
+    for (let i = 0; i < 3; i++) { pipeline.render(0.37); await new Promise((r) => requestAnimationFrame(() => r(null))); }
+    return { tris: 2, draws: 1, materials: 1, textures: 1, maxTexturesPerMaterial: 1, textureMB: +(((farCard.material as THREE.MeshBasicMaterial).map!.image.width * (farCard.material as THREE.MeshBasicMaterial).map!.image.height * 4 * 1.33) / 1048576).toFixed(1), geometryMB: 0 };
+  }
+  if (farCard) scene.remove(farCard);
   const h = await hero(q.get('name') || 'auntie', (s.lod ?? 0) as HeroLod, !!s.clay, s.flags);
   h.group.rotation.y = ((s.yaw ?? 0) * Math.PI) / 180;
   const inStreet = s.scene === 'street';
@@ -267,6 +289,11 @@ async function shot(s: ShotSpec) {
   pipeline.setQuality(((s.flags?.quality as string) ?? 'high') as 'high');
   setLight(s.light ?? 'studio', new THREE.Vector3(off.x, tgt.y, off.z), inStreet ? 9 : 1.3);
   if (inStreet) { ceiling.visible = backWall.visible = false; }
+  if (typeof s.flags?.bg === 'string') {
+    // a flat backdrop and no floor, for cutting her out (the impostor bake renders on black and on white)
+    scene.background = new THREE.Color(s.flags.bg as string);
+    floor.visible = false;
+  }
   if (controls) controls.target.copy(tgt);
   for (let i = 0; i < 4; i++) {
     renderer.shadowMap.needsUpdate = true;

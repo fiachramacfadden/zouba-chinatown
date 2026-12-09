@@ -14,7 +14,6 @@
    "fov": 28
   },
   "flags": {
-   "clothes": false,
    "glasses": "worn"
   },
   "w": 900,
@@ -37,7 +36,6 @@
   "yaw": -42,
   "light": "studioSide",
   "flags": {
-   "clothes": false,
    "glasses": "worn"
   },
   "w": 900,
@@ -59,7 +57,6 @@
   },
   "light": "midday",
   "flags": {
-   "clothes": false,
    "glasses": "worn"
   },
   "w": 900,
@@ -81,7 +78,6 @@
   },
   "light": "studioSide",
   "flags": {
-   "clothes": false,
    "glasses": "worn"
   },
   "w": 900,
@@ -103,7 +99,6 @@
   },
   "light": "midday",
   "flags": {
-   "clothes": false,
    "glasses": "worn",
    "lens": "refract"
   },
@@ -126,9 +121,7 @@
   },
   "clip": "idle",
   "t": 1.0,
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -149,9 +142,7 @@
   "clip": "idle",
   "t": 1.0,
   "light": "midday",
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -172,9 +163,7 @@
   "clip": "idle",
   "t": 1.0,
   "light": "midday",
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -195,9 +184,7 @@
   "clip": "idle",
   "t": 1.0,
   "light": "studioSide",
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -218,9 +205,7 @@
   "clip": "idle",
   "t": 1.0,
   "light": "midday",
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -240,9 +225,7 @@
   },
   "clip": "idle",
   "t": 1.0,
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -262,9 +245,7 @@
   },
   "clip": "idle",
   "t": 1.0,
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -284,9 +265,7 @@
   },
   "clip": "idle",
   "t": 1.0,
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -307,9 +286,7 @@
   "clip": "idle",
   "t": 1.0,
   "light": "midday",
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  },
@@ -331,9 +308,7 @@
   "t": 1.0,
   "light": "midday",
   "lod": 1,
-  "flags": {
-   "clothes": false
-  },
+  "flags": {},
   "w": 900,
   "h": 900
  }

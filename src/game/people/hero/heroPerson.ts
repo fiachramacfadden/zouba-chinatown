@@ -12,6 +12,7 @@ import { addClothes } from './heroClothes';
 import { addProps } from './heroProps';
 import { HeroLife } from './heroLife';
 import { addHair } from './heroHair';
+import { clusterDecimate, crowdSkin } from './heroLod';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export type HeroLod = 0 | 1 | 2 | 3;
@@ -238,6 +239,29 @@ export async function loadHero(opts: HeroOptions = {}): Promise<HeroPerson> {
     if (opts.hair !== false) await addHair(hero);
     if (opts.clothes !== false) await addClothes(hero);
     if (opts.props !== false) await addProps(hero);
+  }
+  if (lod >= 2 && !clay) {
+    // crowd level: weld every part on a grid, bake the resting face in, drop what cannot be seen from afar
+    const drop = ['_lashes', '_tear', '_caruncle', '_teeth', '_tongue'];
+    for (const m of [...hero.meshes]) {
+      if (drop.some((d) => m.name.endsWith(d))) { m.removeFromParent(); hero.meshes.splice(hero.meshes.indexOf(m), 1); continue; }
+      if (m.name.endsWith('_hair')) continue; // the near level's locks stay: they are her outline
+      const cell = m.name.endsWith('_head') ? 0.008 : m.name.endsWith('_body') ? 0.016 : 0.03;
+      const old = m.geometry;
+      const isSkin = m.name.endsWith('_head') || m.name.endsWith('_body');
+      // skin keeps its atlas seams; cloth and things are mapped in metres, so welding across is harmless
+      m.geometry = clusterDecimate(old, cell, m.morphTargetDictionary ? { names: m.morphTargetDictionary, weights: hero.info.rest ?? {} } : undefined, isSkin ? 24 : 6);
+      m.morphTargetDictionary = undefined;
+      m.morphTargetInfluences = undefined;
+      old.dispose();
+      const sk = (m.material as THREE.Material).userData?.skin ? (m.material as THREE.MeshPhysicalMaterial) : null;
+      if (sk) m.material = crowdSkin(sk.map!, sk.normalMap!);
+    }
+    (hero as unknown as { morphed: THREE.SkinnedMesh[] }).morphed.length = 0;
+    hero.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh && m.geometry.getAttribute('position').count > 600 && !m.name.startsWith('eye')) m.geometry = clusterDecimate(m.geometry, 0.03, undefined, 0);
+    });
   }
   hero.life = new HeroLife(hero);
   hero.life.gait.sole = hero.info.soleLift ?? 0;

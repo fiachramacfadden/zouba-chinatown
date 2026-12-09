@@ -20,6 +20,9 @@ mass, skin tone under the same sun, shadow density and exposure, but not pores.
 | Light under a five-foot way: no direct sun, bounce from the street side and the floor | https://commons.wikimedia.org/wiki/File:Five_foot_way_in_Chinatown,_Singapore_-_20121017.jpg | 2012-10-17 | CC BY 2.0 | see page |
 | as above | https://commons.wikimedia.org/wiki/File:A_five_foot_way_in_Singapore.jpg | 2006-12-31 | CC BY-SA 2.0 | Serge |
 
+| Skin of a man's hands and forearm at about 1 m (veins, knuckles, colour under shop light), wet combed hair strand by strand, shirt cloth with real folds: the only close photograph of a person that could be opened | https://commons.wikimedia.org/wiki/File:Kopi_uncle.jpg | 2023-07-07 | CC BY-SA 4.0 | see page |
+| Older women's blouses, trousers and sandals at street distance, for the clothes | Maxwell Food Centre and Chinatown street sets in the look-only checkout (`set3/hawker_maxwell`, `set7/street`); sources per file there | 2012 to 2025 | CC BY / CC BY-SA | see `SOURCES.txt` in each set |
+
 ## Found by search, not viewable from the build machine
 
 The build machine's network cannot open image hosts (Commons uploads, Flickr, Roots, the National Archives), so

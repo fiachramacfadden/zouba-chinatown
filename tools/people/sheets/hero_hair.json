@@ -1,0 +1,80 @@
+{
+ "title": "Hero person: hair (stage 4)",
+ "sub": "Short permed hair with some grey: 2,600 locks grown over the scalp as strand cards that wind round guides creeping along the combing direction, over a close cap; four lock variants of about forty hairs; fibre-direction highlights, volume shading, hashed alpha (build_hair.py, heroHair.ts).",
+ "rows": [
+  {
+   "h": 620,
+   "items": [
+    {
+     "img": "sheet_hair/f",
+     "cap": "front"
+    },
+    {
+     "img": "sheet_hair/q",
+     "cap": "three-quarter, side light"
+    },
+    {
+     "img": "sheet_hair/p",
+     "cap": "profile"
+    },
+    {
+     "img": "sheet_hair/b",
+     "cap": "back"
+    }
+   ]
+  },
+  {
+   "h": 560,
+   "items": [
+    {
+     "img": "sheet_hair/sun",
+     "cap": "midday sun"
+    },
+    {
+     "img": "sheet_hair/back",
+     "cap": "against the sun"
+    },
+    {
+     "img": "sheet_hair/top",
+     "cap": "from above: crown"
+    }
+   ]
+  },
+  {
+   "h": 480,
+   "items": [
+    {
+     "img": "sheet_hair/hairline",
+     "cap": "hairline, 25 cm"
+    },
+    {
+     "img": "sheet_hair/curl",
+     "cap": "curls, 30 cm"
+    },
+    {
+     "img": "sheet_hair/temple",
+     "cap": "temple and ear"
+    }
+   ]
+  }
+ ],
+ "numbers": [
+  "Hero: 114,400 triangles of locks + 13,316 of cap; near: 12,168 + 3,235 (780 locks). 1 texture (1024 strand atlas, 5 MB on the GPU). File 9.0 MB hero, 1.2 MB near.",
+  "Lock length 6 to 9.5 cm, curl radius 5 to 9 mm, pitch 9 to 14 mm, width 5 to 8 mm, grey share 24% (more at the temples)."
+ ],
+ "differs": [
+  "No close portrait of a woman of her age could be opened on the build machine: nothing here is a side-by-side with one, which the acceptance test asks for. Judged against street photographs and one close photograph of a man's hands and hair.",
+  "Each lock is visibly a flat ribbon: at the outline and from behind the cut ends show as small squares, and curls seen edge-on vanish. Real hair is tens of thousands of separate fibres.",
+  "No flyaways, no stray single hairs crossing the forehead or the ears, no frizz halo against the light.",
+  "The hairline is a faded edge of the cap with locks starting behind it: no fine short hairs at the temples and nape, and the forehead edge is too even.",
+  "The grey barely reads: it is there strand by strand, but there is no grey regrowth at the roots or grey streak at the temples as on dyed hair.",
+  "All curls are one size and wind the same way in patches; a real perm has loosened ends and flattened areas where she slept.",
+  "Highlights are computed per card, not through the depth of the hair: no light passing through the outer layer, no soft shadow of hair on hair. Only the cap throws a shadow on the face.",
+  "Hashed alpha shimmers in motion at the game's resolution; the stills hide it."
+ ],
+ "refs": [
+  "Pagoda St 2025-02-24 (Commons, Bah)",
+  "Maxwell Food Centre interiors 2024 (Commons, Bahnfrend)",
+  "a kopi stall worker at 1 m, 2023 (Commons: skin of hands and forearm, hair strands, shirt cloth)"
+ ]
+}

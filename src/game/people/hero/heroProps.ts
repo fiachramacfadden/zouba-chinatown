@@ -170,7 +170,7 @@ const CURL_BAG = [[0.35, 0.4, 0.5], [0.30, 1.25, 0.62], [0.34, 1.30, 0.64], [0.3
 const CURL_PURSE = [[0.35, 0.35, 0.35], [0.5, 0.85, 0.5], [0.55, 0.95, 0.55], [0.6, 1.0, 0.55], [0.6, 1.0, 0.55]];
 
 export async function addProps(hero: HeroPerson): Promise<void> {
-  if (hero.lod > 1) return; // the crowd and far levels carry a baked silhouette, not these parts
+  if (hero.lod > 2) return; // the crowd level keeps what she carries (welded coarser by heroLod.ts); the far card has it baked in
   const lod = hero.lod === 0 ? 0 : 1;
   let gltf;
   try {
