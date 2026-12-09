@@ -41,10 +41,12 @@
    "Sunlit asphalt reads sRGB lum 109 (photos of South Bridge Rd: 95 to 118)"
   ],
   "differs": [
-   "At 30 cm the aggregate still reads a little too even in size and too clean: real wearing course has more fines and dust in the voids, and tyre rubber streaks",
-   "Ruts and the crown are only 3 to 6 mm and 35 mm: the engine's cars ride a flat street, so the real 2.5 % crossfall is not modelled",
+   "At walking height the carriageway is too even in tone from lane to lane: South Bridge Rd in the photographs shows darker strips of newer surfacing and paler polished lanes in long bands",
+   "At 30 cm the stone faces are too clean and sharp-edged; real wearing course has fines, dust and binder film blurring the stones into the mortar",
+   "Ruts (3 to 6 mm) are too regular along the lanes: after rain they hold water as long straight mirrors",
    "Cracks are line fields: no spalled edges or loose stones at their sides",
-   "No tyre skid marks or paint over-spray from earlier markings (ghost lines where lanes were moved)"
+   "The crown is only 35 mm (the engine's cars ride a flat street); the real crossfall is about 2.5 %",
+   "No tyre skid marks or ghost lines of earlier markings"
   ]
  },
  "ground_markings": {
@@ -77,10 +79,10 @@
    "Thermoplastic 3 mm thick (SS 589 / LTA Code of Practice), side skirts to the road; wear holes follow the layout's wheel-path field"
   ],
   "differs": [
-   "Glass beads are a hash pattern, not geometry: at 30 cm they read as speckle, not as half-sunk spheres",
-   "No retro-reflection: at night the lines do not light up in headlights (the engine has no headlight-to-bead path)",
+   "Glass beads are a hash pattern in the shader, not geometry: at 30 cm they read as speckle, not as half-sunk spheres",
+   "No retro-reflection: at night the lines do not light up in headlights",
    "Turn arrows and LTA word markings are not drawn yet (the stretch's own arrows lie just outside it)",
-   "Yellow is a guess at the LTA yellow (no BS 381C / RAL code found, REFS.md)"
+   "Yellow is matched by eye (no BS 381C / RAL code found, REFS.md)"
   ]
  },
  "ground_kerb_drain": {
@@ -118,10 +120,11 @@
    "Kerb: {sbr_road-day-w0.per.1.kerbTris} triangles (2 cm steps, chips in both arrises); {sbr_road-day-w0.per.1.coverSlabs} cover slabs, {sbr_road-day-w0.per.1.gratings} gratings"
   ],
   "differs": [
+   "The dropped kerb at the Pagoda St mouth steps down abruptly: no tapered transition units",
    "The kerb upstand is the engine's 150 mm, not LTA K2B's 125 mm (the footway level is shared with the rest of the city)",
-   "The channel under the grating is a box: no outfall pipe, no weep holes, no mosquito larvae film",
-   "Kerb paint has no drips or brush marks at the unit ends",
-   "Tactile tiles are all one batch; real ones are often a mix of faded and replaced tiles"
+   "The channel under a grating is a box with a film of water: no outfall, no weep holes, little debris",
+   "Kerb paint has no runs or brush marks at the unit ends",
+   "Tactile tiles are one batch; real ones are a mix of faded and replaced tiles"
   ]
  },
  "ground_paving": {
@@ -151,9 +154,10 @@
   ],
   "numbers": [],
   "differs": [
-   "Paver faces are one micro tile (hex tiled): no edge spalls or corner breaks on individual units",
-   "Gum, stains and lifted units are rule-based; real distribution clusters at doorways and stall fronts more strongly",
-   "No weeds or moss in joints (Singapore streets are weeded, but older footways show some)"
+   "The clay footway is mostly in shade in these views and reads too dark next to the photographs' sunlit clay",
+   "Paver faces share one micro tile (hex tiled): no spalled corners on individual units",
+   "Gum, stains and lifted units follow rules; real ones cluster more strongly at doorways and stall fronts",
+   "No weeds or moss in joints"
   ]
  },
  "ground_pagoda": {
@@ -186,8 +190,9 @@
    "Paving albedo 0.39 neutral grey, measured against sunlit paving in the 2025-02-24 photographs (sRGB 186 186 178)"
   ],
   "differs": [
-   "Stalls, people and shophouses here are bench stand-ins; the game's own stalls stand on this floor in the game captures",
-   "The pattern's orientation and unit size are from photographs only (no record of the paving specification was found)",
+   "Bench stalls, shophouses and trees are stand-ins; the game captures (sheet 8) show the game's own",
+   "The cover frames still read a little proud of the paving in raking light",
+   "The paving pattern and unit size are from photographs only (no record of the specification was found)",
    "Litter and leaves are light: the street is swept each morning, but by evening there is more"
   ]
  },
@@ -197,12 +202,12 @@
   "rows": [
    [
     {
-     "img": "game_g_sbr_wet.png",
-     "cap": "In the game: South Bridge Rd just after a shower, the real shophouses, bus and temple in the water"
+     "img": "game_g_pag_wet.png",
+     "cap": "In the game: Pagoda St just after a shower, the stalls and shophouses in the film of water"
     },
     {
-     "img": "game_g_pag_wet.png",
-     "cap": "In the game: Pagoda St just after a shower"
+     "img": "game_g_sbr_night_wet.png",
+     "cap": "In the game: South Bridge Rd at night after rain, lamps, bus and headlights in the water"
     }
    ],
    [
@@ -240,9 +245,10 @@
    "Reflection: one extra scene draw at a quarter of the pixels, only while wet and within 90 m of a stretch"
   ],
   "differs": [
+   "Water in the ruts forms long, straight mirrors: the rut model is too uniform along the lanes",
    "No rain falling, no ripples or splashes (the shower is over in these stills)",
-   "The reflection is planar at 6 cm: puddles on the footway (13.5 cm) show it a few centimetres off",
-   "Puddle edges do not darken in a ring as real drying puddles do"
+   "The reflection is one plane at 6 cm: on the footway (13.5 cm) it is a few centimetres off",
+   "In the software-GL game captures a wet South Bridge Rd frame can be cut short by the GPU watchdog (a capture artefact, not seen on a GPU)"
   ]
  },
  "ground_lighting": {
@@ -296,7 +302,8 @@
    "Night light: the engine's baked lamp-pool field (worldAO.ts) from the LTA lamp posts of each stretch"
   ],
   "differs": [
-   "No headlights or shop signs lighting the street in these bench stills (the game captures have the signs)",
+   "Pagoda St at night shows little of the heritage lamps' pools on the paving; the engine's night light field is coarse (about 0.6 m)",
+   "The bench night has none of the shop signs and stall lights the game has, and reads darker",
    "Thermoplastic does not retro-reflect"
   ]
  },
@@ -347,9 +354,9 @@
    {
     "label": "Pagoda St paving in sun: game",
     "rgb": [
-     155,
-     155,
-     156
+     142,
+     142,
+     144
     ]
    },
    {
@@ -371,17 +378,17 @@
    {
     "label": "South Bridge Rd asphalt: game",
     "rgb": [
-     119,
-     117,
-     116
+     110,
+     109,
+     108
     ]
    },
    {
     "label": "South Bridge Rd asphalt: bench",
     "rgb": [
-     135,
-     127,
-     117
+     126,
+     119,
+     110
     ]
    },
    {
@@ -395,21 +402,21 @@
    {
     "label": "Weathered clay pavers in sun: bench",
     "rgb": [
-     46,
-     28,
-     25
+     154,
+     126,
+     105
     ]
    }
   ],
   "numbers": [
-   "Pagoda St paving in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (01)\", 2025-02-24 11:23) sRGB 186 186 178, median luminance 186, p90-p10 spread 52; game (game, hero ground on, 12:30) sRGB 155 155 156, median luminance 181, p90-p10 spread 138; bench (bench, 12:30) sRGB 187 177 164, median luminance 184, p90-p10 spread 32",
-   "South Bridge Rd asphalt: photo (Commons \"South Bridge Road, Singapore, 2014 (05)\") sRGB 103 106 102, median luminance 95, p90-p10 spread 87; game (game, hero ground on, 12:30) sRGB 119 117 116, median luminance 117, p90-p10 spread 10; bench (bench, 12:30) sRGB 135 127 117, median luminance 127, p90-p10 spread 11",
-   "Weathered clay pavers in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (03)\" (Trengganu St corner)) sRGB 134 122 115, median luminance 139, p90-p10 spread 113; bench (bench, footway (partly shaded)) sRGB 46 28 25, median luminance 28, p90-p10 spread 28"
+   "Pagoda St paving in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (01)\", 2025-02-24 11:23) sRGB 186 186 178, median luminance 186, p90-p10 spread 52; game (game, hero ground on, 12:30) sRGB 142 142 144, median luminance 165, p90-p10 spread 133; bench (bench, 12:30) sRGB 187 177 164, median luminance 182, p90-p10 spread 33",
+   "South Bridge Rd asphalt: photo (Commons \"South Bridge Road, Singapore, 2014 (05)\") sRGB 103 106 102, median luminance 95, p90-p10 spread 87; game (game, hero ground on, 12:30) sRGB 110 109 108, median luminance 108, p90-p10 spread 11; bench (bench, 12:30) sRGB 126 119 110, median luminance 119, p90-p10 spread 12",
+   "Weathered clay pavers in sun: photo (Commons \"Pagoda Street, Singapore, 2025 (03)\" (Trengganu St corner)) sRGB 134 122 115, median luminance 139, p90-p10 spread 113; bench (bench, sunlit footway by the Pagoda St mouth) sRGB 154 126 105, median luminance 135, p90-p10 spread 30"
   ],
   "differs": [
-   "Pagoda paving in the game reads brighter and with more unit-to-unit contrast than in the photograph, where the street is full of shade from awnings, people and banners",
+   "Pagoda paving in the game reads a little darker than in the photograph (median luminance 165 against 186 in sun) and with more contrast, partly from the box catching stall shade",
    "The photographs show a long-used street: more dark staining along the stall fronts and round drains than the layout gives",
-   "Asphalt in the 2014 photograph is darker and more uniform (resurfaced since); the hero stretch shows an older surface with more repair",
+   "Asphalt in the game reads lighter than in the 2014 photograph (median 116 against 95): an older, oxidised surface; the photograph shows fresher, darker resurfacing",
    "Kerbs, drains and covers are measured from LTA standards, not from these photographs: the exact cover positions on this street are invented",
    "Photograph tone also carries the camera's exposure and white balance; the numbers compare like with like only roughly"
   ]
@@ -442,6 +449,9 @@
   "numbers": [
    "Detail textures are hex tiled (three cells, random rotation and offset, height-sharpened blend); the layout (cracks, patches, stains, wear, water) is unique over each 40 m; macro tone is world noise"
   ],
-  "differs": []
+  "differs": [
+   "From 25 m the asphalt's macro tone is close to uniform: real roads show resurfacing seams and patch generations at this scale",
+   "The paving's unit-to-unit tone is random: real batches lie in patches"
+  ]
  }
 }

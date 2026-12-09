@@ -93,7 +93,8 @@ function contextFor(d: StretchData, edgeL: (s: number) => number, edgeR: (s: num
   const yawOf = Math.atan2(-uz, ux); // rotation.y that maps local +x to u
   // shophouse fronts: 5 m bays, 10 to 13 m tall, along the footway edges (beyond the stretch too)
   for (const side of [1, -1]) {
-    for (let s = d.s0 - 25, k = 0; s < d.s1 + 25; s += 5.1, k++) {
+    // (a pedestrian street starts at the road it leaves: no stand-ins back over that road)
+    for (let s = d.kind === 'pedestrian' ? Math.max(d.s0 - 25, 3) : d.s0 - 25, k = 0; s < d.s1 + 25; s += 5.1, k++) {
       // a side street opens where the surveyed kerb turns away
       const kt = side > 0 ? d.kerbL : d.kerbR;
       if (d.kind === 'road' && kt.length && s + 2.55 > kt[kt.length - 1][0] - 0.5 && s < kt[kt.length - 1][0] + 9) continue;

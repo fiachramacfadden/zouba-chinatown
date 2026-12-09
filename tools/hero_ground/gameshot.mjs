@@ -10,7 +10,7 @@ const [, , prefix, viewsFile, query = ''] = process.argv;
 const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8'));
 const W = Number(process.env.SHOT_W || 1280), H = Number(process.env.SHOT_H || 800);
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', protocolTimeout: 1800000,
-  args: ['--no-sandbox', '--mute-audio', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`] });
+  args: ['--no-sandbox', '--mute-audio', '--disable-gpu-watchdog', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', `--window-size=${W},${H}`] });
 const p = await b.newPage();
 await p.setViewport({ width: W, height: H });
 const logs = [];
@@ -29,7 +29,13 @@ for (const v of views) {
     const z = window.__zb; const h = v.h ?? 1.7; const a = (v.hdg * Math.PI) / 180;
     if (z.setTimeOfDay) z.setTimeOfDay(v.tod || "day");
     else { const want = v.tod === 'night'; if ((z.timeOfDay === 'night') !== want) z.toggleTimeOfDay(); }
-    if (window.__heroGround && window.__heroGround.setWet) window.__heroGround.setWet(v.wet || 0);
+    // rain: the engine's own wetness (the whole city), which the hero ground follows
+    {
+      const w = v.wet || 0;
+      if (window.__nightP) window.__nightP.z = w;
+      if (window.__heroGround && window.__heroGround.setWet) window.__heroGround.setWet(window.__nightP ? null : w);
+    }
+    window.__wetLog = (window.__wetLog || []).concat([[v.n, !!window.__nightP, window.__nightP && window.__nightP.z]]);
     window.__view = { x: v.x, z: v.z, a, h, pitch: ((v.pitch ?? 0) * Math.PI) / 180, fov: v.fov ?? 60 };
     z.playerPos.set(v.x, 0.12, v.z); z.cameraInitialized = false; z.playerRoot.visible = false;
     z.updateCamera = () => {
@@ -48,5 +54,6 @@ for (const v of views) {
   await p.evaluate(`[...document.querySelectorAll('div')].forEach(d=>d.style.removeProperty('visibility'))`);
   console.log(v.n, 'done', ((Date.now() - t0) / 1000).toFixed(0), 's');
 }
+console.log('wet', JSON.stringify(await p.evaluate('window.__wetLog')));
 console.log(logs.slice(0, 40).join('\n'));
 await b.close();

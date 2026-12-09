@@ -1,13 +1,114 @@
 [
- {"n":"g_pag_walk","x":-92.2,"z":203.7,"hdg":-61.3,"pitch":-9,"h":1.65,"tod":"day","wait":30000},
- {"n":"g_sbr_road","x":-92.8,"z":159.6,"hdg":29.5,"pitch":-11,"h":1.65,"tod":"day","wait":30000},
- {"n":"g_pag_wet","x":-92.2,"z":203.7,"hdg":-61.3,"pitch":-9,"h":1.65,"tod":"day","wet":1,"wait":30000},
- {"n":"g_sbr_wet","x":-92.8,"z":159.6,"hdg":29.5,"pitch":-11,"h":1.65,"tod":"day","wet":1,"wait":30000},
- {"n":"g_sbr_dusk","x":-92.8,"z":159.6,"hdg":29.5,"pitch":-11,"h":1.65,"tod":"dusk","wait":30000},
- {"n":"g_pag_night","x":-92.2,"z":203.7,"hdg":-61.3,"pitch":-9,"h":1.65,"tod":"night","wait":30000},
- {"n":"g_sbr_night_wet","x":-92.8,"z":159.6,"hdg":29.5,"pitch":-11,"h":1.65,"tod":"night","wet":1,"wait":30000},
- {"n":"smith","x":7.5,"z":124,"hdg":-60.5,"pitch":3,"h":1.7,"tod":"day","wait":20000},
- {"n":"smith_end","x":-40,"z":96,"hdg":-120,"pitch":2,"h":1.7,"tod":"day","wait":20000},
- {"n":"pagodaE","x":80,"z":305,"hdg":120,"pitch":10,"tod":"day","wait":20000},
- {"n":"pagoda_top","x":-40,"z":232,"hdg":-60,"pitch":-70,"h":30,"tod":"day","wait":20000}
+ {
+  "n": "g_pag_walk",
+  "x": -92.2,
+  "z": 203.7,
+  "hdg": -61.3,
+  "pitch": -9,
+  "h": 1.65,
+  "tod": "day",
+  "wait": 30000
+ },
+ {
+  "n": "g_sbr_road",
+  "x": -92.8,
+  "z": 159.6,
+  "hdg": 29.5,
+  "pitch": -11,
+  "h": 1.65,
+  "tod": "day",
+  "wait": 30000
+ },
+ {
+  "n": "g_pag_wet",
+  "x": -92.2,
+  "z": 203.7,
+  "hdg": -61.3,
+  "pitch": -9,
+  "h": 1.65,
+  "tod": "day",
+  "wet": 1,
+  "wait": 30000
+ },
+ {
+  "n": "g_sbr_wet",
+  "x": -92.8,
+  "z": 159.6,
+  "hdg": 29.5,
+  "pitch": -11,
+  "h": 1.65,
+  "tod": "day",
+  "wet": 1,
+  "wait": 30000
+ },
+ {
+  "n": "g_sbr_dusk",
+  "x": -92.8,
+  "z": 159.6,
+  "hdg": 29.5,
+  "pitch": -11,
+  "h": 1.65,
+  "tod": "dusk",
+  "wait": 30000
+ },
+ {
+  "n": "g_pag_night",
+  "x": -92.2,
+  "z": 203.7,
+  "hdg": -61.3,
+  "pitch": -9,
+  "h": 1.65,
+  "tod": "night",
+  "wait": 30000
+ },
+ {
+  "n": "g_sbr_night_wet",
+  "x": -92.8,
+  "z": 159.6,
+  "hdg": 29.5,
+  "pitch": -11,
+  "h": 1.65,
+  "tod": "night",
+  "wet": 1,
+  "wait": 30000
+ },
+ {
+  "n": "smith",
+  "x": 7.5,
+  "z": 124,
+  "hdg": -60.5,
+  "pitch": 3,
+  "h": 1.7,
+  "tod": "day",
+  "wait": 20000
+ },
+ {
+  "n": "smith_end",
+  "x": 80,
+  "z": 170,
+  "hdg": 118,
+  "pitch": 4,
+  "h": 1.7,
+  "tod": "day",
+  "wait": 20000
+ },
+ {
+  "n": "pagodaE",
+  "x": 80,
+  "z": 305,
+  "hdg": 120,
+  "pitch": 10,
+  "tod": "day",
+  "wait": 20000
+ },
+ {
+  "n": "pagoda_top",
+  "x": -40,
+  "z": 232,
+  "hdg": -60,
+  "pitch": -70,
+  "h": 30,
+  "tod": "day",
+  "wait": 20000
+ }
 ]

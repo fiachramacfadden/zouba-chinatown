@@ -93,14 +93,21 @@ within 90 m. The engine's generic rain pass skips these materials (`ZB_OWN_WET`)
 
 ## Budgets
 
-Totals the game must stay within: low 1.2 GB, medium 2.5 GB, high 4 GB.
+Totals the game must stay within: low 1.2 GB, medium 2.5 GB, high 4 GB. Measured in the game with both
+stretches built (`window.__heroGround.stats()`):
 
 | Item | GPU memory | Shared? |
 | --- | --- | --- |
 | `asphalt_a`, `asphalt_n`, `micro` (1024 px RGBA8, mips) | 16 MB together | every stretch, every tier |
-| L1 + L2 per 40 m stretch | about 9 MB (road), 6 MB (pedestrian) | per stretch |
-| Planar reflection (RGBA16F, half width and height) | 4 MB at 1920 x 1080 | only while wet |
+| L1 + L2 per stretch (2.5 cm texels; 4 cm on the low tier) | South Bridge Rd 16.6 MB (6.5 MB low), Pagoda St 11.4 MB (4.5 MB low) | per stretch |
+| Planar reflection (RGBA16F, half width and height) | 4 MB at 1920 x 1080 | only while wet and within 90 m |
 | Leaf atlas, lettering atlas (256 / 512 px) | 0.8 MB | shared |
+| **Both stretches** | **about 49 MB high, 32 MB low** (4 % of the low-tier total) | |
+
+Geometry: 184 000 triangles and 17 draw calls for both stretches (asphalt grid 33 000, kerbs with chipped
+arrises about 40 000, tactile domes 26 000). Load: about 1 s of layout per stretch on the main thread
+(a worker would take it off), 0.3 s of geometry. Disk: 7.5 MB of lossless WebP (lossy WebP's chroma
+subsampling would mix the packed data channels).
 
 Samplers of our own per material (the engine binds about 10 of 16): asphalt 5, paving 4, objects 4.
 

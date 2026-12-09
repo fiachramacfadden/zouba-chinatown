@@ -77,13 +77,13 @@ function leafGeometry() {
   return g;
 }
 
-export function buildScatter(sec: Section, L: Layout, group: THREE.Group, tier: HeroTier, seed: number) {
+export function buildScatter(sec: Section, L: Layout, group: THREE.Group, tier: HeroTier, seed: number, floor: (s: number, c: number) => number) {
   const d = sec.d;
   const r = rng(seed * 101 + 7);
   const road = d.kind === 'road';
   const at = (s: number, c: number) => {
     // grime field (L2.b) says where things collect; read it back from the CPU copy
-    const x = Math.floor((s - L.s0) / 0.025), y = Math.floor((c - L.c0) / 0.025);
+    const x = Math.floor((s - L.s0) / L.texel), y = Math.floor((c - L.c0) / L.texel);
     const data = L.l2.image.data as Uint8Array;
     if (x < 0 || y < 0 || x >= L.W || y >= L.H) return 0;
     return data[(y * L.W + x) * 4 + 2] / 255;
@@ -117,9 +117,7 @@ export function buildScatter(sec: Section, L: Layout, group: THREE.Group, tier: 
   leaves.forEach((lf, i) => {
     e.set(lf.tilt, lf.a, lf.tilt * 0.5);
     q.setFromEuler(e);
-    m4.compose(new THREE.Vector3(lf.s, L.height(lf.s, lf.c) + (road && !sec.onRoad(lf.s, lf.c) ? 0.004 : 0.004), lf.c), q, new THREE.Vector3(lf.sc, lf.sc, lf.sc));
-    // the footway sits at its own level: the layout height is the carriageway's; lift by the step
-    if (road && !sec.onRoad(lf.s, lf.c)) m4.elements[13] = 0.15 + 0.005;
+    m4.compose(new THREE.Vector3(lf.s, floor(lf.s, lf.c) + 0.003, lf.c), q, new THREE.Vector3(lf.sc, lf.sc, lf.sc));
     im.setMatrixAt(i, m4);
     cells[i * 2] = lf.k % 2;
     cells[i * 2 + 1] = Math.floor(lf.k / 2);
@@ -167,8 +165,7 @@ export function buildScatter(sec: Section, L: Layout, group: THREE.Group, tier: 
       }
       e.set(0, r() * 6.283, 0);
       q.setFromEuler(e);
-      let y = L.height(s, c);
-      if (road && !sec.onRoad(s, c)) y = 0.15;
+      const y = floor(s, c);
       m4.compose(new THREE.Vector3(s, y + k.y, c), q, new THREE.Vector3(1, 1, 1));
       imL.setMatrixAt(i, m4);
       nLitter++;

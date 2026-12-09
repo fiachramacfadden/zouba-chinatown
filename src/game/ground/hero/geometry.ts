@@ -272,7 +272,7 @@ export const COVER_CODE: Record<string, number> = { sewer: 1, water: 2, telecom:
 export function coverPlate(b: Builder, cv: Cover, y: number, seed: number) {
   const r = rng(seed);
   const code = COVER_CODE[cv.kind] ?? 1;
-  const dy = (r() - 0.6) * 0.006; // sits a little proud or sunk in its frame
+  const dy = (r() - 0.5) * 0.004; // sits a millimetre or two proud or sunk in its frame
   const frame = cv.kind === 'tree' ? 0.03 : 0.05;
   const hx = cv.l / 2, hz = cv.w / 2;
   if (cv.round) {

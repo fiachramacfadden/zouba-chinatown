@@ -10,7 +10,6 @@
 import * as THREE from 'three';
 import type { HeroMatOpts } from './materials';
 import { heroTextures } from './textures';
-import { TEXEL } from './layout';
 import { HG_BUMP, HG_COMMON } from './glsl';
 import { heroWet, REFL_GLSL_APPLY, REFL_GLSL_PARS } from './wet';
 
@@ -55,7 +54,7 @@ export function makeObjectsMaterial(o: HeroMatOpts) {
     hgMicro: { value: tx.micro },
     hgL2: { value: L.l2 },
     hgLet: { value: letterAtlas() },
-    hgBox: { value: new THREE.Vector4(L.s0, L.c0, 1 / (L.W * TEXEL), 1 / (L.H * TEXEL)) },
+    hgBox: { value: new THREE.Vector4(L.s0, L.c0, 1 / (L.W * L.texel), 1 / (L.H * L.texel)) },
     hgU: { value: new THREE.Vector2(ux, uz) },
     hgWet: heroWet.wet,
     hgRefl: heroWet.tex,
