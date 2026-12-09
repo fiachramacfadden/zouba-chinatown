@@ -391,10 +391,12 @@ ${clay ? `
   float bev = 1.0 - smoothstep(0.0, 0.003 + bite, dE);
   // mottling of the face at 2 to 5 cm (cement paste and sand not evenly mixed), and pores
   col *= 0.95 + 0.1 * hgN(p * 35.0 + id * 1.7);
-  col *= 1.0 - 0.12 * bev - 0.1 * step(0.001, bite) * bev;
+  col *= 1.0 - 0.06 * bev - 0.08 * step(0.001, bite) * bev;
   // joint sand: grey-buff, darker and greener where it stays damp
   // joint fill: sand with fines and street dirt, only a little darker than the units round it
-  vec3 sandC = mix(vec3(0.17, 0.165, 0.15), col * 0.62, 0.5) * (0.7 + 0.6 * sandA);
+  // (sand swept in flush with the faces: in the 2026 midday photo the herringbone barely shows at 5-15 m, the
+  // joints only a shade darker than the units; dark joints drew a hard grid over the whole street)
+  vec3 sandC = mix(vec3(0.2, 0.19, 0.175), col * 0.82, 0.6) * (0.8 + 0.4 * sandA);
   sandC = mix(sandC, vec3(0.08, 0.085, 0.07), smoothstep(0.4, 0.9, hgN(p * 3.0)) * 0.5);
   col = mix(col, sandC, inJoint);
   // cracked units: a hairline across the unit where it broke over a void
@@ -414,6 +416,18 @@ ${clay ? `
   // years of traffic: broad, soft patches a few metres across, darker and browner (cleaned unevenly, oil soaked in)
   float wear = smoothstep(0.45, 0.85, hgF(p * 0.16 + 3.7)) * (0.6 + 0.4 * hgF(p * 0.9 + 1.3));
   col = mix(col, col * vec3(0.8, 0.76, 0.72), wear * 0.55);
+${clay ? '' : `
+  // the 2026 photo's street reads as mottled concrete more than as units: broad pale and dark clouds a metre or
+  // two across (cleaning, re-sanding, sun bleaching), a few dark spill stains, and the old slab seams of the
+  // ground beneath printing through as faint dark lines every few metres
+  float cloud = hgF(p * 0.45 + 9.1) - 0.5, cloud2 = hgF(p * 1.7 + 2.3) - 0.5;
+  col *= 1.0 + 0.16 * cloud + 0.07 * cloud2;
+  float spill = smoothstep(0.72, 0.8, hgF(p * 0.9 + 21.7)) * (0.6 + 0.4 * hgN(p * 6.0));
+  col = mix(col, col * vec3(0.72, 0.7, 0.68), spill * 0.6);
+  vec2 sg = abs(fract(p / vec2(3.1, 1.85) + 0.37) - 0.5) * vec2(3.1, 1.85);
+  float seam = (1.0 - smoothstep(0.004, 0.012, min(sg.x, sg.y))) * step(0.35, hgF(floor(p / vec2(3.1, 1.85)) * 1.3 + 4.0));
+  col *= 1.0 - 0.22 * seam;
+`}
   // grime and sand gathered at the edges and round things
   vec3 dirt = vec3(0.14, 0.125, 0.10) * (0.8 + 0.4 * sandA);
   col = mix(col, dirt, clamp(L2.b * (0.4 + 0.6 * inJoint + 0.3 * bev), 0.0, 0.9));
