@@ -65,7 +65,9 @@ for the street-name sign and `fontProof.mjs` photographs its font-load guard (bo
 
 Further keys of an object's JSON: `checked` (a list printed on the sheet as "Checked against the
 photographs": which file, what was measured, what was built) and `sheetMore` (rows after the
-standard ones, same form as `sheetTop`). `capture.mjs --night --tag night` lights the scene as
+standard ones, same form as `sheetTop`), `sheetWidth`, `topOnly`, and `parts` with
+`sheet.py <object> --part <name>` for a second sheet (`<object>_<name>.jpg`). Two more detail
+tiles, `detail_cloth` and `detail_fur` (recipe `kioskDetail`). `capture.mjs --night --tag night` lights the scene as
 the game's night; night rows are `sheetTop` or `sheetMore` items naming those tagged captures.
 `signalPole`, `heritageLamp` and `stdLamp` now have their own `objects/<id>.json` and
 `entries/<id>.ts`, which override the old blocks of the same name in `objects.json` and
