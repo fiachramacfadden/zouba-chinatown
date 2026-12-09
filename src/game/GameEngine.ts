@@ -6727,7 +6727,6 @@ export class GameEngine {
 
     for (const fan of this.city.ceilingFans) fan.rotation.y += dt * 6;
     this.updateMaxwellInside(); // first: the dressing below takes the inside's stall LOD
-    this.updateMaxwellDressing(elapsed);
     if (this.city.hallSteam?.mesh.visible) this.city.hallSteam.update(elapsed);
 
     for (const l of this.city.swayingLanterns) {
@@ -7559,6 +7558,9 @@ export class GameEngine {
     this.updateCamera(dt);
     this.updateSightLine();
     this.applyLearnShot(); // additive: eases the rig's camera toward a staged shot (teacher's class)
+    // after the camera has moved: which zones of the hall are dressed follows this frame's camera (run before it,
+    // a teleport or a cut showed one frame of the far stand-ins)
+    this.updateMaxwellDressing(elapsed);
     this.writeHeadScreen();
     this.frameNo++;
     const driving = Boolean(this.activeVehicle);
